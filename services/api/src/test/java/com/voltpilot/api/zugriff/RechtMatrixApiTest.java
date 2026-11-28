@@ -254,9 +254,11 @@ class RechtMatrixApiTest {
         z.add(new Zeile("geraet.einrichten", HttpMethod.DELETE, "/api/v1/sites/{A1}/geraetesuche/{FREMD}",
                 "ee4433e33"));
         z.add(new Zeile("geraet.einrichten", HttpMethod.POST, "/api/v1/devices/claim", "eee333e33"));
-        z.add(new Zeile("komponente.loeschen", HttpMethod.DELETE, "/api/v1/devices/{D1}", "ee4433333"));
+        // W-R14 (vp-anlage-konzept-n1 E6, 28.11.2026): Unterstützer ab Einrichten entfernen eine
+        // Komponente - TB wie bei geraet.einrichten.
+        z.add(new Zeile("komponente.loeschen", HttpMethod.DELETE, "/api/v1/devices/{D1}", "ee4433e33"));
         z.add(new Zeile("komponente.loeschen", HttpMethod.DELETE, "/api/v1/sites/{A1}/components/custom/{FREMD}",
-                "ee4433333"));
+                "ee4433e33"));
         z.add(new Zeile("aufzeichnungen.loeschen", HttpMethod.POST, "/api/v1/devices/{D1}/purge-data", "e34433333"));
         z.add(new Zeile("mess_selektion.bearbeiten", HttpMethod.PUT, "/api/v1/devices/{D1}/measurement-selection/p1",
                 "ee4433e33"));

@@ -461,6 +461,16 @@
         "r6-robert-einsicht-exportiert-nicht",
         "w13-robert-einsicht-ruft-das-verzeichnis-ab"
       ]
+    },
+    {
+      "kennung": "W-R14",
+      "titel": "Komponente löschen ab Unterstützer-Umfang „Einrichten“",
+      "stelle": "Matrix-Zeile `komponente.loeschen` (AP-03 §4.3 Konzept-Tabelle): Unterstützer „-“ · Anmerkung „Unterstützer nie (zerstörend).“",
+      "aufloesung": "Entscheid-Wortlaut (vp-anlage-konzept-n1, Captain 28.11.2026, E6 = A, Scheibe S6): ein Unterstützer ab Umfang „Einrichten“ darf eine Komponente über den einen Entfernen-Dialog (ohne Namen tippen) löschen - die ganze Anlage löschen bleibt beim Kundenadministrator (`anlage.verwalten`). Die Zelle wird „Ei“; `konzept_tabelle.sha256` ist entsprechend neu gezogen.",
+      "faelle": [
+        "s6-brunner-komponente-loeschen-einrichten-darf",
+        "s6-voss-komponente-loeschen-403-umfang"
+      ]
     }
   ],
   "cases": [
@@ -18300,6 +18310,138 @@
         "rolle": null,
         "rolle_noetig": "energiemanager",
         "umfang_noetig": null,
+        "text": "Dafür fehlt Ihnen das Recht. Ihr Kundenadministrator: Jonas Wendlinger."
+      }
+    },
+    {
+      "name": "s6-brunner-komponente-loeschen-einrichten-darf",
+      "familie": "darf",
+      "ableitung": "darf",
+      "abnahme": null,
+      "why": "vp-anlage-konzept-n1 E6 (Scheibe S6): Unterstützer ab Umfang „Einrichten“ dürfen eine Komponente entfernen - ein Dialog, ohne Namen tippen; nie die ganze Anlage (dafür bleibt anlage.verwalten).",
+      "annahme": "Brunner hat für diesen Fall nur Umfang „Einrichten“ statt seines sonstigen „Einrichten und Bedienen“ (die Referenzdatei kennt nur Letzteres) - „ab Einrichten“ schließt beides ein.",
+      "input": {
+        "benutzer": {
+          "kennung": "TB",
+          "name": "Thomas Brunner",
+          "konto": "partner",
+          "zustand": "aktiv",
+          "zuweisungen": [
+            {
+              "rolle": "unterstuetzer",
+              "standorte": [
+                "ST-1"
+              ],
+              "umfang": "einrichten",
+              "art": "installateur",
+              "gueltig_ab": "2026-11-24T09:40:00+01:00",
+              "gueltig_bis": "2026-12-15",
+              "beendet_am": null
+            }
+          ]
+        },
+        "kundenbereich": {
+          "name": "Kunststoffwerk Ahrenberg GmbH",
+          "standorte": [
+            {
+              "kennzeichen": "ST-1",
+              "name": "Werk Ahrenberg"
+            },
+            {
+              "kennzeichen": "ST-2",
+              "name": "Werk Lindach"
+            }
+          ],
+          "kundenadministratoren": [
+            {
+              "kennung": "JW",
+              "name": "Jonas Wendlinger"
+            }
+          ]
+        },
+        "aktion": "komponente.loeschen",
+        "ziel": {
+          "standort": "ST-1",
+          "anlage": null,
+          "stichtag": null
+        },
+        "jetzt": "2026-12-01T12:00:00+01:00"
+      },
+      "expected": {
+        "darf": true,
+        "sichtbar": true,
+        "http": 200,
+        "grund": "erlaubt",
+        "standort": "ST-1",
+        "rolle": "unterstuetzer",
+        "rolle_noetig": null,
+        "umfang_noetig": null,
+        "text": null
+      }
+    },
+    {
+      "name": "s6-voss-komponente-loeschen-403-umfang",
+      "familie": "darf",
+      "ableitung": "darf",
+      "abnahme": null,
+      "why": "vp-anlage-konzept-n1 E6 (Scheibe S6): Umfang „Ansehen“ reicht nicht zum Entfernen einer Komponente - die Zelle verlangt „Einrichten“; `umfang_noetig` nennt es.",
+      "annahme": null,
+      "input": {
+        "benutzer": {
+          "kennung": "LV",
+          "name": "Lena Voss",
+          "konto": "plattform",
+          "zustand": "aktiv",
+          "zuweisungen": [
+            {
+              "rolle": "unterstuetzer",
+              "standorte": [
+                "ST-1"
+              ],
+              "umfang": "ansehen",
+              "art": "voltpilot",
+              "gueltig_ab": "2026-10-21T00:00:00+02:00",
+              "gueltig_bis": "2026-10-28",
+              "beendet_am": null
+            }
+          ]
+        },
+        "kundenbereich": {
+          "name": "Kunststoffwerk Ahrenberg GmbH",
+          "standorte": [
+            {
+              "kennzeichen": "ST-1",
+              "name": "Werk Ahrenberg"
+            },
+            {
+              "kennzeichen": "ST-2",
+              "name": "Werk Lindach"
+            }
+          ],
+          "kundenadministratoren": [
+            {
+              "kennung": "JW",
+              "name": "Jonas Wendlinger"
+            }
+          ]
+        },
+        "aktion": "komponente.loeschen",
+        "ziel": {
+          "standort": "ST-1",
+          "anlage": null,
+          "stichtag": null
+        },
+        "jetzt": "2026-10-21T12:00:00+02:00"
+      },
+      "expected": {
+        "darf": false,
+        "sichtbar": true,
+        "http": 403,
+        "grund": "recht_fehlt",
+        "standort": "ST-1",
+        "rolle": null,
+        "rolle_noetig": null,
+        "umfang_noetig": "einrichten",
         "text": "Dafür fehlt Ihnen das Recht. Ihr Kundenadministrator: Jonas Wendlinger."
       }
     }

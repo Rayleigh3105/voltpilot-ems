@@ -50,13 +50,13 @@
   ],
   "schema_version": "1.0",
   "$schema_datei": "./rechte.schema.json#/$defs/matrix",
-  "herkunft": "UEMS AP-03 §4.3 (Konzept-Tabelle, Quelle k_matrix.py), §4.1/§4.2 (Rollen, Achsen), Entscheide E1–E15 vom 10.09.2026 · Nachträge: AP-04 §6.7, AP-05 §6 (Zeile „Rechte (AP-03)“), AP-06 §4.8, AP-07 §4.10 (je vom Captain mit dem Paket abgenommen, 10.09.2026) · Spalte Einsicht: AP-19 §4.11 (RE3, RE5, E8; IP-12, 24.09.2026), Beschreibung der Rolle berichtigt nach AP-20 W4 (IP-9, 25.09.2026; W-R13)",
+  "herkunft": "UEMS AP-03 §4.3 (Konzept-Tabelle, Quelle k_matrix.py), §4.1/§4.2 (Rollen, Achsen), Entscheide E1–E15 vom 10.09.2026 · Nachträge: AP-04 §6.7, AP-05 §6 (Zeile „Rechte (AP-03)“), AP-06 §4.8, AP-07 §4.10 (je vom Captain mit dem Paket abgenommen, 10.09.2026) · Spalte Einsicht: AP-19 §4.11 (RE3, RE5, E8; IP-12, 24.09.2026), Beschreibung der Rolle berichtigt nach AP-20 W4 (IP-9, 25.09.2026; W-R13) · Komponente löschen ab Einrichten (vp-anlage-konzept-n1 E6, 28.11.2026; W-R14)",
   "tabelle": "./rechte-matrix.md",
   "konzept_tabelle": {
     "abschnitt": "AP-03 §4.3",
     "aktionen": 48,
-    "sha256": "fa96d75444e46487274d89b23cac88ff4190760cef604db7c07e83fe836cc20a",
-    "hinweis": "SHA-256 (UTF-8) der erzeugten Tabelle unter „Matrix“ — Kopfzeile bis letzte Zeile, jede Zeile mit Zeilenumbruch; aus den Zeilen OHNE `nachtrag`. Gleich der Tabelle im AP-03-Konzept §4.3 (report.md), abgeglichen am 11.09.2026."
+    "sha256": "6b886a3d20e4bbe010ca5d2bfb7dcfe26fad1323698b362f01209baa1b91f744",
+    "hinweis": "SHA-256 (UTF-8) der erzeugten Tabelle unter „Matrix“ — Kopfzeile bis letzte Zeile, jede Zeile mit Zeilenumbruch; aus den Zeilen OHNE `nachtrag`. Gleich der Tabelle im AP-03-Konzept §4.3 (report.md), abgeglichen am 11.09.2026; Zelle `komponente.loeschen`/Unterstützer neu gezogen nach W-R14 (28.11.2026)."
   },
   "codes": [
     {
@@ -414,11 +414,11 @@
         "bearbeiter": "S",
         "bedienberechtigt": "-",
         "leser": "-",
-        "unterstuetzer": "-",
+        "unterstuetzer": "Ei",
         "voltpilot_betrieb": "-",
         "einsicht": "-"
       },
-      "anmerkung": "Unterstützer nie (zerstörend)."
+      "anmerkung": "Unterstützer ab Einrichten (vp-anlage-konzept-n1 E6): ein Dialog, nie die ganze Anlage."
     },
     {
       "kennung": "aufzeichnungen.loeschen",
