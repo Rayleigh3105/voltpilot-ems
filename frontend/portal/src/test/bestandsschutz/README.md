@@ -181,6 +181,16 @@ Stelle auf dieser Lastspitzen-Seite). Neu geschrieben mit `vitest -u` am Produkt
 Kürzung sichtbaren Texts, keine gefundene Abweichung; `git diff --stat` zeigt unter den Aufnahmen nur diese
 zwei Dateien mit je einer geänderten Zeile.
 
+**Zwei S0-Befunde des Anlage-Konzepts n1, PR fm/vp-anlage-s0 (28.11.2026):** `geraeteseite.html` ändert genau
+zwei Stellen. B7: der Speicher-Chip im Kopf (`vp-kern-abzeichen`) behauptete „VoltPilot steuert den Speicher",
+bevor die Box je eine Rückmeldung gegeben hat (diese Fixture meldet keinen `ControlStatus`); er trägt jetzt
+ehrlich „nur Messung" mit dem Titel „VoltPilot sendet an dieses Gerät keine Befehle. Es wird nur gelesen.",
+dasselbe Abzeichen, das die Seite schon für jedes andere nur gelesene Gerät zeigt (`geraetSeite.ts`
+`steuerAbzeichen`, jetzt über `freigabeSatz`/`ControlStatus.certified`). B23: der Link „Regeln dieser Anlage →"
+öffnete den Reiter „Geräte" (`#/anlage/s-1/steuerung`) statt „Regeln" (`#/anlage/s-1/regeln`). Beide sind
+belegte Befunde des Berichts (`vp-anlage-konzept-n1`), keine gefundene Abweichung. Neu geschrieben mit
+`vitest -u` am Produktstand; `git diff --stat` zeigt unter den Aufnahmen nur diese eine Datei.
+
 Aus `frontend/portal` gezielt ausführen (auch nach einem Rebase):
 
 ```bash

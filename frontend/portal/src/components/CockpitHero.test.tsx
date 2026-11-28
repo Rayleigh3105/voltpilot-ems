@@ -245,6 +245,18 @@ describe('Eine reine Erzeugeranlage ohne Hauptgerät zeigt ihre Erzeugung', () =
     );
     expect(getByText('Was kann ich tun?')).toBeTruthy();
   });
+
+  // B11: der Kopf-Satz hat in dieser Lage schon „Alles läuft …" gesagt (Ton
+  // `ok`, nur ohne zeichenbaren Fluss) - die Strom-/Internet-Checkliste
+  // daneben behauptete dann das Gegenteil.
+  it('fragt nicht nach Strom und Internet, wenn der Kopf schon „Alles läuft" sagt (B11)', () => {
+    const { getByText, queryByText } = render(
+      <CockpitHero topology={topology} snapshot={ohneWerte} sources={[]} pins={pins} onOpenSub={() => {}} ruhig />,
+    );
+    expect(queryByText('Was kann ich tun?')).toBeNull();
+    expect(queryByText('Ist Ihr Gerät mit Strom versorgt?')).toBeNull();
+    expect(getByText(/Ihr Gerät meldet sich/)).toBeTruthy();
+  });
 });
 
 /**

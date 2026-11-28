@@ -20,6 +20,7 @@ import { ONLINE_WINDOW_MS } from './api';
 import { eurAmount, fmtNum } from './format';
 import { composeStatusSentence, DEADBAND_KW, deriveBatteryKw, type LiveSnapshot } from './live';
 import { sanitizeSoc } from './plausible';
+import { AUFBAU_REITER } from './ebenenNav';
 
 /**
  * Der TON, in dem über Geld gesprochen wird.
@@ -645,9 +646,12 @@ export function netzladenBadge(netzladenErlaubt: boolean): NetzladenBadge {
  * battery is not actually steered. Points the owner at the fix. Customer-facing
  * copy, so it names no internals (broker/optimizer/topics).
  */
+// B22: den Bereich „Technik" gibt es für Kundinnen nicht mehr (die Zuordnung steht seit der
+// Zusammenlegung im Aufbau, `AUFBAU_REITER`) - der alte Satz schickte sie in einen Bereich, den sie
+// nie öffnen können.
 export const BATTERY_NO_DEVICE_WARNING =
   'Ihr Speicher ist keinem Gerät zugeordnet - der Fahrplan kann nicht ausgeführt werden. ' +
-  'Ordnen Sie den Speicher im Bereich „Technik“ Ihrer Anlage dem steuernden Wechselrichter zu.';
+  `Ordnen Sie den Speicher unter „${AUFBAU_REITER}" dem steuernden Wechselrichter zu.`;
 
 /** Short badge variant of the same warning (fleet site card). */
 export const BATTERY_NO_DEVICE_SHORT = 'Speicher ohne Gerät';

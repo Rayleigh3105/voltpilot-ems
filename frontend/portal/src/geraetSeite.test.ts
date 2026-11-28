@@ -289,6 +289,12 @@ describe('geraetSeite · A Verbindung & Gesundheit', () => {
     expect(zeile(imGeraet.verbindung, 'Adresse')?.wert).toBe('in diesem Gerät');
   });
 
+  it('zeigt bei Lesetakt 0 keine Zeile, statt „alle 0 s" (B5)', () => {
+    const v = geraetSeite(input({ geraetId: 'src-7c1e9a2b', components: { ...COMPONENTS,
+      components: COMPONENTS.components.map((c) => ({ ...c, connection: { ...c.connection, interval_s: 0 } })) } }));
+    expect(zeile(v.verbindung, 'Lesetakt')).toBeUndefined();
+  });
+
   it('beschriftet ein box-verwaltetes Gerät aus dem GEMELDETEN Weg (PR 2b)', () => {
     // Der Deye hat keine gespeicherte Definition (`/components` kennt nur den
     // Fronius) - bis Stufe 2 stand hier deshalb „meldet keine
@@ -514,6 +520,14 @@ describe('geraetSeite · G Steuerungs-Bezüge', () => {
     expect(zeile(v.steuerung, 'Freigabe')?.wert).toBe('freigegeben');
     // K3: ein Not-Aus, der AUS ist, ist keine Auskunft - die Zeile fehlt.
     expect(zeile(v.steuerung, NOT_AUS_LABEL)).toBeUndefined();
+  });
+
+  it('behauptet den Speicher-Chip nie vor der ersten Rückmeldung der Box (B7)', () => {
+    // Ohne je gemeldeten ControlStatus (frisch verbunden) sagt die Steuerungs-Karte
+    // ehrlich „steuert diesen Speicher noch nicht" - der Chip daneben darf dann nicht
+    // „VoltPilot steuert den Speicher" behaupten.
+    const v = geraetSeite(input({ geraetId: 'inverter', control: null }));
+    expect(v.kopf.steuerAbzeichen).toBeNull();
   });
 
   it('nennt den Not-Aus, sobald er AN ist', () => {

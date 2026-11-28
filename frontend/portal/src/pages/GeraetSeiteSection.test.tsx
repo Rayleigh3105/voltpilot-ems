@@ -674,12 +674,13 @@ describe('GeraetSeiteSection', () => {
     Steuerung. Die Geräteseite sagt nur, WELCHE dieses Gerät nutzen, und führt
     dorthin - ein zweiter Regel-Ort wäre die Doppelung, die die Stufe abräumt.
   */
-  it('führt von den Steuerungs-Bezügen in die Steuerung dieser Anlage', async () => {
+  it('führt von den Steuerungs-Bezügen in den Reiter „Regeln" dieser Anlage (B23)', async () => {
     stub();
     render(<GeraetSeiteSection site={site} boxRef="edge-45gz7da" geraetId="inverter" devices={[box]} />);
     const details = await screen.findByTestId('baustein-details');
     const link = within(details).getByRole('link', { name: /Regeln dieser Anlage/ });
-    expect(link.getAttribute('href')).toBe('#/anlage/s-1/steuerung');
+    // B23: „Regeln dieser Anlage" öffnete bisher den Reiter „Geräte" (`steuerung`) statt „Regeln".
+    expect(link.getAttribute('href')).toBe('#/anlage/s-1/regeln');
   });
 
   it('traegt GENAU EINEN Rueckweg: die Brotkrume Anlage - Komponenten - Geraet', async () => {

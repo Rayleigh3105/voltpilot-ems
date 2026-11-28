@@ -323,6 +323,9 @@ describe('Soll/Ist', () => {
     expect(satz).toContain('mehrere Geräte');
     expect(satz).toContain('steuernde Gerät des Speichers');
     expect(satz).not.toBe('Stand auf dem Gerät unbekannt');
+    // Befund B22: „Technik" gibt es als Bereich für Kundinnen nicht mehr.
+    expect(satz).not.toContain('„Technik"');
+    expect(satz).toContain('„Aufbau"');
   });
 
   it('gibt dem fehlenden Empfänger den ruhigen Ton - nichts ist unterwegs', () => {
@@ -386,13 +389,13 @@ describe('Soll/Ist', () => {
     // Mit je angewandter Fassung (der Default) bleibt der bisherige Satz unveraendert.
     expect(sollIstText('held', 1, true)).toBe('Die Box behält den letzten Gerätestand');
     expect(sollIstText('held', 1)).toBe('Die Box behält den letzten Gerätestand');
-    // Ohne gemeldeten Grund UND ohne je angewandte Fassung steht keine zweite, erfundene Zeile mehr -
-    // `sollIstText` traegt den einen Satz bereits.
+    // Ohne je angewandte Fassung steht hier NIE eine zweite Zeile - auch nicht der von der Box
+    // gemeldete Grund (Befund B1): die Box meldet in dieser Lage wortwoertlich dieselbe Aussage, die
+    // `sollIstText` mit `NEU_EINGERICHTET_SATZ` schon trifft; zwei Formen derselben Wahrheit waeren
+    // wieder zwei sich "widersprechende" Zeilen, nur diesmal einig statt uneinig.
     expect(haltGrund('held', null, false)).toBeNull();
     expect(haltGrund('held', '   ', false)).toBeNull();
-    // Meldet die Box selbst einen Grund, bleibt er WOERTLICH stehen - das ist ihre eigene Aussage,
-    // keine erfundene Geschichte, auch ohne je angewandte Fassung.
-    expect(haltGrund('held', 'Firmware-Update laeuft.', false)).toBe('Firmware-Update laeuft.');
+    expect(haltGrund('held', 'Im Portal ist für diese Anlage kein verbundenes Gerät hinterlegt; die Box behält deshalb den zuletzt angewandten Stand.', false)).toBeNull();
   });
 
   it('nennt bei einer Ablehnung BEIDES: dass der alte Stand läuft UND warum', () => {

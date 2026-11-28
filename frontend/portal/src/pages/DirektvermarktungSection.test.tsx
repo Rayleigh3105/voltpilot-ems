@@ -2,7 +2,9 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { DirektvermarktungSection } from './DirektvermarktungSection';
 import type { DirektvermarktungStatus } from '../direktvermarktung';
-import { ApiError, type Site } from '../api';
+import { ApiError, type Selbstauskunft, type Site } from '../api';
+import { setSelbstauskunft } from '../rollen';
+import { rechteSeed } from '../test/rollenFixtures';
 
 const direktvermarktung = vi.fn();
 const netzVermarktung = vi.fn(() => Promise.resolve(null));
@@ -50,6 +52,20 @@ describe('DirektvermarktungSection (Konzept vp-direktvermarktung-konzept d2 §7)
     render(<DirektvermarktungSection site={SITE} />);
     expect(await screen.findByRole('button', { name: 'Direktvermarkter wählen' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Direktvermarktung' })).toBeInTheDocument();
+  });
+
+  // Befund B19: diese Seite hatte kein Recht-Tor im Portal - wer die Adresse öffnete, sah jeden
+  // Knopf und bekam erst beim Klick eine 403 vom Server (`SiteDirektvermarktungController`,
+  // "anlage.verwalten"). Jetzt sagt der Knopf selbst, wer es kann, statt ins Leere zu führen.
+  it('zeigt ohne "anlage.verwalten" nicht "Direktvermarkter wählen", sondern den Grund (B19)', async () => {
+    const me = rechteSeed().me;
+    setSelbstauskunft({ ...me, unternehmen_rechte: [],
+      standorte: me.standorte.map((s) => ({ ...s, rechte: [] })) } as Selbstauskunft);
+    direktvermarktung.mockResolvedValue(status({}));
+    render(<DirektvermarktungSection site={SITE} />);
+    await screen.findByRole('heading', { name: 'Direktvermarktung' });
+    expect(screen.queryByRole('button', { name: 'Direktvermarkter wählen' })).not.toBeInTheDocument();
+    expect(screen.getByText(/Dafür fehlt Ihnen das Recht/)).toBeInTheDocument();
   });
 
   it('EZ-8-Abgleich: traegt die Anlage einen Direktvermarkter über die Anlagensteuerung, steht im Wählen-Schritt eine ruhige Zeile', async () => {

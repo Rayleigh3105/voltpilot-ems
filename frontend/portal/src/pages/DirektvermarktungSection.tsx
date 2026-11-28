@@ -16,6 +16,7 @@ import { Icon, type IconName } from '../../designsystem/components/core/Icon';
 import { Modal } from '../../designsystem/components/shell/Modal';
 import { Input } from '../../designsystem/components/forms/Input';
 import { VpDatePicker } from '../components/VpDatePicker';
+import { Recht } from '../components/Recht';
 import { ApiError, type Site } from '../api';
 import { ablehnungGrund } from '../api';
 import { DIREKTVERMARKTUNG } from '../glossar';
@@ -472,7 +473,12 @@ export function DirektvermarktungSection({ site }: { site: Site }) {
           <h2>Strom direkt an der Börse verkaufen</h2>
           <p>Ein Direktvermarkter liest Ihre Erzeugung und darf sie begrenzen; dafür bekommen Sie den Börsenpreis
             und eine Marktprämie statt der festen Einspeisevergütung.</p>
-          <Button onClick={() => setAssistentOffen(true)}>Direktvermarkter wählen</Button>
+          {/* B19: diese Seite hatte kein Recht-Tor im Portal - wer die Adresse öffnete, sah jeden
+              Knopf und bekam erst vom Server (`SiteDirektvermarktungController`, "anlage.verwalten")
+              eine 403. Dieselbe Rechte-Quelle wie der Weg hierher (`AnlageTechnik.tsx`). */}
+          <Recht aktion="anlage.verwalten">
+            <Button onClick={() => setAssistentOffen(true)}>Direktvermarkter wählen</Button>
+          </Recht>
           <button type="button" className="vp-dv-textknopf" onClick={() => setInfoOffen(true)}>
             <Icon name="info" size={15} /> Was ist Direktvermarktung?
           </button>
@@ -504,11 +510,15 @@ export function DirektvermarktungSection({ site }: { site: Site }) {
           {zustand === 'entwurf' && (
             <>
               <p>Nächster Schritt · Sie</p>
-              <Button onClick={() => setAssistentOffen(true)}>Zustimmen</Button>
+              <Recht aktion="anlage.verwalten">
+                <Button onClick={() => setAssistentOffen(true)}>Zustimmen</Button>
+              </Recht>
             </>
           )}
           {zustand === 'wartet_auf_zugang' && (
-            <ZugangsdateiForm site={site} partnerName={partnerName ?? partnerKuerzel} onHochgeladen={setStatus} />
+            <Recht aktion="anlage.verwalten">
+              <ZugangsdateiForm site={site} partnerName={partnerName ?? partnerKuerzel} onHochgeladen={setStatus} />
+            </Recht>
           )}
         </Card>
       )}
@@ -566,11 +576,15 @@ export function DirektvermarktungSection({ site }: { site: Site }) {
           {/* Nur bei einem echten Bruch der Partner-Strecke (getrennt) - luox begrenzt ist Vertrag, kein Fehler,
               und bekommt darum keinen "neu verbinden"-Knopf (§7.2 Regel 5). */}
           {bild.boxPartner === 'bruch' && (
-            <Button onClick={() => void neuVerbinden()}><Icon name="refresh-cw" size={16} /> Jetzt neu verbinden</Button>
+            <Recht aktion="anlage.verwalten">
+              <Button onClick={() => void neuVerbinden()}><Icon name="refresh-cw" size={16} /> Jetzt neu verbinden</Button>
+            </Recht>
           )}
           <details className="vp-dv-beenden">
             <summary>Beenden oder wechseln</summary>
-            <Button variant="outline" onClick={() => setBeendenOffen(true)}>Beenden</Button>
+            <Recht aktion="anlage.verwalten">
+              <Button variant="outline" onClick={() => setBeendenOffen(true)}>Beenden</Button>
+            </Recht>
           </details>
         </Card>
       )}

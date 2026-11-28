@@ -1,10 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { EntityLocalSetup, SiteTopology } from './api';
+import type { EntityLocalSetup, Selbstauskunft, SiteTopology } from './api';
 import * as auth from './auth';
 import {
   ROLE_ORDER,
   adoptableSources,
   adoptedSources,
+  aktiveKundenbereiche,
   assignToRole,
   assignableCapabilities,
   inverterSetup,
@@ -254,6 +255,37 @@ describe('adoption suggestions', () => {
 
 it('ROLE_ORDER is the canonical four', () => {
   expect(ROLE_ORDER).toEqual(['pv', 'storage', 'grid', 'consumer']);
+});
+
+/**
+ * Befund B15: ein Installateur mit genau einem Kundenbereich landete auf einem ungewählten Feld
+ * „Kundenbereich wählen" statt direkt darin - dieselbe Liste entscheidet jetzt sowohl, OB die Wahl
+ * überhaupt steht (`AppShell`), als auch, welchen EINEN Kundenbereich `App.tsx` selbst wählt.
+ */
+describe('aktiveKundenbereiche', () => {
+  const bereich = (id: string, name: string, tageBis: number) => ({
+    id, name, umfang: 'ansehen' as const, endet: new Date(Date.now() + tageBis * 86_400_000).toISOString(),
+  });
+
+  it('is empty without Selbstauskunft or ohne Kundenbereiche', () => {
+    expect(aktiveKundenbereiche(null)).toEqual([]);
+    expect(aktiveKundenbereiche({ kundenbereiche: [] } as unknown as Selbstauskunft)).toEqual([]);
+  });
+
+  it('nennt genau EINEN Kundenbereich, wenn es nur einen gibt - B15 wählt ihn dann selbst', () => {
+    const s = { kundenbereiche: [bereich('kb-1', 'Kunststoffwerk Ahrenberg GmbH', 10)] } as unknown as Selbstauskunft;
+    expect(aktiveKundenbereiche(s)).toEqual([{ id: 'kb-1', name: 'Kunststoffwerk Ahrenberg GmbH' }]);
+  });
+
+  it('lässt einen bereits geendeten Kundenbereich weg', () => {
+    const s = { kundenbereiche: [bereich('kb-1', 'Noch aktiv', 10), bereich('kb-2', 'Schon beendet', -1)] } as unknown as Selbstauskunft;
+    expect(aktiveKundenbereiche(s)).toEqual([{ id: 'kb-1', name: 'Noch aktiv' }]);
+  });
+
+  it('zählt eine doppelt gemeldete Kennung nur einmal', () => {
+    const s = { kundenbereiche: [bereich('kb-1', 'Erste Fassung', 10), bereich('kb-1', 'Zweite Fassung', 20)] } as unknown as Selbstauskunft;
+    expect(aktiveKundenbereiche(s)).toHaveLength(1);
+  });
 });
 
 /**

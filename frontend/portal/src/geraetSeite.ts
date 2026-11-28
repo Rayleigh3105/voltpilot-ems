@@ -546,7 +546,8 @@ function lesetakt(connection: Record<string, unknown> | null | undefined): strin
   const s = num(connection?.interval_s) ?? num(transport?.interval_s);
   // Zahl und Einheit brechen nie auseinander - die Zeile steht jetzt auch im
   // schmalen Kurztext von „Gerät & Verbindung".
-  return s == null ? null : `alle ${s}${NBSP}s`;
+  // B5: eine gespeicherte 0 ist kein Takt, sondern „nicht erfasst" - keine Zeile statt „alle 0 s".
+  return s == null || s <= 0 ? null : `alle ${s}${NBSP}s`;
 }
 
 /**
@@ -592,7 +593,8 @@ function verbindungsWeg(
       : unit == null
         ? null
         : `Modbus-Adresse ${unit}`,
-    takt: takt == null ? null : `alle ${takt}${NBSP}s`,
+    // B5: eine gemeldete 0 ist kein Takt, sondern „nicht erfasst".
+    takt: takt == null || takt <= 0 ? null : `alle ${takt}${NBSP}s`,
   };
 }
 
@@ -812,11 +814,17 @@ export function geraetSeite(input: GeraetSeiteInput): GeraetSeiteView {
   // MODUL selbst bekommt keinen Befehl - auf seiner Seite zählen sie nicht
   // (die Bühne nennt sie). Auf der Seite des Verbrauchers ist er es selbst.
   const gesteuert = komponenten.filter((c) => c.control && (ioAusgang != null || !c.io));
+  // B7: der Speicher-Chip liest denselben Beleg wie die Steuerungs-Karte
+  // (`steuerungJetzt.speicherZeile`, über `freigabeSatz`/`ControlStatus.certified`) - sonst
+  // behauptete der Chip „steuert den Speicher" schon, bevor die Box je eine Rückmeldung
+  // gegeben hat, während die Karte direkt daneben ehrlich „steuert diesen Speicher noch
+  // nicht" sagte.
+  const speicherFreigegeben = freigabeSatz(input.control, box?.id ?? null)?.wert === 'freigegeben';
   const steuerAbzeichen =
     gesteuert.length === 0
       ? null
       : gesteuert.length === 1 && gesteuert[0].role === 'storage'
-        ? 'VoltPilot steuert den Speicher'
+        ? (speicherFreigegeben ? 'VoltPilot steuert den Speicher' : null)
         : `VoltPilot steuert ${gesteuert.map((c) => c.label).join(', ')}`;
 
   const kopf: GeraetKopf = {

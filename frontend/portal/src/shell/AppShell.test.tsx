@@ -975,13 +975,14 @@ describe('AP-03 IP-13 · Avatar-Menü Benutzer', () => {
 
 
 describe('IP-15: Kundenbereich-Wechsel des Partners', () => {
-  it('bietet nur gültige eigene Bereiche an, ohne doppelte Einträge je Umfang', () => {
+  it('bietet bei mehreren Bereichen nur gültige eigene an, ohne doppelte Einträge je Umfang', () => {
     const me = rechteSeed().me;
     const zukunft = new Date(Date.now() + 86400000).toISOString();
     setSelbstauskunft({ ...me, konto: 'partner', zugang: 'unterstuetzung', unternehmen_rechte: [],
       kundenbereiche: [
         { id: 'a', name: 'Werk Ahrenberg', umfang: 'ansehen', endet: zukunft },
         { id: 'a', name: 'Werk Ahrenberg', umfang: 'einrichten', endet: zukunft },
+        { id: 'b', name: 'Werk Lindach', umfang: 'ansehen', endet: zukunft },
         { id: 'alt', name: 'Abgelaufener Kundenbereich', umfang: 'ansehen', endet: '2020-01-01T00:00:00Z' },
       ] });
     const wechsel = vi.fn();
@@ -991,6 +992,23 @@ describe('IP-15: Kundenbereich-Wechsel des Partners', () => {
     const optionen = screen.getAllByRole('option', { name: 'Werk Ahrenberg' });
     expect(optionen).toHaveLength(1); fireEvent.click(optionen[0]);
     expect(wechsel).toHaveBeenCalledWith('a'); expect(screen.getByText('Unveränderter Inhalt')).toBeVisible();
+    setSelbstauskunft(null);
+  });
+
+  // Befund B15: mit genau EINEM gültigen Kundenbereich gibt es nichts zu wählen - die Schale
+  // zeigt dann kein ungewähltes Feld „Kundenbereich wählen" mehr (`App.tsx` wählt ihn stattdessen
+  // selbst, siehe `rollen.test.ts` `aktiveKundenbereiche`).
+  it('zeigt die Wahl nicht, wenn nur EIN gültiger Kundenbereich übrig bleibt', () => {
+    const me = rechteSeed().me;
+    const zukunft = new Date(Date.now() + 86400000).toISOString();
+    setSelbstauskunft({ ...me, konto: 'partner', zugang: 'unterstuetzung', unternehmen_rechte: [],
+      kundenbereiche: [
+        { id: 'a', name: 'Werk Ahrenberg', umfang: 'ansehen', endet: zukunft },
+        { id: 'a', name: 'Werk Ahrenberg', umfang: 'einrichten', endet: zukunft },
+        { id: 'alt', name: 'Abgelaufener Kundenbereich', umfang: 'ansehen', endet: '2020-01-01T00:00:00Z' },
+      ] });
+    render(<AppShell {...baseProps} onTenantChange={vi.fn()}><div>Unveränderter Inhalt</div></AppShell>);
+    expect(screen.queryByRole('combobox', { name: 'Kundenbereich' })).toBeNull();
     setSelbstauskunft(null);
   });
 });

@@ -465,6 +465,13 @@ describe('battery-without-device warning copy', () => {
     expect(BATTERY_NO_DEVICE_WARNING).not.toMatch(/optimizer|broker|MQTT|device_id/i);
     expect(BATTERY_NO_DEVICE_SHORT).toBe('Speicher ohne Gerät');
   });
+
+  // Befund B22: „Technik" gibt es als Bereich für Kundinnen nicht mehr - der Satz schickte sie in
+  // einen Bereich, den sie nie öffnen können.
+  it('schickt nicht mehr in den Bereich "Technik", den es für Kundinnen nicht gibt (B22)', () => {
+    expect(BATTERY_NO_DEVICE_WARNING).not.toContain('Technik');
+    expect(BATTERY_NO_DEVICE_WARNING).toContain('„Aufbau"');
+  });
 });
 
 describe('daily saved helpers', () => {

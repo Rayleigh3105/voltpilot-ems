@@ -96,7 +96,8 @@ function boxWort(box: UemsDatenquelleBox, devices: readonly Device[]): { wert: s
 }
 
 function lesetakt(s: number | null): string | null {
-  return s == null ? null : `alle ${s}${NBSP}s`;
+  // B5: eine gespeicherte 0 ist kein Takt, sondern „nicht erfasst" - keine Zeile statt „alle 0 s".
+  return s == null || s <= 0 ? null : `alle ${s}${NBSP}s`;
 }
 
 const zeile = (label: string, wert: string, o: Partial<Omit<AnbindungZeile, 'label' | 'wert'>> = {}): AnbindungZeile => ({

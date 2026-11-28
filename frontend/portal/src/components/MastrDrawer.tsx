@@ -332,7 +332,10 @@ export function MastrDrawer({
             <Button variant="ghost" onClick={() => setSchritt('auswahl')} disabled={busy}>
               Zurück
             </Button>
-            <Recht aktion="anlage.verwalten">
+            {/* B18: der Server verlangt für jeden MaStR-Endpunkt (`mastr-apply`, `-lookup`, `-lokation-*`)
+                einheitlich `geraet.einrichten` (`MastrController.java`) - das Portal verlangte bisher
+                das engere `anlage.verwalten` und sperrte den Knopf schon dort unnötig. */}
+            <Recht aktion="geraet.einrichten">
               <Button
                 variant="primary"
                 onClick={apply}

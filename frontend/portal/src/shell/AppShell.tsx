@@ -1,6 +1,6 @@
 import { KundenbereichEndeHinweis } from '../components/KundenbereichEndeHinweis';
 import { UnterstuetzungBanner } from '../components/UnterstuetzungBanner';
-import { useRollen } from '../rollen';
+import { aktiveKundenbereiche, useRollen } from '../rollen';
 import { useIsDesktop } from '../useIsPhone';
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { Button } from '../../designsystem/components/core/Button';
@@ -902,10 +902,12 @@ export function AppShell({
         <main className="vp-main has-bottombar" ref={mainRef} tabIndex={-1}>
           {helpArticle && <div className="vp-context-help"><HelpLink article={helpArticle} /></div>}
           {teilansicht && <p className="vp-alert" role="status">{teilansicht}</p>}
-          {selbst?.konto === 'partner' && <div className="vp-kundenbereich-wechsel"><VpPicker label="Kundenbereich"
+          {/* B15: bei genau einem Kundenbereich wählt App.tsx ihn selbst - die Wahl steht nur noch,
+              wenn es wirklich etwas zu wählen gibt. */}
+          {selbst?.konto === 'partner' && aktiveKundenbereiche(selbst).length > 1 && <div className="vp-kundenbereich-wechsel"><VpPicker label="Kundenbereich"
             value={tenantOverride ?? ''} onChange={v => onTenantChange(v || null)} options={[
               { value: '', label: 'Kundenbereich wählen' },
-              ...[...new Map((selbst.kundenbereiche ?? []).filter(k => Date.parse(k.endet) > Date.now()).map(k => [k.id, k])).values()].map(k => ({ value: k.id, label: k.name })),
+              ...aktiveKundenbereiche(selbst).map(k => ({ value: k.id, label: k.name })),
             ]} /></div>}
           <KundenbereichEndeHinweis beendet={selbst?.kundenbereich?.beendet} />
           <UnterstuetzungBanner />

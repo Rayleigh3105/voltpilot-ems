@@ -790,8 +790,19 @@ func measuredReason(v BudgetVerdict, set Settings) string {
 	b.WriteString(kwText(v.LimitKw))
 	b.WriteString(" kW Anschluss − ")
 	b.WriteString(pctText(set.MarginPct))
-	b.WriteString(" % Sicherheitsabstand) − ")
-	b.WriteString(kwText(rest))
+	b.WriteString(" % Sicherheitsabstand) ")
+	// B9: `rest` ist der übrige Standortbezug UND kann selbst negativ sein (der
+	// Standort speist gerade ein) - ein fest eingebautes „− " vor einer bereits
+	// negativen Zahl schrieb zwei Minuszeichen hintereinander („− -2,3 kW").
+	// Das echte Vorzeichen entscheidet hier den Operator, das Minuszeichen
+	// steht dann nur einmal.
+	if rest < 0 {
+		b.WriteString("+ ")
+		b.WriteString(kwText(-rest))
+	} else {
+		b.WriteString("− ")
+		b.WriteString(kwText(rest))
+	}
 	b.WriteString(" kW übriger Standortbezug = ")
 	b.WriteString(kwText(v.Kw))
 	b.WriteString(" kW.")

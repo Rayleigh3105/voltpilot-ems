@@ -1591,12 +1591,14 @@ function GeraetSeiteKern({
               <p className="vp-geraet-sec-sub">
                 <a href={komponentenHref}>In der Zentrale ansehen →</a>
                 {/* Der Wohnort der Regeln bleibt die Steuerung (PR 3c) - der Weg
-                    steht an jedem Gerät, das VoltPilot steuert oder eine Regel nutzt. */}
+                    steht an jedem Gerät, das VoltPilot steuert oder eine Regel nutzt.
+                    B23: „Regeln dieser Anlage" öffnete bisher den Reiter „Geräte"
+                    (sub `steuerung`) statt den Reiter „Regeln" (sub `regeln`). */}
                 {(view.kopf.steuerAbzeichen || steuerung
                   || bezuege.some((z) => z.label === 'Regeln, die dieses Gerät nutzen')) && (
                   <>
                     {' · '}
-                    <a href={hashForRoute(anlageRoute(site.id, 'steuerung'))}>Regeln dieser Anlage →</a>
+                    <a href={hashForRoute(anlageRoute(site.id, 'regeln'))}>Regeln dieser Anlage →</a>
                   </>
                 )}
               </p>
