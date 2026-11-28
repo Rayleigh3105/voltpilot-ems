@@ -115,6 +115,10 @@ describe('die Folgenlisten', () => {
     const folgen = batterieAbmeldenFolgen();
     expect(folgen.filter((f) => f.art === 'keep')).toHaveLength(1);
     expect(folgen.some((f) => /Steuerung enden/.test(f.text))).toBe(true);
+    // vp-wr-loeschen-2: die Rückfrage nennt die Teile des Geräts (Speicher, Solarmodule), was von der
+    // Grundausstattung bleibt (Netzanschluss, Hausverbrauch) und dass die Box den neuen Stand erhält.
+    expect(folgen.some((f) => f.art === 'gone' && /Speicher und Solarmodule/.test(f.text) && /bleiben Teil Ihrer Anlage/.test(f.text))).toBe(true);
+    expect(folgen.some((f) => f.art === 'gone' && /Box erhält den Stand ohne dieses Gerät/.test(f.text))).toBe(true);
     expect(folgen.at(-1)?.text).toBe('Die Optimierung plant ohne diesen Speicher.');
   });
 

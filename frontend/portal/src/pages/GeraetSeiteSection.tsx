@@ -1320,7 +1320,7 @@ function GeraetSeiteKern({
         if (bearbeitbar) {
           menue.push({ key: 'bearbeiten', label: 'Bearbeiten', icon: 'pencil', onClick: bearbeiten, recht: 'geraet.einrichten' });
         }
-        const gefahrLabel = gefahrMenueLabel(gefahr);
+        const gefahrLabel = gefahrMenueLabel(gefahr, gefahrName);
         if (gefahrLabel) {
           menue.push({
             key: 'entfernen', label: gefahrLabel, icon: 'trash', danger: true,
@@ -1833,7 +1833,7 @@ function GeraetSeiteKern({
           onDone={() => {
             setEntfernenOffen(false);
             setEditNotice(gefahr.kind === 'batterie'
-              ? 'Die Batterie wurde am Standort abgemeldet.'
+              ? 'Das Gerät wurde entfernt.'
               : 'Die Komponente wurde entfernt.');
             setData(null);
             setReloadKey((key) => key + 1);

@@ -9,6 +9,7 @@ import com.voltpilot.api.components.ComponentAdoptionRunner;
 import com.voltpilot.api.components.ComponentAdoptionService;
 import com.voltpilot.api.components.ComponentApplyRepository;
 import com.voltpilot.api.components.ComponentAuthority;
+import com.voltpilot.api.components.ComponentConnectionReceipts;
 import com.voltpilot.api.entities.EntityRegistryRepository;
 import com.voltpilot.api.entities.EntityRegistryService;
 import com.voltpilot.api.entities.EntityStatusListener;
@@ -76,6 +77,8 @@ class ComponentAdoptionApiTest {
     private static final String APP_USER = "voltpilot_app";
     private static final String APP_PW = "voltpilot_app_test_pw";
     private static final String TENANT_A = "00000000-0000-0000-0000-000000000001";
+    /** Die Katalog-Vorlage des Anlege-Wegs (wie in {@code ComponentApiTest}). */
+    private static final String DEYE = "builtin:deye:sun-30k-sg01hp3";
 
     @Container
     static final TestDatenbank POSTGRES = new TestDatenbank();
@@ -821,6 +824,56 @@ class ComponentAdoptionApiTest {
     }
 
     /**
+     * vp-wr-loeschen-2, der Live-Fall „Zuhause" (28.11.2026) GEGEN ECHTE DB UND
+     * ECHTE ROUTE: Box geclaimt, der Wechselrichter über den Anlege-Weg des
+     * Portals gespeichert ({@code KomponierteWechselrichterZeile}, OHNE
+     * Speicher-Stammsatz), noch nichts gemeldet - exakt der Zustand der
+     * Captain-Screenshots. Die Rückfrage des Portals verspricht: die Teile
+     * Speicher und Solarmodule (der PV-ASPEKT derselben battery-hybrid-Zeile,
+     * keine eigene Entität) verschwinden, Netzanschluss und Hausverbrauch
+     * bleiben. Dieser Test belegt die Zusage am Server: nach {@code DELETE
+     * /battery} bleiben GENAU grid-meter und house-load - kein
+     * pv-generation-Rest, kein Asset, und die Auto-Komposition (sie keyt auf
+     * das Asset) holt den Hybrid nicht zurück.
+     */
+    @Test
+    void unregisteringAFreshPortalInverterLeavesExactlyGridAndHouse() throws Exception {
+        String customer = token("demo", "demo");
+        UUID site = createSite(customer, "WR-frisch-entfernen");
+        try {
+            claim(customer, site, "edge-wrl-1");
+            Map<String, Object> conn = Map.of("ip", "192.168.0.28", "port", 8899,
+                    "serial", "2985159064", "mb_slave_id", 1);
+            receipts.record(site, DEYE, 1, conn);
+            ResponseEntity<String> created = post("/api/v1/sites/" + site + "/components",
+                    customer, Map.of("templateRef", DEYE, "role", "inverter", "connection", conn));
+            assertThat(created.getStatusCode()).as("Wechselrichter speichern")
+                    .isIn(HttpStatus.OK, HttpStatus.CREATED);
+
+            assertThat(entityTypes(site, customer))
+                    .as("der Captain-Zustand: Grundausstattung plus der komponierte Hybrid")
+                    .containsExactlyInAnyOrder("grid-meter", "house-load", "battery-hybrid");
+            assertThat(count("SELECT count(*) FROM asset WHERE site_id = '" + site
+                    + "' AND type = 'battery'")).as("ohne Stammsatz kein Asset").isZero();
+
+            assertThat(rest.exchange(url("/api/v1/sites/" + site + "/battery"), HttpMethod.DELETE,
+                    new HttpEntity<>(bearer(customer)), String.class).getStatusCode())
+                    .isEqualTo(HttpStatus.OK);
+
+            assertThat(entityTypes(site, customer))
+                    .as("GENAU Netz und Haus bleiben - kein pv-generation-Rest, kein Hybrid")
+                    .containsExactlyInAnyOrder("grid-meter", "house-load");
+            assertThat(count("SELECT count(*) FROM measurement_point WHERE site_id = '" + site
+                    + "' AND role NOT IN ('grid-meter','house-load')"))
+                    .as("auch in der DB keine weitere Zeile").isZero();
+            assertThat(count("SELECT count(*) FROM asset WHERE site_id = '" + site + "'"))
+                    .as("kein Asset, also keine stille Wiederkehr der Komposition").isZero();
+        } finally {
+            deleteSite(site);
+        }
+    }
+
+    /**
      * E1-Grenze: nur {@code battery-hybrid} bekommt den neuen Weg. Der
      * Hausverbrauch bleibt für den Kunden geschützt (er ist aus den Stammdaten
      * synthetisiert), der Entitäts-Löschweg weist ihn weiter mit 422 ab.
@@ -946,6 +999,15 @@ class ComponentAdoptionApiTest {
         } catch (SQLException e) {
             throw new IllegalStateException(e);
         }
+    }
+
+    /** Die entityType-Liste, wie das Portal sie liest ({@code GET …/entities}). */
+    private List<String> entityTypes(UUID site, String token) throws Exception {
+        List<String> out = new java.util.ArrayList<>();
+        for (JsonNode e : getJson("/api/v1/sites/" + site + "/entities", token).get("entities")) {
+            out.add(e.path("entityType").asText());
+        }
+        return out;
     }
 
     private String entityIdByRole(UUID site, String role) {
