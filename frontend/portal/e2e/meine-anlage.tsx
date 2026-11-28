@@ -24,7 +24,9 @@ import '../src/index.css';
  * ECHTE `TechnikSection` im Inhaltsrahmen der Schale, gegen per `page.route`
  * verdrahtete Routen. `?fall=ahrenberg` ist Halle 2 des Referenzunternehmens
  * (Standort ST-1), `?fall=entwurf` Halle 1 mit dem automatisch angelegten
- * Standort ohne Adresse, `?fall=ohne` ein Einzel-Anlagen-Kunde ohne Standort-Objekt.
+ * Standort ohne Adresse, `?fall=ohne` ein Einzel-Anlagen-Kunde ohne Standort-Objekt
+ * (noch ohne Tarif - der erste Wert), `?fall=mit-tarif` derselbe Kunde, aber
+ * schon mit einem Tarif (vp-anlage-s4: „Gilt ab“ fragt erst ab dem ZWEITEN Wert).
  */
 const fall = new URLSearchParams(window.location.search).get('fall') ?? 'ahrenberg';
 
@@ -47,7 +49,9 @@ const site: Site =
     ? { ...basis, id: FIXTURE_IDS.an1, name: 'Werk Ahrenberg – Halle 1' }
     : fall === 'ohne'
       ? { ...basis, id: 's-1', name: 'Hof Sonnenfeld' }
-      : basis;
+      : fall === 'mit-tarif'
+        ? { ...basis, id: 's-1', name: 'Hof Sonnenfeld', tarifArt: 'fest', tarifParamCtKwh: 30 }
+        : basis;
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>

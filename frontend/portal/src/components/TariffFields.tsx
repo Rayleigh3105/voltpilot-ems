@@ -53,6 +53,7 @@ export function TariffFields({
   onPriceMode,
   storedPriceMode,
   paramError = null,
+  bisherText = null,
 }: {
   tarifArt: TarifArt;
   onTarifArt: (art: TarifArt) => void;
@@ -73,6 +74,11 @@ export function TariffFields({
   storedPriceMode?: PriceMode;
   /** Der Satz am Preis-Feld (eigene Prüfung oder Ablehnung des Servers, Anlage-Flow a1 F4). */
   paramError?: string | null;
+  /**
+   * „Bisher 32,5 ct/kWh.“ (vp-anlage-s4, Bericht §6.6) - der Wert, der vor dieser
+   * Änderung galt; fehlt bei der ersten Angabe (nichts zum Vergleichen).
+   */
+  bisherText?: string | null;
 }) {
   // Die Entwürfe der jeweils anderen Tarifart. Bewusst lokal: sie sind reine
   // Eingabe-Ergonomie, gespeichert wird immer nur der Wert der aktuellen Art.
@@ -188,6 +194,11 @@ export function TariffFields({
               onParam(e.target.value);
             }}
           />
+          {bisherText && (
+            <p className="vp-note" style={{ margin: 0 }}>
+              {bisherText}
+            </p>
+          )}
           <p className="vp-note" style={{ margin: 0 }}>
             {field.help}
           </p>

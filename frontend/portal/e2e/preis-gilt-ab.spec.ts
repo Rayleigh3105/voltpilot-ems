@@ -4,12 +4,13 @@ import { expect, test, type Page, type Route } from '@playwright/test';
 import type { StandorteAmStichtag } from '../src/api';
 
 /**
- * „Ab wann?“ beim Stromtarif (vp-tarif-ab-tag): die echte Einstellungsseite
- * (`e2e/meine-anlage.html?fall=ohne`) gegen eine gemockte Cloud. Das Feld ist
- * mit heute vorbelegt, ein früherer Tag geht über den Kalender, ein künftiger
- * ist gesperrt, „Schon immer“ berichtigt von Anfang an - und der Satz darunter
- * sagt jeweils, was mit den Erlösen geschieht. Tarif und Preisblatt reisen mit
- * DEMSELBEN Tag.
+ * „Gilt ab …“ beim Stromtarif (vp-tarif-ab-tag, Zeile seit vp-anlage-s4, Bericht
+ * vp-anlage-konzept-n1 §6.6): die echte Einstellungsseite gegen eine gemockte
+ * Cloud. Der ERSTE Wert (`?fall=ohne`) fragt nichts - keine Zeile. Ab dem
+ * ZWEITEN Wert (`?fall=mit-tarif`) steht eine Zeile „Gilt ab heute · ändern“;
+ * ein Tipp öffnet drei Antworten - Ab heute, Ab einem Tag (auch in der
+ * Zukunft, über den Kalender), Schon immer (Berichtigung von Anfang an) - und
+ * der Satz darunter sagt jeweils, was mit den Erlösen geschieht.
  *
  * Mit `PREIS_GILT_AB_BILDER=<Ordner>` legt der Lauf je Breite Bilder ab.
  */
@@ -69,64 +70,70 @@ async function ohneUeberlauf(page: Page, breite: number, name: string) {
   await page.locator('.vp-modal .dbody').last().screenshot({ path: join(BILDER, `${name}-${breite}-blatt.png`) });
 }
 
-test.describe('Stromtarif: Ab wann?', () => {
+test.describe('Stromtarif: Gilt ab', () => {
   test.beforeEach(({}, info) => {
     test.skip(info.project.name !== 'desktop-chromium', 'eine Bühne, zwei Breiten');
   });
 
+  test('der erste Wert fragt nichts - keine Zeile', async ({ page }) => {
+    await verdrahte(page);
+    await page.goto('/e2e/meine-anlage.html?fall=ohne');
+    await expect(page.locator('#technik-geld')).toBeVisible();
+    await page.locator('#technik-geld').getByRole('button', { name: /Stromtarif/ }).first().click();
+    const blatt = page.getByRole('dialog', { name: 'Stromtarif' });
+    await expect(blatt.getByRole('combobox', { name: 'Stromtarif' })).toBeVisible();
+    await expect(blatt.getByTestId('preis-gilt-ab')).toHaveCount(0);
+  });
+
   for (const breite of BREITEN) {
-    test(`ab einem früheren Tag, dann schon immer - ${breite} px`, async ({ page }) => {
+    test(`ab dem zweiten Wert: heute, ein künftiger Tag, dann schon immer - ${breite} px`, async ({ page }) => {
       const gesendet = await verdrahte(page);
       await page.setViewportSize({ width: breite, height: breite < 720 ? 812 : 900 });
-      await page.goto('/e2e/meine-anlage.html?fall=ohne');
+      await page.goto('/e2e/meine-anlage.html?fall=mit-tarif');
       await expect(page.locator('#technik-geld')).toBeVisible();
 
       await page.locator('#technik-geld').getByRole('button', { name: /Stromtarif/ }).first().click();
       const blatt = page.getByRole('dialog', { name: 'Stromtarif' });
       const feld = blatt.getByTestId('preis-gilt-ab');
-      await expect(feld).toContainText('Ab wann?');
+      await expect(feld).toContainText('Gilt ab heute');
       await expect(feld).toContainText('Ab heute. Die Erlöse der Tage davor bleiben, wie sie waren.');
+      await expect(blatt).toContainText('Bisher 30,0 ct/kWh.');
 
-      await blatt.getByRole('combobox', { name: 'Stromtarif' }).click();
-      await page.getByRole('option', { name: 'Fest (ct/kWh)' }).click();
       await blatt.getByLabel('Arbeitspreis (all-in, brutto) (ct/kWh)').fill('32,5');
       await ohneUeberlauf(page, breite, 'tarif-ab-heute');
 
-      // Ein früherer Tag über den Kalender: drei Tage zurück (ggf. im Vormonat).
+      // Ein Tipp auf „ändern“ öffnet die drei Antworten.
+      await feld.getByRole('button', { name: 'ändern' }).click();
+      await expect(feld.getByRole('radio', { name: 'Ab heute' })).toBeChecked();
+
+      // Ab einem Tag - über den Kalender, auch in der Zukunft (vp-anlage-s4).
       const jetzt = new Date();
-      const heute = berlinTag(jetzt);
-      const frueher = berlinTag(new Date(jetzt.getTime() - 3 * 86_400_000));
-      await feld.getByRole('combobox', { name: 'Ab wann?' }).click();
-      const kalender = page.getByRole('grid', { name: 'Ab wann?' });
+      const kuenftig = berlinTag(new Date(jetzt.getTime() + 5 * 86_400_000));
+      await feld.getByRole('radio', { name: /Ab einem Tag/ }).click();
+      await feld.getByRole('combobox', { name: /Ab welchem Tag/ }).click();
+      const kalender = page.getByRole('grid', { name: /Ab welchem Tag/ });
       await expect(kalender).toBeVisible();
-      // Morgen ist nicht wählbar - nie in der Zukunft.
-      const morgen = berlinTag(new Date(jetzt.getTime() + 86_400_000));
-      const morgenKnopf = kalender.locator(`[data-iso="${morgen}"]`);
-      if (await morgenKnopf.count()) await expect(morgenKnopf.first()).toBeDisabled();
-      if (frueher.slice(0, 7) !== heute.slice(0, 7) && !(await kalender.locator(`[data-iso="${frueher}"]`).count())) {
-        await page.getByRole('button', { name: 'Voriger Monat' }).click();
+      const heute = berlinTag(jetzt);
+      if (kuenftig.slice(0, 7) !== heute.slice(0, 7) && !(await kalender.locator(`[data-iso="${kuenftig}"]`).count())) {
+        await page.getByRole('button', { name: 'Nächster Monat' }).click();
       }
-      await kalender.locator(`[data-iso="${frueher}"]`).first().click();
-      const [j, mo, t] = frueher.split('-');
-      await expect(feld).toContainText(
-        `Ab dem ${t}.${mo}.${j}. Die Erlöse ab diesem Tag werden neu berechnet, die davor bleiben.`,
-      );
+      await kalender.locator(`[data-iso="${kuenftig}"]`).first().click();
+      const [j, mo, t] = kuenftig.split('-');
+      await expect(feld).toContainText(`Ab dem ${t}.${mo}.${j}. Bis dahin gilt der bisherige Wert.`);
       await ohneUeberlauf(page, breite, 'tarif-ab-tag');
 
       // „Schon immer“ berichtigt von Anfang an.
-      await feld.getByText(/Schon immer/).click();
-      await expect(feld.getByRole('checkbox', { name: /Schon immer/ })).toBeChecked();
+      await feld.getByRole('radio', { name: /Schon immer/ }).click();
       await expect(feld).toContainText('Alle bisherigen Erlöse werden mit dem neuen Wert neu berechnet.');
       await ohneUeberlauf(page, breite, 'tarif-schon-immer');
-      await feld.getByText(/Schon immer/).click();
-      await expect(feld.getByRole('checkbox', { name: /Schon immer/ })).not.toBeChecked();
+      await feld.getByRole('radio', { name: 'Ab heute' }).click();
 
       await blatt.getByRole('button', { name: 'Speichern' }).click();
       await expect(blatt).toBeHidden();
       expect(gesendet).toEqual([
         {
           pfad: 'site',
-          body: expect.objectContaining({ tarifArt: 'fest', tarifParamCtKwh: 32.5, tarifGueltigAb: frueher }),
+          body: expect.objectContaining({ tarifArt: 'fest', tarifParamCtKwh: 32.5, tarifGueltigAb: heute }),
         },
       ]);
     });

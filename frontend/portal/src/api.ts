@@ -253,7 +253,7 @@ export type SupplyPriceUpdate = Partial<{
   vertriebsaufschlagCt: number | null;
   ustPct: number | null;
   komponentenStand: string | null;
-  /** Ab wann das geänderte Preisblatt gilt (vp-tarif-ab-tag): `JJJJ-MM-TT` bis heute, `beginn`; fehlt = heute. */
+  /** Ab wann das geänderte Preisblatt gilt (vp-tarif-ab-tag/vp-anlage-s4): `JJJJ-MM-TT` - Vergangenheit, heute oder Zukunft -, `beginn`; fehlt = heute. */
   gueltigAb: string;
 }>;
 
@@ -345,8 +345,10 @@ export interface CreateSiteInput {
    */
   maxFeedInKw?: number | null;
   /**
-   * Ab wann ein GEÄNDERTER Tarif gilt (vp-tarif-ab-tag): `JJJJ-MM-TT` (heute oder
-   * davor) oder `beginn`; fehlt = heute. Ein unveränderter Tarif zeichnet nichts auf.
+   * Ab wann ein GEÄNDERTER Tarif gilt (vp-tarif-ab-tag/vp-anlage-s4): `JJJJ-MM-TT` -
+   * Vergangenheit, heute oder Zukunft - oder `beginn`; fehlt = heute. Ein unveränderter
+   * Tarif zeichnet nichts auf; ein künftiger Tag ändert den heute wirksamen Tarif nicht
+   * sofort (`PreisfassungZustellungLaeufer` zieht ihn an seinem Tag nach).
    */
   tarifGueltigAb?: string;
 }

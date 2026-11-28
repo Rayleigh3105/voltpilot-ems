@@ -667,6 +667,15 @@ voltpilot:
   # Zuordnung ab site.created_at, einer mit mehreren je Anlage einen Vorschlag.
   # Idempotent; ändert keine Anlage, keinen Push, kein Kommando. `enabled` ist
   # der Not-Aus des Start-Laufs - Vorgabe AN, im Testlauf AUS (surefire).
+  # Preisfassung-Zustellung (vp-anlage-s4, Bericht vp-anlage-konzept-n1 §6.6/§9 E4): stuendlich je Anlage
+  # die jetzt wirksame Preisfassung gegen site/site_supply_price vergleichen und nur bei einem Unterschied
+  # den Tarif, das Preisblatt oder die Einspeiseverguetung nachziehen (eine kuenftige Fassung an ihrem
+  # Tag). Vorgabe AN, im Testlauf AUS (surefire); wer ihn prueft, ruft PreisfassungZustellungLaeufer.lauf()
+  # selbst.
+  preisfassung:
+    zustellung:
+      enabled: ${VOLTPILOT_PREISFASSUNG_ZUSTELLUNG_ENABLED:true}
+      cron: ${VOLTPILOT_PREISFASSUNG_ZUSTELLUNG_CRON:0 2 * * * *}
   uems:
     # AP-14 IP-18 (Kasten E11): interne UUID des Kundenbereichs "VoltPilot
     # Dauerlaeufer (intern)" - zwei simulierte Boxen, die dauerhaft den Weg

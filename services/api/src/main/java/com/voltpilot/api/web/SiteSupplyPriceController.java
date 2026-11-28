@@ -10,6 +10,7 @@ import com.voltpilot.api.zugriff.Recht;
 import com.voltpilot.api.zugriff.RechtZiel;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.time.format.DateTimeParseException;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -66,6 +67,9 @@ public class SiteSupplyPriceController {
     /** NUMERIC(6,3) upper bound for the component columns. */
     private static final BigDecimal COMPONENT_MAX = new BigDecimal("999.999");
 
+    /** vp-anlage-s4: „heute“ für die Frage, ob ein {@code gueltigAb} künftig liegt. */
+    private static final ZoneId BERLIN = ZoneId.of("Europe/Berlin");
+
     private final SiteSupplyPriceRepository supplyPrices;
     private final PreisfassungRepository preisfassungen;
     private final Geltungsbereich geltungsbereich;
@@ -85,9 +89,15 @@ public class SiteSupplyPriceController {
 
     /**
      * Writes the present fields; a changed sheet applies from {@code gueltigAb}
-     * ({@link PreisGueltigAb}: an ISO day up to today, {@code "beginn"}, absent =
-     * today) - the database records the Preisfassung in the same transaction
+     * ({@link PreisGueltigAb}: an ISO day, {@code "beginn"}, absent = today) -
+     * the database records the Preisfassung in the same transaction
      * (vp-tarif-ab-tag), the energy before that day keeps its old sheet.
+     *
+     * <p>vp-anlage-s4: a day AFTER today leaves {@code site_supply_price}
+     * (today's effective sheet) untouched and records the requested fields,
+     * merged onto the current sheet, as a future Preisfassung instead
+     * ({@link PreisfassungRepository#voraus}); {@code PreisfassungZustellungLaeufer}
+     * writes them into {@code site_supply_price} once the day arrives.
      */
     @PutMapping
     @Recht(value = "anlage.verwalten", ziel = RechtZiel.ANLAGE)
@@ -99,7 +109,8 @@ public class SiteSupplyPriceController {
         if (tenantId == null) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Kein Mandant im Token.");
         }
-        preisfassungen.abSetzen(PreisGueltigAb.pruefen(body == null ? null : body.get("gueltigAb")));
+        String gueltigAb = PreisGueltigAb.pruefen(body == null ? null : body.get("gueltigAb"));
+        LocalDate ab = parseTagOderNull(gueltigAb);
         Map<String, Object> present = new LinkedHashMap<>();
         if (body != null) {
             for (Map.Entry<String, String> field : NUMERIC_FIELDS.entrySet()) {
@@ -118,7 +129,39 @@ public class SiteSupplyPriceController {
                 present.put("komponenten_stand", dateValue(body.get("komponentenStand")));
             }
         }
+        if (ab != null && ab.isAfter(LocalDate.now(BERLIN))) {
+            if (present.isEmpty()) {
+                return supplyPrices.find(siteId); // nothing requested to change
+            }
+            SupplyPriceDto vorher = supplyPrices.find(siteId);
+            preisfassungen.voraus(siteId, "preisblatt", ab, null, null, true,
+                    feld(present, "netzentgelt_arbeitspreis_ct", vorher.netzentgeltArbeitspreisCt()),
+                    feld(present, "stromsteuer_ct", vorher.stromsteuerCt()),
+                    feld(present, "konzessionsabgabe_ct", vorher.konzessionsabgabeCt()),
+                    feld(present, "umlagen_ct", vorher.umlagenCt()),
+                    feld(present, "vertriebsaufschlag_ct", vorher.vertriebsaufschlagCt()),
+                    present.containsKey("ust_pct") ? (BigDecimal) present.get("ust_pct")
+                            : vorher.present() ? vorher.ustPct() : new BigDecimal("19.0"),
+                    present.containsKey("komponenten_stand") ? (LocalDate) present.get("komponenten_stand")
+                            : vorher.komponentenStand(),
+                    null, null);
+            return vorher; // site_supply_price bleibt unverändert, bis der Tag kommt
+        }
+        preisfassungen.abSetzen(gueltigAb);
         return supplyPrices.upsert(siteId, tenantId, present);
+    }
+
+    /** {@code gueltigAb} ist {@code null}, ein ISO-Tag oder {@code "beginn"} - letzteres ist nie künftig. */
+    private static LocalDate parseTagOderNull(String gueltigAb) {
+        if (gueltigAb == null || PreisfassungRepository.BEGINN.equals(gueltigAb)) {
+            return null;
+        }
+        return LocalDate.parse(gueltigAb);
+    }
+
+    /** Der künftige Wert eines Preisblatt-Felds: das Gesendete, sonst der heutige Stand. */
+    private static BigDecimal feld(Map<String, Object> present, String key, BigDecimal vorher) {
+        return present.containsKey(key) ? (BigDecimal) present.get(key) : vorher;
     }
 
     /** RLS makes a foreign site invisible; that is a 404, not a 403. */

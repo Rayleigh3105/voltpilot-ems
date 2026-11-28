@@ -649,19 +649,30 @@ describe('Einstellungen · Stromtarif im Blatt', () => {
     restore();
   });
 
-  it('„Ab wann?“: vorbelegt mit heute, „Schon immer“ berichtigt von Anfang an (vp-tarif-ab-tag)', async () => {
+  it('„Gilt ab …“: vorbelegt mit heute, nur ab dem ZWEITEN Wert (vp-tarif-ab-tag/vp-anlage-s4)', async () => {
+    const { restore } = await renderEinstellungen({ maxFeedInKw: 75 });
+    const b = await blatt('Stromtarif');
+    // Ein Tarif „Ohne Angabe“ (der erste Wert) fragt nichts - keine Zeile.
+    expect(within(b).queryByTestId('preis-gilt-ab')).toBeNull();
+    restore();
+  });
+
+  it('„Gilt ab …“: eine Zeile, „ändern“ öffnet drei Antworten, „Schon immer“ berichtigt von Anfang an', async () => {
     const updateSite = vi
       .spyOn(api, 'updateSite')
       .mockResolvedValue({ ...eegSite, tarifArt: 'fest', tarifParamCtKwh: 32.5 });
-    const { onSiteSaved, restore } = await renderEinstellungen({ maxFeedInKw: 75 });
+    const { onSiteSaved, restore } = await renderEinstellungen({
+      tarifArt: 'fest', tarifParamCtKwh: 30, maxFeedInKw: 75,
+    });
 
     const b = await blatt('Stromtarif');
     const feld = within(b).getByTestId('preis-gilt-ab');
+    expect(feld.querySelector('.vp-giltab-zeile')?.textContent).toBe('Gilt ab heuteändern');
+    expect(within(b).getByText('Bisher 30,0 ct/kWh.')).toBeInTheDocument();
     expect(within(feld).getByText('Ab heute. Die Erlöse der Tage davor bleiben, wie sie waren.')).toBeInTheDocument();
-    fireEvent.click(within(b).getByRole('combobox', { name: 'Stromtarif' }));
-    fireEvent.click(screen.getByRole('option', { name: 'Fest (ct/kWh)' }));
+    fireEvent.click(within(feld).getByRole('button', { name: 'ändern' }));
     fireEvent.change(within(b).getByLabelText('Arbeitspreis (all-in, brutto) (ct/kWh)'), { target: { value: '32,5' } });
-    fireEvent.click(within(feld).getByRole('checkbox', { name: /Schon immer/ }));
+    fireEvent.click(within(feld).getByRole('radio', { name: /Schon immer/ }));
     expect(
       within(feld).getByText('Alle bisherigen Erlöse werden mit dem neuen Wert neu berechnet.'),
     ).toBeInTheDocument();
@@ -673,6 +684,34 @@ describe('Einstellungen · Stromtarif im Blatt', () => {
       tarifParamCtKwh: 32.5,
       tarifGueltigAb: 'beginn',
     }));
+    updateSite.mockRestore();
+    restore();
+  });
+
+  it('„Gilt ab …“: „Ab einem Tag“ nimmt auch einen künftigen Tag an', async () => {
+    const updateSite = vi
+      .spyOn(api, 'updateSite')
+      .mockResolvedValue({ ...eegSite, tarifArt: 'fest', tarifParamCtKwh: 32.5 });
+    const { onSiteSaved, restore } = await renderEinstellungen({
+      tarifArt: 'fest', tarifParamCtKwh: 30, maxFeedInKw: 75,
+    });
+
+    const b = await blatt('Stromtarif');
+    const feld = within(b).getByTestId('preis-gilt-ab');
+    fireEvent.click(within(feld).getByRole('button', { name: 'ändern' }));
+    fireEvent.click(within(feld).getByRole('radio', { name: /Ab einem Tag/ }));
+    expect(within(feld).getByText(/Bis dahin gilt der bisherige Wert\./)).toBeInTheDocument();
+    fireEvent.change(within(b).getByLabelText('Arbeitspreis (all-in, brutto) (ct/kWh)'), { target: { value: '32,5' } });
+    fireEvent.click(within(b).getByRole('button', { name: 'Speichern' }));
+
+    await waitFor(() => expect(onSiteSaved).toHaveBeenCalled());
+    expect(updateSite).toHaveBeenCalledWith('s-1', expect.objectContaining({
+      tarifArt: 'fest',
+      tarifParamCtKwh: 32.5,
+      tarifGueltigAb: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+    }));
+    const tag = updateSite.mock.calls[0][1].tarifGueltigAb as string;
+    expect(tag > new Date().toISOString().slice(0, 10)).toBe(true);
     updateSite.mockRestore();
     restore();
   });

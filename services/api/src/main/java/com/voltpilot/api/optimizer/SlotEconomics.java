@@ -271,14 +271,17 @@ public final class SlotEconomics {
     }
 
     /**
-     * {@code JOIN} of TODAY's Preisfassung of the site (the open-ended one; a
-     * Fassung never starts after today) as alias {@code pf} - for site-level
-     * labels and the current configuration, which equal {@code site} /
-     * {@code site_supply_price}.
+     * {@code JOIN} of TODAY's Preisfassung of the site as alias {@code pf} -
+     * for site-level labels and the current configuration, which equal
+     * {@code site} / {@code site_supply_price}. Since vp-anlage-s4 a Fassung
+     * CAN start after today (a change entered for a future day, not yet
+     * delivered to {@code site} by {@code PreisfassungZustellungLaeufer}), so
+     * this is no longer simply "the open-ended one" - it is
+     * {@link #preisFassungJoinSql} evaluated at {@code now()}, the same
+     * as-of-timestamp join every other reader uses.
      */
     public static String heutigePreisFassungJoinSql(String siteIdExpr) {
-        return "JOIN anlage_preiszeitraum pf ON pf.site_id = " + siteIdExpr
-                + " AND pf.bis = 'infinity'::timestamptz ";
+        return preisFassungJoinSql(siteIdExpr, "now()");
     }
 
     /** The maintained-sheet gate in SQL (SupplyPrice.hasComponents twin). */
