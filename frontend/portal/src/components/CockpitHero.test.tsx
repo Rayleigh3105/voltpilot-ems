@@ -360,4 +360,20 @@ describe('Anzeige-Werte: die vier Knoten gehen nach dem Runden immer auf (Captai
       ?.querySelector('b');
     expect(kopfzahl?.textContent).toBe(`0,4${NB}kW`);
   });
+
+  /**
+   * Review-Befund zu PR #2058: die Herkunft-Mischung im Blatt des Haus-Knotens rechnete noch mit dem
+   * vollpräzisen Rohwert (Sonne 0,02 kW) statt mit der angezeigten Zahl (Sonne „0,0 kW keine
+   * Erzeugung“) und zeigte „Sonne 5 % · Speicher 95 % · Netz 0 %“ - ein Anteil, den der Sonnen-Knoten
+   * gar nicht ausweist. Herkunft muss aus denselben (balancierten, gerundeten) Werten rechnen wie die
+   * Knoten.
+   */
+  it('die Herkunft-Mischung im Blatt rechnet mit den angezeigten, nicht den rohen Werten (Sonne 0 %, nicht 5 %)', async () => {
+    const snap: LiveSnapshot = { pvKw: 0.02, loadKw: 0.46, gridKw: 0.03, battKw: -0.44, socPct: 82, socAt: '2026-11-28T20:13:00Z' };
+    const { container } = render(<CockpitHero topology={null} snapshot={snap} onOpenSub={() => {}} />);
+    await waitFor(() => expect(container.querySelector('.vp-lp')).not.toBeNull());
+    fireEvent.click(container.querySelector('.vp-lp-k-load')!);
+    const blatt = await screen.findByRole('dialog');
+    expect(blatt.querySelector('.vp-eb-legende')?.textContent).toBe(`Sonne 0${NB}%Speicher 100${NB}%Netz 0${NB}%`);
+  });
 });

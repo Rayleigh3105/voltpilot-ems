@@ -12,6 +12,12 @@ import { mkdir } from 'node:fs/promises';
 const NB = ' ';
 const knoten = (page: Page, rolle: string) => (rolle === 'batt' ? page.locator('.vp-lp-batt') : page.locator(`.vp-lp-k-${rolle}`));
 
+// Das Blatt federt von unten herein (`--vp-motion-page`); ohne `prefers-reduced-motion` zeigt ein
+// Screenshot mitten in der Animation ein scheinbar abgeschnittenes Blatt (Review-Befund PR #2058).
+test.beforeEach(async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+});
+
 async function ohneUeberlauf(page: Page) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
   expect(await page.locator('main').evaluate((el) => [...el.querySelectorAll('*')].filter((e) => {

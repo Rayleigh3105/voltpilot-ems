@@ -125,6 +125,14 @@ function tick(v: number): number {
 
 type AnzeigeRolle = 'load' | 'grid' | 'batt' | 'pv';
 
+interface AbsorberEingabe {
+  loadKanonisch: boolean;
+  gridKanonisch: boolean;
+  pvKanonisch: boolean;
+  hatBatt: boolean;
+  hatPv: boolean;
+}
+
 /**
  * Die Rollen, die der Reihe nach versuchen, die Rundung und einen Rest im Messrauschen zu tragen, wenn
  * die Bilanz stimmt: zuerst die, die NICHT die Zahl einer eigenen, kanonischen Zuordnung ist (Konzept
@@ -138,13 +146,7 @@ type AnzeigeRolle = 'load' | 'grid' | 'batt' | 'pv';
  * der erste eine Zahl ergäbe, die diese Rolle nicht zeigen darf (Haus/Sonne nie negativ - Regel 7 der
  * Verträge: „Verbrauch“ und „Erzeugung“ sind ihrer Natur nach nie negativ).
  */
-function absorberKandidaten(o: {
-  loadKanonisch: boolean;
-  gridKanonisch: boolean;
-  pvKanonisch: boolean;
-  hatBatt: boolean;
-  hatPv: boolean;
-}): AnzeigeRolle[] {
+function absorberKandidaten(o: AbsorberEingabe): AnzeigeRolle[] {
   const kandidaten: AnzeigeRolle[] = [];
   if (!o.loadKanonisch) kandidaten.push('load');
   if (!o.gridKanonisch) kandidaten.push('grid');
@@ -157,36 +159,59 @@ function absorberKandidaten(o: {
  * Die Werte, wie die Bühne sie zeigt ({@link FlussBilanz.anzeigeWerte}). Ohne Kandidaten oder bei
  * einer nicht stimmigen Bilanz unverändert; fehlt einer der vier Werte, lässt sich nichts herleiten.
  *
+ * ALLE VIER Werte kommen - sobald ein Kandidat greift - aus derselben Rundungs-Stufe (0,1 kW), nicht
+ * nur der eine hergeleitete: sonst rechnet die Herkunft ({@link herkunftMoment}, die Mix-Anteile im
+ * Blatt) noch mit dem vollpräzisen Rohwert eines NICHT hergeleiteten Feldes weiter, während der Knoten
+ * längst die gerundete Zahl zeigt - Review-Befund PR #2058: Sonne 0,02 kW (Knoten zeigt „0,0 kW keine
+ * Erzeugung“) floss ungerundet in die Herkunft („Sonne 5 %“), obwohl die Anzeige „0,0 kW“ dort keinen
+ * Anteil mehr hätte. Für die TEXT-Anzeige ändert das nichts (`kw()`/`zahl()` runden ohnehin genauso),
+ * aber jede Rechnung, die direkt mit `anzeigeWerte` weiterrechnet (Herkunft, Anteile, Prozente), sieht
+ * jetzt dieselben vier Zahlen wie die Knoten.
+ *
+ * AUSNAHME: ein kanonisch zugeordnetes Feld (Verbrauch/Netz/Sonne mit eigener Rollen-Zuordnung) bleibt
+ * seine exakte, servergelieferte Zahl - das ist eine feste Zuweisung, keine unabhängig gerundete
+ * Messung mit Rundungsrauschen, und genau deshalb ist es nie selbst Kandidat für die Herleitung
+ * (s. {@link absorberKandidaten}). Seine Anzeige rundet trotzdem ganz normal über `kw()`/`zahl()`.
+ *
  * Haus und Sonne sind ihrer Natur nach nie negativ (`LiveSnapshot.loadKw`/`pvKw`, s. `live.ts`) - ein
  * Rest im Messrauschen darf sie nicht unters Nichts drücken (Befund: Sonne 0,04 kW, Netz -0,06 kW
  * Einspeisung, Speicher ruht, Haus ~0 kW ergäbe als Haus PV+Netz−Speicher = 0,0 + (-0,1) − 0 = -0,1 kW -
  * ein unmögliches „Verbrauch -0,1 kW"). Würde der erste Kandidat das zeigen, springt diese Funktion zum
  * nächsten Kandidaten (Netz und Speicher dürfen beide Vorzeichen zeigen - Bezug/Einspeisung bzw.
  * lädt/entlädt sind beides echte Zustände, kein unmöglicher Wert); ergibt keiner der Kandidaten eine
- * zulässige Zahl, bleiben alle vier Werte unverändert (`werte`) - lieber die unveränderte Rundung als
- * eine unmögliche Anzeige.
+ * zulässige Zahl, bleiben alle vier Werte unverändert (`werte`, ROH) - lieber die unveränderte Rundung
+ * als eine unmögliche Anzeige.
  */
-function anzeigeWerteVon(werte: FlussWerte, stimmig: boolean, kandidaten: readonly AnzeigeRolle[]): FlussWerte {
+function anzeigeWerteVon(werte: FlussWerte, stimmig: boolean, o: AbsorberEingabe): FlussWerte {
   const { pv, grid, batt, load } = werte;
   if (!stimmig || pv == null || grid == null || batt == null || load == null) return werte;
   const PV = tick(pv);
   const GR = tick(grid);
   const BA = tick(batt);
   const LO = tick(load);
-  for (const rolle of kandidaten) {
+  // Alle vier auf 0,1 kW gerundet, außer ein kanonisch zugeordnetes Feld: das bleibt exakt - die
+  // Basis, aus der EIN Feld unten noch die Herleitung bekommt.
+  const getickt: FlussWerte = {
+    ...werte,
+    pv: o.pvKanonisch ? pv : PV,
+    grid: o.gridKanonisch ? grid : GR,
+    batt: BA,
+    load: o.loadKanonisch ? load : LO,
+  };
+  for (const rolle of absorberKandidaten(o)) {
     switch (rolle) {
       case 'load': {
         const v = PV + GR - BA;
-        if (v >= 0) return { ...werte, load: v };
+        if (v >= 0) return { ...getickt, load: v };
         break;
       }
       case 'grid':
-        return { ...werte, grid: BA + LO - PV };
+        return { ...getickt, grid: BA + LO - PV };
       case 'batt':
-        return { ...werte, batt: PV + GR - LO };
+        return { ...getickt, batt: PV + GR - LO };
       case 'pv': {
         const v = BA + LO - GR;
-        if (v >= 0) return { ...werte, pv: v };
+        if (v >= 0) return { ...getickt, pv: v };
         break;
       }
     }
@@ -209,14 +234,13 @@ export function anzeigeWerteFuerJetzt(
 ): FlussWerte {
   const restKw = bilanzRest(jetzt.werte);
   const stimmig = restKw == null || Math.abs(restKw) <= bilanzToleranz(jetzt.werte);
-  const kandidaten = absorberKandidaten({
+  return anzeigeWerteVon(jetzt.werte, stimmig, {
     loadKanonisch: aktiv(rollen?.load) != null,
     gridKanonisch: aktiv(rollen?.grid) != null,
     pvKanonisch: aktiv(rollen?.pv) != null,
     hatBatt: jetzt.hat.batt,
     hatPv: jetzt.hat.pv,
   });
-  return anzeigeWerteVon(jetzt.werte, stimmig, kandidaten);
 }
 
 function summe(teile: PvContribution[]): number {
@@ -347,13 +371,6 @@ export function flussBilanz(e: FlussBilanzEingabe): FlussBilanz {
 
   const restKw = bilanzRest(werte);
   const stimmig = restKw == null || Math.abs(restKw) <= bilanzToleranz(werte);
-  const kandidaten = absorberKandidaten({
-    loadKanonisch: !!loadRolle,
-    gridKanonisch: !!gridRolle,
-    pvKanonisch: !!pvRolle,
-    hatBatt: hat.batt,
-    hatPv: hat.pv,
-  });
   return {
     ...basis,
     werte,
@@ -364,7 +381,13 @@ export function flussBilanz(e: FlussBilanzEingabe): FlussBilanz {
     luecken: lebt ? luecken : [],
     restKw,
     stimmig,
-    anzeigeWerte: anzeigeWerteVon(werte, stimmig, kandidaten),
+    anzeigeWerte: anzeigeWerteVon(werte, stimmig, {
+      loadKanonisch: !!loadRolle,
+      gridKanonisch: !!gridRolle,
+      pvKanonisch: !!pvRolle,
+      hatBatt: hat.batt,
+      hatPv: hat.pv,
+    }),
   };
 }
 

@@ -234,6 +234,14 @@ describe('Anzeige-Werte: Sonne + Netz − Speicher − Haus geht nach dem Runden
     // Mit Herleitung zeigt Haus denselben Wert wie Speicher (0,4 kW) - der Fluss geht auf.
     expect(zahl(Math.abs(b.anzeigeWerte.load!))).toBe('0,4');
     gehtNachDemRundenAuf(b.anzeigeWerte);
+    // Review-Befund zu PR #2058: die Herkunft rechnete noch mit dem vollpräzisen Rohwert der Sonne
+    // (0,02 kW) und zeigte „Sonne 5 %“, obwohl der Sonnen-Knoten „0,0 kW keine Erzeugung“ zeigt - kein
+    // Anteil mehr. Mit `anzeigeWerte` (alle vier Felder auf derselben Rundungs-Stufe) trägt die Sonne
+    // hier keinen Anteil, der Speicher den ganzen Verbrauch.
+    const herkunft = herkunftMoment(b.anzeigeWerte)!;
+    expect(herkunft['pv>load']).toBe(0);
+    expect(herkunft['batt>load']).toBeCloseTo(0.4, 6);
+    expect(herkunft['grid>load']).toBe(0);
   });
 
   it('500 zufällige, aber stimmige Momente gehen nach dem Runden immer auf (Laden, Entladen, Bezug, Einspeisung, Nacht, Überschuss)', () => {

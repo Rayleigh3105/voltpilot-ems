@@ -17,6 +17,7 @@ import '../designsystem/tokens/typography.css';
 import '../designsystem/tokens/spacing.css';
 import '../designsystem/tokens/effects.css';
 import '../designsystem/components/core/core.css';
+import '../designsystem/components/shell/shell.css';
 import '../src/index.css';
 
 const FAELLE: Record<string, LiveSnapshot> = {
