@@ -23,7 +23,6 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Der Tageswechsel einer künftigen Preisfassung (vp-anlage-s4, Bericht vp-anlage-konzept-n1 §6.6/§9 E4): eine
@@ -116,8 +115,12 @@ public class PreisfassungZustellungLaeufer {
     /**
      * Zieht EINE Anlage nach, wenn die jetzt wirksame Fassung von {@code site}/{@code site_supply_price} abweicht.
      * {@code true}, wenn etwas geschrieben wurde. Muss unter einem aktiven {@link TenantContext} laufen.
+     *
+     * <p>Die drei Teile (Tarif, Einspeisevergütung, Preisblatt) schreibt sie als DREI eigene Anweisungen, nicht in
+     * einer Transaktion: ein Selbstaufruf aus {@link #lauf()} innerhalb derselben Klasse würde Springs Proxy ohnehin
+     * umgehen ({@code @Transactional} griffe hier nicht), und die zustandslose Vergleichs-Konvergenz (wie bei
+     * {@code LadeparkGrenzeLaeufer}) macht das unschädlich - ein Abbruch mittendrin holt der nächste Takt nach.
      */
-    @Transactional
     public boolean zustellen(UUID siteId) {
         JetzigeFassung jetzt = jetzigeFassung(siteId);
         if (jetzt == null) {

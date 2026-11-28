@@ -39,7 +39,7 @@ export function PreisGiltAbFeld({
   const [offen, setOffen] = useState(false);
   const wahlId = `${idPrefix}-giltab-wahl`;
   const heute = heuteBerlin();
-  const istHeute = !wert.schonImmer && wert.tag === heute;
+  const istHeute = !wert.schonImmer && (!wert.tag || wert.tag === heute);
   const istTag = !wert.schonImmer && !istHeute;
 
   return (

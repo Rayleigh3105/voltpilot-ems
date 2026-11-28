@@ -134,17 +134,26 @@ public class SiteSupplyPriceController {
                 return supplyPrices.find(siteId); // nothing requested to change
             }
             SupplyPriceDto vorher = supplyPrices.find(siteId);
-            preisfassungen.voraus(siteId, "preisblatt", ab, null, null, true,
-                    feld(present, "netzentgelt_arbeitspreis_ct", vorher.netzentgeltArbeitspreisCt()),
-                    feld(present, "stromsteuer_ct", vorher.stromsteuerCt()),
-                    feld(present, "konzessionsabgabe_ct", vorher.konzessionsabgabeCt()),
-                    feld(present, "umlagen_ct", vorher.umlagenCt()),
-                    feld(present, "vertriebsaufschlag_ct", vorher.vertriebsaufschlagCt()),
-                    present.containsKey("ust_pct") ? (BigDecimal) present.get("ust_pct")
-                            : vorher.present() ? vorher.ustPct() : new BigDecimal("19.0"),
-                    present.containsKey("komponenten_stand") ? (LocalDate) present.get("komponenten_stand")
-                            : vorher.komponentenStand(),
-                    null, null);
+            BigDecimal netz = feld(present, "netzentgelt_arbeitspreis_ct", vorher.netzentgeltArbeitspreisCt());
+            BigDecimal strom = feld(present, "stromsteuer_ct", vorher.stromsteuerCt());
+            BigDecimal konz = feld(present, "konzessionsabgabe_ct", vorher.konzessionsabgabeCt());
+            BigDecimal uml = feld(present, "umlagen_ct", vorher.umlagenCt());
+            BigDecimal vert = feld(present, "vertriebsaufschlag_ct", vorher.vertriebsaufschlagCt());
+            BigDecimal ust = present.containsKey("ust_pct") ? (BigDecimal) present.get("ust_pct")
+                    : vorher.present() ? vorher.ustPct() : new BigDecimal("19.0");
+            LocalDate komponentenStand = present.containsKey("komponenten_stand")
+                    ? (LocalDate) present.get("komponenten_stand") : vorher.komponentenStand();
+            // Nichts geändert (z. B. ein erneutes Speichern derselben Werte): keine Fassung aufzeichnen -
+            // derselbe Vorbehalt wie der heutige Weg (der Trigger überspringt eine unveränderte Zeile).
+            boolean geaendert = !vorher.present()
+                    || !gleich(netz, vorher.netzentgeltArbeitspreisCt()) || !gleich(strom, vorher.stromsteuerCt())
+                    || !gleich(konz, vorher.konzessionsabgabeCt()) || !gleich(uml, vorher.umlagenCt())
+                    || !gleich(vert, vorher.vertriebsaufschlagCt()) || !gleich(ust, vorher.ustPct())
+                    || !java.util.Objects.equals(komponentenStand, vorher.komponentenStand());
+            if (geaendert) {
+                preisfassungen.voraus(siteId, "preisblatt", ab, null, null, true,
+                        netz, strom, konz, uml, vert, ust, komponentenStand, null, null);
+            }
             return vorher; // site_supply_price bleibt unverändert, bis der Tag kommt
         }
         preisfassungen.abSetzen(gueltigAb);
@@ -162,6 +171,14 @@ public class SiteSupplyPriceController {
     /** Der künftige Wert eines Preisblatt-Felds: das Gesendete, sonst der heutige Stand. */
     private static BigDecimal feld(Map<String, Object> present, String key, BigDecimal vorher) {
         return present.containsKey(key) ? (BigDecimal) present.get(key) : vorher;
+    }
+
+    /** Wertgleich wie der Datenbank-Trigger (NUMERIC-Vergleich), nicht {@code BigDecimal.equals} (Skala). */
+    private static boolean gleich(BigDecimal a, BigDecimal b) {
+        if (a == null || b == null) {
+            return a == b;
+        }
+        return a.compareTo(b) == 0;
     }
 
     /** RLS makes a foreign site invisible; that is a 404, not a 403. */
