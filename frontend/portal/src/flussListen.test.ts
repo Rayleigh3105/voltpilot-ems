@@ -34,6 +34,18 @@ describe('Verbrauch im Detail', () => {
     expect(txt(l.summe)).toBe('4,0 kW');
   });
 
+  /**
+   * Review-Befund zu PR #2058: `opts.hausKw` kommt - live - aus `flussBilanz.anzeigeWerte`, derselben
+   * Zahl wie am Haus-Knoten der Bühne. `k.hausKw` ist ein zweiter, unabhängiger Abruf (Topologie-
+   * Register). Beide meinen an sich dasselbe, dürfen nach unabhängigem Runden aber nicht
+   * auseinanderlaufen - die Summe hier muss dem Knoten folgen, auch wenn die Komposition ein eigenes
+   * Haus-Mitglied hat.
+   */
+  it('mit Haus-Mitglied UND übergebener hausKw gewinnt die übergebene Zahl (dieselbe wie am Knoten)', () => {
+    const l = verbrauchListe(komp(0.5, 1), { heute: false, max: 6, hausKw: 0.4 })!;
+    expect(txt(l.summe)).toBe('0,4 kW');
+  });
+
   it('ohne Messwert steht das Wort, nie eine 0', () => {
     const k = komp(3, 0);
     (k.gruppen[0].teile as unknown[]).push(teil('e:x', 'Wärmepumpe', null));

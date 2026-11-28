@@ -1,4 +1,4 @@
-import { fireEvent, render, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { CockpitHero } from './CockpitHero';
 import { ControlStrip } from './ControlStrip';
@@ -304,5 +304,76 @@ describe('Der Fluss geht auf (flussBilanz)', () => {
         'Darum rechnet das Cockpit keine Anteile aus.',
     );
     expect(satz).not.toContain('%');
+  });
+});
+
+/**
+ * Captain-Befund, Anlage „Zuhause“, 28.11.2026 20:13: Sonne 0,0 kW, Speicher 82 % entlädt 0,4 kW,
+ * Netz 0,0 kW ausgeglichen, aber Haus 0,5 kW Verbrauch - die Quellen (0,4 kW) summierten sich nicht
+ * zum Verbrauch (0,5 kW), weil 0,44 kW Speicher und 0,46 kW Haus unabhängig voneinander auf 0,1 kW
+ * runden (`flussBilanz.anzeigeWerte`). Captain: „das muss immer synchron sein.“
+ */
+describe('Anzeige-Werte: die vier Knoten gehen nach dem Runden immer auf (Captain-Befund 28.11.2026)', () => {
+  const NB = ' ';
+  // Speicher ist kein `Knoten` wie die anderen drei, sondern ein eigener `<button class="vp-lp-batt">` (Füllstand-Säule).
+  const knoten = (c: HTMLElement, rolle: string) =>
+    c.querySelector(rolle === 'batt' ? '.vp-lp-batt' : `.vp-lp-k-${rolle}`)?.getAttribute('aria-label') ?? '';
+
+  it('Speicher entlädt 0,4 kW, Haus zeigt jetzt ebenfalls 0,4 kW - nicht mehr 0,5 kW', async () => {
+    const snap: LiveSnapshot = { pvKw: 0.02, loadKw: 0.46, gridKw: 0.03, battKw: -0.44, socPct: 82, socAt: '2026-11-28T20:13:00Z' };
+    const { container } = render(<CockpitHero topology={null} snapshot={snap} onOpenSub={() => {}} />);
+    await waitFor(() => expect(container.querySelector('.vp-lp')).not.toBeNull());
+    expect(knoten(container, 'pv')).toBe(`Sonne: 0,0${NB}kW, keine Erzeugung`);
+    expect(knoten(container, 'grid')).toBe(`Netz: 0,0${NB}kW, ausgeglichen`);
+    expect(knoten(container, 'batt')).toBe(`Speicher: 82${NB}%, entlädt 0,4${NB}kW`);
+    expect(knoten(container, 'load')).toBe(`Haus: 0,4${NB}kW, Verbrauch`);
+    expect(container.querySelector('.vp-eb-satz')?.textContent).toBe('Der Speicher deckt den Verbrauch.');
+  });
+
+  /**
+   * Review-Befund zu PR #2058: der Knoten zeigt „0,4 kW“, aber „Zahlen als Liste“ und das Blatt des
+   * Haus-Knotens zeigten noch das rohe „0,5 kW“ - derselbe Widerspruch einen Klick weiter. Beide
+   * Stellen müssen dieselbe (balancierte) Zahl wie der Knoten zeigen.
+   */
+  it('„Zahlen als Liste“ und das Blatt des Haus-Knotens zeigen denselben Wert wie der Knoten (0,4 kW, nicht 0,5 kW)', async () => {
+    const snap: LiveSnapshot = { pvKw: 0.02, loadKw: 0.46, gridKw: 0.03, battKw: -0.44, socPct: 82, socAt: '2026-11-28T20:13:00Z' };
+    const { container } = render(<CockpitHero topology={null} snapshot={snap} onOpenSub={() => {}} />);
+    await waitFor(() => expect(container.querySelector('.vp-lp')).not.toBeNull());
+
+    // „Zahlen als Liste“: die Zeile „Verbrauch“ zeigt 0,4 kW wie der Haus-Knoten, nicht die rohen 0,5 kW.
+    const summary = container.querySelector('.vp-eb-zahlen summary');
+    expect(summary).not.toBeNull();
+    fireEvent.click(summary!);
+    const zeile = [...container.querySelectorAll('.vp-eb-zahlen tbody tr')].find((tr) => tr.querySelector('th')?.textContent === 'Verbrauch');
+    expect(zeile).not.toBeUndefined();
+    expect(zeile!.querySelectorAll('td')[0]?.textContent).toBe(`0,4${NB}kW`);
+    // „Speicher abgeben“ zeigt dieselbe 0,4 kW wie der Speicher-Knoten (hier unverändert, da nicht die absorbierende Rolle).
+    const abgebenZeile = [...container.querySelectorAll('.vp-eb-zahlen tbody tr')].find((tr) => tr.querySelector('th')?.textContent === 'Speicher abgeben');
+    expect(abgebenZeile!.querySelectorAll('td')[0]?.textContent).toBe(`0,4${NB}kW`);
+
+    // Das Blatt des Haus-Knotens: dieselbe 0,4 kW in der Kopfzahl, nicht die rohen 0,5 kW.
+    fireEvent.click(container.querySelector('.vp-lp-k-load')!);
+    const blatt = await screen.findByRole('dialog');
+    const kopfzahl = within(blatt)
+      .getAllByText(/^Verbrauch jetzt/)[0]
+      .closest('.vp-eb-kpi')
+      ?.querySelector('b');
+    expect(kopfzahl?.textContent).toBe(`0,4${NB}kW`);
+  });
+
+  /**
+   * Review-Befund zu PR #2058: die Herkunft-Mischung im Blatt des Haus-Knotens rechnete noch mit dem
+   * vollpräzisen Rohwert (Sonne 0,02 kW) statt mit der angezeigten Zahl (Sonne „0,0 kW keine
+   * Erzeugung“) und zeigte „Sonne 5 % · Speicher 95 % · Netz 0 %“ - ein Anteil, den der Sonnen-Knoten
+   * gar nicht ausweist. Herkunft muss aus denselben (balancierten, gerundeten) Werten rechnen wie die
+   * Knoten.
+   */
+  it('die Herkunft-Mischung im Blatt rechnet mit den angezeigten, nicht den rohen Werten (Sonne 0 %, nicht 5 %)', async () => {
+    const snap: LiveSnapshot = { pvKw: 0.02, loadKw: 0.46, gridKw: 0.03, battKw: -0.44, socPct: 82, socAt: '2026-11-28T20:13:00Z' };
+    const { container } = render(<CockpitHero topology={null} snapshot={snap} onOpenSub={() => {}} />);
+    await waitFor(() => expect(container.querySelector('.vp-lp')).not.toBeNull());
+    fireEvent.click(container.querySelector('.vp-lp-k-load')!);
+    const blatt = await screen.findByRole('dialog');
+    expect(blatt.querySelector('.vp-eb-legende')?.textContent).toBe(`Sonne 0${NB}%Speicher 100${NB}%Netz 0${NB}%`);
   });
 });
