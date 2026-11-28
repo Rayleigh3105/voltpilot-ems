@@ -488,16 +488,17 @@ describe('aufbauBaum — reine Erzeugeranlage (EZ-20)', () => {
     localSetup: EntityLocalSetup[] = [],
     topology: SiteTopology | null = null,
     uemsGeraete: UemsGeraet[] | null = [GR_STEUERUNG],
+    everApplied = true,
   ) => {
     const model = plantModel(entities, topology, localSetup, []);
     const karten = zentraleListe({
       siteId: 'site-gore', model, devices: [GORE_BOX], devicesFetchedAt: NOW, boxRef: 'edge-5mz8bdd',
-      localSetup, sources: [], charging: null, now: NOW,
+      localSetup, sources: [], charging: null, everApplied, now: NOW,
     });
     const baum = aufbauBaum({
       siteId: 'site-gore', siteName: 'Neue Halle', standorte: null, devices: [GORE_BOX], devicesFetchedAt: NOW,
       karten, localSetup, charging: null, registryBoxId: 'box-gore', overview: null, datenquellen: [DQ1],
-      uemsGeraete: { 'site-gore': uemsGeraete }, now: NOW,
+      uemsGeraete: { 'site-gore': uemsGeraete }, everApplied, now: NOW,
     });
     return { model, karten, baum, box: baum.anlagen[0].boxen[0] };
   };
@@ -534,6 +535,31 @@ describe('aufbauBaum — reine Erzeugeranlage (EZ-20)', () => {
     const { box: b } = gore([SPEICHER, NETZ, HAUS, STEUERUNG]);
     expect(zeilen(b)).toEqual(['Anlagensteuerung · Gerät an Ihrer Box', 'Wechselrichter · Gerät an Ihrer Box']);
     expect(b.geraete[1].karte.komponenten.map((c) => c.entityId)).toEqual(['e-batt', 'e-netz', 'e-haus']);
+  });
+
+  /**
+   * Review-Nachbesserung (29.11.2026, S1/D5, Befund B2): ohne je angewandte Fassung ist das
+   * Ersatzgerät „Wechselrichter" `ton: 'ok'` - EIN Punkt in `zentraleListe`, der automatisch den
+   * Aufmerksamkeits-Zähler (`aufbauZahlen`) mit speist, statt ihn getrennt zu patchen. Mit je
+   * angewandter Fassung bleibt es ein echtes, stilles Gerät.
+   */
+  it('ohne je angewandte Fassung ist das Ersatzgerät „Wechselrichter" ok - zählt nie als Aufmerksamkeit', () => {
+    // Ohne Anlagensteuerung (EZ-20, Option B): `ohneGemeldetenWr` allein reicht für das Ersatzgerät -
+    // eine eigene, zusätzliche Aufmerksamkeits-Quelle der Steuerung bleibt hier außen vor.
+    const ohneFassung = gore([SPEICHER, NETZ, HAUS], [], null, [], false);
+    const wr = ohneFassung.box.geraete.find((g) => g.titel === 'Wechselrichter')!;
+    expect(wr.ton).toBe('ok');
+    expect(aufbauZahlen(ohneFassung.baum, LEERER_FILTER).achtung).toBe(0);
+
+    const mitFassung = gore([SPEICHER, NETZ, HAUS], [], null, [], true);
+    const wr2 = mitFassung.box.geraete.find((g) => g.titel === 'Wechselrichter')!;
+    expect(wr2.ton).not.toBe('ok');
+    expect(aufbauZahlen(mitFassung.baum, LEERER_FILTER).achtung).toBe(1);
+
+    // Derselbe Punkt trägt auch den Anlagenkopf: „keine aktuellen Werte" (orange, `wertStand === 'veraltet'`)
+    // behauptete sonst eine Störung, wo nur die Einrichtung noch läuft.
+    expect(ohneFassung.baum.anlagen[0].wertStand).not.toBe('veraltet');
+    expect(mitFassung.baum.anlagen[0].wertStand).toBe('veraltet');
   });
 
   it('mit eigenem, von der Box gemeldetem Wechselrichter bleibt er das Hauptgerät für Netz und Haus', () => {

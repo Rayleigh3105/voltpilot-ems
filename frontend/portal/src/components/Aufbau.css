@@ -523,11 +523,33 @@
   background: var(--vp-bg-light);
   border: 1px solid var(--vp-border);
 }
+/*
+ * Der Titel trägt den einen Satz (S1/D5), solange die Liste steht - „Noch n Schritte" statt
+ * „Box verbunden.": dieselbe Größe wie `.vp-auf-satz`, keine zweite Zeile zur selben Lage.
+ * `is-gang` = gesund, mitten in der Einrichtung - bewusst die Handlungsfarbe, nie das stille Grau
+ * der Geräte-Gesundheit (das läse sich wie eine Box, die nicht antwortet).
+ */
 .vp-auf-schritte-titel {
   margin: 0;
-  font-size: var(--vp-text-sm);
-  font-weight: var(--vp-weight-semibold);
-  color: var(--vp-text-gray);
+  display: flex;
+  align-items: center;
+  gap: var(--vp-space-2);
+  font-size: var(--vp-text-lg);
+  font-weight: var(--vp-weight-medium);
+  color: var(--vp-text-dark);
+}
+.vp-auf-schritte-titel.is-warn {
+  color: var(--vp-warn-ink);
+}
+.vp-auf-schritte-punkt {
+  flex: 0 0 auto;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--vp-action);
+}
+.vp-auf-schritte-titel.is-warn .vp-auf-schritte-punkt {
+  background: var(--vp-warn-ink);
 }
 .vp-auf-schritte ul {
   list-style: none;

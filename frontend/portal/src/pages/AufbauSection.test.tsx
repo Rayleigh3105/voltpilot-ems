@@ -1744,10 +1744,15 @@ describe('AufbauSection · der eine Satz oben (Captain-Befund B1, S1/D5, vormals
    * Hinweis-Liste, daneben der Satz) sind EIN Satz oben auf der Seite (`.vp-auf-satz`, `zentraleSatz`
    * mit `everApplied`) - er behauptet ohne je angewandte Fassung keine erfundene Geschichte.
    */
-  it('ist ohne je angewandte Fassung grau „Box verbunden" - keine erfundene Geschichte', async () => {
+  /**
+   * Review-Nachbesserung (29.11.2026): der Satz stand früher DOPPELT - „Box verbunden." oben UND
+   * nochmal als erster, erledigter Schritt. Solange die Schritte-Liste steht, IST ihr Titel der
+   * eine Satz - keine eigene `.vp-auf-satz`-Zeile daneben.
+   */
+  it('verdoppelt den Satz nicht - solange Schritte offen sind, ist „Noch n Schritte" der eine Satz', async () => {
     stub();
-    // Kein unübernommener Fund („goe-1") - sonst bleibt der Satz unabhängig von `everApplied` bei „1 neues
-    // Gerät wartet auf Übernahme" stehen und die beiden Zustände wären nicht zu unterscheiden.
+    // Kein unübernommener Fund („goe-1") - sonst bliebe der Satz unabhängig von `everApplied` bei „1 neues
+    // Gerät wartet auf Übernahme" stehen und die Zustände wären nicht zu unterscheiden.
     vi.mocked(api.siteEntities).mockResolvedValue({
       ...entities,
       localSetup: entities.localSetup.filter((l) => l.id !== 'goe-1'),
@@ -1758,33 +1763,81 @@ describe('AufbauSection · der eine Satz oben (Captain-Befund B1, S1/D5, vormals
     });
     rendere();
     await screen.findByText('Deye SUN-30K');
-    const satz = document.querySelector('.vp-auf-satz') as HTMLElement;
-    expect(satz.textContent).toBe('Box verbunden.');
-    expect(satz.className).toContain('is-off');
-    expect(screen.queryByText(/letzten Gerätestand|zuletzt angewandten/)).toBeNull();
+    expect(document.querySelector('.vp-auf-satz')).toBeNull();
+    const titel = document.querySelector('.vp-auf-schritte-titel') as HTMLElement;
+    expect(titel.textContent).toMatch(/^Noch \d+ Schritte?$/);
+    expect(screen.queryByText(/letzten Gerätestand|zuletzt angewandten|neu eingerichtet/)).toBeNull();
   });
 
-  it('ist mit je angewandter Fassung grün „Alles verbunden"', async () => {
+  /**
+   * Review-Nachbesserung: der Kopf-Punkt der Schritte-Liste liest dieselbe Ableitung (D5) wie der
+   * Satz - niemals das stille Grau der Geräte-Gesundheit für eine GESUNDE Box mitten in der
+   * Einrichtung (das läse sich wie „Box antwortet nicht"), sondern die Handlungsfarbe.
+   */
+  it('zeigt an einer gesunden, noch nicht fertigen Anlage die Handlungsfarbe - nie Grau', async () => {
     stub();
     vi.mocked(api.siteEntities).mockResolvedValue({
       ...entities,
       localSetup: entities.localSetup.filter((l) => l.id !== 'goe-1'),
     });
     portalVerwaltet({
-      appliedAt: '2026-01-01T00:00:00Z',
+      appliedAt: null,
       components: [{ id: 'batt', role: 'inverter', entityType: 'battery-hybrid', templateRef: 'builtin:deye:sun-30k', definitionVersion: 1, syncStatus: 'held' }],
+    });
+    rendere();
+    await screen.findByText('Deye SUN-30K');
+    const titel = document.querySelector('.vp-auf-schritte-titel') as HTMLElement;
+    expect(titel.className).not.toContain('is-off');
+    expect(titel.className).not.toContain('is-warn');
+    expect(titel.className).toContain('is-gang');
+  });
+
+  /**
+   * Ohne Schritte-Liste (box-verwaltete Anlage, kein Portal-Weg zum Einrichten) steht der Satz
+   * weiter für sich - grün, sobald alles läuft.
+   */
+  it('zeigt ohne Schritte-Liste weiter den eigenständigen Satz - grün, sobald alles läuft', async () => {
+    stub();
+    vi.mocked(api.siteEntities).mockResolvedValue({
+      ...entities,
+      localSetup: entities.localSetup.filter((l) => l.id !== 'goe-1'),
+    });
+    portalVerwaltet({
+      componentAuthority: 'box',
+      appliedAt: '2026-01-01T00:00:00Z',
+      components: [{ id: 'batt', role: 'inverter', entityType: 'battery-hybrid', templateRef: 'builtin:deye:sun-30k', definitionVersion: 1, syncStatus: 'in_sync' }],
     });
     rendere();
     await screen.findByText('Deye SUN-30K');
     const satz = document.querySelector('.vp-auf-satz') as HTMLElement;
     expect(satz.textContent).toBe('Alles verbunden.');
     expect(satz.className).toContain('is-ok');
-    expect(screen.queryByText(/neu eingerichtet/)).toBeNull();
+    expect(document.querySelector('.vp-auf-schritte')).toBeNull();
   });
 });
 
 describe('AufbauSection · „Noch n Schritte" (E7, S1)', () => {
   afterEach(() => vi.restoreAllMocks());
+
+  /**
+   * Review-Nachbesserung: eine Box, die nicht antwortet, ist nicht „erledigt" - der Schritt „Box
+   * verbunden" bleibt offen, UND der Kopf warnt (orange) über dieselbe Ableitung (D5).
+   */
+  it('zählt „Box verbunden" nicht als erledigt, solange die Box nicht antwortet - der Kopf warnt', async () => {
+    stub();
+    vi.mocked(api.siteEntities).mockResolvedValue({ ...entities, localSetup: [] });
+    portalVerwaltet({ appliedAt: null });
+    rendere({ devices: [{ ...boxDevice, lastSeenAt: new Date(Date.now() - 47 * 60_000).toISOString() }] });
+
+    const karte = await waitFor(() => {
+      const el = document.querySelector('.vp-auf-schritte');
+      if (!el) throw new Error('keine Schritte-Karte');
+      return el as HTMLElement;
+    });
+    expect(within(karte).getByText('Box verbunden').closest('li')).toHaveClass('is-current');
+    const titel = document.querySelector('.vp-auf-schritte-titel') as HTMLElement;
+    expect(titel.className).toContain('is-warn');
+  });
 
   it('zeigt die Liste auf einer frischen Anlage, „Wechselrichter verbinden" als nächstes, „Suchen" startet die Suche', async () => {
     stub();
@@ -1805,6 +1858,11 @@ describe('AufbauSection · „Noch n Schritte" (E7, S1)', () => {
     expect(within(karte).getByText('Box verbunden').closest('li')).toHaveClass('is-done');
     expect(within(karte).getByText('Wechselrichter verbinden').closest('li')).toHaveClass('is-current');
     expect(within(karte).getByText('Strompreis angeben').closest('li')).toHaveClass('is-todo');
+
+    // Review-Nachbesserung (29.11.2026, D5): ein Schritt, der einfach noch nicht erledigt ist, ist keine
+    // Störung - der Zähler und die Anlagen-Zeile dürfen auf einer frischen, gesunden Anlage nicht warnen.
+    expect(screen.queryByText(/braucht Aufmerksamkeit/)).toBeNull();
+    expect(screen.queryByText(/keine aktuellen Werte/)).toBeNull();
 
     fireEvent.click(within(karte).getByRole('button', { name: 'Suchen' }));
     expect(await screen.findByRole('dialog', { name: 'Geräte suchen' })).toBeInTheDocument();

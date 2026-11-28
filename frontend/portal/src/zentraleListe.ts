@@ -191,6 +191,12 @@ export interface ZentraleListeInput {
    * auf Daten - die Box liest es gar nicht; ohne die Angabe gilt das alte Wort.
    */
   abgelehnt?: ReadonlyMap<string, string> | null;
+  /**
+   * Trägt diese Anlage je eine angewandte Fassung (`components.appliedAt != null`)? Default `true`
+   * hält bestehende Aufrufe unverändert. S1/D5: ohne je angewandte Fassung ist das Ersatzgerät ohne
+   * Seite (Befund B2) KEIN Gerät, das „sich nicht meldet" - es ist die Einrichtung selbst.
+   */
+  everApplied?: boolean;
   now?: number;
 }
 
@@ -282,15 +288,21 @@ export function zentraleListe(input: ZentraleListeInput): GeraeteKarte[] {
     // „Wartet auf die ersten Daten“. Liefert es trotzdem (eine andere Komponente derselben Karte), gilt das.
     const grund = d.health === 'ok' ? undefined
       : komponenten.map((c) => input.abgelehnt?.get(c.entityId)).find((g): g is string => Boolean(g));
+    const titel = customerName || d.label;
+    // S1/D5 (Befund B2): das generische Ersatzgerät ohne Seite (`dev:…`, Titel „Wechselrichter" nur
+    // aus `fallbackDeviceLabel`, nie ein Kundenname) ist ohne je angewandte Fassung die Einrichtung
+    // selbst, kein Gerät, das „sich nicht meldet" - EIN `ton: 'ok'` hier trägt Satz, Schritte-Liste,
+    // Zeile UND den Aufmerksamkeits-Zähler gleichermaßen (keine vier verschiedenen Stellen).
+    const istSetupPlatzhalter = !input.everApplied && !customerName && d.id.startsWith('dev:') && titel === 'Wechselrichter';
     karten.push({
       id: d.id,
       art: 'geraet',
-      titel: customerName || d.label,
+      titel,
       technischerName: customerName ? d.label : null,
       untertitel: geraeteArtWort(art, rolleVon(d.id), komponenten),
       ...(grund ? zustandFelder(BOX_LIEST_NICHT, null) : zustandFelder(d.state, alter(leseZeit(d.id), now))),
       gelesenAm: leseZeit(d.id),
-      ton: grund ? 'warn' : d.nurGesteuert ? 'ok' : HEALTH_TON[d.health],
+      ton: grund ? 'warn' : d.nurGesteuert || istSetupPlatzhalter ? 'ok' : HEALTH_TON[d.health],
       nurGesteuert: grund ? false : d.nurGesteuert,
       href: eigeneKomponenteId
         ? komponenteHash(siteId, eigeneKomponenteId)
@@ -406,24 +418,19 @@ function boxHealth(
  */
 export function zentraleSatz(karten: GeraeteKarte[], everApplied = true): ZentraleSatz {
   const box = karten.find((k) => k.art === 'box');
-  const geraeteRoh = karten.filter((k) => k.art === 'geraet' || k.art === 'ladepunkt');
+  // Das generische Ersatzgerät ohne Seite (Befund B2) trägt ohne je angewandte Fassung schon hier
+  // `ton: 'ok'` (`zentraleListe`, derselbe Parameter `everApplied`) - es ist die Einrichtung, noch
+  // nicht ihr Ergebnis, und zählt deshalb nicht als still/gestört. EINE Ableitung (D5), nicht zwei.
+  const geraete = karten.filter((k) => k.art === 'geraet' || k.art === 'ladepunkt');
   const neu = karten.filter((k) => k.art === 'neu').length;
   const verwaist = karten.find((k) => k.art === 'verwaist');
 
-  if (!box && geraeteRoh.length === 0) {
+  if (!box && geraete.length === 0) {
     return {
       ton: 'warn',
       text: 'Noch kein Gerät verbunden — sobald sich eines meldet, erscheint hier Ihre Anlage.',
     };
   }
-
-  // Ohne je angewandte Fassung ist das generische Ersatzgerät (`dev:…`, Befund B2) kein Gerät, das
-  // „sich nicht meldet" - es IST die Einrichtung, noch nicht ihr Ergebnis. Es als still/gestört zu
-  // nennen wäre genau der Widerspruch, den D5 auflöst (Box verbunden, UND „Wechselrichter meldet
-  // sich nicht" - beides zur selben Lage).
-  const geraete = everApplied
-    ? geraeteRoh
-    : geraeteRoh.filter((g) => !(g.id.startsWith('dev:') && g.titel === 'Wechselrichter'));
 
   const still = geraete.filter((g) => g.ton !== 'ok');
   const alleKlar = still.length === 0 && neu === 0 && !verwaist && box?.ton === 'ok';

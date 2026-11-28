@@ -380,6 +380,12 @@ export function AufbauSection({
   const softwareJeBox = useBoxSoftware(eigeneBoxen);
   const boxRef = useMemo(() => boxRefOf(devices, site.id), [devices, site.id]);
 
+  // S1/E7/D5: EINE Ableitung für Satz, Schritte-Liste, Platzhalter-Zeile, Aufmerksamkeits-Zähler
+  // UND Anlagenkopf - nie verschiedene Sätze/Zustände zur selben Lage (Befund B1/B2). `held` ohne
+  // je angewandte Fassung ist auch die ERSTE Antwort einer frisch verbundenen Box, bevor das
+  // Portal je einen Stand angewandt hat.
+  const everApplied = components?.appliedAt != null;
+
   const karten = useMemo(
     () =>
       model
@@ -393,10 +399,11 @@ export function AufbauSection({
             sources,
             charging,
             abgelehnt: ablehnungenAus(components),
+            everApplied,
             now,
           })
         : null,
-    [model, site.id, eigeneBoxen, devicesFetchedAt, boxRef, data, sources, charging, components, now],
+    [model, site.id, eigeneBoxen, devicesFetchedAt, boxRef, data, sources, charging, components, everApplied, now],
   );
 
   // GE-3: die Erzeugungseinheiten jeder Anlagensteuerung stehen als Geräte unter ihr — mit Ist und Zustand aus den
@@ -425,15 +432,12 @@ export function AufbauSection({
         uemsGeraete,
         anlagensteuerungen,
         profil: site.profil ?? null,
+        everApplied,
         now,
       }),
-    [site.id, site.name, standorte, devices, devicesFetchedAt, karten, data, charging, overview, nachbarKarten, datenquellen, uemsGeraete, anlagensteuerungen, site.profil, now],
+    [site.id, site.name, standorte, devices, devicesFetchedAt, karten, data, charging, overview, nachbarKarten, datenquellen, uemsGeraete, anlagensteuerungen, site.profil, everApplied, now],
   );
 
-  // S1/E7/D5: EINE Ableitung für Satz, Band, Schritte-Liste und die gestrichelte Platzhalter-Zeile - nie
-  // zwei verschiedene Sätze zur selben Lage (Befund B1). `held` ohne je angewandte Fassung ist auch die
-  // ERSTE Antwort einer frisch verbundenen Box, bevor das Portal je einen Stand angewandt hat.
-  const everApplied = components?.appliedAt != null;
   const satz = useMemo(() => (karten ? zentraleSatz(karten, everApplied) : null), [karten, everApplied]);
 
   // Der Rückweg in den Assistenten „Messen & Auswerten“: er führt für Box und Geräte hierher (EIN Ort) und
@@ -911,12 +915,19 @@ export function AufbauSection({
 
   // S1/E7: „Noch n Schritte" statt drei Hinweisen und einem Platzhalter-Gerät (§6.10). Reine
   // Ableitung aus vorhandenen Daten - kein neuer Endpunkt, siehe `aufbauSchritte.ts`.
-  const echtesGeraetVerbunden = (karten ?? []).some((k) => k.art === 'geraet' && !k.id.startsWith('dev:'));
+  // Dieselbe Ausnahme wie die gestrichelte Zeile (`AufbauTabelle`, `istEinrichtung`): ein `dev:…`-Gerät
+  // zählt als verbunden, sobald es NICHT mehr als Platzhalter angezeigt wird - also auch, sobald eine
+  // Fassung angewandt wurde, selbst wenn die Kennung noch synthetisch ist.
+  const echtesGeraetVerbunden = (karten ?? []).some(
+    (k) => k.art === 'geraet' && (everApplied || !(k.id.startsWith('dev:') && k.titel === 'Wechselrichter')),
+  );
   const speicherGeraet = model?.devices.find((d) => d.roles.includes('storage')) ?? null;
   const steuerungGewaehlt = nurMessenEntschieden || !speicherGeraet || speicherGeraet.nurGesteuert;
   const schritte: AufbauSchritteView | null = portalManaged
     ? aufbauSchritte({
-        boxVerbunden: (karten ?? []).some((k) => k.art === 'box'),
+        // Eine Box, die nicht antwortet, ist nicht „erledigt" - der Schritt bleibt offen UND der Satz/die
+        // Zeile warnen bereits über dieselbe Ableitung (D5); keine zweite, widersprüchliche Aussage.
+        boxVerbunden: (karten ?? []).some((k) => k.art === 'box' && k.ton === 'ok'),
         wechselrichterVerbunden: echtesGeraetVerbunden,
         strompreisAngegeben: site.tarifArt !== 'ohne',
         einspeisungAngegeben: einspeisung != null && einspeisung.zustand !== 'ohne_angabe',
@@ -965,16 +976,17 @@ export function AufbauSection({
         </p>
       )}
       {/* S1/D5: EIN Satz, aus einer Quelle (`zentraleSatz`) - ersetzt die früheren drei Hinweise zur
-          selben Lage (Befund B1). Immer sichtbar, nicht nur bei einer Störung. */}
-      {satz && karten && karten.length > 0 && (
-        <p className={`vp-auf-satz is-${satz.ton}`}>
-          <span className={`vp-health-dot vp-health-${satz.ton}`} />
-          <span>{satz.text}</span>
-        </p>
-      )}
-      {schritte && !schritte.fertig && (
+          selben Lage (Befund B1). Solange die Schritte-Liste steht, IST ihr Titel dieser eine Satz
+          (nie beide zugleich - „Box verbunden." stünde sonst oben UND nochmal als erster Schritt);
+          die Punkt-Farbe liest dieselbe Ableitung (D5): orange bei einer echten Störung, sonst die
+          Handlungsfarbe - nie das stille Grau der Geräte-Gesundheit für eine gesunde Box mitten in
+          der Einrichtung. */}
+      {schritte && !schritte.fertig ? (
         <div className="vp-auf-schritte" aria-label={schritte.titel}>
-          <p className="vp-auf-schritte-titel">{schritte.titel} · Jeder dauert etwa eine Minute.</p>
+          <p className={`vp-auf-schritte-titel is-${satz?.ton === 'warn' ? 'warn' : 'gang'}`}>
+            <span className="vp-auf-schritte-punkt" aria-hidden="true" />
+            {schritte.titel}
+          </p>
           <ul>
             {schritte.schritte.map((s) => (
               <li key={s.key} className={`is-${s.state}`}>
@@ -1016,6 +1028,15 @@ export function AufbauSection({
             ))}
           </ul>
         </div>
+      ) : (
+        satz &&
+        karten &&
+        karten.length > 0 && (
+          <p className={`vp-auf-satz is-${satz.ton}`}>
+            <span className={`vp-health-dot vp-health-${satz.ton}`} />
+            <span>{satz.text}</span>
+          </p>
+        )
       )}
       {hinweise.length > 0 && (
         <ul className="vp-auf-hinweise">

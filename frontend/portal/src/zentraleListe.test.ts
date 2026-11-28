@@ -418,37 +418,10 @@ describe('zentraleSatz · EIN Satz über die Gesundheit', () => {
     expect(s.text).toBe('Box verbunden.');
   });
 
-  /**
-   * Live-Fall-Nachbau (frisch=1-Bühne, `e2e/wechselrichter-entfernen.spec.ts`): der Satz nannte das
-   * generische Ersatzgerät „Wechselrichter" als still/gestört - genau der Widerspruch, den D5 auflöst
-   * (die Box ist grau „verbunden" UND gleichzeitig orange „meldet sich nicht" zur selben Lage).
-   */
-  it('nennt das generische Ersatzgerät (`dev:…`, B2) nicht als still - es ist die Einrichtung, nicht ihr Ergebnis', () => {
-    const box: GeraeteKarte = {
-      id: 'box-1', art: 'box', titel: 'VoltPilot-Box', untertitel: '', zustand: 'verbunden', ton: 'ok',
-      href: null, komponenten: [], zusatz: null,
-    } as GeraeteKarte;
-    const platzhalter: GeraeteKarte = {
-      id: 'dev:gw', art: 'geraet', titel: 'Wechselrichter', untertitel: '', zustand: 'Wartet auf die ersten Daten',
-      ton: 'off', href: null, komponenten: [], zusatz: null,
-    } as GeraeteKarte;
-    const s = zentraleSatz([box, platzhalter], false);
-    expect(s).toEqual({ ton: 'off', text: 'Box verbunden.' });
-  });
-
-  it('mit je angewandter Fassung zählt dasselbe Ersatzgerät wieder als echtes, stilles Gerät', () => {
-    const box: GeraeteKarte = {
-      id: 'box-1', art: 'box', titel: 'VoltPilot-Box', untertitel: '', zustand: 'verbunden', ton: 'ok',
-      href: null, komponenten: [], zusatz: null,
-    } as GeraeteKarte;
-    const platzhalter: GeraeteKarte = {
-      id: 'dev:gw', art: 'geraet', titel: 'Wechselrichter', untertitel: '', zustand: 'Wartet auf die ersten Daten',
-      ton: 'off', href: null, komponenten: [], zusatz: null,
-    } as GeraeteKarte;
-    const s = zentraleSatz([box, platzhalter], true);
-    expect(s.ton).toBe('warn');
-    expect(s.text).toContain('„Wechselrichter"');
-  });
+  // Die Ausnahme des generischen Ersatzgeräts ohne Seite (Befund B2) lebt jetzt in `zentraleListe`
+  // selbst (`ton: 'ok'` ohne je angewandte Fassung) - belegt in `aufbauBaum.test.ts`
+  // („ohne je angewandte Fassung ist das Ersatzgerät „Wechselrichter" ok …"), EIN Punkt statt eines
+  // zweiten Filters hier.
 
   it('bleibt bernstein und nennt das Gerät, auch ohne je angewandte Fassung', () => {
     const still = SOURCES.map((s) =>

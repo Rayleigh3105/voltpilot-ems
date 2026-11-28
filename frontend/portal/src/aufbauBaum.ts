@@ -299,6 +299,12 @@ export interface AufbauEingabe {
   >;
   /** Das Anwendungs-Preset der geöffneten Anlage (`site.profil`, UV-4 A); null = unbekannt oder privat. */
   profil?: string | null;
+  /**
+   * S1/D5 (Befund B2): trägt die geöffnete Anlage je eine angewandte Fassung? `everApplied = false`
+   * nimmt das generische Ersatzgerät ohne Seite aus dem Anlagenkopf heraus - sonst behauptete
+   * „keine aktuellen Werte" (orange) eine Störung, wo nur die Einrichtung noch nicht fertig ist.
+   */
+  everApplied?: boolean;
   now: number;
 }
 
@@ -433,6 +439,7 @@ export function anlagenKopf(
   karten: GeraeteKarte[] | null,
   site: OverviewSite | null | undefined,
   now: number,
+  everApplied = true,
 ): AnlagenKopf {
   const uebersicht = anlagenWerte(site, now);
   const uebersichtAlter = (): number | null =>
@@ -442,11 +449,14 @@ export function anlagenKopf(
   }
   const ausUebersicht = (art: AufbauWertArt) => uebersicht.werte.filter((w) => w.art === art);
 
-  // Jede Komponente einmal, mit der Lesezeit ihrer Karte.
+  // Jede Komponente einmal, mit der Lesezeit ihrer Karte. S1/D5 (Befund B2): ohne je angewandte
+  // Fassung zählen die Komponenten des generischen Ersatzgeräts ohne Seite nicht mit - sonst
+  // behauptete „keine aktuellen Werte" (orange) eine Störung, wo nur die Einrichtung noch läuft.
   const gesehen = new Set<string>();
   const komps: { c: PlantComponent; gelesenAm: string | null }[] = [];
   for (const k of karten) {
     if (k.art === 'box') continue;
+    if (!everApplied && k.id.startsWith('dev:') && k.titel === 'Wechselrichter') continue;
     for (const c of k.komponenten) {
       if (gesehen.has(c.id)) continue;
       gesehen.add(c.id);
@@ -1066,7 +1076,9 @@ function anlageKnoten(
   const site = (input.overview ?? []).find((s) => s.id === id);
   // Die geöffnete Anlage bildet ihren Kopf aus ihren Zeilen (eine Zeitbasis); die Nachbarn laden ihre Geräte ohne
   // Messwerte (`ladeNachbar`), dort bleibt die Übersicht.
-  const live = aktuell ? anlagenKopf(karten, site, input.now) : { ...anlagenWerte(site, input.now), alter: null };
+  const live = aktuell
+    ? anlagenKopf(karten, site, input.now, input.everApplied ?? true)
+    : { ...anlagenWerte(site, input.now), alter: null };
   return {
     id,
     name,
