@@ -7,6 +7,7 @@ import com.voltpilot.api.zugriff.TeilansichtDienst;
 import com.voltpilot.api.erzeuger.AnlagensteuerungLesung;
 import com.voltpilot.api.forecast.ForecastModelService;
 import com.voltpilot.api.forecast.ForecastModels;
+import com.voltpilot.api.geraete.BoxAusbauenService;
 import com.voltpilot.api.history.HistoryRange;
 import com.voltpilot.api.history.HistoryService;
 import com.voltpilot.api.history.Zeitraum;
@@ -32,13 +33,16 @@ import com.voltpilot.api.tenant.TenantContext;
 import com.voltpilot.api.uems.AnlageStandortService;
 import com.voltpilot.api.uems.BelegeImWeg;
 import com.voltpilot.api.uems.BerichtsBelege;
+import com.voltpilot.api.uems.DatenquelleRepository;
 import com.voltpilot.api.uems.MessreihenBelege;
 import com.voltpilot.api.uems.NetzanschlussService;
 import com.voltpilot.api.uems.OrtAbgelehnt;
 import com.voltpilot.api.uems.ProtokollAkteur;
 import com.voltpilot.api.uems.StandortLesemodellService;
 import com.voltpilot.api.uems.StandortRepository;
+import com.voltpilot.api.uems.ZustaendigkeitRepository;
 import com.voltpilot.api.web.dto.CreateSiteRequest;
+import com.voltpilot.api.web.dto.DeviceDto;
 import com.voltpilot.api.web.dto.ForecastDto;
 import com.voltpilot.api.web.dto.RueckblickDto;
 import com.voltpilot.api.web.dto.ForecastQualityDto;
@@ -148,6 +152,9 @@ public class SiteController {
     private final AnfrageKennungen anfrageKennungen;
     private final PreisZuleitung preisZuleitung;
     private final PreisfassungRepository preisfassungen;
+    private final BoxAusbauenService boxAusbauen;
+    private final ZustaendigkeitRepository zustaendigkeiten;
+    private final DatenquelleRepository datenquellen;
 
     public SiteController(
             SiteRepository sites,
@@ -176,7 +183,13 @@ public class SiteController {
             Geltungsbereich geltungsbereich, TeilansichtDienst teilansicht,
             AnfrageKennungen anfrageKennungen,
             PreisZuleitung preisZuleitung,
-            PreisfassungRepository preisfassungen) {
+            PreisfassungRepository preisfassungen,
+            BoxAusbauenService boxAusbauen,
+            ZustaendigkeitRepository zustaendigkeiten,
+            DatenquelleRepository datenquellen) {
+        this.boxAusbauen = boxAusbauen;
+        this.zustaendigkeiten = zustaendigkeiten;
+        this.datenquellen = datenquellen;
         this.sites = sites;
         this.preisfassungen = preisfassungen;
         this.anfrageKennungen = anfrageKennungen;
@@ -394,13 +407,18 @@ public class SiteController {
     }
 
     /**
-     * Delete a site. GUARDED: refused (409) while devices exist - devices must
-     * be removed first, so nobody deletes a live plant by accident. The site's
-     * assets cascade by FK; its series data (telemetry/rollups/forecast/
-     * schedule/weather/quality rows) is removed in the same transaction. All
-     * through the RLS-scoped datasource: a foreign site is a 404 and the
-     * cascade can never touch another tenant's rows.
- *
+     * Delete a site. vp-anlage-konzept-n1 E6 (Scheibe S6): no more "remove the box first" dead end -
+     * any box still claimed to this site is deregistered (ausgebaut) in the SAME transaction, the way
+     * the customer's own {@code DELETE /api/v1/devices/{id}} would, minus its own 409 guard: a box's
+     * open {@code data_source_assignment} rows are closed first. GUARDED still: refused (409) while
+     * the site has any {@code data_source} row (archived or not) - {@code data_source_site_fk} is
+     * {@code ON DELETE RESTRICT} because a data source is archived, never deleted (UEMS AP-06 §3), so
+     * a device still feeding one has to go through its OWN remove-device flow first; only an idle,
+     * nothing-reading box is a dead end this endpoint can resolve by itself. The site's other assets
+     * cascade by FK; its series data (telemetry/rollups/forecast/schedule/weather/quality rows) is
+     * removed in the same transaction. All through the RLS-scoped datasource: a foreign site is a 404
+     * and the cascade can never touch another tenant's rows.
+     *
      * <p>Its Standort assignment is NOT deleted (AP-02 W5, the Grabstein): it ends
      * today and stays as an ended interval with a "geloescht" log entry, in the
      * same transaction (V20260911290000 let the row outlive the site).
@@ -427,19 +445,45 @@ public class SiteController {
         // weg sein, nicht „noch in Arbeit").
         AnfrageZeitgrenze.ausnahme();
         geltungsbereich.requireSite(siteId);
-        int deviceCount = devices.countForSite(siteId);
-        if (deviceCount > 0) {
+        // vp-anlage-konzept-n1 E6: die Box allein blockiert nicht mehr (sie wird unten mit
+        // abgemeldet) - aber eine Datenquelle (archiviert oder nicht) hält `data_source_site_fk`
+        // (ON DELETE RESTRICT, UEMS AP-06 §3: Quellen werden archiviert, nie gelöscht) dauerhaft an
+        // den Standort gebunden. Noch eine zählende Quelle heißt: noch ein Gerät, das Daten liefert -
+        // erst über dessen eigenen Entfernen-Weg lösen, bevor die Anlage verschwinden kann.
+        int datenquellenCount = datenquellen.fuerAnlage(siteId).size();
+        if (datenquellenCount > 0) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
-                    "Der Standort hat noch " + deviceCount + " Gerät(e). "
-                            + "Bitte entfernen Sie zuerst alle Geräte dieses Standorts.");
+                    "Der Standort hat noch " + datenquellenCount + " Gerät(e), die Daten liefern. "
+                            + "Bitte entfernen Sie diese Geräte zuerst.");
         }
         // UEMS AP-07 E8: Messwerte, die je an eine Messstelle gebunden waren, sind Belege -
         // abgelehnt MIT der Liste, bevor irgendetwas geschrieben wird. AP-12 E13 S2: dieselbe Antwort
         // nennt die freigegebenen Berichtsstände, die diese Messstellen zitieren (ein Stand zitiert nur
-        // Messstellen - ohne Messstellen-Beleg gibt es hier keinen Berichts-Beleg).
+        // Messstellen - ohne Messstellen-Beleg gibt es hier keinen Berichts-Beleg). ERST dieser Check,
+        // dann die Box: ihr Ausbau stößt best-effort Aufrufe an (Broker, Registry, Enrollment), die ein
+        // Rollback der DB-Transaktion nicht zurücknimmt.
         List<MessreihenBelege.Beleg> imWeg = belege.derAnlage(siteId);
         if (!imWeg.isEmpty()) {
             throw new BelegeImWeg(BelegeImWeg.Gegenstand.ANLAGE, imWeg, berichtsBelege.derMessstellen(imWeg));
+        }
+        // vp-anlage-konzept-n1 E6: „Anlage löschen" meldet jede noch zugeordnete Box mit ab - kein
+        // Umweg mehr über „Entfernen Sie die Box zuerst im Aufbau". Erst ihre offenen Zuständigkeiten
+        // schließen (die lesenden Komponenten verschwinden gleich mit der Anlage), dann ausbauen.
+        List<DeviceDto> boxen = devices.findClaimedForSite(siteId);
+        if (!boxen.isEmpty()) {
+            UUID tenantId = TenantContext.get();
+            ProtokollAkteur akteur = ProtokollAkteur.aus(auth).orElse(null);
+            Instant jetzt = Instant.now().truncatedTo(ChronoUnit.MINUTES);
+            for (var zeitraum : zustaendigkeiten.alle()) {
+                boolean liestDieseAnlage = boxen.stream().anyMatch(b -> b.id().equals(zeitraum.deviceId()));
+                boolean nochOffen = zeitraum.effectiveTo() == null || zeitraum.effectiveTo().isAfter(jetzt);
+                if (liestDieseAnlage && nochOffen) {
+                    zustaendigkeiten.beenden(zeitraum.id(), jetzt);
+                }
+            }
+            for (DeviceDto box : boxen) {
+                boxAusbauen.ausbauen(box, tenantId, akteur);
+            }
         }
         series.deleteForSite(siteId);
         // Das Cockpit-Layout haengt bewusst OHNE Fremdschluessel an der Anlage
