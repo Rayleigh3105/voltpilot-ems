@@ -37,6 +37,24 @@ for (const width of [390, 1440]) {
       await mkdir(process.env.BILANZ_BILDER, { recursive: true });
       await page.screenshot({ path: `${process.env.BILANZ_BILDER}/rundung-entladen-${width}.png`, fullPage: true });
     }
+
+    // Review-Befund: „Zahlen als Liste“ und das Blatt des Haus-Knotens müssen dieselbe 0,4 kW zeigen
+    // wie der Knoten darüber - nicht die rohen 0,5 kW einen Klick weiter.
+    await page.locator('.vp-eb-zahlen summary').click();
+    const verbrauchZeile = page.locator('.vp-eb-zahlen tbody tr', { has: page.locator('th', { hasText: 'Verbrauch' }) }).first();
+    await expect(verbrauchZeile.locator('td').first()).toHaveText(`0,4${NB}kW`);
+    const abgebenZeile = page.locator('.vp-eb-zahlen tbody tr', { has: page.locator('th', { hasText: 'Speicher abgeben' }) });
+    await expect(abgebenZeile.locator('td').first()).toHaveText(`0,4${NB}kW`);
+    if (process.env.BILANZ_BILDER) await page.screenshot({ path: `${process.env.BILANZ_BILDER}/rundung-entladen-liste-${width}.png`, fullPage: true });
+
+    await knoten(page, 'load').click();
+    const blatt = page.getByRole('dialog');
+    await expect(blatt).toBeVisible();
+    await expect(blatt.locator('.vp-eb-kpi:has-text("Verbrauch jetzt") b')).toHaveText(`0,4${NB}kW`);
+    if (process.env.BILANZ_BILDER) await page.screenshot({ path: `${process.env.BILANZ_BILDER}/rundung-entladen-blatt-${width}.png` });
+    await page.keyboard.press('Escape');
+    await expect(blatt).toHaveCount(0);
+
     expect(fehler).toEqual([]);
   });
 

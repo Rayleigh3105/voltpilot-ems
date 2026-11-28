@@ -97,6 +97,7 @@ import {
 import { GroessenWahl, type RasterGroesse } from '../components/kacheln/Kachel';
 import type { KachelAuftrag } from '../components/kacheln/CockpitKacheln';
 import { jetztFluss } from '../flussJetzt';
+import { anzeigeWerteFuerJetzt } from '../flussBilanz';
 import { steuerSpalten } from '../kacheln';
 import type { ErzeugerJetzt, ErzeugerVorgabenHeute } from '../api';
 import type { Programmstand } from '../programmstand';
@@ -2203,6 +2204,10 @@ export function AnlageSeite({
   const jetztWerte = ovSite || adaptiveLive.topology
     ? jetztFluss(adaptiveLive.topology, siteSnapshot(ovSite?.live ?? null), { pvTotalKw: null, loadKanonisch: null })
     : null;
+  // Dieselbe Rundungs-Zusammenführung wie am Speicher-Knoten der Bühne (`flussBilanz.anzeigeWerte`):
+  // ohne sie zeigten Speicher-Kachel und Steuerzeile hier einen anderen gerundeten Wert als der Knoten
+  // (Captain-Befund „Zuhause“ 28.11.2026 - derselbe Widerspruch einen Blick weiter).
+  const jetztAnzeige = jetztWerte ? anzeigeWerteFuerJetzt(jetztWerte, { pv: pvRollen, load: verbrauchRollen, grid: netzRollen }) : null;
   const widgetIds = new Set(widgets.map((w) => w.id));
   const geldDa = heroView.money != null || hasBlock(blocks, 'erloes-komposition');
   // Die LEITKACHEL: am Rechner rechts neben dem Fluss, am Telefon die erste
@@ -2360,7 +2365,7 @@ export function AnlageSeite({
             tag={buehneTag}
             kind={planKind}
             socPct={jetztWerte?.socPct ?? null}
-            battKw={jetztWerte?.werte.batt ?? null}
+            battKw={jetztAnzeige?.batt ?? null}
             onOpen={() => onOpenSub('fahrplan')}
           />
         );
@@ -2427,7 +2432,7 @@ export function AnlageSeite({
           checkedAt: controlStatus.checkedAt,
           stale: controlView.state === 'stale',
           automatik: isWrAutomatik(controlStatus.executionMode),
-          gemessenKw: jetztWerte?.werte.batt ?? null,
+          gemessenKw: jetztAnzeige?.batt ?? null,
         })
       : null;
   const steuerzeileSichtbar = zeigt('steuerung') && (controlView != null || guardView != null || erzZeile != null);

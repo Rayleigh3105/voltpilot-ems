@@ -130,10 +130,15 @@ export function EnergieBuehne({
 
   // --- Der Moment -----------------------------------------------------------
   let werte: FlussWerte;
-  // Nur für die BÜHNE (Knoten, Satz, Leitungsplan) - `werte` bleibt die echte Messung, z. B. für den
-  // Verbrauch im Detail (Blatt). Jetzt live mit stimmiger Bilanz: `bilanz.anzeigeWerte` statt `werte`,
-  // damit Sonne, Speicher, Netz und Haus nach dem Runden auf 0,1 kW immer exakt aufgehen
-  // (`flussBilanz.anzeigeWerte`, Captain-Befund Schramm „Zuhause" 28.11.2026 20:13).
+  // JEDE Zahl, die die Person sieht (Knoten, Satz, Leitungsplan, „Zahlen als Liste“, jedes Blatt und
+  // „Verbrauch im Detail“), kommt aus `werteKarte`, nie aus dem rohen `werte` - sonst sähe die Person
+  // denselben Rundungs-Widerspruch einen Klick weiter (Captain-Befund Schramm „Zuhause" 28.11.2026
+  // 20:13: Speicher „0,4 kW“ am Knoten, aber „0,5 kW“ im Blatt). Jetzt live mit stimmiger Bilanz:
+  // `bilanz.anzeigeWerte` statt `werte`, damit Sonne, Speicher, Netz und Haus nach dem Runden auf
+  // 0,1 kW immer exakt aufgehen UND überall dieselbe Zahl zeigen (`flussBilanz.anzeigeWerte`). Die
+  // EINZIGE Ausnahme ist die geräteweise Aufschlüsselung selbst (`verbrauch`/`pv`, aus der
+  // PV-/Verbrauchs-Zusammensetzung): ihre Zeilen bleiben die echte Messung je Gerät - nur ihre
+  // SUMMENZEILE (`hausKw`) wird auf `werteKarte.load` gezogen, damit sie der Knoten-Zahl entspricht.
   let werteKarte: FlussWerte;
   let herkunft: Herkunft | null;
   let energie: FlussEnergie | null = null;
@@ -252,10 +257,12 @@ export function EnergieBuehne({
   if (erzeuger) vListe = zeit === 'live' && !heute ? erzeuger.liste : null;
   else if (rollenVerbrauch) vListe = { ...rollenVerbrauch, zeilen: kuerzen(rollenVerbrauch.zeilen, max, 'Verbraucher', false) };
   else if (heute || zeit === 'live') {
+    // `werteKarte.load` statt `werte.load`: sonst zeigte „Verbrauch im Detail“ einen anderen
+    // gerundeten Wert als der Haus-Knoten darüber (Captain-Befund, ein Blick weiter).
     vListe = verbrauchListe(hausFehlt ? null : verbrauch, {
-      heute, max, hausKw: heute ? null : werte.load, technik: showTechnicalLayer(),
+      heute, max, hausKw: heute ? null : werteKarte.load, technik: showTechnicalLayer(),
     });
-  } else vListe = verbrauch ? ohneAufteilung('Verbrauch im Detail', kw(werte.load), zeit === 'plan') : null;
+  } else vListe = verbrauch ? ohneAufteilung('Verbrauch im Detail', kw(werteKarte.load), zeit === 'plan') : null;
 
   const oeffne = (art: Rolle, el: HTMLElement) => {
     ausloeser.current = el;
@@ -308,7 +315,7 @@ export function EnergieBuehne({
         hat={jetzt.hat}
         zeit={heute ? 'heute' : zeit}
         socPct={socPct}
-        gridKw={werte.grid}
+        gridKw={werteKarte.grid}
         zielKw={betrieb === 'spitze' ? zielKw : null}
         reserveProzent={reserveProzent}
         stale={stale || (erzeuger?.veraltet ?? false)}
@@ -378,7 +385,7 @@ export function EnergieBuehne({
       )}
 
       <ZahlenAlsListe
-        werte={werte}
+        werte={werteKarte}
         heute={heute}
         zeit={zeit}
         uhr={uhr}
@@ -397,7 +404,7 @@ export function EnergieBuehne({
         {blatt && (
           <BlattInhalt
             art={blatt.art}
-            werte={werte}
+            werte={werteKarte}
             herkunft={herkunft}
             energie={energie}
             socPct={socPct}

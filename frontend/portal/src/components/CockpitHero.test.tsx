@@ -1,4 +1,4 @@
-import { fireEvent, render, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { CockpitHero } from './CockpitHero';
 import { ControlStrip } from './ControlStrip';
@@ -328,5 +328,36 @@ describe('Anzeige-Werte: die vier Knoten gehen nach dem Runden immer auf (Captai
     expect(knoten(container, 'batt')).toBe(`Speicher: 82${NB}%, entlädt 0,4${NB}kW`);
     expect(knoten(container, 'load')).toBe(`Haus: 0,4${NB}kW, Verbrauch`);
     expect(container.querySelector('.vp-eb-satz')?.textContent).toBe('Der Speicher deckt den Verbrauch.');
+  });
+
+  /**
+   * Review-Befund zu PR #2058: der Knoten zeigt „0,4 kW“, aber „Zahlen als Liste“ und das Blatt des
+   * Haus-Knotens zeigten noch das rohe „0,5 kW“ - derselbe Widerspruch einen Klick weiter. Beide
+   * Stellen müssen dieselbe (balancierte) Zahl wie der Knoten zeigen.
+   */
+  it('„Zahlen als Liste“ und das Blatt des Haus-Knotens zeigen denselben Wert wie der Knoten (0,4 kW, nicht 0,5 kW)', async () => {
+    const snap: LiveSnapshot = { pvKw: 0.02, loadKw: 0.46, gridKw: 0.03, battKw: -0.44, socPct: 82, socAt: '2026-11-28T20:13:00Z' };
+    const { container } = render(<CockpitHero topology={null} snapshot={snap} onOpenSub={() => {}} />);
+    await waitFor(() => expect(container.querySelector('.vp-lp')).not.toBeNull());
+
+    // „Zahlen als Liste“: die Zeile „Verbrauch“ zeigt 0,4 kW wie der Haus-Knoten, nicht die rohen 0,5 kW.
+    const summary = container.querySelector('.vp-eb-zahlen summary');
+    expect(summary).not.toBeNull();
+    fireEvent.click(summary!);
+    const zeile = [...container.querySelectorAll('.vp-eb-zahlen tbody tr')].find((tr) => tr.querySelector('th')?.textContent === 'Verbrauch');
+    expect(zeile).not.toBeUndefined();
+    expect(zeile!.querySelectorAll('td')[0]?.textContent).toBe(`0,4${NB}kW`);
+    // „Speicher abgeben“ zeigt dieselbe 0,4 kW wie der Speicher-Knoten (hier unverändert, da nicht die absorbierende Rolle).
+    const abgebenZeile = [...container.querySelectorAll('.vp-eb-zahlen tbody tr')].find((tr) => tr.querySelector('th')?.textContent === 'Speicher abgeben');
+    expect(abgebenZeile!.querySelectorAll('td')[0]?.textContent).toBe(`0,4${NB}kW`);
+
+    // Das Blatt des Haus-Knotens: dieselbe 0,4 kW in der Kopfzahl, nicht die rohen 0,5 kW.
+    fireEvent.click(container.querySelector('.vp-lp-k-load')!);
+    const blatt = await screen.findByRole('dialog');
+    const kopfzahl = within(blatt)
+      .getAllByText(/^Verbrauch jetzt/)[0]
+      .closest('.vp-eb-kpi')
+      ?.querySelector('b');
+    expect(kopfzahl?.textContent).toBe(`0,4${NB}kW`);
   });
 });

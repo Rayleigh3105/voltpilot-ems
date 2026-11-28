@@ -77,13 +77,16 @@ export interface FlussBilanz extends JetztFluss {
   stimmig: boolean;
   /**
    * Die vier Werte, wie die Bühne sie zeigt (Knoten, Satz, Leitungsplan): passend (`stimmig`), geht
-   * GENAU EINER - die am wenigsten „eigene" Rolle ({@link absorberRolle}) - aus den anderen drei NACH
-   * der Rundung auf 0,1 kW hervor, damit Sonne, Speicher, Netz und Haus nach dem Runden immer exakt
-   * aufgehen. Gefunden bei Schramm „Zuhause" am 28.11.2026, 20:13: Speicher „entlädt 0,4 kW", Haus
-   * „0,5 kW Verbrauch" - 0,44 und 0,46 runden auseinander, obwohl sie zusammenpassen (Captain: „das
-   * muss immer synchron sein"). Passt es NICHT zusammen, ist es `werte` unverändert: der Satz nennt
-   * dann ohnehin beide Seiten ({@link widerspruchSatz}), eine erzwungene Null wäre dort die erfundene
-   * Übereinstimmung, die `verbrauchKomposition.ts` Regel 4 ausdrücklich verbietet.
+   * GENAU EINER - die am wenigsten „eigene" Rolle ({@link absorberKandidaten}) - aus den anderen drei
+   * NACH der Rundung auf 0,1 kW hervor, damit Sonne, Speicher, Netz und Haus nach dem Runden immer
+   * exakt aufgehen. Gefunden bei Schramm „Zuhause" am 28.11.2026, 20:13: Speicher „entlädt 0,4 kW",
+   * Haus „0,5 kW Verbrauch" - 0,44 und 0,46 runden auseinander, obwohl sie zusammenpassen (Captain:
+   * „das muss immer synchron sein"). Würde die am wenigsten eigene Rolle dabei ein unmögliches Haus
+   * oder eine unmögliche Sonne zeigen (negativ - beide sind ihrer Natur nach nie negativ), springt
+   * {@link anzeigeWerteVon} zur nächsten Rolle statt die unmögliche Zahl zu zeigen. Passt es NICHT
+   * zusammen, ist es `werte` unverändert: der Satz nennt dann ohnehin beide Seiten
+   * ({@link widerspruchSatz}), eine erzwungene Null wäre dort die erfundene Übereinstimmung, die
+   * `verbrauchKomposition.ts` Regel 4 ausdrücklich verbietet.
    */
   anzeigeWerte: FlussWerte;
 }
@@ -123,51 +126,97 @@ function tick(v: number): number {
 type AnzeigeRolle = 'load' | 'grid' | 'batt' | 'pv';
 
 /**
- * Welche der vier Rollen die Rundung und einen Rest im Messrauschen trägt, wenn die Bilanz stimmt:
- * die erste, die NICHT die Zahl einer eigenen, kanonischen Zuordnung ist (Konzept
+ * Die Rollen, die der Reihe nach versuchen, die Rundung und einen Rest im Messrauschen zu tragen, wenn
+ * die Bilanz stimmt: zuerst die, die NICHT die Zahl einer eigenen, kanonischen Zuordnung ist (Konzept
  * `rollen-zuordnung.md`) und die die Anlage tatsächlich hat - sonst entfällt ihr Knoten ohnehin, eine
  * Zahl dort wäre erfunden. Haus zuerst: die Box bildet ihn selbst als `pv + Netz − Speicher`
  * (`docs/edge-runtime.md#messwerte`, s. Modulkommentar) - diese Funktion wendet nur dieselbe Formel
  * auf die gerundeten Geschwister an, keine neue Regel. Ohne Haus-Zuordnung ist Netz die nächste Wahl:
  * am Hausanschluss ist er ohnehin nur das, was Sonne, Speicher und Verbrauch übrig lassen
  * (Kirchhoff) - für ihn UND für Speicher gibt es (bislang) gar keine kanonische Rollen-Zuordnung je
- * Gerät. `null`, wenn jede vorhandene Rolle kanonisch zugeordnet ist (kein Platz für einen Rest).
+ * Gerät. Mehrere Kandidaten, in dieser Reihenfolge: {@link anzeigeWerteVon} springt zum nächsten, wenn
+ * der erste eine Zahl ergäbe, die diese Rolle nicht zeigen darf (Haus/Sonne nie negativ - Regel 7 der
+ * Verträge: „Verbrauch“ und „Erzeugung“ sind ihrer Natur nach nie negativ).
  */
-function absorberRolle(o: {
+function absorberKandidaten(o: {
   loadKanonisch: boolean;
   gridKanonisch: boolean;
   pvKanonisch: boolean;
   hatBatt: boolean;
   hatPv: boolean;
-}): AnzeigeRolle | null {
-  if (!o.loadKanonisch) return 'load';
-  if (!o.gridKanonisch) return 'grid';
-  if (o.hatBatt) return 'batt';
-  if (o.hatPv && !o.pvKanonisch) return 'pv';
-  return null;
+}): AnzeigeRolle[] {
+  const kandidaten: AnzeigeRolle[] = [];
+  if (!o.loadKanonisch) kandidaten.push('load');
+  if (!o.gridKanonisch) kandidaten.push('grid');
+  if (o.hatBatt) kandidaten.push('batt');
+  if (o.hatPv && !o.pvKanonisch) kandidaten.push('pv');
+  return kandidaten;
 }
 
 /**
- * Die Werte, wie die Bühne sie zeigt ({@link FlussBilanz.anzeigeWerte}). Ohne Rolle oder bei einer
- * nicht stimmigen Bilanz unverändert; fehlt einer der vier Werte, lässt sich nichts herleiten.
+ * Die Werte, wie die Bühne sie zeigt ({@link FlussBilanz.anzeigeWerte}). Ohne Kandidaten oder bei
+ * einer nicht stimmigen Bilanz unverändert; fehlt einer der vier Werte, lässt sich nichts herleiten.
+ *
+ * Haus und Sonne sind ihrer Natur nach nie negativ (`LiveSnapshot.loadKw`/`pvKw`, s. `live.ts`) - ein
+ * Rest im Messrauschen darf sie nicht unters Nichts drücken (Befund: Sonne 0,04 kW, Netz -0,06 kW
+ * Einspeisung, Speicher ruht, Haus ~0 kW ergäbe als Haus PV+Netz−Speicher = 0,0 + (-0,1) − 0 = -0,1 kW -
+ * ein unmögliches „Verbrauch -0,1 kW"). Würde der erste Kandidat das zeigen, springt diese Funktion zum
+ * nächsten Kandidaten (Netz und Speicher dürfen beide Vorzeichen zeigen - Bezug/Einspeisung bzw.
+ * lädt/entlädt sind beides echte Zustände, kein unmöglicher Wert); ergibt keiner der Kandidaten eine
+ * zulässige Zahl, bleiben alle vier Werte unverändert (`werte`) - lieber die unveränderte Rundung als
+ * eine unmögliche Anzeige.
  */
-function anzeigeWerteVon(werte: FlussWerte, stimmig: boolean, rolle: AnzeigeRolle | null): FlussWerte {
+function anzeigeWerteVon(werte: FlussWerte, stimmig: boolean, kandidaten: readonly AnzeigeRolle[]): FlussWerte {
   const { pv, grid, batt, load } = werte;
-  if (!stimmig || rolle == null || pv == null || grid == null || batt == null || load == null) return werte;
+  if (!stimmig || pv == null || grid == null || batt == null || load == null) return werte;
   const PV = tick(pv);
   const GR = tick(grid);
   const BA = tick(batt);
   const LO = tick(load);
-  switch (rolle) {
-    case 'load':
-      return { ...werte, load: PV + GR - BA };
-    case 'grid':
-      return { ...werte, grid: BA + LO - PV };
-    case 'batt':
-      return { ...werte, batt: PV + GR - LO };
-    case 'pv':
-      return { ...werte, pv: BA + LO - GR };
+  for (const rolle of kandidaten) {
+    switch (rolle) {
+      case 'load': {
+        const v = PV + GR - BA;
+        if (v >= 0) return { ...werte, load: v };
+        break;
+      }
+      case 'grid':
+        return { ...werte, grid: BA + LO - PV };
+      case 'batt':
+        return { ...werte, batt: PV + GR - LO };
+      case 'pv': {
+        const v = BA + LO - GR;
+        if (v >= 0) return { ...werte, pv: v };
+        break;
+      }
+    }
   }
+  return werte;
+}
+
+/**
+ * Dieselbe Herleitung wie {@link FlussBilanz.anzeigeWerte}, aber direkt aus einem `JetztFluss` statt
+ * aus der ganzen `flussBilanz()` - für Stellen, die die Ist-Werte eigenständig lesen, OHNE auf die
+ * ganze Bilanz (Topologie, PV-Zusammensetzung) zu warten (z. B. die Speicher-Kachel, die schon vor
+ * `/overview` dasteht, s. `AnlagenPage.tsx`). Sie müssen trotzdem DIESELBE Zahl zeigen wie der
+ * Speicher-Knoten der Bühne - sonst sieht die Person denselben Rundungs-Widerspruch einen Blick
+ * weiter (Captain-Befund). `rollen` wie in {@link FlussBilanzEingabe.rollen}; ohne sie gilt keine
+ * Rolle als kanonisch zugeordnet.
+ */
+export function anzeigeWerteFuerJetzt(
+  jetzt: JetztFluss,
+  rollen?: { pv?: RollenKanonischerWert | null; load?: RollenKanonischerWert | null; grid?: RollenKanonischerWert | null } | null,
+): FlussWerte {
+  const restKw = bilanzRest(jetzt.werte);
+  const stimmig = restKw == null || Math.abs(restKw) <= bilanzToleranz(jetzt.werte);
+  const kandidaten = absorberKandidaten({
+    loadKanonisch: aktiv(rollen?.load) != null,
+    gridKanonisch: aktiv(rollen?.grid) != null,
+    pvKanonisch: aktiv(rollen?.pv) != null,
+    hatBatt: jetzt.hat.batt,
+    hatPv: jetzt.hat.pv,
+  });
+  return anzeigeWerteVon(jetzt.werte, stimmig, kandidaten);
 }
 
 function summe(teile: PvContribution[]): number {
@@ -298,7 +347,7 @@ export function flussBilanz(e: FlussBilanzEingabe): FlussBilanz {
 
   const restKw = bilanzRest(werte);
   const stimmig = restKw == null || Math.abs(restKw) <= bilanzToleranz(werte);
-  const rolle = absorberRolle({
+  const kandidaten = absorberKandidaten({
     loadKanonisch: !!loadRolle,
     gridKanonisch: !!gridRolle,
     pvKanonisch: !!pvRolle,
@@ -315,7 +364,7 @@ export function flussBilanz(e: FlussBilanzEingabe): FlussBilanz {
     luecken: lebt ? luecken : [],
     restKw,
     stimmig,
-    anzeigeWerte: anzeigeWerteVon(werte, stimmig, rolle),
+    anzeigeWerte: anzeigeWerteVon(werte, stimmig, kandidaten),
   };
 }
 

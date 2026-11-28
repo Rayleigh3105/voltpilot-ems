@@ -140,7 +140,12 @@ export function verbrauchListe(
     icon: 'home',
     title: 'Hausverbrauch minus gemessene Geräte',
   });
-  const haus = k.hausKw ?? opts.hausKw ?? null;
+  // `opts.hausKw` geht vor `k.hausKw` (der Komposition ohne eigenes Haus-Mitglied): ist sie da, kommt
+  // sie - live - aus `flussBilanz.anzeigeWerte`, derselben gerundeten Zahl wie am Haus-Knoten. Zwei an
+  // sich gleiche Werte aus zwei Abrufen (Topologie-Register vs. Schnappschuss) dürfen nach
+  // unabhängigem Runden nicht auseinanderlaufen - „Verbrauch im Detail“ zeigt sonst eine andere Summe
+  // als der Knoten darüber (Captain-Befund, ein Blick weiter).
+  const haus = opts.hausKw ?? k.hausKw ?? null;
   const summe = heute ? null : haus;
   const bezug = summe ?? zeilen.reduce((s, z) => s + (z.zahl ?? 0), 0);
   for (const z of zeilen) z.anteil = z.zahl != null && bezug > 0 ? Math.min(1, z.zahl / bezug) : null;

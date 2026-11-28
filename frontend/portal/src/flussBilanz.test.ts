@@ -6,6 +6,7 @@ import { cockpitRollenTopologie } from './pvRolle';
 import { jetztFluss } from './flussJetzt';
 import { herkunftMoment, satz, zahl, type FlussWerte } from './leitungsplan';
 import {
+  anzeigeWerteFuerJetzt,
   BILANZ_TOLERANZ_KW,
   bilanzRest,
   bilanzToleranz,
@@ -317,5 +318,99 @@ describe('Anzeige-Werte: Sonne + Netz − Speicher − Haus geht nach dem Runden
     expect(b.werte.batt).toBe(0);
     expect(b.anzeigeWerte.pv).not.toBe(0.47);
     gehtNachDemRundenAuf(b.anzeigeWerte);
+  });
+
+  /**
+   * Haus und Sonne sind ihrer Natur nach nie negativ (`live.ts`: „PV generation, kW (>= 0)“, „House
+   * load, kW (>= 0)“); eine negative Anzeige dort wäre nicht nur falsch, sie bliebe für die Person auch
+   * UNSICHTBAR falsch, denn `zahl()`/`kw()` formatieren stets den BETRAG ohne Minus (Vorzeichen steht
+   * nur im Wort) - „Haus: -0,1 kW, Verbrauch“ würde als „0,1 kW, Verbrauch“ erscheinen, ohne dass die
+   * Bilanz tatsächlich aufgeht. Befund: Sonne 0,04 kW (zeigt 0,0), Netz -0,06 kW Einspeisung (zeigt
+   * 0,1), Speicher ruht (0), Haus ~0 kW - die am wenigsten eigene Rolle (Haus zuerst) ergäbe
+   * PV+Netz−Speicher = 0,0 + (-0,1) - 0 = -0,1 kW, ein unmögliches „Verbrauch -0,1 kW“.
+   */
+  it('Haus/Sonne dürfen durch die Herleitung nie negativ werden - sie springt zur nächsten Rolle statt dessen', () => {
+    const b = flussBilanz({
+      topology: null,
+      pv: null,
+      snapshot: { pvKw: 0.04, loadKw: 0.02, gridKw: -0.06, battKw: 0, socPct: 50, socAt: null },
+    });
+    expect(b.stimmig).toBe(true);
+    // Haus wäre der erste Kandidat (keine kanonische Zuordnung) - er wird übersprungen, weil er negativ würde.
+    expect(b.anzeigeWerte.load).toBeGreaterThanOrEqual(0);
+    expect(b.anzeigeWerte.pv).toBeGreaterThanOrEqual(0);
+    gehtNachDemRundenAuf(b.anzeigeWerte);
+  });
+
+  it(
+    '2000 zufällige, NICHT über Math.max(0, …) aus den anderen drei geklammerte Momente (Last und Sonne ' +
+      'UNABHÄNGIG gewürfelt, auch knapp um die Rundungsgrenze): stimmige Momente gehen auf UND Haus/Sonne ' +
+      'werden nie negativ gezeigt',
+    () => {
+      const zufall = zufallsgenerator(2026112820);
+      // Last/Sonne wie die Box sie meldet: nie negativ (`live.ts`), aber unabhängig von Netz/Speicher -
+      // die alte Fassung dieses Tests leitete `load` ERST aus pv/grid/batt her und klammerte danach mit
+      // `Math.max(0, …)`; das verdeckte genau den Fall, in dem unabhängiges Runden einen negativen Rest
+      // ergäbe. `klein` deckt Werte knapp um die 0,05-kW-Rundungsgrenze ab (Befund-Größenordnung).
+      const nichtNegativ = (spanne: number) => zufall() * spanne;
+      const signiert = (spanne: number) => (zufall() - 0.5) * spanne;
+      let geprueft = 0;
+      const negativGesehen = { pv: 0, load: 0 };
+      for (let i = 0; i < 2000; i++) {
+        const klein = zufall() < 0.5;
+        const spanne = klein ? 0.3 : 10;
+        const pv = nichtNegativ(spanne);
+        const load = nichtNegativ(spanne);
+        const grid = signiert(spanne);
+        const batt = signiert(spanne);
+        const b = flussBilanz({
+          topology: null,
+          pv: null,
+          snapshot: { pvKw: pv, loadKw: load, gridKw: grid, battKw: batt, socPct: 50, socAt: null },
+        });
+        if (!b.stimmig) continue;
+        geprueft++;
+        gehtNachDemRundenAuf(b.anzeigeWerte);
+        expect(b.anzeigeWerte.load).toBeGreaterThanOrEqual(0);
+        expect(b.anzeigeWerte.pv).toBeGreaterThanOrEqual(0);
+        if ((b.anzeigeWerte.pv ?? 0) < 0) negativGesehen.pv++;
+        if ((b.anzeigeWerte.load ?? 0) < 0) negativGesehen.load++;
+      }
+      expect(geprueft).toBeGreaterThan(200);
+      expect(negativGesehen).toEqual({ pv: 0, load: 0 });
+    },
+  );
+});
+
+/**
+ * Review-Befund zu PR #2058: Speicher-Kachel und Steuerzeile (`AnlagenPage.tsx`) lesen die Ist-Werte
+ * eigenständig über `jetztFluss()`, ohne auf die ganze `flussBilanz()` zu warten (Lade-Reihenfolge).
+ * Ohne eigene Rundungs-Zusammenführung zeigten sie trotzdem einen anderen gerundeten Wert als der
+ * Speicher-Knoten der Bühne - `anzeigeWerteFuerJetzt` schließt genau diese Lücke mit derselben
+ * Herleitung wie `flussBilanz.anzeigeWerte`.
+ */
+describe('anzeigeWerteFuerJetzt: dieselbe Herleitung direkt aus jetztFluss(), ohne die ganze Bilanz', () => {
+  const kanonisch = (wert: number): RollenKanonischerWert => ({
+    role: 'consumer', zuordnung_vorhanden: true, wert, einheit: 'kW', unvollstaendig: false, stand: null, geraete: [],
+  });
+
+  it('derselbe Screenshot-Fall, direkt aus jetztFluss() statt aus flussBilanz()', () => {
+    const jetzt = jetztFluss(null, { pvKw: 0.02, loadKw: 0.46, gridKw: 0.03, battKw: -0.44, socPct: 82, socAt: null });
+    const w = anzeigeWerteFuerJetzt(jetzt);
+    expect(zahl(Math.abs(w.load!))).toBe('0,4');
+    expect(zahl(Math.abs(w.batt!))).toBe('0,4');
+  });
+
+  it('eine kanonische Verbrauchs-Zuordnung sperrt die Rolle „load“ genau wie in flussBilanz()', () => {
+    const jetzt = jetztFluss(null, { pvKw: 0.02, loadKw: 0.46, gridKw: 0.03, battKw: -0.44, socPct: 82, socAt: null });
+    const w = anzeigeWerteFuerJetzt(jetzt, { load: kanonisch(0.46) });
+    expect(w.load).toBe(0.46);
+    expect(w.grid).not.toBe(0.03);
+  });
+
+  it('eine echte Abweichung jenseits der Toleranz bleibt unangetastet', () => {
+    const jetzt = jetztFluss(null, { pvKw: 0, loadKw: 10, gridKw: 0, battKw: 0, socPct: null, socAt: null });
+    const w = anzeigeWerteFuerJetzt(jetzt);
+    expect(w).toEqual(jetzt.werte);
   });
 });
