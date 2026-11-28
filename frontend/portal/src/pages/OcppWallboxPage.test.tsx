@@ -635,10 +635,11 @@ describe('OcppWallboxPage · Ladesäule entfernen (vp-ladesaeule-entfernen)', ()
     window.history.replaceState(null, '', '#/');
   });
 
-  it('bietet im „⋯"-Menü „Ladesäule entfernen …" an - nie eine löschbare Messkomponente', async () => {
+  it('bietet ganz unten auf der Geräteseite einen Textlink „Ladesäule entfernen" an - kein Menüeintrag mehr (vp-anlage-konzept-n1 E6)', async () => {
     render(<OcppWallboxPage siteId="s" chargePointId="CP-1" fallbackTitle="Garage" backHref="#devices" siteHref="#site" />);
+    expect(await screen.findByRole('button', { name: 'Ladesäule entfernen' })).toBeInTheDocument();
     fireEvent.click(await screen.findByRole('button', { name: 'Weitere Aktionen' }));
-    expect(await screen.findByRole('menuitem', { name: /Ladesäule entfernen/ })).toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: /Ladesäule entfernen/ })).toBeNull();
   });
 
   it('fragt nach den Folgen, nimmt erst nach der Bestätigung zurück und führt dann zur Anlage zurück', async () => {
@@ -646,8 +647,7 @@ describe('OcppWallboxPage · Ladesäule entfernen (vp-ladesaeule-entfernen)', ()
       gridLimitKw: null, priorityChargePointIds: [], chargePoints: [], removedChargePointIds: ['CP-1'],
     });
     render(<OcppWallboxPage siteId="s" chargePointId="CP-1" fallbackTitle="Garage" backHref="#devices" siteHref="#site" />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Weitere Aktionen' }));
-    fireEvent.click(await screen.findByRole('menuitem', { name: /Ladesäule entfernen/ }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Ladesäule entfernen' }));
 
     const dialog = await screen.findByRole('dialog', { name: 'Ladesäule entfernen' });
     expect(within(dialog).getByText(/Soll VoltPilot die Ladesäule „Garage“ nicht mehr annehmen\?/)).toBeInTheDocument();
@@ -664,15 +664,14 @@ describe('OcppWallboxPage · Ladesäule entfernen (vp-ladesaeule-entfernen)', ()
       new ApiError(404, 'Diese Anlage führt keine eingetragene Ladepunkt-Kennung "CP-1".'),
     );
     render(<OcppWallboxPage siteId="s" chargePointId="CP-1" fallbackTitle="Garage" backHref="#devices" siteHref="#site" />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Weitere Aktionen' }));
-    fireEvent.click(await screen.findByRole('menuitem', { name: /Ladesäule entfernen/ }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Ladesäule entfernen' }));
     const dialog = await screen.findByRole('dialog', { name: 'Ladesäule entfernen' });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Ladesäule entfernen' }));
     expect(await within(dialog).findByText(/keine eingetragene Ladepunkt-Kennung/)).toBeInTheDocument();
     expect(window.location.hash).not.toBe('#site');
   });
 
-  it('ohne „ladepunkt.anbinden“ fehlt der Eintrag - dasselbe Recht wie der Server-Endpunkt', async () => {
+  it('ohne „ladepunkt.anbinden“ fehlt der Link, nur der Grund steht da - dasselbe Recht wie der Server-Endpunkt', async () => {
     const me = rechteSeed('JW').me;
     const ohne = (rechte: readonly string[]) => rechte.filter((r) => r !== 'ladepunkt.anbinden');
     setSelbstauskunft({
@@ -681,7 +680,8 @@ describe('OcppWallboxPage · Ladesäule entfernen (vp-ladesaeule-entfernen)', ()
       standorte: me.standorte.map((st) => ({ ...st, rechte: ohne(st.rechte) })),
     });
     render(<OcppWallboxPage siteId="s" chargePointId="CP-1" fallbackTitle="Garage" backHref="#devices" siteHref="#site" />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Weitere Aktionen' }));
-    expect(screen.queryByRole('menuitem', { name: /Ladesäule entfernen/ })).toBeNull();
+    await screen.findByRole('button', { name: 'Weitere Aktionen' });
+    expect(screen.queryByRole('button', { name: 'Ladesäule entfernen' })).toBeNull();
+    expect(screen.getByRole('note')).toHaveTextContent('Dafür fehlt Ihnen das Recht');
   });
 });

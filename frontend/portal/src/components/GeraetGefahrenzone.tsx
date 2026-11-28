@@ -2,7 +2,6 @@ import { Recht } from './Recht';
 import { useState, type ReactNode } from 'react';
 import { Button } from '../../designsystem/components/core/Button';
 import { Icon } from '../../designsystem/components/core/Icon';
-import { Input } from '../../designsystem/components/forms/Input';
 import { Modal } from '../../designsystem/components/shell/Modal';
 import { ApiError } from '../api';
 import { api } from '../apiVoll';
@@ -18,22 +17,25 @@ import { hashForRoute, messstelleRoute } from '../nav';
 import './GeraetGefahrenzone.css';
 
 /**
- * Das ENTFERNEN eines Geräts (Konzept `vp-loeschen-konzept-l3`, E4) - seit den
- * Geräteseiten „Ein Blick, eine Antwort" (V7) kein roter Kasten am Seitenende
- * mehr, sondern ein Eintrag im Menü „⋯" mit DERSELBEN Rückfrage und DENSELBEN
- * Folgen.
+ * Das ENTFERNEN eines Geräts (vp-anlage-konzept-n1 E6, Scheibe S6; Vorgänger
+ * Konzept `vp-loeschen-konzept-l3` E4). EIN Weg: der leise rote Textlink ganz
+ * unten auf der Geräteseite (Leitsatz 4) öffnet dieselbe Rückfrage wie der
+ * Aufbau-Zeilenmenü-Eintrag (PR #2057, {@link gefahrMenueLabel}) und die
+ * Kurzblick-Zeile - EINE Rückfrage, nie eine zweite daneben. Kein Namen tippen
+ * mehr (das bleibt der einzige Vorbehalt bei „Anlage löschen", weil dort
+ * nichts zurückkommt).
  *
- * <p>Drei Formen, nie ein toter Knopf ({@link gefahrMenueLabel}):
+ * <p>Drei Formen, nie ein toter Knopf:
  * <ul>
- *   <li>eine löschbare Kunden-Komponente → „Komponente entfernen …" mit
- *       ehrlicher Folgenliste (was bleibt / was geht) und Namen-Bestätigung;</li>
- *   <li>der geschützte {@code battery-hybrid} → „&lt;Name&gt; entfernen …" nach
- *       dem, was der Kunde angeklickt hat (vp-wr-loeschen-2: er sucht „den
+ *   <li>eine löschbare Kunden-Komponente → ehrliche Folgenliste (was bleibt /
+ *       was geht), ohne Rückfrage-Text davor;</li>
+ *   <li>der geschützte {@code battery-hybrid} → dieselbe Rückfrage nach dem
+ *       Gerät, dessen Seite der Kunde ansieht (vp-wr-loeschen-2: er sucht „den
  *       Wechselrichter löschen", nie „Batterie abmelden"). Dahinter steht
  *       weiter E1: Nennwerte, Entität und Live-Sicht gehen zusammen, der
  *       Optimierer hört auf, einen Phantom-Speicher zu planen;</li>
- *   <li>eine plattform-eigene Grundausstattung ohne Weg → KEIN Menü-Eintrag;
- *       ihr Grund steht in Technik › Einrichtung.</li>
+ *   <li>eine plattform-eigene Grundausstattung ohne Weg → KEIN Link, KEIN
+ *       Menü-Eintrag; ihr Grund steht in Technik › Einrichtung.</li>
  * </ul>
  *
  * <p>Lehnt der Server das Entfernen ab, weil freigegebene Berichtsstände die
@@ -44,9 +46,11 @@ import './GeraetGefahrenzone.css';
  *
  * <p>Die Rückfrage ist das {@code Modal} des Hauses - am Rechner zentriert, am
  * Telefon ist dasselbe Modal das Blatt von unten mit festem Fuß (Hauptknopf am
- * Daumen, „Abbrechen" leise darunter), wie bei jeder anderen Rückfrage
- * ({@code ConfirmDialog}). Die Folgen und der Zustand kommen als reine
- * Ableitung aus {@code geraetLoeschen.ts}; diese Fläche rendert nur.
+ * Daumen, „Abbrechen" leise darunter), wie bei jeder anderen Rückfrage. Die
+ * Folgen und der Zustand kommen als reine Ableitung aus {@code
+ * geraetLoeschen.ts}; diese Fläche rendert nur. {@link EntfernenRueckfrage}
+ * ist dieselbe Rückfrage auch für die Ladesäule ({@code
+ * LadesaeuleEntfernenDialog}) - EIN Dialog für jedes Gerät.
  */
 export function GeraetGefahrenzone({
   siteId,
@@ -58,9 +62,9 @@ export function GeraetGefahrenzone({
 }: {
   siteId: string;
   zustand: GefahrenzoneZustand;
-  /** Der Anzeigename des Geräts - Titel der Rückfrage und das Wort zum Tippen. */
+  /** Der Anzeigename des Geräts - der Titel der Rückfrage. */
   name: string;
-  /** Ob die Rückfrage offen ist - geöffnet wird sie über das Menü „⋯". */
+  /** Ob die Rückfrage offen ist - geöffnet über den Textlink, das Zeilenmenü oder die Kurzblick-Zeile. */
   offen: boolean;
   onSchliessen: () => void;
   /** Neu laden, nachdem etwas entfernt wurde. */
@@ -129,24 +133,16 @@ export function GeraetGefahrenzone({
     );
   }
 
-  const istBatterie = zustand.kind === 'batterie';
-  // EINE Handlung mit EINEM Namen (vp-wr-loeschen-2): Titel, Satz, Knopf und das Wort zum Tippen
-  // tragen alle das angeklickte Gerät - was im Einzelnen bleibt und geht, sagt die Folgenliste.
-  const titel = `„${name}“ entfernen?`;
-  const intro = istBatterie
-    ? `VoltPilot entfernt „${name}“ aus Ihrer Anlage - das lässt sich nicht rückgängig machen.`
-    : 'VoltPilot hört auf, dieses Gerät zu lesen und zu steuern. Das lässt sich nicht '
-      + 'rückgängig machen.';
-  const bestaetigen = 'Endgültig entfernen';
+  // EINE Handlung mit EINEM Namen (vp-wr-loeschen-2): Titel und Folgenliste tragen beide das
+  // angeklickte Gerät - was im Einzelnen bleibt und geht, sagt die Folgenliste, kein Fließtext davor.
+  const titel = `${name} entfernen?`;
 
   return (
-    <GefahrBestaetigung
+    <EntfernenRueckfrage
       open={offen}
       title={titel}
-      intro={intro}
       folgen={zustand.folgen}
-      confirmName={name}
-      confirmLabel={bestaetigen}
+      confirmLabel="Entfernen"
       busy={busy}
       error={fehler}
       onConfirm={() => void entfernen()}
@@ -179,21 +175,20 @@ function fehlerText(e: unknown): string {
 }
 
 /**
- * Die Rückfrage: das {@code Modal} des Hauses, das am Telefon selbst das Blatt
- * von unten ist - fester Fuß (Hauptknopf zuerst, am Daumen), scrollender Rumpf,
- * Safe-Area, wie jede andere Rückfrage ({@code ConfirmDialog}). Ein eigenes
- * Bottom-Sheet stand hier bis vp-wr-loeschen-2 und hatte den Fuß des Verlaufs
- * (jeder Knopf volle Breite, „Abbrechen" ÜBER dem roten Knopf) statt des
- * Rückfrage-Fußes. Der Bestätigungsknopf bleibt gesperrt, bis der Name exakt
- * getippt ist (Zwei-Stufen-Schutz für die destruktive Aktion).
+ * Die EINE Rückfrage für jedes Gerät (vp-anlage-konzept-n1 E6, Bildschirme e15/e16): das
+ * {@code Modal} des Hauses, das am Telefon selbst das Blatt von unten ist - fester Fuß
+ * (Hauptknopf zuerst, am Daumen), scrollender Rumpf, Safe-Area. Zwei bis vier Folgen mit
+ * Zeichen (✓ bleibt, ✕ endet, i eine sachliche Folge), kein Fließtext davor, kein Name zum
+ * Tippen - das bleibt „Anlage löschen" vorbehalten, weil dort nichts zurückkommt. Verwendet
+ * auch von {@code LadesaeuleEntfernenDialog} (Wallbox), damit es nie zwei Implementierungen
+ * derselben Rückfrage gibt.
  */
-function GefahrBestaetigung({
+export function EntfernenRueckfrage({
   open,
   title,
-  intro,
   folgen,
-  confirmName,
   confirmLabel,
+  recht = 'komponente.loeschen',
   busy,
   error,
   onConfirm,
@@ -201,23 +196,18 @@ function GefahrBestaetigung({
 }: {
   open: boolean;
   title: string;
-  intro: string;
   folgen: EntfernenFolge[];
-  confirmName: string;
   confirmLabel: string;
+  /** Das Recht am Bestätigungsknopf - dasselbe wie am Server-Endpunkt. */
+  recht?: string;
   busy?: boolean;
   error?: string | null;
   onConfirm: () => void;
   onCancel: () => void;
 }) {
-  const [getippt, setGetippt] = useState('');
-  const gesperrt = getippt.trim() !== confirmName.trim();
-
   const body = (
     <div className="vp-gz-confirm">
-      <p className="vp-gz-intro">{intro}</p>
       <div className="vp-gz-folgen">
-        <div className="vp-gz-folgen-h">Was passiert</div>
         <ul data-testid="gz-folgen">
           {folgen.map((f) => (
             <li key={f.text} className={`vp-gz-folge vp-gz-folge--${f.art}`}>
@@ -228,16 +218,6 @@ function GefahrBestaetigung({
             </li>
           ))}
         </ul>
-      </div>
-      <div className="vp-gz-field">
-        <Input
-          label={`Zum Bestätigen den Namen tippen: „${confirmName}“`}
-          placeholder={confirmName}
-          value={getippt}
-          autoComplete="off"
-          spellCheck={false}
-          onChange={(e: React.ChangeEvent<HTMLInputElement>) => setGetippt(e.target.value)}
-        />
       </div>
       {error && (
         <div className="vp-alert vp-alert-err" role="alert" style={{ marginTop: 'var(--vp-space-3)' }}>
@@ -252,11 +232,11 @@ function GefahrBestaetigung({
       <Button variant="ghost" onClick={onCancel} disabled={busy}>
         Abbrechen
       </Button>
-      <Recht aktion="komponente.loeschen"><Button
+      <Recht aktion={recht}><Button
         variant="primary"
         className="vp-gz-danger-fill"
         onClick={onConfirm}
-        disabled={busy || gesperrt}
+        disabled={busy}
       >
         {busy ? 'Wird entfernt…' : confirmLabel}
       </Button></Recht>
@@ -265,15 +245,8 @@ function GefahrBestaetigung({
 
   const kopfIcon: ReactNode = <Icon name="trash" size={20} />;
 
-  // Beim Schließen den getippten Namen vergessen, damit die nächste Rückfrage
-  // wieder sicher gesperrt startet.
-  const abbrechen = () => {
-    setGetippt('');
-    onCancel();
-  };
-
   return (
-    <Modal open={open} onClose={abbrechen} title={title} icon={kopfIcon} footer={footer}>
+    <Modal open={open} onClose={onCancel} title={title} icon={kopfIcon} footer={footer}>
       {body}
     </Modal>
   );

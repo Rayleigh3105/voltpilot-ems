@@ -478,3 +478,9 @@
   color: var(--vp-c-warn-fg);
   font-weight: var(--vp-c-fw-600, 600);
 }
+
+/* Der eine Weg zum Entfernen, ganz unten auf der Geräteseite (vp-anlage-konzept-n1 E6). */
+.vp-kern-entfernen {
+  margin: var(--vp-space-5, 20px) 0 0;
+  font-size: var(--vp-text-sm, 0.875rem);
+}

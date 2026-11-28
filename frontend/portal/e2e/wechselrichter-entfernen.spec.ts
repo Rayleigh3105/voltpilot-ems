@@ -12,10 +12,10 @@ import { join } from 'node:path';
  * S1/E7 (Konzept `vp-anlage-konzept-n1` §6.2, §6.10): seitdem ist genau diese Zeile gestrichelt, heißt
  * „Wechselrichter verbinden" und ein Tipp öffnet die Gerätesuche statt des Kurzblicks (keine vier leeren
  * Teil-Zeilen mehr) - das Entfernen bleibt trotzdem erreichbar, unverändert über das „…"-Menü DIREKT an der Zeile:
- * die ganze Handlung trägt EINEN Namen - den des GERÄTS, nicht der Anzeige - („Wechselrichter entfernen …",
- * „‚Wechselrichter' entfernen?", Name tippen, „Endgültig entfernen") -, die Rückfrage ist ein kurzer Satz plus
- * Folgenliste, danach ist die Zeile weg - am Telefon (390, WebKit) wie am Rechner (1440, Chromium), als Kunde wie
- * als Plattform-Admin im Mandantensprung (`&rechteFall=sprung-…`).
+ * die ganze Handlung trägt EINEN Namen - den der Zeile („Wechselrichter entfernen …", „Wechselrichter entfernen?",
+ * „Entfernen") -, die Rückfrage ist nur die Folgenliste, ohne Namen tippen (S6, Konzept §6.7/§6.10), danach ist die
+ * Zeile weg - am Telefon (390, WebKit) wie am Rechner (1440, Chromium), als Kunde wie als Plattform-Admin im
+ * Mandantensprung (`&rechteFall=sprung-…`).
  *
  * Bilder nur auf Wunsch (`WR_BILDER=<Ordner>`), nie ins Repository.
  */
@@ -65,24 +65,16 @@ for (const { breite, hoehe, wer, url } of [
     await bild(page, `menue-${breite}-${wer}`);
     await eintrag.click();
 
-    // Die ehrliche Rückfrage, benannt nach der Zeile: ein kurzer Satz, dann was bleibt und was geht
-    // (Teile, Grundausstattung, Box), Namen tippen.
-    const frage = page.getByRole('dialog', { name: '„Wechselrichter“ entfernen?' });
+    // Die eine Rückfrage (vp-anlage-konzept-n1 E6), benannt nach der Zeile, ohne Anführungszeichen und
+    // ohne Namen tippen - nur die Folgenliste sagt, was bleibt und was geht (Teile, Grundausstattung, Box).
+    const frage = page.getByRole('dialog', { name: 'Wechselrichter entfernen?' });
     await expect(frage).toBeVisible();
-    await expect(frage.getByText('VoltPilot entfernt „Wechselrichter“ aus Ihrer Anlage - das lässt sich nicht rückgängig machen.')).toBeVisible();
     const folgen = frage.getByTestId('gz-folgen');
     await expect(folgen).toContainText('Aufgezeichnete Messwerte bleiben');
     await expect(folgen).toContainText('Die Teile Speicher und Solarmodule verschwinden aus dem Aufbau - Netzanschluss und Hausverbrauch bleiben Teil Ihrer Anlage.');
     await expect(folgen).toContainText('Ihre VoltPilot-Box erhält den Stand ohne dieses Gerät und liest es nicht mehr.');
-    const bestaetigen = frage.getByRole('button', { name: /Endgültig entfernen/ });
-    await expect(bestaetigen).toBeDisabled();
-    // Am Telefon muss das Namensfeld erreichbar sein und der Fuß fest stehen (Review-Punkt 3):
-    // das Feld liegt im scrollenden Rumpf desselben Modals, das jede Rückfrage des Hauses nutzt.
-    const namensfeld = frage.getByRole('textbox');
-    await namensfeld.fill('Wechselrichter');
+    const bestaetigen = frage.getByRole('button', { name: 'Entfernen' });
     await expect(bestaetigen).toBeEnabled();
-    // Fürs Bild das Namensfeld in den Blick: am Telefon scrollt der Rumpf des Blatts, der Fuß steht fest.
-    await namensfeld.scrollIntoViewIfNeeded();
     await bild(page, `rueckfrage-${breite}-${wer}`, false);
     await bestaetigen.click();
 

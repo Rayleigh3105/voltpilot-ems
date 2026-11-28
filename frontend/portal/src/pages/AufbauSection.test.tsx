@@ -802,7 +802,10 @@ describe('AufbauSection · der Kurzblick (E2) - für Geräte ohne eigene Seite',
 
     expect(await screen.findByRole('dialog', { name: 'Geräte suchen' })).toBeInTheDocument();
     expect(start).toHaveBeenCalledWith(site.id, 'gw', expect.any(String));
-    expect(screen.queryByRole('dialog', { name: '„Wechselrichter“ entfernen?' })).toBeNull();
+    // vp-anlage-konzept-n1 E6: die vereinheitlichte Rückfrage heißt seitdem ohne Anführungszeichen -
+    // ein Tipp auf die Zeile öffnet trotzdem nur die Gerätesuche, nie die Entfernen-Rückfrage (die bleibt
+    // dem „…"-Menü vorbehalten, siehe den nächsten Fall).
+    expect(screen.queryByRole('dialog', { name: 'Wechselrichter entfernen?' })).toBeNull();
   });
 
   /**
@@ -830,17 +833,15 @@ describe('AufbauSection · der Kurzblick (E2) - für Geräte ohne eigene Seite',
     expect(eintraege.at(-1)?.textContent).toContain('Wechselrichter entfernen …');
     fireEvent.click(eintraege.at(-1)!);
 
-    const bestaetigen = await screen.findByRole('dialog', { name: '„Wechselrichter“ entfernen?' });
+    // vp-anlage-konzept-n1 E6: ohne Anführungszeichen, ohne Namen tippen (Bildschirm e15).
+    const bestaetigen = await screen.findByRole('dialog', { name: 'Wechselrichter entfernen?' });
     // Die ehrliche Folgenliste: die Teile dieses Geräts gehen, die Grundausstattung bleibt, die Box folgt.
     const folgen = within(bestaetigen).getByTestId('gz-folgen');
     expect(folgen).toHaveTextContent('Die Teile Speicher und Solarmodule verschwinden aus dem Aufbau - Netzanschluss und Hausverbrauch bleiben Teil Ihrer Anlage.');
     expect(folgen).toHaveTextContent('Ihre VoltPilot-Box erhält den Stand ohne dieses Gerät und liest es nicht mehr.');
     expect(folgen).toHaveTextContent('Aufgezeichnete Messwerte bleiben');
-    // Ein kurzer Satz statt des Grundausstattungs-Absatzes; der Rest steht in der Folgenliste.
-    expect(within(bestaetigen).getByText('VoltPilot entfernt „Wechselrichter“ aus Ihrer Anlage - das lässt sich nicht rückgängig machen.')).toBeInTheDocument();
-    const confirm = within(bestaetigen).getByRole('button', { name: /Endgültig entfernen/ });
-    expect(confirm).toBeDisabled();
-    fireEvent.change(within(bestaetigen).getByRole('textbox'), { target: { value: 'Wechselrichter' } });
+    const confirm = within(bestaetigen).getByRole('button', { name: 'Entfernen' });
+    expect(confirm).toBeEnabled();
     fireEvent.click(confirm);
     await waitFor(() => expect(abgemeldet).toHaveBeenCalledWith(site.id));
   });

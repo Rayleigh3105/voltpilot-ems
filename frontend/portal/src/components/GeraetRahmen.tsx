@@ -137,6 +137,11 @@ export interface TechnikTeil {
  */
 type KernBausteine = Partial<Record<Exclude<BausteinId, 'details'> | 'modul' | 'bilanz', BausteinInhalt | null>>;
 
+/** Der eine Weg zum Entfernen, ganz unten auf der Geräteseite (vp-anlage-konzept-n1 E6, S6):
+ * ein leiser roter Textlink statt eines Menüeintrags - "Entfernen" ist nie versteckt. Der
+ * Aufrufer baut den Knopf selbst (eigener `Recht`-Zaun), teilt sich hier nur die Farbe. */
+export const ENTFERNEN_FARBE = 'var(--vp-industry-end)';
+
 export function GeraetRahmen({
   testId,
   geraetKey,
@@ -150,6 +155,7 @@ export function GeraetRahmen({
   details,
   technik = [],
   veraltet = false,
+  entfernen,
 }: {
   testId?: string;
   /**
@@ -175,6 +181,14 @@ export function GeraetRahmen({
   technik?: TechnikTeil[];
   /** Veraltete Daten: die Bühne steht still und grau (nie „live" behaupten). */
   veraltet?: boolean;
+  /**
+   * Der eine Weg zum Entfernen (vp-anlage-konzept-n1 E6, Leitsatz 4): ein leiser roter
+   * Textlink ganz unten auf der Geräteseite, kein Menüeintrag - der Aufrufer liefert den
+   * fertigen Knopf (mit seinem eigenen `Recht`-Zaun), der Kern nur die Zeile darum.
+   * `null`/fehlend = keiner (eine geschützte Grundausstattung ohne Weg zeigt ihren Grund im
+   * Baustein „Details", nie einen toten Link).
+   */
+  entfernen?: ReactNode;
 }) {
   const hatTechnik = technik.length > 0;
   const [inTechnik, setInTechnik] = useState<boolean>(
@@ -480,6 +494,7 @@ export function GeraetRahmen({
           )}
         </div>
       </div>
+      {entfernen && <p className="vp-kern-entfernen">{entfernen}</p>}
     </div>
   );
 }

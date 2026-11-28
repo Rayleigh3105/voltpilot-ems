@@ -2124,6 +2124,20 @@
       "nachher": "8094c39e497deec2da6c9a081807b027d2ee8212e81dafffaa3ce0c95066a73a",
       "commit": "fm/vp-standort-bau",
       "grund": "vp-standort-konzept §6.3/§6.5 (Captain-Korrektur zu PR 2041, Schritt 2c): zwei Schritte statt des einseitigen Formulars - der Knopf „Zuordnen“ auf Schritt 2 heißt jetzt „Speichern“ (Titel „Gehört zu“ statt „Anlage zuordnen“, Liste statt Dropdown, Begründung nur unter „Details“)."
+    },
+    {
+      "datei": "components/GeraetGefahrenzone.tsx",
+      "vorher": "6366c0d9e3706161f23ec8198f30bdf6d59ecdaf4d5998660b3fe28556a68cce",
+      "nachher": null,
+      "commit": "fm/vp-anlage-s6",
+      "grund": "vp-anlage-konzept-n1 E6 (Scheibe S6): das Namen-Tippfeld entfällt - nur „Anlage löschen“ fragt noch nach dem Namen, weil dort nichts zurückkommt. Die Rückfrage bestätigt jedes Gerät jetzt allein über die Folgenliste."
+    },
+    {
+      "datei": "components/GeraetGefahrenzone.tsx",
+      "vorher": "010cc4ccf46960fcc2af209398aa30c9421125a06472c91801dabca504352d0a",
+      "nachher": "adc65557f3688b18742c154382d0b4561ea33a3436de11e9e95e4cfbce48f907",
+      "commit": "fm/vp-anlage-s6",
+      "grund": "vp-anlage-konzept-n1 E6 (Scheibe S6): der Bestätigungsknopf ist nicht mehr an das Tippfeld gesperrt (`disabled={busy || gesperrt}` → `disabled={busy}`) - dieselbe Rückfrage, jetzt EntfernenRueckfrage, nutzt auch die Ladesäule."
     }
   ],
   "assistentZusammenfuehrung": {

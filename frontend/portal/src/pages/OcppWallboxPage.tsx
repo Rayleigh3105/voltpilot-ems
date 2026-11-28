@@ -50,6 +50,7 @@ import {
 import './GeraetSeite.css';
 import { GeraetBrotkrume } from '../components/GeraetBrotkrume';
 import {
+  ENTFERNEN_FARBE,
   GeraetRahmen,
   type BausteinInhalt,
   type MenueEintrag,
@@ -304,16 +305,21 @@ export function OcppWallboxPage({
   if (onRename) {
     menue.push({ key: 'umbenennen', label: 'Anzeigename ändern', icon: 'pencil', onClick: onRename, recht: 'geraet.einrichten' });
   }
-  // Keine löschbare Messkomponente (sie kommt per OCPP) - der Gefahr-Eintrag nimmt stattdessen die Kennung
-  // zurück (`vp-ladesaeule-entfernen`), dasselbe Recht wie der Server-Endpunkt (`DELETE …/charge-points/{id}`).
-  menue.push({
-    key: 'entfernen',
-    label: 'Ladesäule entfernen …',
-    icon: 'trash',
-    danger: true,
-    recht: 'ladepunkt.anbinden',
-    onClick: () => setEntfernenOffen(true),
-  });
+  // vp-anlage-konzept-n1 E6 (Leitsatz 4): "Entfernen" ist ein Textlink ganz unten auf der
+  // Geräteseite, kein Menüeintrag mehr - dasselbe Recht wie der Server-Endpunkt
+  // (`DELETE …/charge-points/{id}`, vp-ladesaeule-entfernen).
+  const entfernenLink = (
+    <Recht aktion="ladepunkt.anbinden">
+      <button
+        type="button"
+        className="vp-linklike"
+        style={{ color: ENTFERNEN_FARBE }}
+        onClick={() => setEntfernenOffen(true)}
+      >
+        Ladesäule entfernen
+      </button>
+    </Recht>
+  );
 
   // --- Jetzt: EIN Zustand, EINE Hauptaktion --------------------------------
   const laedt = state.kind === 'charging';
@@ -697,6 +703,7 @@ export function OcppWallboxPage({
         bausteine={{ buehne, heute, aktivitaet }}
         details={details}
         technik={technik}
+        entfernen={entfernenLink}
       />
 
       {actionOpen && (

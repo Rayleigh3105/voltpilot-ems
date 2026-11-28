@@ -3,7 +3,7 @@ import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { keycloak } from '../src/auth';
 import { TechnikSection } from '../src/pages/AnlageTechnik';
-import type { Site } from '../src/api';
+import type { Device, Site } from '../src/api';
 import '../designsystem/tokens/fonts.css';
 import '../designsystem/tokens/colors.css';
 import '../designsystem/tokens/typography.css';
@@ -37,6 +37,20 @@ const site: Site = {
   maxFeedInKw: null,
 };
 
+// `?box=1` (vp-anlage-konzept-n1 E6, S6): eine zugeordnete Box für den Löschlauf-Beweis -
+// "Anlage löschen" meldet sie selbst ab, statt den Weg zu sperren.
+const frage = new URLSearchParams(window.location.search);
+const devices: Device[] = frage.get('box') === '1' ? [{
+  id: 'd-box-1',
+  siteId: site.id,
+  externalRef: 'edge-h4n7wp7',
+  kind: 'edge',
+  name: null,
+  status: 'claimed',
+  lastSeenAt: '2026-11-28T10:00:00Z',
+  createdAt: '2026-01-01T10:00:00Z',
+}] : [];
+
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
     <div className="vp-content">
@@ -46,7 +60,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
       <main className="vp-main">
         <TechnikSection
           site={site}
-          devices={[]}
+          devices={devices}
           sites={[site]}
           onReload={() => undefined}
           onSiteSaved={() => undefined}

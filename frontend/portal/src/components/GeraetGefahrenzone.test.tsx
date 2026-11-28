@@ -58,7 +58,7 @@ afterEach(() => {
   delete window.matchMedia;
 });
 
-describe('GeraetGefahrenzone — die Rückfrage hinter „⋯ › Entfernen" (V7)', () => {
+describe('GeraetGefahrenzone — die eine Rückfrage beim Entfernen (vp-anlage-konzept-n1 E6)', () => {
   it('nennt den Menü-Eintrag je Zustand - und keinen, wo es keinen Weg gibt', () => {
     expect(gefahrMenueLabel(zustandOf(entity('p', 'producer', { label: 'Wechselrichter Scheune', edgeSourceId: 'src-1' })), 'Wechselrichter Scheune'))
       .toBe('Komponente entfernen …');
@@ -79,7 +79,7 @@ describe('GeraetGefahrenzone — die Rückfrage hinter „⋯ › Entfernen" (V7
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
-  it('two-step confirm: the button stays locked until the name is typed', async () => {
+  it('ohne Namen tippen: die Folgenliste reicht, der Knopf ist sofort bereit', async () => {
     const remove = vi.spyOn(entitiesApi, 'removeComponent').mockResolvedValue(undefined);
     const onDone = vi.fn();
     const z = zustandOf(entity('p', 'producer', { label: 'Wechselrichter Scheune', edgeSourceId: 'src-1' }));
@@ -89,14 +89,10 @@ describe('GeraetGefahrenzone — die Rückfrage hinter „⋯ › Entfernen" (V7
     // The honest consequence list is present.
     const folgen = within(dialog).getByTestId('gz-folgen');
     expect(folgen.querySelectorAll('li').length).toBeGreaterThanOrEqual(3);
+    // vp-anlage-konzept-n1 E6: kein Textfeld zum Tippen mehr.
+    expect(within(dialog).queryByRole('textbox')).toBeNull();
 
-    const confirm = within(dialog).getByRole('button', { name: /Endgültig entfernen/ });
-    expect(confirm).toBeDisabled();
-    // A wrong name keeps it locked.
-    fireEvent.change(within(dialog).getByRole('textbox'), { target: { value: 'falsch' } });
-    expect(confirm).toBeDisabled();
-    // The exact name unlocks it.
-    fireEvent.change(within(dialog).getByRole('textbox'), { target: { value: 'Wechselrichter Scheune' } });
+    const confirm = within(dialog).getByRole('button', { name: 'Entfernen' });
     expect(confirm).toBeEnabled();
     fireEvent.click(confirm);
 
@@ -104,7 +100,7 @@ describe('GeraetGefahrenzone — die Rückfrage hinter „⋯ › Entfernen" (V7
     await vi.waitFor(() => expect(onDone).toHaveBeenCalled());
   });
 
-  it('battery: one sentence plus the consequence list, named after the device, unregisters at the site', async () => {
+  it('battery: nur die Folgenliste, benannt nach dem Gerät, meldet am Standort ab', async () => {
     const unregister = vi.spyOn(api, 'unregisterBattery').mockResolvedValue([]);
     const onDone = vi.fn();
     const z = zustandOf(entity('b', 'battery-hybrid', {
@@ -112,13 +108,10 @@ describe('GeraetGefahrenzone — die Rückfrage hinter „⋯ › Entfernen" (V7
     }));
     render(<GeraetGefahrenzone siteId="s1" zustand={z} name="Speicher" offen onSchliessen={() => {}} onDone={onDone} />);
 
-    // vp-wr-loeschen-2: Titel, Satz und Knopf tragen EINEN Namen - die Fach-Erklärung
-    // (Grundausstattung, Standort) zog aus dem Absatz in die Folgenliste.
-    const dialog = screen.getByRole('dialog', { name: '„Speicher“ entfernen?' });
-    expect(within(dialog).getByText('VoltPilot entfernt „Speicher“ aus Ihrer Anlage - das lässt sich nicht rückgängig machen.')).toBeTruthy();
+    // vp-wr-loeschen-2: Titel und Knopf tragen EINEN Namen, ohne Anführungszeichen (Bildschirm e15).
+    const dialog = screen.getByRole('dialog', { name: 'Speicher entfernen?' });
     expect(within(dialog).getByText('Die Optimierung plant ohne diesen Speicher.')).toBeTruthy();
-    fireEvent.change(within(dialog).getByRole('textbox'), { target: { value: 'Speicher' } });
-    fireEvent.click(within(dialog).getByRole('button', { name: /Endgültig entfernen/ }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Entfernen' }));
 
     await vi.waitFor(() => expect(unregister).toHaveBeenCalledWith('s1'));
     await vi.waitFor(() => expect(onDone).toHaveBeenCalled());
@@ -180,8 +173,7 @@ describe('GeraetGefahrenzone — die Rückfrage hinter „⋯ › Entfernen" (V7
     render(<Wirt z={z} name="Zähler EK-3" onDone={onDone} />);
 
     const dialog = screen.getByRole('dialog');
-    fireEvent.change(within(dialog).getByRole('textbox'), { target: { value: 'Zähler EK-3' } });
-    fireEvent.click(within(dialog).getByRole('button', { name: /Endgültig entfernen/ }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Entfernen' }));
 
     const zone = await screen.findByTestId('gz-berichts-belege');
     expect(remove).toHaveBeenCalledWith('s1', 'k83');
@@ -205,8 +197,7 @@ describe('GeraetGefahrenzone — die Rückfrage hinter „⋯ › Entfernen" (V7
     render(<Wirt z={z} name="Wechselrichter Scheune" onDone={() => {}} />);
 
     const dialog = screen.getByRole('dialog');
-    fireEvent.change(within(dialog).getByRole('textbox'), { target: { value: 'Wechselrichter Scheune' } });
-    fireEvent.click(within(dialog).getByRole('button', { name: /Endgültig entfernen/ }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Entfernen' }));
 
     expect(await within(dialog).findByRole('alert')).toHaveTextContent('direkt am Gerät verwaltet');
     expect(screen.queryByTestId('gz-berichts-belege')).toBeNull();
