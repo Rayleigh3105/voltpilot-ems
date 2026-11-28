@@ -164,6 +164,13 @@ export interface AufbauTabelleProps {
   showTechnical: boolean;
   /** Nur für VoltPilot: der technische Einstieg neben „Gerät hinzufügen". */
   technik?: ReactNode;
+  /**
+   * S1/E7/D5: die Anlage hat noch nie eine Fassung angewandt - ihr Ersatzgerät ohne Seite
+   * (`dev:…`) ist deshalb der Baum-Eintritt „Wechselrichter verbinden" (gestrichelt), nicht
+   * irgendein Gerät mit leeren Teilen. Eine Anlage, die schon einmal angewandt hat, behält die
+   * normale Geräte-Zeile mit ihrem „…"-Menü (vp-wr-loeschen-2 bleibt bestehen).
+   */
+  istEinrichtung?: boolean;
 }
 
 export function AufbauTabelle(p: AufbauTabelleProps) {
@@ -660,7 +667,22 @@ function GeraetZeile({
 }) {
   const g = z.geraet;
   const nurLesend = !z.anlage.aktuell;
-  const hinweis = nurLesend ? null : p.hinweisFor(g);
+  /**
+   * S1/E7 (Konzept §6.2, §6.10, Befund B2): das Ersatzgerät ohne Seite (`dev:…`) einer Anlage, die
+   * noch nie eine Fassung angewandt hat, ist keine Geräte-Zeile, die etwas vorgaukelt - es ist der
+   * Baum-Eintritt für „Wechselrichter verbinden", gestrichelt, ein Tipp startet die Suche. Eine
+   * Anlage, die schon einmal angewandt hat (ein später verwaistes/entferntes Gerät), bleibt eine
+   * normale Zeile mit ihrem „…"-Menü (vp-wr-loeschen-2, PR #2050/#2051 - dieser Fix bleibt bestehen,
+   * das Konzept ersetzt ihn nicht, §13).
+   *
+   * `g.id.startsWith('dev:')` allein reicht nicht: dasselbe Ersatzgerät trägt auch ein echtes,
+   * einzelnes Selbstbau-Gerät ohne eigenen Transport (`komponenten.ts` `byDeviceId`, z. B. ein
+   * Heizstab am Shelly) - dort bleibt `fallbackDeviceLabel` der eigene Name der Komponente. Nur
+   * die Grundausstattungs-Bündelung ohne gemeldeten Wechselrichter fällt auf den generischen Namen
+   * „Wechselrichter" zurück (`fallbackDeviceLabel`) - genau das ist B2.
+   */
+  const istPlatzhalterVerbinden = p.istEinrichtung && g.id.startsWith('dev:') && g.titel === 'Wechselrichter';
+  const hinweis = nurLesend || istPlatzhalterVerbinden ? null : p.hinweisFor(g);
   const wert = g.werte[0] ?? null;
   // Ein Gerät mit eigener Seite springt dorthin - nie mehr über ein Modal. Nur ohne Seite (verwaist, neu
   // gefunden, keine Geräteseite) bleibt der Kurzblick der einzige Ort.
@@ -686,6 +708,10 @@ function GeraetZeile({
   // keinen Aufklapp-Knopf enthalten.
   const zeilenKlick = (e: MouseEvent<HTMLDivElement>) => {
     if ((e.target as HTMLElement).closest('button, a, input')) return;
+    if (istPlatzhalterVerbinden) {
+      p.onGeraeteSuchenHaupt?.();
+      return;
+    }
     if (href) {
       window.location.hash = href;
       return;
@@ -696,14 +722,14 @@ function GeraetZeile({
   const titel = <Treffer text={g.titel} begriffe={begriffe} />;
   return (
     <div
-      className={`vp-auf-t-zeile is-geraet is-${g.ton}${g.einheit ? ' is-einheit' : ''}${nurLesend ? ' is-lesend' : ''}${ebeneKlasse(z.ebene)}`}
+      className={`vp-auf-t-zeile is-geraet is-${g.ton}${g.einheit ? ' is-einheit' : ''}${nurLesend ? ' is-lesend' : ''}${istPlatzhalterVerbinden ? ' is-platzhalter-verbinden' : ''}${ebeneKlasse(z.ebene)}`}
       role="row"
       style={ebene(z.ebene)}
       data-aufbau-geraet={g.id}
       onClick={zeilenKlick}
     >
       <span role="cell" className="vp-auf-t-name">
-        {z.teilbar ? (
+        {z.teilbar && !istPlatzhalterVerbinden ? (
           <Auf
             offen={z.offen}
             label={`Messwerte von ${g.titel} ${z.offen ? 'zuklappen' : 'aufklappen'}`}
@@ -714,7 +740,11 @@ function GeraetZeile({
         )}
         <AufbauSymbol kategorie={g.kategorie} icon={g.icon} />
         <span className="vp-auf-t-text">
-          {href ? (
+          {istPlatzhalterVerbinden ? (
+            <button type="button" className="vp-auf-t-titel" onClick={() => p.onGeraeteSuchenHaupt?.()}>
+              <span className="vp-auf-t-kuerze">Wechselrichter verbinden</span>
+            </button>
+          ) : href ? (
             <a className="vp-auf-t-titel" href={href}>
               <span className="vp-auf-t-kuerze">{titel}</span>
             </a>
@@ -733,12 +763,16 @@ function GeraetZeile({
             </button>
           )}
           <small>
-            <span className="vp-auf-t-kuerze">
-              <Treffer text={g.unterzeile} begriffe={begriffe} />
-            </span>
+            {istPlatzhalterVerbinden ? (
+              <span className="vp-auf-t-kuerze">Tippen, um zu suchen</span>
+            ) : (
+              <span className="vp-auf-t-kuerze">
+                <Treffer text={g.unterzeile} begriffe={begriffe} />
+              </span>
+            )}
             {/* GE-1: der Weg steht am Gerät — ein eigenes Stück der Zeile, das als Ganzes umbricht, nie abgeschnitten
                 hinter dem Modell. */}
-            {g.anbindungText && (
+            {!istPlatzhalterVerbinden && g.anbindungText && (
               <span className="vp-auf-t-anbindung">
                 <Icon name="link" size={12} aria-hidden="true" />
                 <span className="vp-auf-t-kuerze">
@@ -756,16 +790,20 @@ function GeraetZeile({
           </small>
         </span>
       </span>
-      <span role="cell" className="vp-auf-t-art" title={g.artWort}>
-        <Treffer text={g.artWort} begriffe={begriffe} />
+      <span role="cell" className="vp-auf-t-art" title={istPlatzhalterVerbinden ? undefined : g.artWort}>
+        {!istPlatzhalterVerbinden && <Treffer text={g.artWort} begriffe={begriffe} />}
       </span>
       <span role="cell" className="vp-auf-t-zustand">
-        <span className={`vp-health-dot ${TON_PUNKT[g.ton]}`} />
-        <span className="w">{gross(g.zustandWort)}</span>
-        {g.zustandZeit && <small>{g.zustandZeit}</small>}
+        {!istPlatzhalterVerbinden && (
+          <>
+            <span className={`vp-health-dot ${TON_PUNKT[g.ton]}`} />
+            <span className="w">{gross(g.zustandWort)}</span>
+            {g.zustandZeit && <small>{g.zustandZeit}</small>}
+          </>
+        )}
       </span>
       <span role="cell" className="vp-auf-t-wert">
-        {wert ? (
+        {istPlatzhalterVerbinden ? null : wert ? (
           <span title={wert.label}>{wert.text}</span>
         ) : g.einheit ? (
           // GE-3: eine Einheit ohne gültige Lesung — „—“ wie auf ihrer Seite, nie 0.

@@ -625,7 +625,7 @@ describe('aufbauBaum — reine Erzeugeranlage (EZ-20)', () => {
         expect(hz.ton).toBe('ok');
         expect(model.devices.find((d) => d.nurGesteuert)).toBeDefined();
         expect(aufbauZahlen(baum, LEERER_FILTER).achtung).toBe(0);
-        expect(zentraleSatz(karten).text).toBe('Box verbunden · Ihr Gerät wird von VoltPilot gesteuert.');
+        expect(zentraleSatz(karten).text).toBe('Alles verbunden.');
         expect(plantHeadline(model.devices, model.components).text).toContain('von VoltPilot gesteuert');
       });
 
@@ -732,7 +732,7 @@ describe('aufbauBaum — reine Erzeugeranlage (EZ-20)', () => {
     expect(b.geraete[0].ton).toBe('ok');
     expect(model.devices.some((d) => d.id === PIN)).toBe(false);
     expect(model.newlyReported).toEqual([]);
-    expect(zentraleSatz(karten).text).toBe('Box verbunden · Ihr Gerät liefert Daten.');
+    expect(zentraleSatz(karten).text).toBe('Alles verbunden.');
     expect(aufbauZahlen(baum, LEERER_FILTER)).toMatchObject({ geraete: 1, achtung: 0, gemeldet: 0 });
   });
 

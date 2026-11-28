@@ -402,7 +402,78 @@ describe('zentraleSatz · EIN Satz über die Gesundheit', () => {
     );
     const s = zentraleSatz(ohneAusnahmen);
     expect(s.ton).toBe('ok');
-    expect(s.text).toBe('Box verbunden · alle 2 Geräte liefern Daten.');
+    expect(s.text).toBe('Alles verbunden.');
+  });
+
+  it('ist grau „Box verbunden", solange noch nie eine Fassung angewandt wurde (S1/D5)', () => {
+    const ohneAusnahmen = zentraleListe(
+      input({
+        model: plantModel(ENTITIES, TOPOLOGY, LOCAL.slice(0, 2), SOURCES),
+        localSetup: LOCAL.slice(0, 2),
+        charging: null,
+      }),
+    );
+    const s = zentraleSatz(ohneAusnahmen, false);
+    expect(s.ton).toBe('off');
+    expect(s.text).toBe('Box verbunden.');
+  });
+
+  /**
+   * Live-Fall-Nachbau (frisch=1-Bühne, `e2e/wechselrichter-entfernen.spec.ts`): der Satz nannte das
+   * generische Ersatzgerät „Wechselrichter" als still/gestört - genau der Widerspruch, den D5 auflöst
+   * (die Box ist grau „verbunden" UND gleichzeitig orange „meldet sich nicht" zur selben Lage).
+   */
+  it('nennt das generische Ersatzgerät (`dev:…`, B2) nicht als still - es ist die Einrichtung, nicht ihr Ergebnis', () => {
+    const box: GeraeteKarte = {
+      id: 'box-1', art: 'box', titel: 'VoltPilot-Box', untertitel: '', zustand: 'verbunden', ton: 'ok',
+      href: null, komponenten: [], zusatz: null,
+    } as GeraeteKarte;
+    const platzhalter: GeraeteKarte = {
+      id: 'dev:gw', art: 'geraet', titel: 'Wechselrichter', untertitel: '', zustand: 'Wartet auf die ersten Daten',
+      ton: 'off', href: null, komponenten: [], zusatz: null,
+    } as GeraeteKarte;
+    const s = zentraleSatz([box, platzhalter], false);
+    expect(s).toEqual({ ton: 'off', text: 'Box verbunden.' });
+  });
+
+  it('mit je angewandter Fassung zählt dasselbe Ersatzgerät wieder als echtes, stilles Gerät', () => {
+    const box: GeraeteKarte = {
+      id: 'box-1', art: 'box', titel: 'VoltPilot-Box', untertitel: '', zustand: 'verbunden', ton: 'ok',
+      href: null, komponenten: [], zusatz: null,
+    } as GeraeteKarte;
+    const platzhalter: GeraeteKarte = {
+      id: 'dev:gw', art: 'geraet', titel: 'Wechselrichter', untertitel: '', zustand: 'Wartet auf die ersten Daten',
+      ton: 'off', href: null, komponenten: [], zusatz: null,
+    } as GeraeteKarte;
+    const s = zentraleSatz([box, platzhalter], true);
+    expect(s.ton).toBe('warn');
+    expect(s.text).toContain('„Wechselrichter"');
+  });
+
+  it('bleibt bernstein und nennt das Gerät, auch ohne je angewandte Fassung', () => {
+    const still = SOURCES.map((s) =>
+      s.sourceId === 'src-a' ? { ...s, health: 'stale' as const } : s,
+    );
+    const entitiesStill = ENTITIES.map((e) =>
+      e.id === 'fr1'
+        ? { ...e, observed: { health: 'stale' } as unknown as SiteEntity['observed'] }
+        : e,
+    );
+    const topoStill = {
+      ...TOPOLOGY,
+      entities: TOPOLOGY.entities.map((e) => (e.id === 'fr1' ? { ...e, health: 'stale' } : e)),
+    } as SiteTopology;
+    const k = zentraleListe(
+      input({
+        model: plantModel(entitiesStill, topoStill, LOCAL.slice(0, 2), still),
+        localSetup: LOCAL.slice(0, 2),
+        sources: still,
+        charging: null,
+      }),
+    );
+    const s = zentraleSatz(k, false);
+    expect(s.ton).toBe('warn');
+    expect(s.text).toContain('„Dach Süd"');
   });
 
   it('nennt das neue Gerät - und wird dadurch bernstein', () => {

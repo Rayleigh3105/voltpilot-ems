@@ -1,0 +1,84 @@
+/**
+ * „Noch n Schritte" (Konzept `vp-anlage-konzept-n1` §6.10, E7, Scheibe S1): die neue Anlage führt
+ * mit einer Liste statt mit drei Hinweisen und einem Platzhalter-Gerät. Reine Ableitung aus
+ * vorhandenen Daten (Box-Herzschlag/Gerät, `site.tarifArt`, Einspeisevergütung, Teilnahme an
+ * „Steuern & Optimieren") - kein neuer Endpunkt, keine eigene Fortschritts-Tabelle.
+ *
+ * Erledigte Schritte bleiben grau stehen, bis ALLE fertig sind; erst dann verschwindet die Liste
+ * mit „Alles eingerichtet." (das zeigt die Fläche, nicht diese Ableitung - `fertig` reicht dafür).
+ */
+
+export type AufbauSchrittSchluessel =
+  | 'box'
+  | 'wechselrichter'
+  | 'strompreis'
+  | 'einspeisung'
+  | 'steuerung'
+  | 'netzanschluss';
+
+export type AufbauSchrittState = 'done' | 'current' | 'todo';
+
+export interface AufbauSchritt {
+  key: AufbauSchrittSchluessel;
+  label: string;
+  /** Beschriftung des Knopfs an diesem Schritt; null = der Schritt führt nur per Zeilen-Tipp weiter. */
+  aktion: string | null;
+  state: AufbauSchrittState;
+}
+
+export interface AufbauSchritteInput {
+  boxVerbunden: boolean;
+  /** Ein echtes, im Portal bekanntes Gerät (keine `dev:…`-Platzhalter-Zeile) ist verbunden. */
+  wechselrichterVerbunden: boolean;
+  strompreisAngegeben: boolean;
+  einspeisungAngegeben: boolean;
+  steuerungGewaehlt: boolean;
+  rolle: 'kunde' | 'installateur';
+  /** Nur für Installateure (§6.10 letzter Satz): „Netzanschluss eintragen", wenn eine Wallbox geplant ist. */
+  netzanschlussEintragenNoetig?: boolean;
+}
+
+export interface AufbauSchritteView {
+  titel: string;
+  schritte: AufbauSchritt[];
+  /** Alle Schritte erledigt - die Fläche zeigt „Alles eingerichtet." statt der Liste. */
+  fertig: boolean;
+}
+
+const LABEL: Record<AufbauSchrittSchluessel, { label: string; aktion: string | null }> = {
+  box: { label: 'Box verbunden', aktion: null },
+  wechselrichter: { label: 'Wechselrichter verbinden', aktion: 'Suchen' },
+  strompreis: { label: 'Strompreis angeben', aktion: null },
+  einspeisung: { label: 'Einspeisung angeben', aktion: null },
+  steuerung: { label: 'Steuerung wählen', aktion: null },
+  netzanschluss: { label: 'Netzanschluss eintragen', aktion: null },
+};
+
+export function aufbauSchritte(input: AufbauSchritteInput): AufbauSchritteView {
+  const basis: { key: AufbauSchrittSchluessel; done: boolean }[] = [
+    { key: 'box', done: input.boxVerbunden },
+    { key: 'wechselrichter', done: input.wechselrichterVerbunden },
+    { key: 'strompreis', done: input.strompreisAngegeben },
+    { key: 'einspeisung', done: input.einspeisungAngegeben },
+    { key: 'steuerung', done: input.steuerungGewaehlt },
+  ];
+  if (input.rolle === 'installateur' && input.netzanschlussEintragenNoetig) {
+    basis.push({ key: 'netzanschluss', done: false });
+  }
+
+  const ersterOffenerIndex = basis.findIndex((s) => !s.done);
+  const offenZahl = basis.filter((s) => !s.done).length;
+
+  const schritte: AufbauSchritt[] = basis.map((s, i) => ({
+    key: s.key,
+    label: LABEL[s.key].label,
+    aktion: LABEL[s.key].aktion,
+    state: s.done ? 'done' : i === ersterOffenerIndex ? 'current' : 'todo',
+  }));
+
+  return {
+    titel: input.rolle === 'installateur' ? 'Inbetriebnahme' : `Noch ${offenZahl} ${offenZahl === 1 ? 'Schritt' : 'Schritte'}`,
+    schritte,
+    fertig: ersterOffenerIndex === -1,
+  };
+}

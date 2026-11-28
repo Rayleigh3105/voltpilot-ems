@@ -6,6 +6,7 @@ import { Modal } from '../../designsystem/components/shell/Modal';
 import {
   type ComponentTemplate,
   type Device,
+  type Einspeiseverguetung,
   type EntityStrategy,
   type Overview,
   type Site,
@@ -113,10 +114,13 @@ import { AddDeviceDrawer, DeviceDetailDrawer } from '../components/DeviceDrawers
 import { AnlageAnlegenDrawerLazy } from '../components/AnlageAnlegenDrawerLazy';
 import { StandortDialog } from '../components/StandortDialog';
 import { LazyBoundary } from '../components/Lazy';
+import { SteuernAssistentLazy } from '../components/SteuernAssistentLazy';
+import { nurMessenKey } from '../steuerung/neu';
 import { replaceCurrentNavigation } from '../navigationBlocker';
 import { useMessenEinstieg } from '../messenEinstieg';
 import { browserSpeicher, entwurfLesen, messenEinstieg } from '../messenAssistent';
-import { ablehnungText, haltGrund, ohneMesswertHinweis, sollIstText, sollIstTon, verwaltungsHinweis } from '../komponentenAssistent';
+import { ablehnungText, ohneMesswertHinweis, verwaltungsHinweis } from '../komponentenAssistent';
+import { aufbauSchritte, type AufbauSchritteView } from '../aufbauSchritte';
 import { useFreshnessPoll } from '../useFreshnessPoll';
 import { useAnlagensteuerung } from '../useAnlagensteuerung';
 import { LIST_POLL_MS } from '../pollCadence';
@@ -233,6 +237,15 @@ export function AufbauSection({
   const [anlageAnlegen, setAnlageAnlegen] = useState(false);
   const [adresseNachtragen, setAdresseNachtragen] = useState(false);
   const [steuerungVerbinden, setSteuerungVerbinden] = useState(false);
+  // S1/E7, letzter Schritt „Steuerung wählen": die eine Frage „Soll VoltPilot Ihren Speicher
+  // steuern?" vor dem bestehenden Assistenten „Steuern & Optimieren" (`SteuernAssistentLazy`).
+  // „Erst nur messen" ruft denselben Weg wie die Steuerung selbst (`api.setSuggestionState`); die
+  // optimistische lokale Fahne hält den Schritt für den Rest dieses Besuchs erledigt, ohne einen
+  // weiteren Abruf einzuführen (bewusste Vereinfachung, siehe PR-Text).
+  const [steuerungWaehlen, setSteuerungWaehlen] = useState(false);
+  const [steuernEinrichten, setSteuernEinrichten] = useState(false);
+  const [nurMessenEntschieden, setNurMessenEntschieden] = useState(false);
+  const [einspeisung, setEinspeisung] = useState<Einspeiseverguetung | null>(null);
   const [assign, setAssign] = useState<AdoptableSource | null>(null);
   const [rename, setRename] = useState<PlantComponent | null>(null);
   const [renameEntry, setRenameEntry] = useState<string | null>(() =>
@@ -328,6 +341,19 @@ export function AufbauSection({
     };
   }, [showTechnical, site.id, reloadKey]);
 
+  // S1: „Einspeisung angeben" braucht den bestehenden Satz nur für den Schritt-Status - derselbe
+  // Endpunkt wie die Angabe „Einspeisung" selbst, nur ein neuer Aufrufer, kein neuer Endpunkt.
+  useEffect(() => {
+    let active = true;
+    api.einspeiseverguetung(site.id).then(
+      (e) => active && setEinspeisung(e),
+      () => active && setEinspeisung(null),
+    );
+    return () => {
+      active = false;
+    };
+  }, [site.id, reloadKey]);
+
   // Die Werte altern: Live-Werte, Säulen und Zustandswörter frisch halten,
   // sonst stünde nach zehn Minuten ein alter Wert da, als wäre er aktuell.
   // `/sources` gehört dazu: aus ihm stammen die Werte der Zähler ohne eigene Topologie und das „vor … Sek." jeder
@@ -404,7 +430,11 @@ export function AufbauSection({
     [site.id, site.name, standorte, devices, devicesFetchedAt, karten, data, charging, overview, nachbarKarten, datenquellen, uemsGeraete, anlagensteuerungen, site.profil, now],
   );
 
-  const satz = useMemo(() => (karten ? zentraleSatz(karten) : null), [karten]);
+  // S1/E7/D5: EINE Ableitung für Satz, Band, Schritte-Liste und die gestrichelte Platzhalter-Zeile - nie
+  // zwei verschiedene Sätze zur selben Lage (Befund B1). `held` ohne je angewandte Fassung ist auch die
+  // ERSTE Antwort einer frisch verbundenen Box, bevor das Portal je einen Stand angewandt hat.
+  const everApplied = components?.appliedAt != null;
+  const satz = useMemo(() => (karten ? zentraleSatz(karten, everApplied) : null), [karten, everApplied]);
 
   // Der Rückweg in den Assistenten „Messen & Auswerten“: er führt für Box und Geräte hierher (EIN Ort) und
   // lässt seinen Entwurf liegen. Solange die Funktion an diesem Standort ein Entwurf ist, steht hier sein Knopf.
@@ -545,19 +575,7 @@ export function AufbauSection({
    * einer box-verwalteten würde ein gespeichertes Soll nie wirken.
    */
   const portalManaged = components?.componentAuthority === 'portal';
-  // Captain-Befund (vp-aufbau-hinweise): `held` ist auch die ERSTE Antwort einer frisch
-  // verbundenen Box, bevor das Portal je einen Stand angewandt hat - „behält den letzten/
-  // zuletzt angewandten Stand" behauptete dann eine Geschichte, die es nie gab, und
-  // widersprach der Telemetrie-Zeile darüber („Wartet auf die ersten Daten").
-  const everApplied = components?.appliedAt != null;
-  const stand = components?.components[0]
-    ? {
-        text: sollIstText(components.components[0].syncStatus, components.components[0].definitionVersion ?? 1, everApplied),
-        ton: sollIstTon(components.components[0].syncStatus),
-      }
-    : null;
   const ablehnung = ablehnungText(components?.refusedRevision, components?.refusedReason);
-  const halt = haltGrund(components?.components[0]?.syncStatus, components?.heldReason, everApplied);
   const verwaltung = components ? verwaltungsHinweis(components.componentAuthority, components.adoptedAt) : null;
   const zeilenHinweisById = useMemo(() => {
     const out = new Map<string, { badge: string; satz: string }>();
@@ -875,8 +893,10 @@ export function AufbauSection({
     );
   }
 
+  // S1 (Befund B1): die drei früheren Hinweise zur selben Lage (Soll/Ist-Zeile, Halt-Grund, Satz) sind
+  // jetzt EIN Satz oben auf der Seite (`satz`, immer sichtbar, nie nur bei „warn"). Was hier bleibt,
+  // sind andere Achsen: WO die Geräte gepflegt werden, und eine abgelehnte Änderung.
   const hinweise: { ton: 'warn' | 'ruhig'; text: string }[] = [];
-  if (satz && satz.ton === 'warn' && karten && karten.length > 0) hinweise.push({ ton: 'warn', text: satz.text });
   if (components && components.componentAuthority !== 'portal') {
     hinweise.push({
       ton: 'ruhig',
@@ -887,9 +907,27 @@ export function AufbauSection({
     });
   }
   if (verwaltung && components?.componentAuthority === 'portal') hinweise.push({ ton: 'ruhig', text: verwaltung });
-  if (stand && stand.ton !== 'ok') hinweise.push({ ton: 'ruhig', text: stand.text });
   if (ablehnung) hinweise.push({ ton: 'warn', text: ablehnung });
-  if (halt) hinweise.push({ ton: 'ruhig', text: halt });
+
+  // S1/E7: „Noch n Schritte" statt drei Hinweisen und einem Platzhalter-Gerät (§6.10). Reine
+  // Ableitung aus vorhandenen Daten - kein neuer Endpunkt, siehe `aufbauSchritte.ts`.
+  const echtesGeraetVerbunden = (karten ?? []).some((k) => k.art === 'geraet' && !k.id.startsWith('dev:'));
+  const speicherGeraet = model?.devices.find((d) => d.roles.includes('storage')) ?? null;
+  const steuerungGewaehlt = nurMessenEntschieden || !speicherGeraet || speicherGeraet.nurGesteuert;
+  const schritte: AufbauSchritteView | null = portalManaged
+    ? aufbauSchritte({
+        boxVerbunden: (karten ?? []).some((k) => k.art === 'box'),
+        wechselrichterVerbunden: echtesGeraetVerbunden,
+        strompreisAngegeben: site.tarifArt !== 'ohne',
+        einspeisungAngegeben: einspeisung != null && einspeisung.zustand !== 'ohne_angabe',
+        steuerungGewaehlt,
+        rolle: 'kunde',
+      })
+    : null;
+  const schritteSuchen = () => {
+    const b = fuehrendeBoxOf(devices, site.id);
+    if (b) oeffneSuche(b);
+  };
 
   return (
     <div className="vp-auf">
@@ -925,6 +963,59 @@ export function AufbauSection({
             <Icon name="x" size={14} />
           </button>
         </p>
+      )}
+      {/* S1/D5: EIN Satz, aus einer Quelle (`zentraleSatz`) - ersetzt die früheren drei Hinweise zur
+          selben Lage (Befund B1). Immer sichtbar, nicht nur bei einer Störung. */}
+      {satz && karten && karten.length > 0 && (
+        <p className={`vp-auf-satz is-${satz.ton}`}>
+          <span className={`vp-health-dot vp-health-${satz.ton}`} />
+          <span>{satz.text}</span>
+        </p>
+      )}
+      {schritte && !schritte.fertig && (
+        <div className="vp-auf-schritte" aria-label={schritte.titel}>
+          <p className="vp-auf-schritte-titel">{schritte.titel} · Jeder dauert etwa eine Minute.</p>
+          <ul>
+            {schritte.schritte.map((s) => (
+              <li key={s.key} className={`is-${s.state}`}>
+                {s.state === 'done' ? <Icon name="check" size={15} /> : <span className="vp-auf-schritt-punkt" aria-hidden="true" />}
+                <span className="vp-auf-schritt-label">{s.label}</span>
+                {s.state !== 'done' && s.key === 'wechselrichter' && (
+                  <button type="button" className="vp-btn vp-btn--outline vp-btn--sm" onClick={schritteSuchen}>
+                    {s.aktion}
+                  </button>
+                )}
+                {s.state !== 'done' && s.key === 'strompreis' && (
+                  <button
+                    type="button"
+                    className="vp-btn vp-btn--outline vp-btn--sm"
+                    onClick={() => { window.location.hash = `#/anlage/${site.id}/technik?abschnitt=stromtarif`; }}
+                  >
+                    Angeben
+                  </button>
+                )}
+                {s.state !== 'done' && s.key === 'einspeisung' && (
+                  <button
+                    type="button"
+                    className="vp-btn vp-btn--outline vp-btn--sm"
+                    onClick={() => { window.location.hash = `#/anlage/${site.id}/technik?abschnitt=einspeiseverguetung`; }}
+                  >
+                    Angeben
+                  </button>
+                )}
+                {s.state !== 'done' && s.key === 'steuerung' && (
+                  <button
+                    type="button"
+                    className="vp-btn vp-btn--outline vp-btn--sm"
+                    onClick={() => setSteuerungWaehlen(true)}
+                  >
+                    Wählen
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
       {hinweise.length > 0 && (
         <ul className="vp-auf-hinweise">
@@ -979,6 +1070,7 @@ export function AufbauSection({
             const b = fuehrendeBoxOf(devices, site.id);
             return b ? () => oeffneSuche(b) : null;
           })()}
+          istEinrichtung={!everApplied}
           geraetGesperrt={
             components && !portalManaged
               ? components.componentAuthority === 'box'
@@ -1249,6 +1341,58 @@ export function AufbauSection({
             }}
           />
         </LazyBoundary>
+      )}
+
+      {/* S1/E7, letzter Schritt „Steuerung wählen" (§6.10): eine Frage, dann entweder der bestehende
+          Assistent „Steuern & Optimieren" (vorbelegt mit dieser Anlage) oder „Erst nur messen" -
+          derselbe Weg wie an der Steuerung selbst (`api.setSuggestionState`). */}
+      {steuerungWaehlen && speicherGeraet && (
+        <Modal
+          open
+          blatt
+          onClose={() => setSteuerungWaehlen(false)}
+          title="Steuerung wählen"
+          footer={
+            <>
+              <button type="button" className="vp-btn vp-btn--outline" onClick={() => setSteuerungWaehlen(false)}>
+                Abbrechen
+              </button>
+              <button
+                type="button"
+                className="vp-btn vp-btn--outline"
+                onClick={async () => {
+                  await api.setSuggestionState(site.id, nurMessenKey(speicherGeraet.id), 'nur_messen').catch(() => {});
+                  setNurMessenEntschieden(true);
+                  setSteuerungWaehlen(false);
+                }}
+              >
+                Erst nur messen
+              </button>
+              <button
+                type="button"
+                className="vp-btn vp-btn--primary"
+                onClick={() => {
+                  setSteuerungWaehlen(false);
+                  setSteuernEinrichten(true);
+                }}
+              >
+                Ja, smart steuern
+              </button>
+            </>
+          }
+        >
+          <p>Soll VoltPilot Ihren Speicher steuern?</p>
+        </Modal>
+      )}
+      {steuernEinrichten && (
+        <SteuernAssistentLazy
+          standortId={standortDesBaumsObjekt?.id ?? null}
+          anlageId={site.id}
+          onClose={() => {
+            setSteuernEinrichten(false);
+            reload();
+          }}
+        />
       )}
 
       <AddDeviceDrawer

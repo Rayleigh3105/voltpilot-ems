@@ -84,9 +84,9 @@ export interface GeraeteKarte {
   quelle?: AdoptableSource;
 }
 
-/** Der eine Satz über der Liste. */
+/** Der eine Satz über der Liste. `off` = grau, während die Anlage noch eingerichtet wird (S1/D5). */
 export interface ZentraleSatz {
-  ton: 'ok' | 'warn';
+  ton: GeraetTon;
   text: string;
 }
 
@@ -397,18 +397,43 @@ function boxHealth(
  * Vier-Zahlen-Kopfzeile. Er folgt der Regel von `komponenten.plantHeadline` -
  * grün NUR, wenn alle liefern; sonst bernstein, **und er nennt das schweigende
  * Gerät beim Namen** (dieselbe Mechanik wie der Cockpit-Satz).
+ *
+ * `everApplied` (S1/E7/D5, Konzept `vp-anlage-konzept-n1` §6.2/§6.13): ohne je
+ * angewandte Fassung UND ohne Störung ist eine verbundene Box grau „Box
+ * verbunden" - es gibt noch nichts, das „alles" wäre. Dieselbe Ableitung trägt
+ * auch die Schritte-Liste und die gestrichelte Platzhalter-Zeile - EIN
+ * Zustand, keine drei verschiedenen Sätze zur selben Lage (Befund B1).
  */
-export function zentraleSatz(karten: GeraeteKarte[]): ZentraleSatz {
+export function zentraleSatz(karten: GeraeteKarte[], everApplied = true): ZentraleSatz {
   const box = karten.find((k) => k.art === 'box');
-  const geraete = karten.filter((k) => k.art === 'geraet' || k.art === 'ladepunkt');
+  const geraeteRoh = karten.filter((k) => k.art === 'geraet' || k.art === 'ladepunkt');
   const neu = karten.filter((k) => k.art === 'neu').length;
   const verwaist = karten.find((k) => k.art === 'verwaist');
 
-  if (!box && geraete.length === 0) {
+  if (!box && geraeteRoh.length === 0) {
     return {
       ton: 'warn',
       text: 'Noch kein Gerät verbunden — sobald sich eines meldet, erscheint hier Ihre Anlage.',
     };
+  }
+
+  // Ohne je angewandte Fassung ist das generische Ersatzgerät (`dev:…`, Befund B2) kein Gerät, das
+  // „sich nicht meldet" - es IST die Einrichtung, noch nicht ihr Ergebnis. Es als still/gestört zu
+  // nennen wäre genau der Widerspruch, den D5 auflöst (Box verbunden, UND „Wechselrichter meldet
+  // sich nicht" - beides zur selben Lage).
+  const geraete = everApplied
+    ? geraeteRoh
+    : geraeteRoh.filter((g) => !(g.id.startsWith('dev:') && g.titel === 'Wechselrichter'));
+
+  const still = geraete.filter((g) => g.ton !== 'ok');
+  const alleKlar = still.length === 0 && neu === 0 && !verwaist && box?.ton === 'ok';
+
+  if (!everApplied && alleKlar) {
+    return { ton: 'off', text: 'Box verbunden.' };
+  }
+  if (alleKlar && geraete.length > 0) {
+    // Alles läuft - EIN Wort statt der Bauteil-Liste (Konzept: „Alles verbunden").
+    return { ton: 'ok', text: 'Alles verbunden.' };
   }
 
   const teile: string[] = [];
@@ -419,7 +444,6 @@ export function zentraleSatz(karten: GeraeteKarte[]): ZentraleSatz {
     : null;
   if (boxSatz) teile.push(boxSatz);
 
-  const still = geraete.filter((g) => g.ton !== 'ok');
   if (geraete.length === 0) {
     teile.push('noch kein Gerät gemeldet');
   } else if (still.length === 0) {
