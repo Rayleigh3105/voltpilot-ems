@@ -60,15 +60,17 @@ afterEach(() => {
 
 describe('GeraetGefahrenzone — die Rückfrage hinter „⋯ › Entfernen" (V7)', () => {
   it('nennt den Menü-Eintrag je Zustand - und keinen, wo es keinen Weg gibt', () => {
-    expect(gefahrMenueLabel(zustandOf(entity('p', 'producer', { label: 'Wechselrichter Scheune', edgeSourceId: 'src-1' }))))
+    expect(gefahrMenueLabel(zustandOf(entity('p', 'producer', { label: 'Wechselrichter Scheune', edgeSourceId: 'src-1' })), 'Wechselrichter Scheune'))
       .toBe('Komponente entfernen …');
+    // vp-wr-loeschen-2: der battery-hybrid heißt nach dem Gerät, das der Kunde ansieht -
+    // "Batterie abmelden" suchte dort niemand.
     expect(gefahrMenueLabel(zustandOf(entity('b', 'battery-hybrid', {
       capabilities: { measure: [{ channel: 'soc_pct', unit: '%' }] },
-    })))).toBe('Batterie am Standort abmelden …');
+    })), 'Deye SUN-30K')).toBe('Deye SUN-30K entfernen …');
     // Eine plattform-eigene Grundausstattung: KEIN Knopf ins Leere.
-    expect(gefahrMenueLabel(zustandOf(entity('netz', 'grid-meter', { label: 'Netzanschluss', sourceKind: 'composed' }))))
+    expect(gefahrMenueLabel(zustandOf(entity('netz', 'grid-meter', { label: 'Netzanschluss', sourceKind: 'composed' })), 'Netzanschluss'))
       .toBeNull();
-    expect(gefahrMenueLabel(null)).toBeNull();
+    expect(gefahrMenueLabel(null, 'x')).toBeNull();
   });
 
   it('zeigt nichts, solange das Menü die Rückfrage nicht öffnet', () => {
@@ -102,7 +104,7 @@ describe('GeraetGefahrenzone — die Rückfrage hinter „⋯ › Entfernen" (V7
     await vi.waitFor(() => expect(onDone).toHaveBeenCalled());
   });
 
-  it('battery: states the reason in the confirmation and unregisters at the site', async () => {
+  it('battery: one sentence plus the consequence list, named after the device, unregisters at the site', async () => {
     const unregister = vi.spyOn(api, 'unregisterBattery').mockResolvedValue([]);
     const onDone = vi.fn();
     const z = zustandOf(entity('b', 'battery-hybrid', {
@@ -110,11 +112,13 @@ describe('GeraetGefahrenzone — die Rückfrage hinter „⋯ › Entfernen" (V7
     }));
     render(<GeraetGefahrenzone siteId="s1" zustand={z} name="Speicher" offen onSchliessen={() => {}} onDone={onDone} />);
 
-    const dialog = screen.getByRole('dialog');
-    expect(within(dialog).getByText(/Grundausstattung/)).toBeTruthy();
+    // vp-wr-loeschen-2: Titel, Satz und Knopf tragen EINEN Namen - die Fach-Erklärung
+    // (Grundausstattung, Standort) zog aus dem Absatz in die Folgenliste.
+    const dialog = screen.getByRole('dialog', { name: '„Speicher“ entfernen?' });
+    expect(within(dialog).getByText('VoltPilot entfernt „Speicher“ aus Ihrer Anlage - das lässt sich nicht rückgängig machen.')).toBeTruthy();
     expect(within(dialog).getByText('Die Optimierung plant ohne diesen Speicher.')).toBeTruthy();
     fireEvent.change(within(dialog).getByRole('textbox'), { target: { value: 'Speicher' } });
-    fireEvent.click(within(dialog).getByRole('button', { name: /Batterie endgültig abmelden/ }));
+    fireEvent.click(within(dialog).getByRole('button', { name: /Endgültig entfernen/ }));
 
     await vi.waitFor(() => expect(unregister).toHaveBeenCalledWith('s1'));
     await vi.waitFor(() => expect(onDone).toHaveBeenCalled());
@@ -137,13 +141,17 @@ describe('GeraetGefahrenzone — die Rückfrage hinter „⋯ › Entfernen" (V7
     expect(onSchliessen).toHaveBeenCalled();
   });
 
-  it('mobile: the confirmation is a bottom-sheet with the same consequence list', () => {
+  it('mobile: the confirmation is the house Modal (a sheet on the phone) with the same consequence list', () => {
     phone(true);
     const z = zustandOf(entity('p', 'producer', { label: 'Wechselrichter Scheune', edgeSourceId: 'src-1' }));
     render(<GeraetGefahrenzone siteId="s1" zustand={z} name="Wechselrichter Scheune" offen onSchliessen={() => {}} onDone={() => {}} />);
     const dialog = screen.getByRole('dialog');
-    // The phone form is the bottom-sheet building block, and it carries the list.
-    expect(dialog.closest('.vp-bs-wrap')).toBeTruthy();
+    // vp-wr-loeschen-2: the phone form is the SAME Modal every confirmation uses - at the
+    // breakpoint it is the bottom sheet with the fixed, stacked footer (primary at the thumb).
+    // The previous dedicated BottomSheet carried the Verlauf footer instead (every button full
+    // width, "Abbrechen" ABOVE the red button).
+    expect(dialog.closest('.vp-modal-scrim')).toBeTruthy();
+    expect(dialog.closest('.vp-bs-wrap')).toBeNull();
     expect(within(dialog).getByTestId('gz-folgen')).toBeTruthy();
   });
 

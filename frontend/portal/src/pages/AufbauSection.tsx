@@ -826,13 +826,13 @@ export function AufbauSection({
       }
     }
     // Der geschützte battery-hybrid trägt weder canRepin noch canDelete (E2) - sein einziger Weg ist
-    // „Batterie am Standort abmelden“ (E1, `GeraetGefahrenzone`, wie auf der Geräteseite). Der Captain
-    // sucht aber "den Wechselrichter löschen" - der Menüpunkt heißt deshalb "Gerät entfernen …" und
-    // steht zuunterst (rot); die Rückfrage selbst sagt, dass das die Batterie am Standort abmeldet.
+    // E1 (`GeraetGefahrenzone`, wie auf der Geräteseite). Der Captain sucht "den Wechselrichter
+    // löschen" - der Menüpunkt heißt deshalb nach der ZEILE („Wechselrichter entfernen …", nie
+    // „… · Speicher": das Entfernen gilt dem ganzen Gerät, nicht einem Teil) und steht zuunterst (rot).
     const batterie = g.karte.komponenten.find((c) => !c.orphaned && c.entityType === 'battery-hybrid');
     if (batterie) {
       items.push({
-        label: `Gerät entfernen …${mehrfach ? ` · ${batterie.label}` : ''}`,
+        label: `${g.titel} entfernen …`,
         icon: 'trash',
         recht: 'komponente.loeschen',
         danger: true,
@@ -1747,9 +1747,8 @@ function KomponenteZeile({
               </button></Recht>
             )}
             {/* battery-hybrid: nie ein toter Knopf für die geschützte Grundausstattung - der eine Weg,
-                der sie wirklich entfernt (E1), derselbe wie auf der Geräteseite. "Gerät entfernen" wie im
-                Zeilenmenü (Captain sucht "den Wechselrichter löschen") - die Rückfrage selbst erklärt das
-                Abmelden der Batterie am Standort. */}
+                der sie wirklich entfernt (E1), derselbe wie auf der Geräteseite. Die Rückfrage dahinter
+                heißt nach dem Gerät dieses Kurzblicks (vp-wr-loeschen-2). */}
             {!c.orphaned && actions.battery && (
               <Recht aktion="komponente.loeschen"><button type="button" className="vp-auf-aktion is-gefahr" onClick={() => onAbmeldenBatterie(c)}>
                 <Icon name="trash" size={13} /> Gerät entfernen …

@@ -699,9 +699,9 @@ describe('AufbauSection · ein Gerät mit eigener Seite springt direkt dorthin (
     expect(eintraege.some((t) => t?.includes('Komponente löschen · Speicher'))).toBe(false);
     expect(eintraege.some((t) => t?.includes('Steuern freigeben'))).toBe(false);
     // Der geschützte Speicher (battery-hybrid) hat trotzdem einen Weg - keinen toten Eintrag. Captain-Befund
-    // (PR #2050): wer "den Wechselrichter löschen" will, sucht "Batterie abmelden" nicht - der Eintrag heißt
-    // "Gerät entfernen …" und steht zuunterst im Menü, die Rückfrage dahinter erklärt das Abmelden.
-    expect(eintraege.at(-1)).toContain('Gerät entfernen … · Speicher');
+    // (PR #2050, nachgeschärft vp-wr-loeschen-2): wer "den Wechselrichter löschen" will, sucht "Batterie
+    // abmelden" nicht - der Eintrag heißt nach der Zeile und steht zuunterst im Menü.
+    expect(eintraege.at(-1)).toContain('Deye SUN-30K entfernen …');
   });
 
   it('führt „Regel mit dieser Komponente erstellen" aus dem Zeilenmenü in den Baukasten', async () => {
@@ -797,11 +797,11 @@ describe('AufbauSection · der Kurzblick (E2) - für Geräte ohne eigene Seite',
     const dialog = await kurzblick(zeileMit('Wechselrichter'));
     expect(within(dialog).queryByRole('link', { name: /Geräteseite/ })).toBeNull();
     // Captain-Befund (PR #2050): wer "den Wechselrichter löschen" will, sucht nicht "Batterie abmelden" -
-    // der Knopf heißt "Gerät entfernen …", die Rückfrage dahinter erklärt dann das Abmelden am Standort.
+    // der Knopf heißt "Gerät entfernen …", die Rückfrage dahinter nach dem Gerät (vp-wr-loeschen-2).
     fireEvent.click(within(dialog).getByRole('button', { name: /Gerät entfernen/ }));
 
-    const bestaetigen = await screen.findByRole('dialog', { name: 'Batterie am Standort abmelden?' });
-    const confirm = within(bestaetigen).getByRole('button', { name: /Batterie endgültig abmelden/ });
+    const bestaetigen = await screen.findByRole('dialog', { name: '„Wechselrichter“ entfernen?' });
+    const confirm = within(bestaetigen).getByRole('button', { name: /Endgültig entfernen/ });
     expect(confirm).toBeDisabled();
     fireEvent.change(within(bestaetigen).getByRole('textbox'), { target: { value: 'Wechselrichter' } });
     expect(confirm).toBeEnabled();
@@ -815,9 +815,10 @@ describe('AufbauSection · der Kurzblick (E2) - für Geräte ohne eigene Seite',
    * Kurzblick-Weg von PR #2050 war real, aber verdeckt (er lag im zugeklappten „Mehr zu Speicher");
    * das „…"-Zeilenmenü, in das PR #2050 den Eintrag ebenfalls legte, wurde für das Ersatzgerät gar
    * nicht gebaut (`mehr` hing an `href`, ein `dev:…`-Gerät hat keine Seite). Das Entfernen steht
-   * jetzt DIREKT an der Zeile, und die Rückfrage nennt Teile, Bleibendes und die Box-Folge.
+   * jetzt DIREKT an der Zeile, heißt nach ihr („Wechselrichter entfernen …", Titel, Knopf und das
+   * Wort zum Tippen sagen dasselbe), und die Rückfrage nennt Teile, Bleibendes und die Box-Folge.
    */
-  it('trägt "Gerät entfernen …" direkt im „…"-Menü der Ersatzgerät-Zeile ohne Seite', async () => {
+  it('trägt "Wechselrichter entfernen …" direkt im „…"-Menü der Ersatzgerät-Zeile ohne Seite', async () => {
     stub();
     vi.mocked(api.siteEntities).mockResolvedValue({
       ...entities,
@@ -829,16 +830,18 @@ describe('AufbauSection · der Kurzblick (E2) - für Geräte ohne eigene Seite',
     const wr = await zeileMit('Wechselrichter');
     fireEvent.click(within(wr).getByRole('button', { name: 'Weitere Aktionen für Wechselrichter' }));
     const eintraege = await screen.findAllByRole('menuitem');
-    expect(eintraege.at(-1)?.textContent).toContain('Gerät entfernen … · Speicher');
+    expect(eintraege.at(-1)?.textContent).toContain('Wechselrichter entfernen …');
     fireEvent.click(eintraege.at(-1)!);
 
-    const bestaetigen = await screen.findByRole('dialog', { name: 'Batterie am Standort abmelden?' });
+    const bestaetigen = await screen.findByRole('dialog', { name: '„Wechselrichter“ entfernen?' });
     // Die ehrliche Folgenliste: die Teile dieses Geräts gehen, die Grundausstattung bleibt, die Box folgt.
     const folgen = within(bestaetigen).getByTestId('gz-folgen');
     expect(folgen).toHaveTextContent('Die Teile Speicher und Solarmodule verschwinden aus dem Aufbau - Netzanschluss und Hausverbrauch bleiben Teil Ihrer Anlage.');
     expect(folgen).toHaveTextContent('Ihre VoltPilot-Box erhält den Stand ohne dieses Gerät und liest es nicht mehr.');
     expect(folgen).toHaveTextContent('Aufgezeichnete Messwerte bleiben');
-    const confirm = within(bestaetigen).getByRole('button', { name: /Batterie endgültig abmelden/ });
+    // Ein kurzer Satz statt des Grundausstattungs-Absatzes; der Rest steht in der Folgenliste.
+    expect(within(bestaetigen).getByText('VoltPilot entfernt „Wechselrichter“ aus Ihrer Anlage - das lässt sich nicht rückgängig machen.')).toBeInTheDocument();
+    const confirm = within(bestaetigen).getByRole('button', { name: /Endgültig entfernen/ });
     expect(confirm).toBeDisabled();
     fireEvent.change(within(bestaetigen).getByRole('textbox'), { target: { value: 'Wechselrichter' } });
     fireEvent.click(confirm);

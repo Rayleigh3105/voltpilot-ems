@@ -8,8 +8,6 @@ import { ApiError } from '../api';
 import { api } from '../apiVoll';
 import { entitiesApi } from '../entitiesApi';
 import { ADOPT_FORBIDDEN_MSG } from '../setupPath';
-import { useIsPhone } from '../useIsPhone';
-import { BottomSheet } from './BottomSheet';
 import {
   berichtsBelegAus,
   type BerichtsBeleg,
@@ -29,10 +27,11 @@ import './GeraetGefahrenzone.css';
  * <ul>
  *   <li>eine löschbare Kunden-Komponente → „Komponente entfernen …" mit
  *       ehrlicher Folgenliste (was bleibt / was geht) und Namen-Bestätigung;</li>
- *   <li>der geschützte {@code battery-hybrid} → „Batterie am Standort
- *       abmelden …" (E1), das Nennwerte, Entität und Live-Sicht zusammen
- *       entfernt und den Optimierer aufhören lässt, einen Phantom-Speicher zu
- *       planen;</li>
+ *   <li>der geschützte {@code battery-hybrid} → „&lt;Name&gt; entfernen …" nach
+ *       dem, was der Kunde angeklickt hat (vp-wr-loeschen-2: er sucht „den
+ *       Wechselrichter löschen", nie „Batterie abmelden"). Dahinter steht
+ *       weiter E1: Nennwerte, Entität und Live-Sicht gehen zusammen, der
+ *       Optimierer hört auf, einen Phantom-Speicher zu planen;</li>
  *   <li>eine plattform-eigene Grundausstattung ohne Weg → KEIN Menü-Eintrag;
  *       ihr Grund steht in Technik › Einrichtung.</li>
  * </ul>
@@ -43,10 +42,11 @@ import './GeraetGefahrenzone.css';
  * der Stände und je zitierter Messstelle der Sprung dorthin, wo die Bindung
  * endet. Geschrieben ist in dem Fall nichts.
  *
- * <p>Die Rückfrage ist am Rechner das zentrierte {@code Modal}, am Telefon ein
- * {@code BottomSheet} (E4-Mobil) - dieselbe Folgenliste, derselbe Zwei-Stufen-
- * Schutz (Namen tippen). Die Folgen und der Zustand kommen als reine Ableitung
- * aus {@code geraetLoeschen.ts}; diese Fläche rendert nur.
+ * <p>Die Rückfrage ist das {@code Modal} des Hauses - am Rechner zentriert, am
+ * Telefon ist dasselbe Modal das Blatt von unten mit festem Fuß (Hauptknopf am
+ * Daumen, „Abbrechen" leise darunter), wie bei jeder anderen Rückfrage
+ * ({@code ConfirmDialog}). Die Folgen und der Zustand kommen als reine
+ * Ableitung aus {@code geraetLoeschen.ts}; diese Fläche rendert nur.
  */
 export function GeraetGefahrenzone({
   siteId,
@@ -130,16 +130,14 @@ export function GeraetGefahrenzone({
   }
 
   const istBatterie = zustand.kind === 'batterie';
-  const titel = istBatterie ? 'Batterie am Standort abmelden?' : `„${name}“ entfernen?`;
-  // ⚠ Die Sätze sind die der bisherigen Gefahrenzone - der Grund des
-  // geschützten Speichers zieht aus dem Kasten in die Rückfrage.
+  // EINE Handlung mit EINEM Namen (vp-wr-loeschen-2): Titel, Satz, Knopf und das Wort zum Tippen
+  // tragen alle das angeklickte Gerät - was im Einzelnen bleibt und geht, sagt die Folgenliste.
+  const titel = `„${name}“ entfernen?`;
   const intro = istBatterie
-    ? 'Dieser Speicher gehört zur Grundausstattung Ihrer Anlage - die Optimierung braucht ihn. '
-      + 'Deshalb lässt er sich nicht einzeln entfernen, nur am Standort abmelden. VoltPilot hört '
-      + 'auf, diesen Speicher zu lesen und zu steuern. Das lässt sich nicht rückgängig machen.'
+    ? `VoltPilot entfernt „${name}“ aus Ihrer Anlage - das lässt sich nicht rückgängig machen.`
     : 'VoltPilot hört auf, dieses Gerät zu lesen und zu steuern. Das lässt sich nicht '
       + 'rückgängig machen.';
-  const bestaetigen = istBatterie ? 'Batterie endgültig abmelden' : 'Endgültig entfernen';
+  const bestaetigen = 'Endgültig entfernen';
 
   return (
     <GefahrBestaetigung
@@ -159,11 +157,14 @@ export function GeraetGefahrenzone({
 
 /**
  * Der Eintrag im Menü „⋯" - oder null, wenn es keinen Weg gibt (dann steht
- * der Grund in Technik › Einrichtung, nie ein Knopf ins Leere).
+ * der Grund in Technik › Einrichtung, nie ein Knopf ins Leere). Der
+ * {@code battery-hybrid}-Eintrag heißt nach dem Gerät, dessen Seite der Kunde
+ * ansieht (vp-wr-loeschen-2) - „Batterie abmelden" suchte dort niemand.
  */
-export function gefahrMenueLabel(zustand: GefahrenzoneZustand | null | undefined): string | null {
+export function gefahrMenueLabel(zustand: GefahrenzoneZustand | null | undefined,
+    name: string): string | null {
   if (!zustand) return null;
-  if (zustand.kind === 'batterie') return 'Batterie am Standort abmelden …';
+  if (zustand.kind === 'batterie') return `${name} entfernen …`;
   if (zustand.kind === 'entfernen') return 'Komponente entfernen …';
   return null;
 }
@@ -178,9 +179,12 @@ function fehlerText(e: unknown): string {
 }
 
 /**
- * Die Rückfrage: am Rechner das zentrierte {@code Modal}, am Telefon ein
- * {@code BottomSheet} (E4-Mobil) - beide tragen dieselbe Folgenliste und die
- * Namen-Bestätigung. Der Bestätigungsknopf bleibt gesperrt, bis der Name exakt
+ * Die Rückfrage: das {@code Modal} des Hauses, das am Telefon selbst das Blatt
+ * von unten ist - fester Fuß (Hauptknopf zuerst, am Daumen), scrollender Rumpf,
+ * Safe-Area, wie jede andere Rückfrage ({@code ConfirmDialog}). Ein eigenes
+ * Bottom-Sheet stand hier bis vp-wr-loeschen-2 und hatte den Fuß des Verlaufs
+ * (jeder Knopf volle Breite, „Abbrechen" ÜBER dem roten Knopf) statt des
+ * Rückfrage-Fußes. Der Bestätigungsknopf bleibt gesperrt, bis der Name exakt
  * getippt ist (Zwei-Stufen-Schutz für die destruktive Aktion).
  */
 function GefahrBestaetigung({
@@ -206,7 +210,6 @@ function GefahrBestaetigung({
   onConfirm: () => void;
   onCancel: () => void;
 }) {
-  const isPhone = useIsPhone();
   const [getippt, setGetippt] = useState('');
   const gesperrt = getippt.trim() !== confirmName.trim();
 
@@ -269,13 +272,6 @@ function GefahrBestaetigung({
     onCancel();
   };
 
-  if (isPhone) {
-    return (
-      <BottomSheet open={open} title={title} onClose={abbrechen} footer={footer} className="vp-gz-sheet">
-        {body}
-      </BottomSheet>
-    );
-  }
   return (
     <Modal open={open} onClose={abbrechen} title={title} icon={kopfIcon} footer={footer}>
       {body}

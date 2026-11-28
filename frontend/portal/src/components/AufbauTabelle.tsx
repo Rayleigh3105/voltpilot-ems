@@ -668,9 +668,10 @@ function GeraetZeile({
   // Die technische Sicht springt ebenso; ihren Rumpf (Strategien, Rollen, technisch bearbeiten, Entfernen) trägt
   // weiter der Kurzblick - er öffnet über „Technisch …“ im Zeilenmenü.
   // Das Zeilenmenü hängt NICHT an der eigenen Seite: auch das Ersatzgerät ohne Seite (`dev:…`, die frisch
-  // eingerichtete Anlage, deren Box noch nichts meldet) trägt seine Handlungen - vor allem „Gerät entfernen …“ -
-  // direkt an der Zeile. Genau diese Zeile war der tote Punkt des Captains (PR #2050 legte den Eintrag in
-  // `mehrFor`, das Menü wurde hier aber nur mit `href` gebaut); der Kurzblick bleibt ihr Tipp-Ziel.
+  // eingerichtete Anlage, deren Box noch nichts meldet) trägt seine Handlungen - vor allem „<Zeile>
+  // entfernen …“ - direkt an der Zeile. Genau diese Zeile war der tote Punkt des Captains (PR #2050 legte
+  // den Eintrag in `mehrFor`, das Menü wurde hier aber nur mit `href` gebaut); der Kurzblick bleibt ihr
+  // Tipp-Ziel.
   const mehr: RowMenuItem[] =
     !nurLesend
       ? [

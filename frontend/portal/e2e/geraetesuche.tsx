@@ -123,8 +123,11 @@ const topology = {
  * Hybrid-Wechselrichter (battery-hybrid, ohne Pin) wird mit Netz und Haus zum ERSATZGERÄT `dev:<box>` ohne eigene
  * Seite, Zustand „Wartet auf die ersten Daten", aufgeklappt die vier Teil-Zeilen Haus / Netzanschluss / Speicher /
  * Solarmodule. Genau auf dieser Zeile fand der Captain kein Entfernen (PR #2050 erreichte sie nicht).
- * „Gerät entfernen …" ruft DELETE /sites/{id}/battery; danach antwortet `siteEntities` ohne den battery-hybrid -
- * Netz und Haus bleiben Grundausstattung ohne Karte (EZ-20), die Wechselrichter-Zeile ist weg.
+ * „Wechselrichter entfernen …" ruft DELETE /sites/{id}/battery; danach antwortet `siteEntities` ohne den
+ * battery-hybrid - Netz und Haus bleiben Grundausstattung ohne Karte (EZ-20), die Wechselrichter-Zeile ist weg.
+ * Dass der echte Server GENAU das tut (nur Asset, flow_claim und battery-hybrid-Punkt gehen; Netz und Haus
+ * bleiben als einzige Entitäten), belegt der API-Test
+ * `ComponentAdoptionApiTest.unregisteringAFreshPortalInverterLeavesExactlyGridAndHouse` gegen echte DB.
  */
 const frisch = frage.get('frisch') === '1';
 const frischBasis = { control: false, guards: null, syncStatus: 'in_sync', observed: null, edgeSourceId: null };
