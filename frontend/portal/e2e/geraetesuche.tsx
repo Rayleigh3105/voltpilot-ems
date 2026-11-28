@@ -117,6 +117,28 @@ const topology = {
   topology: { schema_version: '1.0', nodes: [] },
 } as unknown as SiteTopology;
 
+/**
+ * `&frisch=1`: der Live-Fall „Zuhause" (28.11.2026, vp-wr-loeschen-2) - die eben eingerichtete Anlage. Die Box ist
+ * verbunden, hat aber noch NICHTS gemeldet (`localSetup` leer, keine Quellen): der im Portal angelegte
+ * Hybrid-Wechselrichter (battery-hybrid, ohne Pin) wird mit Netz und Haus zum ERSATZGERÄT `dev:<box>` ohne eigene
+ * Seite, Zustand „Wartet auf die ersten Daten", aufgeklappt die vier Teil-Zeilen Haus / Netzanschluss / Speicher /
+ * Solarmodule. Genau auf dieser Zeile fand der Captain kein Entfernen (PR #2050 erreichte sie nicht).
+ * „Gerät entfernen …" ruft DELETE /sites/{id}/battery; danach antwortet `siteEntities` ohne den battery-hybrid -
+ * Netz und Haus bleiben Grundausstattung ohne Karte (EZ-20), die Wechselrichter-Zeile ist weg.
+ */
+const frisch = frage.get('frisch') === '1';
+const frischBasis = { control: false, guards: null, syncStatus: 'in_sync', observed: null, edgeSourceId: null };
+const frischEntities = [
+  { ...frischBasis, id: 'e-haus', entityType: 'house-load', typeLabel: 'Hausverbrauch', role: 'consumer', label: null,
+    deviceId: GS_BOX_ID, sourceKind: 'composed', capabilities: { measure: [{ channel: 'power_kw', unit: 'kW' }] } },
+  { ...frischBasis, id: 'e-netz', entityType: 'grid-meter', typeLabel: 'Netzanschluss', role: 'grid', label: null,
+    deviceId: GS_BOX_ID, sourceKind: 'composed', capabilities: { measure: [{ channel: 'power_kw', unit: 'kW' }] } },
+  { ...frischBasis, id: 'e-batt', entityType: 'battery-hybrid', typeLabel: 'Batteriespeicher', role: 'storage', label: null,
+    deviceId: GS_BOX_ID, sourceKind: 'builtin', control: true,
+    capabilities: { measure: [{ channel: 'pv_power_kw', unit: 'kW' }, { channel: 'soc_pct', unit: '%' }] } },
+] as unknown as SiteEntity[];
+let batterieAbgemeldet = false;
+
 const ok = <T,>(wert: T) => () => Promise.resolve(structuredClone(wert));
 /** Merkt sich den Rumpf (für die Spec: reist der Bezug auf die Suche mit?) und antwortet wie `ok`. */
 const gesendet: Record<string, unknown> = {};
@@ -162,15 +184,32 @@ const verlauf = gsVerlauf(jetzt).map((e, i) =>
 const belegt: Record<string, (...args: never[]) => Promise<unknown>> = {
   siteEntities: () => {
     siteEntitiesAufrufe += 1;
+    if (frisch) {
+      return Promise.resolve(structuredClone({
+        registry: null,
+        entities: batterieAbgemeldet ? frischEntities.filter((e) => e.id !== 'e-batt') : frischEntities,
+        localSetup: [], staleOnDevice: [],
+      }));
+    }
     return Promise.resolve(structuredClone(heizstabFall
       ? { registry: null, entities: zuhause.entities, localSetup: zuhause.localSetup, staleOnDevice: [] }
       : { registry: null, entities: ohneGeraete ? [] : [wechselrichter], localSetup: [], staleOnDevice: [] }));
   },
-  topology: ok(topology),
+  topology: () => Promise.resolve(structuredClone(frisch
+    ? {
+      schemaVersion: '1.0',
+      entities: (batterieAbgemeldet ? frischEntities.filter((e) => e.id !== 'e-batt') : frischEntities).map((e) => ({
+        id: e.id, entityType: e.entityType, typeLabel: e.typeLabel, label: e.label,
+        category: e.entityType === 'battery-hybrid' ? 'battery' : e.entityType === 'grid-meter' ? 'grid' : 'consumer',
+        health: 'never', capabilities: [],
+      })),
+      topology: { schema_version: '1.0', nodes: [] },
+    } as unknown as SiteTopology
+    : topology)),
   datenquellen: ok({ datenquellen: [] }),
   uemsGeraete: ok({ geraete: [] }),
   siteSources: ok([]),
-  siteComponents: ok({ componentAuthority: 'portal', components: heizstabFall ? zuhause.komponenten : [gsWallboxZeile] }),
+  siteComponents: ok({ componentAuthority: 'portal', components: frisch ? [] : heizstabFall ? zuhause.komponenten : [gsWallboxZeile] }),
   siteComponentTemplates: ok([]),
   componentTemplates: ok(GS_TEMPLATES),
   controlStatus: ok(null),
@@ -187,6 +226,11 @@ const belegt: Record<string, (...args: never[]) => Promise<unknown>> = {
       connected: true, ready: true, lastSeen: new Date(jetzt - 30_000).toISOString(),
     }] : [],
   }),
+  unregisterBattery: ((siteId: string) => {
+    gesendet.unregisterBattery = siteId;
+    batterieAbgemeldet = true;
+    return Promise.resolve([]);
+  }) as never,
   removeChargePoint: merke('removeChargePoint', {
     gridLimitKw: null, priorityChargePointIds: [], chargePoints: [], removedChargePointIds: [LADESAEULE_KENNUNG],
   }),

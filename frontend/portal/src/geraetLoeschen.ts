@@ -119,6 +119,17 @@ export function batterieAbmeldenFolgen(): EntfernenFolge[] {
       text: 'Live-Messung und Steuerung enden - im Cockpit erscheint kein aktueller '
         + 'Speicher-Wert mehr.',
     },
+    // Die ganze Karte geht, nicht nur eine Zeile: Speicher und Solarmodule sind Teile dieses
+    // Geräts; Netzanschluss und Hausverbrauch gehören zur Grundausstattung der Anlage und bleiben.
+    {
+      art: 'gone',
+      text: 'Die Teile Speicher und Solarmodule verschwinden aus dem Aufbau - Netzanschluss '
+        + 'und Hausverbrauch bleiben Teil Ihrer Anlage.',
+    },
+    {
+      art: 'gone',
+      text: 'Ihre VoltPilot-Box erhält den Stand ohne dieses Gerät und liest es nicht mehr.',
+    },
     {
       art: 'info',
       text: 'Die Optimierung plant ohne diesen Speicher.',

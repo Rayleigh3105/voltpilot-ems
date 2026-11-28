@@ -780,9 +780,10 @@ describe('AufbauSection · der Kurzblick (E2) - für Geräte ohne eigene Seite',
   /**
    * Captain-Befund (vp-aufbau-geraete): eine frisch verbundene Box hat noch keinen Wechselrichter
    * gemeldet - `batt` (battery-hybrid) wird zum Ersatzgerät „dev:gw" OHNE eigene Seite (genau der
-   * gemeldete Zustand: „Wartet auf die ersten Daten", Zeile ohne „…"-Menü, nur der Kurzblick). Die
-   * geschützte Grundausstattung trägt weder „Zuordnung ändern" noch „Komponente löschen" (E2) - vorher
-   * endete der Kurzblick hier tot. Jetzt bietet er denselben Weg wie die Geräteseite (E1).
+   * gemeldete Zustand: „Wartet auf die ersten Daten"). Die geschützte Grundausstattung trägt weder
+   * „Zuordnung ändern" noch „Komponente löschen" (E2) - vorher endete der Kurzblick hier tot. Jetzt
+   * bietet er denselben Weg wie die Geräteseite (E1); das „…"-Menü derselben Zeile prüft der
+   * nächste Fall (vp-wr-loeschen-2).
    */
   it('bietet dem geschützten battery-hybrid ohne Seite "Gerät entfernen" statt eines toten Endes', async () => {
     stub();
@@ -806,6 +807,41 @@ describe('AufbauSection · der Kurzblick (E2) - für Geräte ohne eigene Seite',
     expect(confirm).toBeEnabled();
     fireEvent.click(confirm);
 
+    await waitFor(() => expect(abgemeldet).toHaveBeenCalledWith(site.id));
+  });
+
+  /**
+   * vp-wr-loeschen-2 (Live-Fall „Zuhause", 28.11.2026): dieselbe Lage NOCH EINMAL beim Captain. Der
+   * Kurzblick-Weg von PR #2050 war real, aber verdeckt (er lag im zugeklappten „Mehr zu Speicher");
+   * das „…"-Zeilenmenü, in das PR #2050 den Eintrag ebenfalls legte, wurde für das Ersatzgerät gar
+   * nicht gebaut (`mehr` hing an `href`, ein `dev:…`-Gerät hat keine Seite). Das Entfernen steht
+   * jetzt DIREKT an der Zeile, und die Rückfrage nennt Teile, Bleibendes und die Box-Folge.
+   */
+  it('trägt "Gerät entfernen …" direkt im „…"-Menü der Ersatzgerät-Zeile ohne Seite', async () => {
+    stub();
+    vi.mocked(api.siteEntities).mockResolvedValue({
+      ...entities,
+      localSetup: entities.localSetup.filter((l) => l.kind !== 'inverter'),
+    });
+    const abgemeldet = vi.spyOn(api, 'unregisterBattery').mockResolvedValue([] as never);
+    rendere();
+
+    const wr = await zeileMit('Wechselrichter');
+    fireEvent.click(within(wr).getByRole('button', { name: 'Weitere Aktionen für Wechselrichter' }));
+    const eintraege = await screen.findAllByRole('menuitem');
+    expect(eintraege.at(-1)?.textContent).toContain('Gerät entfernen … · Speicher');
+    fireEvent.click(eintraege.at(-1)!);
+
+    const bestaetigen = await screen.findByRole('dialog', { name: 'Batterie am Standort abmelden?' });
+    // Die ehrliche Folgenliste: die Teile dieses Geräts gehen, die Grundausstattung bleibt, die Box folgt.
+    const folgen = within(bestaetigen).getByTestId('gz-folgen');
+    expect(folgen).toHaveTextContent('Die Teile Speicher und Solarmodule verschwinden aus dem Aufbau - Netzanschluss und Hausverbrauch bleiben Teil Ihrer Anlage.');
+    expect(folgen).toHaveTextContent('Ihre VoltPilot-Box erhält den Stand ohne dieses Gerät und liest es nicht mehr.');
+    expect(folgen).toHaveTextContent('Aufgezeichnete Messwerte bleiben');
+    const confirm = within(bestaetigen).getByRole('button', { name: /Batterie endgültig abmelden/ });
+    expect(confirm).toBeDisabled();
+    fireEvent.change(within(bestaetigen).getByRole('textbox'), { target: { value: 'Wechselrichter' } });
+    fireEvent.click(confirm);
     await waitFor(() => expect(abgemeldet).toHaveBeenCalledWith(site.id));
   });
 });
