@@ -1136,7 +1136,7 @@ export function TechnikSection({
             recht="anlage.verwalten"
             variant="inline"
             actionLabel="Anlage löschen"
-            description="Eine gelöschte Anlage kann nicht wiederhergestellt werden - deshalb fragen wir hier als einzige Stelle nach dem Namen."
+            description="Eine gelöschte Anlage kann nicht wiederhergestellt werden."
             consequences={deleteConsequences()}
             confirmLabel="Endgültig löschen"
             typeToConfirm={site.name}
