@@ -75,6 +75,17 @@ export interface FlussBilanz extends JetztFluss {
   restKw: number | null;
   /** Passen die vier Werte als ein Satz zusammen? Nur dann gibt es Anteile und Prozente. */
   stimmig: boolean;
+  /**
+   * Die vier Werte, wie die Bühne sie zeigt (Knoten, Satz, Leitungsplan): passend (`stimmig`), geht
+   * GENAU EINER - die am wenigsten „eigene" Rolle ({@link absorberRolle}) - aus den anderen drei NACH
+   * der Rundung auf 0,1 kW hervor, damit Sonne, Speicher, Netz und Haus nach dem Runden immer exakt
+   * aufgehen. Gefunden bei Schramm „Zuhause" am 28.11.2026, 20:13: Speicher „entlädt 0,4 kW", Haus
+   * „0,5 kW Verbrauch" - 0,44 und 0,46 runden auseinander, obwohl sie zusammenpassen (Captain: „das
+   * muss immer synchron sein"). Passt es NICHT zusammen, ist es `werte` unverändert: der Satz nennt
+   * dann ohnehin beide Seiten ({@link widerspruchSatz}), eine erzwungene Null wäre dort die erfundene
+   * Übereinstimmung, die `verbrauchKomposition.ts` Regel 4 ausdrücklich verbietet.
+   */
+  anzeigeWerte: FlussWerte;
 }
 
 export interface FlussBilanzEingabe {
@@ -97,6 +108,66 @@ function aktiv(r: RollenKanonischerWert | null | undefined): RollenKanonischerWe
 
 function round3(v: number): number {
   return Math.round(v * 1000) / 1000;
+}
+
+/**
+ * Rundung auf die Anzeige-Stufe (0,1 kW) wie `zahl()`/`kw()` - zum Rechnen, nicht zum Formatieren.
+ * `zahl()` rundet den BETRAG (nie ein Minus, Richtung steht im Wort): `Math.round(v * 10) / 10` rundet
+ * dagegen den VORZEICHENBEHAFTETEN Wert und weicht bei negativen Halbschritten ab (z. B. -4,95 → -4,9
+ * statt des angezeigten 5,0) - deshalb rundet diese Funktion den Betrag und setzt das Vorzeichen zurück.
+ */
+function tick(v: number): number {
+  return Math.sign(v) * (Math.round(Math.abs(v) * 10) / 10);
+}
+
+type AnzeigeRolle = 'load' | 'grid' | 'batt' | 'pv';
+
+/**
+ * Welche der vier Rollen die Rundung und einen Rest im Messrauschen trägt, wenn die Bilanz stimmt:
+ * die erste, die NICHT die Zahl einer eigenen, kanonischen Zuordnung ist (Konzept
+ * `rollen-zuordnung.md`) und die die Anlage tatsächlich hat - sonst entfällt ihr Knoten ohnehin, eine
+ * Zahl dort wäre erfunden. Haus zuerst: die Box bildet ihn selbst als `pv + Netz − Speicher`
+ * (`docs/edge-runtime.md#messwerte`, s. Modulkommentar) - diese Funktion wendet nur dieselbe Formel
+ * auf die gerundeten Geschwister an, keine neue Regel. Ohne Haus-Zuordnung ist Netz die nächste Wahl:
+ * am Hausanschluss ist er ohnehin nur das, was Sonne, Speicher und Verbrauch übrig lassen
+ * (Kirchhoff) - für ihn UND für Speicher gibt es (bislang) gar keine kanonische Rollen-Zuordnung je
+ * Gerät. `null`, wenn jede vorhandene Rolle kanonisch zugeordnet ist (kein Platz für einen Rest).
+ */
+function absorberRolle(o: {
+  loadKanonisch: boolean;
+  gridKanonisch: boolean;
+  pvKanonisch: boolean;
+  hatBatt: boolean;
+  hatPv: boolean;
+}): AnzeigeRolle | null {
+  if (!o.loadKanonisch) return 'load';
+  if (!o.gridKanonisch) return 'grid';
+  if (o.hatBatt) return 'batt';
+  if (o.hatPv && !o.pvKanonisch) return 'pv';
+  return null;
+}
+
+/**
+ * Die Werte, wie die Bühne sie zeigt ({@link FlussBilanz.anzeigeWerte}). Ohne Rolle oder bei einer
+ * nicht stimmigen Bilanz unverändert; fehlt einer der vier Werte, lässt sich nichts herleiten.
+ */
+function anzeigeWerteVon(werte: FlussWerte, stimmig: boolean, rolle: AnzeigeRolle | null): FlussWerte {
+  const { pv, grid, batt, load } = werte;
+  if (!stimmig || rolle == null || pv == null || grid == null || batt == null || load == null) return werte;
+  const PV = tick(pv);
+  const GR = tick(grid);
+  const BA = tick(batt);
+  const LO = tick(load);
+  switch (rolle) {
+    case 'load':
+      return { ...werte, load: PV + GR - BA };
+    case 'grid':
+      return { ...werte, grid: BA + LO - PV };
+    case 'batt':
+      return { ...werte, batt: PV + GR - LO };
+    case 'pv':
+      return { ...werte, pv: BA + LO - GR };
+  }
 }
 
 function summe(teile: PvContribution[]): number {
@@ -226,6 +297,14 @@ export function flussBilanz(e: FlussBilanzEingabe): FlussBilanz {
   }
 
   const restKw = bilanzRest(werte);
+  const stimmig = restKw == null || Math.abs(restKw) <= bilanzToleranz(werte);
+  const rolle = absorberRolle({
+    loadKanonisch: !!loadRolle,
+    gridKanonisch: !!gridRolle,
+    pvKanonisch: !!pvRolle,
+    hatBatt: hat.batt,
+    hatPv: hat.pv,
+  });
   return {
     ...basis,
     werte,
@@ -235,7 +314,8 @@ export function flussBilanz(e: FlussBilanzEingabe): FlussBilanz {
     // Schweigt die ganze Anlage, sagt es die Frische-Marke der Bühne - keine Liste stummer Geräte.
     luecken: lebt ? luecken : [],
     restKw,
-    stimmig: restKw == null || Math.abs(restKw) <= bilanzToleranz(werte),
+    stimmig,
+    anzeigeWerte: anzeigeWerteVon(werte, stimmig, rolle),
   };
 }
 

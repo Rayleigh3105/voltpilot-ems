@@ -306,3 +306,27 @@ describe('Der Fluss geht auf (flussBilanz)', () => {
     expect(satz).not.toContain('%');
   });
 });
+
+/**
+ * Captain-Befund, Anlage „Zuhause“, 28.11.2026 20:13: Sonne 0,0 kW, Speicher 82 % entlädt 0,4 kW,
+ * Netz 0,0 kW ausgeglichen, aber Haus 0,5 kW Verbrauch - die Quellen (0,4 kW) summierten sich nicht
+ * zum Verbrauch (0,5 kW), weil 0,44 kW Speicher und 0,46 kW Haus unabhängig voneinander auf 0,1 kW
+ * runden (`flussBilanz.anzeigeWerte`). Captain: „das muss immer synchron sein.“
+ */
+describe('Anzeige-Werte: die vier Knoten gehen nach dem Runden immer auf (Captain-Befund 28.11.2026)', () => {
+  const NB = ' ';
+  // Speicher ist kein `Knoten` wie die anderen drei, sondern ein eigener `<button class="vp-lp-batt">` (Füllstand-Säule).
+  const knoten = (c: HTMLElement, rolle: string) =>
+    c.querySelector(rolle === 'batt' ? '.vp-lp-batt' : `.vp-lp-k-${rolle}`)?.getAttribute('aria-label') ?? '';
+
+  it('Speicher entlädt 0,4 kW, Haus zeigt jetzt ebenfalls 0,4 kW - nicht mehr 0,5 kW', async () => {
+    const snap: LiveSnapshot = { pvKw: 0.02, loadKw: 0.46, gridKw: 0.03, battKw: -0.44, socPct: 82, socAt: '2026-11-28T20:13:00Z' };
+    const { container } = render(<CockpitHero topology={null} snapshot={snap} onOpenSub={() => {}} />);
+    await waitFor(() => expect(container.querySelector('.vp-lp')).not.toBeNull());
+    expect(knoten(container, 'pv')).toBe(`Sonne: 0,0${NB}kW, keine Erzeugung`);
+    expect(knoten(container, 'grid')).toBe(`Netz: 0,0${NB}kW, ausgeglichen`);
+    expect(knoten(container, 'batt')).toBe(`Speicher: 82${NB}%, entlädt 0,4${NB}kW`);
+    expect(knoten(container, 'load')).toBe(`Haus: 0,4${NB}kW, Verbrauch`);
+    expect(container.querySelector('.vp-eb-satz')?.textContent).toBe('Der Speicher deckt den Verbrauch.');
+  });
+});

@@ -107,7 +107,7 @@ export function EnergieBuehne({
    * es keine Anteile, und die Teile, die fehlen oder veraltet sind, stehen unter dem Satz. `null` = kein
    * Befund (Erzeugeranlage, Prüfbühnen ohne Topologie).
    */
-  bilanz?: Pick<FlussBilanz, 'luecken' | 'stimmig' | 'weitereErzeuger'> | null;
+  bilanz?: Pick<FlussBilanz, 'luecken' | 'stimmig' | 'weitereErzeuger' | 'anzeigeWerte'> | null;
   /**
    * Die Spalte NEBEN dem Fluss am Rechner (Konzept `vp-cockpit-privat-konzept`, E4 = A): Leitkachel
    * oder „Heute“, darunter die Steuerzeile. Sie steht nur neben Kopf, Satz und Leitungsplan - Tagesleiste
@@ -130,6 +130,11 @@ export function EnergieBuehne({
 
   // --- Der Moment -----------------------------------------------------------
   let werte: FlussWerte;
+  // Nur für die BÜHNE (Knoten, Satz, Leitungsplan) - `werte` bleibt die echte Messung, z. B. für den
+  // Verbrauch im Detail (Blatt). Jetzt live mit stimmiger Bilanz: `bilanz.anzeigeWerte` statt `werte`,
+  // damit Sonne, Speicher, Netz und Haus nach dem Runden auf 0,1 kW immer exakt aufgehen
+  // (`flussBilanz.anzeigeWerte`, Captain-Befund Schramm „Zuhause" 28.11.2026 20:13).
+  let werteKarte: FlussWerte;
   let herkunft: Herkunft | null;
   let energie: FlussEnergie | null = null;
   let socPct: number | null;
@@ -151,10 +156,12 @@ export function EnergieBuehne({
     skala = tagesSkala(energieBis(tag, jetztQ));
     socPct = q === jetztQ ? jetzt.socPct : v?.socPct ?? null;
     zeit = 'gemessen';
+    werteKarte = werte;
   } else if (!tag || q === jetztQ) {
     werte = jetzt.werte;
+    werteKarte = bilanz?.anzeigeWerte ?? werte;
     // Passen die vier Werte nicht als EIN Satz zusammen, erfindet der Fluss keine Aufteilung.
-    herkunft = bilanz && !bilanz.stimmig ? null : herkunftMoment(werte);
+    herkunft = bilanz && !bilanz.stimmig ? null : herkunftMoment(werteKarte);
     socPct = jetzt.socPct;
     zeit = 'live';
     skala = Math.max(tag?.maxKw ?? 0, liveMax);
@@ -166,6 +173,7 @@ export function EnergieBuehne({
     zeit = 'gemessen';
     skala = Math.max(tag.maxKw, liveMax);
     preisCt = v?.preisCt ?? null;
+    werteKarte = werte;
   } else {
     werte = v?.plan ?? { pv: null, load: null, batt: null, grid: null };
     herkunft = v?.plan ? herkunftMoment(v.plan) : null;
@@ -173,13 +181,17 @@ export function EnergieBuehne({
     zeit = 'plan';
     skala = Math.max(tag.maxKw, liveMax);
     preisCt = v?.planPreisCt ?? null;
+    werteKarte = werte;
   }
-  if (!jetzt.hat.batt) werte = { ...werte, batt: werte.batt ?? 0 };
+  if (!jetzt.hat.batt) {
+    werte = { ...werte, batt: werte.batt ?? 0 };
+    werteKarte = { ...werteKarte, batt: werteKarte.batt ?? 0 };
+  }
   const heute = ansicht === 'heute';
   const texte = knotenTexte({
     ansicht,
     zeit,
-    werte,
+    werte: werteKarte,
     energie,
     socPct,
     zielKw: betrieb === 'spitze' ? zielKw : null,
@@ -197,13 +209,13 @@ export function EnergieBuehne({
   }
   const uhr = !tag || (q === jetztQ && !heute) ? uhrText(now) : heute && q === jetztQ ? uhrText(now) : uhrzeit(v?.start ?? now.getTime());
   const jetztLive = zeit === 'live' && !heute;
-  const widerspruch = jetztLive && !erzeuger && bilanz && !bilanz.stimmig ? widerspruchSatz(werte) : null;
+  const widerspruch = jetztLive && !erzeuger && bilanz && !bilanz.stimmig ? widerspruchSatz(werteKarte) : null;
   const luecke = jetztLive && !erzeuger && bilanz ? lueckenSatz(bilanz.luecken) : null;
   const satzText = erzeuger && jetztLive ? erzeuger.satz : widerspruch ?? satz({
       betrieb,
       ansicht,
       zeit,
-      werte,
+      werte: werteKarte,
       herkunft,
       energie,
       uhr,
