@@ -378,7 +378,11 @@ export function OcppWallboxPage({
           // §4.3 (Scheibe 3): die Haupt-OCPP-Aktion (Laden starten/stoppen)
           // zieht in „Technik und Diagnose" - die Bühne nennt nur noch den
           // einen Weg zur Schaltstelle.
-          aktion={settingsHref ? (
+          // B8: „Laden steuern" bleibt ein Versprechen, das diese Wallbox nicht einlösen kann,
+          // solange sie gar keine Ladegrenzen annimmt - der Satz direkt daneben sagt bereits
+          // „VoltPilot kann sie nicht steuern". Andere Sperren bleiben unverändert verlinkt:
+          // die Ladewahl lässt sich dort vorab wählen, auch wenn sie noch nicht wirkt.
+          aktion={settingsHref && sperre?.kind !== 'keine_grenzen' ? (
             <a className="vp-btn vp-btn--outline vp-btn--md" href={settingsHref}>
               <Icon name="car" size={16} />
               Laden steuern

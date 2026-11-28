@@ -120,6 +120,101 @@ test('die Standortzeile nennt die Adresse nicht noch einmal, wenn der Name sie s
   await expect(zeile).toContainText('86989 Steingaden');
 });
 
+// Befund B12: am Telefon rutschte die Standortzeile beim Scrollen halb unter die klebende
+// Reiterleiste „Aufbau · Einstellungen" (`.vp-bereich-tabs`, klebt bei `top: 68px`, 45 px hoch) -
+// sie stand selbst im normalen Fluss und wurde deshalb nur teilweise verdeckt statt sauber
+// zu verschwinden oder stehen zu bleiben.
+test('die Standortzeile liegt am Telefon nie halb unter der klebenden Reiterleiste (B12)', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto(`${HILFE}?state=single#/anlage/help-site/modell`);
+  const ort = page.locator('.vp-auf-ort');
+  await expect(ort).toBeVisible();
+  const tabs = page.locator('.vp-bereich-tabs');
+  // Genug scrollen, dass die Reiterleiste wirklich klebt (sie steht bei Ladebeginn noch im Fluss).
+  await page.mouse.wheel(0, 260);
+  await expect
+    .poll(async () => (await tabs.boundingBox())!.y, { message: 'Reiterleiste klebt noch nicht' })
+    .toBeLessThan(80);
+  const tabsBox = (await tabs.boundingBox())!;
+  const ortBox = (await ort.boundingBox())!;
+  // Die Zeile bleibt vollständig sichtbar: ihre Oberkante liegt nie über der Unterkante der Reiterleiste.
+  expect(ortBox.y, 'Standortzeile liegt unter der Reiterleiste').toBeGreaterThanOrEqual(tabsBox.y + tabsBox.height - 0.5);
+});
+
+// Befund B14, erster Teil: eine nur lesende Zeile in „Einstellungen" trägt rechts den Rechte-Hinweis
+// (`.vp-recht-hinweis`, ein langer Satz) - die Spalte der BESCHRIFTUNG daneben war `minmax(0, 1fr)` und
+// gab als einzige nach, bis „Netzladen" buchstabenweise senkrecht stand. Echte Markierung derselben
+// Klassen (`.vp-einst-zeile`/`.vp-einst-lab`/`.vp-einst-ende`), eingehängt in die echte Bühne, damit das
+// eingebundene Stylesheet (`Einstellungen.css`) gilt - unabhängig vom Rechte-Zufall der jeweiligen Rolle.
+test('eine lesende Einstellungszeile bricht ihre Beschriftung nie in eine Buchstabenspalte (B14)', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 900 });
+  await page.goto('/e2e/meine-anlage.html?fall=ahrenberg');
+  await page.waitForSelector('.vp-einst-zeile');
+  await page.evaluate(() => {
+    const li = document.createElement('li');
+    li.innerHTML = `
+      <div class="vp-einst-zeile is-statisch">
+        <span class="vp-auf-sym"></span>
+        <span class="vp-einst-lab">
+          <b id="b14-probe-label">Netzladen</b>
+        </span>
+        <span class="vp-einst-ende">
+          <small class="vp-muted vp-recht-hinweis" role="note">Dafür fehlt Ihnen das Recht. Ihr Kundenadministrator: Jonas Wendlinger.</small>
+        </span>
+      </div>`;
+    document.querySelector('.vp-einst-liste')!.prepend(li);
+  });
+  const zeilen = await page.evaluate(() => {
+    const el = document.getElementById('b14-probe-label')!;
+    const r = document.createRange();
+    r.selectNodeContents(el.firstChild!);
+    return new Set([...r.getClientRects()].map((x) => Math.round(x.top))).size;
+  });
+  expect(zeilen, 'die Beschriftung "Netzladen" steht in einer Zeile, nie als Buchstabenspalte').toBe(1);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+});
+
+// Befund B14, zweiter Teil: acht gesperrte Zeilen wiederholten denselben Satz „Dafür fehlt Ihnen das
+// Recht. Ihr Kundenadministrator: …" wortgleich. Die Person LV (Vertragsfall `a5-voss-sieht-werk-ahrenberg`,
+// dieselbe Rechte-Form wie ein Installateur im Umfang „Ansehen": Unterstützerin ohne Schreibrecht) hat hier
+// zwei der vier Seiten-Rechte nicht (gesperrte „Profil"-Zeile, dazu eine ohne eigene sichtbare Zeile) -
+// genug, dass die Seite den EINEN Satz oben trägt (`mehrfachGesperrt`). Die geprüfte Zeile selbst - „Profil"
+// - zeigt dann NUR noch den kurzen Grund: ohne den Fix stünde hier wortgleich derselbe lange Satz wie oben.
+test('eine gesperrte Zeile nennt den Kundenadministrator nicht noch einmal, wenn die Seite es schon oben tut (B14)', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 900 });
+  await page.goto('/e2e/meine-anlage.html?fall=ahrenberg&rechteFall=a5-voss-sieht-werk-ahrenberg');
+  await expect(page.getByText('Ihr Kundenadministrator: Jonas Wendlinger.')).toBeVisible();
+  const profilZeile = page.locator('li', { has: page.locator('b', { hasText: 'Profil' }) }).first();
+  const profilGrund = await profilZeile.locator('.vp-einst-lab small').first().textContent();
+  expect(profilGrund?.trim(), 'die gesperrte "Profil"-Zeile nennt den Kundenadministrator nicht ein zweites Mal')
+    .toBe('Dafür fehlt Ihnen das Recht.');
+  const treffer = (await page.locator('.vp-einst').innerText()).split('Ihr Kundenadministrator: Jonas Wendlinger.').length - 1;
+  expect(treffer, 'der Satz mit dem Kundenadministrator steht höchstens einmal auf der Seite').toBe(1);
+});
+
+// Firstmate-Review zu B14 (29.11.2026): „Umgang mit dem Speicher" hat eine ZWEITE, eigene
+// Rechte-Zeile (den Umschalter `<Recht aktion="geraet.einrichten">` unter dem Baustein, nicht in
+// `.vp-einst-lab`) - der erste Fix deckte nur den früh zurückkehrenden Zweig ohne Wahl ab. Mit einer
+// bereits gewählten Speicherschonung (der zweite Zweig in `UmgangZeile`) wiederholte genau diese
+// Zeile den Kundenadministrator-Satz noch ein zweites Mal, sichtbar auch außerhalb der Karte.
+test('"Umgang mit dem Speicher" nennt den Kundenadministrator nicht noch einmal, wenn eine Schonung bereits gewählt ist (B14)', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.route('**/api/v1/**', (r) => r.fulfill({ status: 404, contentType: 'application/json', body: '{}' }));
+  await page.route('**/api/v1/sites/*/assets', (r) => r.fulfill({
+    status: 200, contentType: 'application/json', body: JSON.stringify([{
+      id: 'a-batt', type: 'battery', deviceId: 'dev-box', capacityKwh: 10, maxChargeKw: 5, maxDischargeKw: 5,
+      roundtripEfficiencyPct: null, speicherschonung: 'ausgewogen', pvCapacityKwp: null, moduleCount: null,
+      azimuthDeg: null, tiltDeg: null, commissionedOn: null, registry: null, registryUnitId: null, registryFetchedAt: null,
+    }]),
+  }));
+  await page.goto('/e2e/meine-anlage.html?fall=ahrenberg&rechteFall=a5-voss-sieht-werk-ahrenberg');
+  await page.waitForSelector('#technik-umgang');
+  expect(await page.locator('#technik-umgang').getByText('Dafür fehlt Ihnen das Recht.', { exact: true }).count(),
+    'die Zeile nennt nur den kurzen Grund').toBe(1);
+  const treffer = (await page.locator('.vp-einst').innerText()).split('Ihr Kundenadministrator: Jonas Wendlinger.').length - 1;
+  expect(treffer, 'der Satz mit dem Kundenadministrator steht höchstens einmal auf der Seite').toBe(1);
+});
+
 test('die Knopfreihe über der Gerätetabelle überlagert die Zählzeile nie', async ({ page }) => {
   for (const width of [375, 768, 1180, 1440]) {
     await page.setViewportSize({ width, height: 900 });

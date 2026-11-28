@@ -2456,6 +2456,9 @@ export function AnlageSeite({
           topology={adaptiveLive.topology}
           snapshot={siteSnapshot(ovSite.live)}
           stale={heroStale}
+          // B11: wenn der Kopf-Satz schon „Alles läuft …" sagt (Ton `ok`), darf die
+          // Flussfläche daneben nicht die Strom-/Internet-Checkliste zeigen.
+          ruhig={sentence?.tone === 'ok'}
           sources={sources}
           pins={siteEntityPins}
           pvRollen={pvRollen}

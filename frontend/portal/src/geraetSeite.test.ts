@@ -289,6 +289,12 @@ describe('geraetSeite · A Verbindung & Gesundheit', () => {
     expect(zeile(imGeraet.verbindung, 'Adresse')?.wert).toBe('in diesem Gerät');
   });
 
+  it('zeigt bei Lesetakt 0 keine Zeile, statt „alle 0 s" (B5)', () => {
+    const v = geraetSeite(input({ geraetId: 'src-7c1e9a2b', components: { ...COMPONENTS,
+      components: COMPONENTS.components.map((c) => ({ ...c, connection: { ...c.connection, interval_s: 0 } })) } }));
+    expect(zeile(v.verbindung, 'Lesetakt')).toBeUndefined();
+  });
+
   it('beschriftet ein box-verwaltetes Gerät aus dem GEMELDETEN Weg (PR 2b)', () => {
     // Der Deye hat keine gespeicherte Definition (`/components` kennt nur den
     // Fronius) - bis Stufe 2 stand hier deshalb „meldet keine
@@ -514,6 +520,29 @@ describe('geraetSeite · G Steuerungs-Bezüge', () => {
     expect(zeile(v.steuerung, 'Freigabe')?.wert).toBe('freigegeben');
     // K3: ein Not-Aus, der AUS ist, ist keine Auskunft - die Zeile fehlt.
     expect(zeile(v.steuerung, NOT_AUS_LABEL)).toBeUndefined();
+  });
+
+  it('behauptet den Speicher-Chip nie vor der ersten Rückmeldung der Box (B7)', () => {
+    // Ohne je gemeldeten ControlStatus (frisch verbunden) sagt die Steuerungs-Karte
+    // ehrlich „steuert diesen Speicher noch nicht" - der Chip daneben darf dann nicht
+    // „VoltPilot steuert den Speicher" behaupten.
+    const v = geraetSeite(input({ geraetId: 'inverter', control: null }));
+    expect(v.kopf.steuerAbzeichen).toBeNull();
+  });
+
+  // Firstmate-Review zu B7 (29.11.2026): ein ZERTIFIZIERTES Gerät, das sich gerade nicht meldet
+  // (Kopf „Gerät: meldet sich nicht"), behauptete den Chip trotzdem weiter - `certified` bleibt auch
+  // über ein schweigendes/veraltetes Gerät hinweg bestehen, ist also nicht dasselbe wie „steuert
+  // JETZT". Der Chip muss hier verschwinden, genau wie die Steuerungs-Karte „... ein Eingriff käme
+  // nicht an" sagt (dieselbe `steuerbarJetzt`-Ableitung, `control.ts`).
+  it('behauptet den Speicher-Chip nicht, wenn die Rückmeldung veraltet ist, selbst bei alter Freigabe (B7)', () => {
+    const veraltet = new Date(NOW - 10 * 60_000).toISOString(); // 10 min > CONTROL_STALE_MS (5 min)
+    const v = geraetSeite(input({
+      geraetId: 'inverter',
+      control: { ...CONTROL, checkedAt: veraltet },
+      now: NOW,
+    }));
+    expect(v.kopf.steuerAbzeichen).toBeNull();
   });
 
   it('nennt den Not-Aus, sobald er AN ist', () => {

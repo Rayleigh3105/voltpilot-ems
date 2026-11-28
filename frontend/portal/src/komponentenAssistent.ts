@@ -24,6 +24,7 @@ import {
   suchBegriffe as suchBegriffeIntern,
   type TextTeil,
 } from './picker/suche';
+import { AUFBAU_REITER } from './ebenenNav';
 
 export type TemplateField = {
   key: string;
@@ -774,10 +775,12 @@ export const ABSCHLUSS_HINWEIS =
  * hoch, während die alte Ist-Zeile stehen blieb) oder, schlimmer, ein
  * „Läuft auf dem Gerät · Fassung N" über einen Stand, dem niemand mehr folgt.
  */
+// B22: „Technik" gibt es als Bereich für Kundinnen nicht mehr - die Zuordnung steht im Aufbau
+// (`AUFBAU_REITER`), derselbe Satz wie `fleet.ts` `BATTERY_NO_DEVICE_WARNING`.
 export const KEIN_EMPFAENGER_SATZ =
   'Diese Anlage hat mehrere Geräte und keinen zugeordneten Speicher - VoltPilot '
   + 'weiß nicht, an welches Gerät die Einstellungen gehen. Bitte tragen Sie unter '
-  + '„Technik" das steuernde Gerät des Speichers ein.';
+  + `„${AUFBAU_REITER}" das steuernde Gerät des Speichers ein.`;
 
 /** Der eine gemeinsame Satz für `held` OHNE je angewandte Fassung (`everApplied === false`) -
  * ersetzt sowohl die Soll/Ist-Zeile als auch ihren Halt-Grund (kein zweiter Satz daneben). */
@@ -814,9 +817,12 @@ export function sollIstText(
  * Formulierung derselben Lage wäre eine zweite Wahrheit. Ohne gemeldeten Grund
  * steht der Hausatz, ohne Halt gar nichts.
  *
- * Ohne je angewandte Fassung (`everApplied === false`) UND ohne von der Box gemeldeten Grund steht
- * hier nichts mehr - der Hausatz behauptete sonst einen „zuletzt angewandten Stand", den es nie gab;
- * `sollIstText` trägt für diese Lage bereits den einen ehrlichen Satz (`NEU_EINGERICHTET_SATZ`).
+ * Ohne je angewandte Fassung (`everApplied === false`) steht hier NIE etwas - auch nicht der von der
+ * Box gemeldete Grund (Befund B1): die Box setzt `heldReason` heute ausschließlich genau in dieser
+ * Lage (`component_apply.go`, kein verbundenes/anwendbares Gerät vor der ersten Übernahme), also sagt
+ * er wörtlich dieselbe Lage noch einmal, die `sollIstText` mit `NEU_EINGERICHTET_SATZ` schon trägt -
+ * zwei Formen derselben Wahrheit statt einer. Ab der ersten angewandten Fassung bleibt der gemeldete
+ * Grund wie bisher wörtlich stehen.
  */
 export function haltGrund(
   syncStatus: string | null | undefined,
@@ -824,9 +830,9 @@ export function haltGrund(
   everApplied = true,
 ): string | null {
   if (syncStatus !== 'held') return null;
+  if (!everApplied) return null;
   const gemeldet = heldReason?.trim();
   if (gemeldet) return gemeldet;
-  if (!everApplied) return null;
   return 'Im Portal ist für diese Anlage keine Anbindung mehr hinterlegt; '
     + 'die Box behält deshalb den zuletzt angewandten Stand.';
 }

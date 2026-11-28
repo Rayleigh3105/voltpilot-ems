@@ -66,6 +66,7 @@ import { ErrorState, TextSkeleton } from '../components/States';
 import { GemeinsameSteuerungKarte, useGemeinsameSteuerung, type GemeinsameSteuerungDaten } from '../components/GemeinsameSteuerungKarte';
 import type { VerlustVariante } from '../gemeinsameSteuerungFlaeche';
 import { showTechnicalLayer, useRollen } from '../rollen';
+import { TEXTE } from '../rechteTexte';
 import { FLAECHE } from '../uemsGemeinsameSteuerung';
 import {
   direktvermarkterHinweis,
@@ -564,8 +565,18 @@ export function TechnikSection({
   const vpGeld = voltpilotRows('geld', site);
   const vpSpeicher = voltpilotRows('speicher', site);
 
+  // B14: fehlen derselben Person mehrere der Rechte dieser Seite (ein Installateur ohne
+  // Schreibrecht sieht acht gesperrte Zeilen), sagt EIN Satz oben, wer helfen kann - jede
+  // einzelne Zeile unten nennt dann nur noch den kurzen Grund (`Zeile`-Prop `kurzGrund`),
+  // statt denselben Kundenadministrator acht Mal zu nennen.
+  const SEITEN_RECHTE = ['anlage.verwalten', 'betriebsweise.aendern', 'geraet.einrichten', 'grenze.eintragen'] as const;
+  const mehrfachGesperrt = SEITEN_RECHTE.filter((r) => !rollen.darf(r)).length >= 2;
+
   return (
     <div className="vp-einst">
+      {mehrfachGesperrt && (
+        <p className="vp-note" role="note">{rollen.grund}</p>
+      )}
       {merkzettel && (
         <UmzugMerkzettelKarte
           siteId={site.id}
@@ -576,22 +587,24 @@ export function TechnikSection({
       <div className="vp-einst-raster">
         {/* ---------- Anlage ---------- */}
         <Gruppe id="anlage" titel="Anlage">
-          <Zeile icon="home" kat="home" label="Name" wert={site.name} recht="anlage.verwalten" onClick={() => oeffne({ art: 'stammdaten', nur: 'name' })} />
+          <Zeile icon="home" kat="home" label="Name" wert={site.name} recht="anlage.verwalten" kurzGrund={mehrfachGesperrt} onClick={() => oeffne({ art: 'stammdaten', nur: 'name' })} />
           <Zeile
             icon="euro"
             kat="dynamic"
             label={VERAEUSSERUNGSFORM_LABEL}
             wert={plantKindLabel(site.plantKind)}
             recht="anlage.verwalten"
+            kurzGrund={mehrfachGesperrt}
             onClick={() => oeffne({ art: 'stammdaten', nur: 'veraeusserung' })}
           />
-          <Zeile icon="users" kat="home" label="Profil" wert={profilLabel(site.profil)} recht="betriebsweise.aendern" onClick={() => setProfilOffen(true)} />
+          <Zeile icon="users" kat="home" label="Profil" wert={profilLabel(site.profil)} recht="betriebsweise.aendern" kurzGrund={mehrfachGesperrt} onClick={() => setProfilOffen(true)} />
           <Zeile
             icon="trending-up"
             kat="grid"
             label="Einspeisegrenze"
             wert={site.maxFeedInKw != null ? fmtNum(site.maxFeedInKw, 'kW', 1) : 'keine Grenze hinterlegt'}
             recht="anlage.verwalten"
+            kurzGrund={mehrfachGesperrt}
             onClick={() => oeffne({ art: 'stammdaten', nur: 'einspeisegrenze' })}
           />
           {/*
@@ -607,6 +620,7 @@ export function TechnikSection({
             label="Anschlussgrenze"
             wert={gridLimitKw != null ? fmtNum(gridLimitKw, 'kW', 1) : 'noch nicht hinterlegt'}
             recht="grenze.eintragen"
+            kurzGrund={mehrfachGesperrt}
             onClick={() => setAnschlussgrenzeOffen(true)}
           />
           {/* vp-standort-konzept §6.1 (B1/B3/B6, E3): ein vollständiger Standort (Adresse UND Lage)
@@ -648,6 +662,7 @@ export function TechnikSection({
               sub={coords ? null : 'Ohne Standort auf der Karte gibt es keine Wettervorhersage.'}
               warn={!coords}
               recht="anlage.verwalten"
+              kurzGrund={mehrfachGesperrt}
               onClick={() => oeffne({ art: 'stammdaten', nur: 'standort' })}
             />
           )}
@@ -662,6 +677,7 @@ export function TechnikSection({
               label={tarif.label}
               wert={tarifArtLabel(site.tarifArt, site.tarifParamCtKwh)}
               recht="anlage.verwalten"
+              kurzGrund={mehrfachGesperrt}
               onClick={() => oeffne({ art: 'einstellung', setting: tarif })}
             />
           )}
@@ -673,6 +689,7 @@ export function TechnikSection({
               onBlatt={() => oeffne({ art: 'verguetung' })}
               onNeuLaden={() => setVerguetungKey((k) => k + 1)}
               folge={folgeZeile('verguetung')}
+              kurzGrund={mehrfachGesperrt}
             />
           )}
           {anzulegend && (
@@ -682,6 +699,7 @@ export function TechnikSection({
               label={anzulegend.label}
               wert={settingReadValue(anzulegend.id, site, battery)}
               recht="anlage.verwalten"
+              kurzGrund={mehrfachGesperrt}
               onClick={() => oeffne({ art: 'einstellung', setting: anzulegend })}
             />
           )}
@@ -695,17 +713,21 @@ export function TechnikSection({
                 </span>
                 <span className="vp-einst-ende">
                   {canEditSetting(netzladen, battery) ? (
-                    <Recht aktion="anlage.verwalten"><button
-                      type="button"
-                      role="switch"
-                      aria-checked={site.netzladenErlaubt}
-                      aria-labelledby="einst-netzladen-l"
-                      className={`vp-switch${site.netzladenErlaubt ? ' on' : ''}`}
-                      disabled={schaltBusy != null}
-                      onClick={() => void netzladenSetzen(!site.netzladenErlaubt, true)}
-                    >
-                      <span className="vp-switch-knob" aria-hidden="true" />
-                    </button></Recht>
+                    mehrfachGesperrt && !rollen.darf('anlage.verwalten') ? (
+                      <small>{TEXTE.recht_fehlt}</small>
+                    ) : (
+                      <Recht aktion="anlage.verwalten"><button
+                        type="button"
+                        role="switch"
+                        aria-checked={site.netzladenErlaubt}
+                        aria-labelledby="einst-netzladen-l"
+                        className={`vp-switch${site.netzladenErlaubt ? ' on' : ''}`}
+                        disabled={schaltBusy != null}
+                        onClick={() => void netzladenSetzen(!site.netzladenErlaubt, true)}
+                      >
+                        <span className="vp-switch-knob" aria-hidden="true" />
+                      </button></Recht>
+                    )
                   ) : (
                     <span className="vp-einst-wert">{site.netzladenErlaubt ? 'erlaubt' : 'nur Solarladen'}</span>
                   )}
@@ -734,6 +756,7 @@ export function TechnikSection({
                 wert={direktvermarkterWert(nv)}
                 sub={direktvermarkterHinweis(nv)}
                 recht="anlage.verwalten"
+                kurzGrund={mehrfachGesperrt}
                 onClick={() => oeffne({ art: 'direktvermarkter' })}
               />
               <Zeile
@@ -743,6 +766,7 @@ export function TechnikSection({
                 label="Einspeisemanagement"
                 wert={einspeisemanagementWert(nv)}
                 recht="anlage.verwalten"
+                kurzGrund={mehrfachGesperrt}
                 onClick={() => oeffne({ art: 'einspeisemanagement' })}
               />
               {steuerungen.flatMap((st) =>
@@ -755,6 +779,7 @@ export function TechnikSection({
                     wert={e.registry_unit_id ?? 'MaStR-Nummer nicht erfasst'}
                     sub={typHinweis(e) ?? ([e.bezeichnung ? einheitNummer(e) : null, einheitTyp(e)].filter(Boolean).join(' · ') || null)}
                     recht="geraet.einrichten"
+                    kurzGrund={mehrfachGesperrt}
                     onClick={() => oeffne({ art: 'einheit', geraetId: st.geraet_id, einheit: e })}
                   />
                 )),
@@ -772,6 +797,7 @@ export function TechnikSection({
               ? einstellungszeileDetail(dvStatus?.stand ?? null, new Date())
               : 'Strom direkt an der Börse verkaufen'}
             recht="anlage.verwalten"
+            kurzGrund={mehrfachGesperrt}
             onClick={() => { window.location.hash = hashForRoute(anlageRoute(site.id, 'direktvermarktung')); }}
           />
           {vpGeld.map((s) => (
@@ -820,6 +846,7 @@ export function TechnikSection({
               label="Speicher hinzufügen"
               sub="Damit der Fahrplan ihn optimal lädt und entlädt."
               recht="geraet.einrichten"
+              kurzGrund={mehrfachGesperrt}
               onClick={() => oeffne({ art: 'speicher', bearbeiten: true })}
             />
           ) : (
@@ -841,6 +868,7 @@ export function TechnikSection({
                   onWahl={(w) => void schonungSetzen(w, true)}
                   onBlatt={() => oeffne({ art: 'einstellung', setting: schonung })}
                   folge={folgeZeile('speicherschonung')}
+                  kurzGrund={mehrfachGesperrt}
                 />
               )}
             </>
@@ -906,6 +934,7 @@ export function TechnikSection({
                     : 'Nicht verknüpft'
             }
             recht={pvEinheitenBestaetigt.length > 0 || linkedAssets.length > 0 || assetsError ? undefined : 'anlage.verwalten'}
+            kurzGrund={mehrfachGesperrt}
             onClick={() =>
               pvEinheitenBestaetigt.length > 0 || linkedAssets.length > 0 || assetsError
                 ? oeffne({ art: 'registrierung' })
@@ -1228,6 +1257,7 @@ function Zeile({
   gefahr = false,
   recht,
   statisch = false,
+  kurzGrund = false,
   onClick,
   nach = null,
 }: {
@@ -1252,6 +1282,13 @@ function Zeile({
    * Blatt (ein Blatt mit nur einem Satz und „Verstanden" wäre ein unnötiges Modal).
    */
   statisch?: boolean;
+  /**
+   * B14: fehlen derselben Person MEHRERE Rechte auf dieser Seite (ein Installateur ohne
+   * Schreibrecht sieht acht gesperrte Zeilen), sagt EINE Zeile gemeinsam, wer helfen kann
+   * (`TechnikSection`); jede einzelne Zeile nennt hier nur noch den kurzen Satz, statt ihn
+   * acht Mal zu wiederholen.
+   */
+  kurzGrund?: boolean;
   onClick: () => void;
 }) {
   const rollen = useRollen();
@@ -1266,7 +1303,7 @@ function Zeile({
             {wert != null && <span className="vp-einst-wert">{wert}</span>}
             {ohneRecht ? (
               <small>
-                <Recht aktion={recht}>{null}</Recht>
+                {kurzGrund ? TEXTE.recht_fehlt : <Recht aktion={recht}>{null}</Recht>}
               </small>
             ) : (
               sub && <small className={warn ? 'is-warn' : undefined}>{sub}</small>
@@ -1323,6 +1360,7 @@ function VerguetungZeile({
   onBlatt,
   onNeuLaden,
   folge,
+  kurzGrund = false,
 }: {
   label: string;
   stand: Einspeiseverguetung | null;
@@ -1330,6 +1368,8 @@ function VerguetungZeile({
   onBlatt: () => void;
   onNeuLaden: () => void;
   folge: ReactNode;
+  /** B14: siehe `Zeile`. */
+  kurzGrund?: boolean;
 }) {
   if (fehler) {
     return (
@@ -1378,6 +1418,7 @@ function VerguetungZeile({
       sub={z.sub}
       warn={z.warn}
       recht="anlage.verwalten"
+      kurzGrund={kurzGrund}
       onClick={onBlatt}
       nach={folge}
     />
@@ -1397,6 +1438,7 @@ function UmgangZeile({
   onWahl,
   onBlatt,
   folge,
+  kurzGrund = false,
 }: {
   setting: ModeSettingDef;
   battery: SiteAsset;
@@ -1404,6 +1446,8 @@ function UmgangZeile({
   onWahl: (w: SpeicherschonungPreset) => void;
   onBlatt: () => void;
   folge: ReactNode;
+  /** B14: siehe `Zeile`. */
+  kurzGrund?: boolean;
 }) {
   const editierbar = canEditSetting(setting, battery);
   const wahl = presetOf(battery.speicherschonung);
@@ -1415,6 +1459,7 @@ function UmgangZeile({
         label={setting.label}
         wert={speicherschonungLabel(battery.speicherschonung)}
         recht="geraet.einrichten"
+        kurzGrund={kurzGrund}
         onClick={onBlatt}
       />
     );
@@ -1436,21 +1481,27 @@ function UmgangZeile({
         </span>
         <span />
       </div>
-      <Recht aktion="geraet.einrichten"><div className="vp-einst-seg" role="radiogroup" aria-labelledby="einst-umgang-l">
-        {SPEICHERSCHONUNG_OPTIONS.map((o) => (
-          <button
-            key={o.value}
-            type="button"
-            role="radio"
-            aria-checked={wahl === o.value}
-            title={o.sentence}
-            disabled={!editierbar || busy}
-            onClick={() => wahl !== o.value && onWahl(o.value)}
-          >
-            {o.label}
-          </button>
-        ))}
-      </div></Recht>
+      {/* B14: dieselbe Rechte-Zeile wie oben am früh zurückkehrenden Zweig - ohne `kurzGrund` wiederholte
+          auch dieser Baustein den Kundenadministrator-Satz. */}
+      {kurzGrund ? (
+        <p className="vp-note">{TEXTE.recht_fehlt}</p>
+      ) : (
+        <Recht aktion="geraet.einrichten"><div className="vp-einst-seg" role="radiogroup" aria-labelledby="einst-umgang-l">
+          {SPEICHERSCHONUNG_OPTIONS.map((o) => (
+            <button
+              key={o.value}
+              type="button"
+              role="radio"
+              aria-checked={wahl === o.value}
+              title={o.sentence}
+              disabled={!editierbar || busy}
+              onClick={() => wahl !== o.value && onWahl(o.value)}
+            >
+              {o.label}
+            </button>
+          ))}
+        </div></Recht>
+      )}
       {folge}
     </li>
   );

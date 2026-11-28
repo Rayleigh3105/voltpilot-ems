@@ -61,6 +61,16 @@ describe('unclaimConsequences', () => {
   });
 });
 
+// Befund B4: dieses Blatt zeigt genau EINE Box (`GET /api/v1/devices`), nie ein Gerät der
+// Anlage - `device.kind` trägt hier einen bedeutungslosen Datenbank-Erbwert und zeigte bisher
+// fälschlich "Wechselrichter" als Typ der Box.
+describe('die Box-Anzeige folgt der Box, nicht device.kind (B4)', () => {
+  it('zeigt "VoltPilot-Box" als Typ, auch wenn device.kind "inverter" ist', () => {
+    renderDrawer();
+    expect(screen.getAllByText('VoltPilot-Box').length).toBeGreaterThan(0);
+  });
+});
+
 // The E3 Nebenwirkungs-Regel on the portal's device surface: the shortcut in
 // the "waiting too long" alert removed the device on a SINGLE click - deleting
 // the claim AND every recorded measurement with no consequence list and no

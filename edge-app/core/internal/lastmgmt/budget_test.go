@@ -81,6 +81,27 @@ func TestTheBudgetFollowsTheMeasuredRestOfTheSite(t *testing.T) {
 	}
 }
 
+// TestTheReasonNeverDoublesTheMinusSign (Befund B9): when the site EXPORTS
+// more than the charge points draw, the rest of the site is itself negative -
+// a fixed "− " in front of an already negative number used to print it twice
+// ("− -2,3 kW"), the subtraction formula read back to the customer as a typo.
+func TestTheReasonNeverDoublesTheMinusSign(t *testing.T) {
+	set := dynSite()
+	tr := NewBudgetTracker()
+	// 2,3 kW export, nothing charging yet: the rest of the site is -2,3 kW.
+	tr.Observe(t0, -2.3, 0, true)
+	v := tr.Budget(t0, set)
+	if v.SiteLoadKw == nil || *v.SiteLoadKw != -2.3 {
+		t.Fatalf("site load = %v, want -2.3", v.SiteLoadKw)
+	}
+	if strings.Contains(v.Reason, "− -") {
+		t.Fatalf("the reason must never double the minus sign: %q", v.Reason)
+	}
+	if !strings.Contains(v.Reason, "+ 2,3 kW übriger Standortbezug") {
+		t.Fatalf("an exporting site must ADD its surplus back, not subtract a negative: %q", v.Reason)
+	}
+}
+
 // TestTheChargingPowerIsAddedBackOrTheLoopOscillates is the stability argument
 // written as a test: without subtracting the measured charging power, granting
 // the budget would shrink the budget.

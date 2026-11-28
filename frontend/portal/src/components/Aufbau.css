@@ -98,6 +98,20 @@
   font-size: var(--vp-text-sm);
   color: var(--vp-text-gray);
 }
+/* B12: am Telefon lag die Zeile beim Scrollen halb unter der klebenden
+   Reiterleiste (`BereichTabs.css`, 45 px, klebt ab `--vp-zeitleiste-top`
+   darunter) - derselbe Knopf und dieselbe Reihenfolge wie die Zeit-Leiste
+   (`Historie.css`): sie klebt selbst direkt darunter, statt halb zu
+   verschwinden. */
+@media (max-width: 720px) {
+  .vp-auf-ort {
+    position: sticky;
+    top: var(--vp-zeitleiste-top, 113px);
+    z-index: 5;
+    background: var(--vp-c-bg, #f8fafc);
+    padding: 8px 0;
+  }
+}
 .vp-auf-ort > span {
   display: inline-flex;
   align-items: center;

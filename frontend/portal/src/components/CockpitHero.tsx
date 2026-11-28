@@ -64,6 +64,7 @@ export function CockpitHero({
   topology,
   snapshot,
   stale = false,
+  ruhig = false,
   sources = null,
   pins = null,
   onOpenSub,
@@ -81,6 +82,13 @@ export function CockpitHero({
   topology: SiteTopology | null;
   snapshot: LiveSnapshot;
   stale?: boolean;
+  /**
+   * B11: der Kopf-Satz hat schon „Alles läuft …" gesagt (Ton `ok`, aber ohne
+   * zeichenbaren Fluss) - dann darf die Hilfe hier nicht gleichzeitig
+   * „Ist Ihr Gerät mit Strom versorgt?" fragen. Zwei Aussagen zur selben Lage
+   * sind eine zu viel (Leitsatz 1).
+   */
+  ruhig?: boolean;
   /**
    * Die Messstellen der Anlage: eine Multi-Wechselrichter-Anlage erklärt ihre
    * Solar-Zahl unter dem Diagramm (#524; rendert sich bei < 2 messenden
@@ -237,7 +245,7 @@ export function CockpitHero({
           />
           </Suspense>
         ) : (
-          <NoFlowGuidance onOpenSub={onOpenSub} />
+          <NoFlowGuidance onOpenSub={onOpenSub} ruhig={ruhig} />
         )}
         {hasFlow && ladenHinweis && (
           <p className="vp-hero-hinweis" role="status">
@@ -265,7 +273,23 @@ export function CockpitHero({
  * V14: der Platz des Diagramms, wenn es nichts zu zeichnen gibt. Kein leeres
  * Diagramm, keine erfundene Null — die drei Dinge, die wirklich helfen.
  */
-function NoFlowGuidance({ onOpenSub }: { onOpenSub: (sub: AnlagenSub) => void }) {
+function NoFlowGuidance({ onOpenSub, ruhig = false }: { onOpenSub: (sub: AnlagenSub) => void; ruhig?: boolean }) {
+  // B11: der Kopf sagt in dieser Lage schon „Alles läuft …" - die Fehlersuche
+  // (Strom? Internet?) würde das Gegenteil behaupten. Der Weg zum Gerät bleibt,
+  // nur ohne die Checkliste für ein Problem, das es gerade nicht gibt.
+  if (ruhig) {
+    return (
+      <div className="vp-hero-noflow">
+        <p className="vp-muted">
+          Ihr Gerät meldet sich - der Energiefluss erscheint, sobald die ersten Werte eintreffen.
+        </p>
+        <button type="button" className="vp-btn vp-btn-ghost" onClick={() => onOpenSub('modell')}>
+          <Icon name="cpu" size={16} />
+          Gerät ansehen
+        </button>
+      </div>
+    );
+  }
   return (
     <div className="vp-hero-noflow">
       <h3>Was kann ich tun?</h3>

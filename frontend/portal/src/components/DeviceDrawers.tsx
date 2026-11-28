@@ -18,7 +18,7 @@ import {
   type UemsDatenquelle,
 } from '../api';
 import { api } from '../apiVoll';
-import { deviceKindLabel, fmtRelative } from '../format';
+import { fmtRelative } from '../format';
 import { DangerZone } from './DangerZone';
 import { VpPicker } from './VpPicker';
 import { HelpLink } from '../help/HelpProvider';
@@ -418,7 +418,10 @@ export function DeviceDetailDrawer({
     >
       <div style={{ display: 'flex', gap: 'var(--vp-space-2)', flexWrap: 'wrap', marginBottom: 'var(--vp-space-5)' }}>
         <DeviceStatusBadge device={device} />
-        <Badge variant="tint">{deviceKindLabel(device.kind)}</Badge>
+        {/* B4: dieses Blatt zeigt immer eine VoltPilot-Box (`GET /api/v1/devices`), nie ein
+            Gerät der Anlage - `device.kind` ist hier ein Datenbank-Erbwert ohne Bedeutung und
+            zeigte bisher fälschlich „Wechselrichter". */}
+        <Badge variant="tint">VoltPilot-Box</Badge>
         {site && <Badge variant="tint">{site.name}</Badge>}
         {!editing && (
           <Recht aktion="geraet.einrichten"><Button
@@ -456,7 +459,7 @@ export function DeviceDetailDrawer({
               </tr>
               <tr>
                 <th scope="row">Typ</th>
-                <td>{deviceKindLabel(device.kind)}</td>
+                <td>VoltPilot-Box</td>
               </tr>
               <tr>
                 <th scope="row">Anlage</th>

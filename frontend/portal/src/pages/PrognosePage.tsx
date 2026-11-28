@@ -173,7 +173,10 @@ export function PrognosePage(props: {
    */
   useEffect(() => {
     if (!props.embedded || !site) return;
-    replaceCurrentNavigation(historieHash(site.id, 'prognose', FENSTER_WORT[tage] ?? 'day'));
+    // B20: dieser Reiter ist „Prognosen" (`prognosemodelle`, nur VoltPilot) - ein fest „prognose"
+    // geschriebenes Fenster schrieb die Adresse auf die KUNDENSEITE um (`PrognoseSeite.tsx`); ein
+    // Neuladen landete dort statt hier.
+    replaceCurrentNavigation(historieHash(site.id, 'prognosemodelle', FENSTER_WORT[tage] ?? 'day'));
   }, [props.embedded, site?.id, tage]);
 
   /*

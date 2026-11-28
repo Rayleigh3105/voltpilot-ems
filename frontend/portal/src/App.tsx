@@ -1,4 +1,4 @@
-import { darf, ohneStandort, RechteStandort, setSelbstauskunft, sichtbareStandorte, teilansichtKopf, useRollen } from './rollen';
+import { aktiveKundenbereiche, darf, ohneStandort, RechteStandort, setSelbstauskunft, sichtbareStandorte, teilansichtKopf, useRollen } from './rollen';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '../designsystem/components/core/Button';
 import { Card } from '../designsystem/components/core/Card';
@@ -1012,7 +1012,9 @@ function UnifiedPortal() {
     if (route.page === 'anlagen' && route.siteId) setSelectedSite(route.siteId);
   }, [route]);
 
-  const changeTenant = (id: string | null) => {
+  // `useCallback`: der B15-Effekt unten ruft sie auf und braucht eine über Render-Durchläufe
+  // stabile Referenz in seiner Abhängigkeitsliste, sonst liefe er bei jedem Render erneut.
+  const changeTenant = useCallback((id: string | null) => {
     ++ladeNummer.current;
     setSelbstauskunft(null);
     setLoaded(false);
@@ -1022,7 +1024,16 @@ function UnifiedPortal() {
     setSelectedSite(null);
     if (isAdmin) { if (id) sessionStorage.setItem('vp-tenant-override', id); else sessionStorage.removeItem('vp-tenant-override'); }
     if (!isAdmin) { replaceCurrentNavigation('#/uebersicht'); setRoute(pageRoute('uebersicht')); }
-  };
+  }, [isAdmin]);
+
+  // B15: ein Partner (Installateur) mit genau EINEM Kundenbereich landet direkt darin - vorher
+  // stand „Kein Standort zugewiesen" und ein ungewähltes Feld „Kundenbereich wählen" im Weg, obwohl
+  // es dort nichts zu wählen gab.
+  useEffect(() => {
+    if (isAdmin || tenantId != null || selbst?.konto !== 'partner') return;
+    const bereiche = aktiveKundenbereiche(selbst);
+    if (bereiche.length === 1) changeTenant(bereiche[0].id);
+  }, [isAdmin, tenantId, selbst, changeTenant]);
 
   // Der Sprung in einen Mandanten-Kontext. `target` ist bewusst eine ganze
   // Route (nicht nur eine PageId), damit der Flotten-Puls direkt in DIE Anlage

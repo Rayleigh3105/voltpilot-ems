@@ -58,6 +58,7 @@ import { adresseText, istInDiesemGeraet } from './steuerungOrt';
 import { anlagensteuerungIdOf, chargePointIdOf, ioVerbraucherIdOf } from './geraetAdresse';
 import { juengsteLesung, werteJe } from './anlagensteuerung';
 import { AUFBAU_REITER } from './ebenenNav';
+import { steuerbarJetzt } from './control';
 
 /** Welche ART von Gerät die Seite zeigt. */
 /**
@@ -546,7 +547,8 @@ function lesetakt(connection: Record<string, unknown> | null | undefined): strin
   const s = num(connection?.interval_s) ?? num(transport?.interval_s);
   // Zahl und Einheit brechen nie auseinander - die Zeile steht jetzt auch im
   // schmalen Kurztext von „Gerät & Verbindung".
-  return s == null ? null : `alle ${s}${NBSP}s`;
+  // B5: eine gespeicherte 0 ist kein Takt, sondern „nicht erfasst" - keine Zeile statt „alle 0 s".
+  return s == null || s <= 0 ? null : `alle ${s}${NBSP}s`;
 }
 
 /**
@@ -592,7 +594,8 @@ function verbindungsWeg(
       : unit == null
         ? null
         : `Modbus-Adresse ${unit}`,
-    takt: takt == null ? null : `alle ${takt}${NBSP}s`,
+    // B5: eine gemeldete 0 ist kein Takt, sondern „nicht erfasst".
+    takt: takt == null || takt <= 0 ? null : `alle ${takt}${NBSP}s`,
   };
 }
 
@@ -812,11 +815,19 @@ export function geraetSeite(input: GeraetSeiteInput): GeraetSeiteView {
   // MODUL selbst bekommt keinen Befehl - auf seiner Seite zählen sie nicht
   // (die Bühne nennt sie). Auf der Seite des Verbrauchers ist er es selbst.
   const gesteuert = komponenten.filter((c) => c.control && (ioAusgang != null || !c.io));
+  // B7: der Speicher-Chip liest dieselbe EINE Ableitung wie die Steuerungs-Karte darunter
+  // (`steuerungJetzt.speicherZeile` → `controlStrip` → `steuerbarJetzt`, `control.ts`) - sonst
+  // behauptete der Chip „steuert den Speicher" (nur geprüft an `ControlStatus.certified`, einer
+  // Freigabe, die auch ein schweigendes oder veraltetes Gerät behält), während die Karte direkt
+  // daneben aus demselben `ControlStatus` ehrlich „steuert diesen Speicher noch nicht - ein
+  // Eingriff käme nicht an" sagte: zwei Antworten auf dieselbe Frage.
+  const eigenerControlBeleg = input.control && box?.id && input.control.deviceId === box.id ? input.control : null;
+  const speicherSteuerbar = steuerbarJetzt(eigenerControlBeleg, new Date(now), gesteuert.some((c) => c.role === 'storage'));
   const steuerAbzeichen =
     gesteuert.length === 0
       ? null
       : gesteuert.length === 1 && gesteuert[0].role === 'storage'
-        ? 'VoltPilot steuert den Speicher'
+        ? (speicherSteuerbar ? 'VoltPilot steuert den Speicher' : null)
         : `VoltPilot steuert ${gesteuert.map((c) => c.label).join(', ')}`;
 
   const kopf: GeraetKopf = {

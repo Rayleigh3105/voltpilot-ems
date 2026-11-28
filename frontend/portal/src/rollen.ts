@@ -91,6 +91,19 @@ export function ohneStandort(s = selbst): boolean {
 }
 
 /**
+ * Die noch nicht geendeten Kundenbereiche eines Partners (Installateurs), einmal je `id` - dieselbe
+ * Quelle für die Wahl im Kopf (`AppShell`) und B15 (App.tsx: genau einer wählt sich selbst).
+ */
+export function aktiveKundenbereiche(
+  s: Selbstauskunft | null,
+): { id: string; name: string }[] {
+  const eindeutig = [...new Map(
+    (s?.kundenbereiche ?? []).filter((k) => Date.parse(k.endet) > Date.now()).map((k) => [k.id, k]),
+  ).values()];
+  return eindeutig.map(({ id, name }) => ({ id, name }));
+}
+
+/**
  * Der Kundenadministrator dieses Kundenbereichs: das eigene Kundenkonto mit dieser Rolle — oder die
  * Plattform-Administration im Mandantensprung (`zugang` „umschalter“), die dort als Kundenadministrator handelt
  * (Auftrag vom 29.10.2026). Der Zwilling von `ZugriffContext.Zugriff#kundenadministrator` (Java).

@@ -679,6 +679,24 @@ export function controlStrip(
 }
 
 /**
+ * B7 (Anlage-Konzept n1): EIN Ja/Nein, ob VoltPilot diesen Speicher GERADE wirklich steuert -
+ * dieselbe Frage, die `controlStrip` für die Steuerungs-Karte beantwortet (`state` healthy/mismatch),
+ * nur als ein Bit. Der Kopf-Chip einer Geräteseite (`geraetSeite.ts` `steuerAbzeichen`) und die
+ * Steuerungs-Karte darunter (`steuerungJetzt.ts` `speicherZeile`) lesen BEIDE diese eine Funktion -
+ * vorher prüfte der Chip nur `ControlStatus.certified` (eine Freigabe, die auch ohne aktuelle
+ * Rückmeldung bestehen bleibt) und behauptete „steuert", während die Karte wegen eines schweigenden
+ * oder veralteten Geräts ehrlich „noch nicht" sagte: zwei Antworten auf dieselbe Frage.
+ */
+export function steuerbarJetzt(
+  status: ControlStatus | null,
+  now: Date = new Date(),
+  expectControl = false,
+): boolean {
+  const state = controlStrip(status, now, expectControl)?.state;
+  return state === 'healthy' || state === 'mismatch';
+}
+
+/**
  * The plan slot the strip explains: the one whose
  * [start, start + slotMinutes) contains `now`.
  *

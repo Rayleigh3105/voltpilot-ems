@@ -1,8 +1,10 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MastrDrawer } from './MastrDrawer';
-import { type MastrLokationPreview, type MastrPreview, type RegisterEinheit, type Site } from '../api';
+import { type MastrLokationPreview, type MastrPreview, type RegisterEinheit, type Site, type Selbstauskunft } from '../api';
 import { api } from '../apiVoll';
+import { setSelbstauskunft } from '../rollen';
+import { rechteSeed } from '../test/rollenFixtures';
 
 /**
  * S2/S3 (vp-mastr-mehrere-einheiten-konzept, E2=A "eine Nummer genügt"): die
@@ -184,6 +186,33 @@ describe('MastrDrawer — Lokations-Suche (S2/S3)', () => {
     await waitFor(() => expect(apply).toHaveBeenCalled());
     expect(apply.mock.calls[0][1].pv![0].azimuthDeg).toBe(180);
   });
+
+  // Befund B18: jeder MaStR-Endpunkt verlangt serverseitig einheitlich `geraet.einrichten`
+  // (`MastrController.java`) - das Portal verlangte für "Übernehmen" bisher das engere
+  // `anlage.verwalten` und sperrte den Knopf schon dort für jemanden, dessen Anfrage der
+  // Server angenommen hätte.
+  it('sperrt "Übernehmen" nicht für ein Recht, das der Server dafür gar nicht verlangt (B18)', async () => {
+    const me = rechteSeed().me;
+    setSelbstauskunft({ ...me, unternehmen_rechte: ['geraet.einrichten'],
+      standorte: me.standorte.map((s) => ({ ...s, rechte: ['geraet.einrichten'] })) } as Selbstauskunft);
+    vi.spyOn(api, 'mastrLokationLookup').mockResolvedValue({
+      lokationMastrNummer: 'SEL1',
+      einheiten: [{
+        vorschau: previewOf({ azimuthDeg: null, azimuthLabel: 'Ost-West', tiltDeg: null }),
+        vorausgewaehlt: true,
+        grund: null,
+      }],
+    });
+    renderDrawer();
+    fireEvent.change(screen.getByLabelText('MaStR-Nummer Ihrer Anlage'), { target: { value: 'SEE111111111111' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Im Register nachschlagen' }));
+    await screen.findByText(/Im Register gefunden/);
+    fireEvent.click(screen.getByRole('button', { name: 'Weiter' }));
+    await screen.findByText(/kennt das Register keine feste Himmelsrichtung/);
+    expect(screen.getByRole('button', { name: 'Übernehmen' })).toBeInTheDocument();
+  });
+
+  afterEach(() => setSelbstauskunft(rechteSeed().me));
 
   it('übernimmt eine zweite Nummer an anderem Anschluss zusätzlich', async () => {
     vi.spyOn(api, 'mastrLokationLookup').mockResolvedValue({

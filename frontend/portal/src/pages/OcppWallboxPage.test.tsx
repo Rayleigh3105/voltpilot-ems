@@ -302,7 +302,9 @@ describe('OcppWallboxPage integration', () => {
     vi.mocked(api.ocppStations).mockResolvedValue([]);
     vi.mocked(api.ocppTransactions).mockResolvedValue([]);
     vi.mocked(api.ocppMeterValues).mockResolvedValue([]);
-    render(<OcppWallboxPage siteId="s" chargePointId="CP-1" fallbackTitle="Garage" backHref="#back" charger={{
+    render(<OcppWallboxPage siteId="s" chargePointId="CP-1" fallbackTitle="Garage" backHref="#back"
+      settingsHref="#/anlage/s-1/laden"
+      charger={{
       deviceId: 'd', chargePointId: 'CP-1', priority: false, connected: true, ready: false,
       note: 'Ladesäule nicht eingerichtet: das Sicherheitsprofil wurde abgelehnt (NotSupported)',
       lastSeen: new Date().toISOString(), reportedAt: new Date().toISOString(),
@@ -312,6 +314,8 @@ describe('OcppWallboxPage integration', () => {
     expect(await screen.findByText('Diese Wallbox nimmt keine Ladegrenzen an – VoltPilot kann sie nicht steuern.')).toBeVisible();
     expect(screen.getByText(/Ladewahl und Eingriffe wirken an dieser Wallbox nicht\./)).toBeVisible();
     expect(screen.queryByTestId('geraet-steuerung')).toBeNull();
+    // B8: direkt daneben kein Knopf mehr, der das Gegenteil verspricht.
+    expect(screen.queryByRole('link', { name: 'Laden steuern' })).not.toBeInTheDocument();
   });
 
   it('⚠ W-01 · Box ab Werk: „VoltPilot regelt diese Wallbox noch nicht“ an der Bühne', async () => {
