@@ -58,6 +58,7 @@ import { adresseText, istInDiesemGeraet } from './steuerungOrt';
 import { anlagensteuerungIdOf, chargePointIdOf, ioVerbraucherIdOf } from './geraetAdresse';
 import { juengsteLesung, werteJe } from './anlagensteuerung';
 import { AUFBAU_REITER } from './ebenenNav';
+import { steuerbarJetzt } from './control';
 
 /** Welche ART von Gerät die Seite zeigt. */
 /**
@@ -814,17 +815,19 @@ export function geraetSeite(input: GeraetSeiteInput): GeraetSeiteView {
   // MODUL selbst bekommt keinen Befehl - auf seiner Seite zählen sie nicht
   // (die Bühne nennt sie). Auf der Seite des Verbrauchers ist er es selbst.
   const gesteuert = komponenten.filter((c) => c.control && (ioAusgang != null || !c.io));
-  // B7: der Speicher-Chip liest denselben Beleg wie die Steuerungs-Karte
-  // (`steuerungJetzt.speicherZeile`, über `freigabeSatz`/`ControlStatus.certified`) - sonst
-  // behauptete der Chip „steuert den Speicher" schon, bevor die Box je eine Rückmeldung
-  // gegeben hat, während die Karte direkt daneben ehrlich „steuert diesen Speicher noch
-  // nicht" sagte.
-  const speicherFreigegeben = freigabeSatz(input.control, box?.id ?? null)?.wert === 'freigegeben';
+  // B7: der Speicher-Chip liest dieselbe EINE Ableitung wie die Steuerungs-Karte darunter
+  // (`steuerungJetzt.speicherZeile` → `controlStrip` → `steuerbarJetzt`, `control.ts`) - sonst
+  // behauptete der Chip „steuert den Speicher" (nur geprüft an `ControlStatus.certified`, einer
+  // Freigabe, die auch ein schweigendes oder veraltetes Gerät behält), während die Karte direkt
+  // daneben aus demselben `ControlStatus` ehrlich „steuert diesen Speicher noch nicht - ein
+  // Eingriff käme nicht an" sagte: zwei Antworten auf dieselbe Frage.
+  const eigenerControlBeleg = input.control && box?.id && input.control.deviceId === box.id ? input.control : null;
+  const speicherSteuerbar = steuerbarJetzt(eigenerControlBeleg, new Date(now), gesteuert.some((c) => c.role === 'storage'));
   const steuerAbzeichen =
     gesteuert.length === 0
       ? null
       : gesteuert.length === 1 && gesteuert[0].role === 'storage'
-        ? (speicherFreigegeben ? 'VoltPilot steuert den Speicher' : null)
+        ? (speicherSteuerbar ? 'VoltPilot steuert den Speicher' : null)
         : `VoltPilot steuert ${gesteuert.map((c) => c.label).join(', ')}`;
 
   const kopf: GeraetKopf = {

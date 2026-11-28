@@ -1481,21 +1481,27 @@ function UmgangZeile({
         </span>
         <span />
       </div>
-      <Recht aktion="geraet.einrichten"><div className="vp-einst-seg" role="radiogroup" aria-labelledby="einst-umgang-l">
-        {SPEICHERSCHONUNG_OPTIONS.map((o) => (
-          <button
-            key={o.value}
-            type="button"
-            role="radio"
-            aria-checked={wahl === o.value}
-            title={o.sentence}
-            disabled={!editierbar || busy}
-            onClick={() => wahl !== o.value && onWahl(o.value)}
-          >
-            {o.label}
-          </button>
-        ))}
-      </div></Recht>
+      {/* B14: dieselbe Rechte-Zeile wie oben am früh zurückkehrenden Zweig - ohne `kurzGrund` wiederholte
+          auch dieser Baustein den Kundenadministrator-Satz. */}
+      {kurzGrund ? (
+        <p className="vp-note">{TEXTE.recht_fehlt}</p>
+      ) : (
+        <Recht aktion="geraet.einrichten"><div className="vp-einst-seg" role="radiogroup" aria-labelledby="einst-umgang-l">
+          {SPEICHERSCHONUNG_OPTIONS.map((o) => (
+            <button
+              key={o.value}
+              type="button"
+              role="radio"
+              aria-checked={wahl === o.value}
+              title={o.sentence}
+              disabled={!editierbar || busy}
+              onClick={() => wahl !== o.value && onWahl(o.value)}
+            >
+              {o.label}
+            </button>
+          ))}
+        </div></Recht>
+      )}
       {folge}
     </li>
   );

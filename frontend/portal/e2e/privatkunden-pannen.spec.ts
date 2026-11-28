@@ -192,6 +192,29 @@ test('eine gesperrte Zeile nennt den Kundenadministrator nicht noch einmal, wenn
   expect(treffer, 'der Satz mit dem Kundenadministrator steht höchstens einmal auf der Seite').toBe(1);
 });
 
+// Firstmate-Review zu B14 (29.11.2026): „Umgang mit dem Speicher" hat eine ZWEITE, eigene
+// Rechte-Zeile (den Umschalter `<Recht aktion="geraet.einrichten">` unter dem Baustein, nicht in
+// `.vp-einst-lab`) - der erste Fix deckte nur den früh zurückkehrenden Zweig ohne Wahl ab. Mit einer
+// bereits gewählten Speicherschonung (der zweite Zweig in `UmgangZeile`) wiederholte genau diese
+// Zeile den Kundenadministrator-Satz noch ein zweites Mal, sichtbar auch außerhalb der Karte.
+test('"Umgang mit dem Speicher" nennt den Kundenadministrator nicht noch einmal, wenn eine Schonung bereits gewählt ist (B14)', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.route('**/api/v1/**', (r) => r.fulfill({ status: 404, contentType: 'application/json', body: '{}' }));
+  await page.route('**/api/v1/sites/*/assets', (r) => r.fulfill({
+    status: 200, contentType: 'application/json', body: JSON.stringify([{
+      id: 'a-batt', type: 'battery', deviceId: 'dev-box', capacityKwh: 10, maxChargeKw: 5, maxDischargeKw: 5,
+      roundtripEfficiencyPct: null, speicherschonung: 'ausgewogen', pvCapacityKwp: null, moduleCount: null,
+      azimuthDeg: null, tiltDeg: null, commissionedOn: null, registry: null, registryUnitId: null, registryFetchedAt: null,
+    }]),
+  }));
+  await page.goto('/e2e/meine-anlage.html?fall=ahrenberg&rechteFall=a5-voss-sieht-werk-ahrenberg');
+  await page.waitForSelector('#technik-umgang');
+  expect(await page.locator('#technik-umgang').getByText('Dafür fehlt Ihnen das Recht.', { exact: true }).count(),
+    'die Zeile nennt nur den kurzen Grund').toBe(1);
+  const treffer = (await page.locator('.vp-einst').innerText()).split('Ihr Kundenadministrator: Jonas Wendlinger.').length - 1;
+  expect(treffer, 'der Satz mit dem Kundenadministrator steht höchstens einmal auf der Seite').toBe(1);
+});
+
 test('die Knopfreihe über der Gerätetabelle überlagert die Zählzeile nie', async ({ page }) => {
   for (const width of [375, 768, 1180, 1440]) {
     await page.setViewportSize({ width, height: 900 });

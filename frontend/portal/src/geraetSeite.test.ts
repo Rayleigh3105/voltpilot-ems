@@ -530,6 +530,21 @@ describe('geraetSeite · G Steuerungs-Bezüge', () => {
     expect(v.kopf.steuerAbzeichen).toBeNull();
   });
 
+  // Firstmate-Review zu B7 (29.11.2026): ein ZERTIFIZIERTES Gerät, das sich gerade nicht meldet
+  // (Kopf „Gerät: meldet sich nicht"), behauptete den Chip trotzdem weiter - `certified` bleibt auch
+  // über ein schweigendes/veraltetes Gerät hinweg bestehen, ist also nicht dasselbe wie „steuert
+  // JETZT". Der Chip muss hier verschwinden, genau wie die Steuerungs-Karte „... ein Eingriff käme
+  // nicht an" sagt (dieselbe `steuerbarJetzt`-Ableitung, `control.ts`).
+  it('behauptet den Speicher-Chip nicht, wenn die Rückmeldung veraltet ist, selbst bei alter Freigabe (B7)', () => {
+    const veraltet = new Date(NOW - 10 * 60_000).toISOString(); // 10 min > CONTROL_STALE_MS (5 min)
+    const v = geraetSeite(input({
+      geraetId: 'inverter',
+      control: { ...CONTROL, checkedAt: veraltet },
+      now: NOW,
+    }));
+    expect(v.kopf.steuerAbzeichen).toBeNull();
+  });
+
   it('nennt den Not-Aus, sobald er AN ist', () => {
     const v = geraetSeite(input({ geraetId: 'inverter', control: { ...CONTROL, controlEnabled: false } }));
     expect(zeile(v.steuerung, NOT_AUS_LABEL)?.wert).toBe(NOT_AUS_AN);
