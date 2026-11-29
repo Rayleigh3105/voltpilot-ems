@@ -110,15 +110,17 @@ for (const breite of BREITEN) {
   });
 }
 
-test('Aufbau, technische Sicht: der Klick springt direkt auf die Geräteseite, „Technisch …“ öffnet den Kurzblick', async ({ page }) => {
+// S2 (E2 A, Bericht §6.2/§6.8/§10 „keine Zeilenmenüs”): das Zeilenmenü „Technisch …” dieser Einheit ist mit
+// den Zeilenmenüs gefallen - sein technischer Rumpf (Strategien, Rollen & Zuordnung, Komponente löschen,
+// Regel-Brücke) steht seither im „⋯”-Menü der STEUERUNG selbst (Review PR #2064), die jede Einheitenseite
+// schon über „über {Steuerung}” verlinkt (`einheit-ueber-steuerung`) - ein zweiter Weg zu demselben Rumpf
+// auf der Einheitenseite wäre keine neue Erreichbarkeit. Admin und Kundin springen an dieser Zeile deshalb
+// gleich: kein Zeilenmenü, direkt auf die Geräteseite.
+test('Aufbau, technische Sicht: der Klick springt direkt auf die Geräteseite - kein Zeilenmenü', async ({ page }) => {
   await oeffne(page, 1440, 'fall=gore&flaeche=aufbau&admin=1');
   const einheit = page.locator('.vp-auf-t-zeile.is-einheit').nth(1);
   await expect(einheit).toBeVisible();
-  await einheit.locator('.vp-auf-t-mehr').click();
-  await page.getByRole('menuitem', { name: /Technisch/ }).click();
-  await expect(page.getByRole('dialog')).toBeVisible();
-  await page.keyboard.press('Escape');
-  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(einheit.locator('.vp-auf-t-mehr')).toHaveCount(0);
   await einheit.locator('.vp-auf-t-titel').click();
   await expect(page).toHaveURL(new RegExp(`${SEITE(2)}$`));
   await expect(page.getByRole('dialog')).toHaveCount(0);

@@ -1306,14 +1306,17 @@ a.vp-auf-t-titel:hover .vp-auf-t-kuerze,
   /* GE-1: die Geräte hinter einem Gateway rücken auch am Telefon ein — sonst stünden sie wie seine Geschwister da.
      Zählerbaum: dieselbe Formel wie `.is-einheit` unten statt der festen 22px einer einzigen Stufe - sonst läge ein
      Kompressor hinter UV Halle (eine Ebene tiefer, beliebig tief möglich) optisch auf derselben Stufe wie UV Halle
-     selbst, weil `ebeneKlasse` die Klasse ab Ebene 3 deckelt. */
+     selbst, weil `ebeneKlasse` die Klasse ab Ebene 3 deckelt.
+     S2 (Baum statt Box-Container, §6.2): die Box trägt ihre Geräte nicht mehr als Container - ihre direkten
+     Geräte stehen seither bei `--ebene: 1`, nicht mehr 2. Die Formel folgt (`- 1` statt `- 2`), sonst läge ein
+     Gerät hinter einem Gateway (Ebene 2) wieder bündig mit den direkten Geräten der Box (Ebene 1). */
   .vp-auf-t-zeile.is-geraet > .vp-auf-t-name,
   .vp-auf-t-zeile.is-rest > .vp-auf-t-name {
-    padding-left: calc(max(var(--ebene, 2) - 2, 0) * 22px);
+    padding-left: calc(max(var(--ebene, 1) - 1, 0) * 22px);
   }
   /* GE-3: die Wechselrichter unter ihrer Steuerung — hinter einem Gateway eine Stufe tiefer als die Steuerung. */
   .vp-auf-t-zeile.is-einheit > .vp-auf-t-name {
-    padding-left: calc((var(--ebene, 3) - 2) * 22px);
+    padding-left: calc((var(--ebene, 2) - 1) * 22px);
   }
   .vp-auf-t-zeile.is-teil > .vp-auf-t-wert {
     align-self: center;

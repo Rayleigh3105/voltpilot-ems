@@ -140,8 +140,9 @@ const AnlagensteuerungAssistent = lazy(() =>
  *   als kurze Chips; Erklärungen stehen erst im Kurzblick.
  * - **E2 · Tippen springt auf die Geräteseite**; nur ein Gerät ohne eigene Seite
  *   öffnet den Kurzblick (zentriertes `Modal`, am Telefon ein Vollbild-Blatt). Die
- *   technische Sicht springt ebenso und erreicht ihren Kurzblick über „Technisch …“
- *   im Zeilenmenü.
+ *   technische Sicht springt ebenso - keine Zeilenmenüs mehr (Scheibe S2); ihr
+ *   Rumpf (Strategien, Rollen & Zuordnung, Entfernen) bleibt nur für Geräte ohne
+ *   eigene Seite im Kurzblick, sonst steht er im „⋯"-Menü der jeweiligen Geräteseite.
  * - **E3 · Alle Ebenen, immer.** Auch mit einer Anlage und einer Box steht der
  *   Baum gleich da - die Struktur ändert sich nicht, sobald eine zweite Box kommt.
  * - **Hinzufügen beginnt im Gerätekatalog** (Konzept „Aufbau und
