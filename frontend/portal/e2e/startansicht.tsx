@@ -1362,6 +1362,14 @@ window.fetch = async (input, init) => {
     if (m) { m.gesehenVon = 'Jonas Weber'; m.gesehenAm = new Date().toISOString(); }
     return Response.json(m ?? {});
   }
+  // Alles andere Richtung API_BASE (`localhost:8090`, hier nie gestartet) bleibt wie bisher unbeantwortet
+  // (die Aufrufer sind fehlertolerant, `hole()` in `useSteuerungDaten.ts` zeigt dafür nur „unbekannt") -
+  // nur die FORM des Fehlschlags wechselt auf eine Antwort derselben Herkunft: der echte, schon tote
+  // fremde Ursprung löste in WebKit (anders als Chromium/Firefox) einen `pageerror` aus, obwohl der
+  // Aufrufer die Ablehnung längst abfängt - ein Mobil-WebKit-eigenes Melden am Netzwerk vorbei an jedem
+  // JS-`catch`. `503` löst denselben `ApiError`-Pfad aus wie ein echter Serverfehler, ohne den echten
+  // Ursprung je anzufragen.
+  if (url.port === '8090') return new Response(null, { status: 503 });
   return echtesFetch(input, init);
 };
 

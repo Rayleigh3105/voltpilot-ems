@@ -30,12 +30,17 @@ async function oeffnen(page: Page, lage: Lage, breite: 1440 | 390 | 375, extra =
   const fehler: string[] = [];
   page.on('pageerror', (e) => fehler.push(e.message));
   page.on('console', (m) => { if (m.type() === 'error') fehler.push(m.text()); });
+  // Die Listen-Staffel (Bewegungs-Programm P6, `.vp-stagger` am `.vp-cockpit-stack`) läuft beim ERSTEN Bild
+  // jeder Sitzung immer mit - und jeder E2E-Test ist eine neue Sitzung. Pixelgenaue Abstandsmessungen (siehe
+  // unten) träfen sonst zufällig mitten in ihre 260 ms plus Versatz, je nachdem, wann genau sie laufen.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.setViewportSize({ width: breite, height: breite === 1440 ? 900 : 844 });
   await page.clock.setFixedTime(new Date(ZEIT[lage]));
   await page.goto(`/e2e/cockpit-privat.html?lage=${lage}${extra}#/anlage/${ANLAGE[lage]}`);
   await page.locator('.vp-lp').first().waitFor();
   // Die Kacheln laden nach; erst ihr Bild, nie ihr Platzhalter.
   await expect(page.locator('.vp-k-platz[aria-hidden="true"]')).toHaveCount(0);
+  await page.evaluate(() => document.fonts.ready);
   return fehler;
 }
 

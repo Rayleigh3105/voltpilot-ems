@@ -21,7 +21,10 @@ async function oeffne(page: Page) {
 /** Wartet, bis keine Fläche mehr ausblendet (die Dauer misst `useAusblenden` aus `--vp-motion-exit`). */
 const ausgeblendet = (page: Page) => expect(page.locator('.is-closing')).toHaveCount(0);
 
-test('Gruppen-Blatt → Teil-Blatt → schließen: die Seite scrollt wieder', async ({ page }) => {
+test('Gruppen-Blatt → Teil-Blatt → schließen: die Seite scrollt wieder', async ({ page }, info) => {
+  // `page.mouse.wheel` kann Playwright in mobile WebKit nicht - ein Wisch bleibt dort unbelegt, der eigentliche
+  // Befund (Scroll-Sperre nach verschachtelten Blättern) läuft auf den anderen drei Maschinen mit.
+  test.skip(info.project.name === 'mobile-webkit', 'page.mouse.wheel ist in mobile WebKit nicht unterstützt');
   await oeffne(page);
   const vorher = await page.evaluate(() => document.body.style.overflow);
   await page.getByRole('button', { name: /^Grundlagen:/ }).click();
