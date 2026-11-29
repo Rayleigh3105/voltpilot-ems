@@ -40,11 +40,15 @@
   background: color-mix(in srgb, var(--c) 9%, var(--vp-surface));
   border: 1px solid color-mix(in srgb, var(--c) 20%, var(--vp-surface));
 }
-.vp-auf-sym.is-solar { --c: var(--vp-chart-pv-line); }
-.vp-auf-sym.is-battery { --c: var(--vp-battery-end); }
-.vp-auf-sym.is-ev { --c: var(--vp-ev-end); }
-.vp-auf-sym.is-home { --c: var(--vp-home-end); }
-.vp-auf-sym.is-grid { --c: var(--vp-grid); }
+/* S2 (Bericht §6.2 „Bild in der Rollenfarbe"): dieselben vier Rollen-Farben wie der Energiefluss im
+   Cockpit (`adaptive.ts` `ROLE_META`, `--vp-flow-*`) - eine Rolle, eine Farbe, überall im Portal. Laden
+   bekommt bewusst keine eigene Farbe: „Laden IST Verbrauch" (`ROLE_META.charging`), darum dieselbe Hue
+   wie Haus/Verbraucher. */
+.vp-auf-sym.is-solar { --c: var(--vp-flow-pv); }
+.vp-auf-sym.is-battery { --c: var(--vp-flow-batt); }
+.vp-auf-sym.is-ev,
+.vp-auf-sym.is-home { --c: var(--vp-flow-load); }
+.vp-auf-sym.is-grid { --c: var(--vp-flow-grid); }
 .vp-auf-sym.is-navy,
 .vp-auf-sym.is-anlage { --c: var(--vp-action); }
 .vp-auf-sym.is-warn { --c: var(--vp-warn-ink); }
