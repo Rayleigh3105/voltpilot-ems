@@ -766,7 +766,8 @@ describe('aufbauBaum — reine Erzeugeranlage (EZ-20)', () => {
   it('ohne Lesung bleibt es ehrlich: „Wartet auf die ersten Daten", ohne Topologie „Noch keine Rückmeldung"', () => {
     const nie = gore([NETZ, HAUS, MIT_PIN], [QUELLE], lebendig('never'));
     expect(nie.box.geraete.map((g) => [g.id, g.zustandWort])).toEqual([['as-e-as', 'Wartet auf die ersten Daten']]);
-    expect(zentraleSatz(nie.karten).text).toBe('Box verbunden · „Anlagensteuerung" Wartet auf die ersten Daten.');
+    // S2, Review-Nachbesserung: klein mitten im Satz, nicht groß wie am Zeilenanfang.
+    expect(zentraleSatz(nie.karten).text).toBe('Box verbunden · „Anlagensteuerung" wartet auf die ersten Daten.');
     expect(aufbauZahlen(nie.baum, LEERER_FILTER).achtung).toBe(1);
     expect(gore([NETZ, HAUS, MIT_PIN], [QUELLE]).box.geraete[0].zustandWort).toBe('Noch keine Rückmeldung');
   });

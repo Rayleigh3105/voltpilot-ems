@@ -125,6 +125,15 @@ function mitZeit(wort: string, rel: string | null): string {
   return rel ? `${wort} · ${rel}` : wort;
 }
 
+/**
+ * Ein Zustandswort klein am Satzanfang EINER ANDEREN Stelle (S2, Review-Nachbesserung): die
+ * Zeilen-Zustände sind groß geschrieben, weil sie dort eine eigene Zeile beginnen - mitten im
+ * Satz („„Wechselrichter" meldet sich gerade nicht.") braucht es den Kleinbuchstaben.
+ */
+function kleinErst(s: string): string {
+  return s ? s.charAt(0).toLocaleLowerCase('de-DE') + s.slice(1) : s;
+}
+
 /** Der Zustand einer Karte: zusammengesetzt UND in seinen zwei Teilen. */
 function zustandFelder(
   wort: string,
@@ -459,14 +468,16 @@ export function zentraleSatz(karten: GeraeteKarte[], everApplied = true): Zentra
   }
 
   const teile: string[] = [];
-  const boxSatz = box
-    ? box.ton === 'ok'
-      ? 'Box verbunden'
-      : 'Ihre Box meldet sich gerade nicht'
-    : null;
+  const boxOk = box?.ton === 'ok';
+  const boxSatz = box ? (boxOk ? 'Box verbunden' : 'Ihre Box meldet sich gerade nicht') : null;
   if (boxSatz) teile.push(boxSatz);
 
-  if (geraete.length === 0) {
+  // Review-Nachbesserung (S2, erster Fund): eine stille Box ist EINE Störung, keine zwei - die
+  // Geräte dahinter schweigen nur deshalb (`wegenBox` in der Geräte-Schleife oben), das ist eine
+  // FOLGE, keine zweite, zu nennende Tatsache. Nur ohne Box-Störung wird ein stilles Gerät benannt.
+  if (box && !boxOk) {
+    // nichts weiter - der Box-Satz allein trägt die Lage.
+  } else if (geraete.length === 0) {
     teile.push('noch kein Gerät gemeldet');
   } else if (still.length === 0) {
     const gesteuert = geraete.filter((g) => g.nurGesteuert).length;
@@ -490,10 +501,11 @@ export function zentraleSatz(karten: GeraeteKarte[], everApplied = true): Zentra
       );
     }
   } else {
-    // Die Regel von `plantHeadline`: das schweigende Gerät wird BENANNT.
+    // Die Regel von `plantHeadline`: das schweigende Gerät wird BENANNT. Klein weiter, nicht groß -
+    // der Zustand steht hier MITTEN im Satz, nicht als eigene Zeile (Review-Nachbesserung, zweiter Fund).
     teile.push(
       still.length === 1
-        ? `„${still[0].titel}" ${still[0].zustand.split(' · ')[0]}`
+        ? `„${still[0].titel}" ${kleinErst(still[0].zustand.split(' · ')[0])}`
         : `${still.length} Geräte melden sich gerade nicht`,
     );
   }
