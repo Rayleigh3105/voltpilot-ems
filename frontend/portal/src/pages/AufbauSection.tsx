@@ -1186,6 +1186,15 @@ export function AufbauSection({
             setComponents(result);
             reload();
           }}
+          onFundUebernommen={(schluessel, titel) => {
+            setUebernommen((m) => new Map(m).set(schluessel, titel));
+            setSucheZuletzt((z) => ({ titel, n: (z?.n ?? 0) + 1 }));
+          }}
+          onAlleUebernommen={(result, satz) => {
+            setComponents(result);
+            reload();
+            setErfolg(satz);
+          }}
           wartet={(f) => wiederVerbindenFuer(f) != null}
           onWiederVerbinden={(f) => {
             const w = wiederVerbindenFuer(f);

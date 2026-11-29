@@ -875,14 +875,11 @@ describe('AufbauSection · nicht mehr verbunden', () => {
     expect(screen.getByRole('radio', { name: /Fronius WR2/ })).toBeInTheDocument();
   });
 
-  // S2 (E2 A, §6.2/§10 „keine Zeilenmenüs"): „Zuordnung ändern" für ein NICHT verwaistes Gerät MIT eigener
-  // Seite (hier Fronius WR2, Tausch zweier gekreuzter Zuordnungen) hatte keinen anderen Weg als das jetzt
+  // S2 (E2 A, §6.2/§10 „keine Zeilenmenüs"), Review-Nachbesserung zu PR #2064 Punkt 2: „Zuordnung ändern"
+  // und „Woanders anhängen …" für ein Gerät MIT eigener Seite hatten keinen anderen Weg als das jetzt
   // entfallene Zeilenmenü - der Kurzblick selbst öffnet für solche Geräte seit „ein Gerät mit eigener Seite
-  // springt direkt dorthin" ohnehin nicht mehr per Tipp. Bleibt bis S5/S7 ohne eigenen Weg (wie oben).
-
-  // S2 (E2 A, §6.2/§10 „keine Zeilenmenüs"): „Woanders anhängen …" (Zählerbaum-Umhängen für einen
-  // Unterzähler) hatte keinen anderen Weg als das jetzt entfallene Zeilenmenü - es zieht per Bericht
-  // §6.4/§10 (S5) auf die Geräteseite des Zählers („Hängt an"). Ohne eigenen Weg bis dahin.
+  // springt direkt dorthin" ohnehin nicht mehr per Tipp. Jetzt im „⋯"-Menü der Geräteseite selbst
+  // (`GeraetSeiteSection.test.tsx`), vorgezogen aus S5/S7 statt wie hier bis dahin ohne eigenen Weg.
 
   it('löscht eine Komponente erst nach den genannten Folgen', async () => {
     stubPilsting();

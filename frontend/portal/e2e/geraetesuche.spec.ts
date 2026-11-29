@@ -88,6 +88,9 @@ const SUCH_ID = '5a6b7c8d-9e0f-4a1b-8c2d-3e4f5a6b7c8d';
 /** Was die Bühne zuletzt an `createComponent` bzw. `updateComponent` geschickt hat. */
 const gesendet = (page: Page, route: 'createComponent' | 'updateComponent' | 'testComponentConnection') =>
   page.evaluate((r) => (window as unknown as { __gesendet: Record<string, Record<string, unknown>> }).__gesendet[r], route);
+/** Jeder einzelne `createComponent`-Aufruf (Review #2064, Punkt 1: beweist N echte Aufrufe statt nur des letzten). */
+const alleCreateComponentAufrufe = (page: Page) =>
+  page.evaluate(() => (window as unknown as { __gesendet: { createComponentAlle: Record<string, unknown>[] } }).__gesendet.createComponentAlle);
 
 for (const breite of BREITEN) {
   test.describe(`Gerätesuche · ${breite} px`, () => {
@@ -259,6 +262,40 @@ for (const breite of BREITEN) {
       await pruefeUndFotografiere(page, info, breite, 'v2-gruppen', true);
       await modal(page).getByRole('button', { name: 'Ladesäule CP-HOF-1 zulassen' }).click();
       await expect(modal(page).getByText(/Zugelassen\. Die Ladesäule darf sich/)).toBeVisible();
+      expect(fehler).toEqual([]);
+    });
+
+    /**
+     * Review-Nachbesserung zu PR #2064 (S2, Punkt 1): „Alle N übernehmen" lief über den Anlege-Fluss-Zustand des
+     * Elternteils und überschrieb sich je Fund selbst - am Ende stand nur das letzte Gerät im Baum. Jetzt läuft
+     * jeder Fund einzeln über `api.createComponent`: der Beweis läuft auf dem ECHTEN Aufbau (nicht dem Dialog
+     * allein) - zwei gesendete Anlege-Aufrufe UND zwei neue Zeilen im Baum, nicht nur die letzte.
+     */
+    test('„Alle 2 übernehmen" legt beide Geräte an, nicht nur das letzte (Review #2064)', async ({ page }, info) => {
+      const fehler = konsole(page);
+      await oeffne(page, breite, 'fall=sammel');
+      const tabelle = page.getByRole('table', { name: 'Aufbau: Anlagen, Boxen und Geräte' });
+      await expect(tabelle.locator('[data-aufbau-geraet]')).toHaveCount(1);
+
+      const knopf = modal(page).getByRole('button', { name: 'Alle 2 übernehmen' });
+      await expect(knopf).toBeVisible();
+      await knopf.click();
+
+      await expect(page.getByText('2 Geräte übernommen.')).toBeVisible();
+      const aufrufe = await alleCreateComponentAufrufe(page);
+      expect(aufrufe).toHaveLength(2);
+      // Zwei verschiedene Funde, keine Wiederholung desselben Bezugs (sonst hätte nur der letzte gezählt).
+      expect(new Set(aufrufe.map((a) => (a.geraetesuche as { fund: string } | undefined)?.fund))).toEqual(
+        new Set(['goe:204117', 'goe:204118']),
+      );
+      await pruefeUndFotografiere(page, info, breite, 's2-alle-uebernehmen-fertig');
+
+      await page.keyboard.press('Escape');
+      await expect(modal(page)).toHaveCount(0);
+      await expect(tabelle.locator('[data-aufbau-geraet]')).toHaveCount(3);
+      await expect(tabelle.getByText('go-e Wallbox 1')).toBeVisible();
+      await expect(tabelle.getByText('go-e Wallbox 2')).toBeVisible();
+      await pruefeUndFotografiere(page, info, breite, 's2-alle-uebernehmen-baum', true);
       expect(fehler).toEqual([]);
     });
 

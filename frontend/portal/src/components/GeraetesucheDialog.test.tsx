@@ -42,6 +42,8 @@ function rendere(over: Partial<Parameters<typeof GeraetesucheDialog>[0]> = {}) {
     onVonHand: vi.fn(),
     onVonHandAdresse: vi.fn(),
     onAdresseGespeichert: vi.fn(),
+    onFundUebernommen: vi.fn(),
+    onAlleUebernommen: vi.fn(),
     ...over,
   };
   const r = render(<GeraetesucheDialog {...props} />);
@@ -198,18 +200,63 @@ describe('GeraetesucheDialog · Ergebnis (m3/d3)', () => {
   });
 
   /**
-   * S2 (Bericht §6.3 „testet die Suche jeden Fund, gibt es 'Alle drei übernehmen'"): zwei sicher erkannte
-   * go-e-Wallboxen ohne weitere Wahl (eine Vorlage je Fund) - ein Tipp übernimmt beide, einzeln wie sonst.
+   * S2 (Bericht §6.3 „testet die Suche jeden Fund, gibt es 'Alle drei übernehmen'"), Review-Nachbesserung zu
+   * PR #2064 Punkt 1: der alte Weg rief `onUebernehmen` N-mal auf - das setzte im Elternteil (AufbauSection)
+   * denselben Anlege-Fluss-Zustand N-mal, jeder Aufruf überschrieb den vorigen, am Ende stand nur das letzte
+   * Gerät. Jetzt läuft jeder Fund NACHEINANDER über `api.createComponent` (derselbe Weg wie ein Klick auf
+   * „Speichern" im Anlege-Fluss) - der Test beweist zwei echte, unterschiedliche Aufrufe statt eines doppelt
+   * gezählten Mocks.
    */
-  it('bündelt sicher erkannte Funde ohne weitere Wahl zu „Alle N übernehmen"', async () => {
+  it('bündelt sicher erkannte Funde ohne weitere Wahl zu „Alle N übernehmen" - zwei echte Anlege-Aufrufe', async () => {
     starten(F.sammel);
+    const ergebnis1 = { componentAuthority: 'portal' as const, components: [...gsKomponenten.components, { ...gsWallboxZeile, id: 'neu-1' }] };
+    const ergebnis2 = { componentAuthority: 'portal' as const, components: [...ergebnis1.components, { ...gsWallboxZeile, id: 'neu-2' }] };
+    const create = vi.spyOn(api, 'createComponent').mockResolvedValueOnce(ergebnis1).mockResolvedValueOnce(ergebnis2);
     const { props } = rendere();
     // Die beiden anderen Funde der Gruppe (gsDeye: mehrere Modelle, gsShelly: ein Ausgang) bündeln nicht mit.
     const knopf = await screen.findByRole('button', { name: 'Alle 2 übernehmen' });
     fireEvent.click(knopf);
-    expect(props.onUebernehmen).toHaveBeenCalledTimes(2);
-    expect(props.onUebernehmen).toHaveBeenCalledWith(expect.objectContaining({ schluessel: 'goe:204117' }));
-    expect(props.onUebernehmen).toHaveBeenCalledWith(expect.objectContaining({ schluessel: 'goe:204118' }));
+
+    await waitFor(() => expect(create).toHaveBeenCalledTimes(2));
+    // Zwei unterschiedliche Aufrufe (verschiedener Bezug UND verschiedene Anschlusswerte) - kein doppelt gezählter Mock.
+    expect(create).toHaveBeenNthCalledWith(
+      1,
+      expect.anything(),
+      expect.objectContaining({
+        geraetesuche: { suchId: GS_SUCH_ID, fund: 'goe:204117' },
+        connection: expect.objectContaining({ ip: '192.168.178.52' }),
+      }),
+    );
+    expect(create).toHaveBeenNthCalledWith(
+      2,
+      expect.anything(),
+      expect.objectContaining({
+        geraetesuche: { suchId: GS_SUCH_ID, fund: 'goe:204118' },
+        connection: expect.objectContaining({ ip: '192.168.178.53' }),
+      }),
+    );
+    expect(props.onUebernehmen).not.toHaveBeenCalled();
+    expect(props.onFundUebernommen).toHaveBeenCalledTimes(2);
+    expect(props.onFundUebernommen).toHaveBeenNthCalledWith(1, 'goe:204117', 'go-e Wallbox');
+    expect(props.onFundUebernommen).toHaveBeenNthCalledWith(2, 'goe:204118', 'go-e Wallbox');
+    expect(props.onAlleUebernommen).toHaveBeenCalledTimes(1);
+    expect(props.onAlleUebernommen).toHaveBeenCalledWith(ergebnis2, '2 Geräte übernommen.');
+  });
+
+  it('„Alle N übernehmen" verwirft einen fehlgeschlagenen Fund nicht still - der nächste läuft trotzdem', async () => {
+    starten(F.sammel);
+    const ergebnis = { componentAuthority: 'portal' as const, components: [...gsKomponenten.components, { ...gsWallboxZeile, id: 'neu-2' }] };
+    const create = vi.spyOn(api, 'createComponent')
+      .mockRejectedValueOnce(fehler(409, { message: 'Diese Adresse ist schon vergeben.' }))
+      .mockResolvedValueOnce(ergebnis);
+    const { props } = rendere();
+    fireEvent.click(await screen.findByRole('button', { name: 'Alle 2 übernehmen' }));
+
+    await waitFor(() => expect(create).toHaveBeenCalledTimes(2));
+    expect(await screen.findByRole('alert')).toHaveTextContent('go-e Wallbox: Diese Adresse ist schon vergeben.');
+    expect(props.onFundUebernommen).toHaveBeenCalledTimes(1);
+    expect(props.onFundUebernommen).toHaveBeenCalledWith('goe:204118', 'go-e Wallbox');
+    expect(props.onAlleUebernommen).toHaveBeenCalledWith(ergebnis, '1 von 2 Geräten übernommen.');
   });
 
   it('bündelt nicht, solange nur ein Fund sicher und ohne weitere Wahl ist', async () => {

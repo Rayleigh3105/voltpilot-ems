@@ -142,9 +142,25 @@ const frischEntities = [
 ] as unknown as SiteEntity[];
 let batterieAbgemeldet = false;
 
+/**
+ * S2 (Bericht §6.3, Review-Nachbesserung „Alle N übernehmen"): jeder erfolgreiche `createComponent` wird hier
+ * als EIGENE, im Portal angelegte Komponente geführt - genau wie beim Live-Fall „Zuhause" (02.11.2026, Heizstab):
+ * `deviceId: null`, die Box hat sie noch nicht gemeldet, darum bekommt jede ihre eigene Zeile (`komp-<id>`,
+ * `komponenteGeraetId`) statt am gemeldeten Wechselrichter mitgezählt zu werden. Die Spec zählt daran, ob
+ * wirklich N Geräte entstanden sind statt nur des letzten (Review #2064, Punkt 1).
+ */
+const erstellteKomponenten: { id: string; label: string }[] = [];
+const wallboxEntity = (id: string, label: string) => ({
+  id, entityType: 'wallbox', typeLabel: 'go-e Wallbox', role: 'consumer', label, deviceId: null,
+  sourceKind: 'builtin', control: true, guards: null, syncStatus: 'pending', observed: null, edgeSourceId: null,
+  capabilities: { measure: [{ channel: 'power_kw', unit: 'kW' }] },
+}) as unknown as SiteEntity;
+const wallboxTopologieKnoten = (id: string, label: string) =>
+  ({ id, entityType: 'wallbox', typeLabel: 'go-e Wallbox', label, category: 'consumer', health: 'never', capabilities: [] });
+
 const ok = <T,>(wert: T) => () => Promise.resolve(structuredClone(wert));
 /** Merkt sich den Rumpf (für die Spec: reist der Bezug auf die Suche mit?) und antwortet wie `ok`. */
-const gesendet: Record<string, unknown> = {};
+const gesendet: Record<string, unknown> = { createComponentAlle: [] as unknown[] };
 (window as unknown as { __gesendet: Record<string, unknown> }).__gesendet = gesendet;
 const merke = <T,>(name: string, wert: T) => (...args: unknown[]) => {
   gesendet[name] = structuredClone(args[args.length - 1]);
@@ -194,9 +210,10 @@ const belegt: Record<string, (...args: never[]) => Promise<unknown>> = {
         localSetup: [], staleOnDevice: [],
       }));
     }
+    const neue = erstellteKomponenten.map((k) => wallboxEntity(k.id, k.label));
     return Promise.resolve(structuredClone(heizstabFall
       ? { registry: null, entities: zuhause.entities, localSetup: zuhause.localSetup, staleOnDevice: [] }
-      : { registry: null, entities: ohneGeraete ? [] : [wechselrichter], localSetup: [], staleOnDevice: [] }));
+      : { registry: null, entities: ohneGeraete ? [] : [wechselrichter, ...neue], localSetup: [], staleOnDevice: [] }));
   },
   topology: () => Promise.resolve(structuredClone(frisch
     ? {
@@ -208,7 +225,10 @@ const belegt: Record<string, (...args: never[]) => Promise<unknown>> = {
       })),
       topology: { schema_version: '1.0', nodes: [] },
     } as unknown as SiteTopology
-    : topology)),
+    : {
+      ...topology,
+      entities: [...topology.entities, ...erstellteKomponenten.map((k) => wallboxTopologieKnoten(k.id, k.label))],
+    })),
   datenquellen: ok({ datenquellen: [] }),
   uemsGeraete: ok({ geraete: [] }),
   siteSources: ok([]),
@@ -263,7 +283,14 @@ const belegt: Record<string, (...args: never[]) => Promise<unknown>> = {
   }) as never,
   nachStromausfallAus: ok({ results: [{ ok: true, ausgaenge: [0, 1, 2].map((k) => ({ kanal: k, nach_stromausfall: 'off' })) }] }),
   matchComponent: ok(undefined),
-  createComponent: merke('createComponent', { componentAuthority: 'portal', components: [gsWallboxZeile] }),
+  createComponent: ((_site: string, body: Record<string, unknown>) => {
+    gesendet.createComponent = structuredClone(body);
+    (gesendet.createComponentAlle as unknown[]).push(structuredClone(body));
+    const id = `e-goe-${erstellteKomponenten.length + 1}`;
+    const label = `go-e Wallbox ${erstellteKomponenten.length + 1}`;
+    erstellteKomponenten.push({ id, label });
+    return Promise.resolve({ componentAuthority: 'portal', components: [gsWallboxZeile] });
+  }) as never,
   updateComponent: merke('updateComponent', { componentAuthority: 'portal', components: [gsWallboxZeile] }),
   admitChargePoint: ok({}),
   commandHistory: ok({
