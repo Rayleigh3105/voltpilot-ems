@@ -1137,6 +1137,14 @@ export function AufbauSection({
             oeffneSuche(b);
           } : null;
         })()}
+        onBoxHinzufuegen={() => {
+          setKatalogOffen(false);
+          setBoxAnmelden(true);
+        }}
+        onAnlageHinzufuegen={() => {
+          setKatalogOffen(false);
+          setAnlageAnlegen(true);
+        }}
       />
 
       {suche && (
