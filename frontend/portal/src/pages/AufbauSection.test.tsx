@@ -1259,6 +1259,24 @@ describe('AufbauSection · Hinzufügen (K6)', () => {
     expect(await screen.findByRole('dialog', { name: 'VoltPilot-Box hinzufügen' })).toBeInTheDocument();
   });
 
+  /**
+   * Review-Nachbesserung (zweite Runde): eine leere, geladene Liste (keine Box, keine Geräte) ist ein
+   * ehrliches Ergebnis - der Satz darf nicht verschwinden, nur weil `karten` leer statt `null` ist.
+   */
+  it('zeigt auch ganz ohne Box den warnenden Satz, nicht nur eine leere Fläche', async () => {
+    stub();
+    vi.mocked(api.siteEntities).mockResolvedValue({ registry: null, entities: [], localSetup: [], staleOnDevice: [] });
+    vi.mocked(api.siteSources).mockResolvedValue([]);
+    rendere({ devices: [] });
+    const satz = await waitFor(() => {
+      const el = document.querySelector('.vp-auf-satz');
+      if (!el) throw new Error('kein Satz');
+      return el as HTMLElement;
+    });
+    expect(satz.className).toContain('is-warn');
+    expect(satz.textContent).toContain('Noch kein Gerät verbunden');
+  });
+
   it('sagt an einer leeren Box, dass dort noch kein Gerät hängt', async () => {
     stub();
     vi.mocked(api.siteEntities).mockResolvedValue({ registry: null, entities: [], localSetup: [], staleOnDevice: [] });
@@ -1823,20 +1841,44 @@ describe('AufbauSection · „Noch n Schritte" (E7, S1)', () => {
    * Review-Nachbesserung: eine Box, die nicht antwortet, ist nicht „erledigt" - der Schritt „Box
    * verbunden" bleibt offen, UND der Kopf warnt (orange) über dieselbe Ableitung (D5).
    */
-  it('zählt „Box verbunden" nicht als erledigt, solange die Box nicht antwortet - der Kopf warnt', async () => {
+  /**
+   * Review-Nachbesserung (29.11.2026, zweite Runde): eine Box, die seit Minuten nicht antwortet, ist
+   * eine Störung, kein Einrichtungsschritt - die Liste tritt zurück, der eine Satz benennt sie.
+   */
+  it('zeigt bei einer Box, die nicht antwortet, nur den benennenden Satz - keine Schritte-Liste', async () => {
     stub();
     vi.mocked(api.siteEntities).mockResolvedValue({ ...entities, localSetup: [] });
     portalVerwaltet({ appliedAt: null });
     rendere({ devices: [{ ...boxDevice, lastSeenAt: new Date(Date.now() - 47 * 60_000).toISOString() }] });
 
-    const karte = await waitFor(() => {
-      const el = document.querySelector('.vp-auf-schritte');
-      if (!el) throw new Error('keine Schritte-Karte');
+    const satz = await waitFor(() => {
+      const el = document.querySelector('.vp-auf-satz');
+      if (!el) throw new Error('kein Satz');
       return el as HTMLElement;
     });
-    expect(within(karte).getByText('Box verbunden').closest('li')).toHaveClass('is-current');
-    const titel = document.querySelector('.vp-auf-schritte-titel') as HTMLElement;
-    expect(titel.className).toContain('is-warn');
+    expect(satz.className).toContain('is-warn');
+    expect(satz.textContent).toContain('Ihre Box meldet sich gerade nicht');
+    expect(document.querySelector('.vp-auf-schritte')).toBeNull();
+  });
+
+  /**
+   * Review-Nachbesserung (zweite Runde, Punkt 2): ein Gerät kann nicht aktueller sein als die Box,
+   * die es liest - eine seit Minuten stille Box darf keine grüne „Liefert Daten"-Zeile dahinter
+   * stehen lassen.
+   */
+  it('zeigt ein Gerät hinter einer stillen Box nicht mehr als „Liefert Daten"', async () => {
+    stub();
+    portalVerwaltet({ appliedAt: '2026-01-01T00:00:00Z' });
+    rendere({ devices: [{ ...boxDevice, lastSeenAt: new Date(Date.now() - 47 * 60_000).toISOString() }] });
+
+    await waitFor(() => expect(document.querySelector('.vp-auf-satz')).not.toBeNull());
+    const zeile = await waitFor(() => {
+      const el = document.querySelector('[data-aufbau-geraet="inv"]');
+      if (!el) throw new Error('keine Gerätezeile');
+      return el as HTMLElement;
+    });
+    expect(zeile).not.toHaveTextContent('Liefert Daten');
+    expect(zeile).toHaveTextContent('Meldet sich gerade nicht');
   });
 
   it('zeigt die Liste auf einer frischen Anlage, „Wechselrichter verbinden" als nächstes, „Suchen" startet die Suche', async () => {

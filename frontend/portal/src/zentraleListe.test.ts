@@ -391,6 +391,29 @@ describe('zentraleListe · Ehrlichkeit', () => {
   });
 });
 
+/**
+ * Review-Nachbesserung (29.11.2026, zweite Runde, S1/D5): ein Gerät kann nicht aktueller sein als
+ * die Box, die es liest - „Liefert Daten" grün hinter einer seit Minuten stillen Box wäre unmöglich.
+ */
+describe('zentraleListe · ein Gerät kann nicht aktueller sein als seine Box (D5)', () => {
+  const boxStill: Device = { ...BOX, lastSeenAt: new Date(NOW - 47 * 60_000).toISOString() };
+
+  it('trägt die Geräte-Zeile „Meldet sich gerade nicht", sobald die Box seit Minuten nicht antwortet', () => {
+    const k = zentraleListe(input({ devices: [boxStill] }));
+    const deye = karte(k, 'inverter')!;
+    expect(deye.ton).toBe('warn');
+    expect(deye.zustand).toMatch(/^Meldet sich gerade nicht · vor/);
+    const box = k.find((x) => x.art === 'box')!;
+    expect(box.ton).toBe('warn');
+  });
+
+  it('bleibt unverändert „Liefert Daten", solange die Box selbst antwortet', () => {
+    const k = zentraleListe(input());
+    const deye = karte(k, 'inverter')!;
+    expect(deye.ton).toBe('ok');
+  });
+});
+
 describe('zentraleSatz · EIN Satz über die Gesundheit', () => {
   it('ist grün, wenn Box und alle Geräte liefern', () => {
     const ohneAusnahmen = zentraleListe(

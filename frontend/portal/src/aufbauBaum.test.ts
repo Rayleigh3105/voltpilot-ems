@@ -11,6 +11,7 @@ import type {
 } from './api';
 import {
   OHNE_STANDORT,
+  anlagenKopf,
   anlagenWerte,
   aufbauBaum,
   aufbauWurzel,
@@ -1010,6 +1011,43 @@ describe('aufbauBaum — ein Eintrag je Kasten (GE-1)', () => {
       expect(nachher.anlagen[1].boxen[0].geraete.map((g) => [g.id, g.anbindungen[0]?.kennzeichen])).toEqual([['n', 'DQ-9']]);
       expect(nachher.anlagen[0].boxen[0].wege).toEqual([]);
     });
+  });
+});
+
+/**
+ * Review-Nachbesserung (29.11.2026, zweite Runde, S1/D5): der Anlagenkopf darf eine gesunde
+ * Geräte-Zeile nicht als „keine aktuellen Werte" (orange, `wertStand === 'veraltet'`) widerlegen -
+ * nur wenn das Gerät SELBST nicht gesund ist, ist die fehlende Lesung eine Störung.
+ */
+describe('anlagenKopf · widerspricht nie einer gesunden Zeile (D5)', () => {
+  const speicherKomponente = (health: 'ok' | 'stale', reading: { value: number; unit: string } | null): PlantComponent =>
+    ({
+      id: 'e-batt', entityId: 'e-batt', aspect: 'main', label: 'Speicher', alias: null, derivedLabel: 'Speicher',
+      renameable: true, role: 'storage', health, orphaned: false, reading, deviceIds: ['dev:gw'], provenance: null,
+    }) as unknown as PlantComponent;
+
+  const karteMit = (ton: 'ok' | 'warn', komponente: PlantComponent): GeraeteKarte[] => [
+    {
+      id: 'dev:gw', art: 'geraet', titel: 'Wechselrichter', untertitel: '', zustand: 'Liefert Daten', ton,
+      href: null, komponenten: [komponente], zusatz: null, gelesenAm: null,
+    } as GeraeteKarte,
+  ];
+
+  it('bleibt „unbekannt" (kein Warnton), solange die gesunde Zeile nur noch keine Lesung hat', () => {
+    const kopf = anlagenKopf(karteMit('ok', speicherKomponente('ok', null)), null, Date.now(), true);
+    expect(kopf.stand).toBe('unbekannt');
+    expect(kopf.werte).toEqual([]);
+  });
+
+  it('wird „veraltet" (orange), sobald das Gerät SELBST nicht mehr gesund ist', () => {
+    const kopf = anlagenKopf(karteMit('warn', speicherKomponente('stale', null)), null, Date.now(), true);
+    expect(kopf.stand).toBe('veraltet');
+  });
+
+  it('zeigt „aktuell", sobald eine echte Lesung da ist', () => {
+    const kopf = anlagenKopf(karteMit('ok', speicherKomponente('ok', { value: 76, unit: '%' })), null, Date.now(), true);
+    expect(kopf.stand).toBe('aktuell');
+    expect(kopf.werte).toHaveLength(1);
   });
 });
 

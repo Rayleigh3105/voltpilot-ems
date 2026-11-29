@@ -975,15 +975,15 @@ export function AufbauSection({
           </button>
         </p>
       )}
-      {/* S1/D5: EIN Satz, aus einer Quelle (`zentraleSatz`) - ersetzt die früheren drei Hinweise zur
-          selben Lage (Befund B1). Solange die Schritte-Liste steht, IST ihr Titel dieser eine Satz
-          (nie beide zugleich - „Box verbunden." stünde sonst oben UND nochmal als erster Schritt);
-          die Punkt-Farbe liest dieselbe Ableitung (D5): orange bei einer echten Störung, sonst die
-          Handlungsfarbe - nie das stille Grau der Geräte-Gesundheit für eine gesunde Box mitten in
-          der Einrichtung. */}
-      {schritte && !schritte.fertig ? (
+      {/* S1/D5 (Review-Nachbesserung): EIN Satz, aus einer Quelle (`zentraleSatz`) - ersetzt die
+          früheren drei Hinweise zur selben Lage (Befund B1). Solange die Schritte-Liste steht, IST
+          ihr Titel dieser eine Satz (nie beide zugleich). Eine echte Störung (D5-Ton „warn" - eine
+          Box, die nicht antwortet, oder ein Gerät, das schon geliefert hatte und jetzt schweigt)
+          ist kein Einrichtungsschritt: dann steht NUR der benennende Satz, die Liste tritt zurück -
+          ein offener Schritt ist kein Grund zur Sorge, eine Störung schon. */}
+      {schritte && !schritte.fertig && satz?.ton !== 'warn' ? (
         <div className="vp-auf-schritte" aria-label={schritte.titel}>
-          <p className={`vp-auf-schritte-titel is-${satz?.ton === 'warn' ? 'warn' : 'gang'}`}>
+          <p className="vp-auf-schritte-titel is-gang">
             <span className="vp-auf-schritte-punkt" aria-hidden="true" />
             {schritte.titel}
           </p>
@@ -1029,9 +1029,11 @@ export function AufbauSection({
           </ul>
         </div>
       ) : (
-        satz &&
-        karten &&
-        karten.length > 0 && (
+        // Kein `karten.length`-Wächter: eine leere Liste (keine Box, keine Geräte) ist ein geladenes,
+        // ehrliches Ergebnis - `zentraleSatz` trägt dafür schon „Noch kein Gerät verbunden" (warn).
+        // `satz` selbst bleibt `null`, solange `karten` noch lädt (Review-Nachbesserung, zweite Runde:
+        // sonst blieb die Seite ohne Box ganz ohne Satz stehen).
+        satz && (
           <p className={`vp-auf-satz is-${satz.ton}`}>
             <span className={`vp-health-dot vp-health-${satz.ton}`} />
             <span>{satz.text}</span>

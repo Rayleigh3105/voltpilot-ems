@@ -235,10 +235,16 @@ export function zentraleListe(input: ZentraleListeInput): GeraeteKarte[] {
 
   // --- Die EINE VoltPilot-Box ------------------------------------------------
   const boxen = input.devices ?? [];
+  // S1/D5 (Review-Nachbesserung): EIN Gerät kann nicht aktueller sein als die Box, die es liest - ohne
+  // ihre Verbindung ist kein Wert dahinter neu. Der Geräte-Schleife unten gereicht, nie zweimal berechnet.
+  let boxGesundheit: ComponentHealth | null = null;
+  let boxAlter: string | null = null;
   if (boxen.length > 0) {
     const box = boxen.find((d) => d.externalRef === boxRef);
     if (box) {
       const health = boxHealth([box], input.devicesFetchedAt, now);
+      boxGesundheit = health;
+      boxAlter = box.lastSeenAt;
       const n = model.devices.length;
       karten.push({
       id: `box:${box.externalRef}`,
@@ -258,6 +264,7 @@ export function zentraleListe(input: ZentraleListeInput): GeraeteKarte[] {
       });
     }
   }
+  const boxOffline = boxGesundheit != null && boxGesundheit !== 'ok';
 
   // --- Die Geräte AN der Box -------------------------------------------------
   const komponenteVon = (id: string): PlantComponent | undefined =>
@@ -294,15 +301,23 @@ export function zentraleListe(input: ZentraleListeInput): GeraeteKarte[] {
     // selbst, kein Gerät, das „sich nicht meldet" - EIN `ton: 'ok'` hier trägt Satz, Schritte-Liste,
     // Zeile UND den Aufmerksamkeits-Zähler gleichermaßen (keine vier verschiedenen Stellen).
     const istSetupPlatzhalter = !input.everApplied && !customerName && d.id.startsWith('dev:') && titel === 'Wechselrichter';
+    // S1/D5 (Review-Nachbesserung): eine Box, die seit n Minuten nicht antwortet, kann kein Gerät
+    // dahinter aktuell beliefert haben - „Liefert Daten" grün wäre unmöglich. Dieselbe Quelle (die
+    // Box-Gesundheit oben) trägt deshalb auch die Geräte-Zeile, nicht ihr eigener, älterer Schnappschuss.
+    const wegenBox = boxOffline && !grund && !d.nurGesteuert && !istSetupPlatzhalter;
     karten.push({
       id: d.id,
       art: 'geraet',
       titel,
       technischerName: customerName ? d.label : null,
       untertitel: geraeteArtWort(art, rolleVon(d.id), komponenten),
-      ...(grund ? zustandFelder(BOX_LIEST_NICHT, null) : zustandFelder(d.state, alter(leseZeit(d.id), now))),
+      ...(grund
+        ? zustandFelder(BOX_LIEST_NICHT, null)
+        : wegenBox
+          ? zustandFelder('Meldet sich gerade nicht', alter(boxAlter, now))
+          : zustandFelder(d.state, alter(leseZeit(d.id), now))),
       gelesenAm: leseZeit(d.id),
-      ton: grund ? 'warn' : d.nurGesteuert || istSetupPlatzhalter ? 'ok' : HEALTH_TON[d.health],
+      ton: grund ? 'warn' : d.nurGesteuert || istSetupPlatzhalter ? 'ok' : wegenBox ? 'warn' : HEALTH_TON[d.health],
       nurGesteuert: grund ? false : d.nurGesteuert,
       href: eigeneKomponenteId
         ? komponenteHash(siteId, eigeneKomponenteId)
