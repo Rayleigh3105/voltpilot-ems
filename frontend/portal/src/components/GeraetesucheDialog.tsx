@@ -391,6 +391,15 @@ export function GeraetesucheDialog({
     }
   };
 
+  /**
+   * S2 (Bericht §6.3 „testet die Suche jeden Fund, gibt es 'Alle drei übernehmen'"): nur Funde, die OHNE
+   * weitere Wahl entstehen (`weg.art === 'direkt'`) UND sicher erkannt sind (nicht „wahrscheinlich" - die
+   * Rückfrage je Fund entfiele sonst still). Jeder läuft wie einzeln über `uebernehmen`, nur gesammelt.
+   */
+  const uebernehmenAlle = (funde: readonly GeraetesucheFund[]) => {
+    for (const f of funde) uebernehmen(f);
+  };
+
   /** DP-7 A: die neue Adresse an DERSELBEN Komponente - erst der Test (liest nur), dann eine neue Fassung. */
   const adresseUebernehmen = async (f: GeraetesucheFund, komponente: { id: string; name: string }) => {
     const zeile = komponenten.find((c) => c.id === komponente.id);
@@ -613,11 +622,13 @@ export function GeraetesucheDialog({
         uebernommenSet={uebernommenSet}
         zuletzt={zuletzt}
         vorlagenDa={templates !== null}
+        templates={templates}
         bestaetigen={bestaetigen}
         adressen={adressen}
         klopfen={klopfen}
         aktionFehler={aktionFehler}
         onUebernehmen={(f) => (f.erkennung === 'wahrscheinlich' && bestaetigen !== f.schluessel ? setBestaetigen(f.schluessel) : uebernehmen(f))}
+        onAlleUebernehmen={uebernehmenAlle}
         onBestaetigenAbbrechen={() => setBestaetigen(null)}
         onAdresse={(f, k) => void adresseUebernehmen(f, k)}
         onSelbst={(f) => onSelbst(f, suche?.suchId ?? null)}
@@ -813,11 +824,13 @@ function Ergebnis({
   uebernommenSet,
   zuletzt,
   vorlagenDa,
+  templates,
   bestaetigen,
   adressen,
   klopfen,
   aktionFehler,
   onUebernehmen,
+  onAlleUebernehmen,
   onBestaetigenAbbrechen,
   onAdresse,
   onSelbst,
@@ -837,11 +850,13 @@ function Ergebnis({
   uebernommenSet: ReadonlySet<string>;
   zuletzt: { titel: string; n: number } | null;
   vorlagenDa: boolean;
+  templates: readonly ComponentTemplate[] | null;
   bestaetigen: string | null;
   adressen: Record<string, AdressLauf>;
   klopfen: Record<string, AdressLauf>;
   aktionFehler: string | null;
   onUebernehmen: (f: GeraetesucheFund) => void;
+  onAlleUebernehmen: (funde: readonly GeraetesucheFund[]) => void;
   onBestaetigenAbbrechen: () => void;
   onAdresse: (f: GeraetesucheFund, k: { id: string; name: string }) => void;
   onSelbst: (f: GeraetesucheFund) => void;
@@ -861,12 +876,32 @@ function Ergebnis({
   const eingerichtet = new Set((suche.gruppen.find((g) => g.gruppe === 'schon_eingerichtet')?.funde ?? []).map((f) => f.schluessel));
   const uebernommenListe = [...uebernommen.entries()].filter(([k]) => !eingerichtet.has(k.split('#')[0]));
   const klopft = suche.ladesaeulenKlopfenAn ?? [];
+  // S2 (Bericht §6.3): nur sicher erkannte Funde ohne weitere Wahl (kein Modell/Ausgang zu wählen) gehen
+  // bündelt - eine Rückfrage je unsicherem Fund entfiele sonst still.
+  const bulkfaehig = (f: GeraetesucheFund) =>
+    f.erkennung === 'sicher' && templates != null && uebernahmeWeg(f, templates).art === 'direkt';
 
   const liste = (g: GeraetesucheGruppeWort) => {
     const funde = sichtbar(g);
     if (funde.length === 0) return null;
+    const bulk = g === 'bereit' ? funde.filter(bulkfaehig) : [];
     return (
-      <Gruppe key={g} titel={GRUPPEN_TITEL[g]} id={`gs-gruppe-${g}`} rechts={funde.length > 1 ? String(funde.length) : null}>
+      <Gruppe
+        key={g}
+        titel={GRUPPEN_TITEL[g]}
+        id={`gs-gruppe-${g}`}
+        rechts={
+          bulk.length > 1 ? (
+            <Recht aktion="geraet.einrichten">
+              <button type="button" className="vp-gs-link" onClick={() => onAlleUebernehmen(bulk)}>
+                Alle {bulk.length} übernehmen
+              </button>
+            </Recht>
+          ) : funde.length > 1 ? (
+            String(funde.length)
+          ) : null
+        }
+      >
         {!telefon && <Spalten />}
         <ul className="vp-gs-liste">
           {funde.map((f) => (

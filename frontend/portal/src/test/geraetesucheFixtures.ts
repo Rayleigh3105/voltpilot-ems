@@ -199,6 +199,14 @@ export const gsGoe = fund({
  */
 export const gsGoeNurOcpp = fund({ ...gsGoe, anbindung: 'kein_leseweg' });
 
+/** Eine zweite go-e an einer anderen Adresse - für die Sammel-Übernahme (S2, Bericht §6.3). */
+export const gsGoe2 = fund({
+  ...gsGoe,
+  schluessel: 'goe:204118',
+  seriennummer: '204118',
+  verbindung: { communication: 'goe_http_api', ip: '192.168.178.53', port: 80 },
+});
+
 const gsRouter = fund({
   schluessel: 'netztechnik:192.168.178.1:80',
   erkenner: 'netztechnik',
@@ -374,6 +382,10 @@ export function geraetesucheFaelle(jetzt: number) {
     fehlgeschlagen: suche(jetzt, 15, {
       zustand: 'fehlgeschlagen', grund: 'interner_fehler', dauerMs: 4_200,
       weitere: { telefonTablet: null, rechner: null, unbekannt: null, unbekannteGeraete: [] },
+    }),
+    /** S2 (Bericht §6.3): zwei sicher erkannte go-e ohne weitere Wahl - „Alle 2 übernehmen" steht am Kopf von „Bereit". */
+    sammel: suche(jetzt, 40, {
+      gruppen: gruppen({ bereit: [gsGoe, gsGoe2, gsDeye, gsShelly] }),
     }),
     /** Mitansehen: gestartet vom VoltPilot-Service. */
     fremd: laufend({

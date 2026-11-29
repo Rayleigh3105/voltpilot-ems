@@ -197,6 +197,28 @@ describe('GeraetesucheDialog · Ergebnis (m3/d3)', () => {
     });
   });
 
+  /**
+   * S2 (Bericht §6.3 „testet die Suche jeden Fund, gibt es 'Alle drei übernehmen'"): zwei sicher erkannte
+   * go-e-Wallboxen ohne weitere Wahl (eine Vorlage je Fund) - ein Tipp übernimmt beide, einzeln wie sonst.
+   */
+  it('bündelt sicher erkannte Funde ohne weitere Wahl zu „Alle N übernehmen"', async () => {
+    starten(F.sammel);
+    const { props } = rendere();
+    // Die beiden anderen Funde der Gruppe (gsDeye: mehrere Modelle, gsShelly: ein Ausgang) bündeln nicht mit.
+    const knopf = await screen.findByRole('button', { name: 'Alle 2 übernehmen' });
+    fireEvent.click(knopf);
+    expect(props.onUebernehmen).toHaveBeenCalledTimes(2);
+    expect(props.onUebernehmen).toHaveBeenCalledWith(expect.objectContaining({ schluessel: 'goe:204117' }));
+    expect(props.onUebernehmen).toHaveBeenCalledWith(expect.objectContaining({ schluessel: 'goe:204118' }));
+  });
+
+  it('bündelt nicht, solange nur ein Fund sicher und ohne weitere Wahl ist', async () => {
+    starten(F.breit);
+    rendere();
+    await screen.findByTestId('gs-ergebnis');
+    expect(screen.queryByRole('button', { name: /Alle \d+ übernehmen/ })).not.toBeInTheDocument();
+  });
+
   it('go-e, wie die Cloud sie meldet: kein Knopf zum Übernehmen, aber der Weg über OCPP', async () => {
     const suche = structuredClone(F.breit);
     suche.gruppen = suche.gruppen.map((g) => ({

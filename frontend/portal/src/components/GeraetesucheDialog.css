@@ -178,6 +178,24 @@
   font-weight: var(--vp-weight-medium);
   letter-spacing: 0;
 }
+/* S2 (Bericht §6.3 „Alle drei übernehmen"): die Sammel-Übernahme ist eine Handlung, kein Teil der leisen
+   Großbuchstaben-Beschriftung - eigene Größe und Groß-/Kleinschreibung statt von `h4 small` zu erben. Die
+   Tippfläche bleibt 44 px über eine unsichtbare ::after-Fläche (wie `.vp-auf-t-mehr`), statt die kompakte
+   Kopfzeile real zu vergrößern. */
+.vp-gs-gruppe h4 small .vp-gs-link {
+  position: relative;
+  font-size: var(--vp-text-sm);
+  font-weight: var(--vp-weight-semibold);
+  text-transform: none;
+  letter-spacing: normal;
+  min-height: auto;
+  padding: 0;
+}
+.vp-gs-gruppe h4 small .vp-gs-link::after {
+  content: '';
+  position: absolute;
+  inset: -16px -6px;
+}
 .vp-gs-liste {
   list-style: none;
   margin: 0;
