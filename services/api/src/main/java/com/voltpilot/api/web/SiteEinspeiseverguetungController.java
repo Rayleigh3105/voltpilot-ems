@@ -14,6 +14,8 @@ import com.voltpilot.api.zugriff.Recht;
 import com.voltpilot.api.zugriff.RechtZiel;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.Map;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
@@ -51,6 +53,9 @@ public class SiteEinspeiseverguetungController {
 
     /** Die Plausibilitätsgrenze: kein EEG-Satz lag je darüber (2004: 57,4 ct). */
     static final BigDecimal SATZ_MAX = new BigDecimal("100");
+
+    /** vp-anlage-s4: „heute“ für die Frage, ob ein {@code gueltigAb} künftig liegt. */
+    private static final ZoneId BERLIN = ZoneId.of("Europe/Berlin");
 
     /** NUMERIC(8, 3) der Spalte. */
     private static final int SATZ_SCALE = 3;
@@ -92,6 +97,12 @@ public class SiteEinspeiseverguetungController {
      * die Anlage ab dem 25.02.2025 in Betrieb? Sonst rechnete der Fahrplan den
      * eigenen Satz still auch in Negativpreis-Viertelstunden. Mit Datum
      * entscheidet das Datum, eine mitgesendete Antwort wird nicht gespeichert.
+     *
+     * <p>vp-anlage-s4: ein {@code "gueltigAb"} NACH heute lässt {@code site}
+     * (den heute wirksamen Satz) unverändert und zeichnet die Angabe als
+     * künftige Preisfassung auf ({@link PreisfassungRepository#voraus});
+     * {@code PreisfassungZustellungLaeufer} schreibt sie an ihrem Tag in
+     * {@code site}.
      */
     @PutMapping
     @Recht(value = "anlage.verwalten", ziel = RechtZiel.ANLAGE)
@@ -105,12 +116,12 @@ public class SiteEinspeiseverguetungController {
                             + "Herleitung aus dem EEG.");
         }
         BigDecimal satz = satz(body.get("satzCtKwh"));
+        Grundlage g = repo.find(siteId);
+        if (g == null) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Site not found");
+        }
         Boolean abSolarspitzengesetz = null;
         if (satz != null) {
-            Grundlage g = repo.find(siteId);
-            if (g == null) {
-                throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Site not found");
-            }
             if ("direktvermarktung".equals(g.plantKind())) {
                 throw new ResponseStatusException(HttpStatus.CONFLICT,
                         "Bei Direktvermarktung gibt es keine feste Einspeisevergütung - Ihr "
@@ -120,13 +131,40 @@ public class SiteEinspeiseverguetungController {
                 abSolarspitzengesetz = abSolarspitzengesetz(body.get("inbetriebnahmeAbSolarspitzengesetz"));
             }
         }
+        String gueltigAb = PreisGueltigAb.pruefen(body.get("gueltigAb"));
+        LocalDate ab = parseTagOderNull(gueltigAb);
+        if (ab != null && ab.isAfter(LocalDate.now(BERLIN))) {
+            boolean geaendert = !gleicherBetrag(satz, g.angegebenCtKwh())
+                    || !java.util.Objects.equals(abSolarspitzengesetz, g.inbetriebnahmeAbSolarspitzengesetz());
+            if (geaendert) {
+                preisfassungen.voraus(siteId, "verguetung", ab, null, null, null, null, null, null, null, null,
+                        null, null, satz, abSolarspitzengesetz);
+            }
+            return stand(siteId); // site behält den heutigen Satz, bis der Läufer ihn zustellt
+        }
         // Ab wann (vp-tarif-ab-tag): die Datenbank zeichnet die geänderte Angabe ab
         // diesem Tag als Preisfassung auf; die Einspeisung davor behält ihren Satz.
-        preisfassungen.abSetzen(PreisGueltigAb.pruefen(body.get("gueltigAb")));
+        preisfassungen.abSetzen(gueltigAb);
         if (!repo.setAngegeben(siteId, satz, abSolarspitzengesetz)) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Site not found");
         }
         return stand(siteId);
+    }
+
+    /** {@code gueltigAb} ist {@code null}, ein ISO-Tag oder {@code "beginn"} - letzteres ist nie künftig. */
+    private static LocalDate parseTagOderNull(String gueltigAb) {
+        if (gueltigAb == null || PreisfassungRepository.BEGINN.equals(gueltigAb)) {
+            return null;
+        }
+        return LocalDate.parse(gueltigAb);
+    }
+
+    /** Wertgleich wie der Datenbank-Trigger (NUMERIC-Vergleich), nicht {@code BigDecimal.equals} (Skala). */
+    private static boolean gleicherBetrag(BigDecimal a, BigDecimal b) {
+        if (a == null || b == null) {
+            return a == b;
+        }
+        return a.compareTo(b) == 0;
     }
 
     /** Die Antwort zu § 51a für eine Anlage ohne Inbetriebnahmedatum - Pflicht, ja oder nein. */

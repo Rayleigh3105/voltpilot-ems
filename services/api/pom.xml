@@ -519,6 +519,10 @@
                              in PRODUKTION an. Wer ihn prueft, ruft
                              LadeparkGrenzeLaeufer.lauf() selbst. -->
                         <voltpilot.uems.ladepark-grenze.enabled>false</voltpilot.uems.ladepark-grenze.enabled>
+                        <!-- Die Preisfassung-Zustellung (vp-anlage-s4): dieselbe @Scheduled-Falle, im
+                             Testlauf aus, in PRODUKTION an. Wer ihn prueft, ruft
+                             PreisfassungZustellungLaeufer.lauf() selbst. -->
+                        <voltpilot.preisfassung.zustellung.enabled>false</voltpilot.preisfassung.zustellung.enabled>
                         <!-- Die Verbrauchs-Automatik (S5, Konzept vp-prognosen-konzept):
                              dieselbe @Scheduled-Falle, im Testlauf aus, in PRODUKTION an
                              (application.yml, matchIfMissing). Wer sie prueft, ruft

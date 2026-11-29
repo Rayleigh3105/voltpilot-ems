@@ -23,7 +23,7 @@ import {
 import { fmtNum } from '../format';
 import { Recht } from './Recht';
 import { PreisGiltAbFeld } from './PreisGiltAbFeld';
-import { FEHLER_KEIN_TAG, gueltigAbWert, preisGiltAbStart, type PreisGiltAb } from '../preisGiltAb';
+import { FEHLER_KEIN_TAG, gueltigAbWert, heuteBerlin, preisGiltAbStart, type PreisGiltAb } from '../preisGiltAb';
 import './EinspeiseverguetungBlatt.css';
 import './SettingEditors.css';
 import './TariffFields.css';
@@ -106,6 +106,8 @@ export function EinspeiseverguetungBlatt({
 
   const hinweise = verguetungHinweise(stand);
   const ohneDatum = stand.inbetriebnahme == null;
+  // vp-anlage-s4 (Bericht §6.6): der erste eigene Satz fragt nichts.
+  const zeigeGiltAb = stand.angegebenCtKwh != null;
 
   async function speichern() {
     let satz: number | null = null;
@@ -130,7 +132,8 @@ export function EinspeiseverguetungBlatt({
       onCancel();
       return;
     }
-    const gueltigAb = gueltigAbWert(giltAb);
+    // Ohne die Zeile (erster eigener Satz) gilt ab heute, wie der Server es ohne Angabe täte.
+    const gueltigAb = zeigeGiltAb ? gueltigAbWert(giltAb) : heuteBerlin();
     if (gueltigAb == null) {
       setGiltAbFehler(FEHLER_KEIN_TAG);
       return;
@@ -222,6 +225,11 @@ export function EinspeiseverguetungBlatt({
               if (fehler === VERGUETUNG_EINGABE_FEHLER) setFehler(null);
             }}
           />
+          {stand.angegebenCtKwh != null && (
+            <p className="vp-note" style={{ margin: 0 }}>
+              Bisher {fmtNum(stand.angegebenCtKwh, 'ct/kWh', 1)}.
+            </p>
+          )}
         </div>
       )}
       {weg === 'eigen' && ohneDatum && (
@@ -260,15 +268,17 @@ export function EinspeiseverguetungBlatt({
           {h}
         </p>
       ))}
-      <PreisGiltAbFeld
-        idPrefix="verguetung"
-        wert={giltAb}
-        onChange={(w) => {
-          setGiltAb(w);
-          setGiltAbFehler(null);
-        }}
-        fehler={giltAbFehler}
-      />
+      {zeigeGiltAb && (
+        <PreisGiltAbFeld
+          idPrefix="verguetung"
+          wert={giltAb}
+          onChange={(w) => {
+            setGiltAb(w);
+            setGiltAbFehler(null);
+          }}
+          fehler={giltAbFehler}
+        />
+      )}
       {fehler && fehler !== VERGUETUNG_EINGABE_FEHLER && fehler !== STICHTAG_FEHLER && (
         <div className="vp-alert vp-alert-err">{fehler}</div>
       )}

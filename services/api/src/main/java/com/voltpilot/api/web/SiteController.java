@@ -67,6 +67,7 @@ import jakarta.validation.Valid;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Map;
@@ -117,6 +118,8 @@ public class SiteController {
     private static final int RUECKBLICK_LEAD_DAYS = 1;
     /** Bis zu sieben Tage im Blatt "Rückblick" (E5 = A). */
     private static final int RUECKBLICK_TAGE = 7;
+    /** vp-anlage-s4: „heute“ für die Frage, ob ein {@code tarifGueltigAb} künftig liegt. */
+    private static final ZoneId BERLIN = ZoneId.of("Europe/Berlin");
 
     private final SiteRepository sites;
     private final Geltungsbereich geltungsbereich;
@@ -316,22 +319,67 @@ public class SiteController {
      * {@link PreisGueltigAb}; absent = today): the database records it as a
      * Preisfassung in the same transaction, and the energy before that day
      * keeps its old price. An unchanged tariff records nothing.
+     *
+     * <p>vp-anlage-s4: a day AFTER today is now accepted, but {@code site}
+     * (today's effective tariff - what the optimizer and box read) must NOT
+     * jump to the new value early. So a future {@code tarifGueltigAb} keeps
+     * {@code site.tarif_art}/{@code tarif_param_ct_kwh} at their CURRENT value
+     * in this write and records the requested new value as a future
+     * Preisfassung instead ({@link PreisfassungRepository#voraus});
+     * {@code PreisfassungZustellungLaeufer} copies it into {@code site} once
+     * its day arrives.
      */
     @PutMapping("/{siteId}")
     @Recht(value = "anlage.verwalten", ziel = RechtZiel.ANLAGE)
     @Transactional
     public SiteDto updateSite(@PathVariable UUID siteId,
             @Valid @RequestBody UpdateSiteRequest request) {
-        preisfassungen.abSetzen(PreisGueltigAb.pruefen(request.tarifGueltigAb()));
+        String gueltigAb = PreisGueltigAb.pruefen(request.tarifGueltigAb());
+        LocalDate heute = LocalDate.now(BERLIN);
+        LocalDate ab = parseTagOderNull(gueltigAb);
+        String tarifArt = request.tarifArtOrDefault();
+        java.math.BigDecimal tarifParam = request.tarifParamOrNull();
+        if (ab != null && ab.isAfter(heute)) {
+            SiteDto vorher = sites.findById(siteId);
+            if (vorher == null) {
+                throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Site not found");
+            }
+            if (!java.util.Objects.equals(tarifArt, vorher.tarifArt())
+                    || !gleicherBetrag(tarifParam, vorher.tarifParamCtKwh())) {
+                preisfassungen.voraus(siteId, "tarif", ab, tarifArt, tarifParam,
+                        null, null, null, null, null, null, null, null, null, null);
+            }
+            // site behält den heutigen Tarif - der künftige Tag wirkt erst, wenn der Läufer ihn zustellt.
+            tarifArt = vorher.tarifArt();
+            tarifParam = vorher.tarifParamCtKwh();
+        } else {
+            preisfassungen.abSetzen(gueltigAb);
+        }
         SiteDto updated = sites.update(siteId, request.name().trim(),
                 request.biddingZoneOrDefault(), request.latitude(), request.longitude(),
                 request.plantKindOrDefault(), request.anzulegenderWertCtKwh(),
-                request.tarifArtOrDefault(), request.tarifParamOrNull(), request.netzladenErlaubt(),
+                tarifArt, tarifParam, request.netzladenErlaubt(),
                 request.maxFeedInKw());
         if (updated == null) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Site not found");
         }
         return updated;
+    }
+
+    /** {@code gueltigAb} ist {@code null}, ein ISO-Tag oder {@code "beginn"} - letzteres ist nie künftig. */
+    private static LocalDate parseTagOderNull(String gueltigAb) {
+        if (gueltigAb == null || PreisfassungRepository.BEGINN.equals(gueltigAb)) {
+            return null;
+        }
+        return LocalDate.parse(gueltigAb);
+    }
+
+    /** Wertgleich wie der Datenbank-Trigger (NUMERIC-Vergleich), nicht {@code BigDecimal.equals} (Skala). */
+    private static boolean gleicherBetrag(java.math.BigDecimal a, java.math.BigDecimal b) {
+        if (a == null || b == null) {
+            return a == b;
+        }
+        return a.compareTo(b) == 0;
     }
 
     /**

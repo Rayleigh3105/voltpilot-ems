@@ -123,6 +123,18 @@ public class SiteRepository {
         return jdbc.update("UPDATE site SET umzug_seit = ? WHERE id = ?", seit, siteId) > 0;
     }
 
+    /**
+     * vp-anlage-s4: schreibt NUR Tarif-Art und -Parameter - der schmale Weg, mit dem
+     * {@code PreisfassungZustellungLaeufer} eine künftige Preisfassung an ihrem Tag in
+     * {@code site} nachzieht, ohne die übrigen Stammdaten mitzuschleppen. Fires the
+     * {@code anlage_preisfassung_site_aufzeichnen} trigger wie jede andere Änderung
+     * dieser Spalten.
+     */
+    public boolean tarifSetzen(UUID siteId, String tarifArt, BigDecimal tarifParamCtKwh) {
+        return jdbc.update("UPDATE site SET tarif_art = ?, tarif_param_ct_kwh = ? WHERE id = ?",
+                tarifArt, tarifParamCtKwh, siteId) > 0;
+    }
+
     static SiteDto mapSite(java.sql.ResultSet rs, int rowNum) throws java.sql.SQLException {
         return new SiteDto(
                 rs.getObject("id", UUID.class),

@@ -68,7 +68,7 @@ import { NetzladenField } from './NetzladenField';
 import { SpeicherschonungField } from './SpeicherschonungField';
 import { TariffFields } from './TariffFields';
 import { PreisGiltAbFeld } from './PreisGiltAbFeld';
-import { FEHLER_KEIN_TAG, gueltigAbWert, preisGiltAbStart, type PreisGiltAb } from '../preisGiltAb';
+import { FEHLER_KEIN_TAG, gueltigAbWert, heuteBerlin, preisGiltAbStart, type PreisGiltAb } from '../preisGiltAb';
 import './SettingEditors.css';
 
 /** Ein fail-soft „—" für einen fehlenden (von VoltPilot noch nicht gesetzten) Wert. */
@@ -531,6 +531,11 @@ function StromtarifEditor({
     setSupply((s) => (s ? { ...s, [field]: value } : s));
   }
 
+  // vp-anlage-s4 (Bericht §6.6): der erste Wert fragt nichts - die Zeile „Gilt
+  // ab …“ erscheint erst, sobald schon ein Tarif oder ein Preisblatt bestand.
+  const hatteBereitsWert = site.tarifArt !== 'ohne' || site.tarifParamCtKwh != null;
+  const zeigeGiltAb = hatteBereitsWert || storedMode === 'genau';
+
   async function save() {
     const paramValue = tarifArt === 'ohne' ? null : parsePremiumInput(param);
     if (paramValue === undefined) {
@@ -545,7 +550,8 @@ function StromtarifEditor({
     // ENTFERNT ein zuvor gepflegtes - sonst gewänne es serverseitig weiter
     // (pricing.py: das Preisblatt ersetzt den Sammelaufschlag) und die
     // Oberfläche würde behaupten, die eingetippte Zahl zähle.
-    const gueltigAb = gueltigAbWert(giltAb);
+    // Ohne die Zeile (erster Wert) gilt ab heute, wie der Server es ohne Angabe täte.
+    const gueltigAb = zeigeGiltAb ? gueltigAbWert(giltAb) : heuteBerlin();
     if (gueltigAb == null) {
       setGiltAbFehler(FEHLER_KEIN_TAG);
       return;
@@ -598,16 +604,21 @@ function StromtarifEditor({
           priceMode={mode}
           onPriceMode={setMode}
           storedPriceMode={storedMode}
+          bisherText={
+            site.tarifParamCtKwh != null ? `Bisher ${fmtNum(site.tarifParamCtKwh, 'ct/kWh', 1)}.` : null
+          }
         />
-        <PreisGiltAbFeld
-          idPrefix="setting-tarif"
-          wert={giltAb}
-          onChange={(w) => {
-            setGiltAb(w);
-            setGiltAbFehler(null);
-          }}
-          fehler={giltAbFehler}
-        />
+        {zeigeGiltAb && (
+          <PreisGiltAbFeld
+            idPrefix="setting-tarif"
+            wert={giltAb}
+            onChange={(w) => {
+              setGiltAb(w);
+              setGiltAbFehler(null);
+            }}
+            fehler={giltAbFehler}
+          />
+        )}
       </div>
       {error && <div className="vp-alert vp-alert-err">{error}</div>}
       <EditActions busy={busy} onCancel={onCancel} onSave={save} />

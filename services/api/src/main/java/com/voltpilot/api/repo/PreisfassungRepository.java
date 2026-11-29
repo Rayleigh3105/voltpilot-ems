@@ -103,4 +103,33 @@ public class PreisfassungRepository {
                 Boolean.class, siteId, java.sql.Timestamp.from(seit));
         return Boolean.TRUE.equals(geaendert);
     }
+
+    /**
+     * Schreibt eine Preisfassung ab einem Tag NACH heute (vp-anlage-s4, Bericht
+     * vp-anlage-konzept-n1 §6.6/§9 E4) - direkt, ohne {@code site}/
+     * {@code site_supply_price} zu berühren: diese Spalten bleiben die heute
+     * wirksame Fassung, bis {@code PreisfassungZustellungLaeufer} sie am Tag
+     * selbst nachzieht. {@code teil} ist {@code "tarif"}, {@code "preisblatt"}
+     * oder {@code "verguetung"}; nur die zu {@code teil} passenden Parameter
+     * zählen (die übrigen Felder der anderen Teile übernimmt die Fassung, die
+     * am Tag schon gilt - wie {@link #abSetzen} am heutigen Weg).
+     *
+     * @throws org.springframework.dao.DataAccessException wenn {@code ab} nicht
+     *         nach heute liegt (22023, von {@code anlage_preisfassung_voraus_setzen})
+     */
+    public void voraus(UUID siteId, String teil, LocalDate ab,
+            String tarifArt, BigDecimal tarifParamCtKwh,
+            Boolean preisblatt, BigDecimal netzentgeltArbeitspreisCt, BigDecimal stromsteuerCt,
+            BigDecimal konzessionsabgabeCt, BigDecimal umlagenCt, BigDecimal vertriebsaufschlagCt,
+            BigDecimal ustPct, LocalDate komponentenStand,
+            BigDecimal einspeiseverguetungCtKwh, Boolean inbetriebnahmeAbSolarspitzengesetz) {
+        // RETURNS VOID über SELECT liefert eine Ergebniszeile (eine NULL-Spalte) - queryForList wie
+        // bei abSetzen, nicht update (das erwartet eine reine Anweisung ohne ResultSet).
+        jdbc.queryForList("SELECT anlage_preisfassung_voraus_setzen(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                siteId, teil, ab, tarifArt, tarifParamCtKwh,
+                preisblatt, netzentgeltArbeitspreisCt, stromsteuerCt,
+                konzessionsabgabeCt, umlagenCt, vertriebsaufschlagCt,
+                ustPct, komponentenStand,
+                einspeiseverguetungCtKwh, inbetriebnahmeAbSolarspitzengesetz);
+    }
 }

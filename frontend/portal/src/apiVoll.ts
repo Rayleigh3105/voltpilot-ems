@@ -627,7 +627,7 @@ const weitere = {
     siteId: string,
     satzCtKwh: number | null,
     inbetriebnahmeAbSolarspitzengesetz?: boolean | null,
-    /** Ab wann die Angabe gilt (vp-tarif-ab-tag): `JJJJ-MM-TT` bis heute oder `beginn`; fehlt = heute. */
+    /** Ab wann die Angabe gilt (vp-tarif-ab-tag/vp-anlage-s4): `JJJJ-MM-TT` - Vergangenheit, heute oder Zukunft - oder `beginn`; fehlt = heute. */
     gueltigAb?: string,
   ) =>
     request<Einspeiseverguetung>(`/api/v1/sites/${siteId}/einspeiseverguetung`, {
