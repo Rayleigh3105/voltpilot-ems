@@ -1242,9 +1242,12 @@ a.vp-auf-t-titel:hover .vp-auf-t-kuerze,
     white-space: normal;
     min-width: 0;
   }
-  /* Die Begründung der Rest-Zeile („übriger Haushalt - nicht bestimmbar (…)") ist ein ganzer Satz, kein
-     Wert - rechtsbündig umgebrochen stand er zerrissen da (wie `.vp-auf-t-zustand .w` oben, derselbe Fix). */
-  .vp-auf-t-zeile.is-rest > .vp-auf-t-wert small {
+  /* Die Begründung der Rest-Zeile („übriger Haushalt - nicht bestimmbar (…)" oder „Messwerte passen nicht
+     zusammen (…)") ist ein ganzer Satz, kein Wert - rechtsbündig umgebrochen stand er zerrissen da (wie
+     `.vp-auf-t-zustand .w` oben, derselbe Fix). Beide Fälle (R2 „nicht bestimmbar" als `small`, R3 „passen
+     nicht zusammen" als `.is-warn`) teilen denselben Satz-Charakter. */
+  .vp-auf-t-zeile.is-rest > .vp-auf-t-wert small,
+  .vp-auf-t-zeile.is-rest > .vp-auf-t-wert .is-warn {
     display: block;
     text-align: left;
     overflow-wrap: anywhere;
