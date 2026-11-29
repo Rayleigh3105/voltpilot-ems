@@ -299,6 +299,12 @@ export interface AufbauEingabe {
   >;
   /** Das Anwendungs-Preset der geöffneten Anlage (`site.profil`, UV-4 A); null = unbekannt oder privat. */
   profil?: string | null;
+  /**
+   * S1/D5 (Befund B2): trägt die geöffnete Anlage je eine angewandte Fassung? `everApplied = false`
+   * nimmt das generische Ersatzgerät ohne Seite aus dem Anlagenkopf heraus - sonst behauptete
+   * „keine aktuellen Werte" (orange) eine Störung, wo nur die Einrichtung noch nicht fertig ist.
+   */
+  everApplied?: boolean;
   now: number;
 }
 
@@ -433,6 +439,7 @@ export function anlagenKopf(
   karten: GeraeteKarte[] | null,
   site: OverviewSite | null | undefined,
   now: number,
+  everApplied = true,
 ): AnlagenKopf {
   const uebersicht = anlagenWerte(site, now);
   const uebersichtAlter = (): number | null =>
@@ -442,22 +449,35 @@ export function anlagenKopf(
   }
   const ausUebersicht = (art: AufbauWertArt) => uebersicht.werte.filter((w) => w.art === art);
 
-  // Jede Komponente einmal, mit der Lesezeit ihrer Karte.
+  // Jede Komponente einmal, mit der Lesezeit ihrer Karte. S1/D5 (Befund B2): ohne je angewandte
+  // Fassung zählen die Komponenten des generischen Ersatzgeräts ohne Seite nicht mit - sonst
+  // behauptete „keine aktuellen Werte" (orange) eine Störung, wo nur die Einrichtung noch läuft.
   const gesehen = new Set<string>();
-  const komps: { c: PlantComponent; gelesenAm: string | null }[] = [];
+  const komps: { c: PlantComponent; gelesenAm: string | null; ton: GeraetTon }[] = [];
   for (const k of karten) {
     if (k.art === 'box') continue;
+    if (!everApplied && k.id.startsWith('dev:') && k.titel === 'Wechselrichter') continue;
     for (const c of k.komponenten) {
       if (gesehen.has(c.id)) continue;
       gesehen.add(c.id);
-      komps.push({ c, gelesenAm: k.gelesenAm ?? null });
+      komps.push({ c, gelesenAm: k.gelesenAm ?? null, ton: k.ton });
     }
   }
-  const aktuell = komponenteAktuell;
+  const aktuell = (x: { c: PlantComponent }) => komponenteAktuell(x.c);
 
   const werte: AufbauWert[] = [];
   const zeiten: (number | null)[] = [];
+  // S1/D5 (Review-Nachbesserung): „Zeilen, aber kein Wert" (`ausZeilen`) blendet nur den
+  // Übersichts-Chip aus - erst ein Gerät, das selbst NICHT gesund ist (`ton !== 'ok'`), macht den
+  // Anlagenkopf ehrlich orange. Eine gesunde Zeile ohne Lesung bleibt still (`unbekannt`, kein
+  // Chip), statt dieselbe Lage als „keine aktuellen Werte" zu behaupten, die die Zeile widerlegt.
   let ausZeilen = false;
+  let unterbrochen = false;
+  // Ungesund = die Komponente SELBST (`health`, dieselbe Fassung wie `komponenteAktuell`) ODER die
+  // Zeile, die sie trägt (`ton`, D5 - fängt auch eine Box ein, die die Zeile selbst nicht anfasst).
+  // Nur eine gesunde Zeile ohne Lesung bleibt still (`unbekannt`) statt „keine aktuellen Werte" zu
+  // behaupten, die sie widerlegt.
+  const ungesund = (x: { c: PlantComponent; ton: GeraetTon }) => x.ton !== 'ok' || x.c.health !== 'ok';
   const nimmUebersicht = (art: AufbauWertArt) => {
     const w = ausUebersicht(art);
     if (w.length > 0) zeiten.push(uebersichtAlter());
@@ -468,40 +488,40 @@ export function anlagenKopf(
   if (pv.length === 0) nimmUebersicht('pv');
   else {
     ausZeilen = true;
-    const mitWert = pv.filter((x) => aktuell(x.c));
+    const mitWert = pv.filter((x) => aktuell(x));
     if (mitWert.length > 0) {
       const summe = mitWert.reduce((s, x) => s + (x.c.reading?.value ?? 0), 0);
       werte.push(wert('pv', fmtNum(Math.max(0, summe), 'kW')));
       for (const x of mitWert) zeiten.push(zeitpunkt(x.gelesenAm));
-    }
+    } else if (pv.every(ungesund)) unterbrochen = true;
   }
 
   const speicher = komps.filter((x) => x.c.role === 'storage');
   if (speicher.length !== 1) nimmUebersicht('speicher');
   else {
-    ausZeilen = true;
     const { c, gelesenAm } = speicher[0];
-    if (aktuell(c) && c.reading?.unit === '%') {
+    ausZeilen = true;
+    if (aktuell(speicher[0]) && c.reading?.unit === '%') {
       werte.push(wert('speicher', fmtNum(c.reading.value, '%', 0)));
       zeiten.push(zeitpunkt(gelesenAm));
-    }
+    } else if (ungesund(speicher[0])) unterbrochen = true;
   }
 
   const netz = komps.filter((x) => x.c.role === 'grid');
   if (netz.length !== 1) nimmUebersicht('netz');
   else {
-    ausZeilen = true;
     const { c, gelesenAm } = netz[0];
-    if (aktuell(c) && c.reading) {
+    ausZeilen = true;
+    if (aktuell(netz[0]) && c.reading) {
       const wort = c.reading.caption;
       werte.push(wert('netz', wort === 'ausgeglichen' || !wort ? 'ausgeglichen' : `${wort} ${fmtNum(c.reading.value, 'kW')}`));
       zeiten.push(zeitpunkt(gelesenAm));
-    }
+    } else if (ungesund(netz[0])) unterbrochen = true;
   }
 
   const art = (w: AufbauWert) => KOPF_REIHENFOLGE.indexOf(w.art);
   werte.sort((a, b) => art(a) - art(b));
-  const stand: WertStand = werte.length > 0 ? 'aktuell' : ausZeilen ? 'veraltet' : uebersicht.stand;
+  const stand: WertStand = werte.length > 0 ? 'aktuell' : unterbrochen ? 'veraltet' : ausZeilen ? 'unbekannt' : uebersicht.stand;
   return { werte, stand, alter: werte.length > 0 ? alterText(zeiten, now) : null };
 }
 
@@ -1066,7 +1086,9 @@ function anlageKnoten(
   const site = (input.overview ?? []).find((s) => s.id === id);
   // Die geöffnete Anlage bildet ihren Kopf aus ihren Zeilen (eine Zeitbasis); die Nachbarn laden ihre Geräte ohne
   // Messwerte (`ladeNachbar`), dort bleibt die Übersicht.
-  const live = aktuell ? anlagenKopf(karten, site, input.now) : { ...anlagenWerte(site, input.now), alter: null };
+  const live = aktuell
+    ? anlagenKopf(karten, site, input.now, input.everApplied ?? true)
+    : { ...anlagenWerte(site, input.now), alter: null };
   return {
     id,
     name,

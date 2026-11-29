@@ -492,6 +492,99 @@
   border-color: var(--vp-action);
 }
 
+/* --- Der eine Satz oben (S1/D5) ---------------------------------------------- */
+
+.vp-auf-satz {
+  margin: 0;
+  display: flex;
+  align-items: baseline;
+  gap: var(--vp-space-2);
+  font-size: var(--vp-text-lg);
+  font-weight: var(--vp-weight-medium);
+  color: var(--vp-text-dark);
+}
+.vp-auf-satz .vp-health-dot {
+  align-self: center;
+}
+.vp-auf-satz.is-warn {
+  color: var(--vp-warn-ink);
+}
+.vp-auf-satz.is-off {
+  color: var(--vp-text-gray);
+}
+
+/* --- „Noch n Schritte" (S1/E7) ------------------------------------------------ */
+
+.vp-auf-schritte {
+  display: grid;
+  gap: var(--vp-space-2);
+  padding: var(--vp-space-3);
+  border-radius: var(--vp-radius-md);
+  background: var(--vp-bg-light);
+  border: 1px solid var(--vp-border);
+}
+/*
+ * Der Titel trägt den einen Satz (S1/D5), solange die Liste steht - „Noch n Schritte" statt
+ * „Box verbunden.": dieselbe Größe wie `.vp-auf-satz`, keine zweite Zeile zur selben Lage.
+ * Die Liste steht NUR ohne echte Störung (D5-Ton „warn" geht auf den eigenständigen Satz, §s.o.) -
+ * `is-gang` ist deshalb der einzige Titel-Ton: gesund, mitten in der Einrichtung, bewusst die
+ * Handlungsfarbe, nie das stille Grau der Geräte-Gesundheit (das läse sich wie eine Box, die
+ * nicht antwortet).
+ */
+.vp-auf-schritte-titel {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--vp-space-2);
+  font-size: var(--vp-text-lg);
+  font-weight: var(--vp-weight-medium);
+  color: var(--vp-text-dark);
+}
+.vp-auf-schritte-punkt {
+  flex: 0 0 auto;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--vp-action);
+}
+.vp-auf-schritte ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--vp-space-2);
+}
+.vp-auf-schritte li {
+  display: flex;
+  align-items: center;
+  gap: var(--vp-space-2);
+  min-width: 0;
+}
+.vp-auf-schritte li > .vp-auf-schritt-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.vp-auf-schritte li.is-done {
+  color: var(--vp-text-gray);
+}
+.vp-auf-schritte li.is-done svg {
+  color: var(--vp-ok-ink);
+}
+.vp-auf-schritte li.is-current {
+  font-weight: var(--vp-weight-medium);
+}
+.vp-auf-schritt-punkt {
+  flex: 0 0 auto;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  border: 2px solid var(--vp-border);
+}
+.vp-auf-schritte li.is-current .vp-auf-schritt-punkt {
+  border-color: var(--vp-action);
+}
+
 /* --- Hinweise (nur, wenn es etwas zu sagen gibt) ---------------------------- */
 
 .vp-auf-hinweise {
@@ -953,6 +1046,22 @@ a.vp-auf-t-titel:hover .vp-auf-t-kuerze,
   --c: var(--vp-text-gray);
   background: var(--vp-surface);
   border-style: dashed;
+}
+/*
+ * S1/E7 (§6.2, §6.10, B2): das Ersatzgerät ohne Seite einer Anlage, die noch nie eine Fassung
+ * angewandt hat, ist der Baum-Eintritt „Wechselrichter verbinden" - gestrichelt wie die Rest-Zeile,
+ * aber mit eigenem Zustand, Zustand-/Wert-Spalten bleiben leer statt eine Zahl vorzugaukeln.
+ */
+.vp-auf-t-zeile.is-platzhalter-verbinden {
+  color: var(--vp-text-gray);
+}
+.vp-auf-t-zeile.is-platzhalter-verbinden .vp-auf-sym {
+  --c: var(--vp-action);
+  background: var(--vp-surface);
+  border-style: dashed;
+}
+.vp-auf-t-zeile.is-platzhalter-verbinden .vp-auf-t-titel {
+  color: var(--vp-action);
 }
 .vp-auf-t-pfeil {
   justify-self: end;

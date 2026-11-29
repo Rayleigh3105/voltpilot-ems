@@ -11,6 +11,7 @@ import type {
 } from './api';
 import {
   OHNE_STANDORT,
+  anlagenKopf,
   anlagenWerte,
   aufbauBaum,
   aufbauWurzel,
@@ -488,16 +489,17 @@ describe('aufbauBaum — reine Erzeugeranlage (EZ-20)', () => {
     localSetup: EntityLocalSetup[] = [],
     topology: SiteTopology | null = null,
     uemsGeraete: UemsGeraet[] | null = [GR_STEUERUNG],
+    everApplied = true,
   ) => {
     const model = plantModel(entities, topology, localSetup, []);
     const karten = zentraleListe({
       siteId: 'site-gore', model, devices: [GORE_BOX], devicesFetchedAt: NOW, boxRef: 'edge-5mz8bdd',
-      localSetup, sources: [], charging: null, now: NOW,
+      localSetup, sources: [], charging: null, everApplied, now: NOW,
     });
     const baum = aufbauBaum({
       siteId: 'site-gore', siteName: 'Neue Halle', standorte: null, devices: [GORE_BOX], devicesFetchedAt: NOW,
       karten, localSetup, charging: null, registryBoxId: 'box-gore', overview: null, datenquellen: [DQ1],
-      uemsGeraete: { 'site-gore': uemsGeraete }, now: NOW,
+      uemsGeraete: { 'site-gore': uemsGeraete }, everApplied, now: NOW,
     });
     return { model, karten, baum, box: baum.anlagen[0].boxen[0] };
   };
@@ -534,6 +536,31 @@ describe('aufbauBaum — reine Erzeugeranlage (EZ-20)', () => {
     const { box: b } = gore([SPEICHER, NETZ, HAUS, STEUERUNG]);
     expect(zeilen(b)).toEqual(['Anlagensteuerung · Gerät an Ihrer Box', 'Wechselrichter · Gerät an Ihrer Box']);
     expect(b.geraete[1].karte.komponenten.map((c) => c.entityId)).toEqual(['e-batt', 'e-netz', 'e-haus']);
+  });
+
+  /**
+   * Review-Nachbesserung (29.11.2026, S1/D5, Befund B2): ohne je angewandte Fassung ist das
+   * Ersatzgerät „Wechselrichter" `ton: 'ok'` - EIN Punkt in `zentraleListe`, der automatisch den
+   * Aufmerksamkeits-Zähler (`aufbauZahlen`) mit speist, statt ihn getrennt zu patchen. Mit je
+   * angewandter Fassung bleibt es ein echtes, stilles Gerät.
+   */
+  it('ohne je angewandte Fassung ist das Ersatzgerät „Wechselrichter" ok - zählt nie als Aufmerksamkeit', () => {
+    // Ohne Anlagensteuerung (EZ-20, Option B): `ohneGemeldetenWr` allein reicht für das Ersatzgerät -
+    // eine eigene, zusätzliche Aufmerksamkeits-Quelle der Steuerung bleibt hier außen vor.
+    const ohneFassung = gore([SPEICHER, NETZ, HAUS], [], null, [], false);
+    const wr = ohneFassung.box.geraete.find((g) => g.titel === 'Wechselrichter')!;
+    expect(wr.ton).toBe('ok');
+    expect(aufbauZahlen(ohneFassung.baum, LEERER_FILTER).achtung).toBe(0);
+
+    const mitFassung = gore([SPEICHER, NETZ, HAUS], [], null, [], true);
+    const wr2 = mitFassung.box.geraete.find((g) => g.titel === 'Wechselrichter')!;
+    expect(wr2.ton).not.toBe('ok');
+    expect(aufbauZahlen(mitFassung.baum, LEERER_FILTER).achtung).toBe(1);
+
+    // Derselbe Punkt trägt auch den Anlagenkopf: „keine aktuellen Werte" (orange, `wertStand === 'veraltet'`)
+    // behauptete sonst eine Störung, wo nur die Einrichtung noch läuft.
+    expect(ohneFassung.baum.anlagen[0].wertStand).not.toBe('veraltet');
+    expect(mitFassung.baum.anlagen[0].wertStand).toBe('veraltet');
   });
 
   it('mit eigenem, von der Box gemeldetem Wechselrichter bleibt er das Hauptgerät für Netz und Haus', () => {
@@ -625,7 +652,7 @@ describe('aufbauBaum — reine Erzeugeranlage (EZ-20)', () => {
         expect(hz.ton).toBe('ok');
         expect(model.devices.find((d) => d.nurGesteuert)).toBeDefined();
         expect(aufbauZahlen(baum, LEERER_FILTER).achtung).toBe(0);
-        expect(zentraleSatz(karten).text).toBe('Box verbunden · Ihr Gerät wird von VoltPilot gesteuert.');
+        expect(zentraleSatz(karten).text).toBe('Alles verbunden.');
         expect(plantHeadline(model.devices, model.components).text).toContain('von VoltPilot gesteuert');
       });
 
@@ -732,7 +759,7 @@ describe('aufbauBaum — reine Erzeugeranlage (EZ-20)', () => {
     expect(b.geraete[0].ton).toBe('ok');
     expect(model.devices.some((d) => d.id === PIN)).toBe(false);
     expect(model.newlyReported).toEqual([]);
-    expect(zentraleSatz(karten).text).toBe('Box verbunden · Ihr Gerät liefert Daten.');
+    expect(zentraleSatz(karten).text).toBe('Alles verbunden.');
     expect(aufbauZahlen(baum, LEERER_FILTER)).toMatchObject({ geraete: 1, achtung: 0, gemeldet: 0 });
   });
 
@@ -984,6 +1011,43 @@ describe('aufbauBaum — ein Eintrag je Kasten (GE-1)', () => {
       expect(nachher.anlagen[1].boxen[0].geraete.map((g) => [g.id, g.anbindungen[0]?.kennzeichen])).toEqual([['n', 'DQ-9']]);
       expect(nachher.anlagen[0].boxen[0].wege).toEqual([]);
     });
+  });
+});
+
+/**
+ * Review-Nachbesserung (29.11.2026, zweite Runde, S1/D5): der Anlagenkopf darf eine gesunde
+ * Geräte-Zeile nicht als „keine aktuellen Werte" (orange, `wertStand === 'veraltet'`) widerlegen -
+ * nur wenn das Gerät SELBST nicht gesund ist, ist die fehlende Lesung eine Störung.
+ */
+describe('anlagenKopf · widerspricht nie einer gesunden Zeile (D5)', () => {
+  const speicherKomponente = (health: 'ok' | 'stale', reading: { value: number; unit: string } | null): PlantComponent =>
+    ({
+      id: 'e-batt', entityId: 'e-batt', aspect: 'main', label: 'Speicher', alias: null, derivedLabel: 'Speicher',
+      renameable: true, role: 'storage', health, orphaned: false, reading, deviceIds: ['dev:gw'], provenance: null,
+    }) as unknown as PlantComponent;
+
+  const karteMit = (ton: 'ok' | 'warn', komponente: PlantComponent): GeraeteKarte[] => [
+    {
+      id: 'dev:gw', art: 'geraet', titel: 'Wechselrichter', untertitel: '', zustand: 'Liefert Daten', ton,
+      href: null, komponenten: [komponente], zusatz: null, gelesenAm: null,
+    } as GeraeteKarte,
+  ];
+
+  it('bleibt „unbekannt" (kein Warnton), solange die gesunde Zeile nur noch keine Lesung hat', () => {
+    const kopf = anlagenKopf(karteMit('ok', speicherKomponente('ok', null)), null, Date.now(), true);
+    expect(kopf.stand).toBe('unbekannt');
+    expect(kopf.werte).toEqual([]);
+  });
+
+  it('wird „veraltet" (orange), sobald das Gerät SELBST nicht mehr gesund ist', () => {
+    const kopf = anlagenKopf(karteMit('warn', speicherKomponente('stale', null)), null, Date.now(), true);
+    expect(kopf.stand).toBe('veraltet');
+  });
+
+  it('zeigt „aktuell", sobald eine echte Lesung da ist', () => {
+    const kopf = anlagenKopf(karteMit('ok', speicherKomponente('ok', { value: 76, unit: '%' })), null, Date.now(), true);
+    expect(kopf.stand).toBe('aktuell');
+    expect(kopf.werte).toHaveLength(1);
   });
 });
 

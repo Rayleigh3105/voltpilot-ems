@@ -778,36 +778,31 @@ describe('AufbauSection · der Kurzblick (E2) - für Geräte ohne eigene Seite',
   // der Geräteseite selbst (sie bietet beides inline, Inhalt der Geräteseite ist nicht Gegenstand dieser Fläche).
 
   /**
-   * Captain-Befund (vp-aufbau-geraete): eine frisch verbundene Box hat noch keinen Wechselrichter
-   * gemeldet - `batt` (battery-hybrid) wird zum Ersatzgerät „dev:gw" OHNE eigene Seite (genau der
-   * gemeldete Zustand: „Wartet auf die ersten Daten"). Die geschützte Grundausstattung trägt weder
-   * „Zuordnung ändern" noch „Komponente löschen" (E2) - vorher endete der Kurzblick hier tot. Jetzt
-   * bietet er denselben Weg wie die Geräteseite (E1); das „…"-Menü derselben Zeile prüft der
-   * nächste Fall (vp-wr-loeschen-2).
+   * S1/E7 (Konzept §6.2, §6.10, Befund B2): eine frisch verbundene Box, die noch nie eine Fassung
+   * angewandt hat und noch keinen Wechselrichter gemeldet hat - `batt` (battery-hybrid) wird zum
+   * Ersatzgerät „dev:gw" OHNE eigene Seite -, zeigt dafür keine Geräte-Zeile mehr, die vier leere
+   * Teile vorgaukelt: die Zeile heißt „Wechselrichter verbinden", gestrichelt, ein Tipp startet
+   * direkt die Gerätesuche statt des Kurzblicks. Entfernen bleibt trotzdem erreichbar - über das
+   * „…"-Menü derselben Zeile (vp-wr-loeschen-2, nächster Fall) -, das Konzept ersetzt den Fix aus
+   * PR #2050 nicht (§13).
    */
-  it('bietet dem geschützten battery-hybrid ohne Seite "Gerät entfernen" statt eines toten Endes', async () => {
+  it('die gestrichelte „Wechselrichter verbinden"-Zeile öffnet beim Tippen die Gerätesuche, nicht den Kurzblick', async () => {
     stub();
     vi.mocked(api.siteEntities).mockResolvedValue({
       ...entities,
       localSetup: entities.localSetup.filter((l) => l.kind !== 'inverter'),
     });
-    const abgemeldet = vi.spyOn(api, 'unregisterBattery').mockResolvedValue([] as never);
+    const F = geraetesucheFaelle(Date.now());
+    const start = vi.spyOn(api, 'geraetesucheStarten').mockResolvedValue(structuredClone(F.laeuft));
     rendere();
 
-    const dialog = await kurzblick(zeileMit('Wechselrichter'));
-    expect(within(dialog).queryByRole('link', { name: /Geräteseite/ })).toBeNull();
-    // Captain-Befund (PR #2050): wer "den Wechselrichter löschen" will, sucht nicht "Batterie abmelden" -
-    // der Knopf heißt "Gerät entfernen …", die Rückfrage dahinter nach dem Gerät (vp-wr-loeschen-2).
-    fireEvent.click(within(dialog).getByRole('button', { name: /Gerät entfernen/ }));
+    const zeile = await zeileMit('Wechselrichter verbinden');
+    expect(within(zeile).getByText('Tippen, um zu suchen')).toBeInTheDocument();
+    fireEvent.click(zeile);
 
-    const bestaetigen = await screen.findByRole('dialog', { name: '„Wechselrichter“ entfernen?' });
-    const confirm = within(bestaetigen).getByRole('button', { name: /Endgültig entfernen/ });
-    expect(confirm).toBeDisabled();
-    fireEvent.change(within(bestaetigen).getByRole('textbox'), { target: { value: 'Wechselrichter' } });
-    expect(confirm).toBeEnabled();
-    fireEvent.click(confirm);
-
-    await waitFor(() => expect(abgemeldet).toHaveBeenCalledWith(site.id));
+    expect(await screen.findByRole('dialog', { name: 'Geräte suchen' })).toBeInTheDocument();
+    expect(start).toHaveBeenCalledWith(site.id, 'gw', expect.any(String));
+    expect(screen.queryByRole('dialog', { name: '„Wechselrichter“ entfernen?' })).toBeNull();
   });
 
   /**
@@ -817,6 +812,8 @@ describe('AufbauSection · der Kurzblick (E2) - für Geräte ohne eigene Seite',
    * nicht gebaut (`mehr` hing an `href`, ein `dev:…`-Gerät hat keine Seite). Das Entfernen steht
    * jetzt DIREKT an der Zeile, heißt nach ihr („Wechselrichter entfernen …", Titel, Knopf und das
    * Wort zum Tippen sagen dasselbe), und die Rückfrage nennt Teile, Bleibendes und die Box-Folge.
+   * S1: die Zeile selbst heißt seitdem „Wechselrichter verbinden" (gestrichelt, Tipp = Suche) - das
+   * „…"-Menü bleibt unverändert am GERÄT (`g.titel` = „Wechselrichter"), nicht an der Anzeige.
    */
   it('trägt "Wechselrichter entfernen …" direkt im „…"-Menü der Ersatzgerät-Zeile ohne Seite', async () => {
     stub();
@@ -827,7 +824,7 @@ describe('AufbauSection · der Kurzblick (E2) - für Geräte ohne eigene Seite',
     const abgemeldet = vi.spyOn(api, 'unregisterBattery').mockResolvedValue([] as never);
     rendere();
 
-    const wr = await zeileMit('Wechselrichter');
+    const wr = await zeileMit('Wechselrichter verbinden');
     fireEvent.click(within(wr).getByRole('button', { name: 'Weitere Aktionen für Wechselrichter' }));
     const eintraege = await screen.findAllByRole('menuitem');
     expect(eintraege.at(-1)?.textContent).toContain('Wechselrichter entfernen …');
@@ -1260,6 +1257,24 @@ describe('AufbauSection · Hinzufügen (K6)', () => {
     rendere({ devices: [] });
     fireEvent.click(await screen.findByRole('button', { name: /Noch keine VoltPilot-Box – jetzt hinzufügen/ }));
     expect(await screen.findByRole('dialog', { name: 'VoltPilot-Box hinzufügen' })).toBeInTheDocument();
+  });
+
+  /**
+   * Review-Nachbesserung (zweite Runde): eine leere, geladene Liste (keine Box, keine Geräte) ist ein
+   * ehrliches Ergebnis - der Satz darf nicht verschwinden, nur weil `karten` leer statt `null` ist.
+   */
+  it('zeigt auch ganz ohne Box den warnenden Satz, nicht nur eine leere Fläche', async () => {
+    stub();
+    vi.mocked(api.siteEntities).mockResolvedValue({ registry: null, entities: [], localSetup: [], staleOnDevice: [] });
+    vi.mocked(api.siteSources).mockResolvedValue([]);
+    rendere({ devices: [] });
+    const satz = await waitFor(() => {
+      const el = document.querySelector('.vp-auf-satz');
+      if (!el) throw new Error('kein Satz');
+      return el as HTMLElement;
+    });
+    expect(satz.className).toContain('is-warn');
+    expect(satz.textContent).toContain('Noch kein Gerät verbunden');
   });
 
   it('sagt an einer leeren Box, dass dort noch kein Gerät hängt', async () => {
@@ -1739,36 +1754,183 @@ describe('AufbauSection · Ladesäule entfernen (vp-ladesaeule-entfernen)', () =
  * widersprachen der Telemetrie-Zeile darüber („Wartet auf die ersten Daten"). Ein Zustand, eine
  * Aussage: `everApplied=false` trägt EINEN Hinweis statt zweier sich widersprechender.
  */
-describe('AufbauSection · die drei Hinweise oben (Captain-Befund, vp-aufbau-hinweise)', () => {
+describe('AufbauSection · der eine Satz oben (Captain-Befund B1, S1/D5, vormals vp-aufbau-hinweise)', () => {
   afterEach(() => vi.restoreAllMocks());
 
-  const hinweisZeilen = () =>
-    within(document.querySelector('.vp-auf-hinweise') as HTMLElement).getAllByRole('listitem').map((li) => li.textContent);
-
-  it('behauptet ohne je angewandte Fassung keine erfundene Geschichte - EIN Hinweis statt zweier', async () => {
+  /**
+   * S1 (Befund B1): die früheren drei Hinweise zur selben Lage (`sollIstText`/`haltGrund` in der
+   * Hinweis-Liste, daneben der Satz) sind EIN Satz oben auf der Seite (`.vp-auf-satz`, `zentraleSatz`
+   * mit `everApplied`) - er behauptet ohne je angewandte Fassung keine erfundene Geschichte.
+   */
+  /**
+   * Review-Nachbesserung (29.11.2026): der Satz stand früher DOPPELT - „Box verbunden." oben UND
+   * nochmal als erster, erledigter Schritt. Solange die Schritte-Liste steht, IST ihr Titel der
+   * eine Satz - keine eigene `.vp-auf-satz`-Zeile daneben.
+   */
+  it('verdoppelt den Satz nicht - solange Schritte offen sind, ist „Noch n Schritte" der eine Satz', async () => {
     stub();
+    // Kein unübernommener Fund („goe-1") - sonst bliebe der Satz unabhängig von `everApplied` bei „1 neues
+    // Gerät wartet auf Übernahme" stehen und die Zustände wären nicht zu unterscheiden.
+    vi.mocked(api.siteEntities).mockResolvedValue({
+      ...entities,
+      localSetup: entities.localSetup.filter((l) => l.id !== 'goe-1'),
+    });
     portalVerwaltet({
       appliedAt: null,
       components: [{ id: 'batt', role: 'inverter', entityType: 'battery-hybrid', templateRef: 'builtin:deye:sun-30k', definitionVersion: 1, syncStatus: 'held' }],
     });
     rendere();
     await screen.findByText('Deye SUN-30K');
-    const zeilen = hinweisZeilen();
-    expect(zeilen.some((t) => t?.includes('neu eingerichtet'))).toBe(true);
-    expect(zeilen.some((t) => t?.includes('letzten Gerätestand') || t?.includes('zuletzt angewandten'))).toBe(false);
+    expect(document.querySelector('.vp-auf-satz')).toBeNull();
+    const titel = document.querySelector('.vp-auf-schritte-titel') as HTMLElement;
+    expect(titel.textContent).toMatch(/^Noch \d+ Schritte?$/);
+    expect(screen.queryByText(/letzten Gerätestand|zuletzt angewandten|neu eingerichtet/)).toBeNull();
   });
 
-  it('mit je angewandter Fassung bleibt der bisherige Hinweis unverändert (zwei Zeilen)', async () => {
+  /**
+   * Review-Nachbesserung: der Kopf-Punkt der Schritte-Liste liest dieselbe Ableitung (D5) wie der
+   * Satz - niemals das stille Grau der Geräte-Gesundheit für eine GESUNDE Box mitten in der
+   * Einrichtung (das läse sich wie „Box antwortet nicht"), sondern die Handlungsfarbe.
+   */
+  it('zeigt an einer gesunden, noch nicht fertigen Anlage die Handlungsfarbe - nie Grau', async () => {
     stub();
+    vi.mocked(api.siteEntities).mockResolvedValue({
+      ...entities,
+      localSetup: entities.localSetup.filter((l) => l.id !== 'goe-1'),
+    });
     portalVerwaltet({
-      appliedAt: '2026-01-01T00:00:00Z',
+      appliedAt: null,
       components: [{ id: 'batt', role: 'inverter', entityType: 'battery-hybrid', templateRef: 'builtin:deye:sun-30k', definitionVersion: 1, syncStatus: 'held' }],
     });
     rendere();
     await screen.findByText('Deye SUN-30K');
-    const zeilen = hinweisZeilen();
-    expect(zeilen.some((t) => t?.includes('letzten Gerätestand'))).toBe(true);
-    expect(zeilen.some((t) => t?.includes('keine Anbindung mehr hinterlegt'))).toBe(true);
-    expect(zeilen.some((t) => t?.includes('neu eingerichtet'))).toBe(false);
+    const titel = document.querySelector('.vp-auf-schritte-titel') as HTMLElement;
+    expect(titel.className).not.toContain('is-off');
+    expect(titel.className).not.toContain('is-warn');
+    expect(titel.className).toContain('is-gang');
+  });
+
+  /**
+   * Ohne Schritte-Liste (box-verwaltete Anlage, kein Portal-Weg zum Einrichten) steht der Satz
+   * weiter für sich - grün, sobald alles läuft.
+   */
+  it('zeigt ohne Schritte-Liste weiter den eigenständigen Satz - grün, sobald alles läuft', async () => {
+    stub();
+    vi.mocked(api.siteEntities).mockResolvedValue({
+      ...entities,
+      localSetup: entities.localSetup.filter((l) => l.id !== 'goe-1'),
+    });
+    portalVerwaltet({
+      componentAuthority: 'box',
+      appliedAt: '2026-01-01T00:00:00Z',
+      components: [{ id: 'batt', role: 'inverter', entityType: 'battery-hybrid', templateRef: 'builtin:deye:sun-30k', definitionVersion: 1, syncStatus: 'in_sync' }],
+    });
+    rendere();
+    await screen.findByText('Deye SUN-30K');
+    const satz = document.querySelector('.vp-auf-satz') as HTMLElement;
+    expect(satz.textContent).toBe('Alles verbunden.');
+    expect(satz.className).toContain('is-ok');
+    expect(document.querySelector('.vp-auf-schritte')).toBeNull();
+  });
+});
+
+describe('AufbauSection · „Noch n Schritte" (E7, S1)', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  /**
+   * Review-Nachbesserung: eine Box, die nicht antwortet, ist nicht „erledigt" - der Schritt „Box
+   * verbunden" bleibt offen, UND der Kopf warnt (orange) über dieselbe Ableitung (D5).
+   */
+  /**
+   * Review-Nachbesserung (29.11.2026, zweite Runde): eine Box, die seit Minuten nicht antwortet, ist
+   * eine Störung, kein Einrichtungsschritt - die Liste tritt zurück, der eine Satz benennt sie.
+   */
+  it('zeigt bei einer Box, die nicht antwortet, nur den benennenden Satz - keine Schritte-Liste', async () => {
+    stub();
+    vi.mocked(api.siteEntities).mockResolvedValue({ ...entities, localSetup: [] });
+    portalVerwaltet({ appliedAt: null });
+    rendere({ devices: [{ ...boxDevice, lastSeenAt: new Date(Date.now() - 47 * 60_000).toISOString() }] });
+
+    const satz = await waitFor(() => {
+      const el = document.querySelector('.vp-auf-satz');
+      if (!el) throw new Error('kein Satz');
+      return el as HTMLElement;
+    });
+    expect(satz.className).toContain('is-warn');
+    expect(satz.textContent).toContain('Ihre Box meldet sich gerade nicht');
+    expect(document.querySelector('.vp-auf-schritte')).toBeNull();
+  });
+
+  /**
+   * Review-Nachbesserung (zweite Runde, Punkt 2): ein Gerät kann nicht aktueller sein als die Box,
+   * die es liest - eine seit Minuten stille Box darf keine grüne „Liefert Daten"-Zeile dahinter
+   * stehen lassen.
+   */
+  it('zeigt ein Gerät hinter einer stillen Box nicht mehr als „Liefert Daten"', async () => {
+    stub();
+    portalVerwaltet({ appliedAt: '2026-01-01T00:00:00Z' });
+    rendere({ devices: [{ ...boxDevice, lastSeenAt: new Date(Date.now() - 47 * 60_000).toISOString() }] });
+
+    await waitFor(() => expect(document.querySelector('.vp-auf-satz')).not.toBeNull());
+    const zeile = await waitFor(() => {
+      const el = document.querySelector('[data-aufbau-geraet="inv"]');
+      if (!el) throw new Error('keine Gerätezeile');
+      return el as HTMLElement;
+    });
+    expect(zeile).not.toHaveTextContent('Liefert Daten');
+    expect(zeile).toHaveTextContent('Meldet sich gerade nicht');
+  });
+
+  it('zeigt die Liste auf einer frischen Anlage, „Wechselrichter verbinden" als nächstes, „Suchen" startet die Suche', async () => {
+    stub();
+    // Ganz frisch: keine Quelle gemeldet - sonst zählte „Wechselrichter verbinden" schon über die
+    // Fronius-PV-Quelle (die kein Hauptgerät ist) als erledigt.
+    vi.mocked(api.siteEntities).mockResolvedValue({ ...entities, localSetup: [] });
+    portalVerwaltet({ appliedAt: null });
+    const F = geraetesucheFaelle(Date.now());
+    const start = vi.spyOn(api, 'geraetesucheStarten').mockResolvedValue(structuredClone(F.laeuft));
+    rendere();
+
+    const karte = await waitFor(() => {
+      const el = document.querySelector('.vp-auf-schritte');
+      if (!el) throw new Error('keine Schritte-Karte');
+      return el as HTMLElement;
+    });
+    expect(karte).toHaveAttribute('aria-label', 'Noch 4 Schritte');
+    expect(within(karte).getByText('Box verbunden').closest('li')).toHaveClass('is-done');
+    expect(within(karte).getByText('Wechselrichter verbinden').closest('li')).toHaveClass('is-current');
+    expect(within(karte).getByText('Strompreis angeben').closest('li')).toHaveClass('is-todo');
+
+    // Review-Nachbesserung (29.11.2026, D5): ein Schritt, der einfach noch nicht erledigt ist, ist keine
+    // Störung - der Zähler und die Anlagen-Zeile dürfen auf einer frischen, gesunden Anlage nicht warnen.
+    expect(screen.queryByText(/braucht Aufmerksamkeit/)).toBeNull();
+    expect(screen.queryByText(/keine aktuellen Werte/)).toBeNull();
+
+    fireEvent.click(within(karte).getByRole('button', { name: 'Suchen' }));
+    expect(await screen.findByRole('dialog', { name: 'Geräte suchen' })).toBeInTheDocument();
+    expect(start).toHaveBeenCalledWith(site.id, 'gw', expect.any(String));
+  });
+
+  it('zählt „Wechselrichter verbinden", Strompreis und Einspeisung als erledigt, sobald die Daten da sind', async () => {
+    stub();
+    vi.mocked(api.siteEntities).mockResolvedValue({
+      ...entities,
+      localSetup: entities.localSetup.filter((l) => l.id !== 'goe-1'),
+    });
+    portalVerwaltet({ appliedAt: '2026-01-01T00:00:00Z' });
+    vi.spyOn(api, 'einspeiseverguetung').mockResolvedValue({ zustand: 'eeg' } as never);
+    rendere({ site: { ...site, tarifArt: 'fest', tarifParamCtKwh: 32.5 } });
+
+    await screen.findByText('Deye SUN-30K');
+    const karte = await waitFor(() => {
+      const el = document.querySelector('.vp-auf-schritte');
+      if (!el) throw new Error('keine Schritte-Karte');
+      return el as HTMLElement;
+    });
+    expect(karte).toHaveAttribute('aria-label', 'Noch 1 Schritt');
+    expect(within(karte).getByText('Wechselrichter verbinden').closest('li')).toHaveClass('is-done');
+    expect(within(karte).getByText('Strompreis angeben').closest('li')).toHaveClass('is-done');
+    expect(within(karte).getByText('Einspeisung angeben').closest('li')).toHaveClass('is-done');
+    expect(within(karte).getByText('Steuerung wählen').closest('li')).toHaveClass('is-current');
   });
 });

@@ -391,6 +391,29 @@ describe('zentraleListe · Ehrlichkeit', () => {
   });
 });
 
+/**
+ * Review-Nachbesserung (29.11.2026, zweite Runde, S1/D5): ein Gerät kann nicht aktueller sein als
+ * die Box, die es liest - „Liefert Daten" grün hinter einer seit Minuten stillen Box wäre unmöglich.
+ */
+describe('zentraleListe · ein Gerät kann nicht aktueller sein als seine Box (D5)', () => {
+  const boxStill: Device = { ...BOX, lastSeenAt: new Date(NOW - 47 * 60_000).toISOString() };
+
+  it('trägt die Geräte-Zeile „Meldet sich gerade nicht", sobald die Box seit Minuten nicht antwortet', () => {
+    const k = zentraleListe(input({ devices: [boxStill] }));
+    const deye = karte(k, 'inverter')!;
+    expect(deye.ton).toBe('warn');
+    expect(deye.zustand).toMatch(/^Meldet sich gerade nicht · vor/);
+    const box = k.find((x) => x.art === 'box')!;
+    expect(box.ton).toBe('warn');
+  });
+
+  it('bleibt unverändert „Liefert Daten", solange die Box selbst antwortet', () => {
+    const k = zentraleListe(input());
+    const deye = karte(k, 'inverter')!;
+    expect(deye.ton).toBe('ok');
+  });
+});
+
 describe('zentraleSatz · EIN Satz über die Gesundheit', () => {
   it('ist grün, wenn Box und alle Geräte liefern', () => {
     const ohneAusnahmen = zentraleListe(
@@ -402,7 +425,51 @@ describe('zentraleSatz · EIN Satz über die Gesundheit', () => {
     );
     const s = zentraleSatz(ohneAusnahmen);
     expect(s.ton).toBe('ok');
-    expect(s.text).toBe('Box verbunden · alle 2 Geräte liefern Daten.');
+    expect(s.text).toBe('Alles verbunden.');
+  });
+
+  it('ist grau „Box verbunden", solange noch nie eine Fassung angewandt wurde (S1/D5)', () => {
+    const ohneAusnahmen = zentraleListe(
+      input({
+        model: plantModel(ENTITIES, TOPOLOGY, LOCAL.slice(0, 2), SOURCES),
+        localSetup: LOCAL.slice(0, 2),
+        charging: null,
+      }),
+    );
+    const s = zentraleSatz(ohneAusnahmen, false);
+    expect(s.ton).toBe('off');
+    expect(s.text).toBe('Box verbunden.');
+  });
+
+  // Die Ausnahme des generischen Ersatzgeräts ohne Seite (Befund B2) lebt jetzt in `zentraleListe`
+  // selbst (`ton: 'ok'` ohne je angewandte Fassung) - belegt in `aufbauBaum.test.ts`
+  // („ohne je angewandte Fassung ist das Ersatzgerät „Wechselrichter" ok …"), EIN Punkt statt eines
+  // zweiten Filters hier.
+
+  it('bleibt bernstein und nennt das Gerät, auch ohne je angewandte Fassung', () => {
+    const still = SOURCES.map((s) =>
+      s.sourceId === 'src-a' ? { ...s, health: 'stale' as const } : s,
+    );
+    const entitiesStill = ENTITIES.map((e) =>
+      e.id === 'fr1'
+        ? { ...e, observed: { health: 'stale' } as unknown as SiteEntity['observed'] }
+        : e,
+    );
+    const topoStill = {
+      ...TOPOLOGY,
+      entities: TOPOLOGY.entities.map((e) => (e.id === 'fr1' ? { ...e, health: 'stale' } : e)),
+    } as SiteTopology;
+    const k = zentraleListe(
+      input({
+        model: plantModel(entitiesStill, topoStill, LOCAL.slice(0, 2), still),
+        localSetup: LOCAL.slice(0, 2),
+        sources: still,
+        charging: null,
+      }),
+    );
+    const s = zentraleSatz(k, false);
+    expect(s.ton).toBe('warn');
+    expect(s.text).toContain('„Dach Süd"');
   });
 
   it('nennt das neue Gerät - und wird dadurch bernstein', () => {

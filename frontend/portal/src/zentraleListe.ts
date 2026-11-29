@@ -84,9 +84,9 @@ export interface GeraeteKarte {
   quelle?: AdoptableSource;
 }
 
-/** Der eine Satz über der Liste. */
+/** Der eine Satz über der Liste. `off` = grau, während die Anlage noch eingerichtet wird (S1/D5). */
 export interface ZentraleSatz {
-  ton: 'ok' | 'warn';
+  ton: GeraetTon;
   text: string;
 }
 
@@ -191,6 +191,12 @@ export interface ZentraleListeInput {
    * auf Daten - die Box liest es gar nicht; ohne die Angabe gilt das alte Wort.
    */
   abgelehnt?: ReadonlyMap<string, string> | null;
+  /**
+   * Trägt diese Anlage je eine angewandte Fassung (`components.appliedAt != null`)? Default `true`
+   * hält bestehende Aufrufe unverändert. S1/D5: ohne je angewandte Fassung ist das Ersatzgerät ohne
+   * Seite (Befund B2) KEIN Gerät, das „sich nicht meldet" - es ist die Einrichtung selbst.
+   */
+  everApplied?: boolean;
   now?: number;
 }
 
@@ -229,10 +235,16 @@ export function zentraleListe(input: ZentraleListeInput): GeraeteKarte[] {
 
   // --- Die EINE VoltPilot-Box ------------------------------------------------
   const boxen = input.devices ?? [];
+  // S1/D5 (Review-Nachbesserung): EIN Gerät kann nicht aktueller sein als die Box, die es liest - ohne
+  // ihre Verbindung ist kein Wert dahinter neu. Der Geräte-Schleife unten gereicht, nie zweimal berechnet.
+  let boxGesundheit: ComponentHealth | null = null;
+  let boxAlter: string | null = null;
   if (boxen.length > 0) {
     const box = boxen.find((d) => d.externalRef === boxRef);
     if (box) {
       const health = boxHealth([box], input.devicesFetchedAt, now);
+      boxGesundheit = health;
+      boxAlter = box.lastSeenAt;
       const n = model.devices.length;
       karten.push({
       id: `box:${box.externalRef}`,
@@ -252,6 +264,7 @@ export function zentraleListe(input: ZentraleListeInput): GeraeteKarte[] {
       });
     }
   }
+  const boxOffline = boxGesundheit != null && boxGesundheit !== 'ok';
 
   // --- Die Geräte AN der Box -------------------------------------------------
   const komponenteVon = (id: string): PlantComponent | undefined =>
@@ -282,15 +295,29 @@ export function zentraleListe(input: ZentraleListeInput): GeraeteKarte[] {
     // „Wartet auf die ersten Daten“. Liefert es trotzdem (eine andere Komponente derselben Karte), gilt das.
     const grund = d.health === 'ok' ? undefined
       : komponenten.map((c) => input.abgelehnt?.get(c.entityId)).find((g): g is string => Boolean(g));
+    const titel = customerName || d.label;
+    // S1/D5 (Befund B2): das generische Ersatzgerät ohne Seite (`dev:…`, Titel „Wechselrichter" nur
+    // aus `fallbackDeviceLabel`, nie ein Kundenname) ist ohne je angewandte Fassung die Einrichtung
+    // selbst, kein Gerät, das „sich nicht meldet" - EIN `ton: 'ok'` hier trägt Satz, Schritte-Liste,
+    // Zeile UND den Aufmerksamkeits-Zähler gleichermaßen (keine vier verschiedenen Stellen).
+    const istSetupPlatzhalter = !input.everApplied && !customerName && d.id.startsWith('dev:') && titel === 'Wechselrichter';
+    // S1/D5 (Review-Nachbesserung): eine Box, die seit n Minuten nicht antwortet, kann kein Gerät
+    // dahinter aktuell beliefert haben - „Liefert Daten" grün wäre unmöglich. Dieselbe Quelle (die
+    // Box-Gesundheit oben) trägt deshalb auch die Geräte-Zeile, nicht ihr eigener, älterer Schnappschuss.
+    const wegenBox = boxOffline && !grund && !d.nurGesteuert && !istSetupPlatzhalter;
     karten.push({
       id: d.id,
       art: 'geraet',
-      titel: customerName || d.label,
+      titel,
       technischerName: customerName ? d.label : null,
       untertitel: geraeteArtWort(art, rolleVon(d.id), komponenten),
-      ...(grund ? zustandFelder(BOX_LIEST_NICHT, null) : zustandFelder(d.state, alter(leseZeit(d.id), now))),
+      ...(grund
+        ? zustandFelder(BOX_LIEST_NICHT, null)
+        : wegenBox
+          ? zustandFelder('Meldet sich gerade nicht', alter(boxAlter, now))
+          : zustandFelder(d.state, alter(leseZeit(d.id), now))),
       gelesenAm: leseZeit(d.id),
-      ton: grund ? 'warn' : d.nurGesteuert ? 'ok' : HEALTH_TON[d.health],
+      ton: grund ? 'warn' : d.nurGesteuert || istSetupPlatzhalter ? 'ok' : wegenBox ? 'warn' : HEALTH_TON[d.health],
       nurGesteuert: grund ? false : d.nurGesteuert,
       href: eigeneKomponenteId
         ? komponenteHash(siteId, eigeneKomponenteId)
@@ -397,9 +424,18 @@ function boxHealth(
  * Vier-Zahlen-Kopfzeile. Er folgt der Regel von `komponenten.plantHeadline` -
  * grün NUR, wenn alle liefern; sonst bernstein, **und er nennt das schweigende
  * Gerät beim Namen** (dieselbe Mechanik wie der Cockpit-Satz).
+ *
+ * `everApplied` (S1/E7/D5, Konzept `vp-anlage-konzept-n1` §6.2/§6.13): ohne je
+ * angewandte Fassung UND ohne Störung ist eine verbundene Box grau „Box
+ * verbunden" - es gibt noch nichts, das „alles" wäre. Dieselbe Ableitung trägt
+ * auch die Schritte-Liste und die gestrichelte Platzhalter-Zeile - EIN
+ * Zustand, keine drei verschiedenen Sätze zur selben Lage (Befund B1).
  */
-export function zentraleSatz(karten: GeraeteKarte[]): ZentraleSatz {
+export function zentraleSatz(karten: GeraeteKarte[], everApplied = true): ZentraleSatz {
   const box = karten.find((k) => k.art === 'box');
+  // Das generische Ersatzgerät ohne Seite (Befund B2) trägt ohne je angewandte Fassung schon hier
+  // `ton: 'ok'` (`zentraleListe`, derselbe Parameter `everApplied`) - es ist die Einrichtung, noch
+  // nicht ihr Ergebnis, und zählt deshalb nicht als still/gestört. EINE Ableitung (D5), nicht zwei.
   const geraete = karten.filter((k) => k.art === 'geraet' || k.art === 'ladepunkt');
   const neu = karten.filter((k) => k.art === 'neu').length;
   const verwaist = karten.find((k) => k.art === 'verwaist');
@@ -411,6 +447,17 @@ export function zentraleSatz(karten: GeraeteKarte[]): ZentraleSatz {
     };
   }
 
+  const still = geraete.filter((g) => g.ton !== 'ok');
+  const alleKlar = still.length === 0 && neu === 0 && !verwaist && box?.ton === 'ok';
+
+  if (!everApplied && alleKlar) {
+    return { ton: 'off', text: 'Box verbunden.' };
+  }
+  if (alleKlar && geraete.length > 0) {
+    // Alles läuft - EIN Wort statt der Bauteil-Liste (Konzept: „Alles verbunden").
+    return { ton: 'ok', text: 'Alles verbunden.' };
+  }
+
   const teile: string[] = [];
   const boxSatz = box
     ? box.ton === 'ok'
@@ -419,7 +466,6 @@ export function zentraleSatz(karten: GeraeteKarte[]): ZentraleSatz {
     : null;
   if (boxSatz) teile.push(boxSatz);
 
-  const still = geraete.filter((g) => g.ton !== 'ok');
   if (geraete.length === 0) {
     teile.push('noch kein Gerät gemeldet');
   } else if (still.length === 0) {
