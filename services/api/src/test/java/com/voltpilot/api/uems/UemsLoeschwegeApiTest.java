@@ -289,6 +289,38 @@ class UemsLoeschwegeApiTest {
     }
 
     /**
+     * vp-anlage-s6 Review-Punkt 1 (zweite Runde): {@code BoxAusbauenService} ist geteilt - die
+     * afterCommit()-Verschiebung der externen Aufrufe (Review-Runde 1) gilt deshalb auch für das
+     * GEWÖHNLICHE "Gerät entfernen" (DELETE /api/v1/devices/{id}), nicht nur für das
+     * Anlage-löschen aus der ersten Runde. Sicher ist das: die Transaktion dieses Aufrufs committet,
+     * BEVOR die Methode zurückkehrt (Spring führt afterCommit() synchron im selben Aufruf aus) - für
+     * diesen einzelnen Weg ändert sich an der beobachtbaren Reihenfolge nichts, nur der bisher nicht
+     * abgedeckte Fall eines scheiternden Commits wird sicherer. Die OTA-Zuweisungszeile bleibt dabei
+     * bewusst VOR dem Commit (DB-Seite, keine externe Wirkung) - {@code RolloutRepository} schreibt
+     * über eine eigene, BYPASSRLS-admin-JdbcTemplate ohne Spring-@Transactional; liefe sie stattdessen
+     * in einem afterCommit()-Callback, griffe sie auf eine Verbindung zu, die Spring zu diesem
+     * Zeitpunkt schon als abgeschlossen markiert hat, und eine dort neu geöffnete, nie committete
+     * Transaktion würde beim Zurückgeben an den Pool stillschweigend verworfen. Echte DB, kein Mock.
+     */
+    @Test
+    void s6_geraetEntfernenRaeumtDieOtaZeileVorDemCommitAb() {
+        Werk w = werk("S6-OTA-Einzelgerät");
+        long releaseSeq = root.queryForObject("SELECT coalesce(max(release_seq), 0) + 1 FROM edge_release",
+                Long.class);
+        root.update("INSERT INTO edge_release (release_seq, version) VALUES (?, ?)", releaseSeq,
+                "edge-s6-test-" + releaseSeq);
+        root.update("INSERT INTO device_update_target (device_id, release_seq, release_version, assigned_by) "
+                + "VALUES (?, ?, ?, 'test')", w.box(), releaseSeq, "edge-s6-test-" + releaseSeq);
+
+        assertThat(status(rufe(HttpMethod.DELETE, "/api/v1/devices/" + w.box(), w.admin()))).isEqualTo(204);
+
+        assertThat(anzahl("SELECT count(*) FROM device_update_target WHERE device_id = ?", w.box()))
+                .as("die Zuweisung ist weg, nicht erst nach einem nie erfolgten Commit verloren").isZero();
+        assertThat(anzahl("SELECT count(*) FROM rollout_event WHERE device_id = ? AND event = ?", w.box(),
+                "target_cleared_on_unclaim")).as("das Journal trägt das Ereignis").isOne();
+    }
+
+    /**
      * vp-anlage-konzept-n1 E6 (Scheibe S6): „Anlage löschen" meldet eine noch zugeordnete, aber
      * untätige Box MIT ab - kein Umweg mehr über „Entfernen Sie die Box zuerst im Aufbau". Eine offene
      * Zuständigkeit der Box schließt dabei automatisch, statt den alten
@@ -322,6 +354,17 @@ class UemsLoeschwegeApiTest {
         root.update("DELETE FROM data_source_assignment WHERE data_source_id = ?", quelle);
         root.update("DELETE FROM data_source WHERE id = ?", quelle);
 
+        // vp-anlage-s6 Review-Punkt 1 (zweite Runde): die Box trägt eine zugewiesene
+        // OTA-Aktualisierung - device_update_target hat KEIN ON DELETE CASCADE auf device, eine
+        // liegengebliebene Zeile würde hier zu einer verwaisten Zeile ohne Gerät, nicht automatisch
+        // verschwinden.
+        long releaseSeq = root.queryForObject("SELECT coalesce(max(release_seq), 0) + 1 FROM edge_release",
+                Long.class);
+        root.update("INSERT INTO edge_release (release_seq, version) VALUES (?, ?)", releaseSeq,
+                "edge-s6-test-" + releaseSeq);
+        root.update("INSERT INTO device_update_target (device_id, release_seq, release_version, assigned_by) "
+                + "VALUES (?, ?, ?, 'test')", w.box(), releaseSeq, "edge-s6-test-" + releaseSeq);
+
         // Ohne jede Datenquelle: die untätige Box ist der einzige Rest - "Anlage löschen" baut sie
         // selbst aus, ohne dass die Kundin vorher „Box entfernen" im Aufbau suchen muss.
         ResponseEntity<JsonNode> loeschen = rufe(HttpMethod.DELETE, "/api/v1/sites/" + w.an1(), w.admin());
@@ -330,6 +373,10 @@ class UemsLoeschwegeApiTest {
         assertThat(anzahl("SELECT count(*) FROM site WHERE id = ?", w.an1())).isZero();
         assertThat(anzahl("SELECT count(*) FROM device WHERE id = ?", w.box()))
                 .as("Box kaskadiert mit der Anlage").isZero();
+        assertThat(anzahl("SELECT count(*) FROM device_update_target WHERE device_id = ?", w.box()))
+                .as("die OTA-Zuweisung bleibt nicht als Datenleiche ohne Gerät zurück").isZero();
+        assertThat(anzahl("SELECT count(*) FROM rollout_event WHERE device_id = ? AND event = ?", w.box(),
+                "target_cleared_on_unclaim")).as("das Journal trägt das Ereignis trotzdem").isOne();
         // Die Messwert-Strecke verschwindet mit der ganzen Anlage (uems_messwerte_der_anlage_entfernen) -
         // anders als beim einzelnen Abmelden (A14), das Werte für die weiterlebende Anlage behält.
         // messreihe_ereignis ist ein Protokoll ohne Kundeninhalt (KundeDatenBestand) und bleibt davon unberührt.

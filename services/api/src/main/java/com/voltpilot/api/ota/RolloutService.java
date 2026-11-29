@@ -187,6 +187,19 @@ public class RolloutService {
      * -Präzedenz).
      */
     public void onDeviceUnclaimed(UUID tenantId, UUID siteId, UUID deviceId) {
+        dropTargetRowOnUnclaim(deviceId);
+        publishTargetClearedOnUnclaim(tenantId, siteId, deviceId);
+    }
+
+    /**
+     * DB-Hälfte von {@link #onDeviceUnclaimed}: Zuweisung löschen, Ereignis anhängen - KEIN
+     * MQTT. Ein Aufrufer, der den Broker-Teil hinter einen Commit schieben muss
+     * (vp-anlage-s6 review: eine Datenbank-Operation in einem {@code afterCommit()}-Callback
+     * läuft sonst auf einer bereits als abgeschlossen markierten Verbindung und wird beim
+     * Rückgeben an den Pool verworfen, ohne je zu committen), ruft diese Hälfte SYNCHRON vor
+     * dem Commit und {@link #publishTargetClearedOnUnclaim} danach.
+     */
+    public void dropTargetRowOnUnclaim(UUID deviceId) {
         try {
             if (rollouts.deleteTarget(deviceId)) {
                 rollouts.appendEvent(SYSTEM_ACTOR, "target_cleared_on_unclaim", null, deviceId,
@@ -196,6 +209,10 @@ public class RolloutService {
             log.warn("could not drop the OTA target of unclaimed device {}: {}", deviceId,
                     e.getMessage());
         }
+    }
+
+    /** MQTT-Hälfte von {@link #onDeviceUnclaimed}: leert nur den retained Slot. */
+    public void publishTargetClearedOnUnclaim(UUID tenantId, UUID siteId, UUID deviceId) {
         publisher.ifAvailable(p -> p.clearTarget(tenantId, siteId, deviceId));
     }
 
