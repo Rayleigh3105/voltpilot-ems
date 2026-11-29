@@ -155,6 +155,12 @@ func (t *transport) start(ctx context.Context) error {
 	// does not support. Picking it before scheduling the goroutine left a
 	// gap wide enough for a concurrent process to win the just-closed port
 	// under the full suite's parallel load ("Port belegt?", PR #1807).
+	//
+	// That gap is now small, not zero: a concurrent process can still win the
+	// chosen port in the instant between our close and the library's Listen.
+	// This function reports that as an honest error rather than hiding it -
+	// Server.Start (Port == 0 only) is the one that retries with a fresh
+	// port, so the residual race costs a retry, not a flaky test.
 	portC := make(chan int, 1)
 	go func() {
 		defer close(t.done)

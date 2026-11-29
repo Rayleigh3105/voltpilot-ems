@@ -286,15 +286,35 @@ func (s *Server) Start(ctx context.Context) error {
 	if !s.opts.Enabled {
 		return nil
 	}
-	return s.startOnce(ctx)
+	// Port 0 (Tests, Entwicklung): transport.start already narrows the
+	// choose-then-bind gap to the smallest window reachable without a
+	// listener hand-off the ocpp-go library does not support (see its
+	// comment) - but it cannot close that gap to zero, so a concurrent
+	// process can still win the just-chosen port once in a while under the
+	// full suite's parallel load. The two fixes are not alternatives: the
+	// narrowed gap makes the collision rare, and THIS retry turns that rare
+	// collision into a fresh port instead of a failed test - neither alone
+	// is deterministic (a wide gap with a retry still loses often enough to
+	// matter; a narrow gap with no retry still loses occasionally, as removing
+	// this retry on 28.11.2026 promptly proved - PR #1807/#2063 review). A
+	// fixed, configured port is never a race, so it keeps exactly one
+	// attempt and its honest error.
+	versuche := 1
+	if s.opts.Port == 0 {
+		versuche = 3
+	}
+	var err error
+	for i := 0; i < versuche; i++ {
+		if err = s.startOnce(ctx); err == nil || ctx.Err() != nil {
+			break
+		}
+	}
+	return err
 }
 
-// startOnce opens the server on the configured port, or a fresh free one
-// (Port == 0: tests, development). transport.start picks that free port
-// itself, immediately before the library's own bind, which is the earliest
-// point reachable without a listener hand-off the library does not support
-// - see its comment for why a retry here would only paper over a residual
-// race rather than close it.
+// startOnce is one attempt of Start: on the configured port, or a fresh free
+// one (Port == 0: tests, development) that transport.start picks itself,
+// immediately before the library's own bind.
 func (s *Server) startOnce(ctx context.Context) error {
 	t := newTransport(s, s.opts.Port, s.opts.URLPath)
 	s.mu.Lock()
@@ -613,9 +633,11 @@ func (s *Server) persistLocked() error {
 // when Port is 0 (tests): the library binds ":port" itself and exposes the
 // resolved address only through an unsynchronised field, so we choose the port
 // up front instead of reading it back. transport.start calls this through
-// waehleFreienPort immediately before the library's own bind - see its
-// comment for why that, not a retry, is what closes the "Port belegt?" gap
-// (PR #1807).
+// waehleFreienPort immediately before the library's own bind, which narrows
+// the "Port belegt?" gap (PR #1807) to the smallest reachable without a
+// listener hand-off; Start's retry then covers what that narrowing cannot
+// close. waehleFreienPort is a var so a test can hand back an unbindable
+// port once, to prove the retry picks a fresh one.
 var waehleFreienPort = freePort
 
 func freePort() (int, error) {
