@@ -18,12 +18,12 @@ import (
 // deliver the retained message again; it is then the CURRENT one, so the
 // sequence may repeat a value but never go back.
 func TestTheBusDeliversOneTopicInOrder(t *testing.T) {
-	addr := freeAddr(t)
-	bus, err := localbus.Start(addr, nil)
+	bus, err := localbus.Start("127.0.0.1:0", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = bus.Close() })
+	addr := bus.Addr()
 	if err := bus.Publish(TopicSourcesConfig, []byte("0"), true); err != nil {
 		t.Fatal(err)
 	}

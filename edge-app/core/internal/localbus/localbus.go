@@ -272,6 +272,17 @@ const (
 // Bus wraps the embedded broker.
 type Bus struct {
 	server *mqtt.Server
+	tcp    *listeners.TCP
+}
+
+// Addr returns the listener's actual bound address - the OS-assigned port
+// when Start ran with addr ":0" or "127.0.0.1:0". Reading it back here
+// (AddListener binds synchronously in Start, before this can be called)
+// avoids the classic probe-close-reuse race of a caller listening on ":0"
+// itself to "reserve" a free port and then handing that address to Start:
+// another process can grab the just-closed port first.
+func (b *Bus) Addr() string {
+	return b.tcp.Address()
 }
 
 // listenerID names the single TCP listener the bus runs on. Close() needs it
@@ -299,7 +310,7 @@ func Start(addr string, logger *slog.Logger) (*Bus, error) {
 			slog.Error("local bus stopped", "err", err)
 		}
 	}()
-	return &Bus{server: server}, nil
+	return &Bus{server: server, tcp: tcp}, nil
 }
 
 // Subscribe registers an inline handler for a local topic.

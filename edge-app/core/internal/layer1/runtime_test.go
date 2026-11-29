@@ -40,11 +40,11 @@ func freeAddr(t *testing.T) string {
 
 func newRig(t *testing.T, opts Options) *rig {
 	t.Helper()
-	addr := freeAddr(t)
-	bus, err := localbus.Start(addr, nil)
+	bus, err := localbus.Start("127.0.0.1:0", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
+	addr := bus.Addr()
 	sim, err := v5sim.Start("127.0.0.1:0", testSerial)
 	if err != nil {
 		t.Fatal(err)

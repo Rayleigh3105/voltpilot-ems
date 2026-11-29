@@ -286,38 +286,19 @@ func (s *Server) Start(ctx context.Context) error {
 	if !s.opts.Enabled {
 		return nil
 	}
-	// Port 0 (Tests, Entwicklung): ein freier Port wird gesucht, freigegeben und
-	// erst von der Bibliothek wieder gebunden - dazwischen kann ihn ein anderer
-	// Prozess nehmen (unter Last im Volllauf gesehen, 28.11.2026: "Port belegt?").
-	// Dann mit einem frischen Port erneut, höchstens dreimal. Ein fest
-	// eingestellter Port bleibt bei genau einem Versuch und seinem ehrlichen Fehler.
-	versuche := 1
-	if s.opts.Port == 0 {
-		versuche = 3
-	}
-	var err error
-	for i := 0; i < versuche; i++ {
-		if err = s.startOnce(ctx); err == nil || ctx.Err() != nil {
-			break
-		}
-	}
-	return err
+	return s.startOnce(ctx)
 }
 
-// startOnce is one attempt of Start on the configured port, or a fresh free one.
+// startOnce opens the server on the configured port, or a fresh free one
+// (Port == 0: tests, development). transport.start picks that free port
+// itself, immediately before the library's own bind, which is the earliest
+// point reachable without a listener hand-off the library does not support
+// - see its comment for why a retry here would only paper over a residual
+// race rather than close it.
 func (s *Server) startOnce(ctx context.Context) error {
-	port := s.opts.Port
-	if port == 0 {
-		p, err := waehleFreienPort()
-		if err != nil {
-			return fmt.Errorf("kein freier Port für den Ladepunkt-Server: %w", err)
-		}
-		port = p
-	}
-	t := newTransport(s, port, s.opts.URLPath)
+	t := newTransport(s, s.opts.Port, s.opts.URLPath)
 	s.mu.Lock()
 	s.transport = t
-	s.port = port
 	s.mu.Unlock()
 
 	if err := t.start(ctx); err != nil {
@@ -328,11 +309,12 @@ func (s *Server) startOnce(ctx context.Context) error {
 		return err
 	}
 	s.mu.Lock()
+	s.port = t.port
 	s.listening = true
 	s.startErr = ""
 	s.mu.Unlock()
 	s.log.Info("OCPP central system listening",
-		"port", port, "path", s.opts.URLPath, "chargers", len(s.chargers))
+		"port", t.port, "path", s.opts.URLPath, "chargers", len(s.chargers))
 	return nil
 }
 
@@ -630,9 +612,10 @@ func (s *Server) persistLocked() error {
 // freePort asks the OS for an unused TCP port and hands it back. Used only
 // when Port is 0 (tests): the library binds ":port" itself and exposes the
 // resolved address only through an unsynchronised field, so we choose the port
-// up front instead of reading it back.
-// waehleFreienPort is the port choice of Start in port-0 mode; a test swaps it
-// to provoke the race between choosing and binding.
+// up front instead of reading it back. transport.start calls this through
+// waehleFreienPort immediately before the library's own bind - see its
+// comment for why that, not a retry, is what closes the "Port belegt?" gap
+// (PR #1807).
 var waehleFreienPort = freePort
 
 func freePort() (int, error) {

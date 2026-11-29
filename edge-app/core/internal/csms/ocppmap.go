@@ -144,14 +144,43 @@ func (t *transport) start(ctx context.Context) error {
 		}
 	}()
 
+	// A free port (t.port == 0) is chosen HERE, inside the already-running
+	// goroutine and with nothing but the port-send between it and the
+	// library's own net.Listen - not earlier, before this goroutine was even
+	// scheduled. The library binds synchronously inside Start and only
+	// exposes the resolved address through an unsynchronised field
+	// (ws.Server.Addr(), a documented data race - see above), so a port
+	// still has to be picked up front rather than read back afterward; this
+	// is the smallest gap achievable without a listener hand-off the library
+	// does not support. Picking it before scheduling the goroutine left a
+	// gap wide enough for a concurrent process to win the just-closed port
+	// under the full suite's parallel load ("Port belegt?", PR #1807).
+	portC := make(chan int, 1)
 	go func() {
 		defer close(t.done)
+		port := t.port
+		if port == 0 {
+			p, err := waehleFreienPort()
+			if err != nil {
+				t.srv.log.Warn("OCPP-Server: kein freier Port gefunden", "err", err)
+				portC <- 0
+				return
+			}
+			port = p
+			t.port = port
+		}
+		portC <- port
 		// The library takes a gorilla-mux pattern; the trailing segment is the
 		// ChargePointId (ws://box:8887/ocpp/<id>).
-		t.cs.Start(t.port, t.path+"/{ws}")
+		t.cs.Start(port, t.path+"/{ws}")
 	}()
 
-	addr := net.JoinHostPort("127.0.0.1", strconv.Itoa(t.port))
+	port := <-portC
+	if port == 0 {
+		return errors.New("kein freier Port für den Ladepunkt-Server")
+	}
+
+	addr := net.JoinHostPort("127.0.0.1", strconv.Itoa(port))
 	deadline := time.Now().Add(5 * time.Second)
 	for {
 		if ctx.Err() != nil {
@@ -164,7 +193,7 @@ func (t *transport) start(ctx context.Context) error {
 		}
 		select {
 		case <-t.done:
-			return fmt.Errorf("der Ladepunkt-Server auf Port %d konnte nicht gestartet werden (Port belegt?)", t.port)
+			return fmt.Errorf("der Ladepunkt-Server auf Port %d konnte nicht gestartet werden (Port belegt?)", port)
 		default:
 		}
 		if time.Now().After(deadline) {

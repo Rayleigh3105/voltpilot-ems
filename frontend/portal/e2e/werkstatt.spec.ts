@@ -5,6 +5,19 @@ import { expect, test, type Page } from '@playwright/test';
 // WebKit braucht im Container mehr Zeit.
 test.describe.configure({ timeout: 90_000 });
 
+/**
+ * e2e/werkstatt.tsx baut seine Zeitstempel relativ zu `Date.now()` beim Laden der Seite; `heute()`
+ * (werkstattBank.ts) vergleicht sie dann gegen die Ortszeit zur Laufzeit. Ohne angehaltene Uhr lief
+ * dieser lange, mehrseitige Test real über Mitternacht hinweg: die beim Laden gebauten Zeitstempel
+ * blieben auf dem alten Tag, die Prüfung griff schon den neuen - „heute" zeigte dann keine Box mehr.
+ * `page.clock.setFixedTime` vor jedem `goto` dieser Seite hält die Uhr fern von jeder Tagesgrenze.
+ */
+const FESTE_UHRZEIT = '2026-06-15T12:00:00+02:00';
+async function geheZurWerkstatt(page: Page, pfad = '/e2e/werkstatt.html') {
+  await page.clock.setFixedTime(FESTE_UHRZEIT);
+  await page.goto(pfad);
+}
+
 
 /**
  * Kein waagerechter Überlauf und nichts, was über den Rand der Seite ragt. Tabellen und die Reiterleiste
@@ -44,7 +57,7 @@ for (const breite of [1440, 390, 375]) {
   test(`Werkstatt bei ${breite} px: Übersicht mit Stand der Werkstatt, Brücke, Boxen und Belegen, dann an die Werkbank`, async ({ page }) => {
     const fehler = wache(page);
     await page.setViewportSize({ width: breite, height: 900 });
-    await page.goto('/e2e/werkstatt.html');
+    await geheZurWerkstatt(page);
 
     await expect(page.getByRole('tab', { name: 'Werkstatt' })).toHaveAttribute('aria-selected', 'true');
     await expect(page.getByTestId('ws-versand-oben')).toContainText('Nicht versenden: Stufe 1');
@@ -232,7 +245,7 @@ for (const breite of [1440, 390, 375]) {
     test(`Werkbank bei ${breite} px: ${b.name}`, async ({ page }) => {
       const fehler = wache(page);
       await page.setViewportSize({ width: breite, height: 900 });
-      await page.goto(`/e2e/werkstatt.html?lauf=${b.lauf}#/werkstatt?werkbank=1`);
+      await geheZurWerkstatt(page, `/e2e/werkstatt.html?lauf=${b.lauf}#/werkstatt?werkbank=1`);
       if (b.art !== 'kein-dienst') await page.getByTestId('wsb-mango').click();
       await expect(page.getByTestId('wsb')).toHaveAttribute('data-bildschirm', b.art);
       await b.pruefe(page);
@@ -257,7 +270,7 @@ test('Einrichtungs-Detailseite: der 3MF-Download holt GENAU die Box-Druckdatei �
       body: inhalt,
     });
   });
-  await page.goto('/e2e/werkstatt.html#/werkstatt?box=edge-5t2dcy6');
+  await geheZurWerkstatt(page, '/e2e/werkstatt.html#/werkstatt?box=edge-5t2dcy6');
   const karte = page.getByTestId('ws-gehaeuse');
   await expect(karte.getByTestId('ws-gehaeuse-hinweis')).toHaveCount(0);
   const [download] = await Promise.all([
@@ -294,7 +307,7 @@ for (const z of [
         body: inhalt,
       });
     });
-    await page.goto('/e2e/werkstatt.html#/werkstatt?box=edge-5t2dcy6');
+    await geheZurWerkstatt(page, '/e2e/werkstatt.html#/werkstatt?box=edge-5t2dcy6');
     const karte = page.getByTestId('ws-zubehoer');
     const [download] = await Promise.all([
       page.waitForEvent('download'),
@@ -309,7 +322,7 @@ for (const z of [
 
 test('Werkbank: „Nochmal versuchen“ bei bruecke_weg, dann „Der Dienst versucht es noch einmal“', async ({ page }) => {
   const fehler = wache(page);
-  await page.goto('/e2e/werkstatt.html?lauf=bruecke_weg#/werkstatt?werkbank=1');
+  await geheZurWerkstatt(page, '/e2e/werkstatt.html?lauf=bruecke_weg#/werkstatt?werkbank=1');
   await page.getByTestId('wsb-mango').click();
   await expect(page.getByTestId('wsb')).toHaveAttribute('data-fall', 'bruecke_weg');
   await expect(page.getByTestId('wsb-bild')).toHaveAttribute('data-bild', 'pi');
@@ -321,7 +334,7 @@ test('Werkbank: „Nochmal versuchen“ bei bruecke_weg, dann „Der Dienst vers
 
 test('Werkbank: „Box zur Seite legen“ steht danach in der Übersicht', async ({ page }) => {
   const fehler = wache(page);
-  await page.goto('/e2e/werkstatt.html?lauf=passwort_fremd#/werkstatt?werkbank=1');
+  await geheZurWerkstatt(page, '/e2e/werkstatt.html?lauf=passwort_fremd#/werkstatt?werkbank=1');
   await page.getByTestId('wsb-mango').click();
   await page.getByTestId('wsb-knopf-zur-seite').click();
   await expect(page.getByTestId('wsb')).not.toHaveAttribute('data-fall', 'passwort_fremd');
@@ -333,7 +346,7 @@ test('Werkbank: „Box zur Seite legen“ steht danach in der Übersicht', async
 
 test('Werkbank: nach „Fertig“ führt „Nächste Box“ zum Anschließen, das Kabel steckt noch', async ({ page }) => {
   const fehler = wache(page);
-  await page.goto('/e2e/werkstatt.html?lauf=fertig#/werkstatt?werkbank=1');
+  await geheZurWerkstatt(page, '/e2e/werkstatt.html?lauf=fertig#/werkstatt?werkbank=1');
   await page.getByTestId('wsb-mango').click();
   await page.getByTestId('wsb-naechste').click();
   await expect(page.getByTestId('wsb')).toHaveAttribute('data-bildschirm', 'anschliessen');
@@ -343,7 +356,7 @@ test('Werkbank: nach „Fertig“ führt „Nächste Box“ zum Anschließen, da
 
 test('Werkstatt anhalten und fortsetzen: Rückfrage mit Grund, danach steht wer und wann da', async ({ page }) => {
   const fehler = wache(page);
-  await page.goto('/e2e/werkstatt.html');
+  await geheZurWerkstatt(page);
   await expect(page.getByTestId('ws-werkstatt')).toHaveAttribute('data-zustand', 'laeuft');
   await page.getByTestId('ws-anhalten').click();
   const dialog = page.getByRole('dialog', { name: 'Werkstatt anhalten' });
@@ -366,13 +379,13 @@ for (const breite of [1440, 390]) {
   test(`Stand der Werkstatt bei ${breite} px: angehalten, wartet, Details für Technik`, async ({ page }) => {
     const fehler = wache(page);
     await page.setViewportSize({ width: breite, height: 900 });
-    await page.goto('/e2e/werkstatt.html?lauf=angehalten');
+    await geheZurWerkstatt(page, '/e2e/werkstatt.html?lauf=angehalten');
     await expect(page.getByTestId('ws-werkstatt')).toHaveAttribute('data-zustand', 'angehalten');
     await expect(page.getByTestId('ws-fortsetzen')).toBeVisible();
     await passt(page);
     await page.screenshot({ path: test.info().outputPath(`werkstatt-angehalten-${breite}.png`), fullPage: true });
 
-    await page.goto('/e2e/werkstatt.html?lauf=ohne');
+    await geheZurWerkstatt(page, '/e2e/werkstatt.html?lauf=ohne');
     await expect(page.getByTestId('ws-werkstatt')).toHaveAttribute('data-zustand', 'wartet');
     await expect(page.getByTestId('ws-werkstatt-zeile')).toContainText('Skriptstand');
     await page.getByText('Details für Technik').click();
