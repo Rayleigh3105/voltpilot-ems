@@ -117,11 +117,11 @@ describe('Aufbau — Wechselrichter hinter der Steuerung (GE-3)', () => {
     const z = tabellenZeilen(baum, LEERER_FILTER, ALLES_OFFEN);
     expect(z.map((x) => [x.typ, x.ebene, 'geraet' in x ? x.geraet.titel : x.key])).toEqual([
       ['anlage', 0, SITE],
+      ['geraet', 1, 'Anlagensteuerung'],
+      ['geraet', 2, 'WR Dach Nord'],
+      ['geraet', 2, 'Wechselrichter 2'],
+      ['geraet', 2, 'Wechselrichter 3'],
       ['box', 1, 'box-gore'],
-      ['geraet', 2, 'Anlagensteuerung'],
-      ['geraet', 3, 'WR Dach Nord'],
-      ['geraet', 3, 'Wechselrichter 2'],
-      ['geraet', 3, 'Wechselrichter 3'],
     ]);
     // Zugeklappt bleibt ohne Messwert-Unterzeilen trotzdem jede Einheit stehen.
     const zu = tabellenZeilen(baum, LEERER_FILTER, { offen: () => true, geraete: new Set() });

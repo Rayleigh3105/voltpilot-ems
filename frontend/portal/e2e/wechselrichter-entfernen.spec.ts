@@ -58,12 +58,11 @@ for (const { breite, hoehe, wer, url } of [
     await expect(page.getByRole('dialog', { name: 'Geräte suchen' })).toBeVisible();
     await page.keyboard.press('Escape');
 
-    // Entfernen bleibt trotzdem erreichbar: unverändert über das „…"-Menü direkt an der Zeile.
-    await zeile.getByRole('button', { name: 'Weitere Aktionen für Wechselrichter' }).click();
-    const eintrag = page.getByRole('menuitem', { name: 'Wechselrichter entfernen …' });
-    await expect(eintrag).toBeVisible();
+    // Entfernen bleibt trotzdem erreichbar: S2 (keine Zeilenmenüs mehr) gibt der Zeile EINEN eigenen Knopf
+    // statt des früheren „…"-Menüs - er öffnet die Rückfrage DIREKT, nicht den Kurzblick: dort läge derselbe
+    // Knopf im zugeklappten „Mehr zu Speicher" (genau der tote Punkt, den dieser Weg behebt).
+    await zeile.getByRole('button', { name: 'Wechselrichter entfernen …' }).click();
     await bild(page, `menue-${breite}-${wer}`);
-    await eintrag.click();
 
     // Die eine Rückfrage (vp-anlage-konzept-n1 E6), benannt nach der Zeile, ohne Anführungszeichen und
     // ohne Namen tippen - nur die Folgenliste sagt, was bleibt und was geht (Teile, Grundausstattung, Box).

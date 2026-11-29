@@ -520,7 +520,7 @@ describe('aufbauBaum — reine Erzeugeranlage (EZ-20)', () => {
     ]);
     expect([b.geraete[0].unterzeile, b.geraete[0].anbindungText]).toEqual(['WAGO PFC200', 'Modbus TCP · 192.168.4.165:503']);
     expect(kastenSatz(b.geraete, b.wege)).toBe('1 Gerät');
-    expect(tabellenZeilen(baum, LEERER_FILTER, ALLES_OFFEN).map((z) => z.typ)).toEqual(['anlage', 'box', 'geraet']);
+    expect(tabellenZeilen(baum, LEERER_FILTER, ALLES_OFFEN).map((z) => z.typ)).toEqual(['anlage', 'geraet', 'box']);
     expect(baum.anlagen[0].geraeteZahl).toBe(1);
     expect(aufbauZahlen(baum, LEERER_FILTER).geraete).toBe(1);
     expect(karten.find((k) => k.art === 'box')?.zusatz).toBe('Vermittelt zwischen Ihren Geräten und VoltPilot — 1 Gerät angebunden.');
@@ -825,9 +825,9 @@ describe('aufbauBaum — ein Eintrag je Kasten (GE-1)', () => {
         ['gateway', 'Zählergateway Halle', 'Modbus TCP · 192.168.10.31:502 · Geräte-IDs 1–4 · Kennung DQ-3', zaehler],
       ]);
       expect(typen(tabellenZeilen(baum, LEERER_FILTER, ALLES_OFFEN))).toEqual([
-        // Eine Gruppe an der Box: keine Köpfe; hinter dem Gateway nach Namen (vp-anlage-geraete-gruppiert).
-        'anlage@0', 'box@1', 'geraet@2:wr', 'gateway@2:DQ-3',
-        'geraet@3:buero', 'geraet@3:haupt', 'geraet@3:kompressor', 'geraet@3:licht',
+        // S2 (E2 A): der Netzanschluss/die Geräte stehen im Baum, die Box als eigene Zeile zuletzt.
+        'anlage@0', 'geraet@1:wr', 'gateway@1:DQ-3',
+        'geraet@2:buero', 'geraet@2:haupt', 'geraet@2:kompressor', 'geraet@2:licht', 'box@1',
       ]);
       expect(kastenSatz(b.geraete, b.wege)).toBe('5 Geräte · 1 Gateway');
       expect(aufbauZahlen(baum, LEERER_FILTER)).toMatchObject({ geraete: 5, gateways: 1, achtung: 0 });
@@ -852,12 +852,12 @@ describe('aufbauBaum — ein Eintrag je Kasten (GE-1)', () => {
     it('zugeklappt verschwinden seine Geräte; mit Suche steht es nur mit dem Treffer da', () => {
       const baum = aufbauBaum(eingabeGateway());
       const zu = { offen: (id: string) => id !== 'dq-3', geraete: new Set<string>() };
-      expect(typen(tabellenZeilen(baum, LEERER_FILTER, zu))).toEqual(['anlage@0', 'box@1', 'geraet@2:wr', 'gateway@2:DQ-3']);
+      expect(typen(tabellenZeilen(baum, LEERER_FILTER, zu))).toEqual(['anlage@0', 'geraet@1:wr', 'gateway@1:DQ-3', 'box@1']);
       expect(typen(tabellenZeilen(baum, { ...LEERER_FILTER, q: 'licht' }, ALLES_OFFEN))).toEqual([
-        'anlage@0', 'box@1', 'gateway@2:DQ-3', 'geraet@3:licht',
+        'anlage@0', 'gateway@1:DQ-3', 'geraet@2:licht', 'box@1',
       ]);
       // Die Kennung des Weges findet ihre Geräte — DQ-3 bleibt das Suchwort des Supports (GD-5 A).
-      expect(typen(tabellenZeilen(baum, { ...LEERER_FILTER, q: 'DQ-1' }, ALLES_OFFEN))).toEqual(['anlage@0', 'box@1', 'geraet@2:wr']);
+      expect(typen(tabellenZeilen(baum, { ...LEERER_FILTER, q: 'DQ-1' }, ALLES_OFFEN))).toEqual(['anlage@0', 'geraet@1:wr', 'box@1']);
     });
   });
 
@@ -870,7 +870,7 @@ describe('aufbauBaum — ein Eintrag je Kasten (GE-1)', () => {
       expect(b.wege.map((w) => [w.art, w.titel, w.weg, w.zustandWort, w.zustandZeit])).toEqual([
         ['offen', 'Anschluss ohne Gerät', 'Modbus TCP · 192.168.10.40:502 · Geräte-ID 1 · Kennung DQ-5', 'Angefangen', null],
       ]);
-      expect(typen(tabellenZeilen(baum, LEERER_FILTER, ALLES_OFFEN))).toEqual(['anlage@0', 'box@1', 'geraet@2:wr', 'anschluss@2:DQ-5']);
+      expect(typen(tabellenZeilen(baum, LEERER_FILTER, ALLES_OFFEN))).toEqual(['anlage@0', 'geraet@1:wr', 'anschluss@1:DQ-5', 'box@1']);
       expect(kastenSatz(b.geraete, b.wege)).toBe('1 Gerät · 1 Anschluss offen');
       // Ein Anschluss ist kein Gerät: er zählt weder als Gerät noch in „brauchen Aufmerksamkeit".
       expect(aufbauZahlen(baum, LEERER_FILTER)).toMatchObject({ geraete: 1, gateways: 0, achtung: 0 });
@@ -908,7 +908,7 @@ describe('aufbauBaum — ein Eintrag je Kasten (GE-1)', () => {
       expect([g.ton, g.zustandWort]).toEqual(['warn', 'Liefert keine Daten']);
       expect(g.zustandZeit).toMatch(/^Zeitüberschreitung · Seit /);
       expect(aufbauZahlen(baum, LEERER_FILTER).achtung).toBe(1);
-      expect(typen(tabellenZeilen(baum, { ...LEERER_FILTER, zustand: ['achtung'] }, ALLES_OFFEN))).toEqual(['anlage@0', 'box@1', 'geraet@2:z']);
+      expect(typen(tabellenZeilen(baum, { ...LEERER_FILTER, zustand: ['achtung'] }, ALLES_OFFEN))).toEqual(['anlage@0', 'geraet@1:z', 'box@1']);
     });
 
     it('„Box meldet noch nicht je Quelle" ist keine Störung — das Gerät bleibt, wie seine Werte es sagen', () => {

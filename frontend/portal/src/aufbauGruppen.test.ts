@@ -367,27 +367,19 @@ const schramm = (o: Partial<AufbauEingabe> = {}): AufbauEingabe => ({
 const OFFEN: Aufklappzustand = { offen: (_id, vorgabe) => vorgabe, geraete: new Set() };
 const lesen = (rows: TabellenZeile[]) =>
   rows.map((r) =>
-    r.typ === 'gruppe'
-      ? `[${r.kopf.wort} ${r.kopf.anzahl}${r.kopf.summe ? ` · ${r.kopf.summe.replace(' ', ' ')}` : ''}]`
-      : r.typ === 'geraet'
-        ? r.geraet.titel
-        : r.typ === 'rest'
-          ? `${r.wort} ${r.kw ?? r.note}`
-          : r.typ,
+    r.typ === 'geraet'
+      ? r.geraet.titel
+      : r.typ === 'rest'
+        ? `${r.wort} ${r.kw ?? r.note}`
+        : r.typ,
   );
 
-describe('tabellenZeilen gruppiert - Schramm „Zuhause"', () => {
-  it('liest Erzeugung · Netz · Verbrauch mit Köpfen, darin nach Namen, Unterzähler mit Summe', () => {
+describe('tabellenZeilen - Schramm „Zuhause" (S2, E2 A: ein Baum, keine Gruppen-Köpfe mehr)', () => {
+  it('liest den Netzanschluss zuerst, dann Erzeugung, die Box als eigene Zeile zuletzt', () => {
     // Zählerbaum-Vorgabe (Vertrag §1): UV Halle und UV Keller haben kein gesetztes haengtAn - sie hängen an
-    // der Wurzel (Netzanschluss) und stehen darum als ihre Kinder, nicht mehr als eigene Verbrauch-Gruppe.
+    // der Wurzel (Netzanschluss) und stehen darum als ihre Kinder.
     expect(lesen(tabellenZeilen(aufbauBaum(schramm()), LEERER_FILTER, OFFEN))).toEqual([
       'anlage',
-      'box',
-      '[Erzeugung 3 · 7,9 kW]',
-      'Kaco 1',
-      'Kaco 2',
-      'Kaco 3',
-      '[Netz 1]',
       'Netzanschluss',
       'UV Halle',
       'UV Keller',
@@ -395,43 +387,36 @@ describe('tabellenZeilen gruppiert - Schramm „Zuhause"', () => {
       // bestimmbar" statt einer erfundenen Zahl. Die echte Rechnung prüft `restEinesKnotens` oben exakt gegen
       // die Beispiele des Berichts.
       'übriger Haushalt nicht bestimmbar (Netzanschluss meldet sich gerade nicht)',
+      'Kaco 1',
+      'Kaco 2',
+      'Kaco 3',
+      'box',
     ]);
   });
 
-  it('Zählerbaum E2 A: ein Kompressor hinter UV Halle steht eine Ebene tiefer, nicht flach unter Verbrauch', () => {
+  it('Zählerbaum E2 A: ein Kompressor hinter UV Halle steht eine Ebene tiefer, nicht flach daneben', () => {
     const kompressor = verbraucher('kompressor', 'Kompressor', 3.2, 'generic-load');
     kompressor.komponenten[0].haengtAn = 'k-src-c7a0'; // die Komponente von UV Halle
     const mitKompressor = schramm({ karten: [...SCHRAMM, kompressor] });
     const zeilen = tabellenZeilen(aufbauBaum(mitKompressor), LEERER_FILTER, OFFEN);
     expect(lesen(zeilen)).toEqual([
       'anlage',
-      'box',
-      '[Erzeugung 3 · 7,9 kW]',
-      'Kaco 1',
-      'Kaco 2',
-      'Kaco 3',
-      '[Netz 1]',
       'Netzanschluss',
-      // UV Halle und UV Keller hängen (ohne gesetztes haengtAn) an der Wurzel - kein eigener Verbrauch-Kopf mehr.
       'UV Halle',
       'Kompressor',
       // UV Halles eigener Rest (R1, nur direkte Kinder): 7,9 - 3,2 = 4,7.
       'ohne eigenen Zähler 4.7',
       'UV Keller',
       'übriger Haushalt nicht bestimmbar (Netzanschluss meldet sich gerade nicht)',
+      'Kaco 1',
+      'Kaco 2',
+      'Kaco 3',
+      'box',
     ]);
     const kompZeile = zeilen.find((z) => z.typ === 'geraet' && z.geraet.titel === 'Kompressor');
     const halleZeile = zeilen.find((z) => z.typ === 'geraet' && z.geraet.titel === 'UV Halle');
     expect(kompZeile?.typ === 'geraet' ? kompZeile.ebene : null)
       .toBe((halleZeile?.typ === 'geraet' ? halleZeile.ebene : -1) + 1);
-  });
-
-  it('läuft nie gegen den Anlagenkopf: PV im Kopf = Summe unter Erzeugung (eine Zeitbasis, PR 1778)', () => {
-    const baum = aufbauBaum(schramm());
-    const kopfPv = baum.anlagen[0].werte.find((w) => w.art === 'pv')?.text;
-    const erzeugung = tabellenZeilen(baum, LEERER_FILTER, OFFEN).find((r) => r.typ === 'gruppe' && r.kopf.gruppe === 'erzeugung');
-    expect(kopfPv).toBe('7,9\u00a0kW');
-    expect(erzeugung?.typ === 'gruppe' && erzeugung.kopf.summe).toBe(kopfPv);
   });
 
   it('nennt einen Unterzähler so wie seine Geräteseite, mit dem Zählersymbol', () => {
@@ -443,24 +428,29 @@ describe('tabellenZeilen gruppiert - Schramm „Zuhause"', () => {
     expect(geraeteArtWort('quelle', 'consumer', [komp({ id: 'k', role: 'consumer', entityType: 'heating-rod' })])).toBe('Verbraucher');
   });
 
-  it('zeigt einen Treffer mit seiner Gruppe, Gruppen ohne Treffer entfallen', () => {
+  it('zeigt einen Treffer mit seiner Kette zur Wurzel, Geräte ohne Treffer entfallen', () => {
     // UV Halle hängt (ohne gesetztes haengtAn) an der Wurzel - der Netzanschluss trägt den Treffer mit, auch
-    // ohne selbst zu treffen, und sein Kopf ist jetzt „Netz", nicht mehr „Verbrauch".
+    // ohne selbst zu treffen.
     expect(lesen(tabellenZeilen(aufbauBaum(schramm()), { ...LEERER_FILTER, q: 'uv halle' }, OFFEN))).toEqual([
       'anlage',
-      'box',
-      '[Netz 1]',
       'Netzanschluss',
       'UV Halle',
+      'box',
     ]);
   });
 
-  it('zeigt bei nur einer Gruppe an der Box keine Köpfe, nur die Reihenfolge', () => {
+  it('zeigt ohne Netzanschluss nur die sortierte Reihenfolge, die Box danach', () => {
     const nurPv = schramm({ karten: SCHRAMM.filter((k) => k.art === 'box' || k.untertitel === 'PV-Wechselrichter') });
-    expect(lesen(tabellenZeilen(aufbauBaum(nurPv), LEERER_FILTER, OFFEN))).toEqual(['anlage', 'box', 'Kaco 1', 'Kaco 2', 'Kaco 3']);
+    expect(lesen(tabellenZeilen(aufbauBaum(nurPv), LEERER_FILTER, OFFEN))).toEqual([
+      'anlage',
+      'Kaco 1',
+      'Kaco 2',
+      'Kaco 3',
+      'box',
+    ]);
   });
 
-  it('gruppiert je Box (GR-2 A): eine Box nur mit Ladepunkten bleibt ohne Kopf', () => {
+  it('zeigt je Box ihren eigenen Teilbaum, alle Boxen zuletzt', () => {
     const hof: Device = { ...BOX, id: 'b-2', externalRef: 'edge-hof' } as Device;
     const punkte = ['2', '1'].map((n) => ladepunkt(n, `Ladepunkt ${n}`));
     const chargers = ['2', '1'].map((n) => saeule(n, { deviceId: 'b-2' }));
@@ -475,12 +465,21 @@ describe('tabellenZeilen gruppiert - Schramm „Zuhause"', () => {
       LEERER_FILTER,
       OFFEN,
     );
-    const ab = lesen(rows).lastIndexOf('box');
-    expect(lesen(rows).slice(ab)).toEqual(['box', 'Ladepunkt 1', 'Ladepunkt 2']);
-    // Kein b-1::gruppe::verbrauch mehr - UV Halle/UV Keller hängen (ohne gesetztes haengtAn) jetzt an der Wurzel.
-    expect(rows.filter((r) => r.typ === 'gruppe').map((r) => r.key)).toEqual([
-      'b-1::gruppe::erzeugung',
-      'b-1::gruppe::netz',
+    // b-1s Baum (Netzanschluss oben), dann b-2s Baum (Ladepunkte), erst dann beide Box-Zeilen - nicht mehr
+    // je Box vor ihren eigenen Geräten.
+    expect(lesen(rows)).toEqual([
+      'anlage',
+      'Netzanschluss',
+      'UV Halle',
+      'UV Keller',
+      'übriger Haushalt nicht bestimmbar (Netzanschluss meldet sich gerade nicht)',
+      'Kaco 1',
+      'Kaco 2',
+      'Kaco 3',
+      'Ladepunkt 1',
+      'Ladepunkt 2',
+      'box',
+      'box',
     ]);
   });
 });

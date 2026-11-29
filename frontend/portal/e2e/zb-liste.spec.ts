@@ -35,11 +35,8 @@ async function oeffne(page: Page, breite: number, query = '') {
 }
 
 async function lesen(tabelle: Locator): Promise<string[]> {
-  return tabelle.locator('[role="row"][data-aufbau-gruppe], [role="row"][data-aufbau-geraet]').evaluateAll((zeilen) =>
-    zeilen.map((z) => {
-      if (z.hasAttribute('data-aufbau-gruppe')) return `[${(z as HTMLElement).getAttribute('aria-label')}]`;
-      return z.querySelector('.vp-auf-t-titel')?.textContent?.trim() ?? '';
-    }),
+  return tabelle.locator('[role="row"][data-aufbau-geraet]').evaluateAll((zeilen) =>
+    zeilen.map((z) => z.querySelector('.vp-auf-t-titel')?.textContent?.trim() ?? ''),
   );
 }
 
@@ -127,18 +124,17 @@ for (const breite of BREITEN) {
     test('mit Erzeugung (Lage des Captains, ASP Automation GmbH): Erzeugung bleibt unberührt, Netz hängt wie immer (R4)', async ({ page }) => {
       const fehler = konsole(page);
       const tabelle = await oeffne(page, breite, '?pv=1');
+      // S2 (E2 A): kein Gruppenkopf mehr, der Netzanschluss (die Wurzel) steht zuerst (`wurzelZuerst`).
       expect(await lesen(tabelle)).toEqual([
-        `[Erzeugung, 4 Geräte, zusammen 0,0${NBSP}kW]`,
+        'Netzanschluss',
+        'UV Halle',
+        'UV Keller',
         'Wechselrichter 1',
         'Wechselrichter 2',
         'Wechselrichter 3',
         'Wechselrichter 4',
-        '[Netz, 1 Gerät]',
-        'Netzanschluss',
-        'UV Halle',
-        'UV Keller',
       ]);
-      // R4: Erzeugung hängt immer an der Wurzel selbst - vier Wechselrichter bleiben eine eigene Gruppe, nie
+      // R4: Erzeugung hängt immer an der Wurzel selbst - vier Wechselrichter bleiben eigenständig, nie
       // Kinder des Netzanschlusses, auch ohne gesetztes haengtAn.
       const geraete = await geraeteMitEbene(tabelle);
       const netz = geraete.find((g) => g.name === 'Netzanschluss');
@@ -184,37 +180,8 @@ for (const breite of BREITEN) {
       expect(fehler).toEqual([]);
     });
 
-    test('Umhängen durchklicken: UV Keller hinter UV Halle, Zahlen danach geprüft', async ({ page }) => {
-      const fehler = konsole(page);
-      const tabelle = await oeffne(page, breite);
-      // Vorher: UV Halle und UV Keller beide (ohne gesetztes haengtAn) an der Wurzel, kein Gruppenkopf.
-      expect(await lesen(tabelle)).toEqual(['Netzanschluss', 'UV Halle', 'UV Keller']);
-
-      await tabelle.locator('[data-aufbau-geraet="src-uv-keller"]').getByRole('button', { name: /Weitere Aktionen/ }).click();
-      await page.getByRole('menuitem', { name: /Woanders anhängen/ }).click();
-
-      const dialog = page.getByRole('dialog', { name: 'Woanders anhängen' });
-      await expect(dialog).toBeVisible();
-      await dialog.getByRole('radio', { name: /UV Halle/ }).check();
-      await dialog.getByRole('button', { name: 'Übernehmen' }).click();
-      await expect(dialog).toBeHidden();
-
-      // Nachher: UV Keller hängt ausdrücklich hinter UV Halle - genau wie der Kompressor-Fall, nur über den Dialog erreicht.
-      expect(await lesen(tabelle)).toEqual(['Netzanschluss', 'UV Halle', 'UV Keller']);
-      const geraete = await geraeteMitEbene(tabelle);
-      const netz = geraete.find((g) => g.name === 'Netzanschluss');
-      const halle = geraete.find((g) => g.name === 'UV Halle');
-      const keller = geraete.find((g) => g.name === 'UV Keller');
-      expect(halle?.ebene).toBe((netz?.ebene ?? -1) + 1);
-      expect(keller?.ebene).toBe((halle?.ebene ?? -1) + 1);
-      // Rest je Knoten, nach dem Umhängen: UV Halle ohne eigenen Zähler = 7,7 − 0,1 = 7,6; die Wurzel bleibt
-      // 0,4 (8,1 − 7,7, nur UV Halle zählt jetzt noch direkt an der Wurzel).
-      await expect(tabelle.locator('[data-aufbau-rest="src-uv-halle::rest"] .vp-auf-t-wert')).toHaveText(`7,6${NBSP}kW`);
-      await expect(tabelle.locator('[data-aufbau-rest="src-netzanschluss::rest"] .vp-auf-t-wert')).toHaveText(`0,4${NBSP}kW`);
-
-      await ohneQuerlauf(page, breite);
-      await foto(page, tabelle, `umhaengen-${breite}`);
-      expect(fehler).toEqual([]);
-    });
+    // „Umhängen durchklicken" (UV Keller hinter UV Halle über „Woanders anhängen …") ist mit S2 (E2 A, Bericht
+    // §6.2/§10 „keine Zeilenmenüs") ohne eigenen Weg - er zieht per §6.4/§10 (S5) auf die Geräteseite des
+    // Zählers („Hängt an"). Die REST-Rechnung selbst bleibt oben über den Kompressor-Fall geprüft (R1).
   });
 }

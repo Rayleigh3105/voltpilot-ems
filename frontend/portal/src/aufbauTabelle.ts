@@ -27,13 +27,9 @@
 import { komponenteAktuell, type AufbauAnlage, type AufbauBaum, type AufbauBox, type AufbauGeraet, type AufbauWeg } from './aufbauBaum';
 import type { PlantComponent } from './komponenten';
 import {
-  gruppenKopf,
-  gruppenZahl,
   istNetzanschluss,
   restEinesKnotens,
-  GRUPPEN_ORDNUNG,
   sortiereGeraete,
-  type GruppenKopf,
   type RestEingabe,
 } from './aufbauGruppen';
 import { restWort } from './verbrauchKomposition';
@@ -175,11 +171,6 @@ export type TabellenZeile =
       /** Die Kinder liegen über dem eigenen Wert - ein Widerspruch, nie auf 0 geklemmt (R3). */
       konflikt: boolean;
     }
-  /**
-   * Der Kopf einer Gerätegruppe (Erzeugung · Speicher · Netz · Verbrauch · Laden, `aufbauGruppen.ts`): Anzahl und
-   * ehrliche Summe. Er steht auf der Ebene seiner Geräte und klappt nicht - Gruppen bleiben offen wie Abschnitte.
-   */
-  | { typ: 'gruppe'; key: string; ebene: number; anlage: AufbauAnlage; box: AufbauBox | null; kopf: GruppenKopf }
   | { typ: 'teil'; key: string; ebene: number; anlage: AufbauAnlage; geraet: AufbauGeraet; komponente: PlantComponent }
   /** Ein Gateway (1 : N, GE-1): ein Kasten, kein Gerät — seine Geräte stehen eine Ebene tiefer. */
   | { typ: 'gateway'; key: string; ebene: number; anlage: AufbauAnlage; box: AufbauBox | null; weg: AufbauWeg; offen: boolean }
@@ -280,6 +271,18 @@ function eigeneLeistungKw(g: AufbauGeraet): number | null {
 }
 
 /**
+ * S2 (E2 A, Bericht §6.2 „Oben steht der Netzanschluss"): die Wurzel des Zählerbaums (meist der
+ * Haupt-Wechselrichter, der Netz/Haus mitbringt) zuerst - der Rest bleibt in seiner Reihenfolge.
+ * Mehrere Wurzeln an einem Ort (zwei eigenständige Zähler) bleiben untereinander sortiert wie gehabt.
+ */
+function wurzelZuerst(geraete: AufbauGeraet[]): AufbauGeraet[] {
+  const wurzel = geraete.filter((g) => istNetzanschluss(g.karte.komponenten));
+  if (wurzel.length === 0) return geraete;
+  const rest = geraete.filter((g) => !istNetzanschluss(g.karte.komponenten));
+  return [...wurzel, ...rest];
+}
+
+/**
  * Die Zeilen EINES Orts (Box oder Anlage ohne Box): seine Geräte, die Gateways mit ihren Geräten darunter und die
  * Anschlüsse ohne Gerät. Mit Suche und Filter nur, was trifft — ein Gateway auch, wenn eins seiner Geräte trifft.
  * Gibt die Zahl der Treffer zurück.
@@ -330,23 +333,11 @@ function ortZeilen(
     .filter(({ w, geraete: g }) => !aktiv || g.length > 0 || wegTrifft(w, box, f, begriffe));
   const offene = wege.filter((w) => w.art === 'offen' && (!aktiv || wegTrifft(w, box, f, begriffe)));
   const ort = box?.id ?? `${anlage.id}::ohne-box`;
-  // Gruppiert (Konzept `vp-anlage-geraete-gruppiert`): je Gruppe ein Kopf, erst ab zwei Gruppen an diesem Ort -
-  // gezählt über ALLE seine Geräte, damit ein Treffer auch unter Suche und Filter seine Gruppe zeigt.
-  const alleDirekt = geraete.filter((g) => !amGateway.has(g.id) && !g.einheit && !haengtSichtbar(g));
-  const mitKoepfen = gruppenZahl(alleDirekt) >= 2;
-  const sortiert = sortiereGeraete(direkt);
-  for (const gruppe of GRUPPEN_ORDNUNG) {
-    const darin = sortiert.filter((g) => g.gruppe === gruppe);
-    if (darin.length === 0) continue;
-    if (mitKoepfen) {
-      // Blenden Suche oder Filter Geräte der Gruppe aus, wäre ihre Summe eine Teilsumme - dann steht keine da.
-      const teilmenge = darin.length !== alleDirekt.filter((g) => g.gruppe === gruppe).length;
-      out.push({ typ: 'gruppe', key: `${ort}::gruppe::${gruppe}`, ebene, anlage, box, kopf: gruppenKopf(gruppe, darin, teilmenge) });
-    }
-    geraeteZeilen(out, anlage, box, darin, ebene, z, einheiten, zaehlerbaumKinder, aktiv);
-  }
-  // Funde und „Nicht mehr verbunden" gehören in keine Gruppe - sie bleiben am Ende der Geräte.
-  geraeteZeilen(out, anlage, box, sortiert.filter((g) => g.gruppe == null), ebene, z, einheiten, zaehlerbaumKinder, aktiv);
+  // S2 (E2 A, Bericht §6.2): EIN Baum statt Gruppen-Köpfen - der Netzanschluss (die Wurzel des
+  // Zählerbaums) steht zuerst, der Rest danach wie gehabt sortiert (Gruppe, dann Name; Funde und
+  // „Nicht mehr verbunden" bleiben am Ende, `sortiereGeraete` reiht sie schon hinter allen Gruppen ein).
+  const sortiert = wurzelZuerst(sortiereGeraete(direkt));
+  geraeteZeilen(out, anlage, box, sortiert, ebene, z, einheiten, zaehlerbaumKinder, aktiv);
   for (const { w, geraete: dahinter } of sichtbar) {
     const offen = aktiv || z.offen(w.id, true);
     out.push({ typ: 'gateway', key: `${ort}::gateway::${w.id}`, ebene, anlage, box, weg: w, offen });
@@ -399,17 +390,22 @@ export function tabellenZeilen(
     const aOffen = aktiv || z.offen(a.id, a.aktuell);
     out.push({ typ: 'anlage', key: a.id, ebene: 0, anlage: a, offen: aOffen });
     if (!aOffen) continue;
+    // S2 (E2 A, Bericht §6.2/§10): der Baum zuerst - der Netzanschluss (`wurzelZuerst`) oben, je Box ihr
+    // eigener Teilbaum -, dann ALLE Boxen als eigene, einfache Zeile darunter (kein Aufklappen mehr: ihre
+    // Geräte stehen schon im Baum, nicht mehr dahinter versteckt).
     for (const { b, treffer } of boxen) {
       if (aktiv && treffer === 0) continue;
-      const bOffen = aktiv || z.offen(b.id, true);
-      out.push({ typ: 'box', key: b.id, ebene: 1, anlage: a, box: b, offen: bOffen });
-      if (!bOffen) continue;
-      ortZeilen(out, a, b, b.geraete, b.wege, 2, f, begriffe, z);
+      ortZeilen(out, a, b, b.geraete, b.wege, 1, f, begriffe, z);
+    }
+    ortZeilen(out, a, null, a.ohneBox, a.wegeOhneBox, 1, f, begriffe, z);
+    for (const { b, treffer } of boxen) {
+      if (aktiv && treffer === 0) continue;
+      out.push({ typ: 'box', key: b.id, ebene: 1, anlage: a, box: b, offen: true });
       if (!aktiv && b.geraete.length === 0 && b.wege.length === 0) {
         out.push({
           typ: 'leer',
           key: `${b.id}::leer`,
-          ebene: 2,
+          ebene: 1,
           anlage: a,
           text: a.aktuell || a.geraeteZahl != null ? 'Noch kein Gerät an dieser Box' : 'Wird geladen …',
           boxHinzufuegen: false,
@@ -417,7 +413,6 @@ export function tabellenZeilen(
         });
       }
     }
-    ortZeilen(out, a, null, a.ohneBox, a.wegeOhneBox, 1, f, begriffe, z);
     if (!aktiv && a.boxen.length === 0) {
       out.push({
         typ: 'leer',
