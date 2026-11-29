@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
-	"net"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -29,19 +28,20 @@ type restartTestBroker struct {
 
 func newRestartTestBroker(t *testing.T) *restartTestBroker {
 	t.Helper()
-	listener, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	addr := listener.Addr().String()
-	_ = listener.Close()
-	b := &restartTestBroker{server: mochi.New(&mochi.Options{InlineClient: true}), addr: addr}
+	b := &restartTestBroker{server: mochi.New(&mochi.Options{InlineClient: true})}
 	if err := b.server.AddHook(new(auth.AllowHook), nil); err != nil {
 		t.Fatal(err)
 	}
-	if err := b.server.AddListener(listeners.NewTCP(listeners.Config{ID: "restart", Address: addr})); err != nil {
+	// AddListener's Init binds synchronously, so reading the listener's own
+	// Address() back afterwards hands out the real port with no gap - unlike
+	// probing a free port by listening-then-closing (racy under the full
+	// suite's many concurrent packages: another process can grab the
+	// just-freed port before AddListener gets to it, see PR #1807).
+	tcp := listeners.NewTCP(listeners.Config{ID: "restart", Address: "127.0.0.1:0"})
+	if err := b.server.AddListener(tcp); err != nil {
 		t.Fatal(err)
 	}
+	b.addr = tcp.Address()
 	go func() { _ = b.server.Serve() }()
 	t.Cleanup(func() { _ = b.server.Close() })
 	return b

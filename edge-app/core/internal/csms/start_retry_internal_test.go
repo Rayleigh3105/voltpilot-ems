@@ -7,11 +7,14 @@ import (
 	"testing"
 )
 
-// Port 0 (Tests, Entwicklung): lässt sich der gewählte Port nicht binden - im
-// Volllauf unter Last nahm ihn ein anderer Prozess zwischen Wahl und Binden
-// (Flake 28.11.2026, "Port belegt?", die Verbindung wurde abgelehnt) -, startet
-// der Server mit einem frischen Port neu. Nachgestellt mit einer Portnummer,
-// die sich nie binden lässt.
+// Port 0 (Tests, Entwicklung): transport.start narrows the gap between
+// choosing a free port and the library binding it to the smallest window
+// reachable without a listener hand-off the library does not support (see
+// its comment) - but that gap is not zero, so a concurrent process can still
+// win the chosen port under the full suite's parallel load (Flake
+// 28.11.2026, "Port belegt?", the connection was refused). Start then opens
+// with a fresh port instead of failing. Reproduced here with a port number
+// that can never bind.
 func TestStartWaehltBeiUnbindbaremPortEinenNeuen(t *testing.T) {
 	const unbindbar = 70000
 	vorher := waehleFreienPort

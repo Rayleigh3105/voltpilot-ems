@@ -286,11 +286,19 @@ func (s *Server) Start(ctx context.Context) error {
 	if !s.opts.Enabled {
 		return nil
 	}
-	// Port 0 (Tests, Entwicklung): ein freier Port wird gesucht, freigegeben und
-	// erst von der Bibliothek wieder gebunden - dazwischen kann ihn ein anderer
-	// Prozess nehmen (unter Last im Volllauf gesehen, 28.11.2026: "Port belegt?").
-	// Dann mit einem frischen Port erneut, höchstens dreimal. Ein fest
-	// eingestellter Port bleibt bei genau einem Versuch und seinem ehrlichen Fehler.
+	// Port 0 (Tests, Entwicklung): transport.start already narrows the
+	// choose-then-bind gap to the smallest window reachable without a
+	// listener hand-off the ocpp-go library does not support (see its
+	// comment) - but it cannot close that gap to zero, so a concurrent
+	// process can still win the just-chosen port once in a while under the
+	// full suite's parallel load. The two fixes are not alternatives: the
+	// narrowed gap makes the collision rare, and THIS retry turns that rare
+	// collision into a fresh port instead of a failed test - neither alone
+	// is deterministic (a wide gap with a retry still loses often enough to
+	// matter; a narrow gap with no retry still loses occasionally, as removing
+	// this retry on 28.11.2026 promptly proved - PR #1807/#2063 review). A
+	// fixed, configured port is never a race, so it keeps exactly one
+	// attempt and its honest error.
 	versuche := 1
 	if s.opts.Port == 0 {
 		versuche = 3
@@ -304,20 +312,13 @@ func (s *Server) Start(ctx context.Context) error {
 	return err
 }
 
-// startOnce is one attempt of Start on the configured port, or a fresh free one.
+// startOnce is one attempt of Start: on the configured port, or a fresh free
+// one (Port == 0: tests, development) that transport.start picks itself,
+// immediately before the library's own bind.
 func (s *Server) startOnce(ctx context.Context) error {
-	port := s.opts.Port
-	if port == 0 {
-		p, err := waehleFreienPort()
-		if err != nil {
-			return fmt.Errorf("kein freier Port für den Ladepunkt-Server: %w", err)
-		}
-		port = p
-	}
-	t := newTransport(s, port, s.opts.URLPath)
+	t := newTransport(s, s.opts.Port, s.opts.URLPath)
 	s.mu.Lock()
 	s.transport = t
-	s.port = port
 	s.mu.Unlock()
 
 	if err := t.start(ctx); err != nil {
@@ -328,11 +329,12 @@ func (s *Server) startOnce(ctx context.Context) error {
 		return err
 	}
 	s.mu.Lock()
+	s.port = t.port
 	s.listening = true
 	s.startErr = ""
 	s.mu.Unlock()
 	s.log.Info("OCPP central system listening",
-		"port", port, "path", s.opts.URLPath, "chargers", len(s.chargers))
+		"port", t.port, "path", s.opts.URLPath, "chargers", len(s.chargers))
 	return nil
 }
 
@@ -630,9 +632,12 @@ func (s *Server) persistLocked() error {
 // freePort asks the OS for an unused TCP port and hands it back. Used only
 // when Port is 0 (tests): the library binds ":port" itself and exposes the
 // resolved address only through an unsynchronised field, so we choose the port
-// up front instead of reading it back.
-// waehleFreienPort is the port choice of Start in port-0 mode; a test swaps it
-// to provoke the race between choosing and binding.
+// up front instead of reading it back. transport.start calls this through
+// waehleFreienPort immediately before the library's own bind, which narrows
+// the "Port belegt?" gap (PR #1807) to the smallest reachable without a
+// listener hand-off; Start's retry then covers what that narrowing cannot
+// close. waehleFreienPort is a var so a test can hand back an unbindable
+// port once, to prove the retry picks a fresh one.
 var waehleFreienPort = freePort
 
 func freePort() (int, error) {
