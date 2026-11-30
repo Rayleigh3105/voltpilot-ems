@@ -7,7 +7,7 @@
  * genau die Gruppe öffnet, in der der Wert wohnt — dieses Modul ist die eine
  * Wahrheit darüber, wie diese Adresse aussieht und wie die Seite sie liest.
  *
- * Die Adresse ist ein PARAMETER im Hash (`…/technik?abschnitt=geld`), kein
+ * Die Adresse ist ein PARAMETER im Hash (`…/modell?abschnitt=geld`), kein
  * zweites `#` — die App ist hash-geroutet, ein `#…#…` wäre keine gültige
  * Route. `parseRoute` schneidet den Query-Teil ohnehin ab (`split('?')[0]`),
  * die Route bleibt also unverändert; das Muster ist das der Historie
@@ -73,7 +73,9 @@ export function settingsGroupFor(id: ModeSettingId): SettingsGroupId | null {
 
 /** Die Adresse der Einstellungs-Seite, optional auf eine Gruppe gezielt. */
 export function einstellungenHash(siteId: string, group?: TechnikAbschnitt | null): string {
-  const base = `#/anlage/${siteId}/technik`;
+  // vp-anlage-konzept-n1 Scheibe S3 (E1 = A): „Aufbau" und „Einstellungen" sind eine Seite -
+  // `modell` ist ihre eine, kanonische Route (`technik` leitet nur noch um, `LEGACY_SUBS`).
+  const base = `#/anlage/${siteId}/modell`;
   return group ? `${base}?${PARAM}=${group}` : base;
 }
 

@@ -1085,7 +1085,7 @@ export function NetzanschlussBlatt({ k, siteId, netzanschlussKw }: {
     <Blatt symbol="gauge" titel={`Netzanschluss ${fKw(netzanschlussKw)}`} unter="läuft immer mit" onClose={k.zu}>
       <div className="warum">Laden wird gekürzt, bevor die Sicherung fällt.</div>
       <p className="leise">VoltPilot hält Ihren Netzanschluss ein - auch ohne Cloud. Die Grenze stellen Sie in den{' '}
-        <a href={hashForRoute(anlageRoute(siteId, 'technik'))}>Einstellungen</a> ein.</p>
+        <a href={hashForRoute(anlageRoute(siteId, 'modell'))}>Einstellungen</a> ein.</p>
     </Blatt>
   );
 }

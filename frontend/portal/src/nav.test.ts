@@ -74,12 +74,14 @@ const ALL_SUBS: AnlagenSub[] = [
   'erloese',
   'prognose',
   'prognosemodelle',
-  'technik',
   'modell',
   'steuerung',
   'lastspitzen',
   // ⚠ `geraet`/`box` stehen bewusst NICHT hier: beide sind eine Ebene UNTER
   // dem Anlagen-Modell und haben keinen eigenen Navigationspunkt.
+  // ⚠ `technik` auch nicht mehr (Scheibe S3, E1 = A): seit „Aufbau" und
+  // „Einstellungen" zu EINER Seite verschmolzen sind, leitet die Adresse auf
+  // `modell` um wie jeder andere retirierte Schlüssel - eigener Test unten.
 ];
 
 /**
@@ -153,6 +155,17 @@ describe('parseRoute', () => {
       page: 'anlagen',
       siteId: 'site-1',
       sub: 'steuerung',
+    });
+  });
+
+  it('redirects the retired technik subpage into modell - Aufbau und Einstellungen sind eine Seite (Scheibe S3)', () => {
+    // vp-anlage-konzept-n1 E1 = A: die zwei Reiter des Bereichs „Anlage" sind
+    // zu EINER Seite verschmolzen; jedes Lesezeichen auf die frühere
+    // Einstellungen-Seite landet weiterhin genau dort.
+    expect(parseRoute('#/anlage/site-1/technik')).toEqual({
+      page: 'anlagen',
+      siteId: 'site-1',
+      sub: 'modell',
     });
   });
 
@@ -437,6 +450,8 @@ describe('zwei Welten: die Historie-Route leitet MIT Parametern weiter', () => {
     // Auch ohne Parameter, und für die anderen stillgelegten Unterseiten.
     expect(canonicalAnlageHash('#/anlage/s-1/historie')).toBe('#/anlage/s-1/messwerte');
     expect(canonicalAnlageHash('#/anlage/s-1/entitaeten')).toBe('#/anlage/s-1/modell');
+    // Scheibe S3 (E1 = A): „Aufbau" und „Einstellungen" sind eine Seite.
+    expect(canonicalAnlageHash('#/anlage/s-1/technik')).toBe('#/anlage/s-1/modell');
     // `live` zeigt auf das Cockpit selbst (sub null).
     expect(canonicalAnlageHash('#/anlage/s-1/live?x=1')).toBe('#/anlage/s-1?x=1');
   });

@@ -127,11 +127,18 @@ const SUBS = new Set<string>([
  * - `wetter` -> `prognose` (Konzept vp-prognosen-konzept, E2 = A, 11.11.2026):
  *   der Reiter „Wetter" geht in der Prognose auf - Himmel und Temperatur
  *   stehen über dem Tagesbild statt auf einer eigenen Seite.
+ * - `technik` -> `modell` (vp-anlage-konzept-n1 Scheibe S3, E1 = A): „Aufbau"
+ *   und „Einstellungen" sind EINE Seite geworden - der Baum, fünf Angaben,
+ *   dann der Rest der früheren Einstellungen unverändert darunter, alles
+ *   unter der einen, kanonischen Route `modell`. Diese Zuordnung geht VOR
+ *   `SUBS.has('technik')`, gilt also unabhängig davon, ob der Schlüssel dort
+ *   (noch) steht.
  */
 const LEGACY_SUBS: Record<string, AnlagenSub | null> = {
   optimierung: 'steuerung',
   entitaeten: 'modell',
   profile: 'steuerung',
+  technik: 'modell',
   live: null,
   historie: 'messwerte',
   verbraucher: 'steuerung',

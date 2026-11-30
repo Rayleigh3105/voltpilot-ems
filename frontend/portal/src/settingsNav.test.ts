@@ -38,7 +38,7 @@ describe('settingsGroupFor — wo eine Einstellung auf der Seite wohnt (E1)', ()
 describe('einstellungenHash / parseSettingsAnchor — die Adresse einer Gruppe', () => {
   it('ist ein Parameter im Hash, KEIN zweites #', () => {
     const hash = einstellungenHash('s-1', 'geld');
-    expect(hash).toBe('#/anlage/s-1/technik?abschnitt=geld');
+    expect(hash).toBe('#/anlage/s-1/modell?abschnitt=geld');
     expect(hash.indexOf('#', 1)).toBe(-1);
   });
 
@@ -46,7 +46,7 @@ describe('einstellungenHash / parseSettingsAnchor — die Adresse einer Gruppe',
     const plain = parseRoute(einstellungenHash('s-1'));
     const anchored = parseRoute(einstellungenHash('s-1', 'geld'));
     expect(anchored).toEqual(plain);
-    expect(anchored).toEqual({ page: 'anlagen', siteId: 's-1', sub: 'technik' });
+    expect(anchored).toEqual({ page: 'anlagen', siteId: 's-1', sub: 'modell' });
   });
 
   it('liest die Gruppe zurück und rät nie', () => {

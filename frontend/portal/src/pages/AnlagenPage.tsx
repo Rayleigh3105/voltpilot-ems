@@ -809,15 +809,30 @@ function AnlagenSubPage({
       {/* Der Aufbau zeigt die Boxen aus der Geräteliste, die die Schale ohnehin
           hält und frisch hält. Ihre Bezugszeit reist mit: der Zustand einer Box
           altert gegen die Server-Antwort, nie gegen eine weiterlaufende Uhr
-          (`liveness.ts`). */}
+          (`liveness.ts`). vp-anlage-konzept-n1 Scheibe S3 (E1 = A): „Aufbau" und
+          „Einstellungen" waren die letzten zwei Reiter dieses Bereichs - jetzt
+          EINE Seite, der Baum gefolgt von `TechnikSection` (fünf Angaben, dann
+          der Rest der früheren Einstellungen unverändert darunter). Die Route
+          bleibt `modell`; `technik` leitet seit dieser Scheibe hierher um
+          (`LEGACY_SUBS`). */}
         {sub === 'modell' && (
-          <AufbauSection
-            site={site}
-            sites={sites}
-            devices={devices}
-            devicesFetchedAt={devicesFetchedAt}
-            onReload={onReload}
-          />
+          <>
+            <AufbauSection
+              site={site}
+              sites={sites}
+              devices={devices}
+              devicesFetchedAt={devicesFetchedAt}
+              onReload={onReload}
+            />
+            <TechnikSection
+              site={site}
+              devices={devices}
+              sites={sites}
+              onReload={onReload}
+              onSiteSaved={(updated) => onReload(updated.id)}
+              onSiteDeleted={onBack}
+            />
+          </>
         )}
         {/* Die BOX ist ein TOR, kein Gerät (E3) - eigene Adresse, eigene
             Gattung. Die Referenz ist optional: eine Anlage hat genau EINE Box,
@@ -871,16 +886,6 @@ function AnlagenSubPage({
             tabs={tabs}
             onOpenSub={onOpenSub}
             devices={devices}
-          />
-        )}
-        {sub === 'technik' && (
-          <TechnikSection
-            site={site}
-            devices={devices}
-            sites={sites}
-            onReload={onReload}
-            onSiteSaved={(updated) => onReload(updated.id)}
-            onSiteDeleted={onBack}
           />
         )}
       </LazyBoundary>
@@ -2265,7 +2270,7 @@ export function AnlageSeite({
             <PeriodTabs range={range} onRange={switchRange} variant="seg" />
           ) : null
         }
-        nachtragHref={`#/anlage/${site.id}/technik`}
+        nachtragHref={`#/anlage/${site.id}/modell`}
         lead={leitArt === 'geld'}
         groesse={seite ? 'breit' : 'breit'}
         onOpen={() => onOpenSub('erloese')}

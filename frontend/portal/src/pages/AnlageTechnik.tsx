@@ -110,8 +110,9 @@ import './Einstellungen.css';
  * Profil über die schmale Route, die Löschung mit ihrer Folgenliste. Jeder
  * Site-Save bleibt eine Voll-Repräsentation (`buildSitePayload`).
  *
- * Die Direktlinks `…/technik?abschnitt=…` (`settingsNav.ts`) landen weiter auf
- * ihrer Gruppe; `geraet` führt in den Aufbau.
+ * Die Direktlinks `…/modell?abschnitt=…` (`settingsNav.ts`; seit Scheibe S3
+ * `modell` statt `technik` - Aufbau und Einstellungen sind eine Seite) landen
+ * weiter auf ihrer Gruppe; `geraet` führt in den Aufbau.
  *
  * **UEMS auf derselben Seite:** jede Zeile, die etwas ändert, trägt ihr Recht
  * (AP-03 IP-12, `recht=` - ohne Recht bleibt der Wert lesbar, der Hebel wird

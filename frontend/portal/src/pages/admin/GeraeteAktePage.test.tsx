@@ -466,7 +466,7 @@ describe('GeraeteAktePage (§4.4, Scheiben S2/S3): EIN Ort je Box, inline statt 
       fireEvent.click(await screen.findByRole('button', { name: 'Prognose' }));
       expect(jump).toHaveBeenCalledWith('t1', expect.objectContaining({ sub: 'prognose' }));
       fireEvent.click(screen.getByRole('button', { name: 'Gemeinsame Steuerung' }));
-      expect(jump).toHaveBeenCalledWith('t1', expect.objectContaining({ sub: 'technik' }));
+      expect(jump).toHaveBeenCalledWith('t1', expect.objectContaining({ sub: 'modell' }));
     });
   });
 

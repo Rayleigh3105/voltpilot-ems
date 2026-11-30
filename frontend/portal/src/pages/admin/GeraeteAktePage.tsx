@@ -1182,7 +1182,7 @@ function AnlageReiter({
               <Button variant="outline" size="sm" onClick={() => onJumpToTenant(site.tenantId, anlageRoute(site.siteId, 'prognose'))}>
                 Prognose
               </Button>
-              <Button variant="outline" size="sm" onClick={() => onJumpToTenant(site.tenantId, anlageRoute(site.siteId, 'technik'))}>
+              <Button variant="outline" size="sm" onClick={() => onJumpToTenant(site.tenantId, anlageRoute(site.siteId, 'modell'))}>
                 Gemeinsame Steuerung
               </Button>
             </>

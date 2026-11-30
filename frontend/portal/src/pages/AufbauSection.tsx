@@ -929,7 +929,7 @@ export function AufbauSection({
                   <button
                     type="button"
                     className="vp-btn vp-btn--outline vp-btn--sm"
-                    onClick={() => { window.location.hash = `#/anlage/${site.id}/technik?abschnitt=stromtarif`; }}
+                    onClick={() => { window.location.hash = `#/anlage/${site.id}/modell?abschnitt=stromtarif`; }}
                   >
                     Angeben
                   </button>
@@ -938,7 +938,7 @@ export function AufbauSection({
                   <button
                     type="button"
                     className="vp-btn vp-btn--outline vp-btn--sm"
-                    onClick={() => { window.location.hash = `#/anlage/${site.id}/technik?abschnitt=einspeiseverguetung`; }}
+                    onClick={() => { window.location.hash = `#/anlage/${site.id}/modell?abschnitt=einspeiseverguetung`; }}
                   >
                     Angeben
                   </button>

@@ -33,7 +33,7 @@ describe('„Ihre Anlage ist live“ - einmal, mit genau einem nächsten Schritt
     expect(screen.getByRole('heading', { name: 'Ihre Anlage ist live.' })).toBeInTheDocument();
     expect(screen.getByText('Ein nächster Schritt: Strompreis angeben, dann zeigen wir Ihre Ersparnis in Euro.')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Strompreis angeben' }));
-    expect(window.location.hash).toBe('#/anlage/s-1/technik?abschnitt=geld');
+    expect(window.location.hash).toBe('#/anlage/s-1/modell?abschnitt=geld');
     expect(ersteWerteOffen('s-1')).toBe(false);
     expect(screen.queryByRole('heading', { name: 'Ihre Anlage ist live.' })).toBeNull();
   });
