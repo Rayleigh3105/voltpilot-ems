@@ -33,7 +33,9 @@ for (const breite of [375, 1440]) {
     const partnerBanner = page.getByRole('status').filter({ hasText: 'Sie arbeiten im Kundenbereich' });
     await expect(partnerBanner).toContainText('Sie arbeiten im Kundenbereich Kunststoffwerk Ahrenberg GmbH');
     await expect(partnerBanner).toContainText('Einrichten und Bedienen');
-    await expect(page.getByRole('combobox', { name: 'Kundenbereich' })).toBeVisible(); await foto('N5b');
+    // S0 (Anlage-Konzept n1, B15, #2060): bei genau einem Kundenbereich wählt App.tsx ihn selbst - die
+    // Wahl (dieser Picker) steht nur noch, wenn es wirklich etwas zu wählen gibt; diese Bühne belegt nur einen.
+    await expect(page.getByRole('combobox', { name: 'Kundenbereich' })).toHaveCount(0); await foto('N5b');
     await page.goto('/e2e/unterstuetzung.html?modus=notfall');
     await expect(page.getByRole('status')).toContainText('VoltPilot-Support hat Notfall-Zugriff'); await foto('A14');
     await expect(page.getByRole('region', { name: 'Unterstützung', exact: true }).getByRole('button', { name: 'Verlängern' })).toHaveCount(0);

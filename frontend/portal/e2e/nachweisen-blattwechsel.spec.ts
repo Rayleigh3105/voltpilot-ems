@@ -21,7 +21,7 @@ async function oeffne(page: Page) {
 /** Wartet, bis keine Fläche mehr ausblendet (die Dauer misst `useAusblenden` aus `--vp-motion-exit`). */
 const ausgeblendet = (page: Page) => expect(page.locator('.is-closing')).toHaveCount(0);
 
-test('Gruppen-Blatt → Teil-Blatt → schließen: die Seite scrollt wieder', async ({ page }) => {
+test('Gruppen-Blatt → Teil-Blatt → schließen: die Seite scrollt wieder', async ({ page }, info) => {
   await oeffne(page);
   const vorher = await page.evaluate(() => document.body.style.overflow);
   await page.getByRole('button', { name: /^Grundlagen:/ }).click();
@@ -34,8 +34,15 @@ test('Gruppen-Blatt → Teil-Blatt → schließen: die Seite scrollt wieder', as
   await expect(page.getByTestId('teil-blatt')).toBeHidden();
   await ausgeblendet(page);
   expect(await page.evaluate(() => document.body.style.overflow)).toBe(vorher);
-  // Und die Seite bewegt sich wirklich: ein Wisch nach oben scrollt sie.
-  await page.mouse.wheel(0, 600);
+  // Und die Seite bewegt sich wirklich: ein Wisch nach oben scrollt sie. `page.mouse.wheel` kann Playwright in
+  // mobile WebKit nicht - genau dort tut eine hängende Scroll-Sperre am meisten weh, also bleibt die Probe dort
+  // bestehen, nur mit `scrollBy` statt des Mausrads: `overflow: hidden` blockiert laut CSS-Overflow-Spec auch den
+  // programmatischen Scroll, nicht nur ein Nutzer-Gesture - dieselbe Aussage, ohne das nicht unterstützte Rad.
+  if (info.project.name === 'mobile-webkit') {
+    await page.evaluate(() => window.scrollBy(0, 600));
+  } else {
+    await page.mouse.wheel(0, 600);
+  }
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
   // Der Fokus steht wieder am Auslöser der Kette, nicht am Ende des Dokuments.
   await expect(page.getByRole('button', { name: /^Grundlagen:/ })).toBeFocused();
