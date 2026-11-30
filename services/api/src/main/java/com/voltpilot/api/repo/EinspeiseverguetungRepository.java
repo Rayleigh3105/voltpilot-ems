@@ -42,12 +42,21 @@ public class EinspeiseverguetungRepository {
         this.jdbc = jdbc;
     }
 
-    /** Die Grundlage, oder {@code null}, wenn RLS die Anlage verbirgt. */
+    /**
+     * Die Grundlage, oder {@code null}, wenn RLS die Anlage verbirgt.
+     *
+     * <p>{@code inbetriebnahme} ist {@code COALESCE(pv.commissioned_on, s.inbetriebnahme)} - ein
+     * Inbetriebnahmedatum am primären PV-Asset (MaStR) geht immer vor; erst ohne eines füllt die
+     * vom Kunden angegebene Inbetriebnahme (vp-anlage-konzept-n1 D1, {@code site.inbetriebnahme},
+     * Migration V20261130120000) die Lücke, damit das Blatt "Einspeisung" nicht mehr nur die
+     * grobe Ja/Nein-Antwort zu Paragraph 51a fragen muss.
+     */
     public Grundlage find(UUID siteId) {
         List<Grundlage> rows = jdbc.query(
                 "SELECT s.plant_kind, s.netzladen_erlaubt, s.einspeiseverguetung_ct_kwh,"
                         + " s.inbetriebnahme_ab_solarspitzengesetz,"
-                        + " s.anzulegender_wert_ct_kwh, pv.commissioned_on, pv.pv_capacity_kwp, "
+                        + " COALESCE(pv.commissioned_on, s.inbetriebnahme) AS inbetriebnahme,"
+                        + " s.anzulegender_wert_ct_kwh, pv.pv_capacity_kwp, "
                         + SlotEconomics.exportVerguetungQuelleSql() + " AS quelle "
                         + "FROM site s "
                         + SlotEconomics.heutigePreisFassungJoinSql("s.id")
@@ -58,7 +67,7 @@ public class EinspeiseverguetungRepository {
                         rs.getBoolean("netzladen_erlaubt"),
                         rs.getBigDecimal("einspeiseverguetung_ct_kwh"),
                         rs.getObject("inbetriebnahme_ab_solarspitzengesetz", Boolean.class),
-                        rs.getObject("commissioned_on", LocalDate.class),
+                        rs.getObject("inbetriebnahme", LocalDate.class),
                         rs.getBigDecimal("pv_capacity_kwp"),
                         rs.getBigDecimal("anzulegender_wert_ct_kwh"),
                         rs.getString("quelle")),

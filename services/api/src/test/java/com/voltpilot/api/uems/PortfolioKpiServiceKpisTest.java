@@ -163,7 +163,7 @@ class PortfolioKpiServiceKpisTest {
 
     private static SiteDto site(UUID id, String name, String abrechnung) {
         return new SiteDto(id, name, null, null, null, null, null, null, "ohne", null,
-                false, null, null, abrechnung, null, null, null);
+                false, null, null, abrechnung, null, null, null, null);
     }
 
     private static BilanzDto.Bilanz leereBilanz() {

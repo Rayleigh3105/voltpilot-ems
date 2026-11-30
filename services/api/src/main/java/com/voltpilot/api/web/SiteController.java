@@ -387,6 +387,58 @@ public class SiteController {
         return LocalDate.parse(gueltigAb);
     }
 
+    /** Body einer Inbetriebnahme-Angabe: ein Monat ("2020-11") oder {@code null} zum Löschen. */
+    public record InbetriebnahmeRequest(String inbetriebnahme) {}
+
+    /**
+     * „Inbetriebnahme" (vp-anlage-konzept-n1 D1, Scheibe S3): der vom Kunden angegebene Monat,
+     * wenn das primäre PV-Asset kein Inbetriebnahmedatum aus der MaStR-Verknüpfung trägt (das
+     * geht immer vor, siehe {@link com.voltpilot.api.repo.EinspeiseverguetungRepository}). Eine
+     * eigene, schmale Route wie {@code /anwendungs-preset}
+     * ({@link com.voltpilot.api.web.SiteProfileController}) - das Blatt "Einspeisung", das sie
+     * sendet, lädt nie die übrigen Stammdaten, ein voll-repräsentativer PUT wäre ein
+     * Überschreib-Risiko. {@code null}/fehlend löscht die Angabe.
+     */
+    @PutMapping("/{siteId}/inbetriebnahme")
+    @Recht(value = "anlage.verwalten", ziel = RechtZiel.ANLAGE)
+    public SiteDto setInbetriebnahme(@PathVariable UUID siteId,
+            @RequestBody(required = false) InbetriebnahmeRequest request) {
+        LocalDate inbetriebnahme = parseMonatOderNull(request == null ? null : request.inbetriebnahme());
+        if (!sites.inbetriebnahmeSetzen(siteId, inbetriebnahme)) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Site not found");
+        }
+        return sites.findById(siteId);
+    }
+
+    /** {@code null}/leer = löschen; sonst "YYYY-MM" oder ein voller Tag, immer zum 1. des Monats. */
+    static LocalDate parseMonatOderNull(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return null;
+        }
+        try {
+            return raw.trim().length() == 7
+                    ? java.time.YearMonth.parse(raw.trim()).atDay(1)
+                    : LocalDate.parse(raw.trim()).withDayOfMonth(1);
+        } catch (java.time.format.DateTimeParseException e) {
+            throw new UngueltigeInbetriebnahme();
+        }
+    }
+
+    /**
+     * Eine eigene, schmale Ablehnung statt {@link ResponseStatusException}: dieser riesige
+     * Controller lässt jeden anderen Fehler bewusst in Spring Boots Standardform (siehe
+     * {@link #standortAbgelehnt} - „jeder andere Fehler behält seine Form"), aber die neue Route
+     * {@code /inbetriebnahme} soll wie 56 schmalere Controller einen deutschen Grund als
+     * {@code {"message": …}} liefern.
+     */
+    static final class UngueltigeInbetriebnahme extends RuntimeException {}
+
+    @ExceptionHandler(UngueltigeInbetriebnahme.class)
+    public ResponseEntity<Map<String, Object>> ungueltigeInbetriebnahme(UngueltigeInbetriebnahme e) {
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                .body(Map.of("message", "Bitte geben Sie die Inbetriebnahme als Monat an, z. B. 2020-11."));
+    }
+
     /** Wertgleich wie der Datenbank-Trigger (NUMERIC-Vergleich), nicht {@code BigDecimal.equals} (Skala). */
     private static boolean gleicherBetrag(java.math.BigDecimal a, java.math.BigDecimal b) {
         if (a == null || b == null) {

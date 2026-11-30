@@ -1,0 +1,27 @@
+-- =============================================================================
+-- V20261130120000 - site.inbetriebnahme: der vom Kunden ANGEGEBENE Monat der
+--                   Inbetriebnahme, ADDITIV (vp-anlage-konzept-n1, Bericht D1,
+--                   Scheibe S3).
+-- -----------------------------------------------------------------------------
+-- Die EEG-Herleitung (Karte "Einspeiseverguetung") kennt ein Inbetriebnahme-
+-- datum heute nur ueber das primaere PV-Asset (asset.commissioned_on, aus der
+-- MaStR-Verknuepfung). Ohne sie fragte die Route bislang nur ein grobes Ja/Nein
+-- zu Paragraph 51a (site.inbetriebnahme_ab_solarspitzengesetz,
+-- V20261027101500) - das Blatt "Einspeisung" soll den Monat stattdessen direkt
+-- annehmen.
+--
+-- NULL = keine Angabe (unveraendertes Verhalten). Gesetzt = ein Tag, an dem der
+-- Kunde den ERSTEN Tag des angegebenen Monats eingetragen hat (die Angabe ist
+-- monatsgenau, der Tag selbst traegt keine eigene Bedeutung).
+--
+-- Ein Inbetriebnahmedatum am PV-Asset geht IMMER vor (EinspeiseverguetungRepository
+-- COALESCEd asset.commissioned_on zuerst) - diese Spalte wirkt nur, wo das Asset
+-- keines traegt, und ersetzt dort die blosse Ja/Nein-Antwort durch das echte
+-- Datum (Satzplan samt 20-Jahres-Ende, Paragraph 51a nach Stichtag statt Angabe).
+--
+-- Reines additives ALTER; die bestehende site-RLS-Policy + Grants (V2) decken
+-- die neue Spalte ab. Die Version liegt ueber dem hoechsten ausgelieferten Stand
+-- (V20261128220000).
+-- =============================================================================
+
+ALTER TABLE site ADD COLUMN IF NOT EXISTS inbetriebnahme DATE;

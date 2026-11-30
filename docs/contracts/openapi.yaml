@@ -27293,6 +27293,17 @@ components:
             rule) and the reset base for the cockpit layout. It is NEVER a
             signal of the activation derivation. Written exclusively by
             PUT /api/v1/sites/{siteId}/anwendungs-preset.
+        inbetriebnahme:
+          type: string
+          format: date
+          nullable: true
+          description: >
+            Customer-entered commissioning MONTH (day fixed to the 1st; migration
+            V20261130120000, vp-anlage-konzept-n1 D1); null = not given. Used by the
+            "Einspeisung" sheet only when the primary PV asset carries no MaStR
+            commissioning date of its own (that one always wins - see
+            EinspeiseverguetungRepository). Written exclusively by
+            PUT /api/v1/sites/{siteId}/inbetriebnahme.
     SiteAsset:
       type: object
       description: One asset row incl. registry provenance; null = not set.

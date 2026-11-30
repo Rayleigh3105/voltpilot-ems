@@ -1,6 +1,7 @@
 package com.voltpilot.api.web.dto;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.UUID;
 
 /**
@@ -53,6 +54,11 @@ import java.util.UUID;
  * chosen, the state of every pre-Stufe-2 site). It is preset + tonality +
  * reset base ONLY - never a signal of the activation derivation - and is
  * written exclusively by {@code PUT /api/v1/sites/{id}/anwendungs-preset}.
+ * {@code inbetriebnahme} (migration V20261130120000, vp-anlage-konzept-n1 D1) is the
+ * customer-entered commissioning MONTH (day fixed to the 1st), used by the "Einspeisung" sheet
+ * only when the primary PV asset carries no MaStR commissioning date of its own (that one always
+ * wins - see {@code EinspeiseverguetungRepository}); null = not given. Written exclusively by
+ * {@code PUT /api/v1/sites/{id}/inbetriebnahme}, never the full-representation update.
  */
 public record SiteDto(
         UUID id,
@@ -77,5 +83,8 @@ public record SiteDto(
         String usageProfileOverride,
         // Anwendungs-Preset (migration V20260838000000): privat | gewerbe, or
         // null when none was chosen. Written by PUT .../anwendungs-preset.
-        String profil) {
+        String profil,
+        // Inbetriebnahme (migration V20261130120000): customer-entered commissioning month
+        // (day fixed to 1st), or null. Written by PUT .../inbetriebnahme.
+        LocalDate inbetriebnahme) {
 }
