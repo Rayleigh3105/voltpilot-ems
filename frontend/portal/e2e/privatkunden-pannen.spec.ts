@@ -120,25 +120,20 @@ test('die Standortzeile nennt die Adresse nicht noch einmal, wenn der Name sie s
   await expect(zeile).toContainText('86989 Steingaden');
 });
 
-// Befund B12: am Telefon rutschte die Standortzeile beim Scrollen halb unter die klebende
-// Reiterleiste „Aufbau · Einstellungen" (`.vp-bereich-tabs`, klebt bei `top: 68px`, 45 px hoch) -
-// sie stand selbst im normalen Fluss und wurde deshalb nur teilweise verdeckt statt sauber
-// zu verschwinden oder stehen zu bleiben.
-test('die Standortzeile liegt am Telefon nie halb unter der klebenden Reiterleiste (B12)', async ({ page }) => {
+// Befund B12 (behoben, dann strukturell unmöglich gemacht): am Telefon rutschte die Standortzeile
+// beim Scrollen halb unter die klebende Reiterleiste „Aufbau · Einstellungen" (`.vp-bereich-tabs`,
+// klebt bei `top: 68px`, 45 px hoch) - sie stand selbst im normalen Fluss und wurde deshalb nur
+// teilweise verdeckt statt sauber zu verschwinden oder stehen zu bleiben. Scheibe S3
+// (vp-anlage-konzept-n1, E1 = A) verschmolz „Aufbau" und „Einstellungen" zu EINER Seite ohne Reiter -
+// diese Reiterleiste gibt es für `modell` seither gar nicht mehr, die ganze Befundklasse ist damit
+// strukturell ausgeschlossen, nicht nur zufällig unauffällig.
+test('die Standortzeile liegt am Telefon nie halb unter einer klebenden Reiterleiste, weil es dort seit Scheibe S3 keine mehr gibt (B12)', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await page.goto(`${HILFE}?state=single#/anlage/help-site/modell`);
   const ort = page.locator('.vp-auf-ort');
   await expect(ort).toBeVisible();
-  const tabs = page.locator('.vp-bereich-tabs');
-  // Genug scrollen, dass die Reiterleiste wirklich klebt (sie steht bei Ladebeginn noch im Fluss).
   await page.mouse.wheel(0, 260);
-  await expect
-    .poll(async () => (await tabs.boundingBox())!.y, { message: 'Reiterleiste klebt noch nicht' })
-    .toBeLessThan(80);
-  const tabsBox = (await tabs.boundingBox())!;
-  const ortBox = (await ort.boundingBox())!;
-  // Die Zeile bleibt vollständig sichtbar: ihre Oberkante liegt nie über der Unterkante der Reiterleiste.
-  expect(ortBox.y, 'Standortzeile liegt unter der Reiterleiste').toBeGreaterThanOrEqual(tabsBox.y + tabsBox.height - 0.5);
+  await expect(page.locator('.vp-bereich-tabs')).toHaveCount(0);
 });
 
 // Befund B14, erster Teil: eine nur lesende Zeile in „Einstellungen" trägt rechts den Rechte-Hinweis
@@ -175,18 +170,19 @@ test('eine lesende Einstellungszeile bricht ihre Beschriftung nie in eine Buchst
 });
 
 // Befund B14, zweiter Teil: acht gesperrte Zeilen wiederholten denselben Satz „Dafür fehlt Ihnen das
-// Recht. Ihr Kundenadministrator: …" wortgleich. Die Person LV (Vertragsfall `a5-voss-sieht-werk-ahrenberg`,
-// dieselbe Rechte-Form wie ein Installateur im Umfang „Ansehen": Unterstützerin ohne Schreibrecht) hat hier
-// zwei der vier Seiten-Rechte nicht (gesperrte „Profil"-Zeile, dazu eine ohne eigene sichtbare Zeile) -
-// genug, dass die Seite den EINEN Satz oben trägt (`mehrfachGesperrt`). Die geprüfte Zeile selbst - „Profil"
-// - zeigt dann NUR noch den kurzen Grund: ohne den Fix stünde hier wortgleich derselbe lange Satz wie oben.
+// Recht. Ihr Kundenadministrator: …" wortgleich - genug gesperrte Zeilen, dass die Seite den EINEN Satz
+// oben trägt (`mehrfachGesperrt`). Die Person CB (reine Leserin, ohne jedes Schreibrecht auf dieser
+// Seite) hat hier mehrere der Seiten-Rechte nicht. Scheibe S3 strich die frühere Beispielzeile „Profil"
+// (E3 = A, keine Kundenzeile mehr) - die geprüfte Zeile ist seither „Netzanschluss" (dasselbe Recht
+// `anlage.verwalten`/`grenze.eintragen`, ebenso gesperrt): sie zeigt dann NUR noch den kurzen Grund,
+// ohne den Fix stünde hier wortgleich derselbe lange Satz wie oben.
 test('eine gesperrte Zeile nennt den Kundenadministrator nicht noch einmal, wenn die Seite es schon oben tut (B14)', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 900 });
-  await page.goto('/e2e/meine-anlage.html?fall=ahrenberg&rechteFall=a5-voss-sieht-werk-ahrenberg');
+  await page.goto('/e2e/meine-anlage.html?fall=ahrenberg&person=CB');
   await expect(page.getByText('Ihr Kundenadministrator: Jonas Wendlinger.')).toBeVisible();
-  const profilZeile = page.locator('li', { has: page.locator('b', { hasText: 'Profil' }) }).first();
-  const profilGrund = await profilZeile.locator('.vp-einst-lab small').first().textContent();
-  expect(profilGrund?.trim(), 'die gesperrte "Profil"-Zeile nennt den Kundenadministrator nicht ein zweites Mal')
+  const netzanschlussZeile = page.locator('li', { has: page.locator('b', { hasText: 'Netzanschluss' }) }).first();
+  const netzanschlussGrund = await netzanschlussZeile.locator('.vp-einst-lab small').first().textContent();
+  expect(netzanschlussGrund?.trim(), 'die gesperrte "Netzanschluss"-Zeile nennt den Kundenadministrator nicht ein zweites Mal')
     .toBe('Dafür fehlt Ihnen das Recht.');
   const treffer = (await page.locator('.vp-einst').innerText()).split('Ihr Kundenadministrator: Jonas Wendlinger.').length - 1;
   expect(treffer, 'der Satz mit dem Kundenadministrator steht höchstens einmal auf der Seite').toBe(1);
