@@ -1368,22 +1368,33 @@ describe('Einstellungen · Speicher, Registrierung, Löschen', () => {
     restore();
   });
 
-  it('nennt den Weg an der Zeile, solange der Anlage noch eine Box zugeordnet ist - ohne Blatt', async () => {
+  it('meldet eine noch zugeordnete Box selbst ab, statt den Weg zu sperren (E6)', async () => {
+    const del = vi.spyOn(api, 'deleteSite').mockResolvedValue(undefined as never);
+    // Default-Geräteliste trägt eine Box (d-1) - früher sperrte das die Zeile ohne Blatt.
     const { restore } = await renderEinstellungen();
-    const loeschen = document.getElementById('technik-loeschen') as HTMLElement;
-    expect(loeschen).toHaveTextContent(/Entfernen Sie die Box zuerst im Aufbau/);
-    expect(within(loeschen).queryByRole('button')).toBeNull();
+    const b = await blatt('Anlage löschen');
+    fireEvent.click(within(b).getByRole('button', { name: 'Anlage löschen' }));
+    expect(within(b).getByText(/Alle Werte, Preise und Geräte der Anlage „Hof Sonnenfeld" werden gelöscht\./))
+      .toBeInTheDocument();
+    expect(within(b).getByText(/Ihr Konto bleibt\./)).toBeInTheDocument();
+    expect(del).not.toHaveBeenCalled();
+    fireEvent.change(within(b).getByLabelText(/Zur Bestätigung/), { target: { value: 'Hof Sonnenfeld' } });
+    fireEvent.click(within(b).getByRole('button', { name: 'Endgültig löschen' }));
+    await waitFor(() => expect(del).toHaveBeenCalledWith('s-1'));
+    del.mockRestore();
     restore();
   });
 
-  it('löscht erst nach der Folgenliste', async () => {
+  it('löscht erst, wenn der Anlagenname getippt ist - nur hier, weil nichts zurückkommt', async () => {
     const del = vi.spyOn(api, 'deleteSite').mockResolvedValue(undefined as never);
     const { restore } = await renderEinstellungen({}, {}, null, null, []);
     const b = await blatt('Anlage löschen');
     fireEvent.click(within(b).getByRole('button', { name: 'Anlage löschen' }));
-    expect(within(b).getByText(/Die Anlage „Hof Sonnenfeld" mit allen Daten/)).toBeInTheDocument();
-    expect(del).not.toHaveBeenCalled();
-    fireEvent.click(within(b).getByRole('button', { name: 'Anlage endgültig löschen' }));
+    const bestaetigen = within(b).getByRole('button', { name: 'Endgültig löschen' });
+    expect(bestaetigen).toBeDisabled();
+    fireEvent.change(within(b).getByLabelText(/Zur Bestätigung/), { target: { value: 'Hof Sonnenfeld' } });
+    expect(bestaetigen).toBeEnabled();
+    fireEvent.click(bestaetigen);
     await waitFor(() => expect(del).toHaveBeenCalledWith('s-1'));
     del.mockRestore();
     restore();

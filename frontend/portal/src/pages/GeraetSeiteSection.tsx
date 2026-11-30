@@ -146,6 +146,7 @@ import { replaceCurrentNavigation } from '../navigationBlocker';
 import { OcppWallboxPage } from './OcppWallboxPage';
 import { GeraetBrotkrume } from '../components/GeraetBrotkrume';
 import {
+  ENTFERNEN_FARBE,
   GeraetRahmen,
   type BausteinInhalt,
   type KernSymbol,
@@ -1320,13 +1321,22 @@ function GeraetSeiteKern({
         if (bearbeitbar) {
           menue.push({ key: 'bearbeiten', label: 'Bearbeiten', icon: 'pencil', onClick: bearbeiten, recht: 'geraet.einrichten' });
         }
-        const gefahrLabel = gefahrMenueLabel(gefahr, gefahrName);
-        if (gefahrLabel) {
-          menue.push({
-            key: 'entfernen', label: gefahrLabel, icon: 'trash', danger: true,
-            onClick: () => setEntfernenOffen(true), recht: 'komponente.loeschen',
-          });
-        }
+        // vp-anlage-konzept-n1 E6 (Leitsatz 4): "Entfernen" ist ein Textlink ganz unten auf der
+        // Geräteseite, kein Menüeintrag mehr - der Aufbau-Zeilenmenü-Weg (PR #2057) bleibt daneben
+        // bestehen, führt aber auf DIESELBE Rückfrage (GeraetGefahrenzone), nie eine zweite.
+        const gefahrLabel = gefahrMenueLabel(gefahr, gefahrName)?.replace(/ …$/, '') ?? null;
+        const entfernenLink = gefahrLabel && (
+          <Recht aktion="komponente.loeschen">
+            <button
+              type="button"
+              className="vp-linklike"
+              style={{ color: ENTFERNEN_FARBE }}
+              onClick={() => setEntfernenOffen(true)}
+            >
+              {gefahrLabel}
+            </button>
+          </Recht>
+        );
 
         const massgeblich = held.werte.massgeblich;
         const grafik: BuehneGrafik | null = gesichtView.ioModul
@@ -1808,6 +1818,7 @@ function GeraetSeiteKern({
             }}
             details={details}
             technik={technik}
+            entfernen={entfernenLink}
           />
         );
       })()}

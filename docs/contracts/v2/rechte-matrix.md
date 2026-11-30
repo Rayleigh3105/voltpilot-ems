@@ -33,7 +33,7 @@ Die Plattform-Administration (Realm-Rolle `platform-admin`) springt ohne Unterst
 
 ## Matrix
 
-48 Aktionen × 7 Rollen — zeichengleich zur Tabelle im AP-03-Konzept §4.3 (SHA-256 `fa96d75444e46487274d89b23cac88ff4190760cef604db7c07e83fe836cc20a`). Die Spalten späterer Pakete stehen darunter in „Spalten der Nachträge“.
+48 Aktionen × 7 Rollen — zeichengleich zur Tabelle im AP-03-Konzept §4.3 (SHA-256 `6b886a3d20e4bbe010ca5d2bfb7dcfe26fad1323698b362f01209baa1b91f744`). Die Spalten späterer Pakete stehen darunter in „Spalten der Nachträge“.
 
 | Aktion | Herkunft | Kundenadministrator | Energiemanager | Bearbeiter | Bedienberechtigt | Leser | Unterstützer | VoltPilot-Betrieb | Anmerkung |
 |---|---|---|---|---|---|---|---|---|---|
@@ -46,7 +46,7 @@ Die Plattform-Administration (Realm-Rolle `platform-admin`) springt ohne Unterst
 | Änderungsprotokoll und „Stand am“ lesen | AP-02 §4.4 | U | U | S | S | S | A | - | „jeder Leser des Standorts“ (AP-02). |
 | Anlage anlegen (Assistent) · archivieren · löschen (nur ohne Historie) | Bestand, AP-02 W5 | U | - | - | - | - | - | P | heute jeder Benutzer (SiteController ohne Rollenprüfung). |
 | Box anmelden; Gerät / Komponente anlegen, verbinden, bearbeiten; Verbindungstest | Einheitsmodell, AP-01 §5.2 | U | U | S | - | - | Ei | - | Installateur: Schritte 2–3 des Mess-Assistenten (AP-01). |
-| Komponente löschen · Gerät entfernen | Bestand | U | U | S | - | - | - | - | Unterstützer nie (zerstörend). |
+| Komponente löschen · Gerät entfernen | Bestand | U | U | S | - | - | Ei | - | Unterstützer ab Einrichten (vp-anlage-konzept-n1 E6): ein Dialog, nie die ganze Anlage. |
 | Datenaufzeichnungen löschen | Bestand (purge) | U | - | - | - | - | - | - | heute jeder Benutzer. |
 | Mess-Selektion je Komponente (zusätzliche Messwerte) | Geräteseite Stufe 3b | U | U | S | - | - | Ei | - |  |
 | **Messstellen und Messdaten (AP-04, AP-08, AP-09)** |  |  |  |  |  |  |  |  |  |

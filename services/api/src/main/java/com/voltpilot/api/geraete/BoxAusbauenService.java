@@ -20,6 +20,8 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.server.ResponseStatusException;
 
 /**
@@ -79,7 +81,17 @@ public class BoxAusbauenService {
      * Baut {@code device} aus - läuft in der Transaktion des Aufrufers, unter gesetztem
      * {@code TenantContext}. 404, wenn die Box inzwischen (RLS oder {@code ausgebaut_am}) verschwunden
      * ist; 409 {@code box_hat_zustaendigkeiten}, solange sie noch Datenquellen liest oder geplante
-     * Zuständigkeiten hat ({@code DeviceRepository#ausbauen}) - nichts geändert.
+     * Zuständigkeiten hat ({@code DeviceRepository#ausbauen}) - nichts geändert. Die Datenbank-Seite
+     * (inklusive der OTA-Zuweisungszeile, {@link RolloutService#dropTargetRowOnUnclaim}) bleibt
+     * vollständig in dieser Transaktion; die fünf rein externen Aufrufe (Broker, Registry,
+     * Enrollment-ACL, OTA-MQTT, Steuerungs-Zertifizierung, Ladepunkt-Konfiguration - keiner von
+     * ihnen schreibt in die Datenbank) feuern erst NACH dem Commit (siehe {@link #nachCommit}) -
+     * sie sind nicht rückholbar und dürfen nie laufen, wenn ein späterer Schritt derselben
+     * Transaktion (z. B. {@code SiteController#deleteSite}) sie rückrollt. Eine Datenbank-Operation
+     * gehört NIE in {@link #nachCommit}: zu diesem Zeitpunkt ist Spring mit dem Commit fertig, aber
+     * die Verbindung noch gebunden (die Aufräumarbeit, die sie freigibt, läuft erst danach) - eine
+     * dort neu angestoßene, unbeaufsichtigte Transaktion auf derselben Verbindung wird nie committet
+     * und beim Zurückgeben an den Pool verworfen.
      */
     public void ausbauen(DeviceDto device, UUID tenantId, ProtokollAkteur akteur) {
         UUID deviceId = device.id();
@@ -104,36 +116,76 @@ public class BoxAusbauenService {
         // Die offenen Perioden des Befehlsverlaufs enden mit der Box: kein Herzschlag schlösse sie
         // mehr, und „läuft" wäre für immer falsch. Beendet, nicht gelöscht (UEMS AP-07 IP-11).
         commandLog.beimAusbauBeenden(deviceId);
-        provisioning.ifAvailable(p -> p.clearRetained(device.externalRef(), tenantId, siteId, deviceId));
-        // v2 hygiene: the retained entity-registry slot ends with the box
-        // (a re-claim mints a NEW device id, so the old subtree would otherwise
-        // keep an orphaned retained push forever). Best-effort like the rest.
-        entityRegistry.ifAvailable(p -> p.clearRegistry(tenantId, siteId, deviceId));
-        // First-boot enrollment counterpart: drop the device's broker ACL grant
-        // so an issued mTLS certificate loses topic access (best-effort; CRL
-        // revocation stays the operator-run cryptographic backstop).
-        enrollment.ifAvailable(e -> e.onDeviceUnclaimed(deviceId));
-        // OTA Stufe 2: die Update-Zuweisung stirbt mit dem Gerät. Ohne das
-        // wartete auf dem Broker eine retained Anweisung an eine Identität,
-        // die es nicht mehr gibt - dieselbe Hygiene wie beim retained
-        // Provisionierungs-Config und beim Entity-Push, best-effort.
-        rollouts.ifAvailable(r -> r.onDeviceUnclaimed(tenantId, siteId, deviceId));
-        // Und die Steuerungs-Freigabe: eine scharfgeschaltete Anlage, deren
-        // Gerät niemandem mehr gehört, darf weder in der Liste stehen noch ein
-        // retained Zertifizierungs-Dokument auf dem Broker liegen lassen -
-        // dieselbe Hygiene wie eine Zeile darüber, best-effort.
-        controlCertification.onDeviceUnclaimed(tenantId, siteId, deviceId);
-        // Lastmanagement Stufe 3: dieselbe Hygiene für die Ladepunkt-Konfiguration.
-        // Nur der retained Slot wird geleert, KEINE Zeile gelöscht - dieser
-        // Aufruf läuft in der Transaktion des Unclaim auf dem @Primary-Pfad, und
-        // ein Löschen von der BYPASSRLS-Verbindung aus liefe in genau die
-        // Selbst-Blockade, die bei der Steuerungs-Freigabe dokumentiert ist.
-        chargingConfig.ifAvailable(p -> p.clear(tenantId, siteId, deviceId));
+        // OTA Stufe 2, DB-Hälfte: die Update-Zuweisung stirbt mit dem Gerät. Dieser Teil bleibt VOR
+        // dem Commit (zweite Review-Runde vp-anlage-s6): RolloutRepository schreibt über eine eigene,
+        // BYPASSRLS-admin-JdbcTemplate - KEIN Spring-@Transactional. Liefe dieser Teil (wie der
+        // MQTT-Teil) erst in nachCommit(), griffe er auf eine Verbindung zu, deren Transaktion
+        // Spring zu diesem Zeitpunkt schon als abgeschlossen markiert hat (cleanupAfterCompletion()
+        // läuft erst NACH afterCommit()) - eine dort neu geöffnete, nie committete Transaktion wird
+        // von HikariCP beim Zurückgeben an den Pool stillschweigend zurückgerollt. Siehe
+        // BoxAusbauenServiceTest (Rollback/Commit/ohne Transaktion) und die beiden echten
+        // Integrationstests in UemsLoeschwegeApiTest (Anlage löschen) und
+        // BoxAusbauenAdminApiTest/DeviceControllerApiTest-artige Prüfung (einzelnes Ausbauen), die
+        // gegen die echte DB nachweisen, dass die Zeile wirklich weg ist und das Ereignis wirklich da
+        // ist - keine Mocks.
+        rollouts.ifAvailable(r -> r.dropTargetRowOnUnclaim(deviceId));
+        // vp-anlage-s6 review: diese fünf Aufrufe (plus der MQTT-Teil der OTA-Zuweisung oben)
+        // verlassen die Datenbank (Broker, Registry, Enrollment-ACL-Datei plus Broker-Reload,
+        // Steuerungs-Zertifizierung, Ladepunkt-Konfiguration) und sind nicht rückholbar - KEINER von
+        // ihnen schreibt selbst in die Datenbank (geprüft Methode für Methode). Bis vor dieser
+        // Änderung liefen sie VOR dem Commit - ein Aufrufer, der NACH ausbauen() noch etwas in
+        // derselben Transaktion tut (Konzept vp-anlage-konzept-n1 E6: SiteController#deleteSite baut
+        // die Box aus und löscht danach die Anlage), hätte bei einem späteren Fehlschlag einen
+        // zurückgerollten DB-Stand UND bereits verschickte externe Aufrufe gehabt. nachCommit()
+        // (dasselbe Muster wie NetzanschlussService) schiebt sie hinter den tatsächlichen Commit:
+        // schlägt irgendetwas danach in der Transaktion fehl, feuert keiner dieser Aufrufe. Das gilt
+        // AUCH für die beiden bestehenden Einstiege (DeviceController#unclaim,
+        // BoxAusbauenAdminService): deren Transaktion committet, BEVOR die Methode an ihren Aufrufer
+        // zurückkehrt (Spring führt afterCommit() synchron innerhalb desselben Aufrufs aus) - die
+        // beobachtbare Reihenfolge (alle externen Aufrufe sind erledigt, bevor die HTTP-Antwort
+        // rausgeht) ändert sich für sie nicht; sicherer wird nur der bisher nicht abgedeckte Fall,
+        // dass der Commit selbst fehlschlägt.
+        nachCommit(() -> {
+            provisioning.ifAvailable(p -> p.clearRetained(device.externalRef(), tenantId, siteId, deviceId));
+            // v2 hygiene: the retained entity-registry slot ends with the box
+            // (a re-claim mints a NEW device id, so the old subtree would otherwise
+            // keep an orphaned retained push forever). Best-effort like the rest.
+            entityRegistry.ifAvailable(p -> p.clearRegistry(tenantId, siteId, deviceId));
+            // First-boot enrollment counterpart: drop the device's broker ACL grant
+            // so an issued mTLS certificate loses topic access (best-effort; CRL
+            // revocation stays the operator-run cryptographic backstop).
+            enrollment.ifAvailable(e -> e.onDeviceUnclaimed(deviceId));
+            // OTA Stufe 2, MQTT-Hälfte: nur noch der retained Slot - die Zeile ist oben, vor dem
+            // Commit, schon weg.
+            rollouts.ifAvailable(r -> r.publishTargetClearedOnUnclaim(tenantId, siteId, deviceId));
+            // Und die Steuerungs-Freigabe: eine scharfgeschaltete Anlage, deren
+            // Gerät niemandem mehr gehört, darf weder in der Liste stehen noch ein
+            // retained Zertifizierungs-Dokument auf dem Broker liegen lassen -
+            // dieselbe Hygiene wie eine Zeile darüber, best-effort.
+            controlCertification.onDeviceUnclaimed(tenantId, siteId, deviceId);
+            // Lastmanagement Stufe 3: dieselbe Hygiene für die Ladepunkt-Konfiguration.
+            // Nur der retained Slot wird geleert, KEINE Zeile gelöscht.
+            chargingConfig.ifAvailable(p -> p.clear(tenantId, siteId, deviceId));
+        });
         // Steuerung Stufe 4: ein Handeingriff an einem Gerät, das niemandem mehr
         // gehört, ist keine Aussage mehr - und eine „Automatik pausieren"-Sperre
-        // auf einer Anlage ohne Gerät hätte gar keine Wirkung mehr. Anders als
-        // beim retained Slot oben ist DAS hier eine DB-Zeile auf dem @Primary-Pfad,
-        // also derselben Verbindung wie das Unclaim - kein Selbst-Blockade-Risiko.
+        // auf einer Anlage ohne Gerät hätte gar keine Wirkung mehr. Das ist eine
+        // DB-Zeile auf dem @Primary-Pfad, also derselben Verbindung wie das Unclaim -
+        // sie bleibt VOR dem Commit, zusammen mit den übrigen Schreibvorgängen oben.
         deviceOverrides.clearSite(siteId);
+    }
+
+    /** Läuft eine äußere Transaktion, feuert {@code r} erst NACH ihrem Commit - nie bei einem Rollback. */
+    private static void nachCommit(Runnable r) {
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    r.run();
+                }
+            });
+        } else {
+            r.run();
+        }
     }
 }

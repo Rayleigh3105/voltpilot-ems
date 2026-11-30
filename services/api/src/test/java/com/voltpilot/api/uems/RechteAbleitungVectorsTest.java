@@ -207,7 +207,8 @@ class RechteAbleitungVectorsTest {
      * Die 48 Konzept-Zeilen sind BYTE-GLEICH die Tabelle im AP-03-Konzept §4.3: der SHA-256 der
      * Tabelle unter „Matrix“ (jede Zeile mit Zeilenumbruch) ist der des Konzepts, abgeglichen am
      * 11.09.2026 und in {@code konzept_tabelle.sha256} gepinnt. Eine Konzept-Zeile ändert nur ein
-     * benannter Widerspruch — und dann auch diesen Fingerabdruck.
+     * benannter Widerspruch — und dann auch diesen Fingerabdruck. W-R14 (28.11.2026): die Zeile
+     * {@code komponente.loeschen} wird für Unterstützer „Ei“ statt „-“ (vp-anlage-konzept-n1 E6).
      */
     @Test
     void dieKonzeptZeilenSindByteGleichZurKonzeptTabelle() throws Exception {
@@ -216,7 +217,7 @@ class RechteAbleitungVectorsTest {
         String ist = HexFormat.of().formatHex(
                 MessageDigest.getInstance("SHA-256").digest(tabelle.getBytes(StandardCharsets.UTF_8)));
         assertThat(ist).isEqualTo(lies(MATRIX).path("konzept_tabelle").path("sha256").asText())
-                .isEqualTo("fa96d75444e46487274d89b23cac88ff4190760cef604db7c07e83fe836cc20a");
+                .isEqualTo("6b886a3d20e4bbe010ca5d2bfb7dcfe26fad1323698b362f01209baa1b91f744");
         assertThat(String.join("\n", matrixTabellen().get(0)) + "\n").isEqualTo(tabelle);
     }
 

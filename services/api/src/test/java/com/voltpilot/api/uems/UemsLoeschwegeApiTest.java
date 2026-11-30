@@ -20,9 +20,11 @@ import com.voltpilot.api.web.dto.OcppDto;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.sql.Timestamp;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -284,6 +286,131 @@ class UemsLoeschwegeApiTest {
         assertThat(anzahl("SELECT count(*) FROM telemetry WHERE site_id = ?", bestand)).isZero();
         assertThat(anzahl("SELECT count(*) FROM device WHERE id = ?", alteBox)).isZero();
         assertThat(aufzeichnungen(w.box())).as("die gebundene Anlage bleibt unberührt").isEqualTo(vorher);
+    }
+
+    /**
+     * vp-anlage-s6 Review-Punkt 1 (zweite Runde): {@code BoxAusbauenService} ist geteilt - die
+     * afterCommit()-Verschiebung der externen Aufrufe (Review-Runde 1) gilt deshalb auch für das
+     * GEWÖHNLICHE "Gerät entfernen" (DELETE /api/v1/devices/{id}), nicht nur für das
+     * Anlage-löschen aus der ersten Runde. Sicher ist das: die Transaktion dieses Aufrufs committet,
+     * BEVOR die Methode zurückkehrt (Spring führt afterCommit() synchron im selben Aufruf aus) - für
+     * diesen einzelnen Weg ändert sich an der beobachtbaren Reihenfolge nichts, nur der bisher nicht
+     * abgedeckte Fall eines scheiternden Commits wird sicherer. Die OTA-Zuweisungszeile bleibt dabei
+     * bewusst VOR dem Commit (DB-Seite, keine externe Wirkung) - {@code RolloutRepository} schreibt
+     * über eine eigene, BYPASSRLS-admin-JdbcTemplate ohne Spring-@Transactional; liefe sie stattdessen
+     * in einem afterCommit()-Callback, griffe sie auf eine Verbindung zu, die Spring zu diesem
+     * Zeitpunkt schon als abgeschlossen markiert hat, und eine dort neu geöffnete, nie committete
+     * Transaktion würde beim Zurückgeben an den Pool stillschweigend verworfen. Echte DB, kein Mock.
+     */
+    @Test
+    void s6_geraetEntfernenRaeumtDieOtaZeileVorDemCommitAb() {
+        Werk w = werk("S6-OTA-Einzelgerät");
+        long releaseSeq = root.queryForObject("SELECT coalesce(max(release_seq), 0) + 1 FROM edge_release",
+                Long.class);
+        root.update("INSERT INTO edge_release (release_seq, version) VALUES (?, ?)", releaseSeq,
+                "edge-s6-test-" + releaseSeq);
+        root.update("INSERT INTO device_update_target (device_id, release_seq, release_version, assigned_by) "
+                + "VALUES (?, ?, ?, 'test')", w.box(), releaseSeq, "edge-s6-test-" + releaseSeq);
+
+        assertThat(status(rufe(HttpMethod.DELETE, "/api/v1/devices/" + w.box(), w.admin()))).isEqualTo(204);
+
+        assertThat(anzahl("SELECT count(*) FROM device_update_target WHERE device_id = ?", w.box()))
+                .as("die Zuweisung ist weg, nicht erst nach einem nie erfolgten Commit verloren").isZero();
+        assertThat(anzahl("SELECT count(*) FROM rollout_event WHERE device_id = ? AND event = ?", w.box(),
+                "target_cleared_on_unclaim")).as("das Journal trägt das Ereignis").isOne();
+    }
+
+    /**
+     * vp-anlage-konzept-n1 E6 (Scheibe S6): „Anlage löschen" meldet eine noch zugeordnete, aber
+     * untätige Box MIT ab - kein Umweg mehr über „Entfernen Sie die Box zuerst im Aufbau". Eine offene
+     * Zuständigkeit der Box schließt dabei automatisch, statt den alten
+     * {@code box_hat_zustaendigkeiten}-409 auszulösen; die ganze Anlage verschwindet danach restlos,
+     * einschließlich ihrer Messwert-Strecke - anders als das einzelne Abmelden (A14), das Werte für
+     * die weiterlebende Anlage behält.
+     */
+    @Test
+    void s6_anlageLoeschenMeldetDieUntaetigeBoxMitAbUndSchliesstOffeneZustaendigkeiten() {
+        Werk w = werk("S6-Box-mit-abmelden");
+        aufzeichnen(w, w.box(), "K-3", ENERGIE_BEZUG);
+        assertThat(aufzeichnungen(w.box()).values()).as("Werte vor dem Löschen").anyMatch(n -> n > 0);
+        // Keine Datenquelle mehr an diesem Standort (jede Komponente wäre zuvor über ihren eigenen
+        // Entfernen-Weg gegangen) - nur die Box selbst hängt noch, ohne mehr zu lesen. Eine bereits
+        // beendete Zuständigkeit (Vergangenheit) darf trotzdem bestehen bleiben: nur offene stören.
+        UUID quelle = root.queryForObject("INSERT INTO data_source (tenant_id, site_id, kennzeichen, protokoll, "
+                + "adresse, kadenz_s, archiviert_am) VALUES (?, ?, 'DQ-S6', 'modbus_tcp', '10.0.0.9:502', 60, now()) "
+                + "RETURNING id", UUID.class, w.tenant(), w.an1());
+        Instant vor = Instant.now().minus(Duration.ofDays(2)).truncatedTo(ChronoUnit.MINUTES);
+        Instant bis = Instant.now().minus(Duration.ofDays(1)).truncatedTo(ChronoUnit.MINUTES);
+        root.update("INSERT INTO data_source_assignment (tenant_id, data_source_id, device_id, protokoll, "
+                + "adresse, effective_from, effective_to) VALUES (?, ?, ?, 'modbus_tcp', '10.0.0.9:502', ?, ?)",
+                w.tenant(), quelle, w.box(), Timestamp.from(vor), Timestamp.from(bis));
+
+        // Eine archivierte Datenquelle hält die Anlage weiter fest (data_source_site_fk, RESTRICT) -
+        // derselbe 409 wie heute, nur ohne „Entfernen Sie die Box zuerst".
+        ResponseEntity<JsonNode> blockiert = rufe(HttpMethod.DELETE, "/api/v1/sites/" + w.an1(), w.admin());
+        assertThat(status(blockiert)).as(String.valueOf(blockiert.getBody())).isEqualTo(409);
+        assertThat(anzahl("SELECT count(*) FROM site WHERE id = ?", w.an1())).isOne();
+
+        root.update("DELETE FROM data_source_assignment WHERE data_source_id = ?", quelle);
+        root.update("DELETE FROM data_source WHERE id = ?", quelle);
+
+        // vp-anlage-s6 Review-Punkt 1 (zweite Runde): die Box trägt eine zugewiesene
+        // OTA-Aktualisierung - device_update_target hat KEIN ON DELETE CASCADE auf device, eine
+        // liegengebliebene Zeile würde hier zu einer verwaisten Zeile ohne Gerät, nicht automatisch
+        // verschwinden.
+        long releaseSeq = root.queryForObject("SELECT coalesce(max(release_seq), 0) + 1 FROM edge_release",
+                Long.class);
+        root.update("INSERT INTO edge_release (release_seq, version) VALUES (?, ?)", releaseSeq,
+                "edge-s6-test-" + releaseSeq);
+        root.update("INSERT INTO device_update_target (device_id, release_seq, release_version, assigned_by) "
+                + "VALUES (?, ?, ?, 'test')", w.box(), releaseSeq, "edge-s6-test-" + releaseSeq);
+
+        // Ohne jede Datenquelle: die untätige Box ist der einzige Rest - "Anlage löschen" baut sie
+        // selbst aus, ohne dass die Kundin vorher „Box entfernen" im Aufbau suchen muss.
+        ResponseEntity<JsonNode> loeschen = rufe(HttpMethod.DELETE, "/api/v1/sites/" + w.an1(), w.admin());
+        assertThat(status(loeschen)).as(String.valueOf(loeschen.getBody())).isEqualTo(204);
+
+        assertThat(anzahl("SELECT count(*) FROM site WHERE id = ?", w.an1())).isZero();
+        assertThat(anzahl("SELECT count(*) FROM device WHERE id = ?", w.box()))
+                .as("Box kaskadiert mit der Anlage").isZero();
+        assertThat(anzahl("SELECT count(*) FROM device_update_target WHERE device_id = ?", w.box()))
+                .as("die OTA-Zuweisung bleibt nicht als Datenleiche ohne Gerät zurück").isZero();
+        assertThat(anzahl("SELECT count(*) FROM rollout_event WHERE device_id = ? AND event = ?", w.box(),
+                "target_cleared_on_unclaim")).as("das Journal trägt das Ereignis trotzdem").isOne();
+        // Die Messwert-Strecke verschwindet mit der ganzen Anlage (uems_messwerte_der_anlage_entfernen) -
+        // anders als beim einzelnen Abmelden (A14), das Werte für die weiterlebende Anlage behält.
+        // messreihe_ereignis ist ein Protokoll ohne Kundeninhalt (KundeDatenBestand) und bleibt davon unberührt.
+        Map<String, Long> nachher = aufzeichnungen(w.box());
+        for (String tabelle : AUFZEICHNUNGEN) {
+            if (!"messreihe_ereignis".equals(tabelle)) {
+                assertThat(nachher.get(tabelle)).as(tabelle).isZero();
+            }
+        }
+    }
+
+    /**
+     * vp-anlage-konzept-n1 E6: eine noch LESENDE Datenquelle ist kein Fall für das automatische
+     * Abmelden der Box - sie ist das Werk eines einzelnen Geräts, das zuerst über seinen eigenen
+     * Entfernen-Weg gehen muss. „Anlage löschen" bleibt dafür 409, nennt aber nicht mehr fälschlich
+     * die Box als Grund; nichts wird geschrieben.
+     */
+    @Test
+    void s6_anlageLoeschenMitLesenderDatenquelle409OhneDieBoxZuNennen() {
+        Werk w = werk("S6-lesende-Quelle");
+        UUID quelle = root.queryForObject("INSERT INTO data_source (tenant_id, site_id, kennzeichen, protokoll, "
+                + "adresse, kadenz_s) VALUES (?, ?, 'DQ-S6B', 'modbus_tcp', '10.0.0.10:502', 60) RETURNING id",
+                UUID.class, w.tenant(), w.an1());
+        root.update("INSERT INTO data_source_assignment (tenant_id, data_source_id, device_id, protokoll, "
+                + "adresse, effective_from) VALUES (?, ?, ?, 'modbus_tcp', '10.0.0.10:502', ?)", w.tenant(), quelle,
+                w.box(), Timestamp.from(Instant.now().minus(Duration.ofDays(1)).truncatedTo(ChronoUnit.MINUTES)));
+
+        ResponseEntity<JsonNode> loeschen = rufe(HttpMethod.DELETE, "/api/v1/sites/" + w.an1(), w.admin());
+        assertThat(status(loeschen)).as(String.valueOf(loeschen.getBody())).isEqualTo(409);
+        assertThat(loeschen.getBody().path("message").asText()).doesNotContain("Box");
+        assertThat(anzahl("SELECT count(*) FROM site WHERE id = ?", w.an1())).isOne();
+        assertThat(anzahl("SELECT count(*) FROM device WHERE id = ?", w.box())).isOne();
+        assertThat(anzahl("SELECT count(*) FROM data_source_assignment WHERE data_source_id = ? AND "
+                + "effective_to IS NULL", quelle)).as("nichts wurde geschrieben").isOne();
     }
 
     /** Ohne Messstellen läuft „Datenaufzeichnungen löschen" wie heute: Wasserzeichen, Telemetrie weg. */

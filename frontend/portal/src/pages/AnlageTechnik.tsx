@@ -311,10 +311,6 @@ export function TechnikSection({
   siteRef.current = site;
 
   const siteDevices = useMemo(() => devices.filter((d) => d.siteId === site.id), [devices, site.id]);
-  const loeschSperre =
-    siteDevices.length > 0
-      ? `Die Anlage kann nicht gelöscht werden, solange ihr ${siteDevices.length === 1 ? 'eine VoltPilot-Box zugeordnet ist' : `${siteDevices.length} VoltPilot-Boxen zugeordnet sind`}. Entfernen Sie die Box zuerst im Aufbau.`
-      : null;
   const anchored = useSettingsAnchor();
   // UEMS AP-02 IP-8 (T6a, W4): das Objekt „Standort“ der Anlage. Ohne eines bleibt
   // die Gruppe „Anlage“ Zeichen für Zeichen, wie sie ist (AnlageTechnik.standort.test.tsx).
@@ -516,8 +512,8 @@ export function TechnikSection({
       onReload();
     } catch (e) {
       setDeleteError(
-        e instanceof ApiError && e.status === 409
-          ? 'Die Anlage hat noch Geräte. Bitte entfernen Sie zuerst alle Geräte dieser Anlage.'
+        e instanceof ApiError && e.message
+          ? e.message
           : 'Die Anlage konnte nicht gelöscht werden. Bitte versuchen Sie es erneut.',
       );
     } finally {
@@ -526,14 +522,21 @@ export function TechnikSection({
   }
 
   const fmtDay = (iso: string) => new Date(iso).toLocaleDateString('de-DE');
+  // vp-anlage-konzept-n1 E6: "Anlage löschen" meldet eine noch zugeordnete Box selbst ab - kein
+  // Umweg mehr über "Entfernen Sie die Box zuerst im Aufbau" (Abschnitt 6.7, Bildschirm e18).
   function deleteConsequences(): string[] {
-    const items = [`Die Anlage „${site.name}" mit allen Daten`];
+    const items = [`Alle Werte, Preise und Geräte der Anlage „${site.name}" werden gelöscht.`];
+    if (preview && preview.deviceCount > 0) {
+      items.push(
+        preview.deviceCount === 1
+          ? 'Die VoltPilot-Box wird abgemeldet und ist wieder frei.'
+          : `Die ${preview.deviceCount} VoltPilot-Boxen werden abgemeldet und sind wieder frei.`,
+      );
+    }
     if (preview && preview.telemetryCount > 0 && preview.telemetryFrom && preview.telemetryTo) {
       items.push(
         `Alle Messdaten (${fmtNum(preview.telemetryCount, '', 0)} Messwerte vom ${fmtDay(preview.telemetryFrom)} bis ${fmtDay(preview.telemetryTo)})`,
       );
-    } else {
-      items.push('Alle aufgezeichneten Messdaten dieser Anlage');
     }
     if (preview && (preview.forecastCount > 0 || preview.scheduleCount > 0)) {
       items.push('Alle Prognosen und Fahrpläne dieser Anlage');
@@ -541,6 +544,7 @@ export function TechnikSection({
     if (preview && preview.weatherCount > 0) {
       items.push('Die gespeicherten Wetterdaten dieser Anlage');
     }
+    items.push('Ihr Konto bleibt.');
     return items;
   }
 
@@ -951,9 +955,6 @@ export function TechnikSection({
             kat="gefahr"
             label="Anlage löschen"
             gefahr
-            // Solange eine Box zugeordnet ist, geht es nicht - der Weg steht an der Zeile statt in einem Blatt.
-            statisch={loeschSperre != null}
-            sub={loeschSperre}
             onClick={() => oeffne({ art: 'loeschen' })}
           />
         </Gruppe>
@@ -1137,8 +1138,8 @@ export function TechnikSection({
             actionLabel="Anlage löschen"
             description="Eine gelöschte Anlage kann nicht wiederhergestellt werden."
             consequences={deleteConsequences()}
-            confirmLabel="Anlage endgültig löschen"
-            disabledReason={loeschSperre}
+            confirmLabel="Endgültig löschen"
+            typeToConfirm={site.name}
             busy={deleteBusy}
             error={deleteError}
             onConfirm={() => void deleteSite()}
