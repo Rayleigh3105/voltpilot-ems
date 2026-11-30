@@ -243,10 +243,12 @@ for (const breite of BREITEN) {
       const tabelle = await oeffne(page, breite, '?doppelgeraet=1');
       await tabelle.getByRole('link', { name: 'Pumpenwechselrichter' }).click();
       await expect(page.getByRole('heading', { name: 'Pumpenwechselrichter' })).toBeVisible();
-      await expect(page.getByText('Pumpe 1')).toBeVisible();
-      await expect(page.getByText('Pumpe 2')).toBeVisible();
 
+      // Je eigener Hauptkomponente ein eigener Menü-Eintrag mit Namens-Zusatz (`mehrfach`) - das beweist
+      // „mehrere Hauptkomponenten" zuverlässiger als der (am Telefon zugeklappte) Detail-Abschnitt „Misst".
       await page.getByRole('button', { name: 'Weitere Aktionen' }).click();
+      await expect(page.getByRole('menuitem', { name: 'Zuordnung ändern · Pumpe 1' })).toBeVisible();
+      await expect(page.getByRole('menuitem', { name: 'Zuordnung ändern · Pumpe 2' })).toBeVisible();
       await page.getByRole('menuitem', { name: 'Zuordnung ändern · Pumpe 1' }).click();
       const zuordnung = page.getByRole('dialog', { name: 'Zuordnung ändern' });
       await expect(zuordnung).toBeVisible();
@@ -259,9 +261,11 @@ for (const breite of BREITEN) {
       await expect(loeschen).toBeVisible();
       await loeschen.getByRole('button', { name: 'Endgültig löschen' }).click();
       await expect(loeschen).toHaveCount(0);
-      // Pumpe 1 ist weg, Pumpe 2 bleibt.
-      await expect(page.getByText('Pumpe 1')).toHaveCount(0);
-      await expect(page.getByText('Pumpe 2')).toBeVisible();
+      // Pumpe 1 ist weg, Pumpe 2 bleibt (weiterhin mit Namens-Zusatz, da jetzt noch zwei Hauptkomponenten übrig).
+      await page.getByRole('button', { name: 'Weitere Aktionen' }).click();
+      await expect(page.getByRole('menuitem', { name: 'Zuordnung ändern · Pumpe 1' })).toHaveCount(0);
+      await expect(page.getByRole('menuitem', { name: 'Zuordnung ändern · Pumpe 2' })).toBeVisible();
+      await page.keyboard.press('Escape');
       expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
       expect(fehler).toEqual([]);
     });
