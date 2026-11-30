@@ -41,6 +41,13 @@ const ohneNetz = frage.get('ohneNetz') === '1';
 // 11.11.2026, 4 Wechselrichter abends ohne Sonne) - beweist, dass die Gruppe
 // „Erzeugung" von der Zählerbaum-Vorgabe unberührt bleibt (R4).
 const mitPv = frage.get('pv') === '1';
+// `?doppelgeraet=1` (Review PR #2064 Punkt 2): ein gemeldeter Wechselrichter trägt zwei weitere
+// Komponenten OHNE eigenen Pin (`komponenten.ts` Schritt 2, „composed") - zusammen drei Hauptkomponenten
+// auf EINER (adressierbaren) Geräteseite, darum liefert `gefahrenzone()` dort `null` (mains.length !== 1):
+// der einzige Weg zu „Zuordnung ändern"/„Komponente löschen" ist seither das „⋯"-Menü dieser Seite.
+const mitDoppelgeraet = frage.get('doppelgeraet') === '1';
+const DOPPEL_INVERTER_SRC = 'src-pumpen-wr';
+const DOPPEL_INVERTER_ENTITY = 'e-pumpen-wr';
 const jetzt = Date.now();
 const vor = (s: number) => new Date(jetzt - s * 1000).toISOString();
 
@@ -102,6 +109,8 @@ const kanal = (q: Quelle) => (istPv(q) ? 'pv_power_kw' : 'power_kw');
  * ihre Zeilen umsortieren - das Durchklicken bliebe unbewiesen.
  */
 const haengtAnJetzt = new Map<string, string | null>(QUELLEN.map((q) => [q.entity, q.haengtAn ?? null]));
+/** „Komponente löschen" (Review PR #2064 Punkt 2): echt entfernt, damit das Durchklicken beweisbar ist. */
+const geloescht = new Set<string>();
 
 function entities(): SiteEntity[] {
   return [
@@ -125,14 +134,47 @@ function entities(): SiteEntity[] {
       edgeSourceId: q.src, orphanedPin: false, capacityKwp: istPv(q) ? 10 : null, sourceKind: 'builtin', certificationStatus: null,
       haengtAn: haengtAnJetzt.get(q.entity) ?? null,
     })),
-  ] as unknown as SiteEntity[];
+    ...(mitDoppelgeraet
+      ? [
+          // Der WECHSELRICHTER selbst - sein eigener Pin (`edgeSourceId`) macht ihn adressierbar
+          // (`geraetAdressierbar`, §`geraetSeite.ts`: alles außer `dev:…` hat eine Seite).
+          {
+            id: DOPPEL_INVERTER_ENTITY, entityType: 'producer', typeLabel: 'Erzeuger (PV)', role: 'pv-generation', label: null,
+            control: false, deviceId: null, capabilities: { measure: [{ unit: 'kW', channel: 'pv_power_kw' }] },
+            guards: { failsafe: { behavior: 'release' } }, syncStatus: 'in_sync',
+            observed: { health: 'ok', lastTelemetryAt: vor(16), channels: ['pv_power_kw'], appliedType: 'producer', reportedAt: vor(0) },
+            edgeSourceId: DOPPEL_INVERTER_SRC, orphanedPin: false, capacityKwp: 10, sourceKind: 'builtin', certificationStatus: null,
+          },
+          // Zwei Komponenten OHNE eigenen Pin: `komponenten.ts` reicht sie (Schritt 2, „composed") dem ERSTEN
+          // gemeldeten Wechselrichter weiter - derselbe Gerätename, aber zwei weitere Hauptkomponenten neben
+          // ihm. Genau das macht `gefahrenzone()` dort `null` (`mains.length !== 1`, Review PR #2064 Punkt 2).
+          ...['e-pumpe-1', 'e-pumpe-2'].map((id, i) => ({
+            id, entityType: 'generic-load', typeLabel: 'Verbraucher', role: 'consumer', label: `Pumpe ${i + 1}`, control: false,
+            deviceId: null, capabilities: { measure: [{ unit: 'kW', channel: 'power_kw' }] },
+            guards: { failsafe: { behavior: 'measure-only' } }, syncStatus: 'in_sync',
+            observed: { health: 'never', lastTelemetryAt: null, channels: null, appliedType: 'generic-load', reportedAt: vor(0) },
+            // Weder `builtin`/`certified` (sonst eigener Transport, kein „composed") noch `composed`
+            // (sonst `canDelete: false` - eine Grundausstattung, die niemand löschen darf).
+            edgeSourceId: null, orphanedPin: null, capacityKwp: null, sourceKind: null, certificationStatus: null,
+          })),
+        ]
+      : []),
+  ].filter((e) => !geloescht.has(e.id)) as unknown as SiteEntity[];
 }
 
-const localSetup = QUELLEN.map((q, i) => ({
-  id: q.src, kind: 'source', role: q.rolle, brand: 'shelly', model: 'shelly-pro-3em', label: q.label, reportedAt: vor(0),
-  adoptedEntityId: q.entity, communication: 'shelly_em_http', family: 'shelly_em_triphase',
-  host: `192.0.2.${110 + i}`, port: 80, unitId: null, serial: null, intervalS: 5,
-})) as unknown as SiteEntities['localSetup'];
+const localSetup = [
+  ...QUELLEN.map((q, i) => ({
+    id: q.src, kind: 'source', role: q.rolle, brand: 'shelly', model: 'shelly-pro-3em', label: q.label, reportedAt: vor(0),
+    adoptedEntityId: q.entity, communication: 'shelly_em_http', family: 'shelly_em_triphase',
+    host: `192.0.2.${110 + i}`, port: 80, unitId: null, serial: null, intervalS: 5,
+  })),
+  ...(mitDoppelgeraet
+    ? [{
+        id: DOPPEL_INVERTER_SRC, kind: 'inverter', role: null, brand: 'fronius_sunspec', model: 'Symo 10.0-3-M',
+        label: 'Pumpenwechselrichter', reportedAt: vor(0), adoptedEntityId: DOPPEL_INVERTER_ENTITY,
+      }]
+    : []),
+] as unknown as SiteEntities['localSetup'];
 
 const sources = QUELLEN.map((q) => ({
   deviceId: BOX_ID, sourceId: q.src, kind: 'source', role: q.rolle, label: q.label, brand: 'shelly', model: 'shelly-pro-3em',
@@ -230,7 +272,14 @@ for (const [name, wert] of Object.entries(offen)) {
   offen[name] = belegt[name] ?? (() => Promise.reject(new Error(`E2E-Bühne: ${name} ist nicht belegt`)));
 }
 Object.assign(consumersApi, { list: ok([]), overrides: ok([]), status: ok([]) });
-Object.assign(entitiesApi, { typeCatalog: ok({ types: [] }) });
+Object.assign(entitiesApi, {
+  typeCatalog: ok({ types: [] }),
+  repin: () => Promise.resolve(undefined),
+  removeComponent: (_siteId: string, entityId: string) => {
+    geloescht.add(entityId);
+    return Promise.resolve(undefined);
+  },
+});
 
 if (!window.location.hash) window.location.hash = `#/anlage/${SITE_ID}/modell`;
 

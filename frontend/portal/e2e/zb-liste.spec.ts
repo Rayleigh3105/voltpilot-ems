@@ -25,6 +25,7 @@ import { join } from 'node:path';
 const BILDER = process.env.ZAEHLERBAUM_BILDER;
 const BREITEN = [375, 390, 1440] as const;
 const NBSP = String.fromCharCode(160);
+const SITE_ID = '6b0c1e2a-0000-4000-8000-00000000a001';
 
 async function oeffne(page: Page, breite: number, query = '') {
   await page.setViewportSize({ width: breite, height: breite < 720 ? 844 : 900 });
@@ -230,6 +231,48 @@ for (const breite of BREITEN) {
       await expect(page.getByRole('menuitem', { name: 'Komponente löschen' })).toHaveCount(0);
       // `ohneQuerlauf` misst die Baum-Tabelle (`.vp-auf-t`) - hier auf der Geräteseite reicht die Dokumentbreite.
       expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+    });
+
+    // Review PR #2064 Punkt 2: an einem Gerät mit MEHREREN Hauptkomponenten liefert `gefahrenzone()` `null`
+    // (`mains.length !== 1`) - „Zuordnung ändern" und „Komponente löschen" haben dort KEINEN anderen Weg als
+    // das „⋯"-Menü dieser Seite. `?doppelgeraet=1` hängt „Pumpe 1"/„Pumpe 2" (kein eigener Pin) an den
+    // gemeldeten „Pumpenwechselrichter" (`komponenten.ts`, Schritt 2 „composed") - drei Hauptkomponenten
+    // auf einer Seite statt einer.
+    test('Zuordnung ändern und Komponente löschen an einem Gerät mit mehreren Hauptkomponenten', async ({ page }) => {
+      const fehler = konsole(page);
+      const tabelle = await oeffne(page, breite, '?doppelgeraet=1');
+      await tabelle.getByRole('link', { name: 'Pumpenwechselrichter' }).click();
+      await expect(page.getByRole('heading', { name: 'Pumpenwechselrichter' })).toBeVisible();
+      await expect(page.getByText('Pumpe 1')).toBeVisible();
+      await expect(page.getByText('Pumpe 2')).toBeVisible();
+
+      await page.getByRole('button', { name: 'Weitere Aktionen' }).click();
+      await page.getByRole('menuitem', { name: 'Zuordnung ändern · Pumpe 1' }).click();
+      const zuordnung = page.getByRole('dialog', { name: 'Zuordnung ändern' });
+      await expect(zuordnung).toBeVisible();
+      await zuordnung.getByRole('button', { name: 'Abbrechen' }).click();
+      await expect(zuordnung).toHaveCount(0);
+
+      await page.getByRole('button', { name: 'Weitere Aktionen' }).click();
+      await page.getByRole('menuitem', { name: 'Komponente löschen · Pumpe 1' }).click();
+      const loeschen = page.getByRole('dialog', { name: 'Komponente löschen' });
+      await expect(loeschen).toBeVisible();
+      await loeschen.getByRole('button', { name: 'Endgültig löschen' }).click();
+      await expect(loeschen).toHaveCount(0);
+      // Pumpe 1 ist weg, Pumpe 2 bleibt.
+      await expect(page.getByText('Pumpe 1')).toHaveCount(0);
+      await expect(page.getByText('Pumpe 2')).toBeVisible();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+      expect(fehler).toEqual([]);
+    });
+
+    test('"Regel mit dieser Komponente erstellen" springt in den Steuerungs-Baukasten dieser Komponente', async ({ page }) => {
+      const tabelle = await oeffne(page, breite, '?doppelgeraet=1');
+      await tabelle.getByRole('link', { name: 'Pumpenwechselrichter' }).click();
+      await expect(page.getByRole('heading', { name: 'Pumpenwechselrichter' })).toBeVisible();
+      await page.getByRole('button', { name: 'Weitere Aktionen' }).click();
+      await page.getByRole('menuitem', { name: 'Regel mit dieser Komponente erstellen · Pumpe 1' }).click();
+      await expect(page).toHaveURL(new RegExp(`#/anlage/${SITE_ID}/steuerung\\?komponente=e-pumpe-1$`));
     });
   });
 }
