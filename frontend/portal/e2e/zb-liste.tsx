@@ -7,6 +7,7 @@ import { keycloak } from '../src/auth';
 import { consumersApi } from '../src/consumers/consumersApi';
 import { entitiesApi } from '../src/entitiesApi';
 import { AufbauSection } from '../src/pages/AufbauSection';
+import { GeraetSeiteSection } from '../src/pages/GeraetSeiteSection';
 import '../designsystem/tokens/fonts.css';
 import '../designsystem/tokens/colors.css';
 import '../designsystem/tokens/typography.css';
@@ -233,15 +234,44 @@ Object.assign(entitiesApi, { typeCatalog: ok({ types: [] }) });
 
 if (!window.location.hash) window.location.hash = `#/anlage/${SITE_ID}/modell`;
 
-ReactDOM.createRoot(document.getElementById('root')!).render(
-  <React.StrictMode>
+/**
+ * S2 (Review PR #2064): „Woanders anhängen …" zieht seit den Zeilenmenüs auf die Geräteseite - diese Bühne
+ * trägt deshalb einen MINIMALEN Hash-Router zwischen Aufbau und Geräteseite statt der ganzen `<App>` (die
+ * eigene Auth-/Routen-Mocks bräuchte, die hier niemand nutzt). `GeraetSeiteSection` liest dieselben Props
+ * wie `AufbauSection` direkt (`site`/`devices`), keine zweite Datenquelle.
+ */
+function Buehne() {
+  const [hash, setHash] = React.useState(window.location.hash);
+  React.useEffect(() => {
+    const auf = () => setHash(window.location.hash);
+    window.addEventListener('hashchange', auf);
+    return () => window.removeEventListener('hashchange', auf);
+  }, []);
+  const geraet = hash.match(/^#\/anlage\/[^/]+\/geraet\/([^/]+)\/([^/]+)$/);
+  return (
     <div className="vp-content">
       <header className="vp-topbar">
         <div className="crumbs">{site.name}</div>
       </header>
       <main className="vp-main">
-        <AufbauSection site={site} sites={[site]} devices={[box]} devicesFetchedAt={jetzt} />
+        {geraet ? (
+          <GeraetSeiteSection
+            site={site}
+            boxRef={decodeURIComponent(geraet[1])}
+            geraetId={decodeURIComponent(geraet[2])}
+            devices={[box]}
+            devicesFetchedAt={jetzt}
+          />
+        ) : (
+          <AufbauSection site={site} sites={[site]} devices={[box]} devicesFetchedAt={jetzt} />
+        )}
       </main>
     </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')!).render(
+  <React.StrictMode>
+    <Buehne />
   </React.StrictMode>,
 );
