@@ -580,16 +580,21 @@ function BoxZeile({
             {b.fuehrend && <span className="vp-auf-tag is-fuehrend">führend</span>}
           </span>
           <small>
-            <span className="vp-auf-mono">
-              <Treffer text={b.ref} begriffe={begriffe} />
+            {/* Ref und Zählung in EINEM Flex-Item (Review PR #2064 Punkt 1, 2. Nachbesserung): `<small>`
+                selbst ist `display:flex;flex-wrap:wrap` (GE-1, für die Anbindung anderswo gewollt) - Flex
+                bricht an ITEM-Grenzen um, nicht an geschtzten Leerzeichen DARIN. Lagen Ref und Zählung in
+                zwei Geschwister-Ausdrücken (zwei Items), blieb „edge-gore" zwar allein, aber „· 5 Geräte"
+                startete als EIGENES Item trotzdem die nächste Zeile. Dieser innere Span ist KEIN Flex-Item
+                mehr als solches aufgeteilt - normaler Textfluss darin respektiert die geschützten
+                Leerzeichen (vor dem Punkt, gewöhnlich danach) wie vorgesehen: der Punkt bleibt am Ref
+                hängen, wenn beide auf eine Zeile passen, sonst steht die Zählung ohne führenden Punkt
+                darunter. */}
+            <span className="vp-auf-box-zaehlung">
+              <span className="vp-auf-mono">
+                <Treffer text={b.ref} begriffe={begriffe} />
+              </span>
+              {`\u00a0· ${kastenSatz(b.geraete, b.wege)}${b.last ? `\u00a0· ${b.last}` : ''}`}
             </span>
-            {/* Geschütztes Leerzeichen VOR dem Punkt, ein gewöhnliches danach (Review PR #2064 Punkt 1): der
-                Punkt hängt am vorigen Teil, die Zeile darf nur NACH ihm umbrechen - nie davor, sonst stünde
-                „· 3 Geräte" allein in der nächsten Zeile. kastenSatz liefert seine Angaben schon als nicht
-                umbrechende Einheiten. */}
-            {'\u00a0· '}
-            {kastenSatz(b.geraete, b.wege)}
-            {b.last && `\u00a0· ${b.last}`}
             {software && <span className="vp-auf-nur-mobil">{'\u00a0· holt\u00a0neue\u00a0Software'}</span>}
           </small>
         </span>

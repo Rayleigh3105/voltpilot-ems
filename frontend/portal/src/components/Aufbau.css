@@ -883,6 +883,13 @@ a.vp-auf-t-titel:hover .vp-auf-t-kuerze,
   font-size: var(--vp-text-meta);
   color: var(--vp-text-gray);
 }
+/* Review PR #2064 Punkt 1 (2. Nachbesserung): Box-Referenz und Zählung als EIN Flex-Item - sonst bricht
+   `flex-wrap` oben an der Grenze zwischen ihnen um, nicht an den geschützten Leerzeichen innerhalb der
+   Zählung selbst (AufbauTabelle.tsx `BoxZeile`). `min-width: 0` lässt dieses Item wie gewöhnlichen Text
+   umbrechen, statt über die Zeile hinauszulaufen. */
+.vp-auf-box-zaehlung {
+  min-width: 0;
+}
 /* GE-1: die Anbindung eines Geräts („Modbus TCP · 192.168.4.165:503") — rückt als Ganzes in die nächste Zeile,
    wenn sie neben dem Modell keinen Platz hat. */
 .vp-auf-t-anbindung {

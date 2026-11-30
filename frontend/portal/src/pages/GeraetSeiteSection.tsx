@@ -1354,8 +1354,10 @@ function GeraetSeiteKern({
          *
          * Review-Nachbesserung 3 (PR #2064 Punkt 4): nach AKTION gruppiert, nicht nach Komponente - sonst
          * las man bei mehreren Hauptkomponenten „Regel · Haus, Regel · Pumpe 1, Zuordnung · Pumpe 1, Regel ·
-         * Pumpe 2, …" quer durcheinander. Reihenfolge wie die Geräteseite selbst gliedert: Regel, Zuordnung
-         * (inkl. „Woanders anhängen"), Technik & Diagnose („Bearbeiten"), zuletzt die roten Löschen-Einträge.
+         * Pumpe 2, …" quer durcheinander. Reihenfolge: erst Regel, dann Zuordnung (inkl. „Woanders
+         * anhängen") und „Bearbeiten" - „Technik & Diagnose" ergänzt `GeraetRahmen` selbst schon zwischen
+         * den nicht-roten und den roten Einträgen (`menue.filter((m) => !m.danger)` vor dem Sprung-Eintrag,
+         * `m.danger` danach), zuletzt also die roten Löschen-Einträge.
          */
         const mehrfach = eigeneKomponenten.length > 1;
         const regelEintraege: MenueEintrag[] = [];
