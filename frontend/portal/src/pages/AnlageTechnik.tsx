@@ -55,12 +55,9 @@ import { angabeMoeglich, ruhtErklaerung, verguetungFolge, verguetungZeile } from
 import type { DirektvermarktungStatus } from '../direktvermarktung';
 import { anzeige as direktvermarktungAnzeige, einstellungszeileDetail } from '../direktvermarktung';
 import { DangerZone } from '../components/DangerZone';
-import { ConfirmDialog } from '../components/ConfirmDialog';
 import { InfoTip } from '../components/InfoTip';
-import { PRESETS, PROFIL_UNGESETZT, profilAenderungsFolgen, profilLabel, type Profil } from '../anwendungen';
 import { MastrDrawer } from '../components/MastrDrawer';
 import { Sonnenrose } from '../components/Sonnenrose';
-import { AnschlussgrenzeBlatt } from '../components/AnschlussgrenzeBlatt';
 import { canEditSetting, SettingEditForm, settingReadValue } from '../components/SettingEditors';
 import { ErrorState, TextSkeleton } from '../components/States';
 import { GemeinsameSteuerungKarte, useGemeinsameSteuerung, type GemeinsameSteuerungDaten } from '../components/GemeinsameSteuerungKarte';
@@ -258,7 +255,6 @@ export function TechnikSection({
   const [deleteBusy, setDeleteBusy] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [blatt, setBlatt] = useState<BlattArt | null>(null);
-  const [profilOffen, setProfilOffen] = useState(false);
   const [mastrOpen, setMastrOpen] = useState(false);
   const [mastrPrefill, setMastrPrefill] = useState<string | null>(null);
   const [folge, setFolge] = useState<Folge | null>(null);
@@ -285,12 +281,10 @@ export function TechnikSection({
   }, [site.id]);
   const [schaltBusy, setSchaltBusy] = useState<Folge['key'] | null>(null);
   const [schaltFehler, setSchaltFehler] = useState<{ key: Folge['key']; text: string } | null>(null);
-  // „Ein Ort fürs Laden" Scheibe 4 (E5 = A): die Zeile „Anschlussgrenze" zeigt
-  // den heutigen Wert, ohne die Haupt-Ladefolge der Einstellungen damit zu
-  // belasten - `AnschlussgrenzeBlatt` holt beim Öffnen ihre eigenen, volleren
-  // Daten (Netzanschluss-Bindung, Grundlast) noch einmal selbst.
+  // „Ein Ort fürs Laden" Scheibe 4 (E5 = A), seit Scheibe S3 Teil der Zeile „Netzanschluss":
+  // der heutige Wert, ohne die Haupt-Ladefolge der Einstellungen damit zu belasten -
+  // `StammdatenEditForm` (`nur: 'netzanschluss'`) holt ihn nur zum Vorbelegen.
   const [gridLimitKw, setGridLimitKw] = useState<number | null>(null);
-  const [anschlussgrenzeOffen, setAnschlussgrenzeOffen] = useState(false);
   // Umzug (§7, E1 = B, Bericht 6.6 Punkt 7): der Merkzettel "Neues Haus? Bitte prüfen" ist je
   // Anlage gespeichert und auf jedem Gerät sichtbar - nicht nur auf dem, das den Umzug speicherte.
   const [umzugMerkzettel, setUmzugMerkzettel] = useState<{ siteId: string; wert: UmzugMerkzettel | null } | null>(
@@ -416,8 +410,11 @@ export function TechnikSection({
 
   const pageSettings = settingsPageSettings({ plantKind: site.plantKind });
   const geld = pageSettings.filter((s) => settingsGroupFor(s.id) === 'geld');
-  const tarif = geld.find((s) => s.id === 'stromtarif') ?? null;
-  const verguetungSetting = geld.find((s) => s.id === 'einspeiseverguetung') ?? null;
+  // Scheibe S3 (E3 = A): Stromtarif und Vergütung stehen seit dieser Scheibe bei den fünf Angaben
+  // (Gruppe "anlage"), nicht mehr bei "Strom & Geld" - `settingsGroupFor` folgt ihnen dorthin, also
+  // kommen sie aus `pageSettings` direkt, nicht mehr aus dem auf "geld" gefilterten `geld`.
+  const tarif = pageSettings.find((s) => s.id === 'stromtarif') ?? null;
+  const verguetungSetting = pageSettings.find((s) => s.id === 'einspeiseverguetung') ?? null;
   const anzulegend = geld.find((s) => s.id === 'anzulegender-wert') ?? null;
   const netzladen = geld.find((s) => s.id === 'netzladen') ?? null;
   const schonung = pageSettings.find((s) => s.id === 'speicherschonung') ?? null;
@@ -591,8 +588,39 @@ export function TechnikSection({
       )}
       <div className="vp-einst-raster">
         {/* ---------- Anlage ---------- */}
-        <Gruppe id="anlage" titel="Anlage">
-          <Zeile icon="home" kat="home" label="Name" wert={site.name} recht="anlage.verwalten" kurzGrund={mehrfachGesperrt} onClick={() => oeffne({ art: 'stammdaten', nur: 'name' })} />
+        {/* vp-anlage-konzept-n1 Scheibe S3 (E3 = A, Bericht §6.6): FÜNF Angaben statt der
+            früheren dreizehn Zeilen - Strompreis, Einspeisung, Netzanschluss, Standort, Name.
+            Strompreis und Einspeisung ziehen hierher aus "Strom & Geld" (die Gruppe behält nur
+            den anzulegenden Wert und Netzladen, `settingsGroupFor` folgt). "Profil" entfällt als
+            Kundenzeile (die Registrierung fragt "Zuhause oder Unternehmen" schon). Einspeisegrenze
+            und Anschlussgrenze werden EINE Zeile "Netzanschluss" ("Bezug höchstens"/"Einspeisung
+            höchstens", `StammdatenEditForm` `nur: 'netzanschluss'`). Veräußerungsform bleibt
+            vorerst eine eigene, benachbarte Zeile - ihr vollständiges Aufgehen in der
+            Einspeisung-Antwort (Feste Vergütung/Eigener Satz/Direktvermarktung EINER Frage) ist
+            ein eigener, sorgfältig zu prüfender Schritt. */}
+        <Gruppe id="anlage" titel="Angaben">
+          {tarif && (
+            <Zeile
+              icon="zap"
+              kat="dynamic"
+              label={tarif.label}
+              wert={tarifArtLabel(site.tarifArt, site.tarifParamCtKwh)}
+              recht="anlage.verwalten"
+              kurzGrund={mehrfachGesperrt}
+              onClick={() => oeffne({ art: 'einstellung', setting: tarif })}
+            />
+          )}
+          {verguetungSetting && (
+            <VerguetungZeile
+              label={verguetungSetting.label}
+              stand={verguetung}
+              fehler={verguetungFehler}
+              onBlatt={() => oeffne({ art: 'verguetung' })}
+              onNeuLaden={() => setVerguetungKey((k) => k + 1)}
+              folge={folgeZeile('verguetung')}
+              kurzGrund={mehrfachGesperrt}
+            />
+          )}
           <Zeile
             icon="euro"
             kat="dynamic"
@@ -602,31 +630,20 @@ export function TechnikSection({
             kurzGrund={mehrfachGesperrt}
             onClick={() => oeffne({ art: 'stammdaten', nur: 'veraeusserung' })}
           />
-          <Zeile icon="users" kat="home" label="Profil" wert={profilLabel(site.profil)} recht="betriebsweise.aendern" kurzGrund={mehrfachGesperrt} onClick={() => setProfilOffen(true)} />
-          <Zeile
-            icon="trending-up"
-            kat="grid"
-            label="Einspeisegrenze"
-            wert={site.maxFeedInKw != null ? fmtNum(site.maxFeedInKw, 'kW', 1) : 'keine Grenze hinterlegt'}
-            recht="anlage.verwalten"
-            kurzGrund={mehrfachGesperrt}
-            onClick={() => oeffne({ art: 'stammdaten', nur: 'einspeisegrenze' })}
-          />
-          {/*
-            „Ein Ort fürs Laden" Scheibe 4 (E5 = A): die Anschlussgrenze zieht
-            aus dem Rahmen-Blatt der Steuerung hierher um, neben Einspeisegrenze
-            und Netzladen. Die Rechnung selbst bleibt im bewährten
-            `RahmenBlatt` - `AnschlussgrenzeBlatt` holt ihre Daten nur lazy,
-            wenn die Zeile tatsächlich geöffnet wird.
-          */}
+          {/* "Ein Ort fürs Laden" Scheibe 4 (E5 = A) brachte die Anschlussgrenze schon neben die
+              Einspeisegrenze; Scheibe S3 macht aus beiden EINE Zeile "Netzanschluss". Die Rechnung
+              selbst bleibt im bewährten `RahmenBlatt`/`saveCustomerChargingFrame`. */}
           <Zeile
             icon="sliders"
             kat="grid"
-            label="Anschlussgrenze"
-            wert={gridLimitKw != null ? fmtNum(gridLimitKw, 'kW', 1) : 'noch nicht hinterlegt'}
+            label="Netzanschluss"
+            wert={[
+              gridLimitKw != null ? `Bezug ${fmtNum(gridLimitKw, 'kW', 1)}` : 'Bezug noch nicht hinterlegt',
+              site.maxFeedInKw != null ? `Einspeisung ${fmtNum(site.maxFeedInKw, 'kW', 1)}` : 'Einspeisung ohne Grenze',
+            ].join(' · ')}
             recht="grenze.eintragen"
             kurzGrund={mehrfachGesperrt}
-            onClick={() => setAnschlussgrenzeOffen(true)}
+            onClick={() => oeffne({ art: 'stammdaten', nur: 'netzanschluss' })}
           />
           {/* vp-standort-konzept §6.1 (B1/B3/B6, E3): ein vollständiger Standort (Adresse UND Lage)
               bekommt EINE Zeile mit Adresse und kleiner Karte statt des Standort-Objekts und der
@@ -671,32 +688,13 @@ export function TechnikSection({
               onClick={() => oeffne({ art: 'stammdaten', nur: 'standort' })}
             />
           )}
+          <Zeile icon="home" kat="home" label="Name" wert={site.name} recht="anlage.verwalten" kurzGrund={mehrfachGesperrt} onClick={() => oeffne({ art: 'stammdaten', nur: 'name' })} />
         </Gruppe>
 
         {/* ---------- Strom & Geld ---------- */}
+        {/* Strompreis und Einspeisung stehen seit Scheibe S3 oben bei den fünf Angaben
+            (`settingsGroupFor` zeigt `?abschnitt=` dorthin). */}
         <Gruppe id="geld" titel="Strom & Geld">
-          {tarif && (
-            <Zeile
-              icon="zap"
-              kat="dynamic"
-              label={tarif.label}
-              wert={tarifArtLabel(site.tarifArt, site.tarifParamCtKwh)}
-              recht="anlage.verwalten"
-              kurzGrund={mehrfachGesperrt}
-              onClick={() => oeffne({ art: 'einstellung', setting: tarif })}
-            />
-          )}
-          {verguetungSetting && (
-            <VerguetungZeile
-              label={verguetungSetting.label}
-              stand={verguetung}
-              fehler={verguetungFehler}
-              onBlatt={() => oeffne({ art: 'verguetung' })}
-              onNeuLaden={() => setVerguetungKey((k) => k + 1)}
-              folge={folgeZeile('verguetung')}
-              kurzGrund={mehrfachGesperrt}
-            />
-          )}
           {anzulegend && (
             <Zeile
               icon="euro"
@@ -996,6 +994,8 @@ export function TechnikSection({
           <StammdatenEditForm
             site={site}
             nur={blattInhalt.nur}
+            gridLimitKw={gridLimitKw}
+            onNetzanschlussSaved={setGridLimitKw}
             onCancel={schliesse}
             onSaved={(updated) => {
               schliesse();
@@ -1148,14 +1148,6 @@ export function TechnikSection({
         )}
       </Modal>
 
-      <ProfilDialog site={site} open={profilOffen} onClose={() => setProfilOffen(false)} onSaved={onSiteSaved} />
-      {anschlussgrenzeOffen && (
-        <AnschlussgrenzeBlatt
-          siteId={site.id}
-          onClose={() => setAnschlussgrenzeOffen(false)}
-          onSaved={(c) => setGridLimitKw(c.gridLimitKw ?? null)}
-        />
-      )}
       <MastrDrawer
         site={site}
         open={mastrOpen}
@@ -1784,92 +1776,14 @@ function GeraeteZuordnung({ siteId, einheiten }: { siteId: string; einheiten: Re
   );
 }
 
-/**
- * „Profil ändern" (Anwendungs-Programm Stufe 2).
- *
- * ⚠ Es ändert AUSDRÜCKLICH keinen Schalter — das Profil ist Vorauswahl +
- * Tonalität + Reset-Basis (Captain-Entscheid E3), und der Dialog SAGT das in
- * seiner Folgenliste. Geschrieben wird über die schmale Route
- * (`api.setAnwendungsPreset`): ein voll-repräsentatives `updateSite` für EIN
- * Feld wäre ein Überschreib-Risiko für alles andere.
- */
-function ProfilDialog({
-  site,
-  open,
-  onClose,
-  onSaved,
-}: {
-  site: Site;
-  open: boolean;
-  onClose: () => void;
-  onSaved: (s: Site) => void;
-}) {
-  const [wahl, setWahl] = useState<Profil | null>(site.profil ?? null);
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    setWahl(site.profil ?? null);
-    setErr(null);
-  }, [open, site.profil]);
-
-  async function speichern() {
-    if (busy) return;
-    setBusy(true);
-    setErr(null);
-    try {
-      onSaved(await api.setAnwendungsPreset(site.id, wahl));
-      onClose();
-    } catch {
-      setErr('Das Profil konnte nicht gespeichert werden. Bitte versuchen Sie es erneut.');
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <ConfirmDialog
-      open={open}
-      title="Profil ändern"
-      intro="Wofür wird diese Anlage betrieben?"
-      // Die Folgen erst, wenn wirklich etwas anderes gewählt ist - vorher gibt es keine.
-      consequences={wahl === (site.profil ?? null) ? [] : profilAenderungsFolgen(wahl)}
-      confirmLabel={busy ? 'Speichere…' : 'Profil speichern'}
-      busy={busy}
-      onConfirm={speichern}
-      onCancel={onClose}
-      extra={
-        <>
-          <VpPicker
-            id="profil-wahl"
-            label="Profil"
-            options={[
-              ...PRESETS.map((p) => ({ value: p.id, label: p.label, sub: p.satz })),
-              { value: '', label: PROFIL_UNGESETZT, sub: 'Wir schlagen dann nichts vor.' },
-            ]}
-            value={wahl ?? ''}
-            onChange={(v) => setWahl(v === '' ? null : (v as Profil))}
-          />
-          {err && (
-            <div className="vp-alert vp-alert-err" role="alert" style={{ marginTop: 8 }}>
-              {err}
-            </div>
-          )}
-        </>
-      }
-    />
-  );
-}
-
 /** Das eine Feld, das eine Zeile der Einstellungen öffnet. */
-export type StammdatenFeld = 'name' | 'veraeusserung' | 'einspeisegrenze' | 'standort';
+export type StammdatenFeld = 'name' | 'veraeusserung' | 'netzanschluss' | 'standort';
 
 /** Der Titel des Blatts je Zeile - wortgleich mit der Zeile, die es öffnet. */
 const STAMMDATEN_TITEL: Record<StammdatenFeld, string> = {
   name: 'Name',
   veraeusserung: VERAEUSSERUNGSFORM_LABEL,
-  einspeisegrenze: 'Einspeisegrenze',
+  netzanschluss: 'Netzanschluss',
   standort: 'Standort',
 };
 
@@ -1888,13 +1802,20 @@ const STAMMDATEN_TITEL: Record<StammdatenFeld, string> = {
 export function StammdatenEditForm({
   site,
   nur,
+  gridLimitKw = null,
   onCancel,
   onSaved,
+  onNetzanschlussSaved,
 }: {
   site: Site;
   nur?: StammdatenFeld;
+  /** „Bezug höchstens" (Scheibe S3): lebt NICHT auf `Site`, sondern in `ChargingConfig` - die
+   *  Aufruferin hat ihn schon geladen (dieselbe Zeile zeigt ihn), hier nur zum Vorbelegen. */
+  gridLimitKw?: number | null;
   onCancel: () => void;
   onSaved: (updated: Site) => void;
+  /** Nur mit `nur === 'netzanschluss'`: der neu gespeicherte „Bezug höchstens" (kW), oder `null`. */
+  onNetzanschlussSaved?: (gridLimitKw: number | null) => void;
 }) {
   const zeige = (f: StammdatenFeld) => nur == null || nur === f;
   const [name, setName] = useState(site.name);
@@ -1903,6 +1824,7 @@ export function StammdatenEditForm({
   const [lat, setLat] = useState<number | null>(site.latitude ?? null);
   const [lon, setLon] = useState<number | null>(site.longitude ?? null);
   const [maxFeedIn, setMaxFeedIn] = useState(premiumInputText(site.maxFeedInKw ?? null));
+  const [gridLimit, setGridLimit] = useState(premiumInputText(gridLimitKw));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -1910,12 +1832,26 @@ export function StammdatenEditForm({
     if (!name.trim()) return;
     const maxFeedInValue = parseFeedInCapInput(maxFeedIn);
     if (maxFeedInValue === undefined) {
-      setError('Bitte geben Sie die maximale Einspeiseleistung als Zahl in kW an, z. B. 75.');
+      setError('Bitte geben Sie die maximale Einspeisung als Zahl in kW an, z. B. 75.');
       return;
+    }
+    // „Bezug höchstens" ist der Netzanschluss selbst - anders als die Einspeisung (optional, kein
+    // Anschluss hat „keine" Leistung) ist er nie leer; `saveCustomerChargingFrame` nimmt nie `null`.
+    let gridLimitValue: number | null | undefined;
+    if (nur === 'netzanschluss') {
+      gridLimitValue = parseFeedInCapInput(gridLimit);
+      if (gridLimitValue == null) {
+        setError('Bitte geben Sie den Bezug höchstens als Zahl in kW an, z. B. 30.');
+        return;
+      }
     }
     setBusy(true);
     setError(null);
     try {
+      if (nur === 'netzanschluss' && gridLimitValue != null) {
+        await api.saveCustomerChargingFrame(site.id, { gridLimitKw: gridLimitValue });
+        onNetzanschlussSaved?.(gridLimitValue);
+      }
       const updated = await api.updateSite(
         site.id,
         buildSitePayload(site, {
@@ -1931,7 +1867,7 @@ export function StammdatenEditForm({
     } catch (e) {
       setError(
         e instanceof ApiError && e.status === 400
-          ? 'Ungültige Eingabe. Bitte prüfen Sie Name und Koordinaten.'
+          ? 'Ungültige Eingabe. Bitte prüfen Sie Ihre Angaben.'
           : 'Die Änderungen konnten nicht gespeichert werden. Bitte versuchen Sie es erneut.',
       );
     } finally {
@@ -1991,20 +1927,38 @@ export function StammdatenEditForm({
             Verschieben Sie den Pin auf Ihren Standort - nötig für die Wettervorhersage. Optional.
           </p>
         </div>}
-        {zeige('einspeisegrenze') && <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
-          <Input
-            label="Maximale Einspeiseleistung am Netzanschlusspunkt (kW)"
-            placeholder="z. B. 75"
-            inputMode="decimal"
-            value={maxFeedIn}
-            onChange={(e: React.ChangeEvent<HTMLInputElement>) => setMaxFeedIn(e.target.value)}
-          />
-          <p className="vp-note" style={{ margin: 0 }}>
-            Steht in Ihrer Netzanschluss-Zusage bzw. im Einspeisevertrag. Optional -
-            wenn angegeben, plant VoltPilot die Einspeisung nie über diese Grenze
-            hinaus. Ihr Bezug aus dem Netz ist davon nicht betroffen.
-          </p>
-        </div>}
+        {nur === 'netzanschluss' && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.8rem' }}>
+            <Input
+              label="Bezug höchstens (kW)"
+              placeholder="z. B. 30"
+              inputMode="decimal"
+              value={gridLimit}
+              onChange={(e: React.ChangeEvent<HTMLInputElement>) => setGridLimit(e.target.value)}
+            />
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
+              <Input
+                label="Einspeisung höchstens (kW)"
+                placeholder="z. B. 75"
+                inputMode="decimal"
+                value={maxFeedIn}
+                onChange={(e: React.ChangeEvent<HTMLInputElement>) => setMaxFeedIn(e.target.value)}
+              />
+              <p className="vp-note" style={{ margin: 0 }}>
+                Steht in Ihrer Netzanschluss-Zusage bzw. im Einspeisevertrag. Optional - wenn
+                angegeben, plant VoltPilot die Einspeisung nie über diese Grenze hinaus.
+              </p>
+            </div>
+            <details>
+              <summary>Details</summary>
+              <ul className="vp-note" style={{ margin: '0.4rem 0 0', paddingLeft: '1.1rem' }}>
+                <li>Sicherheitsabstand: VoltPilot hält einen Puffer zu Ihrem „Bezug höchstens" ein.</li>
+                <li>§ 14a EnWG: gilt die Grenze dynamisch nach Netzbetreiber-Signal, dann für alle.</li>
+                <li>Läuft immer mit, ganz ohne eigene Einstellung.</li>
+              </ul>
+            </details>
+          </div>
+        )}
       </div>
       {error && <div className="vp-alert vp-alert-err">{error}</div>}
       <div className="vp-tech-editactions">

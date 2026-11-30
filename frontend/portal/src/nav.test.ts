@@ -128,12 +128,12 @@ describe('parseRoute', () => {
     expect(parseRoute('#/historie')).toEqual({ page: 'anlagen', siteId: null, sub: 'messwerte' });
     // Die alte Wetter-Seite ist in der Prognose aufgegangen (Konzept vp-prognosen-konzept, E2 = A).
     expect(parseRoute('#/wetter')).toEqual({ page: 'anlagen', siteId: null, sub: 'prognose' });
-    // ...the entity lists land on the Technik subpage (its content moved there
-    // behind the gear icon in the money-centric v2).
-    expect(parseRoute('#/standorte')).toEqual({ page: 'anlagen', siteId: null, sub: 'technik' });
-    expect(parseRoute('#/geraete')).toEqual({ page: 'anlagen', siteId: null, sub: 'technik' });
+    // ...the entity lists land on the Anlagen-Modell page (Scheibe S3 merged
+    // the former Technik subpage into it; `modell` is the one canonical route).
+    expect(parseRoute('#/standorte')).toEqual({ page: 'anlagen', siteId: null, sub: 'modell' });
+    expect(parseRoute('#/geraete')).toEqual({ page: 'anlagen', siteId: null, sub: 'modell' });
     // Both hash spellings work (the router always accepted #foo and #/foo).
-    expect(parseRoute('#standorte')).toEqual({ page: 'anlagen', siteId: null, sub: 'technik' });
+    expect(parseRoute('#standorte')).toEqual({ page: 'anlagen', siteId: null, sub: 'modell' });
   });
 
   it('redirects the retired live routes into the cockpit (Cockpit+Live merge)', () => {
@@ -365,8 +365,8 @@ describe('M1: no route breaks when the tab bar is retired', () => {
     expect(parseRoute('#/historie')).toEqual({ page: 'anlagen', siteId: null, sub: 'messwerte' });
     // Die alte Wetter-Seite ist in der Prognose aufgegangen (Konzept vp-prognosen-konzept, E2 = A).
     expect(parseRoute('#/wetter')).toEqual({ page: 'anlagen', siteId: null, sub: 'prognose' });
-    expect(parseRoute('#/standorte')).toEqual({ page: 'anlagen', siteId: null, sub: 'technik' });
-    expect(parseRoute('#/geraete')).toEqual({ page: 'anlagen', siteId: null, sub: 'technik' });
+    expect(parseRoute('#/standorte')).toEqual({ page: 'anlagen', siteId: null, sub: 'modell' });
+    expect(parseRoute('#/geraete')).toEqual({ page: 'anlagen', siteId: null, sub: 'modell' });
     expect(parseRoute('#/anlage/s-1/optimierung')).toEqual({
       page: 'anlagen',
       siteId: 's-1',

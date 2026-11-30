@@ -252,11 +252,11 @@ describe('UEMS AP-01 IP-5 · Randfälle der Weiche und des Pfades', () => {
     expect(zeilen.map((z) => z.label)).toEqual(['Ahrenberg', 'Werk Ahrenberg', 'Werk Ahrenberg – Halle 1']);
   });
 
-  it('`#/standort/{id}` ist ein stabiles Lesezeichen; `#/standorte` bleibt die Alt-Adresse der Technik', () => {
+  it('`#/standort/{id}` ist ein stabiles Lesezeichen; `#/standorte` bleibt die Alt-Adresse des Anlagen-Modells', () => {
     expect(hashForRoute(standortRoute(st1))).toBe(`#/standort/${st1}`);
     expect(parseRoute(`#/standort/${st1}`)).toEqual(standortRoute(st1));
     expect(parseRoute('#/standort')).toEqual({ page: 'standort', siteId: null, sub: null });
-    expect(parseRoute('#/standorte')).toEqual({ page: 'anlagen', siteId: null, sub: 'technik' });
+    expect(parseRoute('#/standorte')).toEqual({ page: 'anlagen', siteId: null, sub: 'modell' });
   });
 });
 

@@ -9,8 +9,9 @@ import {
 import { ALL_SETTINGS, settingsPageSettings } from './modeSettings';
 
 describe('settingsGroupFor — wo eine Einstellung auf der Seite wohnt (E1)', () => {
-  it('Geld & Verträge trägt Tarif, Vergütung und Netzladen', () => {
-    expect(settingsGroupFor('stromtarif')).toBe('geld');
+  it('Tarif und Vergütung sind zwei der fünf Angaben (Scheibe S3); Geld & Verträge behält den anzulegenden Wert und Netzladen', () => {
+    expect(settingsGroupFor('stromtarif')).toBe('anlage');
+    expect(settingsGroupFor('einspeiseverguetung')).toBe('anlage');
     expect(settingsGroupFor('anzulegender-wert')).toBe('geld');
     expect(settingsGroupFor('netzladen')).toBe('geld');
   });

@@ -2138,6 +2138,13 @@
       "nachher": "adc65557f3688b18742c154382d0b4561ea33a3436de11e9e95e4cfbce48f907",
       "commit": "fm/vp-anlage-s6",
       "grund": "vp-anlage-konzept-n1 E6 (Scheibe S6): der Bestätigungsknopf ist nicht mehr an das Tippfeld gesperrt (`disabled={busy || gesperrt}` → `disabled={busy}`) - dieselbe Rückfrage, jetzt EntfernenRueckfrage, nutzt auch die Ladesäule."
+    },
+    {
+      "datei": "pages/AnlageTechnik.tsx",
+      "vorher": "9966d7c4fa3c2297896663b500e78876d9207c1ad092a55117de4f9b337c407d",
+      "nachher": "994407576ff6f5dd945b5c6856a09700a090874b09a67808cf3619ddb06f7cb5",
+      "commit": "fm/vp-anlage-bau-s3",
+      "grund": "vp-anlage-konzept-n1 Scheibe S3 (E3 = A, Bericht Paragraph 6.6): Einspeisegrenze und Anschlussgrenze werden EINE Zeile/EIN Blatt Netzanschluss mit zwei Feldern (Bezug hoechstens, Einspeisung hoechstens) statt eines - dieses Feld (vorher Maximale Einspeiseleistung am Netzanschlusspunkt) bleibt als Einspeisung hoechstens bestehen, ein zweites neues Feld Bezug hoechstens kommt hinzu."
     }
   ],
   "assistentZusammenfuehrung": {

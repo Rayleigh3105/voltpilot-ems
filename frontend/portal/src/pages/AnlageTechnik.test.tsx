@@ -69,24 +69,47 @@ const eegSite: Site = {
 };
 
 describe('StammdatenEditForm (Meine Anlage - Stammdaten + Netzanschluss)', () => {
-  it('sends the maximale Einspeiseleistung (FK1, moved up in v3.1-M3) and rejects garbage', async () => {
+  it('sends the Einspeisung höchstens (FK1, moved up in v3.1-M3, now part of Netzanschluss S3) and rejects garbage', async () => {
     const updateSite = vi.spyOn(api, 'updateSite').mockResolvedValue({ ...eegSite, maxFeedInKw: 75.5 });
+    const saveFrame = vi.spyOn(api, 'saveCustomerChargingFrame')
+      .mockResolvedValue({ gridLimitKw: 30, priorityChargePointIds: [] });
     const onSaved = vi.fn();
-    render(<StammdatenEditForm site={eegSite} onCancel={() => {}} onSaved={onSaved} />);
-    const field = screen.getByLabelText('Maximale Einspeiseleistung am Netzanschlusspunkt (kW)');
+    render(
+      <StammdatenEditForm site={eegSite} nur="netzanschluss" gridLimitKw={30} onCancel={() => {}} onSaved={onSaved} />,
+    );
+    const field = screen.getByLabelText('Einspeisung höchstens (kW)');
 
     // Garbage blocks the submit with a German error, nothing is sent.
     fireEvent.change(field, { target: { value: 'abc' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Änderungen speichern' }));
-    expect(await screen.findByText(/maximale Einspeiseleistung als Zahl in kW/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+    expect(await screen.findByText(/maximale Einspeisung als Zahl in kW/)).toBeInTheDocument();
     expect(updateSite).not.toHaveBeenCalled();
 
-    // A German-comma value is parsed and sent.
+    // A German-comma value is parsed and sent; the unrelated "Bezug höchstens" rides along unchanged.
     fireEvent.change(field, { target: { value: '75,5' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Änderungen speichern' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
     await waitFor(() => expect(onSaved).toHaveBeenCalled());
     expect(updateSite).toHaveBeenCalledWith('s-1', expect.objectContaining({ maxFeedInKw: 75.5 }));
+    expect(saveFrame).toHaveBeenCalledWith('s-1', { gridLimitKw: 30 });
     updateSite.mockRestore();
+    saveFrame.mockRestore();
+  });
+
+  it('Netzanschluss: „Bezug höchstens" ist nie leer - ein ungültiger Wert blockt vor jedem Speichern', async () => {
+    const updateSite = vi.spyOn(api, 'updateSite').mockResolvedValue(eegSite);
+    const saveFrame = vi.spyOn(api, 'saveCustomerChargingFrame')
+      .mockResolvedValue({ gridLimitKw: 30, priorityChargePointIds: [] });
+    const onSaved = vi.fn();
+    render(
+      <StammdatenEditForm site={eegSite} nur="netzanschluss" gridLimitKw={30} onCancel={() => {}} onSaved={onSaved} />,
+    );
+    fireEvent.change(screen.getByLabelText('Bezug höchstens (kW)'), { target: { value: '' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+    expect(await screen.findByText(/Bezug höchstens als Zahl in kW/)).toBeInTheDocument();
+    expect(saveFrame).not.toHaveBeenCalled();
+    expect(updateSite).not.toHaveBeenCalled();
+    updateSite.mockRestore();
+    saveFrame.mockRestore();
   });
 
   it('a focused Technik save never blanks the fields the mode containers own', async () => {
@@ -471,7 +494,7 @@ describe('Einstellungen · die kurze Liste (E5)', () => {
   it('ordnet alles in vier Gruppen - jede Zeile trägt ihren Wert', async () => {
     const { restore } = await renderEinstellungen({ maxFeedInKw: 30, tarifArt: 'fest', tarifParamCtKwh: 32.5 });
     for (const [id, titel] of [
-      ['technik-anlage', 'Anlage'],
+      ['technik-anlage', 'Angaben'],
       ['technik-geld', 'Strom & Geld'],
       ['technik-speicher', 'Speicher'],
       ['technik-weiteres', 'Weiteres'],
@@ -480,7 +503,8 @@ describe('Einstellungen · die kurze Liste (E5)', () => {
       expect(within(grp).getByRole('heading', { name: titel })).toBeInTheDocument();
     }
     expect(zeile('Name')).toHaveTextContent('Hof Sonnenfeld');
-    expect(zeile('Einspeisegrenze')).toHaveTextContent('30,0');
+    expect(zeile('Netzanschluss')).toHaveTextContent('Bezug noch nicht hinterlegt');
+    expect(zeile('Netzanschluss')).toHaveTextContent('Einspeisung 30,0');
     expect(zeile('Stromtarif')).toHaveTextContent('Fest: 32,5 ct/kWh');
     expect(zeile('Kapazität')).toHaveTextContent('10,0');
     // vp-standort-konzept §6.2: eine Zeile mit Adresse statt Kurzzeichen/„seit".
@@ -488,18 +512,50 @@ describe('Einstellungen · die kurze Liste (E5)', () => {
     restore();
   });
 
-  // „Ein Ort fürs Laden" Scheibe 4 (E5 = A): die Anschlussgrenze zieht aus dem
-  // Rahmen-Blatt der Steuerung hierher um - direkt neben der Einspeisegrenze.
-  it('zeigt die Anschlussgrenze neben der Einspeisegrenze und öffnet das Rahmen-Blatt', async () => {
+  it('die fünf Angaben (plus Veräußerungsform) stehen in EINER festen Reihenfolge', async () => {
+    const { restore } = await renderEinstellungen({ tarifArt: 'fest', tarifParamCtKwh: 32.5 });
+    const angaben = document.getElementById('technik-anlage')!;
+    const zeilen = within(angaben).getAllByRole('button').map((b) => b.textContent ?? '');
+    const reihenfolge = ['Stromtarif', 'Einspeisevergütung', 'Veräußerungsform', 'Netzanschluss', 'Standort', 'Name'];
+    const indizes = reihenfolge.map((label) => zeilen.findIndex((t) => t.startsWith(label)));
+    expect(indizes.every((i) => i >= 0)).toBe(true);
+    expect(indizes).toEqual([...indizes].sort((a, b) => a - b));
+    restore();
+  });
+
+  it('„Profil" gibt es auf der ganzen Seite nicht mehr (E3: entfällt als Kundenzeile)', async () => {
+    const { restore } = await renderEinstellungen({ profil: 'privat' });
+    expect(screen.queryByRole('button', { name: /^Profil/ })).toBeNull();
+    expect(screen.queryByText('Profil ändern')).toBeNull();
+    restore();
+  });
+
+  // „Ein Ort fürs Laden" Scheibe 4 (E5 = A) brachte die Anschlussgrenze schon neben die
+  // Einspeisegrenze; Scheibe S3 macht aus beiden EINE Zeile "Netzanschluss" mit einem Blatt.
+  it('zeigt "Netzanschluss" mit Bezug UND Einspeisung zusammen und speichert über beide Wege', async () => {
     vi.spyOn(api, 'siteVerbraucher').mockResolvedValue({
       verbraucher: [], rangliste: [],
       ladepunkte: { standard: null, standardFolger: 0, gesamt: 0, rahmen: null },
     } as never);
     vi.spyOn(api, 'siteDetail').mockRejectedValue(new Error('n/a'));
-    const { restore } = await renderEinstellungen({}, {}, null, null, undefined, undefined, 77);
-    await waitFor(() => expect(zeile('Anschlussgrenze')).toHaveTextContent('77,0'));
-    fireEvent.click(zeile('Anschlussgrenze'));
-    expect(await screen.findByRole('dialog', { name: /Netzanschluss und Laden/ })).toBeInTheDocument();
+    const updateSite = vi.spyOn(api, 'updateSite').mockResolvedValue({ ...eegSite, maxFeedInKw: 50 });
+    const saveFrame = vi.spyOn(api, 'saveCustomerChargingFrame')
+      .mockResolvedValue({ gridLimitKw: 99, priorityChargePointIds: [] });
+    const { restore } = await renderEinstellungen({ maxFeedInKw: 50 }, {}, null, null, undefined, undefined, 77);
+    await waitFor(() => expect(zeile('Netzanschluss')).toHaveTextContent('Bezug 77,0'));
+    expect(zeile('Netzanschluss')).toHaveTextContent('Einspeisung 50,0');
+
+    const b = await blatt('Netzanschluss');
+    expect(b).toHaveAccessibleName('Netzanschluss');
+    expect(within(b).getByLabelText('Bezug höchstens (kW)')).toHaveValue('77');
+    expect(within(b).getByLabelText('Einspeisung höchstens (kW)')).toHaveValue('50');
+
+    fireEvent.change(within(b).getByLabelText('Bezug höchstens (kW)'), { target: { value: '99' } });
+    fireEvent.click(within(b).getByRole('button', { name: 'Speichern' }));
+    await waitFor(() => expect(saveFrame).toHaveBeenCalledWith('s-1', { gridLimitKw: 99 }));
+    expect(updateSite).toHaveBeenCalledWith('s-1', expect.objectContaining({ maxFeedInKw: 50 }));
+    updateSite.mockRestore();
+    saveFrame.mockRestore();
     restore();
   });
 
@@ -573,18 +629,19 @@ describe('Einstellungen · die kurze Liste (E5)', () => {
     restore();
   });
 
-  it('Einspeisegrenze und Standort öffnen ihr eigenes Feld', async () => {
+  it('Netzanschluss und Standort öffnen ihr eigenes Feld', async () => {
     const { restore } = await renderEinstellungen({ maxFeedInKw: 30 });
-    const grenze = await blatt('Einspeisegrenze');
-    expect(grenze).toHaveAccessibleName('Einspeisegrenze');
-    expect(within(grenze).getByLabelText(/Maximale Einspeiseleistung/)).toBeInTheDocument();
-    expect(within(grenze).queryByLabelText('Name')).toBeNull();
-    fireEvent.click(within(grenze).getByRole('button', { name: 'Abbrechen' }));
+    const netzanschluss = await blatt('Netzanschluss');
+    expect(netzanschluss).toHaveAccessibleName('Netzanschluss');
+    expect(within(netzanschluss).getByLabelText('Bezug höchstens (kW)')).toBeInTheDocument();
+    expect(within(netzanschluss).getByLabelText('Einspeisung höchstens (kW)')).toBeInTheDocument();
+    expect(within(netzanschluss).queryByLabelText('Name')).toBeNull();
+    fireEvent.click(within(netzanschluss).getByRole('button', { name: 'Abbrechen' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     const ort = await blatt('Standort');
     expect(ort).toHaveAccessibleName('Standort');
     expect(within(ort).getByLabelText('Adresse')).toHaveValue('Lindenweg 54, 91710 Treuchtlingen');
-    expect(within(ort).queryByLabelText(/Maximale Einspeiseleistung/)).toBeNull();
+    expect(within(ort).queryByLabelText(/Einspeisung höchstens/)).toBeNull();
     restore();
   });
 
@@ -858,9 +915,10 @@ describe('Einstellungen · Einspeisevergütung unter Strom & Geld', () => {
       return el;
     });
     expect(z).toHaveTextContent('hergeleitet aus EEG, Inbetriebnahme 01.06.2025');
-    // Die Gegenrichtung des Stromtarifs steht gleich darunter.
-    const geld = document.getElementById('technik-geld')!;
-    const zeilen = within(geld).getAllByRole('button').map((b) => b.textContent ?? '');
+    // Die Gegenrichtung des Stromtarifs steht gleich darunter - beide stehen seit Scheibe S3 bei
+    // den fünf Angaben (Gruppe "anlage"), nicht mehr bei "Strom & Geld".
+    const angaben = document.getElementById('technik-anlage')!;
+    const zeilen = within(angaben).getAllByRole('button').map((b) => b.textContent ?? '');
     expect(zeilen.findIndex((t) => t.startsWith('Einspeisevergütung'))).toBe(
       zeilen.findIndex((t) => t.startsWith('Stromtarif')) + 1,
     );
@@ -1193,46 +1251,9 @@ describe('Einstellungen · Schalter wirken direkt - mit Folge und „Rückgängi
   });
 });
 
-describe('Einstellungen · Profil ändern (Anwendungs-Programm Stufe 2)', () => {
-  it('sagt ehrlich, wenn noch keins gewählt ist', async () => {
-    const { restore } = await renderEinstellungen();
-    expect(zeile('Profil')).toHaveTextContent('noch nicht festgelegt');
-    restore();
-  });
-
-  it('schreibt das Profil über die SCHMALE Route - und nennt vorher die Folgen', async () => {
-    const preset = vi.spyOn(api, 'setAnwendungsPreset').mockResolvedValue({ ...eegSite, profil: 'gewerbe' });
-    const updateSite = vi.spyOn(api, 'updateSite');
-    const { onSiteSaved, restore } = await renderEinstellungen({ profil: 'privat' });
-
-    expect(zeile('Profil')).toHaveTextContent('Privat');
-    fireEvent.click(zeile('Profil'));
-    // Vor einer Wahl gibt es keine Folgen zu nennen.
-    expect(screen.queryByText(/Ihre eingeschalteten Betriebsmodelle bleiben unverändert/)).toBeNull();
-
-    fireEvent.click(screen.getByRole('combobox', { name: 'Profil' }));
-    fireEvent.click(await screen.findByRole('option', { name: /Gewerbe/ }));
-    expect(screen.getByText(/Ihre eingeschalteten Betriebsmodelle bleiben unverändert/)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Profil speichern' }));
-
-    await waitFor(() => expect(preset).toHaveBeenCalledWith('s-1', 'gewerbe'));
-    await waitFor(() => expect(onSiteSaved).toHaveBeenCalled());
-    expect(updateSite).not.toHaveBeenCalled();
-    preset.mockRestore();
-    updateSite.mockRestore();
-    restore();
-  });
-
-  it('Abbrechen ändert nichts', async () => {
-    const preset = vi.spyOn(api, 'setAnwendungsPreset');
-    const { restore } = await renderEinstellungen({ profil: 'privat' });
-    fireEvent.click(zeile('Profil'));
-    fireEvent.click(screen.getByRole('button', { name: 'Abbrechen' }));
-    expect(preset).not.toHaveBeenCalled();
-    preset.mockRestore();
-    restore();
-  });
-});
+// Scheibe S3 (vp-anlage-konzept-n1, E3 = A): "Profil" entfällt als Kundenzeile - die Registrierung
+// fragt "Zuhause oder Unternehmen" schon, und der Dialog (`ProfilDialog`) ist ersatzlos entfernt.
+// Siehe stattdessen den Beweis seiner Abwesenheit unten ("Einstellungen · die kurze Liste (E5)").
 
 /** Eine Anlage MIT eingerichteter Lastspitzenkappung (die Stufe-②-Werte). */
 const peakSite: Partial<Site> = {
@@ -1468,8 +1489,8 @@ describe('AP-03 IP-12 · Rechte an der kurzen Liste', () => {
     expect(within(gruppe).getByText(eegSite.name)).toBeInTheDocument();
     expect(within(gruppe).queryByRole('button', { name: /Name/ })).toBeNull();
     expect(within(gruppe).getAllByRole('note').length).toBeGreaterThan(0);
-    // Das Profil ist die Betriebsweise - ein eigenes Recht, das diese Person behält.
-    expect(within(gruppe).getByRole('button', { name: /Profil/ })).toBeInTheDocument();
+    // Netzanschluss braucht "grenze.eintragen" - ein eigenes Recht, das diese Person behält.
+    expect(within(gruppe).getByRole('button', { name: /Netzanschluss/ })).toBeInTheDocument();
     spies.forEach((m) => m.mockRestore());
   });
 });

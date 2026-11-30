@@ -50,17 +50,20 @@ const GROUPS = new Set<string>([
  * Wo eine Einstellung auf der Einstellungs-Seite wohnt.
  *
  * Die Zuordnung folgt dem Entwurf (`data/vp-settings-ux-konzept/concept.html`,
- * §7 P4): Geld & Verträge trägt Stromtarif, Vergütung und Netzladen; der
- * „Umgang mit dem Speicher" ist eine Verhaltens-Einstellung des Speichers und
- * gehört deshalb in die Speicher-Gruppe, nicht zum Geld. Für alles, was gar
- * nicht auf der Seite wohnt (die von-VoltPilot-Werte, `home: 'modus'`), gibt es
- * hier bewusst KEINE Adresse — ein Link, der nirgendwo landet, wäre schlimmer
- * als kein Link.
+ * §7 P4), seit Scheibe S3 (vp-anlage-konzept-n1, E3 = A) ergänzt: Stromtarif
+ * und Vergütung sind zwei der fünf Angaben ganz oben (Gruppe `anlage`), nicht
+ * mehr Geld & Verträge — die Gruppe trägt seither nur noch den anzulegenden
+ * Wert und Netzladen. Der „Umgang mit dem Speicher" ist eine Verhaltens-
+ * Einstellung des Speichers und gehört deshalb in die Speicher-Gruppe, nicht
+ * zum Geld. Für alles, was gar nicht auf der Seite wohnt (die von-VoltPilot-
+ * Werte, `home: 'modus'`), gibt es hier bewusst KEINE Adresse — ein Link, der
+ * nirgendwo landet, wäre schlimmer als kein Link.
  */
 export function settingsGroupFor(id: ModeSettingId): SettingsGroupId | null {
   switch (id) {
     case 'stromtarif':
     case 'einspeiseverguetung':
+      return 'anlage';
     case 'anzulegender-wert':
     case 'netzladen':
       return 'geld';

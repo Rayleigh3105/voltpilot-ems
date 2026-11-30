@@ -1528,7 +1528,7 @@ function Vorschau() {
         : ansicht === 'box-halle1'
           ? { ...anlageRoute(an1, 'box'), geraet: { ref: 'VP-BOX-2024-0117', geraetId: null } }
         : ansicht === 'korrektur-anlage'
-          ? anlageRoute(an3, 'technik')
+          ? anlageRoute(an3, 'modell')
         : ansicht === 'anlage'
         ? anlageRoute(an1)
         : ansicht === 'steuerung-halle2'
