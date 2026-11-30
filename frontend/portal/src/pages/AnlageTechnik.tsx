@@ -583,18 +583,28 @@ export function TechnikSection({
   const mehrfachGesperrt = SEITEN_RECHTE.filter((r) => !rollen.darf(r)).length >= 2;
 
   return (
-    <div className="vp-einst">
-      {mehrfachGesperrt && (
-        <p className="vp-note" role="note">{rollen.grund}</p>
+    <div className="vp-einst vp-einst--modell">
+      {/* `vp-einst-voll`: bubbelt (wie alles hier, `.vp-einst--modell` ist `display: contents`)
+          ins Raster der Elternseite - diese Markierung sagt ihm, über die volle Breite zu
+          stehen, egal was sonst noch vor den Angaben erscheint (Review 1, Punkt 5). */}
+      {(mehrfachGesperrt || merkzettel) && (
+        <div className="vp-einst-voll">
+          {mehrfachGesperrt && (
+            <p className="vp-note" role="note">{rollen.grund}</p>
+          )}
+          {merkzettel && (
+            <UmzugMerkzettelKarte
+              siteId={site.id}
+              merkzettel={merkzettel}
+              onGeaendert={(wert) => setUmzugMerkzettel({ siteId: site.id, wert })}
+            />
+          )}
+        </div>
       )}
-      {merkzettel && (
-        <UmzugMerkzettelKarte
-          siteId={site.id}
-          merkzettel={merkzettel}
-          onGeaendert={(wert) => setUmzugMerkzettel({ siteId: site.id, wert })}
-        />
-      )}
-      <div className="vp-einst-raster">
+      {/* §6.12 (Review 1, Punkt 5): am Rechner Baum links, Angaben rechts (siehe
+          `.vp-einst-angaben` in Einstellungen.css, `display: contents` auf `.vp-einst` trägt sie
+          in das Raster der Elternseite); am Telefon Baum, darunter die Angaben wie der Rest. */}
+      <div className="vp-einst-angaben">
         {/* ---------- Anlage ---------- */}
         {/* vp-anlage-konzept-n1 Scheibe S3 (E3 = A, Bericht §6.6): FÜNF Angaben statt der
             früheren dreizehn Zeilen - Strompreis, Einspeisung, Netzanschluss, Standort, Name.
@@ -704,7 +714,17 @@ export function TechnikSection({
           )}
           <Zeile icon="home" kat="home" label="Name" wert={site.name} recht="anlage.verwalten" kurzGrund={mehrfachGesperrt} onClick={() => oeffne({ art: 'stammdaten', nur: 'name' })} />
         </Gruppe>
+        {/* §6.2/Review 1 Punkt 5: ein roter TEXT-Knopf direkt unter den Angaben, keine eigene
+            Gruppe "Weiteres" mehr dafür. */}
+        <button type="button" id="technik-loeschen" className="vp-linklike vp-anlage-loeschen-knopf" onClick={() => oeffne({ art: 'loeschen' })}>
+          Anlage löschen
+        </button>
+      </div>
 
+      {/* Was von den früheren Einstellungen noch bleibt, bis spätere Scheiben (S5/S7) es umziehen
+          (Netzladen, anzulegender Wert, Speicher, Solaranlage-Registrierung …) - unter den
+          Angaben, nicht gleichrangig daneben (§6.2/Review 1, Punkt 5). */}
+      <div className="vp-einst-raster vp-einst-rest">
         {/* ---------- Strom & Geld ---------- */}
         {/* Strompreis und Einspeisung stehen seit Scheibe S3 oben bei den fünf Angaben
             (`settingsGroupFor` zeigt `?abschnitt=` dorthin). */}
@@ -965,28 +985,18 @@ export function TechnikSection({
             }
           />
         </Gruppe>
-
-        {/* ---------- Weiteres ---------- */}
-        <Gruppe id="weiteres" titel="Weiteres">
-          <Zeile
-            id="technik-loeschen"
-            icon="trash"
-            kat="gefahr"
-            label="Anlage löschen"
-            gefahr
-            onClick={() => oeffne({ art: 'loeschen' })}
-          />
-        </Gruppe>
       </div>
 
-      <GemeinsameSteuerungAbschnitt siteId={site.id} siteDevices={siteDevices} daten={gemeinsam} deepLinked={anchored === 'gemeinsam'} />
+      <div className="vp-einst-voll">
+        <GemeinsameSteuerungAbschnitt siteId={site.id} siteDevices={siteDevices} daten={gemeinsam} deepLinked={anchored === 'gemeinsam'} />
 
-      {/* Steuerlogik Stufe 2: Logiken, die auf der Box mitlaufen - nur hinter dem EINEN Rollen-Tor. */}
-      {showTechnicalLayer() && (
-        <Suspense fallback={null}>
-          <SteuerlogikMitlaufBlatt siteId={site.id} />
-        </Suspense>
-      )}
+        {/* Steuerlogik Stufe 2: Logiken, die auf der Box mitlaufen - nur hinter dem EINEN Rollen-Tor. */}
+        {showTechnicalLayer() && (
+          <Suspense fallback={null}>
+            <SteuerlogikMitlaufBlatt siteId={site.id} />
+          </Suspense>
+        )}
+      </div>
 
       {/* vp-anlage-konzept-n1 Scheibe S3 (Review 1, Punkt 6): die frühere Schutz-Fußzeile
           („Läuft immer mit, ganz ohne Einstellung: …") und der Satz „Geräte und VoltPilot-Boxen

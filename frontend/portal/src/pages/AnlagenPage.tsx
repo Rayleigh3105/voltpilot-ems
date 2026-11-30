@@ -827,9 +827,12 @@ function AnlagenSubPage({
           EINE Seite, der Baum gefolgt von `TechnikSection` (fünf Angaben, dann
           der Rest der früheren Einstellungen unverändert darunter). Die Route
           bleibt `modell`; `technik` leitet seit dieser Scheibe hierher um
-          (`LEGACY_SUBS`). */}
+          (`LEGACY_SUBS`). §6.12 (Review 1, Punkt 5): am Rechner Baum links,
+          Angaben rechts - `TechnikSection` trägt seinen eigenen Wurzel-Knoten
+          mit `display: contents` (Einstellungen.css), seine Angaben-Box und
+          sein Rest bubbeln dadurch als eigene Kinder in DIESES Raster. */}
         {sub === 'modell' && (
-          <>
+          <div className="vp-anlage-modell-raster">
             <AufbauSection
               site={site}
               sites={sites}
@@ -845,7 +848,7 @@ function AnlagenSubPage({
               onSiteSaved={(updated) => onReload(updated.id)}
               onSiteDeleted={onBack}
             />
-          </>
+          </div>
         )}
         {/* Die BOX ist ein TOR, kein Gerät (E3) - eigene Adresse, eigene
             Gattung. Die Referenz ist optional: eine Anlage hat genau EINE Box,

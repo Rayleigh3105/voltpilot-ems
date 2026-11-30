@@ -507,17 +507,19 @@ async function blatt(name: string): Promise<HTMLElement> {
 }
 
 describe('Einstellungen · die kurze Liste (E5)', () => {
-  it('ordnet alles in vier Gruppen - jede Zeile trägt ihren Wert', async () => {
+  it('ordnet alles in drei Gruppen - jede Zeile trägt ihren Wert; "Anlage löschen" ist ein roter Text-Knopf, keine eigene Gruppe mehr', async () => {
     const { restore } = await renderEinstellungen({ maxFeedInKw: 30, tarifArt: 'fest', tarifParamCtKwh: 32.5 });
     for (const [id, titel] of [
       ['technik-anlage', 'Angaben'],
       ['technik-geld', 'Strom & Geld'],
       ['technik-speicher', 'Speicher'],
-      ['technik-weiteres', 'Weiteres'],
     ]) {
       const grp = document.getElementById(id) as HTMLElement;
       expect(within(grp).getByRole('heading', { name: titel })).toBeInTheDocument();
     }
+    expect(document.getElementById('technik-weiteres')).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Weiteres' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Anlage löschen' })).toBeInTheDocument();
     expect(zeile('Name')).toHaveTextContent('Hof Sonnenfeld');
     expect(zeile('Netzanschluss')).toHaveTextContent('Bezug noch nicht hinterlegt');
     expect(zeile('Netzanschluss')).toHaveTextContent('Einspeisung 30,0');

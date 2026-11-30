@@ -568,6 +568,38 @@ svg [tabindex]:focus-visible {
   flex-wrap: wrap;
 }
 
+/* vp-anlage-konzept-n1 Scheibe S3 (Review 1, Punkt 5; §6.12): die eine Anlage-Seite - am
+   Rechner der Baum links, die Angaben rechts; am Telefon (unter dem Schwellenwert) der Baum,
+   darunter die Angaben wie der Rest. `TechnikSection` trägt seinen Wurzel-Knoten mit
+   `display: contents` (Einstellungen.css) - seine Kinder (Angaben-Box, der Rest) landen dadurch
+   direkt in DIESEM Raster, ohne eigene Umbau-Arbeit an der Komponente selbst. */
+.vp-anlage-modell-raster {
+  display: grid;
+  gap: var(--vp-space-5);
+  min-width: 0;
+}
+@media (min-width: 900px) {
+  .vp-anlage-modell-raster {
+    grid-template-columns: minmax(0, 1fr) minmax(320px, 420px);
+    align-items: start;
+  }
+  /* Nachfahren-Auswahl, nicht ">": `.vp-einst--modell` ist `display: contents` (Einstellungen.css)
+     - seine Kinder sind fürs RASTER direkte Geschwister, aber im DOM-Baum weiter seine echten
+     Kinder, also auf EINE Ebene tiefer als ein "> " träfe. */
+  .vp-anlage-modell-raster .vp-auf {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .vp-anlage-modell-raster .vp-einst-angaben {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .vp-anlage-modell-raster .vp-einst-voll,
+  .vp-anlage-modell-raster .vp-einst-rest {
+    grid-column: 1 / -1;
+  }
+}
+
 .vp-section {
   margin-top: var(--vp-space-7);
 }
@@ -3109,7 +3141,10 @@ button.vp-cl-item.is-off .vp-cl-label {
   /* §6.2 (Scheibe S3): „Hinzufügen" wird am Telefon ein runder Plus-Knopf - der
      Text bleibt für Vorlesegeräte (`.vp-sr-only` wäre hier zu viel, der Linktext
      selbst reicht als Name). */
-  .vp-anlage-add-knopf {
+  .vp-page-head .actions > .vp-anlage-add-knopf {
+    /* `.vp-page-head .actions > *` setzt `flex: 1` (oben, Spezifität 0-2-0) - eine einzelne
+       Klasse (0-1-0) würde das nicht schlagen und die feste Breite ignorieren. */
+    flex: 0 0 44px;
     width: 44px;
     height: 44px;
     padding: 0;
