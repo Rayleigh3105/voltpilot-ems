@@ -1366,11 +1366,15 @@ class PortalApiTest {
 
     @Test
     void priceHistoryDayExtendsIntoTomorrowForForwardLookingView() {
-        // A distinctive slot for tomorrow; the day view on "today" must include it
-        // (the forward-looking day-ahead value the page keeps).
+        // A distinctive slot for tomorrow (Europe/Berlin - the day view's own calendar, not
+        // the session's UTC) at noon; the day view on "today" must include it (the
+        // forward-looking day-ahead value the page keeps). DO UPDATE because the slot is
+        // "now"-relative like many other tests' DE-LU seeds in this class - a row already
+        // there from one of them must not keep this test's own price from winning.
         exec("INSERT INTO day_ahead_prices (ts, bidding_zone, resolution, price_eur_mwh, currency, source) "
-                + "VALUES (date_trunc('day', now()) + interval '1 day 12 hours', 'DE-LU', 'PT15M', "
-                + "1234.5, 'EUR', 'energy-charts') ON CONFLICT DO NOTHING");
+                + "VALUES ((date_trunc('day', now() AT TIME ZONE 'Europe/Berlin') + interval '1 day 12 hours') "
+                + "AT TIME ZONE 'Europe/Berlin', 'DE-LU', 'PT15M', 1234.5, 'EUR', 'energy-charts') "
+                + "ON CONFLICT (bidding_zone, resolution, ts) DO UPDATE SET price_eur_mwh = EXCLUDED.price_eur_mwh");
 
         ResponseEntity<Map<String, Object>> today = rest.exchange(
                 url("/api/v1/sites/" + BERLIN_SITE + "/price-history?range=day"),

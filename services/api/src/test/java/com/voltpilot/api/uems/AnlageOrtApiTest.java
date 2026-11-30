@@ -476,11 +476,17 @@ class AnlageOrtApiTest {
         assertThat(tatsaechlich.get(1)).isEqualByComparingTo(laenge);
     }
 
-    /** Die laufende Zuordnung der Anlage (heute gültig, nicht aufgehoben). */
+    /**
+     * Die laufende Zuordnung der Anlage (heute gültig, nicht aufgehoben) - "heute" in
+     * Europe/Berlin, wie die Produktionslogik {@code gueltig_ab} setzt (AnlageStandortService:
+     * "in der Zeitzone des Standorts"). {@code now()::date} wäre die Session-Zeitzone (UTC) und
+     * liefe der Schreibseite rund um Mitternacht Berlin für bis zu einer Stunde hinterher.
+     */
     private String laufenderStandort(String siteId) {
         return root.queryForObject(
                 "SELECT standort_id FROM anlage_standort WHERE site_id = ?::uuid AND aufgehoben_am IS NULL "
-                        + "AND gueltig_ab <= now()::date AND (gueltig_bis IS NULL OR gueltig_bis >= now()::date)",
+                        + "AND gueltig_ab <= (now() AT TIME ZONE 'Europe/Berlin')::date "
+                        + "AND (gueltig_bis IS NULL OR gueltig_bis >= (now() AT TIME ZONE 'Europe/Berlin')::date)",
                 String.class, siteId);
     }
 

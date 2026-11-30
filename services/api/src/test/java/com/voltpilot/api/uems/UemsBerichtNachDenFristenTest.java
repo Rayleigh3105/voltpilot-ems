@@ -416,10 +416,19 @@ class UemsBerichtNachDenFristenTest {
                 .isEqualByComparingTo(ms12Nr2.path("menge").decimalValue());
 
         // Die Erzählung (wer, wann, warum) bleibt auch ohne Zahlenzeilen: die Meldungen sind unbefristet.
-        assertThat(root.queryForList("SELECT art FROM messreihe_ereignis WHERE tenant_id = ? AND art LIKE 'bericht_%' "
-                + "AND art <> 'bericht_abgerufen' ORDER BY zeit, art", String.class, kb))
-                .containsExactly("bericht_freigegeben", "bericht_entwurf_neu_gebildet", "bericht_revision_angestossen",
-                        "bericht_freigegeben");
+        List<String> meldungen = root.queryForList("SELECT art FROM messreihe_ereignis WHERE tenant_id = ? "
+                + "AND art LIKE 'bericht_%' AND art <> 'bericht_abgerufen' ORDER BY zeit, art", String.class, kb);
+        assertThat(meldungen).hasSize(4);
+        assertThat(meldungen.get(0)).as("Nr. 1 Freigabe").isEqualTo("bericht_freigegeben");
+        assertThat(meldungen.get(3)).as("Nr. 2 Freigabe").isEqualTo("bericht_freigegeben");
+        // Die Kaskade meldet Entwurf und Revision aus EINEM Lauf (B1: BerichtRegeln.schnitt
+        // verarbeitet FREIGEGEBEN vor ENTWURF) - beide über BerichtKaskade.datenstand(), also
+        // clock_timestamp() statt der Bühnen-Uhr. Das Produkt sagt zwischen den beiden keine
+        // Reihenfolge zu (nur die Sekunde, auf die der jeweilige Aufruf traf); eine feste
+        // Reihenfolge zwischen ihnen wackelte, sobald ein Lauf die Sekundengrenze zwischen den
+        // beiden Aufrufen überschritt.
+        assertThat(meldungen.subList(1, 3)).as("Entwurf und Revision, beide aus Schritt 3")
+                .containsExactlyInAnyOrder("bericht_entwurf_neu_gebildet", "bericht_revision_angestossen");
     }
 
     // =========================================================================== Die Welt und die Kette
