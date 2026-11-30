@@ -1189,8 +1189,10 @@ a.vp-auf-t-titel:hover .vp-auf-t-kuerze,
     display: none;
   }
   /* Geschwister stehen bündig: ein Gerät ohne Aufklappknopf behält dessen Platz, sonst läge sein Symbol links von dem
-     des aufklappbaren Geräts darüber (und links vom Symbol der Box, die es enthält). */
-  .vp-auf-t-zeile.is-geraet > .vp-auf-t-name > .vp-auf-t-auf-platz {
+     des aufklappbaren Geräts darüber - und die Box (S2: seit sie nichts mehr einklappt, auch nur der Platzhalter,
+     Review PR #2064) läge sonst mit ihrem Symbol links von den Geräten, die sie enthält. */
+  .vp-auf-t-zeile.is-geraet > .vp-auf-t-name > .vp-auf-t-auf-platz,
+  .vp-auf-t-zeile.is-box > .vp-auf-t-name > .vp-auf-t-auf-platz {
     display: block;
   }
   .vp-auf-t-kopf {
@@ -1261,6 +1263,10 @@ a.vp-auf-t-titel:hover .vp-auf-t-kuerze,
     gap: 6px;
     padding-top: 2px;
     padding-bottom: 8px;
+    /* Die eigene volle Zeile (siehe oben) beginnt sonst am linken Rand der ZEILE, vor dem Aufklappknopf/Symbol -
+       sie gehört optisch UNTER den Namen, dessen Text erst nach Aufklappknopf (22px) + Symbol (28px) + zwei
+       Lücken beginnt (Review PR #2064). */
+    padding-left: calc(22px + var(--vp-space-2) + 28px + var(--vp-space-2));
   }
   .vp-auf-t-zeile > .vp-auf-t-zustand .w {
     /* Die volle Zeilenbreite reicht fast immer für ein Wort - bricht sie trotzdem um, an der

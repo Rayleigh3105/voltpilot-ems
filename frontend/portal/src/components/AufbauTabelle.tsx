@@ -583,9 +583,11 @@ function BoxZeile({
             <span className="vp-auf-mono">
               <Treffer text={b.ref} begriffe={begriffe} />
             </span>
-            {' · '}
+            {/* Geschützte Leerzeichen um den Punkt (Review PR #2064): sonst brach die Zeile hinter ihm um und
+                „· 3 Geräte" stand als eigene Zeile, die mit dem Punkt beginnt. */}
+            {'\u00a0·\u00a0'}
             {kastenSatz(b.geraete, b.wege)}
-            {b.last && ` · ${b.last}`}
+            {b.last && `\u00a0·\u00a0${b.last}`}
             {software && <span className="vp-auf-nur-mobil"> · holt neue Software</span>}
           </small>
         </span>
