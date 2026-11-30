@@ -180,8 +180,56 @@ for (const breite of BREITEN) {
       expect(fehler).toEqual([]);
     });
 
-    // „Umhängen durchklicken" (UV Keller hinter UV Halle über „Woanders anhängen …") ist mit S2 (E2 A, Bericht
-    // §6.2/§10 „keine Zeilenmenüs") ohne eigenen Weg - er zieht per §6.4/§10 (S5) auf die Geräteseite des
-    // Zählers („Hängt an"). Die REST-Rechnung selbst bleibt oben über den Kompressor-Fall geprüft (R1).
+    // „Umhängen durchklicken" (UV Keller hinter UV Halle über „Woanders anhängen …") zog mit S2 (E2 A, Bericht
+    // §6.2/§10 „keine Zeilenmenüs") von der Zeile auf die Geräteseite des Zählers - Review PR #2064 Punkt 2:
+    // derselbe Weg bleibt bewiesen, nur über das „⋯"-Menü dort statt über die Zeile.
+    test('Umhängen durchklicken: UV Keller hinter UV Halle, über die Geräteseite, Zahlen danach geprüft', async ({ page }) => {
+      const fehler = konsole(page);
+      const tabelle = await oeffne(page, breite);
+      await tabelle.locator('[data-aufbau-geraet="src-uv-keller"] .vp-auf-t-titel').click();
+      await expect(page.getByRole('heading', { name: 'UV Keller', level: 1 })).toBeVisible();
+      await page.getByRole('button', { name: 'Weitere Aktionen' }).click();
+      await page.getByRole('menuitem', { name: 'Woanders anhängen …' }).click();
+      const dialog = page.getByRole('dialog', { name: 'Woanders anhängen' });
+      await expect(dialog).toBeVisible();
+      await dialog.getByRole('radio', { name: 'UV Halle' }).check();
+      await dialog.getByRole('button', { name: 'Übernehmen' }).click();
+      await expect(dialog).toHaveCount(0);
+
+      // Zurück ohne Neuladen (`goBack`, kein `oeffne`/`goto") - ein frisches Laden setzte die Bühne auf ihren
+      // Ausgangsstand zurück und das eben bewiesene Umhängen stünde nicht mehr in der Liste.
+      await page.goBack();
+      const tabelleWieder = page.getByRole('table', { name: 'Aufbau: Anlagen, Boxen und Geräte' });
+      await expect(tabelleWieder.locator('[data-aufbau-geraet]').first()).toBeVisible();
+      expect(await lesen(tabelleWieder)).toEqual(['Netzanschluss', 'UV Halle', 'UV Keller']);
+      const geraete = await geraeteMitEbene(tabelleWieder);
+      const netz = geraete.find((g) => g.name === 'Netzanschluss');
+      const halle = geraete.find((g) => g.name === 'UV Halle');
+      const keller = geraete.find((g) => g.name === 'UV Keller');
+      expect(halle?.ebene).toBe((netz?.ebene ?? -1) + 1);
+      expect(keller?.ebene).toBe((halle?.ebene ?? -1) + 1);
+      // Rest je Knoten: UV Halle ohne eigenen Zähler = 7,7 − 0,1 = 7,6; der Rest an der Wurzel ist jetzt
+      // 8,1 − 7,7 = 0,4 (UV Keller steckt nicht mehr direkt an ihr, sondern schon in UV Halles 7,7 kW).
+      await expect(tabelleWieder.locator('[data-aufbau-rest="src-uv-halle::rest"] .vp-auf-t-wert')).toHaveText(`7,6${NBSP}kW`);
+      await expect(tabelleWieder.locator('[data-aufbau-rest="src-netzanschluss::rest"] .vp-auf-t-wert')).toHaveText(`0,4${NBSP}kW`);
+      await ohneQuerlauf(page, breite);
+      await foto(page, tabelleWieder, `umhaengen-durchgeklickt-${breite}`);
+      expect(fehler).toEqual([]);
+    });
+
+    // Ohne das Recht „geraet.einrichten" (Leser, hier: CB/Claudia Berger, docs/contracts/v2/rechte-vectors.json
+    // Fall „w7-leser…" - IK/Ines Kaltenbach hat als Energiemanager dieses Recht, also KEIN Beispiel für „fehlt") sieht
+    // die Geräteseite weder „Woanders anhängen …" noch die übrigen Komponenten-Einträge im „⋯"-Menü.
+    test('Ohne das Recht "geraet.einrichten": kein Zuordnung-Eintrag im Menü der Geräteseite', async ({ page }) => {
+      const tabelle = await oeffne(page, breite, '?person=CB');
+      await tabelle.locator('[data-aufbau-geraet="src-uv-keller"] .vp-auf-t-titel').click();
+      await expect(page.getByRole('heading', { name: 'UV Keller', level: 1 })).toBeVisible();
+      await page.getByRole('button', { name: 'Weitere Aktionen' }).click();
+      await expect(page.getByRole('menuitem', { name: 'Woanders anhängen …' })).toHaveCount(0);
+      await expect(page.getByRole('menuitem', { name: 'Zuordnung ändern' })).toHaveCount(0);
+      await expect(page.getByRole('menuitem', { name: 'Komponente löschen' })).toHaveCount(0);
+      // `ohneQuerlauf` misst die Baum-Tabelle (`.vp-auf-t`) - hier auf der Geräteseite reicht die Dokumentbreite.
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+    });
   });
 }
