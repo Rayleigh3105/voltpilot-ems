@@ -3,10 +3,12 @@ import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 
 /**
- * Der Aufbau gruppiert (Konzept `vp-anlage-geraete-gruppiert`, GR-1 A · GR-2 A · GR-3 A) auf der Bühne
+ * Der Aufbau als EIN Baum (S2, Konzept `vp-anlage-konzept-n1`, E2 = A vom 28.11.2026) auf der Bühne
  * `e2e/anlage-gruppiert.html`: der echte Aufbau über den Formen einer Kundenanlage mit drei Kaco, einem Netzzähler und
  * zwei Shelly in Unterverteilungen. Die Box meldet sie in der Reihenfolge ihrer Quellkennung (Kaco 3, Netzanschluss,
- * Kaco 2, UV Keller, Kaco 1, UV Halle); der Aufbau liest sie nach Gruppe und Namen.
+ * Kaco 2, UV Keller, Kaco 1, UV Halle); der Aufbau liest sie mit dem Netzanschluss oben, die Box als eigene Zeile
+ * zuletzt - keine Gruppen-Köpfe mehr (das frühere Konzept `vp-anlage-geraete-gruppiert` ist damit abgelöst, Bericht
+ * §7/§8).
  *
  * Je Breite nur die passende Maschine: unter 720 px mobiles WebKit, 1440 Desktop-Chromium. Kein Querlauf, keine
  * Elemente über den Rand, keine Konsolenfehler.
@@ -25,11 +27,11 @@ async function oeffne(page: Page, breite: number, query = '') {
   return tabelle;
 }
 
-/** Die Zeilen der Tabelle, wie man sie liest: Köpfe als „[Erzeugung 3 · 7,9 kW]“, Geräte mit ihrem Namen. */
+/** Die Zeilen der Tabelle, wie man sie liest: Geräte mit ihrem Namen, die Box als „box". */
 async function lesen(tabelle: Locator): Promise<string[]> {
-  return tabelle.locator('[role="row"][data-aufbau-gruppe], [role="row"][data-aufbau-geraet]').evaluateAll((zeilen) =>
+  return tabelle.locator('[role="row"][data-aufbau-geraet], [role="row"].is-box').evaluateAll((zeilen) =>
     zeilen.map((z) => {
-      if (z.hasAttribute('data-aufbau-gruppe')) return `[${(z as HTMLElement).getAttribute('aria-label')}]`;
+      if (z.classList.contains('is-box')) return 'box';
       return z.querySelector('.vp-auf-t-titel')?.textContent?.trim() ?? '';
     }),
   );
@@ -65,36 +67,28 @@ async function foto(page: Page, tabelle: Locator, name: string) {
 }
 
 for (const breite of BREITEN) {
-  test.describe(`Aufbau gruppiert (${breite})`, () => {
+  test.describe(`Aufbau als Baum (${breite})`, () => {
     test.beforeEach(({}, info) => {
       const passend = breite < 720 ? info.project.name === 'mobile-webkit' : info.project.name === 'desktop-chromium';
       test.skip(!passend, 'je Breite nur die passende Maschine');
     });
 
-    test('Erzeugung · Netz, darin nach Namen mit Anzahl und Summe; Verbrauch hängt ungenannt am Netzanschluss', async ({ page }) => {
+    test('der Netzanschluss steht oben, die Unterzähler als seine Kinder, die Box als eigene Zeile zuletzt', async ({ page }) => {
       const fehler = konsole(page);
       const tabelle = await oeffne(page, breite);
       // Zählerbaum-Konzept (#1831): ein Unterzähler ohne ausdrücklich gesetztes „haengtAn" hängt seitdem an der
-      // Wurzel (effektiv: hinter dem Netzanschluss) statt flach in einer eigenen „Verbrauch"-Gruppe - UV Halle/UV
-      // Keller stehen darum eine Ebene unter „Netzanschluss", ohne eigenen Gruppenkopf und ohne Summe dort.
+      // Wurzel (effektiv: hinter dem Netzanschluss) - UV Halle/UV Keller stehen darum eine Ebene unter
+      // „Netzanschluss". S2 (E2 A): der Netzanschluss selbst steht ganz oben, die Box als eigene Zeile danach.
       expect(await lesen(tabelle)).toEqual([
-        `[Erzeugung, 3 Geräte, zusammen 7,9${NBSP}kW]`,
-        'Kaco 1',
-        'Kaco 2',
-        'Kaco 3',
-        '[Netz, 1 Gerät]',
         'Netzanschluss',
         'UV Halle',
         'UV Keller',
+        'Kaco 1',
+        'Kaco 2',
+        'Kaco 3',
+        'box',
       ]);
-      await expect(tabelle.locator('[data-aufbau-gruppe="verbrauch"]')).toHaveCount(0);
-      // Der Kopf zeigt die Summe sichtbar - am Telefon die einzige Summe der Seite.
-      const erzeugung = tabelle.locator('[data-aufbau-gruppe="erzeugung"]');
-      await expect(erzeugung).toBeVisible();
-      await expect(erzeugung).toContainText('Erzeugung');
-      await expect(erzeugung).toContainText('3');
-      await expect(erzeugung.locator('.vp-auf-t-wert')).toHaveText(`7,9${NBSP}kW`);
-      // Die Summe ist nachrechenbar: jede Zeile zeigt den Wert ihrer Gruppe.
+      // Die Summe ist nachrechenbar: jede Zeile zeigt den Wert ihrer eigenen Messung.
       await expect(tabelle.locator('[data-aufbau-geraet="src-wqng3qfp"] .vp-auf-t-wert')).toHaveText(`2,9${NBSP}kW`);
       // Ein Unterzähler heißt wie auf seiner Seite und trägt das Zählersymbol, nicht den Schieberegler eines Verbrauchers.
       const uv = tabelle.locator('[data-aufbau-geraet="src-zkscub8m"]');
@@ -107,24 +101,21 @@ for (const breite of BREITEN) {
       expect(fehler).toEqual([]);
     });
 
-    test('nichts doppelt: Unterzähler und Heizstab hängen gleichermaßen am Netzanschluss, keine Gruppen-Summe', async ({ page }) => {
+    test('nichts doppelt: Unterzähler und Heizstab hängen gleichermaßen am Netzanschluss', async ({ page }) => {
       const fehler = konsole(page);
       const tabelle = await oeffne(page, breite, '?heizstab=1');
       // Wie oben: ohne eigenes „haengtAn" hängen auch der Heizstab und die Unterzähler am Netzanschluss - die
-      // Unterzähler zuerst, dann der Heizstab (dieselbe Reihenfolge wie zuvor in der Gruppe), nie eine Summe im
-      // Kopf, die ihren bereits im Netzanschluss steckenden Wert doppelt zählen würde.
+      // Unterzähler zuerst (`sortiereGeraete`), dann der Heizstab.
       expect(await lesen(tabelle)).toEqual([
-        `[Erzeugung, 3 Geräte, zusammen 7,9${NBSP}kW]`,
-        'Kaco 1',
-        'Kaco 2',
-        'Kaco 3',
-        '[Netz, 1 Gerät]',
         'Netzanschluss',
         'UV Halle',
         'UV Keller',
         'Heizstab',
+        'Kaco 1',
+        'Kaco 2',
+        'Kaco 3',
+        'box',
       ]);
-      await expect(tabelle.locator('[data-aufbau-gruppe="verbrauch"]')).toHaveCount(0);
       // Der Rest des Netzanschlusses (Vertrag §3.1) bleibt die einzige Stelle, die etwas über die Summe sagt.
       await expect(tabelle.locator('[data-aufbau-rest]')).toBeVisible();
       await ohneQuerlauf(page, breite);
@@ -132,45 +123,33 @@ for (const breite of BREITEN) {
       expect(fehler).toEqual([]);
     });
 
-    test('ein Gerät ohne aktuellen Wert: keine Teilsumme, sondern ein Satz', async ({ page }) => {
-      const tabelle = await oeffne(page, breite, '?alt=1');
-      const erzeugung = tabelle.locator('[data-aufbau-gruppe="erzeugung"]');
-      await expect(erzeugung.locator('.vp-auf-t-wert')).toHaveText('1 Gerät ohne aktuellen Wert');
-      await expect(erzeugung).not.toContainText('kW');
-      await ohneQuerlauf(page, breite);
-    });
-
-    test('zwei Boxen: Gruppen je Box, eine Box nur mit Ladepunkten bleibt ohne Kopf', async ({ page }) => {
+    test('zwei Boxen: eigener Teilbaum je Box, beide Box-Zeilen zuletzt', async ({ page }) => {
       const fehler = konsole(page);
       const tabelle = await oeffne(page, breite, '?hof=1');
-      const koepfe = tabelle.locator('[data-aufbau-gruppe]');
-      // Verbrauch hängt jetzt ungenannt am Netzanschluss (siehe oben) - nur noch Erzeugung und Netz bleiben Köpfe.
-      await expect(koepfe).toHaveCount(2);
       expect(await lesen(tabelle)).toEqual([
-        `[Erzeugung, 3 Geräte, zusammen 7,9${NBSP}kW]`,
-        'Kaco 1',
-        'Kaco 2',
-        'Kaco 3',
-        '[Netz, 1 Gerät]',
         'Netzanschluss',
         'UV Halle',
         'UV Keller',
-        // Box „Hof“: eine Gruppe, also nur nach Namen.
+        'Kaco 1',
+        'Kaco 2',
+        'Kaco 3',
+        // Box „Hof": ihr eigener, kleinerer Teilbaum.
         'Ladepunkt 1',
         'Ladepunkt 2',
+        'box',
+        'box',
       ]);
       await ohneQuerlauf(page, breite);
       await foto(page, tabelle, `nachher-zwei-boxen-${breite}`);
       expect(fehler).toEqual([]);
     });
 
-    test('die Suche zeigt den Treffer mit seinem tragenden Netzanschluss, ohne Teilsumme', async ({ page }) => {
+    test('die Suche zeigt den Treffer mit seinem tragenden Netzanschluss und seiner Box, ohne Rest', async ({ page }) => {
       const tabelle = await oeffne(page, breite);
       await page.getByRole('searchbox').or(page.getByLabel('Liste durchsuchen')).first().fill('uv halle');
       // UV Halle hängt am Netzanschluss (Zählerbaum) - eine Suche, die nur sie trifft, zeigt darum auch ihn (er
-      // trägt den Treffer), aber keinen „Verbrauch"-Kopf (den gibt es für sie nicht mehr) und kein „Rest" (eine
-      // gefilterte Kinderliste wäre eine Teilsumme, Vertrag §3.1).
-      await expect.poll(() => lesen(tabelle)).toEqual(['[Netz, 1 Gerät]', 'Netzanschluss', 'UV Halle']);
+      // trägt den Treffer) und die Box, aber kein „Rest" (eine gefilterte Kinderliste wäre eine Teilsumme, §3.1).
+      await expect.poll(() => lesen(tabelle)).toEqual(['Netzanschluss', 'UV Halle', 'box']);
       await expect(tabelle.locator('[data-aufbau-rest]')).toHaveCount(0);
     });
   });

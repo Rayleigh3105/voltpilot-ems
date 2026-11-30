@@ -52,6 +52,8 @@ import {
 } from '../geraetesucheAnsicht';
 import { geraetesucheBezug } from '../geraetesucheHerkunft';
 import { UEMS_GERAETE_SUCHEN } from '../glossar';
+import { typFuerTemplate, vorhandeneGeraete, vorschlagRolle } from '../anlegenFlow';
+import { verbindungFuerSpeichern } from '../geraeteEdit';
 import { felder, testErgebnis, type ComponentTemplate } from '../komponentenAssistent';
 import { hashForRoute, pageRoute } from '../nav';
 import { useRollen } from '../rollen';
@@ -154,6 +156,8 @@ export function GeraetesucheDialog({
   behalten = null,
   onClose,
   onUebernehmen,
+  onFundUebernommen,
+  onAlleUebernommen,
   onSelbst,
   onVonHand,
   onVonHandAdresse,
@@ -185,6 +189,15 @@ export function GeraetesucheDialog({
   behalten?: GeraetesucheBehalten | null;
   onClose: () => void;
   onUebernehmen: (u: GeraetesucheUebernahme) => void;
+  /**
+   * S2 (Bericht §6.3 „Alle drei übernehmen"): die Sammel-Übernahme läuft HIER, direkt über
+   * `api.createComponent` - der Anlege-Fluss verlangt immer einen Klick auf „Speichern" (geprüft, auch im
+   * voll vorbelegten Fall), ihn N-mal im Hintergrund zu öffnen würde nur den letzten Fund behalten. Nach
+   * jedem einzeln geglückten Fund meldet sich `onFundUebernommen` (dieselbe laufende Rückmeldung wie beim
+   * einzelnen Übernehmen); `onAlleUebernommen` einmal am Ende mit dem frischen Stand und einer Zusammenfassung.
+   */
+  onFundUebernommen: (schluessel: string, titel: string) => void;
+  onAlleUebernommen: (result: SiteComponents, satz: string) => void;
   /** „Selbst beschreiben": ein Modbus-Gerät ohne Kennung mit vorbelegter Adresse; `suchId` wie beim Übernehmen. */
   onSelbst: (fund: GeraetesucheFund, suchId: string | null) => void;
   /** „Von Hand hinzufügen": der Katalog. */
@@ -375,6 +388,62 @@ export function GeraetesucheDialog({
 
   /** Übernehmen aus der gezeigten Suche: der Bezug auf sie reist mit. */
   const uebernimm = (u: Omit<GeraetesucheUebernahme, 'suchId'>) => onUebernehmen({ ...u, suchId: suche?.suchId ?? null });
+
+  const [sammelLaeuft, setSammelLaeuft] = useState(false);
+
+  /**
+   * S2 (Bericht §6.3 „Alle N übernehmen"): nur Funde ohne weitere Wahl (`weg.art === 'direkt'`, vom
+   * Aufrufer schon gefiltert) - jeder läuft NACHEINANDER über `api.createComponent` (dieselbe Anfrage, die
+   * der Anlege-Fluss nach einem Klick auf „Speichern" sendet), damit `vorschlagRolle` die Rolle des gerade
+   * übernommenen Funds kennt, bevor sie dem nächsten eine vorschlägt (zwei Netzanschluss-Kandidaten in
+   * derselben Suche dürfen nicht beide die Rolle „Netz-Zähler" bekommen). Ein Fund, der fehlschlägt, nimmt
+   * den nächsten nicht mit - nichts wird still verworfen, jeder Grund steht in `aktionFehler`.
+   */
+  const uebernehmenAlle = async (funde: readonly GeraetesucheFund[]) => {
+    if (!templates || sammelLaeuft || funde.length === 0) return;
+    setSammelLaeuft(true);
+    setAktionFehler(null);
+    let vorhandeneRollen = vorhandeneGeraete(komponenten).rollen;
+    let erfolge = 0;
+    let letztesErgebnis: SiteComponents | null = null;
+    const fehlerSaetze: string[] = [];
+    for (const f of funde) {
+      const weg = uebernahmeWeg(f, templates);
+      if (weg.art !== 'direkt') continue; // der Aufrufer filtert schon - zur Sicherheit kein stiller Fehlgriff
+      const typ = typFuerTemplate(weg.template);
+      const rolle = vorschlagRolle(typ, vorhandeneRollen, null, weg.template.deviceType);
+      if (!rolle) {
+        fehlerSaetze.push(`${fundTitel(f)}: keine freie Rolle mehr - bitte einzeln übernehmen.`);
+        continue;
+      }
+      try {
+        // eslint-disable-next-line no-await-in-loop -- nacheinander, s. Dokumentation oben (Rollen-Reihenfolge)
+        const result = await api.createComponent(siteId, {
+          templateRef: weg.template.templateRef,
+          templateVersion: weg.template.version,
+          role: rolle,
+          connection: verbindungFuerSpeichern(weg.template, vorbelegung(f, weg.template)),
+          geraetesuche: geraetesucheBezug(suche?.suchId ?? null, f.schluessel) ?? undefined,
+        });
+        letztesErgebnis = result;
+        vorhandeneRollen = [...vorhandeneRollen, rolle];
+        erfolge += 1;
+        onFundUebernommen(f.schluessel, fundTitel(f));
+      } catch (e) {
+        fehlerSaetze.push(`${fundTitel(f)}: ${e instanceof ApiError ? e.message : 'Übernehmen ist fehlgeschlagen.'}`);
+      }
+    }
+    if (letztesErgebnis) {
+      onAlleUebernommen(
+        letztesErgebnis,
+        erfolge === funde.length
+          ? `${erfolge} ${erfolge === 1 ? 'Gerät' : 'Geräte'} übernommen.`
+          : `${erfolge} von ${funde.length} Geräten übernommen.`,
+      );
+    }
+    setAktionFehler(fehlerSaetze.length > 0 ? fehlerSaetze.join(' · ') : null);
+    setSammelLaeuft(false);
+  };
 
   const uebernehmen = (f: GeraetesucheFund) => {
     setAktionFehler(null);
@@ -613,11 +682,14 @@ export function GeraetesucheDialog({
         uebernommenSet={uebernommenSet}
         zuletzt={zuletzt}
         vorlagenDa={templates !== null}
+        templates={templates}
         bestaetigen={bestaetigen}
         adressen={adressen}
         klopfen={klopfen}
         aktionFehler={aktionFehler}
         onUebernehmen={(f) => (f.erkennung === 'wahrscheinlich' && bestaetigen !== f.schluessel ? setBestaetigen(f.schluessel) : uebernehmen(f))}
+        onAlleUebernehmen={(funde) => void uebernehmenAlle(funde)}
+        sammelLaeuft={sammelLaeuft}
         onBestaetigenAbbrechen={() => setBestaetigen(null)}
         onAdresse={(f, k) => void adresseUebernehmen(f, k)}
         onSelbst={(f) => onSelbst(f, suche?.suchId ?? null)}
@@ -813,11 +885,14 @@ function Ergebnis({
   uebernommenSet,
   zuletzt,
   vorlagenDa,
+  templates,
   bestaetigen,
   adressen,
   klopfen,
   aktionFehler,
   onUebernehmen,
+  onAlleUebernehmen,
+  sammelLaeuft,
   onBestaetigenAbbrechen,
   onAdresse,
   onSelbst,
@@ -837,11 +912,14 @@ function Ergebnis({
   uebernommenSet: ReadonlySet<string>;
   zuletzt: { titel: string; n: number } | null;
   vorlagenDa: boolean;
+  templates: readonly ComponentTemplate[] | null;
   bestaetigen: string | null;
   adressen: Record<string, AdressLauf>;
   klopfen: Record<string, AdressLauf>;
   aktionFehler: string | null;
   onUebernehmen: (f: GeraetesucheFund) => void;
+  onAlleUebernehmen: (funde: readonly GeraetesucheFund[]) => void;
+  sammelLaeuft: boolean;
   onBestaetigenAbbrechen: () => void;
   onAdresse: (f: GeraetesucheFund, k: { id: string; name: string }) => void;
   onSelbst: (f: GeraetesucheFund) => void;
@@ -861,12 +939,37 @@ function Ergebnis({
   const eingerichtet = new Set((suche.gruppen.find((g) => g.gruppe === 'schon_eingerichtet')?.funde ?? []).map((f) => f.schluessel));
   const uebernommenListe = [...uebernommen.entries()].filter(([k]) => !eingerichtet.has(k.split('#')[0]));
   const klopft = suche.ladesaeulenKlopfenAn ?? [];
+  // S2 (Bericht §6.3): nur sicher erkannte Funde ohne weitere Wahl (kein Modell/Ausgang zu wählen) gehen
+  // bündelt - eine Rückfrage je unsicherem Fund entfiele sonst still.
+  const bulkfaehig = (f: GeraetesucheFund) =>
+    f.erkennung === 'sicher' && templates != null && uebernahmeWeg(f, templates).art === 'direkt';
 
   const liste = (g: GeraetesucheGruppeWort) => {
     const funde = sichtbar(g);
     if (funde.length === 0) return null;
+    const bulk = g === 'bereit' ? funde.filter(bulkfaehig) : [];
     return (
-      <Gruppe key={g} titel={GRUPPEN_TITEL[g]} id={`gs-gruppe-${g}`} rechts={funde.length > 1 ? String(funde.length) : null}>
+      <Gruppe
+        key={g}
+        titel={GRUPPEN_TITEL[g]}
+        id={`gs-gruppe-${g}`}
+        rechts={
+          bulk.length > 1 ? (
+            <Recht aktion="geraet.einrichten">
+              <button
+                type="button"
+                className="vp-gs-link"
+                disabled={sammelLaeuft}
+                onClick={() => onAlleUebernehmen(bulk)}
+              >
+                {sammelLaeuft ? 'Übernimmt …' : `Alle ${bulk.length} übernehmen`}
+              </button>
+            </Recht>
+          ) : funde.length > 1 ? (
+            String(funde.length)
+          ) : null
+        }
+      >
         {!telefon && <Spalten />}
         <ul className="vp-gs-liste">
           {funde.map((f) => (

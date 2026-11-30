@@ -143,14 +143,15 @@ for (const breite of BREITEN) {
     await expect(gateway).toContainText('Geräte-IDs 1–2');
     await expect(gateway).toContainText('2 Geräte');
     // Die Geräte stehen eine Ebene unter dem Gateway, in Lese-Reihenfolge direkt danach; die Wechselrichter der
-    // ersten Steuerung (GE-3) eine Ebene unter ihr.
+    // ersten Steuerung (GE-3) eine Ebene unter ihr. S2 (Baum statt Box-Container, §6.2): die Box trägt ihre
+    // Geräte nicht mehr als Container - jede Ebene darunter liegt seither um eins niedriger.
     const reihe = await page.locator('.vp-auf-t-zeile').evaluateAll((zeilen) =>
       zeilen
         .map((z) => (z.classList.contains('is-gateway') ? 'gateway' : z.classList.contains('is-geraet')
           ? `${z.classList.contains('is-einheit') ? 'einheit' : 'geraet'}:${(z as HTMLElement).style.getPropertyValue('--ebene')}` : null))
         .filter(Boolean),
     );
-    expect(reihe).toEqual(['gateway', 'geraet:3', 'einheit:4', 'einheit:4', 'einheit:4', 'geraet:3']);
+    expect(reihe).toEqual(['gateway', 'geraet:2', 'einheit:3', 'einheit:3', 'einheit:3', 'geraet:2']);
     await expect(page.locator('.vp-auf-t-zeile.is-geraet:not(.is-einheit)').nth(1)).toContainText('Geräte-ID 2');
     const anschluss = page.locator('.vp-auf-t-zeile.is-anschluss');
     await expect(anschluss).toContainText('Anschluss ohne Gerät');

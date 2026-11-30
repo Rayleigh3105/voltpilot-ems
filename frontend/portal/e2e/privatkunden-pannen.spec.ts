@@ -323,9 +323,11 @@ test('Aufbau am Telefon: Geschwister stehen bündig, Tiefe zeigen Linien am Zeil
   });
   expect(m.symbole.length).toBeGreaterThan(1);
   expect(new Set(m.symbole.map((x) => Math.round(x))).size, `Symbole der Geräte stehen versetzt: ${m.symbole.join(', ')}`).toBe(1);
-  // Die Box liegt eine Ebene unter der Anlage (eine Linie), ihre Geräte eine tiefer (zwei).
+  // Die Box liegt eine Ebene unter der Anlage (eine Linie). S2 (Baum statt Box-Container, §6.2): die Box trägt
+  // ihre Geräte nicht mehr als Container - ihre direkten Geräte stehen seither bündig mit ihr (dieselbe Linie),
+  // nur ein Gerät, das selbst eine Ebene tiefer hängt (GE-3 Einheiten, Zählerbaum-Kinder), zeigt mehr.
   expect(m.boxSchiene).toBeGreaterThan(0);
-  for (const s of m.geraetSchiene) expect(s).toBeGreaterThan(m.boxSchiene);
+  for (const s of m.geraetSchiene) expect(s).toBeGreaterThanOrEqual(m.boxSchiene);
   // Der Name behält seine Breite: kein Wort läuft über den Rand (der erste Einzug-Versuch ließ „Speicher Scheune" brechen).
   for (const g of m.gebrochen) expect(g).toBe(false);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);

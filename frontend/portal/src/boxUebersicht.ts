@@ -4,7 +4,7 @@ import {
   type EdgeVersion,
   type UemsDatenquelle,
 } from './api';
-import { fmtRelative } from './format';
+import { fmtRelative, NBSP } from './format';
 import { faehigkeiten, fehlerklasse, PROTOKOLLE, type TabellenEintrag } from './uemsDatenquelle';
 
 /** Das Lesebudget einer Box (AP-06): Anfragen und Messwerte je Minute. */
@@ -41,13 +41,14 @@ export function wegLast(quellen: readonly UemsDatenquelle[]): WegLast {
 
 /** „51 %" (Prozent ohne Stelle, AP-08 E11); eine kleine, aber gemeldete Last ist „unter 1 %", nie „0 %". */
 export function lastProzent(prozent: number): string {
-  if (prozent > 0 && prozent < 0.5) return 'unter 1\u00a0%';
+  if (prozent > 0 && prozent < 0.5) return 'unter\u00a01\u00a0%';
   return `${Math.round(prozent).toLocaleString('de-DE')}\u00a0%`;
 }
 
-/** „Last 51 %". */
+/** „Last 51 %" - geschütztes Leerzeichen zwischen „Last" und der Zahl (Review PR #2064 Punkt 1): sonst konnte
+ *  die Zahl allein am Zeilenende landen, während „Last" eine Zeile zuvor umbrach. */
 export function lastText(prozent: number): string {
-  return `Last ${lastProzent(prozent)}`;
+  return `Last${NBSP}${lastProzent(prozent)}`;
 }
 
 /** Die gemeldeten Zahlen einer Last: „12 von 30 Anfragen/min“, „305 von 600 Messwerten/min“ (Anbindung, GE-2). */
@@ -76,7 +77,7 @@ export function boxLast(boxId: string, datenquellen: readonly UemsDatenquelle[] 
   return {
     quellen,
     last,
-    kurz: last.prozent != null ? lastText(last.prozent) : quellen.length > 0 ? 'Last nicht gemeldet' : null,
+    kurz: last.prozent != null ? lastText(last.prozent) : quellen.length > 0 ? 'Last\u00a0nicht\u00a0gemeldet' : null,
   };
 }
 

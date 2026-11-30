@@ -5,6 +5,7 @@ import { type SiteComponentTemplate } from '../api';
 import { api } from '../apiVoll';
 import type { ComponentTemplate } from '../komponentenAssistent';
 import {
+  KATALOG_EINSTIEG,
   KATEGORIE_SYMBOL,
   katalogAnsicht,
   katalogChips,
@@ -65,6 +66,8 @@ export function GeraeteKatalog({
   onClose,
   onWahl,
   onSuche = null,
+  onBoxHinzufuegen = null,
+  onAnlageHinzufuegen = null,
 }: {
   open: boolean;
   siteId: string;
@@ -77,6 +80,12 @@ export function GeraeteKatalog({
    * keine Box, die suchen könnte.
    */
   onSuche?: (() => void) | null;
+  /**
+   * S2 (Bericht §6.3, „zwei kleine Links" ganz unten am Einstieg): dieselben Handlungen, die zuvor nur im
+   * Werkzeugleisten-Menü „Box oder Anlage hinzufügen" standen; null = kein Recht, kein Link.
+   */
+  onBoxHinzufuegen?: (() => void) | null;
+  onAnlageHinzufuegen?: (() => void) | null;
 }) {
   const isPhone = useIsPhone();
   const [templates, setTemplates] = useState<ComponentTemplate[] | null>(null);
@@ -124,6 +133,19 @@ export function GeraeteKatalog({
     [templates, vorlagen, funde, q, chip, marke],
   );
   const begriffe = suchBegriffe(q);
+  // S2 (Bericht §6.3): nichts gewählt, nichts gesucht - der Einstieg zeigt die fünf Kategorien statt der vollen
+  // Liste. Der Chip „Alle" (noch in der Leiste, sobald man drin ist) führt genau hierher zurück - kein eigener
+  // Rückweg nötig.
+  const amEinstieg = chip === 'alle' && !marke && !q.trim();
+  // „Wechselrichter und Speicher" bündelt zwei Kategorien (s. `KATALOG_EINSTIEG`): der eigene Hinweis der
+  // Batterie-Kategorie („Speicher entsteht über den Hybrid-Wechselrichter") gilt dort immer mit.
+  const batterieHinweis = useMemo(
+    () =>
+      chip === 'wr'
+        ? katalogAnsicht({ templates: templates ?? [], vorlagen, funde, q: '', chip: 'batterie', marke: null }).hinweis
+        : null,
+    [chip, templates, vorlagen, funde],
+  );
 
   const waehle = (e: KatalogEintrag) => {
     if (e.art === 'marke') {
@@ -159,23 +181,27 @@ export function GeraeteKatalog({
               </button>
             )}
           </label>
-          <div className="vp-kat-arten" role="group" aria-label="Art">
-            {chips.map((c) => (
-              <button
-                key={c.id}
-                type="button"
-                className="vp-kat-art"
-                aria-pressed={chip === c.id}
-                onClick={() => {
-                  setChip(c.id);
-                  setMarke(null);
-                }}
-              >
-                {c.label}
-                {c.anzahl != null && <span className="n">{c.anzahl}</span>}
-              </button>
-            ))}
-          </div>
+          {/* S2 (Bericht §6.3): die Leiste gehört zur Listen-Ansicht einer Kategorie/Suche - am Einstieg
+              übernehmen die fünf Kacheln darunter dieselbe Rolle, der Chip „Alle" führt von dort zurück hierher. */}
+          {!amEinstieg && (
+            <div className="vp-kat-arten" role="group" aria-label="Art">
+              {chips.map((c) => (
+                <button
+                  key={c.id}
+                  type="button"
+                  className="vp-kat-art"
+                  aria-pressed={chip === c.id}
+                  onClick={() => {
+                    setChip(c.id);
+                    setMarke(null);
+                  }}
+                >
+                  {c.label}
+                  {c.anzahl != null && <span className="n">{c.anzahl}</span>}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
 
         {fehler && (
@@ -185,7 +211,7 @@ export function GeraeteKatalog({
 
         {!fehler && templates && (
           <div className="vp-kat-inhalt" key={`${chip}:${marke ?? ''}`}>
-            {onSuche && !q.trim() && chip === 'alle' && !marke && (
+            {onSuche && amEinstieg && (
               <Recht aktion="geraet.einrichten">
                 <ul className="vp-kat-liste vp-kat-heimnetz">
                   <li>
@@ -203,23 +229,29 @@ export function GeraeteKatalog({
                 </ul>
               </Recht>
             )}
-            {ansicht.zurueck && (
+            {!amEinstieg && ansicht.zurueck && (
               <button type="button" className="vp-kat-zurueck" onClick={() => setMarke(null)}>
                 <Icon name="chevron-left" size={16} /> {ansicht.zurueck}
               </button>
             )}
-            {ansicht.hinweis && (
+            {!amEinstieg && ansicht.hinweis && (
               <p className="vp-kat-hinweis">
                 <Icon name="info" size={15} />
                 <span>{ansicht.hinweis}</span>
               </p>
             )}
-            {ansicht.leer && (
+            {!amEinstieg && batterieHinweis && (
+              <p className="vp-kat-hinweis">
+                <Icon name="info" size={15} />
+                <span>{batterieHinweis}</span>
+              </p>
+            )}
+            {!amEinstieg && ansicht.leer && (
               <p className="vp-kat-leer" role="status">
                 {ansicht.leer}
               </p>
             )}
-            {ansicht.gruppen.map((g) => (
+            {(amEinstieg ? ansicht.gruppen.filter((g) => g.key === 'gemeldet') : ansicht.gruppen).map((g) => (
               <section key={g.key} className="vp-kat-gruppe" aria-label={g.titel}>
                 <h3>
                   <span>{g.titel}</span>
@@ -249,11 +281,50 @@ export function GeraeteKatalog({
                 </ul>
               </section>
             ))}
-            {ansicht.zaehler && <p className="vp-kat-zaehler">{ansicht.zaehler}</p>}
-            {ansicht.vorlagenVerwalten && (
+            {amEinstieg && (
+              <section className="vp-kat-gruppe" aria-label="Oder selbst wählen">
+                <h3>
+                  <span>Oder selbst wählen</span>
+                </h3>
+                <ul className="vp-kat-liste">
+                  {KATALOG_EINSTIEG.map((k) => (
+                    <li key={k.chip}>
+                      <button
+                        type="button"
+                        className="vp-kat-eintrag"
+                        onClick={() => {
+                          setChip(k.chip);
+                          setMarke(null);
+                        }}
+                      >
+                        <AufbauSymbol kategorie={k.kategorie} icon={k.icon} />
+                        <span className="vp-kat-text">
+                          <b>{k.label}</b>
+                        </span>
+                        <span className="vp-kat-ende" aria-hidden="true">
+                          <Icon name="chevron-right" size={16} />
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+            {amEinstieg && (onBoxHinzufuegen || onAnlageHinzufuegen) && (
+              <p className="vp-kat-mehr">
+                {onBoxHinzufuegen && (
+                  <Recht aktion="geraet.einrichten"><button type="button" onClick={onBoxHinzufuegen}>VoltPilot-Box</button></Recht>
+                )}
+                {onAnlageHinzufuegen && (
+                  <Recht aktion="anlage.verwalten"><button type="button" onClick={onAnlageHinzufuegen}>Weitere Anlage</button></Recht>
+                )}
+              </p>
+            )}
+            {!amEinstieg && ansicht.zaehler && <p className="vp-kat-zaehler">{ansicht.zaehler}</p>}
+            {!amEinstieg && ansicht.vorlagenVerwalten && (
               <EigeneVorlagenPanel siteId={siteId} onAnlegen={(vorlage) => onWahl({ art: 'vorlage', vorlage })} />
             )}
-            {q.trim() && !ansicht.leer && (
+            {!amEinstieg && q.trim() && !ansicht.leer && (
               <p className="vp-kat-nicht">
                 Nicht das Richtige?{' '}
                 <button type="button" onClick={() => onWahl({ art: 'weg', weg: 'modbus' })}>

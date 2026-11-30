@@ -1,5 +1,6 @@
 import { bestandSnapshot, bestandsZeit } from '../test/bestandsschutzSnapshot';
-import { sichtbareListe } from '../test/rollenFixtures';
+import { rechteSeed, sichtbareListe } from '../test/rollenFixtures';
+import { setSelbstauskunft } from '../rollen';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { GeraetSeiteSection } from './GeraetSeiteSection';
@@ -468,6 +469,94 @@ describe('GeraetSeiteSection', () => {
     // erklärt, dass er leer ist.
     expect(screen.queryByRole('heading', { name: 'Einspeise-Begrenzung' })).toBeNull();
     expect(screen.queryByText('Grenzen dieses Geräts')).toBeNull();
+  });
+
+  /**
+   * Review-Nachbesserung zu PR #2064 (S2, Punkt 2): „Zuordnung ändern" (`componentActions().canRepin`)
+   * hatte mit dem Zeilenmenü keinen Weg mehr für ein Gerät MIT eigener Seite - jetzt im „⋯"-Menü dieser
+   * Seite, derselbe Dialog (`ZuordnungAendernDialog`) wie zuvor im Kurzblick, derselbe Ruf an den Server.
+   */
+  it('„Zuordnung ändern" im „⋯"-Menü übernimmt eine andere Meldung über denselben Dialog wie der Kurzblick', async () => {
+    const repin = vi.spyOn(entitiesApi, 'repin').mockResolvedValue(undefined);
+    stub({
+      entities: () => Promise.resolve({
+        ...entities,
+        localSetup: [
+          ...entities.localSetup,
+          {
+            id: 'src-pv2', kind: 'source', role: 'pv-generation', brand: 'fronius_sunspec', model: null,
+            label: 'Fronius WR2', reportedAt: FRISCH, adoptedEntityId: null,
+          },
+        ],
+      }),
+    });
+    render(<GeraetSeiteSection site={site} boxRef="edge-45gz7da" geraetId="src-7c1e9a2b" devices={[box]} />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Weitere Aktionen' }));
+    const eintrag = screen.getByRole('menuitem', { name: 'Zuordnung ändern' });
+    fireEvent.click(eintrag);
+    const dialog = await screen.findByRole('dialog', { name: 'Zuordnung ändern' });
+    expect(within(dialog).getByText(/Dach Süd/)).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole('radio', { name: /Fronius WR2/ }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Übernehmen' }));
+    await waitFor(() => expect(repin).toHaveBeenCalledWith('s-1', 'fr1', 'src-pv2', { swap: false }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Zuordnung ändern' })).toBeNull());
+  });
+
+  it('„Regel mit dieser Komponente erstellen" im „⋯"-Menü führt in den Steuerungs-Baukasten dieser Komponente', async () => {
+    stub();
+    render(<GeraetSeiteSection site={site} boxRef="edge-45gz7da" geraetId="src-7c1e9a2b" devices={[box]} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Weitere Aktionen' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Regel mit dieser Komponente erstellen' }));
+    expect(window.location.hash).toBe('#/anlage/s-1/steuerung?komponente=fr1');
+  });
+
+  /**
+   * Review-Nachbesserung zu PR #2064 (S2, Punkt 2): „Woanders anhängen …" (Zählerbaum-Umhängen für einen
+   * Unterzähler, Bericht §6.4) hatte mit dem Zeilenmenü keinen Weg mehr für ein Gerät MIT eigener Seite.
+   * `UmhaengenDialog` wird seit der Scheibe von nichts mehr importiert (Review #2064) - dieser Test ist der
+   * erste Aufrufer seiner Geräteseiten-Anbindung.
+   */
+  it('„Woanders anhängen …" im „⋯"-Menü eines Unterzählers öffnet den Umhängen-Dialog', async () => {
+    stub({
+      entities: () => Promise.resolve({
+        ...entities,
+        entities: [
+          ...entities.entities,
+          {
+            id: 'sub1', entityType: 'sub-meter', typeLabel: 'Unterzähler', role: 'consumer', label: 'UV Halle',
+            control: false, deviceId: 'gw', capabilities: { measure: [{ channel: 'power_kw' }] },
+            guards: null, syncStatus: 'in_sync', observed: null, edgeSourceId: 'src-sub1',
+          },
+        ],
+        localSetup: [
+          ...entities.localSetup,
+          {
+            id: 'src-sub1', kind: 'source', role: 'consumer', brand: 'shelly', model: 'shelly-pro-3em',
+            label: 'UV Halle', reportedAt: FRISCH, adoptedEntityId: 'sub1',
+          },
+        ],
+      }),
+    });
+    render(<GeraetSeiteSection site={site} boxRef="edge-45gz7da" geraetId="src-sub1" devices={[box]} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Weitere Aktionen' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Woanders anhängen …' }));
+    expect(await screen.findByRole('dialog', { name: 'Woanders anhängen' })).toBeInTheDocument();
+  });
+
+  it('ohne „geraet.einrichten“ fehlen „Zuordnung ändern" und „Woanders anhängen …“, ohne „betriebsweise.aendern“ fehlt die Regel', async () => {
+    const me = rechteSeed('JW').me;
+    const ohne = (rechte: readonly string[]) => rechte.filter((r) => r !== 'geraet.einrichten' && r !== 'betriebsweise.aendern');
+    setSelbstauskunft({
+      ...me,
+      unternehmen_rechte: ohne(me.unternehmen_rechte),
+      standorte: me.standorte.map((st) => ({ ...st, rechte: ohne(st.rechte) })),
+    });
+    stub();
+    render(<GeraetSeiteSection site={site} boxRef="edge-45gz7da" geraetId="src-7c1e9a2b" devices={[box]} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Weitere Aktionen' }));
+    expect(screen.queryByRole('menuitem', { name: 'Zuordnung ändern' })).toBeNull();
+    expect(screen.queryByRole('menuitem', { name: 'Regel mit dieser Komponente erstellen' })).toBeNull();
   });
 
   it('gibt dem PV-Melder die Einspeise-Begrenzung, sobald seine Box sie für ihn meldet', async () => {

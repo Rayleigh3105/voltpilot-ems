@@ -55,6 +55,23 @@ export const KATEGORIE_SYMBOL: Record<KatalogKategorie, { kategorie: AufbauKateg
   weitere: { kategorie: 'grid', icon: 'cpu' },
 };
 
+/**
+ * S2 (Bericht §6.3 „Oder selbst wählen"): die fünf Kategorien des Hinzufügen-Blatts, in Kundenwörtern - sie
+ * filtern den bestehenden Katalog nur vor (`chip`), ohne eine zweite Taxonomie zu erfinden. „Wechselrichter
+ * und Speicher" bündelt `wr` und `batterie` (ein Speicher entsteht heute immer über den Hybrid-Wechselrichter,
+ * nie als eigenes Modell - `chip:'batterie'` trägt nur den erklärenden Hinweis dazu, s. `GeraeteKatalog.tsx`);
+ * „Heizstab" ist dasselbe `schalten` wie bisher, nur das Wort, das Kundinnen tatsächlich suchen (`SCHALTER_HINWEIS`);
+ * „Anderes Gerät" ist `selbst` (Modbus, eigene Vorlagen) - `weitere` (Anlagensteuerung) bleibt über die Suche
+ * erreichbar, eine sechste Kachel hätte den Bericht widersprochen (genau fünf, §6.3).
+ */
+export const KATALOG_EINSTIEG: readonly { chip: KatalogChip; label: string; kategorie: AufbauKategorie; icon: IconName }[] = [
+  { chip: 'wr', label: 'Wechselrichter und Speicher', kategorie: 'solar', icon: 'sun' },
+  { chip: 'laden', label: 'Wallbox', kategorie: 'ev', icon: 'battery-charging' },
+  { chip: 'zaehler', label: 'Stromzähler', kategorie: 'grid', icon: 'activity' },
+  { chip: 'schalten', label: 'Heizstab', kategorie: 'home', icon: 'sliders' },
+  { chip: 'selbst', label: 'Anderes Gerät', kategorie: 'grid', icon: 'cpu' },
+];
+
 /** Die Wege ohne Vorlage - im Katalog gewöhnliche Einträge. */
 export const WEGE: Record<
   KatalogWeg,

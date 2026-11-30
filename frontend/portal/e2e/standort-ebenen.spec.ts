@@ -153,8 +153,10 @@ test.describe('AP-13 IP-2 · Ebenen-Seiten am Standort', () => {
       await expect(anschluesse.first()).toContainText('Anschluss ohne Gerät');
       await expect(anschluesse.first()).toContainText('Modbus TCP · 192.168.10.21 · Geräte-ID 1 · Kennung DQ-1');
       await expect(anschluesse.first()).toContainText('Liefert Daten');
-      // Zwei Boxen am Standort: jeder Weg steht unter der Box, die ihn liest — DQ-4 und DQ-5 unter Box Halle 2,
-      // sobald Halle 2 aufgeklappt ist (dieselbe `AufbauSection` wie Anlage › Aufbau).
+      // Zwei Boxen am Standort: jeder Weg steht bei der Box, die ihn liest — DQ-4 und DQ-5 bei Box Halle 2,
+      // sobald Halle 2 aufgeklappt ist (dieselbe `AufbauSection` wie Anlage › Aufbau). S2 (Baum statt
+      // Box-Container, §6.2): die Box steht als eigene, einfache Zeile NACH ihren Geräten/Anschlüssen,
+      // nicht mehr als Kopf davor.
       await anlagen.nth(1).getByRole('button', { name: /Werk Ahrenberg – Halle 2/ }).click();
       await expect(flaeche.locator('.vp-auf-t-zeile.is-anschluss')).toHaveCount(5);
       const reihe = await flaeche.locator('.vp-auf-t-zeile').evaluateAll((zeilen) =>
@@ -163,7 +165,7 @@ test.describe('AP-13 IP-2 · Ebenen-Seiten am Standort', () => {
             : z.classList.contains('is-anschluss') ? `${z.textContent?.match(/Kennung (DQ-\d)/)?.[1]}` : null)
           .filter(Boolean),
       );
-      expect(reihe).toEqual(['Box:Box Halle 1', 'DQ-1', 'DQ-2', 'DQ-3', 'Box:Box Halle 2', 'DQ-4', 'DQ-5']);
+      expect(reihe).toEqual(['DQ-1', 'DQ-2', 'DQ-3', 'Box:Box Halle 1', 'DQ-4', 'DQ-5', 'Box:Box Halle 2']);
       ohneQuerlauf(await messe(page), `aufbau-${breite}-halle2`);
       // Die andere Anlage öffnet sich hier, im Standort — nicht in der Anlage.
       await expect(anlagen.nth(1).getByRole('link', { name: /öffnen/i })).toHaveAttribute('href', /^#\/standort\/[^/]+\/aufbau\?anlage=/);

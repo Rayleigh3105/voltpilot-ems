@@ -26,11 +26,8 @@ async function oeffne(page: Page, breite: number) {
 }
 
 async function lesen(tabelle: Locator): Promise<string[]> {
-  return tabelle.locator('[role="row"][data-aufbau-gruppe], [role="row"][data-aufbau-geraet]').evaluateAll((zeilen) =>
-    zeilen.map((z) => {
-      if (z.hasAttribute('data-aufbau-gruppe')) return `[${(z as HTMLElement).getAttribute('aria-label')}]`;
-      return z.querySelector('.vp-auf-t-titel')?.textContent?.trim() ?? '';
-    }),
+  return tabelle.locator('[role="row"][data-aufbau-geraet]').evaluateAll((zeilen) =>
+    zeilen.map((z) => z.querySelector('.vp-auf-t-titel')?.textContent?.trim() ?? ''),
   );
 }
 
@@ -81,15 +78,12 @@ for (const breite of BREITEN) {
     test('zwei Unterverteilungen, je mit Maschinen dahinter, derselbe Rest je Ebene wie privat', async ({ page }) => {
       const fehler = konsole(page);
       const tabelle = await oeffne(page, breite);
+      // S2 (E2 A): kein Gruppenkopf mehr, der Netzanschluss (die Wurzel) steht zuerst (`wurzelZuerst`); „Dach-PV"
+      // bleibt rootless (R4) und steht darum danach, nicht als Kind des Netzanschlusses.
       expect(await lesen(tabelle)).toEqual([
-        // Nur EIN Erzeuger: keine Summe (dieselbe Regel wie überall - erst ab zwei Zeilen).
-        '[Erzeugung, 1 Gerät]',
-        'Dach-PV',
-        '[Netz, 1 Gerät]',
         'Netzanschluss',
-        // Die drei Unterverteilungen haben kein gesetztes haengtAn (Bestand) -
-        // die Vorgabe hängt sie an den Netzanschluss; kein dritter Gruppenkopf
-        // mehr (nur noch Erzeugung und Netz haben direkte Geräte).
+        // Die drei Unterverteilungen haben kein gesetztes haengtAn (Bestand) - die Vorgabe hängt sie an den
+        // Netzanschluss.
         'UV Büro',
         'UV Halle 1',
         'Abkantpresse',
@@ -97,6 +91,7 @@ for (const breite of BREITEN) {
         'Schraubenkompressor',
         'UV Halle 2',
         'Absauganlage',
+        'Dach-PV',
       ]);
       const geraete = await geraeteMitEbene(tabelle);
       const ebeneVon = (name: string) => geraete.find((g) => g.name === name)?.ebene ?? -1;

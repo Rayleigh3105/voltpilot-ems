@@ -5,7 +5,7 @@ import { useId, useState, type CSSProperties, type MouseEvent, type ReactNode } 
 import { Icon } from '../../designsystem/components/core/Icon';
 import { AufbauSymbol } from './AufbauSymbol';
 import { VpPicker } from './VpPicker';
-import { RowMenu, type RowMenuItem } from './RowMenu';
+import { RowMenu } from './RowMenu';
 import { InfoTip } from './InfoTip';
 import { hervorheben, suchBegriffe } from '../picker/suche';
 
@@ -35,7 +35,6 @@ import type { ComponentHealth, ComponentRole, PlantComponent } from '../komponen
 import type { AdoptableSource } from '../rollen';
 import { anlageRoute, hashForRoute } from '../nav';
 import { UEMS_GERAETE_SUCHEN, UEMS_LISTE_DURCHSUCHEN } from '../glossar';
-import { GRUPPE_SYMBOL } from '../aufbauGruppen';
 import { mitStaffel, useStaffel } from '../staffel';
 import { fmtNum } from '../format';
 
@@ -123,7 +122,6 @@ export interface AufbauTabelleProps {
   zahlen: AufbauZahlen;
   onFilter: (f: AufbauFilter) => void;
   onAnlageUmschalten: (a: AufbauAnlage) => void;
-  onBoxUmschalten: (b: AufbauBox) => void;
   /** Ein Gateway (GE-1) klappt seine Geräte zu und auf. */
   onGatewayUmschalten: (id: string) => void;
   onGeraetUmschalten: (id: string) => void;
@@ -151,26 +149,28 @@ export interface AufbauTabelleProps {
    */
   hinweisFor: (g: AufbauGeraet) => { badge: string; satz: string } | null;
   /**
-   * Ein Gerät mit eigener Seite (`karte.href`) springt beim Tippen DIREKT dorthin - kein Modal mehr dazwischen.
-   * Was der frühere Kurzblick an solchen Geräten zusätzlich bot (Zuordnung ändern, Komponente löschen, Regel mit
-   * dieser Komponente erstellen) steht jetzt im „…“-Zeilenmenü; leer = nichts davon trifft zu.
+   * Ein Gerät mit eigener Seite (`karte.href`) springt beim Tippen DIREKT dorthin, ein Gerät ohne Seite öffnet den
+   * Kurzblick. S2 (E2, Bericht §6.2/§10): keine Zeilenmenüs mehr - Zuordnung ändern, Komponente löschen, Woanders
+   * anhängen und Regel mit dieser Komponente erstellen bleiben bis S5/S6/S7 (Geräteseite, Entfernen-Dialog,
+   * Technik-Schalter) ohne eigenen Weg für Geräte MIT Seite; der Kurzblick selbst bietet sie für Geräte ohne Seite
+   * unverändert (`Kurzblick`/`KurzblickFuss`, unabhängig von dieser Tabelle).
    */
-  mehrFor: (g: AufbauGeraet) => RowMenuItem[];
-  /**
-   * Die technische Sicht (nur VoltPilot, hinter `showTechnicalLayer()`) springt ebenfalls direkt; ihren vollen
-   * technischen Rumpf (Strategien, Rollen, Entfernen mit `purgePoint`) öffnet der Zeilenmenü-Eintrag
-   * „Technisch …“ im unveränderten Kurzblick.
-   */
-  showTechnical: boolean;
   /** Nur für VoltPilot: der technische Einstieg neben „Gerät hinzufügen". */
   technik?: ReactNode;
   /**
    * S1/E7/D5: die Anlage hat noch nie eine Fassung angewandt - ihr Ersatzgerät ohne Seite
    * (`dev:…`) ist deshalb der Baum-Eintritt „Wechselrichter verbinden" (gestrichelt), nicht
    * irgendein Gerät mit leeren Teilen. Eine Anlage, die schon einmal angewandt hat, behält die
-   * normale Geräte-Zeile mit ihrem „…"-Menü (vp-wr-loeschen-2 bleibt bestehen).
+   * normale Geräte-Zeile (ohne Seite öffnet sie den Kurzblick mit seinem eigenen Entfernen,
+   * vp-wr-loeschen-2 bleibt bestehen).
    */
   istEinrichtung?: boolean;
+  /**
+   * S2 (vp-wr-loeschen-2, §13): öffnet die Rückfrage zum Entfernen des geschützten battery-hybrid DIREKT -
+   * nicht über den Kurzblick, wo derselbe Knopf im zugeklappten „Mehr zu Speicher" läge (genau das war der
+   * tote Punkt des Captains, den PR #2050/#2051 behoben hatte und den dieser Weg hier bestehen lässt).
+   */
+  onBatterieEntfernen: (g: AufbauGeraet) => void;
 }
 
 export function AufbauTabelle(p: AufbauTabelleProps) {
@@ -452,8 +452,6 @@ function Zeile({ z, begriffe, p }: { z: TabellenZeile; begriffe: string[]; p: Au
       return <AnschlussZeile z={z} begriffe={begriffe} p={p} />;
     case 'fund':
       return <FundZeile z={z} begriffe={begriffe} p={p} />;
-    case 'gruppe':
-      return <GruppeZeile z={z} />;
     case 'rest':
       return <RestZeile z={z} />;
     default:
@@ -569,7 +567,9 @@ function BoxZeile({
   return (
     <div className={`vp-auf-t-zeile is-box${ebeneKlasse(1)}`} role="row" style={ebene(1)}>
       <span role="cell" className="vp-auf-t-name">
-        <Auf offen={z.offen} label={`${b.name} ${z.offen ? 'zuklappen' : 'aufklappen'}`} onClick={() => p.onBoxUmschalten(b)} />
+        {/* S2 (E2 A, Bericht §6.2): die Box steht als eigene Zeile UNTER dem Baum, ihre Geräte stehen schon
+            dort - kein Aufklappen mehr, das nichts mehr einklappen könnte. */}
+        <span className="vp-auf-t-auf-platz" />
         <AufbauSymbol kategorie="navy" icon="wifi" />
         <span className="vp-auf-t-text">
           <span className="vp-auf-t-titel">
@@ -580,13 +580,22 @@ function BoxZeile({
             {b.fuehrend && <span className="vp-auf-tag is-fuehrend">führend</span>}
           </span>
           <small>
-            <span className="vp-auf-mono">
-              <Treffer text={b.ref} begriffe={begriffe} />
+            {/* Ref und Zählung in EINEM Flex-Item (Review PR #2064 Punkt 1, 2. Nachbesserung): `<small>`
+                selbst ist `display:flex;flex-wrap:wrap` (GE-1, für die Anbindung anderswo gewollt) - Flex
+                bricht an ITEM-Grenzen um, nicht an geschützten Leerzeichen DARIN. Lagen Ref und Zählung in
+                zwei Geschwister-Ausdrücken (zwei Items), blieb „edge-gore" zwar allein, aber „· 5 Geräte"
+                startete als EIGENES Item trotzdem die nächste Zeile. Dieser innere Span ist KEIN Flex-Item
+                mehr als solches aufgeteilt - normaler Textfluss darin respektiert die geschützten
+                Leerzeichen (vor dem Punkt, gewöhnlich danach) wie vorgesehen: der Punkt bleibt am Ref
+                hängen, wenn beide auf eine Zeile passen, sonst steht die Zählung ohne führenden Punkt
+                darunter. */}
+            <span className="vp-auf-box-zaehlung">
+              <span className="vp-auf-mono">
+                <Treffer text={b.ref} begriffe={begriffe} />
+              </span>
+              {`\u00a0· ${kastenSatz(b.geraete, b.wege)}${b.last ? `\u00a0· ${b.last}` : ''}`}
             </span>
-            {' · '}
-            {kastenSatz(b.geraete, b.wege)}
-            {b.last && ` · ${b.last}`}
-            {software && <span className="vp-auf-nur-mobil"> · holt neue Software</span>}
+            {software && <span className="vp-auf-nur-mobil">{'\u00a0· holt\u00a0neue\u00a0Software'}</span>}
           </small>
         </span>
       </span>
@@ -685,24 +694,12 @@ function GeraetZeile({
   const hinweis = nurLesend || istPlatzhalterVerbinden ? null : p.hinweisFor(g);
   const wert = g.werte[0] ?? null;
   // Ein Gerät mit eigener Seite springt dorthin - nie mehr über ein Modal. Nur ohne Seite (verwaist, neu
-  // gefunden, keine Geräteseite) bleibt der Kurzblick der einzige Ort.
+  // gefunden, keine Geräteseite) bleibt der Kurzblick der einzige Ort - er trägt dort Entfernen, Zuordnung
+  // ändern und Komponente löschen unverändert selbst (`Kurzblick`/`KurzblickFuss`, S2 Bericht §6.2 „keine
+  // Zeilenmenüs"). Das Ersatzgerät ohne Seite (`dev:…`, die frisch eingerichtete Anlage, deren Box noch
+  // nichts meldet) trägt sein Entfernen genauso über den Kurzblick - das war der tote Punkt des Captains
+  // (PR #2050/#2051, vp-wr-loeschen-2, bleibt bestehen, §13).
   const href = g.karte.href;
-  // Die technische Sicht springt ebenso; ihren Rumpf (Strategien, Rollen, technisch bearbeiten, Entfernen) trägt
-  // weiter der Kurzblick - er öffnet über „Technisch …“ im Zeilenmenü.
-  // Das Zeilenmenü hängt NICHT an der eigenen Seite: auch das Ersatzgerät ohne Seite (`dev:…`, die frisch
-  // eingerichtete Anlage, deren Box noch nichts meldet) trägt seine Handlungen - vor allem „<Zeile>
-  // entfernen …“ - direkt an der Zeile. Genau diese Zeile war der tote Punkt des Captains (PR #2050 legte
-  // den Eintrag in `mehrFor`, das Menü wurde hier aber nur mit `href` gebaut); der Kurzblick bleibt ihr
-  // Tipp-Ziel.
-  const mehr: RowMenuItem[] =
-    !nurLesend
-      ? [
-          ...p.mehrFor(g),
-          ...(p.showTechnical && href
-            ? [{ label: 'Technisch …', icon: 'cpu' as const, onClick: () => p.onKurzblick(g.id) }]
-            : []),
-        ]
-      : [];
   // Die ganze Zeile ist ein Ziel für die Maus; Tastatur und Vorlesesoftware
   // nehmen den Namen-Knopf/-Link - eine Zeile, die selbst ein Ziel wäre, dürfte
   // keinen Aufklapp-Knopf enthalten.
@@ -767,7 +764,22 @@ function GeraetZeile({
               <span className="vp-auf-t-kuerze">Tippen, um zu suchen</span>
             ) : (
               <span className="vp-auf-t-kuerze">
-                <Treffer text={g.unterzeile} begriffe={begriffe} />
+                {/* Review PR #2064 Punkt 2 (4. Runde): die Modellbezeichnung (vor dem ersten „·") bricht nie
+                    innerhalb - sonst zerriss „Growatt MAX 125KTL3-X" am Telefon an ihrem eigenen
+                    Bindestrich („125KTL3-" / „X · 125 kW"), obwohl die Spec sie als EIN Bezeichner meint.
+                    Der Rest (Weg/Nennleistung) wrappt unverändert am Zeilenumbruch. */}
+                {(() => {
+                  const trenner = g.unterzeile.indexOf(' · ');
+                  if (trenner < 0) return <Treffer text={g.unterzeile} begriffe={begriffe} />;
+                  return (
+                    <>
+                      <span className="vp-auf-t-modell">
+                        <Treffer text={g.unterzeile.slice(0, trenner)} begriffe={begriffe} />
+                      </span>
+                      <Treffer text={g.unterzeile.slice(trenner)} begriffe={begriffe} />
+                    </>
+                  );
+                })()}
               </span>
             )}
             {/* GE-1: der Weg steht am Gerät — ein eigenes Stück der Zeile, das als Ganzes umbricht, nie abgeschnitten
@@ -824,8 +836,20 @@ function GeraetZeile({
         )}
       </span>
       <span role="cell" className="vp-auf-t-pfeil">
-        {mehr.length > 0 && (
-          <RowMenu label={`Weitere Aktionen für ${g.titel}`} buttonClassName="vp-auf-t-mehr" items={mehr} />
+        {/* Die gestrichelte Zeile tippt auf Suchen, nicht auf den Kurzblick - trägt sie trotzdem schon eine
+            echte (später verwaiste) battery-hybrid-Komponente, bleibt ihr EIN eigener Knopf zum Entfernen,
+            kein Zeilenmenü (vp-wr-loeschen-2, PR #2050/#2051 - das Konzept ersetzt den Fix nicht, §13). Er
+            öffnet die Rückfrage DIREKT, nicht den Kurzblick: dort liegt derselbe Knopf im zugeklappten „Mehr
+            zu Speicher" - genau das war der tote Punkt des Captains, den der Fix behebt. */}
+        {istPlatzhalterVerbinden && g.karte.komponenten.some((c) => !c.orphaned && c.entityType === 'battery-hybrid') && (
+          <button
+            type="button"
+            className="vp-auf-t-mehr"
+            aria-label={`${g.titel} entfernen …`}
+            onClick={() => p.onBatterieEntfernen(g)}
+          >
+            <Icon name="trash" size={15} />
+          </button>
         )}
         {(href || !nurLesend) && <Icon name="chevron-right" size={16} />}
       </span>
@@ -908,39 +932,6 @@ function RestZeile({ z }: { z: Extract<TabellenZeile, { typ: 'rest' }> }) {
  * Ein Gateway (GE-1, GD-3 A): ein Kasten, hinter dem mehrere Geräte antworten — eine Zeile mit Weg und
  * Box-Rückmeldung, die Geräte eine Ebene tiefer. Der Name und der Pfeil führen auf seine Seite (GE-5).
  */
-/**
- * Der Kopf einer Gerätegruppe (Konzept `vp-anlage-geraete-gruppiert`): Symbol · Name · Anzahl, rechts die Summe
- * der Zeilen - oder, statt einer Teilsumme, wie viele Geräte keinen aktuellen Wert haben. Am Telefon bringt er Art
- * und Summe zurück, die dort sonst fehlen.
- */
-function GruppeZeile({ z }: { z: Extract<TabellenZeile, { typ: 'gruppe' }> }) {
-  const k = z.kopf;
-  const symbol = GRUPPE_SYMBOL[k.gruppe];
-  return (
-    <div
-      className={`vp-auf-t-zeile is-gruppe${ebeneKlasse(z.ebene)}`}
-      role="row"
-      style={ebene(z.ebene)}
-      aria-label={k.label}
-      data-aufbau-gruppe={k.gruppe}
-    >
-      <span role="cell" className="vp-auf-t-name">
-        <span className={`vp-auf-t-gkopf is-${symbol.kategorie}`}>
-          <Icon name={symbol.icon} size={14} aria-hidden="true" />
-          <span className="w">{k.wort}</span>
-          <span className="vp-auf-t-ganzahl">
-            {k.anzahl}
-            <span className="vp-sr-only"> {k.anzahl === 1 ? 'Gerät' : 'Geräte'}</span>
-          </span>
-        </span>
-      </span>
-      <span role="cell" className="vp-auf-t-wert">
-        {k.summe ?? (k.hinweis ? <span className="is-leer">{k.hinweis}</span> : null)}
-      </span>
-    </div>
-  );
-}
-
 function GatewayZeile({
   z,
   begriffe,

@@ -459,10 +459,10 @@ test('customer configures OCPP and follows requested accepted and measured state
 });
 
 /**
- * vp-ladesaeule-entfernen, Weg 2: die Seite der Ladesäule selbst - „Nie für eine Ladesäule" galt bisher auch für
- * ihr eigenes „⋯"-Menü. Der neue Gefahr-Eintrag nutzt DIESELBE Rückfrage-Komponente wie der Anbinde-Assistent und
- * das Zeilenmenü im Aufbau, ruft `DELETE …/charging-config/charge-points/{id}` und führt danach zur Anlage zurück -
- * diese Seite hätte sonst nichts mehr zu zeigen.
+ * vp-ladesaeule-entfernen: die Seite der Ladesäule selbst - „Nie für eine Ladesäule" galt bisher auch für ihr
+ * eigenes „⋯"-Menü. Der Gefahr-Eintrag nutzt DIESELBE Rückfrage-Komponente wie der Anbinde-Assistent, ruft
+ * `DELETE …/charging-config/charge-points/{id}` und führt danach zur Anlage zurück - diese Seite hätte sonst
+ * nichts mehr zu zeigen. Seit S2 (keine Zeilenmenüs mehr im Aufbau) ist diese Seite der EINE Weg dorthin.
  *
  * Bilder vorher/nachher nur auf Wunsch (`LADESAEULE_BILDER=<Ordner>`), nie ins Repository.
  */

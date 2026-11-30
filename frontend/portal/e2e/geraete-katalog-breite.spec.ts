@@ -44,8 +44,9 @@ test.describe('Katalog „Gerät hinzufügen" · Desktop (1440 px)', () => {
     // Der heutige Dialog ist 640 px breit; die Abnahme verlangt deutlich mehr Breitennutzung.
     expect(breite).toBeGreaterThan(750);
 
+    // S2 (Bericht §6.3): der Einstieg zeigt „Wechselrichter und Speicher" als Kachel statt der Art-Leiste.
     // Wechselrichter → Deye (37 Modelle): mehrere Modelle stehen NEBENEINANDER, nicht nur untereinander.
-    await dialog.getByRole('button', { name: /^Wechselrichter/ }).click();
+    await dialog.getByRole('button', { name: 'Wechselrichter und Speicher' }).click();
     await dialog.getByRole('button', { name: /^Deye/ }).click();
     const eintraege = dialog.locator('.vp-kat-eintrag.is-modell');
     await expect(eintraege.first()).toBeVisible();
@@ -74,10 +75,10 @@ test.describe('Katalog „Gerät hinzufügen" · Desktop (1440 px)', () => {
     await expect(dialog.getByText(/Deye-1\b/)).not.toBeVisible();
     await suche.fill('');
 
-    // Chips mit Anzahl bleiben erhalten.
+    // S2: die Chip-Leiste mit Anzahl steht erst innerhalb einer Kachel, nicht mehr am Einstieg.
+    await dialog.getByRole('button', { name: 'Wechselrichter und Speicher' }).click();
     const zaehler = dialog.getByRole('button', { name: /^Wechselrichter/ });
     await expect(zaehler).toContainText(/\d+/);
-    await zaehler.click();
     await expect(zaehler).toHaveAttribute('aria-pressed', 'true');
 
     // Ein Eintrag führt in den bestehenden Folgeschritt (hier: `onWahl`/`onSuche` der Bühne).
@@ -102,7 +103,7 @@ test.describe('Katalog „Gerät hinzufügen" · Telefon (375 px)', () => {
     const breite = (await dialog.boundingBox())?.width ?? 0;
     expect(breite).toBeGreaterThan(360);
 
-    await dialog.getByRole('button', { name: /^Wechselrichter/ }).click();
+    await dialog.getByRole('button', { name: 'Wechselrichter und Speicher' }).click();
     await dialog.getByRole('button', { name: /^Deye/ }).click();
     const eintraege = dialog.locator('.vp-kat-eintrag.is-modell');
     await expect(eintraege.first()).toBeVisible();

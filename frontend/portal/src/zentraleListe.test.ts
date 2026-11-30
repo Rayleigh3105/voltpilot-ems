@@ -412,6 +412,27 @@ describe('zentraleListe · ein Gerät kann nicht aktueller sein als seine Box (D
     const deye = karte(k, 'inverter')!;
     expect(deye.ton).toBe('ok');
   });
+
+  /**
+   * Review-Nachbesserung (S2, erster Fund): eine stille Box ist EINE Störung - die Geräte
+   * dahinter sind ihre Folge, keine zweite, im Satz zu nennende Tatsache.
+   */
+  it('nennt im Satz NUR die Box, nicht auch die Geräte, die deshalb schweigen', () => {
+    // Ohne den unübernommenen Fund („shelly-1") - der bleibt eine eigene, unabhängige Tatsache.
+    const localOhneFund = LOCAL.filter((l) => l.id !== 'shelly-1');
+    const s = zentraleSatz(
+      zentraleListe(
+        input({
+          devices: [boxStill],
+          model: plantModel(ENTITIES, TOPOLOGY, localOhneFund, SOURCES),
+          localSetup: localOhneFund,
+        }),
+      ),
+    );
+    expect(s.ton).toBe('warn');
+    expect(s.text).toBe('Ihre Box meldet sich gerade nicht.');
+    expect(s.text).not.toContain('Wechselrichter');
+  });
 });
 
 describe('zentraleSatz · EIN Satz über die Gesundheit', () => {
@@ -502,6 +523,8 @@ describe('zentraleSatz · EIN Satz über die Gesundheit', () => {
     const s = zentraleSatz(k);
     expect(s.ton).toBe('warn');
     expect(s.text).toContain('„Dach Süd"');
+    // S2, Review-Nachbesserung: klein mitten im Satz ("meldet"), nicht groß wie am Zeilenanfang.
+    expect(s.text).toContain('„Dach Süd" meldet sich gerade nicht');
   });
 
   it('sagt bei einer leeren Anlage, was als Nächstes passiert', () => {

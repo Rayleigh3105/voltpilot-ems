@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { NBSP } from './format';
 import type { AnlagensteuerungWerte, Device, SiteEntity, SiteTopology, UemsDatenquelle } from './api';
 import { aufbauBaum, type AufbauGeraet } from './aufbauBaum';
 import { aufbauZahlen, filterOptionen, kastenSatz, LEERER_FILTER, tabellenZeilen } from './aufbauTabelle';
@@ -101,7 +102,7 @@ describe('Aufbau — Wechselrichter hinter der Steuerung (GE-3)', () => {
       // WR 3: ohne Gültigkeitsbit kein Ist und kein Zustand — „—“, nie 0; die Nennleistung kommt aus dem Bild.
       'Wechselrichter 3 | 125 kW | PV-Wechselrichter · über die Steuerung | Werte ungültig | —',
     ]);
-    expect(kastenSatz(box.geraete, box.wege)).toBe('4 Geräte');
+    expect(kastenSatz(box.geraete, box.wege)).toBe(`4${NBSP}Geräte`);
     expect(baum.anlagen[0].geraeteZahl).toBe(4);
     expect(aufbauZahlen(baum, LEERER_FILTER)).toMatchObject({ geraete: 4, achtung: 1 });
     const einheit = box.geraete[2];
@@ -117,11 +118,11 @@ describe('Aufbau — Wechselrichter hinter der Steuerung (GE-3)', () => {
     const z = tabellenZeilen(baum, LEERER_FILTER, ALLES_OFFEN);
     expect(z.map((x) => [x.typ, x.ebene, 'geraet' in x ? x.geraet.titel : x.key])).toEqual([
       ['anlage', 0, SITE],
+      ['geraet', 1, 'Anlagensteuerung'],
+      ['geraet', 2, 'WR Dach Nord'],
+      ['geraet', 2, 'Wechselrichter 2'],
+      ['geraet', 2, 'Wechselrichter 3'],
       ['box', 1, 'box-gore'],
-      ['geraet', 2, 'Anlagensteuerung'],
-      ['geraet', 3, 'WR Dach Nord'],
-      ['geraet', 3, 'Wechselrichter 2'],
-      ['geraet', 3, 'Wechselrichter 3'],
     ]);
     // Zugeklappt bleibt ohne Messwert-Unterzeilen trotzdem jede Einheit stehen.
     const zu = tabellenZeilen(baum, LEERER_FILTER, { offen: () => true, geraete: new Set() });
@@ -154,7 +155,7 @@ describe('Aufbau — Wechselrichter hinter der Steuerung (GE-3)', () => {
     ]);
     const ungeladen = baumMit(null);
     expect(ungeladen.anlagen[0].boxen[0].geraete.slice(1).map((g) => g.zustandWort)).toEqual(['unbekannt', 'unbekannt', 'unbekannt']);
-    expect(kastenSatz(ungeladen.anlagen[0].boxen[0].geraete, [])).toBe('4 Geräte');
+    expect(kastenSatz(ungeladen.anlagen[0].boxen[0].geraete, [])).toBe(`4${NBSP}Geräte`);
   });
 
   it('eine Einheit, die nachts „aus“ ist, braucht keine Aufmerksamkeit; „Störung“ schon', () => {
@@ -178,7 +179,7 @@ describe('Aufbau — Wechselrichter hinter der Steuerung (GE-3)', () => {
   it('ohne die Antwort der Anlagensteuerungen bleibt der Aufbau wie in GE-1: eine Zeile, „1 Gerät“', () => {
     const box = baumMit(null, false).anlagen[0].boxen[0];
     expect(box.geraete.map((g) => g.id)).toEqual([`as-${ENTITY_GORE}`]);
-    expect(kastenSatz(box.geraete, box.wege)).toBe('1 Gerät');
+    expect(kastenSatz(box.geraete, box.wege)).toBe(`1${NBSP}Gerät`);
   });
 });
 
@@ -204,6 +205,6 @@ describe('Box-Seite — dieselben Geräte wie der Aufbau (GE-3 mit GE-4)', () =>
       ['Wechselrichter 3', `#/anlage/${SITE}/geraet/edge-5mz8bdd/as-${ENTITY_GORE}~te-3`, 'gelesen über Anlagensteuerung'],
     ]);
     expect([block.anzahl, block.liefern]).toEqual([4, 3]);
-    expect(block.kurz).toMatch(/^4 Geräte/);
+    expect(block.kurz).toMatch(/^4\u00a0Geräte/);
   });
 });

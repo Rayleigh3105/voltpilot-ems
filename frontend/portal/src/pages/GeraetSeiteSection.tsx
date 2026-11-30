@@ -51,7 +51,10 @@ import {
   type Gesicht,
 } from '../geraetGesicht';
 import { zaehlerWerte } from '../zaehlerWerte';
-import { ANLAGENSTEUERUNG_TYPE, ioBindungenAus, plantModel, type PlantComponent } from '../komponenten';
+import { ANLAGENSTEUERUNG_TYPE, componentActions, ioBindungenAus, plantModel, type PlantComponent } from '../komponenten';
+import { bietetRegelBruecke, REGEL_BRUECKE_LABEL, regelBrueckeHash } from '../selbstbauBruecke';
+import { UmhaengenDialog } from '../components/UmhaengenDialog';
+import { KomponenteLoeschenDialog, ZuordnungAendernDialog } from '../components/ZuordnungAendern';
 import { fmtNum } from '../format';
 import { deviceLimitLine, exportGuardView, WAECHTER_LABEL } from '../curtailment';
 import type { IconName } from '../../designsystem/components/core/Icon';
@@ -309,6 +312,15 @@ function GeraetSeiteKern({
   const [eingriff, setEingriff] = useState<{ consumer: Consumer; aktion: SofortAktion } | null>(null);
   const [aktionBusy, setAktionBusy] = useState(false);
   const [entfernenOffen, setEntfernenOffen] = useState(false);
+  /**
+   * Review-Nachbesserung zu PR #2064 (S2, Punkt 2): die Komponenten-Aktionen des früheren Zeilenmenüs
+   * (`AufbauSection.tsx` `mehrFor`, bis zur Scheibe S2 im Aufbau) - für ein Gerät MIT eigener Seite jetzt
+   * hier im „⋯"-Menü, dieselben Rechte wie vorher. Vor allem bei mehreren Hauptkomponenten (`gefahrenzone()`
+   * gibt dann `null`) ist dies der einzige Weg zu „Zuordnung ändern" / „Komponente löschen".
+   */
+  const [umhaengen, setUmhaengen] = useState<PlantComponent | null>(null);
+  const [repin, setRepin] = useState<PlantComponent | null>(null);
+  const [remove, setRemove] = useState<PlantComponent | null>(null);
   const [heuteAusfall, setHeuteAusfall] = useState(false);
   const [targets, setTargets] = useState<RegisterWriteTarget[] | null>(null);
   const [writes, setWrites] = useState<RegisterWriteEvent[] | null>(null);
@@ -1317,10 +1329,6 @@ function GeraetSeiteKern({
           setEditError(null);
           setEditOpen(true);
         };
-        const menue: MenueEintrag[] = [];
-        if (bearbeitbar) {
-          menue.push({ key: 'bearbeiten', label: 'Bearbeiten', icon: 'pencil', onClick: bearbeiten, recht: 'geraet.einrichten' });
-        }
         // vp-anlage-konzept-n1 E6 (Leitsatz 4): "Entfernen" ist ein Textlink ganz unten auf der
         // Geräteseite, kein Menüeintrag mehr - der Aufbau-Zeilenmenü-Weg (PR #2057) bleibt daneben
         // bestehen, führt aber auf DIESELBE Rückfrage (GeraetGefahrenzone), nie eine zweite.
@@ -1337,6 +1345,63 @@ function GeraetSeiteKern({
             </button>
           </Recht>
         );
+        /**
+         * Review-Nachbesserung zu PR #2064 Punkt 2: je eigener Komponente dieselben Einträge wie im
+         * früheren Zeilenmenü (`AufbauSection.tsx` `mehrFor`) - vor allem bei mehreren Hauptkomponenten
+         * der einzige Weg zu „Zuordnung ändern"/„Komponente löschen" (`gefahrenzone()` gibt dann `null`).
+         * Die Komponente, die `gefahr` schon über den Entfernen-Textlink (S6, oben) abdeckt, bekommt hier
+         * kein zweites, enger benanntes „Komponente löschen" - ein Weg zum Entfernen genügt.
+         *
+         * Review-Nachbesserung 3 (PR #2064 Punkt 4): nach AKTION gruppiert, nicht nach Komponente - sonst
+         * las man bei mehreren Hauptkomponenten „Regel · Haus, Regel · Pumpe 1, Zuordnung · Pumpe 1, Regel ·
+         * Pumpe 2, …" quer durcheinander. Reihenfolge: erst Regel, dann Zuordnung (inkl. „Woanders
+         * anhängen") und „Bearbeiten" - „Technik & Diagnose" ergänzt `GeraetRahmen` selbst schon zwischen
+         * den nicht-roten und den roten Einträgen (`menue.filter((m) => !m.danger)` vor dem Sprung-Eintrag,
+         * `m.danger` danach), zuletzt also die roten Löschen-Einträge.
+         */
+        const mehrfach = eigeneKomponenten.length > 1;
+        const regelEintraege: MenueEintrag[] = [];
+        const zuordnungEintraege: MenueEintrag[] = [];
+        const loeschenEintraege: MenueEintrag[] = [];
+        for (const c of eigeneKomponenten) {
+          const suffix = mehrfach ? ` · ${c.label}` : '';
+          if (bietetRegelBruecke({ entityId: c.entityId, label: c.label, channels: c.channels.map((m) => ({ channel: m.raw })) })) {
+            regelEintraege.push({
+              key: `regel-${c.id}`,
+              label: `${REGEL_BRUECKE_LABEL}${suffix}`,
+              icon: 'zap',
+              recht: 'betriebsweise.aendern',
+              onClick: () => {
+                window.location.hash = regelBrueckeHash(site.id, c.entityId);
+              },
+            });
+          }
+          if (c.orphaned) continue;
+          if (c.entityType === 'sub-meter') {
+            zuordnungEintraege.push({
+              key: `umhaengen-${c.id}`, label: `Woanders anhängen …${suffix}`, icon: 'link',
+              recht: 'geraet.einrichten', onClick: () => setUmhaengen(c),
+            });
+          }
+          const actions = componentActions(c, data?.entities.find((e) => e.id === c.entityId));
+          if (actions.canRepin) {
+            zuordnungEintraege.push({
+              key: `zuordnung-${c.id}`, label: `Zuordnung ändern${suffix}`, icon: 'link',
+              recht: 'geraet.einrichten', onClick: () => setRepin(c),
+            });
+          }
+          if (actions.canDelete && gefahr?.kind !== 'entfernen') {
+            loeschenEintraege.push({
+              key: `loeschen-${c.id}`, label: `Komponente löschen${suffix}`, icon: 'trash', danger: true,
+              recht: 'komponente.loeschen', onClick: () => setRemove(c),
+            });
+          }
+        }
+        const menue: MenueEintrag[] = [...regelEintraege, ...zuordnungEintraege];
+        if (bearbeitbar) {
+          menue.push({ key: 'bearbeiten', label: 'Bearbeiten', icon: 'pencil', onClick: bearbeiten, recht: 'geraet.einrichten' });
+        }
+        menue.push(...loeschenEintraege);
 
         const massgeblich = held.werte.massgeblich;
         const grafik: BuehneGrafik | null = gesichtView.ioModul
@@ -1848,6 +1913,48 @@ function GeraetSeiteKern({
             setEditNotice(gefahr.kind === 'batterie'
               ? 'Das Gerät wurde entfernt.'
               : 'Die Komponente wurde entfernt.');
+            setData(null);
+            setReloadKey((key) => key + 1);
+          }}
+        />
+      )}
+      {umhaengen && (
+        <UmhaengenDialog
+          siteId={site.id}
+          component={umhaengen}
+          komponenten={model?.components ?? []}
+          onClose={() => setUmhaengen(null)}
+          onSaved={() => {
+            setUmhaengen(null);
+            setData(null);
+            setReloadKey((key) => key + 1);
+          }}
+        />
+      )}
+      {repin && data && (
+        <ZuordnungAendernDialog
+          siteId={site.id}
+          component={repin}
+          entities={data.entities}
+          localSetup={data.localSetup}
+          sources={sources}
+          onClose={() => setRepin(null)}
+          onSaved={() => {
+            setRepin(null);
+            setData(null);
+            setReloadKey((key) => key + 1);
+          }}
+        />
+      )}
+      {remove && data && (
+        <KomponenteLoeschenDialog
+          siteId={site.id}
+          component={remove}
+          entities={data.entities}
+          localSetup={data.localSetup}
+          onClose={() => setRemove(null)}
+          onDeleted={() => {
+            setRemove(null);
             setData(null);
             setReloadKey((key) => key + 1);
           }}

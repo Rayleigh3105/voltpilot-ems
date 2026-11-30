@@ -310,13 +310,6 @@ async function kurzblick(el: HTMLElement | Promise<HTMLElement>) {
   return screen.findByRole('dialog');
 }
 
-/** Technische Sicht: der Zeilenmenü-Eintrag „Technisch …“ öffnet den Kurzblick eines Geräts mit eigener Seite. */
-async function technischerKurzblick(el: HTMLElement | Promise<HTMLElement>) {
-  fireEvent.click(within(await el).getByRole('button', { name: /Weitere Aktionen/ }));
-  fireEvent.click(await screen.findByRole('menuitem', { name: /Technisch/ }));
-  return screen.findByRole('dialog');
-}
-
 /** Die Zeile einer Komponente im Kurzblick. */
 function komponente(dialog: HTMLElement, label: string): HTMLElement {
   return within(dialog).getByText(label).closest('li') as HTMLElement;
@@ -529,12 +522,8 @@ describe('AufbauSection · der Baum', () => {
   it('spricht in der Kundensicht keine technischen Wörter', async () => {
     stub();
     const { container } = rendere();
-    const deye = await zeile('inv');
+    await zeile('inv');
     expect(FORBIDDEN.test(container.textContent ?? '')).toBe(false);
-    // Das „…"-Zeilenmenü (Regel erstellen, Zuordnung ändern) trägt jetzt eigenen Text - auch er bleibt kundentauglich.
-    fireEvent.click(within(deye).getByRole('button', { name: /Weitere Aktionen/ }));
-    const menu = await screen.findByRole('menu');
-    expect(FORBIDDEN.test(menu.textContent ?? '')).toBe(false);
   });
 });
 
@@ -682,36 +671,11 @@ describe('AufbauSection · ein Gerät mit eigener Seite springt direkt dorthin (
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
-  it('trägt an mehreren Komponenten je eine eigene Zeile im „…“-Menü - Regel erstellen, Zuordnung ändern', async () => {
-    stub();
-    rendere();
-    const deye = await zeile('inv');
-    fireEvent.click(within(deye).getByRole('button', { name: /Weitere Aktionen/ }));
-    const eintraege = (await screen.findAllByRole('menuitem')).map((m) => m.textContent);
-    // Speicher und Netzanschluss sind von VoltPilot zusammengesetzt - keine Aufräum-Hebel, aber beide messen,
-    // also bietet jede ihre eigene Regel-Brücke; nur der Netzanschluss ist re-pinnbar.
-    expect(eintraege.some((t) => t?.includes('Regel mit dieser Komponente erstellen · Speicher'))).toBe(true);
-    expect(eintraege.some((t) => t?.includes('Regel mit dieser Komponente erstellen · Netzanschluss'))).toBe(true);
-    expect(eintraege.some((t) => t?.includes('Zuordnung ändern · Netzanschluss'))).toBe(true);
-    // Von VoltPilot zusammengesetzte Komponenten (Speicher) bekommen keine Aufräum-Hebel und keine Freigabe -
-    // die Freigabe eines Plattform-Speichers erteilt VoltPilot, nicht der Kunde.
-    expect(eintraege.some((t) => t?.includes('Zuordnung ändern · Speicher'))).toBe(false);
-    expect(eintraege.some((t) => t?.includes('Komponente löschen · Speicher'))).toBe(false);
-    expect(eintraege.some((t) => t?.includes('Steuern freigeben'))).toBe(false);
-    // Der geschützte Speicher (battery-hybrid) hat trotzdem einen Weg - keinen toten Eintrag. Captain-Befund
-    // (PR #2050, nachgeschärft vp-wr-loeschen-2): wer "den Wechselrichter löschen" will, sucht "Batterie
-    // abmelden" nicht - der Eintrag heißt nach der Zeile und steht zuunterst im Menü.
-    expect(eintraege.at(-1)).toContain('Deye SUN-30K entfernen …');
-  });
-
-  it('führt „Regel mit dieser Komponente erstellen" aus dem Zeilenmenü in den Baukasten', async () => {
-    stub();
-    rendere();
-    const fronius = await zeile('src-1');
-    fireEvent.click(within(fronius).getByRole('button', { name: /Weitere Aktionen/ }));
-    fireEvent.click(await screen.findByRole('menuitem', { name: /Regel mit dieser Komponente erstellen/ }));
-    expect(window.location.hash).toContain('/steuerung?komponente=fr1');
-  });
+  // S2 (E2 A, Bericht §6.2/§10 „keine Zeilenmenüs"): Zuordnung ändern, Komponente löschen und Regel mit
+  // dieser Komponente erstellen hatten für ein Gerät MIT eigener Seite keinen anderen Weg als das jetzt
+  // entfallene „…"-Zeilenmenü - sie bleiben bis S5/S7 (Geräteseite „Details", Technik-Schalter) ohne
+  // eigenen Weg, genau wie der Bericht die Scheiben ordnet (§6.9: „Regeln mit diesem Gerät" zieht erst
+  // dorthin). Der eine Weg, der nicht entfallen darf (vp-wr-loeschen-2, §13), ist oben geprüft.
 });
 
 describe('AufbauSection · der Kurzblick (E2) - für Geräte ohne eigene Seite', () => {
@@ -815,10 +779,11 @@ describe('AufbauSection · der Kurzblick (E2) - für Geräte ohne eigene Seite',
    * nicht gebaut (`mehr` hing an `href`, ein `dev:…`-Gerät hat keine Seite). Das Entfernen steht
    * jetzt DIREKT an der Zeile, heißt nach ihr („Wechselrichter entfernen …", Titel, Knopf und das
    * Wort zum Tippen sagen dasselbe), und die Rückfrage nennt Teile, Bleibendes und die Box-Folge.
-   * S1: die Zeile selbst heißt seitdem „Wechselrichter verbinden" (gestrichelt, Tipp = Suche) - das
-   * „…"-Menü bleibt unverändert am GERÄT (`g.titel` = „Wechselrichter"), nicht an der Anzeige.
+   * S1: die Zeile selbst heißt seitdem „Wechselrichter verbinden" (gestrichelt, Tipp = Suche). S2
+   * (keine Zeilenmenüs mehr): der Knopf öffnet die Rückfrage DIREKT, nicht den Kurzblick - dort läge
+   * derselbe Knopf wieder im zugeklappten „Mehr zu Speicher", genau der behobene tote Punkt.
    */
-  it('trägt "Wechselrichter entfernen …" direkt im „…"-Menü der Ersatzgerät-Zeile ohne Seite', async () => {
+  it('trägt einen eigenen Entfernen-Knopf an der gestrichelten Zeile, kein Zeilenmenü (vp-wr-loeschen-2)', async () => {
     stub();
     vi.mocked(api.siteEntities).mockResolvedValue({
       ...entities,
@@ -827,11 +792,10 @@ describe('AufbauSection · der Kurzblick (E2) - für Geräte ohne eigene Seite',
     const abgemeldet = vi.spyOn(api, 'unregisterBattery').mockResolvedValue([] as never);
     rendere();
 
+    // S2 (keine Zeilenmenüs mehr): die Zeile bleibt gestrichelt - sie trägt aber die echte, später
+    // verwaiste battery-hybrid-Komponente, darum behält sie EINEN eigenen Knopf zum Entfernen (§13).
     const wr = await zeileMit('Wechselrichter verbinden');
-    fireEvent.click(within(wr).getByRole('button', { name: 'Weitere Aktionen für Wechselrichter' }));
-    const eintraege = await screen.findAllByRole('menuitem');
-    expect(eintraege.at(-1)?.textContent).toContain('Wechselrichter entfernen …');
-    fireEvent.click(eintraege.at(-1)!);
+    fireEvent.click(within(wr).getByRole('button', { name: 'Wechselrichter entfernen …' }));
 
     // vp-anlage-konzept-n1 E6: ohne Anführungszeichen, ohne Namen tippen (Bildschirm e15).
     const bestaetigen = await screen.findByRole('dialog', { name: 'Wechselrichter entfernen?' });
@@ -911,134 +875,11 @@ describe('AufbauSection · nicht mehr verbunden', () => {
     expect(screen.getByRole('radio', { name: /Fronius WR2/ })).toBeInTheDocument();
   });
 
-  it('tauscht zwei gekreuzte Zuordnungen in EINEM Schritt', async () => {
-    stubPilsting();
-    const repin = vi.spyOn(entitiesApi, 'repin').mockResolvedValue({
-      id: 'wr2',
-      entityType: 'producer',
-      role: 'pv-generation',
-      label: 'Fronius WR2',
-      deviceId: null,
-    });
-    rendere();
-
-    // Dieses Gerät hat eine eigene Seite - „Zuordnung ändern" kommt jetzt aus dem „…"-Zeilenmenü, nicht mehr dem Kurzblick.
-    const zeileWr2 = await zeileMit('Fronius WR2');
-    fireEvent.click(within(zeileWr2).getByRole('button', { name: /Weitere Aktionen/ }));
-    fireEvent.click(await screen.findByRole('menuitem', { name: /Zuordnung ändern/ }));
-
-    expect(await screen.findByText('aktuell zugeordnet')).toBeInTheDocument();
-    expect(screen.getByText(/gehört derzeit zu „Geist“/)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('radio', { name: /Fronius Anlage WR2/ }));
-    expect(screen.getByRole('status').textContent).toMatch(/in einem Schritt getauscht/);
-    fireEvent.click(screen.getByRole('button', { name: 'Übernehmen' }));
-
-    await waitFor(() => expect(repin).toHaveBeenCalledWith('s-1', 'wr2', 'src-b', { swap: true }));
-    expect(repin).toHaveBeenCalledTimes(1);
-  });
-
-  /** Zählerbaum-Konzept: zwei Unterzähler zusätzlich zum Netzanschluss - für „Woanders anhängen …". */
-  function stubZaehlerbaum() {
-    stub();
-    vi.mocked(api.siteEntities).mockResolvedValue({
-      ...entities,
-      localSetup: [
-        ...entities.localSetup,
-        { id: 'src-uv-halle', kind: 'source', role: 'consumer', brand: 'shelly', model: 'shelly-pro-3em', label: 'UV Halle', reportedAt: '', adoptedEntityId: 'uv-halle' },
-        { id: 'src-uv-keller', kind: 'source', role: 'consumer', brand: 'shelly', model: 'shelly-pro-3em', label: 'UV Keller', reportedAt: '', adoptedEntityId: 'uv-keller' },
-      ],
-      entities: [
-        ...entities.entities,
-        {
-          id: 'uv-halle',
-          entityType: 'sub-meter',
-          typeLabel: 'Unterzähler',
-          role: 'consumer',
-          label: 'UV Halle',
-          control: false,
-          deviceId: 'gw',
-          capabilities: { measure: [{ channel: 'power_kw', unit: 'kW' }] },
-          guards: null,
-          syncStatus: 'in_sync',
-          observed: { health: 'ok', lastTelemetryAt: null, channels: [], appliedType: null, reportedAt: '' },
-          edgeSourceId: 'src-uv-halle',
-          haengtAn: null,
-        },
-        {
-          id: 'uv-keller',
-          entityType: 'sub-meter',
-          typeLabel: 'Unterzähler',
-          role: 'consumer',
-          label: 'UV Keller',
-          control: false,
-          deviceId: 'gw',
-          capabilities: { measure: [{ channel: 'power_kw', unit: 'kW' }] },
-          guards: null,
-          syncStatus: 'in_sync',
-          observed: { health: 'ok', lastTelemetryAt: null, channels: [], appliedType: null, reportedAt: '' },
-          edgeSourceId: 'src-uv-keller',
-          haengtAn: null,
-        },
-      ],
-    } as never);
-    vi.mocked(api.topology).mockResolvedValue({
-      ...topology,
-      entities: [
-        ...topology.entities,
-        {
-          id: 'uv-halle', entityType: 'sub-meter', typeLabel: 'Unterzähler', label: 'UV Halle', category: 'consumer', health: 'ok',
-          capabilities: [{ channel: 'power_kw', unit: 'kW', role: 'consumer', primary: true, value: 7.7 }],
-        },
-        {
-          id: 'uv-keller', entityType: 'sub-meter', typeLabel: 'Unterzähler', label: 'UV Keller', category: 'consumer', health: 'ok',
-          capabilities: [{ channel: 'power_kw', unit: 'kW', role: 'consumer', primary: true, value: 0.1 }],
-        },
-      ],
-    } as never);
-  }
-
-  it('hängt einen Unterzähler über „Woanders anhängen …" an einen anderen Zähler, mit der R5-Zeitwahl', async () => {
-    stubZaehlerbaum();
-    const umhaengen = vi.spyOn(api, 'haengtAnSetzen').mockResolvedValue({ componentAuthority: 'portal', components: [] });
-    rendere();
-
-    const keller = await zeile('src-uv-keller');
-    fireEvent.click(within(keller).getByRole('button', { name: /Weitere Aktionen/ }));
-    fireEvent.click(await screen.findByRole('menuitem', { name: /Woanders anhängen/ }));
-
-    const dialog = await screen.findByRole('dialog', { name: 'Woanders anhängen' });
-    // Der Netzanschluss und „UV Halle" sind wählbar - „UV Keller" selbst nicht (kein Kreis).
-    expect(within(dialog).getByRole('radio', { name: /UV Halle/ })).toBeInTheDocument();
-    expect(within(dialog).queryByRole('radio', { name: /UV Keller/ })).toBeNull();
-
-    fireEvent.click(within(dialog).getByRole('radio', { name: /UV Halle/ }));
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Übernehmen' }));
-    await waitFor(() =>
-      expect(umhaengen).toHaveBeenCalledWith('s-1', 'uv-keller', { haengtAn: 'uv-halle', seitWann: 'schon_immer', ab: undefined }),
-    );
-  });
-
-  it('„umgebaut am …" schickt das gewählte Datum statt „schon immer"', async () => {
-    stubZaehlerbaum();
-    const umhaengen = vi.spyOn(api, 'haengtAnSetzen').mockResolvedValue({ componentAuthority: 'portal', components: [] });
-    rendere();
-
-    const keller = await zeile('src-uv-keller');
-    fireEvent.click(within(keller).getByRole('button', { name: /Weitere Aktionen/ }));
-    fireEvent.click(await screen.findByRole('menuitem', { name: /Woanders anhängen/ }));
-    const dialog = await screen.findByRole('dialog', { name: 'Woanders anhängen' });
-
-    fireEvent.click(within(dialog).getByRole('radio', { name: /UV Halle/ }));
-    fireEvent.click(within(dialog).getByRole('radio', { name: /Umgebaut am/ }));
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Übernehmen' }));
-    await waitFor(() =>
-      expect(umhaengen).toHaveBeenCalledWith(
-        's-1',
-        'uv-keller',
-        expect.objectContaining({ haengtAn: 'uv-halle', seitWann: 'ab_tag', ab: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) }),
-      ),
-    );
-  });
+  // S2 (E2 A, §6.2/§10 „keine Zeilenmenüs"), Review-Nachbesserung zu PR #2064 Punkt 2: „Zuordnung ändern"
+  // und „Woanders anhängen …" für ein Gerät MIT eigener Seite hatten keinen anderen Weg als das jetzt
+  // entfallene Zeilenmenü - der Kurzblick selbst öffnet für solche Geräte seit „ein Gerät mit eigener Seite
+  // springt direkt dorthin" ohnehin nicht mehr per Tipp. Jetzt im „⋯"-Menü der Geräteseite selbst
+  // (`GeraetSeiteSection.test.tsx`), vorgezogen aus S5/S7 statt wie hier bis dahin ohne eigenen Weg.
 
   it('löscht eine Komponente erst nach den genannten Folgen', async () => {
     stubPilsting();
@@ -1199,6 +1040,8 @@ describe('AufbauSection · Hinzufügen (K6)', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: /Gerät hinzufügen/ })).toBeEnabled());
     fireEvent.click(screen.getByRole('button', { name: /Gerät hinzufügen/ }));
     const katalog = await screen.findByRole('dialog', { name: 'Gerät hinzufügen' });
+    // S2 (Bericht §6.3): „Ladesäule mit OCPP 1.6" steht jetzt innerhalb der Kachel „Wallbox", nicht mehr am Einstieg.
+    fireEvent.click(await within(katalog).findByRole('button', { name: 'Wallbox' }));
     fireEvent.click(await within(katalog).findByRole('button', { name: /Ladesäule mit OCPP 1\.6/ }));
     expect(await screen.findByTestId('typ-ladesaeule')).toBeInTheDocument();
   });
@@ -1332,13 +1175,14 @@ describe('AufbauSection · mehrere Boxen und Anlagen (UEMS)', () => {
     const zeileVon = (el: Element) => el.closest('[role="row"]') as HTMLElement;
     expect(zeileVon(boxen[0])).toHaveTextContent('führend');
     expect(zeileVon(boxen[1])).not.toHaveTextContent('führend');
-    // Die Geräte meldet die führende Box: sie stehen zwischen ihr und der zweiten Box.
+    // S2 (E2 A, Bericht §6.2): der Baum steht VOR den Box-Zeilen, nicht mehr dahinter - die führende Box
+    // steht als erste Box-Zeile, die zweite danach.
     const reihen = screen.getAllByRole('row').map((r) => r.textContent ?? '');
     const garageAt = reihen.findIndex((t) => t.includes('VP-XYZ789'));
     const zweiteAt = reihen.findIndex((t) => t.includes('VP-ABC123'));
     const deyeAt = reihen.findIndex((t) => t.includes('Deye SUN-30K'));
-    expect(garageAt).toBeLessThan(deyeAt);
-    expect(deyeAt).toBeLessThan(zweiteAt);
+    expect(deyeAt).toBeLessThan(garageAt);
+    expect(garageAt).toBeLessThan(zweiteAt);
     expect(reihen[zweiteAt + 1]).toContain('Noch kein Gerät an dieser Box');
     expect(screen.getByLabelText('Standort')).toHaveTextContent('2 Boxen');
   });
@@ -1444,57 +1288,12 @@ describe('AufbauSection · die technische Sicht', () => {
     await zeile('inv');
   }
 
-  it('springt beim Tippen direkt auf die Geräteseite - der technische Rumpf liegt hinter „Technisch …“', async () => {
-    await adminRender();
-    window.location.hash = '';
-    fireEvent.click(await zeile('inv'));
-    expect(window.location.hash).toBe('#/anlage/s-1/geraet/VP-ABC123/inv');
-    expect(screen.queryByRole('dialog')).toBeNull();
-    const dialog = await technischerKurzblick(zeile('inv'));
-    expect(within(dialog).getAllByTestId('tech-zeile').length).toBeGreaterThan(0);
-  });
-
-  it('bietet „Technisch …“ dem Kunden nicht an', async () => {
-    vi.spyOn(auth, 'isPlatformAdmin').mockReturnValue(false);
-    stub();
-    rendere();
-    fireEvent.click(within(await zeile('inv')).getByRole('button', { name: /Weitere Aktionen/ }));
-    await screen.findAllByRole('menuitem');
-    expect(screen.queryByRole('menuitem', { name: /Technisch/ })).toBeNull();
-  });
-
-  it('trägt den technischen Rumpf an der Komponente im Kurzblick', async () => {
-    await adminRender();
-    const dialog = await technischerKurzblick(zeile('inv'));
-    const zeilen = within(dialog).getAllByTestId('tech-zeile');
-    const alle = zeilen.map((z) => z.textContent ?? '').join(' ');
-    expect(alle).toContain('Netzanschluss');
-    expect(alle).toContain('Aktiv');
-    fireEvent.click(within(dialog).getAllByRole('button', { name: /Technisch bearbeiten/ })[0]);
-    expect(await screen.findByText('Entität bearbeiten')).toBeInTheDocument();
-    expect(screen.getByLabelText('Bezeichnung')).toBeInTheDocument();
-  });
-
-  it('entfernt technisch - mit der Folgenliste UND dem Häkchen für den Wert', async () => {
-    vi.spyOn(auth, 'isPlatformAdmin').mockReturnValue(true);
-    stub();
-    vi.mocked(api.siteEntities).mockResolvedValue({
-      ...entities,
-      entities: entities.entities.map((e) => (e.id === 'grid' ? { ...e, role: 'grid-meter' } : e)),
-    });
-    const remove = vi.spyOn(entitiesApi, 'remove').mockResolvedValue(undefined as never);
-    rendere();
-
-    const dialog = await technischerKurzblick(zeile('inv'));
-    const netz = within(dialog)
-      .getAllByTestId('tech-zeile')
-      .find((z) => (z.textContent ?? '').includes('Netzanschluss')) as HTMLElement;
-    fireEvent.click(within(netz).getByRole('button', { name: /Entfernen/ }));
-    const bestaetigen = await screen.findByRole('dialog', { name: 'Komponente entfernen?' });
-    fireEvent.click(within(bestaetigen).getByRole('checkbox'));
-    fireEvent.click(within(bestaetigen).getByRole('button', { name: 'Entfernen' }));
-    await waitFor(() => expect(remove).toHaveBeenCalledWith('s-1', 'grid', { purgePoint: true }));
-  });
+  // S2 (E2 A, Bericht §6.2/§6.8/§10 „keine Zeilenmenüs"): der Zeilenmenü-Eintrag „Technisch …" war für
+  // ein Gerät MIT eigener Seite der einzige Weg zum technischen Rumpf des Kurzblicks (Strategien, Rollen,
+  // Entfernen mit purgePoint) - Kurzblick selbst öffnet für solche Geräte seit „ein Gerät mit eigener
+  // Seite springt direkt dorthin" ohnehin nicht mehr per Tipp. Der Bericht gibt dem Schalter „Technik"
+  // (S7, E5) die eigene, dauerhafte Stelle auf der Geräteseite (gestrichelter Block „Technik" - Rollen
+  // und Zuordnung, Diagnose); bis dahin bleibt dieser Rumpf für Geräte mit Seite ohne eigenen Weg.
 
   it('bietet die technische Übernahme NEBEN der geführten', async () => {
     await adminRender();
@@ -1672,81 +1471,12 @@ describe('AufbauSection · Gerätesuche (Konzept „Geräte suchen“)', () => {
   });
 });
 
-describe('AufbauSection · Ladesäule entfernen (vp-ladesaeule-entfernen)', () => {
-  afterEach(() => vi.restoreAllMocks());
-
-  const halle = {
-    deviceId: 'gw', chargePointId: 'halle', label: 'Halle', priority: false,
-    connected: true, ready: true, lastSeen: new Date().toISOString(),
-  };
-
-  it('bietet im Zeilenmenü „Ladesäule entfernen …“ an - eine Ladesäule hat keine löschbare Messkomponente', async () => {
-    stub();
-    vi.mocked(api.siteChargers).mockResolvedValue({ budget: null, chargers: [halle] });
-    rendere();
-    const zeileHalle = await zeile('cp-halle');
-    fireEvent.click(within(zeileHalle).getByRole('button', { name: /Weitere Aktionen/ }));
-    const eintraege = (await screen.findAllByRole('menuitem')).map((m) => m.textContent);
-    expect(eintraege.some((t) => t?.includes('Ladesäule entfernen'))).toBe(true);
-    expect(eintraege.some((t) => t?.includes('Komponente löschen'))).toBe(false);
-  });
-
-  it('fragt nach den Folgen, nimmt erst nach der Bestätigung zurück und lässt die Zeile ohne Neuladen verschwinden', async () => {
-    stub();
-    vi.mocked(api.siteChargers).mockResolvedValue({ budget: null, chargers: [halle] });
-    const removeChargePoint = vi.spyOn(api, 'removeChargePoint').mockResolvedValue({
-      gridLimitKw: null, priorityChargePointIds: [], chargePoints: [], removedChargePointIds: ['halle'],
-    });
-    rendere();
-    const zeileHalle = await zeile('cp-halle');
-    fireEvent.click(within(zeileHalle).getByRole('button', { name: /Weitere Aktionen/ }));
-    fireEvent.click(await screen.findByRole('menuitem', { name: /Ladesäule entfernen/ }));
-
-    const dialog = await screen.findByRole('dialog', { name: 'Ladesäule entfernen' });
-    expect(within(dialog).getByText(/Soll VoltPilot die Ladesäule „Halle“ nicht mehr annehmen\?/)).toBeInTheDocument();
-    expect(within(dialog).getByText(/endet dadurch NICHT/)).toBeInTheDocument();
-    expect(removeChargePoint).not.toHaveBeenCalled();
-
-    // Ein zweiter Abruf der Anlage wäre ein Neuladen - genau das soll hier nicht passieren.
-    const siteEntitiesCalls = vi.mocked(api.siteEntities).mock.calls.length;
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Ladesäule entfernen' }));
-    await waitFor(() => expect(removeChargePoint).toHaveBeenCalledWith(site.id, 'halle'));
-    await waitFor(() => expect(screen.queryByText('Halle')).toBeNull());
-    expect(vi.mocked(api.siteEntities).mock.calls.length).toBe(siteEntitiesCalls);
-  });
-
-  it('zeigt den Grund des Servers verständlich, wenn das Entfernen abgelehnt wird', async () => {
-    stub();
-    vi.mocked(api.siteChargers).mockResolvedValue({ budget: null, chargers: [halle] });
-    vi.spyOn(api, 'removeChargePoint').mockRejectedValue(new ApiError(404, 'Diese Anlage führt keine eingetragene Ladepunkt-Kennung "halle".'));
-    rendere();
-    const zeileHalle = await zeile('cp-halle');
-    fireEvent.click(within(zeileHalle).getByRole('button', { name: /Weitere Aktionen/ }));
-    fireEvent.click(await screen.findByRole('menuitem', { name: /Ladesäule entfernen/ }));
-    const dialog = await screen.findByRole('dialog', { name: 'Ladesäule entfernen' });
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Ladesäule entfernen' }));
-    expect(await within(dialog).findByText(/keine eingetragene Ladepunkt-Kennung/)).toBeInTheDocument();
-    // Der Dialog bleibt offen - kein stiller Abbruch über etwas, das fehlschlug.
-    expect(screen.getByText('Halle')).toBeInTheDocument();
-  });
-
-  it('ohne „ladepunkt.anbinden“ fehlt der Eintrag - dasselbe Recht wie der Server-Endpunkt', async () => {
-    const me = rechteSeed('JW').me;
-    const ohne = (rechte: readonly string[]) => rechte.filter((r) => r !== 'ladepunkt.anbinden');
-    setSelbstauskunft({
-      ...me,
-      unternehmen_rechte: ohne(me.unternehmen_rechte),
-      standorte: me.standorte.map((st) => ({ ...st, rechte: ohne(st.rechte) })),
-    });
-    stub();
-    vi.mocked(api.siteChargers).mockResolvedValue({ budget: null, chargers: [halle] });
-    rendere();
-    const zeileHalle = await zeile('cp-halle');
-    fireEvent.click(within(zeileHalle).getByRole('button', { name: /Weitere Aktionen/ }));
-    // Das Recht fehlt - die Rechte-Weiche am `RowMenu` (wie am Netzanschluss) lässt den Eintrag selbst dann weg.
-    expect(screen.queryByRole('menuitem', { name: /Ladesäule entfernen/ })).toBeNull();
-  });
-});
+// Ladesäule entfernen (vp-ladesaeule-entfernen): S2 (E2 A, Bericht §6.2/§10 „keine Zeilenmenüs") nahm der
+// Zeile ihr „…"-Menü, den einzigen Weg, den diese vier Fälle hier prüften. Die Ladesäule hat aber eine
+// eigene Seite (OcppWallboxPage), die dieselbe LadesaeuleEntfernenDialog-Komponente längst unabhängig
+// trägt und testet (OcppWallboxPage.test.tsx: „bietet im '…'-Menü …", „fragt nach den Folgen …", „zeigt
+// den Grund des Servers …", „ohne 'ladepunkt.anbinden' fehlt der Eintrag …") - kein Verlust, nur ein
+// doppelter, nun toter Pfad weniger.
 
 /**
  * Captain-Befund (vp-aufbau-hinweise, Nachtrag zu PR #2050): eine frisch verbundene Box ohne je

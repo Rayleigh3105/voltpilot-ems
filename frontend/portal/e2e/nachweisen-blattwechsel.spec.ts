@@ -36,8 +36,10 @@ test('Gruppen-Blatt → Teil-Blatt → schließen: die Seite scrollt wieder', as
   expect(await page.evaluate(() => document.body.style.overflow)).toBe(vorher);
   // Und die Seite bewegt sich wirklich: ein Wisch nach oben scrollt sie. `page.mouse.wheel` kann Playwright in
   // mobile WebKit nicht - genau dort tut eine hängende Scroll-Sperre am meisten weh, also bleibt die Probe dort
-  // bestehen, nur mit `scrollBy` statt des Mausrads: `overflow: hidden` blockiert laut CSS-Overflow-Spec auch den
-  // programmatischen Scroll, nicht nur ein Nutzer-Gesture - dieselbe Aussage, ohne das nicht unterstützte Rad.
+  // bestehen, nur mit `scrollBy` statt des Mausrads. Die eigentliche Absicherung ist die overflow-Prüfung
+  // direkt darüber (`body.style.overflow` wieder wie vorher) - `overflow: hidden` lässt programmatisches
+  // Scrollen laut CSS-Overflow-Spec nämlich zu (nur `overflow: clip` sperrt auch das); `scrollBy` beweist hier
+  // nur zusätzlich, dass die Seite überhaupt wieder eine Scroll-Höhe hat.
   if (info.project.name === 'mobile-webkit') {
     await page.evaluate(() => window.scrollBy(0, 600));
   } else {

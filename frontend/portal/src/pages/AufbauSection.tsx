@@ -48,7 +48,6 @@ import {
   type AufbauFilter,
 } from '../aufbauTabelle';
 import { AufbauTabelle } from '../components/AufbauTabelle';
-import type { RowMenuItem } from '../components/RowMenu';
 import { AufbauSymbol } from '../components/AufbauSymbol';
 import type { SiteCharging } from '../ladepunkte';
 import { ZuordnenDialog } from '../components/ZuordnenDialog';
@@ -59,8 +58,6 @@ import { UmbenennenDialog } from '../components/UmbenennenDialog';
 import { KomponenteLoeschenDialog, ZuordnungAendernDialog } from '../components/ZuordnungAendern';
 import { GeraetGefahrenzone } from '../components/GeraetGefahrenzone';
 import { batterieAbmeldenFolgen } from '../geraetLoeschen';
-import { UmhaengenDialog } from '../components/UmhaengenDialog';
-import { LadesaeuleEntfernenDialog } from '../components/LadesaeuleEntfernenDialog';
 import { ConsumerOverrideDialog } from '../components/ConsumerOverrideDialog';
 import { consumersApi } from '../consumers/consumersApi';
 import type { Consumer } from '../consumers/types';
@@ -143,8 +140,9 @@ const AnlagensteuerungAssistent = lazy(() =>
  *   als kurze Chips; Erklärungen stehen erst im Kurzblick.
  * - **E2 · Tippen springt auf die Geräteseite**; nur ein Gerät ohne eigene Seite
  *   öffnet den Kurzblick (zentriertes `Modal`, am Telefon ein Vollbild-Blatt). Die
- *   technische Sicht springt ebenso und erreicht ihren Kurzblick über „Technisch …“
- *   im Zeilenmenü.
+ *   technische Sicht springt ebenso - keine Zeilenmenüs mehr (Scheibe S2); ihr
+ *   Rumpf (Strategien, Rollen & Zuordnung, Entfernen) bleibt nur für Geräte ohne
+ *   eigene Seite im Kurzblick, sonst steht er im „⋯"-Menü der jeweiligen Geräteseite.
  * - **E3 · Alle Ebenen, immer.** Auch mit einer Anlage und einer Box steht der
  *   Baum gleich da - die Struktur ändert sich nicht, sobald eine zweite Box kommt.
  * - **Hinzufügen beginnt im Gerätekatalog** (Konzept „Aufbau und
@@ -261,8 +259,6 @@ export function AufbauSection({
   // Standort abmelden“ (E1, wie auf der Geräteseite). `name` ist der Gerätetitel, nicht das
   // technische Komponenten-Label - er steht in der Rückfrage und ist das Wort zum Bestätigen.
   const [batterieAbmelden, setBatterieAbmelden] = useState<{ component: PlantComponent; name: string } | null>(null);
-  const [ladesaeuleEntfernen, setLadesaeuleEntfernen] = useState<{ kennung: string; name: string } | null>(null);
-  const [umhaengen, setUmhaengen] = useState<PlantComponent | null>(null);
   const [sofort, setSofort] = useState<{ consumer: Consumer; action: SofortAktion } | null>(null);
   const [sofortBusy, setSofortBusy] = useState(false);
 
@@ -808,74 +804,6 @@ export function AufbauSection({
     tu();
   };
 
-  /**
-   * Ein Gerät mit eigener Seite springt beim Tippen direkt dorthin - kein Kurzblick mehr dazwischen (Captain,
-   * 27.10.2026). „Bearbeiten", Sofortmaßnahmen und Entfernen stehen bereits auf der Geräteseite selbst; was der
-   * Kurzblick sonst je Komponente bot - Zuordnung ändern, Komponente löschen, Regel mit dieser Komponente
-   * erstellen - zieht ins „…“-Zeilenmenü, statt ein zweites UI-Muster zu erfinden.
-   */
-  const mehrFor = (g: AufbauGeraet): RowMenuItem[] => {
-    const items: RowMenuItem[] = [];
-    const mehrfach = g.karte.komponenten.length > 1;
-    for (const c of g.karte.komponenten) {
-      const suffix = mehrfach ? ` · ${c.label}` : '';
-      if (bietetRegelBruecke({ entityId: c.entityId, label: c.label, channels: c.channels.map((m) => ({ channel: m.raw })) })) {
-        items.push({
-          label: `${REGEL_BRUECKE_LABEL}${suffix}`,
-          icon: 'zap',
-          recht: 'betriebsweise.aendern',
-          onClick: () => {
-            window.location.hash = regelBrueckeHash(site.id, c.entityId);
-          },
-        });
-      }
-      if (c.orphaned) continue;
-      if (c.entityType === 'sub-meter') {
-        items.push({ label: `Woanders anhängen …${suffix}`, icon: 'link', recht: 'geraet.einrichten', onClick: () => setUmhaengen(c) });
-      }
-      const actions = componentActions(c, data?.entities.find((e) => e.id === c.entityId));
-      if (actions.canRepin) {
-        items.push({ label: `Zuordnung ändern${suffix}`, icon: 'link', recht: 'geraet.einrichten', onClick: () => setRepin(c) });
-      }
-      if (actions.canDelete) {
-        items.push({
-          label: `Komponente löschen${suffix}`,
-          icon: 'trash',
-          recht: 'komponente.loeschen',
-          danger: true,
-          onClick: () => setRemove(c),
-        });
-      }
-    }
-    // Der geschützte battery-hybrid trägt weder canRepin noch canDelete (E2) - sein einziger Weg ist
-    // E1 (`GeraetGefahrenzone`, wie auf der Geräteseite). Der Captain sucht "den Wechselrichter
-    // löschen" - der Menüpunkt heißt deshalb nach der ZEILE („Wechselrichter entfernen …", nie
-    // „… · Speicher": das Entfernen gilt dem ganzen Gerät, nicht einem Teil) und steht zuunterst (rot).
-    const batterie = g.karte.komponenten.find((c) => !c.orphaned && c.entityType === 'battery-hybrid');
-    if (batterie) {
-      items.push({
-        label: `${g.titel} entfernen …`,
-        icon: 'trash',
-        recht: 'komponente.loeschen',
-        danger: true,
-        onClick: () => setBatterieAbmelden({ component: batterie, name: g.titel }),
-      });
-    }
-    // Eine Ladesäule hat keine löschbare Messkomponente (sie kommt per OCPP) - ihr eigener Gefahr-Eintrag
-    // nimmt stattdessen die Kennung zurück (`vp-ladesaeule-entfernen`), dasselbe Recht wie der Server-Endpunkt.
-    const kennung = g.kennung;
-    if (g.art === 'ladepunkt' && kennung) {
-      items.push({
-        label: 'Ladesäule entfernen …',
-        icon: 'trash',
-        recht: 'ladepunkt.anbinden',
-        danger: true,
-        onClick: () => setLadesaeuleEntfernen({ kennung, name: g.titel }),
-      });
-    }
-    return items;
-  };
-
   if (rename) {
     return (
       <div className="vp-auf">
@@ -1069,7 +997,6 @@ export function AufbauSection({
           zahlen={zahlen}
           onFilter={setFilter}
           onAnlageUmschalten={(a) => umschalten(a, a.id, a.aktuell)}
-          onBoxUmschalten={(b) => umschalten(null, b.id, true)}
           onGatewayUmschalten={(id) => umschalten(null, id, true)}
           onGeraetUmschalten={(id) =>
             setGeraetOffen((alt) => {
@@ -1094,6 +1021,10 @@ export function AufbauSection({
             return b ? () => oeffneSuche(b) : null;
           })()}
           istEinrichtung={!everApplied}
+          onBatterieEntfernen={(g) => {
+            const batterie = g.karte.komponenten.find((c) => !c.orphaned && c.entityType === 'battery-hybrid');
+            if (batterie) setBatterieAbmelden({ component: batterie, name: g.titel });
+          }}
           geraetGesperrt={
             components && !portalManaged
               ? components.componentAuthority === 'box'
@@ -1105,8 +1036,6 @@ export function AufbauSection({
           onAnlageHinzufuegen={() => setAnlageAnlegen(true)}
           onBoxVerwalten={(b) => setBoxVerwalten(b.id)}
           hinweisFor={(g) => g.karte.komponenten.map((c) => zeilenHinweisById.get(c.entityId)).find(Boolean) ?? null}
-          mehrFor={mehrFor}
-          showTechnical={showTechnical}
           technik={
             showTechnical ? (
               <button type="button" className="vp-auf-technik-add" onClick={() => setTechnikDrawer({ mode: 'create' })}>
@@ -1209,6 +1138,14 @@ export function AufbauSection({
             oeffneSuche(b);
           } : null;
         })()}
+        onBoxHinzufuegen={() => {
+          setKatalogOffen(false);
+          setBoxAnmelden(true);
+        }}
+        onAnlageHinzufuegen={() => {
+          setKatalogOffen(false);
+          setAnlageAnlegen(true);
+        }}
       />
 
       {suche && (
@@ -1249,6 +1186,15 @@ export function AufbauSection({
           onAdresseGespeichert={(result) => {
             setComponents(result);
             reload();
+          }}
+          onFundUebernommen={(schluessel, titel) => {
+            setUebernommen((m) => new Map(m).set(schluessel, titel));
+            setSucheZuletzt((z) => ({ titel, n: (z?.n ?? 0) + 1 }));
+          }}
+          onAlleUebernommen={(result, satz) => {
+            setComponents(result);
+            reload();
+            setErfolg(satz);
           }}
           wartet={(f) => wiederVerbindenFuer(f) != null}
           onWiederVerbinden={(f) => {
@@ -1535,37 +1481,6 @@ export function AufbauSection({
           reload();
         }}
       />
-
-      {ladesaeuleEntfernen && (() => {
-        const kennung = ladesaeuleEntfernen.kennung;
-        return (
-          <LadesaeuleEntfernenDialog
-            siteId={site.id}
-            kennung={kennung}
-            name={ladesaeuleEntfernen.name}
-            onClose={() => setLadesaeuleEntfernen(null)}
-            onEntfernt={() => {
-              // Die Karte der Säule kommt direkt aus `charging.chargers` (R7, `zentraleListe.ts`) - ihre Zeile
-              // verschwindet also schon mit dieser lokalen Aktualisierung, ohne einen neuen Abruf abzuwarten.
-              setCharging((c) => (c ? { ...c, chargers: c.chargers.filter((x) => x.chargePointId !== kennung) } : c));
-              setLadesaeuleEntfernen(null);
-            }}
-          />
-        );
-      })()}
-
-      {umhaengen && (
-        <UmhaengenDialog
-          siteId={site.id}
-          component={umhaengen}
-          komponenten={model?.components ?? []}
-          onClose={() => setUmhaengen(null)}
-          onSaved={() => {
-            setUmhaengen(null);
-            reload();
-          }}
-        />
-      )}
 
       {technikDrawer && catalog && (
         <EntityDrawer

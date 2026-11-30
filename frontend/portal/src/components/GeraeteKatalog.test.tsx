@@ -59,8 +59,8 @@ const FUND: KatalogFund = {
   boxName: 'Box Scheune',
 };
 
-function oeffne(onWahl = vi.fn()) {
-  render(<GeraeteKatalog open siteId="s1" funde={[FUND]} onClose={() => {}} onWahl={onWahl} />);
+function oeffne(onWahl = vi.fn(), extra: Record<string, unknown> = {}) {
+  render(<GeraeteKatalog open siteId="s1" funde={[FUND]} onClose={() => {}} onWahl={onWahl} {...extra} />);
   return onWahl;
 }
 
@@ -82,10 +82,50 @@ describe('GeraeteKatalog', () => {
     expect(onWahl).toHaveBeenCalledWith({ art: 'fund', quelle: FUND.quelle });
   });
 
-  it('führt ohne Suche über Art und Marke zum Modell - mit Rückweg', async () => {
+  /**
+   * S2 (Bericht §6.3 „Oder selbst wählen"): genau fünf Kacheln am Einstieg, keine Art-Leiste; die Chip-Leiste
+   * (sieben Arten) steht erst INNERHALB einer Kachel, der Chip „Alle" darin führt zurück zum Einstieg.
+   */
+  it('zeigt am Einstieg genau fünf Kacheln statt der Art-Leiste, „Alle" führt zurück', async () => {
+    oeffne();
+    const einstieg = await screen.findByRole('region', { name: 'Oder selbst wählen' });
+    expect(within(einstieg).getAllByRole('button').map((b) => b.textContent)).toEqual([
+      'Wechselrichter und Speicher',
+      'Wallbox',
+      'Stromzähler',
+      'Heizstab',
+      'Anderes Gerät',
+    ]);
+    expect(screen.queryByRole('group', { name: 'Art' })).not.toBeInTheDocument();
+
+    fireEvent.click(within(einstieg).getByRole('button', { name: 'Heizstab' }));
+    expect(await screen.findByRole('group', { name: 'Art' })).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Oder selbst wählen' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Alle' }));
+    expect(await screen.findByRole('region', { name: 'Oder selbst wählen' })).toBeInTheDocument();
+  });
+
+  it('trägt am Einstieg zwei kleine Links zu Box und weiterer Anlage, wenn der Wirt sie anbietet', async () => {
+    const onBoxHinzufuegen = vi.fn();
+    const onAnlageHinzufuegen = vi.fn();
+    oeffne(vi.fn(), { onBoxHinzufuegen, onAnlageHinzufuegen });
+    fireEvent.click(await screen.findByRole('button', { name: 'VoltPilot-Box' }));
+    expect(onBoxHinzufuegen).toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Weitere Anlage' }));
+    expect(onAnlageHinzufuegen).toHaveBeenCalled();
+  });
+
+  it('erklärt bei „Wechselrichter und Speicher" auch, dass ein Speicher über den Wechselrichter entsteht', async () => {
+    oeffne();
+    fireEvent.click(await screen.findByRole('button', { name: 'Wechselrichter und Speicher' }));
+    expect(await screen.findByText(/Fertige Batterie-Modelle gibt es im Katalog noch nicht/)).toBeInTheDocument();
+  });
+
+  it('führt ohne Suche über eine Einstiegs-Kachel und Marke zum Modell - mit Rückweg', async () => {
     const onWahl = oeffne();
-    fireEvent.click(await screen.findByRole('button', { name: /Wechselrichter/, pressed: false }));
-    expect(screen.getByRole('button', { name: /Wechselrichter/, pressed: true })).toBeInTheDocument();
+    // S2 (Bericht §6.3): der Einstieg zeigt „Wechselrichter und Speicher" als eigene Kachel statt der Art-Leiste.
+    fireEvent.click(await screen.findByRole('button', { name: 'Wechselrichter und Speicher' }));
+    expect(await screen.findByRole('button', { name: /Wechselrichter/, pressed: true })).toBeInTheDocument();
     fireEvent.click(await screen.findByRole('button', { name: /^Deye/ }));
     fireEvent.click(await screen.findByRole('button', { name: /SUN-12K-SG04LP3-EU/ }));
     expect(onWahl).toHaveBeenCalledWith(
@@ -100,7 +140,7 @@ describe('GeraeteKatalog', () => {
   it('findet über die Suche - und bietet ohne Treffer die Wege an', async () => {
     const onWahl = oeffne();
     const suche = await screen.findByRole('searchbox', { name: 'Katalog durchsuchen' });
-    await screen.findByRole('region', { name: 'Wechselrichter' });
+    await screen.findByRole('button', { name: 'Wechselrichter und Speicher' });
     fireEvent.change(suche, { target: { value: 'go-e' } });
     // Die go-e steht nicht als Modell da (nur lesend, keine Rolle für die Box): die Suche nennt den Weg über OCPP.
     expect(await screen.findByText(/Eine Wallbox binden Sie über „Ladesäule mit OCPP 1\.6“ an/)).toBeInTheDocument();
@@ -118,7 +158,7 @@ describe('GeraeteKatalog', () => {
 
   it('macht über „Zähler" aus dem gewählten Gerät den Netz-Zähler - und sagt ehrlich, warum', async () => {
     const onWahl = oeffne();
-    fireEvent.click(await screen.findByRole('button', { name: /^Zähler/ }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Stromzähler' }));
     expect(await screen.findByText(/Für Zähler gibt es noch keine eigene Vorlage/)).toBeInTheDocument();
     fireEvent.click(await screen.findByRole('button', { name: /^Deye/ }));
     fireEvent.click(await screen.findByRole('button', { name: /SUN-5K-SG04LP3-EU/ }));
@@ -131,6 +171,6 @@ describe('GeraeteKatalog', () => {
     expect(await screen.findByText('Der Gerätekatalog konnte nicht geladen werden.')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Erneut/ }));
     await waitFor(() => expect(componentTemplates).toHaveBeenCalledTimes(2));
-    expect(await screen.findByRole('region', { name: 'Wechselrichter' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Wechselrichter und Speicher' })).toBeInTheDocument();
   });
 });
