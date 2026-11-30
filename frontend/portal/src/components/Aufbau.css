@@ -875,6 +875,12 @@ a.vp-auf-t-titel:hover .vp-auf-t-kuerze,
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* Review PR #2064 Punkt 2 (4. Runde): die Modellbezeichnung vor dem ersten „·" bleibt IMMER eine Einheit -
+   auch am Telefon, wo `.vp-auf-t-text small .vp-auf-t-kuerze` unten sonst `white-space: normal` setzt. Ein
+   literaler Bindestrich („125KTL3-X") ist sonst eine ganz normale Umbruchstelle. */
+.vp-auf-t-modell {
+  white-space: nowrap;
+}
 .vp-auf-t-text small {
   display: flex;
   flex-wrap: wrap;

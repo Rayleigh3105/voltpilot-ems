@@ -582,7 +582,7 @@ function BoxZeile({
           <small>
             {/* Ref und Zählung in EINEM Flex-Item (Review PR #2064 Punkt 1, 2. Nachbesserung): `<small>`
                 selbst ist `display:flex;flex-wrap:wrap` (GE-1, für die Anbindung anderswo gewollt) - Flex
-                bricht an ITEM-Grenzen um, nicht an geschtzten Leerzeichen DARIN. Lagen Ref und Zählung in
+                bricht an ITEM-Grenzen um, nicht an geschützten Leerzeichen DARIN. Lagen Ref und Zählung in
                 zwei Geschwister-Ausdrücken (zwei Items), blieb „edge-gore" zwar allein, aber „· 5 Geräte"
                 startete als EIGENES Item trotzdem die nächste Zeile. Dieser innere Span ist KEIN Flex-Item
                 mehr als solches aufgeteilt - normaler Textfluss darin respektiert die geschützten
@@ -764,7 +764,22 @@ function GeraetZeile({
               <span className="vp-auf-t-kuerze">Tippen, um zu suchen</span>
             ) : (
               <span className="vp-auf-t-kuerze">
-                <Treffer text={g.unterzeile} begriffe={begriffe} />
+                {/* Review PR #2064 Punkt 2 (4. Runde): die Modellbezeichnung (vor dem ersten „·") bricht nie
+                    innerhalb - sonst zerriss „Growatt MAX 125KTL3-X" am Telefon an ihrem eigenen
+                    Bindestrich („125KTL3-" / „X · 125 kW"), obwohl die Spec sie als EIN Bezeichner meint.
+                    Der Rest (Weg/Nennleistung) wrappt unverändert am Zeilenumbruch. */}
+                {(() => {
+                  const trenner = g.unterzeile.indexOf(' · ');
+                  if (trenner < 0) return <Treffer text={g.unterzeile} begriffe={begriffe} />;
+                  return (
+                    <>
+                      <span className="vp-auf-t-modell">
+                        <Treffer text={g.unterzeile.slice(0, trenner)} begriffe={begriffe} />
+                      </span>
+                      <Treffer text={g.unterzeile.slice(trenner)} begriffe={begriffe} />
+                    </>
+                  );
+                })()}
               </span>
             )}
             {/* GE-1: der Weg steht am Gerät — ein eigenes Stück der Zeile, das als Ganzes umbricht, nie abgeschnitten
