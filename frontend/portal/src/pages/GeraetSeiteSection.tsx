@@ -1329,10 +1329,6 @@ function GeraetSeiteKern({
           setEditError(null);
           setEditOpen(true);
         };
-        const menue: MenueEintrag[] = [];
-        if (bearbeitbar) {
-          menue.push({ key: 'bearbeiten', label: 'Bearbeiten', icon: 'pencil', onClick: bearbeiten, recht: 'geraet.einrichten' });
-        }
         // vp-anlage-konzept-n1 E6 (Leitsatz 4): "Entfernen" ist ein Textlink ganz unten auf der
         // Geräteseite, kein Menüeintrag mehr - der Aufbau-Zeilenmenü-Weg (PR #2057) bleibt daneben
         // bestehen, führt aber auf DIESELBE Rückfrage (GeraetGefahrenzone), nie eine zweite.
@@ -1355,12 +1351,20 @@ function GeraetSeiteKern({
          * der einzige Weg zu „Zuordnung ändern"/„Komponente löschen" (`gefahrenzone()` gibt dann `null`).
          * Die Komponente, die `gefahr` schon über den Entfernen-Textlink (S6, oben) abdeckt, bekommt hier
          * kein zweites, enger benanntes „Komponente löschen" - ein Weg zum Entfernen genügt.
+         *
+         * Review-Nachbesserung 3 (PR #2064 Punkt 4): nach AKTION gruppiert, nicht nach Komponente - sonst
+         * las man bei mehreren Hauptkomponenten „Regel · Haus, Regel · Pumpe 1, Zuordnung · Pumpe 1, Regel ·
+         * Pumpe 2, …" quer durcheinander. Reihenfolge wie die Geräteseite selbst gliedert: Regel, Zuordnung
+         * (inkl. „Woanders anhängen"), Technik & Diagnose („Bearbeiten"), zuletzt die roten Löschen-Einträge.
          */
         const mehrfach = eigeneKomponenten.length > 1;
+        const regelEintraege: MenueEintrag[] = [];
+        const zuordnungEintraege: MenueEintrag[] = [];
+        const loeschenEintraege: MenueEintrag[] = [];
         for (const c of eigeneKomponenten) {
           const suffix = mehrfach ? ` · ${c.label}` : '';
           if (bietetRegelBruecke({ entityId: c.entityId, label: c.label, channels: c.channels.map((m) => ({ channel: m.raw })) })) {
-            menue.push({
+            regelEintraege.push({
               key: `regel-${c.id}`,
               label: `${REGEL_BRUECKE_LABEL}${suffix}`,
               icon: 'zap',
@@ -1372,25 +1376,30 @@ function GeraetSeiteKern({
           }
           if (c.orphaned) continue;
           if (c.entityType === 'sub-meter') {
-            menue.push({
+            zuordnungEintraege.push({
               key: `umhaengen-${c.id}`, label: `Woanders anhängen …${suffix}`, icon: 'link',
               recht: 'geraet.einrichten', onClick: () => setUmhaengen(c),
             });
           }
           const actions = componentActions(c, data?.entities.find((e) => e.id === c.entityId));
           if (actions.canRepin) {
-            menue.push({
+            zuordnungEintraege.push({
               key: `zuordnung-${c.id}`, label: `Zuordnung ändern${suffix}`, icon: 'link',
               recht: 'geraet.einrichten', onClick: () => setRepin(c),
             });
           }
           if (actions.canDelete && gefahr?.kind !== 'entfernen') {
-            menue.push({
+            loeschenEintraege.push({
               key: `loeschen-${c.id}`, label: `Komponente löschen${suffix}`, icon: 'trash', danger: true,
               recht: 'komponente.loeschen', onClick: () => setRemove(c),
             });
           }
         }
+        const menue: MenueEintrag[] = [...regelEintraege, ...zuordnungEintraege];
+        if (bearbeitbar) {
+          menue.push({ key: 'bearbeiten', label: 'Bearbeiten', icon: 'pencil', onClick: bearbeiten, recht: 'geraet.einrichten' });
+        }
+        menue.push(...loeschenEintraege);
 
         const massgeblich = held.werte.massgeblich;
         const grafik: BuehneGrafik | null = gesichtView.ioModul

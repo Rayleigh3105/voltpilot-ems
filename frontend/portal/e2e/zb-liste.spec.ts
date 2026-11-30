@@ -249,6 +249,16 @@ for (const breite of BREITEN) {
       await page.getByRole('button', { name: 'Weitere Aktionen' }).click();
       await expect(page.getByRole('menuitem', { name: 'Zuordnung ändern · Pumpe 1' })).toBeVisible();
       await expect(page.getByRole('menuitem', { name: 'Zuordnung ändern · Pumpe 2' })).toBeVisible();
+
+      // Review PR #2064 Punkt 4: nach Aktion gruppiert, nicht nach Komponente - alle „Regel …" vor allen
+      // „Zuordnung ändern …" vor den roten „Komponente löschen …", nie quer durcheinander je Komponente.
+      const beschriftungen = await page.getByRole('menuitem').allTextContents();
+      const letzterRegel = beschriftungen.findLastIndex((t) => t.startsWith('Regel mit dieser Komponente erstellen'));
+      const ersteZuordnung = beschriftungen.findIndex((t) => t.startsWith('Zuordnung ändern'));
+      const ersteLoeschen = beschriftungen.findIndex((t) => t.startsWith('Komponente löschen'));
+      expect(letzterRegel).toBeLessThan(ersteZuordnung);
+      expect(ersteZuordnung).toBeLessThan(ersteLoeschen);
+
       await page.getByRole('menuitem', { name: 'Zuordnung ändern · Pumpe 1' }).click();
       const zuordnung = page.getByRole('dialog', { name: 'Zuordnung ändern' });
       await expect(zuordnung).toBeVisible();
