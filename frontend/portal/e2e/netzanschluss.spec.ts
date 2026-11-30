@@ -103,9 +103,10 @@ for (const breite of BREITEN) {
     await ohneUeberlauf(page, breite, 's3-netzanschluss-blatt');
 
     await blatt.locator('summary', { hasText: 'Details' }).click();
-    await expect(blatt.getByText(/Sicherheitsabstand/)).toBeVisible();
+    await expect(blatt.getByText(/Einspeisung höchstens ist optional/)).toBeVisible();
+    // Review 1, Punkt 7d: die echten, hergeleiteten Fakten dieser Anlage (`protectionItems`,
+    // dieselbe Ableitung wie auf der Steuerung) statt drei allgemeiner Sätze.
     await expect(blatt.getByText(/§ 14a EnWG/)).toBeVisible();
-    await expect(blatt.getByText(/Läuft immer mit/)).toBeVisible();
     await ohneUeberlauf(page, breite, 's3-netzanschluss-details');
   });
 
@@ -129,14 +130,34 @@ for (const breite of BREITEN) {
     await expect(zeile).toContainText('Bezug 30,0 kW');
   });
 
-  test(`Netzanschluss: "Bezug höchstens" ist Pflicht - kein Netzanschluss hat "keine" Leistung (${breite})`, async ({ page }, info) => {
+  // Review 1, Punkt 7a: wer den Bezug noch nicht kennt, aber schon die Einspeisung, muss trotzdem
+  // speichern können - leer lassen bleibt "noch nicht hinterlegt", kein Fehler.
+  test(`Netzanschluss: "Bezug höchstens" bleibt leer lassbar - wer nur die Einspeisung kennt, speichert trotzdem (${breite})`, async ({ page }, info) => {
+    const passend = breite < 720 ? info.project.name === 'mobile-webkit' : info.project.name === 'desktop-chromium';
+    test.skip(!passend, 'je Breite nur die passende Maschine');
+    const { gesendetFrame, gesendetSite } = await verdrahte(page, null, null);
+    await oeffne(page, breite);
+    const zeile = page.getByRole('button', { name: /^Netzanschluss/ });
+    await expect(zeile).toContainText('Bezug noch nicht hinterlegt');
+    await zeile.click();
+    const blatt = page.getByRole('dialog', { name: 'Netzanschluss' });
+    await expect(blatt.getByLabel('Bezug höchstens (kW)')).toHaveValue('');
+    await blatt.getByLabel('Einspeisung höchstens (kW)').fill('75');
+    await blatt.getByRole('button', { name: /Speichern/ }).click();
+    await expect(blatt).toBeHidden();
+    expect(gesendetFrame).toEqual([]);
+    expect(gesendetSite[0]).toMatchObject({ maxFeedInKw: 75 });
+    await expect(zeile).toContainText('Bezug noch nicht hinterlegt');
+  });
+
+  test(`Netzanschluss: ein ungültiger Bezug (kein Freilassen) bleibt ein Fehler (${breite})`, async ({ page }, info) => {
     const passend = breite < 720 ? info.project.name === 'mobile-webkit' : info.project.name === 'desktop-chromium';
     test.skip(!passend, 'je Breite nur die passende Maschine');
     const { gesendetFrame, gesendetSite } = await verdrahte(page, 22, null);
     await oeffne(page, breite);
     await page.getByRole('button', { name: /^Netzanschluss/ }).click();
     const blatt = page.getByRole('dialog', { name: 'Netzanschluss' });
-    await blatt.getByLabel('Bezug höchstens (kW)').fill('');
+    await blatt.getByLabel('Bezug höchstens (kW)').fill('abc');
     await blatt.getByRole('button', { name: /Speichern/ }).click();
     await expect(blatt.getByText(/Bezug höchstens als Zahl in kW/)).toBeVisible();
     await expect(blatt).toBeVisible();

@@ -30,12 +30,11 @@ import {
   effectChips,
   honestyNote,
   honestyOf,
-  PROTECTION_SETTINGS_INTRO,
   VOLTPILOT_ROW_NOTE,
   voltpilotRows,
 } from '../settingsSurface';
 import { VERAEUSSERUNGSFORM_FRAGE, VERAEUSSERUNGSFORM_LABEL, VERAEUSSERUNGSFORM_TIP } from '../glossar';
-import { protectionItems } from '../steuerungArea';
+import { protectionItems, type ProtectionItem } from '../steuerungArea';
 import { PROVENIENZ } from '../provenienz';
 import {
   presetOf,
@@ -54,6 +53,7 @@ import { EinspeiseverguetungBlatt } from '../components/EinspeiseverguetungBlatt
 import { angabeMoeglich, ruhtErklaerung, verguetungFolge, verguetungZeile } from '../einspeiseverguetung';
 import type { DirektvermarktungStatus } from '../direktvermarktung';
 import { anzeige as direktvermarktungAnzeige, einstellungszeileDetail } from '../direktvermarktung';
+import { Aufklapper } from '../components/Aufklapper';
 import { DangerZone } from '../components/DangerZone';
 import { InfoTip } from '../components/InfoTip';
 import { MastrDrawer } from '../components/MastrDrawer';
@@ -567,6 +567,14 @@ export function TechnikSection({
   const vpGeld = voltpilotRows('geld', site);
   const vpSpeicher = voltpilotRows('speicher', site);
 
+  // vp-anlage-konzept-n1 Scheibe S3 (Review 1, Punkte 6 + 7d): dieselbe Ableitung wie auf der
+  // Steuerung (`protectionItems`) - „EEG: nur Solarladen" wirkt am Netzladen-Schalter, der Rest
+  // (§14a-Schutz, ggf. Negativpreis-Abregelung) im Netzanschluss-Blatt unter „Details". Keine
+  // eigene Fußzeile der ganzen Seite mehr dafür.
+  const schutzAlle = protectionItems(site);
+  const eegSchutz = schutzAlle.find((p) => p.key === 'eeg') ?? null;
+  const netzanschlussSchutz = schutzAlle.filter((p) => p.key !== 'eeg');
+
   // B14: fehlen derselben Person mehrere der Rechte dieser Seite (ein Installateur ohne
   // Schreibrecht sieht acht gesperrte Zeilen), sagt EIN Satz oben, wer helfen kann - jede
   // einzelne Zeile unten nennt dann nur noch den kurzen Grund (`Zeile`-Prop `kurzGrund`),
@@ -641,7 +649,13 @@ export function TechnikSection({
               gridLimitKw != null ? `Bezug ${fmtNum(gridLimitKw, 'kW', 1)}` : 'Bezug noch nicht hinterlegt',
               site.maxFeedInKw != null ? `Einspeisung ${fmtNum(site.maxFeedInKw, 'kW', 1)}` : 'Einspeisung ohne Grenze',
             ].join(' · ')}
-            recht="grenze.eintragen"
+            // Review 1, Punkt 7c: die Zeile schreibt zwei Felder über zwei VERSCHIEDENE Rechte
+            // (Bezug über `grenze.eintragen`, Einspeisung über `anlage.verwalten`, siehe
+            // `SiteChargingConfigController`/`SiteController`) - EINE Rolle (Unterstützer mit
+            // Umfang "Einrichten/Bedienen") hat nur das eine. Die Zeile öffnet daher schon mit
+            // irgendeinem der beiden Rechte; das Blatt selbst zeigt jedes Feld einzeln gesperrt,
+            // wenn das jeweilige Recht fehlt (nie ein stiller Halb-Speichern-Versuch).
+            recht={rollen.darf('grenze.eintragen') ? 'grenze.eintragen' : 'anlage.verwalten'}
             kurzGrund={mehrfachGesperrt}
             onClick={() => oeffne({ art: 'stammdaten', nur: 'netzanschluss' })}
           />
@@ -737,6 +751,12 @@ export function TechnikSection({
                 </span>
               </div>
               {folgeZeile('netzladen')}
+              {/* vp-anlage-konzept-n1 Scheibe S3 (Review 1, Punkt 6): „EEG: nur Solarladen" wirkt
+                  HIER, nicht in einer Schutz-Fußzeile der ganzen Seite - derselbe Satz wie auf der
+                  Steuerung (`protectionItems`), nur dort angezeigt, wo er auch gilt. */}
+              {eegSchutz && (
+                <p className="vp-note vp-einst-netzladen-schutz">{eegSchutz.tip}</p>
+              )}
             </li>
           )}
           {nv && (
@@ -968,25 +988,12 @@ export function TechnikSection({
         </Suspense>
       )}
 
-      {/* Stufe ③: was ohne Einstellung mitläuft - aus derselben Ableitung wie
-          auf der Steuerung; „EEG: nur Solarladen" nur, wenn es gilt. */}
-      <div className="vp-set-schutz">
-        <span className="vp-set-schutz-h">
-          <Icon name="shield" size={14} />
-          {PROTECTION_SETTINGS_INTRO}
-        </span>
-        <ul className="vp-set-schutz-items">
-          {protectionItems(site).map((p) => (
-            <li key={p.key} title={p.tip}>
-              {p.label}
-            </li>
-          ))}
-        </ul>
-      </div>
-      <p className="vp-einst-grenze">
-        Geräte und VoltPilot-Boxen richten Sie im{' '}
-        <a href={hashForRoute(anlageRoute(site.id, 'modell'))}>Aufbau</a> ein.
-      </p>
+      {/* vp-anlage-konzept-n1 Scheibe S3 (Review 1, Punkt 6): die frühere Schutz-Fußzeile
+          („Läuft immer mit, ganz ohne Einstellung: …") und der Satz „Geräte und VoltPilot-Boxen
+          richten Sie im Aufbau ein." sind entfallen - Letzterer verlinkte seit der Seiten-
+          Verschmelzung (E1 = A) nur noch auf sich selbst. „EEG: nur Solarladen" steht jetzt am
+          Netzladen-Schalter (`eegSchutz` oben), der Rest im Netzanschluss-Blatt unter „Details"
+          (`netzanschlussSchutz`, siehe die Zeile „Netzanschluss"). */}
 
       {/* ---------- das eine Blatt ---------- */}
       <Modal open={blatt != null} onClose={schliesse} title={blattTitel(blattInhalt, battery, koordinatenLabel(anlageStandort))}>
@@ -995,6 +1002,7 @@ export function TechnikSection({
             site={site}
             nur={blattInhalt.nur}
             gridLimitKw={gridLimitKw}
+            netzanschlussSchutz={netzanschlussSchutz}
             onNetzanschlussSaved={setGridLimitKw}
             onCancel={schliesse}
             onSaved={(updated) => {
@@ -1803,6 +1811,7 @@ export function StammdatenEditForm({
   site,
   nur,
   gridLimitKw = null,
+  netzanschlussSchutz = [],
   onCancel,
   onSaved,
   onNetzanschlussSaved,
@@ -1812,12 +1821,16 @@ export function StammdatenEditForm({
   /** „Bezug höchstens" (Scheibe S3): lebt NICHT auf `Site`, sondern in `ChargingConfig` - die
    *  Aufruferin hat ihn schon geladen (dieselbe Zeile zeigt ihn), hier nur zum Vorbelegen. */
   gridLimitKw?: number | null;
+  /** Nur mit `nur === 'netzanschluss'` (Review 1, Punkt 7d): was unter „Details" wirklich für
+   *  DIESE Anlage mitläuft - dieselbe Ableitung wie auf der Steuerung, nie ein erfundener Satz. */
+  netzanschlussSchutz?: ProtectionItem[];
   onCancel: () => void;
   onSaved: (updated: Site) => void;
   /** Nur mit `nur === 'netzanschluss'`: der neu gespeicherte „Bezug höchstens" (kW), oder `null`. */
   onNetzanschlussSaved?: (gridLimitKw: number | null) => void;
 }) {
   const zeige = (f: StammdatenFeld) => nur == null || nur === f;
+  const rollen = useRollen();
   const [name, setName] = useState(site.name);
   const [biddingZone, setBiddingZone] = useState(site.biddingZone);
   const [plantKind, setPlantKind] = useState<PlantKind>(site.plantKind ?? 'eigenverbrauch');
@@ -1828,30 +1841,74 @@ export function StammdatenEditForm({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // Review 1, Punkt 7c: zwei verschiedene Rechte für zwei verschiedene Felder dieses EINEN
+  // Blatts (Bezug `grenze.eintragen`, Einspeisung `anlage.verwalten`) - jedes Feld bleibt mit dem
+  // fehlenden Recht lesbar und gesperrt, nie ein stiller Halb-Speichern-Versuch.
+  const darfBezug = nur !== 'netzanschluss' || rollen.darf('grenze.eintragen');
+  const darfEinspeisung = nur !== 'netzanschluss' || rollen.darf('anlage.verwalten');
+
   async function save() {
+    if (nur === 'netzanschluss') {
+      // Punkt 7a: „Bezug höchstens" ist der Netzanschluss selbst, aber wer ihn noch nicht kennt,
+      // muss trotzdem speichern können - leer bleibt „noch nicht hinterlegt" (kein Fehler).
+      const gridLimitValue = darfBezug ? parseFeedInCapInput(gridLimit) : null;
+      if (gridLimitValue === undefined) {
+        setError('Bitte geben Sie den Bezug höchstens als Zahl in kW an, z. B. 30.');
+        return;
+      }
+      const maxFeedInValue = darfEinspeisung ? parseFeedInCapInput(maxFeedIn) : null;
+      if (maxFeedInValue === undefined) {
+        setError('Bitte geben Sie die maximale Einspeisung als Zahl in kW an, z. B. 75.');
+        return;
+      }
+      setBusy(true);
+      setError(null);
+      // Punkt 7b/7c: zuerst die Seite (das strengere Recht, `anlage.verwalten`) - scheitert sie,
+      // ist noch NICHTS geändert. Der Bezug (das schwächere Recht, `grenze.eintragen`) speichert
+      // danach EINZELN und fehlertolerant: scheitert er, zeigt die Zeile hinterher trotzdem den
+      // wahren Stand (die Seite ist ja schon gespeichert), und das Blatt sagt genau, was fehlte -
+      // nie denselben allgemeinen Satz für einen echten Teilerfolg.
+      let siteSaved: Site | null = null;
+      let einspeisungFehler: string | null = null;
+      if (darfEinspeisung) {
+        try {
+          siteSaved = await api.updateSite(site.id, buildSitePayload(site, { maxFeedInKw: maxFeedInValue }));
+        } catch (e) {
+          einspeisungFehler =
+            e instanceof ApiError && e.status === 400
+              ? 'Einspeisung: ungültige Eingabe.'
+              : 'Einspeisung konnte nicht gespeichert werden.';
+        }
+      }
+      let bezugFehler: string | null = null;
+      if (darfBezug && gridLimitValue != null && einspeisungFehler == null) {
+        try {
+          await api.saveCustomerChargingFrame(site.id, { gridLimitKw: gridLimitValue });
+          onNetzanschlussSaved?.(gridLimitValue);
+        } catch {
+          bezugFehler = 'Bezug konnte nicht gespeichert werden.';
+        }
+      }
+      setBusy(false);
+      if (einspeisungFehler || bezugFehler) {
+        setError([einspeisungFehler, bezugFehler].filter(Boolean).join(' ') + ' Bitte erneut versuchen.');
+        return;
+      }
+      // Erfolg: entweder wurde die Seite gespeichert (`siteSaved`), oder es gab mit dem einen
+      // vorhandenen Recht (`grenze.eintragen` ohne `anlage.verwalten`) nichts an ihr zu ändern -
+      // dann schließt das Blatt mit der unveränderten Seite.
+      onSaved(siteSaved ?? site);
+      return;
+    }
     if (!name.trim()) return;
     const maxFeedInValue = parseFeedInCapInput(maxFeedIn);
     if (maxFeedInValue === undefined) {
       setError('Bitte geben Sie die maximale Einspeisung als Zahl in kW an, z. B. 75.');
       return;
     }
-    // „Bezug höchstens" ist der Netzanschluss selbst - anders als die Einspeisung (optional, kein
-    // Anschluss hat „keine" Leistung) ist er nie leer; `saveCustomerChargingFrame` nimmt nie `null`.
-    let gridLimitValue: number | null | undefined;
-    if (nur === 'netzanschluss') {
-      gridLimitValue = parseFeedInCapInput(gridLimit);
-      if (gridLimitValue == null) {
-        setError('Bitte geben Sie den Bezug höchstens als Zahl in kW an, z. B. 30.');
-        return;
-      }
-    }
     setBusy(true);
     setError(null);
     try {
-      if (nur === 'netzanschluss' && gridLimitValue != null) {
-        await api.saveCustomerChargingFrame(site.id, { gridLimitKw: gridLimitValue });
-        onNetzanschlussSaved?.(gridLimitValue);
-      }
       const updated = await api.updateSite(
         site.id,
         buildSitePayload(site, {
@@ -1929,34 +1986,59 @@ export function StammdatenEditForm({
         </div>}
         {nur === 'netzanschluss' && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.8rem' }}>
-            <Input
-              label="Bezug höchstens (kW)"
-              placeholder="z. B. 30"
-              inputMode="decimal"
-              value={gridLimit}
-              onChange={(e: React.ChangeEvent<HTMLInputElement>) => setGridLimit(e.target.value)}
-            />
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
+            {darfBezug ? (
               <Input
-                label="Einspeisung höchstens (kW)"
-                placeholder="z. B. 75"
+                label="Bezug höchstens (kW)"
+                placeholder="z. B. 30"
                 inputMode="decimal"
-                value={maxFeedIn}
-                onChange={(e: React.ChangeEvent<HTMLInputElement>) => setMaxFeedIn(e.target.value)}
+                value={gridLimit}
+                onChange={(e: React.ChangeEvent<HTMLInputElement>) => setGridLimit(e.target.value)}
               />
-              <p className="vp-note" style={{ margin: 0 }}>
-                Steht in Ihrer Netzanschluss-Zusage bzw. im Einspeisevertrag. Optional - wenn
-                angegeben, plant VoltPilot die Einspeisung nie über diese Grenze hinaus.
-              </p>
+            ) : (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
+                <span style={{ fontSize: '0.9rem', fontWeight: 600 }}>Bezug höchstens (kW)</span>
+                <span className="vp-einst-wert">
+                  {gridLimitKw != null ? fmtNum(gridLimitKw, 'kW', 1) : 'noch nicht hinterlegt'}
+                </span>
+                <small>{TEXTE.recht_fehlt}</small>
+              </div>
+            )}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
+              {darfEinspeisung ? (
+                <Input
+                  label="Einspeisung höchstens (kW)"
+                  placeholder="z. B. 75"
+                  inputMode="decimal"
+                  value={maxFeedIn}
+                  onChange={(e: React.ChangeEvent<HTMLInputElement>) => setMaxFeedIn(e.target.value)}
+                />
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
+                  <span style={{ fontSize: '0.9rem', fontWeight: 600 }}>Einspeisung höchstens (kW)</span>
+                  <span className="vp-einst-wert">
+                    {site.maxFeedInKw != null ? fmtNum(site.maxFeedInKw, 'kW', 1) : 'ohne Grenze'}
+                  </span>
+                  <small>{TEXTE.recht_fehlt}</small>
+                </div>
+              )}
+              {/* Punkt 7e (§6.13): höchstens acht Wörter im ersten Blick - der Rest (optional,
+                  wirkt als Obergrenze) steht unter „Details". */}
+              <p className="vp-note" style={{ margin: 0 }}>Steht in Ihrer Netzanschluss-Zusage.</p>
             </div>
-            <details>
-              <summary>Details</summary>
-              <ul className="vp-note" style={{ margin: '0.4rem 0 0', paddingLeft: '1.1rem' }}>
-                <li>Sicherheitsabstand: VoltPilot hält einen Puffer zu Ihrem „Bezug höchstens" ein.</li>
-                <li>§ 14a EnWG: gilt die Grenze dynamisch nach Netzbetreiber-Signal, dann für alle.</li>
-                <li>Läuft immer mit, ganz ohne eigene Einstellung.</li>
+            {/* Punkt 7d: die echten, hergeleiteten Fakten DIESER Anlage statt drei allgemeiner
+                Sätze - dieselbe Ableitung wie auf der Steuerung (`protectionItems`); fehlt ein
+                Wert, steht lieber eine Zeile weniger als ein erfundener Satz. Portal-eigener
+                Aufklapper (`Aufklapper`) statt des nackten Browser-Dreiecks. */}
+            <Aufklapper titel="Details">
+              <ul className="vp-note" style={{ margin: 0, paddingLeft: '1.1rem' }}>
+                <li>
+                  Einspeisung höchstens ist optional - angegeben, plant VoltPilot nie darüber hinaus.
+                </li>
+                {netzanschlussSchutz.map((p) => (
+                  <li key={p.key}>{p.tip}</li>
+                ))}
               </ul>
-            </details>
+            </Aufklapper>
           </div>
         )}
       </div>

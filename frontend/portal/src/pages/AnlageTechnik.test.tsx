@@ -95,7 +95,7 @@ describe('StammdatenEditForm (Meine Anlage - Stammdaten + Netzanschluss)', () =>
     saveFrame.mockRestore();
   });
 
-  it('Netzanschluss: „Bezug höchstens" ist nie leer - ein ungültiger Wert blockt vor jedem Speichern', async () => {
+  it('Netzanschluss: „Bezug höchstens" bleibt leer lassbar - gespeichert wird nur die Einspeisung (Review 1, Punkt 7a)', async () => {
     const updateSite = vi.spyOn(api, 'updateSite').mockResolvedValue(eegSite);
     const saveFrame = vi.spyOn(api, 'saveCustomerChargingFrame')
       .mockResolvedValue({ gridLimitKw: 30, priorityChargePointIds: [] });
@@ -104,6 +104,22 @@ describe('StammdatenEditForm (Meine Anlage - Stammdaten + Netzanschluss)', () =>
       <StammdatenEditForm site={eegSite} nur="netzanschluss" gridLimitKw={30} onCancel={() => {}} onSaved={onSaved} />,
     );
     fireEvent.change(screen.getByLabelText('Bezug höchstens (kW)'), { target: { value: '' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+    await waitFor(() => expect(onSaved).toHaveBeenCalled());
+    expect(saveFrame).not.toHaveBeenCalled();
+    expect(updateSite).toHaveBeenCalledWith('s-1', expect.objectContaining({ maxFeedInKw: null }));
+    updateSite.mockRestore();
+    saveFrame.mockRestore();
+  });
+
+  it('Netzanschluss: ein ungültiger (nicht leerer) Bezug blockt vor jedem Speichern', async () => {
+    const updateSite = vi.spyOn(api, 'updateSite').mockResolvedValue(eegSite);
+    const saveFrame = vi.spyOn(api, 'saveCustomerChargingFrame')
+      .mockResolvedValue({ gridLimitKw: 30, priorityChargePointIds: [] });
+    render(
+      <StammdatenEditForm site={eegSite} nur="netzanschluss" gridLimitKw={30} onCancel={() => {}} onSaved={() => {}} />,
+    );
+    fireEvent.change(screen.getByLabelText('Bezug höchstens (kW)'), { target: { value: 'abc' } });
     fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
     expect(await screen.findByText(/Bezug höchstens als Zahl in kW/)).toBeInTheDocument();
     expect(saveFrame).not.toHaveBeenCalled();
@@ -567,7 +583,10 @@ describe('Einstellungen · die kurze Liste (E5)', () => {
     // Die Box und die App-Einrichtung sind umgezogen.
     expect(document.getElementById('technik-geraet')).toBeNull();
     expect(document.getElementById('technik-app')).toBeNull();
-    expect(screen.getByRole('link', { name: 'Aufbau' })).toHaveAttribute('href', '#/anlage/s-1/modell');
+    // vp-anlage-konzept-n1 Scheibe S3 (Review 1, Punkt 6): der Satz "Geräte und VoltPilot-Boxen
+    // richten Sie im Aufbau ein." verlinkte seit der Seiten-Verschmelzung (E1 = A) nur noch auf
+    // sich selbst - er ist entfallen.
+    expect(screen.queryByRole('link', { name: 'Aufbau' })).toBeNull();
     restore();
   });
 
@@ -1286,23 +1305,32 @@ describe('Einstellungen · von VoltPilot eingerichtet (Schloss)', () => {
     restore();
   });
 
-  it('③ bleibt als Schutz-Streifen - und behauptet „nur Solarladen" nur, wenn es gilt', async () => {
+  // vp-anlage-konzept-n1 Scheibe S3 (Review 1, Punkt 6): die frühere Schutz-Fußzeile der ganzen
+  // Seite (`.vp-set-schutz`) ist entfallen - „EEG: nur Solarladen" wirkt jetzt am Netzladen-
+  // Schalter selbst, der Rest (§14a-Schutz, ggf. Negativpreis-Abregelung) im Netzanschluss-Blatt
+  // unter „Details" (Punkt 7d), dieselbe Ableitung (`protectionItems`) wie bisher.
+  it('„EEG: nur Solarladen" steht am Netzladen-Schalter, §14a im Netzanschluss-Blatt - und behauptet nur, was gilt', async () => {
     const { restore } = await renderEinstellungen();
-    const streifen = document.querySelector('.vp-set-schutz') as HTMLElement;
-    expect(within(streifen).getByText('§ 14a-Schutz')).toBeInTheDocument();
-    expect(within(streifen).getByText('EEG: nur Solarladen')).toBeInTheDocument();
+    expect(document.querySelector('.vp-set-schutz')).toBeNull();
+    const netzladenZeile = document.getElementById('technik-netzladen') as HTMLElement;
+    expect(within(netzladenZeile).getByText(/Ihr Speicher wird ausschließlich mit eigenem Solarstrom geladen/)).toBeInTheDocument();
+    const dialog = await blatt('Netzanschluss');
+    fireEvent.click(within(dialog).getByText('Details'));
+    expect(within(dialog).getByText(/§ 14a EnWG/)).toBeInTheDocument();
     // N4: feste Vergütung (eigenverbrauch, kein Netzladen) regelt nie wegen
-    // des Preises ab - die Zeile behauptet das dann auch nicht.
-    expect(within(streifen).queryByText('Negativpreis-Abregelung')).toBeNull();
+    // des Preises ab - das Blatt behauptet das dann auch nicht.
+    expect(within(dialog).queryByText(/an der Börse/)).toBeNull();
     restore();
   });
 
   it('… und lässt „nur Solarladen" weg, sobald das Netzladen erlaubt ist - dann regelt die Anlage auch bei Negativpreis ab', async () => {
     const { restore } = await renderEinstellungen({ netzladenErlaubt: true });
-    const streifen = document.querySelector('.vp-set-schutz') as HTMLElement;
-    expect(within(streifen).getByText('§ 14a-Schutz')).toBeInTheDocument();
-    expect(within(streifen).queryByText('EEG: nur Solarladen')).toBeNull();
-    expect(within(streifen).getByText('Negativpreis-Abregelung')).toBeInTheDocument();
+    const netzladenZeile = document.getElementById('technik-netzladen') as HTMLElement;
+    expect(within(netzladenZeile).queryByText(/ausschließlich mit eigenem Solarstrom/)).toBeNull();
+    const dialog = await blatt('Netzanschluss');
+    fireEvent.click(within(dialog).getByText('Details'));
+    expect(within(dialog).getByText(/§ 14a EnWG/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/an der Börse/)).toBeInTheDocument();
     restore();
   });
 });
@@ -1491,6 +1519,13 @@ describe('AP-03 IP-12 · Rechte an der kurzen Liste', () => {
     expect(within(gruppe).getAllByRole('note').length).toBeGreaterThan(0);
     // Netzanschluss braucht "grenze.eintragen" - ein eigenes Recht, das diese Person behält.
     expect(within(gruppe).getByRole('button', { name: /Netzanschluss/ })).toBeInTheDocument();
+    // vp-anlage-konzept-n1 Scheibe S3 (Review 1, Punkt 7c): das Blatt selbst trägt ZWEI Felder mit
+    // ZWEI verschiedenen Rechten - "Bezug höchstens" (`grenze.eintragen`, bleibt bedienbar) und
+    // "Einspeisung höchstens" (`anlage.verwalten`, fehlt hier) sind deshalb einzeln zu bewerten.
+    const dialog = await blatt('Netzanschluss');
+    expect(within(dialog).getByLabelText('Bezug höchstens (kW)')).toBeEnabled();
+    expect(within(dialog).queryByLabelText('Einspeisung höchstens (kW)')).toBeNull();
+    expect(within(dialog).getAllByText('Dafür fehlt Ihnen das Recht.').length).toBeGreaterThan(0);
     spies.forEach((m) => m.mockRestore());
   });
 });

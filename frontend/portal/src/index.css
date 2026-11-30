@@ -3106,6 +3106,19 @@ button.vp-cl-item.is-off .vp-cl-label {
   .vp-add-anlage-label {
     display: none;
   }
+  /* §6.2 (Scheibe S3): „Hinzufügen" wird am Telefon ein runder Plus-Knopf - der
+     Text bleibt für Vorlesegeräte (`.vp-sr-only` wäre hier zu viel, der Linktext
+     selbst reicht als Name). */
+  .vp-anlage-add-knopf {
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border-radius: 50%;
+    justify-content: center;
+  }
+  .vp-anlage-add-label {
+    display: none;
+  }
   .vp-context {
     max-width: 150px;
   }
