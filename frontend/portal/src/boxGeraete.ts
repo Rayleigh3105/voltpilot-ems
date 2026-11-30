@@ -17,6 +17,7 @@ import { aufbauBaum, type AufbauAnlage, type AufbauBox, type AufbauEingabe, type
 import { sortiereGeraete } from './aufbauGruppen';
 import { kastenSatz } from './aufbauTabelle';
 import { ANFRAGEN_GRENZE, boxLast, lastText, MESSWERTE_GRENZE, wegLast, type WegLast } from './boxUebersicht';
+import { NBSP } from './format';
 import { boxRefOf } from './geraetAdresse';
 import { geraetAdressierbar, type GeraetTon } from './geraetSeite';
 import { ioBindungenAus, plantModel } from './komponenten';
@@ -186,7 +187,7 @@ export interface BoxGeraeteEingabe {
   anlagenNamen?: ReadonlyMap<string, string>;
 }
 
-const mehrzahl = (n: number, eins: string, viele: string) => `${n} ${n === 1 ? eins : viele}`;
+const mehrzahl = (n: number, eins: string, viele: string) => `${n}${NBSP}${n === 1 ? eins : viele}`;
 
 /** Die Geräte an einer Box mit Anbindung und Last (GE-4). */
 export function boxGeraeteBlock(e: BoxGeraeteEingabe): BoxGeraeteBlock {

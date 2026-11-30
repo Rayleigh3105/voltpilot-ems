@@ -583,12 +583,14 @@ function BoxZeile({
             <span className="vp-auf-mono">
               <Treffer text={b.ref} begriffe={begriffe} />
             </span>
-            {/* Geschützte Leerzeichen um den Punkt (Review PR #2064): sonst brach die Zeile hinter ihm um und
-                „· 3 Geräte" stand als eigene Zeile, die mit dem Punkt beginnt. */}
-            {'\u00a0·\u00a0'}
+            {/* Geschütztes Leerzeichen VOR dem Punkt, ein gewöhnliches danach (Review PR #2064 Punkt 1): der
+                Punkt hängt am vorigen Teil, die Zeile darf nur NACH ihm umbrechen - nie davor, sonst stünde
+                „· 3 Geräte" allein in der nächsten Zeile. kastenSatz liefert seine Angaben schon als nicht
+                umbrechende Einheiten. */}
+            {'\u00a0· '}
             {kastenSatz(b.geraete, b.wege)}
-            {b.last && `\u00a0·\u00a0${b.last}`}
-            {software && <span className="vp-auf-nur-mobil"> · holt neue Software</span>}
+            {b.last && `\u00a0· ${b.last}`}
+            {software && <span className="vp-auf-nur-mobil">{'\u00a0· holt\u00a0neue\u00a0Software'}</span>}
           </small>
         </span>
       </span>

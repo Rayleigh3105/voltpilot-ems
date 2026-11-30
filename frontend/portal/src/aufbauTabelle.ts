@@ -33,6 +33,7 @@ import {
   type RestEingabe,
 } from './aufbauGruppen';
 import { restWort } from './verbrauchKomposition';
+import { NBSP } from './format';
 import { normalisiereSuche, passt, suchBegriffe } from './picker/suche';
 
 export type FilterSchluessel = 'art' | 'zustand' | 'box' | 'marke';
@@ -547,7 +548,11 @@ export function kurzfilter(zustand: ZustandKlasse): AufbauFilter {
   return { ...LEERER_FILTER, zustand: [zustand] };
 }
 
-const mehrzahl = (n: number, eins: string, viele: string) => `${n} ${n === 1 ? eins : viele}`;
+// S2 (Review PR #2064 Punkt 1): jede Angabe bleibt EINE nicht umbrechende Einheit (geschützte Leerzeichen
+// statt gewöhnlicher) - sonst zerriss der Zeilenumbruch am Telefon „1 Anschluss offen" mitten im Satz, und der
+// Trenner „·" konnte am Zeilenanfang landen. Der Trenner selbst hängt am VORIGEN Teil (geschütztes Leerzeichen
+// davor, ein gewöhnliches danach) - eine Zeile darf deshalb nach „·" umbrechen, nie VOR ihm.
+const mehrzahl = (n: number, eins: string, viele: string) => `${n}${NBSP}${(n === 1 ? eins : viele).replace(/ /g, NBSP)}`;
 
 /** Gateways an einem Ort: „1 Gateway"; null = keins. */
 export function gatewaySatz(wege: readonly AufbauWeg[]): string | null {
@@ -567,5 +572,5 @@ export function kastenSatz(geraete: readonly AufbauGeraet[], wege: readonly Aufb
     offen > 0 ? mehrzahl(offen, 'Anschluss offen', 'Anschlüsse offen') : null,
   ]
     .filter(Boolean)
-    .join(' · ');
+    .join(`${NBSP}· `);
 }

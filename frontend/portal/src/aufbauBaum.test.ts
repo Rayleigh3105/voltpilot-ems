@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { NBSP } from './format';
 import type {
   Device,
   EntityLocalSetup,
@@ -519,7 +520,7 @@ describe('aufbauBaum — reine Erzeugeranlage (EZ-20)', () => {
       ['DQ-1', 'Modbus TCP · 192.168.4.165:503', 'box-gore'],
     ]);
     expect([b.geraete[0].unterzeile, b.geraete[0].anbindungText]).toEqual(['WAGO PFC200', 'Modbus TCP · 192.168.4.165:503']);
-    expect(kastenSatz(b.geraete, b.wege)).toBe('1 Gerät');
+    expect(kastenSatz(b.geraete, b.wege)).toBe(`1${NBSP}Gerät`);
     expect(tabellenZeilen(baum, LEERER_FILTER, ALLES_OFFEN).map((z) => z.typ)).toEqual(['anlage', 'geraet', 'box']);
     expect(baum.anlagen[0].geraeteZahl).toBe(1);
     expect(aufbauZahlen(baum, LEERER_FILTER).geraete).toBe(1);
@@ -829,14 +830,14 @@ describe('aufbauBaum — ein Eintrag je Kasten (GE-1)', () => {
         'anlage@0', 'geraet@1:wr', 'gateway@1:DQ-3',
         'geraet@2:buero', 'geraet@2:haupt', 'geraet@2:kompressor', 'geraet@2:licht', 'box@1',
       ]);
-      expect(kastenSatz(b.geraete, b.wege)).toBe('5 Geräte · 1 Gateway');
+      expect(kastenSatz(b.geraete, b.wege)).toBe(`5${NBSP}Geräte${NBSP}· 1${NBSP}Gateway`);
       expect(aufbauZahlen(baum, LEERER_FILTER)).toMatchObject({ geraete: 5, gateways: 1, achtung: 0 });
     });
 
     it('nur das Gateway und seine vier Zähler: „4 Geräte · 1 Gateway" (Abnahme §9)', () => {
       const e = eingabeGateway();
       const b = aufbauBaum({ ...e, karten: e.karten!.slice(1), datenquellen: [GW] }).anlagen[0].boxen[0];
-      expect(kastenSatz(b.geraete, b.wege)).toBe('4 Geräte · 1 Gateway');
+      expect(kastenSatz(b.geraete, b.wege)).toBe(`4${NBSP}Geräte${NBSP}· 1${NBSP}Gateway`);
     });
 
     it('ein Gerät hinter dem Gateway nennt seine Geräte-ID und „über das Gateway"; der 1 : 1-Weg steht am Gerät', () => {
@@ -871,7 +872,7 @@ describe('aufbauBaum — ein Eintrag je Kasten (GE-1)', () => {
         ['offen', 'Anschluss ohne Gerät', 'Modbus TCP · 192.168.10.40:502 · Geräte-ID 1 · Kennung DQ-5', 'Angefangen', null],
       ]);
       expect(typen(tabellenZeilen(baum, LEERER_FILTER, ALLES_OFFEN))).toEqual(['anlage@0', 'geraet@1:wr', 'anschluss@1:DQ-5', 'box@1']);
-      expect(kastenSatz(b.geraete, b.wege)).toBe('1 Gerät · 1 Anschluss offen');
+      expect(kastenSatz(b.geraete, b.wege)).toBe(`1${NBSP}Gerät${NBSP}· 1${NBSP}Anschluss${NBSP}offen`);
       // Ein Anschluss ist kein Gerät: er zählt weder als Gerät noch in „brauchen Aufmerksamkeit".
       expect(aufbauZahlen(baum, LEERER_FILTER)).toMatchObject({ geraete: 1, gateways: 0, achtung: 0 });
     });

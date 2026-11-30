@@ -555,19 +555,19 @@ describe('boxSeite · die Geräte an ihr', () => {
       id: 'as-e-as',
       titel: 'Anlagensteuerung',
       typ: 'WAGO PFC200',
-      anbindung: 'Modbus TCP · 192.168.4.165:503 · Last 51\u00a0%',
+      anbindung: 'Modbus TCP · 192.168.4.165:503 · Last\u00a051\u00a0%',
       zustand: 'Liefert Daten',
       ton: 'ok',
       href: '#/anlage/site-gore/geraet/edge-5mz8bdd/as-e-as',
       quelleId: 'dq-1',
     }]);
     expect([g.gateways, g.offen]).toEqual([[], []]);
-    expect(g.summe).toBe('Zusammen 12 von 30 Anfragen/min · 305 von 600 Messwerten/min · Last 51\u00a0%');
+    expect(g.summe).toBe('Zusammen 12 von 30 Anfragen/min · 305 von 600 Messwerten/min · Last\u00a051\u00a0%');
     // Bühne, Liste und Aufbau zählen dieselben Geräte.
     expect(v.buehneSatz).toBe('1 von 1 Gerät liefert Daten.');
     const ast = aufbauDerAnlage(d)!.boxen[0];
-    expect(kastenSatz(ast.geraete, ast.wege)).toBe('1 Gerät');
-    expect(g.kurz).toBe('1 Gerät · Last 51\u00a0%');
+    expect(kastenSatz(ast.geraete, ast.wege)).toBe('1\u00a0Gerät');
+    expect(g.kurz).toBe('1\u00a0Gerät · Last\u00a051\u00a0%');
   });
 
   it('Gore mit gestörtem Weg: das Gerät steht auf Achtung und liefert nicht — ein Zustand für Bühne und Liste', () => {
@@ -585,9 +585,9 @@ describe('boxSeite · die Geräte an ihr', () => {
     expect(g.eintraege[0].anbindung).toBe('Modbus TCP · 192.168.4.165:503');
     expect(g.summe).toBeNull();
     expect(g.summeLeer).toBe('Ihre Last meldet die Box noch nicht je Anschluss.');
-    expect(g.kurz).toBe('1 Gerät · Last nicht gemeldet');
-    expect(lastText(0.2)).toBe('Last unter 1\u00a0%');
-    expect(lastText(0)).toBe('Last 0\u00a0%');
+    expect(g.kurz).toBe('1\u00a0Gerät · Last\u00a0nicht\u00a0gemeldet');
+    expect(lastText(0.2)).toBe('Last\u00a0unter\u00a01\u00a0%');
+    expect(lastText(0)).toBe('Last\u00a00\u00a0%');
   });
 
   it('ohne `…/geraete` bleibt die Zuordnung unbekannt: keine Anbindung, die Last zählt trotzdem', () => {
@@ -596,7 +596,7 @@ describe('boxSeite · die Geräte an ihr', () => {
     expect(g.eintraege.map((e) => [e.id, e.anbindung])).toEqual([['as-e-as', null]]);
     expect(g.offen).toEqual([]);
     expect(g.zuordnungUnbekannt).toBe(true);
-    expect(g.summe).toContain('Last 51');
+    expect(g.summe).toContain('Last\u00a051');
   });
 
   it('Gateway-Form: ein Gerät direkt, das Gateway mit vier Geräten darunter, ein offener Anschluss — Last je Weg und Summe', () => {
@@ -604,31 +604,31 @@ describe('boxSeite · die Geräte an ihr', () => {
     const v = seiteVon(d, 'VP-HS-0001');
     const g = v.geraete!;
     expect(g.eintraege.map((e) => [e.titel, e.anbindung])).toEqual([
-      ['Wechselrichter Dach', 'SunSpec-Modbus · 192.168.10.20:502 · Last 13\u00a0%'],
+      ['Wechselrichter Dach', 'SunSpec-Modbus · 192.168.10.20:502 · Last\u00a013\u00a0%'],
     ]);
     expect(g.gateways.map((w) => [w.titel, w.weg, w.zeile, w.geraete.map((e) => e.anbindung)])).toEqual([[
       'Zählergateway Halle',
       'Modbus TCP · 192.168.10.31:502 · Geräte-IDs 1–4 · Kennung DQ-3',
-      '4 Geräte · Last 23\u00a0%',
+      '4\u00a0Geräte · Last\u00a023\u00a0%',
       // Nach Namen wie im Aufbau: „Zähler buero" (Geräte-ID 4) zuerst.
       ['Geräte-ID 4', 'Geräte-ID 1', 'Geräte-ID 2', 'Geräte-ID 3'],
     ]]);
     // Hinter dem Gateway wechselt niemand die Box für EIN Gerät: der Weg gehört dem Gateway.
     expect(g.gateways[0].geraete.every((e) => e.quelleId === null && e.href != null)).toBe(true);
     expect(g.offen.map((w) => [w.titel, w.weg])).toEqual([
-      ['Anschluss ohne Gerät', 'Modbus TCP · 192.168.10.40:502 · Geräte-ID 1 · Kennung DQ-5 · Last 3\u00a0%'],
+      ['Anschluss ohne Gerät', 'Modbus TCP · 192.168.10.40:502 · Geräte-ID 1 · Kennung DQ-5 · Last\u00a03\u00a0%'],
     ]);
-    expect(g.summe).toBe('Zusammen 12 von 30 Anfragen/min · 186 von 600 Messwerten/min · Last 40\u00a0%');
+    expect(g.summe).toBe('Zusammen 12 von 30 Anfragen/min · 186 von 600 Messwerten/min · Last\u00a040\u00a0%');
     expect([g.anzahl, g.liefern]).toEqual([5, 5]);
     expect(v.buehneSatz).toBe('5 von 5 Geräten liefern Daten.');
     const ast = aufbauDerAnlage(d)!.boxen[0];
-    expect(kastenSatz(ast.geraete, ast.wege)).toBe('5 Geräte · 1 Gateway · 1 Anschluss offen');
+    expect(kastenSatz(ast.geraete, ast.wege)).toBe('5\u00a0Geräte\u00a0· 1\u00a0Gateway\u00a0· 1\u00a0Anschluss\u00a0offen');
   });
 
   it('ein Weg ohne Meldung wird in der Summe genannt, nicht als Null gezählt', () => {
     const [wr, gw, offen] = hsWege(NOW);
     const g = seiteVon(gatewayForm(NOW, { datenquellen: [wr, gw, { ...offen, rueckmeldung: null }] }), 'VP-HS-0001').geraete!;
-    expect(g.summe).toBe('Zusammen 11 von 30 Anfragen/min · 176 von 600 Messwerten/min · Last 37\u00a0% · ohne Meldung: DQ-5');
+    expect(g.summe).toBe('Zusammen 11 von 30 Anfragen/min · 176 von 600 Messwerten/min · Last\u00a037\u00a0% · ohne Meldung: DQ-5');
     expect(g.offen[0].weg).not.toContain('Last');
   });
 
@@ -643,7 +643,7 @@ describe('boxSeite · die Geräte an ihr', () => {
     const hofSeite = seiteVon(d, 'VP-HS-0002').geraete!;
     expect(halle.eintraege.map((e) => e.id)).toEqual([]);
     expect(hofSeite.eintraege.map((e) => [e.id, e.href])).toEqual([['src-wr', '#/anlage/site-hs/geraet/VP-HS-0002/src-wr']]);
-    expect(hofSeite.summe).toContain('Last 13');
+    expect(hofSeite.summe).toContain('Last\u00a013');
     expect([halle.anzahl, hofSeite.anzahl]).toEqual([4, 1]);
   });
 
@@ -651,7 +651,7 @@ describe('boxSeite · die Geräte an ihr', () => {
     const fremd = dq({ id: 'dq-7', kennzeichen: 'DQ-7', anlage: 'site-2', rueckmeldung: liefert(NOW, 3, 60) }, { id: 'box-gore', name: null });
     const g = seiteVon(goreForm(NOW, { datenquellen: [goreDq1(NOW), fremd] }), 'edge-5mz8bdd').geraete!;
     expect(g.fremd).toBe('Außerdem liest diese Box für Halle 2: DQ-7 — dort im Aufbau.');
-    expect(g.summe).toBe('Zusammen 15 von 30 Anfragen/min · 365 von 600 Messwerten/min · Last 61\u00a0%');
+    expect(g.summe).toBe('Zusammen 15 von 30 Anfragen/min · 365 von 600 Messwerten/min · Last\u00a061\u00a0%');
     expect(g.eintraege).toHaveLength(1);
   });
 

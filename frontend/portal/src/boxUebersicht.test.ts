@@ -97,17 +97,17 @@ describe('Box-Übersicht · reine Ableitungen', () => {
     };
 
     it('Gore: „1 Gerät · Last 51 %" statt „Liest 1 Datenquelle" — die Steuerung ist das Gerät, DQ-1 ihr Weg', () => {
-      expect(beide(goreForm(NOW))).toEqual({ zeile: '1 Gerät · Last 51\u00a0%', seite: '1 Gerät · Last 51\u00a0%' });
+      expect(beide(goreForm(NOW))).toEqual({ zeile: '1\u00a0Gerät · Last\u00a051\u00a0%', seite: '1\u00a0Gerät · Last\u00a051\u00a0%' });
     });
 
     it('Gateway-Form: Geräte hinter dem Gateway zählen, Gateway und offener Anschluss stehen daneben', () => {
-      const satz = '5 Geräte · 1 Gateway · 1 Anschluss offen · Last 40\u00a0%';
+      const satz = '5\u00a0Geräte\u00a0· 1\u00a0Gateway\u00a0· 1\u00a0Anschluss\u00a0offen · Last\u00a040\u00a0%';
       expect(beide(gatewayForm(NOW))).toEqual({ zeile: satz, seite: satz });
     });
 
     it('meldet die Box keine Zahl, steht keine da — nie „0 %"; liest sie keinen Weg, steht keine Last', () => {
-      expect(beide(goreForm(NOW, { datenquellen: [goreDq1(NOW, { rueckmeldung: null })] })).zeile).toBe('1 Gerät · Last nicht gemeldet');
-      expect(beide(goreForm(NOW, { datenquellen: [] })).zeile).toBe('1 Gerät');
+      expect(beide(goreForm(NOW, { datenquellen: [goreDq1(NOW, { rueckmeldung: null })] })).zeile).toBe('1\u00a0Gerät · Last\u00a0nicht\u00a0gemeldet');
+      expect(beide(goreForm(NOW, { datenquellen: [] })).zeile).toBe('1\u00a0Gerät');
     });
 
     it('die Last zählt jeden Weg, den die Box liest, als Summe — auch für eine Nachbaranlage; archivierte nie', () => {
@@ -116,9 +116,9 @@ describe('Box-Übersicht · reine Ableitungen', () => {
       const alt = { ...fremd, id: 'dq-8', kennzeichen: 'DQ-8', archiviert_am: '2026-10-01T00:00:00Z' };
       const l = boxLast('box-hs', [wr, gw, fremd, alt]);
       expect(l.quellen.map((q) => q.kennzeichen)).toEqual(['DQ-1', 'DQ-3', 'DQ-9']);
-      expect([l.last.anfragen, l.last.messwerte, l.kurz]).toEqual([17, 176, 'Last 57\u00a0%']);
+      expect([l.last.anfragen, l.last.messwerte, l.kurz]).toEqual([17, 176, 'Last\u00a057\u00a0%']);
       expect(boxLast('box-andere', [wr, gw]).kurz).toBeNull();
-      expect(lastText(0.2)).toBe('Last unter 1\u00a0%');
+      expect(lastText(0.2)).toBe('Last\u00a0unter\u00a01\u00a0%');
     });
   });
 
