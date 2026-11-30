@@ -670,7 +670,6 @@
   overflow: hidden;
   min-width: 0;
 }
-.vp-auf-t-kopf,
 .vp-auf-t-zeile {
   display: grid;
   /* B2 (UI/UX-Wartung u1): „Art" stand oft halb leer, während „Zustand" nebenan
@@ -683,19 +682,6 @@
   align-items: center;
   padding: 0 var(--vp-space-2) 0 var(--vp-space-3);
   min-width: 0;
-}
-.vp-auf-t-kopf {
-  min-height: 34px;
-  background: var(--vp-bg-light);
-  border-bottom: 1px solid var(--vp-auf-haar);
-  font-size: 0.68rem;
-  font-weight: var(--vp-weight-bold);
-  letter-spacing: var(--vp-tracking-wide);
-  text-transform: uppercase;
-  color: var(--vp-text-gray);
-}
-.vp-auf-t-kopf .is-rechts {
-  text-align: right;
 }
 .vp-auf-t-zeile {
   min-height: 52px;
@@ -1207,9 +1193,6 @@ a.vp-auf-t-titel:hover .vp-auf-t-kuerze,
   .vp-auf-t-zeile.is-geraet > .vp-auf-t-name > .vp-auf-t-auf-platz,
   .vp-auf-t-zeile.is-box > .vp-auf-t-name > .vp-auf-t-auf-platz {
     display: block;
-  }
-  .vp-auf-t-kopf {
-    display: none;
   }
   /* Tiefe ohne Einzug: der Name braucht am Telefon jeden Pixel (ein Einzug ließ „Speicher Scheune“ mitten im Wort
      brechen). Statt dessen laufen am linken Zeilenrand so viele feine Linien wie die Zeile Ebenen tief liegt - sie
