@@ -7,6 +7,8 @@ import java.sql.Connection;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.Map;
 import org.flywaydb.core.Flyway;
 import org.flywaydb.core.api.configuration.FluentConfiguration;
@@ -35,6 +37,20 @@ class MeasurementHistoryMoveMigrationTest {
 
     @Test
     void v49PreviewSchemaUpgradesWithoutChecksumDriftAndPreservesMoveHistory() throws Exception {
+        // Relative to "now", not a fixed calendar date: device_measurement_sample carries a
+        // 90-day retention policy (V48), and a fixed date ages past that window as real time
+        // passes, so TimescaleDB's retention job can drop the row mid-test (flaky "ResultSet
+        // not positioned properly" once the fixed date falls outside 90 days). Aligned well
+        // inside a 5-minute time_bucket (not just truncated to the second): the samples span
+        // 50 s and must stay in ONE bucket for the rollup counts below.
+        long bucketStart = Instant.now().minus(5, ChronoUnit.DAYS).getEpochSecond();
+        bucketStart -= bucketStart % 300;
+        Instant basis = Instant.ofEpochSecond(bucketStart + 60);
+        String t0 = basis.toString();
+        String t10 = basis.plusSeconds(10).toString();
+        String t30 = basis.plusSeconds(30).toString();
+        String t40 = basis.plusSeconds(40).toString();
+        String t50 = basis.plusSeconds(50).toString();
         flyway().target("20260849000000").load().migrate();
         execute("INSERT INTO tenant(id,name) VALUES ('" + TENANT + "','Upgrade tenant')");
         execute("INSERT INTO site(id,tenant_id,name) VALUES "
@@ -44,16 +60,16 @@ class MeasurementHistoryMoveMigrationTest {
                 + "('" + DEVICE + "','" + TENANT + "','" + SOURCE + "','upgrade-move','online')");
         execute("INSERT INTO device_measurement_sample (time,received_at,tenant_id,site_id,device_id,"
                 + "point_key,raw_text,quality,catalog_version,edge_sequence,aggregation_kind,long_term_cadence_s) "
-                + "VALUES ('2026-08-24T10:00:00Z','2026-08-24T10:00:00Z','" + TENANT + "','"
+                + "VALUES ('" + t0 + "','" + t0 + "','" + TENANT + "','"
                 + SOURCE + "','" + DEVICE + "','" + POINT
                 + "','9007199254740993','good','upgrade',1,'gauge',300)");
         execute("INSERT INTO device_measurement_event (occurred_at,tenant_id,site_id,device_id,point_key,"
                 + "event_kind,value_text,catalog_version,edge_sequence) VALUES "
-                + "('2026-08-24T10:00:00Z','" + TENANT + "','" + SOURCE + "','" + DEVICE + "','"
+                + "('" + t0 + "','" + TENANT + "','" + SOURCE + "','" + DEVICE + "','"
                 + POINT + "','state_change','before-move','upgrade',1)");
         execute("INSERT INTO device_measurement_sample (time,received_at,tenant_id,site_id,device_id,"
                 + "point_key,raw_numeric,quality,catalog_version,edge_sequence,aggregation_kind,long_term_cadence_s) "
-                + "VALUES ('2026-08-24T10:00:10Z','2026-08-24T10:00:10Z','" + TENANT + "','"
+                + "VALUES ('" + t10 + "','" + t10 + "','" + TENANT + "','"
                 + SOURCE + "','" + DEVICE + "','" + COUNTER_POINT
                 + "',100,'good','upgrade',3,'counter',300)");
 
@@ -74,20 +90,20 @@ class MeasurementHistoryMoveMigrationTest {
 
         execute("INSERT INTO device_measurement_sample (time,received_at,tenant_id,site_id,device_id,"
                 + "point_key,raw_numeric,quality,catalog_version,edge_sequence,aggregation_kind,long_term_cadence_s) "
-                + "VALUES ('2026-08-24T10:00:30Z','2026-08-24T10:00:30Z','" + TENANT + "','"
+                + "VALUES ('" + t30 + "','" + t30 + "','" + TENANT + "','"
                 + TARGET + "','" + DEVICE + "','" + POINT + "',8.5,'good','upgrade',2,'gauge',300)");
         execute("INSERT INTO device_measurement_sample (time,received_at,tenant_id,site_id,device_id,"
                 + "point_key,raw_numeric,quality,catalog_version,edge_sequence,aggregation_kind,long_term_cadence_s) "
-                + "VALUES ('2026-08-24T10:00:40Z','2026-08-24T10:00:40Z','" + TENANT + "','"
+                + "VALUES ('" + t40 + "','" + t40 + "','" + TENANT + "','"
                 + TARGET + "','" + DEVICE + "','" + COUNTER_POINT
                 + "',110,'good','upgrade',4,'counter',300)");
         execute("INSERT INTO device_measurement_sample (time,received_at,tenant_id,site_id,device_id,"
                 + "point_key,raw_numeric,quality,catalog_version,edge_sequence,aggregation_kind,long_term_cadence_s) "
-                + "VALUES ('2026-08-24T10:00:50Z','2026-08-24T10:00:50Z','" + TENANT + "','"
+                + "VALUES ('" + t50 + "','" + t50 + "','" + TENANT + "','"
                 + TARGET + "','" + DEVICE + "','" + COUNTER_POINT
                 + "',115,'good','upgrade',5,'counter',300)");
         execute("CALL refresh_device_measurement_rollup('device_measurement_rollup_5m',"
-                + "interval '5 minutes','2026-08-24T10:00:00Z')");
+                + "interval '5 minutes','" + t0 + "')");
         assertThat(count("SELECT count(*) FROM device_measurement_rollup_5m WHERE device_id='"
                 + DEVICE + "' AND point_key='" + POINT + "'")).isEqualTo(2L);
         assertThat(count("SELECT count(DISTINCT site_id) FROM device_measurement_rollup_5m WHERE device_id='"
@@ -123,7 +139,7 @@ class MeasurementHistoryMoveMigrationTest {
     private long count(String sql) throws SQLException {
         try (Connection c = POSTGRES.createConnection(""); Statement s = c.createStatement();
                 ResultSet rs = s.executeQuery(sql)) {
-            rs.next();
+            einzigeZeile(rs, sql);
             return rs.getLong(1);
         }
     }
@@ -131,7 +147,7 @@ class MeasurementHistoryMoveMigrationTest {
     private String text(String sql) throws SQLException {
         try (Connection c = POSTGRES.createConnection(""); Statement s = c.createStatement();
                 ResultSet rs = s.executeQuery(sql)) {
-            rs.next();
+            einzigeZeile(rs, sql);
             return rs.getString(1);
         }
     }
@@ -139,8 +155,15 @@ class MeasurementHistoryMoveMigrationTest {
     private java.math.BigDecimal decimal(String sql) throws SQLException {
         try (Connection c = POSTGRES.createConnection(""); Statement s = c.createStatement();
                 ResultSet rs = s.executeQuery(sql)) {
-            rs.next();
+            einzigeZeile(rs, sql);
             return rs.getBigDecimal(1);
+        }
+    }
+
+    /** {@code rs.next()}, aber mit einer lesbaren Meldung statt "ResultSet not positioned properly". */
+    private static void einzigeZeile(ResultSet rs, String sql) throws SQLException {
+        if (!rs.next()) {
+            throw new AssertionError("Keine Zeile für: " + sql);
         }
     }
 }
