@@ -245,8 +245,21 @@ function geraeteZeilen(
       // Vertrag §3.1 „Rest je Knoten": eigener Wert (am Netzanschluss die Zeile „im Haus", sonst die eigene
       // Messung) minus Summe der direkten Kinder - nur DIREKTE Kinder (R1), nie eine Summe über Ebenen hinweg.
       // Nie unter aktiver Suche/Filter (s. o.): `kinder` wäre dann eine Teilmenge.
-      if (!aktiv) {
-        const eigen: RestEingabe = { kw: wurzel ? (anlage.hausKw?.kw ?? null) : eigeneLeistungKw(g), label: g.titel };
+      // S2-Rest (§6.2 Punkt 2/7): ein Rest ergibt nur an der Wurzel oder an einem Knoten mit EIGENER
+      // Verbrauchsmessung einen Sinn (`eigeneLeistungKw` liest ausschließlich die Rolle `consumer`) - ohne
+      // sie trüge die Zeile nie eine Zahl, sondern IMMER „nicht bestimmbar", selbst wenn der Knoten (z. B.
+      // ein Wechselrichter mit einem daran hängenden Speicher) ganz gesund ist. Kein erfundener Blocker.
+      const eigeneMessungMoeglich = wurzel || g.karte.komponenten.some((c) => c.role === 'consumer');
+      if (!aktiv && eigeneMessungMoeglich) {
+        // Review (vp-anlage-konzept-n1, S2-Rest, Bericht §6.2 Punkt 6, D5 "EINE Ableitung"): `anlage.hausKw`
+        // kommt aus der Übersicht (`site.live`), NICHT aus derselben Topologie-Lesung wie die Netzanschluss-
+        // Zeile selbst - fehlt die Übersicht, meldet sich der Netzanschluss trotzdem ganz normal. Der
+        // Hinweis darf dann nicht IHN beschuldigen ("Netzanschluss meldet sich gerade nicht"), sonst
+        // widerspricht er der eigenen Zeile direkt darüber. „Hausverbrauch" trifft, WAS wirklich fehlt.
+        const eigen: RestEingabe = {
+          kw: wurzel ? (anlage.hausKw?.kw ?? null) : eigeneLeistungKw(g),
+          label: wurzel ? 'Hausverbrauch' : g.titel,
+        };
         const kinderEingabe: RestEingabe[] = kinder.map((k) => ({ kw: eigeneLeistungKw(k), label: k.titel }));
         const rest = restEinesKnotens(eigen, kinderEingabe);
         out.push({

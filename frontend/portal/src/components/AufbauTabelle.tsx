@@ -31,7 +31,7 @@ import {
   type AufbauGeraet,
   type AufbauWurzel,
 } from '../aufbauBaum';
-import type { ComponentHealth, ComponentRole, PlantComponent } from '../komponenten';
+import type { ComponentHealth, PlantComponent } from '../komponenten';
 import type { AdoptableSource } from '../rollen';
 import { anlageRoute, hashForRoute } from '../nav';
 import { UEMS_GERAETE_SUCHEN, UEMS_LISTE_DURCHSUCHEN } from '../glossar';
@@ -66,15 +66,6 @@ const HEALTH_WORT: Record<ComponentHealth, string | null> = {
   stale: 'veraltet',
   never: 'noch keine Daten',
   unknown: 'unbekannt',
-};
-
-/** Was eine Komponente in der Anlage ist - die Spalte „Art" einer Unterzeile. */
-const ROLLE_ART: Record<ComponentRole, string> = {
-  storage: 'Speicher',
-  pv: 'Erzeugung',
-  grid: 'Netzanschluss',
-  house: 'Hausverbrauch',
-  consumer: 'Verbraucher',
 };
 
 /** Zustandswörter kommen aus verschiedenen Quellen („verbunden", „Liefert Daten") - in der Spalte einheitlich. */
@@ -202,7 +193,12 @@ export function AufbauTabelle(p: AufbauTabelleProps) {
 
   return (
     <>
-      <Ort wurzel={p.wurzel} anlagenZahl={p.anlagenZahl} boxZahl={p.boxZahl} onAdresseNachtragen={p.onAdresseNachtragen} />
+      {/* S2-Rest (Bericht §6.2 Punkt 3): auf der Anlage-Seite gibt es keine Meta-Zeile "Standort … ST-1 …" -
+          der Standort ist dort schon eine Angabe, "ST-1" gehört in die Technik-Ansicht (S7). Am
+          Standort-Aufbau (mehrere Anlagen, kein Seitentitel, der das schon sagt) bleibt sie. */}
+      {!p.aufAnlageSeite && (
+        <Ort wurzel={p.wurzel} anlagenZahl={p.anlagenZahl} boxZahl={p.boxZahl} onAdresseNachtragen={p.onAdresseNachtragen} />
+      )}
 
       {werkzeugSichtbar && (
       <div className={`vp-auf-werkzeug${filterOffen ? ' is-filter-offen' : ''}${filterSchluessel.length === 0 ? ' is-ohne-filter' : ''}`}>
@@ -448,6 +444,11 @@ function Ort({
 function Zeile({ z, begriffe, p }: { z: TabellenZeile; begriffe: string[]; p: AufbauTabelleProps }) {
   switch (z.typ) {
     case 'anlage':
+      // S2-Rest (Bericht §6.2 Punkt 3): auf der Anlage-Seite gibt es keine Kopfzeile "Anlage X · N
+      // Box(en) · M Geräte" für die GEÖFFNETE Anlage - die Seite IST die Anlage, ihr Name steht schon
+      // im Seitenkopf. Eine Nachbar-Anlage am selben Standort (Wechseln/Öffnen) behält ihre Zeile -
+      // nur über sie lässt sich dorthin wechseln.
+      if (p.aufAnlageSeite && z.anlage.aktuell) return null;
       return <AnlageZeile z={z} p={p} />;
     case 'box':
       return <BoxZeile z={z} begriffe={begriffe} p={p} />;
@@ -577,11 +578,17 @@ function BoxZeile({
   p: AufbauTabelleProps;
 }) {
   const b = z.box;
-  const aktuell = z.anlage.aktuell;
   // Erstverbindung S2: holt die Box gerade neue Software, sagt die Zeile das statt ihres Zustands.
   const software = softwareZeile(p.softwareJeBox?.get(b.id), new Date());
+  // S2-Rest (§6.2 Punkt 4): die Box-Zeile ist ruhig - kein Knopf mehr darin. „Geräte suchen" gehört auf
+  // die Box-Seite (S5), „Hinzufügen" schon in den Seitenkopf (Review 2). Ein Tipp irgendwo in der Zeile
+  // führt dorthin, wie bei einer Geräte-Zeile.
+  const zeilenKlick = (e: MouseEvent<HTMLDivElement>) => {
+    if ((e.target as HTMLElement).closest('button, a, input')) return;
+    window.location.hash = b.href;
+  };
   return (
-    <div className={`vp-auf-t-zeile is-box${ebeneKlasse(1)}`} role="row" style={ebene(1)}>
+    <div className={`vp-auf-t-zeile is-box${ebeneKlasse(1)}`} role="row" style={ebene(1)} onClick={zeilenKlick}>
       <span role="cell" className="vp-auf-t-name">
         {/* S2 (E2 A, Bericht §6.2): die Box steht als eigene Zeile UNTER dem Baum, ihre Geräte stehen schon
             dort - kein Aufklappen mehr, das nichts mehr einklappen könnte. */}
@@ -612,70 +619,29 @@ function BoxZeile({
               {`\u00a0· ${kastenSatz(b.geraete, b.wege)}${b.last ? `\u00a0· ${b.last}` : ''}`}
             </span>
             {software && <span className="vp-auf-nur-mobil">{'\u00a0· holt\u00a0neue\u00a0Software'}</span>}
+            <span className="vp-auf-t-zustand">
+              {software ? (
+                <>
+                  <span className="vp-ustate vp-ustate-busy vp-auf-t-software" aria-hidden="true">
+                    <span className="vp-ustate-dot" />
+                  </span>
+                  <span className="w">{software.wort}</span>
+                  {software.zeit && <span className="vp-auf-t-zeit">{software.zeit}</span>}
+                </>
+              ) : (
+                <>
+                  <span className={`vp-health-dot ${TON_PUNKT[b.ton]}`} />
+                  <span className="w">{gross(b.zustandWort)}</span>
+                  {b.zustandZeit && <span className="vp-auf-t-zeit">{b.zustandZeit}</span>}
+                </>
+              )}
+            </span>
           </small>
         </span>
       </span>
-      <span role="cell" className="vp-auf-t-art">
-        VoltPilot-Box
-      </span>
-      <span role="cell" className="vp-auf-t-zustand">
-        {software ? (
-          <>
-            <span className="vp-ustate vp-ustate-busy vp-auf-t-software" aria-hidden="true">
-              <span className="vp-ustate-dot" />
-            </span>
-            <span className="w">{software.wort}</span>
-            {software.zeit && <small>{software.zeit}</small>}
-          </>
-        ) : (
-          <>
-            <span className={`vp-health-dot ${TON_PUNKT[b.ton]}`} />
-            <span className="w">{gross(b.zustandWort)}</span>
-            {b.zustandZeit && <small>{b.zustandZeit}</small>}
-          </>
-        )}
-      </span>
-      <span role="cell" className="vp-auf-t-aktion is-breit">
-        {/* Geräte suchen VOR Gerät hinzufügen (Captain-Befund): an der Box selbst, nicht erst nach
-            einem Abstecher ins Katalog-Modal - sobald sie schon Geräte trägt. Eine LEERE Box hat
-            bereits ihren eigenen, größeren Suchen-Knopf an der „leer"-Zeile - kein zweiter hier. */}
-        {aktuell && b.geraete.length > 0 && p.onGeraeteSuchen && (
-          <Recht aktion="geraet.einrichten"><button
-            type="button"
-            className="vp-auf-t-plus"
-            onClick={() => p.onGeraeteSuchen?.(b)}
-            aria-label={`${UEMS_GERAETE_SUCHEN} an ${b.name}`}
-          >
-            <Icon name="target" size={15} />
-            <span className="lbl" aria-hidden="true">
-              {UEMS_GERAETE_SUCHEN}
-            </span>
-          </button></Recht>
-        )}
-        {aktuell && p.onGeraetHinzufuegen && (
-          <Recht aktion="geraet.einrichten"><button
-            type="button"
-            className="vp-auf-t-plus"
-            onClick={() => p.onGeraetHinzufuegen?.(b)}
-            aria-label={`Gerät an ${b.name} hinzufügen`}
-          >
-            <Icon name="plus" size={15} />
-            <span className="lbl" aria-hidden="true">
-              Gerät
-            </span>
-          </button></Recht>
-        )}
-        {aktuell && (
-          <button
-            type="button"
-            className="vp-auf-t-mehr"
-            onClick={() => p.onBoxVerwalten(b)}
-            aria-label={`${b.name} verwalten`}
-            aria-haspopup="dialog"
-          >
-            <Icon name="more-horizontal" size={16} />
-          </button>
-        )}
+      <span role="cell" className="vp-auf-t-wert" />
+      <span role="cell" className="vp-auf-t-pfeil">
+        <Icon name="chevron-right" size={16} />
       </span>
     </div>
   );
@@ -702,13 +668,20 @@ function GeraetZeile({
    *
    * `g.id.startsWith('dev:')` allein reicht nicht: dasselbe Ersatzgerät trägt auch ein echtes,
    * einzelnes Selbstbau-Gerät ohne eigenen Transport (`komponenten.ts` `byDeviceId`, z. B. ein
-   * Heizstab am Shelly) - dort bleibt `fallbackDeviceLabel` der eigene Name der Komponente. Nur
-   * die Grundausstattungs-Bündelung ohne gemeldeten Wechselrichter fällt auf den generischen Namen
-   * „Wechselrichter" zurück (`fallbackDeviceLabel`) - genau das ist B2.
+   * Heizstab am Shelly) - dort bleibt `fallbackDeviceLabel` der eigene Name der Komponente. Nur die
+   * Grundausstattungs-Bündelung ohne gemeldeten Wechselrichter fällt auf einen der ZWEI generischen
+   * Namen zurück - „Wechselrichter" (trägt Speicher/Netz/Haus) oder „Gerät" (sonst) - genau das ist
+   * B2; S2-Rest (§6.2 Punkt 5) generalisiert von nur dem ersten auf beide Fälle.
    */
-  const istPlatzhalterVerbinden = p.istEinrichtung && g.id.startsWith('dev:') && g.titel === 'Wechselrichter';
+  const istPlatzhalterVerbinden =
+    p.istEinrichtung && g.id.startsWith('dev:') && (g.titel === 'Wechselrichter' || g.titel === 'Gerät');
   const hinweis = nurLesend || istPlatzhalterVerbinden ? null : p.hinweisFor(g);
   const wert = g.werte[0] ?? null;
+  // S2-Rest (§6.2 Punkt 1): nur das generische „liefert Daten" (keine eigene Aussage über das Gerät hinaus,
+  // `erzeugungseinheit.ts` Fallback ohne gelesenes `t_zustand`-Bit) wird vom Wert überflüssig - ein
+  // gelesener Betriebszustand wie „läuft begrenzt" sagt etwas, das der Wert NICHT trägt, und bleibt darum
+  // immer stehen, auch neben einem Wert.
+  const generischesZustandswort = g.zustandWort.trim().toLocaleLowerCase('de-DE') === 'liefert daten';
   // Ein Gerät mit eigener Seite springt dorthin - nie mehr über ein Modal. Nur ohne Seite (verwaist, neu
   // gefunden, keine Geräteseite) bleibt der Kurzblick der einzige Ort - er trägt dort Entfernen, Zuordnung
   // ändern und Komponente löschen unverändert selbst (`Kurzblick`/`KurzblickFuss`, S2 Bericht §6.2 „keine
@@ -755,7 +728,7 @@ function GeraetZeile({
         <span className="vp-auf-t-text">
           {istPlatzhalterVerbinden ? (
             <button type="button" className="vp-auf-t-titel" onClick={() => p.onGeraeteSuchenHaupt?.()}>
-              <span className="vp-auf-t-kuerze">Wechselrichter verbinden</span>
+              <span className="vp-auf-t-kuerze">{g.titel} verbinden</span>
             </button>
           ) : href ? (
             <a className="vp-auf-t-titel" href={href}>
@@ -778,6 +751,14 @@ function GeraetZeile({
           <small>
             {istPlatzhalterVerbinden ? (
               <span className="vp-auf-t-kuerze">Tippen, um zu suchen</span>
+            ) : g.ton !== 'ok' ? (
+              // S2-Rest (§6.2 Punkt 1): „eine kleine Zeile (Modell ODER Zustand)" - ein Problem ERSETZT das
+              // Modell, es steht nicht zusätzlich daneben in einer eigenen Spalte.
+              <span className="vp-auf-t-zustand">
+                <span className={`vp-health-dot ${TON_PUNKT[g.ton]}`} />
+                <span className="w">{gross(g.zustandWort)}</span>
+                {g.zustandZeit && <span className="vp-auf-t-zeit">{g.zustandZeit}</span>}
+              </span>
             ) : (
               <span className="vp-auf-t-kuerze">
                 {/* Review PR #2064 Punkt 2 (4. Runde): die Modellbezeichnung (vor dem ersten „·") bricht nie
@@ -798,6 +779,20 @@ function GeraetZeile({
                 })()}
               </span>
             )}
+            {/* S2-Rest (§6.2 Punkt 1): „Liefert Daten" erscheint nur, wenn es etwas sagt - normal ist der
+                Wert selbst die Aussage. Ein gelesener Betriebszustand wie „läuft begrenzt" (nicht das
+                generische „liefert Daten") sagt dagegen etwas, das kein Wert trägt, und bleibt IMMER
+                stehen. Ohne eigenen Wert (z. B. eine Steuerung ohne Ist-Leistung) trüge die Zeile sonst gar
+                kein Zeichen mehr, dass sie überhaupt lebt - auch das generische Wort bleibt dann stehen. */}
+            {!istPlatzhalterVerbinden && g.ton === 'ok' && (!generischesZustandswort || !wert) && (
+              <span className="vp-auf-t-zustand">
+                <span className={`vp-health-dot ${TON_PUNKT[g.ton]}`} />
+                <span className="w">{gross(g.zustandWort)}</span>
+              </span>
+            )}
+            {!istPlatzhalterVerbinden && g.ton === 'ok' && generischesZustandswort && wert && g.zustandZeit && (
+              <span className="vp-auf-t-zeit">{g.zustandZeit}</span>
+            )}
             {/* GE-1: der Weg steht am Gerät — ein eigenes Stück der Zeile, das als Ganzes umbricht, nie abgeschnitten
                 hinter dem Modell. */}
             {!istPlatzhalterVerbinden && g.anbindungText && (
@@ -817,18 +812,6 @@ function GeraetZeile({
             )}
           </small>
         </span>
-      </span>
-      <span role="cell" className="vp-auf-t-art" title={istPlatzhalterVerbinden ? undefined : g.artWort}>
-        {!istPlatzhalterVerbinden && <Treffer text={g.artWort} begriffe={begriffe} />}
-      </span>
-      <span role="cell" className="vp-auf-t-zustand">
-        {!istPlatzhalterVerbinden && (
-          <>
-            <span className={`vp-health-dot ${TON_PUNKT[g.ton]}`} />
-            <span className="w">{gross(g.zustandWort)}</span>
-            {g.zustandZeit && <small>{g.zustandZeit}</small>}
-          </>
-        )}
       </span>
       <span role="cell" className="vp-auf-t-wert">
         {istPlatzhalterVerbinden ? null : wert ? (
@@ -887,18 +870,13 @@ function TeilZeile({ z, begriffe }: { z: Extract<TabellenZeile, { typ: 'teil' }>
               <Treffer text={c.label} begriffe={begriffe} />
             </span>
           </span>
+          {wort && (
+            <small className="vp-auf-t-zustand">
+              <span className={`vp-health-dot ${TON_PUNKT[HEALTH_TON[c.health]]}`} />
+              <span className="w">{gross(wort)}</span>
+            </small>
+          )}
         </span>
-      </span>
-      <span role="cell" className="vp-auf-t-art">
-        {ROLLE_ART[c.role]}
-      </span>
-      <span role="cell" className="vp-auf-t-zustand">
-        {wort && (
-          <>
-            <span className={`vp-health-dot ${TON_PUNKT[HEALTH_TON[c.health]]}`} />
-            <span className="w">{gross(wort)}</span>
-          </>
-        )}
       </span>
       <span role="cell" className="vp-auf-t-wert">
         {text ?? (
@@ -929,8 +907,6 @@ function RestZeile({ z }: { z: Extract<TabellenZeile, { typ: 'rest' }> }) {
           <small>berechnet</small>
         </span>
       </span>
-      <span role="cell" className="vp-auf-t-art" />
-      <span role="cell" className="vp-auf-t-zustand" />
       <span role="cell" className="vp-auf-t-wert">
         {z.kw != null ? (
           <span>{fmtNum(z.kw, 'kW')}</span>
@@ -987,16 +963,17 @@ function GatewayZeile({
             <span className="vp-auf-t-kuerze">
               <Treffer text={w.weg} begriffe={begriffe} />
             </span>
+            {/* S2-Rest (§6.2 Punkt 1): kein eigener Zustand neben dem Weg - nur ein Problem ergänzt die
+                Zeile, ein gesunder Gateway sagt nichts zusätzlich zu seinem Weg und seiner Geräte-Zahl. */}
+            {w.ton !== 'ok' && (
+              <span className="vp-auf-t-zustand">
+                <span className={`vp-health-dot ${TON_PUNKT[w.ton]}`} />
+                <span className="w">{gross(w.zustandWort)}</span>
+                {w.zustandZeit && <span className="vp-auf-t-zeit">{w.zustandZeit}</span>}
+              </span>
+            )}
           </small>
         </span>
-      </span>
-      <span role="cell" className="vp-auf-t-art">
-        Gateway
-      </span>
-      <span role="cell" className="vp-auf-t-zustand">
-        <span className={`vp-health-dot ${TON_PUNKT[w.ton]}`} />
-        <span className="w">{gross(w.zustandWort)}</span>
-        {w.zustandZeit && <small>{w.zustandZeit}</small>}
       </span>
       <span role="cell" className="vp-auf-t-wert">
         {n} {n === 1 ? 'Gerät' : 'Geräte'}
@@ -1022,42 +999,48 @@ function AnschlussZeile({
   p: AufbauTabelleProps;
 }) {
   const w = z.weg;
+  // S2-Rest (§6.2 Punkt 5): „Anschluss ohne Gerät" trägt dieselbe leise, gestrichelte Sprache wie ein
+  // fehlendes Gerät heute („… verbinden") - kein auffälliger Knopf mehr.
+  const kannVerbinden = z.anlage.aktuell && !!p.onGeraetHinzufuegen;
   return (
-    <div className={`vp-auf-t-zeile is-anschluss is-${w.ton}${ebeneKlasse(z.ebene)}`} role="row" style={ebene(z.ebene)} data-aufbau-weg={w.id}>
+    <div
+      className={`vp-auf-t-zeile is-anschluss is-${w.ton} is-platzhalter-verbinden${ebeneKlasse(z.ebene)}`}
+      role="row"
+      style={ebene(z.ebene)}
+      data-aufbau-weg={w.id}
+    >
       <span role="cell" className="vp-auf-t-name">
         <span className="vp-auf-t-auf-platz" />
-        <AufbauSymbol kategorie="fund" icon="plug" />
+        <span className="vp-auf-sym is-rest" aria-hidden="true" />
         <span className="vp-auf-t-text">
-          <b className="vp-auf-t-titel">
-            <span className="vp-auf-t-kuerze">{w.titel}</span>
-          </b>
+          {kannVerbinden ? (
+            <Recht aktion="geraet.einrichten">
+              <button type="button" className="vp-auf-t-titel" onClick={() => p.onGeraetHinzufuegen?.(z.box)}>
+                <span className="vp-auf-t-kuerze">{w.kennzeichen} verbinden</span>
+              </button>
+            </Recht>
+          ) : (
+            <span className="vp-auf-t-titel is-ruhig">
+              <span className="vp-auf-t-kuerze">{w.titel}</span>
+            </span>
+          )}
           <small>
             <span className="vp-auf-t-kuerze">
               <Treffer text={w.weg} begriffe={begriffe} />
             </span>
+            {/* Ohne Gerät gibt es keinen Wert, der an seiner Stelle sprechen könnte (anders als ein Gerät
+                mit eigener Messung) - der Zustand bleibt darum IMMER an, nicht nur bei einem Problem: er
+                unterscheidet ehrlich einen Anschluss, der liefert, von einem, der sich gar nicht meldet. */}
+            <span className="vp-auf-t-zustand">
+              <span className={`vp-health-dot ${TON_PUNKT[w.ton]}`} />
+              <span className="w">{gross(w.zustandWort)}</span>
+              {w.zustandZeit && <span className="vp-auf-t-zeit">{w.zustandZeit}</span>}
+            </span>
           </small>
         </span>
       </span>
-      <span role="cell" className="vp-auf-t-art">
-        Anschluss
-      </span>
-      <span role="cell" className="vp-auf-t-zustand">
-        <span className={`vp-health-dot ${TON_PUNKT[w.ton]}`} />
-        <span className="w">{gross(w.zustandWort)}</span>
-        {w.zustandZeit && <small>{w.zustandZeit}</small>}
-      </span>
-      <span role="cell" className="vp-auf-t-aktion is-breit">
-        {z.anlage.aktuell && p.onGeraetHinzufuegen && (
-          <Recht aktion="geraet.einrichten"><button
-            type="button"
-            className="vp-btn vp-btn--outline vp-btn--sm"
-            onClick={() => p.onGeraetHinzufuegen?.(z.box)}
-            aria-label={`Gerät an Anschluss ${w.kennzeichen} hinzufügen`}
-          >
-            Gerät hinzufügen
-          </button></Recht>
-        )}
-      </span>
+      <span role="cell" className="vp-auf-t-wert" />
+      <span role="cell" className="vp-auf-t-pfeil" />
     </div>
   );
 }
@@ -1089,16 +1072,12 @@ function FundZeile({
             <span className="vp-auf-t-kuerze">
               <Treffer text={g.unterzeile} begriffe={begriffe} />
             </span>
-            <span>noch nicht übernommen</span>
+            <span className="vp-auf-t-zustand">
+              <span className="vp-health-dot vp-health-off" />
+              <span className="w">Noch nicht übernommen</span>
+            </span>
           </small>
         </span>
-      </span>
-      <span role="cell" className="vp-auf-t-art">
-        {g.artWort}
-      </span>
-      <span role="cell" className="vp-auf-t-zustand">
-        <span className="vp-health-dot vp-health-off" />
-        <span className="w">Nicht übernommen</span>
       </span>
       <span role="cell" className="vp-auf-t-aktion is-breit">
         {!nurLesend && quelle && (

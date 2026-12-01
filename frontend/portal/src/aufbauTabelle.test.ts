@@ -185,6 +185,17 @@ describe('tabellenZeilen — ohne Suche und Filter', () => {
     expect(rows.map((r) => r.ebene)).toEqual([0, 1, 2, 2, 1, 1, 1]);
   });
 
+  // vp-anlage-konzept-n1 S2-Rest (Bericht §6.2 Punkt 6, D5 "EINE Ableitung"): `hausKw` kommt aus der
+  // Übersicht (`site.live`), nicht aus derselben Topologie-Lesung wie die Zeile der Wurzel selbst - ohne
+  // Übersicht darf der Hinweis nicht die Wurzel (hier gesund, Rolle `grid`) beschuldigen, "meldet sich
+  // gerade nicht" zu sein. Das widerspräche ihrer eigenen, direkt darüber stehenden Zeile.
+  it('beschuldigt bei fehlender Übersicht nicht die (gesunde) Wurzel, sondern nennt den Hausverbrauch', () => {
+    const rows = zeilen({}, ALLES_OFFEN, eingabe({ overview: null }));
+    const rest = rows.find((r) => r.typ === 'rest');
+    expect(rest?.typ === 'rest' && rest.note).toBe('nicht bestimmbar (Hausverbrauch meldet sich gerade nicht)');
+    expect(rest?.typ === 'rest' && rest.note).not.toContain('Speicher Scheune');
+  });
+
   it('bietet nur Geräten mit mehreren Komponenten die Unterzeilen an', () => {
     const rows = zeilen();
     const hybrid = rows.find((r) => r.key === 'inverter');

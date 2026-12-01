@@ -110,14 +110,19 @@ test('der Wert in der Gerätetabelle bleibt ganz und liegt nie unter dem Menü',
   }
 });
 
-test('die Standortzeile nennt die Adresse nicht noch einmal, wenn der Name sie schon ist', async ({ page }) => {
+// Befund (behoben, dann strukturell unmöglich gemacht): die Standortzeile des Baums (`.vp-auf-ort`)
+// wiederholte die Adresse, auch wenn der Anlage-Name sie schon war. S2-Rest (vp-anlage-konzept-n1,
+// Bericht §6.2 Punkt 3) nimmt diese Zeile von der Anlage-Seite ganz - die Seite IST die Anlage, ihr
+// Name steht schon im Seitenkopf; die Adresse selbst steht genau einmal, in der Angabe „Standort". Die
+// ganze Befundklasse ist damit strukturell ausgeschlossen, nicht nur zufällig unauffällig.
+test('die Standortzeile ist auf der Anlage-Seite weg - die Adresse steht nur einmal, in der Angabe „Standort"', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(`${HILFE}?state=single&lang=1#/anlage/help-site/modell`);
-  const zeile = page.locator('.vp-auf-ort');
-  await expect(zeile).toContainText('Sandgrabener Str. 10A');
-  const text = (await zeile.textContent())!;
+  await expect(page.locator('.vp-auf-ort')).toHaveCount(0);
+  const angabe = page.locator('.vp-ort-zeile');
+  await expect(angabe).toContainText('Sandgrabener Str. 10A');
+  const text = (await angabe.textContent())!;
   expect(text.split('Sandgrabener Str. 10A').length - 1).toBe(1);
-  await expect(zeile).toContainText('86989 Steingaden');
 });
 
 // Befund B12 (behoben, dann strukturell unmöglich gemacht): am Telefon rutschte die Standortzeile
@@ -126,12 +131,12 @@ test('die Standortzeile nennt die Adresse nicht noch einmal, wenn der Name sie s
 // teilweise verdeckt statt sauber zu verschwinden oder stehen zu bleiben. Scheibe S3
 // (vp-anlage-konzept-n1, E1 = A) verschmolz „Aufbau" und „Einstellungen" zu EINER Seite ohne Reiter -
 // diese Reiterleiste gibt es für `modell` seither gar nicht mehr, die ganze Befundklasse ist damit
-// strukturell ausgeschlossen, nicht nur zufällig unauffällig.
+// strukturell ausgeschlossen, nicht nur zufällig unauffällig. S2-Rest (§6.2 Punkt 3) schließt sie noch
+// eine Ebene weiter aus: die Standortzeile selbst gibt es auf dieser Seite seither gar nicht mehr.
 test('die Standortzeile liegt am Telefon nie halb unter einer klebenden Reiterleiste, weil es dort seit Scheibe S3 keine mehr gibt (B12)', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await page.goto(`${HILFE}?state=single#/anlage/help-site/modell`);
-  const ort = page.locator('.vp-auf-ort');
-  await expect(ort).toBeVisible();
+  await expect(page.locator('.vp-auf-ort')).toHaveCount(0);
   await page.mouse.wheel(0, 260);
   await expect(page.locator('.vp-bereich-tabs')).toHaveCount(0);
 });
@@ -211,20 +216,18 @@ test('"Umgang mit dem Speicher" nennt den Kundenadministrator nicht noch einmal,
   expect(treffer, 'der Satz mit dem Kundenadministrator steht höchstens einmal auf der Seite').toBe(1);
 });
 
-test('die Knopfreihe über der Gerätetabelle überlagert die Zählzeile nie', async ({ page }) => {
+// Befund (behoben, dann strukturell unmöglich gemacht): die Werkzeugleiste (Zählzeile, „Gerät
+// hinzufügen", der technische Einstieg) stand neben dem technischen Knopf und konnte ihn am schmalen
+// Fenster überlagern. Review 2 zu PR #2067 (§6.2 Punkt 4, `leisteSichtbar`/`werkzeugSichtbar`) nahm
+// die ganze Leiste von der Anlage-Seite - „Hinzufügen" steht seither im Seitenkopf, ihre Zahl erst ab
+// neun Geräten. Ohne die Leiste gibt es auf dieser Seite nichts mehr, das den technischen Knopf
+// überlagern könnte - die ganze Befundklasse ist damit strukturell ausgeschlossen.
+test('die Werkzeugleiste (und mit ihr jede Überlagerungsgefahr für den technischen Knopf) ist auf der Anlage-Seite weg', async ({ page }) => {
   for (const width of [375, 768, 1180, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto(`${HILFE}?state=single&technik=1#/anlage/help-site/modell`);
-    const technik = page.locator('.vp-auf-technik-add');
-    await expect(technik).toBeVisible();
-    const kasten = async (sel: string) => (await page.locator(sel).first().boundingBox())!;
-    const zahl = await kasten('.vp-auf-zahlen');
-    const t = (await technik.boundingBox())!;
-    const neu = await kasten('.vp-auf-neu');
-    const schneidet = (a: typeof t, b: typeof t) =>
-      a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
-    expect(schneidet(zahl, t), `@ ${width}: Technik-Knopf auf der Zählzeile`).toBe(false);
-    expect(schneidet(neu, t), `@ ${width}: Technik-Knopf auf „Gerät hinzufügen"`).toBe(false);
+    await expect(page.locator('.vp-auf-leiste')).toHaveCount(0);
+    await expect(page.locator('.vp-auf-technik-add')).toHaveCount(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   }
 });

@@ -90,9 +90,10 @@ for (const breite of BREITEN) {
       ]);
       // Die Summe ist nachrechenbar: jede Zeile zeigt den Wert ihrer eigenen Messung.
       await expect(tabelle.locator('[data-aufbau-geraet="src-wqng3qfp"] .vp-auf-t-wert')).toHaveText(`2,9${NBSP}kW`);
-      // Ein Unterzähler heißt wie auf seiner Seite und trägt das Zählersymbol, nicht den Schieberegler eines Verbrauchers.
+      // Ein Unterzähler heißt wie auf seiner Seite und trägt das Zählersymbol, nicht den Schieberegler eines
+      // Verbrauchers. S2-Rest (§6.2 Punkt 1): „Art" ist keine eigene Spalte mehr - das Symbol allein trägt diese
+      // Aussage.
       const uv = tabelle.locator('[data-aufbau-geraet="src-zkscub8m"]');
-      if (breite >= 720) await expect(uv.locator('.vp-auf-t-art')).toHaveText('Unterzähler');
       await expect(uv.locator('.vp-auf-sym.is-home')).toBeVisible();
       const zeichen = (id: string) => tabelle.locator(`[data-aufbau-geraet="${id}"] .vp-auf-sym svg`).innerHTML();
       expect(await zeichen('src-zkscub8m')).toBe(await zeichen('src-hkxwbmu2'));

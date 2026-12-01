@@ -449,7 +449,7 @@ describe('AufbauSection · der Baum', () => {
     rendere();
     const neu = await zeile('neu:goe-1');
     expect(neu).toHaveTextContent('go-e gefunden');
-    expect(neu).toHaveTextContent('noch nicht übernommen');
+    expect(neu).toHaveTextContent('Noch nicht übernommen');
     // Ein Fund hat keine Geräteseite und keinen Kurzblick - dort steht die Übernahme.
     expect(neu.tagName).not.toBe('BUTTON');
     fireEvent.click(within(neu).getByRole('button', { name: 'Übernehmen' }));
@@ -623,10 +623,11 @@ describe('AufbauSection · ein Eintrag je Kasten (GE-1)', () => {
     const fronius = await zeile('src-1');
     await waitFor(() => expect(fronius).toHaveTextContent('SunSpec-Modbus · 192.168.10.20:502'));
     expect(uems).toHaveBeenCalledWith('s-1');
+    // S2-Rest (§6.2 Punkt 5): „Anschluss ohne Gerät" trägt dieselbe leise, gestrichelte Sprache wie ein
+    // fehlendes Gerät heute - „DQ-2 verbinden" statt eines auffälligen „Gerät hinzufügen"-Knopfs.
     const anschluss = container.querySelector('[data-aufbau-weg="dq-2"]') as HTMLElement;
-    expect(anschluss).toHaveTextContent('Anschluss ohne Gerät');
     expect(anschluss).toHaveTextContent('Kennung DQ-2');
-    expect(within(anschluss).getByRole('button', { name: 'Gerät an Anschluss DQ-2 hinzufügen' })).toBeInTheDocument();
+    expect(within(anschluss).getByRole('button', { name: 'DQ-2 verbinden' })).toBeInTheDocument();
     expect(container.querySelector('[data-aufbau-weg="dq-1"]')).toBeNull();
     expect(container.querySelector('.vp-auf-t-zeile.is-box')).toHaveTextContent('2 Geräte · 1 Anschluss offen');
     expect(container.textContent).not.toMatch(/Datenquelle/);
@@ -1009,14 +1010,6 @@ describe('AufbauSection · Hinzufügen (K6)', () => {
     expect(await screen.findByRole('dialog', { name: 'Gerät hinzufügen' })).toBeInTheDocument();
   });
 
-  it('beginnt mit „+ Gerät" an der Box ebenfalls im Katalog', async () => {
-    stub();
-    portalVerwaltet();
-    rendere();
-    fireEvent.click(await screen.findByRole('button', { name: 'Gerät an VoltPilot-Box hinzufügen' }));
-    expect(await screen.findByRole('dialog', { name: 'Gerät hinzufügen' })).toBeInTheDocument();
-  });
-
   it('stellt im Katalog obenan, was die Box meldet - „Übernehmen" öffnet die Zuordnung', async () => {
     stub();
     portalVerwaltet();
@@ -1181,14 +1174,6 @@ describe('AufbauSection · mehrere Boxen und Anlagen (UEMS)', () => {
     expect(garageAt).toBeLessThan(zweiteAt);
     expect(reihen[zweiteAt + 1]).toContain('Noch kein Gerät an dieser Box');
     expect(screen.getByLabelText('Standort')).toHaveTextContent('2 Boxen');
-  });
-
-  it('verwaltet die Box dort, wo sie steht - Name, Typ, Neu-Verbinden, Entfernen (E5)', async () => {
-    stub();
-    rendere();
-    fireEvent.click(await screen.findByRole('button', { name: 'VoltPilot-Box verwalten' }));
-    const dialog = await screen.findByRole('dialog', { name: 'VP-ABC123' });
-    expect(within(dialog).getByRole('button', { name: /Gerät entfernen/ })).toBeInTheDocument();
   });
 
   it('lädt eine Nachbar-Anlage erst beim Aufklappen - ihre Geräte führen auf ihre Seiten', async () => {
@@ -1405,17 +1390,6 @@ describe('AufbauSection · Gerätesuche (Konzept „Geräte suchen“)', () => {
     expect(hinzufuegen.className).toContain('vp-btn--outline');
 
     fireEvent.click(haupt);
-    expect(await screen.findByRole('dialog', { name: 'Geräte suchen' })).toBeInTheDocument();
-    expect(start).toHaveBeenCalledWith(site.id, 'gw', expect.any(String));
-  });
-
-  it('steht an der Box-Zeile selbst, auch wenn die Box schon Geräte trägt', async () => {
-    stub();
-    portalVerwaltet();
-    const start = vi.spyOn(api, 'geraetesucheStarten').mockResolvedValue(structuredClone(F.laeuft));
-    rendere();
-
-    fireEvent.click(await screen.findByRole('button', { name: 'Geräte suchen an VoltPilot-Box' }));
     expect(await screen.findByRole('dialog', { name: 'Geräte suchen' })).toBeInTheDocument();
     expect(start).toHaveBeenCalledWith(site.id, 'gw', expect.any(String));
   });

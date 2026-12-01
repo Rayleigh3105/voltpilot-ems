@@ -45,6 +45,10 @@ import '../src/index.css';
 (keycloak as unknown as { updateToken: () => Promise<boolean> }).updateToken = async () => false;
 
 const fall = new URLSearchParams(window.location.search).get('fall') ?? 'voll';
+// S2-Rest (§6.2 Punkt 5, Pflichtbild „Störung"): dieselbe Anlage wie `voll`, nur die Wallbox meldet sich
+// seit einer Weile nicht mehr - zeigt die ehrliche Zeile dafür, ohne eine zweite Bühne aufzubauen.
+const stoerung = fall === 'stoerung';
+const WALLBOX_LETZTE_MELDUNG = new Date(Date.now() - 2 * 3_600_000).toISOString();
 
 const SITE_ID = 's-birkenweg';
 const BOX_ID = 'gw-birkenweg';
@@ -94,17 +98,27 @@ const entitiesVoll: SiteEntities = {
       control: false, deviceId: BOX_ID, capabilities: { measure: [{ channel: 'pv_power_kw', unit: 'kW' }] },
       guards: null, syncStatus: 'in_sync', observed: { health: 'ok', lastTelemetryAt: null, channels: [], appliedType: null, reportedAt: '' },
       edgeSourceId: 'src-wr',
+      // S2-Rest (§6.2 Punkt 2/7): der Wechselrichter hängt am Netzanschluss - alles, was Strom zieht oder
+      // liefert, hängt sichtbar am Baum, nicht lose daneben.
+      haengtAn: 'grid',
     },
     {
       id: 'batt', entityType: 'battery-hybrid', typeLabel: 'Batteriespeicher', role: 'storage', label: null,
-      control: true, deviceId: BOX_ID, capabilities: { measure: [{ channel: 'pv_power_kw', unit: 'kW' }, { channel: 'soc_pct', unit: '%' }] },
+      control: true, deviceId: BOX_ID, capabilities: { measure: [{ channel: 'battery_power_kw', unit: 'kW' }, { channel: 'soc_pct', unit: '%' }] },
       guards: null, syncStatus: 'in_sync', observed: { health: 'ok', lastTelemetryAt: null, channels: [], appliedType: null, reportedAt: '' },
       edgeSourceId: 'src-batt',
+      // S2-Rest (§6.2 Punkt 7): der Speicher hängt am Deye, nicht lose daneben als generisches "Gerät".
+      haengtAn: 'wr',
     },
     {
       id: 'wallbox', entityType: 'wallbox', typeLabel: 'Wallbox', role: 'consumer', label: 'Wallbox Garage',
       control: true, deviceId: null, capabilities: { measure: [{ channel: 'power_kw', unit: 'kW' }] },
-      guards: null, syncStatus: 'in_sync', observed: { health: 'ok', lastTelemetryAt: null, channels: [], appliedType: null, reportedAt: '' },
+      guards: null, syncStatus: 'in_sync',
+      observed: {
+        health: stoerung ? 'stale' : 'ok',
+        lastTelemetryAt: stoerung ? WALLBOX_LETZTE_MELDUNG : null,
+        channels: [], appliedType: null, reportedAt: '',
+      },
       edgeSourceId: 'src-wallbox',
     },
     {
@@ -114,9 +128,15 @@ const entitiesVoll: SiteEntities = {
       edgeSourceId: 'src-grid',
     },
   ],
+  // S2-Rest (§6.2 Punkt 7): `src-batt`/`src-grid` brauchen wie `src-wr`/`src-wallbox` eine eigene
+  // `localSetup`-Zeile, sonst trägt die bestätigte Entität keine eigene, angereicherte Zeile und fällt auf
+  // das generische Ersatzgerät zurück - genau das war die doppelte "Wechselrichter"-Zeile im Review-2-Stand.
   localSetup: [
     { id: 'src-wr', kind: 'source', role: 'pv-generation', brand: 'deye', model: null, label: null, reportedAt: new Date().toISOString(), adoptedEntityId: 'wr' },
+    // Ein eigener Name (nicht die Marke des Deye): sonst heißen Wechselrichter und Speicher beide "Deye".
+    { id: 'src-batt', kind: 'source', role: 'storage', brand: 'deye', model: null, label: 'Batteriespeicher', reportedAt: new Date().toISOString(), adoptedEntityId: 'batt' },
     { id: 'src-wallbox', kind: 'source', role: 'consumer', brand: 'go-e', label: 'Wallbox Garage', reportedAt: new Date().toISOString(), adoptedEntityId: 'wallbox' },
+    { id: 'src-grid', kind: 'source', role: 'grid', brand: 'shelly', label: null, reportedAt: new Date().toISOString(), adoptedEntityId: 'grid' },
   ],
   staleOnDevice: [],
 };
@@ -128,7 +148,11 @@ const topologyVoll: SiteTopology = {
   entities: [
     { id: 'wr', entityType: 'producer', typeLabel: 'Erzeuger', label: 'Deye SUN-10K-SG04LP3-EU', category: 'producer', health: 'ok', capabilities: [{ channel: 'pv_power_kw', unit: 'kW', role: 'pv', primary: true, value: 3.1 }] },
     { id: 'batt', entityType: 'battery-hybrid', typeLabel: 'Batteriespeicher', label: 'Batteriespeicher', category: 'storage', health: 'ok', capabilities: [{ channel: 'battery_power_kw', unit: 'kW', role: 'storage', primary: true, value: -0.6 }, { channel: 'soc_pct', unit: '%', role: 'storage', primary: true, value: 68 }] },
-    { id: 'wallbox', entityType: 'wallbox', typeLabel: 'Wallbox', label: 'Wallbox Garage', category: 'consumer', health: 'ok', capabilities: [{ channel: 'power_kw', unit: 'kW', role: 'consumer', primary: true, value: 0 }] },
+    {
+      id: 'wallbox', entityType: 'wallbox', typeLabel: 'Wallbox', label: 'Wallbox Garage', category: 'consumer',
+      health: stoerung ? 'stale' : 'ok',
+      capabilities: stoerung ? [] : [{ channel: 'power_kw', unit: 'kW', role: 'consumer', primary: true, value: 0 }],
+    },
     { id: 'grid', entityType: 'grid-meter', typeLabel: 'Netzanschluss', label: 'Netzanschluss', category: 'meter', health: 'ok', capabilities: [{ channel: 'power_kw', unit: 'kW', role: 'grid', primary: true, value: -1.8 }] },
   ],
   topology: {
