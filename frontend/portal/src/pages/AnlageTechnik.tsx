@@ -23,7 +23,7 @@ import {
 import { api } from '../apiVoll';
 import { BATTERY_NO_DEVICE_WARNING, parseFeedInCapInput, premiumInputText, tarifArtLabel } from '../fleet';
 import { buildSitePayload } from '../anlage';
-import { compassLabel, fmtCoords, fmtNum, fmtRelative, plantKindLabel, zoneLabel } from '../format';
+import { compassLabel, fmtCoords, fmtNum, fmtRelative, zoneLabel } from '../format';
 import { settingsPageSettings, type ModeSettingDef } from '../modeSettings';
 import { parseSettingsAnchor, SETTING_HINT, settingsGroupFor, type TechnikAbschnitt } from '../settingsNav';
 import {
@@ -50,14 +50,11 @@ import { UmzugMerkzettelKarte } from '../components/UmzugMerkzettelKarte';
 import { koordinatenLabel } from '../anlageStandort';
 import { BezugspreisPreview } from '../components/BezugspreisPreview';
 import { EinspeiseverguetungBlatt } from '../components/EinspeiseverguetungBlatt';
-import { angabeMoeglich, ruhtErklaerung, verguetungFolge, verguetungZeile } from '../einspeiseverguetung';
-import type { DirektvermarktungStatus } from '../direktvermarktung';
-import { anzeige as direktvermarktungAnzeige, einstellungszeileDetail } from '../direktvermarktung';
+import { angabeMoeglich, OHNE_ANGABE, ruhtErklaerung, verguetungFolge, verguetungZeile } from '../einspeiseverguetung';
 import { Aufklapper } from '../components/Aufklapper';
 import { DangerZone } from '../components/DangerZone';
 import { InfoTip } from '../components/InfoTip';
 import { MastrDrawer } from '../components/MastrDrawer';
-import { Sonnenrose } from '../components/Sonnenrose';
 import { canEditSetting, SettingEditForm, settingReadValue } from '../components/SettingEditors';
 import { ErrorState, TextSkeleton } from '../components/States';
 import { GemeinsameSteuerungKarte, useGemeinsameSteuerung, type GemeinsameSteuerungDaten } from '../components/GemeinsameSteuerungKarte';
@@ -124,6 +121,13 @@ const NETZLADEN_FOLGE = {
   an: 'Ab dem nächsten Fahrplan darf der Speicher aus dem Netz laden.',
   aus: 'Ab dem nächsten Fahrplan lädt der Speicher nur aus Sonnenstrom.',
 };
+
+/**
+ * Review 1 zu PR #2067, Punkt 3 (Bericht §6.2): eine fehlende Angabe an "Strompreis" oder
+ * "Einspeisung" heißt an DIESEN beiden Zeilen "Bitte angeben" (orange), nicht "Ohne Angabe" -
+ * ein Satz, der zum Handeln auffordert, statt nur einen Zustand zu nennen.
+ */
+const BITTE_ANGEBEN = 'Bitte angeben';
 
 const SCHALT_FEHLER = 'Die Änderung wurde nicht gespeichert. Bitte versuchen Sie es erneut.';
 
@@ -267,18 +271,6 @@ export function TechnikSection({
   const [verguetungKey, setVerguetungKey] = useState(0);
   const verguetung = verguetungGeladen?.siteId === site.id ? verguetungGeladen.stand : null;
   const setVerguetung = (stand: Einspeiseverguetung) => setVerguetungGeladen({ siteId: site.id, stand });
-  // Die Zeile „Direktvermarktung" (Konzept vp-direktvermarktung-konzept d2 §7.3): nur der Stand für die
-  // Unterzeile - die Seite selbst holt ihren eigenen, vollständigen Stand erneut.
-  const [dvGeladen, setDvGeladen] = useState<{ siteId: string; status: DirektvermarktungStatus } | null>(null);
-  const dvStatus = dvGeladen?.siteId === site.id ? dvGeladen.status : null;
-  useEffect(() => {
-    let cancelled = false;
-    const id = site.id;
-    api.direktvermarktung(id).then((status) => !cancelled && setDvGeladen({ siteId: id, status })).catch(() => {});
-    return () => {
-      cancelled = true;
-    };
-  }, [site.id]);
   const [schaltBusy, setSchaltBusy] = useState<Folge['key'] | null>(null);
   const [schaltFehler, setSchaltFehler] = useState<{ key: Folge['key']; text: string } | null>(null);
   // „Ein Ort fürs Laden" Scheibe 4 (E5 = A), seit Scheibe S3 Teil der Zeile „Netzanschluss":
@@ -383,16 +375,6 @@ export function TechnikSection({
     };
   }, [site.id, site.plantKind, site.netzladenErlaubt, assetsReloadKey, verguetungKey]);
 
-  // Direktlinks: die Gruppe in den Blick holen. Die Box wohnt im Aufbau.
-  useEffect(() => {
-    if (!anchored) return;
-    if (anchored === 'geraet') {
-      window.location.replace(hashForRoute(anlageRoute(site.id, 'modell')));
-      return;
-    }
-    document.getElementById(`technik-${anchored}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  }, [anchored, site.id]);
-
   const battery = (assets ?? []).find((a) => a.type === 'battery') ?? null;
   const batteryRef = useRef(battery);
   batteryRef.current = battery;
@@ -407,6 +389,10 @@ export function TechnikSection({
   // Kunde sie öffnet, nie ungefragt in der Summe.
   const pvEinheitenBestaetigt = (registerEinheiten ?? []).filter((e) => e.art === 'pv' && e.bestaetigtAm != null);
   const unbestaetigteVorschlaege = (registerEinheiten ?? []).filter((e) => e.bestaetigtAm == null);
+  // Review 1 Punkt 1: dieselbe EINE Bedingung entscheidet sowohl, WIE die Angabe "Einspeisung" den
+  // MaStR-Weg beschriftet ("Einheiten verwalten" statt "Anlage verknüpfen"), als auch, WAS der Weg
+  // tatsächlich öffnet - Beschriftung und Verhalten dürfen nie auseinanderlaufen.
+  const mastrVerwaltung = pvEinheitenBestaetigt.length > 0 || linkedAssets.length > 0 || Boolean(assetsError);
 
   const pageSettings = settingsPageSettings({ plantKind: site.plantKind });
   const geld = pageSettings.filter((s) => settingsGroupFor(s.id) === 'geld');
@@ -415,6 +401,34 @@ export function TechnikSection({
   // kommen sie aus `pageSettings` direkt, nicht mehr aus dem auf "geld" gefilterten `geld`.
   const tarif = pageSettings.find((s) => s.id === 'stromtarif') ?? null;
   const verguetungSetting = pageSettings.find((s) => s.id === 'einspeiseverguetung') ?? null;
+
+  // Direktlinks: die Gruppe in den Blick holen - oder (Review 1, Punkt 10, §6.13) bei einer
+  // einzelnen Angabe gleich ihr Blatt öffnen, eine ganze Gruppe von fünf Zeilen anzuspringen
+  // träfe dort nicht mehr genau genug. Die Box wohnt im Aufbau.
+  useEffect(() => {
+    if (!anchored) return;
+    if (anchored === 'geraet') {
+      window.location.replace(hashForRoute(anlageRoute(site.id, 'modell')));
+      return;
+    }
+    if (anchored === 'stromtarif') {
+      if (!tarif) return;
+      oeffne({ art: 'einstellung', setting: tarif });
+      return;
+    }
+    if (anchored === 'einspeiseverguetung') {
+      if (!verguetungSetting) return;
+      oeffne({ art: 'verguetung' });
+      return;
+    }
+    if (anchored === 'netzanschluss') {
+      oeffne({ art: 'stammdaten', nur: 'netzanschluss' });
+      return;
+    }
+    document.getElementById(`technik-${anchored}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `oeffne`/`tarif`/`verguetungSetting` sind abgeleitet, nicht Teil des Adress-Zustands.
+  }, [anchored, site.id, tarif, verguetungSetting]);
+
   const anzulegend = geld.find((s) => s.id === 'anzulegender-wert') ?? null;
   const netzladen = geld.find((s) => s.id === 'netzladen') ?? null;
   const schonung = pageSettings.find((s) => s.id === 'speicherschonung') ?? null;
@@ -616,21 +630,52 @@ export function TechnikSection({
             vorerst eine eigene, benachbarte Zeile - ihr vollständiges Aufgehen in der
             Einspeisung-Antwort (Feste Vergütung/Eigener Satz/Direktvermarktung EINER Frage) ist
             ein eigener, sorgfältig zu prüfender Schritt. */}
-        <Gruppe id="anlage" titel="Angaben">
+        <Gruppe
+          id="anlage"
+          titel="Angaben"
+          vorne={
+            // Review 1 Punkt 1: die Solaranlage-Nachfragen zur MaStR-Verknüpfung gehören jetzt zur
+            // Angabe "Einspeisung" - ohne die frühere eigene Kundenzeile "Registrierung (MaStR)"
+            // bleibt nur noch der Hinweis selbst (die Sonnenrose-Vorschau lebt in "Einheiten
+            // verwalten", nicht mehr lose auf der Seite).
+            unbestaetigteVorschlaege.length > 0 ? (
+              <div className="vp-alert vp-alert-info" role="status">
+                {unbestaetigteVorschlaege.length === 1
+                  ? 'Wir haben eine weitere Einheit an Ihrem Anschluss gefunden.'
+                  : `Wir haben ${unbestaetigteVorschlaege.length} weitere Einheiten an Ihrem Anschluss gefunden.`}{' '}
+                <button type="button" className="vp-linklike" onClick={() => oeffne({ art: 'registrierung' })}>
+                  Ansehen
+                </button>
+              </div>
+            ) : registerHinweis?.moeglicherweiseFehlendeEinheit ? (
+              <div className="vp-alert vp-alert-info" role="status">
+                Die gemessene PV-Spitze liegt deutlich über der Summe Ihrer bestätigten Einheiten - fehlt eine
+                weitere Einheit an Ihrem Anschluss?{' '}
+                <button type="button" className="vp-linklike" onClick={() => setMastrOpen(true)}>
+                  Anlage verknüpfen
+                </button>
+              </div>
+            ) : null
+          }
+        >
           {tarif && (
             <Zeile
               icon="zap"
               kat="dynamic"
               label={tarif.label}
-              wert={tarifArtLabel(site.tarifArt, site.tarifParamCtKwh)}
+              wert={site.tarifArt === 'ohne' ? BITTE_ANGEBEN : tarifArtLabel(site.tarifArt, site.tarifParamCtKwh)}
+              warn={site.tarifArt === 'ohne'}
               recht="anlage.verwalten"
               kurzGrund={mehrfachGesperrt}
               onClick={() => oeffne({ art: 'einstellung', setting: tarif })}
             />
           )}
+          {/* Review 1 Punkt 1 (Bericht §6.6): "Einspeisung" ersetzt die frühere "Veräußerungsform"
+              und die eigenen Zeilen "Direktvermarktung" (Strom & Geld) und "Registrierung (MaStR)"
+              (Solaranlage) - EINE Frage, drei Antworten (`EinspeiseverguetungBlatt`). */}
           {verguetungSetting && (
             <VerguetungZeile
-              label={verguetungSetting.label}
+              label="Einspeisung"
               stand={verguetung}
               fehler={verguetungFehler}
               onBlatt={() => oeffne({ art: 'verguetung' })}
@@ -639,15 +684,6 @@ export function TechnikSection({
               kurzGrund={mehrfachGesperrt}
             />
           )}
-          <Zeile
-            icon="euro"
-            kat="dynamic"
-            label={VERAEUSSERUNGSFORM_LABEL}
-            wert={plantKindLabel(site.plantKind)}
-            recht="anlage.verwalten"
-            kurzGrund={mehrfachGesperrt}
-            onClick={() => oeffne({ art: 'stammdaten', nur: 'veraeusserung' })}
-          />
           {/* "Ein Ort fürs Laden" Scheibe 4 (E5 = A) brachte die Anschlussgrenze schon neben die
               Einspeisegrenze; Scheibe S3 macht aus beiden EINE Zeile "Netzanschluss". Die Rechnung
               selbst bleibt im bewährten `RahmenBlatt`/`saveCustomerChargingFrame`. */}
@@ -829,20 +865,6 @@ export function TechnikSection({
               )}
             </>
           )}
-          <Zeile
-            id="technik-direktvermarktung"
-            icon="shield"
-            kat="dynamic"
-            label="Direktvermarktung"
-            wert={direktvermarktungAnzeige(dvStatus?.aktuell ?? null, dvStatus?.partner?.name ?? null,
-              dvStatus?.stand ?? null, new Date()).statuszeile}
-            sub={dvStatus?.aktuell
-              ? einstellungszeileDetail(dvStatus?.stand ?? null, new Date())
-              : 'Strom direkt an der Börse verkaufen'}
-            recht="anlage.verwalten"
-            kurzGrund={mehrfachGesperrt}
-            onClick={() => { window.location.hash = hashForRoute(anlageRoute(site.id, 'direktvermarktung')); }}
-          />
           {vpGeld.map((s) => (
             <Zeile
               key={s.id}
@@ -929,62 +951,6 @@ export function TechnikSection({
           ))}
         </Gruppe>
 
-        {/* ---------- Solaranlage (E1=B, S1-S3: vp-mastr-mehrere-einheiten-konzept) ---------- */}
-        <Gruppe
-          id="registrierung"
-          titel="Solaranlage"
-          vorne={
-            pvEinheitenBestaetigt.length > 0 ? (
-              <div className="vp-solaranlage-vorschau">
-                <Sonnenrose einheiten={pvEinheitenBestaetigt} />
-                {unbestaetigteVorschlaege.length > 0 && (
-                  <div className="vp-alert vp-alert-info" role="status" style={{ marginTop: 'var(--vp-space-3)' }}>
-                    {unbestaetigteVorschlaege.length === 1
-                      ? 'Wir haben eine weitere Einheit an Ihrem Anschluss gefunden.'
-                      : `Wir haben ${unbestaetigteVorschlaege.length} weitere Einheiten an Ihrem Anschluss gefunden.`}{' '}
-                    <button type="button" className="vp-linklike" onClick={() => oeffne({ art: 'registrierung' })}>
-                      Ansehen
-                    </button>
-                  </div>
-                )}
-                {/* S5 (§4.4): nur ohne konkreten Vorschlag - sonst zwei
-                    Hinweise für dieselbe Vermutung. */}
-                {unbestaetigteVorschlaege.length === 0 && registerHinweis?.moeglicherweiseFehlendeEinheit && (
-                  <div className="vp-alert vp-alert-info" role="status" style={{ marginTop: 'var(--vp-space-3)' }}>
-                    Die gemessene PV-Spitze liegt deutlich über der Summe Ihrer bestätigten Einheiten - fehlt eine
-                    weitere Einheit an Ihrem Anschluss?{' '}
-                    <button type="button" className="vp-linklike" onClick={() => setMastrOpen(true)}>
-                      Anlage verknüpfen
-                    </button>
-                  </div>
-                )}
-              </div>
-            ) : null
-          }
-        >
-          <Zeile
-            id="technik-registrierung"
-            icon={pvEinheitenBestaetigt.length > 0 ? 'sun' : 'file-text'}
-            kat="navy"
-            label={pvEinheitenBestaetigt.length > 0 ? 'Einheiten verwalten' : 'Registrierung (MaStR)'}
-            wert={
-              assets === null && registerEinheiten === null && !assetsError
-                ? 'wird geladen …'
-                : pvEinheitenBestaetigt.length > 0
-                  ? `${pvEinheitenBestaetigt.length} ${pvEinheitenBestaetigt.length === 1 ? 'Einheit' : 'Einheiten'}${lastFetched ? ` · abgerufen ${fmtRelative(lastFetched)}` : ''}`
-                  : linkedAssets.length > 0
-                    ? `Verknüpft${lastFetched ? ` · abgerufen ${fmtRelative(lastFetched)}` : ''}`
-                    : 'Nicht verknüpft'
-            }
-            recht={pvEinheitenBestaetigt.length > 0 || linkedAssets.length > 0 || assetsError ? undefined : 'anlage.verwalten'}
-            kurzGrund={mehrfachGesperrt}
-            onClick={() =>
-              pvEinheitenBestaetigt.length > 0 || linkedAssets.length > 0 || assetsError
-                ? oeffne({ art: 'registrierung' })
-                : setMastrOpen(true)
-            }
-          />
-        </Gruppe>
       </div>
 
       <div className="vp-einst-voll">
@@ -1053,9 +1019,33 @@ export function TechnikSection({
               siteId={site.id}
               stand={verguetung}
               onCancel={schliesse}
+              // Dieselbe Entscheidung wie die frühere eigene Zeile "Registrierung (MaStR)": mit
+              // bestätigten Einheiten (oder einem Fehler) die volle Pflege, sonst direkt verknüpfen.
+              mastrLinkLabel={mastrVerwaltung ? 'Einheiten verwalten ›' : 'Anlage verknüpfen ›'}
+              zeigeMastrWeg={mastrVerwaltung}
               onMastr={() => {
                 schliesse();
-                setMastrOpen(true);
+                if (mastrVerwaltung) {
+                  oeffne({ art: 'registrierung' });
+                } else {
+                  setMastrOpen(true);
+                }
+              }}
+              onInbetriebnahmeGespeichert={() => setVerguetungKey((k) => k + 1)}
+              onDirektvermarktung={() => {
+                schliesse();
+                void (async () => {
+                  if (site.plantKind !== 'direktvermarktung') {
+                    try {
+                      const updated = await api.updateSite(site.id, buildSitePayload(site, { plantKind: 'direktvermarktung' }));
+                      onSiteSaved(updated);
+                    } catch {
+                      // Best-effort: die Anlage erreicht die Zielseite trotzdem: dort lässt sich die
+                      // Veräußerungsform ebenfalls setzen, ein zweiter Versuch ist kein Holzweg.
+                    }
+                  }
+                  window.location.hash = hashForRoute(anlageRoute(site.id, 'direktvermarktung'));
+                })();
               }}
               onSaved={(neu, vorher, gueltigAb) => {
                 schliesse();
@@ -1196,7 +1186,7 @@ function blattTitel(b: BlattArt | null, battery: SiteAsset | null, standortZeile
     case 'voltpilot':
       return b.setting.label;
     case 'verguetung':
-      return 'Einspeisevergütung';
+      return 'Einspeisung';
     case 'speicher':
       return battery ? 'Speicher' : 'Speicher hinzufügen';
     case 'registrierung':
@@ -1403,8 +1393,13 @@ function VerguetungZeile({
     );
   }
   const z = verguetungZeile(stand);
-  // Bei Direktvermarktung und Netzladen gibt es keinen Satz anzugeben: der Grund steht an der Zeile.
-  if (!angabeMoeglich(stand.zustand)) {
+  // Review 1 Punkt 3 (§6.2): fehlende Angabe ist "Bitte angeben" (orange), nicht "Ohne Angabe" -
+  // nur an DIESER Zeile; "Gilt jetzt" im Blatt selbst bleibt unverändert.
+  const wert = z.wert === OHNE_ANGABE ? BITTE_ANGEBEN : z.wert;
+  // Netzladen ist der einzige echte Ruhe-Zustand (eine Batterie-Einstellung, unabhängig von der
+  // Veräußerungsform) - Direktvermarktung ist seit Review 1 Punkt 1 eine normale, klickbare
+  // dritte Antwort derselben Zeile/desselben Blatts.
+  if (stand.zustand === 'netzladen') {
     const ruht = ruhtErklaerung(stand);
     return (
       <Zeile
@@ -1412,7 +1407,7 @@ function VerguetungZeile({
         icon="sun"
         kat="dynamic"
         label={label}
-        wert={z.wert}
+        wert={wert}
         sub={ruht ? <>{z.sub}<span className="vp-einst-grund">{ruht}</span></> : z.sub}
         statisch
         onClick={onBlatt}
@@ -1426,7 +1421,7 @@ function VerguetungZeile({
       icon="sun"
       kat="dynamic"
       label={label}
-      wert={z.wert}
+      wert={wert}
       sub={z.sub}
       warn={z.warn}
       recht="anlage.verwalten"

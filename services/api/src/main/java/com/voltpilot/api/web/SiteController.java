@@ -410,7 +410,17 @@ public class SiteController {
         return sites.findById(siteId);
     }
 
-    /** {@code null}/leer = löschen; sonst "YYYY-MM" oder ein voller Tag, immer zum 1. des Monats. */
+    /**
+     * {@code null}/leer = löschen; "YYYY-MM" wird zum 1. des Monats (der Tag ist dann unbekannt,
+     * nicht "der Erste"); ein voller Tag ("YYYY-MM-DD") bleibt WORTGLEICH der angegebene Tag.
+     *
+     * <p>Review 1 zu PR #2067, Punkt 2: zwei EEG-Stichtage liegen mitten im Monat (EEG 2023 ab
+     * 30.07.2022, {@link com.voltpilot.api.optimizer.EegRates#SOLARSPITZENGESETZ_CUTOFF} am
+     * 25.02.2025) - für Juli 2022 und Februar 2025 reicht der Monat nicht, das Portal fragt dort
+     * zusätzlich den Tag (bzw. eine Ja/Nein-Frage) und schickt einen vollen Tag. Frühere Fassung
+     * schnitt AUCH einen vollen Tag auf den 1. zurecht ({@code withDayOfMonth(1)}) - das hätte
+     * eine Inbetriebnahme am oder nach dem Stichtag falsch in die Zeit davor gerechnet.
+     */
     static LocalDate parseMonatOderNull(String raw) {
         if (raw == null || raw.isBlank()) {
             return null;
@@ -418,7 +428,7 @@ public class SiteController {
         try {
             return raw.trim().length() == 7
                     ? java.time.YearMonth.parse(raw.trim()).atDay(1)
-                    : LocalDate.parse(raw.trim()).withDayOfMonth(1);
+                    : LocalDate.parse(raw.trim());
         } catch (java.time.format.DateTimeParseException e) {
             throw new UngueltigeInbetriebnahme();
         }

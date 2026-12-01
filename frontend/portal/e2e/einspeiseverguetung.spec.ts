@@ -4,11 +4,12 @@ import { expect, test, type Page, type Route } from '@playwright/test';
 import type { Einspeiseverguetung, StandorteAmStichtag } from '../src/api';
 
 /**
- * Die Karte „Einspeisevergütung" unter „Strom & Geld" bei 375 und 1440 px, auf der
- * echten `TechnikSection` (`meine-anlage.html?fall=ohne`, „Hof Sonnenfeld"):
+ * Die Angabe „Einspeisung" (Scheibe S3, Review 1 Punkt 1) bei 375 und 1440 px, auf der echten
+ * `TechnikSection` (`meine-anlage.html?fall=ohne`, „Hof Sonnenfeld"):
  * - hergeleitet aus dem EEG → eigener Satz → Folge mit „Rückgängig",
- * - ohne Inbetriebnahmedatum: „Ohne Angabe" und die Pflichtfrage zu § 51a,
- * - Direktvermarktung: erklärt, nimmt nichts an.
+ * - ohne Inbetriebnahmedatum: „Bitte angeben" und die Pflichtfrage zu § 51a,
+ * - Direktvermarktung: seit Review 1 Punkt 1 die DRITTE, normale Antwort derselben Frage,
+ *   vorgewählt und führt in die bestehende Seite, statt nichts anzunehmen.
  * Je Fall: kein horizontaler Überlauf von Seite und Blatt.
  *
  * Mit `VERGUETUNG_BILDER=<Ordner>` legt der Lauf je Fall ein Bild ab.
@@ -94,7 +95,7 @@ async function verdrahte(page: Page, start: Einspeiseverguetung) {
 async function oeffne(page: Page, breite: number) {
   await page.setViewportSize({ width: breite, height: breite < 720 ? 812 : 900 });
   await page.goto('/e2e/meine-anlage.html?fall=ohne');
-  await expect(page.locator('#technik-geld')).toBeVisible();
+  await expect(page.locator('#technik-anlage')).toBeVisible();
 }
 
 /** Kein Element ragt über den Rand, weder die Seite noch das Blatt scrollen quer. */
@@ -127,7 +128,7 @@ async function ohneUeberlauf(page: Page, breite: number, name: string) {
   }
 }
 
-test.describe('Einspeisevergütung unter Strom & Geld', () => {
+test.describe('Einspeisung (Scheibe S3, Review 1 Punkt 1)', () => {
   test.beforeEach(({}, info) => {
     test.skip(info.project.name !== 'desktop-chromium', 'eine Bühne, zwei Breiten');
   });
@@ -143,7 +144,7 @@ test.describe('Einspeisevergütung unter Strom & Geld', () => {
       await ohneUeberlauf(page, breite, 'eeg-zeile');
 
       await zeile.getByRole('button').click();
-      const blatt = page.getByRole('dialog', { name: 'Einspeisevergütung' });
+      const blatt = page.getByRole('dialog', { name: 'Einspeisung' });
       await expect(blatt.getByText('Wirkt auf: Fahrplan')).toBeVisible();
       await expect(blatt.getByTestId('verguetung-jetzt')).toContainText('7,94');
       await ohneUeberlauf(page, breite, 'eeg-blatt');
@@ -169,14 +170,15 @@ test.describe('Einspeisevergütung unter Strom & Geld', () => {
       const gesendet = await verdrahte(page, OHNE_DATUM);
       await oeffne(page, breite);
       const zeile = page.locator('#technik-verguetung');
-      await expect(zeile).toContainText('Ohne Angabe');
+      await expect(zeile).toContainText('Bitte angeben');
       await expect(zeile).toContainText('Vergütung nicht hinterlegt');
       await zeile.scrollIntoViewIfNeeded();
       await ohneUeberlauf(page, breite, 'ohne-angabe-zeile');
 
       await zeile.getByRole('button').click();
-      const blatt = page.getByRole('dialog', { name: 'Einspeisevergütung' });
+      const blatt = page.getByRole('dialog', { name: 'Einspeisung' });
       await expect(blatt.getByRole('button', { name: /Anlage verknüpfen/ })).toBeVisible();
+      await expect(blatt.getByLabel('Oder: Monat der Inbetriebnahme')).toBeVisible();
       await blatt.getByRole('radio', { name: /Eigenen Satz angeben/ }).check();
       await blatt.getByLabel('Ihr Satz (ct/kWh)').fill('6');
       const frage = blatt.getByRole('group', { name: 'Wann ging Ihre Anlage in Betrieb?' });
@@ -194,20 +196,30 @@ test.describe('Einspeisevergütung unter Strom & Geld', () => {
       await expect(zeile).toContainText('von Ihnen angegeben');
     });
 
-    test(`Direktvermarktung: erklärt den Börsenpreis + Marktprämie - ${breite} px`, async ({ page }) => {
+    // Review 1 Punkt 1: Direktvermarktung ist seit dieser Scheibe die DRITTE, normale Antwort
+    // derselben Frage (nicht mehr ein Lese-Blatt mit "Verstanden") - vorgewählt, erklärt den
+    // Börsenpreis + Marktprämie, und führt mit einem eigenen Knopf in die bestehende Seite.
+    test(`Direktvermarktung: vorgewählt, erklärt den Börsenpreis + Marktprämie, führt weiter - ${breite} px`, async ({ page }) => {
       const gesendet = await verdrahte(
         page,
         stand({ zustand: 'direktvermarktung', wirksamCtKwh: null, anzulegenderWertCtKwh: 8.11 }),
       );
       await oeffne(page, breite);
       const zeile = page.locator('#technik-verguetung');
-      // Seit #1719 (keine Blätter nur zum Lesen): der Grund steht an der Zeile, kein Modal.
       await expect(zeile).toContainText('Börsenpreis + Marktprämie');
       await expect(zeile).toContainText('Direktvermarktung - kein fester Satz');
-      await expect(zeile).toContainText('Marktprämie aus Ihrem anzulegenden Wert (8,11 ct/kWh)');
-      await expect(zeile.getByRole('button')).toHaveCount(0);
       await zeile.scrollIntoViewIfNeeded();
       await ohneUeberlauf(page, breite, 'dv-zeile');
+
+      await zeile.getByRole('button').click();
+      const blatt = page.getByRole('dialog', { name: 'Einspeisung' });
+      await expect(blatt.getByRole('radio', { name: /^Direktvermarktung/ })).toBeChecked();
+      await expect(blatt.getByText(/Marktprämie aus Ihrem anzulegenden Wert/)).toContainText('8,11');
+      await expect(blatt.getByRole('button', { name: 'Speichern' })).toHaveCount(0);
+      await ohneUeberlauf(page, breite, 'dv-blatt');
+
+      await blatt.getByRole('button', { name: /Weiter zur Direktvermarktung/ }).click();
+      await expect(page).toHaveURL(/#\/anlage\/s-1\/direktvermarktung$/);
       expect(gesendet).toEqual([]);
     });
   }

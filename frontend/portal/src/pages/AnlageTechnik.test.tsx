@@ -530,14 +530,15 @@ describe('Einstellungen · die kurze Liste (E5)', () => {
     restore();
   });
 
-  it('die fünf Angaben (plus Veräußerungsform) stehen in EINER festen Reihenfolge', async () => {
+  it('die fünf Angaben stehen in EINER festen Reihenfolge (Review 1: "Einspeisung" ersetzt Veräußerungsform)', async () => {
     const { restore } = await renderEinstellungen({ tarifArt: 'fest', tarifParamCtKwh: 32.5 });
     const angaben = document.getElementById('technik-anlage')!;
     const zeilen = within(angaben).getAllByRole('button').map((b) => b.textContent ?? '');
-    const reihenfolge = ['Stromtarif', 'Einspeisevergütung', 'Veräußerungsform', 'Netzanschluss', 'Standort', 'Name'];
+    const reihenfolge = ['Stromtarif', 'Einspeisung', 'Netzanschluss', 'Standort', 'Name'];
     const indizes = reihenfolge.map((label) => zeilen.findIndex((t) => t.startsWith(label)));
     expect(indizes.every((i) => i >= 0)).toBe(true);
     expect(indizes).toEqual([...indizes].sort((a, b) => a - b));
+    expect(within(angaben).queryByText('Veräußerungsform')).toBeNull();
     restore();
   });
 
@@ -611,14 +612,17 @@ describe('Einstellungen · die kurze Liste (E5)', () => {
     restore();
   });
 
-  it('D6: die Zeile heißt Veräußerungsform - die Frage dazu steht im Blatt', async () => {
+  // Review 1 zu PR #2067, Punkt 1 (Bericht §6.6): "Einspeisung" ersetzt die frühere Zeile
+  // "Veräußerungsform" - EINE Frage mit drei Antworten statt einer eigenen Zeile.
+  it('Punkt 1: "Einspeisung" ersetzt "Veräußerungsform" - eine Frage mit drei Antworten im selben Blatt', async () => {
     const { restore } = await renderEinstellungen();
     const anlage = document.getElementById('technik-anlage') as HTMLElement;
-    expect(within(anlage).getByText('Veräußerungsform')).toBeInTheDocument();
-    expect(within(anlage).queryByText('Anlagentyp')).toBeNull();
-    const b = await blatt('Veräußerungsform');
-    expect(b).toHaveAccessibleName('Veräußerungsform');
-    expect(within(b).getByText(/Wie wird Ihr Strom vergütet/)).toBeInTheDocument();
+    expect(within(anlage).queryByText('Veräußerungsform')).toBeNull();
+    const b = await blatt('Einspeisung');
+    expect(b).toHaveAccessibleName('Einspeisung');
+    expect(within(b).getByText('Aus dem EEG herleiten')).toBeInTheDocument();
+    expect(within(b).getByText('Eigenen Satz angeben')).toBeInTheDocument();
+    expect(within(b).getByText('Direktvermarktung')).toBeInTheDocument();
     restore();
   });
 
@@ -685,6 +689,36 @@ describe('Einstellungen · die kurze Liste (E5)', () => {
     window.location.hash = '#/anlage/s-1/technik?abschnitt=geraet';
     const { restore } = await renderEinstellungen();
     await waitFor(() => expect(window.location.hash).toBe('#/anlage/s-1/modell'));
+    window.location.hash = '';
+    restore();
+  });
+
+  // Review 1 Punkt 10 (§6.13): eine EINZELNE Angabe öffnet seit dieser Scheibe ihr Blatt direkt -
+  // die Gruppe "anlage" ist fünf Zeilen breit, sie bloß anzuspringen träfe nicht mehr genau genug.
+  it('ein Direktlink auf eine einzelne Angabe öffnet ihr Blatt, nicht nur die Gruppe', async () => {
+    window.location.hash = '#/anlage/s-1/technik?abschnitt=stromtarif';
+    const { restore } = await renderEinstellungen({ tarifArt: 'fest', tarifParamCtKwh: 32.5 });
+    const tarif = await screen.findByRole('dialog', { name: 'Stromtarif' });
+    expect(tarif).toBeInTheDocument();
+    fireEvent.click(within(tarif).getByRole('button', { name: 'Abbrechen' }));
+    window.location.hash = '';
+    restore();
+  });
+
+  it('… dasselbe für "Einspeisung"', async () => {
+    window.location.hash = '#/anlage/s-1/technik?abschnitt=einspeiseverguetung';
+    const { restore } = await renderEinstellungen();
+    const sheet = await screen.findByRole('dialog', { name: 'Einspeisung' });
+    expect(sheet).toBeInTheDocument();
+    window.location.hash = '';
+    restore();
+  });
+
+  it('… und für "Netzanschluss"', async () => {
+    window.location.hash = '#/anlage/s-1/technik?abschnitt=netzanschluss';
+    const { restore } = await renderEinstellungen();
+    const sheet = await screen.findByRole('dialog', { name: 'Netzanschluss' });
+    expect(sheet).toBeInTheDocument();
     window.location.hash = '';
     restore();
   });
@@ -927,11 +961,11 @@ describe('Einstellungen · Stromtarif im Blatt', () => {
   });
 });
 
-describe('Einstellungen · Einspeisevergütung unter Strom & Geld', () => {
+describe('Einstellungen · "Einspeisung" unter den fünf Angaben (Review 1, Punkt 1)', () => {
   it('zeigt den wirksamen Satz MIT Herkunft - direkt unter dem Stromtarif', async () => {
     const { restore } = await renderEinstellungen({ tarifArt: 'fest', tarifParamCtKwh: 30 });
     const z = await waitFor(() => {
-      const el = zeile('Einspeisevergütung');
+      const el = zeile('Einspeisung');
       expect(el).toHaveTextContent('7,94 ct/kWh');
       return el;
     });
@@ -940,7 +974,7 @@ describe('Einstellungen · Einspeisevergütung unter Strom & Geld', () => {
     // den fünf Angaben (Gruppe "anlage"), nicht mehr bei "Strom & Geld".
     const angaben = document.getElementById('technik-anlage')!;
     const zeilen = within(angaben).getAllByRole('button').map((b) => b.textContent ?? '');
-    expect(zeilen.findIndex((t) => t.startsWith('Einspeisevergütung'))).toBe(
+    expect(zeilen.findIndex((t) => t.startsWith('Einspeisung'))).toBe(
       zeilen.findIndex((t) => t.startsWith('Stromtarif')) + 1,
     );
     restore();
@@ -955,10 +989,10 @@ describe('Einstellungen · Einspeisevergütung unter Strom & Geld', () => {
           : verguetungStand({ zustand: 'angegeben', wirksamCtKwh: satz, angegebenCtKwh: satz }),
       );
     const { restore } = await renderEinstellungen();
-    await waitFor(() => expect(zeile('Einspeisevergütung')).toHaveTextContent('7,94'));
+    await waitFor(() => expect(zeile('Einspeisung')).toHaveTextContent('7,94'));
 
-    const b = await blatt('Einspeisevergütung');
-    expect(b).toHaveAccessibleName('Einspeisevergütung');
+    const b = await blatt('Einspeisung');
+    expect(b).toHaveAccessibleName('Einspeisung');
     // Dieselbe Formensprache wie der Stromtarif: Wirkung und Art der Zahl.
     expect(within(b).getByText('Wirkt auf: Fahrplan')).toBeInTheDocument();
     expect(within(b).getByText('Wirkt auf: Erlöse')).toBeInTheDocument();
@@ -973,8 +1007,8 @@ describe('Einstellungen · Einspeisevergütung unter Strom & Geld', () => {
 
     // Mit Inbetriebnahmedatum entscheidet das Datum - keine Antwort reist mit.
     await waitFor(() => expect(setzen).toHaveBeenCalledWith('s-1', 12.5, null, heuteBerlin()));
-    await waitFor(() => expect(zeile('Einspeisevergütung')).toHaveTextContent('12,50 ct/kWh'));
-    expect(zeile('Einspeisevergütung')).toHaveTextContent('von Ihnen angegeben');
+    await waitFor(() => expect(zeile('Einspeisung')).toHaveTextContent('12,50 ct/kWh'));
+    expect(zeile('Einspeisung')).toHaveTextContent('von Ihnen angegeben');
     expect(
       await screen.findByText('Ab dem nächsten Fahrplan gilt Ihr Satz - Ihre Erlöse sind schon damit bewertet.'),
     ).toBeInTheDocument();
@@ -982,7 +1016,7 @@ describe('Einstellungen · Einspeisevergütung unter Strom & Geld', () => {
     // „Rückgängig" stellt den vorigen Stand wieder her - hier: die Herleitung, ab demselben Tag.
     fireEvent.click(screen.getByRole('button', { name: 'Rückgängig' }));
     await waitFor(() => expect(setzen).toHaveBeenLastCalledWith('s-1', null, null, heuteBerlin()));
-    await waitFor(() => expect(zeile('Einspeisevergütung')).toHaveTextContent('7,94 ct/kWh'));
+    await waitFor(() => expect(zeile('Einspeisung')).toHaveTextContent('7,94 ct/kWh'));
     expect(await screen.findByText('Ab dem nächsten Fahrplan gilt wieder der Satz aus dem EEG.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Rückgängig' })).toBeNull();
     setzen.mockRestore();
@@ -999,8 +1033,8 @@ describe('Einstellungen · Einspeisevergütung unter Strom & Geld', () => {
       undefined,
       verguetungStand({ zustand: 'angegeben', wirksamCtKwh: 12.5, angegebenCtKwh: 12.5 }),
     );
-    await waitFor(() => expect(zeile('Einspeisevergütung')).toHaveTextContent('von Ihnen angegeben'));
-    const b = await blatt('Einspeisevergütung');
+    await waitFor(() => expect(zeile('Einspeisung')).toHaveTextContent('von Ihnen angegeben'));
+    const b = await blatt('Einspeisung');
     expect(within(b).getByRole('radio', { name: /Eigenen Satz angeben/ })).toBeChecked();
     expect(within(b).getByLabelText('Ihr Satz (ct/kWh)')).toHaveValue('12,5');
     // Die Herleitung steht daneben - man sieht, worauf Zurücksetzen führt.
@@ -1010,7 +1044,7 @@ describe('Einstellungen · Einspeisevergütung unter Strom & Geld', () => {
     fireEvent.click(within(b).getByRole('radio', { name: /Aus dem EEG herleiten/ }));
     fireEvent.click(within(b).getByRole('button', { name: 'Speichern' }));
     await waitFor(() => expect(setzen).toHaveBeenCalledWith('s-1', null, null, heuteBerlin()));
-    await waitFor(() => expect(zeile('Einspeisevergütung')).toHaveTextContent('hergeleitet aus EEG'));
+    await waitFor(() => expect(zeile('Einspeisung')).toHaveTextContent('hergeleitet aus EEG'));
     setzen.mockRestore();
     restore();
   });
@@ -1018,8 +1052,8 @@ describe('Einstellungen · Einspeisevergütung unter Strom & Geld', () => {
   it('ein ungültiger Satz wird nicht gesendet - der Fehler steht am Feld, der Fokus auch', async () => {
     const setzen = vi.spyOn(api, 'setEinspeiseverguetung');
     const { restore } = await renderEinstellungen();
-    await waitFor(() => expect(zeile('Einspeisevergütung')).toHaveTextContent('7,94'));
-    const b = await blatt('Einspeisevergütung');
+    await waitFor(() => expect(zeile('Einspeisung')).toHaveTextContent('7,94'));
+    const b = await blatt('Einspeisung');
     fireEvent.click(within(b).getByRole('radio', { name: /Eigenen Satz angeben/ }));
     const feld = within(b).getByLabelText('Ihr Satz (ct/kWh)');
     fireEvent.change(feld, { target: { value: '120' } });
@@ -1031,7 +1065,9 @@ describe('Einstellungen · Einspeisevergütung unter Strom & Geld', () => {
     restore();
   });
 
-  it('ohne Grundlage: „Ohne Angabe" statt einer Null - und beide Wege dorthin', async () => {
+  // Review 1 Punkt 3 (§6.2): fehlende Angabe heißt an der Zeile "Bitte angeben" (orange), nicht
+  // "Ohne Angabe" - nie eine erfundene Null.
+  it('ohne Grundlage: „Bitte angeben" statt einer Null - und beide Wege dorthin', async () => {
     const { restore } = await renderEinstellungen(
       {},
       {},
@@ -1048,11 +1084,12 @@ describe('Einstellungen · Einspeisevergütung unter Strom & Geld', () => {
         ohneVerguetungBeiNegativpreis: false,
       }),
     );
-    await waitFor(() => expect(zeile('Einspeisevergütung')).toHaveTextContent('Ohne Angabe'));
-    expect(zeile('Einspeisevergütung')).toHaveTextContent('Vergütung nicht hinterlegt');
-    expect(zeile('Einspeisevergütung')).not.toHaveTextContent(/0,00/);
-    const b = await blatt('Einspeisevergütung');
+    await waitFor(() => expect(zeile('Einspeisung')).toHaveTextContent('Bitte angeben'));
+    expect(zeile('Einspeisung')).toHaveTextContent('Vergütung nicht hinterlegt');
+    expect(zeile('Einspeisung')).not.toHaveTextContent(/0,00/);
+    const b = await blatt('Einspeisung');
     expect(within(b).getByRole('button', { name: /Anlage verknüpfen/ })).toBeInTheDocument();
+    expect(within(b).getByLabelText('Oder: Monat der Inbetriebnahme')).toBeInTheDocument();
     expect(within(b).getByRole('radio', { name: /Eigenen Satz angeben/ })).toBeInTheDocument();
     restore();
   });
@@ -1076,8 +1113,8 @@ describe('Einstellungen · Einspeisevergütung unter Strom & Geld', () => {
       ohneVerguetungBeiNegativpreis: true,
     });
     const { restore } = await renderEinstellungen({}, {}, null, null, undefined, ohneDatum);
-    await waitFor(() => expect(zeile('Einspeisevergütung')).toHaveTextContent('Ohne Angabe'));
-    const b = await blatt('Einspeisevergütung');
+    await waitFor(() => expect(zeile('Einspeisung')).toHaveTextContent('Bitte angeben'));
+    const b = await blatt('Einspeisung');
     // Bei „herleiten" gibt es nichts zu fragen - es gilt ohnehin der Börsenpreis.
     expect(within(b).queryByRole('group', { name: 'Wann ging Ihre Anlage in Betrieb?' })).toBeNull();
     fireEvent.click(within(b).getByRole('radio', { name: /Eigenen Satz angeben/ }));
@@ -1094,23 +1131,26 @@ describe('Einstellungen · Einspeisevergütung unter Strom & Geld', () => {
     expect(within(frage).queryByRole('alert')).toBeNull();
     fireEvent.click(within(b).getByRole('button', { name: 'Speichern' }));
     await waitFor(() => expect(setzen).toHaveBeenCalledWith('s-1', 6, true, heuteBerlin()));
-    await waitFor(() => expect(zeile('Einspeisevergütung')).toHaveTextContent('von Ihnen angegeben'));
+    await waitFor(() => expect(zeile('Einspeisung')).toHaveTextContent('von Ihnen angegeben'));
     setzen.mockRestore();
     restore();
   });
 
   it('mit Datum steht die Lage nach § 51a da - und wird nicht gefragt', async () => {
     const { restore } = await renderEinstellungen();
-    await waitFor(() => expect(zeile('Einspeisevergütung')).toHaveTextContent('7,94'));
-    const b = await blatt('Einspeisevergütung');
+    await waitFor(() => expect(zeile('Einspeisung')).toHaveTextContent('7,94'));
+    const b = await blatt('Einspeisung');
     fireEvent.click(within(b).getByRole('radio', { name: /Eigenen Satz angeben/ }));
     expect(within(b).queryByRole('group', { name: 'Wann ging Ihre Anlage in Betrieb?' })).toBeNull();
     expect(within(b).getByText(/keine Vergütung \(§ 51a EEG\) - das gilt auch für einen eigenen Satz/)).toBeInTheDocument();
     restore();
   });
 
-  it('Direktvermarktung: erklärt den Börsenpreis + Marktprämie, statt einen Satz vorzutäuschen', async () => {
+  // Review 1 Punkt 1: Direktvermarktung ist seit dieser Scheibe die DRITTE, normale Antwort
+  // derselben Frage - die Zeile öffnet jetzt ein Blatt statt nichts anzunehmen.
+  it('Direktvermarktung: eine normale, dritte Antwort - vorgewählt, erklärt, führt in die bestehende Seite', async () => {
     const setzen = vi.spyOn(api, 'setEinspeiseverguetung');
+    const updateSite = vi.spyOn(api, 'updateSite');
     const { restore } = await renderEinstellungen(
       { plantKind: 'direktvermarktung', anzulegenderWertCtKwh: 8.11 },
       {},
@@ -1121,12 +1161,33 @@ describe('Einstellungen · Einspeisevergütung unter Strom & Geld', () => {
     );
     const anlage = document.getElementById('technik-verguetung') as HTMLElement;
     await waitFor(() => expect(anlage).toHaveTextContent('Börsenpreis + Marktprämie'));
-    // Nichts anzugeben: der Grund steht an der Zeile, sie öffnet kein Blatt mit „Verstanden".
-    expect(within(anlage).queryByRole('button')).toBeNull();
-    expect(within(anlage).getByText(/Marktprämie aus Ihrem anzulegenden Wert/)).toHaveTextContent('8,11 ct/kWh');
-    expect(screen.queryByRole('dialog')).toBeNull();
+    const b = await blatt('Einspeisung');
+    expect(within(b).getByRole('radio', { name: /Direktvermarktung/ })).toBeChecked();
+    expect(within(b).getByText(/Marktprämie aus Ihrem anzulegenden Wert/)).toHaveTextContent('8,11 ct/kWh');
+    const weiter = within(b).getByRole('button', { name: /Weiter zur Direktvermarktung/ });
+    expect(within(b).queryByRole('button', { name: 'Speichern' })).toBeNull();
+    fireEvent.click(weiter);
+    // Die Veräußerungsform ist schon "direktvermarktung" - nichts zu speichern, nur der Wechsel.
+    expect(updateSite).not.toHaveBeenCalled();
+    await waitFor(() => expect(window.location.hash).toBe('#/anlage/s-1/direktvermarktung'));
     expect(setzen).not.toHaveBeenCalled();
+    window.location.hash = '';
     setzen.mockRestore();
+    updateSite.mockRestore();
+    restore();
+  });
+
+  it('Direktvermarktung gewählt (von "herleiten" aus): setzt die Veräußerungsform, dann der Wechsel', async () => {
+    const updateSite = vi.spyOn(api, 'updateSite').mockResolvedValue({ ...eegSite, plantKind: 'direktvermarktung' });
+    const { restore } = await renderEinstellungen();
+    await waitFor(() => expect(zeile('Einspeisung')).toHaveTextContent('7,94'));
+    const b = await blatt('Einspeisung');
+    fireEvent.click(within(b).getByRole('radio', { name: /^Direktvermarktung/ }));
+    fireEvent.click(within(b).getByRole('button', { name: /Weiter zur Direktvermarktung/ }));
+    await waitFor(() => expect(updateSite).toHaveBeenCalledWith('s-1', expect.objectContaining({ plantKind: 'direktvermarktung' })));
+    await waitFor(() => expect(window.location.hash).toBe('#/anlage/s-1/direktvermarktung'));
+    window.location.hash = '';
+    updateSite.mockRestore();
     restore();
   });
 
@@ -1160,11 +1221,11 @@ describe('Einstellungen · Einspeisevergütung unter Strom & Geld', () => {
 
   it('„nicht geladen" ist nicht „Ohne Angabe" - und ein Tippen versucht es erneut', async () => {
     const { verguetungAbruf, restore } = await renderEinstellungen({}, {}, null, null, undefined, new Error('down'));
-    await waitFor(() => expect(zeile('Einspeisevergütung')).toHaveTextContent('nicht geladen'));
-    expect(zeile('Einspeisevergütung')).not.toHaveTextContent('Ohne Angabe');
+    await waitFor(() => expect(zeile('Einspeisung')).toHaveTextContent('nicht geladen'));
+    expect(zeile('Einspeisung')).not.toHaveTextContent('Ohne Angabe');
     verguetungAbruf.mockResolvedValue(verguetungStand());
-    fireEvent.click(zeile('Einspeisevergütung'));
-    await waitFor(() => expect(zeile('Einspeisevergütung')).toHaveTextContent('7,94 ct/kWh'));
+    fireEvent.click(zeile('Einspeisung'));
+    await waitFor(() => expect(zeile('Einspeisung')).toHaveTextContent('7,94 ct/kWh'));
     expect(screen.queryByRole('dialog')).toBeNull();
     restore();
   });
@@ -1356,10 +1417,29 @@ describe('Einstellungen · Speicher, Registrierung, Löschen', () => {
     restore();
   });
 
-  it('öffnet ohne Verknüpfung direkt die Verknüpfung mit dem Marktstammdatenregister', async () => {
-    const { restore } = await renderEinstellungen();
-    expect(zeile('Registrierung')).toHaveTextContent('Nicht verknüpft');
-    fireEvent.click(zeile('Registrierung'));
+  // Review 1 zu PR #2067, Punkt 1: "Registrierung (MaStR)" ist keine eigene Kundenzeile mehr - die
+  // MaStR-Verknüpfung bleibt im Blatt "Einspeisung" erreichbar ("Anlage verknüpfen ›" bzw.
+  // "Einheiten verwalten ›" mit schon bestätigten Einheiten).
+  it('öffnet ohne Verknüpfung über "Einspeisung" direkt die Verknüpfung mit dem Marktstammdatenregister', async () => {
+    const { restore } = await renderEinstellungen(
+      {},
+      {},
+      null,
+      null,
+      undefined,
+      verguetungStand({
+        zustand: 'ohne_angabe',
+        wirksamCtKwh: null,
+        hergeleitetCtKwh: null,
+        inbetriebnahme: null,
+        leistungKwp: null,
+        eegEndeAm: null,
+        ohneVerguetungBeiNegativpreis: false,
+      }),
+    );
+    await waitFor(() => expect(zeile('Einspeisung')).toHaveTextContent('Bitte angeben'));
+    const b = await blatt('Einspeisung');
+    fireEvent.click(within(b).getByRole('button', { name: /Anlage verknüpfen/ }));
     expect(await screen.findByRole('dialog', { name: 'Anlage verknüpfen' })).toBeInTheDocument();
     restore();
   });
@@ -1369,7 +1449,12 @@ describe('Einstellungen · Speicher, Registrierung, Löschen', () => {
     const { restore } = await renderEinstellungen({}, null, null, null, undefined, undefined, null, {
       registryFetchedAt: vorZweiStunden,
     });
-    const b = await blatt('Registrierung');
+    await waitFor(() => expect(zeile('Einspeisung')).toHaveTextContent('7,94'));
+    const sheet = await blatt('Einspeisung');
+    // Schon ein verknüpftes Asset: derselbe Link heißt jetzt "Einheiten verwalten" und öffnet
+    // "Registrierung (MaStR)" direkt (`mastrVerwaltung`) - Beschriftung und Ziel bleiben eins.
+    fireEvent.click(within(sheet).getByRole('button', { name: /Einheiten verwalten/ }));
+    const b = await screen.findByRole('dialog', { name: 'Registrierung (MaStR)' });
     // N4: "Süd · 30 °", nicht "180 ° / 30 °".
     expect(within(b).getByText('Ausrichtung / Neigung').nextElementSibling).toHaveTextContent('Süd · 30 °');
     // N3: fmtRelative liefert die Abkürzung schon mit Punkt - kein zweiter.
@@ -1377,7 +1462,7 @@ describe('Einstellungen · Speicher, Registrierung, Löschen', () => {
     restore();
   });
 
-  it('zeigt die Sonnenrose und beide Einheiten bei mehreren PV-Einheiten (E1=B)', async () => {
+  it('öffnet mit schon bestätigten Einheiten "Einheiten verwalten" statt "Anlage verknüpfen" (E1=B)', async () => {
     const alt = registerEinheit({ id: 'e-alt', registryUnitId: 'SEE111111111111', leistungKwp: 8.4, inbetriebnahme: '2014-06-01' });
     const neu = registerEinheit({
       id: 'e-neu',
@@ -1388,19 +1473,17 @@ describe('Einstellungen · Speicher, Registrierung, Löschen', () => {
     });
     const { restore } = await renderEinstellungen({}, null, null, null, undefined, undefined, null, null, [alt, neu]);
 
-    // Die Zeile nennt die Zahl der Einheiten, nicht mehr "Verknüpft".
-    expect(zeile('Einheiten verwalten')).toHaveTextContent('2 Einheiten');
-    // Die Sonnenrose steht schon auf der Übersicht, vor dem Öffnen.
-    expect(document.querySelector('.vp-sonnenrose')).toBeInTheDocument();
-    expect(screen.getByText('14,7')).toBeInTheDocument();
-
-    const b = await blatt('Einheiten verwalten');
+    await waitFor(() => expect(zeile('Einspeisung')).toHaveTextContent('7,94'));
+    const sheet = await blatt('Einspeisung');
+    const link = within(sheet).getByRole('button', { name: /Einheiten verwalten/ });
+    fireEvent.click(link);
+    const b = await screen.findByRole('dialog', { name: 'Registrierung (MaStR)' });
     expect(within(b).getByText(/SEE111111111111/)).toBeInTheDocument();
     expect(within(b).getByText(/SEE222222222222/)).toBeInTheDocument();
     restore();
   });
 
-  it('zeigt eine unbestätigte Vorschlags-Einheit (E5) als Hinweis, nicht in der Summe', async () => {
+  it('zeigt eine unbestätigte Vorschlags-Einheit (E5) als Hinweis an den Angaben, nicht in der Summe', async () => {
     const bestaetigt = registerEinheit({ leistungKwp: 8.4 });
     const vorschlag = registerEinheit({
       id: 'e-vorschlag',
@@ -1413,8 +1496,10 @@ describe('Einstellungen · Speicher, Registrierung, Löschen', () => {
       vorschlag,
     ]);
 
-    // Nur die bestätigte Einheit steht in der Summe/Zeile - EINE Einheit, nicht zwei.
-    expect(zeile('Einheiten verwalten')).toHaveTextContent('1 Einheit');
+    // Nur die bestätigte Einheit zählt - "Einheiten verwalten" im Blatt, nicht "2 Einheiten".
+    await waitFor(() => expect(zeile('Einspeisung')).toHaveTextContent('7,94'));
+    const sheet = await blatt('Einspeisung');
+    expect(within(sheet).getByRole('button', { name: /Einheiten verwalten/ })).toBeInTheDocument();
     expect(screen.getByText(/weitere Einheit an Ihrem Anschluss gefunden/)).toBeInTheDocument();
     restore();
   });
@@ -1569,13 +1654,16 @@ describe('Einstellungen · Strom & Geld an einer Erzeugeranlage (UEMS EZ-10)', (
 });
 
 describe('Solaranlage · S5 (Zuordnung zu Wechselrichtern, "fehlt eine Einheit?")', () => {
+  // Review 1 Punkt 1: ohne die frühere eigene Gruppe "Solaranlage" steht der Hinweis jetzt an den
+  // Angaben selbst (`Gruppe`-Prop `vorne` der Gruppe "anlage") - er betrifft ja die Angabe
+  // "Einspeisung", die ihn ausgelöst hat.
   it('zeigt den Hinweis "fehlt eine Einheit?" nur, wenn das Flag gesetzt ist', async () => {
     const { restore } = await renderEinstellungen(
       {}, {}, null, null, [device({ id: 'd-1' })], verguetungStand(), null, null,
       [registerEinheit()],
       { moeglicherweiseFehlendeEinheit: true, gemessenePeakKw: 12.5, summeKwp: 8.4, messwerteViertelstunden: 200 },
     );
-    const gruppe = document.querySelector('section#technik-registrierung')!;
+    const gruppe = document.querySelector('section#technik-anlage')!;
     expect(await within(gruppe).findByText(/fehlt eine weitere Einheit/)).toBeInTheDocument();
     restore();
   });
@@ -1585,8 +1673,8 @@ describe('Solaranlage · S5 (Zuordnung zu Wechselrichtern, "fehlt eine Einheit?"
       {}, {}, null, null, [device({ id: 'd-1' })], verguetungStand(), null, null,
       [registerEinheit()],
     );
-    const gruppe = document.querySelector('section#technik-registrierung')!;
-    await within(gruppe).findByText('1 Einheit');
+    await waitFor(() => expect(zeile('Einspeisung')).toHaveTextContent('7,94'));
+    const gruppe = document.querySelector('section#technik-anlage')!;
     expect(within(gruppe).queryByText(/fehlt eine weitere Einheit/)).toBeNull();
     restore();
   });
@@ -1602,7 +1690,9 @@ describe('Solaranlage · S5 (Zuordnung zu Wechselrichtern, "fehlt eine Einheit?"
       undefined,
       { zuordnungen: [], freieGeraete: [{ id: 'mp-1', art: 'messpunkt', bezeichnung: 'Wechselrichter Dach', nennleistungKw: 8.4 }] },
     );
-    const dialog = await blatt('Einheiten verwalten');
+    const openSheet = await blatt('Einspeisung');
+    fireEvent.click(within(openSheet).getByRole('button', { name: /Einheiten verwalten/ }));
+    const dialog = await screen.findByRole('dialog', { name: 'Registrierung (MaStR)' });
     expect(within(dialog).getByText('Kein Gerät zugeordnet')).toBeInTheDocument();
     fireEvent.click(within(dialog).getByRole('button', { name: '+ Gerät zuordnen' }));
     const zuordnenDialog = await screen.findByRole('dialog', { name: 'Gerät zuordnen' });
@@ -1630,7 +1720,9 @@ describe('Solaranlage · S5 (Zuordnung zu Wechselrichtern, "fehlt eine Einheit?"
         freieGeraete: [],
       },
     );
-    const dialog = await blatt('Einheiten verwalten');
+    const openSheet = await blatt('Einspeisung');
+    fireEvent.click(within(openSheet).getByRole('button', { name: /Einheiten verwalten/ }));
+    const dialog = await screen.findByRole('dialog', { name: 'Registrierung (MaStR)' });
     fireEvent.click(await within(dialog).findByRole('button', { name: 'Wechselrichter Dach nicht mehr zuordnen' }));
     await waitFor(() => expect(entfernen).toHaveBeenCalledWith(eegSite.id, 'e-1', 'link-1'));
     expect(await within(dialog).findByText('Kein Gerät zugeordnet')).toBeInTheDocument();
@@ -1646,7 +1738,9 @@ describe('Solaranlage · S5 (Zuordnung zu Wechselrichtern, "fehlt eine Einheit?"
       undefined,
       { zuordnungen: [], freieGeraete: [{ id: 'mp-1', art: 'messpunkt', bezeichnung: 'Wechselrichter Dach', nennleistungKw: 8.4 }] },
     );
-    const dialog = await blatt('Einheiten verwalten');
+    const openSheet = await blatt('Einspeisung');
+    fireEvent.click(within(openSheet).getByRole('button', { name: /Einheiten verwalten/ }));
+    const dialog = await screen.findByRole('dialog', { name: 'Registrierung (MaStR)' });
     fireEvent.click(within(dialog).getByRole('button', { name: '+ Gerät zuordnen' }));
     const zuordnenDialog = await screen.findByRole('dialog', { name: 'Gerät zuordnen' });
     fireEvent.click(within(zuordnenDialog).getByRole('combobox', { name: /Welches Gerät/ }));
@@ -1670,7 +1764,9 @@ describe('Solaranlage · S5 (Zuordnung zu Wechselrichtern, "fehlt eine Einheit?"
         freieGeraete: [],
       },
     );
-    const dialog = await blatt('Einheiten verwalten');
+    const openSheet = await blatt('Einspeisung');
+    fireEvent.click(within(openSheet).getByRole('button', { name: /Einheiten verwalten/ }));
+    const dialog = await screen.findByRole('dialog', { name: 'Registrierung (MaStR)' });
     fireEvent.click(await within(dialog).findByRole('button', { name: 'Wechselrichter Dach nicht mehr zuordnen' }));
     expect(await within(dialog).findByRole('alert')).toHaveTextContent('nicht entfernt werden');
     // Die Zuordnung steht unverändert weiter - nichts ist klammheimlich verschwunden.

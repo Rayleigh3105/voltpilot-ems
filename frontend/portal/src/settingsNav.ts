@@ -26,11 +26,13 @@ export type SettingsGroupId =
   | 'loeschen';
 
 /**
- * Was die Adresse anspringen kann: jede Gruppe und dazu die Karte „Gemeinsame Steuerung“ (UEMS AP-15) — das Ziel des
- * Wegs „Gemeinsame Steuerung ändern“ der Box-Seite. Sie ist KEINE Gruppe der Suche: sie steht nur an steuernden
- * Anlagen mit mehr als einer Box, ein Suchtreffer wäre sonst ein toter Link.
+ * Was die Adresse anspringen kann: jede Gruppe, dazu die Karte „Gemeinsame Steuerung“ (UEMS AP-15,
+ * das Ziel des Wegs „Gemeinsame Steuerung ändern“ der Box-Seite - sie ist KEINE Gruppe der Suche,
+ * ein Suchtreffer wäre sonst ein toter Link) - und seit Scheibe S3 (Review 1, Punkt 10, §6.13)
+ * EINZELNE Angaben der Gruppe "anlage": die öffnen ihr Blatt direkt statt nur die (jetzt fünf
+ * Zeilen breite) Gruppe anzuspringen, ein Spiegel-Link träfe sonst nicht mehr genau genug.
  */
-export type TechnikAbschnitt = SettingsGroupId | 'gemeinsam';
+export type TechnikAbschnitt = SettingsGroupId | 'gemeinsam' | 'stromtarif' | 'einspeiseverguetung' | 'netzanschluss';
 
 /** Der Parametername im Hash. */
 const PARAM = 'abschnitt';
@@ -44,7 +46,13 @@ const GROUPS = new Set<string>([
   'registrierung',
   'app',
   'loeschen',
+  'stromtarif',
+  'einspeiseverguetung',
+  'netzanschluss',
 ]);
+
+/** Die drei einzelnen Angaben, die ihr Blatt direkt öffnen statt nur die Gruppe anzuspringen. */
+export const BLATT_ABSCHNITTE = new Set<TechnikAbschnitt>(['stromtarif', 'einspeiseverguetung', 'netzanschluss']);
 
 /**
  * Wo eine Einstellung auf der Einstellungs-Seite wohnt.

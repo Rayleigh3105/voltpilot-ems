@@ -6,8 +6,12 @@ import {
   angabeMoeglich,
   giltJetzt,
   herleitungOption,
+  inbetriebnahmeMonatStichtag,
+  inbetriebnahmeMonatText,
+  inbetriebnahmeMonatZuIso,
   negativpreisSatz,
   OHNE_ANGABE,
+  parseInbetriebnahmeMonatInput,
   parseVerguetungInput,
   ruhtErklaerung,
   satzText,
@@ -212,5 +216,47 @@ describe('einspeiseverguetung · die Eingabe', () => {
   it('Tage und Sätze im Hausformat', () => {
     expect(tagText('2025-06-01')).toBe('01.06.2025');
     expect(satzText(7.5)).toBe(`7,50${NBSP}ct/kWh`);
+  });
+});
+
+describe('einspeiseverguetung · Inbetriebnahme als Monat (Scheibe S3, Review 1 Punkt 2)', () => {
+  it('liest "MM.JJJJ" und "MM/JJJJ"; leer ist null, Unsinn ist undefined', () => {
+    expect(parseInbetriebnahmeMonatInput('06.2021')).toEqual({ jahr: 2021, monat: 6 });
+    expect(parseInbetriebnahmeMonatInput('6/2021')).toEqual({ jahr: 2021, monat: 6 });
+    expect(parseInbetriebnahmeMonatInput('')).toBeNull();
+    expect(parseInbetriebnahmeMonatInput('   ')).toBeNull();
+    for (const falsch of ['abc', '13.2021', '0.2021', '2021-06', '06.21']) {
+      expect(parseInbetriebnahmeMonatInput(falsch), falsch).toBeUndefined();
+    }
+  });
+
+  it('jeder gewöhnliche Monat braucht keinen Stichtag - der 1. reicht', () => {
+    expect(inbetriebnahmeMonatStichtag({ jahr: 2021, monat: 6 })).toBeNull();
+    expect(inbetriebnahmeMonatZuIso({ jahr: 2021, monat: 6 }, null)).toBe('2021-06-01');
+  });
+
+  it('EEG 2023 (30.07.2022): ohne Antwort kein Tag, mit Antwort der richtige', () => {
+    const stichtag = inbetriebnahmeMonatStichtag({ jahr: 2022, monat: 7 });
+    expect(stichtag).not.toBeNull();
+    expect(stichtag!.tag).toBe(30);
+    expect(inbetriebnahmeMonatZuIso({ jahr: 2022, monat: 7 }, null)).toBeUndefined();
+    expect(inbetriebnahmeMonatZuIso({ jahr: 2022, monat: 7 }, false)).toBe('2022-07-01');
+    expect(inbetriebnahmeMonatZuIso({ jahr: 2022, monat: 7 }, true)).toBe('2022-07-30');
+  });
+
+  it('Solarspitzengesetz (25.02.2025): dieselbe Frage/Antworten wie beim eigenen Satz ohne Datum', () => {
+    const stichtag = inbetriebnahmeMonatStichtag({ jahr: 2025, monat: 2 });
+    expect(stichtag).not.toBeNull();
+    expect(stichtag!.tag).toBe(25);
+    expect(stichtag!.frage).toBe(STICHTAG_FRAGE);
+    expect(stichtag!.wahl).toBe(STICHTAG_WAHL);
+    expect(inbetriebnahmeMonatZuIso({ jahr: 2025, monat: 2 }, null)).toBeUndefined();
+    expect(inbetriebnahmeMonatZuIso({ jahr: 2025, monat: 2 }, false)).toBe('2025-02-01');
+    expect(inbetriebnahmeMonatZuIso({ jahr: 2025, monat: 2 }, true)).toBe('2025-02-25');
+  });
+
+  it('zeigt einen vollen Tag oder Monat als "MM.JJJJ"', () => {
+    expect(inbetriebnahmeMonatText('2022-07-30')).toBe('07.2022');
+    expect(inbetriebnahmeMonatText('2021-06')).toBe('06.2021');
   });
 });

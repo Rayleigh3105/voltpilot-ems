@@ -266,3 +266,86 @@ export function verguetungFolge(nachher: Einspeiseverguetung): string {
       return 'Ab dem nächsten Fahrplan gilt wieder der Börsenpreis.';
   }
 }
+
+// -----------------------------------------------------------------------------
+// Inbetriebnahme als Monat (vp-anlage-konzept-n1 Scheibe S3, D1; Review 1, Punkt 2)
+// -----------------------------------------------------------------------------
+
+/**
+ * Ein getippter Monat, bevor er als voller Tag an `api.setInbetriebnahme` geht. Zwei
+ * EEG-Stichtage liegen mitten im Monat (siehe {@link INBETRIEBNAHME_STICHTAGE}) - für
+ * `jahr`/`monat` BEIDER Fälle reicht der Monat allein nicht, die zusätzliche Frage
+ * (`inbetriebnahmeMonatStichtag`) muss erst beantwortet sein, bevor ein Tag feststeht.
+ */
+export interface InbetriebnahmeMonat {
+  jahr: number;
+  monat: number;
+}
+
+/** „MM.JJJJ" oder „MM/JJJJ" → `{jahr, monat}`; leer → `null`; unlesbar/unplausibel → `undefined`. */
+export function parseInbetriebnahmeMonatInput(text: string): InbetriebnahmeMonat | null | undefined {
+  const t = text.trim();
+  if (!t) return null;
+  const m = /^(\d{1,2})[./](\d{4})$/.exec(t);
+  if (!m) return undefined;
+  const monat = Number(m[1]);
+  const jahr = Number(m[2]);
+  if (monat < 1 || monat > 12) return undefined;
+  const heute = new Date();
+  if (jahr < 1990 || jahr > heute.getFullYear() + 1) return undefined;
+  return { jahr, monat };
+}
+
+/** „MM.JJJJ" aus einem ISO-Tag oder -Monat („2022-07-30" oder „2022-07" → „07.2022"). */
+export function inbetriebnahmeMonatText(iso: string): string {
+  const [jahr, monat] = iso.split('-');
+  return `${monat}.${jahr}`;
+}
+
+export const INBETRIEBNAHME_MONAT_FEHLER = 'Bitte geben Sie den Monat der Inbetriebnahme an, z. B. 06.2021.';
+
+interface StichtagFrage {
+  tag: number;
+  frage: string;
+  wahl: { vor: { label: string; hint: string }; ab: { label: string; hint: string } };
+}
+
+/**
+ * Die zwei Monate, in denen ein EEG-Stichtag liegt - nur hier reicht der Monat nicht und das
+ * Portal fragt zusätzlich den Tag (als Ja/Nein, wie {@link STICHTAG_FRAGE} es für § 51a schon
+ * tut). EegRates.java kennt keine weiteren Stichtage mitten im Monat (geprüft, Review 1).
+ */
+const INBETRIEBNAHME_STICHTAGE: Record<string, StichtagFrage> = {
+  '2022-7': {
+    tag: 30,
+    frage: 'Vor oder ab dem 30.07.2022 in Betrieb gegangen?',
+    wahl: {
+      vor: { label: 'vor dem 30.07.2022', hint: 'Höherer Satz aus der Zeit vor der EEG-Reform 2023.' },
+      ab: { label: 'am 30.07.2022 oder später', hint: 'Satz nach der EEG-Reform 2023.' },
+    },
+  },
+  '2025-2': {
+    tag: 25,
+    frage: STICHTAG_FRAGE,
+    wahl: STICHTAG_WAHL,
+  },
+};
+
+/** Null = der Monat ist eindeutig, der 1. reicht; sonst die zusätzliche Frage. */
+export function inbetriebnahmeMonatStichtag({ jahr, monat }: InbetriebnahmeMonat): StichtagFrage | null {
+  return INBETRIEBNAHME_STICHTAGE[`${jahr}-${monat}`] ?? null;
+}
+
+/**
+ * Der volle Tag, der an die API geht - `undefined`, solange ein Stichtag-Monat seine
+ * zusätzliche Frage noch nicht beantwortet hat (dann darf NICHTS gesendet werden, nie der 1.
+ * geraten). `vorAb`: `true` = am/ab dem Stichtag, `false` = davor, `null` = noch keine Antwort.
+ */
+export function inbetriebnahmeMonatZuIso(m: InbetriebnahmeMonat, vorAb: boolean | null): string | undefined {
+  const mm = String(m.monat).padStart(2, '0');
+  const stichtag = inbetriebnahmeMonatStichtag(m);
+  if (!stichtag) return `${m.jahr}-${mm}-01`;
+  if (vorAb == null) return undefined;
+  const tag = vorAb ? stichtag.tag : 1;
+  return `${m.jahr}-${mm}-${String(tag).padStart(2, '0')}`;
+}

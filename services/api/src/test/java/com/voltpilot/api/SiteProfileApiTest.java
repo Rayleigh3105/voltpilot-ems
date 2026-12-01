@@ -394,11 +394,14 @@ class SiteProfileApiTest {
 
     /**
      * vp-anlage-konzept-n1 D1 (Scheibe S3): „Inbetriebnahme" - die eigene, schmale Route wie
-     * {@code anwendungs-preset}. Gesetzt wird der erste Tag des angegebenen Monats; {@code null}
-     * löscht die Angabe wieder, kein unbekanntes Wort fällt still auf irgendetwas zurück.
+     * {@code anwendungs-preset}. Ein Monat wird zu seinem ersten Tag (der Tag ist unbekannt); ein
+     * voller Tag bleibt wortgleich (Review 1 zu PR #2067, Punkt 2 - die EEG-Stichtage 30.07.2022
+     * und 25.02.2025 liegen mitten im Monat, ein auf den 1. gerundeter Tag hätte eine Inbetrieb-
+     * nahme GENAU am Stichtag falsch in die Zeit davor zurückgerechnet). {@code null} löscht die
+     * Angabe wieder, kein unbekanntes Wort fällt still auf irgendetwas zurück.
      */
     @Test
-    void theCommissioningMonthIsStoredAsItsFirstDayAndCanBeCleared() {
+    void theCommissioningMonthBecomesItsFirstDayAFullDayStaysExactAndCanBeCleared() {
         String demo = token("demo", "demo");
         String pfad = "/api/v1/sites/" + BERLIN_SITE + "/inbetriebnahme";
 
@@ -411,6 +414,13 @@ class SiteProfileApiTest {
         assertThat(gesetzt.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(gesetzt.getBody().path("inbetriebnahme").asText()).isEqualTo("2020-11-01");
         assertThat(site(demo).path("inbetriebnahme").asText()).isEqualTo("2020-11-01");
+
+        // 2b) Ein voller Tag GENAU an einem EEG-Stichtag bleibt wortgleich, nicht auf den 1.
+        // gerundet - sonst zählte die Anlage als "davor" (niedrigerer/kein Satz).
+        ResponseEntity<JsonNode> stichtag = customer(pfad, HttpMethod.PUT, demo,
+                Map.of("inbetriebnahme", "2025-02-25"));
+        assertThat(stichtag.getBody().path("inbetriebnahme").asText()).isEqualTo("2025-02-25");
+        assertThat(site(demo).path("inbetriebnahme").asText()).isEqualTo("2025-02-25");
 
         // 3) null löscht die Angabe wieder.
         Map<String, Object> leer = new HashMap<>();

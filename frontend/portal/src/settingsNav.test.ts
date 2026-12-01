@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { parseRoute } from './nav';
 import {
+  BLATT_ABSCHNITTE,
   einstellungenHash,
   parseSettingsAnchor,
   SETTING_HINT,
@@ -64,6 +65,15 @@ describe('einstellungenHash / parseSettingsAnchor — die Adresse einer Gruppe',
     for (const def of settingsPageSettings()) {
       const group = settingsGroupFor(def.id);
       expect(parseSettingsAnchor(einstellungenHash('s-1', group))).toBe(group);
+    }
+  });
+
+  // vp-anlage-konzept-n1 Scheibe S3 (Review 1, Punkt 10, §6.13): "?abschnitt=" öffnet seither bei
+  // einer einzelnen Angabe ihr Blatt direkt, nicht nur die (fünf Zeilen breite) Gruppe "anlage".
+  it('drei einzelne Angaben lesen sich zurück wie jede Gruppe - BLATT_ABSCHNITTE nennt genau sie', () => {
+    expect(BLATT_ABSCHNITTE).toEqual(new Set(['stromtarif', 'einspeiseverguetung', 'netzanschluss']));
+    for (const abschnitt of BLATT_ABSCHNITTE) {
+      expect(parseSettingsAnchor(einstellungenHash('s-1', abschnitt))).toBe(abschnitt);
     }
   });
 });
