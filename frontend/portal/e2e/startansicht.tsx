@@ -1265,7 +1265,17 @@ Object.assign(api, {
   rollenWert: nichtGestellt,
   usageProfile: nichtGestellt,
   siteProfiles: nichtGestellt,
-  siteAssets: nichtGestellt,
+  // Review 1 zu PR #2067, Punkt 9: ohne diese zwei Antworten ging der echte, unverfälschte
+  // `api.ts`-Aufruf ins Netz und scheiterte - die Anlage-Seite zeigte "konnten nicht geladen
+  // werden" statt des ehrlichen Zustands "noch keine Angabe". Leer bzw. "ohne_angabe" passt zum
+  // Referenzunternehmen ohne bestätigte Einheiten, ohne eigene Erfindung.
+  siteAssets: async () => [],
+  einspeiseverguetung: async () => ({
+    zustand: 'ohne_angabe', wirksamCtKwh: null, angegebenCtKwh: null,
+    inbetriebnahmeAbSolarspitzengesetz: null, hergeleitetCtKwh: null, hergeleitetGenaehert: false,
+    inbetriebnahme: null, leistungKwp: null, eegEndeAm: null, ohneVerguetungBeiNegativpreis: false,
+    anzulegenderWertCtKwh: null, einheiten: [],
+  }),
   siteChargers: nichtGestellt,
   siteFahrzeuge: nichtGestellt,
   curtailmentStatus: nichtGestellt,

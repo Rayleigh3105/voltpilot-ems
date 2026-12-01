@@ -60,11 +60,20 @@ const OHNE_DATUM = stand({
 /** Verdrahtet die Cloud: GET liefert den Stand, PUT antwortet wie der Server und merkt sich den Body. */
 async function verdrahte(page: Page, start: Einspeiseverguetung) {
   const gesendet: unknown[] = [];
+  const gesendetInbetriebnahme: unknown[] = [];
   let aktuell = start;
   await page.route((url) => url.hostname !== '127.0.0.1', (r) => r.abort());
   await page.route('**/api/v1/**', (r) => r.fulfill(json({}, 404)));
   await page.route('**/api/v1/sites/*/assets', (r) => r.fulfill(json([])));
   await page.route('**/api/v1/standorte', (r) => r.fulfill(json(OHNE_STANDORT)));
+  // Review 1 Punkt 2: der getippte Monat geht als voller Tag an `PUT .../inbetriebnahme`; der
+  // Server liefert danach den hergeleiteten Satz, den die FOLGENDE `einspeiseverguetung`-Abfrage zeigt.
+  await page.route('**/api/v1/sites/*/inbetriebnahme', async (r: Route) => {
+    const body = r.request().postDataJSON() as { inbetriebnahme: string | null };
+    gesendetInbetriebnahme.push(body);
+    aktuell = body.inbetriebnahme == null ? aktuell : stand({ inbetriebnahme: body.inbetriebnahme, wirksamCtKwh: 8.03, hergeleitetCtKwh: 8.03, eegEndeAm: '2041-06-30' });
+    return r.fulfill(json({ id: 's-1' }));
+  });
   await page.route('**/api/v1/sites/*/einspeiseverguetung', async (r: Route) => {
     if (r.request().method() === 'PUT') {
       const body = r.request().postDataJSON() as { satzCtKwh: number | null; inbetriebnahmeAbSolarspitzengesetz?: boolean };
@@ -89,7 +98,7 @@ async function verdrahte(page: Page, start: Einspeiseverguetung) {
     }
     return r.fulfill(json(aktuell));
   });
-  return gesendet;
+  return { gesendet, gesendetInbetriebnahme };
 }
 
 async function oeffne(page: Page, breite: number) {
@@ -135,7 +144,7 @@ test.describe('Einspeisung (Scheibe S3, Review 1 Punkt 1)', () => {
 
   for (const breite of BREITEN) {
     test(`hergeleitet → eigener Satz → Rückgängig - ${breite} px`, async ({ page }) => {
-      const gesendet = await verdrahte(page, stand());
+      const { gesendet } = await verdrahte(page, stand());
       await oeffne(page, breite);
       const zeile = page.locator('#technik-verguetung');
       await expect(zeile).toContainText('7,94');
@@ -167,7 +176,7 @@ test.describe('Einspeisung (Scheibe S3, Review 1 Punkt 1)', () => {
     });
 
     test(`ohne Datum: „Ohne Angabe" und die Pflichtfrage zu § 51a - ${breite} px`, async ({ page }) => {
-      const gesendet = await verdrahte(page, OHNE_DATUM);
+      const { gesendet } = await verdrahte(page, OHNE_DATUM);
       await oeffne(page, breite);
       const zeile = page.locator('#technik-verguetung');
       await expect(zeile).toContainText('Bitte angeben');
@@ -196,11 +205,30 @@ test.describe('Einspeisung (Scheibe S3, Review 1 Punkt 1)', () => {
       await expect(zeile).toContainText('von Ihnen angegeben');
     });
 
+    // Review 1 Punkt 2: ein getippter Monat (ohne MaStR-Verknüpfung) geht als voller Tag an
+    // `PUT .../inbetriebnahme`; danach steht der hergeleitete Satz an der Zeile.
+    test(`Monat eintragen zeigt den hergeleiteten Satz an der Zeile - ${breite} px`, async ({ page }) => {
+      const { gesendetInbetriebnahme } = await verdrahte(page, OHNE_DATUM);
+      await oeffne(page, breite);
+      const zeile = page.locator('#technik-verguetung');
+      await zeile.getByRole('button').click();
+      const blatt = page.getByRole('dialog', { name: 'Einspeisung' });
+      await expect(blatt.getByRole('radio', { name: /^Aus dem EEG herleiten/ })).toBeChecked();
+      await blatt.getByLabel('Oder: Monat der Inbetriebnahme').fill('06.2021');
+      await ohneUeberlauf(page, breite, 'inbetriebnahme-monat-getippt');
+
+      await blatt.getByRole('button', { name: 'Monat speichern' }).click();
+      expect(gesendetInbetriebnahme).toEqual([{ inbetriebnahme: '2021-06-01' }]);
+      await expect(blatt.getByTestId('verguetung-jetzt')).toContainText('8,03');
+      await expect(zeile).not.toContainText('Bitte angeben');
+      await ohneUeberlauf(page, breite, 'inbetriebnahme-eeg-satz-erschienen');
+    });
+
     // Review 1 Punkt 1: Direktvermarktung ist seit dieser Scheibe die DRITTE, normale Antwort
     // derselben Frage (nicht mehr ein Lese-Blatt mit "Verstanden") - vorgewählt, erklärt den
     // Börsenpreis + Marktprämie, und führt mit einem eigenen Knopf in die bestehende Seite.
     test(`Direktvermarktung: vorgewählt, erklärt den Börsenpreis + Marktprämie, führt weiter - ${breite} px`, async ({ page }) => {
-      const gesendet = await verdrahte(
+      const { gesendet } = await verdrahte(
         page,
         stand({ zustand: 'direktvermarktung', wirksamCtKwh: null, anzulegenderWertCtKwh: 8.11 }),
       );
