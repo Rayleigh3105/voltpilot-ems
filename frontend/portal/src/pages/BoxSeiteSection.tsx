@@ -37,7 +37,6 @@ import {
   ENTFERNEN_FARBE,
   GeraetRahmen,
   type BausteinInhalt,
-  type MenueEintrag,
   type TechnikTeil,
 } from '../components/GeraetRahmen';
 import { GeraetBuehne } from '../components/GeraetBuehne';
@@ -86,7 +85,9 @@ import { isPlatformAdmin } from '../auth';
  * die Kette Geräte → Box → VoltPilot, ihr Zusatz die GERÄTE als
  * Absprungliste, ihre Aktivität das, was sie überbringt. Software, Adresse im
  * Netzwerk und „Schutz &amp; Grenzen" stehen unter „Gerät &amp; Verbindung",
- * die Technik in ihrer eigenen Ansicht, das Entfernen im Menü „⋯" (V7).
+ * die Technik in ihrer eigenen Ansicht, das Entfernen als leiser Text-Knopf
+ * am Ende von „Details" (S5) - kein eigenes Box-Menü mehr (§6.2/§6.5); „Weitere Aktionen"
+ * bleibt, trägt aber nur noch die geteilte „Technik-Ansicht" wie jede Geräteseite.
  *
  * <p><b>Was hier bewusst FEHLT</b>, weil es die Box nie betraf: „Gelesene
  * Register" (ein Rechner hat keine), „Register schreiben" (der Auftrag ginge an
@@ -609,6 +610,23 @@ export function BoxSeiteSection({
               <h3 className="vp-box-zwischen">Schutz &amp; Grenzen der ganzen Anlage</h3>
               {view.grenzenLeer && <p className="vp-note">{view.grenzenLeer}</p>}
               <ZeilenListe zeilen={view.grenzen} />
+              {/* vp-anlage-konzept-n1 §6.5 (Scheibe S5): kein eigenes Box-Menü mehr (§6.2) -
+                  das UNUMKEHRBARE steht ganz am Ende von „Details", bewusst nicht neben
+                  „Box tauschen"/„Box entfernen" im ersten Blick (selten, zerstörend). */}
+              {boxDevice && (
+                <p className="vp-box-loeschen-zeile">
+                  <Recht aktion="aufzeichnungen.loeschen">
+                    <button
+                      type="button"
+                      className="vp-linklike"
+                      style={{ color: ENTFERNEN_FARBE }}
+                      onClick={() => setLoeschen('purge')}
+                    >
+                      Datenaufzeichnungen löschen …
+                    </button>
+                  </Recht>
+                </p>
+              )}
             </>
           ),
         };
@@ -631,12 +649,10 @@ export function BoxSeiteSection({
           });
         }
 
-        // V7: „Datenaufzeichnungen löschen" bleibt im Menü „⋯" (Rechte-Weiche wie zuvor). „Box tauschen"
-        // und „Box entfernen" stehen seit vp-anlage-konzept-n1 §6.5 (Scheibe S5) als leise Text-Knöpfe ganz
-        // unten (derselbe Weg wie „Entfernen" auf der Geräteseite, E6) statt im Menü.
-        const menue: MenueEintrag[] = boxDevice ? [
-          { key: 'purge', label: 'Datenaufzeichnungen löschen …', icon: 'trash', danger: true, onClick: () => setLoeschen('purge'), recht: 'aufzeichnungen.loeschen' },
-        ] : [];
+        // vp-anlage-konzept-n1 §6.5 (Scheibe S5): „Box tauschen" und „Box entfernen" stehen als
+        // leise Text-Knöpfe ganz unten (derselbe Weg wie „Entfernen" auf der Geräteseite, E6) -
+        // kein eigenes Box-Menü mehr (§6.2); „Datenaufzeichnungen löschen" steht am Ende von
+        // „Details". „Weitere Aktionen" bleibt nur für die geteilte „Technik-Ansicht".
         const entfernenLink = boxDevice ? (
           <span className="vp-kern-entfernen-gruppe">
             <Recht aktion="datenquelle.zustaendigkeit">
@@ -669,7 +685,6 @@ export function BoxSeiteSection({
               zustand: view.zustand,
               frische: boxDevice?.lastSeenAt ?? null,
             }}
-            menue={menue}
             veraltet={view.zustand.ton !== 'ok'}
             bausteine={{ buehne, status }}
             details={details}
@@ -794,10 +809,11 @@ function ZeilenListe({ zeilen }: { zeilen: Zeile[] }) {
 }
 
 /**
- * Das UNUMKEHRBARE der Box - seit V7 aus dem Menü „⋯" geöffnet, mit denselben
- * Folgen wie der frühere rote Kasten am Seitenende. Es gibt es AUSSCHLIESSLICH
- * auf der Box (sie ist die eine Kiste, die beansprucht wird; ein Gerät
- * dahinter wird nicht „entfernt", es meldet sich schlicht nicht mehr).
+ * Das UNUMKEHRBARE der Box - seit S5 über einen leisen Text-Knopf am Ende von
+ * „Details" geöffnet (zuvor im Menü „⋯", V7), mit denselben Folgen wie der
+ * frühere rote Kasten am Seitenende. Es gibt es AUSSCHLIESSLICH auf der Box
+ * (sie ist die eine Kiste, die beansprucht wird; ein Gerät dahinter wird
+ * nicht „entfernt", es meldet sich schlicht nicht mehr).
  */
 function BoxLoeschen({
   device,

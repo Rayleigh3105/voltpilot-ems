@@ -11,6 +11,13 @@
   font-weight: 700;
 }
 
+/* „Datenaufzeichnungen löschen" (S5, Review 2): bewusst mit größerem Abstand vom Rest der
+   Details, damit der selten genutzte, zerstörende Knopf nicht im ersten Blick mit „Box tauschen"/
+   „Box entfernen" verwechselt wird. */
+.vp-box-loeschen-zeile {
+  margin: var(--vp-space-5, 24px) 0 0;
+}
+
 .vp-box-oberflaeche {
   align-self: flex-start;
   display: inline-flex;

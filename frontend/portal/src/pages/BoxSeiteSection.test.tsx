@@ -333,14 +333,19 @@ describe('BoxSeiteSection', () => {
     const links = within(geraete).getAllByRole('link').map((a) => a.getAttribute('href'));
     expect(links).toContain('#/anlage/s-1/geraet/edge-45gz7da/inverter');
     expect(links).toContain('#/anlage/s-1/geraet/edge-45gz7da/src-7c1e9a2b');
-    // vp-anlage-konzept-n1 E6 (Scheibe S5): „Box tauschen"/„Box entfernen" stehen als leise
-    // Text-Knöpfe ganz unten - nur „Datenaufzeichnungen löschen" bleibt im Menü „⋯".
+    // vp-anlage-konzept-n1 §6.5 (Scheibe S5, Review 2): kein eigenes Box-Menü mehr (§6.2) - „Box
+    // tauschen"/„Box entfernen" stehen als leise Text-Knöpfe ganz unten, „Datenaufzeichnungen
+    // löschen" als eigener, bewusst abgesetzter Text-Knopf am Ende von „Details". „Weitere
+    // Aktionen" bleibt - er trägt nur noch „Technik-Ansicht" (derselbe geteilte Weg wie auf
+    // jeder Geräteseite, nichts Box-Eigenes mehr).
     fireEvent.click(screen.getByRole('button', { name: 'Weitere Aktionen' }));
+    expect(screen.getByRole('menuitem', { name: 'Technik & Diagnose' })).toBeInTheDocument();
     expect(screen.queryByRole('menuitem', { name: /Gerät entfernen/ })).toBeNull();
     expect(screen.queryByRole('menuitem', { name: /Box tauschen/ })).toBeNull();
-    expect(screen.getByRole('menuitem', { name: /Datenaufzeichnungen löschen/ })).toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: /Datenaufzeichnungen löschen/ })).toBeNull();
     expect(screen.getByRole('button', { name: 'Box tauschen' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Box entfernen' })).toBeInTheDocument();
+    expect(within(details).getByRole('button', { name: /Datenaufzeichnungen löschen/ })).toBeInTheDocument();
   });
 
   /**

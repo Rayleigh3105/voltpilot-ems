@@ -145,3 +145,12 @@ button.vp-speicherkarte-zeile:focus-visible {
   background: var(--vp-c-warn-bg);
   color: var(--vp-c-destructive);
 }
+
+/* „EEG: nur Solarladen" (Review 2, S3 merged): derselbe Satz wie zuvor in den Einstellungen - dort
+   ohne Innenabstand direkt am Kartenrand (Bug), hier mit demselben Abstand wie die „Folge"-Zeile. */
+.vp-speicherkarte-note {
+  margin: var(--vp-c-space-2) 0 0;
+  color: var(--vp-c-muted-fg);
+  font-size: var(--vp-c-fs-14);
+  line-height: var(--vp-c-lh-text);
+}

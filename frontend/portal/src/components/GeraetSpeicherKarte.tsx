@@ -9,6 +9,7 @@ import { api } from '../apiVoll';
 import { buildSitePayload } from '../anlage';
 import { fmtNum } from '../format';
 import { presetOf, SPEICHERSCHONUNG_OPTIONS, type SpeicherschonungPreset } from '../speicherschonung';
+import { protectionItems } from '../steuerungArea';
 import './GeraetSpeicherKarte.css';
 
 const NETZLADEN_FOLGE = {
@@ -115,6 +116,10 @@ export function GeraetSpeicherKarte({
   const wahl = battery ? presetOf(battery.speicherschonung) : null;
   const schonungBereit = battery != null
     && battery.capacityKwh != null && battery.maxChargeKw != null && battery.maxDischargeKw != null;
+  // vp-anlage-konzept-n1 Scheibe S3 (Review 1, Punkt 6): „EEG: nur Solarladen" wirkt am
+  // Netzladen-Schalter, derselbe Satz wie auf der Steuerung (`protectionItems`) - nur hier, wo er
+  // auch gilt (erscheint nur, wenn Netzladen tatsächlich gesperrt ist, nie als Behauptung).
+  const eegSchutz = protectionItems(site).find((p) => p.key === 'eeg') ?? null;
 
   return (
     <div className="vp-speicherkarte" data-testid="geraet-speicher">
@@ -181,6 +186,9 @@ export function GeraetSpeicherKarte({
             </Recht>
           </div>
           {folgeZeile('netzladen')}
+          {/* Review 2 (S3 merged, 01.12.2026): derselbe Satz wie zuvor in den Einstellungen, jetzt
+              sauber mit Innenabstand in dieser Karte statt ohne Abstand am Kartenrand. */}
+          {eegSchutz && <p className="vp-speicherkarte-note">{eegSchutz.tip}</p>}
         </li>
       </ul>
       {bearbeitenOffen && (
