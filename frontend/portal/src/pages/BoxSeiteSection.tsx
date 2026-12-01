@@ -420,16 +420,33 @@ export function BoxSeiteSection({
                 <span className={`vp-box-status-wert${software?.ton === 'warn' ? ' is-warn' : ''}`}>{softwareWert}</span>
               </li>
               <li className="vp-box-status-zeile">
-                <span className="vp-box-status-lab">{UEMS_GERAETE_SUCHEN}</span>
+                <span className="vp-box-status-lab">
+                  {UEMS_GERAETE_SUCHEN}
+                  {/* Review 2, dritte Runde auf PR #2069 (Punkt 2): läuft eine Suche schon, zeigt die
+                      Zeile selbst den kurzen Zustand - der lange Satz (seit wann, von wem) steht unter
+                      „Details", nicht mehr in der Karte „Box". */}
+                  {sucheLage.art === 'laeuft' && <small> · läuft</small>}
+                </span>
                 {boxDevice
                   ? <GeraeteSuchenKnopf siteId={site.id} boxId={boxDevice.id} lage={sucheLage} grundId="box-geraetesuche-grund" />
                   : <span className="vp-box-status-wert">—</span>}
               </li>
               {/* Leitsatz 6 (kein toter Knopf ohne Grund): ist „Geräte suchen" gesperrt, steht der Grund
-                  direkt daneben - nicht erst unter „Details" (Review 1 c betraf Liste/Verlauf, nicht dies). */}
-              {boxDevice && !view.geraeteLeer && (
+                  direkt daneben - nicht erst unter „Details" (Review 1 c betraf Liste/Verlauf, nicht dies).
+                  Läuft die Suche schon, ist der Knopf nicht gesperrt (er führt zum Mitansehen) - der lange
+                  Satz braucht hier keinen Platz mehr (Review 2, dritte Runde, Punkt 2). Offline sagt der
+                  Kopf-Chip „meldet sich gerade nicht" schon - hier steht nur noch der Rest, derselbe
+                  Platzhalter `id`, damit `aria-describedby` am gesperrten Knopf gültig bleibt (Punkt 3). */}
+              {boxDevice && !view.geraeteLeer && sucheLage.art !== 'laeuft' && (
                 <li className="vp-box-status-grund">
-                  <GeraetesucheGrund lage={sucheLage} id="box-geraetesuche-grund" />
+                  {sucheLage.art === 'offline' ? (
+                    <p className="vp-gs-einstieg-grund is-offline" id="box-geraetesuche-grund">
+                      <span className="vp-health-dot vp-health-off" aria-hidden="true" />
+                      <span>Gesucht wird auf der Box selbst – sobald sie wieder verbunden ist, geht es.</span>
+                    </p>
+                  ) : (
+                    <GeraetesucheGrund lage={sucheLage} id="box-geraetesuche-grund" />
+                  )}
                 </li>
               )}
               {/* Keine Geräte an dieser Box: der große Einstieg „Geräte suchen" (m1) ist die einzige
@@ -588,6 +605,12 @@ export function BoxSeiteSection({
                 </p>
               )}
               <h3 className="vp-box-zwischen">Geräte an dieser Box</h3>
+              {sucheLage.art === 'laeuft' && (
+                <p className="vp-gs-einstieg-grund is-laeuft">
+                  <span className="vp-health-dot vp-health-ok" aria-hidden="true" />
+                  <span>{sucheLage.satz}</span>
+                </p>
+              )}
               {geraeteBlock}
               <h3 className="vp-box-zwischen">Aktivität</h3>
               <p className="vp-note">

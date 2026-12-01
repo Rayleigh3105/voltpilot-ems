@@ -401,9 +401,25 @@ for (const breite of BREITEN) {
       await expect(page.getByTestId('geraetesuche-leer')).toContainText('An dieser Box meldet sich noch kein Gerät.');
       await pruefeUndFotografiere(page, info, breite, 'm1-box-leer', true);
 
+      // Review 2, dritte Runde auf PR #2069 (Punkte 2+3): „läuft" steht nur noch kurz an der Zeile
+      // selbst (der lange Satz unter „Details"), „offline" nennt „meldet sich gerade nicht" nicht
+      // ein zweites Mal (das sagt der Kopf-Chip schon) - nur „update" behält den unveränderten Grund.
       for (const lage of ['offline', 'update', 'laeuft'] as const) {
         await oeffne(page, breite, `flaeche=box&box=${lage}`);
-        await expect(page.getByTestId('geraetesuche-grund')).toBeVisible();
+        if (lage === 'laeuft') {
+          await expect(page.getByTestId('box-status').getByText(/läuft/)).toBeVisible();
+          await expect(page.getByTestId('geraetesuche-grund')).toHaveCount(0);
+          const details = page.getByTestId('baustein-details');
+          if (!(await details.evaluate((el) => (el as HTMLDetailsElement).open))) {
+            await details.locator(':scope > summary').click();
+          }
+          await expect(details.getByText(/Suche läuft · seit/)).toBeVisible();
+        } else {
+          await expect(page.locator('#box-geraetesuche-grund')).toBeVisible();
+          if (lage === 'offline') {
+            await expect(page.locator('#box-geraetesuche-grund')).not.toContainText('meldet sich gerade nicht');
+          }
+        }
         await pruefeUndFotografiere(page, info, breite, `m8-box-${lage}`, true);
       }
       expect(fehler).toEqual([]);

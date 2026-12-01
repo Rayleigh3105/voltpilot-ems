@@ -219,6 +219,12 @@ Ort ist neu); „Regeln dieser Anlage" heißt jetzt „Regeln mit diesem Gerät"
 entfallenen Menüeinträge „Regel mit dieser Komponente erstellen"). Der Zeichenvergleich zeigt genau diese fünf
 Stellen (17 542 → 17 185 Bytes), kein anderes Byte.
 
+Ein fünfter `vitest -u` (dritte Review-Runde auf PR #2069, Zweig `fm/vp-anlage-s5b`): die Karte „Steuerung" am
+Speicher-Wechselrichter, der nichts Eigenes zu zeigen hat (kein Schalter, kein Netzregler, kein Heizstab, kein
+Not-Aus), ist jetzt EINE Zeile „VoltPilot steuert den Speicher noch nicht ›" statt des fetten Zustands-Absatzes
+samt Nachsatz - §6.9, dieselbe Auskunft wie die Steuerungs-Seite selbst, nur an einem Ort. Der Zeichenvergleich
+zeigt genau diese eine Stelle, kein anderes Byte.
+
 Aus `frontend/portal` gezielt ausführen (auch nach einem Rebase):
 
 ```bash
