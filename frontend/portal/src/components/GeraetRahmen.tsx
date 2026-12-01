@@ -168,7 +168,7 @@ export function GeraetRahmen({
    * je Sitzung gestaffelt (`useStaffel`), nie bei jeder Rückkehr.
    */
   geraetKey: string;
-  brotkrume: { anlageHref: string; komponentenHref: string };
+  brotkrume: { anlageHref: string };
   kopf: RahmenKopf;
   /** Das Menü „⋯" - „Technik & Diagnose" ergänzt der Kern selbst. */
   menue?: MenueEintrag[];
@@ -366,11 +366,7 @@ export function GeraetRahmen({
   if (inTechnik && hatTechnik) {
     return (
       <div className="vp-geraet vp-kern vp-kern-technik" data-testid={testId}>
-        <GeraetBrotkrume
-          anlageHref={brotkrume.anlageHref}
-          komponentenHref={brotkrume.komponentenHref}
-          titel={kopf.titel}
-        />
+        <GeraetBrotkrume anlageHref={brotkrume.anlageHref} />
         <div className="vp-kern-technik-kopf">
           <button type="button" className="vp-kern-zurueck" onClick={technikSchliessen}>
             <Icon name="chevron-left" size={16} /> {kopf.titel}
@@ -441,11 +437,7 @@ export function GeraetRahmen({
 
   return (
     <div className={`vp-geraet vp-kern${veraltet ? ' is-veraltet' : ''}`} data-testid={testId}>
-      <GeraetBrotkrume
-        anlageHref={brotkrume.anlageHref}
-        komponentenHref={brotkrume.komponentenHref}
-        titel={kopf.titel}
-      />
+      <GeraetBrotkrume anlageHref={brotkrume.anlageHref} />
       {kopfBlock}
       {unterKopf}
       {/* vp-anlage-konzept-n1 §6.5 (Scheibe S5, Review 1 f): bleibt die rechte Spalte leer (die

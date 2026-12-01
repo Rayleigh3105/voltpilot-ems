@@ -82,10 +82,10 @@ describe('OcppWallboxPage integration', () => {
     expect(screen.getByTestId('geraet-typ')).toHaveTextContent('Wallbox · KEBA · P30');
     const breadcrumb = screen.getByRole('navigation', { name: 'Pfad zur Geräteseite' });
     expect(within(breadcrumb).getByRole('link', { name: 'Anlage' })).toHaveAttribute('href', '#site');
-    // Die mittlere Stufe heisst wie die Seite, auf die sie zeigt: seit Stufe 0
-    // ist die Brotkrume die geteilte `GeraetBrotkrume`, und der Bereich wurde in
-    // Steuerung Stufe 8 zu Komponenten umbenannt.
-    expect(within(breadcrumb).getByRole('link', { name: 'Aufbau' })).toHaveAttribute('href', '#devices');
+    // vp-anlage-konzept-n1 §6.4 (Review 2 auf PR #2069, Scheibe S5): „Aufbau" als eigene Seite
+    // ist seit Scheibe S3 entfallen - die geteilte `GeraetBrotkrume` ist jetzt der EINE Rückweg
+    // „‹ Anlage", keine dreistufige Adresse mehr.
+    expect(screen.queryByRole('link', { name: 'Aufbau' })).toBeNull();
     // Die große Zahl der Bühne ist die Ladeleistung - Zahl und Einheit getrennt gesetzt.
     const held = screen.getByTestId('geraet-held');
     expect(held.querySelector('[data-kachel="leistung"]')).toHaveTextContent(/11\s*kW/);

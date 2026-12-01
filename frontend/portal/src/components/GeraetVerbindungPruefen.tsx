@@ -43,7 +43,6 @@ function tippsFuer(communication: string | null | undefined): string[] {
 export function GeraetVerbindungPruefen({
   siteId,
   geraetName,
-  seitWann,
   boxOffline,
   boxRef,
   boxDeviceId,
@@ -53,8 +52,6 @@ export function GeraetVerbindungPruefen({
 }: {
   siteId: string;
   geraetName: string;
-  /** „seit 14:02" o. ä. - schon formatiert vom Kopf-Zustand dieser Seite. */
-  seitWann: string | null;
   boxOffline: boolean;
   /** Nur gebraucht, wenn `boxOffline` - der Weg zur Box-Seite (vp-anlage-konzept-n1 §6.5, x2). */
   boxRef?: string;
@@ -123,7 +120,8 @@ export function GeraetVerbindungPruefen({
           </li>
         ))}
       </ol>
-      {seitWann && <p className="vp-verbindung-seit">Meldet sich nicht · {seitWann}</p>}
+      {/* Review 2 auf PR #2069 (Scheibe S5): „Meldet sich nicht · zuletzt vor …" steht schon im
+          Chip am Seitenkopf (`LivePunkt`) - hier stand derselbe Satz ein zweites Mal. */}
       <Button
         variant="outline"
         iconLeft={<Icon name="refresh-cw" size={15} />}

@@ -293,7 +293,6 @@ export function BoxSeiteSection({
   const verlauf = useBefehleVerlauf({ siteId: site.id, geraetRef: boxDevice?.externalRef ?? null });
 
   const anlageHref = hashForRoute(anlageRoute(site.id));
-  const komponentenHref = hashForRoute(anlageRoute(site.id, 'modell'));
 
   return (
     <div className="vp-geraet vp-box">
@@ -301,11 +300,7 @@ export function BoxSeiteSection({
           hier steht die Brotkrume nur über den Lade-/Fehler-/Leer-Zuständen,
           damit auch die einen Rückweg haben. */}
       {!(view && view.gefunden) && (
-        <GeraetBrotkrume
-          anlageHref={anlageHref}
-          komponentenHref={komponentenHref}
-          titel="VoltPilot-Box"
-        />
+        <GeraetBrotkrume anlageHref={anlageHref} />
       )}
 
       {!data && !error && (
@@ -677,7 +672,7 @@ export function BoxSeiteSection({
           <GeraetRahmen
             testId="box-rahmen"
             geraetKey={`${site.id}:box:${view.kennung}`}
-            brotkrume={{ anlageHref, komponentenHref }}
+            brotkrume={{ anlageHref }}
             kopf={{
               titel: view.titel,
               typ: BOX_ROLLE,

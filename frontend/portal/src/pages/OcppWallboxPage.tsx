@@ -227,7 +227,7 @@ export function OcppWallboxPage({
   if (!data) {
     return (
       <div className="vp-ocpp" data-testid="ocpp-wallbox-page">
-        <GeraetBrotkrume anlageHref={siteHref} komponentenHref={backHref} titel={fallbackTitle} />
+        <GeraetBrotkrume anlageHref={siteHref} />
         <Card padding="lg" radius="lg" className="vp-geraet-kopf vp-ocpp-loading">
           <p role="status">Wallbox-Daten werden geladen …</p>
         </Card>
@@ -360,7 +360,6 @@ export function OcppWallboxPage({
       <GeraetVerbindungPruefen
         siteId={siteId}
         geraetName={fallbackTitle}
-        seitWann={connection.lastSeen ? `zuletzt gesehen ${shortTime(connection.lastSeen)}` : null}
         boxOffline={false}
         komponente={null}
         communication="ocpp"
@@ -681,7 +680,7 @@ export function OcppWallboxPage({
       <GeraetRahmen
         testId="ocpp-rahmen"
         geraetKey={`${siteId}:cp-${chargePointId}`}
-        brotkrume={{ anlageHref: siteHref, komponentenHref: backHref }}
+        brotkrume={{ anlageHref: siteHref }}
         kopf={{
           titel: fallbackTitle,
           typ: 'Wallbox',

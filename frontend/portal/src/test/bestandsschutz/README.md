@@ -210,6 +210,15 @@ denselben Satz „EEG: nur Solarladen", der zuvor am gleichnamigen Schalter in d
 wie die „Folge"-Zeile. `AnlageTechnik.tsx` verliert dieselbe Zeile ersatzlos. Der Zeichenvergleich zeigt genau den
 eingefügten Satz (`<p class="vp-speicherkarte-note">…</p>`, 17 334 → 17 542 Bytes), kein anderes Byte.
 
+Ein vierter `vitest -u` (zweite Review-Runde auf PR #2069, 01.12.2026) holt fünf weitere Firstmate-Befunde nach:
+der Kopf trägt nur noch den EINEN Rückweg „‹ Anlage" (§6.4, kein „Anlage › Aufbau › …" mehr, seit Scheibe S3 ist
+„Aufbau" keine eigene Seite); die Bühne verliert ihren Satz „Die Steuerung wird vorbereitet …" (er steht weiter,
+EINMAL, in der Karte „Steuerung" darunter); der Baustein „Aktivität" ist kein eigener Kasten im ersten Blick mehr,
+sondern steht als `<Block>` am Ende von „Details" (dasselbe ⓘ, derselbe Verlauf, derselbe Link „Alle" - nur der
+Ort ist neu); „Regeln dieser Anlage" heißt jetzt „Regeln mit diesem Gerät" (§6.9, derselbe EINE Weg statt der vier
+entfallenen Menüeinträge „Regel mit dieser Komponente erstellen"). Der Zeichenvergleich zeigt genau diese fünf
+Stellen (17 542 → 17 185 Bytes), kein anderes Byte.
+
 Aus `frontend/portal` gezielt ausführen (auch nach einem Rebase):
 
 ```bash

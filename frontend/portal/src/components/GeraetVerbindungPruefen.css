@@ -49,12 +49,6 @@
   font-weight: var(--vp-c-fw-700);
 }
 
-.vp-verbindung-seit {
-  margin: 0;
-  font-size: var(--vp-c-fs-14);
-  color: var(--vp-c-warn-fg);
-}
-
 .vp-verbindung-satz {
   margin: 0;
   font-size: var(--vp-c-fs-16);

@@ -160,13 +160,12 @@ export function GatewaySeiteSection({
     devicesFetchedAt, now, boxRef, kennzeichen, gemeinsamZustand]);
 
   const anlageHref = hashForRoute(anlageRoute(site.id));
-  const komponentenHref = hashForRoute(anlageRoute(site.id, 'modell'));
 
   return (
     <div className="vp-geraet vp-gateway">
       {/* GENAU EIN Rückweg: im gefundenen Fall trägt ihn der Kern. */}
       {view?.art !== 'gefunden' && (
-        <GeraetBrotkrume anlageHref={anlageHref} komponentenHref={komponentenHref} titel={`Gateway ${kennzeichen}`} />
+        <GeraetBrotkrume anlageHref={anlageHref} />
       )}
 
       {!view && !error && (
@@ -216,7 +215,7 @@ export function GatewaySeiteSection({
           <GeraetRahmen
             testId="gateway-rahmen"
             geraetKey={`${site.id}:gateway:${view.quelle.kennzeichen}`}
-            brotkrume={{ anlageHref, komponentenHref }}
+            brotkrume={{ anlageHref }}
             kopf={{
               titel: view.titel,
               typ: 'Gateway',

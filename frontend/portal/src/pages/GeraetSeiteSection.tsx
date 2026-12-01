@@ -1,7 +1,8 @@
 import { Recht } from '../components/Recht';
+import { InfoTip } from '../components/InfoTip';
 import { HeizstabKarte } from '../components/HeizstabKarte';
 import { SchaltSpurListe } from '../components/SchaltSpurListe';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import { Card } from '../../designsystem/components/core/Card';
 import { Icon } from '../../designsystem/components/core/Icon';
 import { VpPicker } from '../components/VpPicker';
@@ -54,7 +55,6 @@ import {
 } from '../geraetGesicht';
 import { zaehlerWerte } from '../zaehlerWerte';
 import { ANLAGENSTEUERUNG_TYPE, componentActions, ioBindungenAus, plantModel, type PlantComponent } from '../komponenten';
-import { bietetRegelBruecke, REGEL_BRUECKE_LABEL, regelBrueckeHash } from '../selbstbauBruecke';
 import { UmhaengenDialog } from '../components/UmhaengenDialog';
 import { KomponenteLoeschenDialog, ZuordnungAendernDialog } from '../components/ZuordnungAendern';
 import { fmtNum } from '../format';
@@ -290,6 +290,17 @@ function GeraetSeiteKern({
   const boxDevice = (devices ?? []).find(
     (d) => d.siteId === site.id && d.externalRef === geraeteRef,
   );
+  // vp-anlage-konzept-n1 §6.4 (Review 2 auf PR #2069, Scheibe S5): „Aktivität" ist kein eigener
+  // Baustein mehr auf dieser Seite, sondern steht unter „Details" - ein altes Lesezeichen
+  // `?abschnitt=aktivitaet` springt jetzt dorthin statt ins Leere. `useLayoutEffect`, damit die
+  // Umschrift VOR dem eigenen Sprung-Zugriff von `GeraetRahmen` steht (alle Layout-Effekte eines
+  // Commits laufen vor jedem gewöhnlichen `useEffect`).
+  useLayoutEffect(() => {
+    if (typeof window === 'undefined') return;
+    if (!/[?&]abschnitt=aktivitaet(?:&|$)/.test(window.location.hash)) return;
+    const neu = window.location.hash.replace('abschnitt=aktivitaet', 'abschnitt=details');
+    window.history.replaceState(null, '', neu);
+  }, []);
   const [data, setData] = useState<SiteEntities | null>(null);
   const [entitiesLoadedRequest, setEntitiesLoadedRequest] = useState<string | null>(null);
   const [topology, setTopology] = useState<SiteTopology | null>(null);
@@ -1141,7 +1152,7 @@ function GeraetSeiteKern({
         : null,
     ];
     return kopfHinweis(befunde, {
-      bausteine: ['buehne', 'steuerung', 'heute', 'aktivitaet', 'details'],
+      bausteine: ['buehne', 'steuerung', 'heute', 'details'],
       technik: registerSektion || hatMessbibliothek ? ['register'] : [],
     });
   }, [curtailment, eigenerBeleg, istWechselrichter, erzeugt, view?.art, now, registerSektion,
@@ -1217,11 +1228,7 @@ function GeraetSeiteKern({
           hier steht die Brotkrume nur über den Lade-/Fehler-/Leer-Zuständen,
           damit auch die einen Rückweg haben. */}
       {gesichtView?.gattung !== 'ladepunkt' && !(view && view.gefunden) && (
-        <GeraetBrotkrume
-          anlageHref={anlageHref}
-          komponentenHref={komponentenHref}
-          titel={view?.gefunden ? view.kopf.titel : 'Gerät'}
-        />
+        <GeraetBrotkrume anlageHref={anlageHref} />
       )}
 
       {!data && !error && (
@@ -1283,11 +1290,7 @@ function GeraetSeiteKern({
 
       {view && view.gefunden && renameTarget && (
         <>
-          <GeraetBrotkrume
-            anlageHref={anlageHref}
-            komponentenHref={komponentenHref}
-            titel={`${view.kopf.titel} bearbeiten`}
-          />
+          <GeraetBrotkrume anlageHref={anlageHref} />
           <UmbenennenDialog
             key={`rename:${site.id}:${renameTarget.entityId}`}
             inline
@@ -1308,11 +1311,7 @@ function GeraetSeiteKern({
 
       {view && view.gefunden && gesichtView?.gattung !== 'ladepunkt' && editOpen && !renameTarget && editRow && (
         <>
-          <GeraetBrotkrume
-            anlageHref={anlageHref}
-            komponentenHref={komponentenHref}
-            titel={`${view.kopf.titel} bearbeiten`}
-          />
+          <GeraetBrotkrume anlageHref={anlageHref} />
           <AnlegenFlow
             key={`edit:${site.id}:${editRow.id}`}
             siteId={site.id}
@@ -1364,36 +1363,20 @@ function GeraetSeiteKern({
           </Recht>
         );
         /**
-         * Review-Nachbesserung zu PR #2064 Punkt 2: je eigener Komponente dieselben Einträge wie im
-         * früheren Zeilenmenü (`AufbauSection.tsx` `mehrFor`) - vor allem bei mehreren Hauptkomponenten
-         * der einzige Weg zu „Zuordnung ändern"/„Komponente löschen" (`gefahrenzone()` gibt dann `null`).
-         * Die Komponente, die `gefahr` schon über den Entfernen-Textlink (S6, oben) abdeckt, bekommt hier
-         * kein zweites, enger benanntes „Komponente löschen" - ein Weg zum Entfernen genügt.
-         *
-         * Review-Nachbesserung 3 (PR #2064 Punkt 4): nach AKTION gruppiert, nicht nach Komponente - sonst
-         * las man bei mehreren Hauptkomponenten „Regel · Haus, Regel · Pumpe 1, Zuordnung · Pumpe 1, Regel ·
-         * Pumpe 2, …" quer durcheinander. Reihenfolge: erst Regel, dann Zuordnung (inkl. „Woanders
-         * anhängen") und „Bearbeiten" - „Technik & Diagnose" ergänzt `GeraetRahmen` selbst schon zwischen
-         * den nicht-roten und den roten Einträgen (`menue.filter((m) => !m.danger)` vor dem Sprung-Eintrag,
-         * `m.danger` danach), zuletzt also die roten Löschen-Einträge.
+         * vp-anlage-konzept-n1 §6.9 (Review 2 auf PR #2069, Scheibe S5): keine Menüs mehr (§6.2/§6.4) -
+         * „Zuordnung ändern"/„Woanders anhängen"/„Komponente löschen" je eigener Komponente stehen jetzt
+         * als Text-Knöpfe am Ende von „Details" statt in einem Menü „⋯" (vor allem bei mehreren
+         * Hauptkomponenten der einzige Weg dazu, `gefahrenzone()` gibt dann `null`). Die Komponente, die
+         * `gefahr` schon über den Entfernen-Textlink (S6, oben) abdeckt, bekommt hier kein zweites, enger
+         * benanntes „Komponente löschen" - ein Weg zum Entfernen genügt. Die vier Einträge „Regel mit
+         * dieser Komponente erstellen" entfallen ersatzlos (§6.9); der EINE Weg zu Regeln ist „Regeln mit
+         * diesem Gerät" unter „Details" (unten, B23).
          */
         const mehrfach = eigeneKomponenten.length > 1;
-        const regelEintraege: MenueEintrag[] = [];
         const zuordnungEintraege: MenueEintrag[] = [];
         const loeschenEintraege: MenueEintrag[] = [];
         for (const c of eigeneKomponenten) {
           const suffix = mehrfach ? ` · ${c.label}` : '';
-          if (bietetRegelBruecke({ entityId: c.entityId, label: c.label, channels: c.channels.map((m) => ({ channel: m.raw })) })) {
-            regelEintraege.push({
-              key: `regel-${c.id}`,
-              label: `${REGEL_BRUECKE_LABEL}${suffix}`,
-              icon: 'zap',
-              recht: 'betriebsweise.aendern',
-              onClick: () => {
-                window.location.hash = regelBrueckeHash(site.id, c.entityId);
-              },
-            });
-          }
           if (c.orphaned) continue;
           if (c.entityType === 'sub-meter') {
             zuordnungEintraege.push({
@@ -1415,11 +1398,9 @@ function GeraetSeiteKern({
             });
           }
         }
-        const menue: MenueEintrag[] = [...regelEintraege, ...zuordnungEintraege];
-        if (bearbeitbar) {
-          menue.push({ key: 'bearbeiten', label: 'Bearbeiten', icon: 'pencil', onClick: bearbeiten, recht: 'geraet.einrichten' });
-        }
-        menue.push(...loeschenEintraege);
+        // „Bearbeiten" steht schon sichtbar am Kopf (`kopfAktion`) - kein zweiter, versteckter Weg
+        // zu derselben Handlung.
+        const komponentenAktionen: MenueEintrag[] = [...zuordnungEintraege, ...loeschenEintraege];
 
         const massgeblich = held.werte.massgeblich;
         const grafik: BuehneGrafik | null = gesichtView.ioModul
@@ -1454,7 +1435,6 @@ function GeraetSeiteKern({
             <GeraetVerbindungPruefen
               siteId={site.id}
               geraetName={view.kopf.titel}
-              seitWann={kopfJetzt.detail}
               boxOffline={boxOffline}
               boxRef={geraeteRef}
               boxDeviceId={box?.id}
@@ -1615,38 +1595,37 @@ function GeraetSeiteKern({
 
         // --- Aktivität ------------------------------------------------------
         const history = verlauf.history;
-        const aktivitaet: BausteinInhalt | null = gesichtView.sektionen.includes('befehle')
-          ? {
-            info: (
-              <>
-                <p>
-                  {aufzeichnungSeit(history?.recordingSince ?? null)}
-                  {' · '}
-                  {genauigkeitsSatz(history?.accuracySeconds ?? 15)}
-                </p>
-                {history?.deviceIsBox === false && <p>{ANLAGENWEITE_BEFEHLE}</p>}
-              </>
-            ),
-            kopfRechts: (
-              <a href={verlaufEntity
-                ? befehleHash(site.id, verlaufEntity)
-                : befehleGeraetHash(site.id, geraetId ?? geraeteRef)}
-              >
-                Alle <Icon name="chevron-right" size={14} />
-              </a>
-            ),
-            inhalt: (
-              <>
-                {history && !history.writes && (
-                  <p className="vp-geraet-readonly">
-                    <Icon name="shield" size={15} /> {NUR_LESEN}
+        // vp-anlage-konzept-n1 §6.4 (Review 2 auf PR #2069, Scheibe S5): „Aktivität" gehört nicht in
+        // den ersten Blick - der Weg zu Befehlen steht unter „Details" wie Messwerte und Regeln.
+        // Dasselbe ⓘ (V8) wie zuvor, nur nicht mehr in der eigenen Karte.
+        const aktivitaet = gesichtView.sektionen.includes('befehle') ? (
+          <div data-testid="baustein-aktivitaet">
+            <Block titel="Aktivität" icon="activity">
+              <p className="vp-geraet-sec-sub">
+                <a href={verlaufEntity
+                  ? befehleHash(site.id, verlaufEntity)
+                  : befehleGeraetHash(site.id, geraetId ?? geraeteRef)}
+                >
+                  Alle <Icon name="chevron-right" size={14} />
+                </a>
+                <InfoTip label={'Hinweise zu „Aktivität"'}>
+                  <p>
+                    {aufzeichnungSeit(history?.recordingSince ?? null)}
+                    {' · '}
+                    {genauigkeitsSatz(history?.accuracySeconds ?? 15)}
                   </p>
-                )}
-                <BefehleVerlauf state={verlauf} max={3} />
-              </>
-            ),
-          }
-          : null;
+                  {history?.deviceIsBox === false && <p>{ANLAGENWEITE_BEFEHLE}</p>}
+                </InfoTip>
+              </p>
+              {history && !history.writes && (
+                <p className="vp-geraet-readonly">
+                  <Icon name="shield" size={15} /> {NUR_LESEN}
+                </p>
+              )}
+              <BefehleVerlauf state={verlauf} max={3} />
+            </Block>
+          </div>
+        ) : null;
 
         // --- Gerät & Verbindung --------------------------------------------
         const bezuege = view.steuerung.filter(
@@ -1721,20 +1700,42 @@ function GeraetSeiteKern({
                   <ZeilenListe zeilen={view.bms} />
                 </Block>
               )}
+              {aktivitaet}
               <p className="vp-geraet-sec-sub">
                 <a href={komponentenHref}>In der Zentrale ansehen →</a>
                 {/* Der Wohnort der Regeln bleibt die Steuerung (PR 3c) - der Weg
                     steht an jedem Gerät, das VoltPilot steuert oder eine Regel nutzt.
-                    B23: „Regeln dieser Anlage" öffnete bisher den Reiter „Geräte"
-                    (sub `steuerung`) statt den Reiter „Regeln" (sub `regeln`). */}
+                    B23: öffnete bisher den Reiter „Geräte" (sub `steuerung`) statt den
+                    Reiter „Regeln" (sub `regeln`). vp-anlage-konzept-n1 §6.9 (Review 2
+                    auf PR #2069): „Regeln mit diesem Gerät" statt „Regeln dieser Anlage" -
+                    derselbe Weg, der EINE statt der vier entfallenen Menüeinträge. */}
                 {(view.kopf.steuerAbzeichen || steuerung
                   || bezuege.some((z) => z.label === 'Regeln, die dieses Gerät nutzen')) && (
                   <>
                     {' · '}
-                    <a href={hashForRoute(anlageRoute(site.id, 'regeln'))}>Regeln dieser Anlage →</a>
+                    <a href={hashForRoute(anlageRoute(site.id, 'regeln'))}>Regeln mit diesem Gerät →</a>
                   </>
                 )}
               </p>
+              {/* vp-anlage-konzept-n1 §6.9 (Review 2 auf PR #2069, Scheibe S5): kein Menü „⋯" mehr
+                  (§6.2/§6.4) - „Zuordnung ändern"/„Woanders anhängen"/„Komponente löschen" je eigener
+                  Komponente stehen am Ende von „Details". */}
+              {komponentenAktionen.length > 0 && (
+                <p className="vp-kern-entfernen-gruppe">
+                  {komponentenAktionen.map((a) => (
+                    <Recht key={a.key} aktion={a.recht ?? 'geraet.einrichten'}>
+                      <button
+                        type="button"
+                        className="vp-linklike"
+                        style={a.danger ? { color: ENTFERNEN_FARBE } : undefined}
+                        onClick={a.onClick}
+                      >
+                        {a.label}
+                      </button>
+                    </Recht>
+                  ))}
+                </p>
+              )}
             </>
           ),
         };
@@ -1890,7 +1891,7 @@ function GeraetSeiteKern({
           <GeraetRahmen
             testId="geraet-rahmen"
             geraetKey={`${site.id}:${geraetId ?? geraeteRef}`}
-            brotkrume={{ anlageHref, komponentenHref }}
+            brotkrume={{ anlageHref }}
             kopf={{
               titel: view.kopf.titel,
               // Ein Shelly in einer Unterverteilung ist ein Unterzähler, kein schaltbarer Verbraucher (UV-3 A).
@@ -1924,7 +1925,6 @@ function GeraetSeiteKern({
                 </>
               ),
             }}
-            menue={menue}
             kopfAktion={bearbeitbar ? (
               <Recht aktion="geraet.einrichten"><button type="button" className="vp-btn vp-btn--outline vp-btn--md" onClick={bearbeiten}>
                 <Icon name="pencil" size={15} /> Bearbeiten
@@ -1938,7 +1938,6 @@ function GeraetSeiteKern({
               bilanz: speicherBilanzBaustein,
               modul: zaehlerBaustein,
               speicher: speicherBaustein,
-              aktivitaet,
             }}
             details={details}
             technik={technik}

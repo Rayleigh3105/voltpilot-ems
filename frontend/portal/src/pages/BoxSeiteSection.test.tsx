@@ -431,14 +431,15 @@ describe('BoxSeiteSection', () => {
     expect(screen.getByRole('button', { name: /Erneut/ })).toBeInTheDocument();
   });
 
-  it('traegt GENAU EINEN Rueckweg: die Brotkrume Anlage - Komponenten - Box', async () => {
+  // vp-anlage-konzept-n1 §6.4 (Review 2 auf PR #2069, Scheibe S5): „Aufbau" als eigene Seite ist
+  // seit Scheibe S3 entfallen - der EINE Rückweg ist jetzt „‹ Anlage".
+  it('traegt GENAU EINEN Rueckweg: „‹ Anlage"', async () => {
     stub();
     render(<BoxSeiteSection site={site} boxRef="edge-45gz7da" devices={[box]} />);
     const pfad = await screen.findByRole('navigation', { name: 'Pfad zur Geräteseite' });
     expect(within(pfad).getByRole('link', { name: 'Anlage' }).getAttribute('href'))
       .toBe('#/anlage/s-1');
-    expect(within(pfad).getByRole('link', { name: 'Aufbau' }).getAttribute('href'))
-      .toBe('#/anlage/s-1/modell');
+    expect(screen.queryByRole('link', { name: 'Aufbau' })).toBeNull();
     expect(screen.queryByRole('link', { name: /Zurück zu den Komponenten/ })).toBeNull();
   });
 });
