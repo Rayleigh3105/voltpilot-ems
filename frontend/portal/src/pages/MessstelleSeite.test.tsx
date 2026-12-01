@@ -67,6 +67,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
@@ -646,6 +647,11 @@ describe('MessstelleSeite · Ablesezähler MS-21 (Konzept Messen m1, §6.4/§6.5
   });
 
   it('nach dem Speichern über den Weg am fehlenden Monat steht der Fokus auf der Bestätigung - nie auf `body` (Review r4 S23)', async () => {
+    // Fester Szenario-Tag (Stichtag des Registers, s. Dateikopf): das Dialogfeld „Abgelesen am“ schlägt sonst die reale
+    // Uhrzeit vor, und der Zeitraum seit der letzten Ablesung (01.10.2026) würde mit echt verstreichender Zeit irgendwann
+    // drei oder mehr Kalendermonate berühren - dann verlangt der Dialog eine Monatszuordnung, die dieser Test nie trifft.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-10-20T09:00:00+02:00'));
     setSelbstauskunft(rechteSeed('JW').me);
     const { liefere } = abgelesen();
     vi.spyOn(api, 'messstelleWerte').mockImplementation(async (_kz, raster, von, bis) => {

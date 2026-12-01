@@ -146,7 +146,14 @@ test.describe('AP-13 IP-2 · Ebenen-Seiten am Standort', () => {
       await expect(flaeche).toContainText('Box Halle 1');
       await expect(flaeche).toContainText('0 Geräte · 3 Anschlüsse offen');
       // GE-4: die Box-Zeile nennt die Last ihrer Wege — dieselbe Rechnung wie „Geräte an dieser Box“ auf der Box-Seite.
-      await expect(flaeche.locator('.vp-auf-t-zeile.is-box').first()).toContainText(/0 Geräte · 3 Anschlüsse offen · Last \d+\s%/);
+      // Zwei Zusicherungen statt einer: der Baum (PR #2064) trägt „Geräte“/„Anschlüsse“ je als eigenes Kind, Playwright
+      // setzt an solchen Kind-Grenzen ein unsichtbares U+200B, das eine Regex (anders als `toContainText` mit Text)
+      // nie wegnormalisiert - eine Regex über die ganze Zeile träfe also nie. „Last“ und die Zahl stehen dagegen als
+      // EIN Kind (`lastText()` baut sie als einen String), darum bleibt dafür eine Regex nötig und ausreichend: seit
+      // PR #2064 trägt sie ein geschütztes Leerzeichen (kein ` `, darum `\s`, nicht ein getipptes Leerzeichen).
+      const boxZeile = flaeche.locator('.vp-auf-t-zeile.is-box').first();
+      await expect(boxZeile).toContainText('0 Geräte · 3 Anschlüsse offen · Last');
+      await expect(boxZeile).toContainText(/Last\s\d+\s%/);
       await expect(flaeche).not.toContainText('Datenquelle');
       const anschluesse = flaeche.locator('.vp-auf-t-zeile.is-anschluss');
       await expect(anschluesse).toHaveCount(3);

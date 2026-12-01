@@ -19,11 +19,19 @@ const WEG = 'DQ-1 gehört zur Gemeinsamen Steuerung — ihre Box wechselt nur ü
 
 async function oeffne(page: Page, breite: number, zustand: string | null) {
   await page.unrouteAll();
-  if (zustand) {
-    await page.route('**/api/v1/sites/*/gemeinsame-steuerung', (route) => route.fulfill({
-      json: { eingerichtet: true, zustand, stufe: zustand === 'anteile_aktiv' ? 'S3' : 'S1', epoche: 0, mitglieder: [], fehlt: [] },
-    }));
-  }
+  // Die Bühne (`startansicht.tsx`) stellt jeden Aufruf Richtung API_BASE (Port 8090, hier nie gestartet) sonst
+  // sofort auf 503, ohne je das echte `fetch` zu rufen - `page.route` unten griffe dann nie (seit #2065 rot).
+  // Dieses eine Muster lässt NUR diese Route bis zum echten `fetch` durch; ohne aktive Route (Zustand `null`)
+  // bliebe sonst ein echter, nie beantworteter Verbindungsversuch zum toten Port übrig (dasselbe WebKit-Risiko,
+  // das #2065 vermeiden sollte) - darum steht die Route hier für JEDEN Zustand, auch den fehlenden.
+  await page.addInitScript(() => {
+    (window as unknown as { __echteFetchMuster?: string[] }).__echteFetchMuster = ['^/api/v1/sites/[^/]+/gemeinsame-steuerung$'];
+  });
+  await page.route('**/api/v1/sites/*/gemeinsame-steuerung', (route) => route.fulfill({
+    json: zustand
+      ? { eingerichtet: true, zustand, stufe: zustand === 'anteile_aktiv' ? 'S3' : 'S1', epoche: 0, mitglieder: [], fehlt: [] }
+      : { eingerichtet: false, zustand: 'nicht_eingerichtet', stufe: null, epoche: 0, mitglieder: [], fehlt: [] },
+  }));
   await page.clock.setFixedTime(JETZT);
   await page.setViewportSize({ width: breite, height: breite < 720 ? 812 : 900 });
   await page.goto('/e2e/startansicht.html?bild=unternehmen&ansicht=box-halle1');
