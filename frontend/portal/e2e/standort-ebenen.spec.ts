@@ -190,6 +190,11 @@ test.describe('AP-13 IP-2 · Ebenen-Seiten am Standort', () => {
     for (const breite of [1440, 375]) {
       await oeffne(page, 'bild=unternehmen&ansicht=box-halle1', breite);
       await expect(page.getByRole('heading', { name: 'Box Halle 1', level: 1 })).toBeVisible();
+      // vp-anlage-konzept-n1 §6.5 (Scheibe S5, Review 1 c): „Geräte an dieser Box" ist kein eigener
+      // Baustein mehr - Liste, Suchverlauf und der Hinweis-Satz stehen unter „Details" (zugeklappt
+      // am Telefon). Der Baum auf der Anlage-Seite zeigt die Geräte schon im ersten Blick.
+      const details = page.getByTestId('baustein-details');
+      if (!(await details.evaluate((el) => (el as HTMLDetailsElement).open))) await details.locator(':scope > summary').click();
       await expect(page.getByRole('heading', { name: 'Geräte an dieser Box' })).toBeVisible(); // seit main d1b97ac39 eine offene Karte
       // Wie im Aufbau („0 Geräte · 3 Anschlüsse offen“): keiner der drei Wege ist über einen gespeicherten Verweis
       // mit einem Gerät verknüpft — sie stehen als „Anschluss ohne Gerät“ da, mit Weg, Zustand und Last.
@@ -201,10 +206,7 @@ test.describe('AP-13 IP-2 · Ebenen-Seiten am Standort', () => {
       await expect(dq1).toContainText('Liefert Daten');
       await expect(page.getByTestId('box-last')).toContainText('Zusammen');
       await expect(page.getByTestId('geraet-heldsatz')).toHaveText('Noch kein Gerät — 3 Anschlüsse warten auf ein Gerät.');
-      await expect(page.getByTestId('baustein-modul')).not.toContainText('Datenquellen und Geräte');
-      // „Update planen“ steht seit main d1b97ac39 in „Gerät & Verbindung“ — am Telefon zugeklappt.
-      const details = page.getByTestId('baustein-details');
-      if (!(await details.evaluate((el) => (el as HTMLDetailsElement).open))) await details.locator(':scope > summary').click();
+      await expect(details).not.toContainText('Datenquellen und Geräte');
       // Die Software-Seite ist eine Plattform-Seite (#1762): ein Kunde bekommt keinen Link, der ihn still zur Übersicht führte.
       await expect(page.getByTestId('box-faehigkeiten')).toContainText('Update nötig');
       await expect(page.getByRole('link', { name: 'Update planen' })).toHaveCount(0);
@@ -218,6 +220,10 @@ test.describe('AP-13 IP-2 · Ebenen-Seiten am Standort', () => {
   test('AP-06 IP-12 · Quellenübergabe: Prüfung, Folgen, geplanter Wechsel und Rücknahme bei 375/1440', async ({ page }) => {
     for (const breite of [375, 1440]) {
       await oeffne(page, 'bild=unternehmen&ansicht=box-halle1', breite);
+      // vp-anlage-konzept-n1 §6.5 (Scheibe S5, Review 1 c): die Liste steht unter „Details" (am
+      // Telefon zugeklappt) - „Zuständige Box wechseln" braucht sie offen.
+      const details = page.getByTestId('baustein-details');
+      if (!(await details.evaluate((el) => (el as HTMLDetailsElement).open))) await details.locator(':scope > summary').click();
       await expect(page.getByRole('heading', { name: 'Geräte an dieser Box' })).toBeVisible(); // seit main d1b97ac39 eine offene Karte
       await page.getByRole('button', { name: 'Zuständige Box wechseln' }).first().click();
       const dialog = page.getByRole('dialog', { name: 'Zuständige Box wechseln' });
