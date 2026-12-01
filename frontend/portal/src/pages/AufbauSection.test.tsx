@@ -627,10 +627,13 @@ describe('AufbauSection · ein Eintrag je Kasten (GE-1)', () => {
     await waitFor(() => expect(fronius).toHaveTextContent('SunSpec-Modbus · 192.168.10.20:502'));
     expect(uems).toHaveBeenCalledWith('s-1');
     // S2-Rest (§6.2 Punkt 5): „Anschluss ohne Gerät" trägt dieselbe leise, gestrichelte Sprache wie ein
-    // fehlendes Gerät heute - „DQ-2 verbinden" statt eines auffälligen „Gerät hinzufügen"-Knopfs.
+    // fehlendes Gerät heute - ein ruhiger „Verbinden"-Verweis statt eines auffälligen
+    // „Gerät hinzufügen"-Knopfs. Dieser Block schaltet die Technik an (`isPlatformAdmin` oben) - mit ihr
+    // bleibt die Kennung/Adresse sichtbar (Review 1 zu PR #2074, §6.2/§6.3/§6.8).
     const anschluss = container.querySelector('[data-aufbau-weg="dq-2"]') as HTMLElement;
     expect(anschluss).toHaveTextContent('Kennung DQ-2');
-    expect(within(anschluss).getByRole('button', { name: 'DQ-2 verbinden' })).toBeInTheDocument();
+    expect(within(anschluss).getByRole('button', { name: 'Verbinden' })).toBeInTheDocument();
+    expect(anschluss).toHaveTextContent('DQ-2');
     expect(container.querySelector('[data-aufbau-weg="dq-1"]')).toBeNull();
     expect(container.textContent).not.toMatch(/Datenquelle/);
     // Das Gerät hat eine eigene Seite - der Klick springt dorthin, kein Kurzblick mehr dazwischen.

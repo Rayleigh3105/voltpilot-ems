@@ -158,10 +158,13 @@ for (const breite of BREITEN) {
     expect(reihe).toEqual(['gateway', 'geraet:2', 'einheit:3', 'einheit:3', 'einheit:3', 'geraet:2']);
     await expect(page.locator('.vp-auf-t-zeile.is-geraet:not(.is-einheit)').nth(1)).toContainText('Geräte-ID 2');
     // S2-Rest (§6.2 Punkt 5): „Anschluss ohne Gerät" trägt dieselbe leise, gestrichelte Sprache wie ein
-    // fehlendes Gerät heute - „DQ-2 verbinden" statt eines auffälligen „Gerät hinzufügen"-Knopfs.
+    // fehlendes Gerät heute - ein ruhiger „Verbinden"-Verweis statt eines auffälligen
+    // „Gerät hinzufügen"-Knopfs. Review 1 zu PR #2074 (§6.2/§6.3/§6.8): Name (hier mit Technik an die
+    // Kennung „DQ-2") und Handlung sind getrennt - ein fehlendes Recht ersetzt nie den Namen.
     const anschluss = page.locator('.vp-auf-t-zeile.is-anschluss');
     await expect(anschluss).toContainText('Kennung DQ-2');
-    await expect(anschluss.getByRole('button', { name: 'DQ-2 verbinden' })).toBeVisible();
+    await expect(anschluss).toContainText('DQ-2');
+    await expect(anschluss.getByRole('button', { name: 'Verbinden' })).toBeVisible();
     // S7-Rest (§6.2 Punkt d): die Box-Zeile zählt ihre Geräte/Anschlüsse nicht mehr sichtbar.
     await expect(page.locator('.vp-auf-t-zeile.is-box')).not.toContainText('Geräte');
     await ohneQuerlauf(page, breite);

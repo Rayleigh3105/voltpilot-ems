@@ -1,4 +1,4 @@
-import { aktiveKundenbereiche, darf, ohneStandort, RechteStandort, setSelbstauskunft, showTechnicalLayer, sichtbareStandorte, teilansichtKopf, useRollen, useTechnikSchalter } from './rollen';
+import { aktiveKundenbereiche, darf, kannTechnikSchalterSehen, ohneStandort, RechteStandort, setSelbstauskunft, showTechnicalLayer, sichtbareStandorte, teilansichtKopf, useRollen, useTechnikSchalter } from './rollen';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '../designsystem/components/core/Button';
 import { Card } from '../designsystem/components/core/Card';
@@ -2010,6 +2010,7 @@ function UnifiedPortal() {
               onReload={(selectSiteId?: string) => void reload(selectSiteId)}
               isAdmin={isAdmin}
               technischeSicht={showTechnicalLayer(rechteStandort)}
+              kannTechnikSchalterSehen={kannTechnikSchalterSehen(rechteStandort)}
               onHealthFacts={onHealthFacts}
               surface={surface}
               // AP-13 IP-11 (E2 = A, O18): der EINE Weg „Messstellen dieser Anlage“ — nur, wenn der

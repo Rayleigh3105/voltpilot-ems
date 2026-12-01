@@ -165,7 +165,9 @@ describe('Meine Anlage mit vollständigem Standort — EINE Zeile (vp-standort-k
     await karte(halle1, async () => bestandEineAnlage());
     const el = document.getElementById('technik-anlage')!;
     expect(within(el).getByText(/Noch nicht eingerichtet — es fehlt: Adresse/)).toBeInTheDocument();
-    fireEvent.click(within(el).getByRole('button', { name: 'Adresse nachtragen: Werk Ahrenberg – Halle 1' }));
+    // Review 1 zu PR #2074 (§6.8-Nachbarbefund): dieselbe Zeilen-Form wie ihre Nachbarn - ein
+    // Tipp auf die GANZE Zeile öffnet den Dialog „vervollständigen", kein eigener Link mehr.
+    fireEvent.click(within(el).getByRole('button', { name: /^Standort Werk Ahrenberg – Halle 1.*vervollständigen$/ }));
     expect(await screen.findByText(DIALOG_TITEL.vervollstaendigen)).toBeInTheDocument();
   });
 

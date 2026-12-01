@@ -1,9 +1,10 @@
-import { setSelbstauskunft, technikSchalterAn } from '../rollen';
+import { setSelbstauskunft, setTechnikSchalter } from '../rollen';
 import { rechteSeed } from '../test/rollenFixtures';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { useEffect } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { AppShell } from './AppShell';
 import { anlageSidebar, ebenenLeiste } from '../ebenenNav';
 import { pageRoute, standortBereichRoute } from '../nav';
@@ -978,30 +979,25 @@ describe('AP-03 IP-13 · Avatar-Menü Benutzer', () => {
 });
 
 
-describe('Anlage v1 §6.8 (Scheibe S7) · der Technik-Schalter im Avatar-Menü', () => {
+/**
+ * Review 1 zu PR #2074 (§6.8): der Schalter „Technik" zog in den Seitenkopf der Anlage-Seite um
+ * (`AnlagenPage.test.tsx`) - hier bleibt nur, dass `children` bei einem Wechsel neu mountet
+ * (`AppShell` abonniert dafür weiter `useTechnikSchalter()`, siehe die Komponente oben).
+ */
+describe('Anlage v1 §6.8 (Scheibe S7) · AppShell mountet den Inhalt beim Umlegen neu', () => {
   afterEach(() => { cleanup(); setSelbstauskunft(null); window.localStorage.clear(); });
 
-  for (const [person, sichtbar] of [['JW', false], ['IK', false], ['PH', false], ['TB', true]] as const) {
-    it(`Eintrag „Technik" für ${person}: ${sichtbar}`, () => {
-      setSelbstauskunft(rechteSeed(person).me);
-      render(<AppShell {...baseProps}><div>Inhalt</div></AppShell>);
-      fireEvent.click(screen.getByRole('button', { name: /Konto-Menü/ }));
-      expect(!!screen.queryByRole('menuitemcheckbox', { name: /Technik/ })).toBe(sichtbar);
-    });
-  }
-
-  it('ist aus beim ersten Besuch (default) und schaltet je Klick um, je Person getrennt', () => {
+  it('mountet `children` neu, wenn der Schalter anderswo (Seitenkopf) umgelegt wird', () => {
     setSelbstauskunft(rechteSeed('TB').me);
-    render(<AppShell {...baseProps}><div>Inhalt</div></AppShell>);
-    fireEvent.click(screen.getByRole('button', { name: /Konto-Menü/ }));
-    const eintrag = screen.getByRole('menuitemcheckbox', { name: /Technik/ });
-    expect(eintrag).toHaveAttribute('aria-checked', 'false');
-    expect(eintrag).toHaveTextContent('AUS');
-    fireEvent.click(eintrag);
-    expect(eintrag).toHaveAttribute('aria-checked', 'true');
-    expect(eintrag).toHaveTextContent('AN');
-    // Eine andere Person am selben Browser hat ihren eigenen Schalter.
-    expect(technikSchalterAn()).toBe(true);
+    let mounts = 0;
+    function Zaehler() {
+      useEffect(() => { mounts += 1; }, []);
+      return <div>Inhalt</div>;
+    }
+    render(<AppShell {...baseProps}><Zaehler /></AppShell>);
+    expect(mounts).toBe(1);
+    act(() => setTechnikSchalter(true));
+    expect(mounts).toBe(2);
   });
 });
 

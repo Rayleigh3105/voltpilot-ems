@@ -197,10 +197,12 @@ export function GemeinsameSteuerungAbschnitt({
   jetzt?: Date;
   verlustVariante?: VerlustVariante;
 }) {
-  if (!daten.sichtbar) return null;
   // `rollen.standort` (Standort, aus `RechteStandort.Provider`) - NIE `siteId` (die Anlage):
-  // eine Unterstützung ist nie auf eine einzelne Anlage zugewiesen, nur auf ihren Standort.
+  // eine Unterstützung ist nie auf eine einzelne Anlage zugewiesen, nur auf ihren Standort. VOR
+  // der frühen Rückkehr darunter - ein Hook nach einem `return` verletzt die Hook-Regeln (ein
+  // späterer Wechsel von `sichtbar` false→true ändert sonst die Zahl der Hooks zwischen Rendern).
   const rollen = useRollen();
+  if (!daten.sichtbar) return null;
   return (
     <section id="technik-gemeinsam" className="vp-einst-grp vp-einst-gemeinsam" aria-labelledby="technik-gemeinsam-h">
       <h3 id="technik-gemeinsam-h">Gemeinsame Steuerung</h3>
@@ -222,6 +224,7 @@ export function TechnikSection({
   onReload,
   onSiteSaved,
   onSiteDeleted,
+  mehrfachGesperrt: mehrfachGesperrtProp,
 }: {
   site: Site;
   /** All devices of the tenant; the section filters to this site's. */
@@ -231,6 +234,13 @@ export function TechnikSection({
   onReload: (selectSiteId?: string) => void;
   onSiteSaved: (updated: Site) => void;
   onSiteDeleted: () => void;
+  /**
+   * Review 1 zu PR #2074 (B14-Nachbarbefund): `AnlagenPage.tsx` zählt auf der echten Anlage-Seite
+   * die Rechte BEIDER Geschwister-Flächen zusammen (Angaben hier, Baum in `AufbauSection`) - EIN
+   * langer Satz für die ganze Seite. Ohne diese Prop (Einheitstests) zählt diese Fläche wie bisher
+   * für sich allein.
+   */
+  mehrfachGesperrt?: boolean;
 }) {
   const rollen = useRollen();
   const [assets, setAssets] = useState<SiteAsset[] | null>(null);
@@ -533,8 +543,11 @@ export function TechnikSection({
   // Schreibrecht sieht acht gesperrte Zeilen), sagt EIN Satz oben, wer helfen kann - jede
   // einzelne Zeile unten nennt dann nur noch den kurzen Grund (`Zeile`-Prop `kurzGrund`),
   // statt denselben Kundenadministrator acht Mal zu nennen.
-  const SEITEN_RECHTE = ['anlage.verwalten', 'betriebsweise.aendern', 'geraet.einrichten', 'grenze.eintragen'] as const;
-  const mehrfachGesperrt = SEITEN_RECHTE.filter((r) => !rollen.darf(r)).length >= 2;
+  // Review 1 zu PR #2074 (B14-Nachbarbefund): `anlage.zuordnen` ("Gehört zu … · Ändern" an der
+  // Standort-Zeile, nur ab zwei Standorten) fehlte hier - ein Installateur ohne dieses Recht sah
+  // den langen Satz dort IMMER ausgeschrieben, auch wenn die Seite sonst schon zusammenfasste.
+  const SEITEN_RECHTE = ['anlage.verwalten', 'anlage.zuordnen', 'betriebsweise.aendern', 'geraet.einrichten', 'grenze.eintragen'] as const;
+  const mehrfachGesperrt = mehrfachGesperrtProp ?? SEITEN_RECHTE.filter((r) => !rollen.darf(r)).length >= 2;
 
   return (
     <div className="vp-einst vp-einst--modell">
@@ -662,18 +675,16 @@ export function TechnikSection({
                 onSiteSaved(ergebnis.site);
               }}
               onStandorteNeuLaden={standortNeuLaden}
+              mehrfachGesperrt={mehrfachGesperrt}
             />
           )}
           {anlageStandort && standortAntwort && anlageStandort.standort.esFehlt.length > 0 && (
-            <li className="vp-einst-standort">
-              <dl className="vp-kv">
-                <AnlageStandortZeile
-                  anlageStandort={anlageStandort}
-                  antwort={standortAntwort}
-                  onGeaendert={standortNeuLaden}
-                />
-              </dl>
-            </li>
+            <AnlageStandortZeile
+              anlageStandort={anlageStandort}
+              antwort={standortAntwort}
+              onGeaendert={standortNeuLaden}
+              mehrfachGesperrt={mehrfachGesperrt}
+            />
           )}
           {!(anlageStandort && anlageStandort.standort.esFehlt.length === 0) && (
             <Zeile

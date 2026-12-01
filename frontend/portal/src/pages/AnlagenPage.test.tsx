@@ -408,6 +408,60 @@ describe('Stufe 0 · eine Geraeteseite traegt weder Bereichs-Reiter noch den Anl
 });
 
 /**
+ * Review 1 zu PR #2074 (§6.8, Prototyp anlageSeite): der Schalter „Technik" sitzt im Kopf der
+ * Anlage-Seite (`sub === 'modell'") - nie im Konto-Menue der Schale (dort fand ihn niemand). Wer
+ * ihn sehen darf, entscheidet allein die Prop `kannTechnikSchalterSehen` (die Rollen-Ableitung
+ * selbst prueft `rollen.test.ts`); diese Seite nur noch die Platzierung und das Umschalten.
+ */
+describe('Anlage v1 §6.8 (Scheibe S7, Review 1) · der Technik-Schalter im Seitenkopf', () => {
+  afterEach(() => { window.localStorage.clear(); });
+
+  function renderModell(kannTechnikSchalterSehen: boolean) {
+    return render(
+      <AnlagenPage
+        sites={[site]}
+        devices={[]}
+        devicesFetchedAt={null}
+        route={{ page: 'anlagen', siteId: 's-1', sub: 'modell' as never, geraet: null }}
+        onNavigate={() => {}}
+        onReload={() => {}}
+        surface={anlageSurface({ entities: [], config: { plantKind: 'eigenverbrauch' } })}
+        kannTechnikSchalterSehen={kannTechnikSchalterSehen}
+      />,
+    );
+  }
+
+  it('fehlt ganz ohne das Recht', () => {
+    renderModell(false);
+    expect(screen.queryByRole('switch', { name: /Technik/ })).toBeNull();
+  });
+
+  it('fehlt auf einer anderen Unterseite, selbst mit dem Recht', () => {
+    render(
+      <AnlagenPage
+        sites={[site]}
+        devices={[]}
+        devicesFetchedAt={null}
+        route={{ page: 'anlagen', siteId: 's-1', sub: 'messwerte' as never, geraet: null }}
+        onNavigate={() => {}}
+        onReload={() => {}}
+        surface={anlageSurface({ entities: [], config: { plantKind: 'eigenverbrauch' } })}
+        kannTechnikSchalterSehen
+      />,
+    );
+    expect(screen.queryByRole('switch', { name: /Technik/ })).toBeNull();
+  });
+
+  it('steht im Seitenkopf, aus beim ersten Besuch, schaltet per Klick um', () => {
+    renderModell(true);
+    const schalter = screen.getByRole('switch', { name: /Technik/ });
+    expect(schalter).toHaveAttribute('aria-checked', 'false');
+    fireEvent.click(schalter);
+    expect(schalter).toHaveAttribute('aria-checked', 'true');
+  });
+});
+
+/**
  * Konzept `vp-prognosen-konzept` (E1 = C, Sonnen-Teppich, 11.11.2026): die
  * Adresse `prognose` ist die Kundenseite der Prognose - jede Anlage landet
  * dort, mit und ohne Speicher, nie auf einer leeren Seite oder einer

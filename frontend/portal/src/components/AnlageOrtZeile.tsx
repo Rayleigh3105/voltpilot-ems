@@ -1,8 +1,9 @@
-import { Recht } from './Recht';
+import { useRollen } from '../rollen';
 import { useRef, useState } from 'react';
 import { Icon } from '../../designsystem/components/core/Icon';
 import type { AnlageOrtErgebnis, AnlageOrtUmzugErgebnis, StandortAmStichtag, StandorteAmStichtag } from '../api';
 import { UEMS_STANDORT } from '../glossar';
+import { TEXTE } from '../rechteTexte';
 import { mehrereStandorte, ortZeileText } from '../anlageOrtBerichtigen';
 import { AnlageOrtBlatt } from './AnlageOrtBlatt';
 import { LocationMap } from './LocationMap';
@@ -24,6 +25,7 @@ export function AnlageOrtZeile({
   antwort,
   onGeaendert,
   onStandorteNeuLaden,
+  mehrfachGesperrt = false,
 }: {
   siteId: string;
   standort: StandortAmStichtag;
@@ -31,11 +33,23 @@ export function AnlageOrtZeile({
   onGeaendert: (ergebnis: AnlageOrtErgebnis | AnlageOrtUmzugErgebnis) => void;
   /** §6.5: nach „Neuer Standort" im „Gehört zu"-Dialog die Liste neu lesen (B4). */
   onStandorteNeuLaden?: () => void;
+  /**
+   * Review 1 zu PR #2074 (B14-Nachbarbefund, wie `AnlageTechnik.tsx` `mehrfachGesperrt`): fehlen
+   * derselben Person mehrere Rechte dieser Seite, nennt eine Stelle darüber EINMAL den langen
+   * Satz - dieser Hebel trägt dann nur noch den kurzen Grund.
+   */
+  mehrfachGesperrt?: boolean;
 }) {
   const [offen, setOffen] = useState(false);
   const ausloeser = useRef<HTMLButtonElement>(null);
   const mehrere = mehrereStandorte(antwort);
   const text = ortZeileText(standort, mehrere);
+  // Review 1 zu PR #2074 (§6.8-Nachbarbefund, wie `Zeile` in AnlageTechnik.tsx): Symbol und
+  // Beschriftung bleiben IMMER stehen - ein fehlendes Recht ersetzt nie die ganze Zeile, nur den
+  // Pfeil/die Handlung rechts. Sonst verschwände Symbol und Ausrichtung genau wie der Befund, den
+  // diese Scheibe an der Nachbar-Zeile (unvollständiger Standort) schon behoben hat.
+  const rollen = useRollen();
+  const ohneRecht = !rollen.darf('anlage.ort_berichtigen');
 
   function schliesse() {
     setOffen(false);
@@ -46,7 +60,27 @@ export function AnlageOrtZeile({
 
   return (
     <li>
-      <Recht aktion="anlage.ort_berichtigen">
+      {ohneRecht ? (
+        <div className="vp-einst-zeile vp-ort-zeile is-statisch">
+          <span className="vp-ort-zeile-karte" aria-hidden="true">
+            <LocationMap
+              lat={standort.lage?.breitengrad ?? null}
+              lon={standort.lage?.laengengrad ?? null}
+              onChange={() => {}}
+              readonly
+              kompakt
+            />
+          </span>
+          <span className="vp-einst-lab">
+            <b>{UEMS_STANDORT}</b>{' '}
+            <span className="vp-einst-wert">{text}</span>
+            <small className="vp-muted vp-recht-hinweis" role="note">
+              {mehrfachGesperrt ? TEXTE.recht_fehlt : rollen.grund}
+            </small>
+          </span>
+          <span />
+        </div>
+      ) : (
         <button
           ref={ausloeser}
           type="button"
@@ -75,7 +109,7 @@ export function AnlageOrtZeile({
             <Icon name="chevron-right" size={18} />
           </span>
         </button>
-      </Recht>
+      )}
       {offen && (
         <AnlageOrtBlatt
           siteId={siteId}

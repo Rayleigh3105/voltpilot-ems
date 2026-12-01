@@ -567,6 +567,59 @@ svg [tabindex]:focus-visible {
   gap: var(--vp-space-3);
   flex-wrap: wrap;
 }
+/* Anlage v1 §6.8 (Scheibe S7, Review 1 zu PR #2074, Prototyp anlageSeite): die Pille „Technik" -
+   am Rechner neben „Hinzufügen" (ein `margin-left: auto` reicht für beide als Gruppe: die Pille
+   trägt es, `.actions` daneben lässt seins hier ruhen). */
+.vp-technik-schalter {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--vp-space-2);
+  border: 1px solid var(--vp-border);
+  border-radius: var(--vp-radius-pill);
+  padding: 6px 12px 6px 8px;
+  font: inherit;
+  font-weight: 600;
+  font-size: var(--vp-text-sm);
+  color: var(--vp-text-muted);
+  background: var(--vp-surface);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.vp-technik-schalter.an {
+  color: var(--vp-action);
+  border-color: color-mix(in srgb, var(--vp-action) 35%, transparent);
+  background: color-mix(in srgb, var(--vp-action) 10%, var(--vp-surface));
+}
+.vp-technik-schalter-mini {
+  width: 34px;
+  height: 20px;
+  border-radius: var(--vp-radius-pill);
+  background: var(--vp-border);
+  position: relative;
+  flex-shrink: 0;
+  transition: background var(--vp-motion-chrome);
+}
+.vp-technik-schalter-mini::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #fff;
+  transition: left var(--vp-motion-chrome);
+}
+.vp-technik-schalter.an .vp-technik-schalter-mini {
+  background: var(--vp-action);
+}
+.vp-technik-schalter.an .vp-technik-schalter-mini::after {
+  left: 16px;
+}
+.vp-technik-schalter + .actions {
+  margin-left: 0;
+}
 
 /* vp-anlage-konzept-n1 Scheibe S3 (Review 1, Punkt 5; §6.12): die eine Anlage-Seite - am
    Rechner der Baum links, die Angaben rechts; am Telefon (unter dem Schwellenwert) der Baum,
@@ -3169,6 +3222,14 @@ button.vp-cl-item.is-off .vp-cl-label {
   .vp-page-head .actions:has(> .vp-anlage-add-knopf:only-child) {
     margin-left: auto;
     width: auto;
+  }
+  /* Anlage v1 §6.8 (Scheibe S7, Review 1 zu PR #2074, Prototyp anlageSeite): am Telefon eine
+     eigene Zeile unter der Überschrift - „Hinzufügen" bleibt oben als runder Knopf (Regel oben). */
+  .vp-technik-schalter {
+    order: 1;
+    flex: 0 0 100%;
+    margin: 0;
+    width: fit-content;
   }
   .vp-page-head .actions > * {
     flex: 1;

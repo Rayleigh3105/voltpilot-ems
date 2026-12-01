@@ -151,23 +151,33 @@ test.describe('AP-13 IP-2 · Ebenen-Seiten am Standort', () => {
       await expect(boxZeile).not.toContainText('Geräte');
       await expect(boxZeile).not.toContainText('Last');
       await expect(flaeche).not.toContainText('Datenquelle');
+      // Review 1 zu PR #2074 (§6.2/§6.3/§6.8): ohne Technik (Vorgabe) bleiben Adresse/Kennung und das
+      // technische Health-Wort weg - der Titel ist das ehrliche, kundenfreundliche „Anschluss ohne
+      // Gerät", der Zustand „Noch nicht übernommen" statt des technischen „Liefert Daten".
       const anschluesse = flaeche.locator('.vp-auf-t-zeile.is-anschluss');
       await expect(anschluesse).toHaveCount(3);
-      await expect(anschluesse.first()).toContainText('Modbus TCP · 192.168.10.21 · Geräte-ID 1 · Kennung DQ-1');
-      await expect(anschluesse.first()).toContainText('Liefert Daten');
+      await expect(anschluesse.first()).not.toContainText('Modbus TCP · 192.168.10.21 · Geräte-ID 1 · Kennung DQ-1');
+      await expect(anschluesse.first()).toContainText('Anschluss ohne Gerät');
+      await expect(anschluesse.first()).toContainText('Noch nicht übernommen');
       // Zwei Boxen am Standort: jeder Weg steht bei der Box, die ihn liest — DQ-4 und DQ-5 bei Box Halle 2,
       // sobald Halle 2 aufgeklappt ist (dieselbe `AufbauSection` wie Anlage › Aufbau). S2 (Baum statt
       // Box-Container, §6.2): die Box steht als eigene, einfache Zeile NACH ihren Geräten/Anschlüssen,
       // nicht mehr als Kopf davor.
       await anlagen.nth(1).getByRole('button', { name: /Werk Ahrenberg – Halle 2/ }).click();
       await expect(flaeche.locator('.vp-auf-t-zeile.is-anschluss')).toHaveCount(5);
+      // Review 1 zu PR #2074 (§6.2/§6.3/§6.8): ohne Technik (diese Kundin sieht sie nie) trägt jeder
+      // Anschluss dasselbe ehrliche „Anschluss ohne Gerät" statt seiner Kennung (DQ-1 … DQ-5 sind reine
+      // Modbus-Kennungen, kein Kundenwort) - die Reihenfolge/Verschachtelung bleibt trotzdem die Probe.
       const reihe = await flaeche.locator('.vp-auf-t-zeile').evaluateAll((zeilen) =>
         zeilen
           .map((z) => z.classList.contains('is-box') ? `Box:${z.querySelector('.vp-auf-t-kuerze')?.textContent}`
-            : z.classList.contains('is-anschluss') ? `${z.textContent?.match(/Kennung (DQ-\d)/)?.[1]}` : null)
+            : z.classList.contains('is-anschluss') ? z.querySelector('.vp-auf-t-titel > .vp-auf-t-kuerze')?.textContent?.trim() : null)
           .filter(Boolean),
       );
-      expect(reihe).toEqual(['DQ-1', 'DQ-2', 'DQ-3', 'Box:Box Halle 1', 'DQ-4', 'DQ-5', 'Box:Box Halle 2']);
+      expect(reihe).toEqual([
+        'Anschluss ohne Gerät', 'Anschluss ohne Gerät', 'Anschluss ohne Gerät', 'Box:Box Halle 1',
+        'Anschluss ohne Gerät', 'Anschluss ohne Gerät', 'Box:Box Halle 2',
+      ]);
       ohneQuerlauf(await messe(page), `aufbau-${breite}-halle2`);
       // Die andere Anlage öffnet sich hier, im Standort — nicht in der Anlage.
       await expect(anlagen.nth(1).getByRole('link', { name: /öffnen/i })).toHaveAttribute('href', /^#\/standort\/[^/]+\/aufbau\?anlage=/);

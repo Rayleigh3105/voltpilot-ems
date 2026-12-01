@@ -1,6 +1,6 @@
 import { KundenbereichEndeHinweis } from '../components/KundenbereichEndeHinweis';
 import { UnterstuetzungBanner } from '../components/UnterstuetzungBanner';
-import { aktiveKundenbereiche, kannTechnikSchalterSehen, useRollen, useTechnikSchalter } from '../rollen';
+import { aktiveKundenbereiche, useRollen, useTechnikSchalter } from '../rollen';
 import { useIsDesktop } from '../useIsPhone';
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { Button } from '../../designsystem/components/core/Button';
@@ -256,8 +256,10 @@ export function AppShell({
 }) {
   const user = currentUser();
   const { benutzerLesen, selbst } = useRollen();
-  const [technikAn, setTechnikAn] = useTechnikSchalter();
-  const zeigeTechnikSchalter = kannTechnikSchalterSehen();
+  // Review 1 zu PR #2074 (§6.8): der Schalter selbst sitzt jetzt im Kopf der Anlage-Seite
+  // (AnlagenPage.tsx), nicht mehr hier - nur zum Abonnieren, damit `{children}` unten beim
+  // Umlegen neu mountet (siehe `Fragment key` weiter unten).
+  const [technikAn] = useTechnikSchalter();
   const [menuOpen, setMenuOpen] = useState(false);
   /**
    * Der `title` eines Seitenleisten-Eintrags ist ein NATIVER Tooltip des
@@ -833,24 +835,6 @@ export function AppShell({
                     {rolle && <span className="vp-avatarmenu-person-r">{rolle}</span>}
                   </span>
                 </div>
-                {/* Anlage v1 §6.8 (Scheibe S7): die eine Person-Einstellung „Technik" - aus beim
-                    ersten Besuch, nur sichtbar für VoltPilot und Unterstützer ab Einrichten
-                    ({@link kannTechnikSchalterSehen}). Reine Anzeige, nie eine zweite Sicherheitsgrenze. */}
-                {zeigeTechnikSchalter && (
-                  <button
-                    type="button"
-                    role="menuitemcheckbox"
-                    aria-checked={technikAn}
-                    className="vp-avatarmenu-item"
-                    onClick={() => setTechnikAn(!technikAn)}
-                  >
-                    <Icon name="sliders" size={18} />
-                    Technik
-                    <Badge variant={technikAn ? 'ok' : 'off'} style={{ fontSize: '0.62rem', marginLeft: 'auto' }}>
-                      {technikAn ? 'AN' : 'AUS'}
-                    </Badge>
-                  </button>
-                )}
                 <button
                   type="button"
                   role="menuitem"
