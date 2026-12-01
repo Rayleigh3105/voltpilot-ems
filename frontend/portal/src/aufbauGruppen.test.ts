@@ -386,7 +386,7 @@ describe('tabellenZeilen - Schramm „Zuhause" (S2, E2 A: ein Baum, keine Gruppe
       // Rest je Knoten (§3.1): ohne `overview`/`site.live` ist der Haus-Wert der Wurzel unbekannt (R2) - "nicht
       // bestimmbar" statt einer erfundenen Zahl. Die echte Rechnung prüft `restEinesKnotens` oben exakt gegen
       // die Beispiele des Berichts.
-      'übriger Haushalt nicht bestimmbar (Netzanschluss meldet sich gerade nicht)',
+      'übriger Haushalt nicht bestimmbar (Hausverbrauch meldet sich gerade nicht)',
       'Kaco 1',
       'Kaco 2',
       'Kaco 3',
@@ -407,7 +407,7 @@ describe('tabellenZeilen - Schramm „Zuhause" (S2, E2 A: ein Baum, keine Gruppe
       // UV Halles eigener Rest (R1, nur direkte Kinder): 7,9 - 3,2 = 4,7.
       'ohne eigenen Zähler 4.7',
       'UV Keller',
-      'übriger Haushalt nicht bestimmbar (Netzanschluss meldet sich gerade nicht)',
+      'übriger Haushalt nicht bestimmbar (Hausverbrauch meldet sich gerade nicht)',
       'Kaco 1',
       'Kaco 2',
       'Kaco 3',
@@ -472,7 +472,7 @@ describe('tabellenZeilen - Schramm „Zuhause" (S2, E2 A: ein Baum, keine Gruppe
       'Netzanschluss',
       'UV Halle',
       'UV Keller',
-      'übriger Haushalt nicht bestimmbar (Netzanschluss meldet sich gerade nicht)',
+      'übriger Haushalt nicht bestimmbar (Hausverbrauch meldet sich gerade nicht)',
       'Kaco 1',
       'Kaco 2',
       'Kaco 3',

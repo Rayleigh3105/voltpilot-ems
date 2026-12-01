@@ -153,10 +153,11 @@ for (const breite of BREITEN) {
     );
     expect(reihe).toEqual(['gateway', 'geraet:2', 'einheit:3', 'einheit:3', 'einheit:3', 'geraet:2']);
     await expect(page.locator('.vp-auf-t-zeile.is-geraet:not(.is-einheit)').nth(1)).toContainText('Geräte-ID 2');
+    // S2-Rest (§6.2 Punkt 5): „Anschluss ohne Gerät" trägt dieselbe leise, gestrichelte Sprache wie ein
+    // fehlendes Gerät heute - „DQ-2 verbinden" statt eines auffälligen „Gerät hinzufügen"-Knopfs.
     const anschluss = page.locator('.vp-auf-t-zeile.is-anschluss');
-    await expect(anschluss).toContainText('Anschluss ohne Gerät');
     await expect(anschluss).toContainText('Kennung DQ-2');
-    await expect(anschluss.getByRole('button', { name: 'Gerät an Anschluss DQ-2 hinzufügen' })).toBeVisible();
+    await expect(anschluss.getByRole('button', { name: 'DQ-2 verbinden' })).toBeVisible();
     await expect(page.locator('.vp-auf-t-zeile.is-box')).toContainText('5 Geräte · 1 Gateway · 1 Anschluss offen');
     await ohneQuerlauf(page, breite);
     expect(fehler).toEqual([]);

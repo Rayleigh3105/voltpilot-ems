@@ -241,6 +241,9 @@ export function AufbauSection({
   const [sucheZuletzt, setSucheZuletzt] = useState<{ titel: string; n: number } | null>(null);
   // Heizstab V1: „Alle Ausgänge zusammen“ aus der Gerätesuche - die Heizstab-Einrichtung über der Suche.
   const [heizstabAus, setHeizstabAus] = useState<{ u: GeraetesucheUebernahme; boxId: string } | null>(null);
+  // S2-Rest (§6.2 Punkt 4): die Baum-Zeile trägt seit Review keinen „…"-Knopf mehr, der dies öffnete - ein
+  // Tipp auf die Box führt jetzt zur Box-Seite. Der Dialog selbst bleibt (`onBoxVerwalten` unten), bis die
+  // Box-Seite (S5) einen eigenen Einstieg dafür anbietet.
   const [boxVerwalten, setBoxVerwalten] = useState<string | null>(null);
   const [anlageAnlegen, setAnlageAnlegen] = useState(false);
   const [adresseNachtragen, setAdresseNachtragen] = useState(false);

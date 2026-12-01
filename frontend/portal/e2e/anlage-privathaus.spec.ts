@@ -48,4 +48,22 @@ for (const breite of BREITEN) {
     await expect(page.getByText('nicht geladen')).toHaveCount(0);
     await ablegen(page, `s3-einrichtung-${breite}`);
   });
+
+  // S2-Rest (§6.2 Punkt 5, Pflichtbild „Störung"): eine Wallbox, die sich nicht mehr meldet - eine
+  // ehrliche Zeile dafür statt eines Werts, der nichts mehr trägt; der Rest darüber (§6.2 Punkt 5,
+  // R2) nennt den Blocker, erfindet keine Zahl.
+  test(`Störung: eine Wallbox meldet sich nicht mehr - ${breite} px`, async ({ page }, info) => {
+    test.skip(info.project.name !== 'desktop-chromium', 'eine Bühne, zwei Breiten');
+    await page.setViewportSize({ width: breite, height: breite < 720 ? 1400 : 1300 });
+    await page.goto('/e2e/anlage-privathaus.html?fall=stoerung');
+    await expect(page.locator('#technik-anlage')).toBeVisible();
+    const wallbox = page.locator('[data-aufbau-geraet="src-wallbox"]');
+    await expect(wallbox).toContainText('Meldet sich gerade nicht');
+    await expect(wallbox.locator('.vp-auf-t-wert')).toContainText('–');
+    // S2-Rest (§6.2 Punkt 6): diese Bühne stellt die Übersicht absichtlich nicht (Review 2) - der Rest
+    // benennt ehrlich den Hausverbrauch als Blocker, nie den (gesunden) Netzanschluss selbst.
+    const rest = page.locator('[data-aufbau-rest]');
+    await expect(rest).toContainText('nicht bestimmbar (Hausverbrauch meldet sich gerade nicht)');
+    await ablegen(page, `s2b-stoerung-${breite}`);
+  });
 }

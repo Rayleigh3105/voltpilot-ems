@@ -201,7 +201,16 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
         <div className="crumbs">{site.name}</div>
       </header>
       <main className="vp-main">
-        <AufbauSection site={site} sites={[site]} devices={[box]} devicesFetchedAt={jetzt} />
+        {/* S2-Rest (§6.2 Punkt 8): mit `?seite=anlage` dieselbe neun-Geräte-Anlage auf der ECHTEN Anlage-Seite
+            (statt der Standardannahme Standort-Aufbau) - belegt den Suchfeld-Schwellenwert ab neun Geräten UND
+            dieselbe Zeilen-Sprache auf beiden Flächen. */}
+        <AufbauSection
+          site={site}
+          sites={[site]}
+          devices={[box]}
+          devicesFetchedAt={jetzt}
+          aufAnlageSeite={new URLSearchParams(window.location.search).get('seite') === 'anlage'}
+        />
       </main>
     </div>
   </React.StrictMode>,

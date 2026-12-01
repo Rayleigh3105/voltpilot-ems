@@ -157,7 +157,6 @@ test.describe('AP-13 IP-2 · Ebenen-Seiten am Standort', () => {
       await expect(flaeche).not.toContainText('Datenquelle');
       const anschluesse = flaeche.locator('.vp-auf-t-zeile.is-anschluss');
       await expect(anschluesse).toHaveCount(3);
-      await expect(anschluesse.first()).toContainText('Anschluss ohne Gerät');
       await expect(anschluesse.first()).toContainText('Modbus TCP · 192.168.10.21 · Geräte-ID 1 · Kennung DQ-1');
       await expect(anschluesse.first()).toContainText('Liefert Daten');
       // Zwei Boxen am Standort: jeder Weg steht bei der Box, die ihn liest — DQ-4 und DQ-5 bei Box Halle 2,

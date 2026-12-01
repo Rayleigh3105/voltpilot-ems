@@ -672,12 +672,9 @@
 }
 .vp-auf-t-zeile {
   display: grid;
-  /* B2 (UI/UX-Wartung u1): „Art" stand oft halb leer, während „Zustand" nebenan
-     abschnitt („Wartet auf die erste Verbi…", 207 von 234 px) - der Anteil
-     wandert von Art zu Zustand, die Summe bleibt 2,95fr. */
-  grid-template-columns:
-    minmax(0, 2.5fr) minmax(0, 1.2fr) minmax(0, 1.75fr) minmax(0, 1.05fr)
-    3.5rem;
+  /* S2-Rest (Bericht §6.2 Punkt 1, „keine Spalten"): Art und Zustand sind keine eigenen Spuren mehr - eine
+     Zeile besteht aus Name (Symbol, Name, eine kleine Zeile: Modell ODER Zustand), Wert und Pfeil. */
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr) 3.5rem;
   column-gap: var(--vp-space-3);
   align-items: center;
   padding: 0 var(--vp-space-2) 0 var(--vp-space-3);
@@ -699,6 +696,8 @@
 .vp-auf-t-zeile.is-box {
   min-height: 46px;
   background: var(--vp-bg-light);
+  /* S2-Rest (§6.2 Punkt 4): ein Tipp irgendwo in der ruhigen Box-Zeile führt zur Box-Seite. */
+  cursor: pointer;
 }
 .vp-auf-t-zeile.is-teil {
   min-height: 38px;
@@ -713,11 +712,11 @@
   cursor: pointer;
 }
 .vp-auf-t-zeile.is-gateway:hover,
-.vp-auf-t-zeile.is-geraet:not(.is-lesend):hover {
+.vp-auf-t-zeile.is-geraet:not(.is-lesend):hover,
+.vp-auf-t-zeile.is-box:hover {
   background: color-mix(in srgb, var(--vp-bg-light) 70%, var(--vp-surface));
 }
-.vp-auf-t-zeile.is-fund,
-.vp-auf-t-zeile.is-anschluss {
+.vp-auf-t-zeile.is-fund {
   background: repeating-linear-gradient(
     135deg,
     var(--vp-surface) 0 9px,
@@ -900,50 +899,30 @@ a.vp-auf-t-titel:hover .vp-auf-t-kuerze,
   font-weight: var(--vp-weight-semibold);
   white-space: nowrap;
 }
-.vp-auf-t-art {
-  min-width: 0;
-  color: var(--vp-text-gray);
-  /* Die Art bricht um statt „Hybrid-Wechselrichter · Ha…“ abzuschneiden; die Zeile wächst mit (der Tooltip trägt den vollen Text). */
-  line-height: 1.3;
-  overflow-wrap: anywhere;
-  text-wrap: pretty;
-  padding-block: 6px;
-}
+/* S2-Rest (§6.2 Punkt 1): „Zustand" ist keine eigene Spalte mehr - dieser Baustein lebt jetzt INNERHALB der
+   kleinen Zeile eines Namens (`.vp-auf-t-text small`), wo er das Modell/den Weg ERSETZT (nie daneben steht).
+   Health-Punkt, Wort und Zeit bleiben inline, da ihnen jetzt die volle Breite der kleinen Zeile zusteht -
+   kein enger zweizeiliger Clamp mehr nötig. */
 .vp-auf-t-zustand {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  column-gap: 7px;
-  align-items: center;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 7px;
   min-width: 0;
 }
-/* B2: zweizeilig statt einzeilig abzuschneiden - der Zustandssatz („Wartet
-   auf die erste Rückmeldung …") passte einzeilig oft nicht, auch nicht nach
-   der Spaltenkorrektur oben. Die Zeilenhöhe trägt das (gemessen an allen
-   `.vp-auf-t-zeile`-Varianten, deren `min-height` bereits zweizeilige `Art`
-   kennt). */
 .vp-auf-t-zustand .w {
   min-width: 0;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: normal;
   overflow-wrap: anywhere;
-  line-height: 1.3;
   color: var(--vp-text-dark);
   font-weight: var(--vp-weight-semibold);
 }
-/* Erstverbindung S2: „Holt neue Software“ - der pulsierende Punkt des Hauses an der Stelle des Zustandspunkts;
-   am Handy (ohne Zustandsspalte) der Punkt vor dem Namen in derselben Farbe. */
+/* Erstverbindung S2: „Holt neue Software“ - der pulsierende Punkt des Hauses an der Stelle des Zustandspunkts. */
 .vp-auf-t-zustand .vp-auf-t-software {
   padding: 3px 6px;
 }
 .vp-health-dot.is-software {
   background: var(--vp-action);
 }
-.vp-auf-t-zustand small {
-  grid-column: 2;
+.vp-auf-t-zeit {
   font-size: var(--vp-text-meta);
   color: var(--vp-text-gray);
   white-space: nowrap;
@@ -1022,7 +1001,7 @@ a.vp-auf-t-titel:hover .vp-auf-t-kuerze,
   gap: 4px;
 }
 .vp-auf-t-summe {
-  grid-column: 2 / 5;
+  grid-column: 2 / 4;
   display: flex;
   justify-content: flex-end;
   flex-wrap: wrap;
@@ -1043,14 +1022,14 @@ a.vp-auf-t-titel:hover .vp-auf-t-kuerze,
   gap: 6px;
 }
 .vp-auf-t-aktion.is-breit {
-  grid-column: 4 / 6;
-}
-/* Eine Nachbar-Anlage trägt „Wechseln": die Werte rücken eine Spalte ab. */
-.vp-auf-t-zeile.is-anlage.hat-wechsel > .vp-auf-t-summe {
   grid-column: 2 / 4;
 }
+/* Eine Nachbar-Anlage trägt „Wechseln": die Werte rücken eine Spur ab. */
+.vp-auf-t-zeile.is-anlage.hat-wechsel > .vp-auf-t-summe {
+  grid-column: 2 / 3;
+}
 .vp-auf-t-zeile.is-anlage.hat-wechsel > .vp-auf-t-aktion {
-  grid-column: 4 / 6;
+  grid-column: 3 / 4;
 }
 .vp-auf-t-plus,
 .vp-auf-t-mehr {
@@ -1215,16 +1194,13 @@ a.vp-auf-t-titel:hover .vp-auf-t-kuerze,
     background: repeating-linear-gradient(90deg, var(--vp-auf-schiene) 0 2px, transparent 2px 4px);
     pointer-events: none;
   }
-  /* Der Name behält am Telefon mindestens knapp die Hälfte der Zeile. Captain-Befund (vp-aufbau-geraete,
-     PR #2050): der Zustand stand neben dem Namen in einer schmalen `auto`-Spalte, die ihn bei einem
-     langen Zustandswort mitten im Wort brach („Verbu nden", „Liefert Daten" zerrissen) - ohne
-     Trennstelle, nur abgewürgt. Er bekommt deshalb eine EIGENE volle Zeile unter dem Namen (wie das
-     Modell/Weg darunter) statt einer gequetschten Spalte neben dem Wert. */
+  /* Der Name behält am Telefon mindestens knapp die Hälfte der Zeile. S2-Rest (§6.2 Punkt 1): „Zustand" ist
+     keine eigene Zeile/Spur mehr - er lebt (wie am breiten Fenster) INNERHALB der kleinen Zeile des Namens
+     und bricht dort wie jeder andere Text der kleinen Zeile um (`.vp-auf-t-zustand .w` oben,
+     `overflow-wrap: anywhere`). */
   .vp-auf-t-zeile {
     grid-template-columns: minmax(60%, 1fr) auto;
-    grid-template-areas:
-      'name wert'
-      'zustand zustand';
+    grid-template-areas: 'name wert';
     column-gap: var(--vp-space-2);
     padding: 0 10px 0 8px;
   }
@@ -1251,31 +1227,6 @@ a.vp-auf-t-titel:hover .vp-auf-t-kuerze,
     overflow-wrap: anywhere;
     hyphens: auto;
   }
-  .vp-auf-t-zeile > .vp-auf-t-zustand {
-    grid-area: zustand;
-    justify-self: start;
-    align-self: start;
-    display: flex;
-    gap: 6px;
-    padding-top: 2px;
-    padding-bottom: 8px;
-    /* Die eigene volle Zeile (siehe oben) beginnt sonst am linken Rand der ZEILE, vor dem Aufklappknopf/Symbol -
-       sie gehört optisch UNTER den Namen, dessen Text erst nach Aufklappknopf (22px) + Symbol (28px) + zwei
-       Lücken beginnt (Review PR #2064). */
-    padding-left: calc(22px + var(--vp-space-2) + 28px + var(--vp-space-2));
-  }
-  .vp-auf-t-zeile > .vp-auf-t-zustand .w {
-    /* Die volle Zeilenbreite reicht fast immer für ein Wort - bricht sie trotzdem um, an der
-       Silbenfuge statt irgendwo (wie der Titel oben, `hyphens: auto`). */
-    display: block;
-    -webkit-line-clamp: unset;
-    white-space: normal;
-    overflow-wrap: anywhere;
-    hyphens: auto;
-    text-align: left;
-  }
-  .vp-auf-t-zeile > .vp-auf-t-zustand small,
-  .vp-auf-t-zeile > .vp-auf-t-art,
   .vp-auf-t-zeile > .vp-auf-t-pfeil:not(:has(.vp-rowmenu, .vp-auf-t-mehr)),
   .vp-auf-t-zeile > [role='cell']:empty {
     display: none;
@@ -1285,18 +1236,12 @@ a.vp-auf-t-titel:hover .vp-auf-t-kuerze,
      sonst ausgeblendeten Pfeil zu verschwinden. Dieselbe 60 %-Mindestbreite wie oben (B2-Nachtrag). */
   .vp-auf-t-zeile:has(> .vp-auf-t-pfeil .vp-rowmenu, > .vp-auf-t-pfeil .vp-auf-t-mehr) {
     grid-template-columns: minmax(60%, 1fr) auto auto;
-    grid-template-areas:
-      'name wert mehr'
-      'zustand zustand mehr';
+    grid-template-areas: 'name wert mehr';
   }
   .vp-auf-t-zeile > .vp-auf-t-pfeil:has(.vp-rowmenu, .vp-auf-t-mehr) {
     grid-area: mehr;
     justify-self: end;
     align-self: center;
-  }
-  .vp-auf-t-zeile.is-ok > .vp-auf-t-zustand .w {
-    color: var(--vp-text-gray);
-    font-weight: var(--vp-weight-medium);
   }
   .vp-auf-t-zeile.is-teil,
   .vp-auf-t-zeile.is-rest {
@@ -1324,31 +1269,26 @@ a.vp-auf-t-titel:hover .vp-auf-t-kuerze,
     align-self: center;
     padding: 0;
   }
-  .vp-auf-t-zeile.is-anlage,
-  .vp-auf-t-zeile.is-box {
+  .vp-auf-t-zeile.is-anlage {
     grid-template-areas: 'name aktion';
   }
-  /* `is-fund`/`is-anschluss` tragen einen beschrifteten Knopf („Übernehmen“, „Gerät hinzufügen“)
-     statt der kompakten Icon-Knöpfe von `is-anlage`/`is-box` - neben dem 60-%-Mindestmaß des Namens
-     lief er über den Bildschirmrand hinaus, abgeschnitten statt nur verschoben (ein `overflow:hidden`
-     eines Vorfahren hielt dabei sogar `scrollWidth` unauffällig). Er bekommt stattdessen eine eigene
-     volle Zeile darunter. */
-  .vp-auf-t-zeile.is-fund,
-  .vp-auf-t-zeile.is-anschluss {
+  /* `is-fund` trägt einen beschrifteten Knopf („Übernehmen“) statt der kompakten Icon-Knöpfe von
+     `is-anlage` - neben dem 60-%-Mindestmaß des Namens lief er über den Bildschirmrand hinaus,
+     abgeschnitten statt nur verschoben (ein `overflow:hidden` eines Vorfahren hielt dabei sogar
+     `scrollWidth` unauffällig). Er bekommt stattdessen eine eigene volle Zeile darunter.
+     S2-Rest (§6.2 Punkt 5): `is-anschluss` trägt seit der gestrichelten „… verbinden"-Zeile keinen
+     Knopf mehr - sie braucht diese eigene Zeile nicht mehr, dieselbe `name wert`-Vorlage wie ein Gerät reicht. */
+  .vp-auf-t-zeile.is-fund {
     grid-template-columns: minmax(0, 1fr);
     grid-template-areas:
       'name'
       'aktion';
   }
-  .vp-auf-t-zeile.is-fund > .vp-auf-t-aktion,
-  .vp-auf-t-zeile.is-anschluss > .vp-auf-t-aktion {
+  .vp-auf-t-zeile.is-fund > .vp-auf-t-aktion {
     flex-wrap: wrap;
     padding-top: 6px;
   }
-  .vp-auf-t-zeile.is-anlage > .vp-auf-t-summe,
-  .vp-auf-t-zeile.is-box > .vp-auf-t-zustand,
-  .vp-auf-t-zeile.is-fund > .vp-auf-t-zustand,
-  .vp-auf-t-zeile.is-anschluss > .vp-auf-t-zustand {
+  .vp-auf-t-zeile.is-anlage > .vp-auf-t-summe {
     display: none;
   }
   .vp-auf-t-zeile > .vp-auf-t-aktion,
