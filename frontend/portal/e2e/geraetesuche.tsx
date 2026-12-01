@@ -55,7 +55,12 @@ const boxLage = frage.get('box');
 const jetzt = Date.now();
 const F = geraetesucheFaelle(jetzt);
 const site = gsAnlage;
-const box = gsBox(jetzt, boxLage === 'offline' ? { lastSeenAt: new Date(jetzt - 47 * 60_000).toISOString() } : {});
+// Review 2, dritte Runde auf PR #2069 (Punkt 2): verbunden zeigt echte Werte („WLAN · gutes
+// Signal") statt der ehrlichen, aber hier falschen Lücke „noch nicht gemeldet" - die Box dieser
+// Bühne IST per WLAN verbunden, offline meldet dagegen gar keinen Verbindungsweg mehr.
+const box = gsBox(jetzt, boxLage === 'offline'
+  ? { lastSeenAt: new Date(jetzt - 47 * 60_000).toISOString() }
+  : { linkKind: 'wlan' });
 
 const wechselrichter = {
   id: 'e-wr', entityType: 'battery-hybrid', typeLabel: 'Wechselrichter', role: 'inverter', label: 'Wechselrichter',
@@ -241,6 +246,9 @@ const belegt: Record<string, (...args: never[]) => Promise<unknown>> = {
     deviceId: GS_BOX_ID, siteId: site.id, coreVersion: 'edge-2026.11.0', paletteVersion: null,
     reportedAt: new Date(jetzt - 20_000).toISOString(),
     capabilities: boxLage === 'update' ? ['data_sources'] : ['data_sources', 'geraetesuche'],
+    // Review 2, dritte Runde auf PR #2069 (Punkt 2): „Software: aktuell" statt „nicht bewertbar" -
+    // „update" zeigt bewusst weiter „Update verfügbar" (upToDate: false bleibt unbelegt).
+    ...(boxLage === 'update' ? { upToDate: false } : { upToDate: true }),
   }])),
   siteChargers: ok({
     budget: null,

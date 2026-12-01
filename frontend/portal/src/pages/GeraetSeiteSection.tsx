@@ -128,7 +128,7 @@ import {
   type SofortAktion,
 } from '../consumers/fulfillment';
 import { consumerHasMeasurement, consumerNachweis } from '../consumers/questions';
-import { controlStrip } from '../control';
+import { controlStrip, steuerbarJetzt } from '../control';
 import { geraetZeile, speicherZeile } from '../steuerungJetzt';
 import {
   speicherSteuerung,
@@ -1515,38 +1515,63 @@ function GeraetSeiteKern({
             onGeaendert={() => setReloadKey((k) => k + 1)}
           />
         ) : null;
+        // vp-anlage-konzept-n1 §6.9 (Review 2, dritte Runde auf PR #2069, Scheibe fm/vp-anlage-s5b):
+        // steuert VoltPilot den Speicher noch NICHT (kein Segment lässt sich bedienen, nichts Eigenes
+        // darunter), ist „Steuerung" EINE Zeile, die zur Steuerung dieser Anlage führt - „VoltPilot
+        // steuert den Speicher noch nicht ›". Der fette Zustands-Absatz samt Nachsatz („Die Steuerung
+        // wird vorbereitet …") stand hier als Kopie derselben Auskunft, die die Steuerungs-Seite selbst
+        // gibt. Gibt es einen echten Schalter (Automatik · Laden · Halten) oder eine eigene Zeile
+        // (Netzregler, Heizstab, Not-Aus), bleibt die volle Karte - die ist keine Kopie, sondern die
+        // eine Handlung, die hier hingehört.
+        const steuerungHref = hashForRoute(anlageRoute(site.id, 'steuerung'));
+        const steuerungNurZeile = gesichtView.gattung === 'wechselrichter-speicher'
+          && steuerung?.segmente.length === 0 && !notAus && !netzRegelung && !heizstabKarte;
+        // Dieselbe Ableitung wie der Kopf-Chip „steuert"/„nur Messung" (`steuerbarJetzt`) - nicht ein
+        // zweites Urteil über denselben Augenblick.
+        const steuertSchon = steuerbarJetzt(eigenerBeleg, new Date(now), true);
         const steuerungBaustein: BausteinInhalt | null = steuerung
-          ? {
-            inhalt: (
-              <GeraetSteuerung
-                view={steuerung}
-                busy={aktionBusy}
-                onAktion={segmentAusloesen}
-                nurZusatz={heizstabKarte != null}
-                zusatz={notAus || netzRegelung || heizstabKarte ? (
-                  <>
-                    {heizstabKarte}
-                    {netzRegelung && (
-                      <ZeilenListe
-                        zeilen={[{
-                          label: 'Am Netzanschluss',
-                          wert: netzRegelung.satz,
-                          ton: netzRegelung.ton,
-                        }]}
-                      />
-                    )}
-                    {notAus && (
-                      <p className="vp-steuer-hinweis" role="status">
-                        <Icon name="alert-triangle" size={15} />
-                        <span>{`${notAus.label}: ${notAus.wert}`}</span>
-                      </p>
-                    )}
-                  </>
-                ) : null}
-              />
-            ),
-            kopfRechts: steuerung.zeile.quelle === 'handeingriff' ? 'Handeingriff' : null,
-          }
+          ? steuerungNurZeile
+            ? {
+              inhalt: (
+                <a className="vp-steuer-zeile" href={steuerungHref}>
+                  <span>
+                    {steuertSchon ? 'VoltPilot steuert den Speicher · Smart' : 'VoltPilot steuert den Speicher noch nicht'}
+                  </span>
+                  <Icon name="chevron-right" size={16} />
+                </a>
+              ),
+            }
+            : {
+              inhalt: (
+                <GeraetSteuerung
+                  view={steuerung}
+                  busy={aktionBusy}
+                  onAktion={segmentAusloesen}
+                  nurZusatz={heizstabKarte != null}
+                  zusatz={notAus || netzRegelung || heizstabKarte ? (
+                    <>
+                      {heizstabKarte}
+                      {netzRegelung && (
+                        <ZeilenListe
+                          zeilen={[{
+                            label: 'Am Netzanschluss',
+                            wert: netzRegelung.satz,
+                            ton: netzRegelung.ton,
+                          }]}
+                        />
+                      )}
+                      {notAus && (
+                        <p className="vp-steuer-hinweis" role="status">
+                          <Icon name="alert-triangle" size={15} />
+                          <span>{`${notAus.label}: ${notAus.wert}`}</span>
+                        </p>
+                      )}
+                    </>
+                  ) : null}
+                />
+              ),
+              kopfRechts: steuerung.zeile.quelle === 'handeingriff' ? 'Handeingriff' : null,
+            }
           : gesichtView.gattung === 'pv-melder' && eigenEinspeisung
             ? {
               titel: 'Einspeise-Begrenzung',

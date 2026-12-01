@@ -113,6 +113,13 @@ describe('der Satz - aus zwei belegten Extremen, nie eine Tagessumme', () => {
     expect(v.satz).toBe(`Zwischen 28${NBSP}% (${uhr(0)}) und 52${NBSP}% (${uhr(48)}).`);
   });
 
+  // Review 2, dritte Runde auf PR #2069: EIN Messpunkt hat keine Spanne - „Zwischen 71 % und 71 %"
+  // nennte denselben Wert zweimal, kein Zuwachs.
+  it('nennt an einem einzigen Messpunkt nur ihn, keine Spanne mit sich selbst', () => {
+    const v = heuteView(verlauf({ 4: 71 }, 'soc_pct'), SOC, MORGEN);
+    expect(v.satz).toBe(`71${NBSP}% um ${uhr(4)}.`);
+  });
+
   it('nennt an einer Reihe ohne Richtung den Höchstwert', () => {
     const v = heuteView(verlauf({ 10: 0.4, 11: 2.9 }), LAST, MORGEN);
     expect(v.satz).toBe(`Höchstwert 2,9${NBSP}kW um ${uhr(11)}.`);

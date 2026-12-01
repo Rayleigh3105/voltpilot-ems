@@ -115,3 +115,26 @@
   font-size: var(--vp-c-fs-14);
   line-height: var(--vp-c-lh-text);
 }
+
+/* Die EINE Zeile „Steuerung" am Speicher-Wechselrichter (§6.9): führt zur Steuerung dieser
+   Anlage, statt denselben Zustand ein zweites Mal zu formulieren. */
+.vp-steuer-zeile {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0;
+  color: var(--vp-c-fg);
+  font-size: var(--vp-c-fs-16);
+  font-weight: var(--vp-c-fw-700);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.vp-steuer-zeile:hover {
+  color: var(--vp-action);
+}
+.vp-steuer-zeile svg {
+  flex: none;
+  color: var(--vp-c-muted-fg);
+}

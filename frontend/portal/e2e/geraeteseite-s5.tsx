@@ -189,16 +189,29 @@ const belegt: Record<string, (...args: never[]) => Promise<unknown>> = {
   registerKnowledge: ok([]),
   datenquellen: ok({ datenquellen: [] }),
   uemsGeraete: ok({ geraete: [] }),
-  // Review 2 auf PR #2069 (Punkt 7): „Heute · Ladestand" liest DENSELBEN Kanal (`soc_pct` an
-  // „batt"), den die Bühne mit 76 % zeigt - sonst widerspricht „Heute noch keine Messwerte"
-  // der Zahl direkt darüber. Die letzte Stunde des Tages trägt den aktuellen Ladestand.
-  entityHistory: (async (_siteId: string, entityId: string) => ({
-    range: 'day', from: new Date(Date.now() - 86_400_000).toISOString(), to: JETZT,
-    bucketMinutes: 15,
-    channels: entityId === 'batt' && art === 'hybrid' ? {
-      soc_pct: [{ start: new Date(Date.now() - 3_600_000).toISOString(), avg: 71, min: 68, max: 76, last: 76, n: 4 }],
-    } : {},
-  })) as never,
+  // Review 2 auf PR #2069 (Punkt 7, dritte Runde auf fm/vp-anlage-s5b): „Heute · Ladestand" liest
+  // DENSELBEN Kanal (`soc_pct` an „batt"), den die Bühne mit 76 % zeigt - ein echter Tagesverlauf
+  // (Nacht entladen, ab dem Vormittag mit Solarstrom geladen), der genau beim aktuellen Wert endet,
+  // statt eines einzelnen, erfundenen Punkts.
+  entityHistory: (async (_siteId: string, entityId: string) => {
+    const von = Date.now() - 86_400_000;
+    const SCHRITT = 15 * 60_000;
+    const bucket = (stundenVorJetzt: number, wert: number) => ({
+      start: new Date(Math.round((Date.now() - stundenVorJetzt * 3_600_000 - von) / SCHRITT) * SCHRITT + von)
+        .toISOString(),
+      avg: wert, min: wert, max: wert, last: wert, n: 4,
+    });
+    return {
+      range: 'day', from: new Date(von).toISOString(), to: JETZT,
+      bucketMinutes: 15,
+      channels: entityId === 'batt' && art === 'hybrid' ? {
+        soc_pct: [
+          bucket(23, 42), bucket(20, 31), bucket(16, 28), bucket(12, 35),
+          bucket(8, 51), bucket(4, 64), bucket(1, 71), bucket(0.25, 76),
+        ],
+      } : {},
+    };
+  }) as never,
   geraetSummenwerte: ok([]),
   // Baustein „Aktivität" (BefehleVerlauf) - ohne Stub zeigt die Fläche „Verlauf nicht abrufbar.".
   commandHistory: ok({

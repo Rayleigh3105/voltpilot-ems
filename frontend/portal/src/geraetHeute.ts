@@ -270,8 +270,12 @@ function heuteSatz(kanal: HeuteKanal, hoch: HeuteMarke | null, tief: HeuteMarke 
     return teile.length > 0 ? `${teile.join(' · ')}.` : null;
   }
   if (kanal.einheit === '%') {
-    return `Zwischen ${heuteWert(tief.wert, kanal)} (${tief.uhr}) und ${heuteWert(hoch.wert, kanal)} `
-      + `(${hoch.uhr}).`;
+    // Review 2, dritte Runde auf PR #2069: EIN Messpunkt hat keine Spanne - „Zwischen X und X" wäre
+    // keine Auskunft, nur derselbe Wert zweimal genannt.
+    return hoch.key === tief.key
+      ? `${heuteWert(hoch.wert, kanal)} um ${hoch.uhr}.`
+      : `Zwischen ${heuteWert(tief.wert, kanal)} (${tief.uhr}) und ${heuteWert(hoch.wert, kanal)} `
+        + `(${hoch.uhr}).`;
   }
   return hoch.wert > 0.05 ? `Höchstwert ${heuteWert(hoch.wert, kanal)} um ${hoch.uhr}.` : null;
 }

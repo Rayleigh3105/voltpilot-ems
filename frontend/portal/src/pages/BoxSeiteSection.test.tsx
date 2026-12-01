@@ -650,6 +650,9 @@ describe('BoxSeiteSection · Gerätesuche (Bericht §4 „Einstiege“, m1/m8/d1
     expect(knopf).toHaveAttribute('aria-describedby', 'box-geraetesuche-grund');
   });
 
+  // Review 2, dritte Runde auf PR #2069 (Punkt 2): die Zeile „Geräte suchen" selbst zeigt nur den
+  // kurzen Zustand „läuft" - der lange Satz (seit wann, von wem) steht unter „Details", nicht mehr
+  // in der Karte „Box".
   it('eine laufende Suche lässt sich mitansehen - mit Person und Dauer', async () => {
     stub();
     const [, zweite] = verlauf();
@@ -657,9 +660,14 @@ describe('BoxSeiteSection · Gerätesuche (Bericht §4 „Einstiege“, m1/m8/d1
       suchen: [{ ...zweite, zustand: 'laeuft', gestartetAm: new Date(Date.now() - 12_000).toISOString(), dauerMs: null }],
     });
     render(<BoxSeiteSection site={site} boxRef="edge-45gz7da" devices={[box]} />);
-    expect(await screen.findByTestId('geraetesuche-grund')).toHaveTextContent(/Suche läuft · seit 1\d s · gestartet von Anna Weber \(VoltPilot-Service\)/);
+    const status = await screen.findByTestId('box-status');
+    expect(within(status).getByText(/läuft/)).toBeInTheDocument();
+    expect(screen.queryByTestId('geraetesuche-grund')).toBeNull();
     expect(screen.getByRole('link', { name: 'Mitansehen' }))
       .toHaveAttribute('href', aufbauHash(site.id, 'suche', { box: box.id, such: zweite.suchId }));
+    const details = screen.getByTestId('baustein-details');
+    expect(within(details).getByText(/Suche läuft · seit 1\d s · gestartet von Anna Weber \(VoltPilot-Service\)/))
+      .toBeInTheDocument();
   });
 
   it('die Aktivität (d1): die Suche mit Person, Dauer und „nur gelesen“, darüber die Übernahme aus ihr', async () => {
