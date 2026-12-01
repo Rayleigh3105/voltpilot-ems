@@ -40,7 +40,7 @@ async function technikOeffnen(page: Page) {
   await expect(page.getByTestId('geraet-technik')).toBeVisible();
 }
 
-async function mock(page: Page, options: { failFirstAction?: boolean; slowAction?: boolean; lateAfterPoll?: boolean; fourEyes?: boolean; edgeOnly?: boolean } = {}) {
+async function mock(page: Page, options: { failFirstAction?: boolean; slowAction?: boolean; lateAfterPoll?: boolean; fourEyes?: boolean; edgeOnly?: boolean; offline?: boolean } = {}) {
   let actions = [late];
   let actionPosts = 0;
   let actionGets = 0;
@@ -79,7 +79,16 @@ async function mock(page: Page, options: { failFirstAction?: boolean; slowAction
     }
     if (route.request().method() === 'DELETE' && /\/actions\/[^/]+$/.test(path)) return route.fulfill({ status: 204 });
     if (path.endsWith('/audit')) return route.fulfill({ json: [{ id: 1, actor: 'idTag=AUDIT-ACTOR', state: 'prepared', reason: 'endpoint=ssh://audit.internal/private', deviceId: 'device-1', chargePointId: 'CP-CARPORT', connectorId: 1, transactionId: 1842, occurredAt: now }] });
-    if (path.endsWith('/stations')) return route.fulfill({ json: options.edgeOnly ? [] : [station] });
+    // vp-anlage-konzept-n1 §6.4 (Scheibe S5, Review 1): `connected: false` ohne frische Evidenz treibt
+    // `wallboxState()` (ocppWallbox.ts) direkt auf `kind: 'offline'` - dieselbe Störfall-Fläche wie an
+    // jedem anderen Gerät (`GeraetVerbindungPruefen`).
+    if (path.endsWith('/stations')) {
+      return route.fulfill({
+        json: options.edgeOnly ? [] : [options.offline
+          ? { ...station, connected: false, connectedAt: null, disconnectedAt: ago(25 * 60_000), lastSeen: ago(25 * 60_000) }
+          : station],
+      });
+    }
     if (path.endsWith('/events')) return route.fulfill({ json: [{ eventId: 'event-1', occurredAt: now, deviceId: 'device-1', chargePointId: 'CP-CARPORT', direction: 'station_to_csms', messageType: 'CallError', correlationId: 'idTag=EVENT-CORRELATION', action: 'DataTransfer', errorCode: 'NotSupported', errorDescription: 'idTag=EVENT-LEAK callback=coap://event.internal/diag', errorDetails: { uploadUrl: 'ftp://event-pre.internal/diag' }, payload: { password: 'must-hide', neutral: 'uri=s3://pre.internal/token/abc', unknownVendorField: 7 } }] });
     if (path.endsWith('/gaps')) return route.fulfill({ json: [{ eventId: 'gap-1', reportedAt: now, deviceId: 'device-1', droppedCount: 2, totalDropped: 2, firstOccurredAt: ago(90_000), lastOccurredAt: ago(60_000), firstEventId: 'lost-a', lastEventId: 'lost-b', reasons: { buffer_full: 2 } }] });
     if (path.endsWith('/transactions')) return route.fulfill({ json: options.edgeOnly ? [] : [transaction] });
@@ -489,8 +498,9 @@ for (const breite of [390, 1440] as const) {
       await page.screenshot({ path: join(BILDER, `ladesaeulen-seite-vorher-${breite}.png`), fullPage: true });
     }
 
-    await page.getByRole('button', { name: 'Weitere Aktionen' }).click();
-    const eintrag = page.getByRole('menuitem', { name: /Ladesäule entfernen/ });
+    // vp-anlage-konzept-n1 E6 (Leitsatz 4): „Entfernen" ist ein leiser Text-Knopf ganz unten auf der
+    // Geräteseite, kein Menüeintrag im „⋯" mehr.
+    const eintrag = page.getByRole('button', { name: 'Ladesäule entfernen' });
     await expect(eintrag).toBeVisible();
     await eintrag.click();
 
@@ -516,6 +526,49 @@ for (const breite of [390, 1440] as const) {
 
     if (BILDER) {
       await page.screenshot({ path: join(BILDER, `ladesaeulen-seite-nachher-${breite}.png`), fullPage: true });
+    }
+  });
+}
+
+// vp-anlage-konzept-n1 §6.4 (Scheibe S5, Review 1 Punkt 1d): normal und offline, 390/1440 - die
+// Wallbox ist die einzige Gattung, deren Störfall NICHT über GeraetSeiteKern läuft (sie hat ihre
+// eigene Seite), darum hier und nicht in der gemeinsamen `geraeteseite-s5`-Bühne.
+const S5_BILDER = process.env.GERAETESEITE_S5_BILDER;
+for (const breite of [390, 1440] as const) {
+  test(`Wallbox-Seite normal zeigt kein „Was Sie prüfen können" (${breite})`, async ({ page }, info) => {
+    const passend = breite < 720 ? info.project.name === 'mobile-webkit' : info.project.name === 'desktop-chromium';
+    test.skip(!passend, 'je Breite nur die passende Maschine');
+    await page.setViewportSize({ width: breite, height: breite < 720 ? 844 : 900 });
+    await mock(page);
+    await page.goto('/e2e/ocpp-wallbox.html');
+    await expect(page.getByRole('heading', { name: 'Wallbox Carport', level: 1 })).toBeVisible();
+    await expect(page.getByTestId('geraet-held-stoerung')).toHaveCount(0);
+    await expect(page.getByTestId('ocpp-rahmen')).toBeVisible();
+    await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running' || a.effect?.getTiming().iterations === Infinity));
+    if (S5_BILDER) {
+      mkdirSync(S5_BILDER, { recursive: true });
+      await page.screenshot({ path: join(S5_BILDER, `wallbox-normal-${breite}.png`), fullPage: true });
+    }
+  });
+
+  test(`Wallbox-Seite offline zeigt „Was Sie prüfen können" mit den Wallbox-Handgriffen (${breite})`, async ({ page }, info) => {
+    const passend = breite < 720 ? info.project.name === 'mobile-webkit' : info.project.name === 'desktop-chromium';
+    test.skip(!passend, 'je Breite nur die passende Maschine');
+    await page.setViewportSize({ width: breite, height: breite < 720 ? 844 : 900 });
+    await mock(page, { offline: true });
+    await page.goto('/e2e/ocpp-wallbox.html');
+    await expect(page.getByRole('heading', { name: 'Wallbox Carport', level: 1 })).toBeVisible();
+    const stoerung = page.getByTestId('geraet-held-stoerung');
+    await expect(stoerung).toBeVisible();
+    await expect(stoerung.getByText('Was Sie prüfen können')).toBeVisible();
+    await expect(stoerung.getByText('Hat die Wallbox Strom?')).toBeVisible();
+    await expect(stoerung.getByText('Ist sie mit dem Netzwerk verbunden (Kabel oder WLAN)?')).toBeVisible();
+    await expect(stoerung.getByText('Stimmt die Adresse in der Wallbox?')).toBeVisible();
+    await expect(stoerung.getByRole('button', { name: 'Erneut prüfen' })).toBeVisible();
+    await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running' || a.effect?.getTiming().iterations === Infinity));
+    if (S5_BILDER) {
+      mkdirSync(S5_BILDER, { recursive: true });
+      await page.screenshot({ path: join(S5_BILDER, `wallbox-offline-${breite}.png`), fullPage: true });
     }
   });
 }

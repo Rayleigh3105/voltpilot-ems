@@ -191,6 +191,34 @@ dasselbe Abzeichen, das die Seite schon für jedes andere nur gelesene Gerät ze
 belegte Befunde des Berichts (`vp-anlage-konzept-n1`), keine gefundene Abweichung. Neu geschrieben mit
 `vitest -u` am Produktstand; `git diff --stat` zeigt unter den Aufnahmen nur diese eine Datei.
 
+**Baustein „Speicher", PR fm/vp-anlage-s5 (vp-anlage-konzept-n1 E3, Scheibe S5, 01.12.2026):**
+`geraeteseite.html` bekommt eine neue Karte `data-baustein="speicher"` zwischen „Heute" und „Steuerung":
+„Größe" (öffnet unverändert `BatteryControlSection`/`BatteryEditForm`, jetzt in `components/BatterieBearbeiten.tsx`)
+und „Aus dem Netz laden" (derselbe `netzladenErlaubt`-Schalter wie bisher in den Einstellungen). Die Fixture hat
+noch keinen Speicher-Datensatz (`SiteAsset`), darum fehlt die dritte Zeile „So nutzt VoltPilot ihn" (sie erscheint
+erst mit `battery != null`, siehe `GeraetSpeicherKarte.tsx`). Beide Zeilen und ihre Rechte ziehen unverändert von
+der Einstellungen-Seite hierher (`AnlageTechnik.tsx` verliert dieselben zwei Zeilen). Neu geschrieben mit
+`vitest -u` am Produktstand; der Zeichenvergleich zeigt genau den eingefügten Kartenblock, kein anderes Byte.
+Ein zweiter `vitest -u` auf derselben Datei (noch in derselben PR) holt eine a11y-Nachbesserung in
+`GeraetSpeicherKarte.tsx` nach: `aria-labelledby` der Umgang-Radiogroup zeigte auf eine `<span>`, die auch den
+Unterzeilen-Text trug, und ist jetzt auf das `<b>` allein verengt (dieselbe Regel wie `Zeile` in
+`AnlageTechnik.tsx`); dieselbe Entscheidung, derselbe Beleg: nur das eine Attribut ändert sich.
+Ein dritter `vitest -u` (Review 2 auf PR #2069, nach dem Mergen von Scheibe S3 am 01.12.2026) holt die Firstmate-
+Entscheidung aus Punkt 3 nach: die Fixture trägt `netzladenErlaubt: false`, also zeigt „Aus dem Netz laden" jetzt
+denselben Satz „EEG: nur Solarladen", der zuvor am gleichnamigen Schalter in den Einstellungen stand
+(`protectionItems`, Schlüssel `eeg`) - dort ohne Innenabstand am Kartenrand (ein Bug), hier mit demselben Abstand
+wie die „Folge"-Zeile. `AnlageTechnik.tsx` verliert dieselbe Zeile ersatzlos. Der Zeichenvergleich zeigt genau den
+eingefügten Satz (`<p class="vp-speicherkarte-note">…</p>`, 17 334 → 17 542 Bytes), kein anderes Byte.
+
+Ein vierter `vitest -u` (zweite Review-Runde auf PR #2069, 01.12.2026) holt fünf weitere Firstmate-Befunde nach:
+der Kopf trägt nur noch den EINEN Rückweg „‹ Anlage" (§6.4, kein „Anlage › Aufbau › …" mehr, seit Scheibe S3 ist
+„Aufbau" keine eigene Seite); die Bühne verliert ihren Satz „Die Steuerung wird vorbereitet …" (er steht weiter,
+EINMAL, in der Karte „Steuerung" darunter); der Baustein „Aktivität" ist kein eigener Kasten im ersten Blick mehr,
+sondern steht als `<Block>` am Ende von „Details" (dasselbe ⓘ, derselbe Verlauf, derselbe Link „Alle" - nur der
+Ort ist neu); „Regeln dieser Anlage" heißt jetzt „Regeln mit diesem Gerät" (§6.9, derselbe EINE Weg statt der vier
+entfallenen Menüeinträge „Regel mit dieser Komponente erstellen"). Der Zeichenvergleich zeigt genau diese fünf
+Stellen (17 542 → 17 185 Bytes), kein anderes Byte.
+
 Aus `frontend/portal` gezielt ausführen (auch nach einem Rebase):
 
 ```bash

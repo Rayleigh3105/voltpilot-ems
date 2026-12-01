@@ -315,21 +315,37 @@ describe('BoxSeiteSection', () => {
     const buehne = screen.getByTestId('geraet-held');
     expect(within(buehne).getByTestId('geraet-heldsatz')).toHaveTextContent(/Geräten liefern Daten/);
 
-    // Die drei Fragen von früher stehen als Zeilen in „Gerät & Verbindung".
+    // vp-anlage-konzept-n1 §6.5 (Scheibe S5): Internet · Software · Geräte suchen stehen sichtbar
+    // im Baustein „Box" - nicht mehr nur unter „Details".
+    const status = screen.getByTestId('box-status');
+    expect(within(status).getByText('Internet')).toBeInTheDocument();
+    expect(within(status).getByText('Software')).toBeInTheDocument();
+    // „Geräte suchen" steht zweimal (Zeilen-Beschriftung UND der Knopf selbst) - beide gewollt.
+    expect(within(status).getAllByText('Geräte suchen').length).toBeGreaterThanOrEqual(2);
+
+    // Nur die Adresse im Netzwerk bleibt unter „Details" (Technik für Neugierige).
     const details = screen.getByTestId('baustein-details');
-    expect(within(details).getByText('Verbindung')).toBeInTheDocument();
-    expect(within(details).getByText('Software')).toBeInTheDocument();
     expect(within(details).getByText('Im Netzwerk')).toBeInTheDocument();
+    expect(within(details).queryByText('Internet')).toBeNull();
 
     const geraete = screen.getByTestId('box-geraete');
     // Beide gemeldeten Geräte führen auf ihre EIGENE Seite.
     const links = within(geraete).getAllByRole('link').map((a) => a.getAttribute('href'));
     expect(links).toContain('#/anlage/s-1/geraet/edge-45gz7da/inverter');
     expect(links).toContain('#/anlage/s-1/geraet/edge-45gz7da/src-7c1e9a2b');
-    // V7: das Unumkehrbare wohnt im Menü „⋯" - kein roter Kasten mehr.
+    // vp-anlage-konzept-n1 §6.5 (Scheibe S5, Review 2): kein eigenes Box-Menü mehr (§6.2) - „Box
+    // tauschen"/„Box entfernen" stehen als leise Text-Knöpfe ganz unten, „Datenaufzeichnungen
+    // löschen" als eigener, bewusst abgesetzter Text-Knopf am Ende von „Details". „Weitere
+    // Aktionen" bleibt - er trägt nur noch „Technik-Ansicht" (derselbe geteilte Weg wie auf
+    // jeder Geräteseite, nichts Box-Eigenes mehr).
     fireEvent.click(screen.getByRole('button', { name: 'Weitere Aktionen' }));
-    expect(screen.getByRole('menuitem', { name: /Gerät entfernen/ })).toBeInTheDocument();
-    expect(screen.getByRole('menuitem', { name: /Datenaufzeichnungen löschen/ })).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: 'Technik & Diagnose' })).toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: /Gerät entfernen/ })).toBeNull();
+    expect(screen.queryByRole('menuitem', { name: /Box tauschen/ })).toBeNull();
+    expect(screen.queryByRole('menuitem', { name: /Datenaufzeichnungen löschen/ })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Box tauschen' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Box entfernen' })).toBeInTheDocument();
+    expect(within(details).getByRole('button', { name: /Datenaufzeichnungen löschen/ })).toBeInTheDocument();
   });
 
   /**
@@ -383,15 +399,14 @@ describe('BoxSeiteSection', () => {
   it('zeigt, was die Box überbringt, und führt auf die ganze Anlage', async () => {
     stub();
     render(<BoxSeiteSection site={site} boxRef="edge-45gz7da" devices={[box]} />);
-    const aktivitaet = await screen.findByTestId('baustein-aktivitaet');
+    // vp-anlage-konzept-n1 §6.5 (Scheibe S5): „Aktivität" zieht unter „Details" - kein
+    // eigener Baustein mehr, darum auch kein ⓘ-Umweg mehr, der Hinweis steht offen da.
+    const details = await screen.findByTestId('baustein-details');
     expect(api.commandHistory).toHaveBeenCalledWith('s-1', expect.objectContaining({
       device: 'edge-45gz7da',
     }));
-    // Der Hinweis „die Befehle eines Geräts stehen auf seiner Seite" steht
-    // hinter dem ⓘ der Karte - nicht als Dauertext.
-    fireEvent.click(within(aktivitaet).getByRole('button', { name: /Hinweise zu „Aktivität"/ }));
-    expect(screen.getByText(/stehen auf der\s+Seite dieses Geräts/)).toBeInTheDocument();
-    const alle = within(aktivitaet).getByRole('link', { name: /Alle/ });
+    expect(within(details).getByText(/stehen auf der\s+Seite dieses Geräts/)).toBeInTheDocument();
+    const alle = within(details).getByRole('link', { name: /Alle/ });
     expect(alle.getAttribute('href')).toBe('#/anlage/s-1/befehle');
   });
 
@@ -416,14 +431,15 @@ describe('BoxSeiteSection', () => {
     expect(screen.getByRole('button', { name: /Erneut/ })).toBeInTheDocument();
   });
 
-  it('traegt GENAU EINEN Rueckweg: die Brotkrume Anlage - Komponenten - Box', async () => {
+  // vp-anlage-konzept-n1 §6.4 (Review 2 auf PR #2069, Scheibe S5): „Aufbau" als eigene Seite ist
+  // seit Scheibe S3 entfallen - der EINE Rückweg ist jetzt „‹ Anlage".
+  it('traegt GENAU EINEN Rueckweg: „‹ Anlage"', async () => {
     stub();
     render(<BoxSeiteSection site={site} boxRef="edge-45gz7da" devices={[box]} />);
     const pfad = await screen.findByRole('navigation', { name: 'Pfad zur Geräteseite' });
     expect(within(pfad).getByRole('link', { name: 'Anlage' }).getAttribute('href'))
       .toBe('#/anlage/s-1');
-    expect(within(pfad).getByRole('link', { name: 'Aufbau' }).getAttribute('href'))
-      .toBe('#/anlage/s-1/modell');
+    expect(screen.queryByRole('link', { name: 'Aufbau' })).toBeNull();
     expect(screen.queryByRole('link', { name: /Zurück zu den Komponenten/ })).toBeNull();
   });
 });
@@ -478,9 +494,12 @@ describe('BoxSeiteSection · Kern', () => {
     stub();
     render(<BoxSeiteSection site={site} boxRef="edge-45gz7da" devices={[box]} />);
     const rahmen = await screen.findByTestId('box-rahmen');
+    // vp-anlage-konzept-n1 §6.5 (Scheibe S5): „status" (Internet · Software · Geräte suchen) ist wie
+    // „modul" ein Baustein OHNE eigene Adresse (kein Teil von `BAUSTEIN_ORDNUNG`) - beide fallen vor
+    // dem Ordnungs-Vergleich heraus. „aktivitaet" ist keine eigene Karte mehr; sie steht unter „details".
     const ids = Array.from(rahmen.querySelectorAll('[data-baustein]'))
       .map((el) => el.getAttribute('data-baustein')!)
-      .filter((id) => id !== 'modul');
+      .filter((id) => id !== 'modul' && id !== 'status');
 
     // Dieselbe Ordnung wie an jedem Gerät, auch wenn Bausteine fehlen.
     expect(ids).toEqual([...ids].sort(
@@ -489,11 +508,14 @@ describe('BoxSeiteSection · Kern', () => {
     // Eine Box hat keine Knöpfe und keine Hauptgröße über den Tag.
     expect(ids).not.toContain('steuerung');
     expect(ids).not.toContain('heute');
-    expect(ids).toEqual(['buehne', 'aktivitaet', 'details']);
-    // Die Geräte an der Box stehen als eigener Baustein direkt neben der Bühne (GE-4: „Geräte an dieser Box“ —
-    // vorher „Datenquellen und Geräte“, UEMS AP-06 IP-16).
-    expect(screen.getByTestId('baustein-modul')).toHaveTextContent('Geräte an dieser Box');
-    expect(screen.getByTestId('baustein-modul')).not.toHaveTextContent('Datenquellen und Geräte');
+    expect(ids).toEqual(['buehne', 'details']);
+    // vp-anlage-konzept-n1 §6.5 (Scheibe S5, Review 1 c): „Geräte an dieser Box“ ist kein eigener
+    // Baustein mehr - der Baum auf der Anlage-Seite zeigt die Geräte schon; hier steht nur noch die
+    // Überschrift und die Liste unter „Details“ (GE-4, vorher „Datenquellen und Geräte“, AP-06 IP-16).
+    const details = screen.getByTestId('baustein-details');
+    expect(details).toHaveTextContent('Geräte an dieser Box');
+    expect(details).not.toHaveTextContent('Datenquellen und Geräte');
+    expect(screen.queryByTestId('baustein-modul')).toBeNull();
     // Register hat ein Rechner nicht - Technik & Diagnose führt nur Rohdaten.
     expect(screen.getByTestId('geraet-technik-oeffnen')).toHaveTextContent('Rohdaten');
     expect(screen.getByTestId('geraet-technik-oeffnen')).not.toHaveTextContent('Register');
@@ -532,7 +554,7 @@ describe('BoxSeiteSection · Geräte an dieser Box (GE-4)', () => {
     expect(liste).toHaveTextContent('WAGO PFC200');
     expect(screen.getByTestId('box-last'))
       .toHaveTextContent('Zusammen 12 von 30 Anfragen/min · 305 von 600 Messwerten/min · Last 51 %');
-    const modul = screen.getByTestId('baustein-modul');
+    const modul = screen.getByTestId('baustein-details');
     expect(modul).not.toHaveTextContent('DQ-1');
     expect(modul).not.toHaveTextContent('Datenquellen und Geräte');
     // Bühne und Liste zählen dieselben Geräte.
@@ -586,7 +608,7 @@ describe('BoxSeiteSection · Geräte an dieser Box (GE-4)', () => {
       uemsGeraete: null,
     });
     render(<BoxSeiteSection site={amOrt('site-gore', 'Neue Halle')} boxRef="edge-5mz8bdd" devices={[...d.devices]} />);
-    const modul = await screen.findByTestId('baustein-modul');
+    const modul = await screen.findByTestId('baustein-details');
     await waitFor(() => expect(modul).toHaveTextContent('ist gerade nicht bekannt'));
     expect(modul).not.toHaveTextContent('Anschluss ohne Gerät');
     expect(modul).not.toHaveTextContent('192.168.4.165');
@@ -598,7 +620,7 @@ describe('BoxSeiteSection · Gerätesuche (Bericht §4 „Einstiege“, m1/m8/d1
   afterEach(() => vi.restoreAllMocks());
   const verlauf = () => gsVerlauf(Date.now()).map((e) => ({ ...e, deviceId: box.id }));
 
-  it('„Geräte suchen“ im Kopf der Karte führt mit der Box in den Aufbau; die letzte Suche steht darunter', async () => {
+  it('„Geräte suchen“ im Baustein „Box“ führt mit der Box in den Aufbau; die letzte Suche steht darunter', async () => {
     stub();
     vi.spyOn(api, 'geraetesucheVerlauf').mockResolvedValue({ suchen: verlauf() });
     render(<BoxSeiteSection site={site} boxRef="edge-45gz7da" devices={[box]} />);
@@ -646,7 +668,8 @@ describe('BoxSeiteSection · Gerätesuche (Bericht §4 „Einstiege“, m1/m8/d1
       to: new Date(jetzt).toISOString() }) });
     vi.spyOn(api, 'geraetesucheVerlauf').mockResolvedValue({ suchen: verlauf() });
     render(<BoxSeiteSection site={site} boxRef="edge-45gz7da" devices={[box]} />);
-    const aktivitaet = await screen.findByTestId('baustein-aktivitaet');
+    // vp-anlage-konzept-n1 §6.5 (Scheibe S5): „Aktivität" zieht unter „Details".
+    const aktivitaet = await screen.findByTestId('baustein-details');
     const zeilen = await within(aktivitaet).findAllByRole('listitem');
     const saetze = zeilen.map((z) => z.textContent ?? '').filter((t) => t.includes('Gerät'));
     expect(saetze).toHaveLength(2);

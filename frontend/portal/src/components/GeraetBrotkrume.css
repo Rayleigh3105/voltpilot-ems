@@ -23,6 +23,5 @@
   overflow-wrap: anywhere;
 }
 
-.vp-geraet-brotkrume a { color: var(--vp-link, #2c5282); text-decoration: none; }
+.vp-geraet-brotkrume a { color: var(--vp-link, #2c5282); text-decoration: none; gap: 4px; }
 .vp-geraet-brotkrume a:hover { text-decoration: underline; }
-.vp-geraet-brotkrume [aria-current="page"] { color: var(--vp-text, #1a202c); font-weight: 650; }

@@ -1,0 +1,78 @@
+/* ===========================================================================
+   Der Störfall einer Geräteseite (vp-anlage-konzept-n1 §6.4, Scheibe S5):
+   steht statt der Bühne (Zahl/Grafik) im Baustein „Bühne", wenn das Gerät sich
+   nicht meldet - drei Handgriffe statt einer Tabelle voller Fachwörter.
+   =========================================================================== */
+
+.vp-verbindung-pruefen {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vp-c-space-3);
+  min-width: 0;
+}
+
+.vp-verbindung-titel {
+  margin: 0;
+  font-size: var(--vp-c-fs-20);
+  font-weight: var(--vp-c-fw-700);
+  color: var(--vp-c-fg);
+}
+
+.vp-verbindung-tipps {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vp-c-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.vp-verbindung-tipps li {
+  display: flex;
+  align-items: baseline;
+  gap: var(--vp-c-space-2);
+  font-size: var(--vp-c-fs-16);
+  color: var(--vp-c-fg);
+}
+
+.vp-verbindung-tipps .n {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--vp-c-muted);
+  color: var(--vp-c-muted-fg);
+  font-size: var(--vp-c-fs-12);
+  font-weight: var(--vp-c-fw-700);
+}
+
+.vp-verbindung-satz {
+  margin: 0;
+  font-size: var(--vp-c-fs-16);
+  color: var(--vp-c-fg);
+}
+
+.vp-verbindung-ergebnis {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--vp-c-space-2);
+  margin: 0;
+  font-size: var(--vp-c-fs-14);
+  line-height: var(--vp-c-lh-text);
+}
+
+.vp-verbindung-ergebnis.is-ok {
+  color: var(--vp-c-chart-batt);
+}
+
+.vp-verbindung-ergebnis.is-warn {
+  color: var(--vp-c-warn-fg);
+}
+
+.vp-verbindung-ergebnis > svg {
+  flex: 0 0 auto;
+  margin-top: 2px;
+}

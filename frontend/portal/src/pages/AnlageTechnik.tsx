@@ -21,7 +21,7 @@ import {
   type UmzugMerkzettel,
 } from '../api';
 import { api } from '../apiVoll';
-import { BATTERY_NO_DEVICE_WARNING, parseFeedInCapInput, premiumInputText, tarifArtLabel } from '../fleet';
+import { parseFeedInCapInput, premiumInputText, tarifArtLabel } from '../fleet';
 import { buildSitePayload } from '../anlage';
 import { compassLabel, fmtCoords, fmtNum, fmtRelative, zoneLabel } from '../format';
 import { settingsPageSettings, type ModeSettingDef } from '../modeSettings';
@@ -36,13 +36,7 @@ import {
 import { VERAEUSSERUNGSFORM_FRAGE, VERAEUSSERUNGSFORM_LABEL, VERAEUSSERUNGSFORM_TIP } from '../glossar';
 import { protectionItems, type ProtectionItem } from '../steuerungArea';
 import { PROVENIENZ } from '../provenienz';
-import {
-  presetOf,
-  SPEICHERSCHONUNG_OPTIONS,
-  speicherschonungLabel,
-  type SpeicherschonungPreset,
-} from '../speicherschonung';
-import { anlageRoute, hashForRoute } from '../nav';
+import { anlageRoute, geraetSeiteHash, hashForRoute } from '../nav';
 import { LocationMap } from '../components/LocationMap';
 import { AnlageStandortZeile, useAnlageStandort } from '../components/AnlageStandortZeile';
 import { AnlageOrtZeile } from '../components/AnlageOrtZeile';
@@ -52,9 +46,8 @@ import { EinspeiseverguetungBlatt } from '../components/EinspeiseverguetungBlatt
 import { OHNE_ANGABE, ruhtErklaerung, verguetungFolge, verguetungZeile } from '../einspeiseverguetung';
 import { Aufklapper } from '../components/Aufklapper';
 import { DangerZone } from '../components/DangerZone';
-import { InfoTip } from '../components/InfoTip';
 import { MastrDrawer } from '../components/MastrDrawer';
-import { canEditSetting, SettingEditForm, settingReadValue } from '../components/SettingEditors';
+import { SettingEditForm, settingReadValue } from '../components/SettingEditors';
 import { ErrorState, TextSkeleton } from '../components/States';
 import { GemeinsameSteuerungKarte, useGemeinsameSteuerung, type GemeinsameSteuerungDaten } from '../components/GemeinsameSteuerungKarte';
 import type { VerlustVariante } from '../gemeinsameSteuerungFlaeche';
@@ -115,12 +108,6 @@ import './Einstellungen.css';
  * steuernden Anlage mit mehr als einer Box.
  */
 
-/** Die Folge nach dem Umlegen - sie steht, bis der nächste Schritt kommt. */
-const NETZLADEN_FOLGE = {
-  an: 'Ab dem nächsten Fahrplan darf der Speicher aus dem Netz laden.',
-  aus: 'Ab dem nächsten Fahrplan lädt der Speicher nur aus Sonnenstrom.',
-};
-
 /**
  * Review 1 zu PR #2067, Punkt 3 (Bericht §6.2): eine fehlende Angabe an "Strompreis" oder
  * "Einspeisung" heißt an DIESEN beiden Zeilen "Bitte angeben" (orange), nicht "Ohne Angabe" -
@@ -137,7 +124,6 @@ type BlattArt =
   | { art: 'voltpilot'; setting: ModeSettingDef }
   // Die Einspeisevergütung braucht den Stand vom Server (Herleitung, Herkunft).
   | { art: 'verguetung' }
-  | { art: 'speicher'; bearbeiten: boolean }
   | { art: 'registrierung' }
   | { art: 'loeschen' }
   // UEMS EZ-10: Stammdaten Netz und Vermarktung einer Anlage mit Anlagensteuerung.
@@ -291,11 +277,6 @@ export function TechnikSection({
   }, [site.id]);
   const merkzettel = umzugMerkzettel?.siteId === site.id ? umzugMerkzettel.wert : null;
 
-  // Ein Rückgängig baut auf dem NEUESTEN Stand auf, nie auf dem des Klicks -
-  // sonst setzte es eine inzwischen gespeicherte andere Änderung mit zurück.
-  const siteRef = useRef(site);
-  siteRef.current = site;
-
   const siteDevices = useMemo(() => devices.filter((d) => d.siteId === site.id), [devices, site.id]);
   const anchored = useSettingsAnchor();
   // UEMS AP-02 IP-8 (T6a, W4): das Objekt „Standort“ der Anlage. Ohne eines bleibt
@@ -375,8 +356,6 @@ export function TechnikSection({
   }, [site.id, site.plantKind, site.netzladenErlaubt, assetsReloadKey, verguetungKey]);
 
   const battery = (assets ?? []).find((a) => a.type === 'battery') ?? null;
-  const batteryRef = useRef(battery);
-  batteryRef.current = battery;
   const linkedAssets = (assets ?? []).filter((a) => a.registry != null);
   const lastFetched = linkedAssets
     .map((a) => a.registryFetchedAt)
@@ -424,13 +403,21 @@ export function TechnikSection({
       oeffne({ art: 'stammdaten', nur: 'netzanschluss' });
       return;
     }
+    // „Größe"/„So nutzt VoltPilot ihn"/„Aus dem Netz laden" wohnen seit vp-anlage-konzept-n1 E3
+    // (Scheibe S5) auf der Gerätezeite des Wechselrichters - alte `?abschnitt=speicher`-Links
+    // springen dorthin statt auf eine leere Stelle.
+    if (anchored === 'speicher') {
+      const boxRef = siteDevices[0]?.externalRef ?? null;
+      window.location.replace(
+        boxRef ? geraetSeiteHash(site.id, boxRef, 'inverter') : hashForRoute(anlageRoute(site.id, 'modell')),
+      );
+      return;
+    }
     document.getElementById(`technik-${anchored}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `oeffne`/`tarif`/`verguetungSetting` sind abgeleitet, nicht Teil des Adress-Zustands.
-  }, [anchored, site.id, tarif, verguetungSetting]);
+  }, [anchored, site.id, tarif, verguetungSetting, siteDevices]);
 
   const anzulegend = geld.find((s) => s.id === 'anzulegender-wert') ?? null;
-  const netzladen = geld.find((s) => s.id === 'netzladen') ?? null;
-  const schonung = pageSettings.find((s) => s.id === 'speicherschonung') ?? null;
 
   function oeffne(b: BlattArt) {
     // Ein offenes „Rückgängig" gilt nur, solange nichts anderes geändert wurde.
@@ -443,54 +430,6 @@ export function TechnikSection({
   const letztesBlatt = useRef<BlattArt | null>(null);
   if (blatt) letztesBlatt.current = blatt;
   const blattInhalt = blatt ?? letztesBlatt.current;
-
-  async function netzladenSetzen(erlaubt: boolean, mitRueckweg: boolean) {
-    setSchaltBusy('netzladen');
-    setSchaltFehler(null);
-    try {
-      const updated = await api.updateSite(site.id, buildSitePayload(siteRef.current, { netzladenErlaubt: erlaubt }));
-      onSiteSaved(updated);
-      setFolge({
-        key: 'netzladen',
-        text: erlaubt ? NETZLADEN_FOLGE.an : NETZLADEN_FOLGE.aus,
-        zurueck: mitRueckweg ? () => void netzladenSetzen(!erlaubt, false) : null,
-      });
-    } catch {
-      setSchaltFehler({ key: 'netzladen', text: SCHALT_FEHLER });
-    } finally {
-      setSchaltBusy(null);
-    }
-  }
-
-  async function schonungSetzen(wahl: SpeicherschonungPreset, mitRueckweg: boolean) {
-    const b = batteryRef.current;
-    if (!b || b.capacityKwh == null || b.maxChargeKw == null || b.maxDischargeKw == null) return;
-    const vorher = presetOf(b.speicherschonung);
-    setSchaltBusy('speicherschonung');
-    setSchaltFehler(null);
-    try {
-      // Dieselbe Voll-Repräsentation wie der Umgang-Editor: alle Parameter
-      // reisen unverändert mit, nur die Wahl ist neu.
-      const neu = await api.saveBattery(site.id, {
-        capacityKwh: b.capacityKwh,
-        maxChargeKw: b.maxChargeKw,
-        maxDischargeKw: b.maxDischargeKw,
-        roundtripEfficiencyPct: b.roundtripEfficiencyPct,
-        deviceId: b.deviceId,
-        speicherschonung: wahl,
-      });
-      setAssets(neu);
-      setFolge({
-        key: 'speicherschonung',
-        text: SPEICHERSCHONUNG_OPTIONS.find((o) => o.value === wahl)?.sentence ?? '',
-        zurueck: mitRueckweg && vorher ? () => void schonungSetzen(vorher, false) : null,
-      });
-    } catch {
-      setSchaltFehler({ key: 'speicherschonung', text: SCHALT_FEHLER });
-    } finally {
-      setSchaltBusy(null);
-    }
-  }
 
   /** Setzt die Angabe zurück auf den vorigen Stand - das „Rückgängig" der Folge. */
   async function verguetungZurueck(vorher: Einspeiseverguetung, gueltigAb: string) {
@@ -575,17 +514,16 @@ export function TechnikSection({
       </div>
     ) : null;
 
-  const batteryNeedsDevice = battery != null && battery.deviceId == null;
   const coords = fmtCoords(site.latitude, site.longitude);
   const vpGeld = voltpilotRows('geld', site);
   const vpSpeicher = voltpilotRows('speicher', site);
 
   // vp-anlage-konzept-n1 Scheibe S3 (Review 1, Punkte 6 + 7d): dieselbe Ableitung wie auf der
-  // Steuerung (`protectionItems`) - „EEG: nur Solarladen" wirkt am Netzladen-Schalter, der Rest
-  // (§14a-Schutz, ggf. Negativpreis-Abregelung) im Netzanschluss-Blatt unter „Details". Keine
-  // eigene Fußzeile der ganzen Seite mehr dafür.
+  // Steuerung (`protectionItems`) - §14a-Schutz und ggf. Negativpreis-Abregelung im
+  // Netzanschluss-Blatt unter „Details". „EEG: nur Solarladen" wirkt seit Scheibe S5 am
+  // Netzladen-Schalter auf der Gerätezeite des Speichers (`GeraetSpeicherKarte`, eigene Ableitung
+  // dort) - keine eigene Fußzeile der ganzen Seite mehr dafür.
   const schutzAlle = protectionItems(site);
-  const eegSchutz = schutzAlle.find((p) => p.key === 'eeg') ?? null;
   const netzanschlussSchutz = schutzAlle.filter((p) => p.key !== 'eeg');
 
   // B14: fehlen derselben Person mehrere der Rechte dieser Seite (ein Installateur ohne
@@ -775,45 +713,10 @@ export function TechnikSection({
               onClick={() => oeffne({ art: 'einstellung', setting: anzulegend })}
             />
           )}
-          {netzladen && (
-            <li id="technik-netzladen">
-              <div className="vp-einst-zeile is-statisch">
-                <Kachel icon="battery-charging" kat="battery" />
-                <span className="vp-einst-lab">
-                  <b id="einst-netzladen-l">Netzladen</b>
-                  <small>Speicher darf aus dem Netz laden – nur ohne EEG-Vergütung</small>
-                </span>
-                <span className="vp-einst-ende">
-                  {canEditSetting(netzladen, battery) ? (
-                    mehrfachGesperrt && !rollen.darf('anlage.verwalten') ? (
-                      <small>{TEXTE.recht_fehlt}</small>
-                    ) : (
-                      <Recht aktion="anlage.verwalten"><button
-                        type="button"
-                        role="switch"
-                        aria-checked={site.netzladenErlaubt}
-                        aria-labelledby="einst-netzladen-l"
-                        className={`vp-switch${site.netzladenErlaubt ? ' on' : ''}`}
-                        disabled={schaltBusy != null}
-                        onClick={() => void netzladenSetzen(!site.netzladenErlaubt, true)}
-                      >
-                        <span className="vp-switch-knob" aria-hidden="true" />
-                      </button></Recht>
-                    )
-                  ) : (
-                    <span className="vp-einst-wert">{site.netzladenErlaubt ? 'erlaubt' : 'nur Solarladen'}</span>
-                  )}
-                </span>
-              </div>
-              {folgeZeile('netzladen')}
-              {/* vp-anlage-konzept-n1 Scheibe S3 (Review 1, Punkt 6): „EEG: nur Solarladen" wirkt
-                  HIER, nicht in einer Schutz-Fußzeile der ganzen Seite - derselbe Satz wie auf der
-                  Steuerung (`protectionItems`), nur dort angezeigt, wo er auch gilt. */}
-              {eegSchutz && (
-                <p className="vp-note vp-einst-netzladen-schutz">{eegSchutz.tip}</p>
-              )}
-            </li>
-          )}
+          {/* „Netzladen" (vp-anlage-konzept-n1 E3, Scheibe S5) ist auf die Gerätezeite des Speichers
+              umgezogen: „Aus dem Netz laden" im Baustein „Speicher" (`GeraetSpeicherKarte`), dasselbe
+              Recht `anlage.verwalten`. „EEG: nur Solarladen" (Review 2, S3 gemergt) zieht mit - derselbe
+              Satz, jetzt dort mit Innenabstand statt ohne am Kartenrand (`GeraetSpeicherKarte.tsx`). */}
           {nv && (
             <>
               <Zeile
@@ -877,78 +780,40 @@ export function TechnikSection({
           ))}
         </Gruppe>
 
-        {/* ---------- Speicher ---------- */}
-        <Gruppe
-          id="speicher"
-          titel="Speicher"
-          vorne={
-            batteryNeedsDevice ? (
-              <div className="vp-alert vp-alert-warn vp-einst-warnung">
-                <span>{BATTERY_NO_DEVICE_WARNING}</span>
-                <Recht aktion="geraet.einrichten"><button type="button" className="vp-linklike" onClick={() => oeffne({ art: 'speicher', bearbeiten: true })}>
-                  Gerät zuordnen
-                </button></Recht>
-              </div>
-            ) : null
-          }
-        >
-          {assetsError ? (
-            <li className="vp-einst-platz">
-              <ErrorState
-                message="Die Speicherdaten konnten nicht geladen werden."
-                onRetry={() => setAssetsReloadKey((k) => k + 1)}
-              />
-            </li>
-          ) : assets === null ? (
-            <li className="vp-einst-platz">
-              <TextSkeleton lines={2} />
-            </li>
-          ) : battery == null ? (
-            <Zeile
-              icon="battery"
-              kat="battery"
-              label="Speicher hinzufügen"
-              sub="Damit der Fahrplan ihn optimal lädt und entlädt."
-              recht="geraet.einrichten"
-              kurzGrund={mehrfachGesperrt}
-              onClick={() => oeffne({ art: 'speicher', bearbeiten: true })}
-            />
-          ) : (
-            <>
-              <Zeile
-                icon="battery"
-                kat="battery"
-                label="Kapazität"
-                wert={battery.capacityKwh != null ? fmtNum(battery.capacityKwh, 'kWh', 1) : 'nicht hinterlegt'}
-                sub="Leistung, Wirkungsgrad, steuerndes Gerät"
-                // Wer bearbeiten darf, landet direkt im Formular - kein Lese-Blatt mit „Speicher bearbeiten“ davor.
-                onClick={() => oeffne({ art: 'speicher', bearbeiten: rollen.darf('geraet.einrichten') })}
-              />
-              {schonung && (
-                <UmgangZeile
-                  setting={schonung}
-                  battery={battery}
-                  busy={schaltBusy != null}
-                  onWahl={(w) => void schonungSetzen(w, true)}
-                  onBlatt={() => oeffne({ art: 'einstellung', setting: schonung })}
-                  folge={folgeZeile('speicherschonung')}
-                  kurzGrund={mehrfachGesperrt}
+        {/* ---------- Speicher ----------
+            vp-anlage-konzept-n1 E3 (Scheibe S5): „Größe", „So nutzt VoltPilot ihn" (bisher „Umgang
+            mit dem Speicher", samt der Warnung ohne steuerndes Gerät) und „Aus dem Netz laden" (siehe
+            Gruppe „Strom & Geld") ziehen auf die Gerätezeite des Speichers um (`GeraetSpeicherKarte`,
+            Baustein „Speicher"). Nur die von VoltPilot eingerichteten Zeilen (`vpSpeicher`, Schloss)
+            bleiben hier - eine leere Gruppe wird gar nicht erst gezeigt. */}
+        {vpSpeicher.length > 0 && (
+          <Gruppe id="speicher" titel="Speicher">
+            {assetsError ? (
+              <li className="vp-einst-platz">
+                <ErrorState
+                  message="Die Speicherdaten konnten nicht geladen werden."
+                  onRetry={() => setAssetsReloadKey((k) => k + 1)}
                 />
-              )}
-            </>
-          )}
-          {vpSpeicher.map((s) => (
-            <Zeile
-              key={s.id}
-              icon="shield"
-              kat="battery"
-              label={s.label}
-              wert={settingReadValue(s.id, site, battery)}
-              schloss
-              onClick={() => oeffne({ art: 'voltpilot', setting: s })}
-            />
-          ))}
-        </Gruppe>
+              </li>
+            ) : assets === null ? (
+              <li className="vp-einst-platz">
+                <TextSkeleton lines={2} />
+              </li>
+            ) : (
+              vpSpeicher.map((s) => (
+                <Zeile
+                  key={s.id}
+                  icon="shield"
+                  kat="battery"
+                  label={s.label}
+                  wert={settingReadValue(s.id, site, battery)}
+                  schloss
+                  onClick={() => oeffne({ art: 'voltpilot', setting: s })}
+                />
+              ))
+            )}
+          </Gruppe>
+        )}
 
       </div>
 
@@ -971,7 +836,7 @@ export function TechnikSection({
           (`netzanschlussSchutz`, siehe die Zeile „Netzanschluss"). */}
 
       {/* ---------- das eine Blatt ---------- */}
-      <Modal open={blatt != null} onClose={schliesse} title={blattTitel(blattInhalt, battery, koordinatenLabel(anlageStandort))}>
+      <Modal open={blatt != null} onClose={schliesse} title={blattTitel(blattInhalt, koordinatenLabel(anlageStandort))}>
         {blattInhalt?.art === 'stammdaten' && (
           <StammdatenEditForm
             site={site}
@@ -1072,22 +937,6 @@ export function TechnikSection({
             <Wirkung id={blattInhalt.setting.id} />
           </div>
         )}
-        {blattInhalt?.art === 'speicher' && (
-          <div className="vp-einst-blatt">
-            <BatteryControlSection
-              key={blattInhalt.bearbeiten ? 'bearbeiten' : 'lesen'}
-              siteId={site.id}
-              battery={battery}
-              devices={siteDevices}
-              startEditing={blattInhalt.bearbeiten}
-              onSaved={(a) => {
-                setAssets(a);
-                if (blattInhalt.bearbeiten) schliesse();
-              }}
-              onEditCancel={blattInhalt.bearbeiten ? schliesse : undefined}
-            />
-          </div>
-        )}
         {blattInhalt?.art === 'registrierung' &&
           (assetsError ? (
             <ErrorState
@@ -1183,7 +1032,7 @@ export function TechnikSection({
   );
 }
 
-function blattTitel(b: BlattArt | null, battery: SiteAsset | null, standortZeile: string): string {
+function blattTitel(b: BlattArt | null, standortZeile: string): string {
   switch (b?.art) {
     case 'stammdaten':
       // Die Standort-Zeile heißt je nach Standort-Objekt „Standort" oder „Standort auf der Karte".
@@ -1193,8 +1042,6 @@ function blattTitel(b: BlattArt | null, battery: SiteAsset | null, standortZeile
       return b.setting.label;
     case 'verguetung':
       return 'Einspeisung';
-    case 'speicher':
-      return battery ? 'Speicher' : 'Speicher hinzufügen';
     case 'registrierung':
       return 'Registrierung (MaStR)';
     case 'loeschen':
@@ -1437,88 +1284,6 @@ function VerguetungZeile({
       onClick={onBlatt}
       nach={folge}
     />
-  );
-}
-
-/**
- * „Umgang mit dem Speicher": drei Stufen als Umschalter, die direkt wirken.
- * Eine von VoltPilot eingerichtete „individuelle" Einstellung öffnet
- * stattdessen das Blatt - dort steht, dass eine Wahl sie ersetzt (ein
- * Rückgängig könnte sie nicht wiederherstellen).
- */
-function UmgangZeile({
-  setting,
-  battery,
-  busy,
-  onWahl,
-  onBlatt,
-  folge,
-  kurzGrund = false,
-}: {
-  setting: ModeSettingDef;
-  battery: SiteAsset;
-  busy: boolean;
-  onWahl: (w: SpeicherschonungPreset) => void;
-  onBlatt: () => void;
-  folge: ReactNode;
-  /** B14: siehe `Zeile`. */
-  kurzGrund?: boolean;
-}) {
-  const editierbar = canEditSetting(setting, battery);
-  const wahl = presetOf(battery.speicherschonung);
-  if (editierbar && wahl == null) {
-    return (
-      <Zeile
-        icon="shield"
-        kat="battery"
-        label={setting.label}
-        wert={speicherschonungLabel(battery.speicherschonung)}
-        recht="geraet.einrichten"
-        kurzGrund={kurzGrund}
-        onClick={onBlatt}
-      />
-    );
-  }
-  const aktuell = SPEICHERSCHONUNG_OPTIONS.find((o) => o.value === wahl);
-  return (
-    <li id="technik-umgang">
-      <div className="vp-einst-zeile is-statisch">
-        <Kachel icon="shield" kat="battery" />
-        <span className="vp-einst-lab">
-          <b id="einst-umgang-l">{setting.label}</b>
-          <small>
-            {editierbar
-              ? aktuell?.recommended
-                ? 'Empfohlen'
-                : 'Wirkt ab dem nächsten Fahrplan'
-              : 'Erst Kapazität und Leistungen eintragen'}
-          </small>
-        </span>
-        <span />
-      </div>
-      {/* B14: dieselbe Rechte-Zeile wie oben am früh zurückkehrenden Zweig - ohne `kurzGrund` wiederholte
-          auch dieser Baustein den Kundenadministrator-Satz. */}
-      {kurzGrund ? (
-        <p className="vp-note">{TEXTE.recht_fehlt}</p>
-      ) : (
-        <Recht aktion="geraet.einrichten"><div className="vp-einst-seg" role="radiogroup" aria-labelledby="einst-umgang-l">
-          {SPEICHERSCHONUNG_OPTIONS.map((o) => (
-            <button
-              key={o.value}
-              type="button"
-              role="radio"
-              aria-checked={wahl === o.value}
-              title={o.sentence}
-              disabled={!editierbar || busy}
-              onClick={() => wahl !== o.value && onWahl(o.value)}
-            >
-              {o.label}
-            </button>
-          ))}
-        </div></Recht>
-      )}
-      {folge}
-    </li>
   );
 }
 
@@ -2066,284 +1831,4 @@ export function StammdatenEditForm({
       </div>
     </div>
   );
-}
-
-/**
- * Der Speicher im Blatt „Speicher": alle Werte auf einen Blick - Kapazität,
- * Leistungen, Wirkungsgrad, steuerndes Gerät - und „Speicher bearbeiten". Er ist
- * auch der einzige Ort, an dem eine Anlage OHNE Marktstammdaten ihren Speicher
- * pflegt. Ohne steuerndes Gerät steht die Warnung immer oben: der Fahrplan kann
- * dann nicht wirken.
- */
-export function BatteryControlSection({
-  siteId,
-  battery,
-  devices,
-  onSaved,
-  hideWarning = false,
-  startEditing = false,
-  onEditCancel,
-}: {
-  siteId: string;
-  battery: SiteAsset | null;
-  devices: Device[];
-  onSaved: (assets: SiteAsset[]) => void;
-  /** Die Seite zeigt die Warnung selbst schon an der Gruppe. */
-  hideWarning?: boolean;
-  /** Direkt im Formular beginnen („Speicher hinzufügen", „Gerät zuordnen"). */
-  startEditing?: boolean;
-  /** „Abbrechen" im Formular schließt die umgebende Fläche statt zur Lese-Ansicht zu wechseln. */
-  onEditCancel?: () => void;
-}) {
-  const [editing, setEditing] = useState(startEditing);
-  // Nur ein WECHSEL der Anlage beendet das Bearbeiten - nicht das erste Rendern.
-  const ersteAnlage = useRef(siteId);
-  useEffect(() => {
-    if (ersteAnlage.current === siteId) return;
-    ersteAnlage.current = siteId;
-    setEditing(false);
-  }, [siteId]);
-
-  const controllingDevice = battery?.deviceId
-    ? devices.find((d) => d.id === battery.deviceId)
-    : null;
-  const needsDevice = battery != null && battery.deviceId == null;
-
-  if (editing) {
-    return (
-      <BatteryEditForm
-        siteId={siteId}
-        battery={battery}
-        devices={devices}
-        onCancel={onEditCancel ?? (() => setEditing(false))}
-        onSaved={(a) => {
-          setEditing(false);
-          onSaved(a);
-        }}
-      />
-    );
-  }
-
-  if (battery == null) {
-    return (
-      <>
-        <p className="vp-muted" style={{ marginTop: 0 }}>
-          Kein Speicher hinterlegt. Tragen Sie die Speicherdaten ein, damit der
-          Fahrplan Ihren Speicher optimal lädt und entlädt.
-        </p>
-        <Recht aktion="geraet.einrichten"><Button
-          variant="outline"
-          iconLeft={<Icon name="battery" size={16} />}
-          onClick={() => setEditing(true)}
-        >
-          Speicher hinzufügen
-        </Button></Recht>
-      </>
-    );
-  }
-
-  return (
-    <>
-      {needsDevice && !hideWarning && (
-        <div className="vp-alert vp-alert-warn" style={{ marginTop: 0 }}>
-          {BATTERY_NO_DEVICE_WARNING}
-        </div>
-      )}
-      <dl className="vp-kv">
-        <div className="vp-kv-row">
-          <dt className="vp-kv-k">Kapazität</dt>
-          <dd className="vp-kv-v">
-            {battery.capacityKwh != null ? fmtNum(battery.capacityKwh, 'kWh', 1) : '-'}
-          </dd>
-        </div>
-        <div className="vp-kv-row">
-          <dt className="vp-kv-k">Lade-/Entladeleistung</dt>
-          <dd className="vp-kv-v">
-            {battery.maxChargeKw != null ? fmtNum(battery.maxChargeKw, 'kW', 2) : '-'}
-            {' / '}
-            {battery.maxDischargeKw != null ? fmtNum(battery.maxDischargeKw, 'kW', 2) : '-'}
-          </dd>
-        </div>
-        <div className="vp-kv-row">
-          <dt className="vp-kv-k">
-            Wirkungsgrad
-            <InfoTip title="Wirkungsgrad">
-              Round-Trip-Wirkungsgrad: der Anteil der eingespeicherten Energie, der beim Laden und
-              Entladen erhalten bleibt. Der Rest geht als Verlust verloren. Standard 92 %.
-            </InfoTip>
-          </dt>
-          <dd className="vp-kv-v">
-            {battery.roundtripEfficiencyPct != null
-              ? fmtNum(battery.roundtripEfficiencyPct, '%', 0)
-              : 'Standard (92 %)'}
-          </dd>
-        </div>
-        <div className="vp-kv-row">
-          <dt className="vp-kv-k">Steuerndes Gerät</dt>
-          <dd className="vp-kv-v">
-            {controllingDevice ? (
-              controllingDevice.name || controllingDevice.externalRef
-            ) : (
-              <span className="vp-muted">nicht zugeordnet</span>
-            )}
-          </dd>
-        </div>
-        {battery.registryUnitId && (
-          <div className="vp-kv-row">
-            <dt className="vp-kv-k">MaStR-Nummer Speicher</dt>
-            <dd className="vp-kv-v vp-mono">{battery.registryUnitId}</dd>
-          </div>
-        )}
-      </dl>
-      <p className="vp-note">Ihr Wechselrichter steuert diesen Speicher - er führt den Fahrplan aus.</p>
-      <Recht aktion="geraet.einrichten"><Button
-        variant="outline"
-        size="sm"
-        iconLeft={<Icon name="pencil" size={16} />}
-        onClick={() => setEditing(true)}
-      >
-        Speicher bearbeiten
-      </Button></Recht>
-    </>
-  );
-}
-
-/**
- * Inline editor for the battery params + controlling device. Numbers accept
- * German comma decimals; the device select offers "Automatisch" (auto-link the
- * site's single device) plus every device at the site so a multi-device plant
- * can pick the inverter that controls the battery.
- */
-function BatteryEditForm({
-  siteId,
-  battery,
-  devices,
-  onCancel,
-  onSaved,
-}: {
-  siteId: string;
-  battery: SiteAsset | null;
-  devices: Device[];
-  onCancel: () => void;
-  onSaved: (assets: SiteAsset[]) => void;
-}) {
-  const [capacity, setCapacity] = useState(numText(battery?.capacityKwh));
-  const [maxCharge, setMaxCharge] = useState(numText(battery?.maxChargeKw));
-  const [maxDischarge, setMaxDischarge] = useState(numText(battery?.maxDischargeKw));
-  const [efficiency, setEfficiency] = useState(numText(battery?.roundtripEfficiencyPct));
-  const [deviceId, setDeviceId] = useState(battery?.deviceId ?? '');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  async function save() {
-    const cap = parseNum(capacity);
-    const chg = parseNum(maxCharge);
-    const dis = parseNum(maxDischarge);
-    const eff = efficiency.trim() === '' ? null : parseNum(efficiency);
-    if (cap == null || cap <= 0 || chg == null || chg <= 0 || dis == null || dis <= 0) {
-      setError('Bitte geben Sie Kapazität, Lade- und Entladeleistung als positive Zahlen an.');
-      return;
-    }
-    if (eff !== null && (eff == null || eff <= 0 || eff > 100)) {
-      setError('Der Wirkungsgrad muss zwischen 1 und 100 % liegen.');
-      return;
-    }
-    setBusy(true);
-    setError(null);
-    try {
-      const assets = await api.saveBattery(siteId, {
-        capacityKwh: cap,
-        maxChargeKw: chg,
-        maxDischargeKw: dis,
-        roundtripEfficiencyPct: eff,
-        deviceId: deviceId || null,
-        // Der „Umgang mit dem Speicher" hat seine eigene Zeile: ihn hier
-        // wegzulassen behält den gespeicherten Wert - eine Parameter-Änderung
-        // überschreibt nie die Wahl des Kunden.
-      });
-      onSaved(assets);
-    } catch (e) {
-      setError(
-        e instanceof ApiError && e.status === 400
-          ? 'Ungültige Eingabe. Bitte prüfen Sie die Werte.'
-          : 'Die Speicherdaten konnten nicht gespeichert werden. Bitte versuchen Sie es erneut.',
-      );
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <div className="vp-tech-editform">
-      <div className="vp-form-stack">
-        <Input
-          label="Kapazität (kWh) *"
-          placeholder="z. B. 10"
-          inputMode="decimal"
-          value={capacity}
-          onChange={(e: React.ChangeEvent<HTMLInputElement>) => setCapacity(e.target.value)}
-        />
-        <Input
-          label="Max. Ladeleistung (kW) *"
-          placeholder="z. B. 5"
-          inputMode="decimal"
-          value={maxCharge}
-          onChange={(e: React.ChangeEvent<HTMLInputElement>) => setMaxCharge(e.target.value)}
-        />
-        <Input
-          label="Max. Entladeleistung (kW) *"
-          placeholder="z. B. 5"
-          inputMode="decimal"
-          value={maxDischarge}
-          onChange={(e: React.ChangeEvent<HTMLInputElement>) => setMaxDischarge(e.target.value)}
-        />
-        <Input
-          label="Wirkungsgrad (%)"
-          placeholder="Standard 92"
-          inputMode="decimal"
-          value={efficiency}
-          onChange={(e: React.ChangeEvent<HTMLInputElement>) => setEfficiency(e.target.value)}
-          hint="Round-Trip-Wirkungsgrad. Leer lassen für den Standardwert (92 %)."
-        />
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
-          <VpPicker
-            id="battery-device"
-            label="Steuerndes Gerät"
-            options={[
-              { value: '', label: 'Automatisch (einziges Gerät der Anlage)' },
-              ...devices.map((d) => ({ value: d.id, label: d.name || d.externalRef })),
-            ]}
-            value={deviceId}
-            onChange={setDeviceId}
-          />
-          <p className="vp-note" style={{ margin: 0 }}>
-            Der Wechselrichter, der den Speicher steuert und den Fahrplan ausführt.
-            Bei nur einem Gerät genügt „Automatisch“.
-          </p>
-        </div>
-      </div>
-      {error && <div className="vp-alert vp-alert-err">{error}</div>}
-      <div className="vp-tech-editactions">
-        <Button variant="ghost" size="sm" onClick={onCancel} disabled={busy}>
-          Abbrechen
-        </Button>
-        <Recht aktion="geraet.einrichten"><Button variant="primary" size="sm" onClick={save} disabled={busy}>
-          {busy ? 'Wird gespeichert…' : 'Speicher speichern'}
-        </Button></Recht>
-      </div>
-    </div>
-  );
-}
-
-/** German decimal text for a form field (empty for null). */
-function numText(value: number | null | undefined): string {
-  return value == null ? '' : String(value).replace('.', ',');
-}
-
-/** Parse a German-or-plain decimal; null when not a finite number. */
-function parseNum(text: string): number | null {
-  const normalized = text.trim().replace(/\s/g, '').replace(',', '.');
-  if (normalized === '') return null;
-  const n = Number(normalized);
-  return Number.isFinite(n) ? n : null;
 }

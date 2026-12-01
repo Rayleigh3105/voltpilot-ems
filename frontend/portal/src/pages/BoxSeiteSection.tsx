@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Card } from '../../designsystem/components/core/Card';
 import { Icon } from '../../designsystem/components/core/Icon';
+import { Modal } from '../../designsystem/components/shell/Modal';
 import {
   ApiError,
   type BoxSoftwareUpdate,
@@ -24,6 +25,7 @@ import {
   BOX_ROLLE,
   boxSeite,
   GERAETE_HINWEIS,
+  SOFTWARE_LAEUFT_SATZ,
   type BoxSeiteView,
 } from '../boxSeite';
 import { aufbauDerAnlage, type BoxEintrag, type BoxGateway } from '../boxGeraete';
@@ -32,12 +34,14 @@ import type { Consumer } from '../consumers/types';
 import type { Zeile } from '../geraetSeite';
 import { GeraetBrotkrume } from '../components/GeraetBrotkrume';
 import {
+  ENTFERNEN_FARBE,
   GeraetRahmen,
   type BausteinInhalt,
-  type MenueEintrag,
   type TechnikTeil,
 } from '../components/GeraetRahmen';
 import { GeraetBuehne } from '../components/GeraetBuehne';
+import { verbindungsStand } from '../boxVerbindung';
+import { VERBINDUNG, WLAN_EINRICHTEN } from '../koppelTexte';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { AddDeviceDrawer, unclaimConsequences } from '../components/DeviceDrawers';
 import { DatenquelleWechselDialogLazy as DatenquelleWechselDialog } from '../components/DatenquelleWechselDialogLazy';
@@ -54,7 +58,7 @@ import {
 import { EmptyState, ErrorState, TextSkeleton } from '../components/States';
 import { anlageRoute, aufbauHash, boxSeiteHash, geraeteAkteHash, hashForRoute, pageRoute } from '../nav';
 import { einstellungenHash } from '../settingsNav';
-import { UEMS_GATEWAY_ANBINDEN } from '../glossar';
+import { UEMS_GATEWAY_ANBINDEN, UEMS_GERAETE_SUCHEN } from '../glossar';
 import {
   aufzeichnungSeit,
   genauigkeitsSatz,
@@ -68,6 +72,8 @@ import { LIVE_POLL_MS } from '../pollCadence';
 import { showTechnicalLayer } from '../rollen';
 import './GeraetSeite.css';
 import './BoxSeite.css';
+// Die nummerierten Handgriffe teilt die Box-Seite mit der Geräteseite (vp-anlage-konzept-n1 §6.4/6.5).
+import '../components/GeraetVerbindungPruefen.css';
 import { isPlatformAdmin } from '../auth';
 
 /**
@@ -79,7 +85,9 @@ import { isPlatformAdmin } from '../auth';
  * die Kette Geräte → Box → VoltPilot, ihr Zusatz die GERÄTE als
  * Absprungliste, ihre Aktivität das, was sie überbringt. Software, Adresse im
  * Netzwerk und „Schutz &amp; Grenzen" stehen unter „Gerät &amp; Verbindung",
- * die Technik in ihrer eigenen Ansicht, das Entfernen im Menü „⋯" (V7).
+ * die Technik in ihrer eigenen Ansicht, das Entfernen als leiser Text-Knopf
+ * am Ende von „Details" (S5) - kein eigenes Box-Menü mehr (§6.2/§6.5); „Weitere Aktionen"
+ * bleibt, trägt aber nur noch die geteilte „Technik-Ansicht" wie jede Geräteseite.
  *
  * <p><b>Was hier bewusst FEHLT</b>, weil es die Box nie betraf: „Gelesene
  * Register" (ein Rechner hat keine), „Register schreiben" (der Auftrag ginge an
@@ -138,6 +146,9 @@ export function BoxSeiteSection({
   const [standorte, setStandorte] = useState<StandorteAmStichtag | null>(null);
   const [quelleAnlegen, setQuelleAnlegen] = useState(false);
   const [tauschOffen, setTauschOffen] = useState(false);
+  // vp-anlage-konzept-n1 §6.5 (Scheibe S5): „WLAN neu einrichten" im Störfall - derselbe Weg wie
+  // bei der Erstverbindung (`WLAN_EINRICHTEN`), nur als Erinnerung statt als Assistent.
+  const [wlanOffen, setWlanOffen] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -282,7 +293,6 @@ export function BoxSeiteSection({
   const verlauf = useBefehleVerlauf({ siteId: site.id, geraetRef: boxDevice?.externalRef ?? null });
 
   const anlageHref = hashForRoute(anlageRoute(site.id));
-  const komponentenHref = hashForRoute(anlageRoute(site.id, 'modell'));
 
   return (
     <div className="vp-geraet vp-box">
@@ -290,11 +300,7 @@ export function BoxSeiteSection({
           hier steht die Brotkrume nur über den Lade-/Fehler-/Leer-Zuständen,
           damit auch die einen Rückweg haben. */}
       {!(view && view.gefunden) && (
-        <GeraetBrotkrume
-          anlageHref={anlageHref}
-          komponentenHref={komponentenHref}
-          titel="VoltPilot-Box"
-        />
+        <GeraetBrotkrume anlageHref={anlageHref} />
       )}
 
       {!data && !error && (
@@ -334,13 +340,15 @@ export function BoxSeiteSection({
       {view && view.gefunden && view.geraete && (() => {
         const verbunden = view.zustand.ton === 'ok';
         const block = view.geraete;
-        const verbindung = view.kacheln.find((k) => k.key === 'verbindung');
         const software = view.kacheln.find((k) => k.key === 'software');
         const notAus = view.grenzen.find((z) => z.label === 'Not-Aus' && z.ton === 'warn') ?? null;
 
         // --- Jetzt: die Kette Geräte → Box → VoltPilot -----------------------
+        // vp-anlage-konzept-n1 §6.5 (Scheibe S5): „Ihre Box wählt VoltPilot selbst an …" ist Fachwort-Satz, der
+        // zweimal auf der Seite stand (B. heute); er bleibt unter „Details" (`detailZeilen`), die Bühne trägt
+        // nur noch IHREN einen Satz. Offline tritt „Die Box erreicht das Internet nicht." an seine Stelle.
         const buehne: BausteinInhalt = {
-          inhalt: (
+          inhalt: verbunden ? (
             <GeraetBuehne
               zahl={{
                 zahl: view.zustand.wort.charAt(0).toUpperCase() + view.zustand.wort.slice(1),
@@ -358,8 +366,83 @@ export function BoxSeiteSection({
                 key: 'software', label: 'Software', wert: software.wert, wort: null, ton: 'warn',
               }] : []}
               zeilen={notAus ? [`${notAus.label}: ${notAus.wert}`] : []}
-              hinweis={verbindung?.satz ?? null}
             />
+          ) : (
+            <div className="vp-box-offline" data-testid="box-offline">
+              {/* vp-anlage-konzept-n1 §6.5 (Scheibe S5, Review 1): keine zweite Überschrift „Meldet sich
+                  gerade nicht" - der Kopf trägt das schon als Live-Punkt; hier sagt EIN Satz, was fehlt. */}
+              <GeraetBuehne
+                zahl={null}
+                satz={null}
+                grafik={{ art: 'box', verbunden: false, geraete: block.anzahl ?? 0 }}
+              />
+              <p className="vp-box-offline-titel">Die Box erreicht das Internet nicht.</p>
+              <ol className="vp-verbindung-tipps">
+                {['Leuchtet die Box?', 'Neuer Router oder neues WLAN-Passwort?', 'Stecker ziehen, 10 Sek. warten, wieder einstecken.']
+                  .map((t, i) => (
+                    <li key={i}><span className="n">{i + 1}</span><span>{t}</span></li>
+                  ))}
+              </ol>
+              <button type="button" className="vp-btn vp-btn--primary vp-btn--md" onClick={() => setWlanOffen(true)}>
+                <Icon name="wifi" size={16} /> WLAN neu einrichten
+              </button>
+            </div>
+          ),
+        };
+
+        // --- Status: Internet · Software · Geräte suchen (vp-anlage-konzept-n1 §6.5) ------------------------
+        const internet = boxDevice ? verbindungsStand(boxDevice, new Date(now)) : { art: null, schwach: false };
+        // vp-anlage-konzept-n1 §6.5 (Review 1 e): „noch nicht" statt „nicht" - dieselbe Ehrlichkeits-Regel wie
+        // „Ein Soll-Stand ist noch nicht hinterlegt" (boxSeite.ts): unbekannt ist nie eine endgültige Null.
+        const internetWert = internet.art === 'kabel'
+          ? VERBINDUNG.kabel
+          : internet.art === 'wlan'
+            ? (internet.schwach ? VERBINDUNG.wlanSchwach : VERBINDUNG.wlanGut)
+            : 'noch nicht gemeldet';
+        // „wird aktualisiert" nur, wenn die Box das WIRKLICH gerade tut (Erstverbindung S2,
+        // SOFTWARE_LAEUFT_SATZ); ein `ton === 'off'` ohne diesen Satz heißt „nicht bewertbar" (kein
+        // Soll-Stand oder kein Register-Eintrag) - nie „wird geprüft", das behauptete eine laufende Prüfung.
+        const softwareWert = software?.ton === 'ok'
+          ? 'aktuell'
+          : software?.ton === 'warn'
+            ? 'Update verfügbar'
+            : software?.satz === SOFTWARE_LAEUFT_SATZ ? 'wird aktualisiert' : 'nicht bewertbar';
+        const status: BausteinInhalt = {
+          titel: 'Box',
+          inhalt: (
+            <ul className="vp-box-status-liste" data-testid="box-status">
+              <li className="vp-box-status-zeile">
+                <span className="vp-box-status-lab">Internet</span>
+                <span className={`vp-box-status-wert${internet.schwach ? ' is-warn' : ''}`}>{internetWert}</span>
+              </li>
+              <li className="vp-box-status-zeile">
+                <span className="vp-box-status-lab">Software</span>
+                <span className={`vp-box-status-wert${software?.ton === 'warn' ? ' is-warn' : ''}`}>{softwareWert}</span>
+              </li>
+              <li className="vp-box-status-zeile">
+                <span className="vp-box-status-lab">{UEMS_GERAETE_SUCHEN}</span>
+                {boxDevice
+                  ? <GeraeteSuchenKnopf siteId={site.id} boxId={boxDevice.id} lage={sucheLage} grundId="box-geraetesuche-grund" />
+                  : <span className="vp-box-status-wert">—</span>}
+              </li>
+              {/* Leitsatz 6 (kein toter Knopf ohne Grund): ist „Geräte suchen" gesperrt, steht der Grund
+                  direkt daneben - nicht erst unter „Details" (Review 1 c betraf Liste/Verlauf, nicht dies). */}
+              {boxDevice && !view.geraeteLeer && (
+                <li className="vp-box-status-grund">
+                  <GeraetesucheGrund lage={sucheLage} id="box-geraetesuche-grund" />
+                </li>
+              )}
+              {/* Keine Geräte an dieser Box: der große Einstieg „Geräte suchen" (m1) ist die einzige
+                  Handlung, die jetzt zählt - er bleibt sichtbar, nicht unter „Details" (Review 1 c nannte
+                  nur Liste, Suchverlauf und den Satz „Messwerte, Register …", nie den Leerzustand selbst). */}
+              {view.geraeteLeer && (
+                <li className="vp-box-status-leer">
+                  {boxDevice
+                    ? <GeraetesucheLeer siteId={site.id} boxId={boxDevice.id} satz={view.geraeteLeer} lage={sucheLage} />
+                    : <p className="vp-note">{view.geraeteLeer}</p>}
+                </li>
+              )}
+            </ul>
           ),
         };
 
@@ -387,20 +470,16 @@ export function BoxSeiteSection({
           );
         };
         const liste = block.eintraege.length + block.gateways.length + block.offen.length > 0;
-        const modul: BausteinInhalt = {
-          titel: 'Geräte an dieser Box',
-          // „Geräte suchen" im Kartenkopf; im Leerzustand steht er groß im Inhalt (m1).
-          kopfRechts: boxDevice && !view.geraeteLeer
-            ? <GeraeteSuchenKnopf siteId={site.id} boxId={boxDevice.id} lage={sucheLage} grundId="box-geraetesuche-grund" />
-            : undefined,
-          inhalt: (
+        // vp-anlage-konzept-n1 §6.5 (Scheibe S5, Review 1): die Geräte an dieser Box stehen nicht mehr im
+        // ersten Blick - der Baum auf der Anlage-Seite zeigt sie schon, je nach Box. Hier bleibt nur die
+        // Zeile „Geräte suchen" (Baustein „Box", oben); Liste, Suchgrund und Suchverlauf ziehen unter
+        // „Details". Der Auslöser, sein Grund und der große Leerzustand-Einstieg stehen nur noch im
+        // Baustein „Box" (zwei gleiche Knöpfe/Gründe wären einer zu viel; beide bleiben sichtbar,
+        // Leitsatz 6 bzw. m1).
+        const geraeteBlock = (
             <div className="vp-box-geraete-block" data-testid="box-geraete-block">
-              {boxDevice && !view.geraeteLeer && <GeraetesucheGrund lage={sucheLage} id="box-geraetesuche-grund" />}
               {block.summe && <p className="vp-box-last" data-testid="box-last">{block.summe}</p>}
               {block.summeLeer && <p className="vp-note">{block.summeLeer}</p>}
-              {view.geraeteLeer && (boxDevice
-                ? <GeraetesucheLeer siteId={site.id} boxId={boxDevice.id} satz={view.geraeteLeer} lage={sucheLage} />
-                : <p className="vp-note">{view.geraeteLeer}</p>)}
               {liste && (
                 <ul className="vp-geraet-liste vp-box-liste" data-testid="box-geraete">
                   {block.eintraege.map((e) => (
@@ -463,42 +542,30 @@ export function BoxSeiteSection({
                 </button></Recht>
               )}
             </div>
-          ),
-        };
+        );
 
         // --- Aktivität: was die Box ÜBERBRINGT --------------------------------
+        // vp-anlage-konzept-n1 §6.5 (Scheibe S5): „Aktivität" zieht unter „Details" - kein
+        // eigener Baustein mehr, Internet und Software stehen jetzt sichtbar oben (Baustein „Box").
         const history = verlauf.history;
-        const aktivitaet: BausteinInhalt = {
-          info: (
-            <>
-              <p>{GERAETE_BEFEHLE}</p>
-              <p>
-                {aufzeichnungSeit(history?.recordingSince ?? null)}
-                {' · '}
-                {genauigkeitsSatz(history?.accuracySeconds ?? 15)}
-              </p>
-            </>
-          ),
-          kopfRechts: (
-            <a href={hashForRoute(anlageRoute(site.id, 'befehle'))}>
-              Alle <Icon name="chevron-right" size={14} />
-            </a>
-          ),
-          inhalt: <BefehleVerlauf state={verlauf} max={3} />,
-        };
 
         // --- Gerät & Verbindung ------------------------------------------------
+        // vp-anlage-konzept-n1 §6.5 (Scheibe S5, Review 1): die Kennung ist keine Angabe für den
+        // ersten Blick (sie steht auf dem Aufkleber der Box) - sie zieht in "Details", wie bei
+        // jedem anderen Gerät auch (GeraetRahmen.kennung bleibt deshalb leer).
         const netzwerk = view.kacheln.find((k) => k.key === 'netzwerk');
-        const detailZeilen: Zeile[] = view.kacheln.map((k) => ({
-          label: k.label,
-          wert: k.wert,
-          detail: [k.satz, ...k.zeilen].filter(Boolean).join(' ') || null,
-          ton: k.ton === 'warn' ? 'warn' : null,
-          mono: k.mono,
-        }));
+        const detailZeilen: Zeile[] = [
+          { label: 'Kennung', wert: view.kennung, mono: true },
+          ...(netzwerk ? [{
+            label: netzwerk.label,
+            wert: netzwerk.wert,
+            detail: [netzwerk.satz, ...netzwerk.zeilen].filter(Boolean).join(' ') || null,
+            ton: netzwerk.ton === 'warn' ? 'warn' as const : null,
+            mono: netzwerk.mono,
+          }] : []),
+        ];
         const details = {
-          kurz: [software ? `Software ${software.wert}` : null, netzwerk && netzwerk.ton !== 'off' ? netzwerk.wert : null]
-            .filter(Boolean).join(' · ') || null,
+          kurz: netzwerk && netzwerk.ton !== 'off' ? netzwerk.wert : null,
           inhalt: (
             <>
               <ZeilenListe zeilen={detailZeilen} />
@@ -520,9 +587,41 @@ export function BoxSeiteSection({
                   </a>
                 </p>
               )}
+              <h3 className="vp-box-zwischen">Geräte an dieser Box</h3>
+              {geraeteBlock}
+              <h3 className="vp-box-zwischen">Aktivität</h3>
+              <p className="vp-note">
+                {GERAETE_BEFEHLE}{' '}
+                {aufzeichnungSeit(history?.recordingSince ?? null)}
+                {' · '}
+                {genauigkeitsSatz(history?.accuracySeconds ?? 15)}
+              </p>
+              <BefehleVerlauf state={verlauf} max={3} />
+              <p className="vp-geraet-sec-sub">
+                <a href={hashForRoute(anlageRoute(site.id, 'befehle'))}>
+                  Alle Befehle ansehen <Icon name="chevron-right" size={14} />
+                </a>
+              </p>
               <h3 className="vp-box-zwischen">Schutz &amp; Grenzen der ganzen Anlage</h3>
               {view.grenzenLeer && <p className="vp-note">{view.grenzenLeer}</p>}
               <ZeilenListe zeilen={view.grenzen} />
+              {/* vp-anlage-konzept-n1 §6.5 (Scheibe S5): kein eigenes Box-Menü mehr (§6.2) -
+                  das UNUMKEHRBARE steht ganz am Ende von „Details", bewusst nicht neben
+                  „Box tauschen"/„Box entfernen" im ersten Blick (selten, zerstörend). */}
+              {boxDevice && (
+                <p className="vp-box-loeschen-zeile">
+                  <Recht aktion="aufzeichnungen.loeschen">
+                    <button
+                      type="button"
+                      className="vp-linklike"
+                      style={{ color: ENTFERNEN_FARBE }}
+                      onClick={() => setLoeschen('purge')}
+                    >
+                      Datenaufzeichnungen löschen …
+                    </button>
+                  </Recht>
+                </p>
+              )}
             </>
           ),
         };
@@ -545,34 +644,47 @@ export function BoxSeiteSection({
           });
         }
 
-        // V7: das Unumkehrbare im Menü „⋯" - mit denselben Folgen wie bisher;
-        // „Box tauschen" (UEMS AP-06, E7 = A) steht als Handlung davor. Jeder
-        // Eintrag trägt die Rechte-Weiche (AP-03 IP-12) wie vorher sein Knopf.
-        const menue: MenueEintrag[] = boxDevice ? [
-          { key: 'tauschen', label: 'Box tauschen', icon: 'refresh-cw', onClick: () => setTauschOffen(true), recht: 'datenquelle.zustaendigkeit' },
-          { key: 'purge', label: 'Datenaufzeichnungen löschen …', icon: 'trash', danger: true, onClick: () => setLoeschen('purge'), recht: 'aufzeichnungen.loeschen' },
-          { key: 'entfernen', label: 'Gerät entfernen …', icon: 'trash', danger: true, onClick: () => setLoeschen('entfernen'), recht: 'komponente.loeschen' },
-        ] : [];
+        // vp-anlage-konzept-n1 §6.5 (Scheibe S5): „Box tauschen" und „Box entfernen" stehen als
+        // leise Text-Knöpfe ganz unten (derselbe Weg wie „Entfernen" auf der Geräteseite, E6) -
+        // kein eigenes Box-Menü mehr (§6.2); „Datenaufzeichnungen löschen" steht am Ende von
+        // „Details". „Weitere Aktionen" bleibt nur für die geteilte „Technik-Ansicht".
+        const entfernenLink = boxDevice ? (
+          <span className="vp-kern-entfernen-gruppe">
+            <Recht aktion="datenquelle.zustaendigkeit">
+              <button type="button" className="vp-linklike" onClick={() => setTauschOffen(true)}>
+                Box tauschen
+              </button>
+            </Recht>
+            <Recht aktion="komponente.loeschen">
+              <button
+                type="button"
+                className="vp-linklike"
+                style={{ color: ENTFERNEN_FARBE }}
+                onClick={() => setLoeschen('entfernen')}
+              >
+                Box entfernen
+              </button>
+            </Recht>
+          </span>
+        ) : null;
 
         return (
           <GeraetRahmen
             testId="box-rahmen"
             geraetKey={`${site.id}:box:${view.kennung}`}
-            brotkrume={{ anlageHref, komponentenHref }}
+            brotkrume={{ anlageHref }}
             kopf={{
               titel: view.titel,
               typ: BOX_ROLLE,
-              kennung: view.kennung,
               symbol: { icon: 'cpu', farbe: 'box' },
               zustand: view.zustand,
               frische: boxDevice?.lastSeenAt ?? null,
             }}
-            menue={menue}
             veraltet={view.zustand.ton !== 'ok'}
-            bausteine={{ buehne, modul, aktivitaet }}
-            modulSpalte="links"
+            bausteine={{ buehne, status }}
             details={details}
             technik={technik}
+            entfernen={entfernenLink}
           />
         );
       })()}
@@ -603,6 +715,16 @@ export function BoxSeiteSection({
       )}
       {tauschOffen && boxDevice && <AddDeviceDrawer open onClose={() => setTauschOffen(false)}
         sites={[site]} onClaimed={() => {}} nachfolgerVon={boxDevice} datenquellen={datenquellen ?? []} />}
+      {wlanOffen && (
+        <Modal open onClose={() => setWlanOffen(false)} title="WLAN neu einrichten" blatt>
+          <ol className="vp-verbindung-tipps">
+            {WLAN_EINRICHTEN.schritte.map((schritt, i) => (
+              <li key={i}><span className="n">{i + 1}</span><span>{schritt}</span></li>
+            ))}
+          </ol>
+          <p className="vp-note">{WLAN_EINRICHTEN.kennungZeile}</p>
+        </Modal>
+      )}
     </div>
   );
 }
@@ -682,10 +804,11 @@ function ZeilenListe({ zeilen }: { zeilen: Zeile[] }) {
 }
 
 /**
- * Das UNUMKEHRBARE der Box - seit V7 aus dem Menü „⋯" geöffnet, mit denselben
- * Folgen wie der frühere rote Kasten am Seitenende. Es gibt es AUSSCHLIESSLICH
- * auf der Box (sie ist die eine Kiste, die beansprucht wird; ein Gerät
- * dahinter wird nicht „entfernt", es meldet sich schlicht nicht mehr).
+ * Das UNUMKEHRBARE der Box - seit S5 über einen leisen Text-Knopf am Ende von
+ * „Details" geöffnet (zuvor im Menü „⋯", V7), mit denselben Folgen wie der
+ * frühere rote Kasten am Seitenende. Es gibt es AUSSCHLIESSLICH auf der Box
+ * (sie ist die eine Kiste, die beansprucht wird; ein Gerät dahinter wird
+ * nicht „entfernt", es meldet sich schlicht nicht mehr).
  */
 function BoxLoeschen({
   device,

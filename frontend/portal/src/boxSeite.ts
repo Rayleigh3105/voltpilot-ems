@@ -290,7 +290,9 @@ export function boxKacheln(
   return [
     {
       key: 'verbindung',
-      label: 'Verbindung',
+      // vp-anlage-konzept-n1 §6.5 (Scheibe S5): „Internet" statt „Verbindung" - das Wort, das die
+      // Kundin auf der Box-Seite als sichtbare Zeile liest, nicht nur unter „Details".
+      label: 'Internet',
       wert: zustand.wort,
       ton: verbindung.schwach && zustand.ton === 'ok' ? 'warn' : zustand.ton,
       satz: ANBINDUNG_SATZ,

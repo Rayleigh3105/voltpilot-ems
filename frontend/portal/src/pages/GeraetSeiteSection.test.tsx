@@ -473,10 +473,12 @@ describe('GeraetSeiteSection', () => {
 
   /**
    * Review-Nachbesserung zu PR #2064 (S2, Punkt 2): „Zuordnung ändern" (`componentActions().canRepin`)
-   * hatte mit dem Zeilenmenü keinen Weg mehr für ein Gerät MIT eigener Seite - jetzt im „⋯"-Menü dieser
-   * Seite, derselbe Dialog (`ZuordnungAendernDialog`) wie zuvor im Kurzblick, derselbe Ruf an den Server.
+   * hatte mit dem Zeilenmenü keinen Weg mehr für ein Gerät MIT eigener Seite - derselbe Dialog
+   * (`ZuordnungAendernDialog`) wie zuvor im Kurzblick, derselbe Ruf an den Server. Seit Review 2 auf
+   * PR #2069 (§6.9, Scheibe S5) steht der Knopf nicht mehr im Menü „⋯" (kein Menü mehr, §6.2/§6.4),
+   * sondern am Ende von „Details".
    */
-  it('„Zuordnung ändern" im „⋯"-Menü übernimmt eine andere Meldung über denselben Dialog wie der Kurzblick', async () => {
+  it('„Zuordnung ändern" am Ende von „Details" übernimmt eine andere Meldung über denselben Dialog wie der Kurzblick', async () => {
     const repin = vi.spyOn(entitiesApi, 'repin').mockResolvedValue(undefined);
     stub({
       entities: () => Promise.resolve({
@@ -492,8 +494,7 @@ describe('GeraetSeiteSection', () => {
     });
     render(<GeraetSeiteSection site={site} boxRef="edge-45gz7da" geraetId="src-7c1e9a2b" devices={[box]} />);
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Weitere Aktionen' }));
-    const eintrag = screen.getByRole('menuitem', { name: 'Zuordnung ändern' });
+    const eintrag = await screen.findByRole('button', { name: 'Zuordnung ändern' });
     fireEvent.click(eintrag);
     const dialog = await screen.findByRole('dialog', { name: 'Zuordnung ändern' });
     expect(within(dialog).getByText(/Dach Süd/)).toBeInTheDocument();
@@ -503,21 +504,25 @@ describe('GeraetSeiteSection', () => {
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Zuordnung ändern' })).toBeNull());
   });
 
-  it('„Regel mit dieser Komponente erstellen" im „⋯"-Menü führt in den Steuerungs-Baukasten dieser Komponente', async () => {
+  // vp-anlage-konzept-n1 §6.9 (Review 2 auf PR #2069, Scheibe S5): die vier Menüeinträge „Regel mit
+  // dieser Komponente erstellen" entfallen ersatzlos - der EINE Weg zu Regeln ist „Regeln mit diesem
+  // Gerät" unter „Details" (siehe B23 weiter unten).
+  it('bietet „Regel mit dieser Komponente erstellen" nirgends mehr an', async () => {
     stub();
     render(<GeraetSeiteSection site={site} boxRef="edge-45gz7da" geraetId="src-7c1e9a2b" devices={[box]} />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Weitere Aktionen' }));
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Regel mit dieser Komponente erstellen' }));
-    expect(window.location.hash).toBe('#/anlage/s-1/steuerung?komponente=fr1');
+    await screen.findByTestId('geraet-held');
+    expect(screen.queryByRole('button', { name: 'Regel mit dieser Komponente erstellen' })).toBeNull();
+    expect(screen.queryByText('Regel mit dieser Komponente erstellen')).toBeNull();
   });
 
   /**
    * Review-Nachbesserung zu PR #2064 (S2, Punkt 2): „Woanders anhängen …" (Zählerbaum-Umhängen für einen
    * Unterzähler, Bericht §6.4) hatte mit dem Zeilenmenü keinen Weg mehr für ein Gerät MIT eigener Seite.
    * `UmhaengenDialog` wird seit der Scheibe von nichts mehr importiert (Review #2064) - dieser Test ist der
-   * erste Aufrufer seiner Geräteseiten-Anbindung.
+   * erste Aufrufer seiner Geräteseiten-Anbindung. Seit Review 2 auf PR #2069 steht der Knopf am Ende von
+   * „Details" statt im entfallenen Menü „⋯".
    */
-  it('„Woanders anhängen …" im „⋯"-Menü eines Unterzählers öffnet den Umhängen-Dialog', async () => {
+  it('„Woanders anhängen …" am Ende von „Details" an einem Unterzähler öffnet den Umhängen-Dialog', async () => {
     stub({
       entities: () => Promise.resolve({
         ...entities,
@@ -539,12 +544,11 @@ describe('GeraetSeiteSection', () => {
       }),
     });
     render(<GeraetSeiteSection site={site} boxRef="edge-45gz7da" geraetId="src-sub1" devices={[box]} />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Weitere Aktionen' }));
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Woanders anhängen …' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Woanders anhängen …' }));
     expect(await screen.findByRole('dialog', { name: 'Woanders anhängen' })).toBeInTheDocument();
   });
 
-  it('ohne „geraet.einrichten“ fehlen „Zuordnung ändern" und „Woanders anhängen …“, ohne „betriebsweise.aendern“ fehlt die Regel', async () => {
+  it('ohne „geraet.einrichten“ fehlen „Zuordnung ändern" und „Woanders anhängen …“ am Ende von „Details"', async () => {
     const me = rechteSeed('JW').me;
     const ohne = (rechte: readonly string[]) => rechte.filter((r) => r !== 'geraet.einrichten' && r !== 'betriebsweise.aendern');
     setSelbstauskunft({
@@ -554,9 +558,9 @@ describe('GeraetSeiteSection', () => {
     });
     stub();
     render(<GeraetSeiteSection site={site} boxRef="edge-45gz7da" geraetId="src-7c1e9a2b" devices={[box]} />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Weitere Aktionen' }));
-    expect(screen.queryByRole('menuitem', { name: 'Zuordnung ändern' })).toBeNull();
-    expect(screen.queryByRole('menuitem', { name: 'Regel mit dieser Komponente erstellen' })).toBeNull();
+    await screen.findByTestId('geraet-held');
+    expect(screen.queryByRole('button', { name: 'Zuordnung ändern' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Woanders anhängen …' })).toBeNull();
   });
 
   it('gibt dem PV-Melder die Einspeise-Begrenzung, sobald seine Box sie für ihn meldet', async () => {
@@ -767,20 +771,23 @@ describe('GeraetSeiteSection', () => {
     stub();
     render(<GeraetSeiteSection site={site} boxRef="edge-45gz7da" geraetId="inverter" devices={[box]} />);
     const details = await screen.findByTestId('baustein-details');
-    const link = within(details).getByRole('link', { name: /Regeln dieser Anlage/ });
-    // B23: „Regeln dieser Anlage" öffnete bisher den Reiter „Geräte" (`steuerung`) statt „Regeln".
+    // vp-anlage-konzept-n1 §6.9 (Review 2 auf PR #2069, Scheibe S5): „Regeln mit diesem Gerät"
+    // statt „Regeln dieser Anlage" - derselbe Weg, der EINE statt der vier entfallenen Menüeinträge.
+    const link = within(details).getByRole('link', { name: /Regeln mit diesem Gerät/ });
+    // B23: öffnete bisher den Reiter „Geräte" (`steuerung`) statt „Regeln".
     expect(link.getAttribute('href')).toBe('#/anlage/s-1/regeln');
   });
 
-  it('traegt GENAU EINEN Rueckweg: die Brotkrume Anlage - Komponenten - Geraet', async () => {
+  // vp-anlage-konzept-n1 §6.4 (Review 2 auf PR #2069, Scheibe S5): „Aufbau" als eigene Seite ist
+  // seit Scheibe S3 entfallen - der EINE Rückweg ist jetzt „‹ Anlage", kein Pfad mit toter
+  // mittlerer Stufe mehr.
+  it('traegt GENAU EINEN Rueckweg: „‹ Anlage"', async () => {
     stub();
     const view = render(<GeraetSeiteSection site={site} boxRef="edge-45gz7da" geraetId="inverter" devices={[box]} />);
     const pfad = await screen.findByRole('navigation', { name: 'Pfad zur Geräteseite' });
     expect(within(pfad).getByRole('link', { name: 'Anlage' }).getAttribute('href'))
       .toBe('#/anlage/s-1');
-    expect(within(pfad).getByRole('link', { name: 'Aufbau' }).getAttribute('href'))
-      .toBe('#/anlage/s-1/modell');
-    expect(pfad.querySelector('[aria-current="page"]')?.textContent).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Aufbau' })).toBeNull();
     // Der frueher direkt darunter stehende ZWEITE Rueckweg ist ersatzlos
     // entfallen (Stufe 0, Paragraph 2.1) - er zeigte auf dieselbe Seite.
     expect(screen.queryByRole('link', { name: /Zurück zu den Komponenten/ })).toBeNull();
@@ -1648,14 +1655,22 @@ describe('GeraetSeiteSection · Kern', () => {
     stub();
     render(<GeraetSeiteSection site={site} boxRef="edge-45gz7da" geraetId="inverter" devices={[box]} />);
     const rahmen = await screen.findByTestId('geraet-rahmen');
+    // Review 2 auf PR #2069 (§6.4, Scheibe S5): „Aktivität" ist kein eigener Baustein mehr - sie
+    // steht am Ende von „Details" (noch da, nur nicht mehr im ersten Blick).
     await screen.findByTestId('baustein-aktivitaet');
 
+    // „speicher" (Größe · So nutzt VoltPilot ihn · Aus dem Netz laden, vp-anlage-konzept-n1 E3,
+    // Scheibe S5) ist wie „modul"/„bilanz" ein Baustein OHNE eigene Adresse - kein Teil von
+    // `BAUSTEIN_ORDNUNG`, darum vor dem Ordnungs-Vergleich heraus. „aktivitaet" ebenso, seit
+    // Review 2 kein `[data-baustein]` mehr.
     const ids = Array.from(rahmen.querySelectorAll('[data-baustein]'))
-      .map((el) => el.getAttribute('data-baustein') as BausteinId);
-    // Am steuerbaren Hybrid stehen alle fünf Bausteine - jeder GENAU einmal.
+      .map((el) => el.getAttribute('data-baustein') as BausteinId)
+      .filter((id) => id !== ('speicher' as BausteinId) && id !== ('bilanz' as BausteinId) && id !== ('modul' as BausteinId));
+    // Am steuerbaren Hybrid stehen die VIER verbliebenen Bausteine - jeder GENAU einmal.
     // (Die Reihenfolge am Telefon setzt das CSS über `order`, am Rechner die
     // zwei Spalten; im DOM stehen sie spaltenweise.)
-    expect([...ids].sort()).toEqual([...BAUSTEIN_ORDNUNG].sort());
+    expect([...ids].sort()).toEqual([...BAUSTEIN_ORDNUNG].filter((id) => id !== 'aktivitaet').sort());
+    expect(screen.getByTestId('baustein-speicher')).toBeInTheDocument();
     expect(ids[0]).toBe('buehne');
     expect(ids[ids.length - 1]).toBe('details');
     for (const id of ids) {
@@ -1699,12 +1714,24 @@ describe('GeraetSeiteSection · Kern', () => {
 
   it('springt über `?abschnitt=` zu einem Baustein - ohne einen zweiten `#anker`', async () => {
     Element.prototype.scrollIntoView = vi.fn();
+    window.location.hash = '#/anlage/s-1/geraet/edge-45gz7da/inverter?abschnitt=steuerung';
+    stub();
+    render(<GeraetSeiteSection site={site} boxRef="edge-45gz7da" geraetId="inverter" devices={[box]} />);
+    const steuerung = await screen.findByTestId('baustein-steuerung');
+    await waitFor(() => expect(document.activeElement).toBe(steuerung));
+    expect(window.location.hash).toBe('#/anlage/s-1/geraet/edge-45gz7da/inverter?abschnitt=steuerung');
+  });
+
+  // Review 2 auf PR #2069 (§6.4, Scheibe S5): „Aktivität" ist kein eigener Baustein mehr - ein
+  // altes Lesezeichen `?abschnitt=aktivitaet` springt jetzt auf „Details" statt ins Leere.
+  it('ein altes Lesezeichen `?abschnitt=aktivitaet` springt auf „Details" statt ins Leere', async () => {
+    Element.prototype.scrollIntoView = vi.fn();
     window.location.hash = '#/anlage/s-1/geraet/edge-45gz7da/inverter?abschnitt=aktivitaet';
     stub();
     render(<GeraetSeiteSection site={site} boxRef="edge-45gz7da" geraetId="inverter" devices={[box]} />);
-    const aktivitaet = await screen.findByTestId('baustein-aktivitaet');
-    await waitFor(() => expect(document.activeElement).toBe(aktivitaet));
-    expect(window.location.hash).toBe('#/anlage/s-1/geraet/edge-45gz7da/inverter?abschnitt=aktivitaet');
+    const details = await screen.findByTestId('baustein-details');
+    await waitFor(() => expect(document.activeElement).toBe(details));
+    expect(window.location.hash).toBe('#/anlage/s-1/geraet/edge-45gz7da/inverter?abschnitt=details');
   });
 });
 

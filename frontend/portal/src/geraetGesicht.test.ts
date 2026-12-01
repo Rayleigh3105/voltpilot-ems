@@ -143,8 +143,9 @@ describe('jede Gattung beantwortet ihre EIGENE erste Frage', () => {
     expect(g.held.zeilen.some((z) => /Freigabe/.test(z))).toBe(false);
     // Die Grafik liest DIESELBEN Zahlen wie die Kacheln.
     expect(g.held.werte).toMatchObject({ pvKw: 23.9, netzKw: 3.4, hausKw: 7.6, ladestandPct: 76 });
-    // ⚠ DIESELBE Ableitung wie Cockpit und Steuerungs-Karte - nie ein eigener Satz.
-    expect(g.held.satz).toMatch(/Speicher/);
+    // Review 2 auf PR #2069 (Scheibe S5): die Karte „Steuerung" (`speicherZeile`) zeigt
+    // dieselbe Ableitung direkt darunter - die Bühne erfindet hier keinen zweiten Satz.
+    expect(g.held.satz).toBeNull();
     // Die Sektions-Folge führt mit dem Jetzt, die Verbindung steht hinten.
     expect(g.sektionen[0]).toBe('jetzt');
     expect(g.sektionen.indexOf('verbindung'))

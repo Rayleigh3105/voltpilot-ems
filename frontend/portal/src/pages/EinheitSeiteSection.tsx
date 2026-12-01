@@ -125,7 +125,6 @@ export function EinheitSeiteSection({
   useFreshnessPoll(ladeNeben, LIST_POLL_MS, geraetId != null);
 
   const anlageHref = hashForRoute(anlageRoute(site.id));
-  const komponentenHref = hashForRoute(anlageRoute(site.id, 'modell'));
   const lesendeBox = treffer?.steuerung.datenquelle?.box_id
     ? (devices ?? []).find((d) => d.id === treffer.steuerung.datenquelle?.box_id) ?? null
     : (devices ?? []).find((d) => d.externalRef === boxRef) ?? null;
@@ -151,7 +150,7 @@ export function EinheitSeiteSection({
   if (liste === null) {
     return (
       <div className="vp-geraet">
-        <GeraetBrotkrume anlageHref={anlageHref} komponentenHref={komponentenHref} titel="Erzeugungseinheit" />
+        <GeraetBrotkrume anlageHref={anlageHref} />
         <Card padding="lg" radius="lg">
           <TextSkeleton lines={6} />
         </Card>
@@ -161,7 +160,7 @@ export function EinheitSeiteSection({
   if (!treffer || !view) {
     return (
       <div className="vp-geraet">
-        <GeraetBrotkrume anlageHref={anlageHref} komponentenHref={komponentenHref} titel="Erzeugungseinheit" />
+        <GeraetBrotkrume anlageHref={anlageHref} />
         <Card padding="lg" radius="lg">
           <EmptyState
             icon="cpu"
@@ -270,7 +269,7 @@ export function EinheitSeiteSection({
       <GeraetRahmen
         testId="geraet-rahmen"
         geraetKey={`${site.id}:${steuerung.entity_id}:te-${einheit.te_nr}`}
-        brotkrume={{ anlageHref, komponentenHref }}
+        brotkrume={{ anlageHref }}
         kopf={{
           titel: view.kopf.titel,
           typ: view.kopf.typ,

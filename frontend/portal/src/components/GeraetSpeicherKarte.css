@@ -1,0 +1,156 @@
+/* ===========================================================================
+   Der Baustein „Speicher" auf der Gerätezeite des Wechselrichters mit Speicher
+   (vp-anlage-konzept-n1 §6.4, E3, Scheibe S5): drei ruhige Zeilen statt der
+   dreizehn der früheren Einstellungen - „Größe" öffnet ein Blatt, die anderen
+   beiden wirken direkt wie der Baustein „Steuerung".
+   =========================================================================== */
+
+.vp-speicherkarte {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.vp-speicherkarte-liste {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vp-c-space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.vp-speicherkarte-zeile {
+  width: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: var(--vp-c-space-2);
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+
+button.vp-speicherkarte-zeile {
+  cursor: pointer;
+}
+
+button.vp-speicherkarte-zeile:focus-visible {
+  outline: 2px solid var(--vp-c-primary);
+  outline-offset: 2px;
+}
+
+.vp-speicherkarte-lab {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+  font-size: var(--vp-c-fs-16);
+  color: var(--vp-c-fg);
+  overflow-wrap: break-word;
+}
+
+.vp-speicherkarte-lab b {
+  font-weight: var(--vp-c-fw-600);
+}
+
+.vp-speicherkarte-lab small {
+  font-size: var(--vp-c-fs-14);
+  font-weight: var(--vp-c-fw-400);
+  color: var(--vp-c-muted-fg);
+}
+
+.vp-speicherkarte-wert {
+  font-size: var(--vp-c-fs-14);
+  color: var(--vp-c-muted-fg);
+  overflow-wrap: anywhere;
+}
+
+.vp-speicherkarte-zeile.is-statisch {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+/* Drei Stufen als Umschalter - wörtlich dieselbe Mechanik wie `.vp-steuer-seg`
+   (Baustein „Steuerung"), nur ohne gleitenden Daumen (kein aktiver Eingriff,
+   nur eine gespeicherte Wahl). */
+.vp-speicherkarte-seg {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 2px;
+  padding: 3px;
+  border-radius: var(--vp-c-radius-sm);
+  background: var(--vp-c-muted);
+}
+
+.vp-speicherkarte-seg button {
+  min-height: 36px;
+  min-width: 0;
+  padding: 6px 4px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--vp-c-muted-fg);
+  font: inherit;
+  font-size: var(--vp-c-fs-14);
+  font-weight: var(--vp-c-fw-600);
+  cursor: pointer;
+  overflow-wrap: anywhere;
+  transition: background-color var(--vp-c-motion) ease, color var(--vp-c-motion) ease;
+}
+
+.vp-speicherkarte-seg button.is-aktiv {
+  background: var(--vp-c-card);
+  color: var(--vp-c-primary);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 8%);
+}
+
+.vp-speicherkarte-seg button:disabled {
+  cursor: default;
+}
+
+.vp-speicherkarte-seg button:focus-visible {
+  outline: 2px solid var(--vp-c-primary);
+  outline-offset: 1px;
+}
+
+/* Die Folge nach dem Umlegen - mit „Rückgängig", wie an jeder anderen direkt
+   wirkenden Zeile des Portals. */
+.vp-speicherkarte-folge {
+  display: flex;
+  align-items: center;
+  gap: var(--vp-c-space-2);
+  margin-top: var(--vp-c-space-2);
+  padding: 8px 10px;
+  border-radius: var(--vp-c-radius-sm);
+  background: var(--vp-c-muted);
+  color: var(--vp-c-fg);
+  font-size: var(--vp-c-fs-14);
+  line-height: var(--vp-c-lh-text);
+  min-width: 0;
+}
+
+.vp-speicherkarte-folge > span {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.vp-speicherkarte-folge > svg {
+  flex: 0 0 auto;
+}
+
+.vp-speicherkarte-folge.is-fehler {
+  background: var(--vp-c-warn-bg);
+  color: var(--vp-c-destructive);
+}
+
+/* „EEG: nur Solarladen" (Review 2, S3 merged): derselbe Satz wie zuvor in den Einstellungen - dort
+   ohne Innenabstand direkt am Kartenrand (Bug), hier mit demselben Abstand wie die „Folge"-Zeile. */
+.vp-speicherkarte-note {
+  margin: var(--vp-c-space-2) 0 0;
+  color: var(--vp-c-muted-fg);
+  font-size: var(--vp-c-fs-14);
+  line-height: var(--vp-c-lh-text);
+}

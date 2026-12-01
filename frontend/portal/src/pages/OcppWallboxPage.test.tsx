@@ -82,10 +82,10 @@ describe('OcppWallboxPage integration', () => {
     expect(screen.getByTestId('geraet-typ')).toHaveTextContent('Wallbox · KEBA · P30');
     const breadcrumb = screen.getByRole('navigation', { name: 'Pfad zur Geräteseite' });
     expect(within(breadcrumb).getByRole('link', { name: 'Anlage' })).toHaveAttribute('href', '#site');
-    // Die mittlere Stufe heisst wie die Seite, auf die sie zeigt: seit Stufe 0
-    // ist die Brotkrume die geteilte `GeraetBrotkrume`, und der Bereich wurde in
-    // Steuerung Stufe 8 zu Komponenten umbenannt.
-    expect(within(breadcrumb).getByRole('link', { name: 'Aufbau' })).toHaveAttribute('href', '#devices');
+    // vp-anlage-konzept-n1 §6.4 (Review 2 auf PR #2069, Scheibe S5): „Aufbau" als eigene Seite
+    // ist seit Scheibe S3 entfallen - die geteilte `GeraetBrotkrume` ist jetzt der EINE Rückweg
+    // „‹ Anlage", keine dreistufige Adresse mehr.
+    expect(screen.queryByRole('link', { name: 'Aufbau' })).toBeNull();
     // Die große Zahl der Bühne ist die Ladeleistung - Zahl und Einheit getrennt gesetzt.
     const held = screen.getByTestId('geraet-held');
     expect(held.querySelector('[data-kachel="leistung"]')).toHaveTextContent(/11\s*kW/);
@@ -158,8 +158,16 @@ describe('OcppWallboxPage integration', () => {
     vi.mocked(api.ocppTransactions).mockResolvedValue([]);
     vi.mocked(api.ocppMeterValues).mockResolvedValue([]);
     render(<OcppWallboxPage siteId="s" chargePointId="CP-1" fallbackTitle="Garage" backHref="#back" />);
-    expect(await zustandsSatz(new RegExp(sentence))).toBeVisible();
-    if (kind === 'offline') expect(screen.getByText('Anschluss 1 zuletzt: Frei')).toBeVisible();
+    if (kind === 'offline') {
+      // vp-anlage-konzept-n1 §6.4 (Scheibe S5): eine nicht erreichbare Wallbox zeigt „Was Sie
+      // prüfen können" statt der bloßen Bühne-Zustandszeile - der generische Satz verschwindet.
+      expect(await screen.findByTestId('geraet-held-stoerung')).toBeVisible();
+      expect(screen.getByText('Was Sie prüfen können')).toBeVisible();
+      expect(screen.queryByTestId('geraet-heldsatz')).toBeNull();
+      expect(screen.getByText('Anschluss 1 zuletzt: Frei')).toBeVisible();
+    } else {
+      expect(await zustandsSatz(new RegExp(sentence))).toBeVisible();
+    }
     // Scheibe 3: die Aktion wohnt in „Technik und Diagnose", nicht mehr an der Bühne.
     const technik = await technikOeffnen();
     if (actionLabel) expect(within(technik).getByRole('button', { name: actionLabel })).toBeVisible();

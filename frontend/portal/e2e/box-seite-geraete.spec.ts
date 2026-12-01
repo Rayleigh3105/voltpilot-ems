@@ -23,7 +23,13 @@ async function oeffne(page: Page, breite: number, frage: string) {
     if (m.type() === 'error') fehler.push(m.text());
   });
   await page.goto(`/e2e/anlagensteuerung.html?${frage}`);
-  if (frage.includes('flaeche=box')) await expect(page.getByRole('heading', { name: 'Geräte an dieser Box' })).toBeVisible();
+  if (frage.includes('flaeche=box')) {
+    // vp-anlage-konzept-n1 §6.5 (Scheibe S5, Review 1 c): „Geräte an dieser Box" steht unter
+    // „Details" (am Telefon zugeklappt) - der Baum auf der Anlage-Seite zeigt die Geräte schon.
+    const details = page.getByTestId('baustein-details');
+    if (!(await details.evaluate((el) => (el as HTMLDetailsElement).open))) await details.locator(':scope > summary').click();
+    await expect(page.getByRole('heading', { name: 'Geräte an dieser Box' })).toBeVisible();
+  }
   return fehler;
 }
 
@@ -42,7 +48,7 @@ async function ohneQuerlauf(page: Page, breite: number) {
 async function ablegen(page: Page, name: string) {
   if (!BILDER) return;
   mkdirSync(BILDER, { recursive: true });
-  await page.getByTestId('baustein-modul').scrollIntoViewIfNeeded();
+  await page.getByTestId('baustein-details').scrollIntoViewIfNeeded();
   await page.screenshot({ path: join(BILDER, `${name}.png`), fullPage: true });
 }
 
@@ -62,7 +68,7 @@ for (const breite of BREITEN) {
     await expect(page.getByTestId('box-last')).toHaveText('Zusammen 12 von 30 Anfragen/min · 305 von 600 Messwerten/min · Last 51 %');
     // Bühne und Liste zählen dieselben Geräte — wie die Box-Zeile im Aufbau („4 Geräte“); WR 3 meldet „Werte ungültig“.
     await expect(page.getByTestId('geraet-heldsatz')).toHaveText('3 von 4 Geräten liefern Daten.');
-    const modul = page.getByTestId('baustein-modul');
+    const modul = page.getByTestId('baustein-details');
     await expect(modul).not.toContainText('DQ-1');
     await expect(modul).not.toContainText('Datenquellen und Geräte');
     await expect(modul.getByRole('button', { name: 'Zuständige Box wechseln für Anlagensteuerung Gore' })).toBeVisible();

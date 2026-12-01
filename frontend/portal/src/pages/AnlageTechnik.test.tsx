@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { heuteBerlin } from '../preisGiltAb';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { BatteryControlSection, StammdatenEditForm, TechnikSection } from './AnlageTechnik';
+import { StammdatenEditForm, TechnikSection } from './AnlageTechnik';
 import {
   type Device,
   type EinheitGeraet,
@@ -239,91 +239,8 @@ function device(over: Partial<Device> = {}): Device {
   };
 }
 
-describe('BatteryControlSection (battery <-> device control path)', () => {
-  it('warns when the battery has no controlling device - and names the gap', () => {
-    render(
-      <BatteryControlSection
-        siteId="s-1"
-        battery={battery({ deviceId: null })}
-        devices={[device()]}
-        onSaved={() => {}}
-      />,
-    );
-    // The no-device warning is a real failure - shown first.
-    expect(screen.getByText(/keinem Gerät zugeordnet/)).toBeInTheDocument();
-    // Seit E5 steht der Speicher in einem Blatt: alle Werte auf einen Blick.
-    expect(screen.getByText(/nicht zugeordnet/)).toBeInTheDocument();
-  });
-
-  it('shows the controlling device and no warning when linked', () => {
-    render(
-      <BatteryControlSection
-        siteId="s-1"
-        battery={battery({ deviceId: 'd-1' })}
-        devices={[device({ id: 'd-1', name: 'Wechselrichter Garage' })]}
-        onSaved={() => {}}
-      />,
-    );
-    expect(screen.queryByText(/keinem Gerät zugeordnet/)).not.toBeInTheDocument();
-    expect(screen.getByText('Wechselrichter Garage')).toBeInTheDocument();
-    expect(screen.getByText('Lade-/Entladeleistung')).toBeInTheDocument();
-  });
-
-  it('offers to add a battery when none exists yet', () => {
-    render(<BatteryControlSection siteId="s-1" battery={null} devices={[]} onSaved={() => {}} />);
-    expect(screen.getByRole('button', { name: /Speicher hinzufügen/ })).toBeInTheDocument();
-  });
-
-  it('beginnt auf Wunsch direkt im Formular („Speicher hinzufügen", „Gerät zuordnen")', () => {
-    render(
-      <BatteryControlSection siteId="s-1" battery={null} devices={[]} onSaved={() => {}} startEditing />,
-    );
-    expect(screen.getByLabelText('Kapazität (kWh) *')).toBeInTheDocument();
-  });
-
-  it('saves parsed params + the chosen controlling device, NEVER the Speicherschonung', async () => {
-    const saveBattery = vi.spyOn(api, 'saveBattery').mockResolvedValue([]);
-    const onSaved = vi.fn();
-    render(
-      <BatteryControlSection
-        siteId="s-1"
-        battery={battery({ deviceId: null })}
-        devices={[device({ id: 'd-1', name: 'WR Nord' }), device({ id: 'd-2', name: 'WR Süd' })]}
-        onSaved={onSaved}
-      />,
-    );
-    fireEvent.click(screen.getByRole('button', { name: /Speicher bearbeiten/ }));
-    // Der Umgang mit dem Speicher hat seine eigene Zeile - nicht hier.
-    expect(screen.queryByRole('radio', { name: /Ausgewogen/ })).toBeNull();
-    fireEvent.change(screen.getByLabelText('Kapazität (kWh) *'), { target: { value: '12,5' } });
-    fireEvent.click(screen.getByRole('combobox', { name: 'Steuerndes Gerät' }));
-    fireEvent.click(screen.getByRole('option', { name: 'WR Süd' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Speicher speichern' }));
-    await waitFor(() => expect(onSaved).toHaveBeenCalled());
-    // No speicherschonung sent - a param edit keeps the customer's stored preset.
-    expect(saveBattery).toHaveBeenCalledWith('s-1', {
-      capacityKwh: 12.5,
-      maxChargeKw: 5,
-      maxDischargeKw: 5,
-      roundtripEfficiencyPct: null,
-      deviceId: 'd-2',
-    });
-    saveBattery.mockRestore();
-  });
-
-  it('no longer shows the Speicherschonung in the battery read view', () => {
-    render(
-      <BatteryControlSection
-        siteId="s-1"
-        battery={battery({ deviceId: 'd-1', speicherschonung: 'ausgewogen' })}
-        devices={[device({ id: 'd-1' })]}
-        onSaved={() => {}}
-      />,
-    );
-    expect(screen.queryByText('Umgang mit dem Speicher')).toBeNull();
-    expect(screen.getByText('Kapazität')).toBeInTheDocument();
-  });
-});
+// `BatteryControlSection` zog nach `components/BatterieBearbeiten.tsx` um (vp-anlage-konzept-n1
+// E3, Scheibe S5) - ihre Fälle stehen seitdem in `components/BatterieBearbeiten.test.tsx`.
 
 // ---------------------------------------------------------------------------
 // Die Seite (E5 = A): eine kurze, sortierte Liste - Werte an der Zeile,
@@ -435,8 +352,13 @@ async function renderEinstellungen(
       onSiteDeleted={() => {}}
     />,
   );
-  // Auf den Asset-Abruf warten, sonst steht die Speicher-Gruppe noch im Skeleton.
-  await screen.findByText(batteryOver == null ? 'Speicher hinzufügen' : 'Kapazität');
+  // Auf den Asset-Abruf warten (vp-anlage-konzept-n1 E3, Scheibe S5: die Speicher-Gruppe
+  // zeigt seitdem nur noch `vpSpeicher`-Zeilen und kann bei einer Anlage ohne solche ganz
+  // fehlen - „Registrierung (MaStR)" der Solaranlage-Gruppe hängt an denselben Abrufen und
+  // steht immer).
+  await waitFor(() => {
+    expect(screen.queryAllByText('wird geladen …')).toHaveLength(0);
+  });
   return {
     onSiteSaved,
     rerender: (next: Site) =>
@@ -469,16 +391,19 @@ async function blatt(name: string): Promise<HTMLElement> {
 }
 
 describe('Einstellungen · die kurze Liste (E5)', () => {
-  it('ordnet alles in drei Gruppen - jede Zeile trägt ihren Wert; "Anlage löschen" ist ein roter Text-Knopf, keine eigene Gruppe mehr', async () => {
+  it('ordnet alles in zwei Gruppen - jede Zeile trägt ihren Wert; "Anlage löschen" ist ein roter Text-Knopf, keine eigene Gruppe mehr', async () => {
     const { restore } = await renderEinstellungen({ maxFeedInKw: 30, tarifArt: 'fest', tarifParamCtKwh: 32.5 });
     for (const [id, titel] of [
       ['technik-anlage', 'Angaben'],
       ['technik-geld', 'Strom & Geld'],
-      ['technik-speicher', 'Speicher'],
     ]) {
       const grp = document.getElementById(id) as HTMLElement;
       expect(within(grp).getByRole('heading', { name: titel })).toBeInTheDocument();
     }
+    // vp-anlage-konzept-n1 E3 (Scheibe S5): ohne von-VoltPilot-eingerichtete Speicher-Zeilen
+    // (`vpSpeicher`) zeigt sich die Gruppe „Speicher" gar nicht mehr - Größe, Umgang und
+    // Netzladen stehen seitdem auf der Gerätezeite des Speichers.
+    expect(document.getElementById('technik-speicher')).toBeNull();
     expect(document.getElementById('technik-weiteres')).toBeNull();
     expect(screen.queryByRole('heading', { name: 'Weiteres' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Anlage löschen' })).toBeInTheDocument();
@@ -486,7 +411,6 @@ describe('Einstellungen · die kurze Liste (E5)', () => {
     expect(zeile('Netzanschluss')).toHaveTextContent('Bezug noch nicht hinterlegt');
     expect(zeile('Netzanschluss')).toHaveTextContent('Einspeisung 30,0');
     expect(zeile('Strompreis')).toHaveTextContent('Fest: 32,5 ct/kWh');
-    expect(zeile('Kapazität')).toHaveTextContent('10,0');
     // vp-standort-konzept §6.2: eine Zeile mit Adresse statt Kurzzeichen/„seit".
     expect(zeile('Standort')).toHaveTextContent('Lindenweg 54, Treuchtlingen');
     restore();
@@ -558,8 +482,6 @@ describe('Einstellungen · die kurze Liste (E5)', () => {
   it('DER Befund bleibt geschlossen: eine Eigenverbrauchs-Anlage erreicht alle Werte', async () => {
     const { restore } = await renderEinstellungen();
     expect(zeile('Strompreis')).toBeInTheDocument();
-    expect(screen.getByRole('switch', { name: 'Netzladen' })).toBeInTheDocument();
-    expect(screen.getByRole('radiogroup', { name: 'Umgang mit dem Speicher' })).toBeInTheDocument();
     // Die Sichtbarkeitsregel bleibt: der anzulegende Wert ist ein DV-Fakt.
     expect(screen.queryByText('Anzulegender Wert')).toBeNull();
     restore();
@@ -606,16 +528,6 @@ describe('Einstellungen · die kurze Liste (E5)', () => {
     restore();
   });
 
-  it('„Kapazität" öffnet direkt das Speicher-Formular - Abbrechen schließt das Blatt', async () => {
-    const { restore } = await renderEinstellungen();
-    const b = await blatt('Kapazität');
-    expect(within(b).getByLabelText('Kapazität (kWh) *')).toBeInTheDocument();
-    expect(within(b).queryByRole('button', { name: /Speicher bearbeiten/ })).toBeNull();
-    fireEvent.click(within(b).getByRole('button', { name: 'Abbrechen' }));
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    restore();
-  });
-
   it('Netzanschluss und Standort öffnen ihr eigenes Feld', async () => {
     const { restore } = await renderEinstellungen({ maxFeedInKw: 30 });
     const netzanschluss = await blatt('Netzanschluss');
@@ -651,6 +563,16 @@ describe('Einstellungen · die kurze Liste (E5)', () => {
     window.location.hash = '#/anlage/s-1/technik?abschnitt=geraet';
     const { restore } = await renderEinstellungen();
     await waitFor(() => expect(window.location.hash).toBe('#/anlage/s-1/modell'));
+    window.location.hash = '';
+    restore();
+  });
+
+  // vp-anlage-konzept-n1 E3 (Scheibe S5): „Größe"/„So nutzt VoltPilot ihn"/„Aus dem Netz
+  // laden" wohnen jetzt auf der Gerätezeite des Speichers - der alte Direktlink springt dorthin.
+  it('führt den alten Direktlink auf „Speicher" auf die Gerätezeite des Wechselrichters', async () => {
+    window.location.hash = '#/anlage/s-1/technik?abschnitt=speicher';
+    const { restore } = await renderEinstellungen();
+    await waitFor(() => expect(window.location.hash).toBe('#/anlage/s-1/geraet/edge-abcdefj/inverter'));
     window.location.hash = '';
     restore();
   });
@@ -1180,107 +1102,9 @@ describe('Einstellungen · "Einspeisung" unter den fünf Angaben (Review 1, Punk
   });
 });
 
-describe('Einstellungen · Schalter wirken direkt - mit Folge und „Rückgängig"', () => {
-  it('Netzladen: die Bedingung steht VOR dem Umlegen an der Zeile', async () => {
-    const { restore } = await renderEinstellungen();
-    const schalter = screen.getByRole('switch', { name: 'Netzladen' });
-    expect(schalter).toHaveAttribute('aria-checked', 'false');
-    expect(schalter.closest('li')).toHaveTextContent('nur ohne EEG-Vergütung');
-    restore();
-  });
-
-  it('Netzladen: speichert als Voll-Repräsentation, nennt die Folge und nimmt sie zurück', async () => {
-    const updateSite = vi
-      .spyOn(api, 'updateSite')
-      .mockImplementation(async (_id, body) => ({ ...eegSite, ...(body as object) }) as Site);
-    const { onSiteSaved, rerender, restore } = await renderEinstellungen({ maxFeedInKw: 75 });
-
-    fireEvent.click(screen.getByRole('switch', { name: 'Netzladen' }));
-    await waitFor(() => expect(onSiteSaved).toHaveBeenCalled());
-    expect(updateSite).toHaveBeenLastCalledWith('s-1', {
-      name: 'Hof Sonnenfeld',
-      biddingZone: 'DE-LU',
-      latitude: null,
-      longitude: null,
-      plantKind: 'eigenverbrauch',
-      anzulegenderWertCtKwh: null,
-      tarifArt: 'ohne',
-      tarifParamCtKwh: null,
-      netzladenErlaubt: true,
-      maxFeedInKw: 75,
-    });
-    expect(await screen.findByText('Ab dem nächsten Fahrplan darf der Speicher aus dem Netz laden.')).toBeInTheDocument();
-
-    // Die Schale reicht den gespeicherten Stand herein - „Rückgängig" baut
-    // auf IHM auf, nicht auf dem Stand vor dem Klick.
-    rerender({ ...eegSite, maxFeedInKw: 80, netzladenErlaubt: true });
-    fireEvent.click(screen.getByRole('button', { name: 'Rückgängig' }));
-    await waitFor(() =>
-      expect(updateSite).toHaveBeenLastCalledWith(
-        's-1',
-        expect.objectContaining({ netzladenErlaubt: false, maxFeedInKw: 80 }),
-      ),
-    );
-    expect(await screen.findByText('Ab dem nächsten Fahrplan lädt der Speicher nur aus Sonnenstrom.')).toBeInTheDocument();
-    // Ein Rückgängig wird nicht selbst wieder rückgängig gemacht.
-    expect(screen.queryByRole('button', { name: 'Rückgängig' })).toBeNull();
-    updateSite.mockRestore();
-    restore();
-  });
-
-  it('Netzladen: eine Ablehnung steht als Satz an der Zeile, nie als Stille', async () => {
-    const updateSite = vi.spyOn(api, 'updateSite').mockRejectedValue(new Error('down'));
-    const { onSiteSaved, restore } = await renderEinstellungen();
-    fireEvent.click(screen.getByRole('switch', { name: 'Netzladen' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('nicht gespeichert');
-    expect(onSiteSaved).not.toHaveBeenCalled();
-    updateSite.mockRestore();
-    restore();
-  });
-
-  it('Umgang mit dem Speicher: wirkt direkt über die volle Speicher-Repräsentation', async () => {
-    const saveBattery = vi
-      .spyOn(api, 'saveBattery')
-      .mockResolvedValueOnce([battery({ deviceId: 'd-1', speicherschonung: 'schonend' })])
-      .mockResolvedValueOnce([battery({ deviceId: 'd-1', speicherschonung: 'ausgewogen' })]);
-    const { restore } = await renderEinstellungen();
-
-    const gruppe = screen.getByRole('radiogroup', { name: 'Umgang mit dem Speicher' });
-    expect(within(gruppe).getByRole('radio', { name: 'Ausgewogen' })).toHaveAttribute('aria-checked', 'true');
-    fireEvent.click(within(gruppe).getByRole('radio', { name: 'Schonend' }));
-
-    await waitFor(() =>
-      expect(saveBattery).toHaveBeenCalledWith('s-1', {
-        capacityKwh: 10,
-        maxChargeKw: 5,
-        maxDischargeKw: 5,
-        roundtripEfficiencyPct: null,
-        deviceId: 'd-1',
-        speicherschonung: 'schonend',
-      }),
-    );
-    // Die Folge ist der Satz der Stufe - und der Weg zurück.
-    expect(await screen.findByText(/längste Lebensdauer/)).toBeInTheDocument();
-    expect(within(gruppe).getByRole('radio', { name: 'Schonend' })).toHaveAttribute('aria-checked', 'true');
-    fireEvent.click(screen.getByRole('button', { name: 'Rückgängig' }));
-    await waitFor(() =>
-      expect(saveBattery).toHaveBeenLastCalledWith('s-1', expect.objectContaining({ speicherschonung: 'ausgewogen' })),
-    );
-    saveBattery.mockRestore();
-    restore();
-  });
-
-  it('Umgang: eine von VoltPilot eingerichtete Stufe wird nicht still ersetzt - erst das Blatt', async () => {
-    const saveBattery = vi.spyOn(api, 'saveBattery');
-    const { restore } = await renderEinstellungen({}, { speicherschonung: 'individuell' });
-    expect(screen.queryByRole('radiogroup', { name: 'Umgang mit dem Speicher' })).toBeNull();
-    const b = await blatt('Umgang mit dem Speicher');
-    expect(within(b).getByText(/Die Auswahl einer Option ersetzt diese Einstellung/)).toBeInTheDocument();
-    expect(saveBattery).not.toHaveBeenCalled();
-    saveBattery.mockRestore();
-    restore();
-  });
-});
+// „Netzladen"/„Umgang mit dem Speicher" zogen auf die Gerätezeite des Speichers um
+// (vp-anlage-konzept-n1 E3, Scheibe S5) - ihre Fälle stehen seitdem in
+// `components/GeraetSpeicherKarte.test.tsx`.
 
 // Scheibe S3 (vp-anlage-konzept-n1, E3 = A): "Profil" entfällt als Kundenzeile - die Registrierung
 // fragt "Zuhause oder Unternehmen" schon, und der Dialog (`ProfilDialog`) ist ersatzlos entfernt.
@@ -1318,14 +1142,13 @@ describe('Einstellungen · von VoltPilot eingerichtet (Schloss)', () => {
   });
 
   // vp-anlage-konzept-n1 Scheibe S3 (Review 1, Punkt 6): die frühere Schutz-Fußzeile der ganzen
-  // Seite (`.vp-set-schutz`) ist entfallen - „EEG: nur Solarladen" wirkt jetzt am Netzladen-
-  // Schalter selbst, der Rest (§14a-Schutz, ggf. Negativpreis-Abregelung) im Netzanschluss-Blatt
-  // unter „Details" (Punkt 7d), dieselbe Ableitung (`protectionItems`) wie bisher.
-  it('„EEG: nur Solarladen" steht am Netzladen-Schalter, §14a im Netzanschluss-Blatt - und behauptet nur, was gilt', async () => {
+  // Seite (`.vp-set-schutz`) ist entfallen - §14a-Schutz (ggf. Negativpreis-Abregelung) steht im
+  // Netzanschluss-Blatt unter „Details" (Punkt 7d). „EEG: nur Solarladen" zog mit dem
+  // Netzladen-Schalter auf die Gerätezeite des Speichers um (Scheibe S5, siehe
+  // `components/GeraetSpeicherKarte.test.tsx`), dieselbe Ableitung (`protectionItems`) wie bisher.
+  it('§14a im Netzanschluss-Blatt - und behauptet nur, was gilt', async () => {
     const { restore } = await renderEinstellungen();
     expect(document.querySelector('.vp-set-schutz')).toBeNull();
-    const netzladenZeile = document.getElementById('technik-netzladen') as HTMLElement;
-    expect(within(netzladenZeile).getByText(/Ihr Speicher wird ausschließlich mit eigenem Solarstrom geladen/)).toBeInTheDocument();
     const dialog = await blatt('Netzanschluss');
     fireEvent.click(within(dialog).getByText('Details'));
     expect(within(dialog).getByText(/§ 14a EnWG/)).toBeInTheDocument();
@@ -1335,10 +1158,8 @@ describe('Einstellungen · von VoltPilot eingerichtet (Schloss)', () => {
     restore();
   });
 
-  it('… und lässt „nur Solarladen" weg, sobald das Netzladen erlaubt ist - dann regelt die Anlage auch bei Negativpreis ab', async () => {
+  it('… und nennt die Börse, sobald das Netzladen erlaubt ist - dann regelt die Anlage auch bei Negativpreis ab', async () => {
     const { restore } = await renderEinstellungen({ netzladenErlaubt: true });
-    const netzladenZeile = document.getElementById('technik-netzladen') as HTMLElement;
-    expect(within(netzladenZeile).queryByText(/ausschließlich mit eigenem Solarstrom/)).toBeNull();
     const dialog = await blatt('Netzanschluss');
     fireEvent.click(within(dialog).getByText('Details'));
     expect(within(dialog).getByText(/§ 14a EnWG/)).toBeInTheDocument();
@@ -1347,25 +1168,10 @@ describe('Einstellungen · von VoltPilot eingerichtet (Schloss)', () => {
   });
 });
 
+// „Speicher hinzufügen"/„Gerät zuordnen" zogen auf die Gerätezeite des Speichers um
+// (vp-anlage-konzept-n1 E3, Scheibe S5) - ihre Fälle stehen seitdem in
+// `components/BatterieBearbeiten.test.tsx`/`components/GeraetSpeicherKarte.test.tsx`.
 describe('Einstellungen · Speicher, Registrierung, Löschen', () => {
-  it('warnt an der Gruppe, wenn der Speicher kein steuerndes Gerät hat - und führt direkt zur Lösung', async () => {
-    const { restore } = await renderEinstellungen({}, { deviceId: null });
-    const gruppe = document.getElementById('technik-speicher') as HTMLElement;
-    expect(within(gruppe).getByText(/keinem Gerät zugeordnet/)).toBeInTheDocument();
-    fireEvent.click(within(gruppe).getByRole('button', { name: 'Gerät zuordnen' }));
-    const b = await screen.findByRole('dialog', { name: 'Speicher' });
-    expect(within(b).getByRole('combobox', { name: 'Steuerndes Gerät' })).toBeInTheDocument();
-    restore();
-  });
-
-  it('bietet ohne Speicher „Speicher hinzufügen" - das Blatt beginnt im Formular', async () => {
-    const { restore } = await renderEinstellungen({}, null);
-    const b = await blatt('Speicher hinzufügen');
-    expect(b).toHaveAccessibleName('Speicher hinzufügen');
-    expect(within(b).getByLabelText('Kapazität (kWh) *')).toBeInTheDocument();
-    restore();
-  });
-
   // Review 1 zu PR #2067, Punkt 1: "Registrierung (MaStR)" ist keine eigene Kundenzeile mehr - die
   // MaStR-Verknüpfung bleibt im Blatt "Einspeisung" erreichbar ("Anlage verknüpfen ›" bzw.
   // "Einheiten verwalten ›" mit schon bestätigten Einheiten).
@@ -1503,7 +1309,7 @@ describe('AP-15 IP-23 · Karte „Gemeinsame Steuerung“ auf der Einstellungs-S
     render(
       <TechnikSection site={eegSite} devices={devices} sites={[eegSite]} onReload={() => {}} onSiteSaved={() => {}} onSiteDeleted={() => {}} />,
     );
-    await screen.findByText('Kapazität');
+    await waitFor(() => expect(screen.queryAllByText('wird geladen …')).toHaveLength(0));
     await waitFor(() => expect(api.gemeinsameSteuerung).toHaveBeenCalled());
     return () => spies.forEach((m) => m.mockRestore());
   }

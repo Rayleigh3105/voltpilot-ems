@@ -743,8 +743,11 @@ function heldWechselrichter(input: GesichtInput, mitSpeicher: boolean): Held {
       werte,
     };
   }
-  // ⚠ DIESELBE Ableitung wie Cockpit und Befehle-Seite - drei Flächen, ein
-  // Satz. Ein eigener hier wäre eine zweite Wahrheit über denselben Sollwert.
+  // ⚠ DIESELBE Ableitung wie Cockpit und Befehle-Seite - auf JENEN Flächen EIN Satz, aber auf
+  // DIESER Geräteseite steht direkt darunter die Karte „Steuerung" mit derselben Ableitung
+  // (`speicherZeile`) - am Speicher-Wechselrichter wäre der Satz hier ein zweites Mal (Review 2
+  // auf PR #2069, vp-anlage-konzept-n1 §6.4/§6.9, Scheibe S5). Die Bühne bleibt bei Zahl, Grafik
+  // und Chips; Zahl, Grafik und Batterie-Chip erzählen hier schon, was das Gerät tut.
   const strip = controlStrip(input.control ?? null, new Date(input.now ?? Date.now()), true);
   // ⚠ Der Freigabe-Stand steht NICHT auf der Bühne: er ist eine Auskunft über
   // das Gerät, keine über den Augenblick - sein Ort ist „Gerät & Verbindung"
@@ -752,7 +755,7 @@ function heldWechselrichter(input: GesichtInput, mitSpeicher: boolean): Held {
   return {
     titel: 'Jetzt',
     kacheln,
-    satz: strip?.sentence ?? null,
+    satz: mitSpeicher ? null : (strip?.sentence ?? null),
     satzTon: strip?.tone === 'warn' ? 'warn' : strip?.tone === 'ok' ? 'ok' : 'off',
     hinweis: strip?.execution ?? strip?.reason ?? null,
     zeilen: [],

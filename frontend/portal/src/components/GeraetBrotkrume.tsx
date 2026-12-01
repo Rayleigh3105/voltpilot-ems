@@ -1,9 +1,8 @@
 import { Icon } from '../../designsystem/components/core/Icon';
 import './GeraetBrotkrume.css';
-import { AUFBAU_REITER } from '../ebenenNav';
 
 /**
- * Der EINE Rückweg einer Geräteseite: `Anlage › Aufbau › {Gerät}`.
+ * Der EINE Rückweg einer Geräteseite: „‹ Anlage".
  *
  * **Der behobene Befund** (Konzept `data/vp-geraeteseite-rahmen-r2` §2.1,
  * Captain-Entscheid D1a): über einer Geräteseite standen DREI Elemente
@@ -12,30 +11,23 @@ import { AUFBAU_REITER } from '../ebenenNav';
  * nicht vorkommt (also war kein Reiter aktiv), und der Link „Zurück zu den
  * Komponenten". Keines davon war die Aussage der Seite.
  *
- * ⚠ **Die Brotkrume ist keine neue Form, sondern die der Ladesäulen-Seite**
- * (`OcppWallboxPage`, PR 530) - sie ist hierher gezogen, damit alle
- * Geräteseiten dieselbe zeigen und nicht jede ihre eigene erfindet.
- *
- * ⚠ Die mittlere Stufe heisst wie der Reiter, auf den sie zeigt
- * (`#/anlage/{id}/modell`, seit „Anlage – neu gedacht" **„Aufbau"**) - aus
- * derselben Konstante `AUFBAU_REITER`. Zwei Wörter für dasselbe Ziel wären
- * eine zweite Wahrheit.
+ * ⚠ **Nur noch EIN Rückweg** (Review 2 auf PR #2069, vp-anlage-konzept-n1
+ * §6.4, Scheibe S5): seit Scheibe S3 ist „Anlage › Aufbau › …" keine echte
+ * dreistufige Adresse mehr - „Aufbau" als eigene Seite ist entfallen, die
+ * Seite heißt seitdem schlicht „Anlage". Ein Pfad mit einer toten mittleren
+ * Stufe ist kein Pfad; der Kopf ist jetzt der EINE Rückweg „‹ Anlage", wie im
+ * Bericht wörtlich vorgesehen.
  */
-export function GeraetBrotkrume({ anlageHref, komponentenHref, titel }: {
-  /** Das Cockpit der Anlage. */
+export function GeraetBrotkrume({ anlageHref }: {
+  /** Die Anlage-Seite, zu der dieser Rückweg führt. */
   anlageHref: string;
-  /** Die Komponenten-Seite - der Wirt, aus dem diese Geräteseite geöffnet wird. */
-  komponentenHref: string;
-  /** Der Name DIESES Geräts; er ist die aktuelle Stufe, kein Link. */
-  titel: string;
 }) {
   return (
     <nav className="vp-geraet-brotkrume" aria-label="Pfad zur Geräteseite">
-      <a href={anlageHref}>Anlage</a>
-      <Icon name="chevron-right" size={13} />
-      <a href={komponentenHref}>{AUFBAU_REITER}</a>
-      <Icon name="chevron-right" size={13} />
-      <span aria-current="page">{titel}</span>
+      <a href={anlageHref}>
+        <Icon name="chevron-left" size={13} />
+        Anlage
+      </a>
     </nav>
   );
 }

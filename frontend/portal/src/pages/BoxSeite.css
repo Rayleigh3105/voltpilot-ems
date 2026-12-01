@@ -11,6 +11,13 @@
   font-weight: 700;
 }
 
+/* „Datenaufzeichnungen löschen" (S5, Review 2): bewusst mit größerem Abstand vom Rest der
+   Details, damit der selten genutzte, zerstörende Knopf nicht im ersten Blick mit „Box tauschen"/
+   „Box entfernen" verwechselt wird. */
+.vp-box-loeschen-zeile {
+  margin: var(--vp-space-5, 24px) 0 0;
+}
+
 .vp-box-oberflaeche {
   align-self: flex-start;
   display: inline-flex;
@@ -86,4 +93,66 @@ div.vp-box-geraet:hover {
 .vp-box-aktionen button, .vp-box-quellen-aktion { border: 0; background: transparent; color: var(--vp-link); font: inherit; font-weight: 700; cursor: pointer; padding: 10px 0; text-align: left; }
 .vp-box-quellen-aktion { justify-self: start; min-height: 44px; display: inline-flex; align-items: center; gap: 4px; text-decoration: none; }
 .vp-box-aktionen button:hover, .vp-box-quellen-aktion:hover { text-decoration: underline; }
+
+/* ===========================================================================
+   Baustein „Box" (vp-anlage-konzept-n1 §6.5, Scheibe S5): Internet · Software ·
+   Geräte suchen - sichtbar statt unter „Details" verborgen.
+   =========================================================================== */
+.vp-box-status-liste {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vp-c-space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.vp-box-status-zeile {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--vp-c-space-2);
+  min-height: 0;
+}
+
+/* Der Grund, wenn „Geräte suchen" gesperrt ist (Leitsatz 6) - direkt unter der Zeile, keine
+   eigene Zeilen-Breite wie `.vp-box-status-zeile`. */
+.vp-box-status-grund {
+  margin-top: -4px;
+}
+
+/* Keine Geräte an dieser Box: der große Einstieg (m1) ersetzt keine Zeile, er steht darunter. */
+.vp-box-status-leer {
+  margin-top: var(--vp-c-space-2);
+}
+
+.vp-box-status-lab {
+  font-size: var(--vp-c-fs-16);
+  color: var(--vp-c-fg);
+}
+
+.vp-box-status-wert {
+  font-size: var(--vp-c-fs-14);
+  color: var(--vp-c-muted-fg);
+  text-align: right;
+}
+
+.vp-box-status-wert.is-warn {
+  color: var(--vp-c-warn-fg);
+}
+
+/* Die Box im Störfall: das Verbindungsbild bleibt, darunter die Handgriffe. */
+.vp-box-offline {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vp-c-space-3);
+  min-width: 0;
+}
+
+.vp-box-offline-titel {
+  margin: 0;
+  font-size: var(--vp-c-fs-16);
+  font-weight: var(--vp-c-fw-700);
+  color: var(--vp-c-fg);
+}
 @media (max-width: 720px) { .vp-box-faehigkeiten { align-items: flex-start; flex-direction: column; } }
