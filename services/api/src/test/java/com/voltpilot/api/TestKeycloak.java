@@ -12,6 +12,7 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.Objects;
 import org.testcontainers.lifecycle.Startable;
 
@@ -56,7 +57,17 @@ public final class TestKeycloak implements Startable {
                 }
             }
             if (container == null) {
-                container = new KeycloakContainer(BILD).withRealmImportFile(REALM_DATEI);
+                // Lauf 708 (api-4): "Timed out waiting for URL to be accessible (.../health/started)"
+                // nach 327 s, Ursache "Connection reset" - kein hängender Keycloak, sondern ein
+                // stark belasteter Runner (acht Teile gleichzeitig: je ein eigener Postgres- UND
+                // dieser eine geteilte Keycloak-Container). Die Bibliothek erlaubt nur EINEN
+                // Startversuch (startupAttempts=1) mit 2 Minuten HTTP-Wartezeit
+                // (ExtendableKeycloakContainer.DEFAULT_STARTUP_TIMEOUT) - unter Last reicht das
+                // nicht, wenn schon das Anlegen des Containers selbst länger braucht. 5 Minuten
+                // lassen demselben einzigen, geteilten Start (nur einmal pro Nachtlauf-Teil, nicht
+                // je Testklasse) mehr Luft, ohne die Prüfung selbst aufzugeben.
+                container = new KeycloakContainer(BILD).withRealmImportFile(REALM_DATEI)
+                        .withStartupTimeout(Duration.ofMinutes(5));
                 container.start();
                 containerStarts++;
                 masterAbdruck = masterAbdruck();
