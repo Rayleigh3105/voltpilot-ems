@@ -227,11 +227,18 @@
   display: contents;
 }
 .vp-kern-karte.is-buehne { order: 1; }
+/* Box-Seite (vp-anlage-konzept-n1 §6.5, Scheibe S5): die drei Zeilen Internet · Software ·
+   Geräte suchen stehen direkt UNTER dem Verbindungsbild - ohne eigene Regel fiel „status" auf
+   den Browser-Standard `order: 0` zurück und rutschte vor die Bühne. */
+.vp-kern-karte.is-status { order: 2; }
 .vp-kern-karte.is-steuerung { order: 2; }
 .vp-kern-karte.is-modul { order: 3; }
 .vp-kern-karte.is-heute { order: 4; }
-/* Die Speicher-Bilanz folgt „Heute“ (gleiche Ordnung, die Quellreihenfolge entscheidet). */
+/* Die Speicher-Bilanz folgt „Heute“ (gleiche Ordnung, die Quellreihenfolge entscheidet); die
+   Speicher-Angaben („Größe", „So nutzt VoltPilot ihn", „Aus dem Netz laden") ebenso - der
+   Bericht liest sie nach „Heute", vor „Steuerung" (§6.4). */
 .vp-kern-karte.is-bilanz { order: 4; }
+.vp-kern-karte.is-speicher { order: 4; }
 .vp-kern-karte.is-aktivitaet { order: 5; }
 .vp-kern-zeile.is-details { order: 6; }
 .vp-kern-zeile.is-knopf { order: 7; }
@@ -263,6 +270,10 @@
     grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
     align-items: start;
     gap: var(--vp-space-4, 16px);
+  }
+  /* Box-Seite (§6.5, Review 1 f): ohne rechte Spalte dieselbe Breite wie „Details" darunter. */
+  .vp-kern-raster.is-einspaltig {
+    grid-template-columns: minmax(0, 1fr);
   }
   .vp-kern-spalte {
     display: flex;
@@ -483,4 +494,12 @@
 .vp-kern-entfernen {
   margin: var(--vp-space-5, 20px) 0 0;
   font-size: var(--vp-text-sm, 0.875rem);
+}
+
+/* Box-Seite (§6.5): „Box tauschen" und „Box entfernen" sind zwei eigene Text-Knöpfe in derselben
+   Zeile - ohne Abstand klebten sie aneinander (Review 1 g). */
+.vp-kern-entfernen-gruppe {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--vp-space-4, 16px);
 }

@@ -25,6 +25,7 @@ import {
   BOX_ROLLE,
   boxSeite,
   GERAETE_HINWEIS,
+  SOFTWARE_LAEUFT_SATZ,
   type BoxSeiteView,
 } from '../boxSeite';
 import { aufbauDerAnlage, type BoxEintrag, type BoxGateway } from '../boxGeraete';
@@ -372,14 +373,10 @@ export function BoxSeiteSection({
             />
           ) : (
             <div className="vp-box-offline" data-testid="box-offline">
+              {/* vp-anlage-konzept-n1 §6.5 (Scheibe S5, Review 1): keine zweite Überschrift „Meldet sich
+                  gerade nicht" - der Kopf trägt das schon als Live-Punkt; hier sagt EIN Satz, was fehlt. */}
               <GeraetBuehne
-                zahl={{
-                  zahl: view.zustand.wort.charAt(0).toUpperCase() + view.zustand.wort.slice(1),
-                  einheit: null,
-                  wort: null,
-                  ton: view.zustand.ton,
-                  key: 'verbindung',
-                }}
+                zahl={null}
                 satz={null}
                 grafik={{ art: 'box', verbunden: false, geraete: block.anzahl ?? 0 }}
               />
@@ -399,16 +396,21 @@ export function BoxSeiteSection({
 
         // --- Status: Internet · Software · Geräte suchen (vp-anlage-konzept-n1 §6.5) ------------------------
         const internet = boxDevice ? verbindungsStand(boxDevice, new Date(now)) : { art: null, schwach: false };
+        // vp-anlage-konzept-n1 §6.5 (Review 1 e): „noch nicht" statt „nicht" - dieselbe Ehrlichkeits-Regel wie
+        // „Ein Soll-Stand ist noch nicht hinterlegt" (boxSeite.ts): unbekannt ist nie eine endgültige Null.
         const internetWert = internet.art === 'kabel'
           ? VERBINDUNG.kabel
           : internet.art === 'wlan'
             ? (internet.schwach ? VERBINDUNG.wlanSchwach : VERBINDUNG.wlanGut)
-            : 'nicht gemeldet';
+            : 'noch nicht gemeldet';
+        // „wird aktualisiert" nur, wenn die Box das WIRKLICH gerade tut (Erstverbindung S2,
+        // SOFTWARE_LAEUFT_SATZ); ein `ton === 'off'` ohne diesen Satz heißt „nicht bewertbar" (kein
+        // Soll-Stand oder kein Register-Eintrag) - nie „wird geprüft", das behauptete eine laufende Prüfung.
         const softwareWert = software?.ton === 'ok'
           ? 'aktuell'
           : software?.ton === 'warn'
             ? 'Update verfügbar'
-            : software?.wert === 'meldet keinen Stand' ? 'unbekannt' : 'wird geprüft';
+            : software?.satz === SOFTWARE_LAEUFT_SATZ ? 'wird aktualisiert' : 'nicht bewertbar';
         const status: BausteinInhalt = {
           titel: 'Box',
           inhalt: (
@@ -427,6 +429,23 @@ export function BoxSeiteSection({
                   ? <GeraeteSuchenKnopf siteId={site.id} boxId={boxDevice.id} lage={sucheLage} grundId="box-geraetesuche-grund" />
                   : <span className="vp-box-status-wert">—</span>}
               </li>
+              {/* Leitsatz 6 (kein toter Knopf ohne Grund): ist „Geräte suchen" gesperrt, steht der Grund
+                  direkt daneben - nicht erst unter „Details" (Review 1 c betraf Liste/Verlauf, nicht dies). */}
+              {boxDevice && !view.geraeteLeer && (
+                <li className="vp-box-status-grund">
+                  <GeraetesucheGrund lage={sucheLage} id="box-geraetesuche-grund" />
+                </li>
+              )}
+              {/* Keine Geräte an dieser Box: der große Einstieg „Geräte suchen" (m1) ist die einzige
+                  Handlung, die jetzt zählt - er bleibt sichtbar, nicht unter „Details" (Review 1 c nannte
+                  nur Liste, Suchverlauf und den Satz „Messwerte, Register …", nie den Leerzustand selbst). */}
+              {view.geraeteLeer && (
+                <li className="vp-box-status-leer">
+                  {boxDevice
+                    ? <GeraetesucheLeer siteId={site.id} boxId={boxDevice.id} satz={view.geraeteLeer} lage={sucheLage} />
+                    : <p className="vp-note">{view.geraeteLeer}</p>}
+                </li>
+              )}
             </ul>
           ),
         };
@@ -455,19 +474,16 @@ export function BoxSeiteSection({
           );
         };
         const liste = block.eintraege.length + block.gateways.length + block.offen.length > 0;
-        const modul: BausteinInhalt = {
-          titel: 'Geräte an dieser Box',
-          // vp-anlage-konzept-n1 §6.5 (Scheibe S5): der Auslöser „Geräte suchen" steht jetzt sichtbar im
-          // Baustein „Box" (oben) - hier nur noch der Grund (falls gesperrt) und im Leerzustand der
-          // große Knopf aus `GeraetesucheLeer` (m1); zwei gleiche Knöpfe auf einer Seite wären einer zu viel.
-          inhalt: (
+        // vp-anlage-konzept-n1 §6.5 (Scheibe S5, Review 1): die Geräte an dieser Box stehen nicht mehr im
+        // ersten Blick - der Baum auf der Anlage-Seite zeigt sie schon, je nach Box. Hier bleibt nur die
+        // Zeile „Geräte suchen" (Baustein „Box", oben); Liste, Suchgrund und Suchverlauf ziehen unter
+        // „Details". Der Auslöser, sein Grund und der große Leerzustand-Einstieg stehen nur noch im
+        // Baustein „Box" (zwei gleiche Knöpfe/Gründe wären einer zu viel; beide bleiben sichtbar,
+        // Leitsatz 6 bzw. m1).
+        const geraeteBlock = (
             <div className="vp-box-geraete-block" data-testid="box-geraete-block">
-              {boxDevice && !view.geraeteLeer && <GeraetesucheGrund lage={sucheLage} id="box-geraetesuche-grund" />}
               {block.summe && <p className="vp-box-last" data-testid="box-last">{block.summe}</p>}
               {block.summeLeer && <p className="vp-note">{block.summeLeer}</p>}
-              {view.geraeteLeer && (boxDevice
-                ? <GeraetesucheLeer siteId={site.id} boxId={boxDevice.id} satz={view.geraeteLeer} lage={sucheLage} />
-                : <p className="vp-note">{view.geraeteLeer}</p>)}
               {liste && (
                 <ul className="vp-geraet-liste vp-box-liste" data-testid="box-geraete">
                   {block.eintraege.map((e) => (
@@ -530,8 +546,7 @@ export function BoxSeiteSection({
                 </button></Recht>
               )}
             </div>
-          ),
-        };
+        );
 
         // --- Aktivität: was die Box ÜBERBRINGT --------------------------------
         // vp-anlage-konzept-n1 §6.5 (Scheibe S5): „Aktivität" zieht unter „Details" - kein
@@ -539,14 +554,20 @@ export function BoxSeiteSection({
         const history = verlauf.history;
 
         // --- Gerät & Verbindung ------------------------------------------------
+        // vp-anlage-konzept-n1 §6.5 (Scheibe S5, Review 1): die Kennung ist keine Angabe für den
+        // ersten Blick (sie steht auf dem Aufkleber der Box) - sie zieht in "Details", wie bei
+        // jedem anderen Gerät auch (GeraetRahmen.kennung bleibt deshalb leer).
         const netzwerk = view.kacheln.find((k) => k.key === 'netzwerk');
-        const detailZeilen: Zeile[] = netzwerk ? [{
-          label: netzwerk.label,
-          wert: netzwerk.wert,
-          detail: [netzwerk.satz, ...netzwerk.zeilen].filter(Boolean).join(' ') || null,
-          ton: netzwerk.ton === 'warn' ? 'warn' : null,
-          mono: netzwerk.mono,
-        }] : [];
+        const detailZeilen: Zeile[] = [
+          { label: 'Kennung', wert: view.kennung, mono: true },
+          ...(netzwerk ? [{
+            label: netzwerk.label,
+            wert: netzwerk.wert,
+            detail: [netzwerk.satz, ...netzwerk.zeilen].filter(Boolean).join(' ') || null,
+            ton: netzwerk.ton === 'warn' ? 'warn' as const : null,
+            mono: netzwerk.mono,
+          }] : []),
+        ];
         const details = {
           kurz: netzwerk && netzwerk.ton !== 'off' ? netzwerk.wert : null,
           inhalt: (
@@ -570,6 +591,8 @@ export function BoxSeiteSection({
                   </a>
                 </p>
               )}
+              <h3 className="vp-box-zwischen">Geräte an dieser Box</h3>
+              {geraeteBlock}
               <h3 className="vp-box-zwischen">Aktivität</h3>
               <p className="vp-note">
                 {GERAETE_BEFEHLE}{' '}
@@ -615,13 +638,12 @@ export function BoxSeiteSection({
           { key: 'purge', label: 'Datenaufzeichnungen löschen …', icon: 'trash', danger: true, onClick: () => setLoeschen('purge'), recht: 'aufzeichnungen.loeschen' },
         ] : [];
         const entfernenLink = boxDevice ? (
-          <>
+          <span className="vp-kern-entfernen-gruppe">
             <Recht aktion="datenquelle.zustaendigkeit">
               <button type="button" className="vp-linklike" onClick={() => setTauschOffen(true)}>
                 Box tauschen
               </button>
             </Recht>
-            {'   '}
             <Recht aktion="komponente.loeschen">
               <button
                 type="button"
@@ -632,7 +654,7 @@ export function BoxSeiteSection({
                 Box entfernen
               </button>
             </Recht>
-          </>
+          </span>
         ) : null;
 
         return (
@@ -643,15 +665,13 @@ export function BoxSeiteSection({
             kopf={{
               titel: view.titel,
               typ: BOX_ROLLE,
-              kennung: view.kennung,
               symbol: { icon: 'cpu', farbe: 'box' },
               zustand: view.zustand,
               frische: boxDevice?.lastSeenAt ?? null,
             }}
             menue={menue}
             veraltet={view.zustand.ton !== 'ok'}
-            bausteine={{ buehne, status, modul }}
-            modulSpalte="links"
+            bausteine={{ buehne, status }}
             details={details}
             technik={technik}
             entfernen={entfernenLink}

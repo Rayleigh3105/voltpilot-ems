@@ -434,6 +434,8 @@ export function GeraetRahmen({
   };
 
   const offen = detailsOffen ?? !isPhone;
+  const rechtsLeer = !bausteine.steuerung && !bausteine.aktivitaet
+    && !(modulSpalte === 'rechts' && bausteine.modul);
   const technikKurz = technik.map((t) => t.titel?.trim() || TECHNIK_TITEL[t.id]).join(' · ');
   const technikHinweis = technik.map((t) => t.hinweis?.trim()).filter(Boolean).join(' · ');
 
@@ -446,7 +448,11 @@ export function GeraetRahmen({
       />
       {kopfBlock}
       {unterKopf}
-      <div className="vp-kern-raster">
+      {/* vp-anlage-konzept-n1 §6.5 (Scheibe S5, Review 1 f): bleibt die rechte Spalte leer (die
+          Box-Seite kennt weder „Steuerung" noch ein rechtes „Modul" noch „Aktivität" mehr), bekäme
+          sie trotzdem ihren Grid-Anteil und die linken Karten wirkten schmaler als „Details" darunter
+          (volle Breite) - eine einspaltige Fläche hält dieselbe Spaltenbreite überall. */}
+      <div className={`vp-kern-raster${rechtsLeer ? ' is-einspaltig' : ''}`}>
         <div className={mitStaffel('vp-kern-spalte is-links', staffel)}>
           {karte('buehne', bausteine.buehne)}
           {karte('status', bausteine.status)}
@@ -455,11 +461,13 @@ export function GeraetRahmen({
           {karte('bilanz', bausteine.bilanz)}
           {karte('speicher', bausteine.speicher)}
         </div>
-        <div className={mitStaffel('vp-kern-spalte is-rechts', staffel)}>
-          {karte('steuerung', bausteine.steuerung)}
-          {modulSpalte === 'rechts' && karte('modul', bausteine.modul)}
-          {karte('aktivitaet', bausteine.aktivitaet)}
-        </div>
+        {!rechtsLeer && (
+          <div className={mitStaffel('vp-kern-spalte is-rechts', staffel)}>
+            {karte('steuerung', bausteine.steuerung)}
+            {modulSpalte === 'rechts' && karte('modul', bausteine.modul)}
+            {karte('aktivitaet', bausteine.aktivitaet)}
+          </div>
+        )}
         {/* Die zwei ruhigen Zeilen stehen am Rechner UNTER beiden Spalten, über
             die volle Breite - in der rechten Spalte machten sie sie doppelt so
             lang wie die linke. */}

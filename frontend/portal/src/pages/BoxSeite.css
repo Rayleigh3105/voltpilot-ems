@@ -108,6 +108,17 @@ div.vp-box-geraet:hover {
   min-height: 0;
 }
 
+/* Der Grund, wenn „Geräte suchen" gesperrt ist (Leitsatz 6) - direkt unter der Zeile, keine
+   eigene Zeilen-Breite wie `.vp-box-status-zeile`. */
+.vp-box-status-grund {
+  margin-top: -4px;
+}
+
+/* Keine Geräte an dieser Box: der große Einstieg (m1) ersetzt keine Zeile, er steht darunter. */
+.vp-box-status-leer {
+  margin-top: var(--vp-c-space-2);
+}
+
 .vp-box-status-lab {
   font-size: var(--vp-c-fs-16);
   color: var(--vp-c-fg);

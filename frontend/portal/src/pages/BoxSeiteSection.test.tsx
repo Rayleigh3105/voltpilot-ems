@@ -503,10 +503,13 @@ describe('BoxSeiteSection · Kern', () => {
     expect(ids).not.toContain('steuerung');
     expect(ids).not.toContain('heute');
     expect(ids).toEqual(['buehne', 'details']);
-    // Die Geräte an der Box stehen als eigener Baustein direkt neben der Bühne (GE-4: „Geräte an dieser Box“ —
-    // vorher „Datenquellen und Geräte“, UEMS AP-06 IP-16).
-    expect(screen.getByTestId('baustein-modul')).toHaveTextContent('Geräte an dieser Box');
-    expect(screen.getByTestId('baustein-modul')).not.toHaveTextContent('Datenquellen und Geräte');
+    // vp-anlage-konzept-n1 §6.5 (Scheibe S5, Review 1 c): „Geräte an dieser Box“ ist kein eigener
+    // Baustein mehr - der Baum auf der Anlage-Seite zeigt die Geräte schon; hier steht nur noch die
+    // Überschrift und die Liste unter „Details“ (GE-4, vorher „Datenquellen und Geräte“, AP-06 IP-16).
+    const details = screen.getByTestId('baustein-details');
+    expect(details).toHaveTextContent('Geräte an dieser Box');
+    expect(details).not.toHaveTextContent('Datenquellen und Geräte');
+    expect(screen.queryByTestId('baustein-modul')).toBeNull();
     // Register hat ein Rechner nicht - Technik & Diagnose führt nur Rohdaten.
     expect(screen.getByTestId('geraet-technik-oeffnen')).toHaveTextContent('Rohdaten');
     expect(screen.getByTestId('geraet-technik-oeffnen')).not.toHaveTextContent('Register');
@@ -545,7 +548,7 @@ describe('BoxSeiteSection · Geräte an dieser Box (GE-4)', () => {
     expect(liste).toHaveTextContent('WAGO PFC200');
     expect(screen.getByTestId('box-last'))
       .toHaveTextContent('Zusammen 12 von 30 Anfragen/min · 305 von 600 Messwerten/min · Last 51 %');
-    const modul = screen.getByTestId('baustein-modul');
+    const modul = screen.getByTestId('baustein-details');
     expect(modul).not.toHaveTextContent('DQ-1');
     expect(modul).not.toHaveTextContent('Datenquellen und Geräte');
     // Bühne und Liste zählen dieselben Geräte.
@@ -599,7 +602,7 @@ describe('BoxSeiteSection · Geräte an dieser Box (GE-4)', () => {
       uemsGeraete: null,
     });
     render(<BoxSeiteSection site={amOrt('site-gore', 'Neue Halle')} boxRef="edge-5mz8bdd" devices={[...d.devices]} />);
-    const modul = await screen.findByTestId('baustein-modul');
+    const modul = await screen.findByTestId('baustein-details');
     await waitFor(() => expect(modul).toHaveTextContent('ist gerade nicht bekannt'));
     expect(modul).not.toHaveTextContent('Anschluss ohne Gerät');
     expect(modul).not.toHaveTextContent('192.168.4.165');
