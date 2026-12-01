@@ -15,7 +15,13 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class SiteRepository {
 
-    private static final String COLUMNS =
+    /**
+     * The one column list for every query that feeds {@link #mapSite}, including
+     * {@link AdminSiteRepository}'s cross-tenant queries - so the two never drift
+     * apart again (a column {@code mapSite} reads but a query's SELECT omits fails
+     * at runtime with "column not found", not at compile time).
+     */
+    static final String COLUMNS =
             "id, name, bidding_zone, latitude, longitude, plant_kind, anzulegender_wert_ct_kwh,"
                     + " marktpraemie_ct_kwh, tarif_art, tarif_param_ct_kwh, netzladen_erlaubt,"
                     + " max_feed_in_kw, leistungspreis_eur_kw, abrechnung_leistung,"
