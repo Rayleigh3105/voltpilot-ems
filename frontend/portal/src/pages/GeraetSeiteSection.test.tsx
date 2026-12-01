@@ -1,6 +1,6 @@
 import { bestandSnapshot, bestandsZeit } from '../test/bestandsschutzSnapshot';
 import { rechteSeed, sichtbareListe } from '../test/rollenFixtures';
-import { setSelbstauskunft } from '../rollen';
+import { setSelbstauskunft, setTechnikSchalter } from '../rollen';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { GeraetSeiteSection } from './GeraetSeiteSection';
@@ -1524,6 +1524,7 @@ describe('GeraetSeiteSection', () => {
 describe('GeraetSeiteSection · Plattform-Sicht', () => {
   afterEach(() => {
     vi.restoreAllMocks();
+    setTechnikSchalter(false);
     // Die Technik-Ansicht ist eine ADRESSE - sie bliebe sonst offen.
     window.location.hash = '';
   });
@@ -1538,6 +1539,7 @@ describe('GeraetSeiteSection · Plattform-Sicht', () => {
 
   it('zeigt dem PLATTFORM-ADMIN nur noch den Weg in die Geräteakte (E4 = A, Scheibe S2)', async () => {
     vi.spyOn(auth, 'isPlatformAdmin').mockReturnValue(true);
+    setTechnikSchalter(true);
     stub();
     render(<GeraetSeiteSection site={site} boxRef="edge-45gz7da" geraetId="inverter" devices={[box]} />);
     await screen.findByRole('heading', { level: 1 });

@@ -4,7 +4,7 @@ import { ApiError, type Device } from '../../api';
 import { api } from '../../apiVoll';
 import { keycloak } from '../../auth';
 import { useGemeinsameSteuerung } from '../../components/GemeinsameSteuerungKarte';
-import { setSelbstauskunft } from '../../rollen';
+import { setSelbstauskunft, setTechnikSchalter } from '../../rollen';
 import { gsBetreiberZustand, gsBlatt, gsProbe } from '../../test/betreiberblattFixtures';
 import { ahrenbergFunktionen } from '../../test/funktionenFixtures';
 import { GS_IDS, gsBoxen, gsDatenquellen, gsEingerichtet } from '../../test/gemeinsameSteuerungFixtures';
@@ -29,13 +29,15 @@ function stelle(zustand: Parameters<typeof gsBetreiberZustand>[0], blatt: Return
 }
 
 const boxen = () => gsBoxen(JETZT).map((b) => ({ ...b, siteId: FIXTURE_IDS.an1 }));
-const plattform = () => { kc.tokenParsed = { realm_access: { roles: ['platform-admin'] } }; };
+// Anlage v1 §6.8 (Scheibe S7): der Schalter „Technik" ist seither zusätzlich zur Rolle nötig.
+const plattform = () => { kc.tokenParsed = { realm_access: { roles: ['platform-admin'] } }; setTechnikSchalter(true); };
 
 beforeEach(() => setSelbstauskunft(rechteSeed('JW').me));
 afterEach(() => {
   vi.restoreAllMocks();
   setSelbstauskunft(null);
   kc.tokenParsed = undefined;
+  setTechnikSchalter(false);
 });
 
 async function blatt() {

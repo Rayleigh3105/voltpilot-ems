@@ -46,7 +46,7 @@ import {
   type BewertungsZeile,
   type ModellWahlZustand,
 } from '../prognose';
-import { showTechnicalLayer } from '../rollen';
+import { showTechnicalLayer, useRollen } from '../rollen';
 import { Button } from '../../designsystem/components/core/Button';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { useIsPhone } from '../useIsPhone';
@@ -186,7 +186,10 @@ export function PrognosePage(props: {
    * Kunde sieht die Treffsicherheit als Zeile im Fahrplan. Derselbe Schalter
    * stellt die Plattform-Vorgabe als Betreiber-Hinweis daneben.
    */
-  const istBetreiber = showTechnicalLayer();
+  // `rollen.standort` (Standort, aus `RechteStandort.Provider`) - NIE `site.id` (die Anlage):
+  // eine Unterstützung ist nie auf eine einzelne Anlage zugewiesen, nur auf ihren Standort.
+  const rollen = useRollen();
+  const istBetreiber = showTechnicalLayer(rollen.standort);
   const [wahl, setWahl] = useState<ModellWahlZustand | null>(null);
   const [schalten, setSchalten] = useState<{ kind: 'load' | 'pv'; model: ForecastModelId } | null>(
     null,

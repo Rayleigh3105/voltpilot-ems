@@ -167,20 +167,6 @@
   margin-left: auto;
   order: 2;
 }
-/* Der technische Einstieg (Plattform-Sicht) steht als eigener Knopf zwischen Zähler und „Gerät hinzufügen“ -
-   er schwebt nie über der Zählzeile. */
-.vp-auf-leiste > .vp-auf-technik-add {
-  flex: 0 0 auto;
-  order: 1;
-  white-space: nowrap;
-}
-/* Schmal rückt er unter die Zeile mit Zähler und „Gerät“ (links), statt über den Hauptknopf zu springen. */
-@container vp-auf (max-width: 719px) {
-  .vp-auf-leiste > .vp-auf-technik-add {
-    order: 3;
-    margin-right: auto;
-  }
-}
 .vp-auf-suche {
   grid-area: suche;
   display: flex;
@@ -1538,4 +1524,29 @@ a.vp-auf-t-titel:hover .vp-auf-t-kuerze,
 .vp-auf-einrichtung > span {
   flex: 1 1 16rem;
   min-width: 0;
+}
+
+/* Anlage v1 §6.8 (Scheibe S7): der gestrichelte Technik-Block unter dem Baum - fasst „Rollen und
+   Zuordnung" und die technischen Einstiege zusammen, nur mit dem Schalter „Technik" sichtbar. */
+.vp-technik-block {
+  margin-top: var(--vp-space-4);
+  padding: var(--vp-space-4);
+  border: 1px dashed var(--vp-field-border);
+  border-radius: var(--vp-radius-md);
+  display: flex;
+  flex-direction: column;
+  gap: var(--vp-space-3);
+}
+.vp-technik-block-titel {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--vp-space-2);
+  font-size: var(--vp-text-meta);
+  color: var(--vp-text-gray);
+}
+.vp-technik-block-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--vp-space-2);
 }

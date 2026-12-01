@@ -16,7 +16,7 @@ import * as auth from '../auth';
 import { entitiesApi } from '../entitiesApi';
 import { consumersApi } from '../consumers/consumersApi';
 import { OHNE_STANDORT } from '../aufbauBaum';
-import { setSelbstauskunft } from '../rollen';
+import { setSelbstauskunft, setTechnikSchalter } from '../rollen';
 import { rechteSeed } from '../test/rollenFixtures';
 import { GS_GOE, GS_TEMPLATES, geraetesucheFaelle } from '../test/geraetesucheFixtures';
 
@@ -602,9 +602,12 @@ describe('AufbauSection · Gerät an einem Gateway hinzufügen (GE-5)', () => {
 });
 
 describe('AufbauSection · ein Eintrag je Kasten (GE-1)', () => {
-  afterEach(() => vi.restoreAllMocks());
+  afterEach(() => { vi.restoreAllMocks(); setTechnikSchalter(false); });
 
   it('liest die Verweise der Anlage: der Fronius trägt seinen Weg, ein Weg ohne Gerät steht als Anschluss da — keine Datenquellen-Zeile', async () => {
+    // Anlage v1 §6.8 (Scheibe S7): der Weg (Protokoll/Adresse) ist Technik - diese Probe prüft genau ihn.
+    vi.spyOn(auth, 'isPlatformAdmin').mockReturnValue(true);
+    setTechnikSchalter(true);
     stub();
     portalVerwaltet();
     vi.spyOn(api, 'datenquellen').mockResolvedValue({
@@ -1260,10 +1263,11 @@ describe('AufbauSection · der Sprung auf EINE Komponente', () => {
   sieht sie ZUSÄTZLICH, an denselben Zeilen.
 */
 describe('AufbauSection · die technische Sicht', () => {
-  afterEach(() => vi.restoreAllMocks());
+  afterEach(() => { vi.restoreAllMocks(); setTechnikSchalter(false); });
 
   async function adminRender() {
     vi.spyOn(auth, 'isPlatformAdmin').mockReturnValue(true);
+    setTechnikSchalter(true);
     stub();
     rendere();
     await zeile('inv');
@@ -1288,7 +1292,7 @@ describe('AufbauSection · die technische Sicht', () => {
   it('legt eine Komponente technisch an - nur nicht zusammengesetzte Typen', async () => {
     await adminRender();
     await waitFor(() => expect(entitiesApi.typeCatalog).toHaveBeenCalled());
-    fireEvent.click(screen.getByRole('button', { name: /Komponente anlegen \(technisch\)/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Komponente technisch anlegen/ }));
     expect(await screen.findByText('Entität anlegen')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('combobox', { name: 'Typ' }));
     expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual(['Wallbox']);
@@ -1299,6 +1303,7 @@ describe('AufbauSection · die technische Sicht', () => {
     // aber seine Werte kommen über den Messpunkt-Katalog der Box, nie über einen hier
     // getippten Kanalnamen - die Pflichtfrage nach einem Messkanal wäre hier sinnlos.
     vi.spyOn(auth, 'isPlatformAdmin').mockReturnValue(true);
+    setTechnikSchalter(true);
     stub();
     vi.spyOn(entitiesApi, 'typeCatalog').mockResolvedValue({
       catalog_version: '1.0.0',
@@ -1311,7 +1316,7 @@ describe('AufbauSection · die technische Sicht', () => {
     rendere();
     await zeile('inv');
     await waitFor(() => expect(entitiesApi.typeCatalog).toHaveBeenCalled());
-    fireEvent.click(screen.getByRole('button', { name: /Komponente anlegen \(technisch\)/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Komponente technisch anlegen/ }));
     const dialog = await screen.findByRole('dialog', { name: 'Entität anlegen' });
     fireEvent.click(within(dialog).getByRole('combobox', { name: 'Typ' }));
     fireEvent.click(screen.getByRole('option', { name: 'Fühler' }));
@@ -1340,7 +1345,7 @@ describe('AufbauSection · die technische Sicht', () => {
     expect(screen.queryAllByTestId('tech-zeile')).toHaveLength(0);
     expect(screen.queryByText('Rollen & Zuordnung')).toBeNull();
     expect(screen.queryByRole('button', { name: /Technisch bearbeiten/ })).toBeNull();
-    expect(screen.queryByRole('button', { name: /Komponente anlegen \(technisch\)/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Komponente technisch anlegen/ })).toBeNull();
     expect(screen.queryByRole('button', { name: /^technisch/ })).toBeNull();
     expect(api.entityStrategies).not.toHaveBeenCalled();
   });

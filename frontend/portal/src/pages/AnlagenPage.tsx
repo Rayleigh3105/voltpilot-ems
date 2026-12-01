@@ -343,6 +343,12 @@ export interface AnlagenPageProps {
   onReload: (selectSiteId?: string) => void;
   isAdmin?: boolean;
   /**
+   * Anlage v1 §6.8 (Scheibe S7): VoltPilot-Betrieb oder Unterstützer ab Einrichten UND der
+   * Schalter „Technik" an (`rollen.showTechnicalLayer`) - als Prop aus demselben Grund wie
+   * `isAdmin` (die Hülle im Einstiegs-Bündel zieht die Rollen-Ableitung nicht mit).
+   */
+  technischeSicht?: boolean;
+  /**
    * Reports the health facts only this page measures (plan / control / battery
    * link) up to the shell, so the top-bar badge and the plant's own Zustand
    * card are ONE truth. Absent facts stay absent — `healthBadge` drops every
@@ -384,7 +390,7 @@ export interface AnlagenPageProps {
  * list when the customer has several.
  */
 export function AnlagenPage(props: AnlagenPageProps) {
-  const { sites, route, onNavigate, isAdmin = false } = props;
+  const { sites, route, onNavigate, isAdmin = false, technischeSicht = false } = props;
   // Eine offene Anlage lädt ihre Verlaufsseiten im Leerlauf vor.
   useVerlaufVorladen(sites.length > 0 && resolveAnlage(sites, route.siteId) != null);
 
@@ -418,7 +424,7 @@ export function AnlagenPage(props: AnlagenPageProps) {
       devicesFetchedAt={props.devicesFetchedAt ?? null}
       sub={route.sub}
       geraet={route.geraet ?? null}
-      isAdmin={isAdmin}
+      technischeSicht={technischeSicht}
       surface={props.surface ?? null}
       betriebsart={props.betriebsart ?? null}
       ladepunktAnzahl={props.ladepunktAnzahl ?? null}
@@ -657,7 +663,7 @@ function AnlagenSubPage({
   devicesFetchedAt,
   sub: adresse,
   geraet,
-  isAdmin,
+  technischeSicht,
   surface,
   betriebsart,
   ladepunktAnzahl,
@@ -672,7 +678,7 @@ function AnlagenSubPage({
   sub: AnlagenSub;
   /** Nur bei `sub === 'geraet'`: WELCHES Gerät die Adresse nennt. */
   geraet: GeraetTarget | null;
-  isAdmin: boolean;
+  technischeSicht: boolean;
   surface: AnlageSurface | null;
   betriebsart: Betriebsart | null;
   ladepunktAnzahl: number | null;
@@ -687,11 +693,9 @@ function AnlagenSubPage({
   // Die REITER dieses Bereichs - aus DEMSELBEN Modell wie die Seitenleiste
   // (`anlageSidebar`), damit Leiste und Reiter nie Verschiedenes behaupten.
   // Ein Bereich, der EINE Seite ist (Cockpit, Steuerung), liefert keine.
-  // `isAdmin` ist das EINE Tor der technischen Sicht (Plattform-Admin, wie
-  // `rollen.showTechnicalLayer`) - hier als Prop, damit die Hülle im
-  // Einstiegs-Bündel nicht die Rollen-Ableitung mitzieht.
-  const technisch = isAdmin;
-  const sidebar = anlageSidebar(surface, undefined, undefined, technisch, betriebsart, ladepunktAnzahl);
+  // Anlage v1 §6.8 (Scheibe S7): der Reiter „Prognosen" entfällt - seine Adresse bleibt über den
+  // gestrichelten Technik-Block erreichbar (AufbauSection.tsx), nie mehr über einen eigenen Reiter.
+  const sidebar = anlageSidebar(surface, undefined, undefined, false, betriebsart, ladepunktAnzahl);
   const tabs = tabsFor(sidebar, sub);
 
   // „Ein Ort fürs Laden" §4.6/§7.1 (E2 = A): „Ladevorgänge“ entfällt für
@@ -815,8 +819,10 @@ function AnlagenSubPage({
         {sub === 'prognose' && (
           <PrognoseSeite site={site} hatFahrplan={(surface?.deepViews ?? []).includes('fahrplan')} />
         )}
-        {/* Das frühere `prognose`: VoltPilot-interne Modellqualität, nur Plattform-Admin. */}
-        {sub === 'prognosemodelle' && technisch && (
+        {/* Das frühere `prognose`: VoltPilot-interne Modellqualität - seit S7 (§6.8) ohne eigenen
+            Reiter, nur noch über den Technik-Block erreicht; der Inhalt bleibt hinter demselben
+            Tor wie zuvor (jetzt mit dem Schalter „Technik"). */}
+        {sub === 'prognosemodelle' && technischeSicht && (
           <PrognosePage sites={[site]} selectedSite={site.id} onSelectSite={() => {}} embedded />
         )}
       {/* Der Aufbau zeigt die Boxen aus der Geräteliste, die die Schale ohnehin

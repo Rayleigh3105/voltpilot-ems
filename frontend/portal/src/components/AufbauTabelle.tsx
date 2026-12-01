@@ -126,6 +126,12 @@ export interface AufbauTabelleProps {
   onKurzblick: (id: string) => void;
   onUebernehmen: (q: AdoptableSource) => void;
   onTechnischUebernehmen: ((q: AdoptableSource) => void) | null;
+  /**
+   * Anlage v1 §6.8 (Scheibe S7): Adresse und Protokoll je Zeile (`vp-auf-t-anbindung`) sind
+   * Technik - sie verschwinden mit dem Schalter „Technik" (`rollen.showTechnicalLayer`) wie jede
+   * andere Technik-Angabe in diesem Baum.
+   */
+  technischeSicht: boolean;
   /** Gerät hinzufügen (an einer Box oder allgemein); null = hier nicht möglich. */
   onGeraetHinzufuegen: ((box: AufbauBox | null) => void) | null;
   /** „Geräte suchen" an einer Box (Gerätesuche); null/absent = hier nicht angeboten. */
@@ -792,7 +798,7 @@ function GeraetZeile({
             )}
             {/* GE-1: der Weg steht am Gerät — ein eigenes Stück der Zeile, das als Ganzes umbricht, nie abgeschnitten
                 hinter dem Modell. */}
-            {!istPlatzhalterVerbinden && g.anbindungText && (
+            {!istPlatzhalterVerbinden && p.technischeSicht && g.anbindungText && (
               <span className="vp-auf-t-anbindung">
                 <Icon name="link" size={12} aria-hidden="true" />
                 <span className="vp-auf-t-kuerze">

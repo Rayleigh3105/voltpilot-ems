@@ -105,7 +105,9 @@ for (const breite of BREITEN) {
   // Weg DQ-1 sind EINE Zeile — der Weg steht als zweite Textzeile darunter, keine Zeile „DQ-1 · Datenquelle“ mehr.
   // Seit GE-3 stehen ihre drei Wechselrichter darunter (eigene Spec `anlagensteuerung-einheiten.spec.ts`).
   test(`Aufbau: die Anlagensteuerung ist EIN Eintrag mit ihrer Anbindung (${breite} px)`, async ({ page }) => {
-    const fehler = await oeffne(page, breite, 'fall=gore&flaeche=aufbau');
+    // Anlage v1 §6.8 (Scheibe S7): Adresse/Protokoll sind Technik - `admin=1` wie der übrige
+    // technische Zeilenklick dieser Bühne, sonst zeigt die Zeile die Anbindung gar nicht.
+    const fehler = await oeffne(page, breite, 'fall=gore&flaeche=aufbau&admin=1');
     const geraete = page.locator('.vp-auf-t-zeile.is-geraet:not(.is-einheit)');
     await expect(geraete).toHaveCount(1);
     await expect(geraete.first()).toContainText('Anlagensteuerung Gore');
@@ -137,7 +139,8 @@ for (const breite of BREITEN) {
   });
 
   test(`Aufbau: zwei Steuerungen an einem Weg sind ein Gateway, ein Weg ohne Gerät ein offener Anschluss (${breite} px)`, async ({ page }) => {
-    const fehler = await oeffne(page, breite, 'fall=gore&flaeche=aufbau&form=gateway');
+    // Anlage v1 §6.8 (Scheibe S7): „Geräte-IDs" ist Technik (anbindungText) - admin=1 wie oben.
+    const fehler = await oeffne(page, breite, 'fall=gore&flaeche=aufbau&form=gateway&admin=1');
     const gateway = page.locator('.vp-auf-t-zeile.is-gateway');
     await expect(gateway).toHaveCount(1);
     await expect(gateway).toContainText('Steuerungen Halle');

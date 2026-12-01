@@ -25,7 +25,7 @@ import '../src/components/GemeinsameSteuerungKarte.css';
 
 /**
  * E2E-Bühne „Fühler anlegen" (Steuerlogik-Konzept Stufe 1, vp-logik-s1-fuehler): der echte Aufbau einer
- * fiktiven Anlage, nur mit ihrer Box und dem Netzanschluss - genug, um „Komponente anlegen (technisch)"
+ * fiktiven Anlage, nur mit ihrer Box und dem Netzanschluss - genug, um „Komponente technisch anlegen"
  * zu öffnen. `?stand=vorher` liefert den Gerätetyp-Katalog OHNE „Fühler" (der Stand vor diesem Auftrag),
  * `?stand=nachher` (Standard) MIT ihm - für die Vorher/Nachher-Bilder im PR, nie eine echte Cloud.
  */

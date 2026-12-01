@@ -19,7 +19,7 @@ import {
 } from '../api';
 import { api } from '../apiVoll';
 import { mittlereMae } from '../prognose';
-import { showTechnicalLayer } from '../rollen';
+import { showTechnicalLayer, useRollen } from '../rollen';
 import { eurAmount, fmtNum } from '../format';
 import { isoDate } from '../periodNav';
 import { SitePicker } from '../components/SitePicker';
@@ -336,6 +336,9 @@ export function FahrplanSection({ site, ladepunkte = null }: { site: Site; ladep
 
 function FahrplanInhalt({ site, ladepunkte }: { site: Site; ladepunkte: number | null }) {
   const { data: plan, loading, err, reload } = useSiteData<SchedulePlan>(site, (id) => api.schedule(id));
+  // `rollen.standort` (Standort, aus `RechteStandort.Provider`) - NIE `site.id` (die Anlage):
+  // eine Unterstützung ist nie auf eine einzelne Anlage zugewiesen, nur auf ihren Standort.
+  const rollen = useRollen();
   const [selSlot, setSelSlot] = useState<number | null>(null);
   const [selPhase, setSelPhase] = useState<number | null>(null);
   // Der Held braucht zwei weitere Wahrheiten neben dem Plan: das Rücklesen des
@@ -941,7 +944,7 @@ function FahrplanInhalt({ site, ladepunkte }: { site: Site; ladepunkte: number |
         lage,
         horizont: horizonNote,
         vorhersage: vorhersageZeile(vorhersage),
-        prognoseSeite: showTechnicalLayer() ? `#/anlage/${site.id}/prognose` : null,
+        prognoseSeite: showTechnicalLayer(rollen.standort) ? `#/anlage/${site.id}/prognose` : null,
         verguetung: verguetungInfo,
         nullstunden: nullstundenNote,
         umstellung,

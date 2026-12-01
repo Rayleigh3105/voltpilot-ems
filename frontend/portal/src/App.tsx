@@ -1,4 +1,4 @@
-import { aktiveKundenbereiche, darf, ohneStandort, RechteStandort, setSelbstauskunft, sichtbareStandorte, teilansichtKopf, useRollen } from './rollen';
+import { aktiveKundenbereiche, darf, ohneStandort, RechteStandort, setSelbstauskunft, showTechnicalLayer, sichtbareStandorte, teilansichtKopf, useRollen, useTechnikSchalter } from './rollen';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '../designsystem/components/core/Button';
 import { Card } from '../designsystem/components/core/Card';
@@ -465,6 +465,10 @@ function LoginScreen({
 function UnifiedPortal() {
   const isAdmin = useMemo(() => isPlatformAdmin(), []);
   const { selbst } = useRollen();
+  // Anlage v1 §6.8 (Scheibe S7): nur zum Abonnieren - der Schalter „Technik" sitzt im Avatar-Menü
+  // der Schale, aber `showTechnicalLayer()` wird hier frisch je Standort gerufen (`technischeSicht`
+  // unten). Ohne dieses Abonnement wüsste dieser Baum nichts von einem Klick auf den Schalter.
+  useTechnikSchalter();
   const [zugriffBeendet, setZugriffBeendet] = useState<string | null>(null);
   const ladeNummer = useRef(0);
   // Die Seitendaten nach Route gehen nur beim ERSTEN Laden vorab hinaus (`seitenVorab.ts`): danach steht die Seite
@@ -2005,6 +2009,7 @@ function UnifiedPortal() {
               onNavigate={navigate}
               onReload={(selectSiteId?: string) => void reload(selectSiteId)}
               isAdmin={isAdmin}
+              technischeSicht={showTechnicalLayer(rechteStandort)}
               onHealthFacts={onHealthFacts}
               surface={surface}
               // AP-13 IP-11 (E2 = A, O18): der EINE Weg „Messstellen dieser Anlage“ — nur, wenn der

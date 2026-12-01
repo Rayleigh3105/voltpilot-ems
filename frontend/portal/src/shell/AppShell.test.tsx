@@ -1,4 +1,4 @@
-import { setSelbstauskunft } from '../rollen';
+import { setSelbstauskunft, technikSchalterAn } from '../rollen';
 import { rechteSeed } from '../test/rollenFixtures';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -15,8 +15,12 @@ import { logout } from '../auth';
 import { DESKTOP_QUERY } from '../useIsPhone';
 
 // Avoid pulling in keycloak-js: the shell only needs a name for the avatar.
+// `isPlatformAdmin` false by default (S7 §6.8: the Technik-Schalter's role check,
+// `rollen.kannTechnikSchalterSehen`, calls it directly) - the installer path below
+// is covered via `setSelbstauskunft`/`rechteSeed` instead of this mock.
 vi.mock('../auth', () => ({
   currentUser: () => ({ name: 'Erika Kaiser', email: 'erika@example.com', roles: [] }),
+  isPlatformAdmin: () => false,
   logout: vi.fn(),
 }));
 
@@ -973,6 +977,33 @@ describe('AP-03 IP-13 · Avatar-Menü Benutzer', () => {
   }
 });
 
+
+describe('Anlage v1 §6.8 (Scheibe S7) · der Technik-Schalter im Avatar-Menü', () => {
+  afterEach(() => { cleanup(); setSelbstauskunft(null); window.localStorage.clear(); });
+
+  for (const [person, sichtbar] of [['JW', false], ['IK', false], ['PH', false], ['TB', true]] as const) {
+    it(`Eintrag „Technik" für ${person}: ${sichtbar}`, () => {
+      setSelbstauskunft(rechteSeed(person).me);
+      render(<AppShell {...baseProps}><div>Inhalt</div></AppShell>);
+      fireEvent.click(screen.getByRole('button', { name: /Konto-Menü/ }));
+      expect(!!screen.queryByRole('menuitemcheckbox', { name: /Technik/ })).toBe(sichtbar);
+    });
+  }
+
+  it('ist aus beim ersten Besuch (default) und schaltet je Klick um, je Person getrennt', () => {
+    setSelbstauskunft(rechteSeed('TB').me);
+    render(<AppShell {...baseProps}><div>Inhalt</div></AppShell>);
+    fireEvent.click(screen.getByRole('button', { name: /Konto-Menü/ }));
+    const eintrag = screen.getByRole('menuitemcheckbox', { name: /Technik/ });
+    expect(eintrag).toHaveAttribute('aria-checked', 'false');
+    expect(eintrag).toHaveTextContent('AUS');
+    fireEvent.click(eintrag);
+    expect(eintrag).toHaveAttribute('aria-checked', 'true');
+    expect(eintrag).toHaveTextContent('AN');
+    // Eine andere Person am selben Browser hat ihren eigenen Schalter.
+    expect(technikSchalterAn()).toBe(true);
+  });
+});
 
 describe('IP-15: Kundenbereich-Wechsel des Partners', () => {
   it('bietet bei mehreren Bereichen nur gültige eigene an, ohne doppelte Einträge je Umfang', () => {

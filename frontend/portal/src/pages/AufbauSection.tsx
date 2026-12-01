@@ -75,6 +75,7 @@ import {
   komponenteHash,
   geraetBearbeitenHash,
   geraetKomponenteBearbeitenHash,
+  hashForRoute,
   komponenteBearbeitenHash,
   modellBearbeitenKomponente,
   ohneAufbauNeu,
@@ -84,6 +85,7 @@ import {
   parseAufbauNeu,
   parseAufbauSuche,
   parseKomponente,
+  standortMessstellenRoute,
   type AufbauNeu,
 } from '../nav';
 import { abschlussTitel, type TypId } from '../anlegenFlow';
@@ -189,7 +191,11 @@ export function AufbauSection({
    */
   standortSicht?: { wechselHref: (anlageId: string) => string } | null;
 }) {
-  const showTechnical = showTechnicalLayer();
+  // `useRollen().standort` (aus `RechteStandort.Provider`, App.tsx) ist der STANDORT der Anlage -
+  // `site.id` wäre die Anlage selbst und träfe die standortbezogene Zelle „Ei" der Matrix nie
+  // (eine Unterstützung ist nie auf eine einzelne Anlage zugewiesen, nur auf ihren Standort).
+  const rollenAufbau = useRollen();
+  const showTechnical = showTechnicalLayer(rollenAufbau.standort);
   const [data, setData] = useState<SiteEntities | null>(null);
   const [dataSiteId, setDataSiteId] = useState<string | null>(null);
   const [topology, setTopology] = useState<SiteTopology | null>(null);
@@ -215,7 +221,6 @@ export function AufbauSection({
   const [addOpen, setAddOpen] = useState(false);
   // Der Geräte-Assistent kommt nachgeladen (`AnlegenFlowLazy`); wer Geräte einrichten darf, hat ihn nach dem ersten
   // Bild schon im Leerlauf geholt - der Klick auf „Hinzufügen“ wartet dann auf kein Netz.
-  const rollenAufbau = useRollen();
   useImLeerlaufLaden(() => void ladeAnlegenFlow().catch(() => undefined), rollenAufbau.darf('geraet.einrichten', rollenAufbau.standort));
   const [addBox, setAddBox] = useState<Device | null>(null);
   // GE-5: das Kennzeichen des Gateways, an dem das Gerät hinzukommt (`?neu=geraet&an=DQ-3`); null = kein Weg vorgegeben.
@@ -1023,6 +1028,7 @@ export function AufbauSection({
           onKurzblick={setKurzblickId}
           onUebernehmen={setAssign}
           onTechnischUebernehmen={showTechnical ? setTechnikAdopt : null}
+          technischeSicht={showTechnical}
           onGeraetHinzufuegen={
             portalManaged ? (b) => oeffneAnlegen(b ? eigeneBoxen.find((d) => d.id === b.id) ?? null : fuehrendeBoxOf(devices, site.id)) : null
           }
@@ -1050,17 +1056,35 @@ export function AufbauSection({
           onAnlageHinzufuegen={() => setAnlageAnlegen(true)}
           onBoxVerwalten={(b) => setBoxVerwalten(b.id)}
           hinweisFor={(g) => g.karte.komponenten.map((c) => zeilenHinweisById.get(c.entityId)).find(Boolean) ?? null}
-          technik={
-            showTechnical ? (
-              <button type="button" className="vp-auf-technik-add" onClick={() => setTechnikDrawer({ mode: 'create' })}>
-                <Icon name="cpu" size={14} /> Komponente anlegen (technisch)
-              </button>
-            ) : null
-          }
+          technik={null}
         />
       )}
 
-      {showTechnical && <RollenZuordnung siteId={site.id} topology={topology} onChanged={setTopology} />}
+      {/* Anlage v1 §6.8 (Scheibe S7): der gestrichelte Technik-Block - "Rollen und Zuordnung" (die
+          Karte bleibt eigenständig, sie zeigt sich selbst nicht ohne Entität) und die Einstiege, die
+          früher verstreut standen (der Werkzeugleisten-Knopf, der eigene Reiter "Prognosen"). "Register"
+          führt auf das Messstellen-Register des Standorts (AP-04 §6.7, `messstelle.ansehen`) - das
+          EINZIGE anlagenübergreifende „Register" dieser Seite; ein Modbus-Register ist je Gerät (eigene
+          Seite) und hat hier keinen sinnvollen EINEN Ziel-Ort. */}
+      {showTechnical && (
+        <div className="vp-technik-block">
+          <h3 className="vp-technik-block-titel"><Icon name="sliders" size={16} /> Technik</h3>
+          <RollenZuordnung siteId={site.id} topology={topology} onChanged={setTopology} />
+          <div className="vp-technik-block-links">
+            <button type="button" className="vp-auf-technik-add" onClick={() => setTechnikDrawer({ mode: 'create' })}>
+              <Icon name="cpu" size={14} /> Komponente technisch anlegen
+            </button>
+            <a className="vp-auf-technik-add" href={`#/anlage/${site.id}/prognosemodelle`}>
+              <Icon name="activity" size={14} /> Prognosen
+            </a>
+            {standortDesBaumsObjekt && (
+              <a className="vp-auf-technik-add" href={hashForRoute(standortMessstellenRoute(standortDesBaumsObjekt.id))}>
+                <Icon name="list" size={14} /> Register
+              </a>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* ---------- Kurzblick (E2) ---------- */}
       <Modal

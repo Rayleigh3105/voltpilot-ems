@@ -198,13 +198,16 @@ export function GemeinsameSteuerungAbschnitt({
   verlustVariante?: VerlustVariante;
 }) {
   if (!daten.sichtbar) return null;
+  // `rollen.standort` (Standort, aus `RechteStandort.Provider`) - NIE `siteId` (die Anlage):
+  // eine Unterstützung ist nie auf eine einzelne Anlage zugewiesen, nur auf ihren Standort.
+  const rollen = useRollen();
   return (
     <section id="technik-gemeinsam" className="vp-einst-grp vp-einst-gemeinsam" aria-labelledby="technik-gemeinsam-h">
       <h3 id="technik-gemeinsam-h">Gemeinsame Steuerung</h3>
       <p className="vp-note">{FLAECHE.karte_erklaerung}</p>
       <GemeinsameSteuerungKarte siteId={siteId} siteDevices={siteDevices} daten={daten} jetzt={jetzt} verlustVariante={verlustVariante} />
       {/* IP-24: unter der Kundenkarte das Betreiber-Blatt — nur hinter dem EINEN Rollen-Tor, nur mit Einrichtung. */}
-      {showTechnicalLayer() && daten.zustand?.eingerichtet && (
+      {showTechnicalLayer(rollen.standort) && daten.zustand?.eingerichtet && (
         <Suspense fallback={null}>
           <GemeinsameSteuerungBetreiberBlatt siteId={siteId} siteDevices={siteDevices} daten={daten} jetzt={jetzt} />
         </Suspense>
@@ -821,7 +824,7 @@ export function TechnikSection({
         <GemeinsameSteuerungAbschnitt siteId={site.id} siteDevices={siteDevices} daten={gemeinsam} deepLinked={anchored === 'gemeinsam'} />
 
         {/* Steuerlogik Stufe 2: Logiken, die auf der Box mitlaufen - nur hinter dem EINEN Rollen-Tor. */}
-        {showTechnicalLayer() && (
+        {showTechnicalLayer(rollen.standort) && (
           <Suspense fallback={null}>
             <SteuerlogikMitlaufBlatt siteId={site.id} />
           </Suspense>

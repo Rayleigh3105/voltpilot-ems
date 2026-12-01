@@ -142,7 +142,7 @@ import { useFreshnessPoll } from '../useFreshnessPoll';
 import { wartetAufBestaetigung } from '../consumers/pendingPoll';
 // LIVE: die Geräteseite zeigt gemessene Ist-Werte und Steuer-Rückmeldungen.
 import { LIST_POLL_MS, LIVE_POLL_MS, SCHNELL_POLL_MS } from '../pollCadence';
-import { showTechnicalLayer } from '../rollen';
+import { showTechnicalLayer, useRollen } from '../rollen';
 import { AnlegenFlowLazy as AnlegenFlow } from '../components/AnlegenFlowLazy';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { UmbenennenDialog, type RenameTarget } from '../components/UmbenennenDialog';
@@ -284,6 +284,10 @@ function GeraetSeiteKern({
    */
   onReload?: (selectSiteId?: string) => void;
 }) {
+  // `rollen.standort` (Standort, aus `RechteStandort.Provider`) - NIE `site.id` (die Anlage):
+  // eine Unterstützung ist nie auf eine einzelne Anlage zugewiesen, nur auf ihren Standort. Früh
+  // abgeleitet, weil Teile unten in einer IIFE stehen (dort selbst kein Hook erlaubt).
+  const rollen = useRollen();
   // Die BOX dieser Adresse - der Schlüssel, unter dem jedes Journal dieses
   // Geräts liegt (geschrieben wird immer über sie). Früh abgeleitet, weil die
   // Abrufe sie brauchen.
@@ -1890,7 +1894,7 @@ function GeraetSeiteKern({
         if (view.diagnose.length > 0) {
           technik.push({ id: 'rohdaten', inhalt: <ZeilenListe zeilen={view.diagnose} /> });
         }
-        if (showTechnicalLayer() && eigenerVerbraucher) {
+        if (showTechnicalLayer(rollen.standort) && eigenerVerbraucher) {
           technik.push({
             id: 'schaltspur',
             inhalt: <SchaltSpurListe siteId={site.id} entityId={eigenerVerbraucher.id} />,
@@ -1899,7 +1903,7 @@ function GeraetSeiteKern({
         {/* E4 = A (Konzept `vp-adminview-konzept-k1` §4.6, Scheibe S2): die
             Admin-Karten entfallen hier - jeder Box-Fakt hat seither genau
             EINEN Ort, die Geräteakte. Für Admins steht nur noch der Weg hin. */}
-        if (showTechnicalLayer()) {
+        if (showTechnicalLayer(rollen.standort)) {
           technik.push({
             id: 'plattform',
             inhalt: (

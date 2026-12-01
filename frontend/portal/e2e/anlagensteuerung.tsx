@@ -18,6 +18,7 @@ import { erzeugerVorgabenApi } from '../src/erzeugerVorgabenApi';
 import { anlagensteuerungGeraetId, einheitGeraetId } from '../src/geraetAdresse';
 import { anbindungApi } from '../src/geraetAnbindung';
 import { anlagensteuerungApi } from '../src/anlagensteuerungApi';
+import { entitiesApi } from '../src/entitiesApi';
 import { meldungenApi } from '../src/meldungenApi';
 import { AufbauSection } from '../src/pages/AufbauSection';
 import { BoxSeiteSection } from '../src/pages/BoxSeiteSection';
@@ -274,6 +275,9 @@ for (const [name, wert] of Object.entries(offen)) {
   offen[name] = belegt[name] ?? (() => Promise.reject(new Error(`E2E-Bühne: ${name} ist nicht belegt`)));
 }
 Object.assign(consumersApi, { list: ok([]), overrides: ok([]), status: ok([]) });
+// Anlage v1 §6.8 (Scheibe S7): mit `admin=1` holt „Komponente technisch anlegen" den Typkatalog
+// beim Einblenden - ohne diese Belegung ein echter, scheiternder Netzzugriff (admin-only-Route).
+Object.assign(entitiesApi, { typeCatalog: ok({ catalog_version: '1', types: [] }) });
 // GE-2: Technik › „Verlauf der Anbindung“ liest das Protokoll des Wegs DQ-1.
 const urheber = { name: 'Ines Kaltenbach', rolle: 'kundenadministrator', art: 'kunde' };
 Object.assign(anbindungApi, {

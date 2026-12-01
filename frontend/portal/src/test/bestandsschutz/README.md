@@ -225,6 +225,14 @@ Not-Aus), ist jetzt EINE Zeile „VoltPilot steuert den Speicher noch nicht ›"
 samt Nachsatz - §6.9, dieselbe Auskunft wie die Steuerungs-Seite selbst, nur an einem Ort. Der Zeichenvergleich
 zeigt genau diese eine Stelle, kein anderes Byte.
 
+**Technik-Einstieg zieht an den Kopf, PR fm/vp-anlage-bau-s7 (vp-anlage-konzept-n1 §6.8, Scheibe S7, 01.12.2026):**
+`geraeteseite.html` verschiebt genau den Knopf „Technik & Diagnose" (`data-testid="geraet-technik-oeffnen"`) vom
+Fuß der Seite (zuletzt neben „Details", unter „Gerät & Verbindung") direkt unter den Kopf - §6.8 verlangt, dass
+die Diagnose mit eingeschaltetem Technik-Schalter oben auf der Geräteseite erscheint. Der Knopf selbst (Symbol,
+Titel, Kurztext, Pfeil) ist byte-für-byte unverändert, nur seine neue Hülle `<div class="vp-kern-technik-oben">`
+ist neu; er trägt weiterhin denselben Inhalt wie zuvor am Fuß. Neu geschrieben mit `vitest -u` am Produktstand;
+der Zeichenvergleich alt/neu zeigt ausschließlich diesen einen Umzug, kein anderes Byte.
+
 Aus `frontend/portal` gezielt ausführen (auch nach einem Rebase):
 
 ```bash

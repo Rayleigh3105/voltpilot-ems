@@ -371,6 +371,13 @@ const kzAusserhalb = kennzahlId(params.get('ausserhalb'));
  */
 const PERSONEN: Record<string, string> = { IK: 'Ines Kaltenbach', PH: 'Peter Hollerbach', CB: 'Claudia Berger', MD: 'Murat Demirci' };
 const person = PERSONEN[params.get('person') ?? ''] ?? null;
+/**
+ * Anlage v1 §6.8 (Scheibe S7): `&admin=1` setzt die Keycloak-Realm-Rolle `platform-admin`
+ * (`isPlatformAdmin()`) - unabhängig von `/me` (`rollen-fixture.ts`), genau wie an den anderen
+ * Bühnen mit diesem Parameter (`boot-flow.tsx`, `anlagensteuerung.tsx`). Opt-in, Vorgabe
+ * unverändert „operator" - keine bestehende Probe dieser Bühne nennt `admin=1`.
+ */
+const ADMIN = params.get('admin') === '1';
 const weltLeer = params.get('welt') === 'leer';
 /**
  * AP-12 IP-14: `&berichte=leer` beginnt ohne Bericht — „Bericht anlegen“ legt BR-2026-0001 an; `&person=CB` ist Claudia
@@ -516,7 +523,7 @@ Object.assign(keycloak, {
   token: 'e2e-token',
   authenticated: true,
   updateToken: async () => false,
-  tokenParsed: { name: person ?? 'Jonas Wendlinger', email: person ? undefined : 'jonas.wendlinger@example.test', realm_access: { roles: ['operator'] } },
+  tokenParsed: { name: person ?? 'Jonas Wendlinger', email: person ? undefined : 'jonas.wendlinger@example.test', realm_access: { roles: ADMIN ? ['platform-admin'] : ['operator'] } },
 });
 
 const halle1 = { id: an1, name: 'Werk Ahrenberg – Halle 1', biddingZone: 'DE-LU' };

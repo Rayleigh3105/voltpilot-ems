@@ -16,7 +16,7 @@ import type {
   TopologyEntity,
   TopologyRoleAssignment,
 } from './api';
-import { isPlatformAdmin } from './auth';
+import { currentUser, isPlatformAdmin } from './auth';
 import { channelLabel } from './channels';
 import { deviceName } from './entityLabel';
 import { defaultRole } from './topology';
@@ -142,20 +142,78 @@ export function useRollen() {
 }
 
 /**
+ * Anlage v1 §6.8 (vp-anlage-konzept-n1, Scheibe S7): die eine Person-Einstellung „Technik" im
+ * Seitenkopf - ein localStorage-Schalter je Person (Schlüssel aus `currentUser().email`, sonst
+ * `anonym`), aus beim ersten Besuch (§6.8: „off by default"). Reiner Anzeige-Schalter, nie eine
+ * zweite Sicherheitsgrenze - jede Handlung prüft weiter ihr eigenes Recht gegen /me.
+ */
+const TECHNIK_SCHALTER_PREFIX = 'vp-technik-schalter:';
+const technikZuhoerer = new Set<() => void>();
+const technikAbonnieren = (f: () => void) => { technikZuhoerer.add(f); return () => { technikZuhoerer.delete(f); }; };
+
+function technikSchalterKey(): string {
+  return TECHNIK_SCHALTER_PREFIX + (currentUser().email ?? 'anonym');
+}
+
+export function technikSchalterAn(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    return window.localStorage.getItem(technikSchalterKey()) === '1';
+  } catch {
+    return false;
+  }
+}
+
+export function setTechnikSchalter(an: boolean): void {
+  if (typeof window !== 'undefined') {
+    try {
+      if (an) window.localStorage.setItem(technikSchalterKey(), '1');
+      else window.localStorage.removeItem(technikSchalterKey());
+    } catch { /* privater Modus: der Schalter bleibt für diese Sitzung nur im Speicher */ }
+  }
+  technikZuhoerer.forEach((f) => f());
+}
+
+export function useTechnikSchalter(): [boolean, (an: boolean) => void] {
+  const an = useSyncExternalStore(technikAbonnieren, technikSchalterAn, () => false);
+  return [an, setTechnikSchalter];
+}
+
+/**
+ * Wer den Schalter „Technik" im Seitenkopf überhaupt sehen darf (§6.8): VoltPilot-Betrieb
+ * unbedingt, Installateure (Partner) erst ab Unterstützer-Umfang „Einrichten" - das neue Recht
+ * `anlage.technische_sicht` der Matrix trägt genau das (Zelle „Ei"). Mit `standort` wie bei
+ * {@link darf} geprüft (eine Anlage-Seite kennt ihren Standort); ohne einen (der Seitenkopf ist
+ * global) genügt irgendein sichtbarer Standort - eine Unterstützung ist nie unternehmensweit
+ * zugewiesen, `darf(aktion, null)` (Unternehmensebene) träfe sie darum nie.
+ */
+export function kannTechnikSchalterSehen(standort: string | null = null): boolean {
+  if (isPlatformAdmin()) return true;
+  if (standort != null) return darf('anlage.technische_sicht', standort);
+  return sichtbareStandorte().some((st) => darf('anlage.technische_sicht', st.id));
+}
+
+/**
  * Portal v3 · M7 — THE single decision for whether the technical/installer
  * layer is shown on the (otherwise customer-facing) Anlagen pages: the entity
  * type badges, raw channels, guard bands, the registry Soll/Ist sync + drift,
  * and the adoption plumbing. Every technical panel gates on THIS helper and
  * nothing else, so the customer view stays free of `Entität`/`Messpunkt`/
- * `Quelle` while a platform-admin sees the same pages with the extra panels
- * added on top (M7 goal: "two views, one product").
+ * `Quelle` while a platform-admin or installer sees the same pages with the
+ * extra panels added on top (M7 goal: "two views, one product").
  *
- * Owner decision (M7): admin-only for now, no separate installer role. When
- * that role arrives it plugs in HERE — one line, one place — and every panel
- * inherits it without another role check leaking into a page.
+ * S7 (§6.8): zusätzlich zur Rolle muss der Schalter „Technik" an sein - eine reine
+ * Anzeige-Einstellung je Person, nie eine zweite Sicherheitsgrenze. Wer den Schalter
+ * sehen darf, entscheidet {@link kannTechnikSchalterSehen}.
+ *
+ * ⚠ Eine GEWÖHNLICHE Funktion, keine Hook - sie läuft auch in `useMemo`/`.map()`/Bedingungen, wo
+ * sie heute schon aufgerufen wird. Reaktiv auf einen Klick im Seitenkopf wird eine Seite dadurch,
+ * dass `AppShell` ihren Inhalt mit dem Schalterstand im `key` neu mountet (ein Wechsel ist selten
+ * und absichtlich ein neuer Blick auf dieselbe Seite) - nie dadurch, dass diese Funktion selbst
+ * einen Hook versteckt.
  */
-export function showTechnicalLayer(): boolean {
-  return isPlatformAdmin();
+export function showTechnicalLayer(standort: string | null = null): boolean {
+  return kannTechnikSchalterSehen(standort) && technikSchalterAn();
 }
 
 export type Role = 'pv' | 'storage' | 'grid' | 'consumer';

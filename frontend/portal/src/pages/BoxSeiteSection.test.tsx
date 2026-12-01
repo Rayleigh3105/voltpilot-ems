@@ -4,6 +4,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { BoxSeiteSection } from './BoxSeiteSection';
 import { BAUSTEIN_ORDNUNG } from '../geraetRahmen';
 import * as auth from '../auth';
+import { setTechnikSchalter } from '../rollen';
 import {
   type CommandHistory,
   type Device,
@@ -452,6 +453,7 @@ describe('BoxSeiteSection', () => {
 describe('BoxSeiteSection · Plattform-Sicht', () => {
   afterEach(() => {
     vi.restoreAllMocks();
+    setTechnikSchalter(false);
     // Die Technik-Ansicht ist eine ADRESSE - sie bliebe sonst für den nächsten Test offen.
     window.location.hash = '';
   });
@@ -466,6 +468,7 @@ describe('BoxSeiteSection · Plattform-Sicht', () => {
 
   it('zeigt dem PLATTFORM-ADMIN nur noch den Weg in die Geräteakte (E4 = A, Scheibe S2)', async () => {
     vi.spyOn(auth, 'isPlatformAdmin').mockReturnValue(true);
+    setTechnikSchalter(true);
     stub();
     render(<BoxSeiteSection site={site} boxRef="edge-45gz7da" devices={[box]} />);
     await screen.findByRole('heading', { level: 1 });

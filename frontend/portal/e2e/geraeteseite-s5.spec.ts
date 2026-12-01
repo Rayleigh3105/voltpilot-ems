@@ -131,3 +131,24 @@ test('Speicher-Baustein: „So nutzt VoltPilot ihn" und „Aus dem Netz laden" w
   await ruhig(page);
   await schiesse(page, 1440, 'speicher-groesse-blatt');
 });
+
+// Befund B14, hier erneut möglich geworden: Scheibe S5 zog „Umgang mit dem Speicher" und
+// „Netzladen" von den Einstellungen (wo B14 ursprünglich behoben wurde, privatkunden-pannen.spec.ts)
+// auf diese Karte um - mit zwei eigenen `<Recht>`-Stellen, erneut ohne Rücksicht aufeinander. Fehlen
+// derselben Person beide Rechte dieser Karte, nennt jetzt EIN Satz oben den Kundenadministrator,
+// beide Zeilen darunter nur noch den kurzen Grund (GeraetSpeicherKarte.tsx, `beideGesperrt`).
+test('Speicher-Baustein nennt den Kundenadministrator nicht zweimal, wenn beide Rechte fehlen (B14)', async ({ page }, info) => {
+  test.skip(info.project.name !== 'desktop-chromium', 'eine Maschine genügt für den Rechte-Text');
+  await page.setViewportSize({ width: 1440, height: 900 });
+  // Bearbeiter an ST-2 (Werk Lindach, nicht dieser Bühne eigener Standort): ohne
+  // `anlage.verwalten` (nur Kundenadministrator/VoltPilot) und ohne `geraet.einrichten` an einem
+  // fremden Standort - beide Zeilen dieser Karte sind damit gesperrt.
+  await page.goto('/e2e/geraeteseite-s5.html?art=hybrid&person=PH');
+  const speicher = page.getByTestId('geraet-speicher');
+  await expect(speicher).toBeVisible();
+  await expect(speicher.getByText('Dafür fehlt Ihnen das Recht. Ihr Kundenadministrator: Jonas Wendlinger.')).toBeVisible();
+  expect(await speicher.getByText('Dafür fehlt Ihnen das Recht.', { exact: true }).count(),
+    'beide gesperrten Zeilen nennen nur den kurzen Grund').toBe(2);
+  const treffer = (await speicher.innerText()).split('Ihr Kundenadministrator: Jonas Wendlinger.').length - 1;
+  expect(treffer, 'der Satz mit dem Kundenadministrator steht höchstens einmal auf der Karte').toBe(1);
+});

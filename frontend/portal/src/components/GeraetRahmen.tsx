@@ -435,11 +435,34 @@ export function GeraetRahmen({
   const technikKurz = technik.map((t) => t.titel?.trim() || TECHNIK_TITEL[t.id]).join(' · ');
   const technikHinweis = technik.map((t) => t.hinweis?.trim()).filter(Boolean).join(' · ');
 
+  // Anlage v1 §6.8 (Scheibe S7): mit dem Technik-Schalter an steht die Diagnose oben auf der
+  // Geräteseite, nicht mehr unter „Details" am Fuß - derselbe Einstieg (`hatTechnik` kommt bereits
+  // über `showTechnicalLayer()` vom Aufrufer), nur sein Platz ist neu.
+  const technikEinstieg = hatTechnik && (
+    <button
+      type="button"
+      className="vp-kern-zeile is-knopf"
+      data-testid="geraet-technik-oeffnen"
+      onClick={() => technikOeffnen()}
+    >
+      <Icon name="sliders" size={18} />
+      <span>
+        <span className="t">{TECHNIK_ANSICHT_TITEL}</span>
+        <span className="k">
+          {technikKurz}
+          {technikHinweis && <b className="h">{` · ${technikHinweis}`}</b>}
+        </span>
+      </span>
+      <Icon name="chevron-right" size={16} />
+    </button>
+  );
+
   return (
     <div className={`vp-geraet vp-kern${veraltet ? ' is-veraltet' : ''}`} data-testid={testId}>
       <GeraetBrotkrume anlageHref={brotkrume.anlageHref} />
       {kopfBlock}
       {unterKopf}
+      {technikEinstieg && <div className="vp-kern-technik-oben">{technikEinstieg}</div>}
       {/* vp-anlage-konzept-n1 §6.5 (Scheibe S5, Review 1 f): bleibt die rechte Spalte leer (die
           Box-Seite kennt weder „Steuerung" noch ein rechtes „Modul" noch „Aktivität" mehr), bekäme
           sie trotzdem ihren Grid-Anteil und die linken Karten wirkten schmaler als „Details" darunter
@@ -484,24 +507,6 @@ export function GeraetRahmen({
               </summary>
               <div className="vp-kern-zeile-inhalt">{details.inhalt}</div>
             </details>
-          )}
-          {hatTechnik && (
-            <button
-              type="button"
-              className="vp-kern-zeile is-knopf"
-              data-testid="geraet-technik-oeffnen"
-              onClick={() => technikOeffnen()}
-            >
-              <Icon name="sliders" size={18} />
-              <span>
-                <span className="t">{TECHNIK_ANSICHT_TITEL}</span>
-                <span className="k">
-                  {technikKurz}
-                  {technikHinweis && <b className="h">{` · ${technikHinweis}`}</b>}
-                </span>
-              </span>
-              <Icon name="chevron-right" size={16} />
-            </button>
           )}
         </div>
       </div>
