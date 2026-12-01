@@ -54,6 +54,7 @@ export function TariffFields({
   storedPriceMode,
   paramError = null,
   bisherText = null,
+  kompakt = false,
 }: {
   tarifArt: TarifArt;
   onTarifArt: (art: TarifArt) => void;
@@ -79,6 +80,16 @@ export function TariffFields({
    * Änderung galt; fehlt bei der ersten Angabe (nichts zum Vergleichen).
    */
   bisherText?: string | null;
+  /**
+   * vp-anlage-konzept-n1 Scheibe S3 (Review 1, Punkt 3, Bericht §6.6): die Angabe "Strompreis"
+   * zeigt die Schnell/Genau-Wahl nicht als zwei Karten, sondern als EINEN Link "Genauer:
+   * Preisblatt eingeben" - derselbe Zustandswechsel, nur im ersten Blick ruhiger. Bei "Fest"
+   * heißt das Feld "Was zahlen Sie je kWh?" mit dem Hinweis "Steht auf Ihrer Stromrechnung." -
+   * nur dort, "Dynamisch" behält sein eigenes, zutreffenderes Wording (ein Aufschlag ist etwas
+   * anderes als "was Sie je kWh zahlen"). Nur dieser EINE Aufrufer setzt die Flagge; der
+   * Anlege-Assistent und der Admin-Anlegen-Drawer behalten ihre bestehende, ausführlichere Form.
+   */
+  kompakt?: boolean;
 }) {
   // Die Entwürfe der jeweils anderen Tarifart. Bewusst lokal: sie sind reine
   // Eingabe-Ergonomie, gespeichert wird immer nur der Wert der aktuellen Art.
@@ -123,10 +134,10 @@ export function TariffFields({
       <div className="vp-tarif-field">
         <VpPicker
           id={`${idPrefix}-tarifart`}
-          label="Stromtarif"
+          label={kompakt ? 'Strompreis' : 'Stromtarif'}
           options={[
             { value: 'dynamisch', label: 'Dynamisch (Börsenpreis-gekoppelt)' },
-            { value: 'fest', label: 'Fest (ct/kWh)' },
+            { value: 'fest', label: kompakt ? 'Fester Preis (ct/kWh)' : 'Fest (ct/kWh)' },
             { value: 'ohne', label: 'Ohne Angabe' },
           ]}
           value={tarifArt}
@@ -140,7 +151,16 @@ export function TariffFields({
         )}
       </div>
 
-      {modeChoice && (
+      {modeChoice && kompakt && priceMode === 'schnell' && (
+        <button
+          type="button"
+          className="vp-linklike vp-tarif-genauer"
+          onClick={() => onPriceMode?.('genau')}
+        >
+          Genauer: Preisblatt eingeben
+        </button>
+      )}
+      {modeChoice && (!kompakt || priceMode === 'genau') && (
         <fieldset className="vp-pricemode">
           <legend className="vp-tarif-label">Wie genau möchten Sie den Bezugspreis angeben?</legend>
           <div className="vp-pricemode-cards">
@@ -182,7 +202,7 @@ export function TariffFields({
           <Input
             ref={paramRef}
             id={`${idPrefix}-param`}
-            label={field.label}
+            label={kompakt && tarifArt === 'fest' ? 'Was zahlen Sie je kWh?' : field.label}
             placeholder={field.placeholder}
             inputMode="decimal"
             value={param}
@@ -200,7 +220,7 @@ export function TariffFields({
             </p>
           )}
           <p className="vp-note" style={{ margin: 0 }}>
-            {field.help}
+            {kompakt && tarifArt === 'fest' ? 'Steht auf Ihrer Stromrechnung.' : field.help}
           </p>
           {warning && <p className="vp-tarif-warn">{warning}</p>}
         </div>

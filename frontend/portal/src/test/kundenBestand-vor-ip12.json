@@ -1320,6 +1320,13 @@
       "grund": "Konzept Anlage-Flow a1 (Captain 23.10.2026, D1 = B, D2-D9 = A), F4: das Preis-Feld zeigt seinen Satz am Feld (eigene Prüfung oder Ablehnung des Servers); Beschriftung, Wert und Handler bleiben."
     },
     {
+      "datei": "components/TariffFields.tsx",
+      "vorher": "20ca3ef57ec1004ac39a220c8b3382263306c7c223f93dfaa468cdc81e917a91",
+      "nachher": "8bd7a2046d8b7ee1035604b7dbd87f4e0392382d875cc15111af0f161d672e17",
+      "commit": "fm/vp-anlage-bau-s3",
+      "grund": "vp-anlage-konzept-n1 Scheibe S3 (Review 1, Punkt 3, Bericht §6.6): die Angabe „Strompreis“ (nicht mehr „Stromtarif“) beschriftet ihr Feld bei „Fest“ mit „Was zahlen Sie je kWh?“ statt „Arbeitspreis (all-in, brutto) (ct/kWh)“ - neue Flagge `kompakt` an `TariffFields`, nur dieser eine Aufrufer (`StromtarifEditor`) setzt sie; Wert, Prüfung und Handler bleiben."
+    },
+    {
       "datei": "components/AnlageFlow.tsx",
       "vorher": "bbcd95b7eab4a29ed774fb5c9d495d51677b93d1a581fe43dee01989f1554349",
       "nachher": null,

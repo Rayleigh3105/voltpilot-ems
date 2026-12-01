@@ -181,7 +181,10 @@ export const SETTING_DEFS: Record<ModeSettingId, ModeSettingDef> = {
   },
   stromtarif: {
     id: 'stromtarif',
-    label: 'Stromtarif',
+    // vp-anlage-konzept-n1 Scheibe S3 (Review 1, Punkt 3, Bericht §6.6): die Zeile/das Blatt
+    // heißen "Strompreis" - "Stromtarif" bleibt der Fachbegriff im Glossar (`glossar.ts`) und in
+    // der Umzugs-Karte, unabhängig von dieser einen Zeilen-Beschriftung.
+    label: 'Strompreis',
     // Der Stromtarif wird vom Markt-Modus beansprucht (Eigenverbrauch ist kein
     // Modus mehr, report §3.3) — seit E1 WOHNT er aber auf der Einstellungs-
     // Seite, sonst wäre er auf einer Eigenverbrauchs-Anlage unerreichbar.

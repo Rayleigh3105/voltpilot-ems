@@ -79,9 +79,9 @@ test.describe('Stromtarif: Gilt ab', () => {
     await verdrahte(page);
     await page.goto('/e2e/meine-anlage.html?fall=ohne');
     await expect(page.locator('#technik-anlage')).toBeVisible();
-    await page.locator('#technik-anlage').getByRole('button', { name: /Stromtarif/ }).first().click();
-    const blatt = page.getByRole('dialog', { name: 'Stromtarif' });
-    await expect(blatt.getByRole('combobox', { name: 'Stromtarif' })).toBeVisible();
+    await page.locator('#technik-anlage').getByRole('button', { name: /Strompreis/ }).first().click();
+    const blatt = page.getByRole('dialog', { name: 'Strompreis' });
+    await expect(blatt.getByRole('combobox', { name: 'Strompreis' })).toBeVisible();
     await expect(blatt.getByTestId('preis-gilt-ab')).toHaveCount(0);
   });
 
@@ -92,14 +92,14 @@ test.describe('Stromtarif: Gilt ab', () => {
       await page.goto('/e2e/meine-anlage.html?fall=mit-tarif');
       await expect(page.locator('#technik-anlage')).toBeVisible();
 
-      await page.locator('#technik-anlage').getByRole('button', { name: /Stromtarif/ }).first().click();
-      const blatt = page.getByRole('dialog', { name: 'Stromtarif' });
+      await page.locator('#technik-anlage').getByRole('button', { name: /Strompreis/ }).first().click();
+      const blatt = page.getByRole('dialog', { name: 'Strompreis' });
       const feld = blatt.getByTestId('preis-gilt-ab');
       await expect(feld).toContainText('Gilt ab heute');
       await expect(feld).toContainText('Ab heute. Die Erlöse der Tage davor bleiben, wie sie waren.');
       await expect(blatt).toContainText('Bisher 30,0 ct/kWh.');
 
-      await blatt.getByLabel('Arbeitspreis (all-in, brutto) (ct/kWh)').fill('32,5');
+      await blatt.getByLabel('Was zahlen Sie je kWh?').fill('32,5');
       await ohneUeberlauf(page, breite, 'tarif-ab-heute');
 
       // Ein Tipp auf „ändern“ öffnet die drei Antworten.

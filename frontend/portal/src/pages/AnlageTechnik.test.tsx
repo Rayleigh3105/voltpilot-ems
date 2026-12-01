@@ -523,7 +523,7 @@ describe('Einstellungen · die kurze Liste (E5)', () => {
     expect(zeile('Name')).toHaveTextContent('Hof Sonnenfeld');
     expect(zeile('Netzanschluss')).toHaveTextContent('Bezug noch nicht hinterlegt');
     expect(zeile('Netzanschluss')).toHaveTextContent('Einspeisung 30,0');
-    expect(zeile('Stromtarif')).toHaveTextContent('Fest: 32,5 ct/kWh');
+    expect(zeile('Strompreis')).toHaveTextContent('Fest: 32,5 ct/kWh');
     expect(zeile('Kapazität')).toHaveTextContent('10,0');
     // vp-standort-konzept §6.2: eine Zeile mit Adresse statt Kurzzeichen/„seit".
     expect(zeile('Standort')).toHaveTextContent('Lindenweg 54, Treuchtlingen');
@@ -534,7 +534,7 @@ describe('Einstellungen · die kurze Liste (E5)', () => {
     const { restore } = await renderEinstellungen({ tarifArt: 'fest', tarifParamCtKwh: 32.5 });
     const angaben = document.getElementById('technik-anlage')!;
     const zeilen = within(angaben).getAllByRole('button').map((b) => b.textContent ?? '');
-    const reihenfolge = ['Stromtarif', 'Einspeisung', 'Netzanschluss', 'Standort', 'Name'];
+    const reihenfolge = ['Strompreis', 'Einspeisung', 'Netzanschluss', 'Standort', 'Name'];
     const indizes = reihenfolge.map((label) => zeilen.findIndex((t) => t.startsWith(label)));
     expect(indizes.every((i) => i >= 0)).toBe(true);
     expect(indizes).toEqual([...indizes].sort((a, b) => a - b));
@@ -595,7 +595,7 @@ describe('Einstellungen · die kurze Liste (E5)', () => {
 
   it('DER Befund bleibt geschlossen: eine Eigenverbrauchs-Anlage erreicht alle Werte', async () => {
     const { restore } = await renderEinstellungen();
-    expect(zeile('Stromtarif')).toBeInTheDocument();
+    expect(zeile('Strompreis')).toBeInTheDocument();
     expect(screen.getByRole('switch', { name: 'Netzladen' })).toBeInTheDocument();
     expect(screen.getByRole('radiogroup', { name: 'Umgang mit dem Speicher' })).toBeInTheDocument();
     // Die Sichtbarkeitsregel bleibt: der anzulegende Wert ist ein DV-Fakt.
@@ -698,7 +698,7 @@ describe('Einstellungen · die kurze Liste (E5)', () => {
   it('ein Direktlink auf eine einzelne Angabe öffnet ihr Blatt, nicht nur die Gruppe', async () => {
     window.location.hash = '#/anlage/s-1/technik?abschnitt=stromtarif';
     const { restore } = await renderEinstellungen({ tarifArt: 'fest', tarifParamCtKwh: 32.5 });
-    const tarif = await screen.findByRole('dialog', { name: 'Stromtarif' });
+    const tarif = await screen.findByRole('dialog', { name: 'Strompreis' });
     expect(tarif).toBeInTheDocument();
     fireEvent.click(within(tarif).getByRole('button', { name: 'Abbrechen' }));
     window.location.hash = '';
@@ -732,7 +732,7 @@ describe('Einstellungen · Stromtarif im Blatt', () => {
       null,
       planWithPrice(),
     );
-    const b = await blatt('Stromtarif');
+    const b = await blatt('Strompreis');
     expect(within(b).getByText('Wirkt auf: Fahrplan')).toBeInTheDocument();
     expect(within(b).getByText('Wirkt auf: Erlöse')).toBeInTheDocument();
     expect(within(b).getByText('Bewertet')).toBeInTheDocument();
@@ -748,9 +748,33 @@ describe('Einstellungen · Stromtarif im Blatt', () => {
     restore();
   });
 
+  // Review 1 Punkt 3 (§6.2/§6.6): "Was zahlen Sie je kWh?" statt "Arbeitspreis (all-in, brutto)",
+  // die Schnell/Genau-Wahl steht im ersten Blick nicht als zwei Karten, sondern als EIN Link.
+  // "Genauer" gilt nur für die strukturierte Wahl (dynamisch/ohne, `showSupplyPriceFields`) - bei
+  // "Fest" zeigt das Blatt die Bezugspreis-Komponenten ohnehin ohne eigene Schnell/Genau-Wahl.
+  it('zeigt "Genauer: Preisblatt eingeben" statt der Schnell/Genau-Karten - derselbe Wechsel dahinter', async () => {
+    const { restore } = await renderEinstellungen({ tarifArt: 'dynamisch', tarifParamCtKwh: 18 });
+    const b = await blatt('Strompreis');
+    const link = await within(b).findByRole('button', { name: 'Genauer: Preisblatt eingeben' });
+    expect(within(b).queryByRole('radio', { name: /Genau/ })).toBeNull();
+    fireEvent.click(link);
+    expect(within(b).getByRole('radio', { name: /Genau/ })).toBeInTheDocument();
+    expect(within(b).queryByRole('button', { name: 'Genauer: Preisblatt eingeben' })).toBeNull();
+    restore();
+  });
+
+  it('bei "Fest" zeigt das Blatt "Was zahlen Sie je kWh?" - ohne eigene Schnell/Genau-Wahl', async () => {
+    const { restore } = await renderEinstellungen({ tarifArt: 'fest', tarifParamCtKwh: 30 });
+    const b = await blatt('Strompreis');
+    expect(within(b).getByLabelText('Was zahlen Sie je kWh?')).toBeInTheDocument();
+    expect(within(b).getByText('Steht auf Ihrer Stromrechnung.')).toBeInTheDocument();
+    expect(within(b).queryByRole('button', { name: 'Genauer: Preisblatt eingeben' })).toBeNull();
+    restore();
+  });
+
   it('ohne Fahrplan wird KEINE Zahl erfunden - das Blatt sagt, was fehlt', async () => {
     const { restore } = await renderEinstellungen({ tarifArt: 'dynamisch', tarifParamCtKwh: 18 });
-    const b = await blatt('Stromtarif');
+    const b = await blatt('Strompreis');
     const vorschau = await waitFor(() => {
       const el = b.querySelector('.vp-setting-preview');
       expect(el).not.toBeNull();
@@ -763,7 +787,7 @@ describe('Einstellungen · Stromtarif im Blatt', () => {
 
   it('„Gilt ab …“: vorbelegt mit heute, nur ab dem ZWEITEN Wert (vp-tarif-ab-tag/vp-anlage-s4)', async () => {
     const { restore } = await renderEinstellungen({ maxFeedInKw: 75 });
-    const b = await blatt('Stromtarif');
+    const b = await blatt('Strompreis');
     // Ein Tarif „Ohne Angabe“ (der erste Wert) fragt nichts - keine Zeile.
     expect(within(b).queryByTestId('preis-gilt-ab')).toBeNull();
     restore();
@@ -777,13 +801,13 @@ describe('Einstellungen · Stromtarif im Blatt', () => {
       tarifArt: 'fest', tarifParamCtKwh: 30, maxFeedInKw: 75,
     });
 
-    const b = await blatt('Stromtarif');
+    const b = await blatt('Strompreis');
     const feld = within(b).getByTestId('preis-gilt-ab');
     expect(feld.querySelector('.vp-giltab-zeile')?.textContent).toBe('Gilt ab heuteändern');
     expect(within(b).getByText('Bisher 30,0 ct/kWh.')).toBeInTheDocument();
     expect(within(feld).getByText('Ab heute. Die Erlöse der Tage davor bleiben, wie sie waren.')).toBeInTheDocument();
     fireEvent.click(within(feld).getByRole('button', { name: 'ändern' }));
-    fireEvent.change(within(b).getByLabelText('Arbeitspreis (all-in, brutto) (ct/kWh)'), { target: { value: '32,5' } });
+    fireEvent.change(within(b).getByLabelText('Was zahlen Sie je kWh?'), { target: { value: '32,5' } });
     fireEvent.click(within(feld).getByRole('radio', { name: /Schon immer/ }));
     expect(
       within(feld).getByText('Alle bisherigen Erlöse werden mit dem neuen Wert neu berechnet.'),
@@ -808,12 +832,12 @@ describe('Einstellungen · Stromtarif im Blatt', () => {
       tarifArt: 'fest', tarifParamCtKwh: 30, maxFeedInKw: 75,
     });
 
-    const b = await blatt('Stromtarif');
+    const b = await blatt('Strompreis');
     const feld = within(b).getByTestId('preis-gilt-ab');
     fireEvent.click(within(feld).getByRole('button', { name: 'ändern' }));
     fireEvent.click(within(feld).getByRole('radio', { name: /Ab einem Tag/ }));
     expect(within(feld).getByText(/Bis dahin gilt der bisherige Wert\./)).toBeInTheDocument();
-    fireEvent.change(within(b).getByLabelText('Arbeitspreis (all-in, brutto) (ct/kWh)'), { target: { value: '32,5' } });
+    fireEvent.change(within(b).getByLabelText('Was zahlen Sie je kWh?'), { target: { value: '32,5' } });
     fireEvent.click(within(b).getByRole('button', { name: 'Speichern' }));
 
     await waitFor(() => expect(onSiteSaved).toHaveBeenCalled());
@@ -834,10 +858,10 @@ describe('Einstellungen · Stromtarif im Blatt', () => {
       .mockResolvedValue({ ...eegSite, tarifArt: 'fest', tarifParamCtKwh: 32.5 });
     const { onSiteSaved, restore } = await renderEinstellungen({ maxFeedInKw: 75 });
 
-    const b = await blatt('Stromtarif');
-    fireEvent.click(within(b).getByRole('combobox', { name: 'Stromtarif' }));
-    fireEvent.click(screen.getByRole('option', { name: 'Fest (ct/kWh)' }));
-    fireEvent.change(within(b).getByLabelText('Arbeitspreis (all-in, brutto) (ct/kWh)'), { target: { value: '32,5' } });
+    const b = await blatt('Strompreis');
+    fireEvent.click(within(b).getByRole('combobox', { name: 'Strompreis' }));
+    fireEvent.click(screen.getByRole('option', { name: 'Fester Preis (ct/kWh)' }));
+    fireEvent.change(within(b).getByLabelText('Was zahlen Sie je kWh?'), { target: { value: '32,5' } });
     fireEvent.click(within(b).getByRole('button', { name: 'Speichern' }));
 
     await waitFor(() => expect(onSiteSaved).toHaveBeenCalled());
@@ -867,14 +891,14 @@ describe('Einstellungen · Stromtarif im Blatt', () => {
       .mockResolvedValue({ ...eegSite, tarifArt: 'fest', tarifParamCtKwh: 32.5 });
     const { onSiteSaved, restore } = await renderEinstellungen({ tarifArt: 'dynamisch', tarifParamCtKwh: 18 });
 
-    const b = await blatt('Stromtarif');
+    const b = await blatt('Strompreis');
     expect(within(b).getByLabelText('Aufschlag auf den Börsenpreis (gesamt, ct/kWh)')).toHaveValue('18');
-    fireEvent.click(within(b).getByRole('combobox', { name: 'Stromtarif' }));
-    fireEvent.click(screen.getByRole('option', { name: 'Fest (ct/kWh)' }));
-    expect(within(b).getByLabelText('Arbeitspreis (all-in, brutto) (ct/kWh)')).toHaveValue('');
+    fireEvent.click(within(b).getByRole('combobox', { name: 'Strompreis' }));
+    fireEvent.click(screen.getByRole('option', { name: 'Fester Preis (ct/kWh)' }));
+    expect(within(b).getByLabelText('Was zahlen Sie je kWh?')).toHaveValue('');
     expect(within(b).getByRole('status').textContent).toContain('Andere Bedeutung');
 
-    fireEvent.change(within(b).getByLabelText('Arbeitspreis (all-in, brutto) (ct/kWh)'), {
+    fireEvent.change(within(b).getByLabelText('Was zahlen Sie je kWh?'), {
       target: { value: '32,5' },
     });
     fireEvent.click(within(b).getByRole('button', { name: 'Speichern' }));
@@ -913,7 +937,7 @@ describe('Einstellungen · Stromtarif im Blatt', () => {
       maintained,
     );
 
-    const b = await blatt('Stromtarif');
+    const b = await blatt('Strompreis');
     await within(b).findByText('Bezugspreis-Komponenten');
     expect(within(b).queryByLabelText('Aufschlag auf den Börsenpreis (gesamt, ct/kWh)')).toBeNull();
     fireEvent.click(within(b).getByRole('radio', { name: /Schnell/ }));
@@ -946,7 +970,7 @@ describe('Einstellungen · Stromtarif im Blatt', () => {
       maintained,
     );
 
-    const b = await blatt('Stromtarif');
+    const b = await blatt('Strompreis');
     await within(b).findByText('Bezugspreis-Komponenten');
     fireEvent.click(within(b).getByRole('button', { name: 'Speichern' }));
 
@@ -975,7 +999,7 @@ describe('Einstellungen · "Einspeisung" unter den fünf Angaben (Review 1, Punk
     const angaben = document.getElementById('technik-anlage')!;
     const zeilen = within(angaben).getAllByRole('button').map((b) => b.textContent ?? '');
     expect(zeilen.findIndex((t) => t.startsWith('Einspeisung'))).toBe(
-      zeilen.findIndex((t) => t.startsWith('Stromtarif')) + 1,
+      zeilen.findIndex((t) => t.startsWith('Strompreis')) + 1,
     );
     restore();
   });
