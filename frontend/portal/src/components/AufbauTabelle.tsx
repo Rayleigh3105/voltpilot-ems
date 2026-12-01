@@ -14,7 +14,6 @@ import {
   LEERER_FILTER,
   aktiveFilter,
   gatewaySatz,
-  kastenSatz,
   kurzfilter,
   mitFilter,
   type AufbauFilter,
@@ -23,6 +22,7 @@ import {
   type FilterSchluessel,
   type TabellenZeile,
 } from '../aufbauTabelle';
+import { VERBINDUNG } from '../koppelTexte';
 import {
   WERT_WORT,
   komponentenText,
@@ -603,21 +603,18 @@ function BoxZeile({
             {b.fuehrend && <span className="vp-auf-tag is-fuehrend">führend</span>}
           </span>
           <small>
-            {/* Ref und Zählung in EINEM Flex-Item (Review PR #2064 Punkt 1, 2. Nachbesserung): `<small>`
-                selbst ist `display:flex;flex-wrap:wrap` (GE-1, für die Anbindung anderswo gewollt) - Flex
-                bricht an ITEM-Grenzen um, nicht an geschützten Leerzeichen DARIN. Lagen Ref und Zählung in
-                zwei Geschwister-Ausdrücken (zwei Items), blieb „edge-gore" zwar allein, aber „· 5 Geräte"
-                startete als EIGENES Item trotzdem die nächste Zeile. Dieser innere Span ist KEIN Flex-Item
-                mehr als solches aufgeteilt - normaler Textfluss darin respektiert die geschützten
-                Leerzeichen (vor dem Punkt, gewöhnlich danach) wie vorgesehen: der Punkt bleibt am Ref
-                hängen, wenn beide auf eine Zeile passen, sonst steht die Zählung ohne führenden Punkt
-                darunter. */}
-            <span className="vp-auf-box-zaehlung">
-              <span className="vp-auf-mono">
-                <Treffer text={b.ref} begriffe={begriffe} />
+            {/* S7-Rest (Bericht §6.2 Punkt d): für die Kundin zählt, OB und WIE GUT die Box verbunden ist -
+                nicht ihre Kennung ("VP-BIRKENWEG-01") oder wie viele Geräte sie liest. Die Kennung/Zählung
+                kehrt erst mit dem Technik-Schalter zurück (S7, Rest dieser Scheibe). */}
+            {b.verbindung?.art && (
+              <span className="vp-auf-t-kuerze">
+                {b.verbindung.art === 'kabel'
+                  ? VERBINDUNG.kabel
+                  : b.verbindung.schwach
+                    ? VERBINDUNG.wlanSchwach
+                    : VERBINDUNG.wlanGut}
               </span>
-              {`\u00a0· ${kastenSatz(b.geraete, b.wege)}${b.last ? `\u00a0· ${b.last}` : ''}`}
-            </span>
+            )}
             {software && <span className="vp-auf-nur-mobil">{'\u00a0· holt\u00a0neue\u00a0Software'}</span>}
             <span className="vp-auf-t-zustand">
               {software ? (

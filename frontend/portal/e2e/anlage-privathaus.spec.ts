@@ -60,10 +60,10 @@ for (const breite of BREITEN) {
     const wallbox = page.locator('[data-aufbau-geraet="src-wallbox"]');
     await expect(wallbox).toContainText('Meldet sich gerade nicht');
     await expect(wallbox.locator('.vp-auf-t-wert')).toContainText('–');
-    // S2-Rest (§6.2 Punkt 6): diese Bühne stellt die Übersicht absichtlich nicht (Review 2) - der Rest
-    // benennt ehrlich den Hausverbrauch als Blocker, nie den (gesunden) Netzanschluss selbst.
+    // S7-Rest (§6.2 Punkt c): die Übersicht liefert jetzt echte Werte (Review 022) - der Rest nennt
+    // darum den WIRKLICHEN Blocker (die stille Wallbox), nie den gesunden Netzanschluss/Wechselrichter.
     const rest = page.locator('[data-aufbau-rest]');
-    await expect(rest).toContainText('nicht bestimmbar (Hausverbrauch meldet sich gerade nicht)');
+    await expect(rest).toContainText('nicht bestimmbar (Wallbox Garage meldet sich gerade nicht)');
     await ablegen(page, `s2b-stoerung-${breite}`);
   });
 }

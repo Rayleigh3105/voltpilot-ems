@@ -629,7 +629,6 @@ describe('AufbauSection · ein Eintrag je Kasten (GE-1)', () => {
     expect(anschluss).toHaveTextContent('Kennung DQ-2');
     expect(within(anschluss).getByRole('button', { name: 'DQ-2 verbinden' })).toBeInTheDocument();
     expect(container.querySelector('[data-aufbau-weg="dq-1"]')).toBeNull();
-    expect(container.querySelector('.vp-auf-t-zeile.is-box')).toHaveTextContent('2 Geräte · 1 Anschluss offen');
     expect(container.textContent).not.toMatch(/Datenquelle/);
     // Das Gerät hat eine eigene Seite - der Klick springt dorthin, kein Kurzblick mehr dazwischen.
     expect(within(fronius).getByRole('link', { name: /Fronius/ })).toHaveAttribute(
@@ -647,7 +646,6 @@ describe('AufbauSection · ein Eintrag je Kasten (GE-1)', () => {
     await waitFor(() => expect(api.uemsGeraete).toHaveBeenCalled());
     expect(fronius).not.toHaveTextContent('192.168.10.20');
     expect(container.querySelector('[data-aufbau-weg]')).toBeNull();
-    expect(container.querySelector('.vp-auf-t-zeile.is-box')).toHaveTextContent('2 Geräte');
   });
 });
 
@@ -1165,10 +1163,12 @@ describe('AufbauSection · mehrere Boxen und Anlagen (UEMS)', () => {
     expect(zeileVon(boxen[0])).toHaveTextContent('führend');
     expect(zeileVon(boxen[1])).not.toHaveTextContent('führend');
     // S2 (E2 A, Bericht §6.2): der Baum steht VOR den Box-Zeilen, nicht mehr dahinter - die führende Box
-    // steht als erste Box-Zeile, die zweite danach.
-    const reihen = screen.getAllByRole('row').map((r) => r.textContent ?? '');
-    const garageAt = reihen.findIndex((t) => t.includes('VP-XYZ789'));
-    const zweiteAt = reihen.findIndex((t) => t.includes('VP-ABC123'));
+    // steht als erste Box-Zeile, die zweite danach. S7-Rest (§6.2 Punkt d): die Box-Zeile trägt ihre
+    // Kennung nicht mehr sichtbar - über ihren Link (per href eindeutig) statt über Zeilentext finden.
+    const rows = screen.getAllByRole('row');
+    const reihen = rows.map((r) => r.textContent ?? '');
+    const garageAt = rows.indexOf(zeileVon(boxen[0]));
+    const zweiteAt = rows.indexOf(zeileVon(boxen[1]));
     const deyeAt = reihen.findIndex((t) => t.includes('Deye SUN-30K'));
     expect(deyeAt).toBeLessThan(garageAt);
     expect(garageAt).toBeLessThan(zweiteAt);

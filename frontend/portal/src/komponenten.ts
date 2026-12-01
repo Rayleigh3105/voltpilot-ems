@@ -234,6 +234,12 @@ export interface PlantComponent {
    */
   measuredVia: string | null;
   /**
+   * S7-Rest (vp-anlage-konzept-n1, Bericht §6.2/§6.13, D5 "EINE Ableitung"): wann diese Komponente
+   * zuletzt gemeldet hat - aus DERSELBEN Lesung wie {@link health}, nie aus einem separaten
+   * `/sources`-Schnappschuss. null = keine bekannt (zeigt dann auch keine Zeit).
+   */
+  lastTelemetryAt: string | null;
+  /**
    * true = the component's pinned edge source is no longer reported by the
    * device (identity churn, vp-vier-erzeuger-p9) — the UI says „nicht mehr
    * verbunden" and offers „Wieder verbinden" instead of minting a duplicate.
@@ -288,6 +294,12 @@ export interface PlantDevice {
   roles: ComponentRole[];
   /** „Liefert Daten" — the device's state in one word. */
   state: string;
+  /**
+   * S7-Rest (Bericht §6.2/§6.13, D5): wann {@link state}/{@link health} zuletzt galten - vom
+   * schlechtesten Bauteil, derselben Lesung wie {@link health} (nie ein separater, älterer
+   * `/sources`-Schnappschuss). null = keine bekannt.
+   */
+  lastTelemetryAt: string | null;
   /**
    * VoltPilot steuert dieses Gerät, statt es abzulesen: jede seiner Komponenten hat einen Schreibweg, und es
    * hat noch nie Messwerte gemeldet (Heizstab am Shelly Pro 3, der nicht misst). Dann ist „wartet auf die
@@ -521,6 +533,7 @@ function componentChannels(entity: SiteEntity): Messwert[] {
 interface SourceReading {
   hasReading: boolean;
   health: ComponentHealth;
+  readAt: string | null;
 }
 
 /**
@@ -535,15 +548,17 @@ function sourceReadingIndex(sources: SiteSource[] | null | undefined): Map<strin
     idx.set(s.sourceId, {
       hasReading: s.pvKw != null && s.health !== 'never',
       health: s.health === 'stale' ? 'stale' : s.health === 'ok' ? 'ok' : 'unknown',
+      readAt: s.readAt ?? null,
     });
   }
   return idx;
 }
 
-/** What a box-read meter reports about itself: its health and its own value (kW). */
+/** What a box-read meter reports about itself: its health, its own value (kW) and when. */
 interface MeterReading {
   health: ComponentHealth;
   valueKw: number;
+  readAt: string | null;
 }
 
 /**
@@ -557,7 +572,7 @@ function meterReadingIndex(sources: SiteSource[] | null | undefined): Map<string
   for (const s of sources ?? []) {
     const valueKw = s.role === 'grid-meter' ? s.powerKw : s.role === 'consumer' ? s.loadKw : null;
     if (valueKw == null || (s.health !== 'ok' && s.health !== 'stale')) continue;
-    idx.set(s.sourceId, { health: s.health, valueKw });
+    idx.set(s.sourceId, { health: s.health, valueKw, readAt: s.readAt ?? null });
   }
   return idx;
 }
@@ -1284,6 +1299,9 @@ export function plantModel(
     // Prefer the topology (telemetry_v2) liveness; fall back to the edge echo
     // only when no topology row exists (v1/un-migrated site).
     let health = toComponentHealth(topoHealthById.get(e.id) ?? e.observed?.health);
+    // S7-Rest (D5): dieselbe Lesung wie `health` trägt auch ihr Alter - keine Topologie-Zeit
+    // vorhanden (s. o.), also immer die der Entität selbst, auch wenn `health` von der Topologie kam.
+    let lastTelemetryAt = e.observed?.lastTelemetryAt ?? null;
     let measuredVia: string | null = null;
     // Producer caveat: a producer has NO telemetry_v2 of its own (its PV is
     // measured through the hybrid inverter), so topology liveness reads `never`.
@@ -1292,7 +1310,10 @@ export function plantModel(
     if (role === 'pv' && e.entityType === PRODUCER_TYPE && health !== 'ok') {
       measuredVia = MEASURED_VIA_INVERTER;
       const src = e.edgeSourceId != null ? sourceByEdgeId.get(e.edgeSourceId) : undefined;
-      if (src?.hasReading) health = src.health;
+      if (src?.hasReading) {
+        health = src.health;
+        lastTelemetryAt = src.readAt ?? null;
+      }
     }
     // Dasselbe für einen Zähler, den die Box als eigene Quelle liest (Unterzähler, Netz-Zähler): er
     // hat auf einer Box ohne Wechselrichter keine eigene telemetry_v2, ein Unterzähler nie
@@ -1304,6 +1325,7 @@ export function plantModel(
       const src = meterByEdgeId.get(e.edgeSourceId);
       if (src != null) {
         health = src.health;
+        lastTelemetryAt = src.readAt;
         // Ein veralteter Wert steht nie als aktueller da - „Meldet sich gerade nicht" ohne Zahl.
         zaehlerWert = src.health === 'ok' ? src.valueKw : null;
       }
@@ -1335,6 +1357,7 @@ export function plantModel(
       freigabeFaehig: SELF_BUILT_TYPES.has(e.entityType),
       primary,
       health,
+      lastTelemetryAt,
       measuredVia,
       orphaned,
       haengtAn: e.haengtAn ?? null,
@@ -1367,6 +1390,7 @@ export function plantModel(
         freigabeFaehig: false,
         primary: false,
         health,
+        lastTelemetryAt,
         measuredVia: null,
         orphaned: false,
         haengtAn: e.haengtAn ?? null,
@@ -1398,6 +1422,7 @@ export function plantModel(
       health: 'ok',
       roles: [],
       state: '',
+      lastTelemetryAt: null,
       nurGesteuert: false,
       summary: '',
     });
@@ -1567,6 +1592,9 @@ export function plantModel(
       .map((cid) => componentById.get(cid))
       .filter((c): c is PlantComponent => c != null);
     d.health = worstHealth(comps.map((c) => c.health));
+    // S7-Rest (D5): dasselbe Bauteil, das den Zustand des Geräts bestimmt, trägt auch sein Alter -
+    // nie ein anderes, das zufällig zuerst/zuletzt in der Liste steht.
+    d.lastTelemetryAt = comps.find((c) => c.health === d.health)?.lastTelemetryAt ?? null;
     d.roles = deviceRoles(comps);
     // Nur `never` (nie eine Lesung): ein Gerät, das früher Werte lieferte und verstummt (`stale`), bleibt eine
     // Störung, und ohne Rückmeldung der Box (`unknown`) wird nichts behauptet.

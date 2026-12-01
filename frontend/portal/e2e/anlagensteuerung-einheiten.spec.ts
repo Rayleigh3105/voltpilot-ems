@@ -36,7 +36,8 @@ async function ohneQuerlauf(page: Page, breite: number) {
 for (const breite of BREITEN) {
   test(`Aufbau: die Steuerung mit drei Wechselrichtern darunter, „4 Geräte“ (${breite} px)`, async ({ page }) => {
     const fehler = await oeffne(page, breite, 'fall=gore&flaeche=aufbau');
-    await expect(page.locator('.vp-auf-t-zeile.is-box')).toContainText('· 4 Geräte');
+    // S7-Rest (§6.2 Punkt d): die Box-Zeile zählt ihre Geräte nicht mehr sichtbar - vier Geräte-Zeilen
+    // im Baum selbst belegen die Zahl aus dem Testnamen.
     const zeilen = page.locator('.vp-auf-t-zeile.is-geraet');
     await expect(zeilen).toHaveCount(4);
     await expect(zeilen.nth(0)).toContainText('Anlagensteuerung Gore');

@@ -17,6 +17,7 @@ import type {
   SiteTopology,
 } from './api';
 import type { SiteCharging } from './ladepunkte';
+import { NBSP } from './format';
 
 /**
  * Die Pilsting-Konstellation der Revision 2: eine Box, ein Deye-Hybrid
@@ -432,6 +433,34 @@ describe('zentraleListe · ein Gerät kann nicht aktueller sein als seine Box (D
     expect(s.ton).toBe('warn');
     expect(s.text).toBe('Ihre Box meldet sich gerade nicht.');
     expect(s.text).not.toContain('Wechselrichter');
+  });
+
+  /**
+   * S7-Rest (Bericht §6.2/§6.13, D5 "EINE Ableitung"): Fund an der Privathaus-Störungszeile - ein
+   * Gerät, das SELBST seit Stunden schweigt (nicht die Box - die bleibt gesund), zeigte "Meldet sich
+   * gerade nicht" neben "gerade eben", weil das Alter aus einem älteren, separaten
+   * `/sources`-Schnappschuss kam statt aus derselben Lesung wie der Zustand.
+   */
+  it('nennt bei einem selbst stillen Gerät (Box gesund) dessen EIGENES Alter, nie "gerade eben" aus einem anderen Schnappschuss', () => {
+    const letzteMeldung = new Date(NOW - 2 * 3_600_000).toISOString();
+    const entities = [
+      ...ENTITIES,
+      ent({
+        id: 'wallbox', entityType: 'wallbox', role: 'consumer', label: 'Wallbox Garage',
+        edgeSourceId: 'src-wallbox',
+        observed: { health: 'stale', lastTelemetryAt: letzteMeldung, channels: [], appliedType: null, reportedAt: '' },
+      }),
+    ];
+    const localSetup = [
+      ...LOCAL,
+      { id: 'src-wallbox', kind: 'source', role: 'consumer', brand: 'go-e', model: null, label: 'Wallbox Garage', reportedAt: FRISCH, adoptedEntityId: 'wallbox' } as EntityLocalSetup,
+    ];
+    const k = zentraleListe(
+      input({ model: plantModel(entities, TOPOLOGY, localSetup, SOURCES), localSetup }),
+    );
+    const wallbox = karte(k, 'src-wallbox')!;
+    expect(wallbox.ton).toBe('warn');
+    expect(wallbox.zustand).toBe(`Meldet sich gerade nicht · vor 2${NBSP}Std.`);
   });
 });
 

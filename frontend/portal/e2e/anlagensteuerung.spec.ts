@@ -113,7 +113,8 @@ for (const breite of BREITEN) {
     await expect(geraete.first().locator('.vp-auf-t-anbindung')).toHaveText('Anbindung: Modbus TCP · 192.168.1.50:503');
     await expect(geraete.first()).toContainText('Liefert Daten');
     await expect(page.locator('[data-aufbau-weg]')).toHaveCount(0);
-    await expect(page.locator('.vp-auf-t-zeile.is-box')).toContainText('· 4 Geräte');
+    // S7-Rest (§6.2 Punkt d): die Box-Zeile zählt ihre Geräte nicht mehr sichtbar - das ist "Technik".
+    await expect(page.locator('.vp-auf-t-zeile.is-box')).not.toContainText('4 Geräte');
     await expect(page.locator('.vp-auf-t')).not.toContainText('Datenquelle');
     await ohneQuerlauf(page, breite);
     expect(fehler).toEqual([]);
@@ -158,7 +159,8 @@ for (const breite of BREITEN) {
     const anschluss = page.locator('.vp-auf-t-zeile.is-anschluss');
     await expect(anschluss).toContainText('Kennung DQ-2');
     await expect(anschluss.getByRole('button', { name: 'DQ-2 verbinden' })).toBeVisible();
-    await expect(page.locator('.vp-auf-t-zeile.is-box')).toContainText('5 Geräte · 1 Gateway · 1 Anschluss offen');
+    // S7-Rest (§6.2 Punkt d): die Box-Zeile zählt ihre Geräte/Anschlüsse nicht mehr sichtbar.
+    await expect(page.locator('.vp-auf-t-zeile.is-box')).not.toContainText('Geräte');
     await ohneQuerlauf(page, breite);
     expect(fehler).toEqual([]);
   });
