@@ -22,12 +22,6 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class AdminSiteRepository {
 
-    private static final String COLUMNS =
-            "id, name, bidding_zone, latitude, longitude, plant_kind, anzulegender_wert_ct_kwh,"
-                    + " marktpraemie_ct_kwh, tarif_art, tarif_param_ct_kwh, netzladen_erlaubt,"
-                    + " max_feed_in_kw, leistungspreis_eur_kw, abrechnung_leistung,"
-                    + " peak_reserve_soc_pct, usage_profile_override, profil";
-
     private final JdbcTemplate jdbc;
 
     public AdminSiteRepository(@Qualifier("adminJdbcTemplate") JdbcTemplate adminJdbcTemplate) {
@@ -36,7 +30,7 @@ public class AdminSiteRepository {
 
     public List<SiteDto> findByTenant(UUID tenantId) {
         return jdbc.query(
-                "SELECT " + COLUMNS + " FROM site WHERE tenant_id = ? ORDER BY name",
+                "SELECT " + SiteRepository.COLUMNS + " FROM site WHERE tenant_id = ? ORDER BY name",
                 SiteRepository::mapSite, tenantId);
     }
 
@@ -49,7 +43,7 @@ public class AdminSiteRepository {
                         + " anzulegender_wert_ct_kwh, tarif_art, tarif_param_ct_kwh, netzladen_erlaubt,"
                         + " max_feed_in_kw) "
                         + "VALUES (?, ?, ?, ?, ?, ?, ?, COALESCE(?, 'ohne'), ?, COALESCE(?, FALSE), ?) "
-                        + "RETURNING " + COLUMNS,
+                        + "RETURNING " + SiteRepository.COLUMNS,
                 SiteRepository::mapSite, tenantId, name, biddingZone, latitude, longitude, plantKind,
                 anzulegenderWertCtKwh, tarifArt, tarifParamCtKwh, netzladenErlaubt, maxFeedInKw);
     }
