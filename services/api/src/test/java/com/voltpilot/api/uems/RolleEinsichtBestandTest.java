@@ -53,8 +53,10 @@ class RolleEinsichtBestandTest {
      * standort.verwalten bei „-” - Captain-Entscheid E2) sowie der geänderten Zelle an der schon vorhandenen Zeile
      * {@code komponente.loeschen;U;U;S;-;-;Ei;-} (vorher {@code unterstuetzer}: {@code -}) aus Anlage-Konzept n1 S6
      * (Entscheid E6 = A, #2061, 30.11.2026; weiterhin 86 Aktionen, keine neue Zeile - nur diese eine Zelle ändert
-     * sich: „Anlage löschen" meldet eine noch zugeordnete Box jetzt selbst ab, ein Unterstützer darf diesen Dialog
-     * ab der Stufe Einrichten auslösen wie beim Gerät entfernen selbst, keine andere Zelle und keine andere Zeile).
+     * sich: ein Unterstützer darf ab der Stufe Einrichten den „Gerät entfernen"-Dialog einer Komponente auslösen,
+     * genau wie {@code geraet.einrichten} selbst - nie die ganze Anlage ({@code anlage.verwalten} bleibt bei „-");
+     * dass „Anlage löschen" seit S6 eine noch zugeordnete Box dabei selbst mit abmeldet, ist eine serverseitige
+     * Folge dieses Rechts, kein eigener Zugriffsweg für den Unterstützer. Keine andere Zelle und keine andere Zeile).
      */
     private static final String BESTAND_SHA256 = "e70133f7b575a15645b4a15046a874c1500e04830e4a834183732bc496b6b840";
 

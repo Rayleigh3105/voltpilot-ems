@@ -440,7 +440,7 @@ public class SiteController {
         // Rollup-Historie der Anlage ohne Datumsgrenze ab (SeriesRepository#deleteForSite) - bei
         // einer lange laufenden
         // Anlage kann das realistisch an die 30-s-Anfrage-Zeitgrenze kommen. Eine Anlagenlöschung ist
-        // ohnehin durch das 409-„noch Geräte vorhanden"-Gate selten und bewusst endgültig; ausgenommen
+        // ohnehin durch das 409-„noch eine Datenquelle vorhanden"-Gate selten und bewusst endgültig; ausgenommen
         // statt asynchron gemacht, weil kein Teilerfolg sinnvoll wäre (die Anlage soll danach restlos
         // weg sein, nicht „noch in Arbeit").
         AnfrageZeitgrenze.ausnahme();
