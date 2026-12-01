@@ -165,6 +165,12 @@ for (const breite of BREITEN) {
 
     test('Prozesse: P-1 mit der Prozess-Summe MS-20 88 630 kWh, die anderen ohne, keine Summe über Prozesse; Reiter wechseln', async ({ page }) => {
       const fehler: string[] = [];
+      // Die Bühne (`startansicht.tsx`) stellt jeden Aufruf Richtung API_BASE (Port 8090, hier nie gestartet) sonst
+      // sofort auf 503, ohne je das echte `fetch` zu rufen - Playwright sähe die Anfrage dann nie, und `page.route`
+      // unten griffe nie (seit #2065 rot). Dieses eine Muster lässt NUR diese Route bis zum echten `fetch` durch.
+      await page.addInitScript(() => {
+        (window as unknown as { __echteFetchMuster?: string[] }).__echteFetchMuster = ['^/api/v1/unternehmen/prozesse/[^/]+/messstellen$'];
+      });
       await page.route('**/api/v1/unternehmen/prozesse/*/messstellen?*', async (route) => {
         const teile = new URL(route.request().url()).pathname.split('/');
         const id = teile.at(-2) ?? '';

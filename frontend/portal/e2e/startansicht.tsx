@@ -1369,7 +1369,15 @@ window.fetch = async (input, init) => {
   // Aufrufer die Ablehnung längst abfängt - ein Mobil-WebKit-eigenes Melden am Netzwerk vorbei an jedem
   // JS-`catch`. `503` löst denselben `ApiError`-Pfad aus wie ein echter Serverfehler, ohne den echten
   // Ursprung je anzufragen.
-  if (url.port === '8090') return new Response(null, { status: 503 });
+  // Eine Spec, die eine solche Route selbst über `page.route` stellt, braucht den ECHTEN `fetch` - sonst
+  // sieht Playwright die Anfrage nie (#2068-Folge, Kostenstellen „Prozesse“ und Steuerquelle/gemeinsame
+  // Steuerung waren seit #2065 deshalb rot). Ein Muster steht nur, wenn eine Spec es per `page.addInitScript`
+  // VOR dem Laden gesetzt hat (`window.__echteFetchMuster`, je ein Regex-Quelltext gegen `url.pathname`);
+  // ohne das bleibt jede Anfrage Richtung 8090 wie bisher die sofortige 503.
+  const eigeneMuster = (window as unknown as { __echteFetchMuster?: string[] }).__echteFetchMuster ?? [];
+  if (url.port === '8090' && !eigeneMuster.some((muster) => new RegExp(muster).test(url.pathname))) {
+    return new Response(null, { status: 503 });
+  }
   return echtesFetch(input, init);
 };
 
