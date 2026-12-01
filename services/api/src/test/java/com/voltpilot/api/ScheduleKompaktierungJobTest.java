@@ -368,7 +368,15 @@ class ScheduleKompaktierungJobTest {
                 s.execute("SELECT alter_job(job_id, next_start => now()) FROM timescaledb_information.jobs"
                         + " WHERE proc_name = 'schedule_compaction_job'");
             }
-            Instant frist = Instant.now().plus(Duration.ofSeconds(180));
+            // Im Labor (04.11.2026, unbelastet) lief der Job binnen ~10 s - 180 s waren schon das
+            // 18-fache. Nachtlauf 708 (api-8, der schwerste Teil: 1423 Tests, 1:12 h) riss selbst
+            // diese Frist: ein Scheduler lief nachweislich (befund() zeigte ihn), der Job stand
+            // schon auf next_start=-infinity (fällig), total_failures=0 - er war nur noch nicht
+            // fertig. Dieselbe gemeinsame, lang laufende TestDatenbank (#1924) trägt inzwischen
+            // Hunderte CREATE/DROP-DATABASE-Zyklen und teilt den Host mit sieben weiteren Teilen;
+            // 300 s lassen dem echten Hintergrund-Worker unter dieser Last mehr Luft, ohne die
+            // Prüfung selbst (keine Fehlschläge, der Erfolgszähler muss wirklich steigen) anzutasten.
+            Instant frist = Instant.now().plus(Duration.ofSeconds(300));
             long erfolge = erfolgeVorher;
             String letzterStatus = null;
             while (Instant.now().isBefore(frist)) {

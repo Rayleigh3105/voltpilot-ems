@@ -76,8 +76,13 @@ class FlowDeploymentPublishBrokerTest {
     private String awaitRetained(String topic) throws Exception {
         // Lauf 582: 10 s reichten nicht, als zur selben Zeit Hikari-Pools leer liefen und der
         // Publisher "lost the broker connection" meldete (ein stark belasteter Runner, nicht ein
-        // hängender Broker) - 20 s lassen demselben Reconnect mehr Luft, ohne etwas zu verschleiern.
-        String payload = awaitRetainedOrNull(topic, 20000);
+        // hängender Broker) - 20 s ließen demselben Reconnect mehr Luft. Lauf 708 (dieser Teil
+        // allein 1140 Tests in 57:55 min, ein ungewöhnlich voller Nachtlauf-Teil): auch 20 s
+        // reichten nicht mehr, derselbe Verbindungsaufbau des Subscribers braucht unter Last
+        // länger. 60 s lassen noch mehr Luft, ohne etwas zu verschleiern - der Publish selbst
+        // bleibt mit BrokerVerbindung.ZEITGRENZE_MS (10 s) begrenzt, nur das Warten auf den
+        // frisch verbindenden Subscriber wird großzügiger.
+        String payload = awaitRetainedOrNull(topic, 60000);
         assertThat(payload).as("retained payload on " + topic).isNotNull();
         return payload;
     }

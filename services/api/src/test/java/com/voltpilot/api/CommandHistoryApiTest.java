@@ -743,9 +743,23 @@ class CommandHistoryApiTest {
         // aus der 90-Tage-Aufbewahrung, und der Test meldete dann 400 statt 200 (rot seit dem
         // 30.10.2026 mit dem 16.08.2026). Der Tag liegt im laufenden Monat, also ist sein Monat
         // ganz innerhalb der Aufbewahrung.
-        java.time.LocalDate tag = java.time.LocalDate.now(java.time.ZoneId.of("Europe/Berlin")).withDayOfMonth(1);
+        java.time.ZoneId berlin = java.time.ZoneId.of("Europe/Berlin");
+        java.time.LocalDate tag = java.time.LocalDate.now(berlin).withDayOfMonth(1);
+        // ⚠ Am Monatswechsel IST `tag` heute, und die Route deckelt ein laufendes Fenster auf
+        // jetzt (SiteCommandHistoryController#clampToNow) - ein fest auf 09:00 UTC gesetzter
+        // Beginn läge dann bis zum Vormittag UTC in der Zukunft und das eigene Fenster fände
+        // nichts (rot im Nachtlauf 708, 01:50 UTC am 30.11.->01.12.). Der frühere der beiden
+        // Zeitpunkte zählt: 09:00 UTC an jedem anderen Tag des Monats, sonst knapp vor jetzt -
+        // nie vor dem Tagesanfang in Berlin, sonst verließe der Beginn den eigenen Zeitraum nach
+        // unten.
+        java.time.Instant frueh = java.time.Instant.parse(tag + "T09:00:00Z");
+        java.time.Instant jetzt = java.time.Instant.now();
+        java.time.Instant tagesanfang = tag.atStartOfDay(berlin).toInstant();
+        java.time.Instant angestrebt = jetzt.isBefore(frueh) ? jetzt.minusSeconds(30) : frueh;
+        java.time.Instant beginn = angestrebt.isBefore(tagesanfang) ? tagesanfang.plusSeconds(1) : angestrebt;
+        java.time.Instant ende = beginn.plusSeconds(1800);
         asTenantA(() -> {
-            seedPeriod(tag + "T09:00:00Z", tag + "T09:30:00Z", -3.0);
+            seedPeriod(beginn.toString(), ende.toString(), -3.0);
             jdbc.update("INSERT INTO device_command_recording (site_id, tenant_id, started_at) "
                     + "VALUES (?::uuid, NULLIF(current_setting('app.tenant_id', true), '')::uuid, "
                     + "?::timestamptz) ON CONFLICT (site_id) DO NOTHING",

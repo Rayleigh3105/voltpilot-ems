@@ -9,6 +9,7 @@ import com.voltpilot.api.uems.BerichtsBelege;
 import com.voltpilot.api.uems.MessreihenBelege;
 import com.voltpilot.api.web.dto.DeviceDto;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.UUID;
 import org.slf4j.Logger;
@@ -105,8 +106,14 @@ public class DevicePurgeService {
         try (DeviceDataLock.SessionLock ignored = dataLock.lockSession(device.id())) {
             // T is chosen only after the device lock is ours. Any ingest which
             // won the lock first is unambiguously pre-purge; every event born
-            // after T must wait and is preserved after the sweep.
-            purgedBefore = Instant.now();
+            // after T must wait and is preserved after the sweep. Truncated to
+            // the microsecond TIMESTAMPTZ actually stores: an untruncated
+            // Instant.now() can carry sub-microsecond nanos that round away on
+            // write, so a later read of the committed column could disagree
+            // with this very value about where "at or before" falls - the one
+            // boundary this watermark exists to get right (same idiom as
+            // KennzahlLauf#berechnetAm, BerichtService#freigebenInDerTransaktion).
+            purgedBefore = Instant.now().truncatedTo(ChronoUnit.MICROS);
             devices.setDataPurgedBefore(device.id(), purgedBefore);
             purgedRows = series.purgeDeviceRecordings(device.id(), device.siteId(), purgedBefore);
         }
