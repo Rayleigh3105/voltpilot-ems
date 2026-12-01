@@ -55,6 +55,31 @@
   overflow-wrap: anywhere;
 }
 
+/* Review 2 zu PR #2067, Punkt 3: "Fester Preis | Dynamisch" als zwei Knoepfe (kompakt). */
+.vp-tarif-art-knoepfe {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  min-width: 0;
+}
+
+.vp-tarif-art-knopf {
+  padding: 10px 12px;
+  border: 1px solid var(--vp-border, #e2e8f0);
+  border-radius: var(--vp-radius-md, 10px);
+  background: var(--vp-surface, #fff);
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--vp-text-dark, #1a365d);
+  cursor: pointer;
+  min-width: 0;
+}
+
+.vp-tarif-art-knopf.selected {
+  border-color: var(--vp-action, #2c5282);
+  background: rgba(44, 82, 130, 0.06);
+}
+
 /* Die ausdrueckliche Wahl Schnell / Genau. */
 .vp-pricemode {
   border: 0;

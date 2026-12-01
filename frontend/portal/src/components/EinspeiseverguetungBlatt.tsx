@@ -49,14 +49,17 @@ type Weg = 'herleiten' | 'eigen' | 'direktvermarktung';
  * unabhängiger Ruhe-Zustand). Alle Zahlen kommen vom Server ({@link Einspeiseverguetung}),
  * gerechnet wird hier nichts.
  *
- * Fehlt das Inbetriebnahmedatum, bietet "Aus dem EEG herleiten" zwei Wege, es nachzutragen: die
- * MaStR-Verknüpfung, oder - Review 1 Punkt 2 - den Monat eintippen. Zwei EEG-Stichtage liegen
- * mitten im Monat (EEG 2023 ab 30.07.2022, § 51a/Solarspitzengesetz ab 25.02.2025); für diese
- * beiden Monate fragt das Blatt zusätzlich, auf welcher Seite des Stichtags die Anlage in Betrieb
- * ging, und schickt einen vollen, nie auf den 1. gekürzten Tag (`inbetriebnahmeMonatZuIso`) -
- * sonst zählte eine Inbetriebnahme GENAU am Stichtag falsch in die Zeit davor. Bei einem eigenen
- * Satz ohne Datum fragt dieselbe Sache (`STICHTAG_FRAGE`) weiterhin nur den § 51a-Stichtag, weil
- * nur der die Vergütungshöhe selbst berührt.
+ * Fehlt das Inbetriebnahmedatum, bietet "Feste Vergütung" zwei Wege, es nachzutragen: den Monat
+ * eintippen (Feld "Inbetriebnahme", Review 1 Punkt 2), oder darunter die MaStR-Verknüpfung
+ * (Review 2 Punkt 1: der Monat zuerst, MaStR als leiser Weg danach). EIN "Speichern" trägt beide
+ * Wege - ein getippter Monat geht denselben Knopf wie jede andere Änderung hier (`speichern`
+ * leitet dann zu `monatSpeichern` um). Zwei EEG-Stichtage liegen mitten im Monat (EEG 2023 ab
+ * 30.07.2022, § 51a/Solarspitzengesetz ab 25.02.2025); für diese beiden Monate fragt das Blatt
+ * zusätzlich, auf welcher Seite des Stichtags die Anlage in Betrieb ging, und schickt einen
+ * vollen, nie auf den 1. gekürzten Tag (`inbetriebnahmeMonatZuIso`) - sonst zählte eine
+ * Inbetriebnahme GENAU am Stichtag falsch in die Zeit davor. Bei einem eigenen Satz ohne Datum
+ * fragt dieselbe Sache (`STICHTAG_FRAGE`) weiterhin nur den § 51a-Stichtag, weil nur der die
+ * Vergütungshöhe selbst berührt.
  */
 export function EinspeiseverguetungBlatt({
   siteId,
@@ -170,6 +173,11 @@ export function EinspeiseverguetungBlatt({
   const zeigeGiltAb = stand.angegebenCtKwh != null;
 
   async function speichern() {
+    // Review 2 zu PR #2067, Punkt 1: EIN "Speichern" fürs ganze Blatt - ein getippter Monat
+    // (ohne MaStR-Verknüpfung) geht denselben Weg wie jede andere Änderung hier.
+    if (weg === 'herleiten' && ohneDatum && monatText.trim() !== '') {
+      return void monatSpeichern();
+    }
     let satz: number | null = null;
     if (weg === 'eigen') {
       const v = parseVerguetungInput(text);
@@ -227,7 +235,7 @@ export function EinspeiseverguetungBlatt({
         </div>
       )}
       <fieldset className="vp-pricemode">
-        <legend className="vp-tarif-label">Womit soll gerechnet werden?</legend>
+        <legend className="vp-tarif-label">Was bekommen Sie für Strom, den Sie ins Netz geben?</legend>
         <div className="vp-pricemode-cards">
           <label className={`vp-pricemode-card${weg === 'herleiten' ? ' selected' : ''}`}>
             <input
@@ -241,7 +249,7 @@ export function EinspeiseverguetungBlatt({
               }}
             />
             <span>
-              <b>Aus dem EEG herleiten</b>
+              <b>Feste Vergütung</b>
               <small>{herleitungOption(stand)}</small>
             </span>
           </label>
@@ -257,7 +265,7 @@ export function EinspeiseverguetungBlatt({
               }}
             />
             <span>
-              <b>Eigenen Satz angeben</b>
+              <b>Eigener Satz</b>
               <small>{EIGENER_SATZ_BEISPIELE}</small>
             </span>
           </label>
@@ -272,7 +280,7 @@ export function EinspeiseverguetungBlatt({
               onChange={() => setWeg('direktvermarktung')}
             />
             <span>
-              <b>Direktvermarktung</b>
+              <b>Direktvermarktung ›</b>
               <small>Strom direkt an der Börse verkaufen</small>
             </span>
           </label>
@@ -285,18 +293,11 @@ export function EinspeiseverguetungBlatt({
             : 'Ihr Erlös richtet sich nach dem Börsenpreis und Ihrer Marktprämie - die bestehende Seite „Direktvermarktung" führt das weiter aus.'}
         </p>
       )}
-      {(ohneDatum || zeigeMastrWeg) && weg === 'herleiten' && (
-        <Recht aktion="anlage.verwalten">
-          <button type="button" className="vp-linklike vp-verguetung-mastr" onClick={onMastr}>
-            {mastrLinkLabel}
-          </button>
-        </Recht>
-      )}
       {ohneDatum && weg === 'herleiten' && (
         <div className="vp-tarif-field">
           <Input
             id="verguetung-inbetriebnahme-monat"
-            label="Oder: Monat der Inbetriebnahme"
+            label="Inbetriebnahme"
             placeholder="z. B. 06.2021"
             inputMode="numeric"
             value={monatText}
@@ -307,7 +308,6 @@ export function EinspeiseverguetungBlatt({
               if (monatFehler) setMonatFehler(null);
             }}
           />
-          <p className="vp-note" style={{ margin: 0 }}>Für eine genauere Herleitung ohne MaStR-Verknüpfung.</p>
           {(() => {
             const monat = parseInbetriebnahmeMonatInput(monatText);
             const monatStichtag = monat ? inbetriebnahmeMonatStichtag(monat) : null;
@@ -349,9 +349,16 @@ export function EinspeiseverguetungBlatt({
           {monatFehler && monatFehler !== INBETRIEBNAHME_MONAT_FEHLER && monatFehler !== STICHTAG_FEHLER && (
             <div className="vp-alert vp-alert-err">{monatFehler}</div>
           )}
-          <Button variant="outline" size="sm" onClick={() => void monatSpeichern()} disabled={monatBusy || !monatText.trim()}>
-            {monatBusy ? 'Wird gespeichert…' : 'Monat speichern'}
-          </Button>
+        </div>
+      )}
+      {(ohneDatum || zeigeMastrWeg) && weg === 'herleiten' && (
+        <div className="vp-tarif-field">
+          {ohneDatum && <p className="vp-note" style={{ margin: 0 }}>Oder aus dem Marktstammdatenregister:</p>}
+          <Recht aktion="anlage.verwalten">
+            <button type="button" className="vp-linklike vp-verguetung-mastr" onClick={onMastr}>
+              {mastrLinkLabel}
+            </button>
+          </Recht>
         </div>
       )}
       {weg === 'eigen' && (
@@ -435,8 +442,8 @@ export function EinspeiseverguetungBlatt({
             Weiter zur Direktvermarktung ›
           </Button>
         ) : (
-          <Button variant="primary" size="sm" onClick={() => void speichern()} disabled={busy}>
-            {busy ? 'Wird gespeichert…' : 'Speichern'}
+          <Button variant="primary" size="sm" onClick={() => void speichern()} disabled={busy || monatBusy}>
+            {busy || monatBusy ? 'Wird gespeichert…' : 'Speichern'}
           </Button>
         )}
       </div>

@@ -34,6 +34,14 @@ async function verdrahte(page: Page, startGridLimitKw: number | null, startMaxFe
   await page.route('**/api/v1/**', (r) => r.fulfill(json({}, 404)));
   await page.route('**/api/v1/sites/*/assets', (r) => r.fulfill(json([])));
   await page.route('**/api/v1/standorte', (r) => r.fulfill(json(OHNE_STANDORT)));
+  // Review 2 zu PR #2067, Punkt 6: ohne diese Antwort ging der echte `api.ts`-Aufruf ins Leere und
+  // die Zeile "Einspeisung" zeigte "nicht geladen" im Hintergrund der Netzanschluss-Bilder.
+  await page.route('**/api/v1/sites/*/einspeiseverguetung', (r) => r.fulfill(json({
+    zustand: 'ohne_angabe', wirksamCtKwh: null, angegebenCtKwh: null,
+    inbetriebnahmeAbSolarspitzengesetz: null, hergeleitetCtKwh: null, hergeleitetGenaehert: false,
+    inbetriebnahme: null, leistungKwp: null, eegEndeAm: null, ohneVerguetungBeiNegativpreis: false,
+    anzulegenderWertCtKwh: null, einheiten: [],
+  })));
   await page.route('**/api/v1/sites/*/charging-config', async (r: Route) => {
     return r.fulfill(json({ gridLimitKw, priorityChargePointIds: [] }));
   });

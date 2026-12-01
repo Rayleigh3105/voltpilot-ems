@@ -131,25 +131,56 @@ export function TariffFields({
 
   return (
     <>
-      <div className="vp-tarif-field">
-        <VpPicker
-          id={`${idPrefix}-tarifart`}
-          label={kompakt ? 'Strompreis' : 'Stromtarif'}
-          options={[
-            { value: 'dynamisch', label: 'Dynamisch (Börsenpreis-gekoppelt)' },
-            { value: 'fest', label: kompakt ? 'Fester Preis (ct/kWh)' : 'Fest (ct/kWh)' },
-            { value: 'ohne', label: 'Ohne Angabe' },
-          ]}
-          value={tarifArt}
-          onChange={(v) => changeArt(v as TarifArt)}
-        />
-        {/* Nur die Wahl, die eine Folge hat, die man nicht sieht, trägt einen Satz. */}
-        {tarifArt === 'ohne' && (
-          <p className="vp-note" style={{ margin: 0 }}>
-            Ohne Angabe zeigen wir den Eigenverbrauch nur in kWh, nie einen erfundenen Euro-Wert.
-          </p>
-        )}
-      </div>
+      {kompakt ? (
+        // Review 2 zu PR #2067, Punkt 3 (§6.6 wörtlich): "Fester Preis | Dynamisch" als zwei
+        // Knöpfe, kein Auswahlmenü - nur dieser EINE Aufrufer (StromtarifEditor) setzt `kompakt`.
+        <div className="vp-tarif-field">
+          <span className="vp-tarif-label" id={`${idPrefix}-tarifart-label`}>Strompreis</span>
+          <div className="vp-tarif-art-knoepfe" role="group" aria-labelledby={`${idPrefix}-tarifart-label`}>
+            <button
+              type="button"
+              className={`vp-tarif-art-knopf${tarifArt === 'fest' ? ' selected' : ''}`}
+              aria-pressed={tarifArt === 'fest'}
+              onClick={() => changeArt('fest')}
+            >
+              Fester Preis
+            </button>
+            <button
+              type="button"
+              className={`vp-tarif-art-knopf${tarifArt === 'dynamisch' ? ' selected' : ''}`}
+              aria-pressed={tarifArt === 'dynamisch'}
+              onClick={() => changeArt('dynamisch')}
+            >
+              Dynamisch
+            </button>
+          </div>
+          {tarifArt === 'ohne' && (
+            <p className="vp-note" style={{ margin: 0 }}>
+              Ohne Angabe zeigen wir den Eigenverbrauch nur in kWh, nie einen erfundenen Euro-Wert.
+            </p>
+          )}
+        </div>
+      ) : (
+        <div className="vp-tarif-field">
+          <VpPicker
+            id={`${idPrefix}-tarifart`}
+            label="Stromtarif"
+            options={[
+              { value: 'dynamisch', label: 'Dynamisch (Börsenpreis-gekoppelt)' },
+              { value: 'fest', label: 'Fest (ct/kWh)' },
+              { value: 'ohne', label: 'Ohne Angabe' },
+            ]}
+            value={tarifArt}
+            onChange={(v) => changeArt(v as TarifArt)}
+          />
+          {/* Nur die Wahl, die eine Folge hat, die man nicht sieht, trägt einen Satz. */}
+          {tarifArt === 'ohne' && (
+            <p className="vp-note" style={{ margin: 0 }}>
+              Ohne Angabe zeigen wir den Eigenverbrauch nur in kWh, nie einen erfundenen Euro-Wert.
+            </p>
+          )}
+        </div>
+      )}
 
       {modeChoice && kompakt && priceMode === 'schnell' && (
         <button
@@ -238,7 +269,9 @@ export function TariffFields({
       {modeChoice && mirror && <p className="vp-tarif-mirror">{mirror}</p>}
       {modeChoice && consequence && <p className="vp-tarif-warn">{consequence}</p>}
 
-      {supplyValues && onSupplyChange && !structured && (
+      {/* Review 2 zu PR #2067, Punkt 3 (§6.13): der Absatz zum all-in-Preis gehört ins
+          ausführliche Preisblatt, nicht in den ersten Blick dieses ruhigen Blatts. */}
+      {supplyValues && onSupplyChange && !structured && !kompakt && (
         <SupplyPriceFields
           tarifArt={tarifArt}
           values={supplyValues}

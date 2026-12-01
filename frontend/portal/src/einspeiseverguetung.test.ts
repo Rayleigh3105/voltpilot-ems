@@ -148,7 +148,7 @@ describe('einspeiseverguetung · das Blatt', () => {
 
   it('nennt die Lage nach § 51a in beide Richtungen - und den Näherungswert nur, wo er gilt', () => {
     expect(verguetungHinweise(stand())).toEqual([
-      'Bei negativem Börsenpreis gibt es für Ihre Anlage keine Vergütung (§ 51a EEG) - das gilt auch für einen eigenen Satz.',
+      'Bei negativem Börsenpreis keine Vergütung (§ 51a EEG).',
     ]);
     const alt = stand({ ohneVerguetungBeiNegativpreis: false, hergeleitetGenaehert: true, inbetriebnahme: '2010-04-01' });
     expect(verguetungHinweise(alt)).toEqual([

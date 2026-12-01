@@ -35,6 +35,14 @@ async function verdrahte(page: Page) {
   await page.route('**/api/v1/**', (r) => r.fulfill(json({}, 404)));
   await page.route('**/api/v1/sites/*/assets', (r) => r.fulfill(json([])));
   await page.route('**/api/v1/standorte', (r) => r.fulfill(json(OHNE_STANDORT)));
+  // Review 2 zu PR #2067, Punkt 6: ohne diese Antwort ging der echte `api.ts`-Aufruf ins Leere und
+  // die Zeile "Einspeisung" zeigte "nicht geladen" im Hintergrund der Strompreis-Bilder.
+  await page.route('**/api/v1/sites/*/einspeiseverguetung', (r) => r.fulfill(json({
+    zustand: 'ohne_angabe', wirksamCtKwh: null, angegebenCtKwh: null,
+    inbetriebnahmeAbSolarspitzengesetz: null, hergeleitetCtKwh: null, hergeleitetGenaehert: false,
+    inbetriebnahme: null, leistungKwp: null, eegEndeAm: null, ohneVerguetungBeiNegativpreis: false,
+    anzulegenderWertCtKwh: null, einheiten: [],
+  })));
   await page.route('**/api/v1/sites/s-1', async (r: Route) => {
     if (r.request().method() !== 'PUT') return r.fallback();
     const body = r.request().postDataJSON() as Record<string, unknown>;
@@ -81,7 +89,8 @@ test.describe('Stromtarif: Gilt ab', () => {
     await expect(page.locator('#technik-anlage')).toBeVisible();
     await page.locator('#technik-anlage').getByRole('button', { name: /Strompreis/ }).first().click();
     const blatt = page.getByRole('dialog', { name: 'Strompreis' });
-    await expect(blatt.getByRole('combobox', { name: 'Strompreis' })).toBeVisible();
+    await expect(blatt.getByRole('button', { name: 'Fester Preis' })).toBeVisible();
+    await expect(blatt.getByRole('button', { name: 'Dynamisch' })).toBeVisible();
     await expect(blatt.getByTestId('preis-gilt-ab')).toHaveCount(0);
   });
 

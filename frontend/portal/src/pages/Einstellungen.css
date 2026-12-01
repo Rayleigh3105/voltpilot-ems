@@ -96,6 +96,14 @@
   display: grid;
   gap: var(--vp-space-2);
   min-width: 0;
+  /* Review 2 zu PR #2067, Punkt 5: Abstand zur nächsten Gruppe wie zwischen den Gruppen selbst -
+     auf der echten Anlage-Seite übernimmt das schon der `gap` des äußeren Rasters
+     (`.vp-anlage-modell-raster`, index.css), diese Regel ist der Rückfall für jede Fläche ohne
+     dieses Raster (z. B. die isolierte `TechnikSection`-Bühne). */
+  margin-bottom: var(--vp-space-5);
+}
+.vp-anlage-modell-raster .vp-einst-angaben {
+  margin-bottom: 0;
 }
 .vp-einst-rest {
   container: vp-einst-rest / inline-size;

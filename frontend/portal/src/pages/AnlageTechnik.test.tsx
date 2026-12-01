@@ -330,44 +330,6 @@ describe('BatteryControlSection (battery <-> device control path)', () => {
 // Bearbeiten im Blatt, einfache Schalter direkt mit „Rückgängig".
 // ---------------------------------------------------------------------------
 
-/**
- * Ein Fahrplan-Lauf, der die laufende Viertelstunde abdeckt — die Quelle der
- * Bezugspreis-Vorschau. `null` = die Anlage hat (noch) keinen Plan.
- */
-function planWithPrice(over: Partial<Record<string, unknown>> = {}) {
-  const start = new Date(Math.floor(Date.now() / 900_000) * 900_000).toISOString();
-  return {
-    planId: 'p-1',
-    deviceId: 'd-1',
-    generatedAt: start,
-    slotMinutes: 15,
-    savingsEur: null,
-    bankedValueEur: null,
-    socStartPct: null,
-    socEndPct: null,
-    peakTargetKw: null,
-    slots: [
-      {
-        start,
-        batteryKw: null,
-        gridKw: null,
-        socPct: null,
-        priceEurMwh: 124,
-        costEur: null,
-        baselineCostEur: null,
-        curtailKw: null,
-        pvKw: null,
-        loadKw: null,
-        slotRole: null,
-        slotFlags: null,
-        importPriceCtKwh: 32.5,
-        importPriceSource: 'preisblatt',
-        ...over,
-      },
-    ],
-  } as never;
-}
-
 /** Der Stand der Karte „Einspeisevergütung", wie der Server ihn liefert (EEG 2025, § 51a). */
 function verguetungStand(over: Partial<Einspeiseverguetung> = {}): Einspeiseverguetung {
   return {
@@ -620,9 +582,9 @@ describe('Einstellungen · die kurze Liste (E5)', () => {
     expect(within(anlage).queryByText('Veräußerungsform')).toBeNull();
     const b = await blatt('Einspeisung');
     expect(b).toHaveAccessibleName('Einspeisung');
-    expect(within(b).getByText('Aus dem EEG herleiten')).toBeInTheDocument();
-    expect(within(b).getByText('Eigenen Satz angeben')).toBeInTheDocument();
-    expect(within(b).getByText('Direktvermarktung')).toBeInTheDocument();
+    expect(within(b).getByText('Feste Vergütung')).toBeInTheDocument();
+    expect(within(b).getByText('Eigener Satz')).toBeInTheDocument();
+    expect(within(b).getByText('Direktvermarktung ›')).toBeInTheDocument();
     restore();
   });
 
@@ -725,28 +687,9 @@ describe('Einstellungen · die kurze Liste (E5)', () => {
 });
 
 describe('Einstellungen · Stromtarif im Blatt', () => {
-  it('nennt im Blatt, worauf der Tarif wirkt, und den LEBENDEN Bezugspreis', async () => {
-    const { restore } = await renderEinstellungen(
-      { tarifArt: 'dynamisch', tarifParamCtKwh: 18 },
-      {},
-      null,
-      planWithPrice(),
-    );
-    const b = await blatt('Strompreis');
-    expect(within(b).getByText('Wirkt auf: Fahrplan')).toBeInTheDocument();
-    expect(within(b).getByText('Wirkt auf: Erlöse')).toBeInTheDocument();
-    expect(within(b).getByText('Bewertet')).toBeInTheDocument();
-    const vorschau = await waitFor(() => {
-      const el = b.querySelector('.vp-setting-preview');
-      expect(el).not.toBeNull();
-      return el as HTMLElement;
-    });
-    expect(vorschau.textContent).toContain('Ihr Bezugspreis gerade');
-    expect(vorschau.textContent).toContain('32,5 ct/kWh');
-    expect(vorschau.textContent).toContain('Börsenpreis 12,4');
-    expect(vorschau.textContent).toContain('Netzentgelte/Abgaben 20,1');
-    restore();
-  });
+  // Review 2 zu PR #2067, Punkt 3 (§6.13): die Chips "Wirkt auf: …" und die lebende
+  // Bezugspreis-Vorschau (`BezugspreisPreview`, jetzt gelöscht - ohne diesen EINEN Aufrufer tot)
+  // gehören nicht in den ersten Blick dieses Blatts; siehe `AnlageTechnik.tsx`.
 
   // Review 1 Punkt 3 (§6.2/§6.6): "Was zahlen Sie je kWh?" statt "Arbeitspreis (all-in, brutto)",
   // die Schnell/Genau-Wahl steht im ersten Blick nicht als zwei Karten, sondern als EIN Link.
@@ -769,19 +712,6 @@ describe('Einstellungen · Stromtarif im Blatt', () => {
     expect(within(b).getByLabelText('Was zahlen Sie je kWh?')).toBeInTheDocument();
     expect(within(b).getByText('Steht auf Ihrer Stromrechnung.')).toBeInTheDocument();
     expect(within(b).queryByRole('button', { name: 'Genauer: Preisblatt eingeben' })).toBeNull();
-    restore();
-  });
-
-  it('ohne Fahrplan wird KEINE Zahl erfunden - das Blatt sagt, was fehlt', async () => {
-    const { restore } = await renderEinstellungen({ tarifArt: 'dynamisch', tarifParamCtKwh: 18 });
-    const b = await blatt('Strompreis');
-    const vorschau = await waitFor(() => {
-      const el = b.querySelector('.vp-setting-preview');
-      expect(el).not.toBeNull();
-      return el as HTMLElement;
-    });
-    expect(vorschau.textContent).toContain('sobald der nächste Fahrplan gerechnet ist');
-    expect(vorschau.textContent).not.toMatch(/\d,\d ct/);
     restore();
   });
 
@@ -859,8 +789,7 @@ describe('Einstellungen · Stromtarif im Blatt', () => {
     const { onSiteSaved, restore } = await renderEinstellungen({ maxFeedInKw: 75 });
 
     const b = await blatt('Strompreis');
-    fireEvent.click(within(b).getByRole('combobox', { name: 'Strompreis' }));
-    fireEvent.click(screen.getByRole('option', { name: 'Fester Preis (ct/kWh)' }));
+    fireEvent.click(within(b).getByRole('button', { name: 'Fester Preis' }));
     fireEvent.change(within(b).getByLabelText('Was zahlen Sie je kWh?'), { target: { value: '32,5' } });
     fireEvent.click(within(b).getByRole('button', { name: 'Speichern' }));
 
@@ -893,8 +822,7 @@ describe('Einstellungen · Stromtarif im Blatt', () => {
 
     const b = await blatt('Strompreis');
     expect(within(b).getByLabelText('Aufschlag auf den Börsenpreis (gesamt, ct/kWh)')).toHaveValue('18');
-    fireEvent.click(within(b).getByRole('combobox', { name: 'Strompreis' }));
-    fireEvent.click(screen.getByRole('option', { name: 'Fester Preis (ct/kWh)' }));
+    fireEvent.click(within(b).getByRole('button', { name: 'Fester Preis' }));
     expect(within(b).getByLabelText('Was zahlen Sie je kWh?')).toHaveValue('');
     expect(within(b).getByRole('status').textContent).toContain('Andere Bedeutung');
 
@@ -1017,15 +945,11 @@ describe('Einstellungen · "Einspeisung" unter den fünf Angaben (Review 1, Punk
 
     const b = await blatt('Einspeisung');
     expect(b).toHaveAccessibleName('Einspeisung');
-    // Dieselbe Formensprache wie der Stromtarif: Wirkung und Art der Zahl.
-    expect(within(b).getByText('Wirkt auf: Fahrplan')).toBeInTheDocument();
-    expect(within(b).getByText('Wirkt auf: Erlöse')).toBeInTheDocument();
-    expect(within(b).getByText('Bewertet')).toBeInTheDocument();
     expect(within(b).getByTestId('verguetung-jetzt')).toHaveTextContent('7,94 ct/kWh');
     expect(within(b).getByText(/§ 51a EEG/)).toBeInTheDocument();
-    expect(within(b).getByRole('radio', { name: /Aus dem EEG herleiten/ })).toBeChecked();
+    expect(within(b).getByRole('radio', { name: /Feste Vergütung/ })).toBeChecked();
 
-    fireEvent.click(within(b).getByRole('radio', { name: /Eigenen Satz angeben/ }));
+    fireEvent.click(within(b).getByRole('radio', { name: /Eigener Satz/ }));
     fireEvent.change(within(b).getByLabelText('Ihr Satz (ct/kWh)'), { target: { value: '12,5' } });
     fireEvent.click(within(b).getByRole('button', { name: 'Speichern' }));
 
@@ -1059,13 +983,13 @@ describe('Einstellungen · "Einspeisung" unter den fünf Angaben (Review 1, Punk
     );
     await waitFor(() => expect(zeile('Einspeisung')).toHaveTextContent('von Ihnen angegeben'));
     const b = await blatt('Einspeisung');
-    expect(within(b).getByRole('radio', { name: /Eigenen Satz angeben/ })).toBeChecked();
+    expect(within(b).getByRole('radio', { name: /Eigener Satz/ })).toBeChecked();
     expect(within(b).getByLabelText('Ihr Satz (ct/kWh)')).toHaveValue('12,5');
     // Die Herleitung steht daneben - man sieht, worauf Zurücksetzen führt.
-    expect(within(b).getByRole('radio', { name: /Aus dem EEG herleiten/ })).toHaveAccessibleName(
+    expect(within(b).getByRole('radio', { name: /Feste Vergütung/ })).toHaveAccessibleName(
       /7,94\sct\/kWh · Inbetriebnahme 01\.06\.2025/,
     );
-    fireEvent.click(within(b).getByRole('radio', { name: /Aus dem EEG herleiten/ }));
+    fireEvent.click(within(b).getByRole('radio', { name: /Feste Vergütung/ }));
     fireEvent.click(within(b).getByRole('button', { name: 'Speichern' }));
     await waitFor(() => expect(setzen).toHaveBeenCalledWith('s-1', null, null, heuteBerlin()));
     await waitFor(() => expect(zeile('Einspeisung')).toHaveTextContent('hergeleitet aus EEG'));
@@ -1078,7 +1002,7 @@ describe('Einstellungen · "Einspeisung" unter den fünf Angaben (Review 1, Punk
     const { restore } = await renderEinstellungen();
     await waitFor(() => expect(zeile('Einspeisung')).toHaveTextContent('7,94'));
     const b = await blatt('Einspeisung');
-    fireEvent.click(within(b).getByRole('radio', { name: /Eigenen Satz angeben/ }));
+    fireEvent.click(within(b).getByRole('radio', { name: /Eigener Satz/ }));
     const feld = within(b).getByLabelText('Ihr Satz (ct/kWh)');
     fireEvent.change(feld, { target: { value: '120' } });
     fireEvent.click(within(b).getByRole('button', { name: 'Speichern' }));
@@ -1109,12 +1033,13 @@ describe('Einstellungen · "Einspeisung" unter den fünf Angaben (Review 1, Punk
       }),
     );
     await waitFor(() => expect(zeile('Einspeisung')).toHaveTextContent('Bitte angeben'));
-    expect(zeile('Einspeisung')).toHaveTextContent('Vergütung nicht hinterlegt');
+    // Review 2 zu PR #2067, Punkt 2 (§6.2): nur "Bitte angeben" - keine zweite Zeile.
+    expect(zeile('Einspeisung')).not.toHaveTextContent('Vergütung nicht hinterlegt');
     expect(zeile('Einspeisung')).not.toHaveTextContent(/0,00/);
     const b = await blatt('Einspeisung');
     expect(within(b).getByRole('button', { name: /Anlage verknüpfen/ })).toBeInTheDocument();
-    expect(within(b).getByLabelText('Oder: Monat der Inbetriebnahme')).toBeInTheDocument();
-    expect(within(b).getByRole('radio', { name: /Eigenen Satz angeben/ })).toBeInTheDocument();
+    expect(within(b).getByLabelText('Inbetriebnahme')).toBeInTheDocument();
+    expect(within(b).getByRole('radio', { name: /Eigener Satz/ })).toBeInTheDocument();
     restore();
   });
 
@@ -1141,7 +1066,7 @@ describe('Einstellungen · "Einspeisung" unter den fünf Angaben (Review 1, Punk
     const b = await blatt('Einspeisung');
     // Bei „herleiten" gibt es nichts zu fragen - es gilt ohnehin der Börsenpreis.
     expect(within(b).queryByRole('group', { name: 'Wann ging Ihre Anlage in Betrieb?' })).toBeNull();
-    fireEvent.click(within(b).getByRole('radio', { name: /Eigenen Satz angeben/ }));
+    fireEvent.click(within(b).getByRole('radio', { name: /Eigener Satz/ }));
     const frage = within(b).getByRole('group', { name: 'Wann ging Ihre Anlage in Betrieb?' });
     fireEvent.change(within(b).getByLabelText('Ihr Satz (ct/kWh)'), { target: { value: '6' } });
 
@@ -1164,9 +1089,9 @@ describe('Einstellungen · "Einspeisung" unter den fünf Angaben (Review 1, Punk
     const { restore } = await renderEinstellungen();
     await waitFor(() => expect(zeile('Einspeisung')).toHaveTextContent('7,94'));
     const b = await blatt('Einspeisung');
-    fireEvent.click(within(b).getByRole('radio', { name: /Eigenen Satz angeben/ }));
+    fireEvent.click(within(b).getByRole('radio', { name: /Eigener Satz/ }));
     expect(within(b).queryByRole('group', { name: 'Wann ging Ihre Anlage in Betrieb?' })).toBeNull();
-    expect(within(b).getByText(/keine Vergütung \(§ 51a EEG\) - das gilt auch für einen eigenen Satz/)).toBeInTheDocument();
+    expect(within(b).getByText(/keine Vergütung \(§ 51a EEG\)/)).toBeInTheDocument();
     restore();
   });
 

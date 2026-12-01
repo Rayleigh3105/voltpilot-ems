@@ -48,9 +48,8 @@ import { AnlageStandortZeile, useAnlageStandort } from '../components/AnlageStan
 import { AnlageOrtZeile } from '../components/AnlageOrtZeile';
 import { UmzugMerkzettelKarte } from '../components/UmzugMerkzettelKarte';
 import { koordinatenLabel } from '../anlageStandort';
-import { BezugspreisPreview } from '../components/BezugspreisPreview';
 import { EinspeiseverguetungBlatt } from '../components/EinspeiseverguetungBlatt';
-import { angabeMoeglich, OHNE_ANGABE, ruhtErklaerung, verguetungFolge, verguetungZeile } from '../einspeiseverguetung';
+import { OHNE_ANGABE, ruhtErklaerung, verguetungFolge, verguetungZeile } from '../einspeiseverguetung';
 import { Aufklapper } from '../components/Aufklapper';
 import { DangerZone } from '../components/DangerZone';
 import { InfoTip } from '../components/InfoTip';
@@ -990,9 +989,13 @@ export function TechnikSection({
         )}
         {blattInhalt?.art === 'einstellung' && (
           <div className="vp-einst-blatt">
-            {SETTING_HINT[blattInhalt.setting.id] && <p className="vp-note">{SETTING_HINT[blattInhalt.setting.id]}</p>}
-            <Wirkung id={blattInhalt.setting.id} />
-            {blattInhalt.setting.id === 'stromtarif' && <BezugspreisPreview siteId={site.id} tarifArt={site.tarifArt} />}
+            {/* Review 2 zu PR #2067, Punkt 3 (§6.13): Strompreis zeigt im ersten Blick weder die
+                Erklärzeile noch die "Wirkt auf …"-Chips noch die Bezugspreis-Vorschau - alles drei
+                gehört ins ausführliche Preisblatt, nicht in dieses ruhige Blatt. */}
+            {blattInhalt.setting.id !== 'stromtarif' && SETTING_HINT[blattInhalt.setting.id] && (
+              <p className="vp-note">{SETTING_HINT[blattInhalt.setting.id]}</p>
+            )}
+            {blattInhalt.setting.id !== 'stromtarif' && <Wirkung id={blattInhalt.setting.id} />}
             <Recht aktion={einstellungsRecht(blattInhalt.setting.id)}><SettingEditForm
               setting={blattInhalt.setting}
               site={site}
@@ -1011,10 +1014,13 @@ export function TechnikSection({
         )}
         {blattInhalt?.art === 'verguetung' && verguetung && (
           <div className="vp-einst-blatt">
-            {/* Erklärung und „Wirkt auf …" nur, wo die Angabe auch wirkt - bei
-                Direktvermarktung und Netzladen erklärt das Blatt den Börsenpreis. */}
-            {angabeMoeglich(verguetung.zustand) && <p className="vp-note">{SETTING_HINT.einspeiseverguetung}</p>}
-            {angabeMoeglich(verguetung.zustand) && <Wirkung id="einspeiseverguetung" />}
+            {/* Review 2 zu PR #2067, Punkt 1 (§6.13): die Erklärzeile und die "Wirkt auf …"-Chips
+                gehören nicht in den ersten Blick dieses Blatts - die Frage selbst sagt schon, was
+                die Angabe bewirkt. Nur bei Netzladen (der einzige echte Ruhe-Zustand, kein
+                Fragenweg) bleibt die Erklärung, weil dort nichts sonst erklärt, warum der
+                Börsenpreis gilt - Direktvermarktung ist seit Review 1 eine normale Antwort
+                derselben Frage und zeigt deshalb KEINE Erklärung mehr. */}
+            {verguetung.zustand === 'netzladen' && <p className="vp-note">{SETTING_HINT.einspeiseverguetung}</p>}
             <EinspeiseverguetungBlatt
               siteId={site.id}
               stand={verguetung}
@@ -1422,7 +1428,9 @@ function VerguetungZeile({
       kat="dynamic"
       label={label}
       wert={wert}
-      sub={z.sub}
+      // Review 2 zu PR #2067, Punkt 2 (§6.2): fehlende Angabe ist NUR "Bitte angeben" (orange) -
+      // keine zweite Zeile "Vergütung nicht hinterlegt" darunter.
+      sub={z.wert === OHNE_ANGABE ? undefined : z.sub}
       warn={z.warn}
       recht="anlage.verwalten"
       kurzGrund={kurzGrund}

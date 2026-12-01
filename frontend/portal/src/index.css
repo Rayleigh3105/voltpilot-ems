@@ -3164,6 +3164,12 @@ button.vp-cl-item.is-off .vp-cl-label {
     margin-left: 0;
     width: 100%;
   }
+  /* Review 2 zu PR #2067, Punkt 4 (§6.2): der runde Plus-Knopf bleibt in der Titelzeile - die
+     Regel oben (volle Breite, eigene Zeile) gilt nur für Flächen mit mehreren/breiten Aktionen. */
+  .vp-page-head .actions:has(> .vp-anlage-add-knopf:only-child) {
+    margin-left: auto;
+    width: auto;
+  }
   .vp-page-head .actions > * {
     flex: 1;
   }

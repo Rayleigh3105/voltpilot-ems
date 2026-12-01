@@ -154,11 +154,10 @@ test.describe('Einspeisung (Scheibe S3, Review 1 Punkt 1)', () => {
 
       await zeile.getByRole('button').click();
       const blatt = page.getByRole('dialog', { name: 'Einspeisung' });
-      await expect(blatt.getByText('Wirkt auf: Fahrplan')).toBeVisible();
       await expect(blatt.getByTestId('verguetung-jetzt')).toContainText('7,94');
       await ohneUeberlauf(page, breite, 'eeg-blatt');
 
-      await blatt.getByRole('radio', { name: /Eigenen Satz angeben/ }).check();
+      await blatt.getByRole('radio', { name: /^Eigener Satz/ }).check();
       await expect(blatt.getByLabel('Ihr Satz (ct/kWh)')).toBeFocused();
       await blatt.getByLabel('Ihr Satz (ct/kWh)').fill('12,5');
       await ohneUeberlauf(page, breite, 'eeg-eigener-satz');
@@ -180,15 +179,16 @@ test.describe('Einspeisung (Scheibe S3, Review 1 Punkt 1)', () => {
       await oeffne(page, breite);
       const zeile = page.locator('#technik-verguetung');
       await expect(zeile).toContainText('Bitte angeben');
-      await expect(zeile).toContainText('Vergütung nicht hinterlegt');
+      // Review 2 zu PR #2067, Punkt 2 (§6.2): nur "Bitte angeben" - keine zweite Zeile.
+      await expect(zeile).not.toContainText('Vergütung nicht hinterlegt');
       await zeile.scrollIntoViewIfNeeded();
       await ohneUeberlauf(page, breite, 'ohne-angabe-zeile');
 
       await zeile.getByRole('button').click();
       const blatt = page.getByRole('dialog', { name: 'Einspeisung' });
       await expect(blatt.getByRole('button', { name: /Anlage verknüpfen/ })).toBeVisible();
-      await expect(blatt.getByLabel('Oder: Monat der Inbetriebnahme')).toBeVisible();
-      await blatt.getByRole('radio', { name: /Eigenen Satz angeben/ }).check();
+      await expect(blatt.getByLabel('Inbetriebnahme', { exact: true })).toBeVisible();
+      await blatt.getByRole('radio', { name: /^Eigener Satz/ }).check();
       await blatt.getByLabel('Ihr Satz (ct/kWh)').fill('6');
       const frage = blatt.getByRole('group', { name: 'Wann ging Ihre Anlage in Betrieb?' });
       await expect(frage).toBeVisible();
@@ -213,11 +213,12 @@ test.describe('Einspeisung (Scheibe S3, Review 1 Punkt 1)', () => {
       const zeile = page.locator('#technik-verguetung');
       await zeile.getByRole('button').click();
       const blatt = page.getByRole('dialog', { name: 'Einspeisung' });
-      await expect(blatt.getByRole('radio', { name: /^Aus dem EEG herleiten/ })).toBeChecked();
-      await blatt.getByLabel('Oder: Monat der Inbetriebnahme').fill('06.2021');
+      await expect(blatt.getByRole('radio', { name: /^Feste Vergütung/ })).toBeChecked();
+      await blatt.getByLabel('Inbetriebnahme', { exact: true }).fill('06.2021');
       await ohneUeberlauf(page, breite, 'inbetriebnahme-monat-getippt');
 
-      await blatt.getByRole('button', { name: 'Monat speichern' }).click();
+      // Review 2 zu PR #2067, Punkt 1: EIN "Speichern" fürs ganze Blatt - kein zweiter Knopf.
+      await blatt.getByRole('button', { name: 'Speichern' }).click();
       expect(gesendetInbetriebnahme).toEqual([{ inbetriebnahme: '2021-06-01' }]);
       await expect(blatt.getByTestId('verguetung-jetzt')).toContainText('8,03');
       await expect(zeile).not.toContainText('Bitte angeben');

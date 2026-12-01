@@ -839,6 +839,7 @@ function AnlagenSubPage({
               devices={devices}
               devicesFetchedAt={devicesFetchedAt}
               onReload={onReload}
+              aufAnlageSeite
             />
             <TechnikSection
               site={site}

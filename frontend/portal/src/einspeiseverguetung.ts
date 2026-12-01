@@ -151,7 +151,7 @@ export function giltJetzt(s: Einspeiseverguetung): GiltJetzt {
 }
 
 /**
- * Die Option „Aus dem EEG herleiten": was die Herleitung ergäbe - oder warum
+ * Die Option „Feste Vergütung": was die Herleitung aus dem EEG ergäbe - oder warum
  * sie nichts ergibt. Der Satz steht auch dann da, wenn gerade ein eigener Satz
  * gilt: so sieht der Kunde, worauf „zurücksetzen" ihn bringt.
  */
@@ -183,12 +183,12 @@ export function herleitungOption(s: Einspeiseverguetung): string {
 export function negativpreisSatz(s: Einspeiseverguetung): string | null {
   if (s.einheiten.length >= 2) {
     return s.ohneVerguetungBeiNegativpreis
-      ? 'Bei negativem Börsenpreis gibt es für mindestens eine Ihrer Einheiten keine Vergütung (§ 51a EEG) - das gilt auch für einen eigenen Satz.'
+      ? 'Bei negativem Börsenpreis keine Vergütung für mindestens eine Einheit (§ 51a EEG).'
       : null;
   }
   if (s.inbetriebnahme == null) return null;
   if (s.ohneVerguetungBeiNegativpreis) {
-    return 'Bei negativem Börsenpreis gibt es für Ihre Anlage keine Vergütung (§ 51a EEG) - das gilt auch für einen eigenen Satz.';
+    return 'Bei negativem Börsenpreis keine Vergütung (§ 51a EEG).';
   }
   // Vor dem Stichtag gilt die Vergütung durchgehend - aber nur, solange es eine gibt.
   return s.zustand === 'eeg' || s.zustand === 'angegeben'
