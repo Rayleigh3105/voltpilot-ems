@@ -874,6 +874,7 @@ function AnlagenSubPage({
             geraetId={geraet.geraetId}
             devices={devices}
             devicesFetchedAt={devicesFetchedAt}
+            onReload={onReload}
           />
         )}
         {sub === 'lastspitzen' && <LastspitzenSection site={site} />}

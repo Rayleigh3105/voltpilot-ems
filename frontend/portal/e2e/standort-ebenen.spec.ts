@@ -247,9 +247,9 @@ test.describe('AP-13 IP-2 · Ebenen-Seiten am Standort', () => {
 
   test('AP-06 IP-12 · Box-Tausch beim Claim bleibt bei ausstehender Zustellung ehrlich (375)', async ({ page }) => {
     await oeffne(page, 'bild=unternehmen&ansicht=box-halle1', 375);
-    // „Box tauschen“ steht seit main d1b97ac39 im Menü „⋯“ (Weitere Aktionen) des Box-Kopfs.
-    await page.getByRole('button', { name: 'Weitere Aktionen' }).click();
-    await page.getByRole('menuitem', { name: 'Box tauschen' }).click();
+    // „Box tauschen" steht seit vp-anlage-konzept-n1 §6.5 (Scheibe S5) als leiser Text-Knopf ganz
+    // unten auf der Box-Seite, nicht mehr im Menü „⋯".
+    await page.getByRole('button', { name: 'Box tauschen' }).click();
     const dialog = page.getByRole('dialog', { name: 'Box tauschen' });
     await dialog.getByLabel('Kennung *').fill('VP-BOX-2027-0090');
     await dialog.getByRole('button', { name: 'VoltPilot-Box hinzufügen' }).click();

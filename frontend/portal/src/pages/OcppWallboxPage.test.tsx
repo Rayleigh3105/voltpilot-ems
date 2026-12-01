@@ -158,8 +158,16 @@ describe('OcppWallboxPage integration', () => {
     vi.mocked(api.ocppTransactions).mockResolvedValue([]);
     vi.mocked(api.ocppMeterValues).mockResolvedValue([]);
     render(<OcppWallboxPage siteId="s" chargePointId="CP-1" fallbackTitle="Garage" backHref="#back" />);
-    expect(await zustandsSatz(new RegExp(sentence))).toBeVisible();
-    if (kind === 'offline') expect(screen.getByText('Anschluss 1 zuletzt: Frei')).toBeVisible();
+    if (kind === 'offline') {
+      // vp-anlage-konzept-n1 §6.4 (Scheibe S5): eine nicht erreichbare Wallbox zeigt „Was Sie
+      // prüfen können" statt der bloßen Bühne-Zustandszeile - der generische Satz verschwindet.
+      expect(await screen.findByTestId('geraet-held-stoerung')).toBeVisible();
+      expect(screen.getByText('Was Sie prüfen können')).toBeVisible();
+      expect(screen.queryByTestId('geraet-heldsatz')).toBeNull();
+      expect(screen.getByText('Anschluss 1 zuletzt: Frei')).toBeVisible();
+    } else {
+      expect(await zustandsSatz(new RegExp(sentence))).toBeVisible();
+    }
     // Scheibe 3: die Aktion wohnt in „Technik und Diagnose", nicht mehr an der Bühne.
     const technik = await technikOeffnen();
     if (actionLabel) expect(within(technik).getByRole('button', { name: actionLabel })).toBeVisible();

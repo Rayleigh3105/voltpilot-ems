@@ -489,8 +489,9 @@ for (const breite of [390, 1440] as const) {
       await page.screenshot({ path: join(BILDER, `ladesaeulen-seite-vorher-${breite}.png`), fullPage: true });
     }
 
-    await page.getByRole('button', { name: 'Weitere Aktionen' }).click();
-    const eintrag = page.getByRole('menuitem', { name: /Ladesäule entfernen/ });
+    // vp-anlage-konzept-n1 E6 (Leitsatz 4): „Entfernen" ist ein leiser Text-Knopf ganz unten auf der
+    // Geräteseite, kein Menüeintrag im „⋯" mehr.
+    const eintrag = page.getByRole('button', { name: 'Ladesäule entfernen' });
     await expect(eintrag).toBeVisible();
     await eintrag.click();
 

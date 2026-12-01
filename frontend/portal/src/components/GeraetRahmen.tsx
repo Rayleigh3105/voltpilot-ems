@@ -133,9 +133,14 @@ export interface TechnikTeil {
 
 /**
  * `modul` ist das Zusatz-Modul (ohne eigene Adresse); `bilanz` eine Auswertung unter „Heute“ (die Speicher-Bilanz,
- * Bedienkonzept vp-privatkunde-bedienkonzept BK-7 = A) - beide tragen ihren Titel selbst.
+ * Bedienkonzept vp-privatkunde-bedienkonzept BK-7 = A); `speicher` die Speicher-Angaben („Größe", „So nutzt
+ * VoltPilot ihn", „Aus dem Netz laden" - vp-anlage-konzept-n1 E3, Scheibe S5, von den Einstellungen hierher
+ * gezogen); `status` die drei Zeilen Internet · Software · Geräte suchen der Box-Seite (dieselbe Scheibe,
+ * §6.5) - alle vier tragen ihren Titel selbst.
  */
-type KernBausteine = Partial<Record<Exclude<BausteinId, 'details'> | 'modul' | 'bilanz', BausteinInhalt | null>>;
+type KernBausteine = Partial<
+  Record<Exclude<BausteinId, 'details'> | 'modul' | 'bilanz' | 'speicher' | 'status', BausteinInhalt | null>
+>;
 
 /** Der eine Weg zum Entfernen, ganz unten auf der Geräteseite (vp-anlage-konzept-n1 E6, S6):
  * ein leiser roter Textlink statt eines Menüeintrags - "Entfernen" ist nie versteckt. Der
@@ -393,14 +398,18 @@ export function GeraetRahmen({
     );
   }
 
-  const karte = (id: Exclude<BausteinId, 'details'> | 'modul' | 'bilanz', b: BausteinInhalt | null | undefined) => {
+  const karte = (
+    id: Exclude<BausteinId, 'details'> | 'modul' | 'bilanz' | 'speicher' | 'status',
+    b: BausteinInhalt | null | undefined,
+  ) => {
     if (!b) return null;
-    const titel = b.titel?.trim() || (id === 'modul' || id === 'bilanz' ? '' : BAUSTEIN_TITEL[id]);
+    const ohneEigeneAdresse = id === 'modul' || id === 'bilanz' || id === 'speicher' || id === 'status';
+    const titel = b.titel?.trim() || (ohneEigeneAdresse ? '' : BAUSTEIN_TITEL[id]);
     const titelId = `geraet-baustein-${id}-titel`;
     return (
       <section
         key={id}
-        id={id === 'modul' || id === 'bilanz' ? undefined : ankerId(id)}
+        id={ohneEigeneAdresse ? undefined : ankerId(id)}
         tabIndex={-1}
         className={`vp-kern-karte is-${id}`}
         data-baustein={id}
@@ -440,9 +449,11 @@ export function GeraetRahmen({
       <div className="vp-kern-raster">
         <div className={mitStaffel('vp-kern-spalte is-links', staffel)}>
           {karte('buehne', bausteine.buehne)}
+          {karte('status', bausteine.status)}
           {modulSpalte === 'links' && karte('modul', bausteine.modul)}
           {karte('heute', bausteine.heute)}
           {karte('bilanz', bausteine.bilanz)}
+          {karte('speicher', bausteine.speicher)}
         </div>
         <div className={mitStaffel('vp-kern-spalte is-rechts', staffel)}>
           {karte('steuerung', bausteine.steuerung)}

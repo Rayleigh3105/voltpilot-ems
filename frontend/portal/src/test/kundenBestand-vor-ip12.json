@@ -2070,6 +2070,69 @@
       "grund": "S3 (vp-mastr-mehrere-einheiten-konzept, #1840): derselbe Knopf (`Button`, Recht `anlage.verwalten`, Handler `onAbrufen`) nennt sich jetzt „Weitere Einheit verknüpfen“ statt „Neu aus dem Register abrufen“, sobald schon mindestens eine bestätigte PV-Einheit da ist (`pvEinheiten.length > 0`); ohne bestätigte Einheit bleibt der Text wörtlich wie vorher - nur die Fassung mit der neuen Bedingung ist jetzt die einzige Quelle dafür."
     },
     {
+      "datei": "pages/AnlageTechnik.tsx",
+      "vorher": "c41838b497150a59b0adfc881463dd789d07699c5f53d661e501402163416e50",
+      "nachher": null,
+      "commit": "fm/vp-anlage-s5",
+      "grund": "vp-anlage-konzept-n1 E3 (Scheibe S5): der Netzladen-Schalter zieht als „Aus dem Netz laden“ auf die Gerätezeite des Speichers (Baustein „Speicher“, `GeraetSpeicherKarte`) - die Einstellungen-Zeile entfällt."
+    },
+    {
+      "datei": "pages/AnlageTechnik.tsx",
+      "vorher": "82ba1b6d73cbe36827209f60cf19f56f984fb818ba395ca6b7725c6305014f31",
+      "nachher": null,
+      "commit": "fm/vp-anlage-s5",
+      "grund": "vp-anlage-konzept-n1 E3 (Scheibe S5): „Gerät zuordnen“ in der Warnung ohne steuerndes Gerät entfällt mit der ganzen Speicher-Gruppe der Einstellungen - die Zuordnung geschieht jetzt im Blatt „Speicher“ der Gerätezeite."
+    },
+    {
+      "datei": "pages/AnlageTechnik.tsx",
+      "vorher": "89b389f4236b8f43d56c3916bd45fadd4eab61243073afb1e46af41b2b074329",
+      "nachher": null,
+      "commit": "fm/vp-anlage-s5",
+      "grund": "vp-anlage-konzept-n1 E3 (Scheibe S5): der Umgang-mit-dem-Speicher-Umschalter zieht als „So nutzt VoltPilot ihn“ auf die Gerätezeite des Speichers (Baustein „Speicher“) - `UmgangZeile` entfällt in den Einstellungen."
+    },
+    {
+      "datei": "pages/AnlageTechnik.tsx",
+      "vorher": "ac07e710adee4125360546da289624e86e5b18cd51a46aa4bafb88aadafde964",
+      "verschoben_nach": "components/BatterieBearbeiten.tsx",
+      "commit": "fm/vp-anlage-s5",
+      "grund": "vp-anlage-konzept-n1 E3 (Scheibe S5): `BatteryControlSection`/`BatteryEditForm` ziehen unverändert nach `components/BatterieBearbeiten.tsx`, aufgerufen jetzt vom Blatt „Speicher“ der Gerätezeite statt von den Einstellungen."
+    },
+    {
+      "datei": "pages/AnlageTechnik.tsx",
+      "vorher": "097d0814939c818313fc2c4798816c20d1a323f5a85379a61869f4570bcbea8b",
+      "verschoben_nach": "components/BatterieBearbeiten.tsx",
+      "commit": "fm/vp-anlage-s5",
+      "grund": "vp-anlage-konzept-n1 E3 (Scheibe S5): das Kapazitäts-Feld von `BatteryEditForm` zieht unverändert nach `components/BatterieBearbeiten.tsx`."
+    },
+    {
+      "datei": "pages/AnlageTechnik.tsx",
+      "vorher": "2a166f19405d8e6a3bd9a6768fd7c579fd2999a712b60331b6c663bc2f730f5a",
+      "verschoben_nach": "components/BatterieBearbeiten.tsx",
+      "commit": "fm/vp-anlage-s5",
+      "grund": "vp-anlage-konzept-n1 E3 (Scheibe S5): das Ladeleistungs-Feld von `BatteryEditForm` zieht unverändert nach `components/BatterieBearbeiten.tsx`."
+    },
+    {
+      "datei": "pages/AnlageTechnik.tsx",
+      "vorher": "132f19f446de2f1868a1e9b938df0f9bce68c8c927084fc970f809aa6d3dd699",
+      "verschoben_nach": "components/BatterieBearbeiten.tsx",
+      "commit": "fm/vp-anlage-s5",
+      "grund": "vp-anlage-konzept-n1 E3 (Scheibe S5): das Entladeleistungs-Feld von `BatteryEditForm` zieht unverändert nach `components/BatterieBearbeiten.tsx`."
+    },
+    {
+      "datei": "pages/AnlageTechnik.tsx",
+      "vorher": "5792564295fa3237814e85775c9d77404d4aac1d03783576c202c367e3849bbe",
+      "verschoben_nach": "components/BatterieBearbeiten.tsx",
+      "commit": "fm/vp-anlage-s5",
+      "grund": "vp-anlage-konzept-n1 E3 (Scheibe S5): das Wirkungsgrad-Feld von `BatteryEditForm` zieht unverändert nach `components/BatterieBearbeiten.tsx`."
+    },
+    {
+      "datei": "pages/AnlageTechnik.tsx",
+      "vorher": "5816b4e199b46054ffd3fb9ca45f75652042ccd45ac2045d2430de7c517bbdf1",
+      "verschoben_nach": "components/BatterieBearbeiten.tsx",
+      "commit": "fm/vp-anlage-s5",
+      "grund": "vp-anlage-konzept-n1 E3 (Scheibe S5): der „Speicher speichern“-Knopf von `BatteryEditForm` zieht unverändert nach `components/BatterieBearbeiten.tsx`."
+    },
+    {
       "datei": "components/LadesaeuleAnbinden.tsx",
       "vorher": "47a2540337e97a3726a009bfd4328365433909af37bdde3317d5b901262d37fe",
       "nachher": "bb0e74e8ee46d470a886791122699dcf6851cc22d5f4ff6aa4258caf9a27476f",
@@ -2650,16 +2713,7 @@
           "42399951e9ff032baf89ff235423129479d8b89accb1e539499665b5edf72137",
           "9f87a0d001b8e5bd88d7ffac006a8c4f573ebd1f3f095d4f657d1d98bbdedd54",
           "9966d7c4fa3c2297896663b500e78876d9207c1ad092a55117de4f9b337c407d",
-          "49903675a1a8e5d321dca96be1586ff5c8221904b1771c735a9041f9da55c44e",
-          "0773946f678ee504a47ad03d7544c55e9944dee40ddc45030d5276ca40b13176",
-          "ac07e710adee4125360546da289624e86e5b18cd51a46aa4bafb88aadafde964",
-          "40e6c0bcfb1d1caaf999b4fc8e3a30243f8f059e48f9b177617bcaa4827a97ae",
-          "097d0814939c818313fc2c4798816c20d1a323f5a85379a61869f4570bcbea8b",
-          "2a166f19405d8e6a3bd9a6768fd7c579fd2999a712b60331b6c663bc2f730f5a",
-          "132f19f446de2f1868a1e9b938df0f9bce68c8c927084fc970f809aa6d3dd699",
-          "5792564295fa3237814e85775c9d77404d4aac1d03783576c202c367e3849bbe",
-          "49903675a1a8e5d321dca96be1586ff5c8221904b1771c735a9041f9da55c44e",
-          "5816b4e199b46054ffd3fb9ca45f75652042ccd45ac2045d2430de7c517bbdf1"
+          "0773946f678ee504a47ad03d7544c55e9944dee40ddc45030d5276ca40b13176"
         ],
         "wohin": "Die Karten der Einstellungen sind auf main eine kurze Liste in vier Gruppen mit einem Blatt je Zeile; Geräte kommen über den Aufbau hinzu. Jede ändernde Zeile trägt auf uems ihr recht= (Rechte-Hebel).",
         "entfallen": [
@@ -2712,6 +2766,11 @@
             "vorher": "bc9e8f14c6198762caef33ec83c175f28477b6c939256ec33f916fe6d49fd31b",
             "commit": "41ed67c26749f2cf57ea89e8585a1eae95b134f6",
             "element": "<Button variant=\"ghost\" size=\"sm\" iconLeft={<Icon name=\"pencil\" size={16}/>} onClick={() => setEditi"
+          },
+          {
+            "vorher": "49903675a1a8e5d321dca96be1586ff5c8221904b1771c735a9041f9da55c44e",
+            "commit": "fm/vp-anlage-s5",
+            "element": "<Button variant=\"ghost\" size=\"sm\" onClick={onCancel} disabled={busy}> Abbrechen </Button> (BatteryEditForm, vp-anlage-konzept-n1 E3 Scheibe S5: zieht unverändert nach components/BatterieBearbeiten.tsx; der byte-gleiche Abbrechen-Knopf des Stammdaten-Blatts bleibt unverändert in dieser Datei)"
           }
         ]
       },

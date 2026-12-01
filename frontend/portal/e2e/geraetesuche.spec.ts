@@ -381,16 +381,20 @@ for (const breite of BREITEN) {
       await expect(modal(page)).toHaveCount(0);
     });
 
-    test('Box-Seite (d1/m1/m8): Knopf im Kartenkopf, Leerzustand, Gründe', async ({ page }, info) => {
+    test('Box-Seite (d1/m1/m8): Knopf im Baustein „Box", Leerzustand, Gründe', async ({ page }, info) => {
       const fehler = konsole(page);
       await oeffne(page, breite, 'flaeche=box');
       await expect(page.getByTestId('geraete-suchen')).toBeVisible();
       await expect(page.getByTestId('letzte-suche')).toContainText('Letzte Suche heute');
-      // Die Aktivität (d1): die Übernahme über der Suche, die Suche mit Dauer und „nur gelesen".
-      const aktivitaet = page.getByTestId('baustein-aktivitaet');
-      await expect(aktivitaet.getByText('Gerät angelegt: Wechselrichter (aus der Gerätesuche)')).toBeVisible();
-      await expect(aktivitaet.getByText('Gerätesuche im Heimnetz')).toBeVisible();
-      await expect(aktivitaet.getByText(/· 38 s · nur gelesen$/)).toBeVisible();
+      // Die Aktivität (d1) zieht seit vp-anlage-konzept-n1 §6.5 (Scheibe S5) unter „Details": die
+      // Übernahme über der Suche, die Suche mit Dauer und „nur gelesen".
+      const details = page.getByTestId('baustein-details');
+      if (!(await details.evaluate((el) => (el as HTMLDetailsElement).open))) {
+        await details.locator(':scope > summary').click();
+      }
+      await expect(details.getByText('Gerät angelegt: Wechselrichter (aus der Gerätesuche)')).toBeVisible();
+      await expect(details.getByText('Gerätesuche im Heimnetz')).toBeVisible();
+      await expect(details.getByText(/· 38 s · nur gelesen$/)).toBeVisible();
       await pruefeUndFotografiere(page, info, breite, 'd1-box-seite', true);
 
       await oeffne(page, breite, 'flaeche=box&geraete=0');

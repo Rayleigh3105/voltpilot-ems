@@ -1650,12 +1650,17 @@ describe('GeraetSeiteSection · Kern', () => {
     const rahmen = await screen.findByTestId('geraet-rahmen');
     await screen.findByTestId('baustein-aktivitaet');
 
+    // „speicher" (Größe · So nutzt VoltPilot ihn · Aus dem Netz laden, vp-anlage-konzept-n1 E3,
+    // Scheibe S5) ist wie „modul"/„bilanz" ein Baustein OHNE eigene Adresse - kein Teil von
+    // `BAUSTEIN_ORDNUNG`, darum vor dem Ordnungs-Vergleich heraus.
     const ids = Array.from(rahmen.querySelectorAll('[data-baustein]'))
-      .map((el) => el.getAttribute('data-baustein') as BausteinId);
+      .map((el) => el.getAttribute('data-baustein') as BausteinId)
+      .filter((id) => id !== ('speicher' as BausteinId) && id !== ('bilanz' as BausteinId) && id !== ('modul' as BausteinId));
     // Am steuerbaren Hybrid stehen alle fünf Bausteine - jeder GENAU einmal.
     // (Die Reihenfolge am Telefon setzt das CSS über `order`, am Rechner die
     // zwei Spalten; im DOM stehen sie spaltenweise.)
     expect([...ids].sort()).toEqual([...BAUSTEIN_ORDNUNG].sort());
+    expect(screen.getByTestId('baustein-speicher')).toBeInTheDocument();
     expect(ids[0]).toBe('buehne');
     expect(ids[ids.length - 1]).toBe('details');
     for (const id of ids) {

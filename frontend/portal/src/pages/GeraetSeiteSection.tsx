@@ -7,6 +7,7 @@ import { Icon } from '../../designsystem/components/core/Icon';
 import { VpPicker } from '../components/VpPicker';
 import {
   ApiError,
+  deviceLiveStatus,
   type SchedulePlan,
   type SiteInterventions,
   type DeviceExportLimit,
@@ -20,6 +21,7 @@ import {
   type Site,
   type SiteComponents,
   type SiteComponentRow,
+  type SiteAsset,
   type ComponentDefinition,
   type SiteEntities,
   type SiteEntity,
@@ -157,6 +159,8 @@ import {
   type TechnikTeil,
 } from '../components/GeraetRahmen';
 import { useSpeicherBilanzBaustein } from '../components/SpeicherBilanzKarte';
+import { GeraetSpeicherKarte } from '../components/GeraetSpeicherKarte';
+import { GeraetVerbindungPruefen } from '../components/GeraetVerbindungPruefen';
 import { GeraetBuehne, grosseZahl, nebenKacheln, type BuehneGrafik } from '../components/GeraetBuehne';
 import { GeraetSteuerung } from '../components/GeraetSteuerung';
 import { GeraetHeute } from '../components/GeraetHeute';
@@ -260,6 +264,7 @@ function GeraetSeiteKern({
   geraetId,
   devices,
   devicesFetchedAt = null,
+  onReload,
 }: {
   site: Site;
   /**
@@ -273,6 +278,11 @@ function GeraetSeiteKern({
   devices?: Device[];
   /** Bezugszeit der Geräteliste - die Box altert dagegen (`liveness.ts`). */
   devicesFetchedAt?: number | null;
+  /**
+   * Nach einer gespeicherten Änderung an `site` (Baustein „Speicher", Netzladen) - dieselbe
+   * Ableitung wie `AufbauSection`/`BoxSeiteSection`: die Schale lädt Anlage und Geräte neu.
+   */
+  onReload?: (selectSiteId?: string) => void;
 }) {
   // Die BOX dieser Adresse - der Schlüssel, unter dem jedes Journal dieses
   // Geräts liegt (geschrieben wird immer über sie). Früh abgeleitet, weil die
@@ -284,6 +294,10 @@ function GeraetSeiteKern({
   const [entitiesLoadedRequest, setEntitiesLoadedRequest] = useState<string | null>(null);
   const [topology, setTopology] = useState<SiteTopology | null>(null);
   const [sources, setSources] = useState<SiteSource[] | null>(null);
+  // Speicher-Angaben („Größe", „So nutzt VoltPilot ihn", „Aus dem Netz laden" - vp-anlage-konzept-n1
+  // E3, Scheibe S5): nur der Baustein „Speicher" eines Wechselrichters mit Speicher braucht sie,
+  // der Abruf bleibt trotzdem fail-soft wie jeder Nebenabruf dieser Seite.
+  const [assets, setAssets] = useState<SiteAsset[] | null>(null);
   const [components, setComponents] = useState<SiteComponents | null>(null);
   const [componentsLoadedRequest, setComponentsLoadedRequest] = useState<string | null>(null);
   const [editOpen, setEditOpen] = useState(false);
@@ -401,6 +415,7 @@ function GeraetSeiteKern({
     };
     soft(api.topology(site.id), setTopology);
     soft(api.siteSources(site.id), setSources);
+    soft(api.siteAssets(site.id), setAssets);
     setDatenquellen(null);
     setUemsGeraete(null);
     soft(api.datenquellen(site.id).then((a) => a.datenquellen), setDatenquellen);
@@ -906,6 +921,9 @@ function GeraetSeiteKern({
    */
   const gattung = gesichtView?.gattung ?? null;
   const brauchtSpeicher = gattung === 'wechselrichter-speicher';
+  // vp-anlage-konzept-n1 E3 (Scheibe S5): „Größe", „So nutzt VoltPilot ihn" und „Aus dem Netz
+  // laden" ziehen von den Einstellungen auf die Gerätezeite DES SPEICHERS - derselbe `SiteAsset`.
+  const battery = (assets ?? []).find((a) => a.type === 'battery') ?? null;
   const brauchtVerbraucher = gattung === 'verbraucher' || gattung === 'geraet';
   useEffect(() => {
     if (!brauchtSpeicher && !brauchtVerbraucher) return undefined;
@@ -1421,8 +1439,36 @@ function GeraetSeiteKern({
                   : null;
         const belegung = gesichtView.ioModul ? ioBelegung(io.dto) : null;
 
+        // GE-2: EIN Zustand im Kopf - der eigene (bei der Steuerung das Werte-Alter, EZ-22) und die Box-Rückmeldung
+        // zu ihrem Weg nach der Regel der Aufbau-Zeile; der schlechtere gewinnt, mit Grund. Vor der Bühne gebraucht
+        // (vp-anlage-konzept-n1 §6.4, Scheibe S5): ein Störfall tauscht ihr Bild gegen „Was Sie prüfen können".
+        const kopfJetzt = kopfZustand(view.kopf.zustand, imAufbau);
+        // Ein Störfall ist nie eine Netzgrenze oder ein Rücklese-Mismatch (die stehen im Baustein
+        // „Steuerung"): `ton === 'warn'` am KOPF bedeutet auf dieser Seite ausschließlich „meldet sich
+        // nicht" (Quelle: `quellenZustand`/`wegStoerung`) - siehe die Analyse zu Scheibe S5.
+        const istStoerung = !gesichtView.ioModul && kopfJetzt.ton === 'warn';
+        const boxOffline = Boolean(box) && deviceLiveStatus(box!, new Date(now)) !== 'online';
+
         const buehne: BausteinInhalt = {
-          inhalt: gesichtView.ioModul ? (
+          inhalt: istStoerung ? (
+            <GeraetVerbindungPruefen
+              siteId={site.id}
+              geraetName={view.kopf.titel}
+              seitWann={kopfJetzt.detail}
+              boxOffline={boxOffline}
+              boxRef={geraeteRef}
+              boxDeviceId={box?.id}
+              komponente={editRow ? {
+                id: editRow.id,
+                templateRef: editRow.templateRef ?? null,
+                templateVersion: editRow.templateVersion,
+                role: editRow.role,
+                connection: editRow.connection,
+                communication: editRow.communication,
+              } : null}
+              onErneutGeladen={() => setReloadKey((k) => k + 1)}
+            />
+          ) : gesichtView.ioModul ? (
             <GeraetBuehne
               zahl={belegung ? {
                 zahl: String(belegung.verbraucher),
@@ -1529,6 +1575,22 @@ function GeraetSeiteKern({
             }
             : null;
 
+        // --- Speicher (vp-anlage-konzept-n1 E3, Scheibe S5) ------------------
+        const speicherBaustein: BausteinInhalt | null = gesichtView.gattung === 'wechselrichter-speicher'
+          ? {
+            titel: 'Speicher',
+            inhalt: (
+              <GeraetSpeicherKarte
+                site={site}
+                battery={battery}
+                devices={(devices ?? []).filter((d) => d.siteId === site.id)}
+                onSiteGeaendert={() => onReload?.(site.id)}
+                onBatteryGeaendert={setAssets}
+              />
+            ),
+          }
+          : null;
+
         // --- Heute ----------------------------------------------------------
         const heute = heuteBaustein(site.id, gesichtView, view, setHeuteAusfall, heuteAusfall);
 
@@ -1585,10 +1647,6 @@ function GeraetSeiteKern({
             ),
           }
           : null;
-
-        // GE-2: EIN Zustand im Kopf - der eigene (bei der Steuerung das Werte-Alter, EZ-22) und die Box-Rückmeldung
-        // zu ihrem Weg nach der Regel der Aufbau-Zeile; der schlechtere gewinnt, mit Grund.
-        const kopfJetzt = kopfZustand(view.kopf.zustand, imAufbau);
 
         // --- Gerät & Verbindung --------------------------------------------
         const bezuege = view.steuerung.filter(
@@ -1879,6 +1937,7 @@ function GeraetSeiteKern({
               heute,
               bilanz: speicherBilanzBaustein,
               modul: zaehlerBaustein,
+              speicher: speicherBaustein,
               aktivitaet,
             }}
             details={details}

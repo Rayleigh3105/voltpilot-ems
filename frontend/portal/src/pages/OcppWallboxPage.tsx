@@ -57,6 +57,7 @@ import {
   type TechnikTeil,
 } from '../components/GeraetRahmen';
 import { GeraetBuehne } from '../components/GeraetBuehne';
+import { GeraetVerbindungPruefen } from '../components/GeraetVerbindungPruefen';
 import { LadesaeuleEntfernenDialog } from '../components/LadesaeuleEntfernenDialog';
 import { ladepunktZeilen } from '../steuerungJetzt';
 import type { Zeile } from '../geraetSeite';
@@ -348,8 +349,24 @@ export function OcppWallboxPage({
   // in denen sie verbunden ist und trotzdem nichts wirkt (Audit W-01/W-05).
   const sperreRoh = charger ? ladepunktSperre(charger, budget, now) : null;
   const sperre = sperreRoh && sperreRoh.kind !== 'getrennt' && sperreRoh.kind !== 'nie_gemeldet' ? sperreRoh : null;
+  // vp-anlage-konzept-n1 §6.4, Scheibe S5: NUR `state.kind === 'offline'` ist ein echter
+  // Gerätebefund („Wallbox nicht erreichbar.", `wallboxState` in `ocppWallbox.ts`). „stale"
+  // (verbunden gemeldet, nur die Daten alt) und „unknown" (eigener Abruf ohne Stand) sind KEINE
+  // Verbindungsstörung DIESES Geräts - „Was Sie prüfen können" behauptete dort etwas, das das
+  // Portal nicht weiß.
+  const istStoerung = state.kind === 'offline';
   const buehne: BausteinInhalt = {
-    inhalt: (
+    inhalt: istStoerung ? (
+      <GeraetVerbindungPruefen
+        siteId={siteId}
+        geraetName={fallbackTitle}
+        seitWann={connection.lastSeen ? `zuletzt gesehen ${shortTime(connection.lastSeen)}` : null}
+        boxOffline={false}
+        komponente={null}
+        communication="ocpp"
+        onErneutGeladen={() => onDatenGeaendert?.()}
+      />
+    ) : (
       <div className="vp-ocpp-jetzt" aria-live="polite" data-state={state.kind}>
         <GeraetBuehne
           zahl={laedt && hero.power
