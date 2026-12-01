@@ -880,11 +880,11 @@ class PortalApiTest {
     }
 
     @Test
-    void siteDeleteIsGuardedByDevicesAndCascadesSeriesData() {
+    void siteDeleteAusbautClaimedBoxAndCascadesSeriesDataGuardedByDatenquelle() {
         String demo = token("demo", "demo");
         String tenantA = "00000000-0000-0000-0000-000000000001";
 
-        // A disposable site with a device and recorded series data.
+        // A disposable site with a claimed-but-dataless box and recorded series data.
         ResponseEntity<Map<String, Object>> created = rest.exchange(
                 url("/api/v1/sites"), HttpMethod.POST,
                 new HttpEntity<>(Map.of("name", "Werk Wegwerf"), bearer(demo)),
@@ -916,40 +916,73 @@ class PortalApiTest {
         assertThat(preview.getBody().get("telemetryFrom")).isNotNull();
         assertThat(((Number) preview.getBody().get("weatherCount")).longValue()).isEqualTo(1L);
 
-        // GUARD: while a device exists, the delete is refused (409).
-        assertThat(rest.exchange(url("/api/v1/sites/" + siteId), HttpMethod.DELETE,
-                new HttpEntity<>(bearer(demo)), String.class).getStatusCode())
-                .isEqualTo(HttpStatus.CONFLICT);
+        // vp-anlage-konzept-n1 E6: a merely claimed box that reads no Datenquelle is no longer
+        // a dead end - the guard is on data_source now, and this site has none.
+        assertThat(queryLong("SELECT count(*) FROM data_source WHERE site_id = '" + siteId + "'")).isZero();
 
-        // Cross-tenant: the other tenant gets 404, not the guard's 409.
+        // Cross-tenant: the other tenant gets 404, never the guard's 409 or a real delete.
         assertThat(rest.exchange(url("/api/v1/sites/" + siteId), HttpMethod.DELETE,
                 new HttpEntity<>(bearer(token("demo2", "demo2"))), String.class).getStatusCode())
                 .isEqualTo(HttpStatus.NOT_FOUND);
 
-        // Unclaim the device, then the delete goes through... Since UEMS AP-07 IP-11 the
-        // unclaim keeps the box (ausgebaut) and its OCPP recordings: the SITE path itself must
-        // sweep all eleven tables, and an ausgebaut box no longer guards the site.
-        assertThat(rest.exchange(url("/api/v1/devices/" + deviceId), HttpMethod.DELETE,
-                new HttpEntity<>(bearer(demo)), String.class).getStatusCode())
-                .isEqualTo(HttpStatus.NO_CONTENT);
-        assertThat(queryLong(OcppTestData.countByDeviceSql(deviceId))).isEqualTo(11);
-        // Legacy-defense proof for the SITE path itself: the published
-        // foundation briefly allowed orphan OCPP rows. Bypass FK triggers only
-        // while seeding that pre-hardening state (for a box that no longer
-        // exists at all); the real endpoint must sweep them too.
+        // Legacy-defense proof for the SITE path itself: the published foundation briefly
+        // allowed orphan OCPP rows for a device id that was never even claimed. Bypass FK
+        // triggers only while seeding that pre-hardening state; the real endpoint must sweep
+        // them too, same as the claimed box's own eleven rows above.
         seedLegacyOrphanOcpp(tenantA, siteId, UUID.randomUUID().toString());
         assertThat(queryLong(OcppTestData.countBySiteSql(siteId))).isEqualTo(22);
+
+        // DELETE: no Datenquelle guards it, so the box is ausgebaut - not left as a dead end -
+        // and the site's series data cascades, all in the SAME transaction; no "remove the
+        // device first" detour. The box-ausbau itself (status, OTA-row cleanup, rollout event)
+        // is proven against the real DB in UemsLoeschwegeApiTest#s6_...UndSchliesstOffeneZustaendigkeiten;
+        // here device(site_id) is ON DELETE CASCADE, so the row - ausgebaut a moment earlier in
+        // the SAME transaction - is gone along with the site by the time this call returns, same
+        // as that test's own "Box kaskadiert mit der Anlage" proof.
         assertThat(rest.exchange(url("/api/v1/sites/" + siteId), HttpMethod.DELETE,
                 new HttpEntity<>(bearer(demo)), String.class).getStatusCode())
                 .isEqualTo(HttpStatus.NO_CONTENT);
+        assertThat(queryLong("SELECT count(*) FROM device WHERE id = '" + deviceId + "'")).isZero();
 
-        // ...the site is gone from the listing and every series row with it.
+        // ...the site is gone from the listing and every series row - the box's own OCPP
+        // recordings and the legacy orphan rows alike - with it.
         assertThat(sites(demo)).extracting(s -> s.get("name")).doesNotContain("Werk Wegwerf");
         assertThat(queryLong("SELECT count(*) FROM telemetry WHERE site_id = '" + siteId + "'")).isZero();
         assertThat(queryLong("SELECT count(*) FROM forecast WHERE site_id = '" + siteId + "'")).isZero();
         assertThat(queryLong("SELECT count(*) FROM weather_forecast WHERE site_id = '" + siteId + "'")).isZero();
         assertThat(queryLong("SELECT count(*) FROM asset WHERE site_id = '" + siteId + "'")).isZero();
         assertThat(queryLong(OcppTestData.countBySiteSql(siteId))).isZero();
+    }
+
+    @Test
+    void siteDeleteIsStillGuardedByAnActiveDatenquelle() {
+        String demo = token("demo", "demo");
+
+        ResponseEntity<Map<String, Object>> created = rest.exchange(
+                url("/api/v1/sites"), HttpMethod.POST,
+                new HttpEntity<>(Map.of("name", "Werk Quelle Wegwerf"), bearer(demo)),
+                new ParameterizedTypeReference<>() {});
+        String siteId = (String) created.getBody().get("id");
+
+        // A real Datenquelle (UEMS AP-06 §3) is archived, never deleted -
+        // data_source_site_fk keeps it ON DELETE RESTRICT forever: unlike a merely claimed,
+        // dataless box, this IS still a dead end the site-delete endpoint cannot resolve
+        // by itself; its own remove-device flow has to go first.
+        ResponseEntity<Map<String, Object>> quelle = rest.exchange(
+                url("/api/v1/sites/" + siteId + "/data-sources"), HttpMethod.POST,
+                new HttpEntity<>(Map.of(
+                        "name", "Testquelle Wegwerf",
+                        "protokoll", "modbus_tcp",
+                        "adresse", "10.77.88.99",
+                        "kadenz_s", 60), bearer(demo)),
+                new ParameterizedTypeReference<>() {});
+        assertThat(quelle.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        assertThat(quelle.getBody()).containsEntry("protokoll", "modbus_tcp");
+
+        assertThat(rest.exchange(url("/api/v1/sites/" + siteId), HttpMethod.DELETE,
+                new HttpEntity<>(bearer(demo)), String.class).getStatusCode())
+                .isEqualTo(HttpStatus.CONFLICT);
+        assertThat(sites(demo)).extracting(s -> s.get("name")).contains("Werk Quelle Wegwerf");
     }
 
     @Test

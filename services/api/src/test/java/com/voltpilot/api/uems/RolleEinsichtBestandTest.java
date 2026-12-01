@@ -50,9 +50,13 @@ class RolleEinsichtBestandTest {
      * {@code anlage.ort_berichtigen;U;U;-;-;-;Ei;P} aus Standort v1 §7 (Entscheid E2 = A, #2044; 86 Aktionen,
      * 26.11.2026; alle 85 Zeilen davor unverändert; dieses Recht gibt genau Kundenadministrator (U), Energiemanager
      * (U), Unterstützer (Ei) und VoltPilot-Betrieb/Plattform (P) Zugriff, Bearbeiter bleibt wie bei
-     * standort.verwalten bei „-” - Captain-Entscheid E2).
+     * standort.verwalten bei „-” - Captain-Entscheid E2) sowie der geänderten Zelle an der schon vorhandenen Zeile
+     * {@code komponente.loeschen;U;U;S;-;-;Ei;-} (vorher {@code unterstuetzer}: {@code -}) aus Anlage-Konzept n1 S6
+     * (Entscheid E6 = A, #2061, 30.11.2026; weiterhin 86 Aktionen, keine neue Zeile - nur diese eine Zelle ändert
+     * sich: „Anlage löschen" meldet eine noch zugeordnete Box jetzt selbst ab, ein Unterstützer darf diesen Dialog
+     * ab der Stufe Einrichten auslösen wie beim Gerät entfernen selbst, keine andere Zelle und keine andere Zeile).
      */
-    private static final String BESTAND_SHA256 = "d6b491e9d07a277e51c647794db40f330498f95eb73f9935b538e2e7f591e838";
+    private static final String BESTAND_SHA256 = "e70133f7b575a15645b4a15046a874c1500e04830e4a834183732bc496b6b840";
 
     /** R6 „lesen“ — die Zeilen, an denen Einsicht U trägt (energiemanagement.ansehen seit IP-5). */
     private static final Set<String> LESEND = Set.of("aenderungsprotokoll.lesen", "messwerte.ansehen",
