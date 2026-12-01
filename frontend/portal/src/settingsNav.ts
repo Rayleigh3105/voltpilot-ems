@@ -7,7 +7,7 @@
  * genau die Gruppe öffnet, in der der Wert wohnt — dieses Modul ist die eine
  * Wahrheit darüber, wie diese Adresse aussieht und wie die Seite sie liest.
  *
- * Die Adresse ist ein PARAMETER im Hash (`…/technik?abschnitt=geld`), kein
+ * Die Adresse ist ein PARAMETER im Hash (`…/modell?abschnitt=geld`), kein
  * zweites `#` — die App ist hash-geroutet, ein `#…#…` wäre keine gültige
  * Route. `parseRoute` schneidet den Query-Teil ohnehin ab (`split('?')[0]`),
  * die Route bleibt also unverändert; das Muster ist das der Historie
@@ -26,11 +26,13 @@ export type SettingsGroupId =
   | 'loeschen';
 
 /**
- * Was die Adresse anspringen kann: jede Gruppe und dazu die Karte „Gemeinsame Steuerung“ (UEMS AP-15) — das Ziel des
- * Wegs „Gemeinsame Steuerung ändern“ der Box-Seite. Sie ist KEINE Gruppe der Suche: sie steht nur an steuernden
- * Anlagen mit mehr als einer Box, ein Suchtreffer wäre sonst ein toter Link.
+ * Was die Adresse anspringen kann: jede Gruppe, dazu die Karte „Gemeinsame Steuerung“ (UEMS AP-15,
+ * das Ziel des Wegs „Gemeinsame Steuerung ändern“ der Box-Seite - sie ist KEINE Gruppe der Suche,
+ * ein Suchtreffer wäre sonst ein toter Link) - und seit Scheibe S3 (Review 1, Punkt 10, §6.13)
+ * EINZELNE Angaben der Gruppe "anlage": die öffnen ihr Blatt direkt statt nur die (jetzt fünf
+ * Zeilen breite) Gruppe anzuspringen, ein Spiegel-Link träfe sonst nicht mehr genau genug.
  */
-export type TechnikAbschnitt = SettingsGroupId | 'gemeinsam';
+export type TechnikAbschnitt = SettingsGroupId | 'gemeinsam' | 'stromtarif' | 'einspeiseverguetung' | 'netzanschluss';
 
 /** Der Parametername im Hash. */
 const PARAM = 'abschnitt';
@@ -44,23 +46,32 @@ const GROUPS = new Set<string>([
   'registrierung',
   'app',
   'loeschen',
+  'stromtarif',
+  'einspeiseverguetung',
+  'netzanschluss',
 ]);
+
+/** Die drei einzelnen Angaben, die ihr Blatt direkt öffnen statt nur die Gruppe anzuspringen. */
+export const BLATT_ABSCHNITTE = new Set<TechnikAbschnitt>(['stromtarif', 'einspeiseverguetung', 'netzanschluss']);
 
 /**
  * Wo eine Einstellung auf der Einstellungs-Seite wohnt.
  *
  * Die Zuordnung folgt dem Entwurf (`data/vp-settings-ux-konzept/concept.html`,
- * §7 P4): Geld & Verträge trägt Stromtarif, Vergütung und Netzladen; der
- * „Umgang mit dem Speicher" ist eine Verhaltens-Einstellung des Speichers und
- * gehört deshalb in die Speicher-Gruppe, nicht zum Geld. Für alles, was gar
- * nicht auf der Seite wohnt (die von-VoltPilot-Werte, `home: 'modus'`), gibt es
- * hier bewusst KEINE Adresse — ein Link, der nirgendwo landet, wäre schlimmer
- * als kein Link.
+ * §7 P4), seit Scheibe S3 (vp-anlage-konzept-n1, E3 = A) ergänzt: Stromtarif
+ * und Vergütung sind zwei der fünf Angaben ganz oben (Gruppe `anlage`), nicht
+ * mehr Geld & Verträge — die Gruppe trägt seither nur noch den anzulegenden
+ * Wert und Netzladen. Der „Umgang mit dem Speicher" ist eine Verhaltens-
+ * Einstellung des Speichers und gehört deshalb in die Speicher-Gruppe, nicht
+ * zum Geld. Für alles, was gar nicht auf der Seite wohnt (die von-VoltPilot-
+ * Werte, `home: 'modus'`), gibt es hier bewusst KEINE Adresse — ein Link, der
+ * nirgendwo landet, wäre schlimmer als kein Link.
  */
 export function settingsGroupFor(id: ModeSettingId): SettingsGroupId | null {
   switch (id) {
     case 'stromtarif':
     case 'einspeiseverguetung':
+      return 'anlage';
     case 'anzulegender-wert':
     case 'netzladen':
       return 'geld';
@@ -73,7 +84,9 @@ export function settingsGroupFor(id: ModeSettingId): SettingsGroupId | null {
 
 /** Die Adresse der Einstellungs-Seite, optional auf eine Gruppe gezielt. */
 export function einstellungenHash(siteId: string, group?: TechnikAbschnitt | null): string {
-  const base = `#/anlage/${siteId}/technik`;
+  // vp-anlage-konzept-n1 Scheibe S3 (E1 = A): „Aufbau" und „Einstellungen" sind eine Seite -
+  // `modell` ist ihre eine, kanonische Route (`technik` leitet nur noch um, `LEGACY_SUBS`).
+  const base = `#/anlage/${siteId}/modell`;
   return group ? `${base}?${PARAM}=${group}` : base;
 }
 

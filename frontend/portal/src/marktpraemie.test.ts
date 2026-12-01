@@ -112,7 +112,7 @@ describe('marktpraemie · (3) ohne anzulegenden Wert gibt es KEINE Null', () => 
     expect(v.vorhanden).toBe(false);
     expect(v.note).toContain('anzulegender Wert');
     expect(v.hinweise.join(' ')).toContain('Einstellungen');
-    expect(v.href).toBe('#/anlage/s1/technik?abschnitt=geld');
+    expect(v.href).toBe('#/anlage/s1/modell?abschnitt=geld');
   });
 
   it('erfindet auch dann keine Null, wenn der Server eine 0 liefert', () => {

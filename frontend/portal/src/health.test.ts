@@ -346,7 +346,7 @@ describe('zustandView — leise wenn gesund, laut nur mit Befund', () => {
     });
     const v = zustandView(items)!;
     expect(v.findings.map((f) => f.state)).toEqual(['warn', 'warn', 'off']);
-    expect(v.findings.map((f) => f.lever.sub)).toEqual(['modell', 'technik', 'fahrplan']);
+    expect(v.findings.map((f) => f.lever.sub)).toEqual(['modell', 'modell', 'fahrplan']);
     expect(v.okSummary).toBeNull();
     expect(v.toneWord).toBe('Warnung');
   });
@@ -368,7 +368,7 @@ describe('Konzept b1: die Abweichung der Einspeisegrenze ist ein Befund mit Weg'
     expect(zustand.state).toBe('befund');
     expect(zustand.toneWord).toBe('Hinweis');
     expect(zustand.findings).toEqual([
-      expect.objectContaining({ key: 'grenze', text: `Einspeisegrenze: ${SATZ}`, lever: { sub: 'technik', label: 'Einstellungen' } }),
+      expect.objectContaining({ key: 'grenze', text: `Einspeisegrenze: ${SATZ}`, lever: { sub: 'modell', label: 'Einstellungen' } }),
     ]);
   });
 

@@ -199,14 +199,14 @@ export const AUFBAU_REITER = 'Aufbau';
  * — sie hat nur keinen eigenen Reiter mehr und hebt wie {@link SUB_BEREICH}
  * `geraet`/`box` ihren Wirt, den Bereich „Anlage", hervor.
  */
-const ANLAGE_TABS_BASIS: BereichTab[] = [
-  // „Aufbau" (Konzept „Anlage – neu gedacht", E1 = A vom 25.09.2026): der
-  // Reiter zeigt den Baum Standort → Anlage → Box → Gerät, nicht nur
-  // Komponenten. Der SCHLÜSSEL `modell` und die Route bleiben — jedes
-  // Lesezeichen gilt.
-  { key: 'modell', label: AUFBAU_REITER, sub: 'modell' },
-  { key: 'technik', label: 'Einstellungen', sub: 'technik' },
-];
+/**
+ * vp-anlage-konzept-n1 Scheibe S3 (E1 = A, 28.11.2026): „Aufbau" und „Einstellungen" waren die
+ * letzten zwei Reiter des Bereichs „Anlage" - jetzt EINE Seite (Baum, fünf Angaben, dann der Rest
+ * der früheren Einstellungen unverändert darunter), darum BASIS = leer, kein Reiter mehr. Der
+ * SCHLÜSSEL `modell` und seine Route bleiben die eine, kanonische Adresse der Seite - jedes
+ * Lesezeichen gilt; `technik` leitet seit dieser Scheibe auf `modell` um (`LEGACY_SUBS`).
+ */
+const ANLAGE_TABS_BASIS: BereichTab[] = [];
 
 /** Welcher Bereich eine Unterseite beherbergt — die EINE Zuordnung. */
 const SUB_BEREICH: Record<AnlagenSub, BereichId> = {

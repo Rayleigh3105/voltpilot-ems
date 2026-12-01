@@ -77,7 +77,9 @@ const ALL_SUBS: AnlagenSub[] = [
   'laden',
   'regeln',
   'modell',
-  'technik',
+  // ⚠ `technik` auch nicht mehr (Scheibe S3, E1 = A): seit „Aufbau" und
+  // „Einstellungen" zu EINER Seite verschmolzen sind, ist `modell` die
+  // einzige erreichbare Adresse - `technik` leitet nur noch um (nav.test.ts).
 ];
 
 const ENTITIES: AnlageSurfaceInput['entities'] = [
@@ -145,8 +147,14 @@ function tabsOf(bereiche: AnlageBereich[], key: BereichId): string[] {
 function reachable(bereiche: AnlageBereich[]): (AnlagenSub | null)[] {
   const out: (AnlagenSub | null)[] = [];
   for (const b of bereiche) {
-    if (b.tabs.length > 0) out.push(...b.tabs.map((t) => t.sub));
-    else if (b.target.kind === 'sub') out.push(b.target.sub);
+    const tabSubs = b.tabs.map((t) => t.sub);
+    out.push(...tabSubs);
+    // Scheibe S3 (E1 = A): „Anlage" kann einen einzelnen Reiter haben
+    // (Prognosemodelle, nur VoltPilot), dessen Ziel NICHT `modell` ist - der
+    // Bereich bleibt trotzdem über `modell` erreichbar (sein eigenes `target`,
+    // seit „Aufbau" kein Reiter mehr ist). Ohne diese Ergänzung wäre `modell`
+    // auf genau dieser Anlage unsichtbar verwaist.
+    if (b.target.kind === 'sub' && !tabSubs.includes(b.target.sub)) out.push(b.target.sub);
   }
   return out;
 }
@@ -350,20 +358,16 @@ describe('die REITER entstehen aus dem M0-Read-Model', () => {
   it('gibt dem Bereich „Anlage" die Prognosemodelle nur für VoltPilot, wo es sie gibt', () => {
     for (const surface of [MARKT, PRIVAT]) {
       expect(tabsOf(anlageBereiche(surface, undefined, undefined, true), 'anlage')).toEqual([
-        'modell',
-        'technik',
         'prognosemodelle',
       ]);
     }
-    expect(tabsOf(anlageBereiche(null, undefined, undefined, true), 'anlage')).toEqual([
-      'modell',
-      'technik',
-    ]);
+    expect(tabsOf(anlageBereiche(null, undefined, undefined, true), 'anlage')).toEqual([]);
   });
 
-  it('gibt dem Kunden keinen Prognosen-Reiter (E6 = A: die Zeile steht im Fahrplan)', () => {
+  it('gibt dem Bereich „Anlage" sonst GAR KEINEN Reiter - Scheibe S3 (E1 = A): Aufbau und ' +
+    'Einstellungen sind EINE Seite', () => {
     for (const surface of [MARKT, PRIVAT]) {
-      expect(tabsOf(anlageBereiche(surface), 'anlage')).toEqual(['modell', 'technik']);
+      expect(tabsOf(anlageBereiche(surface), 'anlage')).toEqual([]);
     }
   });
 
@@ -461,10 +465,13 @@ describe('tabsFor - EINE Ableitung für Leiste und Reiter', () => {
   it('gibt einer Unterseite die Reiter IHRES Bereichs', () => {
     const s = anlageSidebar(ALLE);
     expect(tabsFor(s, 'erloese').map((t) => t.sub)).toEqual(['messwerte', 'erloese', 'einzelwerte']);
-    expect(tabsFor(s, 'technik').map((t) => t.sub)).toEqual(['modell', 'technik']);
+    expect(tabsFor(s, 'technik').map((t) => t.sub)).toEqual([]);
     expect(tabsFor(s, 'prognose').map((t) => t.sub)).toEqual(['fahrplan', 'prognose', 'marktpreise']);
     const betreiber = anlageSidebar(ALLE, undefined, undefined, true);
-    expect(tabsFor(betreiber, 'technik').map((t) => t.sub)).toEqual(['modell', 'technik', 'prognosemodelle']);
+    // `tabsFor` zeigt eine Leiste erst ab zwei Reitern (`tabs.length > 1`) - ein
+    // einzelner Reiter „Prognosen" allein ist seit Scheibe S3 (E1 = A, leere
+    // ANLAGE_TABS_BASIS) keine eigene Leiste mehr wert.
+    expect(tabsFor(betreiber, 'technik').map((t) => t.sub)).toEqual([]);
   });
 
   it('liefert LEER, wo der Bereich EINE Seite ist', () => {
@@ -564,11 +571,14 @@ describe('nichts ist verwaist: jede AnlagenSub hat einen Bereich oder einen Reit
 });
 
 describe('tabsFor - eine Ebene unter dem Bereich traegt keine Bereichs-Reiter', () => {
-  it('gibt der Geraete- und der Box-Seite KEINE Reiter, obwohl ihr Bereich zwei hat', () => {
+  it('gibt der Geraete- und der Box-Seite KEINE Reiter, obwohl ANDERE Bereiche mehrere haben', () => {
     const sidebar = anlageSidebar(anlageSurface({ entities: [], config: {} }));
-    // Der Wirt hat wirklich mehr als einen Reiter - der Beweis waere sonst
-    // vakuum (die Regel `tabs.length > 1` haette ohnehin geschwiegen).
-    expect(tabsFor(sidebar, 'modell').map((t) => t.sub)).toEqual(['modell', 'technik']);
+    // Die Regel `tabs.length > 1` ist nicht vakuum - ein anderer Bereich
+    // (Steuerung) hat wirklich mehr als einen Reiter. Scheibe S3 (E1 = A):
+    // „Anlage" selbst hat seit „Aufbau"/„Einstellungen" zu EINER Seite
+    // verschmolzen sind KEINEN mehr - das beweist diese Leiste hier nicht.
+    expect(tabsFor(sidebar, 'steuerung').map((t) => t.sub).length).toBeGreaterThan(1);
+    expect(tabsFor(sidebar, 'modell')).toEqual([]);
     // ... und genau diese Leiste steht ueber einem einzelnen Geraet NICHT:
     // sie gehoert dem BEREICH, die Seite zeigt EIN Geraet, und keiner ihrer
     // Reiter waere aktiv (Stufe 0, Paragraph 2.1).

@@ -382,10 +382,14 @@ describe('Stufe 0 · eine Geraeteseite traegt weder Bereichs-Reiter noch den Anl
     );
   }
 
-  it('rendert Leiste und Knopf auf dem WIRT der beiden Seiten', () => {
-    // Der Kontrast-Beweis, und zwar im SELBEN Bereich: die Komponenten-Seite
-    // traegt die volle Leiste - der Test darunter ist damit kein Vakuum.
-    const { container } = renderSub('modell');
+  it('rendert Leiste und Knopf auf einem WIRT mit Reitern', () => {
+    // Der Kontrast-Beweis: ein ANDERER Bereich (Verlauf) traegt die volle
+    // generische Leiste - der Test darunter ist damit kein Vakuum. Scheibe S3
+    // (E1 = A): „Anlage" selbst hat seit „Aufbau"/„Einstellungen" zu EINER
+    // Seite verschmolzen sind KEINE Reiter mehr, taugt also nicht mehr als
+    // Beweis; „Steuerung" rendert ihre Reiter selbst (`STEUERUNG_SUBS`),
+    // nie über die generische `<BereichTabs>`.
+    const { container } = renderSub('messwerte');
     expect(container.querySelectorAll('.vp-bereich-tab')).toHaveLength(2);
     expect(container.querySelector('.vp-fleet-back')).not.toBeNull();
   });

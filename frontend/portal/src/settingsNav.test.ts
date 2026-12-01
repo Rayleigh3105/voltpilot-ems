@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { parseRoute } from './nav';
 import {
+  BLATT_ABSCHNITTE,
   einstellungenHash,
   parseSettingsAnchor,
   SETTING_HINT,
@@ -9,8 +10,9 @@ import {
 import { ALL_SETTINGS, settingsPageSettings } from './modeSettings';
 
 describe('settingsGroupFor — wo eine Einstellung auf der Seite wohnt (E1)', () => {
-  it('Geld & Verträge trägt Tarif, Vergütung und Netzladen', () => {
-    expect(settingsGroupFor('stromtarif')).toBe('geld');
+  it('Tarif und Vergütung sind zwei der fünf Angaben (Scheibe S3); Geld & Verträge behält den anzulegenden Wert und Netzladen', () => {
+    expect(settingsGroupFor('stromtarif')).toBe('anlage');
+    expect(settingsGroupFor('einspeiseverguetung')).toBe('anlage');
     expect(settingsGroupFor('anzulegender-wert')).toBe('geld');
     expect(settingsGroupFor('netzladen')).toBe('geld');
   });
@@ -38,7 +40,7 @@ describe('settingsGroupFor — wo eine Einstellung auf der Seite wohnt (E1)', ()
 describe('einstellungenHash / parseSettingsAnchor — die Adresse einer Gruppe', () => {
   it('ist ein Parameter im Hash, KEIN zweites #', () => {
     const hash = einstellungenHash('s-1', 'geld');
-    expect(hash).toBe('#/anlage/s-1/technik?abschnitt=geld');
+    expect(hash).toBe('#/anlage/s-1/modell?abschnitt=geld');
     expect(hash.indexOf('#', 1)).toBe(-1);
   });
 
@@ -46,7 +48,7 @@ describe('einstellungenHash / parseSettingsAnchor — die Adresse einer Gruppe',
     const plain = parseRoute(einstellungenHash('s-1'));
     const anchored = parseRoute(einstellungenHash('s-1', 'geld'));
     expect(anchored).toEqual(plain);
-    expect(anchored).toEqual({ page: 'anlagen', siteId: 's-1', sub: 'technik' });
+    expect(anchored).toEqual({ page: 'anlagen', siteId: 's-1', sub: 'modell' });
   });
 
   it('liest die Gruppe zurück und rät nie', () => {
@@ -63,6 +65,15 @@ describe('einstellungenHash / parseSettingsAnchor — die Adresse einer Gruppe',
     for (const def of settingsPageSettings()) {
       const group = settingsGroupFor(def.id);
       expect(parseSettingsAnchor(einstellungenHash('s-1', group))).toBe(group);
+    }
+  });
+
+  // vp-anlage-konzept-n1 Scheibe S3 (Review 1, Punkt 10, §6.13): "?abschnitt=" öffnet seither bei
+  // einer einzelnen Angabe ihr Blatt direkt, nicht nur die (fünf Zeilen breite) Gruppe "anlage".
+  it('drei einzelne Angaben lesen sich zurück wie jede Gruppe - BLATT_ABSCHNITTE nennt genau sie', () => {
+    expect(BLATT_ABSCHNITTE).toEqual(new Set(['stromtarif', 'einspeiseverguetung', 'netzanschluss']));
+    for (const abschnitt of BLATT_ABSCHNITTE) {
+      expect(parseSettingsAnchor(einstellungenHash('s-1', abschnitt))).toBe(abschnitt);
     }
   });
 });

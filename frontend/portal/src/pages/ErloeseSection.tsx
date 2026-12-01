@@ -286,8 +286,11 @@ export function ErloeseSection({
   const tabelle = useMemo(() => geldTabelle(diagramm, money), [diagramm, money]);
 
   const hrefFor = useCallback(
-    // Stromtarif und Einspeisevergütung wohnen beide unter „Strom & Geld".
-    (ziel: SekundaerZiel) => einstellungenHash(site.id, ziel === 'tarif' || ziel === 'verguetung' ? 'geld' : 'anlage'),
+    // Scheibe S3 (Review 1, Punkt 10): Stromtarif und Einspeisung sind zwei der fünf Angaben
+    // (Gruppe "anlage", nicht mehr "Strom & Geld") - der Link öffnet seither ihr Blatt direkt
+    // (`stromtarif`/`einspeiseverguetung` als eigene Abschnitte, `settingsNav.ts`), eine ganze
+    // Gruppe von fünf Zeilen anzuspringen träfe nicht mehr genau genug.
+    (ziel: SekundaerZiel) => einstellungenHash(site.id, ziel === 'tarif' ? 'stromtarif' : 'einspeiseverguetung'),
     [site.id],
   );
 

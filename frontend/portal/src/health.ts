@@ -160,9 +160,9 @@ export const ZUSTAND_LEVER: Record<
   device: { sub: 'modell', label: AUFBAU_REITER },
   plan: { sub: 'fahrplan', label: 'Fahrplan' },
   control: { sub: 'steuerung', label: 'Steuerung' },
-  battery: { sub: 'technik', label: 'Einstellungen' },
+  battery: { sub: 'modell', label: 'Einstellungen' },
   // Die hinterlegte Einspeisegrenze steht in den Einstellungen der Anlage (`AnlageTechnik`).
-  grenze: { sub: 'technik', label: 'Einstellungen' },
+  grenze: { sub: 'modell', label: 'Einstellungen' },
   direktvermarktung: { sub: 'direktvermarktung', label: DIREKTVERMARKTUNG },
 };
 

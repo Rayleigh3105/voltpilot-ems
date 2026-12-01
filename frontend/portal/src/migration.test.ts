@@ -711,11 +711,13 @@ describe('Abbau-Invarianten (M6)', () => {
     const schreiber = sourceFiles().filter((f) =>
       /setAnwendungsPreset/.test(ohneKommentare(readFileSync(f, 'utf8'))),
     );
-    // api.ts = die Route selbst, AnlageTechnik.tsx = „Profil ändern" in den Einstellungen. Der Anlege-Fluss
-    // schreibt das Preset nicht mehr: sein Schritt „Betrieb" ist entfallen (Anlage-Flow a1, D6).
+    // api.ts = die Route selbst. „Profil ändern" in den Einstellungen ist seit Scheibe S3
+    // (vp-anlage-konzept-n1 E3 = A, Bericht Paragraph 6.6) keine Kundenzeile mehr - die Registrierung
+    // fragt „Zuhause oder Unternehmen" schon, das Preset braucht keinen zweiten, manuellen Schreibweg.
+    // Der Anlege-Fluss schreibt das Preset ebenfalls nicht: sein Schritt „Betrieb" ist entfallen
+    // (Anlage-Flow a1, D6).
     expect(schreiber.map((f) => f.slice(SRC.length)).sort()).toEqual([
       'api.ts',
-      'pages/AnlageTechnik.tsx',
     ]);
   });
 });

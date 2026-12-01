@@ -188,6 +188,14 @@ export interface Site {
    * das Feld gar nicht.
    */
   profil?: Profil | null;
+  /**
+   * Der vom Kunden angegebene Monat der Inbetriebnahme (vp-anlage-konzept-n1 D1, Migration
+   * V20261130120000), als Tag seines ersten Datums - ISO, z. B. "2020-11-01". Wirkt nur, wenn das
+   * primäre PV-Asset selbst kein Inbetriebnahmedatum aus der MaStR-Verknüpfung trägt (das geht
+   * immer vor); null = keine Angabe. Geschrieben ausschließlich über `api.setInbetriebnahme` -
+   * DEFENSIV OPTIONAL, ein älteres Backend liefert das Feld gar nicht.
+   */
+  inbetriebnahme?: string | null;
 }
 
 /**
@@ -11939,6 +11947,17 @@ export const api = {
     request<Site>(`/api/v1/sites/${siteId}/anwendungs-preset`, {
       method: 'PUT',
       body: JSON.stringify({ profil }),
+    }),
+  /**
+   * vp-anlage-konzept-n1 D1 (Scheibe S3): der Monat der Inbetriebnahme, den der Kunde im Blatt
+   * "Einspeisung" angibt, wenn das primäre PV-Asset selbst keinen aus der MaStR-Verknüpfung
+   * trägt - "2020-11" oder ein voller Tag, null löscht die Angabe wieder. Eine eigene, schmale
+   * Route wie `setAnwendungsPreset`. Returns the updated site.
+   */
+  setInbetriebnahme: (siteId: string, inbetriebnahme: string | null) =>
+    request<Site>(`/api/v1/sites/${siteId}/inbetriebnahme`, {
+      method: 'PUT',
+      body: JSON.stringify({ inbetriebnahme }),
     }),
   /**
    * Portal v3 M3: the „Anwendungen" shelf of the Anlage (the route + payload

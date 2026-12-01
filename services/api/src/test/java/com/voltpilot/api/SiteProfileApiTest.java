@@ -393,6 +393,59 @@ class SiteProfileApiTest {
     }
 
     /**
+     * vp-anlage-konzept-n1 D1 (Scheibe S3): „Inbetriebnahme" - die eigene, schmale Route wie
+     * {@code anwendungs-preset}. Ein Monat wird zu seinem ersten Tag (der Tag ist unbekannt); ein
+     * voller Tag bleibt wortgleich (Review 1 zu PR #2067, Punkt 2 - die EEG-Stichtage 30.07.2022
+     * und 25.02.2025 liegen mitten im Monat, ein auf den 1. gerundeter Tag hätte eine Inbetrieb-
+     * nahme GENAU am Stichtag falsch in die Zeit davor zurückgerechnet). {@code null} löscht die
+     * Angabe wieder, kein unbekanntes Wort fällt still auf irgendetwas zurück.
+     */
+    @Test
+    void theCommissioningMonthBecomesItsFirstDayAFullDayStaysExactAndCanBeCleared() {
+        String demo = token("demo", "demo");
+        String pfad = "/api/v1/sites/" + BERLIN_SITE + "/inbetriebnahme";
+
+        // 1) Der Zustand JEDER Bestandsanlage: keine Angabe.
+        assertThat(site(demo).path("inbetriebnahme").isNull()).as("Bestand ist NULL").isTrue();
+
+        // 2) Ein Monat wird zu seinem ersten Tag gespeichert.
+        ResponseEntity<JsonNode> gesetzt = customer(pfad, HttpMethod.PUT, demo,
+                Map.of("inbetriebnahme", "2020-11"));
+        assertThat(gesetzt.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(gesetzt.getBody().path("inbetriebnahme").asText()).isEqualTo("2020-11-01");
+        assertThat(site(demo).path("inbetriebnahme").asText()).isEqualTo("2020-11-01");
+
+        // 2b) Ein voller Tag GENAU an einem EEG-Stichtag bleibt wortgleich, nicht auf den 1.
+        // gerundet - sonst zählte die Anlage als "davor" (niedrigerer/kein Satz).
+        ResponseEntity<JsonNode> stichtag = customer(pfad, HttpMethod.PUT, demo,
+                Map.of("inbetriebnahme", "2025-02-25"));
+        assertThat(stichtag.getBody().path("inbetriebnahme").asText()).isEqualTo("2025-02-25");
+        assertThat(site(demo).path("inbetriebnahme").asText()).isEqualTo("2025-02-25");
+
+        // 3) null löscht die Angabe wieder.
+        Map<String, Object> leer = new HashMap<>();
+        leer.put("inbetriebnahme", null);
+        assertThat(customer(pfad, HttpMethod.PUT, demo, leer).getBody()
+                .path("inbetriebnahme").isNull()).as("null löscht es wieder").isTrue();
+
+        // 4) Unlesbares ist ein benannter 400, nie ein stilles Zurückfallen.
+        ResponseEntity<JsonNode> quatsch = customer(pfad, HttpMethod.PUT, demo,
+                Map.of("inbetriebnahme", "nicht-ein-monat"));
+        assertThat(quatsch.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(quatsch.getBody().path("message").asText()).contains("Monat");
+        assertThat(site(demo).path("inbetriebnahme").isNull()).as("nichts geschrieben").isTrue();
+
+        // 5) RLS ist der Zaun - eine fremde Anlage ist 404, nie 403.
+        assertThat(customer(pfad, HttpMethod.PUT, token("demo2", "demo2"),
+                Map.of("inbetriebnahme", "2020-11")).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+
+        // 6) Ein Admin erreicht dieselbe Route über den Mandanten-Umschalter.
+        assertThat(exchange(pfad, HttpMethod.PUT, token("admin", "admin"), TENANT_A,
+                Map.of("inbetriebnahme", "2020-11")).getStatusCode()).isEqualTo(HttpStatus.OK);
+        customer(pfad, HttpMethod.PUT, demo, leer);
+    }
+
+    /**
      * **Steuerung Stufe 5 · die Exklusivität gehört dem SERVER.**
      *
      * Das Portal zeigt sie (Radio statt Schalter), erzwingen kann es sie nicht:

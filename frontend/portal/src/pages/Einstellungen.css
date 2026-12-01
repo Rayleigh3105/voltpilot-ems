@@ -83,6 +83,46 @@
   }
 }
 
+/* vp-anlage-konzept-n1 Scheibe S3 (Review 1, Punkt 5; §6.12): die eine Anlage-Seite legt Baum
+   und Angaben NEBENEINANDER - ihr eigenes Raster lebt dafür eine Ebene höher
+   (`.vp-anlage-modell-raster`, index.css). `.vp-einst--modell` wird dafür `display: contents`
+   (sein Container-Kontext `vp-einst` fällt dadurch weg, ein `display: contents`-Knoten hat keine
+   eigene Größe); die Angaben-Box und der Rest, die dadurch direkt ins Eltern-Raster bubbeln,
+   tragen deshalb JEWEILS ihren eigenen Container-Kontext weiter. */
+.vp-einst--modell {
+  display: contents;
+}
+.vp-einst-angaben {
+  display: grid;
+  gap: var(--vp-space-2);
+  min-width: 0;
+  /* Review 2 zu PR #2067, Punkt 5: Abstand zur nächsten Gruppe wie zwischen den Gruppen selbst -
+     auf der echten Anlage-Seite übernimmt das schon der `gap` des äußeren Rasters
+     (`.vp-anlage-modell-raster`, index.css), diese Regel ist der Rückfall für jede Fläche ohne
+     dieses Raster (z. B. die isolierte `TechnikSection`-Bühne). */
+  margin-bottom: var(--vp-space-5);
+}
+.vp-anlage-modell-raster .vp-einst-angaben {
+  margin-bottom: 0;
+}
+.vp-einst-rest {
+  container: vp-einst-rest / inline-size;
+}
+@container vp-einst-rest (min-width: 720px) {
+  .vp-einst-rest {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+}
+.vp-anlage-loeschen-knopf.vp-anlage-loeschen-knopf {
+  justify-self: start;
+  color: var(--vp-danger-ink, #991b1b);
+}
+.vp-anlage-loeschen-knopf.vp-anlage-loeschen-knopf:hover {
+  color: var(--vp-danger-ink, #991b1b);
+  opacity: 0.85;
+}
+
 .vp-einst-grp {
   display: grid;
   gap: var(--vp-space-2);

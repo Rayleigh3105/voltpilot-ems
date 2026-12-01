@@ -109,6 +109,13 @@ export interface AufbauTabelleProps {
    * über der Tabelle nennt die aufgeklappte Anlage beim Namen — „an dieser Anlage“ wäre hier mehrdeutig.
    */
   standortSicht?: { wechselHref: (anlageId: string) => string; anlageName?: string } | null;
+  /**
+   * Review 2 zu PR #2067, Punkt 4 (§6.2): auf der Anlage-Seite steht "Hinzufügen" schon im Kopf -
+   * die Werkzeugleiste (Zähler, zweiter "Gerät hinzufügen"-Knopf, "Geräte suchen") entfällt dort
+   * ganz; das Suchfeld erscheint erst ab neun Geräten. Im Standort-Aufbau (kein Kopf-Hinzufügen)
+   * bleibt beides wie bisher immer da.
+   */
+  aufAnlageSeite?: boolean;
   /** Erstverbindung S2: das Update frisch verbundener Boxen (`useBoxSoftware`), je Box-ID. */
   softwareJeBox?: ReadonlyMap<string, BoxSoftwareUpdate>;
   wurzel: AufbauWurzel | null;
@@ -178,6 +185,10 @@ export function AufbauTabelle(p: AufbauTabelleProps) {
   const begriffe = suchBegriffe(p.filter.q);
   const aktive = aktiveFilter(p.filter, p.optionen);
   const n = p.zahlen;
+  // Review 2 zu PR #2067, Punkt 4 (§6.2): auf der Anlage-Seite ist der Zähler/die Werkzeugleiste
+  // ganz weg (der Kopf hat schon "Hinzufügen"); das Suchfeld erst ab neun Geräten.
+  const werkzeugSichtbar = !p.aufAnlageSeite || n.geraete + n.gateways >= 9;
+  const leisteSichtbar = !p.aufAnlageSeite;
   // Am Telefon stehen die vier Filter hinter EINEM Knopf im Suchfeld - über der
   // Tabelle bleibt nur, was man zum Finden braucht. Am breiten Fenster stehen
   // sie immer da; der Knopf ist dort ausgeblendet (`Aufbau.css`).
@@ -193,6 +204,7 @@ export function AufbauTabelle(p: AufbauTabelleProps) {
     <>
       <Ort wurzel={p.wurzel} anlagenZahl={p.anlagenZahl} boxZahl={p.boxZahl} onAdresseNachtragen={p.onAdresseNachtragen} />
 
+      {werkzeugSichtbar && (
       <div className={`vp-auf-werkzeug${filterOffen ? ' is-filter-offen' : ''}${filterSchluessel.length === 0 ? ' is-ohne-filter' : ''}`}>
         <label className="vp-auf-suche">
           <Icon name="search" size={16} aria-hidden="true" />
@@ -253,6 +265,8 @@ export function AufbauTabelle(p: AufbauTabelleProps) {
           ))}
         </div>}
       </div>
+      )}
+      {leisteSichtbar && (
       <div className="vp-auf-leiste">
         <div className="vp-auf-zahlen" aria-live="polite">
           {n.aktiv ? (
@@ -331,6 +345,7 @@ export function AufbauTabelle(p: AufbauTabelleProps) {
         </div>
         {p.technik}
       </div>
+      )}
 
       {aktive.length > 0 && (
         <div className="vp-auf-aktiv">
@@ -354,16 +369,10 @@ export function AufbauTabelle(p: AufbauTabelleProps) {
         </div>
       )}
 
+      {/* vp-anlage-konzept-n1 Scheibe S3 (Review 1, Punkt 8; §6.2/§6.11: "keine Spalten"): die
+          frühere Kopfzeile GERÄT/ART/ZUSTAND/WERT ist entfallen - jede Zeile benennt sich selbst
+          (Symbol, Name, kleine Zeile, Wert rechts), ein Baum trägt keine Tabellenspalten. */}
       <div className="vp-auf-t" role="table" aria-label="Aufbau: Anlagen, Boxen und Geräte">
-        <div className="vp-auf-t-kopf" role="row">
-          <span role="columnheader">Gerät</span>
-          <span role="columnheader">Art</span>
-          <span role="columnheader">Zustand</span>
-          <span role="columnheader" className="is-rechts">
-            Wert
-          </span>
-          <span role="columnheader" aria-label="Aktion" />
-        </div>
         <div className={mitStaffel('vp-auf-t-rumpf', staffel)} role="rowgroup">
           {p.zeilen.map((z) => (
             <Zeile key={`${z.typ}:${z.key}`} z={z} begriffe={begriffe} p={p} />
@@ -503,7 +512,14 @@ function AnlageZeile({ z, p }: { z: Extract<TabellenZeile, { typ: 'anlage' }>; p
           <span className="vp-auf-t-text">
             <b className="vp-auf-t-titel">
               <span className="vp-auf-t-kuerze">Anlage {a.name}</span>
-              {a.aktuell && !p.standortSicht && <span className="vp-auf-tag is-hier">Sie sind hier</span>}
+              {/* vp-anlage-konzept-n1 Scheibe S3 (Review 1, Punkt 8; §6.2/§6.11: "kein 'Sie sind
+                  hier'"): auf der EINEN Anlage-Seite (`#/anlage/{id}/modell`) gibt es nichts zu
+                  unterscheiden - der Name wechselt schon oben im Kopf. Die Marke bleibt dort
+                  nötig, wo mehrere Anlagen nebeneinander stehen (Standort-Aufbau zeigt ohnehin
+                  nie "Sie sind hier", `standortSicht` oben). */}
+              {a.aktuell && !p.standortSicht && p.anlagenZahl > 1 && (
+                <span className="vp-auf-tag is-hier">Sie sind hier</span>
+              )}
             </b>
             <small>
               {a.boxen.length} {a.boxen.length === 1 ? 'Box' : 'Boxen'}

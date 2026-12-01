@@ -33,6 +33,7 @@ import { plantKindLabel } from '../format';
 import { DEFAULT_EARNINGS_RANGE } from '../anlage';
 import {
   anlageRoute,
+  aufbauHash,
   geraetSeiteHash,
   hashForRoute,
   parseBefehleGeraet,
@@ -627,21 +628,18 @@ function AnlagenListe({
  * Die übrigen Bereiche (Einstellungen, Komponenten, Steuerung) behalten ihren
  * Kopf: ihre Reiter tragen einheitlich einen, dort springt nichts.
  */
-const SUB_PAGES: Partial<Record<AnlagenSub, { title: string; subtitle: string }>> = {
+const SUB_PAGES: Partial<Record<AnlagenSub, { title: string; subtitle?: string }>> = {
   technik: {
     // D2 (Captain, 31.07.2026): die Seite heisst „Einstellungen". Der Untertitel
     // nennt, was dort WIRKLICH steht - seit E5 ohne die Box (die wohnt im Aufbau).
     title: 'Einstellungen',
     subtitle: 'Tarif, Vergütung, Speicher und die Grunddaten Ihrer Anlage.',
   },
+  // vp-anlage-konzept-n1 Scheibe S3 (E1 = A, Bericht §6.2, Review 1): Titel „Anlage" statt
+  // „Aufbau", OHNE Untertitel - der eine Satz mit Punkt (Baum/`AufbauSection`) steht direkt
+  // darunter, kein zweiter Erklärsatz. Die Route bleibt `modell`, damit jedes Lesezeichen gilt.
   modell: {
-    // Der Reiter heisst seit „Anlage – neu gedacht" (E1 = A, 25.09.2026)
-    // „Aufbau": er zeigt den Baum Standort → Anlage → Box → Gerät. Die Route
-    // `modell` bleibt, damit jedes Lesezeichen gilt. Der Untertitel ist wie
-    // beim Fahrplan EINE Zeile am Telefon (V-03) - über der Tabelle soll dort
-    // wenig Text stehen.
-    title: 'Aufbau',
-    subtitle: 'Ihre Geräte, Boxen und Anlagen.',
+    title: 'Anlage',
   },
   // Die STEUERUNG trägt Kopf und Reiter selbst (Konzept `docs/konzepte/steuerung`):
   // „Steuerung" mit dem Automatik-Knopf daneben und Reiter mit Zahlen - für
@@ -743,7 +741,10 @@ function AnlagenSubPage({
   // Brotkrume `Anlage › Komponenten › {Gerät}` in ihrem eigenen Kopf. Der Knopf
   // hier stünde darüber als ZWEITER Rückweg auf denselben Weg (Stufe 0, §2.1,
   // Captain-Entscheid D1a); `tabsFor` schweigt aus demselben Grund.
-  const eigenerRueckweg = sub === 'geraet' || sub === 'box' || sub === 'logik' || sub === 'direktvermarktung';
+  // `modell` ist seit Scheibe S3 (E1 = A, Bericht §6.2) die HEIMAT des Bereichs „Anlage" (keine
+  // Reiter mehr daneben) - ein Rückweg auf sich selbst entfällt also ebenso.
+  const eigenerRueckweg =
+    sub === 'geraet' || sub === 'box' || sub === 'logik' || sub === 'direktvermarktung' || sub === 'modell';
   return (
     <>
       {!eigenerRueckweg && (
@@ -758,8 +759,20 @@ function AnlagenSubPage({
         <div className="vp-page-head">
           <div className="titles">
             <h1>{meta.title}</h1>
-            <p>{meta.subtitle}</p>
+            {meta.subtitle && <p>{meta.subtitle}</p>}
           </div>
+          {/* §6.2: „Hinzufügen" rechts im Kopf - derselbe Weg wie die anderen Einstiege
+              (`?neu=geraet`, `AufbauSection` öffnet daraus den Gerätekatalog). */}
+          {sub === 'modell' && (
+            <div className="actions">
+              <Recht aktion="geraet.einrichten">
+                <a className="vp-btn vp-btn--primary vp-anlage-add-knopf" href={aufbauHash(site.id, 'geraet')}>
+                  <Icon name="plus" size={18} />
+                  <span className="vp-anlage-add-label">Hinzufügen</span>
+                </a>
+              </Recht>
+            </div>
+          )}
         </div>
       )}
       {!STEUERUNG_SUBS.has(sub) && (
@@ -809,15 +822,34 @@ function AnlagenSubPage({
       {/* Der Aufbau zeigt die Boxen aus der Geräteliste, die die Schale ohnehin
           hält und frisch hält. Ihre Bezugszeit reist mit: der Zustand einer Box
           altert gegen die Server-Antwort, nie gegen eine weiterlaufende Uhr
-          (`liveness.ts`). */}
+          (`liveness.ts`). vp-anlage-konzept-n1 Scheibe S3 (E1 = A): „Aufbau" und
+          „Einstellungen" waren die letzten zwei Reiter dieses Bereichs - jetzt
+          EINE Seite, der Baum gefolgt von `TechnikSection` (fünf Angaben, dann
+          der Rest der früheren Einstellungen unverändert darunter). Die Route
+          bleibt `modell`; `technik` leitet seit dieser Scheibe hierher um
+          (`LEGACY_SUBS`). §6.12 (Review 1, Punkt 5): am Rechner Baum links,
+          Angaben rechts - `TechnikSection` trägt seinen eigenen Wurzel-Knoten
+          mit `display: contents` (Einstellungen.css), seine Angaben-Box und
+          sein Rest bubbeln dadurch als eigene Kinder in DIESES Raster. */}
         {sub === 'modell' && (
-          <AufbauSection
-            site={site}
-            sites={sites}
-            devices={devices}
-            devicesFetchedAt={devicesFetchedAt}
-            onReload={onReload}
-          />
+          <div className="vp-anlage-modell-raster">
+            <AufbauSection
+              site={site}
+              sites={sites}
+              devices={devices}
+              devicesFetchedAt={devicesFetchedAt}
+              onReload={onReload}
+              aufAnlageSeite
+            />
+            <TechnikSection
+              site={site}
+              devices={devices}
+              sites={sites}
+              onReload={onReload}
+              onSiteSaved={(updated) => onReload(updated.id)}
+              onSiteDeleted={onBack}
+            />
+          </div>
         )}
         {/* Die BOX ist ein TOR, kein Gerät (E3) - eigene Adresse, eigene
             Gattung. Die Referenz ist optional: eine Anlage hat genau EINE Box,
@@ -871,16 +903,6 @@ function AnlagenSubPage({
             tabs={tabs}
             onOpenSub={onOpenSub}
             devices={devices}
-          />
-        )}
-        {sub === 'technik' && (
-          <TechnikSection
-            site={site}
-            devices={devices}
-            sites={sites}
-            onReload={onReload}
-            onSiteSaved={(updated) => onReload(updated.id)}
-            onSiteDeleted={onBack}
           />
         )}
       </LazyBoundary>
@@ -2265,7 +2287,7 @@ export function AnlageSeite({
             <PeriodTabs range={range} onRange={switchRange} variant="seg" />
           ) : null
         }
-        nachtragHref={`#/anlage/${site.id}/technik`}
+        nachtragHref={`#/anlage/${site.id}/modell`}
         lead={leitArt === 'geld'}
         groesse={seite ? 'breit' : 'breit'}
         onOpen={() => onOpenSub('erloese')}

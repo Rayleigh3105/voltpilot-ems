@@ -33,7 +33,7 @@ class SiteDetailDtoJsonTest {
     private static final SiteDto SITE = new SiteDto(UUID.fromString(
             "00000000-0000-0000-0000-000000000002"), "Werk Ahrenberg – Halle 1", "DE-LU",
             new BigDecimal("48.250000"), new BigDecimal("11.430000"), "eigenverbrauch", null,
-            null, "ohne", null, false, null, null, "jahr", null, null, "gewerbe");
+            null, "ohne", null, false, null, null, "jahr", null, null, "gewerbe", null);
 
     @Test
     void ohneStandortIstEsDieListenZeilePlusStandortNull() throws Exception {

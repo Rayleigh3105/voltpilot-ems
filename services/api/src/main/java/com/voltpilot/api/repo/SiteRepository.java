@@ -19,7 +19,7 @@ public class SiteRepository {
             "id, name, bidding_zone, latitude, longitude, plant_kind, anzulegender_wert_ct_kwh,"
                     + " marktpraemie_ct_kwh, tarif_art, tarif_param_ct_kwh, netzladen_erlaubt,"
                     + " max_feed_in_kw, leistungspreis_eur_kw, abrechnung_leistung,"
-                    + " peak_reserve_soc_pct, usage_profile_override, profil";
+                    + " peak_reserve_soc_pct, usage_profile_override, profil, inbetriebnahme";
 
     private final JdbcTemplate jdbc;
 
@@ -157,7 +157,9 @@ public class SiteRepository {
                 // AE7 Nutzungsprofil override (V20260719050000).
                 rs.getString("usage_profile_override"),
                 // Anwendungs-Preset (V20260838000000): privat | gewerbe | null.
-                rs.getString("profil"));
+                rs.getString("profil"),
+                // Inbetriebnahme (V20261130120000): vom Kunden angegebener Monat, oder null.
+                rs.getObject("inbetriebnahme", java.time.LocalDate.class));
     }
 
     /**
@@ -182,5 +184,15 @@ public class SiteRepository {
     public boolean setUsageProfileOverride(UUID siteId, String override) {
         return jdbc.update(
                 "UPDATE site SET usage_profile_override = ? WHERE id = ?", override, siteId) > 0;
+    }
+
+    /**
+     * vp-anlage-konzept-n1 D1 (Scheibe S3): setzt (oder löscht, mit {@code null}) die vom Kunden
+     * angegebene Inbetriebnahme - voll-setzen wie {@link #setProfil}, kein COALESCE: eine
+     * ausdrückliche Angabe, nie ein stilles Beibehalten. RLS begrenzt den Schreibweg auf den
+     * eigenen Mandanten (fremde Anlage => 0 Zeilen).
+     */
+    public boolean inbetriebnahmeSetzen(UUID siteId, java.time.LocalDate inbetriebnahme) {
+        return jdbc.update("UPDATE site SET inbetriebnahme = ? WHERE id = ?", inbetriebnahme, siteId) > 0;
     }
 }

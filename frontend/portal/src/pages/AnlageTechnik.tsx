@@ -23,19 +23,18 @@ import {
 import { api } from '../apiVoll';
 import { BATTERY_NO_DEVICE_WARNING, parseFeedInCapInput, premiumInputText, tarifArtLabel } from '../fleet';
 import { buildSitePayload } from '../anlage';
-import { compassLabel, fmtCoords, fmtNum, fmtRelative, plantKindLabel, zoneLabel } from '../format';
+import { compassLabel, fmtCoords, fmtNum, fmtRelative, zoneLabel } from '../format';
 import { settingsPageSettings, type ModeSettingDef } from '../modeSettings';
 import { parseSettingsAnchor, SETTING_HINT, settingsGroupFor, type TechnikAbschnitt } from '../settingsNav';
 import {
   effectChips,
   honestyNote,
   honestyOf,
-  PROTECTION_SETTINGS_INTRO,
   VOLTPILOT_ROW_NOTE,
   voltpilotRows,
 } from '../settingsSurface';
 import { VERAEUSSERUNGSFORM_FRAGE, VERAEUSSERUNGSFORM_LABEL, VERAEUSSERUNGSFORM_TIP } from '../glossar';
-import { protectionItems } from '../steuerungArea';
+import { protectionItems, type ProtectionItem } from '../steuerungArea';
 import { PROVENIENZ } from '../provenienz';
 import {
   presetOf,
@@ -49,18 +48,12 @@ import { AnlageStandortZeile, useAnlageStandort } from '../components/AnlageStan
 import { AnlageOrtZeile } from '../components/AnlageOrtZeile';
 import { UmzugMerkzettelKarte } from '../components/UmzugMerkzettelKarte';
 import { koordinatenLabel } from '../anlageStandort';
-import { BezugspreisPreview } from '../components/BezugspreisPreview';
 import { EinspeiseverguetungBlatt } from '../components/EinspeiseverguetungBlatt';
-import { angabeMoeglich, ruhtErklaerung, verguetungFolge, verguetungZeile } from '../einspeiseverguetung';
-import type { DirektvermarktungStatus } from '../direktvermarktung';
-import { anzeige as direktvermarktungAnzeige, einstellungszeileDetail } from '../direktvermarktung';
+import { OHNE_ANGABE, ruhtErklaerung, verguetungFolge, verguetungZeile } from '../einspeiseverguetung';
+import { Aufklapper } from '../components/Aufklapper';
 import { DangerZone } from '../components/DangerZone';
-import { ConfirmDialog } from '../components/ConfirmDialog';
 import { InfoTip } from '../components/InfoTip';
-import { PRESETS, PROFIL_UNGESETZT, profilAenderungsFolgen, profilLabel, type Profil } from '../anwendungen';
 import { MastrDrawer } from '../components/MastrDrawer';
-import { Sonnenrose } from '../components/Sonnenrose';
-import { AnschlussgrenzeBlatt } from '../components/AnschlussgrenzeBlatt';
 import { canEditSetting, SettingEditForm, settingReadValue } from '../components/SettingEditors';
 import { ErrorState, TextSkeleton } from '../components/States';
 import { GemeinsameSteuerungKarte, useGemeinsameSteuerung, type GemeinsameSteuerungDaten } from '../components/GemeinsameSteuerungKarte';
@@ -110,8 +103,9 @@ import './Einstellungen.css';
  * Profil über die schmale Route, die Löschung mit ihrer Folgenliste. Jeder
  * Site-Save bleibt eine Voll-Repräsentation (`buildSitePayload`).
  *
- * Die Direktlinks `…/technik?abschnitt=…` (`settingsNav.ts`) landen weiter auf
- * ihrer Gruppe; `geraet` führt in den Aufbau.
+ * Die Direktlinks `…/modell?abschnitt=…` (`settingsNav.ts`; seit Scheibe S3
+ * `modell` statt `technik` - Aufbau und Einstellungen sind eine Seite) landen
+ * weiter auf ihrer Gruppe; `geraet` führt in den Aufbau.
  *
  * **UEMS auf derselben Seite:** jede Zeile, die etwas ändert, trägt ihr Recht
  * (AP-03 IP-12, `recht=` - ohne Recht bleibt der Wert lesbar, der Hebel wird
@@ -126,6 +120,13 @@ const NETZLADEN_FOLGE = {
   an: 'Ab dem nächsten Fahrplan darf der Speicher aus dem Netz laden.',
   aus: 'Ab dem nächsten Fahrplan lädt der Speicher nur aus Sonnenstrom.',
 };
+
+/**
+ * Review 1 zu PR #2067, Punkt 3 (Bericht §6.2): eine fehlende Angabe an "Strompreis" oder
+ * "Einspeisung" heißt an DIESEN beiden Zeilen "Bitte angeben" (orange), nicht "Ohne Angabe" -
+ * ein Satz, der zum Handeln auffordert, statt nur einen Zustand zu nennen.
+ */
+const BITTE_ANGEBEN = 'Bitte angeben';
 
 const SCHALT_FEHLER = 'Die Änderung wurde nicht gespeichert. Bitte versuchen Sie es erneut.';
 
@@ -257,7 +258,6 @@ export function TechnikSection({
   const [deleteBusy, setDeleteBusy] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [blatt, setBlatt] = useState<BlattArt | null>(null);
-  const [profilOffen, setProfilOffen] = useState(false);
   const [mastrOpen, setMastrOpen] = useState(false);
   const [mastrPrefill, setMastrPrefill] = useState<string | null>(null);
   const [folge, setFolge] = useState<Folge | null>(null);
@@ -270,26 +270,12 @@ export function TechnikSection({
   const [verguetungKey, setVerguetungKey] = useState(0);
   const verguetung = verguetungGeladen?.siteId === site.id ? verguetungGeladen.stand : null;
   const setVerguetung = (stand: Einspeiseverguetung) => setVerguetungGeladen({ siteId: site.id, stand });
-  // Die Zeile „Direktvermarktung" (Konzept vp-direktvermarktung-konzept d2 §7.3): nur der Stand für die
-  // Unterzeile - die Seite selbst holt ihren eigenen, vollständigen Stand erneut.
-  const [dvGeladen, setDvGeladen] = useState<{ siteId: string; status: DirektvermarktungStatus } | null>(null);
-  const dvStatus = dvGeladen?.siteId === site.id ? dvGeladen.status : null;
-  useEffect(() => {
-    let cancelled = false;
-    const id = site.id;
-    api.direktvermarktung(id).then((status) => !cancelled && setDvGeladen({ siteId: id, status })).catch(() => {});
-    return () => {
-      cancelled = true;
-    };
-  }, [site.id]);
   const [schaltBusy, setSchaltBusy] = useState<Folge['key'] | null>(null);
   const [schaltFehler, setSchaltFehler] = useState<{ key: Folge['key']; text: string } | null>(null);
-  // „Ein Ort fürs Laden" Scheibe 4 (E5 = A): die Zeile „Anschlussgrenze" zeigt
-  // den heutigen Wert, ohne die Haupt-Ladefolge der Einstellungen damit zu
-  // belasten - `AnschlussgrenzeBlatt` holt beim Öffnen ihre eigenen, volleren
-  // Daten (Netzanschluss-Bindung, Grundlast) noch einmal selbst.
+  // „Ein Ort fürs Laden" Scheibe 4 (E5 = A), seit Scheibe S3 Teil der Zeile „Netzanschluss":
+  // der heutige Wert, ohne die Haupt-Ladefolge der Einstellungen damit zu belasten -
+  // `StammdatenEditForm` (`nur: 'netzanschluss'`) holt ihn nur zum Vorbelegen.
   const [gridLimitKw, setGridLimitKw] = useState<number | null>(null);
-  const [anschlussgrenzeOffen, setAnschlussgrenzeOffen] = useState(false);
   // Umzug (§7, E1 = B, Bericht 6.6 Punkt 7): der Merkzettel "Neues Haus? Bitte prüfen" ist je
   // Anlage gespeichert und auf jedem Gerät sichtbar - nicht nur auf dem, das den Umzug speicherte.
   const [umzugMerkzettel, setUmzugMerkzettel] = useState<{ siteId: string; wert: UmzugMerkzettel | null } | null>(
@@ -388,16 +374,6 @@ export function TechnikSection({
     };
   }, [site.id, site.plantKind, site.netzladenErlaubt, assetsReloadKey, verguetungKey]);
 
-  // Direktlinks: die Gruppe in den Blick holen. Die Box wohnt im Aufbau.
-  useEffect(() => {
-    if (!anchored) return;
-    if (anchored === 'geraet') {
-      window.location.replace(hashForRoute(anlageRoute(site.id, 'modell')));
-      return;
-    }
-    document.getElementById(`technik-${anchored}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  }, [anchored, site.id]);
-
   const battery = (assets ?? []).find((a) => a.type === 'battery') ?? null;
   const batteryRef = useRef(battery);
   batteryRef.current = battery;
@@ -412,11 +388,46 @@ export function TechnikSection({
   // Kunde sie öffnet, nie ungefragt in der Summe.
   const pvEinheitenBestaetigt = (registerEinheiten ?? []).filter((e) => e.art === 'pv' && e.bestaetigtAm != null);
   const unbestaetigteVorschlaege = (registerEinheiten ?? []).filter((e) => e.bestaetigtAm == null);
+  // Review 1 Punkt 1: dieselbe EINE Bedingung entscheidet sowohl, WIE die Angabe "Einspeisung" den
+  // MaStR-Weg beschriftet ("Einheiten verwalten" statt "Anlage verknüpfen"), als auch, WAS der Weg
+  // tatsächlich öffnet - Beschriftung und Verhalten dürfen nie auseinanderlaufen.
+  const mastrVerwaltung = pvEinheitenBestaetigt.length > 0 || linkedAssets.length > 0 || Boolean(assetsError);
 
   const pageSettings = settingsPageSettings({ plantKind: site.plantKind });
   const geld = pageSettings.filter((s) => settingsGroupFor(s.id) === 'geld');
-  const tarif = geld.find((s) => s.id === 'stromtarif') ?? null;
-  const verguetungSetting = geld.find((s) => s.id === 'einspeiseverguetung') ?? null;
+  // Scheibe S3 (E3 = A): Stromtarif und Vergütung stehen seit dieser Scheibe bei den fünf Angaben
+  // (Gruppe "anlage"), nicht mehr bei "Strom & Geld" - `settingsGroupFor` folgt ihnen dorthin, also
+  // kommen sie aus `pageSettings` direkt, nicht mehr aus dem auf "geld" gefilterten `geld`.
+  const tarif = pageSettings.find((s) => s.id === 'stromtarif') ?? null;
+  const verguetungSetting = pageSettings.find((s) => s.id === 'einspeiseverguetung') ?? null;
+
+  // Direktlinks: die Gruppe in den Blick holen - oder (Review 1, Punkt 10, §6.13) bei einer
+  // einzelnen Angabe gleich ihr Blatt öffnen, eine ganze Gruppe von fünf Zeilen anzuspringen
+  // träfe dort nicht mehr genau genug. Die Box wohnt im Aufbau.
+  useEffect(() => {
+    if (!anchored) return;
+    if (anchored === 'geraet') {
+      window.location.replace(hashForRoute(anlageRoute(site.id, 'modell')));
+      return;
+    }
+    if (anchored === 'stromtarif') {
+      if (!tarif) return;
+      oeffne({ art: 'einstellung', setting: tarif });
+      return;
+    }
+    if (anchored === 'einspeiseverguetung') {
+      if (!verguetungSetting) return;
+      oeffne({ art: 'verguetung' });
+      return;
+    }
+    if (anchored === 'netzanschluss') {
+      oeffne({ art: 'stammdaten', nur: 'netzanschluss' });
+      return;
+    }
+    document.getElementById(`technik-${anchored}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `oeffne`/`tarif`/`verguetungSetting` sind abgeleitet, nicht Teil des Adress-Zustands.
+  }, [anchored, site.id, tarif, verguetungSetting]);
+
   const anzulegend = geld.find((s) => s.id === 'anzulegender-wert') ?? null;
   const netzladen = geld.find((s) => s.id === 'netzladen') ?? null;
   const schonung = pageSettings.find((s) => s.id === 'speicherschonung') ?? null;
@@ -569,6 +580,14 @@ export function TechnikSection({
   const vpGeld = voltpilotRows('geld', site);
   const vpSpeicher = voltpilotRows('speicher', site);
 
+  // vp-anlage-konzept-n1 Scheibe S3 (Review 1, Punkte 6 + 7d): dieselbe Ableitung wie auf der
+  // Steuerung (`protectionItems`) - „EEG: nur Solarladen" wirkt am Netzladen-Schalter, der Rest
+  // (§14a-Schutz, ggf. Negativpreis-Abregelung) im Netzanschluss-Blatt unter „Details". Keine
+  // eigene Fußzeile der ganzen Seite mehr dafür.
+  const schutzAlle = protectionItems(site);
+  const eegSchutz = schutzAlle.find((p) => p.key === 'eeg') ?? null;
+  const netzanschlussSchutz = schutzAlle.filter((p) => p.key !== 'eeg');
+
   // B14: fehlen derselben Person mehrere der Rechte dieser Seite (ein Installateur ohne
   // Schreibrecht sieht acht gesperrte Zeilen), sagt EIN Satz oben, wer helfen kann - jede
   // einzelne Zeile unten nennt dann nur noch den kurzen Grund (`Zeile`-Prop `kurzGrund`),
@@ -577,55 +596,113 @@ export function TechnikSection({
   const mehrfachGesperrt = SEITEN_RECHTE.filter((r) => !rollen.darf(r)).length >= 2;
 
   return (
-    <div className="vp-einst">
-      {mehrfachGesperrt && (
-        <p className="vp-note" role="note">{rollen.grund}</p>
+    <div className="vp-einst vp-einst--modell">
+      {/* `vp-einst-voll`: bubbelt (wie alles hier, `.vp-einst--modell` ist `display: contents`)
+          ins Raster der Elternseite - diese Markierung sagt ihm, über die volle Breite zu
+          stehen, egal was sonst noch vor den Angaben erscheint (Review 1, Punkt 5). */}
+      {(mehrfachGesperrt || merkzettel) && (
+        <div className="vp-einst-voll">
+          {mehrfachGesperrt && (
+            <p className="vp-note" role="note">{rollen.grund}</p>
+          )}
+          {merkzettel && (
+            <UmzugMerkzettelKarte
+              siteId={site.id}
+              merkzettel={merkzettel}
+              onGeaendert={(wert) => setUmzugMerkzettel({ siteId: site.id, wert })}
+            />
+          )}
+        </div>
       )}
-      {merkzettel && (
-        <UmzugMerkzettelKarte
-          siteId={site.id}
-          merkzettel={merkzettel}
-          onGeaendert={(wert) => setUmzugMerkzettel({ siteId: site.id, wert })}
-        />
-      )}
-      <div className="vp-einst-raster">
+      {/* §6.12 (Review 1, Punkt 5): am Rechner Baum links, Angaben rechts (siehe
+          `.vp-einst-angaben` in Einstellungen.css, `display: contents` auf `.vp-einst` trägt sie
+          in das Raster der Elternseite); am Telefon Baum, darunter die Angaben wie der Rest. */}
+      <div className="vp-einst-angaben">
         {/* ---------- Anlage ---------- */}
-        <Gruppe id="anlage" titel="Anlage">
-          <Zeile icon="home" kat="home" label="Name" wert={site.name} recht="anlage.verwalten" kurzGrund={mehrfachGesperrt} onClick={() => oeffne({ art: 'stammdaten', nur: 'name' })} />
-          <Zeile
-            icon="euro"
-            kat="dynamic"
-            label={VERAEUSSERUNGSFORM_LABEL}
-            wert={plantKindLabel(site.plantKind)}
-            recht="anlage.verwalten"
-            kurzGrund={mehrfachGesperrt}
-            onClick={() => oeffne({ art: 'stammdaten', nur: 'veraeusserung' })}
-          />
-          <Zeile icon="users" kat="home" label="Profil" wert={profilLabel(site.profil)} recht="betriebsweise.aendern" kurzGrund={mehrfachGesperrt} onClick={() => setProfilOffen(true)} />
-          <Zeile
-            icon="trending-up"
-            kat="grid"
-            label="Einspeisegrenze"
-            wert={site.maxFeedInKw != null ? fmtNum(site.maxFeedInKw, 'kW', 1) : 'keine Grenze hinterlegt'}
-            recht="anlage.verwalten"
-            kurzGrund={mehrfachGesperrt}
-            onClick={() => oeffne({ art: 'stammdaten', nur: 'einspeisegrenze' })}
-          />
-          {/*
-            „Ein Ort fürs Laden" Scheibe 4 (E5 = A): die Anschlussgrenze zieht
-            aus dem Rahmen-Blatt der Steuerung hierher um, neben Einspeisegrenze
-            und Netzladen. Die Rechnung selbst bleibt im bewährten
-            `RahmenBlatt` - `AnschlussgrenzeBlatt` holt ihre Daten nur lazy,
-            wenn die Zeile tatsächlich geöffnet wird.
-          */}
+        {/* vp-anlage-konzept-n1 Scheibe S3 (E3 = A, Bericht §6.6): FÜNF Angaben statt der
+            früheren dreizehn Zeilen - Strompreis, Einspeisung, Netzanschluss, Standort, Name.
+            Strompreis und Einspeisung ziehen hierher aus "Strom & Geld" (die Gruppe behält nur
+            den anzulegenden Wert und Netzladen, `settingsGroupFor` folgt). "Profil" entfällt als
+            Kundenzeile (die Registrierung fragt "Zuhause oder Unternehmen" schon). Einspeisegrenze
+            und Anschlussgrenze werden EINE Zeile "Netzanschluss" ("Bezug höchstens"/"Einspeisung
+            höchstens", `StammdatenEditForm` `nur: 'netzanschluss'`). Veräußerungsform bleibt
+            vorerst eine eigene, benachbarte Zeile - ihr vollständiges Aufgehen in der
+            Einspeisung-Antwort (Feste Vergütung/Eigener Satz/Direktvermarktung EINER Frage) ist
+            ein eigener, sorgfältig zu prüfender Schritt. */}
+        <Gruppe
+          id="anlage"
+          titel="Angaben"
+          vorne={
+            // Review 1 Punkt 1: die Solaranlage-Nachfragen zur MaStR-Verknüpfung gehören jetzt zur
+            // Angabe "Einspeisung" - ohne die frühere eigene Kundenzeile "Registrierung (MaStR)"
+            // bleibt nur noch der Hinweis selbst (die Sonnenrose-Vorschau lebt in "Einheiten
+            // verwalten", nicht mehr lose auf der Seite).
+            unbestaetigteVorschlaege.length > 0 ? (
+              <div className="vp-alert vp-alert-info" role="status">
+                {unbestaetigteVorschlaege.length === 1
+                  ? 'Wir haben eine weitere Einheit an Ihrem Anschluss gefunden.'
+                  : `Wir haben ${unbestaetigteVorschlaege.length} weitere Einheiten an Ihrem Anschluss gefunden.`}{' '}
+                <button type="button" className="vp-linklike" onClick={() => oeffne({ art: 'registrierung' })}>
+                  Ansehen
+                </button>
+              </div>
+            ) : registerHinweis?.moeglicherweiseFehlendeEinheit ? (
+              <div className="vp-alert vp-alert-info" role="status">
+                Die gemessene PV-Spitze liegt deutlich über der Summe Ihrer bestätigten Einheiten - fehlt eine
+                weitere Einheit an Ihrem Anschluss?{' '}
+                <button type="button" className="vp-linklike" onClick={() => setMastrOpen(true)}>
+                  Anlage verknüpfen
+                </button>
+              </div>
+            ) : null
+          }
+        >
+          {tarif && (
+            <Zeile
+              icon="zap"
+              kat="dynamic"
+              label={tarif.label}
+              wert={site.tarifArt === 'ohne' ? BITTE_ANGEBEN : tarifArtLabel(site.tarifArt, site.tarifParamCtKwh)}
+              warn={site.tarifArt === 'ohne'}
+              recht="anlage.verwalten"
+              kurzGrund={mehrfachGesperrt}
+              onClick={() => oeffne({ art: 'einstellung', setting: tarif })}
+            />
+          )}
+          {/* Review 1 Punkt 1 (Bericht §6.6): "Einspeisung" ersetzt die frühere "Veräußerungsform"
+              und die eigenen Zeilen "Direktvermarktung" (Strom & Geld) und "Registrierung (MaStR)"
+              (Solaranlage) - EINE Frage, drei Antworten (`EinspeiseverguetungBlatt`). */}
+          {verguetungSetting && (
+            <VerguetungZeile
+              label="Einspeisung"
+              stand={verguetung}
+              fehler={verguetungFehler}
+              onBlatt={() => oeffne({ art: 'verguetung' })}
+              onNeuLaden={() => setVerguetungKey((k) => k + 1)}
+              folge={folgeZeile('verguetung')}
+              kurzGrund={mehrfachGesperrt}
+            />
+          )}
+          {/* "Ein Ort fürs Laden" Scheibe 4 (E5 = A) brachte die Anschlussgrenze schon neben die
+              Einspeisegrenze; Scheibe S3 macht aus beiden EINE Zeile "Netzanschluss". Die Rechnung
+              selbst bleibt im bewährten `RahmenBlatt`/`saveCustomerChargingFrame`. */}
           <Zeile
             icon="sliders"
             kat="grid"
-            label="Anschlussgrenze"
-            wert={gridLimitKw != null ? fmtNum(gridLimitKw, 'kW', 1) : 'noch nicht hinterlegt'}
-            recht="grenze.eintragen"
+            label="Netzanschluss"
+            wert={[
+              gridLimitKw != null ? `Bezug ${fmtNum(gridLimitKw, 'kW', 1)}` : 'Bezug noch nicht hinterlegt',
+              site.maxFeedInKw != null ? `Einspeisung ${fmtNum(site.maxFeedInKw, 'kW', 1)}` : 'Einspeisung ohne Grenze',
+            ].join(' · ')}
+            // Review 1, Punkt 7c: die Zeile schreibt zwei Felder über zwei VERSCHIEDENE Rechte
+            // (Bezug über `grenze.eintragen`, Einspeisung über `anlage.verwalten`, siehe
+            // `SiteChargingConfigController`/`SiteController`) - EINE Rolle (Unterstützer mit
+            // Umfang "Einrichten/Bedienen") hat nur das eine. Die Zeile öffnet daher schon mit
+            // irgendeinem der beiden Rechte; das Blatt selbst zeigt jedes Feld einzeln gesperrt,
+            // wenn das jeweilige Recht fehlt (nie ein stiller Halb-Speichern-Versuch).
+            recht={rollen.darf('grenze.eintragen') ? 'grenze.eintragen' : 'anlage.verwalten'}
             kurzGrund={mehrfachGesperrt}
-            onClick={() => setAnschlussgrenzeOffen(true)}
+            onClick={() => oeffne({ art: 'stammdaten', nur: 'netzanschluss' })}
           />
           {/* vp-standort-konzept §6.1 (B1/B3/B6, E3): ein vollständiger Standort (Adresse UND Lage)
               bekommt EINE Zeile mit Adresse und kleiner Karte statt des Standort-Objekts und der
@@ -670,32 +747,23 @@ export function TechnikSection({
               onClick={() => oeffne({ art: 'stammdaten', nur: 'standort' })}
             />
           )}
+          <Zeile icon="home" kat="home" label="Name" wert={site.name} recht="anlage.verwalten" kurzGrund={mehrfachGesperrt} onClick={() => oeffne({ art: 'stammdaten', nur: 'name' })} />
         </Gruppe>
+        {/* §6.2/Review 1 Punkt 5: ein roter TEXT-Knopf direkt unter den Angaben, keine eigene
+            Gruppe "Weiteres" mehr dafür. */}
+        <button type="button" id="technik-loeschen" className="vp-linklike vp-anlage-loeschen-knopf" onClick={() => oeffne({ art: 'loeschen' })}>
+          Anlage löschen
+        </button>
+      </div>
 
+      {/* Was von den früheren Einstellungen noch bleibt, bis spätere Scheiben (S5/S7) es umziehen
+          (Netzladen, anzulegender Wert, Speicher, Solaranlage-Registrierung …) - unter den
+          Angaben, nicht gleichrangig daneben (§6.2/Review 1, Punkt 5). */}
+      <div className="vp-einst-raster vp-einst-rest">
         {/* ---------- Strom & Geld ---------- */}
+        {/* Strompreis und Einspeisung stehen seit Scheibe S3 oben bei den fünf Angaben
+            (`settingsGroupFor` zeigt `?abschnitt=` dorthin). */}
         <Gruppe id="geld" titel="Strom & Geld">
-          {tarif && (
-            <Zeile
-              icon="zap"
-              kat="dynamic"
-              label={tarif.label}
-              wert={tarifArtLabel(site.tarifArt, site.tarifParamCtKwh)}
-              recht="anlage.verwalten"
-              kurzGrund={mehrfachGesperrt}
-              onClick={() => oeffne({ art: 'einstellung', setting: tarif })}
-            />
-          )}
-          {verguetungSetting && (
-            <VerguetungZeile
-              label={verguetungSetting.label}
-              stand={verguetung}
-              fehler={verguetungFehler}
-              onBlatt={() => oeffne({ art: 'verguetung' })}
-              onNeuLaden={() => setVerguetungKey((k) => k + 1)}
-              folge={folgeZeile('verguetung')}
-              kurzGrund={mehrfachGesperrt}
-            />
-          )}
           {anzulegend && (
             <Zeile
               icon="euro"
@@ -738,6 +806,12 @@ export function TechnikSection({
                 </span>
               </div>
               {folgeZeile('netzladen')}
+              {/* vp-anlage-konzept-n1 Scheibe S3 (Review 1, Punkt 6): „EEG: nur Solarladen" wirkt
+                  HIER, nicht in einer Schutz-Fußzeile der ganzen Seite - derselbe Satz wie auf der
+                  Steuerung (`protectionItems`), nur dort angezeigt, wo er auch gilt. */}
+              {eegSchutz && (
+                <p className="vp-note vp-einst-netzladen-schutz">{eegSchutz.tip}</p>
+              )}
             </li>
           )}
           {nv && (
@@ -790,20 +864,6 @@ export function TechnikSection({
               )}
             </>
           )}
-          <Zeile
-            id="technik-direktvermarktung"
-            icon="shield"
-            kat="dynamic"
-            label="Direktvermarktung"
-            wert={direktvermarktungAnzeige(dvStatus?.aktuell ?? null, dvStatus?.partner?.name ?? null,
-              dvStatus?.stand ?? null, new Date()).statuszeile}
-            sub={dvStatus?.aktuell
-              ? einstellungszeileDetail(dvStatus?.stand ?? null, new Date())
-              : 'Strom direkt an der Börse verkaufen'}
-            recht="anlage.verwalten"
-            kurzGrund={mehrfachGesperrt}
-            onClick={() => { window.location.hash = hashForRoute(anlageRoute(site.id, 'direktvermarktung')); }}
-          />
           {vpGeld.map((s) => (
             <Zeile
               key={s.id}
@@ -890,104 +950,25 @@ export function TechnikSection({
           ))}
         </Gruppe>
 
-        {/* ---------- Solaranlage (E1=B, S1-S3: vp-mastr-mehrere-einheiten-konzept) ---------- */}
-        <Gruppe
-          id="registrierung"
-          titel="Solaranlage"
-          vorne={
-            pvEinheitenBestaetigt.length > 0 ? (
-              <div className="vp-solaranlage-vorschau">
-                <Sonnenrose einheiten={pvEinheitenBestaetigt} />
-                {unbestaetigteVorschlaege.length > 0 && (
-                  <div className="vp-alert vp-alert-info" role="status" style={{ marginTop: 'var(--vp-space-3)' }}>
-                    {unbestaetigteVorschlaege.length === 1
-                      ? 'Wir haben eine weitere Einheit an Ihrem Anschluss gefunden.'
-                      : `Wir haben ${unbestaetigteVorschlaege.length} weitere Einheiten an Ihrem Anschluss gefunden.`}{' '}
-                    <button type="button" className="vp-linklike" onClick={() => oeffne({ art: 'registrierung' })}>
-                      Ansehen
-                    </button>
-                  </div>
-                )}
-                {/* S5 (§4.4): nur ohne konkreten Vorschlag - sonst zwei
-                    Hinweise für dieselbe Vermutung. */}
-                {unbestaetigteVorschlaege.length === 0 && registerHinweis?.moeglicherweiseFehlendeEinheit && (
-                  <div className="vp-alert vp-alert-info" role="status" style={{ marginTop: 'var(--vp-space-3)' }}>
-                    Die gemessene PV-Spitze liegt deutlich über der Summe Ihrer bestätigten Einheiten - fehlt eine
-                    weitere Einheit an Ihrem Anschluss?{' '}
-                    <button type="button" className="vp-linklike" onClick={() => setMastrOpen(true)}>
-                      Anlage verknüpfen
-                    </button>
-                  </div>
-                )}
-              </div>
-            ) : null
-          }
-        >
-          <Zeile
-            id="technik-registrierung"
-            icon={pvEinheitenBestaetigt.length > 0 ? 'sun' : 'file-text'}
-            kat="navy"
-            label={pvEinheitenBestaetigt.length > 0 ? 'Einheiten verwalten' : 'Registrierung (MaStR)'}
-            wert={
-              assets === null && registerEinheiten === null && !assetsError
-                ? 'wird geladen …'
-                : pvEinheitenBestaetigt.length > 0
-                  ? `${pvEinheitenBestaetigt.length} ${pvEinheitenBestaetigt.length === 1 ? 'Einheit' : 'Einheiten'}${lastFetched ? ` · abgerufen ${fmtRelative(lastFetched)}` : ''}`
-                  : linkedAssets.length > 0
-                    ? `Verknüpft${lastFetched ? ` · abgerufen ${fmtRelative(lastFetched)}` : ''}`
-                    : 'Nicht verknüpft'
-            }
-            recht={pvEinheitenBestaetigt.length > 0 || linkedAssets.length > 0 || assetsError ? undefined : 'anlage.verwalten'}
-            kurzGrund={mehrfachGesperrt}
-            onClick={() =>
-              pvEinheitenBestaetigt.length > 0 || linkedAssets.length > 0 || assetsError
-                ? oeffne({ art: 'registrierung' })
-                : setMastrOpen(true)
-            }
-          />
-        </Gruppe>
-
-        {/* ---------- Weiteres ---------- */}
-        <Gruppe id="weiteres" titel="Weiteres">
-          <Zeile
-            id="technik-loeschen"
-            icon="trash"
-            kat="gefahr"
-            label="Anlage löschen"
-            gefahr
-            onClick={() => oeffne({ art: 'loeschen' })}
-          />
-        </Gruppe>
       </div>
 
-      <GemeinsameSteuerungAbschnitt siteId={site.id} siteDevices={siteDevices} daten={gemeinsam} deepLinked={anchored === 'gemeinsam'} />
+      <div className="vp-einst-voll">
+        <GemeinsameSteuerungAbschnitt siteId={site.id} siteDevices={siteDevices} daten={gemeinsam} deepLinked={anchored === 'gemeinsam'} />
 
-      {/* Steuerlogik Stufe 2: Logiken, die auf der Box mitlaufen - nur hinter dem EINEN Rollen-Tor. */}
-      {showTechnicalLayer() && (
-        <Suspense fallback={null}>
-          <SteuerlogikMitlaufBlatt siteId={site.id} />
-        </Suspense>
-      )}
-
-      {/* Stufe ③: was ohne Einstellung mitläuft - aus derselben Ableitung wie
-          auf der Steuerung; „EEG: nur Solarladen" nur, wenn es gilt. */}
-      <div className="vp-set-schutz">
-        <span className="vp-set-schutz-h">
-          <Icon name="shield" size={14} />
-          {PROTECTION_SETTINGS_INTRO}
-        </span>
-        <ul className="vp-set-schutz-items">
-          {protectionItems(site).map((p) => (
-            <li key={p.key} title={p.tip}>
-              {p.label}
-            </li>
-          ))}
-        </ul>
+        {/* Steuerlogik Stufe 2: Logiken, die auf der Box mitlaufen - nur hinter dem EINEN Rollen-Tor. */}
+        {showTechnicalLayer() && (
+          <Suspense fallback={null}>
+            <SteuerlogikMitlaufBlatt siteId={site.id} />
+          </Suspense>
+        )}
       </div>
-      <p className="vp-einst-grenze">
-        Geräte und VoltPilot-Boxen richten Sie im{' '}
-        <a href={hashForRoute(anlageRoute(site.id, 'modell'))}>Aufbau</a> ein.
-      </p>
+
+      {/* vp-anlage-konzept-n1 Scheibe S3 (Review 1, Punkt 6): die frühere Schutz-Fußzeile
+          („Läuft immer mit, ganz ohne Einstellung: …") und der Satz „Geräte und VoltPilot-Boxen
+          richten Sie im Aufbau ein." sind entfallen - Letzterer verlinkte seit der Seiten-
+          Verschmelzung (E1 = A) nur noch auf sich selbst. „EEG: nur Solarladen" steht jetzt am
+          Netzladen-Schalter (`eegSchutz` oben), der Rest im Netzanschluss-Blatt unter „Details"
+          (`netzanschlussSchutz`, siehe die Zeile „Netzanschluss"). */}
 
       {/* ---------- das eine Blatt ---------- */}
       <Modal open={blatt != null} onClose={schliesse} title={blattTitel(blattInhalt, battery, koordinatenLabel(anlageStandort))}>
@@ -995,6 +976,9 @@ export function TechnikSection({
           <StammdatenEditForm
             site={site}
             nur={blattInhalt.nur}
+            gridLimitKw={gridLimitKw}
+            netzanschlussSchutz={netzanschlussSchutz}
+            onNetzanschlussSaved={setGridLimitKw}
             onCancel={schliesse}
             onSaved={(updated) => {
               schliesse();
@@ -1005,9 +989,13 @@ export function TechnikSection({
         )}
         {blattInhalt?.art === 'einstellung' && (
           <div className="vp-einst-blatt">
-            {SETTING_HINT[blattInhalt.setting.id] && <p className="vp-note">{SETTING_HINT[blattInhalt.setting.id]}</p>}
-            <Wirkung id={blattInhalt.setting.id} />
-            {blattInhalt.setting.id === 'stromtarif' && <BezugspreisPreview siteId={site.id} tarifArt={site.tarifArt} />}
+            {/* Review 2 zu PR #2067, Punkt 3 (§6.13): Strompreis zeigt im ersten Blick weder die
+                Erklärzeile noch die "Wirkt auf …"-Chips noch die Bezugspreis-Vorschau - alles drei
+                gehört ins ausführliche Preisblatt, nicht in dieses ruhige Blatt. */}
+            {blattInhalt.setting.id !== 'stromtarif' && SETTING_HINT[blattInhalt.setting.id] && (
+              <p className="vp-note">{SETTING_HINT[blattInhalt.setting.id]}</p>
+            )}
+            {blattInhalt.setting.id !== 'stromtarif' && <Wirkung id={blattInhalt.setting.id} />}
             <Recht aktion={einstellungsRecht(blattInhalt.setting.id)}><SettingEditForm
               setting={blattInhalt.setting}
               site={site}
@@ -1026,17 +1014,44 @@ export function TechnikSection({
         )}
         {blattInhalt?.art === 'verguetung' && verguetung && (
           <div className="vp-einst-blatt">
-            {/* Erklärung und „Wirkt auf …" nur, wo die Angabe auch wirkt - bei
-                Direktvermarktung und Netzladen erklärt das Blatt den Börsenpreis. */}
-            {angabeMoeglich(verguetung.zustand) && <p className="vp-note">{SETTING_HINT.einspeiseverguetung}</p>}
-            {angabeMoeglich(verguetung.zustand) && <Wirkung id="einspeiseverguetung" />}
+            {/* Review 2 zu PR #2067, Punkt 1 (§6.13): die Erklärzeile und die "Wirkt auf …"-Chips
+                gehören nicht in den ersten Blick dieses Blatts - die Frage selbst sagt schon, was
+                die Angabe bewirkt. Nur bei Netzladen (der einzige echte Ruhe-Zustand, kein
+                Fragenweg) bleibt die Erklärung, weil dort nichts sonst erklärt, warum der
+                Börsenpreis gilt - Direktvermarktung ist seit Review 1 eine normale Antwort
+                derselben Frage und zeigt deshalb KEINE Erklärung mehr. */}
+            {verguetung.zustand === 'netzladen' && <p className="vp-note">{SETTING_HINT.einspeiseverguetung}</p>}
             <EinspeiseverguetungBlatt
               siteId={site.id}
               stand={verguetung}
               onCancel={schliesse}
+              // Dieselbe Entscheidung wie die frühere eigene Zeile "Registrierung (MaStR)": mit
+              // bestätigten Einheiten (oder einem Fehler) die volle Pflege, sonst direkt verknüpfen.
+              mastrLinkLabel={mastrVerwaltung ? 'Einheiten verwalten ›' : 'Anlage verknüpfen ›'}
+              zeigeMastrWeg={mastrVerwaltung}
               onMastr={() => {
                 schliesse();
-                setMastrOpen(true);
+                if (mastrVerwaltung) {
+                  oeffne({ art: 'registrierung' });
+                } else {
+                  setMastrOpen(true);
+                }
+              }}
+              onInbetriebnahmeGespeichert={() => setVerguetungKey((k) => k + 1)}
+              onDirektvermarktung={() => {
+                schliesse();
+                void (async () => {
+                  if (site.plantKind !== 'direktvermarktung') {
+                    try {
+                      const updated = await api.updateSite(site.id, buildSitePayload(site, { plantKind: 'direktvermarktung' }));
+                      onSiteSaved(updated);
+                    } catch {
+                      // Best-effort: die Anlage erreicht die Zielseite trotzdem: dort lässt sich die
+                      // Veräußerungsform ebenfalls setzen, ein zweiter Versuch ist kein Holzweg.
+                    }
+                  }
+                  window.location.hash = hashForRoute(anlageRoute(site.id, 'direktvermarktung'));
+                })();
               }}
               onSaved={(neu, vorher, gueltigAb) => {
                 schliesse();
@@ -1147,14 +1162,6 @@ export function TechnikSection({
         )}
       </Modal>
 
-      <ProfilDialog site={site} open={profilOffen} onClose={() => setProfilOffen(false)} onSaved={onSiteSaved} />
-      {anschlussgrenzeOffen && (
-        <AnschlussgrenzeBlatt
-          siteId={site.id}
-          onClose={() => setAnschlussgrenzeOffen(false)}
-          onSaved={(c) => setGridLimitKw(c.gridLimitKw ?? null)}
-        />
-      )}
       <MastrDrawer
         site={site}
         open={mastrOpen}
@@ -1185,7 +1192,7 @@ function blattTitel(b: BlattArt | null, battery: SiteAsset | null, standortZeile
     case 'voltpilot':
       return b.setting.label;
     case 'verguetung':
-      return 'Einspeisevergütung';
+      return 'Einspeisung';
     case 'speicher':
       return battery ? 'Speicher' : 'Speicher hinzufügen';
     case 'registrierung':
@@ -1392,8 +1399,13 @@ function VerguetungZeile({
     );
   }
   const z = verguetungZeile(stand);
-  // Bei Direktvermarktung und Netzladen gibt es keinen Satz anzugeben: der Grund steht an der Zeile.
-  if (!angabeMoeglich(stand.zustand)) {
+  // Review 1 Punkt 3 (§6.2): fehlende Angabe ist "Bitte angeben" (orange), nicht "Ohne Angabe" -
+  // nur an DIESER Zeile; "Gilt jetzt" im Blatt selbst bleibt unverändert.
+  const wert = z.wert === OHNE_ANGABE ? BITTE_ANGEBEN : z.wert;
+  // Netzladen ist der einzige echte Ruhe-Zustand (eine Batterie-Einstellung, unabhängig von der
+  // Veräußerungsform) - Direktvermarktung ist seit Review 1 Punkt 1 eine normale, klickbare
+  // dritte Antwort derselben Zeile/desselben Blatts.
+  if (stand.zustand === 'netzladen') {
     const ruht = ruhtErklaerung(stand);
     return (
       <Zeile
@@ -1401,7 +1413,7 @@ function VerguetungZeile({
         icon="sun"
         kat="dynamic"
         label={label}
-        wert={z.wert}
+        wert={wert}
         sub={ruht ? <>{z.sub}<span className="vp-einst-grund">{ruht}</span></> : z.sub}
         statisch
         onClick={onBlatt}
@@ -1415,8 +1427,10 @@ function VerguetungZeile({
       icon="sun"
       kat="dynamic"
       label={label}
-      wert={z.wert}
-      sub={z.sub}
+      wert={wert}
+      // Review 2 zu PR #2067, Punkt 2 (§6.2): fehlende Angabe ist NUR "Bitte angeben" (orange) -
+      // keine zweite Zeile "Vergütung nicht hinterlegt" darunter.
+      sub={z.wert === OHNE_ANGABE ? undefined : z.sub}
       warn={z.warn}
       recht="anlage.verwalten"
       kurzGrund={kurzGrund}
@@ -1783,92 +1797,14 @@ function GeraeteZuordnung({ siteId, einheiten }: { siteId: string; einheiten: Re
   );
 }
 
-/**
- * „Profil ändern" (Anwendungs-Programm Stufe 2).
- *
- * ⚠ Es ändert AUSDRÜCKLICH keinen Schalter — das Profil ist Vorauswahl +
- * Tonalität + Reset-Basis (Captain-Entscheid E3), und der Dialog SAGT das in
- * seiner Folgenliste. Geschrieben wird über die schmale Route
- * (`api.setAnwendungsPreset`): ein voll-repräsentatives `updateSite` für EIN
- * Feld wäre ein Überschreib-Risiko für alles andere.
- */
-function ProfilDialog({
-  site,
-  open,
-  onClose,
-  onSaved,
-}: {
-  site: Site;
-  open: boolean;
-  onClose: () => void;
-  onSaved: (s: Site) => void;
-}) {
-  const [wahl, setWahl] = useState<Profil | null>(site.profil ?? null);
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    setWahl(site.profil ?? null);
-    setErr(null);
-  }, [open, site.profil]);
-
-  async function speichern() {
-    if (busy) return;
-    setBusy(true);
-    setErr(null);
-    try {
-      onSaved(await api.setAnwendungsPreset(site.id, wahl));
-      onClose();
-    } catch {
-      setErr('Das Profil konnte nicht gespeichert werden. Bitte versuchen Sie es erneut.');
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <ConfirmDialog
-      open={open}
-      title="Profil ändern"
-      intro="Wofür wird diese Anlage betrieben?"
-      // Die Folgen erst, wenn wirklich etwas anderes gewählt ist - vorher gibt es keine.
-      consequences={wahl === (site.profil ?? null) ? [] : profilAenderungsFolgen(wahl)}
-      confirmLabel={busy ? 'Speichere…' : 'Profil speichern'}
-      busy={busy}
-      onConfirm={speichern}
-      onCancel={onClose}
-      extra={
-        <>
-          <VpPicker
-            id="profil-wahl"
-            label="Profil"
-            options={[
-              ...PRESETS.map((p) => ({ value: p.id, label: p.label, sub: p.satz })),
-              { value: '', label: PROFIL_UNGESETZT, sub: 'Wir schlagen dann nichts vor.' },
-            ]}
-            value={wahl ?? ''}
-            onChange={(v) => setWahl(v === '' ? null : (v as Profil))}
-          />
-          {err && (
-            <div className="vp-alert vp-alert-err" role="alert" style={{ marginTop: 8 }}>
-              {err}
-            </div>
-          )}
-        </>
-      }
-    />
-  );
-}
-
 /** Das eine Feld, das eine Zeile der Einstellungen öffnet. */
-export type StammdatenFeld = 'name' | 'veraeusserung' | 'einspeisegrenze' | 'standort';
+export type StammdatenFeld = 'name' | 'veraeusserung' | 'netzanschluss' | 'standort';
 
 /** Der Titel des Blatts je Zeile - wortgleich mit der Zeile, die es öffnet. */
 const STAMMDATEN_TITEL: Record<StammdatenFeld, string> = {
   name: 'Name',
   veraeusserung: VERAEUSSERUNGSFORM_LABEL,
-  einspeisegrenze: 'Einspeisegrenze',
+  netzanschluss: 'Netzanschluss',
   standort: 'Standort',
 };
 
@@ -1887,29 +1823,100 @@ const STAMMDATEN_TITEL: Record<StammdatenFeld, string> = {
 export function StammdatenEditForm({
   site,
   nur,
+  gridLimitKw = null,
+  netzanschlussSchutz = [],
   onCancel,
   onSaved,
+  onNetzanschlussSaved,
 }: {
   site: Site;
   nur?: StammdatenFeld;
+  /** „Bezug höchstens" (Scheibe S3): lebt NICHT auf `Site`, sondern in `ChargingConfig` - die
+   *  Aufruferin hat ihn schon geladen (dieselbe Zeile zeigt ihn), hier nur zum Vorbelegen. */
+  gridLimitKw?: number | null;
+  /** Nur mit `nur === 'netzanschluss'` (Review 1, Punkt 7d): was unter „Details" wirklich für
+   *  DIESE Anlage mitläuft - dieselbe Ableitung wie auf der Steuerung, nie ein erfundener Satz. */
+  netzanschlussSchutz?: ProtectionItem[];
   onCancel: () => void;
   onSaved: (updated: Site) => void;
+  /** Nur mit `nur === 'netzanschluss'`: der neu gespeicherte „Bezug höchstens" (kW), oder `null`. */
+  onNetzanschlussSaved?: (gridLimitKw: number | null) => void;
 }) {
   const zeige = (f: StammdatenFeld) => nur == null || nur === f;
+  const rollen = useRollen();
   const [name, setName] = useState(site.name);
   const [biddingZone, setBiddingZone] = useState(site.biddingZone);
   const [plantKind, setPlantKind] = useState<PlantKind>(site.plantKind ?? 'eigenverbrauch');
   const [lat, setLat] = useState<number | null>(site.latitude ?? null);
   const [lon, setLon] = useState<number | null>(site.longitude ?? null);
   const [maxFeedIn, setMaxFeedIn] = useState(premiumInputText(site.maxFeedInKw ?? null));
+  const [gridLimit, setGridLimit] = useState(premiumInputText(gridLimitKw));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // Review 1, Punkt 7c: zwei verschiedene Rechte für zwei verschiedene Felder dieses EINEN
+  // Blatts (Bezug `grenze.eintragen`, Einspeisung `anlage.verwalten`) - jedes Feld bleibt mit dem
+  // fehlenden Recht lesbar und gesperrt, nie ein stiller Halb-Speichern-Versuch.
+  const darfBezug = nur !== 'netzanschluss' || rollen.darf('grenze.eintragen');
+  const darfEinspeisung = nur !== 'netzanschluss' || rollen.darf('anlage.verwalten');
+
   async function save() {
+    if (nur === 'netzanschluss') {
+      // Punkt 7a: „Bezug höchstens" ist der Netzanschluss selbst, aber wer ihn noch nicht kennt,
+      // muss trotzdem speichern können - leer bleibt „noch nicht hinterlegt" (kein Fehler).
+      const gridLimitValue = darfBezug ? parseFeedInCapInput(gridLimit) : null;
+      if (gridLimitValue === undefined) {
+        setError('Bitte geben Sie den Bezug höchstens als Zahl in kW an, z. B. 30.');
+        return;
+      }
+      const maxFeedInValue = darfEinspeisung ? parseFeedInCapInput(maxFeedIn) : null;
+      if (maxFeedInValue === undefined) {
+        setError('Bitte geben Sie die maximale Einspeisung als Zahl in kW an, z. B. 75.');
+        return;
+      }
+      setBusy(true);
+      setError(null);
+      // Punkt 7b/7c: zuerst die Seite (das strengere Recht, `anlage.verwalten`) - scheitert sie,
+      // ist noch NICHTS geändert. Der Bezug (das schwächere Recht, `grenze.eintragen`) speichert
+      // danach EINZELN und fehlertolerant: scheitert er, zeigt die Zeile hinterher trotzdem den
+      // wahren Stand (die Seite ist ja schon gespeichert), und das Blatt sagt genau, was fehlte -
+      // nie denselben allgemeinen Satz für einen echten Teilerfolg.
+      let siteSaved: Site | null = null;
+      let einspeisungFehler: string | null = null;
+      if (darfEinspeisung) {
+        try {
+          siteSaved = await api.updateSite(site.id, buildSitePayload(site, { maxFeedInKw: maxFeedInValue }));
+        } catch (e) {
+          einspeisungFehler =
+            e instanceof ApiError && e.status === 400
+              ? 'Einspeisung: ungültige Eingabe.'
+              : 'Einspeisung konnte nicht gespeichert werden.';
+        }
+      }
+      let bezugFehler: string | null = null;
+      if (darfBezug && gridLimitValue != null && einspeisungFehler == null) {
+        try {
+          await api.saveCustomerChargingFrame(site.id, { gridLimitKw: gridLimitValue });
+          onNetzanschlussSaved?.(gridLimitValue);
+        } catch {
+          bezugFehler = 'Bezug konnte nicht gespeichert werden.';
+        }
+      }
+      setBusy(false);
+      if (einspeisungFehler || bezugFehler) {
+        setError([einspeisungFehler, bezugFehler].filter(Boolean).join(' ') + ' Bitte erneut versuchen.');
+        return;
+      }
+      // Erfolg: entweder wurde die Seite gespeichert (`siteSaved`), oder es gab mit dem einen
+      // vorhandenen Recht (`grenze.eintragen` ohne `anlage.verwalten`) nichts an ihr zu ändern -
+      // dann schließt das Blatt mit der unveränderten Seite.
+      onSaved(siteSaved ?? site);
+      return;
+    }
     if (!name.trim()) return;
     const maxFeedInValue = parseFeedInCapInput(maxFeedIn);
     if (maxFeedInValue === undefined) {
-      setError('Bitte geben Sie die maximale Einspeiseleistung als Zahl in kW an, z. B. 75.');
+      setError('Bitte geben Sie die maximale Einspeisung als Zahl in kW an, z. B. 75.');
       return;
     }
     setBusy(true);
@@ -1930,7 +1937,7 @@ export function StammdatenEditForm({
     } catch (e) {
       setError(
         e instanceof ApiError && e.status === 400
-          ? 'Ungültige Eingabe. Bitte prüfen Sie Name und Koordinaten.'
+          ? 'Ungültige Eingabe. Bitte prüfen Sie Ihre Angaben.'
           : 'Die Änderungen konnten nicht gespeichert werden. Bitte versuchen Sie es erneut.',
       );
     } finally {
@@ -1990,20 +1997,63 @@ export function StammdatenEditForm({
             Verschieben Sie den Pin auf Ihren Standort - nötig für die Wettervorhersage. Optional.
           </p>
         </div>}
-        {zeige('einspeisegrenze') && <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
-          <Input
-            label="Maximale Einspeiseleistung am Netzanschlusspunkt (kW)"
-            placeholder="z. B. 75"
-            inputMode="decimal"
-            value={maxFeedIn}
-            onChange={(e: React.ChangeEvent<HTMLInputElement>) => setMaxFeedIn(e.target.value)}
-          />
-          <p className="vp-note" style={{ margin: 0 }}>
-            Steht in Ihrer Netzanschluss-Zusage bzw. im Einspeisevertrag. Optional -
-            wenn angegeben, plant VoltPilot die Einspeisung nie über diese Grenze
-            hinaus. Ihr Bezug aus dem Netz ist davon nicht betroffen.
-          </p>
-        </div>}
+        {nur === 'netzanschluss' && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.8rem' }}>
+            {darfBezug ? (
+              <Input
+                label="Bezug höchstens (kW)"
+                placeholder="z. B. 30"
+                inputMode="decimal"
+                value={gridLimit}
+                onChange={(e: React.ChangeEvent<HTMLInputElement>) => setGridLimit(e.target.value)}
+              />
+            ) : (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
+                <span style={{ fontSize: '0.9rem', fontWeight: 600 }}>Bezug höchstens (kW)</span>
+                <span className="vp-einst-wert">
+                  {gridLimitKw != null ? fmtNum(gridLimitKw, 'kW', 1) : 'noch nicht hinterlegt'}
+                </span>
+                <small>{TEXTE.recht_fehlt}</small>
+              </div>
+            )}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
+              {darfEinspeisung ? (
+                <Input
+                  label="Einspeisung höchstens (kW)"
+                  placeholder="z. B. 75"
+                  inputMode="decimal"
+                  value={maxFeedIn}
+                  onChange={(e: React.ChangeEvent<HTMLInputElement>) => setMaxFeedIn(e.target.value)}
+                />
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
+                  <span style={{ fontSize: '0.9rem', fontWeight: 600 }}>Einspeisung höchstens (kW)</span>
+                  <span className="vp-einst-wert">
+                    {site.maxFeedInKw != null ? fmtNum(site.maxFeedInKw, 'kW', 1) : 'ohne Grenze'}
+                  </span>
+                  <small>{TEXTE.recht_fehlt}</small>
+                </div>
+              )}
+              {/* Punkt 7e (§6.13): höchstens acht Wörter im ersten Blick - der Rest (optional,
+                  wirkt als Obergrenze) steht unter „Details". */}
+              <p className="vp-note" style={{ margin: 0 }}>Steht in Ihrer Netzanschluss-Zusage.</p>
+            </div>
+            {/* Punkt 7d: die echten, hergeleiteten Fakten DIESER Anlage statt drei allgemeiner
+                Sätze - dieselbe Ableitung wie auf der Steuerung (`protectionItems`); fehlt ein
+                Wert, steht lieber eine Zeile weniger als ein erfundener Satz. Portal-eigener
+                Aufklapper (`Aufklapper`) statt des nackten Browser-Dreiecks. */}
+            <Aufklapper titel="Details">
+              <ul className="vp-note" style={{ margin: 0, paddingLeft: '1.1rem' }}>
+                <li>
+                  Einspeisung höchstens ist optional - angegeben, plant VoltPilot nie darüber hinaus.
+                </li>
+                {netzanschlussSchutz.map((p) => (
+                  <li key={p.key}>{p.tip}</li>
+                ))}
+              </ul>
+            </Aufklapper>
+          </div>
+        )}
       </div>
       {error && <div className="vp-alert vp-alert-err">{error}</div>}
       <div className="vp-tech-editactions">

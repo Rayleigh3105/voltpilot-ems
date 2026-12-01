@@ -331,16 +331,12 @@ describe('AufbauSection · der Baum', () => {
     expect(ort).toHaveTextContent('1 Anlage · 1 Box');
 
     const tabelle = screen.getByRole('table', { name: /Aufbau/ });
-    expect(within(tabelle).getAllByRole('columnheader').map((h) => h.textContent)).toEqual([
-      'Gerät',
-      'Art',
-      'Zustand',
-      'Wert',
-      '',
-    ]);
+    // vp-anlage-konzept-n1 Scheibe S3 (Review 1, Punkt 8; §6.2/§6.11): keine Tabellenspalten mehr,
+    // und auf EINER einzigen Anlage gibt es nichts zu unterscheiden - keine Marke "Sie sind hier".
+    expect(within(tabelle).queryAllByRole('columnheader')).toHaveLength(0);
     const anlage = within(tabelle).getByRole('button', { name: /Anlage Testanlage/ });
     expect(anlage).toHaveAttribute('aria-expanded', 'true');
-    expect(anlage).toHaveTextContent('Sie sind hier');
+    expect(anlage).not.toHaveTextContent('Sie sind hier');
 
     // Die Box ist ein TOR mit eigener Seite.
     expect(within(tabelle).getByRole('link', { name: 'VoltPilot-Box' })).toHaveAttribute(

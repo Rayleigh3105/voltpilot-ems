@@ -54,6 +54,7 @@ export function TariffFields({
   storedPriceMode,
   paramError = null,
   bisherText = null,
+  kompakt = false,
 }: {
   tarifArt: TarifArt;
   onTarifArt: (art: TarifArt) => void;
@@ -79,6 +80,16 @@ export function TariffFields({
    * Änderung galt; fehlt bei der ersten Angabe (nichts zum Vergleichen).
    */
   bisherText?: string | null;
+  /**
+   * vp-anlage-konzept-n1 Scheibe S3 (Review 1, Punkt 3, Bericht §6.6): die Angabe "Strompreis"
+   * zeigt die Schnell/Genau-Wahl nicht als zwei Karten, sondern als EINEN Link "Genauer:
+   * Preisblatt eingeben" - derselbe Zustandswechsel, nur im ersten Blick ruhiger. Bei "Fest"
+   * heißt das Feld "Was zahlen Sie je kWh?" mit dem Hinweis "Steht auf Ihrer Stromrechnung." -
+   * nur dort, "Dynamisch" behält sein eigenes, zutreffenderes Wording (ein Aufschlag ist etwas
+   * anderes als "was Sie je kWh zahlen"). Nur dieser EINE Aufrufer setzt die Flagge; der
+   * Anlege-Assistent und der Admin-Anlegen-Drawer behalten ihre bestehende, ausführlichere Form.
+   */
+  kompakt?: boolean;
 }) {
   // Die Entwürfe der jeweils anderen Tarifart. Bewusst lokal: sie sind reine
   // Eingabe-Ergonomie, gespeichert wird immer nur der Wert der aktuellen Art.
@@ -120,27 +131,67 @@ export function TariffFields({
 
   return (
     <>
-      <div className="vp-tarif-field">
-        <VpPicker
-          id={`${idPrefix}-tarifart`}
-          label="Stromtarif"
-          options={[
-            { value: 'dynamisch', label: 'Dynamisch (Börsenpreis-gekoppelt)' },
-            { value: 'fest', label: 'Fest (ct/kWh)' },
-            { value: 'ohne', label: 'Ohne Angabe' },
-          ]}
-          value={tarifArt}
-          onChange={(v) => changeArt(v as TarifArt)}
-        />
-        {/* Nur die Wahl, die eine Folge hat, die man nicht sieht, trägt einen Satz. */}
-        {tarifArt === 'ohne' && (
-          <p className="vp-note" style={{ margin: 0 }}>
-            Ohne Angabe zeigen wir den Eigenverbrauch nur in kWh, nie einen erfundenen Euro-Wert.
-          </p>
-        )}
-      </div>
+      {kompakt ? (
+        // Review 2 zu PR #2067, Punkt 3 (§6.6 wörtlich): "Fester Preis | Dynamisch" als zwei
+        // Knöpfe, kein Auswahlmenü - nur dieser EINE Aufrufer (StromtarifEditor) setzt `kompakt`.
+        <div className="vp-tarif-field">
+          <span className="vp-tarif-label" id={`${idPrefix}-tarifart-label`}>Strompreis</span>
+          <div className="vp-tarif-art-knoepfe" role="group" aria-labelledby={`${idPrefix}-tarifart-label`}>
+            <button
+              type="button"
+              className={`vp-tarif-art-knopf${tarifArt === 'fest' ? ' selected' : ''}`}
+              aria-pressed={tarifArt === 'fest'}
+              onClick={() => changeArt('fest')}
+            >
+              Fester Preis
+            </button>
+            <button
+              type="button"
+              className={`vp-tarif-art-knopf${tarifArt === 'dynamisch' ? ' selected' : ''}`}
+              aria-pressed={tarifArt === 'dynamisch'}
+              onClick={() => changeArt('dynamisch')}
+            >
+              Dynamisch
+            </button>
+          </div>
+          {tarifArt === 'ohne' && (
+            <p className="vp-note" style={{ margin: 0 }}>
+              Ohne Angabe zeigen wir den Eigenverbrauch nur in kWh, nie einen erfundenen Euro-Wert.
+            </p>
+          )}
+        </div>
+      ) : (
+        <div className="vp-tarif-field">
+          <VpPicker
+            id={`${idPrefix}-tarifart`}
+            label="Stromtarif"
+            options={[
+              { value: 'dynamisch', label: 'Dynamisch (Börsenpreis-gekoppelt)' },
+              { value: 'fest', label: 'Fest (ct/kWh)' },
+              { value: 'ohne', label: 'Ohne Angabe' },
+            ]}
+            value={tarifArt}
+            onChange={(v) => changeArt(v as TarifArt)}
+          />
+          {/* Nur die Wahl, die eine Folge hat, die man nicht sieht, trägt einen Satz. */}
+          {tarifArt === 'ohne' && (
+            <p className="vp-note" style={{ margin: 0 }}>
+              Ohne Angabe zeigen wir den Eigenverbrauch nur in kWh, nie einen erfundenen Euro-Wert.
+            </p>
+          )}
+        </div>
+      )}
 
-      {modeChoice && (
+      {modeChoice && kompakt && priceMode === 'schnell' && (
+        <button
+          type="button"
+          className="vp-linklike vp-tarif-genauer"
+          onClick={() => onPriceMode?.('genau')}
+        >
+          Genauer: Preisblatt eingeben
+        </button>
+      )}
+      {modeChoice && (!kompakt || priceMode === 'genau') && (
         <fieldset className="vp-pricemode">
           <legend className="vp-tarif-label">Wie genau möchten Sie den Bezugspreis angeben?</legend>
           <div className="vp-pricemode-cards">
@@ -182,7 +233,7 @@ export function TariffFields({
           <Input
             ref={paramRef}
             id={`${idPrefix}-param`}
-            label={field.label}
+            label={kompakt && tarifArt === 'fest' ? 'Was zahlen Sie je kWh?' : field.label}
             placeholder={field.placeholder}
             inputMode="decimal"
             value={param}
@@ -200,7 +251,7 @@ export function TariffFields({
             </p>
           )}
           <p className="vp-note" style={{ margin: 0 }}>
-            {field.help}
+            {kompakt && tarifArt === 'fest' ? 'Steht auf Ihrer Stromrechnung.' : field.help}
           </p>
           {warning && <p className="vp-tarif-warn">{warning}</p>}
         </div>
@@ -218,7 +269,9 @@ export function TariffFields({
       {modeChoice && mirror && <p className="vp-tarif-mirror">{mirror}</p>}
       {modeChoice && consequence && <p className="vp-tarif-warn">{consequence}</p>}
 
-      {supplyValues && onSupplyChange && !structured && (
+      {/* Review 2 zu PR #2067, Punkt 3 (§6.13): der Absatz zum all-in-Preis gehört ins
+          ausführliche Preisblatt, nicht in den ersten Blick dieses ruhigen Blatts. */}
+      {supplyValues && onSupplyChange && !structured && !kompakt && (
         <SupplyPriceFields
           tarifArt={tarifArt}
           values={supplyValues}

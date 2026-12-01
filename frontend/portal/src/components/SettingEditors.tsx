@@ -604,6 +604,7 @@ function StromtarifEditor({
           priceMode={mode}
           onPriceMode={setMode}
           storedPriceMode={storedMode}
+          kompakt
           bisherText={
             site.tarifParamCtKwh != null ? `Bisher ${fmtNum(site.tarifParamCtKwh, 'ct/kWh', 1)}.` : null
           }

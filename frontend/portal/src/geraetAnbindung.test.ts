@@ -136,7 +136,7 @@ describe('GE-2 · der Abschnitt „Anbindung"', () => {
     })[0].wechsel;
     expect(angebot(null)).toMatchObject({ art: 'satz' });
     expect(angebot('beobachtet')).toEqual({ art: 'dialog' });
-    expect(angebot('anteile_aktiv')).toMatchObject({ art: 'gemeinsam', href: '#/anlage/s-1/technik?abschnitt=gemeinsam' });
+    expect(angebot('anteile_aktiv')).toMatchObject({ art: 'gemeinsam', href: '#/anlage/s-1/modell?abschnitt=gemeinsam' });
   });
 
   it('ohne bekannten Weg kein Abschnitt — und eine unbekannte Quelle wird nicht geraten', () => {

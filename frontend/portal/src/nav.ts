@@ -127,11 +127,18 @@ const SUBS = new Set<string>([
  * - `wetter` -> `prognose` (Konzept vp-prognosen-konzept, E2 = A, 11.11.2026):
  *   der Reiter „Wetter" geht in der Prognose auf - Himmel und Temperatur
  *   stehen über dem Tagesbild statt auf einer eigenen Seite.
+ * - `technik` -> `modell` (vp-anlage-konzept-n1 Scheibe S3, E1 = A): „Aufbau"
+ *   und „Einstellungen" sind EINE Seite geworden - der Baum, fünf Angaben,
+ *   dann der Rest der früheren Einstellungen unverändert darunter, alles
+ *   unter der einen, kanonischen Route `modell`. Diese Zuordnung geht VOR
+ *   `SUBS.has('technik')`, gilt also unabhängig davon, ob der Schlüssel dort
+ *   (noch) steht.
  */
 const LEGACY_SUBS: Record<string, AnlagenSub | null> = {
   optimierung: 'steuerung',
   entitaeten: 'modell',
   profile: 'steuerung',
+  technik: 'modell',
   live: null,
   historie: 'messwerte',
   verbraucher: 'steuerung',
@@ -580,7 +587,8 @@ const PAGE_IDS = new Set<string>(ALL_PAGES.map((p) => p.id));
  * The retired menu items redirect into the Anlage (nothing was deleted -
  * everything moved onto the Anlagen-Seite, captain decision 2). Site-scoped
  * deep views keep their intent as a sub; the entity lists map to the
- * Anlagen entry itself (their content is the Technik section).
+ * Anlagen entry itself (their content lives on the Anlagen-Modell page,
+ * `modell` - Scheibe S3 merged the former Technik subpage into it).
  */
 const LEGACY_ROUTES: Record<string, AnlagenSub | null> = {
   // Cockpit + Live-Daten merge: `#/live` resolves to the Anlage itself.
@@ -591,10 +599,12 @@ const LEGACY_ROUTES: Record<string, AnlagenSub | null> = {
   // Wetter geht in der Prognose auf (siehe LEGACY_SUBS); dasselbe Ziel ohne
   // Anlage im Pfad.
   wetter: 'prognose',
-  // The former Standorte/Geräte content now lives behind the Technik subpage
-  // (money-centric v2: Technik moved behind the gear icon).
-  standorte: 'technik',
-  geraete: 'technik',
+  // The former Standorte/Geräte content now lives on the Anlagen-Modell page
+  // (money-centric v2 moved it behind the gear icon; vp-anlage-konzept-n1
+  // Scheibe S3 then merged that page with Aufbau - `modell` is now the one
+  // canonical route, `technik` itself only redirects there, LEGACY_SUBS).
+  standorte: 'modell',
+  geraete: 'modell',
   // r2 §5.5 / E3: die zwei Markt-Ansichten ziehen UNTER die Anlage. Ohne
   // Anlage im Pfad löst die Anlagen-Seite sie wie jede andere Alt-Adresse auf
   // (die EINE Anlage eines Einzel-Kunden, sonst die Flotten-Ebene).
@@ -926,7 +936,7 @@ export function parseRoute(hash: string): Route {
   // Die Standort-Übersicht (IP-5): `#/standort/{id}`. Ohne Kennung bleibt es
   // die Seite ohne Ziel — `canonicalShellRoute` legt sie auf die Landung.
   // ⚠ `#/standorte` (Mehrzahl) ist NICHT diese Seite, sondern die Alt-Adresse
-  // der Technik in `LEGACY_ROUTES`.
+  // des Anlagen-Modells in `LEGACY_ROUTES`.
   if (head === 'standort') {
     if (segments[1] && segments[2] === 'messstellen') {
       return segments[3]

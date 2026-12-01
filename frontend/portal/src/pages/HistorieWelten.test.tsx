@@ -463,7 +463,7 @@ describe('Welt B · Erlöse', () => {
     expect(screen.getByText(/Kein anzulegender Wert hinterlegt/)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Zu den Einstellungen' })).toHaveAttribute(
       'href',
-      '#/anlage/s-1/technik?abschnitt=geld',
+      '#/anlage/s-1/modell?abschnitt=geld',
     );
   });
 

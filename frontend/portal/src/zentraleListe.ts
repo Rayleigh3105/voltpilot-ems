@@ -452,7 +452,7 @@ export function zentraleSatz(karten: GeraeteKarte[], everApplied = true): Zentra
   if (!box && geraete.length === 0) {
     return {
       ton: 'warn',
-      text: 'Noch kein Gerät verbunden — sobald sich eines meldet, erscheint hier Ihre Anlage.',
+      text: 'Noch kein Gerät verbunden.',
     };
   }
 

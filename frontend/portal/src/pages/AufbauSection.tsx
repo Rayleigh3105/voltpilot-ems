@@ -163,6 +163,7 @@ export function AufbauSection({
   devicesFetchedAt = null,
   onReload,
   standortSicht = null,
+  aufAnlageSeite = false,
 }: {
   site: Site;
   /** Alle Anlagen des Kunden - für neue Anlagen am Standort. */
@@ -173,6 +174,15 @@ export function AufbauSection({
   devicesFetchedAt?: number | null;
   /** Nach „Box hinzufügen"/„Anlage anlegen": die Schale lädt neu (optional mit Auswahl). */
   onReload?: (selectSiteId?: string) => void;
+  /**
+   * Review 2 zu PR #2067, Punkt 4 (§6.2): auf der echten Anlage-Seite (`AnlagenPage.tsx`,
+   * `sub==='modell'`) steht "Hinzufügen" schon im Kopf - die Werkzeugleiste der Tabelle
+   * (Zähler, zweiter "Gerät hinzufügen"-Knopf, "Geräte suchen") entfällt dort ganz; das Suchfeld
+   * erscheint erst ab neun Geräten. Default `false`, damit bestehende Flächen (Einheitstests,
+   * Standort-Aufbau) ihr bisheriges Verhalten unverändert behalten - nur der EINE echte Aufrufer
+   * setzt sie.
+   */
+  aufAnlageSeite?: boolean;
   /**
    * Der Aufbau im STANDORT (`#/standort/{id}/aufbau`): derselbe Baum, aber „hier“ ist der Standort — die
    * geöffnete Anlage trägt kein „Sie sind hier“, und „Öffnen ›“ an einer anderen bleibt im Standort.
@@ -929,7 +939,7 @@ export function AufbauSection({
                   <button
                     type="button"
                     className="vp-btn vp-btn--outline vp-btn--sm"
-                    onClick={() => { window.location.hash = `#/anlage/${site.id}/technik?abschnitt=stromtarif`; }}
+                    onClick={() => { window.location.hash = `#/anlage/${site.id}/modell?abschnitt=stromtarif`; }}
                   >
                     Angeben
                   </button>
@@ -938,7 +948,7 @@ export function AufbauSection({
                   <button
                     type="button"
                     className="vp-btn vp-btn--outline vp-btn--sm"
-                    onClick={() => { window.location.hash = `#/anlage/${site.id}/technik?abschnitt=einspeiseverguetung`; }}
+                    onClick={() => { window.location.hash = `#/anlage/${site.id}/modell?abschnitt=einspeiseverguetung`; }}
                   >
                     Angeben
                   </button>
@@ -986,6 +996,7 @@ export function AufbauSection({
       {data && (
         <AufbauTabelle
           standortSicht={standortSicht ? { ...standortSicht, anlageName: site.name } : null}
+          aufAnlageSeite={aufAnlageSeite}
           softwareJeBox={softwareJeBox}
           wurzel={baum.wurzel}
           onAdresseNachtragen={standortDesBaumsObjekt ? () => setAdresseNachtragen(true) : undefined}
