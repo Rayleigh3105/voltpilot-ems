@@ -203,6 +203,12 @@ Ein zweiter `vitest -u` auf derselben Datei (noch in derselben PR) holt eine a11
 `GeraetSpeicherKarte.tsx` nach: `aria-labelledby` der Umgang-Radiogroup zeigte auf eine `<span>`, die auch den
 Unterzeilen-Text trug, und ist jetzt auf das `<b>` allein verengt (dieselbe Regel wie `Zeile` in
 `AnlageTechnik.tsx`); dieselbe Entscheidung, derselbe Beleg: nur das eine Attribut ändert sich.
+Ein dritter `vitest -u` (Review 2 auf PR #2069, nach dem Mergen von Scheibe S3 am 01.12.2026) holt die Firstmate-
+Entscheidung aus Punkt 3 nach: die Fixture trägt `netzladenErlaubt: false`, also zeigt „Aus dem Netz laden" jetzt
+denselben Satz „EEG: nur Solarladen", der zuvor am gleichnamigen Schalter in den Einstellungen stand
+(`protectionItems`, Schlüssel `eeg`) - dort ohne Innenabstand am Kartenrand (ein Bug), hier mit demselben Abstand
+wie die „Folge"-Zeile. `AnlageTechnik.tsx` verliert dieselbe Zeile ersatzlos. Der Zeichenvergleich zeigt genau den
+eingefügten Satz (`<p class="vp-speicherkarte-note">…</p>`, 17 334 → 17 542 Bytes), kein anderes Byte.
 
 Aus `frontend/portal` gezielt ausführen (auch nach einem Rebase):
 
