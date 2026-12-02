@@ -204,12 +204,24 @@ test('eine gesperrte Zeile der Angaben-Karte trägt keinen eigenen Grund mehr - 
 // die ganze Leiste von der Anlage-Seite - „Hinzufügen" steht seither im Seitenkopf, ihre Zahl erst ab
 // neun Geräten. Ohne die Leiste gibt es auf dieser Seite nichts mehr, das den technischen Knopf
 // überlagern könnte - die ganze Befundklasse ist damit strukturell ausgeschlossen.
+//
+// Seit S7 (§6.8, PR #2074) trägt die Anlage-Seite unterhalb des Baums den gestrichelten Technik-Block,
+// dessen drei Einstiege dieselbe Klasse `.vp-auf-technik-add` tragen - erlaubt, denn ein eigener Block
+// in voller Breite überlagert nichts. Verboten bleibt ein technischer Einstieg AUSSERHALB dieses
+// Blocks (in einer Leiste neben dem Knopf). Die Probe wartet deshalb erst, bis Baum UND Technik-Block
+// wirklich stehen (die Rechte kommen asynchron; vorher wäre „kein Element" trivial wahr und die Probe
+// bewiese nichts), und misst dann nur noch Breitenwechsel - vier getrennte Ladevorgänge am
+// Entwicklungsserver mäßen im parallelen Gesamtlauf nur die Last der Maschine (Zeitüberschreitung),
+// und die Leiste hängt an der Seite (`leisteSichtbar = !aufAnlageSeite`), nicht an der Breite.
 test('die Werkzeugleiste (und mit ihr jede Überlagerungsgefahr für den technischen Knopf) ist auf der Anlage-Seite weg', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 900 });
+  await page.goto(`${HILFE}?state=single&technik=1#/anlage/help-site/modell`);
+  await expect(page.locator('.vp-auf-t-zeile.is-geraet').first()).toBeVisible({ timeout: 15_000 });
+  await expect(page.locator('.vp-technik-block')).toBeVisible({ timeout: 15_000 });
   for (const width of [375, 768, 1180, 1440]) {
     await page.setViewportSize({ width, height: 900 });
-    await page.goto(`${HILFE}?state=single&technik=1#/anlage/help-site/modell`);
     await expect(page.locator('.vp-auf-leiste')).toHaveCount(0);
-    await expect(page.locator('.vp-auf-technik-add')).toHaveCount(0);
+    await expect(page.locator('.vp-auf-technik-add:not(.vp-technik-block *)')).toHaveCount(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   }
 });

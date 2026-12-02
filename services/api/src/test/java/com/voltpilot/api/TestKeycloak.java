@@ -66,10 +66,18 @@ public final class TestKeycloak implements Startable {
                 // nicht, wenn schon das Anlegen des Containers selbst länger braucht. 5 Minuten
                 // lassen demselben einzigen, geteilten Start (nur einmal pro Nachtlauf-Teil, nicht
                 // je Testklasse) mehr Luft, ohne die Prüfung selbst aufzugeben.
-                container = new KeycloakContainer(BILD).withRealmImportFile(REALM_DATEI)
+                //
+                // Erst nach erfolgreichem Start merken (Lauf 713, api-4): blieb ein GESCHEITERTER
+                // Start im statischen Feld stehen, lief jede spätere Keycloak-Klasse in "Mapped
+                // port can only be obtained after the container is started" (9 der 17 Fehler),
+                // statt einen frischen Start zu versuchen - dabei war die Lastspitze des Runners
+                // da längst vorbei.
+                @SuppressWarnings("resource")
+                KeycloakContainer neu = new KeycloakContainer(BILD).withRealmImportFile(REALM_DATEI)
                         .withStartupTimeout(Duration.ofMinutes(5));
-                container.start();
+                neu.start();
                 containerStarts++;
+                container = neu;
                 masterAbdruck = masterAbdruck();
             }
         }

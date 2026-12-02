@@ -54,6 +54,16 @@ public final class FahrplanVersionenBestand {
             ps.setTimestamp(5, Timestamp.from(bis));
             ps.executeUpdate();
         }
+        // Der Planer kennt die frischen ~92k Zeilen sofort - sonst entscheidet ein Wettrennen mit
+        // autoanalyze über den Plan der Verdichtung: kommt autoanalyze NACH einer Verdichtung und
+        // VOR diesem Seed, hält die Statistik die Tabelle für winzig und kennt die neue Anlage
+        // nicht, und das DELETE von compact_schedule_runs wird eine Nested-Loop-Katastrophe
+        // (nachgestellt auf timescale 2.17.2: 76 ms mit nie analysierter Tabelle, 163 s mit
+        // veralteter Statistik, 50 ms nach ANALYZE - Nachtlauf 708/713, api-8: >300 s unter dem
+        // echten Scheduler, während der manuelle CALL der frühen Fälle schnell blieb).
+        try (PreparedStatement ps = c.prepareStatement("ANALYZE schedule")) {
+            ps.execute();
+        }
     }
 
     /** Der erste Slot ab {@code von}, dessen Lauf eine Neuplanung trägt (Laufindex durch 50 teilbar). */
