@@ -368,14 +368,17 @@ class ScheduleKompaktierungJobTest {
                 s.execute("SELECT alter_job(job_id, next_start => now()) FROM timescaledb_information.jobs"
                         + " WHERE proc_name = 'schedule_compaction_job'");
             }
-            // Im Labor (04.11.2026, unbelastet) lief der Job binnen ~10 s - 180 s waren schon das
-            // 18-fache. Nachtlauf 708 (api-8, der schwerste Teil: 1423 Tests, 1:12 h) riss selbst
-            // diese Frist: ein Scheduler lief nachweislich (befund() zeigte ihn), der Job stand
-            // schon auf next_start=-infinity (fällig), total_failures=0 - er war nur noch nicht
-            // fertig. Dieselbe gemeinsame, lang laufende TestDatenbank (#1924) trägt inzwischen
-            // Hunderte CREATE/DROP-DATABASE-Zyklen und teilt den Host mit sieben weiteren Teilen;
-            // 300 s lassen dem echten Hintergrund-Worker unter dieser Last mehr Luft, ohne die
-            // Prüfung selbst (keine Fehlschläge, der Erfolgszähler muss wirklich steigen) anzutasten.
+            // Nachtlauf 708/713 (api-8): der Lauf unter dem Scheduler stand >300 s, während die
+            // manuellen CALLs derselben Klasse in Sekunden fertig waren. Ursache war nie die Last,
+            // sondern ein Wettrennen mit autoanalyze um die Planer-Statistik: nach den Verdichtungen
+            // der frühen Fälle hielt eine zwischengeschobene Analyse die Tabelle für winzig und
+            // kannte SITE_A2 nicht - das DELETE des Jobs wurde eine Nested-Loop-Katastrophe
+            // (nachgestellt: 76 ms nie analysiert, 163 s mit veralteter Statistik, 50 ms nach
+            // ANALYZE; -infinity hieß schlicht "läuft noch", der Worker war mit dem alten
+            // befund()-Filter unsichtbar). Seit laeufe() selbst ANALYZE schedule ausführt, ist der
+            // Plan deterministisch und der Lauf eine Sache von Sekunden; die 300 s sind nur noch
+            // die Obergrenze des Wartens, kein Schlaf - und die Prüfung selbst (keine Fehlschläge,
+            // der Erfolgszähler muss wirklich steigen) bleibt unangetastet.
             Instant frist = Instant.now().plus(Duration.ofSeconds(300));
             long erfolge = erfolgeVorher;
             String letzterStatus = null;
@@ -407,12 +410,24 @@ class ScheduleKompaktierungJobTest {
     static String befund(Connection c) throws Exception {
         StringBuilder b = new StringBuilder();
         for (String sql : List.of(
-                "SELECT datname, backend_type, state FROM pg_stat_activity"
-                        + " WHERE backend_type LIKE 'TimescaleDB%' ORDER BY 1, 2",
+                // ALLE Hintergrund-Backends, nicht nur 'TimescaleDB%': der Job-Worker selbst heißt
+                // "User-Defined Action [<job_id>]" und war mit dem alten Filter unsichtbar (Lauf 713) -
+                // ob er existiert und worauf er wartet, ist genau die Frage, wenn der Lauf steht.
+                "SELECT datname, pid, backend_type, state, wait_event_type, wait_event"
+                        + " FROM pg_stat_activity WHERE backend_type NOT IN ('client backend',"
+                        + " 'autovacuum launcher', 'autovacuum worker', 'logical replication launcher',"
+                        + " 'checkpointer', 'background writer', 'walwriter') ORDER BY 1, 3",
                 "SELECT j.job_id, j.scheduled, j.next_start, j.owner, js.last_run_status, js.total_runs,"
                         + " js.total_failures, js.last_run_started_at FROM timescaledb_information.jobs j"
                         + " LEFT JOIN timescaledb_information.job_stats js ON js.job_id = j.job_id"
                         + " WHERE j.proc_name = 'schedule_compaction_job'",
+                // Abstürze zählt nur die interne Tabelle; last_run_status bleibt bei einem Absturz null.
+                "SELECT s.job_id, s.total_crashes, s.consecutive_crashes, s.consecutive_failures,"
+                        + " s.flags FROM _timescaledb_internal.bgw_job_stat s"
+                        + " JOIN _timescaledb_config.bgw_job j ON j.id = s.job_id"
+                        + " WHERE j.proc_name = 'schedule_compaction_job'",
+                "SELECT locktype, relation::regclass::text AS relation, pid, mode FROM pg_locks"
+                        + " WHERE NOT granted",
                 "SELECT current_setting('timescaledb.max_background_workers') AS bgw,"
                         + " current_setting('max_worker_processes') AS worker")) {
             b.append(sql).append('\n');
@@ -427,8 +442,21 @@ class ScheduleKompaktierungJobTest {
                 }
             }
         }
-        String logs = POSTGRES.getLogs();
-        b.append("Container-Log (Ende):\n").append(logs.substring(Math.max(0, logs.length() - 4000)));
+        // Nur die Zeilen, die zum Scheduler sprechen: das rohe Log-Ende bestand in Lauf 713 komplett
+        // aus "password authentication failed"-Rauschen (Hikari-Pools gecachter Spring-Kontexte
+        // früherer Klassen verbinden nach dem Cluster-Reset weiter) und verdeckte jede
+        // TimescaleDB-Warnung (etwa "failed to start a background worker").
+        StringBuilder relevant = new StringBuilder();
+        for (String zeile : POSTGRES.getLogs().split("\n")) {
+            String klein = zeile.toLowerCase(java.util.Locale.ROOT);
+            if ((klein.contains("worker") || klein.contains("scheduler") || klein.contains("launcher")
+                    || klein.contains("job") || klein.contains("crash") || klein.contains("schedule_compaction"))
+                    && !klein.contains("password authentication failed")) {
+                relevant.append(zeile).append('\n');
+            }
+        }
+        b.append("Container-Log (Scheduler-/Worker-Zeilen, Ende):\n")
+                .append(relevant.substring(Math.max(0, relevant.length() - 4000)));
         return b.toString();
     }
 
