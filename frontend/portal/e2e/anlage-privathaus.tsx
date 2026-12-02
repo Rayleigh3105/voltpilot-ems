@@ -87,6 +87,11 @@ const boxDevice: Device = {
   status: 'active',
   lastSeenAt: new Date().toISOString(),
   createdAt: null,
+  // S7-Rest (§6.2 Punkt d): "VoltPilot-Box · WLAN · Empfang gut · Verbunden" statt der Kennung.
+  linkKind: 'wlan',
+  signalDbm: -55,
+  linkSeenAt: new Date().toISOString(),
+  linkWeakSince: null,
 };
 
 /** Review 2 Punkt 7: alle vier Gerätearten bestätigt, keine Platzhalter-Zeile. */
@@ -234,7 +239,26 @@ Object.assign(api, {
         ],
       }),
   standorte: async () => (fall === 'einrichtung' ? standortMit(site, 'Mühlbachweg 9', '82362', 'Weilheim') : standortMit(site, 'Birkenweg 4', '82362', 'Weilheim')),
-  overview: async () => { throw new Error('In der Bühne nicht gestellt.'); },
+  // S7-Rest (§6.2 Punkt c): die Übersicht muss Werte liefern, damit "im Haus" am Netzanschluss und der
+  // "übriger Haushalt"-Rest eine echte Zahl tragen, statt "nicht bestimmbar" - das Hauptbild zeigt
+  // KEINEN Fehlerzustand. 3,1 kW Sonne, 1,4 kW im Haus, der Rest lädt den Speicher/speist ein. Eine
+  // frisch eingerichtete Anlage hat noch keine Übersicht (unverändert, wie bisher gestellt).
+  overview: async () => (fall === 'einrichtung'
+    ? (() => { throw new Error('In der Bühne nicht gestellt.'); })()
+    : {
+        sites: [{
+          id: site.id, name: site.name, plantKind: site.plantKind, netzladenErlaubt: site.netzladenErlaubt,
+          batteryWithoutDevice: false, deviceCount: 1, onlineCount: 1, waitingCount: 0, worstStatus: 'online',
+          lastSeenAt: new Date().toISOString(),
+          live: { ts: new Date().toISOString(), pvKw: 3.1, loadKw: 1.4, gridKw: -1.8, socPct: 68 },
+          plannedSavingsTodayEur: null, roleCounts: { pv: 1, storage: 1, consumer: 1, grid: 1 },
+          usageProfile: 'privat', lastPlanGeneratedAt: null, storageCapacityKwh: 10.5, energyToday: null,
+          chargePointCount: 0, anwendungen: ['monitoring'], standort: null,
+        }],
+        totals: { sites: 1, devices: 1, online: 1, plannedSavingsTodayEur: null, liveSitesCovered: 1, storageCapacityKwh: 10.5, storagePowerKw: null },
+        dailySavings: [],
+        teilansicht: { sichtbar: 1, gesamt: 1 },
+      }),
   entityStrategies: async () => ({}),
   datenquellenVorschlag: async () => ({ gefunden: [] }),
   funktionen: async () => ({ unternehmen: { messen: { laeuft_an: 1, standorte: 1, text: null }, steuern: { laeuft_an: 0, standorte: 1, text: null } }, standorte: [] }),

@@ -1770,6 +1770,24 @@
         "einsicht": "-"
       },
       "anmerkung": "Scharf schalten bleibt in Stufe 4 beim VoltPilot-Betrieb: für den Kundenadministrator und den Unterstützer heißt eine neue Fassung „zur Freigabe vorlegen“. Bedienberechtigte sehen die Logik und fragen eine Änderung an (betriebsweise.aendern)."
+    },
+    {
+      "kennung": "anlage.technische_sicht",
+      "gruppe": "struktur",
+      "kundenwort": "Die technische Sicht der Anlage sehen (Adressen, Protokolle, Register, Rollen und Zuordnung, Prognosemodelle)",
+      "herkunft": "Anlage v1 §6.8 (vp-anlage-konzept-n1, Scheibe S7)",
+      "nachtrag": "Anlage v1 §6.8",
+      "zellen": {
+        "kundenadministrator": "-",
+        "energiemanager": "-",
+        "bearbeiter": "-",
+        "bedienberechtigt": "-",
+        "leser": "-",
+        "unterstuetzer": "Ei",
+        "voltpilot_betrieb": "P",
+        "einsicht": "-"
+      },
+      "anmerkung": "Zeigt nur an - jede dahinterliegende Handlung prueft weiter ihr eigenes Recht (anlage.ort_berichtigen, geraet.einrichten, komponente.loeschen, prognose.befoerdern, register lesen). Der Technik-Schalter im Seitenkopf blendet die Sicht zusaetzlich per Person aus/ein, ist aber nie selbst die Sicherheitsgrenze."
     }
   ],
   "nachtraege": [
@@ -2595,6 +2613,24 @@
           ],
           "zuordnung": "neu",
           "anmerkung": "E2 = A: Bearbeiter bekommt das Recht nicht (wie standort.verwalten). „Gehört zu“ ändern bleibt separat anlage.zuordnen, nur Kundenadministrator."
+        }
+      ],
+      "regeln": []
+    },
+    {
+      "abschnitt": "Anlage v1 §6.8",
+      "titel": "Technische Sicht (Technik-Schalter)",
+      "konzept": "vp-anlage-konzept-n1 — report.md §6.8, Scheibe S7",
+      "handlungen": [
+        {
+          "handlung": "Die technische Sicht der Anlage sehen (Baum-Adressen/Protokolle, der gestrichelte Technik-Block, die Diagnose oben auf der Geraeteseite)",
+          "wer": "Unterstuetzer (ab Einrichten), VoltPilot-Betrieb",
+          "recht": "`@Recht(\"anlage.technische_sicht\")`",
+          "kennungen": [
+            "anlage.technische_sicht"
+          ],
+          "zuordnung": "neu",
+          "anmerkung": "Nur eine Anzeige-Freigabe (vp-anlage-konzept-n1 E5 = A): sie weitet keine Handlung - jeder bestehende Knopf/jede Route prueft weiter ihr eigenes Recht gegen /me. Der Technik-Schalter ist eine reine Anzeige-Einstellung je Person, keine zweite Sicherheitsgrenze."
         }
       ],
       "regeln": []

@@ -1,6 +1,6 @@
 import { KundenbereichEndeHinweis } from '../components/KundenbereichEndeHinweis';
 import { UnterstuetzungBanner } from '../components/UnterstuetzungBanner';
-import { aktiveKundenbereiche, useRollen } from '../rollen';
+import { aktiveKundenbereiche, useRollen, useTechnikSchalter } from '../rollen';
 import { useIsDesktop } from '../useIsPhone';
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { Button } from '../../designsystem/components/core/Button';
@@ -256,6 +256,10 @@ export function AppShell({
 }) {
   const user = currentUser();
   const { benutzerLesen, selbst } = useRollen();
+  // Review 1 zu PR #2074 (§6.8): der Schalter selbst sitzt jetzt im Kopf der Anlage-Seite
+  // (AnlagenPage.tsx), nicht mehr hier - nur zum Abonnieren, damit `{children}` unten beim
+  // Umlegen neu mountet (siehe `Fragment key` weiter unten).
+  const [technikAn] = useTechnikSchalter();
   const [menuOpen, setMenuOpen] = useState(false);
   /**
    * Der `title` eines Seitenleisten-Eintrags ist ein NATIVER Tooltip des
@@ -911,7 +915,11 @@ export function AppShell({
             ]} /></div>}
           <KundenbereichEndeHinweis beendet={selbst?.kundenbereich?.beendet} />
           <UnterstuetzungBanner />
-          {children}
+          {/* Anlage v1 §6.8 (Scheibe S7): `showTechnicalLayer()` ist eine gewöhnliche Funktion (sie
+              läuft auch in `useMemo`/Bedingungen), kein Hook - sie liest den Schalter nur bei einem
+              eigenen Rendern neu. Der `key` erzwingt genau das bei jedem Klick auf „Technik": ein
+              frischer Blick auf dieselbe Seite, kein stiller Rest vom alten Stand. */}
+          <Fragment key={technikAn ? 'technik-an' : 'technik-aus'}>{children}</Fragment>
         </main>
       </div>
 

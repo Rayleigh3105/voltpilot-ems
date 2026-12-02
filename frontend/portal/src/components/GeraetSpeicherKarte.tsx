@@ -10,6 +10,8 @@ import { buildSitePayload } from '../anlage';
 import { fmtNum } from '../format';
 import { presetOf, SPEICHERSCHONUNG_OPTIONS, type SpeicherschonungPreset } from '../speicherschonung';
 import { protectionItems } from '../steuerungArea';
+import { useRollen } from '../rollen';
+import { TEXTE } from '../rechteTexte';
 import './GeraetSpeicherKarte.css';
 
 const NETZLADEN_FOLGE = {
@@ -121,8 +123,16 @@ export function GeraetSpeicherKarte({
   // auch gilt (erscheint nur, wenn Netzladen tatsächlich gesperrt ist, nie als Behauptung).
   const eegSchutz = protectionItems(site).find((p) => p.key === 'eeg') ?? null;
 
+  // B14 (Scheibe S5 zog „Umgang mit dem Speicher"/„Netzladen" von den Einstellungen hierher, wo
+  // derselbe Befund wieder möglich wurde): fehlen derselben Person BEIDE Rechte dieser Karte, sagt
+  // EIN Satz oben, wer helfen kann - die beiden `<Recht>`-Stellen unten nennen dann nur noch den
+  // kurzen Grund, statt denselben Kundenadministrator zweimal zu nennen.
+  const rollen = useRollen();
+  const beideGesperrt = !rollen.darf('geraet.einrichten') && !rollen.darf('anlage.verwalten');
+
   return (
     <div className="vp-speicherkarte" data-testid="geraet-speicher">
+      {beideGesperrt && <p className="vp-note" role="note">{rollen.grund}</p>}
       <ul className="vp-speicherkarte-liste">
         <li>
           <button
@@ -145,28 +155,32 @@ export function GeraetSpeicherKarte({
                 <small>{schonungBereit ? 'Wirkt ab dem nächsten Fahrplan' : 'Erst Größe eintragen'}</small>
               </span>
             </div>
-            <Recht aktion="geraet.einrichten">
-              <div
-                className="vp-speicherkarte-seg"
-                role="radiogroup"
-                aria-labelledby="speicherkarte-umgang-l"
-              >
-                {SPEICHERSCHONUNG_OPTIONS.map((o) => (
-                  <button
-                    key={o.value}
-                    type="button"
-                    role="radio"
-                    aria-checked={wahl === o.value}
-                    title={o.sentence}
-                    disabled={!schonungBereit || busy != null}
-                    className={wahl === o.value ? 'is-aktiv' : undefined}
-                    onClick={() => wahl !== o.value && void schonungSetzen(o.value, true)}
-                  >
-                    {o.label}
-                  </button>
-                ))}
-              </div>
-            </Recht>
+            {beideGesperrt ? (
+              <small className="vp-muted vp-recht-hinweis" role="note">{TEXTE.recht_fehlt}</small>
+            ) : (
+              <Recht aktion="geraet.einrichten">
+                <div
+                  className="vp-speicherkarte-seg"
+                  role="radiogroup"
+                  aria-labelledby="speicherkarte-umgang-l"
+                >
+                  {SPEICHERSCHONUNG_OPTIONS.map((o) => (
+                    <button
+                      key={o.value}
+                      type="button"
+                      role="radio"
+                      aria-checked={wahl === o.value}
+                      title={o.sentence}
+                      disabled={!schonungBereit || busy != null}
+                      className={wahl === o.value ? 'is-aktiv' : undefined}
+                      onClick={() => wahl !== o.value && void schonungSetzen(o.value, true)}
+                    >
+                      {o.label}
+                    </button>
+                  ))}
+                </div>
+              </Recht>
+            )}
             {folgeZeile('schonung')}
           </li>
         )}
@@ -176,14 +190,18 @@ export function GeraetSpeicherKarte({
               <b id="speicherkarte-netzladen-l">Aus dem Netz laden</b>
               <small>nur ohne EEG-Vergütung</small>
             </span>
-            <Recht aktion="anlage.verwalten">
-              <Switch
-                aria-labelledby="speicherkarte-netzladen-l"
-                checked={site.netzladenErlaubt}
-                disabled={busy != null}
-                onChange={() => void netzladenSetzen(!site.netzladenErlaubt, true)}
-              />
-            </Recht>
+            {beideGesperrt ? (
+              <small className="vp-muted vp-recht-hinweis" role="note">{TEXTE.recht_fehlt}</small>
+            ) : (
+              <Recht aktion="anlage.verwalten">
+                <Switch
+                  aria-labelledby="speicherkarte-netzladen-l"
+                  checked={site.netzladenErlaubt}
+                  disabled={busy != null}
+                  onChange={() => void netzladenSetzen(!site.netzladenErlaubt, true)}
+                />
+              </Recht>
+            )}
           </div>
           {folgeZeile('netzladen')}
           {/* Review 2 (S3 merged, 01.12.2026): derselbe Satz wie zuvor in den Einstellungen, jetzt

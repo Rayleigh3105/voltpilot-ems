@@ -15,13 +15,14 @@ import {
   anlagenKopf,
   anlagenWerte,
   aufbauBaum,
+  aufbauGeraet,
   aufbauWurzel,
   komponentenWerte,
   ladeWert,
   type AufbauEingabe,
 } from './aufbauBaum';
 import { aufbauZahlen, kastenSatz, LEERER_FILTER, tabellenZeilen, type TabellenZeile } from './aufbauTabelle';
-import { plantHeadline, plantModel, type PlantComponent } from './komponenten';
+import { plantHeadline, plantModel, type ComponentRole, type PlantComponent } from './komponenten';
 import type { ChargePoint, SiteCharging } from './ladepunkte';
 import { zentraleListe, zentraleSatz, type GeraeteKarte } from './zentraleListe';
 
@@ -177,6 +178,40 @@ const eingabe = (o: Partial<AufbauEingabe> = {}): AufbauEingabe => ({
   overview: [OVERVIEW_SITE()],
   now: NOW,
   ...o,
+});
+
+/**
+ * S7-Rest (Bericht §6.2 Punkt b): die Wurzelzeile heißt für die Kundin "Netzanschluss" - ein bloßer
+ * Markenname ohne Modell ("Shelly") ist weder Modell noch Zustand und entfällt als Titel; die Marke
+ * wandert dadurch in die kleine Zeile, statt beide Titel+Modell auf denselben Text fallen zu lassen
+ * (der dann generisch auf "Gerät an Ihrer Box" zurückfiel).
+ */
+describe('aufbauGeraet — die Wurzel heißt für die Kundin „Netzanschluss"', () => {
+  const NETZ_OHNE_NAME = karte({
+    id: 'src-grid', art: 'geraet', titel: 'Shelly', technischerName: null, untertitel: 'Gerät an Ihrer Box',
+    komponenten: [komp({ id: 'grid', role: 'grid', reading: { value: -1.8, unit: 'kW', caption: 'Einspeisung' } })],
+  });
+  const SHELLY_SETUP: EntityLocalSetup[] = [
+    { id: 'src-grid', kind: 'source', role: 'grid', brand: 'shelly', model: null, label: null, reportedAt: FRISCH, adoptedEntityId: 'grid' } as EntityLocalSetup,
+  ];
+
+  it('heißt „Netzanschluss", nicht die bloße Marke - die Marke steht in der kleinen Zeile', () => {
+    const g = aufbauGeraet(NETZ_OHNE_NAME, { localSetup: SHELLY_SETUP });
+    expect(g.titel).toBe('Netzanschluss');
+    expect(g.unterzeile).toBe('Shelly');
+    expect(g.unterzeile).not.toBe('Gerät an Ihrer Box');
+  });
+
+  it('lässt eine echte Kundenbenennung unangetastet', () => {
+    const umbenannt = { ...NETZ_OHNE_NAME, titel: 'Hauptzähler', technischerName: 'Shelly' };
+    const g = aufbauGeraet(umbenannt, { localSetup: SHELLY_SETUP });
+    expect(g.titel).toBe('Hauptzähler');
+  });
+
+  it('lässt einen Hybrid-Wechselrichter, der Netz NEBEN Speicher/PV misst, unangetastet', () => {
+    const g = aufbauGeraet(HYBRID);
+    expect(g.titel).toBe('Speicher Scheune');
+  });
 });
 
 describe('aufbauBaum — eine Box', () => {
@@ -782,8 +817,8 @@ describe('aufbauBaum — reine Erzeugeranlage (EZ-20)', () => {
 describe('aufbauBaum — ein Eintrag je Kasten (GE-1)', () => {
   const BOX_A = box({ id: 'box-a', externalRef: 'VP-HS-0001', name: 'Box Halle' });
   const BOX_B = box({ id: 'box-b', externalRef: 'VP-HS-0002', name: 'Box Hof' });
-  const geraet = (id: string, titel: string, untertitel = 'Zähler') =>
-    karte({ id, art: 'geraet', titel, untertitel, komponenten: [komp({ id: `k-${id}`, role: 'grid' })] });
+  const geraet = (id: string, titel: string, untertitel = 'Zähler', rolle: ComponentRole = 'grid') =>
+    karte({ id, art: 'geraet', titel, untertitel, komponenten: [komp({ id: `k-${id}`, role: rolle })] });
   const LIEFERT = {
     zustand: 'liefert', fehlerklasse: null, seit: null, gelesen_am: FRISCH, anfragen_pro_minute: 6,
     messwerte_pro_minute: 30, gemeldet_am: FRISCH, text: 'Liefert Daten',
@@ -814,7 +849,9 @@ describe('aufbauBaum — ein Eintrag je Kasten (GE-1)', () => {
     const zaehler = ['haupt', 'kompressor', 'licht', 'buero'];
     const eingabeGateway = () =>
       mit({
-        karten: [geraet('wr', 'Wechselrichter Dach', 'PV-Wechselrichter'), ...zaehler.map((z) => geraet(z, z))],
+        // S7-Rest: eigene Rollen statt des lose geteilten `grid`-Vorgabewerts - sonst träfe die neue
+        // Netzanschluss-Umbenennung (§6.2 Punkt b) diese reinen Namens-Platzhalter mit.
+        karten: [geraet('wr', 'Wechselrichter Dach', 'PV-Wechselrichter', 'pv'), ...zaehler.map((z) => geraet(z, z, 'Zähler', 'consumer'))],
         datenquellen: [GW, WR],
         uemsGeraete: { 's-1': [gr('wr', 'dq-1'), ...zaehler.map((z, i) => gr(z, 'dq-3', { geraete_id: i + 1 }))] },
       });
@@ -865,11 +902,11 @@ describe('aufbauBaum — ein Eintrag je Kasten (GE-1)', () => {
   describe('Anschluss ohne Gerät (1 : 0)', () => {
     const ENTWURF = dq({ id: 'dq-5', kennzeichen: 'DQ-5', adresse: '192.168.10.40:502', rueckmeldung: null });
 
-    it('ein Weg ohne Gerät steht als „Anschluss ohne Gerät" da — Box „1 Gerät · 1 Anschluss offen"', () => {
+    it('ein Weg ohne Gerät steht als „Anschluss 1 ohne Gerät" da — Box „1 Gerät · 1 Anschluss offen"', () => {
       const baum = aufbauBaum(mit({ karten: [geraet('wr', 'Wechselrichter')], datenquellen: [ENTWURF] }));
       const b = baum.anlagen[0].boxen[0];
       expect(b.wege.map((w) => [w.art, w.titel, w.weg, w.zustandWort, w.zustandZeit])).toEqual([
-        ['offen', 'Anschluss ohne Gerät', 'Modbus TCP · 192.168.10.40:502 · Geräte-ID 1 · Kennung DQ-5', 'Angefangen', null],
+        ['offen', 'Anschluss 1 ohne Gerät', 'Modbus TCP · 192.168.10.40:502 · Geräte-ID 1 · Kennung DQ-5', 'Angefangen', null],
       ]);
       expect(typen(tabellenZeilen(baum, LEERER_FILTER, ALLES_OFFEN))).toEqual(['anlage@0', 'geraet@1:wr', 'anschluss@1:DQ-5', 'box@1']);
       expect(kastenSatz(b.geraete, b.wege)).toBe(`1${NBSP}Gerät${NBSP}· 1${NBSP}Anschluss${NBSP}offen`);
@@ -881,7 +918,7 @@ describe('aufbauBaum — ein Eintrag je Kasten (GE-1)', () => {
       const ohneBox = { ...ENTWURF, zustaendige_box: null };
       const b = aufbauBaum(mit({ datenquellen: [ohneBox] })).anlagen[0].boxen[0];
       expect(b.wege.map((w) => [w.titel, w.zustandWort, w.zustandZeit])).toEqual([
-        ['Anschluss ohne Gerät', 'Angefangen', 'von keiner Box gelesen'],
+        ['Anschluss 1 ohne Gerät', 'Angefangen', 'von keiner Box gelesen'],
       ]);
       // An einer Anlage ganz ohne Box steht er direkt unter der Anlage.
       const baum = aufbauBaum(mit({ devices: [], datenquellen: [ohneBox] }));

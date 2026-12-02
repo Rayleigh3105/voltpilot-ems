@@ -165,7 +165,9 @@ describe('Meine Anlage mit vollständigem Standort — EINE Zeile (vp-standort-k
     await karte(halle1, async () => bestandEineAnlage());
     const el = document.getElementById('technik-anlage')!;
     expect(within(el).getByText(/Noch nicht eingerichtet — es fehlt: Adresse/)).toBeInTheDocument();
-    fireEvent.click(within(el).getByRole('button', { name: 'Adresse nachtragen: Werk Ahrenberg – Halle 1' }));
+    // Review 1 zu PR #2074 (§6.8-Nachbarbefund): dieselbe Zeilen-Form wie ihre Nachbarn - ein
+    // Tipp auf die GANZE Zeile öffnet den Dialog „vervollständigen", kein eigener Link mehr.
+    fireEvent.click(within(el).getByRole('button', { name: /^Standort Werk Ahrenberg – Halle 1.*vervollständigen$/ }));
     expect(await screen.findByText(DIALOG_TITEL.vervollstaendigen)).toBeInTheDocument();
   });
 
@@ -182,7 +184,10 @@ describe('Meine Anlage mit vollständigem Standort — EINE Zeile (vp-standort-k
     await karte(halle2, async () => ahrenbergHeute());
     let el = document.getElementById('technik-anlage')!;
     expect(within(el).queryByRole('button', { name: /^Standort .*bearbeiten$/ })).toBeNull();
-    expect(within(el).getByRole('note')).toBeInTheDocument();
+    // Review 2 zu PR #2074 (Nachricht 026 Punkt 1): kein eigener Hinweis mehr an der Zeile - EIN
+    // Satz direkt unter der Angaben-Karte erklärt sie.
+    expect(within(el).queryAllByRole('note')).toHaveLength(0);
+    expect(screen.getByText(/^Ändern kann das /)).toBeInTheDocument();
     cleanup();
 
     // Energiemanager OHNE anlage.verwalten, aber MIT dem neuen Recht (E2 = A): der Knopf bleibt.

@@ -320,11 +320,16 @@ export function zentraleListe(input: ZentraleListeInput): GeraeteKarte[] {
       titel,
       technischerName: customerName ? d.label : null,
       untertitel: geraeteArtWort(art, rolleVon(d.id), komponenten),
+      // S7-Rest (Bericht §6.2/§6.13, D5 "EINE Ableitung"): `d.state` und sein Alter müssen aus
+      // DERSELBEN Lesung kommen - sonst widerspricht "Meldet sich gerade nicht" einem "gerade eben"
+      // aus einem älteren, separaten `/sources`-Schnappschuss (Fund an der Privathaus-Störungszeile).
+      // `d.lastTelemetryAt` (vom selben Bauteil wie `d.health`/`d.state`) hat Vorrang; `leseZeit`
+      // bleibt nur der Rückfall für Geräte ohne v2-Entität.
       ...(grund
         ? zustandFelder(BOX_LIEST_NICHT, null)
         : wegenBox
           ? zustandFelder('Meldet sich gerade nicht', alter(boxAlter, now))
-          : zustandFelder(d.state, alter(leseZeit(d.id), now))),
+          : zustandFelder(d.state, alter(d.lastTelemetryAt ?? leseZeit(d.id), now))),
       gelesenAm: leseZeit(d.id),
       ton: grund ? 'warn' : d.nurGesteuert || istSetupPlatzhalter ? 'ok' : wegenBox ? 'warn' : HEALTH_TON[d.health],
       nurGesteuert: grund ? false : d.nurGesteuert,

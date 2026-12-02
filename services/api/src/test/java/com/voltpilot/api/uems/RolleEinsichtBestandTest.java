@@ -56,9 +56,14 @@ class RolleEinsichtBestandTest {
      * sich: ein Unterstützer darf ab der Stufe Einrichten den „Gerät entfernen"-Dialog einer Komponente auslösen,
      * genau wie {@code geraet.einrichten} selbst - nie die ganze Anlage ({@code anlage.verwalten} bleibt bei „-");
      * dass „Anlage löschen" seit S6 eine noch zugeordnete Box dabei selbst mit abmeldet, ist eine serverseitige
-     * Folge dieses Rechts, kein eigener Zugriffsweg für den Unterstützer. Keine andere Zelle und keine andere Zeile).
+     * Folge dieses Rechts, kein eigener Zugriffsweg für den Unterstützer) sowie der Zeile
+     * {@code anlage.technische_sicht;-;-;-;-;-;Ei;P} aus Anlage-Konzept n1 §6.8 (Scheibe S7, PR #2074, 01.12.2026;
+     * 87 Aktionen, alle 86 Zeilen davor unverändert; dieses Recht gibt genau Unterstützer ab der Stufe Einrichten
+     * (Ei) und VoltPilot-Betrieb/Plattform (P) Zugriff auf die technische Sicht - keine der sieben Bestandsrollen
+     * selbst, der Technik-Schalter im Seitenkopf ist nie die Sicherheitsgrenze, nur eine Anzeige). Keine andere
+     * Zelle und keine andere Zeile.
      */
-    private static final String BESTAND_SHA256 = "e70133f7b575a15645b4a15046a874c1500e04830e4a834183732bc496b6b840";
+    private static final String BESTAND_SHA256 = "784d70b6cd1d7f502bf682bbda93875a85e272b99d0f78bc6179f184a87dbcc2";
 
     /** R6 „lesen“ — die Zeilen, an denen Einsicht U trägt (energiemanagement.ansehen seit IP-5). */
     private static final Set<String> LESEND = Set.of("aenderungsprotokoll.lesen", "messwerte.ansehen",

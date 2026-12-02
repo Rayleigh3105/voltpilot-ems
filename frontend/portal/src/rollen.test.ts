@@ -10,15 +10,18 @@ import {
   assignableCapabilities,
   inverterSetup,
   isAutoAssigned,
+  kannTechnikSchalterSehen,
   massgeblichWaehlbar,
   resetAssignments,
   roleBoxes,
   rolePillsFor,
   setPrimaryAssignment,
+  setTechnikSchalter,
   showTechnicalLayer,
   sourceRoleLabel,
   sourceSummary,
   suggestEntityType,
+  technikSchalterAn,
 } from './rollen';
 
 /** A hybrid (PV + Speicher) + a producer (PV) + a grid meter, with values. */
@@ -289,25 +292,72 @@ describe('aktiveKundenbereiche', () => {
 });
 
 /**
- * M7: the ONE technical-layer decision. Today it is exactly `isPlatformAdmin()`;
- * a future installer role plugs in here and nowhere else.
+ * M7 / S7 (§6.8): die EINE Technik-Schicht-Entscheidung - Rolle (VoltPilot-Betrieb oder
+ * Unterstützer ab Einrichten, {@link kannTechnikSchalterSehen}) UND der Schalter „Technik" je
+ * Person ({@link technikSchalterAn}). Ein zukünftiger Installateur-Fall läuft über die neue
+ * Matrix-Aktion `anlage.technische_sicht` (s. rollenRechte.test.tsx, IP-12), nicht hier.
  */
 describe('showTechnicalLayer', () => {
-  afterEach(() => vi.restoreAllMocks());
+  afterEach(() => {
+    vi.restoreAllMocks();
+    window.localStorage.clear();
+  });
 
-  it('is closed for a customer (no platform-admin role)', () => {
+  it('is closed for a customer (no platform-admin role), even with the switch on', () => {
     vi.spyOn(auth, 'isPlatformAdmin').mockReturnValue(false);
+    setTechnikSchalter(true);
     expect(showTechnicalLayer()).toBe(false);
   });
 
-  it('is open for a platform-admin', () => {
+  it('is closed for a platform-admin with the switch off (S7: off by default)', () => {
     vi.spyOn(auth, 'isPlatformAdmin').mockReturnValue(true);
+    expect(technikSchalterAn()).toBe(false);
+    expect(showTechnicalLayer()).toBe(false);
+  });
+
+  it('is open for a platform-admin once the switch is turned on', () => {
+    vi.spyOn(auth, 'isPlatformAdmin').mockReturnValue(true);
+    setTechnikSchalter(true);
     expect(showTechnicalLayer()).toBe(true);
   });
 
   it('defaults closed without any token (the customer default)', () => {
     // No keycloak token in the test env -> isPlatformAdmin() is false.
     expect(showTechnicalLayer()).toBe(false);
+  });
+});
+
+describe('kannTechnikSchalterSehen / technikSchalterAn (S7 §6.8)', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    window.localStorage.clear();
+  });
+
+  it('nobody but the role check sees the switch, independent of its own state', () => {
+    vi.spyOn(auth, 'isPlatformAdmin').mockReturnValue(false);
+    expect(kannTechnikSchalterSehen()).toBe(false);
+  });
+
+  it('a platform-admin sees the switch', () => {
+    vi.spyOn(auth, 'isPlatformAdmin').mockReturnValue(true);
+    expect(kannTechnikSchalterSehen()).toBe(true);
+  });
+
+  it('remembers the on-state per browser-local person key across calls', () => {
+    vi.spyOn(auth, 'currentUser').mockReturnValue({ name: 'Techniker', email: 'tech@example.com', roles: [] });
+    expect(technikSchalterAn()).toBe(false);
+    setTechnikSchalter(true);
+    expect(technikSchalterAn()).toBe(true);
+    setTechnikSchalter(false);
+    expect(technikSchalterAn()).toBe(false);
+  });
+
+  it('keeps two people on the same browser apart (separate storage keys)', () => {
+    vi.spyOn(auth, 'currentUser').mockReturnValue({ name: 'Erste Person', email: 'erste@example.com', roles: [] });
+    setTechnikSchalter(true);
+    expect(technikSchalterAn()).toBe(true);
+    vi.spyOn(auth, 'currentUser').mockReturnValue({ name: 'Zweite Person', email: 'zweite@example.com', roles: [] });
+    expect(technikSchalterAn()).toBe(false);
   });
 });
 

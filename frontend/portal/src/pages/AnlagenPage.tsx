@@ -1,4 +1,5 @@
 import { Recht } from '../components/Recht';
+import { useRollen, useTechnikSchalter } from '../rollen';
 import { Fragment, lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { SUB_CHUNK } from '../pageChunks';
@@ -343,6 +344,18 @@ export interface AnlagenPageProps {
   onReload: (selectSiteId?: string) => void;
   isAdmin?: boolean;
   /**
+   * Anlage v1 §6.8 (Scheibe S7): VoltPilot-Betrieb oder Unterstützer ab Einrichten UND der
+   * Schalter „Technik" an (`rollen.showTechnicalLayer`) - als Prop aus demselben Grund wie
+   * `isAdmin` (die Hülle im Einstiegs-Bündel zieht die Rollen-Ableitung nicht mit).
+   */
+  technischeSicht?: boolean;
+  /**
+   * Review 1 zu PR #2074: wer den Schalter überhaupt SEHEN darf (`rollen.kannTechnikSchalterSehen`,
+   * je Standort geprüft) - unabhängig von seinem Stand. Aus demselben Grund eine Prop wie
+   * `technischeSicht`.
+   */
+  kannTechnikSchalterSehen?: boolean;
+  /**
    * Reports the health facts only this page measures (plan / control / battery
    * link) up to the shell, so the top-bar badge and the plant's own Zustand
    * card are ONE truth. Absent facts stay absent — `healthBadge` drops every
@@ -384,7 +397,7 @@ export interface AnlagenPageProps {
  * list when the customer has several.
  */
 export function AnlagenPage(props: AnlagenPageProps) {
-  const { sites, route, onNavigate, isAdmin = false } = props;
+  const { sites, route, onNavigate, isAdmin = false, technischeSicht = false, kannTechnikSchalterSehen = false } = props;
   // Eine offene Anlage lädt ihre Verlaufsseiten im Leerlauf vor.
   useVerlaufVorladen(sites.length > 0 && resolveAnlage(sites, route.siteId) != null);
 
@@ -418,7 +431,8 @@ export function AnlagenPage(props: AnlagenPageProps) {
       devicesFetchedAt={props.devicesFetchedAt ?? null}
       sub={route.sub}
       geraet={route.geraet ?? null}
-      isAdmin={isAdmin}
+      technischeSicht={technischeSicht}
+      kannTechnikSchalterSehen={kannTechnikSchalterSehen}
       surface={props.surface ?? null}
       betriebsart={props.betriebsart ?? null}
       ladepunktAnzahl={props.ladepunktAnzahl ?? null}
@@ -657,7 +671,8 @@ function AnlagenSubPage({
   devicesFetchedAt,
   sub: adresse,
   geraet,
-  isAdmin,
+  technischeSicht,
+  kannTechnikSchalterSehen,
   surface,
   betriebsart,
   ladepunktAnzahl,
@@ -672,7 +687,8 @@ function AnlagenSubPage({
   sub: AnlagenSub;
   /** Nur bei `sub === 'geraet'`: WELCHES Gerät die Adresse nennt. */
   geraet: GeraetTarget | null;
-  isAdmin: boolean;
+  technischeSicht: boolean;
+  kannTechnikSchalterSehen: boolean;
   surface: AnlageSurface | null;
   betriebsart: Betriebsart | null;
   ladepunktAnzahl: number | null;
@@ -684,14 +700,28 @@ function AnlagenSubPage({
   // Anlage landet auf den Messwerten — die Reiter bieten sie ohnehin nicht an.
   const sub = unterseiteOhneGeld(adresse, surface);
   const meta = SUB_PAGES[sub];
+  // Review 1 zu PR #2074 (§6.8, Prototyp anlageSeite): der Schalter „Technik" sitzt im Kopf der
+  // Anlage-Seite, nicht im Konto-Menü - dort findet ihn niemand. Ein Ort, EIN Schalter.
+  const [technikAn, setTechnikAn] = useTechnikSchalter();
+  // Review 1 zu PR #2074 (B14-Nachbarbefund): „Anlage" ist seit Scheibe S3 EINE Seite aus ZWEI
+  // Geschwister-Flächen (Baum links, `AufbauSection`; Angaben rechts, `TechnikSection`) - jede
+  // zählte ihre eigenen Rechte für sich und zeigte bei 2+ eigenen Treffern IHREN EIGENEN langen
+  // Satz; fehlten derselben Person Rechte in BEIDEN Flächen, stand der Satz zweimal auf EINER
+  // Seite. Die Vereinigung beider Listen zählt hier EINMAL für die ganze Seite; beide Flächen
+  // bekommen dasselbe Ergebnis als Prop statt ihrer eigenen, lokalen Zählung.
+  const rollenModell = useRollen();
+  const MODELL_RECHTE = [
+    'geraet.einrichten', 'standort.verwalten', 'komponente.loeschen', 'handeingriff.setzen',
+    'freigabe.erteilen', 'schalttest.durchfuehren', 'betriebsweise.aendern',
+    'anlage.verwalten', 'anlage.zuordnen', 'grenze.eintragen',
+  ] as const;
+  const mehrfachGesperrtModell = MODELL_RECHTE.filter((r) => !rollenModell.darf(r)).length >= 2;
   // Die REITER dieses Bereichs - aus DEMSELBEN Modell wie die Seitenleiste
   // (`anlageSidebar`), damit Leiste und Reiter nie Verschiedenes behaupten.
   // Ein Bereich, der EINE Seite ist (Cockpit, Steuerung), liefert keine.
-  // `isAdmin` ist das EINE Tor der technischen Sicht (Plattform-Admin, wie
-  // `rollen.showTechnicalLayer`) - hier als Prop, damit die Hülle im
-  // Einstiegs-Bündel nicht die Rollen-Ableitung mitzieht.
-  const technisch = isAdmin;
-  const sidebar = anlageSidebar(surface, undefined, undefined, technisch, betriebsart, ladepunktAnzahl);
+  // Anlage v1 §6.8 (Scheibe S7): der Reiter „Prognosen" entfällt - seine Adresse bleibt über den
+  // gestrichelten Technik-Block erreichbar (AufbauSection.tsx), nie mehr über einen eigenen Reiter.
+  const sidebar = anlageSidebar(surface, undefined, undefined, false, betriebsart, ladepunktAnzahl);
   const tabs = tabsFor(sidebar, sub);
 
   // „Ein Ort fürs Laden" §4.6/§7.1 (E2 = A): „Ladevorgänge“ entfällt für
@@ -761,6 +791,21 @@ function AnlagenSubPage({
             <h1>{meta.title}</h1>
             {meta.subtitle && <p>{meta.subtitle}</p>}
           </div>
+          {/* Review 1 zu PR #2074 (§6.8, Prototyp anlageSeite): am Rechner eine Pille neben
+              „Hinzufügen", am Telefon eine eigene Zeile darunter - eine Regel (`vp-technik-schalter`
+              in Anlage.css) entscheidet die Breite, keine zweite Kopie der Pille. */}
+          {sub === 'modell' && kannTechnikSchalterSehen && (
+            <button
+              type="button"
+              role="switch"
+              aria-checked={technikAn}
+              className={`vp-technik-schalter${technikAn ? ' an' : ''}`}
+              onClick={() => setTechnikAn(!technikAn)}
+            >
+              <span className="vp-technik-schalter-mini" aria-hidden="true" />
+              Technik
+            </button>
+          )}
           {/* §6.2: „Hinzufügen" rechts im Kopf - derselbe Weg wie die anderen Einstiege
               (`?neu=geraet`, `AufbauSection` öffnet daraus den Gerätekatalog). */}
           {sub === 'modell' && (
@@ -815,8 +860,10 @@ function AnlagenSubPage({
         {sub === 'prognose' && (
           <PrognoseSeite site={site} hatFahrplan={(surface?.deepViews ?? []).includes('fahrplan')} />
         )}
-        {/* Das frühere `prognose`: VoltPilot-interne Modellqualität, nur Plattform-Admin. */}
-        {sub === 'prognosemodelle' && technisch && (
+        {/* Das frühere `prognose`: VoltPilot-interne Modellqualität - seit S7 (§6.8) ohne eigenen
+            Reiter, nur noch über den Technik-Block erreicht; der Inhalt bleibt hinter demselben
+            Tor wie zuvor (jetzt mit dem Schalter „Technik"). */}
+        {sub === 'prognosemodelle' && technischeSicht && (
           <PrognosePage sites={[site]} selectedSite={site.id} onSelectSite={() => {}} embedded />
         )}
       {/* Der Aufbau zeigt die Boxen aus der Geräteliste, die die Schale ohnehin
@@ -840,6 +887,7 @@ function AnlagenSubPage({
               devicesFetchedAt={devicesFetchedAt}
               onReload={onReload}
               aufAnlageSeite
+              mehrfachGesperrt={mehrfachGesperrtModell}
             />
             <TechnikSection
               site={site}
@@ -848,6 +896,7 @@ function AnlagenSubPage({
               onReload={onReload}
               onSiteSaved={(updated) => onReload(updated.id)}
               onSiteDeleted={onBack}
+              mehrfachGesperrt={mehrfachGesperrtModell}
             />
           </div>
         )}

@@ -14,7 +14,6 @@ import {
   LEERER_FILTER,
   aktiveFilter,
   gatewaySatz,
-  kastenSatz,
   kurzfilter,
   mitFilter,
   type AufbauFilter,
@@ -23,6 +22,7 @@ import {
   type FilterSchluessel,
   type TabellenZeile,
 } from '../aufbauTabelle';
+import { VERBINDUNG } from '../koppelTexte';
 import {
   WERT_WORT,
   komponentenText,
@@ -126,6 +126,17 @@ export interface AufbauTabelleProps {
   onKurzblick: (id: string) => void;
   onUebernehmen: (q: AdoptableSource) => void;
   onTechnischUebernehmen: ((q: AdoptableSource) => void) | null;
+  /**
+   * Anlage v1 §6.8 (Scheibe S7): Adresse und Protokoll je Zeile (`vp-auf-t-anbindung`) sind
+   * Technik - sie verschwinden mit dem Schalter „Technik" (`rollen.showTechnicalLayer`) wie jede
+   * andere Technik-Angabe in diesem Baum.
+   */
+  technischeSicht: boolean;
+  /**
+   * Review 1 zu PR #2074 (B14-Nachbarbefund): fehlen derselben Person mehrere Rechte dieser Seite
+   * - jeder `<Recht>`-Hebel hier trägt dann nur noch den kurzen Grund (`AufbauSection.tsx` zählt).
+   */
+  mehrfachGesperrt: boolean;
   /** Gerät hinzufügen (an einer Box oder allgemein); null = hier nicht möglich. */
   onGeraetHinzufuegen: ((box: AufbauBox | null) => void) | null;
   /** „Geräte suchen" an einer Box (Gerätesuche); null/absent = hier nicht angeboten. */
@@ -197,7 +208,7 @@ export function AufbauTabelle(p: AufbauTabelleProps) {
           der Standort ist dort schon eine Angabe, "ST-1" gehört in die Technik-Ansicht (S7). Am
           Standort-Aufbau (mehrere Anlagen, kein Seitentitel, der das schon sagt) bleibt sie. */}
       {!p.aufAnlageSeite && (
-        <Ort wurzel={p.wurzel} anlagenZahl={p.anlagenZahl} boxZahl={p.boxZahl} onAdresseNachtragen={p.onAdresseNachtragen} />
+        <Ort wurzel={p.wurzel} anlagenZahl={p.anlagenZahl} boxZahl={p.boxZahl} onAdresseNachtragen={p.onAdresseNachtragen} mehrfachGesperrt={p.mehrfachGesperrt} />
       )}
 
       {werkzeugSichtbar && (
@@ -299,7 +310,7 @@ export function AufbauTabelle(p: AufbauTabelleProps) {
               Telefon ganz - „Suchen" allein stand dort zu nah am Suchfeld „Name, Modell, Kennung"
               und wurde damit verwechselt (Captain-Befund, PR #2050). */}
           {p.onGeraeteSuchenHaupt && (
-            <Recht aktion="geraet.einrichten">
+            <Recht aktion="geraet.einrichten" kurz={p.mehrfachGesperrt}>
               <button
                 type="button"
                 className="vp-btn vp-btn--primary vp-btn--sm vp-auf-neu-suchen"
@@ -311,7 +322,7 @@ export function AufbauTabelle(p: AufbauTabelleProps) {
             </Recht>
           )}
           <div className="vp-auf-neu-hinzufuegen">
-            <Recht aktion="geraet.einrichten"><button
+            <Recht aktion="geraet.einrichten" kurz={p.mehrfachGesperrt}><button
               type="button"
               className={`vp-btn vp-btn--sm vp-auf-neu-haupt${p.onGeraeteSuchenHaupt ? ' vp-btn--outline' : ' vp-btn--primary'}`}
               // Schmal steht nur „Gerät“ da (die lange Beschriftung ist dann ausgeblendet) — der Name bleibt ganz.
@@ -402,11 +413,13 @@ function Ort({
   anlagenZahl,
   boxZahl,
   onAdresseNachtragen,
+  mehrfachGesperrt,
 }: {
   wurzel: AufbauWurzel | null;
   anlagenZahl: number;
   boxZahl: number;
   onAdresseNachtragen?: () => void;
+  mehrfachGesperrt: boolean;
 }) {
   return (
     <p className="vp-auf-ort" aria-label={wurzel ? `Standort ${wurzel.name}` : 'Standort'}>
@@ -426,7 +439,7 @@ function Ort({
         <span>
           {wurzel.adresse ?? 'Adresse noch nicht hinterlegt'}
           {!wurzel.adresse && onAdresseNachtragen && (
-            <Recht aktion="standort.verwalten">
+            <Recht aktion="standort.verwalten" kurz={mehrfachGesperrt}>
               <button type="button" className="vp-auf-linkbtn" onClick={onAdresseNachtragen}>
                 Adresse nachtragen
               </button>
@@ -469,14 +482,14 @@ function Zeile({ z, begriffe, p }: { z: TabellenZeile; begriffe: string[]; p: Au
         <div className={`vp-auf-t-zeile is-leer${ebeneKlasse(z.ebene)}`} role="row" style={ebene(z.ebene)}>
           <span role="cell" className="vp-auf-t-name">
             {z.boxHinzufuegen ? (
-              <Recht aktion="geraet.einrichten"><button type="button" className="vp-auf-t-leer is-aktion" onClick={p.onBoxHinzufuegen}>
+              <Recht aktion="geraet.einrichten" kurz={p.mehrfachGesperrt}><button type="button" className="vp-auf-t-leer is-aktion" onClick={p.onBoxHinzufuegen}>
                 <Icon name="plus" size={15} /> Noch keine VoltPilot-Box – jetzt hinzufügen
               </button></Recht>
             ) : (
               <span className="vp-auf-t-leer">{z.text}</span>
             )}
             {z.box && z.anlage.aktuell && p.onGeraeteSuchen && (
-              <Recht aktion="geraet.einrichten"><button
+              <Recht aktion="geraet.einrichten" kurz={p.mehrfachGesperrt}><button
                 type="button"
                 className="vp-auf-t-leer is-aktion vp-auf-t-suchen"
                 onClick={() => z.box && p.onGeraeteSuchen?.(z.box)}
@@ -603,21 +616,18 @@ function BoxZeile({
             {b.fuehrend && <span className="vp-auf-tag is-fuehrend">führend</span>}
           </span>
           <small>
-            {/* Ref und Zählung in EINEM Flex-Item (Review PR #2064 Punkt 1, 2. Nachbesserung): `<small>`
-                selbst ist `display:flex;flex-wrap:wrap` (GE-1, für die Anbindung anderswo gewollt) - Flex
-                bricht an ITEM-Grenzen um, nicht an geschützten Leerzeichen DARIN. Lagen Ref und Zählung in
-                zwei Geschwister-Ausdrücken (zwei Items), blieb „edge-gore" zwar allein, aber „· 5 Geräte"
-                startete als EIGENES Item trotzdem die nächste Zeile. Dieser innere Span ist KEIN Flex-Item
-                mehr als solches aufgeteilt - normaler Textfluss darin respektiert die geschützten
-                Leerzeichen (vor dem Punkt, gewöhnlich danach) wie vorgesehen: der Punkt bleibt am Ref
-                hängen, wenn beide auf eine Zeile passen, sonst steht die Zählung ohne führenden Punkt
-                darunter. */}
-            <span className="vp-auf-box-zaehlung">
-              <span className="vp-auf-mono">
-                <Treffer text={b.ref} begriffe={begriffe} />
+            {/* S7-Rest (Bericht §6.2 Punkt d): für die Kundin zählt, OB und WIE GUT die Box verbunden ist -
+                nicht ihre Kennung ("VP-BIRKENWEG-01") oder wie viele Geräte sie liest. Die Kennung/Zählung
+                kehrt erst mit dem Technik-Schalter zurück (S7, Rest dieser Scheibe). */}
+            {b.verbindung?.art && (
+              <span className="vp-auf-t-kuerze">
+                {b.verbindung.art === 'kabel'
+                  ? VERBINDUNG.kabel
+                  : b.verbindung.schwach
+                    ? VERBINDUNG.wlanSchwach
+                    : VERBINDUNG.wlanGut}
               </span>
-              {`\u00a0· ${kastenSatz(b.geraete, b.wege)}${b.last ? `\u00a0· ${b.last}` : ''}`}
-            </span>
+            )}
             {software && <span className="vp-auf-nur-mobil">{'\u00a0· holt\u00a0neue\u00a0Software'}</span>}
             <span className="vp-auf-t-zustand">
               {software ? (
@@ -795,7 +805,7 @@ function GeraetZeile({
             )}
             {/* GE-1: der Weg steht am Gerät — ein eigenes Stück der Zeile, das als Ganzes umbricht, nie abgeschnitten
                 hinter dem Modell. */}
-            {!istPlatzhalterVerbinden && g.anbindungText && (
+            {!istPlatzhalterVerbinden && p.technischeSicht && g.anbindungText && (
               <span className="vp-auf-t-anbindung">
                 <Icon name="link" size={12} aria-hidden="true" />
                 <span className="vp-auf-t-kuerze">
@@ -1013,28 +1023,35 @@ function AnschlussZeile({
         <span className="vp-auf-t-auf-platz" />
         <span className="vp-auf-sym is-rest" aria-hidden="true" />
         <span className="vp-auf-t-text">
-          {kannVerbinden ? (
-            <Recht aktion="geraet.einrichten">
-              <button type="button" className="vp-auf-t-titel" onClick={() => p.onGeraetHinzufuegen?.(z.box)}>
-                <span className="vp-auf-t-kuerze">{w.kennzeichen} verbinden</span>
-              </button>
-            </Recht>
-          ) : (
-            <span className="vp-auf-t-titel is-ruhig">
-              <span className="vp-auf-t-kuerze">{w.titel}</span>
-            </span>
-          )}
+          {/* Review 1 zu PR #2074 (§6.2/§6.3, §6.8): der NAME bleibt immer stehen - ein fehlendes
+              Recht ersetzt nie den Namen, nur die Handlung („verbinden") daneben entfällt. Ohne
+              Technik ist „DQ-1" keine Kundenwort (reine Kennung); der Titel bleibt dann das
+              bestehende, ehrliche „Anschluss ohne Gerät" statt der Kennung. */}
+          <span className="vp-auf-t-titel is-ruhig">
+            <span className="vp-auf-t-kuerze">{p.technischeSicht ? w.kennzeichen : w.titel}</span>
+            {kannVerbinden && (
+              <Recht aktion="geraet.einrichten" kurz={p.mehrfachGesperrt}>
+                <button type="button" className="vp-linklike vp-auf-t-verbinden" onClick={() => p.onGeraetHinzufuegen?.(z.box)}>
+                  Verbinden
+                </button>
+              </Recht>
+            )}
+          </span>
           <small>
-            <span className="vp-auf-t-kuerze">
-              <Treffer text={w.weg} begriffe={begriffe} />
-            </span>
-            {/* Ohne Gerät gibt es keinen Wert, der an seiner Stelle sprechen könnte (anders als ein Gerät
-                mit eigener Messung) - der Zustand bleibt darum IMMER an, nicht nur bei einem Problem: er
-                unterscheidet ehrlich einen Anschluss, der liefert, von einem, der sich gar nicht meldet. */}
+            {p.technischeSicht && (
+              <span className="vp-auf-t-kuerze">
+                <Treffer text={w.weg} begriffe={begriffe} />
+              </span>
+            )}
+            {/* Review 1 zu PR #2074, Punkt 4 (D5): ohne Technik zählt nur EIN ehrliches Wort - „noch
+                nicht übernommen" (dieselbe Formel wie FundZeile) statt des technischen
+                Health-Worts, das für sich („Liefert Daten") wie ein erledigter Zustand liest und
+                der Kopfzeile „Noch kein Gerät verbunden" widerspricht. Mit Technik bleibt die
+                feinere technische Unterscheidung (liefert/meldet sich nicht) sichtbar. */}
             <span className="vp-auf-t-zustand">
-              <span className={`vp-health-dot ${TON_PUNKT[w.ton]}`} />
-              <span className="w">{gross(w.zustandWort)}</span>
-              {w.zustandZeit && <span className="vp-auf-t-zeit">{w.zustandZeit}</span>}
+              <span className={`vp-health-dot ${p.technischeSicht ? TON_PUNKT[w.ton] : 'vp-health-off'}`} />
+              <span className="w">{p.technischeSicht ? gross(w.zustandWort) : 'Noch nicht übernommen'}</span>
+              {p.technischeSicht && w.zustandZeit && <span className="vp-auf-t-zeit">{w.zustandZeit}</span>}
             </span>
           </small>
         </span>
@@ -1082,7 +1099,7 @@ function FundZeile({
       <span role="cell" className="vp-auf-t-aktion is-breit">
         {!nurLesend && quelle && (
           <>
-            <Recht aktion="geraet.einrichten"><button type="button" className="vp-btn vp-btn--outline vp-btn--sm" onClick={() => p.onUebernehmen(quelle)}>
+            <Recht aktion="geraet.einrichten" kurz={p.mehrfachGesperrt}><button type="button" className="vp-btn vp-btn--outline vp-btn--sm" onClick={() => p.onUebernehmen(quelle)}>
               Übernehmen
             </button></Recht>
             {/* Die TECHNISCHE Übernahme steht NEBEN der geführten - Typ,

@@ -320,6 +320,16 @@ button.vp-einst-zeile:focus-visible {
   outline-offset: 1px;
 }
 
+/* Review 1 zu PR #2074 (§6.8-Nachbarbefund): „Gehört zu … · Ändern" unter der Zeile „Standort" -
+   bündig mit ihrer Beschriftung (Symbolkachel 32 px + `--vp-space-3`-Abstand + 14 px Innenabstand
+   der Zeile = 58 px, wie zuvor in AnlageStandortZeile.css gemessen), leise wie jede Unterzeile. */
+.vp-einst-nach {
+  margin: -6px 0 10px 58px;
+  padding: 0 14px 0 0;
+  color: var(--vp-text-gray);
+  font-size: 0.83rem;
+}
+
 /* Die Folge nach dem Umlegen - mit „Rückgängig". Sie erscheint weich
    (Eintritt `--vp-motion-base`; unter reduzierter Bewegung sofort). */
 .vp-einst-folge {

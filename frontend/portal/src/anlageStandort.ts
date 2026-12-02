@@ -19,8 +19,6 @@ import { datumText } from './uemsOrtsbaum';
 export const STANDORT_OBJEKT_LABEL = UEMS_STANDORT;
 /** Die Koordinaten-Zeile, wenn das Objekt daneben steht. */
 export const STANDORT_KARTE_LABEL = UEMS_STANDORT_AUF_DER_KARTE;
-/** Wie am Standort-Kopf (IP-6): öffnet den Standort-Dialog „vervollständigen“. */
-export const KNOPF_ADRESSE_NACHTRAGEN = 'Adresse nachtragen';
 /** vp-standort-konzept §6.2/§6.5: ersetzt „Anderem Standort zuordnen“/„Zuordnung korrigieren“. */
 export const KNOPF_GEHOERT_ZU_AENDERN = 'Ändern';
 

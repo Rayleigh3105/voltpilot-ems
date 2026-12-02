@@ -1,9 +1,10 @@
-import { setSelbstauskunft } from '../rollen';
+import { setSelbstauskunft, setTechnikSchalter } from '../rollen';
 import { rechteSeed } from '../test/rollenFixtures';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { useEffect } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { AppShell } from './AppShell';
 import { anlageSidebar, ebenenLeiste } from '../ebenenNav';
 import { pageRoute, standortBereichRoute } from '../nav';
@@ -15,8 +16,12 @@ import { logout } from '../auth';
 import { DESKTOP_QUERY } from '../useIsPhone';
 
 // Avoid pulling in keycloak-js: the shell only needs a name for the avatar.
+// `isPlatformAdmin` false by default (S7 §6.8: the Technik-Schalter's role check,
+// `rollen.kannTechnikSchalterSehen`, calls it directly) - the installer path below
+// is covered via `setSelbstauskunft`/`rechteSeed` instead of this mock.
 vi.mock('../auth', () => ({
   currentUser: () => ({ name: 'Erika Kaiser', email: 'erika@example.com', roles: [] }),
+  isPlatformAdmin: () => false,
   logout: vi.fn(),
 }));
 
@@ -973,6 +978,28 @@ describe('AP-03 IP-13 · Avatar-Menü Benutzer', () => {
   }
 });
 
+
+/**
+ * Review 1 zu PR #2074 (§6.8): der Schalter „Technik" zog in den Seitenkopf der Anlage-Seite um
+ * (`AnlagenPage.test.tsx`) - hier bleibt nur, dass `children` bei einem Wechsel neu mountet
+ * (`AppShell` abonniert dafür weiter `useTechnikSchalter()`, siehe die Komponente oben).
+ */
+describe('Anlage v1 §6.8 (Scheibe S7) · AppShell mountet den Inhalt beim Umlegen neu', () => {
+  afterEach(() => { cleanup(); setSelbstauskunft(null); window.localStorage.clear(); });
+
+  it('mountet `children` neu, wenn der Schalter anderswo (Seitenkopf) umgelegt wird', () => {
+    setSelbstauskunft(rechteSeed('TB').me);
+    let mounts = 0;
+    function Zaehler() {
+      useEffect(() => { mounts += 1; }, []);
+      return <div>Inhalt</div>;
+    }
+    render(<AppShell {...baseProps}><Zaehler /></AppShell>);
+    expect(mounts).toBe(1);
+    act(() => setTechnikSchalter(true));
+    expect(mounts).toBe(2);
+  });
+});
 
 describe('IP-15: Kundenbereich-Wechsel des Partners', () => {
   it('bietet bei mehreren Bereichen nur gültige eigene an, ohne doppelte Einträge je Umfang', () => {

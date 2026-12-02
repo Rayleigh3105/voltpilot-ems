@@ -1,9 +1,9 @@
-import { Recht } from './Recht';
+import { useRollen } from '../rollen';
+import { Icon } from '../../designsystem/components/core/Icon';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, type StandorteAmStichtag, type Unternehmen } from '../api';
 import {
   gehoertZuText,
-  KNOPF_ADRESSE_NACHTRAGEN,
   KNOPF_GEHOERT_ZU_AENDERN,
   STANDORT_OBJEKT_LABEL,
   standortDerAnlage,
@@ -14,7 +14,6 @@ import { mehrereStandorte } from '../anlageOrtBerichtigen';
 import { geplantZeile, tagPlus } from '../anlageUmziehen';
 import { AnlageStandortDialog } from './AnlageStandortDialog';
 import { StandortDialog } from './StandortDialog';
-import './AnlageStandortZeile.css';
 
 /**
  * Liest, zu welchem Standort die Anlage heute gehört (`GET /api/v1/standorte`).
@@ -76,19 +75,16 @@ function useDanach(a: AnlageStandort): AnlageStandort | null {
 }
 
 /**
- * Die Zeile „Standort“ in Anlage › Einstellungen › „Meine Anlage“ (UEMS AP-02
- * IP-8, Mockup T6a): das OBJEKT mit Kurzzeichen, Adresse und „seit“. Fehlt die
- * Adresse (automatisch angelegter Standort, E10), sagt die Zeile es und bietet
- * „Adresse nachtragen“ an — der Standort-Dialog aus IP-6 in der Fassung
- * „vervollständigen“. Für Einzel-Anlagen-Kunden ist das der einzige Weg zu ihrem
- * Standort (die Liste „Standorte“ erreichen sie nicht).
+ * Die Zeile „Standort“ in Anlage › Einstellungen › „Meine Anlage“ (UEMS AP-02 IP-8, Mockup T6a)
+ * für einen UNVOLLSTÄNDIGEN Standort (Entwurf, automatisch angelegt, E10) - ein vollständiger
+ * Standort (Adresse UND Lage) bekommt stattdessen {@link AnlageOrtZeile}.
  *
- * vp-standort-konzept §6.2/§6.5: „Gehört zu: … · Ändern“ ersetzt die früheren Verweise
- * „Anderem Standort zuordnen“/„Zuordnung korrigieren“ — nur ab zwei Standorten gezeigt
- * (`mehrereStandorte`), sonst gibt es nichts umzuhängen.
- *
- * ⚠ Nur rendern, wenn es ein Objekt gibt; die Koordinaten-Zeile darunter heißt
- * dann „Standort auf der Karte“ (W4, `koordinatenLabel`).
+ * Review 1 zu PR #2074 (§6.8-Nachbarbefund): dieselbe Zeilen-Form wie {@link AnlageOrtZeile} und
+ * ihre übrigen Nachbarn (`vp-einst-zeile`, eigenes `<li>`, kein `vp-kv`) - ein Symbol links, ein
+ * Pfeil rechts, die ganze Zeile tippbar (öffnet den Standort-Dialog in der Fassung
+ * „vervollständigen“). „Gehört zu … · Ändern“ (nur ab zwei Standorten, `mehrereStandorte`) bleibt
+ * als eigener, kleiner Verweis UNTER der Zeile - sie öffnet einen eigenen Dialog, keine Variante
+ * desselben Felds.
  */
 export function AnlageStandortZeile({
   anlageStandort,
@@ -107,6 +103,12 @@ export function AnlageStandortZeile({
   const { standort, zuordnung } = anlageStandort;
   const geplant = geplantZeile(anlageStandort, useDanach(anlageStandort));
   const mehrere = mehrereStandorte(antwort);
+  // Review 1 zu PR #2074 (§6.8-Nachbarbefund, wie `Zeile` in AnlageTechnik.tsx): Symbol und
+  // Beschriftung bleiben IMMER stehen - ein fehlendes Recht ersetzt nie die ganze Zeile. Review 2
+  // zu PR #2074 (Nachricht 026 Punkt 1): kein eigener Grund mehr an der Zeile selbst - EIN Satz
+  // unter der ganzen Angaben-Karte (`TechnikSection`) erklärt alle gesperrten Zeilen zusammen.
+  const rollen = useRollen();
+  const ohneRecht = !rollen.darf('anlage.zuordnen');
 
   async function oeffne() {
     const unternehmen = await api.unternehmen().catch(() => null);
@@ -127,69 +129,100 @@ export function AnlageStandortZeile({
     });
   }
 
+  // Bestandsschutz (AnlageStandortDialog.test.tsx): `geplant` bleibt eine EIGENE Zeile, exakt
+  // auffindbar - nie mit `z.zeile`/`z.fehlt` zu einem Satz verschmolzen.
+  const sub = [z.zeile, z.fehlt].filter(Boolean).join(' · ');
+  const ariaSub = [z.zeile, geplant, z.fehlt].filter(Boolean).join(' · ');
+
   return (
-    <div className="vp-kv-row">
-      <dt className="vp-kv-k">{STANDORT_OBJEKT_LABEL}</dt>
-      <dd className="vp-kv-v vp-as">
-        <span className="vp-as-name">{z.name}</span>
-        {z.zeile && <span className="vp-as-zeile">{z.zeile}</span>}
-        {geplant && <span className="vp-as-zeile vp-as-geplant">{geplant}</span>}
-        {z.fehlt && <span className="vp-as-zeile">{z.fehlt}</span>}
-        {z.fehlt && standort.zustand !== 'archiviert' && (
-          <Recht aktion="anlage.zuordnen"><button
-            ref={ausloeser}
-            type="button"
-            className="vp-as-verweis"
-            aria-label={`${KNOPF_ADRESSE_NACHTRAGEN}: ${standort.name}`}
-            onClick={() => void oeffne()}
-          >
-            {KNOPF_ADRESSE_NACHTRAGEN}
-          </button></Recht>
-        )}
-        {mehrere && (
-          <span className="vp-as-zeile vp-as-gehoert-zu">
-            {gehoertZuText(standort)} ·{' '}
-            <Recht aktion="anlage.zuordnen"><button
-              ref={gehoertZuAusloeser}
-              type="button"
-              className="vp-as-verweis"
-              aria-label={`${KNOPF_GEHOERT_ZU_AENDERN}: ${zuordnung.name}`}
-              onClick={() => setGehoertZuOffen(true)}
-            >
-              {KNOPF_GEHOERT_ZU_AENDERN}
-            </button></Recht>
+    <li>
+      {ohneRecht ? (
+        <div className="vp-einst-zeile is-statisch">
+          <span className="vp-einst-tile is-navy" aria-hidden="true">
+            <Icon name="map-pin" size={16} />
           </span>
-        )}
-        {dialog && (
-          <StandortDialog
-            open
-            standort={standort}
-            unternehmen={dialog.unternehmen}
-            standorte={antwort.standorte}
-            heute={antwort.stichtag}
-            onClose={schliesse}
-            onGespeichert={() => {
-              schliesse();
-              onGeaendert();
-            }}
-          />
-        )}
-        {gehoertZuOffen && (
-          <AnlageStandortDialog
-            open
-            anlageId={zuordnung.id}
-            anlageName={zuordnung.name}
-            standorte={antwort}
-            gueltigAbVorgabe={zuordnung.gueltigAb}
-            onClose={schliesseGehoertZu}
-            onStandorteNeuLaden={onGeaendert}
-            onGespeichert={() => {
-              schliesseGehoertZu();
-              onGeaendert();
-            }}
-          />
-        )}
-      </dd>
-    </div>
+          <span className="vp-einst-lab">
+            <b>{STANDORT_OBJEKT_LABEL}</b>
+            <span className="vp-einst-wert">{z.name}</span>
+            {sub && <small className="is-warn">{sub}</small>}
+            {geplant && <small>{geplant}</small>}
+          </span>
+          <span />
+        </div>
+      ) : (
+        <button
+          ref={ausloeser}
+          type="button"
+          className="vp-einst-zeile"
+          aria-label={`${STANDORT_OBJEKT_LABEL} ${z.name}${ariaSub ? ` ${ariaSub}` : ''} vervollständigen`}
+          aria-haspopup="dialog"
+          onClick={() => void oeffne()}
+        >
+          <span className="vp-einst-tile is-navy" aria-hidden="true">
+            <Icon name="map-pin" size={16} />
+          </span>
+          <span className="vp-einst-lab">
+            <b>{STANDORT_OBJEKT_LABEL}</b>
+            <span className="vp-einst-wert">{z.name}</span>
+            {sub && <small className="is-warn">{sub}</small>}
+            {geplant && <small>{geplant}</small>}
+          </span>
+          <span className="vp-einst-ende">
+            <Icon name="chevron-right" size={18} />
+          </span>
+        </button>
+      )}
+      {mehrere && (
+        <p className="vp-einst-nach">
+          {gehoertZuText(standort)}
+          {/* Review 2 zu PR #2074 (Nachricht 026 Punkt 1): kein eigener Grund mehr hier - ohne
+              Recht bleibt der Name des Standorts stehen, nur die Handlung „Ändern" verschwindet. */}
+          {!ohneRecht && (
+            <>
+              {' '}
+              ·{' '}
+              <button
+                ref={gehoertZuAusloeser}
+                type="button"
+                className="vp-linklike"
+                aria-label={`${KNOPF_GEHOERT_ZU_AENDERN}: ${zuordnung.name}`}
+                onClick={() => setGehoertZuOffen(true)}
+              >
+                {KNOPF_GEHOERT_ZU_AENDERN}
+              </button>
+            </>
+          )}
+        </p>
+      )}
+      {dialog && (
+        <StandortDialog
+          open
+          standort={standort}
+          unternehmen={dialog.unternehmen}
+          standorte={antwort.standorte}
+          heute={antwort.stichtag}
+          onClose={schliesse}
+          onGespeichert={() => {
+            schliesse();
+            onGeaendert();
+          }}
+        />
+      )}
+      {gehoertZuOffen && (
+        <AnlageStandortDialog
+          open
+          anlageId={zuordnung.id}
+          anlageName={zuordnung.name}
+          standorte={antwort}
+          gueltigAbVorgabe={zuordnung.gueltigAb}
+          onClose={schliesseGehoertZu}
+          onStandorteNeuLaden={onGeaendert}
+          onGespeichert={() => {
+            schliesseGehoertZu();
+            onGeaendert();
+          }}
+        />
+      )}
+    </li>
   );
 }

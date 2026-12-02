@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Device, EntityLocalSetup } from './api';
+import type { Device, EntityLocalSetup, OverviewSite } from './api';
 import { aufbauBaum, type AufbauEingabe } from './aufbauBaum';
 import {
   LEERER_FILTER,
@@ -194,6 +194,34 @@ describe('tabellenZeilen — ohne Suche und Filter', () => {
     const rest = rows.find((r) => r.typ === 'rest');
     expect(rest?.typ === 'rest' && rest.note).toBe('nicht bestimmbar (Hausverbrauch meldet sich gerade nicht)');
     expect(rest?.typ === 'rest' && rest.note).not.toContain('Speicher Scheune');
+  });
+
+  /**
+   * S7-Rest (Fund an der Privathaus-Störungszeile): ein gesunder Erzeuger (kein Verbraucher-Bauteil)
+   * mit einem eigenen Kind (z. B. ein daran hängender Speicher) wurde fälschlich zum Blocker des
+   * Rests SEINES Elternknotens - `eigeneLeistungKw` las "kein Verbraucher-Bauteil" als "unbekannt"
+   * statt als "verbraucht 0 kW, kein Blocker".
+   */
+  it('macht einen gesunden Erzeuger mit eigenem Kind nicht zum erfundenen Blocker des Rests seiner Wurzel', () => {
+    // `haengtAn` zeigt auf die ENTITY-ID der Eltern-KOMPONENTE (hier HYBRIDs Netz-Komponente "grid"),
+    // nie auf eine Karten-/Geräte-ID.
+    const PV = karte({
+      id: 'pv-1', art: 'geraet', titel: 'Dach Süd',
+      komponenten: [komp({ id: 'pv-1-c', role: 'pv', haengtAn: 'grid' })],
+    });
+    const BATT = karte({
+      id: 'batt-1', art: 'geraet', titel: 'Speicher am Dach',
+      komponenten: [komp({ id: 'batt-1-c', role: 'storage', haengtAn: 'pv-1-c' })],
+    });
+    // Ohne HEIZSTAB (in der Basis-Einrichtung absichtlich "meldet sich nicht") - der hier zu prüfende
+    // Fund ist der ERZEUGER mit seinem Kind, nicht ein unabhängig bereits bekannter echter Blocker.
+    const rows = zeilen({}, ALLES_OFFEN, eingabe({
+      karten: [karte({ id: 'box:VP-DEMO-0001', art: 'box' }), HYBRID, SAEULE, FUND, PV, BATT],
+      overview: [{ id: 's-1', name: 'Sonnenhof', onlineCount: 1, live: { ts: FRISCH, pvKw: 11, loadKw: 5.4, gridKw: -3.4, socPct: 64 } } as unknown as OverviewSite],
+    }));
+    const rest = rows.find((r) => r.typ === 'rest' && r.key === 'inverter::rest');
+    expect(rest?.typ === 'rest' && rest.note).toBeNull();
+    expect(rest?.typ === 'rest' && rest.kw).not.toBeNull();
   });
 
   it('bietet nur Geräten mit mehreren Komponenten die Unterzeilen an', () => {

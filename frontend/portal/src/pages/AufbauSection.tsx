@@ -75,6 +75,7 @@ import {
   komponenteHash,
   geraetBearbeitenHash,
   geraetKomponenteBearbeitenHash,
+  hashForRoute,
   komponenteBearbeitenHash,
   modellBearbeitenKomponente,
   ohneAufbauNeu,
@@ -84,6 +85,7 @@ import {
   parseAufbauNeu,
   parseAufbauSuche,
   parseKomponente,
+  standortMessstellenRoute,
   type AufbauNeu,
 } from '../nav';
 import { abschlussTitel, type TypId } from '../anlegenFlow';
@@ -164,6 +166,7 @@ export function AufbauSection({
   onReload,
   standortSicht = null,
   aufAnlageSeite = false,
+  mehrfachGesperrt: mehrfachGesperrtProp,
 }: {
   site: Site;
   /** Alle Anlagen des Kunden - für neue Anlagen am Standort. */
@@ -184,12 +187,32 @@ export function AufbauSection({
    */
   aufAnlageSeite?: boolean;
   /**
+   * Review 1 zu PR #2074 (B14-Nachbarbefund): auf der echten Anlage-Seite zählt `AnlagenPage.tsx`
+   * die Rechte BEIDER Geschwister-Flächen zusammen (Baum hier, Angaben in `TechnikSection`) - EIN
+   * langer Satz für die ganze Seite statt je einem pro Fläche. Ohne diese Prop (Standort-Aufbau,
+   * Einheitstests) zählt diese Fläche wie bisher für sich allein UND zeigt ihren eigenen Satz.
+   */
+  mehrfachGesperrt?: boolean;
+  /**
    * Der Aufbau im STANDORT (`#/standort/{id}/aufbau`): derselbe Baum, aber „hier“ ist der Standort — die
    * geöffnete Anlage trägt kein „Sie sind hier“, und „Öffnen ›“ an einer anderen bleibt im Standort.
    */
   standortSicht?: { wechselHref: (anlageId: string) => string } | null;
 }) {
-  const showTechnical = showTechnicalLayer();
+  // `useRollen().standort` (aus `RechteStandort.Provider`, App.tsx) ist der STANDORT der Anlage -
+  // `site.id` wäre die Anlage selbst und träfe die standortbezogene Zelle „Ei" der Matrix nie
+  // (eine Unterstützung ist nie auf eine einzelne Anlage zugewiesen, nur auf ihren Standort).
+  const rollenAufbau = useRollen();
+  const showTechnical = showTechnicalLayer(rollenAufbau.standort);
+  // Review 1 zu PR #2074 (B14-Nachbarbefund, wie AnlageTechnik.tsx `mehrfachGesperrt`): fehlen
+  // derselben Person mehrere der Rechte DIESES Baums, sagt eine Stelle oben EINMAL den langen
+  // Satz - jeder einzelne `<Recht>`-Hebel im Baum/den Zeilen trägt dann nur noch den kurzen Grund
+  // (Prop `kurz`), statt denselben Kundenadministrator x-mal zu nennen.
+  const BAUM_RECHTE = [
+    'geraet.einrichten', 'standort.verwalten', 'komponente.loeschen',
+    'handeingriff.setzen', 'freigabe.erteilen', 'schalttest.durchfuehren', 'betriebsweise.aendern',
+  ] as const;
+  const mehrfachGesperrt = mehrfachGesperrtProp ?? BAUM_RECHTE.filter((r) => !rollenAufbau.darf(r)).length >= 2;
   const [data, setData] = useState<SiteEntities | null>(null);
   const [dataSiteId, setDataSiteId] = useState<string | null>(null);
   const [topology, setTopology] = useState<SiteTopology | null>(null);
@@ -215,7 +238,6 @@ export function AufbauSection({
   const [addOpen, setAddOpen] = useState(false);
   // Der Geräte-Assistent kommt nachgeladen (`AnlegenFlowLazy`); wer Geräte einrichten darf, hat ihn nach dem ersten
   // Bild schon im Leerlauf geholt - der Klick auf „Hinzufügen“ wartet dann auf kein Netz.
-  const rollenAufbau = useRollen();
   useImLeerlaufLaden(() => void ladeAnlegenFlow().catch(() => undefined), rollenAufbau.darf('geraet.einrichten', rollenAufbau.standort));
   const [addBox, setAddBox] = useState<Device | null>(null);
   // GE-5: das Kennzeichen des Gateways, an dem das Gerät hinzukommt (`?neu=geraet&an=DQ-3`); null = kein Weg vorgegeben.
@@ -883,6 +905,14 @@ export function AufbauSection({
 
   return (
     <div className="vp-auf">
+      {/* Review 1 zu PR #2074 (B14-Nachbarbefund): fehlen dieser Person 2+ der Rechte dieses Baums,
+          sagt EIN Satz hier oben, wer helfen kann - jeder Hebel darunter (`kurz`) nennt dann nur
+          noch den kurzen Grund, statt denselben Kundenadministrator x-mal zu nennen. Auf der echten
+          Anlage-Seite (`aufAnlageSeite`) sagt diesen EINEN Satz für die ganze Seite stattdessen
+          `TechnikSection` (ihre Geschwister-Fläche) - hier stünde er sonst ein zweites Mal. */}
+      {mehrfachGesperrt && !aufAnlageSeite && (
+        <p className="vp-note" role="note">{rollenAufbau.grund}</p>
+      )}
       {renameError && (
         <div className="vp-alert vp-alert-err" role="alert">
           {renameError}
@@ -999,6 +1029,7 @@ export function AufbauSection({
       {data && (
         <AufbauTabelle
           standortSicht={standortSicht ? { ...standortSicht, anlageName: site.name } : null}
+          mehrfachGesperrt={mehrfachGesperrt}
           aufAnlageSeite={aufAnlageSeite}
           softwareJeBox={softwareJeBox}
           wurzel={baum.wurzel}
@@ -1023,6 +1054,7 @@ export function AufbauSection({
           onKurzblick={setKurzblickId}
           onUebernehmen={setAssign}
           onTechnischUebernehmen={showTechnical ? setTechnikAdopt : null}
+          technischeSicht={showTechnical}
           onGeraetHinzufuegen={
             portalManaged ? (b) => oeffneAnlegen(b ? eigeneBoxen.find((d) => d.id === b.id) ?? null : fuehrendeBoxOf(devices, site.id)) : null
           }
@@ -1050,17 +1082,35 @@ export function AufbauSection({
           onAnlageHinzufuegen={() => setAnlageAnlegen(true)}
           onBoxVerwalten={(b) => setBoxVerwalten(b.id)}
           hinweisFor={(g) => g.karte.komponenten.map((c) => zeilenHinweisById.get(c.entityId)).find(Boolean) ?? null}
-          technik={
-            showTechnical ? (
-              <button type="button" className="vp-auf-technik-add" onClick={() => setTechnikDrawer({ mode: 'create' })}>
-                <Icon name="cpu" size={14} /> Komponente anlegen (technisch)
-              </button>
-            ) : null
-          }
+          technik={null}
         />
       )}
 
-      {showTechnical && <RollenZuordnung siteId={site.id} topology={topology} onChanged={setTopology} />}
+      {/* Anlage v1 §6.8 (Scheibe S7): der gestrichelte Technik-Block - "Rollen und Zuordnung" (die
+          Karte bleibt eigenständig, sie zeigt sich selbst nicht ohne Entität) und die Einstiege, die
+          früher verstreut standen (der Werkzeugleisten-Knopf, der eigene Reiter "Prognosen"). "Register"
+          führt auf das Messstellen-Register des Standorts (AP-04 §6.7, `messstelle.ansehen`) - das
+          EINZIGE anlagenübergreifende „Register" dieser Seite; ein Modbus-Register ist je Gerät (eigene
+          Seite) und hat hier keinen sinnvollen EINEN Ziel-Ort. */}
+      {showTechnical && (
+        <div className="vp-technik-block">
+          <h3 className="vp-technik-block-titel"><Icon name="sliders" size={16} /> Technik</h3>
+          <RollenZuordnung siteId={site.id} topology={topology} onChanged={setTopology} />
+          <div className="vp-technik-block-links">
+            <button type="button" className="vp-auf-technik-add" onClick={() => setTechnikDrawer({ mode: 'create' })}>
+              <Icon name="cpu" size={14} /> Komponente technisch anlegen
+            </button>
+            <a className="vp-auf-technik-add" href={`#/anlage/${site.id}/prognosemodelle`}>
+              <Icon name="activity" size={14} /> Prognosen
+            </a>
+            {standortDesBaumsObjekt && (
+              <a className="vp-auf-technik-add" href={hashForRoute(standortMessstellenRoute(standortDesBaumsObjekt.id))}>
+                <Icon name="list" size={14} /> Register
+              </a>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* ---------- Kurzblick (E2) ---------- */}
       <Modal
@@ -1113,6 +1163,7 @@ export function AufbauSection({
                   }
                 : null
             }
+            mehrfachGesperrt={mehrfachGesperrt}
           />
         )}
       </Modal>
@@ -1593,6 +1644,7 @@ function Kurzblick({
   onAbmeldenBatterie,
   onUebernehmen,
   technik,
+  mehrfachGesperrt,
 }: {
   siteId: string;
   geraet: AufbauGeraet;
@@ -1608,6 +1660,7 @@ function Kurzblick({
   onAbmeldenBatterie: (c: PlantComponent) => void;
   onUebernehmen: (q: AdoptableSource) => void;
   technik: TechnikSicht | null;
+  mehrfachGesperrt: boolean;
 }) {
   const k = geraet.karte;
   const komponenten = k.komponenten;
@@ -1627,7 +1680,7 @@ function Kurzblick({
 
       {k.art === 'neu' && k.quelle && (
         <div className="vp-auf-kb-aktionen">
-          <Recht aktion="geraet.einrichten"><button type="button" className="vp-btn vp-btn--primary vp-btn--sm" onClick={() => onUebernehmen(k.quelle as AdoptableSource)}>
+          <Recht aktion="geraet.einrichten" kurz={mehrfachGesperrt}><button type="button" className="vp-btn vp-btn--primary vp-btn--sm" onClick={() => onUebernehmen(k.quelle as AdoptableSource)}>
             Übernehmen
           </button></Recht>
           {technik && (
@@ -1657,6 +1710,7 @@ function Kurzblick({
               onRemove={onRemove}
               onAbmeldenBatterie={onAbmeldenBatterie}
               technik={technik}
+              mehrfachGesperrt={mehrfachGesperrt}
             />
           ))}
         </ul>
@@ -1703,6 +1757,7 @@ function KomponenteZeile({
   onRemove,
   onAbmeldenBatterie,
   technik,
+  mehrfachGesperrt,
 }: {
   siteId: string;
   component: PlantComponent;
@@ -1718,6 +1773,7 @@ function KomponenteZeile({
   onRemove: (c: PlantComponent) => void;
   onAbmeldenBatterie: (c: PlantComponent) => void;
   technik: TechnikSicht | null;
+  mehrfachGesperrt: boolean;
 }) {
   const entity = technik && c.entityId ? technik.entityFor(c.entityId) : null;
   const regelBruecke = bietetRegelBruecke({
@@ -1780,12 +1836,12 @@ function KomponenteZeile({
           <Icon name="alert-triangle" size={14} />
           <span>nicht mehr mit einem gemeldeten Gerät verbunden</span>
           {actions.canRepin && (
-            <Recht aktion="geraet.einrichten"><button type="button" className="vp-btn vp-btn--outline vp-btn--sm" onClick={() => onRepin(c)}>
+            <Recht aktion="geraet.einrichten" kurz={mehrfachGesperrt}><button type="button" className="vp-btn vp-btn--outline vp-btn--sm" onClick={() => onRepin(c)}>
               wieder verbinden
             </button></Recht>
           )}
           {actions.canDelete && (
-            <Recht aktion="komponente.loeschen"><button type="button" className="vp-btn vp-btn--sm vp-auf-gefahr" onClick={() => onRemove(c)}>
+            <Recht aktion="komponente.loeschen" kurz={mehrfachGesperrt}><button type="button" className="vp-btn vp-btn--sm vp-auf-gefahr" onClick={() => onRemove(c)}>
               löschen
             </button></Recht>
           )}
@@ -1808,17 +1864,17 @@ function KomponenteZeile({
           <span className="vp-auf-kb-aktionen">
             {sofort &&
               sofortAktionen({ connected: true, hasOverride: false }).map((a) => (
-                <Recht aktion="handeingriff.setzen" key={a}><button key={a} type="button" className="vp-auf-aktion" onClick={() => onSofort(sofort, a)}>
+                <Recht aktion="handeingriff.setzen" key={a} kurz={mehrfachGesperrt}><button key={a} type="button" className="vp-auf-aktion" onClick={() => onSofort(sofort, a)}>
                   <Icon name="zap" size={13} /> {SOFORT_LABEL[a]}
                 </button></Recht>
               ))}
             {c.freigabeFaehig && (
-              <Recht aktion={['freigabe.erteilen', 'schalttest.durchfuehren']}><button type="button" className="vp-auf-aktion" onClick={() => onFreigabe(c)}>
+              <Recht aktion={['freigabe.erteilen', 'schalttest.durchfuehren']} kurz={mehrfachGesperrt}><button type="button" className="vp-auf-aktion" onClick={() => onFreigabe(c)}>
                 <Icon name="zap" size={13} /> {c.schaltbar ? 'Steuerung dieses Geräts' : 'Steuern freigeben'}
               </button></Recht>
             )}
             {regelBruecke && (
-              <Recht aktion="betriebsweise.aendern"><a className="vp-auf-aktion" href={regelBrueckeHash(siteId, c.entityId)}>
+              <Recht aktion="betriebsweise.aendern" kurz={mehrfachGesperrt}><a className="vp-auf-aktion" href={regelBrueckeHash(siteId, c.entityId)}>
                 <Icon name="zap" size={13} /> {REGEL_BRUECKE_LABEL}
               </a></Recht>
             )}
@@ -1833,12 +1889,12 @@ function KomponenteZeile({
               </a>
             )}
             {!c.orphaned && actions.canRepin && (
-              <Recht aktion="geraet.einrichten"><button type="button" className="vp-auf-aktion" onClick={() => onRepin(c)}>
+              <Recht aktion="geraet.einrichten" kurz={mehrfachGesperrt}><button type="button" className="vp-auf-aktion" onClick={() => onRepin(c)}>
                 <Icon name="link" size={13} /> Zuordnung ändern
               </button></Recht>
             )}
             {!c.orphaned && actions.canDelete && (
-              <Recht aktion="komponente.loeschen"><button type="button" className="vp-auf-aktion is-gefahr" onClick={() => onRemove(c)}>
+              <Recht aktion="komponente.loeschen" kurz={mehrfachGesperrt}><button type="button" className="vp-auf-aktion is-gefahr" onClick={() => onRemove(c)}>
                 <Icon name="trash" size={13} /> Komponente löschen
               </button></Recht>
             )}
@@ -1846,7 +1902,7 @@ function KomponenteZeile({
                 der sie wirklich entfernt (E1), derselbe wie auf der Geräteseite. Die Rückfrage dahinter
                 heißt nach dem Gerät dieses Kurzblicks (vp-wr-loeschen-2). */}
             {!c.orphaned && actions.battery && (
-              <Recht aktion="komponente.loeschen"><button type="button" className="vp-auf-aktion is-gefahr" onClick={() => onAbmeldenBatterie(c)}>
+              <Recht aktion="komponente.loeschen" kurz={mehrfachGesperrt}><button type="button" className="vp-auf-aktion is-gefahr" onClick={() => onAbmeldenBatterie(c)}>
                 <Icon name="trash" size={13} /> Gerät entfernen …
               </button></Recht>
             )}

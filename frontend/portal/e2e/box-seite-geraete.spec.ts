@@ -91,7 +91,7 @@ for (const breite of BREITEN) {
     // Den Box-Wechsel trägt das Gateway — er gilt für beide Steuerungen dahinter.
     await expect(gateway.getByRole('button', { name: /Zuständige Box wechseln/ })).toHaveCount(1);
     const offen = page.locator('[data-box-weg="DQ-2"]');
-    await expect(offen).toContainText('Anschluss ohne Gerät');
+    await expect(offen).toContainText('Anschluss 1 ohne Gerät');
     await expect(offen).toContainText('Kennung DQ-2');
     await expect(offen.getByRole('link', { name: 'Gerät an Anschluss DQ-2 hinzufügen' })).toHaveAttribute('href', '#/anlage/site-gore/modell?neu=geraet');
     // DQ-2 meldet keine Zahlen: es zählt nicht als Null, die Summe nennt es.
@@ -104,12 +104,15 @@ for (const breite of BREITEN) {
     await ablegen(page, `gateway-${breite}`);
   });
 
-  test(`Aufbau: die Box-Zeile sagt „n Geräte · Last p %“ — dieselbe Last wie die Box-Seite (${breite} px)`, async ({ page }) => {
+  // S7-Rest (§6.2 Punkt d): die Box-Zeile zählt ihre Geräte/Last nicht mehr sichtbar - das ist
+  // "Technik". Die Last-Konsistenz mit der Box-Seite bleibt über deren eigenen Testfall geprüft
+  // (oben, `box-last`); hier bleibt nur zu belegen, dass die Zeile die Zahl NICHT mehr trägt.
+  test(`Aufbau: die Box-Zeile zählt Geräte/Last nicht mehr sichtbar (${breite} px)`, async ({ page }) => {
     const fehler = await oeffne(page, breite, 'fall=gore&flaeche=aufbau');
-    await expect(page.locator('.vp-auf-t-zeile.is-box')).toContainText('edge-gore · 4 Geräte · Last 51 %');
+    await expect(page.locator('.vp-auf-t-zeile.is-box')).not.toContainText('Geräte');
     await ohneQuerlauf(page, breite);
     const gateway = await oeffne(page, breite, 'fall=gore&flaeche=aufbau&form=gateway');
-    await expect(page.locator('.vp-auf-t-zeile.is-box')).toContainText('5 Geräte · 1 Gateway · 1 Anschluss offen · Last 51 %');
+    await expect(page.locator('.vp-auf-t-zeile.is-box')).not.toContainText('Geräte');
     await ohneQuerlauf(page, breite);
     expect([...fehler, ...gateway]).toEqual([]);
     if (BILDER) {

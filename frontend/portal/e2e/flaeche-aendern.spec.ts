@@ -211,9 +211,9 @@ const OHNE: StandorteAmStichtag = {
 };
 
 const KARTEN: Record<string, { standorte: () => StandorteAmStichtag; labels: string[] | null }> = {
-  ahrenberg: { standorte: ahrenbergHeute, labels: ['Name', 'Standort'] },
-  entwurf: { standorte: bestandEineAnlage, labels: ['Name', 'Standort', 'Standort auf der Karte'] },
-  ohne: { standorte: () => OHNE, labels: ['Name', 'Standort'] },
+  ahrenberg: { standorte: ahrenbergHeute, labels: ['Standort', 'Name'] },
+  entwurf: { standorte: bestandEineAnlage, labels: ['Standort', 'Standort auf der Karte', 'Name'] },
+  ohne: { standorte: () => OHNE, labels: ['Standort', 'Name'] },
 };
 
 test.describe('T6a · Meine Anlage und die Zeile(n) „Standort" (AP-02 IP-8, W4, vp-standort-konzept §6.1)', () => {
@@ -241,14 +241,13 @@ test.describe('T6a · Meine Anlage und die Zeile(n) „Standort" (AP-02 IP-8, W4
         // Seit den kurzen Einstellungen (main 41ed67c26) ist „Meine Anlage“ eine Liste: das Wort steht in `.vp-einst-lab > b`,
         // die UEMS-Standort-Zeile (AP-02 IP-8) behält ihr `dt` — beide in Dokument-Reihenfolge.
         const beschriftung = karte.locator('.vp-einst-lab > b, dt');
-        await expect(beschriftung.first()).toHaveText('Name');
+        // Scheibe S3 (#2067, E3 = A): fünf Angaben, Strompreis/Einspeisung/Netzanschluss ZUERST,
+        // „Name“ steht seither ALS LETZTES (nicht mehr zuerst) - W4 bleibt trotzdem: beide
+        // Standort-Zeilen stehen direkt nacheinander, unmittelbar VOR „Name“.
+        await expect(beschriftung.last()).toHaveText('Name');
         if (k.labels && !VARIANTE) {
           const labels = await beschriftung.allTextContents();
-          // main's Liste (E5 = A) ordnet „Anlage“ als Name · Veräußerungsform · Profil · Einspeisegrenze · Standort-Zeilen;
-          // W4 bleibt: beide Standort-Zeilen stehen direkt nacheinander.
-          expect(labels[0]).toBe(k.labels[0]);
-          const ab = labels.indexOf('Standort');
-          expect(labels.slice(ab, ab + k.labels.length - 1)).toEqual(k.labels.slice(1));
+          expect(labels.slice(-k.labels.length)).toEqual(k.labels);
         }
         await karte.scrollIntoViewIfNeeded();
         await messeUndFotografiere(page, breite, `t6a-${fall}`, karte);

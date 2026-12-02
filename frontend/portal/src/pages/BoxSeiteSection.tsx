@@ -69,7 +69,7 @@ import { useFreshnessPoll } from '../useFreshnessPoll';
 import { useAnlagensteuerung } from '../useAnlagensteuerung';
 // LIVE: die Box-Seite zeigt gemessene Ist-Werte und Steuer-Rückmeldungen.
 import { LIVE_POLL_MS } from '../pollCadence';
-import { showTechnicalLayer } from '../rollen';
+import { showTechnicalLayer, useRollen } from '../rollen';
 import './GeraetSeite.css';
 import './BoxSeite.css';
 // Die nummerierten Handgriffe teilt die Box-Seite mit der Geräteseite (vp-anlage-konzept-n1 §6.4/6.5).
@@ -119,6 +119,9 @@ export function BoxSeiteSection({
     : eigene.length === 1
       ? eigene[0]
       : undefined;
+  // `rollen.standort` (Standort, aus `RechteStandort.Provider`) - NIE `site.id` (die Anlage):
+  // eine Unterstützung ist nie auf eine einzelne Anlage zugewiesen, nur auf ihren Standort.
+  const rollen = useRollen();
 
   const [data, setData] = useState<SiteEntities | null>(null);
   const [sources, setSources] = useState<SiteSource[] | null>(null);
@@ -654,7 +657,7 @@ export function BoxSeiteSection({
         {/* E4 = A (Konzept `vp-adminview-konzept-k1` §4.6, Scheibe S2): die
             Admin-Karten und die Fernwartungs-Karte entfallen hier - jeder
             Box-Fakt hat seither genau EINEN Ort, die Geräteakte. */}
-        if (showTechnicalLayer() && boxDevice) {
+        if (showTechnicalLayer(rollen.standort) && boxDevice) {
           technik.push({
             id: 'plattform',
             inhalt: (

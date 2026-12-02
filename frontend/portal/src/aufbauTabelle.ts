@@ -280,7 +280,13 @@ function geraeteZeilen(
 /** Die gemessene Leistung EINES Knotens für `restEinesKnotens` (Rolle `consumer`, aktuell); null = kein aktueller Wert. */
 function eigeneLeistungKw(g: AufbauGeraet): number | null {
   const c = g.karte.komponenten.find((c) => c.role === 'consumer');
-  if (!c || !komponenteAktuell(c) || c.reading?.unit !== 'kW') return null;
+  // S7-Rest (Fund an der Privathaus-Störungszeile): KEIN Verbraucher-Bauteil (ein Erzeuger/Speicher als
+  // Kind unter dem Netzanschluss) verbraucht nichts, das von der Summe der Wurzel abzuziehen wäre - 0,
+  // nicht „unbekannt". Das machte einen gesunden Wechselrichter zum erfundenen Blocker des Rests seines
+  // Elternknotens, sobald er selbst ein Kind trägt (hier den Speicher). NUR ein vorhandenes, aber nicht
+  // aktuelles Verbraucher-Bauteil bleibt ein echter Blocker.
+  if (!c) return 0;
+  if (!komponenteAktuell(c) || c.reading?.unit !== 'kW') return null;
   return c.reading.value;
 }
 

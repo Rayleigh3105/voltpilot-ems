@@ -37,7 +37,11 @@ async function oeffne(page: Page, breite: number, zustand: string | null) {
   await page.goto('/e2e/startansicht.html?bild=unternehmen&ansicht=box-halle1');
   await expect(page.getByRole('heading', { name: 'Box Halle 1', level: 1 })).toBeVisible();
   // GE-4: „Geräte an dieser Box“ — DQ-1 steht dort als Anschluss (kein gespeicherter Verweis auf ein Gerät).
-  await expect(page.getByRole('heading', { name: 'Geräte an dieser Box' })).toBeVisible(); // seit main d1b97ac39 eine offene Karte
+  // „Details“ ist am Telefon zugeklappt (GeraetRahmen.tsx: `offen = detailsOffen ?? !isPhone`), am
+  // Rechner offen - stale seit main d1b97ac39, das die Karte noch unbedingt offen zeigte.
+  const details = page.getByTestId('baustein-details');
+  if (!(await details.evaluate((el) => (el as HTMLDetailsElement).open))) await details.locator(':scope > summary').click();
+  await expect(page.getByRole('heading', { name: 'Geräte an dieser Box' })).toBeVisible();
   await expect(page.locator('[data-box-weg="DQ-1"]')).toContainText('Kennung DQ-1');
   await page.evaluate(() => document.fonts.ready);
   await page.waitForLoadState('networkidle');
@@ -69,8 +73,10 @@ for (const breite of [375, 1440]) {
     await expect(dq1.getByTestId('steuerquelle-weg')).toHaveText(WEG);
     await expect(dq1).not.toContainText(BESTAND);
     await expect(dq1.getByRole('button', { name: 'Zuständige Box wechseln' })).toHaveCount(0);
-    // der Weg springt auf die Karte „Gemeinsame Steuerung“ der Anlage (Technik, Abschnitt `gemeinsam`)
-    await expect(dq1.getByRole('link', { name: WEG })).toHaveAttribute('href', /^#\/anlage\/[^/]+\/technik\?abschnitt=gemeinsam$/);
+    // der Weg springt auf die Karte „Gemeinsame Steuerung“ der Anlage (Abschnitt `gemeinsam` auf der
+    // kanonischen Route `modell` - `einstellungenHash`, vp-anlage-konzept-n1 Scheibe S3: „technik“ leitet nur
+    // noch um, stale ab hier bis zu diesem Fix).
+    await expect(dq1.getByRole('link', { name: WEG })).toHaveAttribute('href', /^#\/anlage\/[^/]+\/modell\?abschnitt=gemeinsam$/);
     // Die übrigen Quellen behalten ihren Weg: kein Steuerquellen-Satz an DQ-2/DQ-3.
     await expect(page.getByTestId('steuerquelle-weg')).toHaveCount(1);
     const querlauf = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);

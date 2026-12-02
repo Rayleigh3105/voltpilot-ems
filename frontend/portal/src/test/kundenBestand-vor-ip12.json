@@ -2215,6 +2215,20 @@
       "nachher": "994407576ff6f5dd945b5c6856a09700a090874b09a67808cf3619ddb06f7cb5",
       "commit": "fm/vp-anlage-bau-s3",
       "grund": "vp-anlage-konzept-n1 Scheibe S3 (E3 = A, Bericht Paragraph 6.6): Einspeisegrenze und Anschlussgrenze werden EINE Zeile/EIN Blatt Netzanschluss mit zwei Feldern (Bezug hoechstens, Einspeisung hoechstens) statt eines - dieses Feld (vorher Maximale Einspeiseleistung am Netzanschlusspunkt) bleibt als Einspeisung hoechstens bestehen, ein zweites neues Feld Bezug hoechstens kommt hinzu."
+    },
+    {
+      "datei": "components/AnlageStandortZeile.tsx",
+      "vorher": "90658da75ec78c0b9f278783c62090d864963855fd586734d80e0b594b41dbbb",
+      "nachher": "8ac5712767d951aaf18e9bea024fd2c0522edd8f4a6549a743ba5e5c5a801a17",
+      "commit": "fm/vp-anlage-bau-s7",
+      "grund": "Review 1 zu PR #2074 (vp-anlage-konzept-n1 §6.8-Nachbarbefund, Captain-Korrektur wie zuvor an AnlageOrtZeile.tsx): dieselbe Zeilen-Form wie ihre Nachbarn (vp-einst-zeile, Symbol, Pfeil) statt des eigenen vp-kv-Looks - der eigene Knopf „Adresse nachtragen“ fällt weg, die GANZE Zeile öffnet jetzt denselben Standort-Dialog."
+    },
+    {
+      "datei": "components/AnlageStandortZeile.tsx",
+      "vorher": "cfa4ad7ac1d506c303210c8a14ada5ce192f299f8feeb01fb11445d605a7a9a1",
+      "nachher": "5ff0ec86492ddb97c0df2b6f90bde63c6114e043c139c1628a8e4c1588d47ea1",
+      "commit": "fm/vp-anlage-bau-s7",
+      "grund": "Review 1 zu PR #2074: derselbe Knopf (Text, aria-label, Handler unverändert), nur seine Klasse wechselt von vp-as-verweis (eigene, jetzt gelöschte AnlageStandortZeile.css) zu vp-linklike (die bestehende, geteilte Klasse) - dieselbe Wirkung, keine eigene CSS-Datei mehr dafür."
     }
   ],
   "assistentZusammenfuehrung": {

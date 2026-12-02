@@ -185,8 +185,14 @@ test.describe('Zeile „Standort“ und ihr Blatt (vp-standort-konzept §6.1)', 
   });
 });
 
-test.describe('Entwurf ohne Adresse: "Adresse nachtragen" bleibt (Randfall, unverändert)', () => {
-  test('ein automatisch angelegter Standort zeigt weiter "Adresse nachtragen", keine neue Zeile', async ({ page }) => {
+// Review 1 zu PR #2074 (§6.8-Nachbarbefund): die frühere Captain-Korrektur beließ den Entwurf
+// (unvollständiger Standort) bewusst bei seiner alten `vp-kv`-Hülle, "Bestandsschutz" zur
+// vollständigen Zeile daneben (AnlageOrtZeile.tsx). Firstmate hat diese Trennung in der Review
+// AUSDRÜCKLICH aufgehoben (fehlendes Symbol, Einrückung, blauer Link statt Pfeil) - der Entwurf
+// bekommt jetzt dieselbe Zeilen-Form wie sein vollständiges Geschwister: eine Zeile öffnet den
+// Dialog „vervollständigen" statt des früheren eigenen Knopfs "Adresse nachtragen".
+test.describe('Entwurf ohne Adresse: dieselbe Zeilen-Form wie ihre Nachbarn (nicht mehr "Randfall, unverändert")', () => {
+  test('ein automatisch angelegter Standort öffnet den Dialog über die ganze Zeile, kein eigener Knopf mehr', async ({ page }) => {
     await page.route('**/api/v1/**', (r) => r.fulfill(json({}, 404)));
     await page.route('**/api/v1/sites/*/assets', (r) => r.fulfill(json([])));
     await page.route('**/api/v1/unternehmen', (r) => r.fulfill(json(ahrenbergUnternehmen())));
@@ -215,7 +221,7 @@ test.describe('Entwurf ohne Adresse: "Adresse nachtragen" bleibt (Randfall, unve
     await page.goto('/e2e/meine-anlage.html?fall=entwurf');
 
     const karte = page.locator('#technik-anlage');
-    await expect(karte.getByRole('button', { name: /^Adresse nachtragen/ })).toBeVisible();
-    await expect(karte.getByRole('button', { name: /^Standort .*bearbeiten$/ })).toHaveCount(0);
+    await expect(karte.getByRole('button', { name: /^Standort .*vervollständigen$/ })).toBeVisible();
+    await expect(karte.getByRole('button', { name: /^Adresse nachtragen/ })).toHaveCount(0);
   });
 });

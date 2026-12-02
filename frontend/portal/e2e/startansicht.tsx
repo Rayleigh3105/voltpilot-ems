@@ -1,7 +1,7 @@
 import { netzanschlussBuehne } from './netzanschluss-buehne';
 import { StandortNetzanschluessePage } from '../src/pages/StandortNetzanschluessePage';
 import App from '../src/App';
-import { darf, RechteStandort, teilansichtKopf } from '../src/rollen';
+import { darf, kannTechnikSchalterSehen, RechteStandort, showTechnicalLayer, teilansichtKopf } from '../src/rollen';
 import { rollenMoment } from './rollen-fixture';
 import { sichtbareListe } from '../src/test/rollenFixtures';
 import { C1_IDS, geraeteAhrenberg } from '../src/test/messenAssistentFixtures';
@@ -371,6 +371,13 @@ const kzAusserhalb = kennzahlId(params.get('ausserhalb'));
  */
 const PERSONEN: Record<string, string> = { IK: 'Ines Kaltenbach', PH: 'Peter Hollerbach', CB: 'Claudia Berger', MD: 'Murat Demirci' };
 const person = PERSONEN[params.get('person') ?? ''] ?? null;
+/**
+ * Anlage v1 §6.8 (Scheibe S7): `&admin=1` setzt die Keycloak-Realm-Rolle `platform-admin`
+ * (`isPlatformAdmin()`) - unabhängig von `/me` (`rollen-fixture.ts`), genau wie an den anderen
+ * Bühnen mit diesem Parameter (`boot-flow.tsx`, `anlagensteuerung.tsx`). Opt-in, Vorgabe
+ * unverändert „operator" - keine bestehende Probe dieser Bühne nennt `admin=1`.
+ */
+const ADMIN = params.get('admin') === '1';
 const weltLeer = params.get('welt') === 'leer';
 /**
  * AP-12 IP-14: `&berichte=leer` beginnt ohne Bericht — „Bericht anlegen“ legt BR-2026-0001 an; `&person=CB` ist Claudia
@@ -512,11 +519,25 @@ const ALLE_SEITEN_KUENFTIG: EbenenSeiten = (ort) => {
   };
 };
 
+/**
+ * Review 1 zu PR #2074: ohne `&person=` (IK/PH/CB/MD) trug der Kopf immer „Jonas Wendlinger" -
+ * auch für einen `&rechteFall=`, der eine GANZ ANDERE Person meint (z. B. den Installateur Thomas
+ * Brunner). Der Satz „Ihr Kundenadministrator: Jonas Wendlinger" liest sich dann für Jonas selbst
+ * unsinnig. `rollenMoment.name` (aus `rechteFall`/`rechteSeed`) ist die richtige Person; ihre
+ * E-Mail-Adresse (der Schlüssel des Technik-Schalters) ist ihr eigener Vorname.
+ */
+const ANGEMELDETE = person ?? rollenMoment.name ?? 'Jonas Wendlinger';
 Object.assign(keycloak, {
   token: 'e2e-token',
   authenticated: true,
   updateToken: async () => false,
-  tokenParsed: { name: person ?? 'Jonas Wendlinger', email: person ? undefined : 'jonas.wendlinger@example.test', realm_access: { roles: ['operator'] } },
+  tokenParsed: {
+    name: ANGEMELDETE,
+    email: person
+      ? undefined
+      : `${(rollenMoment.name ?? 'jonas wendlinger').toLocaleLowerCase('de-DE').replaceAll(' ', '.')}@example.test`,
+    realm_access: { roles: ADMIN ? ['platform-admin'] : ['operator'] },
+  },
 });
 
 const halle1 = { id: an1, name: 'Werk Ahrenberg – Halle 1', biddingZone: 'DE-LU' };
@@ -1353,6 +1374,30 @@ window.fetch = async (input, init) => {
   if (/^\/api\/v1\/sites\/[^/]+\/flows$/.test(url.pathname)) return Response.json([]);
   if (url.pathname.endsWith('/flow-node-status')) return Response.json({ acks: [], nodes: [] });
   if (url.pathname.endsWith('/flow-node-governance')) return Response.json({ gatedNodes: [] });
+  // Review 1 zu PR #2074: `SteuerlogikMitlaufBlatt` (Technik-Block, VoltPilot-Betrieb) rief ohne
+  // dieses Muster unbeantwortet gegen API_BASE - keine Logik lief mit, ehrlich leer statt eines
+  // Fehlerzustands, der hier nicht ihr Thema ist.
+  if (/^\/api\/v1\/admin\/sites\/[^/]+\/steuerlogik$/.test(url.pathname)) {
+    return Response.json({ box: null, boxKann: false, logiken: [] });
+  }
+  // Review 1 zu PR #2074 (§6.8-Nachbarbefund, wie oben die Steuerlogik): die Box-Seite lädt ihre
+  // „Aktivität" über `commandHistory` - unbeantwortet zeigte sie dort „Der Server ist zurzeit
+  // nicht erreichbar", einen Fehlerzustand, der nicht das Thema dieser Bühne ist.
+  if (/^\/api\/v1\/sites\/[^/]+\/command-history/.test(url.pathname)) {
+    return Response.json({
+      recordingSince: null,
+      accuracySeconds: 15,
+      from: '2026-12-01',
+      to: '2026-12-01',
+      entityId: null,
+      entityLabel: null,
+      writes: false,
+      truncated: false,
+      entries: [],
+      control: null,
+      curtailment: null,
+    });
+  }
   // Alerting Scheibe 1 (Meldungs-Center, Glocke): die Bühne stellt eine Meldung auf Werk Ahrenberg.
   if (url.pathname === '/api/v1/meldungen/zahl') {
     return Response.json({ ungesehen: MELDUNGEN_BUEHNE.filter((m) => m.zustand !== 'erledigt' && !m.gesehenVon).length, dringend: false });
@@ -1763,6 +1808,10 @@ function Vorschau() {
           onReload={() => undefined}
           surface={surfaceVon(site.id)}
           standortId={szene.liste.standorte.find((s) => s.anlagen.some((a) => a.id === site.id))?.id ?? null}
+          // Review 1 zu PR #2074 (§6.8): fehlten hier (wie zuvor `App.tsx`, der Schalter blieb auf
+          // dieser Bühne unsichtbar) - derselbe Standort wie `standortId` oben.
+          technischeSicht={showTechnicalLayer(szene.liste.standorte.find((s) => s.anlagen.some((a) => a.id === site.id))?.id ?? null)}
+          kannTechnikSchalterSehen={kannTechnikSchalterSehen(szene.liste.standorte.find((s) => s.anlagen.some((a) => a.id === site.id))?.id ?? null)}
         />
       )}
       {site && !route.sub && (

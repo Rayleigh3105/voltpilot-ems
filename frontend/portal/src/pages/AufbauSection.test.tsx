@@ -16,7 +16,7 @@ import * as auth from '../auth';
 import { entitiesApi } from '../entitiesApi';
 import { consumersApi } from '../consumers/consumersApi';
 import { OHNE_STANDORT } from '../aufbauBaum';
-import { setSelbstauskunft } from '../rollen';
+import { setSelbstauskunft, setTechnikSchalter } from '../rollen';
 import { rechteSeed } from '../test/rollenFixtures';
 import { GS_GOE, GS_TEMPLATES, geraetesucheFaelle } from '../test/geraetesucheFixtures';
 
@@ -602,9 +602,12 @@ describe('AufbauSection · Gerät an einem Gateway hinzufügen (GE-5)', () => {
 });
 
 describe('AufbauSection · ein Eintrag je Kasten (GE-1)', () => {
-  afterEach(() => vi.restoreAllMocks());
+  afterEach(() => { vi.restoreAllMocks(); setTechnikSchalter(false); });
 
   it('liest die Verweise der Anlage: der Fronius trägt seinen Weg, ein Weg ohne Gerät steht als Anschluss da — keine Datenquellen-Zeile', async () => {
+    // Anlage v1 §6.8 (Scheibe S7): der Weg (Protokoll/Adresse) ist Technik - diese Probe prüft genau ihn.
+    vi.spyOn(auth, 'isPlatformAdmin').mockReturnValue(true);
+    setTechnikSchalter(true);
     stub();
     portalVerwaltet();
     vi.spyOn(api, 'datenquellen').mockResolvedValue({
@@ -624,12 +627,14 @@ describe('AufbauSection · ein Eintrag je Kasten (GE-1)', () => {
     await waitFor(() => expect(fronius).toHaveTextContent('SunSpec-Modbus · 192.168.10.20:502'));
     expect(uems).toHaveBeenCalledWith('s-1');
     // S2-Rest (§6.2 Punkt 5): „Anschluss ohne Gerät" trägt dieselbe leise, gestrichelte Sprache wie ein
-    // fehlendes Gerät heute - „DQ-2 verbinden" statt eines auffälligen „Gerät hinzufügen"-Knopfs.
+    // fehlendes Gerät heute - ein ruhiger „Verbinden"-Verweis statt eines auffälligen
+    // „Gerät hinzufügen"-Knopfs. Dieser Block schaltet die Technik an (`isPlatformAdmin` oben) - mit ihr
+    // bleibt die Kennung/Adresse sichtbar (Review 1 zu PR #2074, §6.2/§6.3/§6.8).
     const anschluss = container.querySelector('[data-aufbau-weg="dq-2"]') as HTMLElement;
     expect(anschluss).toHaveTextContent('Kennung DQ-2');
-    expect(within(anschluss).getByRole('button', { name: 'DQ-2 verbinden' })).toBeInTheDocument();
+    expect(within(anschluss).getByRole('button', { name: 'Verbinden' })).toBeInTheDocument();
+    expect(anschluss).toHaveTextContent('DQ-2');
     expect(container.querySelector('[data-aufbau-weg="dq-1"]')).toBeNull();
-    expect(container.querySelector('.vp-auf-t-zeile.is-box')).toHaveTextContent('2 Geräte · 1 Anschluss offen');
     expect(container.textContent).not.toMatch(/Datenquelle/);
     // Das Gerät hat eine eigene Seite - der Klick springt dorthin, kein Kurzblick mehr dazwischen.
     expect(within(fronius).getByRole('link', { name: /Fronius/ })).toHaveAttribute(
@@ -647,7 +652,6 @@ describe('AufbauSection · ein Eintrag je Kasten (GE-1)', () => {
     await waitFor(() => expect(api.uemsGeraete).toHaveBeenCalled());
     expect(fronius).not.toHaveTextContent('192.168.10.20');
     expect(container.querySelector('[data-aufbau-weg]')).toBeNull();
-    expect(container.querySelector('.vp-auf-t-zeile.is-box')).toHaveTextContent('2 Geräte');
   });
 });
 
@@ -1165,10 +1169,12 @@ describe('AufbauSection · mehrere Boxen und Anlagen (UEMS)', () => {
     expect(zeileVon(boxen[0])).toHaveTextContent('führend');
     expect(zeileVon(boxen[1])).not.toHaveTextContent('führend');
     // S2 (E2 A, Bericht §6.2): der Baum steht VOR den Box-Zeilen, nicht mehr dahinter - die führende Box
-    // steht als erste Box-Zeile, die zweite danach.
-    const reihen = screen.getAllByRole('row').map((r) => r.textContent ?? '');
-    const garageAt = reihen.findIndex((t) => t.includes('VP-XYZ789'));
-    const zweiteAt = reihen.findIndex((t) => t.includes('VP-ABC123'));
+    // steht als erste Box-Zeile, die zweite danach. S7-Rest (§6.2 Punkt d): die Box-Zeile trägt ihre
+    // Kennung nicht mehr sichtbar - über ihren Link (per href eindeutig) statt über Zeilentext finden.
+    const rows = screen.getAllByRole('row');
+    const reihen = rows.map((r) => r.textContent ?? '');
+    const garageAt = rows.indexOf(zeileVon(boxen[0]));
+    const zweiteAt = rows.indexOf(zeileVon(boxen[1]));
     const deyeAt = reihen.findIndex((t) => t.includes('Deye SUN-30K'));
     expect(deyeAt).toBeLessThan(garageAt);
     expect(garageAt).toBeLessThan(zweiteAt);
@@ -1260,10 +1266,11 @@ describe('AufbauSection · der Sprung auf EINE Komponente', () => {
   sieht sie ZUSÄTZLICH, an denselben Zeilen.
 */
 describe('AufbauSection · die technische Sicht', () => {
-  afterEach(() => vi.restoreAllMocks());
+  afterEach(() => { vi.restoreAllMocks(); setTechnikSchalter(false); });
 
   async function adminRender() {
     vi.spyOn(auth, 'isPlatformAdmin').mockReturnValue(true);
+    setTechnikSchalter(true);
     stub();
     rendere();
     await zeile('inv');
@@ -1288,7 +1295,7 @@ describe('AufbauSection · die technische Sicht', () => {
   it('legt eine Komponente technisch an - nur nicht zusammengesetzte Typen', async () => {
     await adminRender();
     await waitFor(() => expect(entitiesApi.typeCatalog).toHaveBeenCalled());
-    fireEvent.click(screen.getByRole('button', { name: /Komponente anlegen \(technisch\)/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Komponente technisch anlegen/ }));
     expect(await screen.findByText('Entität anlegen')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('combobox', { name: 'Typ' }));
     expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual(['Wallbox']);
@@ -1299,6 +1306,7 @@ describe('AufbauSection · die technische Sicht', () => {
     // aber seine Werte kommen über den Messpunkt-Katalog der Box, nie über einen hier
     // getippten Kanalnamen - die Pflichtfrage nach einem Messkanal wäre hier sinnlos.
     vi.spyOn(auth, 'isPlatformAdmin').mockReturnValue(true);
+    setTechnikSchalter(true);
     stub();
     vi.spyOn(entitiesApi, 'typeCatalog').mockResolvedValue({
       catalog_version: '1.0.0',
@@ -1311,7 +1319,7 @@ describe('AufbauSection · die technische Sicht', () => {
     rendere();
     await zeile('inv');
     await waitFor(() => expect(entitiesApi.typeCatalog).toHaveBeenCalled());
-    fireEvent.click(screen.getByRole('button', { name: /Komponente anlegen \(technisch\)/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Komponente technisch anlegen/ }));
     const dialog = await screen.findByRole('dialog', { name: 'Entität anlegen' });
     fireEvent.click(within(dialog).getByRole('combobox', { name: 'Typ' }));
     fireEvent.click(screen.getByRole('option', { name: 'Fühler' }));
@@ -1340,7 +1348,7 @@ describe('AufbauSection · die technische Sicht', () => {
     expect(screen.queryAllByTestId('tech-zeile')).toHaveLength(0);
     expect(screen.queryByText('Rollen & Zuordnung')).toBeNull();
     expect(screen.queryByRole('button', { name: /Technisch bearbeiten/ })).toBeNull();
-    expect(screen.queryByRole('button', { name: /Komponente anlegen \(technisch\)/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Komponente technisch anlegen/ })).toBeNull();
     expect(screen.queryByRole('button', { name: /^technisch/ })).toBeNull();
     expect(api.entityStrategies).not.toHaveBeenCalled();
   });

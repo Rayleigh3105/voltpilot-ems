@@ -321,8 +321,10 @@ export function FlowEditorPage({
   );
 
   // The ONE role helper (M7): the technical layer keeps the diagnostic-only
-  // nodes; a customer surface never offers them (N-1).
-  const technical = showTechnicalLayer();
+  // nodes; a customer surface never offers them (N-1). `rollen.standort` (the
+  // SITE's Standort, from `RechteStandort.Provider`) - NEVER `site.id` (the Anlage itself): a
+  // Support grant is never assigned to a single Anlage, only to its Standort.
+  const technical = showTechnicalLayer(rollen.standort);
 
   // The gated node types VoltPilot has enabled for this site (AE7 governance).
   const enabledGated = useMemo(

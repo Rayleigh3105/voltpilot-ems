@@ -1,4 +1,4 @@
-import { Recht } from './Recht';
+import { useRollen } from '../rollen';
 import { useRef, useState } from 'react';
 import { Icon } from '../../designsystem/components/core/Icon';
 import type { AnlageOrtErgebnis, AnlageOrtUmzugErgebnis, StandortAmStichtag, StandorteAmStichtag } from '../api';
@@ -36,6 +36,13 @@ export function AnlageOrtZeile({
   const ausloeser = useRef<HTMLButtonElement>(null);
   const mehrere = mehrereStandorte(antwort);
   const text = ortZeileText(standort, mehrere);
+  // Review 1 zu PR #2074 (§6.8-Nachbarbefund, wie `Zeile` in AnlageTechnik.tsx): Symbol und
+  // Beschriftung bleiben IMMER stehen - ein fehlendes Recht ersetzt nie die ganze Zeile, nur den
+  // Pfeil/die Handlung rechts. Review 2 zu PR #2074 (Nachricht 026 Punkt 1): diese Zeile trägt
+  // seither gar keinen eigenen Grund mehr - EIN Satz unter der ganzen Angaben-Karte
+  // (`TechnikSection`) erklärt alle gesperrten Zeilen der Karte zusammen.
+  const rollen = useRollen();
+  const ohneRecht = !rollen.darf('anlage.ort_berichtigen');
 
   function schliesse() {
     setOffen(false);
@@ -46,7 +53,24 @@ export function AnlageOrtZeile({
 
   return (
     <li>
-      <Recht aktion="anlage.ort_berichtigen">
+      {ohneRecht ? (
+        <div className="vp-einst-zeile vp-ort-zeile is-statisch">
+          <span className="vp-ort-zeile-karte" aria-hidden="true">
+            <LocationMap
+              lat={standort.lage?.breitengrad ?? null}
+              lon={standort.lage?.laengengrad ?? null}
+              onChange={() => {}}
+              readonly
+              kompakt
+            />
+          </span>
+          <span className="vp-einst-lab">
+            <b>{UEMS_STANDORT}</b>{' '}
+            <span className="vp-einst-wert">{text}</span>
+          </span>
+          <span />
+        </div>
+      ) : (
         <button
           ref={ausloeser}
           type="button"
@@ -75,7 +99,7 @@ export function AnlageOrtZeile({
             <Icon name="chevron-right" size={18} />
           </span>
         </button>
-      </Recht>
+      )}
       {offen && (
         <AnlageOrtBlatt
           siteId={siteId}

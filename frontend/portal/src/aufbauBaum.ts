@@ -58,6 +58,7 @@ import type {
   UemsGeraet,
 } from './api';
 import { boxLast, protokollName, quellWeg, quellZeile } from './boxUebersicht';
+import { verbindungsStand, type VerbindungsStand } from './boxVerbindung';
 import { technicalDeviceName } from './entityLabel';
 import { siteLiveFresh } from './fleet';
 import { fmtNum, fmtRelative } from './format';
@@ -68,7 +69,7 @@ import type { ChargePoint, SiteCharging } from './ladepunkte';
 import { gridState } from './live';
 import { einheitHref, einheitStand, UEBER_DIE_STEUERUNG } from './erzeugungseinheit';
 import { kwText } from './anlagensteuerung';
-import { gruppeFuer, istUnterzaehler, werteFuerGruppe, type GeraeteGruppe } from './aufbauGruppen';
+import { gruppeFuer, istNetzanschluss, istUnterzaehler, werteFuerGruppe, type GeraeteGruppe } from './aufbauGruppen';
 import { boxSeiteHash } from './nav';
 import { sanitizeSoc } from './plausible';
 import { wertAktuell } from './wertAktuell';
@@ -213,6 +214,12 @@ export interface AufbauBox {
   wege: AufbauWeg[];
   /** GE-4: „Last 51 %" der Wege, die diese Box liest — dieselbe Rechnung wie die Box-Seite; null = sie liest keinen. */
   last: string | null;
+  /**
+   * S7-Rest (Bericht §6.2 Punkt d): wie die Box gerade zum Router kommt (`boxVerbindung.ts`,
+   * dieselbe Ableitung wie Weg/Box-Seite) - für die ruhige Zeile „VoltPilot-Box · WLAN · Empfang
+   * gut · Verbunden". `null` = die Box meldet es (noch) nicht, nie „keine Verbindung".
+   */
+  verbindung: VerbindungsStand | null;
 }
 
 /** Wie aktuell die Live-Werte einer Anlage sind. */
@@ -644,11 +651,23 @@ export function aufbauGeraet(
   const kachel = kachelFuer(karte);
   const gruppe = gruppeFuer(karte, setup);
   const markeRoh = karte.art === 'neu' ? karte.quelle?.brand : setup?.brand;
+  // S7-Rest (Bericht §6.2 Punkt b): die Wurzelzeile heißt für die Kundin "Netzanschluss" - auch wenn
+  // der Zähler selbst z. B. "Shelly" heißt (ein bloßer Markenname ohne Modell, `technischerName`
+  // bleibt dann null, weil niemand ihm einen eigenen Namen gegeben hat). Eine echte Kundenbenennung
+  // (`karte.technischerName` gesetzt) bleibt unangetastet. Die ROH-Marke wandert dadurch von selbst
+  // in die kleine Zeile (`unterzeileFuer` vergleicht gegen DIESEN Titel, nicht den technischen).
+  // NUR ein reiner Netzanschluss-Zähler (jede Komponente Rolle `grid`) - ein Hybrid-Wechselrichter,
+  // der Netz NEBEN Speicher/PV misst, bleibt „Wechselrichter"; das Ersatzgerät der Grundausstattung
+  // (Netz + Haus gebündelt, `fallbackDeviceLabel`) bleibt ebenfalls unangetastet (S1/D5, eigener Name).
+  const istWurzelOhneName = karte.art === 'geraet' && !karte.technischerName &&
+    karte.komponenten.length > 0 && karte.komponenten.every((c) => c.role === 'grid') &&
+    istNetzanschluss(karte.komponenten);
+  const titel = istWurzelOhneName ? 'Netzanschluss' : karte.art === 'neu' ? neuTitel(karte) : karte.titel;
   return {
     id: karte.id,
     art: karte.art as Exclude<KartenArt, 'box'>,
-    titel: karte.art === 'neu' ? neuTitel(karte) : karte.titel,
-    unterzeile: unterzeileFuer(karte, setup),
+    titel,
+    unterzeile: unterzeileFuer(istWurzelOhneName ? { ...karte, titel } : karte, setup),
     ton: karte.ton,
     zustand: karte.zustand,
     zustandWort: karte.zustandWort ?? karte.zustand,
@@ -1082,6 +1101,16 @@ function anlageKnoten(
     if (ziel != null && wegeJeBox.has(ziel)) wegeJeBox.get(ziel)!.push(weg);
     else wegeOhneBox.push(weg);
   }
+  // Review 2 zu PR #2074 (Firstmate, Nachricht 026 Punkt 2): „Anschluss ohne Gerät" allein ließ
+  // mehrere offene Anschlüsse an DERSELBEN Box nicht auseinanderhalten - eine Zählung je Box (ohne
+  // Adresse/Kennung) macht jede Zeile wieder ein eigenes Kundenwort, mit Technik bleibt die Zeile
+  // ohnehin bei ihrer Kennung (`w.titel` wirkt nur ohne Technik, siehe `AnschlussZeile`).
+  const nummeriert = (wege: AufbauWeg[]): AufbauWeg[] => {
+    let n = 0;
+    return wege.map((w) => (w.art === 'offen' ? { ...w, titel: `Anschluss ${++n} ohne Gerät` } : w));
+  };
+  for (const [boxId, wege] of wegeJeBox) wegeJeBox.set(boxId, nummeriert(wege));
+  const wegeOhneBoxNummeriert = nummeriert(wegeOhneBox);
 
   const site = (input.overview ?? []).find((s) => s.id === id);
   // Die geöffnete Anlage bildet ihren Kopf aus ihren Zeilen (eine Zeitbasis); die Nachbarn laden ihre Geräte ohne
@@ -1111,10 +1140,11 @@ function anlageKnoten(
         geraete: jeBox.get(b.id) ?? [],
         wege: wegeJeBox.get(b.id) ?? [],
         last: boxLast(b.id, input.datenquellen).kurz,
+        verbindung: b.linkKind != null ? verbindungsStand(b, new Date(input.now)) : null,
       };
     }),
     ohneBox,
-    wegeOhneBox,
+    wegeOhneBox: wegeOhneBoxNummeriert,
     geraeteZahl:
       karten == null
         ? null

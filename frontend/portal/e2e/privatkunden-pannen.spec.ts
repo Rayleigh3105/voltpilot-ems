@@ -175,46 +175,28 @@ test('eine lesende Einstellungszeile bricht ihre Beschriftung nie in eine Buchst
 });
 
 // Befund B14, zweiter Teil: acht gesperrte Zeilen wiederholten denselben Satz „Dafür fehlt Ihnen das
-// Recht. Ihr Kundenadministrator: …" wortgleich - genug gesperrte Zeilen, dass die Seite den EINEN Satz
-// oben trägt (`mehrfachGesperrt`). Die Person CB (reine Leserin, ohne jedes Schreibrecht auf dieser
-// Seite) hat hier mehrere der Seiten-Rechte nicht. Scheibe S3 strich die frühere Beispielzeile „Profil"
-// (E3 = A, keine Kundenzeile mehr) - die geprüfte Zeile ist seither „Netzanschluss" (dasselbe Recht
-// `anlage.verwalten`/`grenze.eintragen`, ebenso gesperrt): sie zeigt dann NUR noch den kurzen Grund,
-// ohne den Fix stünde hier wortgleich derselbe lange Satz wie oben.
-test('eine gesperrte Zeile nennt den Kundenadministrator nicht noch einmal, wenn die Seite es schon oben tut (B14)', async ({ page }) => {
+// Recht. Ihr Kundenadministrator: …" wortgleich. Review 2 zu PR #2074 (Firstmate, Nachricht 026 Punkt 1)
+// geht seither weiter: die Zeilen der Angaben-Karte tragen GAR KEINEN Grund mehr an sich selbst (auch
+// nicht den kurzen) - EIN Satz direkt unter der Karte („Ändern kann das …") erklärt sie zusammen, ohne
+// "Dafür fehlt Ihnen das Recht." vorweg (das lesen die stillen Zeilen selbst schon). Die Person CB
+// (reine Leserin, ohne jedes Schreibrecht auf dieser Seite) hat hier mehrere der Seiten-Rechte nicht.
+test('eine gesperrte Zeile der Angaben-Karte trägt keinen eigenen Grund mehr - EIN Satz darunter erklärt sie zusammen (B14, Review 2)', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 900 });
   await page.goto('/e2e/meine-anlage.html?fall=ahrenberg&person=CB');
-  await expect(page.getByText('Ihr Kundenadministrator: Jonas Wendlinger.')).toBeVisible();
+  await expect(page.getByText('Ändern kann das Ihr Kundenadministrator: Jonas Wendlinger.')).toBeVisible();
   const netzanschlussZeile = page.locator('li', { has: page.locator('b', { hasText: 'Netzanschluss' }) }).first();
-  const netzanschlussGrund = await netzanschlussZeile.locator('.vp-einst-lab small').first().textContent();
-  expect(netzanschlussGrund?.trim(), 'die gesperrte "Netzanschluss"-Zeile nennt den Kundenadministrator nicht ein zweites Mal')
-    .toBe('Dafür fehlt Ihnen das Recht.');
+  await expect(netzanschlussZeile.locator('.vp-einst-lab small')).toHaveCount(0);
   const treffer = (await page.locator('.vp-einst').innerText()).split('Ihr Kundenadministrator: Jonas Wendlinger.').length - 1;
   expect(treffer, 'der Satz mit dem Kundenadministrator steht höchstens einmal auf der Seite').toBe(1);
 });
 
-// Firstmate-Review zu B14 (29.11.2026): „Umgang mit dem Speicher" hat eine ZWEITE, eigene
-// Rechte-Zeile (den Umschalter `<Recht aktion="geraet.einrichten">` unter dem Baustein, nicht in
-// `.vp-einst-lab`) - der erste Fix deckte nur den früh zurückkehrenden Zweig ohne Wahl ab. Mit einer
-// bereits gewählten Speicherschonung (der zweite Zweig in `UmgangZeile`) wiederholte genau diese
-// Zeile den Kundenadministrator-Satz noch ein zweites Mal, sichtbar auch außerhalb der Karte.
-test('"Umgang mit dem Speicher" nennt den Kundenadministrator nicht noch einmal, wenn eine Schonung bereits gewählt ist (B14)', async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await page.route('**/api/v1/**', (r) => r.fulfill({ status: 404, contentType: 'application/json', body: '{}' }));
-  await page.route('**/api/v1/sites/*/assets', (r) => r.fulfill({
-    status: 200, contentType: 'application/json', body: JSON.stringify([{
-      id: 'a-batt', type: 'battery', deviceId: 'dev-box', capacityKwh: 10, maxChargeKw: 5, maxDischargeKw: 5,
-      roundtripEfficiencyPct: null, speicherschonung: 'ausgewogen', pvCapacityKwp: null, moduleCount: null,
-      azimuthDeg: null, tiltDeg: null, commissionedOn: null, registry: null, registryUnitId: null, registryFetchedAt: null,
-    }]),
-  }));
-  await page.goto('/e2e/meine-anlage.html?fall=ahrenberg&rechteFall=a5-voss-sieht-werk-ahrenberg');
-  await page.waitForSelector('#technik-umgang');
-  expect(await page.locator('#technik-umgang').getByText('Dafür fehlt Ihnen das Recht.', { exact: true }).count(),
-    'die Zeile nennt nur den kurzen Grund').toBe(1);
-  const treffer = (await page.locator('.vp-einst').innerText()).split('Ihr Kundenadministrator: Jonas Wendlinger.').length - 1;
-  expect(treffer, 'der Satz mit dem Kundenadministrator steht höchstens einmal auf der Seite').toBe(1);
-});
+// Firstmate-Review zu B14 (29.11.2026, hier ursprünglich behoben): „Umgang mit dem Speicher" hatte
+// eine ZWEITE, eigene Rechte-Zeile, die den Kundenadministrator-Satz ein zweites Mal nannte. Scheibe
+// S5 (vp-anlage-konzept-n1 §6.4, PR #2069) zog „Umgang mit dem Speicher" und „Netzladen" von dieser
+// Seite auf die Gerätezeite des Speichers um (`GeraetSpeicherKarte`, Baustein „Speicher") - die Zeile
+// gibt es hier seither gar nicht mehr, der Befund ist an seinem neuen Ort erneut möglich geworden und
+// dort jetzt eigens belegt: `e2e/geraeteseite-s5.spec.ts` „... nennt den Kundenadministrator nicht
+// zweimal, wenn beide Rechte fehlen (B14)".
 
 // Befund (behoben, dann strukturell unmöglich gemacht): die Werkzeugleiste (Zählzeile, „Gerät
 // hinzufügen", der technische Einstieg) stand neben dem technischen Knopf und konnte ihn am schmalen
