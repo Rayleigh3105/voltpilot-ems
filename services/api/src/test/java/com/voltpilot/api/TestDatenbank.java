@@ -5,6 +5,7 @@ import java.sql.DriverManager;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -193,10 +194,18 @@ public final class TestDatenbank implements Startable {
 
         @SuppressWarnings("resource")
         private Cluster(List<String> befehl) {
+            // Nachtlauf 708/713 (api-4): zwischen ~01:00 und ~02:05 UTC rissen ALLE Containerstarts
+            // des Teils die 60-s-Logwartezeit („Timed out waiting ... ready to accept connections");
+            // das Log des gescheiterten Containers zeigte initdb mitten in der Arbeit - der Start
+            // hing nicht, der Docker-Daemon des geteilten Runners war nur I/O-überlastet (andere
+            // Projekte teilen ihn, siehe nightly-tests.yaml, Diagnose-Schritt). Fünf Minuten für den
+            // EINEN geteilten Start je Teil (bzw. je withCommand), wie TestKeycloak aus demselben
+            // Grund - eine Wartezeit, kein Schlaf: gesund startet er weiter in Sekunden.
             container = new PostgreSQLContainer<>(BILD)
                     .withDatabaseName(CONTAINER_DB)
                     .withUsername(SUPERUSER)
-                    .withPassword(SUPERUSER_PASSWORT);
+                    .withPassword(SUPERUSER_PASSWORT)
+                    .withStartupTimeout(Duration.ofMinutes(5));
             if (!befehl.isEmpty()) {
                 container.withCommand(befehl.toArray(String[]::new));
             }
