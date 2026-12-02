@@ -301,9 +301,15 @@ class UemsMesskundenLaufAbnahmeTest {
         assertThat(zahl("SELECT count(*) FROM kennzahl_wert WHERE tenant_id = ?", kb))
                 .as("vor dem Takt gibt es keine einzige Kennzahl-Zeile").isZero();
         laeufer.takt(T_KENNZAHL);
-        assertThat(zahl("SELECT count(*) FROM kennzahl_wert WHERE tenant_id = ? AND periode_art = 'monat' "
-                + "AND periode_von = DATE '2026-11-01'", kb))
-                .as("der Takt hat die Monats-Kennzahl des Novembers gerechnet").isEqualTo(1);
+        // Mit WERT: eine Zeile ohne Zahl (etwa „nenner_fehlt", wenn die Fläche nicht für den November
+        // gilt) ist KEINE gerechnete Kennzahl — ohne diese Schärfe fiele der Fehler erst 50 Zeilen
+        // später als „leere Liste im Abzug" auf, weit weg von seiner Ursache (Nachtlauf 708/713).
+        assertThat(root.queryForList("SELECT wert, menge_zustand, grund FROM kennzahl_wert WHERE tenant_id = ? "
+                + "AND periode_art = 'monat' AND periode_von = DATE '2026-11-01'", kb))
+                .as("der Takt hat die Monats-Kennzahl des Novembers gerechnet — mit Zahl, nicht als Zeile "
+                        + "mit Grund")
+                .hasSize(1)
+                .allSatisfy(z -> assertThat(z.get("wert")).as("wert (Zeile: " + z + ")").isNotNull());
 
         // ---- Schritt 10: Bericht — Entwurf (Peter) → Freigabe (Anna) → PDF und CSV -----------------------------
         uhrBerichte("2026-12-09T09:00:00+01:00");
@@ -574,10 +580,19 @@ class UemsMesskundenLaufAbnahmeTest {
      * ({@code V20260913104500__uems_bezugsgroesse.sql:632-640}, mit genau diesem Satz als Kommentar).
      * Die Bezugsfläche kennt diese Schranke nicht — ein Stammdatum hat keine Periode, die zu Ende gehen
      * müsste —, und sie ist eine vollwertige Bezugsgröße: das Glied „Kennzahl" ist damit belegt.
+     *
+     * <p><b>Mit „gültig ab 01.11."</b> — der Route fehlend bedeutet „ab heute", und heute ist die ECHTE
+     * Uhr des Dienstes ({@code StandortService.flaecheSetzen}), nicht die Uhr eines Läufers. Solange die
+     * echte Uhr im November stand, lag „heute" zufällig in der gespielten Periode; seit dem 01.12.2026
+     * galt die Fläche erst ab dem echten Eintragstag, jede November-Periode rechnete
+     * {@code nenner_fehlt}, und der Abzug führte die Kennzahl zu Recht nicht (Nachtlauf 708/713, api-7).
+     * Der Kunde des Referenzfalls sagt es wie im Betrieb: die Fläche gilt seit Monatsbeginn —
+     * rückwirkend ist ein ausdrücklicher Weg der Route (E2 „erlaubt, aber sichtbar"), und das Werk
+     * gibt es seit dem 25.10. (siehe {@code standortAnlegen}).
      */
     private void flaecheVonHand() throws Exception {
         ok(ruf(anna, HttpMethod.PUT, "/api/v1/standorte/" + standort + "/flaeche",
-                Map.of("m2", FLAECHE_M2.intValueExact())), 200);
+                Map.of("m2", FLAECHE_M2.intValueExact(), "gueltigAb", "2026-11-01")), 200);
     }
 
     private String kennzeichenVon(UUID kennzahl) {
