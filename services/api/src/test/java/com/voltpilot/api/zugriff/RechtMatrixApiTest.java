@@ -439,7 +439,11 @@ class RechtMatrixApiTest {
             Map.entry("ueberwachung.verwalten", "DIENST (Alerting v1 §6.6, Entscheid 5A) — dieselbe körperabhängige "
                     + "Prüfung wie ueberwachung.eigene; der Ablehnungsfall (Empfänger ≠ Aufrufer ohne verwalten) ist "
                     + "in UeberwachungAnlegenServiceIT abgedeckt. StummschaltungController#anlegen ruft dieselbe "
-                    + "Kennung über StummschaltungService, dafür noch ohne eigenen Test."));
+                    + "Kennung über StummschaltungService, dafür noch ohne eigenen Test."),
+            Map.entry("anlage.technische_sicht", "keine Schreibroute (Anlage v1 §6.8, Scheibe S7) — zeigt nur an, "
+                    + "jede dahinterliegende Handlung prüft weiter ihr eigenes Recht (anlage.ort_berichtigen, "
+                    + "geraet.einrichten, komponente.loeschen, prognose.befoerdern, register lesen); der "
+                    + "Technik-Schalter blendet die Sicht nur per Person aus/ein, ist nie selbst die Sicherheitsgrenze."));
 
     @Test
     void jeMatrixZeileDerGruppenEinsBisDreiUrteilenDieAchtPersonen() throws Exception {
