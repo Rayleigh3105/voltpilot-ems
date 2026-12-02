@@ -152,12 +152,13 @@ test.describe('AP-13 IP-2 · Ebenen-Seiten am Standort', () => {
       await expect(boxZeile).not.toContainText('Last');
       await expect(flaeche).not.toContainText('Datenquelle');
       // Review 1 zu PR #2074 (§6.2/§6.3/§6.8): ohne Technik (Vorgabe) bleiben Adresse/Kennung und das
-      // technische Health-Wort weg - der Titel ist das ehrliche, kundenfreundliche „Anschluss ohne
-      // Gerät", der Zustand „Noch nicht übernommen" statt des technischen „Liefert Daten".
+      // technische Health-Wort weg - der Titel ist das ehrliche, kundenfreundliche „Anschluss N ohne
+      // Gerät" (Nachricht 026 Punkt 2: je Box gezählt, unterscheidbar ohne Kennung), der Zustand
+      // „Noch nicht übernommen" statt des technischen „Liefert Daten".
       const anschluesse = flaeche.locator('.vp-auf-t-zeile.is-anschluss');
       await expect(anschluesse).toHaveCount(3);
       await expect(anschluesse.first()).not.toContainText('Modbus TCP · 192.168.10.21 · Geräte-ID 1 · Kennung DQ-1');
-      await expect(anschluesse.first()).toContainText('Anschluss ohne Gerät');
+      await expect(anschluesse.first()).toContainText('Anschluss 1 ohne Gerät');
       await expect(anschluesse.first()).toContainText('Noch nicht übernommen');
       // Zwei Boxen am Standort: jeder Weg steht bei der Box, die ihn liest — DQ-4 und DQ-5 bei Box Halle 2,
       // sobald Halle 2 aufgeklappt ist (dieselbe `AufbauSection` wie Anlage › Aufbau). S2 (Baum statt
@@ -166,8 +167,9 @@ test.describe('AP-13 IP-2 · Ebenen-Seiten am Standort', () => {
       await anlagen.nth(1).getByRole('button', { name: /Werk Ahrenberg – Halle 2/ }).click();
       await expect(flaeche.locator('.vp-auf-t-zeile.is-anschluss')).toHaveCount(5);
       // Review 1 zu PR #2074 (§6.2/§6.3/§6.8): ohne Technik (diese Kundin sieht sie nie) trägt jeder
-      // Anschluss dasselbe ehrliche „Anschluss ohne Gerät" statt seiner Kennung (DQ-1 … DQ-5 sind reine
-      // Modbus-Kennungen, kein Kundenwort) - die Reihenfolge/Verschachtelung bleibt trotzdem die Probe.
+      // Anschluss kein Kundenwort aus seiner Kennung (DQ-1 … DQ-5 sind reine Modbus-Kennungen). Review 2
+      // (Nachricht 026 Punkt 2): eine Zählung JE BOX unterscheidet die Zeilen stattdessen - sie beginnt
+      // an Box Halle 2 wieder bei 1, die Reihenfolge/Verschachtelung bleibt trotzdem die Probe.
       const reihe = await flaeche.locator('.vp-auf-t-zeile').evaluateAll((zeilen) =>
         zeilen
           .map((z) => z.classList.contains('is-box') ? `Box:${z.querySelector('.vp-auf-t-kuerze')?.textContent}`
@@ -175,8 +177,8 @@ test.describe('AP-13 IP-2 · Ebenen-Seiten am Standort', () => {
           .filter(Boolean),
       );
       expect(reihe).toEqual([
-        'Anschluss ohne Gerät', 'Anschluss ohne Gerät', 'Anschluss ohne Gerät', 'Box:Box Halle 1',
-        'Anschluss ohne Gerät', 'Anschluss ohne Gerät', 'Box:Box Halle 2',
+        'Anschluss 1 ohne Gerät', 'Anschluss 2 ohne Gerät', 'Anschluss 3 ohne Gerät', 'Box:Box Halle 1',
+        'Anschluss 1 ohne Gerät', 'Anschluss 2 ohne Gerät', 'Box:Box Halle 2',
       ]);
       ohneQuerlauf(await messe(page), `aufbau-${breite}-halle2`);
       // Die andere Anlage öffnet sich hier, im Standort — nicht in der Anlage.
@@ -203,11 +205,12 @@ test.describe('AP-13 IP-2 · Ebenen-Seiten am Standort', () => {
       if (!(await details.evaluate((el) => (el as HTMLDetailsElement).open))) await details.locator(':scope > summary').click();
       await expect(page.getByRole('heading', { name: 'Geräte an dieser Box' })).toBeVisible(); // seit main d1b97ac39 eine offene Karte
       // Wie im Aufbau („0 Geräte · 3 Anschlüsse offen“): keiner der drei Wege ist über einen gespeicherten Verweis
-      // mit einem Gerät verknüpft — sie stehen als „Anschluss ohne Gerät“ da, mit Weg, Zustand und Last.
+      // mit einem Gerät verknüpft — sie stehen als „Anschluss N ohne Gerät“ da (je Box gezählt, Nachricht
+      // 026 Punkt 2), mit Weg, Zustand und Last.
       const geraete = page.getByTestId('box-geraete');
       await expect(geraete.locator('[data-box-weg]')).toHaveCount(3);
       const dq1 = page.locator('[data-box-weg="DQ-1"]');
-      await expect(dq1).toContainText('Anschluss ohne Gerät');
+      await expect(dq1).toContainText('Anschluss 1 ohne Gerät');
       await expect(dq1).toContainText('Kennung DQ-1');
       await expect(dq1).toContainText('Liefert Daten');
       await expect(page.getByTestId('box-last')).toContainText('Zusammen');

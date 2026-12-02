@@ -591,7 +591,7 @@ describe('BoxSeiteSection · Geräte an dieser Box (GE-4)', () => {
     expect(within(gateway).getAllByRole('button', { name: /Zuständige Box wechseln/ })).toHaveLength(1);
 
     const offen = liste.querySelector('[data-box-weg="DQ-5"]') as HTMLElement;
-    expect(offen).toHaveTextContent('Anschluss ohne Gerät');
+    expect(offen).toHaveTextContent('Anschluss 1 ohne Gerät');
     expect(offen).toHaveTextContent('Kennung DQ-5');
     expect(within(offen).getByRole('link', { name: 'Gerät an Anschluss DQ-5 hinzufügen' }))
       .toHaveAttribute('href', '#/anlage/site-hs/modell?neu=geraet');

@@ -57,9 +57,10 @@ for (const breite of [390, 1440] as const) {
     await expect(page.locator('.vp-technik-block')).toHaveCount(0);
     // Mit Einrichten darf Brunner Geräte einrichten - `geraet.einrichten` ist nicht der Grund,
     // sollte diese Seite ihm etwas verweigern. Andere Rechte dieser Seite (z. B. `anlage.verwalten`,
-    // „Gehört zu … · Ändern") bleiben ihm als Unterstützer zu Recht verwehrt - der lange Satz mit
-    // dem Kundenadministrator steht dann aber höchstens EINMAL (Review 1, Punkt 2), nicht je Zeile.
-    await expect(page.getByText(/Dafür fehlt Ihnen das Recht\. Ihr Kundenadministrator/)).toHaveCount(1);
+    // „Gehört zu … · Ändern") bleiben ihm als Unterstützer zu Recht verwehrt - der Satz mit dem
+    // Kundenadministrator steht dann höchstens EINMAL, direkt unter der Angaben-Karte (Review 2 zu
+    // PR #2074, Nachricht 026 Punkt 1: „Ändern kann das …", keine Zeile trägt mehr einen eigenen Grund).
+    await expect(page.getByText(/^Ändern kann das Ihr Kundenadministrator/)).toHaveCount(1);
     await expect(page.locator('[data-aufbau-weg], [data-aufbau-geraet]').getByText('Dafür fehlt Ihnen das Recht.', { exact: true })).toHaveCount(0);
     const einAus = schalter(page);
     await expect(einAus).toBeVisible();

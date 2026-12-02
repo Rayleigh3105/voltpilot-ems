@@ -3,7 +3,6 @@ import { useRef, useState } from 'react';
 import { Icon } from '../../designsystem/components/core/Icon';
 import type { AnlageOrtErgebnis, AnlageOrtUmzugErgebnis, StandortAmStichtag, StandorteAmStichtag } from '../api';
 import { UEMS_STANDORT } from '../glossar';
-import { TEXTE } from '../rechteTexte';
 import { mehrereStandorte, ortZeileText } from '../anlageOrtBerichtigen';
 import { AnlageOrtBlatt } from './AnlageOrtBlatt';
 import { LocationMap } from './LocationMap';
@@ -25,7 +24,6 @@ export function AnlageOrtZeile({
   antwort,
   onGeaendert,
   onStandorteNeuLaden,
-  mehrfachGesperrt = false,
 }: {
   siteId: string;
   standort: StandortAmStichtag;
@@ -33,12 +31,6 @@ export function AnlageOrtZeile({
   onGeaendert: (ergebnis: AnlageOrtErgebnis | AnlageOrtUmzugErgebnis) => void;
   /** §6.5: nach „Neuer Standort" im „Gehört zu"-Dialog die Liste neu lesen (B4). */
   onStandorteNeuLaden?: () => void;
-  /**
-   * Review 1 zu PR #2074 (B14-Nachbarbefund, wie `AnlageTechnik.tsx` `mehrfachGesperrt`): fehlen
-   * derselben Person mehrere Rechte dieser Seite, nennt eine Stelle darüber EINMAL den langen
-   * Satz - dieser Hebel trägt dann nur noch den kurzen Grund.
-   */
-  mehrfachGesperrt?: boolean;
 }) {
   const [offen, setOffen] = useState(false);
   const ausloeser = useRef<HTMLButtonElement>(null);
@@ -46,8 +38,9 @@ export function AnlageOrtZeile({
   const text = ortZeileText(standort, mehrere);
   // Review 1 zu PR #2074 (§6.8-Nachbarbefund, wie `Zeile` in AnlageTechnik.tsx): Symbol und
   // Beschriftung bleiben IMMER stehen - ein fehlendes Recht ersetzt nie die ganze Zeile, nur den
-  // Pfeil/die Handlung rechts. Sonst verschwände Symbol und Ausrichtung genau wie der Befund, den
-  // diese Scheibe an der Nachbar-Zeile (unvollständiger Standort) schon behoben hat.
+  // Pfeil/die Handlung rechts. Review 2 zu PR #2074 (Nachricht 026 Punkt 1): diese Zeile trägt
+  // seither gar keinen eigenen Grund mehr - EIN Satz unter der ganzen Angaben-Karte
+  // (`TechnikSection`) erklärt alle gesperrten Zeilen der Karte zusammen.
   const rollen = useRollen();
   const ohneRecht = !rollen.darf('anlage.ort_berichtigen');
 
@@ -74,9 +67,6 @@ export function AnlageOrtZeile({
           <span className="vp-einst-lab">
             <b>{UEMS_STANDORT}</b>{' '}
             <span className="vp-einst-wert">{text}</span>
-            <small className="vp-muted vp-recht-hinweis" role="note">
-              {mehrfachGesperrt ? TEXTE.recht_fehlt : rollen.grund}
-            </small>
           </span>
           <span />
         </div>

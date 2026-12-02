@@ -51,7 +51,7 @@ import { SettingEditForm, settingReadValue } from '../components/SettingEditors'
 import { ErrorState, TextSkeleton } from '../components/States';
 import { GemeinsameSteuerungKarte, useGemeinsameSteuerung, type GemeinsameSteuerungDaten } from '../components/GemeinsameSteuerungKarte';
 import type { VerlustVariante } from '../gemeinsameSteuerungFlaeche';
-import { showTechnicalLayer, useRollen } from '../rollen';
+import { showTechnicalLayer, useRollen, wegZuKundenadministratoren } from '../rollen';
 import { TEXTE } from '../rechteTexte';
 import { FLAECHE } from '../uemsGemeinsameSteuerung';
 import {
@@ -548,24 +548,30 @@ export function TechnikSection({
   // den langen Satz dort IMMER ausgeschrieben, auch wenn die Seite sonst schon zusammenfasste.
   const SEITEN_RECHTE = ['anlage.verwalten', 'anlage.zuordnen', 'betriebsweise.aendern', 'geraet.einrichten', 'grenze.eintragen'] as const;
   const mehrfachGesperrt = mehrfachGesperrtProp ?? SEITEN_RECHTE.filter((r) => !rollen.darf(r)).length >= 2;
+  // Review 2 zu PR #2074 (Firstmate, Nachricht 026 Punkt 1): die Zeilen der Angaben-Karte tragen
+  // gar keinen Grund mehr an sich selbst (auch nicht den kurzen) - darum braucht die Karte IHRE
+  // EIGENE Schwelle (schon EINE gesperrte Zeile reicht, nicht erst zwei wie bei `mehrfachGesperrt`),
+  // sonst bliebe eine einzeln gesperrte Zeile ganz ohne jede Erklärung stehen.
+  const standortVollstaendig = !!(anlageStandort && anlageStandort.standort.esFehlt.length === 0);
+  const angabenGesperrt =
+    !rollen.darf('anlage.verwalten') ||
+    (standortVollstaendig ? !rollen.darf('anlage.ort_berichtigen') : !rollen.darf('anlage.zuordnen'));
 
   return (
     <div className="vp-einst vp-einst--modell">
       {/* `vp-einst-voll`: bubbelt (wie alles hier, `.vp-einst--modell` ist `display: contents`)
           ins Raster der Elternseite - diese Markierung sagt ihm, über die volle Breite zu
-          stehen, egal was sonst noch vor den Angaben erscheint (Review 1, Punkt 5). */}
-      {(mehrfachGesperrt || merkzettel) && (
+          stehen, egal was sonst noch vor den Angaben erscheint (Review 1, Punkt 5). Review 2 zu
+          PR #2074 (Nachricht 026 Punkt 1): der Satz „wer kann das ändern" zog von hier (vor den
+          Angaben, am Prototyp-Bild als loser Satz unter „Anlage löschen" sichtbar - niemand
+          wusste, worauf er sich bezog) direkt unter die Angaben-Karte, siehe dort. */}
+      {merkzettel && (
         <div className="vp-einst-voll">
-          {mehrfachGesperrt && (
-            <p className="vp-note" role="note">{rollen.grund}</p>
-          )}
-          {merkzettel && (
-            <UmzugMerkzettelKarte
-              siteId={site.id}
-              merkzettel={merkzettel}
-              onGeaendert={(wert) => setUmzugMerkzettel({ siteId: site.id, wert })}
-            />
-          )}
+          <UmzugMerkzettelKarte
+            siteId={site.id}
+            merkzettel={merkzettel}
+            onGeaendert={(wert) => setUmzugMerkzettel({ siteId: site.id, wert })}
+          />
         </div>
       )}
       {/* §6.12 (Review 1, Punkt 5): am Rechner Baum links, Angaben rechts (siehe
@@ -619,7 +625,7 @@ export function TechnikSection({
               wert={site.tarifArt === 'ohne' ? BITTE_ANGEBEN : tarifArtLabel(site.tarifArt, site.tarifParamCtKwh)}
               warn={site.tarifArt === 'ohne'}
               recht="anlage.verwalten"
-              kurzGrund={mehrfachGesperrt}
+              stumm
               onClick={() => oeffne({ art: 'einstellung', setting: tarif })}
             />
           )}
@@ -634,7 +640,6 @@ export function TechnikSection({
               onBlatt={() => oeffne({ art: 'verguetung' })}
               onNeuLaden={() => setVerguetungKey((k) => k + 1)}
               folge={folgeZeile('verguetung')}
-              kurzGrund={mehrfachGesperrt}
             />
           )}
           {/* "Ein Ort fürs Laden" Scheibe 4 (E5 = A) brachte die Anschlussgrenze schon neben die
@@ -655,7 +660,7 @@ export function TechnikSection({
             // irgendeinem der beiden Rechte; das Blatt selbst zeigt jedes Feld einzeln gesperrt,
             // wenn das jeweilige Recht fehlt (nie ein stiller Halb-Speichern-Versuch).
             recht={rollen.darf('grenze.eintragen') ? 'grenze.eintragen' : 'anlage.verwalten'}
-            kurzGrund={mehrfachGesperrt}
+            stumm
             onClick={() => oeffne({ art: 'stammdaten', nur: 'netzanschluss' })}
           />
           {/* vp-standort-konzept §6.1 (B1/B3/B6, E3): ein vollständiger Standort (Adresse UND Lage)
@@ -675,7 +680,6 @@ export function TechnikSection({
                 onSiteSaved(ergebnis.site);
               }}
               onStandorteNeuLaden={standortNeuLaden}
-              mehrfachGesperrt={mehrfachGesperrt}
             />
           )}
           {anlageStandort && standortAntwort && anlageStandort.standort.esFehlt.length > 0 && (
@@ -683,7 +687,6 @@ export function TechnikSection({
               anlageStandort={anlageStandort}
               antwort={standortAntwort}
               onGeaendert={standortNeuLaden}
-              mehrfachGesperrt={mehrfachGesperrt}
             />
           )}
           {!(anlageStandort && anlageStandort.standort.esFehlt.length === 0) && (
@@ -695,17 +698,27 @@ export function TechnikSection({
               sub={coords ? null : 'Ohne Standort auf der Karte gibt es keine Wettervorhersage.'}
               warn={!coords}
               recht="anlage.verwalten"
-              kurzGrund={mehrfachGesperrt}
+              stumm
               onClick={() => oeffne({ art: 'stammdaten', nur: 'standort' })}
             />
           )}
-          <Zeile icon="home" kat="home" label="Name" wert={site.name} recht="anlage.verwalten" kurzGrund={mehrfachGesperrt} onClick={() => oeffne({ art: 'stammdaten', nur: 'name' })} />
+          <Zeile icon="home" kat="home" label="Name" wert={site.name} recht="anlage.verwalten" stumm onClick={() => oeffne({ art: 'stammdaten', nur: 'name' })} />
         </Gruppe>
+        {/* Review 2 zu PR #2074 (Nachricht 026 Punkt 1): EIN Satz direkt unter der Angaben-Karte
+            erklärt alle ihre stillen Zeilen zusammen - er deckt auch eine einzeln gesperrte
+            Aufbau-/Strom-&-Geld-Zeile mit ab (`mehrfachGesperrt`, dieselbe Person/derselbe
+            Kundenadministrator), ohne ihn zweimal zu nennen. */}
+        {(angabenGesperrt || mehrfachGesperrt) && (
+          <p className="vp-note" role="note">Ändern kann das {wegZuKundenadministratoren(rollen.selbst)}</p>
+        )}
         {/* §6.2/Review 1 Punkt 5: ein roter TEXT-Knopf direkt unter den Angaben, keine eigene
-            Gruppe "Weiteres" mehr dafür. */}
-        <button type="button" id="technik-loeschen" className="vp-linklike vp-anlage-loeschen-knopf" onClick={() => oeffne({ art: 'loeschen' })}>
-          Anlage löschen
-        </button>
+            Gruppe "Weiteres" mehr dafür. Review 2 zu PR #2074 (Punkt 1): nur mit dem Recht dazu -
+            kein Knopf, der ohnehin nur den Kundenadministrator nennen würde. */}
+        {rollen.darf('anlage.verwalten') && (
+          <button type="button" id="technik-loeschen" className="vp-linklike vp-anlage-loeschen-knopf" onClick={() => oeffne({ art: 'loeschen' })}>
+            Anlage löschen
+          </button>
+        )}
       </div>
 
       {/* Was von den früheren Einstellungen noch bleibt, bis spätere Scheiben (S5/S7) es umziehen
@@ -1127,6 +1140,7 @@ function Zeile({
   recht,
   statisch = false,
   kurzGrund = false,
+  stumm = false,
   onClick,
   nach = null,
 }: {
@@ -1158,6 +1172,13 @@ function Zeile({
    * acht Mal zu wiederholen.
    */
   kurzGrund?: boolean;
+  /**
+   * Review 2 zu PR #2074 (Firstmate, Nachricht 026 Punkt 1): die Angaben-Karte trägt gar
+   * keinen Grund mehr an der einzelnen Zeile, auch nicht den kurzen - EIN Satz direkt unter
+   * der ganzen Karte erklärt alle gesperrten Zeilen zusammen (`TechnikSection`). Eine
+   * sachliche `sub` (z. B. die Wettervorhersage-Fußnote) bleibt davon unberührt stehen.
+   */
+  stumm?: boolean;
   onClick: () => void;
 }) {
   const rollen = useRollen();
@@ -1170,7 +1191,7 @@ function Zeile({
           <span className="vp-einst-lab">
             <b>{label}</b>
             {wert != null && <span className="vp-einst-wert">{wert}</span>}
-            {ohneRecht ? (
+            {ohneRecht && !stumm ? (
               <small>
                 {kurzGrund ? TEXTE.recht_fehlt : <Recht aktion={recht}>{null}</Recht>}
               </small>
@@ -1229,7 +1250,6 @@ function VerguetungZeile({
   onBlatt,
   onNeuLaden,
   folge,
-  kurzGrund = false,
 }: {
   label: string;
   stand: Einspeiseverguetung | null;
@@ -1237,8 +1257,6 @@ function VerguetungZeile({
   onBlatt: () => void;
   onNeuLaden: () => void;
   folge: ReactNode;
-  /** B14: siehe `Zeile`. */
-  kurzGrund?: boolean;
 }) {
   if (fehler) {
     return (
@@ -1294,7 +1312,7 @@ function VerguetungZeile({
       sub={z.wert === OHNE_ANGABE ? undefined : z.sub}
       warn={z.warn}
       recht="anlage.verwalten"
-      kurzGrund={kurzGrund}
+      stumm
       onClick={onBlatt}
       nach={folge}
     />

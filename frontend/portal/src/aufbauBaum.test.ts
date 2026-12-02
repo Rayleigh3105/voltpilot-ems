@@ -902,11 +902,11 @@ describe('aufbauBaum — ein Eintrag je Kasten (GE-1)', () => {
   describe('Anschluss ohne Gerät (1 : 0)', () => {
     const ENTWURF = dq({ id: 'dq-5', kennzeichen: 'DQ-5', adresse: '192.168.10.40:502', rueckmeldung: null });
 
-    it('ein Weg ohne Gerät steht als „Anschluss ohne Gerät" da — Box „1 Gerät · 1 Anschluss offen"', () => {
+    it('ein Weg ohne Gerät steht als „Anschluss 1 ohne Gerät" da — Box „1 Gerät · 1 Anschluss offen"', () => {
       const baum = aufbauBaum(mit({ karten: [geraet('wr', 'Wechselrichter')], datenquellen: [ENTWURF] }));
       const b = baum.anlagen[0].boxen[0];
       expect(b.wege.map((w) => [w.art, w.titel, w.weg, w.zustandWort, w.zustandZeit])).toEqual([
-        ['offen', 'Anschluss ohne Gerät', 'Modbus TCP · 192.168.10.40:502 · Geräte-ID 1 · Kennung DQ-5', 'Angefangen', null],
+        ['offen', 'Anschluss 1 ohne Gerät', 'Modbus TCP · 192.168.10.40:502 · Geräte-ID 1 · Kennung DQ-5', 'Angefangen', null],
       ]);
       expect(typen(tabellenZeilen(baum, LEERER_FILTER, ALLES_OFFEN))).toEqual(['anlage@0', 'geraet@1:wr', 'anschluss@1:DQ-5', 'box@1']);
       expect(kastenSatz(b.geraete, b.wege)).toBe(`1${NBSP}Gerät${NBSP}· 1${NBSP}Anschluss${NBSP}offen`);
@@ -918,7 +918,7 @@ describe('aufbauBaum — ein Eintrag je Kasten (GE-1)', () => {
       const ohneBox = { ...ENTWURF, zustaendige_box: null };
       const b = aufbauBaum(mit({ datenquellen: [ohneBox] })).anlagen[0].boxen[0];
       expect(b.wege.map((w) => [w.titel, w.zustandWort, w.zustandZeit])).toEqual([
-        ['Anschluss ohne Gerät', 'Angefangen', 'von keiner Box gelesen'],
+        ['Anschluss 1 ohne Gerät', 'Angefangen', 'von keiner Box gelesen'],
       ]);
       // An einer Anlage ganz ohne Box steht er direkt unter der Anlage.
       const baum = aufbauBaum(mit({ devices: [], datenquellen: [ohneBox] }));

@@ -1101,6 +1101,16 @@ function anlageKnoten(
     if (ziel != null && wegeJeBox.has(ziel)) wegeJeBox.get(ziel)!.push(weg);
     else wegeOhneBox.push(weg);
   }
+  // Review 2 zu PR #2074 (Firstmate, Nachricht 026 Punkt 2): „Anschluss ohne Gerät" allein ließ
+  // mehrere offene Anschlüsse an DERSELBEN Box nicht auseinanderhalten - eine Zählung je Box (ohne
+  // Adresse/Kennung) macht jede Zeile wieder ein eigenes Kundenwort, mit Technik bleibt die Zeile
+  // ohnehin bei ihrer Kennung (`w.titel` wirkt nur ohne Technik, siehe `AnschlussZeile`).
+  const nummeriert = (wege: AufbauWeg[]): AufbauWeg[] => {
+    let n = 0;
+    return wege.map((w) => (w.art === 'offen' ? { ...w, titel: `Anschluss ${++n} ohne Gerät` } : w));
+  };
+  for (const [boxId, wege] of wegeJeBox) wegeJeBox.set(boxId, nummeriert(wege));
+  const wegeOhneBoxNummeriert = nummeriert(wegeOhneBox);
 
   const site = (input.overview ?? []).find((s) => s.id === id);
   // Die geöffnete Anlage bildet ihren Kopf aus ihren Zeilen (eine Zeitbasis); die Nachbarn laden ihre Geräte ohne
@@ -1134,7 +1144,7 @@ function anlageKnoten(
       };
     }),
     ohneBox,
-    wegeOhneBox,
+    wegeOhneBox: wegeOhneBoxNummeriert,
     geraeteZahl:
       karten == null
         ? null

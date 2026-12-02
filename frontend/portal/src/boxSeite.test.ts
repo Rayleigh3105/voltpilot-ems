@@ -616,7 +616,7 @@ describe('boxSeite · die Geräte an ihr', () => {
     // Hinter dem Gateway wechselt niemand die Box für EIN Gerät: der Weg gehört dem Gateway.
     expect(g.gateways[0].geraete.every((e) => e.quelleId === null && e.href != null)).toBe(true);
     expect(g.offen.map((w) => [w.titel, w.weg])).toEqual([
-      ['Anschluss ohne Gerät', 'Modbus TCP · 192.168.10.40:502 · Geräte-ID 1 · Kennung DQ-5 · Last\u00a03\u00a0%'],
+      ['Anschluss 1 ohne Gerät', 'Modbus TCP · 192.168.10.40:502 · Geräte-ID 1 · Kennung DQ-5 · Last\u00a03\u00a0%'],
     ]);
     expect(g.summe).toBe('Zusammen 12 von 30 Anfragen/min · 186 von 600 Messwerten/min · Last\u00a040\u00a0%');
     expect([g.anzahl, g.liefern]).toEqual([5, 5]);

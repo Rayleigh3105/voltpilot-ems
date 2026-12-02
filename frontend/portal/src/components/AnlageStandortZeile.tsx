@@ -1,9 +1,7 @@
-import { Recht } from './Recht';
 import { useRollen } from '../rollen';
 import { Icon } from '../../designsystem/components/core/Icon';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, type StandorteAmStichtag, type Unternehmen } from '../api';
-import { TEXTE } from '../rechteTexte';
 import {
   gehoertZuText,
   KNOPF_GEHOERT_ZU_AENDERN,
@@ -92,17 +90,10 @@ export function AnlageStandortZeile({
   anlageStandort,
   antwort,
   onGeaendert,
-  mehrfachGesperrt = false,
 }: {
   anlageStandort: AnlageStandort;
   antwort: StandorteAmStichtag;
   onGeaendert: () => void;
-  /**
-   * Review 1 zu PR #2074 (B14-Nachbarbefund, wie `AnlageTechnik.tsx` `mehrfachGesperrt`): fehlen
-   * derselben Person mehrere Rechte dieser Seite, nennt eine Stelle darüber EINMAL den langen
-   * Satz - diese Zeile trägt dann nur noch den kurzen Grund.
-   */
-  mehrfachGesperrt?: boolean;
 }) {
   const [dialog, setDialog] = useState<{ unternehmen: Unternehmen | null } | null>(null);
   const [gehoertZuOffen, setGehoertZuOffen] = useState(false);
@@ -113,7 +104,9 @@ export function AnlageStandortZeile({
   const geplant = geplantZeile(anlageStandort, useDanach(anlageStandort));
   const mehrere = mehrereStandorte(antwort);
   // Review 1 zu PR #2074 (§6.8-Nachbarbefund, wie `Zeile` in AnlageTechnik.tsx): Symbol und
-  // Beschriftung bleiben IMMER stehen - ein fehlendes Recht ersetzt nie die ganze Zeile.
+  // Beschriftung bleiben IMMER stehen - ein fehlendes Recht ersetzt nie die ganze Zeile. Review 2
+  // zu PR #2074 (Nachricht 026 Punkt 1): kein eigener Grund mehr an der Zeile selbst - EIN Satz
+  // unter der ganzen Angaben-Karte (`TechnikSection`) erklärt alle gesperrten Zeilen zusammen.
   const rollen = useRollen();
   const ohneRecht = !rollen.darf('anlage.zuordnen');
 
@@ -153,9 +146,6 @@ export function AnlageStandortZeile({
             <span className="vp-einst-wert">{z.name}</span>
             {sub && <small className="is-warn">{sub}</small>}
             {geplant && <small>{geplant}</small>}
-            <small className="vp-muted vp-recht-hinweis" role="note">
-              {mehrfachGesperrt ? TEXTE.recht_fehlt : rollen.grund}
-            </small>
           </span>
           <span />
         </div>
@@ -184,16 +174,24 @@ export function AnlageStandortZeile({
       )}
       {mehrere && (
         <p className="vp-einst-nach">
-          {gehoertZuText(standort)} ·{' '}
-          <Recht aktion="anlage.zuordnen" kurz={mehrfachGesperrt}><button
-            ref={gehoertZuAusloeser}
-            type="button"
-            className="vp-linklike"
-            aria-label={`${KNOPF_GEHOERT_ZU_AENDERN}: ${zuordnung.name}`}
-            onClick={() => setGehoertZuOffen(true)}
-          >
-            {KNOPF_GEHOERT_ZU_AENDERN}
-          </button></Recht>
+          {gehoertZuText(standort)}
+          {/* Review 2 zu PR #2074 (Nachricht 026 Punkt 1): kein eigener Grund mehr hier - ohne
+              Recht bleibt der Name des Standorts stehen, nur die Handlung „Ändern" verschwindet. */}
+          {!ohneRecht && (
+            <>
+              {' '}
+              ·{' '}
+              <button
+                ref={gehoertZuAusloeser}
+                type="button"
+                className="vp-linklike"
+                aria-label={`${KNOPF_GEHOERT_ZU_AENDERN}: ${zuordnung.name}`}
+                onClick={() => setGehoertZuOffen(true)}
+              >
+                {KNOPF_GEHOERT_ZU_AENDERN}
+              </button>
+            </>
+          )}
         </p>
       )}
       {dialog && (

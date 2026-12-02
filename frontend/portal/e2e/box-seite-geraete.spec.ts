@@ -91,7 +91,7 @@ for (const breite of BREITEN) {
     // Den Box-Wechsel trägt das Gateway — er gilt für beide Steuerungen dahinter.
     await expect(gateway.getByRole('button', { name: /Zuständige Box wechseln/ })).toHaveCount(1);
     const offen = page.locator('[data-box-weg="DQ-2"]');
-    await expect(offen).toContainText('Anschluss ohne Gerät');
+    await expect(offen).toContainText('Anschluss 1 ohne Gerät');
     await expect(offen).toContainText('Kennung DQ-2');
     await expect(offen.getByRole('link', { name: 'Gerät an Anschluss DQ-2 hinzufügen' })).toHaveAttribute('href', '#/anlage/site-gore/modell?neu=geraet');
     // DQ-2 meldet keine Zahlen: es zählt nicht als Null, die Summe nennt es.

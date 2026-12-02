@@ -175,20 +175,17 @@ test('eine lesende Einstellungszeile bricht ihre Beschriftung nie in eine Buchst
 });
 
 // Befund B14, zweiter Teil: acht gesperrte Zeilen wiederholten denselben Satz „Dafür fehlt Ihnen das
-// Recht. Ihr Kundenadministrator: …" wortgleich - genug gesperrte Zeilen, dass die Seite den EINEN Satz
-// oben trägt (`mehrfachGesperrt`). Die Person CB (reine Leserin, ohne jedes Schreibrecht auf dieser
-// Seite) hat hier mehrere der Seiten-Rechte nicht. Scheibe S3 strich die frühere Beispielzeile „Profil"
-// (E3 = A, keine Kundenzeile mehr) - die geprüfte Zeile ist seither „Netzanschluss" (dasselbe Recht
-// `anlage.verwalten`/`grenze.eintragen`, ebenso gesperrt): sie zeigt dann NUR noch den kurzen Grund,
-// ohne den Fix stünde hier wortgleich derselbe lange Satz wie oben.
-test('eine gesperrte Zeile nennt den Kundenadministrator nicht noch einmal, wenn die Seite es schon oben tut (B14)', async ({ page }) => {
+// Recht. Ihr Kundenadministrator: …" wortgleich. Review 2 zu PR #2074 (Firstmate, Nachricht 026 Punkt 1)
+// geht seither weiter: die Zeilen der Angaben-Karte tragen GAR KEINEN Grund mehr an sich selbst (auch
+// nicht den kurzen) - EIN Satz direkt unter der Karte („Ändern kann das …") erklärt sie zusammen, ohne
+// "Dafür fehlt Ihnen das Recht." vorweg (das lesen die stillen Zeilen selbst schon). Die Person CB
+// (reine Leserin, ohne jedes Schreibrecht auf dieser Seite) hat hier mehrere der Seiten-Rechte nicht.
+test('eine gesperrte Zeile der Angaben-Karte trägt keinen eigenen Grund mehr - EIN Satz darunter erklärt sie zusammen (B14, Review 2)', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 900 });
   await page.goto('/e2e/meine-anlage.html?fall=ahrenberg&person=CB');
-  await expect(page.getByText('Ihr Kundenadministrator: Jonas Wendlinger.')).toBeVisible();
+  await expect(page.getByText('Ändern kann das Ihr Kundenadministrator: Jonas Wendlinger.')).toBeVisible();
   const netzanschlussZeile = page.locator('li', { has: page.locator('b', { hasText: 'Netzanschluss' }) }).first();
-  const netzanschlussGrund = await netzanschlussZeile.locator('.vp-einst-lab small').first().textContent();
-  expect(netzanschlussGrund?.trim(), 'die gesperrte "Netzanschluss"-Zeile nennt den Kundenadministrator nicht ein zweites Mal')
-    .toBe('Dafür fehlt Ihnen das Recht.');
+  await expect(netzanschlussZeile.locator('.vp-einst-lab small')).toHaveCount(0);
   const treffer = (await page.locator('.vp-einst').innerText()).split('Ihr Kundenadministrator: Jonas Wendlinger.').length - 1;
   expect(treffer, 'der Satz mit dem Kundenadministrator steht höchstens einmal auf der Seite').toBe(1);
 });

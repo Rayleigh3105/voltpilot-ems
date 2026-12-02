@@ -1338,7 +1338,7 @@ describe('AP-15 IP-23 · Karte „Gemeinsame Steuerung“ auf der Einstellungs-S
 });
 
 describe('AP-03 IP-12 · Rechte an der kurzen Liste', () => {
-  it('ohne „anlage.verwalten“: Werte bleiben lesbar, die Zeilen öffnen nichts, der Grund steht da', async () => {
+  it('ohne „anlage.verwalten“: Werte bleiben lesbar, die Zeilen öffnen nichts, der Grund steht EINMAL unter der Karte (Review 2 zu PR #2074, Nachricht 026 Punkt 1)', async () => {
     const me = rechteSeed('JW').me;
     const ohne = (rechte: readonly string[]) => rechte.filter((r) => r !== 'anlage.verwalten');
     setSelbstauskunft({
@@ -1358,7 +1358,10 @@ describe('AP-03 IP-12 · Rechte an der kurzen Liste', () => {
     const gruppe = document.getElementById('technik-anlage')!;
     expect(within(gruppe).getByText(eegSite.name)).toBeInTheDocument();
     expect(within(gruppe).queryByRole('button', { name: /Name/ })).toBeNull();
-    expect(within(gruppe).getAllByRole('note').length).toBeGreaterThan(0);
+    // Nachricht 026 Punkt 1: keine Zeile der Karte trägt mehr ihren eigenen Grund - EIN Satz
+    // direkt unter der ganzen Karte erklärt sie zusammen.
+    expect(within(gruppe).queryAllByRole('note')).toHaveLength(0);
+    expect(screen.getByText(/^Ändern kann das /)).toBeInTheDocument();
     // Netzanschluss braucht "grenze.eintragen" - ein eigenes Recht, das diese Person behält.
     expect(within(gruppe).getByRole('button', { name: /Netzanschluss/ })).toBeInTheDocument();
     // vp-anlage-konzept-n1 Scheibe S3 (Review 1, Punkt 7c): das Blatt selbst trägt ZWEI Felder mit
