@@ -14,14 +14,16 @@ import java.util.UUID;
 /**
  * Die Antwort der Direktvermarktung-Routen (Einstellungen › Strom &amp; Geld, Seite
  * {@code #/anlage/{id}/direktvermarktung}, Konzept vp-direktvermarktung-konzept d2 §7). {@code darf} entscheidet,
- * ob das Portal den Hauptknopf zeigt (Muster {@code SiteSteuerwegController.Antwort}).
+ * ob das Portal den Hauptknopf zeigt (Muster {@code SiteSteuerwegController.Antwort}). {@code referenzFehlt}
+ * sagt, ob ein aktiver, nicht-entwurfs Anschluss ohne positive Referenzleistung dasteht - die Zustellung lehnt
+ * das ab (vp-luox-antworten); die Seite nennt dann den fehlenden Wert, statt stumm auf "verbunden" zu warten.
  *
  * <p>Fehlt ein Teil - keine {@code stand}-Zeile, kein {@code geplant} - heißt das "unbekannt"/"nichts geplant", nie
  * eine erfundene Null (Konzept §5.1).
  */
 public record DirektvermarktungDto(EintragDto aktuell, EintragDto geplant, PartnerDto partner,
         PartnerDto geplanterPartner, StandDto stand, List<ProtokollZeileDto> verlaufKurz, List<PartnerDto> katalog,
-        boolean darf) {
+        boolean darf, boolean referenzFehlt) {
 
     public record PartnerDto(String partner, String name, String vertragLink) {
 
@@ -72,6 +74,6 @@ public record DirektvermarktungDto(EintragDto aktuell, EintragDto geplant, Partn
         return new DirektvermarktungDto(EintragDto.von(s.aktuell()), EintragDto.von(s.geplant()),
                 PartnerDto.von(s.partner()), PartnerDto.von(s.geplanterPartner()), StandDto.von(s.stand()),
                 s.verlaufKurz().stream().map(ProtokollZeileDto::von).toList(),
-                s.katalog().stream().map(PartnerDto::von).toList(), darf);
+                s.katalog().stream().map(PartnerDto::von).toList(), darf, s.referenzFehlt());
     }
 }

@@ -40,8 +40,12 @@ class CatalogTest(unittest.TestCase):
         self.assertIn("spid=voltpilot", p["vertrag"]["link"])
 
     def test_open_questions_carry_their_number(self):
+        # F3 (Wortfolge), F1 (Tunnel-Protokoll) and F6 (Referenzleistung) sind beantwortet
+        # (luox-Antwort 2026-12-03); F8 (veraltete Messwerte) bleibt offen.
         p = BY_ID["luox"]
-        self.assertEqual(p["zugang"]["modbus"]["wortfolge"], "offen (F3)")
+        self.assertEqual(p["zugang"]["modbus"]["wortfolge"], "little")
+        self.assertEqual(p["zugang"]["vpn"]["port_protokoll"], "nur_modbus_tcp_502")
+        self.assertEqual(p["regeln"]["referenz"], "installierte_leistung_w")
         self.assertEqual(p["regeln"]["bei_veraltet"], "offen (F8)")
 
     def test_runtime_derivative_is_byte_identical(self):

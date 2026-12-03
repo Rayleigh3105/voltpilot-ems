@@ -23,7 +23,7 @@ const KATALOG = [{ partner: 'luox', name: 'luox energy', vertragLink: 'https://e
 function leer(): DirektvermarktungStatus {
   return {
     aktuell: null, geplant: null, partner: null, geplanterPartner: null, stand: null, verlaufKurz: [],
-    katalog: KATALOG, darf: true,
+    katalog: KATALOG, darf: true, referenzFehlt: false,
   };
 }
 
@@ -52,7 +52,7 @@ function mitEintrag(zustand: DirektvermarktungZustand, ende: string | null = nul
       lebenszeichenAm: vorSekunden(12), netzbetreiberPct: 100, referenzW: 85000,
       ...stand, vorgabePct, erzeugungW, einspeisungW,
     },
-    verlaufKurz: [], katalog: KATALOG, darf: true,
+    verlaufKurz: [], katalog: KATALOG, darf: true, referenzFehlt: false,
   };
 }
 

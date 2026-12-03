@@ -265,15 +265,19 @@ public class DirektvermarktungRepository {
     }
 
     /**
-     * Die Referenzleistung der Anlage in Watt für das Prozent-Register des Partners: die Summe der
-     * installierten PV-Modulleistung über die PV-Assets der Anlage (F6-Annahme "installierte Leistung",
-     * dieselbe Quelle wie Prognose und MaStR-Übernahme). 0 = unbekannt - dann wird nicht zugestellt,
-     * eine erfundene Referenz drosselte die falsche Menge (vermarktertunnel.LadeAnschluss lehnt sie ab).
+     * Die Referenzleistung der Anlage in Watt für das Prozent-Register des Partners: die installierte
+     * Leistung ihrer Erzeuger (luox-Antwort F6, 2026-12-03) - bei PV die Modulleistung (Wp, Summe der
+     * PV-Assets), bei Biogas/BHKW die installierte elektrische Leistung des Generators (Summe der
+     * BHKW-Assets); eine gemischte Anlage summiert beide, eine Lesart, die luox noch nicht ausdrücklich
+     * bestätigt hat (siehe catalog/direktvermarkter/README.md). Dieselbe Quelle wie Prognose und
+     * MaStR-Übernahme für PV; für BHKW gibt es noch keine MaStR-Übernahme, nur den Hand-Wert
+     * ({@code AssetRepository.saveBhkw}). 0 = unbekannt - dann wird nicht zugestellt, eine erfundene
+     * Referenz drosselte die falsche Menge (vermarktertunnel.LadeAnschluss lehnt sie ab).
      */
     public double referenzWp(UUID siteId) {
-        Double kwp = jdbc.queryForObject("SELECT COALESCE(SUM(pv_capacity_kwp), 0) FROM asset "
-                + "WHERE site_id = ? AND type = 'pv'", Double.class, siteId);
-        return kwp == null ? 0 : kwp * 1000;
+        Double kw = jdbc.queryForObject("SELECT COALESCE(SUM(pv_capacity_kwp), 0) + COALESCE(SUM(bhkw_capacity_kw), 0) "
+                + "FROM asset WHERE site_id = ? AND type IN ('pv', 'bhkw')", Double.class, siteId);
+        return kw == null ? 0 : kw * 1000;
     }
 
     /** Ersetzt den Herzschlag-Spiegel der Anlage (eine Zeile je Anlage, nur Anzeige). */

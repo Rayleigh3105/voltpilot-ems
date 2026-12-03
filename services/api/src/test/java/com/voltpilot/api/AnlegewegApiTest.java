@@ -345,6 +345,26 @@ class AnlegewegApiTest {
         assertThat(speicher.getBody()).containsEntry("feld", "maxChargeKw");
     }
 
+    /**
+     * Die installierte elektrische Leistung des Biogas-/BHKW-Generators von Hand (vp-luox-antworten, luox
+     * F6): noch kein MaStR-Weg dafür, nur der Hand-Wert - setzt die BHKW-Summe wie {@link #modulleistungVonHand}
+     * die PV-Summe.
+     */
+    @Test
+    void bhkwLeistungVonHand() {
+        String t = registrieren("Biogas Meier", "zuhause");
+        Object site = post(t, "/api/v1/sites", Map.of("name", "Hof"), null).getBody().get("id");
+        ResponseEntity<String> ok = rest.exchange(url("/api/v1/sites/" + site + "/bhkw"), HttpMethod.PUT,
+                new HttpEntity<>(Map.of("capacityKw", 45.0), bearer(t)), String.class);
+        assertThat(ok.getStatusCode()).as(ok.getBody()).isEqualTo(HttpStatus.OK);
+        assertThat(ok.getBody()).contains("\"type\":\"bhkw\"").contains("\"bhkwCapacityKw\":45.0");
+
+        ResponseEntity<Map<String, Object>> falsch = rest.exchange(url("/api/v1/sites/" + site + "/bhkw"),
+                HttpMethod.PUT, new HttpEntity<>(Map.of("capacityKw", -1), bearer(t)), MAP);
+        assertThat(falsch.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(falsch.getBody()).containsEntry("code", "anfrage_ungueltig").containsEntry("feld", "capacityKw");
+    }
+
     // ---- F4: Fehler am Feld -------------------------------------------------------------------
 
     /** „29,995“ kW hieß „Bitte prüfen Sie den Namen“ - jetzt nennt die Antwort das Feld. */

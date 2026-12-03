@@ -28,17 +28,17 @@ Masssgeblich ist der Package-Doc-Kommentar in `edge-app/core/internal/vermarkter
 
 | Datei | Inhalt |
 |---|---|
-| `anschluss.json` | `{"partner":"luox","referenz_wp":12000}` - Partner-Id aus dem eingebetteten Katalog und die Referenzleistung der Anlage in Watt (F6: was sie bedeutet, entscheidet die zustellende Cloud) |
+| `anschluss.json` | `{"partner":"luox","referenz_wp":12000}` - Partner-Id aus dem eingebetteten Katalog und die Referenzleistung der Anlage in Watt (F6-Antwort luox 2026-12-03: installierte Leistung, bei Biogas die installierte elektrische Leistung des Generators; wie die Cloud das summiert, entscheidet sie, nicht die Box) |
 | `zugang/zugang.json` | Gegenstelle (`host`, `port`, `protokoll` udp/tcp), `tls_schluessel` (`tls_crypt`/`tls_auth`/`keine`), `gueltig_bis`, `fingerabdruck` |
 | `zugang/ca.pem`, `zugang/zertifikat.pem`, `zugang/schluessel.pem` | CA des Partners, Anlagen-Zertifikat, privater Schluessel |
 | `zugang/tls.key` | nur bei `tls_crypt`/`tls_auth` |
 
-Das Register-Bild, die Wortfolge (F3) und die Regeln kommen NIE aus der Zustellung, sondern aus dem eingebetteten Katalog (`catalog/direktvermarkter`); die Zustellung waehlt nur den Partner.
+Das Register-Bild, die Wortfolge (F3, von luox am 2026-12-03 bestaetigt: `little`) und die Regeln kommen NIE aus der Zustellung, sondern aus dem eingebetteten Katalog (`catalog/direktvermarkter`); die Zustellung waehlt nur den Partner.
 `anschluss.json` entfernen zieht den Anschluss zurueck: Tunnel aus, Firewall-Oeffnung weg, Schnittstelle zu.
 Das Loeschen der Zugangs-DATEIEN beim Rueckzug gehoert der Zustellung (Konzept §5.7 "Box loescht und quittiert") und ist hier bewusst nicht eingebaut.
 
 Offene Annahmen von luox bleiben markiert, je genau ein Wert:
-Wortfolge F3 (`wortfolge_laufzeit` in den Katalog-Vektoren), Verhalten bei veralteten Werten F8 (`bei_veraltet_laufzeit`), Bezugsgroesse der Vorgabe F5 (`vorgabe_wirkt_auf`, aufgeloeste Basis `einspeisung_netzpunkt`), Register 4 ohne Netzbetreiber-Signal F7 (`netzbetreiberOhneSignalPct` in `agent/direktvermarktung.go`), Port und Protokoll F1 (je Anlage in `zugang.json`).
+Verhalten bei veralteten Werten F8 (`bei_veraltet_laufzeit`), Bezugsgroesse der Vorgabe F5 (`vorgabe_wirkt_auf`, aufgeloeste Basis `einspeisung_netzpunkt`), Register 4 ohne Netzbetreiber-Signal F7 (`netzbetreiberOhneSignalPct` in `agent/direktvermarktung.go`), erlaubte VPN-Gegenstellen/Zertifikatserneuerung F1 (Port und Protokoll selbst sind seit der luox-Antwort 2026-12-03 geklaert: nur Modbus TCP 502, kein Ping und kein weiterer Dienst im Tunnel).
 
 ## Beweis ohne Hardware
 

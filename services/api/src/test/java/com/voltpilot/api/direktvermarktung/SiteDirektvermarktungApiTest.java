@@ -392,6 +392,32 @@ class SiteDirektvermarktungApiTest {
         assertThat(res.body().path("message").asText()).doesNotContain(erste.site().toString());
     }
 
+    /**
+     * {@code referenzFehlt} (vp-luox-antworten, luox F6): erst ohne jede installierte Erzeugerleistung
+     * wahr, wird mit einer PV-Leistung UND wieder mit einer BHKW-Leistung falsch - beide Erzeugerarten
+     * tragen zur Referenz bei (DirektvermarktungRepository.referenzWp summiert pv und bhkw), nie 0.
+     */
+    @Test
+    void referenzFehltBisEineInstallierteLeistungDaIst() throws Exception {
+        when(katalog.finde("luox")).thenReturn(LUOX);
+        Welt w = welt();
+        als(w, post(w.basis() + "/waehlen").content("{\"partner\":\"luox\"}").contentType(MediaType.APPLICATION_JSON));
+        Antwort zugestimmt = als(w, post(w.basis() + "/zustimmen").content("{\"textfassung\":\"x\"}")
+                .contentType(MediaType.APPLICATION_JSON));
+        assertThat(zugestimmt.body().path("referenzFehlt").asBoolean()).isTrue();
+
+        root.update("INSERT INTO asset (tenant_id, site_id, type, pv_capacity_kwp) VALUES (?, ?, 'pv', 9.8)",
+                w.mandant(), w.site());
+        Antwort mitPv = als(w, get(w.basis()));
+        assertThat(mitPv.body().path("referenzFehlt").asBoolean()).isFalse();
+
+        root.update("DELETE FROM asset WHERE site_id = ? AND type = 'pv'", w.site());
+        root.update("INSERT INTO asset (tenant_id, site_id, type, bhkw_capacity_kw) VALUES (?, ?, 'bhkw', 45.0)",
+                w.mandant(), w.site());
+        Antwort mitBhkw = als(w, get(w.basis()));
+        assertThat(mitBhkw.body().path("referenzFehlt").asBoolean()).isFalse();
+    }
+
     private static org.springframework.test.web.servlet.request.MockMultipartHttpServletRequestBuilder zugangUpload(
             Welt w, byte[] zip, String dateiname, String passwort) {
         return multipart(w.basis() + "/zugang")

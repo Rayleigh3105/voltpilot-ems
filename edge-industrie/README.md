@@ -155,6 +155,27 @@ ssh root@<pfc-ip> /etc/init.d/vp-vermarkter status    # dienst, zugang, openvpn,
 Der Zugang liegt unter `/home/voltpilot/vermarkter/zugang/`: `gegenstelle` (eine Zeile `host port proto`; Port und Protokoll sind bei luox offen, F1), `ca.pem`, `zertifikat.pem`, `schluessel.pem`, optional `ta.key` mit `ta-richtung`.
 Was nur ein echtes Gerät zeigen kann (PS-D11 bis PS-D13 am Test-PFC200), steht unten bei den Annahmen; alles andere belegt `test/vermarkter-probe.sh` mit einem echten Tunnel im Container.
 
+### Bereit für die erste echte Anlage (luox)
+
+luox hat am 2026-12-03 geantwortet: kein Testzugang vorab - "der Test erfolgt mit der ersten echten Anlage".
+Dieses Test-PFC200 (WAGO 750-8212, gerade in der Werkstatt) wird darum die erste echte Anlage für luox - jeder frühere Plan "erst mit Testzugang prüfen" wird hier zur Prüfliste **an der ersten Anlage**.
+Vor dieser Prüfliste gilt Werkstatt-Regel 5c unverändert: nichts behauptet luox-Kompatibilität gegenüber Kunden, bevor diese Liste durchlaufen und bestanden ist.
+
+Voraussetzung: der Anschluss ist im Portal angelegt, luox hat zugestimmt, die echte Zugangsdatei (ZIP mit Passwort) ist hochgeladen, die Anlage trägt eine positive Referenzleistung (sonst lehnt die Zustellung ab, §5.7 "ohne Referenz wird nicht zugestellt").
+
+| # | Prüfung | Erwartet / woran luox' Antwort vom 2026-12-03 das misst |
+|---|---|---|
+| 1 | Tunnel kommt hoch | `status` nennt `openvpn` und `tunnel` oben; Herzschlag `direktvermarktung.tunnel.handshake_am` wird frisch |
+| 2 | Nur Modbus TCP 502 im Tunnel | kein Ping, kein anderer Dienst nötig oder erreichbar (luox: „nein, keine weiteren benötigt") - die Firewall lässt ohnehin nur TCP 1512/502 durch, diese Prüfung bestätigt es an der echten Gegenstelle |
+| 3 | luox liest die Register | `direktvermarktung.letzte_abfrage_am` wird frisch; die gelesenen Werte (Einspeisung, Erzeugung, Referenz) ergeben bei luox sinnvolle kW, nicht das Zehnfache/Hundertste - belegt die Wortfolge „little" (niederwertiges Wort zuerst, Bytefolge big-endian) in echtem Betrieb |
+| 4 | Referenzleistung stimmt | `referenz_w` entspricht der installierten Leistung der Anlage in Watt (bei PV: Modulleistung Wp; bei BHKW/Biogas: installierte elektrische Leistung des Generators) - nicht 0, nicht erfunden |
+| 5 | Vorgabe wirkt | luox schreibt einen Prozentwert < 100 auf `vermarkter_vorgabe_pct`; die SPS bekommt einen Koppelbild-Wunsch `limit_w` mit Grund `vertrag` und begrenzt wirklich (PS-D Stufe 4/5) |
+| 6 | Lebenszeichen/Watchdog | luox schreibt `lebenszeichen` im erwarteten Takt; bleibt es aus, geht die Vorgabe nach der Frist in den Ruhewert (100 %) - F8 bleibt dabei offen (vorläufig `ausnahme_0x0b`), **diese Probe ist die Gelegenheit, luox nach dem tatsächlichen Verhalten bei veralteten Werten zu fragen** |
+| 7 | Keinen Einbaubeleg schicken | an dieser Anlage geht KEINE Einbaubeleg-/Inbetriebnahme-Mail an luox - luox braucht sie seit Wochen nicht mehr und meldet den Fernsteuerbarkeitsnachweis selbst an den Netzbetreiber |
+| 8 | Box-Tausch (falls im Testlauf getauscht wird) | dasselbe Zertifikat bleibt gültig und wandert mit der neuen Box, kein neuer Zugang nötig (luox-Bestätigung F15) |
+
+Was diese Liste NICHT beantwortet, bleibt offen und geht als Rückfrage an luox: die erlaubten VPN-Gegenstellen/Zertifikatserneuerung (Rest von F1), die Bezugsgröße der Vorgabe F5 (vorläufig `einspeisung_netzpunkt`), die feste Grenze in Register 4 ohne Netzbetreiber-Signal F7, und das Verhalten bei veralteten Werten F8 (Prüfung 6).
+
 ## Einstellungen
 
 `/home/voltpilot/konfig`, eine Angabe je Zeile in der Form `schluessel = wert`.

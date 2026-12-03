@@ -34,12 +34,53 @@ import {
   type DirektvermarktungStatus,
   type VerbindungsLinie,
 } from '../direktvermarktung';
-import { anlageRoute, hashForRoute } from '../nav';
+import { anlageRoute, aufbauHash, hashForRoute } from '../nav';
 import { LIVE_POLL_MS } from '../pollCadence';
 import { einstellungenHash } from '../settingsNav';
 import '../components/GeraetBrotkrume.css';
 import '../boxweg/BoxWeg.css';
 import './DirektvermarktungSection.css';
+
+/**
+ * Die installierte elektrische Leistung des Biogas-/BHKW-Generators von Hand (vp-luox-antworten, luox F6):
+ * noch kein MaStR-Weg dafür. Nur bei einer PV-Anlage bleibt der Aufbau-Link der richtige Ort (dort steht die
+ * Modulleistung); diese kleine Eingabe ist für die Anlagen, die keine Erzeuger-Einheit im Aufbau anlegen.
+ */
+function BhkwLeistungForm({ site, onGespeichert }: { site: Site; onGespeichert: () => void }) {
+  const [wert, setWert] = useState('');
+  const [speichert, setSpeichert] = useState(false);
+  const [fehler, setFehler] = useState<string | null>(null);
+
+  const speichern = async () => {
+    const kw = Number(wert.replace(',', '.'));
+    if (!Number.isFinite(kw) || kw <= 0) {
+      setFehler('Bitte die installierte elektrische Leistung in kW angeben, größer als 0.');
+      return;
+    }
+    setSpeichert(true);
+    setFehler(null);
+    try {
+      await api.saveBhkw(site.id, kw);
+      onGespeichert();
+    } catch {
+      setFehler('Das hat nicht geklappt. Bitte noch einmal versuchen.');
+    } finally {
+      setSpeichert(false);
+    }
+  };
+
+  return (
+    <span>
+      <Input aria-label="Installierte elektrische Leistung des BHKW/Biogas-Generators in kW" value={wert}
+        onChange={(e) => setWert(e.target.value)} inputMode="decimal" placeholder="z. B. 45" style={{ width: '6rem' }} />
+      {' kW '}
+      <button type="button" className="vp-linklike" disabled={speichert} onClick={() => void speichern()}>
+        Speichern
+      </button>
+      {fehler && <span className="vp-alert vp-alert-err" role="alert"> {fehler}</span>}
+    </span>
+  );
+}
 
 function Brotkrume({ site }: { site: Site }) {
   return (
@@ -544,6 +585,16 @@ export function DirektvermarktungSection({ site }: { site: Site }) {
             <span className="vp-status-dot" aria-hidden="true" />
             {a.statuszeile}
           </p>
+          {status.referenzFehlt && (
+            <div className="vp-alert vp-alert-info" role="status">
+              Es fehlt die installierte Leistung Ihrer Anlage - ohne sie kann {partnerName ?? partnerKuerzel} die
+              Vorgabe nicht auf Ihre Anlage umrechnen und bekommt darum noch keine Verbindung. Haben Sie eine
+              PV-Anlage?{' '}
+              <a className="vp-linklike" href={aufbauHash(site.id)}>Modulleistung jetzt im Aufbau ergänzen</a>.
+              Haben Sie einen Biogas-/BHKW-Generator? Seine installierte elektrische Leistung hier eintragen:{' '}
+              <BhkwLeistungForm site={site} onGespeichert={lade} />
+            </div>
+          )}
           {bild.zeigen && <Verbindungsbild partnerKuerzel={partnerKuerzel} {...bild} />}
           {ruhigerAlltag && vorgabePct != null && (
             <>

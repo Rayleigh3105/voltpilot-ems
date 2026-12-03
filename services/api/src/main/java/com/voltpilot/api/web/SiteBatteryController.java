@@ -11,6 +11,7 @@ import com.voltpilot.api.uems.BelegeImWeg;
 import com.voltpilot.api.uems.BerichtsBelege;
 import com.voltpilot.api.web.dto.DeviceDto;
 import com.voltpilot.api.web.dto.SaveBatteryRequest;
+import com.voltpilot.api.web.dto.SaveBhkwRequest;
 import com.voltpilot.api.web.dto.SavePvRequest;
 import com.voltpilot.api.web.dto.SiteAssetDto;
 import com.voltpilot.api.zugriff.Recht;
@@ -129,6 +130,20 @@ public class SiteBatteryController {
     public List<SiteAssetDto> savePv(@PathVariable UUID siteId, @Valid @RequestBody SavePvRequest request) {
         requireSite(siteId);
         assets.savePv(TenantContext.get(), siteId, request.capacityKwp());
+        return assets.findForSite(siteId);
+    }
+
+    /**
+     * Die installierte elektrische Leistung des Biogas-/BHKW-Generators von Hand (vp-luox-antworten,
+     * luox F6): die Referenzleistung für Direktvermarktung-Partner braucht sie, es gibt noch keinen
+     * MaStR-Weg dafür. Setzt die BHKW-Summe der Anlage wie {@code pv}. Antwortet mit allen Assets der Anlage.
+     */
+    @Transactional
+    @PutMapping("/bhkw")
+    @Recht(value = "geraet.einrichten", ziel = RechtZiel.ANLAGE)
+    public List<SiteAssetDto> saveBhkw(@PathVariable UUID siteId, @Valid @RequestBody SaveBhkwRequest request) {
+        requireSite(siteId);
+        assets.saveBhkw(TenantContext.get(), siteId, request.capacityKw());
         return assets.findForSite(siteId);
     }
 
