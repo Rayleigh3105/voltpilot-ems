@@ -152,6 +152,7 @@ jobs:
 
       - name: Maven test
         if: matrix.type == 'jvm'
+        timeout-minutes: 38
         working-directory: ${{ matrix.path }}
         run: bash "$GITHUB_WORKSPACE/tools/ci/mit-zeitgrenze.sh" 35 /tmp/ci-maven-test.log ./mvnw -B test
 
@@ -164,6 +165,7 @@ jobs:
 
       - name: Pytest
         if: matrix.type == 'python'
+        timeout-minutes: 42
         working-directory: ${{ matrix.path }}
         run: |
           bash "$GITHUB_WORKSPACE/tools/ci/mit-zeitgrenze.sh" 10 /tmp/ci-pip.log python -m pip install --upgrade pip
@@ -212,21 +214,25 @@ jobs:
 
       - name: Install dependencies
         if: matrix.type == 'frontend'
+        timeout-minutes: 18
         working-directory: ${{ matrix.path }}
         run: bash "$GITHUB_WORKSPACE/tools/ci/mit-zeitgrenze.sh" 15 /tmp/ci-npm-install.log npm install
 
       - name: Typecheck
         if: matrix.type == 'frontend'
+        timeout-minutes: 33
         working-directory: ${{ matrix.path }}
         run: bash "$GITHUB_WORKSPACE/tools/ci/mit-zeitgrenze.sh" 30 /tmp/ci-typecheck.log npm run typecheck
 
       - name: Vitest
         if: matrix.type == 'frontend'
+        timeout-minutes: 33
         working-directory: ${{ matrix.path }}
         run: bash "$GITHUB_WORKSPACE/tools/ci/mit-zeitgrenze.sh" 30 /tmp/ci-vitest.log npm test
 
       - name: Build
         if: matrix.type == 'frontend'
+        timeout-minutes: 33
         working-directory: ${{ matrix.path }}
         run: bash "$GITHUB_WORKSPACE/tools/ci/mit-zeitgrenze.sh" 30 /tmp/ci-build.log npm run build
 
@@ -254,14 +260,19 @@ jobs:
   # gemessen (derselbe Fuenftel, 173 Klassen) 31,4 -> 26,4 min. Gruene Achtel brauchten
   # 47,9 bis 84,1 min (Laeufe 693-715, /actions/tasks).
   #
-  # Zwei Zeitgrenzen je Teil (Lauf 715): die JOB-Grenze brach api-4 nach 90 min ab, und der
-  # Abbruch liess den Schritt "CI-Fehlerbericht" (`if: failure()`) nie laufen - die Nacht
-  # war rot ohne jeden Bericht in der CI-Issue. Darum begrenzt jetzt tools/ci/
-  # mit-zeitgrenze.sh den TESTSCHRITT auf 85 min (strenger als die 90 von vorher): laeuft
-  # ein Teil hinein, scheitert nur der Schritt, und der Bericht zeigt per Klassenbild, wo
-  # die Zeit hinging. Die Job-Grenze von 100 min schuetzt nur noch Checkout/Setup (unter
-  # Last ~8 min, Lauf 713) und den Berichtsschritt; die Tests selbst bekommen durch sie
-  # KEINE Minute mehr. Der Runner bricht jeden Job sonst nach 180 min ab (Lauf 578/582).
+  # Drei Zeitgrenzen je Teil (Lauf 715): die JOB-Grenze brach api-4 nach 90 min ab, und
+  # nach einem Job-Abbruch laeuft in Forgejo Actions KEIN Schritt mehr - weder failure()
+  # noch cancelled() noch always() (Probe-Lauf 716, Marker-Kommentare in Issue #2076) -,
+  # der Schritt "CI-Fehlerbericht" lief also nie, die Nacht war rot ohne jeden Bericht.
+  # Darum: (1) tools/ci/mit-zeitgrenze.sh begrenzt den TESTSCHRITT auf 85 min (strenger
+  # als die 90 von vorher) und schreibt den Abbruchgrund als letzte Logzeile - der
+  # Schritt scheitert nur, und der Bericht zeigt per Klassenbild, wo die Zeit hinging.
+  # (2) `timeout-minutes` am Schritt (88) als Rueckfalllinie, falls der Waechter selbst
+  # klemmt: nach einer SCHRITT-Grenze laufen failure()-Schritte nachweislich weiter
+  # (Probe-Lauf 717). (3) Die Job-Grenze von 100 min schuetzt nur noch Checkout/Setup
+  # (unter Last ~8 min, Lauf 713) und den Berichtsschritt; die Tests selbst bekommen
+  # durch sie KEINE Minute mehr. Der Runner bricht jeden Job sonst nach 180 min ab
+  # (Lauf 578/582).
 
   api-1:
     name: Test (api-1)
@@ -278,6 +289,7 @@ jobs:
           java-version: "21"
           cache: maven
       - name: Maven test (Teil 1 von 8)
+        timeout-minutes: 88
         run: bash tools/ci/mit-zeitgrenze.sh 85 /tmp/ci-api-1.log bash tools/tests/api-teil.sh 1 8
       - name: CI-Fehlerbericht
         if: failure()
@@ -302,6 +314,7 @@ jobs:
           java-version: "21"
           cache: maven
       - name: Maven test (Teil 2 von 8)
+        timeout-minutes: 88
         run: bash tools/ci/mit-zeitgrenze.sh 85 /tmp/ci-api-2.log bash tools/tests/api-teil.sh 2 8
       - name: CI-Fehlerbericht
         if: failure()
@@ -326,6 +339,7 @@ jobs:
           java-version: "21"
           cache: maven
       - name: Maven test (Teil 3 von 8)
+        timeout-minutes: 88
         run: bash tools/ci/mit-zeitgrenze.sh 85 /tmp/ci-api-3.log bash tools/tests/api-teil.sh 3 8
       - name: CI-Fehlerbericht
         if: failure()
@@ -350,6 +364,7 @@ jobs:
           java-version: "21"
           cache: maven
       - name: Maven test (Teil 4 von 8)
+        timeout-minutes: 88
         run: bash tools/ci/mit-zeitgrenze.sh 85 /tmp/ci-api-4.log bash tools/tests/api-teil.sh 4 8
       - name: CI-Fehlerbericht
         if: failure()
@@ -374,6 +389,7 @@ jobs:
           java-version: "21"
           cache: maven
       - name: Maven test (Teil 5 von 8)
+        timeout-minutes: 88
         run: bash tools/ci/mit-zeitgrenze.sh 85 /tmp/ci-api-5.log bash tools/tests/api-teil.sh 5 8
       - name: CI-Fehlerbericht
         if: failure()
@@ -398,6 +414,7 @@ jobs:
           java-version: "21"
           cache: maven
       - name: Maven test (Teil 6 von 8)
+        timeout-minutes: 88
         run: bash tools/ci/mit-zeitgrenze.sh 85 /tmp/ci-api-6.log bash tools/tests/api-teil.sh 6 8
       - name: CI-Fehlerbericht
         if: failure()
@@ -422,6 +439,7 @@ jobs:
           java-version: "21"
           cache: maven
       - name: Maven test (Teil 7 von 8)
+        timeout-minutes: 88
         run: bash tools/ci/mit-zeitgrenze.sh 85 /tmp/ci-api-7.log bash tools/tests/api-teil.sh 7 8
       - name: CI-Fehlerbericht
         if: failure()
@@ -446,6 +464,7 @@ jobs:
           java-version: "21"
           cache: maven
       - name: Maven test (Teil 8 von 8)
+        timeout-minutes: 88
         run: bash tools/ci/mit-zeitgrenze.sh 85 /tmp/ci-api-8.log bash tools/tests/api-teil.sh 8 8
       - name: CI-Fehlerbericht
         if: failure()
