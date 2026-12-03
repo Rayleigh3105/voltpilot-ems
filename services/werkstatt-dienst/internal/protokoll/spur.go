@@ -67,6 +67,37 @@ func (a *Ablage) SpurDerMAC(mac, ausser string) (Spur, bool, error) {
 	return Spur{}, false, nil
 }
 
+// SpurDerRef sucht in allen Protokollen den jüngsten Lauf dieser Werkstatt,
+// der einer Box die Referenz ref gegeben hat (Schritt programm belegt) und ihr
+// ein Passwort setzte. Anders als SpurDerMAC geht sie NICHT über die MAC: Die
+// wechselt am PFC200 zwischen gebrückter und getrennter Betriebsart; die
+// Referenz auf dem Gerät (/home/voltpilot/daten/ref) übersteht einen Werksreset
+// der Steuerung und bleibt stabil. false: kein solcher Lauf.
+func (a *Ablage) SpurDerRef(ref, ausser string) (Spur, bool, error) {
+	ref = strings.TrimSpace(ref)
+	if ref == "" {
+		return Spur{}, false, nil
+	}
+	laeufe, err := a.Laeufe() // neueste zuerst
+	if err != nil {
+		return Spur{}, false, err
+	}
+	for _, k := range laeufe {
+		if k == ausser {
+			continue
+		}
+		es, err := a.Lies(k)
+		if err != nil {
+			return Spur{}, false, err
+		}
+		s, _ := spurAus(k, es, "")
+		if s.Ref == ref && s.PasswortGesetzt {
+			return s, true, nil
+		}
+	}
+	return Spur{}, false, nil
+}
+
 func spurAus(k string, es []Eintrag, mac string) (Spur, bool) {
 	s := Spur{Lauf: k}
 	passt := false

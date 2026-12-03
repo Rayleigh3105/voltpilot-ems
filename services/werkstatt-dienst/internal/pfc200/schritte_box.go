@@ -37,6 +37,26 @@ const (
 	tunnelProgramm = "/home/voltpilot/wartung/vp-wartung"
 )
 
+// befehlAufraeumen entfernt, was edge-industrie/install.sh und wartung.sh auf
+// dem Gerät anlegen, bevor neu eingespielt wird: erst die Dienste anhalten
+// (Fehler egal, vielleicht laufen sie nicht), dann die Start-Links und
+// Dienst-Skripte, dann alles unter /home/voltpilot (Loader, Einstellungen,
+// bestätigte Fassung, Daten, Tunnel-Schlüssel und -Einstellungen). Die SPS,
+// ihre Laufzeit, die Firewall und die Netzeinstellungen fasst er nicht an - wie
+// die Skripte, die er rückgängig macht. Der Benutzer voltpilot bleibt (install.sh
+// legt ihn nur an, wenn er fehlt).
+const befehlAufraeumen = `for d in vp-edge-industrie vp-edge-light vp-wartung vp-vermarkter; do
+  [ ! -x /etc/init.d/$d ] || /etc/init.d/$d stop >/dev/null 2>&1 || true
+done
+rm -f /etc/rc.d/*vp-edge-industrie /etc/rc.d/*vp-edge-light /etc/rc.d/*vp-wartung /etc/rc.d/*vp-vermarkter
+rm -f /etc/init.d/vp-edge-industrie /etc/init.d/vp-edge-light /etc/init.d/vp-wartung /etc/init.d/vp-vermarkter
+rm -rf ` + geraetHeim + `
+sync
+echo "edge=$(if [ -e /etc/init.d/vp-edge-industrie ] || [ -e /etc/init.d/vp-edge-light ]; then echo ja; else echo nein; fi)"
+echo "wartung=$(if [ -e ` + dienstWartung + ` ]; then echo ja; else echo nein; fi)"
+echo "rc=$(ls /etc/rc.d 2>/dev/null | grep -c vp-)"
+echo "heim=$(if [ -e ` + geraetHeim + ` ]; then echo da; else echo weg; fi)"`
+
 // ---- Edge Industrie ---------------------------------------------------------------
 
 // skripte packt den Skriptstand der Freigabe aus, legt Programm und
@@ -122,6 +142,21 @@ func (l *Lauf) programmEinspielen(ctx context.Context, k *lauf.Kontext) (protoko
 		env = append(env, "VP_INDUSTRIE_MANIFEST="+l.pfadManifest)
 	}
 	b := protokoll.Beleg{}
+	if l.aufraeumen {
+		// Ein Gerät im Werkszustand, das aber noch Edge Industrie / den Tunnel
+		// eines nicht fertigen Laufs DIESER Werkstatt trägt (Schritt erkennen,
+		// über die Referenz nachgewiesen): Dienste anhalten, Start-Links,
+		// Dienst-Skripte und /home/voltpilot entfernen, bevor neu eingespielt wird.
+		w, err := l.werte(ctx, befehlAufraeumen)
+		if err != nil {
+			return b, fmt.Errorf("Reste eines eigenen, nicht fertigen Laufs entfernen: %w", err)
+		}
+		if w["edge"] != "nein" || w["wartung"] != "nein" || w["rc"] != "0" || w["heim"] != "weg" {
+			return b, fmt.Errorf("nach dem Aufräumen liegen noch Reste (Edge %s, Tunnel %s, %s Start-Links, %s %s)", w["edge"], w["wartung"], orNull(w["rc"]), geraetHeim, w["heim"])
+		}
+		b = b.Mit("aufgeraeumt", "Dienste angehalten, Dienst-Skripte, Start-Links und "+geraetHeim+" des Laufs "+l.aufraeumenVon+" entfernt: Die Box bekommt eine neue Referenz und einen neuen Geräteschlüssel")
+		l.aufraeumen, l.reste = false, false
+	}
 	if l.reste {
 		// Nur auf einem Gerät im Werkszustand (Schritt erkennen), und nur
 		// dieser eine feste Ort: Daten, Fassung und Tunnel eines früheren Laufs.
