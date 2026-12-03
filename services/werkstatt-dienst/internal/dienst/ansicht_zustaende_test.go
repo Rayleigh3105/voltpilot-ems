@@ -26,6 +26,22 @@ import (
 	"golang.org/x/crypto/ssh"
 )
 
+// warteAufStand wartet, bis der Stand des Laufs fertig erfüllt - mit einer
+// großzügigen Wanduhr-Frist statt einer festen Schleifenzahl, damit ein
+// lastbedingt langsamer CI-Runner (geteilt, unter -race) den Lauf nicht
+// fälschlich als „kommt nicht an" meldet (Issue #1995). Ein fertiger Lauf
+// kehrt sofort zurück; nur ein wirklich hängender wartet die Frist aus.
+func warteAufStand(t *testing.T, l *lauf.Lauf, fertig func(lauf.Stand) bool) {
+	t.Helper()
+	ende := time.Now().Add(60 * time.Second)
+	for !fertig(l.Stand()) {
+		if time.Now().After(ende) {
+			t.Fatalf("Lauf kommt nicht an: %+v", l.Stand())
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+}
+
 const ansichtZustaende = "../../../../docs/contracts/werkstatt-ansicht-v1.zustaende.json"
 
 const zustaendeFreigabe = `{"schema":"vp-werkstatt-freigabe.v1","kennung":"2026-11-mango-1","box_art":"mango","erteilt_von":"Betreiber",
@@ -156,20 +172,15 @@ func TestAnsichtZustaende(t *testing.T) {
 		l := lauf.Neu(jetzt, "2026-11-mango-1", "mango")
 		laufen.Add(1)
 		go func() { defer laufen.Done(); laeufer.Fahre(ctx, l, nil, schritte) }()
-		// 2000 statt vormals 500: dieselbe Frist wie schon im PFC200-Vektor
-		// (ansicht_zustaende_pfc200_test.go) - jeder Aufruf durchläuft bis zu
-		// len(echte) belegte Schritte, jeder mit einem eigenen Protokoll-
-		// Schreibzugriff, bevor der hängende Schritt selbst erreicht ist. Auf
-		// dem CI-Runner (geteilt, unter -race) reichten 500 * 5 ms (2,5 s)
-		// nicht: Issue #1995, Lauf 649, hielt genau am Schritt
-		// tunnel_schluessel mit "Lauf kommt nicht an", obwohl der Stand zu
-		// diesem Zeitpunkt den gesuchten Zustand schon fast erreicht hatte.
-		for i := 0; !fertig(l.Stand()); i++ {
-			if i > 2000 {
-				t.Fatalf("Lauf kommt nicht an: %+v", l.Stand())
-			}
-			time.Sleep(5 * time.Millisecond)
-		}
+		// Auf den Stand warten, nicht eine feste Zahl von Durchläufen zählen:
+		// Der Lauf-Goroutine durchläuft bis zu len(echte) belegte Schritte, jeder
+		// mit eigenem Protokoll-Schreibzugriff. Auf dem geteilten CI-Runner (unter
+		// -race) bekommt sie zeitweise so wenig CPU, dass eine feste Schleifenzahl
+		// (vormals 500, dann 2000 * 5 ms) ablief, bevor sie fertig war - der Stand
+		// war fast am Ziel, der Zähler aber leer (Issue #1995, Läufe 649/713/720).
+		// Eine großzügige Wanduhr-Frist toleriert diese Last; ein fertiger Lauf
+		// kehrt sofort zurück, nur ein wirklich hängender wartet sie aus.
+		warteAufStand(t, l, fertig)
 		return l
 	}
 	zustand := func(z lauf.Zustand, schritt string) func(lauf.Stand) bool {
