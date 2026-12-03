@@ -195,12 +195,7 @@ func TestAnsichtZustaendePFC200(t *testing.T) {
 		l := lauf.Neu(jetzt, f.Kennung, freigabe.PFC200)
 		laufen.Add(1)
 		go func() { defer laufen.Done(); laeufer.Fahre(ctx, l, nil, schritte) }()
-		for i := 0; !fertig(l.Stand()); i++ {
-			if i > 2000 {
-				t.Fatalf("Lauf kommt nicht an: %+v", l.Stand())
-			}
-			time.Sleep(5 * time.Millisecond)
-		}
+		warteAufStand(t, l, fertig)
 		return l
 	}
 	zustand := func(z lauf.Zustand, schritt string) func(lauf.Stand) bool {
