@@ -1,0 +1,41 @@
+# TEMPORAERE Probe (vp-nachtlauf-api4-timeout): Laeuft nach einem Abbruch
+# durch die JOB-Zeitgrenze noch irgendein Schritt (failure/cancelled/always)?
+# Ergebnisse als Kommentare an Issue #2076; die Datei wird nach der Auswertung
+# wieder entfernt und laeuft nur auf dem Aufgaben-Branch.
+name: Probe Job-Zeitgrenze
+on:
+  push:
+    branches: [fm/vp-nachtlauf-api4-timeout]
+
+jobs:
+  job-grenze:
+    runs-on: ubuntu-latest-mo
+    timeout-minutes: 1
+    env:
+      FORGEJO_USERNAME: ${{ secrets.FORGEJO_USERNAME }}
+      FORGEJO_PASSWORD: ${{ secrets.FORGEJO_PASSWORD }}
+    steps:
+      - name: Haenger (laeuft in die Job-Grenze)
+        run: |
+          curl -fsS -u "$FORGEJO_USERNAME:$FORGEJO_PASSWORD" -X POST -H "Content-Type: application/json" \
+            "$GITHUB_SERVER_URL/api/v1/repos/$GITHUB_REPOSITORY/issues/2076/comments" \
+            -d "{\"body\":\"job-grenze $(date -u +%H:%M:%S): beginn, schlafe 300 s gegen eine 60-s-Jobgrenze (curl und Secrets funktionieren also)\"}"
+          sleep 300
+      - name: failure nach Jobgrenze
+        if: failure()
+        run: |
+          curl -fsS -u "$FORGEJO_USERNAME:$FORGEJO_PASSWORD" -X POST -H "Content-Type: application/json" \
+            "$GITHUB_SERVER_URL/api/v1/repos/$GITHUB_REPOSITORY/issues/2076/comments" \
+            -d "{\"body\":\"job-grenze $(date -u +%H:%M:%S): failure()-Schritt lief nach dem Job-Abbruch\"}"
+      - name: cancelled nach Jobgrenze
+        if: cancelled()
+        run: |
+          curl -fsS -u "$FORGEJO_USERNAME:$FORGEJO_PASSWORD" -X POST -H "Content-Type: application/json" \
+            "$GITHUB_SERVER_URL/api/v1/repos/$GITHUB_REPOSITORY/issues/2076/comments" \
+            -d "{\"body\":\"job-grenze $(date -u +%H:%M:%S): cancelled()-Schritt lief nach dem Job-Abbruch\"}"
+      - name: always nach Jobgrenze
+        if: always()
+        run: |
+          curl -fsS -u "$FORGEJO_USERNAME:$FORGEJO_PASSWORD" -X POST -H "Content-Type: application/json" \
+            "$GITHUB_SERVER_URL/api/v1/repos/$GITHUB_REPOSITORY/issues/2076/comments" \
+            -d "{\"body\":\"job-grenze $(date -u +%H:%M:%S): always()-Schritt lief nach dem Job-Abbruch\"}"

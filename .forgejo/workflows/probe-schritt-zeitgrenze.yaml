@@ -1,0 +1,49 @@
+# TEMPORAERE Probe (vp-nachtlauf-api4-timeout): Was greift in Forgejo Actions
+# bei einer SCHRITT-Zeitgrenze? Ergebnisse als Kommentare an Issue #2076; die
+# Datei wird nach der Auswertung wieder entfernt und laeuft nur auf dem
+# Aufgaben-Branch.
+name: Probe Schritt-Zeitgrenze
+on:
+  push:
+    branches: [fm/vp-nachtlauf-api4-timeout]
+
+jobs:
+  schritt-grenze:
+    runs-on: ubuntu-latest-mo
+    timeout-minutes: 6
+    env:
+      FORGEJO_USERNAME: ${{ secrets.FORGEJO_USERNAME }}
+      FORGEJO_PASSWORD: ${{ secrets.FORGEJO_PASSWORD }}
+    steps:
+      - name: Marker-Hilfe und coreutils timeout pruefen
+        run: |
+          melde() {
+            curl -fsS -u "$FORGEJO_USERNAME:$FORGEJO_PASSWORD" -X POST -H "Content-Type: application/json" \
+              "$GITHUB_SERVER_URL/api/v1/repos/$GITHUB_REPOSITORY/issues/2076/comments" \
+              -d "{\"body\":\"schritt-grenze $(date -u +%H:%M:%S): $1\"}"
+          }
+          set +e
+          timeout 5s sleep 10
+          rc=$?
+          set -e
+          melde "beginn; coreutils timeout exit=$rc (124 = vorhanden und greift)"
+      - name: Schritt mit eigener timeout-minutes
+        timeout-minutes: 1
+        run: |
+          echo "schlafe 150 s gegen eine 60-s-Schrittgrenze"
+          sleep 150
+          curl -fsS -u "$FORGEJO_USERNAME:$FORGEJO_PASSWORD" -X POST -H "Content-Type: application/json" \
+            "$GITHUB_SERVER_URL/api/v1/repos/$GITHUB_REPOSITORY/issues/2076/comments" \
+            -d "{\"body\":\"schritt-grenze $(date -u +%H:%M:%S): timeout-minutes am Schritt griff NICHT (sleep 150 lief durch)\"}"
+      - name: failure nach Schrittgrenze
+        if: failure()
+        run: |
+          curl -fsS -u "$FORGEJO_USERNAME:$FORGEJO_PASSWORD" -X POST -H "Content-Type: application/json" \
+            "$GITHUB_SERVER_URL/api/v1/repos/$GITHUB_REPOSITORY/issues/2076/comments" \
+            -d "{\"body\":\"schritt-grenze $(date -u +%H:%M:%S): failure()-Schritt lief nach der Schrittgrenze\"}"
+      - name: always nach Schrittgrenze
+        if: always()
+        run: |
+          curl -fsS -u "$FORGEJO_USERNAME:$FORGEJO_PASSWORD" -X POST -H "Content-Type: application/json" \
+            "$GITHUB_SERVER_URL/api/v1/repos/$GITHUB_REPOSITORY/issues/2076/comments" \
+            -d "{\"body\":\"schritt-grenze $(date -u +%H:%M:%S): always()-Schritt lief\"}"
