@@ -90,7 +90,7 @@
         "titel": "Die Brücke der Werkbank war kurz weg - nicht die Mango.",
         "schritte": [
           "Die Brücke ist der kleine Rechner (Raspberry Pi), über den die Werkbank die Mango erreicht. Am Pi nachsehen: Strom steckt, die Leuchte ist an, das WLAN ist da.",
-          "Die fertigen Schritte bleiben. Antwortet die Brücke wieder, macht der Dienst von selbst weiter."
+          "Antwortet die Brücke wieder: „Nochmal versuchen\" drücken oder das orange Kabel kurz abziehen. Der Dienst beginnt dann einen neuen Lauf."
         ],
         "selbst": true,
         "zur_seite": false

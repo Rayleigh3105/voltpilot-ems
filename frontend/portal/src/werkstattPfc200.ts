@@ -147,7 +147,7 @@ export const WAS_PFC200: Record<string, string> = {
   bruecke_nicht_bereit:
     'Die Brücke der Werkbank - ein kleiner Rechner (Raspberry Pi) mit dem orangen Kabel - antwortet nicht. Über sie erreicht der Dienst den PFC200; sie ist nicht der PFC200 selbst.',
   bruecke_weg:
-    'Der Dienst erreicht den PFC200 nur über die Brücke der Werkbank - einen kleinen Rechner (Raspberry Pi) mit dem orangen Kabel. Die war während des Laufs kurz weg, nicht der PFC200. Die fertigen Schritte bleiben; der Lauf ist nur angehalten.',
+    'Der Dienst erreicht den PFC200 nur über die Brücke der Werkbank - einen kleinen Rechner (Raspberry Pi) mit dem orangen Kabel. Die war während des Laufs kurz weg, nicht der PFC200. Der Lauf ist angehalten; was fertig ist, siehst du rechts unter „Wo der Lauf steht".',
   startet: 'Er meldet sich, nimmt aber noch keine Anmeldung an. Der Dienst beginnt erst, wenn er zweimal hintereinander gleich antwortet.',
   keine_box: 'Das Kabel steckt, aber an ihm meldet sich noch niemand. Ein PFC200 ab Werk hat ohne den Handgriff „feste Adresse“ keine Adresse.',
   kein_kabel: 'Das orange Kabel WERKSTATT steckt in keinem PFC200.',
@@ -230,6 +230,17 @@ export const HANDGRIFF_WERKSRESET: readonly HandgriffSchritt[] = [
     text: 'Den Betriebsartenschalter zurück auf RUN stellen; SYS wird stetig grün (der PFC200 startet neu, ein bis zwei Minuten). Er ist danach wie ab Werk, ein SPS-Programm auf dem Gerät ist damit gelöscht. Blinkt SYS weiter rot und grün, steht der Schalter noch auf RESET - dann auf RUN stellen.',
     bild: { schalter: 'run', rst: false, sys: 'gruen', kabel: 'x2' },
   },
+];
+
+/**
+ * Was die Bildfolge des Werksresets NICHT zeigt: kurze Hinweise darunter, KEINE
+ * zweite Schrittliste (die Bilder mit ihren Beschriftungen tragen den Ablauf).
+ */
+export const PFC_RESET_HINWEISE: readonly string[] = [
+  'Nach Schritt 4 ein bis zwei Minuten warten, bis SYS stetig grün leuchtet - erst dann ist der PFC200 wie ab Werk.',
+  'Blinkt SYS weiter rot und grün, steht der Betriebsartenschalter noch auf RESET. Dann auf RUN stellen.',
+  'Das orange Kabel WERKSTATT bleibt in der Buchse X2, X1 bleibt leer. Strom bleibt die ganze Zeit dran.',
+  'Der Werksreset löscht ein SPS-Programm auf dem Gerät.',
 ];
 
 /** Der eine Handgriff, auf den ein Lauf wartet: Schalter auf RUN. */

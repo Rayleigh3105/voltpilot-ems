@@ -93,13 +93,14 @@ for (const breite of [1440, 375]) {
         await bilderPassen(page);
       }
       if (zustand === 'bruecke_weg') {
-        // Klar: Es geht um die Brücke (Raspberry Pi mit orangem Kabel), nicht um den PFC200;
-        // die fertigen Schritte bleiben, der Lauf ist nur angehalten (kein „gescheitert“).
+        // Klar: Es geht um die Brücke (Raspberry Pi mit orangem Kabel), nicht um den
+        // PFC200; und ehrlich, was passiert: „Nochmal versuchen“ → ohne Werksreset
+        // neu, der Dienst räumt selbst auf (keine Versprechen, die der Code nicht hält).
         await expect(wsb).toContainText('Raspberry Pi');
-        await expect(wsb).toContainText('Die fertigen Schritte des Laufs bleiben');
-        await expect(wsb).toContainText('nicht abziehen und nicht zurücksetzen');
+        await expect(wsb).toContainText('ohne Werksreset neu');
+        await expect(wsb).toContainText('räumt dabei selbst auf');
+        await expect(wsb).not.toContainText('macht der Dienst von selbst weiter');
         await expect(page.locator('[data-bild="pi"]')).toBeVisible();
-        await expect(page.getByTestId('wsb-selbst')).toHaveAttribute('data-selbst', 'ja');
       }
       if (zustand.startsWith('wartet_')) await bilderPassen(page);
       if (zustand === 'angehalten_passwort_fremd') await expect(page.getByTestId('wsb-bild')).toHaveCount(0);

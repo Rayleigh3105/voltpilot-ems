@@ -275,12 +275,18 @@ describe('Werkstatt, PFC200: jeder Zustand des Dienstes', () => {
     // Der Schritt zurück auf RUN: SYS wird stetig grün (der Schalter darf nicht auf RESET bleiben).
     expect(folge[3]).toHaveAttribute('data-sys', 'gruen');
     expect(folge[2]).toHaveAttribute('data-sys', 'rotgruen');
+    // Die Bilder tragen den Ablauf (Beschriftungen an den Teilschritten) …
+    expect(bilder[0]).toHaveTextContent('Schalter auf RUN, SYS wird grün');
+    expect(bilder[0]).toHaveTextContent('Reset länger als 8 Sekunden');
+    // … darunter NUR kurze Hinweise (keine zweite Schrittliste, die die Bilder wiederholt).
     const loesung = screen.getByTestId('wsb-loesung');
-    expect(loesung).toHaveTextContent('bis die Leuchte SYS abwechselnd rot und grün blinkt');
-    expect(loesung).toHaveTextContent('Betriebsartenschalter zurück auf RUN');
-    expect(loesung).toHaveTextContent('steht der Schalter noch auf RESET');
-    expect(loesung).toHaveTextContent('ein SPS-Programm auf dem Gerät ist damit gelöscht');
-    expect(loesung).toHaveTextContent('länger als 8 Sekunden');
+    expect(loesung).toHaveTextContent('Dabei gilt');
+    expect(loesung).toHaveTextContent('bis SYS stetig grün leuchtet');
+    expect(loesung).toHaveTextContent('steht der Betriebsartenschalter noch auf RESET');
+    expect(loesung).toHaveTextContent('bleibt in der Buchse X2');
+    expect(loesung).toHaveTextContent('löscht ein SPS-Programm');
+    // Nicht die siebte Schrittnummer als Textliste.
+    expect(loesung.querySelector('.vp-wsb-schritte')).toBeNull();
     expect(screen.getByTestId('wsb-selbst')).toHaveAttribute('data-selbst', 'ja');
     expect(screen.getByTestId('wsb-knopf-zur-seite')).toBeInTheDocument();
   });

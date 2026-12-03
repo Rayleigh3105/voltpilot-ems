@@ -619,6 +619,15 @@ function livePfc200(code: string, a: WerkstattAnsicht): LivePunkt[] | null {
       { zustand: 'offen', text: 'Lauf beginnt von selbst' },
     ];
   }
+  // Brücke während des Laufs weg: Der Lauf ist angehalten; der Dienst läuft
+  // nicht von selbst weiter, sondern erst, wenn du „Nochmal versuchen" drückst.
+  // Dann fängt er ohne Werksreset neu an (Punkt 2) und räumt dabei selbst auf.
+  if (code === 'bruecke_weg') {
+    return [
+      { zustand: 'lauf', text: 'Brücke (Raspberry Pi) prüfen, dann „Nochmal versuchen" drücken', tut: 'Danach fängt der Dienst ohne Werksreset neu an und räumt selbst auf.' },
+      { zustand: 'offen', text: 'Neuer Lauf; der PFC200 bekommt eine neue Referenz' },
+    ];
+  }
   return null;
 }
 

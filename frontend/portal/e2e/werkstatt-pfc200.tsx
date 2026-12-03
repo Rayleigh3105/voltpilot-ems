@@ -85,7 +85,7 @@ function ansicht(): WerkstattAnsicht {
       zur_seite: false,
       schritte: [
         'Die Brücke ist der kleine Rechner (Raspberry Pi) mit dem orangen Kabel, über den die Werkbank den PFC200 erreicht. Am Pi nachsehen: Strom steckt, die Leuchte ist an, das WLAN ist da.',
-        'Die fertigen Schritte des Laufs bleiben. Antwortet die Brücke wieder, macht der Dienst von selbst weiter - den PFC200 nicht abziehen und nicht zurücksetzen.',
+        'Antwortet die Brücke wieder, „Nochmal versuchen“ drücken: Der Dienst fängt ohne Werksreset neu an und räumt dabei selbst auf; der PFC200 bekommt eine neue Referenz. Den PFC200 nicht selbst zurücksetzen.',
       ],
     };
     a.anschluss_fall = undefined;
