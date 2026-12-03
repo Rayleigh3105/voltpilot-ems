@@ -2,6 +2,7 @@ package com.voltpilot.api;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.catchThrowable;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -89,6 +90,35 @@ class TestDatenbankTest {
                     + " AND backend_type = 'TimescaleDB Background Worker Scheduler'")).hasSize(1);
         } finally {
             zweite.stop();
+        }
+    }
+
+    /**
+     * Ein Startversuch je Testlauf und Befehl (Nachtlauf #715: wiederholte 5-Minuten-Wartezeiten je
+     * Klasse rissen die Job-Zeitgrenze, der Abbruch ließ den CI-Fehlerbericht nie laufen). Der
+     * Befehl {@code false} endet sofort mit Exitcode 1, der Fehlschlag kostet also keine Wartezeit;
+     * der Schlüssel der Startversuche ist der Befehl, darum vergiftet er keinen echten Cluster.
+     */
+    @Test
+    void nachEinemGescheitertenStartVersuchtKeineSpaetereKlasseEinenNeuen() {
+        docker();
+        TestDatenbank erste = new TestDatenbank().withCommand("false");
+        Throwable ersterFehler = catchThrowable(erste::start);
+        assertThat(ersterFehler).as("der Befehl false lässt den einen Startversuch scheitern").isNotNull();
+
+        TestDatenbank zweite = new TestDatenbank().withCommand("false");
+        assertThatThrownBy(zweite::start)
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("ein Startversuch je Testlauf")
+                .cause().as("derselbe Fehler, kein neuer Startversuch").isSameAs(ersterFehler);
+
+        // Der geteilte Standard-Cluster (anderer Befehl) bleibt unberührt.
+        TestDatenbank normal = new TestDatenbank();
+        normal.start();
+        try {
+            assertThat(normal.getDatabaseName()).startsWith("test_");
+        } finally {
+            normal.stop();
         }
     }
 

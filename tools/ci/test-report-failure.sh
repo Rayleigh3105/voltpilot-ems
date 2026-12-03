@@ -170,6 +170,50 @@ case "$body5" in
 esac
 
 echo
+echo "== Maven-Log bekommt ein Klassenbild (begonnen/beendet, Dauer je Klasse) =="
+{
+	printf '[INFO] Running com.example.SchnellTest\n'
+	printf '[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.5 s -- in com.example.SchnellTest\n'
+	printf '[INFO] Running com.example.LangsamTest\n'
+	printf '[ERROR] Tests run: 1, Failures: 0, Errors: 1, Skipped: 0, Time elapsed: 300.2 s <<< FAILURE! -- in com.example.LangsamTest\n'
+	printf '[INFO] Running com.example.HaengerTest\n'
+	printf 'kein Ende mehr: der Teil wurde hier abgebrochen\n'
+} >"$TMP/maven.log"
+
+out6="$(FORGEJO_USERNAME=vp FORGEJO_PASSWORD=vp \
+	GITHUB_SERVER_URL="http://127.0.0.1:$PORT" GITHUB_REPOSITORY="$REPO" \
+	GITHUB_SHA=klassen GITHUB_WORKFLOW=Nightly GITHUB_RUN_NUMBER=715 \
+	"$HERE/report-failure.sh" "Test (api-4)" "$TMP/maven.log")"
+eq "haengt weiter an Issue #1" "report-failure.sh: Bericht an Issue #1 angehaengt (http://127.0.0.1:$PORT/api/v1/repos/$REPO)" "$out6"
+
+kommentare6="$(curl -fsS -H "$AUTH" "http://127.0.0.1:$PORT/api/v1/repos/$REPO/issues/1/comments")"
+body6="$(printf '%s' "$kommentare6" | python3 -c 'import json,sys; print(json.load(sys.stdin)[-1])')"
+case "$body6" in
+*"Klassenbild"*) ok "hat einen Abschnitt 'Klassenbild'" ;;
+*) bad "hat einen Abschnitt 'Klassenbild'" "Abschnitt vorhanden" "$body6" ;;
+esac
+case "$body6" in
+*"Begonnen, aber nicht beendet"*com.example.HaengerTest*) ok "nennt die begonnene, nie beendete Klasse (HaengerTest)" ;;
+*) bad "nennt die begonnene, nie beendete Klasse" "HaengerTest unter 'nicht beendet'" "$body6" ;;
+esac
+case "$body6" in
+*"300.2 s  com.example.LangsamTest"*) ok "nennt die langsamste Klasse mit ihrer Dauer" ;;
+*) bad "nennt die langsamste Klasse mit ihrer Dauer" "300.2 s LangsamTest" "$body6" ;;
+esac
+case "$body6" in
+*"Begonnen: 3 Klassen, beendet: 2 (davon rot: 1)"*) ok "zaehlt begonnene, beendete und rote Klassen" ;;
+*) bad "zaehlt begonnene, beendete und rote Klassen" "Begonnen: 3 ... beendet: 2 (davon rot: 1)" "$body6" ;;
+esac
+
+echo
+echo "== ein Log ohne Surefire-Zeilen bekommt KEIN Klassenbild =="
+body_klein="$(printf '%s' "$kommentare6" | python3 -c 'import json,sys; print(json.load(sys.stdin)[0])')"
+case "$body_klein" in
+*"Klassenbild"*) bad "klein.log hat kein Klassenbild" "kein Abschnitt" "$body_klein" ;;
+*) ok "klein.log hat kein Klassenbild" ;;
+esac
+
+echo
 echo "== zu wenige Argumente bricht laut ab =="
 fails "ohne Log-Datei" env FORGEJO_USERNAME=vp FORGEJO_PASSWORD=vp "$HERE/report-failure.sh" "Test (Go, Skripte)"
 

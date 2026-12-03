@@ -21,6 +21,12 @@
 # "FAILED "/"ERROR "/"=== FAILURES ===") und haengt ab dort einen Ausschnitt
 # an - vor dem unveraenderten Tail der letzten 200 Zeilen.
 #
+# Fuer Maven-Logs kommt ein "Klassenbild" dazu: welche Testklassen begonnen
+# und (nicht) beendet wurden, und die langsamsten Klassen mit Dauer. Grund
+# (Lauf 715, api-4): wird ein Teil von einer Zeitgrenze beendet, steht die
+# Ursache nicht in den letzten Zeilen - lesbar ist sie nur als "welche Klasse
+# lief zuletzt an und wurde nie fertig, und wohin ging die Zeit".
+#
 # Absichtlich klein und ohne Workflow-Bezug, damit der nightly-Lauf denselben
 # Weg spaeter ohne Aenderung hier mitbenutzen kann. Fehlende Log-Dateien
 # werden stillschweigend ausgelassen (ein fruehgescheiterter Schritt laesst
@@ -47,6 +53,50 @@ report_failure_first_error_excerpt() {
 	# fertig schreibt, bevor `head` die Pipe schliesst). `head` hat seine
 	# Ausgabe in jedem Fall schon vollstaendig geliefert, wenn das passiert.
 	tail -n "+$line" "$log" | head -n 200 || true
+}
+
+# report_failure_maven_klassenbild <log-datei> - fasst fuer ein Maven-Log
+# zusammen, welche Testklassen begonnen und (nicht) beendet wurden und welche
+# am laengsten liefen; leer fuer Logs ohne Surefire-"Running"-Zeilen.
+report_failure_maven_klassenbild() {
+	python3 - "$1" <<'PYEOF' || true
+import re, sys
+
+begonnen = []
+beendet = {}
+rot = set()
+r_run = re.compile(r"\[INFO\] Running (\S+)")
+r_done = re.compile(r"Tests run:.*Time elapsed: ([0-9][0-9.,]*) s.*-- in (\S+)")
+with open(sys.argv[1], errors="replace") as f:
+    for zeile in f:
+        m = r_run.search(zeile)
+        if m:
+            begonnen.append(m.group(1))
+            continue
+        m = r_done.search(zeile)
+        if m:
+            beendet[m.group(2)] = float(m.group(1).replace(",", "."))
+            if "FAILURE!" in zeile or "ERROR!" in zeile:
+                rot.add(m.group(2))
+if not begonnen:
+    sys.exit(0)
+offen = [k for k in begonnen if k not in beendet]
+print(f"Begonnen: {len(begonnen)} Klassen, beendet: {len(beendet)}"
+      f" (davon rot: {len(rot)}), Dauer der beendeten zusammen: {sum(beendet.values()) / 60:.1f} min")
+if offen:
+    print()
+    print("Begonnen, aber nicht beendet (hier hing oder endete der Teil):")
+    for k in offen:
+        print("  " + k)
+print()
+print("Zuletzt begonnen:")
+for k in begonnen[-5:]:
+    print("  " + k + ("" if k in beendet else "  <- nicht beendet"))
+print()
+print("Langsamste beendete Klassen:")
+for k, s in sorted(beendet.items(), key=lambda kv: -kv[1])[:15]:
+    print(f"  {s:8.1f} s  {k}" + ("  <<< rot" if k in rot else ""))
+PYEOF
 }
 
 if [ "$#" -lt 2 ]; then
@@ -119,6 +169,12 @@ fi
 	printf '\n'
 	for log in "$@"; do
 		if [ -f "$log" ]; then
+			klassenbild="$(report_failure_maven_klassenbild "$log")"
+			if [ -n "$klassenbild" ]; then
+				printf '<details><summary>%s (Klassenbild: begonnen/beendet, Dauer je Klasse)</summary>\n\n```\n' "$(basename "$log")"
+				printf '%s' "$klassenbild"
+				printf '\n```\n\n</details>\n\n'
+			fi
 			excerpt="$(report_failure_first_error_excerpt "$log")"
 			if [ -n "$excerpt" ]; then
 				printf '<details><summary>%s (erste Fehlerzeilen)</summary>\n\n```\n' "$(basename "$log")"

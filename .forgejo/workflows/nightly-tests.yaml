@@ -62,9 +62,13 @@ jobs:
   kurz:
     name: Test (${{ matrix.name }})
     runs-on: ubuntu-latest-mo
-    # Dieselbe Grenze wie im Deploy-Gate (Lauf 2587 sass sonst >2.5 h auf einer
-    # livelocked Suite fest); die laengste kurze Zeile brauchte 11 min.
-    timeout-minutes: 45
+    # Die laengste kurze Zeile brauchte 11 min; eine livelocked Suite (Lauf 2587
+    # im Deploy-Gate: >2.5 h) faengt die SCHRITT-Grenze von 35 min
+    # (tools/ci/mit-zeitgrenze.sh) - dann scheitert nur der Schritt und der
+    # CI-Fehlerbericht laeuft noch, statt dass die Job-Grenze alles wortlos
+    # abbricht (Lauf 715, api-4). Die Job-Grenze schuetzt nur Setup-Schritte
+    # und den Bericht.
+    timeout-minutes: 50
 
     strategy:
       fail-fast: false
@@ -148,10 +152,9 @@ jobs:
 
       - name: Maven test
         if: matrix.type == 'jvm'
+        timeout-minutes: 38
         working-directory: ${{ matrix.path }}
-        run: |
-          set -o pipefail
-          ./mvnw -B test 2>&1 | tee /tmp/ci-maven-test.log
+        run: bash "$GITHUB_WORKSPACE/tools/ci/mit-zeitgrenze.sh" 35 /tmp/ci-maven-test.log ./mvnw -B test
 
       # ---- Python services --------------------------------------------------
       - name: Set up Python
@@ -162,12 +165,12 @@ jobs:
 
       - name: Pytest
         if: matrix.type == 'python'
+        timeout-minutes: 42
         working-directory: ${{ matrix.path }}
         run: |
-          set -o pipefail
-          python -m pip install --upgrade pip
-          pip install ${{ matrix.pip_install }}
-          pytest ${{ matrix.pytest_args }} 2>&1 | tee /tmp/ci-pytest.log
+          bash "$GITHUB_WORKSPACE/tools/ci/mit-zeitgrenze.sh" 10 /tmp/ci-pip.log python -m pip install --upgrade pip
+          bash "$GITHUB_WORKSPACE/tools/ci/mit-zeitgrenze.sh" 10 /tmp/ci-pip-install.log pip install ${{ matrix.pip_install }}
+          bash "$GITHUB_WORKSPACE/tools/ci/mit-zeitgrenze.sh" 35 /tmp/ci-pytest.log pytest ${{ matrix.pytest_args }}
 
       # Diagnose fuer optimization. Die vier `docker run`-Wegwerf-Postgres-
       # Fixtures (test_kundenbereich_db.py, test_ladepunkt_db.py,
@@ -211,35 +214,34 @@ jobs:
 
       - name: Install dependencies
         if: matrix.type == 'frontend'
+        timeout-minutes: 18
         working-directory: ${{ matrix.path }}
-        run: npm install
+        run: bash "$GITHUB_WORKSPACE/tools/ci/mit-zeitgrenze.sh" 15 /tmp/ci-npm-install.log npm install
 
       - name: Typecheck
         if: matrix.type == 'frontend'
+        timeout-minutes: 33
         working-directory: ${{ matrix.path }}
-        run: |
-          set -o pipefail
-          npm run typecheck 2>&1 | tee /tmp/ci-typecheck.log
+        run: bash "$GITHUB_WORKSPACE/tools/ci/mit-zeitgrenze.sh" 30 /tmp/ci-typecheck.log npm run typecheck
 
       - name: Vitest
         if: matrix.type == 'frontend'
+        timeout-minutes: 33
         working-directory: ${{ matrix.path }}
-        run: |
-          set -o pipefail
-          npm test 2>&1 | tee /tmp/ci-vitest.log
+        run: bash "$GITHUB_WORKSPACE/tools/ci/mit-zeitgrenze.sh" 30 /tmp/ci-vitest.log npm test
 
       - name: Build
         if: matrix.type == 'frontend'
+        timeout-minutes: 33
         working-directory: ${{ matrix.path }}
-        run: |
-          set -o pipefail
-          npm run build 2>&1 | tee /tmp/ci-build.log
+        run: bash "$GITHUB_WORKSPACE/tools/ci/mit-zeitgrenze.sh" 30 /tmp/ci-build.log npm run build
 
       - name: CI-Fehlerbericht
         if: failure()
         run: |
           "$GITHUB_WORKSPACE/tools/ci/report-failure.sh" "Test (${{ matrix.name }})" \
-            /tmp/ci-maven-test.log /tmp/ci-pytest.log /tmp/ci-typecheck.log /tmp/ci-vitest.log /tmp/ci-build.log
+            /tmp/ci-maven-test.log /tmp/ci-pip.log /tmp/ci-pip-install.log /tmp/ci-pytest.log \
+            /tmp/ci-npm-install.log /tmp/ci-typecheck.log /tmp/ci-vitest.log /tmp/ci-build.log
         env:
           FORGEJO_USERNAME: ${{ secrets.FORGEJO_USERNAME }}
           FORGEJO_PASSWORD: ${{ secrets.FORGEJO_PASSWORD }}
@@ -255,9 +257,22 @@ jobs:
   # Dauer: Lauf 595 brauchte fuer api in fuenf Teilen 457 min (80 bis 104 min je Teil). Seit
   # der geteilten Testdatenbank und dem geteilten Keycloak (TestDatenbank, TestKeycloak)
   # startet je Teil ein Container statt ~75 Datenbank- und ~11 Keycloak-Containern; lokal
-  # gemessen (derselbe Fuenftel, 173 Klassen) 31,4 -> 26,4 min. Geschaetzt je Achtel ~50 min;
-  # die Grenze von 90 min laesst Raum und haelt einen Haenger von der naechsten Nacht fern.
-  # Der Runner bricht jeden Job sonst nach 180 min ab (Lauf 578/582).
+  # gemessen (derselbe Fuenftel, 173 Klassen) 31,4 -> 26,4 min. Gruene Achtel brauchten
+  # 47,9 bis 84,1 min (Laeufe 693-715, /actions/tasks).
+  #
+  # Drei Zeitgrenzen je Teil (Lauf 715): die JOB-Grenze brach api-4 nach 90 min ab, und
+  # nach einem Job-Abbruch laeuft in Forgejo Actions KEIN Schritt mehr - weder failure()
+  # noch cancelled() noch always() (Probe-Lauf 716, Marker-Kommentare in Issue #2076) -,
+  # der Schritt "CI-Fehlerbericht" lief also nie, die Nacht war rot ohne jeden Bericht.
+  # Darum: (1) tools/ci/mit-zeitgrenze.sh begrenzt den TESTSCHRITT auf 85 min (strenger
+  # als die 90 von vorher) und schreibt den Abbruchgrund als letzte Logzeile - der
+  # Schritt scheitert nur, und der Bericht zeigt per Klassenbild, wo die Zeit hinging.
+  # (2) `timeout-minutes` am Schritt (88) als Rueckfalllinie, falls der Waechter selbst
+  # klemmt: nach einer SCHRITT-Grenze laufen failure()-Schritte nachweislich weiter
+  # (Probe-Lauf 717). (3) Die Job-Grenze von 100 min schuetzt nur noch Checkout/Setup
+  # (unter Last ~8 min, Lauf 713) und den Berichtsschritt; die Tests selbst bekommen
+  # durch sie KEINE Minute mehr. Der Runner bricht jeden Job sonst nach 180 min ab
+  # (Lauf 578/582).
 
   api-1:
     name: Test (api-1)
@@ -265,7 +280,7 @@ jobs:
     # Auch wenn ein frueherer Teil rot ist: die Nacht soll ALLES Rote zeigen.
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest-mo
-    timeout-minutes: 90
+    timeout-minutes: 100
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -274,9 +289,8 @@ jobs:
           java-version: "21"
           cache: maven
       - name: Maven test (Teil 1 von 8)
-        run: |
-          set -o pipefail
-          bash tools/tests/api-teil.sh 1 8 2>&1 | tee /tmp/ci-api-1.log
+        timeout-minutes: 88
+        run: bash tools/ci/mit-zeitgrenze.sh 85 /tmp/ci-api-1.log bash tools/tests/api-teil.sh 1 8
       - name: CI-Fehlerbericht
         if: failure()
         run: |
@@ -291,7 +305,7 @@ jobs:
     # Auch wenn ein frueherer Teil rot ist: die Nacht soll ALLES Rote zeigen.
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest-mo
-    timeout-minutes: 90
+    timeout-minutes: 100
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -300,9 +314,8 @@ jobs:
           java-version: "21"
           cache: maven
       - name: Maven test (Teil 2 von 8)
-        run: |
-          set -o pipefail
-          bash tools/tests/api-teil.sh 2 8 2>&1 | tee /tmp/ci-api-2.log
+        timeout-minutes: 88
+        run: bash tools/ci/mit-zeitgrenze.sh 85 /tmp/ci-api-2.log bash tools/tests/api-teil.sh 2 8
       - name: CI-Fehlerbericht
         if: failure()
         run: |
@@ -317,7 +330,7 @@ jobs:
     # Auch wenn ein frueherer Teil rot ist: die Nacht soll ALLES Rote zeigen.
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest-mo
-    timeout-minutes: 90
+    timeout-minutes: 100
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -326,9 +339,8 @@ jobs:
           java-version: "21"
           cache: maven
       - name: Maven test (Teil 3 von 8)
-        run: |
-          set -o pipefail
-          bash tools/tests/api-teil.sh 3 8 2>&1 | tee /tmp/ci-api-3.log
+        timeout-minutes: 88
+        run: bash tools/ci/mit-zeitgrenze.sh 85 /tmp/ci-api-3.log bash tools/tests/api-teil.sh 3 8
       - name: CI-Fehlerbericht
         if: failure()
         run: |
@@ -343,7 +355,7 @@ jobs:
     # Auch wenn ein frueherer Teil rot ist: die Nacht soll ALLES Rote zeigen.
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest-mo
-    timeout-minutes: 90
+    timeout-minutes: 100
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -352,9 +364,8 @@ jobs:
           java-version: "21"
           cache: maven
       - name: Maven test (Teil 4 von 8)
-        run: |
-          set -o pipefail
-          bash tools/tests/api-teil.sh 4 8 2>&1 | tee /tmp/ci-api-4.log
+        timeout-minutes: 88
+        run: bash tools/ci/mit-zeitgrenze.sh 85 /tmp/ci-api-4.log bash tools/tests/api-teil.sh 4 8
       - name: CI-Fehlerbericht
         if: failure()
         run: |
@@ -369,7 +380,7 @@ jobs:
     # Auch wenn ein frueherer Teil rot ist: die Nacht soll ALLES Rote zeigen.
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest-mo
-    timeout-minutes: 90
+    timeout-minutes: 100
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -378,9 +389,8 @@ jobs:
           java-version: "21"
           cache: maven
       - name: Maven test (Teil 5 von 8)
-        run: |
-          set -o pipefail
-          bash tools/tests/api-teil.sh 5 8 2>&1 | tee /tmp/ci-api-5.log
+        timeout-minutes: 88
+        run: bash tools/ci/mit-zeitgrenze.sh 85 /tmp/ci-api-5.log bash tools/tests/api-teil.sh 5 8
       - name: CI-Fehlerbericht
         if: failure()
         run: |
@@ -395,7 +405,7 @@ jobs:
     # Auch wenn ein frueherer Teil rot ist: die Nacht soll ALLES Rote zeigen.
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest-mo
-    timeout-minutes: 90
+    timeout-minutes: 100
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -404,9 +414,8 @@ jobs:
           java-version: "21"
           cache: maven
       - name: Maven test (Teil 6 von 8)
-        run: |
-          set -o pipefail
-          bash tools/tests/api-teil.sh 6 8 2>&1 | tee /tmp/ci-api-6.log
+        timeout-minutes: 88
+        run: bash tools/ci/mit-zeitgrenze.sh 85 /tmp/ci-api-6.log bash tools/tests/api-teil.sh 6 8
       - name: CI-Fehlerbericht
         if: failure()
         run: |
@@ -421,7 +430,7 @@ jobs:
     # Auch wenn ein frueherer Teil rot ist: die Nacht soll ALLES Rote zeigen.
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest-mo
-    timeout-minutes: 90
+    timeout-minutes: 100
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -430,9 +439,8 @@ jobs:
           java-version: "21"
           cache: maven
       - name: Maven test (Teil 7 von 8)
-        run: |
-          set -o pipefail
-          bash tools/tests/api-teil.sh 7 8 2>&1 | tee /tmp/ci-api-7.log
+        timeout-minutes: 88
+        run: bash tools/ci/mit-zeitgrenze.sh 85 /tmp/ci-api-7.log bash tools/tests/api-teil.sh 7 8
       - name: CI-Fehlerbericht
         if: failure()
         run: |
@@ -447,7 +455,7 @@ jobs:
     # Auch wenn ein frueherer Teil rot ist: die Nacht soll ALLES Rote zeigen.
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest-mo
-    timeout-minutes: 90
+    timeout-minutes: 100
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -456,9 +464,8 @@ jobs:
           java-version: "21"
           cache: maven
       - name: Maven test (Teil 8 von 8)
-        run: |
-          set -o pipefail
-          bash tools/tests/api-teil.sh 8 8 2>&1 | tee /tmp/ci-api-8.log
+        timeout-minutes: 88
+        run: bash tools/ci/mit-zeitgrenze.sh 85 /tmp/ci-api-8.log bash tools/tests/api-teil.sh 8 8
       - name: CI-Fehlerbericht
         if: failure()
         run: |

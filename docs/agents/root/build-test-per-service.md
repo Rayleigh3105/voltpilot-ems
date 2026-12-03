@@ -37,6 +37,8 @@ Datenbank-Testklassen in `services/api` nehmen `new TestDatenbank()` statt `new 
 Jede Klasse bekommt in einem je JVM geteilten Container eine frische Datenbank und frische Rollen bzw. einen frisch importierten Realm; weitere eigene Datenbanken über `getJdbcUrl(name)`.
 Ein voller Lauf nur mit `classpath:db/migration` über `POSTGRES.migriere(...)` kommt aus einer Vorlage; die Dev-Saat `db/dev` und Läufe mit `target` nie, weil ihre Zeilen an `now()` hängen.
 Schreibt eine neue Migration `now()` in eine Zeile, schlägt `vorlageIstDieselbeDatenbankWieEinVollerLauf` an: dann prüfen, ob ein Test vom Alter des Werts abhängt, bevor er in `ZEITPUNKT_DER_MIGRATION` darf.
+Je Testlauf gibt es EINEN Startversuch je geteiltem Container (`EinmalStart`; je `withCommand`-Befehl bei der Datenbank): scheitert er, scheitern alle späteren Container-Klassen sofort mit Zeitpunkt und Ursache des einen Versuchs - Nachtlauf #715 riss sonst mit wiederholten 5-Minuten-Wartezeiten die Job-Zeitgrenze, und der Abbruch ließ den CI-Fehlerbericht aus.
+Lokal heißt das: nach einem Docker-Schluckauf den Lauf neu starten, mitten im Lauf erholt sich nichts.
 
 Dependency resolution uses **Maven Central** (matching the committed wrapper `distributionUrl`). On a clean machine `./mvnw test` just works. If your `~/.m2/settings.xml` pins a corporate mirror (`<mirrorOf>*</mirrorOf>`) that a sandbox/CI can't reach, build with a Central-only settings override: `./mvnw -s .mvn-central-settings.xml test` (that helper file is git-ignored, create it locally with a single `central-direct` mirror at `https://repo.maven.apache.org/maven2`).
 

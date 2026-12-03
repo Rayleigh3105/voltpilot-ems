@@ -37,6 +37,8 @@ public final class TestKeycloak implements Startable {
 
     private static KeycloakContainer container;
     private static String masterAbdruck;
+    /** Ein Startversuch je Testlauf; nach einem Fehlschlag startet keine spätere Klasse neu. */
+    private static final EinmalStart STARTVERSUCH = new EinmalStart("Der geteilte Keycloak-Container");
     /** Wie oft ein Container hochgefahren ist - für den Beleg, dass Zurücksetzen keinen braucht. */
     static int containerStarts;
 
@@ -72,12 +74,21 @@ public final class TestKeycloak implements Startable {
                 // port can only be obtained after the container is started" (9 der 17 Fehler),
                 // statt einen frischen Start zu versuchen - dabei war die Lastspitze des Runners
                 // da längst vorbei.
-                @SuppressWarnings("resource")
-                KeycloakContainer neu = new KeycloakContainer(BILD).withRealmImportFile(REALM_DATEI)
-                        .withStartupTimeout(Duration.ofMinutes(5));
-                neu.start();
+                //
+                // Aber nur EIN Startversuch je Testlauf (Lauf 715, api-4): versucht nach einem
+                // Fehlschlag jede spätere Klasse einen frischen Start, wartet im Lastfenster jede
+                // dieser Klassen die vollen 5 Minuten - der Teil riss die Job-Zeitgrenze (90 min)
+                // und der Abbruch ließ den CI-Fehlerbericht nie laufen. EinmalStart merkt sich den
+                // ERSTEN Fehler (nicht einen toten Container) und lässt Folgeklassen sofort mit
+                // dessen Zeitpunkt und Ursache scheitern.
+                container = STARTVERSUCH.versuche(() -> {
+                    @SuppressWarnings("resource")
+                    KeycloakContainer neu = new KeycloakContainer(BILD).withRealmImportFile(REALM_DATEI)
+                            .withStartupTimeout(Duration.ofMinutes(5));
+                    neu.start();
+                    return neu;
+                });
                 containerStarts++;
-                container = neu;
                 masterAbdruck = masterAbdruck();
             }
         }
