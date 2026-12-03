@@ -794,13 +794,13 @@
       "titel": "PFC200 erkennen",
       "erledigt": [],
       "grund": "Diesen PFC200 hat der Lauf 2026-11-04-092800-ab12 begonnen und nicht fertig gemacht.",
-      "handgriff": "Werksreset: Den Reset-Taster (RST) gedrückt halten, dabei den Betriebsartenschalter auf RESET drücken und beides halten, bis die Leuchte SYS abwechselnd rot und grün blinkt; dann loslassen. Der PFC200 startet neu und ist danach wie ab Werk. Danach die feste Adresse geben: Betriebsartenschalter auf STOP, Reset-Taster (RST) länger als 8 Sekunden halten, bis die Leuchte SYS orange blinkt, dann den Schalter wieder auf RUN.",
+      "handgriff": "Werksreset: Den Reset-Taster (RST) gedrückt halten, dabei den Betriebsartenschalter auf RESET drücken und beides halten, bis die Leuchte SYS abwechselnd rot und grün blinkt; dann RST loslassen. Jetzt den Betriebsartenschalter zurück auf RUN stellen und warten, bis SYS stetig grün leuchtet (der PFC200 startet neu, ein bis zwei Minuten); er ist danach wie ab Werk. Blinkt SYS weiter rot und grün, steht der Schalter noch auf RESET - dann auf RUN stellen. Danach die feste Adresse geben: Betriebsartenschalter auf STOP, Reset-Taster (RST) länger als 8 Sekunden halten, bis die Leuchte SYS orange blinkt, dann den Schalter wieder auf RUN.",
       "fall": "pfc_passwort",
       "loesung": {
         "titel": "Dieser PFC200 ist nur halb eingerichtet.",
         "schritte": [
-          "Werksreset: Den Reset-Taster (RST) gedrückt halten, dabei den Betriebsartenschalter auf RESET drücken und beides halten, bis die Leuchte SYS abwechselnd rot und grün blinkt. Dann loslassen.",
-          "Der PFC200 startet neu und ist danach wie ab Werk. Ein SPS-Programm auf dem Gerät ist damit gelöscht.",
+          "Werksreset: Den Reset-Taster (RST) gedrückt halten, dabei den Betriebsartenschalter auf RESET drücken und beides halten, bis die Leuchte SYS abwechselnd rot und grün blinkt. Dann den RST loslassen.",
+          "Den Betriebsartenschalter zurück auf RUN stellen und warten, bis SYS stetig grün leuchtet (der PFC200 startet neu, ein bis zwei Minuten); er ist danach wie ab Werk, ein SPS-Programm ist gelöscht. Blinkt SYS weiter rot und grün, steht der Schalter noch auf RESET - dann auf RUN stellen.",
           "Den Betriebsartenschalter am PFC200 auf STOP stellen.",
           "Den Reset-Taster (RST) mit einem Stift länger als 8 Sekunden gedrückt halten, bis die Leuchte SYS orange blinkt. Dann loslassen.",
           "Den Betriebsartenschalter wieder auf RUN stellen.",

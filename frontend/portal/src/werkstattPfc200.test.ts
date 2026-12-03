@@ -144,12 +144,15 @@ describe('PFC200: Fälle', () => {
 
   it('den Werksreset zeigt nur pfc_passwort; ein fremdes Gerät bekommt ihn nie', () => {
     expect([...WERKSRESET_FAELLE]).toEqual(['pfc_passwort']);
+    // Werksreset und feste Adresse sind EINE Folge (pfc-reset-adresse), nur für
+    // pfc_passwort; kein anderer Fall zeigt den Werksreset.
     for (const [code, bilder] of Object.entries(FALL_BILDER_PFC200)) {
-      expect(bilder.includes('pfc-werksreset'), code).toBe(code === 'pfc_passwort');
+      expect(bilder.includes('pfc-reset-adresse'), code).toBe(code === 'pfc_passwort');
+      expect(bilder.includes('pfc-werksreset'), code).toBe(false);
     }
     const halb = zustaende.angehalten_pfc_passwort;
     const s = fallSeite({ code: halb.lauf!.fall, loesung: halb.lauf!.loesung, wo: 'lauf', ansicht: halb, lauf: halb.lauf! });
-    expect(s.bilder).toEqual(['pfc-werksreset', 'pfc-adresse']);
+    expect(s.bilder).toEqual(['pfc-reset-adresse']);
     expect(s.art).toBe('hand');
     expect(s.was).toContain('Nur darum nennt die Werkstatt hier den Werksreset');
     expect(s.nach).toContain('neue Referenz');
@@ -195,12 +198,18 @@ describe('PFC200: Fälle', () => {
     }
   });
 
-  it('jedes Bild hat seine Teilschritte; feste Adresse und Werksreset je drei', () => {
+  it('jedes Bild hat seine Teilschritte; feste Adresse drei, Werksreset vier (mit dem Schritt zurück auf RUN)', () => {
     expect(HANDGRIFF_FESTE_ADRESSE.map((s) => s.bild.schalter)).toEqual(['stop', 'stop', 'run']);
     expect(HANDGRIFF_FESTE_ADRESSE[1].bild).toMatchObject({ rst: true, sys: 'orange' });
     expect(HANDGRIFF_FESTE_ADRESSE[1].text).toContain('länger als 8 Sekunden');
-    expect(HANDGRIFF_WERKSRESET.map((s) => s.bild.schalter)).toEqual(['run', 'reset', 'run']);
+    // Der Werksreset endet nicht beim rot/grün-Blinken: Der Schalter steht dann
+    // noch auf RESET und muss zurück auf RUN, bis SYS stetig grün ist (Captain 03.12.2026).
+    expect(HANDGRIFF_WERKSRESET.map((s) => s.bild.schalter)).toEqual(['run', 'reset', 'reset', 'run']);
     expect(HANDGRIFF_WERKSRESET[2].bild.sys).toBe('rotgruen');
+    expect(HANDGRIFF_WERKSRESET[3].bild.sys).toBe('gruen');
+    expect(HANDGRIFF_WERKSRESET[3].text).toContain('steht der Schalter noch auf RESET');
+    // Werksreset und feste Adresse als eine Folge: sieben Teilschritte.
+    expect(PFC_BILD['pfc-reset-adresse'].schritte.length).toBe(7);
     for (const b of Object.values(PFC_BILD)) expect(b.schritte.length).toBeGreaterThan(0);
   });
 });

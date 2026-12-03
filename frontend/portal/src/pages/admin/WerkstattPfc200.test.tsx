@@ -266,15 +266,20 @@ describe('Werkstatt, PFC200: jeder Zustand des Dienstes', () => {
     expect(wsb).toHaveAttribute('data-fall', 'pfc_passwort');
     expect(screen.getByTestId('wsb-fall-titel')).toHaveTextContent('Dieser PFC200 ist nur halb eingerichtet.');
     expect(screen.getByTestId('wsb-fall-was')).toHaveTextContent('Nur darum nennt die Werkstatt hier den Werksreset');
+    // EINE Bildfolge (nicht zwei Kästen, die wie eine Wahl aussehen): erst der
+    // Werksreset, dann - am selben Gerät - die feste Adresse.
     const bilder = screen.getAllByTestId('wsb-bild');
-    expect(bilder.map((b) => b.getAttribute('data-bild'))).toEqual(['pfc-werksreset', 'pfc-adresse']);
-    const reset = [...bilder[0].querySelectorAll('svg')];
-    expect(reset.map((z) => z.getAttribute('data-schalter'))).toEqual(['run', 'reset', 'run']);
-    expect(reset[1]).toHaveAttribute('data-rst', 'ja');
-    expect(reset[2]).toHaveAttribute('data-sys', 'rotgruen');
+    expect(bilder.map((b) => b.getAttribute('data-bild'))).toEqual(['pfc-reset-adresse']);
+    const folge = [...bilder[0].querySelectorAll('svg')];
+    expect(folge.map((z) => z.getAttribute('data-schalter'))).toEqual(['run', 'reset', 'reset', 'run', 'stop', 'stop', 'run']);
+    // Der Schritt zurück auf RUN: SYS wird stetig grün (der Schalter darf nicht auf RESET bleiben).
+    expect(folge[3]).toHaveAttribute('data-sys', 'gruen');
+    expect(folge[2]).toHaveAttribute('data-sys', 'rotgruen');
     const loesung = screen.getByTestId('wsb-loesung');
     expect(loesung).toHaveTextContent('bis die Leuchte SYS abwechselnd rot und grün blinkt');
-    expect(loesung).toHaveTextContent('Ein SPS-Programm auf dem Gerät ist damit gelöscht.');
+    expect(loesung).toHaveTextContent('Betriebsartenschalter zurück auf RUN');
+    expect(loesung).toHaveTextContent('steht der Schalter noch auf RESET');
+    expect(loesung).toHaveTextContent('ein SPS-Programm auf dem Gerät ist damit gelöscht');
     expect(loesung).toHaveTextContent('länger als 8 Sekunden');
     expect(screen.getByTestId('wsb-selbst')).toHaveAttribute('data-selbst', 'ja');
     expect(screen.getByTestId('wsb-knopf-zur-seite')).toBeInTheDocument();

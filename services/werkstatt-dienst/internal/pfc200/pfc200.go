@@ -295,10 +295,10 @@ type Lauf struct {
 	// /root/.ssh/authorized_keys (er übersteht sogar einen Werksreset) und lässt
 	// ein eigenes, halb fertiges Gerät OHNE Werksreset fortsetzen. nil: keiner.
 	vorschluessel ssh.Signer
-	passwoerter    []geheim.Geheim
-	passwortAge    string // die drei Passwörter, nur verschlüsselt
-	notfallFP      string
-	notfallFehler  error
+	passwoerter   []geheim.Geheim
+	passwortAge   string // die drei Passwörter, nur verschlüsselt
+	notfallFP     string
+	notfallFehler error
 
 	ref, version             string
 	tunnelPub, tunnelAdresse string

@@ -144,7 +144,10 @@ export const WAS_PFC200: Record<string, string> = {
   pfc_kein_grundprogramm: 'Die Fassung, die die Werkstatt gerade aufspielt, trägt noch kein Grundprogramm. Am Gerät wurde nichts geändert.',
   pfc_grundprogramm_fremd: 'Auf der SPS liegt schon eine Boot-Applikation, die nicht das Grundprogramm dieser Werkstatt ist. Der Dienst überschreibt sie nie von selbst.',
   pfc_grundprogramm_laedt_nicht: 'Die CODESYS-Laufzeit ließ sich nicht neu starten, oder das Grundprogramm läuft danach nicht nachweisbar.',
-  bruecke_nicht_bereit: 'Der kleine Rechner (Pi) an der Werkbank antwortet nicht. Ohne ihn erreicht der Dienst keinen PFC200.',
+  bruecke_nicht_bereit:
+    'Die Brücke der Werkbank - ein kleiner Rechner (Raspberry Pi) mit dem orangen Kabel - antwortet nicht. Über sie erreicht der Dienst den PFC200; sie ist nicht der PFC200 selbst.',
+  bruecke_weg:
+    'Der Dienst erreicht den PFC200 nur über die Brücke der Werkbank - einen kleinen Rechner (Raspberry Pi) mit dem orangen Kabel. Die war während des Laufs kurz weg, nicht der PFC200. Die fertigen Schritte bleiben; der Lauf ist nur angehalten.',
   startet: 'Er meldet sich, nimmt aber noch keine Anmeldung an. Der Dienst beginnt erst, wenn er zweimal hintereinander gleich antwortet.',
   keine_box: 'Das Kabel steckt, aber an ihm meldet sich noch niemand. Ein PFC200 ab Werk hat ohne den Handgriff „feste Adresse“ keine Adresse.',
   kein_kabel: 'Das orange Kabel WERKSTATT steckt in keinem PFC200.',
@@ -175,7 +178,7 @@ export const NACH_PFC200: Record<string, string> = {
 export interface PfcAnsicht {
   schalter: 'run' | 'stop' | 'reset';
   rst: boolean;
-  sys: 'aus' | 'orange' | 'rotgruen';
+  sys: 'aus' | 'orange' | 'rotgruen' | 'gruen';
   kabel: 'x1' | 'x2' | null;
 }
 
@@ -218,9 +221,14 @@ export const HANDGRIFF_WERKSRESET: readonly HandgriffSchritt[] = [
     bild: { schalter: 'reset', rst: true, sys: 'aus', kabel: 'x2' },
   },
   {
-    kurz: 'SYS blinkt rot und grün: loslassen',
-    text: 'Halten, bis die Leuchte SYS abwechselnd rot und grün blinkt. Dann loslassen: Der PFC200 startet neu und ist danach wie ab Werk.',
-    bild: { schalter: 'run', rst: false, sys: 'rotgruen', kabel: 'x2' },
+    kurz: 'SYS blinkt rot und grün: RST loslassen',
+    text: 'Halten, bis die Leuchte SYS abwechselnd rot und grün blinkt. Dann den RST loslassen. Der Schalter steht jetzt noch auf RESET.',
+    bild: { schalter: 'reset', rst: false, sys: 'rotgruen', kabel: 'x2' },
+  },
+  {
+    kurz: 'Schalter auf RUN, SYS wird grün',
+    text: 'Den Betriebsartenschalter zurück auf RUN stellen; SYS wird stetig grün (der PFC200 startet neu, ein bis zwei Minuten). Er ist danach wie ab Werk, ein SPS-Programm auf dem Gerät ist damit gelöscht. Blinkt SYS weiter rot und grün, steht der Schalter noch auf RESET - dann auf RUN stellen.',
+    bild: { schalter: 'run', rst: false, sys: 'gruen', kabel: 'x2' },
   },
 ];
 
@@ -240,7 +248,14 @@ export const HANDGRIFF_KABEL_X2: readonly HandgriffSchritt[] = [
 export const PFC200_ANGESCHLOSSEN: PfcAnsicht = { schalter: 'run', rst: false, sys: 'aus', kabel: 'x2' };
 
 /** Welches Bild eine Fall-Seite zeigt (`werkstattLauf.Bild`). */
-export type PfcBild = 'pfc-anschluss' | 'pfc-adresse' | 'pfc-werksreset' | 'pfc-run' | 'pfc-x2';
+export type PfcBild = 'pfc-anschluss' | 'pfc-adresse' | 'pfc-werksreset' | 'pfc-reset-adresse' | 'pfc-run' | 'pfc-x2';
+
+/**
+ * Werksreset UND feste Adresse als EINE Folge (nicht zwei Kästen, die wie zwei
+ * Möglichkeiten aussehen): erst zurücksetzen, dann - am selben Gerät, in dieser
+ * Reihenfolge - die feste Adresse geben.
+ */
+export const HANDGRIFF_RESET_UND_ADRESSE: readonly HandgriffSchritt[] = [...HANDGRIFF_WERKSRESET, ...HANDGRIFF_FESTE_ADRESSE];
 
 export const PFC_BILD: Record<PfcBild, { titel: string; schritte: readonly HandgriffSchritt[] }> = {
   'pfc-anschluss': {
@@ -249,13 +264,18 @@ export const PFC_BILD: Record<PfcBild, { titel: string; schritte: readonly Handg
   },
   'pfc-adresse': { titel: 'Feste Adresse geben', schritte: HANDGRIFF_FESTE_ADRESSE },
   'pfc-werksreset': { titel: 'Werksreset', schritte: HANDGRIFF_WERKSRESET },
+  'pfc-reset-adresse': { titel: 'Werksreset, dann die feste Adresse geben', schritte: HANDGRIFF_RESET_UND_ADRESSE },
   'pfc-run': { titel: 'Betriebsartenschalter auf RUN', schritte: HANDGRIFF_SCHALTER_RUN },
   'pfc-x2': { titel: 'Kabel in die Buchse X2', schritte: HANDGRIFF_KABEL_X2 },
 };
 
-/** Welche Bilder ein Fall am PFC200 zeigt, in der Reihenfolge der Handgriffe. Kein Eintrag: kein Bild. */
+/**
+ * Welche Bilder ein Fall am PFC200 zeigt. Für pfc_passwort GENAU EINE Folge
+ * (Reset und feste Adresse nacheinander), nicht zwei Kästen nebeneinander, die
+ * wie eine Wahl aussehen (Rückmeldung Captain 03.12.2026). Kein Eintrag: kein Bild.
+ */
 export const FALL_BILDER_PFC200: Record<string, readonly PfcBild[]> = {
-  pfc_passwort: ['pfc-werksreset', 'pfc-adresse'],
+  pfc_passwort: ['pfc-reset-adresse'],
   pfc_schalter_stop: ['pfc-run'],
   pfc_kabel_x1: ['pfc-x2'],
   box_weg: ['pfc-adresse'],

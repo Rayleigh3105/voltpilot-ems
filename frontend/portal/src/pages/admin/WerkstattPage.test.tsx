@@ -686,7 +686,7 @@ describe('Werkstatt: Ansichten des Dienstes vom 04.11.2026', () => {
     ['angehalten_gl_passwort', 'Diese Mango hat schon jemand eingerichtet.', 'Reset-Knopf der Mango'],
     ['angehalten_halb_eigene', 'Diese Mango ist nur halb eingerichtet.', 'Reset-Knopf der Mango'],
     ['angehalten_passwort_fremd', 'Diese Mango gehört nicht zur Werkstatt.', 'Nicht zurücksetzen.'],
-    ['angehalten_beim_erkennen', 'Die Brücke war während des Laufs weg.', 'Raspberry Pi'],
+    ['angehalten_beim_erkennen', 'Die Brücke der Werkbank war kurz weg - nicht die Mango.', 'Raspberry Pi'],
     ['angehalten_ssh_zu', 'Die Mango lässt den Dienst nicht hinein.', 'aus der LAN-Buchse der Mango ziehen'],
   ])('Lösung aus dem Dienst: %s zeigt „%s“', async (name, titel, schritt) => {
     window.location.hash = '#/werkstatt?werkbank=1';
