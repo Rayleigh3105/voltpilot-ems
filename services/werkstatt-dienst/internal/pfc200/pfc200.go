@@ -269,13 +269,13 @@ type Lauf struct {
 	dir      string
 	log      *slog.Logger
 
-	mac          string
-	v            *box.Verbindung
-	ziel         netip.AddrPort
-	host         string // Fingerabdruck des Host-Schlüssels: gilt für den ganzen Lauf
-	hostArt      string
-	firmware     string
-	reste        bool // /home/voltpilot eines früheren Laufs liegt auf dem Gerät im Werkszustand
+	mac      string
+	v        *box.Verbindung
+	ziel     netip.AddrPort
+	host     string // Fingerabdruck des Host-Schlüssels: gilt für den ganzen Lauf
+	hostArt  string
+	firmware string
+	reste    bool // /home/voltpilot eines früheren Laufs liegt auf dem Gerät im Werkszustand
 	// aufraeumen: Das Gerät ist im Werkszustand (Werkspasswort gilt), trägt aber
 	// noch Edge Industrie / den Tunnel eines nicht fertigen Laufs DIESER
 	// Werkstatt (ein Werksreset der Steuerung ließ die nachinstallierten Dateien
