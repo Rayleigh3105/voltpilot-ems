@@ -204,6 +204,21 @@ func (k Konfig) HalbEigene(ctx context.Context, mac, host, ausser string) (sp pr
 	return halb.Eigene(ctx, k.Spuren, ptl, mac, host, ausser)
 }
 
+// EigeneNachRef prüft, ob ein Gerät im Werkszustand (Werkspasswort gilt), auf
+// dem aber noch Edge Industrie / der Tunnel liegen, nachweislich ein halb
+// fertiges Gerät dieser Werkstatt ist - über die Referenz auf dem Gerät, nicht
+// über die MAC (halb.EigeneNachRef).
+func (k Konfig) EigeneNachRef(ctx context.Context, ref, host, ausser string) (sp protokoll.Spur, nein, fall string) {
+	var ptl halb.Portal
+	if k.Portal != nil {
+		ptl = k.Portal
+	}
+	// Die Protokoll-Ablage kann auch nach der Referenz suchen; eine Attrappe
+	// ohne diese Fähigkeit lässt EigeneNachRef nichts nachweisen (zur Seite).
+	ref2, _ := k.Spuren.(halb.SpurenRef)
+	return halb.EigeneNachRef(ctx, ref2, ptl, ref, host, ausser)
+}
+
 func (k Konfig) jetzt() time.Time {
 	if k.Jetzt != nil {
 		return k.Jetzt()
@@ -261,7 +276,13 @@ type Lauf struct {
 	hostArt      string
 	firmware     string
 	reste        bool // /home/voltpilot eines früheren Laufs liegt auf dem Gerät im Werkszustand
-	seriennummer string
+	// aufraeumen: Das Gerät ist im Werkszustand (Werkspasswort gilt), trägt aber
+	// noch Edge Industrie / den Tunnel eines nicht fertigen Laufs DIESER
+	// Werkstatt (ein Werksreset der Steuerung ließ die nachinstallierten Dateien
+	// stehen). Der Schritt programm räumt sie vor dem Einspielen weg.
+	aufraeumen    bool
+	aufraeumenVon string // Kennung des Laufs, dessen Reste aufgeräumt werden
+	seriennummer  string
 
 	// laufSchluessel ist der Schlüssel nur dieses Laufs. Mit ihm meldet sich
 	// der Dienst an, sobald die Anmeldung mit Passwort aus ist; am Ende

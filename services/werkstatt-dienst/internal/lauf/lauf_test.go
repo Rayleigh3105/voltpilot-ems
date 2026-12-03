@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"strings"
 	"testing"
@@ -150,6 +151,55 @@ func TestFehlerHandgriffPanikUndFrist(t *testing.T) {
 				t.Fatalf("Zustand %s, Stand %+v", z, s)
 			}
 		})
+	}
+}
+
+// Ein innerer Fehler, der context.DeadlineExceeded bloß umhüllt - etwa ein
+// einzelner Verbindungsversuch zur Brücke, dessen KURZE Frist abläuft (net:
+// „i/o timeout“, errors.Is(context.DeadlineExceeded) == true) -, darf nicht
+// als Frist DES SCHRITTS gemeldet werden, obwohl dessen (lange) Frist noch
+// lange nicht abgelaufen ist. Vor dem Fix stand hier „Frist von 15m0s
+// überschritten“ nach wenigen Sekunden (Lauf 2026-12-03-135907-0293 am Werk).
+// timeoutFehler ist wie der net-interne Zeitfehler (net/net.go timeoutError):
+// Error() ist „i/o timeout“, und Is(context.DeadlineExceeded) gilt - genau die
+// Kombination, mit der ein abgelaufener Verbindungsversuch zur Brücke zurückkommt.
+type timeoutFehler struct{}
+
+func (timeoutFehler) Error() string        { return "i/o timeout" }
+func (timeoutFehler) Timeout() bool        { return true }
+func (timeoutFehler) Is(target error) bool { return target == context.DeadlineExceeded }
+
+func TestInnererZeitfehlerIstNichtDieSchrittFrist(t *testing.T) {
+	r, _, _ := laeufer(t)
+	l := neuerLauf()
+	tun := func(ctx context.Context, _ *lauf.Kontext) (protokoll.Beleg, error) {
+		// So sieht der Fehler aus, wenn die KURZE Frist eines einzelnen
+		// Verbindungsversuchs zur Brücke abläuft: net.Dialer.DialContext liefert
+		// „i/o timeout“, dessen Fehler context.DeadlineExceeded umhüllt
+		// (errors.Is == true, in diesem Test bewiesen). Das ist NICHT die
+		// (lange) Frist dieses Schritts.
+		err := fmt.Errorf("Brücke 192.168.0.157:22 nicht erreichbar: dial tcp 192.168.0.157:22: %w",
+			timeoutFehler{})
+		if !errors.Is(err, context.DeadlineExceeded) {
+			t.Fatalf("Vorbedingung verletzt: %v erfüllt nicht errors.Is(DeadlineExceeded)", err)
+		}
+		return nil, err
+	}
+	// Lange Schritt-Frist: sie läuft im Test nicht ab.
+	z := r.Fahre(context.Background(), l, nil, []lauf.Schritt{{Kennung: "netze", Frist: 15 * time.Minute, Tun: tun}})
+	s := l.Stand()
+	if z != lauf.Angehalten {
+		t.Fatalf("Zustand %s, Stand %+v", z, s)
+	}
+	if strings.Contains(s.Grund, "Frist von") {
+		t.Fatalf("der Grund behauptet eine abgelaufene Schritt-Frist: %q", s.Grund)
+	}
+	if !strings.Contains(s.Grund, "Brücke") || !strings.Contains(s.Grund, "nicht erreichbar") {
+		t.Fatalf("der Grund nennt nicht, was wirklich war: %q", s.Grund)
+	}
+	// Und er wird als bruecke_weg eingeordnet (Selbst, „Nochmal“), nicht als Frist.
+	if s.Fall != "bruecke_weg" {
+		t.Fatalf("Fall %q, erwartet bruecke_weg", s.Fall)
 	}
 }
 

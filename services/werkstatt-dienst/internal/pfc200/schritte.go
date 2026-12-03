@@ -40,6 +40,7 @@ for u in root admin user; do echo "werk_$u=$($T/get_user_info --is-default-pwd-l
 echo "edge=$(if [ -e /etc/init.d/vp-edge-industrie ] || [ -e /etc/init.d/vp-edge-light ]; then echo ja; else echo nein; fi)"
 echo "wartung=$(if [ -e /etc/init.d/vp-wartung ]; then echo ja; else echo nein; fi)"
 echo "reste=$(if [ -e /home/voltpilot ]; then echo ja; else echo nein; fi)"
+echo "ref=$(cat /home/voltpilot/daten/ref 2>/dev/null)"
 echo "schluessel=$(grep -c . /root/.ssh/authorized_keys 2>/dev/null)"
 echo "ssh_passwort=$($T/get_ssh_config password-request-state 2>/dev/null)"
 echo "firewall=$($T/firewall firewall --is-enabled 2>/dev/null)"
@@ -163,8 +164,6 @@ func (l *Lauf) erkennen(ctx context.Context, k *lauf.Kontext) (protokoll.Beleg, 
 	switch {
 	case w["artikel"] != Artikel:
 		h.Fall, h.Grund = faelle.PFCFalschesGeraet, fmt.Sprintf("Das Gerät ist kein PFC200 %s (Bestellnummer %q).", Artikel, w["artikel"])
-	case w["edge"] == "ja" || w["wartung"] == "ja":
-		h.Fall, h.Grund = faelle.PFCSchonEingerichtet, "Auf dem Gerät liegt schon ein Dienst von VoltPilot: kein Werkszustand."
 	case w["werk_root"] != "1" || w["werk_admin"] != "1" || w["werk_user"] != "1":
 		h.Fall, h.Grund = faelle.PasswortFremd, fmt.Sprintf("Nicht alle Passwörter sind die ab Werk (root %s, admin %s, user %s; 1 heißt ab Werk): Jemand hat das Gerät eingerichtet.",
 			orKeins(w["werk_root"]), orKeins(w["werk_admin"]), orKeins(w["werk_user"]))
@@ -173,6 +172,27 @@ func (l *Lauf) erkennen(ctx context.Context, k *lauf.Kontext) (protokoll.Beleg, 
 	}
 	if h.Grund != "" {
 		return b, h
+	}
+
+	// Edge Industrie oder der Tunnel liegen noch auf dem Gerät, obwohl das
+	// Werkspasswort gilt: Ein Werksreset der Steuerung ließ die nachinstallierten
+	// Dateien stehen (WAGO-Steuerungsmanual Dok. 3621366155 S. 96). Nur wenn das
+	// Gerät NACHWEISLICH ein halb fertiges dieser Werkstatt ist - über die
+	// Referenz auf dem Gerät (die MAC wechselt zwischen gebrückt und getrennt),
+	// den Host-Schlüssel und das Portal -, räumt der Schritt programm sie vor dem
+	// Einspielen weg. Alles andere bleibt pfc_schon_eingerichtet und zur Seite.
+	if w["edge"] == "ja" || w["wartung"] == "ja" {
+		ref := strings.TrimSpace(w["ref"])
+		sp, nein, _ := l.k.EigeneNachRef(ctx, ref, v.HostFingerabdruck(), l.kennung)
+		b = b.Mit("edge_vorhanden", "Edge Industrie "+w["edge"]+", Tunnel "+w["wartung"]).Mit("referenz_auf_geraet", orKeins(ref))
+		if nein != "" {
+			return b.Mit("zuruecksetzen", "nein - "+nein),
+				lauf.Handgriff{Was: ZurSeite, Fall: faelle.PFCSchonEingerichtet,
+					Grund: "Auf dem Gerät liegt schon ein Dienst von VoltPilot, und es ist nicht nachweislich ein halb fertiges Gerät dieser Werkstatt: " + nein + "."}
+		}
+		l.aufraeumen, l.aufraeumenVon = true, sp.Lauf
+		b = b.Mit("lauf_vorher", sp.Lauf).Mit("referenz_vorher", orKeins(sp.Ref)).Mit("aufraeumen",
+			"halb fertig aus Lauf "+sp.Lauf+" (Referenz "+ref+", im Portal nicht abgenommen und nicht gekoppelt): Edge Industrie, Tunnel und "+geraetHeim+" werden vor dem Einspielen entfernt")
 	}
 	b = b.Mit("werkspasswoerter", "root, admin, user ab Werk")
 	if w["reste"] == "ja" {

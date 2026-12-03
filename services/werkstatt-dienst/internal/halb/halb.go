@@ -20,6 +20,13 @@ type Spuren interface {
 	SpurDerMAC(mac, ausser string) (protokoll.Spur, bool, error)
 }
 
+// SpurenRef sucht den Lauf, der einer Box die Referenz gab. Nötig für den
+// PFC200: Seine MAC wechselt zwischen gebrückter und getrennter Betriebsart,
+// die Referenz auf dem Gerät übersteht einen Werksreset der Steuerung.
+type SpurenRef interface {
+	SpurDerRef(ref, ausser string) (protokoll.Spur, bool, error)
+}
+
 // Portal sagt, ob eine Box abgenommen oder gekoppelt ist (internal/portal).
 type Portal interface {
 	BoxStandLesen(ctx context.Context, edgeRef string) (portal.BoxStand, error)
@@ -71,6 +78,58 @@ func Eigene(ctx context.Context, spuren Spuren, ptl Portal, mac, host, ausser st
 		return sp, sp.Ref + " ist im Portal abgenommen", faelle.BoxInGebrauch
 	case st.Gekoppelt:
 		return sp, sp.Ref + " ist im Portal gekoppelt", faelle.BoxInGebrauch
+	}
+	return sp, "", ""
+}
+
+// EigeneNachRef prüft, ob das Gerät mit dieser Referenz (auf dem Gerät gelesen,
+// /home/voltpilot/daten/ref) und diesem Host-Schlüssel ein halb eingerichtetes
+// Gerät DIESER Werkstatt ist, dessen nachinstallierte Dateien ein Werksreset
+// der Steuerung stehen ließ (WAGO-Steuerungs-Reset überschreibt sie nicht).
+// Anders als Eigene geht sie NICHT über die MAC (die wechselt am PFC200
+// zwischen gebrückt und getrennt), sondern über die stabile Referenz. Die
+// Sicherheitslinie ist dieselbe wie bei Eigene; alles muss stimmen:
+//
+//   - ein Lauf dieses Dienstes hat genau diese Referenz vergeben (der Dienst
+//     hat das Gerät also angefangen, kein fremdes);
+//   - dieser Lauf hat es nicht übergeben (nicht fertig);
+//   - das Gerät zeigt denselben Host-Schlüssel wie in diesem Lauf (die Referenz
+//     allein, auf dem Gerät lesbar, beweist die Gleichheit nicht);
+//   - das Portal sagt: nicht abgenommen und nicht gekoppelt. Ohne Portal oder
+//     ohne Antwort: nein (unbekannt ist nicht nein).
+//
+// nein leer heißt ja; sonst sagt der Text, warum nicht, und fall ist der Code.
+func EigeneNachRef(ctx context.Context, spuren SpurenRef, ptl Portal, ref, host, ausser string) (sp protokoll.Spur, nein, fall string) {
+	if ref == "" {
+		return sp, "das Gerät nennt keine Referenz (/home/voltpilot/daten/ref): nicht nachweislich ein Gerät dieser Werkstatt", faelle.NichtNachweisbar
+	}
+	if spuren == nil {
+		return sp, "der Dienst hat keine Protokolle, in denen er das Gerät suchen könnte", faelle.NichtNachweisbar
+	}
+	sp, ok, err := spuren.SpurDerRef(ref, ausser)
+	switch {
+	case err != nil:
+		return sp, "Protokolle nicht lesbar: " + err.Error(), faelle.NichtNachweisbar
+	case !ok:
+		return sp, "kein Lauf dieser Werkstatt hat die Referenz " + ref + " vergeben: nicht nachweislich ein Gerät dieser Werkstatt", faelle.PasswortFremd
+	case sp.Fertig():
+		return sp, "der Lauf " + sp.Lauf + " hat das Gerät fertig eingerichtet und übergeben", faelle.BoxInGebrauch
+	case host == "" || sp.Host == "" || host != sp.Host:
+		return sp, fmt.Sprintf("sein Host-Schlüssel (%s) ist nicht der aus dem Lauf %s (%s): nicht nachweislich dasselbe Gerät", orKeins(host), sp.Lauf, orKeins(sp.Host)), faelle.NichtNachweisbar
+	}
+	if ptl == nil {
+		return sp, "ohne Portal lässt sich nicht prüfen, ob " + ref + " abgenommen oder gekoppelt ist", faelle.NichtNachweisbar
+	}
+	pctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+	st, err := ptl.BoxStandLesen(pctx, ref)
+	switch {
+	case err != nil:
+		return sp, "das Portal sagt nicht, ob " + ref + " abgenommen oder gekoppelt ist: " + geheim.Schwaerze(err.Error()), faelle.NichtNachweisbar
+	case st.Abgenommen:
+		return sp, ref + " ist im Portal abgenommen", faelle.BoxInGebrauch
+	case st.Gekoppelt:
+		return sp, ref + " ist im Portal gekoppelt", faelle.BoxInGebrauch
 	}
 	return sp, "", ""
 }
