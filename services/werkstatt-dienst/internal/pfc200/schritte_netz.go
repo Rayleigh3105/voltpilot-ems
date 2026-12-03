@@ -479,17 +479,38 @@ echo "docker_laeuft=$(if pidof dockerd >/dev/null 2>&1; then echo ja; else echo 
 	}
 	b = b.Mit("zugelassen", fmt.Sprintf("Web-App %d und OCPP %d an X1 und X2", portWebApp, portOCPP))
 
-	// Von außen, am Anlagennetz: Die Web-App antwortet, Modbus 502 der Steuerung nicht.
+	// Von außen, am Anlagennetz: Die Web-App antwortet, Modbus 502 der
+	// Steuerung nicht. Ein kurzer Aussetzer der Brücke (WLAN des Raspberry Pi)
+	// beendet den Lauf hier nicht - beide Proben werden im Rahmen der
+	// Schritt-Frist überbrückt (z.Netz). Erst wenn die Brücke die ganze Frist
+	// über weg bleibt, hält der Lauf als bruecke_weg an.
 	lan := l.k.LanNetz.Addr()
-	if c, err := l.dial(ctx, netip.AddrPortFrom(lan, portWebApp)); err != nil {
+	if err := l.mitGeduldBruecke(ctx, z.Netz, func() error {
+		c, err := l.dial(ctx, netip.AddrPortFrom(lan, portWebApp))
+		if err != nil {
+			return err
+		}
+		_ = c()
+		return nil
+	}); err != nil {
+		if brueckeWeg(err) {
+			return b, err // die Brücke blieb die ganze Frist über weg: kein Urteil
+		}
 		return b, fmt.Errorf("die Web-App der Box ist am Anlagennetz nicht erreichbar: %w", err)
-	} else {
-		_ = c()
 	}
-	if c, err := l.dial(ctx, netip.AddrPortFrom(lan, portModbus)); err == nil {
-		_ = c()
+	modbusOffen := false
+	err = l.mitGeduldBruecke(ctx, z.Netz, func() error {
+		c, derr := l.dial(ctx, netip.AddrPortFrom(lan, portModbus))
+		if derr == nil {
+			_ = c()
+			modbusOffen = true
+		}
+		return derr
+	})
+	switch {
+	case modbusOffen:
 		return b.Mit("modbus_502_von_aussen", "erreichbar"), errors.New("Modbus 502 der Steuerung ist am Anlagennetz von außen erreichbar")
-	} else if strings.Contains(err.Error(), "nicht erreichbar") && strings.HasPrefix(err.Error(), "Brücke ") {
+	case brueckeWeg(err):
 		return b, err // die Brücke selbst ist weg: kein Urteil
 	}
 	b = b.Mit("von_aussen_x2", fmt.Sprintf("Web-App %d antwortet, Modbus %d nicht", portWebApp, portModbus))
@@ -522,6 +543,34 @@ func (l *Lauf) dial(ctx context.Context, ziel netip.AddrPort) (func() error, err
 		return nil, err
 	}
 	return c.Close, nil
+}
+
+// brueckeWeg sagt, ob der Fehler heißt: Der Weg zur Brücke ist gerade weg
+// (nicht die Box, und kein Urteil über das Ziel). Ein einzelner
+// Verbindungsversuch zur Brücke endet mit der kurzen Frist dieses Versuchs als
+// „i/o timeout“; das ist nicht die Frist des Schritts.
+func brueckeWeg(err error) bool {
+	return err != nil && strings.HasPrefix(err.Error(), "Brücke ") && strings.Contains(err.Error(), "nicht erreichbar")
+}
+
+// mitGeduldBruecke ruft f im Takt, bis f keinen brueckeWeg-Fehler mehr liefert
+// oder frist abläuft. So beendet ein kurzer Aussetzer der Brücke (das WLAN des
+// Raspberry Pi wackelt) einen Schritt nicht sofort; erst wenn die Brücke die
+// ganze Frist über weg bleibt, steht der Fehler fest. Jedes andere Ergebnis -
+// ein Erfolg oder ein Urteil über das Ziel - gibt f sofort zurück.
+func (l *Lauf) mitGeduldBruecke(ctx context.Context, frist time.Duration, f func() error) error {
+	ende := time.Now().Add(frist)
+	for {
+		err := f()
+		if !brueckeWeg(err) || time.Now().After(ende) {
+			return err
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(l.k.Zeiten.Takt):
+		}
+	}
 }
 
 func enthaelt(liste []string, s string) bool {

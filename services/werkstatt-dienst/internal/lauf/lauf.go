@@ -337,7 +337,14 @@ func (r *Laeufer) schritt(ctx context.Context, l *Lauf, log *slog.Logger, st Sch
 			fall = h.Fall
 		case ctx.Err() != nil:
 			grund = "Der Dienst wurde beendet, der Lauf hält an."
-		case errors.Is(err, context.DeadlineExceeded) || sctx.Err() != nil:
+		case sctx.Err() != nil:
+			// Nur wenn die Frist DIESES Schritts wirklich abgelaufen ist
+			// (sctx). Ein innerer Fehler, der context.DeadlineExceeded bloß
+			// umhüllt - etwa die kurze Frist eines einzelnen Verbindungs-
+			// versuchs zur Brücke (ein net-„i/o timeout“ erfüllt
+			// errors.Is(context.DeadlineExceeded)) - ist NICHT die
+			// Schritt-Frist; er nennt im default-Zweig, was wirklich war,
+			// statt eine Frist zu behaupten, die noch gar nicht ablief.
 			grund = fmt.Sprintf("Frist von %s überschritten: %v", frist, err)
 		default:
 			grund = err.Error()
