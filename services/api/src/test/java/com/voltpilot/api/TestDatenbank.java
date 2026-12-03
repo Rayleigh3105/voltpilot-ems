@@ -79,6 +79,8 @@ public final class TestDatenbank implements Startable {
             "adminDbPassword", "adminDbUser");
 
     private static final Map<List<String>, Cluster> CLUSTER = new HashMap<>();
+    /** Ein Startversuch je Testlauf und Befehl; nach einem Fehlschlag startet keine spätere Klasse neu. */
+    private static final Map<List<String>, EinmalStart> STARTVERSUCHE = new HashMap<>();
 
     private List<String> befehl = List.of();
     private Cluster cluster;
@@ -189,7 +191,20 @@ public final class TestDatenbank implements Startable {
         private int zaehler;
 
         static synchronized Cluster fuer(List<String> befehl) {
-            return CLUSTER.computeIfAbsent(befehl, Cluster::new);
+            Cluster vorhanden = CLUSTER.get(befehl);
+            if (vorhanden != null) {
+                return vorhanden;
+            }
+            // Nachtlauf #715 (api-4): ohne gemerkten Fehlschlag versuchte nach einem gescheiterten
+            // Start JEDE spätere Klasse einen frischen - im Lastfenster je 5 Minuten Wartezeit, bis
+            // die Job-Zeitgrenze den Teil ohne Fehlerbericht abbrach. Ein Versuch je Testlauf und
+            // Befehl; Folgeklassen scheitern sofort mit Zeitpunkt und Ursache des einen Versuchs.
+            Cluster neu = STARTVERSUCHE
+                    .computeIfAbsent(befehl, b -> new EinmalStart("Der geteilte Datenbank-Container (Befehl "
+                            + (b.isEmpty() ? "Standard" : String.join(" ", b)) + ")"))
+                    .versuche(() -> new Cluster(befehl));
+            CLUSTER.put(befehl, neu);
+            return neu;
         }
 
         @SuppressWarnings("resource")
