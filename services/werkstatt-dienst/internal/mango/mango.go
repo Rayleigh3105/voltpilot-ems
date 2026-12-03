@@ -236,6 +236,12 @@ func (l *Lauf) Schliesse() {
 // MAC der Box, sobald erkannt.
 func (l *Lauf) MAC() string { return l.mac }
 
+// FortsetzZugang: Die Mango kennt kein Fortsetzen über einen Lauf-Schlüssel
+// (nur der PFC200, Punkt 2); immer ok=false.
+func (l *Lauf) FortsetzZugang() (schluessel ssh.Signer, host string, ok bool) {
+	return nil, "", false
+}
+
 // Schritte gibt die Folge für einen Einstieg zurück.
 func (l *Lauf) Schritte(e Einstieg) []lauf.Schritt {
 	var s []lauf.Schritt

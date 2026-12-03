@@ -81,6 +81,9 @@ type aufbau struct {
 	ohneManifest bool
 	// skripteOhneVermarkter: ein Skriptstand vor Stufe 5 (ohne vp-vermarkter).
 	skripteOhneVermarkter bool
+	// vorschluessel: der Lauf-Schlüssel eines früheren, nicht fertigen Laufs,
+	// den der Dienst dem Lauf für Punkt 2 mitgibt (fahre ruft SetzeVorschluessel).
+	vorschluessel ssh.Signer
 	// manifestStatt ersetzt das Manifest des Release (mit seiner Signatur).
 	manifestStatt, signaturStatt                 []byte
 	manifestOhneTunnel, signaturOhneTunnel       []byte
@@ -210,6 +213,9 @@ func (a *aufbau) fahre(t *testing.T, e pfc200.Einstieg) (*lauf.Lauf, lauf.Zustan
 	pl, err := pfc200.NeuerLauf(a.k, a.f, l.Kennung())
 	if err != nil {
 		t.Fatal(err)
+	}
+	if a.vorschluessel != nil {
+		pl.SetzeVorschluessel(a.vorschluessel)
 	}
 	defer pl.Schliesse()
 	ctx, cancel := context.WithTimeout(context.Background(), testFrist)

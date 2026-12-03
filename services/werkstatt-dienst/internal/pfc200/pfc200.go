@@ -290,6 +290,11 @@ type Lauf struct {
 	laufSchluessel ssh.Signer
 	laufZeile      string // seine Zeile in authorized_keys
 	mitSchluessel  bool   // der Schlüssel liegt auf dem Gerät: Anmeldung mit ihm
+	// vorschluessel ist der Lauf-Schlüssel eines FRÜHEREN, nicht fertigen Laufs
+	// desselben Geräts (vom Dienst mitgegeben, Punkt 2). Er liegt noch in
+	// /root/.ssh/authorized_keys (er übersteht sogar einen Werksreset) und lässt
+	// ein eigenes, halb fertiges Gerät OHNE Werksreset fortsetzen. nil: keiner.
+	vorschluessel ssh.Signer
 	passwoerter    []geheim.Geheim
 	passwortAge    string // die drei Passwörter, nur verschlüsselt
 	notfallFP      string
@@ -340,6 +345,22 @@ func NeuerLauf(k Konfig, f freigabe.Freigabe, kennung string) (*Lauf, error) {
 	// Schritt erkennen an, bevor sich am Gerät etwas ändert.
 	l.notfallFP, l.notfallFehler = NotfallPruefen(k.Notfall)
 	return l, nil
+}
+
+// SetzeVorschluessel gibt dem Lauf den Lauf-Schlüssel eines früheren, nicht
+// fertigen Laufs desselben Geräts mit (Dienst, Punkt 2): Ein eigenes, halb
+// fertiges Gerät lässt sich damit ohne Werksreset fortsetzen.
+func (l *Lauf) SetzeVorschluessel(s ssh.Signer) { l.vorschluessel = s }
+
+// FortsetzZugang gibt den Lauf-Schlüssel zurück, mit dem ein nächster Lauf
+// dasselbe, noch nicht fertige Gerät ohne Werksreset fortsetzen kann - nur
+// solange der Schlüssel auf dem Gerät liegt (nach zugaenge gesetzt, vor
+// internet_weg entfernt). ok=false sonst.
+func (l *Lauf) FortsetzZugang() (schluessel ssh.Signer, host string, ok bool) {
+	if !l.mitSchluessel || l.laufSchluessel == nil {
+		return nil, "", false
+	}
+	return l.laufSchluessel, l.host, true
 }
 
 // Schliesse räumt auf: Verbindung, Durchreiche, Arbeitsverzeichnis; die
@@ -433,6 +454,14 @@ func (l *Lauf) zielLan() netip.AddrPort { return netip.AddrPortFrom(l.k.LanNetz.
 func (l *Lauf) anmeldung() []ssh.AuthMethod {
 	if l.mitSchluessel {
 		return []ssh.AuthMethod{ssh.PublicKeys(l.laufSchluessel)}
+	}
+	if l.vorschluessel != nil {
+		// Ein Gerät im Werkszustand nimmt das Werkspasswort; ein eigenes, noch
+		// nicht fertiges Gerät (Lauf nach zugaenge abgebrochen) nimmt es nicht
+		// mehr, aber den Lauf-Schlüssel des früheren Laufs - der steht noch in
+		// /root/.ssh/authorized_keys und übersteht sogar einen Werksreset. Beide
+		// anbieten; der SSH-Dienst nimmt, was passt.
+		return []ssh.AuthMethod{ssh.Password(werkRoot), ssh.PublicKeys(l.vorschluessel)}
 	}
 	return []ssh.AuthMethod{ssh.Password(werkRoot)}
 }
