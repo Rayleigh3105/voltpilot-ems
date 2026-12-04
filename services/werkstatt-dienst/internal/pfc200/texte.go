@@ -59,7 +59,8 @@ const (
 	HinweisZugaenge = "Die Passwörter von root, admin und user stehen nur verschlüsselt an der Abnahme, für den age-Schlüssel „Box-Passwörter“. " +
 		"Für CODESYS und die Web-Oberfläche des PFC200 (Benutzer admin) entschlüsselst du sie selbst: age -d -i <Schlüssel Box-Passwörter>. Entschlüsselt steht je Zugang eine Zeile da."
 	// HinweisCodesys sagt, wo CODESYS nach dem Lauf anliegt.
-	HinweisCodesys = "CODESYS erreicht den PFC200 nur an der Buchse X2 (Anlagennetz). Zum Kundennetz an X1 sind Entwicklungsumgebung, Web-Oberfläche und SSH zu."
+	HinweisCodesys = "CODESYS, die Web-Oberfläche und SSH erreichen den PFC200 an beiden Buchsen: an X1 im Kundennetz (auch per VPN dorthin) und an X2 im Anlagennetz. " +
+		"Über die Fernwartung im offenen Fenster: CODESYS unter <Box-Adresse>:11740, die Web-Oberfläche unter https://<Box-Adresse>."
 	// HinweisVersand ist der Satz zum Versand (Entscheid 5c), wie bei der Mango.
 	HinweisVersand = "Nicht versenden: erst nach dem Laborbeweis und dem ersten Update über das Portal (Entscheid 5c, U-6)"
 )

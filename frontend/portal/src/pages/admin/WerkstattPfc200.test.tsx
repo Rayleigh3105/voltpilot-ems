@@ -329,7 +329,7 @@ describe('Werkstatt, PFC200: jeder Zustand des Dienstes', () => {
     expect(within(codesys).getByTestId('wsb-codesys-zugaenge')).toHaveTextContent('Das Portal kann sie nicht lesen');
     expect(within(codesys).getByTestId('wsb-codesys-admin')).toHaveTextContent('brauchst du das Passwort von admin');
     expect(within(codesys).getByTestId('wsb-codesys-admin')).toHaveTextContent('Du entschlüsselst es selbst');
-    expect(codesys).toHaveTextContent('CODESYS erreicht den PFC200 nur an der Buchse X2 (Anlagennetz)');
+    expect(codesys).toHaveTextContent('CODESYS, die Web-Oberfläche und SSH erreichen den PFC200 an beiden Buchsen: an X1 im Kundennetz');
     expect(codesys).toHaveTextContent('Die Werkstatt hat kein SPS-Programm geladen');
     expect(wsb).toHaveTextContent(VERSAND_SATZ);
     expect(wsb.textContent).not.toContain('AGE ENCRYPTED');
@@ -397,7 +397,7 @@ describe('Werkstatt, PFC200: Übersicht und Seite der Box', () => {
     const codesys = screen.getByTestId('ws-codesys');
     expect(codesys).toHaveTextContent('nur verschlüsselt an der Abnahme, für den age-Schlüssel „Box-Passwörter“');
     expect(codesys).toHaveTextContent('brauchst du das Passwort von admin');
-    expect(codesys).toHaveTextContent('Das Gerät hat dort die Adresse 10.213.0.1.');
+    expect(codesys).toHaveTextContent('Im Anlagennetz an X2 hat das Gerät die Adresse 10.213.0.1.');
     expect(codesys).toHaveTextContent('kein SPS-Programm geladen');
 
     expect(screen.getByTestId('ws-zeile-hardware')).toHaveTextContent('WAGO PFC200 750-8212 (Edge Industrie)');

@@ -30,6 +30,9 @@
 #                                   (10.10.32.0/24; mehrere mit Komma).
 #   VP_SERVICE_WEB=netz|zu          Web-App :8484 im Tunnel fuer das Techniker-Netz
 #                                   (Vorgabe netz) oder gar nicht.
+#   VP_SERVICE_GERAET=netz|zu       Web-Oberflaeche :443 und CODESYS :11740 des
+#                                   Geraets im Tunnel fuer das Techniker-Netz
+#                                   (Vorgabe netz) oder gar nicht.
 #   VP_SERVICE_SCHLUESSEL_SERVER    Schluesselausgabe (Vorgabe: .1 des Netzes)
 #   VP_SERVICE_SCHLUESSEL_PORT      und ihr Port (8022).
 #   VP_INDUSTRIE_ARCH                   Bauart (arm; arm64/amd64 nur fuer Proben).
@@ -59,6 +62,9 @@
 #     (/etc/dropbear), keinen eigenen.
 #   - Web-App :8484 im Tunnel fuer das Techniker-Netz, ohne eigene Anmeldung:
 #     die Schranke ist das Fenster am Wartungsserver.
+#   - Web-Oberflaeche :443 und CODESYS :11740 (TCP) des Geraets im Tunnel fuer
+#     das Techniker-Netz, unter denselben Ports wie am Geraet; ihre Anmeldung
+#     ist die des Geraets (admin). UDP 1740 (Suche per Broadcast) nicht.
 #
 # Das Skript fasst die SPS-Laufzeit, die Firewall, die Netzeinstellungen und
 # den Dropbear des Geraets nicht an. Erneut ausfuehrbar; der Schluessel bleibt.
@@ -141,6 +147,7 @@ if [ "$WHAT" != key ]; then
   SERVER_PUB="${VP_SERVICE_PUBKEY:-}"
   NET="${VP_SERVICE_NET:-10.10.32.0/24}"
   WEB="${VP_SERVICE_WEB:-netz}"
+  GERAET="${VP_SERVICE_GERAET:-netz}"
   S_PORT="${VP_SERVICE_SCHLUESSEL_PORT:-8022}"
   S_NETZ="${NET%%,*}"
   S_NETZ="${S_NETZ%%/*}"
@@ -156,6 +163,7 @@ if [ "$WHAT" != key ]; then
       ;;
   esac
   case "$WEB" in netz | zu) ;; *) echo "FEHLER: VP_SERVICE_WEB ist \"netz\" oder \"zu\", nicht \"$WEB\"" >&2; exit 1 ;; esac
+  case "$GERAET" in netz | zu) ;; *) echo "FEHLER: VP_SERVICE_GERAET ist \"netz\" oder \"zu\", nicht \"$GERAET\"" >&2; exit 1 ;; esac
   case "$PORT" in "" | *[!0-9]*) echo "FEHLER: kein Port: $PORT" >&2; exit 1 ;; esac
   case "$S_PORT" in "" | *[!0-9]*) echo "FEHLER: VP_SERVICE_SCHLUESSEL_PORT ist kein Port: $S_PORT" >&2; exit 1 ;; esac
   case "$ENDPOINT" in "" | *[!A-Za-z0-9.-]*) echo "FEHLER: VP_SERVICE_ENDPOINT ist kein Name: $ENDPOINT" >&2; exit 1 ;; esac
@@ -270,6 +278,7 @@ fi
   echo "netz = $NET"
   echo "schluessel_server = $S_SERVER:$S_PORT"
   echo "web = $WEB"
+  echo "geraet = $GERAET"
 } | box_ssh "$TARGET" "cat > $KONFIG.neu && chown root:root $KONFIG.neu && chmod 0600 $KONFIG.neu"
 # Erst pruefen, dann ablegen: mit Einstellungen, mit denen das Programm nicht
 # startet (falscher Wert, abgerissene Uebertragung), bliebe die Box ohne
@@ -317,7 +326,7 @@ box_ssh "$TARGET" "set -e
     echo 'FEHLER: das Tunnel-Programm laeuft nicht (syslog mit der Marke vp-wartung)' >&2
     exit 1
   fi
-  echo \"eingerichtet: Tunnel $ADDR, SSH 2222 und Web-App 8484 ($WEB) nur im Tunnel, Start beim Hochfahren /etc/rc.d/$RC_LINK\"
+  echo \"eingerichtet: Tunnel $ADDR, SSH 2222, Web-App 8484 ($WEB), Web-Oberflaeche 443 und CODESYS 11740 ($GERAET) nur im Tunnel, Start beim Hochfahren /etc/rc.d/$RC_LINK\"
   echo 'Anmeldung im Tunnel: ssh -p 2222 root@$ADDR, nur mit Schluessel'
   echo '  im offenen Fenster: der SSH-Schluessel, der im Portal am Techniker-Zugang hinterlegt ist (RSA). Das Programm holt ihn beim'
   echo '                      Wartungsserver ($S_SERVER:$S_PORT, nur durch den Tunnel), haelt ihn nur im Arbeitsspeicher und streicht'
@@ -342,4 +351,9 @@ if [ "$WEB" = netz ]; then
   echo "    Web-App ueber den Tunnel: http://$ADDR:8484 (aus $NET, im offenen Fenster)"
 else
   echo "    Web-App ueber den Tunnel: ssh -p 2222 -L 8484:127.0.0.1:8484 root@$ADDR  -> http://127.0.0.1:8484"
+fi
+if [ "$GERAET" = netz ]; then
+  echo "    Web-Oberflaeche ueber den Tunnel: https://$ADDR, CODESYS: $ADDR:11740 (aus $NET, im offenen Fenster)"
+else
+  echo "    Web-Oberflaeche und CODESYS ueber den Tunnel: ssh -p 2222 -L 8443:127.0.0.1:443 -L 11740:127.0.0.1:11740 root@$ADDR"
 fi

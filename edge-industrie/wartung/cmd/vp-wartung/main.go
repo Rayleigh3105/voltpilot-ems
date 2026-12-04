@@ -1,6 +1,6 @@
 // vp-wartung ist die Box-Seite des Wartungstunnels auf einem Gerät ohne
-// OpenWrt (WAGO PFC200): WireGuard im eigenen Prozess, darin SSH auf 2222 und
-// die Web-App 8484, Abholer der Fenster-Schlüssel, Ereignisliste. Auf der
+// OpenWrt (WAGO PFC200): WireGuard im eigenen Prozess, darin SSH auf 2222,
+// die Web-App 8484, die Web-Oberfläche 443 und CODESYS 11740 des Geräts, Abholer der Fenster-Schlüssel, Ereignisliste. Auf der
 // Mango tut dasselbe edge-light/openwrt/service-tunnel.sh mit dem WireGuard
 // des Kerns und Dropbear. Hintergrund: docs/fernwartung.md.
 //
@@ -268,6 +268,7 @@ func statusWerte(s stand.Stand, laeuft bool, alter int64) {
 	fmt.Printf("handshake_vor=%d\n", vor(s.Handshake, alter))
 	fmt.Println("ssh_2222=nur_im_tunnel")
 	fmt.Println("web=" + s.Web)
+	fmt.Println("geraet=" + s.Geraet)
 	fmt.Println("host_schluessel=" + strings.Join(s.Hostkeys, ","))
 	fmt.Println("schluessel_server=" + s.Server)
 	fmt.Printf("antwort_vor=%d\n", vor(s.Antwort, alter))
@@ -302,6 +303,14 @@ func statusText(k konfig.Konfig, kerr error, s stand.Stand, laeuft bool, alter i
 			fmt.Println("  Web-App 8484 im Tunnel: zu")
 		} else {
 			fmt.Printf("  Web-App 8484 im Tunnel: frei fuer %s (%s)\n", s.Netze, s.Web)
+		}
+		switch s.Geraet {
+		case "zu":
+			fmt.Println("  Web-Oberflaeche 443 und CODESYS 11740 des Geraets im Tunnel: zu")
+		case "":
+			fmt.Println("  Web-Oberflaeche 443 und CODESYS 11740 des Geraets im Tunnel: unbekannt (Stand eines aelteren Programms)")
+		default:
+			fmt.Printf("  Web-Oberflaeche 443 und CODESYS 11740 des Geraets im Tunnel: frei fuer %s (%s)\n", s.Netze, s.Geraet)
 		}
 		fmt.Println("  Host-Schluessel im Tunnel (die des Geraets): " + strings.Join(s.Hostkeys, ", "))
 		fmt.Printf("Fenster-Schluessel: Abholer laeuft, Server %s durch den Tunnel\n", s.Server)

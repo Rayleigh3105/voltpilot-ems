@@ -73,8 +73,8 @@
         },
         {
           "id": "tunnel_status",
-          "regel": "Werkstatt-Regel 3",
-          "text": "Tunnel eingerichtet: Handshake, Port 2222 nur im Tunnel, Abholer läuft"
+          "regel": "Werkstatt-Regel 3; Web-Oberfläche und CODESYS im Tunnel nach dem Wunsch des Kapitäns vom 04.12.2026",
+          "text": "Tunnel eingerichtet: Handshake, Port 2222 nur im Tunnel, Abholer läuft, Web-Oberfläche 443 und CODESYS 11740 im Tunnel"
         },
         {
           "id": "anmeldeprobe",
@@ -98,8 +98,8 @@
         },
         {
           "id": "dienste_zu",
-          "regel": "Konzept PFC200 6.5, 4.6",
-          "text": "Firewall ein, nur die Soll-Dienste offen, Docker aus, Start nur vom internen Speicher"
+          "regel": "Konzept PFC200 6.5, 4.6; Dienste an X1 nach dem Wunsch des Kapitäns vom 04.12.2026 (löst E5 A für sie ab)",
+          "text": "Firewall ein, an X1 und X2 dieselben Dienste offen (CODESYS, Web-Oberfläche, SSH, dazu Web-App 8484 und OCPP 8887), jeder andere zu, Modbus 502 von außen zu, Docker aus, Start nur vom internen Speicher"
         },
         {
           "id": "neustart",

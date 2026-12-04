@@ -186,6 +186,7 @@ type Dienst struct {
 	aktiv   *Aktiv
 	letzter *Letzter
 	arbeit  bool
+	laeuft  sync.WaitGroup // die Schlange, solange sie Aufträge fährt
 }
 
 // Neu legt den Fernlauf-Teil des Dienstes an. Ohne Techniker-Zugang oder ohne
@@ -248,9 +249,17 @@ func (d *Dienst) Annehmen(ctx context.Context, id string) {
 	d.warten = append(d.warten, id)
 	if !d.arbeit {
 		d.arbeit = true
-		go d.arbeite(ctx)
+		d.laeuft.Add(1)
+		go func() {
+			defer d.laeuft.Done()
+			d.arbeite(ctx)
+		}()
 	}
 }
+
+// Warte kehrt zurück, wenn kein Auftrag mehr gefahren wird: jeder Fernlauf
+// der Schlange zu Ende, samt Aufräumen seines Arbeitsordners.
+func (d *Dienst) Warte() { d.laeuft.Wait() }
 
 func (d *Dienst) arbeite(ctx context.Context) {
 	for {

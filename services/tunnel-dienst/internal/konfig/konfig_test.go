@@ -19,7 +19,7 @@ func TestVorgaben(t *testing.T) {
 	}
 	if k.Schnittstelle != "wg-wartung" || k.Tabelle != "voltpilot_wartung" || k.BoxNetz.String() != "10.10.16.0/20" ||
 		k.TechnikerNetz.String() != "10.10.32.0/24" || k.Intervall != 30*time.Second || k.MaxFenster != 24*time.Hour ||
-		k.MaxEntfernen != 10 || len(k.Ports) != 2 || !k.VerbindungenProtokollieren ||
+		k.MaxEntfernen != 10 || len(k.Ports) != 4 || k.Ports[2] != 443 || k.Ports[3] != 11740 || !k.VerbindungenProtokollieren ||
 		k.Zustand != "/var/lib/vp-tunnel-dienst" || k.ClientID != "voltpilot-tunnel-dienst" {
 		t.Fatalf("%+v", k)
 	}

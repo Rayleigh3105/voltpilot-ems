@@ -26,7 +26,7 @@ Die Tabelle regelt nur Verkehr, der `wg-wartung` berührt, und verwirft davon al
 
 | Weg | Regel |
 |---|---|
-| Techniker → Box | nur wenn das Paar in `fenster` steht; TCP `VP_TUNNEL_PORTS` (2222, 8484) und Ping. Geprüft wird **jedes** Paket: läuft ein Fenster ab oder wird es geschlossen, reißt auch eine laufende Sitzung ab ([die Fälle](../../docs/fernwartung.md#was-mit-einer-laufenden-anmeldung-geschieht)) |
+| Techniker → Box | nur wenn das Paar in `fenster` steht; TCP `VP_TUNNEL_PORTS` (2222, 8484, 443, 11740) und Ping. Geprüft wird **jedes** Paket: läuft ein Fenster ab oder wird es geschlossen, reißt auch eine laufende Sitzung ab ([die Fälle](../../docs/fernwartung.md#was-mit-einer-laufenden-anmeldung-geschieht)) |
 | Box → Techniker | nur Antworten auf erlaubte Verbindungen, ebenfalls nur bei offenem Fenster |
 | Box ↔ Box, Techniker ↔ Techniker | verworfen |
 | Tunnel → Internet, altes VPN, andere Netze der VM | verworfen |
@@ -273,6 +273,21 @@ Danach:
 | von einem Techniker-Gerät: `curl -m 5 'http://10.10.32.1:8022/v1/schluessel'` | keine Antwort (Zeitüberschreitung). Die WireGuard-Konfiguration aus dem Portal führt als erlaubtes Netz nur das Box-Netz; die Anfrage verlässt das Gerät dann gar nicht durch den Tunnel. Wer die Ablehnung am Server sehen will, trägt `10.10.32.1/32` für die Probe zusätzlich unter `AllowedIPs` ein: Dann steigt auf der VM der Zähler `counter … drop` in `nft list chain inet voltpilot_wartung eingang_wartung`, und es kommt weiter keine Antwort |
 
 Zurück: die Zeile `VP_TUNNEL_SCHLUESSEL_PORT` auskommentieren, Schritt 4 und 5 wiederholen. Der Dienst lädt die bisherige Basis, offene Fenster schließen dabei wieder einmal. Die Zeile in der Firewall der VM kann stehen bleiben; ohne Lauscher ist sie ohne Wirkung. Das alte Programm zurückzulegen ist nicht nötig, geht aber wie bisher.
+
+### Web-Oberfläche und CODESYS des PFC200 (443, 11740)
+
+Entscheid vom 04.12.2026 (Wunsch des Kapitäns: CODESYS-Änderungen über die Fernwartung einspielen): Im offenen Fenster erreicht ein Techniker an einem WAGO PFC200 auch dessen Web-Oberfläche (`https://<Box-Adresse>`) und CODESYS (`<Box-Adresse>:11740`, TCP).
+Die Vorgabe von `VP_TUNNEL_PORTS` ist darum `2222,8484,443,11740`.
+Die Box reicht beide Ports nur durch, wenn ihr Tunnel-Programm `vp-wartung` sie kennt ([edge-industrie/wartung](../../edge-industrie/wartung/README.md)); die Mango weist sie im Tunnel selbst ab.
+UDP 1740 (die Suche der Entwicklungsumgebung per Broadcast) geht über den Tunnel nicht: Der Dienst lässt nur TCP durch, und ein Broadcast überquert keine Route.
+
+Auf einer laufenden VM, **nicht während einer Fernwartung**: Mit den Ports ändert sich der Prüfwert der Firewall-Basis, und offene Fenster schließen dabei einmal (wie [oben](#auf-einer-laufenden-vm-einschalten)).
+
+1. In `/etc/vp-tunnel-dienst/tunnel-dienst.env` die Zeile `VP_TUNNEL_PORTS=2222,8484,443,11740` setzen (steht dort die alte Liste, gilt sie weiter; die Vorgabe greift nur ohne die Zeile).
+2. Die Basis für den Systemstart neu schreiben: `set -a; . /etc/vp-tunnel-dienst/tunnel-dienst.env; set +a; vp-tunnel-dienst basis > /etc/nftables.d/voltpilot-wartung.nft`.
+3. `systemctl restart vp-tunnel-dienst`; das Journal nennt `Firewall-Basis geladen` einmal, `vp-tunnel-dienst status` danach `Firewall-Basis stimmt: ja`.
+
+Zurück: die alte Liste `2222,8484` eintragen, Schritt 2 und 3 wiederholen; offene Fenster schließen dabei wieder einmal.
 
 ## Rückmeldung ans Portal
 

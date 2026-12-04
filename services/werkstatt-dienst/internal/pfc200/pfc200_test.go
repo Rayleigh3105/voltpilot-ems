@@ -383,17 +383,23 @@ func TestLaufAbWerk(t *testing.T) {
 	if a.p.Lies("fw/an") != "enabled" || a.p.Lies("boot/intern") != "enabled" || a.p.Lies("ntp/state") != "enabled" {
 		t.Errorf("Firewall %q, Start intern %q, Zeitabgleich %q", a.p.Lies("fw/an"), a.p.Lies("boot/intern"), a.p.Lies("ntp/state"))
 	}
+	// An X1 (Kundennetz) wie an X2 (Anlagennetz) offen: CODESYS, die
+	// Web-Oberfläche und SSH (Wunsch des Kapitäns vom 04.12.2026: CODESYS aus
+	// dem Netz des Kunden und per VPN dorthin). Jeder andere Dienst ist an
+	// beiden zu, auch Modbus.
 	for _, d := range []string{"ssh", "https", "http", "codesysr", "codesysw", "modbus_tcp", "opcua", "ftp", "iocheck", "snmp"} {
-		if a.p.Lies("fw/dienst/"+d+"/br0") != "off" {
-			t.Errorf("Dienst %s am Kundennetz nicht zu", d)
-		}
 		soll := "off"
 		if d == "ssh" || d == "https" || d == "codesysr" {
 			soll = "on"
 		}
-		if a.p.Lies("fw/dienst/"+d+"/br1") != soll {
-			t.Errorf("Dienst %s am Anlagennetz: %q, Soll %s", d, a.p.Lies("fw/dienst/"+d+"/br1"), soll)
+		for _, b := range []string{"br0", "br1"} {
+			if a.p.Lies("fw/dienst/"+d+"/"+b) != soll {
+				t.Errorf("Dienst %s an %s: %q, Soll %s", d, b, a.p.Lies("fw/dienst/"+d+"/"+b), soll)
+			}
 		}
+	}
+	if a.p.Lies("fw/weiterleitung") != "off" {
+		t.Errorf("Weiterleitung zwischen den Buchsen: %q", a.p.Lies("fw/weiterleitung"))
 	}
 	if v := a.p.Lies("uhr/versatz"); v != "0" {
 		t.Errorf("Uhr nicht gestellt (Versatz %s)", v)
@@ -410,7 +416,7 @@ func TestLaufAbWerk(t *testing.T) {
 			t.Errorf("Prüfung %s ohne Beleg", p)
 		}
 	}
-	if !strings.Contains(wert(t, u, "zugaenge"), "Box-Passwörter") || !strings.Contains(wert(t, u, "zugaenge"), "admin") || !strings.Contains(wert(t, u, "codesys"), "X2") {
+	if !strings.Contains(wert(t, u, "zugaenge"), "Box-Passwörter") || !strings.Contains(wert(t, u, "zugaenge"), "admin") || !strings.Contains(wert(t, u, "codesys"), "an X1 im Kundennetz") || !strings.Contains(wert(t, u, "codesys"), ":11740") {
 		t.Errorf("Hinweise an der Übergabe: %v", u)
 	}
 	if !strings.Contains(wert(t, u, "versand"), "Nicht versenden") {

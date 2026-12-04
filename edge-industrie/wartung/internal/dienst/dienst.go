@@ -1,6 +1,6 @@
 // Package dienst ist das laufende Tunnel-Programm der Box: Es öffnet den
-// Wartungstunnel, lässt darin SSH (2222) und die Durchreiche zur Web-App
-// (8484) lauschen, holt die Fenster-Schlüssel ab, streicht Verfallenes,
+// Wartungstunnel, lässt darin SSH (2222) und die Durchreichen zur Web-App
+// (8484), zur Web-Oberfläche des Geräts (443) und zu CODESYS (11740) lauschen, holt die Fenster-Schlüssel ab, streicht Verfallenes,
 // beendet die Sitzungen gestrichener Schlüssel und führt die Ereignisliste.
 //
 // Es gehört zum Betriebssystem der Box, NICHT zu vp-edge-industrie: Ein Update,
@@ -19,6 +19,7 @@ import (
 	"net/netip"
 	"os"
 	"os/signal"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -37,7 +38,8 @@ import (
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-industrie/wartung/internal/tunnel"
 )
 
-// Ports im Tunnel, wie auf der Mango.
+// Ports im Tunnel, wie auf der Mango. Die Zugänge des Geräts (Web-Oberfläche
+// 443, CODESYS 11740) stehen in den Einstellungen (GeraetZiele).
 const (
 	PortSSH = 2222
 	PortWeb = 8484
@@ -76,7 +78,7 @@ type Dienst struct {
 	ssh      *sshd.Server
 	abholer  *abholer.Abholer
 	lnSSH    net.Listener
-	lnWeb    net.Listener
+	reichen  []durchreiche
 	hostkeys []string
 	beginn   time.Time
 
@@ -235,9 +237,15 @@ func Starte(k konfig.Konfig, opt Optionen) (*Dienst, error) {
 		return nil, fmt.Errorf("SSH im Tunnel: %v", err)
 	}
 	if k.Web {
-		if d.lnWeb, err = d.tunnel.Lausche(PortWeb); err != nil {
-			d.tunnel.Schliesse()
+		if err := d.reiche(PortWeb, k.WebZiel); err != nil {
 			return nil, fmt.Errorf("Web-App im Tunnel: %v", err)
+		}
+	}
+	if k.Geraet {
+		for _, port := range geraetPorts(k) {
+			if err := d.reiche(port, k.GeraetZiele[port]); err != nil {
+				return nil, fmt.Errorf("Zugang %d des Geräts im Tunnel: %v", port, err)
+			}
 		}
 	}
 	d.bestand = bestand.Neu(k.Dauerhaft, nil)
@@ -323,9 +331,9 @@ func (d *Dienst) Laufe(ctx context.Context) error {
 	wg.Add(2)
 	go func() { defer wg.Done(); _ = d.ssh.Bediene(d.lnSSH) }()
 	go func() { defer wg.Done(); d.abholer.Laufe(ctx) }()
-	if d.lnWeb != nil {
+	for _, r := range d.reichen {
 		wg.Add(1)
-		go func() { defer wg.Done(); d.bedieneWeb(ctx) }()
+		go func() { defer wg.Done(); r.bediene(ctx) }()
 	}
 	t := time.NewTicker(d.opt.Takt)
 	defer t.Stop()
@@ -338,8 +346,8 @@ func (d *Dienst) Laufe(ctx context.Context) error {
 		}
 	}
 	_ = d.lnSSH.Close()
-	if d.lnWeb != nil {
-		_ = d.lnWeb.Close()
+	for _, r := range d.reichen {
+		_ = r.ln.Close()
 	}
 	d.ssh.Schliesse()
 	wg.Wait()
@@ -430,13 +438,47 @@ func Aufloesen(ctx context.Context, endpunkt string) (string, error) {
 	return netip.AddrPortFrom(ips[0].Unmap(), uint16(p)).String(), nil
 }
 
-// bedieneWeb reicht die Web-App der Box in den Tunnel durch. WER anfragt und
+// durchreiche ist ein Port im Tunnel, den der Dienst auf ein Ziel auf dem
+// Gerät durchreicht.
+type durchreiche struct {
+	ln   net.Listener
+	ziel string
+}
+
+// reiche lässt im Tunnel auf port lauschen und reicht nach ziel durch. Schlägt
+// es fehl, schließt es den Tunnel.
+func (d *Dienst) reiche(port uint16, ziel string) error {
+	ln, err := d.tunnel.Lausche(port)
+	if err != nil {
+		for _, r := range d.reichen {
+			_ = r.ln.Close()
+		}
+		_ = d.lnSSH.Close()
+		d.tunnel.Schliesse()
+		return err
+	}
+	d.reichen = append(d.reichen, durchreiche{ln: ln, ziel: ziel})
+	return nil
+}
+
+// geraetPorts sind die Ports der Zugänge des Geräts, aufsteigend.
+func geraetPorts(k konfig.Konfig) []uint16 {
+	var p []uint16
+	for port := range k.GeraetZiele {
+		p = append(p, port)
+	}
+	slices.Sort(p)
+	return p
+}
+
+// bediene reicht einen Dienst der Box in den Tunnel durch. WER anfragt und
 // OB ein Fenster offen ist, prüft die Box nicht: Die Schranke ist das Fenster
 // am Wartungsserver; WireGuard nimmt nur Absender aus dem Techniker-Netz an.
-func (d *Dienst) bedieneWeb(ctx context.Context) {
+// Die Web-App, die Web-Oberfläche und CODESYS haben ihre eigene Anmeldung.
+func (r durchreiche) bediene(ctx context.Context) {
 	plaetze := make(chan struct{}, 32)
 	for {
-		c, err := d.lnWeb.Accept()
+		c, err := r.ln.Accept()
 		if err != nil {
 			return
 		}
@@ -451,7 +493,7 @@ func (d *Dienst) bedieneWeb(ctx context.Context) {
 			defer c.Close()
 			var dialer net.Dialer
 			dctx, ende := context.WithTimeout(ctx, 10*time.Second)
-			z, err := dialer.DialContext(dctx, "tcp", d.k.WebZiel)
+			z, err := dialer.DialContext(dctx, "tcp", r.ziel)
 			ende()
 			if err != nil {
 				return
@@ -483,6 +525,7 @@ func (d *Dienst) Stand() stand.Stand {
 		DauerDatei: d.k.Dauerhaft,
 		Ereignisse: d.k.Ereignisse,
 		Web:        "zu",
+		Geraet:     "zu",
 	}
 	var netze []string
 	for _, n := range d.k.Netze {
@@ -491,6 +534,13 @@ func (d *Dienst) Stand() stand.Stand {
 	s.Netze = strings.Join(netze, ",")
 	if d.k.Web {
 		s.Web = "netz -> " + d.k.WebZiel
+	}
+	if d.k.Geraet {
+		var z []string
+		for _, port := range geraetPorts(d.k) {
+			z = append(z, fmt.Sprintf("%d -> %s", port, d.k.GeraetZiele[port]))
+		}
+		s.Geraet = "netz: " + strings.Join(z, ", ")
 	}
 	s.Handshake = stand.Sekunden(d.tunnel.Handshake())
 	seit, ok, grund := d.abholer.Stand()

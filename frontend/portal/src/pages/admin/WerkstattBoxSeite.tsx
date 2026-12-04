@@ -412,7 +412,7 @@ export function WerkstattBoxSeite({
               </li>
               <li>
                 {CODESYS_SATZ}
-                {abnahme?.lanNetz ? ` Das Gerät hat dort die Adresse ${abnahme.lanNetz.replace(/\/\d+$/, '')}.` : ''}
+                {abnahme?.lanNetz ? ` Im Anlagennetz an X2 hat das Gerät die Adresse ${abnahme.lanNetz.replace(/\/\d+$/, '')}.` : ''}
               </li>
               <li>{SPS_SATZ}</li>
             </ul>

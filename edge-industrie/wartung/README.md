@@ -29,8 +29,8 @@ Kein Update aus dem Portal tauscht es: Es kommt durch `wartung.sh` auf das Gerä
 
 ## Was die Bauart festlegt
 
-- **SSH 2222 und die Web-App 8484 lauschen auf keiner Netzbuchse.**
-  Beide Lauscher leben im Netstack des Tunnels; am Gerät öffnet das Programm nur einen UDP-Socket für WireGuard.
+- **SSH 2222, die Web-App 8484 und die Durchreichen zur Web-Oberfläche (443) und zu CODESYS (11740) lauschen auf keiner Netzbuchse.**
+  Alle Lauscher leben im Netstack des Tunnels; am Gerät öffnet das Programm nur einen UDP-Socket für WireGuard.
 - **Die Schlüsselausgabe wird nur durch den Tunnel gefragt.**
   Der Abholer hat keinen anderen Weg.
 - **Fenster-Schlüssel stehen in keiner Datei.**

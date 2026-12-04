@@ -163,6 +163,7 @@ func neuerAufbau(t *testing.T, anders ...einstellung) *aufbau {
 	a.k.Ereignisse = filepath.Join(a.ordner, "ereignisse")
 	a.k.Stand = filepath.Join(a.ordner, "stand")
 	a.k.Web = false
+	a.k.Geraet = false
 	opt := Optionen{
 		Fassung: "test", Shell: "/bin/sh", Heim: a.ordner,
 		Takt: 50 * time.Millisecond, Warte: 2 * time.Second, Vorlauf: time.Second, Pause: 200 * time.Millisecond,
@@ -570,6 +571,75 @@ func TestWebAppZu(t *testing.T) {
 	if c, err := a.netz.DialContextTCPAddrPort(ctx, netip.AddrPortFrom(boxAdresse, PortWeb)); err == nil {
 		_ = c.Close()
 		t.Fatal("8484 ist im Tunnel offen, obwohl web = zu")
+	}
+}
+
+// Die Zugänge des Geräts im Tunnel, ohne Anmeldung an der Box: die
+// Web-Oberfläche (443) und CODESYS (11740), je unter demselben Port wie am
+// Gerät (Wunsch des Kapitäns vom 04.12.2026: CODESYS-Änderungen über die
+// Fernwartung einspielen). Vorher lauschte im Tunnel nur 2222 und 8484.
+func TestZugaengeDesGeraetsImTunnel(t *testing.T) {
+	ziele := map[uint16]string{}
+	for _, port := range []uint16{443, 11740} {
+		ln, err := net.Listen("tcp4", "127.0.0.1:0")
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = ln.Close() })
+		go func() {
+			for {
+				c, err := ln.Accept()
+				if err != nil {
+					return
+				}
+				go func() {
+					defer c.Close()
+					_, _ = fmt.Fprintf(c, "dienst %d\n", port)
+					_, _ = io.Copy(c, c)
+				}()
+			}
+		}()
+		ziele[port] = ln.Addr().String()
+	}
+	a := neuerAufbau(t, func(k *konfig.Konfig, _ *Optionen) { k.Geraet, k.GeraetZiele = true, ziele })
+	for _, port := range []uint16{443, 11740} {
+		ctx, ende := context.WithTimeout(context.Background(), 10*time.Second)
+		c, err := a.netz.DialContextTCPAddrPort(ctx, netip.AddrPortFrom(boxAdresse, port))
+		ende()
+		if err != nil {
+			t.Fatalf("Port %d im Tunnel: %v", port, err)
+		}
+		_ = c.SetDeadline(time.Now().Add(10 * time.Second))
+		if _, err := io.WriteString(c, "hallo\n"); err != nil {
+			t.Fatal(err)
+		}
+		b := make([]byte, 64)
+		n, err := io.ReadAtLeast(c, b, len(fmt.Sprintf("dienst %d\nhallo\n", port)))
+		_ = c.Close()
+		if err != nil || string(b[:n]) != fmt.Sprintf("dienst %d\nhallo\n", port) {
+			t.Fatalf("Port %d im Tunnel: %q %v", port, b[:n], err)
+		}
+	}
+	a.bis("Stand nennt die Zugänge des Geräts", func() bool {
+		s, err := stand.Lies(a.k.Stand)
+		return err == nil && s.Geraet == "netz: 443 -> "+ziele[443]+", 11740 -> "+ziele[11740]
+	})
+}
+
+// Mit geraet = zu lauscht im Tunnel weder 443 noch 11740.
+func TestZugaengeDesGeraetsZu(t *testing.T) {
+	a := neuerAufbau(t)
+	a.bis("Tunnel steht", func() bool { _, ok, _ := a.d.abholer.Stand(); return ok })
+	for _, port := range []uint16{443, 11740} {
+		ctx, ende := context.WithTimeout(context.Background(), 3*time.Second)
+		if c, err := a.netz.DialContextTCPAddrPort(ctx, netip.AddrPortFrom(boxAdresse, port)); err == nil {
+			_ = c.Close()
+			t.Errorf("%d ist im Tunnel offen, obwohl geraet = zu", port)
+		}
+		ende()
+	}
+	if s, err := stand.Lies(a.k.Stand); err != nil || s.Geraet != "zu" {
+		t.Fatalf("Stand: %+v %v", s, err)
 	}
 }
 

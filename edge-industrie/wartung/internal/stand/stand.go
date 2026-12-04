@@ -29,7 +29,8 @@ type Stand struct {
 	Handshake   int64     `json:"handshake_vor"`
 	Hostkeys    []string  `json:"host_schluessel"`
 	Netze       string    `json:"netze"`
-	Web         string    `json:"web"` // "netz -> 127.0.0.1:8484" oder "zu"
+	Web         string    `json:"web"`    // "netz -> 127.0.0.1:8484" oder "zu"
+	Geraet      string    `json:"geraet"` // "netz: 443 -> 127.0.0.1:443, 11740 -> 127.0.0.1:11740" oder "zu"
 	Server      string    `json:"schluessel_server"`
 	Antwort     int64     `json:"antwort_vor"`
 	Grund       string    `json:"grund,omitempty"`

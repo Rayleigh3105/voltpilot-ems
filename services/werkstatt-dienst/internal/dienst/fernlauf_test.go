@@ -67,6 +67,10 @@ func TestAuftragAufspielenGehtAnDenFernlauf(t *testing.T) {
 	w.d.Fernlauf = fernlauf.Neu(fernlauf.Konfig{Zugang: wartung.Zugang{Adresse: netip.MustParseAddr("10.10.32.50")}, SSH: signer,
 		Fassungen: &fassungen.Ablage{Dir: t.TempDir()}, PortalURL: "http://portal.invalid", Bauart: "mipsle", Arbeit: t.TempDir(),
 		Portal: fp, Ablage: ablage})
+	// Der Auftrag läuft im Hintergrund weiter, auch nachdem der Test sein
+	// Urteil hat; er schreibt in die Ordner oben. Erst wenn er fertig ist,
+	// dürfen sie weg (sonst: „TempDir RemoveAll cleanup: directory not empty“).
+	t.Cleanup(w.d.Fernlauf.Warte)
 	ctx := context.Background()
 	w.d.Runde(ctx)
 	if a := w.d.Ansicht().Fernlauf; a == nil || !a.Bereit {

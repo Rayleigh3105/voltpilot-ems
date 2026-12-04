@@ -146,7 +146,15 @@ Die Firmware prüft er nur auf ihre Hauptlinie (für den Schritt `grundprogramm`
 Fremde Container beendet er nicht.
 
 **CODESYS nach dem Lauf.**
-Die Entwicklungsumgebung erreicht das Gerät nur an der Buchse X2 (Anlagennetz, Vorgabe 10.213.0.1); zum Kundennetz an X1 sind Entwicklungsumgebung, Web-Oberfläche und SSH zu.
+CODESYS (11740/TCP, 1740/UDP), die Web-Oberfläche (https) und SSH erreichen das Gerät an beiden Buchsen gleich: an X1 im Kundennetz (Adresse per DHCP, auch per VPN ins Kundennetz) und an X2 im Anlagennetz (Vorgabe 10.213.0.1).
+Das gilt seit dem Wunsch des Kapitäns vom 04.12.2026 („ich will das alles offen ist“: CODESYS aus dem Netz des Kunden, Änderungen über die Fernwartung); es löst Entscheid E5 A des PFC200-Konzepts nur für diese drei Dienste ab.
+Unverändert: zwei getrennte Netze, keine Weiterleitung zwischen den Buchsen, jeder andere Dienst des Geräts an beiden zu, Modbus 502 der Steuerung von außen zu, Web-App 8484 und OCPP 8887 an beiden offen.
+Über die Fernwartung im offenen Fenster: CODESYS unter `<Box-Adresse>:11740` (TCP; die Suche per UDP 1740 geht über den Tunnel nicht, die Adresse von Hand eingeben), die Web-Oberfläche unter `https://<Box-Adresse>`; ohne das neue Tunnel-Programm weiter mit `ssh -p 2222 -L 11740:127.0.0.1:11740 -L 8443:127.0.0.1:443 root@<Box-Adresse>`.
+Ein Gerät, das vor dieser Änderung durch die Werkstatt ging, behält seine Firewall; der Dienst ändert sie aus der Ferne nicht.
+Von Hand öffnet man die drei Dienste an X1 per SSH an X2 (`ssh root@10.213.0.1`, Notfall-Schlüssel) oder im Tunnel (`ssh -p 2222 root@<Box-Adresse>`): `for d in codesysr https ssh; do /etc/config-tools/firewall_apply.sh $d --set-if on br0; done`.
+`firewall_apply.sh` ist das Werkzeug, das auch die Web-Oberfläche ruft: Es stellt den Dienst an der Brücke `br0` (Buchse X1) und wendet die Einstellung bei laufender Firewall gleich an.
+Danach zeigt `/etc/config-tools/firewall services --get-ifs-status json` an `X1` für die drei Dienste `on`.
+In der Web-Oberfläche liegt dieselbe Einstellung bei der Firewall, je Schnittstelle und Dienst; den genauen Menüpfad belegt das Repository nicht.
 Das Passwort von `admin` steht mit denen von `root` und `user` nur verschlüsselt an der Abnahme, für den age-Schlüssel „Box-Passwörter“, an keiner Route; du entschlüsselst es selbst (`age -d -i <Schlüssel>`).
 
 Der Satz zum Versand (Entscheid 5c) gilt für den PFC200 genauso.
