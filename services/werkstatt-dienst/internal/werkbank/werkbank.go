@@ -406,11 +406,32 @@ func (c *Client) ZielErlaubt(ziel netip.AddrPort) bool {
 	return false
 }
 
+// keepaliveFrist: so lange darf die Brücke auf ein Keepalive schweigen, bevor
+// ihre Verbindung als tot gilt. Eine gesunde Brücke antwortet in Millisekunden.
+const keepaliveFrist = 5 * time.Second
+
+// lebtNoch prüft mit einem Keepalive, ob die Brücke über diese Verbindung noch
+// antwortet. Die Frist des Aufrufers ist dabei schon abgelaufen, darum eine
+// eigene, kurze Frist; die Antwort darf auch REQUEST_FAILURE sein.
+func lebtNoch(cl *ssh.Client, frist time.Duration) bool {
+	antwort := make(chan error, 1)
+	go func() { _, _, err := cl.SendRequest("keepalive@openssh.com", true, nil); antwort <- err }()
+	select {
+	case err := <-antwort:
+		return err == nil
+	case <-time.After(frist):
+		return false
+	}
+}
+
 // Dial öffnet durch die Brücke eine Verbindung zu einer Werkstatt-Adresse der
 // Box. Andere Ziele lehnt schon der Dienst ab, nicht erst die Brücke.
 func (c *Client) Dial(ctx context.Context, ziel netip.AddrPort) (net.Conn, error) {
 	if !c.ZielErlaubt(ziel) {
 		return nil, fmt.Errorf("Ziel %s ist keine Werkstatt-Adresse der Box", ziel)
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, fmt.Errorf("Weiterleitung zu %s: Frist schon abgelaufen: %w", ziel, err)
 	}
 	for versuch := 0; versuch < 2; versuch++ {
 		c.mu.Lock()
@@ -439,6 +460,26 @@ func (c *Client) Dial(ctx context.Context, ziel netip.AddrPort) (net.Conn, error
 			// Die Brücke hat geantwortet und abgelehnt (Box antwortet nicht,
 			// oder das Ziel ist dort nicht erlaubt): nicht neu verbinden.
 			return nil, fmt.Errorf("Brücke leitet nicht weiter zu %s: %s", ziel, oe.Message)
+		}
+		if ctx.Err() != nil {
+			// Die Frist lief ab, während die Brücke den Kanal zum Ziel
+			// öffnete: Ihr connect(2) wartet, wenn das Ziel Pakete stumm
+			// verwirft (etwa Modbus 502 hinter der Firewall des PFC200).
+			// Das sagt nichts über die Brücke. Sie zu schließen und mit der
+			// abgelaufenen Frist neu zu wählen ergäbe das falsche „Brücke
+			// nicht erreichbar: i/o timeout“ und risse zugleich die
+			// SSH-Sitzung zur Box ab (Lauf 2026-12-04-122630-c904). Ob die
+			// Brücke noch da ist, zeigt ein Keepalive.
+			if lebtNoch(cl, keepaliveFrist) {
+				return nil, fmt.Errorf("%s antwortet nicht durch die Brücke: %w", ziel, ctx.Err())
+			}
+			c.mu.Lock()
+			if c.weiter == cl {
+				c.weiter = nil
+			}
+			c.mu.Unlock()
+			_ = cl.Close()
+			return nil, fmt.Errorf("Brücke %s nicht erreichbar: keine Antwort auf ein Keepalive", c.k.Adresse)
 		}
 		c.mu.Lock()
 		if c.weiter == cl {

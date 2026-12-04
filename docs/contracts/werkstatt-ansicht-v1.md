@@ -97,6 +97,7 @@ Technik.
 
 **Fälle eines Laufs am PFC200** (`lauf.fall`, additiv).
 Die Codes oben gelten auch für den PFC200; ihre Lösung nennt dann den PFC200 statt der Mango (`faelle.ZuFuer`).
+Eine Abweichung: `bruecke_weg` hat am PFC200 `selbst` = nein - der angehaltene Lauf geht erst mit „Nochmal versuchen“ weiter, nie von selbst.
 Dazu kommen:
 
 | Code | wann | Handgriff | selbst | zur Seite |

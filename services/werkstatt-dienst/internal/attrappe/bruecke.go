@@ -82,6 +82,34 @@ type Bruecke struct {
 	befehle                []string // was ausgeführt wurde (zum Prüfen)
 	eingerichtet, gepflegt int
 	ln                     net.Listener
+	stumm                  map[string]bool
+	stummTraf              int
+}
+
+// SetzeStumm lässt den Kanalaufbau zu einem Ziel unbeantwortet - wie der sshd
+// der echten Brücke, dessen connect(2) an einem stumm verworfenen Port (DROP
+// der Geräte-Firewall, etwa Modbus 502 am PFC200) minutenlang auf eine Antwort
+// wartet, die nie kommt (Lauf 2026-12-04-122630-c904).
+func (b *Bruecke) SetzeStumm(ziel string) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if b.stumm == nil {
+		b.stumm = map[string]bool{}
+	}
+	b.stumm[ziel] = true
+}
+
+// StummTraf: wie oft ein stummes Ziel wirklich gefragt wurde.
+func (b *Bruecke) StummTraf() int { b.mu.Lock(); defer b.mu.Unlock(); return b.stummTraf }
+
+func (b *Bruecke) istStumm(ziel string) bool {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if b.stumm[ziel] {
+		b.stummTraf++
+		return true
+	}
+	return false
 }
 
 // NeueBruecke startet die Attrappe. imager ist der Werkstatt-Schlüssel des
@@ -226,6 +254,11 @@ func (b *Bruecke) weiterleiten(nc ssh.NewChannel, rolle string, z Zeile) {
 	}
 	if !erlaubt {
 		_ = nc.Reject(ssh.Prohibited, "administratively prohibited: open failed")
+		return
+	}
+	if b.istStumm(ziel) {
+		// Kein Accept, kein Reject: Der Kanalaufbau bleibt unbeantwortet,
+		// bis die Frist des Wählenden abläuft.
 		return
 	}
 	lokal, ok := b.Ziele[ziel]

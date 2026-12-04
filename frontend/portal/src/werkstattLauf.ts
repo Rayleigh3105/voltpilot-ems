@@ -619,15 +619,6 @@ function livePfc200(code: string, a: WerkstattAnsicht): LivePunkt[] | null {
       { zustand: 'offen', text: 'Lauf beginnt von selbst' },
     ];
   }
-  // Brücke während des Laufs weg: Der Lauf ist angehalten; der Dienst läuft
-  // nicht von selbst weiter, sondern erst, wenn du „Nochmal versuchen" drückst.
-  // Dann fängt er ohne Werksreset neu an (Punkt 2) und räumt dabei selbst auf.
-  if (code === 'bruecke_weg') {
-    return [
-      { zustand: 'lauf', text: 'Brücke (Raspberry Pi) prüfen, dann „Nochmal versuchen" drücken', tut: 'Danach fängt der Dienst ohne Werksreset neu an und räumt selbst auf.' },
-      { zustand: 'offen', text: 'Neuer Lauf; der PFC200 bekommt eine neue Referenz' },
-    ];
-  }
   return null;
 }
 
@@ -731,6 +722,10 @@ export function fallSeite(e: FallEingabe): FallSeite {
     knoepfe.push({ art: 'zur-seite', stil: haupt ? 'outline' : 'leise', text: 'Box zur Seite legen' });
   }
   if (code === 'box_in_gebrauch' && lauf?.box) knoepfe.push({ art: 'box-oeffnen', stil: 'leise', text: `${lauf.box} öffnen` });
+  // bruecke_weg am PFC200: Der Lauf ist angehalten und geht erst mit „Nochmal
+  // versuchen" weiter - nie von selbst. Ein älterer Dienst meldet hier noch
+  // selbst=true; das widerspräche dem Schritt „Nochmal versuchen drücken".
+  const selbst = l.selbst && !(pfc && code === 'bruecke_weg');
   return {
     code,
     wo: e.wo,
@@ -738,13 +733,13 @@ export function fallSeite(e: FallEingabe): FallSeite {
     titel: l.titel,
     was: (pfc ? WAS_PFC200[code] : undefined) ?? WAS[code] ?? 'Der Dienst hat hier angehalten.',
     schritte: l.schritte,
-    selbst: l.selbst,
+    selbst,
     bild: bilder[0] ?? null,
     bilder,
     geraet: pfc ? 'pfc200' : 'mango',
     knoepfe,
     nach: (pfc ? NACH_PFC200[code] : NACH[code]) ?? null,
-    live: live(code, e.wo, e.ansicht, l.selbst, nochmal, pfc),
+    live: live(code, e.wo, e.ansicht, selbst, nochmal, pfc),
   };
 }
 

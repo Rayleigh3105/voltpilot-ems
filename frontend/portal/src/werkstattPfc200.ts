@@ -147,7 +147,7 @@ export const WAS_PFC200: Record<string, string> = {
   bruecke_nicht_bereit:
     'Die Brücke der Werkbank - ein kleiner Rechner (Raspberry Pi) mit dem orangen Kabel - antwortet nicht. Über sie erreicht der Dienst den PFC200; sie ist nicht der PFC200 selbst.',
   bruecke_weg:
-    'Der Dienst erreicht den PFC200 nur über die Brücke der Werkbank - einen kleinen Rechner (Raspberry Pi) mit dem orangen Kabel. Die war während des Laufs kurz weg, nicht der PFC200. Der Lauf ist angehalten; was fertig ist, siehst du rechts unter „Wo der Lauf steht".',
+    'Der Dienst erreicht den PFC200 nur über die Brücke der Werkbank - einen kleinen Rechner (Raspberry Pi) mit dem orangen Kabel. Die war während des Laufs weg, nicht der PFC200. Der Lauf ist angehalten; was fertig ist, siehst du rechts unter „Wo der Lauf steht".',
   startet: 'Er meldet sich, nimmt aber noch keine Anmeldung an. Der Dienst beginnt erst, wenn er zweimal hintereinander gleich antwortet.',
   keine_box: 'Das Kabel steckt, aber an ihm meldet sich noch niemand. Ein PFC200 ab Werk hat ohne den Handgriff „feste Adresse“ keine Adresse.',
   kein_kabel: 'Das orange Kabel WERKSTATT steckt in keinem PFC200.',
