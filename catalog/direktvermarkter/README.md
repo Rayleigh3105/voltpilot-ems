@@ -29,7 +29,7 @@ flowchart LR
 |---|---|
 | `profiles/<partner>.json` | ein Profil je Partner, die einzige von Hand gepflegte Wahrheit |
 | `vocabulary.json` | Registerbedeutungen (Fassung 1), für spätere Partner vorgesehene Bedeutungen, Einrichtungsschritte, die offenen Fragen F1-F18 |
-| `vectors/<partner>.json` | Testvektoren für den Go-Zwilling: Dekodieren/Kodieren je Wortfolge, rohe Modbus-Telegramme (FC 3/4/6/16, Band-Verstoß, unbekannte Adresse, Lebenszeichen), Lebenszeichen-Ablauf, veraltete Werte; trägt auch die vorläufigen Laufzeit-Annahmen für die noch offenen Fragen F3 und F8 |
+| `vectors/<partner>.json` | Testvektoren für den Go-Zwilling: Dekodieren/Kodieren je Wortfolge, rohe Modbus-Telegramme (FC 3/4/6/16, Band-Verstoß, unbekannte Adresse, Lebenszeichen), Lebenszeichen-Ablauf, veraltete Werte; trägt auch die vorläufige Laufzeit-Annahme für die noch offene Frage F8 (beide Wortfolgen bleiben belegt, weil der Zwilling und andere Partnerprofile beide rechnen müssen, nicht weil F3 noch offen wäre) |
 | `vectors/gegenstellen.json` | gemeinsame Vektoren für das optionale Feld `zugang.vpn.gegenstellen` (erlaubte VPN-Gegenstellen einer Zugangsdatei): Muster-Gültigkeit (`tools/profilelib.py` ↔ `ZugangsdateiOeffner.istGueltigesMuster`) und Abgleich-Semantik des Cloud-Uploads (`ZugangsdateiOeffner.gegenstelleErlaubt`, Java-Test `GegenstellenVectorsTest`). Ist die Liste gesetzt, lehnt der Upload eine Zugangsdatei mit anderer Gegenstelle als `keine_zugangsdatei` ab; luox bleibt vorerst ohne Liste (F1 offen) |
 | `schema/profile.schema.json` | JSON-Schema des Profils |
 | `tools/validate.py` | Schema plus Projekt-Invarianten |
@@ -38,14 +38,22 @@ flowchart LR
 ## Offene Fragen bleiben offen
 
 Ein Wert, den luox noch nicht bestätigt hat, trägt die Frage, von der er abhängt: ganz offen als
-`"offen (Fxx)"` (z. B. die Wortfolge, F3) oder mit einem vorläufigen Wert als `"<wert> (Fxx)"`
+`"offen (Fxx)"` (z. B. F8) oder mit einem vorläufigen Wert als `"<wert> (Fxx)"`
 (z. B. `"vorgabe_wirkt_auf": "einspeisung_netzpunkt (F5)"`). `validate.py` prüft, dass jede so markierte
-Frage tatsächlich in `vocabulary.json` steht. Die Box kann mit `"offen (Fxx)"` nicht laufen; für die beiden
-Fragen, die den Betrieb selbst betreffen (F3 Wortfolge, F8 Verhalten bei veralteten Werten),
+Frage tatsächlich in `vocabulary.json` steht. Die Box kann mit `"offen (Fxx)"` nicht laufen; für die eine
+Frage, die den Betrieb selbst betrifft (F8 Verhalten bei veralteten Werten),
 trägt `package_edge_runtime.py` den vorläufigen Wert ein, den auch die Testvektoren verwenden
-(`wortfolge_laufzeit`, `bei_veraltet_laufzeit` in `vectors/<partner>.json`) - ein Wechsel, sobald luox
-antwortet, ändert nur diesen einen Wert, nie den Code. Für F5 und F6 (Referenzgröße) trägt die gepackte
-Sicht nur die Basis ohne Fragenanhang, weil diese Stufe die Vorgabe noch nicht auswertet (siehe unten).
+(`bei_veraltet_laufzeit` in `vectors/<partner>.json`) - ein Wechsel, sobald luox
+antwortet, ändert nur diesen einen Wert, nie den Code. F3 (Wortfolge) ist seit der luox-Antwort vom
+2026-12-03 direkt im Profil beantwortet (`little`), kein `_resolve_offen`-Fall mehr. Für F5 und F6
+(Referenzgröße) trägt die gepackte Sicht nur die Basis ohne Fragenanhang, weil diese Stufe die Vorgabe
+noch nicht auswertet (siehe unten).
+
+F6 selbst ist seit der luox-Antwort vom 2026-12-03 beantwortet: die Referenzleistung ist die installierte
+Leistung der Anlage, bei Biogas/BHKW die installierte elektrische Leistung des Generators. Für eine Anlage
+mit PV UND einem Biogas-/BHKW-Generator (gemischt) summiert `DirektvermarktungRepository.referenzWp`
+beide Leistungen - eine Lesart, die luox NICHT ausdrücklich bestätigt hat (nur die einzelne Bedeutung je
+Erzeugerart); bis zur Rückfrage gilt sie als die einzig sinnvolle Fortsetzung der bestätigten Einzelfälle.
 
 ## Was die Box bekommt - und was nicht
 
@@ -91,5 +99,5 @@ Dekodieren/Kodieren und rohe Telegramme gegen `vectors/*.json`).
 3. Ändert sich eine Wortfolge, ein Band oder eine Registeradresse, auch `vectors/<partner>.json`
    nachführen; `go test ./internal/direktvermarkter/...` schlägt sonst fehl.
 4. Beantwortet luox eine Frage, den betroffenen Wert in `profiles/<partner>.json` auf den bestätigten Wert
-   setzen (Marker entfernen) und, falls es F3 oder F8 war, denselben Wert in `vectors/<partner>.json`
-   (`wortfolge_laufzeit`/`bei_veraltet_laufzeit`) - erst dann `package_edge_runtime.py` erneut ausführen.
+   setzen (Marker entfernen) und, falls es F8 war, denselben Wert in `vectors/<partner>.json`
+   (`bei_veraltet_laufzeit`) - erst dann `package_edge_runtime.py` erneut ausführen.

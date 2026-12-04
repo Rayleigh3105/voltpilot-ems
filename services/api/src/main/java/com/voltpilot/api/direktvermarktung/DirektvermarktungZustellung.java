@@ -153,7 +153,7 @@ public class DirektvermarktungZustellung {
         if (!(referenzWp > 0)) {
             // Ohne Referenz hat das Prozent-Register keine kW-Bedeutung; die Box lehnte den Anschluss
             // ohnehin ab (vermarktertunnel.LadeAnschluss). Erst MaStR-/Aufbau-Daten, dann Zustellung.
-            log.warn("direktvermarktung: Anlage {} ohne installierte PV-Leistung - keine Zustellung", siteId);
+            log.warn("direktvermarktung: Anlage {} ohne installierte Erzeuger-Leistung - keine Zustellung", siteId);
             return Ergebnis.KEIN_ZIEL;
         }
         int revision = (stand == null ? 0 : stand.profilRevision()) + 1;

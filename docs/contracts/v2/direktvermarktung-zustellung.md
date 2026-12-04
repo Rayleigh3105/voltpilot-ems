@@ -33,7 +33,7 @@ Alle Topics liegen im `v2/#`-Teilbaum der per-Gerät-ACL - mit zwei ausdrücklic
 ```
 
 - Das Dokument WÄHLT das EINGEBETTETE Partnerprofil der Box (`partner` = Katalog-Kennung): Registerbelegung, Wortfolge und Regeln kommen aus `edge-app/core/internal/direktvermarkter/profiles.json`, nie aus einer zugestellten Datei - die Sicherheitsregel des Tunnel-Verwalters (`internal/vermarktertunnel`). Ein neuer Partner ist damit ein Daten-Release der Box (E6 = A), keine Code-Änderung; einen Partner, den ihre Fassung nicht kennt, lehnt die Box ehrlich ab.
-- `referenz_wp` ist die Referenzleistung der Anlage in Watt (F6-Annahme „installierte PV-Modulleistung", Summe der PV-Assets): die Basis des Prozent-Registers und des Eingangsregisters `referenz_w`. Ohne positive Referenz wird nicht zugestellt - eine erfundene Referenz drosselte die falsche Menge.
+- `referenz_wp` ist die Referenzleistung der Anlage in Watt (F6-Antwort luox 2026-12-03: installierte Leistung; bei Biogas die installierte elektrische Leistung des Generators, Summe bei gemischten Anlagen - eine Lesart, die luox noch nicht ausdrücklich bestätigt hat): die Basis des Prozent-Registers und des Eingangsregisters `referenz_w`. Ohne positive Referenz wird nicht zugestellt - eine erfundene Referenz drosselte die falsche Menge.
 - `revision` zählt je Anlage aufwärts (jede Neuzustellung erhöht); `zugang_fingerabdruck` nennt den Zugang, den die Box halten soll.
 - Die Box legt das Dokument im Dateivertrag des Tunnel-Verwalters ab (`internal/vermarktertunnel/zugang.go`: `anschluss.json` mit Partner und Referenz für den Verwalter, `zustellung.json` als eigene Buchführung der Zustellung) - der Verwalter übernimmt es auf seinem nächsten Takt; eine offline startende Box behält den Anschluss, den sie rechtmäßig hatte. Wiederzustellung desselben Dokuments (jeder Reconnect) ist idempotent und setzt NIE den laufenden Watchdog-Zustand zurück.
 - **Leeres Payload = Rückzug** (Beenden, Admin „sperren", Lösen der Box, Box-Tausch): die Box löscht Zugang UND Anschluss-Dateien und quittiert `geloescht`; der Verwalter baut Tunnel, Firewall-Öffnung und Schnittstelle auf seinem nächsten Takt ab. Schlägt das Löschen fehl, quittiert sie NICHT - das retained Leer-Payload liefert der Broker beim nächsten Reconnect erneut.
@@ -78,6 +78,7 @@ Quittung der Box:
 Erst löscht die alte Box, dann bekommt die neue: die Cloud zieht das Profil bei der alten Box zurück (leeres retained Payload) und stellt an die neue führende Box erst zu, **nachdem** die `geloescht`-Quittung der alten Box da ist - luox sieht nie zwei Tunnel mit demselben Zertifikat.
 Ist die alte Box endgültig weg (gelöscht, nie wieder online), gibt der Admin den Zugang über „Zugang neu senden" frei; eine automatische Frist ersetzt die Quittung bewusst nicht.
 Nennt das Profil einer Box einen NEUEN Fingerabdruck (Zugang ersetzt), löscht die Box ihren alten Zugang selbst, quittiert `geloescht` für den alten und fragt nach dem neuen.
+luox hat am 2026-12-03 bestätigt (F15), dass bei einem Box-Tausch derselben Anlage dasselbe Zertifikat weiterverwendet werden kann - genau das oben beschriebene Verhalten (derselbe Fingerabdruck wandert einfach zur neuen Box), kein neues Zugangsmaterial beim Tausch nötig.
 
 ## 5. Der Herzschlag-Block `direktvermarktung` (Box → Cloud)
 

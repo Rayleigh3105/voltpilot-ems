@@ -88,9 +88,12 @@ public class DirektvermarktungService {
         }
     }
 
-    /** Die Antwort auf jede Schreibroute: der neue Stand - die Seite baut sich daraus jedes Mal neu auf. */
+    /** Die Antwort auf jede Schreibroute: der neue Stand - die Seite baut sich daraus jedes Mal neu auf.
+     * {@code referenzFehlt}: die Anlage hat einen aktiven, nicht entwurfs-/beendeten Anschluss, aber keine
+     * positive Referenzleistung - die Zustellung lehnt deswegen ab (§5.7, {@code referenzWp}); die Seite
+     * zeigt dann, welcher Wert fehlt, statt schweigend auf "verbunden" zu warten. */
     public record Status(Eintrag aktuell, Eintrag geplant, PartnerProfil partner, PartnerProfil geplanterPartner,
-            Stand stand, List<ProtokollZeile> verlaufKurz, List<PartnerProfil> katalog) {}
+            Stand stand, List<ProtokollZeile> verlaufKurz, List<PartnerProfil> katalog, boolean referenzFehlt) {}
 
     // --- Lesen ------------------------------------------------------------------------------------------------
 
@@ -102,9 +105,12 @@ public class DirektvermarktungService {
         Eintrag geplant = aktuelle.stream().filter(e -> e.folgtAuf() != null).findFirst().orElse(null);
         Eintrag aktuell = aktuelle.stream().filter(e -> e != geplant).findFirst()
                 .orElse(aktuelle.isEmpty() ? null : aktuelle.get(0));
+        boolean referenzFehlt = aktuell != null && !DirektvermarktungRepository.ENTWURF.equals(aktuell.zustand())
+                && !(repo.referenzWp(siteId) > 0);
         return new Status(aktuell, geplant, aktuell == null ? null : katalog.finde(aktuell.partner()),
                 geplant == null ? null : katalog.finde(geplant.partner()),
-                aktuell == null ? null : repo.stand(siteId), repo.protokoll(siteId, VERLAUF_KURZ), katalog.alle());
+                aktuell == null ? null : repo.stand(siteId), repo.protokoll(siteId, VERLAUF_KURZ), katalog.alle(),
+                referenzFehlt);
     }
 
     public List<ProtokollZeile> verlauf(UUID siteId, int grenze) {

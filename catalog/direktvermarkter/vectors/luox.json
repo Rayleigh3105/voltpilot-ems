@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0",
   "partner": "luox",
-  "hinweis": "Vektoren für den Go-Zwilling (edge-app/core/internal/direktvermarkter). 'wortfolge_laufzeit' ist die vorläufige Annahme für F3 (little = niederwertiges Wort zuerst), solange luox nicht geantwortet hat; beide Wortfolgen sind unten belegt, damit ein Wechsel nur diesen einen Wert ändert.",
+  "hinweis": "Vektoren für den Go-Zwilling (edge-app/core/internal/direktvermarkter). 'wortfolge_laufzeit' ist der von luox bestätigte Wert für F3 (little = niederwertiges Wort zuerst, Bytefolge im Wort big-endian, luox-Antwort 2026-12-03); beide Wortfolgen sind unten belegt, weil der Zwilling (und andere Partnerprofile) beide Reihenfolgen rechnen können müssen, nicht weil F3 noch offen wäre.",
   "wortfolge_laufzeit": "little",
   "bei_veraltet_laufzeit": "ausnahme_0x0b",
 

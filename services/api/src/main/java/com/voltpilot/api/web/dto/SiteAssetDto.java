@@ -34,6 +34,7 @@ public record SiteAssetDto(
         Integer moduleCount,
         BigDecimal azimuthDeg,
         BigDecimal tiltDeg,
+        BigDecimal bhkwCapacityKw,
         LocalDate commissionedOn,
         String registry,
         String registryUnitId,

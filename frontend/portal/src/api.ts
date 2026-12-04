@@ -1942,6 +1942,8 @@ export interface SiteAsset {
   moduleCount: number | null;
   azimuthDeg: number | null;
   tiltDeg: number | null;
+  /** BHKW/Biogas only: die installierte elektrische Leistung des Generators in kW (vp-luox-antworten). */
+  bhkwCapacityKw: number | null;
   commissionedOn: string | null;
   registry: string | null;
   registryUnitId: string | null;

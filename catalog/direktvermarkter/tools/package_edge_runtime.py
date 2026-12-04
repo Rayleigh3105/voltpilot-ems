@@ -19,12 +19,14 @@ delivering cloud's business, not the box's - adding it here before any code
 reads it would just be dead weight, the same discipline the control profiles
 already follow.
 
-Two fields are still genuinely open with luox (section 11 of the concept, F3
-and F8) and the box cannot run without a concrete answer for either. The
-packager resolves them to the provisional default also used by the catalog's
-own test vectors (vectors/<partner>.json: 'wortfolge_laufzeit',
-'bei_veraltet_laufzeit') - so flipping the resolved value once luox confirms
-is a one-line edit in ONE file, never two drifting answers.
+One field is still genuinely open with luox (section 11 of the concept, F8)
+and the box cannot run without a concrete answer. The packager resolves it to
+the provisional default also used by the catalog's own test vectors
+(vectors/<partner>.json: 'bei_veraltet_laufzeit') - so flipping the resolved
+value once luox confirms is a one-line edit in ONE file, never two drifting
+answers. Wortfolge (F3) is confirmed (luox-Antwort 2026-12-03: little =
+niederwertiges Wort zuerst, Bytefolge im Wort big-endian) and is now authored
+directly in the profile, so `_resolve_offen` is a no-op for it.
 """
 
 from __future__ import annotations

@@ -2,19 +2,19 @@
   "schema_version": "1.0",
   "partner": "luox",
   "name": "luox energy",
-  "fassung": "2026-06-02",
+  "fassung": "2026-12-03",
   "zugang": {
     "art": "vpn_modbus_server",
     "vpn": {
       "art": "openvpn",
       "paket": "zip_mit_passwort",
       "ein_zertifikat_je_anlage": true,
-      "port_protokoll": "offen (F1)"
+      "port_protokoll": "nur_modbus_tcp_502"
     },
     "modbus": {
       "port": 502,
       "unit": 1,
-      "wortfolge": "offen (F3)",
+      "wortfolge": "little",
       "funktionen": [3, 4, 6, 16],
       "verbindungen": 2
     }
@@ -31,7 +31,7 @@
     "lebenszeichen_frist_s": 900,
     "ruhewert_pct": 100,
     "vorgabe_wirkt_auf": "einspeisung_netzpunkt (F5)",
-    "referenz": "installierte_leistung_wp (F6)",
+    "referenz": "installierte_leistung_w",
     "bei_veraltet": "offen (F8)"
   },
   "vertrag": {
@@ -42,7 +42,7 @@
   "einrichtung": {
     "vorher": ["vertrag_frage", "zustimmung"],
     "zugang": ["zip_hochladen", "passwort"],
-    "nachher": ["email_inbetriebnahme", "stammdaten_sr_tr_id", "startdatum"]
+    "nachher": ["stammdaten_sr_tr_id", "startdatum"]
   },
   "groessenklassen": [
     {"ueber_kw": 25, "fernsteuerung": true},

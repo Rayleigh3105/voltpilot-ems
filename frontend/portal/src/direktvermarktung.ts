@@ -73,6 +73,9 @@ export interface DirektvermarktungStatus {
   verlaufKurz: DirektvermarktungProtokollZeile[];
   katalog: DirektvermarktungPartner[];
   darf: boolean;
+  /** Ein aktiver, nicht-entwurfs Anschluss ohne positive installierte Leistung (PV/BHKW) - die Zustellung
+   * lehnt dann ab (vp-luox-antworten, luox F6); die Seite nennt den fehlenden Wert, statt stumm zu warten. */
+  referenzFehlt: boolean;
 }
 
 /** Antwort von POST .../direktvermarktung/zugang (§5.7 "Routen") - nie Chiffrat, Nonce oder Passwort. */

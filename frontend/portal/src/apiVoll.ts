@@ -1051,6 +1051,16 @@ const weitere = {
       method: 'PUT',
       body: JSON.stringify({ capacityKwp }),
     }),
+  /**
+   * Die installierte elektrische Leistung des Biogas-/BHKW-Generators von Hand (vp-luox-antworten, luox
+   * F6): noch kein MaStR-Weg dafür, nur der Hand-Wert - setzt die BHKW-Summe der Anlage wie {@link savePv}
+   * die PV-Summe.
+   */
+  saveBhkw: (siteId: string, capacityKw: number) =>
+    request<SiteAsset[]>(`/api/v1/sites/${siteId}/bhkw`, {
+      method: 'PUT',
+      body: JSON.stringify({ capacityKw }),
+    }),
   saveBattery: (siteId: string, input: SaveBatteryInput) =>
     request<SiteAsset[]>(`/api/v1/sites/${siteId}/battery`, {
       method: 'PUT',

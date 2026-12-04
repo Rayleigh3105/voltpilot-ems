@@ -9,12 +9,14 @@ import { rechteSeed } from '../test/rollenFixtures';
 const direktvermarktung = vi.fn();
 const netzVermarktung = vi.fn(() => Promise.resolve(null));
 const direktvermarktungZugangHochladen = vi.fn();
+const saveBhkw = vi.fn(() => Promise.resolve([]));
 
 vi.mock('../apiVoll', () => ({
   api: {
     direktvermarktung: (...a: unknown[]) => direktvermarktung(...a),
     netzVermarktung: (...a: unknown[]) => netzVermarktung(...a),
     direktvermarktungZugangHochladen: (...a: unknown[]) => direktvermarktungZugangHochladen(...a),
+    saveBhkw: (...a: unknown[]) => saveBhkw(...a),
   },
 }));
 
@@ -30,6 +32,7 @@ function status(partial: Partial<DirektvermarktungStatus>): DirektvermarktungSta
     verlaufKurz: [],
     katalog: [{ partner: 'luox', name: 'luox energy', vertragLink: 'https://example.invalid/erloes' }],
     darf: true,
+    referenzFehlt: false,
     ...partial,
   };
 }
@@ -39,6 +42,8 @@ beforeEach(() => {
   netzVermarktung.mockReset();
   netzVermarktung.mockResolvedValue(null);
   direktvermarktungZugangHochladen.mockReset();
+  saveBhkw.mockReset();
+  saveBhkw.mockResolvedValue([]);
 });
 
 /** Relativ zur wirklichen Uhr des Testlaufs - ein fester Zeitstempel wäre flaky (Muster `e2e/direktvermarktung.spec.ts`). */
@@ -191,6 +196,46 @@ describe('DirektvermarktungSection (Konzept vp-direktvermarktung-konzept d2 §7)
     expect(screen.getByText('%')).toBeInTheDocument();
     expect(screen.getByText('Haus', { exact: false })).toBeInTheDocument();
     expect(screen.queryByText(/nicht geladen/i)).not.toBeInTheDocument();
+  });
+
+  it('wartet_auf_partner ohne installierte Leistung: zeigt den fehlenden Wert mit Link in den Aufbau', async () => {
+    direktvermarktung.mockResolvedValue(status({
+      aktuell: {
+        id: 'e1', partner: 'luox', zustand: 'wartet_auf_partner', zustimmungAm: '2026-11-20T10:00:00Z',
+        zustimmungVon: 'kunde', startdatum: '2026-11-21', ende: null, revision: 1,
+      },
+      partner: { partner: 'luox', name: 'luox energy', vertragLink: null },
+      referenzFehlt: true,
+    }));
+    render(<DirektvermarktungSection site={SITE} />);
+    const hinweis = await screen.findByText(/installierte Leistung Ihrer Anlage/);
+    expect(hinweis).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Modulleistung im Aufbau ergänzen' }))
+        .toHaveAttribute('href', expect.stringContaining(`/anlage/${SITE.id}/modell`));
+
+    direktvermarktung.mockResolvedValueOnce(status({ referenzFehlt: false }));
+    fireEvent.change(screen.getByLabelText(/Installierte elektrische Leistung des BHKW/), { target: { value: '45' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+    await waitFor(() => expect(saveBhkw).toHaveBeenCalledWith(SITE.id, 45));
+    expect(await screen.findByText('Gespeichert')).toBeInTheDocument();
+    await waitFor(() => expect(direktvermarktung).toHaveBeenCalledTimes(2), { timeout: 2000 });
+  });
+
+  it('ungültige BHKW-Eingabe zeigt den Fehler am Feld, ohne zu speichern', async () => {
+    direktvermarktung.mockResolvedValue(status({
+      aktuell: {
+        id: 'e1', partner: 'luox', zustand: 'wartet_auf_partner', zustimmungAm: '2026-11-20T10:00:00Z',
+        zustimmungVon: 'kunde', startdatum: '2026-11-21', ende: null, revision: 1,
+      },
+      partner: { partner: 'luox', name: 'luox energy', vertragLink: null },
+      referenzFehlt: true,
+    }));
+    render(<DirektvermarktungSection site={SITE} />);
+    await screen.findByText(/installierte Leistung Ihrer Anlage/);
+    fireEvent.change(screen.getByLabelText(/Installierte elektrische Leistung des BHKW/), { target: { value: '0' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+    expect(await screen.findByText('Bitte eine Zahl größer als 0 angeben.')).toBeInTheDocument();
+    expect(saveBhkw).not.toHaveBeenCalled();
   });
 
   it('bei einem Fehler zeigt sie eine Fehlermeldung statt zu verschwinden', async () => {

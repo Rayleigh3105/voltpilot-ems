@@ -26,8 +26,8 @@ public class AssetRepository {
 
     private static final String COLUMNS = "id, type, device_id, capacity_kwh, max_charge_kw, "
             + "max_discharge_kw, roundtrip_efficiency_pct, wear_cost_ct_per_kwh, pv_capacity_kwp, "
-            + "module_count, azimuth_deg, tilt_deg, commissioned_on, registry, registry_unit_id, "
-            + "registry_fetched_at";
+            + "module_count, azimuth_deg, tilt_deg, bhkw_capacity_kw, commissioned_on, registry, "
+            + "registry_unit_id, registry_fetched_at";
 
     private final JdbcTemplate jdbc;
 
@@ -132,6 +132,20 @@ public class AssetRepository {
                         + "EXCLUDED.pv_capacity_kwp THEN NULL ELSE asset.registry_fetched_at END, "
                         + "pv_capacity_kwp = EXCLUDED.pv_capacity_kwp",
                 tenantId, siteId, capacityKwp);
+    }
+
+    /**
+     * Create-or-update the site's biogas/BHKW asset from the installer's entered installed electrical
+     * power of the generator (luox F6, vp-luox-antworten): no MaStR path exists for this yet (unlike
+     * PV), so this is the only way to maintain it today - the installer keys in the generator's own
+     * nameplate electrical power in kW. Same atomic upsert on {@code (site_id, type)} as {@link #savePv}.
+     */
+    public void saveBhkw(UUID tenantId, UUID siteId, BigDecimal capacityKw) {
+        jdbc.update(
+                "INSERT INTO asset (tenant_id, site_id, type, bhkw_capacity_kw) VALUES (?, ?, 'bhkw', ?) "
+                        + "ON CONFLICT (site_id, type) WHERE is_primary DO UPDATE SET "
+                        + "bhkw_capacity_kw = EXCLUDED.bhkw_capacity_kw",
+                tenantId, siteId, capacityKw);
     }
 
     /**
@@ -252,6 +266,7 @@ public class AssetRepository {
                 rs.getObject("module_count", Integer.class),
                 rs.getBigDecimal("azimuth_deg"),
                 rs.getBigDecimal("tilt_deg"),
+                rs.getBigDecimal("bhkw_capacity_kw"),
                 commissioned != null ? commissioned.toLocalDate() : null,
                 rs.getString("registry"),
                 rs.getString("registry_unit_id"),
