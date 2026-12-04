@@ -544,6 +544,11 @@
   max-width: 7rem;
 }
 
+/* Die Brücken-Grafik (Dienst → Raspberry Pi → PFC200) ist breit und soll groß und lesbar sein. */
+.vp-wsb-bild-breit {
+  max-width: 26rem;
+}
+
 /* Die Front des PFC200 ist hoch und schmal: Die Höhe begrenzt, nicht die Breite. */
 .vp-wsb-pfc {
   width: auto;
@@ -592,6 +597,39 @@
 .vp-wsb-handgriff > small {
   color: var(--vp-text-muted);
   font-size: 12px;
+}
+
+/* Lange Bildfolge (Werksreset mit fester Adresse, sieben Teilschritte):
+   kleinere Kacheln, damit alle am Rechner in EINE Reihe passen (keine Waise);
+   am Telefon vier je Reihe (4+3) mit eindeutiger Nummernreihenfolge. */
+.vp-wsb-handgriff--eng > ol {
+  grid-template-columns: repeat(auto-fit, minmax(4.25rem, 1fr));
+}
+
+.vp-wsb-handgriff--eng > ol > li {
+  font-size: 12px;
+}
+
+.vp-wsb-handgriff--eng .vp-wsb-pfc {
+  width: 100%;
+  height: auto;
+  max-height: 7.5rem;
+}
+
+@media (max-width: 560px) {
+  .vp-wsb-handgriff--eng > ol {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+/* Kurze Hinweise unter einer Bildfolge: was die Bilder nicht zeigen, keine zweite Schrittliste. */
+.vp-wsb-hinweise {
+  margin: 0;
+  padding-left: 1.1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 14px;
 }
 
 /* Eine Karte mit mehreren Teilen untereinander: gleicher Abstand statt der Ränder der Teile. */

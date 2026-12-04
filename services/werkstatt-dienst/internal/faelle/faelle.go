@@ -129,7 +129,7 @@ var tabelle = map[string]Loesung{
 	KeinInternet:        {Titel: "Die Mango kommt nicht ins Internet.", Schritte: []string{"Am Raspberry Pi nachsehen: WLAN da, Router an.", kurzAb}, Selbst: true},
 	FassungNichtBereit:  {Titel: "Die Dateien der Freigabe sind nicht bereit.", Schritte: []string{"Die Mango ist noch unverändert. " + zurSeite, "Die Technik prüft Freigabe und Release."}, ZurSeite: true},
 	Uebertragung:        {Titel: "Die Übertragung auf die Mango ging schief.", Schritte: []string{kurzAb, "Klappt es wieder nicht: " + zurSeite}, Selbst: true},
-	BrueckeWeg:          {Titel: "Die Brücke war während des Laufs weg.", Schritte: []string{"Am Raspberry Pi nachsehen: Strom und WLAN.", kurzAb}, Selbst: true},
+	BrueckeWeg:          {Titel: "Die Brücke der Werkbank war kurz weg - nicht die Mango.", Schritte: []string{"Die Brücke ist der kleine Rechner (Raspberry Pi), über den die Werkbank die Mango erreicht. Am Pi nachsehen: Strom steckt, die Leuchte ist an, das WLAN ist da.", "Antwortet die Brücke wieder: „Nochmal versuchen\" drücken oder das orange Kabel kurz abziehen. Der Dienst beginnt dann einen neuen Lauf."}, Selbst: true},
 	BoxWeg:              {Titel: "Die Mango war während des Laufs weg.", Schritte: []string{"Strom und Kabel der Mango prüfen.", kurzAb}, Selbst: true},
 	EinloesenAbgewiesen: {Titel: "Das Portal hat die Box nicht angenommen.", Schritte: []string{zurSeite, "Ist die Freigabe voll oder abgelaufen, gibt ein Admin die Werkstatt neu frei."}, ZurSeite: true},
 	NichtUpdateBereit:   {Titel: "Die Box kann keine Updates annehmen.", Schritte: []string{"Nicht versenden. " + zurSeite}, ZurSeite: true},
@@ -144,8 +144,8 @@ const (
 	pfcResetLang = "Den Reset-Taster (RST) mit einem Stift länger als 8 Sekunden gedrückt halten, bis die Leuchte SYS orange blinkt. Dann loslassen."
 	pfcRun       = "Den Betriebsartenschalter wieder auf RUN stellen."
 	pfcAdresse   = "Der PFC200 hat jetzt vorübergehend die Adresse 192.168.1.17. Strom und Kabel bleiben stecken: Nach einem Neustart wäre die Adresse wieder weg."
-	pfcWerk      = "Werksreset: Den Reset-Taster (RST) gedrückt halten, dabei den Betriebsartenschalter auf RESET drücken und beides halten, bis die Leuchte SYS abwechselnd rot und grün blinkt. Dann loslassen."
-	pfcWerkFolge = "Der PFC200 startet neu und ist danach wie ab Werk. Ein SPS-Programm auf dem Gerät ist damit gelöscht."
+	pfcWerk      = "Werksreset: Den Reset-Taster (RST) gedrückt halten, dabei den Betriebsartenschalter auf RESET drücken und beides halten, bis die Leuchte SYS abwechselnd rot und grün blinkt. Dann den RST loslassen."
+	pfcWerkFolge = "Den Betriebsartenschalter zurück auf RUN stellen und warten, bis SYS stetig grün leuchtet (der PFC200 startet neu, ein bis zwei Minuten); er ist danach wie ab Werk, ein SPS-Programm ist gelöscht. Blinkt SYS weiter rot und grün, steht der Schalter noch auf RESET - dann auf RUN stellen."
 	pfcKurzAb    = "Das orange Kabel kurz abziehen und wieder in die Buchse X2 stecken."
 	pfcNeuAn     = "Hat der PFC200 neu gestartet, ist die feste Adresse weg. Dann: "
 )
@@ -178,7 +178,7 @@ var tabellePFC200 = map[string]Loesung{
 	KeinInternet:        {Titel: "Der PFC200 kommt nicht ins Internet.", Schritte: []string{"Am Raspberry Pi nachsehen: WLAN da, Router an.", pfcKurzAb}, Selbst: true},
 	FassungNichtBereit:  {Titel: "Die Dateien der Freigabe sind nicht bereit.", Schritte: []string{"Der PFC200 ist noch unverändert. " + zurSeite, "Die Technik prüft Freigabe und Release."}, ZurSeite: true},
 	Uebertragung:        {Titel: "Die Übertragung auf den PFC200 ging schief.", Schritte: []string{pfcKurzAb, "Klappt es wieder nicht: " + zurSeite}, Selbst: true},
-	BrueckeWeg:          {Titel: "Die Brücke war während des Laufs weg.", Schritte: []string{"Am Raspberry Pi nachsehen: Strom und WLAN.", pfcKurzAb}, Selbst: true},
+	BrueckeWeg:          {Titel: "Die Brücke der Werkbank war kurz weg - nicht der PFC200.", Schritte: []string{"Die Brücke ist der kleine Rechner (Raspberry Pi) mit dem orangen Kabel, über den die Werkbank den PFC200 erreicht. Am Pi nachsehen: Strom steckt, die Leuchte ist an, das WLAN ist da.", "Antwortet die Brücke wieder, „Nochmal versuchen\" drücken: Der Dienst fängt ohne Werksreset neu an und räumt dabei selbst auf; der PFC200 bekommt eine neue Referenz. Den PFC200 nicht selbst zurücksetzen."}, Selbst: true},
 	BoxWeg:              {Titel: "Der PFC200 war während des Laufs weg.", Schritte: []string{"Strom und Kabel des PFC200 prüfen.", pfcKurzAb, pfcNeuAn + pfcStop, pfcResetLang, pfcRun}, Selbst: true},
 	NichtUpdateBereit:   {Titel: "Der PFC200 kann keine Updates annehmen.", Schritte: []string{"Nicht versenden. " + zurSeite}, ZurSeite: true},
 	EinloesenAbgewiesen: {Titel: "Das Portal hat den PFC200 nicht angenommen.", Schritte: []string{zurSeite, "Ist die Freigabe voll oder abgelaufen, gibt ein Admin die Werkstatt neu frei."}, ZurSeite: true},

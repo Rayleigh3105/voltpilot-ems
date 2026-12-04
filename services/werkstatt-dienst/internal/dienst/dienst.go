@@ -22,6 +22,8 @@ import (
 	"sync/atomic"
 	"time"
 
+	"golang.org/x/crypto/ssh"
+
 	"git.tecmaxx.de/mamotec/voltpilot-ems/services/werkstatt-dienst/internal/box"
 	"git.tecmaxx.de/mamotec/voltpilot-ems/services/werkstatt-dienst/internal/faelle"
 	"git.tecmaxx.de/mamotec/voltpilot-ems/services/werkstatt-dienst/internal/fernlauf"
@@ -156,6 +158,7 @@ type Dienst struct {
 	aktiv         *aktiverLauf
 	letzter       *lauf.Lauf
 	letzterMAC    string          // die MAC der Box des letzten Laufs (für „Nochmal versuchen“)
+	letzterZugang *zugang         // Zugang des letzten, nicht fertigen PFC200-Laufs (Punkt 2); nil sonst
 	gesperrt      map[string]bool // MACs, deren Lauf zu Ende ist, bis sie abgezogen waren
 	kandidat      *kandidat       // die Box im letzten Takt, solange ihr Lauf noch nicht begann
 	unterspannung bool            // die Brücke meldet Unterspannung (Takt)
@@ -181,6 +184,19 @@ type aktiverLauf struct {
 type geraeteLauf interface {
 	MAC() string
 	Schliesse()
+	// FortsetzZugang gibt den Lauf-Schlüssel zurück, mit dem ein nächster Lauf
+	// dasselbe, noch nicht fertige Gerät ohne Werksreset fortsetzt (PFC200,
+	// Punkt 2) - nur solange der Schlüssel auf dem Gerät liegt. ok=false sonst.
+	FortsetzZugang() (schluessel ssh.Signer, host string, ok bool)
+}
+
+// zugang ist der mitnehmbare Zugang eines angehaltenen Laufs für den nächsten
+// Lauf desselben Geräts (Punkt 2): der Lauf-Schlüssel, der Host-Schlüssel des
+// Geräts und die Kennung des Laufs, der ihn setzte. Lebt nur im Speicher.
+type zugang struct {
+	schluessel ssh.Signer
+	host       string
+	lauf       string
 }
 
 // Neu legt den Dienst an und meldet seine Metriken an.
@@ -639,6 +655,13 @@ func (d *Dienst) beginneLauf(jetzt time.Time, k kandidat) {
 		l = lauf.Neu(jetzt, fr.Kennung, freigabe.PFC200)
 		var pl *pfc200.Lauf
 		if pl, err = pfc200.NeuerLauf(*d.PFC200, *fr, l.Kennung()); err == nil {
+			// Zugang des letzten, nicht fertigen PFC200-Laufs mitgeben: Ein
+			// eigenes, halb fertiges Gerät setzt erkennen damit ohne Werksreset
+			// fort (Punkt 2). Ob es dasselbe Gerät ist, entscheidet erst
+			// erkennen (der Schlüssel muss passen); hier nur als Angebot.
+			if d.letzterZugang != nil {
+				pl.SetzeVorschluessel(d.letzterZugang.schluessel)
+			}
 			gl, schritte = pl, pl.Schritte(pfc200.Einstieg(k.einstieg))
 		}
 		i := fr.EdgeIndustrie
@@ -681,14 +704,23 @@ func (d *Dienst) beginneLauf(jetzt time.Time, k kandidat) {
 		ctx = context.Background()
 	}
 	go func() {
-		d.Laeufer.Fahre(ctx, l, angaben, schritte)
+		z := d.Laeufer.Fahre(ctx, l, angaben, schritte)
 		mac := gl.MAC()
+		// Hielt der Lauf an, während sein Lauf-Schlüssel noch auf dem Gerät liegt
+		// (nach zugaenge, vor internet_weg), kann der nächste Lauf desselben
+		// Geräts damit ohne Werksreset fortsetzen (Punkt 2). Sonst keiner.
+		var zug *zugang
+		if z == lauf.Angehalten {
+			if s, host, ok := gl.FortsetzZugang(); ok {
+				zug = &zugang{schluessel: s, host: host, lauf: l.Kennung()}
+			}
+		}
 		gl.Schliesse()
 		if mac == "" {
 			mac = k.mac
 		}
 		d.mu.Lock()
-		d.aktiv, d.letzter, d.letzterMAC = nil, l, mac
+		d.aktiv, d.letzter, d.letzterMAC, d.letzterZugang = nil, l, mac, zug
 		// Ein PFC200 zeigt im Anlagennetz eine andere MAC als unter der
 		// festen Adresse: beide gelten als „hatte ihren Lauf“.
 		d.gesperrt[mac] = true

@@ -40,8 +40,9 @@ const (
 	// nicht hineinkommt, den er aber zurücksetzen lassen darf: ein Gerät, das
 	// diese Werkstatt begonnen und nicht fertig gemacht hat. Danach ist das
 	// Gerät wie ab Werk und wartet wieder auf eine Adresse.
-	Werksreset = "Werksreset: Den Reset-Taster (RST) gedrückt halten, dabei den Betriebsartenschalter auf RESET drücken und beides halten, bis die Leuchte SYS abwechselnd rot und grün blinkt; dann loslassen. " +
-		"Der PFC200 startet neu und ist danach wie ab Werk. Danach die feste Adresse geben: " + FesteAdresseHandgriff
+	Werksreset = "Werksreset: Den Reset-Taster (RST) gedrückt halten, dabei den Betriebsartenschalter auf RESET drücken und beides halten, bis die Leuchte SYS abwechselnd rot und grün blinkt; dann RST loslassen. " +
+		"Jetzt den Betriebsartenschalter zurück auf RUN stellen und warten, bis SYS stetig grün leuchtet (der PFC200 startet neu, ein bis zwei Minuten); er ist danach wie ab Werk. " +
+		"Blinkt SYS weiter rot und grün, steht der Schalter noch auf RESET - dann auf RUN stellen. Danach die feste Adresse geben: " + FesteAdresseHandgriff
 	// FesteAdresseHandgriff gibt dem PFC200 vorübergehend die Adresse 192.168.1.17.
 	FesteAdresseHandgriff = "Betriebsartenschalter auf STOP, Reset-Taster (RST) länger als 8 Sekunden halten, bis die Leuchte SYS orange blinkt, dann den Schalter wieder auf RUN."
 	SchalterAufRun        = "Den Betriebsartenschalter des PFC200 auf RUN stellen. Der Dienst macht von selbst weiter."

@@ -87,10 +87,10 @@
       "grund": "Brücke 192.168.0.157:22 nicht erreichbar: dial tcp 192.168.0.157:22: i/o timeout",
       "fall": "bruecke_weg",
       "loesung": {
-        "titel": "Die Brücke war während des Laufs weg.",
+        "titel": "Die Brücke der Werkbank war kurz weg - nicht die Mango.",
         "schritte": [
-          "Am Raspberry Pi nachsehen: Strom und WLAN.",
-          "Das orange Kabel kurz abziehen und wieder einstecken."
+          "Die Brücke ist der kleine Rechner (Raspberry Pi), über den die Werkbank die Mango erreicht. Am Pi nachsehen: Strom steckt, die Leuchte ist an, das WLAN ist da.",
+          "Antwortet die Brücke wieder: „Nochmal versuchen\" drücken oder das orange Kabel kurz abziehen. Der Dienst beginnt dann einen neuen Lauf."
         ],
         "selbst": true,
         "zur_seite": false

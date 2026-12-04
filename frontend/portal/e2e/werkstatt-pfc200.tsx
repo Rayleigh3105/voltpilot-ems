@@ -66,10 +66,30 @@ const regelPfc: WerkstattRegelPfc200 = regelWartet
 
 /** Der Zustand des Vektors, mit den Zeiten von jetzt. */
 function ansicht(): WerkstattAnsicht {
-  const a = structuredClone((zustaende as unknown as Record<string, WerkstattAnsicht>)[zustand]
-    ?? (zustaende as unknown as Record<string, WerkstattAnsicht>).ohne_antwort);
+  const map = zustaende as unknown as Record<string, WerkstattAnsicht>;
+  // bruecke_weg: aus dem laufenden Schritt netze einen angehaltenen Lauf machen,
+  // dessen Weg zur Brücke (Raspberry Pi) während des Laufs wegbrach. Der Vektor
+  // des Dienstes trägt keinen solchen Zustand; die Lösung ist hier dieselbe wie
+  // in internal/faelle (BrueckeWeg für den PFC200).
+  const a = structuredClone(zustand === 'bruecke_weg' ? map.laeuft_netze : (map[zustand] ?? map.ohne_antwort));
   a.zeit = new Date().toISOString();
   a.werkbank.status_zeit = a.zeit;
+  if (zustand === 'bruecke_weg' && a.lauf) {
+    a.lauf.zustand = 'angehalten';
+    a.lauf.fall = 'bruecke_weg';
+    a.lauf.nochmal_moeglich = true;
+    a.lauf.grund = 'Brücke 192.168.0.157:22 nicht erreichbar: dial tcp 192.168.0.157:22: i/o timeout';
+    a.lauf.loesung = {
+      titel: 'Die Brücke der Werkbank war kurz weg - nicht der PFC200.',
+      selbst: true,
+      zur_seite: false,
+      schritte: [
+        'Die Brücke ist der kleine Rechner (Raspberry Pi) mit dem orangen Kabel, über den die Werkbank den PFC200 erreicht. Am Pi nachsehen: Strom steckt, die Leuchte ist an, das WLAN ist da.',
+        'Antwortet die Brücke wieder, „Nochmal versuchen“ drücken: Der Dienst fängt ohne Werksreset neu an und räumt dabei selbst auf; der PFC200 bekommt eine neue Referenz. Den PFC200 nicht selbst zurücksetzen.',
+      ],
+    };
+    a.anschluss_fall = undefined;
+  }
   if (a.lauf) {
     a.lauf.beginn = iso(-9 * 60_000);
     if (a.lauf.ende) a.lauf.ende = iso(-60_000);

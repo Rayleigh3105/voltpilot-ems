@@ -160,48 +160,76 @@ func (l *Lauf) erkennen(ctx context.Context, k *lauf.Kontext) (protokoll.Beleg, 
 		Mit("docker", w["docker_install"]+", "+w["docker_aktiv"]+", Dienst läuft: "+w["docker_laeuft"]).
 		Mit("bruecken", w["bruecken"]).Mit("firewall", w["firewall"]).Mit("uhr_vorher", uhr).
 		Mit("vorhandene_schluessel", orNull(w["schluessel"])+" (der Lauf lässt nur den Notfall-Schlüssel stehen)")
-	h := lauf.Handgriff{Was: ZurSeite}
-	switch {
-	case w["artikel"] != Artikel:
-		h.Fall, h.Grund = faelle.PFCFalschesGeraet, fmt.Sprintf("Das Gerät ist kein PFC200 %s (Bestellnummer %q).", Artikel, w["artikel"])
-	case w["werk_root"] != "1" || w["werk_admin"] != "1" || w["werk_user"] != "1":
-		h.Fall, h.Grund = faelle.PasswortFremd, fmt.Sprintf("Nicht alle Passwörter sind die ab Werk (root %s, admin %s, user %s; 1 heißt ab Werk): Jemand hat das Gerät eingerichtet.",
-			orKeins(w["werk_root"]), orKeins(w["werk_admin"]), orKeins(w["werk_user"]))
-	case w["ssh_passwort"] != "enabled":
-		h.Fall, h.Grund = faelle.NichtNachweisbar, fmt.Sprintf("Die Anmeldung mit Passwort ist %q, ab Werk ist sie an.", w["ssh_passwort"])
-	}
-	if h.Grund != "" {
-		return b, h
-	}
-
-	// Edge Industrie oder der Tunnel liegen noch auf dem Gerät, obwohl das
-	// Werkspasswort gilt: Ein Werksreset der Steuerung ließ die nachinstallierten
-	// Dateien stehen (WAGO-Steuerungsmanual Dok. 3621366155 S. 96). Nur wenn das
-	// Gerät NACHWEISLICH ein halb fertiges dieser Werkstatt ist - über die
-	// Referenz auf dem Gerät (die MAC wechselt zwischen gebrückt und getrennt),
-	// den Host-Schlüssel und das Portal -, räumt der Schritt programm sie vor dem
-	// Einspielen weg. Alles andere bleibt pfc_schon_eingerichtet und zur Seite.
-	if w["edge"] == "ja" || w["wartung"] == "ja" {
+	// Angemeldet, aber nicht im Werkszustand (alle Werkspasswörter weg): Das
+	// Werkspasswort hätte abgewiesen - wir kamen mit dem Lauf-Schlüssel eines
+	// früheren Laufs hinein (anmeldung bot ihn an; er überlebt sogar einen
+	// Werksreset in /root/.ssh/authorized_keys). Ein eigenes, noch nicht
+	// fertiges Gerät wird so OHNE Werksreset fortgesetzt (Punkt 2): den Zugang
+	// des alten Laufs als eigenen übernehmen, Reste wegräumen, neu einspielen.
+	// Dass der Schlüssel das Gerät annahm, beweist schon, dass es dasselbe ist;
+	// die Sicherheitslinie (Referenz, nicht abgenommen/gekoppelt) gilt trotzdem.
+	resuming := false
+	if l.vorschluessel != nil && w["werk_root"] != "1" && w["werk_admin"] != "1" && w["werk_user"] != "1" {
 		ref := strings.TrimSpace(w["ref"])
 		sp, nein, _ := l.k.EigeneNachRef(ctx, ref, v.HostFingerabdruck(), l.kennung)
-		b = b.Mit("edge_vorhanden", "Edge Industrie "+w["edge"]+", Tunnel "+w["wartung"]).Mit("referenz_auf_geraet", orKeins(ref))
 		if nein != "" {
 			return b.Mit("zuruecksetzen", "nein - "+nein),
 				lauf.Handgriff{Was: ZurSeite, Fall: faelle.PFCSchonEingerichtet,
-					Grund: "Auf dem Gerät liegt schon ein Dienst von VoltPilot, und es ist nicht nachweislich ein halb fertiges Gerät dieser Werkstatt: " + nein + "."}
+					Grund: "Das Gerät ist nicht im Werkszustand und nicht nachweislich ein halb fertiges dieser Werkstatt: " + nein + "."}
 		}
+		l.laufSchluessel = l.vorschluessel
+		l.laufZeile = strings.TrimSpace(string(ssh.MarshalAuthorizedKey(l.vorschluessel.PublicKey()))) + " voltpilot-werkstatt-lauf-" + l.kennung
+		l.mitSchluessel = true
 		l.aufraeumen, l.aufraeumenVon = true, sp.Lauf
-		b = b.Mit("lauf_vorher", sp.Lauf).Mit("referenz_vorher", orKeins(sp.Ref)).Mit("aufraeumen",
-			"halb fertig aus Lauf "+sp.Lauf+" (Referenz "+ref+", im Portal nicht abgenommen und nicht gekoppelt): Edge Industrie, Tunnel und "+geraetHeim+" werden vor dem Einspielen entfernt")
+		resuming = true
+		b = b.Mit("fortsetzung", "ohne Werksreset mit dem Lauf-Schlüssel des Laufs "+sp.Lauf+" (Referenz "+ref+"): Reste werden vor dem Einspielen entfernt").
+			Mit("lauf_vorher", sp.Lauf).Mit("referenz_vorher", orKeins(sp.Ref))
 	}
-	b = b.Mit("werkspasswoerter", "root, admin, user ab Werk")
-	if w["reste"] == "ja" {
-		// Werkszustand, aber /home/voltpilot ist da: Reste eines früheren
-		// Laufs, die ein Werksreset stehen ließ (die Datenpartition übersteht
-		// ihn). Der Schritt programm räumt sie weg, sonst trüge das Gerät die
-		// alte Referenz und den alten Geräteschlüssel weiter.
-		l.reste = true
-		b = b.Mit("reste", "/home/voltpilot von einem früheren Lauf vorhanden (Werkszustand sonst belegt); wird vor dem Einspielen entfernt")
+	if !resuming {
+		h := lauf.Handgriff{Was: ZurSeite}
+		switch {
+		case w["artikel"] != Artikel:
+			h.Fall, h.Grund = faelle.PFCFalschesGeraet, fmt.Sprintf("Das Gerät ist kein PFC200 %s (Bestellnummer %q).", Artikel, w["artikel"])
+		case w["werk_root"] != "1" || w["werk_admin"] != "1" || w["werk_user"] != "1":
+			h.Fall, h.Grund = faelle.PasswortFremd, fmt.Sprintf("Nicht alle Passwörter sind die ab Werk (root %s, admin %s, user %s; 1 heißt ab Werk): Jemand hat das Gerät eingerichtet.",
+				orKeins(w["werk_root"]), orKeins(w["werk_admin"]), orKeins(w["werk_user"]))
+		case w["ssh_passwort"] != "enabled":
+			h.Fall, h.Grund = faelle.NichtNachweisbar, fmt.Sprintf("Die Anmeldung mit Passwort ist %q, ab Werk ist sie an.", w["ssh_passwort"])
+		}
+		if h.Grund != "" {
+			return b, h
+		}
+
+		// Edge Industrie oder der Tunnel liegen noch auf dem Gerät, obwohl das
+		// Werkspasswort gilt: Ein Werksreset der Steuerung ließ die
+		// nachinstallierten Dateien stehen (WAGO-Steuerungsmanual Dok. 3621366155
+		// S. 96). Nur wenn das Gerät NACHWEISLICH ein halb fertiges dieser
+		// Werkstatt ist - über die Referenz auf dem Gerät (die MAC wechselt
+		// zwischen gebrückt und getrennt), den Host-Schlüssel und das Portal -,
+		// räumt der Schritt programm sie vor dem Einspielen weg. Alles andere
+		// bleibt pfc_schon_eingerichtet und zur Seite.
+		if w["edge"] == "ja" || w["wartung"] == "ja" {
+			ref := strings.TrimSpace(w["ref"])
+			sp, nein, _ := l.k.EigeneNachRef(ctx, ref, v.HostFingerabdruck(), l.kennung)
+			b = b.Mit("edge_vorhanden", "Edge Industrie "+w["edge"]+", Tunnel "+w["wartung"]).Mit("referenz_auf_geraet", orKeins(ref))
+			if nein != "" {
+				return b.Mit("zuruecksetzen", "nein - "+nein),
+					lauf.Handgriff{Was: ZurSeite, Fall: faelle.PFCSchonEingerichtet,
+						Grund: "Auf dem Gerät liegt schon ein Dienst von VoltPilot, und es ist nicht nachweislich ein halb fertiges Gerät dieser Werkstatt: " + nein + "."}
+			}
+			l.aufraeumen, l.aufraeumenVon = true, sp.Lauf
+			b = b.Mit("lauf_vorher", sp.Lauf).Mit("referenz_vorher", orKeins(sp.Ref)).Mit("aufraeumen",
+				"halb fertig aus Lauf "+sp.Lauf+" (Referenz "+ref+", im Portal nicht abgenommen und nicht gekoppelt): Edge Industrie, Tunnel und "+geraetHeim+" werden vor dem Einspielen entfernt")
+		}
+		b = b.Mit("werkspasswoerter", "root, admin, user ab Werk")
+		if w["reste"] == "ja" {
+			// Werkszustand, aber /home/voltpilot ist da: Reste eines früheren
+			// Laufs, die ein Werksreset stehen ließ (die Datenpartition übersteht
+			// ihn). Der Schritt programm räumt sie weg, sonst trüge das Gerät die
+			// alte Referenz und den alten Geräteschlüssel weiter.
+			l.reste = true
+			b = b.Mit("reste", "/home/voltpilot von einem früheren Lauf vorhanden (Werkszustand sonst belegt); wird vor dem Einspielen entfernt")
+		}
 	}
 	l.host, l.hostArt = v.HostFingerabdruck(), v.HostArt()
 	l.belege["host_schluessel"] = "Netz-Weg: " + l.host + " (Schritt erkennen und neustart)"

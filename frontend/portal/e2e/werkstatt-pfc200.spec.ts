@@ -70,6 +70,7 @@ for (const breite of [1440, 375]) {
     ['wartet_schalter_run', 'fall', 'pfc_schalter_stop', 'Der Betriebsartenschalter steht auf STOP.'],
     ['wartet_kabel_x2', 'fall', 'pfc_kabel_x1', 'Das orange Kabel steckt nicht in der Buchse X2.'],
     ['angehalten_pfc_passwort', 'fall', 'pfc_passwort', 'Dieser PFC200 ist nur halb eingerichtet.'],
+    ['bruecke_weg', 'fall', 'bruecke_weg', 'Die Brücke der Werkbank war kurz weg - nicht der PFC200.'],
     ['angehalten_passwort_fremd', 'fall', 'passwort_fremd', 'Dieser PFC200 gehört nicht zur Werkstatt.'],
     ['fertig', 'fertig', null, 'CODESYS und Zugänge'],
   ] as const) {
@@ -84,9 +85,22 @@ for (const breite of [1440, 375]) {
       await expect(wsb).toContainText(satz);
       await expect(wsb).not.toContainText('Mango');
       if (zustand === 'angehalten_pfc_passwort') {
-        await expect(page.locator('[data-bild="pfc-werksreset"] svg')).toHaveCount(3);
-        await expect(page.locator('[data-bild="pfc-adresse"] svg')).toHaveCount(3);
+        // EINE Bildfolge (Reset, dann feste Adresse), nicht zwei Kästen nebeneinander.
+        await expect(page.locator('[data-testid="wsb-bild"]')).toHaveCount(1);
+        await expect(page.locator('[data-bild="pfc-reset-adresse"] svg')).toHaveCount(7);
+        await expect(page.locator('[data-bild="pfc-werksreset"]')).toHaveCount(0);
+        await expect(wsb).toContainText('steht der Schalter noch auf RESET');
         await bilderPassen(page);
+      }
+      if (zustand === 'bruecke_weg') {
+        // Klar: Es geht um die Brücke (Raspberry Pi mit orangem Kabel), nicht um den
+        // PFC200; und ehrlich, was passiert: „Nochmal versuchen“ → ohne Werksreset
+        // neu, der Dienst räumt selbst auf (keine Versprechen, die der Code nicht hält).
+        await expect(wsb).toContainText('Raspberry Pi');
+        await expect(wsb).toContainText('ohne Werksreset neu');
+        await expect(wsb).toContainText('räumt dabei selbst auf');
+        await expect(wsb).not.toContainText('macht der Dienst von selbst weiter');
+        await expect(page.locator('[data-bild="pi"]')).toBeVisible();
       }
       if (zustand.startsWith('wartet_')) await bilderPassen(page);
       if (zustand === 'angehalten_passwort_fremd') await expect(page.getByTestId('wsb-bild')).toHaveCount(0);

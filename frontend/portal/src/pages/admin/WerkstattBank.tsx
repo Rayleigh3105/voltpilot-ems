@@ -54,6 +54,7 @@ import {
   FESTE_ADRESSE_FOLGE,
   PFC200_ANGESCHLOSSEN,
   PFC_BILD,
+  PFC_RESET_HINWEISE,
   PRUEFUNGEN_PFC200_WORT,
   SPS_SATZ,
   ZUGAENGE_SATZ,
@@ -97,14 +98,31 @@ function MangoBild({ reset = false, lanOrange = true, titel }: { reset?: boolean
   );
 }
 
+/**
+ * Die Brücke der Werkbank (Raspberry Pi mit dem orangen Kabel), über die der
+ * Dienst das Gerät erreicht - NICHT das Gerät, das eingerichtet wird. Als Kette
+ * Dienst → Brücke (Pi) → Gerät, damit klar ist, welches Teil gemeint ist
+ * (Rückmeldung Captain 03.12.2026).
+ */
 function PiBild() {
   return (
-    <svg className="vp-wsb-bild vp-wsb-bild-klein" viewBox="0 0 240 160" role="img" aria-label="Brücke (Raspberry Pi)">
-      <rect x="40" y="30" width="160" height="100" rx="10" fill="#E8F5E9" stroke="#2E7D4F" strokeWidth="2" />
-      <rect x="60" y="52" width="40" height="30" rx="3" fill="#ADB5BD" />
-      <rect x="150" y="96" width="34" height="22" rx="3" fill="#ADB5BD" />
-      <circle cx="176" cy="48" r="6" fill="#2E7D4F" />
-      <text x="120" y="122" fontSize="12" fontWeight="700" textAnchor="middle" fill="#2E7D4F">Pi</text>
+    <svg className="vp-wsb-bild vp-wsb-bild-breit" viewBox="0 0 360 150" role="img" aria-label="Brücke der Werkbank: Raspberry Pi mit dem orangen Kabel, zwischen Werkstatt-Dienst und PFC200">
+      {/* Werkstatt-Dienst links */}
+      <rect x="8" y="46" width="78" height="52" rx="8" fill="#F1F3F5" stroke="#ADB5BD" strokeWidth="2" />
+      <text x="47" y="77" fontSize="14" textAnchor="middle" fill="#495057">Dienst</text>
+      <path d="M86 72 L108 72" stroke="#ADB5BD" strokeWidth="2.5" />
+      <path d="M103 67 L108 72 L103 77" fill="none" stroke="#ADB5BD" strokeWidth="2.5" />
+      {/* Brücke = Raspberry Pi (Mitte, hervorgehoben) */}
+      <rect x="110" y="30" width="134" height="84" rx="12" fill="#E8F5E9" stroke="#2E7D4F" strokeWidth="3" />
+      <rect x="124" y="50" width="40" height="28" rx="4" fill="#ADB5BD" />
+      <circle cx="224" cy="46" r="6" fill="#2E7D4F" />
+      <text x="177" y="94" fontSize="16" fontWeight="700" textAnchor="middle" fill="#2E7D4F">Raspberry Pi</text>
+      <text x="177" y="128" fontSize="13" fontWeight="600" textAnchor="middle" fill="#2E7D4F">Brücke der Werkbank</text>
+      {/* oranges Kabel zum PFC200 rechts (die Farbe spricht für sich; „oranges Kabel" steht im Text) */}
+      <path d="M244 72 L286 72" stroke="#F59F00" strokeWidth="5" strokeLinecap="round" />
+      <rect x="286" y="42" width="66" height="60" rx="7" fill="#FFFFFF" stroke="#CED4DA" strokeWidth="2" />
+      <text x="319" y="69" fontSize="14" fontWeight="700" textAnchor="middle" fill="#1A1A1A">PFC200</text>
+      <text x="319" y="86" fontSize="11" textAnchor="middle" fill="#66717C">750-8212</text>
     </svg>
   );
 }
@@ -158,11 +176,22 @@ export function PfcZeichnung({ ansicht, titel, klein = false }: { ansicht: PfcAn
           <path d="M41 40 A6 6 0 0 1 41 52 Z" fill="#2E7D4F" />
         </>
       ) : (
-        <circle cx="41" cy="46" r="6" fill={sys === 'orange' ? '#F59F00' : '#CED4DA'} />
+        <circle cx="41" cy="46" r="6" fill={sys === 'orange' ? '#F59F00' : sys === 'gruen' ? '#2E7D4F' : '#CED4DA'} />
       )}
-      {sys !== 'aus' && <circle cx="41" cy="46" r="9" fill="none" stroke={sys === 'orange' ? '#F59F00' : '#C62828'} strokeWidth="1.5" strokeDasharray="3 3" />}
+      {/* Blinkende Leuchten (orange, rot/grün) mit gestricheltem Ring; stetig grün mit vollem Ring. */}
+      {sys !== 'aus' && (
+        <circle
+          cx="41"
+          cy="46"
+          r="9"
+          fill="none"
+          stroke={sys === 'orange' ? '#F59F00' : sys === 'gruen' ? '#2E7D4F' : '#C62828'}
+          strokeWidth="1.5"
+          strokeDasharray={sys === 'gruen' ? undefined : '3 3'}
+        />
+      )}
       <text x="56" y="49.5" fontSize="10" fontWeight={sys === 'aus' ? 400 : 700} fill={sys === 'aus' ? '#66717C' : '#1A1A1A'}>
-        SYS{sys === 'orange' ? ' orange' : sys === 'rotgruen' ? ' rot/grün' : ''}
+        SYS{sys === 'orange' ? ' orange' : sys === 'rotgruen' ? ' rot/grün' : sys === 'gruen' ? ' grün' : ''}
       </text>
       <rect x="34" y="62" width="14" height="52" rx="5" fill="#E9ECEF" stroke="#ADB5BD" />
       <circle cx="41" cy={SCHALTER_Y[schalter]} r="6" fill={schalter === 'run' ? '#2E7D4F' : '#C62828'} />
@@ -186,8 +215,18 @@ export function PfcZeichnung({ ansicht, titel, klein = false }: { ansicht: PfcAn
  */
 function HandgriffBild({ bild, inKarte = false }: { bild: PfcBild; inKarte?: boolean }) {
   const b = PFC_BILD[bild];
+  // Lange Folgen (der Werksreset mit fester Adresse: sieben Teilschritte) als
+  // enges Raster mit kleineren Kacheln: am Rechner alle in EINER Reihe (keine
+  // Waise), am Telefon sauber umgebrochen (PR2-Review).
+  const eng = b.schritte.length >= 5;
   return (
-    <figure className={`vp-wsb-handgriff${inKarte ? '' : ' vp-wsb-karte'}`} data-testid="wsb-bild" data-bild={bild} aria-label={b.titel}>
+    <figure
+      className={`vp-wsb-handgriff${inKarte ? '' : ' vp-wsb-karte'}${eng ? ' vp-wsb-handgriff--eng' : ''}`}
+      data-testid="wsb-bild"
+      data-bild={bild}
+      data-schritte={b.schritte.length}
+      aria-label={b.titel}
+    >
       {!inKarte && <figcaption>{b.titel}</figcaption>}
       <ol>
         {b.schritte.map((s, i) => (
@@ -314,7 +353,8 @@ function TechnikDetails({ lauf, fall, anschluss }: { lauf: LaufStand | null; fal
             <Zeile dt="Schritt" dd={lauf.titel ? `${lauf.titel} (${lauf.schritt})` : lauf.schritt ?? '–'} />
             <Zeile dt="Erledigt" dd={lauf.erledigt.join(', ') || '–'} />
             {lauf.grund && <Zeile dt="Grund" dd={lauf.grund} />}
-            {lauf.handgriff && <Zeile dt="Handgriff" dd={lauf.handgriff} />}
+            {/* Bei pfc_passwort steht der Handgriff schon als Bildfolge oben; kein dritter Abzug hier (Captain 03.12.2026). */}
+            {lauf.handgriff && fall !== 'pfc_passwort' && <Zeile dt="Handgriff" dd={lauf.handgriff} />}
           </>
         )}
       </dl>
@@ -584,10 +624,25 @@ function FallHaupt({
       {seite.bilder.map((b) => (
         <FallBild key={b} bild={b} />
       ))}
-      <div className="vp-wsb-karte" data-testid="wsb-loesung" data-fall={seite.code}>
-        <h5>Was du tun kannst</h5>
-        <Schritte eintraege={seite.schritte} />
-      </div>
+      {seite.bilder.length === 1 && seite.bilder[0] === 'pfc-reset-adresse' ? (
+        // Der Werksreset mit fester Adresse ist EINE Bildfolge: Die Bilder mit
+        // ihren Beschriftungen tragen den Ablauf. Darunter nur, was die Bilder
+        // nicht zeigen (Wartezeit, Hinweis, Kabel, Strom) als kurze Hinweise -
+        // KEINE zweite Schrittliste, die die Bilder 1:1 wiederholt (PR2-Review).
+        <div className="vp-wsb-karte" data-testid="wsb-loesung" data-fall={seite.code}>
+          <h5>Dabei gilt</h5>
+          <ul className="vp-wsb-hinweise">
+            {PFC_RESET_HINWEISE.map((h) => (
+              <li key={h}>{h}</li>
+            ))}
+          </ul>
+        </div>
+      ) : (
+        <div className="vp-wsb-karte" data-testid="wsb-loesung" data-fall={seite.code}>
+          <h5>Was du tun kannst</h5>
+          <Schritte eintraege={seite.schritte} />
+        </div>
+      )}
       {lauf?.nochmal_seit ? (
         <p className="vp-wsb-hinweis vp-wsb-ok" data-testid="wsb-nochmal-laeuft">
           <strong>Der Dienst versucht es noch einmal.</strong> Gleich beginnt ein neuer Lauf.
