@@ -80,8 +80,8 @@ function ansicht(): WerkstattAnsicht {
     a.lauf.nochmal_moeglich = true;
     a.lauf.grund = 'Brücke 192.168.0.157:22 nicht erreichbar: dial tcp 192.168.0.157:22: i/o timeout';
     a.lauf.loesung = {
-      titel: 'Die Brücke der Werkbank war kurz weg - nicht der PFC200.',
-      selbst: true,
+      titel: 'Die Brücke der Werkbank war weg - nicht der PFC200.',
+      selbst: false,
       zur_seite: false,
       schritte: [
         'Die Brücke ist der kleine Rechner (Raspberry Pi) mit dem orangen Kabel, über den die Werkbank den PFC200 erreicht. Am Pi nachsehen: Strom steckt, die Leuchte ist an, das WLAN ist da.',

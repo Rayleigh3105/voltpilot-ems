@@ -70,7 +70,7 @@ for (const breite of [1440, 375]) {
     ['wartet_schalter_run', 'fall', 'pfc_schalter_stop', 'Der Betriebsartenschalter steht auf STOP.'],
     ['wartet_kabel_x2', 'fall', 'pfc_kabel_x1', 'Das orange Kabel steckt nicht in der Buchse X2.'],
     ['angehalten_pfc_passwort', 'fall', 'pfc_passwort', 'Dieser PFC200 ist nur halb eingerichtet.'],
-    ['bruecke_weg', 'fall', 'bruecke_weg', 'Die Brücke der Werkbank war kurz weg - nicht der PFC200.'],
+    ['bruecke_weg', 'fall', 'bruecke_weg', 'Die Brücke der Werkbank war weg - nicht der PFC200.'],
     ['angehalten_passwort_fremd', 'fall', 'passwort_fremd', 'Dieser PFC200 gehört nicht zur Werkstatt.'],
     ['fertig', 'fertig', null, 'CODESYS und Zugänge'],
   ] as const) {
@@ -99,7 +99,12 @@ for (const breite of [1440, 375]) {
         await expect(wsb).toContainText('Raspberry Pi');
         await expect(wsb).toContainText('ohne Werksreset neu');
         await expect(wsb).toContainText('räumt dabei selbst auf');
-        await expect(wsb).not.toContainText('macht der Dienst von selbst weiter');
+        // EINE wahre Aussage, was als Nächstes passiert: erst der Knopf, nie von
+        // selbst (der Lauf ist angehalten; Widerspruch vom 04.12.2026 behoben).
+        await expect(wsb).toContainText('Hier geht es nicht von selbst weiter.');
+        await expect(wsb).toContainText('Erst „Nochmal versuchen“ startet einen neuen Lauf.');
+        await expect(wsb).not.toContainText('Der Dienst macht von selbst weiter');
+        await expect(page.getByTestId('wsb-selbst')).toHaveAttribute('data-selbst', 'nein');
         await expect(page.locator('[data-bild="pi"]')).toBeVisible();
       }
       if (zustand.startsWith('wartet_')) await bilderPassen(page);

@@ -666,7 +666,10 @@ function FallHaupt({
         <div className="vp-wsl-selbst nein" data-testid="wsb-selbst" data-selbst="nein">
           <span aria-hidden>■</span>
           <span>
-            <b>Hier geht es nicht von selbst weiter.</b> Der Dienst fasst diese Box nicht an.
+            <b>Hier geht es nicht von selbst weiter.</b>{' '}
+            {seite.knoepfe.some((k) => k.art === 'nochmal')
+              ? 'Erst „Nochmal versuchen“ startet einen neuen Lauf.'
+              : 'Der Dienst fasst diese Box nicht an.'}
           </span>
         </div>
       )}

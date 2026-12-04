@@ -185,6 +185,25 @@ describe('PFC200: Fälle', () => {
     }
   });
 
+  it('bruecke_weg: der Lauf geht nie von selbst weiter - auch wenn ein älterer Dienst selbst=true meldet', () => {
+    const a = structuredClone(zustaende.laeuft_netze);
+    const l = a.lauf!;
+    l.zustand = 'angehalten';
+    l.fall = 'bruecke_weg';
+    l.nochmal_moeglich = true;
+    l.grund = 'Brücke 192.168.0.157:22 nicht erreichbar: dial tcp 192.168.0.157:22: i/o timeout';
+    l.loesung = {
+      titel: 'Die Brücke der Werkbank war kurz weg - nicht der PFC200.',
+      selbst: true, // ein älterer Dienst; der neue meldet selbst=false
+      zur_seite: false,
+      schritte: ['Am Pi nachsehen.', 'Antwortet die Brücke wieder, „Nochmal versuchen“ drücken.'],
+    };
+    const s = fallSeite({ code: l.fall, loesung: l.loesung, wo: 'lauf', ansicht: a, lauf: l });
+    expect(s.selbst).toBe(false);
+    expect(s.live).toEqual([]);
+    expect(s.knoepfe.some((k) => k.art === 'nochmal')).toBe(true);
+  });
+
   it('angehalten: zur Seite legen gibt es; „Nochmal versuchen“ nur, wo der Dienst es erlaubt', () => {
     const a = zustaende.angehalten_beim_neustart;
     const s = fallSeite({ code: a.lauf!.fall, loesung: a.lauf!.loesung, wo: 'lauf', ansicht: a, lauf: a.lauf! });

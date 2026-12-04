@@ -199,6 +199,70 @@ func TestWeiterleitungNurZuWerkstattZielen(t *testing.T) {
 	}
 }
 
+// Ein Ziel, das Pakete stumm verwirft (Modbus 502 hinter der Firewall des
+// PFC200): Die Brücke beantwortet den Kanalaufbau nie, und die Frist des
+// Wählenden läuft ab. Das ist ein Urteil über das ZIEL, keines über die
+// Brücke. Vor dem Fix schloss Dial hier die gemeinsame Verbindung und wählte
+// mit der schon abgelaufenen Frist neu zur Brücke: Das erfundene „Brücke …
+// nicht erreichbar: dial tcp …: i/o timeout“ hielt den Lauf
+// 2026-12-04-122630-c904 in netze als bruecke_weg an, obwohl die Brücke die
+// ganze Zeit antwortete - und es riss nebenbei die SSH-Sitzung zur Box ab.
+func TestDialStummesZielIstKeinBrueckenAusfall(t *testing.T) {
+	a := neu(t)
+	ln, _ := net.Listen("tcp", "127.0.0.1:0")
+	defer ln.Close()
+	go func() {
+		for {
+			c, err := ln.Accept()
+			if err != nil {
+				return
+			}
+			_, _ = c.Write([]byte("SSH-2.0-dropbear_2025.89\r\n"))
+			_ = c.Close()
+		}
+	}()
+	a.b.Ziele["192.168.1.1:22"] = ln.Addr().String()
+	a.b.SetzeStumm("10.213.0.1:8484")
+	c := a.client(t)
+	ctx := context.Background()
+	if _, _, err := c.Bereit(ctx); err != nil {
+		t.Fatal(err)
+	}
+	// Eine Weiterleitung, die geht: Sie öffnet die gemeinsame Verbindung.
+	conn, err := c.Dial(ctx, netip.MustParseAddrPort("192.168.1.1:22"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = conn.Close()
+	kurz, cancel := context.WithTimeout(ctx, 500*time.Millisecond)
+	defer cancel()
+	_, err = c.Dial(kurz, netip.MustParseAddrPort("10.213.0.1:8484"))
+	if err == nil {
+		t.Fatal("das stumme Ziel lieferte eine Verbindung")
+	}
+	if strings.HasPrefix(err.Error(), "Brücke ") && strings.Contains(err.Error(), "nicht erreichbar") {
+		t.Fatalf("der Fristablauf am stummen Ziel wurde der Brücke angelastet: %v", err)
+	}
+	if !strings.Contains(err.Error(), "antwortet nicht durch die Brücke") {
+		t.Fatalf("unerwarteter Grund: %v", err)
+	}
+	if a.b.StummTraf() == 0 {
+		t.Fatal("die Brücke wurde nie nach dem stummen Ziel gefragt")
+	}
+	// Die gemeinsame Verbindung lebt weiter: Neue Verbindungen nimmt die
+	// Brücke jetzt keine mehr an - die nächste Weiterleitung geht trotzdem.
+	a.b.NeueAbweisen()
+	conn, err = c.Dial(ctx, netip.MustParseAddrPort("192.168.1.1:22"))
+	if err != nil {
+		t.Fatalf("nach dem stummen Ziel ist die gemeinsame Verbindung zur Brücke weg: %v", err)
+	}
+	gruss, _ := io.ReadAll(conn)
+	_ = conn.Close()
+	if !strings.HasPrefix(string(gruss), "SSH-2.0-dropbear") {
+		t.Fatalf("Gruß %q", gruss)
+	}
+}
+
 // Die Attrappe setzt permitopen durch: der Status-Schlüssel darf nicht
 // weiterleiten, der Weiterleitungs-Schlüssel nur zu seinen Zielen.
 func TestBrueckeSetztEinschraenkungenDurch(t *testing.T) {

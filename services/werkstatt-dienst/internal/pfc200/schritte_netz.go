@@ -484,6 +484,11 @@ echo "docker_laeuft=$(if pidof dockerd >/dev/null 2>&1; then echo ja; else echo 
 	// beendet den Lauf hier nicht - beide Proben werden im Rahmen der
 	// Schritt-Frist überbrückt (z.Netz). Erst wenn die Brücke die ganze Frist
 	// über weg bleibt, hält der Lauf als bruecke_weg an.
+	//
+	// Die Firewall des Geräts verwirft 502 stumm (DROP): Die Probe endet dann
+	// nicht mit einer Ablehnung, sondern mit „antwortet nicht durch die
+	// Brücke“ nach der Verbinden-Frist - das ist das gewünschte „zu“, kein
+	// Brücken-Fehler (Lauf 2026-12-04-122630-c904).
 	lan := l.k.LanNetz.Addr()
 	if err := l.mitGeduldBruecke(ctx, z.Netz, func() error {
 		c, err := l.dial(ctx, netip.AddrPortFrom(lan, portWebApp))

@@ -61,6 +61,34 @@ func TestNetzeUeberbruecktKurzenBrueckenAussetzer(t *testing.T) {
 	}
 }
 
+// Die Firewall des PFC200 verwirft Modbus 502 am Anlagennetz stumm (DROP):
+// Der Kanalaufbau der Brücke bleibt unbeantwortet, bis die Verbinden-Frist
+// abläuft. Das ist das gewünschte „zu“ - kein Brücken-Ausfall. Vor dem Fix
+// deutete der Werkbank-Client den Fristablauf als „Brücke … nicht erreichbar:
+// … i/o timeout“, und der Lauf hielt in netze als bruecke_weg an, obwohl die
+// Brücke die ganze Zeit antwortete (Lauf 2026-12-04-122630-c904, 03.12. und
+// 04.12.2026 am Werk; netze hat auf einem echten PFC200 nie geendet).
+func TestNetzeModbusStummVerworfenBeendetLaufNicht(t *testing.T) {
+	t.Parallel()
+	a := neu(t)
+	// Die Verbinden-Frist zahlt die Probe am stummen Port genau einmal; die
+	// kurze Netz-Frist hält den Fehlerfall (bruecke_weg nach z.Netz) kurz.
+	a.k.Zeiten.Verbinden = 5 * time.Second
+	a.k.Zeiten.Netz = 10 * time.Second
+	a.b.SetzeStumm("10.213.0.1:502")
+	l, z := a.fahre(t, pfc200.AbWerk)
+	if z != lauf.Fertig {
+		s := l.Stand()
+		t.Fatalf("Zustand %s im Schritt %s (Fall %s): %s", z, s.Schritt, s.Fall, s.Grund)
+	}
+	if a.b.StummTraf() == 0 {
+		t.Fatal("die Brücke wurde nie nach dem stummen Ziel gefragt - die Probe hat nichts bewiesen")
+	}
+	if b := a.belege(t, l); b["netze"].Leer() {
+		t.Fatal("der Schritt netze hat keinen Beleg")
+	}
+}
+
 // Bleibt die Brücke die ganze Schritt-Frist über weg, hält der Lauf als
 // bruecke_weg an (Selbst, „Nochmal“) - mit einem ehrlichen Grund, nicht mit
 // einer frei erfundenen „Frist von …“.
