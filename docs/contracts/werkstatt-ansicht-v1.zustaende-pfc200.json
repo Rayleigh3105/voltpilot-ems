@@ -90,6 +90,12 @@
           "programm_sha256": "4444444444444444444444444444444444444444444444444444444444444444",
           "skripte_sha256": "5555555555555555555555555555555555555555555555555555555555555555",
           "wartung_sha256": "6666666666666666666666666666666666666666666666666666666666666666"
+        },
+        "firmware": {
+          "fassung": "04.08.09(30)",
+          "datei": "PFC-G2-Linux_update_V040809_30_rb45af5c7a3.wup",
+          "sha256": "0f95225a53c2d19df7588cc043f004f0ae5d4ac036d24a5b3596d414781161f9",
+          "quelle": "https://github.com/WAGO/pfc-firmware-sdk-G2/releases/download/FW30-V04.08.09/"
         }
       },
       "boxen": 0
@@ -108,6 +114,7 @@
         "erkennen",
         "docker",
         "fassungen",
+        "firmware",
         "internet",
         "zugaenge",
         "notfall",
@@ -145,6 +152,11 @@
           "schritt": "fassungen",
           "dauer_s": 0,
           "zeile": "Prüfsummen = Freigabe"
+        },
+        {
+          "schritt": "firmware",
+          "dauer_s": 0,
+          "zeile": "03.10.08(22) -\u003e 04.08.09(30), bestätigt, in 14m2s"
         },
         {
           "schritt": "internet",
@@ -295,6 +307,12 @@
           "programm_sha256": "4444444444444444444444444444444444444444444444444444444444444444",
           "skripte_sha256": "5555555555555555555555555555555555555555555555555555555555555555",
           "wartung_sha256": "6666666666666666666666666666666666666666666666666666666666666666"
+        },
+        "firmware": {
+          "fassung": "04.08.09(30)",
+          "datei": "PFC-G2-Linux_update_V040809_30_rb45af5c7a3.wup",
+          "sha256": "0f95225a53c2d19df7588cc043f004f0ae5d4ac036d24a5b3596d414781161f9",
+          "quelle": "https://github.com/WAGO/pfc-firmware-sdk-G2/releases/download/FW30-V04.08.09/"
         }
       },
       "boxen": 0
@@ -418,6 +436,12 @@
           "programm_sha256": "4444444444444444444444444444444444444444444444444444444444444444",
           "skripte_sha256": "5555555555555555555555555555555555555555555555555555555555555555",
           "wartung_sha256": "6666666666666666666666666666666666666666666666666666666666666666"
+        },
+        "firmware": {
+          "fassung": "04.08.09(30)",
+          "datei": "PFC-G2-Linux_update_V040809_30_rb45af5c7a3.wup",
+          "sha256": "0f95225a53c2d19df7588cc043f004f0ae5d4ac036d24a5b3596d414781161f9",
+          "quelle": "https://github.com/WAGO/pfc-firmware-sdk-G2/releases/download/FW30-V04.08.09/"
         }
       },
       "boxen": 0
@@ -542,6 +566,12 @@
           "programm_sha256": "4444444444444444444444444444444444444444444444444444444444444444",
           "skripte_sha256": "5555555555555555555555555555555555555555555555555555555555555555",
           "wartung_sha256": "6666666666666666666666666666666666666666666666666666666666666666"
+        },
+        "firmware": {
+          "fassung": "04.08.09(30)",
+          "datei": "PFC-G2-Linux_update_V040809_30_rb45af5c7a3.wup",
+          "sha256": "0f95225a53c2d19df7588cc043f004f0ae5d4ac036d24a5b3596d414781161f9",
+          "quelle": "https://github.com/WAGO/pfc-firmware-sdk-G2/releases/download/FW30-V04.08.09/"
         }
       },
       "boxen": 0
@@ -567,6 +597,307 @@
         "selbst": false,
         "zur_seite": true
       }
+    }
+  },
+  "angehalten_pfc_firmware_abgelehnt": {
+    "schema": "vp-werkstatt-ansicht.v1",
+    "zeit": "2026-11-04T10:29:00Z",
+    "werkbank": {
+      "adresse": "192.168.0.157:22",
+      "bereit": true,
+      "fassung_soll": "7124660edc034247",
+      "host_schluessel": "SHA256:QQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQc",
+      "status": {
+        "schema": "vp-werkbank-status.v1",
+        "fassung": "7124660edc034247",
+        "zeit": "2026-11-02T09:00:00Z",
+        "werkstatt": {
+          "schnittstelle": "eth0",
+          "kabel": true,
+          "adressen": [
+            "192.168.8.2/24",
+            "192.168.1.2/24",
+            "10.213.0.2/24"
+          ]
+        },
+        "netz": {
+          "schnittstelle": "wlan0",
+          "oben": true,
+          "adressen": [
+            "192.0.2.50/24"
+          ],
+          "energiesparen": "aus"
+        },
+        "durchleitung": {
+          "ip_forward": true,
+          "firewall": true
+        },
+        "antworten": [
+          {
+            "adresse": "192.168.1.17",
+            "macs": [
+              "00:30:de:43:b8:7b"
+            ]
+          }
+        ]
+      },
+      "status_zeit": "2026-11-04T10:29:00Z",
+      "einrichten": {
+        "zeit": "2026-11-04T10:29:00Z",
+        "weg": "eingerichtet",
+        "fassung": "7124660edc034247",
+        "ausgabe": "einrichten: Fassung eingerichtet"
+      }
+    },
+    "freigabe": {
+      "laufend": true,
+      "freigabe": {
+        "schema": "vp-werkstatt-freigabe.v1",
+        "kennung": "2026-11-mango-1",
+        "box_art": "mango",
+        "erteilt_von": "Betreiber",
+        "erteilt_am": "2026-11-04T10:01:23Z",
+        "gueltig_bis": "2026-12-04T10:01:23Z",
+        "obergrenze": 20,
+        "openwrt": {
+          "fassung": "25.12.5",
+          "datei": "openwrt-25.12.5-ramips-mt76x8-glinet_gl-mt300n-v2-squashfs-sysupgrade.bin",
+          "sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+          "quelle": "https://downloads.openwrt.org/releases/25.12.5/targets/ramips/mt76x8/"
+        },
+        "edge_light": {
+          "fassung": "edge-light-2026.11.0",
+          "quelle": "https://git.tecmaxx.de/x/",
+          "programm_sha256": "2222222222222222222222222222222222222222222222222222222222222222",
+          "skripte_sha256": "3333333333333333333333333333333333333333333333333333333333333333"
+        }
+      },
+      "boxen": 0
+    },
+    "freigabe_pfc200": {
+      "laufend": true,
+      "freigabe": {
+        "schema": "vp-werkstatt-freigabe.v1",
+        "kennung": "2026-11-pfc200-1",
+        "box_art": "pfc200",
+        "erteilt_von": "Regel: neueste Fassung",
+        "erteilt_am": "2026-11-04T10:01:23Z",
+        "gueltig_bis": "2026-12-04T10:01:23Z",
+        "obergrenze": 20,
+        "edge_industrie": {
+          "fassung": "edge-industrie-2026.11.0",
+          "quelle": "https://git.tecmaxx.de/x/",
+          "programm_sha256": "4444444444444444444444444444444444444444444444444444444444444444",
+          "skripte_sha256": "5555555555555555555555555555555555555555555555555555555555555555",
+          "wartung_sha256": "6666666666666666666666666666666666666666666666666666666666666666"
+        },
+        "firmware": {
+          "fassung": "04.08.09(30)",
+          "datei": "PFC-G2-Linux_update_V040809_30_rb45af5c7a3.wup",
+          "sha256": "0f95225a53c2d19df7588cc043f004f0ae5d4ac036d24a5b3596d414781161f9",
+          "quelle": "https://github.com/WAGO/pfc-firmware-sdk-G2/releases/download/FW30-V04.08.09/"
+        }
+      },
+      "boxen": 0
+    },
+    "lauf": {
+      "kennung": "2026-11-04-102855-pfc2",
+      "freigabe": "2026-11-pfc200-1",
+      "box_art": "pfc200",
+      "beginn": "2026-11-04T10:29:00Z",
+      "ende": "2026-11-04T10:29:00Z",
+      "zustand": "angehalten",
+      "schritt": "firmware",
+      "titel": "Firmware auf den Stand der Freigabe bringen",
+      "erledigt": [
+        "erkennen",
+        "docker",
+        "fassungen"
+      ],
+      "grund": "Das Update-Paket PFC-G2-Linux_update_V040809_30_rb45af5c7a3.wup bringt diesen PFC200 nicht von 02.08.35(11) auf 04.08.09(30): das Update-Paket führt hinauf nur aus 3.0.0-4.8.99, das Gerät hat 02.08.35(11). Am Gerät ist nichts geändert.",
+      "handgriff": "PFC200 abziehen und zur Seite legen; den Grund im Portal oder beim Betreiber melden.",
+      "fall": "pfc_firmware_abgelehnt",
+      "loesung": {
+        "titel": "Die Firmware lässt sich auf diesem PFC200 nicht so aufspielen.",
+        "schritte": [
+          "Zur Seite legen, Zettel „Problem“ drauf. Der Grund bleibt hier für die Technik stehen.",
+          "Die Technik sieht sich den Grund an; er steht hier für sie."
+        ],
+        "selbst": false,
+        "zur_seite": true
+      },
+      "belege": [
+        {
+          "schritt": "erkennen",
+          "dauer_s": 0,
+          "zeile": "WAGO 750-8212 · Firmware 03.10.08(22) · Werkspasswörter: root, admin, user ab Werk"
+        },
+        {
+          "schritt": "docker",
+          "dauer_s": 0,
+          "zeile": "belegt"
+        },
+        {
+          "schritt": "fassungen",
+          "dauer_s": 0,
+          "zeile": "Prüfsummen = Freigabe"
+        }
+      ],
+      "vorher": {
+        "system": "WAGO 750-8212 · Firmware 03.10.08(22)",
+        "edge_light": "kein VoltPilot"
+      }
+    }
+  },
+  "angehalten_pfc_firmware_unterbrochen": {
+    "schema": "vp-werkstatt-ansicht.v1",
+    "zeit": "2026-11-04T10:29:00Z",
+    "werkbank": {
+      "adresse": "192.168.0.157:22",
+      "bereit": true,
+      "fassung_soll": "7124660edc034247",
+      "host_schluessel": "SHA256:QQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQc",
+      "status": {
+        "schema": "vp-werkbank-status.v1",
+        "fassung": "7124660edc034247",
+        "zeit": "2026-11-02T09:00:00Z",
+        "werkstatt": {
+          "schnittstelle": "eth0",
+          "kabel": true,
+          "adressen": [
+            "192.168.8.2/24",
+            "192.168.1.2/24",
+            "10.213.0.2/24"
+          ]
+        },
+        "netz": {
+          "schnittstelle": "wlan0",
+          "oben": true,
+          "adressen": [
+            "192.0.2.50/24"
+          ],
+          "energiesparen": "aus"
+        },
+        "durchleitung": {
+          "ip_forward": true,
+          "firewall": true
+        },
+        "antworten": [
+          {
+            "adresse": "192.168.1.17",
+            "macs": [
+              "00:30:de:43:b8:7b"
+            ]
+          }
+        ]
+      },
+      "status_zeit": "2026-11-04T10:29:00Z",
+      "einrichten": {
+        "zeit": "2026-11-04T10:29:00Z",
+        "weg": "eingerichtet",
+        "fassung": "7124660edc034247",
+        "ausgabe": "einrichten: Fassung eingerichtet"
+      }
+    },
+    "freigabe": {
+      "laufend": true,
+      "freigabe": {
+        "schema": "vp-werkstatt-freigabe.v1",
+        "kennung": "2026-11-mango-1",
+        "box_art": "mango",
+        "erteilt_von": "Betreiber",
+        "erteilt_am": "2026-11-04T10:01:23Z",
+        "gueltig_bis": "2026-12-04T10:01:23Z",
+        "obergrenze": 20,
+        "openwrt": {
+          "fassung": "25.12.5",
+          "datei": "openwrt-25.12.5-ramips-mt76x8-glinet_gl-mt300n-v2-squashfs-sysupgrade.bin",
+          "sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+          "quelle": "https://downloads.openwrt.org/releases/25.12.5/targets/ramips/mt76x8/"
+        },
+        "edge_light": {
+          "fassung": "edge-light-2026.11.0",
+          "quelle": "https://git.tecmaxx.de/x/",
+          "programm_sha256": "2222222222222222222222222222222222222222222222222222222222222222",
+          "skripte_sha256": "3333333333333333333333333333333333333333333333333333333333333333"
+        }
+      },
+      "boxen": 0
+    },
+    "freigabe_pfc200": {
+      "laufend": true,
+      "freigabe": {
+        "schema": "vp-werkstatt-freigabe.v1",
+        "kennung": "2026-11-pfc200-1",
+        "box_art": "pfc200",
+        "erteilt_von": "Regel: neueste Fassung",
+        "erteilt_am": "2026-11-04T10:01:23Z",
+        "gueltig_bis": "2026-12-04T10:01:23Z",
+        "obergrenze": 20,
+        "edge_industrie": {
+          "fassung": "edge-industrie-2026.11.0",
+          "quelle": "https://git.tecmaxx.de/x/",
+          "programm_sha256": "4444444444444444444444444444444444444444444444444444444444444444",
+          "skripte_sha256": "5555555555555555555555555555555555555555555555555555555555555555",
+          "wartung_sha256": "6666666666666666666666666666666666666666666666666666666666666666"
+        },
+        "firmware": {
+          "fassung": "04.08.09(30)",
+          "datei": "PFC-G2-Linux_update_V040809_30_rb45af5c7a3.wup",
+          "sha256": "0f95225a53c2d19df7588cc043f004f0ae5d4ac036d24a5b3596d414781161f9",
+          "quelle": "https://github.com/WAGO/pfc-firmware-sdk-G2/releases/download/FW30-V04.08.09/"
+        }
+      },
+      "boxen": 0
+    },
+    "lauf": {
+      "kennung": "2026-11-04-102855-pfc2",
+      "freigabe": "2026-11-pfc200-1",
+      "box_art": "pfc200",
+      "beginn": "2026-11-04T10:29:00Z",
+      "ende": "2026-11-04T10:29:00Z",
+      "zustand": "angehalten",
+      "schritt": "firmware",
+      "titel": "Firmware auf den Stand der Freigabe bringen",
+      "erledigt": [
+        "erkennen",
+        "docker",
+        "fassungen"
+      ],
+      "grund": "Das Firmware-Update auf 04.08.09(30) ist nach 40m0s nicht zu Ende (zuletzt: noch keine Antwort).",
+      "handgriff": "Strom und Kabel am PFC200 stecken lassen und warten, bis die Leuchte SYS stetig grün leuchtet (bis zu 15 Minuten): Er macht das Firmware-Update selbst fertig oder kehrt von selbst zur alten Firmware zurück. Dann „Nochmal versuchen“ drücken.",
+      "fall": "pfc_firmware_unterbrochen",
+      "loesung": {
+        "titel": "Das Firmware-Update ist nicht zu Ende gekommen.",
+        "schritte": [
+          "Strom und Kabel am PFC200 stecken lassen und warten, bis die Leuchte SYS stetig grün leuchtet - bis zu 15 Minuten. Er macht das Firmware-Update selbst fertig oder kehrt von selbst zur alten Firmware zurück.",
+          "Dann „Nochmal versuchen“ drücken. Der Dienst liest, welche Firmware der PFC200 jetzt hat, und macht dort weiter. Den PFC200 nicht zurücksetzen und nicht vom Strom nehmen."
+        ],
+        "selbst": false,
+        "zur_seite": false
+      },
+      "belege": [
+        {
+          "schritt": "erkennen",
+          "dauer_s": 0,
+          "zeile": "WAGO 750-8212 · Firmware 03.10.08(22) · Werkspasswörter: root, admin, user ab Werk"
+        },
+        {
+          "schritt": "docker",
+          "dauer_s": 0,
+          "zeile": "belegt"
+        },
+        {
+          "schritt": "fassungen",
+          "dauer_s": 0,
+          "zeile": "Prüfsummen = Freigabe"
+        }
+      ],
+      "vorher": {
+        "system": "WAGO 750-8212 · Firmware 03.10.08(22)",
+        "edge_light": "kein VoltPilot"
+      },
+      "nochmal_moeglich": true
     }
   },
   "angehalten_pfc_notfall_schluessel": {
@@ -660,6 +991,12 @@
           "programm_sha256": "4444444444444444444444444444444444444444444444444444444444444444",
           "skripte_sha256": "5555555555555555555555555555555555555555555555555555555555555555",
           "wartung_sha256": "6666666666666666666666666666666666666666666666666666666666666666"
+        },
+        "firmware": {
+          "fassung": "04.08.09(30)",
+          "datei": "PFC-G2-Linux_update_V040809_30_rb45af5c7a3.wup",
+          "sha256": "0f95225a53c2d19df7588cc043f004f0ae5d4ac036d24a5b3596d414781161f9",
+          "quelle": "https://github.com/WAGO/pfc-firmware-sdk-G2/releases/download/FW30-V04.08.09/"
         }
       },
       "boxen": 0
@@ -779,6 +1116,12 @@
           "programm_sha256": "4444444444444444444444444444444444444444444444444444444444444444",
           "skripte_sha256": "5555555555555555555555555555555555555555555555555555555555555555",
           "wartung_sha256": "6666666666666666666666666666666666666666666666666666666666666666"
+        },
+        "firmware": {
+          "fassung": "04.08.09(30)",
+          "datei": "PFC-G2-Linux_update_V040809_30_rb45af5c7a3.wup",
+          "sha256": "0f95225a53c2d19df7588cc043f004f0ae5d4ac036d24a5b3596d414781161f9",
+          "quelle": "https://github.com/WAGO/pfc-firmware-sdk-G2/releases/download/FW30-V04.08.09/"
         }
       },
       "boxen": 0
@@ -907,6 +1250,12 @@
           "programm_sha256": "4444444444444444444444444444444444444444444444444444444444444444",
           "skripte_sha256": "5555555555555555555555555555555555555555555555555555555555555555",
           "wartung_sha256": "6666666666666666666666666666666666666666666666666666666666666666"
+        },
+        "firmware": {
+          "fassung": "04.08.09(30)",
+          "datei": "PFC-G2-Linux_update_V040809_30_rb45af5c7a3.wup",
+          "sha256": "0f95225a53c2d19df7588cc043f004f0ae5d4ac036d24a5b3596d414781161f9",
+          "quelle": "https://github.com/WAGO/pfc-firmware-sdk-G2/releases/download/FW30-V04.08.09/"
         }
       },
       "boxen": 0
@@ -1030,6 +1379,12 @@
           "programm_sha256": "4444444444444444444444444444444444444444444444444444444444444444",
           "skripte_sha256": "5555555555555555555555555555555555555555555555555555555555555555",
           "wartung_sha256": "6666666666666666666666666666666666666666666666666666666666666666"
+        },
+        "firmware": {
+          "fassung": "04.08.09(30)",
+          "datei": "PFC-G2-Linux_update_V040809_30_rb45af5c7a3.wup",
+          "sha256": "0f95225a53c2d19df7588cc043f004f0ae5d4ac036d24a5b3596d414781161f9",
+          "quelle": "https://github.com/WAGO/pfc-firmware-sdk-G2/releases/download/FW30-V04.08.09/"
         }
       },
       "boxen": 0
@@ -1046,6 +1401,7 @@
         "erkennen",
         "docker",
         "fassungen",
+        "firmware",
         "internet",
         "zugaenge",
         "notfall",
@@ -1076,6 +1432,11 @@
           "schritt": "fassungen",
           "dauer_s": 0,
           "zeile": "Prüfsummen = Freigabe"
+        },
+        {
+          "schritt": "firmware",
+          "dauer_s": 0,
+          "zeile": "03.10.08(22) -\u003e 04.08.09(30), bestätigt, in 14m2s"
         },
         {
           "schritt": "internet",
@@ -1245,6 +1606,12 @@
           "programm_sha256": "4444444444444444444444444444444444444444444444444444444444444444",
           "skripte_sha256": "5555555555555555555555555555555555555555555555555555555555555555",
           "wartung_sha256": "6666666666666666666666666666666666666666666666666666666666666666"
+        },
+        "firmware": {
+          "fassung": "04.08.09(30)",
+          "datei": "PFC-G2-Linux_update_V040809_30_rb45af5c7a3.wup",
+          "sha256": "0f95225a53c2d19df7588cc043f004f0ae5d4ac036d24a5b3596d414781161f9",
+          "quelle": "https://github.com/WAGO/pfc-firmware-sdk-G2/releases/download/FW30-V04.08.09/"
         }
       },
       "boxen": 0
@@ -1263,6 +1630,7 @@
         "erkennen",
         "docker",
         "fassungen",
+        "firmware",
         "internet",
         "zugaenge",
         "notfall",
@@ -1286,6 +1654,11 @@
           "schritt": "fassungen",
           "dauer_s": 0,
           "zeile": "Prüfsummen = Freigabe"
+        },
+        {
+          "schritt": "firmware",
+          "dauer_s": 0,
+          "zeile": "03.10.08(22) -\u003e 04.08.09(30), bestätigt, in 14m2s"
         },
         {
           "schritt": "internet",
@@ -1410,6 +1783,12 @@
           "programm_sha256": "4444444444444444444444444444444444444444444444444444444444444444",
           "skripte_sha256": "5555555555555555555555555555555555555555555555555555555555555555",
           "wartung_sha256": "6666666666666666666666666666666666666666666666666666666666666666"
+        },
+        "firmware": {
+          "fassung": "04.08.09(30)",
+          "datei": "PFC-G2-Linux_update_V040809_30_rb45af5c7a3.wup",
+          "sha256": "0f95225a53c2d19df7588cc043f004f0ae5d4ac036d24a5b3596d414781161f9",
+          "quelle": "https://github.com/WAGO/pfc-firmware-sdk-G2/releases/download/FW30-V04.08.09/"
         }
       },
       "boxen": 0
@@ -1532,6 +1911,12 @@
           "programm_sha256": "4444444444444444444444444444444444444444444444444444444444444444",
           "skripte_sha256": "5555555555555555555555555555555555555555555555555555555555555555",
           "wartung_sha256": "6666666666666666666666666666666666666666666666666666666666666666"
+        },
+        "firmware": {
+          "fassung": "04.08.09(30)",
+          "datei": "PFC-G2-Linux_update_V040809_30_rb45af5c7a3.wup",
+          "sha256": "0f95225a53c2d19df7588cc043f004f0ae5d4ac036d24a5b3596d414781161f9",
+          "quelle": "https://github.com/WAGO/pfc-firmware-sdk-G2/releases/download/FW30-V04.08.09/"
         }
       },
       "boxen": 0
@@ -1550,6 +1935,7 @@
         "erkennen",
         "docker",
         "fassungen",
+        "firmware",
         "internet",
         "zugaenge",
         "notfall",
@@ -1575,6 +1961,11 @@
           "schritt": "fassungen",
           "dauer_s": 0,
           "zeile": "Prüfsummen = Freigabe"
+        },
+        {
+          "schritt": "firmware",
+          "dauer_s": 0,
+          "zeile": "03.10.08(22) -\u003e 04.08.09(30), bestätigt, in 14m2s"
         },
         {
           "schritt": "internet",
@@ -1709,6 +2100,12 @@
           "programm_sha256": "4444444444444444444444444444444444444444444444444444444444444444",
           "skripte_sha256": "5555555555555555555555555555555555555555555555555555555555555555",
           "wartung_sha256": "6666666666666666666666666666666666666666666666666666666666666666"
+        },
+        "firmware": {
+          "fassung": "04.08.09(30)",
+          "datei": "PFC-G2-Linux_update_V040809_30_rb45af5c7a3.wup",
+          "sha256": "0f95225a53c2d19df7588cc043f004f0ae5d4ac036d24a5b3596d414781161f9",
+          "quelle": "https://github.com/WAGO/pfc-firmware-sdk-G2/releases/download/FW30-V04.08.09/"
         }
       },
       "boxen": 0
@@ -1818,6 +2215,12 @@
           "programm_sha256": "4444444444444444444444444444444444444444444444444444444444444444",
           "skripte_sha256": "5555555555555555555555555555555555555555555555555555555555555555",
           "wartung_sha256": "6666666666666666666666666666666666666666666666666666666666666666"
+        },
+        "firmware": {
+          "fassung": "04.08.09(30)",
+          "datei": "PFC-G2-Linux_update_V040809_30_rb45af5c7a3.wup",
+          "sha256": "0f95225a53c2d19df7588cc043f004f0ae5d4ac036d24a5b3596d414781161f9",
+          "quelle": "https://github.com/WAGO/pfc-firmware-sdk-G2/releases/download/FW30-V04.08.09/"
         }
       },
       "boxen": 0
@@ -1847,6 +2250,146 @@
           "schritt": "docker",
           "dauer_s": 0,
           "zeile": "belegt"
+        }
+      ],
+      "vorher": {
+        "system": "WAGO 750-8212 · Firmware 03.10.08(22)",
+        "edge_light": "kein VoltPilot"
+      }
+    }
+  },
+  "laeuft_firmware": {
+    "schema": "vp-werkstatt-ansicht.v1",
+    "zeit": "2026-11-04T10:29:00Z",
+    "werkbank": {
+      "adresse": "192.168.0.157:22",
+      "bereit": true,
+      "fassung_soll": "7124660edc034247",
+      "host_schluessel": "SHA256:QQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQc",
+      "status": {
+        "schema": "vp-werkbank-status.v1",
+        "fassung": "7124660edc034247",
+        "zeit": "2026-11-02T09:00:00Z",
+        "werkstatt": {
+          "schnittstelle": "eth0",
+          "kabel": true,
+          "adressen": [
+            "192.168.8.2/24",
+            "192.168.1.2/24",
+            "10.213.0.2/24"
+          ]
+        },
+        "netz": {
+          "schnittstelle": "wlan0",
+          "oben": true,
+          "adressen": [
+            "192.0.2.50/24"
+          ],
+          "energiesparen": "aus"
+        },
+        "durchleitung": {
+          "ip_forward": true,
+          "firewall": true
+        },
+        "antworten": [
+          {
+            "adresse": "192.168.1.17",
+            "macs": [
+              "00:30:de:43:b8:7b"
+            ]
+          }
+        ]
+      },
+      "status_zeit": "2026-11-04T10:29:00Z",
+      "einrichten": {
+        "zeit": "2026-11-04T10:29:00Z",
+        "weg": "eingerichtet",
+        "fassung": "7124660edc034247",
+        "ausgabe": "einrichten: Fassung eingerichtet"
+      }
+    },
+    "freigabe": {
+      "laufend": true,
+      "freigabe": {
+        "schema": "vp-werkstatt-freigabe.v1",
+        "kennung": "2026-11-mango-1",
+        "box_art": "mango",
+        "erteilt_von": "Betreiber",
+        "erteilt_am": "2026-11-04T10:01:23Z",
+        "gueltig_bis": "2026-12-04T10:01:23Z",
+        "obergrenze": 20,
+        "openwrt": {
+          "fassung": "25.12.5",
+          "datei": "openwrt-25.12.5-ramips-mt76x8-glinet_gl-mt300n-v2-squashfs-sysupgrade.bin",
+          "sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+          "quelle": "https://downloads.openwrt.org/releases/25.12.5/targets/ramips/mt76x8/"
+        },
+        "edge_light": {
+          "fassung": "edge-light-2026.11.0",
+          "quelle": "https://git.tecmaxx.de/x/",
+          "programm_sha256": "2222222222222222222222222222222222222222222222222222222222222222",
+          "skripte_sha256": "3333333333333333333333333333333333333333333333333333333333333333"
+        }
+      },
+      "boxen": 0
+    },
+    "freigabe_pfc200": {
+      "laufend": true,
+      "freigabe": {
+        "schema": "vp-werkstatt-freigabe.v1",
+        "kennung": "2026-11-pfc200-1",
+        "box_art": "pfc200",
+        "erteilt_von": "Regel: neueste Fassung",
+        "erteilt_am": "2026-11-04T10:01:23Z",
+        "gueltig_bis": "2026-12-04T10:01:23Z",
+        "obergrenze": 20,
+        "edge_industrie": {
+          "fassung": "edge-industrie-2026.11.0",
+          "quelle": "https://git.tecmaxx.de/x/",
+          "programm_sha256": "4444444444444444444444444444444444444444444444444444444444444444",
+          "skripte_sha256": "5555555555555555555555555555555555555555555555555555555555555555",
+          "wartung_sha256": "6666666666666666666666666666666666666666666666666666666666666666"
+        },
+        "firmware": {
+          "fassung": "04.08.09(30)",
+          "datei": "PFC-G2-Linux_update_V040809_30_rb45af5c7a3.wup",
+          "sha256": "0f95225a53c2d19df7588cc043f004f0ae5d4ac036d24a5b3596d414781161f9",
+          "quelle": "https://github.com/WAGO/pfc-firmware-sdk-G2/releases/download/FW30-V04.08.09/"
+        }
+      },
+      "boxen": 0
+    },
+    "anschluss_geraet": "pfc200",
+    "lauf": {
+      "kennung": "2026-11-04-102855-pfc2",
+      "freigabe": "2026-11-pfc200-1",
+      "box_art": "pfc200",
+      "beginn": "2026-11-04T10:29:00Z",
+      "zustand": "laeuft",
+      "schritt": "firmware",
+      "titel": "Firmware auf den Stand der Freigabe bringen",
+      "erledigt": [
+        "erkennen",
+        "docker",
+        "fassungen"
+      ],
+      "schritt_seit": "2026-11-04T10:29:00Z",
+      "schritt_frist_s": 3600,
+      "belege": [
+        {
+          "schritt": "erkennen",
+          "dauer_s": 0,
+          "zeile": "WAGO 750-8212 · Firmware 03.10.08(22) · Werkspasswörter: root, admin, user ab Werk"
+        },
+        {
+          "schritt": "docker",
+          "dauer_s": 0,
+          "zeile": "belegt"
+        },
+        {
+          "schritt": "fassungen",
+          "dauer_s": 0,
+          "zeile": "Prüfsummen = Freigabe"
         }
       ],
       "vorher": {
@@ -1946,6 +2489,12 @@
           "programm_sha256": "4444444444444444444444444444444444444444444444444444444444444444",
           "skripte_sha256": "5555555555555555555555555555555555555555555555555555555555555555",
           "wartung_sha256": "6666666666666666666666666666666666666666666666666666666666666666"
+        },
+        "firmware": {
+          "fassung": "04.08.09(30)",
+          "datei": "PFC-G2-Linux_update_V040809_30_rb45af5c7a3.wup",
+          "sha256": "0f95225a53c2d19df7588cc043f004f0ae5d4ac036d24a5b3596d414781161f9",
+          "quelle": "https://github.com/WAGO/pfc-firmware-sdk-G2/releases/download/FW30-V04.08.09/"
         }
       },
       "boxen": 0
@@ -1963,6 +2512,7 @@
         "erkennen",
         "docker",
         "fassungen",
+        "firmware",
         "internet",
         "zugaenge",
         "notfall"
@@ -1984,6 +2534,11 @@
           "schritt": "fassungen",
           "dauer_s": 0,
           "zeile": "Prüfsummen = Freigabe"
+        },
+        {
+          "schritt": "firmware",
+          "dauer_s": 0,
+          "zeile": "03.10.08(22) -\u003e 04.08.09(30), bestätigt, in 14m2s"
         },
         {
           "schritt": "internet",
@@ -2098,6 +2653,12 @@
           "programm_sha256": "4444444444444444444444444444444444444444444444444444444444444444",
           "skripte_sha256": "5555555555555555555555555555555555555555555555555555555555555555",
           "wartung_sha256": "6666666666666666666666666666666666666666666666666666666666666666"
+        },
+        "firmware": {
+          "fassung": "04.08.09(30)",
+          "datei": "PFC-G2-Linux_update_V040809_30_rb45af5c7a3.wup",
+          "sha256": "0f95225a53c2d19df7588cc043f004f0ae5d4ac036d24a5b3596d414781161f9",
+          "quelle": "https://github.com/WAGO/pfc-firmware-sdk-G2/releases/download/FW30-V04.08.09/"
         }
       },
       "boxen": 0
@@ -2114,7 +2675,8 @@
       "erledigt": [
         "erkennen",
         "docker",
-        "fassungen"
+        "fassungen",
+        "firmware"
       ],
       "schritt_seit": "2026-11-04T10:29:00Z",
       "schritt_frist_s": 3600,
@@ -2133,6 +2695,11 @@
           "schritt": "fassungen",
           "dauer_s": 0,
           "zeile": "Prüfsummen = Freigabe"
+        },
+        {
+          "schritt": "firmware",
+          "dauer_s": 0,
+          "zeile": "03.10.08(22) -\u003e 04.08.09(30), bestätigt, in 14m2s"
         }
       ],
       "vorher": {
@@ -2232,6 +2799,12 @@
           "programm_sha256": "4444444444444444444444444444444444444444444444444444444444444444",
           "skripte_sha256": "5555555555555555555555555555555555555555555555555555555555555555",
           "wartung_sha256": "6666666666666666666666666666666666666666666666666666666666666666"
+        },
+        "firmware": {
+          "fassung": "04.08.09(30)",
+          "datei": "PFC-G2-Linux_update_V040809_30_rb45af5c7a3.wup",
+          "sha256": "0f95225a53c2d19df7588cc043f004f0ae5d4ac036d24a5b3596d414781161f9",
+          "quelle": "https://github.com/WAGO/pfc-firmware-sdk-G2/releases/download/FW30-V04.08.09/"
         }
       },
       "boxen": 0
@@ -2250,6 +2823,7 @@
         "erkennen",
         "docker",
         "fassungen",
+        "firmware",
         "internet",
         "zugaenge",
         "notfall",
@@ -2280,6 +2854,11 @@
           "schritt": "fassungen",
           "dauer_s": 0,
           "zeile": "Prüfsummen = Freigabe"
+        },
+        {
+          "schritt": "firmware",
+          "dauer_s": 0,
+          "zeile": "03.10.08(22) -\u003e 04.08.09(30), bestätigt, in 14m2s"
         },
         {
           "schritt": "internet",
@@ -2439,6 +3018,12 @@
           "programm_sha256": "4444444444444444444444444444444444444444444444444444444444444444",
           "skripte_sha256": "5555555555555555555555555555555555555555555555555555555555555555",
           "wartung_sha256": "6666666666666666666666666666666666666666666666666666666666666666"
+        },
+        "firmware": {
+          "fassung": "04.08.09(30)",
+          "datei": "PFC-G2-Linux_update_V040809_30_rb45af5c7a3.wup",
+          "sha256": "0f95225a53c2d19df7588cc043f004f0ae5d4ac036d24a5b3596d414781161f9",
+          "quelle": "https://github.com/WAGO/pfc-firmware-sdk-G2/releases/download/FW30-V04.08.09/"
         }
       },
       "boxen": 0
@@ -2457,6 +3042,7 @@
         "erkennen",
         "docker",
         "fassungen",
+        "firmware",
         "internet",
         "zugaenge",
         "notfall",
@@ -2484,6 +3070,11 @@
           "schritt": "fassungen",
           "dauer_s": 0,
           "zeile": "Prüfsummen = Freigabe"
+        },
+        {
+          "schritt": "firmware",
+          "dauer_s": 0,
+          "zeile": "03.10.08(22) -\u003e 04.08.09(30), bestätigt, in 14m2s"
         },
         {
           "schritt": "internet",
@@ -2628,6 +3219,12 @@
           "programm_sha256": "4444444444444444444444444444444444444444444444444444444444444444",
           "skripte_sha256": "5555555555555555555555555555555555555555555555555555555555555555",
           "wartung_sha256": "6666666666666666666666666666666666666666666666666666666666666666"
+        },
+        "firmware": {
+          "fassung": "04.08.09(30)",
+          "datei": "PFC-G2-Linux_update_V040809_30_rb45af5c7a3.wup",
+          "sha256": "0f95225a53c2d19df7588cc043f004f0ae5d4ac036d24a5b3596d414781161f9",
+          "quelle": "https://github.com/WAGO/pfc-firmware-sdk-G2/releases/download/FW30-V04.08.09/"
         }
       },
       "boxen": 0
@@ -2646,6 +3243,7 @@
         "erkennen",
         "docker",
         "fassungen",
+        "firmware",
         "internet",
         "zugaenge",
         "notfall",
@@ -2674,6 +3272,11 @@
           "schritt": "fassungen",
           "dauer_s": 0,
           "zeile": "Prüfsummen = Freigabe"
+        },
+        {
+          "schritt": "firmware",
+          "dauer_s": 0,
+          "zeile": "03.10.08(22) -\u003e 04.08.09(30), bestätigt, in 14m2s"
         },
         {
           "schritt": "internet",
@@ -2823,6 +3426,12 @@
           "programm_sha256": "4444444444444444444444444444444444444444444444444444444444444444",
           "skripte_sha256": "5555555555555555555555555555555555555555555555555555555555555555",
           "wartung_sha256": "6666666666666666666666666666666666666666666666666666666666666666"
+        },
+        "firmware": {
+          "fassung": "04.08.09(30)",
+          "datei": "PFC-G2-Linux_update_V040809_30_rb45af5c7a3.wup",
+          "sha256": "0f95225a53c2d19df7588cc043f004f0ae5d4ac036d24a5b3596d414781161f9",
+          "quelle": "https://github.com/WAGO/pfc-firmware-sdk-G2/releases/download/FW30-V04.08.09/"
         }
       },
       "boxen": 0
@@ -2840,6 +3449,7 @@
         "erkennen",
         "docker",
         "fassungen",
+        "firmware",
         "internet",
         "zugaenge"
       ],
@@ -2860,6 +3470,11 @@
           "schritt": "fassungen",
           "dauer_s": 0,
           "zeile": "Prüfsummen = Freigabe"
+        },
+        {
+          "schritt": "firmware",
+          "dauer_s": 0,
+          "zeile": "03.10.08(22) -\u003e 04.08.09(30), bestätigt, in 14m2s"
         },
         {
           "schritt": "internet",
@@ -2969,6 +3584,12 @@
           "programm_sha256": "4444444444444444444444444444444444444444444444444444444444444444",
           "skripte_sha256": "5555555555555555555555555555555555555555555555555555555555555555",
           "wartung_sha256": "6666666666666666666666666666666666666666666666666666666666666666"
+        },
+        "firmware": {
+          "fassung": "04.08.09(30)",
+          "datei": "PFC-G2-Linux_update_V040809_30_rb45af5c7a3.wup",
+          "sha256": "0f95225a53c2d19df7588cc043f004f0ae5d4ac036d24a5b3596d414781161f9",
+          "quelle": "https://github.com/WAGO/pfc-firmware-sdk-G2/releases/download/FW30-V04.08.09/"
         }
       },
       "boxen": 0
@@ -2987,6 +3608,7 @@
         "erkennen",
         "docker",
         "fassungen",
+        "firmware",
         "internet",
         "zugaenge",
         "notfall",
@@ -3016,6 +3638,11 @@
           "schritt": "fassungen",
           "dauer_s": 0,
           "zeile": "Prüfsummen = Freigabe"
+        },
+        {
+          "schritt": "firmware",
+          "dauer_s": 0,
+          "zeile": "03.10.08(22) -\u003e 04.08.09(30), bestätigt, in 14m2s"
         },
         {
           "schritt": "internet",
@@ -3170,6 +3797,12 @@
           "programm_sha256": "4444444444444444444444444444444444444444444444444444444444444444",
           "skripte_sha256": "5555555555555555555555555555555555555555555555555555555555555555",
           "wartung_sha256": "6666666666666666666666666666666666666666666666666666666666666666"
+        },
+        "firmware": {
+          "fassung": "04.08.09(30)",
+          "datei": "PFC-G2-Linux_update_V040809_30_rb45af5c7a3.wup",
+          "sha256": "0f95225a53c2d19df7588cc043f004f0ae5d4ac036d24a5b3596d414781161f9",
+          "quelle": "https://github.com/WAGO/pfc-firmware-sdk-G2/releases/download/FW30-V04.08.09/"
         }
       },
       "boxen": 0
@@ -3187,6 +3820,7 @@
         "erkennen",
         "docker",
         "fassungen",
+        "firmware",
         "internet",
         "zugaenge",
         "notfall",
@@ -3209,6 +3843,11 @@
           "schritt": "fassungen",
           "dauer_s": 0,
           "zeile": "Prüfsummen = Freigabe"
+        },
+        {
+          "schritt": "firmware",
+          "dauer_s": 0,
+          "zeile": "03.10.08(22) -\u003e 04.08.09(30), bestätigt, in 14m2s"
         },
         {
           "schritt": "internet",
@@ -3328,6 +3967,12 @@
           "programm_sha256": "4444444444444444444444444444444444444444444444444444444444444444",
           "skripte_sha256": "5555555555555555555555555555555555555555555555555555555555555555",
           "wartung_sha256": "6666666666666666666666666666666666666666666666666666666666666666"
+        },
+        "firmware": {
+          "fassung": "04.08.09(30)",
+          "datei": "PFC-G2-Linux_update_V040809_30_rb45af5c7a3.wup",
+          "sha256": "0f95225a53c2d19df7588cc043f004f0ae5d4ac036d24a5b3596d414781161f9",
+          "quelle": "https://github.com/WAGO/pfc-firmware-sdk-G2/releases/download/FW30-V04.08.09/"
         }
       },
       "boxen": 0
@@ -3346,6 +3991,7 @@
         "erkennen",
         "docker",
         "fassungen",
+        "firmware",
         "internet",
         "zugaenge",
         "notfall",
@@ -3372,6 +4018,11 @@
           "schritt": "fassungen",
           "dauer_s": 0,
           "zeile": "Prüfsummen = Freigabe"
+        },
+        {
+          "schritt": "firmware",
+          "dauer_s": 0,
+          "zeile": "03.10.08(22) -\u003e 04.08.09(30), bestätigt, in 14m2s"
         },
         {
           "schritt": "internet",
@@ -3511,6 +4162,12 @@
           "programm_sha256": "4444444444444444444444444444444444444444444444444444444444444444",
           "skripte_sha256": "5555555555555555555555555555555555555555555555555555555555555555",
           "wartung_sha256": "6666666666666666666666666666666666666666666666666666666666666666"
+        },
+        "firmware": {
+          "fassung": "04.08.09(30)",
+          "datei": "PFC-G2-Linux_update_V040809_30_rb45af5c7a3.wup",
+          "sha256": "0f95225a53c2d19df7588cc043f004f0ae5d4ac036d24a5b3596d414781161f9",
+          "quelle": "https://github.com/WAGO/pfc-firmware-sdk-G2/releases/download/FW30-V04.08.09/"
         }
       },
       "boxen": 0
@@ -3529,6 +4186,7 @@
         "erkennen",
         "docker",
         "fassungen",
+        "firmware",
         "internet",
         "zugaenge",
         "notfall",
@@ -3553,6 +4211,11 @@
           "schritt": "fassungen",
           "dauer_s": 0,
           "zeile": "Prüfsummen = Freigabe"
+        },
+        {
+          "schritt": "firmware",
+          "dauer_s": 0,
+          "zeile": "03.10.08(22) -\u003e 04.08.09(30), bestätigt, in 14m2s"
         },
         {
           "schritt": "internet",
@@ -3682,6 +4345,12 @@
           "programm_sha256": "4444444444444444444444444444444444444444444444444444444444444444",
           "skripte_sha256": "5555555555555555555555555555555555555555555555555555555555555555",
           "wartung_sha256": "6666666666666666666666666666666666666666666666666666666666666666"
+        },
+        "firmware": {
+          "fassung": "04.08.09(30)",
+          "datei": "PFC-G2-Linux_update_V040809_30_rb45af5c7a3.wup",
+          "sha256": "0f95225a53c2d19df7588cc043f004f0ae5d4ac036d24a5b3596d414781161f9",
+          "quelle": "https://github.com/WAGO/pfc-firmware-sdk-G2/releases/download/FW30-V04.08.09/"
         }
       },
       "boxen": 0
@@ -3700,6 +4369,7 @@
         "erkennen",
         "docker",
         "fassungen",
+        "firmware",
         "internet",
         "zugaenge",
         "notfall",
@@ -3731,6 +4401,11 @@
           "schritt": "fassungen",
           "dauer_s": 0,
           "zeile": "Prüfsummen = Freigabe"
+        },
+        {
+          "schritt": "firmware",
+          "dauer_s": 0,
+          "zeile": "03.10.08(22) -\u003e 04.08.09(30), bestätigt, in 14m2s"
         },
         {
           "schritt": "internet",
@@ -3895,6 +4570,12 @@
           "programm_sha256": "4444444444444444444444444444444444444444444444444444444444444444",
           "skripte_sha256": "5555555555555555555555555555555555555555555555555555555555555555",
           "wartung_sha256": "6666666666666666666666666666666666666666666666666666666666666666"
+        },
+        "firmware": {
+          "fassung": "04.08.09(30)",
+          "datei": "PFC-G2-Linux_update_V040809_30_rb45af5c7a3.wup",
+          "sha256": "0f95225a53c2d19df7588cc043f004f0ae5d4ac036d24a5b3596d414781161f9",
+          "quelle": "https://github.com/WAGO/pfc-firmware-sdk-G2/releases/download/FW30-V04.08.09/"
         }
       },
       "boxen": 0
@@ -3912,6 +4593,7 @@
         "erkennen",
         "docker",
         "fassungen",
+        "firmware",
         "internet"
       ],
       "schritt_seit": "2026-11-04T10:29:00Z",
@@ -3931,6 +4613,11 @@
           "schritt": "fassungen",
           "dauer_s": 0,
           "zeile": "Prüfsummen = Freigabe"
+        },
+        {
+          "schritt": "firmware",
+          "dauer_s": 0,
+          "zeile": "03.10.08(22) -\u003e 04.08.09(30), bestätigt, in 14m2s"
         },
         {
           "schritt": "internet",
@@ -4028,6 +4715,12 @@
           "programm_sha256": "4444444444444444444444444444444444444444444444444444444444444444",
           "skripte_sha256": "5555555555555555555555555555555555555555555555555555555555555555",
           "wartung_sha256": "6666666666666666666666666666666666666666666666666666666666666666"
+        },
+        "firmware": {
+          "fassung": "04.08.09(30)",
+          "datei": "PFC-G2-Linux_update_V040809_30_rb45af5c7a3.wup",
+          "sha256": "0f95225a53c2d19df7588cc043f004f0ae5d4ac036d24a5b3596d414781161f9",
+          "quelle": "https://github.com/WAGO/pfc-firmware-sdk-G2/releases/download/FW30-V04.08.09/"
         }
       },
       "boxen": 0
@@ -4139,6 +4832,12 @@
           "programm_sha256": "4444444444444444444444444444444444444444444444444444444444444444",
           "skripte_sha256": "5555555555555555555555555555555555555555555555555555555555555555",
           "wartung_sha256": "6666666666666666666666666666666666666666666666666666666666666666"
+        },
+        "firmware": {
+          "fassung": "04.08.09(30)",
+          "datei": "PFC-G2-Linux_update_V040809_30_rb45af5c7a3.wup",
+          "sha256": "0f95225a53c2d19df7588cc043f004f0ae5d4ac036d24a5b3596d414781161f9",
+          "quelle": "https://github.com/WAGO/pfc-firmware-sdk-G2/releases/download/FW30-V04.08.09/"
         }
       },
       "boxen": 0
@@ -4246,6 +4945,12 @@
           "programm_sha256": "4444444444444444444444444444444444444444444444444444444444444444",
           "skripte_sha256": "5555555555555555555555555555555555555555555555555555555555555555",
           "wartung_sha256": "6666666666666666666666666666666666666666666666666666666666666666"
+        },
+        "firmware": {
+          "fassung": "04.08.09(30)",
+          "datei": "PFC-G2-Linux_update_V040809_30_rb45af5c7a3.wup",
+          "sha256": "0f95225a53c2d19df7588cc043f004f0ae5d4ac036d24a5b3596d414781161f9",
+          "quelle": "https://github.com/WAGO/pfc-firmware-sdk-G2/releases/download/FW30-V04.08.09/"
         }
       },
       "boxen": 0
@@ -4367,6 +5072,12 @@
           "programm_sha256": "4444444444444444444444444444444444444444444444444444444444444444",
           "skripte_sha256": "5555555555555555555555555555555555555555555555555555555555555555",
           "wartung_sha256": "6666666666666666666666666666666666666666666666666666666666666666"
+        },
+        "firmware": {
+          "fassung": "04.08.09(30)",
+          "datei": "PFC-G2-Linux_update_V040809_30_rb45af5c7a3.wup",
+          "sha256": "0f95225a53c2d19df7588cc043f004f0ae5d4ac036d24a5b3596d414781161f9",
+          "quelle": "https://github.com/WAGO/pfc-firmware-sdk-G2/releases/download/FW30-V04.08.09/"
         }
       },
       "boxen": 0
@@ -4488,6 +5199,12 @@
           "programm_sha256": "4444444444444444444444444444444444444444444444444444444444444444",
           "skripte_sha256": "5555555555555555555555555555555555555555555555555555555555555555",
           "wartung_sha256": "6666666666666666666666666666666666666666666666666666666666666666"
+        },
+        "firmware": {
+          "fassung": "04.08.09(30)",
+          "datei": "PFC-G2-Linux_update_V040809_30_rb45af5c7a3.wup",
+          "sha256": "0f95225a53c2d19df7588cc043f004f0ae5d4ac036d24a5b3596d414781161f9",
+          "quelle": "https://github.com/WAGO/pfc-firmware-sdk-G2/releases/download/FW30-V04.08.09/"
         }
       },
       "boxen": 0
@@ -4506,6 +5223,7 @@
         "erkennen",
         "docker",
         "fassungen",
+        "firmware",
         "internet",
         "zugaenge",
         "notfall",
@@ -4546,6 +5264,11 @@
           "schritt": "fassungen",
           "dauer_s": 0,
           "zeile": "Prüfsummen = Freigabe"
+        },
+        {
+          "schritt": "firmware",
+          "dauer_s": 0,
+          "zeile": "03.10.08(22) -\u003e 04.08.09(30), bestätigt, in 14m2s"
         },
         {
           "schritt": "internet",

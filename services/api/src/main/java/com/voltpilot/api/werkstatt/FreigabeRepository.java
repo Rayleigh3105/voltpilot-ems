@@ -29,7 +29,7 @@ public class FreigabeRepository {
             + "openwrt_fassung, openwrt_datei, openwrt_sha256, openwrt_quelle, edge_fassung, edge_quelle, "
             + "edge_programm_sha256, edge_skripte_sha256, notiz, erteilt_am, erteilt_von, erteilt_von_name, "
             + "beendet_am, beendet_von, beendet_von_name, quelle, edge_release_seq, edge_wartung_sha256, "
-            + "edge_grundprogramm_sha256 ";
+            + "edge_grundprogramm_sha256, firmware_fassung, firmware_datei, firmware_sha256, firmware_quelle ";
 
     /** Eine Zeile von Hand (bis 16.11.2026, „Werkstatt freigeben“). */
     public static final String VON_HAND = "formular";
@@ -38,6 +38,15 @@ public class FreigabeRepository {
 
     /** Das OpenWrt-Abbild einer Freigabe. */
     public record Abbild(String fassung, String datei, String sha256, String quelle) {
+    }
+
+    /**
+     * Die WAGO-Firmware einer Freigabe für den PFC200 ({@link WerkstattPfc200Firmware}):
+     * das Update-Paket (.wup), auf dessen Firmware der Werkstatt-Dienst ein Gerät
+     * bringt, wenn es eine andere hat. {@code fassung} wie das Gerät sie nennt,
+     * etwa {@code 04.08.09(30)}.
+     */
+    public record Firmware(String fassung, String datei, String sha256, String quelle) {
     }
 
     /**
@@ -71,16 +80,17 @@ public class FreigabeRepository {
 
     /**
      * Eine Zeile. {@code boxArt}: das Gerät ({@code mango} oder {@code pfc200});
-     * {@code openwrt} ist beim PFC200 {@code null} (kein Abbild: die Firmware
-     * des Geräts fasst die Werkstatt nicht an), {@code edgeLight} trägt dann die
-     * Edge-Industrie-Fassung. {@code quelle}: {@link #VON_HAND} oder {@link #REGEL};
+     * {@code openwrt} ist beim PFC200 {@code null} (kein OpenWrt), {@code edgeLight}
+     * trägt dann die Edge-Industrie-Fassung und {@code firmware} die WAGO-Firmware
+     * des Geräts ({@code null} bei der Mango und bei Zeilen des PFC200 von vor
+     * V20261204180000). {@code quelle}: {@link #VON_HAND} oder {@link #REGEL};
      * {@code edgeReleaseSeq} das Release im Register, aus dessen signiertem
      * Manifest die Regel Edge Light genommen hat (von Hand: {@code null}).
      */
     public record Freigabe(UUID id, String kennung, String boxArt, Instant gueltigAb, Instant gueltigBis,
             int obergrenze, Abbild openwrt, Programm edgeLight, String notiz, Instant erteiltAm, String erteiltVon,
             String erteiltVonName, Instant beendetAm, String beendetVon, String beendetVonName, String quelle,
-            Long edgeReleaseSeq) {
+            Long edgeReleaseSeq, Firmware firmware) {
 
         public boolean vonDerRegel() {
             return REGEL.equals(quelle);
@@ -148,20 +158,24 @@ public class FreigabeRepository {
 
     /**
      * Eine Zeile der Regel anlegen ({@link #REGEL}); erteilt am {@code gueltigAb}.
-     * {@code o} ist beim PFC200 {@code null}.
+     * {@code o} ist beim PFC200 {@code null}, {@code fw} bei der Mango.
      */
     public UUID anlegen(String kennung, String boxArt, Instant gueltigAb, Instant gueltigBis, int obergrenze,
-            Abbild o, Programm e, long edgeReleaseSeq, String notiz, String akteur, String akteurName) {
+            Abbild o, Programm e, long edgeReleaseSeq, Firmware fw, String notiz, String akteur, String akteurName) {
         return jdbc.queryForObject("INSERT INTO werkstatt_freigabe (kennung, box_art, gueltig_ab, gueltig_bis, "
                         + "obergrenze, openwrt_fassung, openwrt_datei, openwrt_sha256, openwrt_quelle, edge_fassung, "
                         + "edge_quelle, edge_programm_sha256, edge_skripte_sha256, notiz, erteilt_am, erteilt_von, "
-                        + "erteilt_von_name, quelle, edge_release_seq, edge_wartung_sha256, edge_grundprogramm_sha256) "
-                        + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '" + REGEL + "', ?, ?, ?) RETURNING id",
+                        + "erteilt_von_name, quelle, edge_release_seq, edge_wartung_sha256, edge_grundprogramm_sha256, "
+                        + "firmware_fassung, firmware_datei, firmware_sha256, firmware_quelle) "
+                        + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '" + REGEL
+                        + "', ?, ?, ?, ?, ?, ?, ?) RETURNING id",
                 UUID.class, kennung, boxArt, Timestamp.from(gueltigAb), Timestamp.from(gueltigBis), obergrenze,
                 o == null ? null : o.fassung(), o == null ? null : o.datei(), o == null ? null : o.sha256(),
                 o == null ? null : o.quelle(), e.fassung(), e.quelle(), e.programmSha256(),
                 e.skripteSha256(), notiz, Timestamp.from(gueltigAb), akteur, akteurName, edgeReleaseSeq,
-                e.wartungSha256(), e.grundprogrammSha256());
+                e.wartungSha256(), e.grundprogrammSha256(),
+                fw == null ? null : fw.fassung(), fw == null ? null : fw.datei(), fw == null ? null : fw.sha256(),
+                fw == null ? null : fw.quelle());
     }
 
     // ── Anhalten und Fortsetzen (werkstatt_betrieb, nur anhängen) ─────────
@@ -209,7 +223,10 @@ public class FreigabeRepository {
                 rs.getString("beendet_von"),
                 rs.getString("beendet_von_name"),
                 rs.getString("quelle"),
-                rs.getObject("edge_release_seq", Long.class));
+                rs.getObject("edge_release_seq", Long.class),
+                rs.getString("firmware_fassung") == null ? null
+                        : new Firmware(rs.getString("firmware_fassung"), rs.getString("firmware_datei"),
+                                rs.getString("firmware_sha256"), rs.getString("firmware_quelle")));
     }
 
     private static Instant instant(ResultSet rs, String spalte) throws SQLException {

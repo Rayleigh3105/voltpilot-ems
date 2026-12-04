@@ -67,6 +67,9 @@ for (const breite of [1440, 375]) {
 
   for (const [zustand, bildschirm, fall, satz] of [
     ['laeuft_netze', 'laeuft', null, 'PFC200 wird eingerichtet'],
+    ['laeuft_firmware', 'laeuft', null, 'Firmware auf den Stand der Freigabe bringen'],
+    ['angehalten_pfc_firmware_unterbrochen', 'fall', 'pfc_firmware_unterbrochen', 'Das Firmware-Update ist nicht zu Ende gekommen.'],
+    ['angehalten_pfc_firmware_abgelehnt', 'fall', 'pfc_firmware_abgelehnt', 'Die Firmware lässt sich auf diesem PFC200 nicht so aufspielen.'],
     ['wartet_schalter_run', 'fall', 'pfc_schalter_stop', 'Der Betriebsartenschalter steht auf STOP.'],
     ['wartet_kabel_x2', 'fall', 'pfc_kabel_x1', 'Das orange Kabel steckt nicht in der Buchse X2.'],
     ['angehalten_pfc_passwort', 'fall', 'pfc_passwort', 'Dieser PFC200 ist nur halb eingerichtet.'],
@@ -105,9 +108,30 @@ for (const breite of [1440, 375]) {
         await expect(wsb).toContainText('Erst „Nochmal versuchen“ startet einen neuen Lauf.');
         await expect(wsb).not.toContainText('Der Dienst macht von selbst weiter');
         await expect(page.getByTestId('wsb-selbst')).toHaveAttribute('data-selbst', 'nein');
+        // Auch der Kopf sagt nichts anderes (nicht „Danach macht der Dienst weiter“).
+        await expect(page.getByTestId('wsb-fall-banner')).toContainText('Danach geht es mit „Nochmal versuchen“ weiter.');
         await expect(page.locator('[data-bild="pi"]')).toBeVisible();
       }
       if (zustand.startsWith('wartet_')) await bilderPassen(page);
+      if (zustand === 'laeuft_firmware' || zustand === 'laeuft_netze') {
+        // Die Karte „Kommt auf diese Box“ nennt die Firmware der Freigabe mit dem gelesenen Stand als „vorher“.
+        const fw = page.getByTestId('wsb-software').first().getByTestId('wsb-soft-firmware');
+        await expect(fw).toContainText('Firmware 04.08.09(30)');
+        await expect(fw).toContainText('vorher: 03.10.08(22)');
+        await expect(fw).toContainText(zustand === 'laeuft_firmware' ? 'wird aufgespielt' : '✓ aufgespielt, bestätigt');
+      }
+      if (zustand === 'angehalten_pfc_firmware_unterbrochen') {
+        // EIN Handgriff mit Bild: warten, bis SYS stetig grün leuchtet; dann „Nochmal versuchen“.
+        await expect(page.locator('[data-testid="wsb-bild"]')).toHaveCount(1);
+        await expect(page.locator('[data-bild="pfc-firmware-warten"] svg')).toHaveCount(1);
+        await expect(wsb).toContainText('SYS stetig grün');
+        await expect(wsb).toContainText('„Nochmal versuchen“');
+        await expect(page.getByTestId('wsb-selbst')).toHaveAttribute('data-selbst', 'nein');
+        await expect(page.getByTestId('wsb-fall-banner')).toContainText('Danach geht es mit „Nochmal versuchen“ weiter.');
+        await expect(page.getByTestId('wsb-fall-banner')).not.toContainText('Danach macht der Dienst weiter');
+        await bilderPassen(page);
+      }
+      if (zustand === 'angehalten_pfc_firmware_abgelehnt') await expect(page.getByTestId('wsb-bild')).toHaveCount(0);
       if (zustand === 'angehalten_passwort_fremd') await expect(page.getByTestId('wsb-bild')).toHaveCount(0);
       if (zustand === 'fertig') {
         await expect(page.getByTestId('wsb-codesys')).toContainText('nur verschlüsselt an der Abnahme, für den age-Schlüssel „Box-Passwörter“');
@@ -124,6 +148,9 @@ for (const breite of [1440, 375]) {
     await page.goto(`${BUEHNE}?regel=wartet#/werkstatt`);
     await expect(page.getByTestId('ws-werkstatt-pfc200')).toContainText('PFC200 wartet: Die Fassung edge-industrie-2026.10.9 trägt Skriptstand und Tunnel-Programm nicht');
     await expect(page.getByTestId('ws-werkstatt')).toHaveAttribute('data-zustand', 'laeuft');
+    await passt(page);
+    await page.goto(`${BUEHNE}#/werkstatt`);
+    await expect(page.getByTestId('ws-werkstatt-pfc200')).toContainText('PFC200: Edge Industrie 2026.11.0 · Firmware 04.08.09(30)');
     await passt(page);
 
     await page.goto(`${BUEHNE}#/werkstatt?box=edge-k7m2xq3`);

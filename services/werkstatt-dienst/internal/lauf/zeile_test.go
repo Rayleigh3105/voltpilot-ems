@@ -27,7 +27,7 @@ var geheimeAngaben = map[string]string{
 }
 
 func TestBelegzeileNieMitGeheimnis(t *testing.T) {
-	schritte := []string{"erkennen", "fassungen", "openwrt", "wiedererkennen", "internet", "passwort", "notfall", "programm",
+	schritte := []string{"erkennen", "fassungen", "firmware", "openwrt", "wiedererkennen", "internet", "passwort", "notfall", "programm",
 		"tunnel_schluessel", "einloesen", "tunnel_adresse", "tunnel", "lan", "neustart", "probe", "internet_weg", "uebergabe", "unbekannt"}
 	for _, s := range schritte {
 		b := protokoll.Beleg{}
@@ -70,6 +70,9 @@ func TestBelegzeileAusDenAngaben(t *testing.T) {
 		{"programm", protokoll.Beleg{}.Mit("health", "ref edge-k7m2xq3, version 2026.11.1").Mit("update_bereit", "ja"), "meldet sich: ref edge-k7m2xq3, version 2026.11.1 · update-bereit"},
 		{"uebergabe", protokoll.Beleg{}.Mit("fassung", "edge-light-g1").Mit("pruefung_a", "x").Mit("pruefung_b", "y"), "edge-light-g1 · 2 Prüfungen mit Beleg"},
 		{"internet", protokoll.Beleg{}.Mit("internet", "nein"), "belegt"},
+		{"firmware", protokoll.Beleg{}.Mit("firmware", "03.10.08(22) -> 04.08.09(30), bestätigt, in 14m2s").Mit("paket", "x.wup: Bündel sha256 "+sha),
+			"03.10.08(22) -> 04.08.09(30), bestätigt, in 14m2s"},
+		{"firmware", protokoll.Beleg{}.Mit("firmware", "04.08.09(30) wie die Freigabe: nichts aufgespielt"), "04.08.09(30) wie die Freigabe: nichts aufgespielt"},
 	} {
 		if z := Zeile(f.schritt, f.b); z != f.will {
 			t.Fatalf("%s: %q, will %q", f.schritt, z, f.will)

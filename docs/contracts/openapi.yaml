@@ -8580,8 +8580,10 @@ paths:
       description: >
         Ohne `geraet` die Freigaben der Mango, wie bisher (jede Zeile trägt
         `openwrt`). Mit `geraet=pfc200` die des WAGO PFC200 (Edge Industrie):
-        Dort ist `openwrt` null, und `edgeLight` trägt die
-        Edge-Industrie-Fassung mit `wartungSha256` (Tunnel-Programm).
+        Dort ist `openwrt` null, `edgeLight` trägt die
+        Edge-Industrie-Fassung mit `wartungSha256` (Tunnel-Programm) und
+        `firmware` die WAGO-Firmware der Zeile (null bei Zeilen von vor dieser
+        Spalte).
       parameters:
         - { name: geraet, in: query, required: false, schema: { type: string, enum: [mango, pfc200], default: mango } }
       responses:
@@ -8598,8 +8600,10 @@ paths:
         zuweisbare signierte Fassung mit Prüfsummen aus dem signierten Manifest,
         OpenWrt fest im Code. Legt nichts an. Mit `geraet=pfc200` der Stand für
         den WAGO PFC200: die neueste Edge-Industrie-Fassung, deren Manifest
-        Skriptstand und Tunnel-Programm nennt; `openwrt` ist dann null, und
-        `edgeLight` trägt diese Fassung mit `wartungSha256`. Anhalten,
+        Skriptstand und Tunnel-Programm nennt; `openwrt` ist dann null,
+        `edgeLight` trägt diese Fassung mit `wartungSha256`, und `firmware`
+        nennt die WAGO-Firmware (fest im Code), auf die die Werkstatt ein Gerät
+        bringt. Anhalten,
         Fortsetzen und die Tagesgrenze gelten für beide Geräte zusammen.
       parameters:
         - { name: geraet, in: query, required: false, schema: { type: string, enum: [mango, pfc200], default: mango } }
@@ -8651,8 +8655,9 @@ paths:
         `boxArt=pfc200` (WAGO PFC200, Edge Industrie) fehlen `openwrt` und
         `edge_light`, dafür trägt `edge_industrie` die neueste zuweisbare
         signierte Edge-Industrie-Fassung, deren Manifest Skriptstand und
-        Tunnel-Programm nennt. Die Mango bekommt `openwrt` und `edge_light` und
-        kein `edge_industrie`.
+        Tunnel-Programm nennt, und `firmware` die WAGO-Firmware des Geräts
+        (fest im Code). Die Mango bekommt `openwrt` und `edge_light` und
+        weder `edge_industrie` noch `firmware`.
       parameters:
         - { name: boxArt, in: query, required: false, schema: { type: string, enum: [mango, pfc200], default: mango } }
       responses:
@@ -8690,6 +8695,18 @@ paths:
                       skripte_sha256: { type: string }
                       wartung_sha256: { type: string, description: "Das Tunnel-Programm vp-wartung-linux-arm, aus dem signierten Manifest (wartung)." }
                       grundprogramm_sha256: { type: string, description: "Die Boot-Applikation des Basisprojekts, aus dem signierten Manifest (grundprogramm). Fehlt dieses Feld, trägt die Fassung kein Grundprogramm (optional, anders als wartung_sha256)." }
+                  firmware:
+                    type: object
+                    description: >
+                      Nur bei box_art pfc200: die WAGO-Firmware, auf die der Lauf ein Gerät
+                      bringt, wenn es eine andere hat (Schritt firmware), fest im Code
+                      (WerkstattPfc200Firmware). Eine Zeile des PFC200 von vor dieser
+                      Spalte hat sie nicht; der Dienst nimmt so eine Freigabe nicht an.
+                    properties:
+                      fassung: { type: string, example: 04.08.09(30), description: "Wie das Gerät sie in /etc/REVISIONS nennt (interne Version und Firmware-Nummer)." }
+                      datei: { type: string, example: PFC-G2-Linux_update_V040809_30_rb45af5c7a3.wup, description: "Das Update-Paket (.wup) von WAGO." }
+                      sha256: { type: string, pattern: "^[0-9a-f]{64}$" }
+                      quelle: { type: string, format: uri }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { description: "Keine Freigabe: angehalten, keine passende Fassung oder Tagesgrenze erreicht (Grund in `message`); oder eine andere Box-Art als mango und pfc200." }
@@ -29975,6 +29992,15 @@ components:
         datei: { type: string, example: openwrt-25.12.5-ramips-mt76x8-glinet_gl-mt300n-v2-squashfs-sysupgrade.bin }
         sha256: { type: string, pattern: "^[0-9a-f]{64}$" }
         quelle: { type: string, format: uri }
+    WerkstattFreigabeFirmware:
+      type: object
+      description: Die WAGO-Firmware des PFC200 einer Freigabe (fest im Code, WerkstattPfc200Firmware).
+      required: [fassung, datei, sha256, quelle]
+      properties:
+        fassung: { type: string, example: 04.08.09(30) }
+        datei: { type: string, example: PFC-G2-Linux_update_V040809_30_rb45af5c7a3.wup }
+        sha256: { type: string, pattern: "^[0-9a-f]{64}$" }
+        quelle: { type: string, format: uri }
     WerkstattFreigabeProgramm:
       type: object
       required: [fassung, quelle, programmSha256, skripteSha256]
@@ -30003,6 +30029,7 @@ components:
         grund: { type: string, nullable: true }
         quelle: { type: string, enum: [regel, formular], description: "regel = von der Regel „neueste Fassung“ angelegt; formular = von Hand (bis 16.11.2026)." }
         edgeReleaseSeq: { type: integer, format: int64, nullable: true, description: Das Release im Register, aus dessen signiertem Manifest Edge Light kommt (nur regel). }
+        firmware: { allOf: [{ $ref: "#/components/schemas/WerkstattFreigabeFirmware" }], nullable: true, description: "Nur PFC200: die WAGO-Firmware der Zeile; null bei der Mango und bei Zeilen von vor dieser Spalte." }
     WerkstattBetrieb:
       type: object
       properties:
@@ -30025,6 +30052,7 @@ components:
         tagesgrenze: { type: integer }
         angehalten: { allOf: [{ $ref: "#/components/schemas/WerkstattBetrieb" }], nullable: true }
         verlauf: { type: array, items: { $ref: "#/components/schemas/WerkstattBetrieb" } }
+        firmware: { allOf: [{ $ref: "#/components/schemas/WerkstattFreigabeFirmware" }], nullable: true, description: "Nur PFC200 (geraet=pfc200): die WAGO-Firmware, auf die die Werkstatt ein Gerät bringt, fest im Code; bei der Mango null." }
     WerkstattAbnahme:
       type: object
       properties:

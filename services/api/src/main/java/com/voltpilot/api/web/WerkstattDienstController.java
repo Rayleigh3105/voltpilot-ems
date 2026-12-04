@@ -89,23 +89,32 @@ public class WerkstattDienstController {
             @JsonProperty("erteilt_von") String erteiltVon, @JsonProperty("erteilt_am") Instant erteiltAm,
             @JsonProperty("gueltig_bis") Instant gueltigBis, @JsonProperty("beendet_am") Instant beendetAm,
             int obergrenze, AbbildDto openwrt, @JsonProperty("edge_light") ProgrammDto edgeLight,
-            @JsonProperty("edge_industrie") IndustrieDto edgeIndustrie) {
+            @JsonProperty("edge_industrie") IndustrieDto edgeIndustrie, FirmwareDto firmware) {
         static FreigabeDto of(Freigabe f) {
             String von = f.erteiltVonName() == null || f.erteiltVonName().isBlank() ? f.erteiltVon() : f.erteiltVonName();
             if (WerkstattRegel.PFC200.equals(f.boxArt())) {
-                // Der PFC200: kein OpenWrt, kein Edge Light; dafür Edge Industrie mit dem Tunnel-Programm.
+                // Der PFC200: kein OpenWrt, kein Edge Light; dafür Edge Industrie mit dem Tunnel-Programm
+                // und die WAGO-Firmware des Geräts (eine Zeile von vor V20261204180000 hat keine; der
+                // Dienst nimmt sie dann nicht an und wartet auf die nächste Zeile der Regel).
+                FirmwareDto fw = f.firmware() == null ? null
+                        : new FirmwareDto(f.firmware().fassung(), f.firmware().datei(), f.firmware().sha256(),
+                                f.firmware().quelle());
                 return new FreigabeDto(SCHEMA, f.kennung(), f.boxArt(), von, f.gueltigAb(), f.gueltigBis(),
                         f.beendetAm(), f.obergrenze(), null, null,
                         new IndustrieDto(f.edgeLight().fassung(), f.edgeLight().quelle(),
                                 f.edgeLight().programmSha256(), f.edgeLight().skripteSha256(),
-                                f.edgeLight().wartungSha256(), f.edgeLight().grundprogrammSha256()));
+                                f.edgeLight().wartungSha256(), f.edgeLight().grundprogrammSha256()), fw);
             }
             return new FreigabeDto(SCHEMA, f.kennung(), f.boxArt(), von, f.gueltigAb(), f.gueltigBis(), f.beendetAm(),
                     f.obergrenze(),
                     new AbbildDto(f.openwrt().fassung(), f.openwrt().datei(), f.openwrt().sha256(), f.openwrt().quelle()),
                     new ProgrammDto(f.edgeLight().fassung(), f.edgeLight().quelle(), f.edgeLight().programmSha256(),
-                            f.edgeLight().skripteSha256()), null);
+                            f.edgeLight().skripteSha256()), null, null);
         }
+    }
+
+    /** Die WAGO-Firmware einer Freigabe für den PFC200 (Go: {@code freigabe.Firmware}). */
+    public record FirmwareDto(String fassung, String datei, String sha256, String quelle) {
     }
 
     /**

@@ -132,7 +132,8 @@ export function einrichtung(
   const nachDerWerkstatt = fernlaufEinrichtungZeile(fernlauf, jetzt);
   const automatik = erstesVerbindenZeile(erstesVerbinden);
   if (box.boxArt === 'edge-industrie') {
-    // Der PFC200: kein OpenWrt (seine Firmware fasst die Werkstatt nicht an), dafür zwei Netze und drei Angaben.
+    // Der PFC200: kein OpenWrt (seine WAGO-Firmware bringt der Schritt firmware auf die der Freigabe), dafür zwei
+    // Netze und drei Angaben.
     const f = freigabe && freigabe.openwrt == null ? freigabe : null;
     const angaben = a?.angaben ?? null;
     return [
@@ -140,7 +141,7 @@ export function einrichtung(
       { id: 'edge-light', titel: 'Edge Industrie (aufgespielt)', wert: a?.fassung ?? null },
       ...(nachDerWerkstatt ? [nachDerWerkstatt] : []),
       ...(automatik ? [automatik] : []),
-      { id: 'firmware', titel: 'Firmware des Geräts (nur gelesen)', wert: angaben?.firmware ?? null },
+      { id: 'firmware', titel: 'Firmware des Geräts (an der Abnahme)', wert: angaben?.firmware ?? null },
       { id: 'artikel', titel: 'Bestellnummer', wert: angaben?.artikel ?? null },
       { id: 'seriennummer', titel: 'Seriennummer', wert: angaben?.seriennummer ?? null },
       {

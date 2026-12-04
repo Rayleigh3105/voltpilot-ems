@@ -11,15 +11,17 @@
 //
 // Was der Dienst am Gerät ändert, ändert er mit den Werkzeugen der
 // WAGO-Firmware (/etc/config-tools), so wie sie die Firmware selbst aufruft.
-// Eine Ausnahme: der Schritt grundprogramm spielt die Boot-Applikation des
-// Basisprojekts (Modbus TCP, WAGO Telecontrol, VoltPilot-Bibliothek, leerer
-// Klemmenbus - gebaut im Repo voltpilot-sps, nicht hier) auf die
-// SPS-Laufzeit (CODESYS), nur auf Firmware 04.xx oder neuer (CODESYS V3.5);
-// das Anlagenprogramm und seine Koppelprobe bleiben SPS-Programmierung nach
-// dem Lauf, nicht Werkstatt. Sonst nie angefasst: die Einstellungen und der
-// Modbus-Server der Laufzeit; die Firmware des Geräts selbst; fremde
-// Container. Der Stand der Firmware steht als Angabe im Beleg, außer dass der
-// Schritt grundprogramm ihre Hauptlinie prüft.
+// Der Schritt firmware bringt das Gerät zuerst auf die WAGO-Firmware der
+// Freigabe, wenn es eine andere hat (Update-Paket .wup, Werkzeug fwupdate;
+// siehe schritte_firmware.go). Der Schritt grundprogramm spielt die
+// Boot-Applikation des Basisprojekts (Modbus TCP, WAGO Telecontrol,
+// VoltPilot-Bibliothek, leerer Klemmenbus - gebaut im Repo voltpilot-sps,
+// nicht hier) auf die SPS-Laufzeit (CODESYS), nur auf Firmware 04.xx oder
+// neuer (CODESYS V3.5); das Anlagenprogramm und seine Koppelprobe bleiben
+// SPS-Programmierung nach dem Lauf, nicht Werkstatt. Sonst nie angefasst: die
+// Einstellungen und der Modbus-Server der Laufzeit (außer der Auswahl der
+// Laufzeit, wenn ein Firmware-Update CODESYS 2 mitbrachte, das es auf 04.xx
+// nicht gibt); fremde Container.
 package pfc200
 
 import (
@@ -101,6 +103,9 @@ type Zeiten struct {
 	Tunnel        time.Duration // bis Handshake und Abholer stehen
 	Schalter      time.Duration // so lange wartet der Lauf auf den Betriebsartenschalter
 	SSHDienst     time.Duration // bis der SSH-Dienst nach seinem Neustart wieder annimmt
+	// Firmware: vom Start des Firmware-Updates, bis das Gerät mit dem neuen
+	// System unbestätigt wieder antwortet (Bündel schreiben, mehrere Neustarts).
+	Firmware time.Duration
 	// Firewall: Bestätigt der Dienst die eingeschaltete Firewall nicht in
 	// dieser Zeit mit einer NEUEN Anmeldung, schaltet das Gerät sie selbst
 	// wieder aus (der Lauf sperrt sich nicht aus).
@@ -110,7 +115,7 @@ type Zeiten struct {
 // VorgabeZeiten für das echte Gerät.
 var VorgabeZeiten = Zeiten{Takt: 3 * time.Second, Verbinden: 20 * time.Second, Neustart: 8 * time.Minute, Netz: 2 * time.Minute,
 	Programm: 3 * time.Minute, Grundprogramm: 2 * time.Minute, Tunnel: 3 * time.Minute, Schalter: 30 * time.Minute,
-	SSHDienst: 90 * time.Second, Firewall: 3 * time.Minute}
+	SSHDienst: 90 * time.Second, Firewall: 3 * time.Minute, Firmware: 40 * time.Minute}
 
 // Konfig gilt für alle Läufe eines Dienstes.
 type Konfig struct {
@@ -275,7 +280,8 @@ type Lauf struct {
 	host     string // Fingerabdruck des Host-Schlüssels: gilt für den ganzen Lauf
 	hostArt  string
 	firmware string
-	reste    bool // /home/voltpilot eines früheren Laufs liegt auf dem Gerät im Werkszustand
+	artikel  string // Bestellnummer, wie das Gerät sie nennt
+	reste    bool   // /home/voltpilot eines früheren Laufs liegt auf dem Gerät im Werkszustand
 	// aufraeumen: Das Gerät ist im Werkszustand (Werkspasswort gilt), trägt aber
 	// noch Edge Industrie / den Tunnel eines nicht fertigen Laufs DIESER
 	// Werkstatt (ein Werksreset der Steuerung ließ die nachinstallierten Dateien
@@ -311,11 +317,13 @@ type Lauf struct {
 	// pfadGrundprogramm ist leer, solange die Freigabe kein Grundprogramm
 	// nennt (Schritt grundprogramm hält dann mit einem Handgriff an).
 	pfadGrundprogramm string
-	pfadManifest      string
-	stand             *fassungen.Stand
-	nichtBereit       string
-	dr                *durchreiche.Server
-	belege            map[string]string // Prüfung → wo ihr Beleg steht
+	// pfadFirmware ist das Update-Paket der WAGO-Firmware (.wup) der Freigabe.
+	pfadFirmware string
+	pfadManifest string
+	stand        *fassungen.Stand
+	nichtBereit  string
+	dr           *durchreiche.Server
+	belege       map[string]string // Prüfung → wo ihr Beleg steht
 }
 
 // NeuerLauf legt den Zustand für ein Gerät an.
@@ -392,6 +400,7 @@ func (l *Lauf) Schritte(e Einstieg) []lauf.Schritt {
 		{Kennung: "erkennen", Titel: titelErkennen, Frist: 2*z.Verbinden + z.Schalter + time.Minute, Tun: l.erkennen},
 		{Kennung: "docker", Titel: titelDocker, Frist: z.Verbinden + 2*time.Minute, Tun: l.dockerAusschalten},
 		{Kennung: "fassungen", Titel: titelFassungen, Frist: 15 * time.Minute, Tun: l.fassungenHolen},
+		{Kennung: "firmware", Titel: titelFirmware, Frist: z.Firmware + 2*z.Netz + 2*z.Verbinden + 15*time.Minute, Tun: l.firmwareAngleichen},
 		{Kennung: "internet", Titel: titelInternet, Frist: z.Netz + 3*time.Minute, Tun: l.internetAn},
 		{Kennung: "zugaenge", Titel: titelZugaenge, Frist: z.SSHDienst + 4*time.Minute, Tun: l.zugaengeSetzen},
 		{Kennung: "notfall", Titel: titelNotfall, Frist: 2 * time.Minute, Tun: l.notfallSchluessel},

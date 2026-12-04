@@ -7,6 +7,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import com.voltpilot.api.werkstatt.FreigabeRepository;
+import com.voltpilot.api.werkstatt.WerkstattPfc200Firmware;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
@@ -62,7 +63,7 @@ class WerkstattDienstVertragTest {
                 t, t.plusSeconds(86400), 5,
                 new FreigabeRepository.Abbild("25.12.5", "openwrt-25.12.5-x-sysupgrade.bin", sha, "https://x.example/"),
                 new FreigabeRepository.Programm("edge-light-2026.11.0", "https://x.example/", sha, sha),
-                "notiz", t, "sub", "Admin", t.plusSeconds(60), "sub", "Admin", FreigabeRepository.REGEL, 42L);
+                "notiz", t, "sub", "Admin", t.plusSeconds(60), "sub", "Admin", FreigabeRepository.REGEL, 42L, null);
         ObjectMapper m = new ObjectMapper().registerModule(new JavaTimeModule())
                 .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
         return m.valueToTree(WerkstattDienstController.FreigabeDto.of(f));
@@ -75,7 +76,8 @@ class WerkstattDienstVertragTest {
         FreigabeRepository.Freigabe f = new FreigabeRepository.Freigabe(UUID.randomUUID(), "2026-11-pfc200-1", "pfc200",
                 t, t.plusSeconds(86400), 5, null,
                 new FreigabeRepository.Programm("edge-industrie-2026.11.0", "https://x.example/", sha, sha, sha, sha),
-                "notiz", t, "sub", "Admin", t.plusSeconds(60), "sub", "Admin", FreigabeRepository.REGEL, 42L);
+                "notiz", t, "sub", "Admin", t.plusSeconds(60), "sub", "Admin", FreigabeRepository.REGEL, 42L,
+                WerkstattPfc200Firmware.FW30);
         ObjectMapper m = new ObjectMapper().registerModule(new JavaTimeModule())
                 .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
         return m.valueToTree(WerkstattDienstController.FreigabeDto.of(f));
@@ -115,8 +117,9 @@ class WerkstattDienstVertragTest {
         JsonNode p = javaVollPfc200();
         // Go liest beide Formen mit einer Struktur; je Gerät fehlt, was es nicht hat.
         assertThat(beide(felder(j), felder(p))).isEqualTo(goFelder("Freigabe"));
-        assertThat(felder(j)).doesNotContain("edge_industrie").contains("openwrt", "edge_light");
-        assertThat(felder(p)).doesNotContain("openwrt", "edge_light").contains("edge_industrie");
+        assertThat(felder(j)).doesNotContain("edge_industrie", "firmware").contains("openwrt", "edge_light");
+        assertThat(felder(p)).doesNotContain("openwrt", "edge_light").contains("edge_industrie", "firmware");
+        assertThat(felder(p.get("firmware"))).isEqualTo(goFelder("Firmware"));
         assertThat(felder(j.get("openwrt"))).isEqualTo(goFelder("Abbild"));
         assertThat(felder(j.get("edge_light"))).isEqualTo(goFelder("Programm"));
         assertThat(felder(p.get("edge_industrie"))).isEqualTo(goFelder("Industrie"));
@@ -147,6 +150,7 @@ class WerkstattDienstVertragTest {
         assertThat(openapiFelder((Map<String, Object>) props.get("edge_light"))).isEqualTo(felder(j.get("edge_light")));
         assertThat(openapiFelder((Map<String, Object>) props.get("edge_industrie")))
                 .isEqualTo(felder(p.get("edge_industrie")));
+        assertThat(openapiFelder((Map<String, Object>) props.get("firmware"))).isEqualTo(felder(p.get("firmware")));
         // Pflicht ist, was beide Geräte tragen, außer beendet_am (die Route liefert nur eine laufende Freigabe).
         Set<String> pflicht = new TreeSet<>(felder(j));
         pflicht.retainAll(felder(p));

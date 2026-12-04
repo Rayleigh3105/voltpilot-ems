@@ -58,6 +58,10 @@ type Freigabe struct {
 	// PFC200: die Edge-Industrie-Fassung. Bei einer Freigabe für die Mango
 	// fehlt sie.
 	EdgeIndustrie Industrie `json:"edge_industrie,omitzero"`
+	// PFC200: die WAGO-Firmware, auf die der Lauf das Gerät bringt (Schritt
+	// firmware), wie das OpenWrt-Abbild bei der Mango. Bei einer Freigabe für
+	// die Mango fehlt sie.
+	Firmware Firmware `json:"firmware,omitzero"`
 	// Kein LAN-Netz: Auf welches Netz eine Box kommt, ist Konfiguration des
 	// Dienstes (VP_WERKSTATT_LAN_NETZ), weil die Brücke darin eine Adresse
 	// braucht. Eine Freigabe mit lan_netz scheitert am unbekannten Feld.
@@ -84,8 +88,7 @@ type Programm struct {
 // Industrie ist die Edge-Industrie-Fassung der Freigabe für den PFC200: das
 // Programm (linux/arm), der Skriptstand (install.sh, wartung.sh und ihre
 // Dateien) und das Tunnel-Programm vp-wartung aus demselben Release-Tag. Ein
-// OpenWrt-Abbild gibt es nicht: Die Firmware des PFC200 fasst der Dienst nicht
-// an.
+// OpenWrt-Abbild gibt es nicht; die Firmware des Geräts nennt [Firmware].
 //
 // GrundprogrammSha256 ist anders als die übrigen Felder OPTIONAL, auch für den
 // PFC200: die CODESYS-Bootapplikation des Basisprojekts kommt aus dem eigenen
@@ -100,10 +103,36 @@ type Industrie struct {
 	GrundprogrammSha256 string `json:"grundprogramm_sha256,omitempty"`
 }
 
+// Firmware ist die WAGO-Firmware des PFC200, auf die der Lauf ein Gerät
+// bringt, wenn es eine andere hat: das Update-Paket (.wup), wie WAGO es
+// veröffentlicht, mit Prüfsumme. Fassung schreibt sie, wie das Gerät sie in
+// /etc/REVISIONS nennt, etwa "04.08.09(30)" (interne Version und Firmware-
+// Nummer); der Name des Pakets trägt dieselben Zahlen ("…_V040809_30_…").
+type Firmware struct {
+	Fassung string `json:"fassung"`
+	Datei   string `json:"datei"`
+	Sha256  string `json:"sha256"`
+	Quelle  string `json:"quelle"`
+}
+
+// FirmwareMuster ist die Form einer Firmware-Fassung des PFC200: "04.08.09(30)".
+var FirmwareMuster = regexp.MustCompile(`^([0-9]{2})\.([0-9]{2})\.([0-9]{2})\(([0-9]{2})\)$`)
+
+// PaketTeil ist das Stück im Namen des Update-Pakets, das zur Fassung gehört:
+// "_V040809_30_" für "04.08.09(30)". "" für eine Fassung ohne diese Form.
+func (f Firmware) PaketTeil() string {
+	m := FirmwareMuster.FindStringSubmatch(f.Fassung)
+	if m == nil {
+		return ""
+	}
+	return "_V" + m[1] + m[2] + m[3] + "_" + m[4] + "_"
+}
+
 var (
 	kennungMuster       = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{2,40}$`)
 	sha256Muster        = regexp.MustCompile(`^[0-9a-f]{64}$`)
 	dateiMuster         = regexp.MustCompile(`^[A-Za-z0-9._-]+-sysupgrade\.bin$`)
+	wupMuster           = regexp.MustCompile(`^[A-Za-z0-9._-]+\.wup$`)
 	openwrtMuster       = regexp.MustCompile(`^[0-9]{2}\.[0-9]{2}\.[0-9]+$`)
 	edgeLightMuster     = regexp.MustCompile(`^edge-light-[0-9]{4}\.[0-9]{2}\.[0-9]+$`)
 	edgeIndustrieMuster = regexp.MustCompile(`^edge-industrie-[0-9]{4}\.[0-9]{2}\.[0-9]+$`)
@@ -204,6 +233,9 @@ func (f Freigabe) pruefeMango(add func(string, ...any)) {
 	if f.EdgeIndustrie != (Industrie{}) {
 		add("edge_industrie gehört nur in eine Freigabe für den PFC200")
 	}
+	if f.Firmware != (Firmware{}) {
+		add("firmware gehört nur in eine Freigabe für den PFC200")
+	}
 }
 
 // pruefePFC200: die Edge-Industrie-Fassung, kein OpenWrt und kein Edge Light.
@@ -229,6 +261,21 @@ func (f Freigabe) pruefePFC200(add func(string, ...any)) {
 	}
 	if i.GrundprogrammSha256 != "" && !sha256Muster.MatchString(i.GrundprogrammSha256) {
 		add("edge_industrie.grundprogramm_sha256: 64 Zeichen 0-9a-f")
+	}
+	fw := f.Firmware
+	if !FirmwareMuster.MatchString(fw.Fassung) {
+		add("firmware.fassung %q: Form 04.08.09(30), wie das Gerät sie nennt", fw.Fassung)
+	}
+	if !wupMuster.MatchString(fw.Datei) {
+		add("firmware.datei %q: ein Update-Paket von WAGO (….wup)", fw.Datei)
+	} else if teil := fw.PaketTeil(); teil != "" && !strings.Contains(fw.Datei, teil) {
+		add("firmware.datei %q passt nicht zur Fassung %s (erwartet …%s…)", fw.Datei, fw.Fassung, teil)
+	}
+	if !sha256Muster.MatchString(fw.Sha256) {
+		add("firmware.sha256: 64 Zeichen 0-9a-f")
+	}
+	if err := httpsQuelle(fw.Quelle); err != nil {
+		add("firmware.quelle: %v", err)
 	}
 }
 

@@ -59,13 +59,18 @@ const freigabe: WerkstattFreigabe = {
   notiz: null, erteiltAm: '2026-11-02T08:00:00Z', erteiltVon: 'Regel: neueste Fassung', beendetAm: null, beendetVon: null, zustand: 'laufend', grund: null,
   quelle: 'regel', edgeReleaseSeq: 12,
 };
-const freigabePfc: WerkstattFreigabePfc200 = { ...freigabe, id: 'p1', kennung: '2026-11-pfc200-1', boxArt: 'pfc200', openwrt: null, edgeLight: INDUSTRIE, edgeReleaseSeq: 21 };
+const FIRMWARE = {
+  fassung: '04.08.09(30)', datei: 'PFC-G2-Linux_update_V040809_30_rb45af5c7a3.wup', sha256: '0f95225a53c2d19df7588cc043f004f0ae5d4ac036d24a5b3596d414781161f9',
+  quelle: 'https://github.com/WAGO/pfc-firmware-sdk-G2/releases/download/FW30-V04.08.09/',
+};
+const freigabePfc: WerkstattFreigabePfc200 = { ...freigabe, id: 'p1', kennung: '2026-11-pfc200-1', boxArt: 'pfc200', openwrt: null, edgeLight: INDUSTRIE, edgeReleaseSeq: 21, firmware: FIRMWARE };
 const regel: WerkstattRegel = {
   zustand: 'laeuft', grund: null, neueste: 'edge-light-2026.11.1', openwrt: freigabe.openwrt, edgeLight: freigabe.edgeLight, releaseSeq: 12,
   freigabe: '2026-11-mango-1', vonHand: false, heute: 2, tagesgrenze: 40, angehalten: null, verlauf: [],
 };
 const regelPfc: WerkstattRegelPfc200 = {
   zustand: 'laeuft', grund: null, neueste: INDUSTRIE.fassung, openwrt: null, edgeLight: INDUSTRIE, releaseSeq: 21, freigabe: '2026-11-pfc200-1', heute: 2, tagesgrenze: 40,
+  firmware: FIRMWARE,
 };
 
 function ausZustand(name: string, ansicht: WerkstattAnsicht = zustaende[name]): WerkstattDienst {
@@ -207,7 +212,7 @@ describe('Werkstatt, PFC200: jeder Zustand des Dienstes', () => {
     fehler.mockRestore();
   });
 
-  it('Läuft: „PFC200 wird eingerichtet“, sechs Phasen, Edge Industrie, keine erfundene Minutenzahl', async () => {
+  it('Läuft: „PFC200 wird eingerichtet“, sieben Phasen, Firmware und Edge Industrie, keine erfundene Minutenzahl', async () => {
     werkstattDienst.mockResolvedValue(ausZustand('laeuft_netze'));
     const wsb = await waehlePfc200();
     expect(screen.getByRole('heading', { name: 'PFC200 wird eingerichtet' })).toBeInTheDocument();
@@ -215,20 +220,29 @@ describe('Werkstatt, PFC200: jeder Zustand des Dienstes', () => {
     expect(screen.getByTestId('wsb-restzeit').textContent).not.toMatch(/\d+ Minute/);
     const schritte = screen.getByTestId('wsb-schritte');
     expect([...schritte.querySelectorAll('[data-phase]')].map((p) => p.getAttribute('data-phase')))
-      .toEqual(['erkannt', 'absichern', 'software', 'anmelden', 'probe', 'abnahme']);
+      .toEqual(['erkannt', 'firmware', 'absichern', 'software', 'anmelden', 'probe', 'abnahme']);
+    expect(schritte.querySelector('[data-schritt="firmware"]')).toHaveTextContent('03.10.08(22) -> 04.08.09(30), bestätigt');
     expect(schritte.querySelector('[data-schritt="erkennen"]')).toHaveTextContent('WAGO 750-8212 · Firmware 03.10.08(22)');
     expect(schritte.querySelector('[data-schritt="netze"]')).toHaveAttribute('data-zustand', 'lauf');
     expect(schritte.querySelector('[data-schritt="sps"]')).toBeNull();
     const jetzt = screen.getByTestId('wsb-jetzt');
-    expect(jetzt).toHaveTextContent('Schritt 13 von 17');
+    expect(jetzt).toHaveTextContent('Schritt 14 von 18');
     expect(jetzt).toHaveTextContent('Netze trennen, Firewall einschalten');
     expect(jetzt).toHaveTextContent('X1 wird das Kundennetz, X2 das Anlagennetz');
     expect(jetzt.textContent).not.toMatch(/meist/);
     const sw = screen.getAllByTestId('wsb-software')[0];
     expect(sw).toHaveTextContent('Freigabe 2026-11-pfc200-1');
     expect(within(sw).getByTestId('wsb-soft-edge-industrie')).toHaveTextContent('Edge Industrie 2026.11.0');
-    expect(within(sw).getByTestId('wsb-soft-firmware')).toHaveTextContent('bleibt, wie sie ist');
-    expect(within(sw).getByTestId('wsb-soft-firmware')).toHaveTextContent('Die Werkstatt liest sie nur und prüft sie nicht.');
+    expect(within(sw).getByTestId('wsb-soft-firmware')).toHaveTextContent('Firmware 04.08.09(30)');
+    expect(within(sw).getByTestId('wsb-soft-firmware')).toHaveTextContent('✓ aufgespielt, bestätigt');
+    expect(within(sw).getByTestId('wsb-soft-firmware')).toHaveTextContent('vorher: 03.10.08(22)');
+    expect(within(sw).getByTestId('wsb-soft-firmware').textContent).not.toMatch(/bleibt, wie sie ist/);
+    // Eine Zeile von vor dem Schritt firmware (ohne Firmware): Die Seite sagt, was damals galt.
+    werkstattFreigabenPfc200.mockResolvedValue([{ ...freigabePfc, firmware: null }]);
+    cleanup();
+    await waehlePfc200();
+    const alt = screen.getAllByTestId('wsb-software')[0];
+    expect(within(alt).getByTestId('wsb-soft-firmware')).toHaveTextContent('bleibt, wie sie ist');
     expect(within(sw).queryByTestId('wsb-soft-openwrt')).toBeNull();
     expect(screen.getByTestId('wsb-box')).toHaveTextContent('192.168.1.17');
     expect(wsb).toHaveTextContent('Werkstatt › PFC200');
@@ -353,7 +367,12 @@ describe('Werkstatt, PFC200: Übersicht und Seite der Box', () => {
     const technik = screen.getByTestId('ws-werkstatt-pfc200-technik');
     expect(technik).toHaveTextContent('edge-industrie-2026.11.0 (Release 21)');
     expect(technik).toHaveTextContent('Tunnel-Programm 666666666666…');
-    expect(technik).toHaveTextContent('Die Firmware des Geräts fasst die Werkstatt nicht an.');
+    // Die WAGO-Firmware, auf die die Werkstatt einen PFC200 bringt: fest im Code, mit Paket und Prüfsumme.
+    expect(technik.textContent).not.toMatch(/fasst die Werkstatt nicht an/);
+    const fw = screen.getByTestId('ws-werkstatt-pfc200-firmware');
+    expect(fw).toHaveTextContent('04.08.09(30)');
+    expect(fw).toHaveTextContent('PFC-G2-Linux_update_V040809_30_rb45af5c7a3.wup');
+    expect(fw).toHaveTextContent('hat ein PFC200 eine andere, bringt die Werkstatt ihn darauf');
     expect(screen.getByTestId('ws-freigaben-pfc200')).toHaveTextContent('2026-11-pfc200-1 · Regel · Edge Industrie 2026.11.0 · Release 21');
     expect(within(screen.getByTestId('ws-boxen')).getByText('PFC200')).toBeInTheDocument();
   });
@@ -403,7 +422,7 @@ describe('Werkstatt, PFC200: Übersicht und Seite der Box', () => {
     expect(screen.getByTestId('ws-zeile-hardware')).toHaveTextContent('WAGO PFC200 750-8212 (Edge Industrie)');
     expect(screen.getByTestId('ws-zeile-edge-light')).toHaveTextContent('edge-industrie-2026.11.0');
     expect(screen.getByTestId('ws-zeile-firmware')).toHaveTextContent('03.10.08(22)');
-    expect(screen.getByText('Firmware des Geräts (nur gelesen)')).toBeInTheDocument();
+    expect(screen.getByText('Firmware des Geräts (an der Abnahme)')).toBeInTheDocument();
     expect(screen.getByTestId('ws-zeile-artikel')).toHaveTextContent('750-8212');
     expect(screen.getByTestId('ws-zeile-seriennummer')).toHaveTextContent('SN-TEST-0001');
     expect(screen.getByTestId('ws-zeile-pruefsummen')).toHaveTextContent('Programm 444444444444… · Skripte 555555555555… · Tunnel-Programm 666666666666…');

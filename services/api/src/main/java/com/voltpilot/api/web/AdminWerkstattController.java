@@ -12,9 +12,11 @@ import com.voltpilot.api.werkstatt.FernlaufService;
 import com.voltpilot.api.werkstatt.LaufSeiteService;
 import com.voltpilot.api.werkstatt.FreigabeRepository;
 import com.voltpilot.api.werkstatt.FreigabeRepository.Abbild;
+import com.voltpilot.api.werkstatt.FreigabeRepository.Firmware;
 import com.voltpilot.api.werkstatt.FreigabeRepository.Programm;
 import com.voltpilot.api.werkstatt.FreigabeService;
 import com.voltpilot.api.werkstatt.WerkstattOpenWrt;
+import com.voltpilot.api.werkstatt.WerkstattPfc200Firmware;
 import com.voltpilot.api.werkstatt.WerkstattRegel;
 import com.voltpilot.api.werkstatt.WerkstattGehaeuseRepository;
 import com.voltpilot.api.werkstatt.WerkstattService;
@@ -139,16 +141,19 @@ public class AdminWerkstattController {
     /**
      * Eine Freigabe: {@code zustand} {@code laufend}, {@code beendet} oder
      * {@code abgelaufen}, {@code grund} in Worten, wenn sie nicht läuft.
+     * {@code firmware}: die WAGO-Firmware einer Zeile des PFC200 ({@code null}
+     * bei der Mango und bei Zeilen des PFC200 von vor dieser Spalte).
      */
     public record FreigabeDto(UUID id, String kennung, String boxArt, Instant gueltigAb, Instant gueltigBis,
             int obergrenze, Abbild openwrt, Programm edgeLight, String notiz, Instant erteiltAm, String erteiltVon,
-            Instant beendetAm, String beendetVon, String zustand, String grund, String quelle, Long edgeReleaseSeq) {
+            Instant beendetAm, String beendetVon, String zustand, String grund, String quelle, Long edgeReleaseSeq,
+            Firmware firmware) {
         static FreigabeDto of(FreigabeService.Stand st) {
             FreigabeRepository.Freigabe f = st.freigabe();
             return new FreigabeDto(f.id(), f.kennung(), f.boxArt(), f.gueltigAb(), f.gueltigBis(), f.obergrenze(),
                     f.openwrt(), f.edgeLight(), f.notiz(), f.erteiltAm(), name(f.erteiltVonName(), f.erteiltVon()),
                     f.beendetAm(), f.beendetVon() == null ? null : name(f.beendetVonName(), f.beendetVon()),
-                    st.zustand(), st.grund(), f.quelle(), f.edgeReleaseSeq());
+                    st.zustand(), st.grund(), f.quelle(), f.edgeReleaseSeq(), f.firmware());
         }
     }
 
@@ -162,8 +167,10 @@ public class AdminWerkstattController {
     /**
      * Der Stand der Werkstatt: {@code zustand} {@code laeuft}, {@code angehalten}
      * oder {@code wartet}; {@code grund} in Worten, wenn sie nicht nach der Regel
-     * läuft. {@code openwrt} steht fest im Code; {@code edgeLight} mit
-     * {@code releaseSeq} ist die neueste Fassung, wenn sie passt.
+     * läuft. {@code openwrt} (Mango) und {@code firmware} (PFC200, die
+     * WAGO-Firmware, auf die die Werkstatt ein Gerät bringt) stehen fest im
+     * Code; {@code edgeLight} mit {@code releaseSeq} ist die neueste Fassung,
+     * wenn sie passt.
      * {@code freigabe} ist die Kennung der Zeile, die der Dienst gerade bekommt
      * ({@code vonHand}: eine Freigabe von Hand im Übergang). {@code heute}:
      * verschiedene Boxen, die heute (Berliner Tag) eingelöst haben.
@@ -171,7 +178,7 @@ public class AdminWerkstattController {
      */
     public record RegelDto(String zustand, String grund, String neueste, Abbild openwrt, Programm edgeLight,
             Long releaseSeq, String freigabe, boolean vonHand, int heute, int tagesgrenze, BetriebDto angehalten,
-            List<BetriebDto> verlauf) {
+            List<BetriebDto> verlauf, Firmware firmware) {
         static RegelDto of(WerkstattRegel.Stand st, List<FreigabeRepository.Betrieb> verlauf) {
             WerkstattRegel.Soll soll = st.soll();
             FreigabeRepository.Freigabe f = st.freigabe();
@@ -180,7 +187,8 @@ public class AdminWerkstattController {
                     soll == null ? null : soll.edgeLight(),
                     soll == null ? null : soll.releaseSeq(), f == null ? null : f.kennung(), st.vonHand(),
                     st.heute(), st.tagesgrenze(), st.angehalten() == null ? null : BetriebDto.of(st.angehalten()),
-                    verlauf.stream().map(BetriebDto::of).toList());
+                    verlauf.stream().map(BetriebDto::of).toList(),
+                    soll == null ? (st.pfc200() ? WerkstattPfc200Firmware.FW30 : null) : soll.firmware());
         }
     }
 

@@ -5,14 +5,16 @@
  * Light).
  *
  * Was die Werkstatt an ihm tut und was nicht:
+ * - Sie bringt ihn zuerst auf die WAGO-Firmware der Freigabe, wenn er eine
+ *   andere hat (Schritt `firmware`, wie WAGOupload: Paket prüfen, aufspielen,
+ *   nach den Neustarts dasselbe Gerät wiedererkennen und bestätigen).
  * - Sie richtet Zugänge, Notfall-Schlüssel, das Grundprogramm, Edge Industrie,
  *   Wartungstunnel und die zwei Netze ein und nimmt ihn mit zwölf Prüfungen ab.
  * - Sie hat einen Schritt für die SPS, aber nur das Grundprogramm (die
  *   Boot-Applikation des Basisprojekts, nur Firmware 04.xx oder neuer): kein
  *   Anlagenprogramm, keine Koppelprobe; Einstellungen und Modbus-Server der
  *   Laufzeit (CODESYS) jenseits davon bleiben unberührt.
- * - Die Firmware liest sie, außer für den Schritt Grundprogramm (ihre
- *   Hauptlinie). Ihr Stand steht als Angabe an der Abnahme.
+ * - Der Stand der Firmware steht als Angabe an der Abnahme.
  *
  * Reines Modul: kein React, kein Netzwerk, keine Abhängigkeit zu
  * `werkstattBank.ts` oder `werkstattLauf.ts` (beide lesen von hier).
@@ -38,14 +40,17 @@ export const PRUEFUNGEN_PFC200_WORT = zahlwort(PRUEFUNGEN_PFC200.length);
 // ── Phasen und Schritte ────────────────────────────────────────────────────
 
 /**
- * Sechs Phasen in Alltagsworten, in der Reihenfolge des Laufs (Vertrag
- * werkstatt-ansicht-v1, `lauf.box_art` = `pfc200`). Eine Phase „Steuerung“
- * gibt es nicht: Nur das Grundprogramm (Schritt `grundprogramm`, Phase
- * Software) gehört in die Werkstatt, nicht das Anlagenprogramm.
+ * Sieben Phasen in Alltagsworten, in der Reihenfolge des Laufs (Vertrag
+ * werkstatt-ansicht-v1, `lauf.box_art` = `pfc200`). Die Firmware hat ihre
+ * eigene Phase: Sie dauert am längsten und kommt vor allem anderen auf das
+ * Gerät. Eine Phase „Steuerung“ gibt es nicht: Nur das Grundprogramm (Schritt
+ * `grundprogramm`, Phase Software) gehört in die Werkstatt, nicht das
+ * Anlagenprogramm.
  */
 export const PHASEN_PFC200 = [
   { id: 'erkannt', titel: 'Erkannt', klein: 'PFC200 erkannt, Firmware gelesen', schritte: ['erkennen', 'docker'] },
-  { id: 'absichern', titel: 'Absichern', klein: 'Dateien der Freigabe, drei Passwörter, Notfall-Schlüssel', schritte: ['fassungen', 'internet', 'zugaenge', 'notfall'] },
+  { id: 'firmware', titel: 'Firmware', klein: 'Dateien der Freigabe, Firmware auf den Stand der Freigabe', schritte: ['fassungen', 'firmware'] },
+  { id: 'absichern', titel: 'Absichern', klein: 'Internet über die Brücke, drei Passwörter, Notfall-Schlüssel', schritte: ['internet', 'zugaenge', 'notfall'] },
   { id: 'software', titel: 'Software', klein: `Grundprogramm und ${EDGE_INDUSTRIE} einspielen`, schritte: ['grundprogramm', 'programm', 'direktvermarktung'] },
   { id: 'anmelden', titel: 'Bei VoltPilot anmelden', klein: 'Geräteschlüssel und Wartungstunnel', schritte: ['tunnel_schluessel', 'einloesen', 'tunnel_adresse', 'tunnel'] },
   { id: 'probe', titel: 'Netze trennen und Probe', klein: 'Zwei Buchsen, Neustart, Anmeldung über den Tunnel', schritte: ['netze', 'neustart', 'probe'] },
@@ -67,7 +72,11 @@ export const SCHRITT_TEXT_PFC200: Record<string, { titel: string; tut: string }>
   },
   fassungen: {
     titel: 'Dateien der Freigabe bereitlegen',
-    tut: `Lädt ${EDGE_INDUSTRIE}, den Skriptstand und das Tunnel-Programm der Freigabe und prüft jede Prüfsumme und die Signatur.`,
+    tut: `Lädt ${EDGE_INDUSTRIE}, den Skriptstand, das Tunnel-Programm und das Firmware-Paket der Freigabe und prüft jede Prüfsumme und die Signatur.`,
+  },
+  firmware: {
+    titel: 'Firmware auf den Stand der Freigabe bringen',
+    tut: 'Hat der PFC200 eine andere Firmware als die Freigabe, spielt der Dienst sie auf wie WAGOupload: Paket prüfen, aufspielen, nach den Neustarts dasselbe Gerät wiedererkennen und bestätigen. Das dauert bis zu 40 Minuten; Strom und Kabel bleiben stecken. Hat er sie schon, ändert sich nichts.',
   },
   internet: {
     titel: 'Internet über die Brücke (befristet), Uhr stellen',
@@ -125,6 +134,8 @@ export const FALL_CODES_PFC200 = [
   'pfc_kein_grundprogramm',
   'pfc_grundprogramm_fremd',
   'pfc_grundprogramm_laedt_nicht',
+  'pfc_firmware_unterbrochen',
+  'pfc_firmware_abgelehnt',
 ] as const;
 
 /**
@@ -144,6 +155,9 @@ export const WAS_PFC200: Record<string, string> = {
   pfc_kein_grundprogramm: 'Die Fassung, die die Werkstatt gerade aufspielt, trägt noch kein Grundprogramm. Am Gerät wurde nichts geändert.',
   pfc_grundprogramm_fremd: 'Auf der SPS liegt schon eine Boot-Applikation, die nicht das Grundprogramm dieser Werkstatt ist. Der Dienst überschreibt sie nie von selbst.',
   pfc_grundprogramm_laedt_nicht: 'Die CODESYS-Laufzeit ließ sich nicht neu starten, oder das Grundprogramm läuft danach nicht nachweisbar.',
+  pfc_firmware_unterbrochen:
+    'Das Firmware-Update kam nicht rechtzeitig zu Ende. Der PFC200 macht es selbst fertig oder kehrt von selbst zur alten Firmware zurück; danach antwortet er wieder unter der festen Adresse.',
+  pfc_firmware_abgelehnt: 'Die Firmware der Freigabe lässt sich auf diesem PFC200 so nicht aufspielen. Vor dem Aufspielen bleibt am Gerät alles, wie es war.',
   bruecke_nicht_bereit:
     'Die Brücke der Werkbank - ein kleiner Rechner (Raspberry Pi) mit dem orangen Kabel - antwortet nicht. Über sie erreicht der Dienst den PFC200; sie ist nicht der PFC200 selbst.',
   bruecke_weg:
@@ -167,6 +181,7 @@ export const WAS_PFC200: Record<string, string> = {
 /** Ein Satz nach den Schritten eines Falls. */
 export const NACH_PFC200: Record<string, string> = {
   pfc_passwort: 'Nach dem Werksreset bekommt er eine neue Referenz; die alte bleibt im Register als Verlauf stehen.',
+  pfc_firmware_unterbrochen: 'Der nächste Lauf liest, welche Firmware drauf ist: Ein unbestätigtes Update der Freigabe bestätigt er, sonst spielt er sie neu auf.',
 };
 
 // ── Handgriffe am Gerät (je einer mit Bild) ────────────────────────────────
@@ -258,8 +273,20 @@ export const HANDGRIFF_KABEL_X2: readonly HandgriffSchritt[] = [
 /** Das Gerät an der Werkbank, wie es angeschlossen wird. */
 export const PFC200_ANGESCHLOSSEN: PfcAnsicht = { schalter: 'run', rst: false, sys: 'aus', kabel: 'x2' };
 
+/**
+ * Warten, bis das Firmware-Update von selbst zu Ende ist (`pfc_firmware_unterbrochen`): SYS stetig grün, Strom und
+ * Kabel bleiben stecken. Danach „Nochmal versuchen“.
+ */
+export const HANDGRIFF_FIRMWARE_WARTEN: readonly HandgriffSchritt[] = [
+  {
+    kurz: 'Warten, bis SYS stetig grün leuchtet',
+    text: 'Strom und Kabel stecken lassen und warten, bis die Leuchte SYS stetig grün leuchtet - bis zu 15 Minuten. Dann „Nochmal versuchen“ drücken.',
+    bild: { schalter: 'run', rst: false, sys: 'gruen', kabel: 'x2' },
+  },
+];
+
 /** Welches Bild eine Fall-Seite zeigt (`werkstattLauf.Bild`). */
-export type PfcBild = 'pfc-anschluss' | 'pfc-adresse' | 'pfc-werksreset' | 'pfc-reset-adresse' | 'pfc-run' | 'pfc-x2';
+export type PfcBild = 'pfc-anschluss' | 'pfc-adresse' | 'pfc-werksreset' | 'pfc-reset-adresse' | 'pfc-run' | 'pfc-x2' | 'pfc-firmware-warten';
 
 /**
  * Werksreset UND feste Adresse als EINE Folge (nicht zwei Kästen, die wie zwei
@@ -278,6 +305,7 @@ export const PFC_BILD: Record<PfcBild, { titel: string; schritte: readonly Handg
   'pfc-reset-adresse': { titel: 'Werksreset, dann die feste Adresse geben', schritte: HANDGRIFF_RESET_UND_ADRESSE },
   'pfc-run': { titel: 'Betriebsartenschalter auf RUN', schritte: HANDGRIFF_SCHALTER_RUN },
   'pfc-x2': { titel: 'Kabel in die Buchse X2', schritte: HANDGRIFF_KABEL_X2 },
+  'pfc-firmware-warten': { titel: 'Warten, bis das Firmware-Update zu Ende ist', schritte: HANDGRIFF_FIRMWARE_WARTEN },
 };
 
 /**
@@ -289,6 +317,7 @@ export const FALL_BILDER_PFC200: Record<string, readonly PfcBild[]> = {
   pfc_passwort: ['pfc-reset-adresse'],
   pfc_schalter_stop: ['pfc-run'],
   pfc_kabel_x1: ['pfc-x2'],
+  pfc_firmware_unterbrochen: ['pfc-firmware-warten'],
   box_weg: ['pfc-adresse'],
   keine_box: ['pfc-anschluss', 'pfc-adresse'],
   kein_kabel: ['pfc-anschluss'],
@@ -311,7 +340,7 @@ export const ADMIN_PASSWORT_SATZ =
 export const CODESYS_SATZ =
   'CODESYS, die Web-Oberfläche und SSH erreichen den PFC200 an beiden Buchsen: an X1 im Kundennetz (auch per VPN dorthin) und an X2 im Anlagennetz. Über die Fernwartung im offenen Fenster: CODESYS unter <Box-Adresse>:11740, die Web-Oberfläche unter https://<Box-Adresse>.';
 export const SPS_SATZ =
-  'Die Werkstatt hat kein SPS-Programm geladen und die Laufzeit (CODESYS) nicht angefasst. Die Firmware hat sie nur gelesen.';
+  'Die Werkstatt hat kein SPS-Programm geladen und die Laufzeit (CODESYS) nicht angefasst. Die Firmware hat sie auf den Stand der Freigabe gebracht.';
 
 /** Der Befehl, mit dem der Betreiber die drei Zugänge entschlüsselt. */
 export const AGE_BEFEHL = 'age -d -i <Schlüssel „Box-Passwörter“>';
@@ -333,9 +362,20 @@ export interface EdgeIndustrieFassung {
   wartungSha256: string;
 }
 
+/** Die WAGO-Firmware einer Freigabe für den PFC200, fest im Code der API (`WerkstattPfc200Firmware`). */
+export interface Pfc200Firmware {
+  /** Wie das Gerät sie nennt: „04.08.09(30)“. */
+  fassung: string;
+  /** Das Update-Paket (.wup) von WAGO. */
+  datei: string;
+  sha256: string;
+  quelle: string;
+}
+
 /**
  * Der Stand der Werkstatt für den PFC200 (`/api/v1/admin/werkstatt/regel?geraet=pfc200`).
- * `openwrt` ist null: Die Firmware des Geräts fasst die Werkstatt nicht an.
+ * `openwrt` ist null; `firmware` nennt die WAGO-Firmware, auf die die Werkstatt ein Gerät bringt (fehlt bei einer
+ * API vor diesem Feld).
  */
 export interface WerkstattRegelPfc200 {
   zustand: 'laeuft' | 'angehalten' | 'wartet';
@@ -343,6 +383,7 @@ export interface WerkstattRegelPfc200 {
   neueste: string | null;
   openwrt: null;
   edgeLight: EdgeIndustrieFassung | null;
+  firmware?: Pfc200Firmware | null;
   releaseSeq: number | null;
   freigabe: string | null;
   heute: number;
@@ -372,7 +413,8 @@ export interface Pfc200Zeile {
 
 export function pfc200Zeile(r: WerkstattRegelPfc200): Pfc200Zeile {
   if (r.zustand === 'laeuft' && r.edgeLight) {
-    return { ton: 'ok', text: `${PFC200_NAME}: ${EDGE_INDUSTRIE} ${edgeIndustrieKurz(r.edgeLight.fassung)}` };
+    const fw = r.firmware ? ` · Firmware ${r.firmware.fassung}` : '';
+    return { ton: 'ok', text: `${PFC200_NAME}: ${EDGE_INDUSTRIE} ${edgeIndustrieKurz(r.edgeLight.fassung)}${fw}` };
   }
   if (r.zustand === 'angehalten') return { ton: 'warn', text: `${PFC200_NAME}: angehalten, wie die ganze Werkstatt` };
   return { ton: 'warn', text: `${PFC200_NAME} wartet: ${r.grund ?? 'Gerade passt keine Fassung.'}` };

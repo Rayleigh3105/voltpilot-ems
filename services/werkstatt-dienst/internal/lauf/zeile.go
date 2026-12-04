@@ -94,6 +94,9 @@ var zeilen = map[string]func(protokoll.Beleg) string{
 		}
 		return teile(wenn(wert(b, "freigabe"), "Freigabe %"), "Prüfsummen = Freigabe", m)
 	},
+	// PFC200: die WAGO-Firmware, etwa „03.10.08(22) -> 04.08.09(30), bestätigt, in 14m2s“
+	// oder „04.08.09(30) wie die Freigabe: nichts aufgespielt“.
+	"firmware": func(b protokoll.Beleg) string { return wert(b, "firmware") },
 	"openwrt": func(b protokoll.Beleg) string {
 		box, dienst := wert(b, "sha256_box"), wert(b, "sha256_dienst")
 		if box != "" && box == dienst {

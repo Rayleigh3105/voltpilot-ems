@@ -1,0 +1,69 @@
+#!/bin/sh
+# fwupdate status [-q] [-t] | activate | start --path <buendel> | finish | cancel | clear
+#
+# Das Update-Werkzeug der Firmware (WAGO/pfc-firmware-sdk-G2,
+# shared_public/fwupdate/scripts, in FW22 und FW30 gleich): Zustaende inactive,
+# prepared, update started, unconfirmed, finished, error. Den Neustart mit dem
+# neuen System und die Rueckkehr zur alten Firmware ohne finish spielt die
+# Go-Attrappe nach (internal/attrappe/pfc200.go, waechter).
+#
+# Zustand: fwupdate/status, fwupdate/info, fwupdate/start (Auftrag an die
+# Go-Attrappe: der Pfad des Buendels).
+. "$(dirname "$0")/attrappe.sh"
+stand() { lies fwupdate/status inactive; }
+case "${1:-}" in
+  status)
+    echo "status=$(stand)"
+    echo "percent=$(lies fwupdate/percent 0)"
+    echo "errcode=$(lies fwupdate/errcode 0)"
+    echo "info=$(lies fwupdate/info '')"
+    ;;
+  activate)
+    case "$(stand)" in
+      inactive | finished | error) ;;
+      *) falsch "FW-Update already active ($(stand))" ;;
+    esac
+    mkdir -p "$W/tmp/fwupdate"
+    rm -f "$W/var/lib/pfc-attrappe/codesys/laeuft"
+    setze fwupdate/errcode 0
+    setze fwupdate/info "prepared for update"
+    setze fwupdate/status prepared
+    merke "activate"
+    ;;
+  start)
+    [ "${2:-}" = --path ] && [ -n "${3:-}" ] || falsch "Missing update path parameter"
+    [ "$(stand)" = prepared ] || falsch "FW-Update not prepared ($(stand))"
+    [ -f "$3" ] || falsch "Unable to determine RAUC update file under \"$3\""
+    merke "start --path $3"
+    setze fwupdate/status "update started"
+    setze fwupdate/info "rauc install"
+    # Zuletzt: Den Auftrag nimmt die Go-Attrappe sofort an und startet das
+    # Geraet neu (am Geraet laeuft das Update losgeloest vom Werkzeug).
+    setze fwupdate/start "$3"
+    ;;
+  finish)
+    [ "$(stand)" = unconfirmed ] || falsch "FW-Update not unconfirmed ($(stand))"
+    setze fwupdate/status finished
+    setze fwupdate/info "finished"
+    rm -f "$Z/fwupdate/unbestaetigt_seit"
+    case "$(cat "$W/etc/specific/rtsversion" 2>/dev/null)" in
+      1 | 3) mkdir -p "$Z/codesys" && touch "$Z/codesys/laeuft" ;;
+    esac
+    merke "finish"
+    ;;
+  cancel)
+    case "$(stand)" in
+      prepared | init)
+        setze fwupdate/status inactive
+        setze fwupdate/info "canceled"
+        ;;
+      *) falsch "nothing to cancel ($(stand))" ;;
+    esac
+    merke "cancel"
+    ;;
+  clear)
+    setze fwupdate/status inactive
+    merke "clear"
+    ;;
+  *) falsch "unknown command ${1:-}" ;;
+esac

@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.voltpilot.api.enrollment.TestPki;
+import com.voltpilot.api.werkstatt.WerkstattPfc200Firmware;
 import com.voltpilot.api.werkstatt.EinloesenVertrag;
 import com.voltpilot.api.werkstatt.WerkstattPruefungen;
 import java.nio.charset.StandardCharsets;
@@ -214,6 +215,14 @@ class WerkstattPfc200ApiTest {
         assertThat(e.get("programm_sha256").asText()).isEqualTo(WerkstattTestFassung.INDUSTRIE_PROGRAMM_SHA);
         assertThat(e.get("skripte_sha256").asText()).isEqualTo(WerkstattTestFassung.INDUSTRIE_SKRIPTE_SHA);
         assertThat(e.get("wartung_sha256").asText()).isEqualTo(WerkstattTestFassung.INDUSTRIE_WARTUNG_SHA);
+        // Die WAGO-Firmware, auf die der Lauf das Gerät bringt: fest im Code, in der Zeile festgehalten.
+        JsonNode fw = f.get("firmware");
+        assertThat(fw.get("fassung").asText()).isEqualTo(WerkstattPfc200Firmware.FW30.fassung()).isEqualTo("04.08.09(30)");
+        assertThat(fw.get("datei").asText()).isEqualTo(WerkstattPfc200Firmware.FW30.datei());
+        assertThat(fw.get("sha256").asText()).isEqualTo(WerkstattPfc200Firmware.FW30.sha256());
+        assertThat(fw.get("quelle").asText()).isEqualTo(WerkstattPfc200Firmware.FW30.quelle());
+        assertThat(adminJdbc.queryForObject("SELECT firmware_fassung FROM werkstatt_freigabe WHERE kennung = ?",
+                String.class, f.get("kennung").asText())).isEqualTo("04.08.09(30)");
         // Dieselbe Zeile beim zweiten Mal.
         assertThat(json.readTree(send(HttpMethod.GET, DIENST + "/freigabe?boxArt=pfc200", dienst, null).getBody())
                 .get("kennung").asText()).isEqualTo(f.get("kennung").asText());
@@ -226,6 +235,7 @@ class WerkstattPfc200ApiTest {
         assertThat(m.get("edge_light").get("fassung").asText()).isEqualTo(FASSUNG);
         assertThat(m.get("edge_light").has("wartung_sha256")).isFalse();
         assertThat(m.has("edge_industrie")).isFalse();
+        assertThat(m.has("firmware")).isFalse();
 
         // Verwaltung: die Regel je Gerät; ohne Gerät bleibt alles bei der Mango, wie das Portal es heute liest.
         JsonNode regel = json.readTree(send(HttpMethod.GET, ADMIN + "/regel?geraet=pfc200", admin, null).getBody());
@@ -236,22 +246,26 @@ class WerkstattPfc200ApiTest {
         assertThat(regel.get("edgeLight").get("wartungSha256").asText())
                 .isEqualTo(WerkstattTestFassung.INDUSTRIE_WARTUNG_SHA);
         assertThat(regel.get("freigabe").asText()).isEqualTo(f.get("kennung").asText());
+        assertThat(regel.get("firmware").get("fassung").asText()).isEqualTo("04.08.09(30)");
         JsonNode regelMango = json.readTree(send(HttpMethod.GET, ADMIN + "/regel", admin, null).getBody());
         assertThat(regelMango.get("neueste").asText()).isEqualTo(FASSUNG);
         assertThat(regelMango.get("openwrt").get("fassung").asText()).isNotBlank();
         assertThat(regelMango.get("edgeLight").has("wartungSha256")).isFalse();
+        assertThat(regelMango.get("firmware").isNull()).isTrue();
         assertThat(send(HttpMethod.GET, ADMIN + "/regel?geraet=pi", admin, null).getStatusCode())
                 .isEqualTo(HttpStatus.BAD_REQUEST);
         JsonNode liste = json.readTree(send(HttpMethod.GET, ADMIN + "/freigaben", admin, null).getBody());
         assertThat(liste).isNotEmpty().allSatisfy(z -> {
             assertThat(z.get("boxArt").asText()).isEqualTo("mango");
             assertThat(z.get("openwrt").get("fassung").asText()).isNotBlank();
+            assertThat(z.get("firmware").isNull()).isTrue();
         });
         JsonNode listePfc = json.readTree(send(HttpMethod.GET, ADMIN + "/freigaben?geraet=pfc200", admin, null).getBody());
         assertThat(listePfc).hasSize(1);
         assertThat(listePfc.get(0).get("boxArt").asText()).isEqualTo("pfc200");
         assertThat(listePfc.get(0).get("openwrt").isNull()).isTrue();
         assertThat(listePfc.get(0).get("edgeLight").get("fassung").asText()).isEqualTo(INDUSTRIE);
+        assertThat(listePfc.get(0).get("firmware").get("datei").asText()).isEqualTo(WerkstattPfc200Firmware.FW30.datei());
     }
 
     @Test
@@ -436,8 +450,29 @@ class WerkstattPfc200ApiTest {
             assertThatThrownBy(() -> eigentuemer().update("INSERT INTO werkstatt_freigabe " + spalten + "VALUES ("
                     + z.werte() + ")")).as(z.name()).rootCause().hasMessageContaining(z.constraint());
         }
-        // Eine Zeile ändert sich nur an ihrem Ende, auch nicht am Tunnel-Programm.
+        // Die WAGO-Firmware nur beim PFC200, ganz oder gar nicht, in der Form des Geräts.
+        String spaltenFw = "(kennung, box_art, gueltig_ab, gueltig_bis, obergrenze, openwrt_fassung, openwrt_datei, "
+                + "openwrt_sha256, openwrt_quelle, edge_fassung, edge_quelle, edge_programm_sha256, edge_skripte_sha256, "
+                + "edge_wartung_sha256, erteilt_von, quelle, edge_release_seq, firmware_fassung, firmware_datei, "
+                + "firmware_sha256, firmware_quelle) ";
+        String fw = ", '04.08.09(30)', 'PFC-G2-Linux_update_V040809_30_rb45af5c7a3.wup', " + sha
+                + ", 'https://github.com/WAGO/'";
+        for (Zeile z : List.of(
+                new Zeile("Mango mit Firmware", "'t-8', 'mango', " + zeit + ow + light + "NULL" + ende + fw,
+                        "werkstatt_freigabe_firmware_chk"),
+                new Zeile("Firmware ohne Prüfsumme", "'t-9', 'pfc200', " + zeit + keins + industrie + sha + ende
+                        + fw.replace(sha, "NULL"), "werkstatt_freigabe_firmware_chk"),
+                new Zeile("Firmware ohne Firmware-Nummer", "'t-10', 'pfc200', " + zeit + keins + industrie + sha + ende
+                        + fw.replace("04.08.09(30)", "04.08.09"), "werkstatt_freigabe_firmware_chk"),
+                new Zeile("Abbild statt Update-Paket", "'t-11', 'pfc200', " + zeit + keins + industrie + sha + ende
+                        + fw.replace(".wup", ".img"), "werkstatt_freigabe_firmware_chk"))) {
+            assertThatThrownBy(() -> eigentuemer().update("INSERT INTO werkstatt_freigabe " + spaltenFw + "VALUES ("
+                    + z.werte() + ")")).as(z.name()).rootCause().hasMessageContaining(z.constraint());
+        }
+        // Eine Zeile ändert sich nur an ihrem Ende, auch nicht am Tunnel-Programm und nicht an der Firmware.
         assertThatThrownBy(() -> eigentuemer().update("UPDATE werkstatt_freigabe SET edge_wartung_sha256 = " + sha
+                + " WHERE box_art = 'pfc200'")).rootCause().hasMessageContaining("nur ihr Ende");
+        assertThatThrownBy(() -> eigentuemer().update("UPDATE werkstatt_freigabe SET firmware_fassung = '04.09.01(31)'"
                 + " WHERE box_art = 'pfc200'")).rootCause().hasMessageContaining("nur ihr Ende");
         // Eine Box im Register ist Edge Light, Edge App oder Edge Industrie, sonst nichts.
         assertThatThrownBy(() -> eigentuemer().update("UPDATE werkstatt_box SET box_art = 'pfc200' WHERE edge_ref = ?",

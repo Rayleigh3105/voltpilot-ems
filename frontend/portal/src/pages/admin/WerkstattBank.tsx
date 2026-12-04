@@ -384,7 +384,8 @@ function SoftwareKarte({ sw, titel, neuer, testId = 'wsb-software' }: { sw: Soft
         Freigabe <b>{sw.freigabe}</b>
       </p>
       {sw.pakete.map(paket)}
-      {sw.geraet === 'pfc200' && (
+      {/* Ein Dienst vor dem Schritt firmware: Die Freigabe nennt keine Firmware, die Werkstatt liest sie nur. */}
+      {sw.geraet === 'pfc200' && !sw.pakete.some((p) => p.id === 'firmware') && (
         <div className="vp-wsl-paket" data-testid="wsb-soft-firmware">
           <strong>Firmware des PFC200</strong>
           <span className="vp-wsl-pruef offen">bleibt, wie sie ist</span>
@@ -614,10 +615,18 @@ function FallHaupt({
   uhr: number;
 }) {
   const b = BANNER[seite.art];
+  // Ein Handgriff, nach dem der Dienst NICHT von selbst weitermacht (am PFC200 bruecke_weg, pfc_firmware_unterbrochen):
+  // Der Satz darunter sagt „Hier geht es nicht von selbst weiter“, also darf der Kopf nicht das Gegenteil sagen.
+  const satz =
+    seite.art === 'hand' && !seite.selbst
+      ? seite.knoepfe.some((k) => k.art === 'nochmal')
+        ? 'Danach geht es mit „Nochmal versuchen“ weiter.'
+        : 'Danach geht es nicht von selbst weiter.'
+      : b.satz;
   return (
     <>
       <p className={`vp-wsb-hinweis${b.klasse}`} data-testid="wsb-fall-banner" data-art={seite.art}>
-        <strong>{b.text}</strong> {b.satz}
+        <strong>{b.text}</strong> {satz}
       </p>
       <h4 className="vp-wsb-h" data-testid="wsb-fall-titel">{seite.titel}</h4>
       <p className="vp-wsb-sub" data-testid="wsb-fall-was">{seite.was}</p>

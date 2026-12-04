@@ -403,8 +403,9 @@ function WerkstattStandKarte({
                       {pe.fassung} (Release {pfc200.releaseSeq}) · Programm <code>{kurzSha(pe.programmSha256)}</code> · Skripte{' '}
                       <code>{kurzSha(pe.skripteSha256)}</code> · Tunnel-Programm <code>{kurzSha(pe.wartungSha256)}</code>
                       <small>
-                        aus dem signierten Manifest; Quelle {pe.quelle}. Freigabe {pfc200.freigabe ?? '–'} (Regel). Die Firmware
-                        des Geräts fasst die Werkstatt nicht an.
+                        aus dem signierten Manifest; Quelle {pe.quelle}. Freigabe {pfc200.freigabe ?? '–'} (Regel).
+                        {/* Eine API vor der Firmware in der Freigabe: Damals fasste die Werkstatt sie nicht an. */}
+                        {!pfc200.firmware && ' Die Firmware des Geräts fasst die Werkstatt nicht an.'}
                       </small>
                     </>
                   ) : (
@@ -414,6 +415,17 @@ function WerkstattStandKarte({
                     </>
                   )}
                 </dd>
+                {pfc200.firmware && (
+                  <>
+                    <dt>Firmware (PFC200)</dt>
+                    <dd data-testid="ws-werkstatt-pfc200-firmware">
+                      {pfc200.firmware.fassung} · <code>{kurzSha(pfc200.firmware.sha256)}</code>
+                      <small>
+                        fest im Code, <code>{pfc200.firmware.datei}</code>; hat ein PFC200 eine andere, bringt die Werkstatt ihn darauf.
+                      </small>
+                    </dd>
+                  </>
+                )}
               </>
             )}
             <dt>Heute</dt>
@@ -453,6 +465,7 @@ function WerkstattStandKarte({
                   <li key={f.id}>
                     <strong>{f.kennung}</strong> · Regel · {EDGE_INDUSTRIE} {f.edgeLight.fassung.replace(/^edge-industrie-/, '')}
                     {f.edgeReleaseSeq != null ? ` · Release ${f.edgeReleaseSeq}` : ''}
+                    {f.firmware ? ` · Firmware ${f.firmware.fassung}` : ''}
                     {f.zustand !== 'laufend' ? ` · ${f.zustand}` : ''}
                   </li>
                 ))}

@@ -13,6 +13,7 @@ const (
 	titelErkennenHalb      = "Halb eingerichteten PFC200 erkennen"
 	titelDocker            = "Docker ausschalten"
 	titelFassungen         = "Fassungen der Freigabe bereitlegen"
+	titelFirmware          = "Firmware auf den Stand der Freigabe bringen"
 	titelInternet          = "Internet über die Brücke (befristet) und Uhr stellen"
 	titelZugaenge          = "Zugänge: drei Passwörter, Anmeldung nur noch mit Schlüssel"
 	titelNotfall           = "Notfall-Schlüssel"
@@ -47,6 +48,11 @@ const (
 	FesteAdresseHandgriff = "Betriebsartenschalter auf STOP, Reset-Taster (RST) länger als 8 Sekunden halten, bis die Leuchte SYS orange blinkt, dann den Schalter wieder auf RUN."
 	SchalterAufRun        = "Den Betriebsartenschalter des PFC200 auf RUN stellen. Der Dienst macht von selbst weiter."
 	KabelInX2             = "Das orange Kabel WERKSTATT in die Buchse X2 des PFC200 stecken, die Buchse X1 bleibt leer. Der Dienst macht von selbst weiter."
+	// FirmwareUnterbrochen ist der Handgriff, wenn ein Firmware-Update nicht
+	// in seiner Frist zu Ende kam (Fall PFCFirmwareUnterbrochen): Das Gerät
+	// macht es selbst fertig oder kehrt selbst zur alten Firmware zurück und
+	// antwortet danach wieder unter der festen Adresse.
+	FirmwareUnterbrochen = "Strom und Kabel am PFC200 stecken lassen und warten, bis die Leuchte SYS stetig grün leuchtet (bis zu 15 Minuten): Er macht das Firmware-Update selbst fertig oder kehrt von selbst zur alten Firmware zurück. Dann „Nochmal versuchen“ drücken."
 	// DockerAus ist der Handgriff, wenn der Dienst Docker nicht selbst
 	// ausschalten konnte (Schritt docker, Fall PFCDockerAn): der Fallback von Hand.
 	DockerAus = "In der Web-Oberfläche des PFC200 (WBM) unter „Docker“ den Dienst ausschalten. Dann das orange Kabel kurz abziehen."

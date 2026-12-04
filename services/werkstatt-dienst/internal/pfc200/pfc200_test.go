@@ -55,7 +55,7 @@ func TestMain(m *testing.M) {
 // Zustand, auf den es wartet. Knappe Fristen ließen die Tests unter Last
 // wackeln (ein Test, der eine Frist wirklich ablaufen lässt, setzt sie selbst).
 var kurz = pfc200.Zeiten{Takt: 20 * time.Millisecond, Verbinden: 20 * time.Second, Neustart: 2 * time.Minute, Netz: time.Minute, Programm: time.Minute,
-	Tunnel: time.Minute, Schalter: 2 * time.Minute, SSHDienst: 2 * time.Minute, Firewall: 2 * time.Minute}
+	Tunnel: time.Minute, Schalter: 2 * time.Minute, SSHDienst: 2 * time.Minute, Firewall: 2 * time.Minute, Firmware: 2 * time.Minute}
 
 // testFrist begrenzt einen ganzen Lauf im Test (nur der Fehlerfall erreicht sie).
 const testFrist = 10 * time.Minute
@@ -84,6 +84,8 @@ type aufbau struct {
 	// vorschluessel: der Lauf-Schlüssel eines früheren, nicht fertigen Laufs,
 	// den der Dienst dem Lauf für Punkt 2 mitgibt (fahre ruft SetzeVorschluessel).
 	vorschluessel ssh.Signer
+	// freigabeFirmware: die Firmware, die die Freigabe nennt (leer: attrappe.FirmwareSoll).
+	freigabeFirmware string
 	// manifestStatt ersetzt das Manifest des Release (mit seiner Signatur).
 	manifestStatt, signaturStatt                 []byte
 	manifestOhneTunnel, signaturOhneTunnel       []byte
@@ -129,6 +131,10 @@ func neu(t *testing.T, einstellungen ...func(*aufbau)) *aufbau {
 		skripte = attrappe.SkripteTarGzPFC200OhneVermarkter(t)
 	}
 	grundprogramm := attrappe.GrundprogrammTarGzPFC200(t)
+	if a.freigabeFirmware == "" {
+		a.freigabeFirmware = attrappe.FirmwareSoll
+	}
+	wupName, wup := attrappe.WupPFC200(t, a.freigabeFirmware)
 	manifest := attrappe.ManifestPFC200MitGrundprogramm(fassung, 77, summe(programm), "industrie", summe(skripte), summe(tunnel), summe(grundprogramm))
 	wurzel := attrappe.NeueSignierteWurzel(t)
 	signatur := wurzel.SigniereManifest(t, manifest)
@@ -162,6 +168,8 @@ func neu(t *testing.T, einstellungen ...func(*aufbau)) *aufbau {
 			_, _ = w.Write(tunnel)
 		case "/edge/" + fassungen.GrundprogrammDatei:
 			_, _ = w.Write(grundprogramm)
+		case "/wago/" + wupName:
+			_, _ = w.Write(wup)
 		default:
 			http.NotFound(w, r)
 		}
@@ -171,6 +179,7 @@ func neu(t *testing.T, einstellungen ...func(*aufbau)) *aufbau {
 		ErteiltAm: time.Now().Add(-time.Hour), GueltigBis: time.Now().Add(24 * time.Hour), Obergrenze: 5,
 		EdgeIndustrie: freigabe.Industrie{Fassung: fassung, Quelle: srv.URL + "/edge/", ProgrammSha256: summe(programm), SkripteSha256: summe(skripte), WartungSha256: summe(tunnel),
 			GrundprogrammSha256: summe(grundprogramm)},
+		Firmware: freigabe.Firmware{Fassung: a.freigabeFirmware, Datei: wupName, Sha256: summe(wup), Quelle: srv.URL + "/wago/"},
 	}
 	a.id, _ = age.GenerateX25519Identity()
 	a.ablage, _ = protokoll.NeueAblage(filepath.Join(t.TempDir(), "laeufe"))
@@ -299,7 +308,7 @@ func TestLaufAbWerk(t *testing.T) {
 		t.Fatalf("Zustand %s im Schritt %s: %s\nBeleg: %v\nAufrufe:\n%s", z, l.Stand().Schritt, l.Stand().Grund, a.belege(t, l)[l.Stand().Schritt], strings.Join(a.p.Aufrufe(), "\n"))
 	}
 	b := a.belege(t, l)
-	for _, s := range []string{"erkennen", "docker", "fassungen", "internet", "zugaenge", "notfall", "programm", "direktvermarktung", "tunnel_schluessel", "tunnel_adresse", "tunnel", "netze", "neustart", "probe", "internet_weg", "uebergabe"} {
+	for _, s := range []string{"erkennen", "docker", "fassungen", "firmware", "internet", "zugaenge", "notfall", "programm", "direktvermarktung", "tunnel_schluessel", "tunnel_adresse", "tunnel", "netze", "neustart", "probe", "internet_weg", "uebergabe"} {
 		if b[s].Leer() {
 			t.Errorf("Schritt %s ohne Beleg", s)
 		}
@@ -313,13 +322,13 @@ func TestLaufAbWerk(t *testing.T) {
 	if p := wert(t, b["uebergabe"], "pruefung_direktvermarktung_bereit"); !strings.Contains(p, "OpenVPN 2.5.7") {
 		t.Fatalf("Übergabe: Prüfung direktvermarktung_bereit %q", p)
 	}
-	// Kein Schritt und keine Prüfung für SPS oder Firmware.
+	// Kein Schritt und keine Prüfung für das Anlagenprogramm der SPS.
 	for _, s := range l.Stand().Erledigt {
-		if strings.Contains(s, "sps") || strings.Contains(s, "koppel") || strings.Contains(s, "firmware") {
+		if strings.Contains(s, "sps") || strings.Contains(s, "koppel") {
 			t.Errorf("Schritt %s gehört nicht in den Lauf", s)
 		}
 	}
-	if fw := wert(t, b["erkennen"], "firmware"); fw != "04.02.13(24)" {
+	if fw := wert(t, b["erkennen"], "firmware"); fw != attrappe.FirmwareSoll {
 		t.Errorf("Firmware im Beleg %q", fw)
 	}
 
@@ -637,7 +646,7 @@ func TestLaufMitApiUndProbeUeberDenTunnel(t *testing.T) {
 		t.Fatalf("Code geholt für %v, erwartet einmal für pfc200", ptl.codeFuer)
 	}
 	an := ptl.abnahmen[0]
-	if an.Geraet != "pfc200" || an.Angaben["firmware"] != "04.02.13(24)" || an.Angaben["artikel"] != "750-8212" || an.Angaben["seriennummer"] == "" ||
+	if an.Geraet != "pfc200" || an.Angaben["firmware"] != attrappe.FirmwareSoll || an.Angaben["artikel"] != "750-8212" || an.Angaben["seriennummer"] == "" ||
 		an.Fassung != fassung || an.HostSchluessel != a.p.Host() || an.LanNetz != "10.213.0.1/24" {
 		t.Fatalf("Abnahme %+v", an)
 	}

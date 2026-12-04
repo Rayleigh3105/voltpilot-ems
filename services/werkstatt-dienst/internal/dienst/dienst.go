@@ -670,6 +670,7 @@ func (d *Dienst) beginneLauf(jetzt time.Time, k kandidat) {
 			"mac":            k.mac,
 			"adresse":        k.adresse.String(),
 			"edge_industrie": i.Fassung + ", Programm sha256 " + i.ProgrammSha256 + ", Skripte sha256 " + i.SkripteSha256 + ", Tunnel-Programm sha256 " + i.WartungSha256,
+			"firmware":       fr.Firmware.Fassung + " " + fr.Firmware.Datei + " sha256 " + fr.Firmware.Sha256,
 			"lan_netz":       d.PFC200.LanNetz.String(),
 			"bauart":         pfc200.Bauart,
 		}
