@@ -45,23 +45,30 @@ import './DirektvermarktungSection.css';
  * Die installierte elektrische Leistung des Biogas-/BHKW-Generators von Hand (vp-luox-antworten, luox F6):
  * noch kein MaStR-Weg dafür. Nur bei einer PV-Anlage bleibt der Aufbau-Link der richtige Ort (dort steht die
  * Modulleistung); diese kleine Eingabe ist für die Anlagen, die keine Erzeuger-Einheit im Aufbau anlegen.
+ * Feld, Einheit und Speichern-Knopf in EINER Zeile (Review-Vorgabe 2026-12-04); eine Bestätigung bleibt
+ * sichtbar, auch wenn der Hinweis selbst erst mit dem neu geladenen Stand verschwindet.
  */
 function BhkwLeistungForm({ site, onGespeichert }: { site: Site; onGespeichert: () => void }) {
   const [wert, setWert] = useState('');
   const [speichert, setSpeichert] = useState(false);
   const [fehler, setFehler] = useState<string | null>(null);
+  const [gespeichert, setGespeichert] = useState(false);
 
   const speichern = async () => {
     const kw = Number(wert.replace(',', '.'));
     if (!Number.isFinite(kw) || kw <= 0) {
-      setFehler('Bitte die installierte elektrische Leistung in kW angeben, größer als 0.');
+      setFehler('Bitte eine Zahl größer als 0 angeben.');
       return;
     }
     setSpeichert(true);
     setFehler(null);
     try {
       await api.saveBhkw(site.id, kw);
-      onGespeichert();
+      setGespeichert(true);
+      // Die Bestätigung bleibt kurz sichtbar, bevor der neu geladene Stand den ganzen Hinweis
+      // verschwinden lässt (sobald die Referenz jetzt da ist) - kein abruptes Verschwinden ohne sie
+      // je gesehen zu haben.
+      window.setTimeout(onGespeichert, 900);
     } catch {
       setFehler('Das hat nicht geklappt. Bitte noch einmal versuchen.');
     } finally {
@@ -70,15 +77,18 @@ function BhkwLeistungForm({ site, onGespeichert }: { site: Site; onGespeichert: 
   };
 
   return (
-    <span>
+    <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.5rem', flexWrap: 'wrap', marginTop: '0.3rem' }}>
       <Input aria-label="Installierte elektrische Leistung des BHKW/Biogas-Generators in kW" value={wert}
-        onChange={(e) => setWert(e.target.value)} inputMode="decimal" placeholder="z. B. 45" style={{ width: '6rem' }} />
-      {' kW '}
-      <button type="button" className="vp-linklike" disabled={speichert} onClick={() => void speichern()}>
-        Speichern
-      </button>
-      {fehler && <span className="vp-alert vp-alert-err" role="alert"> {fehler}</span>}
-    </span>
+        onChange={(e) => { setWert(e.target.value); setGespeichert(false); }} inputMode="decimal"
+        placeholder="z. B. 45" error={fehler} style={{ width: '6rem' }} />
+      <span style={{ paddingTop: '0.75rem' }}>kW</span>
+      <Button size="sm" disabled={speichert} onClick={() => void speichern()}>Speichern</Button>
+      {gespeichert && !fehler && (
+        <span style={{ paddingTop: '0.6rem', color: 'var(--vp-ok-ink, #2e7d32)' }}>
+          <Icon name="check" size={14} /> Gespeichert
+        </span>
+      )}
+    </div>
   );
 }
 
@@ -587,11 +597,17 @@ export function DirektvermarktungSection({ site }: { site: Site }) {
           </p>
           {status.referenzFehlt && (
             <div className="vp-alert vp-alert-info" role="status">
-              Es fehlt die installierte Leistung Ihrer Anlage - ohne sie kann {partnerName ?? partnerKuerzel} die
-              Vorgabe nicht auf Ihre Anlage umrechnen und bekommt darum noch keine Verbindung. Haben Sie eine
-              PV-Anlage?{' '}
-              <a className="vp-linklike" href={aufbauHash(site.id)}>Modulleistung jetzt im Aufbau ergänzen</a>.
-              Haben Sie einen Biogas-/BHKW-Generator? Seine installierte elektrische Leistung hier eintragen:{' '}
+              <p style={{ margin: '0 0 0.6rem' }}>
+                Es fehlt die installierte Leistung Ihrer Anlage - {partnerName ?? partnerKuerzel} kann die Vorgabe
+                sonst nicht umrechnen.
+              </p>
+              <p style={{ margin: '0 0 0.2rem' }}>
+                <strong>PV-Anlage:</strong>{' '}
+                <a className="vp-linklike" href={aufbauHash(site.id)}>Modulleistung im Aufbau ergänzen</a>
+              </p>
+              <p style={{ margin: 0 }}>
+                <strong>Biogas/BHKW:</strong> installierte elektrische Leistung
+              </p>
               <BhkwLeistungForm site={site} onGespeichert={lade} />
             </div>
           )}
