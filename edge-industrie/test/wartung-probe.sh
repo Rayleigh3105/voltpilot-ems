@@ -8,7 +8,9 @@
 #   das "Geraet"     busybox:1.34.1-glibc fuer linux/arm/v7 mit BusyBox-Init
 #                    als PID 1 (rcS startet die Links in /etc/rc.d), /tmp im
 #                    RAM, Host-Schluessel im Dropbear-Format unter
-#                    /etc/dropbear, eine Web-App-Attrappe auf 127.0.0.1:8484
+#                    /etc/dropbear, eine Web-App-Attrappe auf 127.0.0.1:8484,
+#                    Attrappen der Web-Oberflaeche (127.0.0.1:443) und von
+#                    CODESYS (127.0.0.1:11740)
 #   die Gegenstelle  vp-wartung-gegenstelle (edge-industrie/wartung): ein
 #                    Wartungsserver im Kleinen mit echtem WireGuard,
 #                    Schluesselausgabe nach fernwartung-schluessel-v1 und
@@ -25,7 +27,8 @@
 #   2. fehlt dem Geraet ein Werkzeug, endet das Skript, ohne etwas zu aendern,
 #   3. key: Programm, Schluessel der Box (nur root, bleibt auf dem Geraet),
 #   4. Tunnel einrichten: Dienst laeuft als root, Handshake, Server antwortet,
-#   5. Bauart: 2222 und 8484 lauschen auf keiner Netzbuchse, nur im Tunnel,
+#   5. Bauart: 2222 und 8484 lauschen auf keiner Netzbuchse, nur im Tunnel;
+#      443 und 11740 des Geraets sind im Tunnel offen,
 #   6. Anmeldung: ohne Fenster abgewiesen; dauerhafter Schluessel; der Server
 #      zeigt die Host-Schluessel des Geraets; Terminal; SIGHUP nicht ignoriert,
 #   7. Fenster-Schluessel: Anmeldung im Fenster, Ende der Sitzung mit dem
@@ -153,6 +156,8 @@ cat >"$ARBEIT/etc/init.d/rcS" <<'EOF'
 mkdir -p /var/log /var/run
 syslogd -O /var/log/messages
 httpd -p 127.0.0.1:8484 -h /www
+httpd -p 127.0.0.1:443 -h /www
+httpd -p 127.0.0.1:11740 -h /www
 for s in /etc/rc.d/S*; do
   [ -x "$s" ] && "$s" start
 done
@@ -205,6 +210,7 @@ verweigert "ohne Server-Schluessel verweigert" "Server-Schluessel fehlt" "$SKRIP
 verweigert "Server-Schluessel mit fremden Zeichen verweigert" "kein WireGuard-Schluessel" VP_SERVICE_PUBKEY='abc def' "$SKRIPT" "root@$C" "$ADRESSE"
 verweigert "halbe Adresse verweigert" "keine IPv4-Adresse" VP_SERVICE_PUBKEY="$SERVER_PUB" "$SKRIPT" "root@$C" 10.10.16
 verweigert "VP_SERVICE_WEB=vielleicht verweigert" '"netz" oder "zu"' VP_SERVICE_PUBKEY="$SERVER_PUB" VP_SERVICE_WEB=vielleicht "$SKRIPT" "root@$C" "$ADRESSE"
+verweigert "VP_SERVICE_GERAET=vielleicht verweigert" '"netz" oder "zu"' VP_SERVICE_PUBKEY="$SERVER_PUB" VP_SERVICE_GERAET=vielleicht "$SKRIPT" "root@$C" "$ADRESSE"
 verweigert "Endpunkt mit Schraegstrich verweigert" "kein Name" VP_SERVICE_PUBKEY="$SERVER_PUB" VP_SERVICE_ENDPOINT='a/b' "$SKRIPT" "root@$C" "$ADRESSE"
 pruefe "auf dem Geraet liegt nichts" '[ ! -e /home/voltpilot ] && [ ! -e /etc/init.d/vp-wartung ]'
 
@@ -269,6 +275,10 @@ if grep -q ':2222 ' "$ARBEIT/netstat"; then falsch "auf keiner Netzbuchse lausch
 if docker exec "$G" sh -c "nc -w 3 $C 2222 </dev/null" >/dev/null 2>&1; then falsch "ueber das Netz ist 2222 nicht erreichbar"; else ok "ueber das Netz ist 2222 nicht erreichbar"; fi
 [ "$(g 'tcp?port=2222')" = offen ] && ok "im Tunnel ist 2222 offen" || falsch "im Tunnel ist 2222 offen"
 case "$(g 'tcp?port=22')" in zu=*) ok "im Tunnel ist sonst nichts offen (Port 22)" ;; *) falsch "im Tunnel ist sonst nichts offen (Port 22)" ;; esac
+for p in 443 11740; do
+  [ "$(g "tcp?port=$p")" = offen ] && ok "im Tunnel ist $p des Geraets offen (Web-Oberflaeche, CODESYS)" || falsch "im Tunnel ist $p des Geraets offen"
+done
+case "$(wert geraet)" in "netz: 443 -> 127.0.0.1:443, 11740 -> 127.0.0.1:11740") ok "status werte: geraet" ;; *) falsch "status werte: geraet ($(wert geraet))" ;; esac
 
 schritt "6. Anmeldung im Tunnel"
 case "$(g 'ssh?schluessel=anna&befehl=true')" in
@@ -397,6 +407,11 @@ if einrichten env VP_SERVICE_WEB=zu >"$ARBEIT/tunnel.3" 2>&1; then ok "wartung.s
 [ "$(x 'cat /var/run/vp-wartung.kind')" != "$K2" ] && ok "andere Werte: das Programm ist neu gestartet" || falsch "andere Werte: das Programm ist neu gestartet"
 case "$(g 'tcp?port=8484')" in zu=*) ok "web = zu: 8484 ist im Tunnel zu" ;; *) falsch "web = zu: 8484 ist im Tunnel zu" ;; esac
 [ "$(g 'tcp?port=2222')" = offen ] && ok "SSH im Tunnel bleibt" || falsch "SSH im Tunnel bleibt"
+if einrichten env VP_SERVICE_GERAET=zu >"$ARBEIT/tunnel.3b" 2>&1; then ok "wartung.sh mit VP_SERVICE_GERAET=zu laeuft durch"; else falsch "wartung.sh mit VP_SERVICE_GERAET=zu laeuft durch"; zeige "$ARBEIT/tunnel.3b"; fi
+bis 30 hat_antwort || true
+for p in 443 11740; do
+  case "$(g "tcp?port=$p")" in zu=*) ok "geraet = zu: $p ist im Tunnel zu" ;; *) falsch "geraet = zu: $p ist im Tunnel zu" ;; esac
+done
 einrichten env >/dev/null 2>&1 || true
 bis 30 hat_antwort || true
 

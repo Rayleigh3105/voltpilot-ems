@@ -113,7 +113,9 @@ case "$conf" in
     case "${2:-}" in on | off) ;; *) falsch "STATE" ;; esac
     i="$(kanon "${3:-}")"
     kennt "$i" "$SCHNITTSTELLEN" || falsch "INTERFACE ${3:-}"
-    setze "fw/dienst/$conf/$i" "$2"
+    # Nur fuer Tests: fw/fest/<dienst>/<schnittstelle> haelt den Stand fest
+    # (ein Geraet, das die Einstellung meldet, aber nicht uebernimmt).
+    [ -f "$Z/fw/fest/$conf/$i" ] || setze "fw/dienst/$conf/$i" "$2"
     merke "$conf --set-if $2 $i"
     ;;
 esac

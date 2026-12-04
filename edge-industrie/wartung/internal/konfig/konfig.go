@@ -31,6 +31,12 @@ type Konfig struct {
 	Dauerhaft        string         // dauerhafte SSH-Schlüssel von root (nur gelesen)
 	Ereignisse       string         // Ereignisliste (Flash)
 	Stand            string         // Stand für "status" (RAM)
+	// Geraet: die Zugänge des Geräts selbst im Tunnel frei (für die erlaubten
+	// Netze), je unter demselben Port wie am Gerät: seine Web-Oberfläche
+	// (https 443) und CODESYS (11740/TCP). UDP 1740 (die Suche der
+	// Entwicklungsumgebung per Broadcast) reicht der Tunnel nicht durch.
+	Geraet      bool
+	GeraetZiele map[uint16]string // Port im Tunnel -> Ziel auf dem Gerät
 }
 
 // Vorgaben gibt die Einstellungen ohne Datei: alles außer Adresse und
@@ -50,6 +56,11 @@ func Vorgaben() Konfig {
 		Dauerhaft:  "/root/.ssh/authorized_keys",
 		Ereignisse: "/home/voltpilot/wartung/ereignisse",
 		Stand:      "/var/run/vp-wartung.stand",
+		Geraet:     true,
+		GeraetZiele: map[uint16]string{
+			443:   "127.0.0.1:443",
+			11740: "127.0.0.1:11740",
+		},
 	}
 }
 
@@ -105,6 +116,15 @@ func Lies(pfad string) (Konfig, error) {
 			}
 		case "web_ziel":
 			k.WebZiel = wert
+		case "geraet":
+			switch wert {
+			case "netz":
+				k.Geraet = true
+			case "zu":
+				k.Geraet = false
+			default:
+				return k, fmt.Errorf("%s Zeile %d: geraet ist \"netz\" oder \"zu\"", pfad, nr)
+			}
 		case "wg_schluessel":
 			k.WGSchluessel = wert
 		case "hostkeys":
@@ -157,6 +177,16 @@ func (k *Konfig) Pruefe() error {
 	if k.Web {
 		if _, _, err := net.SplitHostPort(k.WebZiel); err != nil {
 			return fmt.Errorf("web_ziel %q ist nicht adresse:port", k.WebZiel)
+		}
+	}
+	if k.Geraet {
+		if len(k.GeraetZiele) == 0 {
+			return fmt.Errorf("geraet = netz ohne Ziele")
+		}
+		for port, ziel := range k.GeraetZiele {
+			if _, _, err := net.SplitHostPort(ziel); err != nil || port == 0 || port == 2222 || port == 8484 {
+				return fmt.Errorf("Ziel %d -> %q der Zugänge des Geräts ungültig", port, ziel)
+			}
 		}
 	}
 	return nil

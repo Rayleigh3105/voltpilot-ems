@@ -211,6 +211,9 @@ Der WAGO PFC200 ist die Box „Edge Industrie“ (Name vom Kapitän am 20.11.202
 Das Gerät hat kein WireGuard im Kern, und seine Firewall gehört der WAGO-Firmware.
 Darum richtet dort nicht `service-tunnel.sh` den Tunnel ein, sondern ein eigenes Programm: `vp-wartung` ([`edge-industrie/wartung`](../edge-industrie/wartung/README.md)), eingerichtet von [`edge-industrie/wartung.sh`](../edge-industrie/README.md#wartungstunnel).
 Für Portal, API, Tunnel-Dienst und Techniker ändert sich nichts: derselbe Server, derselbe [Vertrag](contracts/fernwartung-schluessel-v1.md), dieselben Befehle (`ssh -p 2222 root@<Box-Adresse>`, `http://<Box-Adresse>:8484`).
+Dazu erreicht ein Techniker im offenen Fenster die Web-Oberfläche des Geräts (`https://<Box-Adresse>`) und CODESYS (`<Box-Adresse>:11740`, TCP; Wunsch des Kapitäns vom 04.12.2026, CODESYS-Änderungen über die Fernwartung einzuspielen); der Tunnel-Dienst lässt dafür TCP 443 und 11740 durch, die Mango weist beide selbst ab.
+Die Suche der Entwicklungsumgebung per UDP 1740 geht über den Tunnel nicht; die Adresse wird in CODESYS von Hand eingegeben.
+Ohne das neue Tunnel-Programm geht derselbe Weg weiter über die Anmeldung: `ssh -p 2222 -L 11740:127.0.0.1:11740 -L 8443:127.0.0.1:443 root@<Box-Adresse>`.
 
 Jede Regel der Box-Seite gilt auch hier; erfüllt wird sie anders:
 
@@ -230,6 +233,7 @@ Jede Regel der Box-Seite gilt auch hier; erfüllt wird sie anders:
 | Lebenszeichen | `dropbear -K 300` | alle 300 s, nach drei ohne Antwort endet die Sitzung |
 | Ereignisliste | Flash, nur bei einem Ereignis, höchstens 250 Zeilen, nie ein Schlüssel; aus dem Protokollspeicher gelesen | Flash (`/home/voltpilot/wartung/ereignisse`), dieselben Grenzen; das Programm schreibt sie selbst |
 | Web-App 8484 im Fenster | Firewall-Regel für das Techniker-Netz | Durchreiche im Tunnel auf `127.0.0.1:8484`; `VP_SERVICE_WEB=zu` lässt sie weg |
+| Web-Oberfläche 443 und CODESYS 11740 des Geräts im Fenster | gibt es nicht (der Tunnel weist beide Ports ab) | Durchreichen im Tunnel auf `127.0.0.1:443` und `127.0.0.1:11740`; `VP_SERVICE_GERAET=zu` lässt sie weg |
 | Wächter | cron: Neustart der Schnittstelle ohne Handshake seit 10 min | ohne Handshake seit 3 min löst das Programm den Servernamen neu auf |
 | Zustand | `service-tunnel.sh <ziel> status` | `wartung.sh <ziel> status`, auf dem Gerät `vp-wartung status` |
 | Abbauen | `abbauen wg_wartung`, verweigert über den eigenen Tunnel | `wartung.sh <ziel> abbauen`, verweigert über den eigenen Tunnel |

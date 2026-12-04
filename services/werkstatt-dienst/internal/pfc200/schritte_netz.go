@@ -24,15 +24,19 @@ import (
 
 // ---- Netze und Firewall ------------------------------------------------------------
 //
-// Soll nach der Werkstatt (Konzept 4.6, Entscheid E5 A):
+// Soll nach der Werkstatt (Konzept 4.6, Entscheid E5 A; die Dienste an X1
+// nach dem Wunsch des Kapitäns vom 04.12.2026, der E5 A nur für sie ablöst):
 //
 //	Buchse X1 = Brücke br0 = Kundennetz: Adresse per DHCP, Weg ins Internet.
-//	  Von dort erreichbar: nur die Web-App der Box (8484) und OCPP (8887).
 //	Buchse X2 = Brücke br1 = Anlagennetz: feste Adresse (Vorgabe 10.213.0.1/24).
-//	  Von dort erreichbar: SSH, die Web-Oberfläche des Geräts (https), die
-//	  Entwicklungsumgebung CODESYS (Dienst codesysr: 11740/TCP, 1740/UDP),
-//	  dazu Web-App 8484 und OCPP 8887.
+//	An beiden Buchsen erreichbar, gleich: SSH, die Web-Oberfläche des Geräts
+//	  (https), die Entwicklungsumgebung CODESYS (Dienst codesysr: 11740/TCP,
+//	  1740/UDP), dazu Web-App 8484 und OCPP 8887. Jeder andere Dienst des
+//	  Geräts ist an beiden zu, auch Modbus 502 der Steuerung.
 //	Zwischen den Buchsen leitet das Gerät nichts weiter.
+//
+// Wer die Anlage per CODESYS programmiert, sitzt meist im Netz des Kunden
+// oder kommt per VPN dorthin; darum ist CODESYS an X1 so offen wie an X2.
 //
 // Die Firewall des Geräts führt die Brücken als br0 und br1; ihre Ausgaben in
 // der alten Form nennen sie X1 und X2 (Befund am Gerät, Firmware 03.10.08).
@@ -49,9 +53,10 @@ const (
 	okFirewall  = "/tmp/vp-werkstatt-firewall.ok"
 )
 
-// DiensteAnlagennetz sind die Dienste des Geräts, die am Anlagennetz (X2)
-// offen bleiben. Am Kundennetz (X1) bleibt keiner offen.
-var DiensteAnlagennetz = []string{"codesysr", "https", "ssh"}
+// DiensteOffen sind die Dienste des Geräts, die an beiden Buchsen offen
+// bleiben, am Kundennetz (X1) wie am Anlagennetz (X2). Jeder andere ist an
+// beiden zu.
+var DiensteOffen = []string{"codesysr", "https", "ssh"}
 
 // altName ist der Name einer Brücke in den Ausgaben der Firewall in der alten Form.
 func altName(schnittstelle string) string {
@@ -374,7 +379,7 @@ func (l *Lauf) netzeStellen(ctx context.Context, _ *lauf.Kontext) (protokoll.Bel
 	if err != nil {
 		return b, err
 	}
-	for _, d := range DiensteAnlagennetz {
+	for _, d := range DiensteOffen {
 		if !enthaelt(dienste, d) {
 			return b, fmt.Errorf("die Firewall des Geräts kennt den Dienst %s nicht (%s)", d, strings.Join(dienste, ", "))
 		}
@@ -387,11 +392,12 @@ func (l *Lauf) netzeStellen(ctx context.Context, _ *lauf.Kontext) (protokoll.Bel
 	s.WriteString("T=" + Werkzeuge + "\n$T/firewall firewall --disable || exit 1\n")
 	for _, d := range dienste {
 		an := "off"
-		if enthaelt(DiensteAnlagennetz, d) {
+		if enthaelt(DiensteOffen, d) {
 			an = "on"
 		}
-		s.WriteString("$T/firewall " + d + " --set-if off " + kundenIf + " || { echo 'FEHLER: " + d + " " + kundenIf + "'; exit 1; }\n")
-		s.WriteString("$T/firewall " + d + " --set-if " + an + " " + anlagenIf + " || { echo 'FEHLER: " + d + " " + anlagenIf + "'; exit 1; }\n")
+		for _, i := range []string{kundenIf, anlagenIf} {
+			s.WriteString("$T/firewall " + d + " --set-if " + an + " " + i + " || { echo 'FEHLER: " + d + " " + i + "'; exit 1; }\n")
+		}
 	}
 	for _, i := range []string{kundenIf, anlagenIf} {
 		for _, p := range []int{portWebApp, portOCPP} {
@@ -455,11 +461,10 @@ echo "docker_laeuft=$(if pidof dockerd >/dev/null 2>&1; then echo ja; else echo 
 	if w["an"] != "enabled" {
 		f = append(f, "Firewall "+orKeins(w["an"]))
 	}
-	if len(offen[kundenIf]) != 0 {
-		f = append(f, "am Kundennetz offen: "+strings.Join(offen[kundenIf], ", "))
-	}
-	if strings.Join(offen[anlagenIf], ",") != strings.Join(DiensteAnlagennetz, ",") {
-		f = append(f, "am Anlagennetz offen: "+strings.Join(offen[anlagenIf], ", ")+", Soll "+strings.Join(DiensteAnlagennetz, ", "))
+	for _, i := range []struct{ name, netz string }{{kundenIf, "Kundennetz"}, {anlagenIf, "Anlagennetz"}} {
+		if strings.Join(offen[i.name], ",") != strings.Join(DiensteOffen, ",") {
+			f = append(f, "am "+i.netz+" "+altName(i.name)+" offen: "+orKeins(strings.Join(offen[i.name], ", "))+", Soll "+strings.Join(DiensteOffen, ", "))
+		}
 	}
 	for _, i := range []string{kundenIf, anlagenIf} {
 		for _, p := range []int{portWebApp, portOCPP} {
@@ -534,8 +539,8 @@ echo "docker_laeuft=$(if pidof dockerd >/dev/null 2>&1; then echo ja; else echo 
 	}
 	b = b.Mit("start_intern", "enabled")
 	l.belege["netze"] = "Schritt netze und neustart: Buchsen getrennt (br0 = X1 Kundennetz per DHCP, br1 = X2 " + anlage + "), nach dem Neustart so wieder gelesen; Weiterleitung aus (Firewall und Kern)"
-	l.belege["dienste_zu"] = "Schritt netze: Firewall ein; am Kundennetz X1 kein Dienst des Geräts offen, am Anlagennetz X2 nur " + strings.Join(DiensteAnlagennetz, ", ") +
-		fmt.Sprintf("; dazu Web-App %d und OCPP %d; Modbus %d von außen nicht erreichbar; Docker aus; Start nur vom internen Speicher", portWebApp, portOCPP, portModbus)
+	l.belege["dienste_zu"] = "Schritt netze: Firewall ein; am Kundennetz X1 und am Anlagennetz X2 dieselben Dienste des Geräts offen, nur " + strings.Join(DiensteOffen, ", ") +
+		fmt.Sprintf(", jeder andere zu; dazu Web-App %d und OCPP %d; Modbus %d von außen nicht erreichbar; Docker aus; Start nur vom internen Speicher", portWebApp, portOCPP, portModbus)
 	return b, nil
 }
 

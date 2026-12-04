@@ -73,7 +73,7 @@ func Lies(env Umgebung, ohneAPI bool) (Konfig, error) {
 	if err == nil && k.BoxNetz.IsValid() && k.BoxNetz.Overlaps(k.TechnikerNetz) {
 		fehler = append(fehler, "VP_TUNNEL_BOX_NETZ und VP_TUNNEL_TECHNIKER_NETZ überschneiden sich")
 	}
-	k.Ports, err = ports(wert(env, "VP_TUNNEL_PORTS", "2222,8484"))
+	k.Ports, err = ports(wert(env, "VP_TUNNEL_PORTS", "2222,8484,443,11740"))
 	add(err)
 	k.Intervall, err = dauer(env, "VP_TUNNEL_INTERVALL", "30s", 5*time.Second, time.Hour)
 	add(err)

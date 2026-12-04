@@ -31,6 +31,11 @@ func TestVorgabenUndAbleitungen(t *testing.T) {
 	if k.Dauerhaft != "/root/.ssh/authorized_keys" || k.WGSchluessel != "/home/voltpilot/wartung/wg.key" {
 		t.Fatalf("Orte: %+v", k)
 	}
+	// Die Zugänge des Geräts im Tunnel: Web-Oberfläche und CODESYS, je unter
+	// demselben Port wie am Gerät.
+	if !k.Geraet || len(k.GeraetZiele) != 2 || k.GeraetZiele[443] != "127.0.0.1:443" || k.GeraetZiele[11740] != "127.0.0.1:11740" {
+		t.Fatalf("Zugänge des Geräts: %v %v", k.Geraet, k.GeraetZiele)
+	}
 }
 
 func TestAllesGesetzt(t *testing.T) {
@@ -40,6 +45,7 @@ server_pubkey = xyz=
 netz = 10.20.0.0/16, 10.30.1.0/24
 schluessel_server = 10.20.0.1:9000
 web = zu
+geraet = zu
 hostkeys = /a, /b
 dauerhaft = /x/authorized_keys
 ereignisse = /x/ereignisse
@@ -50,7 +56,7 @@ wg_schluessel = /x/wg.key
 		t.Fatal(err)
 	}
 	if k.Adresse.String() != "10.10.16.9" || k.Endpunkt != "203.0.113.5:1001" || len(k.Netze) != 2 ||
-		k.SchluesselServer.String() != "10.20.0.1:9000" || k.Web || len(k.Hostkeys) != 2 || k.Stand != "/run/s" {
+		k.SchluesselServer.String() != "10.20.0.1:9000" || k.Web || k.Geraet || len(k.Hostkeys) != 2 || k.Stand != "/run/s" {
 		t.Fatalf("%+v", k)
 	}
 }
@@ -63,6 +69,7 @@ func TestFehlerNennenDieZeile(t *testing.T) {
 		"adresse = 10.10.16.7\nserver_pubkey = a\nadrese = 1\n":            "unbekannte Angabe",
 		"adresse = 10.10.16.7\nserver_pubkey = a\nohne gleichzeichen\n":    "Zeile 3",
 		"adresse = 10.10.16.7\nserver_pubkey = a\nweb = vielleicht\n":      "\"netz\" oder \"zu\"",
+		"adresse = 10.10.16.7\nserver_pubkey = a\ngeraet = offen\n":        "geraet ist \"netz\" oder \"zu\"",
 		"adresse = 10.10.16.7\nserver_pubkey = a\nendpunkt = ohne-port\n":  "nicht name:port",
 		"adresse = 10.10.16.7\nserver_pubkey = a\nnetz = 10.0.0.0\n":       "kein IPv4-Netz",
 		"adresse = 10.10.16.7\nserver_pubkey = a\nschluessel_server = x\n": "keine Adresse mit Port",

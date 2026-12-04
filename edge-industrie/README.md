@@ -99,7 +99,7 @@ Das Protokoll von Loader und Programm geht an syslog, Marke `vp-edge-industrie`.
 ## Wartungstunnel
 
 Die Fernwartung des PFC200 läuft über denselben Wartungsserver und dieselben Regeln wie bei der Mango ([Fernwartung](../docs/fernwartung.md#boxen-ohne-openwrt-das-tunnel-programm-vp-wartung)).
-Die Box-Seite ist hier ein eigenes Programm, `vp-wartung` ([edge-industrie/wartung](wartung/README.md)): WireGuard im eigenen Prozess, darin SSH auf 2222 und die Web-App 8484, der Abholer der Fenster-Schlüssel und die Ereignisliste.
+Die Box-Seite ist hier ein eigenes Programm, `vp-wartung` ([edge-industrie/wartung](wartung/README.md)): WireGuard im eigenen Prozess, darin SSH auf 2222, die Web-App 8484, die Web-Oberfläche 443 und CODESYS 11740 des Geräts, der Abholer der Fenster-Schlüssel und die Ereignisliste.
 Es gehört zum Betriebssystem der Box, nicht zum Box-Programm `vp-edge-industrie`, und kein Update aus dem Portal tauscht es.
 
 ```bash
@@ -119,12 +119,15 @@ edge-industrie/wartung.sh root@<pfc-ip> abbauen                               # 
   Läuft der Aufruf durch den Tunnel selbst (Fernlauf), antwortet das Skript erst und startet den Dienst zwei Sekunden später neu.
 - **`status`** zeigt Tunnel (Handshake, Adresse des Servers), Abholer, dauerhafte Schlüssel, Fenster, Sitzungen und die letzten Ereignisse; `vp-wartung status werte` auf dem Gerät gibt dieselben Angaben als `schluessel=wert`.
 - **`abbauen`** entfernt Dienst, Link, Programm, Schlüssel, Einstellungen und Ereignisliste; durch den Tunnel selbst verweigert es.
-- Die Variablen heißen wie bei `service-tunnel.sh` der Mango (`VP_SERVICE_PUBKEY`, `VP_SERVICE_ENDPOINT`, `VP_SERVICE_NET`, `VP_SERVICE_WEB`, `VP_SERVICE_SCHLUESSEL_SERVER`, `VP_SERVICE_SCHLUESSEL_PORT`); alle stehen im Kopf von [`wartung.sh`](wartung.sh).
+- Die Variablen heißen wie bei `service-tunnel.sh` der Mango (`VP_SERVICE_PUBKEY`, `VP_SERVICE_ENDPOINT`, `VP_SERVICE_NET`, `VP_SERVICE_WEB`, `VP_SERVICE_SCHLUESSEL_SERVER`, `VP_SERVICE_SCHLUESSEL_PORT`); dazu `VP_SERVICE_GERAET` nur hier; alle stehen im Kopf von [`wartung.sh`](wartung.sh).
 
 Was im Tunnel gilt:
 
 - SSH 2222 und die Web-App 8484 lauschen auf keiner Netzbuchse des Geräts, nur im Tunnel.
   SSH an Port 22 (der Dropbear der Firmware) ändert sich nicht.
+- Im offenen Fenster reicht der Tunnel die Web-Oberfläche (`https://<Box-Adresse>`, auf `127.0.0.1:443`) und CODESYS (`<Box-Adresse>:11740`, TCP, auf `127.0.0.1:11740`) des Geräts durch, ohne Anmeldung an der Box; ihre Anmeldung ist die des Geräts (`admin`).
+  UDP 1740 (die Suche per Broadcast) geht nicht durch den Tunnel.
+  `VP_SERVICE_GERAET=zu` (nur bei `wartung.sh`, Mango ohne Gegenstück) lässt beide weg.
 - Anmeldung nur als root und nur mit Schlüssel: im offenen Fenster der Schlüssel des Technikers aus dem Portal (RSA), sonst nur, was dauerhaft in `/root/.ssh/authorized_keys` steht.
   Zeilen mit Optionen vor dem Schlüssel gelten im Tunnel nicht.
 - Der Server im Tunnel zeigt die Host-Schlüssel des Geräts (`/etc/dropbear/dropbear_ecdsa_host_key`, `dropbear_rsa_host_key`), keinen eigenen.
@@ -202,6 +205,7 @@ Zwei Dinge sind nicht einstellbar:
 | 1883 | lokaler Bus | nur auf dem Gerät selbst (127.0.0.1) |
 | 1502 | Modbus-Datenspiegel, ab Werk aus | im Netz des Geräts, wenn eingeschaltet |
 | 2222, 8484 im Tunnel | SSH und Web-App für die Fernwartung (`vp-wartung`) | nur im Wartungstunnel, auf keiner Netzbuchse |
+| 443, 11740 im Tunnel | Web-Oberfläche und CODESYS des Geräts, durchgereicht von `vp-wartung` | im offenen Fenster für das Techniker-Netz; am Gerät selbst belegt sie die Firmware |
 
 80, 443, 8080 und 8081 belegt die WAGO-Firmware, 502 die SPS.
 Ob 8484, 8887, 1883 und 1502 am Gerät wirklich frei sind, zeigt PS-P5.
@@ -262,7 +266,7 @@ Die Proben laufen in `busybox:1.34.1-glibc` für `linux/arm/v7` mit BusyBox-Init
 |---|---|
 | `install-probe.sh` | `install.sh` verweigert vor dem ersten SSH-Aufruf, was nicht passt, und ändert nichts, wenn dem Gerät ein Werkzeug fehlt. Ablage, Eigentümer und Schreibschutz stimmen. Das echte Programm läuft als `voltpilot` mit `nice 10`, meldet „WAGO 750-8212“ und `arm` und ist update-bereit. Der Datenspiegel ist aus und lauscht eingeschaltet auf 1502, nichts auf 502. Der Dienst startet das Programm nach einem Absturz nach 10 s neu, beendet es geordnet und startet nach „Strom aus“ von selbst. Ein zweiter Aufruf von `install.sh` erhält Einstellungen und Kennung. Trägt `/tmp` `noexec`, läuft das Programm aus dem Flash |
 | `update-probe.sh` | Als Benutzer `voltpilot`: Gut-Fall mit Behalten; Probestart scheitert; drei Abstürze; keine Cloud bis zur Frist; Selbsttest durchgefallen; Fälschung im RAM; Strom weg in der Probe; Strom weg beim Tausch mit Nachladen genau dieser Fassung; Obergrenze der Marken im Flash. Mit dem echten Programm: Probestart, Urteil „offen“ ohne Cloud, Rücknahme mit dessen Grund, geordnetes Ende auf TERM. Kein Loader-Selbstupdate, auch wenn das Programm am Pfad der Mango schreiben dürfte |
-| `wartung-probe.sh` | Mit dem echten ARMv7-Programm `vp-wartung` gegen einen Wartungsserver im Kleinen (echtes WireGuard, Schlüsselausgabe nach Vertrag), der Server unter seinem Namen erreicht: `wartung.sh` verweigert vor dem ersten SSH-Aufruf, was nicht passt, und ändert nichts, wenn dem Gerät ein Werkzeug fehlt. Der Schlüssel der Box entsteht auf dem Gerät, nur für root, und steht in keiner Ausgabe. Das Programm läuft als root mit `oom_score_adj` 300. 2222 und 8484 lauschen auf keiner Netzbuchse und sind über das Netz nicht erreichbar, im Tunnel schon. Ohne Fenster abgewiesen; dauerhafter Schlüssel; Zeile mit Optionen gilt nicht; der Server zeigt den Host-Schlüssel des Geräts; Terminal; SIGHUP nicht ignoriert. Fenster-Schlüssel: Anmeldung, Ende der Sitzung mit dem Schlüssel, die dauerhafte bleibt; Ereignisliste ohne Schlüssel. Frist ohne Server. Web-App im Tunnel. Neustart des Programms nach 10 s, wachsende Pause bei sofortigem Ende. Nach „Strom aus“ startet der Dienst von selbst, kein Fenster-Schlüssel überlebt. Gleiche Werte fassen den Tunnel nicht an; `wartung.sh` durch den Tunnel selbst; `abbauen` lässt nichts zurück und `/etc` wie vorher |
+| `wartung-probe.sh` | Mit dem echten ARMv7-Programm `vp-wartung` gegen einen Wartungsserver im Kleinen (echtes WireGuard, Schlüsselausgabe nach Vertrag), der Server unter seinem Namen erreicht: `wartung.sh` verweigert vor dem ersten SSH-Aufruf, was nicht passt, und ändert nichts, wenn dem Gerät ein Werkzeug fehlt. Der Schlüssel der Box entsteht auf dem Gerät, nur für root, und steht in keiner Ausgabe. Das Programm läuft als root mit `oom_score_adj` 300. 2222 und 8484 lauschen auf keiner Netzbuchse und sind über das Netz nicht erreichbar, im Tunnel schon; 443 und 11740 des Geräts sind im Tunnel offen, mit `VP_SERVICE_GERAET=zu` nicht. Ohne Fenster abgewiesen; dauerhafter Schlüssel; Zeile mit Optionen gilt nicht; der Server zeigt den Host-Schlüssel des Geräts; Terminal; SIGHUP nicht ignoriert. Fenster-Schlüssel: Anmeldung, Ende der Sitzung mit dem Schlüssel, die dauerhafte bleibt; Ereignisliste ohne Schlüssel. Frist ohne Server. Web-App im Tunnel. Neustart des Programms nach 10 s, wachsende Pause bei sofortigem Ende. Nach „Strom aus“ startet der Dienst von selbst, kein Fenster-Schlüssel überlebt. Gleiche Werte fassen den Tunnel nicht an; `wartung.sh` durch den Tunnel selbst; `abbauen` lässt nichts zurück und `/etc` wie vorher |
 | `fernlauf-probe.sh` | Mit den echten `install.sh`, `fernlauf.sh`, Dienst-Skript und Loader, Programme als Attrappe: `fernlauf.sh` verweigert, was nicht passt, vor dem ersten SSH-Aufruf. `sichern` holt genau, was `install.sh` schreibt, ohne Identität, Referenz und Tunnel, und hinterlässt nach einem Fehler keine Datei. Nach `install.sh` mit einer neuen Fassung startet `neustart` nur den Dienst: Das Gerät startet nicht neu, und die Prozesse, die für SPS-Laufzeit und Tunnel stehen, behalten ihre Nummer. `zurueck` stellt jede gesicherte Datei Byte für Byte mit Eigentümer und Rechten wieder her, die alte Fassung läuft wieder; ein kaputtes, unvollständiges oder fremdes Archiv ändert nichts; ein Gerät ohne Edge Industrie wird verweigert. |
 
 **Was der Container nicht belegt:** alles, was von der echten Firmware abhängt.

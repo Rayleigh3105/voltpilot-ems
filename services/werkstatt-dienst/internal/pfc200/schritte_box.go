@@ -399,7 +399,9 @@ func (l *Lauf) tunnelAdresseHolen(ctx context.Context, k *lauf.Kontext) (protoko
 // tunnelStand liest „vp-wartung status werte“ und prüft: Das Programm läuft
 // mit der Adresse der Box, der Handshake ist frisch, SSH 2222 gibt es nur im
 // Tunnel, der Wartungsserver gibt Schlüssel aus, und dauerhaft gelten genau
-// so viele Schlüssel wie erwartet (im Lauf zwei: Notfall und Lauf; am Ende einer).
+// so viele Schlüssel wie erwartet (im Lauf zwei: Notfall und Lauf; am Ende einer),
+// und die Web-Oberfläche (443) und CODESYS (11740) des Geräts sind im Tunnel
+// frei (Wunsch des Kapitäns vom 04.12.2026).
 func (l *Lauf) tunnelStand(ctx context.Context, dauerhaft int) (protokoll.Beleg, error) {
 	w, err := l.werte(ctx, tunnelProgramm+` status werte 2>&1
 echo "lauscht_2222=$(netstat -ltn 2>/dev/null | grep -c ':2222 ')"`)
@@ -410,7 +412,8 @@ echo "lauscht_2222=$(netstat -ltn 2>/dev/null | grep -c ':2222 ')"`)
 		Mit("ssh_2222", w["ssh_2222"]+", an den Netzbuchsen lauscht Port 2222: "+orNull(w["lauscht_2222"])+" mal").
 		Mit("abholer", "letzte gültige Antwort des Wartungsservers vor "+w["antwort_vor"]+" s").
 		Mit("dauerhaft", w["dauerhaft"]+" Schlüssel, mit Optionen "+orNull(w["dauerhaft_mit_optionen"])).
-		Mit("host_schluessel_tunnel", w["host_schluessel"])
+		Mit("host_schluessel_tunnel", w["host_schluessel"]).
+		Mit("geraet_im_tunnel", orKeins(w["geraet"])+" (Web-Oberfläche 443 und CODESYS 11740 im Fenster)")
 	var f []string
 	hs, errH := strconv.Atoi(w["handshake_vor"])
 	an, errA := strconv.Atoi(w["antwort_vor"])
@@ -431,6 +434,9 @@ echo "lauscht_2222=$(netstat -ltn 2>/dev/null | grep -c ':2222 ')"`)
 	}
 	if w["dauerhaft"] != strconv.Itoa(dauerhaft) || orNull(w["dauerhaft_mit_optionen"]) != "0" {
 		f = append(f, fmt.Sprintf("nicht genau %d dauerhafte Schlüssel", dauerhaft))
+	}
+	if !strings.HasPrefix(w["geraet"], "netz: ") || !strings.Contains(w["geraet"], "443 -> ") || !strings.Contains(w["geraet"], "11740 -> ") {
+		f = append(f, "Web-Oberfläche 443 und CODESYS 11740 nicht im Tunnel ("+orKeins(w["geraet"])+"; Tunnel-Programm der Fassung zu alt?)")
 	}
 	if len(f) > 0 {
 		return b, errors.New(strings.Join(f, ", "))
@@ -466,7 +472,7 @@ func (l *Lauf) tunnelEinrichten(ctx context.Context, _ *lauf.Kontext) (protokoll
 	if err != nil {
 		return b, fmt.Errorf("Tunnel steht nicht: %w", err)
 	}
-	l.belege["tunnel_status"] = "Schritt tunnel: Handshake, Port 2222 nur im Tunnel (lauscht an keiner Netzbuchse), Abholer läuft mit gültiger Antwort"
+	l.belege["tunnel_status"] = "Schritt tunnel: Handshake, Port 2222 nur im Tunnel (lauscht an keiner Netzbuchse), Abholer läuft mit gültiger Antwort; Web-Oberfläche 443 und CODESYS 11740 des Geräts im Tunnel frei"
 	return b, nil
 }
 
