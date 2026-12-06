@@ -112,14 +112,14 @@ function lauf(s: LaufStand): WerkstattLauf {
 
 /** Die Belege einer Abnahme am PFC200: je Prüfung eine Zeile, wie der Dienst sie nennt (erfunden). */
 const BELEGE: Record<string, string> = {
-  zugaenge: 'Schritt zugaenge: Werkspasswort abgewiesen an SSH (root, admin, user), Anmeldung mit Passwort aus',
+  zugaenge: 'Schritt zugaenge: Werkspasswort abgewiesen an SSH (root, admin, user), jedes neue angenommen; Anmeldung mit Passwort an',
   notfall_schluessel: 'Schritt notfall: ein Schlüssel, Fingerabdruck SHA256:N0tfa11…',
   tunnel_status: 'Schritt tunnel: Handshake 3 s, Port 2222 nur im Tunnel, Abholer läuft',
   anmeldeprobe: 'Schritt probe: Anmeldung über den Tunnel als werkstatt-dienst',
   host_schluessel: 'Schritt probe: Host-Schlüssel im Anlagennetz und im Tunnel gelesen (gleich)',
   fenster_zu: 'Schritt probe: nach dem Schließen Connection timed out',
   netze: 'Schritt netze: X1 Kundennetz (DHCP), X2 Anlagennetz 10.213.0.1/24, Weiterleitung aus',
-  dienste_zu: 'Schritt netze: Firewall ein; an X1 nur die Web-App der Box und OCPP; an X2 dazu codesysr, https, ssh; Docker aus; Start nur intern',
+  dienste_zu: 'Schritt netze: Firewall ein; an X1 und X2 dieselben Dienste offen, nur codesysr, ftp, ftps, https, ssh; FTP 21 antwortet; dazu Web-App 8484 und OCPP 8887; Docker aus; Start nur intern',
   neustart: 'Schritt neustart: frischer Handshake, dieselbe Referenz, derselbe Host-Schlüssel, Schalter auf RUN',
   update_bereit: 'Schritt programm: signierte Fassung bestätigt, Vertrauens-Set geprüft, Box-Art Edge Industrie',
 };

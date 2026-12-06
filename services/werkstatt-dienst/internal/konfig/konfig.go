@@ -408,8 +408,9 @@ func lanBrueckeAdresse(lan netip.Prefix) netip.Addr {
 }
 
 // Mit dem PFC200 dazu: seine feste Adresse 192.168.1.17 (Port 22; sie liegt
-// im Netz, das die Brücke schon hat) und im LAN der Port 502, an dem der Lauf
-// belegt, dass Modbus der Steuerung von außen zu ist.
+// im Netz, das die Brücke schon hat) und im LAN die Ports 502, an dem der Lauf
+// belegt, dass Modbus der Steuerung von außen zu ist, und 21, an dem er
+// belegt, dass FTP antwortet.
 func werkstattNetz(lan netip.Prefix, pfc200 bool) ([]netip.Prefix, []netip.AddrPort) {
 	box := lan.Addr()
 	bruecke := lanBrueckeAdresse(lan)
@@ -425,7 +426,7 @@ func werkstattNetz(lan netip.Prefix, pfc200 bool) ([]netip.Prefix, []netip.AddrP
 		netip.AddrPortFrom(box, 22), netip.AddrPortFrom(box, 8484),
 	}
 	if pfc200 {
-		ziele = append(ziele, netip.AddrPortFrom(netip.MustParseAddr("192.168.1.17"), 22), netip.AddrPortFrom(box, 502))
+		ziele = append(ziele, netip.AddrPortFrom(netip.MustParseAddr("192.168.1.17"), 22), netip.AddrPortFrom(box, 502), netip.AddrPortFrom(box, 21))
 	}
 	return adressen, ziele
 }

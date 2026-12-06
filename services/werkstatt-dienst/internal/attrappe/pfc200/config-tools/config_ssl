@@ -1,0 +1,52 @@
+#!/bin/sh
+# config_ssl ftp-status | ftps-status | enable-ftp | disable-ftp | enable-ftps | disable-ftps
+#
+# Wie am Geraet (FW22 03.10.08 und FW30 04.08.09 gleich,
+# /etc/config-tools/config_ssl): pure-ftpd laeuft, wenn sein Start-Link
+# /etc/rc.d/S09_pureftpd steht (ftp/link); TLS in /etc/pure-ftpd.conf sagt,
+# was er annimmt: 0 nur FTP, 1 beides, 2 nur FTPS (ftp/tls). Ab Werk: TLS=2,
+# kein Start-Link, also beides aus. Die Uebergaenge sind die des Werkzeugs.
+# Die Attrappe kennt nur den FTP-Teil, nicht http/https.
+. "$(dirname "$0")/attrappe.sh"
+tls="$(lies ftp/tls 2)"
+laeuft=nein
+[ -f "$Z/ftp/link" ] && laeuft=ja
+# Nur fuer Tests: ftp/fest haelt den Stand fest (ein Geraet, auf dem der
+# Dienst nicht anspringt).
+start() { [ -f "$Z/ftp/fest" ] || setze ftp/link 1; }
+stop() { [ -f "$Z/ftp/fest" ] || rm -f "$Z/ftp/link"; }
+neu() { [ -f "$Z/ftp/fest" ] || setze ftp/tls "$1"; }
+case "${1:-}" in
+  ftp-status)
+    if [ "$laeuft" = ja ] && [ "$tls" != 2 ]; then echo enabled; else echo disabled; fi
+    exit 0
+    ;;
+  ftps-status)
+    if [ "$laeuft" = ja ] && [ "$tls" != 0 ]; then echo enabled; else echo disabled; fi
+    exit 0
+    ;;
+  enable-ftp)
+    if [ "$laeuft" = nein ]; then
+      neu 0
+      start
+    elif [ "$tls" = 2 ]; then neu 1; fi
+    ;;
+  disable-ftp)
+    if [ "$laeuft" = ja ]; then
+      case "$tls" in 0) stop ;; 1) neu 2 ;; esac
+    fi
+    ;;
+  enable-ftps)
+    if [ "$laeuft" = nein ]; then
+      neu 2
+      start
+    elif [ "$tls" = 0 ]; then neu 1; fi
+    ;;
+  disable-ftps)
+    if [ "$laeuft" = ja ]; then
+      case "$tls" in 2) stop ;; 1) neu 0 ;; esac
+    fi
+    ;;
+  *) exit 4 ;;
+esac
+merke "$1"

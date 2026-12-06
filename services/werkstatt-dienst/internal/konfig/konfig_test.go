@@ -298,7 +298,7 @@ func TestPFC200(t *testing.T) {
 	for _, z := range k.Werkbank.Ziele {
 		ziele = append(ziele, z.String())
 	}
-	if strings.Join(ziele, " ") != "192.168.8.1:22 192.168.8.1:80 192.168.1.1:22 192.168.1.1:80 10.213.0.1:22 10.213.0.1:8484 192.168.1.17:22 10.213.0.1:502" {
+	if strings.Join(ziele, " ") != "192.168.8.1:22 192.168.8.1:80 192.168.1.1:22 192.168.1.1:80 10.213.0.1:22 10.213.0.1:8484 192.168.1.17:22 10.213.0.1:502 10.213.0.1:21" {
 		t.Fatalf("%v", ziele)
 	}
 	for name, env := range map[string]map[string]string{

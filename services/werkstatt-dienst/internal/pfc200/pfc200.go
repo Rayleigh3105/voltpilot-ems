@@ -291,8 +291,8 @@ type Lauf struct {
 	seriennummer  string
 
 	// laufSchluessel ist der Schlüssel nur dieses Laufs. Mit ihm meldet sich
-	// der Dienst an, sobald die Anmeldung mit Passwort aus ist; am Ende
-	// entfernt der Lauf ihn vom Gerät.
+	// der Dienst an, sobald die Passwörter geändert sind; am Ende entfernt der
+	// Lauf ihn vom Gerät.
 	laufSchluessel ssh.Signer
 	laufZeile      string // seine Zeile in authorized_keys
 	mitSchluessel  bool   // der Schlüssel liegt auf dem Gerät: Anmeldung mit ihm

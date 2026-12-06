@@ -1,0 +1,14 @@
+#!/bin/sh
+# config_port port=ftp|ftps state=enabled|disabled
+#
+# Wie am Geraet: fuer ftp und ftps nur eine Huelle um config_ssl. Die
+# Attrappe kennt die anderen Ports (http, codesys-webserver, snmp) nicht.
+. "$(dirname "$0")/attrappe.sh"
+p="$(param port "$@")"
+s="$(param state "$@")"
+case "$p" in ftp | ftps) ;; *) falsch "die Attrappe kennt port=$p nicht" ;; esac
+case "$s" in
+  enabled) exec "$(dirname "$0")/config_ssl" "enable-$p" ;;
+  disabled) exec "$(dirname "$0")/config_ssl" "disable-$p" ;;
+  *) exit 4 ;;
+esac
