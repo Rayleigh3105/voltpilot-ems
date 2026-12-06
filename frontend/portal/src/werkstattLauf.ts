@@ -316,14 +316,15 @@ export function software(a: WerkstattAnsicht, lauf: LaufStand | null, freigaben:
 
 /** Ein Paket der Karte, mit seinem Schlüssel für die Anzeige. */
 export interface KartenPaket extends Paket {
-  id: 'openwrt' | 'edge-light' | 'edge-industrie';
+  id: 'openwrt' | 'edge-light' | 'edge-industrie' | 'firmware';
 }
 
 /**
  * Die Karte „Kommt auf diese Box“ für das Gerät des Laufs: die Mango mit
- * OpenWrt und Edge Light, der PFC200 mit Edge Industrie. Seine Firmware fasst
- * die Werkstatt nicht an; `firmware` nennt, was der Schritt erkennen gelesen
- * hat (null: noch nicht gelesen), nur zur Anzeige.
+ * OpenWrt und Edge Light, der PFC200 mit der WAGO-Firmware der Freigabe und
+ * Edge Industrie. `firmware` nennt, was der Schritt erkennen gelesen hat
+ * (null: noch nicht gelesen); nennt die Freigabe keine Firmware (ein Dienst vor
+ * dem Schritt `firmware`), steht sie nur so da.
  */
 export interface SoftwareKarte {
   geraet: 'mango' | 'pfc200';
@@ -335,11 +336,38 @@ export interface SoftwareKarte {
   kurz: string[];
 }
 
-/** Was auf einen PFC200 kommt: Edge Industrie aus der Freigabe seines Laufs, sonst aus der, die gerade gilt. */
+/**
+ * Die WAGO-Firmware als Paket der Karte: „✓ schon drauf“ (der Schritt firmware spielte nichts auf, oder erkennen
+ * las schon diese), „✓ aufgespielt, bestätigt“, „wird aufgespielt“ oder „noch nicht drauf“; `vorher` ist der
+ * gelesene Stand.
+ */
+function firmwarePaket(soll: string, lauf: LaufStand | null, gelesen: string | null): KartenPaket {
+  const erledigt = new Set(lauf?.erledigt ?? []);
+  const zeile = (lauf?.belege ?? []).find((b) => b.schritt === 'firmware')?.zeile ?? '';
+  const vorher = gelesen ? gelesen.slice(gelesen.indexOf('Firmware ') + 'Firmware '.length) : null;
+  const schon = vorher === soll;
+  const fertig = lauf?.zustand === 'fertig' || erledigt.has('firmware');
+  const stand = fertig
+    ? zeile.includes('nichts aufgespielt') || (schon && !zeile)
+      ? { pruef: '✓ schon drauf', ok: true, ersetzt: false }
+      : { pruef: '✓ aufgespielt, bestätigt', ok: true, ersetzt: !schon && !!vorher }
+    : lauf?.schritt === 'firmware' && lauf.zustand !== 'angehalten'
+      ? { pruef: 'wird aufgespielt', ok: false, ersetzt: false }
+      : schon && erledigt.has('erkennen')
+        ? { pruef: '✓ schon drauf', ok: true, ersetzt: false }
+        : { pruef: 'noch nicht drauf', ok: false, ersetzt: false };
+  return { id: 'firmware', name: 'Firmware', fassung: soll, ...stand, vorher, sha: null };
+}
+
+/** Was auf einen PFC200 kommt: Firmware und Edge Industrie aus der Freigabe seines Laufs, sonst aus der, die gerade gilt. */
 function softwarePfc200(a: WerkstattAnsicht, lauf: LaufStand | null, freigaben: readonly WerkstattFreigabePfc200[]): SoftwareKarte | null {
   const z = lauf?.freigabe ? freigaben.find((x) => x.kennung === lauf.freigabe) ?? null : null;
   const d = a.freigabe_pfc200?.freigabe ?? null;
-  const f = z ? { kennung: z.kennung, fassung: z.edgeLight.fassung } : d ? { kennung: d.kennung, fassung: d.edge_industrie.fassung } : null;
+  const f = z
+    ? { kennung: z.kennung, fassung: z.edgeLight.fassung, firmware: z.firmware?.fassung ?? null }
+    : d
+      ? { kennung: d.kennung, fassung: d.edge_industrie.fassung, firmware: d.firmware?.fassung ?? null }
+      : null;
   if (!f) return null;
   const erledigt = new Set(lauf?.erledigt ?? []);
   const fertig = lauf?.zustand === 'fertig';
@@ -351,14 +379,16 @@ function softwarePfc200(a: WerkstattAnsicht, lauf: LaufStand | null, freigaben: 
       ? { pruef: 'wird eingespielt', ok: false }
       : { pruef: 'noch nicht drauf', ok: false };
   const fassung = edgeIndustrieKurz(f.fassung);
+  // Nur was erkennen wirklich gelesen hat: Bei einem Gerät, in das der Dienst nicht hineinkam, steht in `system`
+  // kein Firmware-Stand („PFC200, Werkspasswort abgewiesen“).
+  const gelesen = v?.system.includes('Firmware ') ? v.system : null;
+  const edge: KartenPaket = { id: 'edge-industrie', name: EDGE_INDUSTRIE, fassung, ...stand, vorher: v?.edge_light ?? null, ersetzt: !!v?.ersetzt, sha: null };
   return {
     geraet: 'pfc200',
     freigabe: lauf?.freigabe || f.kennung,
-    pakete: [{ id: 'edge-industrie', name: EDGE_INDUSTRIE, fassung, ...stand, vorher: v?.edge_light ?? null, ersetzt: !!v?.ersetzt, sha: null }],
-    // Nur was erkennen wirklich gelesen hat: Bei einem Gerät, in das der Dienst nicht hineinkam, steht in `system`
-    // kein Firmware-Stand („PFC200, Werkspasswort abgewiesen“).
-    firmware: v?.system.includes('Firmware ') ? v.system : null,
-    kurz: [`${EDGE_INDUSTRIE} ${fassung}`],
+    pakete: f.firmware ? [firmwarePaket(f.firmware, lauf, gelesen), edge] : [edge],
+    firmware: gelesen,
+    kurz: f.firmware ? [`Firmware ${f.firmware}`, `${EDGE_INDUSTRIE} ${fassung}`] : [`${EDGE_INDUSTRIE} ${fassung}`],
   };
 }
 

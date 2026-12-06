@@ -154,7 +154,7 @@ func (l *Lauf) erkennen(ctx context.Context, k *lauf.Kontext) (protokoll.Beleg, 
 	if sek, err := strconv.ParseInt(w["uhr"], 10, 64); err == nil {
 		uhr = time.Unix(sek, 0).UTC().Format(time.RFC3339)
 	}
-	l.firmware, l.seriennummer = w["firmware"], w["seriennummer"]
+	l.firmware, l.seriennummer, l.artikel = w["firmware"], w["seriennummer"], w["artikel"]
 	b = b.Mit("modell", "WAGO "+w["artikel"]).Mit("bezeichnung", w["bezeichnung"]).Mit("firmware", w["firmware"]).Mit("seriennummer", w["seriennummer"]).
 		Mit("host_schluessel", v.HostArt()+" "+v.HostFingerabdruck()).Mit("dropbear", w["dropbear"]).
 		Mit("docker", w["docker_install"]+", "+w["docker_aktiv"]+", Dienst läuft: "+w["docker_laeuft"]).
@@ -406,12 +406,14 @@ func dockerContainerBeleg(roh string) string {
 
 // ---- Fassungen ---------------------------------------------------------------------
 
-// fassungenHolen legt Programm, Skriptstand und Tunnel-Programm der Freigabe
-// bereit und prüft das signierte Manifest, bevor irgendetwas auf das Gerät geht.
+// fassungenHolen legt Programm, Skriptstand, Tunnel-Programm und das
+// Update-Paket der Firmware der Freigabe bereit und prüft das signierte
+// Manifest, bevor irgendetwas auf das Gerät geht.
 func (l *Lauf) fassungenHolen(ctx context.Context, _ *lauf.Kontext) (protokoll.Beleg, error) {
 	programm, skripte, tunnel, grundprogramm := fassungen.DateienPFC200(l.freigabe)
+	firmware := fassungen.Firmware(l.freigabe)
 	b := protokoll.Beleg{}.Mit("freigabe", l.freigabe.Kennung)
-	dateien := []fassungen.Datei{programm, skripte, tunnel}
+	dateien := []fassungen.Datei{programm, skripte, tunnel, firmware}
 	if grundprogramm.Sha256 != "" {
 		// Nur holen, wenn die Freigabe eine Prüfsumme nennt: Ohne sie trägt
 		// diese Fassung kein Grundprogramm, und Hole verlangt eine Prüfsumme.
@@ -436,6 +438,8 @@ func (l *Lauf) fassungenHolen(ctx context.Context, _ *lauf.Kontext) (protokoll.B
 			l.pfadWartung = erg.Pfad
 		case fassungen.GrundprogrammDatei:
 			l.pfadGrundprogramm = erg.Pfad
+		case firmware.Name:
+			l.pfadFirmware = erg.Pfad
 		}
 	}
 	return l.manifestHolen(ctx, b)

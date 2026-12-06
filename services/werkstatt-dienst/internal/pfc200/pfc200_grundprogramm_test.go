@@ -32,9 +32,13 @@ func TestGrundprogrammUebersprungenOhneGrundprogrammInDerFassung(t *testing.T) {
 	}
 }
 
+// Die Freigabe nennt hier die ältere Firmware selbst (sonst brächte der
+// Schritt firmware das Gerät vorher auf 04.xx).
+func mitFW22(a *aufbau) { a.freigabeFirmware = "03.10.08(22)" }
+
 func TestGrundprogrammUebersprungenAuchBeiZuAlterFirmware(t *testing.T) {
 	t.Parallel()
-	a := neu(t)
+	a := neu(t, mitFW22)
 	a.f.EdgeIndustrie.GrundprogrammSha256 = ""
 	a.p.SetzeFirmware("03.10.08(22)")
 	l, z := a.fahre(t, pfc200.AbWerk)
@@ -59,7 +63,7 @@ func TestGrundprogrammUebersprungenAuchBeiZuAlterFirmware(t *testing.T) {
 
 func TestGrundprogrammFirmwareZuAlt(t *testing.T) {
 	t.Parallel()
-	a := neu(t)
+	a := neu(t, mitFW22)
 	a.p.SetzeFirmware("03.10.08(22)")
 	s := a.halt(t, "grundprogramm", faelle.PFCFirmwareAlt)
 	if !strings.Contains(s.Grund, "03.10.08(22)") || !strings.Contains(s.Grund, "04.xx") {

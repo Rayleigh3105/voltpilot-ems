@@ -94,11 +94,11 @@ Alle Worte und Bilder zum PFC200 stehen an einer Stelle, in `frontend/portal/src
 |---|---|
 | Werkbank, Start | Kachel „PFC200“ neben „Mango“. Meldet der Dienst keine Freigabe für den PFC200 (`freigabe_pfc200` fehlt in der Ansicht), ist sie gesperrt und sagt, dass der Dienst hier keine einrichtet |
 | Werkbank, Anschließen | Endklemme, oranges Kabel in X2, Strom. Der Handgriff „feste Adresse“ steht immer da, in drei Sätzen und drei Zeichnungen (Schalter auf STOP, Reset-Taster länger als 8 Sekunden bis SYS orange blinkt, Schalter zurück auf RUN): Ein PFC200 ab Werk hat an der Werkbank sonst keine Adresse. Wartet die Werkstatt für den PFC200, steht der Grund darüber |
-| Lauf-Seite | Sechs Phasen: Erkannt, Absichern, Software, Bei VoltPilot anmelden, Netze trennen und Probe, Abnahme. Die Phase Software hat jetzt zwei Schritte: `grundprogramm` (die Boot-Applikation des Basisprojekts auf die SPS, nur Firmware 04.xx oder neuer) und `programm` (Edge Industrie); kein Schritt für das Anlagenprogramm, seine Koppelprobe oder die Firmware selbst. Die Karte „Kommt auf diese Box“ nennt Edge Industrie und, nur zur Anzeige, die gelesene Firmware („bleibt, wie sie ist“). Eine Minutenzahl nennt die Seite erst, wenn frühere Läufe an einem PFC200 jeden offenen Schritt gemessen haben; eine Schätzung gibt es nicht |
-| Fall-Seiten | Wartet der Lauf auf einen Handgriff (`pfc_schalter_stop`, `pfc_kabel_x1`), zeigt die Seite ihn mit Zeichnung und macht von selbst weiter; „zur Seite legen“ gibt es erst, wenn ein Lauf angehalten hat. Den Werksreset zeigt nur `pfc_passwort`, mit Zeichnung, danach die feste Adresse. Für jedes fremde Gerät (`passwort_fremd`, `pfc_schon_eingerichtet`, …) gibt es kein Bild eines Resets |
+| Lauf-Seite | Sieben Phasen: Erkannt, Firmware, Absichern, Software, Bei VoltPilot anmelden, Netze trennen und Probe, Abnahme. Die Phase Firmware hat die Schritte `fassungen` und `firmware` (die WAGO-Firmware der Freigabe aufspielen, wenn das Gerät eine andere hat, [unten](#die-firmware-des-pfc200)); die Phase Software `grundprogramm` (die Boot-Applikation des Basisprojekts auf die SPS, nur Firmware 04.xx oder neuer) und `programm` (Edge Industrie); kein Schritt für das Anlagenprogramm oder seine Koppelprobe. Die Karte „Kommt auf diese Box“ nennt die Firmware der Freigabe mit dem gelesenen Stand als „vorher“ („✓ schon drauf“, „wird aufgespielt“, „✓ aufgespielt, bestätigt“) und Edge Industrie; nennt die Freigabe keine Firmware (eine Zeile von vor dem Schritt), steht dort weiter „bleibt, wie sie ist“. Eine Minutenzahl nennt die Seite erst, wenn frühere Läufe an einem PFC200 jeden offenen Schritt gemessen haben; eine Schätzung gibt es nicht |
+| Fall-Seiten | Wartet der Lauf auf einen Handgriff (`pfc_schalter_stop`, `pfc_kabel_x1`), zeigt die Seite ihn mit Zeichnung und macht von selbst weiter; „zur Seite legen“ gibt es erst, wenn ein Lauf angehalten hat. Den Werksreset zeigt nur `pfc_passwort`, mit Zeichnung, danach die feste Adresse. Für jedes fremde Gerät (`passwort_fremd`, `pfc_schon_eingerichtet`, …) gibt es kein Bild eines Resets. Kam ein Firmware-Update nicht zu Ende (`pfc_firmware_unterbrochen`), zeigt die Seite das Gerät mit SYS stetig grün: warten, dann „Nochmal versuchen“; lässt sich die Firmware so nicht aufspielen (`pfc_firmware_abgelehnt`), kommt das Gerät zur Seite |
 | Abschlussseite | Referenz und QR-Code für das Schild (ein gedrucktes Gehäuse hat der PFC200 nicht), dazu „CODESYS und Zugänge“: Die drei Passwörter stehen nur verschlüsselt an der Abnahme, das von `admin` entschlüsselt der Betreiber selbst, CODESYS erreicht das Gerät nur an X2, die Werkstatt hat das Grundprogramm geladen, aber kein Anlagenprogramm |
-| Übersicht | In der Karte „Werkstatt“ eine Zeile zum PFC200: seine Edge-Industrie-Fassung, oder worauf die Werkstatt für ihn wartet. Nur wenn der Dienst PFC200 einrichtet, einer im Register steht oder ein Lauf an einem lief; sonst fragt die Seite den Stand nicht ab |
-| Seite der Box | Schild statt Druckdatei, „CODESYS und Zugänge“, Firmware, Bestellnummer und Seriennummer als Angabe („nur gelesen“), die Netze der zwei Buchsen, die elf Prüfungen des PFC200 mit Beleg, die drei Zugänge in einem verschlüsselten Text |
+| Übersicht | In der Karte „Werkstatt“ eine Zeile zum PFC200: seine Edge-Industrie-Fassung und die Firmware der Freigabe, oder worauf die Werkstatt für ihn wartet; unter „Details für Technik“ die Firmware mit Paket und Prüfsumme, in der Liste der Freigaben je Zeile ihre Firmware. Nur wenn der Dienst PFC200 einrichtet, einer im Register steht oder ein Lauf an einem lief; sonst fragt die Seite den Stand nicht ab |
+| Seite der Box | Schild statt Druckdatei, „CODESYS und Zugänge“, Firmware (an der Abnahme), Bestellnummer und Seriennummer als Angabe, die Netze der zwei Buchsen, die elf Prüfungen des PFC200 mit Beleg, die drei Zugänge in einem verschlüsselten Text |
 
 Die Zeichnungen sind ein Schema der Front (Leuchte SYS, Betriebsartenschalter, Reset-Taster, Buchsen X1 und X2), kein Foto und nicht maßstäblich.
 Geprüft wird das Portal gegen den Vektor [werkstatt-ansicht-v1.zustaende-pfc200.json](contracts/werkstatt-ansicht-v1.zustaende-pfc200.json): die Ansicht in jedem Zustand eines Laufs am PFC200, erzeugt aus dem Dienst selbst.
@@ -108,16 +108,19 @@ Die Bühne dazu: `frontend/portal/e2e/werkstatt-pfc200.html?zustand=<name>`.
 Die Werkstatt-Regel hat je Gerät eine eigene Zeile (`werkstatt_freigabe.box_art`: `mango` oder `pfc200`, Kennung `JJJJ-MM-pfc200-N`).
 Für den PFC200 nimmt sie die neueste zuweisbare signierte Edge-Industrie-Fassung (Linie `edge-industrie-JJJJ.MM.N`, Programm für linux/arm), deren signiertes Manifest den Skriptstand (`skripte`) und das Tunnel-Programm (`wartung`) nennt.
 Nennt die neueste Fassung eines davon nicht, wartet die Werkstatt für den PFC200 mit diesem Grund; eine ältere Fassung nimmt sie nicht, und die Mango läuft weiter.
-Ein OpenWrt-Abbild hat die Zeile nicht: Die Firmware des PFC200 fasst die Werkstatt nicht an.
+Ein OpenWrt-Abbild hat die Zeile nicht; dafür nennt sie die WAGO-Firmware, auf die der Lauf ein Gerät bringt (`firmware`: Fassung wie das Gerät sie nennt, Update-Paket `.wup`, Prüfsumme, Quelle).
+Sie steht fest im Code wie das OpenWrt der Mango (`WerkstattPfc200Firmware`, gehoben per PR mit `WerkstattPfc200FirmwareTest`) und wandert in jede neue Zeile der Regel (Spalten `firmware_*`, Migration `V20261204180000__werkstatt_freigabe_pfc200_firmware.sql`); eine andere Firmware gibt eine neue Zeile.
+Heute ist es FW30 `04.08.09(30)`, das Paket `PFC-G2-Linux_update_V040809_30_rb45af5c7a3.wup` aus dem Release FW30-V04.08.09 von WAGO auf GitHub: die Firmware hinter der Gerätebeschreibung „750-8212 PFC200“ 6.4.5.11, die das Basisprojekt in voltpilot-sps verlangt (04.08.12 gibt es nur für den PFC100, 04.08.14 ist durch 04.09.01 ersetzt).
+Eine Zeile des PFC200 von vor dieser Spalte nimmt ein neuer Dienst nicht an; die Regel legt dann eine neue an.
 Anhalten, Fortsetzen und die Tagesgrenze gelten für beide Geräte zusammen (ein Schalter, ein Zähler).
 
 | Route | Für den PFC200 |
 |---|---|
-| `GET /api/v1/werkstatt-dienst/freigabe?boxArt=pfc200` | die laufende Zeile mit `edge_industrie` (Fassung, Quelle, Prüfsummen von Programm, Skriptstand, Tunnel-Programm), ohne `openwrt` und `edge_light` |
+| `GET /api/v1/werkstatt-dienst/freigabe?boxArt=pfc200` | die laufende Zeile mit `edge_industrie` (Fassung, Quelle, Prüfsummen von Programm, Skriptstand, Tunnel-Programm) und `firmware` (die WAGO-Firmware), ohne `openwrt` und `edge_light` |
 | `POST /api/v1/werkstatt-dienst/codes` mit `boxArt: pfc200` | Code unter dieser Zeile; die Box steht als `edge-industrie` im Register. Steht die Referenz dort schon als anderes Gerät: 409 |
 | `POST /api/v1/werkstatt/einloesen` | unverändert; eingelöst wird nur unter einer Zeile des Geräts, für das der Code ausgegeben wurde |
 | `POST /api/v1/werkstatt-dienst/abnahmen/{ref}` | die elf Prüfungen des PFC200 (unten), jede mit Beleg, ohne Übergangsfrist; `passwortAge` trägt die drei Zugänge; `angaben` trägt Bestellnummer, Firmware und Seriennummer als Angabe |
-| `GET /api/v1/admin/werkstatt/regel?geraet=pfc200`, `…/freigaben?geraet=pfc200` | Stand und Zeilen für den PFC200; ohne `geraet` bleibt beides bei der Mango |
+| `GET /api/v1/admin/werkstatt/regel?geraet=pfc200`, `…/freigaben?geraet=pfc200` | Stand und Zeilen für den PFC200, je mit `firmware`; ohne `geraet` bleibt beides bei der Mango (`firmware` null) |
 
 Die Prüfliste des PFC200 steht im selben Vektor wie die der Mango, unter `geraete.pfc200` in [werkstatt-pruefungen.json](contracts/werkstatt-pruefungen.json): `zugaenge`, `notfall_schluessel`, `tunnel_status`, `anmeldeprobe`, `host_schluessel`, `fenster_zu`, `netze`, `dienste_zu`, `neustart`, `update_bereit`, `grundprogramm`.
 Sie hat eine Prüfung für das Grundprogramm (die Boot-Applikation des Basisprojekts), aber keine für das Anlagenprogramm, seine Koppelprobe oder die Firmware, und kein Einrichtungs-WLAN.
@@ -134,15 +137,17 @@ Zwillinge der Prüfliste: `WerkstattPruefungen.PFC200` (API), `PRUEFUNGEN_PFC200
 | der Lauf wartet mit `pfc_kabel_x1` | Kabel in X2; der Lauf macht von selbst weiter |
 | `pfc_passwort` (nur für ein Gerät, das diese Werkstatt begonnen und nicht fertig gemacht hat) | Werksreset: Reset-Taster halten, Schalter auf RESET, bis SYS abwechselnd rot und grün blinkt; danach wieder die feste Adresse |
 | `pfc_docker_an` (der Dienst schaltet Docker sonst selbst aus) | Docker in der Web-Oberfläche des Geräts ausschalten, Kabel kurz ab |
+| `pfc_firmware_unterbrochen` (das Firmware-Update kam nicht in seiner Frist zu Ende, oder der Lauf hielt mitten darin an) | Strom und Kabel stecken lassen, warten, bis SYS stetig grün leuchtet (bis zu 15 Minuten), dann „Nochmal versuchen“ |
 
 Antwortet am Kabel niemand, zeigt die Ansicht des Dienstes den Handgriff „feste Adresse“ immer: Ein PFC200 ab Werk wartet auf DHCP und hat sonst keine Adresse.
 Den Werksreset nennt der Dienst nie für ein fremdes Gerät; er löscht das SPS-Programm.
 
 **Was der Lauf tut und nicht tut.**
+Der Schritt `firmware` bringt das Gerät auf die Firmware der Freigabe, wenn es eine andere hat ([unten](#die-firmware-des-pfc200)), bevor etwas von VoltPilot daraufkommt.
 Ein Schritt (`grundprogramm`) spielt die Boot-Applikation des Basisprojekts auf die SPS und lädt sie, nur Firmware 04.xx oder neuer; er überschreibt nie eine schon vorhandene, andere Boot-Applikation.
 Trägt die Freigabe kein Grundprogramm - heute immer, solange keine Fassung eines trägt -, übergeht sich der Schritt sichtbar (Beleg „übersprungen“), kein Handgriff, keine Prüfung der Firmware: Ohne das bliebe jeder PFC200-Lauf an diesem Schritt stehen.
 Kein Schritt für das Anlagenprogramm: keine Koppelprobe, keine Änderung an Einstellungen oder Modbus-Server der Laufzeit über das Grundprogramm hinaus.
-Die Firmware prüft er nur auf ihre Hauptlinie (für den Schritt `grundprogramm`) und ändert sie nie; ihr voller Stand steht als Angabe im Beleg und an der Abnahme.
+Ihr voller Stand steht als Angabe im Beleg und an der Abnahme; eine eigene Prüfung der Abnahme ist die Firmware nicht.
 Fremde Container beendet er nicht.
 
 **CODESYS nach dem Lauf.**
@@ -158,6 +163,34 @@ In der Web-Oberfläche liegt dieselbe Einstellung bei der Firewall, je Schnittst
 Das Passwort von `admin` steht mit denen von `root` und `user` nur verschlüsselt an der Abnahme, für den age-Schlüssel „Box-Passwörter“, an keiner Route; du entschlüsselst es selbst (`age -d -i <Schlüssel>`).
 
 Der Satz zum Versand (Entscheid 5c) gilt für den PFC200 genauso.
+
+### Die Firmware des PFC200
+
+Der Schritt `firmware` (nach `fassungen`, vor `internet` und allem, was VoltPilot einrichtet) tut, was WAGOupload tut, ohne WAGOupload: Er prüft das Update-Paket nach seiner Steuerdatei `package-info.xml` (die Bestellnummer, und dass es von der gelesenen Firmware aus hinauf- oder hinunterführen darf; FW30 erlaubt den Sprung von jedem Stand ab 3.0.0, also auch von 03.10.08(22), in einem Schritt), legt das RAUC-Bündel nach `/tmp/fwupdate` und steuert das Werkzeug der Firmware `/etc/config-tools/fwupdate` (`activate`, `start`, nach den Neustarts `finish`; in FW22 und FW30 gleich).
+Hat das Gerät die Firmware der Freigabe schon, ändert er nichts.
+Ein Update dauert bis zu 40 Minuten (`Zeiten.Firmware`); das Gerät startet dabei mehrmals neu.
+
+- **Nie an einem fremden oder abgenommenen Gerät:** Der Schritt kommt erst nach `erkennen`, das solche Geräte zur Seite legt; er spielt nur auf ein Gerät, in das der Lauf mit dem Werkspasswort hineinkam.
+  Ein eigenes, halb fertiges Gerät, das der Lauf mit dem Schlüssel eines früheren Laufs fortsetzt, bekommt stattdessen den Werksreset (`pfc_passwort`):
+  Das Update nähme den Schlüssel mit, und die Passwörter des früheren Laufs kennt der Dienst nicht.
+- **Dasselbe Gerät danach:** dieselbe MAC an der Brücke, derselbe Host-Schlüssel, dieselbe Seriennummer und Bestellnummer, das Werkspasswort von root, die Firmware der Freigabe; erst dann `finish`.
+  Sonst bestätigt er nicht, und das Gerät kehrt selbst zurück.
+- **Was das Update behält** (Hooks des Bündels):
+  Netz, Firewall, SSH-Einstellungen und Host-Schlüssel, Benutzer und Passwörter, `/home`.
+  Alles andere unter `/etc` und `/root` kommt neu; darum läuft der Schritt vor `zugaenge` und `programm`.
+- **Adresse über die Neustarts:** Die feste Adresse 192.168.1.17 gilt nur bis zum nächsten Neustart.
+  Der Schritt stellt die Brücke von X1 vorher dauerhaft auf 192.168.1.17 (die Einstellung übersteht das Update) und danach zurück auf DHCP mit der festen Adresse bis zum Neustart, wie nach dem Handgriff.
+- **SPS-Laufzeit:** Das Update übernimmt ihre Auswahl vom alten System.
+  FW22 steht ab Werk auf CODESYS 2, das es auf 04.xx nicht gibt (dort startete gar keine Laufzeit); dann stellt der Schritt sie auf CODESYS 3, wie 04.xx ab Werk.
+  e!RUNTIME und CODESYS 3 bleiben, wie sie sind.
+- **Unterbrochen:** Bestätigt niemand das neue System binnen 10 Minuten, kehrt das Gerät selbst zur alten Firmware zurück; in jedem Fall antwortet es danach wieder unter 192.168.1.17.
+  Der Lauf hält mit `pfc_firmware_unterbrochen` an, die Seite nennt einen Handgriff (warten, bis SYS stetig grün leuchtet, dann „Nochmal versuchen“).
+  Der nächste Lauf liest den Stand:
+  Ein unbestätigtes Update der Freigabe-Firmware bestätigt er, ein vorbereitetes bricht er ab, sonst spielt er neu auf.
+- **Abgelehnt:** Erlaubt die Steuerdatei den Wechsel nicht, fehlt Platz oder das Werkzeug, oder nimmt das Gerät das Bündel nicht an, hält der Lauf mit `pfc_firmware_abgelehnt` an (zur Seite); vor dem Start ist am Gerät nichts geändert.
+
+Nicht an einem echten Gerät gelaufen: der ganze Schritt; geprüft ist er gegen die Attrappe, deren `fwupdate` nach den Skripten des SDK (WAGO/pfc-firmware-sdk-G2, Tags FW22-V03.10.08 und FW30-V04.08.09) gebaut ist, und gegen die Steuerdatei des echten Pakets.
+Ungeklärt bis zum ersten echten Lauf: ob FW30 die dauerhafte Adresse am 750-8212 übernimmt (WAGO nennt für 04.08.12 „After update to FW30 only DHCP is working“ - am PFC100); käme das Gerät ohne Adresse hoch, kehrte es nach 10 Minuten selbst zurück, und der Lauf hielte mit `pfc_firmware_unterbrochen` an.
 
 ## Neue Software durch den Tunnel (Box ohne Kundenkonto)
 
@@ -306,7 +339,7 @@ hält ihre Abnahme per Fremdschlüssel fest. Migrationen `V20261026200000__werks
 `V20261105200000__werkstatt_auftrag_zur_seite.sql` (`werkstatt_auftrag`:
 Aufträge an den Dienst, nur `abgeholt_am` ändert sich; `werkstatt_zur_seite`: append-only),
 `V20261116150000__werkstatt_regel.sql` (`werkstatt_freigabe.quelle` und `edge_release_seq`; `werkstatt_betrieb`:
-Anhalten und Fortsetzen, append-only).
+Anhalten und Fortsetzen, append-only), `V20261204180000__werkstatt_freigabe_pfc200_firmware.sql` (`werkstatt_freigabe.firmware_*`: die WAGO-Firmware einer Zeile des PFC200).
 
 **Aufträge an den Dienst.** Eine eingehende Verbindung zum Werkstatt-Dienst gibt es nicht. Er holt offene Aufträge mit
 seiner Meldung der Ansicht ab (`PUT /api/v1/werkstatt-dienst/ansicht?auftraege=1`: 200 mit `auftraege`, jeder genau

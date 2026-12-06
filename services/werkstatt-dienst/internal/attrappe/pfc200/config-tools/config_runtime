@@ -1,0 +1,11 @@
+#!/bin/sh
+# config_runtime runtime-version=<0|1|2|3>
+#
+# Auswahl der SPS-Laufzeit (/etc/specific/rtsversion): 0 keine, 1 CODESYS 3,
+# 2 CODESYS 2, 3 e!RUNTIME. Die Attrappe kennt nur dieses Argument.
+. "$(dirname "$0")/attrappe.sh"
+v="$(param runtime-version "$@")"
+case "$v" in 0 | 1 | 2 | 3) ;; *) falsch "invalid runtime-version" ;; esac
+mkdir -p "$W/etc/specific"
+printf '%s\n' "$v" >"$W/etc/specific/rtsversion"
+merke "runtime-version=$v"

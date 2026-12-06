@@ -11,7 +11,7 @@
 import { geraetName, type WerkstattAbnahme, type WerkstattBox } from './werkstatt';
 import { zeitpunkt } from './adminFernwartung';
 import { fallSeite, type FallSeite } from './werkstattLauf';
-import { istPfc200, PFC200, PFC200_NAME, PHASEN_PFC200, SCHRITTE_PFC200, type EdgeIndustrieFassung } from './werkstattPfc200';
+import { istPfc200, PFC200, PFC200_NAME, PHASEN_PFC200, SCHRITTE_PFC200, type EdgeIndustrieFassung, type Pfc200Firmware } from './werkstattPfc200';
 
 export type LaufZustand = 'laeuft' | 'wartet' | 'fertig' | 'angehalten';
 
@@ -97,6 +97,8 @@ export interface FreigabeDateiPfc200 {
   box_art: string;
   gueltig_bis: string;
   edge_industrie: { fassung: string; quelle?: string; programm_sha256?: string; skripte_sha256?: string; wartung_sha256?: string };
+  /** Die WAGO-Firmware, auf die der Lauf das Gerät bringt; fehlt bei einem Dienst vor dem Schritt `firmware`. */
+  firmware?: { fassung: string; datei?: string; sha256?: string; quelle?: string };
 }
 
 /** Ein Gerät, das die Werkstatt einrichtet (`lauf.box_art`, `anschluss_geraet`). */
@@ -212,6 +214,8 @@ export interface WerkstattFreigabe {
 export interface WerkstattFreigabePfc200 extends Omit<WerkstattFreigabe, 'openwrt' | 'edgeLight'> {
   openwrt: null;
   edgeLight: EdgeIndustrieFassung;
+  /** Die WAGO-Firmware der Zeile; null bei Zeilen von vor dem Schritt `firmware`, fehlt bei einer älteren API. */
+  firmware?: Pfc200Firmware | null;
 }
 
 /** Nur die Zeilen des PFC200: Eine API vor dem Gerät `pfc200` übergeht `?geraet=` und liefert die der Mango. */

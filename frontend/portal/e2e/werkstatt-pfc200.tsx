@@ -45,6 +45,11 @@ const QUELLE = 'https://git.tecmaxx.de/mamotec/voltpilot-ems/releases/download/'
 const INDUSTRIE = { fassung: 'edge-industrie-2026.11.0', quelle: `${QUELLE}edge-industrie-2026.11.0/`, programmSha256: '4'.repeat(64),
   skripteSha256: '5'.repeat(64), wartungSha256: '6'.repeat(64) };
 
+/** Die WAGO-Firmware, auf die die Werkstatt einen PFC200 bringt (fest im Code der API, WerkstattPfc200Firmware). */
+const FIRMWARE = { fassung: '04.08.09(30)', datei: 'PFC-G2-Linux_update_V040809_30_rb45af5c7a3.wup',
+  sha256: '0f95225a53c2d19df7588cc043f004f0ae5d4ac036d24a5b3596d414781161f9',
+  quelle: 'https://github.com/WAGO/pfc-firmware-sdk-G2/releases/download/FW30-V04.08.09/' };
+
 const freigaben: WerkstattFreigabe[] = [
   { id: 'f1', kennung: '2026-11-mango-1', boxArt: 'mango', gueltigAb: iso(-5 * 3_600_000), gueltigBis: iso(20 * 3_600_000), obergrenze: 40,
     openwrt: OPENWRT, edgeLight: { fassung: 'edge-light-2026.11.3', quelle: `${QUELLE}edge-light-2026.11.3/`, programmSha256: SHA, skripteSha256: SHA },
@@ -54,15 +59,16 @@ const freigaben: WerkstattFreigabe[] = [
 const freigabenPfc: WerkstattFreigabePfc200[] = [
   { id: 'p1', kennung: '2026-11-pfc200-1', boxArt: 'pfc200', gueltigAb: iso(-5 * 3_600_000), gueltigBis: iso(20 * 3_600_000), obergrenze: 40,
     openwrt: null, edgeLight: INDUSTRIE, notiz: null, erteiltAm: iso(-5 * 3_600_000), erteiltVon: 'Regel: neueste Fassung', beendetAm: null,
-    beendetVon: null, zustand: 'laufend', grund: null, quelle: 'regel', edgeReleaseSeq: 21 },
+    beendetVon: null, zustand: 'laufend', grund: null, quelle: 'regel', edgeReleaseSeq: 21, firmware: FIRMWARE },
 ];
 const regel: WerkstattRegel = { zustand: 'laeuft', grund: null, neueste: 'edge-light-2026.11.3', openwrt: OPENWRT, edgeLight: freigaben[0].edgeLight,
   releaseSeq: 14, freigabe: '2026-11-mango-1', vonHand: false, heute: 1, tagesgrenze: 40, angehalten: null, verlauf: [] };
 const regelPfc: WerkstattRegelPfc200 = regelWartet
   ? { zustand: 'wartet', neueste: 'edge-industrie-2026.10.9', openwrt: null, edgeLight: null, releaseSeq: null, freigabe: null, heute: 1, tagesgrenze: 40,
+      firmware: FIRMWARE,
       grund: 'Die Fassung edge-industrie-2026.10.9 trägt Skriptstand und Tunnel-Programm nicht im signierten Manifest. Die Werkstatt nimmt erst eine Fassung, die damit gebaut ist.' }
   : { zustand: 'laeuft', grund: null, neueste: INDUSTRIE.fassung, openwrt: null, edgeLight: INDUSTRIE, releaseSeq: 21, freigabe: '2026-11-pfc200-1',
-      heute: 1, tagesgrenze: 40 };
+      heute: 1, tagesgrenze: 40, firmware: FIRMWARE };
 
 /** Der Zustand des Vektors, mit den Zeiten von jetzt. */
 function ansicht(): WerkstattAnsicht {
@@ -128,7 +134,7 @@ const register: WerkstattBox[] = [
           probe: { fensterId: 'p1', technikerName: 'Werkstatt-Dienst', grund: 'Werkstatt-Probe', beginn: iso(-8 * 60_000), ende: iso(-4 * 60_000),
             geschlossenAm: iso(-4 * 60_000), geschlossenVon: 'werkstatt-dienst', schluesselAbgeholtUm: iso(-7 * 60_000), gemeldetAm: iso(-4 * 60_000) },
           quelle: 'dienst', freigabeId: 'p1', einloesungId: 'e1', belege: BELEGE,
-          angaben: { artikel: '750-8212', firmware: '03.10.08(22)', seriennummer: 'SN-BEISPIEL-0001' },
+          angaben: { artikel: '750-8212', firmware: '04.08.09(30)', seriennummer: 'SN-BEISPIEL-0001' },
           passwortAge: '-----BEGIN AGE ENCRYPTED FILE-----\nYWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSBlcmZ1bmRlbg\n-----END AGE ENCRYPTED FILE-----' }]
       : [] },
   { id: 'w-edge-5t2dcy6', edgeRef: 'edge-5t2dcy6', boxArt: 'edge-light', lanNetz: '10.213.0.1/24', schritte: {}, notiz: null,

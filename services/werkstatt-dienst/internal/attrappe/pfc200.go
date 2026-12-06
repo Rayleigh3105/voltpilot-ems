@@ -74,6 +74,10 @@ type PFC200 struct {
 	BestaetigterStand   int64
 	OhneVertrauensSet   bool
 	Neustartdauer       time.Duration
+	// FirmwareBestaetigen: So lange wartet ein Firmware-Update im Zustand
+	// „unconfirmed“ auf fwupdate finish, dann kehrt das Gerät selbst zur alten
+	// Firmware zurück (am Gerät 10 Minuten).
+	FirmwareBestaetigen time.Duration
 	// Anmelden antwortet auf werkstatt-anmelden: Code von der Standardeingabe,
 	// Tunnel- und Host-Schlüssel aus den Argumenten.
 	Anmelden func(code, wireguard, host string) (aus string, rc int)
@@ -91,7 +95,9 @@ type PFC200 struct {
 	// conns: je SSH-Verbindung die Prozessgruppen ihrer laufenden Befehle.
 	conns   map[*ssh.ServerConn][]int
 	befehle []string
-	ende    chan struct{}
+	// fwImGang: Die Attrappe spielt gerade ein Firmware-Update oder seine Rückkehr nach.
+	fwImGang bool
+	ende     chan struct{}
 }
 
 // MACs des Geräts: unter der festen Adresse (Brücke br0) und im Anlagennetz (br1).
@@ -131,6 +137,12 @@ echo "Dropbear v2022.82" >&2
 `,
 	"chown": `#!/bin/sh
 exit 0
+`,
+	// sha256sum der Firmware (BusyBox); am Mac gibt es nur shasum.
+	"sha256sum": `#!/bin/sh
+if [ -x /usr/bin/sha256sum ]; then exec /usr/bin/sha256sum "$@"; fi
+if [ -x /bin/sha256sum ]; then exec /bin/sha256sum "$@"; fi
+exec /usr/bin/shasum -a 256 "$@"
 `,
 	"reboot": `#!/bin/sh
 touch "$VP_PFC_WURZEL/var/lib/pfc-attrappe/neustart"
@@ -490,7 +502,7 @@ func NeuerPFC200(t testing.TB) *PFC200 {
 		t.Fatal(err)
 	}
 	p := &PFC200{Ref: "edge-k7m2xq3", Version: "edge-industrie-2026.11.1", WgPub: "c2Vydm9wdWJ2b3JiaWxkZXJ3aXJlZ3VhcmRrZXk0NDE=",
-		Backend: "industrie", BestaetigterStand: 77, Neustartdauer: 150 * time.Millisecond,
+		Backend: "industrie", BestaetigterStand: 77, Neustartdauer: 150 * time.Millisecond, FirmwareBestaetigen: 10 * time.Minute,
 		t: t, w: w, z: filepath.Join(w, "var/lib/pfc-attrappe"), conns: map[*ssh.ServerConn][]int{}, ende: make(chan struct{})}
 	for name, inhalt := range PFCWerkzeuge() {
 		p.schreibe(filepath.Join(w, "etc/config-tools", name), string(inhalt), 0o755)
@@ -498,14 +510,16 @@ func NeuerPFC200(t testing.TB) *PFC200 {
 	for name, inhalt := range pfcProgramme {
 		p.schreibe(filepath.Join(w, "bin", name), inhalt, 0o755)
 	}
-	// Ab Werk meldet die Attrappe heute Firmware 04.xx (die Linie mit der
-	// CODESYS-V3.5-Laufzeit, Entscheid D1 der Pi-Ablösung): Das ist die
-	// Firmware, mit der echte Boxen ab jetzt ausgeliefert werden. Die
-	// Werkzeug-Antworten selbst (/etc/config-tools) sind nach einem 750-8212
-	// mit Firmware 03.10.08(22) nachgebaut und bleiben das - nur die
+	// Ab Werk meldet die Attrappe die Firmware, die die Freigabe der Tests
+	// nennt (FirmwareSoll, FW30: die Linie mit der CODESYS-V3.5-Laufzeit,
+	// Entscheid D1 der Pi-Ablösung): Ein Lauf spielt dann keine Firmware auf.
+	// Die Werkzeug-Antworten selbst (/etc/config-tools) sind nach einem
+	// 750-8212 mit Firmware 03.10.08(22) nachgebaut und bleiben das - nur die
 	// gemeldete Firmware-Zeile ist diese; SetzeFirmware stellt sie für einen
-	// Test auf die ältere Linie zurück.
-	p.schreibe(filepath.Join(w, "etc/REVISIONS"), "FIRMWARE=04.02.13(24)\n", 0o644)
+	// Test auf eine andere, etwa die des Testgeräts, 03.10.08(22).
+	p.schreibe(filepath.Join(w, "etc/REVISIONS"), "FIRMWARE="+FirmwareSoll+"\n", 0o644)
+	// Die Auswahl der SPS-Laufzeit, wie 04.xx ab Werk: CODESYS 3 (FW22 ab Werk: 2).
+	p.schreibe(filepath.Join(w, "etc/specific/rtsversion"), "1\n", 0o644)
 	// /etc/init.d/runtime: der belegte Dienst der CODESYS-V3.5-Laufzeit
 	// (codesys3), über pidof/netstat sichtbar (Schritt grundprogramm).
 	p.schreibe(filepath.Join(w, "etc/init.d/runtime"), codesysInitSkript, 0o755)
@@ -566,6 +580,9 @@ func (p *PFC200) Setze(name, wert string) { p.schreibe(filepath.Join(p.z, name),
 func (p *PFC200) SetzeFirmware(fw string) {
 	p.schreibe(filepath.Join(p.w, "etc/REVISIONS"), "FIRMWARE="+fw+"\n", 0o644)
 }
+
+// Entferne nimmt eine Angabe aus dem Zustand.
+func (p *PFC200) Entferne(name string) { _ = os.Remove(filepath.Join(p.z, name)) }
 
 // Lies liest eine Angabe aus dem Zustand; "" wenn sie fehlt.
 func (p *PFC200) Lies(name string) string {
@@ -803,7 +820,7 @@ func (p *PFC200) verbindung(c net.Conn, cfg *ssh.ServerConfig) {
 }
 
 // pfcPfadMuster: absolute Pfade des Geräts, die in den Sandkasten gehören.
-var pfcPfadMuster = regexp.MustCompile(`(^|[\s"'=(<>;|&])/(etc|root|home|proc|tmp/vp-)`)
+var pfcPfadMuster = regexp.MustCompile(`(^|[\s"'=(<>;|&])/(etc|root|home|proc|tmp/vp-|tmp/fwupdate)`)
 
 // exec führt einen Befehl mit einem echten sh im Sandkasten aus.
 func (p *PFC200) exec(sc *ssh.ServerConn, ch ssh.Channel, befehl string) int {
@@ -947,14 +964,16 @@ func (p *PFC200) waechter() {
 			p.schreibe(filepath.Join(p.z, "anmelden.aus"), aus, 0o644)
 			p.schreibe(filepath.Join(p.z, "anmelden.rc"), strconv.Itoa(rc)+"\n", 0o644)
 		}
+		p.firmwareUpdate()
 		if exists(filepath.Join(p.z, "neustart")) {
 			_ = os.Remove(filepath.Join(p.z, "neustart"))
 			p.mu.Lock()
 			p.neustarts++
 			p.mu.Unlock()
 			p.Abziehen()
+			neustart, _ := p.zeiten()
 			go func() {
-				time.Sleep(p.Neustartdauer)
+				time.Sleep(neustart)
 				// /tmp liegt im Arbeitsspeicher, die feste Adresse gilt nur bis hier.
 				_ = os.RemoveAll(filepath.Join(p.w, "tmp"))
 				_ = os.MkdirAll(filepath.Join(p.w, "tmp"), 0o755)

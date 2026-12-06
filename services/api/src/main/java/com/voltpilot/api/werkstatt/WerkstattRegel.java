@@ -7,6 +7,7 @@ import com.voltpilot.api.ota.RolloutService;
 import com.voltpilot.api.web.dto.EdgeReleaseDto;
 import com.voltpilot.api.werkstatt.FreigabeRepository.Abbild;
 import com.voltpilot.api.werkstatt.FreigabeRepository.Betrieb;
+import com.voltpilot.api.werkstatt.FreigabeRepository.Firmware;
 import com.voltpilot.api.werkstatt.FreigabeRepository.Freigabe;
 import com.voltpilot.api.werkstatt.FreigabeRepository.Programm;
 import java.time.Clock;
@@ -39,7 +40,8 @@ import org.springframework.web.server.ResponseStatusException;
  *       Manifest, die Quelle ist das Forgejo-Release der Fassung - nie aus
  *       unsigniertem Text. Trägt die neueste Fassung ihren Skriptstand nicht im
  *       Manifest, wartet die Werkstatt; sie weicht nicht auf eine ältere aus.</li>
- *   <li><b>OpenWrt</b> steht fest im Code ({@link WerkstattOpenWrt}).</li>
+ *   <li><b>OpenWrt</b> steht fest im Code ({@link WerkstattOpenWrt}), ebenso die
+ *       <b>WAGO-Firmware</b> des PFC200 ({@link WerkstattPfc200Firmware}).</li>
  *   <li><b>Anhalten</b> und <b>Fortsetzen</b> (nur Plattform) stehen mit wer,
  *       wann und warum im Protokoll {@code werkstatt_betrieb}.</li>
  *   <li>Die <b>Tagesgrenze</b> (Berliner Tag) zählt verschiedene Boxen, die
@@ -97,11 +99,16 @@ public class WerkstattRegel {
 
     /**
      * Was die Regel aufspielt: OpenWrt, Edge Light und das Release, aus dem
-     * Edge Light kommt. Beim PFC200 ist {@code openwrt} {@code null} (die
-     * Firmware des Geräts fasst die Werkstatt nicht an) und {@code edgeLight}
-     * die Edge-Industrie-Fassung mit dem Tunnel-Programm.
+     * Edge Light kommt. Beim PFC200 ist {@code openwrt} {@code null},
+     * {@code edgeLight} die Edge-Industrie-Fassung mit dem Tunnel-Programm und
+     * {@code firmware} die WAGO-Firmware des Geräts (bei der Mango {@code null}).
      */
-    public record Soll(Abbild openwrt, Programm edgeLight, long releaseSeq) {
+    public record Soll(Abbild openwrt, Programm edgeLight, long releaseSeq, Firmware firmware) {
+
+        /** Die Mango: ohne WAGO-Firmware. */
+        public Soll(Abbild openwrt, Programm edgeLight, long releaseSeq) {
+            this(openwrt, edgeLight, releaseSeq, null);
+        }
     }
 
     /** Das Gerät aus einer Anfrage: leer heißt Mango; ein unbekanntes ist ein Fehler der Anfrage. */
@@ -380,14 +387,16 @@ public class WerkstattRegel {
             String kennung = naechsteKennung(geraet, jetzt);
             if (PFC200.equals(geraet)) {
                 repo.anlegen(kennung, PFC200, jetzt, bis, obergrenze, null, soll.edgeLight(), soll.releaseSeq(),
-                        "Die Werkstatt nimmt die neueste Fassung (Regel); die Firmware des PFC200 bleibt, wie sie ist.",
+                        soll.firmware(), "Die Werkstatt nimmt die neueste Fassung (Regel); die WAGO-Firmware "
+                                + soll.firmware().fassung() + " fest im Code.",
                         AKTEUR, AKTEUR_NAME);
-                log.info("Werkstatt: Regel-Freigabe {} angelegt (Edge Industrie {}, Obergrenze {})", kennung,
-                        soll.edgeLight().fassung(), obergrenze);
+                log.info("Werkstatt: Regel-Freigabe {} angelegt (Edge Industrie {}, Firmware {}, Obergrenze {})",
+                        kennung, soll.edgeLight().fassung(), soll.firmware().fassung(), obergrenze);
                 return repo.mitKennung(kennung).orElseThrow();
             }
             repo.anlegen(kennung, MANGO, jetzt, bis, obergrenze, soll.openwrt(), soll.edgeLight(), soll.releaseSeq(),
-                    "Die Werkstatt nimmt die neueste Fassung (Regel); OpenWrt fest im Code.", AKTEUR, AKTEUR_NAME);
+                    null, "Die Werkstatt nimmt die neueste Fassung (Regel); OpenWrt fest im Code.", AKTEUR,
+                    AKTEUR_NAME);
             log.info("Werkstatt: Regel-Freigabe {} angelegt (Edge Light {}, OpenWrt {}, Obergrenze {})", kennung,
                     soll.edgeLight().fassung(), soll.openwrt().fassung(), obergrenze);
             return repo.mitKennung(kennung).orElseThrow();
@@ -413,6 +422,7 @@ public class WerkstattRegel {
     private static boolean gleich(Freigabe f, Soll soll) {
         return Objects.equals(f.edgeReleaseSeq(), soll.releaseSeq())
                 && Objects.equals(f.openwrt(), soll.openwrt())
+                && Objects.equals(f.firmware(), soll.firmware())
                 && f.edgeLight().equals(soll.edgeLight());
     }
 
@@ -473,7 +483,7 @@ public class WerkstattRegel {
         String grundprogrammSha256 = m.grundprogramm().map(ReleaseManifest.Grundprogramm::sha256).orElse(null);
         Programm edge = new Programm(name, quelle + name + "/", programm.get().sha256(), skripte.get().sha256(),
                 wartung.get().sha256(), grundprogrammSha256);
-        return new Ergebnis(name, new Soll(null, edge, r.releaseSeq()), null);
+        return new Ergebnis(name, new Soll(null, edge, r.releaseSeq(), WerkstattPfc200Firmware.FW30), null);
     }
 
     private Ergebnis sollMango() {

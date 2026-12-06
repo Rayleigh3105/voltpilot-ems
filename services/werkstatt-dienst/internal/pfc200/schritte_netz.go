@@ -778,7 +778,9 @@ echo "weg=$(ip -4 route show default 2>/dev/null | head -n 1)"`)
 // Pruefungen der Werkstatt-Regel für den PFC200, in ihrer Reihenfolge. Mit
 // Prüfung des Grundprogramms (Boot-Applikation des Basisprojekts auf der
 // SPS), aber ohne Prüfung des Anlagenprogramms oder seiner Koppelprobe und
-// ohne Prüfung der Firmware: Ihr Stand steht als Angabe an der Abnahme.
+// ohne eigene Prüfung der Firmware: Der Schritt firmware hat sie auf die der
+// Freigabe gebracht oder dort vorgefunden; ihr Stand steht als Angabe an der
+// Abnahme.
 var Pruefungen = []string{"zugaenge", "notfall_schluessel", "tunnel_status", "anmeldeprobe", "host_schluessel", "fenster_zu", "netze", "dienste_zu", "neustart", "update_bereit", "grundprogramm", "direktvermarktung_bereit"}
 
 func (l *Lauf) uebergabe(ctx context.Context, _ *lauf.Kontext) (protokoll.Beleg, error) {
@@ -789,7 +791,7 @@ func (l *Lauf) uebergabe(ctx context.Context, _ *lauf.Kontext) (protokoll.Beleg,
 		Mit("tunnel_adresse", l.tunnelAdresse).
 		Mit("lan_netz", l.k.LanNetz.String()).
 		Mit("geraet", "WAGO "+Artikel).
-		Mit("firmware", l.firmware+" (nur Angabe: Der Dienst prüft und ändert die Firmware nicht)").
+		Mit("firmware", l.firmware+" (Angabe; die Firmware der Freigabe ist "+l.freigabe.Firmware.Fassung+", Schritt firmware)").
 		Mit("seriennummer", l.seriennummer)
 	if !l.probeAutomatisch {
 		l.belege["host_schluessel"] += "; Tunnel-Weg: bei der Probe im Portal gelesen und verglichen (Schritt probe)"

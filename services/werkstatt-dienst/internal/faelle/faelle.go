@@ -90,6 +90,15 @@ const (
 	// starten, oder das Grundprogramm läuft danach nicht nachweisbar (PS-P14
 	// des Konzepts vp-pfc200-edge-konzept ist an keinem echten Gerät belegt).
 	PFCGrundprogrammLaedtNicht = "pfc_grundprogramm_laedt_nicht"
+	// PFCFirmwareUnterbrochen: Das Firmware-Update (Schritt firmware) kam
+	// nicht in seiner Frist zu Ende, oder der Lauf hielt mittendrin an. Das
+	// Gerät macht es selbst fertig oder kehrt selbst zur alten Firmware zurück;
+	// ein neuer Lauf liest den Stand und macht dort weiter.
+	PFCFirmwareUnterbrochen = "pfc_firmware_unterbrochen"
+	// PFCFirmwareAbgelehnt: Das Update-Paket der Freigabe bringt dieses Gerät
+	// nicht auf die Firmware der Freigabe (Steuerdatei, Platz, Werkzeug), oder
+	// das Gerät hat das Update nicht angenommen.
+	PFCFirmwareAbgelehnt = "pfc_firmware_abgelehnt"
 )
 
 const (
@@ -148,6 +157,7 @@ const (
 	pfcWerkFolge = "Den Betriebsartenschalter zurück auf RUN stellen und warten, bis SYS stetig grün leuchtet (der PFC200 startet neu, ein bis zwei Minuten); er ist danach wie ab Werk, ein SPS-Programm ist gelöscht. Blinkt SYS weiter rot und grün, steht der Schalter noch auf RESET - dann auf RUN stellen."
 	pfcKurzAb    = "Das orange Kabel kurz abziehen und wieder in die Buchse X2 stecken."
 	pfcNeuAn     = "Hat der PFC200 neu gestartet, ist die feste Adresse weg. Dann: "
+	pfcFwWarten  = "Strom und Kabel am PFC200 stecken lassen und warten, bis die Leuchte SYS stetig grün leuchtet - bis zu 15 Minuten. Er macht das Firmware-Update selbst fertig oder kehrt von selbst zur alten Firmware zurück."
 )
 
 // tabellePFC200 nennt die Lösungen für einen Lauf am PFC200: die eigenen Codes
@@ -165,6 +175,10 @@ var tabellePFC200 = map[string]Loesung{
 	PFCKeinGrundprogramm:       {Titel: "Für diese Fassung gibt es noch kein Grundprogramm.", Schritte: []string{zurSeite, "Die Technik ergänzt das Grundprogramm am Release."}, ZurSeite: true},
 	PFCGrundprogrammFremd:      {Titel: "Auf der SPS liegt schon ein anderes Programm.", Schritte: []string{"Nicht überschreiben lassen. " + zurSeite, "Die Technik sieht sich das Programm auf der SPS an."}, ZurSeite: true},
 	PFCGrundprogrammLaedtNicht: {Titel: "Das Grundprogramm läuft nicht auf der SPS.", Schritte: []string{zurSeite, "Die Technik lädt es von Hand mit CODESYS."}, ZurSeite: true},
+	// Selbst: false - weiter geht es mit „Nochmal versuchen“, erst wenn SYS
+	// stetig grün leuchtet (ein Lauf vorher fände das Gerät mitten im Update).
+	PFCFirmwareUnterbrochen: {Titel: "Das Firmware-Update ist nicht zu Ende gekommen.", Schritte: []string{pfcFwWarten, "Dann „Nochmal versuchen“ drücken. Der Dienst liest, welche Firmware der PFC200 jetzt hat, und macht dort weiter. Den PFC200 nicht zurücksetzen und nicht vom Strom nehmen."}},
+	PFCFirmwareAbgelehnt:    {Titel: "Die Firmware lässt sich auf diesem PFC200 nicht so aufspielen.", Schritte: []string{zurSeite, "Die Technik sieht sich den Grund an; er steht hier für sie."}, ZurSeite: true},
 
 	KeineBox:           {Titel: "Am Kabel antwortet noch kein PFC200.", Schritte: []string{pfcStrom, "Antwortet er dann nicht, braucht er die feste Adresse: " + pfcStop, pfcResetLang, pfcRun, pfcAdresse}, Selbst: true},
 	KeinKabel:          {Titel: "Kein Kabel am Werkstatt-Anschluss.", Schritte: []string{"Das orange Kabel WERKSTATT in die Buchse X2 des PFC200 stecken."}, Selbst: true},
@@ -270,6 +284,10 @@ func Einordnen(schritt, grund string) string {
 		return KeinInternet
 	case schritt == "fassungen":
 		return FassungNichtBereit
+	// Mitten im Firmware-Update: Was auch immer anhielt, der Handgriff ist
+	// derselbe - warten, bis das Gerät das Update selbst beendet hat, dann neu.
+	case schritt == "firmware":
+		return PFCFirmwareUnterbrochen
 	case schritt == "openwrt" && strings.Contains(grund, "Prüfsumme"):
 		return Uebertragung
 	case schritt == "einloesen" && (strings.Contains(grund, "abgewiesen") || strings.Contains(grund, "Einmal-Code")):
@@ -289,15 +307,16 @@ func Einordnen(schritt, grund string) string {
 // kurz abzuziehen: Der Dienst gibt die Sperre der Box frei und beginnt neu.
 // Reset, Startlader und „zur Seite“ stehen nie darin.
 var nochmal = map[string]bool{
-	PFCDockerAn:        true,
-	KeinInternet:       true,
-	Uebertragung:       true,
-	BrueckeWeg:         true,
-	BoxWeg:             true,
-	ZweiGeraete:        true,
-	DienstNeuGestartet: true,
-	SchrittGescheitert: true,
-	NichtNachweisbar:   true,
+	PFCDockerAn:             true,
+	PFCFirmwareUnterbrochen: true,
+	KeinInternet:            true,
+	Uebertragung:            true,
+	BrueckeWeg:              true,
+	BoxWeg:                  true,
+	ZweiGeraete:             true,
+	DienstNeuGestartet:      true,
+	SchrittGescheitert:      true,
+	NichtNachweisbar:        true,
 }
 
 // Nochmal sagt, ob ein angehaltener Lauf mit diesem Fall aus dem Portal neu

@@ -34,7 +34,8 @@ const ansichtZustaendePFC200 = "../../../../docs/contracts/werkstatt-ansicht-v1.
 
 const zustaendeFreigabePFC200 = `{"schema":"vp-werkstatt-freigabe.v1","kennung":"2026-11-pfc200-1","box_art":"pfc200","erteilt_von":"Regel: neueste Fassung",
 "erteilt_am":"2026-11-04T10:01:23Z","gueltig_bis":"2026-12-04T10:01:23Z","obergrenze":20,
-"edge_industrie":{"fassung":"edge-industrie-2026.11.0","quelle":"https://git.tecmaxx.de/x/","programm_sha256":"4444444444444444444444444444444444444444444444444444444444444444","skripte_sha256":"5555555555555555555555555555555555555555555555555555555555555555","wartung_sha256":"6666666666666666666666666666666666666666666666666666666666666666"}}`
+"edge_industrie":{"fassung":"edge-industrie-2026.11.0","quelle":"https://git.tecmaxx.de/x/","programm_sha256":"4444444444444444444444444444444444444444444444444444444444444444","skripte_sha256":"5555555555555555555555555555555555555555555555555555555555555555","wartung_sha256":"6666666666666666666666666666666666666666666666666666666666666666"},
+"firmware":{"fassung":"04.08.09(30)","datei":"PFC-G2-Linux_update_V040809_30_rb45af5c7a3.wup","sha256":"0f95225a53c2d19df7588cc043f004f0ae5d4ac036d24a5b3596d414781161f9","quelle":"https://github.com/WAGO/pfc-firmware-sdk-G2/releases/download/FW30-V04.08.09/"}}`
 
 // keinPortal steht für die Portal-API: Mit ihr löst die Box ihren Code selbst
 // ein (Schritt einloesen statt tunnel_adresse). Aufgerufen wird hier nichts,
@@ -154,6 +155,9 @@ func TestAnsichtZustaendePFC200(t *testing.T) {
 			switch st.Kennung {
 			case "erkennen":
 				return abWerk, nil
+			case "firmware":
+				// Das Testgerät der Werkstatt (FW22) auf die Firmware der Freigabe.
+				return protokoll.Beleg{}.Mit("firmware_vorher", "03.10.08(22)").Mit("firmware", "03.10.08(22) -> "+attrappe.FirmwareSoll+", bestätigt, in 14m2s"), nil
 			case "zugaenge":
 				return protokoll.Beleg{}.Mit("werkspasswort", "abgewiesen an SSH (root, admin, user)").
 					Mit("passwort_anmeldung", "aus (root mit dem neuen Passwort abgewiesen, Anmeldung nur mit Schlüssel)"), nil
@@ -280,6 +284,20 @@ func TestAnsichtZustaendePFC200(t *testing.T) {
 	zeige("angehalten_beim_neustart", fahre(bis(index("neustart"), func(context.Context, *lauf.Kontext) (protokoll.Beleg, error) {
 		return nil, errors.New("kein frischer Handshake am Tunnel nach dem Neustart")
 	}), zustand(lauf.Angehalten, "")), false)
+	// Mitten im Firmware-Update angehalten: Das Gerät macht es selbst fertig
+	// oder kehrt selbst zurück; weiter mit „Nochmal versuchen“.
+	fwVorher := protokoll.Beleg{}.Mit("firmware_soll", attrappe.FirmwareSoll+" (PFC-G2-Linux_update_V040809_30_rb45af5c7a3.wup)").Mit("firmware_vorher", "03.10.08(22)")
+	zeige("angehalten_pfc_firmware_unterbrochen", fahre(bis(index("firmware"), func(context.Context, *lauf.Kontext) (protokoll.Beleg, error) {
+		return fwVorher.Mit("fwupdate_start", "gestartet um 2026-11-04T10:20:00Z: das Gerät schreibt das neue System und startet mehrmals neu"),
+			lauf.Handgriff{Was: pfc200.FirmwareUnterbrochen, Fall: faelle.PFCFirmwareUnterbrochen,
+				Grund: "Das Firmware-Update auf " + attrappe.FirmwareSoll + " ist nach 40m0s nicht zu Ende (zuletzt: noch keine Antwort)."}
+	}), zustand(lauf.Angehalten, "")), false)
+	// Das Update-Paket erlaubt den Sprung nicht: zur Seite, am Gerät nichts geändert.
+	zeige("angehalten_pfc_firmware_abgelehnt", fahre(bis(index("firmware"), func(context.Context, *lauf.Kontext) (protokoll.Beleg, error) {
+		return fwVorher, lauf.Handgriff{Was: pfc200.ZurSeite, Fall: faelle.PFCFirmwareAbgelehnt,
+			Grund: "Das Update-Paket PFC-G2-Linux_update_V040809_30_rb45af5c7a3.wup bringt diesen PFC200 nicht von 02.08.35(11) auf " + attrappe.FirmwareSoll +
+				": das Update-Paket führt hinauf nur aus 3.0.0-4.8.99, das Gerät hat 02.08.35(11). Am Gerät ist nichts geändert."}
+	}), zustand(lauf.Angehalten, "")), false)
 	zeige("fertig", fahre(bis(len(echte), nil), zustand(lauf.Fertig, "")), false)
 
 	for name, a := range zustaende {
@@ -293,9 +311,9 @@ func TestAnsichtZustaendePFC200(t *testing.T) {
 			t.Errorf("%s: ohne freigabe_pfc200", name)
 		}
 	}
-	// Ein Lauf am PFC200 hat keinen Schritt für die SPS und keinen für die Firmware.
+	// Ein Lauf am PFC200 hat keinen Schritt für das Anlagenprogramm der SPS.
 	for _, st := range echte {
-		if strings.Contains(st.Kennung, "sps") || strings.Contains(st.Kennung, "koppel") || strings.Contains(st.Kennung, "firmware") {
+		if strings.Contains(st.Kennung, "sps") || strings.Contains(st.Kennung, "koppel") {
 			t.Errorf("Schritt %s gehört nicht in die Werkstatt", st.Kennung)
 		}
 	}

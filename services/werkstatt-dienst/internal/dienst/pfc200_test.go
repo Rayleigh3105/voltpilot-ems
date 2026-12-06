@@ -32,7 +32,8 @@ import (
 
 var freigabePFC = `{"schema":"vp-werkstatt-freigabe.v1","kennung":"2026-11-pfc200-1","box_art":"pfc200","erteilt_von":"Betreiber",
 "erteilt_am":"2026-11-10T08:00:00Z","gueltig_bis":"2026-11-11T08:00:00Z","obergrenze":5,
-"edge_industrie":{"fassung":"edge-industrie-2026.11.1","quelle":"https://127.0.0.1:1/","programm_sha256":"` + sha1 + `","skripte_sha256":"` + sha2 + `","wartung_sha256":"` + sha3 + `"}}`
+"edge_industrie":{"fassung":"edge-industrie-2026.11.1","quelle":"https://127.0.0.1:1/","programm_sha256":"` + sha1 + `","skripte_sha256":"` + sha2 + `","wartung_sha256":"` + sha3 + `"},
+"firmware":{"fassung":"04.08.09(30)","datei":"PFC-G2-Linux_update_V040809_30_rb45af5c7a3.wup","sha256":"0f95225a53c2d19df7588cc043f004f0ae5d4ac036d24a5b3596d414781161f9","quelle":"https://github.com/WAGO/pfc-firmware-sdk-G2/releases/download/FW30-V04.08.09/"}}`
 
 var sha1, sha2, sha3 = strings.Repeat("a", 64), strings.Repeat("b", 64), strings.Repeat("c", 64)
 
@@ -80,7 +81,7 @@ func beideGeraete(t *testing.T) (*dienst.Dienst, *attrappe.Bruecke, *protokoll.A
 	pk := &pfc200.Konfig{Werkbank: wb, Fassungen: ablageF, Arbeit: arbeit, LanNetz: lan, LanBruecke: bruecke,
 		Notfall: strings.TrimSpace(string(ssh.MarshalAuthorizedKey(notfallPub))), Empfaenger: id.Recipient(),
 		BoxNetz: netip.MustParsePrefix("10.10.16.0/20"), Spuren: ablage,
-		Zeiten: pfc200.Zeiten{Takt: 10 * time.Millisecond, Verbinden: 20 * time.Second, Schalter: time.Minute}, Log: log}
+		Zeiten: pfc200.Zeiten{Takt: 10 * time.Millisecond, Verbinden: 20 * time.Second, Schalter: time.Minute, Firmware: time.Minute}, Log: log}
 	reg := metriken.Neu()
 	jetzt := time.Date(2026, 11, 10, 9, 0, 0, 0, time.UTC)
 	d := dienst.Neu(&dienst.Dienst{Log: log, Werkbank: wb, Adresse: b.Adresse, Ablage: ablage,
@@ -152,7 +153,7 @@ func TestPFC200AmAnschlussBekommtSeinenLauf(t *testing.T) {
 	d.Runde(ctx)
 	s := bisEnde(t, d)
 	if s.BoxArt != "pfc200" || s.Freigabe != "2026-11-pfc200-1" || s.Schritt != "fassungen" || s.Fall != faelle.FassungNichtBereit ||
-		!strings.Contains(s.Loesung.Schritte[0], "PFC200") || s.Vorher == nil || !strings.Contains(s.Vorher.System, "04.02.13") {
+		!strings.Contains(s.Loesung.Schritte[0], "PFC200") || s.Vorher == nil || !strings.Contains(s.Vorher.System, attrappe.FirmwareSoll) {
 		t.Fatalf("Lauf: %+v / %+v / %+v", s, s.Loesung, s.Vorher)
 	}
 	if z := p.Lies("aufrufe"); z != "" {

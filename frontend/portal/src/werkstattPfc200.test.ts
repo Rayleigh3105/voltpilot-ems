@@ -57,14 +57,17 @@ describe('PFC200: Phasen und Schritte', () => {
     expect(new Set(genannt)).toEqual(new Set(SCHRITTE_PFC200));
   });
 
-  it('jeder Schritt hat Titel und Satz; keine Phase und kein Schritt für SPS oder Firmware', () => {
+  it('jeder Schritt hat Titel und Satz; die Firmware hat ihre Phase, keine Phase und kein Schritt für das Anlagenprogramm', () => {
     for (const s of SCHRITTE_PFC200) {
       expect(SCHRITT_TEXT_PFC200[s]?.titel, s).toBeTruthy();
       expect(SCHRITT_TEXT_PFC200[s]?.tut, s).toBeTruthy();
     }
-    expect(PHASEN_PFC200.map((p) => p.titel)).toEqual(['Erkannt', 'Absichern', 'Software', 'Bei VoltPilot anmelden', 'Netze trennen und Probe', 'Abnahme']);
+    expect(PHASEN_PFC200.map((p) => p.titel)).toEqual(['Erkannt', 'Firmware', 'Absichern', 'Software', 'Bei VoltPilot anmelden', 'Netze trennen und Probe', 'Abnahme']);
+    // Die Firmware kommt vor allem, was die Werkstatt einrichtet: direkt nach den Dateien der Freigabe.
+    expect(PHASEN_PFC200.find((p) => p.id === 'firmware')!.schritte).toEqual(['fassungen', 'firmware']);
+    expect(SCHRITTE_PFC200.indexOf('firmware')).toBeLessThan(SCHRITTE_PFC200.indexOf('zugaenge'));
     const worte = [...PHASEN_PFC200.map((p) => `${p.id} ${p.titel}`), ...SCHRITTE_PFC200].join(' ').toLowerCase();
-    expect(worte).not.toMatch(/sps|koppel|firmware|steuerung/);
+    expect(worte).not.toMatch(/sps|koppel|steuerung/);
     expect(schrittTitel('programm', 'pfc200')).toBe('Edge Industrie einspielen');
     expect(schrittTitel('programm', 'mango')).toBe('Edge Light einspielen');
     expect(schrittTitel('programm')).toBe('Edge Light einspielen');
@@ -88,9 +91,9 @@ describe('PFC200: Phasen und Schritte', () => {
     expect(meistDauer([], 'pfc200')).toEqual({});
     const ohne = fortschritt(l, meistDauer([], 'pfc200'));
     expect(ohne.restMinuten).toBeNull();
-    expect(ohne.anteil).toBeCloseTo(12 / 17, 5);
+    expect(ohne.anteil).toBeCloseTo(13 / 18, 5);
     expect(jetzt(l, {}, T)!.meistSek).toBeNull();
-    expect(jetzt(l, {}, T)).toMatchObject({ nummer: 13, von: 17, titel: 'Netze trennen, Firewall einschalten', danach: 'Neustart-Probe' });
+    expect(jetzt(l, {}, T)).toMatchObject({ nummer: 14, von: 18, titel: 'Netze trennen, Firewall einschalten', danach: 'Neustart-Probe' });
     const offen = schrittListe(l, {}, T).flatMap((p) => p.schritte).filter((s) => s.zustand === 'offen');
     expect(offen.length).toBeGreaterThan(0);
     expect(offen.every((s) => s.dauer === null)).toBe(true);
@@ -266,25 +269,42 @@ describe('PFC200: an der Werkbank', () => {
     if (l.art === 'laeuft') expect(l.lauf.box_art).toBe('pfc200');
   });
 
-  it('die Karte „Kommt auf diese Box“: Edge Industrie, die Firmware nur gelesen, kein OpenWrt', () => {
+  it('die Karte „Kommt auf diese Box“: die Firmware der Freigabe und Edge Industrie, kein OpenWrt', () => {
     const sw = softwareKarte(zustaende.laeuft_netze, lauf('laeuft_netze'))!;
-    expect(sw).toMatchObject({ geraet: 'pfc200', freigabe: '2026-11-pfc200-1', kurz: ['Edge Industrie 2026.11.0'] });
-    expect(sw.pakete.map((p) => p.id)).toEqual(['edge-industrie']);
-    expect(sw.pakete[0]).toMatchObject({ fassung: '2026.11.0', pruef: '✓ läuft', vorher: 'kein VoltPilot' });
+    expect(sw).toMatchObject({ geraet: 'pfc200', freigabe: '2026-11-pfc200-1', kurz: ['Firmware 04.08.09(30)', 'Edge Industrie 2026.11.0'] });
+    expect(sw.pakete.map((p) => p.id)).toEqual(['firmware', 'edge-industrie']);
+    // Das Testgerät der Werkstatt kam mit FW22; der Schritt firmware hat es auf die der Freigabe gebracht.
+    expect(sw.pakete[0]).toMatchObject({ name: 'Firmware', fassung: '04.08.09(30)', pruef: '✓ aufgespielt, bestätigt', ok: true, vorher: '03.10.08(22)', ersetzt: true });
+    expect(sw.pakete[1]).toMatchObject({ fassung: '2026.11.0', pruef: '✓ läuft', vorher: 'kein VoltPilot' });
     expect(sw.firmware).toBe('WAGO 750-8212 · Firmware 03.10.08(22)');
-    expect(softwareKarte(zustaende.laeuft_programm, lauf('laeuft_programm'))!.pakete[0].pruef).toBe('wird eingespielt');
-    expect(softwareKarte(zustaende.fertig, lauf('fertig'))!.pakete[0].pruef).toBe('✓ update-bereit');
+    expect(softwareKarte(zustaende.laeuft_firmware, lauf('laeuft_firmware'))!.pakete[0]).toMatchObject({ pruef: 'wird aufgespielt', ok: false });
+    expect(softwareKarte(zustaende.laeuft_fassungen, lauf('laeuft_fassungen'))!.pakete[0]).toMatchObject({ pruef: 'noch nicht drauf', ok: false });
+    expect(softwareKarte(zustaende.angehalten_pfc_firmware_unterbrochen, lauf('angehalten_pfc_firmware_unterbrochen'))!.pakete[0])
+      .toMatchObject({ pruef: 'noch nicht drauf', ok: false });
+    expect(softwareKarte(zustaende.laeuft_programm, lauf('laeuft_programm'))!.pakete[1].pruef).toBe('wird eingespielt');
+    expect(softwareKarte(zustaende.fertig, lauf('fertig'))!.pakete[1].pruef).toBe('✓ update-bereit');
     // In ein halb eingerichtetes Gerät kam der Dienst nicht hinein: kein Firmware-Stand, die alte Referenz gestrichen.
     const halb = softwareKarte(zustaende.angehalten_pfc_passwort, lauf('angehalten_pfc_passwort'))!;
     expect(halb.firmware).toBeNull();
-    expect(halb.pakete[0]).toMatchObject({ ersetzt: true, pruef: 'noch nicht drauf' });
+    expect(halb.pakete[0]).toMatchObject({ id: 'firmware', vorher: null, pruef: 'noch nicht drauf' });
+    expect(halb.pakete[1]).toMatchObject({ ersetzt: true, pruef: 'noch nicht drauf' });
+    // Hatte das Gerät die Firmware schon, spielt der Schritt nichts auf: „schon drauf“, nichts gestrichen.
+    const schon = lauf('laeuft_netze');
+    const schonDrauf = {
+      ...schon,
+      vorher: { ...schon.vorher!, system: 'WAGO 750-8212 · Firmware 04.08.09(30)' },
+      belege: schon.belege.map((b) => (b.schritt === 'firmware' ? { ...b, zeile: '04.08.09(30) wie die Freigabe: nichts aufgespielt' } : b)),
+    };
+    expect(softwareKarte(zustaende.laeuft_netze, schonDrauf)!.pakete[0]).toMatchObject({ pruef: '✓ schon drauf', ersetzt: false, vorher: '04.08.09(30)' });
     // Ein Lauf bleibt bei der Freigabe, unter der er begann.
     const eigene = softwareKarte(zustaende.laeuft_netze, lauf('laeuft_netze'), [], [{
       id: 'p1', kennung: '2026-11-pfc200-1', boxArt: 'pfc200', gueltigAb: '', gueltigBis: '', obergrenze: 5, openwrt: null,
       edgeLight: { fassung: 'edge-industrie-2026.10.9', quelle: 'https://x/', programmSha256: 'a', skripteSha256: 'b', wartungSha256: 'c' },
       notiz: null, erteiltAm: '', erteiltVon: 'Regel', beendetAm: null, beendetVon: null, zustand: 'laufend', grund: null,
     }])!;
+    // Eine Zeile von vor dem Schritt firmware nennt keine Firmware: nur Edge Industrie, die Firmware nur gelesen.
     expect(eigene.kurz).toEqual(['Edge Industrie 2026.10.9']);
+    expect(eigene.pakete.map((p) => p.id)).toEqual(['edge-industrie']);
     // Die Mango behält ihre Karte.
     expect(softwareKarte({ ...zustaende.ohne_antwort, anschluss_geraet: undefined }, null)!.pakete.map((p) => p.id)).toEqual(['openwrt', 'edge-light']);
   });
@@ -296,6 +316,8 @@ describe('PFC200: Stand der Werkstatt', () => {
 
   it('eine Zeile: was sie aufspielt, oder worauf sie wartet', () => {
     expect(pfc200Zeile(liesRegelPfc200(laeuft)!)).toEqual({ ton: 'ok', text: 'PFC200: Edge Industrie 2026.11.0' });
+    const mitFirmware = { ...laeuft, firmware: { fassung: '04.08.09(30)', datei: 'PFC-G2-Linux_update_V040809_30_rb45af5c7a3.wup', sha256: 'a'.repeat(64), quelle: 'https://github.com/WAGO/' } };
+    expect(pfc200Zeile(liesRegelPfc200(mitFirmware)!)).toEqual({ ton: 'ok', text: 'PFC200: Edge Industrie 2026.11.0 · Firmware 04.08.09(30)' });
     expect(pfc200Zeile(liesRegelPfc200({ ...laeuft, zustand: 'wartet', edgeLight: null, grund: 'Im Register liegt keine signierte Edge-Industrie-Fassung.' })!))
       .toEqual({ ton: 'warn', text: 'PFC200 wartet: Im Register liegt keine signierte Edge-Industrie-Fassung.' });
     expect(pfc200Zeile(liesRegelPfc200({ ...laeuft, zustand: 'angehalten' })!).text).toContain('angehalten');

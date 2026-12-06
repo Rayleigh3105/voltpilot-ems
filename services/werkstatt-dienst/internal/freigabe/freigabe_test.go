@@ -139,8 +139,12 @@ func TestFreigabeDerAPI(t *testing.T) {
 	}
 	p, err := Lies(v["pfc200"])
 	if err != nil || p.BoxArt != PFC200 || p.EdgeIndustrie.Fassung != "edge-industrie-2026.11.0" ||
-		len(p.EdgeIndustrie.WartungSha256) != 64 || p.OpenWrt != (Abbild{}) || p.EdgeLight != (Programm{}) {
+		len(p.EdgeIndustrie.WartungSha256) != 64 || p.OpenWrt != (Abbild{}) || p.EdgeLight != (Programm{}) ||
+		p.Firmware.Fassung != "04.08.09(30)" || p.Firmware.Datei != "PFC-G2-Linux_update_V040809_30_rb45af5c7a3.wup" {
 		t.Fatalf("PFC200: %+v %v", p, err)
+	}
+	if m.Firmware != (Firmware{}) {
+		t.Fatalf("Mango mit Firmware: %+v", m.Firmware)
 	}
 }
 
@@ -158,15 +162,25 @@ const beispielPFC200 = `{
     "programm_sha256": "0000000000000000000000000000000000000000000000000000000000000002",
     "skripte_sha256": "0000000000000000000000000000000000000000000000000000000000000003",
     "wartung_sha256": "0000000000000000000000000000000000000000000000000000000000000004"
+  },
+  "firmware": {
+    "fassung": "04.08.09(30)",
+    "datei": "PFC-G2-Linux_update_V040809_30_rb45af5c7a3.wup",
+    "sha256": "0f95225a53c2d19df7588cc043f004f0ae5d4ac036d24a5b3596d414781161f9",
+    "quelle": "https://github.com/WAGO/pfc-firmware-sdk-G2/releases/download/FW30-V04.08.09/"
   }
 }`
 
 // Die Freigabe für den PFC200 nennt die Edge-Industrie-Fassung mit drei
-// Prüfsummen und weder OpenWrt noch Edge Light; die der Mango bleibt, wie sie ist.
+// Prüfsummen, die WAGO-Firmware des Geräts und weder OpenWrt noch Edge Light;
+// die der Mango bleibt, wie sie ist.
 func TestFreigabePFC200(t *testing.T) {
 	f, err := Lies([]byte(beispielPFC200))
-	if err != nil || f.BoxArt != PFC200 || f.EdgeIndustrie.WartungSha256 == "" {
+	if err != nil || f.BoxArt != PFC200 || f.EdgeIndustrie.WartungSha256 == "" || f.Firmware.Fassung != "04.08.09(30)" {
 		t.Fatalf("%+v %v", f, err)
+	}
+	if f.Firmware.PaketTeil() != "_V040809_30_" {
+		t.Fatalf("PaketTeil %q", f.Firmware.PaketTeil())
 	}
 	// Geschrieben und wieder gelesen: keine leeren Blöcke der Mango.
 	if strings.Contains(beispielPFC200, "openwrt") {
@@ -183,6 +197,28 @@ func TestFreigabePFC200(t *testing.T) {
 			return strings.Replace(s, `"edge_industrie": {`, `"edge_light": {"fassung": "edge-light-2026.11.1", "quelle": "https://x/", "programm_sha256": "`+strings.Repeat("0", 64)+`", "skripte_sha256": "`+strings.Repeat("0", 64)+`"}, "edge_industrie": {`, 1)
 		},
 		"Quelle ohne https": func(s string) string { return strings.Replace(s, `"quelle": "https://`, `"quelle": "http://`, 1) },
+		// Die Firmware ist Pflicht, wie das OpenWrt-Abbild bei der Mango: Ohne sie
+		// wüsste der Lauf nicht, auf welchen Stand er das Gerät bringt.
+		"ohne Firmware": func(s string) string {
+			i := strings.Index(s, `,
+  "firmware": {`)
+			return s[:i] + "\n}"
+		},
+		"Firmware ohne Firmware-Nummer": func(s string) string {
+			return strings.Replace(s, `"fassung": "04.08.09(30)"`, `"fassung": "04.08.09"`, 1)
+		},
+		"Paket einer anderen Fassung": func(s string) string {
+			return strings.Replace(s, `"fassung": "04.08.09(30)"`, `"fassung": "04.08.14(30)"`, 1)
+		},
+		"Abbild für die SD-Karte statt Update-Paket": func(s string) string {
+			return strings.Replace(s, `update_V040809_30_rb45af5c7a3.wup`, `sd_V040809_30_rb45af5c7a3.img`, 1)
+		},
+		"Firmware ohne Prüfsumme": func(s string) string {
+			return strings.Replace(s, `"sha256": "0f95225a`, `"sha256": "xyz5225a`, 1)
+		},
+		"Firmware ohne https": func(s string) string {
+			return strings.Replace(s, `"quelle": "https://github.com`, `"quelle": "http://github.com`, 1)
+		},
 	} {
 		if _, err := Lies([]byte(aendern(beispielPFC200))); err == nil {
 			t.Errorf("%s: angenommen", name)
@@ -192,5 +228,9 @@ func TestFreigabePFC200(t *testing.T) {
 	mit := strings.Replace(beispiel, `"edge_light": {`, `"edge_industrie": {"fassung": "edge-industrie-2026.11.1", "quelle": "https://x/", "programm_sha256": "`+strings.Repeat("0", 64)+`", "skripte_sha256": "`+strings.Repeat("0", 64)+`", "wartung_sha256": "`+strings.Repeat("0", 64)+`"}, "edge_light": {`, 1)
 	if _, err := Lies([]byte(mit)); err == nil {
 		t.Error("Freigabe der Mango mit edge_industrie: angenommen")
+	}
+	mitFirmware := strings.Replace(beispiel, `"edge_light": {`, `"firmware": {"fassung": "04.08.09(30)", "datei": "a_V040809_30_b.wup", "sha256": "`+strings.Repeat("0", 64)+`", "quelle": "https://x/"}, "edge_light": {`, 1)
+	if _, err := Lies([]byte(mitFirmware)); err == nil {
+		t.Error("Freigabe der Mango mit firmware: angenommen")
 	}
 }
