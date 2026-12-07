@@ -136,13 +136,14 @@ for (const breite of [1440, 375]) {
       if (zustand === 'fertig') {
         await expect(page.getByTestId('wsb-codesys')).toContainText('nur verschlüsselt an der Abnahme, für den age-Schlüssel „Box-Passwörter“');
         await expect(page.getByTestId('wsb-qr')).toBeVisible();
+        await expect(page.getByTestId('wsb-codesys')).toContainText('SSH sowie FTP und FTPS (etwa für WAGOupload) erreichen den PFC200 an beiden Buchsen');
       }
       await passt(page);
       expect(fehler).toEqual([]);
     });
   }
 
-  test(`PFC200 bei ${breite} px: Übersicht nennt, worauf die Werkstatt für ihn wartet; die Seite der Box zeigt Schild, Netze und die zehn Prüfungen`, async ({ page }) => {
+  test(`PFC200 bei ${breite} px: Übersicht nennt, worauf die Werkstatt für ihn wartet; die Seite der Box zeigt Schild, Netze und CODESYS`, async ({ page }) => {
     const fehler = wache(page);
     await page.setViewportSize({ width: breite, height: 900 });
     await page.goto(`${BUEHNE}?regel=wartet#/werkstatt`);
@@ -159,6 +160,7 @@ for (const breite of [1440, 375]) {
     await expect(page.getByTestId('ws-karte-schild')).toBeVisible();
     await expect(page.getByTestId('ws-gehaeuse')).toHaveCount(0);
     await expect(page.getByTestId('ws-codesys')).toBeVisible();
+    await expect(page.getByTestId('ws-codesys')).toContainText('SSH und FTP nehmen die drei Passwörter.');
     await passt(page);
     expect(fehler).toEqual([]);
   });

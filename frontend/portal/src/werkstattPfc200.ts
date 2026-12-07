@@ -84,7 +84,7 @@ export const SCHRITT_TEXT_PFC200: Record<string, { titel: string; tut: string }>
   },
   zugaenge: {
     titel: 'Zugänge: drei Passwörter setzen',
-    tut: 'Setzt für root, admin und user je ein zufälliges Passwort; abgelegt werden sie nur verschlüsselt. Danach geht die Anmeldung nur noch mit Schlüssel.',
+    tut: 'Setzt für root, admin und user je ein zufälliges Passwort; abgelegt werden sie nur verschlüsselt. Die Anmeldung geht danach mit diesen Passwörtern oder mit Schlüssel.',
   },
   notfall: { titel: 'Notfall-Schlüssel', tut: 'Legt genau einen Notfall-Schlüssel der Technik auf das Gerät.' },
   grundprogramm: {
@@ -105,7 +105,7 @@ export const SCHRITT_TEXT_PFC200: Record<string, { titel: string; tut: string }>
   tunnel: { titel: 'Wartungstunnel einrichten', tut: 'Richtet den Wartungstunnel ein; der Zugang für die Fernwartung lauscht danach nur im Tunnel, im offenen Fenster dazu CODESYS und die Web-Oberfläche.' },
   netze: {
     titel: 'Netze trennen, Firewall einschalten',
-    tut: 'Trennt die zwei Buchsen: X1 wird das Kundennetz, X2 das Anlagennetz. Schaltet die Firewall ein; CODESYS, Web-Oberfläche und SSH bleiben an beiden Buchsen offen, alles andere ist zu.',
+    tut: 'Trennt die zwei Buchsen: X1 wird das Kundennetz, X2 das Anlagennetz. Schaltet die Firewall ein; CODESYS, Web-Oberfläche, SSH, FTP und FTPS bleiben an beiden Buchsen offen, alles andere ist zu.',
   },
   neustart: { titel: 'Neustart-Probe', tut: 'Startet das Gerät neu und wartet, bis es mit demselben Host-Schlüssel und derselben Referenz wieder antwortet.' },
   probe: { titel: 'Anmeldung über den Tunnel', tut: 'Meldet sich als Techniker durch den Tunnel an und prüft, dass danach niemand mehr hineinkommt.' },
@@ -338,7 +338,7 @@ export const ZUGAENGE_SATZ =
 export const ADMIN_PASSWORT_SATZ =
   'Für CODESYS und die Web-Oberfläche des PFC200 brauchst du das Passwort von admin. Du entschlüsselst es selbst: den verschlüsselten Text von der Seite der Box kopieren, dann age -d -i <Schlüssel „Box-Passwörter“>. Entschlüsselt steht je Zugang eine Zeile da.';
 export const CODESYS_SATZ =
-  'CODESYS, die Web-Oberfläche und SSH erreichen den PFC200 an beiden Buchsen: an X1 im Kundennetz (auch per VPN dorthin) und an X2 im Anlagennetz. Über die Fernwartung im offenen Fenster: CODESYS unter <Box-Adresse>:11740, die Web-Oberfläche unter https://<Box-Adresse>.';
+  'CODESYS, die Web-Oberfläche, SSH sowie FTP und FTPS (etwa für WAGOupload) erreichen den PFC200 an beiden Buchsen: an X1 im Kundennetz (auch per VPN dorthin) und an X2 im Anlagennetz. SSH und FTP nehmen die drei Passwörter. Über die Fernwartung im offenen Fenster: CODESYS unter <Box-Adresse>:11740, die Web-Oberfläche unter https://<Box-Adresse>.';
 export const SPS_SATZ =
   'Die Werkstatt hat kein SPS-Programm geladen und die Laufzeit (CODESYS) nicht angefasst. Die Firmware hat sie auf den Stand der Freigabe gebracht.';
 

@@ -63,6 +63,9 @@ func TestFortsetzenMitLaufSchluesselOhneWerksreset(t *testing.T) {
 	a.p.SchreibeDatei("/etc/init.d/vp-edge-industrie", "#!/bin/sh\n")
 	a.p.SchreibeDatei("/etc/init.d/vp-wartung", "#!/bin/sh\n")
 	a.p.SchreibeDatei("/home/voltpilot/daten/ref", "edge-k7m2xq3\n")
+	// Ein Lauf vor dem 06.12.2026 schaltete in zugaenge die Anmeldung mit
+	// Passwort aus; der fortgesetzte Lauf schaltet sie wieder ein.
+	a.p.Setze("ssh/password-request-state", "disabled")
 	halberLaufSeedPFC(t, a.ablage, "2026-12-03-135907-0293", "edge-k7m2xq3", a.p.Host())
 
 	l, z := a.fahre(t, pfc200.AbWerk)
@@ -79,6 +82,19 @@ func TestFortsetzenMitLaufSchluesselOhneWerksreset(t *testing.T) {
 	}
 	if l.Stand().Box != "edge-k7m2xq3" {
 		t.Fatalf("Stand nennt die Box nicht: %+v", l.Stand())
+	}
+	if s := a.p.Lies("ssh/password-request-state"); s != "enabled" {
+		t.Errorf("Anmeldung mit Passwort am Ende %q, Soll enabled", s)
+	}
+	if w, _ := b["zugaenge"].Wert("passwort_anmeldung"); !strings.HasPrefix(w, "wieder an, war disabled") {
+		t.Errorf("Beleg passwort_anmeldung %q", w)
+	}
+	klar := a.entschluessle(t, wert(t, b["zugaenge"], "passwort_age"))
+	for _, z := range strings.Split(strings.TrimSpace(klar), "\n") {
+		u, pw, _ := strings.Cut(z, ": ")
+		if !a.p.NimmtAnMitPasswortAnmeldung(u, pw) {
+			t.Errorf("SSH nimmt %s mit dem neuen Passwort nicht an", u)
+		}
 	}
 }
 

@@ -343,7 +343,8 @@ describe('Werkstatt, PFC200: jeder Zustand des Dienstes', () => {
     expect(within(codesys).getByTestId('wsb-codesys-zugaenge')).toHaveTextContent('Das Portal kann sie nicht lesen');
     expect(within(codesys).getByTestId('wsb-codesys-admin')).toHaveTextContent('brauchst du das Passwort von admin');
     expect(within(codesys).getByTestId('wsb-codesys-admin')).toHaveTextContent('Du entschlüsselst es selbst');
-    expect(codesys).toHaveTextContent('CODESYS, die Web-Oberfläche und SSH erreichen den PFC200 an beiden Buchsen: an X1 im Kundennetz');
+    expect(codesys).toHaveTextContent('CODESYS, die Web-Oberfläche, SSH sowie FTP und FTPS (etwa für WAGOupload) erreichen den PFC200 an beiden Buchsen: an X1 im Kundennetz');
+    expect(codesys).toHaveTextContent('SSH und FTP nehmen die drei Passwörter.');
     expect(codesys).toHaveTextContent('Die Werkstatt hat kein SPS-Programm geladen');
     expect(wsb).toHaveTextContent(VERSAND_SATZ);
     expect(wsb.textContent).not.toContain('AGE ENCRYPTED');

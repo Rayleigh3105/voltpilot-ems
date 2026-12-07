@@ -105,7 +105,7 @@ func neu(t *testing.T, einstellungen ...func(*aufbau)) *aufbau {
 	a.b = attrappe.NeueBruecke(t, imager.PublicKey())
 	a.p = attrappe.NeuerPFC200(t)
 	var ziele []netip.AddrPort
-	for _, z := range []string{"192.168.1.17:22", "10.213.0.1:22", "10.213.0.1:8484", "10.213.0.1:502"} {
+	for _, z := range []string{"192.168.1.17:22", "10.213.0.1:22", "10.213.0.1:8484", "10.213.0.1:502", "10.213.0.1:21"} {
 		ziele = append(ziele, netip.MustParseAddrPort(z))
 	}
 	wb, err := werkbank.Neu(werkbank.Konfig{
@@ -375,8 +375,30 @@ func TestLaufAbWerk(t *testing.T) {
 			t.Errorf("%s bekommt sein neues Passwort nicht über usermod", u)
 		}
 	}
-	if a.p.Lies("ssh/password-request-state") != "disabled" {
-		t.Error("Anmeldung mit Passwort nicht aus")
+	// Die Anmeldung mit Passwort bleibt an (Wunsch des Kapitäns vom
+	// 06.12.2026): SSH nimmt die drei neuen Passwörter, kein Werkspasswort.
+	if s := a.p.Lies("ssh/password-request-state"); s != "" && s != "enabled" { // leer: wie ab Werk an
+		t.Errorf("Anmeldung mit Passwort %q, Soll enabled", s)
+	}
+	if strings.Contains(aufrufe, "password-request-state=disabled") {
+		t.Error("der Lauf schaltet die Anmeldung mit Passwort aus")
+	}
+	for i, u := range []string{"root", "admin", "user"} {
+		_, pw, _ := strings.Cut(zeilen[i], ": ")
+		if !a.p.NimmtAnMitPasswortAnmeldung(u, pw) {
+			t.Errorf("SSH nimmt %s mit dem neuen Passwort nicht an", u)
+		}
+	}
+	for _, w := range [][2]string{{"root", "wago"}, {"admin", "wago"}, {"user", "user"}} {
+		if a.p.NimmtAnMitPasswortAnmeldung(w[0], w[1]) {
+			t.Errorf("SSH nimmt das Werkspasswort von %s an", w[0])
+		}
+	}
+	if w := wert(t, b["zugaenge"], "passwort_anmeldung"); !strings.HasPrefix(w, "an (") {
+		t.Errorf("Beleg passwort_anmeldung %q", w)
+	}
+	if w := wert(t, b["neustart"], "passwort_anmeldung"); w != "enabled" {
+		t.Errorf("Anmeldung mit Passwort nach dem Neustart %q", w)
 	}
 
 	// Dauerhaft bleibt genau der Notfall-Schlüssel.
@@ -394,11 +416,12 @@ func TestLaufAbWerk(t *testing.T) {
 	}
 	// An X1 (Kundennetz) wie an X2 (Anlagennetz) offen: CODESYS, die
 	// Web-Oberfläche und SSH (Wunsch des Kapitäns vom 04.12.2026: CODESYS aus
-	// dem Netz des Kunden und per VPN dorthin). Jeder andere Dienst ist an
-	// beiden zu, auch Modbus.
-	for _, d := range []string{"ssh", "https", "http", "codesysr", "codesysw", "modbus_tcp", "opcua", "ftp", "iocheck", "snmp"} {
+	// dem Netz des Kunden und per VPN dorthin), FTP und FTPS (Wunsch vom
+	// 06.12.2026: WAGOupload). Jeder andere Dienst ist an beiden zu, auch
+	// Modbus und I/O-Check.
+	for _, d := range []string{"ssh", "https", "http", "codesysr", "codesysw", "modbus_tcp", "opcua", "ftp", "ftps", "tftp", "iocheck", "snmp"} {
 		soll := "off"
-		if d == "ssh" || d == "https" || d == "codesysr" {
+		if d == "ssh" || d == "https" || d == "codesysr" || d == "ftp" || d == "ftps" {
 			soll = "on"
 		}
 		for _, b := range []string{"br0", "br1"} {
@@ -409,6 +432,29 @@ func TestLaufAbWerk(t *testing.T) {
 	}
 	if a.p.Lies("fw/weiterleitung") != "off" {
 		t.Errorf("Weiterleitung zwischen den Buchsen: %q", a.p.Lies("fw/weiterleitung"))
+	}
+	// FTP und FTPS laufen und starten mit dem Gerät (ab Werk beide aus), über
+	// das Werkzeug der Firmware; am Anlagennetz antwortet FTP, vor und nach
+	// dem Neustart.
+	if !a.p.FTPAn() || a.p.Lies("ftp/tls") != "1" {
+		t.Errorf("FTP: Start-Link %v, TLS %q, Soll beide an (TLS 1)", a.p.FTPAn(), a.p.Lies("ftp/tls"))
+	}
+	for _, z := range []string{"config_ssl enable-ftp", "config_ssl enable-ftps"} {
+		if !strings.Contains(aufrufe, z) {
+			t.Errorf("Aufruf %q fehlt", z)
+		}
+	}
+	if w := wert(t, b["netze"], "ftp"); w != "FTP enabled, FTPS enabled" {
+		t.Errorf("Beleg ftp in netze %q", w)
+	}
+	if w := wert(t, b["netze"], "von_aussen_x2"); !strings.Contains(w, "FTP 21 antworten") {
+		t.Errorf("Beleg von_aussen_x2 %q", w)
+	}
+	if w := wert(t, b["neustart"], "ftp"); w != "FTP enabled, FTPS enabled" {
+		t.Errorf("Beleg ftp nach dem Neustart %q", w)
+	}
+	if w := wert(t, b["neustart"], "ftp_von_aussen_x2"); w != "FTP 21 antwortet" {
+		t.Errorf("Beleg ftp_von_aussen_x2 nach dem Neustart %q", w)
 	}
 	if v := a.p.Lies("uhr/versatz"); v != "0" {
 		t.Errorf("Uhr nicht gestellt (Versatz %s)", v)

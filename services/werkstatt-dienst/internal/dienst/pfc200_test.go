@@ -46,7 +46,7 @@ func beideGeraete(t *testing.T) (*dienst.Dienst, *attrappe.Bruecke, *protokoll.A
 	b := attrappe.NeueBruecke(t, imager.PublicKey())
 	log := logs.Neu(&bytes.Buffer{}, "text", nil)
 	var ziele []netip.AddrPort
-	for _, z := range []string{"192.168.8.1:22", "192.168.8.1:80", "192.168.1.1:22", "192.168.1.1:80", "10.213.0.1:22", "10.213.0.1:8484", "192.168.1.17:22", "10.213.0.1:502"} {
+	for _, z := range []string{"192.168.8.1:22", "192.168.8.1:80", "192.168.1.1:22", "192.168.1.1:80", "10.213.0.1:22", "10.213.0.1:8484", "192.168.1.17:22", "10.213.0.1:502", "10.213.0.1:21"} {
 		ziele = append(ziele, netip.MustParseAddrPort(z))
 	}
 	wb, err := werkbank.Neu(werkbank.Konfig{

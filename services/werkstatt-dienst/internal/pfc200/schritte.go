@@ -675,8 +675,10 @@ func (l *Lauf) anmeldenAls(ctx context.Context, name, pw string) (bool, error) {
 }
 
 // zugaengeSetzen: der Lauf-Schlüssel als zweiter Weg hinein, dann drei
-// Zufallspasswörter (erst verschlüsselt, dann gesetzt), dann die Anmeldung mit
-// Passwort aus. Auf das Gerät geht nie ein Passwort, nur sein Hash.
+// Zufallspasswörter (erst verschlüsselt, dann gesetzt). Die Anmeldung mit
+// Passwort bleibt an (Wunsch des Kapitäns vom 06.12.2026): mit den drei neuen
+// Passwörtern und mit Schlüssel. Auf das Gerät geht nie ein Passwort, nur sein
+// Hash.
 func (l *Lauf) zugaengeSetzen(ctx context.Context, _ *lauf.Kontext) (protokoll.Beleg, error) {
 	b := protokoll.Beleg{}
 	// 1. Der Schlüssel dieses Laufs neben dem, was schon da ist. Erst wenn die
@@ -747,7 +749,29 @@ func (l *Lauf) zugaengeSetzen(ctx context.Context, _ *lauf.Kontext) (protokoll.B
 		}
 	}
 
-	// 3. Belege: Das Gerät selbst sagt „nicht mehr ab Werk“, das Werkspasswort
+	// 3. Anmeldung mit Passwort an. Ab Werk ist sie an (Schritt erkennen);
+	// hat ein früherer, nicht fertiger Lauf sie ausgeschaltet, schaltet der
+	// Schritt sie wieder ein. Das Werkzeug startet den SSH-Dienst dann neu und
+	// beendet damit jede Sitzung, auch diese: darum losgelöst.
+	erg, err = l.fuehre(ctx, Werkzeuge+"/get_ssh_config password-request-state", "")
+	if err != nil {
+		return b, err
+	}
+	vorher := strings.TrimSpace(erg.Aus)
+	if vorher != "enabled" {
+		if _, err := l.losgeloest(ctx, "ssh", Werkzeuge+"/config_ssh password-request-state=enabled", l.k.Zeiten.SSHDienst); err != nil {
+			return b, fmt.Errorf("Anmeldung mit Passwort einschalten: %w", err)
+		}
+		erg, err = l.fuehre(ctx, Werkzeuge+"/get_ssh_config password-request-state", "")
+		if err != nil {
+			return b, err
+		}
+		if s := strings.TrimSpace(erg.Aus); s != "enabled" {
+			return b, fmt.Errorf("die Anmeldung mit Passwort ist nach dem Einschalten %q", s)
+		}
+	}
+
+	// 4. Belege: Das Gerät selbst sagt „nicht mehr ab Werk“, das Werkspasswort
 	// wird an SSH abgewiesen, das neue angenommen.
 	w, err := l.werte(ctx, `for u in root admin user; do echo "werk_$u=$(`+Werkzeuge+`/get_user_info --is-default-pwd-linux $u 2>/dev/null)"; done`)
 	if err != nil {
@@ -774,29 +798,13 @@ func (l *Lauf) zugaengeSetzen(ctx context.Context, _ *lauf.Kontext) (protokoll.B
 		}
 	}
 	b = b.Mit("werkspasswort", "abgewiesen an SSH (root, admin, user)").Mit("neues_passwort", "angenommen an SSH (root, admin, user)")
-
-	// 4. Anmeldung mit Passwort aus. Das Werkzeug startet den SSH-Dienst neu
-	// und beendet damit jede Sitzung, auch diese: darum losgelöst.
-	if _, err := l.losgeloest(ctx, "ssh", Werkzeuge+"/config_ssh password-request-state=disabled", l.k.Zeiten.SSHDienst); err != nil {
-		return b, fmt.Errorf("Anmeldung mit Passwort ausschalten: %w", err)
+	an := "an (root, admin und user mit dem neuen Passwort angenommen, dazu mit Schlüssel)"
+	if vorher != "enabled" {
+		an = "wieder an, war " + orKeins(vorher) + " (root, admin und user mit dem neuen Passwort angenommen, dazu mit Schlüssel)"
 	}
-	erg, err = l.fuehre(ctx, Werkzeuge+"/get_ssh_config password-request-state", "")
-	if err != nil {
-		return b, err
-	}
-	if s := strings.TrimSpace(erg.Aus); s != "disabled" {
-		return b, fmt.Errorf("die Anmeldung mit Passwort ist nach dem Ausschalten %q", s)
-	}
-	ja, err := l.anmeldenAls(ctx, "root", zugaenge[0].Passwort.Offenbaren())
-	if err != nil {
-		return b, fmt.Errorf("Probe nach dem Ausschalten der Anmeldung mit Passwort: %w", err)
-	}
-	if ja {
-		return b, errors.New("das Gerät nimmt root mit Passwort weiter an")
-	}
-	b = b.Mit("passwort_anmeldung", "aus (root mit dem neuen Passwort abgewiesen, Anmeldung nur mit Schlüssel)")
+	b = b.Mit("passwort_anmeldung", an)
 	l.belege["zugaenge"] = "Schritt zugaenge: drei Zufallspasswörter (root, admin, user; je 20 Zeichen), verschlüsselt für den age-Schlüssel Box-Passwörter im Beleg passwort_age; " +
-		"jedes Werkspasswort an SSH abgewiesen; Anmeldung mit Passwort aus"
+		"jedes Werkspasswort an SSH abgewiesen, jedes neue angenommen; Anmeldung mit Passwort an"
 	return b, nil
 }
 

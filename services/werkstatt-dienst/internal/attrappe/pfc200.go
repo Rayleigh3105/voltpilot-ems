@@ -65,6 +65,8 @@ func PFCWerkzeuge() map[string][]byte {
 //     mit dem Kabel offen ist; bestehende Verbindungen bleiben.
 //   - Der SSH-Dienst nimmt nur RSA und ECDSA; nach dem Trennen der Buchsen
 //     hat die Brücke von X2 eine andere MAC.
+//   - FTP läuft ab Werk nicht; die Firewall lässt Port 21 nur durch, solange
+//     er läuft.
 //
 // Hinter der Brücken-Attrappe: Bruecke.AntwortenFunc = p.Antworten,
 // Bruecke.ZielFunc = p.Ziel.
@@ -92,6 +94,7 @@ type PFC200 struct {
 	host      ssh.Signer
 	sshLn     net.Listener
 	webLn     net.Listener
+	ftpLn     net.Listener // pure-ftpd: grüßt mit 220 und legt auf
 	// conns: je SSH-Verbindung die Prozessgruppen ihrer laufenden Befehle.
 	conns   map[*ssh.ServerConn][]int
 	befehle []string
@@ -546,16 +549,30 @@ func NeuerPFC200(t testing.TB) *PFC200 {
 	if p.webLn, err = net.Listen("tcp", "127.0.0.1:0"); err != nil {
 		t.Fatal(err)
 	}
+	if p.ftpLn, err = net.Listen("tcp", "127.0.0.1:0"); err != nil {
+		t.Fatal(err)
+	}
 	t.Cleanup(func() {
 		close(p.ende)
 		_ = p.sshLn.Close()
 		_ = p.webLn.Close()
+		_ = p.ftpLn.Close()
 		p.trenne()
 		_ = os.RemoveAll(w)
 	})
 	go p.annehmen()
 	go func() {
 		_ = http.Serve(p.webLn, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte("VoltPilot")) }))
+	}()
+	go func() {
+		for {
+			c, err := p.ftpLn.Accept()
+			if err != nil {
+				return
+			}
+			_, _ = c.Write([]byte("220 pure-ftpd (Attrappe)\r\n"))
+			_ = c.Close()
+		}
 	}()
 	go p.waechter()
 	return p
@@ -641,6 +658,12 @@ func (p *PFC200) NimmtAn(benutzer, pw string) bool {
 }
 
 // bruecke ist die Brücke, in der die Buchse mit dem Kabel steckt.
+// NimmtAnMitPasswortAnmeldung sagt, ob der SSH-Dienst die Anmeldung mit
+// diesem Passwort annimmt: Die Anmeldung mit Passwort ist an, und es passt.
+func (p *PFC200) NimmtAnMitPasswortAnmeldung(benutzer, pw string) bool {
+	return p.Lies("ssh/password-request-state") != "disabled" && p.NimmtAn(benutzer, pw)
+}
+
 func (p *PFC200) bruecke() string {
 	kabel := p.Lies("netz/kabel")
 	b := p.Lies("netz/bruecken")
@@ -699,12 +722,24 @@ func (p *PFC200) offen(port int) bool {
 		s := p.Lies("fw/dienst/ssh/" + b)
 		return s == "on" || s == "" // ab Werk an
 	}
+	if port == 21 {
+		// Wie /etc/config-tools/events/ssl/firewall: Die Regel des Dienstes ftp
+		// gilt nur, solange FTP eingeschaltet ist.
+		s := p.Lies("fw/dienst/ftp/" + b)
+		return (s == "on" || s == "") && p.FTPAn()
+	}
 	for _, z := range strings.Split(p.Lies("fw/filter"), "\n") {
 		if f := strings.Fields(z); len(f) == 10 && f[0] == "on" && f[1] == b && f[8] == strconv.Itoa(port) && f[9] == "accept" {
 			return true
 		}
 	}
 	return false
+}
+
+// FTPAn sagt, ob FTP (unverschlüsselt erlaubt) läuft, wie config_ssl ftp-status.
+func (p *PFC200) FTPAn() bool {
+	tls := p.Lies("ftp/tls")
+	return exists(filepath.Join(p.z, "ftp", "link")) && tls != "2" && tls != ""
 }
 
 // Ziel ordnet eine Werkstatt-Adresse dem Lauscher zu, solange das Gerät dort steht.
@@ -733,6 +768,14 @@ func (p *PFC200) Ziel(ziel string) (string, bool) {
 			return "", false
 		}
 		return p.webLn.Addr().String(), true
+	case a + ":21":
+		if !exists(filepath.Join(p.z, "ftp", "link")) {
+			return "127.0.0.1:1", true // pure-ftpd läuft nicht: Connection refused
+		}
+		if !p.offen(21) {
+			return "", false
+		}
+		return p.ftpLn.Addr().String(), true
 	}
 	return "", false // etwa Modbus 502: von außen zu
 }
@@ -747,7 +790,7 @@ func (p *PFC200) annehmen() {
 		}
 		cfg := &ssh.ServerConfig{
 			PasswordCallback: func(cm ssh.ConnMetadata, pw []byte) (*ssh.Permissions, error) {
-				if p.Lies("ssh/password-request-state") != "disabled" && p.NimmtAn(cm.User(), string(pw)) {
+				if p.NimmtAnMitPasswortAnmeldung(cm.User(), string(pw)) {
 					return nil, nil
 				}
 				return nil, fmt.Errorf("abgewiesen")

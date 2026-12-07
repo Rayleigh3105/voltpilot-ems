@@ -183,14 +183,14 @@ export type PruefungId = (typeof PRUEFUNGEN)[number]['id'];
  * Koppelprobe oder der Firmware; ihr Stand steht als Angabe an der Abnahme.
  */
 export const PRUEFUNGEN_PFC200 = [
-  { id: 'zugaenge', text: 'Drei eigene Passwörter gesetzt (root, admin, user), jedes Werkspasswort abgewiesen, Anmeldung mit Passwort aus' },
+  { id: 'zugaenge', text: 'Drei eigene Passwörter gesetzt (root, admin, user), jedes Werkspasswort abgewiesen, Anmeldung mit den neuen Passwörtern an' },
   { id: 'notfall_schluessel', text: 'Genau ein dauerhafter Schlüssel auf dem Gerät, und sein Fingerabdruck ist der des Notfall-Schlüssels' },
   { id: 'tunnel_status', text: 'Tunnel eingerichtet: Handshake, Port 2222 nur im Tunnel, Abholer läuft, Web-Oberfläche 443 und CODESYS 11740 im Tunnel' },
   { id: 'anmeldeprobe', text: 'Anmeldung über Portal und Tunnel im Fenster der Werkstatt-Probe gelungen' },
   { id: 'host_schluessel', text: 'Host-Schlüssel auf zwei Wegen gelesen und gleich' },
   { id: 'fenster_zu', text: 'Fenster geschlossen, der neue Versuch endet mit Connection timed out' },
   { id: 'netze', text: 'Buchsen getrennt: X1 Kundennetz, X2 Anlagennetz, keine Weiterleitung' },
-  { id: 'dienste_zu', text: 'Firewall ein, an X1 und X2 dieselben Dienste offen (CODESYS, Web-Oberfläche, SSH, dazu Web-App 8484 und OCPP 8887), jeder andere zu, Modbus 502 von außen zu, Docker aus, Start nur vom internen Speicher' },
+  { id: 'dienste_zu', text: 'Firewall ein, an X1 und X2 dieselben Dienste offen (CODESYS, Web-Oberfläche, SSH, FTP und FTPS, dazu Web-App 8484 und OCPP 8887), FTP und FTPS eingeschaltet, jeder andere zu, Modbus 502 von außen zu, Docker aus, Start nur vom internen Speicher' },
   { id: 'neustart', text: 'Neustart-Probe: Tunnel wieder oben, dieselbe Referenz, derselbe Host-Schlüssel, Schalter auf RUN' },
   { id: 'update_bereit', text: 'Update-bereit: signierte Fassung als bestätigter Stand, Vertrauens-Set geprüft, Box-Art Edge Industrie' },
   { id: 'grundprogramm', text: 'Grundprogramm eingespielt (Prüfsumme gegen das signierte Manifest bestätigt, CODESYS-Laufzeit läuft, ihr Modbus-Server lauscht auf Port 503) oder, trägt die Fassung keines, übersprungen' },

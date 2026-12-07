@@ -122,7 +122,7 @@ Anhalten, Fortsetzen und die Tagesgrenze gelten für beide Geräte zusammen (ein
 | `POST /api/v1/werkstatt-dienst/abnahmen/{ref}` | die elf Prüfungen des PFC200 (unten), jede mit Beleg, ohne Übergangsfrist; `passwortAge` trägt die drei Zugänge; `angaben` trägt Bestellnummer, Firmware und Seriennummer als Angabe |
 | `GET /api/v1/admin/werkstatt/regel?geraet=pfc200`, `…/freigaben?geraet=pfc200` | Stand und Zeilen für den PFC200, je mit `firmware`; ohne `geraet` bleibt beides bei der Mango (`firmware` null) |
 
-Die Prüfliste des PFC200 steht im selben Vektor wie die der Mango, unter `geraete.pfc200` in [werkstatt-pruefungen.json](contracts/werkstatt-pruefungen.json): `zugaenge`, `notfall_schluessel`, `tunnel_status`, `anmeldeprobe`, `host_schluessel`, `fenster_zu`, `netze`, `dienste_zu`, `neustart`, `update_bereit`, `grundprogramm`.
+Die Prüfliste des PFC200 steht im selben Vektor wie die der Mango, unter `geraete.pfc200` in [werkstatt-pruefungen.json](contracts/werkstatt-pruefungen.json): `zugaenge`, `notfall_schluessel`, `tunnel_status`, `anmeldeprobe`, `host_schluessel`, `fenster_zu`, `netze`, `dienste_zu`, `neustart`, `update_bereit`, `grundprogramm`, `direktvermarktung_bereit`.
 Sie hat eine Prüfung für das Grundprogramm (die Boot-Applikation des Basisprojekts), aber keine für das Anlagenprogramm, seine Koppelprobe oder die Firmware, und kein Einrichtungs-WLAN.
 Welche Liste für eine Abnahme gilt, sagt die Box-Art im Register, nicht der Dienst.
 Fernlauf und Nachtlauf nehmen eine Edge-Industrie-Box wie eine Edge-Light-Box, jede mit der neuesten Fassung ihrer Linie (`FernlaufRegel.geraet`, [Vertrag](contracts/werkstatt-fernlauf-v1.md#zwei-geräte-eine-linie-je-gerät)).
@@ -150,12 +150,19 @@ Kein Schritt für das Anlagenprogramm: keine Koppelprobe, keine Änderung an Ein
 Ihr voller Stand steht als Angabe im Beleg und an der Abnahme; eine eigene Prüfung der Abnahme ist die Firmware nicht.
 Fremde Container beendet er nicht.
 
-**CODESYS nach dem Lauf.**
-CODESYS (11740/TCP, 1740/UDP), die Web-Oberfläche (https) und SSH erreichen das Gerät an beiden Buchsen gleich: an X1 im Kundennetz (Adresse per DHCP, auch per VPN ins Kundennetz) und an X2 im Anlagennetz (Vorgabe 10.213.0.1).
-Das gilt seit dem Wunsch des Kapitäns vom 04.12.2026 („ich will das alles offen ist“: CODESYS aus dem Netz des Kunden, Änderungen über die Fernwartung); es löst Entscheid E5 A des PFC200-Konzepts nur für diese drei Dienste ab.
+**CODESYS, FTP und SSH nach dem Lauf.**
+CODESYS (11740/TCP, 1740/UDP), die Web-Oberfläche (https), SSH sowie FTP und FTPS erreichen das Gerät an beiden Buchsen gleich: an X1 im Kundennetz (Adresse per DHCP, auch per VPN ins Kundennetz) und an X2 im Anlagennetz (Vorgabe 10.213.0.1).
+CODESYS, Web-Oberfläche und SSH gelten seit dem Wunsch des Kapitäns vom 04.12.2026 („ich will das alles offen ist“: CODESYS aus dem Netz des Kunden, Änderungen über die Fernwartung), FTP und FTPS seit dem vom 06.12.2026 (WAGOupload, das Werkzeug von WAGO für ein Firmware-Update übers Netz, lädt die Firmware per FTP); beide lösen Entscheid E5 A des PFC200-Konzepts nur für diese Dienste ab.
+FTP (Dienst `ftp`: 20-21/TCP) schickt Benutzer und Passwort unverschlüsselt durchs Kundennetz, FTPS (Dienst `ftps`: 989-990) ist dasselbe verschlüsselt; beide sind mit Absicht offen.
+Ab Werk läuft der FTP-Dienst des Geräts nicht, und die Firewall lässt die Regeln von `ftp` und `ftps` nur zu, solange er läuft; darum schaltet der Schritt `netze` ihn mit `/etc/config-tools/config_port port=ftp state=enabled` und `port=ftps state=enabled` ein (wie das Menü des Geräts; FW22 und FW30 gleich) und belegt, dass FTP am Anlagennetz antwortet, vor und nach dem Neustart.
+Anmelden geht mit den Konten des Geräts (`admin`, `root`, `user`) und ihren Passwörtern von der Abnahme.
+Die Anmeldung mit Passwort an SSH (Port 22 der Firmware, an X1 und X2) bleibt an, seit dem Wunsch des Kapitäns vom 06.12.2026 („Bitte password login allowen“); vorher schaltete der Schritt `zugaenge` sie aus.
+Im Wartungstunnel ändert das nichts: SSH 2222 ist dort der Server des Programms `vp-wartung`, der nur Schlüssel annimmt, und Port 22 des Geräts reicht der Tunnel nicht durch (dorthin weiterleiten kann nur, wer schon mit Schlüssel an 2222 angemeldet ist).
 Unverändert: zwei getrennte Netze, keine Weiterleitung zwischen den Buchsen, jeder andere Dienst des Geräts an beiden zu, Modbus 502 der Steuerung von außen zu, Web-App 8484 und OCPP 8887 an beiden offen.
 Über die Fernwartung im offenen Fenster: CODESYS unter `<Box-Adresse>:11740` (TCP; die Suche per UDP 1740 geht über den Tunnel nicht, die Adresse von Hand eingeben), die Web-Oberfläche unter `https://<Box-Adresse>`; ohne das neue Tunnel-Programm weiter mit `ssh -p 2222 -L 11740:127.0.0.1:11740 -L 8443:127.0.0.1:443 root@<Box-Adresse>`.
-Ein Gerät, das vor dieser Änderung durch die Werkstatt ging, behält seine Firewall; der Dienst ändert sie aus der Ferne nicht.
+Ein Gerät, das vor einer dieser Änderungen durch die Werkstatt ging, behält seine Firewall und seine SSH-Einstellung; der Dienst ändert sie aus der Ferne nicht.
+FTP und FTPS schaltet man dort von Hand ein mit `/etc/config-tools/config_port port=ftp state=enabled` und `port=ftps state=enabled`, dann wie unten `for d in ftp ftps; do /etc/config-tools/firewall_apply.sh $d --set-if on br0; done` (an X1; an X2 mit `br1`).
+Die Anmeldung mit Passwort an SSH schaltet `/etc/config-tools/config_ssh password-request-state=enabled` ein; das Werkzeug startet den SSH-Dienst neu und beendet jede laufende Sitzung.
 Von Hand öffnet man die drei Dienste an X1 per SSH an X2 (`ssh root@10.213.0.1`, Notfall-Schlüssel) oder im Tunnel (`ssh -p 2222 root@<Box-Adresse>`): `for d in codesysr https ssh; do /etc/config-tools/firewall_apply.sh $d --set-if on br0; done`.
 `firewall_apply.sh` ist das Werkzeug, das auch die Web-Oberfläche ruft: Es stellt den Dienst an der Brücke `br0` (Buchse X1) und wendet die Einstellung bei laufender Firewall gleich an.
 Danach zeigt `/etc/config-tools/firewall services --get-ifs-status json` an `X1` für die drei Dienste `on`.

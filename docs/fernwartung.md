@@ -246,6 +246,9 @@ Gegen den echten Wartungsserver, mit einem echten Fenster aus dem Portal, als ei
   Das Terminal legt auf, was darin läuft, bekommt SIGHUP; ein Befehl ohne Terminal bekommt das Ende seiner Eingabe und scheitert an seiner nächsten Ausgabe oder läuft zu Ende.
 - **Nur RSA bleibt die Regel für Fenster-Schlüssel**, solange Mango-Boxen in der Flotte sind: Die Schlüsselausgabe kennt nur `ssh-rsa`, und die Prüfregel der Box nimmt nichts anderes.
   Dauerhafte Schlüssel können auf dem PFC200 auch ECDSA oder Ed25519 sein; der Dropbear des Geräts an Port 22 nimmt allerdings kein Ed25519.
+- **Passwörter nur außerhalb des Tunnels.**
+  Seit dem 06.12.2026 lässt die Werkstatt am Dropbear des PFC200 (Port 22, an X1 und X2) die Anmeldung mit den drei Passwörtern an ([Werkstatt](werkstatt.md#wago-pfc200-edge-industrie-an-der-werkbank)).
+  Im Tunnel gilt das nicht: SSH 2222 nimmt nur Schlüssel, und Port 22 reicht der Tunnel nicht durch; dorthin weiterleiten kann nur, wer schon mit Schlüssel an 2222 angemeldet ist.
 - **Die Uhr.**
   WireGuard verwirft einen Handshake mit einem älteren Zeitstempel als dem zuletzt gesehenen.
   Steht die Uhr des PFC200 nach einem Neustart in der Vergangenheit, steht der Tunnel erst, wenn sie gestellt ist; `status` nennt dann „seit dem Start KEINER“.

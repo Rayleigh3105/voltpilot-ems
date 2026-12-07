@@ -25,18 +25,30 @@ import (
 // ---- Netze und Firewall ------------------------------------------------------------
 //
 // Soll nach der Werkstatt (Konzept 4.6, Entscheid E5 A; die Dienste an X1
-// nach dem Wunsch des Kapitäns vom 04.12.2026, der E5 A nur für sie ablöst):
+// nach den Wünschen des Kapitäns vom 04.12.2026 und vom 06.12.2026, die E5 A
+// nur für sie ablösen):
 //
 //	Buchse X1 = Brücke br0 = Kundennetz: Adresse per DHCP, Weg ins Internet.
 //	Buchse X2 = Brücke br1 = Anlagennetz: feste Adresse (Vorgabe 10.213.0.1/24).
 //	An beiden Buchsen erreichbar, gleich: SSH, die Web-Oberfläche des Geräts
 //	  (https), die Entwicklungsumgebung CODESYS (Dienst codesysr: 11740/TCP,
-//	  1740/UDP), dazu Web-App 8484 und OCPP 8887. Jeder andere Dienst des
-//	  Geräts ist an beiden zu, auch Modbus 502 der Steuerung.
+//	  1740/UDP), FTP und FTPS (Dienste ftp: 20-21/TCP, ftps: 989-990, beide
+//	  passiv 32000-32100/TCP), dazu Web-App 8484 und OCPP 8887. Jeder andere
+//	  Dienst des Geräts ist an beiden zu, auch Modbus 502 der Steuerung.
 //	Zwischen den Buchsen leitet das Gerät nichts weiter.
 //
 // Wer die Anlage per CODESYS programmiert, sitzt meist im Netz des Kunden
 // oder kommt per VPN dorthin; darum ist CODESYS an X1 so offen wie an X2.
+// FTP braucht WAGOupload, das Werkzeug von WAGO für ein Firmware-Update übers
+// Netz. FTP schickt Benutzer und Passwort unverschlüsselt durchs Netz, FTPS
+// ist dasselbe verschlüsselt; beide sind mit Absicht offen.
+//
+// Ab Werk läuft der FTP-Dienst des Geräts nicht (pure-ftpd ohne Start-Link
+// /etc/rc.d/S09_pureftpd; nur Geräte der Reihe Flexroom schalten beim ersten
+// Start FTPS ein), und die Firewall lässt die Regeln von ftp und ftps nur zu,
+// solange er läuft (/etc/config-tools/events/ssl/firewall). Darum schaltet
+// der Schritt ihn mit dem Werkzeug der Firmware ein (config_port, wie das
+// Menü des Geräts); gleich in FW22 03.10.08 und FW30 04.08.09.
 //
 // Die Firewall des Geräts führt die Brücken als br0 und br1; ihre Ausgaben in
 // der alten Form nennen sie X1 und X2 (Befund am Gerät, Firmware 03.10.08).
@@ -55,8 +67,24 @@ const (
 
 // DiensteOffen sind die Dienste des Geräts, die an beiden Buchsen offen
 // bleiben, am Kundennetz (X1) wie am Anlagennetz (X2). Jeder andere ist an
-// beiden zu.
-var DiensteOffen = []string{"codesysr", "https", "ssh"}
+// beiden zu. Sortiert: So vergleicht der Schritt sie mit dem, was die
+// Firewall nennt.
+var DiensteOffen = []string{"codesysr", "ftp", "ftps", "https", "ssh"}
+
+// portFTP ist der Steuerport von FTP (und von FTPS mit AUTH TLS).
+const portFTP = 21
+
+// befehlFTPEin schaltet FTP und FTPS des Geräts ein: pure-ftpd läuft, startet
+// mit dem Gerät und nimmt beides an (TLS=1 in /etc/pure-ftpd.conf). Die
+// Reihenfolge ist gleich, ob vorher keins, eins oder beide an waren.
+const befehlFTPEin = `T=` + Werkzeuge + `
+$T/config_port port=ftp state=enabled || { echo 'FEHLER: FTP einschalten'; exit 1; }
+$T/config_port port=ftps state=enabled || { echo 'FEHLER: FTPS einschalten'; exit 1; }
+echo eingeschaltet`
+
+// ftpStand liest, ob FTP und FTPS laufen, so wie das Menü des Geräts es zeigt.
+const ftpStand = `echo "ftp=$(` + Werkzeuge + `/config_ssl ftp-status 2>/dev/null)"
+echo "ftps=$(` + Werkzeuge + `/config_ssl ftps-status 2>/dev/null)"`
 
 // altName ist der Name einer Brücke in den Ausgaben der Firewall in der alten Form.
 func altName(schnittstelle string) string {
@@ -410,6 +438,11 @@ func (l *Lauf) netzeStellen(ctx context.Context, _ *lauf.Kontext) (protokoll.Bel
 	if _, err := l.fuehre(ctx, s.String(), ""); err != nil {
 		return b, fmt.Errorf("Firewall einstellen: %w", err)
 	}
+	// FTP und FTPS: Erst wenn pure-ftpd läuft, lässt die Firewall die Regeln
+	// von ftp und ftps zu.
+	if _, err := l.fuehre(ctx, befehlFTPEin, ""); err != nil {
+		return b, fmt.Errorf("FTP und FTPS einschalten: %w", err)
+	}
 	if err := l.starteLos(ctx, "firewall", befehlFirewallEin(z.Firewall)); err != nil {
 		return b, err
 	}
@@ -451,11 +484,12 @@ func (l *Lauf) netzeStellen(ctx context.Context, _ *lauf.Kontext) (protokoll.Bel
 echo "an=$($T/firewall firewall --is-enabled 2>/dev/null)"
 echo "weiter=$(cat /proc/sys/net/ipv4/ip_forward 2>/dev/null)"
 echo "docker=$($T/get_docker_config activation-status 2>/dev/null)"
-echo "docker_laeuft=$(if pidof dockerd >/dev/null 2>&1; then echo ja; else echo nein; fi)"`)
+echo "docker_laeuft=$(if pidof dockerd >/dev/null 2>&1; then echo ja; else echo nein; fi)"
+`+ftpStand)
 	if err != nil {
 		return b, err
 	}
-	b = b.Mit("firewall", w["an"]).Mit("dienste_x1", orKeins(strings.Join(offen[kundenIf], ", "))).Mit("dienste_x2", strings.Join(offen[anlagenIf], ", ")).
+	b = b.Mit("firewall", w["an"]).Mit("ftp", "FTP "+orKeins(w["ftp"])+", FTPS "+orKeins(w["ftps"])).Mit("dienste_x1", orKeins(strings.Join(offen[kundenIf], ", "))).Mit("dienste_x2", strings.Join(offen[anlagenIf], ", ")).
 		Mit("weiterleitung", "Firewall "+fx.IPv4.Forward.State+", Kern "+w["weiter"]).Mit("docker", w["docker"]+", Dienst läuft: "+w["docker_laeuft"])
 	var f []string
 	if w["an"] != "enabled" {
@@ -479,13 +513,16 @@ echo "docker_laeuft=$(if pidof dockerd >/dev/null 2>&1; then echo ja; else echo 
 	if w["docker"] == "active" || w["docker_laeuft"] == "ja" {
 		f = append(f, "Docker läuft")
 	}
+	if w["ftp"] != "enabled" || w["ftps"] != "enabled" {
+		f = append(f, "FTP "+orKeins(w["ftp"])+", FTPS "+orKeins(w["ftps"])+", Soll beide enabled")
+	}
 	if len(f) > 0 {
 		return b, errors.New("Firewall nicht im Soll: " + strings.Join(f, "; "))
 	}
 	b = b.Mit("zugelassen", fmt.Sprintf("Web-App %d und OCPP %d an X1 und X2", portWebApp, portOCPP))
 
-	// Von außen, am Anlagennetz: Die Web-App antwortet, Modbus 502 der
-	// Steuerung nicht. Ein kurzer Aussetzer der Brücke (WLAN des Raspberry Pi)
+	// Von außen, am Anlagennetz: Die Web-App und FTP antworten, Modbus 502
+	// der Steuerung nicht. Ein kurzer Aussetzer der Brücke (WLAN des Raspberry Pi)
 	// beendet den Lauf hier nicht - beide Proben werden im Rahmen der
 	// Schritt-Frist überbrückt (z.Netz). Erst wenn die Brücke die ganze Frist
 	// über weg bleibt, hält der Lauf als bruecke_weg an.
@@ -508,6 +545,9 @@ echo "docker_laeuft=$(if pidof dockerd >/dev/null 2>&1; then echo ja; else echo 
 		}
 		return b, fmt.Errorf("die Web-App der Box ist am Anlagennetz nicht erreichbar: %w", err)
 	}
+	if err := l.ftpVonAussen(ctx); err != nil {
+		return b, err
+	}
 	modbusOffen := false
 	err = l.mitGeduldBruecke(ctx, z.Netz, func() error {
 		c, derr := l.dial(ctx, netip.AddrPortFrom(lan, portModbus))
@@ -523,7 +563,7 @@ echo "docker_laeuft=$(if pidof dockerd >/dev/null 2>&1; then echo ja; else echo 
 	case brueckeWeg(err):
 		return b, err // die Brücke selbst ist weg: kein Urteil
 	}
-	b = b.Mit("von_aussen_x2", fmt.Sprintf("Web-App %d antwortet, Modbus %d nicht", portWebApp, portModbus))
+	b = b.Mit("von_aussen_x2", fmt.Sprintf("Web-App %d und FTP %d antworten, Modbus %d nicht", portWebApp, portFTP, portModbus))
 
 	// 4. Start nur vom internen Speicher: Eine Speicherkarte mit System
 	// übernimmt das Gerät sonst beim nächsten Start.
@@ -540,8 +580,26 @@ echo "docker_laeuft=$(if pidof dockerd >/dev/null 2>&1; then echo ja; else echo 
 	b = b.Mit("start_intern", "enabled")
 	l.belege["netze"] = "Schritt netze und neustart: Buchsen getrennt (br0 = X1 Kundennetz per DHCP, br1 = X2 " + anlage + "), nach dem Neustart so wieder gelesen; Weiterleitung aus (Firewall und Kern)"
 	l.belege["dienste_zu"] = "Schritt netze: Firewall ein; am Kundennetz X1 und am Anlagennetz X2 dieselben Dienste des Geräts offen, nur " + strings.Join(DiensteOffen, ", ") +
-		fmt.Sprintf(", jeder andere zu; dazu Web-App %d und OCPP %d; Modbus %d von außen nicht erreichbar; Docker aus; Start nur vom internen Speicher", portWebApp, portOCPP, portModbus)
+		fmt.Sprintf(", jeder andere zu; FTP und FTPS eingeschaltet, FTP %d antwortet am Anlagennetz; dazu Web-App %d und OCPP %d; Modbus %d von außen nicht erreichbar; Docker aus; Start nur vom internen Speicher", portFTP, portWebApp, portOCPP, portModbus)
 	return b, nil
+}
+
+// ftpVonAussen prüft am Anlagennetz, dass FTP antwortet: Der Dienst läuft, und
+// die Firewall lässt ihn durch. Ein kurzer Aussetzer der Brücke beendet den
+// Schritt nicht (wie bei der Web-App).
+func (l *Lauf) ftpVonAussen(ctx context.Context) error {
+	err := l.mitGeduldBruecke(ctx, l.k.Zeiten.Netz, func() error {
+		c, err := l.dial(ctx, netip.AddrPortFrom(l.k.LanNetz.Addr(), portFTP))
+		if err != nil {
+			return err
+		}
+		_ = c()
+		return nil
+	})
+	if err != nil && !brueckeWeg(err) {
+		return fmt.Errorf("FTP %d des Geräts ist am Anlagennetz nicht erreichbar: %w", portFTP, err)
+	}
+	return err
 }
 
 // dial öffnet eine Verbindung durch die Brücke und gibt ihr Schließen zurück.
@@ -649,7 +707,8 @@ echo "firewall=$($T/firewall firewall --is-enabled 2>/dev/null)"
 echo "start_intern=$($T/get_boot_mode --force_internal_boot 2>/dev/null)"
 echo "ssh_passwort=$($T/get_ssh_config password-request-state 2>/dev/null)"
 echo "zeitabgleich=$($T/get_ntp_config state 2>/dev/null)"
-echo "docker_laeuft=$(if pidof dockerd >/dev/null 2>&1; then echo ja; else echo nein; fi)"`)
+echo "docker_laeuft=$(if pidof dockerd >/dev/null 2>&1; then echo ja; else echo nein; fi)"
+`+ftpStand)
 		if err != nil {
 			return err
 		}
@@ -659,7 +718,8 @@ echo "docker_laeuft=$(if pidof dockerd >/dev/null 2>&1; then echo ja; else echo 
 		return nil
 	})
 	b = b.Mit("referenz", w["ref"]).Mit("startdienste", w["start"]).Mit("dienste", Name+" "+w["edge"]+", Tunnel "+w["wartung"]).
-		Mit("firewall", w["firewall"]).Mit("start_intern", w["start_intern"]).Mit("passwort_anmeldung", w["ssh_passwort"]).Mit("zeitabgleich", w["zeitabgleich"])
+		Mit("firewall", w["firewall"]).Mit("start_intern", w["start_intern"]).Mit("passwort_anmeldung", w["ssh_passwort"]).Mit("zeitabgleich", w["zeitabgleich"]).
+		Mit("ftp", "FTP "+orKeins(w["ftp"])+", FTPS "+orKeins(w["ftps"]))
 	if err != nil {
 		return b, err
 	}
@@ -672,8 +732,10 @@ echo "docker_laeuft=$(if pidof dockerd >/dev/null 2>&1; then echo ja; else echo 
 		return b, fmt.Errorf("die Firewall ist nach dem Neustart %q", w["firewall"])
 	case w["start_intern"] != "enabled":
 		return b, fmt.Errorf("Start nur vom internen Speicher ist nach dem Neustart %q", w["start_intern"])
-	case w["ssh_passwort"] != "disabled":
-		return b, fmt.Errorf("die Anmeldung mit Passwort ist nach dem Neustart %q", w["ssh_passwort"])
+	case w["ssh_passwort"] != "enabled":
+		return b, fmt.Errorf("die Anmeldung mit Passwort ist nach dem Neustart %q, Soll enabled", w["ssh_passwort"])
+	case w["ftp"] != "enabled" || w["ftps"] != "enabled":
+		return b, fmt.Errorf("FTP und FTPS starten nicht mit dem Gerät (FTP %q, FTPS %q)", w["ftp"], w["ftps"])
 	case w["docker_laeuft"] == "ja":
 		return b, errors.New("nach dem Neustart läuft Docker")
 	}
@@ -686,6 +748,12 @@ echo "docker_laeuft=$(if pidof dockerd >/dev/null 2>&1; then echo ja; else echo 
 	if err != nil {
 		return b, fmt.Errorf("Netze nach dem Neustart: %w", err)
 	}
+	// FTP nach dem Neustart auch von außen: pure-ftpd startet mit dem Gerät,
+	// und die Firewall lässt ihn wieder durch.
+	if err := l.ftpVonAussen(ctx); err != nil {
+		return b, fmt.Errorf("nach dem Neustart: %w", err)
+	}
+	b = b.Mit("ftp_von_aussen_x2", fmt.Sprintf("FTP %d antwortet", portFTP))
 	fps, err := l.dauerhafteSchluessel(ctx)
 	if err != nil {
 		return b, err

@@ -160,7 +160,7 @@ func TestAnsichtZustaendePFC200(t *testing.T) {
 				return protokoll.Beleg{}.Mit("firmware_vorher", "03.10.08(22)").Mit("firmware", "03.10.08(22) -> "+attrappe.FirmwareSoll+", bestätigt, in 14m2s"), nil
 			case "zugaenge":
 				return protokoll.Beleg{}.Mit("werkspasswort", "abgewiesen an SSH (root, admin, user)").
-					Mit("passwort_anmeldung", "aus (root mit dem neuen Passwort abgewiesen, Anmeldung nur mit Schlüssel)"), nil
+					Mit("passwort_anmeldung", "an (root, admin und user mit dem neuen Passwort angenommen, dazu mit Schlüssel)"), nil
 			case "programm":
 				k.Box(box)
 			}
