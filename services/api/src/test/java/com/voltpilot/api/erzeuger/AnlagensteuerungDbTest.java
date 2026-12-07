@@ -514,6 +514,23 @@ class AnlagensteuerungDbTest {
         assertThat(nv.revision()).isEqualTo(3);
     }
 
+    /**
+     * Berichtigung vom 07.12.2026 (Engelhardt, E2-A): der Weg „über die VoltPilot-Box“ wird gespeichert. Die Prüfung
+     * der Tabelle (V20261207190000) kennt das Wort {@code box}, das {@code DV_KANAELE} annimmt. Ohne sie lehnte die
+     * Datenbank ab, was die Route schon angenommen hatte.
+     */
+    @Test
+    void derWegUeberDieBoxWirdGespeichert() {
+        Welt w = welt("Erzeuger-Box");
+        faehig(w.box());
+        AnlagensteuerungDto.NetzVermarktung nv = als(w.tenant(), () -> service.netzVermarktungAendern(w.site(),
+                new AnlagensteuerungDto.NetzVermarktungAendern(0, "luox energy", "box", "fernwirk", null), "sub"));
+        assertThat(nv.direktvermarkterKanal()).isEqualTo("box");
+        assertThat(nv.direktvermarkter()).isEqualTo("luox energy");
+        assertThat(root.queryForObject("SELECT direktvermarkter_kanal FROM anlage_netz_vermarktung WHERE site_id = ?",
+                String.class, w.site())).isEqualTo("box");
+    }
+
     // ------------------------------------------------------------- EZ-18 Messplan automatisch
 
     private static void faehig(UUID box) {
