@@ -120,6 +120,66 @@ describe('GeraeteListePage (§4.4, Scheibe S2): jede Box in jedem Lebensabschnit
     ...overrides,
   });
 
+  describe('Marke der Bauart unter Kennung und Herkunft (vp-portal-edge-industrie-chip)', () => {
+    const industrieAusWerkstatt = (ref: string) => ({
+      id: 'w-' + ref, edgeRef: ref, boxArt: 'edge-industrie', lanNetz: null, schritte: {},
+      notiz: null, angelegtAm: new Date().toISOString(), angelegtVon: 'admin', geaendertAm: new Date().toISOString(),
+      abnahmen: [], inGebrauch: ['Abgenommen'],
+    });
+
+    it('eine Edge-Industrie-Box ohne Kundenkonto trägt „Edge Industrie" aus der Werkstatt', async () => {
+      listPendingEnrollments.mockResolvedValue([{
+        externalRef: 'edge-qdtaj8c', deviceInfo: null, csrUpdatedAt: new Date().toISOString(), everIssued: false,
+        issuedAt: null, werkstattAbnahmeAm: '2026-12-04T10:00:00Z',
+      }]);
+      werkstattBoxen.mockResolvedValue([industrieAusWerkstatt('edge-qdtaj8c')]);
+      render(<GeraeteListePage onOpen={vi.fn()} />);
+      const zeile = (await screen.findAllByText('edge-qdtaj8c'))[0].closest('tr')!;
+      expect(within(zeile).getByText('Noch bei keinem Kunden eingerichtet')).toBeInTheDocument();
+      const chip = within(zeile).getByTestId('box-art');
+      expect(chip).toHaveTextContent('Edge Industrie');
+      expect(chip).toHaveAttribute('data-box-art', 'industrie');
+    });
+
+    it('gleich nach der Beanspruchung, bevor die Box ihre Bauart meldet, bleibt „Edge Industrie" stehen', async () => {
+      edgeUpdates.mockResolvedValue({
+        ...emptyEdgeUpdates(),
+        fleet: [boxRow({ externalRef: 'edge-qdtaj8c', label: 'edge-qdtaj8c', ist: null, boxArt: null, linie: null })],
+      });
+      werkstattBoxen.mockResolvedValue([industrieAusWerkstatt('edge-qdtaj8c')]);
+      render(<GeraeteListePage onOpen={vi.fn()} />);
+      const zeile = (await screen.findByText('Pilsting')).closest('tr')!;
+      expect(within(zeile).getByTestId('box-art')).toHaveTextContent('Edge Industrie');
+    });
+
+    it('eine Box mit Kundenkonto, die sich als Edge Industrie meldet, trägt die Marke auch ohne Werkstatt-Eintrag', async () => {
+      edgeUpdates.mockResolvedValue({
+        ...emptyEdgeUpdates(),
+        fleet: [boxRow({ ist: 'edge-industrie-2026.12.0', boxArt: 'industrie', linie: 'industrie' })],
+      });
+      render(<GeraeteListePage onOpen={vi.fn()} />);
+      const zeile = (await screen.findByText('Pilsting')).closest('tr')!;
+      expect(within(zeile).getByTestId('box-art')).toHaveTextContent('Edge Industrie');
+    });
+
+    it('was die Box meldet, gilt vor der Werkstatt; ohne beides bleibt sie ehrlich „Box-Art unbekannt"', async () => {
+      edgeUpdates.mockResolvedValue({
+        ...emptyEdgeUpdates(),
+        fleet: [boxRow({ boxArt: 'light', linie: 'light' })],
+      });
+      werkstattBoxen.mockResolvedValue([industrieAusWerkstatt('edge-a1')]);
+      listPendingEnrollments.mockResolvedValue([{
+        externalRef: 'edge-selbst', deviceInfo: null, csrUpdatedAt: new Date().toISOString(), everIssued: false,
+        issuedAt: null, werkstattAbnahmeAm: null,
+      }]);
+      render(<GeraeteListePage onOpen={vi.fn()} />);
+      const verbunden = (await screen.findByText('Pilsting')).closest('tr')!;
+      expect(within(verbunden).getByTestId('box-art')).toHaveTextContent('Edge Light');
+      const wartet = (await screen.findAllByText('edge-selbst'))[0].closest('tr')!;
+      expect(within(wartet).getByTestId('box-art')).toHaveTextContent('Box-Art unbekannt');
+    });
+  });
+
   /** Scheibe S3: `#/optimizer`/`#/flows` landen hier mit einem Werkzeug - „Box wählen, dann Werkzeug". */
   it('trägt ein Werkzeug aus der Adresse mit und öffnet die Akte direkt im Werkzeug', async () => {
     window.location.hash = '#/plattform/geraete?werkzeug=plan';

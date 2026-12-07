@@ -19,7 +19,7 @@
  */
 import type { AdminDeviceRow, AdminGeraeteListeEintrag, PendingEnrollment } from './admin/adminApi';
 import type { BoxArt, FleetRow } from './adminEdgeUpdates';
-import { BOX_ART_LABELS, BOX_ART_UNBEKANNT } from './adminEdgeUpdates';
+import { BOX_ART_LABELS, BOX_ART_UNBEKANNT, deviceBoxArt, werkstattBoxArt } from './adminEdgeUpdates';
 import type { BoxVerbindung } from './adminFleet';
 import { boxZeile, LINIEN, type BoxZeile } from './geraeteUpdates';
 import { pendingRows } from './onboardingFunnel';
@@ -50,10 +50,24 @@ export interface RohZeile {
    * vp-box-rueckkehr-diagnose). `false` bei den anderen Lebensabschnitten - keine Aussage.
    */
   everIssued: boolean;
+  /**
+   * Die Bauart der Box für den Chip unter Kennung und Herkunft (vp-portal-edge-industrie-chip):
+   * bei `wartet` die Werkstatt-Box-Art (`WerkstattBox.boxArt`, `edge-industrie` → `industrie`),
+   * sonst `null`. Geraten wird nichts - ohne Werkstatt-Eintrag bleibt sie unbekannt.
+   */
+  boxArt: BoxArt | null;
 }
 
 export type GeraeteListeZeile =
-  | { lebensabschnitt: 'verbunden'; zeile: BoxZeile; fassungAbweichung: boolean; werkstattAbnahmeAm: string | null }
+  | {
+    lebensabschnitt: 'verbunden'; zeile: BoxZeile; fassungAbweichung: boolean; werkstattAbnahmeAm: string | null;
+    /**
+     * Die Bauart für den Chip: was die Box gemeldet hat (`ota.BoxArt`, `row.boxArt`), solange sie
+     * noch nichts gemeldet hat die Werkstatt-Box-Art - wie der Kopf der Geräteakte. Die Linie
+     * (`zeile.linie`, Filter und Release-Spalte) bleibt davon unberührt.
+     */
+    boxArt: BoxArt | null;
+  }
   | (RohZeile & { fassungAbweichung: boolean });
 
 const key = (z: GeraeteListeZeile): string => (z.lebensabschnitt === 'verbunden' ? z.zeile.ref : z.ref);
@@ -92,9 +106,11 @@ export function geraeteListeZeilen(args: {
   const { fleet, devices, pending, werkstattBoxen, geraeteListe = [] } = args;
   const verbunden = new Set(fleet.map((r) => r.externalRef));
   const werkstattAbnahmeJeRef = new Map(devices.map((d) => [d.externalRef, d.werkstattAbnahmeAm]));
+  const werkstattArtJeRef = new Map(werkstattBoxen.map((b) => [b.edgeRef, werkstattBoxArt(b.boxArt)]));
   const rows: GeraeteListeZeile[] = fleet.map((r) => ({
     lebensabschnitt: 'verbunden', zeile: boxZeile(r, now), fassungAbweichung: fassungRefs.has(r.externalRef),
     werkstattAbnahmeAm: werkstattAbnahmeJeRef.get(r.externalRef) ?? null,
+    boxArt: deviceBoxArt(r.boxArt) ?? werkstattArtJeRef.get(r.externalRef) ?? null,
   }));
 
   const ausgebautRefs = new Set(
@@ -116,6 +132,7 @@ export function geraeteListeZeilen(args: {
       erreichbar: p.erreichbar,
       werkstattAbnahmeAm: p.werkstattAbnahmeAm,
       everIssued: p.everIssued,
+      boxArt: werkstattArtJeRef.get(p.externalRef) ?? null,
     });
   }
 
@@ -136,6 +153,7 @@ export function geraeteListeZeilen(args: {
       erreichbar: null,
       werkstattAbnahmeAm: null,
       everIssued: false,
+      boxArt: null,
     });
   }
 
@@ -157,6 +175,7 @@ export function geraeteListeZeilen(args: {
       erreichbar: null,
       werkstattAbnahmeAm: null,
       everIssued: false,
+      boxArt: null,
     });
   }
 
@@ -176,6 +195,7 @@ export function geraeteListeZeilen(args: {
       erreichbar: null,
       werkstattAbnahmeAm: null,
       everIssued: false,
+      boxArt: null,
     });
   }
 
