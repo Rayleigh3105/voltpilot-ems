@@ -21,6 +21,7 @@ edge-industrie/
 │   ├── etc/init.d/vp-edge-industrie       Dienst-Skript (start, stop, restart, status)
 │   ├── etc/init.d/vp-wartung              Dienst-Skript des Wartungstunnels
 │   ├── etc/init.d/vp-vermarkter           Direktvermarkter-Tunnel: der EINE root-Helfer (OpenVPN der Firmware, Firewall, Waechter)
+│   ├── etc/init.d/vp-wurzel               trägt Dienst-Skripte und Start-Links über ein Firmware-Update (Abbild unter /home)
 │   └── home/voltpilot/
 │       ├── konfig                         Einstellungen (Schlüssel = Wert)
 │       └── libexec/boot.sh                Loader: Start aus dem RAM, Tausch, Probe, Behalten, Zurück
@@ -38,7 +39,9 @@ edge-industrie/
     ├── fernlauf-probe.sh                  fernlauf.sh mit install.sh: sichern, neue Fassung, nur der Dienst startet neu, Rücknahme Byte für Byte
     ├── vermarkter-probe.sh                vp-vermarkter mit echtem OpenVPN-Tunnel im Container: Umleitung nur am Tunnel, Ablehnungen, Widerruf
     ├── Dockerfile.vermarkter              Testbild der Direktvermarkter-Probe (Partner-Server und gestellter luox aus edge-app/core)
-    └── attrappe/openvpn-init              Stand-in des Firmware-Init-Skripts /etc/init.d/openvpn für die Probe
+    ├── attrappe/openvpn-init              Stand-in des Firmware-Init-Skripts /etc/init.d/openvpn für die Probe
+    ├── attrappe/check-system/             Stand-in des Check-System der Firmware (Einstellungen, Beispielprüfung)
+    └── attrappe/settings_backup_checksys  Stand-in des Werkzeugs, das die Firmware beim Update für das Check-System aufruft
 ```
 
 ## Was auf dem Gerät entsteht
@@ -56,10 +59,13 @@ edge-industrie/
 | `/home/voltpilot/wartung/` | Wartungstunnel: Programm `vp-wartung`, Schlüssel der Box, Einstellungen, Ereignisliste (nur mit `wartung.sh`) | root (0700) |
 | `/etc/init.d/vp-wartung`, `/etc/rc.d/S99_vp-wartung` | Dienst-Skript des Wartungstunnels und sein Link (nur mit `wartung.sh`) | root |
 | `/etc/init.d/vp-vermarkter`, `/etc/rc.d/S99_vp-vermarkter` | der Direktvermarkter-Helfer und sein Start-Link (heute von Hand, später über die Werkstatt) | root |
+| `/etc/init.d/vp-wurzel`, `/etc/rc.d/S99_vp-wurzel` | legt nach einem Firmware-Update die Dienst-Skripte und Start-Links zurück ([Firmware-Update](#firmware-update)) | root |
+| `/home/voltpilot/wurzel/` | sein Abbild: die Dienst-Skripte und ihre Start-Links | root (0700) |
+| `/etc/check-system/configuration` | zwei Zeilen am Ende, beide enden auf `# vp-wurzel`: so trägt die Firmware den Start-Link von `vp-wurzel` über ein Update | root (Datei der Firmware) |
 | `/home/voltpilot/vermarkter/` | Direktvermarktung: `partner` (Katalog-Kennung) und `zugang/` (Gegenstelle und Schlüssel, aus der Cloud-Zustellung) | voltpilot |
 | `/etc/openvpn/vp-vermarkter.conf`, `/etc/openvpn/vp-vermarkter/` | vom Helfer erzeugte OpenVPN-Konfiguration und Schlüsselkopien (0600) | root |
 
-Die Wurzel des Geräts bekommt nur die Dienst-Skripte und ihre Links.
+Die Wurzel des Geräts bekommt nur die Dienst-Skripte, ihre Links und die zwei Zeilen im Check-System.
 Alles andere liegt unter `/home/voltpilot`.
 Die SPS-Laufzeit, ihre Dienste, die Firewall und die Netzeinstellungen des Geräts fassen weder `install.sh` und `wartung.sh` noch die Programme an.
 
@@ -71,6 +77,7 @@ Die SPS-Laufzeit, ihre Dienste, die Firewall und die Netzeinstellungen des Gerä
   Der Loader verweigert den Start als root.
 - Dienst-Skript, Loader und Einstellungen gehören root.
   Das Programm kann sie nicht ändern, auch nicht durch ein Update.
+- `vp-wurzel` läuft beim Hochfahren als root und liest nur sein Abbild, das root allein gehört; `voltpilot` kann es weder lesen noch umbenennen ([Firmware-Update](#firmware-update)).
 - Bei Speichernot beendet der Kern zuerst Edge Industrie (`oom_score_adj = 800`), nie die Laufzeit; Go bekommt ein weiches Speicherlimit (`gomemlimit = 96MiB`).
   Beide Zahlen sind Vorschläge, am Gerät noch nicht gemessen (PS-P6).
 
@@ -153,6 +160,7 @@ Einrichten (heute von Hand; das Werkstatt-Paket und die Zustellung aus der Cloud
 cat edge-industrie/files/etc/init.d/vp-vermarkter | ssh root@<pfc-ip> 'cat >/etc/init.d/vp-vermarkter && chmod 755 /etc/init.d/vp-vermarkter && ln -sf /etc/init.d/vp-vermarkter /etc/rc.d/S99_vp-vermarkter'
 ssh root@<pfc-ip> /etc/init.d/vp-vermarkter start     # ohne Zugang ein sauberer Leerlauf
 ssh root@<pfc-ip> /etc/init.d/vp-vermarkter status    # dienst, zugang, openvpn, tunnel, umleitung als schluessel=wert
+ssh root@<pfc-ip> '[ ! -x /etc/init.d/vp-wurzel ] || /etc/init.d/vp-wurzel merken'   # ins Abbild für ein Firmware-Update
 ```
 
 Der Zugang liegt unter `/home/voltpilot/vermarkter/zugang/`: `gegenstelle` (eine Zeile `host port proto`; Port und Protokoll sind bei luox offen, F1), `ca.pem`, `zertifikat.pem`, `schluessel.pem`, optional `ta.key` mit `ta-richtung`.
@@ -248,6 +256,55 @@ Der Loader trägt zwei Marken:
 Die Funktionen des Update-Protokolls stehen im Loader des PFC200 wortgleich wie im Mango-Loader.
 `edge-industrie/scripts/loader-abgleich.sh` (Teil von `edge-light/scripts/test.sh`) scheitert, sobald eine davon abweicht oder der Mango-Loader einen neuen Stand trägt.
 
+## Firmware-Update
+
+Ein Update der WAGO-Firmware (WUP-Datei über WBM oder WAGOupload, darin ein RAUC-Bündel) schreibt die Wurzel neu.
+Was es trägt, steht in den Hooks des Bündels (pfc-firmware-sdk-G2, Tag FW30-V04.08.09, `shared_public/fwupdate/rauc_bundle_conf/update/hooks`):
+
+| Bleibt | Kommt neu |
+|---|---|
+| `/home` (eigene Partition, `slot-home-install` kopiert sie), also alles unter `/home/voltpilot`: Identität, Referenz, Fassung, Einstellungen, Tunnel-Schlüssel und -Einstellungen | `/etc/init.d/vp-*` und ihre Start-Links `/etc/rc.d/S99_vp-*` |
+| Benutzer und Passwörter (`settings_backup_accounts`), `voltpilot` mit derselben uid | `/root`: kein Hook trägt es, auch nicht `/root/.ssh/authorized_keys` |
+| die Einstellungen der Firmware (`settings_backup`), darunter die des Check-System | alles andere unter `/etc` |
+
+Den Weg über ein Update bietet die Firmware selbst.
+Das Check-System nennt in `/etc/check-system/configuration` Prüfungen als `CUSTOM_TEST[n]=<pfad>`, und seine Sicherung (`settings_backup_checksys`, in FW22 bis FW32 gleich) nimmt jede dieser Dateien mit Pfad und Inhalt mit und legt sie im neuen System an ihren Pfad zurück, ausführbar für root.
+`install.sh` und `wartung.sh` tragen dort den Start-Link von `vp-wurzel` ein:
+
+```
+# VoltPilot: Start-Link von vp-wurzel, so traegt die Firmware ihn ueber ein Update; als Pruefung ohne Wirkung # vp-wurzel
+CUSTOM_TEST[99]=/etc/rc.d/S99_vp-wurzel # vp-wurzel
+```
+
+1. `install.sh`, `wartung.sh` und `fernlauf.sh … zurueck` rufen zum Schluss `vp-wurzel merken`.
+   Das legt das Abbild an: die vorhandenen Dienst-Skripte `vp-edge-industrie`, `vp-wartung`, `vp-vermarkter` und `vp-wurzel` und ihre Start-Links, in `/home/voltpilot/wurzel`.
+   Dazu kommen der eigene Start-Link und die zwei Zeilen.
+   Gibt es keinen der Dienste mehr, baut es sich selbst ab.
+2. Im alten System sichert die Firmware ihre Einstellungen, darin den Start-Link von `vp-wurzel` mit dem Inhalt des Skripts.
+3. Beim ersten Start des neuen Systems spielt sie die Einstellungen zurück; `/etc/rc.d/S99_vp-wurzel` liegt dann als Datei da.
+   Danach startet das Gerät neu.
+4. Beim nächsten Start führt `run-parts` die Start-Links aus, `S99_vp-wurzel` als letzten.
+   `vp-wurzel start` legt aus dem Abbild zurück, was in `/etc` fehlt, und macht aus der Datei wieder den Link.
+   Die zurückgelegten Dienste startet es selbst, denn `run-parts` hatte seine Liste schon vorher festgelegt.
+   Fehlt nichts, tut es nichts.
+
+Rechte und Grenzen:
+
+- Skript, Start-Link, Einstellungszeilen und Abbild gehören root.
+  Das Abbild liegt in `/home/voltpilot/wurzel` (0700) unter `/home/voltpilot` (root, 0755); `voltpilot` kann es weder lesen noch umbenennen.
+- Zurückgelegt werden nur die vier bekannten Dienst-Skripte und Links auf sie.
+  Das geschieht nur, wenn `/home`, `/home/voltpilot`, `wurzel`, `init.d` und `rc.d` root gehören und sonst niemand schreiben darf; sonst legt `vp-wurzel` nichts zurück und schreibt den Grund ins syslog (Marke `vp-wurzel`).
+- Das Check-System prüft nur mit seinem Watchdog (ab Werk aus, `/etc/rc.d/disabled/S99_watchdog`) und dann nur `CUSTOM_TEST[1]` bis `[Anzahl]`, also nie Index 99.
+  Ohne Befehl aufgerufen endet `vp-wurzel` sofort mit Erfolg.
+  Bei jedem Start liest die Firmware die Datei mit bash (`logbootevent`); die zwei Zeilen sind ein Kommentar und eine Zuweisung.
+- Wer beim Update die Übernahme der Einstellungen abwählt, bekommt weder Benutzer noch Eintrag zurück, und nichts startet von selbst.
+  Dann wie vor diesem Stand `install.sh` und `wartung.sh <adresse>` an der Werkbank, ohne `key`: Der Tunnel-Schlüssel liegt noch unter `/home`.
+- Die dauerhaften Schlüssel von root (`/root/.ssh/authorized_keys`) trägt `vp-wurzel` nicht.
+  Nach einem Update gilt im Tunnel ein Fenster-Schlüssel aus dem Portal; an Port 22 gilt das Passwort.
+- `wartung.sh abbauen` nimmt den Tunnel aus dem Abbild.
+  Das Aufräumen der Werkstatt (`befehlAufraeumen`) entfernt `vp-wurzel`, Abbild und Zeilen mit dem Rest.
+- `status` von `vp-wurzel` und `wartung.sh <ziel> status` zeigen, ob das Abbild dem Stand in `/etc` gleicht (`gleich=ja`).
+
 ## Was belegt ist
 
 ```bash
@@ -264,10 +321,10 @@ Die Proben laufen in `busybox:1.34.1-glibc` für `linux/arm/v7` mit BusyBox-Init
 
 | Probe | Belegt |
 |---|---|
-| `install-probe.sh` | `install.sh` verweigert vor dem ersten SSH-Aufruf, was nicht passt, und ändert nichts, wenn dem Gerät ein Werkzeug fehlt. Ablage, Eigentümer und Schreibschutz stimmen. Das echte Programm läuft als `voltpilot` mit `nice 10`, meldet „WAGO 750-8212“ und `arm` und ist update-bereit. Der Datenspiegel ist aus und lauscht eingeschaltet auf 1502, nichts auf 502. Der Dienst startet das Programm nach einem Absturz nach 10 s neu, beendet es geordnet und startet nach „Strom aus“ von selbst. Ein zweiter Aufruf von `install.sh` erhält Einstellungen und Kennung. Trägt `/tmp` `noexec`, läuft das Programm aus dem Flash |
+| `install-probe.sh` | `install.sh` verweigert vor dem ersten SSH-Aufruf, was nicht passt, und ändert nichts, wenn dem Gerät ein Werkzeug fehlt. Ablage, Eigentümer und Schreibschutz stimmen. Das echte Programm läuft als `voltpilot` mit `nice 10`, meldet „WAGO 750-8212“ und `arm` und ist update-bereit. Der Datenspiegel ist aus und lauscht eingeschaltet auf 1502, nichts auf 502. Der Dienst startet das Programm nach einem Absturz nach 10 s neu, beendet es geordnet und startet nach „Strom aus“ von selbst. Ein zweiter Aufruf von `install.sh` erhält Einstellungen und Kennung. Trägt `/tmp` `noexec`, läuft das Programm aus dem Flash. Nachgestelltes Firmware-Update: Die Wurzel ist neu, `/home` und Benutzer bleiben, das Check-System wird mit dem Stand-in seiner Sicherung gesichert und zurückgespielt. Danach liegen Dienst-Skripte und Start-Links zeichengleich wieder da, und das Programm antwortet mit derselben Kennung; der nächste Start legt nichts zurück. bash liest die Datei des Check-System mit den zwei Zeilen |
 | `update-probe.sh` | Als Benutzer `voltpilot`: Gut-Fall mit Behalten; Probestart scheitert; drei Abstürze; keine Cloud bis zur Frist; Selbsttest durchgefallen; Fälschung im RAM; Strom weg in der Probe; Strom weg beim Tausch mit Nachladen genau dieser Fassung; Obergrenze der Marken im Flash. Mit dem echten Programm: Probestart, Urteil „offen“ ohne Cloud, Rücknahme mit dessen Grund, geordnetes Ende auf TERM. Kein Loader-Selbstupdate, auch wenn das Programm am Pfad der Mango schreiben dürfte |
-| `wartung-probe.sh` | Mit dem echten ARMv7-Programm `vp-wartung` gegen einen Wartungsserver im Kleinen (echtes WireGuard, Schlüsselausgabe nach Vertrag), der Server unter seinem Namen erreicht: `wartung.sh` verweigert vor dem ersten SSH-Aufruf, was nicht passt, und ändert nichts, wenn dem Gerät ein Werkzeug fehlt. Der Schlüssel der Box entsteht auf dem Gerät, nur für root, und steht in keiner Ausgabe. Das Programm läuft als root mit `oom_score_adj` 300. 2222 und 8484 lauschen auf keiner Netzbuchse und sind über das Netz nicht erreichbar, im Tunnel schon; 443 und 11740 des Geräts sind im Tunnel offen, mit `VP_SERVICE_GERAET=zu` nicht. Ohne Fenster abgewiesen; dauerhafter Schlüssel; Zeile mit Optionen gilt nicht; der Server zeigt den Host-Schlüssel des Geräts; Terminal; SIGHUP nicht ignoriert. Fenster-Schlüssel: Anmeldung, Ende der Sitzung mit dem Schlüssel, die dauerhafte bleibt; Ereignisliste ohne Schlüssel. Frist ohne Server. Web-App im Tunnel. Neustart des Programms nach 10 s, wachsende Pause bei sofortigem Ende. Nach „Strom aus“ startet der Dienst von selbst, kein Fenster-Schlüssel überlebt. Gleiche Werte fassen den Tunnel nicht an; `wartung.sh` durch den Tunnel selbst; `abbauen` lässt nichts zurück und `/etc` wie vorher |
-| `fernlauf-probe.sh` | Mit den echten `install.sh`, `fernlauf.sh`, Dienst-Skript und Loader, Programme als Attrappe: `fernlauf.sh` verweigert, was nicht passt, vor dem ersten SSH-Aufruf. `sichern` holt genau, was `install.sh` schreibt, ohne Identität, Referenz und Tunnel, und hinterlässt nach einem Fehler keine Datei. Nach `install.sh` mit einer neuen Fassung startet `neustart` nur den Dienst: Das Gerät startet nicht neu, und die Prozesse, die für SPS-Laufzeit und Tunnel stehen, behalten ihre Nummer. `zurueck` stellt jede gesicherte Datei Byte für Byte mit Eigentümer und Rechten wieder her, die alte Fassung läuft wieder; ein kaputtes, unvollständiges oder fremdes Archiv ändert nichts; ein Gerät ohne Edge Industrie wird verweigert. |
+| `wartung-probe.sh` | Mit dem echten ARMv7-Programm `vp-wartung` gegen einen Wartungsserver im Kleinen (echtes WireGuard, Schlüsselausgabe nach Vertrag), der Server unter seinem Namen erreicht: `wartung.sh` verweigert vor dem ersten SSH-Aufruf, was nicht passt, und ändert nichts, wenn dem Gerät ein Werkzeug fehlt. Der Schlüssel der Box entsteht auf dem Gerät, nur für root, und steht in keiner Ausgabe. Das Programm läuft als root mit `oom_score_adj` 300. 2222 und 8484 lauschen auf keiner Netzbuchse und sind über das Netz nicht erreichbar, im Tunnel schon; 443 und 11740 des Geräts sind im Tunnel offen, mit `VP_SERVICE_GERAET=zu` nicht. Ohne Fenster abgewiesen; dauerhafter Schlüssel; Zeile mit Optionen gilt nicht; der Server zeigt den Host-Schlüssel des Geräts; Terminal; SIGHUP nicht ignoriert. Fenster-Schlüssel: Anmeldung, Ende der Sitzung mit dem Schlüssel, die dauerhafte bleibt; Ereignisliste ohne Schlüssel. Frist ohne Server. Web-App im Tunnel. Neustart des Programms nach 10 s, wachsende Pause bei sofortigem Ende. Nach „Strom aus“ startet der Dienst von selbst, kein Fenster-Schlüssel überlebt. Nach einem nachgestellten Firmware-Update steht der Tunnel von selbst wieder, mit demselben Schlüssel und derselben Adresse. Gleiche Werte fassen den Tunnel nicht an; `wartung.sh` durch den Tunnel selbst; `abbauen` lässt nichts zurück, auch nicht `vp-wurzel` und seine Zeilen, und `/etc` wie vorher |
+| `fernlauf-probe.sh` | Mit den echten `install.sh`, `fernlauf.sh`, Dienst-Skript und Loader, Programme als Attrappe: `fernlauf.sh` verweigert, was nicht passt, vor dem ersten SSH-Aufruf. `sichern` holt genau, was `install.sh` schreibt, ohne Identität, Referenz und Tunnel, und hinterlässt nach einem Fehler keine Datei. Nach `install.sh` mit einer neuen Fassung startet `neustart` nur den Dienst: Das Gerät startet nicht neu, und die Prozesse, die für SPS-Laufzeit und Tunnel stehen, behalten ihre Nummer. `zurueck` stellt jede gesicherte Datei Byte für Byte mit Eigentümer und Rechten wieder her, die alte Fassung läuft wieder; ein kaputtes, unvollständiges oder fremdes Archiv ändert nichts; ein Gerät ohne Edge Industrie wird verweigert. Nach `zurueck` trägt das Abbild von `vp-wurzel` wieder das zurückgespielte Dienst-Skript. |
 
 **Was der Container nicht belegt:** alles, was von der echten Firmware abhängt.
 Er hat keine SPS-Laufzeit, kein WBM, keine Firewall, kein echtes `get_coupler_details`, keinen echten Flash und rechnet unter Emulation.
@@ -288,6 +345,20 @@ Eingerichtet wurde nichts: kein Dienst, kein Start-Link, nichts unter `/home` od
 
 Nicht belegt bleibt am Gerät: `wartung.sh` selbst, der Dienst und sein Start beim Hochfahren, der echte Wartungsserver, die Uhr nach einem Neustart.
 Rohausgaben: `firstmate/data/vp-pfc200-s3-werkstatt/geraetetest-vp-wartung.md`.
+
+**Am Test-Gerät belegt (07.12.2026, Firmware 04.08.09(30), BusyBox 1.37.0): ein Firmware-Update nachgestellt, ohne die Firmware anzufassen.**
+Eingespielt war Release `edge-industrie-2026.12.0` mit `install.sh` und `wartung.sh` dieses Stands; der Tunnel blieb mit denselben Werten unverändert.
+
+| Was | Befund |
+|---|---|
+| Nach dem Einspielen | Abbild mit `vp-edge-industrie`, `vp-vermarkter`, `vp-wartung` und den drei Start-Links, root 0700. bash der Firmware liest die Datei des Check-System: `CUSTOM_TEST[1]` wie ab Werk, `[99]` ist der Start-Link; `check_system.sh` prüfte davon nur `[1]` und `[2]`. `voltpilot` kann das Abbild nicht lesen und nicht umbenennen und weder `vp-wurzel` noch die Datei ändern |
+| Sicherung | das echte `settings_backup_checksys backup` nahm `/etc/rc.d/S99_vp-wurzel` mit dem ganzen Skript mit |
+| Nachgestellt | Dienste angehalten, Dienst-Skripte und Links entfernt, Check-System ab Werk, dann das echte `settings_backup_checksys restore`: `/etc/rc.d/S99_vp-wurzel` lag als Datei da (root, 0744), sonst nichts von VoltPilot |
+| Neustart | nach etwa 80 s liefen Edge Industrie (`edge-qdtaj8c`, `edge-industrie-2026.12.0`), `vp-vermarkter` und der Tunnel (10.10.16.11, Handshake und Antwort des echten Wartungsservers). Dienst-Skripte und Links waren zeichengleich wie vorher; Schlüssel der Box, Identität und Referenz blieben unberührt (Zeitstempel 04.12.). Das syslog nennt, was `vp-wurzel` zurücklegte und startete; ein zweites `vp-wurzel start` tat nichts |
+| Update FW22 → FW30 (06.12.2026) | die drei Dateien, die `settings_backup_checksys restore` schreibt (`configuration`, `custom_test_example.sh`, `watchdog.conf`), tragen die Zeit des Updates, die übrigen des Check-System die des Abbilds: Die Firmware hat das Check-System über dieses Update getragen |
+
+Nicht belegt: ein echtes Firmware-Update mit diesem Stand.
+Rohausgaben: `firstmate/data/vp-industrie-fw-update-ueberleben/geraet/`.
 
 ## Annahmen über die Firmware
 
@@ -311,7 +382,7 @@ Die Prüfsteine PS-P… sind die des PFC200-Konzepts (Abschnitt 7, „Prüfstein
 | Dauerhafte SSH-Schlüssel von root stehen in `/root/.ssh/authorized_keys` | im Tunnel gilt sonst kein dauerhafter Schlüssel; `status` nennt die Zahl | am Test-Gerät so gelesen |
 | Das Gerät erreicht den Wartungsserver ausgehend über UDP 51820 und löst seinen Namen auf | kein Handshake; `status` sagt es, das Programm versucht es weiter und löst den Namen neu auf | Werkstatt-Lauf |
 | Die Uhr des Geräts steht nicht hinter dem letzten Handshake (WireGuard verwirft ältere Zeitstempel) | kein Handshake, bis die Uhr gestellt ist; Fristen der Fenster-Schlüssel hängen nicht an der Uhr | Werkstatt-Lauf (Zeitabgleich) |
-| Ein Firmware-Update lässt `/home/voltpilot` stehen, die Wurzel nicht | Dienst-Skript und Link fehlen danach; `install.sh` erneut ausführen | PS-P17 |
+| Ein Firmware-Update lässt `/home/voltpilot`, die Benutzer und die Einstellungen des Check-System stehen, die Wurzel nicht; die Sicherung des Check-System trägt jede Datei aus `CUSTOM_TEST` | ohne die Einstellungen (beim Update abgewählt) fehlen Dienst-Skripte und Links: `install.sh` und `wartung.sh` erneut; liest die Firmware die Prüfungen anders, fehlt nach dem Update `S99_vp-wurzel`, und `vp-wurzel status` sagt `start=fehlt` | PS-P17: an der Quelle belegt (Hooks FW30, `settings_backup_checksys` FW22 bis FW32 gleich). Update FW22 → FW30 am Test-PFC200 (06.12.2026): `/home/voltpilot` und `voltpilot` blieben, die drei Dienst-Skripte und Links fehlten; die drei Dateien, die die Sicherung des Check-System zurückschreibt, tragen die Zeit des Updates |
 | `/etc/init.d/openvpn` der Firmware startet und stoppt einen einzelnen Tunnel über `start <name>`/`stop <name>` (PID `/run/openvpn/<name>.pid`, Status `<name>.status`) | `vp-vermarkter status` sagt `openvpn=steht`; der Wächter versucht es weiter | an der Quelle belegt (pfc-firmware-sdk-G2, `projectroot/etc/init.d/openvpn`, FW22 und FW24); am Gerät PS-D11 |
 | Das Firmware-OpenVPN ist ohne iproute2 gebaut (Netlink) und kennt `pull-filter`, `remote-cert-tls` (OpenVPN 2.5) | der Tunnel startet nicht; syslog (Marke `ovpn-vp-vermarkter`) nennt die Zeile | an der Quelle belegt (`rules/openvpn.make`: `--disable-iproute2`, openvpn 2.5.x); am Gerät PS-D11 |
 | Die Geräte-Firewall lädt `/var/run/firewall/iptables/default/*` mit `iptables-restore -n` nach - ein- wie ausgeschaltet | nach einem Firewall-Neuaufbau fehlte die Umleitung, bis der Wächter sie neu setzt (höchstens 10 s); `status` sagt `umleitung=fehlt` | an der Quelle belegt (`ipfirewall.sh`: `set_dynamic_default`; WAGOs eigener Docker-Hook nutzt denselben Weg); am Gerät PS-D12 |

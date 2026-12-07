@@ -47,6 +47,11 @@
 #                                        hoechstens 250 Zeilen, nie ein Schluessel)
 #   /etc/init.d/vp-wartung               Dienst-Skript
 #   /etc/rc.d/S99_vp-wartung             Link: Start beim Hochfahren
+#   /etc/init.d/vp-wurzel, /etc/rc.d/S99_vp-wurzel, /home/voltpilot/wurzel/
+#                                        Dienst-Skript und Link uebersteht so
+#                                        ein Firmware-Update (wie bei install.sh;
+#                                        README, "Firmware-Update"); abbauen
+#                                        nimmt den Tunnel dort wieder heraus
 #
 # Was im Tunnel gilt (docs/fernwartung.md):
 #   - SSH auf Port 2222, nur als root, nur mit Schluessel. Der Port lauscht
@@ -107,7 +112,8 @@ if [ "$WHAT" = status ]; then
   box_ssh "$TARGET" "
     if [ -x $PROG ]; then $PROG status; else echo 'Wartungstunnel: nicht eingerichtet (kein Programm unter $PROG)'; fi
     if [ -x /etc/init.d/vp-wartung ]; then /etc/init.d/vp-wartung status || true; else echo 'vp-wartung: kein Dienst-Skript'; fi
-    if [ -L /etc/rc.d/$RC_LINK ]; then echo 'Start beim Hochfahren: /etc/rc.d/$RC_LINK'; else echo 'Start beim Hochfahren: NICHT eingerichtet'; fi"
+    if [ -L /etc/rc.d/$RC_LINK ]; then echo 'Start beim Hochfahren: /etc/rc.d/$RC_LINK'; else echo 'Start beim Hochfahren: NICHT eingerichtet'; fi
+    if [ -x /etc/init.d/vp-wurzel ]; then echo \"Firmware-Update: \$(/etc/init.d/vp-wurzel status | tr '\\n' ' ')\"; else echo 'Firmware-Update: NICHT vorbereitet (kein /etc/init.d/vp-wurzel)'; fi"
   exit 0
 fi
 
@@ -125,7 +131,10 @@ if [ "$WHAT" = abbauen ]; then
     rm -f /etc/rc.d/$RC_LINK /etc/init.d/vp-wartung /etc/init.d/vp-wartung.neu
     rm -f /var/run/vp-wartung.pid /var/run/vp-wartung.kind /var/run/vp-wartung.stand
     rm -rf $ORT
-    echo 'abgebaut: Dienst, Start-Link, Programm, Schluessel, Einstellungen, Ereignisliste'"
+    echo 'abgebaut: Dienst, Start-Link, Programm, Schluessel, Einstellungen, Ereignisliste'
+    # Das Abbild fuer ein Firmware-Update ohne den Tunnel; liegt kein Dienst
+    # mehr da, geht vp-wurzel mit.
+    if [ -x /etc/init.d/vp-wurzel ]; then /etc/init.d/vp-wurzel merken; fi"
   exit 0
 fi
 
@@ -180,7 +189,7 @@ echo "--- pruefe $TARGET"
 # shellcheck disable=SC2029
 pruefung="$(box_ssh "$TARGET" "
   [ \"\$(id -u)\" = 0 ] || echo 'FEHLT: Anmeldung als root'
-  for w in sha256sum awk sed grep cut tr logger id; do
+  for w in sha256sum awk sed grep cut tr logger id readlink; do
     command -v \$w >/dev/null 2>&1 || echo \"FEHLT: \$w\"
   done
   [ -d /etc/init.d ] || echo 'FEHLT: /etc/init.d'
@@ -294,6 +303,10 @@ fi
 box_ssh "$TARGET" "cat > /etc/init.d/vp-wartung.neu && chown root:root /etc/init.d/vp-wartung.neu && chmod 0755 /etc/init.d/vp-wartung.neu && mv -f /etc/init.d/vp-wartung.neu /etc/init.d/vp-wartung" <"$HERE/files/etc/init.d/vp-wartung"
 # shellcheck disable=SC2029
 box_ssh "$TARGET" "mv -f $KONFIG.neu $KONFIG && sync"
+# vp-wurzel traegt Dienst-Skript und Link ueber ein Firmware-Update (README,
+# "Firmware-Update"); gemerkt wird unten, sobald der Link liegt.
+# shellcheck disable=SC2029
+box_ssh "$TARGET" "cat > /etc/init.d/vp-wurzel.neu && chown root:root /etc/init.d/vp-wurzel.neu && chmod 0755 /etc/init.d/vp-wurzel.neu && mv -f /etc/init.d/vp-wurzel.neu /etc/init.d/vp-wurzel && sync" <"$HERE/files/etc/init.d/vp-wurzel"
 
 # shellcheck disable=SC2029
 STAND_NEU="$(box_ssh "$TARGET" "$stand_befehl")"
@@ -304,6 +317,12 @@ box_ssh "$TARGET" "set -e
   else
     echo '    WARNUNG: /etc/rc.d fehlt - Start beim Hochfahren NICHT eingerichtet'
   fi
+  # Das Abbild fuer ein Firmware-Update, bevor der Dienst neu startet (danach
+  # kann diese Sitzung schon zu sein). Scheitert es, startet der Tunnel trotzdem
+  # - er geht vor -, und das Skript endet am Schluss mit einem Fehler.
+  if wurzel=\"\$(/etc/init.d/vp-wurzel merken 2>&1)\"; then wurzel_rc=0; else wurzel_rc=3; fi
+  echo \"\$wurzel\" | sed 's/^/    /'
+  [ \"\$wurzel_rc\" = 0 ] || echo 'FEHLER: kein Abbild fuer ein Firmware-Update (vp-wurzel merken) - der Tunnel laeuft, steht nach einem Firmware-Update aber still' >&2
   if [ '$STAND_ALT' = '$STAND_NEU' ] && /etc/init.d/vp-wartung status >/dev/null 2>&1; then
     echo 'Tunnel unveraendert - das Programm laeuft weiter'
   elif [ -n \"\${VP_WARTUNG_SITZUNG:-}\" ]; then
@@ -311,7 +330,7 @@ box_ssh "$TARGET" "set -e
     # antworten, dann neu starten.
     echo 'der Dienst startet in 2 s neu - diese Sitzung laeuft durch den Tunnel und endet damit'
     ( sleep 2; /etc/init.d/vp-wartung restart ) </dev/null >/dev/null 2>&1 &
-    exit 0
+    exit \"\$wurzel_rc\"
   else
     /etc/init.d/vp-wartung restart >/dev/null
   fi
@@ -342,7 +361,8 @@ box_ssh "$TARGET" "set -e
     echo '                      einem dauerhaften Schluessel; das Programm fragt weiter.'
   else
     echo '  Wartungsserver:     antwortet - die Schluesselausgabe ist an'
-  fi"
+  fi
+  exit \"\$wurzel_rc\""
 
 echo "    Host-Schluessel im Tunnel (die des Geraets):"
 echo "$hostkeys" | sed 's/^/      /'

@@ -1,0 +1,72 @@
+#!/bin/sh
+# Stand-in des WAGO-Werkzeugs /usr/sbin/settings_backup_checksys fuer die
+# Container-Proben (install-probe.sh, wartung-probe.sh): dieselbe Schnittstelle
+# und dasselbe Format, belegt an der WAGO-Quelle (github.com/WAGO/
+# pfc-firmware-sdk-G2, ptxproj/projectroot/usr/sbin/settings_backup_checksys,
+# gleich in FW22-V03.10.08 bis FW32-V04.10.06) und am Test-PFC200 (FW30).
+# Die Firmware ruft es ueber settings_backup vor einem Firmware-Update im alten
+# System (backup) und beim ersten Start des neuen (restore) auf.
+#
+#   backup   nach stdout: chksys-wdt-conf= und chksys-conf= (base64 von
+#            /etc/watchdog.conf und /etc/check-system/configuration; jede Zeile
+#            der base64-Ausgabe mit dem Schluessel davor), dann fuer jede
+#            vorhandene Datei aus CUSTOM_TEST, nach Index, chksys-tstname-<n>=
+#            (base64 des Pfads) und chksys-tstfile-<n>= (base64 des Inhalts),
+#            n ab 0. Fehlt /etc/watchdog.conf, kommt nichts weiter (wie dort).
+#   restore  von stdin: beide Dateien zurueck, jede Pruefung unter ihren Pfad,
+#            dazu chmod u+x.
+#
+# Die Firmware liest CUSTOM_TEST, indem bash die Datei liest. Die BusyBox der
+# Proben hat kein bash; hier liest sed die Zeilen CUSTOM_TEST[<n>]=<pfad> ohne
+# Kommentar am Ende. Ob bash die Datei mit den Zeilen von vp-wurzel liest,
+# prueft install-probe.sh mit dem bash des Rechners.
+WDT=/etc/watchdog.conf
+KONF=/etc/check-system/configuration
+TESTS=/etc/check-system/
+TMP=.tmp
+
+mit_schluessel() { # mit_schluessel <schluessel> - stdin als base64, je Zeile "<schluessel>=" davor
+  base64 | sed "s/^/$1=/"
+}
+
+case "${1:-}" in
+  backup)
+    [ -f "$WDT" ] || exit 1
+    mit_schluessel chksys-wdt-conf <"$WDT"
+    [ -f "$KONF" ] || exit 1
+    mit_schluessel chksys-conf <"$KONF"
+    n=0
+    sed -n 's/^CUSTOM_TEST\[\([0-9][0-9]*\)\]=\([^ #]*\).*/\1 \2/p' "$KONF" | sort -n | while read -r _ f; do
+      [ -f "$f" ] || continue
+      printf '%s\n' "$f" | mit_schluessel "chksys-tstname-$n"
+      mit_schluessel "chksys-tstfile-$n" <"$f"
+      n=$((n + 1))
+    done
+    ;;
+  restore)
+    while IFS= read -r zeile; do
+      s="${zeile%%=*}"
+      w="${zeile#*=}"
+      case "$s" in
+        chksys-wdt-conf) printf '%s\n' "$w" | base64 -d >>"$WDT$TMP" ;;
+        chksys-conf) printf '%s\n' "$w" | base64 -d >>"$KONF$TMP" ;;
+        chksys-tstfile-*) printf '%s\n' "$w" | base64 -d >>"${TESTS}chksys-tstfile-${s##*-}$TMP" ;;
+        chksys-tstname-*) printf '%s\n' "$w" | base64 -d >>"${TESTS}chksys-tstname-${s##*-}$TMP" ;;
+      esac
+    done
+    mv "$WDT$TMP" "$WDT"
+    mv "$KONF$TMP" "$KONF"
+    for d in "${TESTS}"chksys-tstfile-*"$TMP"; do
+      [ -f "$d" ] || continue
+      n="${d#"${TESTS}"chksys-tstfile-}"
+      n="${n%"$TMP"}"
+      ziel="$(cat "${TESTS}chksys-tstname-$n$TMP")"
+      mv "$d" "$ziel" && chmod u+x "$ziel"
+    done
+    rm -f "${TESTS}"chksys-tstname-*"$TMP"
+    ;;
+  *)
+    echo "Usage: settings_backup_checksys < backup | restore >" >&2
+    exit 1
+    ;;
+esac

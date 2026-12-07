@@ -7,10 +7,12 @@
 # Zwei Container an einem eigenen Docker-Netz:
 #   das "Geraet"     busybox:1.34.1-glibc fuer linux/arm/v7 mit BusyBox-Init
 #                    als PID 1 (rcS startet die Links in /etc/rc.d), /tmp im
-#                    RAM, Host-Schluessel im Dropbear-Format unter
-#                    /etc/dropbear, eine Web-App-Attrappe auf 127.0.0.1:8484,
-#                    Attrappen der Web-Oberflaeche (127.0.0.1:443) und von
-#                    CODESYS (127.0.0.1:11740)
+#                    RAM, /home gehoert root, Host-Schluessel im
+#                    Dropbear-Format unter /etc/dropbear, eine Web-App-Attrappe
+#                    auf 127.0.0.1:8484, Attrappen der Web-Oberflaeche
+#                    (127.0.0.1:443) und von CODESYS (127.0.0.1:11740), das
+#                    Check-System der Firmware und sein Sicherungswerkzeug als
+#                    Stand-ins (test/attrappe)
 #   die Gegenstelle  vp-wartung-gegenstelle (edge-industrie/wartung): ein
 #                    Wartungsserver im Kleinen mit echtem WireGuard,
 #                    Schluesselausgabe nach fernwartung-schluessel-v1 und
@@ -39,13 +41,18 @@
 #      Ende mit wachsender Pause; stop, status,
 #  11. nach einem Neustart des Geraets startet der Dienst von selbst; kein
 #      Fenster-Schluessel ueberlebt,
-#  12. ein zweiter Aufruf mit denselben Werten fasst den Tunnel nicht an; mit
+#  12. Firmware-Update (im selben Container nachgestellt): die Wurzel ohne
+#      Dienst-Skript und Start-Links, /home bleibt, das Check-System traegt den
+#      Start-Link von vp-wurzel - nach dem Neustart steht der Tunnel mit
+#      demselben Schluessel und derselben Adresse,
+#  13. ein zweiter Aufruf mit denselben Werten fasst den Tunnel nicht an; mit
 #      anderen Werten startet er neu; Werte, mit denen das Programm nicht
 #      startete, werden nicht abgelegt,
-#  13. wartung.sh DURCH den Tunnel (wie ein Fernlauf): unveraendert bleibt die
+#  14. wartung.sh DURCH den Tunnel (wie ein Fernlauf): unveraendert bleibt die
 #      Sitzung; abbauen verweigert,
-#  14. abbauen: nichts bleibt; Dropbear, Schluesseldatei von root und der Rest
-#      von /etc sind unveraendert.
+#  15. abbauen: nichts bleibt, auch nicht vp-wurzel und sein Eintrag im
+#      Check-System; Dropbear, Schluesseldatei von root und der Rest von /etc
+#      sind unveraendert.
 #
 #   edge-industrie/scripts/build-wartung.sh
 #   edge-industrie/test/wartung-probe.sh
@@ -149,7 +156,7 @@ export PATH
 
 # Das "Geraet": BusyBox-Init als PID 1, rcS startet syslogd, die Attrappe der
 # Web-App und die Links in /etc/rc.d.
-mkdir -p "$ARBEIT/etc/init.d" "$ARBEIT/etc/rc.d" "$ARBEIT/etc/dropbear" "$ARBEIT/www"
+mkdir -p "$ARBEIT/etc/init.d" "$ARBEIT/etc/rc.d" "$ARBEIT/etc/dropbear" "$ARBEIT/www" "$ARBEIT/usr/sbin"
 printf '::sysinit:/etc/init.d/rcS\n' >"$ARBEIT/etc/inittab"
 cat >"$ARBEIT/etc/init.d/rcS" <<'EOF'
 #!/bin/sh
@@ -165,6 +172,10 @@ EOF
 chmod 0755 "$ARBEIT/etc/init.d/rcS"
 cp "$SCHLUESSEL/dropbear_ecdsa_host_key" "$SCHLUESSEL/dropbear_rsa_host_key" "$ARBEIT/etc/dropbear/"
 chmod 0400 "$ARBEIT/etc/dropbear/"*
+# Das Check-System der Firmware und sein Sicherungswerkzeug (Firmware-Update).
+cp -R "$HIER/attrappe/check-system" "$ARBEIT/etc/check-system"
+printf '# Stand-in von /etc/watchdog.conf der WAGO-Firmware\nwatchdog-device = /dev/watchdog\n' >"$ARBEIT/etc/watchdog.conf"
+cp "$HIER/attrappe/settings_backup_checksys" "$ARBEIT/usr/sbin/settings_backup_checksys"
 printf '{"status":"UP","ref":"edge-probe"}\n' >"$ARBEIT/www/health"
 
 docker network create "$NETZ" >/dev/null
@@ -175,9 +186,11 @@ docker start "$G" >/dev/null
 docker create --name "$C" --platform "$PLATTFORM" --network "$NETZ" --tmpfs "/tmp:rw,exec,size=64m" "$BILD" /bin/init >/dev/null
 docker cp "$ARBEIT/etc/." "$C:/etc/" >/dev/null
 docker cp "$ARBEIT/www" "$C:/www" >/dev/null
+docker cp "$ARBEIT/usr/." "$C:/usr/" >/dev/null
 docker start "$C" >/dev/null
 bis 30 docker exec "$C" sh -c '[ -S /dev/log ]' || true
-x 'mkdir -p /root/.ssh && chmod 700 /root/.ssh && chown -R root:root /etc/dropbear /www'
+# /home gehoert root wie am Geraet (im Bild: nobody); vp-wurzel verlangt es.
+x 'mkdir -p /root/.ssh && chmod 700 /root/.ssh && chown -R root:root /etc/dropbear /www /etc/check-system /etc/watchdog.conf /usr/sbin/settings_backup_checksys && chown 0:0 /home && chmod 0755 /home'
 
 schritt "Aufbau: BusyBox-Linux fuer ARMv7 mit BusyBox-Init, Gegenstelle im selben Docker-Netz"
 pruefe "BusyBox-Init ist PID 1, syslogd laeuft" 'tr "\000" " " </proc/1/cmdline | grep -q init && [ -S /dev/log ]'
@@ -257,6 +270,9 @@ grep -q "Wartungsserver:     antwortet - die Schluesselausgabe ist an" "$ARBEIT/
 grep -q "ecdsa-sha2-nistp521 SHA256:" "$ARBEIT/tunnel.1" && grep -q "ssh-rsa SHA256:" "$ARBEIT/tunnel.1" && ok "das Skript nennt die Host-Schluessel des Geraets" || falsch "das Skript nennt die Host-Schluessel des Geraets"
 pruefe "Dienst-Skript root 0755, Start-Link, Einstellungen root 0600" \
   '[ "$(stat -c "%U %a" /etc/init.d/vp-wartung)" = "root 755" ] && [ "$(readlink /etc/rc.d/S99_vp-wartung)" = ../init.d/vp-wartung ] && [ "$(stat -c "%U %a" /home/voltpilot/wartung/konfig)" = "root 600" ]'
+grep -q "gemerkt: vp-wartung (Start-Links: S99_vp-wartung)" "$ARBEIT/tunnel.1" && ok "das Skript meldet das Abbild fuer ein Firmware-Update" || { falsch "das Skript meldet das Abbild fuer ein Firmware-Update"; zeige "$ARBEIT/tunnel.1"; }
+pruefe "vp-wurzel: Skript root 0755, Start-Link, Abbild root 0700 mit vp-wartung, zwei Zeilen im Check-System" \
+  '[ "$(stat -c "%U %a" /etc/init.d/vp-wurzel)" = "root 755" ] && [ "$(readlink /etc/rc.d/S99_vp-wurzel)" = ../init.d/vp-wurzel ] && [ "$(stat -c "%U %a" /home/voltpilot/wurzel)" = "root 700" ] && cmp -s /etc/init.d/vp-wartung /home/voltpilot/wurzel/init.d/vp-wartung && [ "$(grep -c " # vp-wurzel$" /etc/check-system/configuration)" = 2 ] && /etc/init.d/vp-wurzel status | grep -qx gleich=ja'
 pruefe "das Programm laeuft als root" 'k="$(cat /var/run/vp-wartung.kind)"; [ "$(stat -c %u /proc/$k)" = 0 ] && tr "\000" " " </proc/$k/cmdline | grep -q "/home/voltpilot/wartung/vp-wartung lauf"'
 pruefe "oom_score_adj 300: nach dem Box-Programm, vor der SPS-Laufzeit" '[ "$(cat /proc/$(cat /var/run/vp-wartung.kind)/oom_score_adj)" = 300 ]'
 pruefe "status des Dienstes meldet 0" '/etc/init.d/vp-wartung status'
@@ -392,7 +408,34 @@ g 'ausgabe?status=200' >/dev/null
 pruefe "die Ereignisliste hat den Neustart ueberstanden" 'grep -q "Fenster-Schluessel jetzt: anna" /home/voltpilot/wartung/ereignisse'
 [ "$(x 'cat /home/voltpilot/wartung/wg.key')" = "$PRIV" ] && ok "die Box behaelt ihren Schluessel" || falsch "die Box behaelt ihren Schluessel"
 
-schritt "12. Zweiter Aufruf: gleiche Werte, dann andere"
+schritt "12. Firmware-Update: neue Wurzel, /home bleibt - der Tunnel kommt von selbst"
+# Im selben Container nachgestellt (README, "Firmware-Update"): Die Firmware
+# sichert die Einstellungen des Check-System; die neue Wurzel hat kein
+# Dienst-Skript und keinen Start-Link von VoltPilot und das Check-System ab
+# Werk; /home bleibt. Beim ersten Start kommen die Einstellungen zurueck, dann
+# der Neustart.
+bis 30 hat_antwort || true
+KONFIG_VOR="$(x 'sha256sum /home/voltpilot/wartung/konfig')"
+DIENST_VOR="$(x 'sha256sum /etc/init.d/vp-wartung /etc/init.d/vp-wurzel')"
+if x '/usr/sbin/settings_backup_checksys backup' >"$ARBEIT/einstellungen" 2>/dev/null && grep -q '^chksys-tstfile-1=' "$ARBEIT/einstellungen"; then ok "die Firmware sichert das Check-System samt dem Start-Link von vp-wurzel"; else falsch "die Firmware sichert das Check-System samt dem Start-Link von vp-wurzel"; fi
+x '/etc/init.d/vp-wartung stop' >/dev/null 2>&1 || true
+x 'rm -f /etc/init.d/vp-wartung /etc/init.d/vp-wurzel /etc/rc.d/*vp-*'
+docker exec -i "$C" sh -c 'cat >/etc/check-system/configuration' <"$ARBEIT/etc/check-system/configuration"
+docker exec -i "$C" /usr/sbin/settings_backup_checksys restore <"$ARBEIT/einstellungen"
+pruefe "neue Wurzel: nur /etc/rc.d/S99_vp-wurzel als Datei, kein Dienst-Skript" '[ -f /etc/rc.d/S99_vp-wurzel ] && [ ! -L /etc/rc.d/S99_vp-wurzel ] && [ ! -e /etc/init.d/vp-wartung ] && [ ! -e /etc/init.d/vp-wurzel ]'
+docker restart -t 5 "$C" >/dev/null
+bis 30 docker exec "$C" sh -c '[ -S /dev/log ]' || true
+bis 60 laeuft && ok "nach dem Update startet der Tunnel von selbst" || { falsch "nach dem Update startet der Tunnel von selbst"; protokoll | tail -n 10 | sed 's/^/    | /'; x 'cat /var/log/messages' | grep vp-wurzel | sed 's/^/    | /' || true; }
+bis 60 hat_antwort && ok "der Wartungsserver antwortet durch den Tunnel (derselbe Schluessel, dieselbe Adresse $ADRESSE)" || { falsch "der Wartungsserver antwortet durch den Tunnel"; diagnose; }
+[ "$(g handshake)" = ja ] && ok "Handshake am Server" || falsch "Handshake am Server"
+[ "$(x 'cat /home/voltpilot/wartung/wg.key')" = "$PRIV" ] && ok "die Box behaelt ihren Schluessel" || falsch "die Box behaelt ihren Schluessel"
+[ "$(x 'sha256sum /home/voltpilot/wartung/konfig')" = "$KONFIG_VOR" ] && ok "die Einstellungen des Tunnels sind unveraendert" || falsch "die Einstellungen des Tunnels sind unveraendert"
+[ "$(x 'sha256sum /etc/init.d/vp-wartung /etc/init.d/vp-wurzel')" = "$DIENST_VOR" ] && ok "Dienst-Skripte zeichengleich wie vor dem Update" || falsch "Dienst-Skripte zeichengleich wie vor dem Update"
+pruefe "Start-Links wieder Links; vp-wurzel status gleich=ja, start=link" \
+  '[ "$(readlink /etc/rc.d/S99_vp-wartung)" = ../init.d/vp-wartung ] && [ "$(readlink /etc/rc.d/S99_vp-wurzel)" = ../init.d/vp-wurzel ] && /etc/init.d/vp-wurzel status | grep -qx gleich=ja && /etc/init.d/vp-wurzel status | grep -qx start=link'
+[ "$(g 'tcp?port=2222')" = offen ] && ok "SSH 2222 im Tunnel" || falsch "SSH 2222 im Tunnel"
+
+schritt "13. Zweiter Aufruf: gleiche Werte, dann andere"
 bis 30 hat_antwort || true
 K2="$(x 'cat /var/run/vp-wartung.kind')"
 if einrichten env >"$ARBEIT/tunnel.2" 2>&1; then ok "wartung.sh <adresse> laeuft noch einmal durch"; else falsch "wartung.sh <adresse> laeuft noch einmal durch"; zeige "$ARBEIT/tunnel.2"; fi
@@ -415,7 +458,7 @@ done
 einrichten env >/dev/null 2>&1 || true
 bis 30 hat_antwort || true
 
-schritt "13. wartung.sh durch den Tunnel (wie ein Fernlauf)"
+schritt "14. wartung.sh durch den Tunnel (wie ein Fernlauf)"
 K3="$(x 'cat /var/run/vp-wartung.kind')"
 if einrichten_tunnel env >"$ARBEIT/tunnel.4" 2>&1; then ok "wartung.sh durch den Tunnel laeuft durch"; else falsch "wartung.sh durch den Tunnel laeuft durch"; zeige "$ARBEIT/tunnel.4"; fi
 grep -q "Tunnel unveraendert" "$ARBEIT/tunnel.4" && [ "$(x 'cat /var/run/vp-wartung.kind')" = "$K3" ] && ok "unveraendert: der Tunnel, durch den der Lauf spricht, bleibt" || { falsch "unveraendert: der Tunnel, durch den der Lauf spricht, bleibt"; zeige "$ARBEIT/tunnel.4"; }
@@ -426,7 +469,7 @@ bis 40 neu_gestartet && ok "der Dienst ist danach von selbst wieder da, mit den 
 verweigert "abbauen durch den Tunnel verweigert" "laeuft durch den Wartungstunnel" VPPW_WEG=tunnel "$SKRIPT" "root@$C" abbauen
 pruefe "nach dem verweigerten Abbauen ist alles noch da" '[ -x /home/voltpilot/wartung/vp-wartung ] && [ -s /home/voltpilot/wartung/wg.key ] && /etc/init.d/vp-wartung status'
 
-schritt "14. abbauen"
+schritt "15. abbauen"
 if "$SKRIPT" "root@$C" abbauen >"$ARBEIT/abbauen" 2>&1; then ok "wartung.sh abbauen laeuft durch"; else falsch "wartung.sh abbauen laeuft durch"; zeige "$ARBEIT/abbauen"; fi
 pruefe "nichts bleibt: Programm, Schluessel, Einstellungen, Ereignisliste" '[ ! -e /home/voltpilot/wartung ]'
 pruefe "nichts bleibt: Dienst-Skript, Start-Link, PID-Dateien, Stand" \
@@ -437,6 +480,7 @@ if x 'pgrep -f "vp-wartun[g]"' >"$ARBEIT/rest" 2>&1; then
 else
   ok "kein Prozess des Tunnels laeuft mehr"
 fi
+pruefe "vp-wurzel geht mit: Skript, Start-Link, Abbild, Eintrag im Check-System" '[ ! -e /etc/init.d/vp-wurzel ] && [ ! -e /etc/rc.d/S99_vp-wurzel ] && [ ! -e /home/voltpilot/wurzel ] && ! grep -q vp-wurzel /etc/check-system/configuration'
 pruefe "was dem Box-Programm gehoert, bleibt (/home/voltpilot/daten)" '[ -s /home/voltpilot/daten/ref ]'
 x 'find /etc -type f | sort | xargs sha256sum' >"$ARBEIT/etc.nachher"
 cmp -s "$ARBEIT/etc.vorher" "$ARBEIT/etc.nachher" && ok "/etc ist wie vor der Probe (auch /etc/dropbear)" || { falsch "/etc ist wie vor der Probe"; diff "$ARBEIT/etc.vorher" "$ARBEIT/etc.nachher" | sed 's/^/    | /' || true; }

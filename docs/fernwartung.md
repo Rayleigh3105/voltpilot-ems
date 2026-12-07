@@ -240,7 +240,8 @@ Jede Regel der Box-Seite gilt auch hier; erfüllt wird sie anders:
 
 Was die Tabelle für den PFC200 behauptet, belegen die Tests des Programms mit einem echten WireGuard-Tunnel und `edge-industrie/test/wartung-probe.sh` mit dem ARMv7-Programm im Container.
 Am Test-PFC200 (Firmware 03.10.08(22), Dropbear 2022.82) lief das Programm am 20.11.2026 einmal kurz aus dem RAM gegen eine Gegenstelle auf dem Rechner daneben: Host-Schlüssel wie der Dropbear des Geräts, Anmeldung als root, Fenster-Schlüssel und Ende der Sitzung, 13 MB Arbeitsspeicher ([Belege](../edge-industrie/README.md#was-belegt-ist)).
-Gegen den echten Wartungsserver, mit einem echten Fenster aus dem Portal, als eingerichteter Dienst und über einen Neustart des Geräts ist nichts davon belegt.
+Mit einem echten Fenster aus dem Portal ist nichts davon belegt.
+Als eingerichteter Dienst kam der Tunnel am 07.12.2026 (Firmware 04.08.09(30)) nach einem Neustart mit nachgestelltem Firmware-Update von selbst wieder: Handshake und Antwort der Schlüsselausgabe des echten Wartungsservers unter 10.10.16.11 ([Belege](../edge-industrie/README.md#was-belegt-ist)).
 
 - **Beenden heißt auch hier: wie ein Verbindungsabbruch, nur sofort.**
   Das Terminal legt auf, was darin läuft, bekommt SIGHUP; ein Befehl ohne Terminal bekommt das Ende seiner Eingabe und scheitert an seiner nächsten Ausgabe oder läuft zu Ende.
@@ -253,6 +254,10 @@ Gegen den echten Wartungsserver, mit einem echten Fenster aus dem Portal, als ei
   WireGuard verwirft einen Handshake mit einem älteren Zeitstempel als dem zuletzt gesehenen.
   Steht die Uhr des PFC200 nach einem Neustart in der Vergangenheit, steht der Tunnel erst, wenn sie gestellt ist; `status` nennt dann „seit dem Start KEINER“.
   Fristen der Fenster-Schlüssel hängen nicht an der Uhr.
+- **Ein Firmware-Update übersteht der Tunnel.**
+  Das Update der WAGO-Firmware schreibt die Wurzel neu: Dienst-Skript `/etc/init.d/vp-wartung` und Start-Link fehlen danach; `/home/voltpilot/wartung` mit Programm, Schlüssel der Box, Einstellungen und Ereignisliste bleibt.
+  `wartung.sh` legt sie wie `install.sh` ins Abbild von `vp-wurzel`, dessen Start-Link die Firmware über ihr Check-System trägt; nach dem Update legt es Dienst-Skript und Link zurück und startet den Tunnel mit derselben Adresse und demselben Schlüssel ([Firmware-Update](../edge-industrie/README.md#firmware-update)).
+  Nicht mit kommen die dauerhaften Schlüssel von root (`/root/.ssh/authorized_keys`): Nach einem Update gilt im Tunnel ein Fenster-Schlüssel aus dem Portal.
 - **Kein Update aus dem Portal tauscht das Programm.**
   Es ändert sich nur durch `wartung.sh` an der Werkbank.
   Auch der Fernlauf durch den Tunnel fasst es nicht an: Er bringt nur Edge Industrie auf einen neuen Stand ([Vertrag](contracts/werkstatt-fernlauf-v1.md#zwei-geräte-eine-linie-je-gerät)).

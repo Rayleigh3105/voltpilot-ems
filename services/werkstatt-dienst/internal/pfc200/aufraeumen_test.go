@@ -31,6 +31,10 @@ func halberLaufSeedPFC(t *testing.T, ablage *protokoll.Ablage, kennung, ref, hos
 	}
 }
 
+// checkSystemWago steht für /etc/check-system/configuration der Firmware
+// (gekürzt): Das Aufräumen nimmt nur die Zeilen von vp-wurzel heraus.
+const checkSystemWago = "#!/bin/bash\n# Configuration file for system analysis script \"check_system.sh\".\nSYSTEMCHECKS=\"enable\"\ndeclare -a CUSTOM_TEST\n\nCUSTOM_TEST[1]=/etc/check-system/custom_test_example.sh\n#CUSTOM_TEST[2]=/etc/check-system/custom_test_example.sh\n"
+
 // Ein PFC200 im Werkszustand (Werkspasswort gilt), auf dem aber noch Edge
 // Industrie und der Tunnel eines NICHT fertigen Laufs DIESER Werkstatt liegen
 // (ein Werksreset der Steuerung ließ sie stehen), wird über die Referenz als
@@ -68,6 +72,14 @@ func TestEigenesHalbFertigesGeraetWirdAufgeraeumtUndEingerichtet(t *testing.T) {
 	a.p.SchreibeDatei("/home/voltpilot/libexec/boot.sh", "#!/bin/sh\n")
 	a.p.SchreibeDatei("/root/.ssh/authorized_keys",
 		a.k.Notfall+"\necdsa-sha2-nistp256 AAAAaltlauf voltpilot-werkstatt-lauf-2026-12-03-135907-0293\n")
+	// vp-wurzel (edge-industrie/install.sh): Skript, Start-Link, Abbild und
+	// seine zwei Zeilen in der Datei des Check-System der Firmware.
+	a.p.SchreibeDatei("/etc/init.d/vp-wurzel", "#!/bin/sh\n")
+	a.p.SchreibeDatei("/etc/rc.d/S99_vp-wurzel", "../init.d/vp-wurzel\n")
+	a.p.SchreibeDatei("/home/voltpilot/wurzel/init.d/vp-edge-industrie", "#!/bin/sh\n")
+	a.p.SchreibeDatei("/etc/check-system/configuration", checkSystemWago+
+		"# VoltPilot: Start-Link von vp-wurzel, so traegt die Firmware ihn ueber ein Update; als Pruefung ohne Wirkung # vp-wurzel\n"+
+		"CUSTOM_TEST[99]=/etc/rc.d/S99_vp-wurzel # vp-wurzel\n")
 	halberLaufSeedPFC(t, a.ablage, "2026-12-03-135907-0293", "edge-k7m2xq3", a.p.Host())
 
 	l, z := a.fahre(t, pfc200.AbWerk)
@@ -85,6 +97,13 @@ func TestEigenesHalbFertigesGeraetWirdAufgeraeumtUndEingerichtet(t *testing.T) {
 	// stehen (zugaenge/notfall ersetzen authorized_keys komplett).
 	if ak := a.p.Datei("/root/.ssh/authorized_keys"); strings.Contains(ak, "2026-12-03-135907-0293") {
 		t.Fatalf("der alte Lauf-Schlüssel steht noch in authorized_keys:\n%s", ak)
+	}
+	// vp-wurzel ist weg, die Datei des Check-System wieder die der Firmware.
+	if a.p.Datei("/etc/init.d/vp-wurzel") != "" || a.p.Datei("/etc/rc.d/S99_vp-wurzel") != "" || a.p.Datei("/home/voltpilot/wurzel/init.d/vp-edge-industrie") != "" {
+		t.Fatal("vp-wurzel liegt nach dem Aufräumen noch auf dem Gerät")
+	}
+	if k := a.p.Datei("/etc/check-system/configuration"); k != checkSystemWago {
+		t.Fatalf("die Datei des Check-System ist nach dem Aufräumen nicht die der Firmware:\n%s", k)
 	}
 	// Nach dem Lauf ist genau die neu eingespielte Fassung da (frische Referenz).
 	if l.Stand().Box != "edge-k7m2xq3" {

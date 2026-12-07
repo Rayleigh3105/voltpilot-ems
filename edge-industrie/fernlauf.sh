@@ -30,6 +30,10 @@
 #   /home/voltpilot/konfig             Einstellungen
 #   /home/voltpilot/daten/ota/         Vertrauens-Set, Stand (current.json)
 #   /home/voltpilot/fassung/           bestaetigte Fassung
+# Nicht darin: vp-vermarkter und vp-wurzel (install.sh legt beide fuer alle
+# Dienste der Box). Nach zurueck nimmt vp-wurzel den zurueckgespielten Stand
+# in sein Abbild (merken), damit ein Firmware-Update spaeter genau ihn
+# zuruecklegt.
 set -eu
 
 TARGET="${1:?Ziel fehlt, z. B. root@10.10.16.7}"
@@ -179,6 +183,9 @@ case "$WAS" in
       done
       n=\$(wc -l < \"\$T/liste\")
       rm -rf \"\$T\"
+      if [ -x /etc/init.d/vp-wurzel ]; then
+        /etc/init.d/vp-wurzel merken >/dev/null 2>&1 || echo 'WARNUNG: vp-wurzel merken scheiterte - ein Firmware-Update legte danach das Dienst-Skript von vor dem Zurueckspielen zurueck' >&2
+      fi
       sync
       $DIENST start >/dev/null 2>&1 </dev/null
       echo \"zurueck: \$n Eintraege der Sicherung eingespielt, nur der Dienst vp-edge-industrie neu gestartet\"" <"$DATEI"
