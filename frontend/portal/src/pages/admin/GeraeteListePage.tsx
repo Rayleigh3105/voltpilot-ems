@@ -297,7 +297,8 @@ function GeraeteZeile({ z, jetzt, onOpen, werkstattBoxen, onLoeschenAnfragen }: 
           </button>
           <span className="vp-cell-sub vp-mono">{ref}</span>
           {herkunft && <span className="vp-cell-sub vp-muted">{herkunft}</span>}
-          {z.lebensabschnitt === 'verbunden' && <span className="vp-box-art"><BoxArtChip boxArt={z.zeile.row.boxArt} /></span>}
+          {(z.lebensabschnitt === 'verbunden' || z.lebensabschnitt === 'wartet')
+            && <span className="vp-box-art"><BoxArtChip boxArt={z.boxArt} /></span>}
         </span>
       </td>
       <td data-label="Kunde und Anlage" data-zeile="neben">
