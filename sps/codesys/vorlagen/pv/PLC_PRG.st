@@ -12,6 +12,10 @@
  * den Direktvermarkter (2), wenn der Wunsch Grund vertrag trägt (Direktvermarkter über die
  * VoltPilot-Box), sonst keine Stelle (0) - wer stellt, sagt die Quittung des Koppelbilds (Erzeuger-Bild
  * bleibt 1.0, Vertrag §3). Begrenzt niemand, ist p_grenze_w kein Wert (Typ-Maximum).
+ *
+ * Bibliotheken: die VoltPilot-Bibliothek (Erzeuger-Bild FB_VP_ErzeugerBild) und "VoltPilot Erzeuger" 1.1
+ * aus voltpilot-sps (Koppelbild: FB_VP_Koppelbild, ST_VP_Angebot, ST_VP_Rueckmeldung); gepflegt wird der
+ * Koppelbild-Baustein nur dort, sps/codesys/voltpilot-erzeuger ist eine byte-gleiche Kopie.
  *)
 PROGRAM PLC_PRG
 VAR

@@ -13,6 +13,10 @@
  * trägt (Direktvermarkter über die VoltPilot-Box, d_kanal 3), sonst keine Stelle (0) - die Grenze
  * steht dann trotzdem in p_grenze_w, wer stellt, sagt die Quittung. Begrenzt niemand, ist p_grenze_w
  * kein Wert (Typ-Maximum).
+ *
+ * Bibliotheken: die VoltPilot-Bibliothek (Erzeuger-Bild FB_VP_ErzeugerBild) und "VoltPilot Erzeuger" 1.1
+ * aus voltpilot-sps (Koppelbild: FB_VP_Koppelbild, ST_VP_Angebot, ST_VP_Rueckmeldung); gepflegt wird der
+ * Koppelbild-Baustein nur dort, sps/codesys/voltpilot-erzeuger ist eine byte-gleiche Kopie.
  *)
 PROGRAM PLC_PRG
 VAR

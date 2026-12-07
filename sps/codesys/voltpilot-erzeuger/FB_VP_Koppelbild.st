@@ -1,3 +1,23 @@
+(* =====================================================================
+   VoltPilot-Bibliothek „Erzeuger“ · Fassung 1.1 · Bibliotheksstand 2612
+   Vertrag „VoltPilot-Koppelbild“ 1.1 · Wunsch 0x0100/0x0101, Quittung 0x0100
+   Quelle der Wahrheit: voltpilot-ems docs/contracts/v2/koppelbild.md
+   und koppelbild-vectors.json (Kopie: registerbild/).
+
+   NICHT ÜBERSETZT. Kein CODESYS in diesem Repository; der ST-Text selbst
+   läuft im Interpreter werkzeuge/st_interpreter.py gegen die Vektoren
+   K1–K29 (werkzeuge/pruefe_koppelbild.py). Übersetzen: Captain (EZ-4).
+   Umgezogen aus voltpilot-ems sps/codesys/bibliothek/FB_VP_Koppelbild.st
+   (voltpilot-ems main 2d8e48494 vom 07.12.2026, EW-13 B).
+
+   FB_VP_Koppelbild: die SPS-Seite des Koppelbilds. Die Box schreibt Wünsche,
+   der Baustein prüft sie, begrenzt sie auf das Angebot, lässt sie nach der
+   Frist von selbst ablaufen und quittiert; das Anlagenprogramm entscheidet
+   immer selbst. Beschreibung und Aufruf im Kommentar unten (wie in der Herkunft).
+   Gegen die Herkunft geändert: VP_Bit -> F_VP_Bit (Packfunktion dieser
+   Bibliothek, gleiche Rechnung) und die Vorgabe von uiBibliothek 16#0101
+   (diese Bibliothek, Fassung 1.1, GVL_VP_Konst.BIBLIOTHEK_FASSUNG).
+   ===================================================================== *)
 (*
  * VoltPilot-Bibliothek · Baustein Koppelbild
  *
@@ -37,8 +57,8 @@ VAR_INPUT
     aRueckmeldung      : ARRAY[1..8] OF ST_VP_Rueckmeldung;
     (* längste Frist eines Telegramms, gleich was die Edge verlangt *)
     tHoechsteFrist     : TIME := T#60S;
-    (* Fassung dieser Bibliothek, 16#HHNN *)
-    uiBibliothek       : UINT := 16#0100;
+    (* Fassung dieser Bibliothek, 16#HHNN: „Erzeuger“ 1.1 = 16#0101 (GVL_VP_Konst.BIBLIOTHEK_FASSUNG) *)
+    uiBibliothek       : UINT := 16#0101;
 END_VAR
 VAR_OUTPUT
     aWunsch      : ARRAY[1..8] OF ST_VP_Wunsch;
@@ -192,8 +212,8 @@ aQuittungRegister[10] := UINT_TO_WORD(uiKopfUrteil);
 aQuittungRegister[11] := UINT_TO_WORD(uiQSitzung);
 aQuittungRegister[12] := UINT_TO_WORD(uiQHerzschlag);
 aQuittungRegister[13] := UINT_TO_WORD(uiRestS);
-aQuittungRegister[14] := VP_Bit(xGesetzt := xFernsteuerungFrei, uiBit := 0)
-    OR VP_Bit(xGesetzt := xLebt, uiBit := 1) OR VP_Bit(xGesetzt := xHandOrt, uiBit := 2);
+aQuittungRegister[14] := F_VP_Bit(xWert := xFernsteuerungFrei, iBit := 0)
+    OR F_VP_Bit(xWert := xLebt, iBit := 1) OR F_VP_Bit(xWert := xHandOrt, iBit := 2);
 aQuittungRegister[15] := UINT_TO_WORD(uiAngenommen);
 aQuittungRegister[16] := UINT_TO_WORD(uiAbgelehnt);
 aQuittungRegister[17] := 0;
@@ -256,12 +276,12 @@ FOR n := 1 TO 8 DO
     ELSE
         aQuittungRegister[uiQ + 1] := UINT_TO_WORD(aAngebot[n].uiZiel);
         aQuittungRegister[uiQ + 2] := UINT_TO_WORD(aAngebot[n].uiNr);
-        aQuittungRegister[uiQ + 3] := VP_Bit(xGesetzt := xBereit, uiBit := 0)
-            OR VP_Bit(xGesetzt := aAngebot[n].xGrundStoerung, uiBit := 1)
-            OR VP_Bit(xGesetzt := aAngebot[n].xGrundHandOrt OR xHandOrt, uiBit := 2)
-            OR VP_Bit(xGesetzt := aAngebot[n].xGrundWartung, uiBit := 3)
-            OR VP_Bit(xGesetzt := aAngebot[n].xGrundVorrang, uiBit := 4)
-            OR VP_Bit(xGesetzt := aAngebot[n].xGrundSonstiger, uiBit := 5);
+        aQuittungRegister[uiQ + 3] := F_VP_Bit(xWert := xBereit, iBit := 0)
+            OR F_VP_Bit(xWert := aAngebot[n].xGrundStoerung, iBit := 1)
+            OR F_VP_Bit(xWert := aAngebot[n].xGrundHandOrt OR xHandOrt, iBit := 2)
+            OR F_VP_Bit(xWert := aAngebot[n].xGrundWartung, iBit := 3)
+            OR F_VP_Bit(xWert := aAngebot[n].xGrundVorrang, iBit := 4)
+            OR F_VP_Bit(xWert := aAngebot[n].xGrundSonstiger, iBit := 5);
     END_IF
     VP_KoppelSetzeS32(aQ := aQuittungRegister, uiAdresse := uiQ + 4, diWert := aAngebot[n].diMin, xBekannt := NOT xLeer);
     VP_KoppelSetzeS32(aQ := aQuittungRegister, uiAdresse := uiQ + 6, diWert := aAngebot[n].diMax, xBekannt := NOT xLeer);
@@ -271,4 +291,3 @@ FOR n := 1 TO 8 DO
 END_FOR
 aQuittungRegister[5] := UINT_TO_WORD(uiAnzahl);
 aQuittungRegister[19] := VP_KoppelSiegelQ(aQ := aQuittungRegister);
-END_FUNCTION_BLOCK

@@ -6,6 +6,11 @@
 
 Die Dateien sind ERZEUGT und werden nicht von Hand geaendert. Ob CODESYS sie ohne Rueckfrage
 annimmt, zeigt erst der Import in der IDE (sps/codesys/README.md, "Was nur in der IDE geht").
+
+VoltPilot_Bibliothek.xml traegt nur diese Bibliothek (Erzeuger-Bild, WAGO-Bild). Grundprogramm,
+Probeprojekt und Vorlagen tragen dazu den Koppelbild-Baustein der Bibliothek "VoltPilot Erzeuger"
+(voltpilot-sps) aus der byte-gleichen Kopie in voltpilot-erzeuger/, damit sie ohne die installierte
+Bibliothek uebersetzen; die Namen beider Bibliotheken sind verschieden (pruefe.py).
 """
 
 from __future__ import annotations
@@ -17,6 +22,7 @@ from xml.sax.saxutils import escape, quoteattr
 HIER = Path(__file__).resolve().parent
 sys.path.insert(0, str(HIER))
 
+import erzeuger_kopie  # noqa: E402
 import st  # noqa: E402
 
 CODESYS = HIER.parent
@@ -25,16 +31,20 @@ STAND = "2026-11-20T00:00:00"
 XHTML = "http://www.w3.org/1999/xhtml"
 
 BIBLIOTHEK = sorted((CODESYS / "bibliothek").glob("*.st"))
+KOPPELBILD = erzeuger_kopie.dateien()
 GVL = CODESYS / "grundprogramm" / "GVL_VoltPilot.st"
 
 VORLAGEN = CODESYS / "vorlagen"
 
 DATEIEN = {
-    "VoltPilot_Bibliothek.xml": ("VoltPilot-Bibliothek Erzeuger-Bild, Koppelbild und WAGO-Bild", BIBLIOTHEK),
-    "VoltPilot_Grundprogramm.xml": ("VoltPilot-Grundprogramm", BIBLIOTHEK + [GVL, CODESYS / "grundprogramm" / "PLC_PRG.st"]),
-    "VoltPilot_Probeprojekt.xml": ("VoltPilot-Probeprojekt", BIBLIOTHEK + [GVL, CODESYS / "probeprojekt" / "PLC_PRG.st"]),
-    "VoltPilot_Vorlage_PV.xml": ("VoltPilot-Vorlage PV", BIBLIOTHEK + [GVL, VORLAGEN / "pv" / "PLC_PRG.st"]),
-    "VoltPilot_Vorlage_BHKW.xml": ("VoltPilot-Vorlage BHKW", BIBLIOTHEK + [GVL, VORLAGEN / "bhkw" / "PLC_PRG.st"]),
+    "VoltPilot_Bibliothek.xml": ("VoltPilot-Bibliothek Erzeuger-Bild und WAGO-Bild", BIBLIOTHEK),
+    "VoltPilot_Grundprogramm.xml": ("VoltPilot-Grundprogramm",
+                                    BIBLIOTHEK + KOPPELBILD + [GVL, CODESYS / "grundprogramm" / "PLC_PRG.st"]),
+    "VoltPilot_Probeprojekt.xml": ("VoltPilot-Probeprojekt",
+                                   BIBLIOTHEK + KOPPELBILD + [GVL, CODESYS / "probeprojekt" / "PLC_PRG.st"]),
+    "VoltPilot_Vorlage_PV.xml": ("VoltPilot-Vorlage PV", BIBLIOTHEK + KOPPELBILD + [GVL, VORLAGEN / "pv" / "PLC_PRG.st"]),
+    "VoltPilot_Vorlage_BHKW.xml": ("VoltPilot-Vorlage BHKW",
+                                   BIBLIOTHEK + KOPPELBILD + [GVL, VORLAGEN / "bhkw" / "PLC_PRG.st"]),
 }
 
 ELEMENTAR = {"BOOL", "BYTE", "WORD", "DWORD", "SINT", "USINT", "INT", "UINT", "DINT", "UDINT", "TIME"}
