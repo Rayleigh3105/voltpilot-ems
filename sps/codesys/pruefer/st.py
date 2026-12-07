@@ -2,6 +2,10 @@
 VoltPilot-Bibliothek benutzt - damit der Pruefer den Quelltext selbst gegen die Vertragsvektoren
 laufen laesst und nicht eine Nachbildung davon.
 
+Ein Baustein darf am Dateiende ohne END_FUNCTION / END_FUNCTION_BLOCK / END_PROGRAM enden: so steht der
+Text im Editor von CODESYS und in jeder Datei der Bibliothek "VoltPilot Erzeuger" (voltpilot-sps, je Datei
+ein Objekt), aus der der Koppelbild-Baustein kommt (voltpilot-erzeuger/, erzeuger_kopie.py).
+
 Er ersetzt weder den Uebersetzer von CODESYS noch das Geraet: er kennt keine Typpruefung ueber
 das hinaus, was beim Speichern ins Ziel faellt, keine Zeiger, keine Methoden, keine Aufgaben.
 Was er pruefen soll, ist die Rechnung: welche Woerter der Baustein aus welchen Werten macht.
@@ -329,9 +333,13 @@ class Parser:
                 while self.ist("VAR", "VAR_INPUT", "VAR_OUTPUT", "VAR_IN_OUT", "VAR_TEMP"):
                     vs += self.varblock()
                 von = self.t[self.i - 1].ende
-                rumpf = self.anweisungen({"END_" + art})
+                # "" ist das Dateiende: ohne END_... endet der Baustein dort (Editor-Text von CODESYS, je Datei
+                # ein Objekt - so stehen die Dateien der Bibliothek "VoltPilot Erzeuger" in voltpilot-sps)
+                rumpf = self.anweisungen({"END_" + art, ""})
                 rumpf_text = self.text[von:self.peek().pos].strip("\n")
-                self.nimm("END_" + art)
+                if not self.optional("END_" + art) and self.peek().kind != "eof":
+                    tok = self.peek()
+                    raise StFehler(f"{self.quelle} Zeile {tok.line}: END_{art} erwartet, nicht {tok.text!r}")
                 pous[name] = Pou(art, name, rueck, vs, rumpf, self.quelle, rumpf_text, doc)
             else:
                 tok = self.peek()

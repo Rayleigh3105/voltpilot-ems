@@ -8,6 +8,7 @@
  *     Energiekarten kopiert (FB_VP_WagoBild),
  *   - Halteregister 0..63 auf aKoppelWunsch (Funktionscode 16, nur die Edge schreibt).
  * xProbeLampe liegt auf dem Ausgang mit der Lampe am Gerät (Probe-Stellplatz 8).
+ * T_VP_KoppelQuittung und T_VP_KoppelWunsch kommen aus der Bibliothek "VoltPilot Erzeuger" (voltpilot-sps).
  *)
 VAR_GLOBAL
     aErzeugerBild   : T_VP_ErzeugerBild;

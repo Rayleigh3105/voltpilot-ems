@@ -12,6 +12,10 @@
  * 375 000 W), Stellplatz 8 ist die Lampe am Gerät. Die Quittung steht in den Eingangsregistern
  * 1000..1115, die Box schreibt in die Halteregister 0..63. Ein angenommener Wunsch auf Stellplatz 1
  * steht als wirksame Grenze im Erzeuger-Bild (Register 36/37); nach der Frist wieder 265 000 W.
+ *
+ * Bibliotheken: die VoltPilot-Bibliothek (Erzeuger-Bild FB_VP_ErzeugerBild) und "VoltPilot Erzeuger" 1.1
+ * aus voltpilot-sps (Koppelbild: FB_VP_Koppelbild, ST_VP_Angebot, ST_VP_Rueckmeldung); gepflegt wird der
+ * Koppelbild-Baustein nur dort, sps/codesys/voltpilot-erzeuger ist eine byte-gleiche Kopie.
  *)
 PROGRAM PLC_PRG
 VAR

@@ -7,6 +7,10 @@
  * Das Koppelbild bietet genau einen Stellplatz an: Stellplatz 8, Ein/Aus der Lampe am Gerät
  * (Ziel probe), immer bereit. Ein Wunsch "ein" der Werkstatt schaltet die Lampe, läuft nach seiner
  * Frist von selbst ab, und die Lampe geht aus (Vertrag Fall K20). Steuerung 0 = ohne Anlage.
+ *
+ * Bibliotheken: die VoltPilot-Bibliothek (Erzeuger-Bild FB_VP_ErzeugerBild) und "VoltPilot Erzeuger" 1.1
+ * aus voltpilot-sps (Koppelbild: FB_VP_Koppelbild, ST_VP_Angebot, ST_VP_Rueckmeldung); gepflegt wird der
+ * Koppelbild-Baustein nur dort, sps/codesys/voltpilot-erzeuger ist eine byte-gleiche Kopie.
  *)
 PROGRAM PLC_PRG
 VAR

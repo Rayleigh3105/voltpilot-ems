@@ -3,6 +3,7 @@ des Koppelbilds und des WAGO-Bilds.
 
     python3 sps/codesys/pruefer/pruefe.py            # alles pruefen, Bericht, Exit 1 bei Fehler
     python3 sps/codesys/pruefer/pruefe.py --schreibe # dazu erwartung.json und plcopen/*.xml neu schreiben
+    python3 sps/codesys/pruefer/pruefe.py --sps <voltpilot-sps>   # dazu die Koppelbild-Kopie gegen voltpilot-sps
 
 Was er prueft, jeweils am Structured Text der Bibliothek (st.py fuehrt ihn aus):
 
@@ -17,8 +18,14 @@ Was er prueft, jeweils am Structured Text der Bibliothek (st.py fuehrt ihn aus):
 6. Ungedeckt und unbekannt: das Typ-Maximum, nie 0.
 7. plcopen/*.xml ist aus denselben Quellen erzeugt und aktuell.
 
-Koppelbild (FB_VP_Koppelbild, koppelbild-vectors.json):
+Koppelbild (FB_VP_Koppelbild, koppelbild-vectors.json). Der Baustein ist nicht mehr Teil dieser
+Bibliothek: er kommt aus der Bibliothek "VoltPilot Erzeuger" in voltpilot-sps (EW-13 B) und liegt in
+voltpilot-erzeuger/ als byte-gleiche Kopie (erzeuger_kopie.py). Geprueft wird die Kopie, so wie
+Grundprogramm, Probeprojekt und Vorlagen sie benutzen:
 
+7a. Kopie byte-gleich (sha256 aus HERKUNFT.json), kein Name doppelt mit dieser Bibliothek, die Vorgabe
+    von uiBibliothek ist die Fassung der Bibliothek "VoltPilot Erzeuger"; mit --sps byte-gleich mit
+    einem Checkout von voltpilot-sps.
 8. Vertragsfaelle: jeder Schritt jedes Falls - Halteregister setzen, ein Aufruf des Bausteins - ergibt
    genau die 116 Woerter der Quittung und die Ausgaenge (Urteile, zugelassene Werte, Frist, edge_lebt).
 9. Frist und edge_lebt ueber den Ueberlauf von TIME() nach 49 Tagen; Pruefwert ueber VP_KoppelSetzeU32.
@@ -44,6 +51,7 @@ from pathlib import Path
 HIER = Path(__file__).resolve().parent
 sys.path.insert(0, str(HIER))
 
+import erzeuger_kopie  # noqa: E402
 import koppel  # noqa: E402
 import st  # noqa: E402
 import vertrag  # noqa: E402
@@ -51,6 +59,8 @@ import wago  # noqa: E402
 
 CODESYS = HIER.parent
 BIBLIOTHEK = sorted((CODESYS / "bibliothek").glob("*.st"))
+# FB_VP_Koppelbild und was er braucht, aus der Bibliothek "VoltPilot Erzeuger" (voltpilot-sps), byte-gleich kopiert
+KOPPELBILD = erzeuger_kopie.dateien()
 GVL = CODESYS / "grundprogramm" / "GVL_VoltPilot.st"
 ERWARTUNG = CODESYS / "probeprojekt" / "erwartung.json"
 VORLAGEN = CODESYS / "vorlagen"
@@ -59,7 +69,7 @@ wago.REPO = CODESYS.parent.parent
 
 def projekt(programm: Path | None = None) -> st.Projekt:
     p = st.Projekt()
-    for datei in BIBLIOTHEK + [GVL] + ([programm] if programm else []):
+    for datei in BIBLIOTHEK + KOPPELBILD + [GVL] + ([programm] if programm else []):
         p.lade(datei)
     return p
 
@@ -195,6 +205,34 @@ def gvl(p: st.Projekt, name: str):
     return p.globale["GVL_VoltPilot"][name]
 
 
+def pruefe_koppel_kopie(b: Bericht, sps: Path | None = None):
+    """Die Kopie aus voltpilot-sps: byte-gleich, keine doppelten Namen, Fassung im Wort bibliothek."""
+    h = erzeuger_kopie.herkunft()
+    fehler = erzeuger_kopie.pruefe_kopie()
+    eigene = st.Projekt()
+    for datei in BIBLIOTHEK:
+        eigene.lade(datei)
+    namen = set(eigene.typen) | set(eigene.pous) | set(eigene.globale)
+    doppelt = sorted(namen & set(h["objekte_der_bibliothek"]))
+    if doppelt:
+        fehler.append(f"sps/codesys/bibliothek und \"{h['bibliothek']}\" tragen dieselben Namen: {', '.join(doppelt)}")
+    p = projekt()
+    ist = p.neue_instanz(p.pous["FB_VP_Koppelbild"]).werte["uiBibliothek"]
+    if ist != erzeuger_kopie.fassung_wort(h["fassung"]):
+        fehler.append(f"FB_VP_Koppelbild meldet 16#{ist:04X}, die Bibliothek hat Fassung {h['fassung']}")
+    if sps is not None:
+        mehr, commit = erzeuger_kopie.vergleiche_mit_sps(sps)
+        fehler += mehr
+        if not mehr:
+            b.ok(f"Koppelbild-Kopie byte-gleich mit dem Checkout von voltpilot-sps ({commit[:10]})")
+    if fehler:
+        b.nein("Koppelbild-Kopie: " + "; ".join(fehler))
+    else:
+        b.ok(f"Koppelbild aus \"{h['bibliothek']}\" {h['fassung']} (voltpilot-sps {h['commit'][:10]}): "
+             f"{len(h['dateien'])} Dateien byte-gleich, kein Name doppelt mit dieser Bibliothek, "
+             f"Fassungswort 16#{ist:04X}")
+
+
 def koppel_aufruf(p: st.Projekt, inst: st.FbInstanz, e: dict):
     """Ein Aufruf von FB_VP_Koppelbild mit den Eingaengen e einer Vektor-Stufe, auf die globalen Abbilder."""
     w = inst.werte
@@ -308,7 +346,7 @@ def pruefe_koppel_ueberlauf(b: Bericht):
 
 
 def pruefe_koppel_pruefwert(b: Bericht):
-    text = (CODESYS / "bibliothek" / "FB_VP_Koppelbild.st").read_text(encoding="utf-8")
+    text = (erzeuger_kopie.KOPIE / "FB_VP_Koppelbild.st").read_text(encoding="utf-8")
     ohne = re.sub(r"\(\*.*?\*\)", "", text, flags=re.S)
     if re.search(r"aQuittungRegister\s*\[\s*[23]\s*\]\s*:=", ohne):
         b.nein("der Pruefwert der Quittung steht als Konstante statt ueber VP_KoppelSetzeU32")
@@ -628,9 +666,10 @@ def pruefe_plcopen(b: Bericht, schreibe: bool):
 
 def main(argv: list[str]) -> int:
     b = Bericht()
+    sps = Path(argv[argv.index("--sps") + 1]).resolve() if "--sps" in argv else None
     for pruefung in (pruefe_vertragsfaelle, pruefe_herzschlag, pruefe_unbekannt, pruefe_pruefwert,
                      pruefe_grundprogramm, lambda x: pruefe_probeprojekt(x, "--schreibe" in argv),
-                     pruefe_koppel_faelle, pruefe_koppel_ueberlauf, pruefe_koppel_pruefwert,
+                     lambda x: pruefe_koppel_kopie(x, sps), pruefe_koppel_faelle, pruefe_koppel_ueberlauf, pruefe_koppel_pruefwert,
                      pruefe_koppel_grundprogramm, pruefe_vorlagen,
                      lambda x: wago.pruefe_vertragsfaelle(x, projekt), lambda x: wago.pruefe_unbekannt(x, projekt),
                      lambda x: wago.pruefe_herzschlag(x, projekt),

@@ -5,7 +5,7 @@ Stand 25.11.2026 · Vertrag 1.1 (additiv: `grund` 6 `vertrag`, §7 und §14) · 
 Das Koppelbild ist die **Vereinbarung zwischen der Edge-Software und dem SPS-Programm einer Anlage** über Modbus TCP.
 Die Edge schreibt Wünsche, die SPS entscheidet und quittiert.
 Es ergänzt die Lese-Bilder ([Erzeuger](./erzeuger-registerbild.md), [WAGO-Energiekarten](./wago-registerbild.md)) und ändert sie nicht: das Erzeuger-Registerbild bleibt Wort für Wort gültig.
-Die SPS-Seite ist der Baustein `FB_VP_Koppelbild` der VoltPilot-Bibliothek (`sps/codesys`), die Box-Seite das Paket `koppelbild` im Go-Core (Edge Light).
+Die SPS-Seite ist der Baustein `FB_VP_Koppelbild` der SPS-Bibliothek „VoltPilot Erzeuger“ (Repository voltpilot-sps, ab Fassung 1.1; Kopie für Prüfer und Vorlagen in `sps/codesys/voltpilot-erzeuger`), die Box-Seite das Paket `koppelbild` im Go-Core (Edge Light).
 
 **Stand vor dem ersten Einbau.** Nichts davon ist an einer Steuerung belegt; alle Fälle sind ausgedacht (`herkunft: vertrag`, `belegt: false`).
 Was nur am Gerät oder in der CODESYS-Entwicklungsumgebung zu belegen ist, steht in §16 mit seinem Prüfstein.
@@ -17,7 +17,7 @@ Was nur am Gerät oder in der CODESYS-Entwicklungsumgebung zu belegen ist, steht
 | [`koppelbild.schema.json`](./koppelbild.schema.json) | Schema der Vektor-Datei (Teilmenge des UEMS-Schema-Läufers) |
 | `frontend/portal/src/koppelbild.test.ts` | Prüfer: Schema, lückenloser Aufbau, Vertrag ⟷ Datei, Siegel, Rechenbeispiele, ein unabhängiger Baustein, Leser und Lage über alle Fälle |
 | `edge-app/core/internal/koppelbild` | Zwilling der Box: Schreiber, Leser, Lage; `vertrag_test.go` gegen alle Fälle |
-| `sps/codesys/bibliothek/FB_VP_Koppelbild.st` | Zwilling der SPS: der Baustein selbst; `sps/codesys/pruefer/pruefe.py` führt ihn gegen alle Fälle aus |
+| `sps/codesys/voltpilot-erzeuger/FB_VP_Koppelbild.st` | Zwilling der SPS: der Baustein selbst, gepflegt in voltpilot-sps (`bibliothek/erzeuger/`, dort `werkzeuge/pruefe_koppelbild.py`), hier byte-gleich kopiert; `sps/codesys/pruefer/pruefe.py` führt ihn gegen alle Fälle aus |
 
 **Die Vektoren sind die Spezifikation** für Schreiber und Leser der Box, für den Baustein der Bibliothek und für jede Bühne.
 Ein Fall ist eine Schrittfolge: Halteregister setzen (ein Telegramm der Edge oder ein fremdes), ein Zyklus des Bausteins, eine Lesung der Edge.
