@@ -12,7 +12,7 @@ flowchart LR
 ```
 
 Das aktuelle, kanonische Artefakt ist
-[`dist/measurement-point-catalog-2026.10.26.1.json`](dist/measurement-point-catalog-2026.10.26.1.json).
+[`dist/measurement-point-catalog-2026.12.07.1.json`](dist/measurement-point-catalog-2026.12.07.1.json).
 Es wird ohne Netz- oder Gerätezugriff ausschließlich aus den unter `sources/`
 eingecheckten Snapshots erzeugt. `sources/manifest.json` pinnt Commit bzw.
 Dokumentationsstand und SHA-256. Das Artefakt enthält keinen Erzeugungszeitstempel;
@@ -286,6 +286,10 @@ und zeigt deshalb den Laufzeitstand (`MeasurementCatalog.version()`).
   Danach **2026.10.26.1** (nur Inhaltsstand): die dritte KACO-Plattform (`kaco_serial`, Powador-Altgeräte
   seriell über einen RS485-zu-Ethernet-Wandler, 9 Punkte) kommt dazu, aber ohne Box-Leser im generischen
   Mess-Runtime — der Laufzeitstand bleibt 2026.10.21.1 (nächster Abschnitt).
+  Danach **2026.12.07.1** (nur Inhaltsstand): das Vokabular von `erzeuger.dv.d_kanal` bekommt den Code 3 `box`
+  („über die VoltPilot-Box“, Berichtigung des Erzeuger-Registerbilds 1.0 vom 07.12.2026). Das Vokabular steht nur
+  in der Quelle (Cloud-Wissen); im Artefakt ändern sich nur Prüfsumme und Stand der Quelle an den 33 Punkten, die
+  Box-Sicht bleibt byte-gleich, der Laufzeitstand 2026.10.21.1.
 
 ### Familien noch nicht an der Box
 

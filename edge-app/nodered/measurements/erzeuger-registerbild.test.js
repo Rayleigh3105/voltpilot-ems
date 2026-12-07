@@ -328,13 +328,28 @@ test('Gueltigkeitsbits (Lesart 5): Bit 0 heisst unbekannt, nie 0 - und ein ungue
 
 test('Aufzaehlung ausserhalb des Vokabulars ist kein Wert - der Rohwert reist mit (Lesart 6)', () => {
   const g = bild.liesErzeugerbild(bilder.gore({ anlage: Object.assign({}, { a_gueltig: 9, n_bits: 7,
-    s_bits: 3, anlage_zustand: 9, n_kanal: 4, d_kanal: 3, quelle_p: 7 }) ,
+    s_bits: 3, anlage_zustand: 9, n_kanal: 4, d_kanal: 4, quelle_p: 7 }) ,
   einheiten: [{ t_zustand: 7, t_bits: 3, t_art: 3, t_nenn_kw: 1 }] }));
-  for (const [p, roh] of [['erzeuger.a.anlage_zustand', 9], ['erzeuger.nb.n_kanal', 4], ['erzeuger.dv.d_kanal', 3],
+  for (const [p, roh] of [['erzeuger.a.anlage_zustand', 9], ['erzeuger.nb.n_kanal', 4], ['erzeuger.dv.d_kanal', 4],
     ['erzeuger.wirkung.quelle_p', 7], ['erzeuger.te[1].t_zustand', 7], ['erzeuger.te[1].t_art', 3]]) {
     assert.deepStrictEqual([wertVon(g, p).wert, wertVon(g, p).roh, wertVon(g, p).grund],
       [null, roh, 'fremd'], p);
   }
+});
+
+test('Engelhardt (E22 des Vertrags): Direktvermarkter ueber die VoltPilot-Box ist d_kanal 3, ein Wert', () => {
+  // Die Woerter stehen im Vertrag (erzeuger-registerbild-vectors.json), nicht in einer Kopie hier.
+  const vertrag = require('../../../docs/contracts/v2/erzeuger-registerbild-vectors.json');
+  const e22 = vertrag.faelle.find((f) => f.name.startsWith('E22 '));
+  const g = bild.liesErzeugerbild(e22.input.lesungen[0].woerter, { soll: { te_anzahl: 1, anlagenart: 2 } });
+  assert.strictEqual(g.ergebnis, 'erkannt');
+  assert.deepStrictEqual([wertVon(g, 'erzeuger.dv.d_kanal').wert, wertVon(g, 'erzeuger.dv.d_kanal').grund ?? null],
+    [3, null]);
+  assert.strictEqual(wertVon(g, 'erzeuger.dv.d_soll_w').wert, 40000);
+  assert.strictEqual(wertVon(g, 'erzeuger.wirkung.quelle_p').wert, 2);
+  assert.strictEqual(wertVon(g, 'erzeuger.wirkung.p_grenze_w').wert, 40000);
+  assert.deepStrictEqual([wertVon(g, 'erzeuger.a.p_nvp_w').wert, wertVon(g, 'erzeuger.a.p_nvp_w').grund],
+    [null, 'gueltigkeit']);
 });
 
 test('Herzschlag: Ueberlauf 65 535 → 0 ist kein Neustart, ein Ruecksprung schon (A2)', () => {

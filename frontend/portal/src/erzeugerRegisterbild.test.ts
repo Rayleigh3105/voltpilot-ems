@@ -457,6 +457,18 @@ describe('VoltPilot-Registerbild Erzeuger v1: Lese-Fälle', () => {
     expect(fall('E2').expected.namen.direktvermarkter_name).toBe('WVV (Stadtwerke Würzburg)');
   });
 
+  it('Engelhardt (E22): Direktvermarkter über die VoltPilot-Box (Kanal 3) bindet als Direktvermarkter, ohne Netzpunkt', () => {
+    expect(FELD.d_kanal.vokabular.find((c: Json) => c.code === 3)).toEqual({ code: 3, name: 'box', bedeutung: 'über die VoltPilot-Box' });
+    const [l] = liesFall(fall('E22').input).lesungen;
+    expect([l.kopf.anlagenart, l.kopf.te_anzahl, l.werte.p_installiert_kw, l.werte.n_kanal, l.werte.d_kanal]).toEqual([2, 1, 100, 3, 3]);
+    expect(l.leer.d_kanal).toBeUndefined();
+    // Die strengere Grenze gilt (E1-A): luox 40 kW unter dem Deckel des Netzbetreibers (60 %), quelle_p 2.
+    expect([l.werte.n_p_prozent, l.werte.d_soll_w, l.werte.quelle_p, l.werte.p_grenze_w]).toEqual([600, 40_000, 2, 40_000]);
+    expect([l.bits.d_bits.aktivierung, l.bits.d_bits.aktiv_gemeldet, l.bits.s_bits.anlage_folgt]).toEqual([true, true, true]);
+    expect([l.werte.p_nvp_w, l.leer.p_nvp_w, l.einheiten[0].werte.t_e, l.einheiten[0].leer.t_e]).toEqual([null, 'gueltigkeit', null, 'ungueltig']);
+    expect(fall('E22').expected.namen.direktvermarkter_name).toBe('luox energy');
+  });
+
   it('die Fehlerbilder des Auftrags sind alle da', () => {
     const gruende = vektoren.faelle.flatMap((f: Json) => f.expected.lesungen.map((l: Json) => l.grund));
     for (const g of ['signatur_fremd', 'wortfolge_falsch', 'version_fremd', 'te_anzahl_ungueltig', 'zu_wenig_woerter']) expect(gruende).toContain(g);

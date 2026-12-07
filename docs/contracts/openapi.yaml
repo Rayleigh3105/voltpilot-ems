@@ -39933,7 +39933,7 @@ components:
         kanal:
           type: string
           nullable: true
-          enum: [keiner, feste_grenze, stufen, fernwirktechnik, relais_ma, modbus, null]
+          enum: [keiner, feste_grenze, stufen, fernwirktechnik, relais_ma, modbus, box, null]
         bindung: { type: string, nullable: true, enum: [bindend, nicht_bindend, null] }
         unvollstaendig: { type: boolean }
         neustart: { type: boolean }

@@ -6,9 +6,11 @@ import com.fasterxml.jackson.databind.PropertyNamingStrategies;
 import com.voltpilot.api.web.dto.ErzeugerVorgabenDto;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeAll;
@@ -25,6 +27,24 @@ class VorgabenSchnittstelleVertragTest {
     private static final Path OPENAPI = Path.of("..", "..", "docs", "contracts", "openapi.yaml");
     private static final Path MIGRATION = Path.of("src", "main", "resources", "db", "migration",
             "V20261022013700__erzeuger_vorgabe.sql");
+
+    /**
+     * Die Migration, die den CHECK der Wörter von {@code erzeuger_vorgabe} zuletzt aufbaut: seit der Berichtigung
+     * vom 07.12.2026 (d_kanal 3 „box“, {@code V20261207190000}) nicht mehr die erste - eine angewandte Migration
+     * ändert niemand.
+     */
+    private static String juengsterWortCheck() throws IOException {
+        try (var dateien = Files.list(MIGRATION.getParent())) {
+            Path p = dateien.filter(d -> d.getFileName().toString().endsWith(".sql")).filter(d -> {
+                try {
+                    return Files.readString(d).contains("erzeuger_vorgabe_wort_chk");
+                } catch (IOException e) {
+                    throw new UncheckedIOException(e);
+                }
+            }).max(Comparator.comparing(d -> d.getFileName().toString())).orElseThrow();
+            return Files.readString(p);
+        }
+    }
     private static final PropertyNamingStrategies.SnakeCaseStrategy SNAKE =
             new PropertyNamingStrategies.SnakeCaseStrategy();
 
@@ -85,10 +105,11 @@ class VorgabenSchnittstelleVertragTest {
         for (String wort : VorgabenAbleitung.METHODEN) {
             assertThat(sql).contains("'" + wort + "'");
         }
-        // Die Kanäle sind die Wörter von n_kanal und d_kanal im Vokabular des Bilds.
+        // Die Kanäle sind die Wörter von n_kanal und d_kanal im Vokabular des Bilds - im jüngsten CHECK.
+        String check = juengsterWortCheck();
         for (String feld : List.of("erzeuger.nb.n_kanal", "erzeuger.dv.d_kanal")) {
             ErzeugerRegisterbild.feld(feld).orElseThrow().vokabular().forEach(w -> {
-                assertThat(sql).contains("'" + w.wort() + "'");
+                assertThat(check).contains("'" + w.wort() + "'");
                 assertThat(liste(map(vorgabe, "kanal"), "enum")).contains(w.wort());
                 assertThat(VorgabenCsv.KANAL).containsKey(w.wort());
             });

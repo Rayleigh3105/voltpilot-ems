@@ -131,7 +131,7 @@ var aufzaehlungen = map[string][]int64{
 	"anlagenart": {1, 2, 3},
 	"zustand":    {0, 1, 2, 3, 4, 5, 6},
 	"n_kanal":    {0, 1, 2, 3},
-	"d_kanal":    {0, 1, 2},
+	"d_kanal":    {0, 1, 2, 3},
 	"quelle_p":   {0, 1, 2, 3, 4, 5, 6},
 	"t_art":      {1, 2},
 }

@@ -8,6 +8,11 @@
  * Vorrang bleibt im Anlagenprogramm: der Direktvermarkter (Sollwert) und der Netzbetreiber gehen vor
  * jedem Wunsch; läuft ein Abruf des Direktvermarkters, bleibt Motor 1 an, und ein Wunsch "aus" ist
  * überstimmt. Ohne gültigen Wunsch fährt die Anlage mit ihren eigenen Werten.
+ * Im Erzeuger-Bild nennt quelle_p, wer die wirksame Grenze bestimmt (Vertrag §3, §5): bei Gleichstand
+ * der Netzbetreiber; bestimmt ein Wunsch sie, der Direktvermarkter (2), wenn der Wunsch Grund vertrag
+ * trägt (Direktvermarkter über die VoltPilot-Box, d_kanal 3), sonst keine Stelle (0) - die Grenze
+ * steht dann trotzdem in p_grenze_w, wer stellt, sagt die Quittung. Begrenzt niemand, ist p_grenze_w
+ * kein Wert (Typ-Maximum).
  *)
 PROGRAM PLC_PRG
 VAR
@@ -43,6 +48,7 @@ VAR
     udiNennW   : UDINT;
     udiLaufW   : UDINT;
     diNenn     : DINT;
+    diNb       : DINT;
     diVorrang  : DINT;
     diGrenze   : DINT;
     xWunschAus : BOOL;
@@ -74,10 +80,11 @@ fbKoppel(udiSteuerungId := udiSteuerungId, xFernsteuerungFrei := xSchluesselFern
     aQuittungRegister := GVL_VoltPilot.aKoppelQuittung);
 
 (* --- Vorrang: Netzbetreiber, Direktvermarkter, dann der Wunsch ----------------------------- *)
-diVorrang := diNenn;
+diNb := diNenn;
 IF xNbVorgabe THEN
-    diVorrang := MIN(diVorrang, UDINT_TO_DINT(udiNennW * UINT_TO_UDINT(uiNbZehntelProzent) / 1000));
+    diNb := MIN(diNenn, UDINT_TO_DINT(udiNennW * UINT_TO_UDINT(uiNbZehntelProzent) / 1000));
 END_IF
+diVorrang := diNb;
 IF xDvAbruf THEN
     diVorrang := MIN(diVorrang, UDINT_TO_DINT(udiDvSollW));
 END_IF
@@ -125,18 +132,26 @@ stAnlage.xHandOrt := xHandOrt;
 stNb.uiKanal := 1;
 stNb.xVorgabeGueltig := xNbVorgabe;
 stNb.uiPZehntelProzent := uiNbZehntelProzent;
+(* ANPASSEN: 3, wenn der Direktvermarkter über die VoltPilot-Box kommt (Wunsch mit Grund vertrag) *)
 stDv.uiKanal := 1;
 stDv.udiSollW := udiDvSollW;
 stWirkung.xGueltig := TRUE;
 stWirkung.udiGrenzeW := DINT_TO_UDINT(diGrenze);
-IF diVorrang < diNenn AND diVorrang <= diGrenze THEN
-    IF xDvAbruf AND UDINT_TO_DINT(udiDvSollW) = diVorrang THEN
-        stWirkung.uiQuelle := 2;   (* direktvermarkter *)
+IF fbKoppel.aWunsch[1].xGilt AND fbKoppel.aWunsch[1].diWert < diVorrang THEN
+    IF fbKoppel.aWunsch[1].uiGrund = 6 THEN
+        stWirkung.uiQuelle := 2;   (* direktvermarkter über die VoltPilot-Box (Grund vertrag) *)
     ELSE
-        stWirkung.uiQuelle := 1;   (* netzbetreiber *)
+        stWirkung.uiQuelle := 0;   (* keine Stelle; der Wunsch steht in der Quittung *)
+    END_IF
+ELSIF diVorrang < diNenn THEN
+    IF xNbVorgabe AND diNb = diVorrang THEN
+        stWirkung.uiQuelle := 1;   (* netzbetreiber, auch bei Gleichstand *)
+    ELSE
+        stWirkung.uiQuelle := 2;   (* direktvermarkter *)
     END_IF
 ELSE
     stWirkung.uiQuelle := 0;
+    stWirkung.udiGrenzeW := 16#FFFFFFFF;   (* begrenzt niemand: kein Wert *)
 END_IF
 fbBild(udiSteuerungId := udiSteuerungId, uiProgrammstand := uiProgrammstand, uiAnlagenart := 2,
     uiTeAnzahl := uiTeAnzahl, stAnlage := stAnlage, stNetzbetreiber := stNb, stDirektvermarkter := stDv,

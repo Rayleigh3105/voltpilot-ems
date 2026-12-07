@@ -528,6 +528,11 @@
           "wert": 2,
           "wort": "modbus",
           "text": "Modbus"
+        },
+        {
+          "wert": 3,
+          "wort": "box",
+          "text": "über die VoltPilot-Box"
         }
       ]
     },

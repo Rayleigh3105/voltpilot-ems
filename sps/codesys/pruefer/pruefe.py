@@ -318,6 +318,12 @@ def pruefe_koppel_pruefwert(b: Bericht):
         b.ok("Koppelbild: Pruefwert der Quittung ueber VP_KoppelSetzeU32 (Vertrag §1)")
 
 
+def wirkung(bild: list[int]) -> tuple[int, int | None]:
+    """quelle_p (Wort 34) und p_grenze_w (Wort 36/37, big; Typ-Maximum = kein Wert) eines Erzeuger-Bilds."""
+    grenze = (bild[36] << 16) | bild[37]
+    return bild[34], None if grenze == 0xFFFFFFFF else grenze
+
+
 def q_platz(q: list[int], n: int, versatz: int) -> int:
     return q[20 + (n - 1) * 12 + versatz]
 
@@ -363,9 +369,11 @@ def pruefe_vorlagen(b: Bericht):
         return list(prg.werte["audiSollW"].werte[:3]), list(gvl(p, "aKoppelQuittung").werte)
 
     soll0, _ = zyklus(0)
+    w0 = wirkung(bild_von(p))
     halte.werte[:] = koppel.telegramm(0x2001, 1, 1, plaetze={1: ("limit_w", 159000, "markt", 1)})
     soll1, _ = zyklus(1000)
     _, q1 = zyklus(1100)
+    w1 = wirkung(bild_von(p))
     prg.werte["xNbVorgabe"] = True
     prg.werte["uiNbZehntelProzent"] = 400
     soll2, _ = zyklus(2000)
@@ -373,8 +381,13 @@ def pruefe_vorlagen(b: Bericht):
     bild = list(gvl(p, "aErzeugerBild").werte)
     prg.werte["xNbVorgabe"] = False
     soll3, q3 = zyklus(61000)
+    w3 = wirkung(bild_von(p))
+    # Direktvermarkter ueber die VoltPilot-Box: ein Wunsch mit Grund vertrag nennt quelle_p 2 (Vertrag §3).
+    halte.werte[:] = koppel.telegramm(0x2001, 2, 1, plaetze={1: ("limit_w", 120000, "vertrag", 2)})
+    soll5, _ = zyklus(61500)
+    w5 = wirkung(bild_von(p))
     prg.werte["xHandOrt"] = True
-    halte.werte[:] = koppel.telegramm(0x2001, 2, 1, plaetze={1: ("limit_w", 100000, "markt", 2)})
+    halte.werte[:] = koppel.telegramm(0x2001, 3, 1, plaetze={1: ("limit_w", 100000, "markt", 3)})
     soll4, _ = zyklus(62000)
     _, q4 = zyklus(62100)
     fehler = []
@@ -388,10 +401,16 @@ def pruefe_vorlagen(b: Bericht):
         fehler.append(f"nach der Frist: {soll3}, {koppel.Q_URTEIL[q_platz(q3, 1, 8)]}")
     if soll4 != [125000] * 3 or koppel.Q_URTEIL[q_platz(q4, 1, 8)] != "nicht_bereit":
         fehler.append(f"Hand: {soll4}, {koppel.Q_URTEIL[q_platz(q4, 1, 8)]}")
+    # Wer bindet (Vertrag §3, §5): niemand = 0 ohne Grenze, Wunsch markt = 0 mit Grenze, vertrag = 2.
+    if (w0, w1, wirkung(bild), w3) != ((0, None), (0, 159000), (1, 150000), (0, None)):
+        fehler.append(f"quelle_p/p_grenze_w: {w0} {w1} {wirkung(bild)} {w3}")
+    if soll5 != [40000] * 3 or w5 != (2, 120000):
+        fehler.append(f"Wunsch mit Grund vertrag: {soll5}, quelle_p/p_grenze_w {w5}")
     if fehler:
         b.nein("Vorlage PV: " + "; ".join(fehler))
     else:
-        b.ok("Vorlage PV: Wunsch begrenzt, Netzbetreiber ueberstimmt, nach der Frist und bei Hand eigene Werte")
+        b.ok("Vorlage PV: Wunsch begrenzt, Netzbetreiber ueberstimmt, nach der Frist und bei Hand eigene Werte; "
+             "quelle_p 2 nur fuer den Wunsch mit Grund vertrag, ohne Grenze kein Wert")
 
     # BHKW: Motoren 66 und 33 kW, Steuerung 2
     p = projekt(VORLAGEN / "bhkw" / "PLC_PRG.st")
@@ -407,16 +426,34 @@ def pruefe_vorlagen(b: Bericht):
             list(gvl(p, "aKoppelQuittung").werte)
 
     ein0, soll0, _ = bhkw(0)
+    bw0 = wirkung(bild_von(p))
     halte.werte[:] = koppel.telegramm(0x3001, 1, 2, plaetze={1: ("limit_w", 50000, "markt", 1),
                                                               2: ("on_off", 0, "regel", 1)})
     ein1, soll1, _ = bhkw(1000)
     _, _, q1 = bhkw(1100)
+    bw1 = wirkung(bild_von(p))
     prg.werte["xDvAbruf"] = True
     prg.werte["udiDvSollW"] = 99000
     ein2, soll2, _ = bhkw(2000)
     _, _, q2 = bhkw(2100)
     prg.werte["xDvAbruf"] = False
     ein3, soll3, _ = bhkw(61000)
+    bw3 = wirkung(bild_von(p))
+    # Engelhardt (E1-A, E2-A): Netzbetreiber 60 %, Direktvermarkter ueber die Box 40 kW (Grund vertrag) - der
+    # strengere bindet, quelle_p 2.
+    prg.werte["xNbVorgabe"] = True
+    prg.werte["uiNbZehntelProzent"] = 600
+    halte.werte[:] = koppel.telegramm(0x3001, 2, 2, plaetze={1: ("limit_w", 40000, "vertrag", 2)})
+    _, soll4, _ = bhkw(61500)
+    bw4 = wirkung(bild_von(p))
+    # Gleichstand: Netzbetreiber und Sollwert des Direktvermarkters beide 59,4 kW, der Wunsch (80 kW) ueberstimmt -
+    # quelle_p nennt den Netzbetreiber.
+    halte.werte[:] = koppel.telegramm(0x3001, 3, 2, plaetze={1: ("limit_w", 80000, "vertrag", 3)})
+    prg.werte["xDvAbruf"] = True
+    prg.werte["udiDvSollW"] = 59400
+    bhkw(62000)
+    _, _, q5 = bhkw(62100)
+    bw5 = wirkung(bild_von(p))
     fehler = []
     if (ein0, soll0) != ([True, True], [66000, 33000]):
         fehler.append(f"ohne Wunsch {ein0} {soll0}")
@@ -428,10 +465,17 @@ def pruefe_vorlagen(b: Bericht):
         fehler.append(f"Abruf des Direktvermarkters: {ein2} {soll2} {koppel.Q_URTEIL[q_platz(q2, 2, 8)]}")
     if (ein3, soll3) != ([True, True], [66000, 33000]):
         fehler.append(f"nach der Frist {ein3} {soll3}")
+    if (bw0, bw1, bw3) != ((0, None), (0, 50000), (0, None)):
+        fehler.append(f"quelle_p/p_grenze_w ohne Vertrag: {bw0} {bw1} {bw3}")
+    if soll4 != [26666, 13333] or bw4 != (2, 40000):
+        fehler.append(f"Direktvermarkter ueber die Box 40 kW: {soll4}, quelle_p/p_grenze_w {bw4}")
+    if bw5 != (1, 59400) or koppel.Q_URTEIL[q_platz(q5, 1, 8)] != "ueberstimmt":
+        fehler.append(f"Gleichstand Netzbetreiber/Direktvermarkter: {bw5}, {koppel.Q_URTEIL[q_platz(q5, 1, 8)]}")
     if fehler:
         b.nein("Vorlage BHKW: " + "; ".join(fehler))
     else:
-        b.ok("Vorlage BHKW: Grenze und Motor 1 aus auf Wunsch, Direktvermarkter geht vor, nach der Frist eigene Werte")
+        b.ok("Vorlage BHKW: Grenze und Motor 1 aus auf Wunsch, Direktvermarkter geht vor, nach der Frist eigene Werte; "
+             "Wunsch mit Grund vertrag = quelle_p 2, Gleichstand nennt den Netzbetreiber")
 
 
 def pruefe_herzschlag(b: Bericht):

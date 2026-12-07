@@ -171,6 +171,56 @@ class VorgabenAbleitungTest {
         return new Kontext("bhkw", 2, Map.of(), null, null);
     }
 
+    // ------------------------------------------------------------------ Engelhardt (Registerbild E22)
+
+    /**
+     * Engelhardt, Fall E22 des Registerbild-Vertrags: nur der MAN 100 kW, N-ERGIE über Fernwirktechnik 60 %,
+     * luox über die VoltPilot-Box (d_kanal 3) mit 40 kW strenger — quelle_p 2.
+     */
+    private static Map<String, Number> engelhardt() {
+        Map<String, Number> w = new LinkedHashMap<>();
+        w.put("erzeuger.a.a_gueltig", 8);
+        w.put("erzeuger.a.p_erzeugung_w", 39700);
+        w.put("erzeuger.a.p_installiert_kw", 100);
+        w.put("erzeuger.nb.n_kanal", 3);
+        w.put("erzeuger.nb.n_bits", 39);
+        w.put("erzeuger.nb.n_p_prozent", 60.0);
+        w.put("erzeuger.nb.n_seit_s", 4980);
+        w.put("erzeuger.nb.n_zaehler", 17);
+        w.put("erzeuger.dv.d_kanal", 3);
+        w.put("erzeuger.dv.d_bits", 27);
+        w.put("erzeuger.dv.d_soll_w", 40000);
+        w.put("erzeuger.dv.d_seit_s", 2700);
+        w.put("erzeuger.dv.d_zaehler", 3);
+        w.put("erzeuger.wirkung.quelle_p", 2);
+        w.put("erzeuger.wirkung.s_bits", 3);
+        w.put("erzeuger.wirkung.p_grenze_w", 40000);
+        w.put("erzeuger.te[1].t_zustand", 3);
+        w.put("erzeuger.te[1].t_bits", 15);
+        w.put("erzeuger.te[1].t_nenn_kw", 100);
+        w.put("erzeuger.te[1].t_p_ist_w", 39700);
+        w.put("erzeuger.te[1].t_p_soll_w", 40000);
+        return w;
+    }
+
+    @Test
+    void engelhardtDerDirektvermarkterUeberDieBoxBindetMitKanalBoxDerNetzbetreiberNicht() {
+        Map<String, Number> l1 = engelhardt();
+        Ergebnis e = leite(new Kontext("bhkw", 1, Map.of(), null, null),
+                folge(lesung(0, l1), lesung(5, mit(l1, "erzeuger.dv.d_seit_s", 2705, "erzeuger.nb.n_seit_s", 4985))));
+
+        Vorgabe dv = e.eine("dv_aktivierung", "direktvermarkter", null);
+        assertThat(dv.kanal).as("d_kanal 3 heißt box, kein fremder Code").isEqualTo("box");
+        assertThat(dv.bindung()).isEqualTo("bindend");
+        assertThat(dv.kleinsteW).isEqualByComparingTo("40000");
+        assertThat(dv.beginn).isEqualTo(T0.minusSeconds(2700));
+        Vorgabe nb = e.eine("p_begrenzung", "netzbetreiber", null);
+        assertThat(nb.kanal).isEqualTo("fernwirktechnik");
+        assertThat(nb.bindung()).as("luox ist strenger: der Netzbetreiber gilt, bindet aber nicht").isEqualTo("nicht_bindend");
+        assertThat(nb.kleinsteW).isEqualByComparingTo("60000");
+        assertThat(VorgabenCsv.KANAL).containsEntry("box", "über die VoltPilot-Box");
+    }
+
     @Test
     void buettnerAktivierungDatiertAufDSeitUndSenktDenSollwertInDerselbenVorgabe() {
         Map<String, Number> l1 = buettner();

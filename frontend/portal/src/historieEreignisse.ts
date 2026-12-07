@@ -953,6 +953,7 @@ export const KANAL_TEXT: Record<string, string> = {
   fernwirktechnik: 'Fernwirktechnik',
   relais_ma: 'Relais und mA',
   modbus: 'Modbus',
+  box: 'über die VoltPilot-Box',
 };
 
 const METHODE_TEXT: Record<NonNullable<ErzeugerVorgabe['methode']>, string> = {
