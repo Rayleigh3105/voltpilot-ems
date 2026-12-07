@@ -4,17 +4,28 @@
  * Zustand, dazu Netzpunkt (berechnet bzw. „—“ ohne Messung, EW-16 C) und Datenstand; den Programmstand zeigt EZ-16
  * an derselben Karte. Die Werte liest die Route `…/anlagensteuerungen/{geraetId}/werte` (EZ-6); ohne sie stehen
  * die Stammdaten allein. Seit GE-3 führt jede Einheit auf ihre eigene Seite `as-<Entität>~te-<n>` — die Box-Referenz
- * und die Entität stehen schon in der Adresse dieser Seite. Darunter die Stellplätze des Koppelbilds (PFC200 Stufe 4).
+ * und die Entität stehen schon in der Adresse dieser Seite. Darunter - nur wenn der Direktvermarkter über die
+ * VoltPilot-Box kommt (`d_kanal` 3) - „Vorrang an dieser Anlage“ und die Stellplätze des Koppelbilds (PFC200 Stufe 4).
  */
 import { Icon } from '../../designsystem/components/core/Icon';
 import type { Erzeugungseinheit } from '../api';
-import { datenstandZeile, einheitenZeilen, netzpunktZeile, sortiert } from '../anlagensteuerung';
+import {
+  datenstandZeile,
+  einheitenZeilen,
+  netzpunktZeile,
+  PUNKT,
+  sortiert,
+  werteJe,
+  wertVon,
+} from '../anlagensteuerung';
 import { einheitHref } from '../erzeugungseinheit';
 import { anlagensteuerungIdOf } from '../geraetAdresse';
 import type { Zeile } from '../geraetEinstellungen';
 import { parseRoute } from '../nav';
 import { KoppelStellplaetze } from './KoppelStellplaetze';
-import { useAnlagensteuerungWerte } from '../useAnlagensteuerung';
+import { useAnlagensteuerungWerte, useNetzVermarktung } from '../useAnlagensteuerung';
+import { D_KANAL_BOX } from '../vorrangAnlage';
+import { VorrangAnDieserAnlage } from './VorrangAnDieserAnlage';
 
 export function AnlagensteuerungEinheiten({
   siteId,
@@ -29,6 +40,9 @@ export function AnlagensteuerungEinheiten({
   jetzt?: string;
 }) {
   const werte = useAnlagensteuerungWerte(siteId, geraetId);
+  const je = werteJe(werte);
+  // Die Namen von Netzbetreiber und Direktvermarkter braucht nur der Vorrang-Block - ohne Weg 3 kein Abruf.
+  const nv = useNetzVermarktung(siteId, wertVon(je, PUNKT.dvKanal) === D_KANAL_BOX);
   const now = jetzt ? new Date(jetzt) : new Date();
   const anlage: Zeile[] = [netzpunktZeile(werte), datenstandZeile(werte, now)];
   const hier = hierAufDerSteuerung();
@@ -39,6 +53,7 @@ export function AnlagensteuerungEinheiten({
       <Zeilen zeilen={einheitenZeilen(einheiten, werte)} hrefs={hrefs} testId="geraet-einheiten" />
       <h4 className="vp-gh-unter">Anlage</h4>
       <Zeilen zeilen={anlage} testId="geraet-anlagensteuerung" />
+      <VorrangAnDieserAnlage je={je} nv={nv} ebene="geraet" geraetId={geraetId} />
       <KoppelStellplaetze
         siteId={siteId}
         geraetId={geraetId}

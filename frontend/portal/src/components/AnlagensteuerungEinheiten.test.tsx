@@ -1,7 +1,16 @@
 import { render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { api } from '../apiVoll';
-import { ENTITY_GORE, GERAET_GORE, goreGeraet, goreWerte, JETZT, SITE_GORE } from '../test/anlagensteuerungFixtures';
+import {
+  engelhardtNv,
+  engelhardtWerte,
+  ENTITY_GORE,
+  GERAET_GORE,
+  goreGeraet,
+  goreWerte,
+  JETZT,
+  SITE_GORE,
+} from '../test/anlagensteuerungFixtures';
 import { GeraetHerkunft } from './GeraetHerkunft';
 
 /**
@@ -39,6 +48,27 @@ describe('AnlagensteuerungEinheiten', () => {
     expect(await within(anlage).findByText(/speist 41,2.kW ein/)).toBeInTheDocument();
     expect(within(anlage).getByText(/gemessen · Messung 3.s alt/)).toBeInTheDocument();
     expect(within(anlage).getByText('Datenstand')).toBeInTheDocument();
+  });
+});
+
+describe('AnlagensteuerungEinheiten — Vorrang an dieser Anlage (Konzept Engelhardt)', () => {
+  it('meldet die Steuerung d_kanal 3, steht derselbe Block wie unter Steuerung mit den Namen der Anlage', async () => {
+    const nv = vi.spyOn(api, 'netzVermarktung').mockResolvedValue(engelhardtNv());
+    gore(engelhardtWerte('dv-unter-nb'));
+    const block = await screen.findByTestId('erz-vorrang');
+    expect(within(block).getByRole('heading', { name: 'Vorrang an dieser Anlage' })).toBeInTheDocument();
+    expect(await within(block).findByText('luox energy · über die VoltPilot-Box')).toBeInTheDocument();
+    expect(within(block).getAllByTestId('erz-vorrang-zeile').map((z) => z.dataset.status)).toEqual(['ruht', 'deckel', 'bindet', 'ruht']);
+    expect(nv).toHaveBeenCalledWith(SITE_GORE);
+  });
+
+  it('ohne Weg 3 kein Block - und die Stammdaten werden dafür nicht abgefragt', async () => {
+    const nv = vi.spyOn(api, 'netzVermarktung').mockResolvedValue(engelhardtNv());
+    gore();
+    await screen.findByTestId('geraet-anlagensteuerung');
+    await waitFor(() => expect(screen.getByTestId('geraet-anlagensteuerung').textContent).toMatch(/speist/));
+    expect(screen.queryByTestId('erz-vorrang')).not.toBeInTheDocument();
+    expect(nv).not.toHaveBeenCalled();
   });
 });
 

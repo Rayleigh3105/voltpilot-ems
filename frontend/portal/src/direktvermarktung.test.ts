@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   anzeige,
   einstellungszeileDetail,
+  ez8Satz,
   fortschrittIndex,
   lageFor,
   partnerFragtNichtAb,
@@ -222,5 +223,26 @@ describe('einstellungszeileDetail (§7.3 "Einstieg", zweite Zeile)', () => {
 
   it('nichts davon bekannt: null, keine leere Zeile', () => {
     expect(einstellungszeileDetail(stand({ letzteAbfrageAm: null, vorgabePct: null }), JETZT)).toBeNull();
+  });
+});
+
+describe('ez8Satz (EZ-8-Abgleich im Wählen-Schritt)', () => {
+  it('Weg „box“: derselbe Anschluss - der ruhige Satz mit dem gewählten Partner, sonst ohne Namen', () => {
+    expect(ez8Satz('box', 'luox energy', 'luox energy')).toBe('Die Anlagensteuerung nimmt die Vorgabe von luox energy über diese Box an.');
+    expect(ez8Satz('box', null, null)).toBe('Die Anlagensteuerung nimmt die Vorgabe Ihres Direktvermarkters über diese Box an.');
+  });
+
+  it('Relais oder Modbus mit Namen: der Hinweis auf den bisherigen Vertrag', () => {
+    expect(ez8Satz('relais_ma', 'Stadtwerke Nord', 'luox energy')).toBe(
+      'Diese Anlage hat bereits einen Direktvermarkter (Stadtwerke Nord) über die Anlagensteuerung. '
+        + 'Wechseln Sie zu luox energy, beenden Sie den bisherigen Vertrag dort.',
+    );
+    expect(ez8Satz('modbus', 'Stadtwerke Nord', null)).toContain('Wechseln Sie zu einem neuen Partner');
+  });
+
+  it('ohne Weg, Weg „keiner“ oder ohne Namen: nichts', () => {
+    expect(ez8Satz(null, 'Stadtwerke Nord', 'luox energy')).toBeNull();
+    expect(ez8Satz('keiner', 'Stadtwerke Nord', 'luox energy')).toBeNull();
+    expect(ez8Satz('modbus', null, 'luox energy')).toBeNull();
   });
 });

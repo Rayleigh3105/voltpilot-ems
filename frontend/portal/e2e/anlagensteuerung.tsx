@@ -32,7 +32,14 @@ import {
   buettnerNv,
   buettnerWerte,
   ENTITY_BUETTNER,
+  ENTITY_ENGELHARDT,
   ENTITY_GORE,
+  ENGELHARDT_LAGEN,
+  engelhardt,
+  engelhardtNv,
+  engelhardtWerte,
+  koppelbildEngelhardt,
+  type EngelhardtLage,
   gore,
   goreGeraet,
   goreNv,
@@ -71,10 +78,14 @@ if (new URLSearchParams(window.location.search).get('admin') === '1') {
  * `&update=laedt` (Erstverbindung S2): die Box ist eben verbunden und holt sich die neueste Software.
  * `&koppel=1` (PFC200 Stufe 4): die Steuerung hat ein Koppelbild mit drei Stellplätzen; ohne es antwortet die Route
  * wie ein älteres Backend (keine Stellplätze).
+ * `?fall=engelhardt&lage=nb|dv|dv-unter-nb|not-aus` (Konzept Engelhardt): ein MAN, luox über die VoltPilot-Box
+ * (`d_kanal` 3) - mit dem Block „Vorrang an dieser Anlage“; `&koppel=1` gibt ihm den einen Stellplatz.
  * Belegt ist, was die Flächen fragen; alles Übrige antwortet „nichts da“ - die Bühne ruft nie eine Cloud.
  */
 const frage = new URLSearchParams(window.location.search);
-const fall = frage.get('fall') === 'buettner' ? 'buettner' : 'gore';
+const fallParam = frage.get('fall');
+const fall = fallParam === 'buettner' || fallParam === 'engelhardt' ? fallParam : 'gore';
+const lage: EngelhardtLage = ENGELHARDT_LAGEN.find((l) => l === frage.get('lage')) ?? 'nb';
 const flaeche = frage.get('flaeche') ?? 'steuerung';
 const gatewayForm = frage.get('form') === 'gateway';
 const teNr = Number(frage.get('te') ?? '2');
@@ -83,7 +94,9 @@ const mitKoppel = frage.get('koppel') === '1';
 
 const F = fall === 'gore'
   ? { s: gore(), w: goreWerte(), nv: goreNv(), entity: ENTITY_GORE, name: 'Gore' }
-  : { s: buettner(), w: buettnerWerte(), nv: buettnerNv(), entity: ENTITY_BUETTNER, name: 'Büttner/Engelhard' };
+  : fall === 'engelhardt'
+    ? { s: engelhardt(), w: engelhardtWerte(lage), nv: engelhardtNv(), entity: ENTITY_ENGELHARDT, name: 'Biogas Engelhardt' }
+    : { s: buettner(), w: buettnerWerte(), nv: buettnerNv(), entity: ENTITY_BUETTNER, name: 'Büttner/Engelhard' };
 // Die Werte altern nicht: die Bühne stellt ihre Lesungen auf „jetzt“.
 const jetzt = Date.now();
 const versatz = jetzt - Date.parse(JETZT);
@@ -214,7 +227,7 @@ function heuteVerlauf(): AnlagensteuerungVerlauf {
 
 const ok = <T,>(wert: T) => () => Promise.resolve(structuredClone(wert));
 // PFC200 Stufe 4: das Koppelbild lebt mit - ein angenommener Schalt-Test macht den Stellplatz freigabebereit.
-const koppel = mitKoppel ? koppelbildBuettner() : null;
+const koppel = !mitKoppel ? null : fall === 'engelhardt' ? koppelbildEngelhardt(lage) : koppelbildBuettner();
 let nv = F.nv;
 const belegt: Record<string, (...args: never[]) => Promise<unknown>> = {
   anlagensteuerungen: ok({ einrichtung: { moeglich: true, grund: null, boxen: [] }, steuerungen: [F.s] }),

@@ -13931,7 +13931,7 @@ paths:
       summary: Direktvermarkter und Einspeisemanagement ersetzen (UEMS EZ-6).
       description: >
         Recht `anlage.verwalten` an der Anlage. Ersetzt Direktvermarkter (Freitext), Kanal (`keiner` ·
-        `relais_ma` · `modbus`), Einspeisemanagement (`statisch` · `stufen` · `fernwirk`) und - nur bei
+        `relais_ma` · `modbus` · `box` = über die VoltPilot-Box), Einspeisemanagement (`statisch` · `stufen` · `fernwirk`) und - nur bei
         `statisch` - die Prozentgrenze, bei passender `expected_revision` (sonst 409).
       requestBody:
         required: true
@@ -32097,6 +32097,8 @@ components:
                     type: array
                     items: { type: string }
                     description: The reasons for nicht-bereit in the words of the image (German text, t_bits bit 4-9).
+                  kanal: { type: string, nullable: true, enum: [keiner, feste_grenze, stufen, fernwirktechnik, relais_ma, modbus, box, null], description: The way of the Vorgabe (erzeuger_vorgabe.kanal); null for a data gap and a bundle. }
+                  direktvermarkter: { type: string, nullable: true, description: "The Direktvermarkter by name (the plant's display name, else the name in the image), only when kanal is box: the partner of the box sends a limit, not an Abruf. Null otherwise." }
         vorgaben:
           type: object
           nullable: true
@@ -39630,7 +39632,7 @@ components:
         Eintrag wird nie überschrieben (ändern über PUT …/netz-vermarktung, anlage.verwalten).
       properties:
         direktvermarkter: { type: string, maxLength: 120, nullable: true }
-        direktvermarkter_kanal: { type: string, enum: [keiner, relais_ma, modbus, null], nullable: true }
+        direktvermarkter_kanal: { type: string, enum: [keiner, relais_ma, modbus, box, null], nullable: true }
         einspeisemanagement: { type: string, enum: [statisch, stufen, fernwirk, null], nullable: true }
         einspeisemanagement_prozent: { type: number, minimum: 0, maximum: 100, nullable: true, description: "Nur zum statischen Einspeisemanagement." }
     ErzeugungseinheitNeu:
@@ -39859,7 +39861,7 @@ components:
         site_id: { type: string, format: uuid }
         netzbetreiber: { type: string, nullable: true, description: "Vom Netzanschluss, an den die Anlage heute gebunden ist." }
         direktvermarkter: { type: string, nullable: true }
-        direktvermarkter_kanal: { type: string, nullable: true, enum: [keiner, relais_ma, modbus, null] }
+        direktvermarkter_kanal: { type: string, nullable: true, enum: [keiner, relais_ma, modbus, box, null] }
         einspeisemanagement: { type: string, nullable: true, enum: [statisch, stufen, fernwirk, null] }
         einspeisemanagement_prozent: { type: number, nullable: true }
         namen_aus_bild: { $ref: "#/components/schemas/NamenImBild" }
@@ -39886,7 +39888,7 @@ components:
       properties:
         expected_revision: { type: integer, minimum: 0 }
         direktvermarkter: { type: string, maxLength: 120, nullable: true }
-        direktvermarkter_kanal: { type: string, enum: [keiner, relais_ma, modbus, null], nullable: true }
+        direktvermarkter_kanal: { type: string, enum: [keiner, relais_ma, modbus, box, null], nullable: true }
         einspeisemanagement: { type: string, enum: [statisch, stufen, fernwirk, null], nullable: true }
         einspeisemanagement_prozent: { type: number, minimum: 0, maximum: 100, nullable: true }
     ErzeugerVorgabe:

@@ -4,7 +4,8 @@
  * folgt und ob sie für den Direktvermarkter bereit ist. Kein neuer Reiter; ohne Anlagensteuerung (oder an einem
  * älteren Backend) rendert die Karte nichts. Die Ableitungen stehen in `anlagensteuerung.ts`. Seit GE-3 führt der
  * Name jeder Einheit auf ihre eigene Seite (`einheitSeite.ts`). Seit PFC200 Stufe 4 trägt die Karte die Stellplätze
- * des Koppelbilds (`KoppelStellplaetze.tsx`).
+ * des Koppelbilds (`KoppelStellplaetze.tsx`), darüber - nur wenn der Direktvermarkter über die VoltPilot-Box kommt
+ * (`d_kanal` 3) - den Block „Vorrang an dieser Anlage“ (`VorrangAnDieserAnlage.tsx`, Konzept Engelhardt §5.4).
  */
 import type { Anlagensteuerung, AnlagensteuerungWerte, NetzVermarktung } from '../api';
 import {
@@ -16,6 +17,7 @@ import {
   type EinheitZeile,
 } from '../anlagensteuerung';
 import { KoppelStellplaetzeAnzeige } from '../components/KoppelStellplaetze';
+import { VorrangAnDieserAnlage } from '../components/VorrangAnDieserAnlage';
 import { einheitHref } from '../erzeugungseinheit';
 import { useAnlagensteuerung, useKoppelbild } from '../useAnlagensteuerung';
 import { useBoxRef } from '../useBoxRef';
@@ -90,6 +92,7 @@ export function AnlagensteuerungKarte({
           ))}
         </ul>
       )}
+      <VorrangAnDieserAnlage je={je} nv={nv} ebene="karte" geraetId={s.geraet_id} />
       {siteId && koppel.bild && (
         <KoppelStellplaetzeAnzeige
           bild={koppel.bild}

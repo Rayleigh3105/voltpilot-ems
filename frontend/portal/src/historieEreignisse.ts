@@ -517,6 +517,8 @@ export interface ChronikZeile {
    * Unterzeile statt im Titel (Kontoauszug), sonst bräche „Netzbetreiber · 60 %“ mitten im Wort um.
    */
   titelWert?: string | null;
+  /** Der Urheber beim Namen, wenn er einen hat (Direktvermarkter über die VoltPilot-Box) — am Telefon der Titel. */
+  titelWer?: string | null;
   /** Unter der Zahl: die Euro-Schätzung einer Vorgabe, nur wenn EZ-7 sie liefert. */
   zahlUnter?: string | null;
   /** Die Vorgabe hinter der Zeile (EZ-9) — mit `id` öffnet ein Tipp ihr Detail mit Rohsignalen und Zählerständen. */
@@ -771,19 +773,35 @@ function kwText(w: number): string {
   return `${zahlDe(w / 1000, 1)}${NB}kW`;
 }
 
+/**
+ * Über die VoltPilot-Box (Weg `box`, Konzept Engelhardt E2-A) schickt der Direktvermarkter eine Grenze, keinen
+ * Abruf — und die Zeile nennt ihn beim Namen, den die API mitliefert („luox energy · Grenze 40,0 kW“).
+ */
+function dvBox(art: VorgabenArt, v: HistoryVorgabe | null): boolean {
+  return art === 'direktvermarkter' && v?.kanal === 'box';
+}
+
+/** Der Urheber der Zeile: beim Direktvermarkter über die Box sein Name, sonst das Wort der Art. */
+export function vorgabeWer(art: VorgabenArt, v: HistoryVorgabe | null): string {
+  const name = dvBox(art, v) ? v?.direktvermarkter?.trim() : null;
+  return name || EREIGNIS_ARTEN[art].label;
+}
+
 /** Das Wort der Zeile: Urheber und Vorgabe. */
 export function vorgabeTitel(art: VorgabenArt, v: HistoryVorgabe | null): string {
   const wert = vorgabeWert(art, v);
-  return wert ? `${EREIGNIS_ARTEN[art].label} · ${wert}` : EREIGNIS_ARTEN[art].label;
+  const wer = vorgabeWer(art, v);
+  return wert ? `${wer} · ${wert}` : wer;
 }
 
-/** Die Vorgabe selbst: „60 %“, „Abruf 80,0 kW“, „Stopp“, bei „nicht bereit“ die Einheit — oder null. */
+/** Die Vorgabe selbst: „60 %“, „Abruf 80,0 kW“ (über die Box „Grenze 40,0 kW“), „Stopp“, bei „nicht bereit“ die Einheit — oder null. */
 function vorgabeWert(art: VorgabenArt, v: HistoryVorgabe | null): string | null {
   if (!v || v.luecken > 0 || v.id == null) return null;
   if (art === 'nicht-bereit') return v.einheitName ?? `Einheit ${v.teNr ?? '?'}`;
   if (art === 'direktvermarkter') {
     if (v.art === 'dv_stopp') return 'Stopp';
-    return v.vorgabeW != null ? `Abruf ${kwText(v.vorgabeW)}` : 'Abruf';
+    const wort = dvBox(art, v) ? 'Grenze' : 'Abruf';
+    return v.vorgabeW != null ? `${wort} ${kwText(v.vorgabeW)}` : wort;
   }
   if (v.art === 'abschaltung') return 'Abschaltung';
   if (v.art === 'q_vorgabe') return `cos${NB}φ`;
@@ -841,6 +859,7 @@ function vorgabenZeileTag(c: EreignisChip): ChronikZeile {
     info: c.info,
     titel: vorgabeTitel(art, v),
     titelWert: vorgabeWert(art, v),
+    titelWer: vorgabeWer(art, v),
     meta: meta.join(' · '),
     zahl,
     zahlUnter: art === 'nicht-bereit' ? null : euroText(v?.wertEur),
@@ -984,7 +1003,9 @@ export function vorgabeFakten(v: ErzeugerVorgabe): { label: string; value: strin
   out.push({ label: 'Dauer', value: dauerText(v.dauer_s / 60) });
   const vorgabe = [
     v.vorgabe_prozent != null ? `${zahlDe(v.vorgabe_prozent, 0)}${NB}%` : null,
-    v.vorgabe_w != null ? (v.urheber === 'direktvermarkter' ? `Abruf ${kwText(v.vorgabe_w)}` : kwText(v.vorgabe_w)) : null,
+    v.vorgabe_w != null
+      ? (v.urheber === 'direktvermarkter' ? `${v.kanal === 'box' ? 'Grenze' : 'Abruf'} ${kwText(v.vorgabe_w)}` : kwText(v.vorgabe_w))
+      : null,
   ].filter(Boolean);
   if (vorgabe.length) out.push({ label: 'Vorgabe', value: vorgabe.join(' · ') });
   out.push({ label: 'Ist im Mittel', value: v.ist_mittel_w == null ? '—' : kwText(v.ist_mittel_w) });

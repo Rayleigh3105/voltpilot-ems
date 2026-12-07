@@ -10,10 +10,13 @@ import { keycloak } from '../src/auth';
 import { derive } from '../src/topology';
 import { zustellwegeFixture } from './zustellwege-fixture';
 import {
+  ENGELHARDT_LAGEN,
+  ERZEUGER_FAELLE,
   erzeugerBeispiel,
   vorgabeDetailBeispiel,
   vorgabenHeuteBeispiel,
   vorgabenVerlaufBeispiel,
+  type EngelhardtLage,
   type ErzeugerFall,
 } from '../src/test/erzeugerFixtures';
 import type { HistoryRange } from '../src/api';
@@ -242,12 +245,16 @@ export function installHelpFixtures() {
   // Eine Erzeugeranlage an einer Anlagensteuerung (EZ-8, `cockpit-erzeuger.spec.ts`): `buettner` =
   // Biogas mit zwei Motoren, Netzbetreiber 60 %, Direktvermarkter ruft ab, kein Netzpunkt (EW-16 C);
   // `gore` = PV mit drei Wechselrichtern, Nulleinspeisung, Leitstelle getrennt. Ohne Speicher und Plan.
+  // `engelhardt&lage=nb|dv|dv-unter-nb|not-aus` = Biogas mit einem MAN, luox über die VoltPilot-Box (Konzept Engelhardt).
   const erzParam = params.get('erzeuger');
-  const erzFall: ErzeugerFall | null = erzParam === 'buettner' || erzParam === 'gore' ? erzParam : null;
+  const erzFall: ErzeugerFall | null = ERZEUGER_FAELLE.find((f) => f === erzParam) ?? null;
+  const erzLage: EngelhardtLage = ENGELHARDT_LAGEN.find((l) => l === params.get('lage')) ?? 'nb';
   if (erzFall) {
     Object.assign(site, erzFall === 'buettner'
       ? { name: 'Biogas Lindenhof', plantKind: 'direktvermarktung', maxFeedInKw: 99, netzladenErlaubt: false }
-      : { name: 'Solarpark Talweg', plantKind: 'eigenverbrauch', maxFeedInKw: null, netzladenErlaubt: false });
+      : erzFall === 'engelhardt'
+        ? { name: 'Biogas Engelhardt', plantKind: 'direktvermarktung', maxFeedInKw: 100, netzladenErlaubt: false }
+        : { name: 'Solarpark Talweg', plantKind: 'eigenverbrauch', maxFeedInKw: null, netzladenErlaubt: false });
     Object.assign(sites[0], site);
   }
   const ohneBilanz = <T extends object>(b: T) => ({ ...b, pvKwh: null, loadKwh: null, gridImportKwh: null, gridExportKwh: null,
@@ -291,7 +298,7 @@ export function installHelpFixtures() {
       : result(history),
     schedule: erzFall ? async () => { throw new Error('Diese Anlage hat keinen Fahrplan'); } : result(plan),
     // Jeder Abruf eine frische Lesung (sonst altert die Bühne nach zwei Minuten in „veraltet“).
-    erzeugerJetzt: async () => (erzFall ? erzeugerBeispiel(erzFall, new Date()) : null), siteAssets: result([asset, { ...asset, id: 'help-pv', type: 'pv', capacityKwh: null, pvCapacityKwp: 10, moduleCount: 25 }]),
+    erzeugerJetzt: async () => (erzFall ? erzeugerBeispiel(erzFall, new Date(), erzLage) : null), siteAssets: result([asset, { ...asset, id: 'help-pv', type: 'pv', capacityKwh: null, pvCapacityKwp: 10, moduleCount: 25 }]),
     siteEntities: result({ registry: { revision: '1', composedAt: NOW, deviceId: 'help-box', reportedRevision: '1', reportedAt: NOW }, entities: erzFall ? entities.filter((e) => e.id === 'help-grid') : wallbox ? [...entities, wallboxEntity] : entities, localSetup, staleOnDevice: [] }),
     topology: result(topology), usageProfile: result({ usageProfile: 'private', derivedProfile: 'private', override: null,
       emphasis: { money: 'prominent', peak: 'visible', flow: 'prominent', devices: 'prominent' },

@@ -81,6 +81,26 @@ export function useAnlagensteuerung(siteId: string | null, mitWerten = true, mit
   };
 }
 
+/**
+ * Netz und Vermarktung der Anlage (Geräteseite, Block „Vorrang an dieser Anlage“): einmal je Anlage und nur, solange
+ * `noetig` - die Namen ändern sich nicht im Takt der Werte. `null` = nicht geladen, nicht lesbar oder nicht nötig.
+ */
+export function useNetzVermarktung(siteId: string | null, noetig: boolean): NetzVermarktung | null {
+  const [nv, setNv] = useState<{ site: string; nv: NetzVermarktung | null } | null>(null);
+  useEffect(() => {
+    if (!siteId || !noetig) return;
+    let aktiv = true;
+    api.netzVermarktung(siteId).then(
+      (v) => aktiv && setNv({ site: siteId, nv: v }),
+      () => undefined,
+    );
+    return () => {
+      aktiv = false;
+    };
+  }, [siteId, noetig]);
+  return noetig && nv?.site === siteId ? nv.nv : null;
+}
+
 /** Die jüngsten Werte EINER Anlagensteuerung (Geräteseite); `null` = noch nicht geladen oder nicht lesbar. */
 export function useAnlagensteuerungWerte(siteId: string | null, geraetId: string | null): AnlagensteuerungWerte | null {
   const [werte, setWerte] = useState<AnlagensteuerungWerte | null>(null);

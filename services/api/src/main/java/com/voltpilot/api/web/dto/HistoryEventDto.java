@@ -161,6 +161,11 @@ public record HistoryEventDto(
             int unvollstaendig,
             int luecken,
             Integer weitereWechsel,
-            List<String> gruende) {
+            List<String> gruende,
+            /** Der Weg der Vorgabe (Wort von {@code erzeuger_vorgabe.kanal}); {@code null} im Bündel und in einer Lücke. */
+            String kanal,
+            /** Der Direktvermarkter beim Namen (Anzeige der Anlage, sonst das Bild) — nur bei {@code kanal} „box“: der
+             * Partner der Box schickt eine Grenze, keinen Abruf (Konzept Engelhardt, E2-A); sonst {@code null}. */
+            String direktvermarkter) {
     }
 }

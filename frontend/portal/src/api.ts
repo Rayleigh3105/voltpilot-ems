@@ -1004,6 +1004,10 @@ export interface HistoryVorgabe {
   weitereWechsel: number | null;
   /** Die Gründe für „nicht bereit“ als Text des Bilds. */
   gruende: string[];
+  /** Der Weg der Vorgabe (Wort von `erzeuger_vorgabe.kanal`); `null` im Bündel und in einer Lücke, fehlt bei einem älteren Backend. */
+  kanal?: string | null;
+  /** Nur beim Weg `box`: der Direktvermarkter beim Namen — sein Partner schickt eine Grenze, keinen Abruf. */
+  direktvermarkter?: string | null;
 }
 
 /**
@@ -9377,7 +9381,8 @@ export interface UemsGeraetTeil {
 // Die Ableitungen für Steuerung, Geräteseite und Einstellungen stehen in `anlagensteuerung.ts` (EZ-10).
 
 export type ErzeugungseinheitArt = 'pv_wechselrichter' | 'bhkw_motor';
-export type DirektvermarkterKanal = 'keiner' | 'relais_ma' | 'modbus';
+/** `box` = über die VoltPilot-Box (Erzeuger-Registerbild `d_kanal` 3, Berichtigung vom 07.12.2026). */
+export type DirektvermarkterKanal = 'keiner' | 'relais_ma' | 'modbus' | 'box';
 export type Einspeisemanagement = 'statisch' | 'stufen' | 'fernwirk';
 
 /** Eine Erzeugungseinheit (Wechselrichter oder BHKW-Motor) mit ihrer TE-Nr. im Registerbild. */

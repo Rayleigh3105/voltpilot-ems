@@ -16,7 +16,7 @@ import {
   vorgabeSpuren,
   type ErzeugerJetzt,
 } from './erzeuger';
-import { erzeugerBeispiel, vorgabenHeuteBeispiel } from './test/erzeugerFixtures';
+import { erzeugerBeispiel, vorgabenHeuteBeispiel, type EngelhardtLage } from './test/erzeugerFixtures';
 
 const NOW = new Date(2026, 9, 21, 15, 44, 0);
 const sp = (s: string) => s.replace(/ /g, ' ');
@@ -306,5 +306,97 @@ describe('Erzeugung im Detail — je Einheit auf ihre Seite (GE-3)', () => {
     expect(erzeugerBuehne(j, erzeugerLage(j, NOW), null, NOW, href).liste?.zeilen[0].href).toBe(href(1));
     // Ohne Weg (keine Box, noch keine Entität) bleibt die Liste, wie sie war.
     expect(einheitenListe(erzeugerLage(j, NOW))!.zeilen.every((z) => z.href == null)).toBe(true);
+  });
+});
+
+/**
+ * Engelhardt (Konzept vp-engelhardt-dv-regelung-konzept, E1 = A, E2 = A): luox kommt über die VoltPilot-Box
+ * (`d_kanal` 3), schickt eine Obergrenze statt eines Abrufs und heißt überall beim Namen. Die Lagen der Runde 2.
+ */
+describe('Engelhardt: Direktvermarkter über die VoltPilot-Box', () => {
+  const lage = (l: EngelhardtLage) => erzeugerLage(erzeugerBeispiel('engelhardt', NOW, l), NOW);
+
+  it('Netzbetreiber strenger: der Satz sagt, wer Vorrang hat; kein luox-Chip, solange luox nicht bindet', () => {
+    const l = lage('nb');
+    expect(l.dv).toMatchObject({ kanal: 3, abruf: true, sollKw: 80 });
+    expect(sp(erzeugerSatz(l))).toBe(
+      'Der Netzbetreiber begrenzt die Anlage auf 60 %. Sie erzeugt 59,7 kW. luox energy wollte 80,0 kW – der Netzbetreiber hat Vorrang.',
+    );
+    expect(erzeugerStatus(l).map((x) => sp(x.text))).toEqual(['Netzbetreiber begrenzt 60 %']);
+    const k = erzeugerKette(l, NOW);
+    expect(k.glieder.map((g) => g.kurz && sp(g.kurz))).toEqual(['NB 60 %', 'luox energy 80,0 kW', null]);
+    expect(sp(k.glieder[1].text)).toBe('luox energy 80,0 kW');
+    expect(k.glieder.map((g) => g.bindet)).toEqual([true, false, false]);
+    expect(k.pille).toEqual({ text: 'NB strenger', ton: 'info' });
+  });
+
+  it('luox begrenzt auf 40 kW: „begrenzt“ statt „ruft ab“, der Chip nennt luox', () => {
+    const l = lage('dv');
+    expect(sp(erzeugerSatz(l))).toBe('luox energy begrenzt die Anlage auf 40,0 kW. Sie erzeugt 39,8 kW.');
+    expect(erzeugerStatus(l).map((x) => sp(x.text))).toEqual(['luox energy begrenzt auf 40,0 kW']);
+    expect(erzeugerKette(l, NOW).glieder[1].bindet).toBe(true);
+    const b = erzeugerBlatt(l, NOW, null);
+    expect(sp(b.warum[0][1])).toBe('40,0 kW – die Grenze von luox energy');
+  });
+
+  it('luox 30 kW unter dem Deckel 60 % (E1 = A): beide Chips, Satz mit dem Deckel, „DV strenger“', () => {
+    const l = lage('dv-unter-nb');
+    expect(sp(erzeugerSatz(l))).toBe(
+      'luox energy begrenzt die Anlage auf 30,0 kW; der Netzbetreiber lässt höchstens 60 % zu. Sie erzeugt 29,9 kW.',
+    );
+    expect(erzeugerStatus(l).map((x) => sp(x.text))).toEqual(['Netzbetreiber begrenzt 60 %', 'luox energy begrenzt auf 30,0 kW']);
+    expect(erzeugerKette(l, NOW).pille).toEqual({ text: 'DV strenger', ton: 'info' });
+    expect(sp(erzeugerBlatt(l, NOW, null).warum[0][1])).toBe('30,0 kW – luox energy ist strenger als der Netzbetreiber');
+  });
+
+  it('Warum-Blatt: „Grenze seit …“, „strenger als luox energy“, „Weg des DV: über die VoltPilot-Box“', () => {
+    const l = lage('nb');
+    const b = erzeugerBlatt(l, NOW, null);
+    expect(b.zeilen.map((z) => [z.titel, sp(z.unter)])).toEqual([
+      ['Netzbetreiber', 'N-ERGIE Netz GmbH · Leitstelle 60 % · seit 15:04'],
+      ['Direktvermarkter', 'luox energy · Grenze seit 14:29 · bereit ✓'],
+      ['Anlage', 'folgt ✓ · 1 von 1 Motoren läuft'],
+    ]);
+    expect(sp(b.warum[0][1])).toBe('60,0 kW – der Netzbetreiber ist strenger als luox energy');
+    expect(b.grenze).toContainEqual(['Weg des DV', 'über die VoltPilot-Box']);
+    expect(JSON.stringify(b)).not.toContain('Abruf');
+  });
+
+  it('NOT-AUS der N-ERGIE (quelle_p 1, n_bits Bit 3, Zustand 0) ist eine Abschaltung des Netzbetreibers - nie „Not-Aus vor Ort“', () => {
+    const l = lage('not-aus');
+    expect(l.quelle).toBe('netzbetreiber');
+    expect(l.nb.notAus).toBe(true);
+    expect(l.zustand).toBe('aus');
+    expect(erzeugerSatz(l)).toBe('Der Netzbetreiber hat die Anlage abgeschaltet.');
+    expect(erzeugerStatus(l).map((x) => x.text)).toEqual(['Netzbetreiber schaltet ab', 'Anlage nicht bereit']);
+    expect(l.nichtBereit).toBe('dem Direktvermarkter nicht bereit gemeldet: Vorgabe des Netzbetreibers');
+    expect(l.einheiten[0]).toMatchObject({ zustand: 'aus', gruende: ['Vorgabe des Netzbetreibers'] });
+    const alles = JSON.stringify([erzeugerSatz(l), erzeugerStatus(l), erzeugerKette(l, NOW), erzeugerBlatt(l, NOW, null), l.nichtBereit]);
+    expect(alles).not.toContain('vor Ort');
+  });
+
+  it('ohne Grenze von luox steht „keine Grenze“ statt „kein Abruf“; ohne Namen bleibt das Wort „Direktvermarkter“', () => {
+    const ohne = mit('buettner', (j) => { j.werte[P.dvKanal].wert = 3; j.werte[P.dvBits].wert = 0b01001; });
+    const l = erzeugerLage({ ...ohne, direktvermarkter: null }, NOW);
+    const k = erzeugerKette(l, NOW);
+    expect(k.glieder.map((g) => g.kurz && sp(g.kurz))[1]).toBe('Direktvermarkter keine Grenze');
+    expect(sp(erzeugerBlatt(l, NOW, null).zeilen[1].unter)).toContain('keine Grenze');
+  });
+
+  it('ohne gültigen Sollwert von luox: kein „wollte —“; bindet luox, nennt der Satz die wirksame Grenze des Bilds', () => {
+    const ohneSoll = (l: EngelhardtLage) => {
+      const j = erzeugerBeispiel('engelhardt', NOW, l);
+      j.werte[P.dvSollW] = { ...j.werte[P.dvSollW], wert: null, qualitaet: 'invalid' };
+      return erzeugerLage(j, NOW);
+    };
+    expect(sp(erzeugerSatz(ohneSoll('nb')))).toBe('Der Netzbetreiber begrenzt die Anlage auf 60 %. Sie erzeugt 59,7 kW.');
+    expect(sp(erzeugerSatz(ohneSoll('dv')))).toBe('luox energy begrenzt die Anlage auf 40,0 kW. Sie erzeugt 39,8 kW.');
+    expect(erzeugerStatus(ohneSoll('dv')).map((x) => sp(x.text))).toEqual(['luox energy begrenzt auf 40,0 kW']);
+  });
+
+  it('Relais/Modbus bleiben beim Abruf: Büttner sagt weiter „ruft ab“ und „Abruf“', () => {
+    const l = erzeugerLage(erzeugerBeispiel('buettner', NOW), NOW);
+    expect(erzeugerStatus(l).map((x) => x.text)).toContain('Direktvermarkter ruft ab');
+    expect(sp(erzeugerBlatt(l, NOW, null).zeilen[1].unter)).toContain('Abruf seit');
   });
 });

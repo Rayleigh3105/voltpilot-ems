@@ -132,7 +132,7 @@ export interface ErzeugerLage {
     gehalten: boolean;
   };
   dv: {
-    /** 0 keiner · 1 Relais und mA · 2 Modbus. */
+    /** 0 keiner · 1 Relais und mA · 2 Modbus · 3 über die VoltPilot-Box. */
     kanal: number | null;
     abruf: boolean;
     stopp: boolean;
@@ -302,6 +302,15 @@ const hatNb = (l: ErzeugerLage) => (l.nb.kanal ?? 0) > 0;
 /** `n_bits` Bit 0 = 0: Wort 24 ist der Ersatzwert der Steuerung, nie „der Netzbetreiber begrenzt auf 100 %“. */
 const OHNE_VORGABE = 'keine gültige Vorgabe';
 const hatDv = (l: ErzeugerLage) => (l.dv.kanal ?? 0) > 0;
+/**
+ * Weg 3 = über die VoltPilot-Box (Konzept Engelhardt, E2-A): der Partner schickt eine Obergrenze, keinen Abruf, und
+ * heißt beim Namen, wenn die Anlage ihn kennt — sonst bleibt das Wort „Direktvermarkter“.
+ */
+const dvBox = (l: ErzeugerLage) => l.dv.kanal === 3;
+const dvWer = (l: ErzeugerLage) => (dvBox(l) && l.direktvermarkterName ? l.direktvermarkterName : 'Direktvermarkter');
+const derDv = (l: ErzeugerLage) => (dvBox(l) && l.direktvermarkterName ? l.direktvermarkterName : 'der Direktvermarkter');
+/** Die Grenze des Partners: sein Sollwert, und bindet er, ohne gültigen Sollwert die wirksame Grenze des Bilds. */
+const dvGrenzeKw = (l: ErzeugerLage) => l.dv.sollKw ?? (l.quelle === 'direktvermarkter' ? l.grenzeKw : null);
 /** Leistung, die die Grenze des Netzbetreibers bedeutet (% der installierten Leistung). */
 export function nbKw(l: ErzeugerLage): number | null {
   return l.nb.prozent == null || l.installiertKw == null ? null : (l.nb.prozent / 100) * l.installiertKw;
@@ -345,7 +354,10 @@ export function erzeugerStatus(l: ErzeugerLage): ErzeugerStatus[] {
   if (hatNb(l) && l.nb.notAus) z.push({ key: 'nb', text: 'Netzbetreiber schaltet ab', ton: 'warn' });
   else if (hatNb(l) && l.nb.begrenzt && l.nb.prozent != null) z.push({ key: 'nb', text: `Netzbetreiber begrenzt ${prozent(l.nb.prozent)}`, ton: 'tint' });
   if (hatDv(l) && l.dv.stopp) z.push({ key: 'dv', text: 'Direktvermarkter stoppt', ton: 'tint' });
-  else if (hatDv(l) && l.dv.abruf) z.push({ key: 'dv', text: 'Direktvermarkter ruft ab', ton: 'tint' });
+  else if (hatDv(l) && l.dv.abruf && dvBox(l)) {
+    // Eine Grenze über die Box ist nur dann ein Zustand der Anlage, wenn sie gerade bindet.
+    if (l.quelle === 'direktvermarkter') z.push({ key: 'dv', text: `${dvWer(l)} begrenzt auf ${kw(dvGrenzeKw(l))}`, ton: 'tint' });
+  } else if (hatDv(l) && l.dv.abruf) z.push({ key: 'dv', text: 'Direktvermarkter ruft ab', ton: 'tint' });
   if (l.nb.gehalten) z.push({ key: 'leitstelle', text: 'Leitstelle getrennt', ton: 'warn' });
   if (l.nichtBereit) z.push({ key: 'bereit', text: 'Anlage nicht bereit', ton: 'warn' });
   return z;
@@ -398,8 +410,8 @@ export function erzeugerKette(l: ErzeugerLage, now: Date): ErzeugerKette {
     });
   }
   if (hatDv(l)) {
-    const wert = l.dv.stopp ? 'Stopp' : l.dv.abruf ? kw(l.dv.sollKw) : 'kein Abruf';
-    g.push({ key: 'dv', titel: 'Direktvermarkter', kurz: `DV ${wert}`, text: `Direktvermarkter ${wert}`, ton: 'ruhig', bindet: l.quelle === 'direktvermarkter' });
+    const wert = l.dv.stopp ? 'Stopp' : l.dv.abruf ? kw(l.dv.sollKw) : dvBox(l) ? 'keine Grenze' : 'kein Abruf';
+    g.push({ key: 'dv', titel: 'Direktvermarkter', kurz: `${dvBox(l) ? dvWer(l) : 'DV'} ${wert}`, text: `${dvWer(l)} ${wert}`, ton: 'ruhig', bindet: l.quelle === 'direktvermarkter' });
   }
   const eigen = eigenWort(l);
   if (eigen) {
@@ -444,7 +456,7 @@ export interface ErzeugerBlatt {
 }
 
 const KANAL_NB = ['', 'feste Grenze', 'Stufe', 'Leitstelle'];
-const KANAL_DV = ['', 'Relais und 4–20 mA', 'Modbus'];
+const KANAL_DV = ['', 'Relais und 4–20 mA', 'Modbus', 'über die VoltPilot-Box'];
 const NF3 = new Intl.NumberFormat('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 3 });
 
 /** Dauer in Worten: „2 h 42 min“, „35 min“. */
@@ -461,9 +473,10 @@ function esGilt(l: ErzeugerLage): string {
   const wert = kw(l.grenzeKw);
   switch (l.quelle) {
     case 'netzbetreiber':
-      return l.dv.abruf ? `${wert} – der Netzbetreiber ist strenger als der Direktvermarkter` : `${wert} – die Vorgabe des Netzbetreibers`;
+      return l.dv.abruf ? `${wert} – der Netzbetreiber ist strenger als ${derDv(l)}` : `${wert} – die Vorgabe des Netzbetreibers`;
     case 'direktvermarkter':
-      return l.nb.begrenzt ? `${wert} – der Direktvermarkter ist strenger als der Netzbetreiber` : `${wert} – der Abruf des Direktvermarkters`;
+      return l.nb.begrenzt ? `${wert} – ${derDv(l)} ist strenger als der Netzbetreiber`
+        : dvBox(l) ? `${wert} – die Grenze von ${dvWer(l)}` : `${wert} – der Abruf des Direktvermarkters`;
     case 'netzpunkt':
       return `${wert} – die Anlage regelt selbst am Netzpunkt${eigenWort(l) === 'Nulleinspeisung' ? ' (Nulleinspeisung)' : ''}`;
     case 'hand':
@@ -494,7 +507,9 @@ export function erzeugerBlatt(l: ErzeugerLage, now: Date, heute: GeregeltZeile[]
     });
   }
   if (hatDv(l)) {
-    const stand = l.dv.stopp ? 'Stopp' : l.dv.abruf ? `Abruf ${seit(l.dv.seit) ?? ''}`.trim() : 'kein Abruf';
+    const stand = l.dv.stopp ? 'Stopp'
+      : l.dv.abruf ? `${dvBox(l) ? 'Grenze' : 'Abruf'} ${seit(l.dv.seit) ?? ''}`.trim()
+        : dvBox(l) ? 'keine Grenze' : 'kein Abruf';
     const bereit = l.dv.bereit == null ? null : l.dv.bereit ? 'bereit ✓' : 'nicht bereit';
     zeilen.push({
       key: 'dv', titel: 'Direktvermarkter', farbe: 'markt',
@@ -548,8 +563,14 @@ export function erzeugerSatz(l: ErzeugerLage): string {
       : l.erzeugungKw != null ? ` Sie erzeugt ${kw(l.erzeugungKw)}.` : '';
   switch (l.quelle) {
     case 'netzbetreiber':
-      return l.nb.notAus ? 'Der Netzbetreiber hat die Anlage abgeschaltet.' : `Der Netzbetreiber begrenzt die Anlage auf ${prozent(l.nb.prozent)}.${fluss}`;
+      if (l.nb.notAus) return 'Der Netzbetreiber hat die Anlage abgeschaltet.';
+      return `Der Netzbetreiber begrenzt die Anlage auf ${prozent(l.nb.prozent)}.${fluss}`
+        + (dvBox(l) && l.dv.abruf && l.dv.sollKw != null ? ` ${dvWer(l)} wollte ${kw(l.dv.sollKw)} – der Netzbetreiber hat Vorrang.` : '');
     case 'direktvermarkter':
+      if (dvBox(l)) {
+        return `${dvWer(l)} begrenzt die Anlage auf ${kw(dvGrenzeKw(l))}`
+          + `${l.nb.begrenzt && l.nb.prozent != null ? `; der Netzbetreiber lässt höchstens ${prozent(l.nb.prozent)} zu` : ''}.${fluss}`;
+      }
       return `Der Direktvermarkter ruft ${kw(l.dv.sollKw)} ab.${fluss}`;
     case 'netzpunkt':
       return eigenWort(l) === 'Nulleinspeisung'
