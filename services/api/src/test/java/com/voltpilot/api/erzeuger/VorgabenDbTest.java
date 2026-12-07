@@ -390,6 +390,38 @@ class VorgabenDbTest {
         return BigDecimal.valueOf(ct / 100.0).setScale(2, java.math.RoundingMode.HALF_UP);
     }
 
+    /**
+     * Berichtigung vom 07.12.2026 (Engelhardt, E2-A): meldet die Steuerung den Direktvermarkter über die VoltPilot-Box
+     * (d_kanal 3), schreibt der Läufer die Vorgabe mit Kanal {@code box} — die Prüfung der Tabelle kennt das Wort
+     * (V20261207190000), ebenso die des eingetragenen Wegs.
+     */
+    @Test
+    void einDirektvermarkterUeberDieBoxWirdMitKanalBoxGeschrieben() {
+        Welt w = welt("Vorgaben-Box");
+        AnlagensteuerungDto.Anlagensteuerung s = gore(w);
+        Instant t0 = Instant.now().truncatedTo(ChronoUnit.MINUTES).minus(30, ChronoUnit.MINUTES);
+        Map<String, Number> box = mit(goreBild(), "erzeuger.dv.d_kanal", 3, "erzeuger.dv.d_bits", 27,
+                "erzeuger.dv.d_soll_w", 100000, "erzeuger.dv.d_zaehler", 3, "erzeuger.wirkung.quelle_p", 2,
+                "erzeuger.wirkung.p_grenze_w", 100000);
+        for (int sek = 0; sek < 60; sek += 5) {
+            lesung(w, s.entityId(), t0.plusSeconds(sek), mit(box, "erzeuger.dv.d_seit_s", 600 + sek,
+                    "erzeuger.nb.n_seit_s", 340 + sek));
+        }
+
+        laeufer().lauf(Instant.now());
+
+        ErzeugerVorgabenDto.Chronik c = als(w.tenant(), () -> vorgaben.chronik(w.site(), null, null, null, null));
+        assertThat(c.vorgaben()).filteredOn(v -> "direktvermarkter".equals(v.urheber()) && v.teNr() == null)
+                .singleElement().satisfies(v -> {
+                    assertThat(v.art()).isEqualTo("dv_aktivierung");
+                    assertThat(v.kanal()).isEqualTo("box");
+                    assertThat(v.bindung()).isEqualTo("bindend");
+                });
+        assertThat(root.queryForObject("SELECT pg_get_constraintdef(oid) FROM pg_constraint "
+                + "WHERE conname = 'anlage_netz_vermarktung_chk' AND conrelid = 'anlage_netz_vermarktung'::regclass",
+                String.class)).contains("'box'::text");
+    }
+
     @Test
     void beideProtokollTabellenBehaltenZehnJahreOhneKompression() {
         for (String tabelle : List.of("erzeuger_vorgabe", "erzeuger_vorgabe_luecke")) {

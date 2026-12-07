@@ -127,6 +127,16 @@ läuft), `erzeuger_vorgabe_luecke` („n weitere Wechsel während einer Datenlü
   Mit freigegebenem Stellplatz sagt der Satz der Karte nicht mehr „liest nur“ (`steuerSatz`, dritter Parameter).
   Freigabe und Rücknahme antworten mit dem frischen Koppelbild, die Seite übernimmt es ohne zweiten Abruf.
   Bühne: `e2e/anlagensteuerung.html?koppel=1`.
+- **Direktvermarkter über die VoltPilot-Box (`d_kanal` 3, Konzept Engelhardt E1/E2 = A):** der Partner der Box
+  schickt eine Obergrenze, keinen Abruf. Cockpit (`erzeuger.ts`): Name statt „Direktvermarkter“ in Satz, Kette,
+  „Es gilt“ und Chip, „Grenze“ statt „Abruf“; der Chip nur, solange er bindet (`quelle_p` 2), sonst sagt der Satz
+  „… wollte X – der Netzbetreiber hat Vorrang“. Block „Vorrang an dieser Anlage“ an Karte und Karte „Gerät“
+  (`components/VorrangAnDieserAnlage.tsx`, rein `vorrangAnlage.ts`, CSS-Präfix `vp-vorrang-`, `vp-vr-` gehört dem
+  Verlauf): vier Stellen, Status nur aus dem Bild, ohne Lesung „unbekannt“. Der NOT-AUS des Netzbetreibers ist
+  `quelle_p` 1 mit `n_bits` Bit 3 — nie „Not-Aus vor Ort“ (`quelle_p` 5). EZ-8 im Wählen-Schritt der Direktvermarktung:
+  bei Weg `box` der ruhige Satz (`direktvermarktung.ts` `ez8Satz`), kein Hinweis auf einen bisherigen Vertrag.
+  Bühnen: `e2e/anlagensteuerung.html?fall=engelhardt&lage=nb|dv|dv-unter-nb|not-aus&koppel=1`,
+  `e2e/help.html?erzeuger=engelhardt&lage=…`.
 - **Strom & Geld** (`NetzVermarktungFormen.tsx`): beide PUT ersetzen alles — jedes Formular schickt das Übrige
   unverändert mit.
 - **Verlauf › Messwerte:** `GET …/anlagensteuerungen/{geraetId}/verlauf` (Rohwerte, Frist 90 Tage, Eimer der
@@ -251,6 +261,10 @@ Art“, je Einheit/Monat), Detail `VorgabeDetail.tsx`, Routen und CSV in `erzeug
   die Ereignisse ab der Woche sind Tagesbündel — ihre Summe zählte eine Vorgabe über Mitternacht doppelt.
 - ⚠ **Was in die Spur kommt:** Netzbetreiber und Direktvermarkter der ganzen Anlage, „nicht bereit“ je Einheit; die
   Abrufe je Einheit nur unter „je Einheit“, Automatik/Hand/Ersatzwert/Schutz nur in Chronik-Route und CSV.
+- **Weg `box`:** `vorgabe.kanal` und `vorgabe.direktvermarkter` (Name aus `anlage_netz_vermarktung`, Anzeige vor
+  Bild; nur bei `box`) — Text „luox energy begrenzt auf 40,0 kW“, Zeile „luox energy · Grenze 40,0 kW“; im Bündel
+  beide `null`. `AnlagensteuerungService.DV_KANAELE` ist der Zwilling des Vokabulars von `d_kanal`
+  (`AnlagensteuerungRegelnTest`).
 - ⚠ **Zwilling:** `Ereignisse.VORGABEN_ARTEN` ↔ `historieEreignisse.ts` `VORGABEN_ARTEN`; der Client verwirft eine
   unbekannte Art still — `historieEreignisse.test.ts` liest die Arten aus `openapi.yaml`.
 - ⚠ **Hausbilanz erst seit dem Box-Release mit EZ-17 Scheibe 1:** eine Erzeugeranlage hat ihre Messreihe für

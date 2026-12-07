@@ -23,6 +23,7 @@ import { DIREKTVERMARKTUNG } from '../glossar';
 import { api } from '../apiVoll';
 import {
   anzeige,
+  ez8Satz,
   fortschrittIndex,
   FORTSCHRITT_STATIONEN,
   verbindungsbild,
@@ -183,17 +184,17 @@ function EinrichtenModal({ site, status, onClose, onFertig }: {
   const gewaehlt = status.partner ?? status.katalog.find((p) => p.partner === partner) ?? null;
   // EZ-8-Abgleich (kein Datenbezug, keine Sperre): das ältere, hardwaregestützte
   // Feld der Anlagensteuerung ist eine ANDERE, von VoltPilot nicht verwaltete Beziehung - nur eine
-  // ruhige Zeile im Wählen-Schritt, solange die Anlage eines trägt.
-  const [ez8Name, setEz8Name] = useState<string | null>(null);
+  // ruhige Zeile im Wählen-Schritt, solange die Anlage eines trägt. Über die VoltPilot-Box (Weg `box`) ist es
+  // derselbe Anschluss - dann sagt die Zeile, dass die Steuerung die Vorgabe über diese Box annimmt (`ez8Satz`).
+  const [ez8, setEz8] = useState<{ kanal: string | null; name: string | null } | null>(null);
   useEffect(() => {
     let aktiv = true;
     api.netzVermarktung(site.id).then((n) => {
-      if (aktiv && n?.direktvermarkter_kanal && n.direktvermarkter_kanal !== 'keiner' && n.direktvermarkter) {
-        setEz8Name(n.direktvermarkter);
-      }
+      if (aktiv && n) setEz8({ kanal: n.direktvermarkter_kanal, name: n.direktvermarkter });
     }, () => undefined);
     return () => { aktiv = false; };
   }, [site.id]);
+  const ez8Zeile = ez8 ? ez8Satz(ez8.kanal, ez8.name, gewaehlt?.name ?? null) : null;
 
   const waehlen = async () => {
     if (!partner) {
@@ -237,11 +238,9 @@ function EinrichtenModal({ site, status, onClose, onFertig }: {
       {schritt === 'waehlen' && (
         <div className="vp-dv-schritt">
           <h3>Wer vermarktet Ihren Strom?</h3>
-          {ez8Name && (
-            <p className="vp-dv-hinweis">
-              Diese Anlage hat bereits einen Direktvermarkter ({ez8Name}) über die Anlagensteuerung.
-              Wechseln Sie zu {gewaehlt?.name ?? 'einem neuen Partner'}, beenden Sie den bisherigen
-              Vertrag dort.
+          {ez8Zeile && (
+            <p className="vp-dv-hinweis" data-testid="dv-ez8">
+              {ez8Zeile}
             </p>
           )}
           <ul className="vp-dv-partnerliste">

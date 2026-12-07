@@ -558,6 +558,15 @@ public final class Ereignisse {
      */
     public static List<HistoryEventDto> vorgaben(HistoryRange range, HistoryRange.Window window,
             List<Zeile> zeilen, List<LueckeZeile> luecken) {
+        return vorgaben(range, window, zeilen, luecken, null);
+    }
+
+    /**
+     * Wie oben; {@code direktvermarkter} ist der Name des Direktvermarkters an der Anlage (oder {@code null}). Eine
+     * Vorgabe über die VoltPilot-Box (Kanal „box“) nennt ihn beim Namen und heißt Grenze, nicht Abruf.
+     */
+    public static List<HistoryEventDto> vorgaben(HistoryRange range, HistoryRange.Window window,
+            List<Zeile> zeilen, List<LueckeZeile> luecken, String direktvermarkter) {
         List<HistoryEventDto> out = new ArrayList<>();
         if (range == HistoryRange.DAY) {
             LocalDate tag = window.from().atZone(HistoryRange.ZONE).toLocalDate();
@@ -566,7 +575,7 @@ public final class Ereignisse {
                 if (art == null || !VorgabenZaehlung.beruehrt(z, window.from(), window.to())) {
                     continue;
                 }
-                out.add(vorgabe(art, z, window.from(), window.to(), tag));
+                out.add(vorgabe(art, z, window.from(), window.to(), tag, direktvermarkter));
             }
             for (LueckeZeile l : luecken) {
                 String art = lueckenArt(l);
@@ -608,16 +617,19 @@ public final class Ereignisse {
     }
 
     /** Eine Vorgabe im Tag: ihr Anteil am Tag, wie ihn die Zählung rechnet. */
-    private static HistoryEventDto vorgabe(String art, Zeile z, Instant von, Instant bis, LocalDate tag) {
+    private static HistoryEventDto vorgabe(String art, Zeile z, Instant von, Instant bis, LocalDate tag,
+            String direktvermarkter) {
         ErzeugerVorgabenDto.Gruppe anteil = VorgabenZaehlung.gruppen(List.of(z), von, bis, tag, tag).get(0);
         Instant start = max(z.beginn(), von);
         Instant end = max(start, min(z.belegtBis(), bis));
         BigDecimal energie = anteil.energieKwh();
-        return new HistoryEventDto(art, start, end, vorgabeSatz(art, z, energie), energie,
+        String partner = box(z) ? direktvermarkter : null;
+        return new HistoryEventDto(art, start, end, vorgabeSatz(art, z, energie, partner), energie,
                 energie == null ? null : "kWh", false, anteil.dauerS() / 60, 1, 1, List.of(),
                 new HistoryEventDto.Vorgabe(z.id(), z.urheber(), z.art(), z.teNr(), z.einheitName(), z.beginn(),
                         z.beginnGenau(), z.ende(), z.ende() == null, z.vorgabeProzent(), z.vorgabeW(), z.bindung(),
-                        anteil.wertEur(), z.unvollstaendig() ? 1 : 0, 0, null, gruende(z.gruende())));
+                        anteil.wertEur(), z.unvollstaendig() ? 1 : 0, 0, null, gruende(z.gruende()), z.kanal(),
+                        partner));
     }
 
     /** Eine Datenlücke, in der der Zähler eines Urhebers weitere Wechsel zählt - ohne erfundene Zeiten. */
@@ -627,7 +639,7 @@ public final class Ereignisse {
         return new HistoryEventDto(art, start, end, urheberWort(art) + ": " + weitereText(l.weitereWechsel()), null,
                 null, false, Duration.between(start, end).toMinutes(), 0, 1, List.of(),
                 new HistoryEventDto.Vorgabe(null, l.urheber(), null, null, null, l.beginn(), false, l.ende(), false,
-                        null, null, null, null, 0, 1, l.weitereWechsel(), List.of()));
+                        null, null, null, null, 0, 1, l.weitereWechsel(), List.of(), null, null));
     }
 
     /** Die Vorgaben einer Art an einem Tag (Woche, Monat) bzw. in einem Monat (Jahr) - oder null. */
@@ -679,7 +691,7 @@ public final class Ereignisse {
         return new HistoryEventDto(art, start, end, text, s.energie, s.energie == null ? null : "kWh",
                 false, s.dauerS / 60, s.anzahl, range == HistoryRange.YEAR ? Math.max(1, tage.size()) : 1, List.of(),
                 new HistoryEventDto.Vorgabe(null, urheber(art), null, null, null, null, false, null, laeuft, null,
-                        null, null, s.wert, s.unvollstaendig, eigeneLuecken.size(), weitere, List.of()));
+                        null, null, s.wert, s.unvollstaendig, eigeneLuecken.size(), weitere, List.of(), null, null));
     }
 
     /**
@@ -829,7 +841,21 @@ public final class Ereignisse {
      * Portal den Handeingriff).
      */
     static String vorgabeSatz(String art, Zeile z, BigDecimal energie) {
+        return vorgabeSatz(art, z, energie, null);
+    }
+
+    /** Eine Vorgabe des Direktvermarkters über die VoltPilot-Box (E2-A): eine Grenze, kein Abruf. */
+    static boolean box(Zeile z) {
+        return "direktvermarkter".equals(z.urheber()) && "box".equals(z.kanal());
+    }
+
+    /**
+     * Wie oben; über die Box spricht der Satz von der Grenze des Partners und nennt ihn beim Namen, wenn die Anlage
+     * ihn kennt: „luox energy begrenzt auf 40,0 kW“.
+     */
+    static String vorgabeSatz(String art, Zeile z, BigDecimal energie, String direktvermarkter) {
         StringBuilder s = new StringBuilder();
+        String dv = direktvermarkter == null || direktvermarkter.isBlank() ? "Direktvermarkter" : direktvermarkter;
         switch (art) {
             case "netzbetreiber" -> {
                 switch (z.art()) {
@@ -842,7 +868,9 @@ public final class Ereignisse {
                             : "Netzbetreiber begrenzt die Anlage");
                 }
             }
-            case "direktvermarkter" -> s.append("dv_stopp".equals(z.art()) ? "Direktvermarkter stoppt die Anlage"
+            case "direktvermarkter" -> s.append("dv_stopp".equals(z.art()) ? dv + " stoppt die Anlage"
+                    : box(z) ? (z.vorgabeW() != null ? String.format(Locale.GERMANY, "%s begrenzt auf %.1f kW", dv,
+                            kw(z.vorgabeW())) : dv + " begrenzt die Anlage")
                     : z.vorgabeW() != null ? String.format(Locale.GERMANY, "Direktvermarkter ruft %.1f kW ab",
                             kw(z.vorgabeW()))
                     : "Direktvermarkter ruft ab");

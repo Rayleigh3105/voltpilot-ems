@@ -153,7 +153,7 @@ export function EreignisKarte({
       <>
         <Symbol art={z.art} />
         <span className="vp-vr-zeile-mitte">
-          <span className="vp-vr-zeile-titel">{kurz ? z.info.label : (z.titel ?? z.info.label)}</span>
+          <span className="vp-vr-zeile-titel">{kurz ? (z.titelWer ?? z.info.label) : (z.titel ?? z.info.label)}</span>
           {/* „geplant" steht vor der Meta-Zeile: am Telefon bleibt der Titel einzeilig. */}
           <span className="vp-vr-zeile-meta">
             {z.geplant && <Plan />}

@@ -54,7 +54,9 @@ public class AnlagensteuerungService {
     private static final Set<String> ANLAGENARTEN = Set.of("pv", "bhkw", "gemischt");
     private static final Set<String> EINHEIT_ARTEN = Set.of("pv_wechselrichter", "bhkw_motor");
     private static final Set<String> WORTFOLGEN = Set.of("big", "little");
-    private static final Set<String> DV_KANAELE = Set.of("keiner", "relais_ma", "modbus");
+    /** Die Wörter von {@code d_kanal} im Erzeuger-Registerbild (Zwilling {@link ErzeugerRegisterbild}); „box“ seit
+     * der Berichtigung vom 07.12.2026: der Direktvermarkter schickt seine Vorgabe über die VoltPilot-Box (E2-A). */
+    static final Set<String> DV_KANAELE = Set.of("keiner", "relais_ma", "modbus", "box");
     private static final Set<String> EINSPEISEMANAGEMENT = Set.of("statisch", "stufen", "fernwirk");
 
     private final AnlagensteuerungRepository repo;

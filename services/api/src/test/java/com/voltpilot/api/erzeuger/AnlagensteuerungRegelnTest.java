@@ -29,6 +29,15 @@ class AnlagensteuerungRegelnTest {
     }
 
     @Test
+    void derWegDesDirektvermarktersSprichtDasVokabularDesBilds() {
+        // Ein Weg, den die Steuerung im Bild meldet, muss sich auch eintragen lassen - und umgekehrt (E2-A: box).
+        var dKanal = ErzeugerRegisterbild.feld("erzeuger.dv.d_kanal").orElseThrow();
+        assertThat(AnlagensteuerungService.DV_KANAELE)
+                .containsExactlyInAnyOrderElementsOf(dKanal.vokabular().stream().map(ErzeugerRegisterbild.Wort::wort).toList())
+                .contains("box");
+    }
+
+    @Test
     void ohneWertKeineDatenUndAlterOderSchlechteQualitaetIstVeraltet() {
         AnlagensteuerungDto.Wert nichts = AnlagensteuerungService.wert(
                 new Jungster("erzeuger.a.p_nvp_w", null, null, null), JETZT);

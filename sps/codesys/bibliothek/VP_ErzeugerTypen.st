@@ -81,7 +81,7 @@ END_TYPE
 (* Abschnitt D: Direktvermarkter (Register 28..33). *)
 TYPE ST_VP_ErzeugerDirektvermarkter :
 STRUCT
-    (* d_kanal: 0 keiner, 1 Relais und mA, 2 Modbus *)
+    (* d_kanal: 0 keiner, 1 Relais und mA, 2 Modbus, 3 über die VoltPilot-Box (Wunsch mit Grund vertrag) *)
     uiKanal           : UINT;
     xKanalBekannt     : BOOL := TRUE;
     (* d_bits *)

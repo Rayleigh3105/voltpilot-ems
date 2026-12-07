@@ -9,7 +9,9 @@
  * Rückmeldung "überstimmt" und das Angebot grund_vorrang. Ohne gültigen Wunsch (Box aus, Frist
  * vorbei, Schlüsselschalter auf Ort) fährt die Anlage mit ihren eigenen Werten.
  * Die wirksame Grenze steht im Erzeuger-Bild (p_grenze_w); bestimmt der Wunsch sie, nennt quelle_p
- * keine Stelle (0) - wer stellt, sagt die Quittung des Koppelbilds (Erzeuger-Bild bleibt 1.0).
+ * den Direktvermarkter (2), wenn der Wunsch Grund vertrag trägt (Direktvermarkter über die
+ * VoltPilot-Box), sonst keine Stelle (0) - wer stellt, sagt die Quittung des Koppelbilds (Erzeuger-Bild
+ * bleibt 1.0, Vertrag §3). Begrenzt niemand, ist p_grenze_w kein Wert (Typ-Maximum).
  *)
 PROGRAM PLC_PRG
 VAR
@@ -100,9 +102,14 @@ stNb.uiPZehntelProzent := uiNbZehntelProzent;
 stWirkung.xGueltig := TRUE;
 stWirkung.udiGrenzeW := DINT_TO_UDINT(diGrenze);
 IF diNb < diNenn AND diNb <= diGrenze THEN
-    stWirkung.uiQuelle := 1;   (* netzbetreiber *)
-ELSE
+    stWirkung.uiQuelle := 1;   (* netzbetreiber, auch bei Gleichstand mit dem Wunsch *)
+ELSIF diGrenze < diNenn AND fbKoppel.aWunsch[1].uiGrund = 6 THEN
+    stWirkung.uiQuelle := 2;   (* direktvermarkter über die VoltPilot-Box (Grund vertrag) *)
+ELSIF diGrenze < diNenn THEN
     stWirkung.uiQuelle := 0;   (* keine Stelle des Erzeuger-Bilds; der Wunsch steht in der Quittung *)
+ELSE
+    stWirkung.uiQuelle := 0;
+    stWirkung.udiGrenzeW := 16#FFFFFFFF;   (* begrenzt niemand: kein Wert *)
 END_IF
 fbBild(udiSteuerungId := udiSteuerungId, uiProgrammstand := uiProgrammstand, uiAnlagenart := 1,
     uiTeAnzahl := uiTeAnzahl, stAnlage := stAnlage, stNetzbetreiber := stNb, stDirektvermarkter := stDv,

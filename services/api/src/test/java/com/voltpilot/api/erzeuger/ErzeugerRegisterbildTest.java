@@ -77,6 +77,11 @@ class ErzeugerRegisterbildTest {
         assertThat(ErzeugerRegisterbild.wort(quelle, 1)).get().extracting(Wort::wort).isEqualTo("netzbetreiber");
         // EZ-1 Lesart 6: außerhalb des Vokabulars ist kein Wort — der Rohwert bleibt.
         assertThat(ErzeugerRegisterbild.wort(quelle, 9)).isEmpty();
+        // Berichtigung 07.12.2026 (Engelhardt, E2-A): der Direktvermarkter über die VoltPilot-Box ist Kanal 3.
+        Feld dKanal = ErzeugerRegisterbild.feld("erzeuger.dv.d_kanal").orElseThrow();
+        assertThat(ErzeugerRegisterbild.wort(dKanal, 3)).get().extracting(Wort::wort, Wort::text)
+                .containsExactly("box", "über die VoltPilot-Box");
+        assertThat(ErzeugerRegisterbild.wort(dKanal, 4)).isEmpty();
         Feld nBits = ErzeugerRegisterbild.feld("erzeuger.nb.n_bits").orElseThrow();
         // Bit 0, 1 und 2 gesetzt, dazu ein unbekanntes Bit 12: es fehlt, nie geraten.
         assertThat(ErzeugerRegisterbild.gesetzt(nBits, 0b1_0000_0000_0111L)).extracting(Bit::wort)

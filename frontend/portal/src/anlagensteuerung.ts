@@ -441,6 +441,7 @@ export const KANAL_WORT: Record<DirektvermarkterKanal, string> = {
   keiner: 'ohne Signal an die Steuerung',
   relais_ma: 'über Relais und 4–20 mA',
   modbus: 'über Modbus',
+  box: 'über die VoltPilot-Box',
 };
 
 export const EINSPEISEMANAGEMENT_WORT: Record<Einspeisemanagement, string> = {
@@ -460,6 +461,7 @@ export const EINSPEISEMANAGEMENT_OPTIONEN: { value: Einspeisemanagement; label: 
 export const KANAL_OPTIONEN: { value: DirektvermarkterKanal; label: string; sub: string }[] = [
   { value: 'relais_ma', label: 'Relais und 4–20 mA', sub: 'z. B. Poolbox mit Kontakten und Sollwert-Signal' },
   { value: 'modbus', label: 'Modbus', sub: 'Der Direktvermarkter schreibt in die Steuerung' },
+  { value: 'box', label: 'Über die VoltPilot-Box', sub: 'Der Direktvermarkter schickt seine Grenze an die Box, die Box an die Steuerung' },
   { value: 'keiner', label: 'Kein Signal an die Steuerung', sub: 'Vermarktung ohne Fernsteuerung' },
 ];
 

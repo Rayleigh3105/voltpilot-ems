@@ -3,7 +3,9 @@
  * Bilder Cockpit Telefon 375 px und Rechner 1440 px; alle Zahlen sind Beispiele). Zwei Fälle wie im
  * Konzept (Namen fiktiv): Büttner (Biogas-BHKW, 2 Motoren, Netzbetreiber begrenzt 60 %, Direktvermarkter ruft 80 kW
  * ab, kein Netzpunkt nach EW-16 C) und Gore (PV, 3 Wechselrichter, Nulleinspeisung, Leitstelle
- * getrennt). Zeiten liegen relativ zu `now`, damit Tests und Bühnen mit fester Uhr dasselbe sehen.
+ * getrennt). Dazu Engelhardt (Konzept `vp-engelhardt-dv-regelung-konzept`, Runde 2): Biogas mit einem MAN (100 kW),
+ * N-ERGIE über die Leitstelle, luox energy über die VoltPilot-Box (`d_kanal` 3), in vier Lagen (`EngelhardtLage`).
+ * Zeiten liegen relativ zu `now`, damit Tests und Bühnen mit fester Uhr dasselbe sehen.
  * Nur für Tests und `e2e/` - nie aus Produktionscode importieren.
  */
 import { einheitPunkt, ERZEUGER_PUNKT as P, type ErzeugerJetzt, type ErzeugerWert } from '../erzeuger';
@@ -16,9 +18,17 @@ import type {
   HistoryVorgaben,
 } from '../api';
 
-export type ErzeugerFall = 'buettner' | 'gore';
+export type ErzeugerFall = 'buettner' | 'gore' | 'engelhardt';
+export const ERZEUGER_FAELLE: readonly ErzeugerFall[] = ['buettner', 'gore', 'engelhardt'];
 
-export function erzeugerBeispiel(fall: ErzeugerFall, now: Date): ErzeugerJetzt {
+/**
+ * Engelhardt: `nb` = N-ERGIE 60 % bindet, luox will 80 kW; `dv` = luox begrenzt auf 40 kW; `dv-unter-nb` = luox 30 kW
+ * unter dem Deckel 60 %; `not-aus` = NOT-AUS der N-ERGIE (`quelle_p` 1, `n_bits` Bit 3, Zustand 0).
+ */
+export type EngelhardtLage = 'nb' | 'dv' | 'dv-unter-nb' | 'not-aus';
+export const ENGELHARDT_LAGEN: readonly EngelhardtLage[] = ['nb', 'dv', 'dv-unter-nb', 'not-aus'];
+
+export function erzeugerBeispiel(fall: ErzeugerFall, now: Date, lage: EngelhardtLage = 'nb'): ErzeugerJetzt {
   const vor = (min: number) => new Date(now.getTime() - min * 60_000).toISOString();
   const mitternacht = new Date(now);
   mitternacht.setHours(0, 0, 0, 0);
@@ -36,6 +46,51 @@ export function erzeugerBeispiel(fall: ErzeugerFall, now: Date): ErzeugerJetzt {
     setze(einheitPunkt(n, 'zustand'), zustand);
     setze(einheitPunkt(n, 'bits'), bits);
   };
+
+  if (fall === 'engelhardt') {
+    const L = {
+      nb: { nBits: 0b0111, nPct: 60, dBits: 0b01011, dSoll: 80, q: 1, grenze: 60, erz: 59.7, z: 3, tBits: 0b1111 },
+      dv: { nBits: 0b0011, nPct: 100, dBits: 0b01011, dSoll: 40, q: 2, grenze: 40, erz: 39.8, z: 3, tBits: 0b1111 },
+      'dv-unter-nb': { nBits: 0b0111, nPct: 60, dBits: 0b01011, dSoll: 30, q: 2, grenze: 30, erz: 29.9, z: 3, tBits: 0b1111 },
+      // MAN aus und dem Direktvermarkter nicht bereit: „Vorgabe des Netzbetreibers“ (t_bits Bit 5).
+      'not-aus': { nBits: 0b1011, nPct: 0, dBits: 0b00011, dSoll: 40, q: 1, grenze: 0, erz: 0, z: 0, tBits: 0b100011 },
+    }[lage];
+    setze(P.anlagenart, 2);
+    setze(P.teAnzahl, 1);
+    // Nur die Erzeugung ist gemessen: kein Netzpunkt, kein Gasspeicher (EW-16 C) - nie 0.
+    setze(P.aGueltig, 0b01000);
+    setze(P.pNvpW, null);
+    setze(P.pErzeugungW, L.erz * 1000);
+    setze(P.anlageZustand, L.z);
+    setze(P.aBits, 0);
+    setze(P.speicherFuellstand, null);
+    setze(P.pInstalliertKw, 100);
+    setze(P.nbKanal, 3);
+    setze(P.nbBits, L.nBits);
+    setze(P.nbProzent, L.nPct);
+    setze(P.nbSeitS, 40 * 60 - 3);
+    setze(P.dvKanal, 3);
+    setze(P.dvBits, L.dBits);
+    setze(P.dvSollW, L.dSoll * 1000);
+    setze(P.dvSeitS, 75 * 60 - 3);
+    setze(P.quelleP, L.q);
+    setze(P.sBits, 0b11);
+    setze(P.pGrenzeW, L.grenze * 1000);
+    einheit(1, 2, 100, L.erz, L.grenze, L.z, L.tBits);
+    const ab = mitternacht.toISOString();
+    return {
+      steuerung: { geraetId: 'help-wago', name: 'PFC200' },
+      netzbetreiber: 'N-ERGIE Netz GmbH',
+      direktvermarkter: 'luox energy',
+      einheiten: [{ teNr: 1, art: 'bhkw', typName: 'MAN E0836LE', nennKw: 100, bezeichnung: null }],
+      werte,
+      wechselHeute: {
+        [P.nbBits]: [{ ab, wert: 0b0011 }, { ab: vor(40), wert: L.nBits }],
+        [P.dvBits]: [{ ab, wert: 0b01001 }, { ab: vor(280), wert: 0b01011 }, ...(lage === 'not-aus' ? [{ ab: vor(40), wert: L.dBits }] : [])],
+        [P.quelleP]: [{ ab, wert: 0 }, { ab: vor(280), wert: 2 }, { ab: vor(40), wert: L.q }],
+      },
+    };
+  }
 
   if (fall === 'buettner') {
     setze(P.anlagenart, 2);
@@ -128,7 +183,12 @@ export function vorgabenHeuteBeispiel(fall: ErzeugerFall, now: Date): ErzeugerVo
     tag,
     abgerufen_am: now.toISOString(),
     verarbeitet_bis: stand,
-    je_urheber: fall === 'buettner'
+    je_urheber: fall === 'engelhardt'
+      ? [
+          { urheber: 'netzbetreiber', anzahl: 1, dauer_s: 40 * 60, energie_kwh: 9.5, wert_eur: null },
+          { urheber: 'direktvermarkter', anzahl: 2, dauer_s: 280 * 60, energie_kwh: 48, wert_eur: null },
+        ]
+      : fall === 'buettner'
       ? [
           { urheber: 'netzbetreiber', anzahl: 2, dauer_s: 147 * 60, energie_kwh: 76, wert_eur: null },
           { urheber: 'direktvermarkter', anzahl: 1, dauer_s: 159 * 60, energie_kwh: 0, wert_eur: null },
@@ -141,7 +201,7 @@ export function vorgabenHeuteBeispiel(fall: ErzeugerFall, now: Date): ErzeugerVo
 const VORGABE_LEER: HistoryVorgabe = {
   id: null, urheber: 'netzbetreiber', art: null, teNr: null, einheitName: null, beginn: null, beginnGenau: false,
   ende: null, laeuft: false, vorgabeProzent: null, vorgabeW: null, bindung: null, wertEur: null, unvollstaendig: 0,
-  luecken: 0, weitereWechsel: null, gruende: [],
+  luecken: 0, weitereWechsel: null, gruende: [], kanal: null, direktvermarkter: null,
 };
 
 /**
@@ -177,6 +237,25 @@ export function vorgabenVerlaufBeispiel(
       vorgaben: { verarbeitetBis, zaehlung: range === 'day'
         ? [zaehlung({ type: 'netzbetreiber', anzahl: 1, minutes: 70, energyKwh: 18.4, wertEur: 1.47, arten: { p_begrenzung: 1 } })]
         : [] },
+    };
+  }
+  if (fall === 'engelhardt' && range === 'day') {
+    // luox über die VoltPilot-Box: eine Grenze, kein Abruf - die API nennt den Partner (Weg `box`).
+    const box = { urheber: 'direktvermarkter' as const, art: 'dv_aktivierung', kanal: 'box', direktvermarkter: 'luox energy' };
+    return {
+      events: [
+        ereignis('direktvermarkter', vor(280), vor(160), 'luox energy begrenzt auf 40,0 kW, geschätzt 48,0 kWh nicht erzeugt', 48,
+          { ...box, id: 'vg-eng-dv1', beginn: vor(280), beginnGenau: true, ende: vor(160), vorgabeW: 40_000, bindung: 'bindend' }),
+        ereignis('direktvermarkter', vor(160), vor(1), 'luox energy begrenzt auf 80,0 kW (nicht bindend)', 0,
+          { ...box, id: 'vg-eng-dv2', beginn: vor(160), beginnGenau: true, laeuft: true, vorgabeW: 80_000, bindung: 'nicht_bindend' }),
+        ereignis('netzbetreiber', vor(40), vor(1), 'Netzbetreiber begrenzt auf 60 %, geschätzt 9,5 kWh nicht erzeugt', 9.5,
+          { id: 'vg-eng-nb', art: 'p_begrenzung', beginn: vor(40), beginnGenau: true, laeuft: true, vorgabeProzent: 60, bindung: 'bindend', kanal: 'fernwirktechnik' }),
+      ],
+      vorgaben: { verarbeitetBis, zaehlung: [
+        zaehlung({ type: 'netzbetreiber', anzahl: 1, minutes: 39, energyKwh: 9.5, arten: { p_begrenzung: 1 } }),
+        zaehlung({ type: 'direktvermarkter', anzahl: 2, minutes: 279, energyKwh: 48, arten: { dv_aktivierung: 2 } }),
+        zaehlung({ type: 'direktvermarkter', teNr: 1, einheitName: 'Motor 1', anzahl: 2, minutes: 279, arten: { dv_aktivierung: 2 }, ohneSchaetzung: 1 }),
+      ] },
     };
   }
   if (range === 'day') {
@@ -243,7 +322,29 @@ export function vorgabenVerlaufBeispiel(
 /** Das Detail einer Vorgabe (`GET …/erzeuger/vorgaben/{id}`, EZ-7): die 60-%-Begrenzung mit Rohsignalen und Zählern. */
 export function vorgabeDetailBeispiel(id: string, now: Date): ErzeugerVorgabeDetail {
   const vor = (min: number) => new Date(now.getTime() - min * 60_000).toISOString();
-  const laeuft = id === 'vg-bue-2' || id === 'vg-bue-dv';
+  const laeuft = id === 'vg-bue-2' || id === 'vg-bue-dv' || id === 'vg-eng-dv2' || id === 'vg-eng-nb';
+  // Engelhardt: die Grenzen von luox über die VoltPilot-Box (Weg `box`).
+  if (id === 'vg-eng-dv1' || id === 'vg-eng-dv2') {
+    const erste = id === 'vg-eng-dv1';
+    return {
+      vorgabe: {
+        id, geraet_id: 'help-wago', te_nr: null, einheit_name: null, urheber: 'direktvermarkter', art: 'dv_aktivierung',
+        beginn: vor(erste ? 280 : 160), beginn_genau: true, ende: erste ? vor(160) : null, ende_genau: erste, gesehen_bis: vor(1),
+        dauer_s: (erste ? 120 : 159) * 60, vorgabe_prozent: null, vorgabe_w: erste ? 40_000 : 80_000,
+        ist_mittel_w: erste ? 39_800 : 59_700, verfuegbar_mittel_w: erste ? 63_800 : null, energie_kwh: erste ? 48 : 0,
+        methode: erste ? 'nennleistung_bereite_motoren' : null, wert_eur: null, kanal: 'box',
+        bindung: erste ? 'bindend' : 'nicht_bindend', unvollstaendig: false, neustart: false, zaehler_beginn: erste ? 11 : 12,
+        zaehler_ende: erste ? 12 : null, gruende: [],
+      },
+      roh_beginn: [
+        { point_key: 'erzeuger.dv.d_kanal', feld: 'd_kanal', te_nr: null, wert: 3, wort: 'box', text: 'über die VoltPilot-Box', bits: null },
+        { point_key: 'erzeuger.dv.d_soll_w', feld: 'd_soll_w', te_nr: null, wert: erste ? 40_000 : 80_000, wort: null, text: null, bits: null },
+      ],
+      roh_ende: [],
+      signale: [],
+      signale_gekuerzt: false,
+    };
+  }
   return {
     vorgabe: {
       id, geraet_id: 'help-wago', te_nr: null, einheit_name: null, urheber: 'netzbetreiber', art: 'p_begrenzung',

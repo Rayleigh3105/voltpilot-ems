@@ -276,7 +276,7 @@
         "adresse": 28,
         "woerter": 1,
         "typ": "U16",
-        "einheit": "0 keiner · 1 Relais und mA · 2 Modbus"
+        "einheit": "0 keiner · 1 Relais und mA · 2 Modbus · 3 über die VoltPilot-Box"
       },
       {
         "abschnitt": "D",

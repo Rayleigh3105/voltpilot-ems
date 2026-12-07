@@ -46,7 +46,8 @@ public final class VorgabenCsv {
             "nennleistung_bereite_motoren", "Nennleistung der bereiten Motoren", "dv_sollwert_davor",
             "Sollwert des Direktvermarkters davor");
     static final Map<String, String> KANAL = Map.of("keiner", "keiner", "feste_grenze", "feste Grenze", "stufen",
-            "Stufen", "fernwirktechnik", "Fernwirktechnik", "relais_ma", "Relais und mA", "modbus", "Modbus");
+            "Stufen", "fernwirktechnik", "Fernwirktechnik", "relais_ma", "Relais und mA", "modbus", "Modbus", "box",
+            "über die VoltPilot-Box");
     static final Map<String, String> BINDUNG = Map.of("bindend", "bindend", "nicht_bindend", "nicht bindend");
 
     private VorgabenCsv() {}

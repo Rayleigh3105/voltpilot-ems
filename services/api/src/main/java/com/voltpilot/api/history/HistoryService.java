@@ -156,7 +156,7 @@ public class HistoryService {
                 at, cutover);
         if (v != null) {
             events = new java.util.ArrayList<>(events);
-            events.addAll(Ereignisse.vorgaben(range, window, v.zeilen(), v.luecken()));
+            events.addAll(Ereignisse.vorgaben(range, window, v.zeilen(), v.luecken(), v.direktvermarkter()));
             events.sort(java.util.Comparator.comparing(HistoryEventDto::start));
         }
         return new HistoryDto(rangeName,
@@ -167,7 +167,7 @@ public class HistoryService {
 
     /** Die Vorgaben einer Erzeugeranlage im Zeitraum (EZ-7). */
     private record Vorgaben(List<VorgabenRepository.Zeile> zeilen, List<VorgabenRepository.LueckeZeile> luecken,
-            Instant verarbeitetBis) {
+            Instant verarbeitetBis, String direktvermarkter) {
     }
 
     /**
@@ -180,7 +180,7 @@ public class HistoryService {
         }
         return new Vorgaben(vorgaben.vorgaben(siteId, window.from(), window.to(), null, null),
                 vorgaben.luecken(siteId, window.from(), window.to(), null),
-                vorgaben.verarbeitetBis(siteId).orElse(null));
+                vorgaben.verarbeitetBis(siteId).orElse(null), vorgaben.direktvermarkterName(siteId).orElse(null));
     }
 
     /**

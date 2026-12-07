@@ -1,0 +1,152 @@
+/*
+ * Block „Vorrang an dieser Anlage“ (Konzept Engelhardt §5.4) - an der Karte unter Steuerung › Geräte und in der
+ * Karte „Gerät“ der Geräteseite. Telefon zuerst: Rang, Wer und Status in einer Zeile, der Wert darunter; ab 560 px
+ * steht der Wert vor dem Status. Jedes Kind darf schrumpfen und umbrechen.
+ */
+
+.vp-vorrang {
+  min-width: 0;
+  margin-top: 14px;
+  overflow-wrap: anywhere;
+}
+
+.vp-vorrang-h {
+  margin: 0 0 6px;
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--vp-c-fg, #1e293b);
+}
+
+.vp-vorrang-regel {
+  margin: 0;
+  font-size: 0.85rem;
+  line-height: 1.45;
+  color: var(--vp-c-muted-fg, #475569);
+}
+
+.vp-vorrang-regel b {
+  color: var(--vp-c-fg, #1e293b);
+  font-variant-numeric: tabular-nums;
+}
+
+.vp-vorrang-sonst {
+  margin: 8px 0 0;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: #fdf1dc;
+  color: #92400e;
+  font-size: 0.85rem;
+}
+
+.vp-vorrang-liste {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+
+.vp-vorrang-zeile {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) auto;
+  grid-template-areas:
+    'rang wer pill'
+    '. wert wert';
+  gap: 2px 10px;
+  align-items: center;
+  min-width: 0;
+  padding: 8px 10px;
+  border-radius: 12px;
+  border: 1px solid var(--vp-c-border, #e2e8f0);
+  background: var(--vp-c-card, #ffffff);
+}
+
+.vp-vorrang-zeile.is-bindet {
+  border-color: #166534;
+  box-shadow: inset 0 0 0 1px #166534;
+}
+
+.vp-vorrang-rang {
+  grid-area: rang;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--vp-neutral-soft, #eef1f5);
+  color: var(--vp-c-fg, #1e293b);
+  font-size: 0.8rem;
+  font-weight: 800;
+  line-height: 24px;
+  text-align: center;
+}
+
+.vp-vorrang-wer {
+  grid-area: wer;
+  display: grid;
+  min-width: 0;
+}
+
+.vp-vorrang-wer b {
+  font-size: 0.9rem;
+  color: var(--vp-c-fg, #1e293b);
+}
+
+.vp-vorrang-wer span {
+  font-size: 0.8rem;
+  color: var(--vp-c-muted-fg, #475569);
+}
+
+.vp-vorrang-wert {
+  grid-area: wert;
+  min-width: 0;
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--vp-c-fg, #1e293b);
+  font-variant-numeric: tabular-nums;
+}
+
+.vp-vorrang-pill {
+  grid-area: pill;
+  justify-self: end;
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 650;
+  white-space: nowrap;
+  background: var(--vp-neutral-soft, #eef1f5);
+  color: var(--vp-c-muted-fg, #475569);
+}
+
+.vp-vorrang-pill.is-bindet {
+  background: #e3f3e8;
+  color: #166534;
+}
+
+.vp-vorrang-pill.is-ueberstimmt {
+  background: #fdf1dc;
+  color: #92400e;
+}
+
+.vp-vorrang-pill.is-deckel {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px #cbd5e1;
+}
+
+.vp-vorrang-pill.is-unbekannt {
+  background: transparent;
+  color: var(--vp-c-muted-fg, #475569);
+  box-shadow: inset 0 0 0 1px #cbd5e1;
+}
+
+@media (min-width: 560px) {
+  .vp-vorrang-zeile {
+    grid-template-columns: 24px minmax(0, 1fr) auto auto;
+    grid-template-areas: 'rang wer wert pill';
+    gap: 4px 12px;
+  }
+
+  .vp-vorrang-wert {
+    white-space: nowrap;
+  }
+}

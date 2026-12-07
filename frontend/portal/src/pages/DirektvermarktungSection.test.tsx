@@ -86,6 +86,20 @@ describe('DirektvermarktungSection (Konzept vp-direktvermarktung-konzept d2 §7)
     expect(screen.getByText(/über die Anlagensteuerung/)).toBeInTheDocument();
   });
 
+  it('EZ-8-Abgleich, Weg „über die VoltPilot-Box“ (Konzept Engelhardt E2-A): derselbe Anschluss - ein ruhiger Satz, kein Hinweis auf einen bisherigen Vertrag', async () => {
+    direktvermarktung.mockResolvedValue(status({}));
+    netzVermarktung.mockResolvedValue({
+      site_id: SITE.id, netzbetreiber: 'N-ERGIE Netz GmbH', direktvermarkter: 'luox energy', direktvermarkter_kanal: 'box',
+      einspeisemanagement: 'fernwirk', einspeisemanagement_prozent: null, namen_aus_bild: null, hinweise: [], revision: 1,
+    });
+    render(<DirektvermarktungSection site={SITE} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Direktvermarkter wählen' }));
+    const zeile = await screen.findByTestId('dv-ez8');
+    expect(zeile.textContent).toMatch(/^Die Anlagensteuerung nimmt die Vorgabe (von .+|Ihres Direktvermarkters) über diese Box an\.$/);
+    expect(screen.queryByText(/bereits einen Direktvermarkter/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/beenden Sie den bisherigen/)).not.toBeInTheDocument();
+  });
+
   it('EZ-8-Abgleich: ohne ein solches Feld (oder Kanal "keiner") steht im Wählen-Schritt keine Zeile dazu', async () => {
     direktvermarktung.mockResolvedValue(status({}));
     netzVermarktung.mockResolvedValue({

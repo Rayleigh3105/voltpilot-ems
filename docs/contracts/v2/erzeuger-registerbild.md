@@ -3,7 +3,9 @@
 Stand 21.10.2026 · Vertrag 1.0 · Registerbild 1.0 (Wort 0x0100, schlanke Fassung) · Konzept
 `data/vp-erzeuger-wago-konzept` Fassung 12 §3.1, §3.7, §3.9, §3.10 (`register-vorlage-schlank.json`) ·
 Entscheide EW-1, EW-2, EW-5, EW-16, EW-17 vom 21.10.2026 · firstmate A1 = A, A2 = A und Lesarten 1–12 vom 21.10.2026 ·
-Wort 24 ohne gültige Vorgabe: Antwort A des Captains vom 23.10.2026 (§3).
+Wort 24 ohne gültige Vorgabe: Antwort A des Captains vom 23.10.2026 (§3) · Berichtigung vom 07.12.2026 in Fassung 1.0
+(§10): `d_kanal` 3 `box` und `quelle_p` bei einem bindenden Wunsch der Box (§3, §5), Konzept
+`vp-engelhardt-dv-regelung-konzept` E1 = A, E2 = A.
 
 Das Registerbild ist die **Vereinbarung zwischen der Steuerung einer Erzeugungsanlage und der Box.** Die
 Steuerung (WAGO PFC200 oder ein anderer Controller mit Modbus-TCP-Server) führt die Werte der Anlage zusammen:
@@ -21,7 +23,7 @@ ausgedacht (`herkunft: vertrag`, `belegt: false`).
 | Datei | Rolle |
 |---|---|
 | [`erzeuger-registerbild.md`](./erzeuger-registerbild.md) | dieser Vertrag |
-| [`erzeuger-registerbild-vectors.json`](./erzeuger-registerbild-vectors.json) | Aufbau (Felder, Bits, Vokabular, Namen, Leseregeln) und 21 Lese-Fälle E1–E21 mit rohen Wörtern und vollständiger Erwartung |
+| [`erzeuger-registerbild-vectors.json`](./erzeuger-registerbild-vectors.json) | Aufbau (Felder, Bits, Vokabular, Namen, Leseregeln) und 22 Lese-Fälle E1–E22 mit rohen Wörtern und vollständiger Erwartung |
 | [`erzeuger-registerbild.schema.json`](./erzeuger-registerbild.schema.json) | Schema der Vektor-Datei (Teilmenge des UEMS-Schema-Läufers) |
 | `frontend/portal/src/erzeugerRegisterbild.test.ts` | Prüfer: Schema, lückenloser Aufbau, Vertrag ⟷ Datei, Rechenbeispiele, ein unabhängiger Leser über alle Fälle |
 
@@ -121,8 +123,14 @@ Adressen der Einheit gelten für Einheit 1; Einheit n liegt bei Adresse + (n −
   ein kleiner negativer Wert ist Eigenbedarf. `n_cosphi` + übererregt / − untererregt.
 - **`p_installiert_kw` muss nicht Σ `t_nenn_kw` sein.** Bei PV ist es die installierte Modulleistung (Gore 265 kW
   gegen 3 × 125 kW Wechselrichter-Nennleistung). Der Leser prüft keine Summe.
-- **Grenze ohne Wert.** Begrenzt niemand (`quelle_p` 0), trägt `p_grenze_w` das Typ-Maximum: kein Wert, nie 0 W.
-  Ebenso `d_soll_w` ohne Direktvermarkter.
+- **Grenze ohne Wert.** Begrenzt niemand (`quelle_p` 0, kein Wunsch bindet), trägt `p_grenze_w` das Typ-Maximum: kein
+  Wert, nie 0 W. Ebenso `d_soll_w` ohne Direktvermarkter.
+- **Ein Wunsch der Box bindet** (Koppelbild, [Vertrag](./koppelbild.md) §14). Trägt er den Grund 6 `vertrag` (die
+  Vorgabe eines Direktvermarkters, den die Box angebunden hat, `d_kanal` 3), meldet die Steuerung `quelle_p` 2
+  `direktvermarkter` und die Grenze in `p_grenze_w`; Abschnitt D zeigt denselben Wunsch (`d_soll_w`, Aktivierung).
+  Bindet ein Wunsch mit einem anderen Grund (Schalt-Test, Fahrplan), bleibt `quelle_p` 0 — die Grenze steht trotzdem
+  in `p_grenze_w`, wer stellt, sagt allein die Quittung (`q_urteil`, `q_wirksam`). Das Bild bleibt Wort für Wort 1.0
+  (Fall E22).
 - **Wort 24 ohne gültige Vorgabe** (Antwort A des Captains vom 23.10.2026). Ist `n_bits` Bit 0 `vorgabe_gueltig` = 0
   (Erstanlauf, Telegramm ungültig oder ausgeblieben), schreibt die Steuerung in `n_p_prozent` den **wirksamen
   Ersatzwert**, mit dem sie die Anlage fährt — bei Gore im Erstanlauf 1000 = 100,0 %. 0xFFFF steht dort nur, wenn gar
@@ -210,6 +218,7 @@ Ein Wert außerhalb des Vokabulars ist **kein Wert** (Grund `fremd`), das Typ-Ma
 | `d_kanal` | 0 | `keiner` | keiner |
 | `d_kanal` | 1 | `relais_und_ma` | Relais und mA |
 | `d_kanal` | 2 | `modbus` | Modbus |
+| `d_kanal` | 3 | `box` | über die VoltPilot-Box |
 | `quelle_p` | 0 | `keine_grenze` | keine Grenze |
 | `quelle_p` | 1 | `netzbetreiber` | Netzbetreiber |
 | `quelle_p` | 2 | `direktvermarkter` | Direktvermarkter |
@@ -219,6 +228,17 @@ Ein Wert außerhalb des Vokabulars ist **kein Wert** (Grund `fremd`), das Typ-Ma
 | `quelle_p` | 6 | `ersatzwert` | Ersatzwert |
 | `t_art` | 1 | `pv_wechselrichter` | PV-Wechselrichter |
 | `t_art` | 2 | `bhkw_motor` | BHKW-Motor |
+
+- **`d_kanal` 3 `box`:** Der Direktvermarkter schickt seine Vorgabe nicht an die Steuerung, sondern an die Box
+  (Direktvermarktungs-Schnittstelle, z. B. luox); die Box legt sie als Koppelbild-Wunsch mit Grund `vertrag` an die
+  Steuerung, und die Steuerung meldet ihn in D. Für die Anzeige ist das EIN Direktvermarkter (E2 = A), keine zweite
+  Stelle neben dem Partner der Box.
+- **`quelle_p` nennt, wer bindet** — die strengere Grenze gilt (E1 = A): der Netzbetreiber ist der Deckel, ein
+  Direktvermarkter kann darunter senken, nie darüber heben. Gilt für beide dieselbe Grenze, nennt die Steuerung den
+  Netzbetreiber (1). `quelle_p` 2 heißt auch: ein Wunsch der Box mit Grund `vertrag` bindet (§3).
+- **Der NOT-AUS des Netzbetreibers** ist `quelle_p` 1 mit `n_bits` Bit 3 `not_aus`, die Anlage meldet `anlage_zustand`
+  0 `aus`. `quelle_p` 5 und `anlage_zustand` 6 sind der Not-Aus VOR ORT (`a_bits` Bit 0) — nie für eine Abschaltung
+  durch den Netzbetreiber.
 
 ## 6. Namen ab `beschreibung_ab`
 
@@ -335,6 +355,11 @@ Büttner = 2, Gore = 3 Einheiten: je eine Anfrage für das Bild und eine für di
 - **Vorbehalt vor dem Pilot.** Solange kein Bild-Baustein bei einem Kunden läuft und kein Leser ausgeliefert ist,
   berichtigt ein PR eine Annahme, die EZ-3, EZ-4 oder der erste Einbau widerlegt, in Fassung 1.0 selbst — Vertrag,
   Vektor-Datei und Test gemeinsam. Danach gilt die additive Regel ohne Ausnahme.
+- **Berichtigung vom 07.12.2026 (Engelhardt, E2 = A):** `d_kanal` bekommt den Code 3 `box`, und §3/§5 legen fest,
+  was `quelle_p` und `p_grenze_w` bei einem bindenden Wunsch der Box melden. Das Versionswort bleibt 0x0100: kein Wort
+  ändert Adresse oder Typ, kein Bild-Baustein meldet den Code schon beim Kunden. Ein Box-Leser aus einem älteren
+  Release liest 3 als `fremd` (kein Wert, §7) — dann ist nur der Weg unbekannt; Box, Katalog und Cloud kennen den
+  Code mit derselben Änderung.
 
 ## 11. Rechenbeispiele
 
@@ -392,7 +417,7 @@ Namen (zwei Zeichen je Wort, höherwertiges Byte zuerst, ISO 8859-1):
 | Fall | zeigt |
 |---|---|
 | E1 | Gore: PV, 3 Wechselrichter, 265 kW, Netzbetreiber über Fernwirktechnik (Kanal 3), Einspeisung negativ, kein Direktvermarkter, Namen |
-| E2 | Büttner: BHKW, Motoren 66 und 33 kW, feste 70-%-Grenze, Direktvermarkter über Relais und mA (Kanal 1), Gasspeicher, ohne Netzpunkt (EW-16 C), Umlaut im Namen |
+| E2 | Büttner (Annahme vor dem Export vom 07.12.2026): BHKW, Motoren 66 und 33 kW, feste 70-%-Grenze, Direktvermarkter über Relais und mA (Kanal 1), Gasspeicher, ohne Netzpunkt (EW-16 C), Umlaut im Namen |
 | E3, E4 | Signatur fremd: WAGO-Energiekarten-Bild, nur Nullen (Abbild nicht gelegt) |
 | E5 | Wortfolge falsch, obwohl Signatur und Fassung stimmen |
 | E6, E7 | Hauptversion 2 nicht lesbar; Nebenversion 1.1 liest weiter und übergeht unbekannte Bits |
@@ -402,6 +427,7 @@ Namen (zwei Zeichen je Wort, höherwertiges Byte zuerst, ISO 8859-1):
 | E12–E17 | `te_anzahl` 0, 10 (zwei Anfragen, Typname mit genau 32 Zeichen), 11, 0xFFFF; zu wenige Wörter; Kopf unvollständig |
 | E18–E20 | keine Namen (`beschreibung_ab` 0), Namenbereich im Bild, Namen-Grenzfälle |
 | E21 | Gore, erste Lesung 22.10.2026 (belegt): Vorgabe ungültig, Wort 24 = 1000 Ersatzwert, `quelle_p` 6, Grenze 265,5 kW = Σ Sollwerte |
+| E22 | Engelhardt (bisher Büttner): nur der MAN 100 kW, Netzbetreiber über Fernwirktechnik 60 %, Direktvermarkter über die VoltPilot-Box (Kanal 3) mit 40 kW strenger, `quelle_p` 2 für den bindenden Vertragswunsch, ohne Netzpunkt und Energiezähler |
 
 ## 13. Offen und Befunde
 
@@ -409,7 +435,7 @@ Namen (zwei Zeichen je Wort, höherwertiges Byte zuerst, ISO 8859-1):
 |---|---|
 | Der Gore-Entwurf schreibt den Prüfwert als zwei Konstanten (`aBild[2] := 16#0102; aBild[3] := 16#0304`) und prüft so seine Packfunktion nicht (§1) | EZ-3, EZ-4 |
 | Typen der Gore-Wechselrichter vom Typenschild (in E1 Platzhalter „Growatt WR1 (Typ offen)“), Vorzeichen der cos-φ-Vorgabe bei Gore, Growatt-Zustandscodes | EZ-4 |
-| Weg der Netzbetreiber-Vorgabe bei Büttner: feste Grenze (Kanal 1) oder Stufen (Kanal 2), Frage I1 | EZ-13 |
+| Geschlossen 07.12.2026: Weg der Netzbetreiber-Vorgabe bei Büttner (Frage I1). Die Anlage heißt jetzt Engelhardt; die N-ERGIE gibt über Fernwirktechnik vor (Kanal 3, IEC 60870-5-101, dazu ein NOT-AUS-Kontakt), Export `Engelhardt_Biogas.xml` vom 07.12.2026 (Fall E22) | — |
 | Ob der Modbus-Dienst der Steuerung einen halb geschriebenen Block ausliefern kann | erster Einbau |
 | Platz der verfügbaren Leistung je Einheit (Fassung 1.1, EW-15) | EZ-17 |
 

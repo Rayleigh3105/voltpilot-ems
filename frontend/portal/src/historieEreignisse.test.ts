@@ -11,6 +11,7 @@ import {
   euroText,
   rohwertText,
   vorgabeFakten,
+  vorgabeTitel,
   vorgabenTeile,
   SPUR_HINWEIS_KURZ,
   bandSpanne,
@@ -550,6 +551,31 @@ describe('Vorgaben — Netzbetreiber, Direktvermarkter, nicht bereit (EZ-9)', ()
     // Gore (PV): die Euro-Schätzung steht unter der Zahl, nur weil EZ-7 sie liefert.
     const gore = ereignisChronik(ereignisSpur(mitVorgaben('gore', 'day'))!, 'day');
     expect(sp(gore[0].zeilen[0].zahlUnter)).toBe('≈ 1,47 €');
+  });
+
+  it('Engelhardt: über die VoltPilot-Box heißt luox beim Namen und schickt eine Grenze, keinen Abruf', () => {
+    const spur = ereignisSpur({ ...hist([local(2026, 10, 21)], undefined, 'day'), ...vorgabenVerlaufBeispiel('engelhardt', 'day', NOW) })!;
+    const zeilen = ereignisChronik(spur, 'day').flatMap((g) => g.zeilen);
+    expect(zeilen.map((z) => [sp(z.titel), sp(z.meta), sp(z.zahl)])).toEqual([
+      ['luox energy · Grenze 40,0 kW', '2 Std · folgt ✓', '≈ 48,0 kWh'],
+      ['luox energy · Grenze 80,0 kW', '2 Std 39 Min · nicht bindend', '0 kWh'],
+      ['Netzbetreiber · 60 %', '39 Min · folgt ✓', '≈ 9,5 kWh'],
+    ]);
+    // Am Telefon steht der Urheber allein im Titel: der Partner, nicht das Wort der Art.
+    expect(zeilen.map((z) => [z.titelWer, sp(z.titelWert)])).toEqual([
+      ['luox energy', 'Grenze 40,0 kW'],
+      ['luox energy', 'Grenze 80,0 kW'],
+      ['Netzbetreiber', '60 %'],
+    ]);
+    // Ohne Namen von der API bleibt das Wort - und ein Weg „Modbus“ bleibt beim Abruf.
+    const ohneName = { ...zeilen[0].vorgabe!, direktvermarkter: null };
+    expect(sp(vorgabeTitel('direktvermarkter', ohneName))).toBe('Direktvermarkter · Grenze 40,0 kW');
+    expect(sp(vorgabeTitel('direktvermarkter', { ...ohneName, kanal: 'modbus', direktvermarkter: 'luox energy' })))
+      .toBe('Direktvermarkter · Abruf 40,0 kW');
+    // Das Detail: „Grenze“ an der Vorgabe, Kanal „über die VoltPilot-Box“.
+    const fakten = Object.fromEntries(vorgabeFakten(vorgabeDetailBeispiel('vg-eng-dv1', NOW).vorgabe).map((f) => [f.label, sp(f.value)]));
+    expect(fakten.Vorgabe).toBe('Grenze 40,0 kW');
+    expect(fakten.Kanal).toBe('über die VoltPilot-Box');
   });
 
   it('eine Vorgabe von früher nennt ihren wirklichen Beginn, unvollständig steht dabei', () => {

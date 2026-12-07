@@ -65,7 +65,7 @@ const AUFZAEHLUNGEN = Object.freeze({
   anlagenart: Object.freeze([1, 2, 3]),
   zustand: Object.freeze([0, 1, 2, 3, 4, 5, 6]),
   n_kanal: Object.freeze([0, 1, 2, 3]),
-  d_kanal: Object.freeze([0, 1, 2]),
+  d_kanal: Object.freeze([0, 1, 2, 3]),
   quelle_p: Object.freeze([0, 1, 2, 3, 4, 5, 6]),
   t_art: Object.freeze([1, 2]),
 });

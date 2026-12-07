@@ -2,7 +2,9 @@
  * Fiktive Anlagensteuerungen für die Tests von UEMS EZ-10 - nachgebaut nach den zwei Anlagen des Konzepts
  * „Erzeuger am WAGO-Modbus-Server“ (Fassung 12): Gore (PV, drei Wechselrichter, Netzbetreiber über
  * Fernwirktechnik, kein Direktvermarkter) und Büttner (Biogas-BHKW, zwei Motoren, Direktvermarkter über
- * Relais und 4–20 mA, keine Messung am Netzpunkt - EW-16 C). Alle Zahlen sind Beispiele.
+ * Relais und 4–20 mA, keine Messung am Netzpunkt - EW-16 C). Dazu Engelhardt (Konzept
+ * `vp-engelhardt-dv-regelung-konzept`): ein MAN mit 100 kW, Netzbetreiber über die Leitstelle, Direktvermarkter
+ * luox über die VoltPilot-Box (`d_kanal` 3) in vier Lagen. Alle Zahlen sind Beispiele.
  */
 import type {
   Anlagensteuerung,
@@ -16,6 +18,7 @@ import type {
   UemsGeraet,
 } from '../api';
 import type { Programmstand } from '../programmstand';
+import { ENGELHARDT_LAGEN, type EngelhardtLage } from './erzeugerFixtures';
 
 export const SITE_GORE = '00000000-0000-4000-8000-00000000e201';
 export const SITE_BUETTNER = '00000000-0000-4000-8000-00000000e202';
@@ -23,6 +26,9 @@ export const GERAET_GORE = '00000000-0000-4000-8000-00000000e211';
 export const GERAET_BUETTNER = '00000000-0000-4000-8000-00000000e212';
 export const ENTITY_GORE = '00000000-0000-4000-8000-00000000e221';
 export const ENTITY_BUETTNER = '00000000-0000-4000-8000-00000000e222';
+export const SITE_ENGELHARDT = '00000000-0000-4000-8000-00000000e203';
+export const GERAET_ENGELHARDT = '00000000-0000-4000-8000-00000000e213';
+export const ENTITY_ENGELHARDT = '00000000-0000-4000-8000-00000000e223';
 export const JETZT = '2026-10-21T12:00:00Z';
 
 const vor = (s: number) => new Date(Date.parse(JETZT) - s * 1000).toISOString();
@@ -151,7 +157,7 @@ export function werte(geraetId: string, je: Record<string, Eintrag>): Anlagenste
   });
   return {
     geraet_id: geraetId,
-    entity_id: geraetId === GERAET_GORE ? ENTITY_GORE : ENTITY_BUETTNER,
+    entity_id: geraetId === GERAET_GORE ? ENTITY_GORE : geraetId === GERAET_ENGELHARDT ? ENTITY_ENGELHARDT : ENTITY_BUETTNER,
     stand: liste.some((w) => w.gemessen_am != null) ? 'daten' : 'noch_keine_daten',
     abgerufen_am: JETZT,
     werte: liste,
@@ -394,6 +400,123 @@ export function koppelbildBuettner(): Koppelbild {
           art: 'setpoint_w', ziel: 'speicher', nr: 1, min: -50000, max: 50000, bereit: false, gruende: ['grund_wartung'],
         },
         kommando: 'setpoint_kw',
+      }),
+    ],
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Engelhardt (Konzept vp-engelhardt-dv-regelung-konzept, E1 = A, E2 = A)
+// ---------------------------------------------------------------------------
+
+// Die Lagen der Runde 2 sind dieselben wie im Cockpit (`erzeugerFixtures.ts`).
+export { ENGELHARDT_LAGEN, type EngelhardtLage };
+
+/** Der PFC200 trägt Edge Industrie und die SPS; im Bild steht nur der MAN (E4 = A). */
+export function engelhardt(): Anlagensteuerung {
+  const b = buettner();
+  return {
+    ...b,
+    geraet_id: GERAET_ENGELHARDT,
+    kennzeichen: 'G-1',
+    einbau_kennzeichen: 'G-1',
+    entity_id: ENTITY_ENGELHARDT,
+    datenquelle: { id: 'dq-engelhardt', kennzeichen: 'DQ-1', adresse: '127.0.0.1:502', unit_id: 1, box_id: 'box-engelhardt' },
+    fassung: { ...b.fassung!, id: 'f-engelhardt', te_anzahl: 1 },
+    programmstand: programmstand(2612),
+    einheiten: [
+      {
+        teil_id: 'te-engelhardt-1',
+        te_nr: 1,
+        einheit_art: 'bhkw_motor',
+        bezeichnung: null,
+        typ: 'MAN E0836LE',
+        typ_bild: 'MAN E0836LE',
+        nennleistung_kw: 100,
+        registry_unit_id: null,
+        eingebaut_am: '2026-10-21T08:00:00Z',
+      },
+    ],
+  };
+}
+
+/** Die Werte je Lage; kein Netzpunkt, kein Gasspeicher (nie 0). */
+export function engelhardtWerte(lage: EngelhardtLage = 'nb'): AnlagensteuerungWerte {
+  const L = {
+    nb: { nBits: 0b0111, nPct: 60, dBits: 0b01011, dSoll: 80000, q: 1, grenze: 60000, erz: 59700, z: 3, tBits: 0b1111 },
+    dv: { nBits: 0b0011, nPct: 100, dBits: 0b01011, dSoll: 40000, q: 2, grenze: 40000, erz: 39800, z: 3, tBits: 0b1111 },
+    'dv-unter-nb': { nBits: 0b0111, nPct: 60, dBits: 0b01011, dSoll: 30000, q: 2, grenze: 30000, erz: 29900, z: 3, tBits: 0b1111 },
+    // MAN aus, dem Direktvermarkter nicht bereit: „Vorgabe des Netzbetreibers“ (t_bits Bit 5).
+    'not-aus': { nBits: 0b1011, nPct: 0, dBits: 0b00011, dSoll: 40000, q: 1, grenze: 0, erz: 0, z: 0, tBits: 0b100011 },
+  }[lage];
+  return werte(GERAET_ENGELHARDT, {
+    'erzeuger.kopf.programmstand': 2612,
+    'erzeuger.a.a_gueltig': 0b01000,
+    'erzeuger.a.p_erzeugung_w': L.erz,
+    'erzeuger.a.anlage_zustand': L.z,
+    'erzeuger.nb.n_kanal': 3,
+    'erzeuger.nb.n_bits': L.nBits,
+    'erzeuger.nb.n_p_prozent': L.nPct,
+    'erzeuger.dv.d_kanal': 3,
+    'erzeuger.dv.d_bits': L.dBits,
+    'erzeuger.dv.d_soll_w': L.dSoll,
+    'erzeuger.wirkung.quelle_p': L.q,
+    'erzeuger.wirkung.s_bits': 0b11,
+    'erzeuger.wirkung.p_grenze_w': L.grenze,
+    'erzeuger.te[1].t_bits': L.tBits,
+    'erzeuger.te[1].t_zustand': L.z,
+    'erzeuger.te[1].t_p_ist_w': L.erz,
+    'erzeuger.te[1].t_p_soll_w': L.grenze,
+  });
+}
+
+export function engelhardtNv(): NetzVermarktung {
+  return {
+    site_id: SITE_ENGELHARDT,
+    netzbetreiber: 'N-ERGIE Netz GmbH',
+    direktvermarkter: 'luox energy',
+    direktvermarkter_kanal: 'box',
+    einspeisemanagement: 'fernwirk',
+    einspeisemanagement_prozent: null,
+    namen_aus_bild: { netzbetreiber: 'N-ERGIE Netz GmbH', direktvermarkter: 'luox energy', gelesen_am: vor(3600) },
+    hinweise: [],
+    revision: 2,
+  };
+}
+
+/**
+ * Ein Stellplatz „Obergrenze der Erzeugung 0–100 kW“, freigegeben; der Wunsch der Box kommt vom Direktvermarkter
+ * (Grund `vertrag`). In der Lage `nb` überstimmt der Netzbetreiber ihn, beim NOT-AUS ist der Stellplatz nicht bereit.
+ */
+export function koppelbildEngelhardt(lage: EngelhardtLage = 'nb'): Koppelbild {
+  const w = engelhardtWerte(lage).werte;
+  const wert = (k: string) => w.find((x) => x.point_key === k)?.wert ?? null;
+  const wunsch = wert('erzeuger.dv.d_soll_w') ?? 0;
+  const grenze = wert('erzeuger.wirkung.p_grenze_w');
+  const urteil = lage === 'nb' || lage === 'not-aus' ? 'ueberstimmt' : 'angenommen';
+  return {
+    unterstuetzt: true,
+    stand: koppelStand(),
+    stellplaetze: [
+      koppelPlatz(1, {
+        angebot: {
+          art: 'limit_w', ziel: 'erzeugung_gesamt', nr: 0, min: 0, max: 100000, bereit: lage !== 'not-aus',
+          gruende: lage === 'not-aus' ? ['vorrang'] : [],
+        },
+        wunsch: { art: 'limit_w', wert: wunsch, grund: 'vertrag', folge: 12 },
+        urteil,
+        folge: 12,
+        wirksam: grenze,
+        kommando: 'limit_kw',
+        freigabe: {
+          status: 'freigegeben',
+          freigegeben_at: vor(86400),
+          freigegeben_von: null,
+          test: { wert: 50000, urteil: 'angenommen', wirksam: 50000, at: vor(86500) },
+          verfallen_grund: null,
+        },
+        freigabe_moeglich: false,
+        freigabe_grund: null,
       }),
     ],
   };

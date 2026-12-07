@@ -311,3 +311,20 @@ export function wohinDerStromGeht(stand: DirektvermarktungStandDaten | null): { 
   if (hausW === 0 && netzW === 0) return null;
   return { hausW, netzW };
 }
+
+/**
+ * EZ-8-Abgleich im Wählen-Schritt (kein Datenbezug, keine Sperre): was die Stammdaten „Netz und Vermarktung“ der
+ * Anlage über einen Direktvermarkter an der Anlagensteuerung sagen. Kommt er über die VoltPilot-Box (Weg `box`,
+ * Konzept Engelhardt E2-A), ist er DERSELBE Anschluss, den diese Seite einrichtet — dann ein ruhiger Satz statt des
+ * Hinweises auf einen bisherigen Vertrag. Ohne Weg, mit Weg `keiner` oder ohne Namen (bei Relais/Modbus): nichts.
+ */
+export function ez8Satz(kanal: string | null | undefined, ez8Name: string | null | undefined,
+  partnerName: string | null): string | null {
+  if (kanal === 'box') {
+    return `Die Anlagensteuerung nimmt die Vorgabe ${partnerName ? `von ${partnerName}` : 'Ihres Direktvermarkters'} `
+      + 'über diese Box an.';
+  }
+  if (!kanal || kanal === 'keiner' || !ez8Name) return null;
+  return `Diese Anlage hat bereits einen Direktvermarkter (${ez8Name}) über die Anlagensteuerung. `
+    + `Wechseln Sie zu ${partnerName ?? 'einem neuen Partner'}, beenden Sie den bisherigen Vertrag dort.`;
+}

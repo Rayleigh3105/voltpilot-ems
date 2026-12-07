@@ -120,8 +120,9 @@ class MeasurementCatalogTest {
     void theBoxKeepsItsRuntimeVersionWhileTheContentVersionCarriesQuantityAndDirection() {
         // Seit dem Inhaltsstand 2026.10.26.1 (die dritte KACO-Plattform, seriell) weichen Laufzeit-
         // und Inhaltsstand wieder ab: ihr Lesepfad hat noch keinen generischen Mess-Runtime-Adapter.
+        // 2026.12.07.1 bringt nur Cloud-Wissen (d_kanal 3 „über die VoltPilot-Box“ im Vokabular der Quelle).
         assertThat(catalog.version()).isEqualTo("2026.10.21.1");
-        assertThat(catalog.inhaltsstand()).isEqualTo("2026.10.26.1");
+        assertThat(catalog.inhaltsstand()).isEqualTo("2026.12.07.1");
 
         assertThat(catalog.semantik("sunspec.model_203.totwhimp"))
                 .isEqualTo(new MeasurementCatalog.Semantik("active_energy", "import"));

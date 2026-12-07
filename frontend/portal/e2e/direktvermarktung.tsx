@@ -4,6 +4,7 @@ import ReactDOM from 'react-dom/client';
 import { keycloak } from '../src/auth';
 import { DirektvermarktungSection } from '../src/pages/DirektvermarktungSection';
 import type { Site } from '../src/api';
+import { api } from '../src/apiVoll';
 import '../designsystem/tokens/fonts.css';
 import '../designsystem/tokens/colors.css';
 import '../designsystem/tokens/typography.css';
@@ -21,7 +22,23 @@ import '../src/index.css';
 /**
  * E2E-Bühne „Direktvermarktung" (Konzept vp-direktvermarktung-konzept d2, Stufe 3 ohne Zustellung): die ECHTE
  * Seite im Inhaltsrahmen der Schale, gegen per `page.route` verdrahtete Routen (PS-D18).
+ * `?ez8=box` (Konzept Engelhardt, Bild ohne `page.route`): noch kein Direktvermarkter gewählt, die Anlagensteuerung
+ * meldet ihren Direktvermarkter „über die VoltPilot-Box“ - im Wählen-Schritt steht der ruhige EZ-8-Satz.
  */
+if (new URLSearchParams(window.location.search).get('ez8') === 'box') {
+  Object.assign(api, {
+    direktvermarktung: async () => ({
+      aktuell: null, geplant: null, partner: null, geplanterPartner: null, stand: null, verlaufKurz: [],
+      katalog: [{ partner: 'luox', name: 'luox energy', vertragLink: 'https://example.invalid/erloes' }],
+      darf: true, referenzFehlt: false,
+    }),
+    netzVermarktung: async () => ({
+      site_id: '00000000-0000-0000-0000-00000000a001', netzbetreiber: 'N-ERGIE Netz GmbH', direktvermarkter: 'luox energy',
+      direktvermarkter_kanal: 'box', einspeisemanagement: 'fernwirk', einspeisemanagement_prozent: null,
+      namen_aus_bild: null, hinweise: [], revision: 1,
+    }),
+  });
+}
 const site: Site = {
   id: '00000000-0000-0000-0000-00000000a001',
   name: 'Hof Sonnenfeld',
@@ -35,6 +52,9 @@ const site: Site = {
   netzladenErlaubt: false,
   maxFeedInKw: null,
 };
+if (new URLSearchParams(window.location.search).get('ez8') === 'box') {
+  Object.assign(site, { name: 'Biogas Engelhardt', plantKind: 'direktvermarktung', maxFeedInKw: 100 });
+}
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>

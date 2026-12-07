@@ -74,6 +74,36 @@ class EreignisseVorgabenTest {
 
     private static final List<Zeile> ALLE = List.of(NB_FEST, NICHT_BEREIT, AUTOMATIK, NB_30, DV, DV_TE1, NB_60);
 
+    /**
+     * Engelhardt (E2-A): luox schickt seine Vorgabe über die VoltPilot-Box (Kanal „box“) - eine Grenze, kein Abruf,
+     * beim Namen genannt, den die Anlage kennt.
+     */
+    @Test
+    void ueberDieBoxNenntDerTagDenPartnerUndSprichtVonDerGrenze() {
+        Zeile box = new Zeile(UUID.nameUUIDFromBytes("box".getBytes()), STEUERUNG, null, "direktvermarkter",
+                "dv_aktivierung", utc("08:45"), true, utc("10:45"), true, utc("10:45"), null, new BigDecimal("40000"),
+                null, null, null, null, Map.of(), null, "box", "bindend", false, false, 3, 3, List.of(), Map.of(),
+                Map.of(), null);
+
+        HistoryEventDto e = Ereignisse.vorgaben(HistoryRange.DAY, TAG, List.of(box), List.of(), "luox energy").get(0);
+        assertThat(e.text()).isEqualTo("luox energy begrenzt auf 40,0 kW");
+        assertThat(e.vorgabe().kanal()).isEqualTo("box");
+        assertThat(e.vorgabe().direktvermarkter()).isEqualTo("luox energy");
+        // Ohne Namen an der Anlage steht das Wort - nie ein leerer Name.
+        assertThat(Ereignisse.vorgaben(HistoryRange.DAY, TAG, List.of(box), List.of(), " ").get(0).text())
+                .isEqualTo("Direktvermarkter begrenzt auf 40,0 kW");
+        // Ein Abruf auf anderem Weg bleibt „ruft ab“ und trägt keinen Namen.
+        HistoryEventDto anders = Ereignisse.vorgaben(HistoryRange.DAY, TAG, List.of(DV), List.of(), "luox energy")
+                .get(0);
+        assertThat(anders.text()).isEqualTo("Direktvermarkter ruft 80,0 kW ab (nicht bindend)");
+        assertThat(anders.vorgabe().direktvermarkter()).isNull();
+        assertThat(anders.vorgabe().kanal()).isEqualTo("fernwirktechnik");
+        // Im Bündel (ab der Woche) steht weder Weg noch Name - es fasst Vorgaben zusammen.
+        HistoryRange.Window woche = HistoryRange.WEEK.window(LocalDate.parse("2026-10-21"));
+        assertThat(Ereignisse.vorgaben(HistoryRange.WEEK, woche, List.of(box), List.of(), "luox energy"))
+                .allSatisfy(b -> assertThat(b.vorgabe().kanal()).isNull());
+    }
+
     @Test
     void imTagIstJedeVorgabeEinEreignisMitIhrerVorgabeUndDerLueckeOhneErfundeneZeit() {
         List<HistoryEventDto> events = Ereignisse.vorgaben(HistoryRange.DAY, TAG, ALLE, List.of(LUECKE));

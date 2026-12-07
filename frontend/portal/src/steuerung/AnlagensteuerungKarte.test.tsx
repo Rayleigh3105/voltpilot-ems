@@ -5,6 +5,9 @@ import {
   buettner,
   buettnerNv,
   buettnerWerte,
+  engelhardt,
+  engelhardtNv,
+  engelhardtWerte,
   gore,
   goreNv,
   goreWerte,
@@ -124,5 +127,45 @@ describe('AnlagensteuerungKarte — je Einheit auf ihre Seite (GE-3)', () => {
     unmount();
     render(<AnlagensteuerungKarte steuerung={gore()} werte={goreWerte()} nv={goreNv()} now={now} />);
     expect(screen.queryByTestId('erz-einheit-link')).not.toBeInTheDocument();
+  });
+});
+
+/**
+ * Konzept Engelhardt §5.4: der Block „Vorrang an dieser Anlage“ steht nur, wenn der Direktvermarkter über die
+ * VoltPilot-Box kommt (`d_kanal` 3) - vier Stellen, die bindende hervorgehoben. Kein neuer Reiter.
+ */
+describe('AnlagensteuerungKarte — Vorrang an dieser Anlage', () => {
+  it('Engelhardt, Netzbetreiber 60 % bindet: vier Zeilen in fester Reihenfolge, luox überstimmt, wirksam 60 kW', () => {
+    render(<AnlagensteuerungKarte steuerung={engelhardt()} werte={engelhardtWerte('nb')} nv={engelhardtNv()} now={now} />);
+    const block = screen.getByTestId('erz-vorrang');
+    expect(within(block).getByRole('heading', { name: 'Vorrang an dieser Anlage' })).toBeInTheDocument();
+    expect(block.textContent).toContain('Der Netzbetreiber ist der Deckel: luox energy kann die Anlage darunter senken, nie darüber heben.');
+    expect(within(block).getByTestId('erz-vorrang-wirksam').textContent).toBe('60,0\u00a0kW');
+    const zeilen = within(block).getAllByTestId('erz-vorrang-zeile');
+    expect(zeilen.map((z) => [z.querySelector('b')?.textContent, z.dataset.status])).toEqual([
+      ['NOT-AUS', 'ruht'],
+      ['Netzbetreiber', 'bindet'],
+      ['Direktvermarkter', 'ueberstimmt'],
+      ['Ohne Grenze', 'ruht'],
+    ]);
+    expect(zeilen[1].className).toContain('is-bindet');
+    expect(within(zeilen[2]).getByText('überstimmt')).toBeInTheDocument();
+    expect(within(zeilen[2]).getByText('luox energy · über die VoltPilot-Box')).toBeInTheDocument();
+  });
+
+  it('Engelhardt, NOT-AUS der N-ERGIE: die erste Zeile bindet, wirksam 0 kW', () => {
+    render(<AnlagensteuerungKarte steuerung={engelhardt()} werte={engelhardtWerte('not-aus')} nv={engelhardtNv()} now={now} />);
+    const zeilen = screen.getAllByTestId('erz-vorrang-zeile');
+    expect(zeilen[0].dataset.status).toBe('bindet');
+    expect(screen.getByTestId('erz-vorrang-wirksam').textContent).toBe('0,0\u00a0kW');
+    expect(screen.queryByText(/vor Ort/)).not.toBeInTheDocument();
+  });
+
+  it('Relais/Modbus (Büttner) und ohne Direktvermarkter (Gore): kein Block - die Karte bleibt wie bisher', () => {
+    const { unmount } = render(<AnlagensteuerungKarte steuerung={buettner()} werte={buettnerWerte()} nv={buettnerNv()} now={now} />);
+    expect(screen.queryByTestId('erz-vorrang')).not.toBeInTheDocument();
+    unmount();
+    render(<AnlagensteuerungKarte steuerung={gore()} werte={goreWerte()} nv={goreNv()} now={now} />);
+    expect(screen.queryByTestId('erz-vorrang')).not.toBeInTheDocument();
   });
 });
