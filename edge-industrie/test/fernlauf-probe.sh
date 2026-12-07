@@ -20,7 +20,9 @@
 #   3. zurueck: /health nennt wieder die alte Fassung; Fassung, Stand, Loader,
 #      Dienst-Skript, Einstellungen und Start-Link sind zeichengleich wie
 #      vorher, nichts von der neuen Fassung bleibt, Besitzer stimmen;
-#      Identitaet und Referenz unberuehrt; wieder kein Neustart des Geraets
+#      Identitaet und Referenz unberuehrt; wieder kein Neustart des Geraets;
+#      das Abbild von vp-wurzel (Firmware-Update) traegt wieder das
+#      zurueckgespielte Dienst-Skript
 #   4. ein kaputtes, unvollstaendiges oder fremdes Archiv aendert nichts, der
 #      Dienst laeuft weiter
 #   5. ohne Edge Industrie auf dem Geraet: sichern verweigert und hinterlaesst
@@ -107,6 +109,8 @@ geraet() { # geraet <name>
   docker cp "$ARBEIT/etc/." "$1:/etc/" >/dev/null
   docker start "$1" >/dev/null
   docker exec "$1" rm -f /bin/gunzip
+  # /home gehoert root wie am Geraet (im Bild: nobody); vp-wurzel verlangt es.
+  docker exec "$1" sh -c 'chown 0:0 /home && chmod 0755 /home'
   i=0
   until docker exec "$1" sh -c '[ -S /dev/log ]' 2>/dev/null || [ "$i" -ge 30 ]; do i=$((i + 1)); sleep 1; done
 }
@@ -159,6 +163,9 @@ EOF
 }
 fassung alt "$ALT" 77
 fassung neu "$NEU" 78
+# Die neue Fassung bringt ein anderes Dienst-Skript: So zeigt die Probe, dass
+# zurueck das Abbild von vp-wurzel auf den zurueckgespielten Stand bringt.
+printf '# Fassung %s\n' "$NEU" >>"$ARBEIT/neu/edge-industrie/files/etc/init.d/vp-edge-industrie"
 installiere() { # installiere <name>
   VP_INDUSTRIE_MANIFEST="$ARBEIT/$1/release.json" "$ARBEIT/$1/edge-industrie/install.sh" "root@$C" >"$ARBEIT/install-$1.out" 2>&1
 }
@@ -221,6 +228,7 @@ gleich "bis zum Neustart des Dienstes laeuft noch $ALT" "$(health | sed -n 's/.*
 "$FL" "root@$C" neustart >"$ARBEIT/neustart.out" 2>&1 && grep -q 'nur der Dienst vp-edge-industrie' "$ARBEIT/neustart.out" && ok "neustart meldet: nur der Dienst" || falsch "neustart: $(cat "$ARBEIT/neustart.out")"
 if warte_fassung "$NEU"; then ok "/health nennt $NEU"; else falsch "/health nennt $NEU nicht: $(health)"; fi
 pruefe "current.json nennt Stand 78" "grep -q '\"release_seq\":78' /home/voltpilot/daten/ota/current.json"
+pruefe "vp-wurzel: das Abbild traegt das Dienst-Skript der neuen Fassung" "cmp -s /etc/init.d/vp-edge-industrie /home/voltpilot/wurzel/init.d/vp-edge-industrie && grep -qx '# Fassung $NEU' /home/voltpilot/wurzel/init.d/vp-edge-industrie"
 laeuft_weiter "nach dem Neustart des Dienstes"
 gleich "Identitaet, Referenz und Tunnel unberuehrt" "$(eigenes)" "$EIGENES"
 
@@ -232,6 +240,9 @@ zustand "$ARBEIT/zustand-zurueck"
 if cmp -s "$ARBEIT/zustand-alt" "$ARBEIT/zustand-zurueck"; then ok "Fassung, Stand, Loader, Dienst-Skript, Einstellungen und Start-Link zeichengleich wie vorher, Besitzer und Rechte auch"; else falsch "der Stand weicht ab:"; diff "$ARBEIT/zustand-alt" "$ARBEIT/zustand-zurueck" || true; fi
 pruefe "nichts von der neuen Fassung bleibt" '[ ! -e /home/voltpilot/fassung/von-der-neuen-fassung ] && ! ls -d /home/voltpilot/fassung.fernlauf-weg /home/voltpilot/daten/ota.fernlauf-weg /home/voltpilot/.fernlauf-zurueck 2>/dev/null | grep -q .'
 pruefe "das Programm laeuft als voltpilot, nicht als root" '[ "$(stat -c %U /proc/$(pidof httpd))" = voltpilot ]'
+pruefe "vp-wurzel: das Abbild traegt wieder das zurueckgespielte Dienst-Skript (status gleich=ja)" \
+  'cmp -s /etc/init.d/vp-edge-industrie /home/voltpilot/wurzel/init.d/vp-edge-industrie && ! grep -q "^# Fassung" /home/voltpilot/wurzel/init.d/vp-edge-industrie && /etc/init.d/vp-wurzel status | grep -qx gleich=ja'
+grep -q WARNUNG "$ARBEIT/zurueck.out" && falsch "zurueck ohne Warnung ($(cat "$ARBEIT/zurueck.out"))" || ok "zurueck ohne Warnung"
 laeuft_weiter "nach dem Zurueckspielen"
 gleich "Identitaet, Referenz und Tunnel unberuehrt" "$(eigenes)" "$EIGENES"
 

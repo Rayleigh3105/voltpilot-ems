@@ -1,0 +1,23 @@
+#!/bin/bash
+
+# Stand-in (gekuerzt) der Datei /etc/check-system/configuration der WAGO-Firmware
+# fuer die Container-Proben (install-probe.sh, wartung-probe.sh). Aufbau wie am
+# Test-PFC200 mit Firmware 04.08.09 (FW30): Zuweisungen fuer bash, die
+# Pruefungen in CUSTOM_TEST, ab Werk ist nur CUSTOM_TEST[1] belegt.
+SYSTEMCHECKS="enable"
+EXIT_ON_ERROR='1'
+LOG_DIR=''
+LOG_LEVEL='2'
+
+declare -a SERVICE
+SERVICENO=10
+SERVICE[$(($SERVICENO+0))]='dropbear'     # service name as shown in 'ps aux' or 'top'
+SERVICE[$(($SERVICENO+1))]=1              # run condition: 1=always, 2=if_configured
+SERVICENO=$(($SERVICENO+10))
+
+MAX_THREADS=0
+MIN_FREE_MEMORY='0'
+
+declare -a CUSTOM_TEST
+CUSTOM_TEST[1]=/etc/check-system/custom_test_example.sh
+#CUSTOM_TEST[2]=/etc/check-system/custom_test_example.sh

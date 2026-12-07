@@ -179,12 +179,13 @@ Ein Update dauert bis zu 40 Minuten (`Zeiten.Firmware`); das Gerät startet dabe
 
 - **Nie an einem fremden oder abgenommenen Gerät:** Der Schritt kommt erst nach `erkennen`, das solche Geräte zur Seite legt; er spielt nur auf ein Gerät, in das der Lauf mit dem Werkspasswort hineinkam.
   Ein eigenes, halb fertiges Gerät, das der Lauf mit dem Schlüssel eines früheren Laufs fortsetzt, bekommt stattdessen den Werksreset (`pfc_passwort`):
-  Das Update nähme den Schlüssel mit, und die Passwörter des früheren Laufs kennt der Dienst nicht.
+  Nach einem Update fehlte der Schlüssel (`/root` kommt neu), und die Passwörter des früheren Laufs, die das Update behält, kennt der Dienst nicht.
 - **Dasselbe Gerät danach:** dieselbe MAC an der Brücke, derselbe Host-Schlüssel, dieselbe Seriennummer und Bestellnummer, das Werkspasswort von root, die Firmware der Freigabe; erst dann `finish`.
   Sonst bestätigt er nicht, und das Gerät kehrt selbst zurück.
 - **Was das Update behält** (Hooks des Bündels):
   Netz, Firewall, SSH-Einstellungen und Host-Schlüssel, Benutzer und Passwörter, `/home`.
   Alles andere unter `/etc` und `/root` kommt neu; darum läuft der Schritt vor `zugaenge` und `programm`.
+  Am Test-PFC200 bei einem Update FW30 auf FW30 so gesehen (07.12.2026): Host-Schlüssel gleich, `/root/.ssh` danach nicht mehr da.
 - **Adresse über die Neustarts:** Die feste Adresse 192.168.1.17 gilt nur bis zum nächsten Neustart.
   Der Schritt stellt die Brücke von X1 vorher dauerhaft auf 192.168.1.17 (die Einstellung übersteht das Update) und danach zurück auf DHCP mit der festen Adresse bis zum Neustart, wie nach dem Handgriff.
 - **SPS-Laufzeit:** Das Update übernimmt ihre Auswahl vom alten System.

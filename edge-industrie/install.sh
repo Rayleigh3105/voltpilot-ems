@@ -38,6 +38,10 @@
 #   /home/voltpilot/konfig             Einstellungen            root
 #   /home/voltpilot/fassung/           bestaetigte Fassung      voltpilot
 #   /home/voltpilot/daten/             Identitaet, Vertrauen    voltpilot
+#   /etc/init.d/vp-wurzel              traegt Dienst-Skripte und root
+#   /etc/rc.d/S99_vp-wurzel            Start-Links ueber ein Firmware-Update
+#   /home/voltpilot/wurzel/            ihr Abbild               root (0700)
+#   /etc/check-system/configuration    zwei Zeilen mit "# vp-wurzel" am Ende
 # Was root gehoert, kann das Programm nicht aendern. Was voltpilot gehoert,
 # schreibt dieses Skript auch ALS voltpilot (su), nie als root.
 #
@@ -46,6 +50,11 @@
 # Einstellungen). In den Einstellungen werden nur local_dir, arch und enabled
 # gesetzt (und programm_dir, wenn /tmp keine Programme startet). Die SPS, ihre
 # Dienste und die Firewall des Geraets fasst das Skript nicht an.
+#
+# Ein Update der WAGO-Firmware schreibt die Wurzel neu: Dienst-Skripte und
+# Start-Links waeren danach weg. vp-wurzel legt sie aus seinem Abbild unter
+# /home/voltpilot zurueck; die Firmware traegt dafuer seinen Start-Link als
+# Pruefung des Check-System ueber das Update (README, "Firmware-Update").
 set -eu
 
 TARGET="${1:?Ziel fehlt, z. B. root@192.168.1.17}"
@@ -165,7 +174,7 @@ echo "--- pruefe $TARGET"
 # shellcheck disable=SC2029 # bewusst lokal expandiert: die Pfade kommen von hier
 pruefung="$(box_ssh "$TARGET" "
   [ \"\$(id -u)\" = 0 ] || echo 'FEHLT: Anmeldung als root'
-  for w in su sha256sum gzip awk sed grep cut tr head tail logger nice id chown df; do
+  for w in su sha256sum gzip awk sed grep cut tr head tail logger nice id chown df readlink; do
     command -v \$w >/dev/null 2>&1 || echo \"FEHLT: \$w\"
   done
   if ! id -u $BENUTZER >/dev/null 2>&1; then
@@ -346,6 +355,19 @@ box_ssh "$TARGET" "set -e
   else
     echo '    WARNUNG: /etc/rc.d fehlt - Start beim Hochfahren NICHT eingerichtet'
   fi"
+
+echo "--- Firmware-Update ueberstehen: Abbild der Dienst-Skripte und Start-Links (vp-wurzel)"
+# Erst wenn alle Dienst-Skripte und Links liegen: merken nimmt den Stand, wie
+# er ist. Ohne Abbild liefe die Box, stuende nach einem Firmware-Update aber
+# still, bis jemand vor Ort neu einrichtet - darum ist ein Fehler hier einer.
+# shellcheck disable=SC2029
+box_ssh "$TARGET" "cat > /etc/init.d/vp-wurzel.neu && chown root:root /etc/init.d/vp-wurzel.neu && chmod 0755 /etc/init.d/vp-wurzel.neu && mv -f /etc/init.d/vp-wurzel.neu /etc/init.d/vp-wurzel && sync" <"$HERE/files/etc/init.d/vp-wurzel"
+if ! wurzel="$(box_ssh "$TARGET" "/etc/init.d/vp-wurzel merken" 2>&1)"; then
+  echo "$wurzel" | sed 's/^/    /' >&2
+  echo "FEHLER: kein Abbild fuer ein Firmware-Update - die Box laeuft, steht nach einem Firmware-Update aber still" >&2
+  exit 1
+fi
+echo "$wurzel" | sed 's/^/    /'
 
 echo "--- fertig. Starten:  ssh $TARGET /etc/init.d/vp-edge-industrie restart"
 echo "    Zustand:           ssh $TARGET /etc/init.d/vp-edge-industrie status"

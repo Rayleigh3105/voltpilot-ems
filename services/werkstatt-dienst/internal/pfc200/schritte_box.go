@@ -35,26 +35,37 @@ const (
 	dienstEdge     = "/etc/init.d/vp-edge-industrie"
 	dienstWartung  = "/etc/init.d/vp-wartung"
 	tunnelProgramm = "/home/voltpilot/wartung/vp-wartung"
+	// Die Datei des Check-System der Firmware: darin zwei Zeilen von vp-wurzel.
+	checkSystemKonfig = "/etc/check-system/configuration"
 )
 
 // befehlAufraeumen entfernt, was edge-industrie/install.sh und wartung.sh auf
 // dem Gerät anlegen, bevor neu eingespielt wird: erst die Dienste anhalten
 // (Fehler egal, vielleicht laufen sie nicht), dann die Start-Links und
-// Dienst-Skripte, dann alles unter /home/voltpilot (Loader, Einstellungen,
-// bestätigte Fassung, Daten, Tunnel-Schlüssel und -Einstellungen). Die SPS,
+// Dienst-Skripte, dann die Zeilen von vp-wurzel in der Datei des Check-System
+// (sie enden auf "# vp-wurzel"; über sie trägt die Firmware den Start-Link von
+// vp-wurzel über ein Firmware-Update, edge-industrie/README.md), dann alles
+// unter /home/voltpilot (Loader, Einstellungen, bestätigte Fassung, Daten,
+// Tunnel-Schlüssel und -Einstellungen, das Abbild von vp-wurzel). Die SPS,
 // ihre Laufzeit, die Firewall und die Netzeinstellungen fasst er nicht an - wie
 // die Skripte, die er rückgängig macht. Der Benutzer voltpilot bleibt (install.sh
 // legt ihn nur an, wenn er fehlt).
 const befehlAufraeumen = `for d in vp-edge-industrie vp-edge-light vp-wartung vp-vermarkter; do
   [ ! -x /etc/init.d/$d ] || /etc/init.d/$d stop >/dev/null 2>&1 || true
 done
-rm -f /etc/rc.d/*vp-edge-industrie /etc/rc.d/*vp-edge-light /etc/rc.d/*vp-wartung /etc/rc.d/*vp-vermarkter
-rm -f /etc/init.d/vp-edge-industrie /etc/init.d/vp-edge-light /etc/init.d/vp-wartung /etc/init.d/vp-vermarkter
+rm -f /etc/rc.d/*vp-edge-industrie /etc/rc.d/*vp-edge-light /etc/rc.d/*vp-wartung /etc/rc.d/*vp-vermarkter /etc/rc.d/*vp-wurzel
+rm -f /etc/init.d/vp-edge-industrie /etc/init.d/vp-edge-light /etc/init.d/vp-wartung /etc/init.d/vp-vermarkter /etc/init.d/vp-wurzel
+K=` + checkSystemKonfig + `
+if grep -q ' # vp-wurzel$' $K 2>/dev/null; then
+  grep -v ' # vp-wurzel$' $K > $K.vp-tmp && cat $K.vp-tmp > $K
+  rm -f $K.vp-tmp
+fi
 rm -rf ` + geraetHeim + `
 sync
 echo "edge=$(if [ -e /etc/init.d/vp-edge-industrie ] || [ -e /etc/init.d/vp-edge-light ]; then echo ja; else echo nein; fi)"
 echo "wartung=$(if [ -e ` + dienstWartung + ` ]; then echo ja; else echo nein; fi)"
 echo "rc=$(ls /etc/rc.d 2>/dev/null | grep -c vp-)"
+echo "wurzel=$(grep -c ' # vp-wurzel$' $K 2>/dev/null)"
 echo "heim=$(if [ -e ` + geraetHeim + ` ]; then echo da; else echo weg; fi)"`
 
 // ---- Edge Industrie ---------------------------------------------------------------
@@ -151,8 +162,8 @@ func (l *Lauf) programmEinspielen(ctx context.Context, k *lauf.Kontext) (protoko
 		if err != nil {
 			return b, fmt.Errorf("Reste eines eigenen, nicht fertigen Laufs entfernen: %w", err)
 		}
-		if w["edge"] != "nein" || w["wartung"] != "nein" || w["rc"] != "0" || w["heim"] != "weg" {
-			return b, fmt.Errorf("nach dem Aufräumen liegen noch Reste (Edge %s, Tunnel %s, %s Start-Links, %s %s)", w["edge"], w["wartung"], orNull(w["rc"]), geraetHeim, w["heim"])
+		if w["edge"] != "nein" || w["wartung"] != "nein" || w["rc"] != "0" || orNull(w["wurzel"]) != "0" || w["heim"] != "weg" {
+			return b, fmt.Errorf("nach dem Aufräumen liegen noch Reste (Edge %s, Tunnel %s, %s Start-Links, %s Zeilen von vp-wurzel im Check-System, %s %s)", w["edge"], w["wartung"], orNull(w["rc"]), orNull(w["wurzel"]), geraetHeim, w["heim"])
 		}
 		b = b.Mit("aufgeraeumt", "Dienste angehalten, Dienst-Skripte, Start-Links und "+geraetHeim+" des Laufs "+l.aufraeumenVon+" entfernt: Die Box bekommt eine neue Referenz und einen neuen Geräteschlüssel")
 		l.aufraeumen, l.reste = false, false
@@ -170,7 +181,7 @@ func (l *Lauf) programmEinspielen(ctx context.Context, k *lauf.Kontext) (protoko
 	if err != nil {
 		return b, err
 	}
-	b = b.Mit("install", zeilenMit(r.Ausgabe, "Pruefsumme", "FEHLER", "fehlt:", "fertig"))
+	b = b.Mit("install", zeilenMit(r.Ausgabe, "Pruefsumme", "FEHLER", "fehlt:", "Check-System", "fertig"))
 	if r.Code != 0 || !strings.Contains(r.Ausgabe, "Pruefsumme auf dem Geraet bestaetigt") {
 		return b, fmt.Errorf("install.sh endete mit %d: %s", r.Code, letzte(r.Ausgabe, 4))
 	}

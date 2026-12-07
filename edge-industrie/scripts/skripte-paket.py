@@ -31,6 +31,7 @@ PFLICHT = (
     "edge-industrie/files/etc/init.d/vp-edge-industrie",
     "edge-industrie/files/etc/init.d/vp-vermarkter",
     "edge-industrie/files/etc/init.d/vp-wartung",
+    "edge-industrie/files/etc/init.d/vp-wurzel",
     "edge-industrie/files/home/voltpilot/libexec/boot.sh",
 )
 

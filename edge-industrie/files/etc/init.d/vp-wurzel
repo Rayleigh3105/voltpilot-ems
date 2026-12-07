@@ -1,0 +1,327 @@
+#!/bin/sh
+# vp-wurzel - traegt die VoltPilot-Teile der Wurzel eines WAGO PFC200 ueber ein
+# Firmware-Update (edge-industrie/README.md, "Firmware-Update").
+#
+#   /etc/init.d/vp-wurzel start|merken|abbauen|status
+#
+# Ein Update der WAGO-Firmware (WUP, RAUC) schreibt die Wurzel neu: Danach
+# fehlen die Dienst-Skripte /etc/init.d/vp-* und ihre Start-Links in /etc/rc.d;
+# /home (mit /home/voltpilot) und der Benutzer voltpilot bleiben. Ueber das
+# Update traegt die Firmware ihre Einstellungen (settings_backup), darunter die
+# des Check-System: /etc/check-system/configuration und jede Datei, die dort
+# als CUSTOM_TEST steht, mit Pfad und Inhalt (settings_backup_checksys, in
+# FW22 bis FW32 gleich). Dort steht der Start-Link dieses Skripts,
+# /etc/rc.d/S99_vp-wurzel: Nach dem Update legt die Firmware ihn als Datei
+# zurueck, beim Hochfahren startet er, und dieses Skript legt aus dem Abbild
+# /home/voltpilot/wurzel die Dienst-Skripte und Start-Links zurueck und
+# startet die Dienste.
+#
+#   start    beim Hochfahren: was im Abbild steht und in /etc fehlt,
+#            zuruecklegen und die zurueckgelegten Dienste starten (die Liste der
+#            Start-Links stand beim Hochfahren schon fest). Fehlt nichts, tut es
+#            nichts.
+#   merken   nach install.sh, wartung.sh und fernlauf.sh: das Abbild aus dem
+#            heutigen Stand, dazu der eigene Start-Link und der Eintrag im
+#            Check-System. Liegt kein VoltPilot-Dienst mehr da: abbauen.
+#   abbauen  Eintrag, Start-Link, Abbild und dieses Skript entfernen.
+#   status   der Stand als schluessel=wert.
+#   (ohne)   So ruft Check-System seine Pruefungen auf (nur mit dem Watchdog
+#            der Firmware, ab Werk aus): nichts tun, Erfolg. Der Eintrag soll
+#            uebertragen, nie pruefen.
+#
+# Rechte: Skript, Start-Link, Eintrag und Abbild gehoeren root; das Abbild
+# liegt unter /home/voltpilot (root, 0755) in wurzel/ (root, 0700). Zurueck
+# legt das Skript nur die Dienst-Skripte der VoltPilot-Dienste (DIENSTE) und
+# Links auf sie, und nur aus einem Abbild, das root allein gehoert. SPS,
+# Laufzeit, Firewall, Netz und Dropbear fasst es nicht an.
+#
+# Das Protokoll geht an syslog (logger -t vp-wurzel).
+
+HEIM=/home/voltpilot
+ABBILD="$HEIM/wurzel"
+DIENSTE="vp-edge-industrie vp-wartung vp-vermarkter"
+SELBST=vp-wurzel
+LINK=S99_vp-wurzel
+KONF=/etc/check-system/configuration
+# Jede Zeile dieses Skripts in der Datei des Check-System endet so.
+MARKE=' # vp-wurzel'
+# Hoher Index: Check-System prueft CUSTOM_TEST[1] bis CUSTOM_TEST[Anzahl], die
+# Sicherung der Firmware nimmt jeden Eintrag.
+EINTRAG="CUSTOM_TEST[99]=/etc/rc.d/$LINK$MARKE"
+HINWEIS="# VoltPilot: Start-Link von vp-wurzel, so traegt die Firmware ihn ueber ein Update; als Pruefung ohne Wirkung$MARKE"
+
+PATH="${PATH:+$PATH:}/usr/sbin:/usr/bin:/sbin:/bin"
+export PATH
+
+melde() { logger -t vp-wurzel "$*" 2>/dev/null; }
+
+# erlaubt <name> - ein Dienst-Skript, das dieses Skript traegt.
+erlaubt() {
+  case " $DIENSTE $SELBST " in *" $1 "*) return 0 ;; esac
+  return 1
+}
+
+# dienst_aus <linkziel> - der Name des Dienst-Skripts, auf das ein Start-Link
+# zeigt (../init.d/<name> oder /etc/init.d/<name>), sonst nichts.
+dienst_aus() {
+  case "$1" in
+    ../init.d/* | /etc/init.d/*) ;;
+    *) return 1 ;;
+  esac
+  n="${1##*/}"
+  erlaubt "$n" || return 1
+  echo "$n"
+}
+
+# nur_root <verzeichnis> - ein Verzeichnis (kein Link), das root gehoert und
+# in das niemand sonst schreiben kann.
+nur_root() {
+  [ -d "$1" ] && [ ! -L "$1" ] || return 1
+  # shellcheck disable=SC2046 # bewusst in Woerter: Rechte, Links, Eigentuemer
+  set -- $(ls -ldn "$1" 2>/dev/null)
+  [ "${3:-}" = 0 ] || return 1
+  case "${1:-}" in d????-??-?*) return 0 ;; esac
+  return 1
+}
+
+# abbild_sicher - die ganze Kette bis zum Abbild gehoert root allein.
+abbild_sicher() {
+  for d in /home "$HEIM" "$ABBILD" "$ABBILD/init.d" "$ABBILD/rc.d"; do
+    nur_root "$d" || {
+      echo "$d"
+      return 1
+    }
+  done
+}
+
+# stand <wurzel> - Dienst-Skripte (mit Pruefsumme) und Start-Links einer
+# Wurzel (/etc oder das Abbild), eine Zeile je Eintrag.
+stand() {
+  for n in $DIENSTE $SELBST; do
+    if [ -f "$1/init.d/$n" ]; then echo "init.d/$n $(sha256sum <"$1/init.d/$n" | cut -c 1-64)"; fi
+  done
+  for l in "$1"/rc.d/*; do
+    [ -L "$l" ] || continue
+    z="$(readlink "$l")"
+    dienst_aus "$z" >/dev/null || continue
+    echo "rc.d/${l##*/} -> $z"
+  done
+}
+
+# konf_ohne_eintrag - die Datei des Check-System ohne die Zeilen dieses
+# Skripts nach stdout. Scheitert, wenn sie sich nicht lesen laesst (grep 2) -
+# nie eine leere Datei statt der der Firmware.
+konf_ohne_eintrag() {
+  grep -v "$MARKE\$" "$KONF"
+  [ "$?" -le 1 ]
+}
+
+# konf_schreibe <datei> - ersetzt die Datei des Check-System atomar durch
+# <datei>; Eigentuemer und Rechte bleiben die der alten.
+konf_schreibe() {
+  cp -p "$KONF" "$KONF.vp-neu" && cat "$1" >"$KONF.vp-neu" && mv -f "$KONF.vp-neu" "$KONF"
+  r=$?
+  rm -f "$KONF.vp-neu" "$1"
+  return "$r"
+}
+
+eintragen() {
+  if [ ! -f "$KONF" ]; then
+    echo "HINWEIS: kein Check-System ($KONF) - die Firmware traegt den Start nicht ueber ein Update; danach install.sh und wartung.sh erneut"
+    return 0
+  fi
+  if [ "$(grep -c "$MARKE\$" "$KONF")" = 2 ] && grep -q -x -F "$HINWEIS" "$KONF" && grep -q -x -F "$EINTRAG" "$KONF"; then
+    return 0
+  fi
+  if { konf_ohne_eintrag && printf '%s\n%s\n' "$HINWEIS" "$EINTRAG"; } >"$KONF.vp-tmp"; then
+    konf_schreibe "$KONF.vp-tmp"
+  else
+    rm -f "$KONF.vp-tmp"
+    return 1
+  fi
+}
+
+austragen() {
+  [ -f "$KONF" ] && grep -q "$MARKE\$" "$KONF" || return 0
+  if konf_ohne_eintrag >"$KONF.vp-tmp"; then
+    konf_schreibe "$KONF.vp-tmp"
+  else
+    rm -f "$KONF.vp-tmp"
+    return 1
+  fi
+}
+
+abbauen() {
+  austragen || { echo "FEHLER: der Eintrag in $KONF liess sich nicht entfernen" >&2; return 1; }
+  for l in /etc/rc.d/*; do
+    if [ -L "$l" ] && [ "$(dienst_aus "$(readlink "$l")")" = "$SELBST" ]; then rm -f "$l"; fi
+  done
+  rm -f "/etc/rc.d/$LINK" "/etc/rc.d/$LINK.neu" "/etc/init.d/$SELBST.neu"
+  rm -rf "$ABBILD" "$ABBILD.neu" "$ABBILD.alt"
+  rm -f "/etc/init.d/$SELBST"
+  sync
+  echo "abgebaut: Eintrag im Check-System, Start-Link, Abbild $ABBILD, /etc/init.d/$SELBST"
+}
+
+merken() {
+  if [ "$(id -u)" != 0 ]; then
+    echo "FEHLER: nur als root" >&2
+    return 1
+  fi
+  dienste=""
+  for n in $DIENSTE; do
+    if [ -f "/etc/init.d/$n" ]; then dienste="$dienste $n"; fi
+  done
+  if [ -z "$dienste" ]; then
+    abbauen
+    return
+  fi
+  if [ ! -f "/etc/init.d/$SELBST" ]; then
+    echo "FEHLER: /etc/init.d/$SELBST fehlt" >&2
+    return 1
+  fi
+  if ! nur_root /home || ! nur_root "$HEIM"; then
+    echo "FEHLER: /home oder $HEIM gehoert nicht root allein - kein Abbild" >&2
+    return 1
+  fi
+  if [ ! -d /etc/rc.d ]; then
+    echo "HINWEIS: /etc/rc.d fehlt - kein Start beim Hochfahren, nichts zu tragen"
+    return 0
+  fi
+  if ! { ln -sf "../init.d/$SELBST" "/etc/rc.d/$LINK.neu" && mv -f "/etc/rc.d/$LINK.neu" "/etc/rc.d/$LINK"; }; then
+    echo "FEHLER: Start-Link /etc/rc.d/$LINK nicht angelegt" >&2
+    return 1
+  fi
+  t="$ABBILD.neu"
+  rm -rf "$t"
+  (umask 077 && mkdir -p "$t/init.d" "$t/rc.d") || {
+    echo "FEHLER: $t nicht anlegbar" >&2
+    return 1
+  }
+  for n in $dienste $SELBST; do
+    if ! { cp "/etc/init.d/$n" "$t/init.d/$n" && chmod 0755 "$t/init.d/$n"; }; then
+      rm -rf "$t"
+      echo "FEHLER: /etc/init.d/$n nicht ins Abbild kopiert" >&2
+      return 1
+    fi
+  done
+  links=""
+  for l in /etc/rc.d/*; do
+    [ -L "$l" ] || continue
+    z="$(readlink "$l")"
+    n="$(dienst_aus "$z")" || continue
+    [ -f "$t/init.d/$n" ] || continue
+    ln -s "$z" "$t/rc.d/${l##*/}"
+    [ "$n" = "$SELBST" ] || links="$links ${l##*/}"
+  done
+  rm -rf "$ABBILD.alt"
+  if [ -e "$ABBILD" ]; then mv "$ABBILD" "$ABBILD.alt"; fi
+  if ! { mv "$t" "$ABBILD" && chmod 0700 "$ABBILD" "$ABBILD/init.d" "$ABBILD/rc.d"; }; then
+    echo "FEHLER: Abbild $ABBILD nicht abgelegt" >&2
+    return 1
+  fi
+  rm -rf "$ABBILD.alt"
+  eintragen || {
+    echo "FEHLER: Eintrag in $KONF nicht geschrieben" >&2
+    return 1
+  }
+  sync
+  echo "gemerkt:$dienste (Start-Links:${links:- keine}) in $ABBILD"
+  if [ -f "$KONF" ]; then
+    echo "Firmware-Update: Check-System traegt /etc/rc.d/$LINK, danach legt er das Abbild zurueck"
+  fi
+}
+
+start() {
+  [ -d "$ABBILD" ] || return 0
+  if ! d="$(abbild_sicher)"; then
+    melde "FEHLER: $d gehoert nicht root allein - nichts zurueckgelegt"
+    return 1
+  fi
+  fehler=0
+  for q in "$ABBILD"/init.d/*; do
+    [ -f "$q" ] && [ ! -L "$q" ] || continue
+    n="${q##*/}"
+    erlaubt "$n" || continue
+    [ ! -e "/etc/init.d/$n" ] || continue
+    if cp "$q" "/etc/init.d/$n.neu" && chown root:root "/etc/init.d/$n.neu" && chmod 0755 "/etc/init.d/$n.neu" && mv -f "/etc/init.d/$n.neu" "/etc/init.d/$n"; then
+      melde "/etc/init.d/$n zurueckgelegt"
+    else
+      rm -f "/etc/init.d/$n.neu"
+      melde "FEHLER: /etc/init.d/$n nicht zurueckgelegt"
+      fehler=1
+    fi
+  done
+  neu=""
+  for q in "$ABBILD"/rc.d/*; do
+    [ -L "$q" ] || continue
+    l="${q##*/}"
+    case "$l" in *[!A-Za-z0-9_.-]*) continue ;; esac
+    z="$(readlink "$q")"
+    n="$(dienst_aus "$z")" || continue
+    [ -f "/etc/init.d/$n" ] || continue
+    [ ! -L "/etc/rc.d/$l" ] || continue
+    if [ -e "/etc/rc.d/$l" ]; then
+      # Eine Datei statt des Links: So legt die Firmware den eigenen Start nach
+      # dem Update zurueck. Wieder der Link, wie vorher.
+      if [ "$n" = "$SELBST" ] && ln -sf "$z" "/etc/rc.d/$l.neu" && mv -f "/etc/rc.d/$l.neu" "/etc/rc.d/$l"; then
+        melde "/etc/rc.d/$l ist wieder ein Link"
+      fi
+      continue
+    fi
+    if ln -s "$z" "/etc/rc.d/$l"; then
+      melde "/etc/rc.d/$l zurueckgelegt"
+      [ "$n" = "$SELBST" ] || neu="$neu $l"
+    else
+      melde "FEHLER: /etc/rc.d/$l nicht zurueckgelegt"
+      fehler=1
+    fi
+  done
+  sync
+  for l in $neu; do
+    melde "starte /etc/rc.d/$l (nach einem Firmware-Update zurueckgelegt)"
+    "/etc/rc.d/$l" start </dev/null || melde "FEHLER: /etc/rc.d/$l start endete mit $?"
+  done
+  return "$fehler"
+}
+
+status() {
+  if [ -d "$ABBILD" ]; then echo abbild=da; else echo abbild=fehlt; fi
+  d=""
+  for q in "$ABBILD"/init.d/*; do
+    [ -f "$q" ] || continue
+    [ "${q##*/}" = "$SELBST" ] || d="$d ${q##*/}"
+  done
+  echo "dienste=${d# }"
+  if [ -L "/etc/rc.d/$LINK" ]; then
+    echo start=link
+  elif [ -f "/etc/rc.d/$LINK" ]; then
+    echo start=datei
+  else
+    echo start=fehlt
+  fi
+  if [ ! -f "$KONF" ]; then
+    echo check_system=ohne
+  elif grep -q -x -F "$EINTRAG" "$KONF"; then
+    echo check_system=eingetragen
+  else
+    echo check_system=fehlt
+  fi
+  if [ -d "$ABBILD" ] && [ "$(stand /etc)" = "$(stand "$ABBILD")" ]; then
+    echo gleich=ja
+  else
+    echo gleich=nein
+  fi
+}
+
+case "${1:-}" in
+  start) start ;;
+  merken) merken ;;
+  abbauen) abbauen ;;
+  status) status ;;
+  stop | '') exit 0 ;;
+  *)
+    echo "Aufruf: $0 start|merken|abbauen|status" >&2
+    exit 2
+    ;;
+esac
