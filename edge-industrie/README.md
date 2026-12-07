@@ -301,6 +301,7 @@ Rechte und Grenzen:
   Dann wie vor diesem Stand `install.sh` und `wartung.sh <adresse>` an der Werkbank, ohne `key`: Der Tunnel-Schlüssel liegt noch unter `/home`.
 - Die dauerhaften Schlüssel von root (`/root/.ssh/authorized_keys`) trägt `vp-wurzel` nicht.
   Nach einem Update gilt im Tunnel ein Fenster-Schlüssel aus dem Portal; an Port 22 gilt das Passwort.
+  Am Test-PFC200 so belegt: Nach dem Update fehlte `/root/.ssh`, die Anmeldung durch den Tunnel gelang mit dem Fenster-Schlüssel.
 - `wartung.sh abbauen` nimmt den Tunnel aus dem Abbild.
   Das Aufräumen der Werkstatt (`befehlAufraeumen`) entfernt `vp-wurzel`, Abbild und Zeilen mit dem Rest.
 - `status` von `vp-wurzel` und `wartung.sh <ziel> status` zeigen, ob das Abbild dem Stand in `/etc` gleicht (`gleich=ja`).
@@ -357,8 +358,21 @@ Eingespielt war Release `edge-industrie-2026.12.0` mit `install.sh` und `wartung
 | Neustart | nach etwa 80 s liefen Edge Industrie (`edge-qdtaj8c`, `edge-industrie-2026.12.0`), `vp-vermarkter` und der Tunnel (10.10.16.11, Handshake und Antwort des echten Wartungsservers). Dienst-Skripte und Links waren zeichengleich wie vorher; Schlüssel der Box, Identität und Referenz blieben unberührt (Zeitstempel 04.12.). Das syslog nennt, was `vp-wurzel` zurücklegte und startete; ein zweites `vp-wurzel start` tat nichts |
 | Update FW22 → FW30 (06.12.2026) | die drei Dateien, die `settings_backup_checksys restore` schreibt (`configuration`, `custom_test_example.sh`, `watchdog.conf`), tragen die Zeit des Updates, die übrigen des Check-System die des Abbilds: Die Firmware hat das Check-System über dieses Update getragen |
 
-Nicht belegt: ein echtes Firmware-Update mit diesem Stand.
 Rohausgaben: `firstmate/data/vp-industrie-fw-update-ueberleben/geraet/`.
+
+**Am Test-Gerät belegt (07.12.2026): ein echtes Firmware-Update mit diesem Stand.**
+Das Update-Paket `PFC-G2-Linux_update_V040809_30_rb45af5c7a3.wup` der Werkstatt-Freigabe (Prüfsumme wie dort, 04.08.09(30) auf 04.08.09(30)) lief durch den Wartungstunnel mit dem Update-Werkzeug der Firmware, in der Reihenfolge des Werkstatt-Schritts `firmware`: `fwupdate activate --keep-application`, Bündel nach `/tmp/fwupdate`, `fwupdate start`. Die Einstellungen wurden übernommen.
+
+| Was | Befund |
+|---|---|
+| Update | Sicherung ohne Fehler, neues System 1 statt 2, zwei Neustarts. Nach etwa 7 min lief das neue System, noch unbestätigt |
+| Im neuen System, vor der Bestätigung | `vp-wurzel` legte die vier Dienst-Skripte und drei Links zurück und startete die Dienste (syslog). Edge Industrie antwortete (`edge-qdtaj8c`, `edge-industrie-2026.12.0`), `vp-vermarkter` lief, der Tunnel unter 10.10.16.11 mit Handshake und Antwort der Schlüsselausgabe. Dienst-Skripte zeichengleich; Schlüssel der Box, Identität und Referenz unberührt (Zeitstempel 04.12.) |
+| root | `/root/.ssh` fehlte im neuen System; die Anmeldung durch den Tunnel gelang mit dem Fenster-Schlüssel eines offenen Fensters aus dem Portal |
+| Bestätigt | `fwupdate finish` im Fenster von 10 min: Zustand `finished`, die Anwendung der SPS blieb (`keep runtime application: true`), die Laufzeit läuft wieder |
+| Neustart danach | alles wie vorher über die Start-Links; `vp-wurzel` legte nichts zurück |
+
+Beim Zurückspielen der Einstellungen meldete die Firmware einen Fehler am Parameter `webserver-certificate`, wie schon beim Update vom 06.12.; VoltPilot berührt diesen Parameter nicht.
+Rohausgaben: `firstmate/data/vp-industrie-fw-update-ueberleben/wup-test/`.
 
 ## Annahmen über die Firmware
 
@@ -382,7 +396,7 @@ Die Prüfsteine PS-P… sind die des PFC200-Konzepts (Abschnitt 7, „Prüfstein
 | Dauerhafte SSH-Schlüssel von root stehen in `/root/.ssh/authorized_keys` | im Tunnel gilt sonst kein dauerhafter Schlüssel; `status` nennt die Zahl | am Test-Gerät so gelesen |
 | Das Gerät erreicht den Wartungsserver ausgehend über UDP 51820 und löst seinen Namen auf | kein Handshake; `status` sagt es, das Programm versucht es weiter und löst den Namen neu auf | Werkstatt-Lauf |
 | Die Uhr des Geräts steht nicht hinter dem letzten Handshake (WireGuard verwirft ältere Zeitstempel) | kein Handshake, bis die Uhr gestellt ist; Fristen der Fenster-Schlüssel hängen nicht an der Uhr | Werkstatt-Lauf (Zeitabgleich) |
-| Ein Firmware-Update lässt `/home/voltpilot`, die Benutzer und die Einstellungen des Check-System stehen, die Wurzel nicht; die Sicherung des Check-System trägt jede Datei aus `CUSTOM_TEST` | ohne die Einstellungen (beim Update abgewählt) fehlen Dienst-Skripte und Links: `install.sh` und `wartung.sh` erneut; liest die Firmware die Prüfungen anders, fehlt nach dem Update `S99_vp-wurzel`, und `vp-wurzel status` sagt `start=fehlt` | PS-P17: an der Quelle belegt (Hooks FW30, `settings_backup_checksys` FW22 bis FW32 gleich). Update FW22 → FW30 am Test-PFC200 (06.12.2026): `/home/voltpilot` und `voltpilot` blieben, die drei Dienst-Skripte und Links fehlten; die drei Dateien, die die Sicherung des Check-System zurückschreibt, tragen die Zeit des Updates |
+| Ein Firmware-Update lässt `/home/voltpilot`, die Benutzer und die Einstellungen des Check-System stehen, die Wurzel nicht; die Sicherung des Check-System trägt jede Datei aus `CUSTOM_TEST` | ohne die Einstellungen (beim Update abgewählt) fehlen Dienst-Skripte und Links: `install.sh` und `wartung.sh` erneut; liest die Firmware die Prüfungen anders, fehlt nach dem Update `S99_vp-wurzel`, und `vp-wurzel status` sagt `start=fehlt` | PS-P17: an der Quelle belegt (Hooks FW30, `settings_backup_checksys` FW22 bis FW32 gleich). Update FW22 → FW30 am Test-PFC200 (06.12.2026): `/home/voltpilot` und `voltpilot` blieben, die drei Dienst-Skripte und Links fehlten; die drei Dateien, die die Sicherung des Check-System zurückschreibt, tragen die Zeit des Updates. Echtes Update FW30 auf FW30 mit diesem Stand am Test-PFC200 (07.12.2026): Dienste und Tunnel kamen von selbst ([Belege](#was-belegt-ist)) |
 | `/etc/init.d/openvpn` der Firmware startet und stoppt einen einzelnen Tunnel über `start <name>`/`stop <name>` (PID `/run/openvpn/<name>.pid`, Status `<name>.status`) | `vp-vermarkter status` sagt `openvpn=steht`; der Wächter versucht es weiter | an der Quelle belegt (pfc-firmware-sdk-G2, `projectroot/etc/init.d/openvpn`, FW22 und FW24); am Gerät PS-D11 |
 | Das Firmware-OpenVPN ist ohne iproute2 gebaut (Netlink) und kennt `pull-filter`, `remote-cert-tls` (OpenVPN 2.5) | der Tunnel startet nicht; syslog (Marke `ovpn-vp-vermarkter`) nennt die Zeile | an der Quelle belegt (`rules/openvpn.make`: `--disable-iproute2`, openvpn 2.5.x); am Gerät PS-D11 |
 | Die Geräte-Firewall lädt `/var/run/firewall/iptables/default/*` mit `iptables-restore -n` nach - ein- wie ausgeschaltet | nach einem Firewall-Neuaufbau fehlte die Umleitung, bis der Wächter sie neu setzt (höchstens 10 s); `status` sagt `umleitung=fehlt` | an der Quelle belegt (`ipfirewall.sh`: `set_dynamic_default`; WAGOs eigener Docker-Hook nutzt denselben Weg); am Gerät PS-D12 |
