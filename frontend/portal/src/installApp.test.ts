@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   ANDERES_GERAET_HINWEIS,
   ANDERES_GERAET_TITEL,
+  VIELLEICHT_SCHON_INSTALLIERT_HINWEIS,
   initInstallApp,
   installIosContext,
   installSnapshot,
@@ -22,6 +23,15 @@ import {
   type InstallStepIcon,
 } from './installApp';
 
+/** Ein Speicher-Stellvertreter, der merkt, was er gesehen hat - zum Prüfen von `setItem`. */
+function fakeStorage(initial: Record<string, string> = {}) {
+  const data = new Map(Object.entries(initial));
+  return {
+    getItem: (key: string) => data.get(key) ?? null,
+    setItem: (key: string, value: string) => void data.set(key, value),
+  };
+}
+
 /** Ein `window`-Stellvertreter mit genau dem, was `installApp` liest. */
 function fakeEnv(opts: {
   standalone?: boolean;
@@ -30,6 +40,8 @@ function fakeEnv(opts: {
   maxTouchPoints?: number;
   platform?: string;
   noMatchMedia?: boolean;
+  getInstalledRelatedApps?: () => Promise<Array<{ platform: string }>>;
+  localStorage?: ReturnType<typeof fakeStorage>;
 } = {}) {
   const handlers = new Map<string, Array<(e: Event) => void>>();
   const mqlListeners: Array<() => void> = [];
@@ -63,7 +75,9 @@ function fakeEnv(opts: {
       maxTouchPoints: opts.maxTouchPoints ?? 0,
       platform: opts.platform,
       standalone: opts.iosStandalone,
+      getInstalledRelatedApps: opts.getInstalledRelatedApps,
     },
+    localStorage: opts.localStorage,
     fire(type, e) {
       for (const cb of handlers.get(type) ?? []) cb({ ...e, type } as Event);
     },
@@ -90,10 +104,17 @@ beforeEach(() => resetInstallApp());
 
 /** Die Fakten mit allem auf „nein", außer dem, was ein Fall explizit setzt. */
 function facts(partial: Partial<Parameters<typeof installState>[0]> = {}) {
-  return { promptReady: false, standalone: false, ios: false, androidChromium: false, ...partial };
+  return {
+    promptReady: false,
+    standalone: false,
+    ios: false,
+    androidChromium: false,
+    installedElsewhere: false,
+    ...partial,
+  };
 }
 
-describe('installState: fünf Situationen, fünf Antworten', () => {
+describe('installState: sechs Situationen, sechs Antworten', () => {
   it('läuft die App schon, gibt es NIE eine Anleitung - auch nicht neben einem Angebot', () => {
     expect(installState(facts({ promptReady: true, standalone: true, ios: true }))).toBe(
       'installiert',
@@ -103,6 +124,21 @@ describe('installState: fünf Situationen, fünf Antworten', () => {
 
   it('ein eingefangenes Angebot des Browsers ist der Knopf', () => {
     expect(installState(facts({ promptReady: true }))).toBe('installierbar');
+  });
+
+  it('ein Beleg "schon installiert, nur woanders" geht VOR den Anleitungen', () => {
+    expect(installState(facts({ installedElsewhere: true, ios: true }))).toBe(
+      'bereits-installiert',
+    );
+    expect(installState(facts({ installedElsewhere: true, androidChromium: true }))).toBe(
+      'bereits-installiert',
+    );
+  });
+
+  it('ein echtes Angebot schlägt den Beleg - wenn Chrome fragt, ist es NICHT schon installiert', () => {
+    expect(installState(facts({ promptReady: true, installedElsewhere: true }))).toBe(
+      'installierbar',
+    );
   });
 
   it('auf dem iPhone gibt es keinen Dialog, also die Anleitung', () => {
@@ -300,7 +336,14 @@ function stepIcons(step: InstallStep): InstallStepIcon[] {
 
 describe('installView: Kundencopy, kein Fachwort', () => {
   const all = (
-    ['installiert', 'installierbar', 'ios-anleitung', 'android-anleitung', 'nicht-verfuegbar'] as const
+    [
+      'installiert',
+      'installierbar',
+      'bereits-installiert',
+      'ios-anleitung',
+      'android-anleitung',
+      'nicht-verfuegbar',
+    ] as const
   ).map((s) => installView(s));
 
   it('sagt „App" und nie PWA/Manifest/Service Worker', () => {
@@ -326,6 +369,7 @@ describe('installView: Kundencopy, kein Fachwort', () => {
   it('bietet einen Knopf NUR, wo er wirklich etwas bewirkt', () => {
     expect(installView('installierbar').action).toBe('App installieren');
     expect(installView('installiert').action).toBeNull();
+    expect(installView('bereits-installiert').action).toBeNull();
     expect(installView('ios-anleitung').action).toBeNull();
     expect(installView('android-anleitung').action).toBeNull();
     expect(installView('nicht-verfuegbar').action).toBeNull();
@@ -336,6 +380,14 @@ describe('installView: Kundencopy, kein Fachwort', () => {
     expect(v.steps).toEqual([]);
     expect(v.hint).toBeNull();
     expect(v.text).toMatch(/bereits als App/);
+  });
+
+  it('sagt bei einem wirklichen Beleg "schon installiert, nur woanders" den wahren Weg - keine Anleitung, kein Knopf', () => {
+    const v = installView('bereits-installiert');
+    expect(v.steps).toEqual([]);
+    expect(v.action).toBeNull();
+    expect(v.text).toMatch(/schon installiert/);
+    expect(v.text).toMatch(/Startbildschirm/);
   });
 
   it('führt ohne bekanntes Gerät/Browser durch das Teilen-Menü - ehrlich uneindeutig statt falsch spezifisch', () => {
@@ -354,6 +406,9 @@ describe('installView: Kundencopy, kein Fachwort', () => {
     expect(stepText(v.steps[0])).toMatch(/oben/);
     expect(stepIcons(v.steps[0])).toEqual(['share']);
     expect(v.hint).toMatch(/wie eine App statt nur als Lesezeichen/);
+    // Weder getInstalledRelatedApps noch appinstalled gibt es auf iOS - ohne Gewissheit bleibt
+    // nur der unsichere Zusatz, nie Schweigen zu der Möglichkeit.
+    expect(v.hint).toMatch(VIELLEICHT_SCHON_INSTALLIERT_HINWEIS);
   });
 
   it('in Chrome/Edge/Firefox auf iOS sitzt Teilen oben an der Adressleiste, nicht unten', () => {
@@ -369,6 +424,7 @@ describe('installView: Kundencopy, kein Fachwort', () => {
     const v = installView('nicht-verfuegbar');
     expect(v.text).toMatch(/bietet das Einrichten hier nicht an/);
     expect(v.hint).toMatch(/Chrome|Safari/);
+    expect(v.hint).toMatch(VIELLEICHT_SCHON_INSTALLIERT_HINWEIS);
   });
 
   it('nennt auf Chrome/Chromium ohne Angebot den Browser-Menü-Weg, NIE die Behauptung "bietet es nicht an"', () => {
@@ -377,13 +433,16 @@ describe('installView: Kundencopy, kein Fachwort', () => {
     expect(v.steps).toHaveLength(2);
     expect(stepIcons(v.steps[0])).toEqual(['more-vertical']);
     expect(stepText(v.steps[1])).toMatch(/App installieren|Startbildschirm/);
+    // Genau diese Lücke ließ einen Kunden, dessen App schon lief, den toten Menü-Weg suchen.
+    expect(v.hint).toMatch(VIELLEICHT_SCHON_INSTALLIERT_HINWEIS);
   });
 
-  it('nach einem Abbruch steht dort der ANDERE Grund - kein eigener Zustand', () => {
+  it('nach einem Abbruch steht dort der ANDERE Grund - kein eigener Zustand, und KEIN Zweifel-Zusatz (gerade erst abgelehnt)', () => {
     const v = installView('nicht-verfuegbar', 'abgelehnt');
     expect(v.state).toBe('nicht-verfuegbar');
     expect(v.text).toMatch(/abgebrochen/);
     expect(v.hint).toMatch(/Menü Ihres Browsers/);
+    expect(v.hint).not.toMatch(VIELLEICHT_SCHON_INSTALLIERT_HINWEIS);
   });
 });
 
@@ -477,5 +536,47 @@ describe('der Speicher', () => {
     expect(env.handlerCount('beforeinstallprompt')).toBe(0);
     expect(env.handlerCount('appinstalled')).toBe(0);
     expect(env.mqlListeners).toHaveLength(0);
+  });
+
+  it('fragt Chrome selbst (getInstalledRelatedApps) und erkennt "schon installiert, nur woanders"', async () => {
+    const env = fakeEnv({ getInstalledRelatedApps: () => Promise.resolve([{ platform: 'webapp' }]) });
+    const seen = vi.fn();
+    initInstallApp(env);
+    subscribeInstallApp(seen);
+    expect(installSnapshot()).toBe('nicht-verfuegbar');
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(seen).toHaveBeenCalled();
+    expect(installSnapshot()).toBe('bereits-installiert');
+  });
+
+  it('ein leeres getInstalledRelatedApps behauptet NICHT "nicht installiert" - es bleibt bei der Vermutung', async () => {
+    const env = fakeEnv({ getInstalledRelatedApps: () => Promise.resolve([]) });
+    initInstallApp(env);
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(installSnapshot()).toBe('nicht-verfuegbar');
+  });
+
+  it('ein für dieses Gerät gemerktes appinstalled gilt auch nach einem Neuladen als Beleg', () => {
+    const env = fakeEnv({ localStorage: fakeStorage({ 'vp-installapp-geraet-installiert': '1' }) });
+    initInstallApp(env);
+    expect(installSnapshot()).toBe('bereits-installiert');
+  });
+
+  it('appinstalled merkt sich für dieses Gerät, nicht nur für diese Sitzung', () => {
+    const storage = fakeStorage();
+    const env = fakeEnv({ localStorage: storage });
+    initInstallApp(env);
+    env.fire('beforeinstallprompt', promptEvent());
+    env.fire('appinstalled');
+    expect(storage.getItem('vp-installapp-geraet-installiert')).toBe('1');
+  });
+
+  it('ohne die Programmierschnittstelle (Safari, Firefox) bleibt es bei der Vermutung, kein Absturz', async () => {
+    const env = fakeEnv();
+    expect(() => initInstallApp(env)).not.toThrow();
+    await Promise.resolve();
+    expect(installSnapshot()).toBe('nicht-verfuegbar');
   });
 });

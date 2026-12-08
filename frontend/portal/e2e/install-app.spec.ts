@@ -8,8 +8,15 @@ import { expect, test, type Page } from '@playwright/test';
  * Anlass (Captain-Screenshot `captain-screenshot.png`): ein Kunde in Chrome auf Android sah
  * „Dieser Browser bietet das Einrichten hier nicht an. Öffnen Sie VoltPilot … in Chrome
  * (Android) …" - eine falsche Behauptung, während er GENAU in Chrome auf Android saß. Dieser
- * Lauf prüft die Fläche in jedem der fünf Zustände aus `installApp.ts`, auf dem Gerät, dessen
+ * Lauf prüft die Fläche in jedem der sechs Zustände aus `installApp.ts`, auf dem Gerät, dessen
  * `navigator.userAgent` sie wirklich liest.
+ *
+ * Fernmeldung `vp-app-installieren-2` (08.12.2026): derselbe Kunde meldete auf BEIDEN
+ * Betriebssystemen wieder keinen Dialog - diesmal, weil die App auf seinem Handy schon
+ * installiert war (Chrome bietet `beforeinstallprompt` dafür zu Recht nie an, die Maske, kein
+ * Fehler). Die Fläche behauptete trotzdem den toten Browser-Menü-Weg statt des wahren („Symbol
+ * auf dem Startbildschirm"). `anderswoInstalliert=1` stellt genau diesen Beleg
+ * (`navigator.getInstalledRelatedApps`).
  *
  * Jede gerät-/browser-erkennende Probe (Android-, iPhone-, iPad-, Firefox-Fälle) überspringt
  * `desktop-*`/`tablet-*` selbst (`test.skip(testInfo.project.name !== …)`): die Erkennung ist ein
@@ -47,8 +54,30 @@ test('Android/Chrome ohne Angebot: Menü-Weg statt der falschen Behauptung (der 
   await expect(schritte.nth(0).locator('.vp-installapp-step-icon')).toHaveCount(1);
   await expect(schritte.nth(1)).toContainText(/App installieren|Startbildschirm/);
   await expect(page.getByRole('button', { name: 'App installieren' })).toHaveCount(0);
+  // Ohne Beleg bleibt es bei der Vermutung statt der Gewissheit - der unsichere Zusatz gehört hierher.
+  await expect(page.getByText(/Falls VoltPilot schon installiert ist/)).toBeVisible();
 
   await page.screenshot({ path: 'e2e/shots/install-app-android-ohne-angebot.png' });
+});
+
+test('Android/Chrome, App bereits installiert (nur woanders): der wahre Weg statt des toten Menü-Wegs', async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== 'mobile-chromium');
+  // Fernmeldung vp-app-installieren-2: genau dieser Fall - die App lief schon auf dem Handy, Chrome
+  // bot deshalb zu Recht keinen Dialog an. `navigator.getInstalledRelatedApps` ist der Beleg dafür.
+  await oeffnen(page, '?anderswoInstalliert=1');
+
+  await expect(page.getByText(WRONG_CLAIM)).toHaveCount(0);
+  await expect(page.getByText(/noch nicht von sich aus angeboten/)).toHaveCount(0);
+  await expect(page.locator('.vp-installapp-steps li')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'App installieren' })).toHaveCount(0);
+  await expect(
+    page.getByText(/VoltPilot ist auf diesem Gerät schon installiert/),
+  ).toBeVisible();
+  await expect(page.getByText(/öffnen Sie es über das Symbol auf dem Startbildschirm/)).toBeVisible();
+
+  await page.screenshot({ path: 'e2e/shots/install-app-android-anderswo-installiert.png' });
 });
 
 test('Android/Chrome MIT Angebot: echter Knopf, der wirklich den Browser-Dialog ruft', async ({ page }, testInfo) => {
@@ -119,6 +148,9 @@ test('iPhone/Safari: die Teilen-Anleitung, nie ein versprochener Dialog', async 
   await expect(schritte.nth(0).locator('.vp-installapp-step-icon')).toHaveCount(2);
   await expect(schritte.nth(1)).toContainText(/Home-Bildschirm/);
   await expect(page.getByRole('button', { name: 'App installieren' })).toHaveCount(0);
+  // Weder getInstalledRelatedApps noch appinstalled existieren auf iOS - ohne Gewissheit bleibt
+  // nur der unsichere Zusatz (Fernmeldung vp-app-installieren-2: "auf beiden Betriebssystemen").
+  await expect(page.getByText(/Falls VoltPilot schon installiert ist/)).toBeVisible();
 
   await page.screenshot({ path: 'e2e/shots/install-app-iphone-anleitung.png' });
 });
