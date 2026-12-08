@@ -82,14 +82,20 @@ test('Android/Chrome, App bereits installiert (nur woanders): der wahre Weg stat
 
 test('Android/Chrome MIT Angebot: echter Knopf, der wirklich den Browser-Dialog ruft', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'mobile-chromium');
+  // `?angebot=1` simuliert `beforeinstallprompt` wie Chrome es wirklich schickt (siehe
+  // `install-app.tsx`) - Chromes eigene Heuristik feuert es in keinem automatisierten Browser,
+  // der echte Knopf und sein Aufruf von `prompt()` sind aber unabhängig davon echt geprüft.
   await oeffnen(page, '?angebot=1');
   await expect(page.getByText(/eigenem Symbol auf Ihrem Startbildschirm/)).toBeVisible();
   const knopf = page.getByRole('button', { name: 'App installieren' });
   await expect(knopf).toBeVisible();
+
+  // DIESER Schirm ist der wichtigste Fall für den Captain - der Beweis für den Ein-Tipp-Weg, VOR
+  // dem Klick: der Knopf im Zustand `installierbar`, nicht die Anleitung danach.
+  await page.screenshot({ path: 'e2e/shots/install-app-android-installierbar.png' });
+
   await knopf.click();
   await expect.poll(() => page.evaluate(() => (window as unknown as { __angebotGerufen?: boolean }).__angebotGerufen)).toBe(true);
-
-  await page.screenshot({ path: 'e2e/shots/install-app-android-installierbar.png' });
 });
 
 test('installiert (jedes Gerät, auch der Rechner): kein Angebot mehr FÜR DIESES Gerät, aber auch kein totes Ende', async ({

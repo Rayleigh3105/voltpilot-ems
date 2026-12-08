@@ -129,6 +129,7 @@ export interface InstallEnv {
   localStorage?: {
     getItem(key: string): string | null;
     setItem(key: string, value: string): void;
+    removeItem(key: string): void;
   };
 }
 
@@ -436,6 +437,22 @@ function merkeInstalliert(w: InstallEnv): void {
   }
 }
 
+/**
+ * Löscht den gemerkten Beleg wieder - für genau den Moment, in dem ein frisches
+ * `beforeinstallprompt` das Gegenteil BEWEIST: Chrome bietet seinen Dialog nie für eine App an,
+ * die auf diesem Gerät schon eingerichtet ist, also kann sie das (trotz altem Marker) gerade
+ * nicht mehr sein - ein alter Marker (installiert, später entfernt) dürfte sonst nach einem
+ * Abbruch fälschlich wieder als „bereits-installiert" statt als „Sie haben das Einrichten
+ * abgebrochen." erscheinen.
+ */
+function vergisstInstalliert(w: InstallEnv): void {
+  try {
+    w.localStorage?.removeItem(INSTALLED_MARKER_KEY);
+  } catch {
+    /* kein Speicher - dann gab es ohnehin keinen Marker zu löschen */
+  }
+}
+
 let env: InstallEnv | null = null;
 let deferred: BeforeInstallPromptEvent | null = null;
 let installedSeen = false;
@@ -476,6 +493,10 @@ export function initInstallApp(w: InstallEnv): () => void {
     e.preventDefault();
     deferred = e as BeforeInstallPromptEvent;
     lastOutcome = undefined;
+    // Der Beweis des Gegenteils: Chrome bietet diesen Dialog nie für eine bereits eingerichtete
+    // App an - ein alter Marker/eine alte Vermutung wäre ab jetzt falsch.
+    installedElsewhere = false;
+    vergisstInstalliert(w);
     notify();
   };
   const onInstalled = () => {

@@ -29,6 +29,7 @@ function fakeStorage(initial: Record<string, string> = {}) {
   return {
     getItem: (key: string) => data.get(key) ?? null,
     setItem: (key: string, value: string) => void data.set(key, value),
+    removeItem: (key: string) => void data.delete(key),
   };
 }
 
@@ -578,5 +579,26 @@ describe('der Speicher', () => {
     expect(() => initInstallApp(env)).not.toThrow();
     await Promise.resolve();
     expect(installSnapshot()).toBe('nicht-verfuegbar');
+  });
+
+  it('ein frisches beforeinstallprompt BEWEIST das Gegenteil - der alte Marker wird gelöscht, nicht nur überstimmt', () => {
+    const storage = fakeStorage({ 'vp-installapp-geraet-installiert': '1' });
+    const env = fakeEnv({ localStorage: storage });
+    initInstallApp(env);
+    expect(installSnapshot()).toBe('bereits-installiert');
+
+    env.fire('beforeinstallprompt', promptEvent());
+    expect(installSnapshot()).toBe('installierbar');
+    expect(storage.getItem('vp-installapp-geraet-installiert')).toBeNull();
+  });
+
+  it('nach einem Abbruch bleibt es bei "abgebrochen" - der gelöschte Marker behauptet NICHT mehr "bereits installiert"', async () => {
+    const storage = fakeStorage({ 'vp-installapp-geraet-installiert': '1' });
+    const env = fakeEnv({ localStorage: storage });
+    initInstallApp(env);
+    env.fire('beforeinstallprompt', promptEvent('dismissed'));
+    await expect(promptInstall()).resolves.toBe('abgelehnt');
+    expect(installSnapshot()).toBe('nicht-verfuegbar');
+    expect(installView(installSnapshot(), lastInstallOutcome()).text).toMatch(/abgebrochen/);
   });
 });
