@@ -57,6 +57,8 @@ import {
   ANLAGEN_CHECK_VOLLZYKLEN,
   ANLAGEN_CHECK_WIE_ERWARTET,
 } from './glossar';
+import { AUSSTATTUNG } from './glossar';
+import { AUSSTATTUNG_ARTEN } from './ausstattung';
 import { GATEWAY_ANBINDEN, MESSEN_SCHRITTE, ZUR_DATENQUELLE } from './messenAssistent';
 import {
   UEMS_ABWEICHUNG,
@@ -1126,6 +1128,17 @@ describe('Gerätesuche · ein Name je Sache (Konzept „Geräte suchen“, Beric
     for (const datei of ['src/anlagenCheck.ts', 'src/components/energie/EinheitenKarte.tsx', 'src/components/SpeicherBilanzKarte.tsx']) {
       expect(visibleTexts(lies(datei)).filter((t) => /€|Euro|Steuer/.test(t)), datei).toEqual([]);
     }
+  });
+
+  it('Ausstattung: das Wort steht zuerst im Glossar, die Arten tragen die Wörter des Vertrags', () => {
+    expect(AUSSTATTUNG).toBe('Ausstattung');
+    const glossar = readFileSync(join(process.cwd(), '../../docs/fachmodell/glossar.md'), 'utf8');
+    expect(glossar).toContain('Ausstattung · Angabe · Befund');
+    expect(glossar).toContain('AUSSTATTUNG');
+    // Jede Art steht mit ihrem Wort im Glossar-Eintrag (Konzept AK-2 A: alle neun ab dem ersten Bau).
+    for (const a of AUSSTATTUNG_ARTEN) expect(glossar, a.id).toContain(a.wort);
+    // Die Hilfe benutzt das Wort schon in genau diesem Sinn (Konzept, Befund „Was für Erzeuger schon da ist“).
+    expect(lies('src/help/content/start.ts')).toContain('nach Ihrer Ausstattung');
   });
 });
 

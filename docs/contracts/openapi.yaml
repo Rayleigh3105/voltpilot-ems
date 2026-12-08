@@ -4791,6 +4791,76 @@ paths:
         "403": { description: Recht `anlage.verwalten` fehlt. }
         "404": { description: Site not found for this tenant. }
         "409": { description: Direktvermarktung - es gibt keinen festen Satz (German message). }
+  /api/v1/sites/{siteId}/ausstattung:
+    get:
+      tags: [sites]
+      summary: "Was gehört zur Anlage? - die Ausstattung mit Quelle und Fähigkeiten."
+      description: >
+        Die wirksame Ausstattung der Anlage (Vertrag
+        docs/contracts/anlage-ausstattung-v1.md, Vektoren
+        anlage-ausstattung-vectors.json): die Angabe des Kunden, ergänzt um
+        den Befund (Registerbild, Messung, Geräte), der Vorrang hat. Ohne
+        Angabe wird sie beim Lesen aus vorhandenen Daten abgeleitet (asset,
+        Registerbild, gemessene Rollen, Geräte; AK-8 A) - nichts wird
+        geschrieben. Ohne Angabe und ohne Beleg ist sie unbekannt
+        (`arten: null`, `faehigkeiten: null`), nie "nur Verbrauch".
+        RLS-scoped (foreign site 404; admins via the `X-Tenant-Id` switcher).
+      parameters:
+        - { name: siteId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: Die Ausstattung der Anlage.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AnlageAusstattung" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { description: Site not found for this tenant. }
+    put:
+      tags: [sites]
+      summary: Die Ausstattung angeben oder die Angabe zurücknehmen.
+      description: >
+        `{"arten": ["bhkw"]}` setzt die Angabe: mindestens eine Art der Liste,
+        `nur_verbrauch` allein; gespeichert normalisiert (jede Art einmal, in
+        der Reihenfolge der Liste). `{"arten": null}` nimmt die Angabe zurück,
+        die Anlage bekommt ihre Ausstattung dann wieder abgeleitet. Ein
+        fehlendes Feld ist 400, nie ein stilles Zurücknehmen. Eine unveränderte
+        Angabe lässt `angegebenAm` stehen. Schreibt nur site.ausstattung und
+        site.ausstattung_angegeben_am, nie asset; geschrieben nur hier, nie über
+        PUT /api/v1/sites/{siteId}. Needs `anlage.verwalten`.
+      parameters:
+        - { name: siteId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [arten]
+              properties:
+                arten:
+                  type: array
+                  nullable: true
+                  items: { $ref: "#/components/schemas/AusstattungArt" }
+      responses:
+        "200":
+          description: Die neue Ausstattung der Anlage.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AnlageAusstattung" }
+        "400":
+          description: >
+            arten fehlt oder ist keine Liste (German message), oder die Angabe
+            ist ungültig - dann mit `grund` (leer | unbekannt | nicht_allein).
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message: { type: string }
+                  grund: { type: string, enum: [leer, unbekannt, nicht_allein] }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { description: Recht `anlage.verwalten` fehlt. }
+        "404": { description: Site not found for this tenant. }
   /api/v1/sites/{siteId}/preisfassungen:
     get:
       tags: [sites]
@@ -31224,6 +31294,64 @@ components:
         ustPct: { type: number, nullable: true, description: "USt on everything incl. spot; 0 for Vorsteuer-Abzug (C&I)." }
         komponentenStand: { type: string, format: date, nullable: true, description: "Preisblatt gültig ab." }
         updatedAt: { type: string, format: date-time, nullable: true }
+    AusstattungArt:
+      type: string
+      description: >
+        Eine Art der Ausstattung (geschlossene Liste,
+        docs/contracts/anlage-ausstattung-vectors.json `arten`).
+      enum: [solar, bhkw, wind, wasserkraft, batteriespeicher, wallbox, waermepumpe, heizstab, nur_verbrauch]
+    AnlageAusstattung:
+      type: object
+      description: >
+        Die Ausstattung einer Anlage (Vertrag anlage-ausstattung-v1.md §7).
+        `arten` ist die wirksame Ausstattung in der Reihenfolge der Liste,
+        `quelle` sagt, woher sie kommt. `abgeleitet` nennt, was die vorhandenen
+        Daten belegen - auch neben einer Angabe. Die bisherigen Signale
+        hasPv/hasStorage bleiben unverändert.
+      required: [arten, quelle, angabe, abgeleitet, faehigkeiten]
+      properties:
+        arten:
+          type: array
+          nullable: true
+          description: Die wirksame Ausstattung; null = unbekannt (keine Angabe, kein Beleg).
+          items: { $ref: "#/components/schemas/AusstattungArt" }
+        quelle:
+          type: string
+          enum: [angabe, abgeleitet, unbekannt]
+        angabe:
+          type: object
+          nullable: true
+          description: Die gespeicherte Angabe des Kunden; null = keine.
+          required: [arten, angegebenAm]
+          properties:
+            arten:
+              type: array
+              items: { $ref: "#/components/schemas/AusstattungArt" }
+            angegebenAm: { type: string, format: date-time, description: "Wann sich die Angabe zuletzt geändert hat." }
+        abgeleitet:
+          type: array
+          items:
+            type: object
+            required: [art, belege]
+            properties:
+              art: { $ref: "#/components/schemas/AusstattungArt" }
+              belege:
+                type: array
+                items: { type: string, enum: [asset, registerbild, messung, geraet] }
+        faehigkeiten:
+          type: object
+          nullable: true
+          description: Aus `arten` (Vertrag §3); null, solange die Ausstattung unbekannt ist.
+          required: [erzeugt, sonne, erzeugtOhneSonne, speichert, steuerbareVerbraucher, prognosen]
+          properties:
+            erzeugt: { type: boolean }
+            sonne: { type: boolean, description: "Eine Art mit Sonnenprognose (Solar)." }
+            erzeugtOhneSonne: { type: boolean, description: "Eine Erzeugung ohne Prognose (BHKW, Wind, Wasserkraft)." }
+            speichert: { type: boolean }
+            steuerbareVerbraucher: { type: boolean }
+            prognosen:
+              type: array
+              items: { type: string, enum: [sonne, verbrauch] }
     Einspeiseverguetung:
       type: object
       description: >

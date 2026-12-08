@@ -2,7 +2,7 @@
 
 # Glossar des Unternehmens-Energiemanagements
 
-Alle 23 Begriffs-Einträge aus AP-00 §4.1, dazu 73 NACHTRÄGE späterer Pakete (am Begriff als „Nachtrag <Paket>“ ausgewiesen — dasselbe Muster wie die `nachtrag`-Zeilen der Rechte-Matrix). Ein Nachtrag ergänzt einen FEHLENDEN Begriff; ein bestehender AP-00-Text wird nie umgeschrieben. **Definition · Erläuterung · Beispiel** sind die Kundensprache; **Heute im Code** ist die einzige Spalte, in der interne Namen (`tenant`, `site`, `measurement_point` …) vorkommen dürfen. **Abgrenzung** sagt, was der Begriff NICHT ist.
+Alle 23 Begriffs-Einträge aus AP-00 §4.1, dazu 74 NACHTRÄGE späterer Pakete (am Begriff als „Nachtrag <Paket>“ ausgewiesen — dasselbe Muster wie die `nachtrag`-Zeilen der Rechte-Matrix). Ein Nachtrag ergänzt einen FEHLENDEN Begriff; ein bestehender AP-00-Text wird nie umgeschrieben. **Definition · Erläuterung · Beispiel** sind die Kundensprache; **Heute im Code** ist die einzige Spalte, in der interne Namen (`tenant`, `site`, `measurement_point` …) vorkommen dürfen. **Abgrenzung** sagt, was der Begriff NICHT ist.
 
 Belege sind `datei:zeile` am Stand `origin/main` 36f3e7e8 (10.09.2026); `MIG` = `services/api/src/main/resources/db/migration`, `PORTAL` = `frontend/portal/src`, `DATA` = die Konzept-Ablage des Programms (nicht in diesem Repo). `tools/check_belege.sh` prüft die Pfade.
 
@@ -106,6 +106,7 @@ Ein Kasten **Verfeinert durch** nennt, was ein späteres Konzeptpaket geschärft
 - [Stellplatz](#stellplatz) — Sicht Betrieb · Nachtrag PFC200 Stufe 4 „Wünschen“, Vertrag Koppelbild v1 §15 (20.11.2026)
 - [Quittung der Steuerung](#quittung-der-steuerung) — Sicht Betrieb · Nachtrag PFC200 Stufe 4 „Wünschen“, Vertrag Koppelbild v1 §5/§7 (20.11.2026)
 - [Schalt-Test](#schalt-test) — Sicht Betrieb · Nachtrag Einheitsmodell Stufe 4 und PFC200 Stufe 4 (20.11.2026)
+- [Ausstattung · Angabe · Befund](#ausstattung--angabe--befund) — Sicht Elektrisch · Nachtrag Konzept vp-portal-anlagenarten-konzept, AK-1/AK-2/AK-8 = A (08.12.2026)
 
 ## Kundenbereich
 
@@ -1795,3 +1796,17 @@ Am Stellplatz einer Anlagensteuerung schreibt die Box 30 Sekunden lang einen Tes
 **Heute im Code.** Probe-Art `koppel_test` (`docs/contracts/mqtt-probe.schema.json`), Route `POST /api/v1/geraete/{geraetId}/koppelbild/stellplaetze/{platz}/test`, Dialog PORTAL/components/KoppelStellplatzDialog.tsx; am Modbus-Gerät PORTAL/components/SchaltFreigabeDrawer.tsx. Konstante `KOPPEL_SCHALT_TEST` (PORTAL/glossar.ts).
 
 **Abgrenzung.** Nicht die Freigabe selbst (der zweite, bewusste Schritt danach); nicht der Verbindungstest (der liest nur).
+
+## Ausstattung · Angabe · Befund
+
+*Sicht: Elektrisch · Nachtrag Konzept vp-portal-anlagenarten-konzept, AK-1/AK-2/AK-8 = A (08.12.2026)*
+
+**Was zu einer Anlage gehört, als Menge von Arten aus einer festen Liste: Solar, BHKW / Biogas, Wind, Wasserkraft, Batteriespeicher, Wallbox, Wärmepumpe, Heizstab oder „Nur Verbrauch“.**
+
+Jede Art trägt ihre Eigenschaften (Rolle: erzeugt, speichert, verbraucht steuerbar; Größe; Prognose heute; erster Weg im Gerätekatalog); Assistent, Katalog, Cockpit-Bereiche, Zustand, Prognose und Wörter leiten sich daraus ab. Die **Angabe** macht der Kunde („Was gehört zu Ihrer Anlage?“, Assistent Schritt 3, AK-1); der **Befund** ist, was die Box misst, die Anlagensteuerung meldet und an Geräten verbunden ist. Der Befund ergänzt die Angabe und hat Vorrang. Ohne Angabe wird die Ausstattung beim Lesen aus vorhandenen Daten abgeleitet („aus Ihren Geräten übernommen“, AK-8); ohne jeden Beleg ist sie unbekannt — unbekannt ist nicht „nichts“, und „Nur Verbrauch“ ist eine ausdrückliche Angabe, die allein steht. Wind und Wasserkraft stehen ab dem ersten Bau in der Liste, ehrlich ohne Prognose (AK-2).
+
+**Beispiel (Referenzunternehmen Ahrenberg).** Biogas Engelhardt: Angabe „BHKW / Biogas“; das Registerbild der Anlagensteuerung meldet die Anlagenart BHKW — wirksam ist „BHKW / Biogas“, ohne Sonnenprognose. Ein PV-Haushalt ohne Angabe: Solar und Batteriespeicher aus Stammdaten und Messung, die Wallbox als Ladepunkt.
+
+**Heute im Code.** Vertrag `docs/contracts/anlage-ausstattung-v1.md` mit Vektoren `docs/contracts/anlage-ausstattung-vectors.json`; Spalten `site.ausstattung`, `site.ausstattung_angegeben_am` (MIG/V20261208140000__site_ausstattung.sql); Route `GET/PUT /api/v1/sites/{siteId}/ausstattung` (services/api/src/main/java/com/voltpilot/api/ausstattung/SiteAusstattungController.java, Regel `AusstattungRegel`); Zwilling PORTAL/ausstattung.ts, Konstante `AUSSTATTUNG` (PORTAL/glossar.ts). Die Hilfe benutzt das Wort schon so (PORTAL/help/content/start.ts:10). Die Flächen folgen mit den Paketen P3–P7.
+
+**Abgrenzung.** Nicht die Veräußerungsform (`plant_kind`: Eigenverbrauch oder Direktvermarktung) und nicht das Profil (privat/gewerbe) — beide bleiben eigene Angaben. Nicht die Komponenten der Anlage (die einzelnen Geräte) und nicht die Grundausstattung eines Cockpits. Messstellen, Kennzahlen und Berichte der Unternehmens-Welt bleiben, wie sie sind; die Ausstattung gehört zur Anlage.
