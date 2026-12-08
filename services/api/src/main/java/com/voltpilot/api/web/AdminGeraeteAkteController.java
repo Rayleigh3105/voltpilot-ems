@@ -2,7 +2,9 @@ package com.voltpilot.api.web;
 
 import com.voltpilot.api.enrollment.EnrollmentRepository;
 import com.voltpilot.api.fernwartung.FernwartungRepository.Zugang;
+import com.voltpilot.api.fernwartung.FernwartungRueckmeldungService;
 import com.voltpilot.api.fernwartung.FernwartungService;
+import com.voltpilot.api.fernwartung.TunnelGesundheit;
 import com.voltpilot.api.geraete.BoxAusbauenAdminService;
 import com.voltpilot.api.geraete.BoxBefundSql;
 import com.voltpilot.api.geraete.BoxEndgueltigAbgelehnt;
@@ -24,6 +26,7 @@ import com.voltpilot.api.web.dto.BoxLoesenDto.AnmeldungDto;
 import com.voltpilot.api.web.dto.BoxLoesenDto.BefundDto;
 import com.voltpilot.api.web.dto.BoxLoesenDto.ErgebnisDto;
 import com.voltpilot.api.web.dto.BoxLoesenDto.FaktenDto;
+import com.voltpilot.api.web.dto.TunnelGesundheitDto;
 import com.voltpilot.api.werkstatt.WerkstattRepository;
 import java.util.Map;
 import java.util.Optional;
@@ -61,6 +64,7 @@ public class AdminGeraeteAkteController {
     private final AdminGeraeteListeRepository liste;
     private final EnrollmentRepository enrollments;
     private final FernwartungService fernwartung;
+    private final FernwartungRueckmeldungService rueckmeldung;
     private final WerkstattRepository werkstatt;
     private final BoxLoesenService loesen;
     private final BoxEndgueltigLoeschenService endgueltig;
@@ -68,12 +72,14 @@ public class AdminGeraeteAkteController {
 
     public AdminGeraeteAkteController(AdminGeraeteAkteRepository akte,
             AdminGeraeteListeRepository liste, EnrollmentRepository enrollments,
-            FernwartungService fernwartung, WerkstattRepository werkstatt, BoxLoesenService loesen,
+            FernwartungService fernwartung, FernwartungRueckmeldungService rueckmeldung,
+            WerkstattRepository werkstatt, BoxLoesenService loesen,
             BoxEndgueltigLoeschenService endgueltig, BoxAusbauenAdminService ausbauen) {
         this.akte = akte;
         this.liste = liste;
         this.enrollments = enrollments;
         this.fernwartung = fernwartung;
+        this.rueckmeldung = rueckmeldung;
         this.werkstatt = werkstatt;
         this.loesen = loesen;
         this.endgueltig = endgueltig;
@@ -97,14 +103,20 @@ public class AdminGeraeteAkteController {
                 b.supports(), AdminFleetController.boxArt(b.edge(), b.update()))).orElse(null);
 
         Optional<Zugang> zugang = fernwartung.box(ref);
+        // Tunnel-Gesundheit (Auftrag a): „aktiv" heißt nicht mehr nur „nicht gesperrt" - fragt die Box
+        // nicht mehr nach Schlüsseln oder bekommt sie keine Antwort, ist der Tunnel nicht aktiv.
+        Optional<TunnelGesundheit.Urteil> gesundheit = zugang.map(z -> AdminFernwartungController.gesundheit(z,
+                rueckmeldung.boxen().get(z.id()), rueckmeldung.dienste().stream().findFirst().orElse(null),
+                rueckmeldung.boxSeite(z.edgeRef()).orElse(null), fernwartung.jetzt()));
         Optional<EnrollmentRepository.Enrollment> enrollment = enrollments.find(ref);
         AdminGeraeteAkteDto.Verbindung verbindung =
                 (box.isPresent() || zugang.isPresent())
                         ? new AdminGeraeteAkteDto.Verbindung(
                                 box.map(AkteBoxRow::lanHost).orElse(null),
                                 box.map(AkteBoxRow::lanSeenAt).orElse(null),
-                                zugang.map(Zugang::aktiv).orElse(null),
-                                zugang.map(Zugang::adresse).orElse(null))
+                                zugang.map(z -> z.aktiv() && !gesundheit.orElseThrow().gestoert()).orElse(null),
+                                zugang.map(Zugang::adresse).orElse(null),
+                                gesundheit.map(TunnelGesundheitDto::of).orElse(null))
                         : null;
 
         boolean inWerkstatt = werkstatt.box(ref).isPresent();

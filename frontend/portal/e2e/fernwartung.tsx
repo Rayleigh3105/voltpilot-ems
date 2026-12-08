@@ -8,6 +8,8 @@
  *   bereit (Vorgabe)   Boxen verbunden, Schlüssel abgeholt
  *   nicht-abgeholt     Box verbunden und fragt, Schlüssel noch nicht abgeholt
  *   fragt-nicht        Box verbunden, hat aber nie nach Schlüsseln gefragt (altes Skript)
+ *   gestoert           wie edge-cyhchfr am 08.12.2026: Tunnel steht, die Box fragt seit 20 h nicht mehr,
+ *                      sie selbst meldet: keine Antwort des Wartungsservers (Wartungszugang gestört)
  *   ausgabe-aus        am Wartungsserver ist die Schlüsselausgabe aus
  *   nicht-verbunden    die Box mit den offenen Fenstern ist nicht verbunden
  *   keine-meldung      der Dienst holt ab, meldet aber nichts (Stand ohne Rückmeldung)
@@ -168,8 +170,8 @@ function sshFelder(eingabe: string): Pick<FernwartungTechniker, 'sshPublicKey' |
 }
 
 // ── Was der nachgebildete Tunnel-Dienst meldet ──────────────────────────────
-type Fall = 'bereit' | 'nicht-abgeholt' | 'fragt-nicht' | 'ausgabe-aus' | 'nicht-verbunden' | 'keine-meldung' | 'veraltet';
-const FAELLE: Fall[] = ['bereit', 'nicht-abgeholt', 'fragt-nicht', 'ausgabe-aus', 'nicht-verbunden', 'keine-meldung', 'veraltet'];
+type Fall = 'bereit' | 'nicht-abgeholt' | 'fragt-nicht' | 'gestoert' | 'ausgabe-aus' | 'nicht-verbunden' | 'keine-meldung' | 'veraltet';
+const FAELLE: Fall[] = ['bereit', 'nicht-abgeholt', 'fragt-nicht', 'gestoert', 'ausgabe-aus', 'nicht-verbunden', 'keine-meldung', 'veraltet'];
 const parameter = new URLSearchParams(window.location.search);
 const gewaehlt = parameter.get('fall') as Fall | null;
 const fall: Fall = gewaehlt && FAELLE.includes(gewaehlt) ? gewaehlt : 'bereit';
@@ -201,10 +203,23 @@ function mitRueckmeldung(liste: FernwartungBox[]): FernwartungBox[] {
     if (b.status !== 'aktiv') return b; // eine gesperrte Box führt der Wartungsserver nicht
     // Die erste Box ist seit zwei Stunden verbunden, die zweite war es schon beim Start des Dienstes.
     const verbunden = fall === 'nicht-verbunden' && b.id === 'b1' ? null : b.id === 'b1' ? iso(-2 * 3_600_000) : dienstStart;
-    const fragt = verbunden && fall !== 'fragt-nicht' && fall !== 'ausgabe-aus';
+    const gestoert = fall === 'gestoert' && b.id === 'b1';
+    const fragt = verbunden && fall !== 'fragt-nicht' && fall !== 'ausgabe-aus' && !gestoert;
+    // Gestört: zuletzt gefragt vor 20 h, die Box selbst bekam vor 19½ h ihre letzte Antwort.
+    const zuletztGefragtUm = gestoert ? iso(-20 * 3_600_000) : fragt ? new Date(new Date(am).getTime() - 9_000).toISOString() : null;
     return {
       ...b,
-      rueckmeldung: { gemeldetAm: am, verbundenSeit: verbunden, zuletztGefragtUm: fragt ? new Date(new Date(am).getTime() - 9_000).toISOString() : null },
+      rueckmeldung: { gemeldetAm: am, verbundenSeit: verbunden, zuletztGefragtUm },
+      ...(fall === 'gestoert'
+        ? {
+            wartung: gestoert
+              ? { zustand: 'gestoert' as const, seit: zuletztGefragtUm, seitMindestens: false,
+                  ursachen: ['fragt_nicht_mehr' as const, 'keine_antwort' as const],
+                  boxGrund: 'keine Antwort von 10.10.32.1:8022 (Schluesselausgabe aus, kein frischer Stand oder Anfrage abgeloest)',
+                  boxAntwortAm: iso(-19.5 * 3_600_000) }
+              : { zustand: 'ok' as const, seit: null, seitMindestens: false, ursachen: [], boxGrund: null, boxAntwortAm: null },
+          }
+        : {}),
       laufendeFenster: b.laufendeFenster.map((f) => {
         // Ein Fenster, das jünger ist als die letzte Meldung, nennt sie noch nicht.
         if (new Date(f.geoeffnetAm).getTime() > new Date(am).getTime()) return f;

@@ -13,6 +13,10 @@
  *     (`rueckmeldungLage`, `boxVerbindung`, `boxAnmeldung`),
  *   - was niemand weiß: Fehlt die Meldung, ist sie alt oder nennt sie die Box
  *     nicht, ist das „unbekannt" und nie „nicht verbunden".
+ *   - ob der Wartungszugang wirklich steht (`wartungGestoert`): Das Urteil
+ *     fällt die API (`wartung`, Regel TunnelGesundheit); hier entstehen nur
+ *     die Sätze dazu. Ein Handshake allein heißt nicht, dass die Box durch
+ *     den Tunnel erreichbar ist (Seegmüller edge-cyhchfr, 07.12.2026).
  *
  * O3: der Kunde sieht davon nichts; alles hier ist Plattform-Admin.
  * E10: was nicht geht, bleibt sichtbar und nennt seinen Grund.
@@ -61,6 +65,29 @@ export interface BoxRueckmeldung {
   verbundenSeit: string | null;
   /** null = hat seit dem Start des Dienstes nicht nach Schlüsseln gefragt. */
   zuletztGefragtUm: string | null;
+}
+
+export type TunnelGesundheitZustand = 'ok' | 'gestoert' | 'nicht_verbunden' | 'unbekannt' | 'gesperrt';
+/** Geschlossenes Vokabular (docs/contracts/tunnel-gesundheit-vectors.json). */
+export type TunnelGesundheitUrsache = 'fragt_nicht_mehr' | 'fragt_nicht' | 'keine_antwort' | 'keine_antwort_seit_start';
+
+/**
+ * Die Gesundheit des Wartungszugangs, wie die API sie beurteilt (Regel
+ * `TunnelGesundheit`): aus der Rückmeldung des Tunnel-Dienstes und dem, was
+ * die Box selbst im Herzschlag über ihren Schlüssel-Abholer meldet.
+ */
+export interface TunnelGesundheit {
+  zustand: TunnelGesundheitZustand;
+  /** Seit wann gestört; null außer bei `gestoert`. */
+  seit: string | null;
+  /** `seit` ist nur eine Untergrenze (Start des Tunnel-Dienstes bzw. der Box). */
+  seitMindestens: boolean;
+  /** Leer außer bei `gestoert`. */
+  ursachen: TunnelGesundheitUrsache[];
+  /** Grund des Abholers laut Box (nur wenn die Box ihn frisch meldet). */
+  boxGrund: string | null;
+  /** Letzte gültige Antwort des Wartungsservers an die Box (nur wenn frisch gemeldet). */
+  boxAntwortAm: string | null;
 }
 
 /** Was der Tunnel-Dienst zuletzt zu einem Fenster gemeldet hat. */
@@ -139,6 +166,8 @@ export interface FernwartungBox {
   laufendeFenster: FernwartungFenster[];
   /** null oder fehlend = keine Meldung hat diese Box genannt: unbekannt, nicht „nicht verbunden". */
   rueckmeldung?: BoxRueckmeldung | null;
+  /** Fehlend = eine API vor der Tunnel-Gesundheit: dann gilt allein `rueckmeldung`. */
+  wartung?: TunnelGesundheit | null;
 }
 
 export interface FernwartungTechniker {
@@ -460,7 +489,7 @@ export function technikerHandshake(
   };
 }
 
-export type BoxVerbindungFall = 'verbunden' | 'nicht_verbunden' | 'unbekannt';
+export type BoxVerbindungFall = 'verbunden' | 'gestoert' | 'nicht_verbunden' | 'unbekannt';
 
 export interface BoxVerbindung {
   fall: BoxVerbindungFall;
@@ -478,9 +507,14 @@ function unbekannteVerbindung(grund: string, text = `Ob die Box verbunden ist, i
 }
 
 /**
- * Ist die Box mit dem Wartungsserver verbunden? Das sagt allein die letzte
- * Meldung des Tunnel-Dienstes. Fehlt sie, ist sie älter als drei Minuten oder
- * nennt sie die Box nicht, ist die Antwort „unbekannt" - nie „nicht verbunden".
+ * Ist die Box mit dem Wartungsserver verbunden? Das sagt die letzte Meldung
+ * des Tunnel-Dienstes. Fehlt sie, ist sie älter als drei Minuten oder nennt
+ * sie die Box nicht, ist die Antwort „unbekannt" - nie „nicht verbunden".
+ *
+ * Vorrang hat das Urteil der API zur Gesundheit (`wartung`): Ist der
+ * Wartungszugang gestört, ist die Box nie „verbunden" in Grün - auch wenn der
+ * Tunnel laut Handshake steht. Den Beleg der Box selbst gibt es auch ohne
+ * frische Meldung des Dienstes.
  */
 export function boxVerbindung(box: FernwartungBox, u: FernwartungUebersicht | null, jetzt: Date): BoxVerbindung {
   if (box.status === 'gesperrt') {
@@ -488,6 +522,10 @@ export function boxVerbindung(box: FernwartungBox, u: FernwartungUebersicht | nu
       'Die Box ist gesperrt; der Wartungsserver führt sie nicht.',
       'Die Box ist für die Fernwartung gesperrt; der Wartungsserver führt sie nicht.',
     );
+  }
+  const gestoert = wartungGestoert(box, jetzt);
+  if (gestoert) {
+    return { fall: 'gestoert', ton: 'warn', titel: gestoert.titel, text: gestoert.text, grund: null };
   }
   if (!u) return unbekannteVerbindung('Der Stand des Tunnel-Dienstes ließ sich nicht laden.');
   const letzte = letzteRueckmeldung(u);
@@ -528,6 +566,71 @@ export function boxVerbindung(box: FernwartungBox, u: FernwartungUebersicht | nu
     titel: 'Box verbunden',
     text: `Verbunden ${seit}. ${gefragt} ${stand}`,
     grund: null,
+  };
+}
+
+// ── Gesundheit des Wartungszugangs (Tunnel-Gesundheit ehrlich melden) ───────
+
+/** Ab so langer Stille des Abholers ist der Zugang gestört (Vektor `stoerungAbS`). */
+export const WARTUNG_STOERUNG_AB_S = 300;
+
+/** Ein Satz je Ursache; jedes Wort des Vokabulars hat einen (`adminFernwartung.test.ts` gegen den Vektor). */
+export const WARTUNG_URSACHE_SATZ: Record<
+  TunnelGesundheitUrsache,
+  (box: FernwartungBox, w: TunnelGesundheit, jetzt: Date) => string
+> = {
+  fragt_nicht_mehr: (box, w, jetzt) => {
+    const gefragt = box.rueckmeldung?.zuletztGefragtUm ?? w.seit;
+    return gefragt
+      ? `Der Wartungsserver sieht den Tunnel (WireGuard-Handshake), aber die Box hat zuletzt um ${zeitpunkt(gefragt, jetzt)} nach Schlüsseln gefragt (sonst spätestens jede Minute).`
+      : 'Der Wartungsserver sieht den Tunnel (WireGuard-Handshake), aber die Box fragt nicht mehr nach Schlüsseln.';
+  },
+  fragt_nicht: () =>
+    'Der Wartungsserver sieht den Tunnel (WireGuard-Handshake), aber die Box hat seit dem Start des Tunnel-Dienstes nie nach Schlüsseln gefragt: Ihr fehlt der Schlüssel-Abholer (älteres service-tunnel.sh), oder er erreicht den Wartungsserver nicht.',
+  keine_antwort: (_box, w, jetzt) =>
+    w.boxAntwortAm
+      ? `Die Box meldet: letzte gültige Antwort des Wartungsservers um ${zeitpunkt(w.boxAntwortAm, jetzt)} (vor ${alterText(alterSek(w.boxAntwortAm, jetzt))}).`
+      : 'Die Box meldet: Der Wartungsserver antwortet ihr seit über 5 Minuten nicht.',
+  keine_antwort_seit_start: () => 'Die Box meldet: seit ihrem Start keine gültige Antwort des Wartungsservers.',
+};
+
+/**
+ * „Wartungszugang gestört seit …", mit Grund - oder null, wenn die API ihn
+ * nicht für gestört hält (oder das Urteil nicht kennt). Die Folge steht
+ * dabei: Ein Fenster hilft dann nicht, Techniker kommen nicht hinein.
+ */
+export function wartungGestoert(box: FernwartungBox, jetzt: Date): Lage | null {
+  const w = box.wartung ?? null;
+  if (box.status === 'gesperrt' || !w || w.zustand !== 'gestoert') return null;
+  const seit = w.seit
+    ? ` seit ${w.seitMindestens ? 'mindestens ' : ''}${zeitpunkt(w.seit, jetzt)} (vor ${alterText(alterSek(w.seit, jetzt))})`
+    : '';
+  const saetze = w.ursachen.map((u) => WARTUNG_URSACHE_SATZ[u]?.(box, w, jetzt)).filter(Boolean);
+  const grund = w.boxGrund ? ` Grund laut Box: „${w.boxGrund}“.` : '';
+  return {
+    ton: 'warn',
+    titel: 'Wartungszugang gestört',
+    text: `Wartungszugang gestört${seit}. ${saetze.join(' ')}${grund} Techniker und Wartungsserver erreichen die Box vermutlich nicht durch den Tunnel; ein Fenster hilft so nicht.`,
+  };
+}
+
+/**
+ * Die Sammelzeile oben auf „Geräte › Fernwartung": Welche Boxen haben einen
+ * gestörten Wartungszugang? null, wenn keine (dann keine Zeile).
+ */
+export function wartungLage(boxen: readonly FernwartungBox[], jetzt: Date): Lage | null {
+  const gestoert = boxen
+    .map((b) => ({ b, w: b.wartung ?? null }))
+    .filter(({ b }) => wartungGestoert(b, jetzt) !== null)
+    .sort((x, y) => (x.w?.seit ?? '').localeCompare(y.w?.seit ?? ''));
+  if (gestoert.length === 0) return null;
+  const teile = gestoert.map(({ b, w }) =>
+    w?.seit ? `${b.edgeRef} seit ${w.seitMindestens ? 'mindestens ' : ''}${zeitpunkt(w.seit, jetzt)}` : b.edgeRef,
+  );
+  return {
+    ton: 'warn',
+    titel: gestoert.length === 1 ? 'Wartungszugang einer Box gestört' : `Wartungszugang von ${gestoert.length} Boxen gestört`,
+    text: `${teile.join(', ')}. Der Tunnel kann stehen, ohne dass die Box durch ihn erreichbar ist; Grund und Belege stehen bei der Box.`,
   };
 }
 
@@ -800,11 +903,13 @@ export function nurNetzwegSatz(name: string): string {
  *   - `bereit`: Box verbunden, Schlüssel abgeholt.
  *   - `nicht_abgeholt`: Box verbunden, Schlüssel noch nicht abgeholt.
  *   - `nicht_verbunden`: die Box hat keinen Tunnel zum Wartungsserver.
+ *   - `gestoert`: der Wartungszugang der Box ist gestört (Tunnel steht, Box
+ *     fragt bzw. bekommt keine Antwort).
  *   - `kein_schluessel`: am Techniker-Zugang steht kein SSH-Schlüssel.
  *   - `unbekannt`: keine oder nur eine veraltete Meldung - das ist kein
  *     „nicht verbunden" und kein „nicht abgeholt".
  */
-export type FensterFall = 'bereit' | 'nicht_abgeholt' | 'nicht_verbunden' | 'kein_schluessel' | 'unbekannt';
+export type FensterFall = 'bereit' | 'nicht_abgeholt' | 'nicht_verbunden' | 'gestoert' | 'kein_schluessel' | 'unbekannt';
 
 /** Ein offenes Fenster aus Sicht der Anmeldung. */
 export interface FensterSchluessel {
@@ -875,6 +980,17 @@ function fensterSchluessel(
       titel: 'Stand unbekannt',
       ton: 'off',
       satz: `${sobald} Ob die Box verbunden ist und ihn abgeholt hat, ist nicht bekannt: ${v.grund}`,
+    };
+  }
+  if (v.fall === 'gestoert') {
+    return {
+      ...mit,
+      fall: 'gestoert',
+      titel: 'Wartungszugang gestört',
+      ton: 'warn',
+      satz: `${name}: Das Fenster ist offen, aber der Wartungszugang der Box ist gestört${
+        box.wartung?.seit ? ` (seit ${box.wartung.seitMindestens ? 'mindestens ' : ''}${zeitpunkt(box.wartung.seit, jetzt)})` : ''
+      }. Die Box holt den SSH-Schlüssel so nicht ab, und Techniker erreichen sie vermutlich nicht; Grund und Belege stehen bei der Verbindung.`,
     };
   }
   const letzte = letzteRueckmeldung(u) as FernwartungRueckmeldung;

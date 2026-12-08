@@ -20,6 +20,7 @@ import type {
   FernwartungTechniker,
   FernwartungTechnikerAntwort,
   FernwartungUebersicht,
+  TunnelGesundheit,
 } from '../adminFernwartung';
 import type { WerkstattBox } from '../werkstatt';
 import type { ErstesVerbinden } from '../werkstattEinrichtung';
@@ -467,8 +468,11 @@ export interface AdminGeraeteAkte {
   verbindung: {
     lanHost: string | null;
     lanSeenAt: string | null;
+    /** true nur bei aktivem Zugang UND nicht gestörtem Wartungszugang (`wartung`). */
     tunnelAktiv: boolean | null;
     tunnelAdresse: string | null;
+    /** Fehlend = eine API vor der Tunnel-Gesundheit; null = kein Tunnel-Zugang. */
+    wartung?: TunnelGesundheit | null;
   } | null;
   einrichtung: {
     zertifikatAusgestelltAm: string | null;

@@ -61,6 +61,39 @@ test('Fernwartung: Lage, Sperrgründe und Fenster öffnen auf jeder Bildschirmgr
   expect(errors).toEqual([]);
 });
 
+// Tunnel-Gesundheit ehrlich melden (Seegmüller edge-cyhchfr, 07.12.2026): Handshake und Keepalive
+// laufen, die Box fragt aber seit 20 h nicht mehr nach Schlüsseln, und sie selbst meldet keine
+// Antwort des Wartungsservers. Das ist eine Warnung mit seit und Grund - nie „verbunden" in Grün.
+test('Fernwartung: ein gestörter Wartungszugang ist eine Warnung mit seit und Grund', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto('/e2e/fernwartung.html?fall=gestoert');
+
+  const lage = page.getByTestId('fw-wartung-gestoert');
+  await expect(lage).toContainText('Wartungszugang einer Box gestört');
+  await expect(lage).toContainText(/edge-zay5sdd seit /);
+  const boxen = page.getByTestId('fw-boxen');
+  // Die gestörte Box steht oben, ihre Zeile warnt statt „Box verbunden".
+  const verbindung = boxen.getByTestId('fw-verbindung');
+  await expect(verbindung.first()).toHaveAttribute('data-fall', 'gestoert');
+  await expect(verbindung.first()).toContainText('Wartungszugang gestört seit');
+  await expect(verbindung.first()).toContainText('Grund laut Box: „keine Antwort von 10.10.32.1:8022');
+  await expect(verbindung.nth(1)).toHaveAttribute('data-fall', 'verbunden');
+  await expect(boxen.getByText('Box verbunden')).toHaveCount(1);
+  await page.screenshot({ path: test.info().outputPath('wartung-gestoert-seite.png'), fullPage: true });
+  await page.getByTestId('fw-lagen').screenshot({ path: test.info().outputPath('wartung-gestoert-lage.png') });
+  await boxen.locator('tr').filter({ hasText: 'edge-zay5sdd' }).first()
+    .screenshot({ path: test.info().outputPath('wartung-gestoert-zeile.png') });
+
+  await page.goto('/e2e/fernwartung.html?fall=gestoert&ansicht=box');
+  const karte = page.getByTestId('fw-karte');
+  await expect(karte).toContainText('Tunnel 10.10.16.2 gestört');
+  await expect(page.getByTestId('fw-karte-verbindung')).toContainText('Wartungszugang gestört seit');
+  await expect(karte).not.toContainText('Box verbunden');
+  await karte.screenshot({ path: test.info().outputPath('wartung-gestoert-karte.png') });
+  expect(errors).toEqual([]);
+});
+
 test('Fernwartung: ein gesperrter Zugang lässt sich nach einer Rückfrage endgültig löschen', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));

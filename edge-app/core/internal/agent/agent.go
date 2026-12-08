@@ -501,6 +501,9 @@ type Agent struct {
 	// (wlanverbindung.go, networkSummary) in tests only - a unit test never
 	// shells out to a script that exists only on an OpenWrt Edge Light box.
 	wlanVerbindungFn func() (kind string, signalDbm *int)
+	// wartungStandFn replaces the read of the maintenance key fetcher's RAM
+	// files (wartungstand.go, networkSummary) in tests only.
+	wartungStandFn func() *cloud.WartungStand
 	// netzNachbarn / netzAnstoss replace the ARP reader and the UDP nudge
 	// (wiederfinden.go, wiederfindenUmgebung) in tests only - a unit test
 	// sends nothing into a real network, same discipline as netzSchnittstellen.

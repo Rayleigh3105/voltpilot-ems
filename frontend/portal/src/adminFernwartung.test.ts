@@ -1,4 +1,6 @@
 import { generateKeyPairSync } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   abrufLage,
@@ -29,12 +31,18 @@ import {
   technikerHandshake,
   technikerKonfig,
   technikerOptionen,
+  WARTUNG_STOERUNG_AB_S,
+  WARTUNG_URSACHE_SATZ,
+  wartungGestoert,
+  wartungLage,
   type FernwartungBox,
   type FernwartungFenster,
   type FernwartungRueckmeldung,
   type FernwartungServer,
   type FernwartungTechniker,
   type FernwartungUebersicht,
+  type TunnelGesundheit,
+  type TunnelGesundheitUrsache,
 } from './adminFernwartung';
 
 const JETZT = new Date('2026-10-07T12:00:00Z'); // 14:00 in Berlin
@@ -857,5 +865,108 @@ describe('Letzter Handshake je Techniker-Zugang: gemeldet, noch nie, unbekannt',
       expect([name, h.fall, h.ton, h.text]).toEqual([name, 'unbekannt', 'off', 'unbekannt']);
       expect(h.titel, name).toMatch(satz);
     }
+  });
+});
+
+// ── Tunnel-Gesundheit ehrlich melden (Seegmüller edge-cyhchfr, 07.12.2026) ───
+
+describe('adminFernwartung · Wartungszugang gestört', () => {
+  const VEKTOR = JSON.parse(
+    readFileSync(resolve(process.cwd(), '../../docs/contracts/tunnel-gesundheit-vectors.json'), 'utf8'),
+  ) as { stoerungAbS: number; ursachen: string[]; zustaende: string[] };
+
+  function gestoert(p: Partial<TunnelGesundheit> = {}): TunnelGesundheit {
+    return {
+      zustand: 'gestoert',
+      seit: '2026-10-06T15:17:06Z',
+      seitMindestens: false,
+      ursachen: ['fragt_nicht_mehr'],
+      boxGrund: null,
+      boxAntwortAm: null,
+      ...p,
+    };
+  }
+  // Wie edge-cyhchfr am 08.12.: Handshake frisch, letzte Anfrage gestern.
+  const verbundenStill = { gemeldetAm: FRISCH, verbundenSeit: '2026-10-06T18:04:09Z', zuletztGefragtUm: '2026-10-06T15:17:06Z' };
+
+  it('jedes Wort des Vokabulars hat einen Satz, und die Schwelle ist die der Regel', () => {
+    expect(Object.keys(WARTUNG_URSACHE_SATZ).sort()).toEqual([...VEKTOR.ursachen].sort());
+    expect(WARTUNG_STOERUNG_AB_S).toBe(VEKTOR.stoerungAbS);
+    for (const u of VEKTOR.ursachen as TunnelGesundheitUrsache[]) {
+      expect(WARTUNG_URSACHE_SATZ[u](box(), gestoert({ ursachen: [u] }), JETZT), u).toMatch(/\.$/);
+    }
+  });
+
+  it('nie mehr „Box verbunden" in Grün, wenn die Box nicht fragt: Warnung mit seit und Grund', () => {
+    const v = boxVerbindung(box({ rueckmeldung: verbundenStill, wartung: gestoert() }), mitMeldung(), JETZT);
+    expect([v.fall, v.ton, v.titel]).toEqual(['gestoert', 'warn', 'Wartungszugang gestört']);
+    expect(v.text).toBe(
+      'Wartungszugang gestört seit 06.10., 17:17 (vor 21 h). Der Wartungsserver sieht den Tunnel (WireGuard-Handshake), aber die Box hat zuletzt um 06.10., 17:17 nach Schlüsseln gefragt (sonst spätestens jede Minute). Techniker und Wartungsserver erreichen die Box vermutlich nicht durch den Tunnel; ein Fenster hilft so nicht.',
+    );
+    // Dieselbe Box ohne Urteil der API (älterer Stand): wie bisher „verbunden".
+    expect(boxVerbindung(box({ rueckmeldung: verbundenStill }), mitMeldung(), JETZT).fall).toBe('verbunden');
+    expect(boxVerbindung(box({ rueckmeldung: verbundenStill, wartung: gestoert({ zustand: 'ok', ursachen: [], seit: null }) }), mitMeldung(), JETZT).fall).toBe('verbunden');
+  });
+
+  it('die Box selbst meldet: letzte Antwort und Grund des Abholers - auch ohne Meldung des Dienstes', () => {
+    const w = gestoert({
+      seit: '2026-10-07T11:40:00Z',
+      ursachen: ['keine_antwort'],
+      boxAntwortAm: '2026-10-07T11:40:00Z',
+      boxGrund: 'Tunnel wg_wartung unten (keine Route zu 10.10.32.1 ueber den Tunnel)',
+    });
+    const v = boxVerbindung(box({ wartung: w }), uebersicht(), JETZT);
+    expect(v.fall).toBe('gestoert');
+    expect(v.text).toBe(
+      'Wartungszugang gestört seit 13:40 (vor 20 min). Die Box meldet: letzte gültige Antwort des Wartungsservers um 13:40 (vor 20 min). Grund laut Box: „Tunnel wg_wartung unten (keine Route zu 10.10.32.1 ueber den Tunnel)“. Techniker und Wartungsserver erreichen die Box vermutlich nicht durch den Tunnel; ein Fenster hilft so nicht.',
+    );
+    const seitStart = wartungGestoert(
+      box({ wartung: gestoert({ seit: '2026-10-07T11:20:00Z', seitMindestens: true, ursachen: ['keine_antwort_seit_start', 'fragt_nicht'] }) }),
+      JETZT,
+    );
+    expect(seitStart?.text).toMatch(/^Wartungszugang gestört seit mindestens 13:20 \(vor 40 min\)\. Die Box meldet: seit ihrem Start keine gültige Antwort des Wartungsservers\. Der Wartungsserver sieht den Tunnel/);
+  });
+
+  it('gesperrt oder nicht gestört: keine Warnung', () => {
+    expect(wartungGestoert(box({ status: 'gesperrt', wartung: gestoert() }), JETZT)).toBeNull();
+    expect(wartungGestoert(box({ wartung: null }), JETZT)).toBeNull();
+    expect(wartungGestoert(box(), JETZT)).toBeNull();
+    for (const zustand of ['ok', 'nicht_verbunden', 'unbekannt', 'gesperrt'] as const) {
+      expect(wartungGestoert(box({ wartung: gestoert({ zustand }) }), JETZT), zustand).toBeNull();
+    }
+    expect(boxVerbindung(box({ status: 'gesperrt', wartung: gestoert() }), mitMeldung(), JETZT).fall).toBe('unbekannt');
+  });
+
+  it('die Sammelzeile nennt jede gestörte Box, die älteste zuerst', () => {
+    expect(wartungLage([box(), box({ id: 'b2', wartung: gestoert({ zustand: 'ok', ursachen: [] }) })], JETZT)).toBeNull();
+    const eine = wartungLage([box(), box({ id: 'b2', edgeRef: 'edge-cyhchfr', wartung: gestoert() })], JETZT);
+    expect(eine).toEqual({
+      ton: 'warn',
+      titel: 'Wartungszugang einer Box gestört',
+      text: 'edge-cyhchfr seit 06.10., 17:17. Der Tunnel kann stehen, ohne dass die Box durch ihn erreichbar ist; Grund und Belege stehen bei der Box.',
+    });
+    const zwei = wartungLage(
+      [
+        box({ id: 'b3', edgeRef: 'edge-k7m2xq3', wartung: gestoert({ seit: '2026-10-07T11:20:00Z', seitMindestens: true }) }),
+        box({ id: 'b2', edgeRef: 'edge-cyhchfr', wartung: gestoert() }),
+      ],
+      JETZT,
+    );
+    expect(zwei?.titel).toBe('Wartungszugang von 2 Boxen gestört');
+    expect(zwei?.text).toMatch(/^edge-cyhchfr seit 06\.10\., 17:17, edge-k7m2xq3 seit mindestens 13:20\. /);
+  });
+
+  it('ein offenes Fenster an einer gestörten Box sagt, dass es so nicht hilft', () => {
+    const a = boxAnmeldung(
+      box({ rueckmeldung: verbundenStill, wartung: gestoert(), laufendeFenster: [fenster()] }),
+      [techMitSsh()],
+      mitMeldung(),
+      JETZT,
+    );
+    const f = a!.fenster[0];
+    expect([f.fall, f.ton, f.titel]).toEqual(['gestoert', 'warn', 'Wartungszugang gestört']);
+    expect(f.satz).toBe(
+      '„Max (Laptop)“: Das Fenster ist offen, aber der Wartungszugang der Box ist gestört (seit 06.10., 17:17). Die Box holt den SSH-Schlüssel so nicht ab, und Techniker erreichen sie vermutlich nicht; Grund und Belege stehen bei der Verbindung.',
+    );
   });
 });

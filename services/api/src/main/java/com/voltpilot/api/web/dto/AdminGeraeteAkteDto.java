@@ -27,8 +27,14 @@ public record AdminGeraeteAkteDto(
             List<String> supports, String boxArt) {
     }
 
+    /**
+     * {@code tunnelAktiv}: {@code null} ohne Tunnel-Zugang; {@code true} nur, wenn der Zugang nicht
+     * gesperrt ist UND der Wartungszugang nicht als gestört erkannt ist ({@code wartung}, Auftrag a
+     * „Tunnel-Gesundheit ehrlich melden"): Ein Tunnel, durch den die Box nicht nach Schlüsseln fragt,
+     * ist nicht aktiv. {@code wartung} ist {@code null} ohne Tunnel-Zugang.
+     */
     public record Verbindung(String lanHost, Instant lanSeenAt, Boolean tunnelAktiv,
-            String tunnelAdresse) {
+            String tunnelAdresse, TunnelGesundheitDto wartung) {
     }
 
     public record Einrichtung(Instant zertifikatAusgestelltAm, Instant zertifikatGueltigBis,

@@ -59,6 +59,15 @@ type Config struct {
 	// es auf Knopfdruck auf; fehlt die Datei (Docker-Box), sagt die Seite das.
 	// Das Programm selbst aendert nie die Konfiguration der Box.
 	WlanSkript string `json:"wlan_skript"`
+	// WartungDir ist das RAM-Verzeichnis des Schluessel-Abholers der
+	// Fernwartung auf Edge Light (schluessel-holen.sh, dort VP_WARTUNG_DIR):
+	// "zuletzt" (Laufzeit der letzten gueltigen Antwort des Wartungsservers)
+	// und "grund" (warum die letzte Anfrage ohne Antwort blieb). Das Programm
+	// liest es fuer den Herzschlag NUR (Tunnel-Gesundheit ehrlich melden);
+	// fehlt es, meldet die Box nichts darueber. "" = nie lesen. Bewusst
+	// keine Umgebungsvariable: nur Edge Light hat den Abholer (Tests setzen
+	// das Feld).
+	WartungDir string `json:"wartung_dir"`
 	// WagoBestellnummer ist die Bestellnummer des WAGO-Controllers, auf dem
 	// Edge Industrie laeuft ("750-8212"). Der Startweg auf dem Geraet erfragt sie
 	// (edge-industrie) und gibt sie mit; das Programm nennt damit sein Modell
@@ -303,6 +312,7 @@ func Defaults() Config {
 		LoaderPath:                  "/usr/libexec/vp-edge-light/boot.sh",
 		LoaderInitPath:              "/etc/init.d/vp-edge-light",
 		WlanSkript:                  "/usr/libexec/vp-edge-light/wlan-anschluss.sh",
+		WartungDir:                  "/tmp/vp-wartung",
 		EinrichtAddr:                "10.213.1.1",
 		LocalMQTTAddr:               ":1883",
 		HTTPAddr:                    ":8484",

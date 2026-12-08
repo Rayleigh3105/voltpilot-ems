@@ -385,6 +385,37 @@ describe('uebersichtBrauchtDich', () => {
     expect(zeilen[0]).toMatchObject({ box: 'VP-BOX-9', kurz: 'Fenster ohne Schlüssel' });
   });
 
+  it('ein gestörter Wartungszugang braucht dich - vor dem Fenster ohne Schlüssel, gesperrt nicht', () => {
+    const box: FernwartungBox = {
+      id: 'f1', edgeRef: 'edge-cyhchfr', publicKey: 'k', publicKeyKurz: 'k', adresse: '10.10.16.5',
+      status: 'aktiv', notiz: null, angelegtAm: ago(100_000), geaendertAm: ago(100_000),
+      siteId: 's1', siteName: 'Seegmüller', tenantId: 't1', tenantName: 'Kunde S',
+      laufendeFenster: [{
+        id: 'fen1', edgeRef: 'edge-cyhchfr', technikerId: 'tech1', technikerName: 'Max', grund: 'Service',
+        beginn: ago(60_000), ende: ago(-3600_000), wirksamesEnde: ago(-3600_000), zustand: 'offen',
+        geoeffnetAm: ago(60_000), geoeffnetVon: 'admin', geschlossenAm: null, geschlossenVon: null,
+        rueckmeldung: { gemeldetAm: ago(10_000), schluesselAbgeholtUm: null },
+      }],
+      wartung: {
+        zustand: 'gestoert', seit: ago(7_200_000), seitMindestens: false, ursachen: ['fragt_nicht_mehr'],
+        boxGrund: null, boxAntwortAm: null,
+      },
+    };
+    const zeilen = uebersichtBrauchtDich({ ...leer, fernwartungBoxen: [box] }, NOW);
+    expect(zeilen.map((z) => z.art)).toEqual(['wartungGestoert', 'fensterOhneSchluessel']);
+    expect(zeilen[0]).toMatchObject({
+      key: 'wartung-edge-cyhchfr', box: 'edge-cyhchfr', kunde: 'Seegmüller · Kunde S', kurz: 'Wartung gestört', ton: 'warn',
+    });
+    expect(zeilen[0].grund).toMatch(/^Wartungszugang gestört seit .+ · Box fragt nicht nach Schlüsseln$/);
+
+    const nurBox = { ...box, laufendeFenster: [], wartung: { ...box.wartung!, ursachen: ['keine_antwort' as const] } };
+    expect(uebersichtBrauchtDich({ ...leer, fernwartungBoxen: [nurBox] }, NOW)[0].grund)
+      .toMatch(/ · Wartungsserver antwortet der Box nicht$/);
+    expect(uebersichtBrauchtDich({ ...leer, fernwartungBoxen: [{ ...nurBox, status: 'gesperrt' }] }, NOW)).toHaveLength(0);
+    expect(uebersichtBrauchtDich({ ...leer, fernwartungBoxen: [{ ...nurBox, wartung: { ...nurBox.wartung, zustand: 'ok' } }] }, NOW))
+      .toHaveLength(0);
+  });
+
   it('ein offenes Fenster MIT abgeholtem Schlüssel braucht niemanden', () => {
     const box: FernwartungBox = {
       id: 'f1', edgeRef: 'VP-BOX-9', publicKey: 'k', publicKeyKurz: 'k', adresse: '10.0.0.1',

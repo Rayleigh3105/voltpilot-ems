@@ -12,6 +12,7 @@ import java.util.ArrayList;
 import java.util.Base64;
 import java.util.HashMap;
 import java.util.List;
+import java.util.UUID;
 import java.util.Map;
 import org.junit.jupiter.api.MethodOrderer;
 import org.junit.jupiter.api.Order;
@@ -908,6 +909,93 @@ class FernwartungApiTest {
      * Tunnel-Schlüssel hat keines - das ist eine leere Liste, kein 404 (vorher ein Konsolenfehler
      * je Abruf). Die Box-Route selbst bleibt beim 404, die Karte liest daraus „kein Schlüssel".
      */
+    /**
+     * Tunnel-Gesundheit ehrlich melden (Auftrag a, Seegmüller edge-cyhchfr): Steht nur der Tunnel
+     * (Handshake), fragt die Box aber nicht mehr nach Schlüsseln, ist der Wartungszugang gestört -
+     * belegt vom Wartungsserver (Rückmeldung) oder von der Box selbst (Herzschlag-Spalten). Die
+     * Geräteakte meldet dann {@code tunnelAktiv: false}.
+     */
+    @Test
+    @Order(6)
+    void derWartungszugangIstGestoertWennDieBoxNichtMehrFragt() throws Exception {
+        String admin = token("admin", "admin");
+        String dienst = serviceToken("voltpilot-tunnel-dienst", "voltpilot-tunnel-dienst-dev-secret");
+        String route = "/api/v1/fernwartung/rueckmeldung";
+        assertThat(send(HttpMethod.PUT, BASE + "/boxen/" + ZWEITE + "/schluessel", admin,
+                Map.of("publicKey", wireguardSchluessel(), "schluesselTausch", true)).getStatusCode()
+                .is2xxSuccessful()).isTrue();
+        assertThat(send(HttpMethod.POST, BASE + "/boxen/" + ZWEITE + "/entsperren", admin, null).getStatusCode())
+                .isEqualTo(HttpStatus.OK);
+        String boxId = getJson(BASE + "/boxen/" + ZWEITE, admin).get("id").asText();
+        Instant jetzt = Instant.now().truncatedTo(java.time.temporal.ChronoUnit.SECONDS);
+        Instant start = jetzt.minusSeconds(79_725);
+
+        // ── Wie edge-cyhchfr am 08.12.: verbunden, aber die letzte Anfrage liegt 20 Stunden zurück.
+        Instant verbunden = jetzt.minusSeconds(63_865);
+        Instant gefragt = jetzt.minusSeconds(73_888);
+        assertThat(send(HttpMethod.PUT, route, dienst, meldung(start, List.of(box(boxId, verbunden, gefragt)),
+                List.of())).getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
+        JsonNode still = getJson(BASE + "/boxen/" + ZWEITE, admin).get("wartung");
+        assertThat(still.get("zustand").asText()).isEqualTo("gestoert");
+        assertThat(still.get("seit").asText()).isEqualTo(gefragt.toString());
+        assertThat(still.get("seitMindestens").asBoolean()).isFalse();
+        assertThat(still.get("ursachen")).extracting(JsonNode::asText).containsExactly("fragt_nicht_mehr");
+        assertThat(still.get("boxGrund").isNull()).as("die Box meldet ihren Abholer nicht").isTrue();
+        JsonNode inListe = null;
+        for (JsonNode b : getJson(BASE + "/boxen", admin)) {
+            if (ZWEITE.equals(b.get("edgeRef").asText())) {
+                inListe = b;
+            }
+        }
+        assertThat(inListe).isNotNull();
+        assertThat(inListe.get("wartung").get("zustand").asText()).isEqualTo("gestoert");
+
+        // ── Sie fragt wieder: gesund.
+        assertThat(send(HttpMethod.PUT, route, dienst, meldung(start,
+                List.of(box(boxId, verbunden, jetzt.minusSeconds(20))), List.of())).getStatusCode())
+                .isEqualTo(HttpStatus.NO_CONTENT);
+        assertThat(getJson(BASE + "/boxen/" + ZWEITE, admin).get("wartung").get("zustand").asText()).isEqualTo("ok");
+
+        // ── Die Box selbst meldet im Herzschlag: letzte gültige Antwort vor 20 Minuten, mit Grund.
+        //    Das reicht allein, auch wenn der Wartungsserver ihre Anfragen sieht.
+        JdbcTemplate root = new JdbcTemplate(new org.springframework.jdbc.datasource.DriverManagerDataSource(
+                POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword()));
+        UUID tenant = root.queryForObject("INSERT INTO tenant (name) VALUES ('Tunnel-Gesundheit') RETURNING id",
+                UUID.class);
+        UUID site = root.queryForObject("INSERT INTO site (tenant_id, name, latitude, longitude) "
+                + "VALUES (?, 'Wartung gestört', 48.1, 11.5) RETURNING id", UUID.class, tenant);
+        String grund = "Tunnel wg_wartung unten (keine Route zu 10.10.32.1 ueber den Tunnel)";
+        try {
+            root.update("INSERT INTO device (tenant_id, site_id, external_ref, status, wartung_gemeldet_am, "
+                    + "wartung_antwort_am, wartung_box_start_am, wartung_grund) VALUES (?, ?, ?, 'claimed', now(), "
+                    + "now() - interval '20 minutes', now() - interval '1 day', ?)", tenant, site, ZWEITE, grund);
+            JsonNode box = getJson(BASE + "/boxen/" + ZWEITE, admin).get("wartung");
+            assertThat(box.get("zustand").asText()).isEqualTo("gestoert");
+            assertThat(box.get("ursachen")).extracting(JsonNode::asText).containsExactly("keine_antwort");
+            assertThat(box.get("boxGrund").asText()).isEqualTo(grund);
+            assertThat(Instant.parse(box.get("seit").asText())).isEqualTo(Instant.parse(box.get("boxAntwortAm")
+                    .asText())).isBetween(jetzt.minusSeconds(1260), jetzt.minusSeconds(1140));
+
+            // Die Geräteakte: der Tunnel ist nicht mehr „aktiv", und sie nennt den Grund.
+            JsonNode verbindung = getJson("/api/v1/admin/geraete/" + ZWEITE, admin).get("verbindung");
+            assertThat(verbindung.get("tunnelAktiv").asBoolean(true)).isFalse();
+            assertThat(verbindung.get("wartung").get("zustand").asText()).isEqualTo("gestoert");
+            assertThat(verbindung.get("wartung").get("boxGrund").asText()).isEqualTo(grund);
+
+            // Ein veralteter Herzschlag zählt nicht mehr: wieder gesund, tunnelAktiv wieder true.
+            root.update("UPDATE device SET wartung_gemeldet_am = now() - interval '10 minutes' WHERE external_ref = ?",
+                    ZWEITE);
+            assertThat(getJson(BASE + "/boxen/" + ZWEITE, admin).get("wartung").get("zustand").asText())
+                    .isEqualTo("ok");
+            assertThat(getJson("/api/v1/admin/geraete/" + ZWEITE, admin).get("verbindung").get("tunnelAktiv")
+                    .asBoolean(false)).isTrue();
+        } finally {
+            root.update("DELETE FROM device WHERE external_ref = ?", ZWEITE);
+            root.update("DELETE FROM site WHERE id = ?", site);
+            root.update("DELETE FROM tenant WHERE id = ?", tenant);
+        }
+    }
+
     @Test
     void dasProtokollEinerBoxOhneSchluesselIstLeerStattNichtGefunden() throws Exception {
         String admin = token("admin", "admin");

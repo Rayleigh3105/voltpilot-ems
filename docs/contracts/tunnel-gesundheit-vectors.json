@@ -1,0 +1,101 @@
+{
+  "beschreibung": "Tunnel-Gesundheit ehrlich melden (Auftrag a nach Seegmüller edge-cyhchfr, 07.12.2026). Regel: services/api/.../fernwartung/TunnelGesundheit.java; Anzeige: frontend/portal/src/adminFernwartung.ts (wartungGestoert). Alle Zeiten sind Sekunden relativ zu 'jetzt' (negativ = vorher), null = unbekannt bzw. fehlt. Vokabular und Fälle nur gemeinsam mit Java und Portal ändern.",
+  "jetzt": "2026-12-08T12:48:34Z",
+  "stoerungAbS": 300,
+  "frischS": 180,
+  "zustaende": ["ok", "gestoert", "nicht_verbunden", "unbekannt", "gesperrt"],
+  "ursachen": ["fragt_nicht_mehr", "fragt_nicht", "keine_antwort", "keine_antwort_seit_start"],
+  "faelle": [
+    {
+      "name": "edge-cyhchfr 08.12.: verbunden, fragt seit 07.12. 16:17Z nicht mehr (B6)",
+      "eingabe": { "gesperrt": false, "dienstGestartetUm": -79725, "meldungAm": 0, "verbundenSeit": -63865, "gefragtUm": -73888 },
+      "urteil": { "zustand": "gestoert", "seit": -73888, "seitMindestens": false, "ursachen": ["fragt_nicht_mehr"] }
+    },
+    {
+      "name": "gesunde Box: verbunden, fragt alle 45 s",
+      "eingabe": { "gesperrt": false, "dienstGestartetUm": -79725, "meldungAm": -10, "verbundenSeit": -63868, "gefragtUm": -36 },
+      "urteil": { "zustand": "ok", "seit": null, "seitMindestens": false, "ursachen": [] }
+    },
+    {
+      "name": "genau fünf Minuten still: noch nicht gestört",
+      "eingabe": { "gesperrt": false, "dienstGestartetUm": -79725, "meldungAm": -5, "verbundenSeit": -3600, "gefragtUm": -300 },
+      "urteil": { "zustand": "ok", "seit": null, "seitMindestens": false, "ursachen": [] }
+    },
+    {
+      "name": "fünf Minuten und eine Sekunde still: gestört",
+      "eingabe": { "gesperrt": false, "dienstGestartetUm": -79725, "meldungAm": -5, "verbundenSeit": -3600, "gefragtUm": -301 },
+      "urteil": { "zustand": "gestoert", "seit": -301, "seitMindestens": false, "ursachen": ["fragt_nicht_mehr"] }
+    },
+    {
+      "name": "verbunden, seit dem Start des Dienstes nie gefragt (Abholer fehlt oder erreicht den Server nicht)",
+      "eingabe": { "gesperrt": false, "dienstGestartetUm": -7200, "meldungAm": -20, "verbundenSeit": -7200, "gefragtUm": null },
+      "urteil": { "zustand": "gestoert", "seit": -7200, "seitMindestens": true, "ursachen": ["fragt_nicht"] }
+    },
+    {
+      "name": "frisch verbunden, noch nicht gefragt: Schonfrist",
+      "eingabe": { "gesperrt": false, "dienstGestartetUm": -7200, "meldungAm": -20, "verbundenSeit": -90, "gefragtUm": null },
+      "urteil": { "zustand": "ok", "seit": null, "seitMindestens": false, "ursachen": [] }
+    },
+    {
+      "name": "nicht verbunden laut Dienst, die Box meldet nichts",
+      "eingabe": { "gesperrt": false, "dienstGestartetUm": -7200, "meldungAm": -20, "verbundenSeit": null, "gefragtUm": null },
+      "urteil": { "zustand": "nicht_verbunden", "seit": null, "seitMindestens": false, "ursachen": [] }
+    },
+    {
+      "name": "Meldung des Dienstes veraltet: unbekannt, auch wenn sie damals Stille zeigte",
+      "eingabe": { "gesperrt": false, "dienstGestartetUm": -79725, "meldungAm": -181, "verbundenSeit": -63865, "gefragtUm": -73888 },
+      "urteil": { "zustand": "unbekannt", "seit": null, "seitMindestens": false, "ursachen": [] }
+    },
+    {
+      "name": "gesperrt: keine Warnung",
+      "eingabe": { "gesperrt": true, "dienstGestartetUm": -79725, "meldungAm": 0, "verbundenSeit": -63865, "gefragtUm": -73888 },
+      "urteil": { "zustand": "gesperrt", "seit": null, "seitMindestens": false, "ursachen": [] }
+    },
+    {
+      "name": "Box meldet: letzte gültige Antwort vor 20 min, mit Grund; Dienst sieht Anfragen (Antworten kommen nicht an)",
+      "eingabe": { "gesperrt": false, "dienstGestartetUm": -79725, "meldungAm": -10, "verbundenSeit": -3600, "gefragtUm": -30,
+        "boxGemeldetAm": -12, "boxAntwortAm": -1200, "boxStartAm": -86400, "boxGrund": "keine Antwort von 10.10.32.1:8022 (Schluesselausgabe aus, kein frischer Stand oder Anfrage abgeloest)" },
+      "urteil": { "zustand": "gestoert", "seit": -1200, "seitMindestens": false, "ursachen": ["keine_antwort"],
+        "boxGrund": "keine Antwort von 10.10.32.1:8022 (Schluesselausgabe aus, kein frischer Stand oder Anfrage abgeloest)", "boxAntwortAm": -1200 }
+    },
+    {
+      "name": "beide Belege: der frühere bestimmt 'seit'",
+      "eingabe": { "gesperrt": false, "dienstGestartetUm": -79725, "meldungAm": 0, "verbundenSeit": -63865, "gefragtUm": -73888,
+        "boxGemeldetAm": -12, "boxAntwortAm": -2700, "boxStartAm": -3000, "boxGrund": "Tunnel wg_wartung unten (keine Route zu 10.10.32.1 ueber den Tunnel)" },
+      "urteil": { "zustand": "gestoert", "seit": -73888, "seitMindestens": false, "ursachen": ["fragt_nicht_mehr", "keine_antwort"],
+        "boxGrund": "Tunnel wg_wartung unten (keine Route zu 10.10.32.1 ueber den Tunnel)", "boxAntwortAm": -2700 }
+    },
+    {
+      "name": "Box seit 40 min an, seit dem Start keine Antwort; Dienst meldet nichts (VM fern)",
+      "eingabe": { "gesperrt": false, "dienstGestartetUm": null, "meldungAm": null, "verbundenSeit": null, "gefragtUm": null,
+        "boxGemeldetAm": -12, "boxAntwortAm": null, "boxStartAm": -2400, "boxGrund": "Tunnel wg_wartung unten (keine Route zu 10.10.32.1 ueber den Tunnel)" },
+      "urteil": { "zustand": "gestoert", "seit": -2400, "seitMindestens": true, "ursachen": ["keine_antwort_seit_start"],
+        "boxGrund": "Tunnel wg_wartung unten (keine Route zu 10.10.32.1 ueber den Tunnel)", "boxAntwortAm": null }
+    },
+    {
+      "name": "Box frisch gestartet, noch keine Antwort: Schonfrist, Dienst unbekannt",
+      "eingabe": { "gesperrt": false, "dienstGestartetUm": null, "meldungAm": null, "verbundenSeit": null, "gefragtUm": null,
+        "boxGemeldetAm": -12, "boxAntwortAm": null, "boxStartAm": -120, "boxGrund": null },
+      "urteil": { "zustand": "unbekannt", "seit": null, "seitMindestens": false, "ursachen": [] }
+    },
+    {
+      "name": "nur die Box meldet, und ihre letzte Antwort ist frisch: ok",
+      "eingabe": { "gesperrt": false, "dienstGestartetUm": null, "meldungAm": null, "verbundenSeit": null, "gefragtUm": null,
+        "boxGemeldetAm": -12, "boxAntwortAm": -40, "boxStartAm": -86400, "boxGrund": null },
+      "urteil": { "zustand": "ok", "seit": null, "seitMindestens": false, "ursachen": [], "boxAntwortAm": -40 }
+    },
+    {
+      "name": "Herzschlag der Box veraltet: ihre Angabe zählt nicht",
+      "eingabe": { "gesperrt": false, "dienstGestartetUm": -79725, "meldungAm": -10, "verbundenSeit": -3600, "gefragtUm": -30,
+        "boxGemeldetAm": -181, "boxAntwortAm": -9000, "boxStartAm": -86400, "boxGrund": "Tunnel wg_wartung unten (keine Route zu 10.10.32.1 ueber den Tunnel)" },
+      "urteil": { "zustand": "ok", "seit": null, "seitMindestens": false, "ursachen": [] }
+    },
+    {
+      "name": "nicht verbunden laut Dienst, die Box selbst meldet keine Antwort seit 30 min",
+      "eingabe": { "gesperrt": false, "dienstGestartetUm": -79725, "meldungAm": -10, "verbundenSeit": null, "gefragtUm": -1800,
+        "boxGemeldetAm": -12, "boxAntwortAm": -1800, "boxStartAm": -86400, "boxGrund": "Tunnel wg_wartung unten (keine Route zu 10.10.32.1 ueber den Tunnel)" },
+      "urteil": { "zustand": "gestoert", "seit": -1800, "seitMindestens": false, "ursachen": ["keine_antwort"],
+        "boxGrund": "Tunnel wg_wartung unten (keine Route zu 10.10.32.1 ueber den Tunnel)", "boxAntwortAm": -1800 }
+    }
+  ]
+}

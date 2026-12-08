@@ -215,4 +215,39 @@ describe('FernwartungKarte (Box-Seite, nur Plattform-Schicht)', () => {
     expect(screen.getByTestId('fw-anmeldung-vorhanden')).toHaveAttribute('data-fall', 'bereit');
     expect(screen.getByTestId('fw-anmeldung-vorhanden')).toHaveTextContent('Alles bereit');
   });
+
+  it('ein gestörter Wartungszugang ist nie „Tunnel …" in Grün, sondern eine Warnung mit Grund', async () => {
+    fernwartungBox.mockResolvedValue({
+      id: 'b1',
+      edgeRef: 'edge-cyhchfr',
+      publicKey: 'jUg9DePFPkIQ+KNIAXqSEuVTw2UNHwbUH/HPFK5HiEM=',
+      publicKeyKurz: 'jUg9DePF…5HiEM=',
+      adresse: '10.10.16.5',
+      status: 'aktiv',
+      notiz: null,
+      angelegtAm: new Date().toISOString(),
+      geaendertAm: new Date().toISOString(),
+      siteId: null,
+      siteName: null,
+      tenantId: null,
+      tenantName: null,
+      laufendeFenster: [],
+      rueckmeldung: null,
+      wartung: {
+        zustand: 'gestoert',
+        seit: new Date(Date.now() - 20 * 60_000).toISOString(),
+        seitMindestens: false,
+        ursachen: ['keine_antwort'],
+        boxGrund: 'Tunnel wg_wartung unten (keine Route zu 10.10.32.1 ueber den Tunnel)',
+        boxAntwortAm: new Date(Date.now() - 20 * 60_000).toISOString(),
+      },
+    });
+    render(<FernwartungKarte edgeRef="edge-cyhchfr" />);
+    expect(await screen.findByText('Tunnel 10.10.16.5 gestört')).toBeInTheDocument();
+    expect(screen.queryByText('Tunnel 10.10.16.5')).not.toBeInTheDocument();
+    const zeile = screen.getByTestId('fw-karte-verbindung');
+    expect(zeile).toHaveClass('vp-fw-lage-warn');
+    expect(zeile).toHaveTextContent('Wartungszugang gestört');
+    expect(zeile).toHaveTextContent(/Grund laut Box: „Tunnel wg_wartung unten/);
+  });
 });
