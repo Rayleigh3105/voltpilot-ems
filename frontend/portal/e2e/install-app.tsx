@@ -22,6 +22,11 @@ import '../src/index.css';
  *                      (derselbe Stellvertreter wie in `installApp.test.ts`), damit der
  *                      echte Knopf in einem echten Browser geprüft werden kann, ohne auf
  *                      Chromes eigene Heuristik angewiesen zu sein.
+ *  - `anderswoInstalliert=1` - stellt `navigator.getInstalledRelatedApps` auf einen Treffer
+ *                      (so, wie Chrome ihn für eine schon eingerichtete App liefert) - der
+ *                      Captain-Fall vom 08.12.2026: die App lief schon auf dem Handy, Chrome
+ *                      bot deshalb zu Recht keinen Dialog, aber die Fläche behauptete den
+ *                      toten Browser-Menü-Weg statt des wahren („Symbol auf dem Startbildschirm").
  *
  * Auf `navigator.userAgent` wird NICHT eingegriffen - das liefert jedes Playwright-Projekt
  * (`mobile-webkit` = echtes iPhone, `mobile-chromium` = echtes Android-Chrome) bereits echt;
@@ -36,6 +41,11 @@ if (params.get('standalone') === '1') {
     query === STANDALONE_QUERY
       ? ({ matches: true, addEventListener() {}, removeEventListener() {} } as MediaQueryList)
       : echtesMatchMedia(query);
+}
+
+if (params.get('anderswoInstalliert') === '1') {
+  (window.navigator as unknown as { getInstalledRelatedApps: () => Promise<unknown[]> }).getInstalledRelatedApps =
+    () => Promise.resolve([{ platform: 'webapp' }]);
 }
 
 initInstallApp(window);

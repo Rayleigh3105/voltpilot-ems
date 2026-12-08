@@ -10,7 +10,13 @@ import { InstallAppPanel } from './InstallAppPanel';
 */
 
 /** Ein `window`-Stellvertreter für den Einrichten-Zustand dieses Geräts. */
-function installEnv(opts: { standalone?: boolean; ua?: string } = {}) {
+function installEnv(
+  opts: {
+    standalone?: boolean;
+    ua?: string;
+    getInstalledRelatedApps?: () => Promise<Array<{ platform: string }>>;
+  } = {},
+) {
   const handlers = new Map<string, Array<(e: Event) => void>>();
   const env: InstallEnv & { fire(type: string, e?: Partial<Event>): void } = {
     addEventListener(type, cb) {
@@ -22,7 +28,10 @@ function installEnv(opts: { standalone?: boolean; ua?: string } = {}) {
       if (i >= 0) list.splice(i, 1);
     },
     matchMedia: () => ({ matches: opts.standalone === true }),
-    navigator: { userAgent: opts.ua ?? 'Mozilla/5.0 (Linux; Android 14) Chrome/151' },
+    navigator: {
+      userAgent: opts.ua ?? 'Mozilla/5.0 (Linux; Android 14) Chrome/151',
+      getInstalledRelatedApps: opts.getInstalledRelatedApps,
+    },
     fire(type, e) {
       for (const cb of handlers.get(type) ?? []) cb({ ...e, type } as Event);
     },
@@ -111,5 +120,19 @@ describe('InstallAppPanel', () => {
     initInstallApp(installEnv());
     render(<InstallAppPanel />);
     expect(screen.queryByText('Auf einem weiteren Gerät installieren')).toBeNull();
+  });
+
+  it('sagt bei einem wirklichen Beleg "schon installiert, nur woanders" den wahren Weg - NIE den toten Menü-Weg', async () => {
+    resetInstallApp();
+    initInstallApp(
+      installEnv({ getInstalledRelatedApps: () => Promise.resolve([{ platform: 'webapp' }]) }),
+    );
+    render(<InstallAppPanel />);
+    expect(
+      await screen.findByText(/VoltPilot ist auf diesem Gerät schon installiert/),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/noch nicht von sich aus angeboten/)).toBeNull();
+    expect(screen.queryByRole('listitem')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'App installieren' })).toBeNull();
   });
 });

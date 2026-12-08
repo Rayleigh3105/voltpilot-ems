@@ -6,15 +6,28 @@
  * und ob es überhaupt etwas zu tun gibt - sie rendert nichts und ruft nichts
  * auf, was ein Gerät verändert.
  *
- * Fünf Zustände, weil es fünf verschiedene Situationen sind:
+ * Sechs Zustände, weil es sechs verschiedene Situationen sind:
  *  - `installiert`   - läuft bereits als App. Dann gibt es KEINEN Hinweis mehr,
  *                      nur einen ruhigen Satz (nie eine Aufforderung zu etwas,
  *                      das schon geschehen ist).
  *  - `installierbar` - der Browser hat uns seinen Einrichten-Dialog angeboten
  *                      (Chrome/Edge, Android wie Rechner). Ein echter Knopf.
+ *  - `bereits-installiert` - die App läuft HIER nicht (kein `standalone`), aber
+ *                      ein zweiter Beleg sagt: sie ist auf diesem Gerät schon
+ *                      eingerichtet - `navigator.getInstalledRelatedApps()`
+ *                      (Chrome/Chromium) findet sie selbst, ODER ein früheres
+ *                      `appinstalled` wurde für dieses Gerät gemerkt. GENAU
+ *                      dieser Fall ließ einen Kunden an einem toten Browser-
+ *                      Menü-Weg verzweifeln, obwohl das Einrichten gar nicht
+ *                      fehlte: Chrome bietet `beforeinstallprompt` NIE für eine
+ *                      bereits eingerichtete App an - das ist die Maske, kein
+ *                      Fehler. Statt der Anleitung steht hier der wahre Weg:
+ *                      das Symbol auf dem Startbildschirm.
  *  - `ios-anleitung` - iPhone/iPad. Apple bietet KEINEN Dialog an, also ist die
  *                      Anleitung der einzige ehrliche Weg - WELCHE Schritte, hängt vom Gerät
- *                      (iPhone/iPad) und Browser (Safari/fremd) ab, siehe `IosContext`.
+ *                      (iPhone/iPad) und Browser (Safari/fremd) ab, siehe `IosContext`. Weder
+ *                      `getInstalledRelatedApps` noch `appinstalled` existieren auf iOS, darum
+ *                      bleibt es bei einem unsicheren Zusatz statt der Gewissheit oben.
  *  - `android-anleitung` - ein Chrome/Chromium-Browser auf Android, der das
  *                      Einrichten GRUNDSÄTZLICH kann, es diesem Gerät aber noch
  *                      nicht angeboten hat (Chrome entscheidet das selbst, u.a.
@@ -33,13 +46,17 @@
  * verspräche eine Einrichtung, die der Browser danach verweigert. Dieselbe
  * Regel gilt umgekehrt für den Text: "dieser Browser bietet es nicht an" ist
  * nur wahr, wenn es wirklich KEIN Chrome/Chromium auf Android ist - sonst sitzt
- * der Kunde im selben Satz im Browser, der angeblich nicht geht.
+ * der Kunde im selben Satz im Browser, der angeblich nicht geht. Dieselbe Regel
+ * gilt für `bereits-installiert`: nur ein wirklicher Beleg (API-Antwort oder
+ * gemerktes Ereignis) löst ihn aus, nie eine Vermutung - eine bloße Vermutung
+ * bekommt stattdessen den unsicheren Zusatz an den anderen Zuständen.
  */
 
 /** Der Zustand der Einrichtung auf DIESEM Gerät. */
 export type InstallState =
   | 'installiert'
   | 'installierbar'
+  | 'bereits-installiert'
   | 'ios-anleitung'
   | 'android-anleitung'
   | 'nicht-verfuegbar';
@@ -56,16 +73,25 @@ export interface InstallFacts {
   ios: boolean;
   /** Chrome/Chromium auf Android - kann grundsätzlich einrichten, auch ohne Angebot. */
   androidChromium: boolean;
+  /**
+   * Ein wirklicher Beleg (nicht nur eine Vermutung), dass die App auf DIESEM Gerät schon
+   * eingerichtet ist, auch wenn sie HIER nicht läuft - `navigator.getInstalledRelatedApps()`
+   * oder ein für dieses Gerät gemerktes `appinstalled`.
+   */
+  installedElsewhere: boolean;
 }
 
 /**
  * Die Zustands-Regel. Die Reihenfolge ist eine Aussage: wer die App schon
  * benutzt, bekommt NIE eine Anleitung dazu - auch nicht, wenn der Browser
- * daneben noch einen Dialog anböte.
+ * daneben noch einen Dialog anböte. Ein Beleg für „schon eingerichtet,
+ * nur woanders" geht VOR den Anleitungen: sie wären hier falsch, weil Chrome
+ * aus genau diesem Grund keinen Dialog mehr anbietet (die Maske, nicht der Fehler).
  */
 export function installState(facts: InstallFacts): InstallState {
   if (facts.standalone) return 'installiert';
   if (facts.promptReady) return 'installierbar';
+  if (facts.installedElsewhere) return 'bereits-installiert';
   if (facts.ios) return 'ios-anleitung';
   if (facts.androidChromium) return 'android-anleitung';
   return 'nicht-verfuegbar';
@@ -92,6 +118,18 @@ export interface InstallEnv {
     platform?: string;
     /** Apples eigener Standalone-Marker (nur Safari). */
     standalone?: boolean;
+    /**
+     * Chrome/Chromium (Android ab 84, Rechner ab 140): fragt den Browser selbst, ob diese
+     * Web-App (über `related_applications`/`platform: "webapp"` im Manifest) hier schon
+     * eingerichtet ist - ohne Apple, ohne Firefox, darum optional.
+     */
+    getInstalledRelatedApps?: () => Promise<Array<{ platform: string }>>;
+  };
+  /** Für den gemerkten Beleg eines früheren `appinstalled` auf diesem Gerät - optional (privater Modus). */
+  localStorage?: {
+    getItem(key: string): string | null;
+    setItem(key: string, value: string): void;
+    removeItem(key: string): void;
   };
 }
 
@@ -227,6 +265,20 @@ export interface InstallView {
 }
 
 /**
+ * Der unsichere Zusatz an den drei Zuständen, die NICHT wissen, ob die App schon woanders auf
+ * diesem Gerät liegt (`ios-anleitung`, `android-anleitung`, `nicht-verfuegbar` ohne frischen
+ * Abbruch) - eine Vermutung, nie die Gewissheit von `bereits-installiert`. Genau diese Lücke
+ * ließ einen Kunden, dessen App schon lief, den toten Browser-Menü-Weg suchen.
+ */
+export const VIELLEICHT_SCHON_INSTALLIERT_HINWEIS =
+  'Falls VoltPilot schon installiert ist, finden Sie es über das Symbol auf Ihrem Startbildschirm.';
+
+/** Hängt den unsicheren Zusatz an einen bestehenden Hinweis an - ein Satz bleibt ein Satz. */
+function mitVielleichtHinweis(hint: string): string {
+  return `${hint} ${VIELLEICHT_SCHON_INSTALLIERT_HINWEIS}`;
+}
+
+/**
  * Die Fläche zu einem Zustand.
  *
  * `outcome` ist das Ergebnis des LETZTEN Klicks. Es gibt dafür bewusst KEINEN
@@ -263,6 +315,15 @@ export function installView(
       hint: 'Sie können die App jederzeit wieder entfernen wie jede andere auch.',
     };
   }
+  if (state === 'bereits-installiert') {
+    return {
+      state,
+      text: 'VoltPilot ist auf diesem Gerät schon installiert - öffnen Sie es über das Symbol auf dem Startbildschirm.',
+      action: null,
+      steps: [],
+      hint: null,
+    };
+  }
   if (state === 'ios-anleitung') {
     const fremderBrowser = ios?.fremderBrowser === true;
     const teilenSchritt: InstallStep = ios?.ipad
@@ -292,9 +353,11 @@ export function installView(
       text: 'Auf dem iPhone und iPad legen Sie VoltPilot über das Teilen-Menü ab:',
       action: null,
       steps: [teilenSchritt, zumHomeBildschirmSchritt],
-      hint: fremderBrowser
-        ? 'Danach startet VoltPilot im Vollbild, ganz ohne Browser-Leiste.'
-        : 'Danach startet VoltPilot im Vollbild, ganz ohne Browser-Leiste. Fragt Safari dabei noch, ob die Seite wie eine App statt nur als Lesezeichen geöffnet wird, lassen Sie das eingeschaltet.',
+      hint: mitVielleichtHinweis(
+        fremderBrowser
+          ? 'Danach startet VoltPilot im Vollbild, ganz ohne Browser-Leiste.'
+          : 'Danach startet VoltPilot im Vollbild, ganz ohne Browser-Leiste. Fragt Safari dabei noch, ob die Seite wie eine App statt nur als Lesezeichen geöffnet wird, lassen Sie das eingeschaltet.',
+      ),
     };
   }
   if (state === 'android-anleitung') {
@@ -308,7 +371,7 @@ export function installView(
           parts: [{ text: 'Wählen Sie „App installieren“ oder „Zum Startbildschirm hinzufügen“.' }],
         },
       ],
-      hint: 'Taucht der Eintrag nicht auf, hilft meist ein Neuladen der Seite.',
+      hint: mitVielleichtHinweis('Taucht der Eintrag nicht auf, hilft meist ein Neuladen der Seite.'),
     };
   }
   return {
@@ -322,7 +385,9 @@ export function installView(
     hint:
       outcome === 'abgelehnt'
         ? 'Über das Menü Ihres Browsers geht es weiterhin - dort heißt der Eintrag meist „App installieren“ oder „Zum Startbildschirm hinzufügen“.'
-        : 'Öffnen Sie VoltPilot am Handy in Chrome (Android) oder Safari (iPhone) - dort lässt es sich einrichten.',
+        : mitVielleichtHinweis(
+            'Öffnen Sie VoltPilot am Handy in Chrome (Android) oder Safari (iPhone) - dort lässt es sich einrichten.',
+          ),
   };
 }
 
@@ -353,9 +418,46 @@ interface BeforeInstallPromptEvent extends Event {
   userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
 }
 
+/** Schlüssel für das gemerkte `appinstalled` dieses Geräts - geräte-, nicht konto-bezogen. */
+const INSTALLED_MARKER_KEY = 'vp-installapp-geraet-installiert';
+
+function liesGemerktInstalliert(w: InstallEnv): boolean {
+  try {
+    return w.localStorage?.getItem(INSTALLED_MARKER_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function merkeInstalliert(w: InstallEnv): void {
+  try {
+    w.localStorage?.setItem(INSTALLED_MARKER_KEY, '1');
+  } catch {
+    /* kein Speicher (z. B. privater Modus) - dann bleibt nur das laufende Angebot */
+  }
+}
+
+/**
+ * Löscht den gemerkten Beleg wieder - für genau den Moment, in dem ein frisches
+ * `beforeinstallprompt` das Gegenteil BEWEIST: Chrome bietet seinen Dialog nie für eine App an,
+ * die auf diesem Gerät schon eingerichtet ist, also kann sie das (trotz altem Marker) gerade
+ * nicht mehr sein - ein alter Marker (installiert, später entfernt) dürfte sonst nach einem
+ * Abbruch fälschlich wieder als „bereits-installiert" statt als „Sie haben das Einrichten
+ * abgebrochen." erscheinen.
+ */
+function vergisstInstalliert(w: InstallEnv): void {
+  try {
+    w.localStorage?.removeItem(INSTALLED_MARKER_KEY);
+  } catch {
+    /* kein Speicher - dann gab es ohnehin keinen Marker zu löschen */
+  }
+}
+
 let env: InstallEnv | null = null;
 let deferred: BeforeInstallPromptEvent | null = null;
 let installedSeen = false;
+/** Beleg „schon installiert, nur woanders" - `getInstalledRelatedApps` oder ein gemerktes `appinstalled`. */
+let installedElsewhere = false;
 let lastOutcome: InstallOutcome | undefined;
 const listeners = new Set<() => void>();
 
@@ -370,17 +472,38 @@ function notify(): void {
  */
 export function initInstallApp(w: InstallEnv): () => void {
   env = w;
+  installedElsewhere = liesGemerktInstalliert(w);
+  // Chrome/Chromium: fragt den Browser selbst, ob diese Web-App hier schon eingerichtet ist -
+  // async, darum erst nach dem Einhängen der übrigen Zuhörer ausgewertet; ein leeres Ergebnis
+  // beweist NICHTS (es bleibt dann bei der Vermutung aus dem Speicher), nur ein Treffer zählt.
+  w.navigator?.getInstalledRelatedApps
+    ?.()
+    .then((apps) => {
+      if (apps.length > 0) {
+        installedElsewhere = true;
+        notify();
+      }
+    })
+    .catch(() => {
+      /* ohne die Programmierschnittstelle (Firefox, Safari) bleibt nur die Vermutung */
+    });
   const onPrompt = (e: Event) => {
     // Ohne das der Browser seinen eigenen Streifen zeigt; wir wollen den Knopf
     // an der Stelle, an der er erklärt wird.
     e.preventDefault();
     deferred = e as BeforeInstallPromptEvent;
     lastOutcome = undefined;
+    // Der Beweis des Gegenteils: Chrome bietet diesen Dialog nie für eine bereits eingerichtete
+    // App an - ein alter Marker/eine alte Vermutung wäre ab jetzt falsch.
+    installedElsewhere = false;
+    vergisstInstalliert(w);
     notify();
   };
   const onInstalled = () => {
     installedSeen = true;
+    installedElsewhere = true;
     deferred = null;
+    merkeInstalliert(w);
     notify();
   };
   w.addEventListener('beforeinstallprompt', onPrompt);
@@ -408,6 +531,7 @@ export function resetInstallApp(): void {
   env = null;
   deferred = null;
   installedSeen = false;
+  installedElsewhere = false;
   lastOutcome = undefined;
   listeners.clear();
 }
@@ -425,6 +549,7 @@ export function installSnapshot(): InstallState {
     standalone: installedSeen || isStandalone(env),
     ios: isIos(env),
     androidChromium: isAndroidChromium(env),
+    installedElsewhere,
   });
 }
 
