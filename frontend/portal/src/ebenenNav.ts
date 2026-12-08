@@ -38,7 +38,7 @@
  * Routen bleiben (`nav.ts` LEGACY-Disziplin): jedes Lesezeichen gilt weiter.
  */
 import type { IconName } from '../designsystem/components/core/Icon';
-import { nurErzeugungOhnePrognose, prognoseSymbol } from './ausstattungFolgen';
+import { nurErzeugungOhnePrognose, prognoseSymbol } from './ausstattungFlaechen';
 import type { Betriebsart, Funktionen, Kennzahl, StandortAmStichtag } from './api';
 import {
   isPortfolioPage,

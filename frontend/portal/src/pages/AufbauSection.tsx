@@ -123,7 +123,7 @@ import { aufbauSchritte, type AufbauSchritteView } from '../aufbauSchritte';
 import { useFreshnessPoll } from '../useFreshnessPoll';
 import { useAnlagensteuerung } from '../useAnlagensteuerung';
 import { LIST_POLL_MS } from '../pollCadence';
-import type { AusstattungStand } from '../ausstattungFolgen';
+import type { AusstattungStand } from '../ausstattungFlaechen';
 import '../components/Aufbau.css';
 // Die Assistenten-Stile (`vp-assist-*`) brauchen auch Flächen dieser Seite selbst; bis zum Nachladen des
 // Geräte-Assistenten (`AnlegenFlowLazy`) kamen sie nur nebenbei mit ihm. Wächter: `src/seitenBuendel.test.ts`.

@@ -27,7 +27,7 @@ import { isoDate } from '../periodNav';
 import { KIND_LABELS } from '../prognose';
 import { gesternSatz, prognoseModell, rueckblickSatz, rueckblickZeilen } from '../prognoseSeite';
 import { pvLage } from '../pvLage';
-import { ohnePrognoseSatz, prognoseMitSonne, type AusstattungStand } from '../ausstattungFolgen';
+import { ohnePrognoseSatz, prognoseMitSonne, type AusstattungStand } from '../ausstattungFlaechen';
 import { useFreshnessPoll } from '../useFreshnessPoll';
 import { useIsDesktop, useIsPhone } from '../useIsPhone';
 

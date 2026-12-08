@@ -9,6 +9,9 @@
  *
  * **Unbekannt heißt überall: wie vorher.** Ohne Antwort der Route (älteres Backend, Fehler) oder ohne jeden Beleg
  * (`faehigkeiten: null`) bleibt jede Fläche zeichengleich zu vorher - Bestandsanlagen verlieren nichts.
+ *
+ * Nicht zu verwechseln mit `ausstattungWahl.ausstattungFolgen` (P5): die Vorschau einer noch NICHT gespeicherten
+ * Angabe in den Einstellungen. Hier steht, was das Portal aus der gespeicherten Ausstattung zeigt.
  */
 import {
   AUSSTATTUNG_ARTEN,

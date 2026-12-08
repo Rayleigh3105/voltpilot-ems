@@ -4,7 +4,7 @@ import { ausstattungApi } from './ausstattungApi';
 
 /**
  * Die Ausstattung MEHRERER Anlagen (Konzept Anlagenarten P4) - für das Portfolio, dessen Karten je Anlage die erste
- * Zahl nach ihr wählen (`ausstattungFolgen.portfolioErsteZahl`). Ein Abruf je Anlage über dieselbe Route wie die
+ * Zahl nach ihr wählen (`ausstattungFlaechen.portfolioErsteZahl`). Ein Abruf je Anlage über dieselbe Route wie die
  * Anlagen-Seite (`GET /api/v1/sites/{siteId}/ausstattung`), wie die Tageskurven je Anlage (`usePortfolioHistorie`).
  *
  * Fail-soft: eine Anlage ohne Antwort fehlt in der Karte - dort bleibt die Karte wie vorher („Sonne“). Der Effekt

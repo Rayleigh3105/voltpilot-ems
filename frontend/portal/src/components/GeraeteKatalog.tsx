@@ -4,7 +4,7 @@ import { Modal } from '../../designsystem/components/shell/Modal';
 import { type SiteComponentTemplate } from '../api';
 import { api } from '../apiVoll';
 import type { ComponentTemplate } from '../komponentenAssistent';
-import type { AusstattungStand } from '../ausstattungFolgen';
+import type { AusstattungStand } from '../ausstattungFlaechen';
 import {
   katalogEinstieg,
   KATEGORIE_SYMBOL,

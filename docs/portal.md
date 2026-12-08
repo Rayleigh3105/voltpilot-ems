@@ -75,7 +75,7 @@ Geräteansichten führen über stabile Box-/Gerätereferenzen. Die physische Zie
 
 ### Ausstattung der Anlage
 
-Was eine Anlage hat (Solar, BHKW, Wind, Speicher, Verbraucher …), liefert die Route `…/ausstattung` mit ihren `faehigkeiten` ([Vertrag](contracts/anlage-ausstattung-v1.md)). Die Wörter und Flächen folgen ihr nur über das reine Modul `src/ausstattungFolgen.ts`:
+Was eine Anlage hat (Solar, BHKW, Wind, Speicher, Verbraucher …), liefert die Route `…/ausstattung` mit ihren `faehigkeiten` ([Vertrag](contracts/anlage-ausstattung-v1.md)). Die Wörter und Flächen folgen ihr nur über das reine Modul `src/ausstattungFlaechen.ts`:
 
 - Bereich 2 (Prognose oder Preise)
 - Aufbau-Schritte

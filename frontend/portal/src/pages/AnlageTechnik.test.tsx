@@ -7,6 +7,7 @@ import {
   type Device,
   type EinheitGeraet,
   type Einspeiseverguetung,
+  type MastrPreview,
   type RegisterEinheit,
   type RegisterEinheitHinweis,
   type Site,
@@ -1646,6 +1647,68 @@ describe('Einstellungen · Ausstattung (Konzept Anlagenarten P5)', () => {
     await waitFor(() => expect(zeile('Ausstattung')).toHaveTextContent('BHKW / Biogas'));
     restore();
     lesen.mockRestore();
+  });
+
+  it('Anlagenarten P6: nach „Anlage verknüpfen“ mit einem BHKW steht es in der Zeile - ohne Neuladen der Seite', async () => {
+    const m = mockAusstattung();
+    const bhkw: MastrPreview = {
+      mastrNummer: 'SEE944444444444',
+      kind: 'erzeuger',
+      art: 'bhkw',
+      name: 'BHKW Engelhardt',
+      status: 'In Betrieb',
+      plantType: 'Biomasse',
+      powerKw: 250,
+      inverterPowerKw: null,
+      moduleCount: null,
+      azimuthLabel: null,
+      azimuthDeg: null,
+      tiltLabel: null,
+      tiltDeg: null,
+      commissionedOn: '2011-05-01',
+      storageCapacityKwh: null,
+      chargePowerKw: null,
+      batteryTechnology: null,
+      plz: null,
+      ort: null,
+      linkedUnitNumber: null,
+      warnings: [],
+    };
+    const lookup = vi.spyOn(api, 'mastrLokationLookup').mockResolvedValue({
+      lokationMastrNummer: 'SEL1',
+      einheiten: [{ vorschau: bhkw, vorausgewaehlt: true, grund: null }],
+    });
+    const { restore } = await renderEinstellungen(
+      {},
+      {},
+      null,
+      null,
+      undefined,
+      verguetungStand({
+        zustand: 'ohne_angabe',
+        wirksamCtKwh: null,
+        hergeleitetCtKwh: null,
+        inbetriebnahme: null,
+        leistungKwp: null,
+        eegEndeAm: null,
+        ohneVerguetungBeiNegativpreis: false,
+      }),
+    );
+    await waitFor(() => expect(zeile('Ausstattung')).toHaveTextContent('Noch nicht angegeben'));
+    const b = await blatt('Einspeisung');
+    fireEvent.click(within(b).getByRole('button', { name: /Anlage verknüpfen/ }));
+    const drawer = await screen.findByRole('dialog', { name: 'Anlage verknüpfen' });
+    fireEvent.change(within(drawer).getByLabelText('MaStR-Nummer Ihrer Anlage'), { target: { value: 'SEE944444444444' } });
+    fireEvent.click(within(drawer).getByRole('button', { name: 'Im Register nachschlagen' }));
+    await within(drawer).findByText(/Im Register gefunden/);
+    fireEvent.click(within(drawer).getByRole('button', { name: 'Weiter' }));
+
+    await waitFor(() => expect(m.angeben).toHaveBeenCalledWith('s-1', ['bhkw']));
+    await waitFor(() => expect(zeile('Ausstattung')).toHaveTextContent('BHKW / Biogas'));
+    restore();
+    lookup.mockRestore();
+    m.ausstattung.mockRestore();
+    m.angeben.mockRestore();
   });
 
   it('ohne „anlage.verwalten“: der Wert bleibt lesbar, die Zeile öffnet nichts (Rechte wie die Route)', async () => {

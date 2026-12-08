@@ -19,7 +19,7 @@
  * - **Die Tageskurve hat Lücken, wo eine Anlage fehlt** — eine Summe über
  *   einen Teil der Anlagen wäre ein Einbruch, den es nicht gab.
  */
-import { portfolioErsteZahl, type AusstattungStand } from './ausstattungFolgen';
+import { portfolioErsteZahl, type AusstattungStand } from './ausstattungFlaechen';
 import type { Earnings, History, HistoryRange, Overview, OverviewSite } from './api';
 import { siteLiveFresh } from './fleet';
 import { fmtNum, NBSP, seitDauer } from './format';

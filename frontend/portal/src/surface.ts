@@ -352,7 +352,7 @@ export interface AnlageSurface {
   /**
    * Konzept Anlagenarten P4: die Ausstattung der Anlage, wie sie die Route liefert (`ausstattungApi`, mit
    * `faehigkeiten`; ohne Angabe beim Lesen abgeleitet). Gesetzt von `useAnlageSurface`; fehlt sie (Abruf
-   * gescheitert, älteres Backend) oder ist sie unbekannt, bleibt jede Ableitung in `ausstattungFolgen.ts` wie vorher.
+   * gescheitert, älteres Backend) oder ist sie unbekannt, bleibt jede Ableitung in `ausstattungFlaechen.ts` wie vorher.
    */
   ausstattung?: AnlageAusstattung | null;
 }

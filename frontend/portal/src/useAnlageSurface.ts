@@ -121,7 +121,7 @@ export function useAnlageSurface(
       // no states, and the surface is byte-identical to before M3.
       api.siteProfiles(siteId).catch(() => null),
       // Konzept Anlagenarten P4: die Ausstattung (Angabe, sonst beim Lesen abgeleitet) mit ihren Fähigkeiten -
-      // Bereich 2, Zustand und Wörter folgen ihr (`ausstattungFolgen.ts`). Fail-soft: ohne sie bleibt alles wie vorher.
+      // Bereich 2, Zustand und Wörter folgen ihr (`ausstattungFlaechen.ts`). Fail-soft: ohne sie bleibt alles wie vorher.
       ausstattungApi.ausstattung(siteId).catch(() => null),
       // UEMS AP-01 IP-8, Geld-Regel je Anlage. Die Funktionen sagen, ob die
       // Anlage auf einer Ebene steht und ob sie steuert; nur dann braucht es

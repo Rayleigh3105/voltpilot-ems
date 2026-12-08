@@ -19,7 +19,7 @@
  * fortsetze“), das Band „Steuerung angehalten seit …“ trägt „Fortsetzen“. Eine
  * Anlage ohne Teilnahme hat keine Plakette (SZ-1 A, Messen-Ansicht).
  */
-import { reihenfolgeTitel, type AusstattungStand } from '../ausstattungFolgen';
+import { reihenfolgeTitel, type AusstattungStand } from '../ausstattungFlaechen';
 import { liste } from './liste';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ApiError, type Device, type Site, type SzeneKey } from '../api';

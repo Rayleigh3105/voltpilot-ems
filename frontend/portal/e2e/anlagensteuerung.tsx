@@ -22,6 +22,7 @@ import { erzeugerVorgabenApi } from '../src/erzeugerVorgabenApi';
 import { anlagensteuerungGeraetId, einheitGeraetId } from '../src/geraetAdresse';
 import { anbindungApi } from '../src/geraetAnbindung';
 import { anlagensteuerungApi } from '../src/anlagensteuerungApi';
+import { ausstattungApi } from '../src/ausstattungApi';
 import { entitiesApi } from '../src/entitiesApi';
 import { meldungenApi } from '../src/meldungenApi';
 import { AufbauSection } from '../src/pages/AufbauSection';
@@ -362,6 +363,12 @@ Object.assign(erzeugerVorgabenApi, {
   }),
 });
 Object.assign(meldungenApi, { jetzt: ok([]), verlauf: ok([]) });
+// Konzept Anlagenarten (P4/P5): die Ausstattung liest die Zeile in den Einstellungen und die Anlage selbst über
+// `request` - ohne Belegung ein echter Abruf zum toten Port (Konsolenfehler). Hier: unbekannt, wie vorher.
+Object.assign(ausstattungApi, {
+  ausstattung: ok({ arten: null, quelle: 'unbekannt', angabe: null, abgeleitet: [], faehigkeiten: null }),
+  angeben: () => Promise.reject(new Error('E2E-Bühne: ausstattungApi.angeben ist nicht belegt')),
+});
 // PFC200 Stufe 4: der Schalt-Test eines Stellplatzes - die Steuerung nimmt den Testwert an und wendet ihn an.
 Object.assign(anlagensteuerungApi, {
   koppelTest: async (_g: string, platz: number, wert: number) => {

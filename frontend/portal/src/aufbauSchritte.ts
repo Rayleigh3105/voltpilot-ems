@@ -8,12 +8,12 @@
  * mit „Alles eingerichtet." (das zeigt die Fläche, nicht diese Ableitung - `fertig` reicht dafür).
  *
  * Konzept Anlagenarten P4: die Schritt-SCHLÜSSEL bleiben, die Wörter folgen der Ausstattung
- * (`ausstattungFolgen.ts`). Ohne Solar und Speicher heißt `wechselrichter` „Anlagensteuerung
+ * (`ausstattungFlaechen.ts`). Ohne Solar und Speicher heißt `wechselrichter` „Anlagensteuerung
  * verbinden" (Erzeuger ohne Sonne) oder „Erstes Gerät verbinden"; bei Direktvermarktung heißt
  * `einspeisung` „Vermarktung angeben"; ohne Erzeugung entfällt er. Unbekannt: wie vorher.
  */
 
-import { ersterGeraetSchritt, speistEin, type AusstattungStand } from './ausstattungFolgen';
+import { ersterGeraetSchritt, speistEin, type AusstattungStand } from './ausstattungFlaechen';
 
 export type AufbauSchrittSchluessel =
   | 'box'

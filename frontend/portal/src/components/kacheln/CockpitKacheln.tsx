@@ -191,7 +191,7 @@ export function HeuteKachel({
   mitSpeicher: boolean;
   spalte?: boolean;
   /**
-   * Konzept Anlagenarten P4: der Satz unter der Autarkie aus der Ausstattung (`ausstattungFolgen.autarkieSatz`) -
+   * Konzept Anlagenarten P4: der Satz unter der Autarkie aus der Ausstattung (`ausstattungFlaechen.autarkieSatz`) -
    * an einem BHKW kommt der eigene Strom nicht „aus eigener Sonne“. Vorgabe: der Satz von vorher.
    */
   autarkieSatz?: string;

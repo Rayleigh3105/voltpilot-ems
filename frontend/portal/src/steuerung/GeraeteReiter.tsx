@@ -50,7 +50,7 @@ import {
 export interface GeraeteReiterProps {
   bild: SeitenBild;
   /**
-   * Konzept Anlagenarten P4: der Titel der Reihenfolge aus der Ausstattung (`ausstattungFolgen.reihenfolgeTitel`) -
+   * Konzept Anlagenarten P4: der Titel der Reihenfolge aus der Ausstattung (`ausstattungFlaechen.reihenfolgeTitel`) -
    * ohne Solar „Wer bekommt den eigenen Strom zuerst?“. Vorgabe: der Titel von vorher.
    */
   reihenfolgeTitel?: string;

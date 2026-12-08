@@ -30,7 +30,7 @@ import { modellSuche, modellZusatz, type ComponentTemplate } from './komponenten
 import { normalisiereSuche, passt, suchBegriffe } from './picker/suche';
 import type { AdoptableSource } from './rollen';
 import { ausstattungArt, type AusstattungArtId, type AusstattungKatalogWeg } from './ausstattung';
-import { ausdruecklichAngegeben, type AusstattungStand } from './ausstattungFolgen';
+import { ausdruecklichAngegeben, type AusstattungStand } from './ausstattungFlaechen';
 
 export type KatalogKategorie = 'wr' | 'laden' | 'schalten' | 'batterie' | 'zaehler' | 'selbst' | 'weitere';
 export type KatalogChip = 'alle' | KatalogKategorie;

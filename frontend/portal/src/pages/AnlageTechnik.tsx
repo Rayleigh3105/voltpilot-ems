@@ -1154,6 +1154,8 @@ export function TechnikSection({
           setAssetsReloadKey((k) => k + 1);
           // Inbetriebnahme und kWp aus dem Register: die Herleitung neu lesen.
           setVerguetungKey((k) => k + 1);
+          // Anlagenarten P6: die Arten der Einheiten stehen jetzt in der Angabe - die Zeile „Ausstattung“ neu lesen.
+          setAusstattungKey((k) => k + 1);
         }}
       />
     </div>

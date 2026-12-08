@@ -14,7 +14,7 @@ import {
   reihenfolgeTitel,
   speistEin,
   type AusstattungStand,
-} from './ausstattungFolgen';
+} from './ausstattungFlaechen';
 
 /** Eine Antwort der Route, wie sie der Server rechnet (Fähigkeiten aus den Arten, Vertrag §3). */
 function stand(arten: AusstattungArtId[] | null, quelle: AusstattungQuelle = 'angabe'): AnlageAusstattung {
@@ -34,7 +34,7 @@ const OHNE_PV = stand(['wallbox', 'waermepumpe']);
 const UNBEKANNT = stand(null);
 const BESTAND_ABGELEITET = stand(['solar', 'batteriespeicher'], 'abgeleitet');
 
-describe('ausstattungFolgen · Prüffall Engelhardt (Biogas-BHKW, Direktvermarktung)', () => {
+describe('ausstattungFlaechen · Prüffall Engelhardt (Biogas-BHKW, Direktvermarktung)', () => {
   it('Bereich „Prognose“ entfällt (AK-3 A), das Zeichen ist keine Sonne', () => {
     expect(nurErzeugungOhnePrognose(ENGELHARDT)).toBe(true);
     expect(prognoseSymbol(ENGELHARDT)).toBe('chart');
@@ -56,7 +56,7 @@ describe('ausstattungFolgen · Prüffall Engelhardt (Biogas-BHKW, Direktvermarkt
   });
 });
 
-describe('ausstattungFolgen · Gegenprobe PV-Haushalt (Solar, Speicher, Wallbox)', () => {
+describe('ausstattungFlaechen · Gegenprobe PV-Haushalt (Solar, Speicher, Wallbox)', () => {
   it('alles wie bisher: Sonne, Prognose mit Sonne, Wechselrichter', () => {
     expect(nurErzeugungOhnePrognose(PV_HAUSHALT)).toBe(false);
     expect(prognoseSymbol(PV_HAUSHALT)).toBe('sun');
@@ -70,7 +70,7 @@ describe('ausstattungFolgen · Gegenprobe PV-Haushalt (Solar, Speicher, Wallbox)
   });
 });
 
-describe('ausstattungFolgen · Gegenprobe Haushalt ohne PV (Wärmepumpe, Wallbox)', () => {
+describe('ausstattungFlaechen · Gegenprobe Haushalt ohne PV (Wärmepumpe, Wallbox)', () => {
   it('Prognose bleibt (Verbrauch), aber ohne Sonne', () => {
     expect(nurErzeugungOhnePrognose(OHNE_PV)).toBe(false);
     expect(prognoseSymbol(OHNE_PV)).toBe('chart');
@@ -91,7 +91,7 @@ describe('ausstattungFolgen · Gegenprobe Haushalt ohne PV (Wärmepumpe, Wallbox
   });
 });
 
-describe('ausstattungFolgen · Bestand: nichts verschlechtert sich', () => {
+describe('ausstattungFlaechen · Bestand: nichts verschlechtert sich', () => {
   it('unbekannt (kein Beleg) und nicht geladen: jede Ableitung wie vorher', () => {
     for (const a of [UNBEKANNT, null, undefined] as AusstattungStand[]) {
       expect(nurErzeugungOhnePrognose(a)).toBe(false);
@@ -115,7 +115,7 @@ describe('ausstattungFolgen · Bestand: nichts verschlechtert sich', () => {
   });
 });
 
-describe('ausstattungFolgen · Wind und Wasserkraft ehrlich ohne Prognose (AK-2 A)', () => {
+describe('ausstattungFlaechen · Wind und Wasserkraft ehrlich ohne Prognose (AK-2 A)', () => {
   it('Wind mit Heizstab: Prognose bleibt (Verbrauch), Satz nennt Wind', () => {
     const a = stand(['wind', 'heizstab']);
     expect(nurErzeugungOhnePrognose(a)).toBe(false);
