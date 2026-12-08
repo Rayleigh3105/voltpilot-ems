@@ -21,6 +21,7 @@ import {
   fensterTon,
   oeffnenSperre,
   RUECKMELDUNG_TAKT_MS,
+  wartungGestoert,
   type FernwartungBox,
   type FernwartungTechniker,
   type FernwartungUebersicht,
@@ -79,6 +80,8 @@ export function FernwartungKarte({ edgeRef }: { edgeRef: string }) {
   }
 
   const sperre = box ? oeffnenSperre(box, techniker) : null;
+  // Ein Tunnel, durch den die Box nicht fragt, ist nicht „aktiv" in Grün (Tunnel-Gesundheit).
+  const gestoert = box ? wartungGestoert(box, jetzt) !== null : false;
   const anmeldung = box ? boxAnmeldung(box, techniker, uebersicht, jetzt) : null;
 
   return (
@@ -86,8 +89,8 @@ export function FernwartungKarte({ edgeRef }: { edgeRef: string }) {
       <h3 id="fw-karte-titel">
         Fernwartung{' '}
         {box && (
-          <Badge variant={box.status === 'aktiv' ? 'ok' : 'off'} dot>
-            {box.status === 'aktiv' ? `Tunnel ${box.adresse}` : 'gesperrt'}
+          <Badge variant={box.status !== 'aktiv' ? 'off' : gestoert ? 'warn' : 'ok'} dot>
+            {box.status !== 'aktiv' ? 'gesperrt' : gestoert ? `Tunnel ${box.adresse} gestört` : `Tunnel ${box.adresse}`}
           </Badge>
         )}
       </h3>

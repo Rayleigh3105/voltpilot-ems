@@ -25,6 +25,7 @@ import {
   boxOrt,
   boxAnmeldung,
   boxVerbindung,
+  wartungLage,
   fensterTeile,
   fensterTon,
   loeschbar,
@@ -70,6 +71,10 @@ type Sperrziel =
 const SSH_STAND_TEILUNG = SSH_STAND_SATZ.indexOf('. ') + 1;
 const SSH_STAND_KURZ = SSH_STAND_SATZ.slice(0, SSH_STAND_TEILUNG);
 const SSH_STAND_REST = SSH_STAND_SATZ.slice(SSH_STAND_TEILUNG).trim();
+
+function gestoert(b: FernwartungBox): boolean {
+  return b.status === 'aktiv' && b.wartung?.zustand === 'gestoert';
+}
 
 export function FernwartungPage({ tabs }: { tabs?: ReactNode } = {}) {
   const [uebersicht, setUebersicht] = useState<FernwartungUebersicht | null>(null);
@@ -154,13 +159,19 @@ export function FernwartungPage({ tabs }: { tabs?: ReactNode } = {}) {
     () =>
       boxen
         ? [...boxen].sort((a, b) =>
-            a.edgeRef === boxFilter ? -1 : b.edgeRef === boxFilter ? 1 : a.adresse.localeCompare(b.adresse),
+            a.edgeRef === boxFilter
+              ? -1
+              : b.edgeRef === boxFilter
+                ? 1
+                : // Boxen mit gestörtem Wartungszugang zuerst: die Warnung steht oben, nicht irgendwo in der Liste.
+                  Number(gestoert(b)) - Number(gestoert(a)) || a.adresse.localeCompare(b.adresse),
           )
         : null,
     [boxen, boxFilter],
   );
 
   const geladen = uebersicht && sortierteBoxen && techniker;
+  const wartung = sortierteBoxen ? wartungLage(sortierteBoxen, jetzt) : null;
 
   return (
     <div className="vp-admin-page vp-fw">
@@ -180,6 +191,7 @@ export function FernwartungPage({ tabs }: { tabs?: ReactNode } = {}) {
             <LageZeile lage={serverLage(uebersicht.server)} testId="fw-server" />
             <LageZeile lage={abrufLage(uebersicht, jetzt)} testId="fw-dienst" />
             <LageZeile lage={rueckmeldungLage(uebersicht, jetzt)} testId="fw-rueckmeldung" />
+            {wartung && <LageZeile lage={wartung} testId="fw-wartung-gestoert" />}
           </Card>
           {ladeFehler && <p className="vp-alert vp-alert-warn">{ladeFehler}</p>}
           {aktionsFehler && <p className="vp-alert vp-alert-err">{aktionsFehler}</p>}

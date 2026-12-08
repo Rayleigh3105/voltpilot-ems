@@ -175,6 +175,34 @@ describe('FernwartungPage', () => {
     expect(within(screen.getByTestId('fw-protokoll')).getByText('1 Stunde · Grund: Update auf Stufe 2')).toBeInTheDocument();
   });
 
+  it('ein gestörter Wartungszugang steht oben als Warnung und seine Box zuerst', async () => {
+    const seit = new Date(Date.now() - 20 * 3_600_000).toISOString();
+    fernwartungBoxen.mockResolvedValue([
+      box(),
+      box({
+        id: 'b3', edgeRef: 'edge-cyhchfr', adresse: '10.10.16.5', siteName: 'Seegmüller', tenantName: 'Kunde S',
+        rueckmeldung: { gemeldetAm: new Date().toISOString(), verbundenSeit: seit, zuletztGefragtUm: seit },
+        wartung: { zustand: 'gestoert', seit, seitMindestens: false, ursachen: ['fragt_nicht_mehr'], boxGrund: null, boxAntwortAm: null },
+      }),
+    ]);
+    render(<FernwartungPage />);
+    const boxen = await screen.findByTestId('fw-boxen');
+    const lage = screen.getByTestId('fw-wartung-gestoert');
+    expect(lage).toHaveClass('vp-fw-lage-warn');
+    expect(lage).toHaveTextContent('Wartungszugang einer Box gestört');
+    expect(lage).toHaveTextContent(/^Wartungszugang einer Box gestörtedge-cyhchfr seit /);
+    // Die gestörte Box steht vor der gesunden, obwohl ihre Adresse größer ist.
+    const zeilen = within(boxen).getAllByTestId('fw-verbindung');
+    expect(zeilen.map((z) => z.getAttribute('data-fall'))).toEqual(['gestoert', 'unbekannt']);
+    expect(zeilen[0]).toHaveTextContent(/Wartungszugang gestört seit .+ aber die Box hat zuletzt um/);
+  });
+
+  it('ohne gestörte Box gibt es keine Warnzeile', async () => {
+    render(<FernwartungPage />);
+    await screen.findByTestId('fw-boxen');
+    expect(screen.queryByTestId('fw-wartung-gestoert')).not.toBeInTheDocument();
+  });
+
   it('eine gesperrte Box zeigt „Fenster öffnen" gesperrt MIT Grund (E10)', async () => {
     render(<FernwartungPage />);
     const boxen = await screen.findByTestId('fw-boxen');

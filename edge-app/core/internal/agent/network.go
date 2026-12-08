@@ -63,7 +63,9 @@ func (a *Agent) WebObserver(next http.Handler) http.Handler {
 // Edge Light additionally reports LinkKind/SignalDbm (Konzept
 // vp-edge-light-wlan, E1=B, S5): how it currently reaches the router - "kabel"
 // or "wlan" - and, for wlan, the signal it measured itself. See
-// wlanverbindung.go; the Docker box never has either.
+// wlanverbindung.go; the Docker box never has either. And it reports what its
+// maintenance key fetcher last recorded (Wartung, wartungstand.go): a tunnel
+// handshake alone does not prove the box can be reached through the tunnel.
 func (a *Agent) networkSummary() *cloud.NetworkSummary {
 	if a.net == nil {
 		return nil
@@ -81,7 +83,8 @@ func (a *Agent) networkSummary() *cloud.NetworkSummary {
 		}
 	}
 	linkKind, signalDbm := a.wlanVerbindung()
-	if obs.Empty() && !hasLANHost && linkKind == "" {
+	wartung := a.wartungStand()
+	if obs.Empty() && !hasLANHost && linkKind == "" && wartung == nil {
 		return nil
 	}
 	out := &cloud.NetworkSummary{
@@ -92,6 +95,7 @@ func (a *Agent) networkSummary() *cloud.NetworkSummary {
 		Iface:      obs.Iface,
 		LinkKind:   linkKind,
 		SignalDbm:  signalDbm,
+		Wartung:    wartung,
 	}
 	if !obs.SeenAt.IsZero() {
 		out.SeenAt = obs.SeenAt.UTC().Format(time.RFC3339)

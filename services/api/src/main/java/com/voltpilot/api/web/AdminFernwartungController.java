@@ -8,6 +8,7 @@ import com.voltpilot.api.fernwartung.FernwartungRepository.DienstAbruf;
 import com.voltpilot.api.fernwartung.FernwartungRepository.Fenster;
 import com.voltpilot.api.fernwartung.FernwartungRepository.ProtokollEintrag;
 import com.voltpilot.api.fernwartung.FernwartungRepository.Zugang;
+import com.voltpilot.api.fernwartung.FernwartungRueckmeldungRepository.BoxSeite;
 import com.voltpilot.api.fernwartung.FernwartungRueckmeldungRepository.BoxStand;
 import com.voltpilot.api.fernwartung.FernwartungRueckmeldungRepository.DienstStand;
 import com.voltpilot.api.fernwartung.FernwartungRueckmeldungRepository.FensterStand;
@@ -18,7 +19,9 @@ import com.voltpilot.api.fernwartung.FernwartungService.Ergebnis;
 import com.voltpilot.api.fernwartung.FernwartungService.Hinterlegt;
 import com.voltpilot.api.fernwartung.FernwartungService.Uebersicht;
 import com.voltpilot.api.fernwartung.SshSchluessel;
+import com.voltpilot.api.fernwartung.TunnelGesundheit;
 import com.voltpilot.api.fernwartung.WireguardSchluessel;
+import com.voltpilot.api.web.dto.TunnelGesundheitDto;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -171,18 +174,41 @@ public class AdminFernwartungController {
         }
     }
 
+    /**
+     * {@code wartung}: die Gesundheit des Wartungszugangs ({@link TunnelGesundheit}) aus der Rückmeldung
+     * des Tunnel-Dienstes und dem, was die Box selbst im Herzschlag über ihren Schlüssel-Abholer meldet.
+     * Nur Anzeige.
+     */
     public record BoxDto(UUID id, String edgeRef, String publicKey, String publicKeyKurz, String adresse,
             String status, String notiz, Instant angelegtAm, Instant geaendertAm, UUID siteId, String siteName,
             UUID tenantId, String tenantName, List<FensterDto> laufendeFenster,
-            BoxRueckmeldungDto rueckmeldung) {
+            BoxRueckmeldungDto rueckmeldung, TunnelGesundheitDto wartung) {
         static BoxDto of(Zugang z, List<Fenster> laufend, Instant jetzt, BoxStand gemeldet,
-                Map<UUID, FensterStand> fensterGemeldet) {
+                Map<UUID, FensterStand> fensterGemeldet, DienstStand dienst, BoxSeite seite) {
             return new BoxDto(z.id(), z.edgeRef(), z.publicKey(), WireguardSchluessel.kurz(z.publicKey()),
                     z.adresse(), z.status(), z.notiz(), z.angelegtAm(), z.geaendertAm(), z.siteId(),
                     z.siteName(), z.tenantId(), z.tenantName(),
                     laufend.stream().map(f -> FensterDto.of(f, jetzt, fensterGemeldet)).toList(),
-                    BoxRueckmeldungDto.of(gemeldet));
+                    BoxRueckmeldungDto.of(gemeldet),
+                    TunnelGesundheitDto.of(gesundheit(z, gemeldet, dienst, seite, jetzt)));
         }
+    }
+
+    /**
+     * Die Gesundheit des Wartungszugangs einer Box aus allem, was die API darüber weiß
+     * ({@link TunnelGesundheit}); auch für die Geräteakte. {@code dienst}: die jüngste Meldung des
+     * Tunnel-Dienstes, {@code gemeldet}: was sie zu dieser Box sagte, {@code seite}: der Abholer-Stand
+     * aus dem Herzschlag der Box - jedes davon darf fehlen.
+     */
+    public static TunnelGesundheit.Urteil gesundheit(Zugang z, BoxStand gemeldet, DienstStand dienst, BoxSeite seite,
+            Instant jetzt) {
+        return TunnelGesundheit.beurteile(new TunnelGesundheit.Eingabe(!z.aktiv(),
+                dienst == null ? null : dienst.gestartetUm(),
+                gemeldet == null ? null : gemeldet.angenommenAm(),
+                gemeldet == null ? null : gemeldet.verbundenSeit(),
+                gemeldet == null ? null : gemeldet.zuletztGefragtUm(),
+                seite == null ? null : seite.gemeldetAm(), seite == null ? null : seite.antwortAm(),
+                seite == null ? null : seite.startAm(), seite == null ? null : seite.grund()), jetzt);
     }
 
     /**
@@ -275,9 +301,11 @@ public class AdminFernwartungController {
         Map<UUID, List<Fenster>> laufend = service.laufendeFensterJeBox();
         Map<UUID, BoxStand> gemeldet = rueckmeldung.boxen();
         Map<UUID, FensterStand> fensterGemeldet = gemeldet(laufend.values().stream().flatMap(List::stream).toList());
+        DienstStand dienst = juengsterDienst();
+        Map<String, BoxSeite> seiten = rueckmeldung.boxSeite();
         return service.boxen().stream()
                 .map(b -> BoxDto.of(b, laufend.getOrDefault(b.id(), List.of()), jetzt, gemeldet.get(b.id()),
-                        fensterGemeldet))
+                        fensterGemeldet, dienst, seiten.get(b.edgeRef())))
                 .toList();
     }
 
@@ -423,7 +451,13 @@ public class AdminFernwartungController {
 
     private BoxDto boxDto(Zugang box) {
         List<Fenster> laufend = service.laufendeFensterJeBox().getOrDefault(box.id(), List.of());
-        return BoxDto.of(box, laufend, service.jetzt(), rueckmeldung.boxen().get(box.id()), gemeldet(laufend));
+        return BoxDto.of(box, laufend, service.jetzt(), rueckmeldung.boxen().get(box.id()), gemeldet(laufend),
+                juengsterDienst(), rueckmeldung.boxSeite(box.edgeRef()).orElse(null));
+    }
+
+    /** Die jüngste Meldung über alle Dienstkonten; null, solange keine kam. */
+    private DienstStand juengsterDienst() {
+        return rueckmeldung.dienste().stream().findFirst().orElse(null);
     }
 
     private FensterDto fensterDto(Fenster f) {

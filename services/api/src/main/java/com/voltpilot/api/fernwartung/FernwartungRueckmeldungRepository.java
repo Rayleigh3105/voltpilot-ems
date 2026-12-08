@@ -15,6 +15,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import javax.sql.DataSource;
@@ -55,6 +56,19 @@ public class FernwartungRueckmeldungRepository {
     /** Was der Dienst zuletzt zu einem Techniker-Zugang gemeldet hat; {@code letzterHandshakeUm} null = keiner. */
     public record TechnikerStand(UUID technikerId, Instant angenommenAm, Instant letzterHandshakeUm) {
     }
+
+    /**
+     * Was die Box SELBST im Herzschlag über ihren Schlüssel-Abholer meldet
+     * ({@code device.wartung_*}, V20261208213000) - der zweite Beleg der
+     * {@link TunnelGesundheit}. {@code antwortAm} null: seit dem Start der Box
+     * keine gültige Antwort des Wartungsservers. Ebenfalls nur Anzeige.
+     */
+    public record BoxSeite(String edgeRef, Instant gemeldetAm, Instant antwortAm, Instant startAm, String grund) {
+    }
+
+    private static final String BOX_SEITE_SELECT = "SELECT DISTINCT ON (external_ref) external_ref, "
+            + "wartung_gemeldet_am, wartung_antwort_am, wartung_box_start_am, wartung_grund FROM device "
+            + "WHERE wartung_gemeldet_am IS NOT NULL ";
 
     private final JdbcTemplate jdbc;
     private final TransactionTemplate tx;
@@ -187,6 +201,27 @@ public class FernwartungRueckmeldungRepository {
             m.put(id, new TechnikerStand(id, instant(rs, "angenommen_am"), instant(rs, "letzter_handshake_um")));
         });
         return m;
+    }
+
+    /** Der Abholer-Stand aus dem Herzschlag je Box, nach Referenz; bei zwei Zeilen zählt die jüngste Meldung. */
+    public Map<String, BoxSeite> boxSeite() {
+        Map<String, BoxSeite> m = new HashMap<>();
+        jdbc.query(BOX_SEITE_SELECT + "ORDER BY external_ref, wartung_gemeldet_am DESC", rs -> {
+            BoxSeite b = boxSeite(rs);
+            m.put(b.edgeRef(), b);
+        });
+        return m;
+    }
+
+    /** Der Abholer-Stand einer Box aus dem Herzschlag, sofern sie ihn je gemeldet hat. */
+    public Optional<BoxSeite> boxSeite(String edgeRef) {
+        return jdbc.query(BOX_SEITE_SELECT + "AND external_ref = ? ORDER BY external_ref, wartung_gemeldet_am DESC",
+                (rs, n) -> boxSeite(rs), edgeRef).stream().findFirst();
+    }
+
+    private static BoxSeite boxSeite(ResultSet rs) throws SQLException {
+        return new BoxSeite(rs.getString("external_ref"), instant(rs, "wartung_gemeldet_am"),
+                instant(rs, "wartung_antwort_am"), instant(rs, "wartung_box_start_am"), rs.getString("wartung_grund"));
     }
 
     private static PreparedStatement mitKennungen(PreparedStatement ps, Collection<UUID> ids) throws SQLException {

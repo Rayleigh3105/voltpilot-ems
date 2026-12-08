@@ -732,6 +732,26 @@ type NetworkSummary struct {
 	// SignalDbm is the WLAN signal strength Edge Light itself measured
 	// (wlan-anschluss.sh status); present only alongside LinkKind == "wlan".
 	SignalDbm *int `json:"signal_dbm,omitempty"`
+	// Wartung is what Edge Light's key fetcher of the maintenance tunnel
+	// (schluessel-holen.sh) last recorded - "Tunnel-Gesundheit ehrlich melden"
+	// (Seegmüller edge-cyhchfr, 07.12.2026): a WireGuard handshake alone does
+	// not prove the box can be reached through the tunnel. nil (omitted) on
+	// every box without that fetcher (Docker box, Edge Industrie, a box
+	// without service-tunnel.sh).
+	Wartung *WartungStand `json:"wartung,omitempty"`
+}
+
+// WartungStand is the key fetcher's own view, in seconds of box UPTIME (the
+// fetcher keeps no wall-clock time; the cloud converts with its own clock).
+type WartungStand struct {
+	// LaufzeitS is the box uptime when this heartbeat was assembled.
+	LaufzeitS int64 `json:"laufzeit_s"`
+	// AntwortVorS is how long ago the maintenance server last gave the fetcher
+	// a valid answer; nil = none since the box started (never 0 for "none").
+	AntwortVorS *int64 `json:"antwort_vor_s,omitempty"`
+	// Grund is the fetcher's reason why its last request got no valid answer
+	// ("" = the last one worked). It names route and server, never a key.
+	Grund string `json:"grund,omitempty"`
 }
 
 // SourcesSummary is the additive status-heartbeat block reporting the

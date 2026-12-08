@@ -248,13 +248,16 @@ export function direktvermarktungKennzahl(zeilen: readonly AdminDirektvermarktun
  * offline mit wartender Anfrage > Stufe 1 > Fenster ohne Schlüssel >
  * Werkstatt nicht bereit > nicht zugeordnete Anmeldung. Die beiden
  * Direktvermarktung-Arten (§7.7) sind additiv ans Ende gehängt, ohne die
- * bestehende Reihenfolge zu verschieben.
+ * bestehende Reihenfolge zu verschieben. Ein gestörter Wartungszugang
+ * (Tunnel-Gesundheit, 08.12.2026) steht direkt vor „Fenster ohne Schlüssel":
+ * Er ist oft dessen Ursache, und ohne Zugang hilft kein Fenster.
  */
 const RANG = {
   fehler: 0,
   halt: 1,
   offlineAnfrage: 2,
   stufe1: 3,
+  wartungGestoert: 3.5,
   fensterOhneSchluessel: 4,
   werkstattNichtBereit: 5,
   anmeldung: 6,
@@ -270,6 +273,7 @@ export const BRAUCHT_DICH_ART_LABEL: Record<BrauchtDichArt, string> = {
   halt: 'Zurückgehalten',
   offlineAnfrage: 'Offline mit Anfrage',
   stufe1: 'Nur von Hand',
+  wartungGestoert: 'Wartungszugang gestört',
   fensterOhneSchluessel: 'Fenster ohne Schlüssel',
   werkstattNichtBereit: 'Werkstatt nicht bereit',
   anmeldung: 'Ohne Kunde',
@@ -378,6 +382,20 @@ export function uebersichtBrauchtDich(input: BrauchtDichEingabe, now: Date): Bra
   }
 
   for (const box of input.fernwartungBoxen) {
+    const w = box.wartung ?? null;
+    if (box.status === 'aktiv' && w?.zustand === 'gestoert') {
+      const seit = w.seit ? ` seit ${w.seitMindestens ? 'mindestens ' : ''}${zeitpunkt(w.seit, now)}` : '';
+      const was = w.ursachen.some((u) => u === 'fragt_nicht_mehr' || u === 'fragt_nicht')
+        ? 'Box fragt nicht nach Schlüsseln'
+        : 'Wartungsserver antwortet der Box nicht';
+      out.push({
+        key: `wartung-${box.edgeRef}`, icon: 'alert-triangle', ton: 'warn', box: box.edgeRef,
+        kunde: box.siteName ? (box.tenantName ? `${box.siteName} · ${box.tenantName}` : box.siteName) : null,
+        grund: `Wartungszugang gestört${seit} · ${was}`,
+        kurz: 'Wartung gestört', schrittLabel: 'Verbindung', route: geraeteAkteRoute(box.edgeRef, 'verbindung'),
+        rang: RANG.wartungGestoert, art: 'wartungGestoert',
+      });
+    }
     for (const fenster of box.laufendeFenster) {
       if (fenster.zustand !== 'offen') continue;
       if (fenster.rueckmeldung?.schluesselAbgeholtUm) continue;

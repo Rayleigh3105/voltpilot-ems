@@ -238,6 +238,7 @@ public class UpdateStatusListener extends Rueckmeldeweg {
             if (hasNetwork) {
                 storeLanAddress(deviceId, network);
                 storeLinkStatus(deviceId, network);
+                storeWartung(deviceId, network.get("wartung"));
             }
             if (version == null && !hasUpdate) {
                 return; // NUR die Adresse gemeldet - nichts über den Stand zu sagen
@@ -351,6 +352,78 @@ public class UpdateStatusListener extends Rueckmeldeweg {
             seenAt = Instant.now();
         }
         devices.setLinkStatus(deviceId, kind, signal, seenAt);
+    }
+
+    /**
+     * Längste Laufzeit, die eine Box glaubhaft meldet (zehn Jahre). Eine
+     * größere Zahl ist keine Laufzeit, sondern ein Fehler - dann bleibt der
+     * ganze Block ungespeichert.
+     */
+    static final long MAX_LAUFZEIT_S = 10L * 366 * 24 * 3600;
+
+    /** So lang darf der Grund des Abholers werden (CHECK in V20261208213000). */
+    static final int MAX_WARTUNG_GRUND = 300;
+
+    /**
+     * Speichert, was die Box selbst über ihren Schlüssel-Abholer der
+     * Fernwartung meldet (Tunnel-Gesundheit ehrlich melden, Auftrag a):
+     * {@code laufzeit_s} (seit wann die Box läuft), {@code antwort_vor_s}
+     * (letzte gültige Antwort des Wartungsservers; fehlt = seit dem Start
+     * keine) und {@code grund} (warum die letzte Anfrage ohne gültige Antwort
+     * blieb; fehlt = sie gelang).
+     *
+     * <p>Beide Zahlen sind Sekunden der LAUFZEIT der Box, keine Uhrzeiten: Sie
+     * werden hier mit der Uhr der API in Zeitpunkte umgerechnet. Eine Box
+     * ohne Zeitabgleich (Router ohne Batterie-Uhr) verschiebt sie so nicht.
+     *
+     * <p>Ohne Block wird NICHTS geschrieben (Docker-Box, Edge Industrie,
+     * älteres Programm): Der gespeicherte Stand veraltet dann und zählt nicht
+     * mehr - nie „gestört". Ein Block mit unplausiblen Zahlen wird ganz
+     * verworfen, statt eine halbe Aussage zu speichern.
+     */
+    private void storeWartung(UUID deviceId, JsonNode wartung) {
+        if (wartung == null || !wartung.isObject()) {
+            return;
+        }
+        Long laufzeit = sekunden(wartung.get("laufzeit_s"));
+        JsonNode antwortFeld = wartung.get("antwort_vor_s");
+        Long antwortVor = sekunden(antwortFeld);
+        boolean antwortGemeldet = antwortFeld != null && !antwortFeld.isNull();
+        if (laufzeit == null || (antwortGemeldet && antwortVor == null)
+                || (antwortVor != null && antwortVor > laufzeit)) {
+            log.warn("maintenance fetcher block of device {} not plausible - dropped instead of stored",
+                    deviceId);
+            return;
+        }
+        Instant jetzt = Instant.now();
+        devices.setWartungStand(deviceId, jetzt,
+                antwortVor == null ? null : jetzt.minusSeconds(antwortVor),
+                jetzt.minusSeconds(laufzeit), wartungGrund(wartung.get("grund")));
+    }
+
+    /** Eine Laufzeit in ganzen Sekunden, 0 bis {@link #MAX_LAUFZEIT_S}; sonst null. */
+    private static Long sekunden(JsonNode node) {
+        if (node == null || !node.isIntegralNumber() || !node.canConvertToLong()) {
+            return null;
+        }
+        long v = node.asLong();
+        return v < 0 || v > MAX_LAUFZEIT_S ? null : v;
+    }
+
+    /**
+     * Der Grund des Abholers, wie er ihn ins RAM schreibt - ohne
+     * Steuerzeichen, auf {@link #MAX_WARTUNG_GRUND} Zeichen gekürzt. Er nennt
+     * nie einen Schlüssel (schluessel-holen.sh), nur Weg und Antwort.
+     */
+    private static String wartungGrund(JsonNode node) {
+        if (node == null || !node.isTextual()) {
+            return null;
+        }
+        String g = node.asText().replaceAll("\\p{Cntrl}", " ").strip();
+        if (g.isEmpty()) {
+            return null;
+        }
+        return g.length() > MAX_WARTUNG_GRUND ? g.substring(0, MAX_WARTUNG_GRUND) : g;
     }
 
     /**

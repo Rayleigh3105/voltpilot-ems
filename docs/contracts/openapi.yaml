@@ -29931,6 +29931,45 @@ components:
               format: date-time
               nullable: true
               description: Letzte Anfrage der Box nach Schlüsseln; null = seit dem Start des Dienstes keine.
+        wartung: { $ref: "#/components/schemas/TunnelGesundheit" }
+    TunnelGesundheit:
+      type: object
+      required: [zustand, seit, seitMindestens, ursachen, boxGrund, boxAntwortAm]
+      description: >
+        Die Gesundheit des Wartungszugangs einer Box (Regel TunnelGesundheit,
+        Vektor docs/contracts/tunnel-gesundheit-vectors.json): Ein WireGuard-
+        Handshake allein heißt nicht, dass die Box durch den Tunnel erreichbar
+        ist. Gestört, wenn die Box laut Tunnel-Dienst verbunden ist, aber seit
+        mehr als 5 Minuten nicht nach Schlüsseln fragt, oder wenn die Box selbst
+        (Herzschlag, network.wartung) seit mehr als 5 Minuten keine gültige
+        Antwort des Wartungsservers bekam. Jede Angabe zählt nur, solange sie
+        höchstens 3 Minuten alt ist. Nur Anzeige.
+      properties:
+        zustand: { type: string, enum: [ok, gestoert, nicht_verbunden, unbekannt, gesperrt] }
+        seit:
+          type: string
+          format: date-time
+          nullable: true
+          description: Seit wann gestört; null außer bei `gestoert`.
+        seitMindestens:
+          type: boolean
+          description: "`seit` ist nur eine Untergrenze (Start des Tunnel-Dienstes bzw. der Box)."
+        ursachen:
+          type: array
+          description: Leer außer bei `gestoert`.
+          items: { type: string, enum: [fragt_nicht_mehr, fragt_nicht, keine_antwort, keine_antwort_seit_start] }
+        boxGrund:
+          type: string
+          nullable: true
+          description: >
+            Grund des Schlüssel-Abholers der Box für die letzte Anfrage ohne
+            gültige Antwort; null, wenn die Box ihn nicht (frisch) meldet oder
+            die letzte Anfrage gelang.
+        boxAntwortAm:
+          type: string
+          format: date-time
+          nullable: true
+          description: Letzte gültige Antwort des Wartungsservers an die Box; null = nicht (frisch) gemeldet oder seit dem Start keine.
     FernwartungRueckmeldungMeldung:
       type: object
       additionalProperties: false

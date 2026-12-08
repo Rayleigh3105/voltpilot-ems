@@ -1,6 +1,7 @@
 package com.voltpilot.api.fernwartung;
 
 import com.voltpilot.api.fernwartung.FernwartungRueckmeldung.Geprueft;
+import com.voltpilot.api.fernwartung.FernwartungRueckmeldungRepository.BoxSeite;
 import com.voltpilot.api.fernwartung.FernwartungRueckmeldungRepository.BoxStand;
 import com.voltpilot.api.fernwartung.FernwartungRueckmeldungRepository.DienstStand;
 import com.voltpilot.api.fernwartung.FernwartungRueckmeldungRepository.FensterStand;
@@ -11,6 +12,7 @@ import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -101,5 +103,14 @@ public class FernwartungRueckmeldungService {
     /** Der letzte gemeldete Handshake je Techniker-Zugang, nach Kennung des Zugangs. */
     public Map<UUID, TechnikerStand> techniker() {
         return repo.techniker();
+    }
+
+    /** Was die Boxen selbst im Herzschlag über ihren Schlüssel-Abholer melden, nach Referenz. */
+    public Map<String, BoxSeite> boxSeite() {
+        return repo.boxSeite();
+    }
+
+    public Optional<BoxSeite> boxSeite(String edgeRef) {
+        return repo.boxSeite(edgeRef);
     }
 }

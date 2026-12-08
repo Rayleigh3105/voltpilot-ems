@@ -14,6 +14,7 @@ import com.voltpilot.api.repo.UpdateStatusRepository;
 import com.voltpilot.api.web.dto.DeviceDto;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -541,5 +542,83 @@ class UpdateStatusListenerTest {
                 .getBytes(StandardCharsets.UTF_8));
 
         verify(devices).setLinkStatus(eq(DEVICE), eq("wlan"), eq((Integer) null), any());
+    }
+
+    // -----------------------------------------------------------------
+    // Tunnel-Gesundheit ehrlich melden (Auftrag a): was die Box selbst über
+    // ihren Schlüssel-Abholer der Fernwartung meldet (network.wartung).
+    // -----------------------------------------------------------------
+
+    private void wartung(String block) {
+        listener.handle(TOPIC, ("{\"tenant_id\":\"" + TENANT + "\",\"site_id\":\"" + SITE
+                + "\",\"device_id\":\"" + DEVICE + "\",\"version\":\"edge-light-2026.12.08\","
+                + "\"network\":{\"reported_at\":\"2026-12-08T12:48:00Z\",\"link_kind\":\"wlan\""
+                + (block == null ? "" : ",\"wartung\":" + block) + "}}")
+                .getBytes(StandardCharsets.UTF_8));
+    }
+
+    /** Laufzeit-Sekunden werden mit der Uhr der API zu Zeitpunkten - die Uhr der Box zählt nicht. */
+    @Test
+    void derAbholerStandWirdMitDerUhrDerApiUmgerechnetGespeichert() {
+        Instant vorher = Instant.now();
+        wartung("{\"laufzeit_s\":86400,\"antwort_vor_s\":1200,"
+                + "\"grund\":\"Tunnel wg_wartung unten (keine Route zu 10.10.32.1 ueber den Tunnel)\"}");
+        Instant nachher = Instant.now();
+
+        ArgumentCaptor<Instant> am = ArgumentCaptor.forClass(Instant.class);
+        ArgumentCaptor<Instant> antwort = ArgumentCaptor.forClass(Instant.class);
+        ArgumentCaptor<Instant> start = ArgumentCaptor.forClass(Instant.class);
+        verify(devices).setWartungStand(eq(DEVICE), am.capture(), antwort.capture(), start.capture(),
+                eq("Tunnel wg_wartung unten (keine Route zu 10.10.32.1 ueber den Tunnel)"));
+        assertThat(am.getValue()).isBetween(vorher, nachher);
+        assertThat(antwort.getValue()).isEqualTo(am.getValue().minusSeconds(1200));
+        assertThat(start.getValue()).isEqualTo(am.getValue().minusSeconds(86400));
+    }
+
+    /** Ohne antwort_vor_s: seit dem Start keine gültige Antwort - gespeichert als null, nicht als 0. */
+    @Test
+    void ohneAntwortSeitDemStartBleibtDieAntwortLeer() {
+        wartung("{\"laufzeit_s\":2400,\"grund\":\"keine Antwort von 10.10.32.1:8022\"}");
+
+        verify(devices).setWartungStand(eq(DEVICE), any(), eq((Instant) null), any(),
+                eq("keine Antwort von 10.10.32.1:8022"));
+    }
+
+    /** Gelang die letzte Anfrage, gibt es keinen Grund. */
+    @Test
+    void ohneGrundWirdKeinGrundGespeichert() {
+        wartung("{\"laufzeit_s\":86400,\"antwort_vor_s\":12}");
+
+        verify(devices).setWartungStand(eq(DEVICE), any(), any(), any(), eq((String) null));
+    }
+
+    /** Ein unplausibler Block wird ganz verworfen, statt eine halbe Aussage zu speichern. */
+    @Test
+    void einUnplausiblerAbholerStandWirdVerworfen() {
+        for (String block : List.of(
+                "{\"antwort_vor_s\":12}",
+                "{\"laufzeit_s\":-1}",
+                "{\"laufzeit_s\":\"86400\"}",
+                "{\"laufzeit_s\":12.5}",
+                "{\"laufzeit_s\":600,\"antwort_vor_s\":601}",
+                "{\"laufzeit_s\":600,\"antwort_vor_s\":\"5\"}",
+                "{\"laufzeit_s\":" + (UpdateStatusListener.MAX_LAUFZEIT_S + 1) + "}",
+                "\"kaputt\"")) {
+            wartung(block);
+        }
+        wartung(null);
+
+        verify(devices, never()).setWartungStand(any(), any(), any(), any(), any());
+    }
+
+    /** Der Grund kommt von der Box: ohne Steuerzeichen und gekürzt. */
+    @Test
+    void derGrundWirdOhneSteuerzeichenUndGekuerztGespeichert() {
+        wartung("{\"laufzeit_s\":600,\"grund\":\"Zeile eins\\nZeile\\tzwei\"}");
+        verify(devices).setWartungStand(eq(DEVICE), any(), any(), any(), eq("Zeile eins Zeile zwei"));
+
+        wartung("{\"laufzeit_s\":600,\"grund\":\"" + "x".repeat(400) + "\"}");
+        verify(devices).setWartungStand(eq(DEVICE), any(), any(), any(),
+                eq("x".repeat(UpdateStatusListener.MAX_WARTUNG_GRUND)));
     }
 }

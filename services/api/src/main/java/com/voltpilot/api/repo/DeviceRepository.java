@@ -341,6 +341,31 @@ public class DeviceRepository {
     }
 
     /**
+     * Records what the box itself reports about its key fetcher of the
+     * maintenance tunnel (heartbeat block {@code network.wartung}, migration
+     * V20261208213000): when the API took it in, the last valid answer of the
+     * maintenance server ({@code null} = none since the box started), the box
+     * start and the fetcher's reason for the last failed request
+     * ({@code null} = the last one worked). Same discipline as
+     * {@link #setLinkStatus}: a heartbeat without the block leaves the stored
+     * values untouched; readers judge their age by {@code gemeldetAm}.
+     *
+     * <p>Display only - nothing in the maintenance target state reads it.
+     * RLS-scoped like every other write here.
+     */
+    public boolean setWartungStand(UUID deviceId, java.time.Instant gemeldetAm,
+            java.time.Instant antwortAm, java.time.Instant boxStartAm, String grund) {
+        return jdbc.update(
+                "UPDATE device SET wartung_gemeldet_am = ?, wartung_antwort_am = ?, "
+                        + "wartung_box_start_am = ?, wartung_grund = ? WHERE id = ?",
+                ts(gemeldetAm), ts(antwortAm), ts(boxStartAm), grund, deviceId) > 0;
+    }
+
+    private static java.sql.Timestamp ts(java.time.Instant i) {
+        return i == null ? null : java.sql.Timestamp.from(i);
+    }
+
+    /**
      * Records the cloud ARRIVAL of a valid status heartbeat. The listener has
      * already checked topic/payload identity and selected the tenant in
      * {@link com.voltpilot.api.tenant.TenantContext}; RLS therefore keeps a

@@ -353,10 +353,34 @@ Entscheid des Kapitäns (K3 a, 08.10.2026): Der Tunnel-Dienst darf dem Portal R�
 
 Empfohlene Reihenfolge: erst die Cloud (Migration, API, Portal), dann der Dienst auf der VM. Dann meldet der Dienst vom ersten Lauf an.
 
+## Wartungszugang gestört
+
+Anlass: Seegmüller (`edge-cyhchfr`, 07.12.2026). Handshake und Keepalive des Tunnels liefen weiter, die Box fragte aber ab 16:17Z nicht mehr nach Schlüsseln und war durch den Tunnel nicht erreichbar. Das Portal zeigte trotzdem „Box verbunden“ und in der Geräteakte `tunnelAktiv` grün. Ein Handshake zeigt nur, dass WireGuard läuft. Er zeigt nicht, dass die Box durch den Tunnel etwas annimmt.
+
+**Regel** (`TunnelGesundheit` in der API, Vektor [`tunnel-gesundheit-vectors.json`](contracts/tunnel-gesundheit-vectors.json)): Der Wartungszugang einer aktiven Box gilt als **gestört**, wenn einer der beiden Belege länger als **5 Minuten** still ist:
+
+| Beleg | Ursache | Woher |
+|---|---|---|
+| Der Dienst meldet die Box verbunden, aber ihre letzte Anfrage nach Schlüsseln ist älter als 5 Minuten | `fragt_nicht_mehr` | Rückmeldung des Tunnel-Dienstes: `zuletztGefragtUm`; wirkt für jede Box ohne neues Release |
+| Die Box ist verbunden, hat aber seit dem Start des Dienstes (bzw. seit dem Verbinden) mehr als 5 Minuten lang nie gefragt | `fragt_nicht` (seit mindestens) | wie oben |
+| Die Box meldet selbst, die letzte gültige Antwort des Wartungsservers sei älter als 5 Minuten | `keine_antwort` | Herzschlag der Box, `network.wartung` |
+| Die Box läuft seit mehr als 5 Minuten und hat seit ihrem Start keine gültige Antwort bekommen | `keine_antwort_seit_start` (seit mindestens) | wie oben |
+
+- **Ein Beleg zählt nur, solange er frisch ist** (höchstens 3 Minuten alt). Eine veraltete Meldung oder ein alter Herzschlag macht keine Box gestört. Ohne frischen Beleg bleibt es „unbekannt“, genau wie in der Rückmeldung. Eine gesperrte Box ist nie gestört.
+- **„Seit“** ist der frühere der beiden Belege. Steht dabei „mindestens“, kennt das Portal nur eine Untergrenze (Start des Dienstes bzw. der Box).
+- **Was das Portal zeigt:** In der Fernwartung oben die Zeile „Wartungszugang einer Box gestört“ bzw. „… von N Boxen gestört“. Die gestörten Boxen stehen in der Liste zuerst. In ihrer Spalte „Verbindung“ und in der Karte auf der Box-Seite steht „Wartungszugang gestört seit …“ mit den Belegen und dem Grund laut Box. Am offenen Fenster wird es „Wartungszugang gestört“ statt „Alles bereit“. Die Übersicht der Plattform nennt jede gestörte Box unter „Braucht dich“.
+- **`tunnelAktiv` in der Geräteakte** hieß bisher nur „Zugang nicht gesperrt“; die Box hat es nie selbst gemeldet. Jetzt heißt es: nicht gesperrt **und** nicht gestört. Daneben steht das ganze Urteil als `verbindung.wartung`.
+- **Nur Anzeige.** Das Urteil fließt nie in den Soll-Stand ein. Weder Peers noch Fenster noch die Schlüsselausgabe hängen daran (`TunnelGesundheitTest.derSollStandKenntDieGesundheitNicht`). Selbstheilung oder ein Neustart aus der Ferne gehören nicht dazu.
+
+**Was die Box im Herzschlag meldet** (Go-Core, nur Edge Light und Edge Industrie, und nur wenn das Verzeichnis des Abholers `/tmp/vp-wartung` besteht): `network.wartung = { laufzeit_s, antwort_vor_s?, grund? }`. Grundlage sind die Dateien `zuletzt` (Laufzeit der letzten gültigen Antwort) und `grund` (warum die letzte Anfrage ohne Antwort blieb), die `schluessel-holen.sh` im RAM schreibt. Fehlt `antwort_vor_s`, hat die Box seit dem Start keine Antwort bekommen; das ist nie 0. Die API rechnet beides mit **ihrer eigenen** Uhr in Zeitpunkte um und speichert sie an `device` (`wartung_*`, nur Anzeige). Unplausible Blöcke verwirft sie, und den Grund kürzt sie auf 300 Zeichen. Die WAGO-Box (`edge-industrie/wartung`) hat einen eigenen Abholer mit anderer Stand-Datei und meldet den Block noch nicht. Für sie gilt die Seite des Dienstes.
+
+**Ausrollen:** Die Seite des Dienstes wirkt mit der API sofort für alle Boxen. Die Seite der Box wirkt erst mit einem Release von Edge Light, das diesen Core enthält. Eine alte Box meldet keinen Block, und das Portal urteilt dann nur nach dem Dienst.
+
 ## Was das Portal weiß und was nicht
 
 - **Weiß:** den Soll-Zustand und wann der Tunnel-Dienst ihn zuletzt abgeholt hat.
 - **Weiß vom Tunnel-Dienst, mit Alter:** ob eine Box verbunden ist, wann sie zuletzt nach Schlüsseln gefragt hat und ob sie den SSH-Schlüssel eines Fensters abgeholt hat ([Rückmeldung](#rückmeldung-des-tunnel-dienstes)). Ein Fenster, das die Meldung nennt, steht in der Kernel-Menge des Servers.
+- **Weiß von der Box, mit Alter:** wann der Wartungsserver ihr zuletzt gültig geantwortet hat und warum die letzte Anfrage ohne Antwort blieb. Aus beidem urteilt es, ob der [Wartungszugang gestört](#wartungszugang-gestört) ist.
 - **Weiß nicht:** ob eine Anmeldung an der Box gelungen ist, und was ein Techniker dort tut. Die Anmeldung steht nur auf der Box, in ihrer [Ereignisliste](#wer-wann-auf-einer-box-war) (`service-tunnel.sh <ziel> status`); was jemand dort tut, steht nirgends. Ebenso nicht, ob die Firewall des Servers gerade filtert: Auf der VM sagt es `vp-tunnel-dienst status` („Firewall-Basis stimmt“).
 - **Fehlt die Meldung oder ist sie alt,** weiß das Portal über Boxen und Fenster nur den Soll-Zustand. Die Oberfläche benennt das, statt es zu überspielen. Auf der VM selbst zeigt `vp-tunnel-dienst status`, wann eine Box zuletzt nach Schlüsseln gefragt hat, und das Journal, welcher Schlüssel ihr ausgegeben wurde.
 
