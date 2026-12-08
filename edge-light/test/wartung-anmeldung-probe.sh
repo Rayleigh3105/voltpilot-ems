@@ -40,6 +40,9 @@
 #   11 Rueckfall, wenn die neue Instanz nicht startet; Waechter-ifup
 #   11b Ausrollen: Box mit dem Skript vor dieser Aenderung, offene Sitzungen
 #   12 status, sysupgrade -l, abbauen
+#   13 Selbstheilung des Programms (edge-app/core/internal/tunnelheilung): Weg
+#      zum Server verbogen bei frischem Handshake, ein Neuaufbau von wg_wartung,
+#      WAN/LAN unberuehrt, Anmeldung danach; in derselben Stunde kein zweiter
 #
 # Sitzungen (Entscheid vom 10.10.2026): Wird ein Fenster-Schluessel gestrichen,
 # beendet die Box die Sitzungen genau dieses Schluessels. In jedem der Schritte
@@ -330,6 +333,10 @@ if ! docker image inspect "$BOX_BILD" >/dev/null 2>&1; then
   docker commit "$P-bau" "$BOX_BILD" >/dev/null
   docker rm "$P-bau" >/dev/null
 fi
+# Ein Takt der Selbstheilung des Programms (Schritt 13), fuer die Architektur der Box.
+docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -e GOCACHE=/tmp/gocache -e CGO_ENABLED=0 -e GOFLAGS=-buildvcs=false \
+  -e GOOS=linux -e GOARCH="$(docker image inspect "$BOX_BILD" --format '{{.Architecture}}')" \
+  -v "$REPO/edge-app/core":/src:ro -v "$ARBEIT/bin":/out -w /src golang:1.24 go build -o /out/tunnelheilung-probe ./cmd/tunnelheilung-probe
 if ! docker image inspect "$TECH_BILD" >/dev/null 2>&1; then
   docker run --name "$P-bau" $DNS debian:trixie-slim sh -c 'apt-get -qq update && DEBIAN_FRONTEND=noninteractive \
     apt-get -qq install -y --no-install-recommends wireguard-tools nftables iproute2 socat iputils-ping procps util-linux openssh-client' >/dev/null
@@ -1167,10 +1174,73 @@ warte 10 lauscht_nirgends && bx '! pgrep -f "schluessel-hole[n]|dropbea[r].*2222
 [ "$(bx 'md5sum < /etc/dropbear/authorized_keys')" = "$SUMME_DAUER" ] && ok "/etc/dropbear/authorized_keys bis zum Schluss unveraendert" || falsch "/etc/dropbear/authorized_keys bis zum Schluss unveraendert"
 x werkstatt ssh "root@$LAN.11" 'echo lan' 2>/dev/null | grep -qx lan && ok "Anmeldung im LAN (Port 22) geht weiter" || falsch "Anmeldung im LAN (Port 22) geht weiter"
 
+# ── 13 ───────────────────────────────────────────────────────────────────────
+schritt "13. Selbstheilung des Programms: Handshake frisch, der Weg zum Server fuehrt nicht durch den Tunnel"
+# Der Fall edge-cyhchfr (07.12.2026). Ein Takt ist hier ein Aufruf von
+# tunnelheilung-probe: derselbe Waechter.Schritt, den das Programm jede Minute
+# faehrt (edge-app/core/internal/tunnelheilung). Die 10 min ohne Antwort stellt
+# die Probe nach: Sobald der Abholer selbst "Tunnel unten" meldet, datiert sie
+# seine letzte gueltige Antwort um 20 min zurueck. Die 2 min Beobachtung laufen
+# echt.
+AUS="$(tunnel key 2>&1)"
+PUB_BOX="$(printf '%s\n' "$AUS" | sed -n '/^oeffentlicher Schluessel/{n;p;}')"
+soll "$SSH_T1" ""
+einrichten werkstatt "root@$LAN.11" >"$ARBEIT/einrichten.13" 2>&1 && ok "Tunnel nach dem Abbauen mit neuem Schluessel wieder eingerichtet" || falsch "Tunnel wieder eingerichtet"
+docker cp "$ARBEIT/bin/tunnelheilung-probe" "$P-box:/usr/bin/tunnelheilung-probe" >/dev/null
+TH_LOG=/tmp/tunnelheilung.log
+takt() { bx "tunnelheilung-probe /tmp/tunnelheilung.json 2>>$TH_LOG"; }
+antwort_frisch() { [ "$(bx 'echo $(( $(cut -d. -f1 /proc/uptime) - $(cat /tmp/vp-wartung/zuletzt 2>/dev/null || echo 0) ))')" -lt 90 ]; }
+weg_tunnel() { bx 'ip -4 route get 10.10.32.1' | grep -q ' dev wg_wartung '; }
+abholer_unten() { bx 'grep -q "Tunnel wg_wartung unten" /tmp/vp-wartung/grund'; }
+handshake_frisch() { bx 'h=$(wg show wg_wartung latest-handshakes | cut -f2); [ "$h" -gt 0 ] && [ $(( $(date +%s) - h )) -le 180 ]'; }
+# verbiegen: den Weg zum Techniker-Netz aus der Haupttabelle nehmen; der Tunnel
+# selbst (Handshake, Keepalive) laeuft weiter.
+verbiegen() {
+  bx 'ip route del 10.10.32.0/24 dev wg_wartung'
+  warte 90 abholer_unten || falsch "der Abholer meldet \"Tunnel unten\""
+  bx 'echo $(( $(cut -d. -f1 /proc/uptime) - 1200 )) > /tmp/vp-wartung/zuletzt'
+}
+# drei Takte ueber gut 2 min
+drei_takte() { t1="$(takt)"; sleep 62; t2="$(takt)"; sleep 62; t3="$(takt)"; echo "$t1 $t2 $t3"; }
+if_uptime() { bx "ubus call network.interface.$1 status | jsonfilter -e @.uptime"; }
+ifindizes() { bx 'cat /sys/class/net/eth0/ifindex /sys/class/net/eth1/ifindex' | tr '\n' ' '; }
+
+warte 30 tunnel_oben && warte 90 antwort_frisch && ok "Tunnel oben, der Abholer bekommt Antworten" || falsch "Tunnel oben, der Abholer bekommt Antworten"
+[ "$(takt)" = gesund ] && ok "gesunder Tunnel: der Takt sagt \"gesund\" und greift nicht ein" || falsch "gesunder Tunnel: Takt gesund"
+verbiegen
+! weg_tunnel && handshake_frisch && ok "der Weg zu 10.10.32.1 fuehrt nicht mehr durch den Tunnel, der Handshake bleibt frisch" || falsch "Weg verbogen bei frischem Handshake"
+W_UP="$(if_uptime wan)"; L_UP="$(if_uptime lan)"; ETH="$(ifindizes)"; WG_IDX="$(bx 'cat /sys/class/net/wg_wartung/ifindex')"
+TAKTE="$(drei_takte)"
+[ "$TAKTE" = "beobachtet beobachtet heilt" ] && ok "zwei Takte beobachtet, dann ein Neuaufbau ($TAKTE)" || falsch "Takte: beobachtet, beobachtet, heilt (ist: $TAKTE)"
+warte 30 weg_tunnel && ok "der Weg zu 10.10.32.1 fuehrt wieder durch wg_wartung" || falsch "der Weg fuehrt wieder durch wg_wartung ($(bx 'ip -4 route get 10.10.32.1' | head -n 1))"
+[ "$(bx 'cat /sys/class/net/wg_wartung/ifindex')" != "$WG_IDX" ] && ok "wg_wartung neu angelegt" || falsch "wg_wartung neu angelegt"
+[ "$(if_uptime wan)" -ge "$((W_UP + 120))" ] && [ "$(if_uptime lan)" -ge "$((L_UP + 120))" ] && [ "$(ifindizes)" = "$ETH" ] &&
+  ok "WAN und LAN unberuehrt (dieselben Geraete, laufen seit vorher durch)" || falsch "WAN und LAN unberuehrt"
+TL="$(bx "cat $TH_LOG")"
+for z in '"teil":"ip rule"' '"teil":"ip route get 10.10.32.1","zeile":"10.10.32.1 via' '"zeile":"default via' \
+  '"teil":"wg show wg_wartung (ohne Schluessel)","zeile":"  allowed ips: 10.10.32.0/24"' 'latest handshake:' \
+  'Grund: Tunnel wg_wartung unten' 'der Weg zum Server fuehrt wieder ueber wg_wartung'; do
+  case "$TL" in *"$z"*) ok "Protokoll: $z" ;; *) falsch "Protokoll: $z" ;; esac
+done
+case "$TL" in *"$PUB_BOX"* | *"$PUB_SERVER"* | *"public key"* | *"private key"*) falsch "das Protokoll nennt keinen Schluessel" ;; *) ok "das Protokoll nennt keinen Schluessel" ;; esac
+warte 90 antwort_frisch && ok "der Abholer bekommt wieder Antworten" || falsch "der Abholer bekommt wieder Antworten"
+[ "$(takt)" = gesund ] && bx "grep -q 'wieder gueltige Antworten' $TH_LOG" && ok "Takt danach: gesund, im Protokoll" || falsch "Takt danach: gesund"
+soll "$SSH_T1" "$(fenster f13 "$ID_T1" 600)"
+warte 30 box_hat "$ID_T1" && warte 20 lauscht 10.10.16.2:2222 || falsch "Fenster offen, Schluessel auf der Box"
+erwarte tech1 /root/.ssh/id_rsa ANGEMELDET "nach der Selbstheilung: Anmeldung im Tunnel"
+soll "$SSH_T1" ""
+verbiegen
+TAKTE="$(drei_takte)"
+[ "$TAKTE" = "beobachtet beobachtet haelt_zurueck" ] && ! weg_tunnel && bx "grep -q 'kein weiterer Neuaufbau vor Ablauf des Rueckzugs' $TH_LOG" &&
+  ok "derselbe Fall in derselben Stunde: kein zweiter Neuaufbau ($TAKTE)" || falsch "kein zweiter Neuaufbau in derselben Stunde (ist: $TAKTE)"
+bx 'ifup wg_wartung'
+warte 30 weg_tunnel || falsch "nach ifup: Weg wieder durch den Tunnel"
+
 schritt "Ergebnis"
 echo "  $OK ok, $FEHLER Fehler ($(bx 'grep DISTRIB_DESCRIPTION /etc/openwrt_release' | cut -d"'" -f2), $(bx 'dropbear -V 2>&1'), Tunnel-Dienst $(x server /opt/vptd/vp-tunnel-dienst version | sed 's/.*Version //'), Kernel $(uname -r))"
 if [ "$FEHLER" -ne 0 ]; then
   echo "--- Log der Box (vp-wartung)"; bx 'logread -e vp-wartung | tail -n 40' || true
   echo "--- Log des Dienstes"; x server tail -n 40 /srv/log || true
+  echo "--- Selbstheilung (Schritt 13)"; bx 'tail -n 40 /tmp/tunnelheilung.log 2>/dev/null' || true
   exit 1
 fi

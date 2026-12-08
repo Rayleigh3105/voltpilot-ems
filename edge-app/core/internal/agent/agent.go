@@ -1313,6 +1313,9 @@ func (a *Agent) Start(ctx context.Context) error {
 	// Ebenso die WLAN-Skripte der Box (wlan_pflege.go); nur Edge Light.
 	a.done.Add(1)
 	go a.wlanPflegeLoop(ctx, wlanPflegeErsterBlick, loaderPflegeTakt)
+	// Selbstheilung des Wartungstunnels (tunnel_heilung.go); nur Edge Light.
+	a.done.Add(1)
+	go a.tunnelHeilungLoop(ctx, tunnelHeilungErsterBlick, tunnelHeilungTakt)
 
 	a.done.Add(2)
 	go a.setpointLoop(ctx)
