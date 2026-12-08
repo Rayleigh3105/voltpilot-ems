@@ -76,7 +76,7 @@ die nicht zur Suche passt (Identität, Version, Grund, Netze, Grenzen), wird gan
 | | Edge Light (Router) | Docker-Box (Core im Bridge-Container) |
 |---|---|---|
 | Netze | Schnittstellen mit privater IPv4 ohne Tunnel und Container; Kundennetz = Standardroute | nur das /24 um `VP_LAN_HOST`; fehlt er: `abgelehnt`/`lan_host_fehlt` |
-| Nachbarn | UDP-Anstoß + `/proc/net/arp` (`schritt: nachbarn_finden`), kein Raw-Socket | entfällt; TCP zu allen Adressen durch NAT |
+| Nachbarn | UDP-Anstoß + `/proc/net/arp` (`schritt: nachbarn_finden`), kein Raw-Socket; ein Eintrag zählt für das Netz seiner Schnittstelle, im WLAN-Weg (relayd-Pseudo-Brücke) auch ein `br-lan`-Eintrag im Kundennetz (Geräte am LAN-Port der Box), ein Eintrag der eigenen Schnittstelle geht vor | entfällt; TCP zu allen Adressen durch NAT |
 | Wege `mdns`, `ssdp`, `funkmodul` | ja | nie (Multicast und MAC kommen nicht durch die Bridge) |
 | `ausschnitt` | bekannt | fehlt (Maske des Hosts unbekannt) |
 
