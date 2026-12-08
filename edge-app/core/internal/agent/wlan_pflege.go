@@ -21,7 +21,8 @@ package agent
 //     nichts, hoechstens loaderPflegeVersucheMax gescheiterte Versuche je
 //     Programmlauf;
 //   - nichts startet neu: kein verbinden, kein ifup, kein Netz-Neustart; nach
-//     dem Ersetzen einmal `wlan-anschluss.sh wege` (ergaenzt nur Wege).
+//     dem Ersetzen einmal `wlan-anschluss.sh wege` (ergaenzt nur Wege und den
+//     Vorrang der Tunnelnetze vor relayd, zur Laufzeit).
 
 import (
 	"context"

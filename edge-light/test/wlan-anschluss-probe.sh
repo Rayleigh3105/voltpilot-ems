@@ -54,12 +54,23 @@
 #                und Konfiguration unveraendert; ein zweiter Lauf schreibt
 #                nichts; am Kabelweg aendert der Lauf am Netz nichts
 #                (braucht das Go-Werkzeug und git)
+#   wartung-vorrang  der Wartungstunnel im WLAN-Weg B (Befund edge-cyhchfr,
+#                07.12.2026): relayd hat den Router gelernt, seine lokale
+#                Tabelle (iif lo, Prioritaet 2) traegt den Standardweg - der
+#                Weg der Box zu 10.10.32.0/24 geht ins WLAN, der Abholer
+#                fragt nicht, nichts kommt durch (nachgestellter Tunnel: veth
+#                wg_wartung zum Wartungsserver 10.10.32.1). Das Selbstupdate
+#                von der Fassung der Box (VP_WLAN_BOXSTAND) setzt den
+#                Vorrang: Weg ueber wg_wartung, Ping in beide Richtungen, TCP
+#                aus dem Tunnel; WLAN, relayd, Weg zur Cloud und Konfiguration
+#                unveraendert; haelt ueber relayd-Neustart, Takt und ifup
+#                (braucht das Go-Werkzeug und git)
 # Dazu, ohne Urteil: messung-relay (die Messung aus dem Konzept, Abschnitt
 # 6.4: Zone und lokale Adresse am Relay) und messung-wege (zu eigene-wege:
 # Kernel bei fremdem Absender, Zeitleiste relayd/WLAN-Adresse bei Neustart
 # und ifup).
 #
-#   edge-light/test/wlan-anschluss-probe.sh [lauf ...]      (Vorgabe: alle vierzehn)
+#   edge-light/test/wlan-anschluss-probe.sh [lauf ...]      (Vorgabe: alle fuenfzehn)
 #   VP_WLAN_LABOR_CACHE=<verz>  Zwischenspeicher fuer Abbilder, Pakete, v86
 #                               (Vorgabe ~/.cache/vp-wlan-labor, rund 250 MB)
 #   VP_WLAN_LABOR_AUS=<verz>    Protokolle, je Lauf <lauf>.log (Vorgabe: neu unter /tmp)
@@ -68,6 +79,9 @@
 #   FRIST_FAKTOR=<n>            alle Fristen strecken; LAUT=1 Konsole mitlesen
 #   VP_WLAN_ALTSTAND=<git-ref>  alter Stand der Skripte fuer skripte-update
 #                               (Vorgabe edge-light-2026.11.17, vor wege)
+#   VP_WLAN_BOXSTAND=<git-ref>  Stand der Skripte fuer wartung-vorrang
+#                               (Vorgabe edge-light-2026.11.26, die Fassung
+#                               von edge-cyhchfr)
 #
 # Braucht node >= 22, curl, tar; einmal rund 115 MB aus dem Netz (hole.sh).
 # Dauer je Lauf drei bis sechs Minuten auf einem ruhigen Rechner.
@@ -82,7 +96,8 @@ KERN="$HIER/../../edge-app/core"
 CACHE="${VP_WLAN_LABOR_CACHE:-$HOME/.cache/vp-wlan-labor}"
 AUS="${VP_WLAN_LABOR_AUS:-$(mktemp -d "${TMPDIR:-/tmp}/vp-wlan-probe.XXXXXX")}"
 ALTSTAND="${VP_WLAN_ALTSTAND:-edge-light-2026.11.17}"
-LAEUFE="${*:-scan messen verbinden falsch kabel stoerfaelle einrichtung ohne-cloud werkstatt fenster routerausfall eigene-wege einrichtung-weg skripte-update}"
+BOXSTAND="${VP_WLAN_BOXSTAND:-edge-light-2026.11.26}"
+LAEUFE="${*:-scan messen verbinden falsch kabel stoerfaelle einrichtung ohne-cloud werkstatt fenster routerausfall eigene-wege einrichtung-weg skripte-update wartung-vorrang}"
 
 command -v node >/dev/null 2>&1 || { echo "FEHLER: node fehlt (>= 22)" >&2; exit 2; }
 [ "$(node -p 'process.versions.node.split(".")[0]')" -ge 22 ] || { echo "FEHLER: node >= 22 noetig" >&2; exit 2; }
@@ -108,16 +123,20 @@ case " $LAEUFE " in *" einrichtung-weg "*)
   (cd "$KERN" && GOOS=linux GOARCH=386 CGO_ENABLED=0 go build -trimpath -o "$hdb/skript/einrichtung-probe" ./cmd/einrichtung-probe)
   ;;
 esac
-# skripte-update: der alte Stand der Skripte (aus Git) und der Lauf des
-# Selbstupdates (cmd/wlan-skripte-probe) fuer das 32-Bit-OpenWrt.
-case " $LAEUFE " in *" skripte-update "*)
-  command -v go >/dev/null 2>&1 || { echo "FEHLER: der Lauf skripte-update braucht das Go-Werkzeug (oder den Lauf weglassen)" >&2; exit 2; }
-  mkdir -p "$hdb/skript/alt"
+# skripte-update und wartung-vorrang: ein alter Stand der Skripte (aus Git) und
+# der Lauf des Selbstupdates (cmd/wlan-skripte-probe) fuer das 32-Bit-OpenWrt.
+stand_holen() { # stand_holen <git-ref> <verzeichnis unter skript/>
+  mkdir -p "$hdb/skript/$2"
   for f in wlan-anschluss.sh einrichtung-wlan.sh; do
-    git -C "$HIER" show "$ALTSTAND:edge-light/openwrt/files/usr/libexec/vp-edge-light/$f" >"$hdb/skript/alt/$f" ||
-      { echo "FEHLER: $f im Stand $ALTSTAND nicht lesbar (git fetch --tags?)" >&2; exit 2; }
+    git -C "$HIER" show "$1:edge-light/openwrt/files/usr/libexec/vp-edge-light/$f" >"$hdb/skript/$2/$f" ||
+      { echo "FEHLER: $f im Stand $1 nicht lesbar (git fetch --tags?)" >&2; exit 2; }
   done
-  echo "== baue wlan-skripte-probe (GOOS=linux GOARCH=386), alter Stand $ALTSTAND"
+}
+case " $LAEUFE " in *" skripte-update "* | *" wartung-vorrang "*)
+  command -v go >/dev/null 2>&1 || { echo "FEHLER: die Laeufe skripte-update und wartung-vorrang brauchen das Go-Werkzeug (oder die Laeufe weglassen)" >&2; exit 2; }
+  case " $LAEUFE " in *" skripte-update "*) stand_holen "$ALTSTAND" alt ;; esac
+  case " $LAEUFE " in *" wartung-vorrang "*) stand_holen "$BOXSTAND" boxstand ;; esac
+  echo "== baue wlan-skripte-probe (GOOS=linux GOARCH=386), alter Stand $ALTSTAND, Stand der Box $BOXSTAND"
   (cd "$KERN" && GOOS=linux GOARCH=386 CGO_ENABLED=0 go build -trimpath -o "$hdb/skript/wlan-skripte-probe" ./cmd/wlan-skripte-probe)
   ;;
 esac

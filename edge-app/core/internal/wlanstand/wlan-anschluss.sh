@@ -15,9 +15,10 @@
 #   wlan-anschluss.sh nachziehen          lokale Adresse am Relay = WLAN-Adresse,
 #                                         dann wege (ruft der Hotplug-Haken bei
 #                                         ifup auf)
-#   wlan-anschluss.sh wege                eigene Wege der Box zu den Geraeten an
-#                                         der LAN-Buchse ergaenzen (dazu jede
-#                                         Minute aus dem Takt von
+#   wlan-anschluss.sh wege                Vorrang der Tunnel vor relayd setzen
+#                                         und die eigenen Wege der Box zu den
+#                                         Geraeten an der LAN-Buchse ergaenzen
+#                                         (dazu jede Minute aus dem Takt von
 #                                         einrichtung-wlan.sh)
 #
 # Ausgabe: eine Zeile je Wert, "schluessel=wert" (scan: eine Zeile je Netz,
@@ -52,6 +53,12 @@
 #     Heimnetz steht - Box 10.10.16.5 am 24.11.2026: "Host is unreachable".
 #     wege ergaenzt genau die Wege, die relayd selbst angelegt haette; der
 #     Hotplug-Haken ruft es bei jedem ifup, der Takt jede Minute.
+#   - Die lokale Tabelle von relayd gilt fuer ALLEN eigenen Verkehr der Box
+#     (Regel "iif lo", Prioritaet 2, vor der Haupttabelle), und sobald relayd
+#     den Router aus einer DHCP-Antwort kennt, steht darin ein Standardweg zu
+#     ihm. Der schlaegt jeden Weg der Haupttabelle, auch den Wartungstunnel
+#     (10.10.32.0/24 ueber wg_wartung). wege gibt deshalb jedem Netz, das ein
+#     WireGuard-Tunnel der Box fuehrt, Vorrang (siehe "Vorrang der Tunnel").
 #   - Das Funkmodul der Mango kann nur einen Kanal; nur 2,4 GHz.
 #
 # Schutz im Heimnetz (Konzept, Abschnitt 6.3):
@@ -94,7 +101,7 @@ set -u
 # beiden Skripte aendert, erhoeht ihn und schreibt wlanstand/stand-verlauf
 # fort - der Test des Pakets erzwingt das, sonst erreicht die Aenderung keine
 # Box im Feld.
-WLAN_STAND=1
+WLAN_STAND=2
 
 BEFEHL="${1:-}"
 RADIO="${VP_WLAN_RADIO:-radio0}"
@@ -328,6 +335,17 @@ befehl_status() {
   else
     echo "wege_fehlen="
   fi
+  # Netze der Tunnel: ueber welche Schnittstelle der Weg der Box geht (etwa
+  # 10.10.32.0/24@wg_wartung; ohne Vorrang stuende im WLAN-Weg dort die
+  # WLAN-Schnittstelle) und, im WLAN-Weg, welchen die Regel mit Vorrang fehlt
+  tw=""
+  tf=""
+  for n in $(tunnel_netze); do
+    tw="$tw $n@$(ip -4 route get "${n%/*}" 2>/dev/null | sed -n 's/.* dev \([^ ]*\).*/\1/p' | head -n 1)"
+    [ "$modus" != wlan ] || vorrang_da "$n" || tf="$tf $n"
+  done
+  echo "tunnel_wege=${tw# }"
+  echo "tunnel_vorrang_fehlt=${tf# }"
   if [ "$(uci -q get dhcp.lan.ignore)" = 1 ]; then echo "lan_dhcp=aus"; else echo "lan_dhcp=an"; fi
   if [ -n "$(uci -q get firewall.vp_heimnetz)" ]; then echo "zone_$ZONE=ja"; else echo "zone_$ZONE=nein"; fi
   if oben wan; then echo "kabel=ja"; else echo "kabel=nein"; fi
@@ -454,6 +472,71 @@ befehl_nachziehen() {
   melde "neue WLAN-Adresse $adr: lokale Adresse am Relay nachgezogen"
 }
 
+# ---- Vorrang der Tunnel ----------------------------------------------------
+
+# relayd mit lokaler Adresse lenkt ALLEN eigenen Verkehr der Box zuerst in seine
+# lokale Tabelle (Regel "iif lo lookup <tabelle>", Prioritaet 2, vor main). Hat
+# relayd den Router aus einer DHCP-Antwort gelernt (etwa wenn ein Geraet an der
+# LAN-Buchse seine Adresse verlaengert), steht dort ein Standardweg zu ihm
+# (gemessen: Lauf einrichtung-weg, Lauf wartung-vorrang: "default via <router>
+# dev <wlan> ... table 16800"). Der schlaegt jeden Weg der Haupttabelle, auch
+# 10.10.32.0/24 ueber wg_wartung: Der Abholer der Fenster-Schluessel sieht den
+# Tunnel als unten und fragt nicht, die Antworten an Techniker und
+# Wartungsserver gehen ins WLAN statt in den Tunnel. Handshake und Keepalive
+# laufen weiter (die aeusseren Pakete gehen ohnehin ueber das WLAN) - so stand
+# es an Box 10.10.16.5 ab dem 07.12.2026, auch nach einem Neustart.
+#
+# Je Netz, das ein WireGuard-Tunnel der Box fuehrt (allowed_ips eines Peers mit
+# route_allowed_ips, wie service-tunnel.sh ihn anlegt), steht deshalb eine Regel
+# mit Vorrang vor relayd: "pref 1 to <netz> table main". Sie gilt nur fuer Ziele
+# in diesen Netzen; alles andere, auch die Cloud und die aeusseren Pakete des
+# Tunnels, nimmt weiter den Weg ueber relayd und das WLAN. Ein Netz /0 bekommt
+# keine Regel (sie naehme relayd jeden Weg der Box zu ihren Geraeten). Nur zur
+# Laufzeit, nie im Flash: wege setzt sie, und das laeuft bei jedem ifup
+# (Hotplug-Haken), jede Minute (Takt des Waechters) und gleich nach dem
+# Selbstupdate der Skripte. Am Kabelweg (kein Relay) setzt wege nichts.
+
+# tunnel_netze: die IPv4-Netze der WireGuard-Peers mit route_allowed_ips, eins
+# je Zeile (a.b.c.d/n; ohne Laenge /32). Gelesen wird nur, was als Netz passt -
+# keine andere Angabe des Tunnels verlaesst diese Funktion.
+tunnel_netze() {
+  uci -q -X show network 2>/dev/null | awk -v q="'" '
+    { i = index($0, "="); k = substr($0, 1, i - 1); v = substr($0, i + 1); n = split(k, t, ".") }
+    n == 2 && v ~ /^wireguard_/ { wg[t[2]] = 1; next }
+    n == 3 && t[3] == "route_allowed_ips" { gsub(q, "", v); ri[t[2]] = v; next }
+    n == 3 && t[3] == "allowed_ips" { ai[t[2]] = v; next }
+    END {
+      for (s in wg) {
+        if (ri[s] != "1" && ri[s] != "yes" && ri[s] != "on" && ri[s] != "true") continue
+        m = split(ai[s], w, " ")
+        for (j = 1; j <= m; j++) {
+          x = w[j]; gsub(q, "", x)
+          if (x !~ /^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+(\/[0-9]+)?$/) continue
+          if (x !~ /\//) x = x "/32"
+          l = substr(x, index(x, "/") + 1) + 0
+          if (l < 1 || l > 32) continue
+          print x
+        }
+      }
+    }' | sort -u
+}
+# vorrang_da <netz>: steht die Regel "1: ... to <netz> lookup main"? (/32 zeigt
+# ip ohne Laenge)
+vorrang_da() {
+  ip rule 2>/dev/null | awk -v n="$1" -v k="${1%/32}" '
+    $1 == "1:" { t = 0; l = 0
+      for (i = 2; i < NF; i++) { if ($i == "to" && ($(i + 1) == n || $(i + 1) == k)) t = 1; if ($i == "lookup" && $(i + 1) == "main") l = 1 }
+      if (t && l) f = 1 }
+    END { exit f ? 0 : 1 }'
+}
+# vorrang_setzen: setzt die fehlenden Regeln; nennt die neu gesetzten Netze
+vorrang_setzen() {
+  for n in $(tunnel_netze); do
+    vorrang_da "$n" && continue
+    ip rule add pref 1 to "$n" table main 2>/dev/null && echo "$n"
+  done
+}
+
 # ---- Eigene Wege der Box zu den Geraeten an der LAN-Buchse -----------------
 
 # relayd legt je gelerntem Rechner Wege in die Tabellen der ANDEREN
@@ -507,6 +590,10 @@ wege_lage() {
 
 befehl_wege() {
   [ -n "$(uci -q get network.vp_relay)" ] || return 0
+  # Zuerst der Vorrang der Tunnel: er haengt nicht an relayd und steht so
+  # auch, solange relayd (noch) nicht laeuft oder die Adresse fehlt.
+  v="$(vorrang_setzen | tr '\n' ' ')"
+  [ -z "$v" ] || melde "Vorrang des Tunnels vor relayd gesetzt fuer ${v% } (sonst ginge der Weg der Box dorthin ueber das WLAN)"
   wege_lage
   [ -n "$T0" ] || return 0
   # Gehoert die Adresse der Box gerade nicht, nimmt der Kernel keinen Weg an:

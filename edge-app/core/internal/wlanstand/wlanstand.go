@@ -24,8 +24,11 @@
 //  6. Nichts startet neu: kein verbinden, kein ifup, kein Netz-Neustart. Die
 //     neue Fassung wirkt beim naechsten Takt (cron) oder ifup. Nach dem Ersetzen
 //     von wlan-anschluss.sh ruft der Lauf einmal `wlan-anschluss.sh wege` - das
-//     ergaenzt nur die eigenen Wege der Box zu ihren Geraeten und tut am
-//     Kabelweg nichts.
+//     ergaenzt nur die eigenen Wege der Box zu ihren Geraeten und den Vorrang
+//     der Tunnelnetze vor relayd (Regeln zur Laufzeit, nichts im Flash) und tut
+//     am Kabelweg nichts. So kommt ein Fix an wege sofort zur Wirkung, nicht
+//     erst beim naechsten Takt (den eine von Hand eingerichtete Box vielleicht
+//     gar nicht hat).
 //
 // Reihenfolge: einrichtung-wlan.sh zuerst, wlan-anschluss.sh (der Stand-Traeger)
 // zuletzt. Strom weg dazwischen laesst den alten Stand stehen, und der naechste

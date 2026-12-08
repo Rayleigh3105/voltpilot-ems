@@ -1,7 +1,7 @@
 # WLAN-Labor: OpenWrt mit simuliertem Funk
 
 Ein echtes OpenWrt 25.12.5 mit WLAN, ohne Mango, ohne Docker, ohne Root auf dem Rechner.
-Gebaut für den WLAN-Anschluss der Box (`edge-light/openwrt/files/usr/libexec/vp-edge-light/wlan-anschluss.sh`); inzwischen prüft es auch das Einrichtungs-WLAN samt Wächter (`einrichtung-wlan.sh`, Läufe `einrichtung`, `fenster`, `ohne-cloud`), das Weiterlesen bei Routerausfall und -tausch (`routerausfall`), die Einrichtungsseite der Web-App Ende-zu-Ende (`einrichtung-weg`: das echte Go-Programm, als i686 gebaut, läuft im Emulator) die Vorgabe der Werkstatt (S1: eine Box mit Land DE und relayd wie ab Werk, aber ganz ohne Paketquelle beim Kunden, Lauf `werkstatt`) die eigenen Wege der Box zu den Geräten an ihrer LAN-Buchse, wenn relayd sie vor der WLAN-Adresse lernt (Netz-Neustart wie beim Booten, `ifup`; Lauf `eigene-wege`), und das Selbstupdate der beiden Skripte durch das Programm an einer Box mit altem Stand (Lauf `skripte-update`: `cmd/wlan-skripte-probe`, als i686 gebaut, macht denselben Lauf wie das bestätigte Programm; der alte Stand kommt aus Git, `VP_WLAN_ALTSTAND`).
+Gebaut für den WLAN-Anschluss der Box (`edge-light/openwrt/files/usr/libexec/vp-edge-light/wlan-anschluss.sh`); inzwischen prüft es auch das Einrichtungs-WLAN samt Wächter (`einrichtung-wlan.sh`, Läufe `einrichtung`, `fenster`, `ohne-cloud`), das Weiterlesen bei Routerausfall und -tausch (`routerausfall`), die Einrichtungsseite der Web-App Ende-zu-Ende (`einrichtung-weg`: das echte Go-Programm, als i686 gebaut, läuft im Emulator) die Vorgabe der Werkstatt (S1: eine Box mit Land DE und relayd wie ab Werk, aber ganz ohne Paketquelle beim Kunden, Lauf `werkstatt`) die eigenen Wege der Box zu den Geräten an ihrer LAN-Buchse, wenn relayd sie vor der WLAN-Adresse lernt (Netz-Neustart wie beim Booten, `ifup`; Lauf `eigene-wege`), und das Selbstupdate der beiden Skripte durch das Programm an einer Box mit altem Stand (Lauf `skripte-update`: `cmd/wlan-skripte-probe`, als i686 gebaut, macht denselben Lauf wie das bestätigte Programm; der alte Stand kommt aus Git, `VP_WLAN_ALTSTAND`) und den Wartungstunnel im WLAN-Weg (Lauf `wartung-vorrang`: relayd-Tabelle mit Standardweg zum Router vor `main` wie an edge-cyhchfr, danach das Selbstupdate von der Fassung der Box, `VP_WLAN_BOXSTAND`).
 Der nächste Schritt (Wiederfinden der Geräte, S6) verwendet es weiter.
 
 ```sh
@@ -28,6 +28,7 @@ Abweichungen vom Gerät, ehrlich benannt:
 - Das Funkmodul trägt `aufbau.txt` von Hand ein, mit Band `2g` wie die Mango: `wifi config` nähme beim Simulator 6 GHz.
 - i686 statt MIPS; Zeiten sind emuliert.
 - `wpad` läuft ohne ujail-Sandbox: eingesperrt meldet sich `wpa_supplicant` im Emulator nicht am ubus.
+- Der Wartungstunnel ist im Lauf `wartung-vorrang` kein WireGuard, sondern ein veth-Paar `wg_wartung` zum Namensraum `wartung` (10.10.32.1) mit dem Weg `10.10.32.0/24` in `main`, wie `route_allowed_ips` ihn legt: Geprüft wird die Wegwahl der Box, nicht WireGuard. Die Zone `service` lässt dort als Stellvertreter alles herein.
 
 ## Dateien
 
