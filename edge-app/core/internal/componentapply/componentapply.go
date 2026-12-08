@@ -169,6 +169,11 @@ type Plan struct {
 	// reading as the telemetry of ITS component on a box without an inverter
 	// (agent.producerEntityTelemetry). Derived, never persisted - SameAs ignores it.
 	SourceEntities map[string]string
+	// InverterEntity names the registry entity the primary selection was
+	// derived from ("" without one) - the same answer for the inverter that
+	// SourceEntities gives per source. Derived, never persisted; SameAs
+	// ignores it.
+	InverterEntity string
 	// Rejected are the devices of this push the box did NOT apply because it
 	// cannot assign them a role or its source reader does not read their
 	// transport in that role (Options.SourceReads) - sorted by entity id, like
@@ -441,6 +446,7 @@ func DeriveWith(reg entities.Registry, cat inverter.Catalog, current []sources.S
 			}
 			invEntity = e.ID
 			plan.Inverter = &sel
+			plan.InverterEntity = e.ID
 			continue
 		}
 

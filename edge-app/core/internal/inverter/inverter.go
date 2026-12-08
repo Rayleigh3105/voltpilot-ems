@@ -173,6 +173,19 @@ func IsSunSpecTCP(comm string) bool {
 // macPattern is the normalized MAC form a connection pins.
 var macPattern = regexp.MustCompile(`^[0-9a-f]{2}(:[0-9a-f]{2}){5}$`)
 
+// KeepsMAC reports whether a connection of this communication keeps a pinned
+// MAC through normalization. Every other communication has it cleared there,
+// so a MAC the portal stored for such a device would never reach the box's
+// running configuration - the Wiederfinden of a portal-managed plant
+// (agent/wiederfinden.go) therefore only reports MACs for these.
+func KeepsMAC(comm string) bool {
+	switch comm {
+	case CommEbyteModbusTCP, CommHuaweiModbus, CommKacoSerial:
+		return true
+	}
+	return false
+}
+
 // normalizeOptionalMAC brings a configured MAC into its pinned form
 // ("00:54:2c:84:9b:90") or refuses a malformed one. Empty stays empty - the
 // device search's Wiederfinden (geraetesuche/suche/wiederfinden.go) learns it
@@ -2414,9 +2427,7 @@ func (c Catalog) Normalize(req SelectionRequest, now time.Time) (Selection, erro
 	// The pinned MAC is only ever meaningful on a network device with an
 	// address that can move under it (validated per communication below);
 	// everywhere else it is cleared here once, the Channel pattern above.
-	switch transport.Communication {
-	case CommEbyteModbusTCP, CommHuaweiModbus, CommKacoSerial:
-	default:
+	if !KeepsMAC(transport.Communication) {
 		conn.MAC = ""
 	}
 

@@ -61,6 +61,18 @@ public class EntityStatusListener extends Rueckmeldeweg {
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     public void erstbindung(com.voltpilot.api.components.ComponentRebindService rebind) { this.erstbindung = rebind; }
 
+    /**
+     * Das Wiederfinden der Box auf einer portal-verwalteten Anlage: was sie gelernt hat und dort nicht
+     * selbst schreiben darf, steht in {@code component_apply.wiederfinden}. Ohne Spring (Tests) fehlt es;
+     * dann bleibt die Meldung unbeantwortet, und die Box sendet sie weiter.
+     */
+    private com.voltpilot.api.components.WiederfindenUebernahme wiederfinden;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void wiederfinden(com.voltpilot.api.components.WiederfindenUebernahme uebernahme) {
+        this.wiederfinden = uebernahme;
+    }
+
     private static final String STATUS_FILTER = "ems/+/+/+/status";
 
     private final String brokerUrl;
@@ -252,6 +264,17 @@ public class EntityStatusListener extends Rueckmeldeweg {
                 textOrNull(block, "refused_revision"), textOrNull(block, "refused_reason"),
                 textOrNull(block, "held_revision"), textOrNull(block, "held_reason"),
                 reportedAt, rejectedComponents(block.path("rejected_components")));
+        if (wiederfinden != null && "portal".equals(authority)) {
+            var meldungen = com.voltpilot.api.components.WiederfindenUebernahme.meldungen(block.get("wiederfinden"));
+            if (!meldungen.isEmpty()) {
+                try {
+                    wiederfinden.abgleichen(tenantId, siteId, deviceId, meldungen);
+                } catch (RuntimeException e) {
+                    // Die Box sendet die Meldung mit dem nächsten Herzschlag erneut.
+                    log.warn("wiederfinden: Meldungen von Box {} nicht übernommen: {}", deviceId, e.toString());
+                }
+            }
+        }
     }
 
     /** Obergrenzen für die übersprungenen Geräte eines Herzschlags. */

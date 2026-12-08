@@ -26173,7 +26173,8 @@ components:
       required: [revision, eventType, effectiveAt, createdAt]
       properties:
         revision: { type: integer, minimum: 1 }
-        eventType: { type: string, enum: [edited, family_changed, rolled_back, device_replaced] }
+        eventType: { type: string, enum: [edited, family_changed, rolled_back, device_replaced,
+                                          wr_untergrenze_gelesen, mac_gelernt, adresse_wiedergefunden] }
         effectiveAt: { type: string, format: date-time }
         fromValue: { type: string, nullable: true }
         toValue: { type: string, nullable: true }

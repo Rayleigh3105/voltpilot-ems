@@ -65,6 +65,9 @@ Was HIER gelten muss:
   auf `SetInverter`/`AddSource`/`DeleteSource`/`RenameSource`, mit `portalManagedHint`) — **aber erst,
   nachdem wirklich ein Portal-Push angewandt wurde** (`PortalManagedComponents`), sonst haette eine
   frisch eingerichtete Box weder das eine noch das andere und stuende in einer Sackgasse.
+  **Das Wiederfinden (S6) schreibt dort ebenfalls nicht**, es meldet gelernte MAC und bestaetigte neue
+  Adresse im Herzschlag (`component_apply.wiederfinden`, `agent/wiederfinden.go`); das Portal uebernimmt
+  sie in die Komponente und pusht zurueck ([Soll und Ist](../../contracts/v2/edge-entity-config.md#soll-und-ist)).
 - **`probe.OpTestConnection`** ist die Stufe-1-Erweiterung des Probe-Kanals: der Assistent testet eine
   NOCH NICHT gespeicherte Verbindung ueber dieselbe `Agent.TestConnection`-Maschinerie, die die
   `:8484`-Taste seit je benutzt — kein zweiter Test, der etwas anderes sagen koennte als das Geraet.

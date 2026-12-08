@@ -812,11 +812,18 @@ public class ComponentService {
 
     /**
      * Die Felder, die AUSSCHLIESSLICH der Server in die gespeicherte Verbindung
-     * schreibt: das Decoder-Opt-in und sein Beleg. Sie reisen zur Box mit, aber
-     * sie kommen nie aus einem Request-Körper.
+     * schreibt: das Decoder-Opt-in und sein Beleg, und die MAC, die das
+     * Wiederfinden der Box gelernt hat ({@link WiederfindenUebernahme}). Sie reisen
+     * zur Box mit, aber sie kommen nie aus einem Request-Körper.
+     *
+     * <p>Für die MAC heißt das auch: ändert ein Mensch die Verbindung, fällt sie
+     * weg (der Neubau der Verbindung nimmt sie nicht mit), und die Box lernt sie
+     * unter der neuen Adresse neu. Eine stehengebliebene MAC fände sonst das
+     * ALTE Gerät wieder und drehte die Änderung über das Wiederfinden zurück.
+     * Eine Änderung nur an Name oder Rolle lässt sie stehen (Fingerabdruck ohne sie).
      */
     private static final List<String> SERVER_OWNED_CONNECTION_KEYS =
-            List.of("allow_missing_soc", "reading_override");
+            List.of("allow_missing_soc", "reading_override", "mac");
 
     /** Der Kanal in Kundensprache. Ein unbekannter Kanal wird NIE erfunden. */
     private static String channelLabel(String channel) {
