@@ -129,6 +129,13 @@ const PRIVAT: AnlageSurfaceInput = {
   config: { plantKind: 'eigenverbrauch', tarifArt: 'fest', netzladenErlaubt: false },
 };
 
+/** Konzept Anlagenarten S5: eine PV ohne Speicher, fester Tarif, keine Marktvermarktung - kein Fahrplan zu erwarten. */
+const NUR_PV: AnlageSurfaceInput = {
+  signals: { ...PRIVAT.signals!, hasStorage: false },
+  config: PRIVAT.config,
+  entities: [entity('e-pv', 'producer', ['pv_power_kw']), entity('e-grid', 'grid-meter', ['power_kw'])],
+};
+
 const LEER: AnlageSurfaceInput = {
   signals: {
     hasStorage: false,
@@ -1223,9 +1230,28 @@ describe('Eine Warnung nennt ihre Ursache und ist in einem Klick erreichbar', ()
     // Der Speicher-Fakt ist GEMESSEN (die Übersicht ist da) ...
     expect(last.facts.battery).toEqual({ withoutDevice: true, linked: false });
     // ... der Fahrplan-Fakt ebenfalls (der Abruf ist beantwortet, wenn auch leer).
-    expect(last.facts.plan).toEqual({ hasPlanToday: false, hasAnyPlan: false });
+    // Mit Speicher ist ein Fahrplan zu erwarten (S5).
+    expect(last.facts.plan).toEqual({ hasPlanToday: false, hasAnyPlan: false, erwartet: true });
     // Ohne Rückmeldung bleibt die Steuerung UNBEKANNT - nie ein erfundenes "ok".
     expect(last.facts.controlState ?? null).toBeNull();
+  });
+
+  // Konzept Anlagenarten S5 (AK-4 A): „Fahrplan: noch keiner erstellt“ nur mit Speicher oder Marktvermarktung.
+  it('ohne Speicher und ohne Marktvermarktung steht kein Fahrplan-Befund in der Zeile und im Kopf (S5)', async () => {
+    mockAdaptive(true, TOPO);
+    mockSurface(NUR_PV);
+    stubApi();
+    const reported: { siteId: string; facts: Record<string, unknown> }[] = [];
+    const { container } = renderSeite(
+      () => {},
+      (siteId, facts) => reported.push({ siteId, facts: facts as Record<string, unknown> }),
+    );
+    await waitFor(() => {
+      expect(container.querySelector('.vp-cockpit-health .vp-zustand')).not.toBeNull();
+    });
+    await waitFor(() => expect(reported.some((r) => r.facts.plan != null)).toBe(true));
+    expect(reported[reported.length - 1].facts.plan).toEqual({ hasPlanToday: false, hasAnyPlan: false, erwartet: false });
+    expect(container.querySelector('.vp-cockpit-health')?.textContent).not.toContain('Fahrplan');
   });
 
   it('kommt ohne die optionale Rückmeldung aus (nur Gerätedaten, kein Absturz)', async () => {

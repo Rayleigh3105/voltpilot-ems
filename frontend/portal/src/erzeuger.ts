@@ -309,6 +309,10 @@ const hatDv = (l: ErzeugerLage) => (l.dv.kanal ?? 0) > 0;
 const dvBox = (l: ErzeugerLage) => l.dv.kanal === 3;
 const dvWer = (l: ErzeugerLage) => (dvBox(l) && l.direktvermarkterName ? l.direktvermarkterName : 'Direktvermarkter');
 const derDv = (l: ErzeugerLage) => (dvBox(l) && l.direktvermarkterName ? l.direktvermarkterName : 'der Direktvermarkter');
+/** Am Satzanfang (Konzept Anlagenarten S2): ohne eingetragenen Namen „Der Direktvermarkter …“, nie ohne Artikel. */
+const DerDv = (l: ErzeugerLage) => (dvBox(l) && l.direktvermarkterName ? l.direktvermarkterName : 'Der Direktvermarkter');
+const grenzeVonDv = (l: ErzeugerLage) =>
+  dvBox(l) && l.direktvermarkterName ? `die Grenze von ${l.direktvermarkterName}` : 'die Grenze des Direktvermarkters';
 /** Die Grenze des Partners: sein Sollwert, und bindet er, ohne gültigen Sollwert die wirksame Grenze des Bilds. */
 const dvGrenzeKw = (l: ErzeugerLage) => l.dv.sollKw ?? (l.quelle === 'direktvermarkter' ? l.grenzeKw : null);
 /** Leistung, die die Grenze des Netzbetreibers bedeutet (% der installierten Leistung). */
@@ -476,7 +480,7 @@ function esGilt(l: ErzeugerLage): string {
       return l.dv.abruf ? `${wert} – der Netzbetreiber ist strenger als ${derDv(l)}` : `${wert} – die Vorgabe des Netzbetreibers`;
     case 'direktvermarkter':
       return l.nb.begrenzt ? `${wert} – ${derDv(l)} ist strenger als der Netzbetreiber`
-        : dvBox(l) ? `${wert} – die Grenze von ${dvWer(l)}` : `${wert} – der Abruf des Direktvermarkters`;
+        : dvBox(l) ? `${wert} – ${grenzeVonDv(l)}` : `${wert} – der Abruf des Direktvermarkters`;
     case 'netzpunkt':
       return `${wert} – die Anlage regelt selbst am Netzpunkt${eigenWort(l) === 'Nulleinspeisung' ? ' (Nulleinspeisung)' : ''}`;
     case 'hand':
@@ -565,10 +569,10 @@ export function erzeugerSatz(l: ErzeugerLage): string {
     case 'netzbetreiber':
       if (l.nb.notAus) return 'Der Netzbetreiber hat die Anlage abgeschaltet.';
       return `Der Netzbetreiber begrenzt die Anlage auf ${prozent(l.nb.prozent)}.${fluss}`
-        + (dvBox(l) && l.dv.abruf && l.dv.sollKw != null ? ` ${dvWer(l)} wollte ${kw(l.dv.sollKw)} – der Netzbetreiber hat Vorrang.` : '');
+        + (dvBox(l) && l.dv.abruf && l.dv.sollKw != null ? ` ${DerDv(l)} wollte ${kw(l.dv.sollKw)} – der Netzbetreiber hat Vorrang.` : '');
     case 'direktvermarkter':
       if (dvBox(l)) {
-        return `${dvWer(l)} begrenzt die Anlage auf ${kw(dvGrenzeKw(l))}`
+        return `${DerDv(l)} begrenzt die Anlage auf ${kw(dvGrenzeKw(l))}`
           + `${l.nb.begrenzt && l.nb.prozent != null ? `; der Netzbetreiber lässt höchstens ${prozent(l.nb.prozent)} zu` : ''}.${fluss}`;
       }
       return `Der Direktvermarkter ruft ${kw(l.dv.sollKw)} ab.${fluss}`;

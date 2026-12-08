@@ -151,8 +151,8 @@ public class ErzeugerJetztService {
         Stammdaten d = repo.stammdaten(siteId).orElse(null);
         String netzbetreiber = repo.netzbetreiber(siteId, LocalDate.ofInstant(jetzt, ZONE))
                 .orElse(d == null ? null : leer(d.netzbetreiberBild()));
-        String direktvermarkter = d == null ? null
-                : leer(d.direktvermarkter()) != null ? leer(d.direktvermarkter()) : leer(d.direktvermarkterBild());
+        // Der Direktvermarkter nur, wie der Kunde ihn eingetragen hat - der Name im Bild ist ein Vorschlag (S2).
+        String direktvermarkter = d == null ? null : leer(d.direktvermarkter());
 
         List<ErzeugerJetztDto.Einheit> einheiten = teile.stream().filter(t -> t.teNr() != null)
                 .map(t -> new ErzeugerJetztDto.Einheit(t.teNr(), art(t.einheitArt()),

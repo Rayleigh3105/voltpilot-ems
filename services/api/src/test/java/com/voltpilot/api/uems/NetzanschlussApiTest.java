@@ -495,6 +495,52 @@ class NetzanschlussApiTest {
         assertThat(zahl("netzanschluss_vorschlag_entscheidung", w)).isZero();
     }
 
+    /**
+     * Konzept Anlagenarten S1 (Prüffall Engelhardt: „Ich kann hier den Netzbetreiber nicht eintragen“): das Blatt
+     * „Netzbetreiber“ der Anlage geht genau diese vorhandenen Routen - als Kundenkonto ohne Zuweisung, also nach der
+     * Bestandsregel E12 Kundenadministrator mit {@code netzanschluss.verwalten} am eigenen Standort. Ohne Anschluss:
+     * anlegen (Name und Messung, sonst nur der Netzbetreiber) und die Anlage ab heute binden; danach nennt „Netz und
+     * Vermarktung“ der Anlage ihn. Ändern ersetzt die ganze Menge (PUT), sonst bleibt alles.
+     */
+    @Test
+    void derNetzbetreiberAusDemBlattDerAnlageEntstehtAmStandortUndGiltAbHeute() throws Exception {
+        Welt w = welt();
+        String p = pfad(w, "ST-1");
+        UUID anlage = w.id("AN-1");
+        String nv = "/api/v1/sites/" + anlage + "/netz-vermarktung";
+        assertThat(ok(ruf(w, HttpMethod.GET, nv, null), 200).body().get("netzbetreiber").isNull())
+                .as("vorher: kein Netzanschluss, kein Netzbetreiber").isTrue();
+
+        Map<String, Object> neu = new LinkedHashMap<>();
+        neu.put("kennzeichen", null);
+        neu.put("name", "Netzanschluss Werk Ahrenberg – Halle 1");
+        neu.put("malo", null);
+        neu.put("netzbetreiber", "N-ERGIE Netz GmbH");
+        neu.put("anschluss_kva", null);
+        neu.put("vereinbart_kw", null);
+        neu.put("messung", "RLM");
+        neu.put("gueltig_ab", null);
+        neu.put("gueltig_bis", null);
+        Antwort angelegt = ok(ruf(w, HttpMethod.POST, p, neu), 201);
+        UUID id = id(angelegt);
+        String kennzeichen = angelegt.body().get("kennzeichen").asText();
+        assertThat(kennzeichen).as("automatisch vergeben").startsWith("NA-");
+        LocalDate heute = LocalDate.now(ZoneId.of("Europe/Berlin"));
+        ok(ruf(w, HttpMethod.POST, p + "/" + id + "/anlagen", binden(anlage, heute)), 201);
+        assertThat(ok(ruf(w, HttpMethod.GET, nv, null), 200).body().get("netzbetreiber").asText())
+                .isEqualTo("N-ERGIE Netz GmbH");
+
+        // Ändern im Blatt: dieselbe Menge, nur der Netzbetreiber neu.
+        Map<String, Object> geaendert = new LinkedHashMap<>(neu);
+        geaendert.put("kennzeichen", kennzeichen);
+        geaendert.put("netzbetreiber", "Bayernwerk Netz GmbH");
+        Antwort a = ok(ruf(w, HttpMethod.PUT, p + "/" + id, geaendert), 200);
+        assertThat(a.body().get("messung").asText()).isEqualTo("RLM");
+        assertThat(a.body().get("anlagen")).hasSize(1);
+        assertThat(ok(ruf(w, HttpMethod.GET, nv, null), 200).body().get("netzbetreiber").asText())
+                .isEqualTo("Bayernwerk Netz GmbH");
+    }
+
     @Test
     void entscheidungHatErzwungeneRlsUndNurLesenEintragenRechte() throws Exception {
         Welt w = vorschlagswelt();

@@ -13798,13 +13798,14 @@ paths:
       - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
     post:
       tags: [geraete]
-      summary: Die Namen, die das Registerbild nennt, als Vorbelegung speichern (UEMS EZ-6, Konzept §3.10).
+      summary: Die Namen, die das Registerbild nennt, als Vorschlag speichern (UEMS EZ-6, Konzept §3.10).
       description: >
         Recht `geraet.einrichten` am Gerät. Netzbetreiber, Direktvermarkter und Typ je Einheit aus einer Lesung
-        des Bilds (ab `beschreibung_ab`): gespeichert wie gelesen; eine leere Anzeige (Typ der Einheit,
-        Direktvermarkter) wird vorbelegt, eine vorhandene nie überschrieben. Der Netzbetreiber bleibt am
-        Netzanschluss - weicht das Bild ab, nennt die Antwort einen Hinweis. 409 für eine Einheit, die die
-        Steuerung nicht trägt (nie still umgehängt).
+        des Bilds (ab `beschreibung_ab`): gespeichert wie gelesen (`namen_aus_bild`). Netzbetreiber und
+        Direktvermarkter sind nur Vorschläge und belegen kein Feld des Kunden (Konzept Anlagenarten S2):
+        `direktvermarkter` bleibt, wie es ist - leer oder eingetragen. Nur der Typ einer Einheit belegt eine
+        leere Anzeige vor, nie eine vorhandene. Der Netzbetreiber bleibt am Netzanschluss - weicht das Bild ab,
+        nennt die Antwort einen Hinweis. 409 für eine Einheit, die die Steuerung nicht trägt (nie still umgehängt).
       requestBody:
         required: true
         content:
@@ -27128,8 +27129,8 @@ components:
           enum: [zuhause, unternehmen]
           description: >
             Anlage-Flow a1, D2: „Für mein Zuhause“ (Segment B2C, Betriebsart
-            endkunde) oder „Für ein Unternehmen“ (Segment CI, Betriebsart
-            betreiber). Ohne Angabe wie bisher B2C ohne Betriebsart. Der
+            endkunde) oder „Für einen Betrieb“ (bis Konzept Anlagenarten S4
+            „Für ein Unternehmen“; Segment CI, Betriebsart betreiber). Ohne Angabe wie bisher B2C ohne Betriebsart. Der
             Anlege-Weg liest die Antwort über `/api/v1/tenant-context`.
     RegistrationResponse:
       type: object

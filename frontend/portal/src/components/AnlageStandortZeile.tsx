@@ -23,26 +23,33 @@ import { StandortDialog } from './StandortDialog';
 export function useAnlageStandort(anlageId: string): {
   anlageStandort: AnlageStandort | null;
   antwort: StandorteAmStichtag | null;
+  /** Der letzte Abruf scheiterte - `antwort` null heißt dann „unbekannt“, nicht „lädt noch“ (Konzept Anlagenarten S1). */
+  fehlgeschlagen: boolean;
   neuLaden: () => void;
 } {
   const [antwort, setAntwort] = useState<StandorteAmStichtag | null>(null);
+  const [fehlgeschlagen, setFehlgeschlagen] = useState(false);
   const [runde, setRunde] = useState(0);
   useEffect(() => {
     let aktiv = true;
     api
       .standorte()
       .then((a) => {
-        if (aktiv) setAntwort(a);
+        if (!aktiv) return;
+        setAntwort(a);
+        setFehlgeschlagen(false);
       })
       .catch(() => {
-        if (aktiv) setAntwort(null);
+        if (!aktiv) return;
+        setAntwort(null);
+        setFehlgeschlagen(true);
       });
     return () => {
       aktiv = false;
     };
   }, [anlageId, runde]);
   const neuLaden = useCallback(() => setRunde((r) => r + 1), []);
-  return { anlageStandort: standortDerAnlage(antwort, anlageId), antwort, neuLaden };
+  return { anlageStandort: standortDerAnlage(antwort, anlageId), antwort, fehlgeschlagen, neuLaden };
 }
 
 /**

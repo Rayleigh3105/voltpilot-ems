@@ -226,7 +226,7 @@ async function ohneQuerlauf(page: Page, breite: number, schritt: string) {
 }
 
 for (const breite of BREITEN) {
-  test(`Registrierung · ${breite} px: die eine Frage „Für mein Zuhause / Für ein Unternehmen“ (D2)`, async ({ page }) => {
+  test(`Registrierung · ${breite} px: die eine Frage „Für mein Zuhause / Für einen Betrieb“ (D2)`, async ({ page }) => {
     await page.setViewportSize({ width: breite, height: breite < 720 ? 844 : 900 });
     let gesendet: Record<string, unknown> | null = null;
     // Die Anmeldung danach (Direct Grant an Keycloak) ist hier nicht Gegenstand: ohne sie steht „Ihr Konto ist bereit“.
@@ -307,6 +307,9 @@ for (const breite of BREITEN) {
     await page.clock.runFor(35_000);
     await expect(page.getByRole('heading', { name: 'So geht es weiter' })).toBeVisible();
     await expect(page.getByText('Noch keine Anlage')).toHaveCount(0);
+    // S6 (Konzept Anlagenarten): Solar ist nicht vorgewählt - wer Module hat, wählt sie.
+    await expect(page.getByRole('button', { name: 'Solar', exact: true })).toHaveAttribute('aria-pressed', 'false');
+    await page.getByRole('button', { name: 'Solar', exact: true }).click();
     await page.getByLabel('Leistung der Solarmodule (kWp)').fill('9,8');
     await ohneQuerlauf(page, breite, 'erst-7-eingabe');
 

@@ -35,6 +35,14 @@ describe('healthChecklist', () => {
     expect(byKey(items, 'device').label).toBe('Gerät online');
   });
 
+  it('lässt die Fahrplan-Zeile weg, wo kein Plan zu erwarten ist (S5)', () => {
+    const items = healthChecklist(input({ hasPlanToday: false, hasAnyPlan: false, planErwartet: false }));
+    expect(items.map((i) => i.key)).not.toContain('plan');
+    expect(items.map((i) => i.detail)).not.toContain('noch keiner erstellt');
+    expect(byKey(healthChecklist(input({ hasPlanToday: false, hasAnyPlan: false, planErwartet: true })), 'plan').detail)
+      .toBe('noch keiner erstellt');
+  });
+
   it('a silent device warns and sorts to the top', () => {
     const items = healthChecklist(input({ onlineCount: 0, deviceCount: 1 }));
     expect(items[0].key).toBe('device');
@@ -122,6 +130,20 @@ describe('healthBadge - the ONE aggregated plant state (v3 M1)', () => {
     expect(badge.state).toBe('hinweis');
     expect(badge.label).toBe('Hinweis');
     expect(badge.detail).toBe('Fahrplan: noch keiner erstellt');
+  });
+
+  // Konzept Anlagenarten S5 (AK-4 A): „noch keiner erstellt“ nur, wo ein Fahrplan zu erwarten ist
+  // (Speicher oder Marktvermarktung) - ein BHKW oder eine PV ohne Speicher bekommt keinen Fahrplan-Befund.
+  it('ohne Speicher und ohne Marktvermarktung steht kein Fahrplan-Befund im Kopf (S5)', () => {
+    const ohne = healthBadge({ plan: { hasPlanToday: false, hasAnyPlan: false, erwartet: false } });
+    expect(ohne.state).toBe('ok');
+    expect(ohne.detail).toBeNull();
+    expect(healthBadge({ plan: { hasPlanToday: false, hasAnyPlan: true, erwartet: false } }).state).toBe('ok');
+    // Mit Speicher bzw. unbekannt bleibt es wie bisher.
+    expect(healthBadge({ plan: { hasPlanToday: false, hasAnyPlan: false, erwartet: true } }).detail)
+      .toBe('Fahrplan: noch keiner erstellt');
+    expect(healthBadge({ plan: { hasPlanToday: false, hasAnyPlan: false, erwartet: null } }).detail)
+      .toBe('Fahrplan: noch keiner erstellt');
   });
 
   it('an unknown fact contributes NOTHING (never an invented finding)', () => {
@@ -222,6 +244,11 @@ describe('sameHealthFacts - unknown never equals measured', () => {
     expect(sameHealthFacts({ controlState: null }, { controlState: 'off' })).toBe(false);
     expect(sameHealthFacts({ plan: null }, { plan: { hasPlanToday: false, hasAnyPlan: false } }))
       .toBe(false);
+    // S5: ob ein Plan zu erwarten ist, gehört zur Tatsache - sonst bliebe der Kopf beim alten Befund.
+    expect(sameHealthFacts(
+      { plan: { hasPlanToday: false, hasAnyPlan: false, erwartet: null } },
+      { plan: { hasPlanToday: false, hasAnyPlan: false, erwartet: false } },
+    )).toBe(false);
   });
 });
 

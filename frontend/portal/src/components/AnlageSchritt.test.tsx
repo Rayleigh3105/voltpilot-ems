@@ -98,6 +98,9 @@ describe('Erste Anlage eines Privatkunden: „Wo steht Ihre Anlage?"', () => {
     render(<AnlageFlow sites={[]} wirt="assistent" onDone={() => {}} />);
 
     expect(await screen.findByRole('heading', { name: 'Wo steht Ihre Anlage?' })).toBeInTheDocument();
+    // S6 (Konzept Anlagenarten): der Satz setzt keine Solarmodule voraus.
+    expect(screen.getByText('Daraus kommen Wetter und Prognose.')).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/Sonnenprognose/);
     // Kein Standort-Dialog vorab (F1/R1), und der Name ist vorbelegt (R2).
     expect(screen.queryByText('Zuerst den Standort')).toBeNull();
     expect(screen.getByText('Zuhause')).toBeInTheDocument();

@@ -363,8 +363,9 @@ public class AnlagensteuerungRepository {
     }
 
     /**
-     * Die Erstbelegung aus dem Anlege-Schritt (EZ-15): je Feld nur, wenn es noch leer ist — nie ein Überschreiben.
-     * Die Prozentgrenze gehört zum Einspeisemanagement und wird nur mit ihm zusammen belegt.
+     * Die Erstbelegung aus dem Anlege-Schritt (EZ-15): was der Kunde dort eingetragen hat, je Feld nur, wenn es noch
+     * leer ist — nie ein Überschreiben. Den Namen aus dem Bild belegt das Portal dort nicht vor (S2), er kommt nur mit
+     * „Übernehmen“ hierher. Die Prozentgrenze gehört zum Einspeisemanagement und wird nur mit ihm zusammen belegt.
      */
     public void stammdatenVorbelegen(UUID siteId, String direktvermarkter, String kanal, String einspeisemanagement,
             BigDecimal prozent, String subject) {
@@ -377,14 +378,14 @@ public class AnlagensteuerungRepository {
     }
 
     /**
-     * Die Namen aus dem Bild: unverändert gespeichert; eine leere Anzeige des Direktvermarkters wird vorbelegt,
-     * eine vorhandene nie überschrieben.
+     * Die Namen aus dem Bild: unverändert in {@code *_bild} gespeichert, als Vorschlag. Das Feld des Kunden
+     * ({@code direktvermarkter}) bleibt unberührt - leer bleibt leer, ein vorhandener Name bleibt (Konzept
+     * Anlagenarten S2, AK-7 A: ob der Name im Bild der vereinbarte Partner ist, weiß nur der Kunde).
      */
     public void namenAusBild(UUID siteId, String netzbetreiber, String direktvermarkter, Instant am, String subject) {
         jdbc.update("UPDATE anlage_netz_vermarktung SET netzbetreiber_bild = ?, direktvermarkter_bild = ?, "
-                + "namen_gelesen_am = ?, direktvermarkter = COALESCE(direktvermarkter, ?), revision = revision + 1, "
-                + "updated_at = now(), updated_by = ? WHERE site_id = ?", netzbetreiber, direktvermarkter,
-                Timestamp.from(am), direktvermarkter, subject, siteId);
+                + "namen_gelesen_am = ?, revision = revision + 1, updated_at = now(), updated_by = ? WHERE site_id = ?",
+                netzbetreiber, direktvermarkter, Timestamp.from(am), subject, siteId);
     }
 
     private String text(Object value) {

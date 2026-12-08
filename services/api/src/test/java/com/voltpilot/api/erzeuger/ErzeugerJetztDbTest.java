@@ -210,7 +210,13 @@ class ErzeugerJetztDbTest {
 
         assertThat(j.netzbetreiber()).as("kein Netzanschluss eingetragen: der Name aus dem Bild")
                 .isEqualTo("Bayernwerk Netz");
-        assertThat(j.direktvermarkter()).isEqualTo("Next Kraftwerke");
+        assertThat(j.direktvermarkter()).as("S2: der Name im Bild ist nur ein Vorschlag, kein Rückfall").isNull();
+        // Erst der Eintrag des Kunden nennt ihn beim Namen.
+        int rev = als(w.tenant(), () -> steuerungen.netzVermarktung(w.site())).revision();
+        als(w.tenant(), () -> steuerungen.netzVermarktungAendern(w.site(),
+                new AnlagensteuerungDto.NetzVermarktungAendern(rev, "Next Kraftwerke", "box", null, null), "sub-kunde"));
+        assertThat(als(w.tenant(), () -> amVormittag.jetzt(w.site())).orElseThrow().direktvermarkter())
+                .isEqualTo("Next Kraftwerke");
         ErzeugerJetztDto.Wert netz = j.werte().get("erzeuger.anlage.p_nvp_w");
         assertThat(netz.wert()).isEqualByComparingTo("877100");
         assertThat(netz.gelesenAm().toInstant()).isEqualTo(jetzt);

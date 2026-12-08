@@ -123,6 +123,15 @@ describe('Keycloak-Thema und Portal sprechen denselben Satz', () => {
     expect(abweichend).toEqual([]);
   });
 
+  // Konzept Anlagenarten S4 (AK-6 A): die Anmeldeseite setzt keine Sonne voraus - Portal und Thema gleichlautend.
+  it('spricht von Erzeugung statt Sonne, im Portal wie im Thema', () => {
+    expect(ANMELDE_TEXT.vpTileForecastSub).toBe('Erzeugung und Verbrauch, dazu das Wetter');
+    expect(de.vpTileForecastSub).toBe(ANMELDE_TEXT.vpTileForecastSub);
+    expect(en.vpTileForecastSub).toBe('Generation and demand, plus the weather');
+    render(<AuthScreen><p>Formular</p></AuthScreen>);
+    expect(screen.getByText('VoltPilot EMS · Energiemanagement für Erzeugung, Speicher und Verbrauch')).toBeInTheDocument();
+  });
+
   it('und hat einen englischen Zwilling (sonst rendert Keycloak den nackten Schlüssel)', () => {
     expect(Object.keys(ANMELDE_TEXT).filter((k) => !(k in en))).toEqual([]);
     expect(Object.keys(de).sort()).toEqual(Object.keys(en).sort());

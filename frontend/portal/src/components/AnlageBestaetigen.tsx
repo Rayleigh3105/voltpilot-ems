@@ -69,7 +69,9 @@ export function AnlageBestaetigen({
   onEntwurf?: (e: TeileEntwurf) => void;
 }) {
   const [assets, setAssets] = useState<SiteAsset[] | null>(null);
-  const [solarAn, setSolarAn] = useState(entwurf?.solarAn ?? true);
+  // Konzept Anlagenarten S6: Solar ist eine Wahl wie der Speicher, keine Vorgabe - ein BHKW, ein Hof ohne
+  // Module oder ein Betrieb, der nur misst, soll nichts abwählen müssen. Ein Entwurf behält seine Wahl.
+  const [solarAn, setSolarAn] = useState(entwurf?.solarAn ?? false);
   const [speicherAn, setSpeicherAn] = useState(entwurf?.speicherAn ?? false);
   const [kwp, setKwp] = useState(entwurf?.kwp ?? '');
   const [kwh, setKwh] = useState(entwurf?.kwh ?? '');
@@ -178,7 +180,8 @@ export function AnlageBestaetigen({
   }
 
   const titel = mitBox ? 'So geht es weiter' : 'Was haben Sie?';
-  const unterzeile = 'Zwei Zahlen genügen für die Sonnenprognose. Alles ist freiwillig.';
+  // S6: kein Satz, der Solar voraussetzt („Sonnenprognose“) - die Zahlen gelten der Prognose von Erzeugung und Speicher.
+  const unterzeile = 'Wählen Sie, was zur Anlage gehört - zwei Zahlen genügen für die Prognose. Alles ist freiwillig.';
 
   if (spaeterBestaetigt) {
     return (

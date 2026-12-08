@@ -301,8 +301,9 @@ public class AnlagensteuerungService {
     }
 
     /**
-     * Die Namen, die das Bild nennt (Konzept §3.10): gespeichert wie gelesen, eine leere Anzeige wird vorbelegt,
-     * nie eine vorhandene überschrieben. Eine Einheit, die die Steuerung nicht trägt, ist ein Fehler — nie still
+     * Die Namen, die das Bild nennt (Konzept §3.10): gespeichert wie gelesen. Netzbetreiber und Direktvermarkter sind
+     * nur Vorschläge (Konzept Anlagenarten S1/S2) und belegen kein Feld des Kunden; der Typ einer Einheit belegt eine
+     * leere Anzeige vor, nie eine vorhandene. Eine Einheit, die die Steuerung nicht trägt, ist ein Fehler — nie still
      * umgehängt.
      */
     @Transactional

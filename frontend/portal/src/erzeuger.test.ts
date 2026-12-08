@@ -375,6 +375,17 @@ describe('Engelhardt: Direktvermarkter über die VoltPilot-Box', () => {
     expect(alles).not.toContain('vor Ort');
   });
 
+  it('ohne eingetragenen Namen (Konzept Anlagenarten S2): „Der Direktvermarkter …“ mit Artikel, nie der Name aus dem Bild', () => {
+    const ohneName = (x: EngelhardtLage) => erzeugerLage({ ...erzeugerBeispiel('engelhardt', NOW, x), direktvermarkter: null }, NOW);
+    const dv = ohneName('dv');
+    expect(sp(erzeugerSatz(dv))).toBe('Der Direktvermarkter begrenzt die Anlage auf 40,0 kW. Sie erzeugt 39,8 kW.');
+    expect(sp(erzeugerBlatt(dv, NOW, null).warum[0][1])).toBe('40,0 kW – die Grenze des Direktvermarkters');
+    expect(sp(erzeugerSatz(ohneName('nb')))).toBe(
+      'Der Netzbetreiber begrenzt die Anlage auf 60 %. Sie erzeugt 59,7 kW. Der Direktvermarkter wollte 80,0 kW – der Netzbetreiber hat Vorrang.',
+    );
+    expect(JSON.stringify([erzeugerSatz(dv), erzeugerBlatt(dv, NOW, null)])).not.toContain('luox');
+  });
+
   it('ohne Grenze von luox steht „keine Grenze“ statt „kein Abruf“; ohne Namen bleibt das Wort „Direktvermarkter“', () => {
     const ohne = mit('buettner', (j) => { j.werte[P.dvKanal].wert = 3; j.werte[P.dvBits].wert = 0b01001; });
     const l = erzeugerLage({ ...ohne, direktvermarkter: null }, NOW);

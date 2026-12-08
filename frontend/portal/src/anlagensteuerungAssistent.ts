@@ -344,7 +344,9 @@ export function netzAusKopf(kopf: ErzeugerKopf | null, gespeichert: NetzVermarkt
   const gepflegt = !!gespeichert && (gespeichert.direktvermarkter != null || gespeichert.direktvermarkter_kanal != null
     || gespeichert.einspeisemanagement != null);
   return {
-    direktvermarkter: gespeichert?.direktvermarkter ?? dvBild ?? '',
+    // Konzept Anlagenarten S2 (AK-7 A): der Name aus dem Bild ist nur ein Vorschlag - das Feld bleibt leer, bis der
+    // Kunde ihn übernimmt oder selbst einträgt.
+    direktvermarkter: gespeichert?.direktvermarkter ?? '',
     kanal: gespeichert?.direktvermarkter_kanal ?? (dvBild === '' ? 'keiner' : ''),
     einspeisemanagement: gespeichert?.einspeisemanagement ?? '',
     prozent: gespeichert?.einspeisemanagement_prozent != null ? String(gespeichert.einspeisemanagement_prozent) : '',

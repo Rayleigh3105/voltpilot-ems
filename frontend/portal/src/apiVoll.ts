@@ -1774,6 +1774,9 @@ const weitere = {
     request<void>(`/api/v1/standorte/${encodeURIComponent(standortId)}/netzanschluesse/vorschlaege/${encodeURIComponent(anlageId)}/verwerfen`, { method: 'POST' }),
   netzanschlussAnlegen: (standortId: string, body: NetzanschlussAnfrage) =>
     request<Netzanschluss>(`/api/v1/standorte/${encodeURIComponent(standortId)}/netzanschluesse`, { method: 'POST', body: JSON.stringify(body) }),
+  /** `PUT …/netzanschluesse/{id}`: die ganze Menge - ein fehlendes Feld ist leer; Recht `netzanschluss.verwalten`. */
+  netzanschlussBearbeiten: (standortId: string, id: string, body: NetzanschlussAnfrage) =>
+    request<Netzanschluss>(`/api/v1/standorte/${encodeURIComponent(standortId)}/netzanschluesse/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify(body) }),
   netzanschlussBinden: (standortId: string, id: string, body: NetzanschlussBinden) =>
     request<Netzanschluss>(`/api/v1/standorte/${encodeURIComponent(standortId)}/netzanschluesse/${encodeURIComponent(id)}/anlagen`, { method: 'POST', body: JSON.stringify(body) }),
 

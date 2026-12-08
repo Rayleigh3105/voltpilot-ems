@@ -73,6 +73,7 @@ class VorgabenDbTest {
 
     @Autowired AnlagensteuerungService anlagen;
     @Autowired VorgabenService vorgaben;
+    @Autowired VorgabenRepository vorgabenRepo;
     @Autowired VorgabenLaufRepository laufRepo;
     @Autowired PlatformTransactionManager transaktionen;
     @Autowired ObjectMapper json;
@@ -335,6 +336,23 @@ class VorgabenDbTest {
      * UEMS EZ-9: der Verlauf liest dieselben Vorgaben als Ereignisse und zählt sie „Nach Art“ - als
      * {@code voltpilot_app} unter RLS. Eine Anlage ohne Anlagensteuerung bekommt nichts davon.
      */
+    /**
+     * Konzept Anlagenarten S2 (AK-7 A): Ereignisse und Zählung des Verlaufs nennen den Direktvermarkter nur beim Namen,
+     * den der Kunde eingetragen hat - der Name im Bild ist ein Vorschlag und kein Rückfall.
+     */
+    @Test
+    void derVerlaufNenntDenDirektvermarkterNurBeimEingetragenenNamen() {
+        Welt w = welt("Vorgaben-DV-Name");
+        AnlagensteuerungDto.Anlagensteuerung s = gore(w);
+        als(w.tenant(), () -> anlagen.namenAusBild(s.geraetId(),
+                new AnlagensteuerungDto.NamenAusBild(null, "luox energy", null), "sub-einrichter"));
+        assertThat(als(w.tenant(), () -> vorgabenRepo.direktvermarkterName(w.site()))).isEmpty();
+        int rev = als(w.tenant(), () -> anlagen.netzVermarktung(w.site())).revision();
+        als(w.tenant(), () -> anlagen.netzVermarktungAendern(w.site(),
+                new AnlagensteuerungDto.NetzVermarktungAendern(rev, "Next Kraftwerke", "box", null, null), "sub-kunde"));
+        assertThat(als(w.tenant(), () -> vorgabenRepo.direktvermarkterName(w.site()))).contains("Next Kraftwerke");
+    }
+
     @Test
     void derVerlaufZeigtDieVorgabenAlsEreignisseUndZaehltSieNachArt() {
         Welt w = welt("Vorgaben-Verlauf");

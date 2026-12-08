@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   datenstandZeile,
   direktvermarkterHinweis,
+  direktvermarkterName,
   direktvermarkterWert,
   einheitenZeilen,
   einheitZeilen,
@@ -21,6 +22,7 @@ import {
 import {
   buettner,
   buettnerNv,
+  engelhardtNv,
   buettnerWerte,
   GERAET_BUETTNER,
   GERAET_GORE,
@@ -146,6 +148,19 @@ describe('Strom & Geld: Stammdaten (EZ-10 (3))', () => {
     expect(direktvermarkterHinweis(buettnerNv())).toBe('Die Steuerung nennt „WVV (Stadtwerke Würzburg)“ - angezeigt wird Ihr Name.');
     expect(direktvermarkterWert(goreNv())).toBe('keiner erfasst');
     expect(direktvermarkterHinweis(goreNv())).toBeNull();
+  });
+
+  it('Konzept Anlagenarten S2: der Name aus dem Bild ist nur ein Vorschlag - kein Eintrag, kein Rückfall', () => {
+    // Engelhardt vor der Rücksprache mit dem Kunden: die Steuerung nennt „luox energy“, eingetragen ist nichts.
+    const offen = { ...engelhardtNv(), direktvermarkter: null };
+    expect(direktvermarkterName(offen)).toBeNull();
+    expect(direktvermarkterWert(offen)).toBe('noch nicht festgelegt · über die VoltPilot-Box');
+    expect(direktvermarkterHinweis(offen)).toBe('Die Steuerung nennt „luox energy“ – erst übernehmen, wenn er vereinbart ist.');
+    expect(steuerSatz({ ...offen, direktvermarkter_kanal: null }, werteJe(null))).toBe(
+      'VoltPilot liest diese Anlage nur. Gesteuert wird sie vom Netzbetreiber N-ERGIE Netz GmbH.',
+    );
+    // Ein gespeicherter Eintrag bleibt, was er ist (AK-7: Engelhardt wird nur von Hand geleert).
+    expect(direktvermarkterName(engelhardtNv())).toBe('luox energy');
   });
 
   it('Einspeisemanagement in Worten, die Prozentgrenze nur statisch', () => {

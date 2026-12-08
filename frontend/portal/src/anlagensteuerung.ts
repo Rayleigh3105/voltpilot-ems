@@ -216,14 +216,22 @@ export function netzbetreiberName(nv: NetzVermarktung | null | undefined): strin
   return nv?.netzbetreiber ?? nv?.namen_aus_bild?.netzbetreiber ?? null;
 }
 
-/** Der Direktvermarkter: die Anzeige der Stammdaten, sonst aus dem Bild. */
+/**
+ * Der Direktvermarkter: nur der Name, den der Kunde eingetragen hat. Der Name im Bild ist ein Vorschlag (Konzept
+ * Anlagenarten S2, AK-7 A) - ob er der vereinbarte Partner ist, weiß nur der Kunde. Ohne Eintrag: `null`.
+ */
 export function direktvermarkterName(nv: NetzVermarktung | null | undefined): string | null {
-  return nv?.direktvermarkter ?? nv?.namen_aus_bild?.direktvermarkter ?? null;
+  return nv?.direktvermarkter ?? null;
+}
+
+/** Der Satz zum Namen, den die Steuerung im Bild nennt: ein Vorschlag, nie ein Eintrag. */
+export function direktvermarkterVorschlag(bild: string): string {
+  return `Die Steuerung nennt „${bild}“ – erst übernehmen, wenn er vereinbart ist.`;
 }
 
 /**
  * Hat die Anlage einen Direktvermarkter? Gemessen geht vor: der Kanal des Bilds (`d_kanal` 0 = keiner).
- * Ohne Messung zählen die Stammdaten (Kanal oder Name).
+ * Ohne Messung zählen die Stammdaten (Kanal oder eingetragener Name); der Name im Bild allein zählt nicht.
  */
 export function hatDirektvermarkter(nv: NetzVermarktung | null | undefined, je: WerteJe): boolean {
   const kanal = wertVon(je, PUNKT.dvKanal);
@@ -466,7 +474,8 @@ export const KANAL_OPTIONEN: { value: DirektvermarkterKanal; label: string; sub:
 ];
 
 export function direktvermarkterWert(nv: NetzVermarktung): string {
-  const name = nv.direktvermarkter ?? 'keiner erfasst';
+  // Nennt die Steuerung einen Namen, ist der Partner nur noch nicht festgelegt - „keiner“ wäre eine Behauptung.
+  const name = nv.direktvermarkter ?? (nv.namen_aus_bild?.direktvermarkter ? 'noch nicht festgelegt' : 'keiner erfasst');
   return nv.direktvermarkter_kanal ? `${name} · ${KANAL_WORT[nv.direktvermarkter_kanal]}` : name;
 }
 
@@ -483,11 +492,14 @@ function gleich(a: string, b: string): boolean {
   return n(a) === n(b);
 }
 
-/** Weicht die Anzeige des Direktvermarkters vom Namen im Bild ab, sagt es ein Hinweis - nie ein Überschreiben. */
+/**
+ * Was die Steuerung über den Direktvermarkter sagt: ohne Eintrag ein Vorschlag (S2), bei abweichendem Eintrag ein
+ * Hinweis - nie ein Überschreiben.
+ */
 export function direktvermarkterHinweis(nv: NetzVermarktung): string | null {
   const bild = nv.namen_aus_bild?.direktvermarkter ?? null;
   if (!bild) return null;
-  if (!nv.direktvermarkter) return `Die Steuerung nennt „${bild}“; hier ist keiner eingetragen.`;
+  if (!nv.direktvermarkter) return direktvermarkterVorschlag(bild);
   return gleich(bild, nv.direktvermarkter) ? null : `Die Steuerung nennt „${bild}“ - angezeigt wird Ihr Name.`;
 }
 
