@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Badge } from '../../../designsystem/components/core/Badge';
 import { Button } from '../../../designsystem/components/core/Button';
-import { Icon } from '../../../designsystem/components/core/Icon';
 import { ApiError } from '../../api';
 import { adminApi } from '../../admin/adminApi';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
@@ -69,18 +68,16 @@ export function FernNeustartKarte({ boxRef }: { boxRef: string }) {
     ? sperrSatz(stand.stufen[0]) : null;
 
   return (
-    <section className="vp-fw-sektion" data-testid="akte-fern-neustart" aria-labelledby="akte-fern-neustart-titel">
-      <div className="vp-fw-sektion-kopf">
-        <h2 id="akte-fern-neustart-titel"><Icon name="refresh-cw" size={18} /> Fern-Neustart</h2>
-      </div>
-      <p className="vp-muted">
+    <section className="vp-fw-karte" data-testid="akte-fern-neustart" aria-labelledby="akte-fern-neustart-titel">
+      <h3 id="akte-fern-neustart-titel">Fern-Neustart</h3>
+      <p className="vp-muted" style={{ margin: 0 }}>
         Über die Cloud-Verbindung der Box, nur diese drei Stufen - kein freier Befehl. Die Box quittiert Empfang
         und Ausführung.
       </p>
       {fehler && <p className="vp-alert vp-alert-err" role="alert">{fehler}</p>}
       {stand && (
         <>
-          {gemeinsam && <p data-testid="fern-neustart-grund">{gemeinsam}</p>}
+          {gemeinsam && <p data-testid="fern-neustart-grund" style={{ margin: 0 }}>{gemeinsam}</p>}
           <div className="vp-fn-stufen">
             {stand.stufen.map((s) => {
               const satz = gemeinsam ? null : sperrSatz(s);
