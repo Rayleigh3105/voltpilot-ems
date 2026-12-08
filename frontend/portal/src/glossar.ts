@@ -999,6 +999,13 @@ export const KOPPEL_QUITTUNG = 'Quittung der Steuerung';
 export const KOPPEL_WIRKSAM = 'Wirksam laut Steuerung';
 export const KOPPEL_SCHALT_TEST = 'Schalt-Test';
 
+/**
+ * **Ausstattung** einer Anlage (Konzept vp-portal-anlagenarten-konzept, AK-1/AK-2/AK-8 = A): was zur Anlage gehört,
+ * als Menge von Arten aus der festen Liste in `ausstattung.ts` (Vertrag `docs/contracts/anlage-ausstattung-v1.md`).
+ * Glossar: `docs/fachmodell/glossar.md` › Ausstattung · Angabe · Befund. Die Flächen folgen mit P3–P7.
+ */
+export const AUSSTATTUNG = 'Ausstattung';
+
 /** Der Zwischenstand im Schritt „Anschluss“: der Weg ist gespeichert, das Gerät entsteht erst am Ende. */
 export function anschlussGespeichert(kennzeichen: string, abschluss: string): string {
   return `${UEMS_ANSCHLUSS} gespeichert (Kennung ${kennzeichen}). Das Gerät entsteht erst mit „${abschluss}“.`;

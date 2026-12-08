@@ -1,0 +1,73 @@
+{
+  "beschreibung": "Ausstattung einer Anlage (Vertrag anlage-ausstattung-v1.md, Konzept vp-portal-anlagenarten-konzept, AK-2 A und AK-8 A vom 08.12.2026): die geschlossene Liste der Arten mit ihren Eigenschaften, die Prüfung einer Angabe, die Fähigkeiten, die Ableitung aus vorhandenen Daten und die wirksame Ausstattung. Zwillinge: AusstattungRegel.java (API, liest alle Abschnitte) und ausstattung.ts (Portal, liest arten, vokabular, angaben und faehigkeiten). Eine neue Art ist eine Zeile mehr in arten, in beiden Zwillingen und im CHECK site_ausstattung_chk.",
+  "fassung": "1.0",
+  "arten": [
+    { "id": "solar", "wort": "Solar", "rolle": "erzeugt", "groessen": ["kWp"], "prognose": "sonne", "katalog": ["wechselrichter_speicher"], "allein": false },
+    { "id": "bhkw", "wort": "BHKW / Biogas", "rolle": "erzeugt", "groessen": ["kW elektrisch"], "prognose": "keine", "katalog": ["anlagensteuerung"], "allein": false },
+    { "id": "wind", "wort": "Wind", "rolle": "erzeugt", "groessen": ["kW"], "prognose": "keine", "katalog": ["anlagensteuerung", "stromzaehler"], "allein": false },
+    { "id": "wasserkraft", "wort": "Wasserkraft", "rolle": "erzeugt", "groessen": ["kW"], "prognose": "keine", "katalog": ["anlagensteuerung", "stromzaehler"], "allein": false },
+    { "id": "batteriespeicher", "wort": "Batteriespeicher", "rolle": "speichert", "groessen": ["kWh", "kW"], "prognose": "keine", "katalog": ["wechselrichter_speicher"], "allein": false },
+    { "id": "wallbox", "wort": "Wallbox", "rolle": "verbraucht_steuerbar", "groessen": ["kW"], "prognose": "verbrauch", "katalog": ["wallbox"], "allein": false },
+    { "id": "waermepumpe", "wort": "Wärmepumpe", "rolle": "verbraucht_steuerbar", "groessen": ["kW"], "prognose": "verbrauch", "katalog": ["waermepumpe"], "allein": false },
+    { "id": "heizstab", "wort": "Heizstab", "rolle": "verbraucht_steuerbar", "groessen": ["kW"], "prognose": "verbrauch", "katalog": ["heizstab"], "allein": false },
+    { "id": "nur_verbrauch", "wort": "Nur Verbrauch", "rolle": "keine", "groessen": [], "prognose": "verbrauch", "katalog": ["stromzaehler"], "allein": true }
+  ],
+  "vokabular": {
+    "rolle": ["erzeugt", "speichert", "verbraucht_steuerbar", "keine"],
+    "prognose": ["sonne", "verbrauch", "keine"],
+    "katalog": ["wechselrichter_speicher", "anlagensteuerung", "stromzaehler", "wallbox", "waermepumpe", "heizstab"],
+    "grund": ["leer", "unbekannt", "nicht_allein"],
+    "quelle": ["angabe", "abgeleitet", "unbekannt"],
+    "beleg": ["asset", "registerbild", "messung", "geraet"]
+  },
+  "angaben": [
+    { "fall": "A1 eine Art", "eingabe": ["bhkw"], "gueltig": true, "normal": ["bhkw"] },
+    { "fall": "A2 Reihenfolge folgt der Liste", "eingabe": ["wallbox", "batteriespeicher", "solar"], "gueltig": true, "normal": ["solar", "batteriespeicher", "wallbox"] },
+    { "fall": "A3 doppelt zählt einmal", "eingabe": ["wind", "wind", "wasserkraft"], "gueltig": true, "normal": ["wind", "wasserkraft"] },
+    { "fall": "A4 nur Verbrauch allein ist eine Angabe", "eingabe": ["nur_verbrauch"], "gueltig": true, "normal": ["nur_verbrauch"] },
+    { "fall": "A5 alle Arten außer nur Verbrauch", "eingabe": ["heizstab", "waermepumpe", "wallbox", "batteriespeicher", "wasserkraft", "wind", "bhkw", "solar"], "gueltig": true, "normal": ["solar", "bhkw", "wind", "wasserkraft", "batteriespeicher", "wallbox", "waermepumpe", "heizstab"] },
+    { "fall": "A6 leer ist keine Angabe", "eingabe": [], "gueltig": false, "grund": "leer" },
+    { "fall": "A7 unbekannte Art", "eingabe": ["solar", "pv"], "gueltig": false, "grund": "unbekannt" },
+    { "fall": "A8 Groß und Klein zählt", "eingabe": ["Solar"], "gueltig": false, "grund": "unbekannt" },
+    { "fall": "A9 nur Verbrauch mit Wallbox", "eingabe": ["nur_verbrauch", "wallbox"], "gueltig": false, "grund": "nicht_allein" },
+    { "fall": "A10 nur Verbrauch doppelt bleibt allein", "eingabe": ["nur_verbrauch", "nur_verbrauch"], "gueltig": true, "normal": ["nur_verbrauch"] }
+  ],
+  "faehigkeiten": [
+    { "fall": "F1 Engelhardt: Biogas-BHKW", "arten": ["bhkw"], "erwartet": { "erzeugt": true, "sonne": false, "erzeugtOhneSonne": true, "speichert": false, "steuerbareVerbraucher": false, "prognosen": [] } },
+    { "fall": "F2 PV-Haushalt mit Speicher und Wallbox", "arten": ["solar", "batteriespeicher", "wallbox"], "erwartet": { "erzeugt": true, "sonne": true, "erzeugtOhneSonne": false, "speichert": true, "steuerbareVerbraucher": true, "prognosen": ["sonne", "verbrauch"] } },
+    { "fall": "F3 Haushalt ohne PV: Wärmepumpe und Wallbox", "arten": ["wallbox", "waermepumpe"], "erwartet": { "erzeugt": false, "sonne": false, "erzeugtOhneSonne": false, "speichert": false, "steuerbareVerbraucher": true, "prognosen": ["verbrauch"] } },
+    { "fall": "F4 nur Verbrauch", "arten": ["nur_verbrauch"], "erwartet": { "erzeugt": false, "sonne": false, "erzeugtOhneSonne": false, "speichert": false, "steuerbareVerbraucher": false, "prognosen": ["verbrauch"] } },
+    { "fall": "F5 Solar und BHKW gemischt", "arten": ["solar", "bhkw"], "erwartet": { "erzeugt": true, "sonne": true, "erzeugtOhneSonne": true, "speichert": false, "steuerbareVerbraucher": false, "prognosen": ["sonne"] } },
+    { "fall": "F6 nur Speicher", "arten": ["batteriespeicher"], "erwartet": { "erzeugt": false, "sonne": false, "erzeugtOhneSonne": false, "speichert": true, "steuerbareVerbraucher": false, "prognosen": [] } },
+    { "fall": "F7 Wind mit Heizstab", "arten": ["wind", "heizstab"], "erwartet": { "erzeugt": true, "sonne": false, "erzeugtOhneSonne": true, "speichert": false, "steuerbareVerbraucher": true, "prognosen": ["verbrauch"] } }
+  ],
+  "ableitung_regeln": {
+    "beschreibung": "Woraus eine Anlage ohne Angabe ihre Ausstattung beim Lesen bekommt (AK-8 A). Je Quelle bildet ein Wort auf Arten ab; jedes andere Wort trägt nichts bei. Nie entsteht nur_verbrauch: ohne jeden Beleg bleibt die Ausstattung unbekannt.",
+    "asset": { "pv": ["solar"], "battery": ["batteriespeicher"], "bhkw": ["bhkw"] },
+    "registerbild": { "pv": ["solar"], "bhkw": ["bhkw"], "gemischt": ["solar", "bhkw"] },
+    "messung": { "pv": ["solar"], "storage": ["batteriespeicher"] },
+    "geraet": { "ev-charger": ["wallbox"], "wallbox": ["wallbox"], "heat-pump-sgready": ["waermepumpe"], "heating-rod": ["heizstab"] },
+    "befund": ["registerbild", "messung", "geraet"]
+  },
+  "ableitung": [
+    { "fall": "B1 nichts vorhanden bleibt unbekannt", "bestand": { "asset": [], "registerbild": [], "messung": [], "geraet": [] }, "erwartet": [] },
+    { "fall": "B2 PV-Haushalt aus Stammdaten und Messung", "bestand": { "asset": ["pv", "battery"], "registerbild": [], "messung": ["pv", "storage", "grid", "consumer"], "geraet": ["battery-hybrid", "grid-meter", "house-load", "ev-charger"] }, "erwartet": [ { "art": "solar", "belege": ["asset", "messung"] }, { "art": "batteriespeicher", "belege": ["asset", "messung"] }, { "art": "wallbox", "belege": ["geraet"] } ] },
+    { "fall": "B3 Engelhardt: BHKW über Stammdaten und Registerbild", "bestand": { "asset": ["bhkw"], "registerbild": ["bhkw"], "messung": [], "geraet": ["anlagensteuerung", "grid-meter"] }, "erwartet": [ { "art": "bhkw", "belege": ["asset", "registerbild"] } ] },
+    { "fall": "B4 Registerbild gemischt", "bestand": { "asset": [], "registerbild": ["gemischt"], "messung": [], "geraet": ["anlagensteuerung"] }, "erwartet": [ { "art": "solar", "belege": ["registerbild"] }, { "art": "bhkw", "belege": ["registerbild"] } ] },
+    { "fall": "B5 Wärmepumpe und Heizstab nur als Gerät", "bestand": { "asset": [], "registerbild": [], "messung": ["consumer"], "geraet": ["heat-pump-sgready", "heating-rod", "house-load"] }, "erwartet": [ { "art": "waermepumpe", "belege": ["geraet"] }, { "art": "heizstab", "belege": ["geraet"] } ] },
+    { "fall": "B6 unbekannte Wörter tragen nichts bei", "bestand": { "asset": ["wind_turbine"], "registerbild": ["wasser"], "messung": ["grid", "charging"], "geraet": ["modbus-device", "pump", "generic-load", "sub-meter"] }, "erwartet": [] },
+    { "fall": "B7 Wallbox als Wallbox-Typ und Ladepunkt nur einmal", "bestand": { "asset": [], "registerbild": [], "messung": [], "geraet": ["wallbox", "ev-charger"] }, "erwartet": [ { "art": "wallbox", "belege": ["geraet"] } ] },
+    { "fall": "B8 Speicher nur aus den Stammdaten", "bestand": { "asset": ["battery"], "registerbild": [], "messung": [], "geraet": [] }, "erwartet": [ { "art": "batteriespeicher", "belege": ["asset"] } ] }
+  ],
+  "wirksam": [
+    { "fall": "W1 ohne Angabe und ohne Beleg: unbekannt, keine Null", "angabe": null, "abgeleitet": [], "erwartet": { "arten": null, "quelle": "unbekannt" } },
+    { "fall": "W2 ohne Angabe: abgeleitet", "angabe": null, "abgeleitet": [ { "art": "bhkw", "belege": ["asset", "registerbild"] } ], "erwartet": { "arten": ["bhkw"], "quelle": "abgeleitet" } },
+    { "fall": "W3 ohne Angabe: auch nur aus Stammdaten", "angabe": null, "abgeleitet": [ { "art": "solar", "belege": ["asset"] } ], "erwartet": { "arten": ["solar"], "quelle": "abgeleitet" } },
+    { "fall": "W4 Angabe gilt", "angabe": ["bhkw"], "abgeleitet": [], "erwartet": { "arten": ["bhkw"], "quelle": "angabe" } },
+    { "fall": "W5 der Befund ergänzt die Angabe", "angabe": ["bhkw"], "abgeleitet": [ { "art": "solar", "belege": ["registerbild"] }, { "art": "wallbox", "belege": ["geraet"] } ], "erwartet": { "arten": ["solar", "bhkw", "wallbox"], "quelle": "angabe" } },
+    { "fall": "W6 Stammdaten allein ergänzen eine Angabe nicht", "angabe": ["bhkw"], "abgeleitet": [ { "art": "solar", "belege": ["asset"] } ], "erwartet": { "arten": ["bhkw"], "quelle": "angabe" } },
+    { "fall": "W7 der Befund hat Vorrang vor nur Verbrauch", "angabe": ["nur_verbrauch"], "abgeleitet": [ { "art": "solar", "belege": ["asset", "messung"] } ], "erwartet": { "arten": ["solar"], "quelle": "angabe" } },
+    { "fall": "W8 nur Verbrauch bleibt ohne Befund", "angabe": ["nur_verbrauch"], "abgeleitet": [ { "art": "batteriespeicher", "belege": ["asset"] } ], "erwartet": { "arten": ["nur_verbrauch"], "quelle": "angabe" } },
+    { "fall": "W9 dieselbe Art aus Angabe und Befund zählt einmal", "angabe": ["solar", "batteriespeicher"], "abgeleitet": [ { "art": "solar", "belege": ["asset", "messung"] } ], "erwartet": { "arten": ["solar", "batteriespeicher"], "quelle": "angabe" } }
+  ]
+}

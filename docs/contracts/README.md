@@ -21,6 +21,7 @@ flowchart LR
 | Status-Herzschlag: Gerät der Box im Update-Block (Modell, Architektur, Edge-Light-Loader; Geräte & Updates G8) | [Vertrag](v2/box-geraet.md), [Vektoren](v2/box-geraet-vectors.json) |
 | Vorsprung mit Bestand je Anlage (api → Optimierer, Vorsprung-Budget NS-2 A) | [Vertrag](steuerung-vorsprung-v1.md), Tabelle `steuerung_vorsprung` |
 | Einspeisevergütung je eingespeister kWh: Angabe des Kunden über dem EEG-Satzplan (Optimierer, Erlöse, Karte im Portal) | [Vektoren](einspeiseverguetung-vectors.json), Spalte `site.einspeiseverguetung_ct_kwh`, Route `/api/v1/sites/{siteId}/einspeiseverguetung` |
+| Ausstattung einer Anlage: „Was gehört zu Ihrer Anlage?“ – Arten mit Eigenschaften, Angabe, Ableitung für den Bestand, Fähigkeiten (API und Portal) | [Vertrag](anlage-ausstattung-v1.md), [Vektoren](anlage-ausstattung-vectors.json), Spalten `site.ausstattung`/`site.ausstattung_angegeben_am`, Route `/api/v1/sites/{siteId}/ausstattung` |
 | Provisioning | [Hello-/Config-Vertrag](mqtt-provisioning.schema.json) |
 | Kennung einer Box (`edge-` + Prüfzeichen; Box, API und Portal) | [Vektoren](edge-ref-vectors.json) |
 | v2: Entitäten, Flows, Verbraucher und Messpunkte | [v2-Übersicht](v2/README.md) |
