@@ -23,6 +23,7 @@ import (
 
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/geraetesuche"
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/geraetesuche/geraetesim"
+	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/probe"
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/solarmanv5/v5sim"
 )
 
@@ -474,5 +475,104 @@ func TestAbbruchBehaeltDieFunde(t *testing.T) {
 		}
 	case <-time.After(5 * time.Second):
 		t.Fatal("a cancelled search did not stop")
+	}
+}
+
+// The WLAN way (relayd pseudo bridge): the customer network lives on the WLAN
+// client, the devices at the box's LAN port sit in its /24 but the kernel
+// lists them on br-lan (26.11., Seegmüller: KACO .169 and Huawei dongle .170
+// on br-lan). They count for the customer network; an entry on the network's
+// own interface wins over the bridge's, the box's own address stays out, and
+// another interface does not count.
+func TestEdgeLightWlanWegFindetGeraeteAmLanPort(t *testing.T) {
+	n := neuesTestnetz()
+	kaco := n.modbus(t, "192.168.2.169:502")
+	kaco.SunSpec(1, 40000, "KACO new energy", "blueplanet 10.0 TL3", "V5.12", "10101234")
+	routen := []Route{
+		{Schnittstelle: "phy0-sta0", Ziel: netip.MustParsePrefix("0.0.0.0/0"), Gateway: netip.MustParseAddr("192.168.2.1")},
+		{Schnittstelle: "phy0-sta0", Ziel: netip.MustParsePrefix("192.168.2.0/24")},
+		{Schnittstelle: "br-lan", Ziel: netip.MustParsePrefix("10.213.0.0/24")},
+	}
+	arp := []Nachbar{
+		{IP: netip.MustParseAddr("192.168.2.169"), MAC: mac("00:11:22:01:02:03"), Schnittstelle: "br-lan"},
+		{IP: netip.MustParseAddr("192.168.2.170"), MAC: mac("00:11:22:01:02:04"), Schnittstelle: "br-lan"},
+		// The same address on both: the WLAN side's entry (a phone) wins.
+		{IP: netip.MustParseAddr("192.168.2.171"), MAC: mac("da:a1:19:01:02:03"), Schnittstelle: "phy0-sta0"},
+		{IP: netip.MustParseAddr("192.168.2.171"), MAC: mac("00:11:22:01:02:05"), Schnittstelle: "br-lan"},
+		// The relay's local address is the box's own WLAN address.
+		{IP: netip.MustParseAddr("192.168.2.150"), MAC: mac("00:11:22:01:02:06"), Schnittstelle: "br-lan"},
+		{IP: netip.MustParseAddr("192.168.2.172"), MAC: mac("00:11:22:01:02:07"), Schnittstelle: "wg0"},
+	}
+	u := Umgebung{BoxArt: geraetesuche.BoxArtEdgeLight, Dial: n.dial, Takt: testTakt,
+		Schnittstellen: func() ([]Schnittstelle, error) {
+			return []Schnittstelle{
+				{Name: "phy0-sta0", Prefixe: []netip.Prefix{netip.MustParsePrefix("192.168.2.150/24")}},
+				{Name: "br-lan", Prefixe: []netip.Prefix{netip.MustParsePrefix("10.213.0.1/24")}},
+			}, nil
+		},
+		Routen:   func() ([]Route, error) { return routen, nil },
+		Nachbarn: func() ([]Nachbar, error) { return arp, nil },
+	}
+	l, grund := Neu(u, nil)
+	if grund != "" {
+		t.Fatal(grund)
+	}
+	aus := l.Suche(context.Background())
+	if err := ergebnisAus(aus).Pruefe(geraetesuche.BoxArtEdgeLight); err != nil {
+		t.Fatalf("the box would send a result the contract refuses: %v", err)
+	}
+	if len(aus.Netze) != 2 || aus.Netze[0].Rolle != "kundennetz" || aus.Netze[0].Netz != "192.168.2.0/24" {
+		t.Fatalf("networks: %+v", aus.Netze)
+	}
+	if aus.Netze[0].Aktiv != 3 {
+		t.Fatalf("aktiv: %d, want .169, .170 and .171", aus.Netze[0].Aktiv)
+	}
+	if k := fundVon(t, aus.Funde, "sunspec:10101234"); k.Verbindung.IP != "192.168.2.169" {
+		t.Fatalf("kaco: %+v", k)
+	}
+	if *aus.Weitere.TelefonTablet != 1 || *aus.Weitere.Unbekannt != 1 {
+		t.Fatalf("weitere: telefon %d, unbekannt %d", *aus.Weitere.TelefonTablet, *aus.Weitere.Unbekannt)
+	}
+	if len(aus.Weitere.UnbekannteGeraete) != 1 || aus.Weitere.UnbekannteGeraete[0].IP != "192.168.2.170" {
+		t.Fatalf("unbekannte_geraete: %+v", aus.Weitere.UnbekannteGeraete)
+	}
+	if n.wurdeGewaehlt("192.168.2.150:") || n.wurdeGewaehlt("192.168.2.172:") {
+		t.Fatal("dialed the box itself or a neighbour of another interface")
+	}
+}
+
+// Which interface an ARP entry may come from, in both ways of Edge Light.
+func TestUeberSchnittstelleKabelUndWlan(t *testing.T) {
+	wahl := func(rolle, netz, schnittstelle string) netzwahl {
+		return netzwahl{netz: geraetesuche.Netz{Rolle: rolle, Erreichbar: true},
+			bereich: probe.Bereich{Netz: netip.MustParsePrefix(netz)}, schnittstelle: schnittstelle}
+	}
+	faelle := []struct {
+		name            string
+		wahl            []netzwahl
+		ip, nach        string
+		gilt, ueberBrue bool
+	}{
+		{"kabel: kundennetz direkt", []netzwahl{wahl("kundennetz", "192.168.178.0/24", "eth0"), wahl("box_netz", "192.168.2.0/24", "br-lan")},
+			"192.168.178.40", "eth0", true, false},
+		{"kabel: box_netz direkt", []netzwahl{wahl("kundennetz", "192.168.178.0/24", "eth0"), wahl("box_netz", "192.168.2.0/24", "br-lan")},
+			"192.168.2.40", "br-lan", true, false},
+		{"kabel: box_netz über anderes", []netzwahl{wahl("kundennetz", "192.168.178.0/24", "eth0"), wahl("box_netz", "192.168.2.0/24", "br-lan")},
+			"192.168.2.40", "eth0", false, false},
+		{"wlan: am LAN-Port", []netzwahl{wahl("kundennetz", "192.168.2.0/24", "phy0-sta0"), wahl("box_netz", "10.213.0.0/24", "br-lan")},
+			"192.168.2.170", "br-lan", true, true},
+		{"wlan: im WLAN", []netzwahl{wahl("kundennetz", "192.168.2.0/24", "phy0-sta0"), wahl("box_netz", "10.213.0.0/24", "br-lan")},
+			"192.168.2.1", "phy0-sta0", true, false},
+		{"wlan: fremde Schnittstelle", []netzwahl{wahl("kundennetz", "192.168.2.0/24", "phy0-sta0"), wahl("box_netz", "10.213.0.0/24", "br-lan")},
+			"192.168.2.172", "wg0", false, false},
+		{"box_netz nimmt keine Brücke", []netzwahl{wahl("kundennetz", "192.168.178.0/24", "eth0"), wahl("box_netz", "192.168.2.0/24", "eth1")},
+			"192.168.2.40", "br-lan", false, false},
+	}
+	for _, f := range faelle {
+		l := &Lauf{wahl: f.wahl}
+		gilt, bruecke := l.ueberSchnittstelle(Nachbar{IP: netip.MustParseAddr(f.ip), Schnittstelle: f.nach})
+		if gilt != f.gilt || bruecke != f.ueberBrue {
+			t.Errorf("%s: gilt %v bruecke %v", f.name, gilt, bruecke)
+		}
 	}
 }

@@ -430,9 +430,16 @@ func (l *Lauf) nachbarnFinden(ctx context.Context) []*geraet {
 
 	if l.u.Nachbarn != nil {
 		if eintraege, err := l.u.Nachbarn(); err == nil {
+			// An entry on the network's own interface wins over one the
+			// relay pseudo bridge lists for the same address.
+			direkt := map[netip.Addr]bool{}
 			for _, n := range eintraege {
-				if probeZiel(n.IP, l.bereiche) != "" || !l.ueberSchnittstelle(n) {
+				gilt, bruecke := l.ueberSchnittstelle(n)
+				if probeZiel(n.IP, l.bereiche) != "" || !gilt || (bruecke && direkt[n.IP]) {
 					continue
+				}
+				if !bruecke {
+					direkt[n.IP] = true
 				}
 				g := neu(n.IP)
 				g.alive, g.mac = true, n.MAC
@@ -486,14 +493,30 @@ func (l *Lauf) nachbarnFinden(ctx context.Context) []*geraet {
 	return werte(geraete)
 }
 
+// brueckeLAN is Edge Light's LAN bridge: the box's LAN port.
+const brueckeLAN = "br-lan"
+
 // ueberSchnittstelle: an ARP entry counts for the network of its interface.
-func (l *Lauf) ueberSchnittstelle(n Nachbar) bool {
+// In the WLAN way (relayd pseudo bridge between br-lan and the WLAN client,
+// edge-light wlan-anschluss.sh) the devices at the box's LAN port sit in the
+// customer network's /24, yet the kernel lists them on br-lan (26.11.: KACO
+// and Huawei dongle at Seegmüller). A br-lan entry in a customer network that
+// lives on another interface can only come from that bridge, so it counts for
+// the customer network too; bruecke says it came that way. The cable way is
+// untouched: there the customer network has no br-lan neighbours.
+func (l *Lauf) ueberSchnittstelle(n Nachbar) (gilt, bruecke bool) {
 	for _, w := range l.wahl {
 		if w.netz.Erreichbar && w.bereich.Netz.Contains(n.IP) {
-			return n.Schnittstelle == "" || w.schnittstelle == "" || n.Schnittstelle == w.schnittstelle
+			if n.Schnittstelle == "" || w.schnittstelle == "" || n.Schnittstelle == w.schnittstelle {
+				return true, false
+			}
+			if w.netz.Rolle == "kundennetz" && n.Schnittstelle == brueckeLAN {
+				return true, true
+			}
+			return false, false
 		}
 	}
-	return false
+	return false, false
 }
 
 // wege lists the multicast ways this search may run.
