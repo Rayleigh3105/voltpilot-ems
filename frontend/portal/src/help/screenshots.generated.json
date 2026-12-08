@@ -28,6 +28,30 @@
       }
     ]
   },
+  "cockpit-zuhause": {
+    "title": "Cockpit eines Haushalts: „Heute“ neben dem Energiefluss",
+    "file": "cockpit-zuhause.png",
+    "width": 1192,
+    "height": 1320,
+    "alt": "Cockpit eines Haushalts: „Heute“ neben dem Energiefluss. Aufnahme des VoltPilot-Portals mit fiktiven Daten. Die nummerierten Stellen werden unter dem Bild erklärt.",
+    "callouts": [
+      {
+        "x": 64.74,
+        "y": 21.23,
+        "text": "Wie viel Ihres Stroms heute aus eigener Sonne kam, vom Morgen bis jetzt."
+      },
+      {
+        "x": 64.74,
+        "y": 28.91,
+        "text": "Woher der Verbrauch kam: Sonne, Speicher oder Netz. Darunter, wohin die Sonne ging."
+      },
+      {
+        "x": 4.36,
+        "y": 95.96,
+        "text": "Der Betrag „Unterm Strich“ steht als ruhige Zeile am Ende; ein Tipp öffnet die Erlöse."
+      }
+    ]
+  },
   "orientierung": {
     "title": "Navigation auf dem Rechner",
     "file": "orientierung.png",
@@ -85,22 +109,22 @@
     "title": "Eine Anlage einrichten",
     "file": "anlage-anlegen.png",
     "width": 1192,
-    "height": 1263,
+    "height": 1116,
     "alt": "Eine Anlage einrichten. Aufnahme des VoltPilot-Portals mit fiktiven Daten. Die nummerierten Stellen werden unter dem Bild erklärt.",
     "callouts": [
       {
-        "x": 31.63,
-        "y": 35.26,
+        "x": 7.8,
+        "y": 32.59,
         "text": "Wo steht die Anlage? Am selben Ort oder an einer anderen Adresse - die Wahl nennt ihre Folge."
       },
       {
-        "x": 31.63,
-        "y": 61.91,
+        "x": 7.8,
+        "y": 62.74,
         "text": "Ein Name, unter dem Sie die Anlage wiederfinden."
       },
       {
-        "x": 31.63,
-        "y": 87.09,
+        "x": 7.8,
+        "y": 85.39,
         "text": "Mit Weiter entsteht die Anlage, und es geht zur Box."
       }
     ]
@@ -109,22 +133,22 @@
     "title": "Die Geräte-ID zuordnen",
     "file": "box-verbinden.png",
     "width": 640,
-    "height": 566,
+    "height": 523,
     "alt": "Die Geräte-ID zuordnen. Aufnahme des VoltPilot-Portals mit fiktiven Daten. Die nummerierten Stellen werden unter dem Bild erklärt.",
     "callouts": [
       {
         "x": 8.28,
-        "y": 56.12,
+        "y": 52.48,
         "text": "Übertragen Sie die vollständige VoltPilot-Geräte-ID."
       },
       {
         "x": 8.28,
-        "y": 72.26,
+        "y": 69.95,
         "text": "Prüfen Sie die Anlage, der die Box zugeordnet werden soll."
       },
       {
         "x": 59.92,
-        "y": 90.44,
+        "y": 89.64,
         "text": "Das Hinzufügen ordnet die Box zu; die Datenverbindung prüfen Sie anschließend."
       }
     ]
@@ -133,22 +157,22 @@
     "title": "Geräte-ID auf dem Telefon eingeben",
     "file": "box-verbinden-mobil.png",
     "width": 390,
-    "height": 844,
+    "height": 598,
     "alt": "Geräte-ID auf dem Telefon eingeben. Aufnahme des VoltPilot-Portals mit fiktiven Daten. Die nummerierten Stellen werden unter dem Bild erklärt.",
     "callouts": [
       {
         "x": 13.33,
-        "y": 42.72,
+        "y": 49.37,
         "text": "Die Geräte-ID bleibt während der Eingabe sichtbar."
       },
       {
         "x": 13.33,
-        "y": 53.55,
+        "y": 64.66,
         "text": "Die gewählte Anlage bestimmt den Standort der Zuordnung."
       },
       {
         "x": 13.33,
-        "y": 93.7,
+        "y": 81.88,
         "text": "Die Abschlussaktion bleibt am unteren Rand erreichbar."
       }
     ]
@@ -182,6 +206,35 @@
       }
     ]
   },
+  "fahrplan-uhr": {
+    "title": "Fahrplan am Telefon: die Uhr",
+    "file": "fahrplan-uhr.png",
+    "width": 390,
+    "height": 844,
+    "alt": "Fahrplan am Telefon: die Uhr. Aufnahme des VoltPilot-Portals mit fiktiven Daten. Die nummerierten Stellen werden unter dem Bild erklärt.",
+    "callouts": [
+      {
+        "x": 9.23,
+        "y": 18.84,
+        "text": "Hier wechseln Sie zwischen gestern, heute und morgen."
+      },
+      {
+        "x": 9.23,
+        "y": 25.47,
+        "text": "Was der Speicher gerade tut. Ein Tipp zeigt, warum."
+      },
+      {
+        "x": 12.05,
+        "y": 33.94,
+        "text": "Die Uhr geht wie jede andere. Der Ring zeigt, was ab jetzt kommt."
+      },
+      {
+        "x": 9.23,
+        "y": 79.62,
+        "text": "Reicht der Speicher bis zum Abend, und was soll es heute bringen?"
+      }
+    ]
+  },
   "messwerte": {
     "title": "Energie: Zeitraum, Mengen und Verlauf",
     "file": "messwerte.png",
@@ -210,22 +263,22 @@
     "title": "Erlöse: Ergebnis und Abrechnung",
     "file": "erloese.png",
     "width": 1192,
-    "height": 1427,
+    "height": 1469,
     "alt": "Erlöse: Ergebnis und Abrechnung. Aufnahme des VoltPilot-Portals mit fiktiven Daten. Die nummerierten Stellen werden unter dem Bild erklärt.",
     "callouts": [
       {
         "x": 10.17,
-        "y": 14.92,
+        "y": 14.49,
         "text": "Der Zeitrahmen gilt für die gezeigte wirtschaftliche Auswertung."
       },
       {
         "x": 4.36,
-        "y": 23.32,
+        "y": 22.65,
         "text": "Das Ergebnis steht vorn; daneben die Posten, aus denen es entsteht."
       },
       {
         "x": 68.9,
-        "y": 34.02,
+        "y": 33.05,
         "text": "Die Abrechnung zeigt je Posten Menge, Durchschnittspreis und Betrag."
       }
     ]
@@ -282,22 +335,22 @@
     "title": "Wie gut die Vorhersage zuletzt traf",
     "file": "prognose.png",
     "width": 552,
-    "height": 617,
+    "height": 575,
     "alt": "Wie gut die Vorhersage zuletzt traf. Aufnahme des VoltPilot-Portals mit fiktiven Daten. Die nummerierten Stellen werden unter dem Bild erklärt.",
     "callouts": [
       {
         "x": 8.15,
-        "y": 5.94,
+        "y": 6.38,
         "text": "Hier stehen die Angaben, mit denen der Fahrplan rechnet - auch die Vorhersage."
       },
       {
         "x": 13.95,
-        "y": 79.35,
+        "y": 77.84,
         "text": "Die Zeile nennt, wie weit Verbrauch und PV zuletzt im Schnitt je Viertelstunde danebenlagen - in kW, nicht in Prozent."
       },
       {
         "x": 13.95,
-        "y": 68.82,
+        "y": 70.19,
         "text": "Vorhersagen sind Annahmen; der Fahrplan wird alle 15 Minuten neu gerechnet."
       }
     ]
@@ -350,6 +403,35 @@
       }
     ]
   },
+  "steuerung-geraete": {
+    "title": "Steuerung: was läuft und wer zuerst dran ist",
+    "file": "steuerung-geraete.png",
+    "width": 1128,
+    "height": 1600,
+    "alt": "Steuerung: was läuft und wer zuerst dran ist. Aufnahme des VoltPilot-Portals mit fiktiven Daten. Die nummerierten Stellen werden unter dem Bild erklärt.",
+    "callouts": [
+      {
+        "x": 1.77,
+        "y": 8.56,
+        "text": "Oben steht in einem Satz, was läuft und warum, darunter, wohin der Sonnenstrom geht."
+      },
+      {
+        "x": 57.94,
+        "y": 12.16,
+        "text": "Die Liste ist die Reihenfolge für Sonnenstrom; ein Tipp auf ein Gerät öffnet Aus, Smart und Ein."
+      },
+      {
+        "x": 92.79,
+        "y": 8.81,
+        "text": "Mit „Ändern“ verschieben Sie Geräte und Speicher."
+      },
+      {
+        "x": 1.77,
+        "y": 53.59,
+        "text": "Das Tagesbild zeigt bis jetzt Gemessenes, danach Plan und Erwartung."
+      }
+    ]
+  },
   "regeln": {
     "title": "Eine Regel im Satzbaukasten",
     "file": "regeln.png",
@@ -364,7 +446,7 @@
       },
       {
         "x": 5.48,
-        "y": 38.42,
+        "y": 33.2,
         "text": "Der Probelauf zeigt, wann die Regel heute und morgen greifen würde."
       },
       {
@@ -392,7 +474,7 @@
         "text": "Ein Tipp auf den Wert öffnet seinen Regler."
       },
       {
-        "x": 38.91,
+        "x": 38.9,
         "y": 95.34,
         "text": "Der nächste Schritt führt zu den Folgen, nicht unmittelbar zur Aktivierung."
       }
@@ -417,31 +499,31 @@
       },
       {
         "x": 6.46,
-        "y": 68.9,
+        "y": 61.9,
         "text": "Der Verlauf ordnet die Spitzen über die vorhandenen Perioden ein."
       }
     ]
   },
   "ladepark": {
-    "title": "Laden: Netzanschluss und Ladepunkte",
+    "title": "Laden: Ladepunkte, Womit laden und Ladeziel",
     "file": "ladepark.png",
     "width": 1128,
     "height": 1400,
-    "alt": "Laden: Netzanschluss und Ladepunkte. Aufnahme des VoltPilot-Portals mit fiktiven Daten. Die nummerierten Stellen werden unter dem Bild erklärt.",
+    "alt": "Laden: Ladepunkte, Womit laden und Ladeziel. Aufnahme des VoltPilot-Portals mit fiktiven Daten. Die nummerierten Stellen werden unter dem Bild erklärt.",
     "callouts": [
       {
         "x": 1.77,
         "y": 9.79,
-        "text": "Der Netzanschluss teilt sich auf Haus und Ladepunkte; verteilt wird nur innerhalb der Grenze."
-      },
-      {
-        "x": 59.45,
-        "y": 27.97,
-        "text": "Je Ladepunkt wählen Sie, womit geladen wird."
+        "text": "Jeder Ladepunkt steht mit Zustand und Leistung da; die Grenze des Hausanschlusses steht in den Einstellungen."
       },
       {
         "x": 3.1,
-        "y": 65.79,
+        "y": 47.92,
+        "text": "Je Ladepunkt wählen Sie, womit geladen wird."
+      },
+      {
+        "x": 59.45,
+        "y": 57.33,
         "text": "Ein Ladeziel sagt, wie viel bis wann geladen sein soll."
       }
     ]
@@ -455,17 +537,17 @@
     "callouts": [
       {
         "x": 7.13,
-        "y": 14.45,
+        "y": 19.54,
         "text": "Das Budget setzt Gebäude, Laden und Anschlussgrenze in Beziehung."
       },
       {
         "x": 7.13,
-        "y": 44.57,
+        "y": 47.73,
         "text": "Jeder Anschluss nennt seinen aktuellen Zustand und den Grund."
       },
       {
         "x": 7.13,
-        "y": 76.92,
+        "y": 80.08,
         "text": "Über die jeweilige Geräteseite gelangen Sie zu weiteren Details."
       }
     ]
@@ -474,158 +556,52 @@
     "title": "Aufbau: Anlagen, Boxen und Geräte",
     "file": "modell.png",
     "width": 1192,
-    "height": 932,
+    "height": 1008,
     "alt": "Aufbau: Anlagen, Boxen und Geräte. Aufnahme des VoltPilot-Portals mit fiktiven Daten. Die nummerierten Stellen werden unter dem Bild erklärt.",
     "callouts": [
       {
-        "x": 4.36,
-        "y": 38.8,
-        "text": "Die Suche findet Namen, Modelle und Kennungen; die Filter daneben grenzen nach Art, Zustand, Box und Hersteller ein."
-      },
-      {
         "x": 4.45,
-        "y": 60.12,
+        "y": 60.53,
         "text": "Die VoltPilot-Box verbindet die Geräte darunter mit VoltPilot."
       },
       {
         "x": 4.45,
-        "y": 66.67,
+        "y": 42.46,
         "text": "Ein Tippen auf ein Gerät führt direkt auf seine Geräteseite mit allen Werten."
       },
       {
-        "x": 80.78,
-        "y": 44.38,
-        "text": "„Gerät hinzufügen“ öffnet den Gerätekatalog; im Menü daneben legen Sie eine Box oder Anlage an."
-      }
-    ]
-  },
-  "box": {
-    "title": "Verbindung und Zustand der Box",
-    "file": "box.png",
-    "width": 1192,
-    "height": 1200,
-    "alt": "Verbindung und Zustand der Box. Aufnahme des VoltPilot-Portals mit fiktiven Daten. Die nummerierten Stellen werden unter dem Bild erklärt.",
-    "callouts": [
-      {
-        "x": 10.07,
-        "y": 13.36,
-        "text": "Prüfen Sie Namen und Geräte-ID der Box."
-      },
-      {
-        "x": 10.07,
-        "y": 18.08,
-        "text": "Der Punkt neben dem Namen zeigt die Verbindung und wie alt der letzte Kontakt ist."
-      },
-      {
-        "x": 63.61,
-        "y": 23.08,
-        "text": "Die Aktivität unterscheidet Aktionen und ihre Rückmeldungen."
-      }
-    ]
-  },
-  "geraete": {
-    "title": "Gerät und Rückmeldungen",
-    "file": "geraete.png",
-    "width": 1192,
-    "height": 1172,
-    "alt": "Gerät und Rückmeldungen. Aufnahme des VoltPilot-Portals mit fiktiven Daten. Die nummerierten Stellen werden unter dem Bild erklärt.",
-    "callouts": [
-      {
-        "x": 10.07,
-        "y": 13.35,
-        "text": "Diese Ansicht gehört zum einzelnen Gerät hinter der Box."
-      },
-      {
-        "x": 34.39,
-        "y": 23.88,
-        "text": "Der Ladestand ist eine Messgröße; die Einheit steht direkt am Wert."
-      },
-      {
-        "x": 63.61,
-        "y": 42.04,
-        "text": "Gesendete Befehle und ihre Rückmeldung helfen bei der Prüfung der Wirkung."
-      }
-    ]
-  },
-  "einstellungen": {
-    "title": "Einstellungen der Anlage",
-    "file": "einstellungen.png",
-    "width": 1192,
-    "height": 1200,
-    "alt": "Einstellungen der Anlage. Aufnahme des VoltPilot-Portals mit fiktiven Daten. Die nummerierten Stellen werden unter dem Bild erklärt.",
-    "callouts": [
-      {
-        "x": 4.7,
-        "y": 26.44,
-        "text": "Jede Zeile zeigt ihren aktuellen Wert; ein Tippen öffnet das Bearbeiten."
-      },
-      {
-        "x": 93.37,
-        "y": 44.86,
-        "text": "Einfache Schalter wirken sofort und lassen sich rückgängig machen."
-      },
-      {
-        "x": 4.7,
-        "y": 72.39,
-        "text": "Beim Speicher stehen Kapazität und der Umgang mit dem Speicher."
-      }
-    ]
-  },
-  "fahrplan-uhr": {
-    "title": "Fahrplan am Telefon: die Uhr",
-    "file": "fahrplan-uhr.png",
-    "width": 390,
-    "height": 844,
-    "alt": "Fahrplan am Telefon: die Uhr. Aufnahme des VoltPilot-Portals mit fiktiven Daten. Die nummerierten Stellen werden unter dem Bild erklärt.",
-    "callouts": [
-      {
-        "x": 9.23,
-        "y": 18.84,
-        "text": "Hier wechseln Sie zwischen gestern, heute und morgen."
-      },
-      {
-        "x": 9.23,
-        "y": 25.47,
-        "text": "Was der Speicher gerade tut. Ein Tipp zeigt, warum."
-      },
-      {
-        "x": 12.05,
-        "y": 33.94,
-        "text": "Die Uhr geht wie jede andere. Der Ring zeigt, was ab jetzt kommt."
-      },
-      {
-        "x": 9.23,
-        "y": 79.62,
-        "text": "Reicht der Speicher bis zum Abend, und was soll es heute bringen?"
+        "x": 84.57,
+        "y": 10.12,
+        "text": "„Hinzufügen“ öffnet den Gerätekatalog."
       }
     ]
   },
   "geraet-hinzufuegen": {
     "title": "Gerät hinzufügen: der Gerätekatalog",
     "file": "geraet-hinzufuegen.png",
-    "width": 640,
-    "height": 968,
+    "width": 840,
+    "height": 554,
     "alt": "Gerät hinzufügen: der Gerätekatalog. Aufnahme des VoltPilot-Portals mit fiktiven Daten. Die nummerierten Stellen werden unter dem Bild erklärt.",
     "callouts": [
       {
-        "x": 8.28,
-        "y": 14.05,
+        "x": 6.31,
+        "y": 24.51,
         "text": "Suchen Sie nach Marke oder Modell, so wie es auf dem Typenschild steht."
       },
       {
-        "x": 3.28,
-        "y": 19.83,
-        "text": "Die Arten grenzen den Katalog ein. Unter „Zähler“ steht, wie Sie ohne eigene Zähler-Vorlage am Hausanschluss messen."
+        "x": 13.81,
+        "y": 40.52,
+        "text": "Ihre Box sucht Geräte im Heimnetz und füllt vor, was sie lesen kann."
       },
       {
-        "x": 8.44,
-        "y": 29.12,
-        "text": "Ohne Suche führt der Weg über die Marke zum Modell."
+        "x": 7.5,
+        "y": 62.78,
+        "text": "Die Kacheln folgen dem, was Sie zur Anlage angegeben haben; Stromzähler und Anderes Gerät stehen immer da."
       },
       {
-        "x": 8.44,
-        "y": 61.59,
-        "text": "Geräte ohne Vorlage, etwa eine Ladesäule mit OCPP, stehen als eigene Einträge."
+        "x": 52.37,
+        "y": 91.14,
+        "text": "Eine VoltPilot-Box oder eine weitere Anlage legen Sie hier unten an."
       }
     ]
   },
@@ -638,12 +614,12 @@
     "callouts": [
       {
         "x": 14.22,
-        "y": 41.57,
+        "y": 41.38,
         "text": "Der Test läuft von selbst, sobald der Anschluss vollständig ist, und zeigt echte Werte."
       },
       {
         "x": 14.22,
-        "y": 71.41,
+        "y": 71.22,
         "text": "Der Name ist frei wählbar; leer lassen ist in Ordnung."
       },
       {
@@ -653,56 +629,75 @@
       }
     ]
   },
-  "steuerung-geraete": {
-    "title": "Steuerung: was läuft und wer zuerst dran ist",
-    "file": "steuerung-geraete.png",
-    "width": 1128,
-    "height": 1600,
-    "alt": "Steuerung: was läuft und wer zuerst dran ist. Aufnahme des VoltPilot-Portals mit fiktiven Daten. Die nummerierten Stellen werden unter dem Bild erklärt.",
+  "box": {
+    "title": "Verbindung und Zustand der Box",
+    "file": "box.png",
+    "width": 1192,
+    "height": 1500,
+    "alt": "Verbindung und Zustand der Box. Aufnahme des VoltPilot-Portals mit fiktiven Daten. Die nummerierten Stellen werden unter dem Bild erklärt.",
     "callouts": [
       {
-        "x": 1.77,
-        "y": 8.56,
-        "text": "Oben steht in einem Satz, was läuft und warum, darunter, wohin der Sonnenstrom geht."
+        "x": 10.07,
+        "y": 10.7,
+        "text": "Prüfen Sie Namen und Geräte-ID der Box."
       },
       {
-        "x": 57.94,
-        "y": 12.16,
-        "text": "Die Liste ist die Reihenfolge für Sonnenstrom; ein Tipp auf ein Gerät öffnet Aus, Smart und Ein."
+        "x": 10.07,
+        "y": 14.47,
+        "text": "Der Punkt neben dem Namen zeigt die Verbindung und wie alt der letzte Kontakt ist."
       },
       {
-        "x": 93.08,
-        "y": 8.81,
-        "text": "Mit „Ändern“ verschieben Sie Geräte und Speicher."
-      },
-      {
-        "x": 1.77,
-        "y": 53.37,
-        "text": "Das Tagesbild zeigt bis jetzt Gemessenes, danach Plan und Erwartung."
+        "x": 8.31,
+        "y": 90.13,
+        "text": "Die Aktivität unterscheidet Aktionen und ihre Rückmeldungen."
       }
     ]
   },
-  "cockpit-zuhause": {
-    "title": "Cockpit eines Haushalts: „Heute“ neben dem Energiefluss",
-    "file": "cockpit-zuhause.png",
+  "geraete": {
+    "title": "Gerät und Rückmeldungen",
+    "file": "geraete.png",
     "width": 1192,
-    "height": 1216,
-    "alt": "Cockpit eines Haushalts: „Heute“ neben dem Energiefluss. Aufnahme des VoltPilot-Portals mit fiktiven Daten. Die nummerierten Stellen werden unter dem Bild erklärt.",
+    "height": 1500,
+    "alt": "Gerät und Rückmeldungen. Aufnahme des VoltPilot-Portals mit fiktiven Daten. Die nummerierten Stellen werden unter dem Bild erklärt.",
     "callouts": [
       {
-        "x": 64.74,
-        "y": 23.04,
-        "text": "Wie viel Ihres Stroms heute aus eigener Sonne kam, vom Morgen bis jetzt."
+        "x": 10.07,
+        "y": 10.43,
+        "text": "Diese Ansicht gehört zum einzelnen Gerät hinter der Box."
       },
       {
-        "x": 64.74,
-        "y": 31.38,
-        "text": "Woher der Verbrauch kam: Sonne, Speicher oder Netz. Darunter, wohin die Sonne ging."
+        "x": 34.39,
+        "y": 24.7,
+        "text": "Der Ladestand ist eine Messgröße; die Einheit steht direkt am Wert."
       },
       {
-        "x": 4.36,
-        "y": 91.12,
-        "text": "Der Betrag „Unterm Strich“ steht als ruhige Zeile am Ende; ein Tipp öffnet die Erlöse."
+        "x": 8.31,
+        "y": 88.44,
+        "text": "Gesendete Befehle und ihre Rückmeldung helfen bei der Prüfung der Wirkung."
+      }
+    ]
+  },
+  "einstellungen": {
+    "title": "Einstellungen der Anlage",
+    "file": "einstellungen.png",
+    "width": 1192,
+    "height": 1008,
+    "alt": "Einstellungen der Anlage. Aufnahme des VoltPilot-Portals mit fiktiven Daten. Die nummerierten Stellen werden unter dem Bild erklärt.",
+    "callouts": [
+      {
+        "x": 64.09,
+        "y": 17.57,
+        "text": "Jede Zeile zeigt ihren aktuellen Wert; ein Tippen öffnet das Bearbeiten."
+      },
+      {
+        "x": 63.84,
+        "y": 65.88,
+        "text": "Die Ausstattung sagt, was zu Ihrer Anlage gehört; danach richten sich Bereiche und Wörter im Portal."
+      },
+      {
+        "x": 4.7,
+        "y": 78.12,
+        "text": "Unter Strom & Geld stehen weitere Werte; ein Schloss kennzeichnet, was VoltPilot eingerichtet hat."
       }
     ]
   }

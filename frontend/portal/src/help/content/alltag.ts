@@ -67,7 +67,7 @@ export const everydayArticles: HelpArticle[] = [
       ], figure: 'cockpit' },
       { id: 'lesen', title: 'Von den Flüssen zu den Einzelwerten', paragraphs: [
         "Lesen Sie Erzeugung, Verbrauch, Netz und Speicher zusammen. Pfeile zeigen die Richtung, Einheiten unterscheiden Leistung und Ladestand. Komponenten und kompakter Verlauf helfen, die Anlagenzahl einzuordnen.",
-        "Neben dem Energiefluss steht, was bei Ihrer Anlage zählt: mit Leistungspreis die Lastspitze, mit Vermarktung der Börsenpreis. Sonst steht dort „Heute“: wie viel Ihres Stroms heute aus eigener Sonne kam, woher der Verbrauch kam und wohin die Sonne ging. Der Betrag „Unterm Strich“ folgt dann als ruhige Zeile am Ende; wer ihn oben sehen möchte, setzt unter „Cockpit anpassen“ den Stern auf „Unterm Strich“.",
+        "Neben dem Energiefluss steht, was bei Ihrer Anlage zählt: mit Leistungspreis die Lastspitze, mit Vermarktung der Börsenpreis. Sonst steht dort „Heute“: wie viel Ihres Stroms heute aus eigener Sonne kam - ohne Solar aus eigener Erzeugung oder, ohne Erzeuger, nicht aus dem Netz -, woher der Verbrauch kam und wohin die eigene Erzeugung ging. Der Betrag „Unterm Strich“ folgt dann als ruhige Zeile am Ende; wer ihn oben sehen möchte, setzt unter „Cockpit anpassen“ den Stern auf „Unterm Strich“.",
       ], figure: 'cockpit-zuhause' },
       { id: 'weiter', title: 'Was tun bei einem Hinweis?', paragraphs: [
         "Öffnen Sie einen Hinweis für seine Ursache. Geplante Aktionen stehen im Fahrplan, vergangene Messungen unter Verlauf → Energie und Geräteverbindungen unter Anlage. Prüfen Sie bei fehlenden Zahlen zuerst Quelle und Datenstand.",
@@ -165,15 +165,18 @@ export const everydayArticles: HelpArticle[] = [
   },
   {
     id: 'prognosen', category: 'alltag', title: 'Wetter und Prognosen verstehen',
-    summary: 'Vorhersagen für PV und Verbrauch sowie deren spätere Bewertung einordnen.',
-    keywords: ['Wetter', 'Forecast', 'Vorhersage', 'Prognosequalität', 'Genauigkeit', 'Abweichung', 'Fahrplan'],
+    summary: 'Vorhersagen für Sonne und Verbrauch, ihre Grenzen und ihre spätere Bewertung einordnen.',
+    keywords: ['Wetter', 'Forecast', 'Vorhersage', 'Prognosequalität', 'Genauigkeit', 'Abweichung', 'Fahrplan', 'BHKW', 'Biogas', 'Wind', 'Wasserkraft', 'keine Prognose', 'Preise'],
     sections: [
       { id: 'wetter', title: 'Der Sonnen-Teppich zeigt Sonne und Verbrauch auf einen Blick', paragraphs: [
         "Oben steht, wie lange die Sonne heute reicht, und zwei Balken für Sonne und Verbrauch, je mit dem, was schon erzeugt bzw. verbraucht ist. Der Teppich darunter zeigt sieben Tage je Stunde: je Tag eine Zeile, je Stunde eine Spalte - kräftig, wo die Sonne den Verbrauch deckt. Ein Tipp auf einen Tag wählt ihn für das Bild darunter.",
         "Im Bild ist gemessener Sonnenstrom gefüllt und erwarteter schraffiert; die dunkle Linie markiert jetzt. Ab übermorgen ist die Zeile ein Ausblick, heller gezeichnet - er reicht so weit, wie der Wetterdienst heute vorhersagt. Ohne PV zeigt der Teppich den Verbrauch. Lokales Wetter kann von der Vorhersage abweichen; bei unplausiblen Ortsangaben prüfen Sie den Standort.",
       ], figure: 'wetter' },
+      { id: 'wofuer', title: 'Wofür es eine Prognose gibt - und wofür nicht', paragraphs: [
+        "VoltPilot sagt heute zwei Dinge voraus: die Sonne, wenn Solar zur Anlage gehört, und den Verbrauch. Für BHKW / Biogas, Wind und Wasserkraft rechnet VoltPilot noch keine Prognose; die Prognose-Seite sagt das in einem Satz, statt eine Erzeugung zu schätzen. Eine Anlage, die nur so erzeugt und nichts verbraucht oder speichert, hat keinen Bereich „Prognose“: dort stehen dann die Preise, sofern Ihr Tarif oder die Vermarktung sie braucht. Ohne Solar trägt der Bereich kein Sonnen-Zeichen.",
+      ] },
       { id: 'modelle', title: 'Prognose und Prognosequalität', paragraphs: [
-        "Im Fahrplan steht unter „Gut zu wissen“, wie weit die Vorhersage zuletzt danebenlag: die mittlere Abweichung je Viertelstunde für Verbrauch und PV. Verglichen werden gespeicherte Vorhersagen mit Messungen; wenige ausgewertete Tage oder Datenlücken begrenzen den Vergleich. Welches Vorhersagemodell plant, betreut VoltPilot.",
+        "Im Fahrplan steht unter „Gut zu wissen“, wie weit die Vorhersage zuletzt danebenlag: die mittlere Abweichung je Viertelstunde für Verbrauch und, mit Solar, für die Sonne. Verglichen werden gespeicherte Vorhersagen mit Messungen; wenige ausgewertete Tage oder Datenlücken begrenzen den Vergleich. Welches Vorhersagemodell plant, betreut VoltPilot.",
       ], figure: 'prognose' },
       { id: 'bewertung', title: 'Abweichungen mit ihrer Einheit lesen', paragraphs: [
         "Lesen Sie Fehlermetrik und Einheit: Eine Abweichung in kW ist keine Prozentgenauigkeit. Vergleichen Sie dieselbe Größe und denselben Zeitraum. Ein historisch besseres Modell garantiert keinen besseren einzelnen Tag.",

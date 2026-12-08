@@ -7,13 +7,13 @@ export const startArticles: HelpArticle[] = [
     keywords: ['EMS', 'Energiemanagement', 'Überblick', 'Projekt', 'Optimierung', 'Cloud', 'Box'],
     sections: [
       { id: 'zusammenspiel', title: 'Eine Anlage, mehrere Aufgaben', paragraphs: [
-        "VoltPilot verbindet PV, Speicher und steuerbare Verbraucher. Im Portal sehen Sie den aktuellen Zustand, die nächsten geplanten Aktionen und die gemessenen Ergebnisse. Die verfügbaren Ansichten richten sich nach Ihrer Ausstattung.",
+        "VoltPilot verbindet, was zu Ihrer Anlage gehört: Erzeuger wie Solar, BHKW / Biogas, Wind oder Wasserkraft, einen Batteriespeicher und steuerbare Verbraucher wie Wallbox, Wärmepumpe oder Heizstab - oder nur den Verbrauch. Im Portal sehen Sie den aktuellen Zustand, die nächsten geplanten Aktionen und die gemessenen Ergebnisse. Die verfügbaren Ansichten richten sich nach Ihrer Ausstattung.",
       ], diagram: 'loop' },
       { id: 'aufgaben', title: 'Portal, Planung und Box', paragraphs: [
         "Im Portal verwalten Sie die Anlage. Die Planung berücksichtigt Messwerte, Vorhersagen, Preise und Grenzen. Die Box verbindet die Geräte vor Ort und führt freigegebene Vorgaben aus.",
       ], diagram: 'system' },
       { id: 'einstieg', title: 'So finden Sie sich zurecht', paragraphs: [
-        "Cockpit: aktueller Zustand. Fahrplan: nächste Speicheraktionen. Verlauf: Energie, Erlöse und einzelne Messwerte. Steuerung: Betriebsmodelle und Regeln. Anlage: Geräte und Einstellungen. Voraussetzungen für optionale Funktionen stehen am Artikelanfang.",
+        "Cockpit: aktueller Zustand. Fahrplan: nächste Speicheraktionen, nur mit Speicher; ohne Speicher steht an dieser Stelle die Prognose oder, wo es keine Prognose gibt, die Preise. Verlauf: Energie, Erlöse und einzelne Messwerte. Steuerung: Betriebsmodelle und Regeln. Anlage: Geräte und Einstellungen. Voraussetzungen für optionale Funktionen stehen am Artikelanfang.",
       ] },
     ],
     related: ['energiefluesse', 'beispieltag', 'orientierung'],
@@ -21,10 +21,10 @@ export const startArticles: HelpArticle[] = [
   {
     id: 'energiefluesse', category: 'verstehen', title: 'So fließt Ihre Energie',
     summary: 'Erzeugung, Verbrauch, Speicher und Netz: Was die Pfeile und Zahlen bedeuten.',
-    keywords: ['PV', 'Solar', 'Energiefluss', 'Batterie', 'Akku', 'Eigenverbrauch', 'Bezug', 'Einspeisung', 'kW', 'kWh'],
+    keywords: ['PV', 'Solar', 'BHKW', 'Biogas', 'Wind', 'Wasserkraft', 'Energiefluss', 'Batterie', 'Akku', 'Eigenverbrauch', 'Bezug', 'Einspeisung', 'kW', 'kWh'],
     sections: [
       { id: 'wege', title: 'Wo Strom herkommt und wohin er fließt', paragraphs: [
-        "Solarstrom kann Verbraucher versorgen, den Speicher laden oder ins Netz fließen. Bei Bedarf ergänzen Speicher und Netz die Erzeugung. Die Illustration zeigt mögliche Wege; aktuelle Flüsse sehen Sie im Cockpit.",
+        "Strom aus eigener Erzeugung - von Solarmodulen, einem BHKW, Wind oder Wasserkraft - kann Verbraucher versorgen, einen Speicher laden oder ins Netz fließen. Bei Bedarf ergänzen Speicher und Netz die Erzeugung. Welche Wege es bei Ihnen gibt, richtet sich nach Ihrer Ausstattung; eine Anlage, die nur verbraucht, bezieht ihren Strom aus dem Netz. Die Illustration zeigt mögliche Wege am Beispiel Solar; aktuelle Flüsse sehen Sie im Cockpit.",
       ], diagram: 'energy' },
       { id: 'einheiten', title: 'Leistung, Energie und Ladestand unterscheiden', paragraphs: [
         "kW ist die momentane Leistung, kWh die Energiemenge: 2 kW über eine Stunde ergeben 2 kWh. Der Ladestand in Prozent zeigt den Füllstand des Speichers. Laden und Entladen sowie Bezug und Einspeisung haben jeweils entgegengesetzte Richtungen.",
@@ -73,18 +73,18 @@ export const startArticles: HelpArticle[] = [
   {
     id: 'anlage-anlegen', category: 'start', title: 'Eine Anlage anlegen',
     summary: 'Adresse, Box und Anlage in drei Schritten - danach geht es ins Cockpit.',
-    keywords: ['Standort', 'Adresse', 'Einrichten', 'Onboarding', 'Kennung', 'Box', 'MaStR', 'Register', 'PV', 'Speicher', 'Entwurf'],
+    keywords: ['Standort', 'Adresse', 'Einrichten', 'Onboarding', 'Kennung', 'Box', 'MaStR', 'Register', 'Ausstattung', 'PV', 'Solar', 'Speicher', 'BHKW', 'Biogas', 'Wind', 'Wasserkraft', 'Wallbox', 'Wärmepumpe', 'Heizstab', 'Nur Verbrauch', 'Entwurf'],
     sections: [
       { id: 'starten', title: 'Mit der Adresse beginnen', paragraphs: [
-        "Die Einrichtung beginnt mit der Adresse: ein Feld mit Vorschlägen, Straße und Hausnummer genügen. Daraus folgen Standort, Kartenpunkt und Zeitzone - und damit Wetter und Sonnenprognose. Für eine weitere Anlage wählen Sie „Am selben Ort wie …“ oder „An einer anderen Adresse“; an einer anderen Adresse entsteht der Standort gleich mit.",
+        "Die Einrichtung beginnt mit der Adresse: ein Feld mit Vorschlägen, Straße und Hausnummer genügen. Daraus folgen Standort, Kartenpunkt und Zeitzone - und damit das Wetter und, wenn Solar zur Anlage gehört, die Sonnenprognose. Für eine weitere Anlage wählen Sie „Am selben Ort wie …“ oder „An einer anderen Adresse“; an einer anderen Adresse entsteht der Standort gleich mit.",
       ], figure: 'anlage-anlegen' },
       { id: 'schritte', title: 'Die drei Schritte', paragraphs: [
         "Die Leiste oben zeigt immer dieselben drei Schritte. Was Sie überspringen, ergänzen Sie später unter Anlage › Aufbau oder Einstellungen.",
       ], steps: [
         'Adresse: die Adresse wählen, den Pin bei Bedarf aufs Dach ziehen und den Namen prüfen.',
         'Box: die Kennung Ihrer VoltPilot-Box eintragen. Das Feld ergänzt „edge-“ und prüft jedes Zeichen. Ist die Box noch nicht da, verbinden Sie sie später im Aufbau.',
-        'Anlage: bestätigen, was die Box gefunden hat, und die Leistung der Solarmodule ergänzen. Ohne Box tragen Sie Solar und Speicher als Zahlen ein. Mit der MaStR-Nummer holen Sie die Werte aus dem Register.',
-      ], note: 'Was die Box meldet, ist noch nicht übernommen - erst „Weiter“ übernimmt es. Ob ein Gerät danach misst, zeigt das Cockpit an seinen Werten.' },
+        'Anlage: „Was gehört zu Ihrer Anlage?“ beantworten. Zur Wahl stehen Solar, BHKW / Biogas, Wind und Wasserkraft (erzeugt Strom), Batteriespeicher (speichert Strom), Wallbox, Wärmepumpe und Heizstab (verbraucht Strom) - oder „Nichts davon – hier wird nur verbraucht“. Vorgewählt ist nur, was Sie schon angegeben haben oder was Ihre Daten belegen. Zahlen sind freiwillig: kWp für Solar, kWh und kW für den Speicher, kW elektrisch für ein BHKW. Mit der MaStR-Nummer holen Sie die Werte aus dem Register.',
+      ], note: 'Ihre Wahl ändern Sie später unter Anlage › Einstellungen › Ausstattung. „Später ergänzen“ lässt sie offen: dann richtet sich das Portal nach dem, was Geräte und Messung zeigen. Was die Box meldet, ist noch nicht übernommen - erst „Weiter“ übernimmt es. Ob ein Gerät danach misst, zeigt das Cockpit an seinen Werten.' },
       { id: 'unterbrechen', title: 'Wenn etwas dazwischenkommt', paragraphs: [
         "Ihre Eingaben bleiben in diesem Browser-Tab erhalten: nach dem Neuladen oder einer neuen Anmeldung geht es am selben Schritt weiter. Eine verlorene Antwort legt nichts doppelt an. „Später einrichten“ oder das Schließen des Dialogs verwirft den Entwurf; was schon gespeichert ist, bleibt.",
       ] },

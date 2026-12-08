@@ -11,7 +11,8 @@ export const captures = [
     point('.vp-steuer', 'Die Steuerzeile nennt Auftrag, Bestätigung und Wirkung; „Warum?“ öffnet die Gründe.'),
   ] },
   // Ein Haushalt, bei dem der Fluss führt (Konzept vp-cockpit-privat-konzept): eigene Bühne, eigene Uhr.
-  { id: 'cockpit-zuhause', title: 'Cockpit eines Haushalts: „Heute“ neben dem Energiefluss', seite: 'cockpit-privat', uhr: '2026-11-07T18:47:00Z', query: 'lage=abend', hash: '#/anlage/muehlbach', root: 'main', maxHeight: 1216, points: [
+  // 1216 → 1320 px: die Zeile „Unterm Strich“ liegt seit den Cockpit-Änderungen auf `main` etwa 50 px tiefer.
+  { id: 'cockpit-zuhause', title: 'Cockpit eines Haushalts: „Heute“ neben dem Energiefluss', seite: 'cockpit-privat', uhr: '2026-11-07T18:47:00Z', query: 'lage=abend', hash: '#/anlage/muehlbach', root: 'main', maxHeight: 1320, points: [
     point('.vp-k-heute-held', 'Wie viel Ihres Stroms heute aus eigener Sonne kam, vom Morgen bis jetzt.'),
     point('.vp-k-heute-reihe', 'Woher der Verbrauch kam: Sonne, Speicher oder Netz. Darunter, wohin die Sonne ging.'),
     point('.vp-k-geldzeile', 'Der Betrag „Unterm Strich“ steht als ruhige Zeile am Ende; ein Tipp öffnet die Erlöse.'),
@@ -114,9 +115,11 @@ export const captures = [
     point('text=Vermiedene Spitze', 'Der Vergleich beschreibt die Differenz gegenüber dem dargestellten Betrieb ohne Speicher.'),
     point('main canvas', 'Der Verlauf ordnet die Spitzen über die vorhandenen Perioden ein.'),
   ] },
-  { id: 'ladepark', title: 'Laden: Netzanschluss und Ladepunkte', seite: 'steuerung', uhr: STEUERUNG_UHR, hash: plant('laden'), root: '.stn', maxHeight: 1400, points: [
-    point('[aria-label="Netzanschluss"]', 'Der Netzanschluss teilt sich auf Haus und Ladepunkte; verteilt wird nur innerhalb der Grenze.'),
-    point('[aria-label="Wallbox Werkstatt"] [aria-label="Womit laden"]', 'Je Ladepunkt wählen Sie, womit geladen wird.'),
+  // Die Karte „Netzanschluss“ steht seit „Ein Ort fürs Laden“ Scheibe 4 (#1599) nur noch, solange der Anschluss
+  // bremst; die Grenze selbst wohnt in den Einstellungen. Die Aufnahme beginnt deshalb beim Ladepunkt.
+  { id: 'ladepark', title: 'Laden: Ladepunkte, Womit laden und Ladeziel', seite: 'steuerung', uhr: STEUERUNG_UHR, hash: plant('laden'), root: '.stn', maxHeight: 1400, points: [
+    point('[aria-label="Wallbox Werkstatt"]', 'Jeder Ladepunkt steht mit Zustand und Leistung da; die Grenze des Hausanschlusses steht in den Einstellungen.'),
+    point('[aria-label="Wallbox Werkstatt"] .lq-zeile', 'Je Ladepunkt wählen Sie, womit geladen wird.'),
     point('[aria-label="Ladepunkt Carport"] .lziel', 'Ein Ladeziel sagt, wie viel bis wann geladen sein soll.'),
   ] },
   { id: 'ladevorgaenge', title: 'Aktuelle Ladeleistung und Ladevorgänge', hash: plant('ladevorgaenge'), root: 'main', points: [
@@ -125,21 +128,20 @@ export const captures = [
     point('h2:has-text("Ladesäulen")', 'Über die jeweilige Geräteseite gelangen Sie zu weiteren Details.'),
   ] },
   { id: 'modell', title: 'Aufbau: Anlagen, Boxen und Geräte', hash: plant('modell'), root: 'main', maxHeight: 1400, points: [
-    point('.vp-auf-suche', 'Die Suche findet Namen, Modelle und Kennungen; die Filter daneben grenzen nach Art, Zustand, Box und Hersteller ein.'),
     point('.vp-auf-t-zeile.is-box', 'Die VoltPilot-Box verbindet die Geräte darunter mit VoltPilot.'),
     point('[data-aufbau-geraet]', 'Ein Tippen auf ein Gerät führt direkt auf seine Geräteseite mit allen Werten.'),
-    point('.vp-auf-neu-haupt', '„Gerät hinzufügen“ öffnet den Gerätekatalog; im Menü daneben legen Sie eine Box oder Anlage an.'),
+    point('.vp-anlage-add-knopf', '„Hinzufügen“ öffnet den Gerätekatalog.'),
   ] },
-  { id: 'geraet-hinzufuegen', title: 'Gerät hinzufügen: der Gerätekatalog', hash: plant('modell'), root: '.vp-modal',
-    aktionen: [{ klick: 'Gerät hinzufügen' }], points: [
+  // „Hinzufügen“ ist ein Link auf `?neu=geraet` (derselbe Weg wie die anderen Einstiege): die Aufnahme geht ihn direkt.
+  // Mit derselben Angabe wie „Einstellungen“: die Kacheln folgen der Ausstattung (Anlagenarten P4).
+  { id: 'geraet-hinzufuegen', title: 'Gerät hinzufügen: der Gerätekatalog', query: 'ausstattung=solar,batteriespeicher,wallbox', hash: plant('modell') + '?neu=geraet', root: '.vp-modal', points: [
     point('.vp-kat-suche', 'Suchen Sie nach Marke oder Modell, so wie es auf dem Typenschild steht.'),
-    point('.vp-kat-arten', 'Die Arten grenzen den Katalog ein. Unter „Zähler“ steht, wie Sie ohne eigene Zähler-Vorlage am Hausanschluss messen.'),
-    point('.vp-kat-eintrag.is-marke', 'Ohne Suche führt der Weg über die Marke zum Modell.'),
-    point('.vp-kat-eintrag.is-weg', 'Geräte ohne Vorlage, etwa eine Ladesäule mit OCPP, stehen als eigene Einträge.'),
+    point('text=Im Heimnetz suchen', 'Ihre Box sucht Geräte im Heimnetz und füllt vor, was sie lesen kann.'),
+    point('section[aria-label="Oder selbst wählen"] .vp-kat-eintrag', 'Die Kacheln folgen dem, was Sie zur Anlage angegeben haben; Stromzähler und Anderes Gerät stehen immer da.'),
+    point('text=Weitere Anlage', 'Eine VoltPilot-Box oder eine weitere Anlage legen Sie hier unten an.'),
   ] },
-  { id: 'geraet-einrichten', title: 'Gerät einrichten: eine Seite mit Test', hash: plant('modell'), root: '.vp-modal',
+  { id: 'geraet-einrichten', title: 'Gerät einrichten: eine Seite mit Test', hash: plant('modell') + '?neu=geraet', root: '.vp-modal',
     aktionen: [
-      { klick: 'Gerät hinzufügen' },
       { fuellen: ['Katalog durchsuchen', '12k'] },
       { klick: /SUN-12K/ },
       { fuellen: ['IP-Adresse des Datenloggers', '192.168.178.28'] },
@@ -151,19 +153,20 @@ export const captures = [
     point('#anlegen-name', 'Der Name ist frei wählbar; leer lassen ist in Ordnung.'),
     point('[data-testid="einrichten-speichern"]', 'Gespeichert wird erst mit echten Werten. Solange etwas fehlt, steht der Grund daneben.'),
   ] },
-  { id: 'box', title: 'Verbindung und Zustand der Box', hash: plant('box/VP-DEMO-0001'), root: 'main', points: [
+  { id: 'box', title: 'Verbindung und Zustand der Box', hash: plant('box/VP-DEMO-0001'), root: 'main', maxHeight: 1500, points: [
     point('main h1', 'Prüfen Sie Namen und Geräte-ID der Box.'),
     point('[data-testid="geraet-zustand"]', 'Der Punkt neben dem Namen zeigt die Verbindung und wie alt der letzte Kontakt ist.'),
-    point('[data-testid="baustein-aktivitaet"] h2', 'Die Aktivität unterscheidet Aktionen und ihre Rückmeldungen.'),
+    point('h3.vp-box-zwischen:has-text("Aktivität")', 'Die Aktivität unterscheidet Aktionen und ihre Rückmeldungen.'),
   ] },
-  { id: 'geraete', title: 'Gerät und Rückmeldungen', hash: plant('geraet/VP-DEMO-0001/inverter'), root: 'main', points: [
+  { id: 'geraete', title: 'Gerät und Rückmeldungen', hash: plant('geraet/VP-DEMO-0001/inverter'), root: 'main', maxHeight: 1500, points: [
     point('main h1', 'Diese Ansicht gehört zum einzelnen Gerät hinter der Box.'),
     point('.vp-buehne-zahlzeile', 'Der Ladestand ist eine Messgröße; die Einheit steht direkt am Wert.'),
-    point('[data-testid="baustein-aktivitaet"] h2', 'Gesendete Befehle und ihre Rückmeldung helfen bei der Prüfung der Wirkung.'),
+    point('[data-testid="baustein-aktivitaet"] h3', 'Gesendete Befehle und ihre Rückmeldung helfen bei der Prüfung der Wirkung.'),
   ] },
-  { id: 'einstellungen', title: 'Einstellungen der Anlage', hash: plant('technik'), root: 'main', points: [
-    point('#technik-anlage h3', 'Jede Zeile zeigt ihren aktuellen Wert; ein Tippen öffnet das Bearbeiten.'),
-    point('[role="switch"]', 'Einfache Schalter wirken sofort und lassen sich rückgängig machen.'),
-    point('#technik-speicher h3', 'Beim Speicher stehen Kapazität und der Umgang mit dem Speicher.'),
+  // Mit einer Angabe (Konzept Anlagenarten P7), damit die Zeile „Ausstattung“ einen Wert zeigt.
+  { id: 'einstellungen', title: 'Einstellungen der Anlage', query: 'ausstattung=solar,batteriespeicher,wallbox', hash: plant('technik'), root: 'main', points: [
+    point('#technik-anlage h2', 'Jede Zeile zeigt ihren aktuellen Wert; ein Tippen öffnet das Bearbeiten.'),
+    point('#technik-ausstattung', 'Die Ausstattung sagt, was zu Ihrer Anlage gehört; danach richten sich Bereiche und Wörter im Portal.'),
+    point('#technik-geld h2', 'Unter Strom & Geld stehen weitere Werte; ein Schloss kennzeichnet, was VoltPilot eingerichtet hat.'),
   ] },
 ];

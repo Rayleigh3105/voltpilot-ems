@@ -258,6 +258,17 @@ export function installHelpFixtures() {
         : { name: 'Solarpark Talweg', plantKind: 'eigenverbrauch', maxFeedInKw: null, netzladenErlaubt: false });
     Object.assign(sites[0], site);
   }
+  // Konzept Anlagenarten P4/P7: die Ausstattung der Anlage (`ausstattung=bhkw` oder `solar,batteriespeicher,wallbox`
+  // = eine Angabe); ohne Parameter unbekannt - die Bühne bleibt dann zeichengleich zu vorher.
+  const ausstattungArten = (params.get('ausstattung') ?? '').split(',').filter(Boolean) as AusstattungArtId[];
+  // Keine Pflicht-PV (P7): Solar und Speicher stehen nur an Anlagen, die sie haben. Eine Angabe entscheidet;
+  // ohne sie hat die Hausanlage beides, die Erzeugeranlage keinen Speicher und PV nur im Solarpark (`gore`).
+  const mitSolar = ausstattungArten.length > 0 ? ausstattungArten.includes('solar') : erzFall == null || erzFall === 'gore';
+  const mitSpeicher = ausstattungArten.length > 0 ? ausstattungArten.includes('batteriespeicher') : erzFall == null;
+  const helpAssets = [
+    ...(mitSpeicher ? [asset] : []),
+    ...(mitSolar ? [{ ...asset, id: 'help-pv', type: 'pv', capacityKwh: null, pvCapacityKwp: 10, moduleCount: 25 }] : []),
+  ];
   const ohneBilanz = <T extends object>(b: T) => ({ ...b, pvKwh: null, loadKwh: null, gridImportKwh: null, gridExportKwh: null,
     batteryChargeKwh: null, batteryDischargeKwh: null, socMinPct: null, socMaxPct: null, socLastPct: null });
   Object.assign(keycloak, { token: 'help-fixture-token', authenticated: true, updateToken: async () => false,
@@ -299,7 +310,7 @@ export function installHelpFixtures() {
       : result(history),
     schedule: erzFall ? async () => { throw new Error('Diese Anlage hat keinen Fahrplan'); } : result(plan),
     // Jeder Abruf eine frische Lesung (sonst altert die Bühne nach zwei Minuten in „veraltet“).
-    erzeugerJetzt: async () => (erzFall ? erzeugerBeispiel(erzFall, new Date(), erzLage) : null), siteAssets: result([asset, { ...asset, id: 'help-pv', type: 'pv', capacityKwh: null, pvCapacityKwp: 10, moduleCount: 25 }]),
+    erzeugerJetzt: async () => (erzFall ? erzeugerBeispiel(erzFall, new Date(), erzLage) : null), siteAssets: result(helpAssets),
     siteEntities: result({ registry: { revision: '1', composedAt: NOW, deviceId: 'help-box', reportedRevision: '1', reportedAt: NOW }, entities: erzFall ? entities.filter((e) => e.id === 'help-grid') : wallbox ? [...entities, wallboxEntity] : entities, localSetup, staleOnDevice: [] }),
     topology: result(topology), usageProfile: result({ usageProfile: 'private', derivedProfile: 'private', override: null,
       emphasis: { money: 'prominent', peak: 'visible', flow: 'prominent', devices: 'prominent' },
@@ -414,7 +425,6 @@ export function installHelpFixtures() {
   });
   Object.assign(entitiesApi, { typeCatalog: result({ catalog_version: '1.0', types: definitions.map((d) => ({ type: d.entityType, label: d.typeLabel, category: d.category, controllable: d.control, composed: false, default_failsafe: 'release' })) }) });
   Object.assign(consumersApi, { options: result({ types: [], signals: [], intents: [], hasStorage: true, reportedSources: [] }), list: result([]), status: result([]), overrides: result([]), fulfillment: result([]) });
-  const ausstattungArten = (params.get('ausstattung') ?? '').split(',').filter(Boolean) as AusstattungArtId[];
   const ausstattungAntwort = ausstattungArten.length > 0
     ? { arten: ausstattungArten, quelle: 'angabe', angabe: { arten: ausstattungArten, angegebenAm: NOW }, abgeleitet: [], faehigkeiten: ausstattungFaehigkeiten(ausstattungArten) }
     : { arten: null, quelle: 'unbekannt', angabe: null, abgeleitet: [], faehigkeiten: null };
@@ -431,8 +441,7 @@ export function installHelpFixtures() {
     if (url.pathname.endsWith('/flow-node-governance')) data = { gatedNodes: [] };
     if (url.pathname.endsWith('/flow-node-status')) data = { nodes: [], reportedAt: NOW };
     if (url.pathname.endsWith('/v2-entities')) data = [];
-    // Konzept Anlagenarten P4: die Ausstattung der Anlage (`ausstattung=bhkw` oder `solar,batteriespeicher,wallbox`
-    // = eine Angabe); ohne Parameter unbekannt - die Bühne bleibt dann zeichengleich zu vorher.
+    // Die Ausstattung der Anlage (s. `ausstattungArten` oben).
     if (url.pathname.endsWith('/ausstattung')) data = ausstattungAntwort;
     // Die Vorgaben einer Erzeugeranlage (EZ-7/EZ-9) kommen aus einem eigenen Stück über `request`.
     const vorgabe = /\/erzeuger\/vorgaben\/([^/]+)$/.exec(url.pathname)?.[1];

@@ -224,6 +224,9 @@ test.describe('T6a · Meine Anlage und die Zeile(n) „Standort" (AP-02 IP-8, W4
         await page.route((url) => url.hostname !== '127.0.0.1', (r) => r.abort());
         await page.route('**/api/v1/**', (r) => r.fulfill(json({}, 404)));
         await page.route('**/api/v1/sites/*/assets', (r) => r.fulfill(json([])));
+        // Konzept Anlagenarten P5 (#2094): die Zeile „Ausstattung“ - hier ohne Angabe und ohne Beleg (unbekannt).
+        await page.route('**/api/v1/sites/*/ausstattung', (r) =>
+          r.fulfill(json({ arten: null, quelle: 'unbekannt', angabe: null, abgeleitet: [], faehigkeiten: null })));
         await page.route('**/api/v1/standorte', (r) => r.fulfill(json(k.standorte())));
         await page.route('**/api/v1/unternehmen', (r) => r.fulfill(json(ahrenbergUnternehmen())));
         await page.setViewportSize({ width: breite, height: breite < 720 ? 812 : 900 });
@@ -241,14 +244,15 @@ test.describe('T6a · Meine Anlage und die Zeile(n) „Standort" (AP-02 IP-8, W4
         // Seit den kurzen Einstellungen (main 41ed67c26) ist „Meine Anlage“ eine Liste: das Wort steht in `.vp-einst-lab > b`,
         // die UEMS-Standort-Zeile (AP-02 IP-8) behält ihr `dt` — beide in Dokument-Reihenfolge.
         const beschriftung = karte.locator('.vp-einst-lab > b, dt');
-        // Scheibe S3 (#2067, E3 = A): fünf Angaben, Strompreis/Einspeisung/Netzanschluss ZUERST,
-        // „Name“ steht seither ALS LETZTES (nicht mehr zuerst) - W4 bleibt trotzdem: beide
+        // Scheibe S3 (#2067, E3 = A): fünf Angaben, Strompreis/Einspeisung/Netzanschluss ZUERST, „Name“ danach.
+        // Seit Anlagenarten P5 (#2094) steht „Ausstattung“ als LETZTE Zeile hinter „Name“ - W4 bleibt: beide
         // Standort-Zeilen stehen direkt nacheinander, unmittelbar VOR „Name“.
-        await expect(beschriftung.last()).toHaveText('Name');
-        if (k.labels && !VARIANTE) {
-          const labels = await beschriftung.allTextContents();
-          expect(labels.slice(-k.labels.length)).toEqual(k.labels);
-        }
+        await expect(beschriftung.last()).toHaveText('Ausstattung');
+        const labels = await beschriftung.allTextContents();
+        const name = labels.lastIndexOf('Name');
+        expect(name, 'die Zeile „Name“').toBeGreaterThanOrEqual(0);
+        expect(labels.slice(name + 1)).toEqual(['Ausstattung']);
+        if (k.labels && !VARIANTE) expect(labels.slice(name + 1 - k.labels.length, name + 1)).toEqual(k.labels);
         await karte.scrollIntoViewIfNeeded();
         await messeUndFotografiere(page, breite, `t6a-${fall}`, karte);
       });
