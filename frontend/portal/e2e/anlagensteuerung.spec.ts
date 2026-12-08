@@ -23,7 +23,8 @@ async function ohneQuerlauf(page: Page, breite: number) {
     seite: document.documentElement.scrollWidth - window.innerWidth,
     draussen: [...document.querySelectorAll('.vp-main *')]
       .map((el) => ({ el, r: el.getBoundingClientRect() }))
-      .filter(({ el }) => !el.closest('.vp-rahmen-chips, .vp-verlauf-chart'))
+      // Leaflet legt seine Kacheln absichtlich über den Rand der (abschneidenden) Karte - wie in den Ort-Specs.
+      .filter(({ el }) => !el.closest('.vp-rahmen-chips, .vp-verlauf-chart, .leaflet-container'))
       .filter(({ r }) => r.width > 0 && (r.right > b + 0.5 || r.left < -0.5))
       .map(({ el }) => `${el.tagName.toLowerCase()}.${String((el as HTMLElement).className)}`),
   }), breite);
@@ -98,6 +99,33 @@ for (const breite of BREITEN) {
     await geld.getByRole('button', { name: /^Direktvermarkter/ }).click();
     await expect(page.getByRole('dialog').getByLabel('Direktvermarkter')).toHaveValue('WVV');
     await ohneQuerlauf(page, breite);
+    expect(fehler).toEqual([]);
+  });
+
+  // Konzept Anlagenarten S1 (Engelhardt: „Ich kann hier den Netzbetreiber nicht eintragen“): der Name aus der Steuerung
+  // ist ein Vorschlag, gespeichert wird am Netzanschluss des Standorts - ohne Anschluss entsteht einer.
+  test(`Strom & Geld: Netzbetreiber eintragen, ohne Netzanschluss entsteht einer (${breite} px)`, async ({ page }) => {
+    const fehler = await oeffne(page, breite, 'fall=buettner&flaeche=einstellungen&standort=1');
+    const geld = page.locator('#technik-geld');
+    await geld.getByRole('button', { name: /^Netzbetreiber/ }).click();
+    const blatt = page.getByRole('dialog');
+    await expect(blatt.getByText('Die Steuerung meldet „N-ERGIE Netz GmbH“.')).toBeVisible();
+    await expect(blatt.getByLabel('Netzbetreiber', { exact: true })).toHaveValue('');
+    await expect(blatt.getByText(/Diese Anlage hat noch keinen Netzanschluss/)).toBeVisible();
+    await ohneQuerlauf(page, breite);
+    await blatt.getByRole('button', { name: 'Übernehmen' }).click();
+    await expect(blatt.getByLabel('Netzbetreiber', { exact: true })).toHaveValue('N-ERGIE Netz GmbH');
+    await blatt.getByRole('combobox', { name: /Wie misst der Netzbetreiber/ }).click();
+    await page.getByRole('option', { name: /^RLM/ }).click();
+    await expect(page.getByRole('option')).toHaveCount(0);
+    await ohneQuerlauf(page, breite);
+    await blatt.getByRole('button', { name: 'Speichern' }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(geld.getByRole('button', { name: /^Netzbetreiber/ })).toContainText('N-ERGIE Netz GmbH');
+    const netz = await page.evaluate(() => (window as unknown as { __netz: { art: string; body: Record<string, unknown> }[] }).__netz);
+    expect(netz.map((n) => n.art)).toEqual(['anlegen', 'binden']);
+    expect(netz[0].body).toMatchObject({ netzbetreiber: 'N-ERGIE Netz GmbH', messung: 'RLM', kennzeichen: null });
+    expect(netz[1].body).toMatchObject({ anlage_id: 'site-buettner', grund: null });
     expect(fehler).toEqual([]);
   });
 

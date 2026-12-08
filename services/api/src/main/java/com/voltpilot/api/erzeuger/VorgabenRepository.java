@@ -76,10 +76,13 @@ public class VorgabenRepository {
                 AnlagensteuerungRepository.ENTITY_TYPE, siteId));
     }
 
-    /** Der Direktvermarkter der Anlage beim Namen: die Anzeige der Stammdaten, sonst der Name im Bild; leer ohne. */
+    /**
+     * Der Direktvermarkter der Anlage beim Namen: nur der Eintrag des Kunden, nie der Name im Bild (ein Vorschlag,
+     * Konzept Anlagenarten S2); leer ohne.
+     */
     public Optional<String> direktvermarkterName(UUID siteId) {
-        return jdbc.queryForList("SELECT COALESCE(direktvermarkter, direktvermarkter_bild) FROM anlage_netz_vermarktung "
-                + "WHERE site_id = ?", String.class, siteId).stream().filter(n -> n != null && !n.isBlank()).findFirst();
+        return jdbc.queryForList("SELECT direktvermarkter FROM anlage_netz_vermarktung WHERE site_id = ?", String.class,
+                siteId).stream().filter(n -> n != null && !n.isBlank()).findFirst();
     }
 
     public boolean anlageSichtbar(UUID siteId) {

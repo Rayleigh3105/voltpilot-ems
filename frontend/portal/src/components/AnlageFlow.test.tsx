@@ -203,6 +203,8 @@ describe('AnlageFlow - Adresse · Box · Anlage (Anlage-Flow a1, Paket 2)', () =
     expect(await screen.findByRole('heading', { name: 'So geht es weiter' })).toBeInTheDocument();
     expect(screen.getByText('Box verbunden')).toBeInTheDocument();
     expect(screen.getByText('Dann im Cockpit: Geräte verbinden')).toBeInTheDocument();
+    // S6 (Konzept Anlagenarten): Solar ist nicht vorgewählt - wer Module hat, wählt sie.
+    fireEvent.click(screen.getByRole('button', { name: 'Solar' }));
     fireEvent.change(screen.getByLabelText('Leistung der Solarmodule (kWp)'), { target: { value: '9,8' } });
     fireEvent.click(screen.getByRole('button', { name: 'Weiter' }));
 
@@ -308,7 +310,12 @@ describe('AnlageFlow - Adresse · Box · Anlage (Anlage-Flow a1, Paket 2)', () =
     await bisSchritt3('spaeter');
 
     expect(await screen.findByRole('heading', { name: 'Was haben Sie?' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Solar' })).toHaveAttribute('aria-pressed', 'true');
+    // S6 (Konzept Anlagenarten): nichts ist vorgewählt, auch Solar nicht - und kein Satz setzt Sonne voraus.
+    expect(screen.getByRole('button', { name: 'Solar' })).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByRole('button', { name: 'Speicher' })).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.queryByLabelText('Leistung der Solarmodule (kWp)')).toBeNull();
+    expect(document.body.textContent).not.toMatch(/Sonnenprognose/);
+    fireEvent.click(screen.getByRole('button', { name: 'Solar' }));
     fireEvent.change(screen.getByLabelText('Leistung der Solarmodule (kWp)'), { target: { value: '6,05' } });
     fireEvent.click(screen.getByRole('button', { name: 'Speicher' }));
     fireEvent.change(screen.getByLabelText('Kapazität (kWh)'), { target: { value: '10' } });
@@ -323,6 +330,23 @@ describe('AnlageFlow - Adresse · Box · Anlage (Anlage-Flow a1, Paket 2)', () =
     expect(entities).not.toHaveBeenCalled();
   });
 
+  // S6 (Konzept Anlagenarten): ein BHKW oder ein Betrieb ohne Module wählt nichts ab - „Weiter“ legt nichts an.
+  it('ohne Wahl geht „Weiter“ ohne Solar und ohne Speicher', async () => {
+    vi.spyOn(api, 'createSite').mockResolvedValue(site);
+    vi.spyOn(api, 'siteAssets').mockResolvedValue([]);
+    const savePv = vi.spyOn(api, 'savePv');
+    const saveBattery = vi.spyOn(api, 'saveBattery');
+    const onDone = vi.fn();
+    render(<AnlageFlow sites={[]} wirt="dialog" onDone={onDone} />);
+    await bisSchritt3('spaeter');
+    expect(await screen.findByText('Wählen Sie, was zur Anlage gehört - zwei Zahlen genügen für die Prognose. Alles ist freiwillig.'))
+      .toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Weiter' }));
+    await waitFor(() => expect(onDone).toHaveBeenCalledWith(anlageRoute('s-1')));
+    expect(savePv).not.toHaveBeenCalled();
+    expect(saveBattery).not.toHaveBeenCalled();
+  });
+
   it('„Später ergänzen“ lässt alles offen und erfindet nichts', async () => {
     vi.spyOn(api, 'createSite').mockResolvedValue(site);
     vi.spyOn(api, 'siteAssets').mockResolvedValue([]);
@@ -331,6 +355,7 @@ describe('AnlageFlow - Adresse · Box · Anlage (Anlage-Flow a1, Paket 2)', () =
     const onDone = vi.fn();
     render(<AnlageFlow sites={[]} wirt="dialog" onDone={onDone} />);
     await bisSchritt3('spaeter');
+    fireEvent.click(await screen.findByRole('button', { name: 'Solar' }));
     fireEvent.change(await screen.findByLabelText('Leistung der Solarmodule (kWp)'), { target: { value: '6,05' } });
     fireEvent.click(screen.getByRole('button', { name: 'Später ergänzen' }));
     expect(onDone).toHaveBeenCalledWith(anlageRoute('s-1'));
@@ -347,6 +372,7 @@ describe('AnlageFlow - Adresse · Box · Anlage (Anlage-Flow a1, Paket 2)', () =
     const onDone = vi.fn();
     render(<AnlageFlow sites={[]} wirt="dialog" onDone={onDone} />);
     await bisSchritt3('spaeter');
+    fireEvent.click(await screen.findByRole('button', { name: 'Solar' }));
     const feld = await screen.findByLabelText('Leistung der Solarmodule (kWp)');
     fireEvent.change(feld, { target: { value: '9,875' } });
     fireEvent.click(screen.getByRole('button', { name: 'Weiter' }));
@@ -523,6 +549,7 @@ describe('F9: der Entwurf je Schritt (Anlage-Flow a1, Paket 3)', () => {
     const createSite = vi.spyOn(api, 'createSite').mockResolvedValue(site);
     const erst = render(<AnlageFlow sites={[]} wirt="assistent" onDone={() => {}} />);
     await bisSchritt3('spaeter');
+    fireEvent.click(await screen.findByRole('button', { name: 'Solar' }));
     fireEvent.change(await screen.findByLabelText('Leistung der Solarmodule (kWp)'), { target: { value: '6,05' } });
     erst.unmount();
 

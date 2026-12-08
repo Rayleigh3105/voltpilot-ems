@@ -185,7 +185,13 @@ describe('Anlagensteuerung verbinden - Vorbelegung und Anlegen', () => {
 
     await screen.findByRole('heading', { name: 'Netzbetreiber' });
     expect(screen.getAllByText('N-ERGIE Netz GmbH')).toHaveLength(2);
-    expect((screen.getByLabelText('Direktvermarkter (aus dem Bild)') as HTMLInputElement).value).toBe('WVV (Stadtwerke Würzburg)');
+    // Konzept Anlagenarten S2: der Name aus dem Bild ist nur ein Vorschlag - erst „Übernehmen“ füllt das Feld.
+    const dv = screen.getByLabelText('Direktvermarkter') as HTMLInputElement;
+    expect(dv.value).toBe('');
+    expect(screen.getByText('Die Steuerung nennt „WVV (Stadtwerke Würzburg)“ – erst übernehmen, wenn er vereinbart ist.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Übernehmen' }));
+    expect(dv.value).toBe('WVV (Stadtwerke Würzburg)');
+    expect(screen.queryByRole('button', { name: 'Übernehmen' })).toBeNull();
     await waehle('Einspeisemanagement', /^Stufen \(Rundsteuerempfänger\)/);
     expect((screen.getByLabelText('Stufe 2 in %') as HTMLInputElement).value).toBe('60');
     await waehle('Weg der Vorgaben', /^Relais und 4–20 mA/);

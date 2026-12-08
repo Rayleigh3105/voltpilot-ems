@@ -2465,6 +2465,20 @@ button.vp-cl-item.is-off .vp-cl-label {
   background: #fff4e5;
   color: #8a5300;
 }
+/* Ein Name aus dem SPS-Bild als Vorschlag mit „Übernehmen“ (NamenVorschlag.tsx): Satz und Knopf brechen um. */
+.vp-namen-vorschlag {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--vp-space-2) var(--vp-space-3);
+  margin-top: 0;
+}
+.vp-namen-vorschlag > span {
+  min-width: 0;
+  flex: 1 1 14rem;
+  overflow-wrap: anywhere;
+}
 
 /* Resume banner: the way back into the guided setup after "Später einrichten" */
 .vp-resume-banner {

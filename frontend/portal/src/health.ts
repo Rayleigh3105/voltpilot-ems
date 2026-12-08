@@ -28,6 +28,13 @@ export interface HealthInput {
   /** Any plan at all exists for the site. */
   hasAnyPlan: boolean;
   /**
+   * Konzept Anlagenarten S5 (AK-4 A): ist an dieser Anlage ein Fahrplan zu erwarten - die vorhandene Fähigkeit
+   * `fahrplan` der Oberfläche (`surface.ts`: Speicher oder Marktvermarktung). `false` = keine Fahrplan-Zeile, denn
+   * „noch keiner erstellt“ wäre an einem BHKW oder einer PV ohne Speicher kein Befund. Absent/`null` = unbekannt,
+   * die Zeile bleibt wie bisher.
+   */
+  planErwartet?: boolean | null;
+  /**
    * The control-strip state, or null when the site is not controllable / no
    * control signal exists (the item is then omitted).
    */
@@ -92,8 +99,10 @@ export function healthChecklist(input: HealthInput): HealthItem[] {
     }
   }
 
-  // 2 · Fahrplan aktiv.
-  if (input.hasPlanToday) {
+  // 2 · Fahrplan aktiv - nur, wo ein Plan zu erwarten ist (S5, AK-4 A).
+  if (input.planErwartet === false) {
+    // keine Zeile: ohne Speicher und ohne Marktvermarktung plant VoltPilot keinen Fahrplan
+  } else if (input.hasPlanToday) {
     items.push({ key: 'plan', label: 'Fahrplan aktiv', state: 'ok', detail: 'für heute geplant' });
   } else if (input.hasAnyPlan) {
     items.push({ key: 'plan', label: 'Fahrplan', state: 'warn', detail: 'kein aktueller Plan' });
@@ -276,8 +285,11 @@ export interface HealthBadge {
 export interface HealthBadgeInput {
   /** Device liveness of the Anlage; absent = unknown, no device finding. */
   devices?: { deviceCount: number; onlineCount: number; waitingCount: number } | null;
-  /** Plan presence; absent = unknown, no Fahrplan finding. */
-  plan?: { hasPlanToday: boolean; hasAnyPlan: boolean } | null;
+  /**
+   * Plan presence; absent = unknown, no Fahrplan finding. `erwartet` wie `HealthInput.planErwartet` (S5):
+   * `false` = an dieser Anlage gibt es keinen Fahrplan-Befund.
+   */
+  plan?: { hasPlanToday: boolean; hasAnyPlan: boolean; erwartet?: boolean | null } | null;
   /** The control-strip state; absent/null = no control finding. */
   controlState?: ControlState | null;
   /** Das Register-Urteil zum Modell; absent = keine Aussage. */
@@ -314,7 +326,7 @@ export type AnlageHealthFacts = Pick<
  */
 export function sameHealthFacts(a: AnlageHealthFacts, b: AnlageHealthFacts): boolean {
   const plan = (f: AnlageHealthFacts) =>
-    f.plan ? `${f.plan.hasPlanToday}/${f.plan.hasAnyPlan}` : '-';
+    f.plan ? `${f.plan.hasPlanToday}/${f.plan.hasAnyPlan}/${f.plan.erwartet ?? '?'}` : '-';
   const battery = (f: AnlageHealthFacts) =>
     f.battery ? `${f.battery.withoutDevice}/${f.battery.linked}` : '-';
   return (
@@ -352,6 +364,7 @@ export function healthBadge(input?: HealthBadgeInput | null): HealthBadge {
     waitingCount: facts.devices?.waitingCount ?? 0,
     hasPlanToday: facts.plan?.hasPlanToday ?? false,
     hasAnyPlan: facts.plan?.hasAnyPlan ?? false,
+    planErwartet: facts.plan?.erwartet ?? null,
     controlState: facts.controlState ?? null,
     platformCertVerdict: facts.platformCertVerdict ?? null,
     batteryWithoutDevice: facts.battery?.withoutDevice ?? false,

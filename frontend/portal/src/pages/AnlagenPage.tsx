@@ -1744,6 +1744,10 @@ export function AnlageSeite({
     ? `begrenzt · ${direktvermarktungKopfPartner ?? 'Direktvermarkter'} ${dvStatus.stand.vorgabePct} %`
     : null;
 
+  // Konzept Anlagenarten S5 (AK-4 A): ein Fahrplan ist nur zu erwarten, wo die Oberfläche die Fähigkeit
+  // `fahrplan` trägt (Speicher oder Marktvermarktung) - solange sie lädt, bleibt es unbekannt (null).
+  const planErwartet = surface == null ? null : surface.deepViews.includes('fahrplan');
+
   // The Gesundheits-Checklist — rendered on BOTH cockpit paths (the projected
   // one lists it as its "Zustand" card, so a migrated plant has the surface the
   // header badge drills to; before this it existed only on the v1 branch).
@@ -1753,6 +1757,7 @@ export function AnlageSeite({
     waitingCount: ovSite?.waitingCount ?? 0,
     hasPlanToday,
     hasAnyPlan: planSlots.length > 0,
+    planErwartet,
     controlState: controlView?.state ?? null,
     batteryWithoutDevice: ovSite?.batteryWithoutDevice ?? false,
     batteryLinked,
@@ -1764,7 +1769,9 @@ export function AnlageSeite({
   // and cockpit can never disagree about the same Anlage. The overview drives
   // whether the battery fact is KNOWN at all — without it the badge must not
   // conclude "kein Speicher" (an absent fact contributes nothing).
-  const planKnown = !planLoading && !planFailed;
+  // Der Kopf meldet den Plan erst, wenn auch feststeht, ob einer zu erwarten ist (S5) - sonst stünde an einer
+  // Anlage ohne Speicher kurz „Fahrplan: noch keiner erstellt“ im Kopf.
+  const planKnown = !planLoading && !planFailed && !surfaceLoading;
   const hasAnyPlan = planSlots.length > 0;
   const controlState = controlView?.state ?? null;
   const batteryKnown = ovSite != null;
@@ -1773,7 +1780,7 @@ export function AnlageSeite({
   useEffect(() => {
     if (!onHealthFacts) return;
     onHealthFacts(site.id, {
-      plan: planKnown ? { hasPlanToday, hasAnyPlan } : null,
+      plan: planKnown ? { hasPlanToday, hasAnyPlan, erwartet: planErwartet } : null,
       controlState,
       battery: batteryKnown ? { withoutDevice: batteryWithoutDevice, linked: batteryLinked } : null,
       geraeteGrenze,
@@ -1785,6 +1792,7 @@ export function AnlageSeite({
     planKnown,
     hasPlanToday,
     hasAnyPlan,
+    planErwartet,
     controlState,
     batteryKnown,
     batteryWithoutDevice,

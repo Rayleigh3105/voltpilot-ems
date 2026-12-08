@@ -403,8 +403,13 @@ class AnlagensteuerungDbTest {
                         e -> assertThat(e.getStatusCode().value()).isEqualTo(404));
     }
 
+    /**
+     * Die Namen aus dem Bild (Konzept §3.10). Seit Konzept Anlagenarten S2 (AK-7 A, Prüffall Engelhardt „mit dem Kunden
+     * ist noch nicht ausgemacht, dass luox energy der Direktvermarkter ist“) ist der Direktvermarkter im Bild nur ein
+     * Vorschlag: er landet in {@code direktvermarkter_bild}, nie im Feld des Kunden - weder leer noch belegt.
+     */
     @Test
-    void namenAusDemBildBelegenNurLeeresVorUndDerNetzbetreiberWirdGemeldet() {
+    void namenAusDemBildSindVorschlaegeUndDerNetzbetreiberWirdGemeldet() {
         Welt w = welt("Erzeuger-Namen");
         root.update("UPDATE device SET supports = '[\"erzeuger_registerbild\"]'::jsonb, supports_reported_at = now() "
                 + "WHERE id = ?", w.box());
@@ -421,7 +426,10 @@ class AnlagensteuerungDbTest {
                         new AnlagensteuerungDto.TypAusBild(1, "Growatt Bild-Typ"),
                         new AnlagensteuerungDto.TypAusBild(2, "Growatt Bild-Typ"))), "sub-einrichter"));
         assertThat(n.namenAusBild().netzbetreiber()).isEqualTo("N-ERGIE Netz GmbH");
-        assertThat(n.direktvermarkter()).as("leer → vorbelegt").isEqualTo("WVV (Stadtwerke Würzburg)");
+        assertThat(n.namenAusBild().direktvermarkter()).isEqualTo("WVV (Stadtwerke Würzburg)");
+        assertThat(n.direktvermarkter()).as("S2: leer bleibt leer - der Name im Bild ist nur ein Vorschlag").isNull();
+        assertThat(root.queryForObject("SELECT direktvermarkter FROM anlage_netz_vermarktung WHERE site_id = ?",
+                String.class, w.site())).isNull();
         assertThat(n.hinweise()).singleElement().extracting(AnlagensteuerungDto.Hinweis::art)
                 .isEqualTo("netzbetreiber_nicht_eingetragen");
         List<AnlagensteuerungDto.Einheit> einheiten = als(w.tenant(), () -> service.liste(w.site()))
@@ -458,6 +466,13 @@ class AnlagensteuerungDbTest {
                 new AnlagensteuerungDto.NetzVermarktungAendern(revision, "alt", null, null, null),
                 "sub-einrichter"))).isInstanceOfSatisfying(ResponseStatusException.class,
                         e -> assertThat(e.getStatusCode().value()).isEqualTo(409));
+
+        // S2/AK-7: ein gespeicherter Name bleibt, was er ist - ein neues Bild ändert nur den Vorschlag.
+        AnlagensteuerungDto.NetzVermarktung spaeter = als(w.tenant(), () -> service.namenAusBild(s.geraetId(),
+                new AnlagensteuerungDto.NamenAusBild("N-ERGIE Netz GmbH", "luox energy", null), "sub-einrichter"));
+        assertThat(spaeter.direktvermarkter()).isEqualTo("WVV");
+        assertThat(spaeter.direktvermarkterKanal()).isEqualTo("relais_ma");
+        assertThat(spaeter.namenAusBild().direktvermarkter()).isEqualTo("luox energy");
     }
 
     @Test

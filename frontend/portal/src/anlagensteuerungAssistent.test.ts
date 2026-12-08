@@ -146,8 +146,9 @@ describe('Vorbelegung aus dem Bild', () => {
     expect(einheitenFehler(e)).toEqual(['Einheit 2: Wählen Sie die Art.', 'Einheit 3: Wählen Sie die Art.']);
   });
 
-  it('nimmt den Direktvermarkter aus dem Bild, ein leerer Name heißt „keiner“, Gepflegtes bleibt', () => {
-    expect(netzAusKopf(BUETTNER, NV_LEER)).toMatchObject({ direktvermarkter: 'WVV (Stadtwerke Würzburg)', kanal: '', gepflegt: false });
+  it('belegt den Direktvermarkter NICHT aus dem Bild vor (Konzept Anlagenarten S2), ein leerer Name heißt „keiner“, Gepflegtes bleibt', () => {
+    // Der Name im Bild ist nur ein Vorschlag: ob „WVV“ der vereinbarte Partner ist, weiß nur der Kunde.
+    expect(netzAusKopf(BUETTNER, NV_LEER)).toMatchObject({ direktvermarkter: '', kanal: '', gepflegt: false });
     expect(netzAusKopf({ ...BUETTNER, direktvermarkter_name: '' }, NV_LEER)).toMatchObject({ kanal: 'keiner' });
     expect(netzAusKopf(BUETTNER, { ...NV_LEER, direktvermarkter: 'Next Kraftwerke', direktvermarkter_kanal: 'modbus', revision: 3 }))
       .toMatchObject({ direktvermarkter: 'Next Kraftwerke', kanal: 'modbus', gepflegt: true });
@@ -171,7 +172,9 @@ describe('Vorbelegung aus dem Bild', () => {
 describe('Anfragen an die Routen', () => {
   it('baut den Körper von POST …/anlagensteuerungen aus den vier Schritten', () => {
     const einheiten = einheitenAusKopf(BUETTNER).map((x, i) => i === 0 ? { ...x, see: 'see912345678901', nennKw: '66,5' } : x);
-    const netz = { ...netzAusKopf(BUETTNER, NV_LEER), kanal: 'relais_ma' as const, einspeisemanagement: 'stufen' as const };
+    // Den Namen aus dem Bild hat der Kunde mit „Übernehmen“ ins Feld geholt.
+    const netz = { ...netzAusKopf(BUETTNER, NV_LEER), direktvermarkter: 'WVV (Stadtwerke Würzburg)', kanal: 'relais_ma' as const,
+      einspeisemanagement: 'stufen' as const };
     netz.stufen[3] = { stufe: 4, prozent: '' };
     const body = anlegenAnfrage({
       dataSourceId: 'dq-1', anschluss: { ...START_ANSCHLUSS, host: '192.168.4.165', boxId: 'b' }, kopf: BUETTNER,

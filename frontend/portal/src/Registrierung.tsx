@@ -14,10 +14,14 @@ import { bandText } from './koppelBandText';
  * `test/bundle-smoke.sh`): das Formular braucht nur, wer sich registriert, nie das erste Bild des
  * Portals.
  */
-/** Die eine Frage der Registrierung (D2): sie wählt den Weg beim Anlegen - Privat oder Unternehmen. */
+/**
+ * Die eine Frage der Registrierung (D2): sie wählt den Weg beim Anlegen - Privat oder Unternehmen. Konzept
+ * Anlagenarten S4 (AK-6 A): allgemeine Wörter statt PV und Speicher - was zur Anlage gehört, fragt erst der Assistent;
+ * ein Hof oder eine Biogasanlage gehört in die zweite Karte.
+ */
 const ZWECKE = [
-  { wert: 'zuhause', titel: 'Für mein Zuhause', zeile: 'PV-Anlage, Speicher, Wallbox' },
-  { wert: 'unternehmen', titel: 'Für ein Unternehmen', zeile: 'Standorte, Messstellen, Berichte' },
+  { wert: 'zuhause', titel: 'Für mein Zuhause', zeile: 'Strom im Haus sehen und steuern' },
+  { wert: 'unternehmen', titel: 'Für einen Betrieb', zeile: 'Gewerbe, Hof oder Erzeugeranlage' },
 ] as const;
 
 export function RegisterForm({ onBack }: { onBack: () => void }) {

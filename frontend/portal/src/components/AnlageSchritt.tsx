@@ -399,7 +399,8 @@ export function AnlageStep({
     <div className="vp-onboarding-step vp-anlage-ort">
       <h3>{erste ? 'Wo steht Ihre Anlage?' : 'Wo steht die neue Anlage?'}</h3>
       {/* Die zweite Anlage braucht keinen Satz, der die Frage wiederholt; bei der ersten nennt er die Folge. */}
-      {erste && <p className="vp-muted">Daraus kommen Wetter und Sonnenprognose.</p>}
+      {/* S6 (Konzept Anlagenarten): ohne „Sonnenprognose“ - nicht jede Anlage hat Solarmodule. */}
+      {erste && <p className="vp-muted">Daraus kommen Wetter und Prognose.</p>}
       <div className="vp-anlage-ort-felder">
         {/* Volle Breite im Assistenten (Task vp-anlage-adresse-ux): die Karte bekommt eine eigene
             Spalte rechts (`vp-onboarding` scoped CSS) - alles andere bleibt links beisammen. */}

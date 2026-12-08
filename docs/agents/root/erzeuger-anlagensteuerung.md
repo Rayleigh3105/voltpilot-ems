@@ -40,8 +40,10 @@ ist ein Gerät wie heute die WAGO-Steuerung der Energiekarten, Wechselrichter un
   Konkrete Schlüssel `erzeuger.te[2].t_p_ist_w`; die Feldnamen sind die der Vorlage, unverändert.
 - ⚠ **Kopf ist kein Messwert** außer `te_anzahl`, `programmstand`, `steuerung_id`, `anlagenart`; Signatur,
   Prüfwert, Version, Herzschlag prüft die Box. Namen ab `beschreibung_ab` sind keine Messpunkte.
-- ⚠ **Vorbelegung, nie Überschreiben.** Namen aus dem Bild landen in `typ_bild` bzw. `*_bild`; nur eine leere
-  Anzeige wird gefüllt. Der Netzbetreiber bleibt am Netzanschluss — eine Abweichung ist ein Hinweis
+- ⚠ **Vorschlag, nie Überschreiben.** Namen aus dem Bild landen in `typ_bild` bzw. `*_bild`; nur eine leere
+  Typ-Anzeige wird gefüllt. Direktvermarkter und Netzbetreiber aus dem Bild belegen kein Feld des Kunden und sind
+  kein Rückfall in Cockpit oder Verlauf (Konzept Anlagenarten S2, AK-7 A); das Portal bietet sie zum „Übernehmen“
+  an. Der Netzbetreiber bleibt am Netzanschluss — eine Abweichung ist ein Hinweis
   (`netzbetreiber_abweichung`, `netzbetreiber_nicht_eingetragen`), keine Schreibung.
 - ⚠ **Controllerwechsel:** Karten brauchen die Entscheidung `karten_uebernommen`, Erzeugungseinheiten ziehen
   ohne sie mit allen Angaben um (`ZaehlerwechselService`, `GeraetRepository.karteWechseln`).

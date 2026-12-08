@@ -56,7 +56,7 @@ describe('Passwort-Vorgabe der Selbstregistrierung', () => {
   });
 
   // D2 (Anlage-Flow a1): die eine Frage wählt den Weg beim Anlegen - ohne Antwort geht nichts an die API.
-  it('fragt „Für mein Zuhause“ / „Für ein Unternehmen“ - ohne Wahl wird nichts gesendet', async () => {
+  it('fragt „Für mein Zuhause“ / „Für einen Betrieb“ - ohne Wahl wird nichts gesendet', async () => {
     render(<RegisterForm onBack={() => {}} />);
     fireEvent.change(screen.getByLabelText('Ihr Name oder Firmenname'), { target: { value: 'Sonnenhof GmbH' } });
     fireEvent.change(screen.getByLabelText('E-Mail-Adresse'), { target: { value: 'info@sonnenhof.example' } });
@@ -64,10 +64,19 @@ describe('Passwort-Vorgabe der Selbstregistrierung', () => {
     fireEvent.click(screen.getByRole('button', { name: /Konto erstellen/ }));
     expect(await screen.findByText('Bitte wählen Sie, wofür Sie VoltPilot nutzen.')).toBeInTheDocument();
     expect(register).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('radio', { name: /Für ein Unternehmen/ }));
+    fireEvent.click(screen.getByRole('radio', { name: /Für einen Betrieb/ }));
     expect(screen.getByLabelText('Name Ihres Unternehmens')).toHaveValue('Sonnenhof GmbH');
     fireEvent.click(screen.getByRole('button', { name: /Konto erstellen/ }));
     await waitFor(() => expect(register).toHaveBeenCalledWith(expect.objectContaining({ zweck: 'unternehmen' })));
+  });
+
+  // Konzept Anlagenarten S4 (AK-6 A): die Karten setzen keine PV-Anlage und keinen Speicher voraus - ein Hof oder eine
+  // Biogasanlage findet sich in der zweiten Karte wieder.
+  it('die beiden Karten sprechen allgemein, ohne PV und Speicher', () => {
+    render(<RegisterForm onBack={() => {}} />);
+    expect(screen.getByRole('radio', { name: /^Für mein Zuhause\s*Strom im Haus sehen und steuern$/ })).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: /^Für einen Betrieb\s*Gewerbe, Hof oder Erzeugeranlage$/ })).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/PV|Speicher|Solar/);
   });
 
   it('nennt die Vorgabe im Hinweis mit 12 Zeichen', () => {

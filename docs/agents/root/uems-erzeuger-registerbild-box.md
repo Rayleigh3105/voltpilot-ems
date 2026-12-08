@@ -94,7 +94,7 @@ Rollen `pv-generation`/`grid-meter`, und die Rolle `plant-controller` las kein F
   lesbar, sein Herzschlag zählt. Ein Lesefehler liefert keinen Wert und meldet den Quellenstatus — `data_gap`
   bildet der Writer, ein Treiber-`data_gap` weist der Kern ab.
 - ⚠ **Namen sind keine Messpunkte** (Katalog EZ-6): Netzbetreiber, Direktvermarkter und Typ je Einheit liest
-  nur die Probe `erzeuger_kopf` (Anlege-Schritt); die Cloud speichert sie als Vorbelegung. Ein leerer Name ist
+  nur die Probe `erzeuger_kopf` (Anlege-Schritt); die Cloud speichert sie als Vorschlag. Ein leerer Name ist
   `""` („keiner“), ein nicht gelesener fehlt.
 - ⚠ **Mischbetrieb:** ein Kern ohne das Feld lehnt eine Konfiguration mit `erzeuger_registerbilder` ganz ab
   (`DisallowUnknownFields`) — die Cloud sendet es nur an eine Box mit dem Wort `erzeuger_registerbild`.

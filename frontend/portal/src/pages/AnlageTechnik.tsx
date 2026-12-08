@@ -69,7 +69,7 @@ import {
   DirektvermarkterForm,
   EinheitForm,
   EinspeisemanagementForm,
-  NetzbetreiberBlatt,
+  NetzbetreiberForm,
 } from '../components/NetzVermarktungFormen';
 import '../components/Profile.css';
 import './Einstellungen.css';
@@ -294,7 +294,12 @@ export function TechnikSection({
   const anchored = useSettingsAnchor();
   // UEMS AP-02 IP-8 (T6a, W4): das Objekt „Standort“ der Anlage. Ohne eines bleibt
   // die Gruppe „Anlage“ Zeichen für Zeichen, wie sie ist (AnlageTechnik.standort.test.tsx).
-  const { anlageStandort, antwort: standortAntwort, neuLaden: standortNeuLaden } = useAnlageStandort(site.id);
+  const {
+    anlageStandort,
+    antwort: standortAntwort,
+    fehlgeschlagen: standortFehlgeschlagen,
+    neuLaden: standortNeuLaden,
+  } = useAnlageStandort(site.id);
   // UEMS AP-15 IP-23: die Karte „Gemeinsame Steuerung“ - sichtbar nur an steuernden Anlagen mit mehreren Boxen.
   const gemeinsam = useGemeinsameSteuerung(site.id, siteDevices);
   // UEMS EZ-10: nur an einer Anlage mit Anlagensteuerung stehen Netzbetreiber, Direktvermarkter,
@@ -987,7 +992,21 @@ export function TechnikSection({
               }}
             />
           ))}
-        {blattInhalt?.art === 'netzbetreiber' && nv && <NetzbetreiberBlatt nv={nv} />}
+        {blattInhalt?.art === 'netzbetreiber' && nv && (
+          <NetzbetreiberForm
+            siteId={site.id}
+            anlageName={site.name}
+            nv={nv}
+            anlageStandort={anlageStandort}
+            standortStand={standortAntwort != null ? 'geladen' : standortFehlgeschlagen ? 'fehler' : 'laedt'}
+            onCancel={schliesse}
+            onSaved={(neu) => {
+              erzeuger.setzeNetzVermarktung(neu);
+              standortNeuLaden();
+              schliesse();
+            }}
+          />
+        )}
         {blattInhalt?.art === 'direktvermarkter' && nv && (
           <DirektvermarkterForm
             siteId={site.id}

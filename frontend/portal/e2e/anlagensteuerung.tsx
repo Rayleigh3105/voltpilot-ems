@@ -1,4 +1,5 @@
 import { sichtbareListe } from '../src/test/rollenFixtures';
+import { werkAhrenberg } from '../src/test/standorteFixtures';
 import './rollen-fixture';
 import React from 'react';
 import ReactDOM from 'react-dom/client';
@@ -7,6 +8,9 @@ import {
   ApiError,
   type AnlagensteuerungVerlauf,
   type Device,
+  type Netzanschluss,
+  type NetzanschlussAnfrage,
+  type NetzanschlussBinden,
   type Site,
   type SiteEntity,
   type UemsDatenquelle,
@@ -91,6 +95,9 @@ const gatewayForm = frage.get('form') === 'gateway';
 const teNr = Number(frage.get('te') ?? '2');
 const updatePhase = frage.get('update');
 const mitKoppel = frage.get('koppel') === '1';
+// Konzept Anlagenarten S1: `&standort=1` stellt die Anlage an einen Standort ohne Netzanschluss - das Blatt
+// „Netzbetreiber“ legt ihn dann an und bindet die Anlage. Ohne den Schalter bleibt die Bühne wie bisher.
+const mitStandort = frage.get('standort') === '1';
 
 const F = fall === 'gore'
   ? { s: gore(), w: goreWerte(), nv: goreNv(), entity: ENTITY_GORE, name: 'Gore' }
@@ -282,6 +289,40 @@ const belegt: Record<string, (...args: never[]) => Promise<unknown>> = {
     };
   }) as never,
 };
+// S1: ein Standort mit dieser Anlage und (noch) ohne Netzanschluss; was das Blatt schreibt, steht in `window.__netz`.
+if (mitStandort) {
+  const st = werkAhrenberg({
+    anlagen: [{ id: site.id, name: site.name, gueltigAb: '2024-03-12', gueltigBis: null }],
+    anlagenZahl: 1,
+  });
+  const kopf = { id: st.id, kurzzeichen: st.kurzzeichen };
+  let anschluesse: Netzanschluss[] = [];
+  const netz: { art: string; body: unknown }[] = [];
+  (window as unknown as { __netz: typeof netz }).__netz = netz;
+  Object.assign(belegt, {
+    standorte: (async () => ({ stichtag: null, standorte: [st], nichtGezeigt: [], nochNichtZugeordnet: null })) as never,
+    netzanschluesse: (async () => ({
+      standort: kopf, stichtag: null, kennzeichen_vorschlag: 'NA-1', netzanschluesse: structuredClone(anschluesse),
+    })) as never,
+    netzanschlussAnlegen: (async (_st: string, body: NetzanschlussAnfrage) => {
+      netz.push({ art: 'anlegen', body });
+      const n: Netzanschluss = {
+        ...body, id: 'na-1', kennzeichen: 'NA-1', standort: kopf, hinweise: [], anlagen: [], angelegt_am: new Date(jetzt).toISOString(),
+      };
+      anschluesse = [n];
+      return structuredClone(n);
+    }) as never,
+    netzanschlussBinden: (async (_st: string, id: string, body: NetzanschlussBinden) => {
+      netz.push({ art: 'binden', body });
+      anschluesse = anschluesse.map((n) => n.id !== id ? n : {
+        ...n, anlagen: [{ id: `b-${body.anlage_id}`, anlage: { id: body.anlage_id, name: site.name }, gueltig_ab: body.gueltig_ab, gueltig_bis: null }],
+      });
+      // Der Netzbetreiber der Anlage ist der ihres Anschlusses (wie `AnlagensteuerungRepository.netzbetreiber`).
+      nv = { ...nv, netzbetreiber: anschluesse[0]?.netzbetreiber ?? null };
+      return structuredClone(anschluesse[0]);
+    }) as never,
+  });
+}
 const offen = api as unknown as Record<string, unknown>;
 for (const [name, wert] of Object.entries(offen)) {
   if (typeof wert !== 'function') continue;

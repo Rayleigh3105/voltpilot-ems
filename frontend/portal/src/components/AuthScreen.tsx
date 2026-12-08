@@ -47,7 +47,7 @@ export const ANMELDE_TEXT = {
   vpTileHistory: 'Verlauf',
   vpTileHistorySub: 'Energie, Erlöse, Messwerte',
   vpTileForecast: 'Prognose',
-  vpTileForecastSub: 'Sonne und Verbrauch, dazu das Wetter',
+  vpTileForecastSub: 'Erzeugung und Verbrauch, dazu das Wetter',
   vpTilePlan: 'Fahrplan',
   vpTilePlanSub: 'Viertelstunden-Plan, alle 15 Minuten neu',
   vpPlanCheap: 'Günstig laden',
@@ -354,7 +354,7 @@ export function AuthScreen({ children }: { children: ReactNode }) {
             <div className="vp-auth-body">{children}</div>
           </div>
           <EineKachel />
-          <p className="vp-auth-foot">VoltPilot EMS · Energiemanagement für PV, Speicher und Lasten</p>
+          <p className="vp-auth-foot">VoltPilot EMS · Energiemanagement für Erzeugung, Speicher und Verbrauch</p>
         </main>
       </div>
     </div>

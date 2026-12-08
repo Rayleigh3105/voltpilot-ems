@@ -47,6 +47,7 @@ import {
   EINHEIT_ART_WORT,
   EINSPEISEMANAGEMENT_OPTIONEN,
   KANAL_OPTIONEN,
+  direktvermarkterVorschlag,
   direktvermarkterWert,
   einspeisemanagementWert,
 } from '../anlagensteuerung';
@@ -58,6 +59,7 @@ import { ueberwachungApi } from '../ueberwachungApi';
 import { useRollen } from '../rollen';
 import { useIsPhone } from '../useIsPhone';
 import { AnlegenDialog } from './AnlegenDialog';
+import { gleicherName, NamenVorschlag } from './NamenVorschlag';
 import { VpPicker } from './VpPicker';
 import './AnlagensteuerungAssistent.css';
 
@@ -392,6 +394,7 @@ export function AnlagensteuerungAssistent({
     </section>;
   } else if (schritt === 3 && netz) {
     const hinweis = netzbetreiberHinweis(kopf?.netzbetreiber_name, gespeichert?.netzbetreiber);
+    const dvVorschlag = kopf?.direktvermarkter_name?.trim() || null;
     rumpf = <section className="vp-anst-schritt" data-schritt="netz">
       <h3>Netzbetreiber</h3>
       <dl className="vp-anst-werte">
@@ -417,9 +420,13 @@ export function AnlagensteuerungAssistent({
             onChange={(e) => aendereNetz({ stufen: netz.stufen.map((x, j) => j === i ? { ...x, prozent: e.target.value } : x) })} />)}
         </fieldset>}
         <h3>Direktvermarkter</h3>
+        {dvVorschlag && !gleicherName(dvVorschlag, netz.direktvermarkter) && (
+          <NamenVorschlag satz={direktvermarkterVorschlag(dvVorschlag)}
+            onUebernehmen={() => aendereNetz({ direktvermarkter: dvVorschlag })} />
+        )}
         <div className="vp-anst-felder">
-          <Input label={kopf?.direktvermarkter_name ? 'Direktvermarkter (aus dem Bild)' : 'Direktvermarkter'}
-            value={netz.direktvermarkter} placeholder="leer = keiner"
+          <Input label="Direktvermarkter"
+            value={netz.direktvermarkter} placeholder="leer = noch keiner vereinbart"
             onChange={(e) => aendereNetz({ direktvermarkter: e.target.value })} />
           <VpPicker label="Weg der Vorgaben" value={netz.kanal || null} options={KANAL_OPTIONEN}
             onChange={(wert) => aendereNetz({ kanal: wert as DirektvermarkterKanal })} />

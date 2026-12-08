@@ -101,7 +101,8 @@ describe('katalogChips', () => {
       'Schalten 1',
       'Batterie -',
       'Zähler -',
-      'Selbst beschreiben 2',
+      // Modbus, die Anlagensteuerung (S3) und die eine eigene Vorlage.
+      'Selbst beschreiben 3',
     ]);
   });
 
@@ -173,10 +174,12 @@ describe('katalogAnsicht — blättern', () => {
     expect(alsModellAngeboten(EBYTE, 'schalten')).toBe(true);
   });
 
-  it('zeigt unter „Selbst beschreiben" den Modbus-Weg und die Verwaltung eigener Vorlagen (K4)', () => {
+  it('zeigt unter „Selbst beschreiben" den Modbus-Weg, die Anlagensteuerung (S3) und die Verwaltung eigener Vorlagen (K4)', () => {
     const a = ansicht({ chip: 'selbst' });
-    expect(gruppen(a)).toEqual(['Selbst beschreiben: Modbus-TCP-Gerät']);
+    // Konzept Anlagenarten S3: die Anlagensteuerung (BHKW, PV mit SPS) steht hinter „Anderes Gerät“, nicht nur in der Suche.
+    expect(gruppen(a)).toEqual(['Selbst beschreiben: Modbus-TCP-Gerät, Anlagensteuerung (SPS mit VoltPilot-Bild)']);
     expect(a.vorlagenVerwalten).toBe(true);
+    expect(wahlFuer(a.gruppen[0].eintraege[1], 'selbst')).toEqual({ art: 'weg', weg: 'anlagensteuerung' });
   });
 
   it('sagt beim OCPP-Weg, dass sich die Säule selbst meldet', () => {

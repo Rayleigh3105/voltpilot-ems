@@ -96,8 +96,9 @@ public class AnlagensteuerungController {
     }
 
     /**
-     * Recht: {@code geraet.einrichten}. Die Namen, die das Bild nennt, als Vorbelegung; weicht der Netzbetreiber
-     * vom Netzanschluss ab, kommt ein Hinweis zurück, nichts wird überschrieben.
+     * Recht: {@code geraet.einrichten}. Die Namen, die das Bild nennt, als Vorschlag (Netzbetreiber, Direktvermarkter
+     * belegen kein Feld des Kunden); weicht der Netzbetreiber vom Netzanschluss ab, kommt ein Hinweis zurück, nichts
+     * wird überschrieben.
      */
     @PostMapping("/api/v1/geraete/{id}/anlagensteuerung/namen")
     @Recht(value = "geraet.einrichten", ziel = RechtZiel.GERAET)

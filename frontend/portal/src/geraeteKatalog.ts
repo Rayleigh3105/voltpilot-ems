@@ -61,8 +61,8 @@ export const KATEGORIE_SYMBOL: Record<KatalogKategorie, { kategorie: AufbauKateg
  * und Speicher" bündelt `wr` und `batterie` (ein Speicher entsteht heute immer über den Hybrid-Wechselrichter,
  * nie als eigenes Modell - `chip:'batterie'` trägt nur den erklärenden Hinweis dazu, s. `GeraeteKatalog.tsx`);
  * „Heizstab" ist dasselbe `schalten` wie bisher, nur das Wort, das Kundinnen tatsächlich suchen (`SCHALTER_HINWEIS`);
- * „Anderes Gerät" ist `selbst` (Modbus, eigene Vorlagen) - `weitere` (Anlagensteuerung) bleibt über die Suche
- * erreichbar, eine sechste Kachel hätte den Bericht widersprochen (genau fünf, §6.3).
+ * „Anderes Gerät" ist `selbst` (Modbus, eigene Vorlagen und - Konzept Anlagenarten S3 - die Anlagensteuerung, die
+ * sonst nur die Suche fand) - eine sechste Kachel hätte den Bericht widersprochen (genau fünf, §6.3).
  */
 export const KATALOG_EINSTIEG: readonly { chip: KatalogChip; label: string; kategorie: AufbauKategorie; icon: IconName }[] = [
   { chip: 'wr', label: 'Wechselrichter und Speicher', kategorie: 'solar', icon: 'sun' },
@@ -314,7 +314,7 @@ export function katalogChips(templates: ComponentTemplate[], vorlagen: SiteCompo
     { id: 'schalten', label: KATEGORIE_LABEL.schalten, anzahl: zahl('schalten') },
     { id: 'batterie', label: KATEGORIE_LABEL.batterie, anzahl: batterien > 0 ? batterien : null },
     { id: 'zaehler', label: KATEGORIE_LABEL.zaehler, anzahl: zaehler > 0 ? zaehler : null },
-    { id: 'selbst', label: KATEGORIE_LABEL.selbst, anzahl: 1 + vorlagen.length },
+    { id: 'selbst', label: KATEGORIE_LABEL.selbst, anzahl: SELBST_WEGE.length + vorlagen.length },
   ];
   const weitere = zahl('weitere');
   if (weitere > 0) chips.push({ id: 'weitere', label: KATEGORIE_LABEL.weitere, anzahl: weitere });
@@ -332,6 +332,12 @@ export interface KatalogEingabe {
 }
 
 const ORDNUNG: KatalogKategorie[] = ['wr', 'laden', 'schalten', 'batterie', 'zaehler', 'selbst', 'weitere'];
+
+/**
+ * Die Wege unter „Anderes Gerät“ (`selbst`): Modbus von Hand und - Konzept Anlagenarten S3 - die Anlagensteuerung
+ * einer Erzeugeranlage (BHKW, PV mit SPS). Ohne Solar und Speicher fand man sie vorher nur über die Suche.
+ */
+const SELBST_WEGE: readonly KatalogWeg[] = ['modbus', 'anlagensteuerung'];
 
 /** Die Wege einer Art (Laden → Ladesäule mit OCPP …). */
 function wegeFuer(k: KatalogKategorie): KatalogWeg[] {
@@ -499,7 +505,7 @@ export function katalogAnsicht(e: KatalogEingabe): KatalogAnsicht {
       }
       return out;
     case 'selbst':
-      out.gruppen.push(...gruppe('selbst', KATEGORIE_LABEL.selbst, [wegEintrag('modbus')]));
+      out.gruppen.push(...gruppe('selbst', KATEGORIE_LABEL.selbst, SELBST_WEGE.map(wegEintrag)));
       out.vorlagenVerwalten = true;
       return out;
     default:
