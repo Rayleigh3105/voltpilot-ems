@@ -5,6 +5,7 @@ import (
 
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/datasourcestatus"
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/direktvermarkter"
+	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/fernneustart"
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/geraetesuche"
 )
 
@@ -155,6 +156,12 @@ type StatusExtension struct {
 // DELIVERY. Tunnel, firewall and the feed-in limit are Stage 2 (Mango) /
 // Stage 4 (PFC200) and already there. The two Go-core box kinds are the
 // concept's targets (§4 Machbarkeit); the Docker box never reports it.
+//
+// fern_neustart (mqtt-fern-neustart.md): the box runs a remote restart order
+// - programm, tunnel, box - with fixed OpenWrt commands (internal/
+// fernneustart, agent/fern_neustart.go). Only Edge Light: the Docker box runs
+// in a container and cannot restart its host, Edge Industrie (PFC200) has
+// neither the OpenWrt tunnel nor a built restart.
 func BuiltSupports(boxArt string) []string {
 	out := []string{"data_sources", "measurement_sample_provenance", "events", "automation_paused_until_revoked",
 		"plan_quittung", "steuerungsverbund_anteil", "sprungprobe", "measurement_config_per_component"}
@@ -163,6 +170,9 @@ func BuiltSupports(boxArt string) []string {
 		"modbus_geraet", "steuerlogik_scharf", "steuerlogik_regeln", "steuerlogik_steuerarten")
 	if geraetesuche.GoKern(boxArt) {
 		out = append(out, "koppelbild", "deye_modbus_tcp", direktvermarkter.Capability)
+	}
+	if boxArt == geraetesuche.BoxArtEdgeLight {
+		out = append(out, fernneustart.Faehigkeit)
 	}
 	return out
 }

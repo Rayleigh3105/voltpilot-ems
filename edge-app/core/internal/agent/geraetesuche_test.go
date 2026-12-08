@@ -110,9 +110,11 @@ func TestEdgeIndustrieIstDerGoKernUnterEigenemNamen(t *testing.T) {
 	if a.updateSummary().Backend != "industrie" {
 		t.Fatalf("backend %q", a.updateSummary().Backend)
 	}
-	if !slices.Equal(cloud.BuiltSupports(a.boxArt()), cloud.BuiltSupports(geraetesuche.BoxArtEdgeLight)) {
-		t.Fatalf("Edge Industrie supports %v, Edge Light %v", cloud.BuiltSupports(a.boxArt()),
-			cloud.BuiltSupports(geraetesuche.BoxArtEdgeLight))
+	// Bis auf den Fern-Neustart (nur Edge Light, fern_neustart_test.go).
+	light := slices.DeleteFunc(cloud.BuiltSupports(geraetesuche.BoxArtEdgeLight),
+		func(s string) bool { return s == "fern_neustart" })
+	if !slices.Equal(cloud.BuiltSupports(a.boxArt()), light) {
+		t.Fatalf("Edge Industrie supports %v, Edge Light %v", cloud.BuiltSupports(a.boxArt()), light)
 	}
 	if !a.isLight() {
 		t.Fatal("Edge Industrie does not take the program update")

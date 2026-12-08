@@ -141,6 +141,13 @@
       "advertised": true,
       "box_arten": ["edge_light", "edge_industrie"],
       "evidence": "edge-app/core/internal/agent/direktvermarktung_test.go"
+    },
+    {
+      "name": "fern_neustart",
+      "meaning": "Die Box führt einen Fern-Neustart-Auftrag auf .../v2/fern-neustart aus (mqtt-fern-neustart 1.0): eine von drei festen Stufen - programm (Edge-Programm neu), tunnel (Wartungstunnel neu aufbauen), box (Box neu starten) -, ohne Befehl oder Argument aus dem Auftrag, mit Einmal-Regel, Abstand je Stufe und Frist, und quittiert Empfang und Ausführung auf .../v2/fern-neustart-quittung. Erst dann bietet die Geräteakte des Plattform-Admins den Neustart an (POST /api/v1/admin/geraete/{ref}/fern-neustart, sonst 409 nicht_unterstuetzt). Nur Edge Light: die Docker-Box läuft im Container, Edge Industrie hat weder den OpenWrt-Tunnel noch einen gebauten Neustart.",
+      "advertised": true,
+      "box_arten": ["edge_light"],
+      "evidence": "edge-app/core/internal/fernneustart/leitung_test.go"
     }
   ],
   "cases": [

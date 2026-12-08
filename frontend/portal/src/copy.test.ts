@@ -354,6 +354,9 @@ const EXCLUDED = [
   // UEMS AP-15 IP-24: die reine Schicht des Betreiber-Blatts „Gemeinsame Steuerung“ (einziger Importeur
   // `pages/admin/GemeinsameSteuerungBetreiberBlatt`) — Betreiber-Vokabular (Messpunkt, plan_id, Epoche).
   '/adminGemeinsameSteuerung.ts',
+  // Die reine Schicht des Fern-Neustarts (einziger Importeur `pages/admin/FernNeustartKarte`, Geräteakte):
+  // Betreiber-Vokabular („Edge-Programm", „Wartungstunnel").
+  '/fernNeustart.ts',
   '/entities.ts',
   '/entitiesApi.ts',
   '/channels.ts',
@@ -894,6 +897,8 @@ describe('copy guard: the customer surface uses the v3 dictionary', () => {
       // Plattform › Übersicht (Scheibe S4): bündelt die anderen reinen
       // Admin-Schichten zu Kacheln, „Braucht dich", Flottenbild und Dienste.
       'plattformUebersicht',
+      // Fern-Neustart in der Geräteakte (mqtt-fern-neustart §5).
+      'fernNeustart',
     ];
     // Installateur-Ansicht (M7-Muster): die technische Sicht wohnt ADDITIV
     // auf der Kunden-Geräteseite, hinter dem EINEN Rollen-Tor

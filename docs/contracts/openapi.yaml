@@ -189,6 +189,11 @@ tags:
       lesenden Suchlauf im Heimnetz (docs/contracts/v2/mqtt-geraetesuche.md); die Routen starten, zeigen,
       brechen ab und listen den Verlauf. Alle tragen das Recht `geraet.einrichten` an der Anlage. Grenzen,
       Netze und Takt setzt die Box selbst - die Cloud kann sie nicht erweitern.
+  - name: fern-neustart
+    description: >
+      Fern-Neustart (docs/contracts/v2/mqtt-fern-neustart.md §5): ein Plattform-Admin startet über den bestehenden
+      Befehlsweg eine von drei festen Stufen einer Box neu - programm, tunnel, box. Nur platform-admin; kein Feld
+      ist ein Befehl. Jeder Auftrag ist ein Protokolleintrag; die Box quittiert Empfang und Ausführung.
   - name: flows
     description: >
       Customer flow editor (E3b "Kunden-Freigabe"): a Portal-User builds,
@@ -9057,6 +9062,63 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "409": { description: "Der erste Grund der Vorprüfung, oder die bestätigte Fassung ist nicht mehr die neueste." }
         "422": { description: Keine Kennung mit gültigem Prüfzeichen. }
+  /api/v1/admin/geraete/{ref}/fern-neustart:
+    parameters:
+      - { name: ref, in: path, required: true, schema: { type: string }, description: "Kennung der Box (edge-…)." }
+    get:
+      tags: [fern-neustart]
+      summary: Fern-Neustart - welche Stufen gerade gehen (sonst der erste Grund) und die letzten 20 Aufträge.
+      description: >
+        Nur platform-admin. zustand ist der Lesezustand: gesendet, angenommen, ausgefuehrt, abgelehnt,
+        fehlgeschlagen, oder gelesen keine_antwort (60 s ohne Quittung) und keine_rueckmeldung (angenommen, länger
+        als die Rückmeldefrist der Stufe ohne Ausführung). Gründe je Stufe in der Prüfreihenfolge: ausgebaut,
+        box_offline, nicht_unterstuetzt, laeuft_schon, zu_oft (mit wiederAb).
+      responses:
+        "200":
+          description: Der Stand.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FernNeustartStand" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { description: Keine verbundene Box mit dieser Kennung. }
+    post:
+      tags: [fern-neustart]
+      summary: Fern-Neustart auslösen - eine der drei festen Stufen, bestätigt für genau diese Box.
+      description: >
+        Nur platform-admin. Prüft unter einer Sperre je Box, legt den Protokolleintrag an (wer, wann, Box, Stufe)
+        und sendet den Auftrag NICHT retained auf ems/{t}/{s}/{d}/v2/fern-neustart - in einer Transaktion: erreicht
+        der Auftrag den Broker nicht, gibt es keinen Eintrag (503). Höchstens ein Box-Neustart je 15 min,
+        programm und tunnel je 5 min.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [stufe, bestaetigtFuer]
+              properties:
+                stufe: { type: string, enum: [programm, tunnel, box] }
+                bestaetigtFuer: { type: string, description: "Die Kennung der Box, die der Bestätigungsdialog genannt hat; muss {ref} sein." }
+      responses:
+        "202":
+          description: Gesendet; die Quittung der Box schreibt den Auftrag fort.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FernNeustartAuftrag" }
+        "400": { description: "stufe_unbekannt oder bestaetigung_fehlt.", content: { application/json: { schema: { $ref: "#/components/schemas/FernNeustartAbgelehnt" } } } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { description: "Keine verbundene Box mit dieser Kennung.", content: { application/json: { schema: { $ref: "#/components/schemas/FernNeustartAbgelehnt" } } } }
+        "409": { description: "ausgebaut, box_offline, nicht_unterstuetzt oder laeuft_schon.", content: { application/json: { schema: { $ref: "#/components/schemas/FernNeustartAbgelehnt" } } } }
+        "429":
+          description: zu_oft - der Abstand der Stufe; wiederAb im Körper, Retry-After in Sekunden.
+          headers:
+            Retry-After: { schema: { type: integer } }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FernNeustartAbgelehnt" }
+        "503": { description: "nicht_gesendet - der Broker hat den Auftrag nicht angenommen; nichts ausgelöst.", content: { application/json: { schema: { $ref: "#/components/schemas/FernNeustartAbgelehnt" } } } }
   /api/v1/admin/geraete/ohne-kundenkonto:
     get:
       tags: [werkstatt]
@@ -41325,6 +41387,46 @@ components:
         angelegt: { type: integer, description: "Nachtläufe, die in dieser Nacht schon angelegt sind." }
         grenze: { type: integer, example: 20 }
         stand: { type: string, format: date-time }
+    FernNeustartStufe:
+      type: object
+      required: [stufe, moeglich]
+      properties:
+        stufe: { type: string, enum: [programm, tunnel, box] }
+        moeglich: { type: boolean }
+        code: { type: string, nullable: true, enum: [ausgebaut, box_offline, nicht_unterstuetzt, laeuft_schon, zu_oft, null] }
+        text: { type: string, nullable: true }
+        wiederAb: { type: string, format: date-time, nullable: true }
+    FernNeustartAuftrag:
+      type: object
+      required: [id, stufe, zustand, ausgeloestAm]
+      properties:
+        id: { type: string, format: uuid }
+        stufe: { type: string, enum: [programm, tunnel, box] }
+        zustand: { type: string, enum: [gesendet, angenommen, ausgefuehrt, abgelehnt, fehlgeschlagen, keine_antwort, keine_rueckmeldung] }
+        grund: { type: string, nullable: true }
+        akteurName: { type: string, nullable: true }
+        ausgeloestAm: { type: string, format: date-time }
+        angenommenAm: { type: string, format: date-time, nullable: true }
+        beendetAm: { type: string, format: date-time, nullable: true }
+        laeuftSeit: { type: string, format: date-time, nullable: true, description: "Von der Box gemeldet (ihre Uhr): seit wann Programm bzw. Box laufen." }
+    FernNeustartStand:
+      type: object
+      required: [edgeRef, unterstuetzt, stufen, verlauf, stand]
+      properties:
+        edgeRef: { type: string }
+        boxName: { type: string, nullable: true }
+        unterstuetzt: { type: boolean, description: "Meldet die Box die Fähigkeit fern_neustart?" }
+        herzschlagAm: { type: string, format: date-time, nullable: true }
+        stufen: { type: array, items: { $ref: "#/components/schemas/FernNeustartStufe" } }
+        verlauf: { type: array, items: { $ref: "#/components/schemas/FernNeustartAuftrag" } }
+        stand: { type: string, format: date-time }
+    FernNeustartAbgelehnt:
+      type: object
+      required: [code, message]
+      properties:
+        code: { type: string, enum: [stufe_unbekannt, bestaetigung_fehlt, unbekannt, ausgebaut, box_offline, nicht_unterstuetzt, laeuft_schon, zu_oft, nicht_gesendet] }
+        message: { type: string }
+        wiederAb: { type: string, format: date-time }
     FernlaufStand:
       type: object
       properties:

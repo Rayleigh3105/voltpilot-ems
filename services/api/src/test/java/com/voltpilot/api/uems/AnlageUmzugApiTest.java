@@ -142,6 +142,7 @@ class AnlageUmzugApiTest {
     @MockitoBean SprungprobePublisher sprungprobePublisher;
     @MockitoBean com.voltpilot.api.geraetesuche.GeraetesuchePublisher geraetesuchePublisher;
     @MockitoBean com.voltpilot.api.direktvermarktung.DirektvermarktungPublisher direktvermarktungPublisher;
+    @MockitoBean com.voltpilot.api.fernneustart.FernNeustartPublisher fernNeustartPublisher;
 
     @LocalServerPort
     int port;
@@ -209,7 +210,7 @@ class AnlageUmzugApiTest {
         // Gezählt, nicht vermutet: kein Sender hat irgendetwas bekommen.
         Map<String, Integer> aufrufe = new LinkedHashMap<>();
         sender().forEach((name, mock) -> aufrufe.put(name, Mockito.mockingDetails(mock).getInvocations().size()));
-        assertThat(aufrufe).as("Aufrufe je MQTT-Sender nach der Zuordnung").hasSize(16)
+        assertThat(aufrufe).as("Aufrufe je MQTT-Sender nach der Zuordnung").hasSize(17)
                 .allSatisfy((name, n) -> assertThat(n).as(name).isZero());
         assertThat(r.getBody().get("befehle").asInt()).isZero();
         // Und in der Datenbank ändern sich nur Zuordnung und Protokoll.
@@ -625,6 +626,7 @@ class AnlageUmzugApiTest {
         m.put("SprungprobePublisher", sprungprobePublisher);
         m.put("GeraetesuchePublisher", geraetesuchePublisher);
         m.put("DirektvermarktungPublisher", direktvermarktungPublisher);
+        m.put("FernNeustartPublisher", fernNeustartPublisher);
         return m;
     }
 

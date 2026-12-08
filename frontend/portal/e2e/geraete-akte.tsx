@@ -20,6 +20,8 @@ import '../designsystem/tokens/effects.css';
 import '../designsystem/components/core/core.css';
 import '../designsystem/components/shell/shell.css';
 import '../src/index.css';
+import type { FernNeustartAuftrag, FernNeustartStand, FernNeustartStufe } from '../src/fernNeustart';
+import { ApiError } from '../src/api';
 
 const now = Date.now();
 const iso = (deltaMs: number) => new Date(now + deltaMs).toISOString();
@@ -159,6 +161,38 @@ Object.assign(fleetApi, {
   }),
 });
 
+let fernNeustartVerlauf: FernNeustartAuftrag[] = [
+  { id: 'fn-2', stufe: 'box', zustand: 'ausgefuehrt', grund: null, akteurName: 'Alex', ausgeloestAm: iso(-6 * 60_000),
+    angenommenAm: iso(-6 * 60_000 + 2_000), beendetAm: iso(-4 * 60_000), laeuftSeit: iso(-5 * 60_000) },
+  { id: 'fn-1', stufe: 'tunnel', zustand: 'abgelehnt', grund: 'update_laeuft', akteurName: 'Alex',
+    ausgeloestAm: iso(-26 * 3_600_000), angenommenAm: null, beendetAm: iso(-26 * 3_600_000 + 1_000), laeuftSeit: null },
+];
+
+function fernNeustartStand(): FernNeustartStand {
+  // Ohne Gerätezeile (wartende Box) antwortet die Route 404, die Karte bleibt weg; eine Box, die sich nie meldete,
+  // ist offline.
+  if (WARTET) throw new ApiError(404, 'Keine verbundene Box mit dieser Kennung.');
+  const offen = fernNeustartVerlauf.some((a) => a.zustand === 'gesendet' || a.zustand === 'angenommen');
+  const laeuft = { moeglich: false, code: 'laeuft_schon', text: 'Ein Neustart dieser Box läuft noch.', wiederAb: null };
+  const offline = { moeglich: false, code: 'box_offline', text: 'Die Box hat sich seit mehr als 5 Minuten nicht gemeldet.',
+    wiederAb: null };
+  const nie = SZENARIO === 'nie-gemeldet';
+  return {
+    edgeRef: BOX, boxName: 'Pilsting Halle 3', unterstuetzt: !nie, herzschlagAm: nie ? null : iso(-20_000),
+    stufen: nie
+      ? [{ stufe: 'programm', ...offline }, { stufe: 'tunnel', ...offline }, { stufe: 'box', ...offline }]
+      : offen
+      ? [{ stufe: 'programm', ...laeuft }, { stufe: 'tunnel', ...laeuft }, { stufe: 'box', ...laeuft }]
+      : [
+        { stufe: 'programm', moeglich: true, code: null, text: null, wiederAb: null },
+        { stufe: 'tunnel', moeglich: true, code: null, text: null, wiederAb: null },
+        { stufe: 'box', moeglich: false, code: 'zu_oft', text: 'Diese Stufe ging an diese Box vor weniger als 15 Minuten.',
+          wiederAb: iso(9 * 60_000) },
+      ],
+    verlauf: nie ? [] : fernNeustartVerlauf, stand: iso(0),
+  };
+}
+
 Object.assign(adminApi, {
   edgeUpdates: async () => ({
     releases: [
@@ -190,6 +224,15 @@ Object.assign(adminApi, {
   geraeteFernlaufAufspielen: async () => {
     fernlaufErteilt = true;
     return fernlaufStand().verlauf[0];
+  },
+  // Fern-Neustart (mqtt-fern-neustart §5): ein Box-Neustart vor 6 Minuten (Abstand 15 min läuft noch), ein Tunnel-
+  // Neustart von gestern, den die Box mit Grund ablehnte. Ein neuer Auftrag steht danach als „Gesendet" oben.
+  geraeteFernNeustart: async () => fernNeustartStand(),
+  geraeteFernNeustartAusloesen: async (_ref: string, stufe: FernNeustartStufe) => {
+    const a: FernNeustartAuftrag = { id: `fn-${fernNeustartVerlauf.length + 1}`, stufe, zustand: 'gesendet', grund: null,
+      akteurName: 'Alex', ausgeloestAm: iso(0), angenommenAm: null, beendetAm: null, laeuftSeit: null };
+    fernNeustartVerlauf = [a, ...fernNeustartVerlauf];
+    return a;
   },
   werkstattDienst: async () => ({ ansicht: null, gemeldetAm: null, dienstZeit: null, alterSekunden: null, aktuell: true, laeufe: [] }),
   werkstattFreigaben: async () => [],

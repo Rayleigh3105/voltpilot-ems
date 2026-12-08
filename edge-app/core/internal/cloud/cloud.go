@@ -23,6 +23,7 @@ import (
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/buffer"
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/direktvermarkter"
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/enroll"
+	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/fernneustart"
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/geraetesuche"
 )
 
@@ -50,6 +51,7 @@ type Link struct {
 	onVerbundAnteile    func(payload []byte)
 	onSprungprobe       func(payload []byte)
 	onGeraetesuche      func(payload []byte)
+	onFernNeustart      func(payload []byte)
 	onFlows             func(payload []byte)
 	onUpdateTarget      func(payload []byte)
 	onProbeRequest      func(payload []byte)
@@ -114,6 +116,11 @@ type Options struct {
 	// .../v2/geraetesuche (docs/contracts/v2/mqtt-geraetesuche.md). NOT
 	// retained, an empty payload is never delivered. nil = not wired.
 	OnGeraetesuche func(payload []byte)
+	// OnFernNeustart receives a remote-restart order (programm, tunnel, box)
+	// on .../v2/fern-neustart (docs/contracts/v2/mqtt-fern-neustart.md). NOT
+	// retained, an empty payload is never delivered. nil = not wired: only
+	// Edge Light carries the stages, every other box never subscribes.
+	OnFernNeustart func(payload []byte)
 	// OnFlows receives the retained flow deployment set on .../v2/flows
 	// (docs/contracts/v2/flow-artifact.md §3). Empty payload = retained
 	// clear (every artifact tab removed). nil = flow deployment not wired.
@@ -267,6 +274,7 @@ func New(o Options) (*Link, error) {
 		onVerbundAnteile:    o.OnVerbundAnteile,
 		onSprungprobe:       o.OnSprungprobe,
 		onGeraetesuche:      o.OnGeraetesuche,
+		onFernNeustart:      o.OnFernNeustart,
 		onChargingConfig:    o.OnChargingConfig,
 		onChargingBoost:     o.OnChargingBoost,
 		onPriceCurrent:      o.OnPriceCurrent,
@@ -365,6 +373,7 @@ func (l *Link) buildDownlinkRoutes() []downlinkRoute {
 	add("v2/verbund-anteile", l.onVerbundAnteile, true)
 	add("v2/sprungprobe", l.onSprungprobe, false)
 	add("v2/geraetesuche", l.onGeraetesuche, false)
+	add(fernneustart.TopicAuftrag, l.onFernNeustart, false)
 	add("v2/flows", l.onFlows, true)
 	add("v2/update", l.onUpdateTarget, true)
 	add("v2/control-certification", l.onControlCert, true)

@@ -1,4 +1,5 @@
 import type { Fernlauf, FernlaufStand, NachtlaufSchalter } from '../werkstattFernlauf';
+import type { FernNeustartAuftrag, FernNeustartStand, FernNeustartStufe } from '../fernNeustart';
 import type { BenutzerAngelegt, BenutzerAnlage } from '../benutzer';
 import {
   ANFRAGE_KENNUNG_KOPF,
@@ -1091,6 +1092,20 @@ export const adminApi = {
   /** L3: die Geräteakte in einer Antwort. */
   geraeteAkte: (ref: string) =>
     request<AdminGeraeteAkte>(`/api/v1/admin/geraete/${encodeURIComponent(ref)}`),
+
+  /** Fern-Neustart (mqtt-fern-neustart §5): welche Stufen gehen, und die letzten Aufträge mit Lesezustand. */
+  geraeteFernNeustart: (ref: string) =>
+    request<FernNeustartStand>(`/api/v1/admin/geraete/${encodeURIComponent(ref)}/fern-neustart`),
+
+  /**
+   * Fern-Neustart auslösen: nur das Wort der Stufe und die im Dialog bestätigte Kennung - kein Befehl.
+   * 202 mit dem Auftrag; 400/404/409/429/503 mit `code`.
+   */
+  geraeteFernNeustartAusloesen: (ref: string, stufe: FernNeustartStufe) =>
+    request<FernNeustartAuftrag>(`/api/v1/admin/geraete/${encodeURIComponent(ref)}/fern-neustart`, {
+      method: 'POST',
+      body: JSON.stringify({ stufe, bestaetigtFuer: ref }),
+    }),
 
   /** Fernlauf (vp-update-vor-zuordnung S1): Stand, Vorprüfung und letzte Aufträge einer Box ohne Kundenkonto. */
   geraeteFernlauf: (ref: string) =>
