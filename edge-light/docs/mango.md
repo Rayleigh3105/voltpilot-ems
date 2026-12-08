@@ -544,7 +544,7 @@ WireGuard bleibt der Servicezugang, künftig zum Wartungsserver (UDP 51820, [obe
 Beim Einrichten wählt der Kunde „Mit Netzwerkkabel“ oder „Über WLAN“ (Entscheide vom 13.11.2026 zum Konzept `vp-edge-light-wlan-konzept`).
 Über WLAN arbeitet die Box als **Pseudo-Brücke** (Entscheid E1=B): Sie meldet sich als WLAN-Client beim Kundenrouter an, und die Geräte an ihrer LAN-Buchse holen ihre Adressen beim Kundenrouter und stehen im Heimnetz.
 Der Kabelweg bleibt, wie er ist: eigenes Netz `10.213.0.0/24`, NAT, Zone `wan`.
-Gebaut sind das Netz-Skript auf der Box, das Einrichtungs-WLAN und die Einrichtungsseite der Web-App (unten); das Wiederfinden der Geräte nach einem Adresswechsel (S6), Werkstatt und Portal folgen als eigene Schritte.
+Gebaut sind das Netz-Skript auf der Box, das Einrichtungs-WLAN, die Einrichtungsseite der Web-App (unten) und das Wiederfinden der Geräte nach einem Adresswechsel (S6, `core/internal/agent/wiederfinden.go`; auf einer portal-verwalteten Anlage meldet die Box MAC und neue Adresse ans Portal, siehe [Soll und Ist](../../docs/contracts/v2/edge-entity-config.md#soll-und-ist)); Werkstatt und Portal folgen als eigene Schritte.
 
 | | |
 |---|---|

@@ -84,6 +84,11 @@ func TestDeriveBuildsInverterPlusSourcesFromTheDriverBlocks(t *testing.T) {
 	if plan.Inverter.Communication != inverter.CommSolarmanV5 {
 		t.Fatalf("communication = %q", plan.Inverter.Communication)
 	}
+	// Wessen Auswahl ist das? Dieselbe Antwort, die SourceEntities je Quelle
+	// gibt - das Wiederfinden meldet einen Fund unter dieser Komponente.
+	if plan.InverterEntity != "5f0d2c9e-0000-0000-0000-000000000001" {
+		t.Fatalf("InverterEntity = %q", plan.InverterEntity)
+	}
 	if len(plan.Sources) != 2 {
 		t.Fatalf("Quellen = %d, will 2", len(plan.Sources))
 	}

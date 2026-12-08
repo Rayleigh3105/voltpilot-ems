@@ -547,6 +547,14 @@ type Agent struct {
 	compMu     sync.Mutex
 	compStore  *componentapply.Store
 	compRecord componentapply.Record
+	// wfMeldungen holds, per registry entity, what the Wiederfinden reports to
+	// the portal on a portal-managed plant (agent/wiederfinden.go) - in memory
+	// only: after a restart the next tick finds it again. wfGewarnt keeps each
+	// Wiederfinden WARN line to once per device until the device is fine
+	// again. Both guarded by wfMu.
+	wfMu        sync.Mutex
+	wfMeldungen map[string]cloud.WiederfindenMeldung
+	wfGewarnt   map[string]bool
 	// entComposed holds the DISPLAY-ONLY local composition of the composed
 	// entities (battery-hybrid/grid-meter/house-load) derived from the gated
 	// composite site sample at onLocalTelemetry - see entities.ComposeLocal.

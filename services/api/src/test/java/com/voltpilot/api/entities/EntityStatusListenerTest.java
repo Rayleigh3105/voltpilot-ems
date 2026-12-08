@@ -191,6 +191,32 @@ class EntityStatusListenerTest {
         verifyNoInteractions(componentApply);
     }
 
+    /**
+     * Das Wiederfinden einer portal-verwalteten Box (Befund 3): ihre Meldungen gehen an die
+     * Übernahme - streng gelesen, unter dem Mandanten des Herzschlags. Ohne Meldung oder auf einer
+     * box-verwalteten Anlage wird sie gar nicht gefragt.
+     */
+    @Test
+    void wiederfindenMeldungenGehenNurVonEinerPortalVerwaltetenBoxAnDieUebernahme() {
+        var uebernahme = mock(com.voltpilot.api.components.WiederfindenUebernahme.class);
+        listener.wiederfinden(uebernahme);
+        String entity = "7b2f4a10-0000-0000-0000-0000000000a1";
+
+        ingest("{\"authority\":\"portal\",\"revision\":\"r9\",\"wiederfinden\":[{\"entity_id\":\"" + entity
+                + "\",\"mac\":\"00:11:22:aa:bb:30\",\"ip\":\"192.168.2.170\",\"new_ip\":\"192.168.2.181\"},"
+                + "{\"entity_id\":\"" + entity + "\",\"mac\":\"kaputt\",\"ip\":\"192.168.2.170\"}]}");
+        verify(uebernahme).abgleichen(TENANT, SITE, DEVICE, java.util.List.of(
+                new com.voltpilot.api.components.Wiederfinden.Meldung(UUID.fromString(entity), "00:11:22:aa:bb:30",
+                        "192.168.2.170", "192.168.2.181")));
+
+        var still = mock(com.voltpilot.api.components.WiederfindenUebernahme.class);
+        listener.wiederfinden(still);
+        ingest("{\"authority\":\"portal\",\"revision\":\"r9\"}");
+        ingest("{\"authority\":\"box\",\"wiederfinden\":[{\"entity_id\":\"" + entity
+                + "\",\"mac\":\"00:11:22:aa:bb:30\",\"ip\":\"192.168.2.170\"}]}");
+        verifyNoInteractions(still);
+    }
+
     /** Eine gefälschte Identität erreicht die Zeile nie. */
     @Test
     void aSpoofedIdentityNeverReachesTheRow() {

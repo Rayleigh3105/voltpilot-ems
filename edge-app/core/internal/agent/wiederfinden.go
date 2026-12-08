@@ -6,12 +6,15 @@ import (
 	"log/slog"
 	"net"
 	"net/netip"
+	"sort"
 	"strings"
 	"time"
 
+	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/cloud"
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/geraetesuche"
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/geraetesuche/suche"
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/inverter"
+	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/sources"
 )
 
 // Wiederfinden (S6, vp-edge-light-wlan-konzept §6) keeps the box's own
@@ -31,6 +34,16 @@ import (
 // the candidate suche.Lauf names is only ever something its OWN recogniser
 // already confirmed there, in the normal probe/recognise pass, before
 // anything here writes a single byte.
+//
+// On a PORTAL-managed plant the box writes nothing: its configuration is
+// derived from the portal's push, and every local edit is refused
+// (refuseIfPortalManaged). There the same findings - a learned MAC, a
+// confirmed new address - travel to the portal in the heartbeat
+// (component_apply.wiederfinden, cloud.WiederfindenMeldung), the portal
+// adopts them into the component on an unambiguous MAC match, and the next
+// push brings them back. Before this, the refused write was logged every two
+// minutes and a device with a new DHCP lease was never found again (the
+// Huawei dongle at Seegmüller, 07.12.2026).
 
 // wiederfindenIntervall paces the watchdog; a var so a test can shrink it.
 // Mostly a near-free single-IP ARP check (nudge + read, no sweep) - the full
@@ -51,20 +64,42 @@ type bekannteQuelle struct {
 	b suche.Bekannt
 	// id is "" for the one inverter selection, the source id otherwise.
 	id string
+	// portal: the plant's device configuration belongs to the portal, so the
+	// findings are reported (cloud.WiederfindenMeldung), never written here.
+	portal bool
+	// entity is, on a portal-managed plant, the registry entity the device was
+	// derived from - the component the portal changes. "" when none claims it
+	// (then there is nothing to report it under).
+	entity string
+}
+
+// schluessel names the device for the once-per-device WARN lines.
+func (q bekannteQuelle) schluessel() string {
+	switch {
+	case q.entity != "":
+		return "entity:" + q.entity
+	case q.id == "":
+		return "wechselrichter"
+	}
+	return "quelle:" + q.id
 }
 
 // wiederfindenQuellen lists the inverter selection and the additional
-// sources - never the v2 entity registry: componentapply.Derive re-derives
-// those FROM the registry on every push, so writing an address into the
-// derived form would just be overwritten on the next apply, and that only
-// happens on a portal-managed plant anyway, where SetInverter and
-// setSourceConnection already refuse a box-side write (refuseIfPortalManaged,
-// Einheitsmodell Stufe 1) - every plant that exists today is box-managed.
+// sources - never the v2 entity registry itself: componentapply.Derive
+// re-derives the selection and the sources FROM it on every push. On a
+// portal-managed plant each entry also names the entity it was derived from,
+// because that is where a finding has to go (wiederfindenMelden).
 func (a *Agent) wiederfindenQuellen() []bekannteQuelle {
+	portal := a.PortalManagedComponents()
+	var invEntity string
+	var srcEntities map[string]string
+	if portal {
+		invEntity, srcEntities = a.wiederfindenEntitaeten()
+	}
 	var out []bekannteQuelle
 	if a.invStore != nil {
 		if sel, ok, err := a.invStore.Load(); err == nil && ok && sel.Connection.IP != "" {
-			out = append(out, bekannteQuelle{b: suche.Bekannt{
+			out = append(out, bekannteQuelle{portal: portal, entity: invEntity, b: suche.Bekannt{
 				Communication: sel.Communication, IP: sel.Connection.IP, Port: sel.Connection.Port,
 				Serial: sel.Connection.Serial, UnitID: sel.Connection.MbSlaveID, Familie: sel.Family,
 				Hersteller: sel.Brand, Modell: sel.Model, MAC: sel.Connection.MAC,
@@ -75,13 +110,31 @@ func (a *Agent) wiederfindenQuellen() []bekannteQuelle {
 		if s.Connection.IP == "" {
 			continue
 		}
-		out = append(out, bekannteQuelle{id: s.ID, b: suche.Bekannt{
+		out = append(out, bekannteQuelle{id: s.ID, portal: portal, entity: srcEntities[s.ID], b: suche.Bekannt{
 			Communication: s.Communication, IP: s.Connection.IP, Port: s.Connection.Port,
 			Serial: s.Connection.Serial, UnitID: s.Connection.MbSlaveID, Familie: s.Family,
 			Hersteller: s.Brand, Modell: s.Model, Rolle: s.Role, MAC: s.Connection.MAC,
 		}})
 	}
 	return out
+}
+
+// wiederfindenEntitaeten names the registry entity behind the inverter
+// selection and behind each running source - by the same derivation that
+// wrote them (componentapply.Plan.InverterEntity, sourceEntityIDs), never by
+// order, label or address.
+func (a *Agent) wiederfindenEntitaeten() (string, map[string]string) {
+	a.entMu.Lock()
+	reg := a.entRegistry
+	a.entMu.Unlock()
+	a.srcMu.Lock()
+	running := append([]sources.Source(nil), a.srcs...)
+	a.srcMu.Unlock()
+	inv := ""
+	if plan, err := a.deriveComponents(reg, running); err == nil {
+		inv = plan.InverterEntity
+	}
+	return inv, a.sourceEntityIDs()
 }
 
 // wiederfindenUmgebung mirrors neueGeraetesuche's Edge Light environment
@@ -143,6 +196,7 @@ func (a *Agent) wiederfindenTick(ctx context.Context) {
 		return
 	}
 	quellen := a.wiederfindenQuellen()
+	a.wiederfindenAbgleichen(quellen)
 	if len(quellen) == 0 {
 		return
 	}
@@ -158,7 +212,9 @@ func (a *Agent) wiederfindenTick(ctx context.Context) {
 		}
 		if ok, err := a.wiederfindenNochDa(ctx, u, q.b); err != nil || !ok {
 			kaputt = append(kaputt, q)
+			continue
 		}
+		a.wiederfindenWiederDa(q)
 	}
 	if len(kaputt) == 0 {
 		return
@@ -214,6 +270,9 @@ func (a *Agent) wiederfindenNochDa(ctx context.Context, u suche.Umgebung, b such
 // learning is not re-finding: without a MAC there is nothing yet to doubt the
 // address with, so this never triggers the full search).
 func (a *Agent) wiederfindenLernen(ctx context.Context, u suche.Umgebung, q bekannteQuelle) {
+	if q.portal && !a.wiederfindenMacMeldbar(q) {
+		return
+	}
 	ip, err := netip.ParseAddr(strings.TrimSpace(q.b.IP))
 	if err != nil {
 		return
@@ -233,11 +292,19 @@ func (a *Agent) wiederfindenLernen(ctx context.Context, u suche.Umgebung, q beka
 		if mac == "" {
 			return
 		}
+		if q.portal {
+			if a.wiederfindenMelden(cloud.WiederfindenMeldung{EntityID: q.entity, MAC: mac, IP: q.b.IP}) {
+				slog.Info("wiederfinden: MAC fuer ein Geraet gelernt, dem Portal gemeldet",
+					"communication", q.b.Communication, "ip", q.b.IP, "mac", mac, "entity", q.entity)
+			}
+			return
+		}
 		if err := a.wiederfindenUebernehmen(q, q.b.IP, mac); err != nil {
-			slog.Warn("wiederfinden: MAC konnte nicht hinterlegt werden",
+			a.wiederfindenWarnen(q, "wiederfinden: MAC konnte nicht hinterlegt werden",
 				"communication", q.b.Communication, "ip", q.b.IP, "err", err)
 			return
 		}
+		a.wiederfindenWiederDa(q)
 		slog.Info("wiederfinden: MAC fuer ein eingerichtetes Geraet gelernt",
 			"communication", q.b.Communication, "ip", q.b.IP, "mac", mac)
 		return
@@ -279,7 +346,7 @@ func (a *Agent) wiederfindenAnwenden(q bekannteQuelle, funde []geraetesuche.Fund
 		}
 	}
 	if kandidatIP == "" || kandidatIP == q.b.IP {
-		slog.Warn("wiederfinden: Geraet unter seiner MAC nirgends mehr gefunden",
+		a.wiederfindenWarnen(q, "wiederfinden: Geraet unter seiner MAC nirgends mehr gefunden",
 			"communication", q.b.Communication, "ip", q.b.IP)
 		return
 	}
@@ -287,26 +354,180 @@ func (a *Agent) wiederfindenAnwenden(q bekannteQuelle, funde []geraetesuche.Fund
 		if !f.LiestBoxSchon || f.Verbindung.Communication != q.b.Communication || f.Verbindung.IP != kandidatIP {
 			continue
 		}
+		if q.portal {
+			a.wiederfindenAdresseMelden(q, mac, kandidatIP)
+			return
+		}
 		if err := a.wiederfindenUebernehmen(q, kandidatIP, ""); err != nil {
-			slog.Warn("wiederfinden: Adresse konnte nicht uebernommen werden",
+			a.wiederfindenWarnen(q, "wiederfinden: Adresse konnte nicht uebernommen werden",
 				"communication", q.b.Communication, "alte_ip", q.b.IP, "neue_ip", kandidatIP, "err", err)
 			return
 		}
+		a.wiederfindenWiederDa(q)
 		slog.Info("wiederfinden: Geraet unter neuer Adresse wiedergefunden, Lesen laeuft weiter",
 			"communication", q.b.Communication, "alte_ip", q.b.IP, "neue_ip", kandidatIP)
 		return
 	}
-	slog.Warn("wiederfinden: MAC gefunden, aber die Identitaet dort nicht bestaetigt",
+	a.wiederfindenWarnen(q, "wiederfinden: MAC gefunden, aber die Identitaet dort nicht bestaetigt",
 		"communication", q.b.Communication, "ip", q.b.IP, "kandidat", kandidatIP)
+}
+
+// wiederfindenAdresseMelden reports a confirmed new address of a device on a
+// portal-managed plant. The box keeps reading the configured address until
+// the portal's push names the new one: one writer of the Soll, as everywhere
+// on such a plant.
+func (a *Agent) wiederfindenAdresseMelden(q bekannteQuelle, mac, neueIP string) {
+	if q.entity == "" {
+		a.wiederfindenWarnen(q, "wiederfinden: Geraet unter neuer Adresse wiedergefunden, aber keiner Komponente im Portal zugeordnet",
+			"communication", q.b.Communication, "alte_ip", q.b.IP, "neue_ip", neueIP)
+		return
+	}
+	if a.wiederfindenMelden(cloud.WiederfindenMeldung{EntityID: q.entity, MAC: mac, IP: q.b.IP, NewIP: neueIP}) {
+		slog.Info("wiederfinden: Geraet unter neuer Adresse wiedergefunden, dem Portal gemeldet",
+			"communication", q.b.Communication, "alte_ip", q.b.IP, "neue_ip", neueIP, "entity", q.entity)
+	}
+}
+
+// wiederfindenMacMeldbar is the gate before a MAC is learned for the portal.
+// Three conditions, each one load-bearing:
+//   - an entity claims the device (otherwise the report has no component);
+//   - its communication keeps a MAC through the box's own normalization
+//     (inverter.KeepsMAC) - any other MAC the portal stored would be dropped
+//     again on the way back, and the box would learn and report it forever;
+//   - the box is READING the device right now. A MAC sent to the portal is a
+//     claim about which device answers at the configured address; only the
+//     device's own fresh reading makes it a claim about THIS device rather
+//     than whatever took the address over after a move (exactly the state at
+//     Seegmüller, where the dongle had moved before anything was pinned).
+func (a *Agent) wiederfindenMacMeldbar(q bekannteQuelle) bool {
+	return q.entity != "" && inverter.KeepsMAC(q.b.Communication) && a.wiederfindenLiest(q)
+}
+
+// wiederfindenLiest reports whether the box has a fresh reading of the device:
+// a source by its own staleness window (sourceFresh), the inverter by its last
+// primary sample within the heartbeat's liveness window.
+func (a *Agent) wiederfindenLiest(q bekannteQuelle) bool {
+	now := time.Now()
+	a.srcMu.Lock()
+	defer a.srcMu.Unlock()
+	if q.id == "" {
+		return !a.lastPrimaryAt.IsZero() && now.Sub(a.lastPrimaryAt) <= entityHealthWindow
+	}
+	for _, s := range a.srcs {
+		if s.ID == q.id {
+			_, ok := a.sourceFresh(s, now)
+			return ok
+		}
+	}
+	return false
+}
+
+// wiederfindenMelden records one report for the heartbeat; true when it is
+// new (so the caller logs it once, not every two minutes).
+func (a *Agent) wiederfindenMelden(m cloud.WiederfindenMeldung) bool {
+	a.wfMu.Lock()
+	defer a.wfMu.Unlock()
+	if a.wfMeldungen == nil {
+		a.wfMeldungen = map[string]cloud.WiederfindenMeldung{}
+	}
+	if alt, ok := a.wfMeldungen[m.EntityID]; ok && alt == m {
+		return false
+	}
+	a.wfMeldungen[m.EntityID] = m
+	return true
+}
+
+// wiederfindenAbgleichen drops every report the pushed Soll has answered: a
+// learned MAC once the device's configuration carries one, a new address once
+// the configuration names it - and any report whose starting point is gone
+// (the portal changed the address some other way, the device was deleted, the
+// plant is box-managed again). What stays is sent again with every heartbeat,
+// so a lost message or a portal that could not adopt yet costs nothing.
+func (a *Agent) wiederfindenAbgleichen(quellen []bekannteQuelle) {
+	aktuell := map[string]suche.Bekannt{}
+	for _, q := range quellen {
+		if q.portal && q.entity != "" {
+			aktuell[q.entity] = q.b
+		}
+	}
+	a.wfMu.Lock()
+	defer a.wfMu.Unlock()
+	for id, m := range a.wfMeldungen {
+		b, ok := aktuell[id]
+		if !ok || !wiederfindenMeldungOffen(m, b) {
+			delete(a.wfMeldungen, id)
+		}
+	}
+}
+
+// wiederfindenMeldungOffen: does the configuration still stand where the
+// report started, without what the report asks for?
+func wiederfindenMeldungOffen(m cloud.WiederfindenMeldung, b suche.Bekannt) bool {
+	if strings.TrimSpace(b.IP) != m.IP {
+		return false
+	}
+	if m.NewIP == "" {
+		return wiederfindenNormMAC(b.MAC) == ""
+	}
+	return wiederfindenNormMAC(b.MAC) == m.MAC
+}
+
+// wiederfindenMeldungen is the heartbeat's list (component_apply.wiederfinden),
+// sorted by entity id so two heartbeats with the same reports carry the same
+// bytes. nil when there is nothing to report.
+func (a *Agent) wiederfindenMeldungen() []cloud.WiederfindenMeldung {
+	a.wfMu.Lock()
+	defer a.wfMu.Unlock()
+	if len(a.wfMeldungen) == 0 {
+		return nil
+	}
+	out := make([]cloud.WiederfindenMeldung, 0, len(a.wfMeldungen))
+	for _, m := range a.wfMeldungen {
+		out = append(out, m)
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].EntityID < out[j].EntityID })
+	return out
+}
+
+// wiederfindenWarnen logs a Wiederfinden WARN line once per device and text:
+// the watchdog runs every two minutes, and the same refusal every two minutes
+// buries everything else in the box's log (Befund 3, 26.11.2026). The device
+// warns again once it was fine in between (wiederfindenWiederDa).
+func (a *Agent) wiederfindenWarnen(q bekannteQuelle, msg string, args ...any) {
+	key := q.schluessel() + "\n" + msg
+	a.wfMu.Lock()
+	if a.wfGewarnt == nil {
+		a.wfGewarnt = map[string]bool{}
+	}
+	schon := a.wfGewarnt[key]
+	a.wfGewarnt[key] = true
+	a.wfMu.Unlock()
+	if !schon {
+		slog.Warn(msg, args...)
+	}
+}
+
+// wiederfindenWiederDa marks a device as fine: it answers under its pinned MAC
+// at its configured address, or its finding was just written. Its next
+// failure warns again.
+func (a *Agent) wiederfindenWiederDa(q bekannteQuelle) {
+	prefix := q.schluessel() + "\n"
+	a.wfMu.Lock()
+	defer a.wfMu.Unlock()
+	for key := range a.wfGewarnt {
+		if strings.HasPrefix(key, prefix) {
+			delete(a.wfGewarnt, key)
+		}
+	}
 }
 
 // wiederfindenUebernehmen writes a confirmed address (and, if not pinned yet,
 // a learned MAC) back into the ONE store the device actually came from,
 // republishing the retained config exactly as any other edit would (so the
-// running Layer 1, or the core's own poll, picks it up without a restart) -
-// SetInverter/setSourceConnection carry the usual refuseIfPortalManaged gate,
-// so a portal-managed plant is refused here exactly as it would be for any
-// other local edit, never forced through.
+// running Layer 1, or the core's own poll, picks it up without a restart).
+// Box-managed plants only: a portal-managed one reports instead
+// (wiederfindenMelden), and SetInverter/setSourceConnection keep their usual
+// refuseIfPortalManaged gate for the rare tick that crosses a takeover.
 func (a *Agent) wiederfindenUebernehmen(q bekannteQuelle, neueIP, neueMAC string) error {
 	if q.id == "" {
 		sel, ok, err := a.invStore.Load()

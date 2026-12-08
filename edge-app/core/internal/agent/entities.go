@@ -345,6 +345,9 @@ func (a *Agent) componentApplySummary() *cloud.ComponentApplySummary {
 		out.RejectedComponents = append(out.RejectedComponents,
 			cloud.ComponentRejection{EntityID: r.EntityID, Reason: r.Reason})
 	}
+	// What the Wiederfinden found and may not write itself on this plant
+	// (agent/wiederfinden.go); absent while there is nothing to report.
+	out.Wiederfinden = a.wiederfindenMeldungen()
 	if !rec.AppliedAt.IsZero() {
 		out.AppliedAt = rec.AppliedAt.UTC().Format(time.RFC3339)
 	}

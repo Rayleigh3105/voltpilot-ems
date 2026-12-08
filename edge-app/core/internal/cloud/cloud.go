@@ -628,6 +628,28 @@ type ComponentApplySummary struct {
 	// `held_revision`. ADDITIVE and absent when nothing was skipped, so a box
 	// without a skipped device sends the bytes it sent before.
 	RejectedComponents []ComponentRejection `json:"rejected_components,omitempty"`
+	// Wiederfinden carries what the box's Wiederfinden (S6) learned about a
+	// device of this portal-managed plant and may not write itself: the box
+	// refuses every local edit there (refuseIfPortalManaged), so the MAC it
+	// learned and an address it confirmed go to the portal, which owns the
+	// Soll. ADDITIVE and absent while there is nothing to report; an entry
+	// stays until the pushed Soll carries it (or no longer names the device).
+	Wiederfinden []WiederfindenMeldung `json:"wiederfinden,omitempty"`
+}
+
+// WiederfindenMeldung is one device report of the Wiederfinden.
+//
+// Without NewIP it says "this device answers under its configured address
+// with this MAC" - learned only while the box is reading it there. With NewIP
+// it says "the device with this MAC now answers at NewIP, and its own protocol
+// confirmed it there" - never on an address or a MAC alone. The portal adopts
+// NewIP only on an unambiguous MAC match and logs old -> new.
+type WiederfindenMeldung struct {
+	EntityID string `json:"entity_id"`
+	MAC      string `json:"mac"`
+	// IP is the address the pushed Soll names (where the box read until now).
+	IP    string `json:"ip"`
+	NewIP string `json:"new_ip,omitempty"`
 }
 
 // ComponentRejection is one skipped device: its entity id and the German
