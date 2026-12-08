@@ -16,7 +16,9 @@ import { api } from '../apiVoll';
 import {
   adresseAusTreffer,
   adresseText,
+  ersteAnlageName,
   NAME_VORGABE,
+  NAME_VORGABE_BETRIEB,
   offeneStandorte,
   ortModus,
   ortVorwahl,
@@ -206,11 +208,14 @@ export function AnlageStep({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [standorteRunde]);
 
-  // Die erste Anlage heißt wie ihr Ort, bis der Kunde etwas anderes wählt.
+  // Die erste Anlage heißt wie ihr Ort, bis der Kunde etwas anderes wählt - „Zuhause“ nur im Haushalt (Anlagenarten
+  // P4). Kommt der Weg der Registrierung erst nach dem ersten Bild, folgt ihm ein noch unberührter Vorgabename.
   useEffect(() => {
-    if (erste && !name) setName(NAME_VORGABE);
+    if (!erste) return;
+    const unberuehrt = !name || (!nameOffen && (name === NAME_VORGABE || name === NAME_VORGABE_BETRIEB));
+    if (unberuehrt) setName(ersteAnlageName(weg));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [erste]);
+  }, [erste, weg]);
 
   const offen = standorte ?? [];
   const gewaehlt = wahl?.art === 'standort' ? offen.find((s) => s.id === wahl.id) ?? null : null;
@@ -472,7 +477,7 @@ export function AnlageStep({
 
         {erste && !nameOffen ? (
           <p className="vp-anlage-name-zeile">
-            <span className="vp-muted">Name</span> <strong>{name || NAME_VORGABE}</strong>{' '}
+            <span className="vp-muted">Name</span> <strong>{name || ersteAnlageName(weg)}</strong>{' '}
             <button type="button" className="vp-linklike" onClick={() => setNameOffen(true)}>
               ändern
             </button>
@@ -481,7 +486,7 @@ export function AnlageStep({
           <Input
             id={FELD_ID.name}
             label={erste ? 'Name' : 'Name der neuen Anlage'}
-            placeholder={erste ? NAME_VORGABE : 'z. B. Garage'}
+            placeholder={erste ? ersteAnlageName(weg) : 'z. B. Garage'}
             value={name}
             autoFocus={nameOffen}
             onChange={(e: React.ChangeEvent<HTMLInputElement>) => {

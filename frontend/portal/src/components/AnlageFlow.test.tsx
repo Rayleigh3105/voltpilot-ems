@@ -502,7 +502,7 @@ describe('AnlageFlow - Adresse · Box · Anlage (Anlage-Flow a1, Paket 2)', () =
     expect(screen.queryByRole('button', { name: 'Aus dem Register holen' })).toBeNull();
     fireEvent.click(await screen.findByRole('button', { name: 'Solar' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Aus dem Register holen' }));
-    fireEvent.change(screen.getByLabelText('MaStR-Nummer der PV-Anlage'), { target: { value: 'SEE900000012345' } });
+    fireEvent.change(screen.getByLabelText('MaStR-Nummer der Anlage'), { target: { value: 'SEE900000012345' } });
     fireEvent.click(screen.getByRole('button', { name: /Im Register suchen/ }));
     expect(await screen.findByText('Im Register gefunden')).toBeInTheDocument();
     // Ohne bekannte Adresse (Bestand ohne Standort-Objekt) fragt die Zeile nur.
@@ -525,7 +525,7 @@ describe('AnlageFlow - Adresse · Box · Anlage (Anlage-Flow a1, Paket 2)', () =
     await bisSchritt3('spaeter');
     fireEvent.click(await screen.findByRole('button', { name: 'Solar' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Aus dem Register holen' }));
-    fireEvent.change(screen.getByLabelText('MaStR-Nummer der PV-Anlage'), { target: { value: 'SEE900000012345' } });
+    fireEvent.change(screen.getByLabelText('MaStR-Nummer der Anlage'), { target: { value: 'SEE900000012345' } });
     fireEvent.click(screen.getByRole('button', { name: /Im Register suchen/ }));
     expect(await screen.findByText(/nicht auffindbar/)).toBeInTheDocument();
     // Zurück ohne Register: der Schritt steht wieder.

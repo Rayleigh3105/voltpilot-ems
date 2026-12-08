@@ -130,7 +130,9 @@ public class RegisterAbgleichLaeufer {
         List<String> known = einheiten.knownUnitNumbers(f.siteId());
         int vorgeschlagen = 0;
         for (MastrUnit sibling : registry.fetchUnitsAtLocation(unit.locationNumber())) {
-            if (known.contains(sibling.unitNumber())) {
+            // Eine Register-Einheit ist PV oder Speicher; eine andere Erzeugungseinheit an der Lokation (Wind,
+            // Biomasse …) ist keine von beiden und wurde früher als „pv“ vorgeschlagen (Anlagenarten P6).
+            if (known.contains(sibling.unitNumber()) || sibling.kind() == MastrUnit.Kind.ERZEUGER) {
                 continue;
             }
             boolean neu = einheiten.suggestUnit(tenant, f.siteId(),

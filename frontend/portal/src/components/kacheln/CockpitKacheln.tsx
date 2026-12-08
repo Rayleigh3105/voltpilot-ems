@@ -182,8 +182,20 @@ export function HeuteKachel({
   now,
   mitSpeicher,
   spalte = false,
+  autarkieSatz = 'Ihres Stroms kam heute aus eigener Sonne',
   ...b
-}: Basis & { totals: HistoryTotals | null; tag: Tag | null; now: Date; mitSpeicher: boolean; spalte?: boolean }) {
+}: Basis & {
+  totals: HistoryTotals | null;
+  tag: Tag | null;
+  now: Date;
+  mitSpeicher: boolean;
+  spalte?: boolean;
+  /**
+   * Konzept Anlagenarten P4: der Satz unter der Autarkie aus der Ausstattung (`ausstattungFolgen.autarkieSatz`) -
+   * an einem BHKW kommt der eigene Strom nicht „aus eigener Sonne“. Vorgabe: der Satz von vorher.
+   */
+  autarkieSatz?: string;
+}) {
   const h = heuteKachel(totals, tag, mitSpeicher);
   if (!h) return null;
   const erzeugtSumme = h.sonne.reduce((x, t) => x + t.kwh, 0);
@@ -201,7 +213,7 @@ export function HeuteKachel({
       {h.autarkiePct != null && (
         <div className="vp-k-heute-held">
           <Gross wert={String(Math.round(h.autarkiePct))} einheit="%" xl />
-          <p className="vp-k-sub">Ihres Stroms kam heute aus eigener Sonne</p>
+          <p className="vp-k-sub">{autarkieSatz}</p>
         </div>
       )}
       <div className="vp-k-heute-reihe">

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { aufbauSchritte } from './aufbauSchritte';
+import { ausstattungFaehigkeiten, type AusstattungArtId } from './ausstattung';
 
 const ALLE_OFFEN = {
   boxVerbunden: true,
@@ -72,5 +73,37 @@ describe('aufbauSchritte · „Noch n Schritte" (E7, S1)', () => {
     });
     expect(mitWallbox.schritte.map((s) => s.key)).toContain('netzanschluss');
     expect(mitWallbox.schritte.at(-1)).toMatchObject({ key: 'netzanschluss', state: 'todo' });
+  });
+});
+
+describe('aufbauSchritte · Wörter aus der Ausstattung (Konzept Anlagenarten P4)', () => {
+  const stand = (arten: AusstattungArtId[] | null) => ({
+    arten,
+    quelle: arten ? ('angabe' as const) : ('unbekannt' as const),
+    faehigkeiten: ausstattungFaehigkeiten(arten),
+  });
+  const labels = (v: ReturnType<typeof aufbauSchritte>) => v.schritte.map((s) => [s.key, s.label]);
+
+  it('Engelhardt (BHKW, Direktvermarktung): Anlagensteuerung verbinden, Vermarktung angeben - Schlüssel bleiben', () => {
+    const v = aufbauSchritte({ ...ALLE_OFFEN, ausstattung: stand(['bhkw']), direktvermarktung: true });
+    expect(labels(v)).toEqual([
+      ['box', expect.any(String)],
+      ['wechselrichter', 'Anlagensteuerung verbinden'],
+      ['strompreis', expect.any(String)],
+      ['einspeisung', 'Vermarktung angeben'],
+      ['steuerung', expect.any(String)],
+    ]);
+  });
+  it('Haushalt ohne PV: Erstes Gerät verbinden, ohne Erzeugung kein Einspeise-Schritt', () => {
+    const v = aufbauSchritte({ ...ALLE_OFFEN, ausstattung: stand(['wallbox', 'waermepumpe']) });
+    expect(v.schritte.map((s) => s.key)).toEqual(['box', 'wechselrichter', 'strompreis', 'steuerung']);
+    expect(v.schritte[1].label).toBe('Erstes Gerät verbinden');
+    expect(v.titel).toBe('Noch 3 Schritte');
+  });
+  it('PV-Haushalt und unbekannte Ausstattung: alles wie vorher', () => {
+    const vorher = labels(aufbauSchritte(ALLE_OFFEN));
+    for (const a of [stand(['solar', 'batteriespeicher']), stand(null), null]) {
+      expect(labels(aufbauSchritte({ ...ALLE_OFFEN, ausstattung: a }))).toEqual(vorher);
+    }
   });
 });

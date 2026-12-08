@@ -4,8 +4,9 @@ import { Modal } from '../../designsystem/components/shell/Modal';
 import { type SiteComponentTemplate } from '../api';
 import { api } from '../apiVoll';
 import type { ComponentTemplate } from '../komponentenAssistent';
+import type { AusstattungStand } from '../ausstattungFolgen';
 import {
-  KATALOG_EINSTIEG,
+  katalogEinstieg,
   KATEGORIE_SYMBOL,
   katalogAnsicht,
   katalogChips,
@@ -68,11 +69,17 @@ export function GeraeteKatalog({
   onSuche = null,
   onBoxHinzufuegen = null,
   onAnlageHinzufuegen = null,
+  ausstattung = null,
 }: {
   open: boolean;
   siteId: string;
   /** Was die Box meldet und noch niemand übernommen hat. */
   funde: KatalogFund[];
+  /**
+   * Konzept Anlagenarten P4 (AK-5 A): mit ausdrücklicher Angabe beginnt der Einstieg mit Kacheln aus der Ausstattung
+   * (`katalogEinstieg`); ohne sie die fünf von heute.
+   */
+  ausstattung?: AusstattungStand;
   onClose: () => void;
   onWahl: (wahl: KatalogWahl) => void;
   /**
@@ -287,12 +294,17 @@ export function GeraeteKatalog({
                   <span>Oder selbst wählen</span>
                 </h3>
                 <ul className="vp-kat-liste">
-                  {KATALOG_EINSTIEG.map((k) => (
-                    <li key={k.chip}>
+                  {katalogEinstieg(ausstattung).map((k) => (
+                    <li key={k.key}>
                       <button
                         type="button"
                         className="vp-kat-eintrag"
                         onClick={() => {
+                          // Eine Kachel mit eigenem Weg (Anlagensteuerung) öffnet ihn direkt; die anderen filtern vor.
+                          if (k.weg) {
+                            onWahl({ art: 'weg', weg: k.weg });
+                            return;
+                          }
                           setChip(k.chip);
                           setMarke(null);
                         }}

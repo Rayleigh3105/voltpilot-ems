@@ -10,8 +10,12 @@ import java.util.List;
  * Register hinterlegt" - Balkonkraftwerke carry no orientation, masked
  * residential units no name - and the portal renders that honestly.
  *
- * <p>{@code kind} is what the REGISTRY says the unit is ("pv" / "storage"),
- * regardless of which input field the customer used. {@code plz}/{@code ort}
+ * <p>{@code kind} is what the REGISTRY says the unit is ("pv" / "storage" /
+ * "erzeuger" for every other generating unit - Biomasse, Wind, Wasser …),
+ * regardless of which input field the customer used. {@code art} is the
+ * Ausstattung art of the unit (Konzept Anlagenarten P6, contract
+ * anlage-ausstattung-v1 §8) or null when its Energieträger has none - "Aus
+ * dem Register holen" fills the site's Angabe with it. {@code plz}/{@code ort}
  * are the registry's (masking-safe) location for the customer's own
  * plausibility check - never used to update site coordinates.
  */
@@ -35,5 +39,6 @@ public record MastrPreviewDto(
         String plz,
         String ort,
         String linkedUnitNumber,
-        List<String> warnings) {
+        List<String> warnings,
+        String art) {
 }

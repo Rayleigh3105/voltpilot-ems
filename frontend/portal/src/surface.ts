@@ -48,6 +48,7 @@
  * NICHTS rendert bisher hieraus — M1–M4 konsumieren dieses Read-Model.
  */
 
+import type { AnlageAusstattung } from './ausstattung';
 import { anwendungLabel, einstellungenVon } from './anwendungen';
 import { applyProfileStates, type ProfileStates } from './profiles';
 import type { PlantKind, TarifArt } from './api';
@@ -348,6 +349,12 @@ export interface AnlageSurface {
    * „Energiebilanz“ (`anlageEnergiebilanz.mitEnergiebilanz`). Fehlt das Feld, bleibt der Verlauf wie vorher.
    */
   energiebilanz?: boolean;
+  /**
+   * Konzept Anlagenarten P4: die Ausstattung der Anlage, wie sie die Route liefert (`ausstattungApi`, mit
+   * `faehigkeiten`; ohne Angabe beim Lesen abgeleitet). Gesetzt von `useAnlageSurface`; fehlt sie (Abruf
+   * gescheitert, älteres Backend) oder ist sie unbekannt, bleibt jede Ableitung in `ausstattungFolgen.ts` wie vorher.
+   */
+  ausstattung?: AnlageAusstattung | null;
 }
 
 // ---------------------------------------------------------------------------

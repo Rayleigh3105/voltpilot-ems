@@ -75,6 +75,34 @@ class MastrJsonClientTest {
     }
 
     @Test
+    void aBiogasUnitIsAnErzeugerNeverSolar() throws Exception {
+        // Konzept Anlagenarten P6: before, every non-storage unit became SOLAR (a 100 kW CHP as 100 kWp PV).
+        String body = "{\"Data\":[{\"MaStRNummer\":\"SEE900000000001\",\"EnergietraegerName\":\"Biomasse\","
+                + "\"EinheitName\":\"BHKW Hof\",\"Bruttoleistung\":100.0,\"AnzahlSolarModule\":13,"
+                + "\"HauptausrichtungSolarModule\":699,\"ArtDerSolaranlageBezeichnung\":\"Gebäudesolaranlage\"}],"
+                + "\"Total\":1}";
+        MastrUnit unit = clientWithBody(body).fetchUnit("SEE900000000001");
+
+        assertThat(unit.kind()).isEqualTo(MastrUnit.Kind.ERZEUGER);
+        assertThat(unit.plantTypeLabel()).isEqualTo("Biomasse");
+        assertThat(unit.grossPowerKw()).isEqualByComparingTo(new BigDecimal("100.0"));
+        // No PV field leaks onto a non-solar unit.
+        assertThat(unit.moduleCount()).isNull();
+        assertThat(unit.azimuthCatalogId()).isNull();
+    }
+
+    @Test
+    void theEnergietraegerDecidesTheKind() {
+        assertThat(MastrJsonClient.kindAusEnergietraeger("Solare Strahlungsenergie")).isEqualTo(MastrUnit.Kind.SOLAR);
+        assertThat(MastrJsonClient.kindAusEnergietraeger("Speicher")).isEqualTo(MastrUnit.Kind.STORAGE);
+        assertThat(MastrJsonClient.kindAusEnergietraeger("Wind")).isEqualTo(MastrUnit.Kind.ERZEUGER);
+        assertThat(MastrJsonClient.kindAusEnergietraeger("Wasser")).isEqualTo(MastrUnit.Kind.ERZEUGER);
+        assertThat(MastrJsonClient.kindAusEnergietraeger("Erdgas")).isEqualTo(MastrUnit.Kind.ERZEUGER);
+        // Unknown is not solar.
+        assertThat(MastrJsonClient.kindAusEnergietraeger(null)).isEqualTo(MastrUnit.Kind.ERZEUGER);
+    }
+
+    @Test
     void hugeResultSetMeansTheFilterWasIgnoredAndNothingIsTrusted() {
         // A misspelled filter column silently returns the FULL result set
         // (verified live); the guard must refuse rather than show unit #1.

@@ -6,7 +6,14 @@
  *
  * Erledigte Schritte bleiben grau stehen, bis ALLE fertig sind; erst dann verschwindet die Liste
  * mit „Alles eingerichtet." (das zeigt die Fläche, nicht diese Ableitung - `fertig` reicht dafür).
+ *
+ * Konzept Anlagenarten P4: die Schritt-SCHLÜSSEL bleiben, die Wörter folgen der Ausstattung
+ * (`ausstattungFolgen.ts`). Ohne Solar und Speicher heißt `wechselrichter` „Anlagensteuerung
+ * verbinden" (Erzeuger ohne Sonne) oder „Erstes Gerät verbinden"; bei Direktvermarktung heißt
+ * `einspeisung` „Vermarktung angeben"; ohne Erzeugung entfällt er. Unbekannt: wie vorher.
  */
+
+import { ersterGeraetSchritt, speistEin, type AusstattungStand } from './ausstattungFolgen';
 
 export type AufbauSchrittSchluessel =
   | 'box'
@@ -36,6 +43,10 @@ export interface AufbauSchritteInput {
   rolle: 'kunde' | 'installateur';
   /** Nur für Installateure (§6.10 letzter Satz): „Netzanschluss eintragen", wenn eine Wallbox geplant ist. */
   netzanschlussEintragenNoetig?: boolean;
+  /** Die Ausstattung der Anlage (Route `…/ausstattung`); fehlt sie, bleiben die Wörter wie vorher. */
+  ausstattung?: AusstattungStand;
+  /** Veräußerungsform Direktvermarktung (`site.plantKind`): die Einspeisung ist dann eine Vermarktung. */
+  direktvermarktung?: boolean;
 }
 
 export interface AufbauSchritteView {
@@ -59,7 +70,8 @@ export function aufbauSchritte(input: AufbauSchritteInput): AufbauSchritteView {
     { key: 'box', done: input.boxVerbunden },
     { key: 'wechselrichter', done: input.wechselrichterVerbunden },
     { key: 'strompreis', done: input.strompreisAngegeben },
-    { key: 'einspeisung', done: input.einspeisungAngegeben },
+    // Ohne Erzeugung gibt es nichts einzuspeisen (Anlagenarten P4).
+    ...(speistEin(input.ausstattung) ? [{ key: 'einspeisung' as const, done: input.einspeisungAngegeben }] : []),
     { key: 'steuerung', done: input.steuerungGewaehlt },
   ];
   if (input.rolle === 'installateur' && input.netzanschlussEintragenNoetig) {
@@ -69,9 +81,14 @@ export function aufbauSchritte(input: AufbauSchritteInput): AufbauSchritteView {
   const ersterOffenerIndex = basis.findIndex((s) => !s.done);
   const offenZahl = basis.filter((s) => !s.done).length;
 
+  const beschriftung = (k: AufbauSchrittSchluessel): string => {
+    if (k === 'wechselrichter') return ersterGeraetSchritt(input.ausstattung) ?? LABEL[k].label;
+    if (k === 'einspeisung' && input.direktvermarktung) return 'Vermarktung angeben';
+    return LABEL[k].label;
+  };
   const schritte: AufbauSchritt[] = basis.map((s, i) => ({
     key: s.key,
-    label: LABEL[s.key].label,
+    label: beschriftung(s.key),
     aktion: LABEL[s.key].aktion,
     state: s.done ? 'done' : i === ersterOffenerIndex ? 'current' : 'todo',
   }));

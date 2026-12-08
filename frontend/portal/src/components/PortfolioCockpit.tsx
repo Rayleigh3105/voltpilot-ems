@@ -28,6 +28,7 @@ import {
 } from '../kundenUebersicht';
 import { speicherAussage } from '../speicherAussage';
 import { usePortfolioHistorie } from '../usePortfolioHistorie';
+import { useAusstattungen } from '../useAusstattungen';
 import { berlinDay } from '../fleet';
 import { flotteMitBestand } from '../steuerungZeitraum';
 import { portfolioSteuerungMonat } from '../portfolioSeite';
@@ -254,6 +255,9 @@ export function PortfolioCockpit({
     berlinDay(now),
     sites.length > 0 && sites.length <= KURVEN_BIS_ANLAGEN,
   );
+  // Konzept Anlagenarten P4: die erste Zahl je Karte folgt der Ausstattung der Anlage - ein Abruf je Anlage, mit
+  // derselben Grenze wie die Tageskurven; darüber bleiben die Karten wie vorher („Sonne“).
+  const ausstattungen = useAusstattungen(sites.length <= KURVEN_BIS_ANLAGEN ? liste.map((s) => s.id) : []);
 
   // Eine VoltPilot-Box kommt im Aufbau der Anlage hinzu, in die sie gehört — dem EINEN Ort für Boxen und
   // Geräte. Die Flotte selbst legt nur neue Anlagen an.
@@ -417,7 +421,7 @@ export function PortfolioCockpit({
         kurve={historien ? tagesKurve(historien, now) : null}
         kurveLaedt={tagesHistorie.loading}
         jetzt={jetztBlock(overview, now)}
-        anlagen={anlagenKarten({ overview, aggregat: heute.aggregat, historien, now })}
+        anlagen={anlagenKarten({ overview, aggregat: heute.aggregat, historien, now, ausstattungen })}
         hrefFor={(id) => hashForRoute(anlageRoute(id))}
         anpassen={
           layout.anpassen ? (

@@ -191,6 +191,14 @@ describe('buildMastrApply (maps confirmed previews onto the apply payload)', () 
     expect(input.pv).toBeDefined();
     expect(input.storage).toBeUndefined();
   });
+
+  it('never applies another generating unit as PV or storage (Konzept Anlagenarten P6)', () => {
+    const biogas = storagePreview({ mastrNummer: 'SEE900000099999', kind: 'erzeuger', plantType: 'Biomasse', art: 'bhkw', powerKw: 250 });
+    expect(buildMastrApply([biogas])).toEqual({});
+    const input = buildMastrApply([pvPreview(), biogas]);
+    expect(input.pv?.mastrNummer).toBe('SEE900000012345');
+    expect(input.storage).toBeUndefined();
+  });
 });
 
 describe('MaStR plausibility helper („Aus dem Register holen“)', () => {

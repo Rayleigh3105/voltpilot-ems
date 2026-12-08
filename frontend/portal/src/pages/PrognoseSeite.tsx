@@ -27,6 +27,7 @@ import { isoDate } from '../periodNav';
 import { KIND_LABELS } from '../prognose';
 import { gesternSatz, prognoseModell, rueckblickSatz, rueckblickZeilen } from '../prognoseSeite';
 import { pvLage } from '../pvLage';
+import { ohnePrognoseSatz, prognoseMitSonne, type AusstattungStand } from '../ausstattungFolgen';
 import { useFreshnessPoll } from '../useFreshnessPoll';
 import { useIsDesktop, useIsPhone } from '../useIsPhone';
 
@@ -51,7 +52,20 @@ const MESS_TAKT_MS = 5 * 60_000;
 
 type Blatt = 'erklaerung' | 'rueckblick' | null;
 
-export function PrognoseSeite({ site, hatFahrplan }: { site: Site; hatFahrplan: boolean }) {
+export function PrognoseSeite({
+  site,
+  hatFahrplan,
+  ausstattung = null,
+}: {
+  site: Site;
+  hatFahrplan: boolean;
+  /**
+   * Konzept Anlagenarten P4 (AK-2 A): die Ausstattung der Anlage (`surface.ausstattung`). Für Erzeuger ohne Sonne
+   * (BHKW, Wind, Wasserkraft) sagt die Seite ehrlich, dass VoltPilot für sie keine Prognose rechnet, und erklärt die
+   * Sonne nur, wo es Solar gibt. Ohne sie bleibt die Seite wie vorher.
+   */
+  ausstattung?: AusstattungStand;
+}) {
   const isPhone = useIsPhone();
   const isDesktop = useIsDesktop();
   const [now, setNow] = useState(() => new Date());
@@ -273,17 +287,25 @@ export function PrognoseSeite({ site, hatFahrplan }: { site: Site; hatFahrplan: 
   }
 
   const modellWort = modellSatz(forecast?.activeLoadModel);
+  const ohnePrognose = ohnePrognoseSatz(ausstattung);
 
   return (
     <div className="vp-pz">
       <VerlaufKopf titel="Prognose" />
+      {ohnePrognose && (
+        <p className="vp-note" role="note">
+          {ohnePrognose}
+        </p>
+      )}
       {inhalt}
       <Modal open={blatt === 'erklaerung'} onClose={() => setBlatt(null)} title="Woher die Werte kommen" blatt>
         <div className="vp-pz-erklaerung">
-          <p>
-            <b>Sonne:</b> Wetter am Standort mal Ihre Anlage
-            {forecast?.pvRunAt ? `, Stand ${uhrDatum(forecast.pvRunAt)}` : ''}.
-          </p>
+          {prognoseMitSonne(ausstattung) && (
+            <p>
+              <b>Sonne:</b> Wetter am Standort mal Ihre Anlage
+              {forecast?.pvRunAt ? `, Stand ${uhrDatum(forecast.pvRunAt)}` : ''}.
+            </p>
+          )}
           <p>
             <b>Verbrauch:</b> {modellWort}
             {forecast?.loadRunAt ? `, Stand ${uhrDatum(forecast.loadRunAt)}` : ''}.

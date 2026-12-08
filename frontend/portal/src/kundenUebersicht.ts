@@ -19,6 +19,7 @@
  * - **Die Tageskurve hat Lücken, wo eine Anlage fehlt** — eine Summe über
  *   einen Teil der Anlagen wäre ein Einbruch, den es nicht gab.
  */
+import { portfolioErsteZahl, type AusstattungStand } from './ausstattungFolgen';
 import type { Earnings, History, HistoryRange, Overview, OverviewSite } from './api';
 import { siteLiveFresh } from './fleet';
 import { fmtNum, NBSP, seitDauer } from './format';
@@ -414,6 +415,25 @@ function satzVon(s: OverviewSite, now: Date): string {
 }
 
 /**
+ * Die erste Zahl einer Karte (Konzept Anlagenarten P4): „Sonne“, wo es Solar gibt oder die Ausstattung unbekannt ist
+ * (wie vorher); an einer Erzeugeranlage ohne Sonne die Einspeisung am Netzpunkt; ohne Erzeugung der Verbrauch.
+ */
+function ersteZahl(s: OverviewSite, frisch: boolean, ausstattung: AusstattungStand): { name: string; wert: string } {
+  const live = frisch ? s.live : null;
+  switch (portfolioErsteZahl(ausstattung)) {
+    case 'einspeisung':
+      return {
+        name: 'Einspeisung',
+        wert: live?.gridKw != null ? fmtNum(Math.max(0, -live.gridKw), 'kW', 1) : '—',
+      };
+    case 'verbrauch':
+      return { name: 'Verbrauch', wert: live?.loadKw != null ? fmtNum(live.loadKw, 'kW', 1) : '—' };
+    default:
+      return { name: 'Sonne', wert: live?.pvKw != null ? fmtNum(live.pvKw, 'kW', 1) : '—' };
+  }
+}
+
+/**
  * Eine Karte je Anlage: Satz, drei Zahlen (Sonne jetzt · Speicher · Ergebnis
  * heute), Tageskurve der Erzeugung. Was Aufmerksamkeit braucht, steht oben;
  * sonst die Reihenfolge der Anlagen.
@@ -423,6 +443,8 @@ export function anlagenKarten(input: {
   aggregat: ErloeseAggregat | null;
   historien: readonly PortfolioHistoryInput[] | null;
   now: Date;
+  /** Die Ausstattung je Anlage (`useAusstattungen`); fehlt eine, bleibt ihre Karte wie vorher. */
+  ausstattungen?: ReadonlyMap<string, AusstattungStand> | null;
 }): AnlagenKarte[] {
   const { now } = input;
   const nettoById = new Map((input.aggregat?.zeilen ?? []).map((z) => [z.siteId, z.nettoEur] as const));
@@ -439,9 +461,7 @@ export function anlagenKarten(input: {
       const frisch = siteLiveFresh(s, now);
       const soc = siteSoc(s);
       const netto = nettoById.get(s.id) ?? null;
-      const zahlen: { name: string; wert: string }[] = [
-        { name: 'Sonne', wert: frisch && s.live?.pvKw != null ? fmtNum(s.live.pvKw, 'kW', 1) : '—' },
-      ];
+      const zahlen: { name: string; wert: string }[] = [ersteZahl(s, frisch, input.ausstattungen?.get(s.id) ?? null)];
       if (soc != null) zahlen.push({ name: 'Speicher', wert: `${Math.round(soc)}${NBSP}%` });
       zahlen.push({ name: 'Heute', wert: betrag(netto) });
       const h = histById.get(s.id) ?? null;

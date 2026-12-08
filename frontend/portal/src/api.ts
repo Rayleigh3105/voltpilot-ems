@@ -1,4 +1,5 @@
 import { AuthRedirectError, freshToken } from './auth';
+import type { AusstattungArtId } from './ausstattung';
 import type { DirektvermarktungStatus } from './direktvermarktung';
 import type { BezugsbasisVergleichMonat } from './bezugsbasisVergleich';
 import type { SiteProfiles } from './profiles';
@@ -5337,7 +5338,17 @@ export interface RollenZuordnungAntwort {
  */
 export interface MastrPreview {
   mastrNummer: string;
-  kind: 'pv' | 'storage';
+  /**
+   * Was das Register über die Einheit sagt: `erzeuger` ist jede andere Erzeugungseinheit (Biomasse, Wind, Wasser,
+   * Erdgas …; `plantType` nennt dann den Energieträger). Sie wird nie als PV oder Speicher übernommen (Konzept
+   * Anlagenarten P6).
+   */
+  kind: 'pv' | 'storage' | 'erzeuger';
+  /**
+   * Die Art der Ausstattung, die der Server aus dem Energieträger abbildet (Vertrag anlage-ausstattung-v1 §8);
+   * `null` für einen Energieträger ohne Art. Fehlt bei einem älteren Backend.
+   */
+  art?: AusstattungArtId | null;
   name: string | null;
   status: string | null;
   plantType: string | null;

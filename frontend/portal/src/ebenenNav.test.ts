@@ -50,7 +50,8 @@ import {
 } from './nav';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { anlageSurface, type AnlageSurfaceInput } from './surface';
+import { anlageSurface, type AnlageSurface, type AnlageSurfaceInput } from './surface';
+import { ausstattungFaehigkeiten, type AusstattungArtId } from './ausstattung';
 import { ahrenbergFunktionen, funktionWerkAhrenberg, funktionWerkLindach } from './test/funktionenFixtures';
 import { ahrenbergKennzahlen } from './test/kennzahlenFixtures';
 import { FIXTURE_IDS, werkAhrenberg, werkLindach } from './test/standorteFixtures';
@@ -530,6 +531,42 @@ describe('tabsFor - EINE Ableitung für Leiste und Reiter', () => {
     expect(bereichLabel(s, 'einzelwerte')).toBe('Verlauf');
     expect(bereichLabel(s, 'befehle')).toBe('Anlage');
     expect(bereichLabel(s, null)).toBe('Cockpit');
+  });
+});
+
+describe('anlageBereiche - Bereich 2 folgt der Ausstattung (Konzept Anlagenarten P4)', () => {
+  const mit = (surface: AnlageSurface, arten: AusstattungArtId[] | null): AnlageSurface => ({
+    ...surface,
+    ausstattung: {
+      arten,
+      quelle: arten ? 'angabe' : 'unbekannt',
+      angabe: arten ? { arten, angegebenAm: '2026-12-08T13:00:00Z' } : null,
+      abgeleitet: [],
+      faehigkeiten: ausstattungFaehigkeiten(arten),
+    },
+  });
+  const ohneSpeicher = anlageSurface({ entities: [PV_ONLY], config: { plantKind: 'eigenverbrauch' } });
+  const zweiter = (s: AnlageSurface) => anlageBereiche(s)[1];
+
+  it('Engelhardt (nur BHKW): der Bereich „Prognose“ entfällt (AK-3 A)', () => {
+    expect(keys(anlageBereiche(mit(ohneSpeicher, ['bhkw'])))).toEqual(['cockpit', 'verlauf', 'steuerung', 'anlage']);
+  });
+  it('mit Preisen (dynamischer Tarif, Vermarktung) tragen sie den Bereich allein', () => {
+    const preise = mit({ ...ohneSpeicher, deepViews: [...ohneSpeicher.deepViews, 'marktpreise'] }, ['bhkw']);
+    const b = zweiter(preise);
+    expect(b).toMatchObject({ key: 'prognose', label: 'Preise', icon: 'euro' });
+    expect(b.tabs.map((t) => t.sub)).toEqual(['marktpreise']);
+  });
+  it('mit Sonne (PV-Haushalt) und unbekannt: „Prognose“ mit Sonne wie vorher', () => {
+    for (const s of [mit(ohneSpeicher, ['solar', 'wallbox']), mit(ohneSpeicher, null), ohneSpeicher]) {
+      expect(zweiter(s)).toMatchObject({ key: 'prognose', label: 'Prognose', icon: 'sun' });
+    }
+  });
+  it('Haushalt ohne PV: „Prognose“ bleibt (Verbrauch), aber ohne Sonne', () => {
+    expect(zweiter(mit(ohneSpeicher, ['wallbox', 'waermepumpe']))).toMatchObject({ key: 'prognose', icon: 'chart' });
+  });
+  it('mit Speicher bleibt der Fahrplan - auch an einem BHKW', () => {
+    expect(keys(anlageBereiche(mit(MARKT, ['bhkw', 'batteriespeicher'])))).toEqual(FUENF);
   });
 });
 

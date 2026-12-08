@@ -4,6 +4,8 @@ import { Button } from '../../designsystem/components/core/Button';
 import { Icon } from '../../designsystem/components/core/Icon';
 import { Input } from '../../designsystem/components/forms/Input';
 import { ApiError, type MastrPreview, type Site, type SiteAsset } from '../api';
+import { ausstattungArt, type AnlageAusstattung } from '../ausstattung';
+import { angabeAusRegister } from '../ausstattungRegister';
 import { api } from '../apiVoll';
 import {
   buildMastrApply,
@@ -22,6 +24,11 @@ import { Recht } from './Recht';
  * sieht EINE Vorschau und übernimmt Leistung, Module, Ausrichtung und Speicher in einem Zug
  * (`mastr-apply`). Der Ort aus dem Register wird gegen die Adresse der Anlage geprüft: passt er nicht,
  * sagt der Satz, was nicht passt, und „Andere Nummer“ führt zurück.
+ *
+ * Konzept Anlagenarten P6: die Nummer darf jede Einheit nennen, nicht nur eine PV-Anlage. Was das Register
+ * über sie sagt, bildet der Server ab (`kind`, `art`): ein BHKW, ein Windrad oder eine Wasserkraftanlage
+ * wird nie als PV übernommen. Beim Übernehmen füllen die Arten der Einheiten die Angabe der Anlage
+ * (`angabeAusRegister`, über `PUT …/ausstattung`).
  */
 export function RegisterHolen({
   site,
@@ -34,7 +41,11 @@ export function RegisterHolen({
   /** Postleitzahl und Ort der Anlage aus Schritt 1 - `null`, wenn unbekannt (dann fragt die Zeile nur). */
   plz: string | null;
   ort: string | null;
-  onUebernommen: (assets: SiteAsset[]) => void;
+  /**
+   * Nach dem Übernehmen: die Stammdaten der Anlage und - wenn eine Einheit eine Art trägt - die neue Ausstattung
+   * (`null`: nichts geschrieben oder nicht lesbar).
+   */
+  onUebernommen: (assets: SiteAsset[], ausstattung?: AnlageAusstattung | null) => void;
   onZurueck: () => void;
 }) {
   const [mode, setMode] = useState<'enter' | 'preview'>('enter');
@@ -52,6 +63,7 @@ export function RegisterHolen({
 
   const pvPreview = previews?.find((p) => p.kind === 'pv') ?? null;
   const storagePreview = previews?.find((p) => p.kind === 'storage') ?? null;
+  const erzeugerPreviews = previews?.filter((p) => p.kind === 'erzeuger') ?? [];
 
   async function lookup() {
     if (busy) return;
@@ -105,7 +117,13 @@ export function RegisterHolen({
     setBusy(true);
     setError(null);
     try {
-      onUebernommen(await api.mastrApply(site.id, buildMastrApply(previews)));
+      const input = buildMastrApply(previews);
+      // Eine Einheit ohne PV und Speicher (BHKW, Wind …) hat keine Stammdaten - dann bleibt `mastr-apply` aus.
+      const assets = input.pv || input.storage ? await api.mastrApply(site.id, input) : await api.siteAssets(site.id);
+      // Die Arten füllen die Angabe. Scheitert nur dieser zweite Schritt, sind die Stammdaten trotzdem gespeichert;
+      // die Ausstattung lässt sich danach in der Anlage angeben.
+      const ausstattung = await angabeAusRegister(site.id, previews).catch(() => null);
+      onUebernommen(assets, ausstattung);
     } catch (e) {
       setError(e instanceof ApiError ? e.message : 'Die Daten konnten nicht übernommen werden. Bitte versuchen Sie es erneut.');
     } finally {
@@ -120,6 +138,9 @@ export function RegisterHolen({
         <p className="vp-muted" style={{ marginTop: 0 }}>Bitte kurz prüfen - erst dann speichern wir die Werte.</p>
         {pvPreview && <MastrPreviewCard preview={pvPreview} plz={plz} ort={ort} />}
         {storagePreview && <MastrPreviewCard preview={storagePreview} linked={storageAutoFilled} plz={plz} ort={ort} />}
+        {erzeugerPreviews.map((p) => (
+          <MastrPreviewCard key={p.mastrNummer} preview={p} plz={plz} ort={ort} />
+        ))}
         <p className="vp-note">Datenquelle: Marktstammdatenregister der Bundesnetzagentur (dl-de/by-2-0).</p>
         {error && <div className="vp-alert vp-alert-err" role="alert">{error}</div>}
         <Recht aktion="anlage.verwalten">
@@ -147,13 +168,13 @@ export function RegisterHolen({
     <div className="vp-register-holen">
       <h4 className="vp-onb-block-title">Aus dem Register holen</h4>
       <p className="vp-muted" style={{ marginTop: 0 }}>
-        Mit der MaStR-Nummer Ihrer PV-Anlage holen wir Leistung, Modulzahl und Ausrichtung - den verknüpften
-        Speicher erkennen wir mit.
+        Mit der MaStR-Nummer Ihrer Anlage holen wir, was das Register über sie weiß - bei Solar Leistung,
+        Modulzahl und Ausrichtung; den verknüpften Speicher erkennen wir mit.
       </p>
       <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 16 }}>
         <Input
           id="register-pv"
-          label="MaStR-Nummer der PV-Anlage"
+          label="MaStR-Nummer der Anlage"
           placeholder="z. B. SEE966831669444"
           value={pvNummer}
           error={pvHint ?? (abgeschickt && leer ? 'Bitte geben Sie eine MaStR-Nummer ein.' : null)}
@@ -199,7 +220,7 @@ export function RegisterHolen({
   );
 }
 
-/** Die Bestätigungskarte eines Registereintrags (PV oder Speicher). */
+/** Die Bestätigungskarte eines Registereintrags (PV, Speicher oder eine andere Erzeugungseinheit). */
 function MastrPreviewCard({
   preview,
   linked,
@@ -214,6 +235,9 @@ function MastrPreviewCard({
   const isPv = preview.kind === 'pv';
   const location = mastrLocationLabel(preview);
   const warnung = registerortWarnung(preview, plz, ort);
+  if (preview.kind === 'erzeuger') {
+    return <ErzeugerKarte preview={preview} location={location} warnung={warnung} plz={plz} />;
+  }
   return (
     <div className={`vp-mastr-card ${isPv ? 'vp-mastr-pv' : 'vp-mastr-storage'}`}>
       <div className="vp-mastr-card-head">
@@ -271,6 +295,57 @@ function KvRow({ k, v }: { k: string; v: string | null }) {
     <div className="vp-kv-row">
       <dt>{k}</dt>
       <dd>{v ?? <span className="vp-muted">nicht im Register</span>}</dd>
+    </div>
+  );
+}
+
+/**
+ * Konzept Anlagenarten P6: eine Erzeugungseinheit, die weder Solar noch Speicher ist. Sie hat keine Stammdaten in
+ * VoltPilot; übernommen wird nur ihre Art in die Ausstattung - ein Energieträger ohne Art bleibt ehrlich ohne.
+ */
+export function ErzeugerKarte({
+  preview,
+  location,
+  warnung,
+  plz,
+}: {
+  preview: MastrPreview;
+  location: string | null;
+  warnung: string | null;
+  plz: string | null;
+}) {
+  const art = preview.art ? ausstattungArt(preview.art) : null;
+  return (
+    <div className="vp-mastr-card vp-mastr-erzeuger">
+      <div className="vp-mastr-card-head">
+        <span className="vp-mastr-card-title">
+          <Icon name={preview.art === 'bhkw' ? 'flame' : 'zap'} size={16} />
+          {art?.wort ?? preview.plantType ?? 'Erzeugungseinheit'}
+        </span>
+        <span className="vp-mono vp-note vp-mastr-nr">{preview.mastrNummer}</span>
+      </div>
+      <dl className="vp-kv-list">
+        <KvRow k="Energieträger" v={preview.plantType} />
+        <KvRow k="Leistung" v={preview.powerKw != null ? fmtNum(preview.powerKw, 'kW', 1) : null} />
+        <KvRow k="In Betrieb seit" v={preview.commissionedOn} />
+      </dl>
+      <p className="vp-note" style={{ marginBottom: 0, marginTop: 10 }}>
+        {art
+          ? `Übernommen wird „${art.wort}“ in die Ausstattung Ihrer Anlage. Leistungsdaten dazu speichert VoltPilot nicht.`
+          : `„${preview.plantType ?? 'Dieser Energieträger'}“ gehört zu keiner Art der Ausstattung - übernommen wird davon nichts.`}
+      </p>
+      {warnung ? (
+        <div className="vp-alert vp-alert-warn" role="status" style={{ marginBottom: 0, marginTop: 10 }}>
+          {warnung}
+        </div>
+      ) : (
+        location && (
+          <p className="vp-mastr-plaus">
+            <Icon name="map-pin" size={14} />
+            <span>{plz ? `${location} - passt zu Ihrer Adresse` : `${location} - stimmt das?`}</span>
+          </p>
+        )
+      )}
     </div>
   );
 }

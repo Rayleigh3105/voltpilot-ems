@@ -5,6 +5,8 @@ import { type MastrLokationPreview, type MastrPreview, type RegisterEinheit, typ
 import { api } from '../apiVoll';
 import { setSelbstauskunft } from '../rollen';
 import { rechteSeed } from '../test/rollenFixtures';
+import { ausstattungFaehigkeiten, type AusstattungArtId } from '../ausstattung';
+import { ausstattungApi } from '../ausstattungApi';
 
 /**
  * S2/S3 (vp-mastr-mehrere-einheiten-konzept, E2=A "eine Nummer genügt"): die
@@ -232,5 +234,73 @@ describe('MastrDrawer — Lokations-Suche (S2/S3)', () => {
 
     expect(await screen.findByText(/Im Register gefunden: 2 Einheiten/)).toBeInTheDocument();
     expect(screen.getByText('SEE972142227037')).toBeInTheDocument();
+  });
+});
+
+describe('MastrDrawer — andere Erzeugungseinheiten (Konzept Anlagenarten P6)', () => {
+  const lesen = ausstattungApi.ausstattung;
+  const schreiben = ausstattungApi.angeben;
+  afterEach(() => {
+    vi.restoreAllMocks();
+    Object.assign(ausstattungApi, { ausstattung: lesen, angeben: schreiben });
+  });
+  const antwort = (arten: AusstattungArtId[] | null) => ({
+    arten,
+    quelle: arten ? ('angabe' as const) : ('abgeleitet' as const),
+    angabe: arten ? { arten, angegebenAm: '2026-12-08T13:00:00Z' } : null,
+    abgeleitet: [],
+    faehigkeiten: ausstattungFaehigkeiten(arten),
+  });
+
+  it('zeigt ein Windrad als „Wind“ - nie als Batteriespeicher - und übernimmt die PV daneben, der Wind füllt die Angabe', async () => {
+    const wind = previewOf({ mastrNummer: 'SEE933333333333', kind: 'erzeuger', art: 'wind', plantType: 'Wind', powerKw: 2000, moduleCount: null, azimuthDeg: null });
+    vi.spyOn(api, 'mastrLokationLookup').mockResolvedValue({
+      lokationMastrNummer: 'SEL1',
+      einheiten: [
+        { vorschau: previewOf({ art: 'solar' }), vorausgewaehlt: true, grund: null },
+        { vorschau: wind, vorausgewaehlt: true, grund: null },
+      ],
+    });
+    const apply = vi.spyOn(api, 'mastrLokationApply').mockResolvedValue([registerEinheit()]);
+    const angeben = vi.fn(async (_id: string, arten: AusstattungArtId[] | null) => antwort(arten));
+    Object.assign(ausstattungApi, { ausstattung: async () => antwort(null), angeben });
+    const { onApplied } = renderDrawer();
+    fireEvent.change(screen.getByLabelText('MaStR-Nummer Ihrer Anlage'), { target: { value: 'SEE111111111111' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Im Register nachschlagen' }));
+    await screen.findByText(/Im Register gefunden/);
+    // Abzeichen und Typ-Zeile (Energieträger) sagen beide „Wind“.
+    expect(screen.getAllByText('Wind')).toHaveLength(2);
+    expect(screen.queryByText('Batteriespeicher')).toBeNull();
+    expect(screen.queryByText('Speicherkapazität')).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Weiter' }));
+
+    await waitFor(() => expect(onApplied).toHaveBeenCalled());
+    expect(apply.mock.calls[0][1]).toEqual({ pv: [expect.objectContaining({ mastrNummer: 'SEE111111111111' })] });
+    expect(angeben).toHaveBeenCalledWith('s-1', ['solar', 'wind']);
+  });
+
+  it('nur ein BHKW gewählt: keine Register-Einheit zu speichern, die Angabe wird trotzdem gefüllt', async () => {
+    const bhkw = previewOf({ mastrNummer: 'SEE944444444444', kind: 'erzeuger', art: 'bhkw', plantType: 'Biomasse', powerKw: 250, moduleCount: null, azimuthDeg: null });
+    vi.spyOn(api, 'mastrLokationLookup').mockResolvedValue({
+      lokationMastrNummer: 'SEL1',
+      einheiten: [{ vorschau: bhkw, vorausgewaehlt: true, grund: null }],
+    });
+    const apply = vi.spyOn(api, 'mastrLokationApply');
+    const bestand = vi.spyOn(api, 'registerEinheiten').mockResolvedValue([]);
+    const angeben = vi.fn(async (_id: string, arten: AusstattungArtId[] | null) => antwort(arten));
+    Object.assign(ausstattungApi, { ausstattung: async () => antwort(null), angeben });
+    const { onApplied } = renderDrawer();
+    fireEvent.change(screen.getByLabelText('MaStR-Nummer Ihrer Anlage'), { target: { value: 'SEE944444444444' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Im Register nachschlagen' }));
+    await screen.findByText(/Im Register gefunden/);
+    expect(screen.getByText('BHKW / Biogas')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Weiter' }));
+
+    await waitFor(() => expect(onApplied).toHaveBeenCalled());
+    expect(apply).not.toHaveBeenCalled();
+    expect(bestand).toHaveBeenCalledWith('s-1');
+    expect(angeben).toHaveBeenCalledWith('s-1', ['bhkw']);
   });
 });

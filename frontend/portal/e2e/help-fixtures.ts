@@ -3,6 +3,7 @@ import { rechteSeed, sichtbareListe } from '../src/test/rollenFixtures';
  * Fictional, frozen teaching data. Imported ONLY by /e2e/help.tsx.
  * No production API/auth fallback: the application bundle never imports this.
  */
+import { ausstattungFaehigkeiten, type AusstattungArtId } from '../src/ausstattung';
 import { api, type Funktionen, type Unternehmen } from '../src/api';
 import { entitiesApi } from '../src/entitiesApi';
 import { consumersApi } from '../src/consumers/consumersApi';
@@ -413,6 +414,10 @@ export function installHelpFixtures() {
   });
   Object.assign(entitiesApi, { typeCatalog: result({ catalog_version: '1.0', types: definitions.map((d) => ({ type: d.entityType, label: d.typeLabel, category: d.category, controllable: d.control, composed: false, default_failsafe: 'release' })) }) });
   Object.assign(consumersApi, { options: result({ types: [], signals: [], intents: [], hasStorage: true, reportedSources: [] }), list: result([]), status: result([]), overrides: result([]), fulfillment: result([]) });
+  const ausstattungArten = (params.get('ausstattung') ?? '').split(',').filter(Boolean) as AusstattungArtId[];
+  const ausstattungAntwort = ausstattungArten.length > 0
+    ? { arten: ausstattungArten, quelle: 'angabe', angabe: { arten: ausstattungArten, angegebenAm: NOW }, abgeleitet: [], faehigkeiten: ausstattungFaehigkeiten(ausstattungArten) }
+    : { arten: null, quelle: 'unbekannt', angabe: null, abgeleitet: [], faehigkeiten: null };
   const realFetch = window.fetch.bind(window);
   // `#/einstellungen`: die Benachrichtigungs-Routen sprechen dieselbe Antwort wie die Einstellungs-Bühne
   // (`zustellwege=voll|leer|unbestaetigt|ohne-telegram`, Standard `voll`; `ruhezeitAktiv=1` meldet eine laufende Ruhezeit).
@@ -426,6 +431,9 @@ export function installHelpFixtures() {
     if (url.pathname.endsWith('/flow-node-governance')) data = { gatedNodes: [] };
     if (url.pathname.endsWith('/flow-node-status')) data = { nodes: [], reportedAt: NOW };
     if (url.pathname.endsWith('/v2-entities')) data = [];
+    // Konzept Anlagenarten P4: die Ausstattung der Anlage (`ausstattung=bhkw` oder `solar,batteriespeicher,wallbox`
+    // = eine Angabe); ohne Parameter unbekannt - die Bühne bleibt dann zeichengleich zu vorher.
+    if (url.pathname.endsWith('/ausstattung')) data = ausstattungAntwort;
     // Die Vorgaben einer Erzeugeranlage (EZ-7/EZ-9) kommen aus einem eigenen Stück über `request`.
     const vorgabe = /\/erzeuger\/vorgaben\/([^/]+)$/.exec(url.pathname)?.[1];
     if (erzFall && vorgabe === 'heute') data = vorgabenHeuteBeispiel(erzFall, new Date());

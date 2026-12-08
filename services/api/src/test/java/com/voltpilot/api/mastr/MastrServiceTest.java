@@ -27,6 +27,34 @@ class MastrServiceTest {
     }
 
     @Test
+    void solarAndStoragePreviewsNameTheirArt() throws Exception {
+        assertThat(service(solarUnit(699, 809)).lookup("SEE966831669444").art()).isEqualTo("solar");
+        assertThat(service(storageUnit(null)).lookup("SEE972142227037").art()).isEqualTo("batteriespeicher");
+    }
+
+    @Test
+    void anErzeugerPreviewCarriesItsArtAndNoPvFields() throws Exception {
+        MastrPreviewDto p = service(erzeugerUnit("Biomasse")).lookup("SEE900000000001");
+
+        assertThat(p.kind()).isEqualTo("erzeuger");
+        assertThat(p.art()).isEqualTo("bhkw");
+        assertThat(p.plantType()).isEqualTo("Biomasse");
+        assertThat(p.powerKw()).isEqualByComparingTo(new BigDecimal("100"));
+        assertThat(p.inverterPowerKw()).isNull();
+        assertThat(p.moduleCount()).isNull();
+        assertThat(p.azimuthDeg()).isNull();
+        assertThat(p.storageCapacityKwh()).isNull();
+        assertThat(p.warnings()).isEmpty();
+
+        assertThat(service(erzeugerUnit("Wind")).lookup("SEE900000000001").art()).isEqualTo("wind");
+        assertThat(service(erzeugerUnit("Wasser")).lookup("SEE900000000001").art()).isEqualTo("wasserkraft");
+        // An Energieträger without art stays without art - never solar.
+        MastrPreviewDto gas = service(erzeugerUnit("Erdgas")).lookup("SEE900000000001");
+        assertThat(gas.kind()).isEqualTo("erzeuger");
+        assertThat(gas.art()).isNull();
+    }
+
+    @Test
     void ostWestKeepsTheLabelDropsDegreesAndWarns() throws Exception {
         MastrPreviewDto p = service(solarUnit(704, 809)).lookup("SEE966831669444");
 
@@ -182,6 +210,13 @@ class MastrServiceTest {
                 "Gebäudesolaranlage", new BigDecimal("6.05"), new BigDecimal("6.0"), 13,
                 azimuthId, tiltId, LocalDate.of(2026, 7, 1), null, null, null,
                 "89150", "Laichingen", null, null, null);
+    }
+
+    private MastrUnit erzeugerUnit(String energietraeger) {
+        return new MastrUnit("SEE900000000001", MastrUnit.Kind.ERZEUGER, "BHKW Hof", "In Betrieb",
+                energietraeger, new BigDecimal("100"), new BigDecimal("98"), null,
+                null, null, LocalDate.of(2019, 5, 1), null, null, null,
+                "91000", "Hof", null, null, null);
     }
 
     private MastrUnit storageUnit(BigDecimal chargeKw) {

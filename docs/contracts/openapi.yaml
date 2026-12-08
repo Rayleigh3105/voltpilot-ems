@@ -27722,9 +27722,23 @@ components:
         Mapped registry record for confirmation. Nullable = "nicht im Register
         hinterlegt". `warnings` are honest German notes (Ost-West/nachgeführt
         orientation, symmetric-charging assumption on the keyless source).
+        `kind` follows the unit's Energieträger: `erzeuger` is every generating
+        unit that is neither solar nor storage (Biomasse, Wind, Wasser, Erdgas …;
+        `plantType` then names the Energieträger, no PV fields). It is never
+        applied as a PV or battery asset (Konzept Anlagenarten P6).
       properties:
         mastrNummer: { type: string, example: SEE966831669444 }
-        kind: { type: string, enum: [pv, storage] }
+        kind: { type: string, enum: [pv, storage, erzeuger] }
+        art:
+          type: string
+          nullable: true
+          enum: [solar, bhkw, wind, wasserkraft, batteriespeicher, null]
+          description: >
+            The unit's art of the Ausstattung (contract anlage-ausstattung-v1 §8):
+            Solare Strahlungsenergie → solar, Speicher → batteriespeicher,
+            Biomasse → bhkw, Wind → wind, Wasser → wasserkraft; any other
+            Energieträger has none (null). „Aus dem Register holen“ adds it to the
+            site's Angabe via `PUT /api/v1/sites/{siteId}/ausstattung`.
         name: { type: string, nullable: true }
         status: { type: string, nullable: true, example: In Betrieb }
         plantType: { type: string, nullable: true, example: Gebäudesolaranlage }

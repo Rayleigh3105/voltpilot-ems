@@ -71,6 +71,24 @@ class RegisterAbgleichLaeuferTest {
     }
 
     @Test
+    void aWindOrBiogasSiblingIsNoRegisterEinheitAndNeverSuggestedAsPv() throws Exception {
+        // Konzept Anlagenarten P6: a register unit is PV or storage; another generating unit at the same Lokation
+        // used to be suggested as "pv".
+        MastrUnit anchor = solar(ANCHOR, LOCATION);
+        MastrUnit wind = new MastrUnit(SIBLING, MastrUnit.Kind.ERZEUGER, "Windrad", "In Betrieb", "Wind",
+                new BigDecimal("2000"), null, null, null, null, LocalDate.of(2015, 3, 1), null, null, null,
+                "89150", "Laichingen", null, LOCATION, "ABR917552830729");
+        PlantRegistryClient registry = fakeRegistry(anchor, List.of(anchor, wind));
+        when(repo.knownUnitNumbers(SITE)).thenReturn(List.of(ANCHOR));
+        RegisterAbgleichLaeufer laeufer = new RegisterAbgleichLaeufer(adminJdbc, repo, registry);
+
+        int vorgeschlagen = laeufer.einheit(TENANT, new FaelligeEinheit(SITE, ANCHOR, "pv"), Instant.now());
+
+        assertThat(vorgeschlagen).isEqualTo(0);
+        verify(repo, never()).suggestUnit(any(), any(), any(), any(), any(), any(), any(), any());
+    }
+
+    @Test
     void aUnitWithoutAKnownLokationIsReReadButNeverSearchedForSiblings() throws Exception {
         MastrUnit anchor = solar(ANCHOR, null);
         PlantRegistryClient registry = unitNumber -> anchor;

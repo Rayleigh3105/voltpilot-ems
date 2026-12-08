@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api, type Site, type SiteEntity } from './api';
+import { AUSSTATTUNG_GEAENDERT, ausstattungApi, type AusstattungGeaendert } from './ausstattungApi';
 import { customerFlowApi } from './flows/flowsApi';
 import { EV_CHARGER } from './ladepunkte';
 import { profileStatesFrom, type SiteProfiles } from './profiles';
@@ -119,6 +120,9 @@ export function useAnlageSurface(
       // Fail-soft like everything else here - an older backend simply yields
       // no states, and the surface is byte-identical to before M3.
       api.siteProfiles(siteId).catch(() => null),
+      // Konzept Anlagenarten P4: die Ausstattung (Angabe, sonst beim Lesen abgeleitet) mit ihren Fähigkeiten -
+      // Bereich 2, Zustand und Wörter folgen ihr (`ausstattungFolgen.ts`). Fail-soft: ohne sie bleibt alles wie vorher.
+      ausstattungApi.ausstattung(siteId).catch(() => null),
       // UEMS AP-01 IP-8, Geld-Regel je Anlage. Die Funktionen sagen, ob die
       // Anlage auf einer Ebene steht und ob sie steuert; nur dann braucht es
       // ihre Zeile der Übersicht (Erzeuger/Speicher — derselbe Fakt wie auf der
@@ -139,7 +143,7 @@ export function useAnlageSurface(
           ]);
           return { funktionen, zeile: overview?.sites.find((s) => s.id === siteId) ?? null, bilanz };
         }),
-    ]).then(([profile, entities, flows, shelf, geld]) => {
+    ]).then(([profile, entities, flows, shelf, ausstattung, geld]) => {
       if (!active) return;
       setProfiles(shelf);
       setEntityList(entities?.entities ?? null);
@@ -160,7 +164,7 @@ export function useAnlageSurface(
         profileStates: profileStatesFrom(shelf),
       });
       const geldRegel = anlageOhneGeld(siteId, geld.funktionen, geld.zeile, tarifArt) ? ohneGeld(projektion) : projektion;
-      setSurface(mitEnergiebilanz(geldRegel, geld.bilanz));
+      setSurface({ ...mitEnergiebilanz(geldRegel, geld.bilanz), ausstattung });
       setFailed(entitiesFailed);
       setLoading(false);
     });
@@ -184,6 +188,17 @@ export function useAnlageSurface(
       active = false;
     };
   }, [siteId, plantKind, tarifArt, netzladen, leistungspreis, retryKey]);
+
+  // Konzept Anlagenarten P4: eine geschriebene Angabe (Register, Einstellungen) gilt sofort, ohne Neuladen.
+  useEffect(() => {
+    if (!siteId) return undefined;
+    const neu = (e: Event) => {
+      const d = (e as CustomEvent<AusstattungGeaendert>).detail;
+      if (d?.siteId === siteId) setSurface((s) => (s ? { ...s, ausstattung: d.ausstattung } : s));
+    };
+    window.addEventListener(AUSSTATTUNG_GEAENDERT, neu);
+    return () => window.removeEventListener(AUSSTATTUNG_GEAENDERT, neu);
+  }, [siteId]);
 
   return { surface, profiles, entities: entityList, loading, failed, aufmerksam, ladepunktAnzahl };
 }

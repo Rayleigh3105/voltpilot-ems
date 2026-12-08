@@ -1,5 +1,6 @@
 import { DEFAULT_EARNINGS_RANGE } from './anlage';
 import { api, vorabAbrufen } from './api';
+import { ausstattungApi } from './ausstattungApi';
 import { consumersApi } from './consumers/consumersApi';
 import { customerFlowApi } from './flows/flowsApi';
 import { parseRoute } from './nav';
@@ -29,6 +30,7 @@ export function anlageGrundAbrufe(siteId: string): Array<() => Promise<unknown>>
     () => api.siteEntities(siteId),
     () => customerFlowApi(siteId).list(),
     () => api.siteProfiles(siteId),
+    () => ausstattungApi.ausstattung(siteId),
     () => api.siteInterventions(siteId),
     () => api.entityStrategies(siteId),
   ];

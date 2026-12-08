@@ -35,7 +35,7 @@ Vorschau). Beide Tests lesen die Datei.
 - `katalog` sind Wege des Gerätekatalogs: `wechselrichter_speicher` (heute Kachel „Wechselrichter und Speicher“),
   `anlagensteuerung` (heute Weg „Anlagensteuerung (SPS mit VoltPilot-Bild)“), `stromzaehler` („Stromzähler“),
   `wallbox` („Wallbox“), `waermepumpe` (heute ohne eigene Kachel), `heizstab` („Heizstab“). Die Kacheln baut P4.
-- Der MaStR-Energieträger wird in P6 auf die Art abgebildet; dieser Vertrag nennt ihn noch nicht.
+- Der MaStR-Energieträger wird auf die Art abgebildet (§8, P6).
 
 Eine neue Art ist eine Zeile mehr: in `arten`, in beiden Zwillingen und im CHECK `site_ausstattung_chk` (neue
 Migration auf dem dann aktuellen Schema).
@@ -135,3 +135,27 @@ zurücknehmen, zurück zur Ableitung). Antwort (Schema `AnlageAusstattung` in [o
   stilles Zurücknehmen.
 - Eine unveränderte Angabe lässt `angegebenAm` stehen.
 - Der Voll-PUT der Anlage (`PUT /api/v1/sites/{id}`) schreibt die Spalten nie.
+
+## 8 · Energieträger aus dem Register (P6, Fassung 1.1)
+
+Der öffentliche MaStR-Abruf (`MastrJsonClient`) liest den Energieträger der Einheit (`EnergietraegerName`). Vorher
+wurde jede Einheit, die kein Speicher ist, eine PV-Einheit; ein Windrad erschien mit seinen kW als kWp. Jetzt gilt:
+
+| Energieträger | Art | Vorschau `kind` |
+|---|---|---|
+| Solare Strahlungsenergie | `solar` | `pv` |
+| Speicher | `batteriespeicher` | `storage` |
+| Biomasse | `bhkw` | `erzeuger` |
+| Wind | `wind` | `erzeuger` |
+| Wasser | `wasserkraft` | `erzeuger` |
+| jeder andere, auch ein fehlender | – (`null`) | `erzeuger` |
+
+- Nur der Server bildet ab (`AusstattungRegel.artAusMastrEnergietraeger`, Vektoren `mastr_energietraeger`). Die
+  Register-Vorschau (openapi `MastrPreview`) trägt die Art im Feld `art`; das Portal leitet sie nicht erneut her.
+- Eine Einheit mit `kind: erzeuger` wird nie als PV- oder Speicher-Stammdatum übernommen und im Register-Abgleich
+  nicht als Einheit vorgeschlagen; für sie gibt es keine Spalte (§1).
+- „Aus dem Register holen“ füllt die Angabe über die Route (§7): bisherige Angabe (ohne eine, die wirksame
+  Ausstattung) ∪ die Arten der übernommenen Einheiten, normalisiert nach §2. `nur_verbrauch` fällt dabei weg, weil
+  eine Einheit aus dem Register etwas erzeugt oder speichert. Ohne Art in der Übernahme wird nichts geschrieben.
+- Der SOAP-Abruf mit Zugangsdaten (`MastrSoapClient`) fragt weiter nur Solar- und Speicher-Einheiten ab; eine andere
+  Einheit ist dort „nicht gefunden“, nie Solar.

@@ -1,5 +1,6 @@
 package com.voltpilot.api.mastr;
 
+import com.voltpilot.api.ausstattung.AusstattungRegel;
 import com.voltpilot.api.web.dto.MastrLokationEinheitDto;
 import com.voltpilot.api.web.dto.MastrLokationPreviewDto;
 import com.voltpilot.api.web.dto.MastrPreviewDto;
@@ -72,7 +73,29 @@ public class MastrService {
     }
 
     private MastrPreviewDto preview(MastrUnit unit) {
-        return unit.kind() == MastrUnit.Kind.STORAGE ? previewStorage(unit) : previewSolar(unit);
+        return switch (unit.kind()) {
+            case STORAGE -> previewStorage(unit);
+            case SOLAR -> previewSolar(unit);
+            case ERZEUGER -> previewErzeuger(unit);
+        };
+    }
+
+    /**
+     * Every other generating unit (Konzept Anlagenarten P6): its Energieträger (in {@code plantTypeLabel}) and
+     * power, never PV fields - VoltPilot keeps no master data for it, only its Ausstattung art
+     * ({@code AusstattungRegel.artAusMastrEnergietraeger}; null for an Energieträger without art).
+     */
+    private MastrPreviewDto previewErzeuger(MastrUnit u) {
+        return new MastrPreviewDto(
+                u.unitNumber(), "erzeuger",
+                u.name(), u.operatingStatus(), u.plantTypeLabel(),
+                u.grossPowerKw(), null, null,
+                null, null, null, null,
+                u.commissionedOn(),
+                null, null, null,
+                u.postalCode(), u.city(), u.linkedUnitNumber(),
+                List.of(),
+                AusstattungRegel.artAusMastrEnergietraeger(u.plantTypeLabel()));
     }
 
     private MastrPreviewDto previewSolar(MastrUnit u) {
@@ -108,7 +131,8 @@ public class MastrService {
                 u.commissionedOn(),
                 null, null, null,
                 u.postalCode(), u.city(), u.linkedUnitNumber(),
-                List.copyOf(warnings));
+                List.copyOf(warnings),
+                "solar");
     }
 
     private MastrPreviewDto previewStorage(MastrUnit u) {
@@ -131,6 +155,7 @@ public class MastrService {
                 u.storageCapacityKwh(), chargeKw,
                 MastrCatalog.batteryTechnologyLabel(u.batteryTechnologyId()),
                 u.postalCode(), u.city(), u.linkedUnitNumber(),
-                List.copyOf(warnings));
+                List.copyOf(warnings),
+                "batteriespeicher");
     }
 }
