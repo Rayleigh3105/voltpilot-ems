@@ -205,6 +205,18 @@ Aufbau, Obergrenze, die Abwägung gegen einen größeren Protokollspeicher und g
 
 **Wer das Portal verwaltet, verwaltet damit die Anmeldung.** Sobald die Boxen Fenster-Schlüssel abholen, genügt ein Konto mit der Rolle `platform-admin`, um als root auf eine verbundene Box zu kommen: Zugang mit eigenem Schlüssel anlegen, Fenster öffnen. Vorgesehen sind deshalb ein zweiter Faktor für Portal-Administratoren vor der ersten Kundenbox auf diesem Weg und, vorgemerkt, vom Portal signierte Freigaben. Beides ist nicht umgesetzt.
 
+### Selbstheilung des Tunnels auf der Box
+
+Anlass war edge-cyhchfr am 07./08.12.2026. Handshake und Keepalive liefen, aber in der Box kam nichts an. Der Abholer fragte fast nie, weil `ip route get 10.10.32.1` nicht über `wg_wartung` führte, und das überstand einen Neustart. Die Wächter von `service-tunnel.sh` greifen nur ohne Handshake. Seit dieser Änderung heilt das Programm `vp-edge-light` diesen Fall selbst (`edge-app/core/internal/tunnelheilung`):
+
+- **Wann:** Der Abholer ist eingerichtet und läuft, `wg_wartung` ist da, der jüngste Handshake ist höchstens 3 min alt, und seit 10 min gab es keine gültige Antwort des Wartungsservers (`/tmp/vp-wartung/zuletzt`). Das Programm muss das mindestens 2 min ununterbrochen sehen. Ohne frischen Handshake bleiben die Wächter zuständig. Läuft kein Abholer, fehlt das Zeichen, und die Heilung ruht.
+- **Zuerst ins Protokoll der Box** (`logread`, Zeilen `Wartungstunnel-Zustand`): `ip rule`, `ip route get <server>`, die Wege zu 10.10.x und `default` aus allen Tabellen, `wg show` ohne Schlüssel (auch ohne öffentliche) und der Grund des Abholers.
+- **Dann genau diese eine Schnittstelle:** `ubus call network.interface.wg_wartung down` und `up`. Nicht `ifup`: Das lädt in OpenWrt 25.12 vorher das ganze Netz neu (`ubus call network reload`). WLAN, Kabel und `wifi` fasst die Heilung nie an, und sie startet die Box nie neu. Die Anmelde-Instanz der Fenster-Schlüssel bindet an die Adresse des Tunnels und startet danach von selbst neu (wie nach einem `ifup` des Wächters).
+- **Danach prüft sie bis zu 30 s lang den Weg:** Führt er wieder über `wg_wartung`, steht das im Protokoll. Führt er weiter woandershin, liegt die Ursache davor, etwa an einer Regel vor `main`. Die Regel und die Wege selbst richtet die Heilung nicht.
+- **Grenze:** höchstens ein Neuaufbau je Stunde. Bleibt er ohne Erfolg, wartet der nächste 1 h, 2 h, 4 h, danach je 8 h. Eine gültige Antwort setzt den Rückzug zurück, die Stunde seit dem letzten Neuaufbau gilt trotzdem. Das Gedächtnis liegt im RAM (`/tmp/vp-edge-light/tunnelheilung.json`): Es übersteht einen Neustart des Programms, nicht den der Box.
+- **Nur ein Wechsel der Lage kommt ins Protokoll**, nicht jeder Takt. Ans Portal meldet die Heilung nichts.
+- **Warum im Programm:** Ein Update tauscht das Programm und die WLAN-Skripte. `schluessel-holen.sh` und die Wächter kommen nur mit einem Lauf von `service-tunnel.sh` auf die Box, und den gibt es gerade dann nicht, wenn der Tunnel tot ist. Die Heilung erreicht deshalb jede Box mit dem Release, das sie enthält. Sie läuft nur im vom Loader gestarteten Programm und nie während der Probe eines neuen Stands.
+
 ## Boxen ohne OpenWrt: das Tunnel-Programm `vp-wartung`
 
 Der WAGO PFC200 ist die Box „Edge Industrie“ (Name vom Kapitän am 20.11.2026 festgelegt; die Mango bleibt Edge Light): dieselbe Box-Software wie auf der Mango, als ein Programm neben der SPS-Laufzeit (Entscheid des Kapitäns vom 19.11.2026, bestätigt am 20.11.2026).
@@ -234,7 +246,7 @@ Jede Regel der Box-Seite gilt auch hier; erfüllt wird sie anders:
 | Ereignisliste | Flash, nur bei einem Ereignis, höchstens 250 Zeilen, nie ein Schlüssel; aus dem Protokollspeicher gelesen | Flash (`/home/voltpilot/wartung/ereignisse`), dieselben Grenzen; das Programm schreibt sie selbst |
 | Web-App 8484 im Fenster | Firewall-Regel für das Techniker-Netz | Durchreiche im Tunnel auf `127.0.0.1:8484`; `VP_SERVICE_WEB=zu` lässt sie weg |
 | Web-Oberfläche 443 und CODESYS 11740 des Geräts im Fenster | gibt es nicht (der Tunnel weist beide Ports ab) | Durchreichen im Tunnel auf `127.0.0.1:443` und `127.0.0.1:11740`; `VP_SERVICE_GERAET=zu` lässt sie weg |
-| Wächter | cron: Neustart der Schnittstelle ohne Handshake seit 10 min | ohne Handshake seit 3 min löst das Programm den Servernamen neu auf |
+| Wächter | cron: Neustart der Schnittstelle ohne Handshake seit 10 min; dazu `vp-edge-light`: Neuaufbau, wenn der Abholer bei frischem Handshake 10 min ohne gültige Antwort bleibt ([Selbstheilung](#selbstheilung-des-tunnels-auf-der-box)) | ohne Handshake seit 3 min löst das Programm den Servernamen neu auf; die Selbstheilung entfällt (kein Weg im Kern, den etwas verbiegen könnte) |
 | Zustand | `service-tunnel.sh <ziel> status` | `wartung.sh <ziel> status`, auf dem Gerät `vp-wartung status` |
 | Abbauen | `abbauen wg_wartung`, verweigert über den eigenen Tunnel | `wartung.sh <ziel> abbauen`, verweigert über den eigenen Tunnel |
 
@@ -388,4 +400,5 @@ Anlass: Seegmüller (`edge-cyhchfr`, 07.12.2026). Handshake und Keepalive des Tu
 
 - Tunnel-Dienst mit Installationsanleitung: `services/tunnel-dienst/`. Erste Einrichtung auf einer echten VM (Debian 13) am 08.10.2026; was dabei belegt wurde und was offen ist, steht dort unter „Prüfen“.
 - Box-Seite und beaufsichtigter Wechsel des Piloten: `edge-light/openwrt/service-tunnel.sh`, `edge-light/docs/mango.md`. Proben: `edge-light/test/service-tunnel-probe.sh` (Einrichtung, OpenWrt 24.10) und `edge-light/test/wartung-anmeldung-probe.sh` (Anmeldung mit Fenster-Schlüsseln, OpenWrt 25.12).
+- Selbstheilung des Tunnels im Programm `vp-edge-light`: `edge-app/core/internal/tunnelheilung` (Regel und Tests), eingehängt in `edge-app/core/internal/agent/tunnel_heilung.go`.
 - Box-Seite ohne OpenWrt (WAGO PFC200): das Programm `edge-industrie/wartung` (`vp-wartung`), eingerichtet von `edge-industrie/wartung.sh`. Probe: `edge-industrie/test/wartung-probe.sh` (ARMv7-Programm im BusyBox-Container gegen `vp-wartung-gegenstelle`).
