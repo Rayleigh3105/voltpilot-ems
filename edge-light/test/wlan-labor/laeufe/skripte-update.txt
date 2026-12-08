@@ -1,4 +1,4 @@
-# Lauf skripte-update: das Selbstupdate der WLAN-Skripte (internal/wlanstand; derselbe Lauf wie im bestaetigten Programm, hier als cmd/wlan-skripte-probe) an einer Box mit dem alten Stand im WLAN-Weg B. Nichts startet neu: WLAN, relayd, Konfiguration, cron und Hotplug bleiben, wie sie sind; danach erreicht die Box ihr Geraet wieder. Am Kabelweg aendert der Lauf am Netz nichts
+# Lauf skripte-update: das Selbstupdate der WLAN-Skripte (internal/wlanstand; derselbe Lauf wie im bestaetigten Programm, hier als cmd/wlan-skripte-probe) an einer Box mit dem alten Stand im WLAN-Weg B. Nichts startet neu: WLAN, relayd und die Konfiguration bleiben, wie sie sind; pflegen ergaenzt nur den Takt des Waechters (im Labor fehlt er) und erneuert den Haken 90 des alten Stands; danach erreicht die Box ihr Geraet wieder. Am Kabelweg aendert der Lauf am Netz nichts
 # Der alte Stand an seinen Platz (wie auf den Boxen im Feld, von install.sh abgelegt), dazu das Probe-Programm
 cp /tmp/labor/skript/alt/wlan-anschluss.sh /tmp/labor/skript/alt/einrichtung-wlan.sh /usr/libexec/vp-edge-light/ && chmod 0755 $W $E; P=/tmp/wlan-skripte-probe; cp /tmp/labor/skript/wlan-skripte-probe $P; chmod 0755 $P; NEU=/tmp/labor/skript; ALT=/tmp/labor/skript/alt; NSTAND=$(sed -n "s/^WLAN_STAND=//p" $NEU/wlan-anschluss.sh); echo "neuer Stand $NSTAND"
 verneine "alter Stand: ohne WLAN_STAND" grep -q '^WLAN_STAND=' $W; verneine "alter Stand: kennt wege nicht" $W wege
@@ -13,7 +13,7 @@ weiter() { ip route show table 16801 | grep -q "^$KABELIP dev br-lan"; }; weg_bo
 # Ausgangslage: WLAN (Adresse, relayd, Schnittstelle), Laufzeit von vp_wlan, Konfiguration samt cron, Hotplug-Haken und Regeln
 lage() { echo "wlan=$($W status | sed -n s/^wlan_adresse=//p) relayd=$(pidof relayd) sta=$(ubus call network.wireless status | jsonfilter -e '@.radio0.interfaces[@.section="vp_wlan"].ifname')"; }
 konf() { { for k in network wireless firewall dhcp; do uci export $k; done; cat /etc/crontabs/root; ls -l /etc/hotplug.d/iface/; cat /etc/hotplug.d/iface/*; ip rule; } 2>&1 | md5sum | cut -c1-32; }; oben() { ifstatus vp_wlan | jsonfilter -e '@.uptime'; }
-LAGE0=$(lage); KONF0=$(konf); OBEN0=$(oben); echo "lage=$LAGE0 konf=$KONF0 oben=$OBEN0"
+konf_uci() { for k in network wireless firewall dhcp; do uci export $k; done 2>&1 | md5sum | cut -c1-32; }; KONF_UCI0=$(konf_uci); LAGE0=$(lage); KONF0=$(konf); OBEN0=$(oben); echo "lage=$LAGE0 konf=$KONF0 oben=$OBEN0"
 # Abbruch mitten im Schreiben: der Lauf haelt an, sobald die neue Fassung von wlan-anschluss.sh in wlan-anschluss.sh.neu steht (der Waechter ist da schon ersetzt), und endet mit kill -9 - wie Strom weg vor dem Umbenennen
 VP_WLAN_PROBE_HALT=/tmp/halt VP_WLAN_PROBE_HALT_BEI=wlan-anschluss.sh $P $W > /tmp/p0.out 2>&1 & echo $! > /tmp/p0.pid
 @60 i=0; while [ $i -lt 40 ] && [ ! -f /tmp/halt ]; do sleep 1; i=$((i+1)); done; kill -9 $(cat /tmp/p0.pid); sleep 1; pruefe "Abbruch: angehalten mitten im Schreiben" test -f /tmp/halt
@@ -26,10 +26,13 @@ pruefe "neu: wlan-anschluss.sh ist die Fassung des Programms" cmp -s $W $NEU/wla
 pruefe "Rueckfall: alte wlan-anschluss.sh als .alt" cmp -s $W.alt $ALT/wlan-anschluss.sh; pruefe "Rueckfall: alter Waechter als .alt" cmp -s $E.alt $ALT/einrichtung-wlan.sh; verneine "kein .neu bleibt liegen" sh -c "ls /usr/libexec/vp-edge-light/ | grep -q 'neu$'"
 case " $(wert wege /tmp/p1.out | sed s/^ergaenzt=//) " in *" $KABELIP "*) pruef_ok "wege lief einmal, ergaenzte das Geraet ($(wert wege /tmp/p1.out))";; *) pruef_fehler "wege ergaenzte das Geraet nicht ($(wert wege /tmp/p1.out))";; esac; gleich "status: wege_fehlen leer" "$($W status | sed -n s/^wege_fehlen=//p)" ""
 pruefe "neu: eigener Weg der Box zum Geraet" weg_box; pruefe "neu: Box liest das Geraet (502)" tcp - $KABELIP 502; pruefe "neu: Heimnetz erreicht das Geraet (Weiterleitung)" ip netns exec kunde ping -c 2 -W 2 $KABELIP
-gleich "WLAN unveraendert (Adresse, relayd, Schnittstelle)" "$(lage)" "$LAGE0"; gleich "Konfiguration, cron, Hotplug, Regeln unveraendert" "$(konf)" "$KONF0"; OBEN1=$(oben); pruefe "WLAN ohne Neuanmeldung (vp_wlan oben $OBEN0 -> $OBEN1 s)" test "$OBEN1" -gt "$OBEN0"
+gleich "WLAN unveraendert (Adresse, relayd, Schnittstelle)" "$(lage)" "$LAGE0"
+gleich "network, wireless, firewall, dhcp unveraendert (pflegen findet sie wie verbinden des alten Stands)" "$(konf_uci)" "$KONF_UCI0"; pruefe "pflegen ergaenzte den Takt des Waechters" grep -qxF "* * * * * $E takt # vp-einrichtung-wlan" /etc/crontabs/root; info "pflegen: $(wert pflegen /tmp/p1.out), geaendert $(wert pflegen_geaendert /tmp/p1.out)"
+OBEN1=$(oben); pruefe "WLAN ohne Neuanmeldung (vp_wlan oben $OBEN0 -> $OBEN1 s)" test "$OBEN1" -gt "$OBEN0"
 # Ein zweiter Lauf (zweiter Programmstart) schreibt nichts
-INODE=$(ls -i $W $E | awk '{print $1}' | tr '\n' ' '); ZEIT=$(date -r $W +%s)-$(date -r $E +%s); sleep 2
-@60 $P $W > /tmp/p2.out 2>&1; gleich "zweiter Lauf: nichts geschrieben" "$(wert geschrieben /tmp/p2.out)" ""; gleich "zweiter Lauf: kein wege" "$(wert wege /tmp/p2.out)" ""; gleich "zweiter Lauf: dieselben Dateien" "$(ls -i $W $E | awk '{print $1}' | tr '\n' ' ')$(date -r $W +%s)-$(date -r $E +%s)" "$INODE$ZEIT"
+KONF1=$(konf); INODE=$(ls -i $W $E | awk '{print $1}' | tr '\n' ' '); ZEIT=$(date -r $W +%s)-$(date -r $E +%s); sleep 2
+@60 $P $W > /tmp/p2.out 2>&1; gleich "zweiter Lauf: nichts geschrieben" "$(wert geschrieben /tmp/p2.out)" ""; gleich "zweiter Lauf: kein wege" "$(wert wege /tmp/p2.out)" ""; gleich "zweiter Lauf: pflegen aendert nichts" "$(wert pflegen_geaendert /tmp/p2.out)" ""
+gleich "zweiter Lauf: Konfiguration, cron, Hotplug, Regeln wie nach dem ersten" "$(konf)" "$KONF1"; gleich "zweiter Lauf: dieselben Dateien" "$(ls -i $W $E | awk '{print $1}' | tr '\n' ' ')$(date -r $W +%s)-$(date -r $E +%s)" "$INODE$ZEIT"
 # Kabelweg: eine Box am Kabel mit dem alten Stand - der Lauf ersetzt die Skripte, wege tut nichts, am Netz aendert sich nichts
 @120 $W kabel --ohne-kabel > /tmp/k.out; verneine "Kabelweg eingestellt: kein Relay mehr" uci -q get network.vp_relay; gleich "Kabelweg: kein WLAN-Weg (ohne Kabel an WAN: keins)" "$($W status | sed -n s/^modus=//p)" keins
 cp $ALT/wlan-anschluss.sh $ALT/einrichtung-wlan.sh /usr/libexec/vp-edge-light/; rm -f $W.alt $E.alt; NETZ0="$(konf) $(ip route show table all | md5sum | cut -c1-32)"; sleep 2

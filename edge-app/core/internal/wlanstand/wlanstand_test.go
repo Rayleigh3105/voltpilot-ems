@@ -6,6 +6,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -149,8 +150,33 @@ const (
 	alteEinrichtung  = "#!/bin/sh\n# alter Waechter\nexit 0\n"
 	neueEinrichtung  = "#!/bin/sh\n# neuer Waechter\nexit 0\n"
 	neuerAnschlussV2 = "#!/bin/sh\nWLAN_STAND=2\n" +
-		"case \"$1\" in wege) echo x >>\"$(dirname \"$0\")/wege-aufrufe\"; echo ergaenzt=192.168.2.169 ;; esac\n"
+		"case \"$1\" in wege) echo x >>\"$(dirname \"$0\")/wege-aufrufe\"; echo ergaenzt=192.168.2.169 ;;\n" +
+		"pflegen) echo x >>\"$(dirname \"$0\")/pflegen-aufrufe\" ;; esac\n"
 )
+
+// anschlussV3 kennt pflegen; modus ist die Zeile pflegen=..., die Datei
+// "sperre" daneben laesst pflegen wie mit_sperre mit 75 enden.
+func anschlussV3(modus string) string {
+	return "#!/bin/sh\nWLAN_STAND=3\nd=\"$(dirname \"$0\")\"\n" +
+		"case \"$1\" in\n" +
+		"  wege) echo x >>\"$d/wege-aufrufe\"; echo ergaenzt= ;;\n" +
+		"  pflegen) [ -e \"$d/sperre\" ] && exit 75; echo x >>\"$d/pflegen-aufrufe\"; echo pflegen=" + modus + "\n" +
+		"    if [ -f \"$d/einrichtung-wlan.sh\" ]; then echo einrichtung_skript=ja; else echo einrichtung_skript=fehlt; fi\n" +
+		"    echo geaendert= ;;\n" +
+		"esac\n"
+}
+
+func aufrufe(t *testing.T, dir, name string) int {
+	t.Helper()
+	b, err := os.ReadFile(filepath.Join(dir, name))
+	if os.IsNotExist(err) {
+		return 0
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	return strings.Count(string(b), "x\n")
+}
 
 func box(t *testing.T) (dir string, p *Pflege) {
 	t.Helper()
@@ -405,5 +431,177 @@ func TestLaufRuftWegeNurNachDemErsetzen(t *testing.T) {
 	}
 	if lies(t, aufrufe) != "x\n" {
 		t.Fatal("ohne Ersetzen lief wege erneut")
+	}
+}
+
+// Stand 2 kennt pflegen nicht: der Lauf ruft es nicht auf.
+func TestLaufPflegtNichtUnterPflegenAb(t *testing.T) {
+	dir, p := box(t)
+	p.sollAnschluss = []byte(neuerAnschlussV2)
+	p.sollEinrichtung = []byte(neueEinrichtung)
+	schreibe(t, p.Anschluss, alterAnschluss)
+	erg, err := p.Lauf(context.Background())
+	if err != nil || erg.Pflegen != "" || erg.PflegenFehler != "" {
+		t.Fatalf("%+v err=%v", erg, err)
+	}
+	if n := aufrufe(t, dir, "pflegen-aufrufe"); n != 0 {
+		t.Fatalf("pflegen lief %d-mal unter Stand %d", n, PflegenAb)
+	}
+}
+
+// Ab Stand 3: nach dem Ersetzen erst wege, dann pflegen; jeder weitere Lauf
+// (= jeder Programmstart) pflegt wieder, ohne zu schreiben und ohne wege.
+func TestLaufPflegtJedenStart(t *testing.T) {
+	dir, p := box(t)
+	p.sollAnschluss = []byte(anschlussV3("wlan"))
+	p.sollEinrichtung = []byte(neueEinrichtung)
+	schreibe(t, p.Anschluss, alterAnschluss)
+	schreibe(t, filepath.Join(dir, EinrichtungName), alteEinrichtung)
+
+	erg, err := p.Lauf(context.Background())
+	if err != nil || len(erg.Geschrieben) != 2 || erg.WaechterAngelegt {
+		t.Fatalf("erster Lauf: %+v err=%v", erg, err)
+	}
+	if Wert(erg.Pflegen, "pflegen") != "wlan" || Wert(erg.Pflegen, "einrichtung_skript") != "ja" || erg.PflegenFehler != "" {
+		t.Fatalf("pflegen: %q / %q", erg.Pflegen, erg.PflegenFehler)
+	}
+	if aufrufe(t, dir, "wege-aufrufe") != 1 || aufrufe(t, dir, "pflegen-aufrufe") != 1 {
+		t.Fatalf("wege %d, pflegen %d", aufrufe(t, dir, "wege-aufrufe"), aufrufe(t, dir, "pflegen-aufrufe"))
+	}
+
+	vorher := staende(t, dir)
+	erg, err = p.Lauf(context.Background())
+	if err != nil || len(erg.Geschrieben) != 0 || erg.Wege != "" || Wert(erg.Pflegen, "pflegen") != "wlan" {
+		t.Fatalf("zweiter Lauf: %+v err=%v", erg, err)
+	}
+	if aufrufe(t, dir, "wege-aufrufe") != 1 || aufrufe(t, dir, "pflegen-aufrufe") != 2 {
+		t.Fatalf("zweiter Lauf: wege %d, pflegen %d", aufrufe(t, dir, "wege-aufrufe"), aufrufe(t, dir, "pflegen-aufrufe"))
+	}
+	nachher := staende(t, dir)
+	for name, st := range vorher {
+		if name != "pflegen-aufrufe" && nachher[name] != st {
+			t.Errorf("zweiter Lauf hat %s veraendert", name)
+		}
+	}
+}
+
+// Meldet pflegen im WLAN-Weg den Waechter als fehlend, legt der Lauf ihn aus
+// der Kopie an (ausfuehrbar, ohne .alt) und pflegt erneut.
+func TestLaufLegtFehlendenWaechterImWlanWegAn(t *testing.T) {
+	dir, p := box(t)
+	p.sollAnschluss = []byte(anschlussV3("wlan"))
+	p.sollEinrichtung = []byte(neueEinrichtung)
+	schreibe(t, p.Anschluss, alterAnschluss)
+
+	erg, err := p.Lauf(context.Background())
+	if err != nil || !erg.WaechterAngelegt {
+		t.Fatalf("%+v err=%v", erg, err)
+	}
+	waechter := filepath.Join(dir, EinrichtungName)
+	if lies(t, waechter) != neueEinrichtung {
+		t.Fatal("der Waechter ist nicht die eingebettete Fassung")
+	}
+	if fi, err := os.Stat(waechter); err != nil || fi.Mode().Perm()&0o111 == 0 {
+		t.Fatalf("Waechter nicht ausfuehrbar: %v %v", fi, err)
+	}
+	fehlt(t, waechter+Alt)
+	if got := erg.Geschrieben; len(got) != 2 || got[0] != p.Anschluss || got[1] != waechter {
+		t.Fatalf("geschrieben: %v", got)
+	}
+	if aufrufe(t, dir, "pflegen-aufrufe") != 2 || Wert(erg.Pflegen, "einrichtung_skript") != "ja" {
+		t.Fatalf("pflegen %d-mal, zuletzt %q", aufrufe(t, dir, "pflegen-aufrufe"), erg.Pflegen)
+	}
+	if Wert(erg.PflegenVorher, "einrichtung_skript") != "fehlt" {
+		t.Fatalf("erstes pflegen nicht festgehalten: %q", erg.PflegenVorher)
+	}
+}
+
+// Am Kabelweg (und bei einer halben Einrichtung) legt der Lauf nichts an,
+// auch wenn der Waechter fehlt.
+func TestLaufLegtWaechterAusserhalbDesWlanWegsNichtAn(t *testing.T) {
+	for _, modus := range []string{"kabelweg", "unvollstaendig"} {
+		t.Run(modus, func(t *testing.T) {
+			dir, p := box(t)
+			p.sollAnschluss = []byte(anschlussV3(modus))
+			p.sollEinrichtung = []byte(neueEinrichtung)
+			schreibe(t, p.Anschluss, alterAnschluss)
+			erg, err := p.Lauf(context.Background())
+			if err != nil || erg.WaechterAngelegt || len(erg.Geschrieben) != 1 {
+				t.Fatalf("%+v err=%v", erg, err)
+			}
+			fehlt(t, filepath.Join(dir, EinrichtungName))
+			if aufrufe(t, dir, "pflegen-aufrufe") != 1 {
+				t.Fatalf("pflegen %d-mal", aufrufe(t, dir, "pflegen-aufrufe"))
+			}
+		})
+	}
+}
+
+// Haelt ein anderer Lauf die Sperre (75), meldet der Lauf ErrSperre: der
+// Agent versucht es spaeter wieder, und dann pflegt er.
+func TestLaufMeldetBelegteSperre(t *testing.T) {
+	dir, p := box(t)
+	p.sollAnschluss = []byte(anschlussV3("wlan"))
+	p.sollEinrichtung = []byte(neueEinrichtung)
+	schreibe(t, p.Anschluss, alterAnschluss)
+	schreibe(t, filepath.Join(dir, EinrichtungName), alteEinrichtung)
+	schreibe(t, filepath.Join(dir, "sperre"), "")
+
+	erg, err := p.Lauf(context.Background())
+	if !errors.Is(err, ErrSperre) || erg.PflegenFehler == "" {
+		t.Fatalf("%+v err=%v", erg, err)
+	}
+	if err := os.Remove(filepath.Join(dir, "sperre")); err != nil {
+		t.Fatal(err)
+	}
+	erg, err = p.Lauf(context.Background())
+	if err != nil || Wert(erg.Pflegen, "pflegen") != "wlan" || aufrufe(t, dir, "pflegen-aufrufe") != 1 {
+		t.Fatalf("nach der Sperre: %+v err=%v", erg, err)
+	}
+}
+
+// pflegen legt den Hotplug-Haken 91 und den Takt des Waechters so an, wie
+// install.sh sie auf jede Box legt - byte-gleich, sonst schriebe pflegen auf
+// jeder Box im WLAN-Weg bei jedem Start.
+func TestPflegenHakenUndTaktWieInstall(t *testing.T) {
+	skript := string(anschlussSH)
+	const kopf = "haken_einrichtung() {\n  cat <<'EOT'\n"
+	i := strings.Index(skript, kopf)
+	if i < 0 {
+		t.Fatal("haken_einrichtung fehlt in wlan-anschluss.sh")
+	}
+	rest := skript[i+len(kopf):]
+	j := strings.Index(rest, "\nEOT\n")
+	if j < 0 {
+		t.Fatal("haken_einrichtung: Ende EOT fehlt")
+	}
+	haken := rest[:j+1]
+	datei, err := os.ReadFile(filepath.Join("..", "..", "..", "..", "edge-light", "openwrt", "files", "etc", "hotplug.d", "iface", "91-vp-einrichtung"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if haken != string(datei) {
+		t.Errorf("haken_einrichtung weicht von files/etc/hotplug.d/iface/91-vp-einrichtung ab:\n%s\n---\n%s", haken, datei)
+	}
+
+	const zeile = `TAKT_ZEILE="* * * * * $EINRICHT takt # vp-einrichtung-wlan"`
+	if !strings.Contains(skript, zeile) {
+		t.Fatalf("wlan-anschluss.sh: %s fehlt", zeile)
+	}
+	install, err := os.ReadFile(filepath.Join("..", "..", "..", "..", "edge-light", "openwrt", "install.sh"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := "echo '* * * * * /usr/libexec/vp-edge-light/einrichtung-wlan.sh takt # vp-einrichtung-wlan'"; !strings.Contains(string(install), want) {
+		t.Errorf("install.sh legt den Takt anders an als pflegen (%s)", want)
+	}
+}
+
+func TestWert(t *testing.T) {
+	aus := "pflegen=wlan\neinrichtung_skript=fehlt\ngeaendert=firewall takt\nabweichung="
+	for k, want := range map[string]string{"pflegen": "wlan", "einrichtung_skript": "fehlt", "geaendert": "firewall takt", "abweichung": "", "fehlt": ""} {
+		if got := Wert(aus, k); got != want {
+			t.Errorf("Wert(%q) = %q, erwartet %q", k, got, want)
+		}
 	}
 }

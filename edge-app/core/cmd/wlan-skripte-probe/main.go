@@ -11,7 +11,10 @@
 //	wlan-skripte-probe [<pfad von wlan-anschluss.sh>]
 //
 // Ausgabe: eine Zeile je Wert (vorher, nachher, geschrieben, wege,
-// wege_fehler, fehler); Rueckgabe 1, wenn der Lauf scheiterte.
+// wege_fehler, waechter_angelegt, danach die Zeilen von `pflegen` - pflegen,
+// einrichtung_skript, geaendert, abweichung, ergaenzt -, pflegen_fehler,
+// pflegen_geaendert (beide Aufrufe von pflegen), fehler); Rueckgabe 1, wenn
+// der Lauf scheiterte.
 //
 //	VP_WLAN_PROBE_HALT=<datei> VP_WLAN_PROBE_HALT_BEI=<skriptname>
 //	    haelt an, sobald die temporaere Datei dieses Skripts geschrieben ist
@@ -49,8 +52,12 @@ func main() {
 		}
 	}
 	erg, err := p.Lauf(context.Background())
-	fmt.Printf("vorher=%d\nnachher=%d\ngeschrieben=%s\nwege=%s\nwege_fehler=%s\n",
-		erg.Vorher, erg.Nachher, strings.Join(erg.Geschrieben, " "), erg.Wege, erg.WegeFehler)
+	fmt.Printf("vorher=%d\nnachher=%d\ngeschrieben=%s\nwege=%s\nwege_fehler=%s\nwaechter_angelegt=%v\n",
+		erg.Vorher, erg.Nachher, strings.Join(erg.Geschrieben, " "), erg.Wege, erg.WegeFehler, erg.WaechterAngelegt)
+	if erg.Pflegen != "" {
+		fmt.Println(erg.Pflegen)
+	}
+	fmt.Printf("pflegen_fehler=%s\npflegen_geaendert=%s\n", erg.PflegenFehler, erg.PflegenGeaendert())
 	if err != nil {
 		fmt.Printf("fehler=%v\n", err)
 		os.Exit(1)

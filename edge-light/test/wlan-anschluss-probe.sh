@@ -65,12 +65,21 @@
 #                aus dem Tunnel; WLAN, relayd, Weg zur Cloud und Konfiguration
 #                unveraendert; haelt ueber relayd-Neustart, Takt und ifup
 #                (braucht das Go-Werkzeug und git)
+#   pflegen      eine von Hand eingerichtete Box im WLAN-Weg B mit dem Stand
+#                VP_WLAN_PFLEGESTAND: es fehlen Takt, Hotplug-Haken, Regeln,
+#                force_link, der Waechter, relayd beim Booten. Das
+#                Selbstupdate spielt den neuen Stand ein und ruft pflegen:
+#                alles kommt nach (der Waechter aus der Kopie des Programms),
+#                WLAN, relayd und der Weg zur Cloud bleiben, ein abweichender
+#                Wert in network bleibt stehen; ein zweiter Start schreibt
+#                nichts, am Kabelweg aendert pflegen nichts
+#                (braucht das Go-Werkzeug und git)
 # Dazu, ohne Urteil: messung-relay (die Messung aus dem Konzept, Abschnitt
 # 6.4: Zone und lokale Adresse am Relay) und messung-wege (zu eigene-wege:
 # Kernel bei fremdem Absender, Zeitleiste relayd/WLAN-Adresse bei Neustart
 # und ifup).
 #
-#   edge-light/test/wlan-anschluss-probe.sh [lauf ...]      (Vorgabe: alle fuenfzehn)
+#   edge-light/test/wlan-anschluss-probe.sh [lauf ...]      (Vorgabe: alle sechzehn)
 #   VP_WLAN_LABOR_CACHE=<verz>  Zwischenspeicher fuer Abbilder, Pakete, v86
 #                               (Vorgabe ~/.cache/vp-wlan-labor, rund 250 MB)
 #   VP_WLAN_LABOR_AUS=<verz>    Protokolle, je Lauf <lauf>.log (Vorgabe: neu unter /tmp)
@@ -79,6 +88,8 @@
 #   FRIST_FAKTOR=<n>            alle Fristen strecken; LAUT=1 Konsole mitlesen
 #   VP_WLAN_ALTSTAND=<git-ref>  alter Stand der Skripte fuer skripte-update
 #                               (Vorgabe edge-light-2026.11.17, vor wege)
+#   VP_WLAN_PFLEGESTAND=<git-ref> Stand der Skripte fuer pflegen (Vorgabe
+#                               edge-light-2026.12.0, Stand 2, vor pflegen)
 #   VP_WLAN_BOXSTAND=<git-ref>  Stand der Skripte fuer wartung-vorrang
 #                               (Vorgabe edge-light-2026.11.26, die Fassung
 #                               von edge-cyhchfr)
@@ -97,7 +108,8 @@ CACHE="${VP_WLAN_LABOR_CACHE:-$HOME/.cache/vp-wlan-labor}"
 AUS="${VP_WLAN_LABOR_AUS:-$(mktemp -d "${TMPDIR:-/tmp}/vp-wlan-probe.XXXXXX")}"
 ALTSTAND="${VP_WLAN_ALTSTAND:-edge-light-2026.11.17}"
 BOXSTAND="${VP_WLAN_BOXSTAND:-edge-light-2026.11.26}"
-LAEUFE="${*:-scan messen verbinden falsch kabel stoerfaelle einrichtung ohne-cloud werkstatt fenster routerausfall eigene-wege einrichtung-weg skripte-update wartung-vorrang}"
+PFLEGESTAND="${VP_WLAN_PFLEGESTAND:-edge-light-2026.12.0}"
+LAEUFE="${*:-scan messen verbinden falsch kabel stoerfaelle einrichtung ohne-cloud werkstatt fenster routerausfall eigene-wege einrichtung-weg skripte-update wartung-vorrang pflegen}"
 
 command -v node >/dev/null 2>&1 || { echo "FEHLER: node fehlt (>= 22)" >&2; exit 2; }
 [ "$(node -p 'process.versions.node.split(".")[0]')" -ge 22 ] || { echo "FEHLER: node >= 22 noetig" >&2; exit 2; }
@@ -123,7 +135,7 @@ case " $LAEUFE " in *" einrichtung-weg "*)
   (cd "$KERN" && GOOS=linux GOARCH=386 CGO_ENABLED=0 go build -trimpath -o "$hdb/skript/einrichtung-probe" ./cmd/einrichtung-probe)
   ;;
 esac
-# skripte-update und wartung-vorrang: ein alter Stand der Skripte (aus Git) und
+# skripte-update, wartung-vorrang und pflegen: ein alter Stand der Skripte (aus Git) und
 # der Lauf des Selbstupdates (cmd/wlan-skripte-probe) fuer das 32-Bit-OpenWrt.
 stand_holen() { # stand_holen <git-ref> <verzeichnis unter skript/>
   mkdir -p "$hdb/skript/$2"
@@ -132,10 +144,11 @@ stand_holen() { # stand_holen <git-ref> <verzeichnis unter skript/>
       { echo "FEHLER: $f im Stand $1 nicht lesbar (git fetch --tags?)" >&2; exit 2; }
   done
 }
-case " $LAEUFE " in *" skripte-update "* | *" wartung-vorrang "*)
-  command -v go >/dev/null 2>&1 || { echo "FEHLER: die Laeufe skripte-update und wartung-vorrang brauchen das Go-Werkzeug (oder die Laeufe weglassen)" >&2; exit 2; }
+case " $LAEUFE " in *" skripte-update "* | *" wartung-vorrang "* | *" pflegen "*)
+  command -v go >/dev/null 2>&1 || { echo "FEHLER: die Laeufe skripte-update, wartung-vorrang und pflegen brauchen das Go-Werkzeug (oder die Laeufe weglassen)" >&2; exit 2; }
   case " $LAEUFE " in *" skripte-update "*) stand_holen "$ALTSTAND" alt ;; esac
   case " $LAEUFE " in *" wartung-vorrang "*) stand_holen "$BOXSTAND" boxstand ;; esac
+  case " $LAEUFE " in *" pflegen "*) stand_holen "$PFLEGESTAND" pflegestand ;; esac
   echo "== baue wlan-skripte-probe (GOOS=linux GOARCH=386), alter Stand $ALTSTAND, Stand der Box $BOXSTAND"
   (cd "$KERN" && GOOS=linux GOARCH=386 CGO_ENABLED=0 go build -trimpath -o "$hdb/skript/wlan-skripte-probe" ./cmd/wlan-skripte-probe)
   ;;

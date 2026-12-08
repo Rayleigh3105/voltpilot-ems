@@ -2,16 +2,25 @@
 # WLAN-Anschluss der Box: der Kunde waehlt beim Einrichten "Mit Netzwerkkabel"
 # oder "Ueber WLAN" (Entscheide vom 13.11.2026, Konzept vp-edge-light-wlan,
 # edge-light/docs/mango.md "Ohne Kabel zum Router"). Gehoert zum
-# Betriebssystem, NICHT zu vp-edge-light: das Programm ruft das Skript hoechstens
-# auf Knopfdruck auf und aendert selbst nie die Konfiguration
-# (edge-light/docs/boot-und-updates.md). Erneuern darf es das Skript und
-# einrichtung-wlan.sh aus seinen eingebetteten Kopien (WLAN_STAND unten).
+# Betriebssystem, NICHT zu vp-edge-light: das Programm aendert selbst nie die
+# Konfiguration (edge-light/docs/boot-und-updates.md). Es ruft das Skript auf
+# Knopfdruck auf (Einrichtungsseite), erneuert es und einrichtung-wlan.sh aus
+# seinen eingebetteten Kopien (WLAN_STAND unten) und ruft danach bei jedem
+# Start einmal `pflegen` - so kommt der WLAN-Weg samt cron, Hotplug-Haken und
+# Konfiguration ueber das normale Update auf jede Box im WLAN-Weg, auch auf
+# eine von Hand eingerichtete. Am Kabelweg tut pflegen nichts.
 #
 #   wlan-anschluss.sh scan [--json]       Netze im 2,4-GHz-Band, staerkstes zuerst
 #   wlan-anschluss.sh messen <ssid>       Signal dieses Netzes am Platz der Box
 #   wlan-anschluss.sh verbinden <ssid>    Passwort als eine Zeile auf stdin
 #   wlan-anschluss.sh kabel [--ohne-kabel]  zurueck zum Kabelweg
 #   wlan-anschluss.sh status              Zustand
+#   wlan-anschluss.sh pflegen             im WLAN-Weg nachziehen, was verbinden
+#                                         und install.sh einrichten (Zone,
+#                                         Regeln, Relay, Hotplug-Haken, Takt
+#                                         des Waechters), ohne das WLAN
+#                                         anzufassen; am Kabelweg nichts (ruft
+#                                         das Programm bei jedem Start)
 #   wlan-anschluss.sh nachziehen          lokale Adresse am Relay = WLAN-Adresse,
 #                                         dann wege (ruft der Hotplug-Haken bei
 #                                         ifup auf)
@@ -93,6 +102,15 @@
 #     steht wie jedes WLAN-Passwort von OpenWrt in /etc/config/wireless.
 #   - Alle Abschnitte heissen vp_*: ein erneuter Lauf ersetzt sie, statt neue
 #     anzulegen, und fremde Eintraege (etwa ein Access Point) bleiben.
+#   - pflegen fasst das WLAN selbst (wireless: Name, Passwort, Funkmodul) und
+#     den Wartungstunnel nie an und startet weder WLAN noch Netz neu. In
+#     network ergaenzt es nur Fehlendes (wirkt beim naechsten Neuladen des
+#     Netzes) und meldet abweichende Werte, statt sie zu ueberschreiben. Zone und Regeln
+#     (firewall) und den DHCP der Box (dhcp) stellt es auf den Stand von
+#     verbinden und laedt Firewall bzw. dnsmasq nur dann neu (fw4 tauscht die
+#     Regeln in einem Schritt, bestehende Verbindungen bleiben); cron startet
+#     es nur neu, wenn sich die Zeile des Waechters aendert. Es schreibt nur,
+#     was abweicht: ein zweiter Lauf schreibt nichts.
 set -u
 
 # Stand der WLAN-Skripte (dieses und einrichtung-wlan.sh). Das bestaetigte
@@ -101,7 +119,7 @@ set -u
 # beiden Skripte aendert, erhoeht ihn und schreibt wlanstand/stand-verlauf
 # fort - der Test des Pakets erzwingt das, sonst erreicht die Aenderung keine
 # Box im Feld.
-WLAN_STAND=2
+WLAN_STAND=3
 
 BEFEHL="${1:-}"
 RADIO="${VP_WLAN_RADIO:-radio0}"
@@ -111,7 +129,10 @@ MESSUNGEN="${VP_WLAN_MESSUNGEN:-3}"         # Scans je Messung, gewertet wird de
 SPERRE="${VP_WLAN_SPERRE:-/var/lock/vp-wlan-anschluss}"
 SICHERUNG="${VP_WLAN_SICHERUNG:-/tmp/vp-wlan-anschluss}"
 HOTPLUG="${VP_WLAN_HOTPLUG:-/etc/hotplug.d/iface/90-vp-wlan-anschluss}"
+HOTPLUG_EINRICHT="${VP_WLAN_HOTPLUG_EINRICHT:-/etc/hotplug.d/iface/91-vp-einrichtung}"
+CRONTAB="${VP_WLAN_CRONTAB:-/etc/crontabs/root}"
 SELBST="$(readlink -f "$0" 2>/dev/null || echo "$0")"
+EINRICHT="$(dirname "$SELBST")/einrichtung-wlan.sh" # der Waechter liegt daneben (install.sh)
 LESEPORTS="502 4196"
 NETZ_DER_BOX="10.213.0."                    # die Werkstatt stellt lan auf 10.213.0.1/24
 ZONE="heimnetz"
@@ -129,6 +150,7 @@ ende() { # ende <rueckgabe> <ergebnis> <meldung>
 # mit_sperre <befehl ...>: aendern darf immer nur ein Lauf. Rueckgabe 75, wenn
 # die Sperre nach 30 s nicht frei ist.
 mit_sperre() {
+  mkdir -p "${SPERRE%/*}" 2>/dev/null
   (
     n=0
     until flock -n 9; do
@@ -372,7 +394,9 @@ anwenden() {
   /etc/init.d/relayd restart >/dev/null 2>&1
 }
 
-# Alles, was dieses Skript anlegt; fremde Eintraege bleiben.
+# Alles, was dieses Skript anlegt; fremde Eintraege bleiben. Hotplug-Haken 91
+# und die cron-Zeile des Waechters bleiben ebenfalls: die gehoeren auch am
+# Kabelweg zur Box (install.sh).
 abbauen() {
   for s in wireless.vp_wlan network.vp_wlan network.vp_relay \
     firewall.vp_heimnetz firewall.vp_heim_dhcp firewall.vp_heim_ping firewall.vp_heim_ocpp \
@@ -381,6 +405,130 @@ abbauen() {
   done
   uci -q delete dhcp.lan.ignore
   rm -f "$HOTPLUG"
+}
+
+# ---- Sollzustand des WLAN-Wegs (verbinden legt an, pflegen zieht nach) -----
+#
+# Die soll-Helfer setzen nur, was abweicht, und merken in GEAENDERT, welche
+# Konfiguration sich aendert: so schreibt pflegen nur bei einer Abweichung, und
+# verbinden und pflegen ergeben dieselben Abschnitte. Steht eine Konfiguration
+# in SCHONEN (pflegen: network), ergaenzen sie dort nur Fehlendes und merken
+# einen abweichenden Wert in ABWEICHUNG, statt ihn zu ueberschreiben.
+GEAENDERT=""
+ABWEICHUNG=""
+SCHONEN=""
+geaendert() { case " $GEAENDERT " in *" $1 "*) ;; *) GEAENDERT="${GEAENDERT:+$GEAENDERT }$1" ;; esac; }
+abweichend() { case " $ABWEICHUNG " in *" $1 "*) ;; *) ABWEICHUNG="${ABWEICHUNG:+$ABWEICHUNG }$1" ;; esac; }
+geschont() { # geschont <config.abschnitt[.option]>: vorhanden und zu schonen?
+  case " $SCHONEN " in *" ${1%%.*} "*) uci -q get "$1" >/dev/null && abweichend "$1" ;; *) return 1 ;; esac
+}
+soll() { # soll <config.abschnitt.option> <wert>
+  [ "$(uci -q get "$1")" = "$2" ] && uci -q get "$1" >/dev/null && return 0
+  geschont "$1" && return 0
+  uci set "$1=$2"
+  geaendert "${1%%.*}"
+}
+soll_abschnitt() { # soll_abschnitt <config.abschnitt> <typ>
+  [ "$(uci -q get "$1")" = "$2" ] && return 0
+  geschont "$1" && return 0
+  uci -q delete "$1"
+  uci set "$1=$2"
+  geaendert "${1%%.*}"
+}
+soll_liste() { # soll_liste <config.abschnitt.option> <wert ...>
+  s_pfad="$1"
+  shift
+  [ "$(uci -q get "$s_pfad")" = "$*" ] && return 0
+  geschont "$s_pfad" && return 0
+  uci -q delete "$s_pfad"
+  for s_wert in "$@"; do uci add_list "$s_pfad=$s_wert"; done
+  geaendert "${s_pfad%%.*}"
+}
+soll_ohne() { # soll_ohne <config.abschnitt.option>: die Option fehlt
+  uci -q get "$1" >/dev/null || return 0
+  geschont "$1" && return 0
+  uci -q delete "$1"
+  geaendert "${1%%.*}"
+}
+regel_soll() { # regel_soll <name> <von> <nach> <proto> <ports> <ziel> <titel>
+  soll_abschnitt "firewall.$1" rule
+  soll "firewall.$1.name" "$7"
+  soll "firewall.$1.src" "$2"
+  if [ -n "$3" ]; then soll "firewall.$1.dest" "$3"; else soll_ohne "firewall.$1.dest"; fi
+  soll "firewall.$1.proto" "$4"
+  if [ -n "$5" ]; then soll "firewall.$1.dest_port" "$5"; else soll_ohne "firewall.$1.dest_port"; fi
+  soll "firewall.$1.target" "$6"
+}
+# datei_soll <pfad>: stdin ist der Sollinhalt. Geschrieben (.neu, dann mv)
+# wird nur bei anderem Inhalt; Rueckgabe 0 = geschrieben, 1 = war schon so,
+# 2 = Schreiben scheiterte.
+datei_soll() {
+  d_tmp="/tmp/vp-wlan-soll.$$"
+  cat >"$d_tmp"
+  if cmp -s "$d_tmp" "$1"; then
+    rm -f "$d_tmp"
+    return 1
+  fi
+  mkdir -p "$(dirname "$1")" && cp "$d_tmp" "$1.neu" && mv -f "$1.neu" "$1"
+  d_rc=$?
+  rm -f "$d_tmp" "$1.neu"
+  [ "$d_rc" -eq 0 ] || return 2
+  return 0
+}
+
+# client_soll: die Client-Schnittstelle vp_wlan und die Zone heimnetz (Schritt
+# 1 von verbinden; die LAN-Seite bleibt dabei, wie sie ist). Das WLAN selbst
+# (wireless.vp_wlan: Name, Passwort; das Funkmodul) richtet nur verbinden ein.
+client_soll() {
+  soll_abschnitt network.vp_wlan interface
+  soll network.vp_wlan.proto dhcp
+  soll network.vp_wlan.metric 20
+  # force_link: Faellt das Kunden-WLAN aus, nimmt netifd die Schnittstelle
+  # sonst herunter (link connectivity loss), udhcpc gibt die Adresse frei -
+  # und die relayd-Wege zu den Geraeten behalten genau diese Adresse als
+  # Absender: die Box erreicht ihre eigenen Geraete nicht mehr (gemessen,
+  # Lauf stoerfaelle, PR #1851). Mit force_link bleiben Adresse und Lease
+  # stehen: die relayd-Wege tragen durch den Ausfall (Edge Light liest alle
+  # paar Sekunden, relayd kennt die Geraete deshalb immer), und die Rueckkehr
+  # desselben Routers braucht kein neues DHCP (gemessen, Lauf routerausfall).
+  # In den Einrichtungs-Fenstern, wenn der Client aus ist, traegt der Notweg
+  # des Waechters (einrichtung-wlan.sh). Der Preis: nach einem Routertausch
+  # (gleicher Name, neues Netz) haelt udhcpc die alte Adresse bis zur
+  # Verlaengerung - dafuer stoesst der Waechter eine frische an, wenn Router
+  # und Internet trotz Anmeldung nicht antworten. Laeuft die Lease waehrend
+  # eines langen Ausfalls ab, endet der Schutz (die Geraete verlieren ihre
+  # Adressen dann ebenso).
+  soll network.vp_wlan.force_link 1
+  soll_abschnitt firewall.vp_heimnetz zone
+  soll firewall.vp_heimnetz.name "$ZONE"
+  soll firewall.vp_heimnetz.input REJECT
+  soll firewall.vp_heimnetz.output ACCEPT
+  soll firewall.vp_heimnetz.forward REJECT
+  soll_liste firewall.vp_heimnetz.network vp_wlan
+  regel_soll vp_heim_dhcp "$ZONE" "" udp 68 ACCEPT "VoltPilot WLAN: DHCP-Antworten"
+  soll firewall.vp_heim_dhcp.family ipv4
+  regel_soll vp_heim_ping "$ZONE" "" icmp "" ACCEPT "VoltPilot WLAN: Ping"
+  soll firewall.vp_heim_ping.icmp_type echo-request
+  soll firewall.vp_heim_ping.family ipv4
+  ocpp="$(uci -q get firewall.vp_ocpp.dest_port)"
+  regel_soll vp_heim_ocpp "$ZONE" "" tcp "${ocpp:-8887}" ACCEPT "VoltPilot WLAN: OCPP (Ladesaeule im Heimnetz)"
+}
+
+# lan_soll: die LAN-Seite (Schritt 2 von verbinden) - Relay, DHCP der Box aus,
+# Weiterleitung ins Heimnetz ohne die Leseports. Die lokale Adresse am Relay
+# setzen verbinden und nachziehen.
+lan_soll() {
+  soll_abschnitt network.vp_relay interface
+  soll network.vp_relay.proto relay
+  soll_liste network.vp_relay.network lan vp_wlan
+  soll dhcp.lan.ignore 1
+  soll_abschnitt firewall.vp_lan_heim forwarding
+  soll firewall.vp_lan_heim.src lan
+  soll firewall.vp_lan_heim.dest "$ZONE"
+  soll_abschnitt firewall.vp_heim_lan forwarding
+  soll firewall.vp_heim_lan.src "$ZONE"
+  soll firewall.vp_heim_lan.dest lan
+  regel_soll vp_heim_lesen "$ZONE" lan tcp "$LESEPORTS" REJECT "VoltPilot WLAN: Leseports der Box nicht aus dem Heimnetz"
 }
 
 # Schritt 1: nur der WLAN-Client und die Zone; die LAN-Seite bleibt, wie sie ist.
@@ -400,65 +548,59 @@ wlan_eintragen() { # wlan_eintragen <ssid> <verschluesselung> <passwort>
   uci set "wireless.vp_wlan.ssid=$1"
   uci set "wireless.vp_wlan.encryption=$2"
   if [ "$2" = none ]; then uci -q delete wireless.vp_wlan.key; else uci set "wireless.vp_wlan.key=$3"; fi
-  uci -q delete network.vp_wlan
-  uci set network.vp_wlan=interface
-  uci set network.vp_wlan.proto=dhcp
-  uci set network.vp_wlan.metric=20
-  # force_link: Faellt das Kunden-WLAN aus, nimmt netifd die Schnittstelle
-  # sonst herunter (link connectivity loss), udhcpc gibt die Adresse frei -
-  # und die relayd-Wege zu den Geraeten behalten genau diese Adresse als
-  # Absender: die Box erreicht ihre eigenen Geraete nicht mehr (gemessen,
-  # Lauf stoerfaelle, PR #1851). Mit force_link bleiben Adresse und Lease
-  # stehen: die relayd-Wege tragen durch den Ausfall (Edge Light liest alle
-  # paar Sekunden, relayd kennt die Geraete deshalb immer), und die Rueckkehr
-  # desselben Routers braucht kein neues DHCP (gemessen, Lauf routerausfall).
-  # In den Einrichtungs-Fenstern, wenn der Client aus ist, traegt der Notweg
-  # des Waechters (einrichtung-wlan.sh). Der Preis: nach einem Routertausch
-  # (gleicher Name, neues Netz) haelt udhcpc die alte Adresse bis zur
-  # Verlaengerung - dafuer stoesst der Waechter eine frische an, wenn Router
-  # und Internet trotz Anmeldung nicht antworten. Laeuft die Lease waehrend
-  # eines langen Ausfalls ab, endet der Schutz (die Geraete verlieren ihre
-  # Adressen dann ebenso).
-  uci set network.vp_wlan.force_link=1
-  uci -q delete firewall.vp_heimnetz
-  uci set firewall.vp_heimnetz=zone
-  uci set "firewall.vp_heimnetz.name=$ZONE"
-  uci set firewall.vp_heimnetz.input=REJECT
-  uci set firewall.vp_heimnetz.output=ACCEPT
-  uci set firewall.vp_heimnetz.forward=REJECT
-  uci add_list firewall.vp_heimnetz.network=vp_wlan
-  regel vp_heim_dhcp "$ZONE" "" udp 68 ACCEPT "VoltPilot WLAN: DHCP-Antworten"
-  uci set firewall.vp_heim_dhcp.family=ipv4
-  regel vp_heim_ping "$ZONE" "" icmp "" ACCEPT "VoltPilot WLAN: Ping"
-  uci set firewall.vp_heim_ping.icmp_type=echo-request
-  uci set firewall.vp_heim_ping.family=ipv4
-  ocpp="$(uci -q get firewall.vp_ocpp.dest_port)"
-  regel vp_heim_ocpp "$ZONE" "" tcp "${ocpp:-8887}" ACCEPT "VoltPilot WLAN: OCPP (Ladesaeule im Heimnetz)"
+  # frisch angelegt, damit keine fremde Option eines frueheren Abschnitts bleibt
+  for s in network.vp_wlan firewall.vp_heimnetz firewall.vp_heim_dhcp firewall.vp_heim_ping firewall.vp_heim_ocpp; do
+    uci -q delete "$s"
+  done
+  client_soll
   uci commit
-}
-regel() { # regel <name> <von> <nach> <proto> <ports> <ziel> <titel>
-  uci -q delete "firewall.$1"
-  uci set "firewall.$1=rule"
-  uci set "firewall.$1.name=$7"
-  uci set "firewall.$1.src=$2"
-  [ -z "$3" ] || uci set "firewall.$1.dest=$3"
-  uci set "firewall.$1.proto=$4"
-  [ -z "$5" ] || uci set "firewall.$1.dest_port=$5"
-  uci set "firewall.$1.target=$6"
 }
 
 # Hotplug-Haken: bekommt die Box im WLAN eine neue Adresse, zieht er die
 # lokale Adresse am Relay nach und ergaenzt die eigenen Wege der Box (beides
 # in nachziehen: auch ein Haken, den ein aelterer Stand angelegt hat, ruft so
-# die neue Fassung). verbinden legt ihn an, kabel entfernt ihn.
-hotplug_eintragen() {
-  mkdir -p "$(dirname "$HOTPLUG")"
-  cat >"$HOTPLUG" <<EOT
+# die neue Fassung). verbinden und pflegen legen ihn an, kabel entfernt ihn.
+haken_anschluss() {
+  cat <<EOT
 # vp-wlan-anschluss: von wlan-anschluss.sh verbinden angelegt, kabel entfernt ihn.
 # Neue WLAN-Adresse der Box -> lokale Adresse am Relay (relayd -L) nachziehen,
 # danach die eigenen Wege der Box zu den Geraeten ergaenzen (wege).
 [ "\$INTERFACE" = vp_wlan ] && { [ "\$ACTION" = ifup ] || [ "\$ACTION" = ifupdate ]; } && $SELBST nachziehen
 EOT
+}
+hotplug_eintragen() { haken_anschluss | datei_soll "$HOTPLUG"; [ $? -ne 2 ]; }
+
+# Der Hotplug-Haken des Einrichtungs-WLANs, byte-gleich mit
+# edge-light/openwrt/files/etc/hotplug.d/iface/91-vp-einrichtung (den legt
+# install.sh auf jede Box; der Test von internal/wlanstand haelt beide gleich).
+# pflegen legt ihn im WLAN-Weg an, wenn er fehlt oder abweicht.
+haken_einrichtung() {
+  cat <<'EOT'
+# vp-einrichtung: fest installiert (install.sh). Das Kunden-WLAN hat wieder
+# eine Adresse - der Notweg des Einrichtungs-WLANs (letzte WLAN-Adresse auf
+# br-lan, einrichtung-wlan.sh) ist dann sofort zu raeumen, nicht erst beim
+# naechsten Takt: sonst traegt eine Minute lang dieselbe Adresse auf zwei
+# Schnittstellen. Ohne aktiven Notweg tut nachlauf nichts.
+[ "$INTERFACE" = vp_wlan ] && { [ "$ACTION" = ifup ] || [ "$ACTION" = ifupdate ]; } &&
+  /usr/libexec/vp-edge-light/einrichtung-wlan.sh nachlauf
+EOT
+}
+
+# Der Takt des Waechters (einrichtung-wlan.sh): eine MARKIERTE Zeile, wie
+# install.sh sie anlegt (der Test von internal/wlanstand haelt beide gleich).
+# Er ergaenzt jede Minute die Wege der Box (wege), raeumt den Notweg und
+# oeffnet bei einem Ausfall das Einrichtungs-WLAN.
+TAKT_ZEILE="* * * * * $EINRICHT takt # vp-einrichtung-wlan"
+takt_soll() { # 0 = crontab geschrieben, 1 = war schon so, 2 = Fehler
+  [ "$(grep -c 'vp-einrichtung-wlan$' "$CRONTAB" 2>/dev/null)" = 1 ] && grep -qxF "$TAKT_ZEILE" "$CRONTAB" && return 1
+  t_tmp="/tmp/vp-wlan-crontab.$$"
+  { grep -v 'vp-einrichtung-wlan$' "$CRONTAB" 2>/dev/null; echo "$TAKT_ZEILE"; } >"$t_tmp"
+  # wie install.sh: in die bestehende Datei (Rechte und Eigentuemer bleiben)
+  mkdir -p "$(dirname "$CRONTAB")" && cat "$t_tmp" >"$CRONTAB"
+  t_rc=$?
+  rm -f "$t_tmp"
+  [ "$t_rc" -eq 0 ] || return 2
+  return 0
 }
 
 befehl_nachziehen() {
@@ -536,6 +678,14 @@ vorrang_setzen() {
     ip rule add pref 1 to "$n" table main 2>/dev/null && echo "$n"
   done
 }
+# vorrang_weg: nimmt die Regeln wieder heraus (kabel: ohne relayd braucht es
+# sie nicht); nennt die entfernten Netze
+vorrang_weg() {
+  for n in $(tunnel_netze); do
+    vorrang_da "$n" || continue
+    ip rule del pref 1 to "$n" table main 2>/dev/null && echo "$n"
+  done
+}
 
 # ---- Eigene Wege der Box zu den Geraeten an der LAN-Buchse -----------------
 
@@ -611,22 +761,11 @@ befehl_wege() {
 # Schritt 2: LAN-Seite umstellen - Relay mit lokaler Adresse, DHCP der Box aus,
 # Weiterleitung ins Heimnetz ohne die Leseports.
 relay_eintragen() { # relay_eintragen <WLAN-Adresse der Box = lokale Adresse am Relay>
-  uci -q delete network.vp_relay
-  uci set network.vp_relay=interface
-  uci set network.vp_relay.proto=relay
-  uci add_list network.vp_relay.network=lan
-  uci add_list network.vp_relay.network=vp_wlan
+  for s in network.vp_relay firewall.vp_lan_heim firewall.vp_heim_lan firewall.vp_heim_lesen; do
+    uci -q delete "$s"
+  done
+  lan_soll
   uci set "network.vp_relay.ipaddr=$1"
-  uci set dhcp.lan.ignore=1
-  uci -q delete firewall.vp_lan_heim
-  uci set firewall.vp_lan_heim=forwarding
-  uci set firewall.vp_lan_heim.src=lan
-  uci set "firewall.vp_lan_heim.dest=$ZONE"
-  uci -q delete firewall.vp_heim_lan
-  uci set firewall.vp_heim_lan=forwarding
-  uci set "firewall.vp_heim_lan.src=$ZONE"
-  uci set firewall.vp_heim_lan.dest=lan
-  regel vp_heim_lesen "$ZONE" lan tcp "$LESEPORTS" REJECT "VoltPilot WLAN: Leseports der Box nicht aus dem Heimnetz"
   uci commit
   hotplug_eintragen
 }
@@ -714,6 +853,78 @@ befehl_verbinden() {
   melde "verbunden mit \"$ssid\": $adr, Signal $sig dBm, Relay an"
 }
 
+# ---- pflegen ---------------------------------------------------------------
+#
+# Das Programm ruft pflegen bei jedem Start einmal (internal/wlanstand, nach
+# dem Einspielen der Skripte; nie, solange ein neues Programm zur Probe
+# laeuft). Nur im WLAN-Weg (verbinden hat wireless.vp_wlan und network.vp_relay
+# angelegt) zieht es nach, was verbinden und install.sh einrichten - fuer
+# Boxen, die von Hand oder mit einem aelteren Stand eingerichtet wurden -, ohne
+# das WLAN anzufassen (siehe Regeln oben). Am Kabelweg aendert es nichts.
+#
+# Ausgabe:
+#   pflegen=wlan | kabelweg | unvollstaendig (Relay ohne WLAN: nichts geaendert)
+#   einrichtung_skript=ja | fehlt   fehlt: Takt und Haken 91 bleiben weg (sie
+#                       riefen ein fehlendes Skript); das Programm legt den
+#                       Waechter aus seiner Kopie an und ruft pflegen erneut
+#   geaendert=<firewall dhcp network system haken_anschluss haken_einrichtung
+#             takt relayd>                    leer: nichts geschrieben
+#   abweichung=<uci-Pfade in network, die anders stehen als bei verbinden;
+#              sie bleiben, wie sie sind>
+#   ergaenzt=<eigene Wege der Box, wie wege>
+befehl_pflegen() {
+  if [ -z "$(uci -q get network.vp_relay)" ]; then
+    echo "pflegen=kabelweg"
+    return 0
+  fi
+  if [ "$(uci -q get wireless.vp_wlan)" != wifi-iface ]; then
+    echo "pflegen=unvollstaendig"
+    melde "pflegen: Relay ohne WLAN-Client (wireless.vp_wlan) - nichts geaendert"
+    return 0
+  fi
+  echo "pflegen=wlan"
+  GEAENDERT=""
+  ABWEICHUNG=""
+  SCHONEN="network"
+  client_soll
+  lan_soll
+  SCHONEN=""
+  for k in $GEAENDERT; do uci commit "$k"; done
+  # network: kein Reload - die Ergaenzung wirkt beim naechsten Neuladen des
+  # Netzes (Neustart, Fenster des Waechters, verbinden; in 25.12 laedt auch
+  # /sbin/ifup vorher das ganze Netz neu)
+  case " $GEAENDERT " in *" firewall "*) /etc/init.d/firewall reload >/dev/null 2>&1 ;; esac
+  case " $GEAENDERT " in *" dhcp "*) /etc/init.d/dnsmasq restart >/dev/null 2>&1 ;; esac
+  haken_anschluss | datei_soll "$HOTPLUG" && geaendert haken_anschluss
+  if [ -f "$EINRICHT" ]; then
+    echo "einrichtung_skript=ja"
+    haken_einrichtung | datei_soll "$HOTPLUG_EINRICHT" && geaendert haken_einrichtung
+    cron_neu=""
+    takt_soll && { geaendert takt; cron_neu=ja; }
+    # wie install.sh: sonst protokolliert cron jeden Start (60 Zeilen je
+    # Stunde); eine schon gesetzte Stufe bleibt
+    if [ -z "$(uci -q get 'system.@system[0].cronloglevel')" ]; then
+      uci set 'system.@system[0].cronloglevel=9' && uci commit system && { geaendert system; cron_neu=ja; }
+    fi
+    if [ -n "$cron_neu" ]; then
+      /etc/init.d/cron enable >/dev/null 2>&1
+      /etc/init.d/cron restart >/dev/null 2>&1
+    fi
+  else
+    echo "einrichtung_skript=fehlt"
+  fi
+  # relayd beim Booten starten (die Werkstatt und apk add schalten es ein)
+  if [ -x /etc/init.d/relayd ] && ! /etc/init.d/relayd enabled; then
+    /etc/init.d/relayd enable >/dev/null 2>&1 && geaendert relayd
+  fi
+  echo "geaendert=$GEAENDERT"
+  echo "abweichung=$ABWEICHUNG"
+  [ -z "$GEAENDERT" ] || melde "pflegen: nachgezogen: $GEAENDERT (WLAN unveraendert; network wirkt beim naechsten Neuladen des Netzes)"
+  [ -z "$ABWEICHUNG" ] || melde "pflegen: anders als bei verbinden, belassen: $ABWEICHUNG"
+  befehl_nachziehen
+  befehl_wege
+}
+
 befehl_kabel() {
   if [ "${1:-}" != "--ohne-kabel" ] && ! oben wan; then
     ende 7 kein_kabel "an WAN kommt keine Verbindung an; erst das Kabel stecken (oder --ohne-kabel)"
@@ -722,6 +933,7 @@ befehl_kabel() {
   abbauen
   uci commit
   anwenden
+  vorrang_weg >/dev/null
   echo "ergebnis=kabel"
   if oben wan; then echo "kabel=ja"; else echo "kabel=nein"; fi
   melde "zurueck auf den Kabelweg: WLAN-Client, Relay und Zone $ZONE entfernt, DHCP der Box an"
@@ -731,6 +943,7 @@ case "$BEFEHL" in
   scan) befehl_scan "${2:-}" ;;
   messen) befehl_messen "${2:-}" ;;
   status) befehl_status ;;
+  pflegen) mit_sperre befehl_pflegen ;;
   verbinden) mit_sperre befehl_verbinden "${2:-}" ;;
   kabel) mit_sperre befehl_kabel "${2:-}" ;;
   # Aus dem Hotplug-Haken: haelt ein anderer Lauf die Sperre, setzt der die
@@ -743,7 +956,7 @@ case "$BEFEHL" in
     ;;
   wege) befehl_wege ;;
   *)
-    echo "scan [--json] | messen <ssid> | verbinden <ssid> (Passwort auf stdin) | kabel [--ohne-kabel] | status | nachziehen | wege" >&2
+    echo "scan [--json] | messen <ssid> | verbinden <ssid> (Passwort auf stdin) | kabel [--ohne-kabel] | status | pflegen | nachziehen | wege" >&2
     exit 2
     ;;
 esac

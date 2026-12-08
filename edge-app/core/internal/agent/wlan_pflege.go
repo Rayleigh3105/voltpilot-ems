@@ -16,13 +16,18 @@ package agent
 //     Loader gestartetes Programm (VP_OTA_RAM_DIR; der Labortest und Stufe 1
 //     fassen den Flash nie an), nie waehrend der Probe;
 //   - kein Rueckschritt (WLAN_STAND, eigener Zaehler), nur ersetzen, nie
-//     einrichten, nie eine halbe Fassung (sh -n vor dem Umbenennen), die alte
-//     Fassung bleibt als <skript>.alt daneben, ein zweiter Start schreibt
-//     nichts, hoechstens loaderPflegeVersucheMax gescheiterte Versuche je
-//     Programmlauf;
+//     einrichten (einzige Ausnahme: den fehlenden Waechter einer Box im
+//     WLAN-Weg, wenn pflegen ihn meldet), nie eine halbe Fassung (sh -n vor
+//     dem Umbenennen), die alte Fassung bleibt als <skript>.alt daneben, ein
+//     zweiter Start schreibt nichts, hoechstens loaderPflegeVersucheMax
+//     gescheiterte Versuche je Programmlauf;
 //   - nichts startet neu: kein verbinden, kein ifup, kein Netz-Neustart; nach
 //     dem Ersetzen einmal `wlan-anschluss.sh wege` (ergaenzt nur Wege und den
-//     Vorrang der Tunnelnetze vor relayd, zur Laufzeit).
+//     Vorrang der Tunnelnetze vor relayd, zur Laufzeit);
+//   - je Programmlauf einmal `wlan-anschluss.sh pflegen` (ab WLAN_STAND 3):
+//     im WLAN-Weg zieht das Skript Zone, Regeln, Relay, Hotplug-Haken und den
+//     Takt des Waechters nach, ohne das WLAN anzufassen; am Kabelweg tut es
+//     nichts. Das Programm selbst schreibt dabei keine Konfiguration.
 
 import (
 	"context"
@@ -67,8 +72,13 @@ func (a *Agent) wlanPflegen(ctx context.Context) (fertig bool, err error) {
 	p := wlanstand.Pflege{Anschluss: a.Cfg.WlanSkript, NachSchreiben: a.wlanPflege.nachSchreiben}
 	erg, err := p.Lauf(ctx)
 	if err != nil {
+		if len(erg.Geschrieben) > 0 {
+			slog.Info("WLAN-Skripte teils eingespielt - der naechste Versuch holt den Rest nach",
+				"von", erg.Vorher, "dateien", erg.Geschrieben)
+		}
 		return false, err
 	}
+	wlanPflegeMelden(erg)
 	switch {
 	case erg.KeinSkript:
 		slog.Info("WLAN-Skripte: kein wlan-anschluss.sh vorhanden - nichts einzuspielen", "pfad", a.Cfg.WlanSkript)
@@ -83,4 +93,26 @@ func (a *Agent) wlanPflegen(ctx context.Context) (fertig bool, err error) {
 			"wege", erg.Wege, "wege_fehler", erg.WegeFehler)
 	}
 	return true, nil
+}
+
+// wlanPflegeMelden schreibt das Ergebnis von `wlan-anschluss.sh pflegen` ins
+// Protokoll - nur, wenn es etwas getan, gefunden oder verfehlt hat (am
+// Kabelweg und bei einer gepflegten Box bleibt es still).
+func wlanPflegeMelden(erg wlanstand.Ergebnis) {
+	if erg.Pflegen == "" && erg.PflegenFehler == "" {
+		return
+	}
+	geaendert := erg.PflegenGeaendert()
+	abweichung := wlanstand.Wert(erg.Pflegen, "abweichung")
+	waechter := wlanstand.Wert(erg.Pflegen, "einrichtung_skript")
+	if geaendert == "" && abweichung == "" && !erg.WaechterAngelegt && erg.PflegenFehler == "" && waechter != "fehlt" {
+		return
+	}
+	attrs := []any{"weg", wlanstand.Wert(erg.Pflegen, "pflegen"), "geaendert", geaendert,
+		"abweichung", abweichung, "waechter_angelegt", erg.WaechterAngelegt, "waechter", waechter}
+	if erg.PflegenFehler != "" {
+		slog.Warn("WLAN-Weg: pflegen scheiterte - die Box bleibt, wie sie ist", append(attrs, "fehler", erg.PflegenFehler)...)
+		return
+	}
+	slog.Info("WLAN-Weg gepflegt (WLAN unveraendert; network wirkt erst, wenn das Netz neu geladen wird)", attrs...)
 }
