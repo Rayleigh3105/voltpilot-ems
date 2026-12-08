@@ -26,6 +26,8 @@ for (const breite of BREITEN) {
       test.skip(info.project.name !== 'desktop-chromium');
       const fehler = wache(page);
       await page.setViewportSize({ width: breite, height: 900 });
+      // Bilder ohne Öffnungsanimation des Dialogs.
+      await page.emulateMedia({ reducedMotion: 'reduce' });
       await page.goto('/e2e/geraete-akte.html?reiter=verbindung');
 
       const karte = page.getByTestId('akte-fern-neustart');
