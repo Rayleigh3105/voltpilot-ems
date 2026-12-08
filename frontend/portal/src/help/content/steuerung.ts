@@ -3,17 +3,17 @@ import type { HelpArticle } from '../model';
 export const controlArticles: HelpArticle[] = [
   {
     id: 'geraete-steuern', category: 'steuern', title: 'Geräte steuern: Aus, Smart, Ein',
-    summary: 'Was gerade läuft und warum, wer Sonnenstrom zuerst bekommt und wie Sie ein Gerät mit Ende ein- oder ausschalten.',
+    summary: 'Was gerade läuft und warum, wer den eigenen Strom zuerst bekommt und wie Sie ein Gerät mit Ende ein- oder ausschalten.',
     keywords: ['Steuerung', 'Geräte', 'Smart', 'Eingriff', 'Reihenfolge', 'Sonnenstrom', 'Tagesbild', 'Szene', 'Urlaub', 'nur messen', 'anhalten', 'fortsetzen', 'Heizstab', 'Wärmepumpe', 'Pool'],
     sections: [
       { id: 'jetzt', title: 'Lesen, was jetzt läuft', paragraphs: [
-        "Unter Steuerung → Geräte steht oben in einem Satz, was gerade läuft und warum, darunter, wohin der Sonnenstrom geht. Das Tagesbild zeigt bis jetzt Gemessenes, danach Plan und Erwartung. Ein Gerät ohne Leistungsmessung nennt seinen Zustand, aber keine erfundene Leistung.",
+        "Unter Steuerung → Geräte steht oben in einem Satz, was gerade läuft und warum, darunter, wohin der eigene Strom geht. Das Tagesbild zeigt bis jetzt Gemessenes, danach Plan und Erwartung. Ein Gerät ohne Leistungsmessung nennt seinen Zustand, aber keine erfundene Leistung.",
       ], figure: 'steuerung-geraete' },
       { id: 'smart', title: 'Aus, Smart, Ein', paragraphs: [
         "Jedes Gerät hat drei Zustände. Smart ist sein Auftrag, als Satz lesbar, etwa „Mit Sonnenstrom ab 1,0 kW“. Aus und Ein sind Ihr Eingriff: immer mit Ende, danach wieder Smart. Das Blatt nennt vorher die Folgen. Dass die Box den Eingriff angenommen hat, heißt noch nicht, dass das Gerät läuft; das zeigt erst die Messung.",
       ] },
-      { id: 'reihenfolge', title: 'Wer bekommt Sonnenstrom zuerst?', paragraphs: [
-        "Die Liste der Geräte ist die Reihenfolge für Sonnenstrom, samt Speicher. Mit „Ändern“ verschieben Sie Einträge; die neue Reihenfolge gilt ab dem Speichern. Geräte mit fester Zeit oder Frist stehen darunter, weil sie nicht auf Überschuss warten.",
+      { id: 'reihenfolge', title: 'Wer bekommt den eigenen Strom zuerst?', paragraphs: [
+        "Die Liste der Geräte ist die Reihenfolge für den eigenen Strom, samt Speicher. Ihr Titel folgt der Ausstattung: mit Solar „Wer bekommt Sonnenstrom zuerst?“, mit einem anderen Erzeuger „Wer bekommt den eigenen Strom zuerst?“, sonst „Wer bekommt Strom zuerst?“. Mit „Ändern“ verschieben Sie Einträge; die neue Reihenfolge gilt ab dem Speichern. Geräte mit fester Zeit oder Frist stehen darunter, weil sie nicht auf Überschuss warten.",
       ] },
       { id: 'neu', title: 'Ein neu verbundenes Gerät', paragraphs: [
         "Geräte legen Sie in der Anlage an, nicht in der Steuerung. Hat ein Gerät noch keinen Auftrag, fragt die Steuerung einmal: Vorschlag übernehmen, anders einstellen oder nur messen. „Nur messen“ gilt, bis Sie unter „noch nicht gesteuert“ auf „Steuern“ tippen.",
@@ -107,7 +107,7 @@ export const controlArticles: HelpArticle[] = [
         "Unter Steuerung → Laden steht jeder Ladepunkt mit einer Bühne: Zustand, Leistung und - solange geladen wird - die Herkunft des Stroms (Sonne, Speicher oder Netz) in Klartext. Aus · Smart · Schnell schalten Sie nur hier; die Geräteseite und das Gerätblatt zeigen denselben Zustand nur noch an und führen mit einem Knopf zu dieser Seite. Ein erreichbarer Ladepunkt lädt nicht automatisch: Fahrzeug, Freigabe oder Leistungsanforderung können fehlen.",
       ], figure: 'ladepark' },
       { id: 'verteilung', title: 'Leistung innerhalb des Anschlusses verteilen', paragraphs: [
-        "Oben zeigt „Netzanschluss“, wie sich die Grenze auf Haus und Ladepunkte verteilt. Das Lastmanagement bleibt innerhalb dieser Grenze; andere Verbraucher verkleinern den Spielraum. Vorrang beeinflusst die Verteilung, erweitert aber keine physische Grenze.",
+        "Die Grenze Ihres Hausanschlusses steht unter Anlage › Einstellungen in der Zeile „Netzanschluss“. Bremst sie gerade, steht oben „Mehr lässt Ihr Hausanschluss gerade nicht zu.“ Das Lastmanagement bleibt innerhalb dieser Grenze; andere Verbraucher verkleinern den Spielraum. Vorrang beeinflusst die Verteilung, erweitert aber keine physische Grenze.",
       ] },
       { id: 'einzeln', title: 'Einen Ladepunkt genauer prüfen', paragraphs: [
         "Je Ladepunkt wählen Sie „Womit laden“: „Nur Sonne“ (Nur Überschuss, sonst Pause), „Sonne + Minimum“ (Immer etwas, Sonne obendrauf), „Sonne + Speicher“ (Sonne, dazu der Speicher-Rest) oder „Günstig“ (Netzstrom, wenn er billig ist). Ein Tipp auf die Zeile öffnet das Blatt „Womit laden?“: Antippen ändert nur die Vorschau – ein Band bis zur Abfahrt nach Sonne, Speicher und Netz, dazu wie viel möglich ist, wie viel davon Netzstrom und was eine kWh im Schnitt kostet. Erst „So laden“ schickt die Wahl an die Box. Im selben Blatt setzen Sie ein Ladeziel wie „+20 kWh bis 7 Uhr“ und bei „Günstig“ die Preisgrenze für den Bezugspreis.",

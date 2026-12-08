@@ -25,14 +25,14 @@ export const problemArticles: HelpArticle[] = [
   {
     id: 'glossar', category: 'probleme', title: 'Begriffe einfach erklärt',
     summary: 'Die wichtigsten Wörter und Einheiten im Portal – mit Verweisen zu den passenden Erklärungen.',
-    keywords: ['Glossar', 'Lexikon', 'SoC', 'kW', 'kWh', 'PV', 'Batterie', 'Akku', 'EMS', 'Fachwörter', ...GLOSSAR.flatMap((entry) => [entry.label, entry.fachwort ?? '', ...entry.synonyms])],
+    keywords: ['Glossar', 'Lexikon', 'SoC', 'kW', 'kWh', 'PV', 'BHKW', 'Ausstattung', 'Batterie', 'Akku', 'EMS', 'Fachwörter', ...GLOSSAR.flatMap((entry) => [entry.label, entry.fachwort ?? '', ...entry.synonyms])],
     sections: [
       { id: 'energie', title: 'Energie und Leistung', paragraphs: [
-        'PV / Photovoltaik: Erzeugung von elektrischem Strom aus Sonnenlicht. Eigenverbrauch: der Anteil der erzeugten Energie, der an der Anlage selbst genutzt wird. Netzbezug: Strom fließt aus dem Netz zur Anlage. Einspeisung: Strom fließt von der Anlage ins Netz.',
+        'Ausstattung: was zu einer Anlage gehört - Solar, BHKW / Biogas, Wind, Wasserkraft, Batteriespeicher, Wallbox, Wärmepumpe, Heizstab oder nur Verbrauch. PV / Photovoltaik: Erzeugung von elektrischem Strom aus Sonnenlicht. BHKW / Blockheizkraftwerk: erzeugt Strom und Wärme, etwa aus Biogas. Eigenverbrauch: der Anteil der erzeugten Energie, der an der Anlage selbst genutzt wird. Netzbezug: Strom fließt aus dem Netz zur Anlage. Einspeisung: Strom fließt von der Anlage ins Netz.',
         'kW / Kilowatt: Leistung zu einem Zeitpunkt. kWh / Kilowattstunde: Energiemenge über einen Zeitraum. SoC / Ladestand: Füllstand des Speichers in Prozent. Kapazität: Energiemenge, die ein Speicher aufnehmen kann; die tatsächlich nutzbare Menge hängt auch von seinen Grenzen ab.',
       ] },
       { id: 'planung', title: 'Planung und Steuerung', paragraphs: [
-        'Prognose: eine Vorhersage, etwa für Verbrauch oder PV-Produktion. Fahrplan: geplante Aktionen über kommende Zeitabschnitte. Ist-Wert: tatsächlich gemessener Wert. Reserve: Energie beziehungsweise ein Anteil des Speichers, der für eine Aufgabe zurückgehalten wird.',
+        'Prognose: eine Vorhersage, heute für den Verbrauch und, mit Solar, für die Sonne. Fahrplan: geplante Aktionen über kommende Zeitabschnitte. Ist-Wert: tatsächlich gemessener Wert. Reserve: Energie beziehungsweise ein Anteil des Speichers, der für eine Aufgabe zurückgehalten wird.',
         'Betriebsmodell: das gewählte übergeordnete Betriebsziel. Regel: eine definierte Aktion unter bestimmten Bedingungen. Entwurf: gespeicherte, noch nicht aktive Regel. Schattenbetrieb: ein Modell wird bewertet, ohne die laufende Planung zu bestimmen.',
       ] },
       { id: 'preise', title: 'Preise und Ergebnisse', paragraphs: [

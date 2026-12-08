@@ -7,17 +7,18 @@ export const plantArticles: HelpArticle[] = [
     keywords: ['Aufbau', 'Standort', 'Komponente', 'Modell', 'Gerät', 'Box', 'Zuordnung', 'Messwert', 'Hinzufügen', 'Katalog', 'Suche', 'Filter', 'Modbus', 'Ladesäule', 'Batterie', 'Gerätesuche', 'Geräte suchen', 'Heimnetz', 'Seriennummer'],
     sections: [
       { id: 'ordnung', title: 'Von der Anlage bis zum Messwert', paragraphs: [
-        "Der Reiter „Aufbau“ zeigt Ihre Anlage als Tabelle: die Anlage, ihre VoltPilot-Boxen und die Geräte daran, jedes mit Art, Zustand und Wert. Die Suche findet Namen, Modelle und Kennungen; die Filter grenzen nach Art, Zustand, Box und Hersteller ein. Ein Gerät kann mehrere Komponenten liefern, etwa Speicher und Netzanschluss. Eine Datenverbindung allein erlaubt noch keine Steuerung.",
+        "Unter Anlage steht Ihre Anlage als Tabelle: die Geräte, die VoltPilot-Boxen, an denen sie hängen, und weitere Anlagen am selben Standort, jedes mit Art, Zustand und Wert. Ab neun Geräten findet eine Suche Namen, Modelle und Kennungen, und Filter grenzen nach Art, Zustand, Box und Hersteller ein. Ein Gerät kann mehrere Komponenten liefern, etwa Speicher und Netzanschluss. Eine Datenverbindung allein erlaubt noch keine Steuerung.",
       ], figure: 'modell' },
       { id: 'pruefen', title: 'Die eigene Anlage wiedererkennen', paragraphs: [], steps: [
-        'Unter Anlage den Reiter „Aufbau“ öffnen und die Namen in der Tabelle prüfen.',
+        'Unter Anlage die Namen in der Tabelle prüfen.',
         'Ein Gerät antippen: Der Kurzblick zeigt, was es misst, und führt zur Geräteseite. Gerätetyp und Messgrößen mit der tatsächlichen Installation abgleichen.',
         'Was die Box schon meldet, steht gestrichelt in der Tabelle und lässt sich übernehmen.',
       ] },
       { id: 'hinzufuegen', title: 'Ein Gerät hinzufügen', paragraphs: [
-        "Ohne passende Vorlage stehen Ladesäulen mit OCPP und Modbus-Geräte als eigene Einträge im Katalog. Eine VoltPilot-Box oder eine weitere Anlage legen Sie über das Menü neben „Gerät hinzufügen“ an.",
+        "Haben Sie angegeben, was zu Ihrer Anlage gehört, beginnt der Katalog mit passenden Kacheln: zu Solar und Batteriespeicher „Wechselrichter und Speicher“, zu BHKW, Wind oder Wasserkraft „Anlagensteuerung“, dazu Wallbox, Wärmepumpe oder Heizstab und immer „Stromzähler“ und „Anderes Gerät“. Ohne Angabe stehen die üblichen Kacheln da. Die Suche findet jedes Gerät, egal was angegeben ist.",
+        "Ohne passende Vorlage stehen Ladesäulen mit OCPP und Modbus-Geräte als eigene Einträge im Katalog. Eine VoltPilot-Box oder eine weitere Anlage legen Sie über die Links unten im Katalog an.",
       ], steps: [
-        '„Gerät hinzufügen“ öffnet den Gerätekatalog. Suchen Sie nach Marke oder Modell, so wie es auf dem Typenschild steht, oder wählen Sie über Art und Marke.',
+        '„Hinzufügen“ oben rechts öffnet den Gerätekatalog „Gerät hinzufügen“. Suchen Sie nach Marke oder Modell, so wie es auf dem Typenschild steht, lassen Sie die Box im Heimnetz suchen oder wählen Sie eine Kachel.',
         'Nach der Wahl öffnet die Einrichten-Seite. Tragen Sie den Anschluss ein; die Box testet dann von selbst und zeigt echte Werte.',
         'Mit echten Werten geht „Speichern“. Danach springt der Aufbau auf das neue Gerät.',
       ], figure: 'geraet-hinzufuegen' },
@@ -91,11 +92,15 @@ export const plantArticles: HelpArticle[] = [
   {
     id: 'einstellungen', category: 'anlage', title: 'Einstellungen und Tarife verstehen',
     summary: 'Die Angaben, auf denen Darstellung und Planung Ihrer Anlage beruhen.',
-    keywords: ['Tarif', 'Strompreis', 'Vergütung', 'Anzulegender Wert', 'Bezugspreis', 'Netzladen', 'Standort', 'Kapazität', 'Einstellungen'],
+    keywords: ['Tarif', 'Strompreis', 'Vergütung', 'Anzulegender Wert', 'Bezugspreis', 'Netzladen', 'Standort', 'Kapazität', 'Einstellungen', 'Ausstattung', 'Was gehört zu Ihrer Anlage'],
     sections: [
       { id: 'finden', title: 'Mit der gesuchten Größe beginnen', paragraphs: [
-        "Die Einstellungen stehen als kurze Liste in vier Gruppen: Anlage, Strom & Geld, Speicher und Weiteres. Jede Zeile zeigt ihren aktuellen Wert; ein Tippen öffnet das Bearbeiten mit Erklärung und Einheit. Ein Schloss kennzeichnet Werte, die VoltPilot eingerichtet hat.",
+        "Die Einstellungen stehen als kurze Liste in Gruppen: zuerst die Angaben zur Anlage, dann Strom & Geld; einen von VoltPilot eingerichteten Speicher in einer eigenen Gruppe. Jede Zeile zeigt ihren aktuellen Wert; ein Tippen öffnet das Bearbeiten mit Erklärung und Einheit. Ein Schloss kennzeichnet Werte, die VoltPilot eingerichtet hat.",
       ], figure: 'einstellungen' },
+      { id: 'ausstattung', title: 'Was gehört zu Ihrer Anlage?', paragraphs: [
+        "Die Zeile „Ausstattung“ unter den Angaben sagt, was zu Ihrer Anlage gehört: Solar, BHKW / Biogas, Wind, Wasserkraft, Batteriespeicher, Wallbox, Wärmepumpe, Heizstab - oder nur Verbrauch. Danach richten sich Wörter und Bereiche im Portal, etwa ob es eine Sonnenprognose oder einen Fahrplan gibt und womit „Gerät hinzufügen“ beginnt.",
+        "Bevor Sie speichern, nennt das Blatt, was dadurch im Portal neu erscheint und was wegfällt. Was Ihre Box misst oder die Anlagensteuerung meldet, bleibt dabei, auch wenn Sie es abwählen. Für BHKW / Biogas, Wind und Wasserkraft rechnet VoltPilot noch keine Prognose - das Blatt und die Prognose-Seite sagen es so. „Angabe zurücknehmen“ macht die Ausstattung wieder unbekannt oder lässt nur gelten, was Ihre Daten belegen. Ändern kann sie, wer die Anlage verwalten darf.",
+      ] },
       { id: 'geld', title: 'Bezug und Einspeisung getrennt erfassen', paragraphs: [
         "Bezugstarif und Einspeisevergütung gelten für entgegengesetzte Stromrichtungen. Übertragen Sie Werte aus Ihren Unterlagen mit korrekter Einheit und Tarifart. Falsche Angaben beeinflussen Planung und wirtschaftliche Einordnung.",
       ] },
