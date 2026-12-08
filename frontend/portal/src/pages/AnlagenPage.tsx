@@ -115,6 +115,7 @@ import {
 } from '../eigeneAuswertung';
 import { EigenerBaustein } from '../components/EigeneAuswertung';
 import { useAnlageSurface } from '../useAnlageSurface';
+import { autarkieSatz } from '../ausstattungFlaechen';
 import { anzeige as direktvermarktungAnzeige, verbindungsbild as direktvermarktungBild, type DirektvermarktungStatus } from '../direktvermarktung';
 import { DIREKTVERMARKTUNG } from '../glossarEinstieg';
 import { useTaktZustand } from '../gleicheAntwort';
@@ -858,7 +859,11 @@ function AnlagenSubPage({
             Sonnen-Teppich): für JEDE Anlage, mit und ohne Speicher, mit und
             ohne PV - kein Admin-Tor mehr. */}
         {sub === 'prognose' && (
-          <PrognoseSeite site={site} hatFahrplan={(surface?.deepViews ?? []).includes('fahrplan')} />
+          <PrognoseSeite
+            site={site}
+            hatFahrplan={(surface?.deepViews ?? []).includes('fahrplan')}
+            ausstattung={surface?.ausstattung ?? null}
+          />
         )}
         {/* Das frühere `prognose`: VoltPilot-interne Modellqualität - seit S7 (§6.8) ohne eigenen
             Reiter, nur noch über den Technik-Block erreicht; der Inhalt bleibt hinter demselben
@@ -888,6 +893,7 @@ function AnlagenSubPage({
               onReload={onReload}
               aufAnlageSeite
               mehrfachGesperrt={mehrfachGesperrtModell}
+              ausstattung={surface?.ausstattung ?? null}
             />
             <TechnikSection
               site={site}
@@ -949,6 +955,7 @@ function AnlagenSubPage({
         {STEUERUNG_SUBS.has(sub) && (
           <SteuerungSection
             site={site}
+            ausstattung={surface?.ausstattung ?? null}
             reiter={sub as 'steuerung' | 'laden' | 'regeln'}
             tabs={tabs}
             onOpenSub={onOpenSub}
@@ -2321,6 +2328,7 @@ export function AnlageSeite({
       tag={buehneTag}
       now={now}
       mitSpeicher={mitSpeicher !== false}
+      autarkieSatz={autarkieSatz(surface?.ausstattung)}
       spalte={spalte}
       groesse="breit"
       onOpen={() => onOpenSub('messwerte')}

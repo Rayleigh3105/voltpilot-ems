@@ -311,6 +311,8 @@ describe('request: In-flight-Bündelung', () => {
       const unterseite = calls.map(pfad).sort();
       expect(unterseite).toEqual([
         'GET /api/v1/funktionen',
+        // Konzept Anlagenarten P4: die Ausstattung trägt die Wörter der Anlage (Bereich 2, Aufbau, Steuerung).
+        'GET /api/v1/sites/s-1/ausstattung',
         'GET /api/v1/sites/s-1/entities',
         'GET /api/v1/sites/s-1/entity-strategies',
         'GET /api/v1/sites/s-1/flows',
@@ -323,7 +325,7 @@ describe('request: In-flight-Bündelung', () => {
       calls.length = 0;
       seitendatenVorab('#/anlage/s-1');
       await tick();
-      expect(calls).toHaveLength(7 + 16);
+      expect(calls).toHaveLength(8 + 16);
       expect(calls.map(pfad)).toEqual(expect.arrayContaining([
         'GET /api/v1/overview',
         'GET /api/v1/sites/s-1/topology',

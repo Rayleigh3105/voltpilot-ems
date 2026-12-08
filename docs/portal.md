@@ -73,6 +73,21 @@ Die vollständige, paketweise Übersicht steht im [UEMS-Wegweiser](agents/root/u
 
 Geräteansichten führen über stabile Box-/Gerätereferenzen. Die physische Zielkomponente muss bei Registerzugriffen ausdrücklich bestimmt sein; eine Registeradresse allein ist kein Ziel.
 
+### Ausstattung der Anlage
+
+Was eine Anlage hat (Solar, BHKW, Wind, Speicher, Verbraucher …), liefert die Route `…/ausstattung` mit ihren `faehigkeiten` ([Vertrag](contracts/anlage-ausstattung-v1.md)). Die Wörter und Flächen folgen ihr nur über das reine Modul `src/ausstattungFlaechen.ts`:
+
+- Bereich 2 (Prognose oder Preise)
+- Aufbau-Schritte
+- Prognose-Satz
+- Cockpit „Heute“
+- Portfolio-Karte
+- Titel der Reihenfolge
+
+Das Portal leitet keine Fähigkeit selbst ab.
+
+**Unbekannt heißt überall „wie vorher“:** keine Antwort, kein Beleg oder noch nicht geladen. Die Kacheln von „Gerät hinzufügen“ folgen nur einer ausdrücklichen Angabe (`katalogEinstieg`). Die Art einer MaStR-Einheit bildet nur der Server aus dem Energieträger ab (Vertrag §8). „Aus dem Register holen“ füllt damit die Angabe (`ausstattungRegister.ts`). Eine geschriebene Angabe meldet `ausstattungApi.angeben`, und die offene Anlage übernimmt sie ohne Neuladen.
+
 ## Steuerung und Geräte
 
 Die Steuerung hat drei Reiter ([Konzept](konzepte/steuerung/README.md), [Umsetzung](agents/portal/steuerung-neu-drei-reiter.md)): **Geräte** (in einem Satz, was jetzt läuft und warum; das Tagesbild mit Gemessenem, Plan und Erwartung; die Geräte als Reihenfolge für Sonnenstrom; je Gerät Aus · Smart · Ein mit Ende; „Was immer gilt“ mit Speicher und Betriebsmodell), **Laden** (Netzanschluss, je Ladepunkt „Womit laden“ und Ladeziel, Fahrzeuge; nur mit Ladepunkt) und **Regeln** (Satzbaukasten mit Probelauf und Folgen, Vorlagen, Szenen, „Heute passiert“). Geräte legt die Steuerung nicht an: ein neu verbundenes Gerät fragt einmal nach seinem Auftrag oder bleibt auf Wunsch „nur gemessen“. Geräteeigenschaften und Messpunktauswahl gehören an die jeweilige Komponente. Änderungen müssen ihre wirkliche Wirkung und Voraussetzungen nennen; Annahme durch die Box, Geräteantwort und gemessene Wirkung bleiben getrennt.

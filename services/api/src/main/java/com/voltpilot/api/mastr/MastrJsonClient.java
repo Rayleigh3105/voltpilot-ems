@@ -166,21 +166,37 @@ public class MastrJsonClient implements PlantRegistryClient {
                 + "?sort=InbetriebnahmeDatum-desc&page=1&pageSize=1&filter=" + filter);
     }
 
+    /**
+     * The Energieträger decides the kind (Konzept Anlagenarten P6): before, every unit that was not a storage
+     * became SOLAR - a wind turbine or a biogas CHP showed up as a PV system with its kW as kWp. Only "Solare
+     * Strahlungsenergie" is solar now; every other generating unit (and one without an Energieträger) is
+     * {@link MastrUnit.Kind#ERZEUGER} and carries its Energieträger as the type label.
+     */
+    static MastrUnit.Kind kindAusEnergietraeger(String energietraeger) {
+        if ("Speicher".equals(energietraeger)) {
+            return MastrUnit.Kind.STORAGE;
+        }
+        return "Solare Strahlungsenergie".equals(energietraeger) ? MastrUnit.Kind.SOLAR : MastrUnit.Kind.ERZEUGER;
+    }
+
     private MastrUnit map(String unitNumber, JsonNode u) {
-        boolean storage = "Speicher".equals(text(u, "EnergietraegerName"));
+        String energietraeger = text(u, "EnergietraegerName");
+        MastrUnit.Kind kind = kindAusEnergietraeger(energietraeger);
+        boolean storage = kind == MastrUnit.Kind.STORAGE;
+        boolean solar = kind == MastrUnit.Kind.SOLAR;
         return new MastrUnit(
                 unitNumber,
-                storage ? MastrUnit.Kind.STORAGE : MastrUnit.Kind.SOLAR,
+                kind,
                 text(u, "EinheitName"),
                 text(u, "BetriebsStatusName"),
                 storage
                         ? firstNonNull(text(u, "StromspeichertechnologieBezeichnung"), "Batteriespeicher")
-                        : text(u, "ArtDerSolaranlageBezeichnung"),
+                        : solar ? text(u, "ArtDerSolaranlageBezeichnung") : energietraeger,
                 decimal(u, "Bruttoleistung"),
                 decimal(u, "Nettonennleistung"),
-                intOrNull(u, "AnzahlSolarModule"),
-                storage ? null : intOrNull(u, "HauptausrichtungSolarModule"),
-                storage ? null : intOrNull(u, "HauptneigungswinkelSolarmodule"),
+                solar ? intOrNull(u, "AnzahlSolarModule") : null,
+                solar ? intOrNull(u, "HauptausrichtungSolarModule") : null,
+                solar ? intOrNull(u, "HauptneigungswinkelSolarmodule") : null,
                 wcfDate(text(u, "InbetriebnahmeDatum")),
                 storage ? decimal(u, "NutzbareSpeicherkapazitaet") : null,
                 null,

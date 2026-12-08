@@ -191,7 +191,7 @@ describe('Modus „nur messen": der Anlege-Fluss spricht kein Wort über Steuern
     fireEvent.change(screen.getByLabelText('Kapazität (kWh)'), { target: { value: '' } });
     fireEvent.click(screen.getByRole('button', { name: 'Aus dem Register holen' }));
     schweigt('Schritt 3 · Register');
-    fireEvent.change(screen.getByLabelText('MaStR-Nummer der PV-Anlage'), { target: { value: 'SEE900000012345' } });
+    fireEvent.change(screen.getByLabelText('MaStR-Nummer der Anlage'), { target: { value: 'SEE900000012345' } });
     fireEvent.click(screen.getByRole('button', { name: /Im Register suchen/ }));
     expect(await screen.findByText('Im Register gefunden')).toBeInTheDocument();
     schweigt('Schritt 3 · Vorschau aus dem Register');

@@ -123,11 +123,15 @@ export function pickStorageNumber(
 /**
  * Map confirmed MaStR previews onto the apply payload (PV onto the PV asset,
  * storage onto the battery asset) - `mastr-apply` persists both atomically and
- * auto-links the battery to the site's device.
+ * auto-links the battery to the site's device. Any other generating unit
+ * (`erzeuger`, Konzept Anlagenarten P6) has no asset: it only names its art
+ * for the Angabe (`ausstattungRegister.angabeAusRegister`), never a PV or a
+ * storage.
  */
 export function buildMastrApply(previews: MastrPreview[]): MastrApplyInput {
   const input: MastrApplyInput = {};
   for (const p of previews) {
+    if (p.kind === 'erzeuger') continue;
     if (p.kind === 'pv') {
       input.pv = {
         mastrNummer: p.mastrNummer,

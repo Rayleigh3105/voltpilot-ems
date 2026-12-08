@@ -502,7 +502,7 @@ describe('AnlageFlow - Adresse · Box · Anlage (Anlage-Flow a1, Paket 2)', () =
     expect(screen.queryByRole('button', { name: 'Aus dem Register holen' })).toBeNull();
     fireEvent.click(await screen.findByRole('button', { name: 'Solar' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Aus dem Register holen' }));
-    fireEvent.change(screen.getByLabelText('MaStR-Nummer der PV-Anlage'), { target: { value: 'SEE900000012345' } });
+    fireEvent.change(screen.getByLabelText('MaStR-Nummer der Anlage'), { target: { value: 'SEE900000012345' } });
     fireEvent.click(screen.getByRole('button', { name: /Im Register suchen/ }));
     expect(await screen.findByText('Im Register gefunden')).toBeInTheDocument();
     // Ohne bekannte Adresse (Bestand ohne Standort-Objekt) fragt die Zeile nur.
@@ -517,6 +517,44 @@ describe('AnlageFlow - Adresse · Box · Anlage (Anlage-Flow a1, Paket 2)', () =
     expect(assets).toHaveBeenCalledTimes(1);
   });
 
+  it('Anlagenarten P6: eine BHKW-Nummer aus dem Register kommt als Art in die Wahl - nie als PV-Stammdatum', async () => {
+    vi.spyOn(api, 'createSite').mockResolvedValue(site);
+    vi.spyOn(api, 'siteAssets').mockResolvedValue([]);
+    vi.spyOn(api, 'mastrLookup').mockResolvedValue(
+      pvPreview({
+        mastrNummer: 'SEE912345678901',
+        kind: 'erzeuger',
+        art: 'bhkw',
+        plantType: 'Biomasse',
+        powerKw: 250,
+        moduleCount: null,
+        azimuthLabel: null,
+        azimuthDeg: null,
+        tiltLabel: null,
+        tiltDeg: null,
+        linkedUnitNumber: null,
+      }),
+    );
+    const mastrApply = vi.spyOn(api, 'mastrApply');
+    // BHKW-Einheiten speichert VoltPilot nicht als Stammdatum: die Route hat dafür keine Ableitung. Die Art kommt
+    // allein über die Angabe, die „Aus dem Register holen“ schreibt.
+    const { angeben } = mockAusstattung();
+    render(<AnlageFlow sites={[]} wirt="dialog" onDone={() => {}} />);
+    await bisSchritt3('spaeter');
+    fireEvent.click(await screen.findByRole('button', { name: 'Solar' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Aus dem Register holen' }));
+    fireEvent.change(screen.getByLabelText('MaStR-Nummer der Anlage'), { target: { value: 'SEE912345678901' } });
+    fireEvent.click(screen.getByRole('button', { name: /Im Register suchen/ }));
+    expect(await screen.findByText('BHKW / Biogas')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Übernehmen' }));
+
+    await waitFor(() => expect(screen.getByRole('button', { name: 'BHKW / Biogas' })).toHaveAttribute('aria-pressed', 'true'));
+    expect(angeben).toHaveBeenCalledWith('s-1', ['bhkw']);
+    expect(mastrApply).not.toHaveBeenCalled();
+    // Die Wahl von vorher bleibt daneben stehen.
+    expect(screen.getByRole('button', { name: 'Solar' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
   it('surfaces the backend German MaStR error on a failed lookup', async () => {
     vi.spyOn(api, 'createSite').mockResolvedValue(site);
     vi.spyOn(api, 'siteAssets').mockResolvedValue([]);
@@ -525,7 +563,7 @@ describe('AnlageFlow - Adresse · Box · Anlage (Anlage-Flow a1, Paket 2)', () =
     await bisSchritt3('spaeter');
     fireEvent.click(await screen.findByRole('button', { name: 'Solar' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Aus dem Register holen' }));
-    fireEvent.change(screen.getByLabelText('MaStR-Nummer der PV-Anlage'), { target: { value: 'SEE900000012345' } });
+    fireEvent.change(screen.getByLabelText('MaStR-Nummer der Anlage'), { target: { value: 'SEE900000012345' } });
     fireEvent.click(screen.getByRole('button', { name: /Im Register suchen/ }));
     expect(await screen.findByText(/nicht auffindbar/)).toBeInTheDocument();
     // Zurück ohne Register: der Schritt steht wieder.

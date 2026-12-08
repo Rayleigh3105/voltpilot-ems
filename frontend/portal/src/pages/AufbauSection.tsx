@@ -123,6 +123,7 @@ import { aufbauSchritte, type AufbauSchritteView } from '../aufbauSchritte';
 import { useFreshnessPoll } from '../useFreshnessPoll';
 import { useAnlagensteuerung } from '../useAnlagensteuerung';
 import { LIST_POLL_MS } from '../pollCadence';
+import type { AusstattungStand } from '../ausstattungFlaechen';
 import '../components/Aufbau.css';
 // Die Assistenten-Stile (`vp-assist-*`) brauchen auch Flächen dieser Seite selbst; bis zum Nachladen des
 // Geräte-Assistenten (`AnlegenFlowLazy`) kamen sie nur nebenbei mit ihm. Wächter: `src/seitenBuendel.test.ts`.
@@ -165,6 +166,7 @@ export function AufbauSection({
   devicesFetchedAt = null,
   onReload,
   standortSicht = null,
+  ausstattung = null,
   aufAnlageSeite = false,
   mehrfachGesperrt: mehrfachGesperrtProp,
 }: {
@@ -198,6 +200,11 @@ export function AufbauSection({
    * geöffnete Anlage trägt kein „Sie sind hier“, und „Öffnen ›“ an einer anderen bleibt im Standort.
    */
   standortSicht?: { wechselHref: (anlageId: string) => string } | null;
+  /**
+   * Konzept Anlagenarten P4: die Ausstattung der Anlage (`surface.ausstattung`). Die Aufbau-Schritte und der
+   * Einstieg des Gerätekatalogs folgen ihr; ohne sie (Standort-Aufbau, Einheitstests) bleibt alles wie vorher.
+   */
+  ausstattung?: AusstattungStand;
 }) {
   // `useRollen().standort` (aus `RechteStandort.Provider`, App.tsx) ist der STANDORT der Anlage -
   // `site.id` wäre die Anlage selbst und träfe die standortbezogene Zelle „Ei" der Matrix nie
@@ -896,6 +903,8 @@ export function AufbauSection({
         einspeisungAngegeben: einspeisung != null && einspeisung.zustand !== 'ohne_angabe',
         steuerungGewaehlt,
         rolle: 'kunde',
+        ausstattung,
+        direktvermarktung: site.plantKind === 'direktvermarktung',
       })
     : null;
   const schritteSuchen = () => {
@@ -1194,6 +1203,7 @@ export function AufbauSection({
         open={katalogOffen}
         siteId={site.id}
         funde={katalogOffen ? katalogFunde(baum) : []}
+        ausstattung={ausstattung}
         onClose={() => setKatalogOffen(false)}
         onWahl={katalogWahl}
         onSuche={(() => {

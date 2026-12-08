@@ -216,4 +216,23 @@ public final class AusstattungRegel {
         }
         return new Wirksam(arten, QUELLE_ANGABE);
     }
+
+    // ---- §8 · Energieträger aus dem Marktstammdatenregister (P6) -------------------------------------------------
+
+    /**
+     * Der Energieträger einer MaStR-Einheit ({@code EnergietraegerName} des öffentlichen Registers) als Art der
+     * Ausstattung. Jeder andere Energieträger (Erdgas, Klärschlamm, Geothermie …) und ein fehlender bleiben ohne Art:
+     * aus „unbekannt“ wird nie Solar (vorher machte der Abruf jede Einheit, die kein Speicher ist, zu Solar).
+     */
+    public static final Map<String, String> MASTR_ENERGIETRAEGER = Map.of(
+            "Solare Strahlungsenergie", "solar",
+            "Speicher", "batteriespeicher",
+            "Biomasse", "bhkw",
+            "Wind", "wind",
+            "Wasser", "wasserkraft");
+
+    /** Die Art zu einem Energieträger des Registers; {@code null} ohne Art (Groß- und Kleinschreibung zählt). */
+    public static String artAusMastrEnergietraeger(String energietraeger) {
+        return energietraeger == null ? null : MASTR_ENERGIETRAEGER.get(energietraeger.trim());
+    }
 }

@@ -29,6 +29,8 @@ import { kommunikationsWort } from './geraetSeite';
 import { modellSuche, modellZusatz, type ComponentTemplate } from './komponentenAssistent';
 import { normalisiereSuche, passt, suchBegriffe } from './picker/suche';
 import type { AdoptableSource } from './rollen';
+import { ausstattungArt, type AusstattungArtId, type AusstattungKatalogWeg } from './ausstattung';
+import { ausdruecklichAngegeben, type AusstattungStand } from './ausstattungFlaechen';
 
 export type KatalogKategorie = 'wr' | 'laden' | 'schalten' | 'batterie' | 'zaehler' | 'selbst' | 'weitere';
 export type KatalogChip = 'alle' | KatalogKategorie;
@@ -71,6 +73,49 @@ export const KATALOG_EINSTIEG: readonly { chip: KatalogChip; label: string; kate
   { chip: 'schalten', label: 'Heizstab', kategorie: 'home', icon: 'sliders' },
   { chip: 'selbst', label: 'Anderes Gerät', kategorie: 'grid', icon: 'cpu' },
 ];
+
+/** Eine Kachel am Einstieg: filtert den Katalog vor (`chip`) oder öffnet einen Weg ohne Vorlage direkt (`weg`). */
+export type KatalogKachel = { key: string; label: string; kategorie: AufbauKategorie; icon: IconName } & (
+  | { chip: KatalogChip; weg?: undefined }
+  | { weg: KatalogWeg; chip?: undefined }
+);
+
+const HEUTE: readonly KatalogKachel[] = KATALOG_EINSTIEG.map((k) => ({ ...k, key: k.chip }));
+const kachel = (chip: KatalogChip): KatalogKachel => HEUTE.find((k) => k.chip === chip)!;
+
+/** Die Kachel je Weg des Vertrags (`katalog` einer Art, anlage-ausstattung-v1 §1). */
+const KACHEL_JE_WEG: Record<AusstattungKatalogWeg, (arten: readonly AusstattungArtId[]) => KatalogKachel> = {
+  wechselrichter_speicher: () => kachel('wr'),
+  anlagensteuerung: (arten) => ({
+    key: 'anlagensteuerung',
+    label: 'Anlagensteuerung (SPS)',
+    kategorie: 'solar',
+    icon: arten.includes('bhkw') ? 'flame' : 'cpu',
+    weg: 'anlagensteuerung',
+  }),
+  stromzaehler: () => kachel('zaehler'),
+  wallbox: () => kachel('laden'),
+  // Eine Wärmepumpe schaltet die Box über SG-Ready - derselbe Weg wie der Heizstab, eigenes Wort.
+  waermepumpe: () => ({ key: 'waermepumpe', label: 'Wärmepumpe', kategorie: 'home', icon: 'heatpump', chip: 'schalten' }),
+  heizstab: () => kachel('schalten'),
+};
+
+/**
+ * Konzept Anlagenarten P4 (AK-5 A): „Gerät hinzufügen“ beginnt mit Kacheln aus der Ausstattung - je angegebener
+ * Art ihr erster Katalogweg (Vertrag §1 `katalog`, in der Reihenfolge der Liste), dann „Stromzähler“, höchstens
+ * fünf, und „Anderes Gerät“ immer zuletzt. Ohne ausdrückliche Angabe (Bestand, nur abgeleitet, unbekannt) bleiben es
+ * die fünf von heute ({@link KATALOG_EINSTIEG}). Suche und „Im Heimnetz suchen“ bleiben unverändert.
+ */
+export function katalogEinstieg(ausstattung: AusstattungStand): readonly KatalogKachel[] {
+  if (!ausdruecklichAngegeben(ausstattung)) return HEUTE;
+  const arten = ausstattung.arten;
+  const wege: AusstattungKatalogWeg[] = [];
+  for (const art of arten) {
+    for (const weg of ausstattungArt(art).katalog) if (!wege.includes(weg)) wege.push(weg);
+  }
+  if (!wege.includes('stromzaehler')) wege.push('stromzaehler');
+  return [...wege.slice(0, 4).map((w) => KACHEL_JE_WEG[w](arten)), kachel('selbst')];
+}
 
 /** Die Wege ohne Vorlage - im Katalog gewöhnliche Einträge. */
 export const WEGE: Record<

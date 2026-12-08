@@ -151,6 +151,22 @@ class AusstattungVertragTest {
         }
     }
 
+    @Test
+    void mastrEnergietraeger() {
+        JsonNode m = v.path("mastr_energietraeger");
+        Map<String, String> regeln = new LinkedHashMap<>();
+        m.path("regeln").fields().forEachRemaining(e -> regeln.put(e.getKey(), e.getValue().asText()));
+        assertThat(regeln).isEqualTo(AusstattungRegel.MASTR_ENERGIETRAEGER);
+        assertThat(AusstattungRegel.IDS).containsAll(regeln.values());
+        assertThat(m.path("faelle")).isNotEmpty();
+        for (JsonNode f : m.path("faelle")) {
+            String fall = f.path("fall").asText();
+            String energietraeger = f.path("energietraeger").isNull() ? null : f.path("energietraeger").asText();
+            String erwartet = f.path("art").isNull() ? null : f.path("art").asText();
+            assertThat(AusstattungRegel.artAusMastrEnergietraeger(energietraeger)).as(fall).isEqualTo(erwartet);
+        }
+    }
+
     private static List<String> texte(JsonNode n) {
         List<String> out = new ArrayList<>();
         n.forEach(x -> out.add(x.asText()));

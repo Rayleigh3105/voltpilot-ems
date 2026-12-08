@@ -220,19 +220,25 @@ export function AnlageBestaetigen({
           site={site}
           plz={plz}
           ort={ort}
-          onUebernommen={(a) => {
+          onUebernommen={(a, stand) => {
             setAssets(a);
             setRegister(false);
             setFehler({});
-            // Was das Register eingetragen hat, gehört dazu - die Route leitet es ab, das Portal nicht.
+            // Was das Register eingetragen hat, gehört dazu - das Portal leitet es nicht selbst ab.
+            const nimm = (neu: readonly AusstattungArtId[]) => {
+              if (neu.length === 0) return;
+              setBeruehrt(true);
+              setAuswahl((alt) => normal([...alt.filter((id) => !ausstattungArt(id).allein), ...neu]));
+            };
+            // Anlagenarten P6: `RegisterHolen` hat die Arten der Einheiten schon als Angabe gespeichert und gibt die
+            // Antwort der Route zurück - auch ein BHKW, das nie als Stammdatum gespeichert wird und darum keine
+            // Ableitung hat. Ohne Antwort (keine Art im Register, Route nicht erreichbar) gilt die Ableitung.
+            if (stand?.arten) {
+              nimm(stand.arten);
+              return;
+            }
             ausstattungApi.ausstattung(site.id).then(
-              (stand) => {
-                const neu = stand.abgeleitet.map((x) => x.art);
-                if (neu.length > 0) {
-                  setBeruehrt(true);
-                  setAuswahl((alt) => normal([...alt.filter((id) => !ausstattungArt(id).allein), ...neu]));
-                }
-              },
+              (s) => nimm(s.abgeleitet.map((x) => x.art)),
               () => undefined,
             );
           }}

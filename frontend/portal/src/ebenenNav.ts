@@ -38,6 +38,7 @@
  * Routen bleiben (`nav.ts` LEGACY-Disziplin): jedes Lesezeichen gilt weiter.
  */
 import type { IconName } from '../designsystem/components/core/Icon';
+import { nurErzeugungOhnePrognose, prognoseSymbol } from './ausstattungFlaechen';
 import type { Betriebsart, Funktionen, Kennzahl, StandortAmStichtag } from './api';
 import {
   isPortfolioPage,
@@ -336,12 +337,21 @@ export function anlageBereiche(
         ...planKontext,
       ]),
     );
+  } else if (nurErzeugungOhnePrognose(surface?.ausstattung)) {
+    // Konzept Anlagenarten P4 (AK-3 A): eine Anlage, die NUR erzeugt (BHKW,
+    // Wind, Wasserkraft - ohne Sonne, ohne Speicher, ohne Verbraucher), hat
+    // nichts vorherzusagen: der Bereich „Prognose" entfällt. Bleiben die
+    // Preise (dynamischer Tarif, Marktvermarktung), tragen sie den Bereich
+    // allein - eine Seite, die es gab, verschwindet nicht aus der Navigation.
+    const preise = planKontext.filter((t) => t.key !== 'prognose');
+    if (preise.length > 0) out.push(bereich('prognose', 'Preise', 'euro', preise[0].sub, preise));
   } else {
     // „Nur messen" (R.2): die Prognose bekommt ihren EIGENEN Bereich -
     // `planKontext` ist nie leer (die Prognose selbst ist unbedingt), also
-    // gibt es ihn für jede Anlage, mit oder ohne PV, mit oder ohne
-    // dynamischen Tarif.
-    out.push(bereich('prognose', 'Prognose', 'sun', planKontext[0].sub, planKontext));
+    // gibt es ihn für jede Anlage mit Verbrauch, mit oder ohne PV, mit oder
+    // ohne dynamischen Tarif. Die Sonne als Zeichen nur, wo es Solar gibt
+    // (Anlagenarten P4; ohne bekannte Ausstattung wie vorher).
+    out.push(bereich('prognose', 'Prognose', prognoseSymbol(surface?.ausstattung), planKontext[0].sub, planKontext));
   }
 
   const verlaufTabs: BereichTab[] = VERLAUF_TABS.filter((t) => t.view === null || views.includes(t.view)).map(

@@ -14,6 +14,7 @@
  * Geräte legt die Steuerung nicht an; das geschieht in der Anlage.
  */
 import type { Device, Site } from '../api';
+import type { AusstattungStand } from '../ausstattungFlaechen';
 import type { BereichTab } from '../ebenenNav';
 import type { AnlagenSub } from '../nav';
 import { SteuerungSeite, type SteuerungReiter } from '../steuerung/SteuerungSeite';
@@ -24,6 +25,7 @@ export function SteuerungSection({
   tabs = [],
   onOpenSub,
   devices,
+  ausstattung = null,
 }: {
   site: Site;
   reiter?: SteuerungReiter;
@@ -31,6 +33,8 @@ export function SteuerungSection({
   onOpenSub?: (sub: AnlagenSub) => void;
   /** Für die Technik-Zeile auf „Laden" (Konzept e1 §4.3): der Weg zur Geräteseite der Wallbox. */
   devices?: Device[];
+  /** Konzept Anlagenarten P4: die Ausstattung der Anlage (`surface.ausstattung`). */
+  ausstattung?: AusstattungStand;
 }) {
   const reiterListe: BereichTab[] = tabs.length
     ? tabs
@@ -45,6 +49,7 @@ export function SteuerungSection({
       tabs={reiterListe}
       onOpenSub={(sub) => (onOpenSub ? onOpenSub(sub) : (window.location.hash = `#/anlage/${site.id}/${sub}`))}
       devices={devices}
+      ausstattung={ausstattung}
     />
   );
 }

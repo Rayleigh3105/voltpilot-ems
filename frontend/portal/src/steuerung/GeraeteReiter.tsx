@@ -49,6 +49,11 @@ import {
 
 export interface GeraeteReiterProps {
   bild: SeitenBild;
+  /**
+   * Konzept Anlagenarten P4: der Titel der Reihenfolge aus der Ausstattung (`ausstattungFlaechen.reihenfolgeTitel`) -
+   * ohne Solar „Wer bekommt den eigenen Strom zuerst?“. Vorgabe: der Titel von vorher.
+   */
+  reihenfolgeTitel?: string;
   /** Steht der Reiter „Regeln“? Ohne ihn verweist die Geräteliste nicht darauf. */
   mitRegeln?: boolean;
   /** Die Anlage - die Messen-Ansicht liest an ihr die Anlagensteuerung (UEMS EZ-10). */
@@ -155,6 +160,7 @@ export function GeraeteReiter(p: GeraeteReiterProps) {
         busy={p.busy === 'reihenfolge'}
         zuLaden={p.zuLaden}
         logikVon={p.logikVon}
+        titel={p.reihenfolgeTitel}
       />
       <ImmerKarte
         bild={bild}
@@ -673,6 +679,8 @@ function Messleiste({ teile, auf }: { teile: MessTeil[]; auf: (id: string) => vo
 
 interface ListeProps {
   bild: SeitenBild;
+  /** Der Titel der Reihenfolge (s. `GeraeteReiterProps.reihenfolgeTitel`). */
+  titel?: string;
   reo: string[] | null;
   setReo: (x: string[] | null) => void;
   oeffne: (b: BlattZustand) => void;
@@ -694,7 +702,7 @@ const Liste = forwardRef<HTMLElement, ListeProps>(function Liste(p, ref) {
       <div className="card-h" style={{ margin: '4px 2px 0' }}>
         <h2>
           <Ic n="list" s={18} />
-          Wer bekommt Sonnenstrom zuerst?
+          {p.titel ?? 'Wer bekommt Sonnenstrom zuerst?'}
         </h2>
         {rang.length > 1 && !bild.funktion.angehalten && (
           <Recht aktion="betriebsweise.aendern"><button type="button" className="tbtn" onClick={() => p.setReo([...rang])}>

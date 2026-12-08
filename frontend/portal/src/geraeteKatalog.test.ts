@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { SiteComponentTemplate } from './api';
 import { keineVorlageHinweis } from './anlegenFlow';
 import type { AufbauBaum } from './aufbauBaum';
+import { ausstattungFaehigkeiten, type AnlageAusstattung, type AusstattungArtId } from './ausstattung';
 import {
   SCHALTER_HINWEIS,
   WALLBOX_HINWEIS,
@@ -11,6 +12,8 @@ import {
   katalogAnsicht,
   katalogFunde,
   katalogChips,
+  katalogEinstieg,
+  KATALOG_EINSTIEG,
   kategorieVon,
   markenEintraege,
   modellTitel,
@@ -344,5 +347,48 @@ describe('Zähler mit eigener Vorlage', () => {
     expect(eintrag && wahlFuer(eintrag, 'zaehler')).toMatchObject({ art: 'modell', rolle: null });
     const deye = ansicht({ q: 'sun12k' }).gruppen[0].eintraege[0];
     expect(wahlFuer(deye, 'zaehler')).toMatchObject({ art: 'modell', rolle: 'grid-meter' });
+  });
+});
+
+describe('katalogEinstieg — Kacheln aus der Ausstattung (Konzept Anlagenarten P4, AK-5 A)', () => {
+  const angabe = (arten: AusstattungArtId[]): AnlageAusstattung => ({
+    arten,
+    quelle: 'angabe',
+    angabe: { arten, angegebenAm: '2026-12-08T13:00:00Z' },
+    abgeleitet: [],
+    faehigkeiten: ausstattungFaehigkeiten(arten),
+  });
+  const labels = (k: readonly { label: string }[]) => k.map((x) => x.label);
+
+  it('ohne ausdrückliche Angabe bleiben die fünf Kacheln von heute - auch bei abgeleitetem Bestand', () => {
+    const heute = KATALOG_EINSTIEG.map((k) => k.label);
+    expect(labels(katalogEinstieg(null))).toEqual(heute);
+    expect(labels(katalogEinstieg(undefined))).toEqual(heute);
+    const abgeleitet: AnlageAusstattung = { ...angabe(['solar']), quelle: 'abgeleitet', angabe: null };
+    expect(labels(katalogEinstieg(abgeleitet))).toEqual(heute);
+  });
+  it('Engelhardt (BHKW): Anlagensteuerung als Weg ohne Vorlage, kein Wechselrichter', () => {
+    const k = katalogEinstieg(angabe(['bhkw']));
+    expect(labels(k)).toEqual(['Anlagensteuerung (SPS)', 'Stromzähler', 'Anderes Gerät']);
+    expect(k[0]).toMatchObject({ weg: 'anlagensteuerung', icon: 'flame' });
+  });
+  it('PV-Haushalt: Wechselrichter und Speicher einmal, Wallbox, Stromzähler', () => {
+    expect(labels(katalogEinstieg(angabe(['solar', 'batteriespeicher', 'wallbox'])))).toEqual([
+      'Wechselrichter und Speicher',
+      'Wallbox',
+      'Stromzähler',
+      'Anderes Gerät',
+    ]);
+  });
+  it('Haushalt ohne PV: Wallbox und Wärmepumpe (über den Schalt-Weg), kein Wechselrichter', () => {
+    const k = katalogEinstieg(angabe(['wallbox', 'waermepumpe']));
+    expect(labels(k)).toEqual(['Wallbox', 'Wärmepumpe', 'Stromzähler', 'Anderes Gerät']);
+    expect(k[1]).toMatchObject({ chip: 'schalten' });
+  });
+  it('höchstens fünf Kacheln, „Anderes Gerät“ immer zuletzt', () => {
+    const k = katalogEinstieg(angabe(['solar', 'wind', 'batteriespeicher', 'wallbox', 'waermepumpe', 'heizstab']));
+    expect(k).toHaveLength(5);
+    expect(k[4].label).toBe('Anderes Gerät');
+    expect(new Set(k.map((x) => x.key)).size).toBe(5);
   });
 });

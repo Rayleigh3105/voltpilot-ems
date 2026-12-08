@@ -19,5 +19,20 @@ export const ausstattungApi = {
     request<AnlageAusstattung>(`/api/v1/sites/${siteId}/ausstattung`, {
       method: 'PUT',
       body: JSON.stringify({ arten }),
+    }).then((neu) => {
+      meldeAusstattung(siteId, neu);
+      return neu;
     }),
 };
+
+/**
+ * Das Ereignis nach einer geschriebenen Angabe (Konzept Anlagenarten P4): die offene Anlage übernimmt die neue
+ * Ausstattung sofort (`useAnlageSurface`) - Bereich 2, Aufbau und Wörter stehen nicht bis zum Neuladen auf der alten.
+ */
+export const AUSSTATTUNG_GEAENDERT = 'vp-ausstattung-geaendert';
+export type AusstattungGeaendert = { siteId: string; ausstattung: AnlageAusstattung };
+
+function meldeAusstattung(siteId: string, ausstattung: AnlageAusstattung) {
+  if (typeof window === 'undefined') return;
+  window.dispatchEvent(new CustomEvent<AusstattungGeaendert>(AUSSTATTUNG_GEAENDERT, { detail: { siteId, ausstattung } }));
+}

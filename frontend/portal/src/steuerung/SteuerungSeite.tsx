@@ -19,6 +19,7 @@
  * fortsetze“), das Band „Steuerung angehalten seit …“ trägt „Fortsetzen“. Eine
  * Anlage ohne Teilnahme hat keine Plakette (SZ-1 A, Messen-Ansicht).
  */
+import { reihenfolgeTitel, type AusstattungStand } from '../ausstattungFlaechen';
 import { liste } from './liste';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ApiError, type Device, type Site, type SzeneKey } from '../api';
@@ -100,12 +101,14 @@ export interface SteuerungSeiteProps {
   onOpenSub: (sub: AnlagenSub) => void;
   /** Für die Technik-Zeile auf „Laden" (Konzept e1 §4.3): der Weg zur Geräteseite der Wallbox. */
   devices?: Device[];
+  /** Konzept Anlagenarten P4: die Ausstattung der Anlage (`surface.ausstattung`); ohne sie Wörter wie vorher. */
+  ausstattung?: AusstattungStand;
 }
 
 const fehlerText = (e: unknown, sonst: string) =>
   e instanceof ApiError || e instanceof Error ? e.message || sonst : sonst;
 
-export function SteuerungSeite({ site, reiter, tabs, onOpenSub, devices }: SteuerungSeiteProps) {
+export function SteuerungSeite({ site, reiter, tabs, onOpenSub, devices, ausstattung = null }: SteuerungSeiteProps) {
   const { daten, geladen, fehler, neuLaden, setze } = useSteuerungDaten(site);
   const rollen = useRollen();
   const [now, setNow] = useState(() => new Date());
@@ -651,6 +654,7 @@ export function SteuerungSeite({ site, reiter, tabs, onOpenSub, devices }: Steue
     inhalt = (
       <GeraeteReiter
         bild={bild}
+        reihenfolgeTitel={reihenfolgeTitel(ausstattung)}
         siteId={site.id}
         oeffne={setBlatt}
         onUebernehmen={(g) => void uebernehmen(g)}

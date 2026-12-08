@@ -51,6 +51,19 @@ export const ZEITZONE_DES_LANDES: Record<Land, string> = {
 /** Der Name einer ersten Anlage und ihres Standorts, solange der Kunde keinen anderen wählt. */
 export const NAME_VORGABE = 'Zuhause';
 
+/** Dasselbe für einen Betrieb (Konzept Anlagenarten P4): eine Biogasanlage oder ein Hof heißt nicht „Zuhause“. */
+export const NAME_VORGABE_BETRIEB = 'Betrieb';
+
+/**
+ * Der Name der ersten Anlage, solange der Kunde keinen anderen wählt (Konzept Anlagenarten P4): „Zuhause“ nur im
+ * Haushalt. Die Anlage entsteht in Schritt 1, die Ausstattung kommt erst in Schritt 3 - darum trägt hier der Weg der
+ * Registrierung („Für einen Betrieb – Gewerbe, Hof oder Erzeugeranlage“ = `unternehmen`). Ohne Antwort (Bestand)
+ * bleibt es wie vorher.
+ */
+export function ersteAnlageName(weg: AnlegeWeg | null): string {
+  return weg === 'unternehmen' ? NAME_VORGABE_BETRIEB : NAME_VORGABE;
+}
+
 /** Eine Adresse, wie sie der Standort trägt: Straße mit Hausnummer, PLZ, Ort, Land. */
 export interface Adresse {
   strasse: string;

@@ -1,6 +1,6 @@
 {
   "beschreibung": "Ausstattung einer Anlage (Vertrag anlage-ausstattung-v1.md, Konzept vp-portal-anlagenarten-konzept, AK-2 A und AK-8 A vom 08.12.2026): die geschlossene Liste der Arten mit ihren Eigenschaften, die Prüfung einer Angabe, die Fähigkeiten, die Ableitung aus vorhandenen Daten und die wirksame Ausstattung. Zwillinge: AusstattungRegel.java (API, liest alle Abschnitte) und ausstattung.ts (Portal, liest arten, vokabular, angaben und faehigkeiten). Eine neue Art ist eine Zeile mehr in arten, in beiden Zwillingen und im CHECK site_ausstattung_chk.",
-  "fassung": "1.0",
+  "fassung": "1.1",
   "arten": [
     { "id": "solar", "wort": "Solar", "rolle": "erzeugt", "groessen": ["kWp"], "prognose": "sonne", "katalog": ["wechselrichter_speicher"], "allein": false },
     { "id": "bhkw", "wort": "BHKW / Biogas", "rolle": "erzeugt", "groessen": ["kW elektrisch"], "prognose": "keine", "katalog": ["anlagensteuerung"], "allein": false },
@@ -69,5 +69,20 @@
     { "fall": "W7 der Befund hat Vorrang vor nur Verbrauch", "angabe": ["nur_verbrauch"], "abgeleitet": [ { "art": "solar", "belege": ["asset", "messung"] } ], "erwartet": { "arten": ["solar"], "quelle": "angabe" } },
     { "fall": "W8 nur Verbrauch bleibt ohne Befund", "angabe": ["nur_verbrauch"], "abgeleitet": [ { "art": "batteriespeicher", "belege": ["asset"] } ], "erwartet": { "arten": ["nur_verbrauch"], "quelle": "angabe" } },
     { "fall": "W9 dieselbe Art aus Angabe und Befund zählt einmal", "angabe": ["solar", "batteriespeicher"], "abgeleitet": [ { "art": "solar", "belege": ["asset", "messung"] } ], "erwartet": { "arten": ["solar", "batteriespeicher"], "quelle": "angabe" } }
-  ]
+  ],
+  "mastr_energietraeger": {
+    "beschreibung": "P6: der Energieträger einer MaStR-Einheit (EnergietraegerName des öffentlichen Registers) als Art. Jeder andere und ein fehlender Energieträger bleiben ohne Art - aus unbekannt wird nie Solar. Nur der Server bildet ab (AusstattungRegel.artAusMastrEnergietraeger); das Portal liest das Feld art der Register-Vorschau.",
+    "regeln": { "Solare Strahlungsenergie": "solar", "Speicher": "batteriespeicher", "Biomasse": "bhkw", "Wind": "wind", "Wasser": "wasserkraft" },
+    "faelle": [
+      { "fall": "M1 PV-Einheit", "energietraeger": "Solare Strahlungsenergie", "art": "solar" },
+      { "fall": "M2 Batteriespeicher", "energietraeger": "Speicher", "art": "batteriespeicher" },
+      { "fall": "M3 Engelhardt: Biogas-BHKW", "energietraeger": "Biomasse", "art": "bhkw" },
+      { "fall": "M4 Windenergieanlage", "energietraeger": "Wind", "art": "wind" },
+      { "fall": "M5 Wasserkraftanlage", "energietraeger": "Wasser", "art": "wasserkraft" },
+      { "fall": "M6 Erdgas bleibt ohne Art", "energietraeger": "Erdgas", "art": null },
+      { "fall": "M7 Klärschlamm bleibt ohne Art", "energietraeger": "Klärschlamm", "art": null },
+      { "fall": "M8 fehlender Energieträger ist kein Solar", "energietraeger": null, "art": null },
+      { "fall": "M9 Groß und Klein zählt", "energietraeger": "biomasse", "art": null }
+    ]
+  }
 }

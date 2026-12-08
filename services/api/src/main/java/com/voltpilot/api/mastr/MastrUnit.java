@@ -36,6 +36,11 @@ public record MastrUnit(
         String locationNumber,
         String operatorNumber) {
 
-    /** Storage units are ALSO SEE-numbered; the registry data tells them apart. */
-    public enum Kind { SOLAR, STORAGE }
+    /**
+     * Storage units are ALSO SEE-numbered; the registry data tells them apart. {@code ERZEUGER} is every other
+     * generating unit (Biomasse, Wind, Wasser, Erdgas …): its Energieträger travels in {@code plantTypeLabel}, and
+     * {@code AusstattungRegel.artAusMastrEnergietraeger} turns it into an Ausstattung art (Konzept Anlagenarten P6) -
+     * it is never a solar unit.
+     */
+    public enum Kind { SOLAR, STORAGE, ERZEUGER }
 }

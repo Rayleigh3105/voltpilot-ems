@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { History, HistoryBucket, OverviewSite } from './api';
-import { standText, statusZeile, tagesKurve, ueberAnlagen, uebersichtBloecke, type OffeneMeldung } from './kundenUebersicht';
+import { anlagenKarten, standText, statusZeile, tagesKurve, ueberAnlagen, uebersichtBloecke, type OffeneMeldung } from './kundenUebersicht';
+import type { Overview } from './api';
+import { ausstattungFaehigkeiten, type AusstattungArtId } from './ausstattung';
 
 function eimer(start: Date, pv: number, load: number): HistoryBucket {
   return {
@@ -141,5 +143,30 @@ describe('Statuszeile und Wörter', () => {
     expect(ueberAnlagen(2, 3)).toBe('2 von 3 Anlagen');
     expect(standText('2026-09-10T09:59:40Z', now)).toBe('Stand: gerade eben');
     expect(standText('2026-09-10T09:55:00Z', now)).toBe('Stand: vor 5 Min.');
+  });
+});
+
+describe('anlagenKarten - die erste Zahl folgt der Ausstattung (Konzept Anlagenarten P4)', () => {
+  const now = new Date('2026-12-08T12:00:00Z');
+  const live = { ts: '2026-12-08T11:59:30Z', pvKw: 0, loadKw: 3.4, gridKw: -212.5, socPct: null };
+  const anlage = (id: string, name: string): OverviewSite =>
+    ({ id, name, deviceCount: 1, onlineCount: 1, waitingCount: 0, lastSeenAt: live.ts, live, devices: [] }) as unknown as OverviewSite;
+  const overview = { sites: [anlage('a', 'Biogas Engelhardt'), anlage('b', 'Haus Pilsting'), anlage('c', 'Wohnung')] } as unknown as Overview;
+  const stand = (arten: AusstattungArtId[]) => ({ arten, quelle: 'angabe' as const, faehigkeiten: ausstattungFaehigkeiten(arten) });
+  const erste = (ausstattungen?: Map<string, ReturnType<typeof stand>>) =>
+    Object.fromEntries(anlagenKarten({ overview, aggregat: null, historien: null, now, ausstattungen }).map((k) => [k.name, k.zahlen[0]]));
+
+  it('Engelhardt: Einspeisung statt „Sonne 0 kW“; PV-Haushalt: Sonne; ohne PV: Verbrauch', () => {
+    const z = erste(new Map([
+      ['a', stand(['bhkw'])],
+      ['b', stand(['solar', 'batteriespeicher'])],
+      ['c', stand(['wallbox', 'waermepumpe'])],
+    ]));
+    expect(z['Biogas Engelhardt']).toEqual({ name: 'Einspeisung', wert: '212,5\u00a0kW' });
+    expect(z['Haus Pilsting']).toEqual({ name: 'Sonne', wert: '0,0\u00a0kW' });
+    expect(z['Wohnung']).toEqual({ name: 'Verbrauch', wert: '3,4\u00a0kW' });
+  });
+  it('ohne Ausstattung (Bestand, nicht geladen) bleibt jede Karte bei „Sonne“', () => {
+    for (const z of Object.values(erste())) expect(z.name).toBe('Sonne');
   });
 });

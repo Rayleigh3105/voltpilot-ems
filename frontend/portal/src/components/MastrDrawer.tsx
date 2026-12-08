@@ -1,4 +1,6 @@
 import { Recht } from './Recht';
+import { ausstattungArt } from '../ausstattung';
+import { angabeAusRegister } from '../ausstattungRegister';
 import { useEffect, useState } from 'react';
 import { Badge } from '../../designsystem/components/core/Badge';
 import { Button } from '../../designsystem/components/core/Button';
@@ -50,6 +52,11 @@ const RICHTUNGEN = [
   { value: '315', label: 'Nord-West' },
 ];
 
+/** Das Wort einer Erzeugungseinheit: ihre Art, sonst der Energieträger des Registers. */
+function erzeugerWort(p: MastrPreview): string {
+  return p.art ? ausstattungArt(p.art).wort : p.plantType ?? 'Erzeugungseinheit';
+}
+
 function PreviewCard({
   preview,
   auswahl,
@@ -59,6 +66,8 @@ function PreviewCard({
   auswahl?: { gewaehlt: boolean; onToggle: () => void; grund: string | null };
 }) {
   const isPv = preview.kind === 'pv';
+  // Konzept Anlagenarten P6: jede andere Erzeugungseinheit (BHKW, Wind, Wasser …) - nie als Speicher gezeigt.
+  const erzeuger = preview.kind === 'erzeuger';
   return (
     <div style={{ border: '1px solid var(--vp-border)', borderRadius: 'var(--vp-radius-md)', padding: 'var(--vp-space-4)', marginBottom: 'var(--vp-space-3)' }}>
       <div style={{ display: 'flex', gap: 'var(--vp-space-2)', alignItems: 'center', marginBottom: 'var(--vp-space-3)', flexWrap: 'wrap' }}>
@@ -71,7 +80,7 @@ function PreviewCard({
             aria-label={`${preview.mastrNummer} übernehmen`}
           />
         )}
-        <Badge variant="tint">{isPv ? 'PV-Anlage' : 'Batteriespeicher'}</Badge>
+        <Badge variant="tint">{isPv ? 'PV-Anlage' : erzeuger ? erzeugerWort(preview) : 'Batteriespeicher'}</Badge>
         {preview.status && (
           <Badge variant={preview.status === 'In Betrieb' ? 'ok' : 'warn'} dot>
             {preview.status}
@@ -112,6 +121,11 @@ function PreviewCard({
                 <td>{preview.tiltLabel ?? NOT_IN_REGISTRY}</td>
               </tr>
             </>
+          ) : erzeuger ? (
+            <tr>
+              <th scope="row">Leistung</th>
+              <td>{preview.powerKw != null ? fmtNum(preview.powerKw, 'kW', 1) : NOT_IN_REGISTRY}</td>
+            </tr>
           ) : (
             <>
               <tr>
@@ -144,6 +158,13 @@ function PreviewCard({
           </tr>
         </tbody>
       </table>
+      {erzeuger && (
+        <p className="vp-note" style={{ marginBottom: 0 }}>
+          {preview.art
+            ? `Übernommen wird „${erzeugerWort(preview)}“ in die Ausstattung Ihrer Anlage. Leistungsdaten dazu speichert VoltPilot nicht.`
+            : `„${preview.plantType ?? 'Dieser Energieträger'}“ gehört zu keiner Art der Ausstattung - übernommen wird davon nichts.`}
+        </p>
+      )}
       {preview.warnings.map((w) => (
         <div key={w} className="vp-alert vp-alert-info" style={{ marginBottom: 0 }}>
           {w}
@@ -286,7 +307,7 @@ export function MastrDrawer({
             tiltDeg: richtung ? richtung.tiltDeg : p.tiltDeg,
             commissionedOn: p.commissionedOn,
           });
-        } else {
+        } else if (p.kind === 'storage') {
           input.storage!.push({
             mastrNummer: p.mastrNummer,
             capacityKwh: p.storageCapacityKwh,
@@ -298,7 +319,16 @@ export function MastrDrawer({
       }
       if (input.pv!.length === 0) delete input.pv;
       if (input.storage!.length === 0) delete input.storage;
-      const einheiten = await api.mastrLokationApply(site.id, input);
+      // Nur Erzeugungseinheiten ohne PV und Speicher gewählt: es gibt keine Register-Einheit zu speichern.
+      const einheiten = input.pv || input.storage
+        ? await api.mastrLokationApply(site.id, input)
+        : await api.registerEinheiten(site.id);
+      // Konzept Anlagenarten P6: die Arten der gewählten Einheiten füllen die Angabe (`PUT …/ausstattung`). Scheitert
+      // nur dieser Schritt, sind die Einheiten trotzdem gespeichert.
+      await angabeAusRegister(
+        site.id,
+        gefunden.filter((e) => gewaehlt.has(e.vorschau.mastrNummer)).map((e) => e.vorschau),
+      ).catch(() => null);
       setSchritt('fertig');
       onApplied(einheiten);
     } catch (e) {
