@@ -4,6 +4,7 @@
   "ziel": "ramips/mt76x8",
   "arch": "mipsel_24kc",
   "gepinnt_am": "2026-11-26",
+  "nachgepinnt": "2026-12-08: openvpn-mbedtls-2.7.8-r1.apk - OpenWrt hat die Datei am 06.12.2026 unter demselben Namen gegen mbedTLS 3.6.8 neu gebaut (Index packages.adb vom 06.12.2026, Signatur 0x1D53D1877742E911 geprueft; entpackt unterscheidet sie sich vom alten Pin 87ad649e... nur im eingebauten Versionstext mbed TLS 3.6.7 -> 3.6.8). Die alte Datei liefert die Quelle nicht mehr; Fassung 2.7.8-r1 und Abhaengigkeiten unveraendert.",
   "pakete": [
     {
       "datei": "kmod-tun-6.12.94-r1.apk",
@@ -43,7 +44,7 @@
     },
     {
       "datei": "openvpn-mbedtls-2.7.8-r1.apk",
-      "sha256": "87ad649ed2f7304a6bd65d12803e7662ecf6b55114bc9044ed2541ef918b71a7",
+      "sha256": "1903b5d5a17ec6dffa7d5fcf939be9cc87c1f216cb8b61b40b3e7e4bbd7418ec",
       "groesse": 211647,
       "quelle": "https://downloads.openwrt.org/releases/25.12.5/packages/mipsel_24kc/packages/openvpn-mbedtls-2.7.8-r1.apk"
     }
