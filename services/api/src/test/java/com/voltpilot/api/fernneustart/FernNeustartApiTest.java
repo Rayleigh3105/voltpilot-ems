@@ -57,6 +57,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 class FernNeustartApiTest {
 
     private static final String APP_USER = "voltpilot_app";
+    private static final String ADMIN_USER = "voltpilot_admin";
     private static final String APP_PW = "voltpilot_app_test_pw";
     private static final String BERLIN_SITE = "00000000-0000-0000-0000-000000000002";
     private static final String TENANT_A = "00000000-0000-0000-0000-000000000001";
@@ -212,8 +213,13 @@ class FernNeustartApiTest {
         assertThat(queryLong("SELECT count(*) FROM information_schema.role_table_grants WHERE table_name = "
                 + "'fern_neustart_auftrag' AND grantee = '" + APP_USER + "'")).as("die App-Rolle hat kein Recht")
                 .isZero();
+        // Die Eigentümerin (Migrationsrolle) führt alle Rechte implizit; sie hält der Trigger oben auf.
         assertThat(queryLong("SELECT count(*) FROM information_schema.role_table_grants WHERE table_name = "
-                + "'fern_neustart_auftrag' AND privilege_type = 'DELETE'")).as("niemand darf löschen").isZero();
+                + "'fern_neustart_auftrag' AND privilege_type = 'DELETE' AND grantee IN ('" + APP_USER + "', '"
+                + ADMIN_USER + "')")).as("weder App- noch Admin-Rolle darf löschen").isZero();
+        assertThat(queryLong("SELECT count(*) FROM information_schema.role_table_grants WHERE table_name = "
+                + "'fern_neustart_auftrag' AND grantee = '" + ADMIN_USER + "' AND privilege_type IN "
+                + "('SELECT', 'INSERT', 'UPDATE')")).as("die Admin-Rolle liest, legt an, schreibt fort").isEqualTo(3);
     }
 
     // ------------------------------------------------------------------ Prüfungen
@@ -277,7 +283,7 @@ class FernNeustartApiTest {
         assertThat(zeilen(deviceId)).isEqualTo(3);
 
         // Ausgebaut: kein Auftrag mehr.
-        exec("UPDATE device SET ausgebaut_am = now() WHERE id = '" + deviceId + "'");
+        exec("UPDATE device SET status = 'ausgebaut', ausgebaut_am = now() WHERE id = '" + deviceId + "'");
         assertCode(post(admin, ref, Map.of("stufe", "programm", "bestaetigtFuer", ref)), 409, "ausgebaut");
     }
 
