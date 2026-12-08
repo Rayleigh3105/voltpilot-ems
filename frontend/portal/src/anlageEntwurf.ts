@@ -3,6 +3,7 @@ import { currentUser } from './auth';
 import type { OrtWahl } from './anlageOrt';
 import type { PlantKind, TarifArt } from './api';
 import type { AnlegeArt } from './anlegeNurMessen';
+import { istAusstattungArt, type AusstattungArtId } from './ausstattung';
 
 /**
  * Der Entwurf des Anlege-Flusses im Browser (Anlage-Flow a1, Paket 3, F9): Neuladen, ein Netzaussetzer
@@ -38,13 +39,35 @@ export interface AdressEntwurf {
   netzladen: boolean;
 }
 
-/** Schritt 3: Solar und Speicher (`AnlageBestaetigen.tsx`). */
+/**
+ * Schritt 3: was zur Anlage gehört und die Zahlen dazu (`AnlageBestaetigen.tsx`, Konzept Anlagenarten P3).
+ * `arten` ist die Auswahl; ein Entwurf von vor P3 trägt stattdessen `solarAn`/`speicherAn` und wird als
+ * „Solar gewählt“ / „Batteriespeicher gewählt“ gelesen (`entwurfArten`).
+ */
 export interface TeileEntwurf {
-  solarAn: boolean;
-  speicherAn: boolean;
+  arten?: AusstattungArtId[];
+  /** Vor P3: Solar gewählt. */
+  solarAn?: boolean;
+  /** Vor P3: Speicher gewählt. */
+  speicherAn?: boolean;
   kwp: string;
   kwh: string;
   kw: string;
+  /** Elektrische Leistung des BHKW in kW (seit P3). */
+  bhkwKw?: string;
+}
+
+/**
+ * Die Auswahl eines Entwurfs - auch eines von vor P3 (`solarAn`/`speicherAn`). `null`, wenn der Entwurf keine Wahl
+ * trägt: dann gilt beim Wiederkommen die Vorwahl aus der Route, nicht eine leere Auswahl.
+ */
+export function entwurfArten(e: TeileEntwurf | null | undefined): AusstattungArtId[] | null {
+  if (!e) return null;
+  if (Array.isArray(e.arten)) return e.arten.filter(istAusstattungArt);
+  const alt: AusstattungArtId[] = [];
+  if (e.solarAn) alt.push('solar');
+  if (e.speicherAn) alt.push('batteriespeicher');
+  return alt.length > 0 ? alt : null;
 }
 
 export interface AnlageEntwurf {

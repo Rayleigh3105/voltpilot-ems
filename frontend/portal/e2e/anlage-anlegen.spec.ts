@@ -2,6 +2,13 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import type { Funktionen, StandortAmStichtag, StandorteAmStichtag, Unternehmen } from '../src/api';
+import {
+  ausstattungFaehigkeiten,
+  pruefeAusstattung,
+  wirksameAusstattung,
+  type AnlageAusstattung,
+  type AusstattungArtId,
+} from '../src/ausstattung';
 import { ahrenbergFunktionen, funktionWerkAhrenberg, funktionWerkLindach } from '../src/test/funktionenFixtures';
 import { ahrenbergHeute, ahrenbergUnternehmen, FIXTURE_IDS, werkAhrenberg, werkLindach } from '../src/test/standorteFixtures';
 
@@ -41,6 +48,22 @@ interface Cloud {
   standorteAngelegt?: Record<string, unknown>[];
   /** Der Kopf `Idempotency-Key` jeder Anlege-Anfrage (B3). */
   kennungen?: string[];
+  /** Jeder Körper von `PUT /api/v1/sites/{id}/ausstattung` (Konzept Anlagenarten P3). */
+  ausstattung?: { arten: AusstattungArtId[] | null }[];
+}
+
+/** Die Antwort der Route `…/ausstattung` (Vertrag `anlage-ausstattung-v1` §7) für eine neue Anlage ohne Beleg. */
+function ausstattungAntwort(angabe: AusstattungArtId[] | null): AnlageAusstattung {
+  const p = angabe ? pruefeAusstattung(angabe) : null;
+  const normal = p && p.gueltig ? p.normal : null;
+  const w = wirksameAusstattung(normal, []);
+  return {
+    arten: w.arten,
+    quelle: w.quelle,
+    angabe: normal ? { arten: normal, angegebenAm: '2026-12-08T13:00:00Z' } : null,
+    abgeleitet: [],
+    faehigkeiten: ausstattungFaehigkeiten(w.arten),
+  };
 }
 
 /** Ein Adressvorschlag wie `GET /api/v1/orte/suche` ihn liefert (OpenStreetMap-Adressen). */
@@ -162,6 +185,14 @@ async function verdrahte(page: Page, cloud: Cloud) {
       });
     }
     if (pfad === `/api/v1/sites/${NEU}/assets`) return json([]);
+    if (pfad === `/api/v1/sites/${NEU}/ausstattung` && methode === 'GET') return json(ausstattungAntwort(null));
+    if (pfad === `/api/v1/sites/${NEU}/ausstattung` && methode === 'PUT') {
+      const body = r.request().postDataJSON() as { arten: AusstattungArtId[] | null };
+      cloud.ausstattung?.push(body);
+      const p = body.arten ? pruefeAusstattung(body.arten) : null;
+      if (p && !p.gueltig) return json({ code: 'anfrage_ungueltig', grund: p.grund, message: 'Ungültige Ausstattung.' }, 400);
+      return json(ausstattungAntwort(body.arten));
+    }
     if (pfad === `/api/v1/sites/${NEU}/entities`) return json({ registry: null, entities: [], localSetup: [], staleOnDevice: [] });
     if (pfad === '/api/v1/devices') return json({ eintraege: [], teilansicht: null });
     return json({ code: 'nicht_gefunden', message: 'Nicht gefunden.' }, 404);
@@ -341,9 +372,17 @@ for (const breite of BREITEN) {
       }),
     ]);
 
+    // Konzept Anlagenarten P3: „Weiter“ ohne Wahl ist keine Angabe - der Grund steht an der Auswahl.
+    cloud.ausstattung = [];
+    await dialog.getByRole('button', { name: 'Weiter', exact: true }).click();
+    await expect(dialog.getByRole('alert')).toHaveText(/Bitte wählen Sie, was zu Ihrer Anlage gehört/);
+    await expect(dialog.getByRole('group', { name: 'Verbraucht Strom' })).toBeVisible();
+    await schweigt(page, 'Schritt 3 · ohne Wahl');
+    await dialog.getByRole('button', { name: 'Nichts davon – hier wird nur verbraucht' }).click();
     // Kein Fertig-Bildschirm (D7): „Weiter“ führt ohne Umweg zu den Messstellen (seit #1811 „Weiter“, nicht mehr „Stimmt so“).
     await dialog.getByRole('button', { name: 'Weiter', exact: true }).click();
     await expect(page.getByTestId('gemeldet')).toHaveText(`${NEU} → ${MESSSTELLEN_LINDACH}`);
+    expect(cloud.ausstattung).toEqual([{ arten: ['nur_verbrauch'] }]);
     expect(new URL(page.url()).hash).toBe(MESSSTELLEN_LINDACH);
   });
 
@@ -364,12 +403,15 @@ for (const breite of BREITEN) {
     await expect(dialog.getByRole('heading', { name: 'Ihre VoltPilot-Box' })).toBeVisible();
     await messeUndFotografiere(page, breite, 'steuern-2-box');
 
-    // Ohne Box: „Was haben Sie?“ - Solar und Speicher als Zahlen (Paket 2).
+    // Ohne Box: „Was gehört zu Ihrer Anlage?“ - die neun Arten des Vertrags, Zahlen nur für Solar, Speicher und
+    // BHKW (Konzept Anlagenarten P3; vorher „Was haben Sie?“ mit Solar und Speicher, Paket 2).
     await dialog.getByRole('button', { name: 'Box ist noch nicht da – später verbinden' }).click();
-    await expect(dialog.getByRole('heading', { name: 'Was haben Sie?' })).toBeVisible();
-    await dialog.getByRole('button', { name: 'Speicher' }).click();
+    await expect(dialog.getByRole('heading', { name: 'Was gehört zu Ihrer Anlage?' })).toBeVisible();
+    await expect(dialog.getByRole('group', { name: 'Verbraucht Strom – lässt sich steuern' })).toBeVisible();
+    await dialog.getByRole('button', { name: /^Batteriespeicher/ }).click();
+    await expect(dialog.getByLabel('Kapazität (kWh)')).toBeVisible();
     await messeUndFotografiere(page, breite, 'steuern-3-anlage');
-    await dialog.getByRole('button', { name: 'Speicher' }).click();
+    await dialog.getByRole('button', { name: /^Batteriespeicher/ }).click();
     // Kein Fertig-Bildschirm (D7): ins Cockpit der neuen Anlage.
     await dialog.getByRole('button', { name: 'Später ergänzen' }).click();
     await expect(page.getByTestId('gemeldet')).toHaveText(`${NEU} → #/anlage/${NEU}`);

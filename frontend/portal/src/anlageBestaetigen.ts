@@ -100,7 +100,27 @@ export function pruefeKwp(text: string): Pruefung {
   return { ok: true, wert };
 }
 
-/** Kapazität und Leistung des Speichers: beide Pflicht, sobald „Speicher“ gewählt ist. */
+/**
+ * Die elektrische Leistung des BHKW in kW (Konzept Anlagenarten P3): freiwillig wie die kWp - leer ist keine Zahl,
+ * sonst über 0 und höchstens zwei Nachkommastellen (`SaveBhkwRequest`).
+ */
+export function pruefeBhkwKw(text: string): Pruefung {
+  if (!text.trim()) return { ok: true, wert: null };
+  const wert = zahl(text);
+  if (wert == null || wert <= 0) {
+    return { ok: false, satz: 'Bitte geben Sie die elektrische Leistung als Zahl über 0 kW an, z. B. 100.' };
+  }
+  if (stellen(text) > 2 || wert >= 100_000) return { ok: false, satz: 'Höchstens zwei Nachkommastellen, z. B. 100 kW.' };
+  return { ok: true, wert };
+}
+
+/** Das BHKW, wie es die Anlagen-Daten schon kennen - `null`, wenn keine Leistung eingetragen ist. */
+export function bekanntesBhkw(assets: readonly SiteAsset[] | null): { kw: number } | null {
+  const b = (assets ?? []).find((a) => a.type === 'bhkw');
+  return b?.bhkwCapacityKw != null && b.bhkwCapacityKw > 0 ? { kw: b.bhkwCapacityKw } : null;
+}
+
+/** Kapazität und Leistung des Speichers: beide Pflicht, sobald eine der beiden Zahlen eingetragen ist. */
 export function pruefeSpeicher(kwh: string, kw: string): { kwh?: string; kw?: string; werte?: { kwh: number; kw: number } } {
   const k = zahl(kwh);
   const l = zahl(kw);
@@ -126,4 +146,8 @@ export function registerortWarnung(preview: MastrPreview, plzDerAnlage: string |
 
 export function kwhText(kwh: number): string {
   return `${kwh.toLocaleString('de-DE', { maximumFractionDigits: 1 })} kWh`;
+}
+
+export function kwText(kw: number): string {
+  return `${kw.toLocaleString('de-DE', { maximumFractionDigits: 1 })} kW`;
 }

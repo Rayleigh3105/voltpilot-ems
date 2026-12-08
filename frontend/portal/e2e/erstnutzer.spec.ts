@@ -1,6 +1,7 @@
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
+import { ausstattungFaehigkeiten, pruefeAusstattung, wirksameAusstattung, type AusstattungArtId } from '../src/ausstattung';
 
 /**
  * Der Erstnutzer-Fluss nach Konzept a1 (Paket 0-3), bei 390 und 1440 px, gegen eine per `page.route`
@@ -100,6 +101,8 @@ interface Cloud {
   /** Was die Box meldet (`/entities` → `localSetup`) - sie meldet sich im Hintergrund. */
   gemeldet: unknown[];
   posts: { pfad: string; body: unknown; kennung: string | null }[];
+  /** Die Angabe der Ausstattung (Konzept Anlagenarten P3) - `undefined`/`null`: keine. */
+  ausstattung?: AusstattungArtId[] | null;
 }
 
 const FRONIUS = {
@@ -166,6 +169,25 @@ async function verdrahte(page: Page, cloud: Cloud) {
   await page.route(`**/api/v1/sites/${ANLAGE.id}/telemetry**`, (r) =>
     json(r, cloud.telemetrie ? [{ ts: new Date().toISOString(), deviceId: 'box', metric: 'pv_power_kw', value: 3.2 }] : []),
   );
+  // Konzept Anlagenarten P3: Schritt 3 speichert die Auswahl an der Anlage (Vertrag `anlage-ausstattung-v1` §7);
+  // eine neue Anlage hat keinen Beleg, ohne Angabe ist sie unbekannt (`arten: null`).
+  await page.route(`**/api/v1/sites/${ANLAGE.id}/ausstattung`, (r) => {
+    if (r.request().method() === 'PUT') {
+      const body = r.request().postDataJSON() as { arten: AusstattungArtId[] | null };
+      cloud.posts.push({ pfad: 'ausstattung', body, kennung: null });
+      const p = body.arten ? pruefeAusstattung(body.arten) : null;
+      if (p && !p.gueltig) return json(r, { code: 'anfrage_ungueltig', grund: p.grund, message: 'Ungültig.' }, 400);
+      cloud.ausstattung = p && p.gueltig ? p.normal : null;
+    }
+    const w = wirksameAusstattung(cloud.ausstattung ?? null, []);
+    return json(r, {
+      arten: w.arten,
+      quelle: w.quelle,
+      angabe: cloud.ausstattung ? { arten: cloud.ausstattung, angegebenAm: '2026-12-08T13:00:00Z' } : null,
+      abgeleitet: [],
+      faehigkeiten: ausstattungFaehigkeiten(w.arten),
+    });
+  });
   // Box verbinden Runde 1 (#1811): Schritt 3 bucht die von Hand eingetragenen kWp selbst, nicht mehr über `adopt`.
   await page.route(`**/api/v1/sites/${ANLAGE.id}/pv`, (r) => {
     cloud.posts.push({ pfad: 'pv', body: r.request().postDataJSON(), kennung: null });
@@ -320,9 +342,11 @@ for (const breite of BREITEN) {
     await expect(page.getByLabel('Leistung der Solarmodule (kWp)')).toHaveValue('9,8');
     await ohneQuerlauf(page, breite, 'erst-8-wiederhergestellt');
     await page.getByRole('button', { name: 'Weiter', exact: true }).click();
-    // Die kWp werden von Hand gebucht (`PUT .../pv`), kein gemeldeter Erzeuger mehr beteiligt.
+    // Die kWp werden von Hand gebucht (`PUT .../pv`), kein gemeldeter Erzeuger mehr beteiligt; davor die Auswahl
+    // an der Anlage (Konzept Anlagenarten P3).
     await expect.poll(() => cloud.posts.at(-1)?.pfad).toBe('pv');
     expect(cloud.posts.at(-1)?.body).toMatchObject({ capacityKwp: 9.8 });
+    expect(cloud.posts.at(-2)).toMatchObject({ pfad: 'ausstattung', body: { arten: ['solar'] } });
 
     // 4 · Ende im Cockpit, wie es ist - kein Vollbild-Assistent mehr; mit den ersten Werten die Karte darüber.
     await expect(page.getByRole('heading', { name: 'Willkommen bei VoltPilot' })).toHaveCount(0);

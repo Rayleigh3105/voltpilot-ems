@@ -4,6 +4,8 @@ export type IconName =
   | 'dashboard'
   | 'pole'
   | 'heatpump'
+  | 'wind'
+  | 'waves'
   | 'car'
   | 'plug'
   | 'thermometer'

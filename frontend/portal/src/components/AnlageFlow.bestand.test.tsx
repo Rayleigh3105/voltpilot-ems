@@ -6,6 +6,7 @@ import { anlageRoute } from '../nav';
 import { ahrenbergFunktionen } from '../test/funktionenFixtures';
 import { bestandEineAnlage, FIXTURE_IDS } from '../test/standorteFixtures';
 import { flussHtml, leereKomponenten, neueAnlage, neueBox, ruhe } from '../test/anlegeFlussFixtures';
+import { mockAusstattung } from '../test/ausstattungFixtures';
 
 /**
  * Bestandsschutz des Anlege-Flusses eines Kunden MIT Steuern (Werk Ahrenberg spricht von Steuern, Halle 1
@@ -53,6 +54,8 @@ function kundeMitSteuern() {
   vi.spyOn(api, 'claimDevice').mockResolvedValue(neueBox);
   vi.spyOn(api, 'listDevices').mockResolvedValue({ eintraege: [], teilansicht: null } as never);
   vi.spyOn(api, 'siteAssets').mockResolvedValue([]);
+  // Konzept Anlagenarten P3: Schritt 3 liest die Ausstattung - ohne Angabe unbekannt, nichts vorgewählt.
+  mockAusstattung();
   vi.spyOn(api, 'siteEntities').mockResolvedValue(leereKomponenten);
   return { createSite };
 }
@@ -107,6 +110,8 @@ describe('Anlege-Fluss eines Kunden mit Steuern — Zeichen für Zeichen (Stand 
     await expect(box).toMatchFileSnapshot('./__snapshots__/anlage-bestand-geraet.html');
     await expect(anlage).toMatchFileSnapshot('./__snapshots__/anlage-bestand-anlage.html');
 
+    // Seit P3 (Konzept Anlagenarten) ist eine leere Auswahl keine Angabe - eine Art gewählt, dann ins Cockpit.
+    fireEvent.click(screen.getByRole('button', { name: 'Solar' }));
     fireEvent.click(screen.getByRole('button', { name: 'Weiter' }));
     await waitFor(() => expect(onDone).toHaveBeenCalledWith(anlageRoute('s-neu')));
   });

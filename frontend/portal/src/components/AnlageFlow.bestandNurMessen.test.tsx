@@ -6,6 +6,7 @@ import { standortMessstellenRoute } from '../nav';
 import { ahrenbergFunktionen, funktionWerkLindach } from '../test/funktionenFixtures';
 import { ahrenbergHeute, werkLindach } from '../test/standorteFixtures';
 import { flussHtml, leereKomponenten, neueAnlage, neueBox, ruhe } from '../test/anlegeFlussFixtures';
+import { mockAusstattung } from '../test/ausstattungFixtures';
 
 /**
  * Bestandsschutz des Modus „nur messen" (PR 806) für den Knopf „Messanlage anlegen"
@@ -49,6 +50,8 @@ function messkunde() {
   vi.spyOn(api, 'claimDevice').mockResolvedValue(neueBox);
   vi.spyOn(api, 'listDevices').mockResolvedValue({ eintraege: [], teilansicht: null } as never);
   vi.spyOn(api, 'siteAssets').mockResolvedValue([]);
+  // Konzept Anlagenarten P3: Schritt 3 liest die Ausstattung - ohne Angabe unbekannt, nichts vorgewählt.
+  mockAusstattung();
   vi.spyOn(api, 'siteEntities').mockResolvedValue(leereKomponenten);
 }
 
@@ -86,6 +89,8 @@ describe('Anlege-Fluss eines Messkunden ohne Vorbelegung — Zeichen für Zeiche
     const { box, anlage } = await bisZurAnlage();
     await expect(box).toMatchFileSnapshot('./__snapshots__/anlage-nur-messen-bestand-geraet.html');
     await expect(anlage).toMatchFileSnapshot('./__snapshots__/anlage-nur-messen-bestand-anlage.html');
+    // Seit P3 (Konzept Anlagenarten) ist eine leere Auswahl keine Angabe - „Nichts davon“ ist eine.
+    fireEvent.click(screen.getByRole('button', { name: 'Nichts davon – hier wird nur verbraucht' }));
     fireEvent.click(screen.getByRole('button', { name: 'Weiter' }));
     await waitFor(() => expect(onDone).toHaveBeenCalledWith(standortMessstellenRoute(werkLindach().id)));
     // Die Karte „Ihre Anlage ist live“ spricht von Ersparnis - ein Messkunde bekommt sie nicht.

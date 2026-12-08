@@ -7,6 +7,7 @@ import { DIALOG_TITEL } from '../standorte';
 import { ahrenbergHeute, ahrenbergUnternehmen, bestandEineAnlage, FIXTURE_IDS } from '../test/standorteFixtures';
 import { setSelbstauskunft } from '../rollen';
 import { rechteSeed } from '../test/rollenFixtures';
+import { mockAusstattung } from '../test/ausstattungFixtures';
 
 /**
  * UEMS AP-02 IP-8 — Bestandsschutz der Gruppe „Anlage“: ein Kunde, dessen Anlage
@@ -22,6 +23,10 @@ import { rechteSeed } from '../test/rollenFixtures';
  * Zeile „Anschlussgrenze" direkt nach „Einspeisegrenze" (Konzept-Entscheid, nicht gefunden) - mit
  * `vitest -u` gegen den aktuellen Produktstand neu geschrieben; der Zeichenvergleich alt/neu zeigt
  * nur das eine eingefügte `<li>`.
+ *
+ * **Konzept Anlagenarten P5 (08.12.2026, AK-1 A):** beide Dateien bekommen genau EINE neue Zeile „Ausstattung" nach
+ * „Name" (hier ohne Angabe und ohne Beleg: „Noch nicht angegeben") - wieder mit `vitest -u` neu geschrieben, der
+ * Zeichenvergleich alt/neu zeigt nur das eine angehängte `<li>`; die fünf Zeilen davor bleiben Byte für Byte.
  */
 
 vi.mock('leaflet', () => {
@@ -100,6 +105,7 @@ async function karte(site: Site, standorte: () => Promise<StandorteAmStichtag>) 
   vi.spyOn(api, 'supplyPrice').mockResolvedValue(null as never);
   vi.spyOn(api, 'schedule').mockRejectedValue(new Error('kein Plan'));
   vi.spyOn(api, 'standorte').mockImplementation(standorte);
+  mockAusstattung();
   render(
     <TechnikSection
       site={site}

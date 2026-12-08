@@ -3,6 +3,7 @@ import { heuteBerlin } from '../preisGiltAb';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { StammdatenEditForm, TechnikSection } from './AnlageTechnik';
 import {
+  ApiError,
   type Device,
   type EinheitGeraet,
   type Einspeiseverguetung,
@@ -17,6 +18,8 @@ import { api } from '../apiVoll';
 import { setSelbstauskunft } from '../rollen';
 import { rechteSeed } from '../test/rollenFixtures';
 import { buettner, buettnerNv } from '../test/anlagensteuerungFixtures';
+import { ausstattungApi } from '../ausstattungApi';
+import { ausstattungStand, mockAusstattung } from '../test/ausstattungFixtures';
 
 // Leaflet (pulled in via LocationMap) needs real layout that jsdom lacks -
 // mock it like LocationMap.test.tsx does; the map itself is not under test.
@@ -1531,5 +1534,135 @@ describe('Solaranlage · S5 (Zuordnung zu Wechselrichtern, "fehlt eine Einheit?"
     expect(within(dialog).getByText('Wechselrichter Dach')).toBeInTheDocument();
     restore();
     entfernen.mockRestore();
+  });
+});
+
+describe('Einstellungen · Ausstattung (Konzept Anlagenarten P5)', () => {
+  it('ohne Angabe: die Zeile sagt „Noch nicht angegeben“ - keine Annahme, kein Solar (Bestandsanlage ohne Angabe)', async () => {
+    const m = mockAusstattung();
+    const { restore } = await renderEinstellungen();
+    await waitFor(() => expect(zeile('Ausstattung')).toHaveTextContent('Noch nicht angegeben'));
+    restore();
+    m.ausstattung.mockRestore();
+    m.angeben.mockRestore();
+  });
+
+  it('abgeleitet: die Zeile nennt die Arten und woher; das Blatt wählt sie vor', async () => {
+    const m = mockAusstattung(ausstattungStand(null, [{ art: 'solar', belege: ['asset'] }, { art: 'batteriespeicher', belege: ['geraet'] }]));
+    const { restore } = await renderEinstellungen();
+    await waitFor(() => expect(zeile('Ausstattung')).toHaveTextContent('Solar · Batteriespeicher'));
+    expect(zeile('Ausstattung')).toHaveTextContent('Aus Ihren Geräten und Anlagen-Daten übernommen');
+    const dialog = await blatt('Ausstattung');
+    expect(within(dialog).getByRole('heading', { name: 'Was gehört zu Ihrer Anlage?' })).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: /^Solar/ })).toHaveAttribute('aria-pressed', 'true');
+    // Der Speicher ist ein Gerät der Anlage (Befund) - das steht an seinem Knopf.
+    expect(within(dialog).getByRole('button', { name: /^Batteriespeicher/ })).toHaveTextContent('Gerät der Anlage');
+    expect(within(dialog).getByRole('button', { name: /^Wallbox/ })).toHaveAttribute('aria-pressed', 'false');
+    // Ohne Angabe gibt es nichts zurückzunehmen.
+    expect(within(dialog).queryByRole('button', { name: 'Angabe zurücknehmen' })).toBeNull();
+    restore();
+    m.ausstattung.mockRestore();
+    m.angeben.mockRestore();
+  });
+
+  it('Prüffall Engelhardt: Solar → BHKW zeigt vor dem Speichern, was wegfällt und was erscheint; gespeichert wird die Angabe', async () => {
+    const m = mockAusstattung(ausstattungStand(null, [{ art: 'solar', belege: ['asset'] }]));
+    const { restore } = await renderEinstellungen();
+    await waitFor(() => expect(zeile('Ausstattung')).toHaveTextContent('Solar'));
+    const dialog = await blatt('Ausstattung');
+    fireEvent.click(within(dialog).getByRole('button', { name: /^Solar/ }));
+    fireEvent.click(within(dialog).getByRole('button', { name: /^BHKW/ }));
+    const folgen = within(dialog).getByRole('status');
+    expect(folgen).toHaveTextContent('Sonnenprognose');
+    expect(folgen).toHaveTextContent('„Anlagensteuerung“ unter „Gerät hinzufügen“');
+    expect(folgen).toHaveTextContent('Für BHKW / Biogas rechnet VoltPilot noch keine Prognose.');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Speichern' }));
+    await waitFor(() => expect(m.angeben).toHaveBeenCalledWith('s-1', ['bhkw']));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(zeile('Ausstattung')).toHaveTextContent('BHKW / Biogas');
+    expect(screen.getByText('Gespeichert: BHKW / Biogas.')).toBeInTheDocument();
+    // „Rückgängig“ stellt den vorigen Stand her - hier: keine Angabe (die Ableitung gilt wieder).
+    fireEvent.click(screen.getByRole('button', { name: 'Rückgängig' }));
+    await waitFor(() => expect(m.angeben).toHaveBeenLastCalledWith('s-1', null));
+    await waitFor(() => expect(zeile('Ausstattung')).toHaveTextContent('Aus Ihren Geräten und Anlagen-Daten übernommen'));
+    restore();
+    m.ausstattung.mockRestore();
+    m.angeben.mockRestore();
+  });
+
+  it('„Nur Verbrauch“ steht allein - die Route würde es auch ablehnen; leer ist keine Angabe', async () => {
+    const m = mockAusstattung(ausstattungStand(['wallbox']));
+    const { restore } = await renderEinstellungen();
+    await waitFor(() => expect(zeile('Ausstattung')).toHaveTextContent('Wallbox'));
+    const dialog = await blatt('Ausstattung');
+    fireEvent.click(within(dialog).getByRole('button', { name: /^Wallbox/ }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Speichern' }));
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Bitte wählen Sie');
+    expect(m.angeben).not.toHaveBeenCalled();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Nichts davon – hier wird nur verbraucht' }));
+    expect(within(dialog).queryByRole('alert')).toBeNull();
+    expect(within(dialog).getByRole('button', { name: /^Wallbox/ })).toHaveAttribute('aria-pressed', 'false');
+    restore();
+    m.ausstattung.mockRestore();
+    m.angeben.mockRestore();
+  });
+
+  it('Angabe zurücknehmen schickt `arten: null` und sagt vorher, was danach gilt', async () => {
+    const m = mockAusstattung(ausstattungStand(['waermepumpe', 'wallbox']));
+    const { restore } = await renderEinstellungen();
+    await waitFor(() => expect(zeile('Ausstattung')).toHaveTextContent('Wallbox · Wärmepumpe'));
+    const dialog = await blatt('Ausstattung');
+    expect(within(dialog).getByText(/danach ist die Ausstattung wieder unbekannt/)).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Angabe zurücknehmen' }));
+    await waitFor(() => expect(m.angeben).toHaveBeenCalledWith('s-1', null));
+    await waitFor(() => expect(zeile('Ausstattung')).toHaveTextContent('Noch nicht angegeben'));
+    expect(screen.getByText('Angabe zurückgenommen. Die Ausstattung ist wieder unbekannt.')).toBeInTheDocument();
+    restore();
+    m.ausstattung.mockRestore();
+    m.angeben.mockRestore();
+  });
+
+  it('ein 400 mit `grund` steht an der Auswahl, nicht als allgemeiner Fehler', async () => {
+    const m = mockAusstattung(ausstattungStand(['solar']));
+    m.angeben.mockRejectedValueOnce(new ApiError(400, 'ungültig', { grund: 'nicht_allein', message: '…' }));
+    const { restore } = await renderEinstellungen();
+    await waitFor(() => expect(zeile('Ausstattung')).toHaveTextContent('Solar'));
+    const dialog = await blatt('Ausstattung');
+    fireEvent.click(within(dialog).getByRole('button', { name: /^Wallbox/ }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Speichern' }));
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('„Nur Verbrauch“ steht allein.');
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    restore();
+    m.ausstattung.mockRestore();
+    m.angeben.mockRestore();
+  });
+
+  it('nicht lesbar ist nicht „nicht angegeben“: ein Fehler der Route zeigt sich als Fehler mit „Erneut laden“', async () => {
+    const lesen = vi.spyOn(ausstattungApi, 'ausstattung').mockRejectedValueOnce(new Error('weg')).mockResolvedValue(ausstattungStand(['bhkw']));
+    const { restore } = await renderEinstellungen();
+    await waitFor(() => expect(screen.getByText('Gerade nicht lesbar')).toBeInTheDocument());
+    expect(screen.queryByText('Noch nicht angegeben')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Erneut laden' }));
+    await waitFor(() => expect(zeile('Ausstattung')).toHaveTextContent('BHKW / Biogas'));
+    restore();
+    lesen.mockRestore();
+  });
+
+  it('ohne „anlage.verwalten“: der Wert bleibt lesbar, die Zeile öffnet nichts (Rechte wie die Route)', async () => {
+    const me = rechteSeed('JW').me;
+    const ohne = (rechte: readonly string[]) => rechte.filter((r) => r !== 'anlage.verwalten');
+    setSelbstauskunft({
+      ...me,
+      unternehmen_rechte: ohne(me.unternehmen_rechte),
+      standorte: me.standorte.map((s) => ({ ...s, rechte: ohne(s.rechte) })),
+    });
+    const m = mockAusstattung(ausstattungStand(['solar', 'batteriespeicher', 'wallbox']));
+    const { restore } = await renderEinstellungen();
+    const gruppe = document.getElementById('technik-anlage')!;
+    await waitFor(() => expect(within(gruppe).getByText('Solar · Batteriespeicher · Wallbox')).toBeInTheDocument());
+    expect(within(gruppe).queryByRole('button', { name: /^Ausstattung/ })).toBeNull();
+    restore();
+    m.ausstattung.mockRestore();
+    m.angeben.mockRestore();
   });
 });

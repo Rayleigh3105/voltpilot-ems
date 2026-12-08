@@ -9,7 +9,8 @@ P1 (Wort und Liste) und P2 (Speichern und Route). Begriff: [Glossar › Ausstatt
 
 Vektoren: [`anlage-ausstattung-vectors.json`](anlage-ausstattung-vectors.json). Zwillinge:
 `services/api/src/main/java/com/voltpilot/api/ausstattung/AusstattungRegel.java` (alle Abschnitte) und
-`frontend/portal/src/ausstattung.ts` (Liste, Prüfung einer Angabe, Fähigkeiten). Beide Tests lesen die Datei.
+`frontend/portal/src/ausstattung.ts` (Liste, Prüfung einer Angabe, Fähigkeiten, wirksame Ausstattung §5 nur als
+Vorschau). Beide Tests lesen die Datei.
 
 ## 1 · Die Arten (AK-2 A: alle neun ab dem ersten Bau)
 
@@ -94,6 +95,10 @@ Jedes andere Wort trägt nichts bei. Ohne jeden Beleg bleibt die Ausstattung **u
 Der Befund ergänzt die Angabe und hat Vorrang: eine gemessene PV-Anlage bleibt Solar, auch wenn „nur Verbrauch“
 angegeben ist. Stammdaten aus `asset` allein ergänzen eine Angabe nicht; sie sind selbst eine frühere Angabe
 (MaStR, Assistent).
+
+Das Portal rechnet §5 nur für die Vorschau unter Anlage › Einstellungen nach (`wirksameAusstattung`, gegen
+`wirksam` der Vektoren): was eine geänderte Angabe im Portal ändern würde, bevor sie gespeichert ist (P5). Gezeigt
+wird danach immer die Antwort der Route.
 
 ## 6 · Speichern
 

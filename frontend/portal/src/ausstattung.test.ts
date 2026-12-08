@@ -6,14 +6,17 @@ import {
   ausstattungFaehigkeiten,
   istAusstattungArt,
   pruefeAusstattung,
+  wirksameAusstattung,
   type AnlageAusstattung,
+  type AusstattungAbgeleitet,
   type AusstattungArtId,
 } from './ausstattung';
 
 /**
  * Zwilling von `AusstattungRegel.java` gegen `docs/contracts/anlage-ausstattung-vectors.json` (Vertrag
  * `anlage-ausstattung-v1.md`): die Liste der Arten mit allen Eigenschaften, die Prüfung einer Angabe und die
- * Fähigkeiten. Ableitung und wirksame Ausstattung prüft nur die API (`AusstattungVertragTest`).
+ * Fähigkeiten, dazu die wirksame Ausstattung (§5) für die Vorschau einer Änderung. Die Ableitung prüft nur die API
+ * (`AusstattungVertragTest`).
  */
 const VEKTOREN = JSON.parse(
   readFileSync(resolve(__dirname, '../../../docs/contracts/anlage-ausstattung-vectors.json'), 'utf8'),
@@ -22,6 +25,7 @@ const VEKTOREN = JSON.parse(
   vokabular: Record<string, string[]>;
   angaben: { fall: string; eingabe: string[]; gueltig: boolean; normal?: string[]; grund?: string }[];
   faehigkeiten: { fall: string; arten: AusstattungArtId[]; erwartet: Record<string, unknown> }[];
+  wirksam: { fall: string; angabe: AusstattungArtId[] | null; abgeleitet: AusstattungAbgeleitet[]; erwartet: unknown }[];
 };
 const OPENAPI = readFileSync(resolve(__dirname, '../../../docs/contracts/openapi.yaml'), 'utf8');
 
@@ -55,6 +59,10 @@ describe('Ausstattung (Vertrag anlage-ausstattung-v1)', () => {
 
   it.each(VEKTOREN.faehigkeiten)('Fähigkeiten $fall', (f) => {
     expect(ausstattungFaehigkeiten(f.arten)).toEqual(f.erwartet);
+  });
+
+  it.each(VEKTOREN.wirksam)('wirksam $fall', (f) => {
+    expect(wirksameAusstattung(f.angabe, f.abgeleitet)).toEqual(f.erwartet);
   });
 
   it('unbekannt ist keine Null: ohne Arten keine Fähigkeiten', () => {

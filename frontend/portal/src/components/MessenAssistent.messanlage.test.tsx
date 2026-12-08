@@ -12,6 +12,7 @@ import {
   funktionWerkLindach,
 } from '../test/funktionenFixtures';
 import { neueAnlage, neueBox, ruhe } from '../test/anlegeFlussFixtures';
+import { mockAusstattung } from '../test/ausstattungFixtures';
 import { ahrenbergHeute, ahrenbergUnternehmen, FIXTURE_IDS, werkAhrenberg, werkLindach } from '../test/standorteFixtures';
 import { MessenAssistent } from './MessenAssistent';
 
@@ -61,6 +62,7 @@ function speicher(): EntwurfSpeicher {
 let angelegt = false;
 let createSite: ReturnType<typeof vi.spyOn<typeof api, 'createSite'>>;
 let claimDevice: ReturnType<typeof vi.spyOn<typeof api, 'claimDevice'>>;
+let ausstattung: ReturnType<typeof mockAusstattung>;
 
 beforeEach(() => {
   angelegt = false;
@@ -90,6 +92,7 @@ beforeEach(() => {
     return neueAnlage;
   });
   claimDevice = vi.spyOn(api, 'claimDevice').mockResolvedValue(neueBox);
+  ausstattung = mockAusstattung();
 });
 
 afterEach(() => {
@@ -156,7 +159,11 @@ describe('MessenAssistent — „Messanlage anlegen" öffnet den Anlege-Fluss im
     // Schritt 3: Anlage - und danach ohne Fertig-Bildschirm zurück in den Assistenten (D7).
     expect(await within(fluss).findByText('So geht es weiter')).toBeInTheDocument();
     schweigt('Schritt 3 · Anlage');
+    // Konzept Anlagenarten P3: eine leere Auswahl ist keine Angabe - eine Halle, die nur verbraucht, sagt das.
+    fireEvent.click(within(fluss).getByRole('button', { name: 'Nichts davon – hier wird nur verbraucht' }));
+    schweigt('Schritt 3 · Anlage, gewählt');
     fireEvent.click(within(fluss).getByRole('button', { name: 'Weiter' }));
+    await waitFor(() => expect(ausstattung.angeben).toHaveBeenCalledWith(neueAnlage.id, ['nur_verbrauch']));
 
     // Zurück im Assistenten auf Schritt 2 — die neue Anlage steht da, keine Adresse gewechselt.
     await schritt2();

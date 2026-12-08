@@ -33,7 +33,7 @@ import {
   VOLTPILOT_ROW_NOTE,
   voltpilotRows,
 } from '../settingsSurface';
-import { VERAEUSSERUNGSFORM_FRAGE, VERAEUSSERUNGSFORM_LABEL, VERAEUSSERUNGSFORM_TIP } from '../glossar';
+import { AUSSTATTUNG, VERAEUSSERUNGSFORM_FRAGE, VERAEUSSERUNGSFORM_LABEL, VERAEUSSERUNGSFORM_TIP } from '../glossar';
 import { protectionItems, type ProtectionItem } from '../steuerungArea';
 import { PROVENIENZ } from '../provenienz';
 import { anlageRoute, geraetSeiteHash, hashForRoute } from '../nav';
@@ -42,6 +42,10 @@ import { AnlageStandortZeile, useAnlageStandort } from '../components/AnlageStan
 import { AnlageOrtZeile } from '../components/AnlageOrtZeile';
 import { UmzugMerkzettelKarte } from '../components/UmzugMerkzettelKarte';
 import { koordinatenLabel } from '../anlageStandort';
+import type { AnlageAusstattung } from '../ausstattung';
+import { ausstattungApi } from '../ausstattungApi';
+import { AUSSTATTUNG_FRAGE, ausstattungFolgeText, ausstattungZeile } from '../ausstattungWahl';
+import { AusstattungBlatt } from '../components/AusstattungBlatt';
 import { EinspeiseverguetungBlatt } from '../components/EinspeiseverguetungBlatt';
 import { OHNE_ANGABE, ruhtErklaerung, verguetungFolge, verguetungZeile } from '../einspeiseverguetung';
 import { Aufklapper } from '../components/Aufklapper';
@@ -126,6 +130,8 @@ type BlattArt =
   | { art: 'verguetung' }
   | { art: 'registrierung' }
   | { art: 'loeschen' }
+  // Konzept Anlagenarten P5: „Was gehört zu Ihrer Anlage?“ - dieselbe Auswahl wie im Assistenten.
+  | { art: 'ausstattung' }
   // UEMS EZ-10: Stammdaten Netz und Vermarktung einer Anlage mit Anlagensteuerung.
   | { art: 'netzbetreiber' }
   | { art: 'direktvermarkter' }
@@ -133,7 +139,7 @@ type BlattArt =
   | { art: 'einheit'; geraetId: string; einheit: Erzeugungseinheit };
 
 interface Folge {
-  key: 'netzladen' | 'speicherschonung' | 'verguetung';
+  key: 'netzladen' | 'speicherschonung' | 'verguetung' | 'ausstattung';
   text: string;
   zurueck: (() => void) | null;
 }
@@ -267,6 +273,13 @@ export function TechnikSection({
   );
   const [verguetungFehler, setVerguetungFehler] = useState(false);
   const [verguetungKey, setVerguetungKey] = useState(0);
+  // Konzept Anlagenarten P5: die Ausstattung der Anlage, gemerkt mit IHRER Anlage (wie die Vergütung). „Nicht
+  // geladen" ist nicht „nicht angegeben": ein Fehler zeigt sich als Fehler, nie als „Noch nicht angegeben".
+  const [ausstattungGeladen, setAusstattungGeladen] = useState<{ siteId: string; stand: AnlageAusstattung } | null>(null);
+  const [ausstattungFehler, setAusstattungFehler] = useState(false);
+  const [ausstattungKey, setAusstattungKey] = useState(0);
+  const ausstattung = ausstattungGeladen?.siteId === site.id ? ausstattungGeladen.stand : null;
+  const setAusstattung = (stand: AnlageAusstattung) => setAusstattungGeladen({ siteId: site.id, stand });
   const verguetung = verguetungGeladen?.siteId === site.id ? verguetungGeladen.stand : null;
   const setVerguetung = (stand: Einspeiseverguetung) => setVerguetungGeladen({ siteId: site.id, stand });
   const [schaltBusy, setSchaltBusy] = useState<Folge['key'] | null>(null);
@@ -289,6 +302,18 @@ export function TechnikSection({
     };
   }, [site.id]);
   const merkzettel = umzugMerkzettel?.siteId === site.id ? umzugMerkzettel.wert : null;
+  useEffect(() => {
+    let cancelled = false;
+    const id = site.id;
+    setAusstattungFehler(false);
+    ausstattungApi.ausstattung(id).then(
+      (stand) => !cancelled && setAusstattungGeladen({ siteId: id, stand }),
+      () => !cancelled && setAusstattungFehler(true),
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [site.id, ausstattungKey]);
 
   const siteDevices = useMemo(() => devices.filter((d) => d.siteId === site.id), [devices, site.id]);
   const anchored = useSettingsAnchor();
@@ -466,6 +491,21 @@ export function TechnikSection({
       setFolge({ key: 'verguetung', text: verguetungFolge(neu), zurueck: null });
     } catch {
       setSchaltFehler({ key: 'verguetung', text: SCHALT_FEHLER });
+    } finally {
+      setSchaltBusy(null);
+    }
+  }
+
+  /** Setzt die Ausstattung auf den vorigen Stand - das „Rückgängig" der Folge (die vorige Angabe oder keine). */
+  async function ausstattungZurueck(vorher: AnlageAusstattung) {
+    setSchaltBusy('ausstattung');
+    setSchaltFehler(null);
+    try {
+      const neu = await ausstattungApi.angeben(site.id, vorher.angabe?.arten ?? null);
+      setAusstattung(neu);
+      setFolge({ key: 'ausstattung', text: ausstattungFolgeText(neu), zurueck: null });
+    } catch {
+      setSchaltFehler({ key: 'ausstattung', text: SCHALT_FEHLER });
     } finally {
       setSchaltBusy(null);
     }
@@ -708,6 +748,36 @@ export function TechnikSection({
             />
           )}
           <Zeile icon="home" kat="home" label="Name" wert={site.name} recht="anlage.verwalten" stumm onClick={() => oeffne({ art: 'stammdaten', nur: 'name' })} />
+          {/* Konzept Anlagenarten P5 (AK-1 A): „Was gehört zu Ihrer Anlage?“ - Leser sehen den Wert, ändern darf nur
+              `anlage.verwalten` (wie die Route). Ohne Angabe zeigt die Zeile, was die Route ableitet (AK-8 A). */}
+          {ausstattungFehler ? (
+            <Zeile
+              icon="layers"
+              kat="navy"
+              label={AUSSTATTUNG}
+              wert="Gerade nicht lesbar"
+              sub={
+                <button type="button" className="vp-linklike" onClick={() => setAusstattungKey((k) => k + 1)}>
+                  Erneut laden
+                </button>
+              }
+              statisch
+              onClick={() => undefined}
+            />
+          ) : ausstattung ? (
+            <Zeile
+              id="technik-ausstattung"
+              icon="layers"
+              kat="navy"
+              label={AUSSTATTUNG}
+              wert={ausstattungZeile(ausstattung).wert}
+              sub={ausstattungZeile(ausstattung).sub}
+              recht="anlage.verwalten"
+              stumm
+              onClick={() => oeffne({ art: 'ausstattung' })}
+              nach={folgeZeile('ausstattung')}
+            />
+          ) : null}
         </Gruppe>
         {/* Review 2 zu PR #2074 (Nachricht 026 Punkt 1): EIN Satz direkt unter der Angaben-Karte
             erklärt alle ihre stillen Zeilen zusammen - er deckt auch eine einzeln gesperrte
@@ -1041,6 +1111,18 @@ export function TechnikSection({
             }}
           />
         )}
+        {blattInhalt?.art === 'ausstattung' && ausstattung && (
+          <AusstattungBlatt
+            siteId={site.id}
+            stand={ausstattung}
+            onCancel={schliesse}
+            onSaved={(neu, vorher) => {
+              schliesse();
+              setAusstattung(neu);
+              setFolge({ key: 'ausstattung', text: ausstattungFolgeText(neu), zurueck: () => void ausstattungZurueck(vorher) });
+            }}
+          />
+        )}
         {blattInhalt?.art === 'loeschen' && (
           <DangerZone
             recht="anlage.verwalten"
@@ -1092,6 +1174,8 @@ function blattTitel(b: BlattArt | null, standortZeile: string): string {
       return 'Registrierung (MaStR)';
     case 'loeschen':
       return 'Anlage löschen';
+    case 'ausstattung':
+      return AUSSTATTUNG_FRAGE;
     case 'netzbetreiber':
       return 'Netzbetreiber';
     case 'direktvermarkter':
