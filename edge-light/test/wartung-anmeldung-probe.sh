@@ -1149,7 +1149,7 @@ for z in "SSH 2222 lauscht auf: 10.10.16.2:2222" "SSH 2222 ausserhalb der Tunnel
   "Sitzungen im Tunnel: 1 - dauerhafter Schluessel 1, Fenster-Schluessel 0, gestrichener Fenster-Schluessel 0, nicht zuzuordnen 0" \
   "cron protokolliert die Starts der Zeitauftraege: nein (cronloglevel 9" "cron-Lauf (streicht Verfallenes, jede Minute): zuletzt vor " \
   "Ereignisse der Fernwartung: "; do
-  case "$ST" in *"$z"*) ok "status: $z…" ;; *) falsch "status: $z…" ;; esac
+  case "$ST" in *"$z"*) ok "status: ${z}…" ;; *) falsch "status: ${z}…" ;; esac
 done
 case "$ST" in *AAAAB3NzaC1yc2E*) falsch "status zeigt keinen Schluessel" ;; *) ok "status zeigt keinen Schluessel" ;; esac
 SU="$(bx 'sysupgrade -l 2>/dev/null')"
