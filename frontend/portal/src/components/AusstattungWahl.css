@@ -1,0 +1,160 @@
+/* „Was gehört zu Ihrer Anlage?“ (AusstattungWahl.tsx): Assistent Schritt 3 und Anlage › Einstellungen. */
+.vp-aus-gruppen {
+  display: grid;
+  gap: var(--vp-space-4);
+  min-width: 0;
+}
+.vp-aus-gruppe {
+  display: grid;
+  gap: var(--vp-space-2);
+  min-width: 0;
+}
+.vp-aus-gruppe > h4 {
+  margin: 0;
+  font-size: 0.72rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--vp-text-muted);
+  font-weight: var(--vp-weight-semibold);
+}
+.vp-aus-knoepfe {
+  display: grid;
+  /* 240 px: das längste Wort („Batteriespeicher“) passt neben Symbol und Haken, ohne mitten im Wort zu brechen. */
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr));
+  gap: var(--vp-space-2);
+}
+.vp-aus-wahl {
+  --aus-farbe: var(--vp-flow-pv);
+  --aus-flaeche: var(--vp-flow-pv-soft);
+  display: flex;
+  align-items: center;
+  gap: var(--vp-space-2);
+  min-width: 0;
+  min-height: 52px;
+  padding: var(--vp-space-2) var(--vp-space-3);
+  border: 1px solid var(--vp-field-border);
+  border-radius: var(--vp-radius-btn);
+  background: var(--vp-surface);
+  font: inherit;
+  text-align: left;
+  color: var(--vp-text-dark);
+  cursor: pointer;
+  box-sizing: border-box;
+  transition: var(--vp-motion-chrome);
+}
+.vp-aus-wahl.is-batt {
+  --aus-farbe: var(--vp-flow-batt);
+  --aus-flaeche: var(--vp-flow-batt-soft);
+}
+.vp-aus-wahl.is-load {
+  --aus-farbe: var(--vp-flow-load);
+  --aus-flaeche: var(--vp-flow-load-soft);
+}
+.vp-aus-wahl.is-an {
+  border-color: var(--aus-farbe);
+  box-shadow: 0 0 0 1px var(--aus-farbe);
+}
+.vp-aus-wahl:focus-visible,
+.vp-aus-nur:focus-visible {
+  outline: 2px solid var(--vp-action);
+  outline-offset: 2px;
+}
+.vp-aus-wahl:disabled,
+.vp-aus-nur:disabled {
+  cursor: default;
+  opacity: 0.75;
+}
+.vp-aus-symbol {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: var(--aus-flaeche);
+  color: var(--aus-farbe);
+}
+.vp-aus-titel {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  font-size: var(--vp-text-sm);
+  font-weight: var(--vp-weight-semibold);
+  overflow-wrap: break-word;
+}
+.vp-aus-zusatz {
+  font-size: 0.75rem;
+  font-weight: var(--vp-weight-regular);
+  color: var(--vp-text-muted);
+}
+.vp-aus-haken {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 1.5px solid var(--vp-field-border);
+  color: #fff;
+}
+.vp-aus-wahl.is-an .vp-aus-haken {
+  border-color: var(--aus-farbe);
+  background: var(--aus-farbe);
+}
+.vp-aus-nur {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--vp-space-2);
+  max-width: 100%;
+  min-height: 44px;
+  padding: var(--vp-space-2) var(--vp-space-3);
+  border: 1px dashed var(--vp-field-border);
+  border-radius: 999px;
+  background: none;
+  font: inherit;
+  font-size: var(--vp-text-sm);
+  text-align: left;
+  color: var(--vp-text-gray);
+  cursor: pointer;
+  box-sizing: border-box;
+}
+.vp-aus-nur.is-an {
+  border-style: solid;
+  border-color: var(--vp-flow-load);
+  background: var(--vp-flow-load-soft);
+  color: var(--vp-text-dark);
+}
+.vp-aus-fehler {
+  margin: 0;
+  font-size: var(--vp-text-sm);
+  color: var(--vp-industry-end);
+}
+
+/* ---- Anlage › Einstellungen (AusstattungBlatt.tsx): die Folgen einer Änderung und das Zurücknehmen ---- */
+.vp-aus-blatt {
+  display: grid;
+  gap: var(--vp-space-3);
+  min-width: 0;
+}
+.vp-aus-blatt > .vp-note {
+  margin: 0;
+}
+.vp-aus-folgen {
+  display: grid;
+  gap: var(--vp-space-1);
+  padding: var(--vp-space-3);
+  border-radius: var(--vp-radius-btn);
+  background: var(--vp-paleblue-start);
+  font-size: var(--vp-text-sm);
+  color: var(--vp-text-dark);
+  overflow-wrap: anywhere;
+}
+.vp-aus-folgen p {
+  margin: 0;
+}
+.vp-aus-zurueck {
+  overflow-wrap: anywhere;
+}

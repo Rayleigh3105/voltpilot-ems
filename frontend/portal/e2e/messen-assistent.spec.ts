@@ -2,6 +2,7 @@ import { sichtbareListe } from '../src/test/rollenFixtures';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
+import { ausstattungFaehigkeiten, pruefeAusstattung, wirksameAusstattung, type AusstattungArtId } from '../src/ausstattung';
 import type {
   Funktionen,
   MessstelleOrtAendern,
@@ -69,6 +70,8 @@ interface Cloud {
   /** Was der Assistent an die Datenquellen-Prüfung geschickt hat (AP-05: `op: wago_kopf`, kein Datentyp). */
   wagoPruefAnfragen?: unknown[];
   wagoKomponenten?: Array<{ id: string; definitionVersion: number; label: string }>;
+  /** Jeder Körper von `PUT /api/v1/sites/{id}/ausstattung` (Konzept Anlagenarten P3). */
+  ausstattung?: { arten: AusstattungArtId[] | null }[];
   /** Der `slot` jedes `component-test` — B05: nur „Echte Werte lesen“, je gelesenem Steckplatz. */
   wagoWertSlots?: number[];
   /** AP-05 „WAGO-Soll speichern“: was der Assistent an die Soll-Lesung geschickt hat. */
@@ -222,6 +225,25 @@ async function verdrahte(page: Page, cloud: Cloud) {
       }, 201);
     }
     if (/^\/api\/v1\/sites\/[^/]+\/assets$/.test(pfad)) return json([]);
+    // Konzept Anlagenarten P3: Schritt 3 liest und speichert die Ausstattung der neuen Anlage (ohne Beleg: unbekannt).
+    if (/^\/api\/v1\/sites\/[^/]+\/ausstattung$/.test(pfad)) {
+      let angabe: AusstattungArtId[] | null = null;
+      if (methode === 'PUT') {
+        const body = r.request().postDataJSON() as { arten: AusstattungArtId[] | null };
+        (cloud.ausstattung ??= []).push(body);
+        const p = body.arten ? pruefeAusstattung(body.arten) : null;
+        if (p && !p.gueltig) return json({ code: 'anfrage_ungueltig', grund: p.grund, message: 'Ungültig.' }, 400);
+        angabe = p && p.gueltig ? p.normal : null;
+      }
+      const w = wirksameAusstattung(angabe, []);
+      return json({
+        arten: w.arten,
+        quelle: w.quelle,
+        angabe: angabe ? { arten: angabe, angegebenAm: '2026-12-08T13:00:00Z' } : null,
+        abgeleitet: [],
+        faehigkeiten: ausstattungFaehigkeiten(w.arten),
+      });
+    }
     if (pfad === '/api/v1/sites') {
       return json(sichtbareListe(cloud.standorte.standorte.flatMap((s) => s.anlagen).map((a) => ({ id: a.id, name: a.name }))));
     }
@@ -526,10 +548,15 @@ for (const breite of BREITEN) {
       expect(cloud.angelegt).toEqual([expect.objectContaining({ name: 'Halle 3', standortId: LINDACH, netzladenErlaubt: false, maxFeedInKw: null })]);
       expect(cloud.geclaimt).toBe(1);
 
+      // Konzept Anlagenarten P3: eine leere Auswahl ist keine Angabe - eine Halle, die nur verbraucht, sagt das.
+      await fluss.getByRole('button', { name: 'Nichts davon – hier wird nur verbraucht' }).click();
+      expect(await woerter(), 'Anlage nach der Wahl').toEqual([]);
+
       // Zurück im Assistenten: Schritt 2 mit der neuen Anlage, die Adresse bleibt.
       const vorher = page.url();
       await weiterZurAnlage.click();
       await schritt2(page);
+      expect(cloud.ausstattung).toEqual([{ arten: ['nur_verbrauch'] }]);
       await zaehlerIst(page, breite, 2, 'Anbindung');
       await expect(page.getByRole('button', { name: 'Gateway oder Logger anbinden für Halle 3', exact: true })).toBeVisible();
       await expect(page.getByTestId('messen-keine-anlage')).toHaveCount(0);

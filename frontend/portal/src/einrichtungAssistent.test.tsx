@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { mockAusstattung } from './test/ausstattungFixtures';
 
 /**
  * Der Einrichtungs-Assistent im Portal (Anlage-Flow a1).
@@ -140,6 +141,7 @@ describe('Einrichtungs-Assistent (B1, F6, D7, F9)', () => {
 
   it('F9: nach der Anmeldung zurück am Schritt - der Assistent öffnet wieder, mit den Eingaben', async () => {
     liste.mockResolvedValue({ eintraege: [ANLAGE], teilansicht: null });
+    mockAusstattung();
     sessionStorage.setItem(
       'vp.anlage-entwurf.kb-erika.erika@beispiel.test',
       JSON.stringify({
@@ -159,7 +161,9 @@ describe('Einrichtungs-Assistent (B1, F6, D7, F9)', () => {
     render(<App initialAuth />);
     expect(await screen.findByRole('heading', { name: 'Willkommen bei VoltPilot' }, { timeout: 5000 })).toBeInTheDocument();
     expect(await screen.findByText('Ihre Eingaben sind wiederhergestellt.')).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Was haben Sie?' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Was gehört zu Ihrer Anlage?' })).toBeInTheDocument();
+    // Ein Entwurf von vor P3 (Konzept Anlagenarten) trägt `solarAn` - er wird als „Solar gewählt“ gelesen.
+    expect(screen.getByRole('button', { name: 'Solar' })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByLabelText('Leistung der Solarmodule (kWp)')).toHaveValue('6,05');
   });
 });

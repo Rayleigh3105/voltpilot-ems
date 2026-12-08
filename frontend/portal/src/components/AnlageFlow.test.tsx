@@ -11,8 +11,10 @@ import {
 } from '../api';
 import { api } from '../apiVoll';
 import { entitiesApi } from '../entitiesApi';
+import { ausstattungApi } from '../ausstattungApi';
 import { anlageRoute } from '../nav';
 import { ahrenbergFunktionen } from '../test/funktionenFixtures';
+import { ausstattungStand, mockAusstattung } from '../test/ausstattungFixtures';
 
 // The adaptive Nutzung step reads isPlatformAdmin() (admin: bootstrap +
 // auto-start + entity add). The flow tests exercise the CUSTOMER path - keycloak
@@ -180,7 +182,12 @@ beforeEach(() => {
   localStorage.clear();
   vi.spyOn(api, 'funktionen').mockResolvedValue(ahrenbergFunktionen());
   vi.spyOn(api, 'listDevices').mockResolvedValue({ eintraege: [], teilansicht: null } as never);
+  // Konzept Anlagenarten P3: Schritt 3 liest und speichert die Ausstattung (`/ausstattung`) - ohne Angabe unbekannt.
+  mockAusstattung();
 });
+
+/** Die neun Arten des Vertrags, wie Schritt 3 sie als Knöpfe zeigt (`AusstattungWahl`). */
+const NEUN = ['Solar', 'BHKW / Biogas', 'Wind', 'Wasserkraft', 'Batteriespeicher', 'Wallbox', 'Wärmepumpe', 'Heizstab', 'Nichts davon – hier wird nur verbraucht'];
 
 describe('AnlageFlow - Adresse · Box · Anlage (Anlage-Flow a1, Paket 2)', () => {
   it('mit Box: Schritt 3 zeigt den Überblick statt einer Gerätesuche, die kWp gehen an die Anlage (PUT /pv) - und ab ins Cockpit (Runde 1/E5, N1/N2)', async () => {
@@ -203,12 +210,15 @@ describe('AnlageFlow - Adresse · Box · Anlage (Anlage-Flow a1, Paket 2)', () =
     expect(await screen.findByRole('heading', { name: 'So geht es weiter' })).toBeInTheDocument();
     expect(screen.getByText('Box verbunden')).toBeInTheDocument();
     expect(screen.getByText('Dann im Cockpit: Geräte verbinden')).toBeInTheDocument();
-    // S6 (Konzept Anlagenarten): Solar ist nicht vorgewählt - wer Module hat, wählt sie.
+    // P3 (Konzept Anlagenarten, AK-1 A): unter dem Überblick die Frage selbst; nichts ist vorgewählt.
+    expect(screen.getByRole('heading', { name: 'Was gehört zu Ihrer Anlage?' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Solar' })).toHaveAttribute('aria-pressed', 'false');
     fireEvent.click(screen.getByRole('button', { name: 'Solar' }));
     fireEvent.change(screen.getByLabelText('Leistung der Solarmodule (kWp)'), { target: { value: '9,8' } });
     fireEvent.click(screen.getByRole('button', { name: 'Weiter' }));
 
     await waitFor(() => expect(onDone).toHaveBeenCalledWith(anlageRoute('s-1')));
+    expect(ausstattungApi.angeben).toHaveBeenCalledWith('s-1', ['solar']);
     expect(savePv).toHaveBeenCalledWith('s-1', 9.8);
     // Keine Gerätesuche/Übernahme mehr in diesem Schritt (Runde 1): das lebt jetzt im Cockpit.
     expect(siteEntities).not.toHaveBeenCalled();
@@ -278,6 +288,8 @@ describe('AnlageFlow - Adresse · Box · Anlage (Anlage-Flow a1, Paket 2)', () =
   });
 
   it('F17: kennt die Anlage die kWp schon (Register), steht sie als Tatsache da - keine zweite Frage', async () => {
+    // Ohne Angabe leitet die Route aus den Stammdaten ab (AK-8 A) - das ist die Vorwahl, keine Annahme.
+    mockAusstattung(ausstattungStand(null, [{ art: 'solar', belege: ['asset'] }, { art: 'batteriespeicher', belege: ['asset'] }]));
     vi.spyOn(api, 'siteAssets').mockResolvedValue([
       batteryAsset({ id: 'pv', type: 'pv', pvCapacityKwp: 9.8, capacityKwh: null, registry: 'mastr', registryUnitId: 'SEE900000012345' }),
       batteryAsset(),
@@ -293,12 +305,16 @@ describe('AnlageFlow - Adresse · Box · Anlage (Anlage-Flow a1, Paket 2)', () =
     expect(screen.queryByLabelText('Leistung der Solarmodule (kWp)')).toBeNull();
     // Was die Anlagen-Daten wissen, fragt der Schritt nicht - der Register-Link entfällt.
     expect(screen.queryByRole('button', { name: 'Aus dem Register holen' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Solar' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'Batteriespeicher' })).toHaveAttribute('aria-pressed', 'true');
     fireEvent.click(await screen.findByRole('button', { name: 'Weiter' }));
     await waitFor(() => expect(onDone).toHaveBeenCalled());
+    // „Weiter“ bestätigt die Vorwahl als Angabe.
+    expect(ausstattungApi.angeben).toHaveBeenCalledWith('s-1', ['solar', 'batteriespeicher']);
     expect(siteEntities).not.toHaveBeenCalled();
   });
 
-  it('ohne Box: „Was haben Sie?“ - Solar und Speicher als Zahlen, die kWp an die Anlage (PUT /pv)', async () => {
+  it('ohne Box: „Was gehört zu Ihrer Anlage?“ - alle neun Arten, Zahlen nur für die mit Zahl, die kWp an die Anlage (PUT /pv)', async () => {
     vi.spyOn(api, 'createSite').mockResolvedValue(site);
     vi.spyOn(api, 'siteAssets').mockResolvedValue([]);
     const entities = vi.spyOn(api, 'siteEntities');
@@ -309,20 +325,26 @@ describe('AnlageFlow - Adresse · Box · Anlage (Anlage-Flow a1, Paket 2)', () =
     render(<AnlageFlow sites={[]} wirt="dialog" onDone={onDone} />);
     await bisSchritt3('spaeter');
 
-    expect(await screen.findByRole('heading', { name: 'Was haben Sie?' })).toBeInTheDocument();
-    // S6 (Konzept Anlagenarten): nichts ist vorgewählt, auch Solar nicht - und kein Satz setzt Sonne voraus.
-    expect(screen.getByRole('button', { name: 'Solar' })).toHaveAttribute('aria-pressed', 'false');
-    expect(screen.getByRole('button', { name: 'Speicher' })).toHaveAttribute('aria-pressed', 'false');
+    expect(await screen.findByRole('heading', { name: 'Was gehört zu Ihrer Anlage?' })).toBeInTheDocument();
+    // AK-1/AK-2 A: alle neun Arten, nichts ist vorgewählt (S6 geht hierin auf) - und kein Satz setzt Sonne voraus.
+    for (const name of NEUN) expect(screen.getByRole('button', { name }), name).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByRole('group', { name: 'Erzeugt Strom' })).toBeInTheDocument();
+    expect(screen.getByRole('group', { name: 'Speichert Strom' })).toBeInTheDocument();
+    expect(screen.getByRole('group', { name: 'Verbraucht Strom – lässt sich steuern' })).toBeInTheDocument();
     expect(screen.queryByLabelText('Leistung der Solarmodule (kWp)')).toBeNull();
     expect(document.body.textContent).not.toMatch(/Sonnenprognose/);
     fireEvent.click(screen.getByRole('button', { name: 'Solar' }));
     fireEvent.change(screen.getByLabelText('Leistung der Solarmodule (kWp)'), { target: { value: '6,05' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Speicher' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Batteriespeicher' }));
     fireEvent.change(screen.getByLabelText('Kapazität (kWh)'), { target: { value: '10' } });
     fireEvent.change(screen.getByLabelText('Lade- und Entladeleistung (kW)'), { target: { value: '5' } });
+    // Wallbox hat heute keine Zahl - die Art allein ist die Angabe.
+    fireEvent.click(screen.getByRole('button', { name: 'Wallbox' }));
+    expect(screen.getAllByRole('textbox')).toHaveLength(3);
     fireEvent.click(screen.getByRole('button', { name: 'Weiter' }));
 
     await waitFor(() => expect(onDone).toHaveBeenCalledWith(anlageRoute('s-1')));
+    expect(ausstattungApi.angeben).toHaveBeenCalledWith('s-1', ['solar', 'batteriespeicher', 'wallbox']);
     expect(savePv).toHaveBeenCalledWith('s-1', 6.05);
     expect(saveBattery).toHaveBeenCalledWith('s-1', { capacityKwh: 10, maxChargeKw: 5, maxDischargeKw: 5 });
     expect(claim).not.toHaveBeenCalled();
@@ -330,8 +352,8 @@ describe('AnlageFlow - Adresse · Box · Anlage (Anlage-Flow a1, Paket 2)', () =
     expect(entities).not.toHaveBeenCalled();
   });
 
-  // S6 (Konzept Anlagenarten): ein BHKW oder ein Betrieb ohne Module wählt nichts ab - „Weiter“ legt nichts an.
-  it('ohne Wahl geht „Weiter“ ohne Solar und ohne Speicher', async () => {
+  // Vertrag §2: eine leere Auswahl ist keine Angabe - „Weiter“ sagt, was fehlt; „Nur Verbrauch“ ist eine ausdrückliche.
+  it('ohne Wahl sagt „Weiter“, was fehlt - „Nichts davon“ ist eine Angabe und steht allein', async () => {
     vi.spyOn(api, 'createSite').mockResolvedValue(site);
     vi.spyOn(api, 'siteAssets').mockResolvedValue([]);
     const savePv = vi.spyOn(api, 'savePv');
@@ -339,10 +361,69 @@ describe('AnlageFlow - Adresse · Box · Anlage (Anlage-Flow a1, Paket 2)', () =
     const onDone = vi.fn();
     render(<AnlageFlow sites={[]} wirt="dialog" onDone={onDone} />);
     await bisSchritt3('spaeter');
-    expect(await screen.findByText('Wählen Sie, was zur Anlage gehört - zwei Zahlen genügen für die Prognose. Alles ist freiwillig.'))
-      .toBeInTheDocument();
+    expect(await screen.findByText(/Wählen Sie alles, was dazugehört\. Zahlen sind freiwillig/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Weiter' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Bitte wählen Sie, was zu Ihrer Anlage gehört');
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Solar' })).toHaveFocus());
+    expect(ausstattungApi.angeben).not.toHaveBeenCalled();
+    expect(onDone).not.toHaveBeenCalled();
+
+    // „Nichts davon“ nimmt jede andere Art weg und umgekehrt (`nicht_allein` entsteht nie).
+    fireEvent.click(screen.getByRole('button', { name: 'Wärmepumpe' }));
+    expect(screen.queryByRole('alert')).toBeNull();
+    const nichts = screen.getByRole('button', { name: 'Nichts davon – hier wird nur verbraucht' });
+    fireEvent.click(nichts);
+    expect(nichts).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'Wärmepumpe' })).toHaveAttribute('aria-pressed', 'false');
     fireEvent.click(screen.getByRole('button', { name: 'Weiter' }));
     await waitFor(() => expect(onDone).toHaveBeenCalledWith(anlageRoute('s-1')));
+    expect(ausstattungApi.angeben).toHaveBeenCalledWith('s-1', ['nur_verbrauch']);
+    expect(savePv).not.toHaveBeenCalled();
+    expect(saveBattery).not.toHaveBeenCalled();
+  });
+
+  // Prüffall Engelhardt (Konzept Anlagenarten): Biogas-BHKW ohne PV - die kW gehen an `PUT /bhkw`, keine Solar-Frage.
+  it('BHKW ohne PV: die elektrische Leistung an die Anlage (PUT /bhkw), kein Solar, keine Register-Frage', async () => {
+    vi.spyOn(api, 'createSite').mockResolvedValue(site);
+    vi.spyOn(api, 'siteAssets').mockResolvedValue([]);
+    const savePv = vi.spyOn(api, 'savePv');
+    const saveBhkw = vi.spyOn(api, 'saveBhkw').mockResolvedValue([]);
+    const onDone = vi.fn();
+    render(<AnlageFlow sites={[]} wirt="dialog" onDone={onDone} />);
+    await bisSchritt3('spaeter');
+    fireEvent.click(await screen.findByRole('button', { name: 'BHKW / Biogas' }));
+    const feld = screen.getByLabelText('Elektrische Leistung des BHKW (kW)');
+    expect(screen.queryByLabelText('Leistung der Solarmodule (kWp)')).toBeNull();
+    // Das Register kennt heute nur PV und Speicher - für ein BHKW kein Link dorthin.
+    expect(screen.queryByRole('button', { name: 'Aus dem Register holen' })).toBeNull();
+    fireEvent.change(feld, { target: { value: '0' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Weiter' }));
+    expect(await screen.findByText(/elektrische Leistung als Zahl über 0 kW/)).toBeInTheDocument();
+    expect(ausstattungApi.angeben).not.toHaveBeenCalled();
+    fireEvent.change(feld, { target: { value: '100' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Weiter' }));
+    await waitFor(() => expect(onDone).toHaveBeenCalledWith(anlageRoute('s-1')));
+    expect(ausstattungApi.angeben).toHaveBeenCalledWith('s-1', ['bhkw']);
+    expect(saveBhkw).toHaveBeenCalledWith('s-1', 100);
+    expect(savePv).not.toHaveBeenCalled();
+  });
+
+  // Prüffall Haushalt ohne PV: Wärmepumpe und Wallbox haben heute keine Zahl - die Angabe allein, nichts erfunden.
+  it('Haushalt ohne PV: Wärmepumpe und Wallbox ohne Zahlenfeld, nur die Angabe wird gespeichert', async () => {
+    vi.spyOn(api, 'createSite').mockResolvedValue(site);
+    vi.spyOn(api, 'siteAssets').mockResolvedValue([]);
+    const savePv = vi.spyOn(api, 'savePv');
+    const saveBattery = vi.spyOn(api, 'saveBattery');
+    const onDone = vi.fn();
+    render(<AnlageFlow sites={[]} wirt="dialog" onDone={onDone} />);
+    await bisSchritt3('spaeter');
+    fireEvent.click(await screen.findByRole('button', { name: 'Wärmepumpe' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Wallbox' }));
+    expect(screen.queryAllByRole('textbox')).toHaveLength(0);
+    expect(screen.queryByRole('group', { name: 'Zahlen zu Ihrer Anlage' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Weiter' }));
+    await waitFor(() => expect(onDone).toHaveBeenCalledWith(anlageRoute('s-1')));
+    expect(ausstattungApi.angeben).toHaveBeenCalledWith('s-1', ['wallbox', 'waermepumpe']);
     expect(savePv).not.toHaveBeenCalled();
     expect(saveBattery).not.toHaveBeenCalled();
   });
@@ -359,6 +440,8 @@ describe('AnlageFlow - Adresse · Box · Anlage (Anlage-Flow a1, Paket 2)', () =
     fireEvent.change(await screen.findByLabelText('Leistung der Solarmodule (kWp)'), { target: { value: '6,05' } });
     fireEvent.click(screen.getByRole('button', { name: 'Später ergänzen' }));
     expect(onDone).toHaveBeenCalledWith(anlageRoute('s-1'));
+    // Auch die Auswahl bleibt offen - unbekannt ist keine Null.
+    expect(ausstattungApi.angeben).not.toHaveBeenCalled();
     expect(savePv).not.toHaveBeenCalled();
     expect(saveBattery).not.toHaveBeenCalled();
   });
@@ -386,11 +469,14 @@ describe('AnlageFlow - Adresse · Box · Anlage (Anlage-Flow a1, Paket 2)', () =
     expect(await screen.findByText('Höchstens zwei Nachkommastellen, z. B. 9,8 kWp.')).toBeInTheDocument();
     expect(onDone).not.toHaveBeenCalled();
 
-    // Speicher gewählt, aber ohne Zahlen: beide Sätze am Feld, nichts gesendet.
-    fireEvent.click(screen.getByRole('button', { name: 'Speicher' }));
+    // Batteriespeicher ohne Zahlen ist eine Angabe; eine Zahl allein reicht aber nicht für die Stammdaten.
+    savePv.mockClear();
+    fireEvent.click(screen.getByRole('button', { name: 'Batteriespeicher' }));
+    fireEvent.change(screen.getByLabelText('Kapazität (kWh)'), { target: { value: '10' } });
     fireEvent.click(screen.getByRole('button', { name: 'Weiter' }));
-    expect(await screen.findByText(/Kapazität des Speichers als Zahl/)).toBeInTheDocument();
-    expect(screen.getByText(/Leistung des Speichers als Zahl/)).toBeInTheDocument();
+    expect(await screen.findByText(/Leistung des Speichers als Zahl/)).toBeInTheDocument();
+    expect(screen.queryByText(/Kapazität des Speichers als Zahl/)).toBeNull();
+    expect(savePv).not.toHaveBeenCalled();
   });
 
   it('R4: „Aus dem Register holen“ - der Ort aus dem Register wird gegen die Adresse geprüft, die Werte stehen danach als Tatsache', async () => {
@@ -403,8 +489,18 @@ describe('AnlageFlow - Adresse · Box · Anlage (Anlage-Flow a1, Paket 2)', () =
       batteryAsset({ id: 'pv', type: 'pv', pvCapacityKwp: 9.8, capacityKwh: null, registry: 'mastr', registryUnitId: 'SEE900000012345' }),
       batteryAsset({ registry: 'mastr' }),
     ]);
+    // Nach der Übernahme belegen die Stammdaten Solar und Speicher - die Route leitet es ab, die Auswahl folgt.
+    const { ausstattung } = mockAusstattung();
+    ausstattung.mockImplementation(async () =>
+      mastrApply.mock.calls.length > 0
+        ? ausstattungStand(null, [{ art: 'solar', belege: ['asset'] }, { art: 'batteriespeicher', belege: ['asset'] }])
+        : ausstattungStand(null),
+    );
     render(<AnlageFlow sites={[]} wirt="dialog" onDone={() => {}} />);
     await bisSchritt3('spaeter');
+    // Der Link steht erst, wenn eine Art gewählt ist, die das Register kennt (Solar, Speicher).
+    expect(screen.queryByRole('button', { name: 'Aus dem Register holen' })).toBeNull();
+    fireEvent.click(await screen.findByRole('button', { name: 'Solar' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Aus dem Register holen' }));
     fireEvent.change(screen.getByLabelText('MaStR-Nummer der PV-Anlage'), { target: { value: 'SEE900000012345' } });
     fireEvent.click(screen.getByRole('button', { name: /Im Register suchen/ }));
@@ -416,6 +512,8 @@ describe('AnlageFlow - Adresse · Box · Anlage (Anlage-Flow a1, Paket 2)', () =
     expect(mastrApply.mock.calls[0][1].storage?.mastrNummer).toBe('SEE900000067890');
     expect(await screen.findByText('9,8 kWp')).toBeInTheDocument();
     expect(screen.getByText('aus dem Register')).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Batteriespeicher' })).toHaveAttribute('aria-pressed', 'true'));
+    expect(screen.getByText('10 kWh')).toBeInTheDocument();
     expect(assets).toHaveBeenCalledTimes(1);
   });
 
@@ -425,13 +523,16 @@ describe('AnlageFlow - Adresse · Box · Anlage (Anlage-Flow a1, Paket 2)', () =
     vi.spyOn(api, 'mastrLookup').mockRejectedValue(new ApiError(404, 'Diese Nummer ist im Register nicht auffindbar.'));
     render(<AnlageFlow sites={[]} wirt="dialog" onDone={() => {}} />);
     await bisSchritt3('spaeter');
+    fireEvent.click(await screen.findByRole('button', { name: 'Solar' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Aus dem Register holen' }));
     fireEvent.change(screen.getByLabelText('MaStR-Nummer der PV-Anlage'), { target: { value: 'SEE900000012345' } });
     fireEvent.click(screen.getByRole('button', { name: /Im Register suchen/ }));
     expect(await screen.findByText(/nicht auffindbar/)).toBeInTheDocument();
     // Zurück ohne Register: der Schritt steht wieder.
     fireEvent.click(screen.getByRole('button', { name: 'Ohne Register weiter' }));
-    expect(await screen.findByRole('heading', { name: 'Was haben Sie?' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Was gehört zu Ihrer Anlage?' })).toBeInTheDocument();
+    // Die Wahl von vorher steht noch.
+    expect(screen.getByRole('button', { name: 'Solar' })).toHaveAttribute('aria-pressed', 'true');
   });
 
   it('Wiedereinstieg: eine Anlage ohne Box setzt bei der Box fort, eine mit Box bei „Anlage“', async () => {
@@ -555,7 +656,8 @@ describe('F9: der Entwurf je Schritt (Anlage-Flow a1, Paket 3)', () => {
 
     // Nach der Anmeldung lädt die Seite neu - die Anlage steht jetzt in der Liste.
     render(<AnlageFlow sites={[site]} wirt="assistent" onDone={() => {}} />);
-    expect(await screen.findByRole('heading', { name: 'Was haben Sie?' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Was gehört zu Ihrer Anlage?' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Solar' })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByLabelText('Leistung der Solarmodule (kWp)')).toHaveValue('6,05');
     expect(createSite).toHaveBeenCalledTimes(1);
   });
@@ -565,7 +667,7 @@ describe('F9: der Entwurf je Schritt (Anlage-Flow a1, Paket 3)', () => {
     vi.spyOn(api, 'siteAssets').mockResolvedValue([]);
     const erst = render(<AnlageFlow sites={[]} wirt="assistent" onDone={() => {}} />);
     await bisSchritt3('spaeter');
-    await screen.findByRole('heading', { name: 'Was haben Sie?' });
+    await screen.findByRole('heading', { name: 'Was gehört zu Ihrer Anlage?' });
     erst.unmount();
 
     // Der Dialog nimmt den Entwurf des Assistenten nicht.

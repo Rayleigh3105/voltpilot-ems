@@ -11,6 +11,8 @@ import { anlageRoute, hashForRoute, standortMessstellenRoute } from '../nav';
 import { ahrenbergFunktionen, funktionWerkLindach } from '../test/funktionenFixtures';
 import { ahrenbergHeute, bestandEineAnlage, FIXTURE_IDS, werkLindach } from '../test/standorteFixtures';
 import { anlageLindach, leereKomponenten, neueAnlage, neueBox, ruhe } from '../test/anlegeFlussFixtures';
+import { mockAusstattung } from '../test/ausstattungFixtures';
+import { ausstattungApi } from '../ausstattungApi';
 
 /**
  * Der Modus „nur messen" im Anlege-Fluss (Captain 15.09.2026: „Von Steuern soll beim
@@ -88,6 +90,7 @@ function messkunde() {
   vi.spyOn(api, 'siteAssets').mockResolvedValue([]);
   vi.spyOn(api, 'siteEntities').mockResolvedValue(leereKomponenten);
   vi.spyOn(api, 'listDevices').mockResolvedValue({ eintraege: [], teilansicht: null } as never);
+  mockAusstattung();
   // Die Schreibwege des früheren Schritts „Betrieb" (D6) — nie mehr aus dem Anlege-Fluss.
   const betrieb = [
     vi.spyOn(api, 'siteProfiles').mockResolvedValue({ profiles: [] }),
@@ -173,13 +176,19 @@ describe('Modus „nur messen": der Anlege-Fluss spricht kein Wort über Steuern
     schweigt('Schritt 2 · Box, verbunden');
     fireEvent.click(screen.getByRole('button', { name: 'Später anschließen – weiter zur Anlage' }));
 
-    // Schritt 3: Anlage — die Box wartet auf erste Daten, Solar und Speicher, das Register mit Vorschau.
+    // Schritt 3: Anlage — der Überblick, die Auswahl (P3), die Zahlen und das Register mit Vorschau.
     expect(await screen.findByText('So geht es weiter')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Speicher' }));
+    // Die dritte Gruppe heißt hier nur „Verbraucht Strom“: „steuer“ steht auf der Wortliste.
+    expect(screen.getByRole('group', { name: 'Verbraucht Strom' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Weiter' }));
-    expect(await screen.findByText(/Kapazität des Speichers als Zahl/)).toBeInTheDocument();
+    expect(await screen.findByText(/Bitte wählen Sie, was zu Ihrer Anlage gehört/)).toBeInTheDocument();
+    schweigt('Schritt 3 · Anlage, ohne Wahl');
+    fireEvent.click(screen.getByRole('button', { name: 'Batteriespeicher' }));
+    fireEvent.change(screen.getByLabelText('Kapazität (kWh)'), { target: { value: '10' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Weiter' }));
+    expect(await screen.findByText(/Leistung des Speichers als Zahl/)).toBeInTheDocument();
     schweigt('Schritt 3 · Anlage');
-    fireEvent.click(screen.getByRole('button', { name: 'Speicher' }));
+    fireEvent.change(screen.getByLabelText('Kapazität (kWh)'), { target: { value: '' } });
     fireEvent.click(screen.getByRole('button', { name: 'Aus dem Register holen' }));
     schweigt('Schritt 3 · Register');
     fireEvent.change(screen.getByLabelText('MaStR-Nummer der PV-Anlage'), { target: { value: 'SEE900000012345' } });
@@ -192,19 +201,20 @@ describe('Modus „nur messen": der Anlege-Fluss spricht kein Wort über Steuern
     // Das Ende: ohne Umweg zu den Messstellen - kein „Betrieb", kein Fertig-Bildschirm (D6, D7).
     fireEvent.click(await screen.findByRole('button', { name: 'Weiter' }));
     await waitFor(() => expect(onDone).toHaveBeenCalledWith(MESSSTELLEN_LINDACH));
+    expect(ausstattungApi.angeben).toHaveBeenCalledWith(neueAnlage.id, ['batteriespeicher']);
     for (const abruf of betrieb) expect(abruf).not.toHaveBeenCalled();
     // Die Karte „Ihre Anlage ist live“ spricht vom Strompreis - ein Messkunde bekommt sie nicht.
     expect(localStorage.getItem(`vp.erste-werte.${neueAnlage.id}`)).toBeNull();
   });
 
-  it('ohne Box: „Was haben Sie?" schweigt, „Später ergänzen" führt zu den Messstellen', async () => {
+  it('ohne Box: „Was gehört zu Ihrer Anlage?" schweigt, „Später ergänzen" führt zu den Messstellen', async () => {
     messkunde();
     const onDone = vi.fn();
     render(<AnlageFlow sites={[]} wirt="assistent" onDone={onDone} onSkipAll={() => {}} />);
     await ruhe();
     await anlegenBisZurBox();
     fireEvent.click(screen.getByRole('button', { name: 'Box ist noch nicht da – später verbinden' }));
-    expect(await screen.findByRole('heading', { name: 'Was haben Sie?' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Was gehört zu Ihrer Anlage?' })).toBeInTheDocument();
     schweigt('Schritt 3 ohne Box');
     fireEvent.click(screen.getByRole('button', { name: 'Später ergänzen' }));
     expect(onDone).toHaveBeenCalledWith(MESSSTELLEN_LINDACH);

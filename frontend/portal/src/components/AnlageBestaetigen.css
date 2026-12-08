@@ -1,4 +1,4 @@
-/* Schritt 3 des Anlege-Flusses (AnlageBestaetigen.tsx): der Überblick nach dem Verbinden, Solar und Speicher. */
+/* Schritt 3 des Anlege-Flusses (AnlageBestaetigen.tsx): der Überblick nach dem Verbinden, die Zahlen je gewählter Art. */
 
 /* ---- „So geht es weiter“ (vp-box-verbinden-konzept, Runde 1/E5) ---- */
 .vp-weiter-ueberblick {
@@ -25,7 +25,7 @@
   font-weight: var(--vp-weight-semibold);
 }
 
-/* ---- Solar und Speicher ---- */
+/* ---- Zahlen (Solar, BHKW, Speicher) und Tatsachen ---- */
 .vp-anlage-teile {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -162,4 +162,17 @@
   justify-content: space-between;
   gap: var(--vp-space-2);
   margin: 0 0 var(--vp-space-4);
+}
+
+/* ---- „Was gehört zu Ihrer Anlage?“ (Konzept Anlagenarten P3): die Auswahl selbst steht in AusstattungWahl.css ---- */
+.vp-anlage-bestaetigen .vp-aus-gruppen {
+  margin-bottom: var(--vp-space-4);
+}
+.vp-teile-frage {
+  margin: 0 0 var(--vp-space-1);
+  font-size: var(--vp-text-base);
+}
+.vp-anlage-teil.is-zahlen .vp-anlage-teil-kopf {
+  cursor: default;
+  min-height: 44px;
 }

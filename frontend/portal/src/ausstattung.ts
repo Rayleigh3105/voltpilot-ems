@@ -5,11 +5,11 @@
  *
  * Zwilling von `AusstattungRegel.java`; Vertrag `docs/contracts/anlage-ausstattung-v1.md`, Vektoren
  * `docs/contracts/anlage-ausstattung-vectors.json` (`ausstattung.test.ts` liest sie). Die Ableitung für den Bestand
- * und die wirksame Ausstattung rechnet nur der Server; das Portal liest sie aus der Route (`ausstattungApi.ts`).
- * Wort im Glossar: `AUSSTATTUNG` (`glossar.ts`).
+ * rechnet nur der Server; das Portal liest sie aus der Route (`ausstattungApi.ts`). Die wirksame Ausstattung (§5)
+ * gibt es hier nur als Vorschau einer noch nicht gespeicherten Änderung (`wirksameAusstattung`, gegen die Vektoren
+ * `wirksam`) - angezeigt wird sonst immer, was die Route liefert. Wort im Glossar: `AUSSTATTUNG` (`glossar.ts`).
  *
  * Unbekannt ist keine Null: eine Anlage ohne Angabe und ohne Beleg hat `arten: null` und `faehigkeiten: null`.
- * Assistent, Katalog, Cockpit und Wörter folgen erst mit P3–P7.
  */
 
 export type AusstattungArtId =
@@ -115,6 +115,38 @@ export function ausstattungFaehigkeiten(arten: readonly AusstattungArtId[] | nul
   };
 }
 
+/** Die Belege eines Befunds (§5): was die Box misst oder die Anlage meldet - `asset` (Stammdaten) zählt nicht dazu. */
+export const BEFUND_BELEGE: readonly AusstattungBeleg[] = ['registerbild', 'messung', 'geraet'];
+
+/** Eine abgeleitete Art mit ihren Belegen, wie die Route sie in `abgeleitet` liefert (§4). */
+export interface AusstattungAbgeleitet {
+  art: AusstattungArtId;
+  belege: AusstattungBeleg[];
+}
+
+/**
+ * Die wirksame Ausstattung (§5) - im Portal NUR als Vorschau, was eine noch nicht gespeicherte Angabe bewirken
+ * würde (Anlage › Einstellungen); nach dem Speichern gilt die Antwort der Route. Ohne Angabe gilt die Ableitung
+ * (oder unbekannt); mit Angabe gilt sie, ergänzt um jede Art mit einem Befund-Beleg, und eine Art mit `allein`
+ * fällt weg, sobald eine andere dabei ist. Zwilling von `AusstattungRegel.wirksam`.
+ */
+export function wirksameAusstattung(
+  angabe: readonly AusstattungArtId[] | null,
+  abgeleitet: readonly AusstattungAbgeleitet[],
+): { arten: AusstattungArtId[] | null; quelle: AusstattungQuelle } {
+  if (angabe == null) {
+    if (abgeleitet.length === 0) return { arten: null, quelle: 'unbekannt' };
+    return { arten: abgeleitet.map((a) => a.art), quelle: 'abgeleitet' };
+  }
+  const menge = new Set<AusstattungArtId>(angabe);
+  for (const a of abgeleitet) {
+    if (a.belege.some((b) => BEFUND_BELEGE.includes(b))) menge.add(a.art);
+  }
+  let arten = AUSSTATTUNG_ARTEN.filter((a) => menge.has(a.id)).map((a) => a.id);
+  if (arten.length > 1) arten = arten.filter((id) => !ausstattungArt(id).allein);
+  return { arten, quelle: 'angabe' };
+}
+
 /** Die Antwort von `GET/PUT /api/v1/sites/{siteId}/ausstattung` (openapi `AnlageAusstattung`, Vertrag §7). */
 export interface AnlageAusstattung {
   /** Die wirksame Ausstattung; `null` = unbekannt (keine Angabe, kein Beleg). */
@@ -123,7 +155,7 @@ export interface AnlageAusstattung {
   /** Die gespeicherte Angabe; `null` = keine. */
   angabe: { arten: AusstattungArtId[]; angegebenAm: string } | null;
   /** Was die vorhandenen Daten belegen – auch neben einer Angabe. */
-  abgeleitet: { art: AusstattungArtId; belege: AusstattungBeleg[] }[];
+  abgeleitet: AusstattungAbgeleitet[];
   /** Aus `arten`; `null`, solange die Ausstattung unbekannt ist. */
   faehigkeiten: AusstattungFaehigkeiten | null;
 }

@@ -4,43 +4,47 @@ import { Icon, type IconName } from '../../designsystem/components/core/Icon';
 import { Input } from '../../designsystem/components/forms/Input';
 import { ApiError, type Site, type SiteAsset } from '../api';
 import { api } from '../apiVoll';
-import { bekannterSpeicher, kwhText, kwpText, pruefeKwp, pruefeSpeicher, pvLage } from '../anlageBestaetigen';
+import { bekannterSpeicher, bekanntesBhkw, kwhText, kwpText, kwText, pruefeBhkwKw, pruefeKwp, pruefeSpeicher, pvLage } from '../anlageBestaetigen';
+import { ausstattungArt, pruefeAusstattung, type AusstattungArtId } from '../ausstattung';
+import { ausstattungApi } from '../ausstattungApi';
+import { AUSSTATTUNG_FRAGE, ausstattungGrundAus, grundSatz, normal, schalteArt, vorwahl } from '../ausstattungWahl';
 import { SETUP_TITLE } from '../setupPath';
 import { alsOrtFehler } from '../standorte';
-import type { TeileEntwurf } from '../anlageEntwurf';
+import { entwurfArten, type TeileEntwurf } from '../anlageEntwurf';
 import { Recht } from './Recht';
+import { AusstattungWahl } from './AusstattungWahl';
 import { RegisterHolen } from './RegisterHolen';
 import './AnlageBestaetigen.css';
 
 /** Wie lang die kurze Bestätigung von „Später eintragen“ steht, bevor es ins Cockpit geht. */
 export const SPAETER_BESTAETIGT_MS = 1400;
 
-type Feld = 'kwp' | 'kwh' | 'kw';
-const FELD_ID: Record<Feld, string> = { kwp: 'flow-kwp', kwh: 'flow-speicher-kwh', kw: 'flow-speicher-kw' };
+type Feld = 'kwp' | 'kwh' | 'kw' | 'bhkw';
+const FELD_ID: Record<Feld, string> = { kwp: 'flow-kwp', kwh: 'flow-speicher-kwh', kw: 'flow-speicher-kw', bhkw: 'flow-bhkw-kw' };
 
 /** `feld` einer Ablehnung (`{code, feld, message}`, AnlageFeldFehler) → das Feld dieses Schritts. */
 function feldDesServers(feld: string | undefined): Feld | null {
   if (feld === 'capacityKwp') return 'kwp';
   if (feld === 'capacityKwh') return 'kwh';
   if (feld === 'maxChargeKw' || feld === 'maxDischargeKw') return 'kw';
+  if (feld === 'capacityKw') return 'bhkw';
   return null;
 }
 
 /**
- * Schritt 3 · Anlage - „Was gehört zu Ihrer Anlage?“ (Anlage-Flow a1, Paket 2;
- * mit Box seit vp-box-verbinden-konzept Runde 1/E5: kein Warten auf eine
- * Gerätesuche mehr - eine neue Box sucht nicht von selbst, und das Suchen und
- * Übernehmen lebt seit Runde 1 im Cockpit, nicht mehr im Assistenten, N1/N2).
+ * Schritt 3 · Anlage - „Was gehört zu Ihrer Anlage?“ (Anlage-Flow a1, Paket 2; seit Konzept Anlagenarten P3,
+ * AK-1 A vom 08.12.2026, die Auswahl aus allen neun Arten des Vertrags `anlage-ausstattung-v1`).
  *
- * Mit Box zeigt der Schritt zuerst einen Überblick, was jetzt kommt, dann
- * zwei Kacheln (Solar, Speicher) mit ihren Zahlen, beides freiwillig; die
- * Leistung der Solarmodule ist vorbelegt, wenn die Anlagen-Daten sie schon
- * kennen (F17). Ohne Box: dieselben zwei Kacheln, ohne den Überblick. Die
- * MaStR-Nummer ist ein Link „Aus dem Register holen“ (R4).
+ * Nichts ist vorgewählt, was niemand gesagt oder gemessen hat (Vorwahl: Entwurf, sonst die gespeicherte Angabe, sonst
+ * was die vorhandenen Daten belegen - `ausstattungWahl.vorwahl`). Zahlen gibt es nur für die Arten, die heute eine
+ * haben: Solar (kWp, `PUT /pv`), Batteriespeicher (kWh und kW, `PUT /battery`) und BHKW (kW elektrisch,
+ * `PUT /bhkw`); alle freiwillig. Was die Anlagen-Daten schon kennen, steht als Tatsache da (F17). „Weiter“ prüft die
+ * Auswahl wie der Vertrag (§2) und speichert sie über `PUT /ausstattung`; „Später ergänzen“ lässt sie offen
+ * (unbekannt ist keine Null).
  *
- * „Später eintragen“ bestätigt kurz und lässt die Zahlen offen - die
- * Einrichtungs-Karte im Cockpit erinnert daran. Die reinen Regeln:
- * `../anlageBestaetigen.ts`.
+ * Mit Box zeigt der Schritt zuerst einen Überblick, was jetzt kommt (vp-box-verbinden-konzept Runde 1/E5: das
+ * Suchen und Übernehmen lebt im Cockpit, N1/N2). Die MaStR-Nummer ist ein Link „Aus dem Register holen“ (R4).
+ * Die reinen Regeln: `../anlageBestaetigen.ts`, `../ausstattungWahl.ts`.
  */
 export function AnlageBestaetigen({
   site,
@@ -64,34 +68,47 @@ export function AnlageBestaetigen({
   plz: string | null;
   ort: string | null;
   onFertig: () => void;
-  /** F9: Solar und Speicher aus dem Entwurf. */
+  /** F9: Auswahl und Zahlen aus dem Entwurf. */
   entwurf?: TeileEntwurf | null;
   onEntwurf?: (e: TeileEntwurf) => void;
 }) {
   const [assets, setAssets] = useState<SiteAsset[] | null>(null);
-  // Konzept Anlagenarten S6: Solar ist eine Wahl wie der Speicher, keine Vorgabe - ein BHKW, ein Hof ohne
-  // Module oder ein Betrieb, der nur misst, soll nichts abwählen müssen. Ein Entwurf behält seine Wahl.
-  const [solarAn, setSolarAn] = useState(entwurf?.solarAn ?? false);
-  const [speicherAn, setSpeicherAn] = useState(entwurf?.speicherAn ?? false);
+  // Die Auswahl: aus dem Entwurf sofort, sonst sobald die Route geantwortet hat (`beruehrt` hält eine frühere Wahl).
+  const ausEntwurf = entwurfArten(entwurf);
+  const [auswahl, setAuswahl] = useState<AusstattungArtId[]>(ausEntwurf ?? []);
+  const [beruehrt, setBeruehrt] = useState(ausEntwurf != null);
   const [kwp, setKwp] = useState(entwurf?.kwp ?? '');
   const [kwh, setKwh] = useState(entwurf?.kwh ?? '');
   const [kw, setKw] = useState(entwurf?.kw ?? '');
+  const [bhkwKw, setBhkwKw] = useState(entwurf?.bhkwKw ?? '');
   const onEntwurfRef = useRef(onEntwurf);
   onEntwurfRef.current = onEntwurf;
   useEffect(() => {
-    onEntwurfRef.current?.({ solarAn, speicherAn, kwp, kwh, kw });
-  }, [solarAn, speicherAn, kwp, kwh, kw]);
+    // Nur eine getroffene Wahl ist Teil des Entwurfs - eine unberührte Auswahl wartet beim Wiederkommen auf die Route.
+    onEntwurfRef.current?.({ ...(beruehrt ? { arten: auswahl } : {}), kwp, kwh, kw, bhkwKw });
+  }, [beruehrt, auswahl, kwp, kwh, kw, bhkwKw]);
   const [register, setRegister] = useState(false);
   const [fehler, setFehler] = useState<Partial<Record<Feld, string>>>({});
+  const [wahlFehler, setWahlFehler] = useState<string | null>(null);
+  const ersteWahl = useRef<HTMLButtonElement>(null);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [spaeterBestaetigt, setSpaeterBestaetigt] = useState(false);
+  const beruehrtRef = useRef(beruehrt);
+  beruehrtRef.current = beruehrt;
 
   useEffect(() => {
     let aktiv = true;
     api.siteAssets(site.id).then(
       (a) => aktiv && setAssets(a),
       () => aktiv && setAssets([]),
+    );
+    // Die Vorwahl aus der Route (Angabe, sonst abgeleitet). Nicht lesbar: keine Vorwahl - nie eine erfundene.
+    ausstattungApi.ausstattung(site.id).then(
+      (stand) => {
+        if (aktiv && !beruehrtRef.current) setAuswahl(vorwahl(null, stand));
+      },
+      () => undefined,
     );
     return () => {
       aktiv = false;
@@ -107,6 +124,14 @@ export function AnlageBestaetigen({
 
   const pv = pvLage(assets, []);
   const speicher = bekannterSpeicher(assets);
+  const bhkw = bekanntesBhkw(assets);
+  const hat = (id: AusstattungArtId) => auswahl.includes(id);
+
+  function schalte(id: AusstattungArtId) {
+    setBeruehrt(true);
+    setWahlFehler(null);
+    setAuswahl((a) => schalteArt(a, id));
+  }
 
   function setzeFehler(f: Partial<Record<Feld, string>>) {
     setFehler(f);
@@ -114,21 +139,39 @@ export function AnlageBestaetigen({
     if (erstes) requestAnimationFrame(() => document.getElementById(FELD_ID[erstes])?.focus());
   }
 
+  function setzeWahlFehler(satz: string) {
+    setWahlFehler(satz);
+    requestAnimationFrame(() => ersteWahl.current?.focus());
+  }
+
   async function stimmtSo() {
     if (busy) return;
     setErr(null);
+    // Die Auswahl zuerst, wie der Server sie prüft (Vertrag §2): leer ist keine Angabe.
+    const p = pruefeAusstattung(auswahl);
+    if (!p.gueltig) {
+      setzeWahlFehler(grundSatz(p.grund));
+      return;
+    }
     const f: Partial<Record<Feld, string>> = {};
     let kwpWert: number | null = null;
-    if (solarAn && pv.art === 'frage') {
-      const p = pruefeKwp(kwp);
-      if (p.ok) kwpWert = p.wert;
-      else f.kwp = p.satz;
+    if (hat('solar') && pv.art === 'frage') {
+      const k = pruefeKwp(kwp);
+      if (k.ok) kwpWert = k.wert;
+      else f.kwp = k.satz;
     }
     let speicherWerte: { kwh: number; kw: number } | null = null;
-    if (speicherAn && !speicher) {
+    // Freiwillig: ohne Zahlen bleibt der Speicher eine Angabe; eine Zahl allein reicht nicht für die Stammdaten.
+    if (hat('batteriespeicher') && !speicher && (kwh.trim() || kw.trim())) {
       const s = pruefeSpeicher(kwh, kw);
       if (s.werte) speicherWerte = s.werte;
       else Object.assign(f, s);
+    }
+    let bhkwWert: number | null = null;
+    if (hat('bhkw') && !bhkw) {
+      const b = pruefeBhkwKw(bhkwKw);
+      if (b.ok) bhkwWert = b.wert;
+      else f.bhkw = b.satz;
     }
     if (Object.keys(f).length > 0) {
       setzeFehler(f);
@@ -137,6 +180,7 @@ export function AnlageBestaetigen({
     setBusy(true);
     setFehler({});
     try {
+      await ausstattungApi.angeben(site.id, p.normal);
       if (speicherWerte) {
         await api.saveBattery(site.id, {
           capacityKwh: speicherWerte.kwh,
@@ -147,8 +191,16 @@ export function AnlageBestaetigen({
       if (kwpWert != null && pv.art === 'frage' && pv.ziel === 'anlage') {
         await api.savePv(site.id, kwpWert);
       }
+      if (bhkwWert != null) {
+        await api.saveBhkw(site.id, bhkwWert);
+      }
       onFertig();
     } catch (e) {
+      const grund = e instanceof ApiError ? ausstattungGrundAus(e.body) : null;
+      if (grund) {
+        setzeWahlFehler(grundSatz(grund));
+        return;
+      }
       const abgelehnt = e instanceof ApiError ? alsOrtFehler(e.body) : null;
       const feld = abgelehnt ? feldDesServers(abgelehnt.feld) : null;
       if (abgelehnt && feld) {
@@ -172,6 +224,17 @@ export function AnlageBestaetigen({
             setAssets(a);
             setRegister(false);
             setFehler({});
+            // Was das Register eingetragen hat, gehört dazu - die Route leitet es ab, das Portal nicht.
+            ausstattungApi.ausstattung(site.id).then(
+              (stand) => {
+                const neu = stand.abgeleitet.map((x) => x.art);
+                if (neu.length > 0) {
+                  setBeruehrt(true);
+                  setAuswahl((alt) => normal([...alt.filter((id) => !ausstattungArt(id).allein), ...neu]));
+                }
+              },
+              () => undefined,
+            );
           }}
           onZurueck={() => setRegister(false)}
         />
@@ -179,9 +242,10 @@ export function AnlageBestaetigen({
     );
   }
 
-  const titel = mitBox ? 'So geht es weiter' : 'Was haben Sie?';
-  // S6: kein Satz, der Solar voraussetzt („Sonnenprognose“) - die Zahlen gelten der Prognose von Erzeugung und Speicher.
-  const unterzeile = 'Wählen Sie, was zur Anlage gehört - zwei Zahlen genügen für die Prognose. Alles ist freiwillig.';
+  const nurMessen = !zeigtSteuerung;
+  const titel = mitBox ? 'So geht es weiter' : AUSSTATTUNG_FRAGE;
+  // Kein Satz, der Solar voraussetzt (S6), und keiner, der verspricht, was erst andere Pakete ableiten.
+  const unterzeile = 'Wählen Sie alles, was dazugehört. Zahlen sind freiwillig – ändern können Sie alles später unter Anlage › Einstellungen.';
 
   if (spaeterBestaetigt) {
     return (
@@ -193,10 +257,15 @@ export function AnlageBestaetigen({
     );
   }
 
+  const zahlenSolar = hat('solar');
+  const zahlenSpeicher = hat('batteriespeicher');
+  const zahlenBhkw = hat('bhkw');
+  const zeigtRegister = (zahlenSolar && pv.art === 'frage') || (zahlenSpeicher && !speicher);
+
   return (
     <div className="vp-onboarding-step vp-anlage-bestaetigen">
       <h3>{titel}</h3>
-      <p className="vp-muted">{unterzeile}</p>
+      {!mitBox && <p className="vp-muted">{unterzeile}</p>}
 
       {mitBox && (
         <ol className="vp-weiter-ueberblick" aria-label="So geht es weiter">
@@ -206,62 +275,102 @@ export function AnlageBestaetigen({
           {zeigtSteuerung && <li>Zum Schluss: Steuerung wählen</li>}
         </ol>
       )}
+      {mitBox && (
+        <>
+          <h4 className="vp-teile-frage">{AUSSTATTUNG_FRAGE}</h4>
+          <p className="vp-muted">{unterzeile}</p>
+        </>
+      )}
 
-      <div className="vp-anlage-teile" role="group" aria-label="Ihre Anlage">
-        {pv.art === 'bekannt' ? (
-          <TatsachenZeile symbol="sun" art="pv" titel="Solarmodule" wert={kwpText(pv.kwp)} quelle={pv.ausRegister ? 'aus dem Register' : 'aus Ihren Angaben'} />
-        ) : (
-          <TeilKachel symbol="sun" art="pv" titel="Solar" an={solarAn} onAn={setSolarAn}>
-            <Input
-              id={FELD_ID.kwp}
-              label="Leistung der Solarmodule (kWp)"
-              placeholder="z. B. 9,8"
-              inputMode="decimal"
-              value={kwp}
-              hint="Steht auf der Rechnung Ihrer Anlage."
-              error={fehler.kwp}
-              onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
-                setKwp(e.target.value);
-                setFehler((x) => ({ ...x, kwp: undefined }));
-              }}
-            />
-          </TeilKachel>
-        )}
-        {speicher ? (
-          <TatsachenZeile symbol="battery" art="batt" titel="Speicher" wert={kwhText(speicher.kwh)} quelle="aus Ihren Anlagen-Daten" />
-        ) : (
-          <TeilKachel symbol="battery" art="batt" titel="Speicher" an={speicherAn} onAn={setSpeicherAn}>
-            <div className="vp-anlage-teil-felder">
-              <Input
-                id={FELD_ID.kwh}
-                label="Kapazität (kWh)"
-                placeholder="z. B. 10"
-                inputMode="decimal"
-                value={kwh}
-                error={fehler.kwh}
-                onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
-                  setKwh(e.target.value);
-                  setFehler((x) => ({ ...x, kwh: undefined }));
-                }}
-              />
-              <Input
-                id={FELD_ID.kw}
-                label="Lade- und Entladeleistung (kW)"
-                placeholder="z. B. 5"
-                inputMode="decimal"
-                value={kw}
-                error={fehler.kw}
-                onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
-                  setKw(e.target.value);
-                  setFehler((x) => ({ ...x, kw: undefined }));
-                }}
-              />
-            </div>
-          </TeilKachel>
-        )}
-      </div>
+      <AusstattungWahl
+        ref={ersteWahl}
+        id="flow-ausstattung"
+        auswahl={auswahl}
+        onSchalte={schalte}
+        nurMessen={nurMessen}
+        fehler={wahlFehler}
+        gesperrt={busy}
+      />
 
-      {(pv.art === 'frage' || !speicher) && (
+      {(zahlenSolar || zahlenSpeicher || zahlenBhkw) && (
+        <div className="vp-anlage-teile" role="group" aria-label="Zahlen zu Ihrer Anlage">
+          {zahlenSolar &&
+            (pv.art === 'bekannt' ? (
+              <TatsachenZeile symbol="sun" art="pv" titel="Solarmodule" wert={kwpText(pv.kwp)} quelle={pv.ausRegister ? 'aus dem Register' : 'aus Ihren Angaben'} />
+            ) : (
+              <ZahlenKarte symbol="sun" art="pv" titel="Solar">
+                <Input
+                  id={FELD_ID.kwp}
+                  label="Leistung der Solarmodule (kWp)"
+                  placeholder="z. B. 9,8"
+                  inputMode="decimal"
+                  value={kwp}
+                  hint="Steht auf der Rechnung Ihrer Anlage."
+                  error={fehler.kwp}
+                  onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
+                    setKwp(e.target.value);
+                    setFehler((x) => ({ ...x, kwp: undefined }));
+                  }}
+                />
+              </ZahlenKarte>
+            ))}
+          {zahlenBhkw &&
+            (bhkw ? (
+              <TatsachenZeile symbol="flame" art="pv" titel="BHKW" wert={kwText(bhkw.kw)} quelle="aus Ihren Anlagen-Daten" />
+            ) : (
+              <ZahlenKarte symbol="flame" art="pv" titel="BHKW / Biogas">
+                <Input
+                  id={FELD_ID.bhkw}
+                  label="Elektrische Leistung des BHKW (kW)"
+                  placeholder="z. B. 100"
+                  inputMode="decimal"
+                  value={bhkwKw}
+                  hint="Steht auf dem Typenschild oder im Marktstammdatenregister."
+                  error={fehler.bhkw}
+                  onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
+                    setBhkwKw(e.target.value);
+                    setFehler((x) => ({ ...x, bhkw: undefined }));
+                  }}
+                />
+              </ZahlenKarte>
+            ))}
+          {zahlenSpeicher &&
+            (speicher ? (
+              <TatsachenZeile symbol="battery" art="batt" titel="Speicher" wert={kwhText(speicher.kwh)} quelle="aus Ihren Anlagen-Daten" />
+            ) : (
+              <ZahlenKarte symbol="battery" art="batt" titel="Batteriespeicher">
+                <div className="vp-anlage-teil-felder">
+                  <Input
+                    id={FELD_ID.kwh}
+                    label="Kapazität (kWh)"
+                    placeholder="z. B. 10"
+                    inputMode="decimal"
+                    value={kwh}
+                    error={fehler.kwh}
+                    onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
+                      setKwh(e.target.value);
+                      setFehler((x) => ({ ...x, kwh: undefined }));
+                    }}
+                  />
+                  <Input
+                    id={FELD_ID.kw}
+                    label="Lade- und Entladeleistung (kW)"
+                    placeholder="z. B. 5"
+                    inputMode="decimal"
+                    value={kw}
+                    error={fehler.kw}
+                    onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
+                      setKw(e.target.value);
+                      setFehler((x) => ({ ...x, kw: undefined }));
+                    }}
+                  />
+                </div>
+              </ZahlenKarte>
+            ))}
+        </div>
+      )}
+
+      {zeigtRegister && (
         <p className="vp-note vp-register-link">
           MaStR-Nummer zur Hand?{' '}
           <button type="button" className="vp-linklike" onClick={() => setRegister(true)}>
@@ -290,34 +399,17 @@ export function AnlageBestaetigen({
   );
 }
 
-/** Eine Kachel „Solar“ / „Speicher“: an = die Zahlen dazu stehen darunter. */
-function TeilKachel({
-  symbol,
-  art,
-  titel,
-  an,
-  onAn,
-  children,
-}: {
-  symbol: IconName;
-  art: 'pv' | 'batt';
-  titel: string;
-  an: boolean;
-  onAn: (an: boolean) => void;
-  children: React.ReactNode;
-}) {
+/** Die Zahlen einer gewählten Art - die Wahl selbst steht oben in `AusstattungWahl`. */
+function ZahlenKarte({ symbol, art, titel, children }: { symbol: IconName; art: 'pv' | 'batt'; titel: string; children: React.ReactNode }) {
   return (
-    <div className={`vp-anlage-teil is-${art}${an ? ' is-an' : ''}`}>
-      <button type="button" className="vp-anlage-teil-kopf" aria-pressed={an} onClick={() => onAn(!an)}>
+    <div className={`vp-anlage-teil is-${art} is-an is-zahlen`}>
+      <div className="vp-anlage-teil-kopf">
         <span className="vp-anlage-teil-symbol" aria-hidden="true">
           <Icon name={symbol} size={18} />
         </span>
         <span className="vp-anlage-teil-titel">{titel}</span>
-        <span className="vp-anlage-teil-haken" aria-hidden="true">
-          {an && <Icon name="check" size={14} strokeWidth={3} />}
-        </span>
-      </button>
-      {an && <div className="vp-anlage-teil-inhalt">{children}</div>}
+      </div>
+      <div className="vp-anlage-teil-inhalt">{children}</div>
     </div>
   );
 }
