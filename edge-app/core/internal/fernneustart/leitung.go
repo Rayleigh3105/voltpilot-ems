@@ -177,7 +177,7 @@ func (l *Leitung) ausfuehren(a Auftrag, angenommenAm time.Time) {
 	var err error
 	switch a.Stufe {
 	case StufeTunnel:
-		ctx, cancel := context.WithTimeout(context.Background(), 2*BefehlZeitlimit)
+		ctx, cancel := context.WithTimeout(context.Background(), 3*BefehlZeitlimit) // down, up, vp-wartung
 		err = l.o.Ausfuehrer.Tunnel(ctx)
 		cancel()
 		q := Quittung{AuftragID: a.AuftragID, Stufe: a.Stufe, Zustand: Ausgefuehrt, Ts: l.o.Jetzt()}

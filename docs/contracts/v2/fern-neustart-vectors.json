@@ -18,7 +18,7 @@
       "stufe": "tunnel",
       "abstand_s": 300,
       "rueckmeldung_s": 180,
-      "wirkung": "Die Box baut den Wartungstunnel neu auf (ifup der Tunnel-Schnittstelle) und startet Schlüssel-Abholer und SSH im Tunnel neu (/etc/init.d/vp-wartung restart). Laufende Sitzungen im Tunnel enden. Messen und Steuern laufen weiter."
+      "wirkung": "Die Box baut den Wartungstunnel neu auf (ubus down/up der Tunnel-Schnittstelle, nie das ganze Netz) und startet Schlüssel-Abholer und SSH im Tunnel neu (/etc/init.d/vp-wartung restart). Laufende Sitzungen im Tunnel enden. Messen und Steuern laufen weiter."
     },
     {
       "stufe": "box",

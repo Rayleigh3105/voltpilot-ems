@@ -38,8 +38,9 @@ func openwrt(b *befehle, dateien map[string]string) OpenWrt {
 
 const uciSchnittstelle = "/sbin/uci -q get vp-wartung.schluessel.schnittstelle"
 
-// Der Tunnel: genau ifup der eingerichteten Schnittstelle und vp-wartung
-// restart - absolute Pfade, keine Shell.
+// Der Tunnel: genau ubus down/up der eingerichteten Schnittstelle und
+// vp-wartung restart - absolute Pfade, keine Shell, nie /sbin/ifup (lädt das
+// ganze Netz neu, auch den Uplink).
 func TestFernNeustartOpenWrtTunnelFesteBefehle(t *testing.T) {
 	b := &befehle{antwort: map[string]string{uciSchnittstelle: "wg_wartung\n"}}
 	o := openwrt(b, map[string]string{PfadWartungInit: ""})
@@ -48,25 +49,33 @@ func TestFernNeustartOpenWrtTunnelFesteBefehle(t *testing.T) {
 	}
 	want := [][]string{
 		{"/sbin/uci", "-q", "get", "vp-wartung.schluessel.schnittstelle"},
-		{"/sbin/ifup", "wg_wartung"},
+		{"/bin/ubus", "call", "network.interface.wg_wartung", "down"},
+		{"/bin/ubus", "call", "network.interface.wg_wartung", "up"},
 		{"/etc/init.d/vp-wartung", "restart"},
 	}
 	if !reflect.DeepEqual(b.gerufen, want) {
 		t.Fatalf("gerufen %v", b.gerufen)
 	}
-	// Ohne Abholer (vp-wartung nicht eingerichtet) nur ifup.
+	for _, z := range b.gerufen {
+		if z[0] == "/sbin/ifup" || strings.Contains(strings.Join(z, " "), "reload") {
+			t.Fatalf("lädt das ganze Netz neu: %v", z)
+		}
+	}
+	// Ohne Abholer (vp-wartung nicht eingerichtet) nur down/up.
 	b = &befehle{}
 	o = openwrt(b, nil)
 	if err := o.Tunnel(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	if len(b.gerufen) != 2 || b.gerufen[1][0] != PfadIfup || b.gerufen[1][1] != SchnittstelleStd {
+	if len(b.gerufen) != 3 || b.gerufen[2][0] != PfadUbus || b.gerufen[2][2] != "network.interface."+SchnittstelleStd ||
+		b.gerufen[2][3] != "up" {
 		t.Fatalf("gerufen %v", b.gerufen)
 	}
-	// Ein Fehler von ifup ist ein Fehler, und danach geschieht nichts mehr.
-	b = &befehle{fehler: map[string]error{"/sbin/ifup wg_wartung": errors.New("exit status 1")}}
+	// Ein gescheitertes down: up läuft trotzdem (die Schnittstelle bleibt nicht
+	// unten), das Ergebnis ist ein Fehler, und vp-wartung startet nicht neu.
+	b = &befehle{fehler: map[string]error{"/bin/ubus call network.interface.wg_wartung down": errors.New("exit status 4")}}
 	o = openwrt(b, map[string]string{PfadWartungInit: ""})
-	if err := o.Tunnel(context.Background()); err == nil || len(b.gerufen) != 2 {
+	if err := o.Tunnel(context.Background()); err == nil || len(b.gerufen) != 3 || b.gerufen[2][3] != "up" {
 		t.Fatalf("err %v, gerufen %v", err, b.gerufen)
 	}
 }

@@ -18,7 +18,7 @@ import (
 // (service-tunnel.sh schreibt sie) und prüft sie gegen ein enges Muster.
 const (
 	PfadUci          = "/sbin/uci"
-	PfadIfup         = "/sbin/ifup"
+	PfadUbus         = "/bin/ubus"
 	PfadReboot       = "/sbin/reboot"
 	PfadWartungInit  = "/etc/init.d/vp-wartung"
 	PfadBootID       = "/proc/sys/kernel/random/boot_id"
@@ -106,25 +106,36 @@ func (o OpenWrt) Programm() error {
 	return syscall.Kill(os.Getpid(), syscall.SIGTERM)
 }
 
-// Tunnel: ifup baut die WireGuard-Schnittstelle neu auf (netifd löst dabei auch
-// den Servernamen neu auf), dann startet vp-wartung Abholer und SSH im Tunnel
-// neu - wo der Abholer eingerichtet ist.
+// Tunnel baut genau die WireGuard-Schnittstelle neu auf - ubus down, dann up
+// auf network.interface.<schnittstelle>, wie die Selbstheilung
+// (internal/tunnelheilung) - und startet dann vp-wartung (Abholer und SSH im
+// Tunnel) neu, wo der Abholer eingerichtet ist. Nicht /sbin/ifup: das lädt in
+// OpenWrt 25.12 vorher das ganze Netz neu (ubus call network reload), also
+// auch die Uplink-Verbindung, über die dieser Auftrag kam. up läuft auch nach
+// einem gescheiterten down, damit die Schnittstelle nicht unten bleibt.
 func (o OpenWrt) Tunnel(ctx context.Context) error {
 	s, err := o.Schnittstelle(ctx)
 	if err != nil {
 		return err
 	}
-	c1, cancel := context.WithTimeout(ctx, BefehlZeitlimit)
-	out, err := o.ausfuehren(c1, PfadIfup, s)
-	cancel()
-	if err != nil {
-		return fmt.Errorf("ifup %s: %w (%s)", s, err, kurz(out))
+	objekt := "network.interface." + s
+	var fehler []string
+	for _, schritt := range []string{"down", "up"} {
+		c, cancel := context.WithTimeout(ctx, BefehlZeitlimit)
+		out, err := o.ausfuehren(c, PfadUbus, "call", objekt, schritt)
+		cancel()
+		if err != nil {
+			fehler = append(fehler, fmt.Sprintf("ubus call %s %s: %v (%s)", objekt, schritt, err, kurz(out)))
+		}
+	}
+	if len(fehler) > 0 {
+		return fmt.Errorf("%s", strings.Join(fehler, "; "))
 	}
 	if !o.gibt(PfadWartungInit) {
 		return nil
 	}
 	c2, cancel := context.WithTimeout(ctx, BefehlZeitlimit)
-	out, err = o.ausfuehren(c2, PfadWartungInit, "restart")
+	out, err := o.ausfuehren(c2, PfadWartungInit, "restart")
 	cancel()
 	if err != nil {
 		return fmt.Errorf("vp-wartung restart: %w (%s)", err, kurz(out))

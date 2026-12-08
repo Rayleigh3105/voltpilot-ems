@@ -17,7 +17,7 @@ import (
 // liegen in fernneustart.Leitung; hier ist nur, was der Agent weiß: Identität,
 // Box-Art, Datenverzeichnis, Update-Probe und die Cloud-Verbindung.
 //
-// Nur Edge Light führt die Stufen aus (OpenWrt: procd, ifup, vp-wartung,
+// Nur Edge Light führt die Stufen aus (OpenWrt: procd, ubus, vp-wartung,
 // reboot). Die Docker-Box und Edge Industrie abonnieren das Topic nicht und
 // melden die Fähigkeit nicht (cloud.BuiltSupports).
 

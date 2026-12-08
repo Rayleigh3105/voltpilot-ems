@@ -197,7 +197,7 @@ Punkt ebenso je Ziel einmal wie die Palette der Docker-Box. Damit bekommt eine A
 Mess-Plan mit `entity_id` je Komponente statt des zusammengelegten Plans: zwei Anlagensteuerungen an einer Box, die sich
 Punktnamen teilen, werden einander zugeordnet statt benannt abgelehnt (`driver_unavailable`).
 `koppelbild` meldet nur der Go-Kern (`box_arten: ["edge_light", "edge_industrie"]`): das Koppelbild läuft in Layer 1, die Docker-Box hat keines.
-`fern_neustart` meldet nur Edge Light (`box_arten: ["edge_light"]`): die Stufen sind OpenWrt-Befehle (procd, `ifup`, `vp-wartung`, `reboot`).
+`fern_neustart` meldet nur Edge Light (`box_arten: ["edge_light"]`): die Stufen sind OpenWrt-Befehle (procd, `ubus`, `vp-wartung`, `reboot`).
 Das Feld liest nur der Go-Test (`cloud/edge_supports_test.go`); Java und TS überlesen es.
 
 Auch die Tabelle `edge-capabilities.json` kennt die Box-Art nicht: `BoxFaehigkeiten.effective` ordnet nach `release_seq`
