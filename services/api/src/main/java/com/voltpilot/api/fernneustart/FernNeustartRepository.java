@@ -17,7 +17,7 @@ import org.springframework.stereotype.Repository;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
- * Die Tabelle {@code fern_neustart_auftrag} (V20261208180000) an der BYPASSRLS-Rolle {@code voltpilot_admin} - wie
+ * Die Tabelle {@code fern_neustart_auftrag} (V20261208220000) an der BYPASSRLS-Rolle {@code voltpilot_admin} - wie
  * {@code FernwartungRepository}: erreichbar nur aus der platform-admin-Route und dem Quittungs-Eingang. Die
  * Transaktion führt das Repository selbst, auf GENAU der Admin-DataSource des {@code adminJdbcTemplate}.
  */

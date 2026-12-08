@@ -398,8 +398,9 @@ Anlass: Seegmüller (`edge-cyhchfr`, 07.12.2026). Handshake und Keepalive des Tu
 
 ## Fern-Neustart über die Cloud
 
-Ist der Tunnel einer Box tot, die Cloud-Verbindung aber da, startet ein Plattform-Admin in der Geräteakte (Reiter
-„Verbindung“, unter der Fernwartungs-Karte) eine von drei festen Stufen neu: **Programm** (das Edge-Programm),
+Ist der Tunnel einer Box tot (etwa [Wartungszugang gestört](#wartungszugang-gestört)), die Cloud-Verbindung aber
+da, startet ein Plattform-Admin in der Geräteakte (Reiter „Verbindung“, unter der Fernwartungs-Karte) eine von drei
+festen Stufen neu: **Programm** (das Edge-Programm),
 **Tunnel** (`ifup` der Tunnel-Schnittstelle, dann `vp-wartung restart`) oder **Box** (`reboot`). Der Weg ist der
 bestehende Befehlsweg über MQTT, nicht der Tunnel; Vertrag: [mqtt-fern-neustart](contracts/v2/mqtt-fern-neustart.md).
 
