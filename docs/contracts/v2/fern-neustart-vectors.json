@@ -1,0 +1,254 @@
+{
+  "schema_version": "1.0",
+  "vertrag": "mqtt-fern-neustart 1.0",
+  "beschreibung": "Fern-Neustart über die Cloud (mqtt-fern-neustart.md): Stufen, Grenzen, Vokabular, Fälle für den Leser der Box (auftrag), den Leser der Cloud (quittung), die Übergänge der Cloud und den Lesezustand. Gelesen von Go (internal/fernneustart), Java (fernneustart/FernNeustartVertrag) und TS (fernNeustart.ts).",
+  "faehigkeit": "fern_neustart",
+  "topics": {
+    "auftrag": "v2/fern-neustart",
+    "quittung": "v2/fern-neustart-quittung"
+  },
+  "stufen": [
+    {
+      "stufe": "programm",
+      "abstand_s": 300,
+      "rueckmeldung_s": 300,
+      "wirkung": "Das Edge-Programm beendet sich geordnet; procd startet den Loader nach 10 s neu. Messen und Steuern ruhen etwa eine halbe Minute. Wartungstunnel und Netz der Box bleiben unberührt."
+    },
+    {
+      "stufe": "tunnel",
+      "abstand_s": 300,
+      "rueckmeldung_s": 180,
+      "wirkung": "Die Box baut den Wartungstunnel neu auf (ifup der Tunnel-Schnittstelle) und startet Schlüssel-Abholer und SSH im Tunnel neu (/etc/init.d/vp-wartung restart). Laufende Sitzungen im Tunnel enden. Messen und Steuern laufen weiter."
+    },
+    {
+      "stufe": "box",
+      "abstand_s": 900,
+      "rueckmeldung_s": 600,
+      "wirkung": "Die ganze Box startet neu (reboot). Sie ist ein bis zwei Minuten nicht erreichbar, Messen und Steuern ruhen so lange; noch nicht hochgeladene Messwerte im Arbeitsspeicher gehen verloren."
+    }
+  ],
+  "grenzen": {
+    "frist_s": 120,
+    "antwort_s": 60,
+    "offline_nach_s": 300,
+    "merken_hoechstens": 8,
+    "nachmelden_hoechstens_s": 86400,
+    "ausfuehren_nach_ms": 2000,
+    "befehl_zeitlimit_s": 60
+  },
+  "zustaende": {
+    "angenommen": [],
+    "ausgefuehrt": [],
+    "abgelehnt": ["abgelaufen", "zu_oft", "nicht_unterstuetzt", "update_laeuft", "laeuft_schon", "ungueltig"],
+    "fehlgeschlagen": ["befehl_fehlgeschlagen", "kein_neustart", "unterbrochen"]
+  },
+  "lesezustaende": ["gesendet", "angenommen", "ausgefuehrt", "abgelehnt", "fehlgeschlagen", "keine_antwort", "keine_rueckmeldung"],
+  "identitaet": {
+    "tenant_id": "11111111-1111-4111-8111-111111111111",
+    "site_id": "22222222-2222-4222-8222-222222222222",
+    "device_id": "33333333-3333-4333-8333-333333333333"
+  },
+  "auftrag": {
+    "beschreibung": "Der Leser der Box (Go fernneustart.Lies) gegen identitaet und jetzt. urteil: annehmen (danach erst die Pruefungen der Box: Doppel, Abstand, Update, Faehigkeit), ablehnen (Quittung abgelehnt mit grund), verwerfen (still, keine Quittung).",
+    "faelle": [
+      {
+        "name": "programm_gueltig",
+        "jetzt": "2026-12-08T10:00:05Z",
+        "nutzlast": {"schema_version": "1.0", "tenant_id": "11111111-1111-4111-8111-111111111111", "site_id": "22222222-2222-4222-8222-222222222222", "device_id": "33333333-3333-4333-8333-333333333333", "auftrag_id": "44444444-4444-4444-8444-444444444444", "stufe": "programm", "ausgeloest_am": "2026-12-08T10:00:00Z", "gueltig_bis": "2026-12-08T10:02:00Z", "ausgeloest_von": "8c4f0d2e-0000-4000-8000-000000000001"},
+        "erwartet": {"urteil": "annehmen", "stufe": "programm"}
+      },
+      {
+        "name": "tunnel_gueltig",
+        "jetzt": "2026-12-08T10:01:59Z",
+        "nutzlast": {"schema_version": "1.0", "tenant_id": "11111111-1111-4111-8111-111111111111", "site_id": "22222222-2222-4222-8222-222222222222", "device_id": "33333333-3333-4333-8333-333333333333", "auftrag_id": "44444444-4444-4444-8444-444444444445", "stufe": "tunnel", "ausgeloest_am": "2026-12-08T10:00:00Z", "gueltig_bis": "2026-12-08T10:02:00Z"},
+        "erwartet": {"urteil": "annehmen", "stufe": "tunnel"}
+      },
+      {
+        "name": "box_gueltig",
+        "jetzt": "2026-12-08T10:00:01Z",
+        "nutzlast": {"schema_version": "1.0", "tenant_id": "11111111-1111-4111-8111-111111111111", "site_id": "22222222-2222-4222-8222-222222222222", "device_id": "33333333-3333-4333-8333-333333333333", "auftrag_id": "44444444-4444-4444-8444-444444444446", "stufe": "box", "ausgeloest_am": "2026-12-08T10:00:00Z", "gueltig_bis": "2026-12-08T10:02:00Z"},
+        "erwartet": {"urteil": "annehmen", "stufe": "box"}
+      },
+      {
+        "name": "befehl_vorgeben",
+        "beschreibung": "Ein freier Befehl, Argumente oder eine Schnittstelle im Auftrag werden ueberlesen: die Box fuehrt nur die feste Stufe aus.",
+        "jetzt": "2026-12-08T10:00:05Z",
+        "nutzlast": {"schema_version": "1.0", "tenant_id": "11111111-1111-4111-8111-111111111111", "site_id": "22222222-2222-4222-8222-222222222222", "device_id": "33333333-3333-4333-8333-333333333333", "auftrag_id": "44444444-4444-4444-8444-444444444447", "stufe": "tunnel", "ausgeloest_am": "2026-12-08T10:00:00Z", "gueltig_bis": "2026-12-08T10:02:00Z", "befehl": "rm -rf /", "argumente": ["--force"], "schnittstelle": "lan"},
+        "erwartet": {"urteil": "annehmen", "stufe": "tunnel"}
+      },
+      {
+        "name": "fremde_box",
+        "jetzt": "2026-12-08T10:00:05Z",
+        "nutzlast": {"schema_version": "1.0", "tenant_id": "11111111-1111-4111-8111-111111111111", "site_id": "22222222-2222-4222-8222-222222222222", "device_id": "99999999-9999-4999-8999-999999999999", "auftrag_id": "44444444-4444-4444-8444-444444444448", "stufe": "box", "ausgeloest_am": "2026-12-08T10:00:00Z", "gueltig_bis": "2026-12-08T10:02:00Z"},
+        "erwartet": {"urteil": "verwerfen"}
+      },
+      {
+        "name": "fremder_mandant",
+        "jetzt": "2026-12-08T10:00:05Z",
+        "nutzlast": {"schema_version": "1.0", "tenant_id": "99999999-9999-4999-8999-999999999999", "site_id": "22222222-2222-4222-8222-222222222222", "device_id": "33333333-3333-4333-8333-333333333333", "auftrag_id": "44444444-4444-4444-8444-444444444449", "stufe": "box", "ausgeloest_am": "2026-12-08T10:00:00Z", "gueltig_bis": "2026-12-08T10:02:00Z"},
+        "erwartet": {"urteil": "verwerfen"}
+      },
+      {
+        "name": "abgelaufen",
+        "beschreibung": "Nach gueltig_bis beginnt die Box nicht mehr: ein Auftrag, den der Broker nach einem Wiederverbinden nachliefert, startet nie etwas.",
+        "jetzt": "2026-12-08T10:02:01Z",
+        "nutzlast": {"schema_version": "1.0", "tenant_id": "11111111-1111-4111-8111-111111111111", "site_id": "22222222-2222-4222-8222-222222222222", "device_id": "33333333-3333-4333-8333-333333333333", "auftrag_id": "44444444-4444-4444-8444-44444444444a", "stufe": "box", "ausgeloest_am": "2026-12-08T10:00:00Z", "gueltig_bis": "2026-12-08T10:02:00Z"},
+        "erwartet": {"urteil": "ablehnen", "grund": "abgelaufen"}
+      },
+      {
+        "name": "frist_zu_lang",
+        "jetzt": "2026-12-08T10:00:05Z",
+        "nutzlast": {"schema_version": "1.0", "tenant_id": "11111111-1111-4111-8111-111111111111", "site_id": "22222222-2222-4222-8222-222222222222", "device_id": "33333333-3333-4333-8333-333333333333", "auftrag_id": "44444444-4444-4444-8444-44444444444b", "stufe": "box", "ausgeloest_am": "2026-12-08T10:00:00Z", "gueltig_bis": "2026-12-08T10:02:01Z"},
+        "erwartet": {"urteil": "ablehnen", "grund": "ungueltig"}
+      },
+      {
+        "name": "frist_vor_ausloesung",
+        "jetzt": "2026-12-08T09:59:00Z",
+        "nutzlast": {"schema_version": "1.0", "tenant_id": "11111111-1111-4111-8111-111111111111", "site_id": "22222222-2222-4222-8222-222222222222", "device_id": "33333333-3333-4333-8333-333333333333", "auftrag_id": "44444444-4444-4444-8444-44444444444c", "stufe": "programm", "ausgeloest_am": "2026-12-08T10:00:00Z", "gueltig_bis": "2026-12-08T10:00:00Z"},
+        "erwartet": {"urteil": "ablehnen", "grund": "ungueltig"}
+      },
+      {
+        "name": "unbekannte_stufe",
+        "beschreibung": "Eine Stufe, die diese Box nicht kennt, fuehrt nichts aus. Eine Quittung waere nicht schema-gueltig (stufe ist geschlossen): die Box verwirft still und schreibt es ins Log. Die Cloud sendet nur Stufen aus dem Vokabular, und nur an eine Box mit der Faehigkeit fern_neustart.",
+        "jetzt": "2026-12-08T10:00:05Z",
+        "nutzlast": {"schema_version": "1.0", "tenant_id": "11111111-1111-4111-8111-111111111111", "site_id": "22222222-2222-4222-8222-222222222222", "device_id": "33333333-3333-4333-8333-333333333333", "auftrag_id": "44444444-4444-4444-8444-44444444444d", "stufe": "werkseinstellung", "ausgeloest_am": "2026-12-08T10:00:00Z", "gueltig_bis": "2026-12-08T10:02:00Z"},
+        "erwartet": {"urteil": "verwerfen"}
+      },
+      {
+        "name": "ohne_stufe",
+        "jetzt": "2026-12-08T10:00:05Z",
+        "nutzlast": {"schema_version": "1.0", "tenant_id": "11111111-1111-4111-8111-111111111111", "site_id": "22222222-2222-4222-8222-222222222222", "device_id": "33333333-3333-4333-8333-333333333333", "auftrag_id": "44444444-4444-4444-8444-44444444444e", "ausgeloest_am": "2026-12-08T10:00:00Z", "gueltig_bis": "2026-12-08T10:02:00Z"},
+        "erwartet": {"urteil": "verwerfen"}
+      },
+      {
+        "name": "ohne_auftrag_id",
+        "jetzt": "2026-12-08T10:00:05Z",
+        "nutzlast": {"schema_version": "1.0", "tenant_id": "11111111-1111-4111-8111-111111111111", "site_id": "22222222-2222-4222-8222-222222222222", "device_id": "33333333-3333-4333-8333-333333333333", "stufe": "box", "ausgeloest_am": "2026-12-08T10:00:00Z", "gueltig_bis": "2026-12-08T10:02:00Z"},
+        "erwartet": {"urteil": "verwerfen"}
+      },
+      {
+        "name": "andere_version",
+        "jetzt": "2026-12-08T10:00:05Z",
+        "nutzlast": {"schema_version": "2.0", "tenant_id": "11111111-1111-4111-8111-111111111111", "site_id": "22222222-2222-4222-8222-222222222222", "device_id": "33333333-3333-4333-8333-333333333333", "auftrag_id": "44444444-4444-4444-8444-44444444444f", "stufe": "box", "ausgeloest_am": "2026-12-08T10:00:00Z", "gueltig_bis": "2026-12-08T10:02:00Z"},
+        "erwartet": {"urteil": "verwerfen"}
+      },
+      {
+        "name": "ohne_zeiten",
+        "jetzt": "2026-12-08T10:00:05Z",
+        "nutzlast": {"schema_version": "1.0", "tenant_id": "11111111-1111-4111-8111-111111111111", "site_id": "22222222-2222-4222-8222-222222222222", "device_id": "33333333-3333-4333-8333-333333333333", "auftrag_id": "44444444-4444-4444-8444-444444444450", "stufe": "box"},
+        "erwartet": {"urteil": "ablehnen", "grund": "ungueltig"}
+      },
+      {
+        "name": "kein_json",
+        "jetzt": "2026-12-08T10:00:05Z",
+        "nutzlast_text": "reboot",
+        "erwartet": {"urteil": "verwerfen"}
+      }
+    ]
+  },
+  "quittung": {
+    "beschreibung": "Der Leser der Cloud (Java FernNeustartQuittung.lesen) gegen das Topic. gueltig = angenommen und an den Dienst weitergereicht; ungueltig = verworfen.",
+    "topic": "ems/11111111-1111-4111-8111-111111111111/22222222-2222-4222-8222-222222222222/33333333-3333-4333-8333-333333333333/v2/fern-neustart-quittung",
+    "faelle": [
+      {
+        "name": "angenommen",
+        "nutzlast": {"schema_version": "1.0", "tenant_id": "11111111-1111-4111-8111-111111111111", "site_id": "22222222-2222-4222-8222-222222222222", "device_id": "33333333-3333-4333-8333-333333333333", "auftrag_id": "44444444-4444-4444-8444-444444444444", "stufe": "box", "zustand": "angenommen", "ts": "2026-12-08T10:00:02Z"},
+        "erwartet": "gueltig"
+      },
+      {
+        "name": "ausgefuehrt_mit_laeuft_seit",
+        "nutzlast": {"schema_version": "1.0", "tenant_id": "11111111-1111-4111-8111-111111111111", "site_id": "22222222-2222-4222-8222-222222222222", "device_id": "33333333-3333-4333-8333-333333333333", "auftrag_id": "44444444-4444-4444-8444-444444444444", "stufe": "box", "zustand": "ausgefuehrt", "laeuft_seit": "2026-12-08T10:00:40Z", "ts": "2026-12-08T10:01:30Z"},
+        "erwartet": "gueltig"
+      },
+      {
+        "name": "tunnel_ausgefuehrt",
+        "nutzlast": {"schema_version": "1.0", "tenant_id": "11111111-1111-4111-8111-111111111111", "site_id": "22222222-2222-4222-8222-222222222222", "device_id": "33333333-3333-4333-8333-333333333333", "auftrag_id": "44444444-4444-4444-8444-444444444445", "stufe": "tunnel", "zustand": "ausgefuehrt", "ts": "2026-12-08T10:00:09Z"},
+        "erwartet": "gueltig"
+      },
+      {
+        "name": "abgelehnt_zu_oft",
+        "nutzlast": {"schema_version": "1.0", "tenant_id": "11111111-1111-4111-8111-111111111111", "site_id": "22222222-2222-4222-8222-222222222222", "device_id": "33333333-3333-4333-8333-333333333333", "auftrag_id": "44444444-4444-4444-8444-444444444444", "stufe": "box", "zustand": "abgelehnt", "grund": "zu_oft", "ts": "2026-12-08T10:00:02Z"},
+        "erwartet": "gueltig"
+      },
+      {
+        "name": "fehlgeschlagen_kein_neustart",
+        "nutzlast": {"schema_version": "1.0", "tenant_id": "11111111-1111-4111-8111-111111111111", "site_id": "22222222-2222-4222-8222-222222222222", "device_id": "33333333-3333-4333-8333-333333333333", "auftrag_id": "44444444-4444-4444-8444-444444444444", "stufe": "box", "zustand": "fehlgeschlagen", "grund": "kein_neustart", "ts": "2026-12-08T10:01:30Z"},
+        "erwartet": "gueltig"
+      },
+      {
+        "name": "unbekanntes_feld_toleriert",
+        "nutzlast": {"schema_version": "1.0", "tenant_id": "11111111-1111-4111-8111-111111111111", "site_id": "22222222-2222-4222-8222-222222222222", "device_id": "33333333-3333-4333-8333-333333333333", "auftrag_id": "44444444-4444-4444-8444-444444444444", "stufe": "programm", "zustand": "angenommen", "ts": "2026-12-08T10:00:02Z", "neu_in_1_1": true},
+        "erwartet": "gueltig"
+      },
+      {
+        "name": "abgelehnt_ohne_grund",
+        "nutzlast": {"schema_version": "1.0", "tenant_id": "11111111-1111-4111-8111-111111111111", "site_id": "22222222-2222-4222-8222-222222222222", "device_id": "33333333-3333-4333-8333-333333333333", "auftrag_id": "44444444-4444-4444-8444-444444444444", "stufe": "box", "zustand": "abgelehnt", "ts": "2026-12-08T10:00:02Z"},
+        "erwartet": "ungueltig"
+      },
+      {
+        "name": "angenommen_mit_grund",
+        "nutzlast": {"schema_version": "1.0", "tenant_id": "11111111-1111-4111-8111-111111111111", "site_id": "22222222-2222-4222-8222-222222222222", "device_id": "33333333-3333-4333-8333-333333333333", "auftrag_id": "44444444-4444-4444-8444-444444444444", "stufe": "box", "zustand": "angenommen", "grund": "zu_oft", "ts": "2026-12-08T10:00:02Z"},
+        "erwartet": "ungueltig"
+      },
+      {
+        "name": "grund_zum_falschen_zustand",
+        "nutzlast": {"schema_version": "1.0", "tenant_id": "11111111-1111-4111-8111-111111111111", "site_id": "22222222-2222-4222-8222-222222222222", "device_id": "33333333-3333-4333-8333-333333333333", "auftrag_id": "44444444-4444-4444-8444-444444444444", "stufe": "box", "zustand": "fehlgeschlagen", "grund": "zu_oft", "ts": "2026-12-08T10:00:02Z"},
+        "erwartet": "ungueltig"
+      },
+      {
+        "name": "unbekannter_zustand",
+        "nutzlast": {"schema_version": "1.0", "tenant_id": "11111111-1111-4111-8111-111111111111", "site_id": "22222222-2222-4222-8222-222222222222", "device_id": "33333333-3333-4333-8333-333333333333", "auftrag_id": "44444444-4444-4444-8444-444444444444", "stufe": "box", "zustand": "vielleicht", "ts": "2026-12-08T10:00:02Z"},
+        "erwartet": "ungueltig"
+      },
+      {
+        "name": "unbekannte_stufe",
+        "nutzlast": {"schema_version": "1.0", "tenant_id": "11111111-1111-4111-8111-111111111111", "site_id": "22222222-2222-4222-8222-222222222222", "device_id": "33333333-3333-4333-8333-333333333333", "auftrag_id": "44444444-4444-4444-8444-444444444444", "stufe": "werkseinstellung", "zustand": "ausgefuehrt", "ts": "2026-12-08T10:00:02Z"},
+        "erwartet": "ungueltig"
+      },
+      {
+        "name": "identitaet_passt_nicht_zum_topic",
+        "nutzlast": {"schema_version": "1.0", "tenant_id": "11111111-1111-4111-8111-111111111111", "site_id": "22222222-2222-4222-8222-222222222222", "device_id": "99999999-9999-4999-8999-999999999999", "auftrag_id": "44444444-4444-4444-8444-444444444444", "stufe": "box", "zustand": "ausgefuehrt", "ts": "2026-12-08T10:00:02Z"},
+        "erwartet": "ungueltig"
+      },
+      {
+        "name": "andere_version",
+        "nutzlast": {"schema_version": "2.0", "tenant_id": "11111111-1111-4111-8111-111111111111", "site_id": "22222222-2222-4222-8222-222222222222", "device_id": "33333333-3333-4333-8333-333333333333", "auftrag_id": "44444444-4444-4444-8444-444444444444", "stufe": "box", "zustand": "ausgefuehrt", "ts": "2026-12-08T10:00:02Z"},
+        "erwartet": "ungueltig"
+      },
+      {
+        "name": "ohne_auftrag_id",
+        "nutzlast": {"schema_version": "1.0", "tenant_id": "11111111-1111-4111-8111-111111111111", "site_id": "22222222-2222-4222-8222-222222222222", "device_id": "33333333-3333-4333-8333-333333333333", "stufe": "box", "zustand": "ausgefuehrt", "ts": "2026-12-08T10:00:02Z"},
+        "erwartet": "ungueltig"
+      }
+    ]
+  },
+  "uebergaenge": {
+    "beschreibung": "Die Cloud schreibt einen Auftrag nur vorwaerts fort (Java FernNeustartVertrag.weiter): nach = null heisst verworfen, die Zeile bleibt. Ein Endzustand aendert sich nie wieder.",
+    "faelle": [
+      {"von": "gesendet", "meldung": "angenommen", "nach": "angenommen"},
+      {"von": "gesendet", "meldung": "ausgefuehrt", "nach": "ausgefuehrt"},
+      {"von": "gesendet", "meldung": "abgelehnt", "nach": "abgelehnt"},
+      {"von": "gesendet", "meldung": "fehlgeschlagen", "nach": "fehlgeschlagen"},
+      {"von": "angenommen", "meldung": "angenommen", "nach": null},
+      {"von": "angenommen", "meldung": "ausgefuehrt", "nach": "ausgefuehrt"},
+      {"von": "angenommen", "meldung": "fehlgeschlagen", "nach": "fehlgeschlagen"},
+      {"von": "angenommen", "meldung": "abgelehnt", "nach": null},
+      {"von": "ausgefuehrt", "meldung": "fehlgeschlagen", "nach": null},
+      {"von": "ausgefuehrt", "meldung": "angenommen", "nach": null},
+      {"von": "abgelehnt", "meldung": "ausgefuehrt", "nach": null},
+      {"von": "fehlgeschlagen", "meldung": "ausgefuehrt", "nach": null}
+    ]
+  },
+  "lesezustand": {
+    "beschreibung": "Was die Cloud beim Lesen zeigt (Java FernNeustartVertrag.lesezustand): gesendet ohne Quittung laenger als antwort_s = keine_antwort; angenommen ohne Ausfuehrung laenger als rueckmeldung_s der Stufe = keine_rueckmeldung. Gelesen, nie gespeichert: eine spaetere Quittung gilt noch.",
+    "faelle": [
+      {"name": "eben_gesendet", "zustand": "gesendet", "stufe": "box", "gesendet_am": "2026-12-08T10:00:00Z", "angenommen_am": null, "jetzt": "2026-12-08T10:01:00Z", "erwartet": "gesendet"},
+      {"name": "keine_antwort", "zustand": "gesendet", "stufe": "box", "gesendet_am": "2026-12-08T10:00:00Z", "angenommen_am": null, "jetzt": "2026-12-08T10:01:01Z", "erwartet": "keine_antwort"},
+      {"name": "box_startet_noch", "zustand": "angenommen", "stufe": "box", "gesendet_am": "2026-12-08T10:00:00Z", "angenommen_am": "2026-12-08T10:00:02Z", "jetzt": "2026-12-08T10:10:02Z", "erwartet": "angenommen"},
+      {"name": "box_meldet_sich_nicht", "zustand": "angenommen", "stufe": "box", "gesendet_am": "2026-12-08T10:00:00Z", "angenommen_am": "2026-12-08T10:00:02Z", "jetzt": "2026-12-08T10:10:03Z", "erwartet": "keine_rueckmeldung"},
+      {"name": "tunnel_meldet_sich_nicht", "zustand": "angenommen", "stufe": "tunnel", "gesendet_am": "2026-12-08T10:00:00Z", "angenommen_am": "2026-12-08T10:00:02Z", "jetzt": "2026-12-08T10:03:03Z", "erwartet": "keine_rueckmeldung"},
+      {"name": "programm_innerhalb", "zustand": "angenommen", "stufe": "programm", "gesendet_am": "2026-12-08T10:00:00Z", "angenommen_am": "2026-12-08T10:00:02Z", "jetzt": "2026-12-08T10:05:02Z", "erwartet": "angenommen"},
+      {"name": "endzustand_bleibt", "zustand": "ausgefuehrt", "stufe": "box", "gesendet_am": "2026-12-08T10:00:00Z", "angenommen_am": "2026-12-08T10:00:02Z", "jetzt": "2026-12-09T10:00:00Z", "erwartet": "ausgefuehrt"}
+    ]
+  }
+}

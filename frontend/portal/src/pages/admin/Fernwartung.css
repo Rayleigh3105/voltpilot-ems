@@ -470,3 +470,18 @@ tr.vp-fw-gewaehlt > td {
   /* Ein offenes Fenster: Zustand | bis wann · wer | „Schließen“ in EINER Zeile statt drei. */
   .vp-table.vp-zeilen .vp-fw-fenster li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 8px; align-items: center; }
 }
+
+/* Fern-Neustart (Karte in der Geräteakte, Reiter „Verbindung"). */
+.vp-fn-stufen {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--vp-space-2);
+}
+
+.vp-fn-stufe {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.25rem;
+  min-width: 0;
+}

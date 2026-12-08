@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://voltpilot.de/contracts/v2/mqtt-fern-neustart-quittung.schema.json",
+  "title": "Fern-Neustart: Quittung Box -> Cloud (mqtt-fern-neustart 1.0)",
+  "description": "Die Quittung auf ems/{tenant_id}/{site_id}/{device_id}/v2/fern-neustart-quittung (QoS 1, NICHT retained): Empfang (angenommen oder abgelehnt) und Ausfuehrung (ausgefuehrt oder fehlgeschlagen) eines Auftrags. Vertrag: mqtt-fern-neustart.md; Faelle: fern-neustart-vectors.json (quittung). Die Box sendet streng diese Form; die Cloud ueberliest unbekannte Felder, verwirft aber jede Quittung mit unbekanntem Zustand, unbekannter Stufe oder einem Grund, der nicht zum Zustand passt.",
+  "x-topic": "ems/{tenant_id}/{site_id}/{device_id}/v2/fern-neustart-quittung  (Box -> Cloud, QoS 1, NICHT retained)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "tenant_id", "site_id", "device_id", "auftrag_id", "stufe", "zustand", "ts"],
+  "properties": {
+    "schema_version": { "const": "1.0" },
+    "tenant_id": { "$ref": "mqtt-fern-neustart.schema.json#/$defs/uuid" },
+    "site_id": { "$ref": "mqtt-fern-neustart.schema.json#/$defs/uuid" },
+    "device_id": { "$ref": "mqtt-fern-neustart.schema.json#/$defs/uuid" },
+    "auftrag_id": { "$ref": "mqtt-fern-neustart.schema.json#/$defs/uuid" },
+    "stufe": { "$ref": "mqtt-fern-neustart.schema.json#/$defs/stufe" },
+    "zustand": { "enum": ["angenommen", "ausgefuehrt", "abgelehnt", "fehlgeschlagen"] },
+    "grund": {
+      "enum": ["abgelaufen", "zu_oft", "nicht_unterstuetzt", "update_laeuft", "laeuft_schon", "ungueltig", "befehl_fehlgeschlagen", "kein_neustart", "unterbrochen"],
+      "description": "Pflicht bei abgelehnt (abgelaufen, zu_oft, nicht_unterstuetzt, update_laeuft, laeuft_schon, ungueltig) und fehlgeschlagen (befehl_fehlgeschlagen, kein_neustart, unterbrochen); fehlt sonst."
+    },
+    "laeuft_seit": { "$ref": "mqtt-fern-neustart.schema.json#/$defs/zeit", "description": "Nur bei ausgefuehrt oder fehlgeschlagen der Stufen programm und box: seit wann das neue Programm (programm) bzw. die Box (box, aus /proc/uptime) laeuft. Fehlt = unbekannt." },
+    "ts": { "$ref": "mqtt-fern-neustart.schema.json#/$defs/zeit" }
+  },
+  "allOf": [
+    { "if": { "properties": { "zustand": { "enum": ["angenommen", "ausgefuehrt"] } } }, "then": { "not": { "required": ["grund"] } } },
+    { "if": { "properties": { "zustand": { "const": "abgelehnt" } } }, "then": { "required": ["grund"], "properties": { "grund": { "enum": ["abgelaufen", "zu_oft", "nicht_unterstuetzt", "update_laeuft", "laeuft_schon", "ungueltig"] } } } },
+    { "if": { "properties": { "zustand": { "const": "fehlgeschlagen" } } }, "then": { "required": ["grund"], "properties": { "grund": { "enum": ["befehl_fehlgeschlagen", "kein_neustart", "unterbrochen"] } } } }
+  ]
+}

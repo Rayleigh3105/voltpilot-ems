@@ -233,6 +233,8 @@ class BoxLoesenMigrationTest {
             Map.entry("box_endgueltig_geloescht_protokoll", "Audit-Protokoll des vierten Löschwegs "
                     + "(vp-box-endgueltig-loeschen), kein device_id-FK - nur AUSGEBAUTE Boxen, "
                     + "die Lösen (ausgebaut_am IS NULL) nie trifft."),
+            Map.entry("fern_neustart_auftrag", "Admin-Protokoll des Fern-Neustarts, kein device_id-FK - ein "
+                    + "Auftrag setzt einen Herzschlag voraus (box_offline), und den blockiert BoxLoesenRegel."),
             Map.entry("box_ausbauen_protokoll", "Audit-Protokoll von Box ausbauen ohne Mandantensprung "
                     + "(vp-admin-box-ausbauen), kein device_id-FK - die Box bleibt (ausgebaut), Lösen "
                     + "(ausgebaut_am IS NULL) trifft sie danach nie mehr."),

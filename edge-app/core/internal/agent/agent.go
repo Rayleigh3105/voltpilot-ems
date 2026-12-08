@@ -39,6 +39,7 @@ import (
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/ebyte"
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/enroll"
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/entities"
+	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/fernneustart"
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/flexfallback"
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/flowdeploy"
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/geraet"
@@ -489,10 +490,14 @@ type Agent struct {
 	// Gerätesuche (geraetesuche.go): the one search at a time and its
 	// admission. geraetesucheSpur is Edge Light's Layer-1 logger lane;
 	// geraetesucheDialer replaces the TCP dialer in tests only.
-	geraetesuche       *suche.Leitung
-	geraetesucheMu     sync.Mutex
-	geraetesucheSpur   func(ctx context.Context, addr string) (func(), bool)
-	geraetesucheDialer func(ctx context.Context, addr string) (net.Conn, error)
+	geraetesuche   *suche.Leitung
+	geraetesucheMu sync.Mutex
+	// Fern-Neustart (fern_neustart.go): nil, wo die Box-Art die Stufen nicht
+	// trägt; der Ausfuehrer ist eine Testnaht (nil = OpenWrt).
+	fernNeustart           *fernneustart.Leitung
+	fernNeustartAusfuehrer fernneustart.Ausfuehrer
+	geraetesucheSpur       func(ctx context.Context, addr string) (func(), bool)
+	geraetesucheDialer     func(ctx context.Context, addr string) (net.Conn, error)
 	// netzSchnittstellen / netzRouten replace the kernel readers of Edge
 	// Light's own networks (network.go, netzUmgebung) in tests only.
 	netzSchnittstellen func() ([]suche.Schnittstelle, error)
@@ -1094,6 +1099,7 @@ func New(cfg config.Config) (*Agent, error) {
 	a.restoreVerlust(cfg.DataDir)
 	a.restoreSprungprobe(time.Now())
 	a.geraetesuche = a.neueGeraetesuche()
+	a.fernNeustart = a.neuerFernNeustart()
 	// Restore the customer's inverter selection (persisted across restarts); it
 	// is (re-)published retained on the local bus once the bus is up in Start.
 	if sel, ok, err := is.Load(); err == nil && ok {
@@ -1701,6 +1707,8 @@ func (a *Agent) startCloud(id enroll.Identity, keyPath, certPath, caPath string)
 		// Gerätesuche: a one-shot search order - admitted cheaply here, run
 		// on its own goroutine, reported once (geraetesuche.go).
 		OnGeraetesuche: a.onGeraetesuche,
+		// Fern-Neustart: nur Edge Light abonniert (fern_neustart.go).
+		OnFernNeustart: a.fernNeustartHandler(),
 		// OTA Stufe 2: das zugewiesene Release kommt retained ueber denselben
 		// Link. Es wird geprueft, abgelegt und gemeldet - angewandt wird es
 		// beaufsichtigt (update.sh --from-target).
@@ -1788,6 +1796,7 @@ func (a *Agent) onCloudConnected(link measurementStatusLink) {
 	a.republishMeasurementStatus(link)
 	a.trySendPurgeRequest()
 	a.requestStatusHeartbeat()
+	a.fernNeustartNachmelden()
 }
 
 // onLocalTelemetry ingests one Layer-1 measurement sample: update the guard

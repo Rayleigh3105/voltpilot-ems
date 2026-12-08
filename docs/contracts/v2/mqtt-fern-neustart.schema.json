@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://voltpilot.de/contracts/v2/mqtt-fern-neustart.schema.json",
+  "title": "Fern-Neustart: Auftrag Cloud -> Box (mqtt-fern-neustart 1.0)",
+  "description": "Der Auftrag auf ems/{tenant_id}/{site_id}/{device_id}/v2/fern-neustart (QoS 1, NICHT retained): eine der drei festen Stufen ausfuehren. Vertrag und Regeln: mqtt-fern-neustart.md; Faelle: fern-neustart-vectors.json (auftrag). Es gibt kein Feld fuer einen Befehl, ein Argument, eine Schnittstelle oder einen Pfad: was eine Stufe tut, steht allein im Programm der Box. Streng senden, tolerant annehmen: die Cloud sendet genau diese Form; die Box ueberliest unbekannte Felder und fuehrt nie etwas aus, das ein Feld nennt.",
+  "x-topic": "ems/{tenant_id}/{site_id}/{device_id}/v2/fern-neustart  (Cloud -> Box, QoS 1, NICHT retained)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "tenant_id", "site_id", "device_id", "auftrag_id", "stufe", "ausgeloest_am", "gueltig_bis"],
+  "properties": {
+    "schema_version": { "const": "1.0" },
+    "tenant_id": { "$ref": "#/$defs/uuid", "description": "Muss dem Topic und der Box entsprechen; sonst verwirft die Box den Auftrag still." },
+    "site_id": { "$ref": "#/$defs/uuid" },
+    "device_id": { "$ref": "#/$defs/uuid" },
+    "auftrag_id": { "$ref": "#/$defs/uuid", "description": "Die Zeile des Auftrags in der Cloud (Tabelle fern_neustart_auftrag). Derselbe Auftrag zweimal (QoS 1 darf doppelt zustellen) fuehrt nie zweimal aus." },
+    "stufe": { "$ref": "#/$defs/stufe" },
+    "ausgeloest_am": { "$ref": "#/$defs/zeit", "description": "Wann die Person den Knopf bestaetigt hat; Beginn der Frist." },
+    "gueltig_bis": { "$ref": "#/$defs/zeit", "description": "ausgeloest_am + 120 s, nie spaeter (sonst abgelehnt/ungueltig). Danach beginnt die Box nicht mehr (abgelehnt/abgelaufen)." },
+    "ausgeloest_von": { "type": "string", "minLength": 1, "maxLength": 200, "description": "Das JWT-Subject der Person; nur Papier-Spur im Protokoll der Box. Name und Rolle bleiben in der Cloud." }
+  },
+  "$defs": {
+    "stufe": {
+      "enum": ["programm", "tunnel", "box"],
+      "description": "Das geschlossene Vokabular der Stufen (stufen in fern-neustart-vectors.json): programm = Edge-Programm neu starten, tunnel = Wartungstunnel neu aufbauen, box = Box neu starten."
+    },
+    "uuid": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "zeit": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,9})?(Z|[+-][0-9]{2}:[0-9]{2})$"
+    }
+  }
+}

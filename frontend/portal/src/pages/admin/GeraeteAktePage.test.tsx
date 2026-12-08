@@ -12,6 +12,7 @@ const werkstattFreigaben = vi.fn();
 const fernwartungProtokoll = vi.fn();
 const boxVerlauf = vi.fn();
 const fernwartungBox = vi.fn();
+const geraeteFernNeustart = vi.fn();
 const fernwartung = vi.fn();
 const fernwartungTechniker = vi.fn();
 const controlCandidates = vi.fn();
@@ -40,6 +41,7 @@ vi.mock('../../admin/adminApi', () => ({
     fernwartungProtokoll: (...a: unknown[]) => fernwartungProtokoll(...a),
     boxVerlauf: (...a: unknown[]) => boxVerlauf(...a),
     fernwartungBox: (...a: unknown[]) => fernwartungBox(...a),
+    geraeteFernNeustart: (...a: unknown[]) => geraeteFernNeustart(...a),
     fernwartung: (...a: unknown[]) => fernwartung(...a),
     fernwartungTechniker: (...a: unknown[]) => fernwartungTechniker(...a),
     controlCandidates: (...a: unknown[]) => controlCandidates(...a),
@@ -97,6 +99,7 @@ describe('GeraeteAktePage (§4.4, Scheiben S2/S3): EIN Ort je Box, inline statt 
     fernwartungProtokoll.mockResolvedValue([]);
     boxVerlauf.mockResolvedValue({ deviceId: 'd1', eintraege: [] });
     fernwartungBox.mockRejectedValue(new ApiError(404, 'Für edge-a1 ist kein Tunnel-Schlüssel hinterlegt.'));
+    geraeteFernNeustart.mockRejectedValue(new ApiError(404, 'Keine verbundene Box mit dieser Kennung.'));
     fernwartung.mockRejectedValue(new Error('nicht gebraucht'));
     fernwartungTechniker.mockResolvedValue([]);
     controlCandidates.mockResolvedValue([]);
@@ -154,6 +157,21 @@ describe('GeraeteAktePage (§4.4, Scheiben S2/S3): EIN Ort je Box, inline statt 
     expect(await screen.findByTestId('fw-karte')).toBeInTheDocument();
     expect(await screen.findByText(/kein Tunnel-Schlüssel hinterlegt/)).toBeInTheDocument();
     expect(fernwartungBox).toHaveBeenCalledWith('edge-a1');
+  });
+
+  it('Reiter Verbindung: der Fern-Neustart steht unter der Fernwartung derselben Box', async () => {
+    edgeUpdates.mockResolvedValue({ ...emptyEdgeUpdates(), fleet: [connectedRow] });
+    const moeglich = { moeglich: true, code: null, text: null, wiederAb: null };
+    geraeteFernNeustart.mockResolvedValue({
+      edgeRef: 'edge-a1', boxName: 'Keller', unterstuetzt: true, herzschlagAm: '2026-12-08T10:00:00Z',
+      stufen: [{ stufe: 'programm', ...moeglich }, { stufe: 'tunnel', ...moeglich }, { stufe: 'box', ...moeglich }],
+      verlauf: [], stand: '2026-12-08T10:00:30Z',
+    });
+    render(<GeraeteAktePage boxRef="edge-a1" reiter="verbindung" />);
+    const karte = await screen.findByTestId('akte-fern-neustart');
+    expect(screen.getByTestId('akte-wartung')).toContainElement(karte);
+    expect(geraeteFernNeustart).toHaveBeenCalledWith('edge-a1');
+    expect(screen.getByTestId('fern-neustart-box')).toHaveTextContent('Box neu starten');
   });
 
   it('Reiter Verbindung: eine Anlage ohne jeden Direktvermarktung-Anschluss zeigt keine leere Karte', async () => {

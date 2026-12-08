@@ -156,6 +156,11 @@ brauchen einen Vertragseintrag, Codebeleg und gemeinsame Go-/Java-/TS-Nachweise.
   (Kommunikation `deye_modbus_tcp`, Port 502, Geräteadresse 1; Beleg `layer1/deyemodbus_test.go`). Nur der Go-Kern
   meldet es (`box_arten: ["edge_light", "edge_industrie"]`). Die Cloud legt einen Deye auf diesem Weg nur an einer Box
   mit diesem Wort an (sonst 409): eine ältere Box fiele auf den Solarman-Weg zurück und lehnte die Anlage ab.
+- `fern_neustart` (08.12.2026): die Box führt einen [Fern-Neustart](mqtt-fern-neustart.md) auf `.../v2/fern-neustart`
+  aus - eine von drei festen Stufen (`programm`, `tunnel`, `box`), ohne Befehl oder Argument aus dem Auftrag - und
+  quittiert Empfang und Ausführung (Beleg `internal/fernneustart/leitung_test.go`). Nur Edge Light meldet es
+  (`box_arten: ["edge_light"]`): die Docker-Box läuft im Container, Edge Industrie hat weder den OpenWrt-Tunnel noch einen
+  gebauten Neustart. Ohne dieses Wort antwortet die Route der Geräteakte 409 `nicht_unterstuetzt`.
 - `assignment_effective_at` bleibt bekannt, wird aber **nicht gesendet**: die gebaute
   Übergabe zum Zeitpunkt arbeitet ausschließlich im Cloud-Zeitgeber (`37205f8f`,
   `QuellenUebergabe`, [Ausführungsweg](../../agents/root/uems-quellen-uebergabe.md)).
@@ -181,7 +186,7 @@ Box-Art (`edgemain.Options.BoxArt`): `cloud.BuiltSupports(boxArt)` gibt die List
 das Backend (`light`, `industrie` bzw. `compose`), mit dem die Box auch ein Release prüft. Eine Edge-Light-Box ab diesem Stand meldet
 also `light`; ältere Stände melden weiter `compose`, darum bleibt die Erkennung am Versionsstempel in der API bestehen.
 Edge Industrie (WAGO PFC200, `vp-edge-industrie`) ist derselbe Go-Kern unter der Box-Art `edge_industrie` und meldet `industrie`;
-sie trägt dieselbe Liste wie Edge Light (`geraetesuche.GoKern`).
+sie trägt dieselbe Liste wie Edge Light (`geraetesuche.GoKern`), bis auf `fern_neustart` (nur Edge Light).
 
 Die Vektoren sagen je Wort, welche Box-Art es trägt: `box_arten` (wahlfrei; fehlt = jede Box-Art: `docker`, `edge_light`, `edge_industrie`).
 `erzeuger_registerbild`, `anlagensteuerung_quelle` und seit B15 (Pi-Ablösung-Konzept) auch `measurement_config_per_component`
@@ -192,6 +197,7 @@ Punkt ebenso je Ziel einmal wie die Palette der Docker-Box. Damit bekommt eine A
 Mess-Plan mit `entity_id` je Komponente statt des zusammengelegten Plans: zwei Anlagensteuerungen an einer Box, die sich
 Punktnamen teilen, werden einander zugeordnet statt benannt abgelehnt (`driver_unavailable`).
 `koppelbild` meldet nur der Go-Kern (`box_arten: ["edge_light", "edge_industrie"]`): das Koppelbild läuft in Layer 1, die Docker-Box hat keines.
+`fern_neustart` meldet nur Edge Light (`box_arten: ["edge_light"]`): die Stufen sind OpenWrt-Befehle (procd, `ifup`, `vp-wartung`, `reboot`).
 Das Feld liest nur der Go-Test (`cloud/edge_supports_test.go`); Java und TS überlesen es.
 
 Auch die Tabelle `edge-capabilities.json` kennt die Box-Art nicht: `BoxFaehigkeiten.effective` ordnet nach `release_seq`

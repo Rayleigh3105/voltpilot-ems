@@ -396,6 +396,28 @@ Anlass: Seegmüller (`edge-cyhchfr`, 07.12.2026). Handshake und Keepalive des Tu
 - **Weiß nicht:** ob eine Anmeldung an der Box gelungen ist, und was ein Techniker dort tut. Die Anmeldung steht nur auf der Box, in ihrer [Ereignisliste](#wer-wann-auf-einer-box-war) (`service-tunnel.sh <ziel> status`); was jemand dort tut, steht nirgends. Ebenso nicht, ob die Firewall des Servers gerade filtert: Auf der VM sagt es `vp-tunnel-dienst status` („Firewall-Basis stimmt“).
 - **Fehlt die Meldung oder ist sie alt,** weiß das Portal über Boxen und Fenster nur den Soll-Zustand. Die Oberfläche benennt das, statt es zu überspielen. Auf der VM selbst zeigt `vp-tunnel-dienst status`, wann eine Box zuletzt nach Schlüsseln gefragt hat, und das Journal, welcher Schlüssel ihr ausgegeben wurde.
 
+## Fern-Neustart über die Cloud
+
+Ist der Tunnel einer Box tot, die Cloud-Verbindung aber da, startet ein Plattform-Admin in der Geräteakte (Reiter
+„Verbindung“, unter der Fernwartungs-Karte) eine von drei festen Stufen neu: **Programm** (das Edge-Programm),
+**Tunnel** (`ifup` der Tunnel-Schnittstelle, dann `vp-wartung restart`) oder **Box** (`reboot`). Der Weg ist der
+bestehende Befehlsweg über MQTT, nicht der Tunnel; Vertrag: [mqtt-fern-neustart](contracts/v2/mqtt-fern-neustart.md).
+
+- **Wer:** nur `platform-admin`. Kunde, Mandanten-Admin, Unterstützer, Release-Publisher und Tunnel-Dienst bekommen 403.
+- **Was:** nur die drei Stufen. Der Auftrag trägt das Wort der Stufe, keinen Befehl; was eine Stufe tut, steht im
+  Programm der Box (`edge-app/core/internal/fernneustart/openwrt.go`), mit absoluten Pfaden und ohne Shell.
+- **Bestätigung:** ein Dialog nennt Box (Name und Kennung), Stufe und Folgen; die Route verlangt die Kennung der Box
+  als Bestätigung.
+- **Protokoll:** jeder Auftrag ist eine Zeile in `fern_neustart_auftrag`: wer, wann, welche Box, welche Stufe, was
+  die Box quittiert hat. Wer, wann, Box und Stufe ändert nichts mehr (Trigger), gelöscht wird nie.
+- **Quittung:** die Box meldet `angenommen` vor der Ausführung und `ausgefuehrt` (nach einem Neustart beim
+  Wiederverbinden) oder `abgelehnt`/`fehlgeschlagen` mit Grund. Bleibt sie aus, zeigt die Akte „Keine Antwort“ bzw.
+  „Keine Rückmeldung“.
+- **Grenzen:** höchstens ein Box-Neustart je 15 min, Programm und Tunnel je 5 min, nie zwei Aufträge zugleich;
+  Cloud und Box prüfen dieselben Zahlen. Ein Auftrag gilt 120 s; ein nachgelieferter alter Auftrag startet nichts.
+  Während der Probe einer neuen Fassung lehnt die Box `programm` und `box` ab.
+- **Box-Arten:** nur Edge Light. Docker-Box und Edge Industrie (PFC200) melden die Fähigkeit nicht; die Karte sagt das.
+
 ## Bausteine
 
 - Tunnel-Dienst mit Installationsanleitung: `services/tunnel-dienst/`. Erste Einrichtung auf einer echten VM (Debian 13) am 08.10.2026; was dabei belegt wurde und was offen ist, steht dort unter „Prüfen“.
