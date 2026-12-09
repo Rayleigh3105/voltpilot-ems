@@ -43,7 +43,8 @@
       { "name": "partner", "description": "Partner account (installer, UEMS AP-03 E7): NEVER a tenant_id; reaches a customer area only through a granted Unterstuetzung" },
       { "name": "edge-release-publisher", "description": "OTA release automation: may ONLY register a signed edge release (POST /api/v1/admin/edge-releases + its next-seq read). Never a rollout, never a device target - see docs/ota-signing.md." },
       { "name": "tunnel-dienst", "description": "Wartungstunnel: darf AUSSCHLIESSLICH den Soll-Stand lesen (GET /api/v1/fernwartung/soll). Kein Schreibrecht, keine Admin-Route - siehe docs/fernwartung.md." },
-      { "name": "werkstatt-dienst", "description": "Werkstatt-Dienst: nur der eigene Baum /api/v1/werkstatt-dienst/** (laufende Freigabe lesen). Nie freigeben, nie Fenster oeffnen, keine Kunden, keine Admin-Route - siehe services/werkstatt-dienst." }
+      { "name": "werkstatt-dienst", "description": "Werkstatt-Dienst: nur der eigene Baum /api/v1/werkstatt-dienst/** (laufende Freigabe lesen). Nie freigeben, nie Fenster oeffnen, keine Kunden, keine Admin-Route - siehe services/werkstatt-dienst." },
+      { "name": "firstmate-lesen", "description": "Firstmate (Wartungs-Checks): reine Leserolle - NUR GET, mit der Lesesicht des Portal-Admins samt X-Tenant-Id, ohne die Geheimnis-Routen; jede andere Methode ist 403 (FirstmateLeseFilter) - siehe docs/firstmate-leserolle.md." }
     ]
   },
   "clients": [
@@ -95,6 +96,23 @@
       "serviceAccountsEnabled": true,
       "fullScopeAllowed": true,
       "secret": "${VP_WERKSTATT_DIENST_SECRET:change-me}",
+      "redirectUris": [],
+      "webOrigins": []
+    },
+    {
+      "clientId": "voltpilot-firstmate",
+      "name": "VoltPilot Firstmate",
+      "description": "Service account of the Firstmate maintenance agent (read-only checks). Client credentials only, no login or password grant; the token carries firstmate-lesen only. Ships DISABLED: enable after setting VP_FIRSTMATE_SECRET (infra/prod/keycloak/README.md).",
+      "enabled": false,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "bearerOnly": false,
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "fullScopeAllowed": true,
+      "secret": "${VP_FIRSTMATE_SECRET:change-me}",
       "redirectUris": [],
       "webOrigins": []
     },
@@ -218,6 +236,12 @@
       "enabled": true,
       "serviceAccountClientId": "voltpilot-werkstatt-dienst",
       "realmRoles": ["werkstatt-dienst"]
+    },
+    {
+      "username": "service-account-voltpilot-firstmate",
+      "enabled": true,
+      "serviceAccountClientId": "voltpilot-firstmate",
+      "realmRoles": ["firstmate-lesen"]
     },
     {
       "username": "service-account-voltpilot-api",

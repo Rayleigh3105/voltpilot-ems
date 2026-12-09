@@ -69,7 +69,13 @@ public final class KundeDatenBestand {
         m.put("befehle", List.of("device_command_log", "device_command_recording", "register_write_event",
                 "ocpp_action", "ocpp_action_intent", "ocpp_action_audit", "erzeuger_vorgabe_lauf",
                 "erzeuger_vorgabe_luecke", "rule_event", "rule_event_recording", "consumer_audit_event",
-                "steuerlogik_protokoll", "steuerweg_schritt", "koppelbild_freigabe", "schaltspur"));
+                "steuerlogik_protokoll", "steuerweg_schritt", "koppelbild_freigabe", "schaltspur",
+                // Fern-Neustart über die Cloud (V20261208220000): jeder Auftrag ist ein
+                // Befehls-Protokolleintrag (wer, wann, welche Box, was die Box quittierte) -
+                // ein Befehlsverlauf wie device_command_log, im Zweifel "hat Daten". Die Tabelle
+                // ist append-only (kein DELETE-Recht, Trigger); der Löschzug überspringt sie
+                // (KATALOG_LOESCHBAR) und der Nachweis führt Verbliebenes auf.
+                "fern_neustart_auftrag"));
         m.put("ocpp", List.of("ocpp_station", "ocpp_connector_state", "ocpp_protocol_event",
                 "ocpp_connector_status_event", "ocpp_authorization_event", "ocpp_transaction",
                 "ocpp_meter_sample", "ocpp_station_status_event", "ocpp_configuration_key",

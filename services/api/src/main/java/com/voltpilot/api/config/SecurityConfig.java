@@ -176,7 +176,11 @@ public class SecurityConfig {
             // admin API can gate Portal-Admins (platform-admin) from Portal-Users.
             .oauth2ResourceServer(oauth2 -> oauth2.jwt(jwt ->
                 jwt.jwtAuthenticationConverter(new KeycloakRealmRoleConverter())))
-            .addFilterAfter(tenantFilter, BearerTokenAuthenticationFilter.class)
+            // Firstmate-Leserolle (firstmate-lesen): VOR dem TenantFilter, damit die
+            // Lesesicht der Plattform dessen X-Tenant-Id-Umschalter erreicht; die
+            // Schranken (nur GET, keine Geheimnis-Route) stehen im Filter selbst.
+            .addFilterAfter(new FirstmateLeseFilter(), BearerTokenAuthenticationFilter.class)
+            .addFilterAfter(tenantFilter, FirstmateLeseFilter.class)
             .addFilterAfter(zugriffFilter, TenantFilter.class)
             // UEMS AP-20 IP-16: nach dem angenommenen Kundenbereich die Sperre des beendeten (409 an jedem Schreibweg).
             .addFilterAfter(kundenbereichEndeFilter, ZugriffFilter.class);
