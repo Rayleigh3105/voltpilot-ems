@@ -19,13 +19,24 @@ const vpModbusRead = require('../nodes/vp-modbus-read.js');
 
 helper.init(require.resolve('node-red'));
 
-/** The same in-process Modbus-TCP server shape modbus_spec.js uses. */
-function startModbusServer({ regs = {}, delayMs = 0, respond = true, exception = 0 } = {}) {
-  const state = { pending: 0, maxPending: 0, reads: 0 };
+/**
+ * The same in-process Modbus-TCP server shape modbus_spec.js uses.
+ * `deafMs` reproduces the Huawei Smart Dongle: a request arriving within
+ * that long of the connect is ignored outright (field, 25.11.2026), counted
+ * in `state.deafSeen` - the same mechanism huawei-decode.test.js's
+ * `startServer` already uses for the regular poll reader.
+ */
+function startModbusServer({ regs = {}, delayMs = 0, respond = true, exception = 0, deafMs = 0 } = {}) {
+  const state = { pending: 0, maxPending: 0, reads: 0, deafSeen: 0 };
   const server = net.createServer((sock) => {
+    const connectedAt = Date.now();
     sock.on('error', () => {});
     sock.on('data', (buf) => {
       if (!respond) return;
+      if (deafMs && Date.now() - connectedAt < deafMs) {
+        state.deafSeen += 1;
+        return;
+      }
       const txid = buf.readUInt16BE(0);
       const unit = buf[6];
       const fn = buf[7];
@@ -97,7 +108,7 @@ describe('vp-modbus-probe shaping (pure)', function () {
     });
     assert.deepStrictEqual(p, {
       host: '192.168.0.9', port: 502, unitId: 1, fc: codec.FN_READ_HOLDING,
-      addr: 100, count: 2,
+      addr: 100, count: 2, connectPauseMs: vpModbusProbe.CONNECT_PAUSE_MS,
     });
     const inp = vpModbusProbe.readPlan({
       id: 'a', host: 'x', address: 0, data_type: 'u16', fc: codec.FN_READ_INPUT,
@@ -197,6 +208,39 @@ describe('vp-modbus-probe socket discipline', function () {
         assert.strictEqual(probeResults[1].raw, 7);
         assert.strictEqual(srv.state.maxPending, 1,
           'a probe must never race the poll for the device socket');
+      } finally {
+        await srv.close();
+      }
+    });
+
+  it('waits connectPauseMs after the connect before its first request, like the box\'s device search',
+    async function () {
+      // Edge Industrie's twin of TestTheProbeChannelWaitsAfterTheConnectBeforeItsFirstRequest
+      // (edge-app/core/internal/layer1/modbus_test.go): a Huawei Smart Dongle
+      // stays silent on a request right after the connect, so readPlan's
+      // connectPauseMs must hold the first request back far enough to clear it.
+      const srv = await startModbusServer({ regs: { 0: 42 }, deafMs: 300 });
+      try {
+        const withoutPause = await vpModbusProbe.runOps([
+          { id: 'sofort', host: '127.0.0.1', port: srv.port, address: 0, data_type: 'u16' },
+        ], (plan) => conn.readRegisters(Object.assign({}, plan, {
+          readTimeoutMs: 200, overallTimeoutMs: 400, connectPauseMs: 0, // the baseline this fix closes
+        })));
+        assert.strictEqual(withoutPause[0].ok, false,
+          'sofort gefragt bleibt der Dongle stumm');
+        assert.strictEqual(withoutPause[0].error_code, 'no_answer');
+        assert.ok(srv.state.deafSeen > 0, 'die sofortige Anfrage muss in die taube Zeit fallen');
+
+        const seenBefore = srv.state.deafSeen;
+        const plan = vpModbusProbe.readPlan({ id: 'wartet', host: '127.0.0.1', port: srv.port, address: 0, data_type: 'u16' });
+        assert.strictEqual(plan.connectPauseMs, vpModbusProbe.CONNECT_PAUSE_MS);
+        const withPause = await vpModbusProbe.runOps([
+          { id: 'wartet', host: '127.0.0.1', port: srv.port, address: 0, data_type: 'u16' },
+        ], (p) => conn.readRegisters(p));
+        assert.strictEqual(withPause[0].ok, true, 'mit Wartezeit antwortet der Dongle');
+        assert.strictEqual(withPause[0].raw, 42);
+        assert.strictEqual(srv.state.deafSeen, seenBefore,
+          'keine weitere Anfrage in der tauben Zeit des Dongles');
       } finally {
         await srv.close();
       }

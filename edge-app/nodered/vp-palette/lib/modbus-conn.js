@@ -38,8 +38,11 @@ let txCounter = 0;
 
 /**
  * readRegisters({host, port, unitId, fc, addr, count, connectTimeoutMs?,
- * readTimeoutMs?, overallTimeoutMs?, maxQueue?}) -> Promise<number[]>.
- * `fc` is codec.FN_READ_HOLDING (default) or codec.FN_READ_INPUT.
+ * readTimeoutMs?, overallTimeoutMs?, maxQueue?, connectPauseMs?}) ->
+ * Promise<number[]>. `fc` is codec.FN_READ_HOLDING (default) or
+ * codec.FN_READ_INPUT. `connectPauseMs` (default 0, unset) holds the first
+ * request until that long after the connect, for a caller that may be
+ * talking to a Huawei Smart Dongle before it knows that (vp-modbus-probe.js).
  */
 function readRegisters(opts) {
   return enqueue(Object.assign({}, opts, { _kind: 'read' }));
@@ -169,9 +172,18 @@ function doOp(opts) {
     });
     sock.connect(opts.port, opts.host, () => {
       clearTimeout(connectTimer);
-      readTimer = setTimeout(
-        () => finish(Object.assign(new Error('Antwort-Timeout (' + readMs + ' ms)'), {code:'no_answer'})), readMs);
-      sock.write(requestFrame(txid, fc, kind, opts));
+      const send = () => {
+        if (settled) return; // the pause below let the socket error/close first
+        readTimer = setTimeout(
+          () => finish(Object.assign(new Error('Antwort-Timeout (' + readMs + ' ms)'), {code:'no_answer'})), readMs);
+        sock.write(requestFrame(txid, fc, kind, opts));
+      };
+      const pauseMs = opts.connectPauseMs > 0 ? opts.connectPauseMs : 0;
+      if (pauseMs > 0) {
+        setTimeout(send, pauseMs);
+      } else {
+        send();
+      }
     });
   });
 }

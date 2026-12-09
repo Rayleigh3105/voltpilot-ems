@@ -169,7 +169,10 @@ func probeResult(t *testing.T, r *rig, l *busLog, id string, ops ...map[string]a
 
 func TestTheProbeChannelReadsSingleRegistersLikeTheProbeNode(t *testing.T) {
 	sim := startHuaweiSim(t, map[uint16]uint16{40083: 1234, 40084: 0xfffe, 40085: 0x4365, 40086: 0xb333})
-	r := newRig(t, Options{Poll: time.Hour, FirstPoll: time.Hour})
+	// A short HuaweiConnectPause here: this test's own concern is the result
+	// per op, not the wait every connect now takes - TestTheProbeChannelWaits...
+	// below proves the wait itself against a dongle stand-in.
+	r := newRig(t, Options{Poll: time.Hour, FirstPoll: time.Hour, HuaweiConnectPause: 5 * time.Millisecond})
 	l := r.listen(localbus.TopicProbeResult)
 	host, port := sim.addr()
 	p, _ := strconv.Atoi(port)
@@ -229,7 +232,7 @@ func TestTheProbeChannelReadsSingleRegistersLikeTheProbeNode(t *testing.T) {
 
 func TestPollAndProbeShareTheOneClientLaneOfAGenericModbusDevice(t *testing.T) {
 	sim := startHuaweiSim(t, simMittag())
-	r := newRig(t, Options{Poll: 30 * time.Millisecond, FirstPoll: 10 * time.Millisecond})
+	r := newRig(t, Options{Poll: 30 * time.Millisecond, FirstPoll: 10 * time.Millisecond, HuaweiConnectPause: 5 * time.Millisecond})
 	l := r.listen(localbus.TopicProbeResult)
 	r.selectModbus(sim, "sunspec")
 	r.wait(localbus.TopicTelemetry, 1, 5*time.Second)
@@ -247,5 +250,45 @@ func TestPollAndProbeShareTheOneClientLaneOfAGenericModbusDevice(t *testing.T) {
 	}
 	if n := sim.refused.Load(); n != 0 {
 		t.Fatalf("%d Verbindungen abgewiesen: Poll, Test und Probe haben das Ein-Client-Geraet gleichzeitig belegt", n)
+	}
+}
+
+// The portal's register preview (Probe-Kanal) does not know ahead of time
+// that it is talking to a Huawei Smart Dongle - finding that out is the whole
+// point of the preview - so it must wait after the connect before its first
+// request for EVERY target, same as TestHuaweiWaitsAfterTheConnectBeforeItsFirstRequest
+// proves for the regular poll/write. Without the wait the dongle stand-in
+// stays silent (field, 25.11.2026: a request right after the connect goes
+// unanswered); with it, the same connection answers.
+func TestTheProbeChannelWaitsAfterTheConnectBeforeItsFirstRequest(t *testing.T) {
+	sim := startHuaweiSim(t, map[uint16]uint16{40083: 1234})
+	sim.deaf = 300 * time.Millisecond
+	host, port := sim.addr()
+	p, _ := strconv.Atoi(port)
+	op := map[string]any{"id": "x", "host": host, "port": p, "unit_id": 1, "fc": 3, "address": 40083,
+		"data_type": "u16", "word_order": "big"}
+
+	waits := newRig(t, Options{Poll: time.Hour, FirstPoll: time.Hour, HuaweiConnectPause: 400 * time.Millisecond,
+		ConnectTimeout: 400 * time.Millisecond, ReadTimeout: 300 * time.Millisecond})
+	lw := waits.listen(localbus.TopicProbeResult)
+	start := time.Now()
+	if r := probeResult(t, waits, lw, "p-wartet", op)[0]; r["ok"] != true || r["raw"] != 1234.0 {
+		t.Fatalf("mit Wartezeit antwortet der Dongle: %v", r)
+	}
+	if d := time.Since(start); d < 400*time.Millisecond {
+		t.Fatalf("erste Anfrage nach %v, vor der Wartezeit", d)
+	}
+	if n := sim.unheard.Load(); n != 0 {
+		t.Fatalf("%d Anfragen in der tauben Zeit des Dongles", n)
+	}
+
+	atOnce := newRig(t, Options{Poll: time.Hour, FirstPoll: time.Hour, HuaweiConnectPause: -1,
+		ConnectTimeout: 400 * time.Millisecond, ReadTimeout: 200 * time.Millisecond})
+	la := atOnce.listen(localbus.TopicProbeResult)
+	if r := probeResult(t, atOnce, la, "p-sofort", op)[0]; r["error_code"] != "no_answer" {
+		t.Fatalf("sofort gefragt bleibt der Dongle stumm: %v", r)
+	}
+	if sim.unheard.Load() == 0 {
+		t.Fatal("die sofortige Anfrage muss in die taube Zeit fallen")
 	}
 }

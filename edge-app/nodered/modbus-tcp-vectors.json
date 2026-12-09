@@ -718,7 +718,8 @@
           "unitId": 1,
           "fc": 3,
           "addr": 40083,
-          "count": 1
+          "count": 1,
+          "connectPauseMs": 1000
         }
       ],
       "results": [
@@ -761,7 +762,8 @@
           "unitId": 3,
           "fc": 4,
           "addr": 30775,
-          "count": 2
+          "count": 2,
+          "connectPauseMs": 1000
         }
       ],
       "results": [
@@ -805,7 +807,8 @@
           "unitId": 1,
           "fc": 3,
           "addr": 0,
-          "count": 2
+          "count": 2,
+          "connectPauseMs": 1000
         }
       ],
       "results": [
@@ -846,7 +849,8 @@
           "unitId": 1,
           "fc": 3,
           "addr": 70,
-          "count": 2
+          "count": 2,
+          "connectPauseMs": 1000
         }
       ],
       "results": [
@@ -889,7 +893,8 @@
           "unitId": 1,
           "fc": 3,
           "addr": 0,
-          "count": 2
+          "count": 2,
+          "connectPauseMs": 1000
         }
       ],
       "results": [
@@ -1004,7 +1009,8 @@
           "unitId": 1,
           "fc": 3,
           "addr": 0,
-          "count": 1
+          "count": 1,
+          "connectPauseMs": 1000
         }
       ],
       "results": [
@@ -1046,7 +1052,8 @@
           "unitId": 1,
           "fc": 3,
           "addr": 0,
-          "count": 1
+          "count": 1,
+          "connectPauseMs": 1000
         }
       ],
       "results": [
@@ -1088,7 +1095,8 @@
           "unitId": 1,
           "fc": 3,
           "addr": 0,
-          "count": 1
+          "count": 1,
+          "connectPauseMs": 1000
         }
       ],
       "results": [
@@ -1128,7 +1136,8 @@
           "unitId": 1,
           "fc": 3,
           "addr": 0,
-          "count": 1
+          "count": 1,
+          "connectPauseMs": 1000
         }
       ],
       "results": [
@@ -1166,7 +1175,8 @@
           "unitId": 1,
           "fc": 3,
           "addr": 0,
-          "count": 1
+          "count": 1,
+          "connectPauseMs": 1000
         }
       ],
       "results": [
@@ -1204,7 +1214,8 @@
           "unitId": 1,
           "fc": 3,
           "addr": 0,
-          "count": 1
+          "count": 1,
+          "connectPauseMs": 1000
         }
       ],
       "results": [
@@ -1242,7 +1253,8 @@
           "unitId": 1,
           "fc": 3,
           "addr": 0,
-          "count": 1
+          "count": 1,
+          "connectPauseMs": 1000
         }
       ],
       "results": [
@@ -1310,7 +1322,8 @@
           "unitId": 1,
           "fc": 3,
           "addr": 1,
-          "count": 1
+          "count": 1,
+          "connectPauseMs": 1000
         },
         {
           "host": "192.168.1.20",
@@ -1318,7 +1331,8 @@
           "unitId": 1,
           "fc": 3,
           "addr": 2,
-          "count": 2
+          "count": 2,
+          "connectPauseMs": 1000
         },
         {
           "host": "192.168.1.20",
@@ -1326,7 +1340,8 @@
           "unitId": 1,
           "fc": 3,
           "addr": 4,
-          "count": 1
+          "count": 1,
+          "connectPauseMs": 1000
         }
       ],
       "results": [
@@ -1395,7 +1410,8 @@
           "unitId": 1,
           "fc": 3,
           "addr": 5,
-          "count": 1
+          "count": 1,
+          "connectPauseMs": 1000
         },
         {
           "host": "192.168.1.20",
@@ -1403,7 +1419,8 @@
           "unitId": 1,
           "fc": 3,
           "addr": 6,
-          "count": 1
+          "count": 1,
+          "connectPauseMs": 1000
         }
       ],
       "results": [

@@ -52,6 +52,17 @@ const ERR_TIMEOUT = 'timeout';
 const MAX_OPS = 8;
 
 /**
+ * CONNECT_PAUSE_MS: wait this long after the connect before the first
+ * request, same value as the box's own device search (Takt.HuaweiRuhe /
+ * erkenneHuawei in edge-app/core/internal/geraetesuche/suche) and the regular
+ * Huawei poll reader (huawei-decode.js DEFAULT_CONNECT_PAUSE_MS) already use -
+ * a Huawei Smart Dongle leaves a request unanswered that arrives right after
+ * the connect. The preview does not know the manufacturer ahead of time -
+ * finding that out is the point of it - so every target gets the same wait.
+ */
+const CONNECT_PAUSE_MS = 1000;
+
+/**
  * Der Op-Typ `wago_kopf` (UEMS AP-05 IP-7): NUR der Kopf eines
  * „VoltPilot-Registerbild WAGO v1“, keine Karte und kein Messwert.
  *
@@ -152,7 +163,7 @@ function readPlan(op) {
   const port = boundedInt(op.port, 1, 65535, 502);
   const unitId = boundedInt(op.unit_id, 0, 255, 1);
   const fc = op.fc === codec.FN_READ_INPUT ? codec.FN_READ_INPUT : codec.FN_READ_HOLDING;
-  return { host: host, port: port, unitId: unitId, fc: fc, addr: addr, count: count };
+  return { host: host, port: port, unitId: unitId, fc: fc, addr: addr, count: count, connectPauseMs: CONNECT_PAUSE_MS };
 }
 
 /**
@@ -373,3 +384,4 @@ module.exports.OP_WAGO_KOPF = OP_WAGO_KOPF;
 module.exports.OP_ERZEUGER_KOPF = OP_ERZEUGER_KOPF;
 module.exports.REQUEST_TOPIC = REQUEST_TOPIC;
 module.exports.RESULT_TOPIC = RESULT_TOPIC;
+module.exports.CONNECT_PAUSE_MS = CONNECT_PAUSE_MS;
