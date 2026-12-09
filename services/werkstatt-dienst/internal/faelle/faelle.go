@@ -99,6 +99,10 @@ const (
 	// nicht auf die Firmware der Freigabe (Steuerdatei, Platz, Werkzeug), oder
 	// das Gerät hat das Update nicht angenommen.
 	PFCFirmwareAbgelehnt = "pfc_firmware_abgelehnt"
+	// PFCCodesysPamAlt: Die Firmware des Geräts ist älter als 04.08.09; die
+	// CODESYS-PAM-Anbindung (admin meldet sich bei CODESYS mit seinem
+	// Linux-Passwort an) gibt es erst ab diesem Stand.
+	PFCCodesysPamAlt = "pfc_codesys_pam_alt"
 )
 
 const (
@@ -179,6 +183,7 @@ var tabellePFC200 = map[string]Loesung{
 	// stetig grün leuchtet (ein Lauf vorher fände das Gerät mitten im Update).
 	PFCFirmwareUnterbrochen: {Titel: "Das Firmware-Update ist nicht zu Ende gekommen.", Schritte: []string{pfcFwWarten, "Dann „Nochmal versuchen“ drücken. Der Dienst liest, welche Firmware der PFC200 jetzt hat, und macht dort weiter. Den PFC200 nicht zurücksetzen und nicht vom Strom nehmen."}},
 	PFCFirmwareAbgelehnt:    {Titel: "Die Firmware lässt sich auf diesem PFC200 nicht so aufspielen.", Schritte: []string{zurSeite, "Die Technik sieht sich den Grund an; er steht hier für sie."}, ZurSeite: true},
+	PFCCodesysPamAlt:        {Titel: "Die Firmware ist zu alt für die CODESYS-Anmeldung mit dem Linux-Passwort.", Schritte: []string{zurSeite, "Die Technik prüft, ob dieses Gerät eine neuere Firmware braucht."}, ZurSeite: true},
 
 	KeineBox:           {Titel: "Am Kabel antwortet noch kein PFC200.", Schritte: []string{pfcStrom, "Antwortet er dann nicht, braucht er die feste Adresse: " + pfcStop, pfcResetLang, pfcRun, pfcAdresse}, Selbst: true},
 	KeinKabel:          {Titel: "Kein Kabel am Werkstatt-Anschluss.", Schritte: []string{"Das orange Kabel WERKSTATT in die Buchse X2 des PFC200 stecken."}, Selbst: true},

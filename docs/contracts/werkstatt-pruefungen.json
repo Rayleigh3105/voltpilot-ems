@@ -59,7 +59,7 @@
   ],
   "geraete": {
     "pfc200": {
-      "beschreibung": "Die Prüfungen für den WAGO PFC200 750-8212 (Edge Industrie), PFC200-Konzept Abschnitt 6.5, mit Prüfung des Grundprogramms (der Boot-Applikation des Basisprojekts auf der SPS), aber ohne Prüfung des Anlagenprogramms oder seiner Koppelprobe und ohne Prüfung der Firmware: Ihr Stand steht als Angabe an der Abnahme (angaben.firmware), außer dass der Schritt grundprogramm ihre Hauptlinie verlangt (04.xx oder neuer). Statt des einen Root-Passworts die drei Zugänge, statt des LAN-Netzes die zwei getrennten Netze und die Dienste je Buchse; ein Einrichtungs-WLAN hat das Gerät nicht. Die Abnahme des Werkstatt-Dienstes für ein Gerät dieser Art nimmt die API nur an, wenn jede dieser Kennungen einen Beleg trägt. Zwillinge: WerkstattPruefungen.PFC200 (API), PRUEFUNGEN_PFC200 in werkstatt.ts (Portal) und pfc200.Pruefungen (Werkstatt-Dienst).",
+      "beschreibung": "Die Prüfungen für den WAGO PFC200 750-8212 (Edge Industrie), PFC200-Konzept Abschnitt 6.5, mit Prüfung des Grundprogramms (der Boot-Applikation des Basisprojekts auf der SPS) und der CODESYS-PAM-Anbindung (admin meldet sich bei CODESYS mit dem Linux-Passwort an, Entscheid des Kapitäns vom 09.12.2026), aber ohne Prüfung des Anlagenprogramms oder seiner Koppelprobe und ohne Prüfung der Firmware: Ihr Stand steht als Angabe an der Abnahme (angaben.firmware), außer dass die Schritte grundprogramm und codesys_benutzer ihre Hauptlinie bzw. ihren Stand verlangen (04.xx oder neuer, bzw. mindestens 04.08.09). Statt des einen Root-Passworts die drei Zugänge, statt des LAN-Netzes die zwei getrennten Netze und die Dienste je Buchse; ein Einrichtungs-WLAN hat das Gerät nicht. Die Abnahme des Werkstatt-Dienstes für ein Gerät dieser Art nimmt die API nur an, wenn jede dieser Kennungen einen Beleg trägt. Zwillinge: WerkstattPruefungen.PFC200 (API), PRUEFUNGEN_PFC200 in werkstatt.ts (Portal) und pfc200.Pruefungen (Werkstatt-Dienst).",
       "pruefungen": [
         {
           "id": "zugaenge",
@@ -115,6 +115,11 @@
           "id": "grundprogramm",
           "regel": "Konzept PFC200 6.7",
           "text": "Grundprogramm eingespielt (Prüfsumme gegen das signierte Manifest bestätigt, CODESYS-Laufzeit läuft, ihr Modbus-Server lauscht auf Port 503) oder, trägt die Fassung keines, übersprungen"
+        },
+        {
+          "id": "codesys_benutzer",
+          "regel": "Entscheid des Kapitäns vom 09.12.2026 (CODESYS-Benutzerverwaltung an die Linux-Anmeldung binden)",
+          "text": "admin Mitglied der Linux-Gruppe codesyscontroladmin, Abschnitt [CmpUserMgr] in /etc/codesys3.d/RtsCore.cfg gesetzt (PAM-Backend), CODESYS-Laufzeit neu gestartet; CODESYS meldet admin mit seinem Linux-Passwort an"
         },
         {
           "id": "direktvermarktung_bereit",
