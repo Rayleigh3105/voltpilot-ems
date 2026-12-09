@@ -40,12 +40,23 @@ type Mango struct {
 	GL                      string // /etc/glversion ("" = keine GL-Firmware); 4.3.30: SSH erst nach ui.init
 	RootPasswortAbWerk      bool   // ab Werk schon ein Passwort (eingerichtet)
 	SysupgradeTestScheitert bool
-	AbbildVerfaelschen      bool // speichert das Abbild falsch (Prüfsumme auf der Box weicht ab)
-	OpenWrt                 string
-	Ref, Version            string
-	WgPub                   string
-	Neustartdauer           time.Duration
-	Zweite                  bool // ein zweites Gerät mit eigener MAC unter derselben Adresse
+	// SysupgradeAusgang246: sysupgrade -n beendet die Sitzung nicht ohne
+	// Ergebnis, sondern meldet "Commencing upgrade" und danach einen
+	// regulären Ausgang 246 mit der am Werkbank beobachteten Meldung (ubus-
+	// Aufruf für Stufe 2 "Connection failed", dazu die harmlosen
+	// LED-Zeilen); die Box startet trotzdem im Hintergrund neu, wie am
+	// echten Gerät (Lauf 2026-12-09-163638-0426).
+	SysupgradeAusgang246 bool
+	// SysupgradeScheitertVorBeginn: sysupgrade -n meldet einen regulären
+	// Fehler, bevor es "Commencing upgrade" ausgibt (der Punkt ohne Umkehr) -
+	// eine echte Ablehnung, die den Lauf weiter anhalten muss.
+	SysupgradeScheitertVorBeginn bool
+	AbbildVerfaelschen           bool // speichert das Abbild falsch (Prüfsumme auf der Box weicht ab)
+	OpenWrt                      string
+	Ref, Version                 string
+	WgPub                        string
+	Neustartdauer                time.Duration
+	Zweite                       bool // ein zweites Gerät mit eigener MAC unter derselben Adresse
 
 	// BestaetigterStand ist, was /health meldet (ota_update.current_seq);
 	// 0 = keiner. OhneVertrauensSet: /health meldet kein geprüftes Set.
@@ -439,6 +450,20 @@ func (m *Mango) exec(ch ssh.Channel, b string) (code int, abreissen bool) {
 			return 1, false
 		}
 	case strings.HasPrefix(b, "sysupgrade -n") && phase == "werk":
+		if m.SysupgradeScheitertVorBeginn {
+			fmt.Fprint(ch.Stderr(), "Image check failed before staging.\n")
+			return 1, false
+		}
+		if m.SysupgradeAusgang246 {
+			aus("Sun Apr  9 12:30:39 UTC 2023 upgrade: Commencing upgrade. Closing all shell sessions.\n")
+			fmt.Fprint(ch.Stderr(), "/sbin/sysupgrade: line 544: can't create /sys/class/leds/green:lan/trigger: nonexistent directory\n"+
+				"/sbin/sysupgrade: line 545: can't create /sys/class/leds/green:lan/delay_off: nonexistent directory\n"+
+				`Command failed: ubus call system sysupgrade { "prefix": "/tmp/root", "path": "/tmp/vp-openwrt.bin", "command": "/lib/upgrade/do_stage2", "options": { "save_partitions": 1 } } (Connection failed)`+"\n")
+			// Die Box startet trotz des regulären Ausgangs im Hintergrund neu,
+			// wie am echten Gerät beobachtet.
+			go func() { time.Sleep(20 * time.Millisecond); m.neustart(nil) }()
+			return 246, false
+		}
 		aus("Commencing upgrade. Closing all shell sessions.\n")
 		return 0, true
 	case strings.Contains(b, "network.lan.ipaddr=") && strings.Contains(b, "reboot"): // LAN umstellen

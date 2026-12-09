@@ -342,6 +342,41 @@ func TestGanzerLaufAbWerk(t *testing.T) {
 	}
 }
 
+// Lauf 2026-12-09-163638-0426: procd meldet "Commencing upgrade" (der Punkt
+// ohne Umkehr) und reißt die Sitzung danach nicht ohne Ergebnis ab, sondern
+// mit einem regulären Ausgang 246 (ubus-Aufruf für Stufe 2 "Connection
+// failed", dazu harmlose LED-Zeilen). Der Lauf darf hier nicht anhalten,
+// sondern muss ins Wiedererkennen weiterlaufen.
+func TestSysupgradeAusgang246FuehrtWeiter(t *testing.T) {
+	a := neu(t, false)
+	a.m.SysupgradeAusgang246 = true
+	l, z := a.fahre(t, mango.AbWerk)
+	if z != lauf.Fertig {
+		t.Fatalf("Zustand %s: %+v\n%s", z, l.Stand(), a.log.String())
+	}
+	b := a.belege(t, l)
+	sysupgrade := wert(t, b["openwrt"], "sysupgrade")
+	if !strings.Contains(sysupgrade, "Ausgang 246") || !strings.Contains(sysupgrade, "angenommen") ||
+		!strings.Contains(sysupgrade, "Commencing upgrade") {
+		t.Fatalf("Beleg sysupgrade %q", sysupgrade)
+	}
+	if !strings.HasPrefix(wert(t, b["wiedererkennen"], "host_schluessel"), "ssh-rsa SHA256:") {
+		t.Fatalf("Wiedererkennen nach Ausgang 246 nicht erreicht: %v", b["wiedererkennen"])
+	}
+}
+
+// Eine echte Ablehnung vor "Commencing upgrade" (dem Punkt ohne Umkehr) muss
+// den Lauf weiter anhalten.
+func TestSysupgradeVorBeginnGescheitertHaeltAn(t *testing.T) {
+	a := neu(t, false)
+	a.m.SysupgradeScheitertVorBeginn = true
+	l, z := a.fahre(t, mango.AbWerk)
+	s := l.Stand()
+	if z != lauf.Angehalten || s.Schritt != "openwrt" || !strings.Contains(s.Grund, "sysupgrade -n endete mit 1") || s.Fall != "schritt_gescheitert" {
+		t.Fatalf("Zustand %s, Stand %+v", z, s)
+	}
+}
+
 // Bis GL 4.3.29 ist SSH ab Werk offen (PS-1): kein ui.init, die
 // Web-Schnittstelle wird nur gefragt (Beleg Werksfassung).
 // Eine Fassung vor Stufe 5 (Manifest ohne pakete): nichts wird installiert,
