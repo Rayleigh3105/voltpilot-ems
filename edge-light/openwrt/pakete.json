@@ -4,7 +4,7 @@
   "ziel": "ramips/mt76x8",
   "arch": "mipsel_24kc",
   "gepinnt_am": "2026-11-26",
-  "nachgepinnt": "2026-12-08: openvpn-mbedtls-2.7.8-r1.apk - OpenWrt hat die Datei am 06.12.2026 unter demselben Namen gegen mbedTLS 3.6.8 neu gebaut (Index packages.adb vom 06.12.2026, Signatur 0x1D53D1877742E911 geprueft; entpackt unterscheidet sie sich vom alten Pin 87ad649e... nur im eingebauten Versionstext mbed TLS 3.6.7 -> 3.6.8). Die alte Datei liefert die Quelle nicht mehr; Fassung 2.7.8-r1 und Abhaengigkeiten unveraendert. 2026-12-09: kmod-udptunnel6-6.12.94-r1.apk und libpthread-1.2.5-r5.apk ergaenzt - beide fehlten seit der Ersteinfuehrung dieser Pins (26.11.2026, #2022): kmod-ovpn-backports haengt von kmod-udptunnel6 ab, libnl-core200 von libpthread; `apk add --no-network` kann das auf einer frischen Box nicht aus dem Internet nachladen und brach am echten Geraet mit 'no such package' ab (Lauf am Werkstatt-Tisch, Mango 94:83:c4:82:1b:4f, 09.12.2026). kmod-udptunnel6 liegt im selben Kmod-Ordner wie kmod-tun/kmod-ovpn-backports (gleicher Kernel-Stand); libpthread liegt NICHT im arch-weiten mipsel_24kc-Feed, sondern im zielspezifischen targets/ramips/mt76x8/packages-Feed neben libc-1.2.5-r5 (dort auch ab Werk nicht in den Standardpaketen von targets/ramips/mt76x8/profiles.json, darum muss der Anhang sie mitbringen).",
+  "nachgepinnt": "2026-12-08: openvpn-mbedtls-2.7.8-r1.apk - OpenWrt hat die Datei am 06.12.2026 unter demselben Namen gegen mbedTLS 3.6.8 neu gebaut (Index packages.adb vom 06.12.2026, Signatur 0x1D53D1877742E911 geprueft; entpackt unterscheidet sie sich vom alten Pin 87ad649e... nur im eingebauten Versionstext mbed TLS 3.6.7 -> 3.6.8). Die alte Datei liefert die Quelle nicht mehr; Fassung 2.7.8-r1 und Abhaengigkeiten unveraendert. 2026-12-09: kmod-udptunnel6-6.12.94-r1.apk und libpthread-1.2.5-r5.apk ergaenzt - beide fehlten seit der Ersteinfuehrung dieser Pins (26.11.2026, #2022): kmod-ovpn-backports haengt von kmod-udptunnel6 ab, libnl-core200 von libpthread; `apk add --no-network` kann das auf einer frischen Box nicht aus dem Internet nachladen und brach am echten Geraet mit 'no such package' ab (Lauf am Werkstatt-Tisch, Mango 94:83:c4:82:1b:4f, 09.12.2026). kmod-udptunnel6 liegt im selben Kmod-Ordner wie kmod-tun/kmod-ovpn-backports (gleicher Kernel-Stand); libpthread liegt NICHT im arch-weiten mipsel_24kc-Feed, sondern im zielspezifischen targets/ramips/mt76x8/packages-Feed neben libc-1.2.5-r5 (dort auch ab Werk nicht in den Standardpaketen von targets/ramips/mt76x8/profiles.json, darum muss der Anhang sie mitbringen). 2026-12-09: openvpn-mbedtls auf 2.7.10-r1 angehoben - 2.7.8-r1 ist bei der Quelle 404 (der Feed packages/mipsel_24kc/packages fuehrt nur noch 2.7.10-r1; Index packages.adb vom 09.12.2026, Signatur 0x1D53D1877742E911 geprueft; Name, Fassung und Dateigroesse (213125 Byte) stimmen mit dem signierten Index). Aenderungen gegenueber 2.7.8 laut dem Oberstrom-Aenderungsprotokoll (OpenVPN Changes.md, v2.7.9 und v2.7.10): Sicherheitskorrekturen CVE-2026-142094 (Absturz bei verformten eingehenden UDP-Paketen) und CVE-2026-135412 (CPU-Erschoepfung beim mbedTLS-TLS-Handshake durch ueberlange Zertifikate - betrifft unsere mbedTLS-Variante direkt); CVE-2026-142125 haertet --dns-updown, das route-nopull und die pull-filter-Zeilen bei uns ohnehin fuer jede DNS-Weisung sperren. Dazu DCO-Absturzkorrekturen beim Wiederverbinden (kmod-ovpn-backports) und der 2.7.9-Regressionsfix fuer --route-method (nur Windows-Dienst, betrifft unsere Linux-Boxen nicht). Die depends von openvpn-mbedtls selbst sind unveraendert (kmod-ovpn-backports, kmod-tun, libc, libcap-ng, liblz4-1, libmbedtls21, libnl-genl200). Neu seit 2.7.10: Zertifikate mit Seriennummer ueber 40 Byte werden abgelehnt; die Partnerzertifikate kommen vom Direktvermarkter, nicht aus eigener Erzeugung, daher hier keine Aussage moeglich - im Hardware-Testlauf beobachten. Die volle Abhaengigkeits-Schliessung gegen die 25.12.5-Feeds (wie nach #2108 gefordert) zeigte acht weitere Pakete, die kmod-ovpn-backports im aktuellen Kmod-Feed zusaetzlich zieht (eigene Fassung weiter 6.12.94.7.0.0.2026032400-r2, aber mit mehr depends als beim letzten Pin-Stand): kmod-udptunnel4 sowie die Krypto-Kette kmod-crypto-chacha20poly1305, kmod-crypto-lib-chacha20, kmod-crypto-lib-poly1305, kmod-crypto-hash, kmod-crypto-aead, kmod-crypto-manager, kmod-crypto-null (alle Fassung 6.12.94-r1, aus demselben Kmod-Ordner wie kmod-tun/kmod-udptunnel6, HTTPS geladen und Dateigroesse/Pruefsumme gegen den signierten Index geprueft; keines steht in targets/ramips/mt76x8/profiles.json, das Abbild bringt sie also nicht von selbst mit).",
   "pakete": [
     {
       "datei": "kmod-tun-6.12.94-r1.apk",
@@ -17,6 +17,54 @@
       "sha256": "ab6d2309f38c54505be6f937cf378509827280db5d4709d2856d6424b03a05fa",
       "groesse": 3034,
       "quelle": "https://downloads.openwrt.org/releases/25.12.5/targets/ramips/mt76x8/kmods/6.12.94-1-2fe195f1cc4f533c70c3c6ea555ac460/kmod-udptunnel6-6.12.94-r1.apk"
+    },
+    {
+      "datei": "kmod-udptunnel4-6.12.94-r1.apk",
+      "sha256": "9d0baf5d547dd48a9a36785d68675f2c266483c6f8a83b2cb730f2393eb6ac7b",
+      "groesse": 8316,
+      "quelle": "https://downloads.openwrt.org/releases/25.12.5/targets/ramips/mt76x8/kmods/6.12.94-1-2fe195f1cc4f533c70c3c6ea555ac460/kmod-udptunnel4-6.12.94-r1.apk"
+    },
+    {
+      "datei": "kmod-crypto-chacha20poly1305-6.12.94-r1.apk",
+      "sha256": "53f1e26cd0d765a6e4af32e614108343c92b2c220bf53fbbda5cce173827e027",
+      "groesse": 4183,
+      "quelle": "https://downloads.openwrt.org/releases/25.12.5/targets/ramips/mt76x8/kmods/6.12.94-1-2fe195f1cc4f533c70c3c6ea555ac460/kmod-crypto-chacha20poly1305-6.12.94-r1.apk"
+    },
+    {
+      "datei": "kmod-crypto-lib-chacha20-6.12.94-r1.apk",
+      "sha256": "45cf6d9c0a0e35313de7c2e433632a8812f4cd8d1b09ab12f9a66bfa4a42d3b0",
+      "groesse": 3612,
+      "quelle": "https://downloads.openwrt.org/releases/25.12.5/targets/ramips/mt76x8/kmods/6.12.94-1-2fe195f1cc4f533c70c3c6ea555ac460/kmod-crypto-lib-chacha20-6.12.94-r1.apk"
+    },
+    {
+      "datei": "kmod-crypto-lib-poly1305-6.12.94-r1.apk",
+      "sha256": "be897203cc5fc66d56d5aa66bfbb6eb33dbb11ce15640f58a71972b3fc5bb230",
+      "groesse": 3387,
+      "quelle": "https://downloads.openwrt.org/releases/25.12.5/targets/ramips/mt76x8/kmods/6.12.94-1-2fe195f1cc4f533c70c3c6ea555ac460/kmod-crypto-lib-poly1305-6.12.94-r1.apk"
+    },
+    {
+      "datei": "kmod-crypto-hash-6.12.94-r1.apk",
+      "sha256": "d51c81da5167137f022116e13da609a36f12638b59f8dfe3511560ab33b84cb5",
+      "groesse": 805,
+      "quelle": "https://downloads.openwrt.org/releases/25.12.5/targets/ramips/mt76x8/kmods/6.12.94-1-2fe195f1cc4f533c70c3c6ea555ac460/kmod-crypto-hash-6.12.94-r1.apk"
+    },
+    {
+      "datei": "kmod-crypto-aead-6.12.94-r1.apk",
+      "sha256": "717c6bd7a46131cabacb198e355eef17bea9227c3302bcdd6cdd2bcad55dd8e8",
+      "groesse": 821,
+      "quelle": "https://downloads.openwrt.org/releases/25.12.5/targets/ramips/mt76x8/kmods/6.12.94-1-2fe195f1cc4f533c70c3c6ea555ac460/kmod-crypto-aead-6.12.94-r1.apk"
+    },
+    {
+      "datei": "kmod-crypto-manager-6.12.94-r1.apk",
+      "sha256": "cc0eb4d21c7d59346b6356d83816aac7e2194a9199848b7298c3e19fd7aec616",
+      "groesse": 833,
+      "quelle": "https://downloads.openwrt.org/releases/25.12.5/targets/ramips/mt76x8/kmods/6.12.94-1-2fe195f1cc4f533c70c3c6ea555ac460/kmod-crypto-manager-6.12.94-r1.apk"
+    },
+    {
+      "datei": "kmod-crypto-null-6.12.94-r1.apk",
+      "sha256": "0137aeb0b0c8f0628b165d9c5e2a27c2868b80a17ea644fbbb49adf93c5d24bc",
+      "groesse": 751,
+      "quelle": "https://downloads.openwrt.org/releases/25.12.5/targets/ramips/mt76x8/kmods/6.12.94-1-2fe195f1cc4f533c70c3c6ea555ac460/kmod-crypto-null-6.12.94-r1.apk"
     },
     {
       "datei": "kmod-ovpn-backports-6.12.94.7.0.0.2026032400-r2.apk",
@@ -55,10 +103,10 @@
       "quelle": "https://downloads.openwrt.org/releases/25.12.5/packages/mipsel_24kc/base/libnl-genl200-3.12.0-r1.apk"
     },
     {
-      "datei": "openvpn-mbedtls-2.7.8-r1.apk",
-      "sha256": "1903b5d5a17ec6dffa7d5fcf939be9cc87c1f216cb8b61b40b3e7e4bbd7418ec",
-      "groesse": 211647,
-      "quelle": "https://downloads.openwrt.org/releases/25.12.5/packages/mipsel_24kc/packages/openvpn-mbedtls-2.7.8-r1.apk"
+      "datei": "openvpn-mbedtls-2.7.10-r1.apk",
+      "sha256": "cd39b40360d72f4452d8f8232010c90b78192069840551affffd8384aa244f70",
+      "groesse": 213125,
+      "quelle": "https://downloads.openwrt.org/releases/25.12.5/packages/mipsel_24kc/packages/openvpn-mbedtls-2.7.10-r1.apk"
     }
   ]
 }
