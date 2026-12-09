@@ -175,6 +175,14 @@ func modbusSourceRefusal(role string) string {
 // registerProbe runs one plain read step of edge/probe/request (the register
 // preview of the self-build assistant) in ONE session under the lane of the
 // device's address, so it waits for a running poll instead of displacing it.
+//
+// It waits HuaweiConnectPause after the connect before its first request,
+// same as the box's own device search (erkenneHuawei/Takt.HuaweiRuhe in
+// internal/geraetesuche/suche) and the regular Huawei poll/write (readHuawei):
+// a Huawei Smart Dongle leaves a request unanswered that arrives right after
+// the connect. The probe does not know the manufacturer ahead of time - that
+// is what it is used to find out - so it waits for every target, not only a
+// recognised Huawei one; every other brand already tolerates asking late.
 func (r *Runtime) registerProbe(ctx context.Context, id string, op modbusprofil.LeseOp) modbusprofil.Ergebnis {
 	return modbusprofil.Lies(ctx, id, op, func(ctx context.Context, p modbusprofil.Leseplan) ([]uint16, string) {
 		if !probe.IsPrivateHost(p.Host) {
@@ -195,6 +203,9 @@ func (r *Runtime) registerProbe(ctx context.Context, id string, op modbusprofil.
 			return nil, modbusprofil.MeldungAufbau + err.Error()
 		}
 		defer c.Close()
+		if err := pauseAfterConnect(ctx, r.opts.HuaweiConnectPause); err != nil {
+			return nil, modbusMeldung(err, r.opts.ReadTimeout)
+		}
 		var w []uint16
 		if p.FC == modbusprofil.FcReadInput {
 			w, err = c.ReadInput(uint16(p.Addr), uint16(p.Count))
