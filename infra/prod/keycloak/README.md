@@ -14,6 +14,7 @@ Keycloak ersetzt `${VAR}` / `${VAR:default}` aus der Containerumgebung. `${env.V
 | `VP_RELEASE_PUBLISHER_SECRET` | Optionaler OTA-Publisher |
 | `VP_TUNNEL_DIENST_SECRET` | Optionaler Tunnel-Dienst der Fernwartung |
 | `VP_WERKSTATT_DIENST_SECRET` | Optionaler Werkstatt-Dienst ([services/werkstatt-dienst](../../../services/werkstatt-dienst/README.md)) |
+| `VP_FIRSTMATE_SECRET` | Optionaler Firstmate-Wartungsagent, nur lesend ([Leserolle](../../../docs/firstmate-leserolle.md)) |
 
 Die ersten Secret-Platzhalter haben keinen eingebauten Standardwert. Fehlende Werte außerhalb der Compose-Prüfungen können als Literal stehen bleiben; das ist kein gültiges Secret-Setup.
 
@@ -72,5 +73,7 @@ Der Client `voltpilot-release-publisher` wird deaktiviert importiert. Sein Servi
 Der Client `voltpilot-tunnel-dienst` wird ebenfalls deaktiviert importiert. Sein Servicekonto besitzt nur `tunnel-dienst` und liest damit ausschließlich den Soll-Stand der Fernwartung (`GET /api/v1/fernwartung/soll`). Auf einem bestehenden Realm Rolle, Client und Servicekonto-Rolle von Hand anlegen. [Fernwartung](../../../docs/fernwartung.md)
 
 Der Client `voltpilot-werkstatt-dienst` wird ebenfalls deaktiviert importiert. Sein Servicekonto besitzt nur `werkstatt-dienst` und erreicht damit nur den eigenen Baum `/api/v1/werkstatt-dienst/**`, nie `/api/v1/admin/**` und nie eine Kundenroute. Auf einem bestehenden Realm Rolle, Client und Servicekonto-Rolle von Hand anlegen ([Runbook](../../../services/werkstatt-dienst/docs/runbook.md#keycloak)).
+
+Der Client `voltpilot-firstmate` wird ebenfalls deaktiviert importiert. Sein Servicekonto besitzt nur `firstmate-lesen`: GET-Routen mit der Lesesicht des Portal-Admins (samt `X-Tenant-Id`), keine Geheimnis-Routen, jede andere Methode 403. Auf einem bestehenden Realm Rolle, Client und Servicekonto-Rolle von Hand anlegen ([Leserolle](../../../docs/firstmate-leserolle.md)).
 
 Der Import enthält den initialen Portal-Admin `admin` und keine Demo-Benutzer mehr. `demo`/`demo` und `demo2`/`demo2` hätten die Passwort-Vorgabe gebrochen und den Import abgebrochen; sie stehen nur noch im [lokalen Realm](../../local/keycloak/voltpilot-realm.json). Für den Kundenbetrieb das API-Profil leer lassen; `local` aktiviert zusätzliche Demo-Seeds. [API und Mandanten](../../../docs/api.md)
