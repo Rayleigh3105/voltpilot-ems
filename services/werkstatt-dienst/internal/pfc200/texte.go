@@ -16,6 +16,7 @@ const (
 	titelFirmware          = "Firmware auf den Stand der Freigabe bringen"
 	titelInternet          = "Internet über die Brücke (befristet) und Uhr stellen"
 	titelZugaenge          = "Zugänge: drei Passwörter, Anmeldung mit ihnen oder mit Schlüssel"
+	titelCodesysBenutzer   = "CODESYS-Anmeldung mit dem Linux-Passwort von admin verbinden (PAM)"
 	titelNotfall           = "Notfall-Schlüssel"
 	titelGrundprogramm     = "Grundprogramm einspielen"
 	titelProgramm          = Name + " einspielen"
@@ -62,8 +63,11 @@ const (
 const (
 	// HinweisZugaenge sagt, wo die Passwörter stehen und wie der Betreiber an
 	// das von admin kommt (er braucht es für CODESYS und die Web-Oberfläche).
+	// Für CODESYS gilt das erst seit dem Schritt codesys_benutzer (PAM-Anbindung
+	// an den Linux-Benutzer admin; vorher hatte CODESYS eine eigene,
+	// unabhängige Benutzerverwaltung - Entscheid des Captains vom 09.12.2026).
 	HinweisZugaenge = "Die Passwörter von root, admin und user stehen nur verschlüsselt an der Abnahme, für den age-Schlüssel „Box-Passwörter“. " +
-		"Für CODESYS und die Web-Oberfläche des PFC200 (Benutzer admin) entschlüsselst du sie selbst: age -d -i <Schlüssel Box-Passwörter>. Entschlüsselt steht je Zugang eine Zeile da."
+		"Für CODESYS (über die PAM-Anbindung an den Linux-Benutzer) und die Web-Oberfläche des PFC200 (beide Benutzer admin) entschlüsselst du sie selbst: age -d -i <Schlüssel Box-Passwörter>. Entschlüsselt steht je Zugang eine Zeile da."
 	// HinweisCodesys sagt, wo CODESYS nach dem Lauf anliegt.
 	HinweisCodesys = "CODESYS, die Web-Oberfläche, SSH sowie FTP und FTPS (etwa für WAGOupload) erreichen den PFC200 an beiden Buchsen: an X1 im Kundennetz (auch per VPN dorthin) und an X2 im Anlagennetz. " +
 		"SSH und FTP nehmen die drei Passwörter. Über die Fernwartung im offenen Fenster: CODESYS unter <Box-Adresse>:11740, die Web-Oberfläche unter https://<Box-Adresse>."

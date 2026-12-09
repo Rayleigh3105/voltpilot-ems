@@ -477,9 +477,12 @@ func TestLaufAbWerk(t *testing.T) {
 	if !strings.Contains(wert(t, u, "versand"), "Nicht versenden") {
 		t.Error("der Satz zum Versand fehlt")
 	}
-	// Nie angefasst: Docker.
+	// Nie angefasst: Docker. "codesys" kommt sonst nur über die
+	// Firewall-Freischaltung (--set-if) oder den Schritt codesys_benutzer vor
+	// (Gruppe codesyscontroladmin für admin, keine SPS-Berührung).
 	for _, z := range a.p.Aufrufe() {
-		if strings.Contains(z, "docker") || strings.Contains(z, "codesys") && !strings.Contains(z, "--set-if") {
+		codesysBenutzerAufruf := strings.HasPrefix(z, "groupadd gruppe=codesyscontroladmin") || strings.HasPrefix(z, "usermod user=admin gruppe=codesyscontroladmin")
+		if strings.Contains(z, "docker") || (strings.Contains(z, "codesys") && !strings.Contains(z, "--set-if") && !codesysBenutzerAufruf) {
 			t.Errorf("Aufruf %q", z)
 		}
 	}

@@ -194,15 +194,51 @@ esac
 	// (siehe dort) und verlangt bei admin/user im hash= die restlichen
 	// Shadow-Felder statt des bloßen Hashs (siehe dort); die Werkstatt setzt
 	// darum alle drei Passwörter über das Standardwerkzeug von shadow-utils.
+	// usermod -aG <gruppe> <benutzer>: der Schritt codesys_benutzer nimmt
+	// admin in die PAM-Gruppe der CODESYS-Laufzeit auf (schritte_codesys_benutzer.go).
 	"usermod": `#!/bin/sh
 . "$VP_PFC_WURZEL/etc/config-tools/attrappe.sh"
-[ "$1" = -p ] || exit 3
-h="$2"
-u="$3"
-case "$u" in root | admin | user) ;; *) exit 6 ;; esac
-printf '%s' "$h" | grep -Eq '^\$6\$[./0-9A-Za-z]{1,16}\$[./0-9A-Za-z]{86}$' || exit 1
-setze "benutzer/$u.hash" "$h"
-merke "user=$u hash=gesetzt"
+case "$1" in
+  -p)
+    h="$2"
+    u="$3"
+    case "$u" in root | admin | user) ;; *) exit 6 ;; esac
+    printf '%s' "$h" | grep -Eq '^\$6\$[./0-9A-Za-z]{1,16}\$[./0-9A-Za-z]{86}$' || exit 1
+    setze "benutzer/$u.hash" "$h"
+    merke "user=$u hash=gesetzt"
+    ;;
+  -aG)
+    g="$2"
+    u="$3"
+    bisher="$(lies "benutzer/$u.gruppen" "")"
+    case " $bisher " in
+      *" $g "*) ;;
+      *) bisher="$(printf '%s %s' "$bisher" "$g" | sed 's/^ *//')" ;;
+    esac
+    setze "benutzer/$u.gruppen" "$bisher"
+    merke "user=$u gruppe=$g hinzugefuegt"
+    ;;
+  *) exit 3 ;;
+esac
+`,
+	// groupadd <name>: die PAM-Gruppe der CODESYS-Laufzeit anlegen. Die
+	// Attrappe meldet immer Erfolg (eine schon vorhandene Gruppe anzulegen,
+	// gibt am echten Gerät Ausgang 9; der Schritt verlangt das nicht und
+	// verträgt beides).
+	"groupadd": `#!/bin/sh
+. "$VP_PFC_WURZEL/etc/config-tools/attrappe.sh"
+g="$1"
+[ -n "$g" ] || exit 2
+setze "gruppen/$g" "1"
+merke "gruppe=$g angelegt"
+`,
+	// groups [<benutzer>]: die Gruppen, die usermod -aG gesetzt hat, wie am
+	// echten Gerät ("benutzer : gruppe1 gruppe2").
+	"groups": `#!/bin/sh
+. "$VP_PFC_WURZEL/etc/config-tools/attrappe.sh"
+u="${1:-admin}"
+g="$(lies "benutzer/$u.gruppen" "")"
+printf '%s : %s\n' "$u" "$g"
 `,
 	// vp-attrappe: was die Attrappen-Skripte install.sh und wartung.sh auf
 	// dem Geraet tun (die echten laufen in den Proben im Container).

@@ -195,6 +195,10 @@ export const PRUEFUNGEN_PFC200 = [
   { id: 'update_bereit', text: 'Update-bereit: signierte Fassung als bestätigter Stand, Vertrauens-Set geprüft, Box-Art Edge Industrie' },
   { id: 'grundprogramm', text: 'Grundprogramm eingespielt (Prüfsumme gegen das signierte Manifest bestätigt, CODESYS-Laufzeit läuft, ihr Modbus-Server lauscht auf Port 503) oder, trägt die Fassung keines, übersprungen' },
   {
+    id: 'codesys_benutzer',
+    text: 'admin Mitglied der Linux-Gruppe codesyscontroladmin, Abschnitt [CmpUserMgr] in /etc/codesys3.d/RtsCore.cfg gesetzt (PAM-Backend), CODESYS-Laufzeit neu gestartet; CODESYS meldet admin mit seinem Linux-Passwort an',
+  },
+  {
     id: 'direktvermarktung_bereit',
     text: 'Direktvermarktung-bereit: Firmware-OpenVPN vorhanden (mit Version), Helfer vp-vermarkter eingerichtet und startet mit dem Gerät, sein Stand ohne Zustellung: kein Zugang, Tunnel aus, keine Umleitung; oder, fehlt der Helfer im Skriptstand der Fassung (vor Stufe 5), übersprungen',
   },

@@ -48,7 +48,7 @@ class WerkstattRegelnTest {
                 || p.contains("firmware") || p.contains("wlan"));
         assertThat(WerkstattPruefungen.fehlend(WerkstattRegel.PFC200, List.of("zugaenge", "neustart")))
                 .containsExactly("notfall_schluessel", "tunnel_status", "anmeldeprobe", "host_schluessel",
-                        "fenster_zu", "netze", "dienste_zu", "update_bereit", "grundprogramm",
+                        "fenster_zu", "netze", "dienste_zu", "update_bereit", "grundprogramm", "codesys_benutzer",
                         "direktvermarktung_bereit");
         assertThat(WerkstattPruefungen.unbekannt(WerkstattRegel.PFC200, List.of("zugaenge", "root_passwort",
                 "lan_netz"))).containsExactly("lan_netz", "root_passwort");
@@ -109,6 +109,34 @@ class WerkstattRegelnTest {
         assertThat(WerkstattPruefungen.uebergangGiltFuer(List.of("direktvermarktung_bereit", "lan_netz"),
                 vorBeiden)).isFalse();
         assertThat(WerkstattPruefungen.uebergangGiltFuer(List.of(), vorBeiden)).isFalse();
+    }
+
+    /**
+     * Übergangsfrist für codesys_benutzer (PFC200, Entscheid des Kapitäns vom
+     * 09.12.2026), dasselbe Muster wie oben, auch zusammen mit der laufenden
+     * Direktvermarktungs-Frist.
+     */
+    @Test
+    void uebergangGiltFuerCodesysBenutzerInSeinerFrist() {
+        Instant cbFrist = WerkstattPruefungen.CODESYS_BENUTZER_UEBERGANG_BIS;
+        Instant dvFrist = WerkstattPruefungen.DIREKTVERMARKTUNG_UEBERGANG_BIS;
+        assertThat(dvFrist).isBefore(cbFrist);
+        List<String> cb = List.of("codesys_benutzer");
+        assertThat(WerkstattPruefungen.uebergangGiltFuer(cb, cbFrist.minus(1, ChronoUnit.SECONDS))).isTrue();
+        assertThat(WerkstattPruefungen.uebergangGiltFuer(cb, cbFrist)).isFalse();
+        assertThat(WerkstattPruefungen.uebergangGiltFuer(cb, cbFrist.plus(1, ChronoUnit.SECONDS))).isFalse();
+        // Vor beiden Fristen dürfen direktvermarktung_bereit und codesys_benutzer zusammen fehlen.
+        Instant vorBeiden = dvFrist.minus(1, ChronoUnit.SECONDS);
+        assertThat(WerkstattPruefungen.uebergangGiltFuer(
+                List.of("direktvermarktung_bereit", "codesys_benutzer"), vorBeiden)).isTrue();
+        // Nach der DV-Frist, vor der codesys_benutzer-Frist: nur codesys_benutzer darf noch fehlen.
+        Instant zwischen = dvFrist.plus(1, ChronoUnit.SECONDS);
+        assertThat(zwischen).isBefore(cbFrist);
+        assertThat(WerkstattPruefungen.uebergangGiltFuer(cb, zwischen)).isTrue();
+        assertThat(WerkstattPruefungen.uebergangGiltFuer(
+                List.of("direktvermarktung_bereit", "codesys_benutzer"), zwischen)).isFalse();
+        assertThat(WerkstattPruefungen.uebergangGiltFuer(List.of("codesys_benutzer", "zugaenge"),
+                cbFrist.minus(1, ChronoUnit.SECONDS))).isFalse();
     }
 
     @Test
