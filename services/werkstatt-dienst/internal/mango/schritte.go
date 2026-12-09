@@ -406,7 +406,8 @@ func (l *Lauf) openwrtAufspielen(ctx context.Context, _ *lauf.Kontext) (protokol
 	}
 	// -n: GL-Einstellungen passen nicht zu OpenWrt. Nie -F.
 	erg, err = v.Fuehre(ctx, "sysupgrade -n "+abbildAufBox, nil)
-	if (err == nil && erg.Code == 0) || errors.Is(err, box.Abgerissen) {
+	begonnen := err == nil && erg.Code != 0 && sysupgradeBegonnen(erg.Text())
+	if (err == nil && erg.Code == 0) || errors.Is(err, box.Abgerissen) || begonnen {
 		// Mit der GL-Firmware ist auch das Einmal-Passwort weg.
 		l.werkPw.Vergessen()
 		l.werkPw = geheim.Geheim{}
@@ -416,12 +417,32 @@ func (l *Lauf) openwrtAufspielen(ctx context.Context, _ *lauf.Kontext) (protokol
 		b = b.Mit("sysupgrade", strings.TrimSpace(kurz(erg.Text()+"\n(Verbindung beendet: die Mango startet neu)", 300)))
 	case err != nil:
 		return b, err
+	case begonnen:
+		// procd hat den Punkt ohne Umkehr erreicht ("Commencing upgrade",
+		// danach reißt es alle Sitzungen ab) und meldet das manchmal noch mit
+		// einem regulären Ausgang statt die Verbindung ohne Ergebnis zu
+		// beenden (z.B. Ausgang 246, weil der ubus-Aufruf für Stufe 2 selbst
+		// schon in der abreißenden Sitzung steckt). Das Aufspielen läuft in
+		// beiden Fällen unabhängig von der Sitzung weiter; das Wiedererkennen
+		// entscheidet über Erfolg oder Fehlschlag.
+		b = b.Mit("sysupgrade", strings.TrimSpace(kurz(erg.Text(), 300))+
+			" (Ausgang "+strconv.Itoa(erg.Code)+", angenommen: Aufspielen begonnen, die Mango startet neu)")
 	case erg.Code != 0:
 		return b, fmt.Errorf("sysupgrade -n endete mit %d: %s", erg.Code, letzte(erg.Text(), 4))
 	default:
 		b = b.Mit("sysupgrade", kurz(erg.Text(), 300)+" (angenommen, die Mango startet neu)")
 	}
 	return b, nil
+}
+
+// sysupgradeBegonnen erkennt den Punkt ohne Umkehr: procd meldet das vor dem
+// eigentlichen Flashen mit "Commencing upgrade" an jede offene Sitzung, bevor
+// es sie schließt (lib/upgrade in OpenWrt, stabil über Fassungen hinweg). Ab
+// hier läuft das Aufspielen unabhängig von der Sitzung weiter, gleich ob
+// sysupgrade danach noch einen Ausgang meldet oder die Verbindung ohne
+// Ergebnis abreißt.
+func sysupgradeBegonnen(text string) bool {
+	return strings.Contains(text, "Commencing upgrade")
 }
 
 func (l *Lauf) wiedererkennen(ctx context.Context, _ *lauf.Kontext) (protokoll.Beleg, error) {
