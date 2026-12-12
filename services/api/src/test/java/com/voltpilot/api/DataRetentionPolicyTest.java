@@ -24,9 +24,11 @@ import org.testcontainers.junit.jupiter.Testcontainers;
  *   <li>{@code weather_forecast} and {@code schedule} (RLS) each carry a
  *       retention job (compression is blocked on RLS tables and is never
  *       attempted).</li>
- *   <li>{@code telemetry_v2} (the MIG-B1 fan-out mirror, RLS) carries a 90-day
- *       retention job and nothing else - captain decision 2026-08-31,
- *       migration {@code V20260831020000}, revising the stale p12-k6 exclusion.</li>
+ *   <li>{@code telemetry_v2} (the MIG-B1 fan-out mirror, RLS) carries a 30-day
+ *       retention job and nothing else - 90 days since captain decision
+ *       2026-08-31 ({@code V20260831020000}), 30 days since the decision of
+ *       2026-12-12 on data-plane disk space ({@code V20261212100000}; the day
+ *       views read {@code telemetry_v2_rollup_15m} past the raw rows).</li>
  *   <li>Regression guard: {@code telemetry} (the raw ML corpus, captain
  *       decision 2026-08-09) and the reporting-backbone rollups
  *       {@code telemetry_rollup_15m/1h/1d} AND {@code telemetry_v2_rollup_*}
@@ -242,8 +244,8 @@ class DataRetentionPolicyTest {
         // The regression heart: the raw v1 ML corpus and the permanent reporting
         // backbones (v1 AND v2 rollups) must keep growing untouched. The v2
         // rollups are deliberately kept FOREVER even though telemetry_v2 itself
-        // now carries a 90-day retention (captain decision 2026-08-31) - see
-        // telemetryV2GetsA90DayRetentionWhileItsRollupsStayForever.
+        // now carries a 30-day retention (V20260831020000, V20261212100000) - see
+        // telemetryV2GetsA30DayRetentionWhileItsRollupsStayForever.
         for (String table : new String[] {
                 "telemetry", "telemetry_rollup_15m", "telemetry_rollup_1h", "telemetry_rollup_1d",
                 "telemetry_v2_rollup_15m", "telemetry_v2_rollup_1h", "telemetry_v2_rollup_1d"}) {
@@ -257,16 +259,19 @@ class DataRetentionPolicyTest {
     }
 
     @Test
-    void telemetryV2GetsA90DayRetentionWhileItsRollupsStayForever() throws Exception {
+    void telemetryV2GetsA30DayRetentionWhileItsRollupsStayForever() throws Exception {
         // Captain decision 2026-08-31 (scout vp-scale-readiness-p4 §2.1/§7.6):
         // the MIG-B1 fan-out made telemetry_v2 the single largest unbounded
         // storage driver (~3,9 GB/year/plant), so migration V20260831020000
-        // caps it at exactly ONE 90-day retention. It is RLS/FORCE, so
-        // compression stays blocked and is never attempted.
+        // capped it at ONE 90-day retention. Decision 2026-12-12 (data-plane
+        // disk space): V20261212100000 replaces it with ONE 30-day retention;
+        // the day views read telemetry_v2_rollup_15m where the raw rows are
+        // gone (TelemetryV2DreissigTageTest). It is RLS/FORCE, so compression
+        // stays blocked and is never attempted.
         assertThat(hasJob("policy_retention", "telemetry_v2"))
                 .as("telemetry_v2 retention policy").isTrue();
-        assertThat(hasRetentionOf("telemetry_v2", 90))
-                .as("telemetry_v2 retention is exactly 90 days").isTrue();
+        assertThat(hasRetentionOf("telemetry_v2", 30))
+                .as("telemetry_v2 retention is exactly 30 days").isTrue();
         assertThat(hasJob("policy_compression", "telemetry_v2"))
                 .as("telemetry_v2 must have NO compression policy").isFalse();
         assertThat(compressionEnabled("telemetry_v2"))

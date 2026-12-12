@@ -47,7 +47,8 @@ import org.springframework.stereotype.Repository;
  *
  * <p><b>The splice instant</b> reuses the {@code site.v2_history_cutover_at}
  * mechanism that already models exactly this seam for the site-level Historie,
- * combined with the entity's own first v2 sample IN THE WINDOW:
+ * combined with the entity's own first v2 sample IN THE WINDOW (raw, or the
+ * 15-min rollup where the raw rows are past their 30 days):
  * {@code splice = max(cutover, firstV2InWindow)}; no v2 row in the window at
  * all ⇒ the whole window is v1. v1 owns buckets whose START is BEFORE the
  * instant, v2 owns those at/after it — gap-free AND overlap-free by
@@ -160,19 +161,49 @@ public class EntityHistoryRepository {
     /**
      * Where the v2 era takes over inside this window, or null when it never
      * does (no v2 row at all ⇒ the whole window renders from v1).
+     *
+     * <p>The first v2 sample comes from the raw rows. Raw {@code telemetry_v2}
+     * is kept 30 days (V20260831020000, V20261212100000); for an older stretch
+     * of the window the 15-min rollup (kept forever) still knows v2 was there.
+     * Its first bucket counts only if it starts before the bucket of the first
+     * raw sample, so within the raw retention the instant stays exactly what
+     * it was.
      */
     private Instant spliceInstant(UUID siteId, String entityId, Instant from, Instant to) {
-        List<Timestamp> first = jdbc.query(
-                "SELECT min(time) AS first_v2 FROM telemetry_v2 "
-                        + "WHERE site_id = ? AND entity_id = ? AND time >= ? AND time < ?",
-                (rs, i) -> rs.getTimestamp("first_v2"),
+        // Die Verdichtung nur VOR dem Eimer des ersten Rohwerts: innerhalb der Frist ein leerer Bereich.
+        List<Instant[]> first = jdbc.query(
+                "WITH roh AS (SELECT min(time) AS t FROM telemetry_v2 "
+                        + "WHERE site_id = ? AND entity_id = ? AND time >= ? AND time < ?) "
+                        + "SELECT roh.t AS roh, (SELECT min(r.bucket) FROM telemetry_v2_rollup_15m r "
+                        + "WHERE r.site_id = ? AND r.entity_id = ? AND r.bucket >= ? AND r.bucket < ? "
+                        + "AND r.bucket < coalesce(time_bucket('15 minutes', roh.t), 'infinity')) AS verdichtet "
+                        + "FROM roh",
+                (rs, i) -> new Instant[] {instant(rs.getTimestamp("roh")), instant(rs.getTimestamp("verdichtet"))},
+                siteId, entityId, Timestamp.from(from), Timestamp.from(to),
                 siteId, entityId, Timestamp.from(from), Timestamp.from(to));
-        if (first.isEmpty() || first.get(0) == null) {
+        Instant firstV2 = first.isEmpty() ? null : ersterV2(first.get(0)[0], first.get(0)[1]);
+        if (firstV2 == null) {
             return null;
         }
-        Instant firstV2 = first.get(0).toInstant();
         Instant cutover = cutover(siteId);
         return cutover != null && cutover.isAfter(firstV2) ? cutover : firstV2;
+    }
+
+    /** Der erste v2-Zeitpunkt aus Rohwert und Verdichtung (siehe {@link #spliceInstant}). */
+    static Instant ersterV2(Instant roh, Instant verdichtet) {
+        if (verdichtet == null) {
+            return roh;
+        }
+        if (roh == null) {
+            return verdichtet;
+        }
+        long viertelstunde = java.time.Duration.ofMinutes(15).toMillis();
+        Instant eimerDesRohwerts = Instant.ofEpochMilli(Math.floorDiv(roh.toEpochMilli(), viertelstunde) * viertelstunde);
+        return verdichtet.isBefore(eimerDesRohwerts) ? verdichtet : roh;
+    }
+
+    private static Instant instant(Timestamp ts) {
+        return ts == null ? null : ts.toInstant();
     }
 
     /** The site's configured history cutover, or null when un-migrated. */
@@ -186,16 +217,13 @@ public class EntityHistoryRepository {
     private List<ChannelBucket> v2Rows(UUID siteId, String entityId, HistoryRange range,
             Instant from, Instant to) {
         if (range == HistoryRange.DAY) {
+            // Rohwerte, wo es sie gibt, sonst die Verdichtung (TelemetryV2Viertelstunden).
             return jdbc.query(
-                    "SELECT time_bucket('15 minutes', time) AS bucket, channel, "
-                            + "avg(value) AS avg_value, min(value) AS min_value, "
-                            + "max(value) AS max_value, last(value, time) AS last_value, "
-                            + "count(*) AS n_samples "
-                            + "FROM telemetry_v2 WHERE site_id = ? AND entity_id = ? "
-                            + "AND time >= ? AND time < ? "
-                            + "GROUP BY 1, 2 ORDER BY channel, bucket",
+                    "SELECT bucket, channel, avg_value, min_value, max_value, last_value, n_samples FROM ("
+                            + TelemetryV2Viertelstunden.eimer("site_id = ? AND entity_id = ?")
+                            + ") v ORDER BY channel, bucket",
                     EntityHistoryRepository::mapRow,
-                    siteId, entityId, Timestamp.from(from), Timestamp.from(to));
+                    TelemetryV2Viertelstunden.parameter(from, to, siteId, entityId).toArray());
         }
         String table = range.dailyBuckets() ? "telemetry_v2_rollup_1d" : "telemetry_v2_rollup_1h";
         return jdbc.query(
@@ -308,7 +336,8 @@ public class EntityHistoryRepository {
     /**
      * Die FEINEN Eimer der Energie-Kanäle eines Geräts über [from, to) - die Eingabe von
      * {@link com.voltpilot.api.history.GeraeteEnergie}: am Tag die Viertelstunden aus der rohen
-     * {@code telemetry_v2}, sonst die Stunden aus {@code telemetry_v2_rollup_1h} (auch für Monat und
+     * {@code telemetry_v2} (wo sie nach 30 Tagen fehlt, aus {@code telemetry_v2_rollup_15m}:
+     * {@link TelemetryV2Viertelstunden}), sonst die Stunden aus {@code telemetry_v2_rollup_1h} (auch für Monat und
      * Jahr: der Zuwachs über die Stundengrenzen ist genauer als ein Tages-Rollup, und eine
      * Leistung integriert sich nur über belegte Stunden ehrlich). Reines v2: ein Unterzähler hat
      * keine v1-Vergangenheit.
@@ -318,16 +347,14 @@ public class EntityHistoryRepository {
         List<String> channels = List.of(com.voltpilot.api.history.GeraeteEnergie.ZAEHLER,
                 com.voltpilot.api.history.GeraeteEnergie.LEISTUNG);
         if (range == HistoryRange.DAY) {
+            // Rohwerte, wo es sie gibt, sonst die Verdichtung (TelemetryV2Viertelstunden).
             return group(jdbc.query(
-                    "SELECT time_bucket('15 minutes', time) AS bucket, channel, "
-                            + "avg(value) AS avg_value, min(value) AS min_value, "
-                            + "max(value) AS max_value, last(value, time) AS last_value, "
-                            + "count(*) AS n_samples "
-                            + "FROM telemetry_v2 WHERE site_id = ? AND entity_id = ? "
-                            + "AND channel IN (?, ?) AND time >= ? AND time < ? "
-                            + "GROUP BY 1, 2 ORDER BY channel, bucket",
-                    EntityHistoryRepository::mapRow, siteId, entityId, channels.get(0), channels.get(1),
-                    Timestamp.from(from), Timestamp.from(to)));
+                    "SELECT bucket, channel, avg_value, min_value, max_value, last_value, n_samples FROM ("
+                            + TelemetryV2Viertelstunden.eimer("site_id = ? AND entity_id = ? AND channel IN (?, ?)")
+                            + ") v ORDER BY channel, bucket",
+                    EntityHistoryRepository::mapRow,
+                    TelemetryV2Viertelstunden.parameter(from, to, siteId, entityId, channels.get(0),
+                            channels.get(1)).toArray()));
         }
         return group(jdbc.query(
                 "SELECT bucket, channel, avg_value, min_value, max_value, last_value, n_samples "

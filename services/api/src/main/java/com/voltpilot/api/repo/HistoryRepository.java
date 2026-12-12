@@ -9,6 +9,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -266,26 +267,25 @@ public class HistoryRepository {
     }
 
     /**
-     * v2-era day buckets: 15-min aggregation reconstructed from RAW
-     * {@code telemetry_v2} into the v1 HistoryBucketDto shape, incl. the matching
-     * day-ahead price and per-bucket import cost (mirrors {@link #dayBuckets}).
+     * v2-era day buckets: 15-min aggregation of {@code telemetry_v2} into the v1
+     * HistoryBucketDto shape, incl. the matching day-ahead price and per-bucket
+     * import cost (mirrors {@link #dayBuckets}). Each quarter comes from the raw
+     * rows while they are retained (30 days since V20261212100000) and from
+     * {@code telemetry_v2_rollup_15m} after that ({@link TelemetryV2Viertelstunden}).
      */
     public List<HistoryBucketDto> v2DayBuckets(UUID siteId, Instant from, Instant to,
             String biddingZone) {
-        String quarters = "SELECT time_bucket('15 minutes', t.time) AS bucket, t.entity_id,"
-                + " t.channel, avg(t.value) AS avg_value, min(t.value) AS min_value,"
-                + " max(t.value) AS max_value, last(t.value, t.time) AS last_value"
-                + " FROM telemetry_v2 t"
-                + " WHERE t.site_id = ? AND t.time >= ? AND t.time < ? GROUP BY 1, 2, 3";
+        String quarters = TelemetryV2Viertelstunden.eimer("site_id = ?");
+        List<Object> args = new ArrayList<>(List.of(biddingZone, Timestamp.from(from), Timestamp.from(to)));
+        args.addAll(TelemetryV2Viertelstunden.parameter(from, to, siteId));
+        args.add(siteId);
         return jdbc.query(
                 "WITH " + PRICE_SLOT_CTE
                         + ", b AS (" + v2Reconstruction(quarters, "q.bucket") + ") "
                         + "SELECT b.*, p.price_eur_mwh,"
                         + "       " + costEur + " AS cost_eur "
                         + "FROM b " + SITE_TARIFF_JOIN + PRICE_JOIN + "ORDER BY b.bucket",
-                HistoryRepository::mapBucket,
-                biddingZone, Timestamp.from(from), Timestamp.from(to),
-                siteId, Timestamp.from(from), Timestamp.from(to), siteId);
+                HistoryRepository::mapBucket, args.toArray());
     }
 
     /**

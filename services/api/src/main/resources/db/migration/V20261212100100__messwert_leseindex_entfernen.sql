@@ -1,0 +1,36 @@
+-- =============================================================================
+-- V20261212100100 - device_measurement_sample: den Leseindex
+--                   (device_id, point_key, time DESC) entfernen.
+-- -----------------------------------------------------------------------------
+-- Am 12.12.2026 lief die Platte der Datenebene voll. Zwei Drittel der Bytes von
+-- device_measurement_sample sind Indexe (Testdaten in Produktionsform: 1181 MB
+-- Index neben 600 MB Tabelle je Tag). Der Index idx_device_measurement_sample_read
+-- (V20260848000000) trägt allein etwa 16 % der Tabelle.
+--
+-- Er ist doppelt: idx_device_measurement_sample_tenant (V20261112151000) hat
+-- dieselben Spalten mit vorangestellter tenant_id.
+--   * Unter der App-Rolle setzt RLS die Mandantenbedingung in jede Abfrage. Der
+--     Planer nimmt sie als Index-Bedingung, also trägt der Mandanten-Index jeden
+--     Leser.
+--   * Die beiden Admin-Abfragen ohne Mandant (BoxBefundSql, BoxDatenBestand)
+--     nennen seit diesem Stand die tenant_id des Geräts mit. Der Fremdschlüssel
+--     (device_id, tenant_id) → device hält beide gleich.
+--   * Jede Leseabfrage, die den Index nutzen konnte, ist mit EXPLAIN unter
+--     voltpilot_app (mit Mandant) und voltpilot_admin belegt
+--     (MesswertLeseindexMigrationTest).
+-- Bleiben unverändert: alle Unique-Indexe (ON CONFLICT DO NOTHING des Writers
+-- zielt auf jeden), der Eingangs- und der Ablesungs-Index sowie der Zeitindex
+-- (HerkunftNachschlag sucht nach time =).
+--
+-- Ohne lange Sperre, wie V20261115180000: DROP INDEX CONCURRENTLY wartet auf
+-- laufende Leser, ohne den Writer aufzuhalten, und TimescaleDB 2.17 nimmt die
+-- Indexe aller Chunks mit. Das geht nicht in einer Transaktion, darum läuft
+-- diese Migration ohne Flyway-Transaktion
+-- (…_entfernen.sql.conf: executeInTransaction=false). Beim Start des api-Pods
+-- wartet sie, bis vor ihr begonnene Leser fertig sind, etwa ein laufender
+-- Rollup-Job über 90 Tage. Der alte Pod bedient so lange weiter.
+--
+-- IF EXISTS: eine Datenbank ohne den Index (oder ein Lauf nach einem Abbruch,
+-- der einen ungültigen Rest hinterließ) läuft ohne Fehler durch.
+-- =============================================================================
+DROP INDEX CONCURRENTLY IF EXISTS idx_device_measurement_sample_read;
