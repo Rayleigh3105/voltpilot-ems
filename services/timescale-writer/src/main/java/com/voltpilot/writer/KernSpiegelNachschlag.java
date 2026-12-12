@@ -100,6 +100,9 @@ public class KernSpiegelNachschlag {
                 return matches.size() == 1 ? matches.getFirst() : null;
             });
         } catch (RuntimeException ex) {
+            if (Fehlerklasse.voruebergehend(ex)) {
+                throw ex; // der ganze Datensatz wird wiederholt - eine fehlende Kennzeichnung käme nie nach
+            }
             meters.counter("voltpilot.writer.kern.spiegel", "ergebnis", "fehler").increment();
             log.error("Kern-Spiegel-Nachschlag fuer {} / {} zurueckgerollt; Kernwert bleibt erhalten",
                     entity, channel, ex);

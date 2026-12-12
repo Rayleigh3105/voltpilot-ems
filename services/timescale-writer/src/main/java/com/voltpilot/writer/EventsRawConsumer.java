@@ -37,7 +37,8 @@ import org.springframework.stereotype.Component;
  * <p>Invalid means DROPPED - logged and counted in {@code voltpilot_writer_events_raw_total}
  * with {@code ergebnis} and the contract's {@code grund}, never guessed, never mapped onto a
  * similar event. Same posture as the other consumers: a poison record advances the offset, a
- * transient database failure re-throws so Kafka redelivers (safe - the append is idempotent).
+ * database failure re-throws and {@link WriterFehlerbehandlung} retries it (safe - the append is
+ * idempotent).
  */
 @Component
 public class EventsRawConsumer {

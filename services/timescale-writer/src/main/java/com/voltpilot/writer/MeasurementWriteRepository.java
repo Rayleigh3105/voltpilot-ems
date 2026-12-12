@@ -22,6 +22,8 @@ import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /**
  * RLS-scoped, idempotent persistence for validated measurements.raw events.
@@ -58,8 +60,10 @@ import org.springframework.transaction.annotation.Transactional;
  * gelesen wird), gekennzeichnet mit {@code component_read_at}: sein Wert ist dann der einer
  * Komponente, nicht der Box. Ohne Nennung ist die Zeile Zeichen für Zeichen die bisherige.
  *
- * <p><b>⚠ Ein Wert geht NIE verloren.</b> Scheitert ein Nachschlag, gibt er {@code null} zurück
- * (eigener Savepoint, geloggt, gezählt) und der Wert wird als Bestandswert gespeichert. Weist der
+ * <p><b>⚠ Ein Wert geht NIE verloren.</b> Kann die Datenbank vorübergehend nicht, scheitert der
+ * ganze Umschlag und wird wiederholt ({@link WriterFehlerbehandlung}); alles, was dieser Dienst im
+ * Speicher darüber behält, entsteht deshalb erst NACH dem Commit. Scheitert ein Nachschlag
+ * dauerhaft, gibt er {@code null} zurück (eigener Savepoint, geloggt, gezählt) und der Wert wird als Bestandswert gespeichert. Weist der
  * Vertrag ihn als {@code rejected} ab (Herkunft unvollständig), wird er ebenfalls als Bestandswert
  * gespeichert und die Abweisung nur BERICHTET: „kein Messwert des Unternehmens-Energiemanagements"
  * heißt „nicht in der Reihe", nie „gelöscht". Nur der eine Fall, den E3 dafür vorsieht, schreibt
@@ -133,9 +137,12 @@ public class MeasurementWriteRepository {
         }
         Instant purgedBefore = purgeRows.get(0)[0];
         Instant ausgebautAm = purgeRows.get(0)[1];
-        // Der zuletzt gesehene Umschlag DIESER Box - und ab jetzt ist es dieser.
-        MesswertHerkunft.VorherigerUmschlag vorher = umschlaege.put(event.device_id(),
-                new MesswertHerkunft.VorherigerUmschlag(event.sequence(), event.observed_at()));
+        // Der zuletzt gesehene Umschlag DIESER Box - ab dem Commit ist es dieser. Früher gemerkt,
+        // hielte ihn die Wiederholung nach einer Störung für den Vorgänger seiner selbst, und eine
+        // echte Lücke davor bliebe unberichtet.
+        MesswertHerkunft.VorherigerUmschlag vorher = umschlaege.get(event.device_id());
+        nachCommit(() -> umschlaege.put(event.device_id(),
+                new MesswertHerkunft.VorherigerUmschlag(event.sequence(), event.observed_at())));
         MesswertEreignisse sammler = new MesswertEreignisse(event);
 
         int rows = 0;
@@ -229,7 +236,7 @@ public class MeasurementWriteRepository {
                             komponente == null ? null : urteil.entityId());
                 }
                 // AP-08 IP-4: Überlauf (Z6) nur an einem GUTEN Zählerstand der Reihe, der als
-                // führend oder Vergleich gespeichert ist. Eigener Savepoint, wirft nie - ein Fehler
+                // führend oder Vergleich gespeichert ist. Eigener Savepoint - ein dauerhafter Fehler
                 // der Erkennung kostet diesen Wert nicht (UeberlaufErkennung).
                 if (herkunft != null && "counter".equals(meta.aggregationKind()) && "good".equals(quality)
                         && herkunft.rolle() != MesswertHerkunft.Rolle.SPIEGEL) {
@@ -330,11 +337,24 @@ public class MeasurementWriteRepository {
         for (ObjectNode meldung : sammler.meldungen()) {
             ereignisse.vomWriter(event.tenant_id(), event.site_id(), meldung, event.ingested_at());
             if ("unassigned_reader".equals(meldung.path("art").asText())) {
-                nachschlag.unassignedReaderGemerkt(event.tenant_id(), event.device_id(),
+                nachCommit(() -> nachschlag.unassignedReaderGemerkt(event.tenant_id(), event.device_id(),
                         UUID.fromString(meldung.path("datenquelle").asText()),
-                        event.ingested_at());
+                        event.ingested_at()));
             }
         }
+    }
+
+    private static void nachCommit(Runnable merken) {
+        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+            merken.run();
+            return;
+        }
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                merken.run();
+            }
+        });
     }
 
     private void urteilGezaehlt(HerkunftNachschlag.Urteil urteil,
@@ -500,7 +520,7 @@ public class MeasurementWriteRepository {
 
     /**
      * Writes the Bestand row and - only when it was new - its mirror in messreihe_ereignis
-     * (same transaction, own savepoint; the mirror never throws). A redelivery hits the Bestand
+     * (same transaction, own savepoint; only a temporarily unable database gets out). A redelivery hits the Bestand
      * ON CONFLICT and mirrors nothing.
      */
     private void insertEvent(MeasurementRawEvent event, String pointKey, Instant at, String kind,

@@ -1,11 +1,11 @@
 package com.voltpilot.ingest;
 
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -38,14 +38,14 @@ class MeasurementIngestAcknowledgementTest {
         failed.completeExceptionally(new IllegalStateException("redpanda unavailable"));
         when(kafka.send(anyString(), anyString(), anyString())).thenReturn(failed);
 
-        assertThatThrownBy(() -> handler.handle(new GenericMessage<>(payload()), TOPIC, acknowledgement))
-                .isInstanceOf(IllegalStateException.class);
+        handler.handle(SofortVersand.nachricht(payload(), acknowledgement), TOPIC);
+        verify(kafka, timeout(5000).atLeast(3)).send(eq("measurements.raw"), anyString(), anyString());
         verify(acknowledgement, never()).acknowledge();
 
+        // Redpanda kommt zurück: ohne neue Zustellung durch EMQX angekommen, erst dann quittiert.
         when(kafka.send(anyString(), anyString(), anyString()))
                 .thenReturn(CompletableFuture.completedFuture(mock(SendResult.class)));
-        handler.handle(new GenericMessage<>(payload()), TOPIC, acknowledgement);
-        verify(acknowledgement).acknowledge();
+        verify(acknowledgement, timeout(5000)).acknowledge();
     }
 
     @SuppressWarnings("unchecked")
@@ -57,7 +57,7 @@ class MeasurementIngestAcknowledgementTest {
         handler(kafka).handle(new GenericMessage<>(payload(
                 "\"ocpp.1_6.metervalues.energy.active.import.register.context[sample-periodic]"
                         + ".format[raw].phase[none].location[outlet].unit[wh]\"",
-                "\"9007199254740993\"")), TOPIC, null);
+                "\"9007199254740993\"")), TOPIC);
 
         ArgumentCaptor<String> event = ArgumentCaptor.forClass(String.class);
         verify(kafka).send(eq("measurements.raw"), anyString(), event.capture());
@@ -67,12 +67,13 @@ class MeasurementIngestAcknowledgementTest {
 
     private static MeasurementIngestHandler handler(KafkaTemplate<String, String> kafka) {
         ObjectMapper mapper = new ObjectMapper().findAndRegisterModules();
+        Clock uhr = Clock.fixed(Instant.parse("2026-08-25T12:00:01Z"), ZoneOffset.UTC);
+        IngestMetriken metriken =
+                new IngestMetriken(new io.micrometer.core.instrument.simple.SimpleMeterRegistry(), uhr);
         return new MeasurementIngestHandler(new MeasurementSamplesValidator(mapper, Messzeitregel.E13),
                 mapper, kafka, "measurements.raw", new EventsRawProducer(mapper, kafka, "events.raw",
                         mock(EventsTopicPruefung.class), new io.micrometer.core.instrument.simple.SimpleMeterRegistry()),
-                Clock.fixed(Instant.parse("2026-08-25T12:00:01Z"), ZoneOffset.UTC),
-                new IngestMetriken(new io.micrometer.core.instrument.simple.SimpleMeterRegistry(),
-                        Clock.fixed(Instant.parse("2026-08-25T12:00:01Z"), ZoneOffset.UTC)));
+                uhr, metriken, SofortVersand.mit(metriken));
     }
 
     private static String payload() {

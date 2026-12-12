@@ -49,7 +49,8 @@ import org.springframework.transaction.support.TransactionTemplate;
  * zurückgerollt, geloggt und gezählt ({@code ergebnis="fehler"}), und {@link #beurteilen} gibt
  * {@code null} zurück: der Wert geht dann den BESTANDSWEG und wird ohne Herkunftsspalten
  * gespeichert. Ein Wert ohne nachgeschlagene Herkunft ist richtig — ein verlorener Wert wäre
- * Datenverlust beim Kunden.
+ * Datenverlust beim Kunden. Nur ein VORÜBERGEHENDER Fehler ({@link Fehlerklasse}) geht weiter nach
+ * oben: dann wird der ganze Datensatz wiederholt und bekommt seine Herkunft.
  */
 @Component
 public class HerkunftNachschlag {
@@ -155,6 +156,7 @@ public class HerkunftNachschlag {
                     ? reiheLesen(schluessel, event, pointKey, template)
                     : reiheDerKomponente(schluessel, event, pointKey, template, komponente));
         } catch (RuntimeException ex) {
+            nurDauerhaftes(ex);
             zaehlen("reihe", "fehler");
             log.error("Nachschlag der Reihe für Box {} / {} fehlgeschlagen; auf den Savepoint "
                     + "zurückgerollt, der Wert geht den Bestandsweg", event.device_id(), pointKey, ex);
@@ -204,6 +206,7 @@ public class HerkunftNachschlag {
         try {
             return savepoint.execute(status -> urteilen(e));
         } catch (RuntimeException ex) {
+            nurDauerhaftes(ex);
             zaehlen("beurteilen", "fehler");
             log.error("Herkunfts-Nachschlag für Komponente {} / {} zur Messzeit {} fehlgeschlagen; "
                             + "auf den Savepoint zurückgerollt, der Wert wird ohne Herkunft "
@@ -282,6 +285,7 @@ public class HerkunftNachschlag {
             });
             return rows == null ? List.of() : rows;
         } catch (RuntimeException ex) {
+            nurDauerhaftes(ex);
             zaehlen("konflikt", "fehler");
             log.error("Nachschlag der schon gespeicherten Werte für {} / {} zur Messzeit {} "
                     + "fehlgeschlagen", entityId, pointKey, messzeit, ex);
@@ -430,6 +434,17 @@ public class HerkunftNachschlag {
     /** Die Wertart des Vertrags — {@code event} und {@code none} des Katalogs sind keine (E12). */
     static String wertart(String aggregationKind) {
         return aggregationKind != null && WERTARTEN.contains(aggregationKind) ? aggregationKind : null;
+    }
+
+    /**
+     * Ein vorübergehender Fehler (Datenbank weg, Platte voll) reißt den ganzen Datensatz mit und wird
+     * wiederholt. Ohne Herkunft gespeichert, bliebe der Wert für immer außerhalb seiner Reihe: die
+     * Wiederholung träfe auf die schon vorhandene Zeile.
+     */
+    private static void nurDauerhaftes(RuntimeException ex) {
+        if (Fehlerklasse.voruebergehend(ex)) {
+            throw ex;
+        }
     }
 
     // ------------------------------------------------------------------ Cache

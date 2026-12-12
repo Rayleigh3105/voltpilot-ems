@@ -1158,6 +1158,59 @@ class WriterPipeTest {
     }
 
     /**
+     * Kann die Datenbank nur VORÜBERGEHEND nicht (hier: die Platte der Ereignistabelle voll,
+     * SQLSTATE 53100), wird auch im Nebenweg nichts verschluckt. Der ganze Umschlag wird
+     * wiederholt, bis es geht - und danach stimmt auch, was der Dienst im Speicher führt: die Lücke
+     * vor dem wiederholten Umschlag (Sequenz 2 bis 4) wird gemeldet. Merkte er sich den Umschlag
+     * schon beim ersten Versuch, hielte die Wiederholung ihn für seinen eigenen Vorgänger und
+     * schwiege.
+     */
+    @Test
+    void einVoruebergehenderFehlerImNebenwegWiederholtDenUmschlagUndDieLueckeWirdGemeldet() throws Exception {
+        createTopic(MEASUREMENTS_RAW_TOPIC);
+        String device = "70000000-0000-0000-0000-0000000000a1";
+        String entity = "71000000-0000-0000-0000-0000000000a1";
+        try (Connection c = admin(); Statement st = c.createStatement()) {
+            uemsKomponente(st, device, entity, "72000000-0000-0000-0000-0000000000a1", "DQ-A1",
+                    "73000000-0000-0000-0000-0000000000a1", "Z-A1", "2026-11-01T00:00:00Z",
+                    "2026-11-01T00:00:00Z");
+            auswahl(st, device, entity, PUNKT, "counter", "2026-11-01T00:00:00Z", "2026-11-01T00:00:30Z", 1);
+        }
+        senden(device, wert(device, 1, "2026-11-20T11:00:00Z", "2026-11-20T11:00:05Z", PUNKT, "100", "10.0"));
+        awaitMeasurementRows(device, 1);
+
+        Counter versuche = meters.get(WriterFehlerMetriken.VERSUCHE).tag("strom", "measurements")
+                .tag("klasse", "voruebergehend").counter();
+        double vorher = versuche.count();
+        try (Connection c = admin(); Statement st = c.createStatement()) {
+            st.execute("CREATE FUNCTION platte_voll() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE "
+                    + "EXCEPTION 'could not extend file: No space left on device' USING ERRCODE = '53100'; END $$");
+            st.execute("CREATE TRIGGER platte_voll BEFORE INSERT ON messreihe_ereignis FOR EACH ROW "
+                    + "WHEN (NEW.device_id = '" + device + "') EXECUTE FUNCTION platte_voll()");
+        }
+        try {
+            senden(device, wert(device, 5, "2026-11-20T11:01:00Z", "2026-11-20T11:01:05Z", PUNKT, "110", "11.0"));
+            long deadline = System.nanoTime() + Duration.ofSeconds(45).toNanos();
+            while (versuche.count() - vorher < 2 && System.nanoTime() < deadline) {
+                Thread.sleep(100);
+            }
+            assertThat(versuche.count() - vorher).isGreaterThanOrEqualTo(2);
+            assertThat(zaehle("SELECT count(*) FROM device_measurement_sample WHERE device_id='" + device + "'"))
+                    .as("Wert und Meldung gehören zusammen: keins ohne das andere").isOne();
+        } finally {
+            try (Connection c = admin(); Statement st = c.createStatement()) {
+                st.execute("DROP TRIGGER platte_voll ON messreihe_ereignis");
+                st.execute("DROP FUNCTION platte_voll()");
+            }
+        }
+        awaitMeasurementRows(device, 2);
+        assertThat(zaehle("SELECT count(*) FROM device_measurement_sample WHERE device_id='" + device
+                + "' AND entity_id='" + entity + "'")).as("beide mit ihrer Herkunft").isEqualTo(2);
+        assertThat(zaehle("SELECT count(*) FROM messreihe_ereignis WHERE device_id='" + device
+                + "' AND art='sequence_gap'")).as("die Lücke davor, genau einmal").isOne();
+    }
+
+    /**
      * AP-08 IP-4, Z6/E4 (Referenzfall F7): mit deklariertem Wertebereich 65 536 und Höchstzuwachs
      * 1 667 je 60 s meldet der Writer den Sprung 64 954 → 185 als {@code counter_overflow} mit der
      * Rechnung — 65 536 − 64 954 + 185 = 767 ≤ 1 667. Der Sprung 12 457 → 100 (53 179) bleibt eine

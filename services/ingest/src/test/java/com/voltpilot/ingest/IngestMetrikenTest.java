@@ -162,9 +162,9 @@ class IngestMetrikenTest {
                 .hasSize(4).allMatch(l -> l.endsWith(" 0.0"));
         assertThat(zeilen.stream().filter(l -> l.startsWith("voltpilot_ingest_weitergereicht_total")))
                 .hasSize(4).allMatch(l -> l.endsWith(" 0.0"));
-        // vier Stroeme x vier Gruende (seit AP-20 IP-16 mit kundenbereich_beendet)
+        // vier Stroeme x fuenf Gruende
         assertThat(zeilen.stream().filter(l -> l.startsWith("voltpilot_ingest_verworfen_total")))
-                .hasSize(16).allMatch(l -> l.endsWith(" 0.0"));
+                .hasSize(20).allMatch(l -> l.endsWith(" 0.0"));
 
         assertThat(zeilen).allSatisfy(zeile ->
                 assertThat(zeile).doesNotContain(TENANT, SITE, DEVICE, EREIGNIS_KB, EREIGNIS_BOX));
@@ -186,7 +186,7 @@ class IngestMetrikenTest {
 
     private void v1(String topic, String payload, ObjectMapper mapper, KafkaTemplate<String, String> kafka) {
         new TelemetryIngestHandler(new TelemetryValidator(MAPPER), mapper, kafka, "telemetry.raw",
-                uhr, metriken).handle(new GenericMessage<>(payload), topic);
+                uhr, metriken, SofortVersand.mit(metriken)).handle(new GenericMessage<>(payload), topic);
     }
 
     @Test
@@ -240,7 +240,7 @@ class IngestMetrikenTest {
 
     private void v2(String topic, String payload, ObjectMapper mapper, KafkaTemplate<String, String> kafka) {
         new TelemetryV2IngestHandler(new TelemetryV2Validator(MAPPER, Messzeitregel.E13), mapper, kafka,
-                "telemetry-v2.raw", producer(kafka), uhr, metriken)
+                "telemetry-v2.raw", producer(kafka), uhr, metriken, SofortVersand.mit(metriken))
                 .handle(new GenericMessage<>(payload), topic);
     }
 
@@ -307,8 +307,8 @@ class IngestMetrikenTest {
 
     private void messwerte(String topic, String payload, KafkaTemplate<String, String> kafka) {
         new MeasurementIngestHandler(new MeasurementSamplesValidator(MAPPER, Messzeitregel.E13), MAPPER,
-                kafka, "measurements.raw", producer(kafka), uhr, metriken)
-                .handle(new GenericMessage<>(payload), topic, quittung);
+                kafka, "measurements.raw", producer(kafka), uhr, metriken, SofortVersand.mit(metriken))
+                .handle(SofortVersand.nachricht(payload, quittung), topic);
     }
 
     @Test

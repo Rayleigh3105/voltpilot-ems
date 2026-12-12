@@ -76,6 +76,12 @@ public class EventsRawProducer {
         return sends;
     }
 
+    /** Je Ereignis eine eigene Sendung: wiederholt wird nur, was Redpanda noch nicht hat. */
+    List<BestaetigterVersand.Sendung> sendungen(List<EventsRawEvent> ereignisse) {
+        return ereignisse.stream().<BestaetigterVersand.Sendung>map(e -> () -> CompletableFuture.allOf(
+                sende(List.of(e)).toArray(CompletableFuture[]::new))).toList();
+    }
+
     /** Wartet, bis Redpanda jede Sendung bestätigt hat (die Quittung der QoS-1-Zustellung folgt erst danach). */
     static void abwarten(List<CompletableFuture<?>> sends) throws Exception {
         for (CompletableFuture<?> f : sends) {

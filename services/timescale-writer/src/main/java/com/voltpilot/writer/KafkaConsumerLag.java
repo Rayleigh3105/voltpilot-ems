@@ -1,5 +1,6 @@
 package com.voltpilot.writer;
 
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashMap;
@@ -39,12 +40,28 @@ public final class KafkaConsumerLag {
      * <p>Beide sind absolute Offsets; der Lag ist die Differenz. Eine Partition
      * ohne beides taucht hier gar nicht auf (siehe {@link AdminKafkaLagProbe}) -
      * kein erfundener Wert.
+     *
+     * @param aeltester Zeitstempel des aeltesten unverarbeiteten Datensatzes (wann der ingest ihn an
+     *     Redpanda gab); {@code null}, wenn es keinen gibt oder er nicht gelesen werden konnte
      */
-    public record PartitionOffsets(String topic, int partition, long committed, long endOffset) {
+    public record PartitionOffsets(String topic, int partition, long committed, long endOffset,
+            Instant aeltester) {
+
+        public PartitionOffsets(String topic, int partition, long committed, long endOffset) {
+            this(topic, partition, committed, endOffset, null);
+        }
     }
 
     /** Der Rueckstand EINES Topics (Summe ueber seine Partitionen). */
     public record TopicLag(String topic, long lag) {
+    }
+
+    /**
+     * Seit wann der aelteste unverarbeitete Datensatz eines Topics wartet. {@code rueckstand =
+     * false} ist die gemessene Null; {@code rueckstand} ohne {@code seit} heisst „es wartet etwas,
+     * aber wie lange, ist unbekannt" - nie als Alter 0 zu lesen.
+     */
+    public record TopicAlter(String topic, boolean rueckstand, Instant seit) {
     }
 
     /**
@@ -74,5 +91,19 @@ public final class KafkaConsumerLag {
         List<TopicLag> out = new ArrayList<>(byTopic.size());
         byTopic.forEach((topic, lag) -> out.add(new TopicLag(topic, lag)));
         return out;
+    }
+
+    /** Das Alter je Topic ist das der am laengsten wartenden Partition. */
+    public static List<TopicAlter> alterJeTopic(Collection<PartitionOffsets> partitions) {
+        Map<String, TopicAlter> byTopic = new LinkedHashMap<>();
+        for (PartitionOffsets p : partitions) {
+            boolean rueckstand = partitionLag(p.committed(), p.endOffset()) > 0;
+            byTopic.merge(p.topic(),
+                    new TopicAlter(p.topic(), rueckstand, rueckstand ? p.aeltester() : null),
+                    (a, b) -> new TopicAlter(a.topic(), a.rueckstand() || b.rueckstand(),
+                            a.seit() == null || b.seit() != null && b.seit().isBefore(a.seit())
+                                    ? b.seit() : a.seit()));
+        }
+        return List.copyOf(byTopic.values());
     }
 }

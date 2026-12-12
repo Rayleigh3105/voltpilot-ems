@@ -15,9 +15,10 @@ import org.springframework.stereotype.Component;
  * <ul>
  *   <li><b>Poison message</b> (unparseable JSON / wrong shape): logged and
  *       skipped so the offset advances - a bad record cannot wedge the consumer.</li>
- *   <li><b>Transient write failure</b> (DB down, etc.): the exception propagates
- *       so the container does not commit the offset and Kafka redelivers. The
- *       insert is idempotent, so redelivery cannot double-write.</li>
+ *   <li><b>Write failure</b>: the exception propagates and {@link WriterFehlerbehandlung}
+ *       decides - wait and retry for as long as the database is away (the offset stays put,
+ *       nothing is skipped), or set one unwritable record aside. Both inserts (the v1 row
+ *       and the v2 fan-out) are idempotent, so a retry cannot double-write.</li>
  * </ul>
  */
 @Component
@@ -59,15 +60,11 @@ public class TelemetryRawConsumer {
 
         boolean inserted = repository.insert(event);
         // MIG-B1: mirror the sample onto the site's COMPOSED v2 entities, so a
-        // migrated plant renders real values before any edge speaks v2. It is a
-        // display bridge over the very same numbers, so a failure here must
-        // never wedge the core pipe (which is already committed) - log + move on.
-        try {
-            fanout.fanOut(event);
-        } catch (RuntimeException e) {
-            log.warn("v2 fan-out for site {} failed (v1 row unaffected): {}", event.site_id(),
-                    e.toString());
-        }
+        // migrated plant renders real values before any edge speaks v2. A failure
+        // here is NOT swallowed: these rows are the device values the portal shows,
+        // and nobody would ever write them again. The retry finds the v1 row already
+        // there (a no-op) and only adds what is missing.
+        fanout.fanOut(event);
         if (log.isDebugEnabled()) {
             log.debug("{} telemetry row for device={} at {} (tenant={})",
                     inserted ? "Inserted" : "Skipped duplicate",

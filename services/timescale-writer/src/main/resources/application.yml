@@ -28,8 +28,14 @@ spring:
       key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
       value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
       # At-least-once: the container commits offsets only after the listener
-      # returns normally; a write failure re-throws and Kafka redelivers.
+      # returns normally; a write failure re-throws and WriterFehlerbehandlung
+      # retries (voltpilot.writer.wiederholung) without moving the offset.
       enable-auto-commit: false
+      # One poll must be worked off within max.poll.interval.ms (5 min), or the
+      # group drops this consumer mid-backlog. 500 (the default) large
+      # measurement envelopes can exceed that right after an outage, when the
+      # database is slow; the fetch itself stays buffered, so 100 costs nothing.
+      max-poll-records: 100
     listener:
       ack-mode: record
   # Runtime connection: the non-privileged app role so Postgres RLS is enforced
@@ -43,6 +49,13 @@ spring:
     # it per replica against the DB's max_connections without a rebuild.
     hikari:
       maximum-pool-size: ${DB_POOL_MAX_SIZE:10}
+      data-source-properties:
+        # Without a socket timeout a write on a connection whose server vanished
+        # (VM gone, no RST) waits forever and the retry never starts. Longer than
+        # any healthy statement; together with the longest pause and the pool's
+        # 30 s wait it stays below max.poll.interval.ms.
+        socketTimeout: ${DB_SOCKET_TIMEOUT_S:120}
+        tcpKeepAlive: true
 
 server:
   port: ${WRITER_PORT:8092}
@@ -67,10 +80,21 @@ voltpilot:
     # EventsRawConsumer prueft jedes gegen den Vertrag und haengt es an
     # messreihe_ereignis. Die Datenannahme (IP-5) und die Cloud-Dienste beschicken es.
     events-topic: ${REDPANDA_EVENTS_TOPIC:events.raw}
+  # What happens to a record that cannot be written (WriterFehlerbehandlung,
+  # README "Wenn ein Datensatz nicht geschrieben werden kann"): as long as the
+  # database or Redpanda is away it is retried without end - the offset stays,
+  # nothing is skipped -, the pause doubling from start to hoechstens. Only an
+  # error that is proven to be, or after versuche-unbekannt tries must be assumed
+  # to be, the record's own moves it to <topic>.dlt so the partition runs on.
+  writer:
+    wiederholung:
+      pause-start: ${WRITER_RETRY_PAUSE_START:1s}
+      pause-hoechstens: ${WRITER_RETRY_PAUSE_MAX:30s}
+      versuche-unbekannt: ${WRITER_RETRY_UNKNOWN_ATTEMPTS:8}
   # Kafka-consumer-lag observability (com.voltpilot.writer.KafkaLagMetricsCollector,
   # scout vp-scale-readiness-p4 §5.1/§6.3): the backlog of the telemetry consumer
   # group per topic, so a store-and-forward replay burst is visible BEFORE the
-  # data goes stale. Same TIMER discipline as the api metrics; ON by default, kill
+  # data goes stale, plus how long its oldest record has been waiting. Same TIMER discipline as the api metrics; ON by default, kill
   # switch VOLTPILOT_METRICS_KAFKA_LAG_ENABLED=false (also removes the scheduler
   # thread pool and the AdminClient). Read via the AdminClient (committed offset
   # to log end), robust to a stalled consumer - unlike the client-side records-lag.

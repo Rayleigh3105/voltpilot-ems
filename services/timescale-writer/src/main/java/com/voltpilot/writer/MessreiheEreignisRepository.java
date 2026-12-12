@@ -113,8 +113,9 @@ public class MessreiheEreignisRepository {
     /**
      * Mirrors ONE event the Bestand path just wrote to {@code device_measurement_event}; runs in
      * the caller's transaction ({@code app.tenant_id} already set), inside its own savepoint, and
-     * NEVER throws: a failure rolls back to the savepoint, is logged and counted, and the caller
-     * goes on. The {@code ereignis_id} is derived from the Bestand idempotency key {@code
+     * throws only when the database is temporarily unable ({@link Fehlerklasse}): then the whole
+     * record is retried, its event with it. Any other failure rolls back to the savepoint, is
+     * logged and counted, and the caller goes on. The {@code ereignis_id} is derived from the Bestand idempotency key {@code
      * (device_id, point_key, occurred_at, edge_sequence, event_kind)}, so the same Bestand event
      * always is the same event here (and {@code ON CONFLICT DO NOTHING} keeps it one row).
      * {@code _pipeline} is the Bestand pseudo point of a gap, never a channel.
@@ -136,6 +137,9 @@ public class MessreiheEreignisRepository {
             });
             spiegelZaehler(rows != null && rows > 0 ? "gespiegelt" : "schon_da", "");
         } catch (RuntimeException e) {
+            if (Fehlerklasse.voruebergehend(e)) {
+                throw e;
+            }
             String grund = grund(e);
             log.error("Mirror of Bestand event {} (device {}, point {}, at {}) into "
                     + "messreihe_ereignis failed ({}); rolled back to its savepoint, the Bestand "
@@ -177,7 +181,8 @@ public class MessreiheEreignisRepository {
      * {@code sequence_gap}, {@code sequence_reset}, {@code rejected}, {@code unassigned_reader},
      * {@code duplicate_conflict}). It takes the SAME way in as a box report - {@link #anhaengen},
      * so {@link EreignisVokabular} is the gate and the closed vocabulary is the only vocabulary -
-     * but inside its OWN SAVEPOINT and it NEVER throws: a refused or failing report is rolled back
+     * but inside its OWN SAVEPOINT, and only a temporarily unable database ({@link Fehlerklasse})
+     * gets out, to have the whole record retried: any refused or failing report is rolled back
      * alone, logged and counted in
      * {@code voltpilot_writer_events_writer_total&#123;ergebnis,grund&#125;}, and the measurement
      * write commits. An event is a statement ABOUT a value; losing the statement must never cost
@@ -198,6 +203,9 @@ public class MessreiheEreignisRepository {
                         + "write is untouched", art, e.grund(), e.hinweis());
             }
         } catch (RuntimeException ex) {
+            if (Fehlerklasse.voruebergehend(ex)) {
+                throw ex;
+            }
             String grund = grund(ex);
             log.error("Writer report {} could not be appended to messreihe_ereignis ({}); rolled "
                     + "back to its savepoint, the measurement write goes on", art, grund, ex);

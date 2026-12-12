@@ -29,6 +29,9 @@ spring:
       acks: all
       properties:
         enable.idempotence: true
+        # How long one send may wait for the broker's metadata (default 60 s). Waiting
+        # for an absent Redpanda is BestaetigterVersand's job, not the thread's.
+        max.block.ms: 5000
 
 server:
   port: ${INGEST_PORT:8091}

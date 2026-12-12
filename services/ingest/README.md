@@ -24,7 +24,7 @@ Standardport: `8091`. Health: `/health`; Kubernetes: `/health/liveness` und `/he
 | `voltpilot_ingest_letzter_schreibzug_age_seconds` | `strom` | Sekunden seit dem letzten BESTÄTIGTEN Schreibzug; `NaN` bis zum ersten |
 | `voltpilot_ingest_events_undelivered_total` | `reason`, `strom` | Ereignis nicht zugestellt, weil `events.raw` fehlt (älter, erst jetzt abholbar) |
 
-`strom` = `measurements` | `telemetry` | `telemetry_v2` | `events`, `grund` = `ungueltig` | `identitaet` | `serialisierung`. Beide Vokabulare sind geschlossen, alle Reihen stehen ab Prozessstart auf `0`, und **keine Kennung wird je zum Label** — Mandant, Anlage und Box bleiben in der WARN-Zeile.
+`strom` = `measurements` | `telemetry` | `telemetry_v2` | `events`, `grund` = `ungueltig` | `identitaet` | `serialisierung` | `kundenbereich_beendet` | `nicht_sendbar`. Beide Vokabulare sind geschlossen, alle Reihen stehen ab Prozessstart auf `0`, und **keine Kennung wird je zum Label** — Mandant, Anlage und Box bleiben in der WARN-Zeile.
 
 **`angenommen` = `weitergereicht` + `verworfen` gilt bewusst nicht.** Ein angenommener Umschlag, dessen TEILWERTE abgelehnt wurden, reicht nichts weiter und ist trotzdem kein stiller Verlust: diese Ablehnungen gehen seit AP-07 IP-5 als Ereignis auf `events.raw` heraus. Die Lücke zwischen beiden Zählern ist also lesbar, keine verlorene Nachricht — dieselbe Trennung, die PR 972 beim Writer gezogen hat.
 
@@ -33,6 +33,16 @@ Konfiguration: [`application.yml`](src/main/resources/application.yml), lokale/p
 ## Referenzen
 
 [Verträge](../../docs/contracts/README.md), [MQTT-Sicherheit](../../docs/security-mqtt.md); [Betriebsvertrag](../../docs/k8s-readiness.md).
+
+## Wann eine Nachricht quittiert ist
+
+Die Box löscht einen Wert, sobald **EMQX** ihn bestätigt; vom ingest erfährt sie nichts. Alles danach muss die Cloud halten:
+
+- v1, v2, Messwerte und Box-Ereignisse lesen je über eine dauerhafte Sitzung mit fester Kennung (`<MQTT_CLIENT_ID>-telemetry`, `-telemetry-v2`, `-measurements`, `-events`) und QoS 1. Ist der ingest nicht da, sammelt EMQX in dieser Sitzung. Deshalb läuft er mit **einer** Replik: zwei mit derselben Kennung werfen sich gegenseitig hinaus.
+- Quittiert wird erst, wenn Redpanda alles bestätigt hat, was aus der Nachricht entstand (`BestaetigterVersand`). Kann Redpanda nicht, wird wiederholt und nichts quittiert. Nur was Redpanda nie nimmt (zu groß), wird als `nicht_sendbar` verworfen.
+- Nach einem Ausfall von EMQX ist der ingest in höchstens 8 s zurück (`MqttVerbindung`), nicht erst nach zwei Minuten.
+
+**Was EMQX hält, ist begrenzt** (Vorgaben von 5.8.3, in `docker-compose.prod.yml` nicht geändert): je Sitzung 32 Nachrichten unterwegs und 1 000 in der Warteschlange, danach fällt die älteste weg; nach 2 h ohne Verbindung verfällt die Sitzung; ein Neustart von EMQX löscht alle Sitzungen. Die Haltezeit ist also `1 000 ÷ Nachrichten je Sekunde dieses Stroms`: bei 10 je Sekunde rund 100 Sekunden. Das deckt einen Neustart des ingest, keinen stundenlangen Ausfall.
 
 ## Ereignisse und v2-Annahme
 
@@ -51,7 +61,7 @@ Warum der Dienst das darf: Bis 15.09.2026 galt „kein Topic-Anlegen aus dem Cod
 
 `EventsTopicPruefung` fragt höchstens alle 10 s mit 3-s-Frist und merkt sich einen Erfolg für die Prozesslaufzeit. Solange das Topic trotzdem fehlt (Anlage abgeschaltet, nicht erlaubt oder Broker weg; der Grund steht im Log):
 
-- Messwertpfade laufen ohne Ereignisse weiter und quittieren nach bestätigter Redpanda-Schreibung; `voltpilot.ingest.events.undelivered` zählt Ausfälle.
+- Messwertpfade laufen ohne Ereignisse weiter und quittieren nach bestätigter Redpanda-Schreibung der Werte; `voltpilot.ingest.events.undelivered` zählt Ausfälle.
 - Der Box-Ereignisadapter verbindet sich noch nicht.
 - Readiness (`readinessState,eventsTopic`) bleibt DOWN; dies hält den MQTT-Messwertkonsum nicht an.
 

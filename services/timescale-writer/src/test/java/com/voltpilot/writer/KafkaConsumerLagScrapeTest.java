@@ -103,6 +103,7 @@ class KafkaConsumerLagScrapeTest {
         String scrape = scrapeOf(backlog(), Clock.fixed(NOW, ZoneOffset.UTC));
         Set<String> vereinbart = Set.of(
                 KafkaLagMetricsCollector.CONSUMER_LAG,
+                KafkaLagMetricsCollector.CONSUMER_LAG_AGE,
                 KafkaLagMetricsCollector.COLLECT_AGE);
         List<String> gefunden = scrape.lines()
                 .filter(l -> l.startsWith("voltpilot_"))
@@ -165,6 +166,56 @@ class KafkaConsumerLagScrapeTest {
                 + "\",topic=\"telemetry.raw\"}")).endsWith(" 85.0");
         assertThat(line(scrape, "voltpilot_kafka_consumer_lag_collect_age_seconds "))
                 .endsWith(" 120.0");
+    }
+
+    private static String alter(PrometheusMeterRegistry registry, String topic) {
+        String zeile = line(registry.scrape(), "voltpilot_kafka_consumer_lag_age_seconds{group=\"" + GROUP
+                + "\",topic=\"" + topic + "\"}");
+        return zeile == null ? null : zeile.substring(zeile.lastIndexOf(' ') + 1);
+    }
+
+    @Test
+    void dasAlterIstDasDesAeltestenWartendenDatensatzesUndWaechstOhnePollWeiter() {
+        MutableClock clock = new MutableClock(NOW);
+        PrometheusMeterRegistry registry = new PrometheusMeterRegistry(PrometheusConfig.DEFAULT);
+        StubProbe probe = new StubProbe();
+        probe.offsets = List.of(
+                new PartitionOffsets("telemetry.raw", 0, 100, 175, NOW.minusSeconds(30)),
+                new PartitionOffsets("telemetry.raw", 1, 200, 210, NOW.minusSeconds(900)),
+                new PartitionOffsets("telemetry.raw", 2, 5, 5),
+                new PartitionOffsets("measurements.raw", 0, 5, 5));
+        KafkaLagMetricsCollector collector = new KafkaLagMetricsCollector(probe, registry, GROUP, clock);
+        collector.tick();
+        assertThat(alter(registry, "telemetry.raw")).isEqualTo("900.0");
+        assertThat(alter(registry, "measurements.raw")).as("kein Rückstand ist eine gemessene 0").isEqualTo("0.0");
+
+        // Redpanda fällt aus, kein Poll gelingt mehr: die Werte warten trotzdem immer länger.
+        probe.explode = true;
+        clock.advance(Duration.ofMinutes(10));
+        collector.tick();
+        assertThat(alter(registry, "telemetry.raw")).isEqualTo("1500.0");
+    }
+
+    @Test
+    void einUnlesbaresAlterIstNieEineNull() {
+        MutableClock clock = new MutableClock(NOW);
+        PrometheusMeterRegistry registry = new PrometheusMeterRegistry(PrometheusConfig.DEFAULT);
+        StubProbe probe = new StubProbe();
+        KafkaLagMetricsCollector collector = new KafkaLagMetricsCollector(probe, registry, GROUP, clock);
+        probe.offsets = List.of(new PartitionOffsets("telemetry.raw", 0, 100, 175));
+        collector.tick();
+        assertThat(alter(registry, "telemetry.raw")).isEqualTo("NaN");
+
+        // Einmal gelesen, gilt der Zeitpunkt weiter, bis ein neuer gelesen wird oder nichts mehr wartet.
+        probe.offsets = List.of(new PartitionOffsets("telemetry.raw", 0, 100, 175, NOW.minusSeconds(60)));
+        collector.tick();
+        probe.offsets = List.of(new PartitionOffsets("telemetry.raw", 0, 120, 180));
+        clock.advance(Duration.ofMinutes(1));
+        collector.tick();
+        assertThat(alter(registry, "telemetry.raw")).isEqualTo("120.0");
+        probe.offsets = List.of(new PartitionOffsets("telemetry.raw", 0, 180, 180));
+        collector.tick();
+        assertThat(alter(registry, "telemetry.raw")).isEqualTo("0.0");
     }
 
     @Test

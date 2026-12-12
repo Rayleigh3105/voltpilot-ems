@@ -73,20 +73,21 @@ class BeendeteKundenbereicheTest {
         KafkaTemplate<String, String> kafka = kafka();
 
         TelemetryIngestHandler v1 = new TelemetryIngestHandler(new TelemetryValidator(MAPPER), MAPPER, kafka,
-                "telemetry.raw", uhr, metriken);
+                "telemetry.raw", uhr, metriken, SofortVersand.mit(metriken));
         v1.setBeendeteKundenbereiche(beendete);
         v1.handle(new GenericMessage<>("{kein json"), topic(BEENDET, "/telemetry"));
 
         TelemetryV2IngestHandler v2 = new TelemetryV2IngestHandler(new TelemetryV2Validator(MAPPER, Messzeitregel.E13),
-                MAPPER, kafka, "telemetry-v2.raw", producer(kafka), uhr, metriken);
+                MAPPER, kafka, "telemetry-v2.raw", producer(kafka), uhr, metriken,
+                SofortVersand.mit(metriken));
         v2.setBeendeteKundenbereiche(beendete);
         v2.handle(new GenericMessage<>("{kein json"), topic(BEENDET, "/v2/telemetry"));
 
         MeasurementIngestHandler messwerte = new MeasurementIngestHandler(
                 new MeasurementSamplesValidator(MAPPER, Messzeitregel.E13), MAPPER, kafka, "measurements.raw",
-                producer(kafka), uhr, metriken);
+                producer(kafka), uhr, metriken, SofortVersand.mit(metriken));
         messwerte.setBeendeteKundenbereiche(beendete);
-        messwerte.handle(new GenericMessage<>("{kein json"), topic(BEENDET, "/v2/measurement-samples"), quittung);
+        messwerte.handle(SofortVersand.nachricht("{kein json", quittung), topic(BEENDET, "/v2/measurement-samples"));
 
         BoxEventsIngestHandler ereignisse = new BoxEventsIngestHandler(
                 new BoxEventsValidator(MAPPER, Messzeitregel.E13), producer(kafka), uhr, metriken);
@@ -107,7 +108,8 @@ class BeendeteKundenbereicheTest {
     void einAktiverBereichNebenanLaeuftWieVorher() {
         KafkaTemplate<String, String> kafka = kafka();
         TelemetryV2IngestHandler v2 = new TelemetryV2IngestHandler(new TelemetryV2Validator(MAPPER, Messzeitregel.E13),
-                MAPPER, kafka, "telemetry-v2.raw", producer(kafka), uhr, metriken);
+                MAPPER, kafka, "telemetry-v2.raw", producer(kafka), uhr, metriken,
+                SofortVersand.mit(metriken));
         v2.setBeendeteKundenbereiche(beendete);
 
         v2.handle(new GenericMessage<>("{kein json"), topic(AKTIV, "/v2/telemetry"));
