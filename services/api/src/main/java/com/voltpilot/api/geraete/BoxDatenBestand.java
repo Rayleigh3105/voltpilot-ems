@@ -123,6 +123,14 @@ public final class BoxDatenBestand {
     }
 
     /**
+     * Tabellen, deren Probe die {@code tenant_id} des Geräts mitnennt. {@code device_measurement_sample} hat keinen
+     * Index mehr, der mit {@code device_id} beginnt (V20261212100100), aber {@code (tenant_id, device_id, …)}. Der
+     * Fremdschlüssel {@code (device_id, tenant_id)} auf {@code device} hält beide Spalten jeder Zeile gleich zu denen
+     * ihres Geräts, die Antwort bleibt also dieselbe.
+     */
+    static final java.util.Set<String> MIT_MANDANT = java.util.Set.of("device_measurement_sample");
+
+    /**
      * EIN Statement für den ganzen Bestand: je Datenart ein OR über die EXISTS ihrer Tabellen,
      * {@code herzschlag} aus den Spalten an {@code device} selbst. {@code JOIN site}/{@code JOIN
      * tenant} wie {@code BoxBefundSql}: derselbe Standort-Zaun-Nachweis, und die Akte braucht die
@@ -140,8 +148,11 @@ public final class BoxDatenBestand {
                 if (i > 0) {
                     sql.append("\n        OR ");
                 }
-                sql.append("EXISTS (SELECT 1 FROM ").append(tabellen.get(i))
-                        .append(" x WHERE x.device_id = d.id)");
+                sql.append("EXISTS (SELECT 1 FROM ").append(tabellen.get(i)).append(" x WHERE ");
+                if (MIT_MANDANT.contains(tabellen.get(i))) {
+                    sql.append("x.tenant_id = d.tenant_id AND ");
+                }
+                sql.append("x.device_id = d.id)");
             }
             sql.append(") AS ").append(datenart);
         });

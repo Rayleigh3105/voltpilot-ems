@@ -39,7 +39,7 @@ Code, nichts geraten:
   `ComponentAdoptionService.reusableComposedRow`; Träger ist der ERSTE battery-hybrid der Box
   (created_at, id). Gleiche Adresse heißt NICHT gleiches Gerät (Box trennt nach Rolle + Weg).
 - `eingebaut_am` = das Frühere aus `created_at` und dem ersten Tag in `telemetry_v2_rollup_1d`
-  (unbefristet; `telemetry_v2` hält nur 90 Tage), abgerundet auf die Minute; `aus_bestand = true`
+  (unbefristet; `telemetry_v2` hält nur 30 Tage), abgerundet auf die Minute; `aus_bestand = true`
   sagt: das ist der Verlaufsbeginn, nicht der Einbautag.
 - ⚠ Seriennummer NUR bei `communication = 'kaco_http'` aus `connection_json.serial`. Bei
   `solarman_v5` (Deye) ist `serial` die des DATENLOGGERS — nie übernehmen. Geräte-ID =

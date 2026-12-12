@@ -16,6 +16,12 @@ import java.util.UUID;
  * <p>{@code messwert_am} und {@code meldung_am} sind die SCHNELLEN, erklärbaren Signale für die UI -
  * nicht die einzige Sicherung: {@link BoxLoesenRegel} dokumentiert, warum der ON-DELETE-RESTRICT-
  * Fremdschlüssel auf {@code device} (V20260913150000) die eigentliche Rückversicherung ist.
+ *
+ * <p>Die Probe auf {@code device_measurement_sample} nennt die {@code tenant_id} des Geräts mit. So trifft sie
+ * auf dem Admin-Weg (ohne RLS) den Index {@code (tenant_id, device_id, point_key, time)}, seit der doppelte
+ * {@code (device_id, point_key, time)} fehlt (V20261212100100). An der Antwort ändert das nichts: Der
+ * Fremdschlüssel {@code (device_id, tenant_id)} auf {@code device} hält beide Spalten jeder Zeile gleich zu denen
+ * ihres Geräts.
  */
 public final class BoxBefundSql {
 
@@ -29,7 +35,8 @@ public final class BoxBefundSql {
             greatest(
                 (SELECT max(tl.received_at) FROM telemetry tl WHERE tl.device_id = d.id),
                 (SELECT max(tv.received_at) FROM telemetry_v2 tv WHERE tv.device_id = d.id),
-                (SELECT max(dm.received_at) FROM device_measurement_sample dm WHERE dm.device_id = d.id)
+                (SELECT max(dm.received_at) FROM device_measurement_sample dm
+                  WHERE dm.tenant_id = d.tenant_id AND dm.device_id = d.id)
             ) AS messwert_am,
             greatest(
                 (SELECT max(e.reported_at) FROM device_edge_version e WHERE e.device_id = d.id),

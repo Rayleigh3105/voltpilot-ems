@@ -33,7 +33,7 @@ Projekt-Chronik; einzelne Dateien sind gross.
 - [D5: die Box meldet ihre Adresse im KUNDEN-LAN, getrennt vom Zugriffsweg](root/d5-die-box-meldet-ihre-adresse-im-kunden.md)
 - [Das BESTANDSKONTO des gemessenen Zeitraums (die FK2-Gutschrift auf der Erlöse-Seite)](root/das-bestandskonto-des-gemessenen-zeitrau.md)
 - [Das PORTFOLIO-COCKPIT: EINE Flotten-Fläche für jeden Mehr-Anlagen-Kunden (Stufe 4, Rev. 2)](root/das-portfolio-cockpit-eine-flotten-flaec.md)
-- [Datenhaltung: Retention/Kompression-Policies (Phase 1+2+3)](root/datenhaltung-retention-kompression-polic.md)
+- [Datenhaltung: Retention/Kompression-Policies (Phase 1–4)](root/datenhaltung-retention-kompression-polic.md)
 - [Defizit-Deckung im Fahrplan-Modus: die Kundenvertrauens-Regel unter der Ökonomie](root/defizit-deckung-im-fahrplan-modus-die-ku.md)
 - [Der AUSWEG aus der Sackgasse: eine Anlage OHNE Ladestand ist anlegbar (nur lesend)](root/der-ausweg-aus-der-sackgasse-eine-anlage.md)
 - [Der Befehls-Verlauf hat eine SUCHE und einen FILTER (Geräteseiten Stufe 3, R3)](root/der-befehls-verlauf-hat-eine-suche-und-e.md)
