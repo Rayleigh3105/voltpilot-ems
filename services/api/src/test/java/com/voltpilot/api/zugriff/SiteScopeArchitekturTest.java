@@ -89,9 +89,15 @@ class SiteScopeArchitekturTest {
                     "web/SiteController.java", "SiteDto site = sites.findById(siteId);"),
             new Erlaubt("repo/HistoryRepository.java", "telemetry_rollup_1d", 1, Grund.ANLAGE_GEPRUEFT,
                     "web/SiteController.java", "SiteDto site = sites.findById(siteId);"),
-            new Erlaubt("repo/HistoryRepository.java", "telemetry_v2", 1, Grund.ANLAGE_GEPRUEFT,
-                    "web/SiteController.java", "SiteDto site = sites.findById(siteId);"),
             new Erlaubt("repo/HistoryRepository.java", "telemetry_v2_rollup_15m", 1, Grund.ANLAGE_GEPRUEFT,
+                    "web/SiteController.java", "SiteDto site = sites.findById(siteId);"),
+            // Tagesansichten (Entscheid 12.12.2026, Speicherplatz Datenebene): EIN Text für die Viertelstunden aus
+            // Rohwert oder Verdichtung. Die Bedingung mit site_id setzt der Aufrufer: HistoryRepository.v2DayBuckets
+            // (SiteController, Anlage über sites.findById) und EntityHistoryRepository v2Rows/energySeries
+            // (EntityController, geltungsbereich.requireSite) - dieselben Einstiege wie vor dem Umzug.
+            new Erlaubt("repo/TelemetryV2Viertelstunden.java", "telemetry_v2", 1, Grund.ANLAGE_GEPRUEFT,
+                    "web/SiteController.java", "SiteDto site = sites.findById(siteId);"),
+            new Erlaubt("repo/TelemetryV2Viertelstunden.java", "telemetry_v2_rollup_15m", 1, Grund.ANLAGE_GEPRUEFT,
                     "web/SiteController.java", "SiteDto site = sites.findById(siteId);"),
             new Erlaubt("repo/TelemetryRepository.java", "telemetry", 1, Grund.ANLAGE_GEPRUEFT,
                     "web/SiteController.java", "geltungsbereich.requireSite(siteId);"),
@@ -114,14 +120,16 @@ class SiteScopeArchitekturTest {
                     "web/EntityController.java", "geltungsbereich.requireSite"),
             new Erlaubt("repo/EntityHistoryRepository.java", "telemetry_rollup_15m", 1, Grund.ANLAGE_GEPRUEFT,
                     "web/EntityController.java", "geltungsbereich.requireSite"),
-            new Erlaubt("repo/EntityHistoryRepository.java", "telemetry_v2", 2, Grund.ANLAGE_GEPRUEFT,
+            // Die Naht v1/v2 (spliceInstant): erster Rohwert und erster Eimer der Verdichtung davor. Die
+            // Tagesansichten von v2Rows und energySeries lesen über TelemetryV2Viertelstunden.
+            new Erlaubt("repo/EntityHistoryRepository.java", "telemetry_v2", 1, Grund.ANLAGE_GEPRUEFT,
+                    "web/EntityController.java", "geltungsbereich.requireSite"),
+            new Erlaubt("repo/EntityHistoryRepository.java", "telemetry_v2_rollup_15m", 1, Grund.ANLAGE_GEPRUEFT,
                     "web/EntityController.java", "geltungsbereich.requireSite"),
             new Erlaubt("repo/EntityHistoryRepository.java", "telemetry_v2_rollup_1h", 1, Grund.ANLAGE_GEPRUEFT,
                     "web/EntityController.java", "geltungsbereich.requireSite"),
             // Energie je Komponente (#1776): energy() ruft vorher requireSite und sucht die
-            // Komponente über entityForSite, bevor energySeries die Reihen liest.
-            new Erlaubt("repo/EntityHistoryRepository.java", "telemetry_v2", 1, Grund.ANLAGE_GEPRUEFT,
-                    "web/EntityController.java", "geltungsbereich.requireSite"),
+            // Komponente über entityForSite, bevor energySeries die Reihen liest (Tag: TelemetryV2Viertelstunden).
             new Erlaubt("repo/EntityHistoryRepository.java", "telemetry_v2_rollup_1h", 1, Grund.ANLAGE_GEPRUEFT,
                     "web/EntityController.java", "geltungsbereich.requireSite"),
             // Alerting Scheibe 2 (§6.4, §6.8 Entwurf 1): der 30-Tage-Probelauf. Bezug `anlage` prüft
@@ -286,6 +294,9 @@ class SiteScopeArchitekturTest {
                     "web/AdminGeraeteAkteController.java", "@PreAuthorize(\"hasRole('platform-admin')\")"),
             new Erlaubt("geraete/BoxDatenBestand.java", "device_measurement_sample", 1, Grund.PLATTFORM,
                     "web/AdminGeraeteAkteController.java", "@PreAuthorize(\"hasRole('platform-admin')\")"),
+            // MIT_MANDANT nennt die Tabelle nur als Daten: ihre EXISTS-Unterabfrage bekommt die tenant_id dazu.
+            new Erlaubt("geraete/BoxDatenBestand.java", "device_measurement_sample", 1, Grund.KEIN_SQL,
+                    "geraete/BoxDatenBestand.java", "MIT_MANDANT = java.util.Set.of(\"device_measurement_sample\")"),
             new Erlaubt("geraete/BoxDatenBestand.java", "device_measurement_rollup_5m", 1, Grund.PLATTFORM,
                     "web/AdminGeraeteAkteController.java", "@PreAuthorize(\"hasRole('platform-admin')\")"),
             new Erlaubt("geraete/BoxDatenBestand.java", "device_measurement_rollup_15m", 1, Grund.PLATTFORM,
