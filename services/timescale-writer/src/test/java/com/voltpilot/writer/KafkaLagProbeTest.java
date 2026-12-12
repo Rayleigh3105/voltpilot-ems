@@ -1,6 +1,7 @@
 package com.voltpilot.writer;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 
 import com.voltpilot.writer.KafkaConsumerLag.PartitionOffsets;
 import com.voltpilot.writer.KafkaConsumerLag.TopicLag;
@@ -8,12 +9,14 @@ import io.micrometer.prometheusmetrics.PrometheusConfig;
 import io.micrometer.prometheusmetrics.PrometheusMeterRegistry;
 import java.time.Clock;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Properties;
 import org.apache.kafka.clients.admin.Admin;
 import org.apache.kafka.clients.admin.AdminClientConfig;
 import org.apache.kafka.clients.admin.NewTopic;
+import org.apache.kafka.clients.consumer.Consumer;
 import org.apache.kafka.clients.consumer.ConsumerConfig;
 import org.apache.kafka.clients.consumer.KafkaConsumer;
 import org.apache.kafka.clients.consumer.OffsetAndMetadata;
@@ -48,6 +51,11 @@ class KafkaLagProbeTest {
     private static Admin admin() {
         return Admin.create(Map.of(
                 AdminClientConfig.BOOTSTRAP_SERVERS_CONFIG, REDPANDA.getBootstrapServers()));
+    }
+
+    private static Consumer<byte[], byte[]> leser() {
+        return KafkaLagMetricsConfig.leser(Map.of(
+                ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG, (Object) REDPANDA.getBootstrapServers()));
     }
 
     private static Properties producerProps() {
@@ -87,7 +95,7 @@ class KafkaLagProbeTest {
         }
 
         try (AdminKafkaLagProbe probe =
-                new AdminKafkaLagProbe(admin(), GROUP, Duration.ofSeconds(10))) {
+                new AdminKafkaLagProbe(admin(), KafkaLagProbeTest::leser, GROUP, Duration.ofSeconds(10))) {
             List<PartitionOffsets> offsets = probe.currentOffsets();
             assertThat(offsets).hasSize(1);
             PartitionOffsets p = offsets.get(0);
@@ -108,10 +116,56 @@ class KafkaLagProbeTest {
         }
     }
 
+    /**
+     * Das Alter ist das des ERSTEN unverarbeiteten Datensatzes der am längsten wartenden Partition -
+     * nicht das des zuletzt verarbeiteten und nicht das des neuesten. Und der Blick darauf nimmt der
+     * Gruppe nichts weg: ihr Offset steht danach, wo er stand.
+     */
+    @Test
+    void theProbeReadsWhenTheOldestWaitingRecordArrived() throws Exception {
+        String topic = "alter.test.topic";
+        String gruppe = "alter-gruppe";
+        long start = 1_797_000_000_000L;
+        try (Admin a = admin()) {
+            a.createTopics(List.of(new NewTopic(topic, 3, (short) 1))).all().get();
+        }
+        try (KafkaProducer<String, String> producer = new KafkaProducer<>(producerProps())) {
+            for (int i = 0; i < 10; i++) {
+                producer.send(new ProducerRecord<>(topic, 0, start + i * 60_000L, "k", "v" + i)).get();
+                producer.send(new ProducerRecord<>(topic, 1, start + 3_600_000L + i, "k", "v" + i)).get();
+            }
+            producer.send(new ProducerRecord<>(topic, 2, start - 3_600_000L, "k", "fertig")).get();
+        }
+        TopicPartition p0 = new TopicPartition(topic, 0);
+        TopicPartition p1 = new TopicPartition(topic, 1);
+        TopicPartition p2 = new TopicPartition(topic, 2);
+        try (KafkaConsumer<String, String> consumer = new KafkaConsumer<>(consumerProps(gruppe))) {
+            consumer.assign(List.of(p0, p1, p2));
+            consumer.commitSync(Map.of(p0, new OffsetAndMetadata(4), p1, new OffsetAndMetadata(0),
+                    p2, new OffsetAndMetadata(1)));
+        }
+
+        try (AdminKafkaLagProbe probe = new AdminKafkaLagProbe(admin(), KafkaLagProbeTest::leser, gruppe,
+                Duration.ofSeconds(10)); Admin a = admin()) {
+            List<PartitionOffsets> offsets = probe.currentOffsets();
+            assertThat(offsets).extracting(PartitionOffsets::partition, PartitionOffsets::aeltester)
+                    .containsExactlyInAnyOrder(
+                            tuple(0, Instant.ofEpochMilli(start + 4 * 60_000L)),
+                            tuple(1, Instant.ofEpochMilli(start + 3_600_000L)),
+                            tuple(2, null));
+            assertThat(KafkaConsumerLag.alterJeTopic(offsets)).containsExactly(
+                    new KafkaConsumerLag.TopicAlter(topic, true, Instant.ofEpochMilli(start + 4 * 60_000L)));
+            // Ein zweiter Lauf mit demselben Leser findet dasselbe.
+            assertThat(probe.currentOffsets()).containsExactlyInAnyOrderElementsOf(offsets);
+            assertThat(a.listConsumerGroupOffsets(gruppe).partitionsToOffsetAndMetadata().get().get(p0).offset())
+                    .isEqualTo(4);
+        }
+    }
+
     @Test
     void aGroupThatNeverCommittedReportsNoBacklog() throws Exception {
         try (AdminKafkaLagProbe probe =
-                new AdminKafkaLagProbe(admin(), "brand-new-group", Duration.ofSeconds(10))) {
+                new AdminKafkaLagProbe(admin(), KafkaLagProbeTest::leser, "brand-new-group", Duration.ofSeconds(10))) {
             assertThat(probe.currentOffsets()).isEmpty();
         }
     }

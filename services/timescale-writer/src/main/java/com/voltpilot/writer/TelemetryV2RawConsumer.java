@@ -11,9 +11,9 @@ import org.springframework.stereotype.Component;
  * v2 consumer, NEXT TO the v1 {@link TelemetryRawConsumer} (dual-consume; the
  * v1 path is byte-identical untouched): reads {@code telemetry-v2.raw} events
  * and hands them to the generic per-entity writer. Same posture as v1: poison
- * messages are logged and skipped (offset advances); transient DB failures
- * re-throw so Kafka redelivers - safe because the insert is idempotent per
- * (entity_id, channel, time).
+ * messages are logged and skipped (offset advances); DB failures re-throw and
+ * {@link WriterFehlerbehandlung} retries or sets the record aside - safe because
+ * the insert is idempotent per (entity_id, channel, time).
  */
 @Component
 public class TelemetryV2RawConsumer {

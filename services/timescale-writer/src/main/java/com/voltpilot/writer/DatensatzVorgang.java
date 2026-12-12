@@ -17,8 +17,8 @@ import org.springframework.stereotype.Component;
  * <ul>
  *   <li>{@code request_id}: {@code topic-partition@offset}. Nicht gewürfelt, weil diese Schreibweise
  *       drei Dinge zugleich leistet: jede erneute Zustellung desselben Datensatzes trägt dieselbe
- *       Kennung, der Datensatz ist damit im Broker auffindbar, und Spring Kafka nennt ihn in seinen
- *       eigenen Zeilen genauso ("Backoff ... exhausted for telemetry.raw-0@42") - die entstehen erst
+ *       Kennung, der Datensatz ist damit im Broker auffindbar, und {@link WriterFehlerbehandlung}
+ *       nennt ihn genauso ("telemetry.raw-0@42 nicht geschrieben ...") - ihre Zeilen entstehen erst
  *       nach {@link #afterRecord}, also außerhalb dieser Klammer, und lassen sich so trotzdem
  *       zuordnen.</li>
  *   <li>{@code tenant_id}: das erste Segment des Schlüssels {@code {tenant_id}:{site_id}[:{device_id}]}

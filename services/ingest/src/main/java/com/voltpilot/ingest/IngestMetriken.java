@@ -64,8 +64,12 @@ public class IngestMetriken {
     /** UEMS AP-20 IP-16: der Umschlag gehoert zu einem beendeten Kundenbereich ({@link BeendeteKundenbereiche}). */
     static final String KUNDENBEREICH_BEENDET = "kundenbereich_beendet";
 
+    /** Redpanda nimmt den Satz nie an, etwa weil er zu gross ist ({@link BestaetigterVersand}). */
+    static final String NICHT_SENDBAR = "nicht_sendbar";
+
     private static final String[] STROEME = {MEASUREMENTS, TELEMETRY, TELEMETRY_V2, EVENTS};
-    private static final String[] GRUENDE = {UNGUELTIG, IDENTITAET, SERIALISIERUNG, KUNDENBEREICH_BEENDET};
+    private static final String[] GRUENDE = {UNGUELTIG, IDENTITAET, SERIALISIERUNG, KUNDENBEREICH_BEENDET,
+            NICHT_SENDBAR};
 
     private final Map<String, Counter> angenommen;
     private final Map<String, Counter> weitergereicht;

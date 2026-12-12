@@ -1,6 +1,7 @@
 package com.voltpilot.writer;
 
 import com.voltpilot.writer.KafkaConsumerLag.PartitionOffsets;
+import com.voltpilot.writer.KafkaConsumerLag.TopicAlter;
 import com.voltpilot.writer.KafkaConsumerLag.TopicLag;
 import io.micrometer.core.instrument.Gauge;
 import io.micrometer.core.instrument.MeterRegistry;
@@ -10,7 +11,10 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.function.Supplier;
 import java.util.concurrent.atomic.AtomicReference;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -48,6 +52,14 @@ public class KafkaLagMetricsCollector {
      */
     public static final String CONSUMER_LAG = "voltpilot_kafka_consumer_lag";
 
+    /**
+     * Sekunden, die der aelteste unverarbeitete Datensatz der Gruppe je Topic schon wartet. Die
+     * Anzahl oben sagt nicht, ob etwas klemmt: 5 000 Nachrichten sind nach einem Nachliefern in
+     * einer Minute weg, 50 koennen seit Stunden stehen. Kein Rueckstand ist 0; wartet etwas, dessen
+     * Alter nicht lesbar ist, steht {@code NaN} da - unbekannt ist keine Null.
+     */
+    public static final String CONSUMER_LAG_AGE = "voltpilot_kafka_consumer_lag_age_seconds";
+
     /** Sekunden seit dem letzten ERFOLGREICHEN Lag-Poll DIESES Sammlers. */
     public static final String COLLECT_AGE = "voltpilot_kafka_consumer_lag_collect_age_seconds";
 
@@ -56,6 +68,9 @@ public class KafkaLagMetricsCollector {
     private final Clock clock;
 
     private final MultiGauge lag;
+    private final MultiGauge alter;
+    /** Je Topic der zuletzt gelesene Beginn des Wartens; nur der Sammel-Faden fasst es an. */
+    private final Map<String, Instant> zuletztSeit = new HashMap<>();
     private final AtomicReference<Instant> lastCollect = new AtomicReference<>();
     private volatile boolean failing;
 
@@ -80,6 +95,11 @@ public class KafkaLagMetricsCollector {
         this.lag = MultiGauge.builder(CONSUMER_LAG)
                 .description("Kafka-Consumer-Lag je Topic (committeter Offset bis Log-Ende);"
                         + " der Gruppen-Gesamt-Lag ist sum(voltpilot_kafka_consumer_lag)")
+                .register(registry);
+
+        this.alter = MultiGauge.builder(CONSUMER_LAG_AGE)
+                .description("Sekunden, die der aelteste unverarbeitete Datensatz je Topic wartet;"
+                        + " 0 = kein Rueckstand")
                 .register(registry);
 
         Gauge.builder(COLLECT_AGE, this::collectAgeSeconds)
@@ -125,6 +145,23 @@ public class KafkaLagMetricsCollector {
                     Tags.of("group", groupId, "topic", t.topic()), t.lag()));
         }
         lag.register(rows, true);
+
+        List<MultiGauge.Row<?>> alterRows = new ArrayList<>(perTopic.size());
+        for (TopicAlter t : KafkaConsumerLag.alterJeTopic(offsets)) {
+            // Der Zeitpunkt wird gehalten, das Alter erst beim Scrape gerechnet: faellt Redpanda aus
+            // und kein Poll gelingt mehr, waechst es weiter, statt auf dem letzten Wert zu stehen.
+            Instant seit = !t.rueckstand() ? null : t.seit() != null ? t.seit() : zuletztSeit.get(t.topic());
+            if (seit == null) {
+                zuletztSeit.remove(t.topic());
+            } else {
+                zuletztSeit.put(t.topic(), seit);
+            }
+            Supplier<Number> sekunden = () -> !t.rueckstand() ? 0.0
+                    : seit == null ? Double.NaN
+                    : Math.max(0.0, Duration.between(seit, clock.instant()).toMillis() / 1000.0);
+            alterRows.add(MultiGauge.Row.of(Tags.of("group", groupId, "topic", t.topic()), sekunden));
+        }
+        alter.register(alterRows, true);
 
         this.lastCollect.set(clock.instant());
         log.debug("kafka lag collected: group={}, {} topic(s)", groupId, perTopic.size());

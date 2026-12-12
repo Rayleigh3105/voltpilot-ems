@@ -30,7 +30,7 @@ public class MqttEventsIngestConfig {
 
     @Bean(name = ADAPTER)
     MqttPahoMessageDrivenChannelAdapter mqttEventsInboundAdapter(
-            @Qualifier("measurementMqttClientFactory") MqttPahoClientFactory factory,
+            @Qualifier(MqttIngestConfig.DAUERHAFT) MqttPahoClientFactory factory,
             @Value("${voltpilot.mqtt.client-id:voltpilot-ingest}") String id,
             @Value("${voltpilot.mqtt.events-topic-filter:ems/+/+/+/v2/events}") String filter,
             @Value("${voltpilot.mqtt.qos:1}") int qos) {

@@ -23,8 +23,9 @@ import org.springframework.transaction.support.TransactionTemplate;
  *
  * <p><b>Ein Fehler hier kostet NIE einen Messwert.</b> Die Erkennung ist eine Nebenwirkung des
  * Schreibens: sie läuft NACH dem Einfügen des Werts in derselben Transaktion, aber in ihrem EIGENEN
- * SAVEPOINT, und wirft nie. Scheitert sie (Deklaration nicht lesbar, Abfrage abgewiesen, was auch
- * immer), wird auf den Savepoint zurückgerollt, geloggt und in {@code
+ * SAVEPOINT, und wirft nur, wenn die Datenbank vorübergehend nicht kann ({@link Fehlerklasse}; dann
+ * wird der ganze Datensatz wiederholt). Scheitert sie dauerhaft (Deklaration nicht lesbar, Abfrage
+ * abgewiesen, was auch immer), wird auf den Savepoint zurückgerollt, geloggt und in {@code
  * voltpilot_writer_ueberlauf_erkennung_total&#123;ergebnis="fehler",grund&#125;} gezählt — der Wert
  * ist geschrieben wie ohne Erkennung, der Bestand meldet {@code counter_reset} wie bisher, und es
  * entsteht KEINE Überlauf-Meldung. Das ist die richtige Seite des Fehlers: ein Wert ohne erkannten
@@ -76,8 +77,9 @@ public class UeberlaufErkennung {
     }
 
     /**
-     * Prüft EINEN gerade geschriebenen Wert. Wirft nie; {@code null} heißt „kein Überlauf zu
-     * melden“ — auch nach einem Fehler.
+     * Prüft EINEN gerade geschriebenen Wert. {@code null} heißt „kein Überlauf zu melden“ — auch
+     * nach einem dauerhaften Fehler. Wirft nur, wenn die Datenbank vorübergehend nicht kann: dann
+     * wird der ganze Datensatz wiederholt.
      */
     Ueberlauf pruefen(UUID tenant, UUID entity, String messkanal, Instant messzeit, BigDecimal stand) {
         if (entity == null || stand == null) {
@@ -86,6 +88,9 @@ public class UeberlaufErkennung {
         try {
             return savepoint.execute(status -> erkennen(tenant, entity, messkanal, messzeit, stand));
         } catch (RuntimeException ex) {
+            if (Fehlerklasse.voruebergehend(ex)) {
+                throw ex; // der ganze Datensatz wird wiederholt, die Prüfung mit ihm
+            }
             String grund = MessreiheEreignisRepository.grund(ex);
             log.error("Überlauf-Erkennung für Komponente {} / {} bei {} fehlgeschlagen ({}); auf den "
                     + "Savepoint zurückgerollt, der Messwert ist geschrieben und es wird kein "

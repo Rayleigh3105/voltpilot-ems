@@ -10,8 +10,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
@@ -58,8 +56,6 @@ import org.springframework.transaction.support.TransactionTemplate;
  */
 @Component
 public class ComposedEntityFanout {
-
-    private static final Logger log = LoggerFactory.getLogger(ComposedEntityFanout.class);
 
     static final String TYPE_BATTERY_HYBRID = "battery-hybrid";
     static final String TYPE_GRID_METER = "grid-meter";
@@ -182,16 +178,9 @@ public class ComposedEntityFanout {
         if (cached != null && Duration.between(cached.loadedAt(), now).compareTo(cacheTtl) < 0) {
             return cached.entities();
         }
-        List<ComposedEntity> loaded;
-        try {
-            loaded = load(tenantId, siteId);
-        } catch (RuntimeException e) {
-            // The bridge is a display convenience; it must never wedge the
-            // core v1 pipe. Serve the last known set (or nothing) and retry.
-            log.warn("composed-entity lookup for site {} failed, no v2 fan-out this sample: {}",
-                    siteId, e.toString());
-            return cached != null ? cached.entities() : List.of();
-        }
+        // A failing lookup propagates: "no entities" would silently drop this sample's
+        // device values, while the caller's record is simply retried.
+        List<ComposedEntity> loaded = load(tenantId, siteId);
         cache.put(siteId, new CacheEntry(loaded, now));
         return loaded;
     }

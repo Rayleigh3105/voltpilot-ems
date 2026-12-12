@@ -144,8 +144,13 @@ Welcher Abonnent verliert, zählt der Broker je Sitzung, aber nicht im Prometheu
 oder per REST nach `POST /api/v5/login`
 `GET /api/v5/clients?fields=clientid,mqueue_len,mqueue_max,mqueue_dropped,connected` — wessen `mqueue_len` an
 `mqueue_max` steht, verliert. Die beiden anderen stillen Verluststellen des Lasttests haben schon eigene Metriken und
-Regeln: Rückstand des Writers (`voltpilot_kafka_consumer_lag`) und ein ingest, der annimmt, aber nicht mehr schreibt
-(`voltpilot_ingest_letzter_schreibzug_age_seconds`).
+Regeln: Rückstand des Writers (`voltpilot_kafka_consumer_lag`, sein Alter in `…_lag_age_seconds`) und ein ingest, der
+annimmt, aber nicht mehr schreibt (`voltpilot_ingest_letzter_schreibzug_age_seconds`).
+
+Ein zweiter stiller Verlust steht im selben Abruf: `emqx_messages_dropped_no_subscribers` zählt Nachrichten, für die es
+keine Sitzung gab, auch keine ruhende. Ein Grundrauschen ist normal (etwa ein Auftrag an eine Box, die offline ist); ein
+Sprung heißt, dass die Sitzung des ingest weg ist, nach einem Neustart von EMQX oder nach 2 h ohne ingest. Die Box hat die
+Werte dann trotzdem als zugestellt gelöscht. Was EMQX für den ingest hält und wie lange: [Ingest](../services/ingest/README.md#wann-eine-nachricht-quittiert-ist).
 
 ## Logs
 
@@ -180,7 +185,7 @@ Weitere Felder gibt es nicht: nur diese zwei MDC-Schlüssel erreichen die Zeile.
 - Eine mitgeschickte `X-Request-ID` gilt nur mit höchstens 64 Zeichen aus `A–Z a–z 0–9 . _ -`; alles andere wird ersetzt, nie abgewiesen. Der Frontend-nginx reicht den Kopf in beide Richtungen unverändert durch.
 - In der `api` trägt auch Tomcats eigene Zeile zu einer unbehandelten Ausnahme (Status 500 samt Stapelspur) beide Kennungen.
 - Läufer und MQTT-Listener der `api` gehören zu keiner Anfrage: ohne `request_id`, aber mit `tenant_id`, solange sie für einen Mandanten arbeiten.
-- Zwei Zeilen entstehen erst nach dem Vorgang und tragen die Felder nicht, nennen dieselbe Kennung aber im Text: Spring Kafka nach einem gescheiterten Datensatz (`… exhausted for telemetry.raw-0@42`) und der MQTT-Adapter des `ingest` nach einem Wurf des Handlers (`Unhandled exception for GenericMessage [… id=…]`).
+- Zwei Zeilen entstehen erst nach dem Vorgang und tragen die Felder nicht, nennen dieselbe Kennung aber im Text: der Writer nach einem gescheiterten Datensatz (`telemetry.raw-0@42 nicht geschrieben …`, [was dann geschieht](../services/timescale-writer/README.md#wenn-ein-datensatz-nicht-geschrieben-werden-kann)) und der MQTT-Adapter des `ingest` nach einem Wurf des Handlers (`Unhandled exception for GenericMessage [… id=…]`).
 - Jede JSON-Zeile beginnt mit `{` und ist für sich vollständig. Ein Sammler, der mehrzeilige Text-Stapelspuren am Zeilenanfang mit Datum zusammensetzt, muss JSON-Zeilen davon ausnehmen, sonst hängt er sie an das vorige Ereignis.
 
 Belege: `LogformatTest` in den drei Diensten (JSON-Felder; Textzeile gleich der eingebauten Vorgabe von Spring Boot), `VorgangsKennungTest`, `TenantContextLogKennungTest`, `KeycloakAdminClientLogTest`, `NachrichtenVorgangTest`, `DatensatzVorgangTest`, `WriterPipeTest`.
@@ -214,9 +219,12 @@ API, Writer und Ingest liefern interne `/metrics`-Endpunkte auf 8090, 8092 bzw. 
 | `voltpilot_optimizer_cycle_seconds`, `…_sites_planned`, `…_sites_skipped`, `…_age_seconds` | Persistierter Optimierer-Zyklus; ohne Lauf `NaN` |
 | `voltpilot_db_metrics_collect_age_seconds`, `…_duration_seconds` | Gesundheit des DB-Sammlers |
 | `voltpilot_kafka_consumer_lag{group,topic}` | Committeter Offset bis Log-Ende; unbekannte Gruppe ohne Zeile |
+| `voltpilot_kafka_consumer_lag_age_seconds{group,topic}` | So lange wartet der älteste unverarbeitete Datensatz; ohne Rückstand `0`, Alter nicht lesbar `NaN` |
 | `voltpilot_kafka_consumer_lag_collect_age_seconds` | Alter der letzten Lag-Abfrage |
+| `voltpilot_writer_gescheiterte_versuche_total{strom,klasse}` | Gescheiterte Schreibversuche; `klasse` = `voruebergehend` \| `umgebung` \| `datensatz` \| `unbekannt` |
+| `voltpilot_writer_abgelegt_total{strom,ziel}` | Nicht geschriebene Datensätze, abgelegt in `<Thema>.dlt` (`ablage`) oder nur im Log (`log`) |
 | `voltpilot_ingest_angenommen_total{strom}`, `…_weitergereicht_total{strom}` | Umschläge, die die Datenannahme aufgenommen bzw. an Redpanda übergeben hat |
-| `voltpilot_ingest_verworfen_total{strom,grund}` | Umschläge, die ihr Nutzlast-Topic nicht erreicht haben; `grund` = `ungueltig` \| `identitaet` \| `serialisierung` |
+| `voltpilot_ingest_verworfen_total{strom,grund}` | Umschläge, die ihr Nutzlast-Topic nicht erreicht haben; `grund` = `ungueltig` \| `identitaet` \| `serialisierung` \| `kundenbereich_beendet` \| `nicht_sendbar` |
 | `voltpilot_ingest_letzter_schreibzug_age_seconds{strom}` | Sekunden seit dem letzten von Redpanda bestätigten Schreibzug; ohne Schreibzug `NaN` |
 | `voltpilot_writer_verworfen_total{strom,grund}` | Vom Writer nicht geschriebene Eingangsumschläge; geschlossene Eingänge und Gründe, ab Start als `0` vorhanden |
 | `voltpilot_writer_verworfene_samples_total{grund}` | Bekannte Sample-Zahl verworfener `measurements`-Umschläge; ab Start als `0` vorhanden |

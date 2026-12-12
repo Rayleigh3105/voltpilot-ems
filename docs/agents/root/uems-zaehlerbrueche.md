@@ -53,7 +53,7 @@ Writer-Meldung — so tut es der Lesepfad (`uems-lesepfad-verlauf-herkunft-rueck
 ## ⚠ Ein Fehler in der Überlauf-Erkennung kostet NIE einen Messwert
 
 `UeberlaufErkennung.pruefen` läuft NACH dem Einfügen, nur an guten Zählerständen der Spur
-(führend/Vergleich), in EIGENEM Savepoint, und wirft nie. Scheitert sie: Rollback auf den Savepoint,
+(führend/Vergleich), in EIGENEM Savepoint, und wirft nur bei einem vorübergehenden Fehler (dann wird der ganze Datensatz wiederholt). Scheitert sie dauerhaft: Rollback auf den Savepoint,
 `log.error`, `voltpilot_writer_ueberlauf_erkennung_total{ergebnis="fehler",grund}` — der Wert ist
 geschrieben, der Bestand meldet `counter_reset` wie immer, es gibt keine Überlauf-Meldung. Die Menge
 leidet nicht: sie bildet der Lauf aus Werten + Deklaration. Weitere Ergebnisse: `nicht_deklariert`

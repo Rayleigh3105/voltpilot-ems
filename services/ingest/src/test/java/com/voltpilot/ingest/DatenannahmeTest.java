@@ -1,10 +1,9 @@
 package com.voltpilot.ingest;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.after;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -94,8 +93,9 @@ class DatenannahmeTest {
         KafkaTemplate<String, String> kafka = kafka(eventsKaputt);
         new MeasurementIngestHandler(new MeasurementSamplesValidator(MAPPER, Messzeitregel.E13), MAPPER,
                 kafka, "measurements.raw", producer(kafka), uhr(eingang),
-                new IngestMetriken(new SimpleMeterRegistry(), uhr(eingang)))
-                .handle(new GenericMessage<>(payload), topic, quittung);
+                new IngestMetriken(new SimpleMeterRegistry(), uhr(eingang)),
+                SofortVersand.mit(new IngestMetriken(new SimpleMeterRegistry(), uhr(eingang))))
+                .handle(SofortVersand.nachricht(payload, quittung), topic);
     }
 
     private static Clock uhr(String eingang) {
@@ -294,13 +294,12 @@ class DatenannahmeTest {
         assertThat(ereignisse.get(1).path("event_id")).isNotEqualTo(ereignisse.get(0).path("event_id"));
     }
 
-    /** Bestätigt Redpanda das Ereignis nicht, bleibt die Quittung aus — der Broker stellt erneut zu. */
+    /** Bestätigt Redpanda das Ereignis nicht, bleibt die Quittung aus, solange auch die Wiederholungen scheitern. */
     @Test
-    void ohneBestaetigtesEreignisKeineQuittung() {
-        assertThatThrownBy(() -> messwerte(topic(KB_AHRENBERG, AN_3, E_3, "measurement-samples"),
-                lindach(7816, "2026-10-20T08:29:00Z"), "2026-10-20T08:15:00Z", true))
-                .isInstanceOf(IllegalStateException.class);
-        verify(quittung, never()).acknowledge();
+    void ohneBestaetigtesEreignisKeineQuittung() throws Exception {
+        messwerte(topic(KB_AHRENBERG, AN_3, E_3, "measurement-samples"),
+                lindach(7816, "2026-10-20T08:29:00Z"), "2026-10-20T08:15:00Z", true);
+        verify(quittung, after(200).never()).acknowledge();
     }
 
     // ------------------------------------- Rückfall: events.raw fehlt (Entscheid b07-recreate D)
@@ -349,7 +348,8 @@ class DatenannahmeTest {
         KafkaTemplate<String, String> kafka = kafka(false);
         new TelemetryV2IngestHandler(new TelemetryV2Validator(MAPPER, Messzeitregel.E13), MAPPER, kafka,
                 "telemetry-v2.raw", producer(kafka), uhr("2026-07-18T11:31:00Z"),
-                new IngestMetriken(new SimpleMeterRegistry(), uhr("2026-07-18T11:31:00Z")))
+                new IngestMetriken(new SimpleMeterRegistry(), uhr("2026-07-18T11:31:00Z")),
+                SofortVersand.mit(new IngestMetriken(new SimpleMeterRegistry(), uhr("2026-07-18T11:31:00Z"))))
                 .handle(new GenericMessage<>(Files.readString(
                         EXAMPLES.resolve("mqtt-telemetry-2.0.valid.three-entities.json"))
                         .replace("\"soc_pct\": 62.5", "\"soc_pct\": \"62.5\"")),
@@ -372,7 +372,8 @@ class DatenannahmeTest {
         var handler = new TelemetryV2IngestHandler(new TelemetryV2Validator(MAPPER, Messzeitregel.E13), MAPPER,
                 kafka, "telemetry-v2.raw", producer(kafka),
                 uhr("2026-07-18T11:31:00Z"),
-                new IngestMetriken(new SimpleMeterRegistry(), uhr("2026-07-18T11:31:00Z")));
+                new IngestMetriken(new SimpleMeterRegistry(), uhr("2026-07-18T11:31:00Z")),
+                SofortVersand.mit(new IngestMetriken(new SimpleMeterRegistry(), uhr("2026-07-18T11:31:00Z"))));
         handler.handle(new GenericMessage<>(Files.readString(
                 EXAMPLES.resolve("mqtt-telemetry-2.0.valid.three-entities.json"))), t);
         handler.handle(new GenericMessage<>(Files.readString(

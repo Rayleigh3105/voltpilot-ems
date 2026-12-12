@@ -2,6 +2,7 @@ package com.voltpilot.ingest;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.Clock;
+import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -20,9 +21,9 @@ import org.springframework.stereotype.Component;
  * stay ordered for the writer.
  *
  * <p>Malformed messages ({@link InvalidTelemetryException} or serialization
- * failures) are logged and skipped - never rethrown - so one bad payload cannot
- * stall or crash the ingest stream. Producer send failures ARE logged; the QoS1
- * delivery is already acked, and the durable log is Redpanda, not the broker.
+ * failures) are logged, acknowledged and skipped - never rethrown - so one bad
+ * payload cannot stall or crash the ingest stream. A good message is acknowledged
+ * only once Redpanda has it ({@link BestaetigterVersand}); until then EMQX keeps it.
  *
  * <p>Jede dieser Stellen zaehlt seither auch auf {@link IngestMetriken} — das Verwerfverhalten
  * selbst ist unveraendert, es ist nur abholbar geworden. Das ist der Kernweg der steuernden
@@ -39,6 +40,7 @@ public class TelemetryIngestHandler {
     private final String topic;
     private final Clock clock;
     private final IngestMetriken metriken;
+    private final BestaetigterVersand versand;
     private BeendeteKundenbereiche beendete;
 
     public TelemetryIngestHandler(
@@ -47,13 +49,15 @@ public class TelemetryIngestHandler {
             KafkaTemplate<String, String> kafka,
             @Value("${voltpilot.redpanda.telemetry-topic:telemetry.raw}") String topic,
             Clock clock,
-            IngestMetriken metriken) {
+            IngestMetriken metriken,
+            BestaetigterVersand versand) {
         this.validator = validator;
         this.mapper = mapper;
         this.kafka = kafka;
         this.topic = topic;
         this.clock = clock;
         this.metriken = metriken;
+        this.versand = versand;
     }
 
     /** UEMS AP-20 IP-16 - fehlt die Sperre (abgeschaltet, Tests), nimmt der Strom alles an wie vorher. */
@@ -64,21 +68,25 @@ public class TelemetryIngestHandler {
 
     @ServiceActivator(inputChannel = MqttIngestConfig.INBOUND_CHANNEL)
     public void handle(Message<String> message, @Header(MqttHeaders.RECEIVED_TOPIC) String mqttTopic) {
+        versand.verarbeiten(IngestMetriken.TELEMETRY, message, () -> sendungen(message.getPayload(), mqttTopic));
+    }
+
+    private List<BestaetigterVersand.Sendung> sendungen(String payload, String mqttTopic) {
         metriken.angenommen(IngestMetriken.TELEMETRY);
         if (beendete != null && beendete.beendet(mqttTopic)) {
             // UEMS AP-20 IP-16: ein beendeter Kundenbereich nimmt nichts mehr an - gezaehlt, nicht gemeldet.
             metriken.verworfen(IngestMetriken.TELEMETRY, IngestMetriken.KUNDENBEREICH_BEENDET);
-            return;
+            return List.of();
         }
         TelemetryRawEvent event;
         try {
-            event = validator.toEvent(mqttTopic, message.getPayload(), clock.instant());
+            event = validator.toEvent(mqttTopic, payload, clock.instant());
         } catch (InvalidTelemetryException e) {
             // Der v1-Validator wirft EINE Ausnahmeart fuer unlesbares JSON, fehlende Pflichtfelder
             // UND eine Topic-Abweichung; ohne Grund-Kennung bleibt hier nur das grobe Label.
             metriken.verworfen(IngestMetriken.TELEMETRY, IngestMetriken.UNGUELTIG);
             log.warn("Dropping malformed telemetry on '{}': {}", mqttTopic, e.getMessage());
-            return;
+            return List.of();
         }
 
         final String json;
@@ -87,19 +95,14 @@ public class TelemetryIngestHandler {
         } catch (Exception e) {
             metriken.verworfen(IngestMetriken.TELEMETRY, IngestMetriken.SERIALISIERUNG);
             log.warn("Failed to serialize telemetry.raw event from '{}': {}", mqttTopic, e.getMessage());
-            return;
+            return List.of();
         }
 
-        kafka.send(topic, event.kafkaKey(), json).whenComplete(NachrichtenVorgang.fortsetzen((res, ex) -> {
-            if (ex != null) {
-                log.error("Failed to produce telemetry.raw for {}: {}", event.kafkaKey(), ex.getMessage());
-            } else {
-                metriken.schreibzugBestaetigt(IngestMetriken.TELEMETRY, clock.instant());
-            }
-        }));
         metriken.weitergereicht(IngestMetriken.TELEMETRY);
         if (log.isDebugEnabled()) {
             log.debug("Ingested telemetry {} -> {} (event_id={})", event.kafkaKey(), topic, event.event_id());
         }
+        return List.of(() -> kafka.send(topic, event.kafkaKey(), json)
+                .thenRun(() -> metriken.schreibzugBestaetigt(IngestMetriken.TELEMETRY, clock.instant())));
     }
 }

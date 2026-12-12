@@ -88,7 +88,7 @@ Schlüssel mit abweichendem Wert.
 
 Sie gehen über den **vorhandenen** Weg (`MessreiheEreignisRepository.anhaengen`, Urheber `writer`),
 also durch `EreignisVokabular` als Tor — im Writer neu verpackt als `vomWriter(...)` (eigener
-Savepoint, wirft nie, zählt `voltpilot_writer_events_writer_total{ergebnis,grund}`).
+Savepoint, wirft nur bei einem vorübergehenden Fehler, zählt `voltpilot_writer_events_writer_total{ergebnis,grund}`).
 
 | Art | Bündelung |
 |---|---|
