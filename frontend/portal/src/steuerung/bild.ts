@@ -33,6 +33,7 @@ import type {
   TelemetryPoint,
   WeatherForecast,
 } from '../api';
+import { SONNE_WORTE, type ErzeugungWorte } from '../erzeugungsart';
 import type { ConsumerSchedule } from '../consumerSchedule';
 import type { Consumer } from '../consumers/types';
 import type { ConsumerRuntimeStatus } from '../consumers/status';
@@ -1154,13 +1155,15 @@ export function leiste(
  * Der Kopfsatz: „Sonne 8,0 kW: Werkstatt, Heizstab und Pool laufen. Der
  * Speicher ist voll." - oder nachts „Keine Sonne. Der Speicher liefert 1,2 kW.“
  * Er nennt nur gemessene Geräte beim Namen (ein nicht gemessenes steckt im
- * „Haus“); HTML-frei, die Hervorhebung der Zahl macht die Fläche.
+ * „Haus“); HTML-frei, die Hervorhebung der Zahl macht die Fläche. `erz` nennt
+ * die Erzeugung der Anlage beim Wort („Motor 80,2 kW.“).
  */
 export function kopfsatz(
   rh: Reihen,
   t: number,
   liste: GeraetBild[],
   jetzt: number,
+  erz: ErzeugungWorte = SONNE_WORTE,
 ): { vor: string; sonne: string | null; nach: string } {
   const m = moment(rh, t);
   const laufen = laufende(liste, t, jetzt).filter((g) => g.gemessen);
@@ -1175,14 +1178,14 @@ export function kopfsatz(
     const exp = Math.max(0, -(m.netz ?? 0));
     if (exp > 0.1) nach += ` ${fKw(exp)} gehen ins Netz.`;
     if ((m.abgeregelt ?? 0) > 0.1) nach += ` ${fKw(m.abgeregelt ?? 0)} werden abgeregelt.`;
-    return { vor: 'Sonne ', sonne: fKw(m.pv), nach };
+    return { vor: `${erz.wort} `, sonne: fKw(m.pv), nach };
   }
   if (m.pv == null && m.netz == null) {
     return { vor: 'Für diese Viertelstunde liegen keine Werte vor.', sonne: null, nach: '' };
   }
   const netz = Math.max(0, m.netz ?? 0);
   const sp = Math.max(0, -(m.bat ?? 0));
-  let satz = 'Keine Sonne. ';
+  let satz = `${erz.keine} `;
   if (laufen.length) satz += `${aufzaehlung(laufen.map((g) => g.kurz))} ${laufen.length > 1 ? 'laufen' : 'läuft'}. `;
   satz += sp > 0.05
     ? `Der Speicher liefert ${fKw(sp)}${netz > 0.05 ? `, das Netz ${fKw(netz)}.` : '.'}`
@@ -1233,9 +1236,10 @@ export function momentZeile(
   liste: GeraetBild[],
   jetzt: number,
   sonne = false,
+  erz: ErzeugungWorte = SONNE_WORTE,
 ): { kopf: string; zeile: string } {
   const m = moment(rh, t);
-  const kopf = `${uhrTag(t)}–${uhr(t + 1)}${m.pv != null ? ` · Sonne ${fKw(m.pv)}` : ''}${!sonne && m.preis != null ? ` · ${fCt(m.preis)}` : ''}`;
+  const kopf = `${uhrTag(t)}–${uhr(t + 1)}${m.pv != null ? ` · ${erz.wort} ${fKw(m.pv)}` : ''}${!sonne && m.preis != null ? ` · ${fCt(m.preis)}` : ''}`;
   const laufen = laufende(liste, t, jetzt);
   if (!laufen.length) return { kopf, zeile: 'Kein gesteuertes Gerät läuft.' };
   return {

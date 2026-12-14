@@ -11,6 +11,7 @@ import { forwardRef, useEffect, useMemo, useRef, useState, type PointerEvent as 
 import { Recht } from '../components/Recht';
 import type { TarifArt } from '../api';
 import type { SteuerartWunsch } from '../steuerartDialog';
+import type { ErzeugungWorte } from '../erzeugungsart';
 import { haptik } from '../haptik';
 import { preisRolle, type PreisRolle } from '../preisRolle';
 import {
@@ -190,7 +191,7 @@ function JetztKarte({ bild, t, sel, sonne = false, onJetzt, oeffne }: {
   if (t === r.jetzt) eye = `Jetzt · ${uhrMin(r.jetztMin)}`;
   else if (t < r.jetzt) eye = `Gemessen · ${uhrTag(t)}–${uhr(t + 1)}`;
   else eye = `Laut Plan · ${uhrTag(t)} · ${inZeit(r, t)}`;
-  const satz = kopfsatz(rh, t, bild.geraete, r.jetzt);
+  const satz = kopfsatz(rh, t, bild.geraete, r.jetzt, bild.erzeugung);
   const zusatz: [string, string][] = [];
   const preis = rh.preis[t];
   const abgeregeltSuffix = (rh.abgeregelt[t] ?? 0) > 0.1;
@@ -246,7 +247,7 @@ function JetztKarte({ bild, t, sel, sonne = false, onJetzt, oeffne }: {
         </ul>
       )}
       {unter && <p className="j-sub">{unter}</p>}
-      {l ? <Sonnenleiste l={l} oeffne={oeffne} /> : <Nachtblock bild={bild} t={t} oeffne={oeffne} />}
+      {l ? <Sonnenleiste l={l} erz={bild.erzeugung} oeffne={oeffne} /> : <Nachtblock bild={bild} t={t} oeffne={oeffne} />}
     </section>
   );
 }
@@ -255,7 +256,7 @@ const LEG_FARBE: Record<string, string> = {
   haus: '#94a3b8', batt: 'var(--batt-fill)', netz: 'var(--grid)', abgeregelt: '#cbd5e1', dev: 'var(--pv-fill)',
 };
 
-function Sonnenleiste({ l, oeffne }: { l: NonNullable<ReturnType<typeof leiste>>; oeffne: (b: BlattZustand) => void }) {
+function Sonnenleiste({ l, erz, oeffne }: { l: NonNullable<ReturnType<typeof leiste>>; erz: ErzeugungWorte; oeffne: (b: BlattZustand) => void }) {
   const sum = Math.max(l.pv, l.teile.reduce((s, x) => s + x.kw, 0)) || 1;
   const auf = (id: string | null) => {
     if (!id) return;
@@ -264,10 +265,10 @@ function Sonnenleiste({ l, oeffne }: { l: NonNullable<ReturnType<typeof leiste>>
   return (
     <div className="ladder">
       <div className="l-top">
-        <span>Wohin geht der Sonnenstrom?</span>
+        <span>{erz.wohin}</span>
         <b>{fKw(l.pv)}</b>
       </div>
-      <div className="l-bar" role="img" aria-label="Verteilung des Sonnenstroms">
+      <div className="l-bar" role="img" aria-label={erz.verteilung}>
         {l.teile.map((s, i) => {
           const pct = (s.kw / sum) * 100;
           return (
@@ -497,6 +498,7 @@ function Tagesbild({ bild, tag, setTag, sel, setSel, sonne = false, oeffne }: {
     t0,
     t1: t0 + TAG,
     reihen: bild.reihen,
+    erzeugung: bild.erzeugung,
     jetzt: bild.raster.jetzt,
     sel,
     label: 'Tagesbild: wann welches Gerät läuft, gefärbt nach Herkunft des Stroms',
@@ -529,7 +531,7 @@ function Tagesbild({ bild, tag, setTag, sel, setSel, sonne = false, oeffne }: {
     if (e.key === 'End') { e.preventDefault(); waehle(t0 + TAG - 1); }
     if (e.key === 'Escape') { e.preventDefault(); setSel(null); }
   };
-  const mz = momentZeile(bild.reihen, momentT, bild.geraete, bild.raster.jetzt, sonne);
+  const mz = momentZeile(bild.reihen, momentT, bild.geraete, bild.raster.jetzt, sonne, bild.erzeugung);
   const erwartet = bild.geraete.some((g) => g.herkunft.some((h) => h === 'erwartet'));
   return (
     <section className="card plan links" aria-label="Tagesbild">
@@ -572,7 +574,7 @@ function Tagesbild({ bild, tag, setTag, sel, setSel, sonne = false, oeffne }: {
         {svg}
       </div>
       <div className="tl-leg">
-        <span><i style={{ background: 'var(--pv-fill)' }} />Sonne</span>
+        <span><i style={{ background: 'var(--pv-fill)' }} />{bild.erzeugung.wort}</span>
         {bild.speicher && <span><i style={{ background: 'var(--batt-fill)' }} />Speicher</span>}
         <span><i style={{ background: 'var(--grid)' }} />Netz</span>
         {bild.geraete.some((g) => g.form === 'freigabe') && (

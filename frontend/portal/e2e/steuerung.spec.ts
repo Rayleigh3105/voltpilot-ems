@@ -67,6 +67,38 @@ test('Geräte: Kopf, Reiter, Jetzt, Tagesbild und Liste ohne Überlauf', async (
   expect(fehler).toEqual([]);
 });
 
+/**
+ * Die Erzeugung heißt, wie sie ist (Befund Engelhardt, 14.12.2026): eine Biogas-Anlage ohne PV stand hier mit „Sonne
+ * 80,2 kW“ und „Wohin geht der Sonnenstrom?“, während das Cockpit derselben Anlage Motor und Flamme zeigte.
+ */
+const ERZEUGER = (ausstattung: string) =>
+  `/e2e/steuerung.html?erzeuger=engelhardt&ausstattung=${ausstattung}#/anlage/help-site/steuerung`;
+for (const [fall, ausstattung, wort] of [['Biogas', 'bhkw', 'Motor'], ['Solar und Biogas', 'solar,bhkw', 'Erzeugung']] as const) {
+  test(`Geräte: ${fall} heißt „${wort}“, nirgends „Sonne“`, async ({ page }) => {
+    const fehler = await oeffnen(page, ERZEUGER(ausstattung));
+    const jetzt = page.getByRole('region', { name: 'Jetzt' });
+    const tag = page.getByRole('region', { name: 'Tagesbild' });
+    await expect(jetzt.locator('.j-say')).toHaveText(`${wort} 80,2 kW.`);
+    await expect(jetzt).toContainText('Wohin geht der erzeugte Strom?');
+    await expect(jetzt.getByRole('img', { name: 'Verteilung des erzeugten Stroms' })).toBeVisible();
+    await expect(tag.locator('.tl-leg')).toContainText(wort);
+    await expect(tag.locator('.tl-moment')).toContainText(`13:00–13:15 · ${wort} 80,2 kW`);
+    // Zeilenkopf des Bands: Name (am Telefon nur das Symbol) und das Flammen-Symbol des Motors.
+    const kopf = tag.locator('svg .row-hit').first();
+    await expect(kopf.locator('title')).toHaveText(new RegExp(`^${wort}`));
+    expect((await kopf.innerHTML()).includes('M8.5 14.5A2.5'), 'Flamme').toBe(wort === 'Motor');
+    // Auch ein Moment ohne Erzeugung (10:00) nennt keine Sonne.
+    const band = page.getByRole('slider', { name: 'Viertelstunde wählen' });
+    await band.focus();
+    for (let i = 0; i < 12; i++) await page.keyboard.press('ArrowLeft');
+    await expect(jetzt.locator('.j-say')).toContainText('Keine Erzeugung.');
+    for (const r of [jetzt, tag]) expect(await r.evaluate((el) => el.textContent)).not.toMatch(/Sonne|PV/);
+    expect(await ueberlauf(page)).toBeLessThanOrEqual(0);
+    expect(await ueberstehend(page)).toEqual([]);
+    expect(fehler).toEqual([]);
+  });
+}
+
 test('Geräte: das Tagesbild wählt eine Viertelstunde, „Jetzt" kehrt zurück', async ({ page }) => {
   await oeffnen(page, GERAETE);
   const band = page.getByRole('slider', { name: 'Viertelstunde wählen' });

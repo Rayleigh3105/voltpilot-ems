@@ -8,6 +8,7 @@
  * „jetzt“ schraffiert (Plan oder Erwartung). Unbekannte Viertelstunden bleiben
  * leer - nie eine gezeichnete Null.
  */
+import { SONNE_WORTE, type ErzeugungWorte } from '../erzeugungsart';
 import { liste } from './liste';
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { PFADE } from './Ic';
@@ -47,6 +48,8 @@ export interface ZeitbandProps {
   t0: number;
   t1: number;
   reihen: Reihen;
+  /** Wort und Zeichen der Erzeugungs-Zeile; ohne Angabe die Sonne. */
+  erzeugung?: ErzeugungWorte;
   jetzt: number;
   sel?: number | null;
   bands?: Band[];
@@ -158,7 +161,8 @@ export function zeitband(W: number, o: ZeitbandProps): { svg: ReactNode; geo: Ge
         else d += `L${px},${py}`;
       }
       if (offen) d += `L${x(t1).toFixed(1)},${y + h}Z`;
-      zeilenKopf('sun', y, h, 'Sonne (PV-Leistung, gemessen bis jetzt, danach Prognose)', 'Sonne', null);
+      const erz = o.erzeugung ?? SONNE_WORTE;
+      zeilenKopf(erz.symbol, y, h, erz.band, erz.wort, null);
       add(<path key={key()} d={d} fill="var(--pv-soft)" stroke="var(--pv)" strokeWidth={1.2} />);
       if (b.frei) {
         for (let t = t0; t < t1; t++) {

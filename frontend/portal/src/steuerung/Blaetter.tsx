@@ -359,6 +359,7 @@ function GeraetBlattInhalt({ k, g, modus, siteId, einstellungenOffen }: {
           t0={0}
           t1={TAG}
           reihen={bild.reihen}
+          erzeugung={bild.erzeugung}
           jetzt={r.jetzt}
           padT={16}
           label={`Heute: ${g.name}`}
@@ -909,7 +910,7 @@ export function SpeicherBlatt({ k }: { k: BlattKontext }) {
       </div>
       <div className="blk">
         <h3>Heute</h3>
-        <Zeitband id="soc" t0={0} t1={TAG} reihen={bild.reihen} jetzt={r.jetzt} padT={16} label="Ladestand heute" bands={[{ art: 'pv', h: 18, gap: 4 }, { art: 'soc', h: 30, gap: 6 }]} namen={false} />
+        <Zeitband id="soc" t0={0} t1={TAG} reihen={bild.reihen} erzeugung={bild.erzeugung} jetzt={r.jetzt} padT={16} label="Ladestand heute" bands={[{ art: 'pv', h: 18, gap: 4 }, { art: 'soc', h: 30, gap: 6 }]} namen={false} />
       </div>
       <div className="blk">
         <h3>Betriebsmodell</h3>

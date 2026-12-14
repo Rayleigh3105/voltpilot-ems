@@ -550,6 +550,7 @@ export function RegelBlatt(p: RegelBlattProps) {
             t0={0}
             t1={N}
             reihen={k.bild.reihen}
+            erzeugung={k.bild.erzeugung}
             jetzt={r.jetzt}
             padT={22}
             tage

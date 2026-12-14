@@ -2,6 +2,7 @@
  * Das Bild der ganzen Seite aus den geladenen Daten - EIN Aufruf, rein.
  * Die Reiter lesen nur daraus; keiner leitet etwas zweites Mal ab.
  */
+import { SONNE_WORTE, type ErzeugungWorte } from '../erzeugungsart';
 import { liste } from './liste';
 import type { SiteProfile } from '../profiles';
 import {
@@ -28,6 +29,8 @@ import { raster, type Raster } from './zeit';
 export interface SeitenBild {
   raster: Raster;
   reihen: Reihen;
+  /** Wie die Erzeugung dieser Anlage heißt (Sonne, Motor, Erzeugung) - aus der Ausstattung. */
+  erzeugung: ErzeugungWorte;
   geraete: GeraetBild[];
   speicher: SpeicherBild | null;
   /** Die Reihenfolge, wie der Server sie liest (`sp` = Speicher). */
@@ -55,7 +58,7 @@ export function laufendesModell(profiles: SiteProfile[] | null | undefined): Sit
   return liste(profiles).find((p) => p.exklusivGruppe === 'speicher' && p.active) ?? null;
 }
 
-export function seitenBild(d: SteuerungDaten, now: Date, siteId = ''): SeitenBild {
+export function seitenBild(d: SteuerungDaten, now: Date, siteId = '', erzeugung: ErzeugungWorte = SONNE_WORTE): SeitenBild {
   const r = raster(now);
   const funktion = funktionsLage(d.funktionen, siteId);
   const rh = reihen({ raster: r, verlauf: d.verlauf, plan: d.plan, preise: d.preise, wetter: d.wetter, live: d.live });
@@ -113,6 +116,7 @@ export function seitenBild(d: SteuerungDaten, now: Date, siteId = ''): SeitenBil
   return {
     raster: r,
     reihen: rh,
+    erzeugung,
     geraete: gs,
     speicher,
     reihenfolge: [...rang, ...rest],

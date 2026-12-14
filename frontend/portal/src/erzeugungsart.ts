@@ -1,0 +1,62 @@
+/**
+ * **Wie die Erzeugung einer Anlage heißt** und welches Zeichen sie trägt: Sonne, Motor oder neutral „Erzeugung“. Rein,
+ * ohne React und ohne Abruf.
+ *
+ * EINE Regel für Cockpit und Steuerung: das Cockpit fragt mit der Anlagenart der Anlagensteuerung (`erzeuger.ts`,
+ * Registerbild), die Steuerung mit der Ausstattung der ganzen Anlage (`surface.ausstattung`). Die Ausstattung enthält
+ * dasselbe Registerbild (Vertrag `anlage-ausstattung-v1.md` §4) und dazu Solar außerhalb der Anlagensteuerung.
+ */
+import { eigenerStrom, type AusstattungStand } from './ausstattungFlaechen';
+
+export type Anlagenart = 'pv' | 'bhkw' | 'gemischt';
+
+/** Das Zeichen der Erzeugung: die Flamme nur, wo allein Motoren erzeugen, sonst die Sonne. */
+export function erzeugungsSymbol(art: Anlagenart | null): 'flame' | 'sun' {
+  return art === 'bhkw' ? 'flame' : 'sun';
+}
+
+/** Die Wörter der Erzeugung auf Steuerung › Geräte (Jetzt-Karte, Tagesbild, Zeitband). */
+export interface ErzeugungWorte {
+  symbol: 'flame' | 'sun' | 'zap';
+  /** „Sonne 8,0 kW“, Zeile und Legende des Tagesbilds. */
+  wort: string;
+  /** Der Satzanfang, wenn gerade nichts erzeugt wird. */
+  keine: string;
+  wohin: string;
+  verteilung: string;
+  /** Der Titel der Zeile im Zeitband. */
+  band: string;
+}
+
+/** Nur Solar - und jede Anlage, deren Ausstattung unbekannt ist: die Wörter von immer. */
+export const SONNE_WORTE: ErzeugungWorte = {
+  symbol: 'sun',
+  wort: 'Sonne',
+  keine: 'Keine Sonne.',
+  wohin: 'Wohin geht der Sonnenstrom?',
+  verteilung: 'Verteilung des Sonnenstroms',
+  band: 'Sonne (PV-Leistung, gemessen bis jetzt, danach Prognose)',
+};
+
+const ERZEUGT = {
+  keine: 'Keine Erzeugung.',
+  wohin: 'Wohin geht der erzeugte Strom?',
+  verteilung: 'Verteilung des erzeugten Stroms',
+} as const;
+
+/**
+ * Die Wörter aus der Ausstattung. Ohne eigene Erzeugung bleibt es bei den Wörtern von immer (`eigenerStrom` ist dann
+ * `keiner`). Wind und Wasserkraft haben kein eigenes Wort und nie eine Sonne als Zeichen.
+ */
+export function erzeugungWorte(a: AusstattungStand): ErzeugungWorte {
+  if (eigenerStrom(a) !== 'erzeugung') return SONNE_WORTE;
+  const solar = a?.faehigkeiten?.sonne === true;
+  const nurMotor = !solar && !(a?.arten ?? []).some((x) => x === 'wind' || x === 'wasserkraft');
+  if (nurMotor) return { ...ERZEUGT, symbol: erzeugungsSymbol('bhkw'), wort: 'Motor', band: 'Motor (gemessene Leistung)' };
+  return {
+    ...ERZEUGT,
+    symbol: solar ? erzeugungsSymbol('gemischt') : 'zap',
+    wort: 'Erzeugung',
+    band: 'Erzeugung (gemessen bis jetzt, danach laut Plan)',
+  };
+}

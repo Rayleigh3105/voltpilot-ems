@@ -15,6 +15,7 @@
  * das ist im Portal der Handeingriff.
  */
 import type { ErzeugerJetzt, ErzeugerQualitaet, ErzeugerVorgabenHeute, ErzeugerWechsel, ErzeugerWert } from './api';
+import { erzeugungsSymbol, type Anlagenart } from './erzeugungsart';
 import type { Liste } from './flussListen';
 import { NBSP } from './format';
 import { kw, prozent, type FlussWerte } from './leitungsplan';
@@ -65,7 +66,7 @@ export type { ErzeugerJetzt, ErzeugerQualitaet, ErzeugerWechsel, ErzeugerWert };
 
 /* ---------------------------------------------------------------- Lage */
 
-export type Anlagenart = 'pv' | 'bhkw' | 'gemischt';
+export type { Anlagenart };
 
 /** Wer gerade begrenzt (`quelle_p`, schlanke Fassung §3.7). */
 export type Quelle = 'keine' | 'netzbetreiber' | 'direktvermarkter' | 'netzpunkt' | 'hand' | 'not_aus' | 'ersatzwert';
@@ -607,7 +608,7 @@ export interface ErzeugerKnoten {
 export function erzeugerKnoten(l: ErzeugerLage): ErzeugerKnoten {
   const e = einheitenWort(l);
   return {
-    symbol: l.art === 'bhkw' ? 'motor' : 'sonne',
+    symbol: erzeugungsSymbol(l.art) === 'flame' ? 'motor' : 'sonne',
     erzeugungZeile: e ? `Erzeugung · ${e}` : 'Erzeugung',
     lastName: l.art === 'bhkw' ? 'Hof' : 'Verbrauch',
     netzZeile: l.netzKw == null ? 'ohne Messung' : l.netzBerechnet ? 'berechnet' : null,

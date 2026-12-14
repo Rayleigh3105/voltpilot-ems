@@ -471,6 +471,28 @@ export function installSteuerungFixtures() {
     });
   }
 
+  // `?erzeuger=engelhardt&ausstattung=bhkw`: eine Biogas-Anlage - ein Motor an der Anlagensteuerung, kein Speicher, kein
+  // gesteuertes Gerät, kein Netzpunkt, kein Fahrplan. Ihre Erzeugung kommt im selben Feld wie PV (`pvPowerKw`); nur die
+  // Ausstattung sagt, was sie ist. `ausstattung=solar,bhkw` ist dieselbe Anlage mit Solar dazu.
+  const BIOGAS = new URLSearchParams(location.search).get('erzeuger') === 'engelhardt';
+  if (BIOGAS) {
+    consumers.length = 0;
+    status.length = 0;
+    const leer = { pvKwh: null, loadKwh: null, gridImportKwh: null, gridExportKwh: null, batteryChargeKwh: null,
+      batteryDischargeKwh: null, socMinPct: null, socMaxPct: null, socLastPct: null };
+    Object.assign(api, {
+      schedule: result(null),
+      consumerSchedule: result(null),
+      history: result({ ...verlauf, buckets: buckets.map((b, i) => ({ ...b, ...leer, pvKwh: (i < 40 ? 82 : i < 44 ? 0 : 80.2) / 4 })) }),
+      telemetry: result([{ ts: JETZT, powerKw: null, socPct: null, pvPowerKw: 80.2, loadKw: null, gridLimitKw: null }]),
+      siteVerbraucher: result({ verbraucher: [], ladepunkte: { standard: null, standardFolger: 0, gesamt: 0, rahmen: null }, rangliste: [] }),
+      siteChargers: result({ budget: null, chargers: [] }),
+      siteAssets: result([]),
+      siteEntities: result({ registry: null, entities: [], localSetup: [], staleOnDevice: [] }),
+      siteRuleEvents: result({ ...ruleEvents, rules: [], events: [] }),
+    });
+  }
+
   Object.assign(consumersApi, {
     list: result(consumers),
     status: result(status),
@@ -521,7 +543,7 @@ export function installSteuerungFixtures() {
     const url = new URL(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url, location.href);
     const json = (v: unknown) => new Response(JSON.stringify(v), { status: 200, headers: { 'Content-Type': 'application/json' } });
     if (sprung && url.pathname === '/api/v1/admin/tenants') return json([MANDANT]);
-    if (url.pathname.endsWith(`/sites/${SITE}/flows`) && (!init?.method || init.method === 'GET')) return json(flows);
+    if (url.pathname.endsWith(`/sites/${SITE}/flows`) && (!init?.method || init.method === 'GET')) return json(BIOGAS ? [] : flows);
     if (/\/flows\/[^/]+\/versions\/\d+\/activate$/.test(url.pathname)) return json({ activated: true, message: 'aktiv', published: true, lifecycle: 'active' });
     if (url.pathname.endsWith(`/sites/${SITE}/flows`) && init?.method === 'POST') {
       const body = JSON.parse(String(init.body ?? '{}'));

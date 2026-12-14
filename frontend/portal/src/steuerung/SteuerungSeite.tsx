@@ -20,6 +20,7 @@
  * Anlage ohne Teilnahme hat keine Plakette (SZ-1 A, Messen-Ansicht).
  */
 import { reihenfolgeTitel, type AusstattungStand } from '../ausstattungFlaechen';
+import { erzeugungWorte } from '../erzeugungsart';
 import { liste } from './liste';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ApiError, type Device, type Site, type SzeneKey } from '../api';
@@ -118,7 +119,7 @@ export function SteuerungSeite({ site, reiter, tabs, onOpenSub, devices, ausstat
   }, []);
   // Jede neue Antwort ist auch ein neues „jetzt“.
   useEffect(() => setNow(new Date()), [daten.live, daten.status]);
-  const bild = useMemo(() => seitenBild(daten, now, site.id), [daten, now, site.id]);
+  const bild = useMemo(() => seitenBild(daten, now, site.id, erzeugungWorte(ausstattung)), [daten, now, site.id, ausstattung]);
   const funktion = bild.funktion;
   const isPhone = useIsPhone();
   const [einrichten, setEinrichten] = useState(false);
