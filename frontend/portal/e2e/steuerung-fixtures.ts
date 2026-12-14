@@ -15,6 +15,7 @@ import { installHelpFixtures, site } from './help-fixtures';
 import { ahrenbergFunktionen } from '../src/test/funktionenFixtures';
 import { engelhardt, engelhardtNv, engelhardtWerte, JETZT as SPS_JETZT, koppelbildEngelhardt } from '../src/test/anlagensteuerungFixtures';
 import { ENGELHARDT_LAGEN } from '../src/test/erzeugerFixtures';
+import { GRENZE_LAGEN, grenzeIstKw, grenzeKoppelbild, grenzeNv, grenzeSteuerung, grenzeWerte } from '../src/test/leistungsgrenzeFixtures';
 import { rechteSeed, sichtbareListe, SPRUNG_FALL } from '../src/test/rollenFixtures';
 import D from './steuerung-daten.json';
 
@@ -482,7 +483,8 @@ export function installSteuerungFixtures() {
     status.length = 0;
     const frage = new URLSearchParams(location.search);
     // Dieselbe Leistung wie in den Werten der Anlagensteuerung (`engelhardtWerte`).
-    const kw = frage.get('lage') === 'wunsch' ? 59.8 : 80.2;
+    const grenze = GRENZE_LAGEN.find((l) => l === frage.get('grenze'));
+    const kw = grenze ? grenzeIstKw(grenze) : frage.get('lage') === 'wunsch' ? 59.8 : 80.2;
     const leer = { pvKwh: null, loadKwh: null, gridImportKwh: null, gridExportKwh: null, batteryChargeKwh: null,
       batteryDischargeKwh: null, socMinPct: null, socMaxPct: null, socLastPct: null };
     Object.assign(api, {
@@ -509,6 +511,15 @@ export function installSteuerungFixtures() {
         anlagensteuerungKoppelbild: result(zeitgleich(koppelbildEngelhardt(lage))),
         netzVermarktung: result({ ...engelhardtNv(), site_id: SITE }),
       });
+      // `&grenze=<Lage>`: mit dem Regler „Leistung begrenzen“ (die Route dazu belegt `help-fixtures.ts`).
+      if (grenze) {
+        Object.assign(api, {
+          anlagensteuerungen: result({ einrichtung: { moeglich: true, grund: null, boxen: [] }, steuerungen: [grenzeSteuerung()] }),
+          anlagensteuerungWerte: async () => grenzeWerte(grenze, new Date()),
+          anlagensteuerungKoppelbild: async () => grenzeKoppelbild(grenze, new Date()),
+          netzVermarktung: result({ ...grenzeNv(), site_id: SITE }),
+        });
+      }
     }
   }
 

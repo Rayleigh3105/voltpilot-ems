@@ -184,8 +184,9 @@ class MeldungsTextVektorTest {
             }
         }
         // 15 seit steuerlogik.stoerung (#1892), 18 seit den Koppelbild-Vorlagen (PFC200 Stufe 4),
-        // 23 seit den fünf Direktvermarktung-Meldungen (Zustellung, Konzept d2 §5.7).
-        assertThat(arten).as("feste Meldungsarten im Katalog").isEqualTo(23);
+        // 23 seit den fünf Direktvermarktung-Meldungen (Zustellung, Konzept d2 §5.7),
+        // 24 seit „Grenze von Hand wird nicht eingehalten“ („Leistung begrenzen“).
+        assertThat(arten).as("feste Meldungsarten im Katalog").isEqualTo(24);
     }
 
     @Test

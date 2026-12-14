@@ -1,7 +1,7 @@
 # Fähigkeiten im Box-Herzschlag (AP-06 IP-18)
 
 `ems/{tenant}/{site}/{device}/status` bleibt bei `schema_version: "1.0"`.
-`supports: ["data_sources", "measurement_sample_provenance", "events", "automation_paused_until_revoked", "plan_quittung", "steuerungsverbund_anteil", "sprungprobe", "measurement_config_per_component", "erzeuger_registerbild", "anlagensteuerung_quelle", "geraetesuche", "heizstab_regler", "verbraucherregeln", "heizstab_phasen", "steuerlogik_mitlauf", "modbus_geraet", "steuerlogik_scharf", "steuerlogik_regeln", "steuerlogik_steuerarten"]` (Docker-Box; Edge Light mit zusätzlich `koppelbild`, siehe „Je Box-Art“) steht unabhängig neben
+`supports: ["data_sources", "measurement_sample_provenance", "events", "automation_paused_until_revoked", "plan_quittung", "steuerungsverbund_anteil", "sprungprobe", "measurement_config_per_component", "erzeuger_registerbild", "anlagensteuerung_quelle", "geraetesuche", "heizstab_regler", "verbraucherregeln", "heizstab_phasen", "steuerlogik_mitlauf", "modbus_geraet", "steuerlogik_scharf", "steuerlogik_regeln", "steuerlogik_steuerarten"]` (Docker-Box; Edge Light mit zusätzlich `koppelbild` und `koppel_hand`, siehe „Je Box-Art“) steht unabhängig neben
 `data_sources`. [Schema](edge-supports.schema.json), [Vokabular und Vektoren](edge-supports-vectors.json).
 Der Core sendet ausschließlich die dort als gebaut belegten Fähigkeiten. Neue Namen
 brauchen einen Vertragseintrag, Codebeleg und gemeinsame Go-/Java-/TS-Nachweise.
@@ -152,6 +152,13 @@ brauchen einen Vertragseintrag, Codebeleg und gemeinsame Go-/Java-/TS-Nachweise.
 - `koppelbild` (PFC200 Stufe 4, 19.11.2026): die Box führt das [Koppelbild](koppelbild.md) einer Anlagensteuerung.
   Layer 1 liest die Quittung und schreibt das Telegramm in der Sitzung des Erzeuger-Bilds derselben Steuerung, nimmt die freigegebenen Stellplätze als Fähigkeiten (`actuate` mit `platz`), beantwortet die Probe-Art `koppel_test` und meldet den Herzschlag-Block `koppel` (Beleg `layer1/koppel_test.go`).
   Nur der Go-Kern meldet es, Edge Light und Edge Industrie (`box_arten: ["edge_light", "edge_industrie"]`); die Cloud schickt Stellplatz-Fähigkeiten und Schalt-Tests nur an eine Box mit diesem Wort.
+- `koppel_hand` (14.12.2026): ein Eingriff von Hand darf die Leistungsgrenze einer Anlagensteuerung setzen
+  ([Koppelbild §15](koppelbild.md), Vektoren [override-vectors.json](override-vectors.json) Block `auftrag`).
+  Erlaubnis ist die Freigabe der Leistungsgrenze (die Registry nennt `limit_kw` nur dann), nicht
+  `VP_CONSUMER_CONTROL_ENABLED`; `VP_CONTROL_ENABLED` bleibt der Hauptschalter. Der Wunsch steht mit Grund 4 `hand` im
+  Koppelbild (Beleg `agent/koppel_hand_test.go`, `layer1/koppel_hand_test.go`). Nur der Go-Kern meldet es
+  (`box_arten: ["edge_light", "edge_industrie"]`). Eine ältere Box verwirft so einen Auftrag still: ohne dieses Wort
+  zeigt das Portal den Knopf „Leistung begrenzen“ nicht, und die Cloud lehnt das Setzen ab.
 - `deye_modbus_tcp` (25.11.2026): die Box liest und steuert einen Deye über das Modbus TCP seines Datenlogger-Sticks
   (Kommunikation `deye_modbus_tcp`, Port 502, Geräteadresse 1; Beleg `layer1/deyemodbus_test.go`). Nur der Go-Kern
   meldet es (`box_arten: ["edge_light", "edge_industrie"]`). Die Cloud legt einen Deye auf diesem Weg nur an einer Box
@@ -196,7 +203,7 @@ melden beide Box-Arten: Edge Light liest das Erzeuger-Bild mit dem Go-Zwilling (
 Punkt ebenso je Ziel einmal wie die Palette der Docker-Box. Damit bekommt eine Anlagensteuerung an einer Edge Light den
 Mess-Plan mit `entity_id` je Komponente statt des zusammengelegten Plans: zwei Anlagensteuerungen an einer Box, die sich
 Punktnamen teilen, werden einander zugeordnet statt benannt abgelehnt (`driver_unavailable`).
-`koppelbild` meldet nur der Go-Kern (`box_arten: ["edge_light", "edge_industrie"]`): das Koppelbild läuft in Layer 1, die Docker-Box hat keines.
+`koppelbild` meldet nur der Go-Kern (`box_arten: ["edge_light", "edge_industrie"]`): das Koppelbild läuft in Layer 1, die Docker-Box hat keines. Dasselbe gilt für `koppel_hand`.
 `fern_neustart` meldet nur Edge Light (`box_arten: ["edge_light"]`): die Stufen sind OpenWrt-Befehle (procd, `ubus`, `vp-wartung`, `reboot`).
 Das Feld liest nur der Go-Test (`cloud/edge_supports_test.go`); Java und TS überlesen es.
 

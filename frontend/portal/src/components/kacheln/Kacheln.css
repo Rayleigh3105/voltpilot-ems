@@ -548,6 +548,7 @@ button.vp-k-kopf:focus-visible {
 .vp-k-ez-punkt.is-nb { background: var(--vp-flow-grid, #0ea5a3); }
 .vp-k-ez-punkt.is-dv { background: var(--vp-c-chart-price, #2563eb); }
 .vp-k-ez-punkt.is-eigen { background: var(--vp-flow-pv, #f97316); }
+.vp-k-ez-punkt.is-hand { background: #6d28d9; }
 .vp-k-ez-balken {
   grid-column: 1 / -1;
   height: 6px;

@@ -502,6 +502,41 @@
       }
     },
     {
+      "wertart": "erzeuger.grenze_von_hand",
+      "name": "Grenze von Hand wird nicht eingehalten",
+      "satzname": "die Grenze von Hand",
+      "bezug": "anlage",
+      "form": "zustand",
+      "leser": { "art": "erzeuger", "feld": "hand_folgen" },
+      "recht": "messwerte.ansehen",
+      "zustaende": ["folgt", "folgt_nicht", "ohne_grenze"],
+      "bedingungen": ["zustand"],
+      "vorschlag": { "dauer_s": 300, "erholen_s": 300, "schwere": "warnung", "ziel": ["folgt_nicht"] },
+      "zustandsworte": {
+        "folgt": "wird eingehalten",
+        "folgt_nicht": "wird nicht eingehalten",
+        "ohne_grenze": "keine Grenze gesetzt"
+      },
+      "meldung": {
+        "gilt_bei": {
+          "zustaende": [
+            "folgt_nicht"
+          ]
+        },
+        "titel": "Grenze von Hand wird nicht eingehalten",
+        "lage": [
+          "Seit {beginn}: {satz}",
+          "Seit {beginn} liegt die Leistung über der Grenze, die von Hand gesetzt ist."
+        ],
+        "ursache": "Meist übernimmt die Steuerung vor Ort die Grenze nicht.",
+        "was_tun": "Sehen Sie unter Steuerung nach, ob die Grenze angenommen wurde. Hält das an, sagen Sie Ihrem Installateur Bescheid.",
+        "push": "Seit {beginn} liegt die Leistung über der Grenze von Hand.",
+        "entwarnung_titel": "Grenze von Hand wird nicht mehr überschritten",
+        "entwarnung": "Seit {ende} liegt die Leistung nicht mehr über einer Grenze von Hand.",
+        "entwarnung_dauer": "Das dauerte {dauer}."
+      }
+    },
+    {
       "wertart": "erzeuger.netzbetreiber_abgeschaltet",
       "name": "Netzbetreiber hat abgeschaltet",
       "satzname": "die Anlage",

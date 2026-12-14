@@ -2634,6 +2634,39 @@
         }
       ],
       "regeln": []
+    },
+    {
+      "abschnitt": "Leistungsgrenze v1 §7",
+      "titel": "Leistung begrenzen an einer Anlagensteuerung (Motor, Erzeugung)",
+      "konzept": "vp-engelhardt-drosseln-portal-konzept — report.md §4 und §7, E1–E10 = A vom 14.12.2026",
+      "handlungen": [
+        {
+          "handlung": "Die Leistung begrenzen, eine Grenze ändern oder aufheben — auf Zeit oder bis jemand sie aufhebt",
+          "wer": "Kundenadministrator, Bedienberechtigte am Standort, Unterstützer mit Umfang „Bedienen“",
+          "recht": "`@Recht(\"handeingriff.setzen\")`",
+          "kennungen": [
+            "handeingriff.setzen"
+          ],
+          "zuordnung": "zugeordnet",
+          "anmerkung": "Einzige Ausnahme von „Dauer Pflicht, TTL ≤ 24 h“: diese Grenze darf ohne Ende gelten. Sie wird stündlich erneuert und erinnert jeden Tag alle Empfänger der Meldungen der Anlage. Wird der Person, die sie gesetzt hat, der Zugang entzogen, gilt sie weiter, bis jemand anderes sie aufhebt."
+        },
+        {
+          "handlung": "Mindestlast eintragen und bestätigen, dass der Motor bei 0 kW sauber abstellt",
+          "wer": "Kundenadministrator, VoltPilot-Betrieb",
+          "recht": "`@Recht(\"freigabe.erteilen\")`",
+          "kennungen": [
+            "freigabe.erteilen"
+          ],
+          "zuordnung": "zugeordnet",
+          "anmerkung": "Gehört zur Freigabe: ohne eine der beiden Angaben gibt es an einem Motor keine Leistungsgrenze aus dem Portal."
+        }
+      ],
+      "regeln": [
+        {
+          "wortlaut": "Begrenzt der Netzbetreiber, darf niemand setzen oder ändern; aufheben darf, wer es sonst darf.",
+          "wo": "LeistungsgrenzeService (409), override-vectors.json, Block grenze_sperre"
+        }
+      ]
     }
   ]
 }

@@ -717,6 +717,7 @@
 .vp-ez-punkt.is-netz { background: var(--vp-flow-grid, #0ea5a3); }
 .vp-ez-punkt.is-markt { background: var(--vp-c-chart-price, #2563eb); }
 .vp-ez-punkt.is-erzeugung { background: var(--vp-flow-pv, #f97316); }
+.vp-ez-punkt.is-hand { background: #6d28d9; }
 .vp-ez-name {
   display: grid;
   gap: 2px;
@@ -771,6 +772,9 @@
 .vp-ez-marke.is-markt {
   border-left: 2px dashed var(--vp-c-chart-price, #2563eb);
 }
+.vp-ez-marke.is-hand {
+  border-left: 3px solid #6d28d9;
+}
 .vp-ez-achse {
   position: relative;
   height: 1.1em;
@@ -790,6 +794,7 @@
 }
 .vp-ez-achse .is-netz { color: var(--vp-flow-grid-ink, var(--vp-c-chart-grid, #036672)); }
 .vp-ez-achse .is-markt { color: var(--vp-c-chart-price, #2563eb); }
+.vp-ez-achse .is-hand { color: #6d28d9; }
 
 .vp-hero-fresh {
   margin: var(--vp-space-2, 8px) 0 0;

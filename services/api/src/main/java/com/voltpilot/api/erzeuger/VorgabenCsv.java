@@ -33,7 +33,7 @@ public final class VorgabenCsv {
             "Ende genau", "Läuft", "Dauer (s)", "Kleinste Vorgabe (%)", "Kleinste Vorgabe (kW)", "Ist im Mittel (kW)",
             "Verfügbar im Mittel (kW)", "Geschätzt nicht erzeugt (kWh)", "Schätzmethode", "Wert geschätzt (€)", "Kanal",
             "Bindung", "Unvollständig", "Neustart der Steuerung", "Zähler Beginn", "Zähler Ende",
-            "Gründe nicht bereit", "Weitere Wechsel in der Lücke");
+            "Gründe nicht bereit", "Weitere Wechsel in der Lücke", "Gesetzt von", "Gesetzt bis", "Beendet");
 
     static final Map<String, String> URHEBER = Map.of("netzbetreiber", "Netzbetreiber", "direktvermarkter",
             "Direktvermarkter", "anlage", "Anlage selbst", "hand", "Hand", "ersatzwert", "Ersatzwert", "schutz",
@@ -48,6 +48,8 @@ public final class VorgabenCsv {
     static final Map<String, String> KANAL = Map.of("keiner", "keiner", "feste_grenze", "feste Grenze", "stufen",
             "Stufen", "fernwirktechnik", "Fernwirktechnik", "relais_ma", "Relais und mA", "modbus", "Modbus", "box",
             "über die VoltPilot-Box");
+    static final Map<String, String> BEENDET = Map.of("aufgehoben", "aufgehoben", "ersetzt", "geändert", "abgelaufen",
+            "von selbst beendet", "freigabe_entfallen", "Freigabe entfallen");
     static final Map<String, String> BINDUNG = Map.of("bindend", "bindend", "nicht_bindend", "nicht bindend");
 
     private VorgabenCsv() {}
@@ -88,7 +90,19 @@ public final class VorgabenCsv {
                 zahl(v.wertEur()), zelle(v.kanal() == null ? null : KANAL.getOrDefault(v.kanal(), v.kanal())),
                 zelle(v.bindung() == null ? null : BINDUNG.getOrDefault(v.bindung(), v.bindung())),
                 janein(v.unvollstaendig()), janein(v.neustart()), zahl(v.zaehlerBeginn()), zahl(v.zaehlerEnde()),
-                zelle(gruende.isEmpty() ? null : gruende), "");
+                zelle(gruende.isEmpty() ? null : gruende), "", vonHand(v));
+    }
+
+    /** Person, gesetztes Ende und wie sie endete; leer für eine Vorgabe aus dem Registerbild. */
+    private static String vonHand(Zeile v) {
+        VorgabenRepository.VonHand h = v.vonHand();
+        if (h == null) {
+            return TRENNER + TRENNER;
+        }
+        String wie = h.beendetWie() == null ? null : BEENDET.getOrDefault(h.beendetWie(), h.beendetWie())
+                + (h.beendetVon() == null ? "" : " von " + h.beendetVon());
+        return String.join(TRENNER, zelle(h.person()),
+                h.giltBis() == null ? "bis jemand sie aufhebt" : zelle(zeit(h.giltBis())), zelle(wie));
     }
 
     private static String zeile(LueckeZeile l) {
@@ -111,6 +125,9 @@ public final class VorgabenCsv {
         z.add(zahl(l.zaehlerNachher()));
         z.add("");
         z.add(zelle(weitere));
+        z.add("");
+        z.add("");
+        z.add("");
         return String.join(TRENNER, z);
     }
 

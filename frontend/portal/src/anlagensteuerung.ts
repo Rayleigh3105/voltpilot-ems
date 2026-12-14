@@ -322,11 +322,18 @@ export function steuerSatz(
     const vomDv = mitDv ? (dv ? ` und vom Direktvermarkter ${dv}` : ' und vom Direktvermarkter') : '';
     return `VoltPilot liest diese Anlage nur. Gesteuert wird sie ${vomNb}${vomDv}.`;
   }
+  return [geltungSatz(je, einheiten), steuernDuerfen(nv, je)].filter(Boolean).join(' ');
+}
+
+/** Nur, wer steuern darf - dort, wo schon darüber steht, was gerade gilt. */
+export function steuernDuerfen(nv: NetzVermarktung | null | undefined, je: WerteJe): string {
+  const nb = netzbetreiberName(nv);
+  const dv = direktvermarkterName(nv);
   const wer = [
     nb ? `der Netzbetreiber ${nb}` : 'der Netzbetreiber',
-    ...(mitDv ? [dv ? `der Direktvermarkter ${dv}` : 'der Direktvermarkter'] : []),
+    ...(hatDirektvermarkter(nv, je) ? [dv ? `der Direktvermarkter ${dv}` : 'der Direktvermarkter'] : []),
   ].join(', ');
-  return [geltungSatz(je, einheiten), `Steuern dürfen diese Anlage ${wer} und VoltPilot.`].filter(Boolean).join(' ');
+  return `Steuern dürfen diese Anlage ${wer} und VoltPilot.`;
 }
 
 // ---------------------------------------------------------------------------

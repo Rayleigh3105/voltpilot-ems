@@ -117,17 +117,38 @@ class VorgabenZaehlungCsvTest {
                 .allSatisfy(z -> assertThat(z.split(";", -1).length).isEqualTo(VorgabenCsv.SPALTEN.size()));
         assertThat(zeilen.get(1)).isEqualTo("Netzbetreiber;Wirkleistung begrenzt;ganze Anlage;"
                 + "2026-10-21T10:00:00+02:00;ja;2026-10-21T10:05:40+02:00;ja;nein;340;60;159;158,4;200;0,116;"
-                + "PV-Prognose der Anlage;0,01;Fernwirktechnik;bindend;nein;nein;17;18;;");
+                + "PV-Prognose der Anlage;0,01;Fernwirktechnik;bindend;nein;nein;17;18;;;;;");
         assertThat(zeilen.get(2)).isEqualTo("Netzbetreiber;Datenlücke;ganze Anlage;2026-10-21T10:30:00+02:00;;"
-                + "2026-10-21T10:40:00+02:00;;nein;600;;;;;;;;;;;nein;17;21;;3");
+                + "2026-10-21T10:40:00+02:00;;nein;600;;;;;;;;;;;nein;17;21;;3;;;");
         // Läuft: Ende leer, Dauer bis zur letzten Lesung; ein Semikolon im Namen steht in Anführungszeichen.
         assertThat(zeilen.get(3)).isEqualTo("Anlage selbst;nicht bereit;\"Einheit 2 · Motor 2; Smartblock\";"
                 + "2026-10-21T11:00:00+02:00;nein;;;ja;600;;;;;;;;Relais und mA;;ja;nein;;;"
-                + "Gasspeicher leer, Wartung;");
+                + "Gasspeicher leer, Wartung;;;;");
 
         byte[] datei = VorgabenCsv.datei(List.of(gore), List.of());
         String text = new String(datei, StandardCharsets.UTF_8);
         assertThat(text).startsWith(VorgabenCsv.BOM + "Urheber;").endsWith(VorgabenCsv.ZEILENENDE);
+    }
+
+    @Test
+    void eineGrenzeVonHandNenntPersonGesetztesEndeUndWieSieEndete() {
+        var g = new LeistungsgrenzeRepository.Grenze(UUID.randomUUID(), UUID.randomUUID(), GERAET, UUID.randomUUID(),
+                new BigDecimal("60.000"), new BigDecimal("100.000"), berlin("2026-12-14T10:05:00"), "sub-a",
+                "A. Beispiel", null, berlin("2026-12-14T12:00:00"), "aufgehoben", "B. Beispiel", 0, null);
+        Zeile hand = VorgabenRepository.vonHand(g, berlin("2026-12-14T13:00:00"));
+        assertThat(VorgabenCsv.zeilen(List.of(hand), List.of()).get(1)).isEqualTo("Hand;Wirkleistung begrenzt;"
+                + "ganze Anlage;2026-12-14T10:05:00+01:00;ja;2026-12-14T12:00:00+01:00;ja;nein;6900;60;60;;;;;;;;nein;"
+                + "nein;;;;;A. Beispiel;bis jemand sie aufhebt;aufgehoben von B. Beispiel");
+        // Läuft sie noch, reicht sie bis jetzt; ihr gesetztes Ende ist noch nicht ihr Ende.
+        var laeuft = new LeistungsgrenzeRepository.Grenze(UUID.randomUUID(), UUID.randomUUID(), GERAET,
+                UUID.randomUUID(), new BigDecimal("60.000"), new BigDecimal("100.000"), berlin("2026-12-14T10:05:00"),
+                "sub-a", "A. Beispiel", berlin("2026-12-14T18:00:00"), null, null, null, 0, null);
+        Zeile offen = VorgabenRepository.vonHand(laeuft, berlin("2026-12-14T13:00:00"));
+        assertThat(offen.ende()).isNull();
+        assertThat(offen.gesehenBis()).isEqualTo(berlin("2026-12-14T13:00:00"));
+        assertThat(offen.vonHand().beendetWie()).isNull();
+        assertThat(VorgabenRepository.vonHand(laeuft, berlin("2026-12-14T19:00:00")).vonHand().beendetWie())
+                .isEqualTo("abgelaufen");
     }
 
     @Test

@@ -259,6 +259,27 @@ describe('Aktivität — Vorgaben dieser Einheit und der ganzen Anlage, Alarme j
     expect(z[1].wann).toMatch(/^ab \d{2}:\d{2}$/);
   });
 
+  it('eine Grenze von Hand nennt die Person, bis wann sie gilt und wie sie endete', () => {
+    const hand = (id: string, beginn: string, w: number, ende: string | null, von_hand: ErzeugerVorgabe['von_hand']) =>
+      vorgabe({ id, urheber: 'hand', beginn: new Date(beginn).toISOString(), ende: ende && new Date(ende).toISOString(), vorgabe_w: w, vorgabe_prozent: w / 1000, von_hand });
+    const alex = { person: 'Alex Beispiel', gilt_bis: null, beendet_wie: null, beendet_von: null };
+    const now = new Date('2026-12-14T13:10:00');
+    const z = vorgabenZeilen([
+      hand('laeuft', '2026-12-14T10:05:00', 60_000, null, { ...alex, gilt_bis: new Date('2026-12-14T18:00:00').toISOString() }),
+      hand('offen', '2026-12-14T09:00:00', 62_500, null, alex),
+      hand('weg', '2026-12-12T08:00:00', 50_000, '2026-12-12T10:30:00', { ...alex, beendet_wie: 'aufgehoben', beendet_von: 'Alex Beispiel' }),
+      hand('andere', '2026-12-11T20:00:00', 50_000, '2026-12-11T20:30:00', { ...alex, beendet_wie: 'aufgehoben', beendet_von: 'Bo Muster' }),
+      hand('aus', '2026-12-11T18:00:00', 0, '2026-12-11T19:00:00', { ...alex, beendet_wie: 'abgelaufen' }),
+    ], GERAET_GORE, 2, now, 5, 'Motor aus');
+    expect(z.map((x) => [x.wann, plain(x.titel), x.sub])).toEqual([
+      ['ab 10:05', 'Von Hand · begrenzt auf 60 kW', 'Alex Beispiel · bis 18:00 · läuft'],
+      ['ab 09:00', 'Von Hand · begrenzt auf 62,5 kW', 'Alex Beispiel · bis jemand die Grenze aufhebt · läuft'],
+      ['12.12. 08:00–10:30', 'Von Hand · begrenzt auf 50 kW', 'Alex Beispiel · aufgehoben um 10:30'],
+      ['11.12. 20:00–20:30', 'Von Hand · begrenzt auf 50 kW', 'Alex Beispiel · aufgehoben um 20:30 von Bo Muster'],
+      ['11.12. 18:00–19:00', 'Von Hand · Motor aus', 'Alex Beispiel · von selbst beendet'],
+    ]);
+  });
+
   it('Alarme nur mit der Kennung dieser Einheit, offene zuerst', () => {
     const m = (o: Partial<Meldung>): Meldung => ({
       id: 'm', kennzeichen: 'M-1', wertart: 'erzeuger.fernsteuerung_nicht_bereit', schwere: 'warnung', anlageId: 'site-gore',

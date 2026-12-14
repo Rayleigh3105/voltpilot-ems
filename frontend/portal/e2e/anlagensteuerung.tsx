@@ -22,6 +22,7 @@ import { erzeugerVorgabenApi } from '../src/erzeugerVorgabenApi';
 import { anlagensteuerungGeraetId, einheitGeraetId } from '../src/geraetAdresse';
 import { anbindungApi } from '../src/geraetAnbindung';
 import { anlagensteuerungApi } from '../src/anlagensteuerungApi';
+import { leistungBegrenzenApi, type Leistungsgrenze, type LeistungsgrenzeSetzen } from '../src/leistungBegrenzenApi';
 import { ausstattungApi } from '../src/ausstattungApi';
 import { entitiesApi } from '../src/entitiesApi';
 import { meldungenApi } from '../src/meldungenApi';
@@ -53,6 +54,9 @@ import {
   JETZT,
   koppelbildBuettner,
 } from '../src/test/anlagensteuerungFixtures';
+import {
+  GRENZE_LAGEN, grenzeKoppelbild, grenzeNv, grenzeSteuerung, grenzeVorgaben, grenzeWerte, leistungsgrenzeBeispiel, type GrenzeLage,
+} from '../src/test/leistungsgrenzeFixtures';
 import '../designsystem/tokens/fonts.css';
 import '../designsystem/tokens/colors.css';
 import '../designsystem/tokens/typography.css';
@@ -85,11 +89,14 @@ if (new URLSearchParams(window.location.search).get('admin') === '1') {
  * wie ein älteres Backend (keine Stellplätze).
  * `?fall=engelhardt&lage=nb|dv|dv-unter-nb|not-aus` (Konzept Engelhardt): ein MAN, luox über die VoltPilot-Box
  * (`d_kanal` 3) - mit dem Block „Vorrang an dieser Anlage“; `&koppel=1` gibt ihm den einen Stellplatz.
+ * `&grenze=<Lage>` („Leistung begrenzen“, `src/test/leistungsgrenzeFixtures.ts`): derselbe Motor mit dem Regler, ohne
+ * Direktvermarkter; `window.__grenze('gesperrt')` wechselt die Lage, der nächste Takt zeigt sie.
  * Belegt ist, was die Flächen fragen; alles Übrige antwortet „nichts da“ - die Bühne ruft nie eine Cloud.
  */
 const frage = new URLSearchParams(window.location.search);
 const fallParam = frage.get('fall');
-const fall = fallParam === 'buettner' || fallParam === 'engelhardt' ? fallParam : 'gore';
+const grenzeParam = GRENZE_LAGEN.find((l) => l === frage.get('grenze')) ?? null;
+const fall = grenzeParam ? 'engelhardt' : fallParam === 'buettner' || fallParam === 'engelhardt' ? fallParam : 'gore';
 const lage: EngelhardtLage = ENGELHARDT_LAGEN.find((l) => l === frage.get('lage')) ?? 'nb';
 const flaeche = frage.get('flaeche') ?? 'steuerung';
 const gatewayForm = frage.get('form') === 'gateway';
@@ -100,7 +107,11 @@ const mitKoppel = frage.get('koppel') === '1';
 // „Netzbetreiber“ legt ihn dann an und bindet die Anlage. Ohne den Schalter bleibt die Bühne wie bisher.
 const mitStandort = frage.get('standort') === '1';
 
-const F = fall === 'gore'
+let grenzeLage: GrenzeLage | null = grenzeParam;
+
+const F = grenzeParam
+  ? { s: grenzeSteuerung(), w: engelhardtWerte('frei'), nv: grenzeNv(), entity: ENTITY_ENGELHARDT, name: 'Biogasanlage' }
+  : fall === 'gore'
   ? { s: gore(), w: goreWerte(), nv: goreNv(), entity: ENTITY_GORE, name: 'Gore' }
   : fall === 'engelhardt'
     ? { s: engelhardt(), w: engelhardtWerte(lage), nv: engelhardtNv(), entity: ENTITY_ENGELHARDT, name: 'Biogas Engelhardt' }
@@ -208,7 +219,7 @@ function heuteVerlauf(): AnlagensteuerungVerlauf {
     const ist: number[] = [];
     for (let q = 0; q <= viertel; q += 1) {
       const h = q / 4;
-      ist.push(fall === 'gore' ? Math.max(0, Math.round(Math.sin(((h - 6.5) / 12.5) * Math.PI) * (40_000 + e.te_nr * 500))) : 60_000 + e.te_nr * 2_000);
+      ist.push(fall === 'gore' ? Math.max(0, Math.round(Math.sin(((h - 6.5) / 12.5) * Math.PI) * (40_000 + e.te_nr * 500))) : grenzeParam ? (h < 8 ? 82_000 : h < 10 ? 0 : 80_200) : 60_000 + e.te_nr * 2_000);
     }
     const eimer = (werte: number[]) =>
       werte.map((w, q) => ({ start: new Date(von.getTime() + q * 900_000).toISOString(), avg: w, min: w - 300, max: w + 300, last: w, n: 180 }));
@@ -235,13 +246,13 @@ function heuteVerlauf(): AnlagensteuerungVerlauf {
 
 const ok = <T,>(wert: T) => () => Promise.resolve(structuredClone(wert));
 // PFC200 Stufe 4: das Koppelbild lebt mit - ein angenommener Schalt-Test macht den Stellplatz freigabebereit.
-const koppel = !mitKoppel ? null : fall === 'engelhardt' ? koppelbildEngelhardt(lage) : koppelbildBuettner();
+const koppel = grenzeParam ? grenzeKoppelbild(grenzeParam, new Date()) : !mitKoppel ? null : fall === 'engelhardt' ? koppelbildEngelhardt(lage) : koppelbildBuettner();
 let nv = F.nv;
 const belegt: Record<string, (...args: never[]) => Promise<unknown>> = {
   anlagensteuerungen: ok({ einrichtung: { moeglich: true, grund: null, boxen: [] }, steuerungen: [F.s] }),
-  anlagensteuerungWerte: ok(werte),
+  anlagensteuerungWerte: (async () => (grenzeLage ? grenzeWerte(grenzeLage, new Date()) : structuredClone(werte))) as never,
   anlagensteuerungVerlauf: ok(flaeche === 'einheit' ? heuteVerlauf() : goreVerlauf()),
-  anlagensteuerungKoppelbild: (async () => structuredClone(koppel)) as never,
+  anlagensteuerungKoppelbild: (async () => structuredClone(grenzeLage && grenzeLage !== grenzeParam ? grenzeKoppelbild(grenzeLage, new Date()) : koppel)) as never,
   // GE-3: Steuerung › Geräte und Verlauf verweisen auf die Seiten der Einheiten — unter der Box der Anlage.
   listDevices: ok(sichtbareListe([box])),
   boxSoftwareUpdate: ok(updatePhase
@@ -402,6 +413,47 @@ Object.assign(anlagensteuerungApi, {
     return structuredClone(koppel);
   },
 });
+
+// „Leistung begrenzen“: ohne `&grenze=` antwortet die Route wie ein älteres Backend - dann gibt es den Regler nicht.
+let gesetzt: Leistungsgrenze | null = null;
+const grenzeStand = async () => {
+  if (!grenzeLage) throw new ApiError(404, 'Nicht gefunden.');
+  return structuredClone(gesetzt ?? leistungsgrenzeBeispiel(grenzeLage, new Date()));
+};
+const grenzeRufe: { art: string; body?: unknown }[] = [];
+Object.assign(window, {
+  __grenzeRufe: grenzeRufe,
+  __grenze: (l: GrenzeLage) => { grenzeLage = l; gesetzt = null; },
+});
+Object.assign(leistungBegrenzenApi, {
+  lesen: grenzeStand,
+  setzen: async (_s: string, _g: string, body: LeistungsgrenzeSetzen) => {
+    grenzeRufe.push({ art: 'setzen', body });
+    if (grenzeLage === 'gesperrt') throw new ApiError(409, 'Der Netzbetreiber begrenzt gerade. Setzen geht erst wieder, wenn er freigibt.');
+    const neu = leistungsgrenzeBeispiel('gesendet', new Date());
+    gesetzt = { ...neu, grenze: { ...neu.grenze!, wert_kw: body.wert_kw, gilt_bis: body.ohne_ende ? null
+      : body.endet_at ?? new Date(Date.now() + (body.dauer_min ?? 0) * 60_000).toISOString() } };
+    return structuredClone(gesetzt);
+  },
+  aufheben: async () => {
+    grenzeRufe.push({ art: 'aufheben' });
+    grenzeLage = grenzeLage === 'wartet' || grenzeLage === 'strenger' ? 'gesperrt' : 'frei';
+    gesetzt = null;
+    return grenzeStand();
+  },
+  betriebsgrenzen: async (_g: string, body: { mindestlast_kw: number | null; abstellen_bestaetigt: boolean }) => {
+    grenzeRufe.push({ art: 'betriebsgrenzen', body });
+    const lg = leistungsgrenzeBeispiel('frei', new Date());
+    grenzeLage = 'frei';
+    gesetzt = { ...lg, regler: { ...lg.regler!, mindestlast_kw: body.mindestlast_kw, abstellen_bestaetigt: body.abstellen_bestaetigt, aus_erlaubt: body.abstellen_bestaetigt } };
+    return structuredClone(gesetzt);
+  },
+});
+if (grenzeParam) {
+  Object.assign(erzeugerVorgabenApi, {
+    chronik: async () => ({ site_id: site.id, von: '', bis: '', verarbeitet_bis: null, luecken: [], vorgaben: grenzeVorgaben(grenzeLage ?? 'frei', new Date()) }),
+  });
+}
 
 function Flaeche() {
   if (flaeche === 'aufbau') {

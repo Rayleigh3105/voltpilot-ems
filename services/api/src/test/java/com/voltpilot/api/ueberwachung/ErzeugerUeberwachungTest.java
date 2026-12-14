@@ -174,6 +174,40 @@ class ErzeugerUeberwachungTest {
                 anyString(), any(), eq("warnung"), any());
     }
 
+    /** „Leistung begrenzen“: die Grenze von Hand ist die Quelle 0 der Steuerung, „Anlage folgt nicht“ kennt sie nicht. */
+    @Test
+    void grenzeVonHandNichtEingehaltenNenntMotorUndWertUndEntwarntNachDemAufheben() {
+        var grenzen = mock(com.voltpilot.api.erzeuger.LeistungsgrenzeRepository.class);
+        ErzeugerWerteLeser leser = new ErzeugerWerteLeser(steuerungen, koppel);
+        leser.setGrenzen(grenzen);
+        dienst.setErzeugerLeser(leser);
+        when(grenzen.juengste(KOMPONENTE)).thenReturn(Optional.of(new com.voltpilot.api.erzeuger
+                .LeistungsgrenzeRepository.Grenze(UUID.randomUUID(), ANLAGE, GERAET, KOMPONENTE, new BigDecimal("600"),
+                        new BigDecimal("1000"), T0.minusSeconds(60), "sub-mo", "Mo", null, null, null, null, 0, null)));
+        bild.put("erzeuger.a.p_installiert_kw", 1000L);
+        bild.put("erzeuger.a.p_erzeugung_w", 640_000L);
+        regel("erzeuger.grenze_von_hand",
+                "{\"art\":\"zustand\",\"ziel\":[\"folgt_nicht\"],\"dauer_s\":300,\"erholen_s\":300}");
+        lauf(0);
+        lauf(600);
+        assertThat(alarme).as("40 kW darüber liegen in der Toleranz von 5 %").isEmpty();
+
+        bild.put("erzeuger.a.p_erzeugung_w", 700_000L);
+        lauf(900);
+        lauf(1200);
+        assertThat(alarme).hasSize(1);
+        ArgumentCaptor<String> inhalt = ArgumentCaptor.forClass(String.class);
+        verify(ausgang).email(eq("alarm"), any(), any(), eq("ausgeloest"), anyInt(),
+                eq("Gore: Grenze von Hand wird nicht eingehalten"), inhalt.capture(), any(), any(), isNull());
+        assertThat(inhalt.getValue().replace('\u00a0', ' '))
+                .contains("Der Motor läuft mit 700,0 kW, von Hand sind höchstens 600,0 kW gesetzt.");
+
+        when(grenzen.juengste(KOMPONENTE)).thenReturn(Optional.empty());
+        lauf(1500);
+        lauf(1800);
+        verifyVersand("wieder_normal", 1);
+    }
+
     @Test
     void anlageFolgtNichtLoestNachDerDauerEinmalAusHaeltBeiVeraltetenWertenUndEntwarntNachDerErholdauer() {
         vorlage("erzeuger.anlage_folgt_nicht");

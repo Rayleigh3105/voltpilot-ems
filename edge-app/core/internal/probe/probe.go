@@ -799,9 +799,9 @@ func validateKoppelTest(op Op) (string, string) {
 	case op.SteuerungID == nil || *op.SteuerungID < 0 || *op.SteuerungID > 4294967294:
 		return ErrInvalidRequest, "Es fehlt die Kennung der Steuerung."
 	case op.Platz == nil || *op.Platz < 1 || *op.Platz > 8:
-		return ErrInvalidRequest, "Der Stellplatz muss 1 bis 8 sein."
+		return ErrInvalidRequest, "Die Anfrage nennt keine gültige Stelle der Steuerung (1 bis 8)."
 	case !koppelArten[op.Art]:
-		return ErrInvalidRequest, "Die Art des Stellplatzes ist unbekannt."
+		return ErrInvalidRequest, "Diese Art von Vorgabe kennt die Box nicht."
 	case op.Wert == nil || *op.Wert < -2147483647 || *op.Wert > 2147483646:
 		return ErrInvalidRequest, "Der Testwert fehlt oder liegt außerhalb des gültigen Bereichs."
 	case op.TTLSeconds == nil || *op.TTLSeconds < 5 || *op.TTLSeconds > 60:

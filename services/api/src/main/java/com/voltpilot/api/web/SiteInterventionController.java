@@ -96,6 +96,11 @@ public class SiteInterventionController {
                 // byte-gleich, bis die Steuerungsseite sie selbst zeigt (AP-01 IP-11).
                 continue;
             }
+            if (DeviceOverrideRepository.KIND_GRENZE.equals(row.kind())) {
+                // Die Leistungsgrenze einer Anlagensteuerung hat ihren eigenen Lesepfad (LeistungsgrenzeController) mit
+                // Sperre und Antwort der Steuerung. Hier stünde sie ohne Ende neben den Eingriffen am Speicher.
+                continue;
+            }
             if (row.isPause()) {
                 pausedUntil = row.endsAt();
                 continue;

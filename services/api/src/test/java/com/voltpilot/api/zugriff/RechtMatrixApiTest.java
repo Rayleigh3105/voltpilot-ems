@@ -777,7 +777,7 @@ class RechtMatrixApiTest {
     // ------------------------------------------------------------------ 6. Gruppe 4 — die Steuerung (IP-7)
 
     /**
-     * Die Zeilen der Gruppe 4 mit den Routen, die sie tragen — 50 Schreibwege, die an einer realen Anlage eingreifen.
+     * Die Zeilen der Gruppe 4 mit den Routen, die sie tragen — 52 Schreibwege, die an einer realen Anlage eingreifen.
      * Muster der Erwartung (JW IK PH SR MD CB TB LV RF): {@code betrieb} = „Betrieb im Rahmen" (E4), {@code rahmen} =
      * Sache des Kundenadministrators, {@code einrichten} = auch der Unterstützer ab „Einrichten".
      */
@@ -797,6 +797,10 @@ class RechtMatrixApiTest {
         z.add(new Zeile("handeingriff.setzen", HttpMethod.POST, s1 + "/consumers/{FREMD}/override", betrieb));
         z.add(new Zeile("handeingriff.setzen", HttpMethod.DELETE, s1 + "/consumers/{FREMD}/override", betrieb));
         z.add(new Zeile("handeingriff.setzen", HttpMethod.POST, s1 + "/charging-boost", betrieb));
+        z.add(new Zeile("handeingriff.setzen", HttpMethod.PUT, s1 + "/anlagensteuerungen/{FREMD}/leistungsgrenze",
+                betrieb));
+        z.add(new Zeile("handeingriff.setzen", HttpMethod.DELETE, s1 + "/anlagensteuerungen/{FREMD}/leistungsgrenze",
+                betrieb));
         // Betriebsweise — Betriebsmodell, Regeln, Steuerart, Rangliste
         z.add(new Zeile("betriebsweise.aendern", HttpMethod.POST, s1 + "/consumers/{FREMD}/pause", betrieb));
         z.add(new Zeile("betriebsweise.aendern", HttpMethod.POST, s1 + "/consumers/{FREMD}/resume", betrieb));

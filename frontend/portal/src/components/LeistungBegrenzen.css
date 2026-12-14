@@ -1,0 +1,130 @@
+/*
+ * „Leistung begrenzen“: der Inhalt der Karte (auch auf der Seite des Motors) und das Blatt.
+ * Violett = von Hand, Petrol = Netzbetreiber; Wort und Marke tragen die Bedeutung, Farbe allein nie.
+ */
+.lgr, .lgr-marke, .lgr-zeit, .lgr-balken, .stn-blatt .sheet {
+  --lgr-hand: #6d28d9; --lgr-hand-soft: #efe9fd;
+  --lgr-netz: var(--vp-chart-grid-line, #036672); --lgr-netz-soft: #e2f4f1;
+  --lgr-ist: #f97316;
+  --lgr-fg: var(--vp-c-fg, #1e293b); --lgr-leise: var(--vp-c-muted-fg, #475569);
+  --lgr-rand: var(--vp-c-border, #e2e8f0); --lgr-flaeche: var(--vp-c-muted, #e9eff8);
+  --lgr-schrift: var(--vp-c-font, 'Plus Jakarta Sans', sans-serif);
+}
+.lgr { display: grid; gap: 12px; min-width: 0; font-family: var(--lgr-schrift); color: var(--lgr-fg); }
+.lgr p { margin: 0; }
+.lgr .lgr-satz { font: 800 18px/1.3 var(--lgr-schrift); letter-spacing: -.01em; overflow-wrap: anywhere; }
+.lgr .lgr-unter { margin-top: 4px; font: 500 15px/1.45 var(--lgr-schrift); color: var(--lgr-leise); }
+.lgr .lgr-fuss { font: 500 14px/1.45 var(--lgr-schrift); color: var(--lgr-leise); }
+.lgr-fehler { margin: 0; font: 600 14px/1.45 var(--lgr-schrift); color: var(--vp-c-destructive, #b91c1c); }
+
+.lgr-zeit { font: 600 13px/1.4 var(--lgr-schrift); color: var(--lgr-leise); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.lgr-marke { display: inline-flex; align-items: center; gap: 6px; min-height: 26px; padding: 0 10px; border-radius: 999px; font: 700 13px/1 var(--lgr-schrift); white-space: nowrap; }
+.lgr-marke i { width: 7px; height: 7px; border-radius: 50%; background: currentColor; flex: none; }
+.lgr-marke.ist-hand { background: var(--lgr-hand-soft); color: var(--lgr-hand); }
+.lgr-marke.ist-netz { background: var(--lgr-netz-soft); color: var(--lgr-netz); }
+.lgr-marke.ist-notaus { background: #fcebea; color: #b91c1c; }
+.lgr-marke.ist-folgt { background: #e3f3e8; color: #166534; }
+.lgr-marke.ist-alt { color: #475569; box-shadow: inset 0 0 0 1px #cbd5e1; }
+
+/* Der Balken: Ist-Leistung orange, darauf die Marken der Grenzen. */
+.lgr-balken { font-family: var(--lgr-schrift); min-width: 0; }
+.lgr-schiene { position: relative; height: 10px; border-radius: 999px; background: var(--lgr-flaeche); }
+.lgr-schiene .ist { position: absolute; inset: 0 auto 0 0; border-radius: 999px; background: var(--lgr-ist); transition: width var(--vp-motion-chart-update, 300ms) var(--vp-ease, ease); }
+.lgr-schiene .strich { position: absolute; top: -4px; bottom: -4px; width: 3px; margin-left: -1.5px; border-radius: 2px; background: var(--lgr-hand); }
+.lgr-schiene .strich.ist-netz { background: var(--lgr-netz); }
+.lgr-skala { position: relative; display: flex; justify-content: space-between; min-height: 18px; margin-top: 7px; font: 600 13px/18px var(--lgr-schrift); color: var(--lgr-leise); font-variant-numeric: tabular-nums; }
+.lgr-skala .weg { visibility: hidden; }
+.lgr-skala b { position: absolute; top: 0; transform: translateX(-50%); font-weight: 800; white-space: nowrap; color: var(--lgr-hand); }
+.lgr-skala b.ist-netz { color: var(--lgr-netz); }
+.lgr-skala b.links { transform: none; margin-left: -2px; }
+.lgr-skala b.rechts { transform: translateX(-100%); margin-left: 2px; }
+.lgr-skala b[data-dicht='vor'] { transform: translateX(calc(-100% + 4px)); }
+.lgr-skala b[data-dicht='nach'] { transform: translateX(-4px); }
+.lgr-skala b.links[data-dicht='vor'] { transform: none; }
+.lgr-skala b.links[data-dicht='vor'] + b { transform: none; margin-left: 14px; }
+
+.lgr-hinweis { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 10px; align-items: start; margin: 0; padding: 12px 14px; border-radius: 12px; font: 600 14.5px/1.4 var(--lgr-schrift, inherit); }
+.lgr-hinweis.ist-netz { background: var(--lgr-netz-soft); color: var(--lgr-netz); }
+.lgr-hinweis.ist-warn { background: #fdf1dc; color: #92400e; }
+
+.lgr-schritte { list-style: none; margin: 2px 0 0; padding: 0; display: grid; gap: 12px; }
+.lgr-schritte li { position: relative; display: grid; grid-template-columns: 32px minmax(0, 1fr); gap: 10px; align-items: start; }
+.lgr-schritte li + li::before { content: ''; position: absolute; left: 15px; top: -14px; height: 14px; border-left: 2px solid var(--lgr-rand); }
+.lgr-schritte .punkt { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: #eef2f6; color: #64748b; }
+.lgr-schritte .ist-fertig .punkt { background: #e3f3e8; color: #15803d; }
+.lgr-schritte .ist-laeuft .punkt { background: #fdf1dc; color: #b45309; }
+.lgr-schritte b { display: block; font: 700 15px/1.35 var(--lgr-schrift); }
+.lgr-schritte small { display: block; font: 500 14px/1.4 var(--lgr-schrift); color: var(--lgr-leise); font-variant-numeric: tabular-nums; }
+
+.lgr-knoepfe { display: flex; flex-wrap: wrap; gap: 8px; }
+.lgr-knoepfe .vp-btn { flex: 1 1 130px; min-height: 48px; padding: 0 12px; font-size: 15px; }
+.lgr-knoepfe .vp-btn.lgr-grau { background: #e2e8f0; color: #475569; box-shadow: none; opacity: 1; }
+
+/* ---- Das Blatt ---- */
+.lgr-regler { display: grid; gap: 14px; }
+.lgr-zahl { display: grid; grid-template-columns: 52px minmax(0, 1fr) 52px; align-items: center; gap: 8px; }
+.lgr-zahl > button { width: 52px; height: 52px; display: grid; place-items: center; border: 1px solid var(--vp-field-border, #858d96); border-radius: 14px; background: var(--vp-c-card, #fff); cursor: pointer; }
+.lgr-zahl > button:disabled { opacity: .4; cursor: default; }
+.lgr-zahl output { display: grid; justify-items: center; text-align: center; font-variant-numeric: tabular-nums; }
+.lgr-zahl output b { font: 800 44px/1 var(--lgr-schrift); letter-spacing: -.02em; }
+.lgr-zahl output small { font: 800 20px/1 var(--lgr-schrift); letter-spacing: 0; }
+.lgr-zahl output span { margin-top: 6px; font: 600 14px/1.3 var(--lgr-schrift); color: var(--lgr-leise); }
+
+.lgr-schieber { --knauf: 28px; position: relative; padding-top: 20px; }
+.lgr-schieber .jetzt { position: absolute; top: 0; left: calc(var(--knauf) / 2 + (100% - var(--knauf)) * var(--j)); transform: translateX(-50%); font: 700 13px/1.2 var(--lgr-schrift); color: var(--vp-pv-ink, #c2410c); white-space: nowrap; }
+.lgr-schieber .jetzt.rechts { transform: translateX(-100%); margin-left: 8px; }
+.lgr-schieber .jetzt.links { transform: none; margin-left: -8px; }
+.lgr-schieber .bahn { position: absolute; left: calc(var(--knauf) / 2); right: calc(var(--knauf) / 2); bottom: 17px; height: 10px; border-radius: 999px; background: var(--lgr-flaeche); }
+.lgr-schieber .bahn .voll { position: absolute; inset: 0 auto 0 0; width: calc(100% * var(--p)); border-radius: 999px; background: var(--lgr-hand); }
+.lgr-schieber .bahn .weg { position: absolute; top: 0; bottom: 0; left: calc(100% * var(--p)); width: calc(100% * (var(--j) - var(--p))); background: repeating-linear-gradient(135deg, #fdba74 0 5px, #fff7ed 5px 10px); }
+.lgr-schieber .bahn .strich { position: absolute; top: -5px; bottom: -5px; left: calc(100% * var(--j)); width: 2px; margin-left: -1px; background: var(--vp-pv-ink, #c2410c); }
+.lgr-schieber input[type='range'] { position: relative; display: block; width: 100%; height: 44px; margin: 0; background: transparent; appearance: none; -webkit-appearance: none; cursor: pointer; touch-action: pan-y; }
+.lgr-schieber input[type='range']::-webkit-slider-runnable-track { height: 44px; background: transparent; }
+.lgr-schieber input[type='range']::-moz-range-track { height: 44px; background: transparent; }
+.lgr-schieber input[type='range']::-webkit-slider-thumb { -webkit-appearance: none; width: 28px; height: 28px; margin-top: 8px; border: 4px solid var(--lgr-hand); border-radius: 50%; background: #fff; box-shadow: 0 1px 4px rgb(15 23 42 / .25); }
+.lgr-schieber input[type='range']::-moz-range-thumb { width: 20px; height: 20px; border: 4px solid var(--lgr-hand); border-radius: 50%; background: #fff; box-shadow: 0 1px 4px rgb(15 23 42 / .25); }
+
+.lgr-stufen { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; }
+.lgr-stufen button { min-height: 44px; border: 1px solid var(--lgr-rand); border-radius: 12px; background: var(--vp-c-card, #fff); cursor: pointer; }
+.stn-blatt .lgr-stufen button { font: 600 14px/1 var(--lgr-schrift); }
+.stn-blatt .lgr-stufen button[aria-pressed='true'] { border-color: var(--lgr-hand); background: var(--lgr-hand-soft); color: var(--lgr-hand); }
+
+.lgr-passiert { padding: 12px 14px; border: 1px solid var(--lgr-rand); border-radius: 14px; background: var(--vp-c-bg, #f8fafc); }
+.lgr-passiert h3 { margin: 0 0 8px; font: 800 13px/1.3 var(--lgr-schrift); letter-spacing: .05em; text-transform: uppercase; color: var(--lgr-leise); }
+.lgr-passiert ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.lgr-passiert li { display: grid; grid-template-columns: 17px minmax(0, 1fr); gap: 10px; font: 500 14.5px/1.45 var(--lgr-schrift); }
+.lgr-passiert li svg { margin-top: 2px; color: var(--lgr-leise); }
+.lgr-warnung { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 10px; padding: 14px; border-radius: 14px; background: #fcebea; color: #b91c1c; font: 500 14.5px/1.45 var(--lgr-schrift); }
+.lgr-warnung p { margin: 0; }
+.lgr-warnung b { display: block; font-weight: 800; }
+.stn-blatt .btn.lgr-rot { background: var(--vp-c-destructive, #b91c1c); }
+.stn-blatt .btn.lgr-rot:hover { background: color-mix(in srgb, var(--vp-c-destructive, #b91c1c) 86%, #000); }
+
+/* ---- Mindestlast und Abstellen (Technik) ---- */
+.lgr-betrieb { display: grid; gap: 10px; padding: 14px; border: 1px solid var(--vp-c-border, #e2e8f0); border-radius: 14px; font: 500 14.5px/1.45 var(--vp-c-font, 'Plus Jakarta Sans', sans-serif); color: var(--vp-c-fg, #1e293b); }
+.lgr-betrieb h3 { margin: 0; font: 700 15px/1.35 var(--vp-c-font, 'Plus Jakarta Sans', sans-serif); }
+.lgr-betrieb dl { margin: 0; display: grid; gap: 6px; }
+.lgr-betrieb dl > div { display: grid; }
+.lgr-betrieb dt, .lgr-betrieb .feld p, .lgr-betrieb small { color: var(--vp-c-muted-fg, #475569); font-size: 13.5px; }
+.lgr-betrieb dd { margin: 0; font-weight: 700; }
+.lgr-betrieb .feld { display: grid; gap: 4px; }
+.lgr-betrieb .feld label { font-weight: 700; }
+.lgr-betrieb .feld p { margin: 0; }
+.lgr-betrieb .haken { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 10px; align-items: start; min-height: 44px; font-weight: 700; cursor: pointer; }
+.lgr-betrieb .haken input { width: 20px; height: 20px; margin: 1px 0 0; accent-color: var(--vp-action, #2c5282); }
+.lgr-betrieb .haken small { display: block; font-weight: 500; }
+
+/* ---- Die Karte „Anlagensteuerung“ mit Regler ---- */
+:is(.stn, .stn-blatt) .card.erz.mit-grenze { display: grid; gap: 0; padding-bottom: 0; overflow: hidden; }
+:is(.stn, .stn-blatt) .mit-grenze .erz-liste { margin: 0; }
+:is(.stn, .stn-blatt) .mit-grenze .erz-zeile.von-hand .ico { background: #efe9fd; color: #6d28d9; }
+:is(.stn, .stn-blatt) .mit-grenze .erz-balken { grid-column: 1 / -1; display: block; padding-top: 10px; }
+.lgr-technik { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; margin: 14px -14px 0; padding: 8px 14px; border: 0; border-top: 1px solid var(--vp-c-border, #e2e8f0); background: var(--vp-c-bg, #f8fafc); color: var(--vp-c-muted-fg, #475569); text-align: left; cursor: pointer; }
+:is(.stn, .stn-blatt) .lgr-technik { font: 600 14px/1.35 var(--vp-c-font, 'Plus Jakarta Sans', sans-serif); }
+.lgr-technik .weg { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.lgr-technik .weg svg { transition: transform var(--vp-motion-quick, 160ms) var(--vp-ease, ease); }
+.lgr-technik[aria-expanded='true'] .weg svg { transform: rotate(90deg); }
+.lgr-technik:focus-visible { outline-offset: -3px; }
+.lgr-technik-inhalt { display: grid; gap: 14px; margin: 0 -14px; padding: 2px 14px 16px; background: var(--vp-c-bg, #f8fafc); }
+.lgr-technik-inhalt > p { margin: 0; }
+@media (prefers-reduced-motion: reduce) { .lgr-technik .weg svg { transition: none; } }

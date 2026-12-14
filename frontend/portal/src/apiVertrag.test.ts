@@ -10,7 +10,7 @@ import { describe, expect, it } from 'vitest';
  * Geprüft werden Aufrufe `request<…>(\`/api/v1/…\`, { method })`, deren Pfad (Parameter als `{}`) im Vertrag steht; Pfade,
  * die der Vertrag nicht führt, prüft diese Datei nicht.
  */
-const QUELLEN = ['api.ts', 'apiVoll.ts'].map((datei) => ({
+const QUELLEN = ['api.ts', 'apiVoll.ts', 'leistungBegrenzenApi.ts'].map((datei) => ({
   datei,
   text: readFileSync(resolve(process.cwd(), 'src', datei), 'utf8'),
 }));

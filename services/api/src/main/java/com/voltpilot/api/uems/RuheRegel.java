@@ -1,6 +1,8 @@
 package com.voltpilot.api.uems;
 
+import com.voltpilot.api.interventions.GrenzeRegel;
 import com.voltpilot.api.interventions.Handeingriff;
+import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Optional;
@@ -16,7 +18,7 @@ import java.util.Optional;
  *
  * <ol>
  *   <li>{@link #zeileAbgelehnt} — was die Tabelle annimmt (Zwilling der CHECKs von
- *       {@code V20260914193000}, in ihrer Namensreihenfolge).
+ *       {@code V20260914193000} und {@code V20261214100000}, in ihrer Namensreihenfolge).
  *   <li>{@link #push} — was der Publisher in den Registry-Push schreibt: eine Ruhe trägt
  *       {@value #FELD_WIDERRUF} und für eine ältere Box ein rollierendes Ende.
  *   <li>{@link #ruht} — was die Box daraus macht (Zwilling von {@code entities.Registry.Paused} im
@@ -51,6 +53,7 @@ public final class RuheRegel {
     public enum Ablehnung {
         ENDE_PFLICHT("ende_pflicht", "device_override_ende_chk"),
         FUNKTION_OHNE_ENDE("funktion_ohne_ende", "device_override_funktion_ohne_ende_chk"),
+        GRENZE_OHNE_WERT("grenze_ohne_wert", "device_override_grenze_wert_chk"),
         FUNKTION_NUR_PAUSE("funktion_nur_pause", "device_override_herkunft_chk"),
         HERKUNFT_UNBEKANNT("herkunft_unbekannt", "device_override_herkunft_chk");
 
@@ -73,15 +76,21 @@ public final class RuheRegel {
 
     /**
      * Warum die Tabelle diese Zeile ablehnt, oder leer. Die Reihenfolge ist die Namensreihenfolge
-     * der CHECKs — Postgres meldet den ersten Verstoss in genau dieser Ordnung.
+     * der CHECKs — Postgres meldet den ersten Verstoss in genau dieser Ordnung. Die Grenze von Hand ({@link
+     * GrenzeRegel#ART}) darf ohne Ende stehen, braucht aber ihren Wert (kW, mindestens 0).
      */
-    public static Optional<Ablehnung> zeileAbgelehnt(String kind, String herkunft, Instant endsAt) {
+    public static Optional<Ablehnung> zeileAbgelehnt(String kind, String herkunft, Instant endsAt,
+            BigDecimal zielwert) {
         boolean funktion = HERKUNFT_FUNKTION.equals(herkunft);
-        if (endsAt == null && !funktion) {
+        boolean grenze = GrenzeRegel.ART.equals(kind);
+        if (endsAt == null && !funktion && !grenze) {
             return Optional.of(Ablehnung.ENDE_PFLICHT);
         }
         if (funktion && endsAt != null) {
             return Optional.of(Ablehnung.FUNKTION_OHNE_ENDE);
+        }
+        if (grenze && (zielwert == null || zielwert.signum() < 0)) {
+            return Optional.of(Ablehnung.GRENZE_OHNE_WERT);
         }
         if (herkunft != null && !funktion) {
             return Optional.of(Ablehnung.HERKUNFT_UNBEKANNT);

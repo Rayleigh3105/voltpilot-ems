@@ -65,6 +65,9 @@ type Befehl struct {
 	OnOff      *bool
 	Mode       string
 	Source     string
+	// Grund is the reason the core states itself ("" = derived from Source):
+	// hand for a person's limit (edge-entity command `grund`).
+	Grund string
 }
 
 func (b Befehl) wert(kommando string) (float64, bool) {
@@ -116,6 +119,15 @@ func GrundAus(source string) string {
 	return "keiner"
 }
 
+// grund is the stated reason when it is a word of the contract a command may
+// carry, else the one the source implies. Only hand is stated today.
+func (b Befehl) grund() string {
+	if b.Grund == "hand" {
+		return b.Grund
+	}
+	return GrundAus(b.Source)
+}
+
 // WuenscheAus turns a granted command into the wishes per Stellplatz: every
 // released capability whose command carries a value. Rounded half away from
 // zero into the picture's whole units; values outside int32 are no wish.
@@ -134,7 +146,7 @@ func WuenscheAus(b Befehl, faehigkeiten []Faehigkeit) map[int]Wunsch {
 		if w < math.MinInt32+1 || w > s32Max-1 {
 			continue
 		}
-		out[f.Platz] = Wunsch{Art: ka.art, Wert: int32(w), Grund: GrundAus(b.Source)}
+		out[f.Platz] = Wunsch{Art: ka.art, Wert: int32(w), Grund: b.grund()}
 	}
 	return out
 }

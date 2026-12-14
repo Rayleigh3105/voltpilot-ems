@@ -253,6 +253,7 @@ func (r *Runtime) onEntityCommand(topic string, payload []byte) {
 	var doc struct {
 		ControlEnabled bool   `json:"control_enabled"`
 		Source         string `json:"source"`
+		Grund          string `json:"grund"`
 		Commands       struct {
 			SetpointKw *float64 `json:"setpoint_kw"`
 			SetpointC  *float64 `json:"setpoint_c"`
@@ -270,7 +271,7 @@ func (r *Runtime) onEntityCommand(topic string, payload []byte) {
 		c := doc.Commands
 		r.koppelBefehl[id] = koppelBefehl{frei: doc.ControlEnabled, befehl: koppelbild.Befehl{SetpointKw: c.SetpointKw,
 			SetpointC: c.SetpointC, LimitKw: c.LimitKw, LimitPct: c.LimitPct, OnOff: c.OnOff, Mode: c.Mode,
-			Source: doc.Source}}
+			Source: doc.Source, Grund: doc.Grund}}
 	}
 	if st := r.koppel[id]; st != nil {
 		st.Geaendert()

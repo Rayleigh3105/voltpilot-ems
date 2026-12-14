@@ -93,6 +93,20 @@ public class KoppelbildService {
         this.uhr = uhr;
     }
 
+    /** Mit der Freigabe der Leistungsgrenze endet auch eine Grenze von Hand; ohne Spring (Unit-Tests) nicht verdrahtet. */
+    private LeistungsgrenzeService grenzen;
+
+    @Autowired(required = false)
+    void setGrenzen(LeistungsgrenzeService grenzen) {
+        this.grenzen = grenzen;
+    }
+
+    private void grenzeBeenden(UUID geraetId) {
+        if (grenzen != null) {
+            grenzen.freigabeEntfallen(geraetId);
+        }
+    }
+
     // ------------------------------------------------------------------ ansehen
 
     /** Das Koppelbild einer Anlagensteuerung der Anlage; eine fremde oder umzäunte ist 404. */
@@ -258,6 +272,7 @@ public class KoppelbildService {
             if (faellt) {
                 audit.append(s.siteId(), s.entityId(), "switch_revoked", null, null, SYSTEM,
                         "Stellplatz " + platz + ": Freigabe entfällt, das Angebot hat sich geändert");
+                grenzeBeenden(geraetId);
             }
             audit.append(s.siteId(), s.entityId(), "switch_tested", null, null, subject, "Stellplatz " + platz + ": "
                     + (bestanden ? "bestanden" : "nicht bestanden") + ", Testwert " + wert + " ("
@@ -395,6 +410,7 @@ public class KoppelbildService {
                 return false;
             }
             audit.append(s.siteId(), s.entityId(), "switch_revoked", null, null, subject, "Stellplatz " + platz);
+            grenzeBeenden(geraetId);
             return true;
         }));
         if (widerrufen) {
@@ -427,6 +443,9 @@ public class KoppelbildService {
                         geraetId);
                 gefallen = true;
             }
+        }
+        if (gefallen) {
+            grenzeBeenden(geraetId);
         }
         return gefallen;
     }

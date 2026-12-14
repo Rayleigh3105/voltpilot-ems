@@ -19,6 +19,7 @@ public final class ErzeugerVorgabenDto {
      * Eine Vorgabe. {@code teNr} null = die ganze Anlage; {@code ende} null = läuft (belegt bis {@code gesehenBis}).
      * {@code energieKwh} ist die geschätzt nicht erzeugte Energie nach {@code methode} (null = ohne Grundlage, 0 nur
      * bei „nicht bindend“), {@code wertEur} ihre Euro-Schätzung zu den Preisen der Anlage (null ohne Preisgrundlage).
+     * {@code vonHand} trägt nur eine Grenze, die jemand im Portal gesetzt hat; eine Hand-Vorgabe ohne ihn kam von vor Ort.
      */
     @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
     public record Vorgabe(
@@ -47,7 +48,15 @@ public final class ErzeugerVorgabenDto {
             boolean neustart,
             Integer zaehlerBeginn,
             Integer zaehlerEnde,
-            List<String> gruende) {}
+            List<String> gruende,
+            VonHand vonHand) {}
+
+    /**
+     * Wer die Grenze gesetzt hat, bis wann sie gilt ({@code giltBis} null = bis jemand sie aufhebt) und wie sie endete:
+     * {@code aufgehoben} · {@code ersetzt} · {@code abgelaufen} · {@code freigabe_entfallen}, null = läuft.
+     */
+    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
+    public record VonHand(String person, OffsetDateTime giltBis, String beendetWie, String beendetVon) {}
 
     /** Eine Datenlücke, über die der Zähler des Urhebers mehr Vorgaben zählt, als gesehen wurden. */
     @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)

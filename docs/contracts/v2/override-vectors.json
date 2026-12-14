@@ -11,12 +11,22 @@
     "  Go    edge-app/core entities.Registry.Paused        ← Blöcke `push` (als Registry-Push geparst), `box`, `box_alt`",
     "Wer die Regel ändert, ändert ALLE drei UND diese Datei.",
     "",
+    "Seit Fassung 1.1 stehen hier auch die Vektoren der GRENZE VON HAND (kind = erzeugung_begrenzen,",
+    "Entscheid vom 14.12.2026): ein Mensch begrenzt die Leistung einer Anlagensteuerung, auf Zeit oder",
+    "bis er sie aufhebt. Ihre Leser:",
+    "  DB    services/api  V20261214100000 (CHECKs)        ← Block `zeilen`",
+    "  Java  services/api  interventions/GrenzeRegel       ← Blöcke `grenze_auftrag`, `grenze_erneuerung`, `grenze_sperre`",
+    "  Go    edge-app/core agent/koppel_hand_test.go       ← Block `grenze_auftrag` (durch den echten Weg der Box)",
+    "Das Portal rechnet die Sperre nicht selbst, es liest sie aus GET …/leistungsgrenze.",
+    "",
     "═══ ZEILEN (was die Tabelle annimmt) ═══",
     "  · Herkunft leer = Handeingriff (Bestand von V20260845000000): Ende PFLICHT, jede Art.",
     "  · Herkunft „funktion“: NUR kind = pause, und IMMER ohne Ende. Eine Pause MIT Ende ist",
     "    nach funktion-zustand-vectors.json (`ruhe_eintrag`) ein Handeingriff, kein Anhalten.",
+    "  · erzeugung_begrenzen: Komponente und Wert (`target_value`, kW ≥ 0) PFLICHT, das Ende darf fehlen.",
     "  · Prüfreihenfolge = Namensreihenfolge der CHECKs (so meldet Postgres den ersten Verstoß):",
-    "    device_override_ende_chk → device_override_funktion_ohne_ende_chk → device_override_herkunft_chk.",
+    "    device_override_ende_chk → device_override_funktion_ohne_ende_chk →",
+    "    device_override_grenze_wert_chk → device_override_herkunft_chk.",
     "",
     "═══ PUSH (was der Publisher in den Registry-Push schreibt) ═══",
     "  · keine Pause → KEIN Feld (byte-gleich zu vorher).",
@@ -33,16 +43,30 @@
     "  · Was die Ruhe NICHT berührt (beide Boxen): Messen, Guard-Kette, § 14a, Abregelung,",
     "    Einspeise-Wache und jeder Wunsch über der Markt-Klasse (contract, grid, safety).",
     "",
+    "═══ GRENZE VON HAND (kind = erzeugung_begrenzen) ═══",
+    "  · `grenze_auftrag`: der Umschlag auf …/v2/desired. `ttl_s` = Restdauer, höchstens 4 h (Kappe D-5);",
+    "    ohne Ende immer 4 h. Er geht nur an eine Box mit der Fähigkeit koppel_hand.",
+    "  · `grenze_erneuerung`: neu gesendet wird, was älter als `grenze_erneuern_nach_s` (1 h) ist und noch",
+    "    gilt. So hält die Box die Grenze ohne Cloud noch mindestens 3 h, nie über das Ende hinaus.",
+    "  · `grenze_sperre`: solange der Netzbetreiber begrenzt (n_bits Bit 2) oder abgeschaltet hat (Bit 3),",
+    "    nimmt niemand eine neue Grenze an. Bit 0 (gültig) spielt keine Rolle. Ein fehlender, älterer als",
+    "    `sperre_aktuell_bis_s` oder nicht guter Wert heißt gesperrt: unbekannt ist kein „frei“.",
+    "    Aufheben geht immer.",
+    "",
     "Additiv: kein bestehendes Feld, kein Topic, keine schema_version ändert sich; der",
     "Katalog-Laufzeitstand (RUNTIME_VERSION) ist unberührt. Wirkt an einer echten Box erst",
     "mit einem Edge-Release."
   ],
-  "fassung": "1.0",
+  "fassung": "1.1",
   "herkunft": "UEMS AP-01 §6.1 „Vertrag Box (additiv)“ + §6.2, Regel R0, Entscheid E7 = A (10.09.2026); Steuerung Stufe 4 (V20260845000000, B5/B6).",
   "konstanten": {
     "ende_fuer_aeltere_box_s": 14400,
     "erneuern_nach_s": 10800,
-    "takt_s": 600
+    "takt_s": 600,
+    "grenze_erneuern_nach_s": 3600,
+    "grenze_mindestdauer_s": 900,
+    "grenze_hoechstdauer_s": 86400,
+    "sperre_aktuell_bis_s": 120
   },
   "zeilen": [
     {
@@ -104,6 +128,42 @@
       "why": "Zwei Verstöße (Funktion mit Ende UND an einer Komponente): gemeldet wird funktion_ohne_ende vor herkunft.",
       "input": { "kind": "speicher_halten", "herkunft": "funktion", "mit_komponente": true, "ends_at": "2026-12-01T10:00:00Z" },
       "expected": { "zulaessig": false, "grund": "funktion_ohne_ende", "constraint": "device_override_funktion_ohne_ende_chk" }
+    },
+    {
+      "name": "grenze-auf-zeit",
+      "why": "Ein Mensch begrenzt den Motor auf 60 kW bis 10:00 Uhr.",
+      "input": { "kind": "erzeugung_begrenzen", "herkunft": null, "mit_komponente": true, "ends_at": "2026-12-01T10:00:00Z", "target_value": 60 },
+      "expected": { "zulaessig": true, "grund": null, "constraint": null }
+    },
+    {
+      "name": "grenze-bis-ich-sie-aufhebe",
+      "why": "Entscheid E4 = A vom 14.12.2026: nur diese Art von Hand darf ohne Ende stehen.",
+      "input": { "kind": "erzeugung_begrenzen", "herkunft": null, "mit_komponente": true, "ends_at": null, "target_value": 60 },
+      "expected": { "zulaessig": true, "grund": null, "constraint": null }
+    },
+    {
+      "name": "grenze-null-kw",
+      "why": "0 kW ist „Motor aus“ und ein Wert, kein fehlender.",
+      "input": { "kind": "erzeugung_begrenzen", "herkunft": null, "mit_komponente": true, "ends_at": "2026-12-01T10:00:00Z", "target_value": 0 },
+      "expected": { "zulaessig": true, "grund": null, "constraint": null }
+    },
+    {
+      "name": "grenze-ohne-wert-abgelehnt",
+      "why": "Unbekannt ist keine Null: ohne Zahl gibt es keine Grenze.",
+      "input": { "kind": "erzeugung_begrenzen", "herkunft": null, "mit_komponente": true, "ends_at": null, "target_value": null },
+      "expected": { "zulaessig": false, "grund": "grenze_ohne_wert", "constraint": "device_override_grenze_wert_chk" }
+    },
+    {
+      "name": "grenze-unter-null-abgelehnt",
+      "why": "Eine Grenze begrenzt die Erzeugung; ein negativer Wert hat keine Bedeutung.",
+      "input": { "kind": "erzeugung_begrenzen", "herkunft": null, "mit_komponente": true, "ends_at": "2026-12-01T10:00:00Z", "target_value": -1 },
+      "expected": { "zulaessig": false, "grund": "grenze_ohne_wert", "constraint": "device_override_grenze_wert_chk" }
+    },
+    {
+      "name": "funktion-setzt-nie-eine-grenze",
+      "why": "Die Funktion ruht die ganze Anlage; eine Grenze setzt immer ein Mensch.",
+      "input": { "kind": "erzeugung_begrenzen", "herkunft": "funktion", "mit_komponente": true, "ends_at": null, "target_value": 60 },
+      "expected": { "zulaessig": false, "grund": "funktion_nur_pause", "constraint": "device_override_herkunft_chk" }
     }
   ],
   "push": [
@@ -214,6 +274,172 @@
       "why": "Der nächste Takt schiebt das Ende der älteren Box weiter, lange bevor es erreicht ist.",
       "input": { "zuletzt_gesendet": "2026-12-01T08:00:00Z", "jetzt": "2026-12-01T11:00:01Z" },
       "expected": { "faellig": true }
+    }
+  ],
+  "grenze_auftrag": [
+    {
+      "name": "eine-stunde",
+      "why": "60 kW für eine Stunde: die Box hält genau bis zum Ende.",
+      "input": { "entity_id": "7a1c2f00-5b1e-4c0a-9d3e-000000000001", "wert_kw": 60, "ends_at": "2026-12-14T13:10:00Z", "jetzt": "2026-12-14T12:10:00Z" },
+      "expected": {
+        "umschlag": {
+          "schema_version": "1.0", "entity_id": "7a1c2f00-5b1e-4c0a-9d3e-000000000001", "request_id": "override:7a1c2f00-5b1e-4c0a-9d3e-000000000001:1797250200",
+          "source": { "kind": "local-ui" }, "priority": "flow", "override": true, "ttl_s": 3600, "issued_at": "2026-12-14T12:10:00Z",
+          "command": { "type": "limit_kw", "value": 60 }
+        },
+        "box": { "limit_kw": 60, "rang": 75, "grund": "hand" }
+      }
+    },
+    {
+      "name": "zehn-stunden-gekappt",
+      "why": "Länger als 4 h sendet die Cloud nie; sie erneuert stündlich.",
+      "input": { "entity_id": "7a1c2f00-5b1e-4c0a-9d3e-000000000001", "wert_kw": 60, "ends_at": "2026-12-14T22:10:00Z", "jetzt": "2026-12-14T12:10:00Z" },
+      "expected": {
+        "umschlag": {
+          "schema_version": "1.0", "entity_id": "7a1c2f00-5b1e-4c0a-9d3e-000000000001", "request_id": "override:7a1c2f00-5b1e-4c0a-9d3e-000000000001:1797250200",
+          "source": { "kind": "local-ui" }, "priority": "flow", "override": true, "ttl_s": 14400, "issued_at": "2026-12-14T12:10:00Z",
+          "command": { "type": "limit_kw", "value": 60 }
+        },
+        "box": { "limit_kw": 60, "rang": 75, "grund": "hand" }
+      }
+    },
+    {
+      "name": "ohne-ende",
+      "why": "„Bis ich sie aufhebe“: immer 4 h, stündlich neu. Fällt die Cloud aus, endet die Grenze nach 3 bis 4 h.",
+      "input": { "entity_id": "7a1c2f00-5b1e-4c0a-9d3e-000000000001", "wert_kw": 45.5, "ends_at": null, "jetzt": "2026-12-14T12:10:00Z" },
+      "expected": {
+        "umschlag": {
+          "schema_version": "1.0", "entity_id": "7a1c2f00-5b1e-4c0a-9d3e-000000000001", "request_id": "override:7a1c2f00-5b1e-4c0a-9d3e-000000000001:1797250200",
+          "source": { "kind": "local-ui" }, "priority": "flow", "override": true, "ttl_s": 14400, "issued_at": "2026-12-14T12:10:00Z",
+          "command": { "type": "limit_kw", "value": 45.5 }
+        },
+        "box": { "limit_kw": 45.5, "rang": 75, "grund": "hand" }
+      }
+    },
+    {
+      "name": "motor-aus",
+      "why": "0 kW ist eine Grenze wie jede andere.",
+      "input": { "entity_id": "7a1c2f00-5b1e-4c0a-9d3e-000000000001", "wert_kw": 0, "ends_at": "2026-12-14T12:40:00Z", "jetzt": "2026-12-14T12:10:00Z" },
+      "expected": {
+        "umschlag": {
+          "schema_version": "1.0", "entity_id": "7a1c2f00-5b1e-4c0a-9d3e-000000000001", "request_id": "override:7a1c2f00-5b1e-4c0a-9d3e-000000000001:1797250200",
+          "source": { "kind": "local-ui" }, "priority": "flow", "override": true, "ttl_s": 1800, "issued_at": "2026-12-14T12:10:00Z",
+          "command": { "type": "limit_kw", "value": 0 }
+        },
+        "box": { "limit_kw": 0, "rang": 75, "grund": "hand" }
+      }
+    }
+  ],
+  "grenze_erneuerung": [
+    {
+      "name": "grenze-nie-gesendet-ist-faellig",
+      "why": "Ohne Sende-Stempel wird sofort gesendet.",
+      "input": { "zuletzt_gesendet": null, "ends_at": null, "jetzt": "2026-12-14T12:10:00Z" },
+      "expected": { "faellig": true, "ttl_s": 14400 }
+    },
+    {
+      "name": "grenze-ohne-ende-nach-einer-stunde",
+      "why": "Ohne Ende gilt weiter dieselbe Stunde.",
+      "input": { "zuletzt_gesendet": "2026-12-14T11:10:00Z", "ends_at": null, "jetzt": "2026-12-14T12:10:00Z" },
+      "expected": { "faellig": true, "ttl_s": 14400 }
+    },
+    {
+      "name": "grenze-ohne-ende-frisch",
+      "why": "Eine Sekunde vor der Stunde noch nicht.",
+      "input": { "zuletzt_gesendet": "2026-12-14T11:10:01Z", "ends_at": null, "jetzt": "2026-12-14T12:10:00Z" },
+      "expected": { "faellig": false, "ttl_s": null }
+    },
+    {
+      "name": "grenze-auf-zeit-nach-einer-stunde",
+      "why": "Die Restdauer zählt, nicht die 4 h.",
+      "input": { "zuletzt_gesendet": "2026-12-14T11:00:00Z", "ends_at": "2026-12-14T14:10:00Z", "jetzt": "2026-12-14T12:10:00Z" },
+      "expected": { "faellig": true, "ttl_s": 7200 }
+    },
+    {
+      "name": "grenze-abgelaufen-nie",
+      "why": "Das Ende ist vorbei: nie wieder senden, auch nicht als Nachzügler.",
+      "input": { "zuletzt_gesendet": "2026-12-14T09:00:00Z", "ends_at": "2026-12-14T12:10:00Z", "jetzt": "2026-12-14T12:10:00Z" },
+      "expected": { "faellig": false, "ttl_s": null }
+    }
+  ],
+  "grenze_sperre": [
+    {
+      "name": "frei",
+      "why": "Verbindung steht, der Netzbetreiber gibt nichts vor.",
+      "input": { "n_bits": { "wert": 2, "alter_s": 5, "qualitaet": "good" } },
+      "expected": { "gesperrt": false, "grund": null }
+    },
+    {
+      "name": "gueltige-vorgabe-ohne-begrenzung",
+      "why": "Bit 0 und 1: eine gültige Vorgabe von 100 % begrenzt nicht.",
+      "input": { "n_bits": { "wert": 3, "alter_s": 5, "qualitaet": "good" } },
+      "expected": { "gesperrt": false, "grund": null }
+    },
+    {
+      "name": "netzbetreiber-begrenzt",
+      "why": "Bit 2.",
+      "input": { "n_bits": { "wert": 7, "alter_s": 5, "qualitaet": "good" } },
+      "expected": { "gesperrt": true, "grund": "netzbetreiber" }
+    },
+    {
+      "name": "begrenzt-ohne-gueltige-vorgabe",
+      "why": "Bit 2 ohne Bit 0 (Vektor E10 abschnitte-ungueltig des Registerbilds): trotzdem gesperrt.",
+      "input": { "n_bits": { "wert": 4, "alter_s": 5, "qualitaet": "good" } },
+      "expected": { "gesperrt": true, "grund": "netzbetreiber" }
+    },
+    {
+      "name": "not-aus",
+      "why": "Bit 3.",
+      "input": { "n_bits": { "wert": 8, "alter_s": 5, "qualitaet": "good" } },
+      "expected": { "gesperrt": true, "grund": "not_aus" }
+    },
+    {
+      "name": "not-aus-vor-begrenzung",
+      "why": "Beide Bits: der Not-Aus ist die stärkere Aussage.",
+      "input": { "n_bits": { "wert": 15, "alter_s": 5, "qualitaet": "good" } },
+      "expected": { "gesperrt": true, "grund": "not_aus" }
+    },
+    {
+      "name": "cosphi-sperrt-nicht",
+      "why": "Bit 4 (cos φ) begrenzt keine Wirkleistung.",
+      "input": { "n_bits": { "wert": 19, "alter_s": 5, "qualitaet": "good" } },
+      "expected": { "gesperrt": false, "grund": null }
+    },
+    {
+      "name": "gerade-noch-aktuell",
+      "why": "120 s alt ist noch aktuell.",
+      "input": { "n_bits": { "wert": 2, "alter_s": 120, "qualitaet": "good" } },
+      "expected": { "gesperrt": false, "grund": null }
+    },
+    {
+      "name": "veraltet",
+      "why": "Wer gerade begrenzt, ist unbekannt.",
+      "input": { "n_bits": { "wert": 2, "alter_s": 121, "qualitaet": "good" } },
+      "expected": { "gesperrt": true, "grund": "unbekannt" }
+    },
+    {
+      "name": "veraltet-und-begrenzt",
+      "why": "Auch die alte Begrenzung ist keine Aussage über jetzt: unbekannt.",
+      "input": { "n_bits": { "wert": 7, "alter_s": 600, "qualitaet": "good" } },
+      "expected": { "gesperrt": true, "grund": "unbekannt" }
+    },
+    {
+      "name": "kein-wert",
+      "why": "Nie gelesen.",
+      "input": { "n_bits": null },
+      "expected": { "gesperrt": true, "grund": "unbekannt" }
+    },
+    {
+      "name": "ungueltiger-wert",
+      "why": "Die Lesung kam, trägt aber keinen Wert.",
+      "input": { "n_bits": { "wert": null, "alter_s": 5, "qualitaet": "invalid" } },
+      "expected": { "gesperrt": true, "grund": "unbekannt" }
+    },
+    {
+      "name": "schlechte-qualitaet",
+      "why": "Ein Wert ohne gute Qualität zählt nicht.",
+      "input": { "n_bits": { "wert": 2, "alter_s": 5, "qualitaet": "device_error" } },
+      "expected": { "gesperrt": true, "grund": "unbekannt" }
     }
   ]
 }

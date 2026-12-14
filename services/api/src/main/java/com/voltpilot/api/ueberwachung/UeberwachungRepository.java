@@ -90,6 +90,11 @@ public class UeberwachungRepository {
         return jdbc.queryForList("SELECT DISTINCT site_id FROM steuerlogik WHERE zustand = 'scharf'", UUID.class);
     }
 
+    /** Anlagen, deren Leistung schon einmal jemand im Portal begrenzt hat (Aussaat von {@code erzeuger.grenze_von_hand}). */
+    public List<UUID> anlagenMitGrenzeVonHand() {
+        return jdbc.queryForList("SELECT DISTINCT site_id FROM grenze_von_hand", UUID.class);
+    }
+
     /** Anlagen mit einem Direktvermarktungs-Anschluss über den Entwurf hinaus (Aussaat der §6-Alarme). */
     public List<UUID> anlagenMitDirektvermarktung() {
         return jdbc.queryForList("SELECT DISTINCT site_id FROM direktvermarktung "

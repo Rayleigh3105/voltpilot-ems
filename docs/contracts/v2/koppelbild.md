@@ -433,6 +433,14 @@ Ohne gewährtes Kommando trägt der Stellplatz keinen Wunsch (`failsafe: release
 Sind die Schalter der Box für die Steuerung zu, schreibt sie Lebenszeichen ohne Wunsch und `steuerung_frei` 0.
 Wünsche kommen wie bei jedem Gerät aus Fahrplan, Regeln, Steuerlogik und Handeingriff; die Grenze der Erzeugung aus dem Fahrplan (`pv_limit_kw`) geht an einen freigegebenen `limit_w`-Stellplatz auf `erzeugung_gesamt`.
 
+**Eingriff von Hand** (Fähigkeit `koppel_hand`, [supports](./edge-supports.md)).
+Ein Eingriff von Hand trägt Grund 4 `hand`.
+Er ist ein Auftrag `local-ui` mit `override` und dem Kommando `limit_kw` (Rang 75, [Schiedsrichter](./edge-desired-arbitration.md#handeingriff-d-6a); Umschlag, Dauer und Erneuern: [override-vectors.json](./override-vectors.json)), und seine Erlaubnis ist die Freigabe der Leistungsgrenze: ohne freigegebenen `limit_w`-Stellplatz verwirft die Box ihn, der Verbraucherschalter `VP_CONSUMER_CONTROL_ENABLED` spielt keine Rolle.
+Aufheben lässt die Box immer durch.
+Für ihn gilt nur der Hauptschalter `VP_CONTROL_ENABLED`; die Modellfreigabe des Wechselrichters gehört zum Wechselrichter, nicht zur SPS.
+Der Grund reist als additives Feld `grund` im gewährten Kommando ([edge-entity](./edge-entity.schema.json)), weil `source` nur `desired` sagt.
+Der Vorrang des Netzbetreibers bleibt in der SPS: sie nimmt die strengere Grenze, auch ohne Box und ohne Internet.
+
 **Schalt-Test.**
 Ein Schalt-Test schreibt für 60 s einen Testwert auf genau einen Stellplatz (Grund `test`, `e_bits` `probe`) und hat in dieser Zeit Vorrang vor dem Schiedsrichter; danach gilt wieder dessen Kommando.
 Sein Beleg ist die Quittung: `q_urteil` und `q_wirksam` zur Folge des Testwunschs.

@@ -175,6 +175,8 @@ const ZUSTANDSWORT: Record<string, string> = {
   keine_freigabe: 'ohne Freigabe für VoltPilot',
   einer: 'nur die Box schreibt',
   zweiter_schreiber: 'ein zweites Programm schreibt',
+  // „Leistung begrenzen“: die Grenze von Hand.
+  ohne_grenze: 'ohne Grenze von Hand',
 };
 
 /** Die Schwellen der Erzeuger-Vorlagen als Felder (EZ-11): Beschriftung und Einheit je Schwelle. */

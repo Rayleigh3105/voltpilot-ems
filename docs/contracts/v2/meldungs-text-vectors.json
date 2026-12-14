@@ -1027,6 +1027,61 @@
         "entwarnung": null,
         "entwarnung_mail": null
       }
+    },
+    {
+      "name": "Leistung begrenzen: Grenze von Hand wird nicht eingehalten (ab Werk)",
+      "jetzt": "2026-12-14T09:20:00Z",
+      "jetzt_entwarnung": "2026-12-14T09:50:00Z",
+      "kennzeichen": "AL-2026-000041",
+      "eingabe": {
+        "wertart": "erzeuger.grenze_von_hand",
+        "herkunft": "ab_werk",
+        "regelName": "Grenze von Hand wird nicht eingehalten",
+        "schwere": "warnung",
+        "bezugArt": "anlage",
+        "ort": "Biogas Lindenberg",
+        "bedingung": {
+          "art": "zustand",
+          "ziel": [
+            "folgt_nicht"
+          ],
+          "dauer_s": 300,
+          "erholen_s": 300
+        },
+        "wert": {
+          "zahl": null,
+          "einheit": null,
+          "zustand": "folgt_nicht",
+          "satz": "Der Motor läuft mit 80,5 kW, von Hand sind höchstens 60,0 kW gesetzt."
+        },
+        "beginn": "2026-12-14T09:10:00Z",
+        "ende": "2026-12-14T09:45:00Z"
+      },
+      "erwartet": {
+        "ausgeloest": {
+          "titel": "Biogas Lindenberg: Grenze von Hand wird nicht eingehalten",
+          "saetze": [
+            "Seit 10:10 Uhr: Der Motor läuft mit 80,5 kW, von Hand sind höchstens 60,0 kW gesetzt.",
+            "Meist übernimmt die Steuerung vor Ort die Grenze nicht.",
+            "Sehen Sie unter Steuerung nach, ob die Grenze angenommen wurde. Hält das an, sagen Sie Ihrem Installateur Bescheid."
+          ],
+          "betreff": "Biogas Lindenberg: Grenze von Hand wird nicht eingehalten",
+          "pushTitel": "Biogas Lindenberg · Grenze von Hand wird nicht eingehalten",
+          "pushText": "Seit 10:10 Uhr liegt die Leistung über der Grenze von Hand. Tippen für Einzelheiten."
+        },
+        "mail": "Seit 10:10 Uhr: Der Motor läuft mit 80,5 kW, von Hand sind höchstens 60,0 kW gesetzt.\nMeist übernimmt die Steuerung vor Ort die Grenze nicht.\nSehen Sie unter Steuerung nach, ob die Grenze angenommen wurde. Hält das an, sagen Sie Ihrem Installateur Bescheid.\n\nAnsehen: https://portal.voltpilot.example/#/meldungen?meldung=AL-2026-000041\nLeiser stellen oder abmelden: https://portal.voltpilot.example/#/meldungen?reiter=einstellen\n\nMeldung AL-2026-000041\n",
+        "entwarnung": {
+          "titel": "Biogas Lindenberg: Grenze von Hand wird nicht mehr überschritten",
+          "saetze": [
+            "Seit 10:45 Uhr liegt die Leistung nicht mehr über einer Grenze von Hand.",
+            "Das dauerte 35 Minuten."
+          ],
+          "betreff": "Biogas Lindenberg: Grenze von Hand wird nicht mehr überschritten",
+          "pushTitel": "Biogas Lindenberg · Grenze von Hand wird nicht mehr überschritten",
+          "pushText": "Seit 10:45 Uhr liegt die Leistung nicht mehr über einer Grenze von Hand."
+        },
+        "entwarnung_mail": "Seit 10:45 Uhr liegt die Leistung nicht mehr über einer Grenze von Hand.\nDas dauerte 35 Minuten.\n\nAnsehen: https://portal.voltpilot.example/#/meldungen?meldung=AL-2026-000041\nLeiser stellen oder abmelden: https://portal.voltpilot.example/#/meldungen?reiter=einstellen\n\nMeldung AL-2026-000041\n"
+      }
     }
   ],
   "zeit": [

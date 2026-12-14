@@ -50,6 +50,14 @@ public class UeberwachungsLaeufer {
         this.beendete = beendete;
     }
 
+    /** Die tägliche Erinnerung an eine Grenze von Hand ohne Ende. */
+    private GrenzeErinnerungService grenzeErinnerung;
+
+    @Autowired(required = false)
+    void setGrenzeErinnerung(GrenzeErinnerungService grenzeErinnerung) {
+        this.grenzeErinnerung = grenzeErinnerung;
+    }
+
     /**
      * Rückstand des Läufers (Scheibe 2, §6.7 Risiko "Last": "die Auswertung wächst mit der Zahl
      * überwachter Reihen ... den Rückstand des Läufers als Betriebsmetrik führen"): Sekunden seit
@@ -111,6 +119,9 @@ public class UeberwachungsLaeufer {
                 erledigt += l.erledigt();
                 erinnerung.lauf(jetzt);
                 zusammenfassung.lauf(jetzt);
+                if (grenzeErinnerung != null) {
+                    grenzeErinnerung.lauf(jetzt);
+                }
             } catch (RuntimeException e) {
                 log.error("Überwachung: Takt für Kundenbereich {} gescheitert, nichts eingetragen: {}", tenant,
                         e.toString(), e);

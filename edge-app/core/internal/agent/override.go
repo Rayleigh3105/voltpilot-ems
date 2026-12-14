@@ -30,6 +30,11 @@ import (
 // inverter instead: VP_CONTROL_ENABLED plus the model certification, the same
 // two gates the plan's own setpoints pass. Hanging the battery on the CONSUMER
 // flag would have made the storage intervention dead on every plant.
+// A LIMIT ON A PLANT CONTROLLER (capability koppel_hand, koppelbild.md §15
+// "Eingriff von Hand") hangs on the RELEASE of its Stellplatz: the customer
+// tested and released exactly this limit on this controller, and the
+// controller decides itself. The consumer switch is off as shipped and says
+// nothing about it.
 // An UNKNOWN entity keeps the strict (both-flags) gate: what we cannot
 // classify we do not widen.
 func (a *Agent) onDesiredDownlink(payload []byte) {
@@ -41,11 +46,14 @@ func (a *Agent) onDesiredDownlink(payload []byte) {
 		EntityID  string `json:"entity_id"`
 		Withdraw  bool   `json:"withdraw"`
 		RequestID string `json:"request_id"`
+		Command   struct {
+			Type string `json:"type"`
+		} `json:"command"`
 	}
 	if err := json.Unmarshal(payload, &env); err != nil || env.EntityID == "" {
 		return
 	}
-	if !a.desiredDownlinkAllowed(env.EntityID) {
+	if !a.desiredDownlinkAllowed(env.EntityID, env.Command.Type, env.Withdraw) {
 		return
 	}
 	// Schaltspur (consumer_trace.go): the request_id carries the portal's trace id.
@@ -89,12 +97,19 @@ func (a *Agent) onDesiredDownlink(payload []byte) {
 
 // desiredDownlinkAllowed is the entity-dependent half of the Stufe-4 gate
 // (§3.7 B3): storage rides VP_CONTROL_ENABLED + the model certification (the
-// caller already checked the former), everything else keeps needing the
-// consumer master switch.
-func (a *Agent) desiredDownlinkAllowed(entityID string) bool {
+// caller already checked the former), a limit on a plant controller rides the
+// release of its Stellplatz (the registry declares limit_kw only then) and
+// ending it is always allowed, everything else keeps needing the consumer
+// master switch.
+func (a *Agent) desiredDownlinkAllowed(entityID, command string, withdraw bool) bool {
 	a.entMu.Lock()
 	e := a.entRegistry.Find(entityID)
 	a.entMu.Unlock()
+	if e != nil && e.Type == entities.TypeAnlagensteuerung {
+		if withdraw || (command == entities.CmdLimitKw && e.Supports(entities.CmdLimitKw)) {
+			return true
+		}
+	}
 	if e != nil && e.Type == entities.TypeBatteryHybrid {
 		a.invMu.Lock()
 		family := ""

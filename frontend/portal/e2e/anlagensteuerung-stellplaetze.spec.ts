@@ -52,7 +52,7 @@ for (const breite of BREITEN) {
     const fehler = await oeffne(page, breite, 'fall=buettner&flaeche=steuerung&koppel=1');
     const abschnitt = page.getByTestId('koppel-stellplaetze');
     await expect(abschnitt.getByRole('heading', { name: 'Was VoltPilot hier steuern darf' })).toBeVisible();
-    await expect(abschnitt.getByTestId('koppel-kopf')).toHaveText('Die Steuerung nimmt Wünsche der Box an.');
+    await expect(abschnitt.getByTestId('koppel-kopf')).toHaveText('Die Steuerung ist bereit.');
     const plaetze = abschnitt.getByTestId('koppel-stellplatz');
     await expect(plaetze).toHaveCount(3);
     await expect(plaetze.nth(0)).toContainText(/Von VoltPilot\s*159,0\s?kW · Fahrplan/);

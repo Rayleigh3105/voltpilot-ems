@@ -58,7 +58,7 @@ describe('Abschnitt Stellplätze', () => {
   it('Kopf mit Lage, Frist und Bibliothek; je Stellplatz Angebot und drei getrennte Zeilen', () => {
     zeige();
     expect(screen.getByRole('heading', { name: 'Was VoltPilot hier steuern darf' })).toBeInTheDocument();
-    expect(screen.getByTestId('koppel-kopf')).toHaveTextContent('Die Steuerung nimmt Wünsche der Box an.');
+    expect(screen.getByTestId('koppel-kopf')).toHaveTextContent('Die Steuerung ist bereit.');
     expect(screen.getByText('Frist: gilt noch 58 s')).toBeInTheDocument();
     expect(screen.getByText('Bibliothek 1.0')).toBeInTheDocument();
 

@@ -16,11 +16,13 @@ import { GeraetBuehne } from '../components/GeraetBuehne';
 import { GeraetRahmen, type BausteinInhalt, type MenueEintrag } from '../components/GeraetRahmen';
 import { MiniBarSpark, type MiniMark } from '../components/MiniChart';
 import { EinheitForm } from '../components/NetzVermarktungFormen';
+import { GrenzeBalken, GrenzeMarke, LeistungBegrenzen } from '../components/LeistungBegrenzen';
 import { Recht } from '../components/Recht';
 import { EmptyState, TextSkeleton } from '../components/States';
 import '../components/GeraetHeute.css';
 import {
   alarmZeilen,
+  eingriffAbzeichen,
   einheitAblesung,
   einheitHeute,
   einheitSeite,
@@ -38,7 +40,9 @@ import { LIST_POLL_MS } from '../pollCadence';
 import { useAnlagensteuerungWerte } from '../useAnlagensteuerung';
 import { useFreshnessPoll } from '../useFreshnessPoll';
 import { verlaufHash } from '../verlauf';
-import { einheitPunkt } from '../anlagensteuerung';
+import { useLeistungsgrenze } from '../useLeistungsgrenze';
+import { einheitPunkt, werteJe } from '../anlagensteuerung';
+import { grenzeBild, messung, subjekt } from '../leistungBegrenzen';
 import './GeraetSeite.css';
 
 /**
@@ -98,7 +102,8 @@ export function EinheitSeiteSection({
   const treffer = liste && liste !== 'fehler' ? findeEinheit(liste, entityId, teNr) : null;
   const geraetId = treffer?.steuerung.geraet_id ?? null;
   const werte = useAnlagensteuerungWerte(geraetId ? site.id : null, geraetId);
-  useEffect(() => setNow(Date.now()), [werte]);
+  const { lg, neuLaden: ladeGrenze, setze: setzeGrenze } = useLeistungsgrenze(geraetId ? site.id : null, geraetId);
+  useEffect(() => setNow(Date.now()), [werte, lg]);
 
   // Heute, Vorgaben und Meldungen im Listen-Takt: Viertelstunden und Vorgaben ändern sich nicht sekündlich.
   const ladeNeben = useCallback(() => {
@@ -142,9 +147,10 @@ export function EinheitSeiteSection({
             nv,
             boxName,
             now: new Date(now),
+            lg,
           })
         : null,
-    [treffer, site.id, boxRef, werte, nv, boxName, now],
+    [treffer, site.id, boxRef, werte, nv, boxName, now, lg],
   );
 
   if (liste === null) {
@@ -212,6 +218,39 @@ export function EinheitSeiteSection({
     ),
   };
 
+  // Der Regler gilt für die ganze Steuerung: an einer einzelnen Einheit steht er auf ihrer Seite, bei mehreren nur an
+  // der Karte der Anlagensteuerung. „Leistung begrenzen“ ohne Angebot oder Freigabe gibt es hier nicht.
+  const einzige = steuerung.einheiten.length === 1;
+  const abzeichen = eingriffAbzeichen(lg, einzige);
+  const m = lg && einzige && (lg.moeglich || lg.grenze) ? messung(werteJe(werte), lg.regler?.voll_kw ?? null) : null;
+  const wer = subjekt(view.stand.art === 'bhkw_motor', steuerung.einheiten.length);
+  const grenze = lg && m ? grenzeBild(lg, m, wer, view.kopf.zustand.detail ?? '', new Date(now)) : null;
+  const begrenzen: BausteinInhalt | null = lg && m && grenze
+    ? {
+        titel: 'Leistung begrenzen',
+        kopfRechts: <GrenzeMarke marke={grenze.marke} />,
+        inhalt: (
+          <LeistungBegrenzen
+            siteId={site.id}
+            geraetId={steuerung.geraet_id}
+            einheit={view.kopf.titel}
+            lg={lg}
+            messung={m}
+            subjekt={wer}
+            bild={grenze}
+            now={new Date(now)}
+            setze={(neu) => {
+              setzeGrenze(neu);
+              ladeNeben();
+            }}
+            neuLaden={ladeGrenze}
+          >
+            <GrenzeBalken balken={grenze.balken} />
+          </LeistungBegrenzen>
+        ),
+      }
+    : null;
+
   const ist = einheitPunkt(einheit.te_nr, 't_p_ist_w');
   const soll = einheitPunkt(einheit.te_nr, 't_p_soll_w');
   const heute: BausteinInhalt | null =
@@ -238,7 +277,7 @@ export function EinheitSeiteSection({
 
   const aktivitaetZeilen: AktivitaetZeile[] = [
     ...alarmZeilen(meldungen ?? [], steuerung.geraet_id, einheit.te_nr, new Date(now)),
-    ...vorgabenZeilen(vorgaben ?? [], steuerung.geraet_id, einheit.te_nr, new Date(now)),
+    ...vorgabenZeilen(vorgaben ?? [], steuerung.geraet_id, einheit.te_nr, new Date(now), 5, `${view.wort} aus`),
   ];
   const aktivitaet: BausteinInhalt | null =
     vorgaben == null && meldungen == null
@@ -283,7 +322,7 @@ export function EinheitSeiteSection({
                 <Icon name="cpu" size={13} /> über {steuerungName}
               </a>
               <span className="vp-kern-abzeichen">
-                <Icon name="activity" size={13} /> nur Messung
+                <Icon name={abzeichen.icon} size={13} /> {abzeichen.text}
               </span>
             </>
           ),
@@ -320,7 +359,7 @@ export function EinheitSeiteSection({
           </>
         }
         veraltet={view.kopf.zustand.ton === 'warn'}
-        bausteine={{ buehne, heute, aktivitaet }}
+        bausteine={{ buehne, steuerung: begrenzen, heute, aktivitaet }}
         details={{
           kurz: [view.stand.unter, `über ${steuerungName}`].join(' · '),
           inhalt: <SeitenZeilen zeilen={view.details} />,

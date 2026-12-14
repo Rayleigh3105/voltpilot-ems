@@ -11,6 +11,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -19,6 +20,7 @@ import java.util.UUID;
 import org.eclipse.paho.client.mqttv3.MqttMessage;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.event.ContextRefreshedEvent;
@@ -37,7 +39,8 @@ import org.springframework.transaction.support.TransactionTemplate;
  * Anlagensteuerung dieses Mandanten ist, fällt weg - Anlage und Gerät kommen aus der Cloud, nie aus der Nutzlast. Ein
  * Herzschlag ohne Block lässt den Stand stehen (eine ältere Box, ein Herzschlag eines anderen Programms); ein Block
  * mit leerer Liste leert ihn. Danach gleicht {@link KoppelbildService#abgleichen} die Freigaben gegen die gemeldeten
- * Angebote ab und stellt, wenn eine fiel, nach dem Commit den Registry-Push zu.
+ * Angebote ab und stellt, wenn eine fiel, nach dem Commit den Registry-Push zu. Zuletzt sendet {@link
+ * LeistungsgrenzeService#nachStand} eine Grenze von Hand nach, die die Box nicht (mehr) kennt.
  *
  * <p>Aus, solange {@code voltpilot.koppelbild.mqtt-listener-enabled} nicht gesetzt ist; die Produktion setzt es über
  * die Vorgabe in {@code application.yml}, Surefire schaltet es ab und die Tests rufen {@link #handle} selbst.
@@ -57,6 +60,12 @@ public class KoppelbildStandListener extends Rueckmeldeweg {
     private final ObjectMapper mapper = new ObjectMapper();
     private final BrokerVerbindung verbindung;
     private final Clock clock = Clock.systemUTC();
+    private LeistungsgrenzeService grenzen;
+
+    @Autowired(required = false)
+    void setGrenzen(LeistungsgrenzeService grenzen) {
+        this.grenzen = grenzen;
+    }
 
     public KoppelbildStandListener(
             @Value("${voltpilot.provisioning.broker-url:tcp://localhost:1883}") String brokerUrl,
@@ -121,6 +130,7 @@ public class KoppelbildStandListener extends Rueckmeldeweg {
         }
         Instant jetzt = clock.instant();
         Set<UUID> neuZuStellen = new LinkedHashSet<>();
+        Map<KoppelbildRepository.Komponente, Koppelbild.Stand> bekannt = new LinkedHashMap<>();
         TenantContext.set(tenantId);
         try {
             DeviceDto device = devices.findById(deviceId).orElse(null);
@@ -129,19 +139,20 @@ public class KoppelbildStandListener extends Rueckmeldeweg {
                 return;
             }
             tx.executeWithoutResult(s -> {
-                Map<UUID, KoppelbildRepository.Komponente> bekannt = repo.komponenten(
+                Map<UUID, KoppelbildRepository.Komponente> komponenten = repo.komponenten(
                         eintraege.stream().map(Koppelbild.Eintrag::steuerung).toList());
                 List<KoppelbildRepository.NeuerStand> staende = new ArrayList<>();
                 for (Koppelbild.Eintrag e : eintraege) {
-                    KoppelbildRepository.Komponente k = bekannt.get(e.steuerung());
+                    KoppelbildRepository.Komponente k = komponenten.get(e.steuerung());
                     if (k != null) {
+                        bekannt.put(k, e.stand());
                         staende.add(new KoppelbildRepository.NeuerStand(k.entityId(), k.siteId(),
                                 Koppelbild.json(mapper, e.stand()).toString()));
                     }
                 }
                 repo.ersetzeStand(deviceId, tenantId, staende, jetzt);
                 for (Koppelbild.Eintrag e : eintraege) {
-                    KoppelbildRepository.Komponente k = bekannt.get(e.steuerung());
+                    KoppelbildRepository.Komponente k = komponenten.get(e.steuerung());
                     if (k != null && service.abgleichen(k.geraetId(), k.siteId(), k.entityId(), e.stand())) {
                         neuZuStellen.add(k.siteId());
                     }
@@ -149,8 +160,21 @@ public class KoppelbildStandListener extends Rueckmeldeweg {
             });
             // Nach dem Commit: der Push liest die Freigaben, die eben fielen.
             neuZuStellen.forEach(quelle::zustellen);
+            bekannt.forEach(this::grenzeNachsenden);
         } finally {
             TenantContext.clear();
+        }
+    }
+
+    /** Eine Grenze von Hand, die die Box nach einem Neustart nicht mehr kennt, kommt so ohne Zutun wieder. */
+    private void grenzeNachsenden(KoppelbildRepository.Komponente k, Koppelbild.Stand stand) {
+        if (grenzen == null) {
+            return;
+        }
+        try {
+            grenzen.nachStand(k.geraetId(), k.siteId(), k.entityId(), stand);
+        } catch (RuntimeException e) {
+            log.warn("Leistungsgrenze der Steuerung {} nicht nachgesendet: {}", k.geraetId(), e.toString());
         }
     }
 

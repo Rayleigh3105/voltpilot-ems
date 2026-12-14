@@ -241,7 +241,7 @@ const URTEIL_TON: Record<string, Ton> = {
 export function lageSatz(lage: string, grund: string | null): { satz: string; ton: Ton } {
   switch (lage) {
     case 'bereit':
-      return { satz: 'Die Steuerung nimmt Wünsche der Box an.', ton: 'gut' };
+      return { satz: 'Die Steuerung ist bereit.', ton: 'gut' };
     case 'gesperrt':
       return { satz: 'Fernsteuerung an der Anlage gesperrt - die Steuerung nimmt gerade keine Wünsche an.', ton: 'warn' };
     case 'sps_neustart':

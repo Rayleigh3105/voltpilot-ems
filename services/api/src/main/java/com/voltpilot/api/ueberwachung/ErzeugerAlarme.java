@@ -224,6 +224,32 @@ final class ErzeugerAlarme {
         return new Urteil("folgt", "Die Anlage hält die wirksame Grenze ein." + lage, zeit);
     }
 
+    // ------------------------------------------------------------------ Grenze von Hand
+
+    /**
+     * „Grenze von Hand wird nicht eingehalten“: die Erzeugung liegt um mehr als die Toleranz ÜBER der Grenze, die jemand
+     * im Portal gesetzt hat ({@code grenzeKw} null = keine). Ein eigenes Urteil neben {@link #folgen}: bindet die Grenze
+     * von Hand, meldet die Steuerung als Quelle 0, und „Anlage folgt nicht“ kennt dann keine Grenze. Ohne aktuelle
+     * Erzeugung ist es unbekannt, nie „folgt“.
+     */
+    static Urteil grenzeVonHand(Bild bild, Double grenzeKw, boolean motor, double toleranzProzent, double toleranzKw) {
+        Instant zeit = bild.zeit("erzeuger.a.p_erzeugung_w");
+        if (grenzeKw == null) {
+            return new Urteil("ohne_grenze", "Von Hand ist keine Grenze gesetzt.", zeit == null ? bild.jetzt() : zeit);
+        }
+        Double erzeugungW = bild.zahl("erzeuger.a.p_erzeugung_w");
+        if (erzeugungW == null) {
+            return Urteil.UNBEKANNT;
+        }
+        Double installiertKw = bild.zahl("erzeuger.a.p_installiert_kw");
+        double toleranzW = Math.max(installiertKw == null ? 0 : installiertKw * 1000 * toleranzProzent / 100,
+                toleranzKw * 1000);
+        String satz = (motor ? "Der Motor läuft mit " : "Die Anlage erzeugt ") + Anzeige.kw(erzeugungW) + ", von Hand "
+                + (grenzeKw == 0 ? "ist " + (motor ? "er" : "sie") + " abgestellt."
+                        : "sind höchstens " + Anzeige.kw(grenzeKw * 1000) + " gesetzt.");
+        return new Urteil(erzeugungW - grenzeKw * 1000 > toleranzW ? "folgt_nicht" : "folgt", satz, zeit);
+    }
+
     /** „ Erzeugung 82,0 kW, wirksame Grenze 60,0 kW (Netzbetreiber).“ - nur mit dem, was aktuell bekannt ist. */
     private static String lage(Long quelle, Double erzeugungW, Double grenzeW) {
         List<String> teile = new ArrayList<>();

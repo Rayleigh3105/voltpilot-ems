@@ -53,7 +53,9 @@ class WerteKatalogTest {
                         "ladepunkt.wallbox_meldet_sich_nicht", "ladepunkt.ziel_wird_knapp", "steuerlogik.stoerung",
                         "direktvermarktung.verbindung_weg", "direktvermarktung.partner_liest_nicht",
                         "direktvermarktung.anlage_folgt_nicht", "direktvermarktung.zugang_laeuft_ab",
-                        "direktvermarktung.zugang_laeuft_gleich_ab");
+                        "direktvermarktung.zugang_laeuft_gleich_ab",
+                        // „Leistung begrenzen“: gesät erst an einer Anlage, an der jemand eine Grenze gesetzt hat.
+                        "erzeuger.grenze_von_hand");
     }
 
     @Test

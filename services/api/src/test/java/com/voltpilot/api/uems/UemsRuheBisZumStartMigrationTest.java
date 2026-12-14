@@ -59,6 +59,7 @@ class UemsRuheBisZumStartMigrationTest {
 
     private static final String DIESE = "20260914193000";
     private static final String DATEI = "db/migration/V20260914193000__uems_ruhe_bis_zum_start.sql";
+    private static final String GRENZE = "db/migration/V20261214100000__grenze_von_hand.sql";
     private static final String APP_USER = "voltpilot_app";
     private static final String APP_PW = "voltpilot_app_test_pw";
     private static final String ADMIN_USER = "voltpilot_admin";
@@ -133,14 +134,19 @@ class UemsRuheBisZumStartMigrationTest {
 
     @Test
     void einZweiterLaufAendertNichts() throws IOException {
-        try (InputStream in = getClass().getClassLoader().getResourceAsStream(DATEI)) {
-            assertThat(in).as(DATEI).isNotNull();
-            String sql = new String(in.readAllBytes(), StandardCharsets.UTF_8);
-            List<Map<String, Object>> vorher = eingriffe();
-            List<String> checksVorher = checks();
-            root.execute(sql);
-            assertThat(eingriffe()).isEqualTo(vorher);
-            assertThat(checks()).isEqualTo(checksVorher);
+        List<Map<String, Object>> vorher = eingriffe();
+        List<String> checksVorher = checks();
+        root.execute(sql(DATEI));
+        // Die Grenze von Hand baut auf demselben CHECK auf und läuft immer danach; auch sie verträgt einen zweiten Lauf.
+        root.execute(sql(GRENZE));
+        assertThat(eingriffe()).isEqualTo(vorher);
+        assertThat(checks()).isEqualTo(checksVorher);
+    }
+
+    private String sql(String datei) throws IOException {
+        try (InputStream in = getClass().getClassLoader().getResourceAsStream(datei)) {
+            assertThat(in).as(datei).isNotNull();
+            return new String(in.readAllBytes(), StandardCharsets.UTF_8).replace("${appDbUser}", APP_USER);
         }
     }
 
@@ -159,11 +165,12 @@ class UemsRuheBisZumStartMigrationTest {
             JsonNode erwartet = f.path("expected");
             UUID site = anlage(tenantA, "Vektor " + f.path("name").asText());
             Instant ende = RuheRegelVectorsTest.zeit(in.path("ends_at"));
-            String sql = "INSERT INTO device_override (tenant_id, site_id, kind, entity_id, ends_at, herkunft) "
-                    + "VALUES (?, ?, ?, ?, ?, ?)";
+            String sql = "INSERT INTO device_override (tenant_id, site_id, kind, entity_id, ends_at, herkunft, "
+                    + "target_value) VALUES (?, ?, ?, ?, ?, ?, ?)";
             Object[] args = {tenantA, site, in.path("kind").asText(),
                     in.path("mit_komponente").asBoolean() ? UUID.randomUUID() : null,
-                    ende == null ? null : Timestamp.from(ende), RuheRegelVectorsTest.text(in.path("herkunft"))};
+                    ende == null ? null : Timestamp.from(ende), RuheRegelVectorsTest.text(in.path("herkunft")),
+                    RuheRegelVectorsTest.zahl(in.path("target_value"))};
             if (erwartet.path("zulaessig").asBoolean()) {
                 assertThat(root.update(sql, args)).isEqualTo(1);
             } else {
@@ -172,7 +179,7 @@ class UemsRuheBisZumStartMigrationTest {
                         .hasMessageContaining("\"" + erwartet.path("constraint").asText() + "\"");
             }
             assertThat(RuheRegel.zeileAbgelehnt(in.path("kind").asText(), RuheRegelVectorsTest.text(in.path("herkunft")),
-                    ende).map(RuheRegel.Ablehnung::constraint).orElse(null))
+                    ende, RuheRegelVectorsTest.zahl(in.path("target_value"))).map(RuheRegel.Ablehnung::constraint).orElse(null))
                     .as("die reine Regel nennt denselben CHECK").isEqualTo(RuheRegelVectorsTest.text(erwartet.path("constraint")));
             root.update("DELETE FROM device_override WHERE site_id = ?", site);
         })));

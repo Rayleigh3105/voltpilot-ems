@@ -11,6 +11,8 @@ import { Icon } from '../../designsystem/components/core/Icon';
 import type { ControlStripView } from '../control';
 import type { ExportGuardView } from '../curtailment';
 import type { ErzeugerBlatt, ErzeugerKette } from '../erzeuger';
+import type { Knopf, Subjekt } from '../leistungBegrenzen';
+import type { Leistungsgrenze } from '../leistungBegrenzenApi';
 import type { Programmstand } from '../programmstand';
 import type { SteuerSpalte } from '../kacheln';
 import type { AnlagenSub } from '../nav';
@@ -21,6 +23,7 @@ import { tonAus } from './steuerTon';
  * ist das erste Bild), Modal, Blatt und Gliederung erst beim ersten Tipp (`test/bundle-smoke.sh`).
  */
 const SteuerWarum = lazy(() => import('./SteuerWarum').then((m) => ({ default: m.SteuerWarum })));
+const GrenzeBlatt = lazy(() => import('./LeistungBegrenzenBlatt').then((m) => ({ default: m.LeistungBegrenzenBlatt })));
 
 /**
  * `card`  — die eigenständige Karte (Befehle-Seite, unverändert).
@@ -43,6 +46,24 @@ export interface ErzeugerZeile {
   blatt: ErzeugerBlatt;
   /** UEMS EZ-16: der Programmstand der Anlagensteuerung; ein alter Stand steht im Blatt unter „Warum“. */
   programmstand?: Programmstand | null;
+  /** „Leistung begrenzen“: der Regler, sobald hier eine Grenze von Hand gilt - sonst bietet die Zeile nichts an. */
+  grenze?: ErzeugerGrenze | null;
+}
+
+/** Was der Regler braucht, um aus dem Cockpit heraus geändert oder aufgehoben zu werden. */
+export interface ErzeugerGrenze {
+  siteId: string;
+  geraetId: string;
+  /** „MAN Motor“ - der Name im Kopf des Blatts. */
+  einheit: string;
+  lg: Leistungsgrenze;
+  istKw: number | null;
+  subjekt: Subjekt;
+  knoepfe: Knopf[];
+  now: Date;
+  standort?: string | null;
+  setze: (lg: Leistungsgrenze) => void;
+  neuLaden: () => void;
 }
 
 /**
@@ -170,6 +191,9 @@ function Steuerzeile({
   const [offen, setOffen] = useState(false);
   // Einmal geöffnet, bleibt das Blatt montiert - so schließt es mit seiner Bewegung statt zu verschwinden.
   const [geladen, setGeladen] = useState(false);
+  // Der Regler öffnet sich anstelle des Blatts „Warum?“, nie darüber.
+  const [regler, setRegler] = useState(false);
+  const grenze = erzeuger?.grenze ?? null;
   const kette = glieder(view, guard, spalten, erzeuger);
   // Was eine Prüfung verdient, zählt die Zeile nur - lesen lässt es sich im Blatt (und als Befund im Zustand).
   const hinweise = (guard?.deviceLimitLine ? 1 : 0) + (guard?.tone === 'warn' ? 1 : 0);
@@ -232,7 +256,25 @@ function Steuerzeile({
             spalten={spalten}
             erzeuger={erzeuger?.blatt ?? null}
             programmstand={erzeuger?.programmstand ?? null}
+            grenze={grenze}
+            onGrenzeAendern={() => { setOffen(false); setRegler(true); }}
             onWeiter={onOpenSub ? weiter : undefined}
+          />
+        </Suspense>
+      )}
+      {regler && grenze && (
+        <Suspense fallback={null}>
+          <GrenzeBlatt
+            siteId={grenze.siteId}
+            geraetId={grenze.geraetId}
+            einheit={grenze.einheit}
+            lg={grenze.lg}
+            istKw={grenze.istKw}
+            subjekt={grenze.subjekt}
+            now={grenze.now}
+            setze={grenze.setze}
+            neuLaden={grenze.neuLaden}
+            onClose={() => setRegler(false)}
           />
         </Suspense>
       )}

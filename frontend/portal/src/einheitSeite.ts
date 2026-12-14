@@ -47,6 +47,8 @@ import { fmtRelative, NBSP } from './format';
 import { anlagensteuerungGeraetId } from './geraetAdresse';
 import { heuteView, type HeuteKanal, type HeuteView } from './geraetHeute';
 import type { GeraetTon } from './geraetSeite';
+import { grenzeKw, messung } from './leistungBegrenzen';
+import type { Leistungsgrenze } from './leistungBegrenzenApi';
 import { SCHWERE_WORT, wertartSatzname, type Meldung } from './meldungen';
 import type { MiniPoint } from './miniChart';
 import { geraetSeiteHash } from './nav';
@@ -95,6 +97,8 @@ export interface EinheitSeiteInput {
   /** Der Name der Box, die die Steuerung liest; null = unbekannt. */
   boxName: string | null;
   now: Date;
+  /** „Leistung begrenzen“ dieser Steuerung; fehlt es, bleibt die Seite ohne den Eingriff von Hand. */
+  lg?: Leistungsgrenze | null;
 }
 
 const WORT: Record<ErzeugungseinheitArt, string> = { pv_wechselrichter: 'Wechselrichter', bhkw_motor: 'Motor' };
@@ -114,6 +118,31 @@ function begrenzungZeile(je: WerteJe): string {
     .join(' · ');
 }
 
+/**
+ * Die Grenze von Hand auf der Seite der Einheit. Bindet sie, nennt die Zeile sie statt der Quelle im Bild (die
+ * Steuerung meldet sie dort als „keine“); gilt gerade etwas Strengeres, steht sie dahinter.
+ */
+function vonHand(lg: Leistungsgrenze | null | undefined, je: WerteJe): { zeile: string; satz: string | null } | null {
+  const g = lg?.grenze;
+  if (!lg || !g) return null;
+  const m = messung(je, lg.regler?.voll_kw ?? null);
+  const wert = g.wert_kw === 0 ? `${lg.regler?.motor === false ? 'Anlage' : 'Motor'} aus` : `Grenze ${grenzeKw(g.wert_kw)}`;
+  const bindet = g.antwort === 'angenommen' && lg.sperre.grund !== 'not_aus' && (m.netzKw == null || g.wert_kw <= m.netzKw);
+  if (bindet) {
+    return { zeile: `Begrenzung der Anlage: von Hand im Portal · ${wert}`,
+      satz: g.wert_kw === 0 ? 'von Hand abgestellt' : `von Hand auf ${grenzeKw(g.wert_kw)}` };
+  }
+  const eigen = g.wert_kw === 0 ? `Ihr „${wert}“` : `Ihre ${wert}`;
+  return { zeile: m.netzKw != null && lg.sperre.grund !== 'not_aus' ? `Begrenzung der Anlage: Netzbetreiber ${grenzeKw(m.netzKw)} · ${eigen}`
+    : `${begrenzungZeile(je)} · ${eigen}`, satz: null };
+}
+
+/** Das Abzeichen im Kopf: greift jemand von Hand ein, darf man eingreifen, oder misst VoltPilot hier nur? */
+export function eingriffAbzeichen(lg: Leistungsgrenze | null, einzige: boolean): { icon: 'zap' | 'activity'; text: string } {
+  if (lg?.grenze) return { icon: 'zap', text: 'von Hand begrenzt' };
+  return lg?.moeglich && einzige ? { icon: 'zap', text: 'steuerbar' } : { icon: 'activity', text: 'nur Messung' };
+}
+
 /** Der Block der Einheit im Registerbild: Offset 28 + TE-Nr. · 10, zehn Wörter (Vertrag EZ-1 §4), ab der Basisadresse. */
 export function blockImBild(steuerung: Anlagensteuerung, teNr: number): string {
   if (!steuerung.fassung) return `Einheit ${teNr}`;
@@ -131,6 +160,8 @@ export function einheitSeite(i: EinheitSeiteInput): EinheitSeiteView {
   const zeile = einheitZeilen(s, werte, i.nv, now).find((z) => z.teNr === e.te_nr) ?? null;
   const steuerungName = s.bezeichnung ?? 'Anlagensteuerung';
 
+  const hand = vonHand(i.lg, je);
+
   let satz: string;
   let satzTon: GeraetTon = 'ok';
   if (!werte || stand.ohneDaten) {
@@ -144,7 +175,7 @@ export function einheitSeite(i: EinheitSeiteInput): EinheitSeiteView {
     satzTon = 'warn';
   } else {
     const roh = wertVon(je, einheitPunkt(e.te_nr, 't_zustand'));
-    const begrenzt = roh === 3 ? begrenzungSatz(je) : null;
+    const begrenzt = hand?.satz ?? (roh === 3 ? begrenzungSatz(je) : null);
     satz = stand.zustand ? `${gross(stand.zustand)}${begrenzt ? ` — ${begrenzt}` : ''}.` : 'Die Steuerung meldet keinen Zustand.';
     satzTon = stand.ton;
   }
@@ -153,7 +184,7 @@ export function einheitSeite(i: EinheitSeiteInput): EinheitSeiteView {
   if (werte && !stand.ohneDaten) {
     const folgt = zeile?.folgt === 'folgt' ? 'folgt' : zeile?.folgt === 'folgt_nicht' ? 'folgt nicht' : null;
     zeilen.push([`Soll ${kwText(stand.sollW)}`, folgt].filter(Boolean).join(' · '));
-    zeilen.push(begrenzungZeile(je));
+    zeilen.push(hand?.zeile ?? begrenzungZeile(je));
     if (zeile?.dv) zeilen.push(gross(zeile.dv.text));
   }
 
@@ -358,6 +389,17 @@ function tagUhr(iso: string, now: Date): string {
   return heute ? uhr(d.getTime()) : `${d.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' })} ${uhr(d.getTime())}`;
 }
 
+/** Eine Grenze aus dem Portal: wer sie gesetzt hat, bis wann, und wie sie endete (E10 = A: für alle an der Anlage). */
+function vonHandSub(v: ErzeugerVorgabe, h: NonNullable<ErzeugerVorgabe['von_hand']>, now: Date): string {
+  const ende = v.ende ? uhr(Date.parse(v.ende)) : null;
+  const von = h.beendet_von && h.beendet_von !== h.person ? ` von ${h.beendet_von}` : '';
+  const schluss = !ende ? `${h.gilt_bis ? `bis ${tagUhr(h.gilt_bis, now)}` : 'bis jemand die Grenze aufhebt'} · läuft`
+    : h.beendet_wie === 'aufgehoben' ? `aufgehoben um ${ende}${von}`
+      : h.beendet_wie === 'ersetzt' ? `geändert um ${ende}${von}`
+        : h.beendet_wie === 'freigabe_entfallen' ? 'mit der Freigabe beendet' : 'von selbst beendet';
+  return [h.person, schluss].filter(Boolean).join(' · ');
+}
+
 /**
  * Die Vorgaben dieser Einheit und die der ganzen Anlage (`te_nr` leer — sie gelten für jede Einheit), jüngste zuerst.
  * Gelesen werden nur Vorgaben DIESER Steuerung.
@@ -368,6 +410,8 @@ export function vorgabenZeilen(
   teNr: number,
   now: Date,
   max = 5,
+  /** Was eine Grenze von 0 kW heißt: „Motor aus“. */
+  aus = 'abgestellt',
 ): AktivitaetZeile[] {
   return vorgaben
     .filter((v) => v.geraet_id === geraetId && (v.te_nr === teNr || v.te_nr == null))
@@ -376,8 +420,10 @@ export function vorgabenZeilen(
     .map((v) => ({
       key: `v:${v.id}`,
       wann: v.ende ? `${tagUhr(v.beginn, now)}–${uhr(Date.parse(v.ende))}` : `ab ${tagUhr(v.beginn, now)}`,
-      titel: `${URHEBER_WORT[v.urheber] ?? v.urheber} · ${vorgabeWas(v)}`,
-      sub: [v.te_nr == null ? 'gilt für die ganze Anlage' : null, v.ende ? null : 'läuft', v.unvollstaendig ? 'unvollständig' : null]
+      titel: v.von_hand
+        ? `Von Hand · ${v.vorgabe_w === 0 ? aus : `begrenzt auf ${grenzeKw((v.vorgabe_w ?? 0) / 1000)}`}`
+        : `${URHEBER_WORT[v.urheber] ?? v.urheber} · ${vorgabeWas(v)}`,
+      sub: v.von_hand ? vonHandSub(v, v.von_hand, now) : [v.te_nr == null ? 'gilt für die ganze Anlage' : null, v.ende ? null : 'läuft', v.unvollstaendig ? 'unvollständig' : null]
         .filter(Boolean)
         .join(' · ') || null,
       laeuft: v.ende == null,

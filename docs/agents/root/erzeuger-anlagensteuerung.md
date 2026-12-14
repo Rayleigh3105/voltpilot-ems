@@ -130,6 +130,10 @@ läuft), `erzeuger_vorgabe_luecke` („n weitere Wechsel während einer Datenlü
   Mit freigegebenem Stellplatz sagt der Satz der Karte nicht mehr „liest nur“ (`steuerSatz`, dritter Parameter).
   Freigabe und Rücknahme antworten mit dem frischen Koppelbild, die Seite übernimmt es ohne zweiten Abruf.
   Bühne: `e2e/anlagensteuerung.html?koppel=1`.
+  Gibt es den Regler „Leistung begrenzen“ (`leistungBegrenzen.ts`, `useLeistungsgrenze`), führt er die Karte; wer
+  steuert, Vorrang, Angebote und Mindestlast liegen dann hinter „Technik“. Ohne Angebot, mit älterer Box oder älterem
+  Backend bleibt die Karte wie zuvor. Die Sperre rechnet nur der Server. Lagen für Tests und Bühnen:
+  `test/leistungsgrenzeFixtures.ts`, `&grenze=<Lage>` (`e2e/leistung-begrenzen.spec.ts`).
 - **Direktvermarkter über die VoltPilot-Box (`d_kanal` 3, Konzept Engelhardt E1/E2 = A):** der Partner der Box
   schickt eine Obergrenze, keinen Abruf. Cockpit (`erzeuger.ts`): Name statt „Direktvermarkter“ in Satz, Kette,
   „Es gilt“ und Chip, „Grenze“ statt „Abruf“; der Chip nur, solange er bindet (`quelle_p` 2), sonst sagt der Satz
@@ -287,6 +291,9 @@ Migration `V20261119223000`: `koppelbild_stand` (Block `koppel` je Box und Steue
 - **Freigabe:** nur mit bestandenem Test (angenommen, begrenzt, überstimmt) für genau die Form des Angebots und bestätigter Wirkung; je Kommando ein Stellplatz (409, Teilindex `uq_koppelbild_freigabe_kommando`).
 - **Push:** `AnlagensteuerungQuelle.fuerBox` hängt je freigegebenem Stellplatz eine Fähigkeit `actuate` mit `platz` und `ziel` an (Band in kW, %, °C, Betriebsart-Wörter) und setzt `failsafe: release` - nur an eine Box mit `koppelbild`, die die Datenquelle der Steuerung gerade liest.
   Die Box gibt die Erzeugungsgrenze des Fahrplans nur an `limit_kw` mit `ziel` `erzeugung_gesamt`.
+- **„Leistung begrenzen“ (Grenze von Hand):** `erzeuger/LeistungsgrenzeService` (Regler, Sperre, setzen, aufheben, erneuern, nachsenden), Regeln rein in `interventions/GrenzeRegel` gegen `override-vectors.json` (`grenze_*`), Verlauf in `grenze_von_hand`, Mindestlast und Abstellen in `anlagensteuerung_betriebsgrenzen`, was gerade gilt in `device_override` (`erzeugung_begrenzen`, als einzige Art von Hand ohne Ende erlaubt).
+  ⚠ Gesendet wird nur unter der Zeilensperre der noch stehenden Grenze, aufgehoben wird erst gelöscht, dann zurückgenommen: so weckt kein Erneuern eine aufgehobene Grenze.
+  ⚠ Das Registerbild nennt eine Grenze von Hand nicht (`quelle_p` 0); ins Vorgaben-Journal mischt sie `VorgabenRepository.vorgaben`, „folgt nicht“ meldet `erzeuger.grenze_von_hand`.
 - **Alarme:** `erzeuger.koppel_nimmt_nicht_an`, `erzeuger.bibliothek_veraltet` (Soll `Programmstand.KOPPEL_BIBLIOTHEK`, mit jeder Bibliotheksfassung anheben), `erzeuger.zweiter_schreiber`; der Leser liest den gespeicherten Stand, nie Messpunkte.
 - ⚠ **Freigabe fällt mit der Form:** meldet ein lesbarer Stand ein anderes oder kein Angebot auf dem Stellplatz, widerruft der Listener sie (`angebot_geaendert`) und stellt den Push zu; ein unlesbarer Stand oder eine fremde Steuerung ändert nichts.
 - ⚠ **Byte-gleich ohne Freigabe:** ohne freigegebenen Stellplatz trägt die Anlagensteuerung im Push nur, was gespeichert ist (`actuate: []`, `measure-only`).

@@ -309,6 +309,29 @@ export const WERTART_TEXTE: Record<string, WertartTexte> = {
       entwarnung_dauer: 'Das dauerte {dauer}.',
     },
   },
+  "erzeuger.grenze_von_hand": {
+    zustandsworte: {
+      folgt: 'wird eingehalten',
+      folgt_nicht: 'wird nicht eingehalten',
+      ohne_grenze: 'keine Grenze gesetzt',
+    },
+    meldung: {
+      gilt_bei: {
+        zustaende: ['folgt_nicht'],
+      },
+      titel: 'Grenze von Hand wird nicht eingehalten',
+      lage: [
+        'Seit {beginn}: {satz}',
+        'Seit {beginn} liegt die Leistung über der Grenze, die von Hand gesetzt ist.',
+      ],
+      ursache: 'Meist übernimmt die Steuerung vor Ort die Grenze nicht.',
+      was_tun: 'Sehen Sie unter Steuerung nach, ob die Grenze angenommen wurde. Hält das an, sagen Sie Ihrem Installateur Bescheid.',
+      push: 'Seit {beginn} liegt die Leistung über der Grenze von Hand.',
+      entwarnung_titel: 'Grenze von Hand wird nicht mehr überschritten',
+      entwarnung: 'Seit {ende} liegt die Leistung nicht mehr über einer Grenze von Hand.',
+      entwarnung_dauer: 'Das dauerte {dauer}.',
+    },
+  },
   "erzeuger.netzbetreiber_abgeschaltet": {
     zustandsworte: {
       abgeschaltet: 'abgeschaltet',

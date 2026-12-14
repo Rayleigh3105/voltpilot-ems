@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.voltpilot.api.uems.RuheRegel.Ablehnung;
+import java.math.BigDecimal;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -38,6 +39,10 @@ class RuheRegelVectorsTest {
         return n == null || n.isNull() || n.isMissingNode() ? null : Instant.parse(n.asText());
     }
 
+    static BigDecimal zahl(JsonNode n) {
+        return n == null || n.isNull() || n.isMissingNode() ? null : n.decimalValue();
+    }
+
     static String text(JsonNode n) {
         return n == null || n.isNull() || n.isMissingNode() ? null : n.asText();
     }
@@ -58,7 +63,7 @@ class RuheRegelVectorsTest {
             JsonNode in = f.path("input");
             JsonNode erwartet = f.path("expected");
             var ablehnung = RuheRegel.zeileAbgelehnt(in.path("kind").asText(), text(in.path("herkunft")),
-                    zeit(in.path("ends_at")));
+                    zeit(in.path("ends_at")), zahl(in.path("target_value")));
             assertThat(ablehnung.isEmpty()).as("zulässig").isEqualTo(erwartet.path("zulaessig").asBoolean());
             assertThat(ablehnung.map(Ablehnung::code).orElse(null)).isEqualTo(text(erwartet.path("grund")));
             assertThat(ablehnung.map(Ablehnung::constraint).orElse(null))

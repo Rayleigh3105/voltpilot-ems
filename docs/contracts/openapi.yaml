@@ -13875,6 +13875,93 @@ paths:
               schema: { $ref: "#/components/schemas/Koppelbild" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/NotFound" }
+  /api/v1/sites/{siteId}/anlagensteuerungen/{geraetId}/leistungsgrenze:
+    parameters:
+      - { name: siteId, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: geraetId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      tags: [geraete]
+      summary: „Leistung begrenzen“ - Regler, Sperre und laufende Grenze von Hand.
+      description: >
+        Recht `messwerte.ansehen`. Ob und wie weit sich die Leistung dieser Anlagensteuerung aus dem Portal begrenzen
+        lässt, ob der Netzbetreiber gerade Vorrang hat und welche Grenze wer gesetzt hat (koppelbild.md §15 „Eingriff
+        von Hand“). Unbekannt ist null, nie 0. Eine fremde oder umzäunte Steuerung ist 404.
+      responses:
+        "200":
+          description: Der Stand.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Leistungsgrenze" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    put:
+      tags: [geraete]
+      summary: Die Leistung begrenzen oder eine laufende Grenze ändern.
+      description: >
+        Recht `handeingriff.setzen`. `wert_kw` und genau eine Wahl der Dauer: `dauer_min` (15 Minuten bis 24 Stunden),
+        `endet_at` oder `ohne_ende` (bis jemand sie aufhebt; stündlich erneuert, jeden Tag eine Erinnerung an alle
+        Empfänger der Meldungen der Anlage). Ab `voll_kw` ist es keine Grenze mehr: eine laufende wird aufgehoben.
+        409, solange `sperre.gesperrt` gilt (Netzbetreiber begrenzt, Not-Aus, unbekannt, Anlage pausiert) und solange
+        `moeglich` false ist. Eine laufende Grenze bleibt während der Sperre stehen und gilt danach weiter.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/LeistungsgrenzeSetzen" }
+      responses:
+        "200":
+          description: Der Stand danach.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Leistungsgrenze" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: Gesperrt (der Netzbetreiber hat Vorrang oder das ist unbekannt) oder nicht möglich (`grund`).
+    delete:
+      tags: [geraete]
+      summary: Die Grenze von Hand aufheben.
+      description: >
+        Recht `handeingriff.setzen`. Geht immer, auch während der Netzbetreiber begrenzt. Idempotent.
+      responses:
+        "200":
+          description: Der Stand danach.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Leistungsgrenze" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /api/v1/geraete/{id}/betriebsgrenzen:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    put:
+      tags: [geraete]
+      summary: Mindestlast des Motors und „stellt bei 0 kW sauber ab“ an einer Anlagensteuerung.
+      description: >
+        Recht `freigabe.erteilen` am Gerät. Ohne Mindestlast und ohne die Bestätigung gibt es an einem Motor keine
+        Leistungsgrenze aus dem Portal (`grund` `mindestlast_fehlt`). Eine laufende Grenze bleibt, wie sie ist.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                mindestlast_kw: { type: number, nullable: true, description: "Über 0 und unter der vollen Leistung; null = nicht bekannt." }
+                abstellen_bestaetigt: { type: boolean, description: "An der Anlage gesehen: bei 0 kW stellt der Motor sauber ab." }
+      responses:
+        "200":
+          description: Der Stand danach.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Leistungsgrenze" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
   /api/v1/sites/{siteId}/anlagensteuerungen/{geraetId}/verlauf:
     parameters:
       - { name: siteId, in: path, required: true, schema: { type: string, format: uuid } }
@@ -39914,6 +40001,68 @@ components:
             properties:
               te_nr: { type: integer, minimum: 1, maximum: 10 }
               typ: { type: string, maxLength: 32, nullable: true }
+    Leistungsgrenze:
+      type: object
+      description: >
+        „Leistung begrenzen“ an einer Anlagensteuerung. `moeglich` false: `grund` nennt warum (`kein_angebot` ·
+        `box_kann_nicht` · `nicht_freigegeben` · `mindestlast_fehlt`). `wird_aufgehoben`: es gilt keine Grenze mehr, die
+        Box meldet aber noch eine von Hand.
+      required: [moeglich, grund, freigegeben, regler, sperre, grenze, wird_aufgehoben, box]
+      properties:
+        moeglich: { type: boolean }
+        grund: { type: string, nullable: true, enum: [kein_angebot, box_kann_nicht, nicht_freigegeben, mindestlast_fehlt, null] }
+        freigegeben: { type: boolean }
+        regler:
+          type: object
+          nullable: true
+          description: "Null ohne Freigabe. `voll_kw` = 100 % („ohne Grenze“), `unten_kw` der kleinste Wert über 0."
+          required: [voll_kw, unten_kw, aus_erlaubt, motor, mindestlast_kw, abstellen_bestaetigt]
+          properties:
+            voll_kw: { type: number }
+            unten_kw: { type: number }
+            aus_erlaubt: { type: boolean, description: "0 kW („Motor aus“) darf gewählt werden." }
+            motor: { type: boolean, description: "An der Steuerung hängt ein Gasmotor." }
+            mindestlast_kw: { type: number, nullable: true }
+            abstellen_bestaetigt: { type: boolean }
+        sperre:
+          type: object
+          description: "Warum gerade niemand eine neue Grenze setzen kann; Aufheben geht immer (Regel: override-vectors.json, Block `grenze_sperre`)."
+          required: [gesperrt, grund]
+          properties:
+            gesperrt: { type: boolean }
+            grund: { type: string, nullable: true, enum: [netzbetreiber, not_aus, unbekannt, pausiert, null] }
+        grenze:
+          type: object
+          nullable: true
+          description: >
+            Die laufende Grenze. `gilt_bis` null = bis jemand sie aufhebt; `gesendet_at` null = noch nicht bei der Box;
+            `box_haelt_bis`: so lange gilt sie ohne Verbindung. `antwort` der Steuerung; `urteil` ihr Wort dazu.
+          required: [id, wert_kw, gesetzt_at, gesetzt_von, gilt_bis, gesendet_at, box_haelt_bis, antwort, urteil]
+          properties:
+            id: { type: string, format: uuid }
+            wert_kw: { type: number }
+            gesetzt_at: { type: string, format: date-time }
+            gesetzt_von: { type: string }
+            gilt_bis: { type: string, format: date-time, nullable: true }
+            gesendet_at: { type: string, format: date-time, nullable: true }
+            box_haelt_bis: { type: string, format: date-time, nullable: true }
+            antwort: { type: string, enum: [offen, angenommen, ueberstimmt, abgelehnt] }
+            urteil: { type: string, nullable: true }
+        wird_aufgehoben: { type: boolean }
+        box:
+          type: object
+          required: [erreichbar, zuletzt]
+          properties:
+            erreichbar: { type: boolean, description: "Ihr letzter Stand zu dieser Steuerung ist höchstens 120 s alt." }
+            zuletzt: { type: string, format: date-time, nullable: true }
+    LeistungsgrenzeSetzen:
+      type: object
+      required: [wert_kw]
+      properties:
+        wert_kw: { type: number, minimum: 0 }
+        dauer_min: { type: integer, minimum: 15, maximum: 1440, nullable: true }
+        endet_at: { type: string, format: date-time, nullable: true }
+        ohne_ende: { type: boolean, nullable: true }
     Koppelbild:
       type: object
       description: "Das Koppelbild einer Anlagensteuerung (koppelbild.md §15). Unbekannt ist null, nie 0."
@@ -40151,7 +40300,7 @@ components:
         Zählerstände sind nicht vergleichbar.
       required: [id, geraet_id, te_nr, einheit_name, urheber, art, beginn, beginn_genau, ende, ende_genau,
         gesehen_bis, dauer_s, vorgabe_prozent, vorgabe_w, ist_mittel_w, verfuegbar_mittel_w, energie_kwh, methode,
-        wert_eur, kanal, bindung, unvollstaendig, neustart, zaehler_beginn, zaehler_ende, gruende]
+        wert_eur, kanal, bindung, unvollstaendig, neustart, zaehler_beginn, zaehler_ende, gruende, von_hand]
       properties:
         id: { type: string, format: uuid }
         geraet_id: { type: string, format: uuid }
@@ -40190,6 +40339,18 @@ components:
           type: array
           description: "Gründe für „nicht bereit“ (t_bits Bit 4–9), Wörter des Bilds."
           items: { type: string }
+        von_hand:
+          type: object
+          nullable: true
+          description: >
+            Nur an einer Grenze, die jemand im Portal gesetzt hat („Leistung begrenzen“); eine Hand-Vorgabe ohne dieses
+            Feld kam von vor Ort. `gilt_bis` null = bis jemand sie aufhebt, `beendet_wie` null = läuft.
+          required: [person, gilt_bis, beendet_wie, beendet_von]
+          properties:
+            person: { type: string }
+            gilt_bis: { type: string, format: date-time, nullable: true }
+            beendet_wie: { type: string, nullable: true, enum: [aufgehoben, ersetzt, abgelaufen, freigabe_entfallen, null] }
+            beendet_von: { type: string, nullable: true }
     ErzeugerVorgabeLuecke:
       type: object
       description: >

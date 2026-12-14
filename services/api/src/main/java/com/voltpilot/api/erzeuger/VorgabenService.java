@@ -174,7 +174,9 @@ public class VorgabenService {
                 zeit(z.beginn()), z.beginnGenau(), zeit(z.ende()), z.endeGenau(), zeit(z.gesehenBis()),
                 Duration.between(z.beginn(), z.belegtBis()).getSeconds(), z.vorgabeProzent(), z.vorgabeW(),
                 z.istMittelW(), z.verfuegbarMittelW(), z.energieKwh(), z.methode(), z.wertEur(), z.kanal(),
-                z.bindung(), z.unvollstaendig(), z.neustart(), z.zaehlerBeginn(), z.zaehlerEnde(), z.gruende());
+                z.bindung(), z.unvollstaendig(), z.neustart(), z.zaehlerBeginn(), z.zaehlerEnde(), z.gruende(),
+                z.vonHand() == null ? null : new ErzeugerVorgabenDto.VonHand(z.vonHand().person(),
+                        zeit(z.vonHand().giltBis()), z.vonHand().beendetWie(), z.vonHand().beendetVon()));
     }
 
     static ErzeugerVorgabenDto.Luecke dto(LueckeZeile l) {

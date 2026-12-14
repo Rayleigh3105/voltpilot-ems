@@ -69,7 +69,7 @@ public final class KundeDatenBestand {
         m.put("befehle", List.of("device_command_log", "device_command_recording", "register_write_event",
                 "ocpp_action", "ocpp_action_intent", "ocpp_action_audit", "erzeuger_vorgabe_lauf",
                 "erzeuger_vorgabe_luecke", "rule_event", "rule_event_recording", "consumer_audit_event",
-                "steuerlogik_protokoll", "steuerweg_schritt", "koppelbild_freigabe", "schaltspur",
+                "steuerlogik_protokoll", "steuerweg_schritt", "koppelbild_freigabe", "grenze_von_hand", "schaltspur",
                 // Fern-Neustart über die Cloud (V20261208220000): jeder Auftrag ist ein
                 // Befehls-Protokolleintrag (wer, wann, welche Box, was die Box quittierte) -
                 // ein Befehlsverlauf wie device_command_log, im Zweifel "hat Daten". Die Tabelle
@@ -163,6 +163,7 @@ public final class KundeDatenBestand {
                 "site_charge_point_rank", "site_charging_config", "site_supply_price", "anlage_preisfassung",
                 "site_vehicle_tag", "anlage_umzug_merkzettel",
                 "quelle_einstellung", "quelle_kadenz", "erzeuger_vorgabe", "anlage_netz_vermarktung",
+                "anlagensteuerung_betriebsgrenzen",
                 "component_activation_outbox", "move_provisioning_operation", "ladepark_netzgrenze_zugestellt")) {
             m.put(t, einstellung);
         }

@@ -7488,6 +7488,14 @@ export interface ErzeugerVorgabe {
   zaehler_beginn: number | null;
   zaehler_ende: number | null;
   gruende: string[];
+  /** Nur an einer Grenze aus dem Portal („Leistung begrenzen“); ohne sie kam die Hand-Vorgabe vor Ort. */
+  von_hand?: {
+    person: string | null;
+    /** `null` = bis jemand sie aufhebt. */
+    gilt_bis: string | null;
+    beendet_wie: 'aufgehoben' | 'ersetzt' | 'abgelaufen' | 'freigabe_entfallen' | null;
+    beendet_von: string | null;
+  } | null;
 }
 
 /** Ein Rohwert am Beginn oder Ende einer Vorgabe, in der Sprache des Bilds. */

@@ -26,6 +26,8 @@ import org.springframework.stereotype.Component;
 @Component
 public class UeberwachungSichtPruefungImpl implements UeberwachungSichtPruefung {
 
+    private static final String MESSWERTE = "messwerte.ansehen";
+
     private final UeberwachungRepository repo;
     private final WerteKatalog katalog;
     private final ZugriffRepository zugriffe;
@@ -44,15 +46,22 @@ public class UeberwachungSichtPruefungImpl implements UeberwachungSichtPruefung 
             return false; // der Alarm ist schon weg (Löschlauf einer späteren Scheibe) - nichts zu zeigen
         }
         WerteKatalog.Eintrag eintrag = katalog.eintrag(alarm.wertart());
-        String recht = eintrag != null ? eintrag.recht() : "messwerte.ansehen";
+        return darf(alarm.standortId(), eintrag != null ? eintrag.recht() : MESSWERTE, empfaengerSub, jetzt);
+    }
 
+    @Override
+    public boolean anlageSichtbar(UUID standortId, String empfaengerSub, Instant jetzt) {
+        return darf(standortId, MESSWERTE, empfaengerSub, jetzt);
+    }
+
+    private boolean darf(UUID standortId, String recht, String empfaengerSub, Instant jetzt) {
         Benutzer benutzer = benutzer(empfaengerSub);
         if (benutzer == null) {
             return false; // kein Konto (mehr) - keine Sicht
         }
         Kundenbereich kundenbereich = kundenbereich(jetzt);
-        Ziel ziel = alarm.standortId() == null ? Ziel.unternehmen()
-                : zielFuerStandort(repo.standortKurzzeichen(alarm.standortId()));
+        Ziel ziel = standortId == null ? Ziel.unternehmen()
+                : zielFuerStandort(repo.standortKurzzeichen(standortId));
         return RechteAbleitung.darf(RechteMatrixDatei.matrix(), benutzer, kundenbereich, recht, ziel, jetzt)
                 .darf();
     }

@@ -266,6 +266,11 @@ public class UeberwachungsService {
         return List.of();
     }
 
+    /** Gilt diese Regel für die Anlage? Für {@link GrenzeErinnerungService}: wer sie bekommt, bekommt Meldungen dazu. */
+    boolean betrifftAnlage(UeberwachungZeile regel, UUID anlageId) {
+        return bezuegeAus(regel.bezug()).stream().anyMatch(b -> anlageId.equals(anlageFuerBezug(b)));
+    }
+
     private List<UUID> auswahlAnlagen(JsonNode bezug, String alle) {
         JsonNode standort = bezug.path("standort");
         UUID standortId = standort.isTextual() ? alsUuid(standort.asText()) : null;
@@ -337,6 +342,7 @@ public class UeberwachungsService {
                 case "datenquelle_status" -> repo.anlagenMitDatenquelle();
                 case "wallbox_meldet_sich_nicht", "ziel_wird_knapp" -> repo.anlagenMitLadepunkt();
                 case "stoerung" -> repo.anlagenMitScharferLogik();
+                case "hand_folgen" -> repo.anlagenMitGrenzeVonHand();
                 case "verbindung", "partner_abfrage", "einspeisegrenze", "zugang_frist_30", "zugang_frist_7" ->
                         repo.anlagenMitDirektvermarktung();
                 default -> List.of();

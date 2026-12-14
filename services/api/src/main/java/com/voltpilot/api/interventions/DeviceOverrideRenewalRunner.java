@@ -3,6 +3,8 @@ package com.voltpilot.api.interventions;
 import com.voltpilot.api.consumers.ConsumerOverridePublisher;
 import com.voltpilot.api.entities.EntityRegistryRepository;
 import com.voltpilot.api.entities.EntityRegistryService;
+import com.voltpilot.api.erzeuger.LeistungsgrenzeRepository;
+import com.voltpilot.api.erzeuger.LeistungsgrenzeService;
 import com.voltpilot.api.kundenbereich.BeendeteKundenbereiche;
 import com.voltpilot.api.repo.DeviceOverrideRepository;
 import com.voltpilot.api.tenant.TenantContext;
@@ -78,6 +80,58 @@ public class DeviceOverrideRenewalRunner {
         this.adminJdbc = adminJdbc;
         this.publisher = publisher;
         this.registry = registry;
+    }
+
+    private LeistungsgrenzeService grenzen;
+    private LeistungsgrenzeRepository grenzenVerlauf;
+
+    @Autowired(required = false)
+    public void setGrenzen(LeistungsgrenzeService grenzen, LeistungsgrenzeRepository verlauf) {
+        this.grenzen = grenzen;
+        this.grenzenVerlauf = verlauf;
+    }
+
+    /**
+     * Die Grenze von Hand an einer Anlagensteuerung, jede Minute: sie wird stündlich neu gesendet ({@link
+     * GrenzeRegel#ERNEUERN_NACH}), damit die Box sie nach einem Ausfall der Cloud noch rund 3 bis 4 Stunden hält - mit
+     * dem 10-Minuten-Takt der übrigen Eingriffe wäre es weniger. Eine, die nie ankam, holt derselbe Takt sofort nach.
+     */
+    @Scheduled(fixedDelayString = "${voltpilot.interventions.grenze-interval-ms:60000}",
+            initialDelayString = "${voltpilot.interventions.grenze-initial-delay-ms:60000}")
+    public void grenzen() {
+        try {
+            grenzenOnce(Instant.now());
+        } catch (RuntimeException e) {
+            log.warn("Erneuern der Leistungsgrenzen übersprungen: {}", e.toString());
+        }
+    }
+
+    /** Ein Durchlauf; eine Grenze, die scheitert, hält die übrigen nicht auf. */
+    public int grenzenOnce(Instant now) {
+        if (grenzen == null) {
+            return 0;
+        }
+        grenzenVerlauf.abgelaufeneSchliessen(adminJdbc, now);
+        int sent = 0;
+        for (DeviceOverrideRepository.GrenzeFaellig g : overrides.grenzenFaellig(adminJdbc, now)) {
+            if (beendete.beendet(g.tenantId())) continue; // Kundenbereich beendet: der Läufer lässt ihn aus
+            UUID previous = TenantContext.get();
+            try {
+                TenantContext.set(g.tenantId());
+                if (grenzen.erneuern(g.entityId(), now)) {
+                    sent++;
+                }
+            } catch (RuntimeException e) {
+                log.warn("Leistungsgrenze an {} nicht neu gesendet: {}", g.entityId(), e.toString());
+            } finally {
+                if (previous == null) {
+                    TenantContext.clear();
+                } else {
+                    TenantContext.set(previous);
+                }
+            }
+        }
+        return sent;
     }
 
     /** Alle 10 Minuten - deutlich häufiger als die 3-h-Auffrischung nötig macht. */

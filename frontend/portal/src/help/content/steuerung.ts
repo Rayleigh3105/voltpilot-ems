@@ -4,7 +4,7 @@ export const controlArticles: HelpArticle[] = [
   {
     id: 'geraete-steuern', category: 'steuern', title: 'Geräte steuern: Aus, Smart, Ein',
     summary: 'Was gerade läuft und warum, wer den eigenen Strom zuerst bekommt und wie Sie ein Gerät mit Ende ein- oder ausschalten.',
-    keywords: ['Steuerung', 'Geräte', 'Smart', 'Eingriff', 'Reihenfolge', 'Sonnenstrom', 'Tagesbild', 'Szene', 'Urlaub', 'nur messen', 'anhalten', 'fortsetzen', 'Heizstab', 'Wärmepumpe', 'Pool'],
+    keywords: ['Steuerung', 'Geräte', 'Smart', 'Eingriff', 'Reihenfolge', 'Sonnenstrom', 'Tagesbild', 'Szene', 'Urlaub', 'nur messen', 'anhalten', 'fortsetzen', 'Heizstab', 'Wärmepumpe', 'Pool', 'Motor', 'BHKW', 'Leistung begrenzen', 'drosseln'],
     sections: [
       { id: 'jetzt', title: 'Lesen, was jetzt läuft', paragraphs: [
         "Unter Steuerung → Geräte steht oben in einem Satz, was gerade läuft und warum, darunter, wohin der eigene Strom geht. Das Tagesbild zeigt bis jetzt Gemessenes, danach Plan und Erwartung. Ein Gerät ohne Leistungsmessung nennt seinen Zustand, aber keine erfundene Leistung.",
@@ -24,6 +24,10 @@ export const controlArticles: HelpArticle[] = [
       ] },
       { id: 'szenen', title: 'Szenen: ein Tipp, mehrere Geräte', paragraphs: [
         "Unter Regeln pausieren Szenen wie „Urlaub“ mehrere Geräte zugleich. Im Blatt wählen Sie die Geräte; die Szene gilt, bis Sie sie beenden, und setzt dann genau diese Geräte fort. Pausiert heißt: VoltPilot schaltet das Gerät nicht, es gilt sein sicherer Zustand. Eine Szene stellt keine Temperatur und keine Ladeart um.",
+      ] },
+      { id: 'motor-begrenzen', title: 'Die Leistung eines Motors begrenzen', paragraphs: [
+        "Hängt ein Motor an einer Anlagensteuerung, die eine Leistungsgrenze annimmt, steht dort „Leistung begrenzen“. Sie wählen, wie viel kW er höchstens leistet und wie lange: auf Zeit oder bis Sie die Grenze aufheben. „Gesetzt“ heißt noch nicht, dass der Motor darunter liegt; „folgt“ steht erst da, wenn die gemessene Leistung unter der Grenze ist.",
+        "Solange der Netzbetreiber begrenzt, geht seine Grenze vor und Sie können keine neue setzen. Eine Grenze, die Sie vorher gesetzt haben, bleibt gesetzt und gilt danach weiter. Aufheben geht immer. Ein von Hand abgestellter Motor startet von selbst wieder, wenn die Zeit um ist oder die VoltPilot-Box ausfällt: Für Arbeiten am Motor schalten Sie ihn vor Ort ab und sichern ihn.",
       ] },
     ], related: ['regeln', 'betriebsmodelle', 'ladepark'],
   },

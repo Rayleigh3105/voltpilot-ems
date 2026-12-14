@@ -9,6 +9,8 @@ import type { SteuerSpalte } from '../kacheln';
 import type { AnlagenSub } from '../nav';
 import { programmstandGrund, type Programmstand } from '../programmstand';
 import { BottomSheet } from './BottomSheet';
+import type { ErzeugerGrenze } from './ControlStrip';
+import { GrenzeKnoepfe } from './LeistungBegrenzen';
 import { tonAus } from './steuerTon';
 
 /**
@@ -24,6 +26,8 @@ export function SteuerWarum({
   spalten,
   erzeuger = null,
   programmstand = null,
+  grenze = null,
+  onGrenzeAendern,
   onWeiter,
 }: {
   offen: boolean;
@@ -36,12 +40,22 @@ export function SteuerWarum({
   erzeuger?: ErzeugerBlatt | null;
   /** UEMS EZ-16: der Programmstand der Anlagensteuerung; nur ein alter Stand spricht im Abschnitt „Warum“. */
   programmstand?: Programmstand | null;
+  /** Gilt eine Grenze von Hand, stehen „Ändern“ und „Grenze aufheben“ unter der Kette. */
+  grenze?: ErzeugerGrenze | null;
+  onGrenzeAendern?: () => void;
   onWeiter?: (sub: AnlagenSub) => void;
 }) {
   return (
     <SteuerBlatt offen={offen} isPhone={isPhone} onClose={onClose}>
       {erzeuger ? (
-        <ErzeugerDetails blatt={erzeuger} guard={guard} programmstand={programmstand} onWeiter={onWeiter} />
+        <ErzeugerDetails
+          blatt={erzeuger}
+          guard={guard}
+          programmstand={programmstand}
+          grenze={grenze}
+          onGrenzeAendern={onGrenzeAendern}
+          onWeiter={onWeiter}
+        />
       ) : (
         <SteuerDetails view={view} guard={guard} spalten={spalten} programmstand={programmstand} onWeiter={onWeiter} />
       )}
@@ -58,11 +72,15 @@ function ErzeugerDetails({
   blatt,
   guard,
   programmstand,
+  grenze: regler,
+  onGrenzeAendern,
   onWeiter,
 }: {
   blatt: ErzeugerBlatt;
   guard: ExportGuardView | null;
   programmstand: Programmstand | null;
+  grenze: ErzeugerGrenze | null;
+  onGrenzeAendern?: () => void;
   onWeiter?: (sub: AnlagenSub) => void;
 }) {
   // UEMS EZ-16: ein alter Programmstand steht hinter „Daten“ als weiterer Grund.
@@ -89,21 +107,34 @@ function ErzeugerDetails({
           ))}
         </ul>
         {b && (
-          <div className="vp-ez-balken" role="img" aria-label={`Erzeugung ${kw(b.istKw)} von ${kw(b.maxKw)}${b.nbKw != null ? `, Grenze des Netzbetreibers ${kw(b.nbKw)}` : ''}${b.dvKw != null ? `, Sollwert des Direktvermarkters ${kw(b.dvKw)}` : ''}`}>
+          <div className="vp-ez-balken" role="img" aria-label={`Erzeugung ${kw(b.istKw)} von ${kw(b.maxKw)}${b.nbKw != null ? `, Grenze des Netzbetreibers ${kw(b.nbKw)}` : ''}${b.dvKw != null ? `, Sollwert des Direktvermarkters ${kw(b.dvKw)}` : ''}${b.handKw != null ? `, Grenze von Hand ${kw(b.handKw)}` : ''}`}>
             <span className="vp-ez-max" aria-hidden="true">{kw(b.maxKw)}</span>
             <span className="vp-ez-spur" aria-hidden="true">
               {b.istKw != null && <i className="vp-ez-ist" style={{ width: pos(b.istKw) }} />}
               {b.nbKw != null && <i className="vp-ez-marke is-netz" style={{ left: pos(b.nbKw) }} />}
               {b.dvKw != null && <i className="vp-ez-marke is-markt" style={{ left: pos(b.dvKw) }} />}
+              {b.handKw != null && <i className="vp-ez-marke is-hand" style={{ left: pos(b.handKw) }} />}
             </span>
             <span className="vp-ez-achse" aria-hidden="true">
               <span>0</span>
               {b.nbKw != null && <span className="is-netz" style={{ left: posText(b.nbKw) }}>NB {zahl(b.nbKw)}</span>}
               {b.dvKw != null && <span className="is-markt" style={{ left: posText(b.dvKw) }}>DV {zahl(b.dvKw)}</span>}
+              {b.handKw != null && <span className="is-hand" style={{ left: posText(b.handKw) }}>Hand {zahl(b.handKw)}</span>}
             </span>
           </div>
         )}
       </div>
+      {regler && (
+        <GrenzeKnoepfe
+          siteId={regler.siteId}
+          geraetId={regler.geraetId}
+          knoepfe={regler.knoepfe}
+          wege={{ aendern: onGrenzeAendern }}
+          standort={regler.standort}
+          setze={regler.setze}
+          neuLaden={regler.neuLaden}
+        />
+      )}
       <p className="vp-steuer-abschnitt">Warum</p>
       <dl className="vp-steuer-gruende">
         {warum.map(([wer, satz]) => (

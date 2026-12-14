@@ -78,3 +78,5 @@ Quellen: `internal/desired`, `internal/guards`, `internal/localbus` im [Core](..
 ## Handeingriff (D-6a)
 
 `local-ui` mit `override: true` hat Rang **75**: über Pflichtregeln (70), unter `contract` (80). Ein Paar aus Handeingriff und Regel ist von der Ablehnung innerhalb derselben Klasse ausgenommen: Der Handeingriff verdrängt die Regel, die gültige Regel bleibt gespeichert und kann nach Ablauf wieder übernehmen. Zwei Handeingriffe ersetzen sich im selben Quellslot. Regel gegen Regel bleibt unverändert; Vier-Stunden-Grenze, Anlagenpause und Guards gelten weiter.
+
+An einer Anlagensteuerung setzt der Handeingriff deren Leistungsgrenze (`limit_kw`, Fähigkeit `koppel_hand`). Erlaubnis ist dort die Freigabe dieser Grenze, nicht der Verbraucherschalter; das gewährte Kommando trägt `grund: "hand"` ([Koppelbild §15](koppelbild.md)). Läuft der Eingriff ab oder wird er zurückgenommen, gilt wieder der Wunsch aus Fahrplan oder Regel, sonst keine Grenze.

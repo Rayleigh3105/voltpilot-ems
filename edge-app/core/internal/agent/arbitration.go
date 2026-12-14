@@ -85,6 +85,7 @@ func (a *Agent) newArbiter() *desired.Arbiter {
 			a.invMu.Unlock()
 			return a.Cfg.ControlEnabled && a.controlCertified(family)
 		},
+		ControlSwitch:   func() bool { return a.Cfg.ControlEnabled },
 		Suspended:       a.automationPaused,
 		StorageFailsafe: a.storageFailsafe,
 		PublishCommand: func(entityID string, payload []byte) {

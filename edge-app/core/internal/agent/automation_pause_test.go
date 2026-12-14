@@ -393,15 +393,15 @@ func TestABatteryOverrideRidesTheInverterGateNotTheConsumerFlag(t *testing.T) {
 
 	// A STORAGE wish is allowed by the inverter gate (no inverter configured ->
 	// the empty family is certified, the dev/sim path).
-	if !a.desiredDownlinkAllowed(entBattery) {
+	if !a.desiredDownlinkAllowed(entBattery, entities.CmdSetpointKw, false) {
 		t.Fatal("a battery override must ride VP_CONTROL_ENABLED + certification (B3)")
 	}
 	// A CONSUMER wish still needs the consumer master switch ...
-	if a.desiredDownlinkAllowed(entProducer) {
+	if a.desiredDownlinkAllowed(entProducer, entities.CmdOnOff, false) {
 		t.Fatal("a non-storage wish must still need VP_CONSUMER_CONTROL_ENABLED")
 	}
 	// ... and an UNKNOWN entity is never widened.
-	if a.desiredDownlinkAllowed("00000000-0000-0000-0000-0000000000ff") {
+	if a.desiredDownlinkAllowed("00000000-0000-0000-0000-0000000000ff", entities.CmdLimitKw, true) {
 		t.Fatal("an unknown entity must keep the strict gate")
 	}
 

@@ -143,6 +143,12 @@ type StatusExtension struct {
 // the heartbeat block koppel (layer1/koppel.go). Only Edge Light has Layer 1;
 // the Docker box never reports it.
 //
+// koppel_hand (koppelbild.md §15 "Eingriff von Hand"): a person's limit
+// (override desired with limit_kw) on an Anlagensteuerung rides the release of
+// its Stellplatz instead of VP_CONSUMER_CONTROL_ENABLED, and reaches the
+// controller with reason hand (agent/override.go, desired/arbiter.go). A box
+// without the word drops such a wish silently, so the cloud never sends it.
+//
 // deye_modbus_tcp (25.11.2026): Layer 1 reads and steers a Deye over the
 // Modbus TCP of its logger stick (layer1/deyemodbus.go). Only the Go core;
 // the Docker box's Node-RED does not read that way.
@@ -169,7 +175,7 @@ func BuiltSupports(boxArt string) []string {
 	out = append(out, "geraetesuche", "heizstab_regler", "verbraucherregeln", "heizstab_phasen", "steuerlogik_mitlauf",
 		"modbus_geraet", "steuerlogik_scharf", "steuerlogik_regeln", "steuerlogik_steuerarten")
 	if geraetesuche.GoKern(boxArt) {
-		out = append(out, "koppelbild", "deye_modbus_tcp", direktvermarkter.Capability)
+		out = append(out, "koppelbild", "koppel_hand", "deye_modbus_tcp", direktvermarkter.Capability)
 	}
 	if boxArt == geraetesuche.BoxArtEdgeLight {
 		out = append(out, fernneustart.Faehigkeit)

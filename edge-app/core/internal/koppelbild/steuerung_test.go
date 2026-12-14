@@ -150,6 +150,20 @@ func TestFaellig(t *testing.T) {
 	}
 }
 
+// The core states the reason itself where source cannot (command `grund`,
+// capability koppel_hand); a word it must not state falls back to source.
+func TestGrundVonHandSchlaegtDieQuelle(t *testing.T) {
+	sechzig := 60.0
+	f := []Faehigkeit{{1, "limit_kw"}}
+	for _, c := range []struct{ grund, source, want string }{
+		{"hand", "desired", "hand"}, {"", "desired", "regel"}, {"", "plan", "markt"}, {"test", "desired", "regel"},
+	} {
+		if w := WuenscheAus(Befehl{LimitKw: &sechzig, Source: c.source, Grund: c.grund}, f)[1]; w != (Wunsch{"limit_w", 60000, c.want}) {
+			t.Errorf("grund %q source %q: %+v, erwartet %s", c.grund, c.source, w, c.want)
+		}
+	}
+}
+
 func TestWuenscheAus(t *testing.T) {
 	kw, pct, c := 159.0004, 40.05, 21.25
 	on := true

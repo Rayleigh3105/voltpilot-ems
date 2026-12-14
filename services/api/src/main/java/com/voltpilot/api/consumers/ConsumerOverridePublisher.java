@@ -122,8 +122,8 @@ public class ConsumerOverridePublisher {
         return "override:" + entityId + ":" + now.getEpochSecond();
     }
 
-    private ObjectNode envelope(UUID entityId, Boolean onOff, BigDecimal setpointKw,
-            java.util.List<Integer> outputs, int ttlSeconds, Instant now, String requestId) {
+    /** Der gemeinsame Kopf jedes Handeingriffs: Quelle local-ui, Klasse flow mit override, gebundener TTL. */
+    private static ObjectNode kopf(ObjectMapper mapper, UUID entityId, int ttlSeconds, Instant now, String requestId) {
         ObjectNode env = mapper.createObjectNode();
         env.put("schema_version", "1.0");
         env.put("entity_id", entityId.toString());
@@ -134,6 +134,12 @@ public class ConsumerOverridePublisher {
         env.put("override", true);
         env.put("ttl_s", ttlSeconds);
         env.put("issued_at", now.toString());
+        return env;
+    }
+
+    private ObjectNode envelope(UUID entityId, Boolean onOff, BigDecimal setpointKw,
+            java.util.List<Integer> outputs, int ttlSeconds, Instant now, String requestId) {
+        ObjectNode env = kopf(mapper, entityId, ttlSeconds, now, requestId);
         ObjectNode command = env.putObject("command");
         if (setpointKw != null) {
             command.put("type", "setpoint_kw");
@@ -145,6 +151,26 @@ public class ConsumerOverridePublisher {
             command.put("type", "on_off");
             command.put("value", onOff != null && onOff);
         }
+        return env;
+    }
+
+    /**
+     * Die Grenze von Hand an einer Anlagensteuerung ({@code docs/contracts/v2/koppelbild.md} §15, Vektoren {@code
+     * override-vectors.json} Block {@code grenze_auftrag}): derselbe Umschlag mit dem Kommando {@code limit_kw}. Nur an
+     * eine Box mit der Fähigkeit {@code koppel_hand}; eine ältere verwirft ihn still.
+     */
+    public boolean publishGrenze(UUID tenantId, UUID siteId, UUID deviceId, UUID entityId, BigDecimal limitKw,
+            int ttlSeconds, Instant now) {
+        return publish(tenantId, siteId, deviceId,
+                grenzeUmschlag(mapper, entityId, limitKw, ttlSeconds, now).toString(), entityId);
+    }
+
+    public static ObjectNode grenzeUmschlag(ObjectMapper mapper, UUID entityId, BigDecimal limitKw, int ttlSeconds,
+            Instant now) {
+        ObjectNode env = kopf(mapper, entityId, ttlSeconds, now, zeitKennung(entityId, now));
+        ObjectNode command = env.putObject("command");
+        command.put("type", "limit_kw");
+        command.put("value", limitKw);
         return env;
     }
 

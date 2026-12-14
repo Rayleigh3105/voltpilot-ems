@@ -467,8 +467,15 @@ func (c Commands) Empty() bool {
 		c.OnOff == nil && c.Mode == ""
 }
 
+// GrundHand is the only word CommandPayload's grund carries today: a person's
+// manual intervention on a plant controller (koppelbild.md §7, code 4).
+const GrundHand = "hand"
+
 // CommandPayload renders the retained edge/entities/{id}/command message.
-func CommandPayload(entityID string, ts time.Time, controlEnabled bool, source string,
+// grund is additive and "" everywhere except on a plant controller held by a
+// manual intervention (GrundHand): source only knows plan|desired|failsafe,
+// and the controller is told WHO wishes (koppelbild.md §7 "grund").
+func CommandPayload(entityID string, ts time.Time, controlEnabled bool, source, grund string,
 	cmds Commands) []byte {
 	raw, _ := json.Marshal(struct {
 		SchemaVersion  string   `json:"schema_version"`
@@ -476,8 +483,9 @@ func CommandPayload(entityID string, ts time.Time, controlEnabled bool, source s
 		Ts             string   `json:"ts"`
 		ControlEnabled bool     `json:"control_enabled"`
 		Source         string   `json:"source,omitempty"`
+		Grund          string   `json:"grund,omitempty"`
 		Commands       Commands `json:"commands"`
-	}{SchemaVersion, entityID, ts.UTC().Format(time.RFC3339Nano), controlEnabled, source, cmds})
+	}{SchemaVersion, entityID, ts.UTC().Format(time.RFC3339Nano), controlEnabled, source, grund, cmds})
 	return raw
 }
 

@@ -373,6 +373,18 @@ export const WERTE_KATALOG: WerteKatalogEintrag[] = [
     },
   },
   {
+    wertart: 'erzeuger.grenze_von_hand',
+    name: 'Grenze von Hand wird nicht eingehalten',
+    satzname: 'die Grenze von Hand',
+    bezug: 'anlage',
+    form: 'zustand',
+    leser: { art: 'erzeuger', feld: 'hand_folgen' },
+    recht: 'messwerte.ansehen',
+    zustaende: ['folgt', 'folgt_nicht', 'ohne_grenze'],
+    bedingungen: ['zustand'],
+    vorschlag: { dauer_s: 300, erholen_s: 300, schwere: 'warnung', ziel: ['folgt_nicht'] },
+  },
+  {
     wertart: 'erzeuger.netzbetreiber_abgeschaltet',
     name: 'Netzbetreiber hat abgeschaltet',
     satzname: 'die Anlage',

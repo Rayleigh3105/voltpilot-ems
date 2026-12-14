@@ -51,6 +51,7 @@ import type { Betrieb } from '../leitungsplan';
 import { verbrauchKomposition } from '../verbrauchKomposition';
 import { useVerbrauchHeute } from '../useVerbrauchHeute';
 import { useFreshnessPoll } from '../useFreshnessPoll';
+import { useLeistungsgrenze } from '../useLeistungsgrenze';
 // LIVE für alles Gemessene (Cockpit, Steuerung, Viertelstunden-Band), LIST für
 // die Zeitraum-Aggregate der Historie.
 import { ERLOES_POLL_MS, LIST_POLL_MS, LIVE_POLL_MS } from '../pollCadence';
@@ -101,7 +102,7 @@ import type { KachelAuftrag } from '../components/kacheln/CockpitKacheln';
 import { jetztFluss } from '../flussJetzt';
 import { anzeigeWerteFuerJetzt } from '../flussBilanz';
 import { steuerSpalten } from '../kacheln';
-import type { ErzeugerJetzt, ErzeugerVorgabenHeute } from '../api';
+import type { ErzeugerJetzt, ErzeugerVorgabe, ErzeugerVorgabenHeute } from '../api';
 import type { Programmstand } from '../programmstand';
 import type { WeatherPoint } from '../api';
 import {
@@ -1082,6 +1083,35 @@ export function AnlageSeite({
     setErzHeute(null);
     return erzSteuerungId && erzModul ? erzModul.heuteAbonnieren(site.id, setErzHeute, LIST_POLL_MS) : undefined;
   }, [site.id, erzSteuerungId, erzModul]);
+  // „Leistung begrenzen“: die Grenze aus dem Portal steht im Satz, in der Steuerzeile und im Tagesband. Die Steuerung
+  // meldet sie nicht als eigene Quelle. Ein älteres Backend hat die Route nicht - dann bleibt das Cockpit wie bisher.
+  const { lg: erzGrenze, neuLaden: ladeErzGrenze, setze: setzeErzGrenze } = useLeistungsgrenze(erzSteuerungId ? site.id : null, erzSteuerungId);
+  const erzHandGeregelt = (erzHeute?.je_urheber.find((u) => u.urheber === 'hand')?.anzahl ?? 0) > 0;
+  const erzHandDa = erzGrenze?.grenze != null || erzHandGeregelt;
+  const [handModul, setHandModul] = useState<typeof import('../erzeugerVonHand') | null>(null);
+  const [handVorgaben, setHandVorgaben] = useState<ErzeugerVorgabe[]>([]);
+  useEffect(() => {
+    if (!erzHandDa || handModul) return undefined;
+    let aktiv = true;
+    import('../erzeugerVonHand').then(
+      (m) => {
+        if (aktiv) setHandModul(m);
+      },
+      () => {},
+    );
+    return () => {
+      aktiv = false;
+    };
+  }, [erzHandDa, handModul]);
+  // Mit jeder neuen, geänderten oder beendeten Grenze gleich noch einmal, sonst im Listentakt.
+  const erzGrenzeId = erzGrenze?.grenze?.id ?? null;
+  useEffect(() => {
+    if (!erzHandDa || !handModul) {
+      setHandVorgaben([]);
+      return undefined;
+    }
+    return handModul.handVorgabenAbonnieren(site.id, setHandVorgaben, LIST_POLL_MS);
+  }, [site.id, erzHandDa, handModul, erzGrenzeId]);
   // Die Ladepunkte (Lastmanagement Stufe 3) - fail-soft wie jeder additive
   // Abruf hier: ein älteres Backend kennt die Route nicht, dann gibt es die
   // Kachel schlicht nicht.
@@ -2216,17 +2246,33 @@ export function AnlageSeite({
   const erzStatus = erzLage && E ? E.erzeugerStatus(erzLage) : [];
   const erzTagesbeginn = new Date(now);
   erzTagesbeginn.setHours(0, 0, 0, 0);
-  const erzGeregelt = erzLage && E ? E.geregeltHeute(erzHeute, erzLage, erzTagesbeginn.getTime()) : null;
+  const H = erzHandDa ? handModul : null;
+  const handGrenze = H ? erzGrenze?.grenze ?? null : null;
+  const erzGeregeltOhneHand = erzLage && E ? E.geregeltHeute(erzHeute, erzLage, erzTagesbeginn.getTime()) : null;
+  const erzGeregelt = H ? H.handGeregelt(erzGeregeltOhneHand, erzHeute) : erzGeregeltOhneHand;
   const erzBoxRef = boxRefOf(devices, site.id);
-  const erzBuehne = erzeugerJetzt && erzLage && E
+  const erzBuehneOhneHand = erzeugerJetzt && erzLage && E
     ? E.erzeugerBuehne(erzeugerJetzt, erzLage, buehneTag, now, (teNr) =>
         erzEntity && erzBoxRef ? geraetSeiteHash(site.id, erzBoxRef, einheitGeraetId(erzEntity, teNr)) : null)
     : null;
+  const erzBuehne = H && erzLage && erzBuehneOhneHand
+    ? H.handBuehne(erzBuehneOhneHand, erzLage, handGrenze, handVorgaben, buehneTag, now)
+    : erzBuehneOhneHand;
   // Die Kette gilt für Anlagen, die VoltPilot nur liest; eine Speicheranlage behält ihre Steuerzeile.
-  const erzZeile =
+  const erzZeileOhneHand =
     erzLage && E && !batteryLinked && controlStatus == null
       ? { kette: E.erzeugerKette(erzLage, now), blatt: E.erzeugerBlatt(erzLage, now, erzGeregelt), programmstand: erzProgrammstand }
       : null;
+  const erzZeile = H && erzLage && erzZeileOhneHand && erzGrenze && handGrenze && erzSteuerungId
+    ? {
+        ...erzZeileOhneHand,
+        kette: H.handKette(erzZeileOhneHand.kette, erzLage, handGrenze),
+        blatt: H.handBlatt(erzZeileOhneHand.blatt, erzLage, handGrenze, H.handSubjekt(erzLage), now),
+        grenze: H.handRegler(erzLage, erzGrenze, {
+          siteId: site.id, geraetId: erzSteuerungId, standort: standortId, setze: setzeErzGrenze, neuLaden: ladeErzGrenze, now,
+        }),
+      }
+    : erzZeileOhneHand;
   // Biogas hat bis EZ-12 keine Erlöse: „Unterm Strich“ zeigt „—“ statt einer Zahl ohne Grundlage.
   const erzGeldStrich = erzLage?.art === 'bhkw';
   // Das Blatt „Verbrauch“: woraus sich der Verbrauch zusammensetzt. Zwei

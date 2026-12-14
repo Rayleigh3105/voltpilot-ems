@@ -21,6 +21,7 @@ import {
   type ErzeugerFall,
 } from '../src/test/erzeugerFixtures';
 import type { HistoryRange } from '../src/api';
+import { GRENZE_LAGEN, grenzeErzeuger, grenzeHeute, grenzeVorgaben, leistungsgrenzeBeispiel, type GrenzeLage } from '../src/test/leistungsgrenzeFixtures';
 
 export const NOW = '2026-09-10T10:00:00.000Z';
 const DAY = '2026-09-09T22:00:00.000Z';
@@ -250,12 +251,17 @@ export function installHelpFixtures() {
   const erzParam = params.get('erzeuger');
   const erzFall: ErzeugerFall | null = ERZEUGER_FAELLE.find((f) => f === erzParam) ?? null;
   const erzLage: EngelhardtLage = ENGELHARDT_LAGEN.find((l) => l === params.get('lage')) ?? 'nb';
+  // `engelhardt&grenze=<Lage>` („Leistung begrenzen“, `src/test/leistungsgrenzeFixtures.ts`): derselbe Motor mit dem
+  // Regler; `window.__grenze('gesperrt')` wechselt die Lage, der nächste Takt zeigt sie.
+  let grenzeLage: GrenzeLage | null = erzFall === 'engelhardt' ? GRENZE_LAGEN.find((l) => l === params.get('grenze')) ?? null : null;
+  Object.assign(window, { __grenze: (l: GrenzeLage) => { grenzeLage = l; } });
   if (erzFall) {
     Object.assign(site, erzFall === 'buettner'
       ? { name: 'Biogas Lindenhof', plantKind: 'direktvermarktung', maxFeedInKw: 99, netzladenErlaubt: false }
       : erzFall === 'engelhardt'
         ? { name: 'Biogas Engelhardt', plantKind: 'direktvermarktung', maxFeedInKw: 100, netzladenErlaubt: false }
         : { name: 'Solarpark Talweg', plantKind: 'eigenverbrauch', maxFeedInKw: null, netzladenErlaubt: false });
+    if (grenzeLage) site.name = 'Biogasanlage';
     Object.assign(sites[0], site);
   }
   // Konzept Anlagenarten P4/P7: die Ausstattung der Anlage (`ausstattung=bhkw` oder `solar,batteriespeicher,wallbox`
@@ -310,7 +316,7 @@ export function installHelpFixtures() {
       : result(history),
     schedule: erzFall ? async () => { throw new Error('Diese Anlage hat keinen Fahrplan'); } : result(plan),
     // Jeder Abruf eine frische Lesung (sonst altert die Bühne nach zwei Minuten in „veraltet“).
-    erzeugerJetzt: async () => (erzFall ? erzeugerBeispiel(erzFall, new Date(), erzLage) : null), siteAssets: result(helpAssets),
+    erzeugerJetzt: async () => (grenzeLage ? grenzeErzeuger(grenzeLage, new Date()) : erzFall ? erzeugerBeispiel(erzFall, new Date(), erzLage) : null), siteAssets: result(helpAssets),
     siteEntities: result({ registry: { revision: '1', composedAt: NOW, deviceId: 'help-box', reportedRevision: '1', reportedAt: NOW }, entities: erzFall ? entities.filter((e) => e.id === 'help-grid') : wallbox ? [...entities, wallboxEntity] : entities, localSetup, staleOnDevice: [] }),
     topology: result(topology), usageProfile: result({ usageProfile: 'private', derivedProfile: 'private', override: null,
       emphasis: { money: 'prominent', peak: 'visible', flow: 'prominent', devices: 'prominent' },
@@ -445,7 +451,18 @@ export function installHelpFixtures() {
     if (url.pathname.endsWith('/ausstattung')) data = ausstattungAntwort;
     // Die Vorgaben einer Erzeugeranlage (EZ-7/EZ-9) kommen aus einem eigenen Stück über `request`.
     const vorgabe = /\/erzeuger\/vorgaben\/([^/]+)$/.exec(url.pathname)?.[1];
-    if (erzFall && vorgabe === 'heute') data = vorgabenHeuteBeispiel(erzFall, new Date());
+    // Ohne `grenze=` antwortet die Route wie ein älteres Backend: kein Regler.
+    if (url.pathname.endsWith('/leistungsgrenze')) {
+      if (!grenzeLage) return new Response('{}', { status: 404, headers: { 'Content-Type': 'application/json' } });
+      if (init?.method === 'DELETE') grenzeLage = grenzeLage === 'wartet' || grenzeLage === 'strenger' ? 'gesperrt' : 'frei';
+      if (init?.method === 'PUT') grenzeLage = 'gesendet';
+      data = leistungsgrenzeBeispiel(grenzeLage, new Date());
+    }
+    if (grenzeLage && url.pathname.endsWith('/erzeuger/vorgaben')) {
+      data = { site_id: site.id, von: '', bis: '', verarbeitet_bis: null, luecken: [], vorgaben: grenzeVorgaben(grenzeLage, new Date()) };
+    }
+    if (grenzeLage && vorgabe === 'heute') data = grenzeHeute(grenzeLage, new Date());
+    else if (erzFall && vorgabe === 'heute') data = vorgabenHeuteBeispiel(erzFall, new Date());
     else if (erzFall && vorgabe) data = vorgabeDetailBeispiel(vorgabe, new Date());
     return new Response(JSON.stringify(data), { status: 200, headers: { 'Content-Type': 'application/json' } });
   };

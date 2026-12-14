@@ -25,7 +25,8 @@ A13, Bestand), `ZugriffAenderungArchitekturTest`.
   beendet." / „Ihre Unterstützung für {kundenbereich} ist beendet." Portal (`rechte.ts`) und API zeigen
   denselben Wortlaut.
 - **Ein Entzug schaltet nie (E15).** Ein gesetzter Handeingriff bleibt ZEICHENGLEICH in `device_override`,
-  wird weiter erneuert und läuft bis zu seinem Ende (≤ 24 h, W13). Nur sein ETIKETT ändert sich; es steht als
+  wird weiter erneuert und läuft bis zu seinem Ende (≤ 24 h, W13; „Leistung begrenzen“ darf ohne Ende gelten und
+  erinnert dann täglich alle Empfänger der Anlage, nicht nur die Person, die sie gesetzt hat). Nur sein ETIKETT ändert sich; es steht als
   `etikett` in `GET /api/v1/sites/{id}/interventions` und kommt aus `RechteAbleitung.handeingriff`
   (`ZugriffEtikett`).
 - **Zwei 409 lehnen jede Änderung an einer Zuweisung ab** — und zwar im Vertrag

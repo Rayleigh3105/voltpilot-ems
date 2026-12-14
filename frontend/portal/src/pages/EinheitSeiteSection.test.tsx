@@ -4,6 +4,7 @@ import { type Device, type Site } from '../api';
 import { api } from '../apiVoll';
 import { erzeugerVorgabenApi } from '../erzeugerVorgabenApi';
 import { einheitGeraetId } from '../geraetAdresse';
+import { leistungBegrenzenApi } from '../leistungBegrenzenApi';
 import { meldungenApi } from '../meldungenApi';
 import {
   ENTITY_GORE,
@@ -14,6 +15,9 @@ import {
   goreWerte,
   SITE_GORE,
 } from '../test/anlagensteuerungFixtures';
+import {
+  grenzeNv, grenzeSteuerung, grenzeVorgaben, grenzeWerte, leistungsgrenzeBeispiel, type GrenzeLage,
+} from '../test/leistungsgrenzeFixtures';
 import { GeraetSeiteSection } from './GeraetSeiteSection';
 
 /**
@@ -116,5 +120,49 @@ describe('Seite einer Erzeugungseinheit (GE-3)', () => {
     oeffne(7);
     expect(await screen.findByText('Diese Einheit ist hier nicht (mehr) zu finden')).toBeInTheDocument();
     expect(screen.getByText('An dieser Anlagensteuerung ist keine Einheit 7 eingetragen.')).toBeInTheDocument();
+  });
+});
+
+/** Dieselben Sätze wie an der Karte der Steuerung, dazu die Grenze in der Zeile „Begrenzung der Anlage“. */
+describe('„Leistung begrenzen“ auf der Seite des Motors', () => {
+  const glatt = (t: string | null) => (t ?? '').replace(/[\u00a0\u202f]/g, ' ');
+  async function motor(lage: GrenzeLage, lg: Partial<ReturnType<typeof leistungsgrenzeBeispiel>> = {}) {
+    const s = grenzeSteuerung();
+    const jetzt = new Date();
+    vi.spyOn(api, 'anlagensteuerungen').mockResolvedValue({ ...liste(), steuerungen: [s] });
+    vi.spyOn(api, 'netzVermarktung').mockResolvedValue(grenzeNv());
+    vi.spyOn(api, 'anlagensteuerungWerte').mockResolvedValue(grenzeWerte(lage, jetzt));
+    vi.spyOn(leistungBegrenzenApi, 'lesen').mockResolvedValue({ ...leistungsgrenzeBeispiel(lage, jetzt), ...lg });
+    vi.spyOn(erzeugerVorgabenApi, 'chronik').mockResolvedValue({
+      site_id: SITE_GORE, von: '', bis: '', verarbeitet_bis: null, luecken: [], vorgaben: grenzeVorgaben(lage, jetzt),
+    });
+    render(<GeraetSeiteSection site={site} boxRef="edge-5mz8bdd" geraetId={einheitGeraetId(s.entity_id, 1)} devices={[box]} />);
+    return screen.findByTestId('geraet-rahmen');
+  }
+
+  it('mit einer Grenze von Hand: Abzeichen, Begrenzung, Abschnitt und Aktivität', async () => {
+    const rahmen = await motor('folgt');
+    expect(await within(rahmen).findByRole('heading', { name: 'Leistung begrenzen' })).toBeInTheDocument();
+    expect(within(rahmen).getByText('von Hand begrenzt')).toBeInTheDocument();
+    expect(glatt((await within(rahmen).findByTestId('geraet-held')).textContent)).toContain('Begrenzung der Anlage: von Hand im Portal · Grenze 60 kW');
+    expect(within(rahmen).getByRole('button', { name: 'Grenze aufheben' })).toBeEnabled();
+    const aktivitaet = await within(rahmen).findByTestId('einheit-aktivitaet');
+    await waitFor(() => expect(glatt(aktivitaet.textContent)).toContain('Von Hand · begrenzt auf 60 kWAlex Beispiel · bis'));
+    expect(glatt(aktivitaet.textContent)).toContain('Von Hand · Motor ausAlex Beispiel · von selbst beendet');
+  });
+
+  it('begrenzt der Netzbetreiber strenger, stehen beide da', async () => {
+    const rahmen = await motor('wartet');
+    expect(await within(rahmen).findByText(/^Gerade gilt der Netzbetreiber: 30.kW\.$/)).toBeInTheDocument();
+    expect(glatt((await within(rahmen).findByTestId('geraet-held')).textContent)).toContain('Begrenzung der Anlage: Netzbetreiber 30 kW · Ihre Grenze 60 kW');
+    expect(within(rahmen).queryByRole('button', { name: 'Ändern' })).not.toBeInTheDocument();
+  });
+
+  it('kann es die Box noch nicht, gibt es den Abschnitt nicht', async () => {
+    const rahmen = await motor('frei', { moeglich: false, grund: 'box_kann_nicht', regler: null });
+    await waitFor(() => expect(leistungBegrenzenApi.lesen).toHaveBeenCalled());
+    await within(rahmen).findByTestId('geraet-held');
+    expect(within(rahmen).queryByRole('heading', { name: 'Leistung begrenzen' })).not.toBeInTheDocument();
+    expect(within(rahmen).queryByText('steuerbar')).not.toBeInTheDocument();
   });
 });

@@ -1,13 +1,14 @@
 package com.voltpilot.api.ueberwachung;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import com.voltpilot.api.erzeuger.AnlagensteuerungRepository;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.voltpilot.api.erzeuger.AnlagensteuerungRepository.Jungster;
 import com.voltpilot.api.erzeuger.AnlagensteuerungRepository.Steuerung;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import com.voltpilot.api.erzeuger.AnlagensteuerungRepository;
 import com.voltpilot.api.erzeuger.ErzeugerRegisterbild;
 import com.voltpilot.api.erzeuger.Koppelbild;
 import com.voltpilot.api.erzeuger.KoppelbildRepository;
+import com.voltpilot.api.erzeuger.LeistungsgrenzeRepository;
 import com.voltpilot.api.erzeuger.Programmstand;
 import com.voltpilot.api.tenant.TenantContext;
 import com.voltpilot.api.uems.GeraetRepository.Teil;
@@ -17,6 +18,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 /**
@@ -43,12 +45,13 @@ public class ErzeugerWerteLeser implements WerteLeser {
     static final String FELD_KOPPEL_ANNAHME = "koppel_annahme";
     static final String FELD_KOPPEL_BIBLIOTHEK = "koppel_bibliothek";
     static final String FELD_KOPPEL_SCHREIBER = "koppel_schreiber";
+    static final String FELD_HAND_FOLGEN = "hand_folgen";
 
     /** Die Zustände, die bei mehreren Steuerungen an einer Anlage den Ausschlag geben (der Ziel-Zustand der Vorlage). */
     private static final Map<String, String> SCHLECHT = Map.of(FELD_DATENLAGE, "veraltet", FELD_FOLGEN, "folgt_nicht",
             FELD_ABSCHALTUNG, "abgeschaltet", FELD_FERNWIRK, "getrennt", FELD_PROGRAMMSTAND, Programmstand.AELTER,
             FELD_KOPPEL_ANNAHME, "nimmt_nicht_an", FELD_KOPPEL_BIBLIOTHEK, Programmstand.AELTER,
-            FELD_KOPPEL_SCHREIBER, "zweiter_schreiber");
+            FELD_KOPPEL_SCHREIBER, "zweiter_schreiber", FELD_HAND_FOLGEN, "folgt_nicht");
 
     static final double VORGABE_TOLERANZ_PROZENT = 5;
     static final double VORGABE_TOLERANZ_KW = 5;
@@ -60,6 +63,14 @@ public class ErzeugerWerteLeser implements WerteLeser {
     public ErzeugerWerteLeser(AnlagensteuerungRepository steuerungen, KoppelbildRepository koppelbild) {
         this.steuerungen = steuerungen;
         this.koppelbild = koppelbild;
+    }
+
+    /** Die Grenzen von Hand; ohne Spring (Unit-Tests) gibt es keine. */
+    private LeistungsgrenzeRepository grenzen;
+
+    @Autowired(required = false)
+    void setGrenzen(LeistungsgrenzeRepository grenzen) {
+        this.grenzen = grenzen;
     }
 
     /** Ob eine Vorlage je Einheit statt je Anlage ausgewertet wird. */
@@ -118,6 +129,9 @@ public class ErzeugerWerteLeser implements WerteLeser {
                 case FELD_KOPPEL_ANNAHME -> ErzeugerAlarme.koppelAnnahme(koppel(s, jetzt));
                 case FELD_KOPPEL_BIBLIOTHEK -> ErzeugerAlarme.koppelBibliothek(koppel(s, jetzt));
                 case FELD_KOPPEL_SCHREIBER -> ErzeugerAlarme.koppelSchreiber(koppel(s, jetzt));
+                case FELD_HAND_FOLGEN -> ErzeugerAlarme.grenzeVonHand(bild(s, jetzt), grenzeVonHand(s, jetzt), motor(s),
+                        schwelle(bedingung, "toleranz_prozent", VORGABE_TOLERANZ_PROZENT),
+                        schwelle(bedingung, "toleranz_kw", VORGABE_TOLERANZ_KW));
                 default -> urteil(feld, bild(s, jetzt), bedingung);
             };
             urteile.add(alle.size() > 1 && u.bekannt() ? benannt(s, u) : u);
@@ -191,6 +205,17 @@ public class ErzeugerWerteLeser implements WerteLeser {
         }
         return new ErzeugerAlarme.Koppel(stand, zeile == null ? null : zeile.empfangenAt(),
                 koppelbild.aktiveAnzahl(s.geraetId()), jetzt);
+    }
+
+    /** Die laufende Grenze von Hand in kW; null ohne eine. */
+    private Double grenzeVonHand(Steuerung s, Instant jetzt) {
+        return grenzen == null ? null : grenzen.juengste(s.entityId()).filter(g -> g.laeuft(jetzt))
+                .map(g -> g.wertKw().doubleValue()).orElse(null);
+    }
+
+    private boolean motor(Steuerung s) {
+        return steuerungen.einheiten(s.geraetId()).stream().anyMatch(t -> "bhkw_motor".equals(t.einheitArt()))
+                || steuerungen.fassung(s.geraetId()).map(f -> "bhkw".equals(f.anlagenart())).orElse(false);
     }
 
     /** Der Soll der laufenden Fassung (EZ-16); null = der Stand der Bibliothek. */

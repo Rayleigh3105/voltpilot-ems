@@ -381,7 +381,8 @@ export function erzeugerStatus(l: ErzeugerLage): ErzeugerStatus[] {
 /* ------------------------------------------------------- Steuerzeile */
 
 export interface KettenGlied {
-  key: 'nb' | 'dv' | 'eigen' | 'anlage';
+  /** `hand` = eine Grenze aus dem Portal (`erzeugerVonHand.ts`). */
+  key: 'nb' | 'dv' | 'eigen' | 'hand' | 'anlage';
   /** Für Vorlesen: „Netzbetreiber“, „Direktvermarkter“, „Eigene Grenze“, „Anlage“. */
   titel: string;
   /** Am Telefon „NB“/„DV“ statt des ganzen Worts (Bild Telefon 375 px); null = wie `text`. */
@@ -459,13 +460,13 @@ export interface BlattZeile {
   wert: string;
   ton: 'ok' | 'warn' | 'ruhig';
   /** Punktfarbe: Netzbetreiber netz, Direktvermarkter markt, Anlage erzeugung. */
-  farbe: 'netz' | 'markt' | 'erzeugung';
+  farbe: 'netz' | 'markt' | 'erzeugung' | 'hand';
 }
 
 export interface ErzeugerBlatt {
   zeilen: BlattZeile[];
   /** Balken 0 … installiert: Ist, Grenze des Netzbetreibers, Sollwert des Direktvermarkters. */
-  balken: { maxKw: number; istKw: number | null; nbKw: number | null; dvKw: number | null } | null;
+  balken: { maxKw: number; istKw: number | null; nbKw: number | null; dvKw: number | null; handKw?: number } | null;
   warum: [string, string][];
   grenze: [string, string][];
 }
@@ -655,7 +656,7 @@ const dvAn = (bits: number) => bit(bits, 1) === true;
 const eigenAn = (q: number) => q === 3;
 
 export interface GeregeltZeile {
-  key: 'nb' | 'dv' | 'eigen';
+  key: 'nb' | 'dv' | 'eigen' | 'hand';
   urheber: string;
   anzahl: number;
   dauerMs: number;
@@ -688,7 +689,7 @@ export interface VorgabeSpur {
   name: string;
   /** Beschriftung an der Spur (schmal). */
   kurz: string;
-  farbe: 'netz' | 'markt' | 'erzeugung';
+  farbe: 'netz' | 'markt' | 'erzeugung' | 'hand';
   /** Je Viertelstunde des Tages: galt die Vorgabe in ihr (auch nur teilweise)? */
   an: boolean[];
 }

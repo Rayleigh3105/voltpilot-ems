@@ -246,7 +246,7 @@ export function Tagesleiste({
         {spuren}
         {vorgaben?.map((sp, k) => {
           const y = base + 2 + k * SPUR;
-          const farbe = sp.farbe === 'netz' ? T.flowGrid : sp.farbe === 'markt' ? T.cPrice : T.cPv;
+          const farbe = sp.farbe === 'netz' ? T.flowGrid : sp.farbe === 'markt' ? T.cPrice : sp.farbe === 'hand' ? '#6d28d9' : T.cPv;
           const bw = w / N;
           return (
             <g key={sp.key} className={`vp-tl-vorgabe is-${sp.key}`}>

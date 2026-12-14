@@ -33,6 +33,10 @@ type Deps struct {
 	PeakShave func(now time.Time, kw float64, l guards.Limits, r guards.Reading) (float64, bool)
 	// ControlEnabled is the two-gate posture stamped onto entity commands.
 	ControlEnabled func() bool
+	// ControlSwitch is the global stop alone (VP_CONTROL_ENABLED), stamped
+	// instead of ControlEnabled onto a person's limit on a plant controller
+	// (publishCommand). nil = ControlEnabled decides there too.
+	ControlSwitch func() bool
 	// Suspended is the operator's „Automatik pausieren" (Steuerung Stufe 4,
 	// §3.7 B5). While it holds, the arbiter IGNORES every desire in the market
 	// class or below - the plan executors already inject nothing, so every
@@ -619,7 +623,7 @@ func (a *Arbiter) applyDecision(st *entState, now time.Time, holder *Desired, ct
 	if holder.Source.Kind == SourcePlanExecutor {
 		source = "plan"
 	}
-	a.publishCommand(st, now, source, granted)
+	a.publishCommand(st, now, source, holder, granted)
 
 	outcome := ctx.outcome
 	if outcome == "" {
@@ -722,7 +726,7 @@ func (a *Arbiter) fallToFailsafe(st *entState, now time.Time, subject *SourceRef
 	st.lastClamped = false
 	source := "failsafe"
 	if publish {
-		a.publishCommand(st, now, source, granted)
+		a.publishCommand(st, now, source, nil, granted)
 	} else {
 		a.clearCommand(st)
 	}
@@ -955,7 +959,14 @@ func (a *Arbiter) reading(entityID string) guards.Reading {
 	return a.deps.Reading(entityID)
 }
 
-func (a *Arbiter) publishCommand(st *entState, now time.Time, source string, granted entities.Commands) {
+// publishCommand writes the retained command. holder is nil for the failsafe.
+// A person's limit on a PLANT CONTROLLER is the one case with rules of its own
+// (koppelbild.md §15 "Eingriff von Hand"): it names its reason (grund hand),
+// and it rides on the global stop alone - the certification behind
+// ControlEnabled belongs to the inverter's family, while the controller has
+// the customer's release of exactly this Stellplatz and decides itself.
+func (a *Arbiter) publishCommand(st *entState, now time.Time, source string, holder *Desired,
+	granted entities.Commands) {
 	if a.deps.PublishCommand == nil || granted.Empty() {
 		if granted.Empty() {
 			a.clearCommand(st)
@@ -966,8 +977,15 @@ func (a *Arbiter) publishCommand(st *entState, now time.Time, source string, gra
 	if a.deps.ControlEnabled != nil {
 		enabled = a.deps.ControlEnabled()
 	}
+	grund := ""
+	if holder.manualIntervention() && st.entity.Type == entities.TypeAnlagensteuerung {
+		grund = entities.GrundHand
+		if a.deps.ControlSwitch != nil {
+			enabled = a.deps.ControlSwitch()
+		}
+	}
 	st.commandCleared = false
-	a.deps.PublishCommand(st.entity.ID, entities.CommandPayload(st.entity.ID, now, enabled, source, granted))
+	a.deps.PublishCommand(st.entity.ID, entities.CommandPayload(st.entity.ID, now, enabled, source, grund, granted))
 }
 
 func (a *Arbiter) clearCommand(st *entState) {

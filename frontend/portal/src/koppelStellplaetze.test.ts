@@ -166,7 +166,7 @@ describe('drei getrennte Zeilen', () => {
 describe('Kopf', () => {
   it('bereit: Satz, Frist und Bibliothek', () => {
     const k = koppelKopf(koppelbildBuettner(), now);
-    expect(k.satz).toBe('Die Steuerung nimmt Wünsche der Box an.');
+    expect(k.satz).toBe('Die Steuerung ist bereit.');
     expect(k.frist).toBe(`gilt noch 58${NB}s`);
     expect(k.bibliothek).toBe('Bibliothek 1.0');
     expect(k.alt).toBeNull();

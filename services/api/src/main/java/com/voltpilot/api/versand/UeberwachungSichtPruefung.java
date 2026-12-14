@@ -20,5 +20,10 @@ public interface UeberwachungSichtPruefung {
     /** Darf {@code empfaengerSub} den Wert dieses Alarms zum Zeitpunkt {@code jetzt} sehen? */
     boolean sichtbar(UUID alarmId, String empfaengerSub, Instant jetzt);
 
+    /** Darf {@code empfaengerSub} Messwerte an diesem Standort sehen ({@code null} = Anlage ohne Standort)? */
+    default boolean anlageSichtbar(UUID standortId, String empfaengerSub, Instant jetzt) {
+        return true;
+    }
+
     UeberwachungSichtPruefung IMMER_SICHTBAR = (alarmId, sub, jetzt) -> true;
 }

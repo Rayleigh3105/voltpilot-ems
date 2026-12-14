@@ -3,12 +3,15 @@ package com.voltpilot.api.erzeuger;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.sql.Array;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -29,7 +32,21 @@ public class VorgabenRepository {
             BigDecimal vorgabeW, BigDecimal istMittelW, BigDecimal verfuegbarMittelW, BigDecimal energieKwh,
             String methode, Map<String, BigDecimal> energieJeTag, BigDecimal wertEur, String kanal, String bindung,
             boolean unvollstaendig, boolean neustart, Integer zaehlerBeginn, Integer zaehlerEnde, List<String> gruende,
-            Map<String, BigDecimal> rohBeginn, Map<String, BigDecimal> rohEnde, String einheitName) {
+            Map<String, BigDecimal> rohBeginn, Map<String, BigDecimal> rohEnde, String einheitName, VonHand vonHand) {
+
+        /** Eine Vorgabe aus dem Registerbild: kein Mensch im Portal hat sie gesetzt. */
+        public Zeile(UUID id, UUID geraetId, Integer teNr, String urheber, String art, Instant beginn,
+                boolean beginnGenau, Instant ende, boolean endeGenau, Instant gesehenBis, BigDecimal vorgabeProzent,
+                BigDecimal vorgabeW, BigDecimal istMittelW, BigDecimal verfuegbarMittelW, BigDecimal energieKwh,
+                String methode, Map<String, BigDecimal> energieJeTag, BigDecimal wertEur, String kanal, String bindung,
+                boolean unvollstaendig, boolean neustart, Integer zaehlerBeginn, Integer zaehlerEnde,
+                List<String> gruende, Map<String, BigDecimal> rohBeginn, Map<String, BigDecimal> rohEnde,
+                String einheitName) {
+            this(id, geraetId, teNr, urheber, art, beginn, beginnGenau, ende, endeGenau, gesehenBis, vorgabeProzent,
+                    vorgabeW, istMittelW, verfuegbarMittelW, energieKwh, methode, energieJeTag, wertEur, kanal, bindung,
+                    unvollstaendig, neustart, zaehlerBeginn, zaehlerEnde, gruende, rohBeginn, rohEnde, einheitName,
+                    null);
+        }
 
         /** Bis wohin sie belegt ist: das Ende, bei einer laufenden die letzte Lesung, in der sie galt. */
         public Instant belegtBis() {
@@ -37,12 +54,20 @@ public class VorgabenRepository {
         }
     }
 
+    /**
+     * Eine Grenze, die ein Mensch im Portal gesetzt hat ({@code grenze_von_hand}): wer, bis wann ({@code null} = bis
+     * jemand sie aufhebt) und wie sie endete ({@code null} = läuft).
+     */
+    public record VonHand(String person, Instant giltBis, String beendetWie, String beendetVon) {}
+
     /** Eine Lücke mit weiteren Wechseln. */
     public record LueckeZeile(UUID id, UUID geraetId, String urheber, Instant beginn, Instant ende,
             Integer weitereWechsel, boolean neustart, Integer zaehlerVorher, Integer zaehlerNachher) {}
 
     /** Eine Probe eines Rohsignals. */
     public record Signal(String pointKey, Instant zeit, BigDecimal wert, String qualitaet) {}
+
+    private static final String HAND = "hand";
 
     private static final TypeReference<Map<String, BigDecimal>> ZAHLEN = new TypeReference<>() {};
 
@@ -58,10 +83,12 @@ public class VorgabenRepository {
 
     private final JdbcTemplate jdbc;
     private final ObjectMapper json;
+    private final LeistungsgrenzeRepository grenzen;
 
     public VorgabenRepository(JdbcTemplate jdbc, ObjectMapper json) {
         this.jdbc = jdbc;
         this.json = json;
+        this.grenzen = new LeistungsgrenzeRepository(jdbc);
     }
 
     /**
@@ -91,9 +118,35 @@ public class VorgabenRepository {
 
     /**
      * Die Vorgaben, die {@code [von, bis)} berühren — eine laufende bis zu ihrer letzten Lesung — nach Beginn;
-     * wahlweise nur eines Urhebers und/oder einer Einheit ({@code teNr} 0 = nur die ganze Anlage).
+     * wahlweise nur eines Urhebers und/oder einer Einheit ({@code teNr} 0 = nur die ganze Anlage). Dazu gehören die
+     * Grenzen, die jemand im Portal von Hand gesetzt hat: das Registerbild nennt sie nicht (seine Quelle ist dann 0),
+     * der Läufer leitet sie also nie ab.
      */
     public List<Zeile> vorgaben(UUID siteId, Instant von, Instant bis, String urheber, Integer teNr) {
+        List<Zeile> out = new ArrayList<>(abgeleitete(siteId, von, bis, urheber, teNr));
+        if ((urheber == null || HAND.equals(urheber)) && (teNr == null || teNr == 0)) {
+            Instant jetzt = Instant.now();
+            List<LeistungsgrenzeRepository.Grenze> hand = grenzen.grenzen(siteId, von, bis);
+            if (!hand.isEmpty()) {
+                hand.forEach(g -> out.add(vonHand(g, jetzt)));
+                out.sort(Comparator.comparing(Zeile::beginn));
+            }
+        }
+        return out;
+    }
+
+    /** Eine Grenze von Hand als Vorgabe: ihre Zeiten sind genau, eine Energie ist nicht geschätzt. */
+    static Zeile vonHand(LeistungsgrenzeRepository.Grenze g, Instant jetzt) {
+        Instant ende = g.ende(jetzt);
+        return new Zeile(g.id(), g.geraetId(), null, HAND, "p_begrenzung", g.gesetztAt(), true, ende, ende != null,
+                ende != null ? ende : jetzt.isAfter(g.gesetztAt()) ? jetzt : g.gesetztAt(),
+                g.wertKw().multiply(BigDecimal.valueOf(100)).divide(g.vollKw(), 1, RoundingMode.HALF_UP),
+                g.wertKw().movePointRight(3), null, null, null, null, Map.of(), null, null, null, false, false, null,
+                null, List.of(), Map.of(), Map.of(), null,
+                new VonHand(g.gesetztName(), g.giltBis(), g.wie(jetzt), g.beendetName()));
+    }
+
+    private List<Zeile> abgeleitete(UUID siteId, Instant von, Instant bis, String urheber, Integer teNr) {
         return jdbc.query(VORGABE + "WHERE v.site_id = ? AND v.beginn < ? "
                 + "AND (coalesce(v.ende, v.gesehen_bis) >= ? OR v.beginn >= ?) "
                 + "AND (?::text IS NULL OR v.urheber = ?) "
@@ -103,7 +156,8 @@ public class VorgabenRepository {
     }
 
     public Optional<Zeile> vorgabe(UUID siteId, UUID id) {
-        return jdbc.query(VORGABE + "WHERE v.site_id = ? AND v.id = ?", this::zeile, siteId, id).stream().findFirst();
+        return jdbc.query(VORGABE + "WHERE v.site_id = ? AND v.id = ?", this::zeile, siteId, id).stream().findFirst()
+                .or(() -> grenzen.grenze(siteId, id).map(g -> vonHand(g, Instant.now())));
     }
 
     /** Die Lücken mit weiteren Wechseln, die {@code [von, bis)} berühren. */

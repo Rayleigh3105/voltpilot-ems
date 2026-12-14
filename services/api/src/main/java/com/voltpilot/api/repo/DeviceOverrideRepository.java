@@ -1,5 +1,6 @@
 package com.voltpilot.api.repo;
 
+import com.voltpilot.api.interventions.GrenzeRegel;
 import com.voltpilot.api.uems.ProtokollAkteur;
 import com.voltpilot.api.uems.RuheRegel;
 import java.math.BigDecimal;
@@ -39,10 +40,13 @@ public class DeviceOverrideRepository {
     public static final String KIND_CHARGE = "speicher_laden";
     /** „Automatik pausieren" - plant-wide, no entity. */
     public static final String KIND_PAUSE = "pause";
+    /** „Leistung begrenzen" an einer Anlagensteuerung - die einzige Art von Hand, deren Ende fehlen darf. */
+    public static final String KIND_GRENZE = GrenzeRegel.ART;
 
     /**
      * One live intervention. {@code entityId} is null for a plant pause; {@code herkunft} is null
-     * for every manual intervention, and {@code endsAt} is null exactly for the Ruhe (R0).
+     * for every manual intervention, and {@code endsAt} is null for the Ruhe (R0) and for a limit by hand
+     * ({@link #KIND_GRENZE}) that stands until someone lifts it.
      */
     public record Row(long id, UUID siteId, String kind, UUID entityId, BigDecimal targetValue,
             Instant endsAt, Instant renewedAt, String createdBy, Instant createdAt,
@@ -170,7 +174,7 @@ public class DeviceOverrideRepository {
     public Optional<Row> activeForEntity(UUID siteId, UUID entityId) {
         return jdbc.query(
                         "SELECT " + COLUMNS + " FROM device_override WHERE site_id = ? "
-                                + "AND entity_id = ? AND ends_at > now()",
+                                + "AND entity_id = ? AND (ends_at IS NULL OR ends_at > now())",
                         DeviceOverrideRepository::map, siteId, entityId)
                 .stream().findFirst();
     }
@@ -180,13 +184,15 @@ public class DeviceOverrideRepository {
      * duration beyond the arbiter's 4-h override cap is renewed rather than
      * pushed as one long TTL). Read through the BYPASSRLS admin template by the
      * scheduler - it has no tenant context - which is why the tenant rides
-     * along in the row.
+     * along in the row. The limit by hand has its own rhythm and its own way
+     * to the box ({@link #grenzenFaellig}).
      */
     public List<Renewal> dueForRenewal(JdbcTemplate adminJdbc, Instant renewBefore) {
         return adminJdbc.query(
                 "SELECT id, tenant_id, site_id, kind, entity_id, target_value, ends_at, "
                         + "renewed_at FROM device_override "
                         + "WHERE ends_at > now() AND (renewed_at IS NULL OR renewed_at < ?) "
+                        + "AND kind <> '" + KIND_GRENZE + "' "
                         + "ORDER BY id",
                 (rs, i) -> new Renewal(rs.getLong("id"), rs.getObject("tenant_id", UUID.class),
                         rs.getObject("site_id", UUID.class), rs.getString("kind"),
@@ -223,6 +229,75 @@ public class DeviceOverrideRepository {
 
     /** One Ruhe the renewal loop must push again. */
     public record RuheErneuerung(long id, UUID tenantId, UUID siteId, Instant zuletztGesendet) {}
+
+    // -- Die Grenze von Hand an einer Anlagensteuerung --------------------------
+
+    /**
+     * Setzt die Grenze einer Anlagensteuerung, noch OHNE Sendestempel: den trägt erst {@link #grenzeGesendet} nach dem
+     * Senden ein. Scheitert das Senden, holt der Takt die Zeile darum sofort nach.
+     */
+    public void putGrenze(UUID siteId, UUID entityId, BigDecimal wertKw, Instant endsAt, String createdBy) {
+        Object[] wer = urheber(createdBy);
+        jdbc.update("INSERT INTO device_override (tenant_id, site_id, kind, entity_id, target_value, ends_at, "
+                        + "renewed_at, created_by, created_at, " + ACTOR + ") VALUES "
+                        + "(NULLIF(current_setting('app.tenant_id', true), '')::uuid, ?, '" + KIND_GRENZE
+                        + "', ?, ?, ?, NULL, ?, now(), ?, ?, ?, ?) "
+                        + "ON CONFLICT (entity_id) WHERE entity_id IS NOT NULL DO UPDATE SET "
+                        + "site_id = EXCLUDED.site_id, kind = EXCLUDED.kind, target_value = EXCLUDED.target_value, "
+                        + "ends_at = EXCLUDED.ends_at, renewed_at = NULL, created_by = EXCLUDED.created_by, "
+                        + "created_at = now(), " + ACTOR_UEBERNEHMEN,
+                siteId, entityId, wertKw, endsAt == null ? null : Timestamp.from(endsAt), createdBy, wer[0], wer[1],
+                wer[2], wer[3]);
+    }
+
+    /** Der Sendestempel der Grenze. */
+    public void grenzeGesendet(UUID entityId, Instant gesendet) {
+        jdbc.update("UPDATE device_override SET renewed_at = ? WHERE entity_id = ? AND kind = '" + KIND_GRENZE + "'",
+                Timestamp.from(gesendet), entityId);
+    }
+
+    /** Die geltende Grenze einer Anlagensteuerung. */
+    public Optional<Row> grenze(UUID entityId) {
+        return jdbc.query("SELECT " + COLUMNS + " FROM device_override WHERE entity_id = ? AND kind = '" + KIND_GRENZE
+                + "' AND (ends_at IS NULL OR ends_at > now())", DeviceOverrideRepository::map, entityId)
+                .stream().findFirst();
+    }
+
+    /**
+     * Dieselbe, für die laufende Transaktion gesperrt; leer auch, wenn gerade jemand anderes sie ändert oder aufhebt.
+     * Nur unter dieser Sperre wird eine Grenze NEU gesendet: wer sie aufhebt, löscht erst die Zeile und nimmt dann
+     * zurück - eine Erneuerung kann so nie nach der Rücknahme bei der Box ankommen.
+     */
+    public Optional<Row> grenzeSperren(UUID entityId) {
+        return jdbc.query("SELECT " + COLUMNS + " FROM device_override WHERE entity_id = ? AND kind = '" + KIND_GRENZE
+                + "' AND (ends_at IS NULL OR ends_at > now()) FOR UPDATE SKIP LOCKED", DeviceOverrideRepository::map,
+                entityId).stream().findFirst();
+    }
+
+    /** Entfernt die Grenze einer Anlagensteuerung; {@code true}, wenn es eine gab (auch eine abgelaufene). */
+    public boolean clearGrenze(UUID entityId) {
+        return jdbc.update("DELETE FROM device_override WHERE entity_id = ? AND kind = '" + KIND_GRENZE + "'",
+                entityId) > 0;
+    }
+
+    /** Eine Grenze, die der Takt neu senden muss. */
+    public record GrenzeFaellig(UUID tenantId, UUID siteId, UUID entityId) {}
+
+    /** Jede fällige Grenze jedes Kundenbereichs ({@link GrenzeRegel#erneuernFaellig}, eine Regel, keine SQL-Kopie). */
+    public List<GrenzeFaellig> grenzenFaellig(JdbcTemplate adminJdbc, Instant jetzt) {
+        record Zeile(GrenzeFaellig was, Instant gesendet, Instant ende) {}
+        return adminJdbc.query("SELECT tenant_id, site_id, entity_id, renewed_at, ends_at FROM device_override "
+                        + "WHERE kind = '" + KIND_GRENZE + "' ORDER BY id",
+                        (rs, i) -> new Zeile(new GrenzeFaellig(rs.getObject("tenant_id", UUID.class),
+                                rs.getObject("site_id", UUID.class), rs.getObject("entity_id", UUID.class)),
+                                instant(rs.getTimestamp("renewed_at")), instant(rs.getTimestamp("ends_at"))))
+                .stream().filter(z -> GrenzeRegel.erneuernFaellig(z.gesendet(), z.ende(), jetzt)).map(Zeile::was)
+                .toList();
+    }
+
+    private static Instant instant(Timestamp t) {
+        return t == null ? null : t.toInstant();
+    }
 
     /** Stamp a successful re-send (admin template - the scheduler has no tenant). */
     public void markRenewed(JdbcTemplate adminJdbc, long id) {

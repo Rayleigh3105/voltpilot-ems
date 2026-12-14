@@ -643,6 +643,13 @@
           "maxLength": 64,
           "description": "Who the granted command came from - documented values: 'plan' (market desire from the plan executor), 'desired' (arbitration winner), 'failsafe' (registry failsafe active). Open set."
         },
+        "grund": {
+          "type": "string",
+          "enum": [
+            "hand"
+          ],
+          "description": "OPTIONAL + ADDITIV (Fähigkeit koppel_hand, koppelbild.md §15 „Eingriff von Hand“). Nur an einer Anlagensteuerung, deren Kommando ein Eingriff von Hand hält (local-ui + override, Rang 75): der Wunsch trägt dann Grund 4 `hand` im Koppelbild. Fehlt sonst immer; der Grund folgt dann aus `source`. Ein Leser, der das Feld nicht kennt, überliest es."
+        },
         "commands": {
           "type": "object",
           "minProperties": 1,
