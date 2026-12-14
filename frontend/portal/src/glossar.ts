@@ -988,15 +988,15 @@ export const ANLAGEN_CHECK_SPEICHER_BILANZ = 'Speicher-Bilanz';
 export const ANLAGEN_CHECK_VOLLZYKLEN = 'Vollzyklen';
 
 /**
- * **Stellplätze** einer Anlagensteuerung mit Koppelbild (PFC200 Stufe 4): je Stellplatz drei getrennte Zeilen und der
- * Schalt-Test vor der Freigabe. Wörter der Zeilen in `koppelStellplaetze.ts`. Glossar: `docs/fachmodell/glossar.md` ›
- * Stellplatz, Quittung der Steuerung, Schalt-Test.
+ * **Was VoltPilot an einer Anlagensteuerung steuern darf** (Koppelbild, PFC200 Stufe 4): je Angebot der Steuerung drei
+ * getrennte Zeilen und der Schalt-Test vor der Freigabe. „Stellplatz“ ist das Wort des Vertrags (`koppelbild.md`) und
+ * steht nie in der Oberfläche: ein Angebot heißt nach seiner Art („Leistungsgrenze“). Wörter der Zeilen in
+ * `koppelStellplaetze.ts`. Glossar: `docs/fachmodell/glossar.md` › Stellplatz, Antwort der Steuerung, Schalt-Test.
  */
-export const KOPPEL_STELLPLATZ = 'Stellplatz';
-export const KOPPEL_STELLPLAETZE = 'Stellplätze';
-export const KOPPEL_WUNSCH = 'Wunsch der Box';
-export const KOPPEL_QUITTUNG = 'Quittung der Steuerung';
-export const KOPPEL_WIRKSAM = 'Wirksam laut Steuerung';
+export const KOPPEL_STEUERN_DARF = 'Was VoltPilot hier steuern darf';
+export const KOPPEL_WUNSCH = 'Von VoltPilot';
+export const KOPPEL_QUITTUNG = 'Antwort der Steuerung';
+export const KOPPEL_WIRKSAM = 'Gilt gerade';
 export const KOPPEL_SCHALT_TEST = 'Schalt-Test';
 
 /**

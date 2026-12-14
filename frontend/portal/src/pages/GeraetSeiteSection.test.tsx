@@ -1396,7 +1396,7 @@ describe('GeraetSeiteSection', () => {
     );
     const aktivitaet = await screen.findByTestId('baustein-aktivitaet');
     // Ohne Zeile steht der GRUND da, nie ein leerer Kasten.
-    expect(await within(aktivitaet).findByText(/kein Befehl geschickt/)).toBeInTheDocument();
+    expect(await within(aktivitaet).findByText(/kein Befehl verzeichnet/)).toBeInTheDocument();
     fireEvent.click(within(aktivitaet).getByRole('button', { name: /Hinweise zu „Aktivität"/ }));
     expect(screen.getByText(/Anlagenweite Befehle/)).toBeInTheDocument();
   });

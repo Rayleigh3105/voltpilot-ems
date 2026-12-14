@@ -448,6 +448,8 @@ export function engelhardtWerte(lage: EngelhardtLage = 'nb'): AnlagensteuerungWe
     'dv-unter-nb': { nBits: 0b0111, nPct: 60, dBits: 0b01011, dSoll: 30000, q: 2, grenze: 30000, erz: 29900, z: 3, tBits: 0b1111 },
     // MAN aus, dem Direktvermarkter nicht bereit: „Vorgabe des Netzbetreibers“ (t_bits Bit 5).
     'not-aus': { nBits: 0b1011, nPct: 0, dBits: 0b00011, dSoll: 40000, q: 1, grenze: 0, erz: 0, z: 0, tBits: 0b100011 },
+    frei: { nBits: 0b0011, nPct: 100, dBits: 0b01001, dSoll: null, q: 0, grenze: null, erz: 80200, z: 2, tBits: 0b0111 },
+    wunsch: { nBits: 0b0011, nPct: 100, dBits: 0b01001, dSoll: null, q: 0, grenze: 60000, erz: 59800, z: 3, tBits: 0b0111 },
   }[lage];
   return werte(GERAET_ENGELHARDT, {
     'erzeuger.kopf.programmstand': 2612,
@@ -459,14 +461,15 @@ export function engelhardtWerte(lage: EngelhardtLage = 'nb'): AnlagensteuerungWe
     'erzeuger.nb.n_p_prozent': L.nPct,
     'erzeuger.dv.d_kanal': 3,
     'erzeuger.dv.d_bits': L.dBits,
-    'erzeuger.dv.d_soll_w': L.dSoll,
+    'erzeuger.dv.d_soll_w': L.dSoll ?? { wert: null },
     'erzeuger.wirkung.quelle_p': L.q,
     'erzeuger.wirkung.s_bits': 0b11,
-    'erzeuger.wirkung.p_grenze_w': L.grenze,
+    'erzeuger.wirkung.p_grenze_w': L.grenze ?? { wert: null },
     'erzeuger.te[1].t_bits': L.tBits,
     'erzeuger.te[1].t_zustand': L.z,
     'erzeuger.te[1].t_p_ist_w': L.erz,
-    'erzeuger.te[1].t_p_soll_w': L.grenze,
+    'erzeuger.te[1].t_p_soll_w': L.grenze ?? 100000,
+    'erzeuger.te[1].t_nenn_kw': 100,
   });
 }
 
@@ -486,14 +489,14 @@ export function engelhardtNv(): NetzVermarktung {
 
 /**
  * Ein Stellplatz „Obergrenze der Erzeugung 0–100 kW“, freigegeben; der Wunsch der Box kommt vom Direktvermarkter
- * (Grund `vertrag`). In der Lage `nb` überstimmt der Netzbetreiber ihn, beim NOT-AUS ist der Stellplatz nicht bereit.
+ * (Grund `vertrag`), in der Lage `wunsch` von Hand, in der Lage `frei` gibt es keinen. In der Lage `nb` überstimmt der Netzbetreiber ihn, beim NOT-AUS ist der Stellplatz nicht bereit.
  */
 export function koppelbildEngelhardt(lage: EngelhardtLage = 'nb'): Koppelbild {
   const w = engelhardtWerte(lage).werte;
   const wert = (k: string) => w.find((x) => x.point_key === k)?.wert ?? null;
-  const wunsch = wert('erzeuger.dv.d_soll_w') ?? 0;
+  const wunsch = wert(lage === 'wunsch' ? 'erzeuger.wirkung.p_grenze_w' : 'erzeuger.dv.d_soll_w') ?? 0;
   const grenze = wert('erzeuger.wirkung.p_grenze_w');
-  const urteil = lage === 'nb' || lage === 'not-aus' ? 'ueberstimmt' : 'angenommen';
+  const urteil = lage === 'frei' ? 'kein_wunsch' : lage === 'nb' || lage === 'not-aus' ? 'ueberstimmt' : 'angenommen';
   return {
     unterstuetzt: true,
     stand: koppelStand(),
@@ -503,7 +506,7 @@ export function koppelbildEngelhardt(lage: EngelhardtLage = 'nb'): Koppelbild {
           art: 'limit_w', ziel: 'erzeugung_gesamt', nr: 0, min: 0, max: 100000, bereit: lage !== 'not-aus',
           gruende: lage === 'not-aus' ? ['vorrang'] : [],
         },
-        wunsch: { art: 'limit_w', wert: wunsch, grund: 'vertrag', folge: 12 },
+        wunsch: lage === 'frei' ? null : { art: 'limit_w', wert: wunsch, grund: lage === 'wunsch' ? 'hand' : 'vertrag', folge: 12 },
         urteil,
         folge: 12,
         wirksam: grenze,

@@ -1,3 +1,6 @@
+import { ausstattungFaehigkeiten, type AusstattungArtId } from '../ausstattung';
+import type { AusstattungStand } from '../ausstattungFlaechen';
+import { erzeugungWorte } from '../erzeugungsart';
 import { describe, expect, it } from 'vitest';
 import type { GeraetBild, JetztWerte, SpeicherBild } from './bild';
 import { messBild } from './messen';
@@ -70,5 +73,16 @@ describe('messBild (SZ-1 A)', () => {
     });
     expect(m.satz).toBe('Die Anlage speist 0,4 kW ins Netz ein, die PV liefert 8,0 kW.');
     expect(m.zeilen[0]).toMatchObject({ name: 'Speicher Scheune', satz: 'gemessen · lädt · Ladestand 100 %', kw: 2.6 });
+  });
+
+  it('die Erzeugung heißt, was sie ist: am Gasmotor liefert der Motor, nicht die PV', () => {
+    const satz = (arten: AusstattungArtId[], netz: number | null) => messBild({
+      raster: R, jetzt: { pv: 80.2, last: null, netz, soc: null, bat: null, ts: '' }, geraete: [], speicher: null,
+      erzeugung: erzeugungWorte({ arten, faehigkeiten: ausstattungFaehigkeiten(arten) } as AusstattungStand),
+    }).satz;
+    expect(satz(['bhkw'], null)).toBe('Der Motor liefert 80,2 kW.');
+    expect(satz(['bhkw'], -79.9)).toBe('Die Anlage speist 79,9 kW ins Netz ein, der Motor liefert 80,2 kW.');
+    expect(satz(['solar', 'bhkw'], null)).toBe('Die Erzeugung liefert 80,2 kW.');
+    expect(satz(['solar'], null)).toBe('Die PV liefert 80,2 kW.');
   });
 });

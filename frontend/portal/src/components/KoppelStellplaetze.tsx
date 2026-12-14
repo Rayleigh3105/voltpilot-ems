@@ -1,8 +1,8 @@
 /**
- * Abschnitt „Stellplätze“ einer Anlagensteuerung mit Koppelbild (PFC200 Stufe 4) - an der Karte unter
+ * Abschnitt „Was VoltPilot hier steuern darf“ einer Anlagensteuerung mit Koppelbild (PFC200 Stufe 4) - an der Karte unter
  * Steuerung › Geräte und auf der Geräteseite `as-<Komponente>`. Kopf mit der Lage der Box gegenüber der Steuerung,
- * dann je Stellplatz das Angebot und drei getrennte Zeilen: Wunsch der Box, Quittung der Steuerung und was die
- * Anlage laut Steuerung anwendet. Schalt-Test und Freigabe öffnen im nachgeladenen `KoppelStellplatzDialog`.
+ * dann je Angebot drei getrennte Zeilen: was VoltPilot will, was die Steuerung antwortet und was die Anlage laut
+ * Steuerung anwendet. Schalt-Test und Freigabe öffnen im nachgeladenen `KoppelStellplatzDialog`.
  *
  * Die Wörter und Ableitungen stehen in `koppelStellplaetze.ts`; ohne Koppelbild-Route (älteres Backend) rendert der
  * Abschnitt nichts.
@@ -10,8 +10,8 @@
 import { lazy, useState } from 'react';
 import { Button } from '../../designsystem/components/core/Button';
 import type { Koppelbild } from '../api';
-import { KOPPEL_QUITTUNG, KOPPEL_SCHALT_TEST, KOPPEL_STELLPLAETZE, KOPPEL_WIRKSAM, KOPPEL_WUNSCH } from '../glossar';
-import { koppelKopf, stellplatzAnzeigen, type StellplatzAnzeige, type Zeile } from '../koppelStellplaetze';
+import { KOPPEL_QUITTUNG, KOPPEL_SCHALT_TEST, KOPPEL_STEUERN_DARF, KOPPEL_WIRKSAM, KOPPEL_WUNSCH } from '../glossar';
+import { KEIN_ANGEBOT, koppelKopf, stellplatzAnzeigen, type StellplatzAnzeige, type Zeile } from '../koppelStellplaetze';
 import { useKoppelbild } from '../useAnlagensteuerung';
 import { LazyBoundary } from './Lazy';
 import { Recht } from './Recht';
@@ -82,9 +82,9 @@ export function KoppelStellplaetzeAnzeige({
       data-testid="koppel-stellplaetze"
     >
       {ebene === 'geraet' ? (
-        <h4 className="vp-gh-unter" id={ueberschrift}>{KOPPEL_STELLPLAETZE}</h4>
+        <h4 className="vp-gh-unter" id={ueberschrift}>{KOPPEL_STEUERN_DARF}</h4>
       ) : (
-        <h3 className="vp-kb-h" id={ueberschrift}>{KOPPEL_STELLPLAETZE}</h3>
+        <h3 className="vp-kb-h" id={ueberschrift}>{KOPPEL_STEUERN_DARF}</h3>
       )}
       <p className={`vp-kb-satz is-${kopf.ton}`} data-testid="koppel-kopf">
         {kopf.satz}
@@ -103,10 +103,10 @@ export function KoppelStellplaetzeAnzeige({
       )}
       {plaetze.length === 0 ? (
         bild.stand && bild.unterstuetzt && bild.stand.lage === 'bereit' ? (
-          <p className="vp-kb-leer">Die Steuerung bietet noch keinen Stellplatz an.</p>
+          <p className="vp-kb-leer">Die Steuerung bietet noch nichts an, was VoltPilot steuern darf.</p>
         ) : null
       ) : (
-        <ul className="vp-kb-liste" aria-label={KOPPEL_STELLPLAETZE}>
+        <ul className="vp-kb-liste" aria-label={KOPPEL_STEUERN_DARF}>
           {plaetze.map((p) => (
             <StellplatzEintrag
               key={p.platz}
@@ -144,8 +144,6 @@ function StellplatzEintrag({ p, href, onOeffnen }: { p: StellplatzAnzeige; href:
         <p className="vp-kb-angebot">
           {/* Der Trennpunkt hängt am Wort davor - ein Umbruch beginnt nie mit „·“. */}
           <span>
-            {p.angebot.art}
-            {'\u00a0· '}
             {href ? (
               <a href={href} data-testid="koppel-ziel-link">
                 {p.angebot.ziel}
@@ -159,7 +157,7 @@ function StellplatzEintrag({ p, href, onOeffnen }: { p: StellplatzAnzeige; href:
           <span className={`vp-kb-bereit is-${p.angebot.bereit.ton}`}>{p.angebot.bereit.text}</span>
         </p>
       ) : (
-        <p className="vp-kb-angebot is-leer">Die Steuerung bietet an diesem Stellplatz gerade nichts an.</p>
+        <p className="vp-kb-angebot is-leer">{KEIN_ANGEBOT}</p>
       )}
       <dl className="vp-kb-zeilen">
         <ZeileAnzeige titel={KOPPEL_WUNSCH} zeile={p.wunsch} />

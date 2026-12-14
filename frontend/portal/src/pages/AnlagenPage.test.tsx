@@ -1236,11 +1236,30 @@ describe('Eine Warnung nennt ihre Ursache und ist in einem Klick erreichbar', ()
     expect(last.facts.controlState ?? null).toBeNull();
   });
 
-  // Konzept Anlagenarten S5 (AK-4 A): „Fahrplan: noch keiner erstellt“ nur mit Speicher oder Marktvermarktung.
+  // Konzept Anlagenarten S5 (AK-4 A): „Fahrplan: noch keiner erstellt“ nur, wo VoltPilot plant: mit Speicher.
   it('ohne Speicher und ohne Marktvermarktung steht kein Fahrplan-Befund in der Zeile und im Kopf (S5)', async () => {
     mockAdaptive(true, TOPO);
     mockSurface(NUR_PV);
     stubApi();
+    const reported: { siteId: string; facts: Record<string, unknown> }[] = [];
+    const { container } = renderSeite(
+      () => {},
+      (siteId, facts) => reported.push({ siteId, facts: facts as Record<string, unknown> }),
+    );
+    await waitFor(() => {
+      expect(container.querySelector('.vp-cockpit-health .vp-zustand')).not.toBeNull();
+    });
+    await waitFor(() => expect(reported.some((r) => r.facts.plan != null)).toBe(true));
+    expect(reported[reported.length - 1].facts.plan).toEqual({ hasPlanToday: false, hasAnyPlan: false, erwartet: false });
+    expect(container.querySelector('.vp-cockpit-health')?.textContent).not.toContain('Fahrplan');
+  });
+
+  it('Direktvermarktung ohne Speicher (Biogas): auch hier fehlt kein Fahrplan - der Optimierer plant nur mit Speicher', async () => {
+    mockAdaptive(true, TOPO);
+    mockSurface({ ...NUR_PV, config: { ...NUR_PV.config!, plantKind: 'direktvermarktung' } });
+    stubApi({ roleCounts: { pv: 1, storage: 0, consumer: 0, grid: 1 } });
+    // Die Fähigkeit hat die Anlage (Markt-Modus) - sie allein macht noch keinen Plan.
+    expect(surfaceHook.useAnlageSurface('s-1').surface!.deepViews).toContain('fahrplan');
     const reported: { siteId: string; facts: Record<string, unknown> }[] = [];
     const { container } = renderSeite(
       () => {},

@@ -123,9 +123,10 @@ läuft), `erzeuger_vorgabe_luecke` („n weitere Wechsel während einer Datenlü
   die Box keinen Wechselrichter meldet und kein Speicher daran hängt — der Aufbau zeigt dann nur die Steuerung.
   Die Komponenten bleiben (Energiefluss, Cockpit), ebenso ihre UEMS-Geräte `zaehler`/`sonstiges`
   (`AnlagensteuerungAnlegewegDbTest`).
-- **Stellplätze (PFC200 Stufe 4):** Abschnitt an der Karte und in der Karte „Gerät“ (`components/KoppelStellplaetze.tsx`,
-  Wörter `koppelStellplaetze.ts`, Dialog `KoppelStellplatzDialog.tsx` nachgeladen). Je Stellplatz Wunsch der Box,
-  Quittung der Steuerung und „Wirksam laut Steuerung“ getrennt; ohne Lesung „unbekannt“, nie 0.
+- **Stellplätze (PFC200 Stufe 4):** Das Wort steht nur in Vertrag und Code, nie in der Oberfläche (dort
+  „Leistungsgrenze“ usw., `platzTitel`; Wächter in `koppelStellplaetze.test.ts`). Abschnitt „Was VoltPilot hier steuern darf“ an der Karte und in der Karte „Gerät“ (`components/KoppelStellplaetze.tsx`,
+  Wörter `koppelStellplaetze.ts`, Dialog `KoppelStellplatzDialog.tsx` nachgeladen). Je Angebot „Von VoltPilot“,
+  „Antwort der Steuerung“ und „Gilt gerade“ getrennt; ohne Lesung „unbekannt“, nie 0.
   Mit freigegebenem Stellplatz sagt der Satz der Karte nicht mehr „liest nur“ (`steuerSatz`, dritter Parameter).
   Freigabe und Rücknahme antworten mit dem frischen Koppelbild, die Seite übernimmt es ohne zweiten Abruf.
   Bühne: `e2e/anlagensteuerung.html?koppel=1`.

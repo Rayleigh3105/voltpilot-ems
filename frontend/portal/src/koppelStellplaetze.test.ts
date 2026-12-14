@@ -1,3 +1,4 @@
+import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { KoppelTestAntwort } from './api';
 import {
@@ -84,24 +85,24 @@ describe('Werte in Kundenwörtern', () => {
 describe('drei getrennte Zeilen', () => {
   it('Büttner: Wunsch mit Grund, Quittung, wirksam; der leere Stellplatz begrenzt niemand, nie 0', () => {
     const [p1, p2, p3] = stellplatzAnzeigen(koppelbildBuettner());
-    expect(p1.titel).toBe('Stellplatz 1');
-    expect(p1.angebot).toMatchObject({ art: 'Obergrenze der Leistung', ziel: 'ganze Erzeugung', band: `0,0 bis 265,0${NB}kW` });
+    expect(p1.titel).toBe('Leistungsgrenze');
+    expect(p1.angebot).toMatchObject({ ziel: 'ganze Erzeugung', band: `0,0 bis 265,0${NB}kW` });
     expect(p1.wunsch.text).toBe(`159,0${NB}kW · Fahrplan`);
     expect(p1.quittung).toEqual({ text: 'angenommen', ton: 'gut' });
     expect(p1.wirksam.text).toBe(`159,0${NB}kW`);
     expect(p1.freigabe.text).toBe('freigegeben');
 
     expect(p2.angebot?.ziel).toBe('Lampe am Gerät');
-    expect(p2.wunsch.text).toBe('kein Wunsch');
-    expect(p2.quittung.text).toBe('kein Wunsch');
+    expect(p2.wunsch.text).toBe('nichts gesetzt');
+    expect(p2.quittung.text).toBe('nichts offen');
     expect(p2.wirksam.text).toBe('die Anlage regelt selbst');
 
     expect(p3.angebot?.bereit.text).toBe('nicht bereit: Wartung');
   });
 
-  it('eine Grenze ohne Wunsch und ohne wirksamen Wert: „niemand begrenzt“', () => {
+  it('eine Grenze ohne Wunsch und ohne wirksamen Wert: „keine Grenze“', () => {
     const sp = koppelPlatz(1, { angebot: limitW });
-    expect(wirksamZeile(sp, koppelStand()).text).toBe('niemand begrenzt');
+    expect(wirksamZeile(sp, koppelStand()).text).toBe('keine Grenze');
   });
 
   it('mit Wunsch, aber ohne wirksamen Wert: unbekannt, nie 0', () => {
@@ -111,7 +112,7 @@ describe('drei getrennte Zeilen', () => {
 
   it('ohne lesbare Lesung: keine Quittung und wirksam unbekannt', () => {
     const sp = koppelPlatz(1, { angebot: limitW, urteil: null });
-    expect(quittungZeile(sp, koppelStand({ gelesen_at: null })).text).toBe('keine lesbare Quittung');
+    expect(quittungZeile(sp, koppelStand({ gelesen_at: null })).text).toBe('keine lesbare Antwort');
     expect(wirksamZeile(sp, koppelStand({ gelesen_at: null })).text).toBe('unbekannt');
     expect(wirksamZeile(sp, null).text).toBe('unbekannt');
   });
@@ -206,7 +207,7 @@ describe('Kopf', () => {
     expect(lageSatz('zweiter_schreiber', null).satz).toMatch(/^Zweiter Schreiber/);
     expect(lageSatz('steuerung_fremd', null).satz).toMatch(/^Falsche Steuerung/);
     expect(lageSatz('nicht_lesbar', 'signatur_fremd').satz).toMatch(/^Diese Steuerung hat kein Koppelbild/);
-    expect(lageSatz('nicht_lesbar', 'siegel_falsch').satz).toMatch(/^Quittung nicht lesbar/);
+    expect(lageSatz('nicht_lesbar', 'siegel_falsch').satz).toMatch(/^Antwort nicht lesbar/);
     expect(lageSatz('keine_antwort', null).satz).toMatch(/^Keine Antwort/);
     expect(lageSatz('ohne_soll', null).satz).toMatch(/^Steuerungskennung fehlt/);
   });
@@ -214,14 +215,14 @@ describe('Kopf', () => {
 
 describe('Freigabe', () => {
   it('Gründe in Klartext', () => {
-    expect(freigabeGrundText('kommando_belegt')).toBe('Für diese Art ist schon ein anderer Stellplatz freigegeben.');
+    expect(freigabeGrundText('kommando_belegt')).toBe('Davon ist schon eine andere freigegeben. VoltPilot steuert je Art nur ein Ziel.');
     expect(freigabeGrundText('kein_test')).toMatch(/Schalt-Test/);
     expect(freigabeGrundText('box_kann_nicht')).toBe(BOX_KANN_NICHT);
     expect(freigabeGrundText(null)).toBeNull();
   });
 
   it('verfallen: der Grund in Klartext, nie ein roher Code', () => {
-    expect(verfallenText('angebot_geaendert')).toMatch(/weil das Anlagenprogramm Art, Ziel oder Band dieses Stellplatzes geändert hat/);
+    expect(verfallenText('angebot_geaendert')).toMatch(/weil das Anlagenprogramm Art, Ziel oder Band geändert hat/);
     expect(verfallenText('unbekannt_neu')).toBe('Die Freigabe ist verfallen. Für eine neue braucht es einen neuen Schalt-Test.');
     expect(verfallenText(null)).not.toMatch(/_/);
   });
@@ -284,10 +285,23 @@ describe('Schalt-Test', () => {
       quittung: 'überstimmt - eine Stelle mit Vorrang bestimmt',
     });
     const still: KoppelTestAntwort = { ok: false, satz: '', error_code: null, beleg_gespeichert: false, koppel_test: { lage: 'bereit', geschrieben: true, folge: 3 } };
-    expect(testErgebnis(still, limitW).titel).toBe('Zu diesem Testwunsch kam keine Quittung der Steuerung.');
+    expect(testErgebnis(still, limitW).titel).toBe('Zu diesem Testwunsch kam keine Antwort der Steuerung.');
     const ohne: KoppelTestAntwort = {
       ok: false, satz: 'Die Box hat nicht geantwortet.', error_code: 'timeout', beleg_gespeichert: false, koppel_test: null,
     };
     expect(testErgebnis(ohne, limitW).titel).toBe('Die Box hat nicht geantwortet.');
+  });
+});
+
+describe('„Stellplatz“ ist das Wort des Vertrags, nicht der Oberfläche', () => {
+  it('kein Text des Portals nennt es (Kommentare und Bezeichner im Code dürfen)', () => {
+    const dateien = (readdirSync('src', { recursive: true }) as string[])
+      .filter((d) => /\.tsx?$/.test(d) && !/\.test\.tsx?$|^test\//.test(d));
+    expect(dateien).toContain('koppelStellplaetze.ts');
+    const treffer = dateien.filter((d) => {
+      const ohneKommentare = readFileSync(`src/${d}`, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|\s)\/\/.*$/gm, '');
+      return /(?<![\p{L}])Stellpl(atz(es)?|ätzen?)(?!\p{L})/u.test(ohneKommentare);
+    });
+    expect(treffer).toEqual([]);
   });
 });

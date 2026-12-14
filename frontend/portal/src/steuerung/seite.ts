@@ -33,6 +33,8 @@ export interface SeitenBild {
   erzeugung: ErzeugungWorte;
   geraete: GeraetBild[];
   speicher: SpeicherBild | null;
+  /** Hat die Anlage einen Speicher? `null` = die Stammdaten sind noch nicht geladen. */
+  mitSpeicher: boolean | null;
   /** Die Reihenfolge, wie der Server sie liest (`sp` = Speicher). */
   reihenfolge: string[];
   /** Die Plätze für Sonnenstrom (mit Speicher) und die übrigen gesteuerten Geräte. */
@@ -119,6 +121,7 @@ export function seitenBild(d: SteuerungDaten, now: Date, siteId = '', erzeugung:
     erzeugung,
     geraete: gs,
     speicher,
+    mitSpeicher: hatSpeicher ? true : d.assets == null ? null : false,
     reihenfolge: [...rang, ...rest],
     rang,
     rest,

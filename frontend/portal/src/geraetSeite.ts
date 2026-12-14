@@ -304,9 +304,6 @@ export function lanZeile(device: Device | undefined, now: number): Zeile {
   };
 }
 
-/** Die k3-F4-Zeile: dieses Gerät wird nur gelesen. */
-export const NUR_GELESEN = 'VoltPilot steuert dieses Gerät nicht — es wird nur gelesen.';
-
 /** Der Not-Aus der Box - er wird nur genannt, wenn er AN ist (K3). */
 export const NOT_AUS_LABEL = 'Not-Aus an der Box';
 export const NOT_AUS_AN = 'an — VoltPilot steuert nicht';

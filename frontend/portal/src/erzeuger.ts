@@ -328,9 +328,19 @@ const einheitenWort = (l: ErzeugerLage) => {
   return n === 1 ? '1 Einheit' : `${n} Einheiten`;
 };
 
-/** Das Wort der eigenen Grenze (`quelle_p` 3–6) - bei Gore „Nulleinspeisung“. */
+/**
+ * Bindet gerade ein Wunsch der Box? Dann steht `quelle_p` auf 0 („keine“) und `p_grenze_w` trägt trotzdem einen Wert
+ * (Vertrag Erzeuger-Registerbild §3/§4). Eine Grenze in Höhe der installierten Leistung begrenzt nichts.
+ */
+function wunschBindet(l: ErzeugerLage): boolean {
+  return l.quelle === 'keine' && l.grenzeKw != null && (l.installiertKw == null || l.installiertKw <= 0 || l.grenzeKw < l.installiertKw);
+}
+
+/** Das Wort der eigenen Grenze (`quelle_p` 3–6, dazu VoltPilot bei einem Wunsch der Box) - bei Gore „Nulleinspeisung“. */
 function eigenWort(l: ErzeugerLage): string | null {
   switch (l.quelle) {
+    case 'keine':
+      return wunschBindet(l) ? 'VoltPilot' : null;
     case 'netzpunkt':
       return l.netzKw != null && Math.abs(l.netzKw) < NULL_KW ? 'Nulleinspeisung' : 'Regelung am Netzpunkt';
     case 'hand':
@@ -491,7 +501,7 @@ function esGilt(l: ErzeugerLage): string {
     case 'ersatzwert':
       return `${wert} – Ersatzwert der Steuerung`;
     case 'keine':
-      return 'keine Grenze – die Anlage darf voll erzeugen';
+      return wunschBindet(l) ? `${wert} – Vorgabe von VoltPilot` : 'keine Grenze – die Anlage darf voll erzeugen';
     default:
       return 'unbekannt – die Steuerung meldet nicht, wer begrenzt';
   }
@@ -523,7 +533,7 @@ export function erzeugerBlatt(l: ErzeugerLage, now: Date, heute: GeregeltZeile[]
     });
   }
   const eigen = eigenWort(l);
-  if (eigen) zeilen.push({ key: 'eigen', titel: eigen, farbe: 'erzeugung', unter: 'Grenze der Steuerung selbst', wert: l.quelle === 'not_aus' ? kw(0) : kw(l.grenzeKw), ton: 'ruhig' });
+  if (eigen) zeilen.push({ key: 'eigen', titel: eigen, farbe: 'erzeugung', unter: wunschBindet(l) ? 'Vorgabe über die VoltPilot-Box' : 'Grenze der Steuerung selbst', wert: l.quelle === 'not_aus' ? kw(0) : kw(l.grenzeKw), ton: 'ruhig' });
   const laufen = l.einheiten.filter((e) => e.zustand === 'laeuft' || e.zustand === 'laeuft_begrenzt').length;
   const einh = l.einheiten.length
     ? `${laufen} von ${l.einheiten.length} ${l.art === 'bhkw' ? 'Motoren' : l.art === 'pv' ? 'Wechselrichtern' : 'Einheiten'} ${laufen === 1 && l.einheiten.length === 1 ? 'läuft' : 'laufen'}`
@@ -590,7 +600,7 @@ export function erzeugerSatz(l: ErzeugerLage): string {
         ? `Vom Netzbetreiber liegt keine gültige Vorgabe vor; die Steuerung fährt einen Ersatzwert von ${kw(l.grenzeKw)}.${fluss}`
         : `Die Steuerung fährt einen Ersatzwert von ${kw(l.grenzeKw)}.${fluss}`;
     case 'keine':
-      return `Keine Vorgabe begrenzt die Anlage.${fluss}`;
+      return wunschBindet(l) ? `VoltPilot begrenzt die Anlage auf ${kw(l.grenzeKw)}.${fluss}` : `Keine Vorgabe begrenzt die Anlage.${fluss}`;
     default:
       return l.erzeugungKw != null ? `Die Anlage erzeugt ${kw(l.erzeugungKw)}.` : 'Für diesen Moment fehlen Messwerte der Anlagensteuerung.';
   }

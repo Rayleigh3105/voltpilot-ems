@@ -316,6 +316,23 @@ describe('Erzeugung im Detail — je Einheit auf ihre Seite (GE-3)', () => {
 describe('Engelhardt: Direktvermarkter über die VoltPilot-Box', () => {
   const lage = (l: EngelhardtLage) => erzeugerLage(erzeugerBeispiel('engelhardt', NOW, l), NOW);
 
+  it('ein Wunsch der Box bindet (`quelle_p` 0 mit Grenze): VoltPilot begrenzt - Satz, Kette und Blatt sagen dasselbe', () => {
+    const l = lage('wunsch');
+    expect(sp(erzeugerSatz(l))).toBe('VoltPilot begrenzt die Anlage auf 60,0 kW. Sie erzeugt 59,8 kW.');
+    expect(erzeugerKette(l, NOW).glieder.filter((g) => g.bindet).map((g) => sp(g.text))).toEqual(['VoltPilot 60,0 kW']);
+    const b = erzeugerBlatt(l, NOW, null);
+    expect(b.warum.map(([k, v]) => [k, sp(v)])).toContainEqual(['Es gilt', '60,0 kW – Vorgabe von VoltPilot']);
+    expect(b.zeilen.find((z) => z.key === 'eigen')).toMatchObject({ titel: 'VoltPilot', unter: 'Vorgabe über die VoltPilot-Box' });
+  });
+
+  it('niemand begrenzt: dann und nur dann „Keine Vorgabe begrenzt die Anlage.“; die volle Leistung ist keine Grenze', () => {
+    const l = lage('frei');
+    for (const x of [l, { ...l, grenzeKw: 100 }]) {
+      expect(sp(erzeugerSatz(x))).toBe('Keine Vorgabe begrenzt die Anlage. Sie erzeugt 80,2 kW.');
+      expect(erzeugerKette(x, NOW).glieder.some((g) => g.bindet)).toBe(false);
+    }
+  });
+
   it('Netzbetreiber strenger: der Satz sagt, wer Vorrang hat; kein luox-Chip, solange luox nicht bindet', () => {
     const l = lage('nb');
     expect(l.dv).toMatchObject({ kanal: 3, abruf: true, sollKw: 80 });

@@ -6,8 +6,8 @@ import { JETZT, koppelbildBuettner, koppelStand } from '../test/anlagensteuerung
 import { KoppelStellplaetze, KoppelStellplaetzeAnzeige } from './KoppelStellplaetze';
 
 /**
- * Abschnitt „Stellplätze“ und der Dialog „Schalt-Test und Freigabe“ (PFC200 Stufe 4): drei getrennte Zeilen je
- * Stellplatz; der Test zeigt die Quittung der Steuerung und trennt sie von der Wirkung an der Anlage; freigegeben
+ * Abschnitt „Was VoltPilot hier steuern darf“ und der Dialog „Schalt-Test und Freigabe“ (PFC200 Stufe 4): drei getrennte Zeilen je
+ * Stellplatz; der Test zeigt die Antwort der Steuerung und trennt sie von der Wirkung an der Anlage; freigegeben
  * wird erst nach dem Haken.
  */
 const koppelTest = vi.fn();
@@ -43,35 +43,40 @@ function zeige(bild: Koppelbild = koppelbildBuettner(), onChanged = vi.fn(), ein
   );
 }
 
-async function oeffne(platz: number) {
+const TITEL = ['Leistungsgrenze', 'Ein und Aus', 'Leistungsvorgabe'];
+
+async function oeffne(platz: number, titel = TITEL[platz - 1]) {
   const knopf = within(screen.getAllByTestId('koppel-stellplatz')[platz - 1]).getByRole('button', {
     name: 'Schalt-Test und Freigabe',
   });
   knopf.focus();
   fireEvent.click(knopf);
-  return { knopf, dialog: await screen.findByRole('dialog', { name: `Stellplatz ${platz}` }) };
+  return { knopf, dialog: await screen.findByRole('dialog', { name: titel }) };
 }
 
 describe('Abschnitt Stellplätze', () => {
   it('Kopf mit Lage, Frist und Bibliothek; je Stellplatz Angebot und drei getrennte Zeilen', () => {
     zeige();
-    expect(screen.getByRole('heading', { name: 'Stellplätze' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Was VoltPilot hier steuern darf' })).toBeInTheDocument();
     expect(screen.getByTestId('koppel-kopf')).toHaveTextContent('Die Steuerung nimmt Wünsche der Box an.');
     expect(screen.getByText('Frist: gilt noch 58 s')).toBeInTheDocument();
     expect(screen.getByText('Bibliothek 1.0')).toBeInTheDocument();
 
     const [p1, p2, p3] = screen.getAllByTestId('koppel-stellplatz');
-    expect(within(p1).getByText('Stellplatz 1')).toBeInTheDocument();
+    expect(within(p1).getByText('Leistungsgrenze')).toBeInTheDocument();
     expect(within(p1).getByText('freigegeben')).toBeInTheDocument();
-    expect(p1.textContent).toContain(`Obergrenze der Leistung${NBSP}· ganze Erzeugung${NBSP}· 0,0 bis 265,0${NBSP}kW`);
-    expect(p1.textContent).toContain(`Wunsch der Box159,0${NBSP}kW · Fahrplan`);
-    expect(p1.textContent).toContain('Quittung der Steuerungangenommen');
-    expect(p1.textContent).toContain(`Wirksam laut Steuerung159,0${NBSP}kW`);
+    expect(p1.textContent).toContain(`ganze Erzeugung${NBSP}· 0,0 bis 265,0${NBSP}kW`);
+    expect(p1.textContent).toContain(`Von VoltPilot159,0${NBSP}kW · Fahrplan`);
+    expect(p1.textContent).toContain('Antwort der Steuerungangenommen');
+    expect(p1.textContent).toContain(`Gilt gerade159,0${NBSP}kW`);
 
-    expect(p2.textContent).toContain(`Ein und Aus${NBSP}· Lampe am Gerät${NBSP}· aus oder ein`);
-    expect(p2.textContent).toContain('Wunsch der Boxkein Wunsch');
+    expect(p2.textContent).toContain(`Lampe am Gerät${NBSP}· aus oder ein`);
+    expect(p2.textContent).toContain('Von VoltPilotnichts gesetzt');
     expect(p2.textContent).not.toMatch(/0,0/);
+    expect(p2.textContent).toContain('Antwort der Steuerungnichts offen');
     expect(within(p3).getByText('nicht bereit: Wartung')).toBeInTheDocument();
+    // Entscheid zur Wortwahl: das Vertragswort steht nirgends in der Oberfläche, eine Nummer auch nicht.
+    expect(document.body.textContent).not.toMatch(/Stellpl|Quittung|Obergrenze/);
   });
 
   it('ein alter Stand trägt seine Uhrzeit und keine Frist', () => {
@@ -102,7 +107,7 @@ describe('Abschnitt Stellplätze', () => {
   it('lädt über die Route und zeigt bei einem älteren Backend nichts', async () => {
     anlagensteuerungKoppelbild.mockResolvedValueOnce(koppelbildBuettner());
     const { unmount } = render(<KoppelStellplaetze siteId="s-1" geraetId={GERAET} ebene="geraet" jetzt={now} />);
-    expect(await screen.findByRole('heading', { name: 'Stellplätze', level: 4 })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Was VoltPilot hier steuern darf', level: 4 })).toBeInTheDocument();
     expect(anlagensteuerungKoppelbild).toHaveBeenCalledWith('s-1', GERAET);
     unmount();
 
@@ -150,8 +155,8 @@ describe('Dialog Schalt-Test und Freigabe', () => {
     const ergebnis = await within(dialog).findByTestId('koppel-test-ergebnis');
     expect(koppelTest).toHaveBeenCalledWith(GERAET, 1, 200000);
     expect(ergebnis).toHaveTextContent('Die Steuerung hat den Testwunsch angenommen.');
-    expect(ergebnis.textContent).toContain(`Wirksam laut Steuerung200,0${NBSP}kW`);
-    expect(ergebnis).toHaveTextContent(/Ob die Anlage dem Testwert folgt, zeigt die Quittung nicht/);
+    expect(ergebnis.textContent).toContain(`Gilt gerade200,0${NBSP}kW`);
+    expect(ergebnis).toHaveTextContent(/Ob die Anlage dem Testwert folgt, zeigt ihre Antwort nicht.*60 Sekunden/);
     expect(onChanged).toHaveBeenCalled();
   });
 
@@ -181,7 +186,7 @@ describe('Dialog Schalt-Test und Freigabe', () => {
     zeige(bild);
     const { dialog } = await oeffne(2);
     expect(within(dialog).getByTestId('koppel-freigabe-grund')).toHaveTextContent(
-      'Für diese Art ist schon ein anderer Stellplatz freigegeben.',
+      'Davon ist schon eine andere freigegeben. VoltPilot steuert je Art nur ein Ziel.',
     );
   });
 
@@ -203,7 +208,7 @@ describe('Dialog Schalt-Test und Freigabe', () => {
     expect(freigeben).toBeDisabled();
     fireEvent.click(within(dialog).getByRole('checkbox', { name: 'Ich habe die Wirkung an der Anlage gesehen.' }));
     fireEvent.click(freigeben);
-    const frage = await screen.findByRole('dialog', { name: 'Stellplatz 2 freigeben?' });
+    const frage = await screen.findByRole('dialog', { name: 'Ein und Aus freigeben?' });
     expect(frage).toHaveTextContent('Die Steuerung entscheidet weiter selbst');
     fireEvent.click(within(frage).getByRole('button', { name: 'Freigeben' }));
     await waitFor(() => expect(koppelFreigeben).toHaveBeenCalledWith(GERAET, 2));
@@ -229,10 +234,41 @@ describe('Dialog Schalt-Test und Freigabe', () => {
     zeige();
     koppelFreigabeZuruecknehmen.mockResolvedValueOnce({});
     const { dialog } = await oeffne(1);
-    expect(dialog).toHaveTextContent('Die Box darf diesem Stellplatz Wünsche schicken - freigegeben um 13:00.');
+    expect(dialog).toHaveTextContent('VoltPilot darf der Steuerung hier Wünsche schicken - freigegeben um 13:00.');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Freigabe zurücknehmen' }));
     const frage = await screen.findByRole('dialog', { name: 'Freigabe zurücknehmen?' });
     fireEvent.click(within(frage).getByRole('button', { name: 'Zurücknehmen' }));
     await waitFor(() => expect(koppelFreigabeZuruecknehmen).toHaveBeenCalledWith(GERAET, 1));
+  });
+
+  it('freigegeben: der Schalt-Test bleibt möglich, dauert 60 Sekunden und lässt die Freigabe stehen', async () => {
+    const onChanged = vi.fn();
+    zeige(koppelbildBuettner(), onChanged);
+    koppelTest.mockResolvedValueOnce({
+      ok: true, satz: '', koppel_test: { lage: 'bereit', geschrieben: true, folge: 4, urteil: 'angenommen', wirksam: 150000 },
+    });
+    const { dialog } = await oeffne(1);
+    expect(dialog).toHaveTextContent('den Testwert 60 Sekunden lang');
+    expect(dialog).toHaveTextContent('Die Freigabe bleibt dabei bestehen.');
+    // Schon freigegeben: kein zweiter Haken und kein „Freigeben“.
+    expect(within(dialog).queryByRole('checkbox')).not.toBeInTheDocument();
+    expect(within(dialog).queryByRole('button', { name: 'Freigeben' })).not.toBeInTheDocument();
+    fireEvent.change(within(dialog).getByLabelText(/^Testwert in kW/), { target: { value: '150' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Schalt-Test starten' }));
+    expect(await within(dialog).findByTestId('koppel-test-ergebnis')).toHaveTextContent('Die Steuerung hat den Testwunsch angenommen.');
+    expect(koppelTest).toHaveBeenCalledWith(GERAET, 1, 150000);
+    expect(koppelFreigabeZuruecknehmen).not.toHaveBeenCalled();
+    expect(within(dialog).getByRole('button', { name: 'Freigabe zurücknehmen' })).toBeEnabled();
+    expect(dialog.textContent).not.toMatch(/Stellpl|Quittung/);
+  });
+
+  it('zwei gleiche Angebote unterscheidet ihr Ziel, nie eine Nummer', async () => {
+    const bild = koppelbildBuettner();
+    const p1 = bild.stellplaetze[0];
+    bild.stellplaetze[1] = { ...p1, platz: 2, angebot: { ...p1.angebot!, ziel: 'erzeugungseinheit', nr: 2 } };
+    zeige(bild);
+    expect(screen.getByText('Leistungsgrenze (ganze Erzeugung)')).toBeInTheDocument();
+    expect(screen.getByText('Leistungsgrenze (Einheit 2)')).toBeInTheDocument();
+    await oeffne(2, 'Leistungsgrenze (Einheit 2)');
   });
 });

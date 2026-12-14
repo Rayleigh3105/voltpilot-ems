@@ -23,7 +23,7 @@ export const anlagensteuerungApi = {
     method: 'POST', body: JSON.stringify(body),
   }),
   /**
-   * Schalt-Test eines Stellplatzes: 30 s ein Testwert in den Einheiten des Bilds (W, 0,1 %, 0/1, 1..8, 0,1 °C); die
+   * Schalt-Test eines Stellplatzes: 60 s ein Testwert in den Einheiten des Bilds (W, 0,1 %, 0/1, 1..8, 0,1 °C); die
    * Antwort ist die Quittung der Steuerung, nie die Wirkung. Recht `schalttest.durchfuehren`; 400 außerhalb des Bands,
    * 409 ohne Angebot oder Steuerungskennung, jeweils mit `message`.
    */

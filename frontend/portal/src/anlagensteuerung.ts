@@ -69,6 +69,7 @@ export const PUNKT = {
   nbProzent: 'erzeuger.nb.n_p_prozent',
   dvKanal: 'erzeuger.dv.d_kanal',
   dvSoll: 'erzeuger.dv.d_soll_w',
+  installiert: 'erzeuger.a.p_installiert_kw',
   grenze: 'erzeuger.wirkung.p_grenze_w',
   quelleP: 'erzeuger.wirkung.quelle_p',
   sBits: 'erzeuger.wirkung.s_bits',
@@ -240,16 +241,92 @@ export function hatDirektvermarkter(nv: NetzVermarktung | null | undefined, je: 
   return direktvermarkterName(nv) != null;
 }
 
-/** „VoltPilot liest diese Anlage nur. Gesteuert wird sie vom Netzbetreiber … und vom Direktvermarkter …“ */
-export function steuerSatz(nv: NetzVermarktung | null | undefined, je: WerteJe, freigegebeneStellplaetze = 0): string {
+/**
+ * Die Grenze, die ein Wunsch der Box gerade setzt (Vertrag Erzeuger-Registerbild §3/§4): `quelle_p` 0 heißt „kein
+ * Netzbetreiber, kein Direktvermarkter, keine Hand“ - steht trotzdem ein Wert in `p_grenze_w`, kommt er von VoltPilot.
+ * Eine Grenze in Höhe der installierten Leistung begrenzt nichts. `null` = keine.
+ */
+export function wunschGrenzeW(je: WerteJe): number | null {
+  if (bitVon(je, PUNKT.sBits, 0) !== true || wertVon(je, PUNKT.quelleP) !== 0) return null;
+  const grenze = wertVon(je, PUNKT.grenze);
+  const installiert = wertVon(je, PUNKT.installiert);
+  return grenze == null || (installiert != null && installiert > 0 && grenze >= installiert * 1000) ? null : grenze;
+}
+
+/**
+ * Wer die ganze Anlage gerade begrenzt (`wirkung.quelle_p`, nur mit `s_bits` Bit 0): „der Netzbetreiber begrenzt die
+ * Anlage auf 60 %“. Die Begrenzung gilt für alle Einheiten — die Steuerung verteilt sie; null = unbekannt. Bindet ein Wunsch der Box, steht `quelle_p` auf 0 und die Grenze
+ * trotzdem da: dann begrenzt VoltPilot.
+ */
+export function begrenzungSatz(je: WerteJe): string | null {
+  if (bitVon(je, PUNKT.sBits, 0) !== true) return null;
+  const quelle = wertVon(je, PUNKT.quelleP);
+  const grenze = wertVon(je, PUNKT.grenze);
+  const auf = grenze != null ? ` auf ${kwText(grenze)}` : '';
+  switch (quelle) {
+    case 0: {
+      const wunsch = wunschGrenzeW(je);
+      return wunsch != null ? `VoltPilot begrenzt die Anlage auf ${kwText(wunsch)}` : 'keine Vorgabe begrenzt die Anlage';
+    }
+    case 1: {
+      const p = wertVon(je, PUNKT.nbProzent);
+      return `der Netzbetreiber begrenzt die Anlage${p != null ? ` auf ${NF0.format(p)}${NBSP}%` : auf}`;
+    }
+    case 2: {
+      const soll = wertVon(je, PUNKT.dvSoll);
+      return soll != null ? `der Direktvermarkter ruft ${kwText(soll)} ab` : 'der Direktvermarkter steuert die Anlage';
+    }
+    case 3:
+      return `die Anlage regelt am Netzpunkt${auf}`;
+    case 4:
+      return `die Anlage ist von Hand${auf} gestellt`;
+    case 5:
+      return 'Not-Aus: die Anlage ist abgeschaltet';
+    case 6:
+      return `die Steuerung fährt einen Ersatzwert${grenze != null ? ` von ${kwText(grenze)}` : ''}`;
+    default:
+      return null;
+  }
+}
+
+const gross = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+/** Was gerade gilt, als Satz; null = unbekannt oder veraltet. „Der Motor“ nur, wo es genau ein Motor ist. */
+function geltungSatz(je: WerteJe, einheiten: readonly Erzeugungseinheit[]): string | null {
+  if (veraltet(je, [PUNKT.quelleP, PUNKT.grenze, PUNKT.sBits])) return null;
+  const satz = begrenzungSatz(je);
+  if (satz == null) return null;
+  if (wertVon(je, PUNKT.quelleP) !== 0 || wunschGrenzeW(je) != null) return `${gross(satz)}.`;
+  const motor = einheiten.length === 1 && einheitArt(einheiten[0], je) === 'bhkw_motor';
+  const zustand = wertVon(je, PUNKT.anlageZustand);
+  return zustand === 2 || zustand === 3
+    ? `${motor ? 'Der Motor' : 'Die Anlage'} läuft ohne Grenze.`
+    : `Für ${motor ? 'den Motor' : 'die Anlage'} gilt gerade keine Grenze.`;
+}
+
+/**
+ * Wer die Anlage steuert. Ohne Freigabe: „VoltPilot liest diese Anlage nur. Gesteuert wird sie vom Netzbetreiber …“.
+ * Mit Freigabe (PFC200 Stufe 4) zuerst, was gerade gilt („Der Motor läuft ohne Grenze.“), dann wer steuern darf.
+ */
+export function steuerSatz(
+  nv: NetzVermarktung | null | undefined,
+  je: WerteJe,
+  freigegeben = 0,
+  einheiten: readonly Erzeugungseinheit[] = [],
+): string {
   const nb = netzbetreiberName(nv);
   const dv = direktvermarkterName(nv);
-  const vomNb = nb ? `vom Netzbetreiber ${nb}` : 'vom Netzbetreiber';
-  const vomDv = hatDirektvermarkter(nv, je) ? (dv ? ` und vom Direktvermarkter ${dv}` : ' und vom Direktvermarkter') : '';
-  if (freigegebeneStellplaetze === 0) return `VoltPilot liest diese Anlage nur. Gesteuert wird sie ${vomNb}${vomDv}.`;
-  // PFC200 Stufe 4: mit freigegebenem Stellplatz wünscht die Box - entscheiden tut weiter die Steuerung.
-  const plaetze = freigegebeneStellplaetze === 1 ? 'einem freigegebenen Stellplatz' : `${freigegebeneStellplaetze} freigegebenen Stellplätzen`;
-  return `Gesteuert wird diese Anlage ${vomNb}${vomDv}. VoltPilot schickt der Steuerung Wünsche an ${plaetze}; sie entscheidet selbst.`;
+  const mitDv = hatDirektvermarkter(nv, je);
+  if (freigegeben === 0) {
+    const vomNb = nb ? `vom Netzbetreiber ${nb}` : 'vom Netzbetreiber';
+    const vomDv = mitDv ? (dv ? ` und vom Direktvermarkter ${dv}` : ' und vom Direktvermarkter') : '';
+    return `VoltPilot liest diese Anlage nur. Gesteuert wird sie ${vomNb}${vomDv}.`;
+  }
+  const wer = [
+    nb ? `der Netzbetreiber ${nb}` : 'der Netzbetreiber',
+    ...(mitDv ? [dv ? `der Direktvermarkter ${dv}` : 'der Direktvermarkter'] : []),
+  ].join(', ');
+  return [geltungSatz(je, einheiten), `Steuern dürfen diese Anlage ${wer} und VoltPilot.`].filter(Boolean).join(' ');
 }
 
 // ---------------------------------------------------------------------------

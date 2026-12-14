@@ -228,11 +228,11 @@ describe('Alarm-Vorschlag (Vorlagen aus EZ-11/EZ-11b)', () => {
     expect(an({ ...netz, kanal: 'relais_ma', einspeisemanagement: 'fernwirk' })).toHaveLength(6);
   });
 
-  it('lässt die Koppelbild-Vorlagen aus, solange kein Stellplatz freigegeben ist (PFC200 Stufe 4)', () => {
+  it('lässt die Koppelbild-Vorlagen aus, solange VoltPilot nicht freigegeben ist (PFC200 Stufe 4)', () => {
     const netz = { ...netzAusKopf(BUETTNER, NV_LEER), kanal: 'relais_ma' as const, einspeisemanagement: 'fernwirk' as const };
     for (const w of ['erzeuger.koppel_nimmt_nicht_an', 'erzeuger.bibliothek_veraltet', 'erzeuger.zweiter_schreiber']) {
       const v = ERZEUGER_ALARM_VORLAGEN.find((x) => x.wertart === w)!;
-      expect(alarmVorschlag(v, netz)).toEqual({ an: false, grund: 'noch kein Stellplatz der Steuerung freigegeben' });
+      expect(alarmVorschlag(v, netz)).toEqual({ an: false, grund: 'VoltPilot ist an der Steuerung noch nicht freigegeben' });
     }
     expect(ERZEUGER_ALARM_VORLAGEN.find((x) => x.wertart === 'erzeuger.zweiter_schreiber')!.satz)
       .toBe('Sag mir Bescheid, wenn ein zweites Programm länger als 1 Minute Wünsche an die Steuerung schreibt. · Warnung');

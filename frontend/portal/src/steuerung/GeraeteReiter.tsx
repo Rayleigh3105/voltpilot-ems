@@ -6,6 +6,9 @@
  * Messen-Ansicht (SZ-1 A, `messen.ts`): Jetzt gemessen und die gemessenen
  * Geräte, ohne Reihenfolge, Plan und Vorschläge. Angehalten (SZ-2 A) stehen
  * die Geräte abgedimmt mit ihrem Grund, die Reihenfolge ohne „Ändern“.
+ *
+ * Mit Anlagensteuerung (SPS) steht ihre Karte in beiden Ansichten: am Rechner rechts oben über den Geräten, am Telefon
+ * über dem Tagesbild. Ohne SPS ist die Seite unverändert.
  */
 import { forwardRef, useEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent, type KeyboardEvent } from 'react';
 import { Recht } from '../components/Recht';
@@ -28,7 +31,8 @@ import {
 import { Ic } from './Ic';
 import { negativpreisZeile } from '../moduleSurface';
 import { messBild, type MessTeil } from './messen';
-import { AnlagensteuerungKarten } from './AnlagensteuerungKarte';
+import { useAnlagensteuerung, useNetzVermarktung } from '../useAnlagensteuerung';
+import { AnlagensteuerungKarten, AnlagensteuerungListe } from './AnlagensteuerungKarte';
 import { LogikKarte } from './LogikKarte';
 import type { SteuerlogikKarte } from '../api';
 import { vorschlag } from './neu';
@@ -131,8 +135,31 @@ export function GeraeteReiter(p: GeraeteReiterProps) {
   );
   const sonne = rolle.erzaehlung === 'sonne';
 
+  // Die Messen-Ansicht lädt die Steuerung selbst; hier entscheidet sie über Anordnung und Sätze.
+  const vollSite = bild.funktion.ohneTeilnahme ? null : p.siteId;
+  const sps = useAnlagensteuerung(vollSite, true, false);
+  const steuerungen = sps.liste?.steuerungen ?? [];
+  const mitSps = steuerungen.length > 0;
+  const nv = useNetzVermarktung(vollSite, mitSps);
+
   if (bild.funktion.ohneTeilnahme) return <MessenAnsicht bild={bild} siteId={p.siteId} oeffne={p.oeffne} mitRegeln={p.mitRegeln} />;
   const t = sel ?? bild.raster.jetzt;
+  const geraeteListe = (
+    <Liste
+      ref={listeRef}
+      bild={bild}
+      reo={reo}
+      setReo={setReo}
+      oeffne={p.oeffne}
+      onReihenfolge={p.onReihenfolge}
+      onAnlage={p.onAnlage}
+      busy={p.busy === 'reihenfolge'}
+      zuLaden={p.zuLaden}
+      logikVon={p.logikVon}
+      titel={p.reihenfolgeTitel}
+      mitSps={mitSps}
+    />
+  );
   return (
     <>
       <JetztKarte bild={bild} t={t} sel={sel} sonne={sonne} onJetzt={() => { setSel(null); setTag(0); }} oeffne={p.oeffne} />
@@ -149,20 +176,15 @@ export function GeraeteReiter(p: GeraeteReiterProps) {
       {bild.einordnung.neu.map((g) => (
         <NeuKarte key={g.id} g={g} bild={bild} busy={p.busy === g.id} oeffne={p.oeffne} onUebernehmen={p.onUebernehmen} onNurMessen={p.onNurMessen} />
       ))}
+      {/* Am Telefon löst sich die Spalte auf: die SPS-Karte bleibt hier, die Geräteliste rückt unter das Tagesbild (CSS). */}
+      {mitSps && (
+        <div className="rechts stn-sps">
+          <AnlagensteuerungListe siteId={p.siteId} steuerungen={steuerungen} werte={sps.werte} nv={nv} />
+          {geraeteListe}
+        </div>
+      )}
       <Tagesbild bild={bild} tag={tag} setTag={(x) => { setTag(x); setSel(x === 1 ? TAG + bild.raster.jetzt : null); }} sel={sel} setSel={setSel} sonne={sonne} oeffne={p.oeffne} />
-      <Liste
-        ref={listeRef}
-        bild={bild}
-        reo={reo}
-        setReo={setReo}
-        oeffne={p.oeffne}
-        onReihenfolge={p.onReihenfolge}
-        onAnlage={p.onAnlage}
-        busy={p.busy === 'reihenfolge'}
-        zuLaden={p.zuLaden}
-        logikVon={p.logikVon}
-        titel={p.reihenfolgeTitel}
-      />
+      {!mitSps && geraeteListe}
       <ImmerKarte
         bild={bild}
         oeffne={p.oeffne}
@@ -596,7 +618,7 @@ function Tagesbild({ bild, tag, setTag, sel, setSel, sonne = false, oeffne }: {
 // ---------------------------------------------------------------------------
 
 function MessenAnsicht({ bild, siteId, oeffne, mitRegeln }: { bild: SeitenBild; siteId: string; oeffne: (b: BlattZustand) => void; mitRegeln?: boolean }) {
-  const m = messBild({ raster: bild.raster, jetzt: bild.jetztGemessen, geraete: bild.geraete, speicher: bild.speicher });
+  const m = messBild({ raster: bild.raster, jetzt: bild.jetztGemessen, geraete: bild.geraete, speicher: bild.speicher, erzeugung: bild.erzeugung });
   const auf = (id: string) => oeffne(id === SPEICHER ? { art: 'speicher' } : { art: 'geraet', id });
   return (
     <>
@@ -683,6 +705,8 @@ interface ListeProps {
   bild: SeitenBild;
   /** Der Titel der Reihenfolge (s. `GeraeteReiterProps.reihenfolgeTitel`). */
   titel?: string;
+  /** Steht über der Liste die Karte einer Anlagensteuerung? Dann steuert VoltPilot vielleicht sie, nur keinen Verbraucher. */
+  mitSps?: boolean;
   reo: string[] | null;
   setReo: (x: string[] | null) => void;
   oeffne: (b: BlattZustand) => void;
@@ -715,7 +739,9 @@ const Liste = forwardRef<HTMLElement, ListeProps>(function Liste(p, ref) {
       </div>
       {nichts && (
         <p className="leise" style={{ padding: '0 4px' }}>
-          Noch steuert VoltPilot kein Gerät. Was Sie in der Anlage verbinden, erscheint hier von selbst.
+          {p.mitSps
+            ? 'Noch steuert VoltPilot keinen Verbraucher.'
+            : 'Noch steuert VoltPilot kein Gerät. Was Sie in der Anlage verbinden, erscheint hier von selbst.'}
         </p>
       )}
       {rang.map((id, i) =>
@@ -1043,7 +1069,7 @@ function ImmerKarte({ bild, oeffne, netzanschlussKw, plantKind, netzladenErlaubt
   rows.push(['pole', '§ 14a EnWG', 'Grenze Ihres Netzbetreibers für steuerbare Geräte', { art: 'p14a' }]);
   // N4/S4 (Konzept `vp-fahrplan-eigenverbrauch-konzept` §4.7): siehe
   // `moduleSurface.negativpreisZeile` für die Regel.
-  const zeileArt = negativpreisZeile(rolle, { plantKind, netzladenErlaubt });
+  const zeileArt = negativpreisZeile(rolle, { plantKind, netzladenErlaubt, mitSpeicher: bild.mitSpeicher });
   if (zeileArt === 'negativ') {
     rows.push(['down', 'Negativpreis-Abregelung', 'Bei Preisen unter null speist die Anlage nicht ein', { art: 'negativ' }]);
   } else if (zeileArt === 'nullstunden') {

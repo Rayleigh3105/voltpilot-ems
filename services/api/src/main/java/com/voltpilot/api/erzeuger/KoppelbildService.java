@@ -209,15 +209,15 @@ public class KoppelbildService {
             throw konflikt("Ohne Steuerungskennung schreibt die Box nicht. Bitte tragen Sie die Kennung der Steuerung "
                     + "in ihrer Fassung ein.");
         }
-        Koppelbild.Angebot angebot = angebot(s, platz).orElseThrow(() -> konflikt("Stellplatz " + platz
-                + " bietet gerade nichts an - die Box hat dafür kein Angebot der Steuerung gemeldet."));
+        Koppelbild.Angebot angebot = angebot(s, platz).orElseThrow(() -> konflikt(
+                "Die Steuerung bietet hier gerade nichts an - die Box hat dafür kein Angebot gemeldet."));
         Long wert = anfrage == null ? null : anfrage.wert();
         if (wert == null) {
             throw bad("Bitte geben Sie einen Testwert an.");
         }
         if (!angebot.imBand(wert)) {
             throw bad("Der Testwert " + Koppelbild.wertText(angebot.art(), wert) + " liegt außerhalb des Bands von "
-                    + "Stellplatz " + platz + " (" + Koppelbild.bandText(angebot) + "). Die Box klemmt ihn nicht, "
+                    + Koppelbild.angebotText(angebot) + ": " + Koppelbild.bandText(angebot) + ". Die Box klemmt ihn nicht, "
                     + "bitte wählen Sie einen Wert im Band.");
         }
         AnlagensteuerungQuelle.Transport t = steuerungen.quelle(s.dataSourceId())
@@ -233,7 +233,7 @@ public class KoppelbildService {
         boolean passt = kt == null || kt.angebot() == null || passt(kt.angebot(), angebot);
         boolean bestanden = res.errorCode() == null && line != null && line.ok() && kt != null && passt
                 && kt.urteil() != null && Koppelbild.TEST_ANGENOMMEN.contains(kt.urteil());
-        String satz = satz(res, line, kt, passt, bestanden, platz, angebot, wert);
+        String satz = satz(res, line, kt, passt, bestanden, angebot, wert);
 
         Instant jetzt = uhr.instant();
         boolean gefallen = Boolean.TRUE.equals(tx.execute(st -> {
@@ -279,7 +279,7 @@ public class KoppelbildService {
 
     /** Der Satz zum Ergebnis eines Schalt-Tests, in Kundensprache. */
     static String satz(ProbeResult res, ProbeResult.OpResult line, ProbeResult.KoppelTest kt, boolean passt,
-            boolean bestanden, int platz, Koppelbild.Angebot angebot, long wert) {
+            boolean bestanden, Koppelbild.Angebot angebot, long wert) {
         String testwert = Koppelbild.wertText(angebot.art(), wert);
         if ("timeout".equals(res.errorCode())) {
             return "Die Box hat nicht rechtzeitig geantwortet. Ob der Testwunsch angekommen ist, ist offen; er läuft "
@@ -287,13 +287,13 @@ public class KoppelbildService {
         }
         if (line == null || kt == null) {
             if ("not_supported".equals(line == null ? res.errorCode() : line.errorCode())) {
-                return "Die Box kennt den Schalt-Test eines Stellplatzes noch nicht. Bitte aktualisieren Sie die Box.";
+                return "Die Box kennt den Schalt-Test an dieser Steuerung noch nicht. Bitte aktualisieren Sie die Box.";
             }
             String m = line != null && line.message() != null ? line.message() : res.message();
             return m != null ? m : "Die Box hat den Test nicht ausgeführt.";
         }
         if (!passt) {
-            return "Die Steuerung bietet auf Stellplatz " + platz + " inzwischen etwas anderes an. Bitte laden Sie die "
+            return "Die Steuerung bietet hier inzwischen etwas anderes an. Bitte laden Sie die "
                     + "Ansicht neu und testen Sie erneut.";
         }
         String wirksam = kt.wirksam() == null ? "" : " Die Anlage fährt gerade "
@@ -305,7 +305,7 @@ public class KoppelbildService {
                         + "Vorrang bestimmt gerade.";
                 default -> "Die Steuerung hat den Testwert " + testwert + " angenommen.";
             };
-            return kern + wirksam + " Bitte prüfen Sie die Wirkung an der Anlage, bevor Sie den Stellplatz freigeben.";
+            return kern + wirksam + " Bitte prüfen Sie die Wirkung an der Anlage, bevor Sie freigeben.";
         }
         if (!Boolean.TRUE.equals(kt.geschrieben())) {
             return switch (kt.lage()) {
@@ -328,7 +328,7 @@ public class KoppelbildService {
         String grund = switch (kt.urteil()) {
             case "art_fremd" -> "die Art passt nicht zum Angebot";
             case "wert_ungueltig" -> "der Wert ist ungültig";
-            case "nicht_bereit" -> "der Stellplatz ist gerade nicht bereit";
+            case "nicht_bereit" -> "sie ist gerade nicht bereit";
             case "abgelaufen" -> "die Frist ist abgelaufen";
             case "kein_wunsch" -> "es kam kein Wunsch an";
             default -> kt.urteil();
@@ -347,14 +347,14 @@ public class KoppelbildService {
         Steuerung s = steuerung(geraetId);
         platz(platz);
         requireBoxKann(s);
-        Koppelbild.Angebot angebot = angebot(s, platz).orElseThrow(() -> konflikt("Stellplatz " + platz
-                + " bietet gerade nichts an - ohne Angebot gibt es keine Freigabe."));
+        Koppelbild.Angebot angebot = angebot(s, platz).orElseThrow(() -> konflikt(
+                "Die Steuerung bietet hier gerade nichts an - ohne Angebot gibt es keine Freigabe."));
         boolean neu = Boolean.TRUE.equals(tx.execute(st -> {
             List<Freigabe> alle = repo.freigabenSperren(geraetId);
             Freigabe z = alle.stream().filter(f -> f.platz() == platz).findFirst().orElse(null);
             if (z == null || !z.beleg(angebot)) {
-                throw konflikt("Bitte testen Sie Stellplatz " + platz + " zuerst - erst danach lässt er sich "
-                        + "freigeben.");
+                throw konflikt("Bitte machen Sie zuerst einen Schalt-Test für „" + Koppelbild.angebotText(angebot)
+                        + "“ - erst danach geht die Freigabe.");
             }
             if (z.aktiv()) {
                 return false;
@@ -364,9 +364,8 @@ public class KoppelbildService {
             }
             Freigabe anderer = belegt(platz, angebot.kommando(), alle);
             if (anderer != null) {
-                throw konflikt("Die Steuerung hat für dieses Kommando schon Stellplatz " + anderer.platz()
-                        + " freigegeben. Je Kommando nimmt die Box nur einen Stellplatz - bitte nehmen Sie diese "
-                        + "Freigabe zuerst zurück.");
+                throw konflikt("Freigegeben ist schon „" + Koppelbild.angebotText(anderer.form())
+                        + "“. VoltPilot steuert je Art nur ein Ziel - bitte nehmen Sie diese Freigabe zuerst zurück.");
             }
             Instant jetzt = uhr.instant();
             String evidenz = "Stellplatz " + platz + " (" + angebot.art() + " " + angebot.ziel() + " " + angebot.nr()
@@ -459,7 +458,7 @@ public class KoppelbildService {
 
     private static void platz(int platz) {
         if (platz < 1 || platz > Koppelbild.PLAETZE) {
-            throw bad("Ein Stellplatz hat die Nummer 1 bis " + Koppelbild.PLAETZE + ".");
+            throw bad("Die Nummer des Angebots muss zwischen 1 und " + Koppelbild.PLAETZE + " liegen.");
         }
     }
 

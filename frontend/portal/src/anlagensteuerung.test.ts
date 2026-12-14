@@ -22,7 +22,10 @@ import {
 import {
   buettner,
   buettnerNv,
+  engelhardt,
   engelhardtNv,
+  engelhardtWerte,
+  type EngelhardtLage,
   buettnerWerte,
   GERAET_BUETTNER,
   GERAET_GORE,
@@ -60,11 +63,24 @@ describe('Steuerung › Geräte: wer steuert (EZ-10 (1))', () => {
     );
   });
 
-  it('mit freigegebenen Stellplätzen (PFC200 Stufe 4) liest VoltPilot nicht mehr nur; die Steuerung entscheidet', () => {
-    expect(steuerSatz(goreNv(), werteJe(goreWerte()), 2)).toBe(
-      'Gesteuert wird diese Anlage vom Netzbetreiber N-ERGIE Netz GmbH. VoltPilot schickt der Steuerung Wünsche an 2 '
-        + 'freigegebenen Stellplätzen; sie entscheidet selbst.',
-    );
+  const satz = (lage: EngelhardtLage) =>
+    steuerSatz(engelhardtNv(), werteJe(engelhardtWerte(lage)), 1, engelhardt().einheiten).replaceAll(NB, ' ');
+  const DUERFEN = ' Steuern dürfen diese Anlage der Netzbetreiber N-ERGIE Netz GmbH, der Direktvermarkter luox energy und VoltPilot.';
+
+  it('mit Freigabe (PFC200 Stufe 4) sagt der Satz zuerst, was gerade gilt, dann wer steuern darf', () => {
+    expect(satz('frei')).toBe(`Der Motor läuft ohne Grenze.${DUERFEN}`);
+    expect(satz('wunsch')).toBe(`VoltPilot begrenzt die Anlage auf 60,0 kW.${DUERFEN}`);
+    expect(satz('nb')).toBe(`Der Netzbetreiber begrenzt die Anlage auf 60 %.${DUERFEN}`);
+  });
+
+  it('steht der Motor, „läuft“ er nicht ohne Grenze; ohne gültige Wirkung steht nur, wer steuern darf', () => {
+    const w = engelhardtWerte('frei');
+    const mit = (key: string, wert: number) => werteJe({ ...w, werte: w.werte.map((x) => (x.point_key === key ? { ...x, wert } : x)) });
+    const s = (je: ReturnType<typeof werteJe>) => steuerSatz(engelhardtNv(), je, 1, engelhardt().einheiten);
+    expect(s(mit('erzeuger.a.anlage_zustand', 0))).toBe(`Für den Motor gilt gerade keine Grenze.${DUERFEN}`);
+    expect(s(mit('erzeuger.wirkung.s_bits', 0))).toBe(DUERFEN.trim());
+    // Ein alter Wert ist nicht „gerade“.
+    expect(s(werteJe({ ...w, werte: w.werte.map((x) => ({ ...x, zustand: 'veraltet' as const })) }))).toBe(DUERFEN.trim());
   });
 
   it('ohne Stammdaten und ohne Werte: kein erfundener Name', () => {

@@ -379,7 +379,7 @@ export const WERTART_TEXTE: Record<string, WertartTexte> = {
     zustandsworte: {
       nimmt_an: 'nimmt Wünsche an',
       nimmt_nicht_an: 'nimmt Wünsche nicht an',
-      keine_freigabe: 'ohne freigegebenen Stellplatz',
+      keine_freigabe: 'ohne Freigabe für VoltPilot',
     },
     meldung: {
       gilt_bei: {

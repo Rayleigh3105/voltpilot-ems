@@ -1,5 +1,5 @@
 /**
- * **Stellplätze einer Anlagensteuerung** (PFC200 Stufe 4 „Wünschen“, Vertrag `docs/contracts/v2/koppelbild.md`
+ * **Was VoltPilot an einer Anlagensteuerung steuern darf**, je Stellplatz (PFC200 Stufe 4 „Wünschen“, Vertrag `docs/contracts/v2/koppelbild.md`
  * §5, §7, §10, §15): was die Steuerung je Stellplatz anbietet und drei getrennte Zeilen - der Wunsch der Box, die
  * Quittung der Steuerung und was die Anlage wirklich anwendet. Ein Wunsch ist nie ein Befehl: die Steuerung
  * entscheidet, und die Wirkung an der Anlage sieht nur ein Mensch vor Ort.
@@ -8,15 +8,16 @@
  * und formuliert nur; `components/KoppelStellplaetze.tsx` und `KoppelStellplatzDialog.tsx` rendern ihr Ergebnis.
  *
  * Fehlend ist keine Null: ohne lesbare Quittung steht „unbekannt“, ein alter Stand trägt seine Uhrzeit und gilt
- * nie als jetzt.
+ * nie als jetzt. „Stellplatz“ ist das Wort des Vertrags und bleibt im Code; in einem Text steht es nie - ein Angebot
+ * heißt nach seiner Art, zwei gleiche unterscheidet ihr Ziel, nie eine Nummer.
  */
 import type { KoppelbildAngebot, Koppelbild, KoppelbildStand, KoppelbildFreigabe, KoppelbildStellplatz, KoppelTestAntwort } from './api';
 import { NBSP, ortsUhrzeit } from './format';
-import { KOPPEL_SCHALT_TEST, KOPPEL_STELLPLATZ } from './glossar';
+import { KOPPEL_SCHALT_TEST } from './glossar';
 import { zahlText } from './zahl';
 
-/** Wie lange ein Schalt-Test seinen Testwunsch schreibt (§15). */
-export const KOPPEL_TEST_S = 30;
+/** Wie lange ein Schalt-Test seinen Testwunsch schreibt (§15) - Zwilling von `Koppelbild.TEST_TTL_S` der API. */
+export const KOPPEL_TEST_S = 60;
 
 const MINUS = '−';
 const NF1 = new Intl.NumberFormat('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
@@ -30,20 +31,39 @@ export const UNBEKANNT = 'unbekannt';
 
 export type KoppelArt = 'limit_w' | 'limit_pct' | 'setpoint_w' | 'on_off' | 'mode' | 'setpoint_c';
 
-/** Was ein Stellplatz der Art stellt - die Zeile über dem Band. */
+/** Was ein Angebot der Art stellt - sein Titel (Zwilling: `Koppelbild.angebotText` der API). */
 const ART_NAME: Record<KoppelArt, string> = {
-  limit_w: 'Obergrenze der Leistung',
-  limit_pct: 'Obergrenze in Prozent',
-  setpoint_w: 'Sollwert der Leistung',
+  limit_w: 'Leistungsgrenze',
+  limit_pct: 'Leistungsgrenze in Prozent',
+  setpoint_w: 'Leistungsvorgabe',
   on_off: 'Ein und Aus',
   mode: 'Betriebsart',
-  setpoint_c: 'Sollwert der Temperatur',
+  setpoint_c: 'Solltemperatur',
 };
 
 const istArt = (art: string): art is KoppelArt => art in ART_NAME;
 
 export function artName(art: string): string {
   return istArt(art) ? ART_NAME[art] : 'unbekannte Art';
+}
+
+/** Das Kommando des Schiedsrichters je Art: ohne Angebot sagt nur noch es, was hier stand. */
+const ART_ZU_KOMMANDO: Record<string, KoppelArt> = {
+  limit_kw: 'limit_w', limit_pct: 'limit_pct', setpoint_kw: 'setpoint_w', on_off: 'on_off', mode: 'mode', setpoint_c: 'setpoint_c',
+};
+
+/**
+ * Der Titel eines Angebots: seine Art; bieten mehrere dasselbe an, dazu ihr Ziel („Leistungsgrenze (Einheit 2)“) -
+ * nie die Nummer des Stellplatzes.
+ */
+export function platzTitel(sp: KoppelbildStellplatz, alle: readonly KoppelbildStellplatz[]): string {
+  const a = sp.angebot;
+  if (!a) {
+    const art = sp.kommando ? ART_ZU_KOMMANDO[sp.kommando] : undefined;
+    return art ? ART_NAME[art] : 'Zurzeit kein Angebot';
+  }
+  const mehrfach = alle.some((x) => x !== sp && x.platz !== sp.platz && x.angebot?.art === a.art);
+  return mehrfach ? `${artName(a.art)} (${zielText(a.ziel, a.nr).text})` : artName(a.art);
 }
 
 /** Eine Grenze begrenzt und fordert nie an: ohne sie begrenzt niemand. */
@@ -175,7 +195,7 @@ export function grundText(grund: string | null | undefined): string | null {
 
 const gesperrt = (stand: KoppelbildStand | null) => stand?.lage === 'gesperrt' || stand?.fernsteuerung_frei === false;
 
-/** Die Quittung der Steuerung zu einem Wunsch (`q_urteil`, §7) - nie die Wirkung. */
+/** Die Antwort der Steuerung auf einen Wunsch (`q_urteil`, §7) - nie die Wirkung. */
 export function urteilText(urteil: string, angebot: KoppelbildAngebot | null, stand: KoppelbildStand | null): string {
   switch (urteil) {
     case 'angenommen':
@@ -196,9 +216,9 @@ export function urteilText(urteil: string, angebot: KoppelbildAngebot | null, st
     case 'abgelaufen':
       return 'abgelaufen - die Anlage fährt mit eigenen Werten';
     case 'kein_wunsch':
-      return 'kein Wunsch';
+      return 'nichts offen';
     default:
-      return 'unbekannte Quittung';
+      return 'unbekannte Antwort';
   }
 }
 
@@ -238,7 +258,7 @@ export function lageSatz(lage: string, grund: string | null): { satz: string; to
     case 'nicht_lesbar':
       return grund === 'signatur_fremd'
         ? { satz: 'Diese Steuerung hat kein Koppelbild - die Box schickt ihr keine Wünsche.', ton: 'still' }
-        : { satz: 'Quittung nicht lesbar - die Box schreibt nichts, bis sie wieder lesbar ist.', ton: 'stoerung' };
+        : { satz: 'Antwort nicht lesbar - die Box schreibt nichts, bis sie wieder lesbar ist.', ton: 'stoerung' };
     case 'keine_antwort':
       return { satz: 'Keine Antwort - die Steuerung antwortet der Box nicht.', ton: 'stoerung' };
     case 'ohne_soll':
@@ -330,6 +350,9 @@ export function freigabeStatus(f: KoppelbildFreigabe): { text: string; ton: Ton 
   }
 }
 
+/** Ein Stellplatz ohne Angebot (nur noch eine alte Freigabe). */
+export const KEIN_ANGEBOT = 'Die Steuerung bietet hier gerade nichts an.';
+
 /** Warum die Freigabe gerade nicht geht (`freigabe_grund`). */
 export function freigabeGrundText(grund: string | null): string | null {
   switch (grund) {
@@ -340,9 +363,9 @@ export function freigabeGrundText(grund: string | null): string | null {
     case 'test_nicht_angenommen':
       return 'Die Steuerung hat den letzten Testwunsch nicht angenommen. Fahren Sie den Schalt-Test noch einmal.';
     case 'kommando_belegt':
-      return 'Für diese Art ist schon ein anderer Stellplatz freigegeben.';
+      return 'Davon ist schon eine andere freigegeben. VoltPilot steuert je Art nur ein Ziel.';
     case 'angebot_fehlt':
-      return 'Die Steuerung bietet an diesem Stellplatz gerade nichts an.';
+      return KEIN_ANGEBOT;
     case 'box_kann_nicht':
       return BOX_KANN_NICHT;
     default:
@@ -353,19 +376,19 @@ export function freigabeGrundText(grund: string | null): string | null {
 /** Warum eine Freigabe verfallen ist (`verfallen_grund`) - nie ein roher Code. */
 export function verfallenText(grund: string | null): string {
   return grund === 'angebot_geaendert'
-    ? 'Die Freigabe ist verfallen, weil das Anlagenprogramm Art, Ziel oder Band dieses Stellplatzes geändert hat. Für eine neue braucht es einen neuen Schalt-Test.'
+    ? 'Die Freigabe ist verfallen, weil das Anlagenprogramm Art, Ziel oder Band geändert hat. Für eine neue braucht es einen neuen Schalt-Test.'
     : 'Die Freigabe ist verfallen. Für eine neue braucht es einen neuen Schalt-Test.';
 }
 
 export const FREIGABE_FOLGEN = [
-  'Die Box darf diesem Stellplatz danach Wünsche schicken - aus Fahrplan, Regeln und Handeingriff.',
+  'VoltPilot darf der Steuerung hier danach Wünsche schicken - aus Fahrplan, Regeln und Handeingriff.',
   'Die Steuerung entscheidet weiter selbst: Sie kann jeden Wunsch begrenzen oder überstimmen.',
   'Jeder Wunsch läuft nach spätestens 60 Sekunden von selbst ab. Meldet sich die Box nicht mehr, fährt die Anlage mit eigenen Werten.',
-  'Ändert das Anlagenprogramm Art, Ziel oder Band dieses Stellplatzes, fällt die Freigabe.',
+  'Ändert das Anlagenprogramm Art, Ziel oder Band, fällt die Freigabe.',
 ];
 
 export const RUECKNAHME_FOLGEN = [
-  'Die Box schickt diesem Stellplatz danach keine Wünsche mehr; die Anlage fährt hier mit eigenen Werten.',
+  'VoltPilot schickt der Steuerung hier danach keine Wünsche mehr; die Anlage fährt mit eigenen Werten.',
   'Ein neuer Schalt-Test und eine neue Freigabe sind jederzeit möglich.',
 ];
 
@@ -382,7 +405,6 @@ export interface StellplatzAnzeige {
   platz: number;
   titel: string;
   angebot: {
-    art: string;
     ziel: string;
     /** Nummer der Erzeugungseinheit, wenn das Ziel eine ist (Weg zu ihrer Seite). */
     einheit: number | null;
@@ -401,14 +423,14 @@ export interface StellplatzAnzeige {
 const gelesen = (stand: KoppelbildStand | null) => stand != null && stand.gelesen_at != null;
 
 export function wunschZeile(sp: KoppelbildStellplatz): Zeile {
-  if (!sp.wunsch) return { text: 'kein Wunsch', ton: 'still' };
+  if (!sp.wunsch) return { text: 'nichts gesetzt', ton: 'still' };
   const ziel = sp.angebot?.ziel;
   const grund = grundText(sp.wunsch.grund) ?? (sp.test ? KOPPEL_SCHALT_TEST : null);
   return { text: [wertText(sp.wunsch.art, sp.wunsch.wert, ziel), grund].filter(Boolean).join(' · '), ton: 'gut' };
 }
 
 export function quittungZeile(sp: KoppelbildStellplatz, stand: KoppelbildStand | null): Zeile {
-  if (!gelesen(stand) || sp.urteil == null) return { text: 'keine lesbare Quittung', ton: 'still' };
+  if (!gelesen(stand) || sp.urteil == null) return { text: 'keine lesbare Antwort', ton: 'still' };
   const text = urteilText(sp.urteil, sp.angebot, stand);
   // Die Steuerung quittiert eine Folge (`q_folge`); passt sie nicht zum Wunsch, gilt die Quittung einem früheren.
   const frueher = sp.wunsch != null && sp.folge != null && sp.folge !== sp.wunsch.folge && sp.urteil !== 'kein_wunsch';
@@ -420,17 +442,16 @@ export function wirksamZeile(sp: KoppelbildStellplatz, stand: KoppelbildStand | 
   if (sp.wirksam != null && art) return { text: wertText(art, sp.wirksam, sp.angebot?.ziel), ton: 'gut' };
   if (!gelesen(stand) || sp.wunsch != null || !art) return { text: UNBEKANNT, ton: 'still' };
   // Ohne Wunsch und ohne wirksamen Wert: eine Grenze begrenzt dann niemand, ein Sollwert kommt von der Anlage.
-  return { text: istGrenze(art) ? 'niemand begrenzt' : 'die Anlage regelt selbst', ton: 'still' };
+  return { text: istGrenze(art) ? 'keine Grenze' : 'die Anlage regelt selbst', ton: 'still' };
 }
 
 export function stellplatzAnzeige(sp: KoppelbildStellplatz, bild: Koppelbild): StellplatzAnzeige {
   const a = sp.angebot;
   return {
     platz: sp.platz,
-    titel: `${KOPPEL_STELLPLATZ} ${sp.platz}`,
+    titel: platzTitel(sp, bild.stellplaetze),
     angebot: a
       ? {
-          art: artName(a.art),
           ziel: zielText(a.ziel, a.nr).text,
           einheit: zielText(a.ziel, a.nr).einheit,
           band: bandText(a),
@@ -538,9 +559,9 @@ export function testErgebnis(antwort: KoppelTestAntwort, a: KoppelbildAngebot): 
   } else if (k.geschrieben === false) {
     titel = `Die Box hat den Testwunsch nicht geschrieben. ${lageSatz(k.lage, k.grund ?? null).satz}`;
   } else if (!k.urteil) {
-    titel = 'Zu diesem Testwunsch kam keine Quittung der Steuerung.';
+    titel = 'Zu diesem Testwunsch kam keine Antwort der Steuerung.';
   } else if (k.urteil === 'angenommen' || k.urteil === 'begrenzt') {
-    titel = 'Die Quittung der Steuerung gehört nicht zu diesem Testwunsch.';
+    titel = 'Die Antwort der Steuerung gehört nicht zu diesem Testwunsch.';
   } else {
     titel = 'Die Steuerung hat den Testwunsch nicht angenommen.';
   }
@@ -548,7 +569,7 @@ export function testErgebnis(antwort: KoppelTestAntwort, a: KoppelbildAngebot): 
 }
 
 export const WIRKUNG_HINWEIS =
-  `Ob die Anlage dem Testwert folgt, zeigt die Quittung nicht. Sehen Sie an der Anlage nach - der Testwunsch gilt ${KOPPEL_TEST_S} Sekunden und läuft dann von selbst ab.`;
+  `Ob die Anlage dem Testwert folgt, zeigt ihre Antwort nicht. Sehen Sie an der Anlage nach - der Testwunsch gilt ${KOPPEL_TEST_S} Sekunden und läuft dann von selbst ab.`;
 
 /** Der zuletzt gespeicherte Test eines Stellplatzes, als Zeile: „200,0 kW · angenommen · wirksam 200,0 kW · 21:30“. */
 export function letzterTestText(f: KoppelbildFreigabe, a: KoppelbildAngebot | null, now: Date = new Date()): string | null {
@@ -556,7 +577,7 @@ export function letzterTestText(f: KoppelbildFreigabe, a: KoppelbildAngebot | nu
   if (!t || !a) return null;
   return [
     wertText(a.art, t.wert, a.ziel),
-    t.urteil ? urteilText(t.urteil, a, null) : 'keine Quittung',
+    t.urteil ? urteilText(t.urteil, a, null) : 'keine Antwort',
     t.wirksam != null ? `wirksam ${wertText(a.art, t.wirksam, a.ziel)}` : null,
     standZeit(t.at, now),
   ].filter(Boolean).join(' · ');

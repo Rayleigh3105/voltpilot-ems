@@ -127,7 +127,7 @@ describe('BefehleSection', () => {
     vi.spyOn(api, 'commandHistory').mockResolvedValue(history());
     render(<BefehleSection site={site} entityId="e1" />);
     await waitFor(() =>
-      expect(screen.getByText(/kein Befehl geschickt/)).toBeInTheDocument());
+      expect(screen.getByText(/kein Befehl verzeichnet/)).toBeInTheDocument());
   });
 
   it('rendert das Wächter-Panel aus dem mitgelieferten Abregel-Block', async () => {

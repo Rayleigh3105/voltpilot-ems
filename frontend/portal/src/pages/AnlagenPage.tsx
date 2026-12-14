@@ -1751,9 +1751,15 @@ export function AnlageSeite({
     ? `begrenzt · ${direktvermarktungKopfPartner ?? 'Direktvermarkter'} ${dvStatus.stand.vorgabePct} %`
     : null;
 
+  // Hat die Anlage einen Speicher? Aus den ROLLEN der Übersichts-Zeile, nie aus der Telemetrie;
+  // `null` = noch unbekannt. Ohne Speicher gibt es keine Steuerungs-Aussage am Geld und kein
+  // Netzladen-Abzeichen (Konzept `vp-cockpit-privat-konzept`, N1/N3).
+  const mitSpeicher = ovSite?.roleCounts ? (ovSite.roleCounts.storage ?? 0) > 0 : null;
   // Konzept Anlagenarten S5 (AK-4 A): ein Fahrplan ist nur zu erwarten, wo die Oberfläche die Fähigkeit
-  // `fahrplan` trägt (Speicher oder Marktvermarktung) - solange sie lädt, bleibt es unbekannt (null).
-  const planErwartet = surface == null ? null : surface.deepViews.includes('fahrplan');
+  // `fahrplan` trägt - solange sie lädt, bleibt es unbekannt (null). Die Marktvermarktung trägt sie auch ohne
+  // Speicher, der Optimierer plant aber nur Anlagen mit Speicher: dort fehlt nichts. Ein Plan, den es gibt, zählt.
+  const planErwartet = surface == null ? null
+    : surface.deepViews.includes('fahrplan') && (mitSpeicher !== false || planSlots.length > 0);
 
   // The Gesundheits-Checklist — rendered on BOTH cockpit paths (the projected
   // one lists it as its "Zustand" card, so a migrated plant has the surface the
@@ -1817,10 +1823,6 @@ export function AnlageSeite({
   // v3 M2 · das Live-Cockpit: Hero (bestehendes Energiefluss-Diagramm groß +
   // Ringe + Geld + Fahrplan-Zeile) und das Widget-Raster. Beide Ableitungen
   // sind rein (`cockpitWidgets.ts`); hier wird nur gefüttert und gerendert.
-  // Hat die Anlage einen Speicher? Aus den ROLLEN der Übersichts-Zeile, nie aus der Telemetrie;
-  // `null` = noch unbekannt. Ohne Speicher gibt es keine Steuerungs-Aussage am Geld und kein
-  // Netzladen-Abzeichen (Konzept `vp-cockpit-privat-konzept`, N1/N3).
-  const mitSpeicher = ovSite?.roleCounts ? (ovSite.roleCounts.storage ?? 0) > 0 : null;
   const heroView = cockpitHero({
     mitSpeicher,
     totals: rangeTotals,

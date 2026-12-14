@@ -134,7 +134,7 @@ describe('UeberwachenBlatt · Erzeuger-Vorlagen', () => {
 
     expect(sp(screen.getByText(/Sag mir Bescheid/).textContent)).toBe(
       'Sag mir Bescheid, wenn die Steuerung länger als 5 Minuten die Wünsche der Box nicht annimmt '
-        + '(nur mit freigegebenem Stellplatz). · Warnung',
+        + '(nur mit Freigabe für VoltPilot). · Warnung',
     );
     fireEvent.click(screen.getByRole('button', { name: 'Überwachung starten' }));
     await waitFor(() => expect(anlegen).toHaveBeenCalledTimes(1));

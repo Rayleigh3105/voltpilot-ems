@@ -5,6 +5,8 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.voltpilot.api.entities.EntityRegistryRepository;
 import com.voltpilot.api.entities.EntityRegistryRepository.EntityRow;
+import com.voltpilot.api.erzeuger.AnlagensteuerungRepository;
+import com.voltpilot.api.erzeuger.KoppelbildRepository;
 import com.voltpilot.api.geraetesuche.GeraetesucheAktivitaet;
 import com.voltpilot.api.uems.ProtokollAkteur;
 import com.voltpilot.api.registerwrite.RegisterWriteEvents;
@@ -21,6 +23,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 /**
@@ -85,6 +88,8 @@ public class CommandLogReader {
     private final RegisterWriteEventRepository registerWrites;
     private final GeraetesucheAktivitaet geraetesuche;
     private static final ObjectMapper SHARED = new ObjectMapper();
+    /** Die Freigaben an Anlagensteuerungen (PFC200 Stufe 4); ohne Spring (Tests mit {@code new …}) keine. */
+    private KoppelbildRepository koppelbild;
 
     public CommandLogReader(CommandLogRepository store, EntityRegistryRepository entities,
             ControlStatusRepository controlStatus, CurtailmentStatusRepository curtailmentStatus,
@@ -95,6 +100,11 @@ public class CommandLogReader {
         this.curtailmentStatus = curtailmentStatus;
         this.registerWrites = registerWrites;
         this.geraetesuche = geraetesuche;
+    }
+
+    @Autowired(required = false)
+    void setKoppelbild(KoppelbildRepository koppelbild) {
+        this.koppelbild = koppelbild;
     }
 
     /**
@@ -210,7 +220,7 @@ public class CommandLogReader {
                 CommandLog.ACCURACY_SECONDS, from, to, entityId,
                 entity == null ? null : entity.label(), scope == null ? null : scope.ref(),
                 scope == null ? null : scope.box(),
-                scope != null ? scope.writes() : writes(entity), truncated,
+                scope != null ? scope.writes() : writes(siteId, entity), truncated,
                 total, matched, next,
                 entries,
                 controlStatus.latestForSite(siteId).orElse(null),
@@ -262,15 +272,24 @@ public class CommandLogReader {
     /**
      * Ob VoltPilot an diese Komponente überhaupt schreibt - die F4-Tatsache.
      *
-     * <p>Zwei Belege, weil beide vorkommen: das {@code control}-Flag (die
+     * <p>Eine Anlagensteuerung trägt ihre Fähigkeit nicht in der Zeile, sondern
+     * in der Freigabe ihres Koppelbilds: dort schickt die Box Wünsche, sobald
+     * etwas freigegeben ist.
+     *
+     * <p>Zwei weitere Belege, weil beide vorkommen: das {@code control}-Flag (die
      * Batterie-Hybrid-Zeile, die der Wechselrichter-Schreibweg bedient) und eine
      * nicht-leere {@code actuate}-Fähigkeit (ein freigegebener Schalter). Ohne
      * beides ist die Komponente NUR-LESEND, und genau das darf die Seite dann
      * auch sagen. Eine Anfrage OHNE Komponente beschreibt die ganze Anlage und
      * behauptet nichts.
      */
-    private boolean writes(EntityRow entity) {
-        return entity != null && writesTo(entity.control(), entity.capabilitiesJson());
+    private boolean writes(UUID siteId, EntityRow entity) {
+        if (entity == null) {
+            return false;
+        }
+        return writesTo(entity.control(), entity.capabilitiesJson())
+                || (koppelbild != null && AnlagensteuerungRepository.ENTITY_TYPE.equals(entity.entityType())
+                        && koppelbild.aktiveJeKomponente(siteId).containsKey(entity.id()));
     }
 
     /**

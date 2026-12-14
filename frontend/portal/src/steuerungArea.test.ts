@@ -495,6 +495,14 @@ describe('protectionItems', () => {
       .toContain('Negativpreis-Abregelung');
   });
 
+  it('ohne Speicher plant VoltPilot nicht und regelt bei Negativpreisen nichts ab; unbekannt ist nicht „nein“', () => {
+    const dv = { netzladenErlaubt: false, plantKind: 'direktvermarktung' };
+    expect(protectionItems({ ...dv, mitSpeicher: false }).map((p) => p.label)).not.toContain('Negativpreis-Abregelung');
+    for (const mitSpeicher of [true, null]) {
+      expect(protectionItems({ ...dv, mitSpeicher }).map((p) => p.label)).toContain('Negativpreis-Abregelung');
+    }
+  });
+
   it('names the EEG solar-only clamp ONLY while grid charging is barred', () => {
     expect(protectionItems({ netzladenErlaubt: false }).map((p) => p.label))
       .toContain('EEG: nur Solarladen');

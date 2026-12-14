@@ -94,7 +94,7 @@ describe('vorrangAnDieserAnlage', () => {
     const je = werteJe({ ...w, werte: w.werte.map((x) => (x.point_key === 'erzeuger.wirkung.quelle_p' ? { ...x, wert: 0 } : x)) });
     const v = vorrangAnDieserAnlage(je, engelhardtNv())!;
     expect(v.zeilen.every((z) => z.status !== 'bindet')).toBe(true);
-    expect(v.sonst).toMatch(/Wunsch der Box/);
+    expect(v.sonst).toMatch(/^Gerade begrenzt VoltPilot die Anlage/);
   });
 
   it('unbekannt ist kein „aus“: ohne quelle_p und ohne Bits steht jede Zeile auf „unbekannt“ und „—“', () => {

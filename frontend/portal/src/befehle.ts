@@ -705,7 +705,7 @@ export function leerSatz(history: CommandHistory | null, gefiltert: boolean): st
     // sagen ist keine zweite Auskunft, sondern Rauschen.
     return 'Deshalb ist dieser Verlauf leer.';
   }
-  return 'In diesem Zeitraum wurde an dieses Gerät kein Befehl geschickt.';
+  return 'In diesem Zeitraum ist an dieses Gerät kein Befehl verzeichnet.';
 }
 
 /** Der Hinweis, wenn der Deckel gegriffen hat - nie ein stilles Kappen. */

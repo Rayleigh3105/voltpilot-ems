@@ -13,6 +13,7 @@ import static org.mockito.Mockito.when;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.voltpilot.api.TestDatenbank;
+import com.voltpilot.api.command.CommandLogReader;
 import com.voltpilot.api.entities.EntityRegistryPublisher;
 import com.voltpilot.api.probe.ProbePublisher;
 import com.voltpilot.api.probe.ProbeResult;
@@ -23,6 +24,7 @@ import com.voltpilot.api.web.dto.AnlagensteuerungDto;
 import com.voltpilot.api.web.dto.KoppelbildDto;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 import java.util.function.Supplier;
@@ -76,6 +78,7 @@ class KoppelbildDbTest {
     @Autowired KoppelbildRepository repo;
     @Autowired AnlagensteuerungQuelle quelle;
     @Autowired DeviceRepository devices;
+    @Autowired CommandLogReader verlauf;
     @Autowired TransactionTemplate tx;
     @MockitoBean EntityRegistryPublisher registryPublisher;
     @MockitoBean ProbeService probes;
@@ -162,6 +165,12 @@ class KoppelbildDbTest {
                 n.path("min").asLong(), n.path("max").asLong(), List.of("bereit"));
     }
 
+    /** Was die Seite „Änderungen & Befehle“ der Komponente über den Schreibweg erfährt ({@code writes}). */
+    private boolean schreibt(Welt w) {
+        Instant jetzt = Instant.now();
+        return als(w.tenant(), () -> verlauf.forSite(w.site(), w.entity(), jetzt.minusSeconds(3600), jetzt)).writes();
+    }
+
     private KoppelbildDto.Koppelbild bild(Welt w) {
         return als(w.tenant(), () -> service.koppelbild(w.site(), w.geraet()));
     }
@@ -239,7 +248,9 @@ class KoppelbildDbTest {
         ArgumentCaptor<ProbePublisher.KoppelTestOp> op = ArgumentCaptor.forClass(ProbePublisher.KoppelTestOp.class);
         verify(probes, atLeastOnce()).koppelTest(eq(w.site()), eq(w.entity()), op.capture(), eq("sub-a"));
         assertThat(op.getValue()).isEqualTo(new ProbePublisher.KoppelTestOp("stellplatz-1", "192.168.1.50", 503, 1,
-                1042L, 1, "limit_w", 200_000L, 30));
+                1042L, 1, "limit_w", 200_000L, 60));
+        // Getestet ist nicht freigegeben: die Box schickt dieser Steuerung noch nichts („nur gelesen“ stimmt).
+        assertThat(schreibt(w)).isFalse();
         assertThat(stellplatz(bild(w), 1).freigabe().status()).isEqualTo("getestet");
 
         // Die Freigabe braucht die bestätigte Wirkung.
@@ -266,6 +277,18 @@ class KoppelbildDbTest {
         assertThat(root.queryForObject("SELECT count(*) FROM consumer_audit_event WHERE entity_id = ? "
                 + "AND event_type IN ('switch_tested', 'switch_released')", Integer.class, w.entity())).isEqualTo(3);
 
+        // Mit der Freigabe schickt die Box Wünsche: der Verlauf der Komponente behauptet nicht mehr „nur gelesen“.
+        assertThat(schreibt(w)).isTrue();
+        // Ein weiterer Schalt-Test lässt die Freigabe stehen - auch einer, den die Steuerung nicht annimmt.
+        clearInvocations(registryPublisher);
+        for (String urteil : List.of("angenommen", "nicht_bereit")) {
+            boxAntwortet("angenommen".equals(urteil), urteil, PV);
+            als(w.tenant(), () -> service.testen(w.geraet(), 1, new KoppelbildDto.TestAnfrage(150_000L), "sub-a"));
+            assertThat(stellplatz(bild(w), 1).freigabe().status()).as(urteil).isEqualTo("freigegeben");
+        }
+        assertThat(stellplatz(bild(w), 1).freigabe().test().wert()).isEqualTo(150_000L);
+        verify(registryPublisher, never()).publishRegistry(any(), any(), any(), any());
+
         // Ein zweiter Stellplatz mit demselben Kommando: getestet ja, freigegeben nein.
         herzschlag(w, "bereit", platz(1, PV) + "," + platz(2, EINSPEISUNG));
         boxAntwortet(true, "angenommen", EINSPEISUNG);
@@ -275,7 +298,7 @@ class KoppelbildDbTest {
                 new KoppelbildDto.FreigabeAnfrage(true), "sub-a")))
                 .isInstanceOfSatisfying(ResponseStatusException.class, x -> {
                     assertThat(x.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
-                    assertThat(x.getReason()).contains("Stellplatz 1");
+                    assertThat(x.getReason()).contains("„Leistungsgrenze (ganze Erzeugung)“").doesNotContain("Stellplatz");
                 });
 
         // Ein unlesbarer Herzschlag lässt die Freigabe stehen (unbekannt ist nicht „weg“).

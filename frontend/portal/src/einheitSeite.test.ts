@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import type { AnlagensteuerungVerlauf, ErzeugerVorgabe } from './api';
 import {
   alarmZeilen,
-  begrenzungSatz,
   blockImBild,
   einheitAblesung,
   einheitBezugKennung,
@@ -13,7 +12,7 @@ import {
   vorgabenZeilen,
 } from './einheitSeite';
 import { einheitStand, findeEinheit } from './erzeugungseinheit';
-import { werteJe } from './anlagensteuerung';
+import { begrenzungSatz, werteJe } from './anlagensteuerung';
 import { anlagensteuerungIdOf, einheitAdresseOf, einheitGeraetId } from './geraetAdresse';
 import type { Meldung } from './meldungenApi';
 import { geraetSeiteHash, parseRoute } from './nav';
@@ -155,7 +154,12 @@ describe('einheitSeite — Kopf, Jetzt, Gerät & Verbindung', () => {
       werteJe(werte(GERAET_GORE, { 'erzeuger.wirkung.s_bits': 0b11, 'erzeuger.wirkung.quelle_p': q, 'erzeuger.wirkung.p_grenze_w': 0, ...extra }));
     expect(plain(begrenzungSatz(je(1, { 'erzeuger.nb.n_p_prozent': 60 })))).toBe('der Netzbetreiber begrenzt die Anlage auf 60 %');
     expect(plain(begrenzungSatz(je(3)))).toBe('die Anlage regelt am Netzpunkt auf 0,0 kW');
-    expect(begrenzungSatz(je(0))).toBe('keine Vorgabe begrenzt die Anlage');
+    expect(begrenzungSatz(werteJe(werte(GERAET_GORE, { 'erzeuger.wirkung.s_bits': 0b11, 'erzeuger.wirkung.quelle_p': 0 }))))
+      .toBe('keine Vorgabe begrenzt die Anlage');
+    // `quelle_p` 0 mit einer Grenze: ein Wunsch der Box bindet (Vertrag Erzeuger-Registerbild §3) - auch 0 kW ist eine.
+    expect(plain(begrenzungSatz(je(0)))).toBe('VoltPilot begrenzt die Anlage auf 0,0 kW');
+    expect(begrenzungSatz(je(0, { 'erzeuger.a.p_installiert_kw': 100, 'erzeuger.wirkung.p_grenze_w': 100_000 })))
+      .toBe('keine Vorgabe begrenzt die Anlage');
     expect(begrenzungSatz(werteJe(werte(GERAET_GORE, { 'erzeuger.wirkung.s_bits': 0, 'erzeuger.wirkung.quelle_p': 1 })))).toBeNull();
     const w = werte(GERAET_GORE, {
       ...Object.fromEntries(goreWerte().werte.map((x) => [x.point_key, { ...x }])),

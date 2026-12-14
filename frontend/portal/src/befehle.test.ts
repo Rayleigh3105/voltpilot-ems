@@ -177,6 +177,8 @@ describe('die Ehrlichkeitsregeln', () => {
     // Ohne gewählte Komponente wäre der Satz eine Aussage über die ganze
     // Anlage - dort steht die neutrale Auskunft.
     expect(leerSatz(history({ writes: false }), false)).toContain('kein Befehl');
+    // Wünsche an eine Anlagensteuerung stehen nicht in diesem Verlauf: „verzeichnet“ stimmt, „geschickt“ nicht immer.
+    expect(leerSatz(history({ writes: true }), true)).toBe('In diesem Zeitraum ist an dieses Gerät kein Befehl verzeichnet.');
   });
 
   it('erfindet kein Gerät und keinen Schreibweg', () => {

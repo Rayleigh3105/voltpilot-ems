@@ -571,7 +571,7 @@ export function alarmVorschlag(v: AlarmVorlage, netz: NetzEntwurf): { an: boolea
     return { an: false, grund: 'kein Einspeisemanagement über Fernwirktechnik' };
   }
   if (v.ausWenn === 'ohne_stellplatz') {
-    return { an: false, grund: 'noch kein Stellplatz der Steuerung freigegeben' };
+    return { an: false, grund: 'VoltPilot ist an der Steuerung noch nicht freigegeben' };
   }
   return { an: true, grund: null };
 }

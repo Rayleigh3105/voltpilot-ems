@@ -37,7 +37,7 @@ public class KoppelbildController {
     }
 
     /**
-     * Recht: {@code schalttest.durchfuehren}. Schreibt über die Box für 30 s einen Testwert auf genau diesen
+     * Recht: {@code schalttest.durchfuehren}. Schreibt über die Box für 60 s einen Testwert auf genau diesen
      * Stellplatz; ein Testwert außerhalb des Bands ist 400, nicht geklemmt. Ohne Angebot, ohne Steuerungskennung oder
      * an einer Box ohne {@code koppelbild} 409.
      */

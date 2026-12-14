@@ -284,9 +284,11 @@ const belegt: Record<string, (...args: never[]) => Promise<unknown>> = {
   // Wie der Server: `as-…` ist ihm kein Gerät (`DeviceScopes`), die Seite fragt über die Komponente.
   commandHistory: (async (_s: string, q: { device?: string | null }) => {
     if (q.device?.startsWith('as-')) throw new ApiError(404, 'Gerät nicht gefunden.');
+    // Wie der Server: mit einer Freigabe im Koppelbild schickt die Box dieser Steuerung etwas.
+    const freigegeben = koppel?.stellplaetze.some((p) => p.freigabe.status === 'freigegeben') ?? false;
     return {
-      recordingSince: null, accuracySeconds: 60, from: new Date(jetzt - 86_400_000).toISOString(), to: new Date(jetzt).toISOString(),
-      entityId: F.entity, entityLabel: F.s.bezeichnung, writes: false, truncated: false, total: 0, entries: [],
+      recordingSince: freigegeben ? new Date(jetzt - 30 * 86_400_000).toISOString() : null, accuracySeconds: 60, from: new Date(jetzt - 86_400_000).toISOString(), to: new Date(jetzt).toISOString(),
+      entityId: F.entity, entityLabel: F.s.bezeichnung, writes: freigegeben, truncated: false, total: 0, entries: [],
     };
   }) as never,
 };
@@ -374,8 +376,10 @@ Object.assign(anlagensteuerungApi, {
   koppelTest: async (_g: string, platz: number, wert: number) => {
     const sp = koppel?.stellplaetze.find((p) => p.platz === platz);
     if (sp) {
-      sp.freigabe = { ...sp.freigabe, status: 'getestet', test: { wert, urteil: 'angenommen', wirksam: wert, at: new Date().toISOString() } };
-      sp.freigabe_moeglich = true;
+      // Eine erteilte Freigabe bleibt beim nächsten Test bestehen (KoppelbildService).
+      const frei = sp.freigabe.status === 'freigegeben';
+      sp.freigabe = { ...sp.freigabe, status: frei ? 'freigegeben' : 'getestet', test: { wert, urteil: 'angenommen', wirksam: wert, at: new Date().toISOString() } };
+      sp.freigabe_moeglich = !frei;
       sp.freigabe_grund = null;
     }
     return {

@@ -22,6 +22,8 @@ export interface ErzeugungWorte {
   wort: string;
   /** Der Satzanfang, wenn gerade nichts erzeugt wird. */
   keine: string;
+  /** Im Satz der Ansicht „nur messen“: „die PV liefert“ 7,9 kW (am Satzanfang groß). */
+  liefert: string;
   wohin: string;
   verteilung: string;
   /** Der Titel der Zeile im Zeitband. */
@@ -33,6 +35,7 @@ export const SONNE_WORTE: ErzeugungWorte = {
   symbol: 'sun',
   wort: 'Sonne',
   keine: 'Keine Sonne.',
+  liefert: 'die PV liefert',
   wohin: 'Wohin geht der Sonnenstrom?',
   verteilung: 'Verteilung des Sonnenstroms',
   band: 'Sonne (PV-Leistung, gemessen bis jetzt, danach Prognose)',
@@ -52,11 +55,12 @@ export function erzeugungWorte(a: AusstattungStand): ErzeugungWorte {
   if (eigenerStrom(a) !== 'erzeugung') return SONNE_WORTE;
   const solar = a?.faehigkeiten?.sonne === true;
   const nurMotor = !solar && !(a?.arten ?? []).some((x) => x === 'wind' || x === 'wasserkraft');
-  if (nurMotor) return { ...ERZEUGT, symbol: erzeugungsSymbol('bhkw'), wort: 'Motor', band: 'Motor (gemessene Leistung)' };
+  if (nurMotor) return { ...ERZEUGT, symbol: erzeugungsSymbol('bhkw'), wort: 'Motor', liefert: 'der Motor liefert', band: 'Motor (gemessene Leistung)' };
   return {
     ...ERZEUGT,
     symbol: solar ? erzeugungsSymbol('gemischt') : 'zap',
     wort: 'Erzeugung',
+    liefert: 'die Erzeugung liefert',
     band: 'Erzeugung (gemessen bis jetzt, danach laut Plan)',
   };
 }

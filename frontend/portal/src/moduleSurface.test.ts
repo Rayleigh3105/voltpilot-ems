@@ -182,6 +182,14 @@ describe('negativpreisZeile (Konzept vp-fahrplan-eigenverbrauch-konzept §4.7, S
     expect(negativpreisZeile({ einspeisung: 'schwankt' }, site)).toBe('negativ');
   });
 
+  it('ohne Speicher gibt es keinen Plan und keine Abregelung; § 51a bleibt eine Tatsache des Tarifs', () => {
+    const dv = { plantKind: 'direktvermarktung', netzladenErlaubt: false };
+    expect(negativpreisZeile({ einspeisung: 'unbekannt' }, { ...dv, mitSpeicher: false })).toBeNull();
+    expect(negativpreisZeile({ einspeisung: 'schwankt' }, { ...site, mitSpeicher: false })).toBeNull();
+    expect(negativpreisZeile({ einspeisung: 'unbekannt' }, { ...dv, mitSpeicher: null })).toBe('negativ');
+    expect(negativpreisZeile({ einspeisung: 'flach_mit_nullstunden' }, { ...site, mitSpeicher: false })).toBe('nullstunden');
+  });
+
   it('Netzladen/DV gewinnt, auch wenn der Lauf (noch) keine Nullstunden zeigt', () => {
     expect(negativpreisZeile({ einspeisung: 'flach_mit_nullstunden' }, { plantKind: 'eigenverbrauch', netzladenErlaubt: true })).toBe(
       'negativ',

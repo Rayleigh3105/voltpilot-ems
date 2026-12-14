@@ -169,10 +169,10 @@ const ZUSTANDSWORT: Record<string, string> = {
   keine_fernwirktechnik: 'ohne Fernwirktechnik',
   // UEMS EZ-11b: „Programmstand veraltet“ (Vergleich aus EZ-16).
   aelter: 'älter als erwartet',
-  // PFC200 Stufe 4: die Koppelbild-Vorlagen (Stellplätze der Steuerung).
+  // PFC200 Stufe 4: die Koppelbild-Vorlagen.
   nimmt_an: 'nimmt Wünsche an',
   nimmt_nicht_an: 'nimmt Wünsche nicht an',
-  keine_freigabe: 'ohne freigegebenen Stellplatz',
+  keine_freigabe: 'ohne Freigabe für VoltPilot',
   einer: 'nur die Box schreibt',
   zweiter_schreiber: 'ein zweites Programm schreibt',
 };
@@ -224,7 +224,7 @@ export function vorlageSatz(
       kern = `die Anlagensteuerung${laenger} einen älteren Programmstand fährt als erwartet`;
       break;
     case 'erzeuger.koppel_nimmt_nicht_an':
-      kern = `die Steuerung${laenger} die Wünsche der Box nicht annimmt (nur mit freigegebenem Stellplatz)`;
+      kern = `die Steuerung${laenger} die Wünsche der Box nicht annimmt (nur mit Freigabe für VoltPilot)`;
       break;
     case 'erzeuger.bibliothek_veraltet':
       kern = `die Steuerung${laenger} eine ältere VoltPilot-Bibliothek fährt als erwartet`;

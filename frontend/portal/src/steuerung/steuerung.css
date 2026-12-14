@@ -108,6 +108,10 @@
 .stn-main > * { min-width: 0; }
 /* Am Rechner nebeneinander: keine Karte streckt sich auf die Höhe ihrer Nachbarin (Netzanschluss neben dem Ladepunkt). */
 .stn-main.laden { align-items: start; }
+/* Mit Anlagensteuerung: am Telefon bleibt ihre Karte über dem Tagesbild, die Geräteliste folgt darunter. */
+.stn-sps { display: contents; }
+.stn-sps > .devs { order: 1; }
+.stn-main:has(> .stn-sps) > .immer { order: 2; }
 /* Hinweisbänder (Pause, Szene) stehen VOR dem Raster - sonst verdrängt ein
    Band über die volle Breite die rechte Spalte, die in Zeile 1 beginnt. */
 .stn-baender { display: grid; gap: 8px; padding-top: 14px; }
@@ -652,6 +656,7 @@
   .stn-main > .voll { grid-column: 1 / -1; }
   .stn-main > .links { grid-column: 1; }
   .stn-main > .rechts { grid-column: 2; grid-row: 1 / span 6; }
+  .stn-main > .stn-sps { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; align-content: start; }
    .stn .vorl { grid-auto-flow: row; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-columns: auto; overflow: visible; }
 }
 

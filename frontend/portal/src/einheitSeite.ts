@@ -26,6 +26,7 @@ import type {
   NetzVermarktung,
 } from './api';
 import {
+  begrenzungSatz,
   bitVon,
   einheitNummer,
   einheitPunkt,
@@ -39,6 +40,7 @@ import {
   werteJe,
   wertVon,
   type WerteJe,
+  wunschGrenzeW,
 } from './anlagensteuerung';
 import { einheitStand, nennText, type EinheitStand } from './erzeugungseinheit';
 import { fmtRelative, NBSP } from './format';
@@ -101,43 +103,11 @@ function gross(s: string): string {
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
-/**
- * Wer die ganze Anlage gerade begrenzt (`wirkung.quelle_p`, nur mit `s_bits` Bit 0): „der Netzbetreiber begrenzt die
- * Anlage auf 60 %“. Die Begrenzung gilt für alle Einheiten — die Steuerung verteilt sie; null = unbekannt.
- */
-export function begrenzungSatz(je: WerteJe): string | null {
-  if (bitVon(je, PUNKT.sBits, 0) !== true) return null;
-  const quelle = wertVon(je, PUNKT.quelleP);
-  const grenze = wertVon(je, PUNKT.grenze);
-  const auf = grenze != null ? ` auf ${kwText(grenze)}` : '';
-  switch (quelle) {
-    case 0:
-      return 'keine Vorgabe begrenzt die Anlage';
-    case 1: {
-      const p = wertVon(je, PUNKT.nbProzent);
-      return `der Netzbetreiber begrenzt die Anlage${p != null ? ` auf ${NF0.format(p)}${NBSP}%` : auf}`;
-    }
-    case 2: {
-      const soll = wertVon(je, PUNKT.dvSoll);
-      return soll != null ? `der Direktvermarkter ruft ${kwText(soll)} ab` : 'der Direktvermarkter steuert die Anlage';
-    }
-    case 3:
-      return `die Anlage regelt am Netzpunkt${auf}`;
-    case 4:
-      return `die Anlage ist von Hand${auf} gestellt`;
-    case 5:
-      return 'Not-Aus: die Anlage ist abgeschaltet';
-    case 6:
-      return `die Steuerung fährt einen Ersatzwert${grenze != null ? ` von ${kwText(grenze)}` : ''}`;
-    default:
-      return null;
-  }
-}
-
 /** Die Zeile „Begrenzung“: wer begrenzt (das Wort des Bilds) und die wirksame Grenze der ganzen Anlage. */
 function begrenzungZeile(je: WerteJe): string {
   if (bitVon(je, PUNKT.sBits, 0) !== true) return `Begrenzung der Anlage ${STRICH}`;
-  const wer = je.get(PUNKT.quelleP)?.text ?? null;
+  const wunsch = wunschGrenzeW(je);
+  const wer = wunsch != null ? 'VoltPilot' : (je.get(PUNKT.quelleP)?.text ?? null);
   const grenze = wertVon(je, PUNKT.grenze);
   return [`Begrenzung der Anlage: ${wer ?? STRICH}`, grenze != null ? `Grenze ${kwText(grenze)}` : null]
     .filter(Boolean)

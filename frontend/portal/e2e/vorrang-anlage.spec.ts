@@ -25,6 +25,17 @@ const ueberlauf = (page: Page) => page.evaluate(() => document.documentElement.s
 const ohneNbsp = (t: string | null) => (t ?? '').replace(/[  ]/g, ' ');
 
 for (const width of [1440, 375]) {
+  test(`Cockpit: ein Wunsch der Box bindet - VoltPilot begrenzt, nie „Keine Vorgabe“ (${width} px)`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    const fehler = await oeffnen(page, COCKPIT('wunsch'));
+    await expect(page.getByText(/^VoltPilot begrenzt die Anlage auf 60,0.kW\. Sie erzeugt 59,8.kW\./)).toBeVisible();
+    await expect(page.getByText(/Keine Vorgabe begrenzt/)).toHaveCount(0);
+    await oeffnen(page, COCKPIT('frei'));
+    await expect(page.getByText(/^Keine Vorgabe begrenzt die Anlage\./)).toBeVisible();
+    expect(await ueberlauf(page)).toBe(0);
+    expect(fehler).toEqual([]);
+  });
+
   test(`Steuerung: Vorrang an dieser Anlage, Netzbetreiber bindet, luox überstimmt (${width} px)`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     const fehler = await oeffnen(page, STEUERUNG('nb'));

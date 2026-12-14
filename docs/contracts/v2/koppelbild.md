@@ -434,9 +434,10 @@ Sind die Schalter der Box für die Steuerung zu, schreibt sie Lebenszeichen ohne
 Wünsche kommen wie bei jedem Gerät aus Fahrplan, Regeln, Steuerlogik und Handeingriff; die Grenze der Erzeugung aus dem Fahrplan (`pv_limit_kw`) geht an einen freigegebenen `limit_w`-Stellplatz auf `erzeugung_gesamt`.
 
 **Schalt-Test.**
-Ein Schalt-Test schreibt für 30 s einen Testwert auf genau einen Stellplatz (Grund `test`, `e_bits` `probe`) und hat in dieser Zeit Vorrang vor dem Schiedsrichter; danach gilt wieder dessen Kommando.
+Ein Schalt-Test schreibt für 60 s einen Testwert auf genau einen Stellplatz (Grund `test`, `e_bits` `probe`) und hat in dieser Zeit Vorrang vor dem Schiedsrichter; danach gilt wieder dessen Kommando.
 Sein Beleg ist die Quittung: `q_urteil` und `q_wirksam` zur Folge des Testwunschs.
 Die Wirkung an der Anlage bestätigt ein Mensch; erst danach gibt es die Freigabe.
+Ein Schalt-Test ist auch nach der Freigabe möglich und lässt sie bestehen.
 
 Der Schalt-Test ist die Probe-Art `koppel_test` (`docs/contracts/mqtt-probe.schema.json`): Verbindung, Soll der Kennung, Stellplatz, Art, Testwert in den Einheiten des Bilds, `ttl_s` 5 bis 60.
 Die Box antwortet mit dem Block `koppel_test` (Lage, Angebot, Folge des Testwunschs, Urteil und wirksamer Wert der SPS); `ok` ist wahr, wenn sie den Testwunsch schreiben konnte und die SPS ihn zu genau dieser Folge quittiert hat.

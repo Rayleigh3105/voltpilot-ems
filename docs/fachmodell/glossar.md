@@ -1761,11 +1761,11 @@ Wörter der Fläche: „Zeitraum“ ist der fünfte Abschnitt der Zeitleiste im 
 
 **Eine von acht festen Stellen im Koppelbild einer Anlagensteuerung, an der die Steuerung anbietet, was die Box ihr wünschen darf: Art, Ziel und Band.**
 
-Das Anlagenprogramm der Steuerung erklärt jeden Stellplatz selbst (Angebot): eine Art (Obergrenze der Leistung, Obergrenze in Prozent, Sollwert der Leistung, Ein und Aus, Betriebsart, Sollwert der Temperatur), ein Ziel (ganze Erzeugung, Einheit n, Speicher n, Verbraucher n, Netzbezug, Einspeisung, Lampe am Gerät) und ein Band, dazu ob er gerade bereit ist und warum nicht. Je Stellplatz stehen drei Zeilen getrennt: „Wunsch der Box“ (mit Grund: Fahrplan, Netz, Regel, Handeingriff, Schalt-Test), „Quittung der Steuerung“ und „Wirksam laut Steuerung“; ohne Wunsch und ohne wirksamen Wert heißt es bei einer Grenze „niemand begrenzt“, nie 0. Wünsche schickt die Box einem Stellplatz erst nach einem bestandenen Schalt-Test und der Freigabe; je Art ist höchstens ein Stellplatz einer Steuerung freigegeben. Ändert das Anlagenprogramm Art, Ziel oder Band, fällt die Freigabe.
+Das Anlagenprogramm der Steuerung erklärt jeden Stellplatz selbst (Angebot): eine Art (Obergrenze der Leistung, Obergrenze in Prozent, Sollwert der Leistung, Ein und Aus, Betriebsart, Sollwert der Temperatur), ein Ziel (ganze Erzeugung, Einheit n, Speicher n, Verbraucher n, Netzbezug, Einspeisung, Lampe am Gerät) und ein Band, dazu ob er gerade bereit ist und warum nicht. „Stellplatz“ ist ein Wort des Vertrags und steht nie in der Oberfläche: dort heißt der Abschnitt „Was VoltPilot hier steuern darf“ und jeder Eintrag nach seiner Art (Leistungsgrenze, Leistungsgrenze in Prozent, Leistungsvorgabe, Ein und Aus, Betriebsart, Solltemperatur), bei zwei gleichen mit dem Ziel in Klammern. Je Eintrag stehen drei Zeilen getrennt: „Von VoltPilot“ (mit Grund: Fahrplan, Netz, Regel, Handeingriff, Schalt-Test), „Antwort der Steuerung“ und „Gilt gerade“; ohne Wunsch und ohne wirksamen Wert heißt es bei einer Grenze „keine Grenze“, nie 0. Wünsche schickt die Box einem Stellplatz erst nach einem bestandenen Schalt-Test und der Freigabe; je Art ist höchstens ein Stellplatz einer Steuerung freigegeben. Ändert das Anlagenprogramm Art, Ziel oder Band, fällt die Freigabe.
 
-**Beispiel (Referenzunternehmen Ahrenberg).** Stellplatz 1 der Steuerung am Biogas-BHKW: Obergrenze der Leistung · ganze Erzeugung · 0,0 bis 265,0 kW · bereit; Wunsch der Box 159,0 kW · Fahrplan; Quittung der Steuerung angenommen; wirksam 159,0 kW.
+**Beispiel (Referenzunternehmen Ahrenberg).** Am Biogas-BHKW zeigt das Portal „Leistungsgrenze · ganze Erzeugung · 0,0 bis 265,0 kW · bereit“ (im Vertrag Stellplatz 1); von VoltPilot 159,0 kW · Fahrplan; Antwort der Steuerung angenommen; gilt gerade 159,0 kW.
 
-**Heute im Code.** Vertrag `docs/contracts/v2/koppelbild.md` §15; Route `GET /api/v1/sites/{siteId}/anlagensteuerungen/{geraetId}/koppelbild`; Abschnitt „Stellplätze“ an der Karte unter Steuerung › Geräte und auf der Geräteseite (PORTAL/components/KoppelStellplaetze.tsx), Wörter PORTAL/koppelStellplaetze.ts, Konstanten `KOPPEL_STELLPLATZ`, `KOPPEL_WUNSCH`, `KOPPEL_WIRKSAM` (PORTAL/glossar.ts).
+**Heute im Code.** Vertrag `docs/contracts/v2/koppelbild.md` §15; Route `GET /api/v1/sites/{siteId}/anlagensteuerungen/{geraetId}/koppelbild`; Abschnitt „Was VoltPilot hier steuern darf“ an der Karte unter Steuerung › Geräte und auf der Geräteseite (PORTAL/components/KoppelStellplaetze.tsx), Wörter PORTAL/koppelStellplaetze.ts, Konstanten `KOPPEL_STEUERN_DARF`, `KOPPEL_WUNSCH`, `KOPPEL_WIRKSAM` (PORTAL/glossar.ts).
 
 **Abgrenzung.** Nicht der Steckplatz (eine Energiekarte im Controller); nicht die Viertelstunde eines Fahrplans; nicht der Schreibwert eines Modbus-Geräts (den schreibt die Box selbst, einen Stellplatz bedient die Steuerung).
 
@@ -1775,9 +1775,9 @@ Das Anlagenprogramm der Steuerung erklärt jeden Stellplatz selbst (Angebot): ei
 
 **Was die Steuerung zu einem Wunsch der Box sagt: angenommen, begrenzt, überstimmt, Art passt nicht, Wert ungültig, nicht bereit (mit Grund), abgelaufen oder kein Wunsch.**
 
-Ein Wunsch ist nie ein Befehl: die Steuerung entscheidet und quittiert jeden Wunsch zu seiner Folge. „Begrenzt“ heißt, sie hat ihn auf ihr Band gesetzt; „überstimmt“, eine Stelle mit Vorrang (Netzbetreiber, Direktvermarkter, Schutz) bestimmt; „abgelaufen“, die Frist des Wunschs ist vorbei und die Anlage fährt mit eigenen Werten. Gehört die Quittung zu einem früheren Wunsch, sagt die Zeile das. Die Quittung ist nicht die Wirkung: was die Anlage anwendet, steht getrennt als „Wirksam laut Steuerung“, und ob die Anlage folgt, sieht nur ein Mensch vor Ort oder die Messung.
+In der Oberfläche heißt sie „Antwort der Steuerung“. Ein Wunsch ist nie ein Befehl: die Steuerung entscheidet und quittiert jeden Wunsch zu seiner Folge. „Begrenzt“ heißt, sie hat ihn auf ihr Band gesetzt; „überstimmt“, eine Stelle mit Vorrang (Netzbetreiber, Direktvermarkter, Schutz) bestimmt; „abgelaufen“, die Frist des Wunschs ist vorbei und die Anlage fährt mit eigenen Werten. Gehört die Quittung zu einem früheren Wunsch, sagt die Zeile das. Die Quittung ist nicht die Wirkung: was die Anlage anwendet, steht getrennt als „Gilt gerade“, und ob die Anlage folgt, sieht nur ein Mensch vor Ort oder die Messung.
 
-**Beispiel (Referenzunternehmen Ahrenberg).** Wunsch der Box 300,0 kW · Fahrplan; Quittung der Steuerung „auf das Band begrenzt“; wirksam 265,0 kW.
+**Beispiel (Referenzunternehmen Ahrenberg).** Von VoltPilot 300,0 kW · Fahrplan; Antwort der Steuerung „auf das Band begrenzt“; gilt gerade 265,0 kW.
 
 **Heute im Code.** Vokabular `q_urteil` im Vertrag `docs/contracts/v2/koppelbild.md` §7; Wörter PORTAL/koppelStellplaetze.ts (`urteilText`), Konstante `KOPPEL_QUITTUNG` (PORTAL/glossar.ts).
 
@@ -1787,11 +1787,11 @@ Ein Wunsch ist nie ein Befehl: die Steuerung entscheidet und quittiert jeden Wun
 
 *Sicht: Betrieb · Nachtrag Einheitsmodell Stufe 4 und PFC200 Stufe 4 (20.11.2026)*
 
-**Der begrenzte Test vor einer Freigabe: VoltPilot stellt ein Gerät oder einen Stellplatz einmal kurz, ein Mensch sieht vor Ort nach, ob das Richtige geschieht.**
+**Der begrenzte Test vor einer Freigabe: VoltPilot stellt ein Gerät oder ein Angebot der Steuerung einmal kurz, ein Mensch sieht vor Ort nach, ob das Richtige geschieht.**
 
-Am Stellplatz einer Anlagensteuerung schreibt die Box 30 Sekunden lang einen Testwert aus dem Band (Grund „Schalt-Test“); danach gilt wieder, was der Fahrplan wünscht. Das Portal zeigt die Quittung der Steuerung und den wirksamen Wert und trennt „Steuerung hat angenommen“ ausdrücklich von der Wirkung an der Anlage. Erst mit dem Haken „Ich habe die Wirkung an der Anlage gesehen“ gibt es die Freigabe. Am selbstgebauten Modbus-Gerät schaltet der Schalt-Test das Gerät einmal begrenzt, mit automatischem Aus der Box.
+An einer Anlagensteuerung schreibt die Box 60 Sekunden lang einen Testwert aus dem Band (Grund „Schalt-Test“); danach gilt wieder, was der Fahrplan wünscht. Das Portal zeigt die Quittung der Steuerung und den wirksamen Wert und trennt „Steuerung hat angenommen“ ausdrücklich von der Wirkung an der Anlage. Erst mit dem Haken „Ich habe die Wirkung an der Anlage gesehen“ gibt es die Freigabe; ein späterer Schalt-Test lässt sie bestehen. Am selbstgebauten Modbus-Gerät schaltet der Schalt-Test das Gerät einmal begrenzt, mit automatischem Aus der Box.
 
-**Beispiel (Referenzunternehmen Ahrenberg).** Stellplatz 1, Testwert 200,0 kW: die Steuerung hat angenommen, wirksam 200,0 kW; der Installateur sieht die Leistung der Anlage sinken und gibt frei.
+**Beispiel (Referenzunternehmen Ahrenberg).** Leistungsgrenze, Testwert 200,0 kW: die Steuerung hat angenommen, wirksam 200,0 kW; der Installateur sieht die Leistung der Anlage sinken und gibt frei.
 
 **Heute im Code.** Probe-Art `koppel_test` (`docs/contracts/mqtt-probe.schema.json`), Route `POST /api/v1/geraete/{geraetId}/koppelbild/stellplaetze/{platz}/test`, Dialog PORTAL/components/KoppelStellplatzDialog.tsx; am Modbus-Gerät PORTAL/components/SchaltFreigabeDrawer.tsx. Konstante `KOPPEL_SCHALT_TEST` (PORTAL/glossar.ts).
 

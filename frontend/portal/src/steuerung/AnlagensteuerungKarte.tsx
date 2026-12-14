@@ -1,5 +1,6 @@
 /**
- * Steuerung › Geräte, Ansicht „nur messen“, an einer Anlage mit Anlagensteuerung (UEMS EZ-10, EW-3 A): wer die
+ * Steuerung › Geräte an einer Anlage mit Anlagensteuerung - in beiden Ansichten, auch wenn „Steuern & Optimieren“
+ * läuft (UEMS EZ-10, EW-3 A): wer die
  * Anlage steuert - Netzbetreiber und Direktvermarkter, VoltPilot liest nur - und je Einheit Soll, Ist, ob sie
  * folgt und ob sie für den Direktvermarkter bereit ist. Kein neuer Reiter; ohne Anlagensteuerung (oder an einem
  * älteren Backend) rendert die Karte nichts. Die Ableitungen stehen in `anlagensteuerung.ts`. Seit GE-3 führt der
@@ -25,7 +26,19 @@ import { Ic } from './Ic';
 
 export function AnlagensteuerungKarten({ siteId, now }: { siteId: string; now?: Date }) {
   const stand = useAnlagensteuerung(siteId);
-  const steuerungen = stand.liste?.steuerungen ?? [];
+  return (
+    <AnlagensteuerungListe siteId={siteId} steuerungen={stand.liste?.steuerungen ?? []} werte={stand.werte} nv={stand.netzVermarktung} now={now} />
+  );
+}
+
+/** Die Karten zu schon geladenen Steuerungen (die Vollansicht fragt vorher selbst, ob es eine gibt). */
+export function AnlagensteuerungListe({ siteId, steuerungen, werte, nv, now }: {
+  siteId: string;
+  steuerungen: readonly Anlagensteuerung[];
+  werte: Record<string, AnlagensteuerungWerte>;
+  nv: NetzVermarktung | null;
+  now?: Date;
+}) {
   const ref = useBoxRef(siteId, steuerungen.length > 0);
   if (steuerungen.length === 0) return null;
   return (
@@ -34,8 +47,8 @@ export function AnlagensteuerungKarten({ siteId, now }: { siteId: string; now?: 
         <AnlagensteuerungKarte
           key={s.geraet_id}
           steuerung={s}
-          werte={stand.werte[s.geraet_id] ?? null}
-          nv={stand.netzVermarktung}
+          werte={werte[s.geraet_id] ?? null}
+          nv={nv}
           now={now}
           siteId={siteId}
           einheitHref={(teNr) => einheitHref(siteId, ref, s.entity_id, teNr)}
@@ -68,7 +81,7 @@ export function AnlagensteuerungKarte({
   const folgt = folgtSatz(je);
   const stand = datenstandZeile(werte, now);
   const ohneDaten = werte?.stand === 'noch_keine_daten';
-  // Ohne Anlage kein Abruf (Tests, ältere Einstiege); mit freigegebenem Stellplatz liest VoltPilot nicht mehr nur.
+  // Ohne Anlage kein Abruf (Tests, ältere Einstiege); mit einer Freigabe liest VoltPilot nicht mehr nur.
   const koppel = useKoppelbild(siteId ?? null, s.geraet_id);
   const freigegeben = koppel.bild?.stellplaetze.filter((p) => p.freigabe.status === 'freigegeben').length ?? 0;
   return (
@@ -80,7 +93,7 @@ export function AnlagensteuerungKarte({
         </h2>
         {werte && <span className="meta">{stand.wert}</span>}
       </div>
-      <p className="j-say">{steuerSatz(nv, je, freigegeben)}</p>
+      <p className="j-say">{steuerSatz(nv, je, freigegeben, s.einheiten)}</p>
       {folgt && <p className="leise erz-folgt">{folgt}</p>}
       {ohneDaten && <p className="leise">Von dieser Steuerung liegen noch keine Daten vor.</p>}
       {zeilen.length === 0 ? (

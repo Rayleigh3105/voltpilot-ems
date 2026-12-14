@@ -203,4 +203,15 @@ class KoppelbildTest {
                 freigegebenAt == null ? null : "sub-a", freigegebenAt != null, null, widerrufenAt,
                 widerrufenAt == null ? null : "sub-a", grund);
     }
+
+    @Test
+    void einAngebotHeisstNachSeinerArtUndSeinemZielNieNachEinerNummer() {
+        assertThat(Koppelbild.angebotText(PV)).isEqualTo("Leistungsgrenze (ganze Erzeugung)");
+        assertThat(Koppelbild.angebotText(new Koppelbild.Angebot("limit_w", "erzeugungseinheit", 2, 0, 50_000)))
+                .isEqualTo("Leistungsgrenze (Einheit 2)");
+        assertThat(Koppelbild.angebotText(new Koppelbild.Angebot("on_off", "probe", 0, 0, 1)))
+                .isEqualTo("Ein und Aus (Lampe am Gerät)");
+        assertThat(Koppelbild.angebotText(new Koppelbild.Angebot("setpoint_c", "verbraucher", 1, 0, 600)))
+                .isEqualTo("Solltemperatur (Verbraucher 1)");
+    }
 }

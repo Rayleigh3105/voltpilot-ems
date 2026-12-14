@@ -13,6 +13,8 @@ import { consumersApi } from '../src/consumers/consumersApi';
 import { buildGuidedFlow } from '../src/flows/guidedBuilder';
 import { installHelpFixtures, site } from './help-fixtures';
 import { ahrenbergFunktionen } from '../src/test/funktionenFixtures';
+import { engelhardt, engelhardtNv, engelhardtWerte, JETZT as SPS_JETZT, koppelbildEngelhardt } from '../src/test/anlagensteuerungFixtures';
+import { ENGELHARDT_LAGEN } from '../src/test/erzeugerFixtures';
 import { rechteSeed, sichtbareListe, SPRUNG_FALL } from '../src/test/rollenFixtures';
 import D from './steuerung-daten.json';
 
@@ -478,19 +480,36 @@ export function installSteuerungFixtures() {
   if (BIOGAS) {
     consumers.length = 0;
     status.length = 0;
+    const frage = new URLSearchParams(location.search);
+    // Dieselbe Leistung wie in den Werten der Anlagensteuerung (`engelhardtWerte`).
+    const kw = frage.get('lage') === 'wunsch' ? 59.8 : 80.2;
     const leer = { pvKwh: null, loadKwh: null, gridImportKwh: null, gridExportKwh: null, batteryChargeKwh: null,
       batteryDischargeKwh: null, socMinPct: null, socMaxPct: null, socLastPct: null };
     Object.assign(api, {
       schedule: result(null),
       consumerSchedule: result(null),
-      history: result({ ...verlauf, buckets: buckets.map((b, i) => ({ ...b, ...leer, pvKwh: (i < 40 ? 82 : i < 44 ? 0 : 80.2) / 4 })) }),
-      telemetry: result([{ ts: JETZT, powerKw: null, socPct: null, pvPowerKw: 80.2, loadKw: null, gridLimitKw: null }]),
+      history: result({ ...verlauf, buckets: buckets.map((b, i) => ({ ...b, ...leer, pvKwh: (i < 40 ? 82 : i < 44 ? 0 : kw) / 4 })) }),
+      telemetry: result([{ ts: JETZT, powerKw: null, socPct: null, pvPowerKw: kw, loadKw: null, gridLimitKw: null }]),
       siteVerbraucher: result({ verbraucher: [], ladepunkte: { standard: null, standardFolger: 0, gesamt: 0, rahmen: null }, rangliste: [] }),
       siteChargers: result({ budget: null, chargers: [] }),
       siteAssets: result([]),
       siteEntities: result({ registry: null, entities: [], localSetup: [], staleOnDevice: [] }),
       siteRuleEvents: result({ ...ruleEvents, rules: [], events: [] }),
     });
+    // `&sps=1[&lage=frei|wunsch|nb|…]`: dazu die Anlagensteuerung (PFC200) mit freigegebenem Koppelbild - die Karte, die
+    // bis 12/2026 nur in der Ansicht „nur messen“ stand. Ihre Lesungen stehen auf der Uhr der Aufnahmen.
+    if (frage.get('sps') === '1') {
+      const lage = ENGELHARDT_LAGEN.find((l) => l === frage.get('lage')) ?? 'frei';
+      const um = Date.parse(JETZT) - Date.parse(SPS_JETZT);
+      const zeitgleich = <T,>(w: T): T => JSON.parse(JSON.stringify(w), (_k, v) =>
+        typeof v === 'string' && /^\d{4}-\d\d-\d\dT/.test(v) ? new Date(Date.parse(v) + um).toISOString() : v) as T;
+      Object.assign(api, {
+        anlagensteuerungen: result({ einrichtung: { moeglich: true, grund: null, boxen: [] }, steuerungen: [engelhardt()] }),
+        anlagensteuerungWerte: result(zeitgleich(engelhardtWerte(lage))),
+        anlagensteuerungKoppelbild: result(zeitgleich(koppelbildEngelhardt(lage))),
+        netzVermarktung: result({ ...engelhardtNv(), site_id: SITE }),
+      });
+    }
   }
 
   Object.assign(consumersApi, {

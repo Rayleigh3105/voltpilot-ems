@@ -13965,7 +13965,7 @@ paths:
       description: >
         Recht `schalttest.durchfuehren` am Gerät (der Anlagensteuerung). Schickt der Box, die die Steuerung liest,
         EINE Probe `koppel_test` (Verbindung der Datenquelle, `steuerung_id` = Steuerungskennung der Fassung, Art
-        des jetzigen Angebots, `wert` in ganzen Einheiten des Bilds, `ttl_s` 30). Ein Testwert außerhalb des Bands
+        des jetzigen Angebots, `wert` in ganzen Einheiten des Bilds, `ttl_s` 60). Ein Testwert außerhalb des Bands
         ist 400 (abgelehnt, nicht geklemmt). Bestanden (`ok`) heißt: die SPS quittierte den Testwunsch zu genau
         seiner Folge mit angenommen, begrenzt oder ueberstimmt; nur dann steht der Beleg für die Freigabe bereit,
         gebunden an die Form des Angebots. Eine Zeitüberschreitung ist ein Ergebnis (`error_code` timeout), kein

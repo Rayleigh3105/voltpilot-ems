@@ -328,6 +328,14 @@ export function exportFolgtBoersenpreis(site: {
   return site.netzladenErlaubt === true || site.plantKind === 'direktvermarktung';
 }
 
+/**
+ * Plant VoltPilot an dieser Anlage nicht? Der Optimierer lädt nur Anlagen mit Speicher; ohne ihn gibt es keinen
+ * Fahrplan und damit auch keine Abregelung bei Negativpreisen. Unbekannt (`null`) ist nicht „nein“.
+ */
+export function ohnePlan(site: { mitSpeicher?: boolean | null }): boolean {
+  return site.mitSpeicher === false;
+}
+
 /** Welche „Was immer gilt"-Zeile zur Einspeisung passt; `null` = keine. */
 export type NegativpreisZeileArt = 'negativ' | 'nullstunden';
 
@@ -343,16 +351,16 @@ export type NegativpreisZeileArt = 'negativ' | 'nullstunden';
  *
  * - `einspeisung === 'schwankt'` (echte Marktbindung: Netzladen an,
  *   Direktvermarktung, Ü20) ODER die Stammdaten sagen dasselbe → `'negativ'`
- *   (Negativpreis-Abregelung, unverändert).
+ *   (Negativpreis-Abregelung) - außer an einer Anlage ohne Speicher ({@link ohnePlan}): dort regelt niemand ab.
  * - sonst `einspeisung === 'flach_mit_nullstunden'` (§ 51a: sonst feste
  *   Vergütung, in einzelnen Viertelstunden auf null geklemmt) → `'nullstunden'`.
  * - sonst `null` - bei dieser Anlage gibt es zur Einspeisung nichts zu sagen.
  */
 export function negativpreisZeile(
   rolle: { einspeisung: string },
-  site: { plantKind?: PlantKind | string | null; netzladenErlaubt?: boolean | null },
+  site: { plantKind?: PlantKind | string | null; netzladenErlaubt?: boolean | null; mitSpeicher?: boolean | null },
 ): NegativpreisZeileArt | null {
-  if (exportFolgtBoersenpreis(site) || rolle.einspeisung === 'schwankt') return 'negativ';
+  if (exportFolgtBoersenpreis(site) || rolle.einspeisung === 'schwankt') return ohnePlan(site) ? null : 'negativ';
   if (rolle.einspeisung === 'flach_mit_nullstunden') return 'nullstunden';
   return null;
 }

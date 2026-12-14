@@ -147,7 +147,7 @@ export function vorrangAnDieserAnlage(je: WerteJe, nv: NetzVermarktung | null | 
   ];
 
   const sonst = wunschAnderenGrunds
-    ? 'Gerade bestimmt ein Wunsch der Box an einem Stellplatz die Grenze (siehe Quittung unten).'
+    ? 'Gerade begrenzt VoltPilot die Anlage (siehe „Was VoltPilot hier steuern darf“).'
     : quelle != null && SONST[quelle] ? SONST[quelle] : null;
 
   return {

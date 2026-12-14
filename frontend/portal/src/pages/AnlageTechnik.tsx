@@ -581,7 +581,7 @@ export function TechnikSection({
   // Netzanschluss-Blatt unter „Details". „EEG: nur Solarladen" wirkt seit Scheibe S5 am
   // Netzladen-Schalter auf der Gerätezeite des Speichers (`GeraetSpeicherKarte`, eigene Ableitung
   // dort) - keine eigene Fußzeile der ganzen Seite mehr dafür.
-  const schutzAlle = protectionItems(site);
+  const schutzAlle = protectionItems({ ...site, mitSpeicher: assets == null ? null : battery != null });
   const netzanschlussSchutz = schutzAlle.filter((p) => p.key !== 'eeg');
 
   // B14: fehlen derselben Person mehrere der Rechte dieser Seite (ein Installateur ohne

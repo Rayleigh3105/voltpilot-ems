@@ -99,6 +99,55 @@ for (const [fall, ausstattung, wort] of [['Biogas', 'bhkw', 'Motor'], ['Solar un
   });
 }
 
+/**
+ * Regression Engelhardt (12/2026): lief „Steuern & Optimieren“, fehlte die Karte der Anlagensteuerung auf dieser Seite -
+ * sie stand nur in der Ansicht „nur messen“. Am Rechner steht sie rechts oben, am Telefon über dem Tagesbild.
+ */
+const SPS = (mehr: string) => `/e2e/steuerung.html?erzeuger=engelhardt&ausstattung=bhkw${mehr}#/anlage/help-site/steuerung`;
+for (const funktion of ['', '&funktion=aktiv']) {
+  test(`Geräte: die Anlagensteuerung steht auch in der Vollansicht${funktion}`, async ({ page }) => {
+    const fehler = await oeffnen(page, SPS(`&sps=1&lage=frei${funktion}`));
+    const karte = page.locator('.stn-main .erz');
+    await expect(karte).toHaveCount(1);
+    await expect(karte.locator('.j-say')).toHaveText(/^Der Motor läuft ohne Grenze\. Steuern dürfen diese Anlage /);
+    await expect(karte.getByRole('heading', { name: 'Was VoltPilot hier steuern darf' })).toBeVisible();
+    await expect(page.getByText('Noch steuert VoltPilot keinen Verbraucher.')).toBeVisible();
+    await expect(page.getByText(/Noch steuert VoltPilot kein Gerät/)).toHaveCount(0);
+    // Ohne Speicher plant VoltPilot nicht: keine Negativpreis-Abregelung.
+    await expect(page.getByText('Negativpreis-Abregelung')).toHaveCount(0);
+    const [jetzt, sps, tag, devs, immer] = await Promise.all(
+      ['#jetzt', '.erz', '[aria-label="Tagesbild"]', '#devs', '.immer'].map(async (s) => (await page.locator(`.stn-main ${s}`).boundingBox())!));
+    if (sps.x > jetzt.x + jetzt.width - 1) {
+      expect(sps.y).toBeCloseTo(jetzt.y, 0);
+      expect(devs.x).toBeCloseTo(sps.x, 0);
+      expect(devs.y).toBeGreaterThanOrEqual(sps.y + sps.height);
+      expect(tag.x).toBeCloseTo(jetzt.x, 0);
+    } else {
+      for (const [oben, unten] of [[jetzt, sps], [sps, tag], [tag, devs], [devs, immer]]) {
+        expect(unten.y).toBeGreaterThanOrEqual(oben.y + oben.height);
+      }
+    }
+    expect(await ueberlauf(page)).toBeLessThanOrEqual(0);
+    expect(await ueberstehend(page)).toEqual([]);
+    expect(fehler).toEqual([]);
+  });
+}
+
+test('Geräte: ohne Anlagensteuerung bleibt die Seite, wie sie war', async ({ page }) => {
+  await oeffnen(page, SPS(''));
+  await expect(page.getByText('Noch steuert VoltPilot kein Gerät. Was Sie in der Anlage verbinden, erscheint hier von selbst.')).toBeVisible();
+  await expect(page.locator('.stn-main .erz, .stn-sps')).toHaveCount(0);
+  await oeffnen(page, GERAETE);
+  await expect(page.locator('.stn-main > #devs')).toHaveCount(1);
+  await expect(page.locator('.stn-sps')).toHaveCount(0);
+});
+
+test('Geräte, nur messen: am Gasmotor liefert der Motor, nicht die PV', async ({ page }) => {
+  await oeffnen(page, SPS('&sps=1&funktion=kein_objekt'));
+  await expect(page.locator('#jetzt .j-say')).toHaveText('Der Motor liefert 80,2 kW.');
+  await expect(page.locator('.stn-main .erz')).toHaveCount(1);
+});
+
 test('Geräte: das Tagesbild wählt eine Viertelstunde, „Jetzt" kehrt zurück', async ({ page }) => {
   await oeffnen(page, GERAETE);
   const band = page.getByRole('slider', { name: 'Viertelstunde wählen' });

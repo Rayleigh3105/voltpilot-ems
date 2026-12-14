@@ -11,6 +11,7 @@
  */
 import type { GeraetBild, JetztWerte, SpeicherBild } from './bild';
 import { SPEICHER } from './bild';
+import { SONNE_WORTE, type ErzeugungWorte } from '../erzeugungsart';
 import { fKw, fPct, uhrMin, type Raster } from './zeit';
 
 export interface MessTeil {
@@ -53,6 +54,8 @@ export function messBild(input: {
   jetzt: JetztWerte | null;
   geraete: GeraetBild[];
   speicher: SpeicherBild | null;
+  /** Wie die Erzeugung dieser Anlage heißt (aus der Ausstattung); ohne sie die Wörter von immer. */
+  erzeugung?: ErzeugungWorte;
 }): MessBild {
   const { raster: r, jetzt: live, geraete } = input;
   const netz = live?.netz ?? null;
@@ -63,11 +66,12 @@ export function messBild(input: {
     else if (netz < -SCHWELLE) netzSatz = `speist ${fKw(-netz)} ins Netz ein`;
     else netzSatz = 'bezieht gerade keinen Strom aus dem Netz';
   }
+  const liefert = (input.erzeugung ?? SONNE_WORTE).liefert;
   const pvKw = pv != null && pv > SCHWELLE ? fKw(pv) : null;
   let satz: string;
-  if (netzSatz && pvKw) satz = `Die Anlage ${netzSatz}, die PV liefert ${pvKw}.`;
+  if (netzSatz && pvKw) satz = `Die Anlage ${netzSatz}, ${liefert} ${pvKw}.`;
   else if (netzSatz) satz = `Die Anlage ${netzSatz}.`;
-  else if (pvKw) satz = `Die PV liefert ${pvKw}.`;
+  else if (pvKw) satz = `${liefert.charAt(0).toUpperCase()}${liefert.slice(1)} ${pvKw}.`;
   else satz = 'Für jetzt liegt noch kein Messwert vor.';
 
   const verbraucher = geraete

@@ -33,7 +33,7 @@ import {
   type SteuerungFormelInput,
 } from './erloesKomposition';
 import { lifecycleLabel, type EditorEntity } from './flows/model';
-import { AUTOMATIC_MODULES, exportFolgtBoersenpreis } from './moduleSurface';
+import { AUTOMATIC_MODULES, exportFolgtBoersenpreis, ohnePlan } from './moduleSurface';
 import { imRegal } from './anwendungen';
 import {
   benefitLine,
@@ -483,12 +483,14 @@ export interface ProtectionItem {
 export function protectionItems(site: {
   netzladenErlaubt?: boolean | null;
   plantKind?: string | null;
+  /** Ohne Speicher plant VoltPilot nicht und regelt bei Negativpreisen nichts ab; `null` = unbekannt. */
+  mitSpeicher?: boolean | null;
 }): ProtectionItem[] {
   // N4: die Negativpreis-Abregelung „schützt vor Kosten" nur, wo der Plan
   // wirklich zum Börsenpreis einspeist - bei fester Vergütung regelt der
   // Optimierer nie wegen des Preises ab.
   const items: ProtectionItem[] = AUTOMATIC_MODULES.filter(
-    (m) => m.title !== 'Negativpreis-Abregelung' || exportFolgtBoersenpreis(site),
+    (m) => m.title !== 'Negativpreis-Abregelung' || (exportFolgtBoersenpreis(site) && !ohnePlan(site)),
   ).map((m) => ({
     key: m.title,
     label: m.title,

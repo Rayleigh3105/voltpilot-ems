@@ -37,8 +37,9 @@ public final class Koppelbild {
     public static final String FAEHIGKEIT = "koppelbild";
     /** Stellplätze je Fassung 1.0. */
     public static final int PLAETZE = 8;
-    /** So lange gilt ein Testwunsch des Schalt-Tests (§15: 30 s). */
-    public static final int TEST_TTL_S = 30;
+    /** So lange gilt ein Testwunsch des Schalt-Tests (§15: höchstens 60 s, die Box nimmt 5 bis 60). Eine volle Minute, damit ein
+     * träger Erzeuger (Gasmotor) dem Testwert sichtbar folgen kann. */
+    public static final int TEST_TTL_S = 60;
     /** Höchstens so viele Steuerungen je Block; mehr verwirft der Leser. */
     static final int MAX_STEUERUNGEN = 16;
 
@@ -171,6 +172,33 @@ public final class Koppelbild {
     }
 
     // ------------------------------------------------------------------ Sätze
+
+    /**
+     * Was ein Angebot stellt, in Kundenwörtern: „Leistungsgrenze (ganze Erzeugung)“. Die Nummer des Stellplatzes ist
+     * kein Kundenwort. Zwilling der Wörter im Portal ({@code koppelStellplaetze.ts}).
+     */
+    public static String angebotText(Angebot a) {
+        String art = switch (a.art()) {
+            case "limit_w" -> "Leistungsgrenze";
+            case "limit_pct" -> "Leistungsgrenze in Prozent";
+            case "setpoint_w" -> "Leistungsvorgabe";
+            case "on_off" -> "Ein und Aus";
+            case "mode" -> "Betriebsart";
+            case "setpoint_c" -> "Solltemperatur";
+            default -> "Angebot der Steuerung";
+        };
+        String ziel = switch (a.ziel()) {
+            case "erzeugung_gesamt" -> "ganze Erzeugung";
+            case "erzeugungseinheit" -> "Einheit " + a.nr();
+            case "speicher" -> "Speicher " + a.nr();
+            case "verbraucher" -> "Verbraucher " + a.nr();
+            case "netzbezug" -> "Netzbezug";
+            case "einspeisung" -> "Einspeisung";
+            case "probe" -> "Lampe am Gerät";
+            default -> null;
+        };
+        return ziel == null ? art : art + " (" + ziel + ")";
+    }
 
     /** Ein Wert des Bilds in Kundensprache: „200,0 kW“, „60,0 %“, „ein“, „Betriebsart 3“, „45,0 °C“. */
     public static String wertText(String art, long wert) {

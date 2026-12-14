@@ -93,17 +93,17 @@ describe('AnlagensteuerungKarte', () => {
     expect(screen.getByText(/^VoltPilot liest diese Anlage nur\./)).toBeInTheDocument();
   });
 
-  it('PFC200 Stufe 4: mit freigegebenem Stellplatz liest VoltPilot nicht mehr nur - Satz und Stellplätze', async () => {
+  it('PFC200 Stufe 4: mit Freigabe liest VoltPilot nicht mehr nur - Satz und Angebote', async () => {
     vi.spyOn(api, 'anlagensteuerungKoppelbild').mockResolvedValue(koppelbildBuettner());
     render(<AnlagensteuerungKarte steuerung={buettner()} werte={buettnerWerte()} nv={buettnerNv()} now={now} siteId={SITE_GORE} />);
     expect(await screen.findByTestId('koppel-stellplaetze')).toBeInTheDocument();
     expect(
       screen.getByText(
-        'Gesteuert wird diese Anlage vom Netzbetreiber N-ERGIE Netz GmbH und vom Direktvermarkter WVV. '
-          + 'VoltPilot schickt der Steuerung Wünsche an einem freigegebenen Stellplatz; sie entscheidet selbst.',
+        /Steuern dürfen diese Anlage der Netzbetreiber N-ERGIE Netz GmbH, der Direktvermarkter WVV und VoltPilot\.$/,
       ),
     ).toBeInTheDocument();
     expect(screen.queryByText(/liest diese Anlage nur/)).not.toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/Stellpl/);
   });
 });
 

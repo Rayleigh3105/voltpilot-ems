@@ -325,7 +325,7 @@ final class ErzeugerAlarme {
      */
     static Urteil koppelAnnahme(Koppel k) {
         if (k.freigegeben() == 0) {
-            return new Urteil("keine_freigabe", "An dieser Steuerung ist kein Stellplatz freigegeben.", k.empfangenAt());
+            return new Urteil("keine_freigabe", "VoltPilot ist an dieser Steuerung nicht freigegeben.", k.empfangenAt());
         }
         if (!k.aktuell()) {
             return Urteil.UNBEKANNT;

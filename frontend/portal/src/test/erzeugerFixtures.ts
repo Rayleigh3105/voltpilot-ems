@@ -23,10 +23,12 @@ export const ERZEUGER_FAELLE: readonly ErzeugerFall[] = ['buettner', 'gore', 'en
 
 /**
  * Engelhardt: `nb` = N-ERGIE 60 % bindet, luox will 80 kW; `dv` = luox begrenzt auf 40 kW; `dv-unter-nb` = luox 30 kW
- * unter dem Deckel 60 %; `not-aus` = NOT-AUS der N-ERGIE (`quelle_p` 1, `n_bits` Bit 3, Zustand 0).
+ * unter dem Deckel 60 %; `not-aus` = NOT-AUS der N-ERGIE (`quelle_p` 1, `n_bits` Bit 3, Zustand 0); `frei` = niemand
+ * begrenzt (`quelle_p` 0, kein Wert in `p_grenze_w`); `wunsch` = ein Wunsch der Box von Hand bindet bei 60 kW - das
+ * Bild bleibt bei `quelle_p` 0 und trägt die Grenze in `p_grenze_w` (Vertrag Erzeuger-Registerbild §4).
  */
-export type EngelhardtLage = 'nb' | 'dv' | 'dv-unter-nb' | 'not-aus';
-export const ENGELHARDT_LAGEN: readonly EngelhardtLage[] = ['nb', 'dv', 'dv-unter-nb', 'not-aus'];
+export type EngelhardtLage = 'nb' | 'dv' | 'dv-unter-nb' | 'not-aus' | 'frei' | 'wunsch';
+export const ENGELHARDT_LAGEN: readonly EngelhardtLage[] = ['nb', 'dv', 'dv-unter-nb', 'not-aus', 'frei', 'wunsch'];
 
 export function erzeugerBeispiel(fall: ErzeugerFall, now: Date, lage: EngelhardtLage = 'nb'): ErzeugerJetzt {
   const vor = (min: number) => new Date(now.getTime() - min * 60_000).toISOString();
@@ -54,6 +56,8 @@ export function erzeugerBeispiel(fall: ErzeugerFall, now: Date, lage: Engelhardt
       'dv-unter-nb': { nBits: 0b0111, nPct: 60, dBits: 0b01011, dSoll: 30, q: 2, grenze: 30, erz: 29.9, z: 3, tBits: 0b1111 },
       // MAN aus und dem Direktvermarkter nicht bereit: „Vorgabe des Netzbetreibers“ (t_bits Bit 5).
       'not-aus': { nBits: 0b1011, nPct: 0, dBits: 0b00011, dSoll: 40, q: 1, grenze: 0, erz: 0, z: 0, tBits: 0b100011 },
+      frei: { nBits: 0b0011, nPct: 100, dBits: 0b01001, dSoll: null, q: 0, grenze: null, erz: 80.2, z: 2, tBits: 0b0111 },
+      wunsch: { nBits: 0b0011, nPct: 100, dBits: 0b01001, dSoll: null, q: 0, grenze: 60, erz: 59.8, z: 3, tBits: 0b0111 },
     }[lage];
     setze(P.anlagenart, 2);
     setze(P.teAnzahl, 1);
@@ -71,12 +75,12 @@ export function erzeugerBeispiel(fall: ErzeugerFall, now: Date, lage: Engelhardt
     setze(P.nbSeitS, 40 * 60 - 3);
     setze(P.dvKanal, 3);
     setze(P.dvBits, L.dBits);
-    setze(P.dvSollW, L.dSoll * 1000);
+    setze(P.dvSollW, L.dSoll == null ? null : L.dSoll * 1000);
     setze(P.dvSeitS, 75 * 60 - 3);
     setze(P.quelleP, L.q);
     setze(P.sBits, 0b11);
-    setze(P.pGrenzeW, L.grenze * 1000);
-    einheit(1, 2, 100, L.erz, L.grenze, L.z, L.tBits);
+    setze(P.pGrenzeW, L.grenze == null ? null : L.grenze * 1000);
+    einheit(1, 2, 100, L.erz, L.grenze ?? 100, L.z, L.tBits);
     const ab = mitternacht.toISOString();
     return {
       steuerung: { geraetId: 'help-wago', name: 'PFC200' },
