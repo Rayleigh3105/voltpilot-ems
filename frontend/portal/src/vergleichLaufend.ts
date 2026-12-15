@@ -73,6 +73,8 @@ export function berlinStunde(at: Date | string | null | undefined): number | nul
   return Number.isFinite(h) ? h : null;
 }
 
+const berlinTag = (d: Date): string => d.toLocaleDateString('sv-SE', { timeZone: ZONE });
+
 /** Ein Eimer der Geld-Reihe — strukturell `SiteEarningsBucket`, ohne den Rest. */
 export interface VergleichsEimer {
   start: string;
@@ -107,6 +109,8 @@ export function summeBisStunde(
 export interface BisStundeVergleich {
   /** Die Stunde, BIS zu der gerechnet wurde (die laufende bleibt draußen). */
   bisStunde: number;
+  /** `true` = heute ist erst bis hierher gemessen (`lage.verlaufStand`). */
+  nochUnterwegs?: boolean;
   jetztEur: number;
   vorherEur: number;
   /** Neutral getönt (Regel 3); `null`, wenn die Vorperiode keine Basis trägt. */
@@ -123,8 +127,12 @@ export function vergleichBisStunde(
   gestern: readonly VergleichsEimer[] | null | undefined,
   now: Date,
   name = 'dem Vortag',
+  /** Bis wohin heute gemessen ist, solange das nicht „bis jetzt“ ist: dann endet auch gestern dort. */
+  messBis: Date | null = null,
 ): BisStundeVergleich | null {
-  const stunde = berlinStunde(now);
+  const nochUnterwegs = messBis != null && messBis < now;
+  if (nochUnterwegs && berlinTag(messBis) !== berlinTag(now)) return null;
+  const stunde = berlinStunde(nochUnterwegs ? messBis : now);
   if (stunde == null) return null;
   const jetztEur = summeBisStunde(heute, stunde);
   const vorherEur = summeBisStunde(gestern, stunde);
@@ -133,7 +141,7 @@ export function vergleichBisStunde(
   // wird darunter zusätzlich festgeschrieben, damit ein späterer `true`-Griff
   // nicht unbemerkt ein rotes Urteil zurückbringt (B3).
   const d = geldDelta(jetztEur, vorherEur, null, name);
-  return { bisStunde: stunde, jetztEur, vorherEur, delta: d };
+  return { bisStunde: stunde, ...(nochUnterwegs ? { nochUnterwegs } : {}), jetztEur, vorherEur, delta: d };
 }
 
 /** Welche der drei Lesarten die Karte zeigt. */
@@ -178,6 +186,8 @@ export interface ErloesVergleichInput {
   vorherEur: number | null | undefined;
   jetztSeries?: readonly VergleichsEimer[] | null;
   vorherSeries?: readonly VergleichsEimer[] | null;
+  /** Bis wohin heute gemessen ist, solange das nicht „bis jetzt“ ist (`lage.verlaufStand`). */
+  messBis?: Date | null;
 }
 
 /**
@@ -224,7 +234,7 @@ export function gleicheStundeZeile(v: BisStundeVergleich): ErloesVergleich {
     modus: 'gleicher_zeitpunkt',
     chip: kurzerChip(v.delta),
     betraege: `Bis ${v.bisStunde} Uhr: heute ${eurAmount(v.jetztEur)} · gestern ${eurAmount(v.vorherEur)}`,
-    satz: `Verglichen wird bis ${v.bisStunde} Uhr — der Vortag ebenfalls bis ${v.bisStunde} Uhr; die laufende Stunde bleibt bei beiden draußen.`,
+    satz: `Verglichen wird bis ${v.bisStunde} Uhr — der Vortag ebenfalls bis ${v.bisStunde} Uhr; ${v.nochUnterwegs ? 'neuere Werte von heute fehlen noch' : 'die laufende Stunde bleibt bei beiden draußen'}.`,
     bisStunde: v.bisStunde,
     jetztEur: v.jetztEur,
     vorherEur: v.vorherEur,
@@ -264,7 +274,7 @@ export function erloesVergleich(input: ErloesVergleichInput): ErloesVergleich | 
   }
 
   if (range === 'day') {
-    const bis = vergleichBisStunde(input.jetztSeries, input.vorherSeries, now, name);
+    const bis = vergleichBisStunde(input.jetztSeries, input.vorherSeries, now, name, input.messBis);
     if (bis) {
       return gleicheStundeZeile(bis);
     }

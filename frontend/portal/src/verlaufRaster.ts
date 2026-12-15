@@ -19,7 +19,8 @@
  */
 import type { HistoryAntwortRange, HistoryBucket, HistoryRange, SiteEarningsBucket } from './api';
 
-export type RasterZustand = 'ok' | 'luecke' | 'zukunft' | 'vorher';
+/** `folgt` = gemessen, aber noch unterwegs (`lage.ts`): es wird nachgeliefert und ist deshalb keine Lücke. */
+export type RasterZustand = 'ok' | 'luecke' | 'folgt' | 'zukunft' | 'vorher';
 
 /** Eine Zelle des feinen Rasters (Viertelstunde bzw. Stunde). */
 export interface RasterSlot<T> {
@@ -46,6 +47,8 @@ export function feinesRaster<T extends { start: string }>(opts: {
   buckets: readonly T[];
   now: Date;
   firstDataAt?: string | null;
+  /** Ab hier werden die Werte noch nachgeliefert. */
+  folgtAb?: Date | null;
 }): RasterSlot<T>[] {
   const from = ms(opts.from);
   const to = ms(opts.to);
@@ -58,6 +61,7 @@ export function feinesRaster<T extends { start: string }>(opts: {
   }
   const now = opts.now.getTime();
   const first = ms(opts.firstDataAt);
+  const folgtAb = opts.folgtAb?.getTime() ?? Infinity;
   const out: RasterSlot<T>[] = [];
   // Obergrenze gegen fehlerhafte Antworten: mehr als ein Jahr Viertelstunden
   // zeichnet keine Verlaufsseite.
@@ -71,7 +75,9 @@ export function feinesRaster<T extends { start: string }>(opts: {
         ? 'zukunft'
         : first != null && t + step <= first
           ? 'vorher'
-          : 'luecke';
+          : t + step > folgtAb
+            ? 'folgt'
+            : 'luecke';
     out.push({ start: new Date(t), zustand, wert });
   }
   return out;
@@ -165,15 +171,23 @@ export function kalenderzellen(anchor: Date, range: Exclude<HistoryRange, 'day'>
 }
 
 /** Zustand einer Kalenderzelle: läuft sie noch, liegt sie vor den Daten, in der Zukunft? */
-export type ZellenZustand = 'ok' | 'laeuft' | 'luecke' | 'zukunft' | 'vorher';
+export type ZellenZustand = 'ok' | 'laeuft' | 'luecke' | 'folgt' | 'zukunft' | 'vorher';
 
-export function zellenZustand(zelle: Kalenderzelle, hatWerte: boolean, now: Date, firstDataAt?: string | null): ZellenZustand {
+export function zellenZustand(
+  zelle: Kalenderzelle,
+  hatWerte: boolean,
+  now: Date,
+  firstDataAt?: string | null,
+  /** Ab hier werden die Werte noch nachgeliefert. */
+  folgtAb?: Date | null,
+): ZellenZustand {
   const t0 = zelle.start.getTime();
   const t1 = zelle.ende.getTime();
   const jetzt = now.getTime();
   if (t0 >= jetzt) return 'zukunft';
   const first = ms(firstDataAt);
   if (!hatWerte && first != null && t1 <= first) return 'vorher';
+  if (!hatWerte && folgtAb && t1 > folgtAb.getTime()) return 'folgt';
   // Die laufende Zelle ist keine Lücke, auch wenn noch nichts angekommen ist.
   if (jetzt < t1) return 'laeuft';
   return hatWerte ? 'ok' : 'luecke';
@@ -207,6 +221,7 @@ export function energieZellen(
   firstDataAt?: string | null,
   /** Die Zellen eines freien Zeitraums ({@link zeitraumZellen}) statt der Kalenderzellen um `anchor`. */
   vorgabe?: readonly Kalenderzelle[],
+  folgtAb?: Date | null,
 ): EnergieZelle[] {
   const zellen = vorgabe ? [...vorgabe] : kalenderzellen(anchor, range);
   const key = (vorgabe ? vorgabe[0]?.art === 'monat' : range === 'year') ? monatSchluessel : tagSchluessel;
@@ -229,7 +244,7 @@ export function energieZellen(
     const hat = !!s && Object.values(s).some((v) => v != null);
     return {
       ...z,
-      zustand: zellenZustand(z, hat, now, firstDataAt),
+      zustand: zellenZustand(z, hat, now, firstDataAt, folgtAb),
       pvKwh: s?.pvKwh ?? null,
       loadKwh: s?.loadKwh ?? null,
       importKwh: s?.importKwh ?? null,
@@ -262,6 +277,7 @@ export function geldZellen(
   range: HistoryRange,
   now: Date,
   firstDataAt?: string | null,
+  folgtAb?: Date | null,
 ): GeldZelle[] {
   let zellen: { schluessel: string; start: Date; ende: Date }[];
   let key: (d: Date) => string;
@@ -287,7 +303,7 @@ export function geldZellen(
     return {
       schluessel: z.schluessel,
       start: z.start,
-      zustand: zellenZustand({ ...z, art: 'tag' }, hat, now, firstDataAt),
+      zustand: zellenZustand({ ...z, art: 'tag' }, hat, now, firstDataAt, folgtAb),
       einspeiseEur: b?.einspeiseErloesEur ?? null,
       eigenverbrauchEur: b?.eigenverbrauchsWertEur ?? null,
       stromkostenEur: b?.stromkostenEur ?? null,

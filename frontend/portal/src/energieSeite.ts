@@ -106,12 +106,15 @@ export function energieKennzahlen(input: {
   range: HistoryRange;
   now: Date;
   modus: VergleichsModus;
+  /** Bis wohin der Zeitraum gemessen ist, solange das nicht „bis jetzt“ ist (`lage.verlaufStand`). */
+  bis?: Date | null;
 }): EnergieKennzahl[] {
-  const { history, vorher, anchor, range, now, modus } = input;
+  const { history, vorher, anchor, range, now, modus, bis = null } = input;
   const summen = energieSummen(history?.buckets ?? []);
   const vorherSummen = vorher ? energieSummen(vorher.buckets) : null;
   const laeuft = isCurrentPeriod(anchor, range, now);
-  const stunde = now.getHours();
+  // Verglichen wird nur, was heute schon da ist: reichen die Werte bis 09:15 Uhr, endet auch gestern um 9 Uhr.
+  const stunde = bis && bis < now ? (tagSchluessel(bis) === tagSchluessel(now) ? bis.getHours() : 0) : now.getHours();
 
   return ENERGIE_KENNZAHLEN.map((k) => {
     const s = summen.find((x) => x.key === k.key);
@@ -164,7 +167,7 @@ export function energieKennzahlen(input: {
 export interface TagesBand {
   von: number;
   bis: number;
-  art: 'luecke' | 'vorher' | 'negativpreis';
+  art: 'luecke' | 'folgt' | 'vorher' | 'negativpreis';
 }
 
 export interface EnergieTag {
@@ -197,7 +200,8 @@ function tagesGrenzen(anchor: Date): { from: string; to: string } {
   return { from: d0.toISOString(), to: d1.toISOString() };
 }
 
-export function energieTag(history: History, anchor: Date, now: Date): EnergieTag {
+/** `folgtAb`: ab hier werden die Werte noch nachgeliefert (`lage.verlaufStand`). */
+export function energieTag(history: History, anchor: Date, now: Date, folgtAb: Date | null = null): EnergieTag {
   const { from, to } = tagesGrenzen(anchor);
   const minuten = history.bucketMinutes > 0 ? history.bucketMinutes : 15;
   const raster = feinesRaster({
@@ -207,6 +211,7 @@ export function energieTag(history: History, anchor: Date, now: Date): EnergieTa
     buckets: history.buckets,
     now,
     firstDataAt: history.coverage?.firstDataAt ?? null,
+    folgtAb,
   });
   const faktor = 60 / minuten;
   const kw = (v: number | null | undefined) => (num(v) == null ? null : r2((v as number) * faktor));
@@ -237,7 +242,7 @@ export function energieTag(history: History, anchor: Date, now: Date): EnergieTa
   let i = 0;
   while (i < raster.length) {
     const z = raster[i].zustand;
-    if (z === 'luecke' || z === 'vorher') {
+    if (z === 'luecke' || z === 'folgt' || z === 'vorher') {
       let j = i;
       while (j + 1 < raster.length && raster[j + 1].zustand === z) j++;
       baender.push({ von: i, bis: j, art: z });
@@ -295,8 +300,9 @@ export function energieBilanzView(
   now: Date,
   /** Die Zellen eines freien Zeitraums (Abrechnung prüfen) — dann gilt ihre Art statt der von `range`. */
   vorgabe?: readonly Kalenderzelle[],
+  folgtAb: Date | null = null,
 ): EnergieBilanzView {
-  const zellen = energieZellen(history.buckets, anchor, range, now, history.coverage?.firstDataAt ?? null, vorgabe);
+  const zellen = energieZellen(history.buckets, anchor, range, now, history.coverage?.firstDataAt ?? null, vorgabe, folgtAb);
   const art = vorgabe ? (vorgabe[0]?.art ?? 'tag') : zellenArtFuer(range);
   const texte = zellen.map((z) => zellenBeschriftung(z.start, art, range));
   return {
@@ -483,6 +489,7 @@ export function energieTabellenZellen(
   now: Date,
   /** Die Zellen eines freien Zeitraums (Abrechnung prüfen). */
   vorgabe?: readonly Kalenderzelle[],
+  folgtAb: Date | null = null,
 ): EnergieTabellenZelle[] {
   const first = history.coverage?.firstDataAt ?? null;
   const felder: (keyof HistoryBucket)[] = [
@@ -494,7 +501,7 @@ export function energieTabellenZellen(
     'batteryDischargeKwh',
   ];
   if (range !== 'day') {
-    return energieZellen(history.buckets, anchor, range, now, first, vorgabe).map((z) => ({
+    return energieZellen(history.buckets, anchor, range, now, first, vorgabe, folgtAb).map((z) => ({
       schluessel: z.schluessel,
       start: z.start,
       zustand: z.zustand,
@@ -521,7 +528,7 @@ export function energieTabellenZellen(
     return {
       schluessel: `${tagSchluessel(start)}T${p2(h)}`,
       start,
-      zustand: zellenZustand({ schluessel: '', start, ende, art: 'tag' }, hat, now, first),
+      zustand: zellenZustand({ schluessel: '', start, ende, art: 'tag' }, hat, now, first, folgtAb),
       werte,
     };
   });
@@ -536,6 +543,8 @@ export function tabellenKopf(start: Date, range: HistoryRange, mitJahr = false):
   if (range === 'year') return start.toLocaleDateString('de-DE', mitJahr ? { month: 'long', year: 'numeric' } : { month: 'long' });
   return `${WT[start.getDay()]}., ${p2(start.getDate())}.${p2(start.getMonth() + 1)}.`;
 }
+
+const LEER_WORT: Partial<Record<ZellenZustand, string>> = { laeuft: 'noch keine Werte', folgt: 'wird nachgeliefert' };
 
 export function energieTabelle(
   zellen: readonly EnergieTabellenZelle[],
@@ -552,7 +561,7 @@ export function energieTabelle(
     if (z.zustand === 'zukunft' || z.zustand === 'vorher') continue;
     const kopf = `${tabellenKopf(z.start, range, mitJahr)}${z.zustand === 'laeuft' ? ' · läuft' : ''}`;
     if (!z.werte.some((v) => v != null)) {
-      zeilen.push({ id: z.schluessel, kopf, zellen: null, leer: z.zustand === 'laeuft' ? 'noch keine Werte' : 'keine Messwerte' });
+      zeilen.push({ id: z.schluessel, kopf, zellen: null, leer: LEER_WORT[z.zustand] ?? 'keine Messwerte' });
       continue;
     }
     zeilen.push({ id: z.schluessel, kopf, zellen: z.werte.map(kwhZelle) });

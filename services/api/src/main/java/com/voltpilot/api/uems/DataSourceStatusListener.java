@@ -137,7 +137,10 @@ public class DataSourceStatusListener extends Rueckmeldeweg {
         verbindung.sicherstellen();
     }
 
-    boolean connectedForTest() { return verbindung.verbunden(); }
+    boolean connectedForTest() { return verbunden(); }
+
+    /** Steht die Verbindung, über die jeder Herzschlag kommt? Ohne sie sagt ein ausbleibender nichts über die Box. */
+    public boolean verbunden() { return verbindung.verbunden(); }
 
     private void empfangen(String topic, MqttMessage message) {
         try {

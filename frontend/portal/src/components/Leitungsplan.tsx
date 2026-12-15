@@ -230,7 +230,7 @@ function Beschriftung({
   skala?: number | null;
 }) {
   return (
-    <div className={`vp-lp-lab ${klasse}`} style={style} aria-hidden="true">
+    <div className={`vp-lp-lab ${klasse}${text.alt ? ' is-alt' : ''}`} style={style} aria-hidden="true">
       <b>{text.wert}</b>
       {text.zeilen.map((z, i) => (
         <span key={i} className="vp-lp-zeile">

@@ -127,6 +127,26 @@ button.vp-k-kopf:focus-visible {
 .vp-k-stern svg {
   fill: currentColor;
 }
+/* Die Tageswerte der Kachel sind noch unterwegs. */
+.vp-k-folgt {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: var(--vp-radius-pill);
+  background: var(--vp-tint);
+  color: var(--vp-action);
+  font: 600 0.75rem/1.2 var(--vp-font-body);
+  white-space: nowrap;
+}
+.vp-k-folgt::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
 .vp-k-chev {
   flex: none;
   margin-left: auto;

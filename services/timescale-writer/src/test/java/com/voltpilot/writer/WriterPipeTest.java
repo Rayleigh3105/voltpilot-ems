@@ -86,6 +86,9 @@ class WriterPipeTest {
     @Autowired
     MeterRegistry meters;
 
+    @Autowired
+    SchreibwegFortschritt fortschritt;
+
     /** The REAL messreihe_ereignis migration, before the context (and its listeners) start. */
     @BeforeAll
     static void ereignisTabelle() throws Exception {
@@ -174,6 +177,31 @@ class WriterPipeTest {
         // RLS: visible to the owning tenant, invisible to another (portal parity).
         assertThat(rlsVisibleCount(TENANT_A)).isEqualTo(1);
         assertThat(rlsVisibleCount(TENANT_B)).isEqualTo(0);
+        fortschrittIstGemeldet();
+    }
+
+    /**
+     * Der Schreibweg meldet, wie weit er ist - mit der App-Rolle auf der echten Tabelle: die Ankunft des zuletzt
+     * geschriebenen Datensatzes ist die Sendezeit an den Broker, nicht die alte Messzeit. Daran erkennt die api,
+     * ob eine Anlage mit alter Messzeit nichts liefert oder ob VoltPilot hinterherhängt.
+     */
+    private void fortschrittIstGemeldet() throws Exception {
+        Instant vor = Instant.now().minusSeconds(120);
+        for (int versuch = 0; versuch < 50; versuch++) {
+            fortschritt.melden();
+            try (Connection c = admin(); Statement st = c.createStatement(); ResultSet rs = st.executeQuery(
+                    "SELECT verarbeitet_bis, verarbeitet_am, gemeldet_am FROM schreibweg_fortschritt "
+                            + "WHERE thema = '" + RAW_TOPIC + "' AND verarbeitet_bis IS NOT NULL")) {
+                if (rs.next()) {
+                    assertThat(rs.getTimestamp("verarbeitet_bis").toInstant()).isAfter(vor);
+                    assertThat(rs.getTimestamp("verarbeitet_am").toInstant()).isAfter(vor);
+                    assertThat(rs.getTimestamp("gemeldet_am").toInstant()).isAfter(vor);
+                    return;
+                }
+            }
+            Thread.sleep(100);
+        }
+        throw new AssertionError("der Writer hat keinen Fortschritt gemeldet");
     }
 
     /**

@@ -23,6 +23,8 @@ import {
   type EreignisZelle,
 } from '../historieEreignisse';
 import { historieHash, WELTEN, type WeltId } from '../historieWelten';
+import { letzterWertBis, useVerlaufLage } from '../useVerlaufLage';
+import { useIsPhone } from '../useIsPhone';
 import { useHistoryPeriod, useHistoryZeitraum, useVergleichsPeriode } from '../useHistoryPeriod';
 import type { AnlageSurface } from '../surface';
 import { replaceCurrentNavigation } from '../navigationBlocker';
@@ -235,6 +237,13 @@ export function MesswerteSection({
 
   const now = useMemo(() => new Date(), [history, range, at]);
   const laeuft = zeitraum ? false : isCurrentPeriod(anchor, range, now);
+  // Was noch unterwegs ist, ist keine Lücke: die Lage der Anlage sagt, ab wann der Rest folgt.
+  const isPhone = useIsPhone();
+  const { messBis, folgtAb, rest } = useVerlaufLage(
+    history,
+    laeuft ? letzterWertBis(history?.buckets, history?.bucketMinutes ?? 0) : null,
+    retry,
+  );
   const label = zeitraum ? zeitraumText(zeitraum) : periodLabel(anchor, range);
 
   const kennzahlen = useMemo(
@@ -246,23 +255,24 @@ export function MesswerteSection({
         range: rasterRange,
         now,
         modus: wirksamerModus(modus),
+        bis: messBis,
       }),
-    [history, vorher, zeitraum, bilanzAnker, rasterRange, now, modus],
+    [history, vorher, zeitraum, bilanzAnker, rasterRange, now, modus, messBis],
   );
   const tag = useMemo(
-    () => (history && !zeitraum && range === 'day' ? energieTag(history, anchor, now) : null),
-    [history, zeitraum, range, anchor, now],
+    () => (history && !zeitraum && range === 'day' ? energieTag(history, anchor, now, folgtAb) : null),
+    [history, zeitraum, range, anchor, now, folgtAb],
   );
   const bilanz = useMemo(
     () =>
       history && rasterRange !== 'day'
-        ? energieBilanzView(history, bilanzAnker, rasterRange, now, zellenVorgabe)
+        ? energieBilanzView(history, bilanzAnker, rasterRange, now, zellenVorgabe, folgtAb)
         : null,
-    [history, rasterRange, bilanzAnker, now, zellenVorgabe],
+    [history, rasterRange, bilanzAnker, now, zellenVorgabe, folgtAb],
   );
   const tabellenZellen = useMemo(
-    () => (history ? energieTabellenZellen(history, bilanzAnker, rasterRange, now, zellenVorgabe) : []),
-    [history, bilanzAnker, rasterRange, now, zellenVorgabe],
+    () => (history ? energieTabellenZellen(history, bilanzAnker, rasterRange, now, zellenVorgabe, folgtAb) : []),
+    [history, bilanzAnker, rasterRange, now, zellenVorgabe, folgtAb],
   );
   const tabelle = useMemo(
     () => (history ? energieTabelle(tabellenZellen, history, rasterRange, zeitraum != null) : null),
@@ -391,6 +401,7 @@ export function MesswerteSection({
 
   const t = chartTheme();
   const abdeckung = abdeckungView(history && !stale ? history.coverage : null);
+  const offen = history && !stale ? rest(now, isPhone, history.to) : null;
   const stand = laeuft ? standTime(history?.coverage?.lastDataAt ?? null, now) : null;
   const letzterTag = history?.coverage?.lastDataAt?.slice(0, 10) ?? null;
   const leer = !!history && (history.buckets.length === 0 || kennzahlen.every((k) => k.ton === 'leer'));
@@ -466,7 +477,9 @@ export function MesswerteSection({
         art="gemessen"
         aufloesung={aufloesungText(history)}
         laeuft={laeuft ? (stand ? `Stand ${stand}` : 'Zwischenstand') : null}
-        abdeckung={abdeckung ? [abdeckung.satz, abdeckung.luecken].filter(Boolean).join(' · ') : null}
+        // „durchgehend gemessen“ neben „der Rest wird nachgeliefert“ widerspräche sich.
+        abdeckung={abdeckung && !(offen && abdeckung.balkenPct === 100) ? [abdeckung.satz, abdeckung.luecken].filter(Boolean).join(' · ') : null}
+        rest={offen}
         alt={stale}
         info={{ titel: 'So entstehen die Werte', text: [WELTEN.messwerte.fussText, abdeckung?.abText ? `${abdeckung.abText}.` : null].filter(Boolean).join(' ') }}
       />

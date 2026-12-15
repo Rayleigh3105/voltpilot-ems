@@ -24,7 +24,8 @@ import type { Earnings, History, HistoryRange, Overview, OverviewSite } from './
 import { siteLiveFresh } from './fleet';
 import { fmtNum, NBSP, seitDauer } from './format';
 import { batteryState, deriveBatteryKw, gridState } from './live';
-import { siteSoc, siteStatus } from './portfolio';
+import { lageAnsage, lageBild, lageZeile } from './lage';
+import { siteSoc, siteStatus, STOERUNG_SATZ, STOERUNG_VOLTPILOT, WERTE_FEHLEN } from './portfolio';
 import { betrag, geldTon, vergleichUnter } from './erloeseSeite';
 import {
   erloeseAggregat,
@@ -107,8 +108,12 @@ export function statusZeile(
   if (gesamt === 0) return { ton: 'off', text: 'Noch keine Anlage angelegt', zielId: null };
   const meldungen = offene ? offene.filter((m) => m.schwere !== 'hinweis') : null;
   const mitStatus = sites.map((s) => ({ s, st: siteStatus(s) }));
+  if (mitStatus.some((x) => x.st.label === STOERUNG_VOLTPILOT)) {
+    return { ton: 'warn', text: STOERUNG_SATZ, zielId: null };
+  }
   const problem =
     mitStatus.find((x) => x.st.label === 'Meldet sich nicht') ??
+    mitStatus.find((x) => x.st.label === WERTE_FEHLEN) ??
     mitStatus.find((x) => x.st.label === 'Wartet auf Daten') ??
     mitStatus.find((x) => x.st.label === 'Kein Gerät');
   if (!problem) {
@@ -134,7 +139,7 @@ export function statusZeile(
   }
   const { s, st } = problem;
   const passend =
-    st.label === 'Meldet sich nicht' && meldungen
+    (st.label === 'Meldet sich nicht' || st.label === WERTE_FEHLEN) && meldungen
       ? (meldungen.find((m) => m.anlageId === s.id && VERBINDUNGS_ARTEN.has(m.wertart)) ?? null)
       : null;
   const mitMeldung = new Set((meldungen ?? []).map((m) => m.anlageId));
@@ -151,9 +156,11 @@ export function statusZeile(
     st.label === 'Meldet sich nicht'
       ? `${s.name} meldet sich ${seitDauer(s.lastSeenAt, now) ?? ''} nicht`.replace(/\s+/g, ' ') +
         (meldungen && !passend ? ' · noch ohne Meldung' : '')
-      : st.label === 'Wartet auf Daten'
-        ? `${s.name} wartet auf die ersten Daten`
-        : `${s.name} hat noch kein Gerät`;
+      : st.label === WERTE_FEHLEN
+        ? `${s.name}: ${lageZeile(lageBild(s.lage), now)}`
+        : st.label === 'Wartet auf Daten'
+          ? `${s.name} wartet auf die ersten Daten`
+          : `${s.name} hat noch kein Gerät`;
   return {
     ton: st.label === 'Kein Gerät' ? 'off' : 'warn',
     text: text + zusatz,
@@ -398,6 +405,8 @@ function satzVon(s: OverviewSite, now: Date): string {
   const st = siteStatus(s);
   if (st.label === 'Kein Gerät') return 'Noch kein Gerät verbunden';
   if (st.label === 'Wartet auf Daten') return 'Wartet auf die ersten Daten';
+  const lage = lageAnsage(lageBild(s.lage), now);
+  if (lage) return lage.satz;
   if (st.label === 'Meldet sich nicht') {
     const alter = seitDauer(s.lastSeenAt, now);
     return `Meldet sich ${alter ? `${alter} ` : ''}nicht`;
@@ -452,7 +461,7 @@ export function anlagenKarten(input: {
   const jetzt = now.getHours() * 4 + Math.floor(now.getMinutes() / 15);
   const rang = (s: OverviewSite) => {
     const l = siteStatus(s).label;
-    return l === 'Meldet sich nicht' ? 0 : l === 'Wartet auf Daten' ? 1 : l === 'Kein Gerät' ? 2 : 3;
+    return l === 'Meldet sich nicht' || l === WERTE_FEHLEN || l === STOERUNG_VOLTPILOT ? 0 : l === 'Wartet auf Daten' ? 1 : l === 'Kein Gerät' ? 2 : 3;
   };
   return [...(input.overview?.sites ?? [])]
     .sort((a, b) => rang(a) - rang(b) || a.name.localeCompare(b.name, 'de'))

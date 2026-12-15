@@ -155,6 +155,13 @@
                              Dass die Vorgabe AN ist, prueft
                              KafkaLagMetricsWiringTest an der echten application.yml. -->
                         <voltpilot.metrics.kafka-lag.enabled>false</voltpilot.metrics.kafka-lag.enabled>
+                        <!-- Der Fortschritt des Schreibwegs hat einen eigenen Takt: dieselbe
+                             @Scheduled-Falle. Die Bean bleibt an (der Interceptor meldet
+                             ihr jeden Datensatz), aber der Takt kommt im Testlauf nie;
+                             SchreibwegFortschrittTest und WriterPipeTest rufen
+                             melden() selbst. -->
+                        <voltpilot.schreibweg-fortschritt.interval-ms>3600000</voltpilot.schreibweg-fortschritt.interval-ms>
+                        <voltpilot.schreibweg-fortschritt.initial-delay-ms>3600000</voltpilot.schreibweg-fortschritt.initial-delay-ms>
                     </systemPropertyVariables>
                     <environmentVariables>
                         <DOCKER_API_VERSION>${docker.api.version}</DOCKER_API_VERSION>

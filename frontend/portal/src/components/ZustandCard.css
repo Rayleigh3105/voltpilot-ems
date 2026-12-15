@@ -41,6 +41,14 @@
 .vp-zustand-line b {
   color: var(--vp-flow-batt-ink, #166534);
 }
+/* Liefert Werte nach: dieselbe eine Zeile in Blau, weil nichts zu tun ist. */
+.vp-zustand.is-nachlieferung .vp-zustand-dot {
+  background: var(--vp-action);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--vp-action) 18%, transparent);
+}
+.vp-zustand.is-nachlieferung .vp-zustand-line b {
+  color: var(--vp-action);
+}
 .vp-zustand-details {
   margin-left: auto;
   border: 0;

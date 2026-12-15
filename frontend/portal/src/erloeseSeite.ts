@@ -493,7 +493,7 @@ export function lastspitzeKontext(money: SiteEarnings | null): LastspitzeKontext
 export interface LeerBand {
   von: number;
   bis: number;
-  art: 'luecke' | 'zukunft' | 'vorher';
+  art: 'luecke' | 'folgt' | 'zukunft' | 'vorher';
 }
 
 export interface GeldDiagramm {
@@ -545,7 +545,7 @@ function baender(zellen: readonly { zustand: ZellenZustand }[]): LeerBand[] {
   let i = 0;
   while (i < zellen.length) {
     const art = zellen[i].zustand;
-    if (art === 'luecke' || art === 'zukunft' || art === 'vorher') {
+    if (art === 'luecke' || art === 'folgt' || art === 'zukunft' || art === 'vorher') {
       let j = i;
       while (j + 1 < zellen.length && zellen[j + 1].zustand === art) j++;
       out.push({ von: i, bis: j, art });
@@ -570,9 +570,11 @@ export function geldDiagramm(input: {
   now: Date;
   vorher?: SiteEarnings | null;
   vorherAnker?: Date | null;
+  /** Ab hier werden die Werte noch nachgeliefert (`lage.verlaufStand`). */
+  folgtAb?: Date | null;
 }): GeldDiagramm {
   const { money, anchor, range, now } = input;
-  const zellen = geldZellen(money?.series ?? [], anchor, range, now, ersterTag(money));
+  const zellen = geldZellen(money?.series ?? [], anchor, range, now, ersterTag(money), input.folgtAb);
   const art = zellenArtFuer(range, 'stunde');
   const texte = zellen.map((z) => zellenBeschriftung(z.start, art, range));
   const eigen = zellen.map((z) => zelleWert(z, z.eigenverbrauchEur));
@@ -675,7 +677,7 @@ export function geldTabelle(
     if (z.zustand === 'zukunft' || z.zustand === 'vorher') return;
     const kopf = `${tabellenKopf(z.start, d.range)}${z.zustand === 'laeuft' ? ' · läuft' : ''}`;
     if (!zeichenbar(z)) {
-      zeilen.push({ id: z.schluessel, kopf, zellen: null, leer: 'keine Messwerte' });
+      zeilen.push({ id: z.schluessel, kopf, zellen: null, leer: z.zustand === 'folgt' ? 'wird nachgeliefert' : 'keine Messwerte' });
       return;
     }
     if ([d.eigen[i], d.einsp[i], d.kosten[i], d.netto[i]].every((v) => v == null)) {

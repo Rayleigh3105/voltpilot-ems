@@ -1,0 +1,155 @@
+/* Der Streifen „Was ist gerade los“ unter dem Titel (Konzept `vp-live-trotz-nachlieferung`, E1 = A).
+   Blau = es wird gerade gut, Bernstein = etwas ist unterbrochen. */
+.vp-lage {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+  min-width: 0;
+  margin: 18px 0 22px;
+  padding: 14px 18px;
+  border: 1px solid var(--vp-border);
+  border-radius: 16px;
+  background: linear-gradient(135deg, var(--vp-paleblue-start), var(--vp-surface) 72%);
+}
+.vp-lage.is-warn {
+  background: linear-gradient(135deg, var(--vp-warn-flaeche), var(--vp-surface) 72%);
+}
+.vp-lage-symbol {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--vp-action);
+  color: #fff;
+}
+.vp-lage.is-warn .vp-lage-symbol {
+  background: var(--vp-warn-ink);
+}
+.vp-lage-text {
+  flex: 1;
+  min-width: 0;
+}
+.vp-lage-text h2 {
+  margin: 0 0 2px;
+  font: 700 1.05rem/1.35 var(--vp-font-heading);
+  letter-spacing: normal;
+  color: var(--vp-text-dark);
+  text-wrap: pretty;
+}
+.vp-lage-text p {
+  margin: 0;
+  font-size: var(--vp-text-sm);
+  line-height: 1.45;
+  color: var(--vp-text-muted);
+}
+.vp-lage-fortschritt {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 8px;
+  align-items: center;
+  margin-top: 10px;
+  font-size: 0.78rem;
+  color: var(--vp-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+.vp-lage-spur {
+  height: 8px;
+  border-radius: 99px;
+  background: var(--vp-nachlieferung-spur);
+  overflow: hidden;
+}
+.vp-lage-spur i {
+  display: block;
+  height: 100%;
+  border-radius: 99px;
+  background: var(--vp-action);
+  transition: width var(--vp-motion-base) var(--vp-ease-inout);
+}
+/* Die Tippfläche ist größer als die Zeile, ohne den Streifen höher zu machen. */
+.vp-lage-mehr {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-top: 8px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: 600 0.88rem var(--vp-font-body);
+  color: var(--vp-action);
+  cursor: pointer;
+}
+.vp-lage-mehr::after {
+  content: "";
+  position: absolute;
+  inset: -14px -10px;
+}
+.vp-lage-mehr:hover {
+  text-decoration: underline;
+}
+
+/* --- das Blatt dahinter --------------------------------------------------- */
+.vp-lage-satz {
+  margin: 0 0 16px;
+  color: var(--vp-text-muted);
+  line-height: 1.45;
+}
+.vp-lage-zeilen {
+  list-style: none;
+  margin: 0 0 4px;
+  padding: 0;
+}
+.vp-lage-zeilen li {
+  display: grid;
+  grid-template-columns: 5rem 12px minmax(0, 1fr);
+  gap: 8px;
+  align-items: start;
+  padding-bottom: 12px;
+  line-height: 1.45;
+}
+.vp-lage-zeilen.ohne-zeit li {
+  grid-template-columns: 12px minmax(0, 1fr);
+}
+.vp-lage-zeit {
+  font-size: 0.86rem;
+  font-weight: 700;
+  line-height: 1.6;
+  color: var(--vp-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+.vp-lage-zeilen i {
+  width: 12px;
+  height: 12px;
+  margin-top: 5px;
+  border-radius: 50%;
+  background: var(--vp-text-muted);
+}
+.vp-lage-zeilen .is-warn i {
+  background: var(--vp-warn-ink);
+}
+.vp-lage-zeilen .is-nachlieferung i {
+  background: var(--vp-action);
+}
+.vp-lage-fuss {
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--vp-tint);
+  font-size: 0.88rem;
+  line-height: 1.45;
+}
+
+@media (max-width: 720px) {
+  .vp-lage {
+    margin: 12px 0 14px;
+  }
+  .vp-lage-text h2 {
+    font-size: 1rem;
+  }
+  .vp-lage-text p {
+    font-size: 0.88rem;
+  }
+}

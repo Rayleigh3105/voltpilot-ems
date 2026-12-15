@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
   abschnitte,
+  alterText,
   dauer,
   einheitPunkt,
+  einheitUnter,
+  einheitenStand,
   ERZEUGER_PUNKT as P,
   einheitenListe,
   erzeugerBlatt,
@@ -426,5 +429,52 @@ describe('Engelhardt: Direktvermarkter über die VoltPilot-Box', () => {
     const l = erzeugerLage(erzeugerBeispiel('buettner', NOW), NOW);
     expect(erzeugerStatus(l).map((x) => x.text)).toContain('Direktvermarkter ruft ab');
     expect(sp(erzeugerBlatt(l, NOW, null).zeilen[1].unter)).toContain('Abruf seit');
+  });
+});
+
+describe('Engelhardt, 12.12.2026, 09:33: die Werte der Steuerung sind von 00:27 Uhr und noch unterwegs', () => {
+  const um0933 = new Date('2026-12-12T08:33:20.000Z');
+  const gelesen = '2026-12-11T23:27:00.000Z';
+  const alt = () => {
+    const j = erzeugerBeispiel('engelhardt', um0933);
+    for (const w of Object.values(j.werte)) w.gelesenAm = gelesen;
+    return j;
+  };
+  const unterwegs = { grund: 'unterwegs' as const, jetzt: { pvKw: 61.2, loadKw: null, gridKw: null } };
+  const glatt = (t: string | null) => t?.replace(/[\u00a0\u202f]/g, ' ');
+
+  it('niemand behauptet, die Steuerung melde sich nicht', () => {
+    const l = erzeugerLage(alt(), um0933, unterwegs);
+    expect(glatt(erzeugerSatz(l, um0933))).toBe('Die Anlage erzeugt 61,2 kW.');
+    expect(glatt(alterText(l, um0933))).toBe('Vorgaben: Stand 00:27 Uhr');
+    expect(l).toMatchObject({ live: true, folgt: null, nichtBereit: null, grund: 'unterwegs' });
+  });
+
+  it('die Leistung ist von jetzt, der Soll-Wert je Motor nennt seinen Stand', () => {
+    const l = erzeugerLage(alt(), um0933, unterwegs);
+    expect(l.einheiten[0]).toMatchObject({ istKw: 61.2, zustand: null });
+    expect(glatt(einheitUnter(l.einheiten[0], einheitenStand(l, um0933)))).toMatch(/^Soll 60,0 kW · Stand 00:27 Uhr$/);
+  });
+
+  it('trägt der Herzschlag keine Leistung, steht der letzte Wert mit seiner Uhrzeit da', () => {
+    const l = erzeugerLage(alt(), um0933, { grund: 'unterwegs', jetzt: null });
+    expect(l.live).toBe(false);
+    expect(glatt(erzeugerSatz(l, um0933))).toBe('Letzter Stand von 00:27 Uhr.');
+  });
+
+  it('nur wenn nichts sie entlastet, meldet sich die Steuerung nicht', () => {
+    expect(glatt(erzeugerSatz(erzeugerLage(alt(), um0933), um0933))).toContain('meldet sich nicht');
+  });
+
+  it('ohne Verbindung zu VoltPilot ist auch ein frisches Bild nicht „Live“', () => {
+    const j = erzeugerBeispiel('engelhardt', um0933);
+    expect(erzeugerLage(j, um0933).live).toBe(true);
+    const l = erzeugerLage(j, um0933, { grund: 'offen', jetzt: null, ohneVerbindung: true });
+    expect(l.live).toBe(false);
+    const kette = erzeugerKette(l, um0933);
+    expect(glatt(kette.alter)).toMatch(/^Stand \d\d:\d\d Uhr$/);
+    expect(kette.glieder.find((g) => g.key === 'anlage')?.ton).toBe('ruhig');
+    const daten = erzeugerBlatt(l, um0933).warum.find(([k]) => k === 'Daten')?.[1];
+    expect(glatt(daten ?? null)).toMatch(/^Stand \d\d:\d\d Uhr$/);
   });
 });

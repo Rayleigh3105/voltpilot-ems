@@ -17,6 +17,7 @@
 import type { ErzeugerJetzt, ErzeugerQualitaet, ErzeugerVorgabenHeute, ErzeugerWechsel, ErzeugerWert } from './api';
 import { erzeugungsSymbol, type Anlagenart } from './erzeugungsart';
 import type { Liste } from './flussListen';
+import { standTime } from './datenAlter';
 import { NBSP } from './format';
 import { kw, prozent, type FlussWerte } from './leitungsplan';
 import { uhrzeit, VIERTEL_MS, type Tag } from './tagesleiste';
@@ -148,8 +149,24 @@ export interface ErzeugerLage {
   nichtBereit: string | null;
   /** Jüngste Lesung (ms). */
   gelesenAm: number | null;
-  /** Die Steuerung schweigt oder der Herzschlag steht (Qualität `stale`, Lesung älter als 2 min). */
+  /** Die Werte hier sind alt (Qualität `stale`, Lesung älter als 2 min). WARUM, sagt {@link ErzeugerLage.grund}. */
   veraltet: boolean;
+  /**
+   * Nur bei `veraltet`: `unterwegs` = die Steuerung liefert, ihre Werte sind nur noch nicht da; `offen` = die Lage der
+   * Anlage nennt den Grund schon; `still` = die Steuerung meldet sich nicht.
+   */
+  grund: 'unterwegs' | 'offen' | 'still' | null;
+  /** Erzeugung (und was sonst im Herzschlag steht) ist von jetzt, obwohl die Vorgaben noch alt sind. */
+  live: boolean;
+}
+
+/** Was die Seite über das Bild der Steuerung hinaus weiß, wenn es alt ist. */
+export interface ErzeugerNachschub {
+  grund: 'unterwegs' | 'offen' | null;
+  /** Die Leistung aus dem Herzschlag, höchstens so alt wie {@link VERALTET_MS}. */
+  jetzt: { pvKw: number | null; loadKw: number | null; gridKw: number | null } | null;
+  /** Der Bildschirm erreicht VoltPilot nicht: nichts davon ist noch „Live“, auch wenn es erst Sekunden alt ist. */
+  ohneVerbindung?: boolean;
 }
 
 /** Ab diesem Alter gilt eine Lesung als veraltet: die Box liefert jeden Wert spätestens alle 60 s (EW-5). */
@@ -159,7 +176,34 @@ const NULL_KW = 1;
 
 const bit = (x: number | null, n: number): boolean | null => (x == null ? null : ((x >> n) & 1) === 1);
 
-export function erzeugerLage(j: ErzeugerJetzt, now: Date): ErzeugerLage {
+export function erzeugerLage(j: ErzeugerJetzt, now: Date, nachschub: ErzeugerNachschub | null = null): ErzeugerLage {
+  const l = ausDemBild(j, now);
+  if (!l.veraltet) return nachschub?.ohneVerbindung ? { ...l, live: false } : l;
+  const grund = nachschub?.grund ?? 'still';
+  const jetzt = nachschub?.jetzt;
+  if (jetzt?.pvKw == null) return { ...l, grund };
+  // Die Leistung ist von jetzt, Vorgaben und Zustände sind von damals: ob die Anlage der Vorgabe folgt, weiß keiner.
+  return {
+    ...l,
+    grund,
+    live: true,
+    folgt: null,
+    nichtBereit: null,
+    erzeugungKw: jetzt.pvKw,
+    netzKw: jetzt.gridKw,
+    netzBerechnet: false,
+    hofKw: jetzt.loadKw,
+    gasspeicherPct: null,
+    einheiten: l.einheiten.map((e) => ({
+      ...e,
+      istKw: l.einheiten.length === 1 ? jetzt.pvKw : null,
+      zustand: null,
+      gruende: [],
+    })),
+  };
+}
+
+function ausDemBild(j: ErzeugerJetzt, now: Date): ErzeugerLage {
   let juengste: number | null = null;
   let veraltet = false;
   for (const w of Object.values(j.werte)) {
@@ -294,6 +338,8 @@ export function erzeugerLage(j: ErzeugerJetzt, now: Date): ErzeugerLage {
     nichtBereit,
     gelesenAm: juengste,
     veraltet,
+    grund: veraltet ? 'still' : null,
+    live: !veraltet,
   };
 }
 
@@ -397,14 +443,19 @@ export interface ErzeugerKette {
   glieder: KettenGlied[];
   /** Die Pille im Kopf der Zeile: wer strenger ist, sonst die Zahl der Hinweise. */
   pille: { text: string; ton: 'info' | 'warn' } | null;
-  /** „Daten 3 s alt“ bzw. „zuletzt 15:32“. */
+  /** „Daten 3 s alt“ bzw. „zuletzt 15:32“, ohne Verbindung „Stand 09:32 Uhr“. */
   alter: string | null;
 }
 
-/** „3 s alt“ bzw. „zuletzt 15:32“; null = noch keine Lesung. */
-function alterText(l: ErzeugerLage, now: Date): string | null {
+/** „00:27 Uhr“, an einem anderen Tag mit Datum. */
+const standZeit = (l: ErzeugerLage, now: Date) => standTime(l.gelesenAm == null ? null : new Date(l.gelesenAm).toISOString(), now);
+
+/** „3 s alt“, „zuletzt 15:32“ oder ohne Ursache „Vorgaben: Stand 00:27 Uhr“; null = noch keine Lesung. */
+export function alterText(l: ErzeugerLage, now: Date): string | null {
   if (l.gelesenAm == null) return null;
-  if (l.veraltet) return `zuletzt ${uhrzeit(l.gelesenAm)}`;
+  if (l.veraltet) return l.grund === 'still' ? `zuletzt ${uhrzeit(l.gelesenAm)}` : `Vorgaben: Stand ${standZeit(l, now)}`;
+  // Ohne Verbindung klingt „3 s alt“ nach jetzt.
+  if (!l.live) return `Stand ${standZeit(l, now)}`;
   const s = Math.max(0, Math.round((now.getTime() - l.gelesenAm) / 1000));
   return s < 60 ? `${s}${NBSP}s alt` : `${Math.round(s / 60)}${NBSP}min alt`;
 }
@@ -439,7 +490,7 @@ export function erzeugerKette(l: ErzeugerLage, now: Date): ErzeugerKette {
     titel: 'Anlage',
     kurz: null,
     text: `Anlage ${kw(l.erzeugungKw)}`,
-    ton: ruhig || l.folgt == null ? 'ruhig' : l.folgt ? 'ok' : 'warn',
+    ton: ruhig || !l.live || l.folgt == null ? 'ruhig' : l.folgt ? 'ok' : 'warn',
     bindet: false,
   });
   const hinweise = g.filter((x) => x.ton === 'warn' && x.key !== 'anlage').length + (l.nichtBereit && !ruhig ? 1 : 0);
@@ -448,7 +499,7 @@ export function erzeugerKette(l: ErzeugerLage, now: Date): ErzeugerKette {
   else if (!ruhig && l.quelle === 'netzbetreiber' && l.dv.abruf) pille = { text: 'NB strenger', ton: 'info' };
   else if (!ruhig && l.quelle === 'direktvermarkter' && l.nb.begrenzt) pille = { text: 'DV strenger', ton: 'info' };
   const alter = alterText(l, now);
-  return { glieder: g, pille, alter: alter && !l.veraltet ? `Daten ${alter}` : alter };
+  return { glieder: g, pille, alter: alter && !l.veraltet && l.live ? `Daten ${alter}` : alter };
 }
 
 /* -------------------------------------------------------- Blatt „Warum?“ */
@@ -552,7 +603,9 @@ export function erzeugerBlatt(l: ErzeugerLage, now: Date, heute: GeregeltZeile[]
   const quelleSeit = l.quelle === 'netzbetreiber' ? l.nb.seit : l.quelle === 'direktvermarkter' ? l.dv.seit : null;
   if (quelleSeit != null) warum.push(['Seit', `${uhrzeit(quelleSeit)} (${dauer(now.getTime() - quelleSeit)})`]);
   const alter = alterText(l, now);
-  warum.push(['Daten', l.veraltet ? `veraltet, ${alter ?? 'noch keine Lesung'} · ${l.steuerungName} antwortet nicht` : `${alter ?? '—'} · ${l.steuerungName} antwortet`]);
+  if (l.grund === 'unterwegs') warum.push(['Daten', `${alter ?? 'noch keine Lesung'} · neuere Werte folgen`]);
+  else if (l.grund === 'offen' || (!l.veraltet && !l.live)) warum.push(['Daten', alter ?? 'noch keine Lesung']);
+  else warum.push(['Daten', l.veraltet ? `veraltet, ${alter ?? 'noch keine Lesung'} · ${l.steuerungName} antwortet nicht` : `${alter ?? '—'} · ${l.steuerungName} antwortet`]);
   if (heute) {
     const wer = heute.filter((h) => h.anzahl > 0).map((h) => `${h.urheber} ${h.anzahl}×`);
     warum.push(['Heute', wer.length ? wer.join(' · ') : 'noch keine Vorgabe']);
@@ -568,11 +621,13 @@ export function erzeugerBlatt(l: ErzeugerLage, now: Date, heute: GeregeltZeile[]
 /* ---------------------------------------------------------------- Bühne */
 
 /** Der Satz zur Vorgabe über dem Fluss. Er sagt, was gemessen ist - nie eine erfundene Ursache. */
-export function erzeugerSatz(l: ErzeugerLage): string {
+export function erzeugerSatz(l: ErzeugerLage, now: Date = new Date()): string {
   if (l.veraltet) {
-    return l.gelesenAm == null
-      ? `Von ${l.steuerungName} liegen noch keine Werte vor.`
-      : `${l.steuerungName} meldet sich nicht; die Werte sind von ${uhrzeit(l.gelesenAm)}.`;
+    if (l.live) return `Die Anlage erzeugt ${kw(l.erzeugungKw)}.`;
+    if (l.gelesenAm == null) return `Von ${l.steuerungName} liegen noch keine Werte vor.`;
+    return l.grund === 'still'
+      ? `${l.steuerungName} meldet sich nicht; die Werte sind von ${uhrzeit(l.gelesenAm)}.`
+      : `Letzter Stand von ${standZeit(l, now)}.`;
   }
   const fluss =
     l.netzKw != null && l.netzKw < -0.05 ? ` Sie speist ${kw(l.netzKw)} ein.`
@@ -694,26 +749,36 @@ export interface VorgabeSpur {
   an: boolean[];
 }
 
-/** Die Spuren der Tagesleiste: Netzbetreiber und Direktvermarkter (bzw. „Anlage selbst“), wie Börsenpreis und Speicherplan. */
+/**
+ * Die Spuren der Tagesleiste: Netzbetreiber und Direktvermarkter (bzw. „Anlage selbst“), wie Börsenpreis und
+ * Speicherplan. Sie enden an der letzten Lesung: ob die Vorgabe danach noch galt, hat niemand gelesen.
+ */
 export function vorgabeSpuren(j: ErzeugerJetzt, l: ErzeugerLage, viertel: { start: number }[], now: number, viertelMs: number): VorgabeSpur[] {
   if (!viertel.length) return [];
   const beginn = viertel[0].start;
+  const bis = l.veraltet && l.gelesenAm != null ? Math.min(now, l.gelesenAm) : now;
   const spur = (key: VorgabeSpur['key'], name: string, kurz: string, farbe: VorgabeSpur['farbe'], a: Abschnitt[]): VorgabeSpur => ({
     key, name, kurz, farbe, an: viertel.map((v) => a.some((x) => x.von < v.start + viertelMs && x.bis > v.start)),
   });
   const w = j.wechselHeute ?? {};
   const s: VorgabeSpur[] = [];
-  if (hatNb(l)) s.push(spur('nb', 'Netzbetreiber', 'Netzbetreiber', 'netz', abschnitte(w[ERZEUGER_PUNKT.nbBits], nbAn, beginn, now)));
-  if (hatDv(l)) s.push(spur('dv', 'Direktvermarkter', 'Direktverm.', 'markt', abschnitte(w[ERZEUGER_PUNKT.dvBits], dvAn, beginn, now)));
-  else s.push(spur('eigen', 'Anlage selbst', 'Anlage selbst', 'erzeugung', abschnitte(w[ERZEUGER_PUNKT.quelleP], eigenAn, beginn, now)));
+  if (hatNb(l)) s.push(spur('nb', 'Netzbetreiber', 'Netzbetreiber', 'netz', abschnitte(w[ERZEUGER_PUNKT.nbBits], nbAn, beginn, bis)));
+  if (hatDv(l)) s.push(spur('dv', 'Direktvermarkter', 'Direktverm.', 'markt', abschnitte(w[ERZEUGER_PUNKT.dvBits], dvAn, beginn, bis)));
+  else s.push(spur('eigen', 'Anlage selbst', 'Anlage selbst', 'erzeugung', abschnitte(w[ERZEUGER_PUNKT.quelleP], eigenAn, beginn, bis)));
   return s;
 }
 
 /* ----------------------------------------------------- Je Einheit, Liste */
 
-/** Unterzeile einer Einheit: „Soll 39,6 kW · läuft“. */
-export function einheitUnter(e: Einheit): string {
-  const teile = [e.sollKw != null ? `Soll ${kw(e.sollKw)}` : null, e.zustand ? ZUSTAND_WORT[e.zustand] : null];
+/** „Stand 00:27 Uhr“, wenn Soll und Zustand der Einheiten älter sind als ihre Leistung daneben; sonst `null`. */
+export function einheitenStand(l: ErzeugerLage, now: Date): string | null {
+  return l.veraltet && l.grund !== 'still' && l.gelesenAm != null ? `Stand ${standZeit(l, now)}` : null;
+}
+
+/** Unterzeile einer Einheit: „Soll 39,6 kW · läuft“ bzw. „Soll 60,0 kW · Stand 00:27 Uhr“. */
+export function einheitUnter(e: Einheit, stand: string | null = null): string {
+  if (stand && e.sollKw == null) return stand;
+  const teile = [e.sollKw != null ? `Soll ${kw(e.sollKw)}` : null, e.zustand ? ZUSTAND_WORT[e.zustand] : null, stand];
   if (e.dvBereit === false && e.gruende.length) teile.push(`nicht bereit: ${e.gruende.join(', ')}`);
   return teile.filter(Boolean).join(' · ') || 'ohne Zustand';
 }
@@ -722,7 +787,11 @@ export function einheitUnter(e: Einheit): string {
  * „Erzeugung im Detail“ unter dem Fluss und im Blatt des Erzeugungs-Knotens: je Einheit Ist, Soll, Zustand. Im Blatt
  * führt jede eingetragene Einheit auf ihre Seite (GE-3, `einheitHref`); eine nur im Bild gezählte hat keine.
  */
-export function einheitenListe(l: ErzeugerLage, einheitHref?: (teNr: number) => string | null): Liste | null {
+export function einheitenListe(
+  l: ErzeugerLage,
+  einheitHref?: (teNr: number) => string | null,
+  stand: string | null = null,
+): Liste | null {
   if (!l.einheiten.length) return null;
   const summe = l.einheiten.reduce((s, e) => s + Math.max(0, e.istKw ?? 0), 0);
   return {
@@ -732,7 +801,7 @@ export function einheitenListe(l: ErzeugerLage, einheitHref?: (teNr: number) => 
     zeilen: l.einheiten.map((e) => ({
       key: `te${e.teNr}`,
       name: e.typName ? `${e.name} · ${e.typName}` : e.name,
-      sub: einheitUnter(e),
+      sub: einheitUnter(e, stand),
       wert: kw(e.istKw),
       zahl: e.istKw,
       anteil: e.istKw == null || summe <= 0 ? null : Math.max(0, e.istKw) / summe,
@@ -754,7 +823,10 @@ export interface ErzeugerBuehne {
   knoten: ErzeugerKnoten;
   liste: Liste | null;
   vorgaben: VorgabeSpur[];
+  /** Das Bild ist alt und wird gedimmt; mit der Leistung von jetzt nicht mehr. */
   veraltet: boolean;
+  /** Messzeit der gezeigten Leistung, solange sie nicht von jetzt ist (Epoch-ms). */
+  standMs: number | null;
 }
 
 export function erzeugerBuehne(
@@ -766,10 +838,11 @@ export function erzeugerBuehne(
 ): ErzeugerBuehne {
   return {
     jetzt: { werte: { pv: l.erzeugungKw, load: l.hofKw, batt: 0, grid: l.netzKw }, socPct: null, hat: { pv: true, batt: false } },
-    satz: erzeugerSatz(l),
+    satz: erzeugerSatz(l, now),
     knoten: erzeugerKnoten(l),
-    liste: einheitenListe(l, einheitHref),
+    liste: einheitenListe(l, einheitHref, einheitenStand(l, now)),
     vorgaben: tag ? vorgabeSpuren(j, l, tag.viertel, now.getTime(), VIERTEL_MS) : [],
-    veraltet: l.veraltet,
+    veraltet: !l.live,
+    standMs: l.live ? null : l.gelesenAm,
   };
 }

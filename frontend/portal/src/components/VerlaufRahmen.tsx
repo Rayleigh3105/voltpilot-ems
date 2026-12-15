@@ -13,6 +13,7 @@
  * Ableitungen der Seiten.
  */
 import type { CSSProperties, ReactNode } from 'react';
+import type { VerlaufRest } from '../lage';
 import { InfoTip } from './InfoTip';
 import './VerlaufRahmen.css';
 
@@ -41,6 +42,7 @@ export function VerlaufStatus({
   laeuft,
   aufloesung,
   abdeckung,
+  rest,
   vergleich,
   alt,
   info,
@@ -53,6 +55,8 @@ export function VerlaufStatus({
   aufloesung?: string | null;
   /** Die Datenlage, z. B. „94 von 96 Viertelstunden". */
   abdeckung?: string | null;
+  /** Was nach „Stand …“ noch fehlt, z. B. **„der Rest wird nachgeliefert“**, noch etwa 8 Minuten (`lage.verlaufRest`). */
+  rest?: VerlaufRest | null;
   /** Der Vergleichszeitraum, z. B. „Vergleich: Juli" – null ohne Vergleich. */
   vergleich?: string | null;
   /** Die Zahlen gehören noch zum vorherigen Zeitraum (lädt). */
@@ -74,6 +78,14 @@ export function VerlaufStatus({
     </span>,
   );
   if (abdeckung) teile.push(<span key="d">{abdeckung}</span>);
+  if (rest) {
+    teile.push(
+      <span key="r" className={`vp-vr-status-rest ton-${rest.ton}`} role="status">
+        <b>{rest.text}</b>
+        {rest.zusatz ? `, ${rest.zusatz}` : ''}
+      </span>,
+    );
+  }
   if (vergleich) teile.push(<span key="v">{vergleich}</span>);
 
   return (

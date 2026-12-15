@@ -28,6 +28,7 @@ export function Kachel({
   platzRef,
   className,
   fuss,
+  ergaenzt = false,
   children,
 }: {
   id: string;
@@ -44,6 +45,8 @@ export function Kachel({
   className?: string;
   /** Unter der Kachel, außerhalb ihres Rahmens (Anpassen: die Größe). */
   fuss?: ReactNode;
+  /** Die Tageswerte darin werden noch nachgeliefert: „wird ergänzt“ im Kopf. */
+  ergaenzt?: boolean;
   children: ReactNode;
 }) {
   const kopfInhalt = (
@@ -57,6 +60,7 @@ export function Kachel({
           <Icon name="star" size={14} />
         </span>
       )}
+      {ergaenzt && <span className="vp-k-folgt">wird ergänzt</span>}
       {onOpen && (
         <span className="vp-k-chev" aria-hidden="true">
           <Icon name="chevron-right" size={16} />
@@ -68,7 +72,7 @@ export function Kachel({
     <div ref={platzRef} className={`vp-k-platz is-${groesse}`} data-kachel={id}>
       <article className={`vp-k ton-${ton}${lead ? ' is-lead' : ''}${className ? ` ${className}` : ''}`} aria-label={name}>
         {onOpen ? (
-          <button type="button" className="vp-k-kopf" onClick={onOpen} aria-label={`${name}${ziel ? ` · ${ziel}` : ''} öffnen`}>
+          <button type="button" className="vp-k-kopf" onClick={onOpen} aria-label={`${name}${ergaenzt ? ', wird ergänzt' : ''}${ziel ? ` · ${ziel}` : ''} öffnen`}>
             {kopfInhalt}
           </button>
         ) : (

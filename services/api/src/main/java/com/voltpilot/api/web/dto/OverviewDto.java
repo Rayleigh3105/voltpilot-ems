@@ -121,7 +121,11 @@ public record OverviewDto(
             // Konzept vp-plattform-admin-box-benutzer-konzept (B3), additiv am Ende: der Hinweis
             // "Die Kennung gehörte zu einer anderen Box." - null solange keine Box vom Kunden gelöst
             // wurde oder seitdem wieder eine verbunden ist; sonst höchstens 14 Tage.
-            BoxGeloestHinweisDto boxGeloestHinweis) {
+            BoxGeloestHinweisDto boxGeloestHinweis,
+            // „Live zuerst“, additiv am Ende: die EINE Lage der Anlage (LageDto), aus der jede Fläche
+            // abliest, ob Werte aktuell sind, nachkommen oder fehlen. null = keine Aussage (noch nie
+            // Werte, oder der Takt der Lage steht); dann gilt, was ohne dieses Feld galt.
+            LageDto lage) {
     }
 
     /** B3: der Hinweis an der Anlage, bis eine Box verbunden ist, höchstens 14 Tage. */

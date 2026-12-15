@@ -97,6 +97,10 @@ export interface ChartTheme {
   preisVorbei: string;
   /** Die Jetzt-Linie und ihre Marke (Preise und Wetter). */
   jetzt: string;
+  /** „Wird nachgeliefert“: Fläche und Schraffur der Zeit, deren Messwerte noch unterwegs sind. */
+  nachlieferung: string;
+  nachlieferungStrich: string;
+  nachlieferungTinte: string;
   /**
    * The GRID role hue (teal) - the same `--vp-flow-grid` the energy-flow diagram
    * uses, so a "Netz" series reads as the grid everywhere. Deliberately NOT
@@ -195,6 +199,9 @@ export function chartTheme(): ChartTheme {
     preisNegativ: read('--vp-chart-preis-negativ', '#0F766E'),
     preisVorbei: read('--vp-chart-preis-vorbei', '#DBE2EA'),
     jetzt: read('--vp-chart-jetzt', '#0F172A'),
+    nachlieferung: read('--vp-nachlieferung', '#EAF1FD'),
+    nachlieferungStrich: read('--vp-nachlieferung-strich', '#B9CFF5'),
+    nachlieferungTinte: read('--vp-action', '#2C5282'),
     flowGrid: read('--vp-flow-grid', '#0ea5a3'),
     flowGridLine: read('--vp-chart-grid-line', '#036672'),
     consumer: read('--vp-flow-load', '#8b5cf6'),

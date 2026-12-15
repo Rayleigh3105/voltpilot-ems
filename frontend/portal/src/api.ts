@@ -1902,9 +1902,20 @@ export type DeviceLiveStatus = 'online' | 'stale' | 'waiting';
 /** A box counts as connected when its status heartbeat arrived within this window. */
 export const ONLINE_WINDOW_MS = 5 * 60 * 1000;
 
+let empfangGestoertSeit: number | null = null;
+
+/**
+ * Während einer Störung bei VoltPilot kommt von KEINER Box etwas an: ihr Schweigen sagt dann nichts über sie. Bis die
+ * Störung vorbei ist, gilt, was bei ihrem Beginn galt. Gesetzt von der einen Quelle der Lage (`LageKontext.tsx`).
+ */
+export function merkeEmpfangsstoerung(seit: string | null): void {
+  empfangGestoertSeit = seit == null ? null : new Date(seit).getTime();
+}
+
 export function deviceLiveStatus(d: Device, now: Date = new Date()): DeviceLiveStatus {
   if (!d.lastSeenAt) return 'waiting';
-  return now.getTime() - new Date(d.lastSeenAt).getTime() <= ONLINE_WINDOW_MS
+  const bezug = Math.min(now.getTime(), empfangGestoertSeit ?? Infinity);
+  return bezug - new Date(d.lastSeenAt).getTime() <= ONLINE_WINDOW_MS
     ? 'online'
     : 'stale';
 }
@@ -5524,6 +5535,44 @@ export interface OverviewLive {
   socPct: number | null;
 }
 
+/** Was mit der Anlage gerade los ist. Ein unbekanntes Wort (neuerer Server) zählt wie keine Aussage. */
+export type LageZustand = 'aktuell' | 'holt_auf' | 'werte_fehlen' | 'box_nicht_verbunden' | 'stoerung_voltpilot';
+
+/**
+ * Die eine Lage einer Anlage (`docs/agents/root/lage-der-anlage.md`). Der Server rechnet sie aus Messzeit, Herzschlag
+ * und dem Fortschritt der Cloud; das Portal urteilt nicht mit einer eigenen Uhr. Sätze und Farben: `lage.ts`.
+ */
+export interface Lage {
+  zustand: LageZustand;
+  /** Messzeit, bis zu der die gespeicherten Werte da sind. */
+  standBis: string;
+  /** Messzeit, ab der Werte fehlten; `null`, solange nichts offen ist. */
+  von: string | null;
+  /** Box nicht verbunden: letzter Herzschlag; Störung: ihr Beginn; Aufholen: seit wann wieder Werte eintreffen. */
+  seit: string | null;
+  ursache: 'voltpilot' | 'verbindung' | 'unbekannt' | null;
+  /** Ungefähr, bis auch Verlauf und Summen stimmen; `null` = lässt sich nicht sagen. */
+  restMinuten: number | null;
+  /** Nur bei `werte_fehlen`: welches Gerät der Box keine Werte gibt; `null` = von hier aus nicht zu sehen. */
+  quelle: 'wechselrichter' | 'anlagensteuerung' | 'geraete' | null;
+  /** Bis hierhin sind Verlauf und Tagessummen gebildet, solange sie hinter den Werten liegen. */
+  verlaufBis: string | null;
+  jetzt: LageJetzt | null;
+}
+
+/**
+ * Was die Anlage gerade tut, aus dem Herzschlag der Box. Nur zur Anzeige. Ein Feld ist `null`, wenn der Herzschlag es
+ * für diese Anlage nicht eindeutig trägt; nie 0.
+ */
+export interface LageJetzt {
+  ts: string;
+  pvKw: number | null;
+  loadKw: number | null;
+  gridKw: number | null;
+  battKw: number | null;
+  socPct: number | null;
+}
+
 /**
  * One site of the fleet overview. Liveness counts derive from each device's
  * newest telemetry ARRIVAL server-side (the store-and-forward rule) with the
@@ -5595,6 +5644,8 @@ export interface OverviewSite {
    * Standort zugeordnet (heute jede Bestandsanlage); absent = älteres Backend.
    */
   standort?: StandortBezug | null;
+  /** Die eine Lage der Anlage, vom Server ausgerechnet ({@link Lage}); `null`/absent = keine Aussage. */
+  lage?: Lage | null;
   /**
    * B3 (Konzept vp-plattform-admin-box-benutzer-konzept): der Hinweis, solange
    * eine Anlage nach „Vom Kunden lösen" keine Box hat - höchstens 14 Tage,
@@ -11902,6 +11953,9 @@ export const api = {
    * Bewusst ein eigener Abruf: die zwei Herzschlag-Blöcke kommen unabhängig
    * und jeder trägt seine eigene Frische.
    */
+  /** Die eine Lage der Anlage; `null` = keine Aussage. Kostet den Server keine Abfrage der Messwerte. */
+  lage: (siteId: string) =>
+    request<Lage | undefined>(`/api/v1/sites/${siteId}/lage`).then((v) => v ?? null),
   curtailmentStatus: (siteId: string) =>
     request<CurtailmentStatus | undefined>(
       `/api/v1/sites/${siteId}/curtailment-status`,

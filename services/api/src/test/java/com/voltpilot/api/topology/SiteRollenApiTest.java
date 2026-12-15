@@ -80,6 +80,9 @@ class SiteRollenApiTest {
     @Autowired
     MockMvc mvc;
 
+    @Autowired
+    com.voltpilot.api.lage.LageDienst lage;
+
     private static JdbcTemplate root;
     private static final AtomicInteger NR = new AtomicInteger();
 
@@ -572,6 +575,40 @@ class SiteRollenApiTest {
             assertThat(ruf(w, HttpMethod.GET, "/api/v1/overview", null).text())
                     .as("Keine Zuordnung: vollständige Antwort zeichengleich für " + rolle.getKey()).isEqualTo(vorher);
         }
+    }
+
+    /**
+     * Die eine Lage der Anlage reist mit der Übersicht. Gerechnet wird sie flottenweit ({@code LageDienst}) - die
+     * Antwort nennt sie trotzdem nur für die Anlagen, die der Aufrufer selbst sieht. Ohne gelaufenen Takt fehlt sie.
+     */
+    @Test
+    void dieUebersichtTraegtDieLageNurDerEigenenAnlagen() throws Exception {
+        Welt holtAuf = welt();
+        Welt fremd = welt();
+        assertThat(ok(ruf(holtAuf, HttpMethod.GET, "/api/v1/overview", null), 200).at("/sites/0/lage").isNull())
+                .as("ohne Takt keine Aussage").isTrue();
+        java.time.Instant jetzt = java.time.Instant.now();
+        root.update("UPDATE device SET device_status_seen_at = now() WHERE id IN (?, ?)", holtAuf.box(), fremd.box());
+        root.update("INSERT INTO telemetry (time, received_at, tenant_id, site_id, device_id, pv_power_kw) "
+                + "VALUES (now() - interval '3 hours', now(), ?, ?, ?, 4)", holtAuf.mandant(), holtAuf.anlage(),
+                holtAuf.box());
+        root.update("INSERT INTO telemetry (time, received_at, tenant_id, site_id, device_id, pv_power_kw) "
+                + "VALUES (now(), now(), ?, ?, ?, 4)", fremd.mandant(), fremd.anlage(), fremd.box());
+
+        lage.aktualisieren(jetzt);
+
+        JsonNode eigene = ok(ruf(holtAuf, HttpMethod.GET, "/api/v1/overview", null), 200);
+        assertThat(eigene.at("/sites")).hasSize(1);
+        assertThat(eigene.at("/sites/0/lage/zustand").asText()).isEqualTo("holt_auf");
+        assertThat(java.time.Instant.parse(eigene.at("/sites/0/lage/standBis").asText()))
+                .isBefore(jetzt.minusSeconds(10_000));
+        assertThat(ok(ruf(fremd, HttpMethod.GET, "/api/v1/overview", null), 200).at("/sites/0/lage/zustand").asText())
+                .isEqualTo("aktuell");
+
+        // Dieselbe Lage an der Anlage selbst; eine fremde Anlage ist nicht da.
+        String pfad = "/api/v1/sites/" + holtAuf.anlage() + "/lage";
+        assertThat(ok(ruf(holtAuf, HttpMethod.GET, pfad, null), 200)).isEqualTo(eigene.at("/sites/0/lage"));
+        assertThat(ruf(fremd, HttpMethod.GET, pfad, null).status()).isEqualTo(404);
     }
 
     // ================================================================ die Welt

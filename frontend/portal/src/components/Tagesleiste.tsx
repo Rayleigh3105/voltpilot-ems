@@ -3,7 +3,7 @@ import { chartTheme } from '../chartTheme';
 import { useContainerWidth } from '../useContainerWidth';
 import type { VorgabeSpur } from '../erzeuger';
 import type { Betrieb } from '../leitungsplan';
-import { uhrzeit, type Tag } from '../tagesleiste';
+import { uhrzeit, VIERTEL_MS, type Tag } from '../tagesleiste';
 
 /**
  * **Die Tagesleiste** unter dem Energiefluss (Konzept
@@ -32,6 +32,9 @@ const TIPP_PX = 10;
  * liefe durch „Netzbezug“.
  */
 const ZIEL_LUFT = 1.3;
+/** Ab dieser Breite passt „folgt“ bzw. „wird nachgeliefert“ in die Schraffur; schmaler spricht nur die Farbe. */
+const FOLGT_KURZ_PX = 30;
+const FOLGT_LANG_PX = 110;
 
 export function Tagesleiste({
   tag,
@@ -40,6 +43,7 @@ export function Tagesleiste({
   heute,
   zielKw = null,
   vorgaben = null,
+  folgtAb = null,
   onQ,
 }: {
   tag: Tag;
@@ -50,6 +54,8 @@ export function Tagesleiste({
   zielKw?: number | null;
   /** Erzeugeranlage: je Urheber eine Spur unter dem Bild (`erzeuger.ts` `vorgabeSpuren`). */
   vorgaben?: VorgabeSpur[] | null;
+  /** Ab hier bis jetzt sind die Messwerte noch unterwegs: blau schraffiert „wird nachgeliefert“ statt einer Lücke. */
+  folgtAb?: Date | null;
   onQ: (q: number) => void;
 }) {
   const [ref, breite] = useContainerWidth<HTMLDivElement>();
@@ -70,6 +76,8 @@ export function Tagesleiste({
   const X = (i: number) => ((i + 0.5) * w) / N;
   const jetztX = ((tag.jetzt + 1) * w) / N;
   const ende = heute ? tag.jetzt : N - 1;
+  const folgtX = folgtAb ? Math.max(0, ((folgtAb.getTime() - tag.beginn) / (N * VIERTEL_MS)) * w) : jetztX;
+  const folgt = jetztX - folgtX > 2 ? { x: folgtX, breite: jetztX - folgtX } : null;
   const max = heute ? tag.jetzt : N - 1;
 
   const qAus = (e: PointerEvent<HTMLDivElement>) => {
@@ -208,7 +216,8 @@ export function Tagesleiste({
   const text = `${uhrzeit(V[q]?.start ?? tag.beginn)} Uhr, ${heute ? 'Energie bis dahin' : q > tag.jetzt ? 'Plan und Prognose' : q === tag.jetzt ? 'jetzt' : 'gemessen'}`;
   // Was in der gewählten Viertelstunde vorgegeben war, liest der Bildschirmleser mit.
   const vorgabeText = (vorgaben ?? []).filter((sp) => q <= tag.jetzt && sp.an[q]).map((sp) => sp.name).join(', ');
-  const wertText = vorgabeText ? `${text}, Vorgabe: ${vorgabeText}` : text;
+  const unterwegs = folgt != null && q <= tag.jetzt && X(q) >= folgt.x && V[q]?.gemessen == null;
+  const wertText = unterwegs ? `${uhrzeit(V[q]?.start ?? tag.beginn)} Uhr, wird nachgeliefert` : vorgabeText ? `${text}, Vorgabe: ${vorgabeText}` : text;
 
   return (
     <div
@@ -244,6 +253,22 @@ export function Tagesleiste({
       <svg width={w} height={h} viewBox={`0 0 ${w} ${h}`} aria-hidden="true">
         {!heute && <rect x={jetztX} y={0} width={Math.max(0, w - jetztX)} height={achse + 2} rx={6} className="vp-tl-plan" />}
         {spuren}
+        {folgt && (
+          <g className="vp-tl-folgt">
+            <defs>
+              <pattern id="vp-tl-folgt-muster" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+                <rect width="7" height="7" fill={T.nachlieferung} />
+                <line x1="0" y1="0" x2="0" y2="7" stroke={T.nachlieferungStrich} strokeWidth="3" />
+              </pattern>
+            </defs>
+            <rect x={folgt.x} y={0} width={folgt.breite} height={base + 1} rx={4} fill="url(#vp-tl-folgt-muster)" />
+            {folgt.breite > FOLGT_KURZ_PX && (
+              <text x={folgt.x + folgt.breite / 2} y={16} textAnchor="middle" className="vp-tl-lbl vp-tl-folgt-lbl">
+                {folgt.breite > FOLGT_LANG_PX ? 'wird nachgeliefert' : 'folgt'}
+              </text>
+            )}
+          </g>
+        )}
         {vorgaben?.map((sp, k) => {
           const y = base + 2 + k * SPUR;
           const farbe = sp.farbe === 'netz' ? T.flowGrid : sp.farbe === 'markt' ? T.cPrice : sp.farbe === 'hand' ? '#6d28d9' : T.cPv;

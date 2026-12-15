@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Earnings, Overview, OverviewSite } from './api';
+import { HAUS, lageBeispiel, type LagenFall } from './test/lagenFixtures';
 import {
   CANONICAL_PORTFOLIO,
   PORTFOLIO_BAUSTEINE,
@@ -7,7 +8,9 @@ import {
   anwendungenVonAnlage,
   bausteinHatWert,
   bausteinOrt,
+  datenlageAnlagen,
   flottenAussage,
+  flottenHinweis,
   leistenZellen,
   portfolioAnwendungen,
   portfolioDichte,
@@ -714,5 +717,29 @@ describe('die Fussnoten benennen die Grundlage', () => {
     // Erklärung dafür, dass keine Speicher-Zelle dasteht - das wäre die
     // Zeile, die früher „—" hieß.
     expect(ruheSatz(['flotten-status', 'pv-jetzt', 'anlagen'])).toBeNull();
+  });
+});
+
+describe('die Lage der Anlagen auf der Flotten-Ebene (vp-live-trotz-nachlieferung)', () => {
+  const now = new Date(HAUS.jetzt);
+  const mit = (id: string, fall: LagenFall, onlineCount = 1) =>
+    anlage({ id, name: id, deviceCount: 1, onlineCount, waitingCount: 0, lage: lageBeispiel(HAUS, fall) });
+  const nbsp = (t: string | null) => t?.replace(/\u00a0/g, ' ');
+
+  it('nachliefern zählt als online und braucht keinen Hinweis', () => {
+    expect(flottenAussage([mit('A', 'holt_auf'), mit('B', 'aktuell')], now)).toEqual({ tone: 'ok', text: 'Alle 2 Anlagen online' });
+  });
+
+  it('eine Störung bei VoltPilot macht aus keiner Anlage eine stumme', () => {
+    const sites = [mit('A', 'stoerung_voltpilot', 0), mit('B', 'stoerung_voltpilot', 0)];
+    expect(flottenAussage(sites, now)).toEqual({ tone: 'warn', text: 'Störung bei VoltPilot: Ihre Werte kommen gerade verspätet an' });
+    expect(flottenHinweis(sites, now)).not.toMatch(/meldet sich|melden sich/);
+    expect(datenlageAnlagen(sites)).toEqual(datenlageAnlagen([mit('A', 'aktuell'), mit('B', 'aktuell')]));
+  });
+
+  it('fehlende Werte: die Anlage ist verbunden, aber beim Namen genannt', () => {
+    const a = flottenAussage([mit('A', 'aktuell'), mit('B', 'werte_fehlen')], now);
+    expect(a.tone).toBe('warn');
+    expect(nbsp(a.text)).toBe('Alle 2 Anlagen online · B: Werte fehlen seit 09:15 Uhr');
   });
 });

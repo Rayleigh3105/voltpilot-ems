@@ -34,6 +34,7 @@ class LaeuferBeendetArchitekturTest {
                     "KorrekturVorschlagLauf")),
             entry("ErsatzwertLaeufer", List.of("ErsatzwertLauf")),
             entry("KorrekturKaskadeLaeufer", List.of("KorrekturKaskade")),
+            entry("LageLaeufer", List.of("LageRepository")),
             entry("LueckenLaeufer", List.of("LueckenMelder")),
             entry("StrukturAenderungLaeufer", List.of("StrukturAenderungLaeufer", "BezugsbasisAnstoss")),
             entry("ViertelstundeLaeufer", List.of("ViertelstundeVerdichter")),

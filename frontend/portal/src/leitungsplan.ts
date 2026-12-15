@@ -329,6 +329,8 @@ export interface KnotenText {
    * kein Fehler (§7.2 Regel 5), darum ein ruhiger Chip, nie eine Warnung ohne Beleg.
    */
   chip?: string | null;
+  /** Die Zahl ist älter als die der anderen Knoten; sie steht blasser da und nennt ihren Stand. */
+  alt?: boolean;
 }
 
 export interface KnotenEingabe {

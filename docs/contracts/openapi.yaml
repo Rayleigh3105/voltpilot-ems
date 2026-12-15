@@ -2770,6 +2770,25 @@ paths:
         "204": { description: No curtailment block reported yet for this site. }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { description: Site not found for this tenant. }
+  /api/v1/sites/{siteId}/lage:
+    get:
+      tags: [sites]
+      summary: The one situation of this site (current, catching up, values missing, ...)
+      description: >
+        The same object as OverviewSite.lage, for every page of the site. Served
+        from memory, so the portal may ask at its live cadence. 204 = no
+        statement (no values yet, or the computation is not running).
+      parameters:
+        - { name: siteId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: The situation.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Lage" }
+        "204": { description: No statement. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { description: Site not found for this tenant. }
   /api/v1/sites/{siteId}/sources:
     get:
       tags: [sites]
@@ -28232,6 +28251,93 @@ components:
             UEMS AP-02 IP-3 (additive): the Standort this site is assigned to
             today, or null while it is not assigned (today every existing site).
           allOf: [{ $ref: "#/components/schemas/StandortBezug" }]
+        lage:
+          nullable: true
+          description: >
+            Additive ("Live zuerst"): the ONE situation of this site, computed
+            server-side every ten seconds. Badge, notice, tiles, status line and
+            history read this instead of judging by their own clock. null = no
+            statement (no values yet, or the computation is not running) - then
+            everything behaves as without this field.
+          allOf: [{ $ref: "#/components/schemas/Lage" }]
+    Lage:
+      type: object
+      required: [zustand, standBis]
+      description: >
+        See docs/agents/root/lage-der-anlage.md. Precedence: fresh values
+        refute everything else; an outage at VoltPilot beats any statement
+        about the box; "not connected" beats any statement about its devices.
+      properties:
+        zustand:
+          type: string
+          description: >
+            aktuell | holt_auf | werte_fehlen | box_nicht_verbunden |
+            stoerung_voltpilot. Readers treat an unknown word like `lage: null`.
+          example: holt_auf
+        standBis:
+          type: string
+          format: date-time
+          description: Measurement time up to which the stored values are complete.
+        von:
+          type: string
+          format: date-time
+          nullable: true
+          description: Measurement time from which values were missing; null while nothing is open.
+        seit:
+          type: string
+          format: date-time
+          nullable: true
+          description: >
+            box_nicht_verbunden - the last heartbeat; stoerung_voltpilot - its
+            beginning; holt_auf - since when values arrive again.
+        ursache:
+          type: string
+          nullable: true
+          description: Why values were missing - voltpilot | verbindung | unbekannt.
+        restMinuten:
+          type: integer
+          nullable: true
+          minimum: 1
+          description: >
+            Roughly how long until history and daily sums are complete as well.
+            Measured from two positions at least two minutes apart; null = it
+            cannot be told.
+        quelle:
+          type: string
+          nullable: true
+          description: >
+            werte_fehlen only - which device gives the box no values:
+            wechselrichter | anlagensteuerung | geraete; null = not
+            recognisable from here.
+        verlaufBis:
+          type: string
+          format: date-time
+          nullable: true
+          description: >
+            History and daily sums are built up to here; only while they lag
+            behind the values.
+        jetzt:
+          nullable: true
+          description: >
+            What the site does right now, from the box's heartbeat. Display
+            only: never stored in a measurement series, never evaluated.
+          allOf: [{ $ref: "#/components/schemas/LageJetzt" }]
+    LageJetzt:
+      type: object
+      required: [ts]
+      description: >
+        A field is null when the heartbeat does not carry it unambiguously for
+        this site (several boxes, several devices with a battery) - never 0.
+      properties:
+        ts:
+          type: string
+          format: date-time
+          description: Reading time of the oldest value shown, in cloud time.
+        pvKw: { type: number, nullable: true }
+        loadKw: { type: number, nullable: true }
+        gridKw: { type: number, nullable: true, description: Import positive, export negative. }
+        battKw: { type: number, nullable: true, description: Charging positive, discharging negative. }
+        socPct: { type: number, nullable: true, minimum: 0, maximum: 100 }
     OverviewEnergyToday:
       type: object
       description: >

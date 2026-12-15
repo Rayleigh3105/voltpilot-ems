@@ -85,7 +85,12 @@ import type { ConsumerRuntimeStatus } from '../consumers/status';
 import { ControlStrip } from '../components/ControlStrip';
 import { useAdaptiveLive } from '../useAdaptiveLive';
 import { liveState, type LiveState } from '../adaptiveLive';
-import { flowHasValues, headSentenceVisible, liveChip } from '../liveDetail';
+import { flowHasValues, headSentenceVisible, kopfChip } from '../liveDetail';
+import { useLage } from '../LageKontext';
+import { lageAnsage, lageBild, lageSpricht, verlaufStand } from '../lage';
+import { erzeugerNachschub, liveMoment } from '../liveWerte';
+import { standTime } from '../datenAlter';
+import { LageStreifen } from '../components/LageStreifen';
 import { leadBlock } from '../leadSlot';
 import { useCockpitLayout } from '../useCockpitLayout';
 import {
@@ -100,7 +105,7 @@ import {
 import { GroessenWahl, type RasterGroesse } from '../components/kacheln/Kachel';
 import type { KachelAuftrag } from '../components/kacheln/CockpitKacheln';
 import { jetztFluss } from '../flussJetzt';
-import { anzeigeWerteFuerJetzt } from '../flussBilanz';
+import { anzeigeWerteFuerJetzt, bilanzAusHerzschlag } from '../flussBilanz';
 import { steuerSpalten } from '../kacheln';
 import type { ErzeugerJetzt, ErzeugerVorgabe, ErzeugerVorgabenHeute } from '../api';
 import type { Programmstand } from '../programmstand';
@@ -1449,7 +1454,14 @@ export function AnlageSeite({
   }, LIVE_POLL_MS);
 
   const ovSite = overview?.sites.find((x) => x.id === site.id) ?? null;
-  const sentence = ovSite ? composeSiteSentence(ovSite, now) : null;
+  // Die EINE Lage der Anlage (`lage.ts`): Streifen, Chip, Satz, Zustand und Kacheln lesen sie, niemand urteilt hier mit
+  // der Uhr. Bis der eigene Abruf da ist, gilt die der Übersichts-Zeile.
+  const lageZugang = useLage();
+  const lage = lageZugang.bild ?? lageBild(ovSite?.lage);
+  const verlauf = verlaufStand(lage);
+  // Von wann die Werte von „jetzt“ sind; sind die gespeicherten alt, springt der Herzschlag der Box ein.
+  const moment = liveMoment(ovSite?.live?.ts, lage, now);
+  const sentence = ovSite ? composeSiteSentence(ovSite, now, lage) : null;
   const fresh = ovSite ? siteLiveFresh(ovSite, now) : false;
   const blocks = surface?.cockpitBlocks ?? [];
   // Die Staffel des ersten Bildes (Bewegungs-Programm P4). Sie fährt auf der
@@ -1806,6 +1818,7 @@ export function AnlageSeite({
     batteryLinked,
     geraeteGrenze: guardView?.deviceLimitLine ?? null,
     direktvermarktungGestoert,
+    lage: lageAnsage(lage, now),
   });
 
   // Report the facts only this page measures up to the shell badge, so header
@@ -1912,8 +1925,8 @@ export function AnlageSeite({
       ? 'live'
       : 'stale';
   // Unbekannt ist nicht veraltet: solange die Übersichts-Zeile noch kommt (Rang 4a), dimmt nichts.
-  const heroStale = ovSite != null && liveSt === 'stale';
-  const chip = ovSite && !showSetup ? liveChip(liveSt, ovSite.live?.ts ?? null, now) : null;
+  const heroStale = ovSite != null && liveSt === 'stale' && moment?.live !== true;
+  const chip = ovSite && !showSetup ? kopfChip(lage, moment, liveSt, ovSite.live?.ts ?? null, now) : null;
 
   // Die Kopfsatz-Regel der Bühne (Konzept §6.2): der Prosa-Satz doppelte im
   // Normalfall die drei Zahlen, die 100 px tiefer an den Fluss-Knoten stehen.
@@ -1922,7 +1935,7 @@ export function AnlageSeite({
   // `flowHasValues` ist dieselbe reine Funktion, die auch der Hero benutzt -
   // kein zweites Urteil über dieselbe Frage.
   const heroSnapshot = ovSite ? siteSnapshot(ovSite.live) : null;
-  const showHeadSentence = headSentenceVisible({
+  const showHeadSentence = !lageSpricht(lage) && headSentenceVisible({
     projected: showStack,
     tone: sentence?.tone ?? null,
     hasFlow: flowHasValues(adaptiveLive.topology, heroSnapshot),
@@ -2242,7 +2255,11 @@ export function AnlageSeite({
   // Erzeugeranlage an einer Anlagensteuerung (Konzept „Erzeuger am WAGO-Modbus-Server“, EZ-8, EW-11 A):
   // Status oben, Bühne, Soll-Kette in der Steuerzeile, Spuren der Vorgaben und zwei Kacheln - kein Reiter.
   const E = erzModul;
-  const erzLage = erzeugerJetzt && E ? E.erzeugerLage(erzeugerJetzt, now) : null;
+  // Meldet die Box selbst, dass die Steuerung antwortet, sind alte Werte nur unterwegs - keine Störung der Steuerung.
+  const boxLiestSteuerung = adaptiveLive.topology?.entities.some((e) => e.entityType === 'anlagensteuerung' && e.health === 'ok') ?? false;
+  const erzLage = erzeugerJetzt && E
+    ? E.erzeugerLage(erzeugerJetzt, now, erzeugerNachschub(lage, boxLiestSteuerung, moment))
+    : null;
   const erzStatus = erzLage && E ? E.erzeugerStatus(erzLage) : [];
   const erzTagesbeginn = new Date(now);
   erzTagesbeginn.setHours(0, 0, 0, 0);
@@ -2342,7 +2359,17 @@ export function AnlageSeite({
   // Dieselbe Rundungs-Zusammenführung wie am Speicher-Knoten der Bühne (`flussBilanz.anzeigeWerte`):
   // ohne sie zeigten Speicher-Kachel und Steuerzeile hier einen anderen gerundeten Wert als der Knoten
   // (Captain-Befund „Zuhause“ 28.11.2026 - derselbe Widerspruch einen Blick weiter).
-  const jetztAnzeige = jetztWerte ? anzeigeWerteFuerJetzt(jetztWerte, { pv: pvRollen, load: verbrauchRollen, grid: netzRollen }) : null;
+  const jetztRollen = { pv: pvRollen, load: verbrauchRollen, grid: netzRollen };
+  const jetztGespeichert = jetztWerte ? anzeigeWerteFuerJetzt(jetztWerte, jetztRollen) : null;
+  // Derselbe Griff wie an der Bühne: sind die gespeicherten Werte alt, gilt das Bild aus dem Herzschlag.
+  const jetztHerz = jetztWerte && jetztGespeichert && moment?.herzschlag
+    ? bilanzAusHerzschlag({ ...jetztWerte, anzeigeWerte: jetztGespeichert }, moment.herzschlag, jetztRollen).bilanz
+    : null;
+  const jetztAnzeige = jetztHerz?.anzeigeWerte ?? jetztGespeichert;
+  // Ladestand und Leistung des Speichers sind älter als jetzt: dann nennt die Kachel ihren Stand.
+  const speicherStand = moment == null || (moment.live && (jetztHerz == null || moment.herzschlag?.socPct != null))
+    ? null
+    : standTime(moment.live ? moment.gespeichert : moment.ts, now);
   const widgetIds = new Set(widgets.map((w) => w.id));
   const geldDa = heroView.money != null || hasBlock(blocks, 'erloes-komposition');
   // Die LEITKACHEL: am Rechner rechts neben dem Fluss, am Telefon die erste
@@ -2374,7 +2401,8 @@ export function AnlageSeite({
       art="heute"
       totals={dayTotalsEffective}
       tag={buehneTag}
-      now={now}
+      bis={verlauf?.bis ?? now}
+      ergaenzt={verlauf?.folgt}
       mitSpeicher={mitSpeicher !== false}
       autarkieSatz={autarkieSatz(surface?.ausstattung)}
       spalte={spalte}
@@ -2386,7 +2414,11 @@ export function AnlageSeite({
   // Die geschrumpfte Kopfzahl beim Scrollen: die zwei Anker (Geld + Zustand). Führt der Fluss, trägt
   // sie keinen Euro (E2 = A) und erscheint nur noch, wenn der Zustand etwas meldet.
   const sticky = isPhone
-    ? stickyHead({ money: flussFuehrt ? null : heroView.money, status: showSetup ? null : (sentence ?? null) })
+    ? stickyHead({
+        money: flussFuehrt ? null : heroView.money,
+        // Ist etwas los, sagt es der Streifen - nicht noch ein Satz darunter.
+        status: showSetup || lageSpricht(lage) ? null : (sentence ?? null),
+      })
     : null;
   const inSeite = (art: string) => !isPhone && leitArt === art;
   const geldKachel = (seite: boolean) =>
@@ -2395,6 +2427,7 @@ export function AnlageSeite({
     ) : zeigt('geld') && geldDa ? (
       <KachelSpaet
         art="geld"
+        ergaenzt={verlauf?.folgt && heroView.money?.laeuft}
         money={heroView.money}
         periodSeg={
           hasBlock(blocks, 'erloes-komposition') ? (
@@ -2488,11 +2521,11 @@ export function AnlageSeite({
       case 'heute':
         return heuteKnoten(false);
       case 'autarkie':
-        return <KachelSpaet {...basis} art="autarkie" totals={dayTotalsEffective} tag={buehneTag} onOpen={() => onOpenSub('messwerte')} />;
+        return <KachelSpaet {...basis} art="autarkie" ergaenzt={verlauf?.folgt} totals={dayTotalsEffective} tag={buehneTag} onOpen={() => onOpenSub('messwerte')} />;
       case 'eigenverbrauch':
-        return <KachelSpaet {...basis} art="eigenverbrauch" totals={dayTotalsEffective} tag={buehneTag} onOpen={() => onOpenSub('messwerte')} />;
+        return <KachelSpaet {...basis} art="eigenverbrauch" ergaenzt={verlauf?.folgt} totals={dayTotalsEffective} tag={buehneTag} onOpen={() => onOpenSub('messwerte')} />;
       case 'netz':
-        return <KachelSpaet {...basis} art="netz" totals={dayTotalsEffective} onOpen={() => onOpenSub('messwerte')} />;
+        return <KachelSpaet {...basis} art="netz" ergaenzt={verlauf?.folgt} totals={dayTotalsEffective} onOpen={() => onOpenSub('messwerte')} />;
       case 'speicher':
         return (
           <KachelSpaet
@@ -2500,8 +2533,9 @@ export function AnlageSeite({
             art="speicher"
             tag={buehneTag}
             kind={planKind}
-            socPct={jetztWerte?.socPct ?? null}
+            socPct={jetztHerz?.socPct ?? jetztWerte?.socPct ?? null}
             battKw={jetztAnzeige?.batt ?? null}
+            stand={speicherStand && `Stand ${speicherStand}`}
             onOpen={() => onOpenSub('fahrplan')}
           />
         );
@@ -2548,10 +2582,10 @@ export function AnlageSeite({
         return wertWidget(id);
       case 'einheiten':
         return erzLage && erzLage.einheiten.length > 0 ? (
-          <KachelSpaet art="einheiten" groesse={isPhone ? 'breit' : 'klein'} lage={erzLage} onOpen={() => onOpenSub('steuerung')} />
+          <KachelSpaet art="einheiten" groesse={isPhone ? 'breit' : 'klein'} lage={erzLage} stand={E?.einheitenStand(erzLage, now)} onOpen={() => onOpenSub('steuerung')} />
         ) : null;
       case 'geregelt':
-        return erzLage ? <KachelSpaet art="geregelt" groesse={isPhone ? 'breit' : 'klein'} zeilen={erzGeregelt} onOpen={() => onOpenSub('messwerte')} /> : null;
+        return erzLage ? <KachelSpaet art="geregelt" ergaenzt={verlauf?.folgt} groesse={isPhone ? 'breit' : 'klein'} zeilen={erzGeregelt} onOpen={() => onOpenSub('messwerte')} /> : null;
       default:
         return null;
     }
@@ -2592,6 +2626,8 @@ export function AnlageSeite({
           topology={adaptiveLive.topology}
           snapshot={siteSnapshot(ovSite.live)}
           stale={heroStale}
+          moment={moment}
+          verlauf={verlauf}
           // B11: wenn der Kopf-Satz schon „Alles läuft …" sagt (Ton `ok`), darf die
           // Flussfläche daneben nicht die Strom-/Internet-Checkliste zeigen.
           ruhig={sentence?.tone === 'ok'}
@@ -2668,7 +2704,7 @@ export function AnlageSeite({
        am Rechner in der Bühne und deshalb nicht noch einmal im Raster. */
     geld: flussFuehrt
       ? zeigt('geld') && heroView.money
-        ? <KachelSpaet art="geld-zeile" money={heroView.money} onOpen={() => onOpenSub('erloese')} />
+        ? <KachelSpaet art="geld-zeile" bis={verlauf?.folgt ? verlauf.bis : null} money={heroView.money} onOpen={() => onOpenSub('erloese')} />
         : null
       : inSeite('geld') || geldImRaster
         ? null
@@ -2714,6 +2750,7 @@ export function AnlageSeite({
         <div className="vp-cockpit-health" id="zustand">
           <ZustandCard
             items={healthOhneDoppel}
+            lage={lageAnsage(lage, now)}
             kompakt
             onOpenSub={onOpenSub}
             onOpenModus={() => onOpenSub('steuerung')}
@@ -2797,10 +2834,10 @@ export function AnlageSeite({
             />
             {site.name}
           </h1>
-          {ausfallText ? (
+          {ausfallText && !lageSpricht(lage) ? (
             <p className="vp-anlage-sentence tone-warn" data-testid="anlage-ausfall">{ausfallText}</p>
           ) : null}
-          {!ausfallText && showSetup ? (
+          {lageSpricht(lage) ? null : !ausfallText && showSetup ? (
             // M5: der Leer-Zustand spricht nicht von "offline", sondern vom Weg.
             <p className="vp-anlage-sentence tone-warn">{SETUP_STATUS_LINE}</p>
           ) : ausfallText ? null : !showHeadSentence ? null : sentence ? (
@@ -2898,6 +2935,8 @@ export function AnlageSeite({
           </div>
         </div>
       </div>
+
+      {!showSetup && <LageStreifen bild={lage} now={now} isPhone={isPhone} onNeuVersuchen={lageZugang.neuVersuchen} />}
 
       {ovSite?.batteryWithoutDevice && (
         <div className="vp-alert vp-alert-warn" style={{ marginBottom: 'var(--vp-space-4)' }}>

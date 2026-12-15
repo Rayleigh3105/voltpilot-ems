@@ -10,10 +10,11 @@ import { Gross, Kachel, type RasterGroesse } from './Kachel';
 interface Basis {
   groesse?: RasterGroesse;
   onOpen?: (() => void) | null;
+  ergaenzt?: boolean;
 }
 
 /** „Motoren“ bzw. „Wechselrichter“: je Einheit Ist, darunter Soll und Zustand. */
-export function EinheitenKachel({ lage, ...b }: Basis & { lage: ErzeugerLage }) {
+export function EinheitenKachel({ lage, stand = null, ...b }: Basis & { lage: ErzeugerLage; /** „Stand 00:27 Uhr“, wenn Soll und Zustand älter sind. */ stand?: string | null }) {
   const motor = lage.art === 'bhkw';
   const name = motor ? 'Motoren' : lage.art === 'pv' ? 'Wechselrichter' : 'Einheiten';
   return (
@@ -23,7 +24,7 @@ export function EinheitenKachel({ lage, ...b }: Basis & { lage: ErzeugerLage }) 
           <li key={e.teNr}>
             <span className="vp-k-ez-name">
               {e.typName ? `${e.name} · ${e.typName}` : e.name}
-              <small>{einheitUnter(e)}</small>
+              <small>{einheitUnter(e, stand)}</small>
             </span>
             <b>{kw(e.istKw)}</b>
           </li>

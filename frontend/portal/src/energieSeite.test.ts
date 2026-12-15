@@ -197,3 +197,40 @@ describe('energieBilanzView / Quoten / Spitzen / Tabelle', () => {
     expect(csv[2]).toBe('2026-08-02T00:00;"So., 02.08.";;;;;;');
   });
 });
+
+describe('was noch unterwegs ist, ist keine Lücke (vp-live-trotz-nachlieferung)', () => {
+  const tag = new Date(2026, 10, 7, 12);
+  const now = new Date(2026, 10, 7, 12, 30);
+  const bis = new Date(2026, 10, 7, 9, 15);
+  const eimer = Array.from({ length: 37 }, (_, i) => b(new Date(2026, 10, 7, 0, i * 15)));
+
+  it('die Fläche bis jetzt heißt „folgt“, eine Lücke davor bleibt eine Lücke', () => {
+    const mitLuecke = eimer.filter((_, i) => i < 8 || i > 11);
+    const t = energieTag(hist(mitLuecke), tag, now, bis);
+    expect(t.baender).toEqual([
+      { von: 8, bis: 11, art: 'luecke' },
+      { von: 37, bis: 49, art: 'folgt' },
+    ]);
+    expect(t.zustand[50]).toBe('zukunft');
+    // Ohne Nachlieferung ist dieselbe Zeit eine Lücke.
+    expect(energieTag(hist(mitLuecke), tag, now).baender[1]).toEqual({ von: 37, bis: 49, art: 'luecke' });
+  });
+
+  it('die Tabelle sagt es auch', () => {
+    const h = hist(eimer);
+    const { zeilen } = energieTabelle(energieTabellenZellen(h, tag, 'day', now, undefined, bis), h, 'day');
+    expect(zeilen[9].zellen).not.toBeNull();
+    expect(zeilen[10]).toMatchObject({ zellen: null, leer: 'wird nachgeliefert' });
+  });
+
+  it('verglichen wird bis zu der Stunde, die heute schon da ist', () => {
+    const gestern = hist(Array.from({ length: 96 }, (_, i) => b(new Date(2026, 10, 6, 0, i * 15))));
+    const zeile = (grenze: Date | null) =>
+      energieKennzahlen({ history: hist(eimer), vorher: gestern, anchor: tag, range: 'day', now, modus: 'vorperiode', bis: grenze })[0].unter;
+    expect(zeile(bis)).toBe('etwa wie gestern bis 9 Uhr');
+    // Der Fehler davor: halber Tag gegen den ganzen Vormittag von gestern.
+    expect(zeile(null)).toBe('23 % weniger als gestern bis 12 Uhr');
+    // Reichen die Werte nur bis gestern, gibt es für heute nichts zu vergleichen.
+    expect(zeile(new Date(2026, 10, 6, 22))).toBeNull();
+  });
+});

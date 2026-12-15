@@ -20,6 +20,8 @@ import { KARTEN_TITEL as SO_VERDIENT_TITEL, soVerdient } from '../soVerdient';
 import { preisVergleich } from '../preisVergleich';
 import { historieHash, WELTEN, type WeltId } from '../historieWelten';
 import { useHistoryPeriod } from '../useHistoryPeriod';
+import { letzterWertBis, useVerlaufLage } from '../useVerlaufLage';
+import { useIsPhone } from '../useIsPhone';
 import { useSiteEarnings, useVergleichsErloese } from '../useSiteEarnings';
 import type { AnlageSurface } from '../surface';
 import { replaceCurrentNavigation } from '../navigationBlocker';
@@ -211,6 +213,13 @@ export function ErloeseSection({
   const now = useMemo(() => new Date(), [money, range, at]);
   const label = periodLabel(anchor, range);
   const laeuft = isCurrentPeriod(anchor, range, now);
+  // Was noch unterwegs ist, ist keine Lücke: die Lage der Anlage sagt, ab wann der Rest folgt.
+  const isPhone = useIsPhone();
+  const { messBis, folgtAb, rest } = useVerlaufLage(
+    money,
+    laeuft && range === 'day' ? letzterWertBis(money?.series, 60) : null,
+    retry,
+  );
   const ueberlagern = ueberlagerungAktiv(modus);
   const vorherAnker = useMemo(
     () => vergleichsAnkerFor(anchor, range, wirksamerModus(modus)),
@@ -227,6 +236,7 @@ export function ErloeseSection({
     vorherEur: vorher?.nettoErgebnisEur,
     jetztSeries: money?.series,
     vorherSeries: vorher?.series,
+    messBis,
   });
   const speicher = speicherAussage(money, {
     now,
@@ -275,8 +285,9 @@ export function ErloeseSection({
         now,
         vorher: ueberlagern ? vorher : null,
         vorherAnker,
+        folgtAb,
       }),
-    [money, vorher, ueberlagern, vorherAnker, anchor, range, now],
+    [money, vorher, ueberlagern, vorherAnker, anchor, range, now, folgtAb],
   );
   const preise = useMemo(
     () =>
@@ -311,6 +322,7 @@ export function ErloeseSection({
   );
 
   const abdeckung = abdeckungView(history && !historyStale ? history.coverage : null);
+  const offen = money && !stale ? rest(now, isPhone, history?.to) : null;
   const stand = laeuft ? standTime(history?.coverage?.lastDataAt ?? null, now) : null;
   const vergleichHinweis =
     ueberlagern && vorher != null && vorher.series.length === 0
@@ -377,7 +389,9 @@ export function ErloeseSection({
       <VerlaufStatus
         art="bewertet"
         laeuft={laeuft ? (stand ? `Stand ${stand}` : 'Zwischenstand') : null}
-        abdeckung={abdeckung ? [abdeckung.satz, abdeckung.luecken].filter(Boolean).join(' · ') : null}
+        // „durchgehend gemessen“ neben „der Rest wird nachgeliefert“ widerspräche sich.
+        abdeckung={abdeckung && !(offen && abdeckung.balkenPct === 100) ? [abdeckung.satz, abdeckung.luecken].filter(Boolean).join(' · ') : null}
+        rest={offen}
         alt={stale}
         info={{ titel: 'So entstehen die Beträge', text: [WELTEN.erloese.fussText, abdeckung?.abText ? `${abdeckung.abText}.` : null].filter(Boolean).join(' ') }}
       />

@@ -9,6 +9,7 @@ import type { PlatformCertVerdict } from './api';
 import type { ControlState } from './control';
 import { AUFBAU_REITER } from './ebenenNav';
 import { DIREKTVERMARKTUNG } from './glossarEinstieg';
+import type { LageAnsage } from './lage';
 
 export type HealthState = 'ok' | 'warn' | 'off';
 
@@ -64,6 +65,11 @@ export interface HealthInput {
    * und kein Fehler", nie eine Zeile fürs ruhige "luox begrenzt").
    */
   direktvermarktungGestoert?: string | null;
+  /**
+   * Die Lage der Anlage (`lage.ts`), solange etwas los ist. Sie ersetzt die Box-Zeile: „verbunden“ und „meldet sich
+   * nicht“ stammen aus der letzten ANKUNFT von Messwerten, und die steht in jeder Aufholphase still.
+   */
+  lage?: LageAnsage | null;
 }
 
 /**
@@ -77,7 +83,11 @@ export function healthChecklist(input: HealthInput): HealthItem[] {
 
   // 1 · Box verbunden. Der Ein-Box-Wortlaut bleibt als Bestandsschutz
   // zeichengleich; mehrere Boxen nennen die sichtbare n-von-m-Aussage.
-  if (input.deviceCount === 0) {
+  if (input.lage?.art === 'holt_auf') {
+    items.push({ key: 'device', label: 'Gerät online', state: 'ok', detail: 'verbunden, liefert Werte nach' });
+  } else if (input.lage) {
+    items.push({ key: 'device', label: 'Anlage', state: 'warn', detail: input.lage.satz });
+  } else if (input.deviceCount === 0) {
     items.push({ key: 'device', label: 'Gerät', state: 'off', detail: 'noch nicht verbunden' });
   } else {
     const stale = input.deviceCount - input.onlineCount - input.waitingCount;
@@ -100,8 +110,9 @@ export function healthChecklist(input: HealthInput): HealthItem[] {
   }
 
   // 2 · Fahrplan aktiv - nur, wo ein Plan zu erwarten ist (S5, AK-4 A).
-  if (input.planErwartet === false) {
-    // keine Zeile: ohne Speicher und ohne Marktvermarktung plant VoltPilot keinen Fahrplan
+  if (input.planErwartet === false || input.lage?.art === 'stoerung_voltpilot' || input.lage?.art === 'keine_verbindung') {
+    // keine Zeile: ohne Speicher und ohne Marktvermarktung plant VoltPilot keinen Fahrplan; und solange VoltPilot
+    // selbst gestört oder nicht erreichbar ist, sagt ein fehlender Plan nichts über die Anlage
   } else if (input.hasPlanToday) {
     items.push({ key: 'plan', label: 'Fahrplan aktiv', state: 'ok', detail: 'für heute geplant' });
   } else if (input.hasAnyPlan) {
@@ -188,8 +199,10 @@ export interface ZustandFinding {
 }
 
 export interface ZustandView {
-  /** ok = die eine ruhige Zeile; befund = die laute Karte. */
-  state: 'ok' | 'befund';
+  /** ok = die eine ruhige Zeile; nachlieferung = dieselbe Zeile in Blau; befund = die laute Karte. */
+  state: 'ok' | 'nachlieferung' | 'befund';
+  /** Das fett gesetzte Wort am Anfang von {@link line}. */
+  leadWord?: string;
   /** Grüner Fall: der EINE Satz — er zählt nur auf, was GEMESSEN wurde. */
   line: string | null;
   /** Befund-Fall: warn-zuerst (die healthChecklist-Sortierung bleibt). */
@@ -213,9 +226,19 @@ export interface ZustandView {
  * Leer (nichts gemessen) → null: eine Zustand-Fläche ohne einen einzigen
  * Fakt hätte nichts zu sagen.
  */
-export function zustandView(items: HealthItem[]): ZustandView | null {
+export function zustandView(items: HealthItem[], lage: LageAnsage | null = null): ZustandView | null {
   if (items.length === 0) return null;
   const findings = items.filter((i) => i.state !== 'ok');
+  if (findings.length === 0 && lage?.art === 'holt_auf') {
+    return {
+      state: 'nachlieferung',
+      leadWord: lage.wort,
+      line: `${lage.wort} — Gerät ist verbunden.`,
+      findings: [],
+      okSummary: null,
+      toneWord: null,
+    };
+  }
   if (findings.length === 0) {
     const boxen = items.find((i) => i.key === 'device' && i.label === 'Boxen');
     if (boxen) {
@@ -240,7 +263,8 @@ export function zustandView(items: HealthItem[]): ZustandView | null {
     findings: findings.map((i) => ({
       key: i.key,
       state: i.state as Exclude<HealthState, 'ok'>,
-      text: `${KEY_WORD[i.key]}: ${i.detail}`,
+      // Die Lage ist schon ein ganzer Satz; „Gerät: Störung bei VoltPilot“ gäbe ihr die falsche Ursache.
+      text: lage && i.key === 'device' ? i.detail : `${KEY_WORD[i.key]}: ${i.detail}`,
       lever: ZUSTAND_LEVER[i.key],
     })),
     okSummary: ok.length > 0 ? `${joinDe(ok.map((i) => KEY_WORD[i.key]))}: in Ordnung.` : null,
@@ -252,8 +276,8 @@ export function zustandView(items: HealthItem[]): ZustandView | null {
 // Portal v3 · M1 — the ONE aggregated plant state for the shell's top bar
 // ---------------------------------------------------------------------------
 
-/** The three states of the shell health badge (concept tab 2). */
-export type HealthBadgeState = 'ok' | 'hinweis' | 'warnung';
+/** The states of the shell health badge (concept tab 2); `nachlieferung` = die Lage holt auf (blau, kein Befund). */
+export type HealthBadgeState = 'ok' | 'nachlieferung' | 'hinweis' | 'warnung';
 
 /** One non-OK finding, named in plain German ("Gerät: meldet sich nicht"). */
 export interface HealthFinding {
@@ -274,6 +298,8 @@ export interface HealthBadge {
    * worst one hidden in a hover title.
    */
   findings: HealthFinding[];
+  /** Die Lage der Anlage spricht: ihr Wort IST die Ursache und steht auch am Telefon. */
+  lage?: boolean;
 }
 
 /**
@@ -305,6 +331,8 @@ export interface HealthBadgeInput {
   geraeteGrenze?: string | null;
   /** Direktvermarktung gestört (§7.3 Stelle 2/5); absent/null = kein Anschluss oder er läuft. */
   direktvermarktungGestoert?: string | null;
+  /** Die Lage der Anlage, solange etwas los ist ({@link HealthInput.lage}); ihr Wort führt das Abzeichen. */
+  lage?: LageAnsage | null;
 }
 
 /**
@@ -341,6 +369,7 @@ export function sameHealthFacts(a: AnlageHealthFacts, b: AnlageHealthFacts): boo
 
 const BADGE_LABELS: Record<HealthBadgeState, string> = {
   ok: 'Alles in Ordnung',
+  nachlieferung: 'Liefert Werte nach',
   hinweis: 'Hinweis',
   warnung: 'Warnung',
 };
@@ -371,8 +400,9 @@ export function healthBadge(input?: HealthBadgeInput | null): HealthBadge {
     batteryLinked: facts.battery?.linked ?? false,
     geraeteGrenze: facts.geraeteGrenze ?? null,
     direktvermarktungGestoert: facts.direktvermarktungGestoert ?? null,
+    lage: facts.lage ?? null,
   }).filter((i) => {
-    if (i.key === 'device') return facts.devices != null;
+    if (i.key === 'device') return facts.devices != null && !facts.lage;
     if (i.key === 'plan') return facts.plan != null;
     if (i.key === 'battery') return facts.battery != null;
     return true;
@@ -392,6 +422,18 @@ export function healthBadge(input?: HealthBadgeInput | null): HealthBadge {
     ...collected.filter((f) => f.state === 'warn'),
     ...collected.filter((f) => f.state === 'off'),
   ];
+  // Die Lage führt: sie erklärt, warum Zahlen fehlen oder alt sind. Andere Befunde stehen im Aufklapper darunter.
+  if (facts.lage) {
+    const { ton, wort, satz } = facts.lage;
+    const eigener: HealthFinding = { state: ton === 'nachlieferung' ? 'off' : 'warn', text: satz };
+    return {
+      state: ton === 'nachlieferung' ? 'nachlieferung' : 'warnung',
+      label: wort,
+      detail: null,
+      findings: [eigener, ...findings],
+      lage: true,
+    };
+  }
   const worst = findings[0] ?? null;
   const state: HealthBadgeState = !worst ? 'ok' : worst.state === 'warn' ? 'warnung' : 'hinweis';
   return { state, label: BADGE_LABELS[state], detail: worst?.text ?? null, findings };

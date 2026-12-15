@@ -1,6 +1,7 @@
 package com.voltpilot.api.history;
 
 import com.voltpilot.api.erzeuger.VorgabenRepository;
+import com.voltpilot.api.lage.LageDienst;
 import com.voltpilot.api.optimizer.OptimizerDiagnosticsService;
 import com.voltpilot.api.optimizer.SlotEconomics;
 import com.voltpilot.api.repo.EarningsRepository;
@@ -62,6 +63,9 @@ public class HistoryService {
      */
     private final VorgabenRepository vorgaben;
 
+    /** Ob die Anlage gerade Werte nachliefert; {@code null} = ohne Lage (Unit-Tests), dann zählt nur die Uhr. */
+    private LageDienst lage;
+
     public HistoryService(HistoryRepository repo, OptimizerDiagnosticsService diagnostics,
             EarningsRepository earnings, boolean ungeklemmteQuoten) {
         this(repo, diagnostics, earnings, null, ungeklemmteQuoten);
@@ -76,6 +80,23 @@ public class HistoryService {
         this.earnings = earnings;
         this.vorgaben = vorgaben;
         this.ungeklemmteQuoten = ungeklemmteQuoten;
+    }
+
+    @Autowired(required = false)
+    void setLage(LageDienst lage) {
+        this.lage = lage;
+    }
+
+    /**
+     * Bis wann Messwerte zu erwarten sind. Solange die Anlage nachliefert, sind die Werte nach dem letzten nicht
+     * verloren, sondern unterwegs: sie sind dann weder eine Datenlücke noch ein stilles Gerät. Fehlt nach dem
+     * Aufholen noch etwas, zählt es wieder als Lücke.
+     */
+    private Instant erwartetBis(UUID siteId, HistoryRepository.CoverageRow row, Instant now) {
+        if (lage == null || row == null || row.siteLast() == null || !lage.liefertNach(siteId)) {
+            return now;
+        }
+        return min(now, row.siteLast().plus(COVERAGE_RESOLUTION).plus(ROLLUP_LAG));
     }
 
     public HistoryDto history(UUID siteId, String biddingZone, HistoryRange range, LocalDate at) {
@@ -148,7 +169,7 @@ public class HistoryService {
         // Markern.
         HistoryRepository.CoverageRow coverageRow =
                 repo.coverage(siteId, window.from(), window.to());
-        HistoryCoverageDto coverage = coverage(coverageRow, window, Instant.now());
+        HistoryCoverageDto coverage = coverage(coverageRow, window, erwartetBis(siteId, coverageRow, Instant.now()));
 
         // Die Vorgaben werden EINMAL gelesen: als Ereignisse in der Spur und als Zählung „Nach Art“.
         Vorgaben v = vorgaben(siteId, window);

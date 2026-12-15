@@ -1,9 +1,12 @@
 package com.voltpilot.api.uems;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.voltpilot.api.TestDatenbank;
+import com.voltpilot.api.lage.LageDienst;
 import com.voltpilot.api.measurement.MeasurementCatalog;
 import java.sql.Timestamp;
 import java.time.Instant;
@@ -121,5 +124,35 @@ class BefundEinsHerzschlagTest {
 
         assertThat(offeneBoxLuecken(b.tenant(), b.device()))
                 .as("unverändert: schweigt die Box ganz, bleibt die Lücke bestehen").isEqualTo(1);
+    }
+
+    /** Während einer Störung bei VoltPilot hört niemand eine Box: das ist keine Lücke der Box. */
+    @Test
+    void waehrendEinerStoerungBeiVoltPilotBeginntKeineBoxLuecke() {
+        LageDienst lage = mock(LageDienst.class);
+        LueckenMelder hoertMit = new LueckenMelder(admin, new MeasurementCatalog(new ObjectMapper()), 50, 40, 20_000);
+        hoertMit.setLage(lage);
+        Box zurueck = box("Meldet sich danach wieder GmbH");
+        Box weg = box("Ist wirklich weg GmbH");
+        Instant t0 = Instant.now().minus(1, ChronoUnit.DAYS);
+        herzschlag(zurueck.device(), t0);
+        herzschlag(weg.device(), t0);
+        hoertMit.lauf(t0);
+
+        when(lage.boxUrteilOffen()).thenReturn(true);
+        hoertMit.lauf(t0.plusSeconds(3600));
+        assertThat(offeneBoxLuecken(zurueck.tenant(), zurueck.device())).isZero();
+        assertThat(offeneBoxLuecken(weg.tenant(), weg.device())).isZero();
+
+        when(lage.boxUrteilOffen()).thenReturn(false);
+        herzschlag(zurueck.device(), t0.plusSeconds(7200));
+        hoertMit.lauf(t0.plusSeconds(7500)); // der Melder liest Eingänge erst nach einer Sicherheitsfrist
+        assertThat(offeneBoxLuecken(zurueck.tenant(), zurueck.device())).isZero();
+        assertThat(offeneBoxLuecken(weg.tenant(), weg.device())).as("schweigt sie danach immer noch, zählt es")
+                .isEqualTo(1);
+        assertThat(admin.queryForObject("SELECT von FROM messreihe_ereignis WHERE device_id = ? AND art = 'data_gap'",
+                Timestamp.class, weg.device()).toInstant())
+                .as("ab ihrem letzten Eingang, nicht ab dem Ende der Störung")
+                .isBetween(t0.minusSeconds(1), t0.plusSeconds(1));
     }
 }

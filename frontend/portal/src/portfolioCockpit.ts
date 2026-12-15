@@ -40,7 +40,8 @@ import { geldWort, speicherAussage, type SpeicherAussage } from './speicherAussa
 import { flotteMitBestand } from './steuerungZeitraum';
 import { batteryState, deriveBatteryKw, gridState } from './live';
 import { activeModes } from './surface';
-import { portfolioSurfaceInput, siteSoc, siteStatus } from './portfolio';
+import { lageBild, lageZeile } from './lage';
+import { portfolioSurfaceInput, siteSoc, siteStatus, STOERUNG_SATZ, STOERUNG_VOLTPILOT, WERTE_FEHLEN } from './portfolio';
 import { aggregatLiefertDaten, type AggregatErgebnis, type LiefertDatenZustand } from './uemsZustand';
 
 // ---------------------------------------------------------------------------
@@ -488,6 +489,8 @@ export function portfolioKennzahlen(
 export function liefertDatenZustand(site: OverviewSite): LiefertDatenZustand {
   switch (siteStatus(site).label) {
     case 'Online':
+    // Die Anlage liefert, nur VoltPilot nimmt gerade nichts an.
+    case STOERUNG_VOLTPILOT:
       return 'liefert';
     case 'Wartet auf Daten':
       return 'wartet_auf_erste_daten';
@@ -604,18 +607,17 @@ export function flottenAussage(
 ): FleetSentence {
   if (sites.length === 0) return { tone: 'off', text: 'Noch keine Anlage angelegt.' };
   const gesamt = sites.length;
-  const online = sites.filter((s) => siteStatus(s).tone === 'ok').length;
-  const stumm = sites.filter((s) => siteStatus(s).label === 'Meldet sich nicht');
-  const wartet = sites.filter((s) => siteStatus(s).label === 'Wartet auf Daten');
-
-  if (online === gesamt) {
-    return { tone: 'ok', text: gesamt === 1 ? '1 Anlage online' : `Alle ${gesamt} Anlagen online` };
-  }
-
-  const teile = [`${online} von ${gesamt} Anlagen online`];
+  const status = sites.map(siteStatus);
   const hinweis = flottenHinweis(sites, now);
+  if (status.some((s) => s.label === STOERUNG_VOLTPILOT)) return { tone: 'warn', text: STOERUNG_SATZ };
+  // Eine Anlage ohne neue Werte ist trotzdem verbunden.
+  const online = status.filter((s) => s.tone === 'ok' || s.label === WERTE_FEHLEN).length;
+  const teile = [
+    online < gesamt ? `${online} von ${gesamt} Anlagen online` : gesamt === 1 ? '1 Anlage online' : `Alle ${gesamt} Anlagen online`,
+  ];
   if (hinweis) teile.push(hinweis);
-  return { tone: stumm.length > 0 || wartet.length > 0 ? 'warn' : 'off', text: teile.join(' · ') };
+  const tone = status.some((s) => s.tone === 'warn') ? 'warn' : online < gesamt ? 'off' : 'ok';
+  return { tone, text: teile.join(' · ') };
 }
 
 /**
@@ -624,8 +626,15 @@ export function flottenAussage(
  * der Unternehmens- und Standort-Übersicht hängt ihn an ihre Datenlage.
  */
 export function flottenHinweis(sites: readonly OverviewSite[], now: Date = new Date()): string | null {
+  if (sites.some((s) => siteStatus(s).label === STOERUNG_VOLTPILOT)) return STOERUNG_SATZ;
   const stumm = sites.filter((s) => siteStatus(s).label === 'Meldet sich nicht');
   if (stumm.length > 0) return stummSatz(stumm, now);
+  const ohneWerte = sites.filter((s) => siteStatus(s).label === WERTE_FEHLEN);
+  if (ohneWerte.length > 0) {
+    return ohneWerte.length === 1
+      ? `${ohneWerte[0].name}: ${lageZeile(lageBild(ohneWerte[0].lage), now)}`
+      : `${ohneWerte.length} Anlagen liefern keine Werte (${namenListe(ohneWerte.map((s) => s.name))})`;
+  }
   const wartet = sites.filter((s) => siteStatus(s).label === 'Wartet auf Daten');
   if (wartet.length > 0) return wartetSatz(wartet);
   const ohne = sites.filter((s) => siteStatus(s).label === 'Kein Gerät');
@@ -1004,10 +1013,12 @@ function ladestandStand(site: OverviewSite, now: Date): string | null {
 
 /** Reihenfolge des Zustands: was Aufmerksamkeit braucht, steht oben. */
 const ZUSTAND_RANG: Record<string, number> = {
+  [STOERUNG_VOLTPILOT]: 0,
   'Meldet sich nicht': 0,
-  'Wartet auf Daten': 1,
-  'Kein Gerät': 2,
-  Online: 3,
+  [WERTE_FEHLEN]: 1,
+  'Wartet auf Daten': 2,
+  'Kein Gerät': 3,
+  Online: 4,
 };
 
 /**
@@ -1089,7 +1100,10 @@ function zeileVon(
     monatEur: ctx.earnings?.steuerungMonatMitBestandEur ?? null,
     zustand: {
       wort: status.label,
-      alter: status.tone === 'ok' ? null : seitDauer(site.lastSeenAt, ctx.now),
+      alter:
+        status.tone === 'ok' || status.label === STOERUNG_VOLTPILOT
+          ? null
+          : seitDauer(status.label === WERTE_FEHLEN ? (site.lage?.standBis ?? null) : site.lastSeenAt, ctx.now),
       ton: status.tone,
     },
   };
@@ -1149,6 +1163,8 @@ export function lebensZeile(
 ): string | null {
   if (status.label === 'Kein Gerät') return 'Noch kein Gerät verbunden';
   if (status.label === 'Wartet auf Daten') return 'Wartet auf die ersten Daten';
+  const lage = lageZeile(lageBild(site.lage), now);
+  if (lage) return lage;
   if (status.label === 'Meldet sich nicht') {
     const alter = seitDauer(site.lastSeenAt, now);
     return `meldet sich ${alter ? `${alter} ` : ''}nicht`;

@@ -91,6 +91,14 @@ voltpilot:
       pause-start: ${WRITER_RETRY_PAUSE_START:1s}
       pause-hoechstens: ${WRITER_RETRY_PAUSE_MAX:30s}
       versuche-unbekannt: ${WRITER_RETRY_UNKNOWN_ATTEMPTS:8}
+  # Wie weit der Schreibweg ist, je Thema und Partition (com.voltpilot.writer.SchreibwegFortschritt,
+  # Tabelle schreibweg_fortschritt der api): daran unterscheidet das Portal "VoltPilot holt auf" von
+  # "die Anlage liefert nichts". Den Rueckstand liest es ueber denselben Broker-Blick wie die Metrik
+  # darunter; ist die aus, meldet es nur den letzten Datensatz. Vorgabe AN, Not-Aus
+  # VOLTPILOT_SCHREIBWEG_FORTSCHRITT_ENABLED=false.
+  schreibweg-fortschritt:
+    enabled: ${VOLTPILOT_SCHREIBWEG_FORTSCHRITT_ENABLED:true}
+    interval-ms: ${VOLTPILOT_SCHREIBWEG_FORTSCHRITT_INTERVAL_MS:10000}
   # Kafka-consumer-lag observability (com.voltpilot.writer.KafkaLagMetricsCollector,
   # scout vp-scale-readiness-p4 §5.1/§6.3): the backlog of the telemetry consumer
   # group per topic, so a store-and-forward replay burst is visible BEFORE the

@@ -161,6 +161,12 @@ export interface RowStatus {
   tone: 'ok' | 'warn' | 'off';
 }
 
+export const STOERUNG_VOLTPILOT = 'Störung bei VoltPilot';
+export const WERTE_FEHLEN = 'Werte fehlen';
+
+/** Der eine Satz über mehrere Anlagen, solange die Störung bei uns liegt. */
+export const STOERUNG_SATZ = `${STOERUNG_VOLTPILOT}: Ihre Werte kommen gerade verspätet an`;
+
 /**
  * The compact status badge for a portfolio table row - the fleet liveness rules
  * (fleet.ts) reduced to a one-word verdict: a silent device is amber, a device
@@ -171,9 +177,16 @@ export function siteStatus(site: OverviewSite): RowStatus {
   if (site.deviceCount === 0) {
     return { label: 'Kein Gerät', tone: 'off' };
   }
+  // Die Lage zuerst (`lage.ts`): während einer Störung bei VoltPilot sagt das Schweigen einer Box nichts über sie.
+  if (site.lage?.zustand === 'stoerung_voltpilot') {
+    return { label: STOERUNG_VOLTPILOT, tone: 'warn' };
+  }
   const stale = site.deviceCount - site.onlineCount - site.waitingCount;
   if (stale > 0) {
     return { label: 'Meldet sich nicht', tone: 'warn' };
+  }
+  if (site.lage?.zustand === 'werte_fehlen') {
+    return { label: WERTE_FEHLEN, tone: 'warn' };
   }
   if (site.onlineCount === 0 && site.waitingCount > 0) {
     return { label: 'Wartet auf Daten', tone: 'warn' };

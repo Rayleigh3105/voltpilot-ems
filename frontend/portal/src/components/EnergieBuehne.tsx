@@ -8,7 +8,9 @@ import type { AnlagenSub } from '../nav';
 import { showTechnicalLayer } from '../rollen';
 import type { ErzeugerBuehne } from '../erzeuger';
 import type { JetztFluss } from '../flussJetzt';
-import { lueckenSatz, widerspruchSatz, type FlussBilanz } from '../flussBilanz';
+import { standTime } from '../datenAlter';
+import type { VerlaufStand } from '../lage';
+import { lueckenSatz, teilSatz, widerspruchSatz, type AelterePosten, type FlussBilanz } from '../flussBilanz';
 import { erzeugungListe, kuerzen, ohneAufteilung, rollenListe, verbrauchListe, type Liste } from '../flussListen';
 import {
   herkunftMoment,
@@ -76,6 +78,8 @@ export function EnergieBuehne({
   bilanz = null,
   seite = null,
   direktvermarktungChip = null,
+  stand = JETZT_LIVE,
+  verlauf = null,
 }: {
   jetzt: JetztFluss;
   stale?: boolean;
@@ -117,6 +121,14 @@ export function EnergieBuehne({
   seite?: ReactNode;
   /** §7.3 Stelle 3: der ruhige Chip am Netz-Knoten, nur solange die Partner-Grenze unter 100 % liegt. */
   direktvermarktungChip?: string | null;
+  /**
+   * Von wann die Werte von „jetzt“ sind (`liveWerte.ts`). „Live“ steht nur neben frischen Werten; sonst nennen Uhr und
+   * Marke den Stand und der Satz behauptet nichts über diesen Moment. `null` = noch unbekannt, dann steht keine Marke
+   * da. Ohne Angabe (Prüfbühnen) gelten die Werte als live.
+   */
+  stand?: BuehnenStand | null;
+  /** Bis wohin die Tageswerte reichen, solange das nicht „bis jetzt“ ist (`lage.ts`). */
+  verlauf?: VerlaufStand | null;
 }) {
   const [ansicht, setAnsicht] = useState<Ansicht>('jetzt');
   const [gewaehlt, setGewaehlt] = useState<number | null>(null);
@@ -193,6 +205,10 @@ export function EnergieBuehne({
     werteKarte = { ...werteKarte, batt: werteKarte.batt ?? 0 };
   }
   const heute = ansicht === 'heute';
+  // Erzeugeranlage: das Bild der Steuerung kennt seine Messzeit selbst.
+  const standUm = erzeuger
+    ? erzeuger.standMs != null ? new Date(erzeuger.standMs) : null
+    : stand && !stand.live ? new Date(stand.ts) : null;
   const texte = knotenTexte({
     ansicht,
     zeit,
@@ -212,11 +228,27 @@ export function EnergieBuehne({
     texte.load = { ...texte.load, zeilen: lastZeilen, aria: `${k.lastName}: ${texte.load.wert}, ${lastZeilen.join(', ')}` };
     if (live && k.netzZeile) texte.grid = { ...texte.grid, zeilen: [k.netzZeile], aria: `Netz: ${texte.grid.wert}, ${k.netzZeile}` };
   }
-  const uhr = !tag || (q === jetztQ && !heute) ? uhrText(now) : heute && q === jetztQ ? uhrText(now) : uhrzeit(v?.start ?? now.getTime());
   const jetztLive = zeit === 'live' && !heute;
+  // „06:24 Uhr“, solange die Werte von „jetzt“ nicht von jetzt sind.
+  const standZeit = jetztLive && standUm != null ? standTime(standUm.toISOString(), now) : null;
+  const tagBis = verlauf != null && verlauf.bis < now ? verlauf.bis : now;
+  const uhr = jetztLive
+    ? uhrText(standUm ?? now)
+    : !tag || q === jetztQ || (heute && (v?.start ?? 0) > tagBis.getTime())
+      ? uhrText(tagBis)
+      : uhrzeit(v?.start ?? now.getTime());
+  if (jetztLive && !erzeuger && stand?.aeltere) {
+    // Was der Herzschlag nicht trägt, behält seinen letzten Wert und sagt, von wann er ist.
+    const von = `Stand ${standTime(stand.aeltere.ts, now)}`;
+    const alt = knotenTexte({ ansicht, zeit, werte: { pv: null, load: null, batt: null, grid: null, ...stand.aeltere.werte }, energie, socPct, zielKw: null });
+    for (const rolle of Object.keys(stand.aeltere.werte) as Rolle[]) {
+      texte[rolle] = { ...alt[rolle], zeilen: [...alt[rolle].zeilen, von], aria: `${alt[rolle].aria}, ${von}`, alt: true };
+    }
+  }
   const widerspruch = jetztLive && !erzeuger && bilanz && !bilanz.stimmig ? widerspruchSatz(werteKarte) : null;
   const luecke = jetztLive && !erzeuger && bilanz ? lueckenSatz(bilanz.luecken) : null;
-  const satzText = erzeuger && jetztLive ? erzeuger.satz : widerspruch ?? satz({
+  const teil = jetztLive && !erzeuger && stand?.aeltere ? teilSatz(werteKarte) : null;
+  const satzText = erzeuger && jetztLive ? erzeuger.satz : standZeit ? `Letzter Stand von ${standZeit}.` : widerspruch ?? satz({
       betrieb,
       ansicht,
       zeit,
@@ -229,7 +261,7 @@ export function EnergieBuehne({
       // Jetzt steht der Preis in der Börsenpreis-Zeile; nur eine andere
       // Viertelstunde nennt ihren Preis im Satz.
       preisCt: q === jetztQ ? null : preisCt,
-    }) ?? (zeit === 'plan' ? 'Für diese Viertelstunde liegt kein vollständiger Plan vor.' : 'Für diesen Moment fehlen Messwerte; das Cockpit rechnet keine Aufteilung aus.');
+    }) ?? teil ?? (zeit === 'plan' ? 'Für diese Viertelstunde liegt kein vollständiger Plan vor.' : 'Für diesen Moment fehlen Messwerte; das Cockpit rechnet keine Aufteilung aus.');
   const rolle = v?.rolle && ROLLEN.has(v.rolle) ? roleLabel(v.rolle as SlotRole, planKind) : null;
   // Die Plan-Tätigkeit steht IN der Marke (keine zweite Plakette, die den Umschalter verdrängt).
   // Jetzt nennt sie die Fahrplan-Zeile; eine gemessene Viertelstunde sagt „Plan:“, denn die
@@ -240,7 +272,7 @@ export function EnergieBuehne({
     : zeit === 'plan'
       ? planWort ? `Plan · ${planWort}` : 'Plan und Prognose'
       : zeit === 'live'
-        ? 'Live'
+        ? standZeit ? `Stand ${standZeit}` : 'Live'
         : planWort ? `gemessen · Plan: ${planWort}` : 'gemessen';
 
   // --- Listen „im Detail“ ---------------------------------------------------
@@ -250,11 +282,13 @@ export function EnergieBuehne({
   // Bei einer Erzeugeranlage steht hier die Erzeugung je Einheit (Motor, Wechselrichter) - nur jetzt.
   // Mit Verbrauchs-Zuordnung ist IHR Wert der Verbrauch am Knoten - dann steht auch unter dem Fluss
   // ihre Aufschlüsselung (wie im Blatt), nie das Haus der Box mit einer anderen Summe.
-  const rollenVerbrauch = jetztLive && !erzeuger ? rollenListe(rollen?.load) : null;
+  const ohneGeraete = jetztLive && !erzeuger && stand?.ohneGeraete === true;
+  const rollenVerbrauch = jetztLive && !erzeuger && !ohneGeraete ? rollenListe(rollen?.load) : null;
   // Ohne aktuellen Hauswert gibt es keine Aufschlüsselung davon (der Grund steht unter dem Satz).
   const hausFehlt = jetztLive && bilanz?.luecken.some((l) => l.rolle === 'load') === true;
   let vListe: Liste | null;
-  if (erzeuger) vListe = zeit === 'live' && !heute ? erzeuger.liste : null;
+  if (ohneGeraete) vListe = null;
+  else if (erzeuger) vListe = zeit === 'live' && !heute ? erzeuger.liste : null;
   else if (rollenVerbrauch) vListe = { ...rollenVerbrauch, zeilen: kuerzen(rollenVerbrauch.zeilen, max, 'Verbraucher', false) };
   else if (heute || zeit === 'live') {
     // `werteKarte.load` statt `werte.load`: sonst zeigte „Verbrauch im Detail“ einen anderen
@@ -299,10 +333,15 @@ export function EnergieBuehne({
             </button>
           ))}
         </div>
-        <span className={`vp-eb-marke is-${heute ? 'heute' : zeit}`}>
-          {zeit === 'live' && !heute && <i aria-hidden="true" />}
-          {marke}
-        </span>
+        {jetztLive && !erzeuger && stand == null ? (
+          // Von wann die Werte sind, kommt mit der Übersicht: bis dahin hält die Marke nur ihren Platz.
+          <span className="vp-eb-marke" style={{ visibility: 'hidden' }} aria-hidden="true">Live</span>
+        ) : (
+          <span className={`vp-eb-marke is-${heute ? 'heute' : standZeit ? 'stand' : zeit}`}>
+            {jetztLive && !standZeit && <i aria-hidden="true" />}
+            {marke}
+          </span>
+        )}
       </div>
       <p className="vp-eb-satz" aria-live="polite">{satzText}</p>
       {luecke && <p className="vp-eb-luecke">{luecke}</p>}
@@ -318,7 +357,7 @@ export function EnergieBuehne({
         gridKw={werteKarte.grid}
         zielKw={betrieb === 'spitze' ? zielKw : null}
         reserveProzent={reserveProzent}
-        stale={stale || (erzeuger?.veraltet ?? false)}
+        stale={stale || (erzeuger?.veraltet ?? false) || standZeit != null}
         symbol={erzeuger?.knoten.symbol === 'motor' ? 'motor' : 'sonne'}
         onKnoten={(r, el) => oeffne(r, el)}
       />
@@ -346,6 +385,7 @@ export function EnergieBuehne({
             heute={heute}
             zielKw={betrieb === 'spitze' ? zielKw : null}
             vorgaben={erzeuger?.vorgaben ?? null}
+            folgtAb={verlauf?.folgt ? verlauf.bis : null}
             onQ={waehle}
           />
           {/* Ein Tipp trifft am Telefon nur auf etwa ± 45 Minuten genau; ‹ › gehen je eine Viertelstunde. */}
@@ -390,7 +430,7 @@ export function EnergieBuehne({
         zeit={zeit}
         uhr={uhr}
         tag={tag}
-        jetztUhr={uhrText(now)}
+        jetztUhr={uhrText(tagBis)}
         hatSpeicher={!erzeuger}
         lastName={erzeuger?.knoten.lastName}
       />
@@ -411,10 +451,12 @@ export function EnergieBuehne({
             heute={heute}
             zeit={zeit}
             uhr={uhr}
-            verbrauch={verbrauch}
-            pv={pv}
+            vonJetzt={standZeit == null}
+            ohneGeraete={ohneGeraete}
+            verbrauch={ohneGeraete ? null : verbrauch}
+            pv={ohneGeraete ? null : pv}
             weitereErzeuger={bilanz?.weitereErzeuger ?? []}
-            rollen={rollen}
+            rollen={ohneGeraete ? null : rollen}
             zielKw={zielKw}
             rolle={rolle}
             erzeuger={erzeuger}
@@ -504,6 +546,19 @@ function ZahlenAlsListe({
     </details>
   );
 }
+
+/** Von wann die Werte von „jetzt“ sind, und was davon älter ist als der Rest. */
+export interface BuehnenStand {
+  live: boolean;
+  /** Messzeit der gezeigten Werte. */
+  ts: string;
+  /** Es gibt nur die Werte der Anlage: die Zahlen je Gerät sind von damals und ergäben daneben eine falsche Summe. */
+  ohneGeraete?: boolean;
+  /** Knoten, deren Zahl älter ist: ihr letzter Wert und seine Messzeit. */
+  aeltere?: { werte: AelterePosten; ts: string } | null;
+}
+
+const JETZT_LIVE: BuehnenStand = { live: true, ts: '' };
 
 function uhrText(d: Date): string {
   return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
@@ -623,6 +678,8 @@ function BlattInhalt({
   heute,
   zeit,
   uhr,
+  vonJetzt = true,
+  ohneGeraete = false,
   verbrauch,
   pv,
   weitereErzeuger = [],
@@ -640,6 +697,10 @@ function BlattInhalt({
   heute: boolean;
   zeit: Zeitbezug;
   uhr: string;
+  /** Die Werte von „jetzt“ sind wirklich von jetzt; sonst nennt das Blatt ihren Stand. */
+  vonJetzt?: boolean;
+  /** Die Zahlen je Gerät sind noch unterwegs. */
+  ohneGeraete?: boolean;
   verbrauch: VerbrauchKomposition | null;
   pv: PvComposition | null;
   /** Mit PV-Zuordnung: die Erzeuger, die sie nicht erfasst - sie zählen mit ihrer eigenen Messung. */
@@ -651,7 +712,7 @@ function BlattInhalt({
   onOpenSub?: (sub: AnlagenSub) => void;
 }) {
   const f = heute ? kwh : kw;
-  const wann = heute ? `bis ${uhr}` : zeit === 'plan' ? `Plan ${uhr}` : zeit === 'live' ? `jetzt ${uhr}` : `gemessen ${uhr}`;
+  const wann = heute ? `bis ${uhr}` : zeit === 'plan' ? `Plan ${uhr}` : zeit === 'live' ? `${vonJetzt ? 'jetzt' : 'Stand'} ${uhr}` : `gemessen ${uhr}`;
   const kpi = (l: string, w: string) => (
     <div className="vp-eb-kpi"><span>{l}</span><b>{w}</b></div>
   );
@@ -687,6 +748,7 @@ function BlattInhalt({
             : rollenListe(rollen?.pv, weitereErzeuger) ?? erzeugungListe(pv, { max: Number.MAX_SAFE_INTEGER });
           return liste ? <ListeBlock liste={liste} className="vp-rolle-pv" /> : null;
         })()}
+        {ohneGeraete && <p className="vp-eb-note">Die Zahlen je Gerät werden noch nachgeliefert.</p>}
         {zeit === 'plan' && <p className="vp-eb-note">Die Prognose gilt für die ganze Anlage, nicht je Fläche.</p>}
         {zeit === 'gemessen' && !heute && <p className="vp-eb-note">Die Aufteilung je Gerät gibt es nur für jetzt.</p>}
         {weiter}
@@ -726,6 +788,7 @@ function BlattInhalt({
             });
           return liste ? <ListeBlock liste={liste} className="vp-rolle-consumer" /> : null;
         })()}
+        {ohneGeraete && <p className="vp-eb-note">Die Zahlen je Gerät werden noch nachgeliefert.</p>}
         {zeit === 'plan' && <p className="vp-eb-note">Für den Plan gibt es keine Aufteilung je Gerät.</p>}
         {zeit === 'gemessen' && !heute && <p className="vp-eb-note">Die Aufteilung je Gerät gibt es nur für jetzt und heute.</p>}
         <p className="vp-eb-note">

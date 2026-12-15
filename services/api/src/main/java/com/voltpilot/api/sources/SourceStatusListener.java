@@ -159,10 +159,13 @@ public class SourceStatusListener extends Rueckmeldeweg {
             if (id.isBlank()) {
                 continue;
             }
-            rows.add(new SourceRow(id, e.path("kind").asText("source"), textOrNull(e, "role"),
+            String kind = e.path("kind").asText("source");
+            // Der Ladestand steht oben in der Nachricht, nicht am Messpunkt: er gehört dem Haupt-Wechselrichter.
+            rows.add(new SourceRow(id, kind, textOrNull(e, "role"),
                     textOrNull(e, "label"), textOrNull(e, "brand"), textOrNull(e, "model"),
                     optDouble(e, "pv_kw"), optDouble(e, "power_kw"), optDouble(e, "load_kw"),
-                    health(e), optInstant(e, "read_at"), bms(e)));
+                    health(e), optInstant(e, "read_at"), bms(e),
+                    "primary".equals(kind) ? ladestand(json) : null));
         }
         TenantContext.set(tenantId);
         try {
@@ -230,6 +233,12 @@ public class SourceStatusListener extends Rueckmeldeweg {
     private static Double optDouble(JsonNode node, String field) {
         JsonNode v = node.get(field);
         return (v == null || v.isNull() || !v.isNumber()) ? null : v.asDouble();
+    }
+
+    /** {@code soc_pct} des Herzschlags; außerhalb von 0 bis 100 ist es kein Ladestand. */
+    private static Double ladestand(JsonNode json) {
+        Double soc = optDouble(json, "soc_pct");
+        return soc == null || soc < 0 || soc > 100 ? null : soc;
     }
 
     private static Instant optInstant(JsonNode node, String field) {

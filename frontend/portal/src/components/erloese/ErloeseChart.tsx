@@ -1,5 +1,5 @@
 import { useRef } from 'react';
-import { AXIS, BAR, FILL, STROKE, ghostItem, ghostLine, withAlpha, NARROW_PX } from '../../chartStyle';
+import { AXIS, BAR, FILL, STROKE, folgtFlaeche, folgtWort, ghostItem, ghostLine, withAlpha, NARROW_PX } from '../../chartStyle';
 import { chartTheme } from '../../chartTheme';
 import { kopf, notizZeile, tooltip, TOOLTIP_CSS, wertZeile } from '../../chartTooltip';
 import { zeigerSchwebt } from '../../chartFokus';
@@ -27,6 +27,7 @@ export type ErloeseModus = 'saeulen' | 'kumuliert';
 
 const BAND_TEXT: Record<LeerBand['art'], (n: number) => string> = {
   luecke: (n) => (n > 1 ? 'keine Messwerte' : ''),
+  folgt: (n) => (n > 2 ? 'wird nachgeliefert' : n > 1 ? 'folgt' : ''),
   zukunft: (n) => (n > 2 ? 'noch offen' : ''),
   vorher: (n) => (n > 2 ? 'vor Messbeginn' : ''),
 };
@@ -107,13 +108,14 @@ export function ErloeseChart({
           return [
             {
               xAxis: b.von,
-              itemStyle: { color: b.art === 'luecke' ? withAlpha(t.axis, 0.12) : withAlpha(t.axis, 0.05) },
+              itemStyle: { color: b.art === 'folgt' ? folgtFlaeche(t) : withAlpha(t.axis, b.art === 'luecke' ? 0.12 : 0.05) },
               label: {
                 show: !!text,
                 position: 'insideTop',
                 color: t.axis,
                 fontSize: AXIS.fontSize,
                 fontFamily: t.font,
+                ...(b.art === 'folgt' ? folgtWort(t) : {}),
                 formatter: text,
               },
             },
@@ -129,6 +131,7 @@ export function ErloeseChart({
         if (z.zustand === 'zukunft') return tooltip(titel, notizZeile(t.axis, 'liegt in der Zukunft'));
         if (z.zustand === 'vorher') return tooltip(titel, notizZeile(t.axis, 'vor Messbeginn'));
         if (z.zustand === 'luecke') return tooltip(titel, notizZeile(t.axis, 'keine Messwerte'));
+        if (z.zustand === 'folgt') return tooltip(titel, notizZeile(t.nachlieferungTinte, 'wird nachgeliefert'));
         if (modus === 'kumuliert') {
           return tooltip(
             titel,

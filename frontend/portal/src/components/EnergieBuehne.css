@@ -322,6 +322,9 @@
   transform: translateY(-50%);
   white-space: normal;
 }
+.vp-lp-lab.is-alt b {
+  color: var(--vp-c-muted-fg, #475569);
+}
 .vp-lp-lab.e {
   text-align: right;
 }
@@ -540,6 +543,11 @@ a.vp-eb-zeile {
   stroke: var(--vp-surface, #fff);
   stroke-width: 3px;
   stroke-linejoin: round;
+}
+/* Die Messwerte dieser Zeit sind noch unterwegs. */
+.vp-tl-folgt-lbl {
+  fill: var(--vp-action);
+  font-weight: 600;
 }
 .vp-tl-ax {
   font-weight: 500;

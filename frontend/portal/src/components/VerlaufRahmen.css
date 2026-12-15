@@ -77,6 +77,9 @@
   color: var(--vp-text-dark);
   font-weight: var(--vp-c-fw-600);
 }
+.vp-vr-status-rest.ton-nachlieferung b {
+  color: var(--vp-action);
+}
 .vp-vr-status-sep {
   color: var(--vp-gray);
 }

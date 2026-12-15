@@ -11,6 +11,7 @@ import com.voltpilot.api.geraete.BoxAusbauenService;
 import com.voltpilot.api.history.HistoryRange;
 import com.voltpilot.api.history.HistoryService;
 import com.voltpilot.api.history.Zeitraum;
+import com.voltpilot.api.lage.LageDienst;
 import com.voltpilot.api.optimizer.SchedulePricingService;
 import com.voltpilot.api.preis.PreisZuleitung;
 import com.voltpilot.api.repo.DeviceRepository;
@@ -56,6 +57,7 @@ import com.voltpilot.api.web.dto.PricePointDto;
 import com.voltpilot.api.web.dto.PriceSeriesDto;
 import com.voltpilot.api.web.dto.ControlStatusDto;
 import com.voltpilot.api.web.dto.CurtailmentStatusDto;
+import com.voltpilot.api.web.dto.LageDto;
 import com.voltpilot.api.web.dto.SchedulePlanDto;
 import com.voltpilot.api.web.dto.SiteDeletionPreviewDto;
 import com.voltpilot.api.web.dto.SiteDetailDto;
@@ -950,6 +952,26 @@ public class SiteController {
         geltungsbereich.requireSite(siteId);
         List<SiteSourceDto> quellen = sourceStatus.forSite(siteId);
         return steuerungen == null ? quellen : steuerungen.inQuellen(siteId, quellen, Instant.now());
+    }
+
+    /**
+     * Die eine Lage der Anlage ({@code docs/agents/root/lage-der-anlage.md}) - dieselbe wie in der Übersicht, für
+     * jede Seite der Anlage. Sie kommt aus dem Speicher: das Portal fragt im Takt der Live-Werte.
+     *
+     * <p>204 = keine Aussage (noch keine Werte, oder der Takt der Lage steht).
+     */
+    @GetMapping("/{siteId}/lage")
+    public ResponseEntity<LageDto> lage(@PathVariable UUID siteId) {
+        geltungsbereich.requireSite(siteId);
+        LageDto l = lage == null ? null : lage.fuer(siteId);
+        return l == null ? ResponseEntity.noContent().build() : ResponseEntity.ok(l);
+    }
+
+    private LageDienst lage;
+
+    @Autowired(required = false)
+    void setLage(LageDienst lage) {
+        this.lage = lage;
     }
 
     private AnlagensteuerungLesung steuerungen;

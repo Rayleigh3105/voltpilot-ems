@@ -28,6 +28,7 @@
 import type { Site } from './api';
 import { zoneLabel } from './format';
 import { healthBadge, type HealthBadgeState } from './health';
+import type { LageAnsage } from './lage';
 import { deviceHealthForSite, type DevicesSnapshot } from './liveness';
 import type { VpOption, VpPunkt } from './picker/optionen';
 
@@ -36,7 +37,7 @@ export const ALLE_ANLAGEN = '__all__';
 
 /** Der Zustands-Punkt zum Gesundheits-Urteil. */
 export function punktFuer(state: HealthBadgeState | null): VpPunkt | null {
-  if (state === 'ok') return 'ok';
+  if (state === 'ok' || state === 'nachlieferung') return 'ok';
   if (state === 'warnung') return 'warn';
   if (state === 'hinweis') return 'off';
   return null;
@@ -78,6 +79,8 @@ export interface AnlagenWahlEingabe {
    * Kopfzeile dort nur den Anlagennamen trägt. Absent = wie heute.
    */
   rueckwege?: VpOption[];
+  /** Die Lage der geöffneten Anlage (`LageKontext.tsx`), damit Abzeichen und Zeile dasselbe sagen. */
+  lage?: { siteId: string; ansage: LageAnsage | null } | null;
   now?: number;
 }
 
@@ -94,6 +97,7 @@ export function anlagenOptionen({
   mitFlotte,
   flottenLabel = 'Alle Anlagen',
   rueckwege,
+  lage = null,
   now = Date.now(),
 }: AnlagenWahlEingabe): VpOption[] {
   // Der Ort steht nur da, wo er unterscheidet - siehe Kopf dieser Datei.
@@ -102,7 +106,9 @@ export function anlagenOptionen({
 
   const zeilen: VpOption[] = sites.map((s) => {
     const counts = deviceHealthForSite(devices, s.id, now);
-    const badge = counts ? healthBadge({ devices: counts }) : null;
+    // Eine Störung bei VoltPilot trifft alle Anlagen; jede andere Lage gehört der geöffneten.
+    const ansage = lage && (lage.siteId === s.id || lage.ansage?.art === 'stoerung_voltpilot') ? lage.ansage : null;
+    const badge = counts ? healthBadge({ devices: counts, lage: ansage }) : null;
     const ort = ortZeigen ? zoneLabel(s.biddingZone) : null;
     return {
       value: s.id,

@@ -104,6 +104,8 @@ import {
   type EbenenLesemodell,
 } from './ebenenNav';
 import { healthBadge, sameHealthFacts, type AnlageHealthFacts } from './health';
+import { lageAnsage } from './lage';
+import { LageKontext, useLageQuelle } from './LageKontext';
 import { deviceHealthForSite, LIVENESS_POLL_MS } from './liveness';
 import { anlagenOptionen } from './anlagenWahl';
 import {
@@ -1106,6 +1108,9 @@ function UnifiedPortal() {
     return () => window.removeEventListener('vp-geraet-verbunden', neu);
   }, [refreshDevices]);
 
+  // Die eine Lage der geöffneten Anlage: Abzeichen, Cockpit und Verlauf lesen dieselbe.
+  const lageZugang = useLageQuelle(tenantReady ? (shellSite?.id ?? null) : null);
+
   // Device liveness of the Anlage in scope, judged against the moment the
   // server answered - never against a clock that ran past a snapshot we could
   // not refresh (`liveness.ts` carries the full rule).
@@ -1200,6 +1205,7 @@ function UnifiedPortal() {
           // also tragen sie DASSELBE Wort.
           flottenLabel: flotte,
           rueckwege,
+          lage: { siteId: shellSite.id, ansage: lageAnsage(lageZugang.bild, new Date()) },
         }),
         onSelectSite: (id: string) => navigate(anlageRoute(id)),
         // ⚠ Das Abzeichen zählt seit Steuerung Stufe 8 die Dinge, die
@@ -1242,7 +1248,11 @@ function UnifiedPortal() {
         // claims health it did not measure.
         health:
           loaded && tenantReady
-            ? healthBadge({ devices: deviceHealth, ...(scopedFacts ?? {}) })
+            ? healthBadge({
+                devices: deviceHealth,
+                ...(scopedFacts ?? {}),
+                lage: lageAnsage(lageZugang.bild, new Date()),
+              })
             : null,
       }
     : null;
@@ -1544,6 +1554,7 @@ function UnifiedPortal() {
     <ReportFirstPaint.Provider value={markLandingReady}>
     <RechteStandort.Provider value={rechteStandort}>
     <MessenEinstiegKontext.Provider value={messenWirt}>
+    <LageKontext.Provider value={lageZugang}>
     <AppShell
       page={page}
       onNavigate={navigateSchale}
@@ -2074,6 +2085,7 @@ function UnifiedPortal() {
         </LazyBoundary>
       )}
     </AppShell>
+    </LageKontext.Provider>
     </MessenEinstiegKontext.Provider>
     </RechteStandort.Provider>
     {/* Der EINE VoltPilot-Lade-Moment des ersten Starts über der montierenden

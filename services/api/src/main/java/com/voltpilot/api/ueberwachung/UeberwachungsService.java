@@ -2,6 +2,7 @@ package com.voltpilot.api.ueberwachung;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.voltpilot.api.history.HistoryRange;
+import com.voltpilot.api.lage.LageDienst;
 import com.voltpilot.api.repo.PeakShavingRepository;
 import com.voltpilot.api.repo.PriceRepository;
 import com.voltpilot.api.ueberwachung.UeberwachungRepository.AlarmZeile;
@@ -189,6 +190,39 @@ public class UeberwachungsService {
     @Autowired(required = false)
     public void setErzeugerLeser(ErzeugerWerteLeser erzeugerLeser) {
         this.erzeugerLeser = erzeugerLeser;
+    }
+
+    /** Die Lage der Anlagen; ohne Spring (reine Tests) {@code null} - dann urteilt jede Regel wie bisher. */
+    private LageDienst lage;
+
+    @Autowired(required = false)
+    public void setLage(LageDienst lage) {
+        this.lage = lage;
+    }
+
+    /** Felder des Anlagenflusses, die nicht aus der Messwert-Kette kommen (Herzschlag, Börse). */
+    private static final Set<String> OHNE_MESSWERTE = Set.of("ladepunkte", "preis");
+
+    /**
+     * Ob diese Wertart gerade nicht urteilen kann, weil es an VoltPilot liegt und nicht an der Anlage: die Messwerte
+     * sind noch unterwegs, oder niemand hört die Boxen. Was die Box über ihre Geräte selbst meldet
+     * ({@code datenquelle.liefert_daten}), gilt auch dann - diese Warnungen bleiben.
+     */
+    private boolean ruht(WerteKatalog.Eintrag eintrag, UUID anlageId) {
+        if (lage == null || anlageId == null) {
+            return false;
+        }
+        String feld = eintrag.leser().feld();
+        return switch (eintrag.leser().art()) {
+            case "anlagenfluss" -> !OHNE_MESSWERTE.contains(feld) && lage.werteUnterwegs(anlageId);
+            case "messreihe" -> lage.werteUnterwegs(anlageId);
+            // Die Vorgaben hängen oft weiter zurück als die Leistung, deshalb bis alles nachgeliefert ist.
+            case "erzeuger" -> ErzeugerWerteLeser.FELD_DATENLAGE.equals(feld) && lage.liefertNach(anlageId);
+            case "zustand" -> ZustandWerteLeser.FELD_BOX_ERREICHBAR.equals(feld) && lage.boxUrteilOffen();
+            case "ladepunkt" -> LadepunktWerteLeser.FELD_WALLBOX_MELDET_SICH_NICHT.equals(feld)
+                    && lage.boxUrteilOffen();
+            default -> false;
+        };
     }
 
     public Lauf lauf(Instant jetzt) {
@@ -485,7 +519,11 @@ public class UeberwachungsService {
         String bedingungsart = bedingung.path("art").asText("");
         WerteLeser.Lesung lesung;
         BedingungsPruefung.Erfuellung erfuellung;
-        if ("aenderung".equals(bedingungsart)) {
+        if (ruht(eintrag, anlageId)) {
+            // Nichts Neues auslösen und nichts Offenes aufheben, bis wieder ein Wert von jetzt da ist.
+            lesung = WerteLeser.Lesung.unbekannt();
+            erfuellung = new BedingungsPruefung.Erfuellung(false, true);
+        } else if ("aenderung".equals(bedingungsart)) {
             String periode = bedingung.path("periode").asText("tag");
             lesung = leser.lesePeriode(eintrag, bezug, periode, false, jetzt);
             WerteLeser.Lesung vorperiode = leser.leseVorperiode(eintrag, bezug, periode, jetzt);

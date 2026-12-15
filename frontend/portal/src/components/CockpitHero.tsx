@@ -9,7 +9,9 @@ import type { ChargingNodeOpts } from '../adaptiveFlow';
 import { cockpitRollenTopologie } from '../pvRolle';
 import { pvComposition } from '../pvComposition';
 import type { ErzeugerBuehne } from '../erzeuger';
-import { flussBilanz } from '../flussBilanz';
+import { bilanzAusHerzschlag, flussBilanz } from '../flussBilanz';
+import type { VerlaufStand } from '../lage';
+import type { LiveMoment } from '../liveWerte';
 import type { Betrieb, Rolle } from '../leitungsplan';
 import type { PlanWordingKind } from '../schedule';
 import type { Tag } from '../tagesleiste';
@@ -18,6 +20,7 @@ import type { VerbrauchKomposition } from '../verbrauchKomposition';
 // seiner Grenze (`test/bundle-smoke.sh`), und der Platzhalter hält ihre Höhe,
 // damit beim Nachladen nichts springt.
 const EnergieBuehne = lazy(() => import('./EnergieBuehne').then((m) => ({ default: m.EnergieBuehne })));
+import type { BuehnenStand } from './EnergieBuehne';
 import './CockpitBlocks.css';
 
 /**
@@ -77,6 +80,8 @@ export function CockpitHero({
   verbrauchRollen = null,
   netzRollen = null,
   buehne = null,
+  moment,
+  verlauf = null,
 }: {
   /** Nicht-null = migrierte Anlage → das adaptive Diagramm. */
   topology: SiteTopology | null;
@@ -179,6 +184,13 @@ export function CockpitHero({
   pvRollen?: RollenKanonischerWert | null;
   verbrauchRollen?: RollenKanonischerWert | null;
   netzRollen?: RollenKanonischerWert | null;
+  /**
+   * Von wann die Werte von „jetzt“ sind (`liveWerte.ts`). Sind die gespeicherten alt, trägt er das Bild aus dem
+   * Herzschlag der Box. `null` = noch unbekannt; ohne Angabe (Prüfbühnen) gelten die Werte als live.
+   */
+  moment?: LiveMoment | null;
+  /** Bis wohin die Tageswerte reichen, solange das nicht „bis jetzt“ ist. */
+  verlauf?: VerlaufStand | null;
 }) {
   const rollenTopologie = cockpitRollenTopologie(topology, [pvRollen, verbrauchRollen, netzRollen]);
   const erzeuger = buehne?.erzeuger ?? null;
@@ -188,12 +200,19 @@ export function CockpitHero({
   // zählen mit dieser Messung weiter (`flussBilanz`, Schramm „Zuhause“ 07.11.2026).
   const composition = topology ? pvComposition(topology, sources, pins) : null;
   // Der Moment „jetzt“ als EIN stimmiger Satz aus Erzeugung, Netz, Speicher und Verbrauch.
-  const bilanz = erzeuger ? null : flussBilanz({
-    topology,
-    snapshot,
-    pv: composition,
-    rollen: { pv: pvRollen, load: verbrauchRollen, grid: netzRollen },
-  });
+  const rollen = { pv: pvRollen, load: verbrauchRollen, grid: netzRollen };
+  const gespeichert = erzeuger ? null : flussBilanz({ topology, snapshot, pv: composition, rollen });
+  const ausHerzschlag = gespeichert && moment?.herzschlag ? bilanzAusHerzschlag(gespeichert, moment.herzschlag, rollen) : null;
+  const bilanz = ausHerzschlag?.bilanz ?? gespeichert;
+  const stand: BuehnenStand | null | undefined = moment && {
+    live: moment.live,
+    ts: moment.ts,
+    ohneGeraete: ausHerzschlag != null,
+    aeltere:
+      ausHerzschlag && moment.gespeichert && Object.keys(ausHerzschlag.aeltere).length > 0
+        ? { werte: ausHerzschlag.aeltere, ts: moment.gespeichert }
+        : null,
+  };
   // Was die Sonne zeigt, ist auch ein Fluss: eine reine Erzeugeranlage ohne Hauptgerät (Schramm
   // „Zuhause“, 07.11.2026) hat ihre PV nur über die gepinnten Quellen - die Zahl am Sonnen-Knoten
   // kommt genau daher. Ohne diese Zeile sagte das Cockpit „Ist Ihr Gerät mit Strom versorgt?“,
@@ -233,7 +252,9 @@ export function CockpitHero({
             verbrauch={buehne?.verbrauch ?? null}
             pv={bilanz?.erzeugung ?? composition}
             bilanz={bilanz}
-            rollen={{ pv: pvRollen, load: verbrauchRollen, grid: netzRollen }}
+            rollen={rollen}
+            stand={stand}
+            verlauf={verlauf}
             planKind={buehne?.planKind ?? 'eigenverbrauch'}
             isPhone={buehne?.isPhone ?? false}
             now={buehne?.now ?? new Date()}

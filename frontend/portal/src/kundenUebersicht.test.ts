@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { ENGELHARDT, HAUS, lageBeispiel, type LagenFall } from './test/lagenFixtures';
 import type { History, HistoryBucket, OverviewSite } from './api';
 import { anlagenKarten, standText, statusZeile, tagesKurve, ueberAnlagen, uebersichtBloecke, type OffeneMeldung } from './kundenUebersicht';
 import type { Overview } from './api';
@@ -168,5 +169,36 @@ describe('anlagenKarten - die erste Zahl folgt der Ausstattung (Konzept Anlagena
   });
   it('ohne Ausstattung (Bestand, nicht geladen) bleibt jede Karte bei „Sonne“', () => {
     for (const z of Object.values(erste())) expect(z.name).toBe('Sonne');
+  });
+});
+
+describe('die Lage der Anlagen in der Übersicht (vp-live-trotz-nachlieferung)', () => {
+  const now = new Date(HAUS.jetzt);
+  const anlage = (id: string, fall: LagenFall, online = 1): OverviewSite =>
+    ({
+      id, name: id, deviceCount: 1, onlineCount: online, waitingCount: 0, lastSeenAt: HAUS.standBis,
+      live: { ts: HAUS.standBis, pvKw: 1, loadKw: 1, gridKw: 0, socPct: null }, lage: lageBeispiel(HAUS, fall),
+    }) as unknown as OverviewSite;
+  const nbsp = (t: string | undefined) => t?.replace(/\u00a0/g, ' ');
+
+  it('nachliefern ist keine Störung: die Statuszeile bleibt grün, die Zeile sagt, was passiert', () => {
+    const sites = [anlage('Haus', 'holt_auf')];
+    expect(statusZeile(sites, now).ton).toBe('ok');
+    expect(nbsp(anlagenKarten({ overview: { sites } as never, now } as never)[0]?.satz)).toBe('Liefert Werte nach · bis 09:15 Uhr');
+  });
+
+  it('während einer Störung bei VoltPilot meldet sich keine Anlage „nicht“', () => {
+    const z = statusZeile([anlage('A', 'stoerung_voltpilot', 0), anlage('B', 'stoerung_voltpilot', 0)], now);
+    expect(z).toEqual({ ton: 'warn', text: 'Störung bei VoltPilot: Ihre Werte kommen gerade verspätet an', zielId: null });
+  });
+
+  it('fehlende Werte sind ein Befund mit dem Namen der Anlage', () => {
+    expect(nbsp(statusZeile([anlage('A', 'aktuell'), anlage('B', 'werte_fehlen')], now).text)).toBe('B: Werte fehlen seit 09:15 Uhr');
+  });
+
+  it('Engelhardt am 12.12.2026: auch in der Liste steht der Stand der Werte', () => {
+    const s = { ...anlage('Engelhardt', 'holt_auf'), lage: lageBeispiel(ENGELHARDT, 'holt_auf') } as OverviewSite;
+    const karten = anlagenKarten({ overview: { sites: [s] } as never, now: new Date(ENGELHARDT.jetzt) } as never);
+    expect(nbsp(karten[0]?.satz)).toBe('Liefert Werte nach · bis 06:24 Uhr');
   });
 });

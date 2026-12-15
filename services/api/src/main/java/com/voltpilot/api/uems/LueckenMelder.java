@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.voltpilot.api.kundenbereich.BeendeteKundenbereiche;
+import com.voltpilot.api.lage.LageDienst;
 import com.voltpilot.api.measurement.MeasurementCatalog;
 import com.voltpilot.api.uems.EreignisVokabular.Urheber;
 import com.voltpilot.api.uems.EreignisVokabular.Urteil;
@@ -120,6 +121,14 @@ public class LueckenMelder {
     @Autowired(required = false)
     void setBeendeteKundenbereiche(BeendeteKundenbereiche beendete) {
         this.beendete = beendete;
+    }
+
+    /** Ob gerade überhaupt eine Box gehört wird (ohne Spring {@code null}: jedes Schweigen zählt). */
+    private LageDienst lage;
+
+    @Autowired(required = false)
+    void setLage(LageDienst lage) {
+        this.lage = lage;
     }
 
     public LueckenMelder(@Qualifier("adminJdbcTemplate") JdbcTemplate adminJdbc,
@@ -531,7 +540,11 @@ public class LueckenMelder {
         Instant faellig = null;
         if (e.lueckeSeit == null) {
             if (LueckenRegeln.boxSchweigt(e.zuletzt, jetzt)) {
-                if (angemeldet) {
+                if (angemeldet && lage != null && lage.boxUrteilOffen()) {
+                    // Wir hören gerade keine Box. Schweigt diese danach immer noch, beginnt ihre Lücke trotzdem beim
+                    // letzten Eingang.
+                    faellig = jetzt.plus(NACHSCHAU);
+                } else if (angemeldet) {
                     oeffneBox(con, e, e.zuletzt, jetzt, z);
                     e.lueckeSeit = e.zuletzt;
                     e.ersteNach = null;

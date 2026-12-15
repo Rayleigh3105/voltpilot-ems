@@ -552,6 +552,10 @@
                              (application.yml, matchIfMissing). Wer ihn prueft, ruft
                              UeberwachungsLaeufer.lauf() bzw. UeberwachungsService.lauf() selbst. -->
                         <voltpilot.ueberwachung.enabled>false</voltpilot.ueberwachung.enabled>
+                        <!-- „Live zuerst“: der LageLaeufer-Takt (com.voltpilot.api.lage.LageLaeufer) - dieselbe
+                             @Scheduled-Falle, im Testlauf aus, in PRODUKTION an (application.yml,
+                             matchIfMissing). Wer ihn prueft, ruft LageDienst.aktualisieren() selbst. -->
+                        <voltpilot.lage.enabled>false</voltpilot.lage.enabled>
                         <!-- NS-2 A: der SteuerungVorsprungLaeufer-Takt
                              (com.voltpilot.api.optimizer.SteuerungVorsprungLaeufer) - dieselbe
                              @Scheduled-Falle, im Testlauf aus, in PRODUKTION an (application.yml,

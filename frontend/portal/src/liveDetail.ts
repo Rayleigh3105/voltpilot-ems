@@ -12,10 +12,12 @@ import type { HistoryTotals, SiteTopology } from './api';
 import type { LiveState } from './adaptiveLive';
 import type { LiveSnapshot } from './live';
 import { energyLabel } from './anlage';
-import { standLabel } from './datenAlter';
+import { standLabel, standTime } from './datenAlter';
 import { fmtRelative } from './format';
+import { lageSpricht, standOhneVerbindung, type LageBild } from './lage';
 import { istHausZeile } from './livePuls';
 import type { LivePulsRow, TodayLine } from './livePuls';
+import type { LiveMoment } from './liveWerte';
 import { isReportedTotal } from './nodata';
 
 /**
@@ -85,6 +87,28 @@ export function liveChip(
   if (!stand) return null;
   const at = standLabel(latestTs, now);
   return { tone: 'off', label: at ? `keine aktuellen Daten · ${at}` : 'keine aktuellen Daten' };
+}
+
+/**
+ * Der eine Chip im Seitenkopf. Spricht die Lage (`lage.ts`), nennt er nur noch das Alter der gezeigten Live-Werte; was
+ * los ist, sagt der Streifen. Ohne Live-Werte gibt es dann keinen Chip - außer ohne Verbindung: dort ist der Stand die
+ * ganze Auskunft.
+ */
+export function kopfChip(
+  bild: LageBild | null | undefined,
+  moment: LiveMoment | null,
+  state: LiveState,
+  latestTs: string | null | undefined,
+  now: Date,
+): LiveChip | null {
+  if (bild?.art === 'keine_verbindung') {
+    const at = standTime(moment?.ts ?? standOhneVerbindung(bild), now);
+    return at ? { tone: 'off', label: `Stand ${at}` } : null;
+  }
+  if (lageSpricht(bild)) {
+    return moment?.live ? { tone: 'ok', label: 'Stand gerade eben' } : null;
+  }
+  return liveChip(state, latestTs, now);
 }
 
 /** sessionStorage key remembering the "Verlauf ▾" disclosure (owner Q2). */

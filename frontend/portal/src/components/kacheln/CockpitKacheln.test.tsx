@@ -114,7 +114,7 @@ describe('Führt der Fluss (Konzept vp-cockpit-privat-konzept)', () => {
   const text = (el: Element) => (el.textContent ?? '').replace(/[\u00a0\u202f]/g, ' ');
 
   it('„Heute“: die Autarkie groß, darunter die zwei Balken mit den kWh, aus denen sie entsteht', () => {
-    const { container } = render(<HeuteKachel totals={ABEND} tag={null} now={new Date(2026, 10, 7, 19, 47)} mitSpeicher={false} spalte />);
+    const { container } = render(<HeuteKachel totals={ABEND} tag={null} bis={new Date(2026, 10, 7, 19, 47)} mitSpeicher={false} spalte />);
     expect(container.querySelector('.vp-k-heute.is-spalte')).not.toBeNull();
     expect(text(container)).toContain('Heute bis 19:47');
     expect(container.querySelector('.vp-k-gross.is-xl')?.textContent).toBe('29%');
@@ -131,7 +131,7 @@ describe('Führt der Fluss (Konzept vp-cockpit-privat-konzept)', () => {
 
   it('„Heute“ ohne Tagesverbrauch gibt es nicht (fehlend ist keine Null)', () => {
     const { container } = render(
-      <HeuteKachel totals={{ ...ABEND, consumptionKwh: null } as unknown as HistoryTotals} tag={null} now={new Date()} mitSpeicher={false} />,
+      <HeuteKachel totals={{ ...ABEND, consumptionKwh: null } as unknown as HistoryTotals} tag={null} bis={new Date()} mitSpeicher={false} />,
     );
     expect(container.firstChild).toBeNull();
   });
@@ -147,6 +147,13 @@ describe('Führt der Fluss (Konzept vp-cockpit-privat-konzept)', () => {
     expect(container.querySelector('.is-kosten, .vp-k-stern')).toBeNull();
     fireEvent.click(getByRole('button', { name: /Erlöse öffnen/ }));
     expect(onOpen).toHaveBeenCalledOnce();
+  });
+
+  it('wird der Tag noch nachgeliefert, nennt die Erlöszeile, bis wann gerechnet ist', () => {
+    const money = { label: 'Unterm Strich · Heute', value: '− 1,84 €', kosten: true, speicher: null, attribution: null, laeuft: true };
+    const { container } = render(<GeldZeile money={money} bis={new Date(2026, 10, 7, 9, 15)} onOpen={() => {}} />);
+    expect(text(container)).toContain('heute bis 09:15');
+    expect(text(container)).not.toContain('bisher');
   });
 });
 

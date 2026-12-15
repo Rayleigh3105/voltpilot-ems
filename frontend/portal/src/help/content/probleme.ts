@@ -6,11 +6,14 @@ export const problemArticles: HelpArticle[] = [
   {
     id: 'probleme', category: 'probleme', title: 'Häufige Probleme eingrenzen',
     summary: 'Fehlende Messwerte, kein Fahrplan oder unerwartetes Verhalten: So gehen Sie vor.',
-    keywords: ['Fehler', 'Hilfe', 'Offline', 'Keine Daten', 'Kein Fahrplan', 'Lädt nicht', 'Unbekannte ID', 'Verbindung', 'Störung'],
+    keywords: ['Fehler', 'Hilfe', 'Offline', 'Keine Daten', 'Kein Fahrplan', 'Lädt nicht', 'Unbekannte ID', 'Verbindung', 'Störung', 'Liefert Werte nach', 'Nachlieferung'],
     sections: [
       { id: 'keine-daten', title: 'Es kommen keine Messwerte an', paragraphs: [
         "Anlagenname, Datenstand und letzten Kontakt prüfen. Danach Stromversorgung, Netzwerk und Box-Zuordnung kontrollieren. Fehlt nur eine Größe, prüfen Sie deren Komponente und Quelle. Fehlend bedeutet nicht null.",
       ], figure: 'box' },
+      { id: 'werte-folgen', title: 'Ihre Anlage liefert Werte nach', paragraphs: [
+        "Nach einer Unterbrechung schickt Ihre Box die aufgehobenen Werte nach, die ältesten zuerst. „Live“ steht nur an Werten von jetzt; ältere nennen ihren Stand. Verlauf und Tagessummen ergänzen sich von selbst. Fehlt danach noch etwas, steht es im Verlauf als Datenlücke.",
+      ] },
       { id: 'kein-fahrplan', title: 'Es gibt keinen Fahrplan', paragraphs: [
         "Speicherzuordnung, aktuelle Daten, Ladestand und Hinweise unter Steuerung prüfen. Ein fehlender Plan unterscheidet sich von einem vorhandenen Plan ohne Ladeaktion. Notieren Sie Planzeitpunkt und Ursache.",
       ] },

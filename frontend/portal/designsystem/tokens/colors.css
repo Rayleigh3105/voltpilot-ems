@@ -161,6 +161,13 @@
   --vp-chart-preis-vorbei:   #DBE2EA;  /* vergangene Viertelstunden, ohne Stufe */
   --vp-chart-jetzt:          #0F172A;  /* die Jetzt-Linie und ihre Marke */
 
+  /* --- „Wird nachgeliefert" (Streifen, Tagesleiste, Verlauf) ---
+     Blau schraffiert: diese Werte fehlen nicht, sie sind unterwegs. Eine graue
+     Luecke hiesse „keine Messwerte". Schrift darauf ist --vp-action. */
+  --vp-nachlieferung:        #EAF1FD;
+  --vp-nachlieferung-strich: #B9CFF5;
+  --vp-nachlieferung-spur:   #DFE8F7;  /* leerer Teil des Fortschrittsbalkens */
+
   /* --- Zustands-Ink (Flaechen ausserhalb der Diagramme) ---
      Zwei Toene, die im Portal an vielen Stellen als Literal standen. Sie sind
      bewusst NICHT `--vp-flow-batt-ink` (#166534) bzw. `--vp-flow-pv`: jene
@@ -169,6 +176,7 @@
      zuvor - nur benannt. */
   --vp-ok-ink:         #2e7d32;  /* positives Ergebnis: Ertrag, erledigt, „ok" */
   --vp-warn-ink:       #b45309;  /* Hinweis/Warnung als TEXT (Bernstein) */
+  --vp-warn-flaeche:   #fff3e0;  /* weiche Flaeche eines Warn-Streifens */
   /* PV-Zahlen als TEXT (Ertrag, Leistung): --vp-chart-pv-line/--vp-c-chart-pv
      (#e65100) ist eine LINIEN-Stufe (3,8:1 fuer Nicht-Text) und reisst als
      Schrift die 4,5:1-Grenze (1,4,3: 3,56:1 auf #f5f8ff, 3,78:1 auf Weiss).

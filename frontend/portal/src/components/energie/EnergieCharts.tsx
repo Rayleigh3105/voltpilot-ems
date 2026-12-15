@@ -1,12 +1,20 @@
 import { useRef } from 'react';
-import { AXIS, BAR, FILL, NARROW_PX, STROKE, ghostItem, ghostLine, nowLineStyle, withAlpha } from '../../chartStyle';
+import { AXIS, BAR, FILL, NARROW_PX, STROKE, folgtFlaeche, folgtWort, ghostItem, ghostLine, nowLineStyle, withAlpha } from '../../chartStyle';
 import { chartTheme } from '../../chartTheme';
 import { kopf, notizZeile, tooltip, TOOLTIP_CSS, wertZeile } from '../../chartTooltip';
 import { zeigerSchwebt } from '../../chartFokus';
 import { fmtNum } from '../../format';
-import { tagHoehe, type EnergieBilanzView, type EnergieTag } from '../../energieSeite';
+import { tagHoehe, type EnergieBilanzView, type EnergieTag, type TagesBand } from '../../energieSeite';
 import { useEChart } from '../../useEChart';
 import { bilanzRand, tagRand } from './energieRaster';
+
+/** Das Wort in einer Fläche ohne Messwerte; `px` ist ihre Breite. */
+const BAND_WORT: Record<TagesBand['art'], (px: number) => string> = {
+  negativpreis: () => 'Preis negativ',
+  luecke: () => 'keine Messwerte',
+  folgt: (px) => (px >= 120 ? 'wird nachgeliefert' : px >= 84 ? 'wird\nnachgeliefert' : px >= 36 ? 'folgt' : ''),
+  vorher: () => 'vor Messbeginn',
+};
 
 /**
  * Die zwei Diagramme der Energie-Seite (Konzept „Verlauf-Rework", Paket P3,
@@ -80,14 +88,21 @@ export function EnergieTagChart({
           {
             xAxis: b.von,
             itemStyle: {
-              color: b.art === 'negativpreis' ? withAlpha(t.cPrice, 0.1) : withAlpha(t.axis, b.art === 'luecke' ? 0.14 : 0.05),
+              color:
+                b.art === 'negativpreis'
+                  ? withAlpha(t.cPrice, 0.1)
+                  : b.art === 'folgt'
+                    ? folgtFlaeche(t)
+                    : withAlpha(t.axis, b.art === 'luecke' ? 0.14 : 0.05),
             },
             label: {
-              show: fi === 0 && !narrow && b.bis - b.von >= 3,
+              // Am Telefon trägt nur „folgt“ ein Wort: diese Fläche ist sonst nirgends erklärt.
+              show: fi === 0 && b.bis - b.von >= 3 && (!narrow || b.art === 'folgt'),
               position: 'insideTop',
               color: t.axis,
               fontSize: AXIS.fontSize,
-              formatter: b.art === 'negativpreis' ? 'Preis negativ' : b.art === 'luecke' ? 'keine Messwerte' : 'vor Messbeginn',
+              ...(b.art === 'folgt' ? folgtWort(t) : {}),
+              formatter: BAND_WORT[b.art](((b.bis - b.von) / n) * plot),
             },
           },
           { xAxis: b.bis },
@@ -211,6 +226,7 @@ export function EnergieTagChart({
               const titel = kopf(tag.titel[i] ?? '');
               if (z === 'zukunft') return tooltip(titel, notizZeile(t.axis, 'noch nicht gemessen'));
               if (z === 'luecke') return tooltip(titel, notizZeile(t.axis, 'keine Messwerte'));
+              if (z === 'folgt') return tooltip(titel, notizZeile(t.nachlieferungTinte, 'wird nachgeliefert'));
               if (z === 'vorher') return tooltip(titel, notizZeile(t.axis, 'vor Messbeginn'));
               const netz = tag.netz[i];
               const sp = tag.speicher[i];
@@ -347,19 +363,26 @@ export function EnergieBilanzChart({
       });
       const leer = z
         .map((c, i) => ({ c, i }))
-        .filter(({ c }) => c.zustand === 'luecke' || c.zustand === 'zukunft' || c.zustand === 'vorher');
+        .filter(({ c }) => c.zustand === 'luecke' || c.zustand === 'folgt' || c.zustand === 'zukunft' || c.zustand === 'vorher');
       const baender: [Record<string, unknown>, Record<string, unknown>][] = [];
       for (let k = 0; k < leer.length; k++) {
         let j = k;
         while (j + 1 < leer.length && leer[j + 1].i === leer[j].i + 1 && leer[j + 1].c.zustand === leer[k].c.zustand) j++;
         const art = leer[k].c.zustand;
         const span = j - k + 1;
-        const text = art === 'luecke' ? (span > 1 ? 'keine Messwerte' : '') : art === 'zukunft' ? (span > 2 ? 'noch offen' : '') : span > 2 ? 'vor Messbeginn' : '';
+        const text = art === 'folgt' ? (span > 2 ? 'wird nachgeliefert' : '') : art === 'luecke' ? (span > 1 ? 'keine Messwerte' : '') : art === 'zukunft' ? (span > 2 ? 'noch offen' : '') : span > 2 ? 'vor Messbeginn' : '';
         baender.push([
           {
             xAxis: leer[k].i,
-            itemStyle: { color: withAlpha(t.axis, art === 'luecke' ? 0.12 : 0.05) },
-            label: { show: !!text, position: 'insideTop', color: t.axis, fontSize: AXIS.fontSize, formatter: text },
+            itemStyle: { color: art === 'folgt' ? folgtFlaeche(t) : withAlpha(t.axis, art === 'luecke' ? 0.12 : 0.05) },
+            label: {
+              show: !!text,
+              position: 'insideTop',
+              color: t.axis,
+              fontSize: AXIS.fontSize,
+              ...(art === 'folgt' ? folgtWort(t) : {}),
+              formatter: text,
+            },
           },
           { xAxis: leer[j].i },
         ]);
@@ -387,6 +410,7 @@ export function EnergieBilanzChart({
               if (c.zustand === 'zukunft') return tooltip(titel, notizZeile(t.axis, 'liegt in der Zukunft'));
               if (c.zustand === 'vorher') return tooltip(titel, notizZeile(t.axis, 'vor Messbeginn'));
               if (c.zustand === 'luecke') return tooltip(titel, notizZeile(t.axis, 'keine Messwerte'));
+              if (c.zustand === 'folgt') return tooltip(titel, notizZeile(t.nachlieferungTinte, 'wird nachgeliefert'));
               const k = (v: number | null) => (v == null ? '—' : fmtNum(v, 'kWh', 1));
               return tooltip(
                 titel,

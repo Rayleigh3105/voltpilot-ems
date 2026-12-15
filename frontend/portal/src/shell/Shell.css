@@ -176,6 +176,11 @@
   background: var(--vp-flow-batt, #16a34a);
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--vp-flow-batt, #16a34a) 22%, transparent);
 }
+/* Liefert Werte nach: es wird gerade gut. Blau, weil nichts zu tun ist; nie das Orange einer Warnung. */
+.state-nachlieferung .vp-health-dot {
+  background: var(--vp-action);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--vp-action) 18%, transparent);
+}
 .state-hinweis .vp-health-dot {
   background: var(--vp-gray, #ced4da);
 }
@@ -219,6 +224,20 @@
 .vp-healthbadge.state-warnung {
   border-color: var(--vp-flow-pv);
   color: var(--vp-text-dark);
+}
+.vp-healthbadge.state-nachlieferung {
+  border-color: var(--vp-action);
+  background: var(--vp-tint);
+  color: var(--vp-action);
+}
+/* Spricht die Lage eine Warnung aus, trägt das Abzeichen die Farben des Streifens darunter. */
+.vp-healthbadge.is-lage.state-warnung {
+  border-color: var(--vp-warn-ink);
+  background: var(--vp-warn-flaeche);
+  color: var(--vp-warn-ink);
+}
+.is-lage.state-warnung .vp-health-dot {
+  background: var(--vp-warn-ink);
 }
 
 /* Alerting Scheibe 1 (Entscheid 4A): die Glocke im Kopf, auf jeder Ebene. */
@@ -284,6 +303,12 @@
 @media (max-width: 720px) {
   .vp-healthbadge-lbl {
     display: none;
+  }
+  /* Spricht die Lage, ist ihr Wort schon die Ursache. */
+  .vp-healthbadge.is-lage .vp-healthbadge-lbl {
+    display: inline;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .vp-healthbadge-cause::before {
     content: none;

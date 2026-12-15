@@ -9,7 +9,7 @@ Projekt-Chronik; einzelne Dateien sind gross.
 
 `python3 tools/agents-md-split.py --verify` prueft den historischen Auslagerungsstand (Quelle/Ziel mit `--source-rev`/`--target-rev` waehlbar), nicht die seither weiterentwickelten Regeln im Arbeitsverzeichnis.
 
-## `root/` — aus `AGENTS.md` (173 Einträge)
+## `root/` — aus `AGENTS.md` (174 Einträge)
 
 - [Admin API & the Portal-Admin / Portal-User split (services/api + frontend)](root/admin-api-the-portal-admin-portal-user-s.md)
 - [ALIAS-KONTINUITÄT: ein Kundenname überlebt jeden Reparatur- und Anlege-Weg](root/alias-kontinuitaet-ein-kundenname-ueberl.md)
@@ -97,6 +97,7 @@ Projekt-Chronik; einzelne Dateien sind gross.
 - [Known future work (not yet built)](root/known-future-work-not-yet-built.md)
 - [Kommando-Transparenz V1 „Der Verlauf": was VoltPilot an ein Gerät schickt, ist kundensichtbar](root/kommando-transparenz-v1-der-verlauf-was.md)
 - [Kubernetes-Readiness: der Betriebsvertrag je Cloud-Dienst](root/kubernetes-readiness-der-betriebsvertrag.md)
+- [LAGE der Anlage: aktuell, holt auf, Werte fehlen, Box weg, Störung bei VoltPilot – EINE Quelle für alle Bausteine](root/lage-der-anlage.md)
 - [Live ingest pipe (`services/ingest` + `services/timescale-writer`)](root/live-ingest-pipe-services-ingest-service.md)
 - [Maintaining this file](root/maintaining-this-file.md)
 - [Market data (ENTSO-E day-ahead prices)](root/market-data-entso-e-day-ahead-prices.md)

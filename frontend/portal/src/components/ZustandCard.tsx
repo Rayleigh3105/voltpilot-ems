@@ -3,6 +3,7 @@ import { Badge } from '../../designsystem/components/core/Badge';
 import { Card } from '../../designsystem/components/core/Card';
 import { Icon } from '../../designsystem/components/core/Icon';
 import { ZUSTAND_TITLE, zustandView, type HealthItem } from '../health';
+import type { LageAnsage } from '../lage';
 import type { AnlagenSub } from '../nav';
 import { ToolboxPointer } from './CockpitBlocks';
 import './ZustandCard.css';
@@ -33,8 +34,11 @@ export function ZustandCard({
   onOpenSub,
   onOpenModus,
   kompakt = false,
+  lage = null,
 }: {
   items: HealthItem[];
+  /** Die Lage der Anlage, solange etwas los ist: „Liefert Werte nach“ statt „Alles in Ordnung“. */
+  lage?: LageAnsage | null;
   /** Der Hebel eines Befunds öffnet seine Unterseite. */
   onOpenSub: (sub: AnlagenSub) => void;
   /** Der Modus-Fuß öffnet die Steuerung (Modus hinzufügen). */
@@ -46,7 +50,7 @@ export function ZustandCard({
   kompakt?: boolean;
 }) {
   const [open, setOpen] = useState(false);
-  const view = zustandView(items);
+  const view = zustandView(items, lage);
   if (view == null) return null;
 
   const foot = kompakt ? null : (
@@ -55,16 +59,15 @@ export function ZustandCard({
     </div>
   );
 
-  if (view.state === 'ok') {
-    const rest = view.line!.startsWith('Alles in Ordnung')
-      ? view.line!.slice('Alles in Ordnung'.length)
-      : view.line!;
+  if (view.state !== 'befund') {
+    const wort = view.leadWord ?? 'Alles in Ordnung';
+    const rest = view.line!.startsWith(wort) ? view.line!.slice(wort.length) : view.line!;
     return (
-      <Card padding={kompakt ? 'md' : 'lg'} radius="lg" className={`vp-zustand${kompakt ? ' is-kompakt' : ''}`} style={{ minWidth: 0, ...(kompakt ? { padding: '12px 16px' } : {}) }}>
+      <Card padding={kompakt ? 'md' : 'lg'} radius="lg" className={`vp-zustand${kompakt ? ' is-kompakt' : ''}${view.state === 'nachlieferung' ? ' is-nachlieferung' : ''}`} style={{ minWidth: 0, ...(kompakt ? { padding: '12px 16px' } : {}) }}>
         <div className="vp-zustand-line">
           <span className="vp-zustand-dot" aria-hidden="true" />
           <span className="vp-zustand-text">
-            <b>Alles in Ordnung</b>
+            <b>{wort}</b>
             {rest}
           </span>
           <button

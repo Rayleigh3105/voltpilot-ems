@@ -538,3 +538,24 @@ describe('Nebenbefund 2 · kein Prozent über einen Vorzeichenwechsel oder eine 
     expect(v.chip!.wertung).toBe('schlecht');
   });
 });
+
+describe('Werte noch unterwegs: auch gestern endet dort, wo heute endet (vp-live-trotz-nachlieferung)', () => {
+  const tag = (d: string, n: number) =>
+    Array.from({ length: n }, (_, h) => ({ start: new Date(Date.parse(`${d}T00:00:00+01:00`) + h * 3600_000).toISOString(), nettoEur: 1 }));
+  const now = new Date('2026-11-07T12:30:00+01:00');
+
+  it('bis 09:15 Uhr gemessen: Vergleich bis 9 Uhr', () => {
+    const v = vergleichBisStunde(tag('2026-11-07', 10), tag('2026-11-06', 24), now, 'dem Vortag', new Date('2026-11-07T09:15:00+01:00'));
+    expect(v).toMatchObject({ bisStunde: 9, nochUnterwegs: true, jetztEur: 9, vorherEur: 9 });
+    const z = erloesVergleich({
+      range: 'day', anchor: now, now, jetztEur: 10, vorherEur: 24, jetztSeries: tag('2026-11-07', 10), vorherSeries: tag('2026-11-06', 24),
+      messBis: new Date('2026-11-07T09:15:00+01:00'),
+    });
+    expect(z?.satz).toContain('bis 9 Uhr; neuere Werte von heute fehlen noch');
+    expect(z?.chip).toBeNull();
+  });
+
+  it('ohne heutige Werte kein Vergleich', () => {
+    expect(vergleichBisStunde([], tag('2026-11-06', 24), now, 'dem Vortag', new Date('2026-11-06T23:00:00+01:00'))).toBeNull();
+  });
+});

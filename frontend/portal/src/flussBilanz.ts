@@ -391,6 +391,70 @@ export function flussBilanz(e: FlussBilanzEingabe): FlussBilanz {
   };
 }
 
+/** Ein Knoten, dessen Zahl der Herzschlag nicht trägt: sein letzter gespeicherter Wert steht weiter da, mit Uhrzeit. */
+export type AelterePosten = Partial<Record<'pv' | 'load' | 'batt' | 'grid', number>>;
+
+/**
+ * Derselbe Moment aus dem Herzschlag der Box, während die gespeicherten Werte noch unterwegs sind (`liveWerte.ts`).
+ *
+ * Welche Knoten die Anlage hat, bleibt die Auskunft der gespeicherten Bilanz. Eine Rolle mit eigener Zuordnung
+ * (`rollen-zuordnung.md`) trägt der Herzschlag nicht: die Box kennt sie nicht, ihre Zahl wäre eine andere Größe unter
+ * demselben Namen. Was fehlt, wird nie 0 - es steht in `aeltere` mit seinem letzten Wert.
+ */
+export function bilanzAusHerzschlag(
+  gespeichert: Pick<FlussBilanz, 'hat' | 'socPct' | 'anzeigeWerte'>,
+  jetzt: { pvKw: number | null; loadKw: number | null; gridKw: number | null; battKw: number | null; socPct: number | null },
+  rollen?: FlussBilanzEingabe['rollen'],
+): { bilanz: FlussBilanz; aeltere: AelterePosten } {
+  const { hat } = gespeichert;
+  const pvRolle = aktiv(rollen?.pv);
+  const loadRolle = aktiv(rollen?.load);
+  const gridRolle = aktiv(rollen?.grid);
+  const werte: FlussWerte = {
+    pv: !hat.pv ? 0 : pvRolle ? null : jetzt.pvKw,
+    load: loadRolle ? null : jetzt.loadKw,
+    batt: hat.batt ? jetzt.battKw : 0,
+    grid: gridRolle ? null : jetzt.gridKw,
+  };
+  const aeltere: AelterePosten = {};
+  for (const rolle of ['pv', 'load', 'batt', 'grid'] as const) {
+    const alt = gespeichert.anzeigeWerte[rolle];
+    if (werte[rolle] == null && alt != null) aeltere[rolle] = alt;
+  }
+  const restKw = bilanzRest(werte);
+  const stimmig = restKw == null || Math.abs(restKw) <= bilanzToleranz(werte);
+  return {
+    aeltere,
+    bilanz: {
+      werte,
+      socPct: jetzt.socPct ?? gespeichert.socPct,
+      hat,
+      // Die Zahlen je Gerät sind von damals; unter der Leistung von jetzt ergäben sie eine falsche Summe.
+      erzeugung: null,
+      weitereErzeuger: [],
+      luecken: [],
+      restKw,
+      stimmig,
+      anzeigeWerte: anzeigeWerteVon(werte, stimmig, {
+        loadKanonisch: false,
+        gridKanonisch: false,
+        pvKanonisch: false,
+        hatBatt: hat.batt,
+        hatPv: hat.pv,
+      }),
+    },
+  };
+}
+
+/** Was sich sagen lässt, wenn nicht alle vier Zahlen von jetzt sind: jede für sich, keine Aufteilung. */
+export function teilSatz(w: FlussWerte): string | null {
+  const saetze: string[] = [];
+  if (w.pv != null && w.pv > TOTBAND_KW) saetze.push(`Die Sonne liefert ${kw(w.pv)}.`);
+  if (w.grid != null && w.grid > TOTBAND_KW) saetze.push(`Aus dem Netz kommen ${kw(w.grid)}.`);
+  if (w.grid != null && w.grid < -TOTBAND_KW) saetze.push(`Ins Netz gehen ${kw(-w.grid)}.`);
+  return saetze.length > 0 ? saetze.join(' ') : null;
+}
+
 /** Erzeugung + Netz − Speicher − Verbrauch (kW), `null` sobald ein Wert fehlt. */
 export function bilanzRest(w: FlussWerte): number | null {
   if (w.pv == null || w.grid == null || w.batt == null || w.load == null) return null;

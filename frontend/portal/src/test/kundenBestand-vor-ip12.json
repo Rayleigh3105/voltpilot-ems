@@ -2229,6 +2229,13 @@
       "nachher": "5ff0ec86492ddb97c0df2b6f90bde63c6114e043c139c1628a8e4c1588d47ea1",
       "commit": "fm/vp-anlage-bau-s7",
       "grund": "Review 1 zu PR #2074: derselbe Knopf (Text, aria-label, Handler unverändert), nur seine Klasse wechselt von vp-as-verweis (eigene, jetzt gelöschte AnlageStandortZeile.css) zu vp-linklike (die bestehende, geteilte Klasse) - dieselbe Wirkung, keine eigene CSS-Datei mehr dafür."
+    },
+    {
+      "datei": "shell/HealthBadgeButton.tsx",
+      "vorher": "7cb1df86a0cec37d654482d103cd6124253c83fd4c0cf525b7c8b3ddfed43bce",
+      "nachher": "96e11808c69da0b4d056eb8dda8756464a78c7e1da0105041887f76488b91241",
+      "commit": "fm/vp-live-trotz-nachlieferung",
+      "grund": "Live trotz Nachlieferung (vp-live-trotz-nachlieferung, E1 = A): derselbe Knopf mit derselben Wirkung; spricht die Lage der Anlage, trägt er zusätzlich die Klasse is-lage, damit ihr Wort auch am Telefon steht."
     }
   ],
   "assistentZusammenfuehrung": {

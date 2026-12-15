@@ -4,6 +4,7 @@ import java.util.UUID;
 import org.apache.kafka.clients.consumer.Consumer;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.slf4j.MDC;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.kafka.listener.RecordInterceptor;
 import org.springframework.stereotype.Component;
 
@@ -26,12 +27,24 @@ import org.springframework.stereotype.Component;
  *       dazu passt, prüft weiter der Verbraucher; bei anderem oder fehlendem Schlüssel fehlt das
  *       Feld.</li>
  * </ul>
+ *
+ * <p>Weil es nur EINE solche Bean gibt, hängt hier auch der Fortschritt des Schreibwegs
+ * ({@link SchreibwegFortschritt}): {@link #success} meldet jeden geschriebenen Datensatz, ohne dass
+ * ein Verbraucher davon weiß. Ein gescheiterter zählt nicht.
  */
 @Component
 public class DatensatzVorgang implements RecordInterceptor<Object, Object> {
 
     static final String REQUEST_ID = "request_id";
     static final String TENANT_ID = "tenant_id";
+
+    /** Abschaltbar ({@code voltpilot.schreibweg-fortschritt.enabled}); ohne Spring {@code null}. */
+    private SchreibwegFortschritt fortschritt;
+
+    @Autowired(required = false)
+    void setFortschritt(SchreibwegFortschritt fortschritt) {
+        this.fortschritt = fortschritt;
+    }
 
     @Override
     public ConsumerRecord<Object, Object> intercept(ConsumerRecord<Object, Object> record,
@@ -44,6 +57,13 @@ public class DatensatzVorgang implements RecordInterceptor<Object, Object> {
             MDC.put(TENANT_ID, mandant);
         }
         return record;
+    }
+
+    @Override
+    public void success(ConsumerRecord<Object, Object> record, Consumer<Object, Object> consumer) {
+        if (fortschritt != null) {
+            fortschritt.verarbeitet(record);
+        }
     }
 
     @Override

@@ -396,7 +396,11 @@ export function anlagenWerte(
   now: number,
 ): { werte: AufbauWert[]; stand: WertStand } {
   if (!site || !site.live) return { werte: [], stand: 'unbekannt' };
-  if (!siteLiveFresh(site, new Date(now))) return { werte: [], stand: 'veraltet' };
+  if (!siteLiveFresh(site, new Date(now))) {
+    // Sind die Werte nur noch unterwegs, fehlt hier nichts: die Zeile schweigt, statt eine Störung zu behaupten.
+    const unterwegs = site.lage?.zustand === 'holt_auf' || site.lage?.zustand === 'stoerung_voltpilot';
+    return { werte: [], stand: unterwegs ? 'unbekannt' : 'veraltet' };
+  }
   const { pvKw, socPct, gridKw } = site.live;
   const werte: AufbauWert[] = [];
   if (typeof pvKw === 'number' && Number.isFinite(pvKw)) {

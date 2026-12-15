@@ -3,6 +3,7 @@ package com.voltpilot.api.web;
 import com.voltpilot.api.chargers.ChargerComponentComposer;
 import com.voltpilot.api.entities.EntityTypeCatalog;
 import com.voltpilot.api.history.HistoryRange;
+import com.voltpilot.api.lage.LageDienst;
 import com.voltpilot.api.profile.AnwendungDerivation;
 import com.voltpilot.api.profile.AnwendungKatalog;
 import com.voltpilot.api.profile.UsageProfileDeriver;
@@ -85,6 +86,7 @@ public class OverviewController {
     private final TeilansichtDienst teilansicht;
     private final TopologyService topologie;
     private final com.voltpilot.api.geraete.BoxLoesenRepository boxLoesen;
+    private final LageDienst lage;
 
     public OverviewController(SiteRepository sites, OverviewRepository overview,
             EntityTypeCatalog catalog, AnwendungKatalog anwendungen,
@@ -93,8 +95,10 @@ public class OverviewController {
             RollenZuordnungService rollen,
             TeilansichtDienst teilansicht,
             TopologyService topologie,
-            com.voltpilot.api.geraete.BoxLoesenRepository boxLoesen) {
+            com.voltpilot.api.geraete.BoxLoesenRepository boxLoesen,
+            LageDienst lage) {
         this.boxLoesen = boxLoesen;
+        this.lage = lage;
         this.sites = sites;
         this.overview = overview;
         this.catalog = catalog;
@@ -202,7 +206,8 @@ public class OverviewController {
                             liveRow != null, gridLimitSites.contains(site.id()),
                             storedStates.getOrDefault(site.id(), Map.of())),
                     standortJeAnlage.get(site.id()),
-                    boxGeloestHinweisDto(boxGeloestJeAnlage.get(site.id()))));
+                    boxGeloestHinweisDto(boxGeloestJeAnlage.get(site.id())),
+                    lage.fuer(site.id())));
         }
 
         OverviewRepository.StorageTotals storage = overview.storageTotals();

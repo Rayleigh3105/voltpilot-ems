@@ -11,6 +11,7 @@ import {
   siteLiveFresh,
 } from '../fleet';
 import { fmtNum, fmtRelative } from '../format';
+import { lageAnsage, lageBild } from '../lage';
 import { batteryState, deriveBatteryKw, gridState } from '../live';
 import { sanitizeSoc } from '../plausible';
 import { MiniShareBar } from './MiniChart';
@@ -174,7 +175,7 @@ export function FleetSiteCard({
         <p className="vp-fleet-site-body">
           {site.waitingCount === site.deviceCount
             ? 'Wartet auf die ersten Daten Ihres Geräts.'
-            : `Keine aktuellen Daten · zuletzt ${fmtRelative(live?.ts ?? site.lastSeenAt, now)}`}
+            : lageAnsage(lageBild(site.lage), now)?.satz ?? `Keine aktuellen Daten · zuletzt ${fmtRelative(live?.ts ?? site.lastSeenAt, now)}`}
         </p>
       )}
 

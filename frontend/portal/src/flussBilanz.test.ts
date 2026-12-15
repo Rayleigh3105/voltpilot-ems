@@ -7,6 +7,7 @@ import { jetztFluss } from './flussJetzt';
 import { herkunftMoment, satz, zahl, type FlussWerte } from './leitungsplan';
 import {
   anzeigeWerteFuerJetzt,
+  bilanzAusHerzschlag,
   BILANZ_TOLERANZ_KW,
   bilanzRest,
   bilanzToleranz,
@@ -420,5 +421,40 @@ describe('anzeigeWerteFuerJetzt: dieselbe Herleitung direkt aus jetztFluss(), oh
     const jetzt = jetztFluss(null, { pvKw: 0, loadKw: 10, gridKw: 0, battKw: 0, socPct: null, socAt: null });
     const w = anzeigeWerteFuerJetzt(jetzt);
     expect(w).toEqual(jetzt.werte);
+  });
+});
+
+describe('derselbe Moment aus dem Herzschlag (vp-live-trotz-nachlieferung)', () => {
+  const alt = { hat: { pv: true, batt: true }, socPct: 60, anzeigeWerte: { pv: 1, load: 2, batt: 0.5, grid: 1.5 } } as FlussBilanz;
+
+  it('trägt er alles, gilt er; geschlossen ist die Bilanz dann auch', () => {
+    const { bilanz: z, aeltere } = bilanzAusHerzschlag(alt, { pvKw: 4, loadKw: 1.5, gridKw: -1, battKw: 1.5, socPct: 71 });
+    expect(z.anzeigeWerte).toEqual({ pv: 4, load: 1.5, batt: 1.5, grid: -1 });
+    expect(z.socPct).toBe(71);
+    expect(z.stimmig).toBe(true);
+    expect(aeltere).toEqual({});
+  });
+
+  it('was er nicht trägt, wird nie 0: der letzte Wert bleibt, getrennt von den neuen', () => {
+    const { bilanz: z, aeltere } = bilanzAusHerzschlag(alt, { pvKw: 4, loadKw: null, gridKw: -1, battKw: null, socPct: null });
+    expect(z.werte).toMatchObject({ pv: 4, load: null, batt: null, grid: -1 });
+    expect(aeltere).toEqual({ load: 2, batt: 0.5 });
+    expect(z.socPct).toBe(60);
+  });
+
+  it('ohne Speicher und ohne Sonne stehen echte Nullen, keine offenen Werte', () => {
+    const { bilanz: z, aeltere } = bilanzAusHerzschlag(
+      { ...alt, hat: { pv: false, batt: false }, anzeigeWerte: { pv: 0, load: 2, batt: 0, grid: 2 } } as FlussBilanz,
+      { pvKw: null, loadKw: 2.4, gridKw: 2.4, battKw: null, socPct: null },
+    );
+    expect(z.werte).toEqual({ pv: 0, load: 2.4, batt: 0, grid: 2.4 });
+    expect(aeltere).toEqual({});
+  });
+
+  it('eine eigens zugeordnete Größe kennt die Box nicht: sie bleibt beim letzten Wert', () => {
+    const rolle = { role: 'consumer', zuordnung_vorhanden: true, wert: 2 } as unknown as RollenKanonischerWert;
+    const { aeltere, bilanz: z } = bilanzAusHerzschlag(alt, { pvKw: 4, loadKw: 9, gridKw: -1, battKw: 1.5, socPct: 71 }, { load: rolle });
+    expect(z.werte.load).toBeNull();
+    expect(aeltere).toEqual({ load: 2 });
   });
 });

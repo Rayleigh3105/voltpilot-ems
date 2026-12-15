@@ -31,10 +31,20 @@ public class DeviceSourceStatusRepository {
      *        (P4), oder {@code null}/leer, wenn keine gekoppelt ist - der
      *        Normalfall. Der Listener hat sie bereits auf eine WEISSE LISTE
      *        eingekürzt; hier wird nur noch geschrieben.
+     * @param socPct der Ladestand der Anlage aus demselben Herzschlag, nur an der Zeile des
+     *        Haupt-Wechselrichters; {@code null} = die Box meldet keinen
      */
     public record SourceRow(String sourceId, String kind, String role, String label, String brand,
             String model, Double pvKw, Double powerKw, Double loadKw, String health,
-            Instant readAt, Map<String, Double> bms) {}
+            Instant readAt, Map<String, Double> bms, Double socPct) {
+
+        /** Ein Messpunkt ohne Ladestand. */
+        public SourceRow(String sourceId, String kind, String role, String label, String brand, String model,
+                Double pvKw, Double powerKw, Double loadKw, String health, Instant readAt,
+                Map<String, Double> bms) {
+            this(sourceId, kind, role, label, brand, model, pvKw, powerKw, loadKw, health, readAt, bms, null);
+        }
+    }
 
     private static final ObjectMapper MAPPER = new ObjectMapper();
     private static final TypeReference<Map<String, Double>> BMS_TYPE = new TypeReference<>() {};
@@ -80,8 +90,8 @@ public class DeviceSourceStatusRepository {
             jdbc.update(
                     "INSERT INTO device_source_status (device_id, source_id, tenant_id, site_id, "
                             + "kind, role, label, brand, model, pv_kw, power_kw, load_kw, health, "
-                            + "read_at, reported_at, bms) "
-                            + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb) "
+                            + "read_at, reported_at, bms, soc_pct) "
+                            + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?) "
                             + "ON CONFLICT (device_id, source_id) DO UPDATE SET "
                             + "tenant_id = EXCLUDED.tenant_id, site_id = EXCLUDED.site_id, "
                             + "kind = EXCLUDED.kind, role = EXCLUDED.role, label = EXCLUDED.label, "
@@ -89,12 +99,12 @@ public class DeviceSourceStatusRepository {
                             + "pv_kw = EXCLUDED.pv_kw, power_kw = EXCLUDED.power_kw, "
                             + "load_kw = EXCLUDED.load_kw, health = EXCLUDED.health, "
                             + "read_at = EXCLUDED.read_at, reported_at = EXCLUDED.reported_at, "
-                            + "bms = EXCLUDED.bms "
+                            + "bms = EXCLUDED.bms, soc_pct = EXCLUDED.soc_pct "
                             + "WHERE device_source_status.reported_at <= EXCLUDED.reported_at",
                     deviceId, r.sourceId(), tenantId, siteId, r.kind(), r.role(), r.label(),
                     r.brand(), r.model(), r.pvKw(), r.powerKw(), r.loadKw(), r.health(),
                     r.readAt() == null ? null : Timestamp.from(r.readAt()),
-                    reported, bmsJson(r.bms()));
+                    reported, bmsJson(r.bms()), r.socPct());
         }
         String[] kept = ordered.stream().map(SourceRow::sourceId).toArray(String[]::new);
         jdbc.update(con -> {

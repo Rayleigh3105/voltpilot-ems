@@ -18,6 +18,7 @@ import type { EarningsDaily, EarningsRange, EarningsReason, EarningsSite, Overvi
 import { tonalitaetVon } from './anwendungen';
 import { ONLINE_WINDOW_MS } from './api';
 import { eurAmount, fmtNum } from './format';
+import { lageAnsage, lageBild, type LageBild } from './lage';
 import { composeStatusSentence, DEADBAND_KW, deriveBatteryKw, type LiveSnapshot } from './live';
 import { sanitizeSoc } from './plausible';
 import { AUFBAU_REITER } from './ebenenNav';
@@ -782,7 +783,14 @@ export function siteSnapshot(live: OverviewLive | null): LiveSnapshot {
  * store-and-forward edge replaying its buffer) stays green but says the values
  * are still in transit - stale numbers never read as live.
  */
-export function composeSiteSentence(site: OverviewSite, now: Date = new Date()): FleetSentence {
+export function composeSiteSentence(
+  site: OverviewSite,
+  now: Date = new Date(),
+  lage: LageBild | null = lageBild(site.lage),
+): FleetSentence {
+  // Ist etwas los, sagt das EINE Stelle: die Lage (`lage.ts`). Nachliefern ist keine Warnung.
+  const ansage = lageAnsage(lage, now);
+  if (ansage) return { tone: ansage.ton === 'warn' ? 'warn' : 'ok', text: `${ansage.satz}.` };
   const devices = site.deviceCount;
   if (devices === 0) {
     return { tone: 'off', text: 'Hier ist noch kein Gerät verbunden.' };

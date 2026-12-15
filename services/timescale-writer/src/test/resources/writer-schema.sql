@@ -403,3 +403,18 @@ ALTER TABLE messstelle_quelle FORCE ROW LEVEL SECURITY;
 CREATE POLICY messstelle_quelle_tenant_isolation ON messstelle_quelle
     USING (tenant_id = NULLIF(current_setting('app.tenant_id', true), '')::uuid)
     WITH CHECK (tenant_id = NULLIF(current_setting('app.tenant_id', true), '')::uuid);
+
+-- -----------------------------------------------------------------------------
+-- Wie weit der Schreibweg ist (api-Migration V20261215100000__lage_der_anlage.sql).
+-- -----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS schreibweg_fortschritt (
+    thema           TEXT        NOT NULL,
+    partition       INTEGER     NOT NULL,
+    verarbeitet_bis TIMESTAMPTZ,
+    verarbeitet_am  TIMESTAMPTZ,
+    rueckstand      BIGINT,
+    gemeldet_am     TIMESTAMPTZ NOT NULL,
+    PRIMARY KEY (thema, partition),
+    CONSTRAINT schreibweg_fortschritt_rueckstand_chk CHECK (rueckstand IS NULL OR rueckstand >= 0)
+);
+GRANT SELECT, INSERT, UPDATE ON schreibweg_fortschritt TO voltpilot_app;

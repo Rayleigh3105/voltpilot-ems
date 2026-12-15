@@ -101,7 +101,7 @@ export function HealthBadgeButton({
       <button
         ref={triggerRef}
         type="button"
-        className={`vp-healthbadge state-${health.state}`}
+        className={`vp-healthbadge state-${health.state}${health.lage ? ' is-lage' : ''}`}
         aria-label={ariaLabel}
         aria-expanded={open}
         aria-haspopup="dialog"

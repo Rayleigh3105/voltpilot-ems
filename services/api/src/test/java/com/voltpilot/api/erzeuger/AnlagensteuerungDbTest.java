@@ -918,6 +918,36 @@ class AnlagensteuerungDbTest {
         assertThat(gesundheit(w, s.entityId())).isEqualTo("never");
     }
 
+    /**
+     * Der 12.12.2026 (Engelhardt): die Box liest die Steuerung, ihre gespeicherten Werte sind aber Stunden alt, weil sie
+     * die ältesten zuerst nachliefert. Die Meldung der Box zählt als Lesung - bis die Box schweigt.
+     */
+    @Test
+    void waehrendDerNachlieferungZaehltDieLesungDieDieBoxSelbstMeldet() {
+        Welt w = welt("Erzeuger-Lesung-Nachlieferung");
+        meldet(w.box(), ErzeugerRegisterbild.FAEHIGKEIT, AnlagensteuerungQuelle.FAEHIGKEIT);
+        AnlagensteuerungDto.Anlagensteuerung s = als(w.tenant(), () -> service.anlegen(w.site(), gore(w),
+                "sub-einrichter"));
+        String pin = pin(s.entityId());
+        Instant jetzt = Instant.now().truncatedTo(ChronoUnit.SECONDS);
+        probe(w, s.entityId(), "erzeuger.a.p_nvp_w", 877100, "good", jetzt.minusSeconds(9 * 3600), 1);
+        // Die Uhr der Box geht eine Stunde nach; das Alter der Lesung (5 s) rechnet sie in sich selbst.
+        root.update("INSERT INTO device_source_status (device_id, source_id, tenant_id, site_id, kind, role, label, "
+                + "health, read_at, reported_at) VALUES (?, ?, ?, ?, 'source', 'plant-controller', 'Anlagensteuerung', "
+                + "'ok', ?, ?)", w.box(), pin, w.tenant(), w.site(), Timestamp.from(jetzt.minusSeconds(3605)),
+                Timestamp.from(jetzt.minusSeconds(3600)));
+        root.update("UPDATE device SET device_status_seen_at = ? WHERE id = ?", Timestamp.from(jetzt), w.box());
+
+        assertThat(gesundheit(w, s.entityId())).isEqualTo("ok");
+        assertThat(quelleDerSteuerung(w, pin).health()).isEqualTo("ok");
+        assertThat(quelleDerSteuerung(w, pin).readAt()).isEqualTo(jetzt.minusSeconds(5));
+
+        root.update("UPDATE device SET device_status_seen_at = ? WHERE id = ?",
+                Timestamp.from(jetzt.minusSeconds(600)), w.box());
+        assertThat(gesundheit(w, s.entityId())).isEqualTo("stale");
+        assertThat(quelleDerSteuerung(w, pin).readAt()).isEqualTo(jetzt.minusSeconds(9 * 3600));
+    }
+
     private String gesundheit(Welt w, UUID entity) {
         return als(w.tenant(), () -> topologie.topology(w.site())).entities().stream()
                 .filter(e -> e.id().equals(entity)).findFirst().orElseThrow().health();

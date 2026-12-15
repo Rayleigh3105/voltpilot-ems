@@ -636,3 +636,42 @@ export const PANELS3 = {
    */
   ohneErtragBottomPx: PANELS.bottomPx,
 } as const;
+
+let folgtMuster: { grund: string; strich: string; farbe: { image: HTMLCanvasElement; repeat: 'repeat' } } | null = null;
+
+/**
+ * Die Fläche „wird nachgeliefert“ (blau schraffiert, wie auf der Tagesleiste des Cockpits): diese Zeit ist gemessen,
+ * ihre Werte sind noch unterwegs. Die graue Fläche „keine Messwerte“ bleibt echten Lücken vorbehalten.
+ */
+export function folgtFlaeche(t: { nachlieferung: string; nachlieferungStrich: string }): unknown {
+  if (folgtMuster && folgtMuster.grund === t.nachlieferung && folgtMuster.strich === t.nachlieferungStrich) return folgtMuster.farbe;
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 8;
+  const g = canvas.getContext?.('2d');
+  if (!g) return t.nachlieferung;
+  g.fillStyle = t.nachlieferung;
+  g.fillRect(0, 0, 8, 8);
+  g.strokeStyle = t.nachlieferungStrich;
+  g.lineWidth = 1.5;
+  g.beginPath();
+  for (const x of [-8, 0, 8]) {
+    g.moveTo(x, 8);
+    g.lineTo(x + 8, 0);
+  }
+  g.stroke();
+  folgtMuster = { grund: t.nachlieferung, strich: t.nachlieferungStrich, farbe: { image: canvas, repeat: 'repeat' } };
+  return folgtMuster.farbe;
+}
+
+/** Das Wort in dieser Fläche: lesbar auf der Schraffur. */
+export function folgtWort(t: { nachlieferungTinte: string; surface: string }): Record<string, unknown> {
+  return {
+    color: t.nachlieferungTinte,
+    fontWeight: 600,
+    lineHeight: 14,
+    align: 'center',
+    backgroundColor: withAlpha(t.surface, 0.86),
+    padding: [3, 5],
+    borderRadius: 6,
+  };
+}

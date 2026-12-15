@@ -51,6 +51,7 @@ interface Basis {
   onOpen?: (() => void) | null;
   platzRef?: Ref<HTMLDivElement>;
   fuss?: ReactNode;
+  ergaenzt?: boolean;
 }
 
 const FARBE = {
@@ -125,10 +126,15 @@ export function GeldKachel({
  * steht der Euro am Ende des Cockpits - dieselbe Zahl wie auf der Erlöse-Seite, ohne Rot, ohne Stern
  * und ohne Zeitraum-Umschalter; ein Tipp öffnet die Erlöse-Seite.
  */
-export function GeldZeile({ money, onOpen }: { money: HeroMoney | null; onOpen: () => void }) {
+export function GeldZeile({ money, onOpen, bis = null }: {
+  money: HeroMoney | null;
+  onOpen: () => void;
+  /** Der Rest des Tages wird noch nachgeliefert: dann nennt die Zeile, bis wann gerechnet ist. */
+  bis?: Date | null;
+}) {
   if (!money) return null;
   const zeitraum = money.label.replace(/^Unterm Strich\s*·\s*/, '');
-  const wann = zeitraum === 'Heute' ? (money.laeuft ? 'heute bisher' : 'heute') : zeitraum;
+  const wann = zeitraum === 'Heute' ? (!money.laeuft ? 'heute' : bis ? `heute bis ${uhrzeit(bis.getTime())}` : 'heute bisher') : zeitraum;
   return (
     <button type="button" className="vp-k-geldzeile" onClick={onOpen} aria-label={`Unterm Strich ${wann}: ${money.value} · Erlöse öffnen`}>
       <span className="vp-k-ico" aria-hidden="true">
@@ -179,7 +185,7 @@ function HeuteLegende({ teile }: { teile: HeuteTeil[] }) {
 export function HeuteKachel({
   totals,
   tag,
-  now,
+  bis,
   mitSpeicher,
   spalte = false,
   autarkieSatz = 'Ihres Stroms kam heute aus eigener Sonne',
@@ -187,7 +193,8 @@ export function HeuteKachel({
 }: Basis & {
   totals: HistoryTotals | null;
   tag: Tag | null;
-  now: Date;
+  /** Bis wohin die Summen reichen; meist jetzt. */
+  bis: Date;
   mitSpeicher: boolean;
   spalte?: boolean;
   /**
@@ -203,7 +210,7 @@ export function HeuteKachel({
     <Kachel
       {...b}
       id="heute"
-      name={`Heute bis ${uhrzeit(now.getTime())}`}
+      name={`Heute bis ${uhrzeit(bis.getTime())}`}
       icon="home"
       ton="load"
       ziel="Verlauf"
@@ -396,18 +403,26 @@ export function SpeicherKachel({
   kind,
   socPct,
   battKw,
+  stand = null,
   ...b
-}: Basis & { tag: Tag | null; kind: PlanWordingKind; socPct: number | null; battKw: number | null }) {
+}: Basis & {
+  tag: Tag | null;
+  kind: PlanWordingKind;
+  socPct: number | null;
+  battKw: number | null;
+  /** „Stand 09:15 Uhr“, wenn Ladestand und Leistung nicht von jetzt sind: dann behauptet die Kachel keine Tätigkeit. */
+  stand?: string | null;
+}) {
   const s = speicherKachel(tag, kind, socPct, battKw);
   if (!s) return null;
   const breit = b.groesse === 'breit';
   return (
     <Kachel {...b} id="speicher" name="Speicher" icon="battery" ton="batt" ziel="Fahrplan">
       <div className="vp-k-reihe">
-        <Batterie soc={s.socPct} laedt={s.laedt} />
+        <Batterie soc={s.socPct} laedt={stand == null && s.laedt} />
         <div>
           <Gross wert={s.socPct == null ? '—' : String(Math.round(s.socPct))} einheit={s.socPct == null ? undefined : '%'} />
-          <p className="vp-k-zustand">{s.zustand}</p>
+          <p className="vp-k-zustand">{stand ?? s.zustand}</p>
         </div>
       </div>
       {s.ausblick && (
