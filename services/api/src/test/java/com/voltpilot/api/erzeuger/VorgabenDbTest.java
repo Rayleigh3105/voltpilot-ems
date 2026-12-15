@@ -337,6 +337,101 @@ class VorgabenDbTest {
      * {@code voltpilot_app} unter RLS. Eine Anlage ohne Anlagensteuerung bekommt nichts davon.
      */
     /**
+     * Nach einer Berichtigung der Rohwerte (V20261215143100, Engelhardt: die SPS meldete die Erzeugung 100-fach)
+     * steht {@code neu_ableiten}: der Läufer verwirft Vorgaben, Lücken und Stand der Steuerung und leitet sie in einer
+     * Transaktion aus den berichtigten Werten neu ab. Bis dahin gilt die Anlage als nicht ausgewertet.
+     */
+    @Test
+    void nachEinerBerichtigungLeitetDerLaeuferDieSteuerungAusDenBerichtigtenWertenNeuAb() {
+        Welt w = welt("Vorgaben-Neu");
+        AnlagensteuerungDto.Anlagensteuerung s = gore(w);
+        UUID entity = s.entityId();
+        Instant t0 = Instant.now().truncatedTo(ChronoUnit.MINUTES).minus(60, ChronoUnit.MINUTES);
+        for (int v = -2; v < 9; v++) {
+            Instant slot = t0.truncatedTo(ChronoUnit.HOURS).plus(15L * v, ChronoUnit.MINUTES);
+            root.update("INSERT INTO forecast (time, tenant_id, site_id, kind, model, value_kw, run_at, horizon_min, "
+                    + "method) VALUES (?, ?, ?, 'pv', 'pv-physical', 200, ?, 1440, 'test')", Timestamp.from(slot),
+                    w.tenant(), w.site(), Timestamp.from(slot.minus(1, ChronoUnit.DAYS)));
+        }
+        // Wie im ersten Fall (Netzbetreiber 60 %, 158,4 kW, nach 300 s frei) - aber die Leistung 100-fach.
+        Map<String, Number> frei = mit(goreBild(), "erzeuger.nb.n_bits", 3, "erzeuger.nb.n_p_prozent", 100.0,
+                "erzeuger.nb.n_zaehler", 18, "erzeuger.wirkung.quelle_p", 0, "erzeuger.a.p_erzeugung_w", 162000);
+        for (int sek = 0; sek < 600; sek += 5) {
+            Map<String, Number> bild = sek < 300 ? mit(goreBild(), "erzeuger.nb.n_seit_s", 340 + sek)
+                    : mit(frei, "erzeuger.nb.n_seit_s", sek - 300);
+            Map<String, Number> hundertfach = new LinkedHashMap<>(bild);
+            bild.forEach((punkt, wert) -> {
+                if (punkt.equals("erzeuger.a.p_erzeugung_w") || punkt.endsWith(".t_p_ist_w")) {
+                    hundertfach.put(punkt, wert.longValue() * 100);
+                }
+            });
+            lesung(w, entity, t0.plusSeconds(sek), hundertfach);
+        }
+        VorgabenLaeufer laeufer = laeufer();
+        laeufer.lauf(Instant.now());
+        ErzeugerVorgabenDto.Vorgabe falsch = als(w.tenant(),
+                () -> vorgaben.chronik(w.site(), null, null, null, null)).vorgaben().get(0);
+        assertThat(String.valueOf(falsch.energieKwh())).as("aus der falschen Leistung").isNotEqualTo("3.467");
+
+        // Die Berichtigung, wie die Migration sie schreibt.
+        assertThat(root.update("UPDATE device_measurement_sample SET decoded_numeric = coalesce(decoded_numeric, "
+                + "raw_numeric) / 100 WHERE entity_id = ? AND (point_key = 'erzeuger.a.p_erzeugung_w' "
+                + "OR point_key ~ '^erzeuger\\.te\\[[0-9]+\\]\\.t_p_ist_w$')", entity)).isEqualTo(120 * 4);
+        root.update("INSERT INTO erzeuger_vorgabe_lauf (geraet_id, tenant_id, site_id, verarbeitet_bis, fassung, "
+                + "zustand, neu_ableiten) VALUES (?, ?, ?, 'infinity', 1, '{}'::jsonb, true) ON CONFLICT (geraet_id) "
+                + "DO UPDATE SET verarbeitet_bis = 'infinity', neu_ableiten = true, aktualisiert_am = now()",
+                s.geraetId(), w.tenant(), w.site());
+        assertThat(als(w.tenant(), () -> vorgaben.chronik(w.site(), null, null, null, null)).verarbeitetBis())
+                .as("bis zur Neuableitung nicht ausgewertet - nie „bis in alle Zukunft“").isNull();
+
+        laeufer.lauf(Instant.now());
+        ErzeugerVorgabenDto.Chronik c = als(w.tenant(), () -> vorgaben.chronik(w.site(), null, null, null, null));
+        assertThat(c.vorgaben()).singleElement().satisfies(v -> {
+            assertThat(v.id()).isNotEqualTo(falsch.id());
+            assertThat(v.urheber()).isEqualTo("netzbetreiber");
+            assertThat(v.vorgabeProzent()).isEqualByComparingTo("60");
+            assertThat(v.bindung()).isEqualTo("bindend");
+            assertThat(v.energieKwh()).as("wie aus richtigen Werten").isEqualByComparingTo("3.467");
+        });
+        assertThat(c.verarbeitetBis().toInstant()).isEqualTo(t0.plusSeconds(595));
+        assertThat(root.queryForObject("SELECT neu_ableiten FROM erzeuger_vorgabe_lauf WHERE geraet_id = ?",
+                Boolean.class, s.geraetId())).isFalse();
+
+        // Ein zweiter Lauf ändert nichts.
+        UUID neu = c.vorgaben().get(0).id();
+        laeufer.lauf(Instant.now());
+        assertThat(root.queryForList("SELECT id FROM erzeuger_vorgabe WHERE site_id = ?", UUID.class, w.site()))
+                .containsExactly(neu);
+    }
+
+    /**
+     * Ein Ersatzwert von 100 % begrenzt niemanden: auch eine schon gespeicherte Vorgabe (Engelhardt seit 07.12.2026,
+     * 3,890 kWh geschätzt) zählt in keiner Lesung mehr; ein echter Ersatzwert unter 100 % bleibt sichtbar.
+     */
+    @Test
+    void einGespeicherterErsatzwertVonHundertProzentZaehltInKeinerLesung() {
+        Welt w = welt("Vorgaben-Ersatzwert");
+        AnlagensteuerungDto.Anlagensteuerung s = gore(w);
+        Instant b = Instant.now().truncatedTo(ChronoUnit.MINUTES).minus(30, ChronoUnit.MINUTES);
+        UUID voll = UUID.randomUUID();
+        UUID halb = UUID.randomUUID();
+        for (Object[] z : List.<Object[]>of(new Object[] {voll, 100, 265000, "3.890"},
+                new Object[] {halb, 50, 132500, "1.200"})) {
+            root.update("INSERT INTO erzeuger_vorgabe (id, tenant_id, site_id, geraet_id, urheber, art, beginn, "
+                    + "beginn_genau, gesehen_bis, vorgabe_prozent, vorgabe_w, energie_kwh, methode, bindung) "
+                    + "VALUES (?, ?, ?, ?, 'ersatzwert', 'ersatzwert', ?, true, ?, ?, ?, ?::numeric, "
+                    + "'nennleistung_bereite_motoren', 'bindend')", z[0], w.tenant(), w.site(), s.geraetId(),
+                    Timestamp.from(b), Timestamp.from(b.plusSeconds(600)), z[1], z[2], z[3]);
+        }
+        ErzeugerVorgabenDto.Chronik c = als(w.tenant(), () -> vorgaben.chronik(w.site(), null, null, null, null));
+        assertThat(c.vorgaben()).extracting(ErzeugerVorgabenDto.Vorgabe::id).containsExactly(halb);
+        assertThat(als(w.tenant(), () -> vorgaben.heute(w.site())).laufend())
+                .extracting(ErzeugerVorgabenDto.Vorgabe::id).containsExactly(halb);
+        assertThat(als(w.tenant(), () -> vorgabenRepo.vorgabe(w.site(), voll))).isEmpty();
+        assertThat(als(w.tenant(), () -> vorgabenRepo.vorgabe(w.site(), halb))).isPresent();
+    }
+
+    /**
      * Konzept Anlagenarten S2 (AK-7 A): Ereignisse und Zählung des Verlaufs nennen den Direktvermarkter nur beim Namen,
      * den der Kunde eingetragen hat - der Name im Bild ist ein Vorschlag und kein Rückfall.
      */

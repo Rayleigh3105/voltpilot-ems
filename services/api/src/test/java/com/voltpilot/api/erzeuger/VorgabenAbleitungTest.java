@@ -221,6 +221,81 @@ class VorgabenAbleitungTest {
         assertThat(VorgabenCsv.KANAL).containsEntry("box", "über die VoltPilot-Box");
     }
 
+    /**
+     * Engelhardt wie am 14.12.2026 gelesen: N-ERGIE verbunden, aber ohne gültige Vorgabe; die Steuerung fährt ihren
+     * Ersatzwert ({@code quelle_p} 6) mit der Grenze 100 kW bei 100 kW installiert, der Motor läuft mit 80,4 kW.
+     */
+    private static Map<String, Number> engelhardtErsatzwert(int grenzeW) {
+        Map<String, Number> w = new LinkedHashMap<>();
+        w.put("erzeuger.a.a_gueltig", 8);
+        w.put("erzeuger.a.p_erzeugung_w", 80400);
+        w.put("erzeuger.a.p_installiert_kw", 100);
+        w.put("erzeuger.nb.n_kanal", 3);
+        w.put("erzeuger.nb.n_bits", 2);
+        w.put("erzeuger.nb.n_p_prozent", 100.0);
+        w.put("erzeuger.nb.n_seit_s", 4980);
+        w.put("erzeuger.nb.n_zaehler", 0);
+        w.put("erzeuger.dv.d_kanal", 3);
+        w.put("erzeuger.dv.d_bits", 1);
+        w.put("erzeuger.dv.d_seit_s", 0);
+        w.put("erzeuger.dv.d_zaehler", 0);
+        w.put("erzeuger.wirkung.quelle_p", 6);
+        w.put("erzeuger.wirkung.s_bits", 3);
+        w.put("erzeuger.wirkung.p_grenze_w", grenzeW);
+        w.put("erzeuger.te[1].t_zustand", 3);
+        w.put("erzeuger.te[1].t_bits", 7);
+        w.put("erzeuger.te[1].t_nenn_kw", 100);
+        w.put("erzeuger.te[1].t_p_ist_w", 80400);
+        w.put("erzeuger.te[1].t_p_soll_w", grenzeW);
+        return w;
+    }
+
+    @Test
+    void einErsatzwertVonHundertProzentBegrenztNiemandUndSchaetztKeineEnergie() {
+        // Befund Engelhardt: seit 07.12.2026 stand hier ein „Ersatzwert“ mit geschätzten 3 890 kWh, obwohl die Grenze
+        // bei 100 % lag. Auch über 100 % (Gore im Erstanlauf, E21: 265,5 kW bei 265 kW) begrenzt er nichts.
+        Map<String, Number> l = engelhardtErsatzwert(100000);
+        Ergebnis e = leite(new Kontext("bhkw", 1, Map.of(), null, null),
+                folge(lesung(0, l), lesung(30, l), lesung(60, l)));
+        assertThat(e.vorgaben()).extracting(v -> v.art).doesNotContain("ersatzwert");
+        assertThat(e.vorgaben()).as("niemand begrenzt: keine Vorgabe, also keine geschätzte Energie").isEmpty();
+
+        Map<String, Number> mehr = mit(l, "erzeuger.wirkung.p_grenze_w", 265500, "erzeuger.a.p_installiert_kw", 265);
+        assertThat(leite(new Kontext("bhkw", 1, Map.of(), null, null), folge(lesung(0, mehr), lesung(30, mehr)))
+                .vorgaben()).isEmpty();
+    }
+
+    @Test
+    void einErsatzwertUnterHundertProzentBleibtEineVorgabeMitGeschaetzterEnergie() {
+        // 14.12.2026, 9:31: die Steuerung senkt ihren Ersatzwert auf 50 kW, dann 85 kW, dann wieder 100 kW.
+        Map<String, Number> voll = engelhardtErsatzwert(100000);
+        Map<String, Number> halb = mit(engelhardtErsatzwert(50000), "erzeuger.a.p_erzeugung_w", 44000,
+                "erzeuger.te[1].t_p_ist_w", 44000);
+        Map<String, Number> f85 = mit(engelhardtErsatzwert(85000), "erzeuger.a.p_erzeugung_w", 80500,
+                "erzeuger.te[1].t_p_ist_w", 80500);
+        Ergebnis e = leite(new Kontext("bhkw", 1, Map.of(), null, null),
+                folge(lesung(0, voll), lesung(15, halb), lesung(75, halb), lesung(125, f85), lesung(185, voll),
+                        lesung(245, voll)));
+
+        Vorgabe v = e.eine("ersatzwert", "ersatzwert", null);
+        assertThat(v.beginn).isEqualTo(T0.plusSeconds(15));
+        assertThat(v.ende).as("zurück auf 100 %: die Vorgabe endet").isEqualTo(T0.plusSeconds(185));
+        assertThat(v.kleinsteProzent).isEqualByComparingTo("50");
+        assertThat(v.kleinsteW).isEqualByComparingTo("50000");
+        assertThat(v.bindung()).isEqualTo("bindend");
+        assertThat(v.methode).isEqualTo("nennleistung_bereite_motoren");
+        // ∫ max(0, 100 kW − Ist): 110 s mit 56 kW und 60 s mit 19,5 kW = 1,711 + 0,325 kWh.
+        assertThat(v.energieKwh()).isEqualByComparingTo("2.036");
+        assertThat(e.vorgaben()).hasSize(1);
+    }
+
+    @Test
+    void ohneInstallierteLeistungBleibtDerErsatzwertEineVorgabeUnbekanntIstKeineNull() {
+        Map<String, Number> l = ohne(engelhardtErsatzwert(100000), "erzeuger.a.p_installiert_kw");
+        Ergebnis e = leite(new Kontext("bhkw", 1, Map.of(), null, null), folge(lesung(0, l), lesung(30, l)));
+        assertThat(e.eine("ersatzwert", "ersatzwert", null).kleinsteProzent).isNull();
+    }
+
     @Test
     void buettnerAktivierungDatiertAufDSeitUndSenktDenSollwertInDerselbenVorgabe() {
         Map<String, Number> l1 = buettner();

@@ -49,6 +49,11 @@ import org.springframework.transaction.support.TransactionTemplate;
  * nach) und nie über die jüngste Probe hinaus: ist die Box still, wartet der Stand, und was sie nachliefert, kommt in
  * Zeitfolge noch an. Eine Probe, die erst nach einem Lauf über ihre Zeit kommt, bleibt als Lücke stehen.
  *
+ * <p><b>Neu ableiten.</b> Trägt der Stand {@code neu_ableiten} (V20261215143000, gesetzt von einer Datenmigration,
+ * die Rohwerte berichtigt hat), verwirft der Läufer unter der Sperre Vorgaben, Lücken und Stand der Steuerung und leitet
+ * sie in EINER Transaktion von der Einrichtung bis jetzt neu ab (höchstens {@value #NEU_SPANNEN} Spannen). Bis dahin
+ * steht {@code verarbeitet_bis} auf 'infinity': ein Läufer ohne diese Fassung findet keine Probe und tut nichts.
+ *
  * <p>Sperre je Steuerung über {@code pg_try_advisory_xact_lock}: mehrere api-Instanzen leiten nie dieselbe
  * gleichzeitig ab. Schalter {@code voltpilot.erzeuger.vorgaben.enabled} — Vorgabe AN (Hausregel), im Testlauf AUS
  * (surefire, {@code services/api/pom.xml}).
@@ -65,6 +70,8 @@ public class VorgabenLaeufer {
     static final Duration VERZUG = Duration.ofSeconds(120);
     static final Duration SPANNE = Duration.ofHours(6);
     static final int SPANNEN_JE_TAKT = 8;
+    /** Eine Neuableitung in einem Zug: 480 Spannen à 6 h sind 120 Tage, mehr als die 90 Tage Rohwerte. */
+    static final int NEU_SPANNEN = 480;
 
     private final JdbcTemplate adminJdbc;
     private final VorgabenLaufRepository repo;
@@ -136,6 +143,10 @@ public class VorgabenLaeufer {
 
     /** Eine Steuerung bis {@code jetzt − VERZUG} ableiten, Spanne für Spanne. */
     int steuerung(UUID tenant, Steuerung s, Instant jetzt) {
+        if (repo.neuAbleiten(s.geraetId())) {
+            Integer n = tx.execute(status -> neuAbleiten(tenant, s, jetzt));
+            return n == null ? 0 : Math.max(0, n);
+        }
         int geschrieben = 0;
         for (int i = 0; i < SPANNEN_JE_TAKT; i++) {
             Integer n = tx.execute(status -> spanne(tenant, s, jetzt));
@@ -144,6 +155,27 @@ public class VorgabenLaeufer {
             }
             geschrieben += n;
         }
+        return geschrieben;
+    }
+
+    /**
+     * Die angeforderte Neuableitung, in der Transaktion des Aufrufers: unter der Sperre verwerfen und von der
+     * Einrichtung an ableiten. -1 = ein anderer ist dran oder es ist schon geschehen.
+     */
+    private int neuAbleiten(UUID tenant, Steuerung s, Instant jetzt) {
+        if (!repo.sperre(s.geraetId()) || !repo.neuAbleiten(s.geraetId())) {
+            return -1;
+        }
+        repo.verwerfen(s.geraetId());
+        int geschrieben = 0;
+        for (int i = 0; i < NEU_SPANNEN; i++) {
+            int n = spanne(tenant, s, jetzt);
+            if (n < 0) {
+                break;
+            }
+            geschrieben += n;
+        }
+        log.info("Vorgaben: Steuerung {} neu abgeleitet, {} Vorgaben geschrieben", s.geraetId(), geschrieben);
         return geschrieben;
     }
 

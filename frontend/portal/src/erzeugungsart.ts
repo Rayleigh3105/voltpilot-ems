@@ -28,6 +28,11 @@ export interface ErzeugungWorte {
   verteilung: string;
   /** Der Titel der Zeile im Zeitband. */
   band: string;
+  /**
+   * Wer den Strom vor Ort braucht, in der Leiste der Jetzt-Karte: „Haus“ von immer, bei Biogas „Hof“ und bei
+   * gemischter Erzeugung „Verbrauch“ — dasselbe Wort wie der untere Knoten des Cockpits (`erzeugerKnoten`).
+   */
+  verbrauch: string;
 }
 
 /** Nur Solar - und jede Anlage, deren Ausstattung unbekannt ist: die Wörter von immer. */
@@ -39,6 +44,7 @@ export const SONNE_WORTE: ErzeugungWorte = {
   wohin: 'Wohin geht der Sonnenstrom?',
   verteilung: 'Verteilung des Sonnenstroms',
   band: 'Sonne (PV-Leistung, gemessen bis jetzt, danach Prognose)',
+  verbrauch: 'Haus',
 };
 
 const ERZEUGT = {
@@ -55,12 +61,13 @@ export function erzeugungWorte(a: AusstattungStand): ErzeugungWorte {
   if (eigenerStrom(a) !== 'erzeugung') return SONNE_WORTE;
   const solar = a?.faehigkeiten?.sonne === true;
   const nurMotor = !solar && !(a?.arten ?? []).some((x) => x === 'wind' || x === 'wasserkraft');
-  if (nurMotor) return { ...ERZEUGT, symbol: erzeugungsSymbol('bhkw'), wort: 'Motor', liefert: 'der Motor liefert', band: 'Motor (gemessene Leistung)' };
+  if (nurMotor) return { ...ERZEUGT, symbol: erzeugungsSymbol('bhkw'), wort: 'Motor', liefert: 'der Motor liefert', band: 'Motor (gemessene Leistung)', verbrauch: 'Hof' };
   return {
     ...ERZEUGT,
     symbol: solar ? erzeugungsSymbol('gemischt') : 'zap',
     wort: 'Erzeugung',
     liefert: 'die Erzeugung liefert',
     band: 'Erzeugung (gemessen bis jetzt, danach laut Plan)',
+    verbrauch: 'Verbrauch',
   };
 }

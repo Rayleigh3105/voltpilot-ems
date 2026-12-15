@@ -81,6 +81,14 @@ for (const [fall, ausstattung, wort] of [['Biogas', 'bhkw', 'Motor'], ['Solar un
     await expect(jetzt.locator('.j-say')).toHaveText(`${wort} 80,2 kW.`);
     await expect(jetzt).toContainText('Wohin geht der erzeugte Strom?');
     await expect(jetzt.getByRole('img', { name: 'Verteilung des erzeugten Stroms' })).toBeVisible();
+    // Ohne Netzzähler geht der Strom an den Hof ODER ins Netz - wie im Cockpit „ohne Messung“, nie „Haus 80,2 kW“
+    // (Befund Engelhardt, 14.12.2026).
+    const verbrauch = wort === 'Motor' ? 'Hof' : 'Verbrauch';
+    await expect(jetzt.locator('.l-legend').first()).toContainText(`${verbrauch} oder Netz`);
+    await expect(jetzt.locator('.l-legend').first()).toContainText('ohne Messung');
+    await expect(jetzt.locator('.l-seg.offen')).toHaveCount(1);
+    await expect(jetzt.locator('.l-seg.haus')).toHaveCount(0);
+    expect(await jetzt.evaluate((el) => el.textContent)).not.toMatch(/Haus/);
     await expect(tag.locator('.tl-leg')).toContainText(wort);
     await expect(tag.locator('.tl-moment')).toContainText(`13:00–13:15 · ${wort} 80,2 kW`);
     // Zeilenkopf des Bands: Name (am Telefon nur das Symbol) und das Flammen-Symbol des Motors.

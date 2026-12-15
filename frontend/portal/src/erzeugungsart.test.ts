@@ -38,4 +38,12 @@ describe('erzeugungsart · Wörter und Zeichen der Erzeugung', () => {
     expect([knoten('gore'), erzeugungWorte(stand(['solar'])).symbol]).toEqual(['sonne', 'sun']);
     expect(erzeugungsSymbol(null)).toBe('sun');
   });
+
+  it('der Verbrauch heißt bei Biogas wie der untere Knoten des Cockpits („Hof“), gemischt „Verbrauch“, sonst wie immer', () => {
+    const now = new Date('2026-10-21T10:45:00Z');
+    const knoten = erzeugerKnoten(erzeugerLage(erzeugerBeispiel('engelhardt', now), now)).lastName;
+    expect([knoten, erzeugungWorte(stand(['bhkw'])).verbrauch]).toEqual(['Hof', 'Hof']);
+    expect(erzeugungWorte(stand(['solar', 'bhkw'])).verbrauch).toBe('Verbrauch');
+    expect(SONNE_WORTE.verbrauch).toBe('Haus');
+  });
 });

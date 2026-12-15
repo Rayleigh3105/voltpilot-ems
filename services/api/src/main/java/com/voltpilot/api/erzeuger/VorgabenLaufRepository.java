@@ -81,6 +81,22 @@ public class VorgabenLaufRepository {
         return Boolean.TRUE.equals(frei);
     }
 
+    /** Soll die Steuerung von vorn abgeleitet werden ({@code neu_ableiten}, V20261215143000)? */
+    public boolean neuAbleiten(UUID geraetId) {
+        return Boolean.TRUE.equals(jdbc.queryForObject("SELECT coalesce(bool_or(neu_ableiten), false) "
+                + "FROM erzeuger_vorgabe_lauf WHERE geraet_id = ?", Boolean.class, geraetId));
+    }
+
+    /**
+     * Alles verwerfen, was der Läufer für diese Steuerung abgeleitet hat: Vorgaben, Lücken und Stand. Nur unter
+     * {@link #sperre}, in der Transaktion, die danach neu ableitet.
+     */
+    public void verwerfen(UUID geraetId) {
+        jdbc.update("DELETE FROM erzeuger_vorgabe WHERE geraet_id = ?", geraetId);
+        jdbc.update("DELETE FROM erzeuger_vorgabe_luecke WHERE geraet_id = ?", geraetId);
+        jdbc.update("DELETE FROM erzeuger_vorgabe_lauf WHERE geraet_id = ?", geraetId);
+    }
+
     public Optional<Stand> stand(UUID geraetId) {
         return jdbc.query("SELECT verarbeitet_bis, zustand::text AS zustand FROM erzeuger_vorgabe_lauf "
                 + "WHERE geraet_id = ?", (rs, n) -> new Stand(rs.getTimestamp("verarbeitet_bis").toInstant(),

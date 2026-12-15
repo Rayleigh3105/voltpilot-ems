@@ -222,6 +222,8 @@
 :is(.stn, .stn-blatt) .l-seg:last-child{border-right:0}
 :is(.stn, .stn-blatt) .l-seg svg{width:17px;height:17px;color:#fff}
 :is(.stn, .stn-blatt) .l-seg.haus{background:#94a3b8}
+:is(.stn, .stn-blatt) .l-seg.offen{background:repeating-linear-gradient(135deg,#94a3b8 0 5px,#cbd5e1 5px 10px)}
+:is(.stn, .stn-blatt) .l-seg.offen svg{color:#334155}
 :is(.stn, .stn-blatt) .l-seg.dev{background:var(--pv-fill)}
 :is(.stn, .stn-blatt) .l-seg.batt{background:var(--batt-fill)}
 :is(.stn, .stn-blatt) .l-seg.netz{background:repeating-linear-gradient(135deg,var(--grid) 0 5px,color-mix(in srgb,var(--grid) 70%,#fff) 5px 10px)}
@@ -232,6 +234,7 @@
 :is(.stn, .stn-blatt) .l-legend{display:flex;flex-wrap:wrap;gap:4px 10px;margin-top:8px;font:600 12.5px var(--font);color:var(--c-muted-fg);font-variant-numeric:tabular-nums}
 :is(.stn, .stn-blatt) .l-legend span{display:inline-flex;align-items:center;gap:5px;min-width:0}
 :is(.stn, .stn-blatt) .l-legend span b{color:var(--c-fg);font-weight:700}
+:is(.stn, .stn-blatt) .l-legend .l-hinweis{font-weight:500;color:var(--c-muted-fg)}
 :is(.stn, .stn-blatt) .l-legend i{width:10px;height:10px;border-radius:3px;flex:none}
 /* Messen-Ansicht (UEMS SZ-1 A): gemessener Verbrauch, keine Sonnenfarbe - der Anteil der Quelle wäre ein Schluss. */
 :is(.stn, .stn-blatt) .l-top b.mess{color:var(--c-fg)}

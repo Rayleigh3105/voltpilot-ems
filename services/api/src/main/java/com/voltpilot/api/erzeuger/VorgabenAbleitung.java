@@ -32,7 +32,8 @@ import java.util.UUID;
  *       Bit 0) für die ganze Anlage, {@code t_bits} Bit 3 je Einheit; Beginn auf Lesezeit − {@code d_seit_s}.</li>
  *   <li>{@code nicht_bereit} je Einheit: {@code t_bits} Bit 2 aus, solange {@code d_kanal} ≠ 0; Gründe Bit 4–9.</li>
  *   <li>Wirkung ({@code quelle_p}, gedeckt von {@code s_bits} Bit 0): 3 → {@code automatik} der Anlage,
- *       4 → Hand ({@code p_begrenzung}), 6 → {@code ersatzwert}.</li>
+ *       4 → Hand ({@code p_begrenzung}), 6 → {@code ersatzwert} — dieser nur, solange seine Grenze unter der
+ *       installierten Leistung liegt (siehe {@link #ersatzwert}).</li>
  * </ul>
  * Wer wirklich bindet, sagt {@code quelle_p} je Lesung; eine Vorgabe, deren Urheber nie band, heißt
  * „nicht bindend“. Unbekannt ist keine Null: ein ungültiges Bitfeld öffnet nichts und schließt nichts, es macht
@@ -404,7 +405,7 @@ public final class VorgabenAbleitung {
         BigDecimal grenze = quelle == null ? null : w.get(GRENZE);
         put(out, wirkung("automatik", "anlage", quelle, 3, grenze, installiertW));
         put(out, wirkung("p_begrenzung", "hand", quelle, 4, grenze, installiertW));
-        put(out, wirkung("ersatzwert", "ersatzwert", quelle, 6, grenze, installiertW));
+        put(out, ersatzwert(quelle, grenze, installiertW));
         // Direktvermarkter
         BigDecimal dKanalRoh = w.get(D_KANAL);
         String dKanal = wort(ErzeugerRegisterbild.feld(D_KANAL).orElseThrow(), dKanalRoh);
@@ -442,6 +443,25 @@ public final class VorgabenAbleitung {
         Boolean an = quelle == null ? null : quelle == code;
         return new Gilt(art, urheber, null, an, prozent(grenze, installiertW), grenze, Set.of(), null);
     }
+
+    /**
+     * Der Ersatzwert ({@code quelle_p} 6) ist eine Vorgabe nur, wenn er die Anlage unter ihre installierte Leistung
+     * setzt. Fährt die Steuerung mit einem Ersatzwert von 100 % oder mehr (Gore im Erstanlauf, Fall E21: 265,5 kW bei
+     * 265 kW; Engelhardt seit 07.12.2026: 100 kW bei 100 kW), begrenzt niemand: keine Vorgabe und keine geschätzte
+     * Energie. Ein Ersatzwert darunter bleibt eine. Unbekannt ist keine Null: fehlen Grenze oder installierte
+     * Leistung, bleibt es bei {@code quelle_p}.
+     */
+    static Gilt ersatzwert(Long quelle, BigDecimal grenze, BigDecimal installiertW) {
+        Gilt g = wirkung("ersatzwert", "ersatzwert", quelle, 6, grenze, installiertW);
+        if (Boolean.TRUE.equals(g.an()) && g.prozent() != null && g.prozent().compareTo(VOLL) >= 0) {
+            return new Gilt(g.art(), g.urheber(), g.teNr(), Boolean.FALSE, g.prozent(), g.watt(), g.gruende(),
+                    g.kanal());
+        }
+        return g;
+    }
+
+    /** 100 %: ab hier begrenzt ein Ersatzwert nichts. */
+    static final BigDecimal VOLL = BigDecimal.valueOf(100);
 
     private static void put(Map<String, Gilt> out, Gilt g) {
         out.put(Vorgabe.schluessel(g.art(), g.urheber(), g.teNr()), g);

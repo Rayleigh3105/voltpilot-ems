@@ -241,7 +241,7 @@ function JetztKarte({ bild, t, sel, sonne = false, onJetzt, oeffne }: {
     if (bild.funktion.angehalten) zusatz.push(['pause', 'VoltPilot steuert gerade nicht.']);
   }
   const unter = unterzeile(rh, t, bild.speicher != null, sonne);
-  const l = leiste(rh, t, bild.geraete, bild.reihenfolge, r.jetzt);
+  const l = leiste(rh, t, bild.geraete, bild.reihenfolge, r.jetzt, bild.erzeugung);
   return (
     <section className="card jetzt links" id="jetzt" aria-live="polite" aria-label="Jetzt">
       <div className="j-eye">
@@ -275,7 +275,7 @@ function JetztKarte({ bild, t, sel, sonne = false, onJetzt, oeffne }: {
 }
 
 const LEG_FARBE: Record<string, string> = {
-  haus: '#94a3b8', batt: 'var(--batt-fill)', netz: 'var(--grid)', abgeregelt: '#cbd5e1', dev: 'var(--pv-fill)',
+  haus: '#94a3b8', offen: '#cbd5e1', batt: 'var(--batt-fill)', netz: 'var(--grid)', abgeregelt: '#cbd5e1', dev: 'var(--pv-fill)',
 };
 
 function Sonnenleiste({ l, erz, oeffne }: { l: NonNullable<ReturnType<typeof leiste>>; erz: ErzeugungWorte; oeffne: (b: BlattZustand) => void }) {
@@ -298,7 +298,7 @@ function Sonnenleiste({ l, erz, oeffne }: { l: NonNullable<ReturnType<typeof lei
               key={`${s.art}-${s.id ?? i}`}
               className={`l-seg ${s.art}`}
               style={{ flex: `0 0 ${pct.toFixed(2)}%` }}
-              title={`${s.label} ${fKw(s.kw)}`}
+              title={`${s.label} ${fKw(s.kw)}${s.hinweis ? `, ${s.hinweis}` : ''}`}
               onClick={s.id ? () => auf(s.id) : undefined}
             >
               {pct > 9 && <Ic n={s.symbol} s={17} />}
@@ -311,6 +311,7 @@ function Sonnenleiste({ l, erz, oeffne }: { l: NonNullable<ReturnType<typeof lei
           <span key={`${s.art}-${s.id ?? i}`}>
             <i style={{ background: LEG_FARBE[s.art] }} />
             {s.label} <b>{fKw(s.kw)}</b>
+            {s.hinweis && <small className="l-hinweis">{s.hinweis}</small>}
           </span>
         ))}
       </div>

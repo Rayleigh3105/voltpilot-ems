@@ -1040,11 +1040,14 @@ export function ordnen(
 // ---------------------------------------------------------------------------
 
 export interface LeistenTeil {
-  art: 'haus' | 'dev' | 'batt' | 'netz' | 'abgeregelt';
+  /** `offen`: ohne Netzmessung der Rest, von dem keiner weiß, ob ihn der Verbrauch nimmt oder das Netz. */
+  art: 'haus' | 'offen' | 'dev' | 'batt' | 'netz' | 'abgeregelt';
   id: string | null;
   kw: number;
   label: string;
   symbol: string;
+  /** Leise hinter der Zahl der Legende, z. B. „ohne Messung“. */
+  hinweis?: string;
 }
 
 export interface Leiste {
@@ -1082,6 +1085,12 @@ export function laufende(liste: GeraetBild[], t: number, jetzt: number): GeraetB
  * Die Leiste: wohin die Sonne in dieser Viertelstunde geht. Haus (samt nicht
  * gemessener Geräte), die Geräte mit Sonnenanteil, der Speicher an seinem
  * Platz der Reihenfolge, die Einspeisung, die laut Plan abgeregelte Leistung.
+ * `erz` nennt den Verbrauch wie das Cockpit („Hof“ bei Biogas).
+ *
+ * Ohne Netzmessung (`netz` null) ist unbekannt, ob der Rest im Haus bleibt
+ * oder ins Netz geht: er heißt dann „Haus oder Netz“ mit „ohne Messung“ und
+ * nie „Haus“ allein (Befund Engelhardt 14.12.2026: „Haus 80,5 kW“ an einer
+ * Anlage ohne Netzzähler, wo das Cockpit „ohne Messung“ zeigt).
  */
 export function leiste(
   rh: Reihen,
@@ -1089,6 +1098,7 @@ export function leiste(
   liste: GeraetBild[],
   reihenfolge: string[],
   jetzt: number,
+  erz: ErzeugungWorte = SONNE_WORTE,
 ): Leiste | null {
   const pv = rh.pv[t];
   if (pv == null || pv <= 0.15) return null;
@@ -1118,10 +1128,10 @@ export function leiste(
   // Was die Sonne dem Haus gibt: PV minus Einspeisung minus Speicher-Laden.
   const insHaus = Math.max(0, pv - exp - Math.min(lad, pv));
   const haus = Math.max(0, insHaus - geraeteSonne);
-  teile.push({
-    art: 'haus', id: null, kw: haus,
-    label: ungemessen.length ? `Haus und ${ungemessen.join(', ')}` : 'Haus', symbol: 'house',
-  });
+  const vorOrt = ungemessen.length ? `${erz.verbrauch} und ${ungemessen.join(', ')}` : erz.verbrauch;
+  teile.push(rh.netz[t] == null
+    ? { art: 'offen', id: null, kw: haus, label: `${vorOrt} oder Netz`, symbol: 'help', hinweis: 'ohne Messung' }
+    : { art: 'haus', id: null, kw: haus, label: vorOrt, symbol: 'house' });
   for (const [g, k] of pflicht) teile.push({ art: 'dev', id: g.id, kw: k, label: g.kurz, symbol: g.symbol });
   const spPos = reihenfolge.indexOf(SPEICHER);
   const vor = rang.filter(([g]) => spPos < 0 || reihenfolge.indexOf(g.id) < spPos);

@@ -95,6 +95,14 @@ läuft), `erzeuger_vorgabe_luecke` („n weitere Wechsel während einer Datenlü
 (Detail mit Rohsignalen), `…/zaehlung?raster=tag|monat`, `…/heute` (Kachel „Wer hat heute geregelt?“: `je_urheber`),
 `…/vorgaben.csv`.
 
+- ⚠ **Ersatzwert nur unter 100 %:** `quelle_p` 6 ist nur eine Vorgabe, solange die Grenze unter der installierten
+  Leistung liegt (`VorgabenAbleitung.ersatzwert`; Engelhardt 100 von 100 kW, Gore E21 265,5 von 265 kW zählten sonst
+  als Regelung mit geschätzter Energie). Alte Zeilen mit 100 % blendet `VorgabenRepository.OHNE_VOLLEN_ERSATZWERT` in
+  jeder Lesung aus.
+- ⚠ **Neu ableiten nach berichtigten Rohwerten:** eine Datenmigration setzt unter der Läufer-Sperre
+  `neu_ableiten = true` und `verarbeitet_bis = 'infinity'` (`V20261215143000`, Beispiel `V20261215143100`); ein alter
+  Pod steht dann still, der neue verwirft Vorgaben, Lücken und Stand und leitet in EINER Transaktion von der
+  Einrichtung an neu ab. Nur solange die Proben seit der Einrichtung noch da sind (90 Tage).
 - ⚠ **Die Box sendet nur Änderungen** (spätestens alle 60 s, „seit“ und Zähler nur im 60-s-Takt): Werte werden
   getragen, höchstens 90 s — ein ungültiger Wert kommt nie wieder. „Seit“ datiert einen Wechsel nur, wenn das
   Ergebnis zwischen der letzten und dieser Lesung liegt; nach einem Neustart nie (es zählt ab Programmstart).

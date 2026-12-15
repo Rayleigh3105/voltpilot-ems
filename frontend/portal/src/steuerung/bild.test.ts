@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import evDyn from '../fahrplanVektoren/laeufe/ev-dyn-tag.json';
 import evFest51a from '../fahrplanVektoren/laeufe/ev-fest-51a-tag.json';
+import { ausstattungFaehigkeiten } from '../ausstattung';
+import { erzeugungWorte } from '../erzeugungsart';
 import { preisRolle } from '../preisRolle';
 import {
   SPEICHER,
@@ -273,6 +275,26 @@ describe('Jetzt', () => {
     expect(l.teile.map((x) => x.art)).toEqual(['haus', 'batt', 'dev', 'netz']);
     const sp = speicherBild({ raster: r, reihen: rh, name: 'Speicher', kwh: 10, kw: 5, reservePct: 10 });
     expect(sp.pill).toEqual(['on', 'lädt']);
+  });
+
+  it('ohne Netzmessung gehört der Rest nicht dem Haus: „Hof oder Netz · ohne Messung“ wie im Cockpit (Befund Engelhardt)', () => {
+    const motor = erzeugungWorte({ arten: ['bhkw'], quelle: 'angabe', faehigkeiten: ausstattungFaehigkeiten(['bhkw']) });
+    const rh = leereReihen();
+    // Engelhardt am 14.12.2026: Motor 80,5 kW, kein Netzzähler, kein Speicher, kein gemessenes Gerät.
+    rh.pv[52] = 80.5;
+    const ohne = leiste(rh, 52, [], [], 52, motor)!;
+    expect(ohne.teile).toEqual([
+      { art: 'offen', id: null, kw: 80.5, label: 'Hof oder Netz', symbol: 'help', hinweis: 'ohne Messung' },
+    ]);
+    expect(JSON.stringify(ohne)).not.toMatch(/Haus/);
+    // Mit Netzmessung weiß man es: 30 kW gehen ins Netz, 50,5 kW bleiben auf dem Hof.
+    rh.netz[52] = -30;
+    const mit = leiste(rh, 52, [], [], 52, motor)!;
+    expect(mit.teile.map((x) => [x.art, x.label, x.kw])).toEqual([['haus', 'Hof', 50.5], ['netz', 'Einspeisung', 30]]);
+    expect(mit.teile.some((x) => x.hinweis)).toBe(false);
+    // Eine PV-Anlage ohne Netzwert in dieser Viertelstunde: „Haus oder Netz“, die Wörter von immer.
+    rh.netz[52] = null;
+    expect(leiste(rh, 52, [], [], 52)!.teile[0]).toMatchObject({ art: 'offen', label: 'Haus oder Netz', hinweis: 'ohne Messung' });
   });
 
   it('sagt nachts, woher der Strom kommt, und ohne Werte nichts Erfundenes', () => {

@@ -81,6 +81,15 @@ public class VorgabenRepository {
             + "AS einheit_name "
             + "FROM erzeuger_vorgabe v JOIN site s ON s.id = v.site_id ";
 
+    /**
+     * Ein Ersatzwert von 100 % oder mehr begrenzt niemand ({@link VorgabenAbleitung#ersatzwert}). Der Läufer leitet
+     * ihn seit dieser Fassung nicht mehr ab; was er vorher abgeleitet hat (Engelhardt: „Ersatzwert“ seit 07.12.2026
+     * mit geschätzten 3 890 kWh), liegt noch in {@code erzeuger_vorgabe} und zählt hier ebenso wenig. Die Spalte
+     * trägt den kleinsten Wert während der Vorgabe: wer je darunter lag, bleibt sichtbar.
+     */
+    static final String OHNE_VOLLEN_ERSATZWERT =
+            "NOT (v.art = 'ersatzwert' AND v.vorgabe_prozent IS NOT NULL AND v.vorgabe_prozent >= 100) ";
+
     private final JdbcTemplate jdbc;
     private final ObjectMapper json;
     private final LeistungsgrenzeRepository grenzen;
@@ -147,7 +156,7 @@ public class VorgabenRepository {
     }
 
     private List<Zeile> abgeleitete(UUID siteId, Instant von, Instant bis, String urheber, Integer teNr) {
-        return jdbc.query(VORGABE + "WHERE v.site_id = ? AND v.beginn < ? "
+        return jdbc.query(VORGABE + "WHERE v.site_id = ? AND v.beginn < ? AND " + OHNE_VOLLEN_ERSATZWERT
                 + "AND (coalesce(v.ende, v.gesehen_bis) >= ? OR v.beginn >= ?) "
                 + "AND (?::text IS NULL OR v.urheber = ?) "
                 + "AND (?::integer IS NULL OR (? = 0 AND v.te_nr IS NULL) OR v.te_nr = ?) "
@@ -156,7 +165,8 @@ public class VorgabenRepository {
     }
 
     public Optional<Zeile> vorgabe(UUID siteId, UUID id) {
-        return jdbc.query(VORGABE + "WHERE v.site_id = ? AND v.id = ?", this::zeile, siteId, id).stream().findFirst()
+        return jdbc.query(VORGABE + "WHERE v.site_id = ? AND v.id = ? AND " + OHNE_VOLLEN_ERSATZWERT, this::zeile,
+                siteId, id).stream().findFirst()
                 .or(() -> grenzen.grenze(siteId, id).map(g -> vonHand(g, Instant.now())));
     }
 
@@ -176,7 +186,10 @@ public class VorgabenRepository {
 
     /** Bis wohin der Läufer die Anlage verarbeitet hat (die älteste ihrer Steuerungen); leer = noch nie. */
     public Optional<Instant> verarbeitetBis(UUID siteId) {
-        Timestamp t = jdbc.queryForObject("SELECT min(l.verarbeitet_bis) FROM erzeuger_vorgabe_lauf l "
+        // Eine Steuerung, die neu abgeleitet werden soll (V20261215143000), steht bis dahin auf 'infinity': die
+        // Anlage ist dann noch nicht ausgewertet, nie „bis in alle Zukunft“.
+        Timestamp t = jdbc.queryForObject("SELECT CASE WHEN bool_or(l.neu_ableiten) THEN NULL "
+                + "ELSE min(l.verarbeitet_bis) END FROM erzeuger_vorgabe_lauf l "
                 + "JOIN site s ON s.id = l.site_id WHERE l.site_id = ?", Timestamp.class, siteId);
         return Optional.ofNullable(t).map(Timestamp::toInstant);
     }
