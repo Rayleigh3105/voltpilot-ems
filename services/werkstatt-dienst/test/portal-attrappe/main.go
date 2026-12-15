@@ -1,5 +1,6 @@
-// portal-attrappe steht in test/box-probe.sh (Weg mit API, VP_PROBE_API=1)
-// für die Portal-API: Freigabe, Einmal-Code, Einlösen (mit Prüfung der
+// portal-attrappe steht in test/box-probe.sh für das Portal: in jedem Lauf für
+// das Vertrauens-Set und die Zertifikatsanfrage der Box; im Weg mit API
+// (VP_PROBE_API=1) dazu für die Portal-API: Freigabe, Einmal-Code, Einlösen (mit Prüfung der
 // Signatur nach docs/contracts/werkstatt-einloesen-v1.md), Probe-Fenster und
 // Abnahme. Sie schreibt den Soll-Stand, den der echte Tunnel-Dienst der Probe
 // abholt: Box-Peer nach der Einlösung, den Techniker-Zugang des Dienstes und
@@ -191,7 +192,7 @@ func main() {
 	flag.StringVar(&a.techAdresse, "techniker-adresse", "10.10.32.50", "")
 	flag.StringVar(&a.boxAdresse, "box-adresse", "10.10.16.5", "")
 	vertrauen := flag.String("trust-set-dir", "/srv/trust-set", "trust-set.json(.sig) fuer /api/v1/edge/trust-set/")
-	nurVertrauen := flag.Bool("nur-vertrauen", false, "nur das Vertrauens-Set ausliefern (Probe ohne API)")
+	ohneAPI := flag.Bool("ohne-api", false, "nur Vertrauens-Set und Anmeldung der Box (Probe ohne API)")
 	anlegen := flag.String("anlegen", "", "Fernlauf: Auftrag aus dieser Datei bei der laufenden Attrappe anlegen, Kennung ausgeben")
 	flag.Parse()
 	if *anlegen != "" {
@@ -226,7 +227,8 @@ func main() {
 			_, _ = w.Write(b)
 		})
 	}
-	if *nurVertrauen {
+	a.anmeldungsRouten()
+	if *ohneAPI {
 		log.Fatal(http.ListenAndServe(*adresse, nil))
 	}
 	// Wie die API (SshSchluessel): nur die Normalform „ssh-rsa <base64>“.
@@ -291,6 +293,12 @@ func main() {
 		antworte(w, 201, map[string]any{"id": "abnahme-1", "edgeRef": r.PathValue("ref"), "freigabeId": "freigabe-1",
 			"einloesungId": "einloesung-1", "lanNetz": body["lanNetz"], "tunnelAdresse": a.boxAdresse, "erfasstAm": time.Now().UTC().Format(time.RFC3339)})
 	})
+	a.fernlaufRouten()
+	log.Fatal(http.ListenAndServe(*adresse, nil))
+}
+
+// anmeldungsRouten nimmt, was jede laufende Box vom Portal will, auch ohne API.
+func (a *attrappe) anmeldungsRouten() {
 	// Jeder Programmstart der Box: Zertifikatsanfrage annehmen (deviceInfo und
 	// Zeit merken, wie device_enrollment), Zertifikat bleibt „pending“; jede
 	// Abfrage danach ist ein Lebenszeichen (zuletzt_abgefragt_am).
@@ -311,8 +319,6 @@ func main() {
 		a.mu.Unlock()
 		antworte(w, 404, map[string]string{"status": "pending"})
 	})
-	a.fernlaufRouten()
-	log.Fatal(http.ListenAndServe(*adresse, nil))
 }
 
 func base32(b []byte) string {

@@ -21,8 +21,10 @@
 # GL-Werksfirmware und "sysupgrade -n" (der Lauf beginnt hier ab frischem
 # OpenWrt), die Bauart mipsle (die Box hier ist x86-64, Programm amd64).
 #
-# Die Box bekommt über die Brücke Internet (apk, wget); die Adressen von
-# voltpilot.de löst sie auf 127.0.0.1 auf: Sie spricht nie mit dem echten Portal.
+# Die Box bekommt über die Brücke Internet (apk, wget), spricht aber nie mit
+# dem echten Portal: portal_url zeigt in jeder Betriebsart auf die
+# Portal-Attrappe, portal.voltpilot.de steht in ihrer hosts-Datei auf 127.0.0.1,
+# und löst sie den Namen anders auf, bricht die Probe vor der Box-Software ab.
 #
 # Aufruf: services/werkstatt-dienst/test/box-probe.sh
 #   VP_PROBE_BEHALTEN=1  Container, Netze, Bilder und Dateien nicht wegräumen
@@ -51,6 +53,7 @@ BILD_DIENST=vpwb-probe:dienst
 FASSUNG=edge-light-2026.11.1
 TUNNEL=10.10.16.5
 BOX_ID=c0ffee00-0000-4000-8000-000000000001
+ATTRAPPE_URL=http://198.51.100.10:8090
 
 for c in docker go ssh-keygen jq python3; do command -v "$c" >/dev/null 2>&1 || { echo "FEHLER: $c fehlt" >&2; exit 2; }; done
 docker info >/dev/null 2>&1 || { echo "FEHLER: Docker antwortet nicht" >&2; exit 2; }
@@ -325,7 +328,7 @@ docker exec "$P-server" mkdir -p /srv/trust-set
 docker cp "$TMP/fassungen/trust-set.json" "$P-server:/srv/trust-set/trust-set.json"
 docker cp "$TMP/fassungen/trust-set.json.sig" "$P-server:/srv/trust-set/trust-set.json.sig"
 if [ "$API" = 0 ]; then
-  docker exec -d "$P-server" sh -c "exec /opt/vptd/portal-attrappe -nur-vertrauen >>/srv/portal-attrappe.log 2>&1"
+  docker exec -d "$P-server" sh -c "exec /opt/vptd/portal-attrappe -ohne-api >>/srv/portal-attrappe.log 2>&1"
 fi
 if [ "$API" = 1 ]; then
   # Mit API schreibt die Portal-Attrappe den Soll-Stand: Techniker-Zugang des
@@ -368,8 +371,11 @@ docker cp "$TMP/einrichten.pub" "$P-bruecke:/home/vpwerkstatt/.ssh/authorized_ke
 x bruecke sh -c 'chown vpwerkstatt /home/vpwerkstatt/.ssh/authorized_keys; chmod 600 /home/vpwerkstatt/.ssh/authorized_keys'
 
 # Box: frisches OpenWrt unter 192.168.1.1, LAN direkt an der einen Netzwerkkarte
+# Die hosts-Datei, nicht dnsmasq: /etc/resolv.conf im Container zeigt auf
+# Dockers Namensdienst, ein Eintrag im dnsmasq der Box wirkt auf sie selbst nie.
 box_starten() {
   docker run -d --name "$P-box" --hostname OpenWrt --network "$P-b-werk" --ip 192.168.1.1 \
+    --add-host portal.voltpilot.de:127.0.0.1 \
     --cap-add NET_ADMIN --cap-add NET_RAW --cap-add SYS_ADMIN --security-opt apparmor=unconfined \
     --tmpfs /tmp:exec,mode=1777 "$BILD_BOX" /sbin/init >/dev/null
 }
@@ -391,22 +397,27 @@ x box sh -c "d=\$(grep -il '$MAC_BOX' /sys/class/net/eth*/address | cut -d/ -f5)
   uci set network.lan.device=\$d; uci -q delete network.lan.ipaddr; uci -q delete network.lan.netmask
   uci add_list network.lan.ipaddr=192.168.1.1/24; uci -q delete network.lan.ip6assign; uci commit network
   /etc/init.d/network restart >/dev/null 2>&1; sleep 3
-  # Die Box spricht nie mit dem echten Portal.
-  echo 'address=/voltpilot.de/127.0.0.1' >> /etc/dnsmasq.conf; /etc/init.d/dnsmasq restart >/dev/null 2>&1
   true"
+# Vor der Box-Software. ping, weil es wie wget und das Programm die hosts-Datei
+# liest (nslookup nicht); noch ohne Standardweg verlässt dabei nichts die Box.
+PORTAL_IP=$(x box ping -c1 -W1 portal.voltpilot.de 2>&1 | sed -n 's/^PING [^ ]* (\([^)]*\)).*/\1/p')
+if [ "$PORTAL_IP" != 127.0.0.1 ]; then
+  echo "FEHLER: die Box löst portal.voltpilot.de auf '$PORTAL_IP' auf statt auf 127.0.0.1 - Abbruch, bevor ihre Software startet"
+  exit 1
+fi
+ok "die Box löst portal.voltpilot.de auf 127.0.0.1 auf"
 box_mango() { x box sh -c 'mkdir -p /tmp/sysinfo && echo glinet,gl-mt300n-v2 > /tmp/sysinfo/board_name'; }
 box_mango
-if [ "$API" = 1 ]; then
-  # Die Box spricht mit der Portal-Attrappe statt mit dem Portal (install.sh legt die Datei nur an, wenn sie fehlt).
-  sed "s#option portal_url .*#option portal_url 'http://198.51.100.10:8090'#" "$REPO/edge-light/openwrt/files/etc/config/vp-edge-light" >"$TMP/vp-edge-light.uci"
-  docker cp "$TMP/vp-edge-light.uci" "$P-box:/etc/config/vp-edge-light"
-fi
+# Die Box spricht mit der Portal-Attrappe statt mit dem Portal (install.sh legt die Datei nur an, wenn sie fehlt).
+sed "s#option portal_url .*#option portal_url '$ATTRAPPE_URL'#" "$REPO/edge-light/openwrt/files/etc/config/vp-edge-light" >"$TMP/vp-edge-light.uci"
+docker cp "$TMP/vp-edge-light.uci" "$P-box:/etc/config/vp-edge-light"
 x box sh -c '. /etc/openwrt_release; [ "$DISTRIB_RELEASE" = 25.12.5 ] && [ -z "$(sed -n "s/^root:\([^:]*\):.*/\1/p" /etc/shadow)" ]' &&
   ok "Box: frisches OpenWrt 25.12.5, root ohne Passwort" || nein "Box nicht im Ausgangszustand"
 
 # Werkstatt-Dienst wie im Pod (Benutzer 10001, nur lesbar, ohne Capabilities)
-API_ENV="-e VP_WERKSTATT_PORTAL_URL=http://198.51.100.10:8090"
-[ "$API" = 0 ] || API_ENV="$API_ENV -e VP_WERKSTATT_API_URL=http://198.51.100.10:8090 -e VP_WERKSTATT_TOKEN_URL=http://198.51.100.10:8090/token -e VP_WERKSTATT_TECHNIKER_ADRESSE=10.10.32.50"
+# GERAET_PORTAL_URL ausdrücklich: seine Vorgabe ist das echte Portal.
+API_ENV="-e VP_WERKSTATT_PORTAL_URL=$ATTRAPPE_URL -e VP_WERKSTATT_GERAET_PORTAL_URL=$ATTRAPPE_URL"
+[ "$API" = 0 ] || API_ENV="$API_ENV -e VP_WERKSTATT_API_URL=$ATTRAPPE_URL -e VP_WERKSTATT_TOKEN_URL=$ATTRAPPE_URL/token -e VP_WERKSTATT_TECHNIKER_ADRESSE=10.10.32.50"
 mkdir -p "$TMP/daten"
 mv "$TMP/fassungen" "$TMP/daten/fassungen"
 volumen_aus "$P-daten" "$TMP/daten" "$BILD_DIENST"
@@ -505,6 +516,7 @@ case "$REF" in edge-???????) ok "Referenz $REF mit gültigem Prüfzeichen" ;; *)
 case "$(beleg tunnel handshake)" in *"latest handshake"*) ok "Tunnel: $(beleg tunnel handshake)" ;; *) nein "Tunnel ohne Handshake" ;; esac
 case "$(beleg tunnel abholer)" in *"Abholer laeuft,"*"letzte gueltige Antwort"*) ok "Abholer läuft mit gültiger Antwort des Wartungsservers" ;; *) nein "Abholer: $(beleg tunnel abholer)" ;; esac
 case "$(beleg neustart host_schluessel)" in *"$(beleg erkennen host_schluessel | cut -d' ' -f2)"*) ok "Host-Schlüssel nach dem Neustart derselbe" ;; *) nein "Host-Schlüssel nach dem Neustart" ;; esac
+x server grep -q "zertifikatsanfrage $REF vp-edge-core $FASSUNG" /srv/portal.log && ok "die Box meldet sich bei der Portal-Attrappe an, nicht beim Portal" || nein "keine Anmeldung der Box bei der Portal-Attrappe"
 
 if [ "$API" = 1 ]; then
   echo "== Weg mit API"

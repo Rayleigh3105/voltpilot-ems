@@ -256,7 +256,7 @@ Die Go-Tests sprechen nur mit Attrappen im Prozess (`internal/attrappe`: SSH-Ser
 wie eine Mango ab Werk bis zur Neustart-Probe verhalten, ab Werk mit der Web-Schnittstelle der GL-Firmware nach dem
 Befund PS-1, dazu Attrappen der beiden Skripte). Die Box-Probe fährt
 einen ganzen Lauf ab frischem OpenWrt gegen ein echtes OpenWrt 25.12.5 (x86-64) mit den echten Skripten und einem
-echten Wartungsserver (`vp-tunnel-dienst`); die GL-Werksfirmware, `sysupgrade` und das Funkmodul (kein Land DE, Schritt `einrichtung_wlan`) gibt es nur in der Attrappe bzw. an der echten Mango. Die Brücken-Probe braucht Docker mit `--privileged` (Netz-Namensräume im Container) und baut ein
+echten Wartungsserver (`vp-tunnel-dienst`). Ihre Box spricht in jeder Betriebsart nur mit der Portal-Attrappe und bekommt `portal.voltpilot.de` als `127.0.0.1` in die hosts-Datei (ein dnsmasq-Eintrag in der Box wirkt im Container nicht); die GL-Werksfirmware, `sysupgrade` und das Funkmodul (kein Land DE, Schritt `einrichtung_wlan`) gibt es nur in der Attrappe bzw. an der echten Mango. Die Brücken-Probe braucht Docker mit `--privileged` (Netz-Namensräume im Container) und baut ein
 Debian-trixie-Bild; beide Proben räumen ihre Bilder wieder weg. Am echten Gerät ersetzen sie nichts: Prüfsteine
 PS-1 bis PS-14 im [Runbook](docs/runbook.md#prüfsteine-am-echten-gerät).
 Schlägt die Dienst-Bild-Probe fehl, zeigt sie Zustand und Log des Dienst-Containers und den freien Platz am
