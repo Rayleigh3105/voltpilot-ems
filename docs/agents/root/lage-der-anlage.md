@@ -92,8 +92,9 @@ hinein; Wallboxen (Herzschlag) und Börsenpreise nicht.
 
 ## Fallen
 
-- `anlage_lage_merker` hält Beginn, Ursache und Aufholbeginn über einen Neustart. Führend ist der Speicher der API; die
-  Tabelle löscht nur `LageRepository`.
+- `anlage_lage_merker` hält Beginn, Ursache und Aufholbeginn über einen Neustart. Führend ist der Speicher der API; im
+  Betrieb löscht die Tabelle nur `LageRepository`. Mit dem Kundenbereich geht sie über den Löschzug; in
+  `KundeDatenBestand` zählt sie nicht als Kundendaten (aus den Messwerten abgeleitet).
 - **Eine** API-Replik vorausgesetzt, wie bei den MQTT-Listenern.
 - `LageDienst` liest die Flotte als Admin-Rolle. Wer die Lage ausliefert, hat die Anlage vorher selbst unter RLS gelesen.
 - Im Testlauf ist der Takt aus (`voltpilot.lage.enabled=false` im `pom.xml`); Tests rufen `aktualisieren(jetzt)`.

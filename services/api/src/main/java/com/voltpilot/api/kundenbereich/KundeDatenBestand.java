@@ -181,6 +181,10 @@ public final class KundeDatenBestand {
                 "ort_wetter_nachholung")) {
             m.put(t, zyklus);
         }
+        // Lage der Anlage (V20261215100000, docs/agents/root/lage-der-anlage.md): der LageLaeufer schreibt und
+        // streicht die Zeile alle 10 s selbst, sie hält nur die laufende Aufholphase über einen Neustart. Alles
+        // darin ist aus den Messwerten abgeleitet, die selbst unter 'messwerte' stehen.
+        m.put("anlage_lage_merker", "Laufzeitstand der Lage je Anlage, aus den Messwerten abgeleitet - kein Verlust");
         String ueberwachungConfig = "Überwachungs-/Zustell-Einstellung (ab Werk vom Läufer gesät); Alarme stehen "
                 + "unter 'alarme'";
         for (String t : List.of("ueberwachung", "ueberwachung_instanz", "ueberwachung_externer_empfaenger",
