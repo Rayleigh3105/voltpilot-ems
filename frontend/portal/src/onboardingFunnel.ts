@@ -273,6 +273,10 @@ export function pendingRows(
     .map((p) => {
       const waitedMs = Math.max(0, now.getTime() - Date.parse(p.csrUpdatedAt));
       const suspect = !p.everIssued && waitedMs >= TYPO_SUSPECT_AFTER_MS;
+      // Die Anfrage ist oft Tage alt, die Box aber fragt weiter: „zuletzt gehört" zählt vom
+      // letzten Lebenszeichen, sonst behauptete der Satz eine Stille, die es nicht gibt.
+      const still = now.getTime() - Math.max(Date.parse(p.csrUpdatedAt),
+        p.zuletztAbgefragtAm ? Date.parse(p.zuletztAbgefragtAm) : 0);
       return {
         externalRef: p.externalRef,
         deviceInfo: p.deviceInfo && p.deviceInfo.trim() ? p.deviceInfo.trim() : null,
@@ -280,7 +284,10 @@ export function pendingRows(
         hint: p.everIssued
           ? 'War schon einmal verbunden und wurde getrennt'
           : suspect
-            ? `Meldet sich seit ${seitTagen(waitedMs)}, noch keinem Kunden zugeordnet`
+            ? still >= 24 * 60 * 60 * 1000
+              ? `Zuletzt gehört vor ${seitTagen(still)}, noch keinem Kunden zugeordnet`
+              : 'Noch keinem Kunden zugeordnet'
+
             : 'Frisch — normal während der Einrichtung',
         suspect,
         erreichbar: wartendeVerbindung(p, now),
@@ -294,8 +301,9 @@ export function pendingRows(
  * Herkunft (vp-geraete-herkunft): die eine ehrliche Angabe, die die Plattform zu einer Box
  * hat — aus der Werkstatt (mit Abnahme-Datum) oder selbst angemeldet. Keine dritte Wertung.
  */
-export function herkunftText(werkstattAbnahmeAm: string | null): string {
-  if (!werkstattAbnahmeAm) return 'Selbst angemeldet';
+export function herkunftText(werkstattAbnahmeAm: string | null, imRegister = false): string {
+  // Eine Box im Register stammt aus der Werkstatt, auch wenn sie nie abgenommen wurde (Nachtrag).
+  if (!werkstattAbnahmeAm) return imRegister ? 'Aus der Werkstatt' : 'Selbst angemeldet';
   const datum = new Date(werkstattAbnahmeAm).toLocaleDateString('de-DE',
     { day: '2-digit', month: '2-digit', year: 'numeric' });
   return `Aus der Werkstatt · ${datum}`;

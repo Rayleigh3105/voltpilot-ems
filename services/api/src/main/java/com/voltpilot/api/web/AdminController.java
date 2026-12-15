@@ -14,6 +14,7 @@ import com.voltpilot.api.repo.AdminProvisionedDeviceRepository;
 import com.voltpilot.api.repo.AdminSiteRepository;
 import com.voltpilot.api.repo.TenantRepository;
 import com.voltpilot.api.web.dto.AdminUserDto;
+import com.voltpilot.api.web.dto.AnmeldungenAufraeumenDto;
 import com.voltpilot.api.web.dto.CreateSiteRequest;
 import com.voltpilot.api.web.dto.CreateTenantRequest;
 import com.voltpilot.api.web.dto.CreateUserRequest;
@@ -33,6 +34,7 @@ import com.voltpilot.api.benutzer.BenutzerVerwaltung;
 import com.voltpilot.api.uems.ProtokollAkteur;
 import org.springframework.security.core.Authentication;
 import jakarta.validation.Valid;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -298,6 +300,23 @@ public class AdminController {
                     "Enrollment '" + canonical + "' not found or claimed by a customer");
         }
         return ResponseEntity.noContent().build();
+    }
+
+    /**
+     * "Alle löschen" der unbekannten Anmeldungen. Jede genannte Kennung wird einzeln geprüft
+     * ({@link AdminEnrollmentRepository#deleteUnbekannt}); eine, die inzwischen irgendwo hingehört, bleibt.
+     */
+    @PostMapping("/enrollments/pending/aufraeumen")
+    public AnmeldungenAufraeumenDto.Ergebnis aufraeumenPendingEnrollments(
+            @Valid @RequestBody AnmeldungenAufraeumenDto.Anfrage anfrage) {
+        List<String> geloescht = new ArrayList<>();
+        List<String> behalten = new ArrayList<>();
+        for (String ref : anfrage.externalRefs()) {
+            String canonical = DeviceController.canonicalExternalRef(ref);
+            (enrollments.deleteUnbekannt(canonical) ? geloescht : behalten).add(canonical);
+        }
+        log.info("Unbekannte Anmeldungen gelöscht: {}", geloescht);
+        return new AnmeldungenAufraeumenDto.Ergebnis(geloescht, behalten);
     }
 
     /**

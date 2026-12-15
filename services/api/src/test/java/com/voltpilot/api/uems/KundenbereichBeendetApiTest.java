@@ -89,6 +89,7 @@ class KundenbereichBeendetApiTest {
         m.put("POST /api/v1/admin/tenants", "legt einen neuen Kundenbereich an");
         m.put("POST /api/v1/admin/provisioned-devices", "vorregistrierte Box, noch in keinem Kundenbereich");
         m.put("DELETE /api/v1/admin/provisioned-devices/{externalRef}", "vorregistrierte Box, noch in keinem Kundenbereich");
+        m.put("POST /api/v1/admin/enrollments/pending/aufraeumen", "nur Anmeldungen ohne Gerät, in keinem Kundenbereich");
         m.put("DELETE /api/v1/admin/enrollments/pending/{externalRef}",
                 "tote Anmeldung einer Box, die kein Kunde gekoppelt hat (AdminEnrollmentRepository#delete prüft das"
                         + " beim Löschen), noch in keinem Kundenbereich");

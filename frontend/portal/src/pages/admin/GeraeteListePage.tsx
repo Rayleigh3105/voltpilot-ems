@@ -1,6 +1,4 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Badge } from '../../../designsystem/components/core/Badge';
-import { Button } from '../../../designsystem/components/core/Button';
 import { Card } from '../../../designsystem/components/core/Card';
 import { Icon } from '../../../designsystem/components/core/Icon';
 import {
@@ -14,18 +12,17 @@ import { Blende } from '../../components/Lazy';
 import { AdminPageHead } from './AdminPageHead';
 import { freshnessLabel, type EdgeUpdates } from '../../adminEdgeUpdates';
 import {
-  filterGeraeteListe, geraeteListeLinien, geraeteListeZeilen, listeChipZahlen, loeschKandidat,
-  LEERER_LISTE_FILTER, seitText, type GeraeteListeZeile, type ListeFilter, type LoeschKandidat,
+  ALT_FILTER_LABEL, ausAdresse, filterBoxenListe, filterRest, geraeteListe, GRUPPEN, kachelZahlen,
+  type Gruppe, type GeraeteListe, type Kachel, type KundenZeile, type ListenFilter, type LoeschKandidat,
+  type RestZeile,
 } from '../../geraeteListe';
-import { PENDING_KONTEXT, pendingErreichbarText, herkunftText } from '../../onboardingFunnel';
+import { pendingErreichbarText } from '../../onboardingFunnel';
 import type { FlottenAnlage } from '../../adminKomponentenFlotte';
 import type { WerkstattBox } from '../../werkstatt';
 import { useFreshnessPoll } from '../../useFreshnessPoll';
 import { LIST_POLL_MS } from '../../pollCadence';
-import { BoxArtChip } from './BoxArtChip';
 import { parseGeraeteListeFilter, parseGeraeteListeWerkzeug, type AnlageWerkzeug } from '../../nav';
-import './BoxVersions.css';
-import './GeraeteUpdates.css';
+import './GeraeteListe.css';
 
 const WERKZEUG_LABEL: Record<AnlageWerkzeug, string> = { plan: 'Plan erklären (Optimizer)', flows: 'Flows' };
 
@@ -51,9 +48,13 @@ export function GeraeteListePage({ onOpen }: { onOpen: (ref: string, werkzeug?: 
   const [loadError, setLoadError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [filter, setFilter] = useState<ListeFilter>(
-    () => ({ ...LEERER_LISTE_FILTER, chip: (parseGeraeteListeFilter(window.location.hash) as ListeFilter['chip']) ?? null }),
-  );
+  const vorwahl = useMemo(() => ausAdresse(parseGeraeteListeFilter(window.location.hash)), []);
+  const [filter, setFilter] = useState<ListenFilter | null>(vorwahl.filter);
+  const [suche, setSuche] = useState('');
+  const [offen, setOffen] = useState<ReadonlySet<Gruppe>>(() => new Set(vorwahl.offen));
+  const [geraeteListeFehlt, setGeraeteListeFehlt] = useState(false);
+  const [werkstattFehlt, setWerkstattFehlt] = useState(false);
+  const [aufraeumen, setAufraeumen] = useState<string[] | null>(null);
   const [werkzeug] = useState<AnlageWerkzeug | null>(() => parseGeraeteListeWerkzeug(window.location.hash));
   const [jetzt, setJetzt] = useState(() => new Date());
   // §5.2: Bezugszeit des letzten ERFOLGS, nie eine laufende Uhr über einem
@@ -76,6 +77,8 @@ export function GeraeteListePage({ onOpen }: { onOpen: (ref: string, werkzeug?: 
     if (dv.status === 'fulfilled') setDevices(dv.value);
     if (pe.status === 'fulfilled') setPending(pe.value);
     if (ws.status === 'fulfilled') setWerkstattBoxen(ws.value);
+    setWerkstattFehlt(ws.status !== 'fulfilled');
+    setGeraeteListeFehlt(gl.status !== 'fulfilled');
     if (ko.status === 'fulfilled') setKomponenten(ko.value);
     if (gl.status === 'fulfilled') setGeraeteListeDaten(gl.value.geraete);
     const erfolg = eu.status === 'fulfilled' || dv.status === 'fulfilled';
@@ -105,15 +108,17 @@ export function GeraeteListePage({ onOpen }: { onOpen: (ref: string, werkzeug?: 
     return () => window.clearInterval(t);
   }, []);
 
-  const zeilen = useMemo(() => {
+  const liste = useMemo(() => {
     const fleet = edgeUpdates?.fleet ?? [];
-    // Scheibe S3: Boxen, deren Anlage eine Fassung nicht angewandt hat - für den Chip „Fassung weicht ab".
+    // Scheibe S3: Boxen, deren Anlage eine Fassung nicht angewandt hat - für den Filter „Fassung weicht ab".
     const abweichendeAnlagen = new Set(komponenten.filter((k) => k.syncStatus === 'pending').map((k) => k.siteId));
     const fassungRefs = new Set(fleet.filter((r) => abweichendeAnlagen.has(r.siteId)).map((r) => r.externalRef));
-    return geraeteListeZeilen({
-      fleet, devices: devices ?? [], pending, werkstattBoxen, geraeteListe: geraeteListeDaten,
+    return geraeteListe({
+      fleet, devices: devices ?? [], pending,
+      werkstattBoxen: werkstattFehlt ? null : werkstattBoxen,
+      eintraege: geraeteListeFehlt ? null : geraeteListeDaten,
     }, jetzt, fassungRefs);
-  }, [edgeUpdates, devices, pending, werkstattBoxen, komponenten, geraeteListeDaten, jetzt]);
+  }, [edgeUpdates, devices, pending, werkstattBoxen, werkstattFehlt, komponenten, geraeteListeDaten, geraeteListeFehlt, jetzt]);
 
   async function wirklichLoeschen() {
     const k = loeschFrage;
@@ -128,6 +133,21 @@ export function GeraeteListePage({ onOpen }: { onOpen: (ref: string, werkzeug?: 
       await reload();
     } catch (e) {
       setLoeschFehler(e instanceof ApiError ? e.message : `${k.name} ließ sich nicht löschen.`);
+    } finally {
+      setLoeschBusy(false);
+    }
+  }
+
+  async function alleLoeschen() {
+    if (!aufraeumen) return;
+    setLoeschBusy(true);
+    setLoeschFehler(null);
+    try {
+      await adminApi.anmeldungenAufraeumen(aufraeumen);
+      setAufraeumen(null);
+      await reload();
+    } catch (e) {
+      setLoeschFehler(e instanceof ApiError ? e.message : 'Das Löschen ließ sich nicht abschließen.');
     } finally {
       setLoeschBusy(false);
     }
@@ -158,11 +178,27 @@ export function GeraeteListePage({ onOpen }: { onOpen: (ref: string, werkzeug?: 
         <ErrorState message={loadError} onRetry={() => void reload()} />
       ) : (
         <Blende laedt={loading} skelett={<Card style={{ padding: 0, overflow: 'hidden' }}><TableSkeleton rows={5} cols={6} /></Card>}>
-          <GeraeteTabelle zeilen={zeilen} jetzt={jetzt} filter={filter} onFilter={setFilter} werkstattBoxen={werkstattBoxen}
+          <GeraeteAnsicht liste={liste} filter={filter} onFilter={setFilter} suche={suche} onSuche={setSuche}
+            offen={offen} onOffen={(g) => setOffen((alt) => { const neu = new Set(alt); if (neu.has(g)) neu.delete(g); else neu.add(g); return neu; })}
             onOpen={(ref) => (werkzeug ? onOpen(ref, werkzeug) : onOpen(ref))}
-            onLoeschenAnfragen={(k) => { setLoeschFehler(null); setLoeschFrage(k); }} />
+            onLoeschenAnfragen={(k) => { setLoeschFehler(null); setLoeschFrage(k); }}
+            onAufraeumen={(refs) => { setLoeschFehler(null); setAufraeumen(refs); }} />
         </Blende>
       )}
+
+      <ConfirmDialog
+        open={aufraeumen != null}
+        tone="danger"
+        title={aufraeumen ? `Alle ${aufraeumen.length} unbekannten Anmeldungen löschen?` : ''}
+        intro="Das lässt sich nicht rückgängig machen."
+        consequences={['Gelöscht werden nur Anmeldungen ohne Kunden, ohne Werkstatt-Eintrag und ohne je ausgestelltes Zertifikat.',
+          'Der Server prüft jede Kennung noch einmal; eine, die inzwischen irgendwo hingehört, bleibt.']}
+        confirmLabel={loeschBusy ? 'Löscht …' : `Alle ${aufraeumen?.length ?? 0} löschen`}
+        busy={loeschBusy}
+        onCancel={() => { if (!loeschBusy) { setAufraeumen(null); setLoeschFehler(null); } }}
+        onConfirm={() => void alleLoeschen()}
+        extra={loeschFehler && <div className="vp-alert vp-alert-err">{loeschFehler}</div>}
+      />
 
       <ConfirmDialog
         open={loeschFrage != null}
@@ -180,172 +216,219 @@ export function GeraeteListePage({ onOpen }: { onOpen: (ref: string, werkzeug?: 
   );
 }
 
-function GeraeteTabelle({ zeilen, jetzt, filter, onFilter, onOpen, werkstattBoxen, onLoeschenAnfragen }: {
-  zeilen: GeraeteListeZeile[];
-  jetzt: Date;
-  filter: ListeFilter;
-  onFilter: (f: ListeFilter) => void;
-  onOpen: (ref: string) => void;
-  werkstattBoxen: readonly WerkstattBox[];
-  onLoeschenAnfragen: (k: LoeschKandidat) => void;
-}) {
-  const chips = useMemo(() => listeChipZahlen(zeilen), [zeilen]);
-  const linien = useMemo(() => geraeteListeLinien(zeilen), [zeilen]);
-  const sichtbar = useMemo(() => filterGeraeteListe(zeilen, filter), [zeilen, filter]);
+const KACHELN: { kachel: Kachel; wort: string; ton: string }[] = [
+  { kachel: 'verbunden', wort: 'verbunden', ton: 'online' },
+  { kachel: 'offline', wort: 'offline', ton: 'offline' },
+  { kachel: 'hinweis', wort: 'mit Hinweis', ton: 'warnung' },
+];
 
-  if (zeilen.length === 0) {
+const MAX_REST = 5;
+
+function GeraeteAnsicht({ liste, filter, onFilter, suche, onSuche, offen, onOffen, onOpen, onLoeschenAnfragen, onAufraeumen }: {
+  liste: GeraeteListe;
+  filter: ListenFilter | null;
+  onFilter: (f: ListenFilter | null) => void;
+  suche: string;
+  onSuche: (s: string) => void;
+  offen: ReadonlySet<Gruppe>;
+  onOffen: (g: Gruppe) => void;
+  onOpen: (ref: string) => void;
+  onLoeschenAnfragen: (k: LoeschKandidat) => void;
+  onAufraeumen: (refs: string[]) => void;
+}) {
+  const zahlen = useMemo(() => kachelZahlen(liste.boxen), [liste.boxen]);
+  const sichtbar = useMemo(() => filterBoxenListe(liste.boxen, filter, suche), [liste.boxen, filter, suche]);
+  const restAnzahl = GRUPPEN.reduce((n, g) => n + liste.rest[g.gruppe].length, 0);
+
+  if (liste.boxen.length === 0 && restAnzahl === 0) {
     return (
       <Card padding="lg" radius="lg">
-        <EmptyState
-          icon="list"
-          category="primary"
-          title="Noch kein Gerät"
-          description="Registrier die erste Aufkleber-ID (Format VP-XXXX-XXXX), damit Kunden ihr Gerät verbinden können."
-        />
+        <EmptyState icon="list" category="primary" title="Noch kein Gerät"
+          description="Boxen entstehen in der Werkstatt; sobald eine beim Kunden steht, erscheint sie hier." />
       </Card>
     );
   }
-
+  const altFilter = filter && filter in ALT_FILTER_LABEL ? ALT_FILTER_LABEL[filter as keyof typeof ALT_FILTER_LABEL] : null;
   return (
-    <Card style={{ padding: 0, overflow: 'hidden' }}>
-      <div className="vp-admin-sec-head">
-        <h2>Alle Geräte</h2>
-        <p>{zeilen.length} {zeilen.length === 1 ? 'Box' : 'Boxen'} über jeden Lebensabschnitt.</p>
-        <div className="vp-gu-filterzeile">
-          {chips.length > 0 && (
-            <div className="vp-gu-seg" role="group" aria-label="Geräte filtern">
-              {chips.map((c) => (
-                <button key={c.chip} type="button" aria-pressed={filter.chip === c.chip}
-                  className={filter.chip === c.chip ? 'an' : undefined}
-                  onClick={() => onFilter({ ...filter, chip: filter.chip === c.chip ? null : c.chip })}>
-                  {c.label} {c.n}
-                </button>
-              ))}
-            </div>
-          )}
-          <div className="vp-gu-seg" role="group" aria-label="Geräte nach Linie filtern">
-            {linien.map((l) => (
-              <button key={l.wert} type="button" aria-pressed={filter.linie === l.wert}
-                className={filter.linie === l.wert ? 'an' : undefined}
-                onClick={() => onFilter({ ...filter, linie: l.wert })}>
-                {l.label} {l.n}
-              </button>
-            ))}
-          </div>
-          <label className="vp-gu-such">
-            <Icon name="search" size={15} />
-            <span className="vp-sr-only">Geräte durchsuchen</span>
-            <input type="search" value={filter.suche} placeholder="Box, Kunde, Anlage, Referenz"
-              onChange={(e) => onFilter({ ...filter, suche: e.target.value })} />
-          </label>
+    <div className="vp-gl" data-testid="geraete-ansicht">
+      <div className="vp-gl-steuer">
+        <div className="vp-gl-kacheln" role="group" aria-label="Geräte filtern">
+          {KACHELN.map((k) => (
+            <button key={k.kachel} type="button" className="vp-gl-karte vp-gl-kachel" aria-pressed={filter === k.kachel}
+              onClick={() => onFilter(filter === k.kachel ? null : k.kachel)}>
+              <span className="vp-gl-zahl">{zahlen[k.kachel]}
+                {k.kachel === 'verbunden' && <small> von {liste.boxen.length}</small>}</span>
+              <span className="vp-gl-wort"><i className={`vp-gl-punkt ${k.ton}`} aria-hidden="true" />{k.wort}</span>
+            </button>
+          ))}
         </div>
+        <label className="vp-gl-suche">
+          <Icon name="search" size={18} />
+          <span className="vp-sr-only">Geräte durchsuchen</span>
+          <input type="search" value={suche} placeholder="Kunde, Benutzer, Anlage, Gerät"
+            onChange={(e) => onSuche(e.target.value)} />
+        </label>
       </div>
+      {altFilter && (
+        <button type="button" className="vp-gl-chip" onClick={() => onFilter(null)} aria-label={`Filter ${altFilter} entfernen`}>
+          {altFilter} <Icon name="x" size={14} />
+        </button>
+      )}
       {sichtbar.length === 0 ? (
-        <EmptyState icon="list" category="primary" title="Keine Box passt zu diesem Filter"
-          action={<Button variant="outline" onClick={() => onFilter(LEERER_LISTE_FILTER)}>Filter zurücksetzen</Button>} />
+        <Card padding="lg" radius="lg">
+          <EmptyState icon="list" category="primary"
+            title={liste.boxen.length === 0 ? 'Noch keine Box beim Kunden' : 'Keine Box passt zu diesem Filter'} />
+        </Card>
       ) : (
-        <div className="vp-table-scroll">
-          <table className="vp-table responsive vp-zeilen vp-geraeteliste" data-testid="geraete-liste">
+        <div className="vp-gl-karte">
+          <table className="vp-gl-tabelle" data-testid="geraete-liste">
             <thead>
-              <tr>
-                <th>Box</th>
-                <th>Kunde und Anlage</th>
-                <th>Verbindung</th>
-                <th>Software</th>
-                <th>Hinweis</th>
-                <th aria-label="Öffnen" />
-              </tr>
+              <tr><th>Verbindung</th><th>Kunde</th><th>Benutzer</th><th>Gerät</th><th>Software</th><th aria-label="Öffnen" /></tr>
             </thead>
             <tbody>
-              {sichtbar.map((z) => (
-                <GeraeteZeile key={z.lebensabschnitt === 'verbunden' ? z.zeile.ref : z.ref} z={z} jetzt={jetzt} onOpen={onOpen}
-                  werkstattBoxen={werkstattBoxen} onLoeschenAnfragen={onLoeschenAnfragen} />
-              ))}
+              {sichtbar.map((z) => <KundenReihe key={z.ref} z={z} onOpen={onOpen} />)}
             </tbody>
           </table>
         </div>
       )}
-    </Card>
+      {restAnzahl > 0 && (
+        <RestBereich liste={liste} suche={suche} offen={offen} onOffen={onOffen} onOpen={onOpen}
+          onLoeschenAnfragen={onLoeschenAnfragen} onAufraeumen={onAufraeumen} />
+      )}
+    </div>
   );
 }
 
-const LEBENSABSCHNITT_LABEL: Record<GeraeteListeZeile['lebensabschnitt'], string> = {
-  gedruckt: 'Gedruckt', wartet: 'Meldet sich', werkstatt: 'Werkstatt', verbunden: 'Beim Kunden',
-  ausgebaut: 'Ausgebaut',
-};
-
-function GeraeteZeile({ z, jetzt, onOpen, werkstattBoxen, onLoeschenAnfragen }: {
-  z: GeraeteListeZeile;
-  jetzt: Date;
-  onOpen: (ref: string) => void;
-  werkstattBoxen: readonly WerkstattBox[];
-  onLoeschenAnfragen: (k: LoeschKandidat) => void;
-}) {
-  const ref = z.lebensabschnitt === 'verbunden' ? z.zeile.ref : z.ref;
-  const openRef = z.lebensabschnitt === 'verbunden' ? z.zeile.row.externalRef : z.ref;
-  const kandidat = loeschKandidat(z, werkstattBoxen);
-  // Herkunft (vp-geraete-herkunft): nur bei wartet/verbunden - für gedruckt/werkstatt/ausgebaut
-  // sagt der Lebensabschnitt selbst schon alles, was die Plattform dazu weiß.
-  const herkunft = z.lebensabschnitt === 'wartet' || z.lebensabschnitt === 'verbunden'
-    ? herkunftText(z.werkstattAbnahmeAm) : null;
+/** „Anna + 2": der erste Name, den Rest zählt das „+ N" - es wird nie abgeschnitten. */
+function BenutzerZelle({ benutzer }: { benutzer: KundenZeile['benutzer'] }) {
+  if (benutzer == null) return <b className="leicht">–</b>;
+  if (benutzer.length === 0) return <b className="leicht">Niemand hat Zugriff</b>;
+  const rest = benutzer.length - 1;
   return (
-    <tr className="vp-row-click" onClick={() => onOpen(openRef)} title="Geräteakte öffnen">
-      <td data-label="Box" data-zeile="haupt">
-        <span className="vp-cell-main">
-          <button type="button" className="vp-linklike" onClick={(e) => { e.stopPropagation(); onOpen(openRef); }}>
-            {z.lebensabschnitt === 'verbunden' ? z.zeile.name : z.name}
-          </button>
-          <span className="vp-cell-sub vp-mono">{ref}</span>
-          {herkunft && <span className="vp-cell-sub vp-muted">{herkunft}</span>}
-          {(z.lebensabschnitt === 'verbunden' || z.lebensabschnitt === 'wartet')
-            && <span className="vp-box-art"><BoxArtChip boxArt={z.boxArt} /></span>}
-        </span>
+    <span>
+      <b className="leicht vp-gl-text">{benutzer[0].name}</b>
+      {rest > 0 && <span className="vp-gl-mehr">+ {rest}</span>}
+    </span>
+  );
+}
+
+function KundenReihe({ z, onOpen }: { z: KundenZeile; onOpen: (ref: string) => void }) {
+  const v = z.verbindung;
+  const hinweis = z.wlanSchwach ? 'WLAN schwach' : z.stand?.warnt ? z.stand.text : v.zustand === 'verzoegert' ? 'verzögert' : null;
+  return (
+    <tr onClick={() => onOpen(z.ref)}>
+      <td className="vp-gl-verb" data-label="Verbindung">
+        <i className={`vp-gl-punkt ${v.zustand === 'online' ? 'online' : v.zustand === 'verzoegert' ? 'verzoegert' : 'offline'}`} aria-hidden="true" />
+        <b className={v.zustand}><i className={`vp-gl-punkt ${v.zustand === 'online' ? 'online' : v.zustand === 'verzoegert' ? 'verzoegert' : 'offline'}`} aria-hidden="true" />{v.wort}</b>
+        {v.seit && <em className={z.wlanSchwach ? 'warn' : undefined}>{z.wlanSchwach ? 'WLAN schwach' : v.seit}</em>}
       </td>
-      <td data-label="Kunde und Anlage" data-zeile="neben">
-        {z.lebensabschnitt === 'verbunden'
-          ? z.zeile.ort
-          : <span className="vp-muted">{z.lebensabschnitt === 'wartet' ? PENDING_KONTEXT : LEBENSABSCHNITT_LABEL[z.lebensabschnitt]}</span>}
+      <td className="vp-gl-kunde" data-label="Kunde">
+        <b className="vp-gl-text">{z.kunde}</b>
+        <em className="vp-gl-breit">{z.anlage}</em>
       </td>
-      <td data-label="Verbindung" data-zeile="neben">
-        {z.lebensabschnitt === 'verbunden' ? (
-          <div className={`vp-gu-verb ${z.zeile.verbindung.zustand}`}>
-            <b><i aria-hidden="true" />{z.zeile.verbindung.text}</b>
-            {z.zeile.verbindung.gesehen && <small>{z.zeile.verbindung.gesehen}</small>}
-          </div>
-        ) : z.lebensabschnitt === 'wartet' && z.erreichbar ? (
-          <div className={`vp-gu-verb ${z.erreichbar.zustand}`} data-testid="geraete-wartet-erreichbar">
-            <b><i aria-hidden="true" />{pendingErreichbarText(z.erreichbar)}</b>
-            <small>{z.erreichbar.lastSeenText}</small>
-          </div>
-        ) : (
-          <span className="vp-muted">{seitText(z, jetzt)}</span>
-        )}
+      <td className="vp-gl-benutzer" data-label="Benutzer">
+        <BenutzerZelle benutzer={z.benutzer} />
+        {z.benutzer && z.benutzer.length === 2 && <em className="vp-gl-breit">{z.benutzer[1].name}</em>}
+        <em className={`vp-gl-schmal ${hinweis ? 'warn' : ''}`}>{hinweis ?? ''}</em>
       </td>
-      <td data-label="Software" data-zeile="neben">
-        {z.lebensabschnitt === 'verbunden' && z.zeile.urteil ? (
-          <Badge variant={z.zeile.urteil.ton === 'ok' ? 'ok' : z.zeile.urteil.ton === 'warn' || z.zeile.urteil.ton === 'fehler' ? 'warn' : 'off'} dot>
-            {z.zeile.urteil.text}
-          </Badge>
-        ) : <span className="vp-muted vp-zeilen-nur-breit">–</span>}
+      <td className="vp-gl-geraet" data-label="Gerät">
+        <b className="leicht vp-gl-text">{z.modell}<span className="vp-gl-schmal"> · {z.anlage}</span></b>
+        <em className="vp-gl-mono vp-gl-text">{z.ref}</em>
       </td>
-      <td data-label="Hinweis" data-zeile="neben">
-        {z.lebensabschnitt === 'verbunden'
-          ? (z.zeile.satz ? z.zeile.satz.map((t) => (typeof t === 'string' ? t : t.mono)).join('') : null)
-          : <Badge variant={z.suspect ? 'warn' : 'off'} dot>{z.hinweis}</Badge>}
+      <td className="vp-gl-software" data-label="Software">
+        <b className="leicht vp-gl-text">{z.software}</b>
+        {z.stand && <em className={z.stand.warnt ? 'warn' : undefined}>{z.stand.text}</em>}
       </td>
-      <td className="vp-gu-pfeil-zelle" data-zeile="aktion">
-        <span className="vp-gu-zeile-aktionen" onClick={(e) => e.stopPropagation()}>
-          {kandidat && (
-            <RowMenu label={`Aktionen für ${ref}`} items={[
-              { label: 'Box löschen', icon: 'trash', danger: true, onClick: () => onLoeschenAnfragen(kandidat) },
-            ]} />
-          )}
-          <button type="button" className="vp-gu-pfeil" aria-label={`Geräteakte öffnen für ${ref}`}
-            onClick={(e) => { e.stopPropagation(); onOpen(openRef); }}>
-            <Icon name="chevron-right" size={18} />
-          </button>
-        </span>
+      <td className="vp-gl-pfeil">
+        <button type="button" className="vp-gl-oeffnen" aria-label={`Geräteakte öffnen für ${z.ref}`}
+          onClick={(e) => { e.stopPropagation(); onOpen(z.ref); }}>
+          <Icon name="chevron-right" size={18} />
+        </button>
       </td>
     </tr>
+  );
+}
+
+function RestBereich({ liste, suche, offen, onOffen, onOpen, onLoeschenAnfragen, onAufraeumen }: {
+  liste: GeraeteListe;
+  suche: string;
+  offen: ReadonlySet<Gruppe>;
+  onOffen: (g: Gruppe) => void;
+  onOpen: (ref: string) => void;
+  onLoeschenAnfragen: (k: LoeschKandidat) => void;
+  onAufraeumen: (refs: string[]) => void;
+}) {
+  const [alle, setAlle] = useState<ReadonlySet<Gruppe>>(new Set());
+  return (
+    <section className="vp-gl-rest" data-testid="geraete-rest">
+      <h2>Nicht bei Kunden</h2>
+      <div className="vp-gl-karte">
+        {GRUPPEN.filter((g) => liste.rest[g.gruppe].length > 0).map((g) => {
+          const zeilen = filterRest(liste.rest[g.gruppe], suche);
+          const auf = offen.has(g.gruppe);
+          const alleZeigen = alle.has(g.gruppe);
+          const loeschbar = g.gruppe === 'unbekannt' ? zeilen.filter((z) => z.loeschen != null) : [];
+          return (
+            <div key={g.gruppe} className="vp-gl-gruppe" data-gruppe={g.gruppe}>
+              <button type="button" className="vp-gl-gruppenkopf" aria-expanded={auf} onClick={() => onOffen(g.gruppe)}>
+                <span><b>{g.titel}</b><em>{g.satz}</em></span>
+                <i>{liste.rest[g.gruppe].length}</i>
+                <Icon name={auf ? 'chevron-down' : 'chevron-right'} size={18} />
+              </button>
+              {auf && (
+                <>
+                  {loeschbar.length > 0 && (
+                    <div className="vp-gl-aufraeumen">
+                      <p>Diese Einträge haben sich einmal gemeldet und hatten nie einen Zugang.</p>
+                      <button type="button" className="vp-gl-loeschen"
+                        onClick={() => onAufraeumen(loeschbar.map((z) => z.ref))}>
+                        <Icon name="trash" size={16} />Alle {loeschbar.length} löschen
+                      </button>
+                    </div>
+                  )}
+                  <ul className="vp-gl-liste">
+                    {(alleZeigen ? zeilen : zeilen.slice(0, MAX_REST)).map((z) => (
+                      <RestReihe key={z.ref} z={z} onOpen={onOpen} onLoeschenAnfragen={onLoeschenAnfragen} />
+                    ))}
+                  </ul>
+                  {!alleZeigen && zeilen.length > MAX_REST && (
+                    <button type="button" className="vp-gl-weitere"
+                      onClick={() => setAlle((a) => new Set(a).add(g.gruppe))}>
+                      {zeilen.length - MAX_REST} weitere anzeigen
+                    </button>
+                  )}
+                </>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
+function RestReihe({ z, onOpen, onLoeschenAnfragen }: {
+  z: RestZeile; onOpen: (ref: string) => void; onLoeschenAnfragen: (k: LoeschKandidat) => void;
+}) {
+  return (
+    <li>
+      <button type="button" className="vp-gl-oeffnen" aria-label={`Geräteakte öffnen für ${z.ref}`} onClick={() => onOpen(z.ref)} />
+      <span className="vp-gl-eintrag">
+        <span className="vp-gl-mono vp-gl-text">{z.ref}</span>
+        <em>{z.zeit ?? ''}</em>
+        <em>{z.satz}</em>
+        {z.erreichbar && z.erreichbar.zustand !== 'nie'
+          ? <span className={z.erreichbar.zustand === 'online' ? 'online' : 'offline'} data-testid="geraete-wartet-erreichbar">
+            {pendingErreichbarText(z.erreichbar)}</span>
+          : <span />}
+      </span>
+      {z.loeschen && (
+        <span className="vp-gl-menue">
+          <RowMenu label={`Aktionen für ${z.ref}`} items={[
+            { label: 'Box löschen', icon: 'trash', danger: true, onClick: () => onLoeschenAnfragen(z.loeschen!) },
+          ]} />
+        </span>
+      )}
+    </li>
   );
 }

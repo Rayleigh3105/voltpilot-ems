@@ -78,6 +78,24 @@ public class AdminEnrollmentRepository {
                 externalRef) > 0;
     }
 
+    /**
+     * Eine unbekannte Anmeldung wegräumen (Sammel-Löschen der Geräte-Liste): nur, wenn die Kennung nirgends hingehört -
+     * nie ein Zertifikat, nie ein Gerät (auch kein ausgebautes), nicht im Werkstatt-Register, nie abgenommen und nicht
+     * vorab registriert. Alles in EINER Anweisung, damit eine Kopplung zwischen Anzeige und Klick die Zeile behält.
+     *
+     * @return ob die Zeile gelöscht wurde
+     */
+    public boolean deleteUnbekannt(String externalRef) {
+        return jdbc.update(
+                "DELETE FROM device_enrollment e WHERE e.external_ref = ? "
+                        + "AND e.issued_at IS NULL AND e.cert_pem IS NULL "
+                        + "AND NOT EXISTS (SELECT 1 FROM device d WHERE d.external_ref = e.external_ref) "
+                        + "AND NOT EXISTS (SELECT 1 FROM werkstatt_box w WHERE w.edge_ref = e.external_ref) "
+                        + "AND NOT EXISTS (SELECT 1 FROM werkstatt_abnahme a WHERE a.edge_ref = e.external_ref) "
+                        + "AND NOT EXISTS (SELECT 1 FROM provisioned_device p WHERE p.external_ref = e.external_ref)",
+                externalRef) > 0;
+    }
+
     /** 409: diese Kennung hat schon ein Zertifikat, Löschen käme einem dauerhaften Ausschluss gleich (N3). */
     public static final class EnrollmentHatZertifikat extends org.springframework.web.server.ResponseStatusException {
         public EnrollmentHatZertifikat(String externalRef) {

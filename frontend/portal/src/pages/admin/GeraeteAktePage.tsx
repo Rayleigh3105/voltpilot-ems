@@ -261,7 +261,7 @@ export function GeraeteAktePage({
 
   return (
     <div className="vp-admin-page vp-geraete-akte" data-testid="geraete-akte">
-      <AktenKopf boxRef={boxRef} row={row} deviceRow={deviceRow} pendingRow={pendingRow} jetzt={jetzt}
+      <AktenKopf imRegister={werkstattBox != null} boxRef={boxRef} row={row} deviceRow={deviceRow} pendingRow={pendingRow} jetzt={jetzt}
         tunnelUpdate={row == null && fernlauf != null && (fernlauf.moeglich || fernlauf.verlauf.length > 0)}
         reiter={reiter} onReiter={nav} onNavigate={onNavigate} pulsiert={pulsiert} nieGemeldet={nieGemeldet}
         werkstattBoxArt={fernlaufLinie(werkstattBoxArtWert, fernlauf?.laeuft ?? null)}
@@ -349,9 +349,11 @@ function zustandBadgeAusWartend(v: BoxVerbindung): { variant: 'ok' | 'warn' | 'o
 }
 
 function AktenKopf({
-  boxRef, row, deviceRow, pendingRow, jetzt, reiter, onReiter, onNavigate, pulsiert, stand, nieGemeldet,
+  boxRef, row, deviceRow, pendingRow, jetzt, reiter, onReiter, onNavigate, pulsiert, stand, nieGemeldet, imRegister,
   onLoesenOeffnen, ausgebautAm, onEndgueltigOeffnen, werkstattBoxArt, tunnelUpdate,
 }: {
+  /** Die Box steht im Werkstatt-Register: Herkunft aus der Werkstatt, auch ohne Abnahme. */
+  imRegister: boolean;
   boxRef: string;
   row: FleetRow | null;
   deviceRow: AdminDeviceRow | null;
@@ -408,7 +410,7 @@ function AktenKopf({
                 {row.tenantName} › {row.siteName}
               </span>
             )}
-            {deviceRow && <span className="vp-muted">{herkunftText(deviceRow.werkstattAbnahmeAm)}</span>}
+            {deviceRow && <span className="vp-muted">{herkunftText(deviceRow.werkstattAbnahmeAm, imRegister)}</span>}
           </span>
         }
         actions={
@@ -1278,7 +1280,7 @@ function EinrichtungReiter({ boxRef, deviceRow, pendingRow, werkstattZeile, werk
               </div>
             )}
             <p className="vp-muted">{PENDING_KONTEXT}.</p>
-            <p className="vp-muted">{herkunftText(pendingRow.werkstattAbnahmeAm)}</p>
+            <p className="vp-muted">{herkunftText(pendingRow.werkstattAbnahmeAm, werkstattBoxen?.some((b) => b.edgeRef === pendingRow.externalRef) ?? false)}</p>
             <p>{p?.hint}</p>
             <p className="vp-muted vp-text-sm" data-testid="akte-wartet-fragt">{fragtSatz(pendingRow, jetzt)}</p>
           </Card>

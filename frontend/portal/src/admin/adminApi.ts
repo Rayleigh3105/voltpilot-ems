@@ -429,6 +429,14 @@ export interface AdminGeraeteListeEintrag {
   tenantId: string | null;
   tenantName: string | null;
   name: string | null;
+  // Additiv; fehlen bei einem älteren Server - dann unbekannt, nie „nein" oder „niemand".
+  /** Die Kennung steht im Werkstatt-Register. */
+  ausWerkstatt?: boolean;
+  /** Nur bei `kunde` gefüllt: wer beim Kunden heute auf die Box zugreift. */
+  benutzer?: { name: string; email: string | null }[];
+  linkKind?: 'kabel' | 'wlan' | null;
+  signalDbm?: number | null;
+  linkWeakSince?: string | null;
 }
 export interface AdminGeraeteListeAntwort {
   geraete: AdminGeraeteListeEintrag[];
@@ -1183,6 +1191,13 @@ export const adminApi = {
 
   /** L7: die eine Geräte-Liste über alle Lebensabschnitte. */
   geraeteListe: () => request<AdminGeraeteListeAntwort>('/api/v1/admin/geraeteliste'),
+
+  /** „Alle löschen" der unbekannten Anmeldungen; der Server prüft jede Kennung einzeln. */
+  anmeldungenAufraeumen: (externalRefs: string[]) =>
+    request<{ geloescht: string[]; behalten: string[] }>('/api/v1/admin/enrollments/pending/aufraeumen', {
+      method: 'POST',
+      body: JSON.stringify({ externalRefs }),
+    }),
 
   werkstattFreigaben: () => request<WerkstattFreigabe[]>('/api/v1/admin/werkstatt/freigaben'),
 

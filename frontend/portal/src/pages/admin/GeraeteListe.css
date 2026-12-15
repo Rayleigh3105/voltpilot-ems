@@ -1,0 +1,120 @@
+/* Admin › Geräte. Eine Auszeichnung für Rechner und Telefon; die Breite der LISTE (nicht des
+   Fensters) entscheidet, weil die Seitenleiste dem Inhalt Platz nimmt. */
+.vp-gl { container: vp-gl / inline-size; display: flex; flex-direction: column; min-width: 0; }
+.vp-gl-karte { background: var(--vp-surface); border: 1px solid var(--vp-border); border-radius: var(--vp-radius-md); box-shadow: var(--vp-shadow-sm); }
+.vp-gl-mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12.5px; }
+
+/* Zähl-Felder und Suche */
+.vp-gl-steuer { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--vp-space-4); margin-bottom: var(--vp-space-4); }
+.vp-gl-kacheln { display: flex; gap: var(--vp-space-3); }
+.vp-gl-kachel { font: inherit; text-align: left; cursor: pointer; min-width: 148px; padding: 12px 16px; display: flex; flex-direction: column; gap: 2px; }
+.vp-gl-kachel[aria-pressed='true'] { border-color: var(--vp-action); box-shadow: inset 0 0 0 1px var(--vp-action); }
+.vp-gl-zahl { font-family: var(--vp-font-heading); font-size: 28px; line-height: 32px; font-weight: 700; color: var(--vp-text); }
+.vp-gl-zahl small { line-height: 1; font-size: 15px; font-weight: 500; color: var(--vp-text-muted); }
+.vp-gl-wort { display: flex; align-items: center; gap: 8px; font-size: 14px; line-height: 20px; color: var(--vp-text-muted); white-space: nowrap; }
+.vp-gl-wort .vp-gl-punkt { width: 8px; height: 8px; }
+.vp-gl-suche { display: flex; align-items: center; gap: 10px; flex: 0 1 300px; height: 44px; padding: 0 14px; background: var(--vp-surface); border: 1px solid var(--vp-field-border); border-radius: var(--vp-radius-sm); color: var(--vp-text-muted); }
+.vp-gl-suche input { border: 0; outline: 0; background: none; font: inherit; font-size: 15px; width: 100%; min-width: 0; color: var(--vp-text); }
+.vp-gl-suche:focus-within { border-color: var(--vp-action); box-shadow: 0 0 0 3px var(--vp-tint); }
+.vp-gl-suche svg { flex: none; }
+.vp-gl-chip { align-self: flex-start; margin-bottom: var(--vp-space-3); font: inherit; font-size: 14px; display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 12px; cursor: pointer; background: var(--vp-tint); color: var(--vp-text); border: 1px solid var(--vp-border); border-radius: 999px; }
+
+.vp-gl-punkt { width: 10px; height: 10px; border-radius: 50%; display: inline-block; flex: none; background: var(--vp-gray); }
+.vp-gl-punkt.online { background: var(--vp-ok-ink); }
+.vp-gl-punkt.offline { background: var(--vp-industry); }
+.vp-gl-punkt.verzoegert, .vp-gl-punkt.warnung { background: var(--vp-solar); }
+
+/* Liste, schmal: drei Zeilen je Box (Kunde + Verbindung; Benutzer + Alter oder Hinweis; Gerät · Anlage + Kennung).
+   Die Trennlinie ist ein innerer Schatten, kein Rand: ein Rand machte alle Zeilen außer der letzten 1 px höher. */
+.vp-gl-tabelle, .vp-gl-tabelle tbody { display: block; width: 100%; }
+.vp-gl-tabelle thead { display: none; }
+.vp-gl-tabelle tbody tr { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: 22px 18px 18px; column-gap: 12px; row-gap: 2px; padding: 12px 16px 12px 38px; box-shadow: inset 0 -1px 0 var(--vp-border); cursor: pointer; }
+.vp-gl-tabelle tbody tr:last-child { box-shadow: none; }
+.vp-gl-tabelle tbody tr:hover { background: var(--vp-tint); }
+.vp-gl-tabelle td { display: flex; min-width: 0; padding: 0; border: 0; }
+.vp-gl-tabelle td b, .vp-gl-tabelle td em, .vp-gl-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.vp-gl-tabelle td b { font-weight: 600; font-size: 16px; line-height: 22px; color: var(--vp-text); }
+.vp-gl-tabelle td b.leicht { font-weight: 500; font-size: 13px; line-height: 18px; color: var(--vp-text-muted); }
+.vp-gl-tabelle td em { font-style: normal; font-size: 13px; line-height: 18px; color: var(--vp-text-muted); }
+.vp-gl-tabelle td em.warn, .vp-gl-tabelle td em .warn { color: var(--vp-warn-ink); font-weight: 500; }
+.vp-gl-verb { grid-column: 2; grid-row: 1 / span 2; flex-direction: column; align-items: flex-end; white-space: nowrap; }
+.vp-gl-verb b { font-size: 13px !important; }
+.vp-gl-verb b.online { color: var(--vp-ok-ink); }
+.vp-gl-verb b.offline { color: var(--vp-industry-end); }
+.vp-gl-verb b.verzoegert { color: var(--vp-warn-ink); }
+.vp-gl-verb > .vp-gl-punkt { position: absolute; left: 16px; top: 18px; }
+.vp-gl-verb b .vp-gl-punkt { display: none; }
+.vp-gl-kunde { grid-column: 1; grid-row: 1; flex-direction: column; }
+.vp-gl-benutzer { grid-column: 1; grid-row: 2; flex-direction: column; }
+.vp-gl-benutzer > span { display: flex; gap: 4px; min-width: 0; }
+.vp-gl-benutzer .vp-gl-mehr { flex: none; font-size: 13px; line-height: 18px; color: var(--vp-text-muted); }
+.vp-gl-geraet { grid-column: 1 / -1; grid-row: 3; justify-content: space-between; gap: 12px; }
+.vp-gl-geraet em.vp-gl-mono { flex: none; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12.5px; }
+.vp-gl-tabelle td.vp-gl-software, .vp-gl-breit { display: none !important; }
+/* Die ganze Zeile ist der Knopf zur Akte. */
+.vp-gl-tabelle td.vp-gl-pfeil { position: absolute; inset: 0; }
+.vp-gl-oeffnen { width: 100%; height: 100%; background: none; border: 0; padding: 0; cursor: pointer; color: var(--vp-text-muted); border-radius: var(--vp-radius-sm); }
+.vp-gl-oeffnen svg { display: none; }
+.vp-gl-oeffnen:focus-visible { outline: 3px solid var(--vp-focus-ring-color); outline-offset: -3px; }
+
+/* Liste, breit: Spalten mit festem Kopf */
+@container vp-gl (min-width: 880px) {
+  .vp-gl-tabelle thead { display: block; position: sticky; top: 68px; z-index: 5; background: var(--vp-bg-light); border-bottom: 1px solid var(--vp-border); border-radius: var(--vp-radius-md) var(--vp-radius-md) 0 0; }
+  .vp-gl-tabelle thead tr, .vp-gl-tabelle tbody tr { display: grid; grid-template-columns: 184px minmax(0, 1.5fr) minmax(0, 1.25fr) 128px 190px 18px; grid-template-rows: auto; column-gap: 24px; row-gap: 0; align-items: center; padding: 0 24px; }
+  .vp-gl-tabelle thead th { min-width: 0; padding: 0; border: 0; text-align: left; line-height: 44px; font-size: 13px; font-weight: 600; letter-spacing: normal; text-transform: none; color: var(--vp-text-muted); }
+  .vp-gl-tabelle tbody tr { box-sizing: border-box; min-height: 64px; padding-block: 10px; }
+  .vp-gl-tabelle td { grid-column: auto; grid-row: auto; flex-direction: column; align-items: flex-start; }
+  .vp-gl-tabelle td b, .vp-gl-tabelle td em, .vp-gl-text { max-width: 100%; }
+  .vp-gl-tabelle td b { font-size: 15px; }
+  .vp-gl-tabelle td b.leicht { font-size: 15px; line-height: 22px; color: var(--vp-text); }
+  .vp-gl-verb b { display: flex; align-items: center; gap: 10px; font-size: 15px !important; color: var(--vp-text) !important; }
+  .vp-gl-verb b .vp-gl-punkt { display: inline-block; }
+  .vp-gl-verb > .vp-gl-punkt { display: none; }
+  .vp-gl-verb em { padding-left: 20px; }
+  .vp-gl-geraet { gap: 0; justify-content: flex-start; }
+  .vp-gl-geraet em.vp-gl-mono { flex: 0 1 auto; }
+  .vp-gl-tabelle td.vp-gl-software { display: flex !important; }
+  .vp-gl-tabelle .vp-gl-breit { display: revert !important; }
+  .vp-gl-tabelle .vp-gl-schmal { display: none !important; }
+  .vp-gl-tabelle td.vp-gl-pfeil { position: static; align-items: center; }
+  .vp-gl-oeffnen { width: 18px; height: 44px; }
+  .vp-gl-oeffnen svg { display: block; }
+}
+
+/* Nicht bei Kunden */
+.vp-gl-rest { margin-top: var(--vp-space-6); }
+.vp-gl-rest h2 { font-family: var(--vp-font-heading); font-size: 16px; line-height: 24px; margin: 0 0 var(--vp-space-3); }
+.vp-gl-gruppe + .vp-gl-gruppe { border-top: 1px solid var(--vp-border); }
+.vp-gl-gruppenkopf { font: inherit; width: 100%; background: none; border: 0; text-align: left; cursor: pointer; display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 10px 24px; }
+.vp-gl-gruppenkopf > span { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.vp-gl-gruppenkopf b { font-size: 15px; line-height: 22px; font-weight: 600; color: var(--vp-text); }
+.vp-gl-gruppenkopf em { font-style: normal; font-size: 13px; line-height: 18px; color: var(--vp-text-muted); }
+.vp-gl-gruppenkopf i { font-style: normal; font-weight: 600; font-size: 15px; color: var(--vp-text-muted); }
+.vp-gl-gruppenkopf svg { flex: none; color: var(--vp-text-muted); }
+.vp-gl-aufraeumen { display: flex; justify-content: space-between; align-items: center; gap: var(--vp-space-4); padding: 12px 24px; border-top: 1px solid var(--vp-border); }
+.vp-gl-aufraeumen p { margin: 0; font-size: 14px; line-height: 20px; color: var(--vp-text-muted); }
+.vp-gl-loeschen { font: inherit; font-size: 14px; font-weight: 600; min-height: 44px; padding: 0 16px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; white-space: nowrap; flex: none; cursor: pointer; background: var(--vp-surface); color: var(--vp-industry-end); border: 1px solid var(--vp-industry-end); border-radius: var(--vp-radius-btn); }
+.vp-gl-liste { list-style: none; margin: 0; padding: 0; }
+.vp-gl-liste li { position: relative; display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 10px 24px; border-top: 1px solid var(--vp-border); cursor: pointer; }
+.vp-gl-liste li:hover { background: var(--vp-tint); }
+.vp-gl-liste li > .vp-gl-oeffnen { position: absolute; inset: 0; width: auto; height: auto; }
+.vp-gl-eintrag { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; min-width: 0; line-height: 20px; }
+.vp-gl-eintrag > :nth-child(even) { text-align: right; white-space: nowrap; }
+.vp-gl-eintrag em { font-style: normal; font-size: 13px; color: var(--vp-text-muted); }
+.vp-gl-eintrag .online { color: var(--vp-ok-ink); font-size: 13px; }
+.vp-gl-eintrag .offline { color: var(--vp-industry-end); font-size: 13px; }
+/* Über dem Zeilen-Knopf, damit das Menü selbst klickbar bleibt. */
+.vp-gl-menue { position: relative; z-index: 1; flex: none; }
+.vp-gl-weitere { font: inherit; font-size: 14px; font-weight: 600; width: 100%; min-height: 44px; background: none; border: 0; border-top: 1px solid var(--vp-border); cursor: pointer; color: var(--vp-link); }
+
+@container vp-gl (max-width: 640px) {
+  .vp-gl-kacheln { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; width: 100%; }
+  .vp-gl-kachel { min-width: 0; padding: 10px 12px; }
+  .vp-gl-wort { font-size: 13px; gap: 6px; }
+  .vp-gl-zahl { font-size: 24px; line-height: 28px; }
+  .vp-gl-zahl small { font-size: 13px; }
+  .vp-gl-suche { flex: 1 1 100%; }
+  .vp-gl-suche input { font-size: 16px; }
+  .vp-gl-gruppenkopf, .vp-gl-liste li, .vp-gl-aufraeumen { padding-inline: 16px; }
+  .vp-gl-aufraeumen { flex-direction: column; align-items: stretch; }
+}

@@ -11,6 +11,8 @@ async function ueberlauf(page: import('@playwright/test').Page, auswahl: string)
       if (r.width === 0) continue;
       // Ein Segment scrollt in sich (wie die Reiter); was darin liegt, zählt nicht.
       if (el.closest('.vp-gu-seg')) continue;
+      // Text, den die Auslassungspunkte kürzen, ragt nur im Kasten über, nicht auf der Seite.
+      if (el.parentElement && getComputedStyle(el.parentElement).overflowX === 'hidden') continue;
       if (r.right > breite + 1 || (eltern && r.right > eltern.right + 1)) raus.push(`${el.tagName}.${el.className}`);
     }
     return { seite: document.documentElement.scrollWidth - innerWidth, raus };
@@ -164,156 +166,113 @@ test('Je Software-Linie eine Karte: nebeneinander am Rechner, untereinander am T
 });
 
 // ---------------------------------------------------------------------------
-// Scheibe S2 (Konzept `vp-adminview-konzept-k1` §4.4): die Geräte-Liste - eine
-// Zeile je Box in jedem Lebensabschnitt, nie mehr nur die Aufkleber-Registry.
+// Admin › Geräte: oben nur Boxen aus der Werkstatt, mit Benutzer; darunter eingeklappt
+// „Nicht bei Kunden". Eine Zeile führt in die Akte, ohne Überlauf.
 // ---------------------------------------------------------------------------
 
-test('Geräte-Liste: jede Box in jedem Lebensabschnitt, eine Zeile führt in die Akte, ohne Überlauf', async ({ page }) => {
-  const errors: string[] = [];
-  page.on('pageerror', (e) => errors.push(e.message));
-  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+const oeffneListe = async (page: import('@playwright/test').Page) => {
   await page.goto('/e2e/box-updates.html');
   await page.getByRole('button', { name: 'Geräte', exact: true }).click();
   const liste = page.getByTestId('geraete-liste');
   await expect(liste).toBeVisible();
-  await expect(liste).toContainText('Solarpark Sonnenhof');
-  // Gedruckt, wartet und Werkstatt stehen in derselben Liste wie die verbundene Flotte.
-  await expect(liste).toContainText('VP-5566-ZQTF');
-  await expect(liste).toContainText('edge-xyz234q');
-  await expect(liste).toContainText('VP-WRK-0007');
+  return liste;
+};
 
-  // Dieselbe Online-Regel wie zuvor in der Software-Linie.
-  const still = liste.locator('tr').filter({ hasText: 'Hof Lindenallee' });
-  await expect(still).toContainText('Meldet sich nicht');
-  const nie = liste.locator('tr').filter({ hasText: 'Neubau am Feldrain' });
-  await expect(nie).toContainText('Wartet auf erste Meldung');
+test('Geräte-Liste: Boxen beim Kunden mit Benutzer, Werkstatt-Eintrag Pflicht, Zeile führt in die Akte', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  const liste = await oeffneListe(page);
+  const zeile = liste.locator('tbody tr').filter({ hasText: 'VP-BOX-1001' });
+  await expect(zeile).toContainText('Stadtwerke Musterstadt');
+  await expect(zeile).toContainText('Carla Beispiel');
+  await expect(zeile).toContainText('+ 2');
+  await expect(zeile).toContainText('WLAN schwach');
+  await expect(zeile).toContainText('WAGO PFC200');
+  // Ohne Werkstatt-Eintrag gehört die Box nicht in die Hauptliste.
+  await expect(liste).not.toContainText('edge-bsp0002');
+  await expect(liste).not.toContainText('VP-5566-ZQTF');
+  await expect(page.getByTestId('geraete-rest')).toContainText('Beim Kunden, ohne Werkstatt-Eintrag');
 
-  // Zähl-Chips filtern die Liste.
-  await page.getByRole('button', { name: /^Werkstatt \d/ }).click();
-  await expect(liste.locator('tbody tr')).toHaveCount(1);
-  await expect(liste).toContainText('VP-WRK-0007');
-  await page.getByRole('button', { name: /^Werkstatt \d/ }).click();
+  // Alle Zeilen der Hauptliste sind gleich hoch (zwei Textzeilen, 64 px).
+  const hoehen = await liste.locator('tbody tr').evaluateAll((trs) => trs.map((tr) => Math.round(tr.getBoundingClientRect().height)));
+  expect(Math.max(...hoehen) - Math.min(...hoehen), `Zeilenhöhen ${hoehen}`).toBeLessThanOrEqual(1);
+  expect(hoehen[0], `Zeilenhöhen ${hoehen}`).toBeLessThanOrEqual(64);
 
-  // Eine Zeile führt in die Geräteakte, nie in ein zweites Fenster.
-  await page.getByRole('button', { name: 'edge-a1' }).or(liste.getByText('Solarpark Sonnenhof')).first().click();
+  await liste.getByRole('button', { name: 'Geräteakte öffnen für VP-BOX-1001' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Solarpark Sonnenhof' })).toBeVisible();
   await expect(page.getByRole('dialog')).toHaveCount(0);
-
-  await page.goBack();
-  for (const width of [390, 1440]) {
-    await page.setViewportSize({ width, height: 1000 });
-    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
-    expect(overflow, `Seite bei ${width}px`).toBeLessThanOrEqual(1);
-  }
   expect(errors).toEqual([]);
 });
 
-// ---------------------------------------------------------------------------
-// Firstmate vp-wartend-online-aktuell (Captain 19.11.2026): „komplett vom Strom
-// genommen und das wird seit 8 Minuten als online angezeigt" - die Schwelle
-// richtet sich nach dem tatsächlichen Takt der Box statt pauschal 11 Minuten,
-// dieselbe Rechnung in Liste UND Akten-Kopfzeile.
-// ---------------------------------------------------------------------------
+test('Geräte-Liste: Zähl-Felder, Suche und alte ?filter=-Links', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  const liste = await oeffneListe(page);
+  const alle = await liste.locator('tbody tr').count();
+  await page.getByRole('button', { name: /offline/ }).click();
+  expect(await liste.locator('tbody tr').count()).toBeLessThan(alle);
+  await expect(liste).toContainText('Hof Lindenallee');
+  await page.getByRole('button', { name: /offline/ }).click();
+  await page.getByRole('button', { name: /mit Hinweis/ }).click();
+  await expect(liste.locator('tbody tr').filter({ hasText: 'VP-BOX-1001' })).toHaveCount(1);
+  await page.getByRole('button', { name: /mit Hinweis/ }).click();
 
-for (const width of [390, 1440]) {
-  test(`Geräte-Liste und Akte bei ${width}px: eine NIE zugeordnete Box kippt nach ihrem eigenen (≤ 60 s-) Takt, nicht erst nach 11 Minuten`, async ({ page }) => {
-    await page.setViewportSize({ width, height: 1000 });
+  await page.getByRole('searchbox', { name: 'Geräte durchsuchen' }).fill('carla@example');
+  await expect(liste.locator('tbody tr')).toHaveCount(1);
+  await page.getByRole('searchbox', { name: 'Geräte durchsuchen' }).fill('');
+
+  // Alte Adresse ?filter=werkstatt klappt die Gruppe auf, ?filter=offline wählt das Feld.
+  // Die Bühne routet nicht über die Adresse; die Liste liest sie beim Einhängen.
+  await page.goto('/e2e/box-updates.html');
+  await page.evaluate(() => { window.location.hash = '#/plattform/geraete?filter=werkstatt'; });
+  await page.getByRole('button', { name: 'Geräte', exact: true }).click();
+  await expect(page.locator('[data-gruppe="werkstatt"] [aria-expanded="true"]')).toBeVisible();
+});
+
+test('Geräte-Liste: „Nicht bei Kunden" - Gruppen, „Alle löschen" nur mit Rückfrage', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await oeffneListe(page);
+  const rest = page.getByTestId('geraete-rest');
+  await expect(rest).toContainText('In der Werkstatt');
+  await expect(rest).toContainText('Unbekannte Anmeldungen');
+  await expect(rest.getByText('VP-5566-ZQTF')).toHaveCount(0);
+  await rest.getByRole('button', { name: /Vorab registriert/ }).click();
+  await expect(rest.getByText('VP-5566-ZQTF')).toBeVisible();
+  await rest.getByRole('button', { name: /Unbekannte Anmeldungen/ }).click();
+  await expect(rest).toContainText('zuletzt gehört vor');
+  await rest.getByRole('button', { name: /^Alle \d+ löschen$/ }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toContainText('Das lässt sich nicht rückgängig machen');
+  await dialog.getByRole('button', { name: 'Abbrechen' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+});
+
+for (const width of [1440, 768, 390, 375]) {
+  test(`Geräte-Liste bei ${width}px: ohne Überlauf, jede Zeile der Hauptliste gleich hoch`, async ({ page }) => {
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(e.message));
     page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
-    await page.goto('/e2e/box-updates.html');
-    await page.getByRole('button', { name: 'Geräte', exact: true }).click();
-    const liste = page.getByTestId('geraete-liste');
-    await expect(liste).toBeVisible();
-
-    // edge-cyhchfr: nie zugeordnet, 8 Minuten ohne Abfrage - nach ihrem eigenen Takt (≤ 60 s)
-    // längst „Meldet sich nicht", nicht mehr „Online" (das war der gemeldete Fehler).
-    const nieZugeordnet = liste.locator('tr').filter({ hasText: 'edge-cyhchfr' });
-    await expect(nieZugeordnet).toContainText('Meldet sich nicht');
-
-    // edge-px6jphw: schon einmal verbunden, hat ein Zertifikat, fragt alle 5 min - bei
-    // derselben 8-minütigen Stille bleibt sie zu Recht online (Takt unverändert, 11 Min.).
-    const mitZertifikat = liste.locator('tr').filter({ hasText: 'edge-px6jphw' });
-    await expect(mitZertifikat).toContainText('Online');
-
-    // Dieselbe Rechnung in der Akten-Kopfzeile - nie eine zweite, abweichende Aussage.
-    await nieZugeordnet.click();
-    await expect(page.getByTestId('akte-zustand')).toContainText('Meldet sich nicht, wartet auf Zuordnung');
-
+    await page.setViewportSize({ width, height: 1000 });
+    const liste = await oeffneListe(page);
+    const rest = page.getByTestId('geraete-rest');
+    await rest.getByRole('button', { name: /Unbekannte Anmeldungen/ }).click();
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+    expect(overflow, `Seite bei ${width}px`).toBeLessThanOrEqual(1);
+    const { raus } = await ueberlauf(page, '.vp-gl');
+    expect(raus, `Überlauf bei ${width}px`).toEqual([]);
+    const hoehen = await liste.locator('tbody tr').evaluateAll((trs) => trs.map((tr) => Math.round(tr.getBoundingClientRect().height)));
+    // Eine Zeile misst je nach Rundung der Schrift ±1 px.
+    expect(Math.max(...hoehen) - Math.min(...hoehen), `Zeilenhöhen bei ${width}px: ${hoehen}`).toBeLessThanOrEqual(1);
+    // Das „+ N" hinter dem ersten Benutzer wird nie abgeschnitten.
+    if (width < 880) {
+      const mehr = liste.locator('tr', { hasText: 'VP-BOX-1001' }).locator('.vp-gl-mehr');
+      await expect(mehr).toHaveText('+ 2');
+      expect(await mehr.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+    }
     expect(errors).toEqual([]);
   });
 }
-
-// ---------------------------------------------------------------------------
-// Firstmate vp-geraete-herkunft: Herkunft je Box - „aus der Werkstatt" (mit
-// Abnahme-Datum) oder „selbst angemeldet", nie eine dritte Wertung. Und die
-// ehrliche Angabe statt eines erfundenen Tippfehler-Verdachts.
-// ---------------------------------------------------------------------------
-
-test('Geräte-Liste: Herkunft je Box, nie ein erfundener Tippfehler-Verdacht', async ({ page }) => {
-  const errors: string[] = [];
-  page.on('pageerror', (e) => errors.push(e.message));
-  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
-  await page.goto('/e2e/box-updates.html');
-  await page.getByRole('button', { name: 'Geräte', exact: true }).click();
-  const liste = page.getByTestId('geraete-liste');
-  await expect(liste).toBeVisible();
-
-  // Verbunden: „Box Werkstatt" kam aus der Werkstatt, jede andere Box hat sich selbst angemeldet.
-  const werkstattZeile = liste.locator('tr').filter({ hasText: 'Werkstatt am Bach' });
-  await expect(werkstattZeile).toContainText('Aus der Werkstatt');
-  const selbstZeile = liste.locator('tr').filter({ hasText: 'Solarpark Sonnenhof' });
-  await expect(selbstZeile).toContainText('Selbst angemeldet');
-
-  // Wartet auf Zuordnung: dieselbe Unterscheidung, und der lange Verdachtsfall nennt nur
-  // die Wartezeit - nie mehr „Vermutlich Tippfehler beim Kunden".
-  const wartetSelbst = liste.locator('tr').filter({ hasText: 'edge-xyz234q' });
-  await expect(wartetSelbst).toContainText('Selbst angemeldet');
-  const wartetWerkstatt = liste.locator('tr').filter({ hasText: 'edge-wrk88z2k' });
-  await expect(wartetWerkstatt).toContainText('Aus der Werkstatt');
-  await expect(wartetWerkstatt).toContainText('Meldet sich seit 2 Tagen, noch keinem Kunden zugeordnet');
-  await expect(liste).not.toContainText('Tippfehler');
-
-  // Die Geräteakte einer wartenden Box zeigt dieselbe Herkunft und denselben ehrlichen Satz
-  // (Reiter „Einrichtung" - derselbe Weg wie der Knopf „Zur Einrichtung").
-  await liste.locator('tr').filter({ hasText: 'edge-wrk88z2k' }).click();
-  await page.getByRole('tab', { name: 'Einrichtung' }).click();
-  await expect(page.getByRole('heading', { name: 'Meldet sich, wartet auf Zuordnung' })).toBeVisible();
-  await expect(page.getByText(/Aus der Werkstatt · \d{2}\.\d{2}\.\d{4}/)).toBeVisible();
-  await expect(page.getByText('Meldet sich seit 2 Tagen, noch keinem Kunden zugeordnet')).toBeVisible();
-  await expect(page.getByText('Tippfehler')).toHaveCount(0);
-
-  expect(errors).toEqual([]);
-});
-
-test('Geräte-Liste: EINE Filterzeile statt zweier Grau-Balken, ohne Überlauf bei 1440 und 390 px', async ({ page }) => {
-  const errors: string[] = [];
-  page.on('pageerror', (e) => errors.push(e.message));
-  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
-  await page.goto('/e2e/box-updates.html');
-  await page.getByRole('button', { name: 'Geräte', exact: true }).click();
-  const liste = page.getByTestId('geraete-liste');
-  await expect(liste).toBeVisible();
-
-  // 768 px ist die Stichprobe des Mobil-Durchgangs vp-adminview-mobile-rework (Tablet-Lücke
-  // zwischen Telefon und Rechner).
-  for (const width of [1440, 768, 390]) {
-    await page.setViewportSize({ width, height: 1000 });
-    const kopf = page.locator('.vp-admin-sec-head');
-    await expect(kopf.locator('.vp-gu-filterzeile')).toBeVisible();
-    // Beide Segmente teilen dieselbe Chip-Sprache (`.vp-gu-seg`) statt zweier roher `.vp-seg`-Balken.
-    expect(await kopf.locator('.vp-gu-seg').count()).toBeGreaterThanOrEqual(2);
-    const { raus } = await ueberlauf(page, '.vp-admin-sec-head');
-    expect(raus, `Überlauf im Filterkopf bei ${width}px`).toEqual([]);
-    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
-    expect(overflow, `Seite bei ${width}px`).toBeLessThanOrEqual(1);
-  }
-
-  // Ein Chip bleibt bedienbar - kein Totholz durch die neue Auszeichnung.
-  await page.getByRole('button', { name: /^Werkstatt \d/ }).click();
-  await expect(liste.locator('tbody tr')).toHaveCount(1);
-  expect(errors).toEqual([]);
-});
 
 // ---------------------------------------------------------------------------
 // Scheibe S2 §4.4: die Geräteakte - EIN Ort je Box, Kopf, Reiter inline.
@@ -328,7 +287,7 @@ test('Geräteakte: Kopf mit Zustand, fünf Reiter, Fernwartung inline - ohne Üb
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/e2e/box-updates.html#');
   await page.getByRole('button', { name: 'Geräte', exact: true }).click();
-  await page.getByTestId('geraete-liste').getByText('Solarpark Sonnenhof').first().click();
+  await page.getByTestId('geraete-liste').getByRole('button', { name: /Geräteakte öffnen für VP-BOX-1001/ }).click();
 
   await expect(page.getByTestId('akte-zustand')).toContainText('Verbunden');
   const tabs = page.getByTestId('akte-reiter');
@@ -367,7 +326,8 @@ test('Geräteakte am Telefon: Überblick einer nicht verbundenen Box bleibt unte
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/e2e/box-updates.html');
   await page.getByRole('button', { name: 'Geräte', exact: true }).click();
-  await page.getByTestId('geraete-liste').getByText('VP-5566-ZQTF').first().click();
+  await page.getByRole('button', { name: /Vorab registriert/ }).click();
+  await page.getByRole('button', { name: 'Geräteakte öffnen für VP-5566-ZQTF' }).click();
   await expect(page.getByTestId('akte-zustand')).toContainText('Noch nicht verbunden');
   const woerter = await page.evaluate(() => {
     const kopf = document.querySelector('.vp-admin-head');
@@ -389,7 +349,7 @@ test('Geräteakte: alle fünf Zustände nach §5.3 plus der L2-Sonderfall, ohne 
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
   const zumZustand = async (box: string) => {
     await page.getByRole('button', { name: 'Geräte', exact: true }).click();
-    await page.getByTestId('geraete-liste').getByText(box).first().click();
+    await page.getByTestId('geraete-liste').locator('tbody tr').filter({ hasText: box }).first().getByRole('button', { name: /Geräteakte öffnen/ }).click();
   };
 
   // Verbunden (Solarpark Sonnenhof) - und der L2-Sonderfall: Herzschlag in

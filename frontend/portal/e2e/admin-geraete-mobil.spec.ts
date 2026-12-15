@@ -61,7 +61,7 @@ test('390 px: der Kopf der Geräteakte - Zustand vorn, Stand dabei, Knöpfe in e
   await page.setViewportSize(PHONE);
   await page.goto('/e2e/box-updates.html#');
   await page.getByRole('button', { name: 'Geräte', exact: true }).click();
-  await page.getByTestId('geraete-liste').getByText('Solarpark Sonnenhof').first().click();
+  await page.getByTestId('geraete-liste').getByRole('button', { name: /Geräteakte öffnen für VP-BOX-1001/ }).click();
   const zustand = page.getByTestId('akte-zustand');
   await expect(zustand).toContainText('Verbunden');
   const mass = await page.evaluate(() => {

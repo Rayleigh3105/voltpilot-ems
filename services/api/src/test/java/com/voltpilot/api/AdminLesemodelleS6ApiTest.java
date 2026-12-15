@@ -271,6 +271,113 @@ class AdminLesemodelleS6ApiTest {
                 .isEqualTo(HttpStatus.FORBIDDEN);
     }
 
+    /**
+     * Die Geräte-Liste zeigt je Box, wer beim Kunden darauf zugreift: nur gültige Zuweisungen DIESES Kundenbereichs,
+     * die unternehmensweit oder für den Standort der Anlage gelten, ohne die befristete Unterstützung.
+     */
+    @Test
+    void geraeteListeNenntDieBenutzerDerBoxUndNurDiese() {
+        String k = UUID.randomUUID().toString().substring(0, 8);
+        UUID tenant = UUID.randomUUID();
+        UUID fremd = UUID.randomUUID();
+        UUID site = UUID.randomUUID();
+        UUID unternehmen = UUID.randomUUID();
+        UUID hier = UUID.randomUUID();
+        UUID dort = UUID.randomUUID();
+        String ref = "s6-benutzer-" + k;
+        for (UUID t : List.of(tenant, fremd)) {
+            exec("INSERT INTO tenant (id, name) VALUES ('" + t + "', 'Muster Solar " + t + "')");
+        }
+        exec("INSERT INTO site (id, tenant_id, name) VALUES ('" + site + "', '" + tenant + "', 'Hof')");
+        exec("INSERT INTO unternehmen (id, tenant_id, name) VALUES ('" + unternehmen + "', '" + tenant
+                + "', 'Muster Solar GmbH')");
+        for (UUID s : List.of(hier, dort)) {
+            exec("INSERT INTO standort (id, tenant_id, unternehmen_id, name, kurzzeichen, zeitzone, zustand) VALUES ('"
+                    + s + "', '" + tenant + "', '" + unternehmen + "', 'Standort " + s + "', 'ST-"
+                    + (s.equals(hier) ? "1" : "2") + "', 'Europe/Berlin', 'aktiv')");
+        }
+        exec("INSERT INTO anlage_standort (tenant_id, site_id, standort_id, gueltig_ab) VALUES ('" + tenant + "', '"
+                + site + "', '" + hier + "', '2024-01-01')");
+        exec("INSERT INTO device (tenant_id, site_id, external_ref, kind, link_kind, signal_dbm, link_weak_since) "
+                + "VALUES ('" + tenant + "', '" + site + "', '" + ref + "', 'gateway', 'wlan', -78, "
+                + "'2026-11-06T10:00:00Z')");
+
+        person(tenant, "chefin-" + k, "Carla Chefin", "carla@example.org", "kundenadministrator", null, null);
+        person(tenant, "vorort-" + k, "Volker Vorort", null, "leser", hier, null);
+        person(tenant, "ohne-" + k, "ohne-" + k, "ina@example.org", "einsicht", null, null);
+        person(tenant, "anderswo-" + k, "Anton Anderswo", null, "leser", dort, null);
+        person(tenant, "frueher-" + k, "Frida Frueher", null, "einsicht", null, "now() - interval '1 day'");
+        person(fremd, "fremd-" + k, "Felix Fremd", null, "kundenadministrator", null, null);
+        exec("INSERT INTO benutzer (tenant_id, sub, konto, anzeigename, zustand) VALUES ('" + tenant + "', 'hilfe-" + k
+                + "', 'partner', 'Holger Hilfe', 'aktiv')");
+        exec("INSERT INTO zugriff (tenant_id, benutzer_sub, rolle, standort_id, art, umfang, gueltig_ab, gueltig_bis, "
+                + "endet_am, zeitzone) VALUES ('" + tenant + "', 'hilfe-" + k + "', 'unterstuetzer', '" + hier
+                + "', 'installateur', 'einrichten', '2024-01-01T00:00:00+01:00', '2099-01-01', "
+                + "'2099-01-02T00:00:00+01:00', 'Europe/Berlin')");
+
+        List<Map<String, Object>> geraete = cast(get("/api/v1/admin/geraeteliste", token("admin", "admin"), null)
+                .getBody().get("geraete"));
+        Map<String, Object> box = geraete.stream().filter(g -> ref.equals(g.get("externalRef")))
+                .findFirst().orElseThrow();
+        List<Map<String, Object>> benutzer = cast(box.get("benutzer"));
+        assertThat(benutzer).extracting(b -> b.get("name"))
+                .containsExactly("Carla Chefin", "Volker Vorort", "ina@example.org");
+        assertThat(benutzer.get(0).get("email")).isEqualTo("carla@example.org");
+        assertThat(box.get("ausWerkstatt")).isEqualTo(false);
+        assertThat(box.get("linkKind")).isEqualTo("wlan");
+        assertThat(box.get("signalDbm")).isEqualTo(-78);
+        assertThat(box.get("linkWeakSince")).isEqualTo("2026-11-06T10:00:00Z");
+
+        exec("INSERT INTO werkstatt_box (edge_ref, angelegt_von, geaendert_von) VALUES ('" + ref + "', 's6', 's6')");
+        List<Map<String, Object>> danach = cast(get("/api/v1/admin/geraeteliste", token("admin", "admin"), null)
+                .getBody().get("geraete"));
+        assertThat(danach).filteredOn(g -> ref.equals(g.get("externalRef")))
+                .singleElement().satisfies(g -> assertThat(g.get("ausWerkstatt")).isEqualTo(true));
+    }
+
+    /**
+     * "Alle löschen" nimmt nur Anmeldungen, die nirgends hingehören: ein je ausgestelltes Zertifikat, ein Gerät (auch
+     * ein ausgebautes), ein Register-Eintrag oder eine Vorab-Registrierung behält die Zeile.
+     */
+    @Test
+    void sammelLoeschenNimmtNurUnbekannteAnmeldungen() {
+        String k = UUID.randomUUID().toString().substring(0, 8);
+        String unbekannt = "s6-unbekannt-" + k;
+        String mitZertifikat = "s6-zertifikat-" + k;
+        String ausgebaut = "s6-ausgebaut-" + k;
+        String imRegister = "s6-register-" + k;
+        String vorab = "s6-vorab-" + k;
+        List<String> alle = List.of(unbekannt, mitZertifikat, ausgebaut, imRegister, vorab);
+        for (String ref : alle) {
+            exec("INSERT INTO device_enrollment (external_ref, csr_pem) VALUES ('" + ref + "', 'placeholder-csr')");
+        }
+        exec("UPDATE device_enrollment SET issued_at = now(), cert_pem = 'x' WHERE external_ref = '"
+                + mitZertifikat + "'");
+        exec("INSERT INTO device (tenant_id, site_id, external_ref, kind, status, ausgebaut_am) VALUES ('" + TENANT_A + "', '"
+                + BERLIN_SITE + "', '" + ausgebaut + "', 'gateway', 'ausgebaut', now())");
+        exec("INSERT INTO werkstatt_box (edge_ref, angelegt_von, geaendert_von) VALUES ('" + imRegister
+                + "', 's6', 's6')");
+        exec("INSERT INTO provisioned_device (external_ref, kind) VALUES ('" + vorab + "', 'edge-light')");
+
+        String pfad = "/api/v1/admin/enrollments/pending/aufraeumen";
+        assertThat(rest.exchange(url(pfad), HttpMethod.POST,
+                new HttpEntity<>(Map.of("externalRefs", alle), bearer(token("demo", "demo"))), String.class)
+                .getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+
+        ResponseEntity<Map<String, Object>> res = rest.exchange(url(pfad), HttpMethod.POST,
+                new HttpEntity<>(Map.of("externalRefs", alle), bearer(token("admin", "admin"))),
+                new ParameterizedTypeReference<Map<String, Object>>() {});
+        assertThat(res.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(cast(res.getBody().get("geloescht")).toString()).isEqualTo("[" + unbekannt + "]");
+        List<String> behalten = cast(res.getBody().get("behalten"));
+        assertThat(behalten).containsExactly(mitZertifikat, ausgebaut, imRegister, vorab);
+        List<Map<String, Object>> pending = cast(rest.exchange(url("/api/v1/admin/enrollments/pending"),
+                HttpMethod.GET, new HttpEntity<>(bearer(token("admin", "admin"))),
+                new ParameterizedTypeReference<List<Map<String, Object>>>() {}).getBody());
+        assertThat(pending).extracting(p -> p.get("externalRef"))
+                .doesNotContain(unbekannt).contains(imRegister);
+    }
+
     // ---- Helfer ----------------------------------------------------------------
 
     @SuppressWarnings("unchecked")
@@ -330,6 +437,18 @@ class AdminLesemodelleS6ApiTest {
                 new HttpEntity<>(form, headers), Map.class);
         assertThat(body).as("token response").containsKey("access_token");
         return (String) body.get("access_token");
+    }
+
+    /** Ein Konto mit genau einer Zuweisung seit 2024; {@code beendetAm} als SQL-Ausdruck oder null. */
+    private static void person(UUID tenant, String sub, String name, String email, String rolle, UUID standort,
+            String beendetAm) {
+        exec("INSERT INTO benutzer (tenant_id, sub, konto, anzeigename, email, zustand) VALUES ('" + tenant + "', '"
+                + sub + "', 'benutzer', '" + name + "', " + (email == null ? "NULL" : "'" + email + "'")
+                + ", 'aktiv')");
+        exec("INSERT INTO zugriff (tenant_id, benutzer_sub, rolle, standort_id, gueltig_ab, zeitzone, beendet_am, "
+                + "beendet_von) VALUES ('" + tenant + "', '" + sub + "', '" + rolle + "', "
+                + (standort == null ? "NULL" : "'" + standort + "'") + ", '2024-01-01T00:00:00+01:00', "
+                + "'Europe/Berlin', " + (beendetAm == null ? "NULL, NULL" : beendetAm + ", 's6'") + ")");
     }
 
     private static void exec(String sql) {

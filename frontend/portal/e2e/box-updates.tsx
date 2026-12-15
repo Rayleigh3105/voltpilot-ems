@@ -207,6 +207,12 @@ const WERKSTATT_ABNAHME: Record<string, string> = { d2: vor(20 * 24 * 3600_000) 
 // Scheibe S2 (Geräteakte, Geräte-Liste): eine Box in der Werkstatt (noch nicht
 // verbunden), eine gedruckte Aufkleber-ID ohne jedes Gerät dahinter.
 const werkstattBoxen: WerkstattBox[] = [
+  // Aus der Werkstatt, beim Kunden noch nicht zugeordnet (Gruppe „In der Werkstatt").
+  ...['edge-wrk88z2k', 'edge-cyhchfr', 'edge-px6jphw'].map((edgeRef, i): WerkstattBox => ({
+    id: `wp${i}`, edgeRef, boxArt: 'edge-app', lanNetz: null, schritte: {}, notiz: null,
+    angelegtAm: vor(30 * 24 * 3600_000), angelegtVon: 'werkstatt', geaendertAm: vor(10 * MIN), abnahmen: [],
+    inGebrauch: ['Abgenommen'],
+  })),
   { id: 'w1', edgeRef: 'VP-WRK-0007', boxArt: 'edge-light', lanNetz: null, schritte: {}, notiz: null,
     angelegtAm: vor(3 * 3600_000), angelegtVon: 'werkstatt', geaendertAm: vor(10 * MIN), abnahmen: [] },
 ];
@@ -254,6 +260,19 @@ const geraeteAkteVon = (ref: string): AdminGeraeteAkte => {
 Object.assign(keycloak, { tokenParsed: { name: 'Alex Beispiel', email: 'alex@example.test', realm_access: { roles: ['platform-admin'] } } });
 Object.assign(adminApi, {
   edgeUpdates: async () => data,
+  // Das Lesemodell der Liste: jede Box der Flotte steht im Werkstatt-Register, außer Ahrenberg Lager
+  // (Gruppe „Beim Kunden, ohne Werkstatt-Eintrag"); Benutzer je Box, die erste mit schwachem WLAN.
+  geraeteListe: async () => ({
+    geraete: fleet.map((d) => ({
+      externalRef: d.externalRef, lebensabschnitt: 'kunde' as const, seit: null, deviceId: d.deviceId, siteId: d.siteId,
+      tenantId: d.tenantId, tenantName: d.tenantName, name: d.label, ausWerkstatt: d.externalRef !== 'edge-bsp0002',
+      benutzer: d.deviceId === 'd1'
+        ? [{ name: 'Carla Beispiel', email: 'carla@example.test' }, { name: 'Dirk Muster', email: null },
+          { name: 'ina@example.test', email: 'ina@example.test' }]
+        : d.deviceId === 'd2' ? [{ name: 'Werner Beispiel', email: null }] : [],
+      ...(d.deviceId === 'd1' ? { linkKind: 'wlan' as const, signalDbm: -78, linkWeakSince: vor(20 * MIN) } : {}),
+    })),
+  }),
   geraeteAkte: async (ref: string) => geraeteAkteVon(ref),
   edgeRelease: async (releaseSeq: number) => releaseSeite(releaseSeq),
   edgeEignung: async (releaseSeq: number) => eignung(releaseSeq),

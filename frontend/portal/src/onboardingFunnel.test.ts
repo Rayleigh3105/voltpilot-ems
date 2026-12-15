@@ -86,7 +86,7 @@ describe('pendingRows', () => {
       NOW,
     );
     expect(alt.suspect).toBe(true);
-    expect(alt.hint).toBe('Meldet sich seit 1 Tag, noch keinem Kunden zugeordnet');
+    expect(alt.hint).toBe('Zuletzt gehört vor 1 Tag, noch keinem Kunden zugeordnet');
     expect(alt.hint).not.toContain('Tippfehler');
     expect(frisch.suspect).toBe(false);
     expect(frisch.hint).toContain('normal');
@@ -94,7 +94,7 @@ describe('pendingRows', () => {
 
   it('counts the days of a long wait, never 0', () => {
     const [zweiTage] = pendingRows([pending('edge-2d', 2 * 24 * 3600_000 + 1000)], NOW);
-    expect(zweiTage.hint).toBe('Meldet sich seit 2 Tagen, noch keinem Kunden zugeordnet');
+    expect(zweiTage.hint).toBe('Zuletzt gehört vor 2 Tagen, noch keinem Kunden zugeordnet');
   });
 
   it('never calls a device that WAS connected a typo - that is a different state', () => {
