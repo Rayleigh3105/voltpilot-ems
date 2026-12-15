@@ -319,14 +319,15 @@ function BenutzerZelle({ benutzer }: { benutzer: KundenZeile['benutzer'] }) {
 
 function KundenReihe({ z, onOpen }: { z: KundenZeile; onOpen: (ref: string) => void }) {
   const v = z.verbindung;
-  // Am Telefon steht „WLAN schwach" und „Verzögert" schon rechts bei der Verbindung; Zeile 2 trägt nur den Software-Hinweis.
   const hinweis = z.stand?.warnt ? z.stand.text : null;
   return (
     <tr onClick={() => onOpen(z.ref)}>
       <td className="vp-gl-verb" data-label="Verbindung">
         <i className={`vp-gl-punkt ${v.zustand === 'online' ? 'online' : v.zustand === 'verzoegert' ? 'verzoegert' : 'offline'}`} aria-hidden="true" />
         <b className={v.zustand}><i className={`vp-gl-punkt ${v.zustand === 'online' ? 'online' : v.zustand === 'verzoegert' ? 'verzoegert' : 'offline'}`} aria-hidden="true" /><span className="vp-gl-ell" title={v.wort}>{v.wort}</span></b>
-        {v.seit && <em className={z.wlanSchwach ? 'warn' : undefined}>{z.wlanSchwach ? 'WLAN schwach' : v.seit}</em>}
+        {v.seit && <em className={`vp-gl-breit ${z.wlanSchwach ? 'warn' : ''}`}>{z.wlanSchwach ? 'WLAN schwach' : v.seit}</em>}
+        {/* Telefon: ein Platz für Alter ODER Hinweis; die Zeile des Benutzers bleibt dem Benutzer. */}
+        {(hinweis || v.seit) && <em className={`vp-gl-schmal vp-gl-ell ${hinweis || z.wlanSchwach ? 'warn' : ''}`} title={hinweis ?? undefined}>{z.wlanSchwach ? 'WLAN schwach' : hinweis ?? v.seit}</em>}
       </td>
       <td className="vp-gl-kunde" data-label="Kunde">
         <b className="vp-gl-text">{z.kunde}</b>
@@ -335,7 +336,6 @@ function KundenReihe({ z, onOpen }: { z: KundenZeile; onOpen: (ref: string) => v
       <td className="vp-gl-benutzer" data-label="Benutzer">
         <BenutzerZelle benutzer={z.benutzer} />
         {z.benutzer && z.benutzer.length === 2 && <em className="vp-gl-breit">{z.benutzer[1].name}</em>}
-        {hinweis && <em className="vp-gl-schmal warn vp-gl-hinweis">{hinweis}</em>}
       </td>
       <td className="vp-gl-geraet" data-label="Gerät">
         <b className="leicht vp-gl-text">{z.modell}<span className="vp-gl-schmal"> · {z.anlage}</span></b>

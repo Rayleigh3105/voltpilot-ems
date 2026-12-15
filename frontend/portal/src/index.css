@@ -5766,14 +5766,6 @@ button.vp-cl-item.is-off .vp-cl-label {
   .vp-period-tabs button {
     min-height: 44px;
   }
-  /* Filter-Segmente der Geräteliste (B4): derselbe `.vp-seg`-Mechanismus, aber
-     ohne `display:flex` am Knopf selbst - die Zeile muss das Zentrieren mit
-     übernehmen, sonst hängt der Text oben in der gewachsenen Box. */
-  .vp-gu-seg button {
-    min-height: 44px;
-    display: inline-flex;
-    align-items: center;
-  }
   /* Diagramm-Legenden sind Serien-Schalter, sobald sie Knöpfe sind
      (`button.vp-cl-item.is-toggle` setzt 32px - gleiche Spezifität nötig). */
   button.vp-cl-item.is-toggle {

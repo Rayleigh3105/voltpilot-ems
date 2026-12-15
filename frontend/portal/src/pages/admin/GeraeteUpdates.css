@@ -97,27 +97,7 @@
 
 .vp-gu-karte { background: #fff; border: 1px solid var(--vp-border); border-radius: 16px; box-shadow: var(--vp-shadow-sm); overflow: hidden; }
 .vp-gu-filter { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 14px 16px; border-bottom: 1px solid var(--vp-border); }
-/* Eine Filterzeile statt zweier gestapelter Grau-Balken (Geräte-Liste, S8):
-   dieselben `.vp-gu-seg`-Chips wie bei „Geräte & Updates", nur ohne das
-   eigene Polster/Rand von `.vp-gu-filter` - sie sitzt bereits im Polster
-   von `.vp-admin-sec-head`. */
-.vp-gu-filterzeile { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: var(--vp-space-3); }
-.vp-gu-filterzeile .vp-gu-such { margin-left: auto; }
-.vp-gu-seg { display: inline-flex; background: var(--vp-bg-light); border: 1px solid var(--vp-border); border-radius: 12px; padding: 3px; gap: 2px; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
-.vp-gu-seg button { flex: none; padding: 6px 11px; border-radius: 9px; font: inherit; font-weight: 600; font-size: 0.86rem; color: var(--vp-text-gray); white-space: nowrap; background: none; border: 0; cursor: pointer; }
-.vp-gu-seg button.an { background: #fff; color: var(--vp-primary-deep); box-shadow: var(--vp-shadow-sm); }
-.vp-gu-seg button:focus-visible { outline: 3px solid var(--vp-focus-ring, #5A8DE8); outline-offset: 1px; }
-.vp-gu-such { margin-left: auto; display: flex; align-items: center; gap: 6px; border: 1px solid var(--vp-field-border); border-radius: 10px; padding: 0 10px; color: var(--vp-text-gray); min-width: 200px; }
-.vp-gu-such input { border: 0; outline: none; font: inherit; font-size: 0.86rem; padding: 7px 0; width: 100%; background: transparent; color: var(--vp-text-dark); }
-.vp-gu-such:focus-within { border-color: var(--vp-action); box-shadow: 0 0 0 3px rgba(90, 141, 232, 0.25); }
 .vp-gu-leer { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 18px 16px; color: var(--vp-text-gray); }
-
-/* Filterzeile am Telefon: die Chips brechen um statt rechts abgeschnitten zu scrollen. */
-@media (max-width: 720px) {
-  .vp-gu-filterzeile .vp-gu-seg { flex-wrap: wrap; overflow-x: visible; }
-  .vp-gu-filterzeile .vp-gu-such { margin-left: 0; width: 100%; min-width: 0; }
-  .vp-gu-filterzeile .vp-gu-such input { padding: 10px 0; font-size: 1rem; }
-}
 
 /* Die Box-Tabelle: Spalten am Rechner, Karten am Telefon */
 .vp-gu-tabelle { width: 100%; border-collapse: collapse; table-layout: fixed; }
@@ -276,7 +256,6 @@
   .vp-gu-aufgabe { grid-template-columns: 30px minmax(0, 1fr); padding: 12px; }
   .vp-gu-aufgabe .vp-gu-aktionen { grid-column: 1 / -1; }
   .vp-gu-filter { padding: 10px; }
-  .vp-gu-such { margin-left: 0; width: 100%; min-width: 0; }
   .vp-gu-tabelle, .vp-gu-tabelle tbody, .vp-gu-tabelle tr, .vp-gu-tabelle td, .vp-gu-tabelle th { display: block; width: auto; }
   .vp-gu-tabelle thead { display: none; }
   .vp-gu-gruppe th { padding: 8px 12px 6px; border-bottom: 1px solid var(--vp-border); }

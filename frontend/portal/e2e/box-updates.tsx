@@ -207,8 +207,10 @@ const WERKSTATT_ABNAHME: Record<string, string> = { d2: vor(20 * 24 * 3600_000) 
 // Scheibe S2 (Geräteakte, Geräte-Liste): eine Box in der Werkstatt (noch nicht
 // verbunden), eine gedruckte Aufkleber-ID ohne jedes Gerät dahinter.
 const werkstattBoxen: WerkstattBox[] = [
-  // Aus der Werkstatt, beim Kunden noch nicht zugeordnet (Gruppe „In der Werkstatt").
-  ...['edge-wrk88z2k', 'edge-cyhchfr', 'edge-px6jphw'].map((edgeRef, i): WerkstattBox => ({
+  // Aus der Werkstatt, beim Kunden noch nicht zugeordnet (Gruppe „In der Werkstatt"); edge-m4ng0q1 ist eine
+  // Kundenbox, die nur im Register steht (Nachtrag, keine Abnahme). edge-wrk88z2k fehlt hier mit Absicht: seine
+  // Abnahme kommt aus der Anmeldung (Gruppe „Unbekannte Anmeldungen", Akte zeigt Herkunft mit Datum).
+  ...['edge-m4ng0q1', 'edge-cyhchfr', 'edge-px6jphw'].map((edgeRef, i): WerkstattBox => ({
     id: `wp${i}`, edgeRef, boxArt: 'edge-app', lanNetz: null, schritte: {}, notiz: null,
     angelegtAm: vor(30 * 24 * 3600_000), angelegtVon: 'werkstatt', geaendertAm: vor(10 * MIN), abnahmen: [],
     inGebrauch: ['Abgenommen'],

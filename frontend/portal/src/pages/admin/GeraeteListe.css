@@ -46,8 +46,7 @@
 .vp-gl-verb b .vp-gl-punkt { display: none; }
 .vp-gl-kunde { grid-column: 1; grid-row: 1; flex-direction: column; }
 .vp-gl-benutzer { grid-column: 1; grid-row: 2; flex-direction: row; align-items: baseline; gap: 8px; }
-.vp-gl-benutzer > span { flex: 0 1 auto; }
-.vp-gl-benutzer .vp-gl-hinweis { flex: none; margin-left: auto; }
+.vp-gl-benutzer > span { flex: 1 1 auto; min-width: 0; }
 .vp-gl-ell { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .vp-gl-benutzer > span { display: flex; gap: 4px; min-width: 0; }
 .vp-gl-benutzer .vp-gl-mehr { flex: none; font-size: 13px; line-height: 18px; color: var(--vp-text-muted); }
