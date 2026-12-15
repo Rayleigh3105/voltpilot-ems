@@ -9,11 +9,14 @@
  *   andere hat (Schritt `firmware`, wie WAGOupload: Paket prüfen, aufspielen,
  *   nach den Neustarts dasselbe Gerät wiedererkennen und bestätigen).
  * - Sie richtet Zugänge, Notfall-Schlüssel, das Grundprogramm, Edge Industrie,
- *   Wartungstunnel und die zwei Netze ein und nimmt ihn mit zwölf Prüfungen ab.
+ *   Wartungstunnel und die zwei Netze ein und nimmt ihn mit den Prüfungen aus
+ *   `PRUEFUNGEN_PFC200` ab.
  * - Sie hat einen Schritt für die SPS, aber nur das Grundprogramm (die
  *   Boot-Applikation des Basisprojekts, nur Firmware 04.xx oder neuer): kein
- *   Anlagenprogramm, keine Koppelprobe; Einstellungen und Modbus-Server der
- *   Laufzeit (CODESYS) jenseits davon bleiben unberührt.
+ *   Anlagenprogramm, keine Koppelprobe.
+ * - An den Einstellungen der Laufzeit (CODESYS) stellt sie die Anmeldung auf
+ *   den Linux-Benutzer admin um (Schritt `codesys_benutzer`); ihr
+ *   Modbus-Server bleibt, wie er ist.
  * - Der Stand der Firmware steht als Angabe an der Abnahme.
  *
  * Reines Modul: kein React, kein Netzwerk, keine Abhängigkeit zu
@@ -34,7 +37,7 @@ export function istPfc200(boxArt: string | null | undefined): boolean {
   return boxArt === PFC200;
 }
 
-/** „zehn“: so viele Prüfungen hat die Abnahme eines PFC200 (`geraete.pfc200` im Vektor). */
+/** Als Wort, ab dreizehn in Ziffern: so viele Prüfungen hat die Abnahme eines PFC200 (`geraete.pfc200` im Vektor). */
 export const PRUEFUNGEN_PFC200_WORT = zahlwort(PRUEFUNGEN_PFC200.length);
 
 // ── Phasen und Schritte ────────────────────────────────────────────────────
@@ -51,7 +54,7 @@ export const PHASEN_PFC200 = [
   { id: 'erkannt', titel: 'Erkannt', klein: 'PFC200 erkannt, Firmware gelesen', schritte: ['erkennen', 'docker'] },
   { id: 'firmware', titel: 'Firmware', klein: 'Dateien der Freigabe, Firmware auf den Stand der Freigabe', schritte: ['fassungen', 'firmware'] },
   { id: 'absichern', titel: 'Absichern', klein: 'Internet über die Brücke, drei Passwörter, Notfall-Schlüssel', schritte: ['internet', 'zugaenge', 'notfall'] },
-  { id: 'software', titel: 'Software', klein: `Grundprogramm und ${EDGE_INDUSTRIE} einspielen`, schritte: ['grundprogramm', 'programm', 'direktvermarktung'] },
+  { id: 'software', titel: 'Software', klein: `Grundprogramm und ${EDGE_INDUSTRIE} einspielen`, schritte: ['grundprogramm', 'codesys_benutzer', 'programm', 'direktvermarktung'] },
   { id: 'anmelden', titel: 'Bei VoltPilot anmelden', klein: 'Geräteschlüssel und Wartungstunnel', schritte: ['tunnel_schluessel', 'einloesen', 'tunnel_adresse', 'tunnel'] },
   { id: 'probe', titel: 'Netze trennen und Probe', klein: 'Zwei Buchsen, Neustart, Anmeldung über den Tunnel', schritte: ['netze', 'neustart', 'probe'] },
   { id: 'abnahme', titel: 'Abnahme', klein: `Alle ${PRUEFUNGEN_PFC200_WORT} Prüfungen mit Beleg`, schritte: ['internet_weg', 'uebergabe'] },
@@ -90,6 +93,10 @@ export const SCHRITT_TEXT_PFC200: Record<string, { titel: string; tut: string }>
   grundprogramm: {
     titel: 'Grundprogramm einspielen',
     tut: 'Spielt die Boot-Applikation des Basisprojekts auf die SPS (nur Firmware 04.xx oder neuer) und startet die CODESYS-Laufzeit neu. Kein Anlagenprogramm, keine Koppelprobe. Trägt die Fassung keines, wird der Schritt übersprungen.',
+  },
+  codesys_benutzer: {
+    titel: 'CODESYS-Anmeldung mit dem Linux-Passwort von admin verbinden (PAM)',
+    tut: 'Stellt die Benutzerverwaltung von CODESYS auf die Linux-Anmeldung um, lässt dort admin zu und startet die Laufzeit neu. Danach meldet sich admin bei CODESYS mit seinem Linux-Passwort an. Bei einer Firmware vor 04.xx wird der Schritt übersprungen.',
   },
   programm: {
     titel: `${EDGE_INDUSTRIE} einspielen`,
@@ -136,6 +143,7 @@ export const FALL_CODES_PFC200 = [
   'pfc_grundprogramm_laedt_nicht',
   'pfc_firmware_unterbrochen',
   'pfc_firmware_abgelehnt',
+  'pfc_codesys_pam_alt',
 ] as const;
 
 /**
@@ -158,6 +166,7 @@ export const WAS_PFC200: Record<string, string> = {
   pfc_firmware_unterbrochen:
     'Das Firmware-Update kam nicht rechtzeitig zu Ende. Der PFC200 macht es selbst fertig oder kehrt von selbst zur alten Firmware zurück; danach antwortet er wieder unter der festen Adresse.',
   pfc_firmware_abgelehnt: 'Die Firmware der Freigabe lässt sich auf diesem PFC200 so nicht aufspielen. Vor dem Aufspielen bleibt am Gerät alles, wie es war.',
+  pfc_codesys_pam_alt: 'CODESYS kann admin erst ab Firmware 04.08.09 mit dem Linux-Passwort anmelden; dieser PFC200 hat eine ältere. Dieser Schritt hat am Gerät nichts geändert.',
   bruecke_nicht_bereit:
     'Die Brücke der Werkbank - ein kleiner Rechner (Raspberry Pi) mit dem orangen Kabel - antwortet nicht. Über sie erreicht der Dienst den PFC200; sie ist nicht der PFC200 selbst.',
   bruecke_weg:
@@ -340,7 +349,7 @@ export const ADMIN_PASSWORT_SATZ =
 export const CODESYS_SATZ =
   'CODESYS, die Web-Oberfläche, SSH sowie FTP und FTPS (etwa für WAGOupload) erreichen den PFC200 an beiden Buchsen: an X1 im Kundennetz (auch per VPN dorthin) und an X2 im Anlagennetz. SSH und FTP nehmen die drei Passwörter. Über die Fernwartung im offenen Fenster: CODESYS unter <Box-Adresse>:11740, die Web-Oberfläche unter https://<Box-Adresse>.';
 export const SPS_SATZ =
-  'Die Werkstatt hat kein SPS-Programm geladen und die Laufzeit (CODESYS) nicht angefasst. Die Firmware hat sie auf den Stand der Freigabe gebracht.';
+  'Die Werkstatt hat kein Anlagenprogramm auf die SPS geladen. Die Firmware hat sie auf den Stand der Freigabe gebracht.';
 
 /** Der Befehl, mit dem der Betreiber die drei Zugänge entschlüsselt. */
 export const AGE_BEFEHL = 'age -d -i <Schlüssel „Box-Passwörter“>';

@@ -1,7 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { PRUEFUNGEN_PFC200 } from './werkstatt';
 import {
   bildschirm,
   fortschritt,
@@ -34,6 +33,7 @@ const contracts = resolve(__dirname, '../../../docs/contracts');
 /** Die Ansicht in jedem Zustand eines Laufs am PFC200, erzeugt aus dem Dienst selbst (TestAnsichtZustaendePFC200). */
 const zustaende: Record<string, WerkstattAnsicht> = JSON.parse(readFileSync(resolve(contracts, 'werkstatt-ansicht-v1.zustaende-pfc200.json'), 'utf8'));
 const vertrag = readFileSync(resolve(contracts, 'werkstatt-ansicht-v1.md'), 'utf8');
+const pruefungen: { id: string }[] = JSON.parse(readFileSync(resolve(contracts, 'werkstatt-pruefungen.json'), 'utf8')).geraete.pfc200.pruefungen;
 const T = Date.parse('2026-11-04T10:30:00Z');
 
 const lauf = (name: string) => zustaende[name].lauf as LaufStand;
@@ -88,12 +88,13 @@ describe('PFC200: Phasen und Schritte', () => {
 
   it('nennt keine erfundene Dauer: Restzeit und „meist“ erst mit gemessenen Läufen an einem PFC200', () => {
     const l = lauf('laeuft_netze');
+    const alle = lauf('fertig').erledigt;
     expect(meistDauer([], 'pfc200')).toEqual({});
     const ohne = fortschritt(l, meistDauer([], 'pfc200'));
     expect(ohne.restMinuten).toBeNull();
-    expect(ohne.anteil).toBeCloseTo(13 / 18, 5);
+    expect(ohne.anteil).toBeCloseTo(l.erledigt.length / alle.length, 5);
     expect(jetzt(l, {}, T)!.meistSek).toBeNull();
-    expect(jetzt(l, {}, T)).toMatchObject({ nummer: 14, von: 18, titel: 'Netze trennen, Firewall einschalten', danach: 'Neustart-Probe' });
+    expect(jetzt(l, {}, T)).toMatchObject({ nummer: l.erledigt.length + 1, von: alle.length, titel: 'Netze trennen, Firewall einschalten', danach: 'Neustart-Probe' });
     const offen = schrittListe(l, {}, T).flatMap((p) => p.schritte).filter((s) => s.zustand === 'offen');
     expect(offen.length).toBeGreaterThan(0);
     expect(offen.every((s) => s.dauer === null)).toBe(true);
@@ -112,9 +113,9 @@ describe('PFC200: Phasen und Schritte', () => {
     expect(meistDauer([gemessen('pfc200', 60)]).neustart).toBe(180);
   });
 
-  it('die Abnahme hat zwölf Prüfungen', () => {
-    expect(PRUEFUNGEN_PFC200).toHaveLength(12);
-    expect(SCHRITT_TEXT_PFC200.uebergabe.titel).toBe('Abnahme: zwölf Prüfungen mit Beleg');
+  it('die Abnahme nennt so viele Prüfungen wie der Vektor', () => {
+    // In Ziffern: Das Portal schreibt Zahlen nur bis zwölf aus.
+    expect(SCHRITT_TEXT_PFC200.uebergabe.titel).toBe(`Abnahme: ${pruefungen.length} Prüfungen mit Beleg`);
   });
 });
 

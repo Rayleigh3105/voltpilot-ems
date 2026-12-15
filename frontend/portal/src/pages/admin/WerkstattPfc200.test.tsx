@@ -47,6 +47,8 @@ const contracts = resolve(__dirname, '../../../../../docs/contracts');
 const zustaende: Record<string, WerkstattAnsicht> = JSON.parse(readFileSync(resolve(contracts, 'werkstatt-ansicht-v1.zustaende-pfc200.json'), 'utf8'));
 /** Die Ansicht eines Dienstes, der nur Mangos einrichtet. */
 const nurMango: WerkstattAnsicht = JSON.parse(readFileSync(resolve(contracts, 'werkstatt-ansicht-v1.example.json'), 'utf8'));
+/** Die Prüfungen der Abnahme eines PFC200, wie der Vertrag sie nennt. */
+const pruefungen: { id: string }[] = JSON.parse(readFileSync(resolve(contracts, 'werkstatt-pruefungen.json'), 'utf8')).geraete.pfc200.pruefungen;
 const SHA = '0123456789abcdef'.repeat(4);
 const BOX = 'edge-k7m2xq3';
 const AGE = '-----BEGIN AGE ENCRYPTED FILE-----\nYWdl\n-----END AGE ENCRYPTED FILE-----';
@@ -226,7 +228,7 @@ describe('Werkstatt, PFC200: jeder Zustand des Dienstes', () => {
     expect(schritte.querySelector('[data-schritt="netze"]')).toHaveAttribute('data-zustand', 'lauf');
     expect(schritte.querySelector('[data-schritt="sps"]')).toBeNull();
     const jetzt = screen.getByTestId('wsb-jetzt');
-    expect(jetzt).toHaveTextContent('Schritt 14 von 18');
+    expect(jetzt).toHaveTextContent(`Schritt ${zustaende.laeuft_netze.lauf!.erledigt.length + 1} von ${zustaende.fertig.lauf!.erledigt.length}`);
     expect(jetzt).toHaveTextContent('Netze trennen, Firewall einschalten');
     expect(jetzt).toHaveTextContent('X1 wird das Kundennetz, X2 das Anlagennetz');
     expect(jetzt.textContent).not.toMatch(/meist/);
@@ -332,7 +334,7 @@ describe('Werkstatt, PFC200: jeder Zustand des Dienstes', () => {
   it('Fertig: Schild statt Gehäuse, und wo die drei Zugänge für CODESYS stehen; kein Passwort auf der Seite', async () => {
     werkstattDienst.mockResolvedValue(ausZustand('fertig'));
     const wsb = await waehlePfc200();
-    expect(screen.getByTestId('wsb-fertig')).toHaveTextContent('Alle zwölf Prüfungen bestanden');
+    expect(screen.getByTestId('wsb-fertig')).toHaveTextContent(`Alle ${pruefungen.length} Prüfungen bestanden`);
     expect(screen.getByTestId('wsb-ref')).toHaveTextContent('EDGE-K7M2XQ3');
     expect(screen.getByTestId('wsb-qr')).toBeInTheDocument();
     expect(wsb).toHaveTextContent('Schild mit Referenz und QR-Code drucken');
@@ -345,7 +347,7 @@ describe('Werkstatt, PFC200: jeder Zustand des Dienstes', () => {
     expect(within(codesys).getByTestId('wsb-codesys-admin')).toHaveTextContent('Du entschlüsselst es selbst');
     expect(codesys).toHaveTextContent('CODESYS, die Web-Oberfläche, SSH sowie FTP und FTPS (etwa für WAGOupload) erreichen den PFC200 an beiden Buchsen: an X1 im Kundennetz');
     expect(codesys).toHaveTextContent('SSH und FTP nehmen die drei Passwörter.');
-    expect(codesys).toHaveTextContent('Die Werkstatt hat kein SPS-Programm geladen');
+    expect(codesys).toHaveTextContent('Die Werkstatt hat kein Anlagenprogramm auf die SPS geladen');
     expect(wsb).toHaveTextContent(VERSAND_SATZ);
     expect(wsb.textContent).not.toContain('AGE ENCRYPTED');
     expect(within(screen.getAllByTestId('wsb-software')[0]).getByTestId('wsb-soft-edge-industrie')).toHaveTextContent('✓ update-bereit');
@@ -399,7 +401,7 @@ describe('Werkstatt, PFC200: Übersicht und Seite der Box', () => {
     expect(screen.queryByTestId('ws-freigaben-pfc200')).toBeNull();
   });
 
-  it('Seite der Box: Schild statt Druckdatei, Firmware nur gelesen, zwei Netze, zwölf Prüfungen des PFC200, drei Zugänge verschlüsselt', async () => {
+  it('Seite der Box: Schild statt Druckdatei, Firmware nur gelesen, zwei Netze, jede Prüfung des PFC200 mit Beleg, drei Zugänge verschlüsselt', async () => {
     window.location.hash = `#/werkstatt?box=${BOX}`;
     render(<WerkstattPage />);
     const seite = await screen.findByTestId('ws-detail');
@@ -418,7 +420,7 @@ describe('Werkstatt, PFC200: Übersicht und Seite der Box', () => {
     expect(codesys).toHaveTextContent('nur verschlüsselt an der Abnahme, für den age-Schlüssel „Box-Passwörter“');
     expect(codesys).toHaveTextContent('brauchst du das Passwort von admin');
     expect(codesys).toHaveTextContent('Im Anlagennetz an X2 hat das Gerät die Adresse 10.213.0.1.');
-    expect(codesys).toHaveTextContent('kein SPS-Programm geladen');
+    expect(codesys).toHaveTextContent('kein Anlagenprogramm auf die SPS geladen');
 
     expect(screen.getByTestId('ws-zeile-hardware')).toHaveTextContent('WAGO PFC200 750-8212 (Edge Industrie)');
     expect(screen.getByTestId('ws-zeile-edge-light')).toHaveTextContent('edge-industrie-2026.11.0');
@@ -434,9 +436,9 @@ describe('Werkstatt, PFC200: Übersicht und Seite der Box', () => {
     expect(screen.queryByTestId('ws-zeile-openwrt')).toBeNull();
 
     const protokoll = screen.getByTestId('ws-abnahme-protokoll');
-    expect(within(protokoll).getByTestId('ws-belege-aufklapp')).toHaveTextContent('12 Prüfungen mit Beleg');
+    expect(within(protokoll).getByTestId('ws-belege-aufklapp')).toHaveTextContent(`${pruefungen.length} Prüfungen mit Beleg`);
     const belege = within(protokoll).getByTestId('ws-belege');
-    expect(belege.querySelectorAll('li')).toHaveLength(12);
+    expect(belege.querySelectorAll('li')).toHaveLength(pruefungen.length);
     expect(belege).toHaveTextContent('Buchsen getrennt: X1 Kundennetz, X2 Anlagennetz, keine Weiterleitung');
     expect(belege).toHaveTextContent('Drei eigene Passwörter gesetzt (root, admin, user)');
     expect(belege.textContent).not.toMatch(/kein Beleg|Einrichtungs-WLAN|LAN der Box/);

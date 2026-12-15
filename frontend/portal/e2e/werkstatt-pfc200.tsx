@@ -5,7 +5,7 @@
  * seiner Zustände (ohne: `ohne_antwort`, das Kabel steckt und niemand antwortet). Nur die Zeiten sind auf jetzt
  * gestellt, damit „läuft seit“ nicht in Tagen zählt.
  *
- * Im Register: edge-k7m2xq3 (PFC200, vom Dienst abgenommen, mit den zehn Belegen und den drei Angaben) und
+ * Im Register: edge-k7m2xq3 (PFC200, vom Dienst abgenommen, mit einem Beleg je Prüfung und den drei Angaben) und
  * edge-5t2dcy6 (eine Mango daneben, nur im Register). Die Werkstatt läuft für beide Geräte nach der Regel;
  * `?regel=wartet` lässt sie für den PFC200 warten (keine Fassung mit Skriptstand und Tunnel-Programm).
  * Alle Referenzen, Schlüssel, Prüfsummen und die Seriennummer sind erfunden.
@@ -111,7 +111,7 @@ function lauf(s: LaufStand): WerkstattLauf {
 }
 
 /** Die Belege einer Abnahme am PFC200: je Prüfung eine Zeile, wie der Dienst sie nennt (erfunden). */
-const BELEGE: Record<string, string> = {
+const BELEGE: Record<(typeof PRUEFUNGEN_PFC200)[number]['id'], string> = {
   zugaenge: 'Schritt zugaenge: Werkspasswort abgewiesen an SSH (root, admin, user), jedes neue angenommen; Anmeldung mit Passwort an',
   notfall_schluessel: 'Schritt notfall: ein Schlüssel, Fingerabdruck SHA256:N0tfa11…',
   tunnel_status: 'Schritt tunnel: Handshake 3 s, Port 2222 nur im Tunnel, Abholer läuft',
@@ -122,6 +122,9 @@ const BELEGE: Record<string, string> = {
   dienste_zu: 'Schritt netze: Firewall ein; an X1 und X2 dieselben Dienste offen, nur codesysr, ftp, ftps, https, ssh; FTP 21 antwortet; dazu Web-App 8484 und OCPP 8887; Docker aus; Start nur intern',
   neustart: 'Schritt neustart: frischer Handshake, dieselbe Referenz, derselbe Host-Schlüssel, Schalter auf RUN',
   update_bereit: 'Schritt programm: signierte Fassung bestätigt, Vertrauens-Set geprüft, Box-Art Edge Industrie',
+  grundprogramm: 'Schritt grundprogramm: die Fassung trägt kein Grundprogramm - übersprungen',
+  codesys_benutzer: 'Schritt codesys_benutzer: admin Mitglied der Linux-Gruppe codesyscontroladmin, Abschnitt [CmpUserMgr] gesetzt, CODESYS-Laufzeit neu gestartet',
+  direktvermarktung_bereit: 'Schritt direktvermarktung: Firmware-OpenVPN vorhanden, Helfer vp-vermarkter eingerichtet, kein Zugang, Tunnel aus',
 };
 
 const register: WerkstattBox[] = [
