@@ -45,7 +45,10 @@
 .vp-gl-verb > .vp-gl-punkt { position: absolute; left: 16px; top: 18px; }
 .vp-gl-verb b .vp-gl-punkt { display: none; }
 .vp-gl-kunde { grid-column: 1; grid-row: 1; flex-direction: column; }
-.vp-gl-benutzer { grid-column: 1; grid-row: 2; flex-direction: column; }
+.vp-gl-benutzer { grid-column: 1; grid-row: 2; flex-direction: row; align-items: baseline; gap: 8px; }
+.vp-gl-benutzer > span { flex: 0 1 auto; }
+.vp-gl-benutzer .vp-gl-hinweis { flex: none; margin-left: auto; }
+.vp-gl-ell { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .vp-gl-benutzer > span { display: flex; gap: 4px; min-width: 0; }
 .vp-gl-benutzer .vp-gl-mehr { flex: none; font-size: 13px; line-height: 18px; color: var(--vp-text-muted); }
 .vp-gl-geraet { grid-column: 1 / -1; grid-row: 3; justify-content: space-between; gap: 12px; }
@@ -59,11 +62,12 @@
 
 /* Liste, breit: Spalten mit festem Kopf */
 @container vp-gl (min-width: 880px) {
-  .vp-gl-tabelle thead { display: block; position: sticky; top: 68px; z-index: 5; background: var(--vp-bg-light); border-bottom: 1px solid var(--vp-border); border-radius: var(--vp-radius-md) var(--vp-radius-md) 0 0; }
+  .vp-gl-tabelle thead { display: block; position: sticky; top: var(--vp-topbar-height, 0px); z-index: 5; background: var(--vp-bg-light); border-bottom: 1px solid var(--vp-border); border-radius: var(--vp-radius-md) var(--vp-radius-md) 0 0; }
   .vp-gl-tabelle thead tr, .vp-gl-tabelle tbody tr { display: grid; grid-template-columns: 184px minmax(0, 1.5fr) minmax(0, 1.25fr) 128px 190px 18px; grid-template-rows: auto; column-gap: 24px; row-gap: 0; align-items: center; padding: 0 24px; }
   .vp-gl-tabelle thead th { min-width: 0; padding: 0; border: 0; text-align: left; line-height: 44px; font-size: 13px; font-weight: 600; letter-spacing: normal; text-transform: none; color: var(--vp-text-muted); }
   .vp-gl-tabelle tbody tr { box-sizing: border-box; min-height: 64px; padding-block: 10px; }
   .vp-gl-tabelle td { grid-column: auto; grid-row: auto; flex-direction: column; align-items: flex-start; }
+  .vp-gl-verb b { min-width: 0; max-width: 100%; }
   .vp-gl-tabelle td b, .vp-gl-tabelle td em, .vp-gl-text { max-width: 100%; }
   .vp-gl-tabelle td b { font-size: 15px; }
   .vp-gl-tabelle td b.leicht { font-size: 15px; line-height: 22px; color: var(--vp-text); }

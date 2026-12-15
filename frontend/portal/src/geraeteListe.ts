@@ -75,6 +75,8 @@ export interface RestZeile {
    * ausgestellten Zertifikat nicht: sie schickt nie wieder eine neue Anfrage und käme nie zurück.
    */
   loeschen: LoeschKandidat | null;
+  /** Löschbar nur einzeln: der Server nimmt sie im Sammelgang „Alle löschen" nicht mit. */
+  nurEinzeln?: true;
 }
 
 export interface GeraeteListe {
@@ -207,6 +209,7 @@ export function geraeteListe(args: {
   const boxen: KundenZeile[] = [];
   const vergeben = new Set<string>();
   const wartendJeRef = new Map(pending.map((p) => [p.externalRef, p]));
+  const gedruckt = new Set(devices.filter((d) => d.deviceId == null).map((d) => d.externalRef));
 
   for (const row of fleet) {
     vergeben.add(row.externalRef);
@@ -282,7 +285,11 @@ export function geraeteListe(args: {
     const info = p.deviceInfo?.trim();
     const satz = p.everIssued ? 'War schon einmal verbunden' : info || 'Meldet sich ohne Kunden';
     // Im Register, aber ohne gelesenes Register-Detail (nur das Kennzeichen der Liste).
-    (register.has(p.externalRef) ? rest.werkstatt : rest.unbekannt).push(wartendZeile(p, satz, true));
+    const zeile = wartendZeile(p, satz, true);
+    // Der Server löscht im Sammelgang keine Kennung, die als Aufkleber vorab registriert ist; die Liste
+    // zählt sie deshalb nicht in „Alle N löschen" (einzeln bleibt sie löschbar).
+    if (gedruckt.has(p.externalRef)) zeile.nurEinzeln = true;
+    (register.has(p.externalRef) ? rest.werkstatt : rest.unbekannt).push(zeile);
   }
 
   for (const d of devices) {

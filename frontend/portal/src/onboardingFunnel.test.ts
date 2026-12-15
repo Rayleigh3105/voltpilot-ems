@@ -304,6 +304,10 @@ describe('herkunftText', () => {
   it('names a Werkstatt acceptance with its date, or says the box registered itself - nothing else', () => {
     expect(herkunftText(null)).toBe('Selbst angemeldet');
     expect(herkunftText('2026-11-01T09:00:00Z')).toBe('Aus der Werkstatt · 01.11.2026');
+    // Box nur im Register (Nachtrag): aus der Werkstatt, ohne Abnahme-Datum.
+    expect(herkunftText(null, true)).toBe('Aus der Werkstatt');
+    // Register noch nicht gelesen: keine Angabe, nie "Selbst angemeldet" geraten.
+    expect(herkunftText(null, null)).toBeNull();
   });
 });
 

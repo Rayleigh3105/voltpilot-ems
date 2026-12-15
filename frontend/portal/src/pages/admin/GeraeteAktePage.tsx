@@ -261,7 +261,7 @@ export function GeraeteAktePage({
 
   return (
     <div className="vp-admin-page vp-geraete-akte" data-testid="geraete-akte">
-      <AktenKopf imRegister={werkstattBox != null} boxRef={boxRef} row={row} deviceRow={deviceRow} pendingRow={pendingRow} jetzt={jetzt}
+      <AktenKopf imRegister={werkstattBoxen == null ? null : werkstattBox != null} boxRef={boxRef} row={row} deviceRow={deviceRow} pendingRow={pendingRow} jetzt={jetzt}
         tunnelUpdate={row == null && fernlauf != null && (fernlauf.moeglich || fernlauf.verlauf.length > 0)}
         reiter={reiter} onReiter={nav} onNavigate={onNavigate} pulsiert={pulsiert} nieGemeldet={nieGemeldet}
         werkstattBoxArt={fernlaufLinie(werkstattBoxArtWert, fernlauf?.laeuft ?? null)}
@@ -292,7 +292,7 @@ export function GeraeteAktePage({
           onWerkzeug={(w) => onNavigate?.(geraeteAkteRoute(boxRef, 'anlage', w))} />
       ) : reiter === 'einrichtung' ? (
         <EinrichtungReiter boxRef={boxRef} deviceRow={deviceRow} pendingRow={pendingRow} werkstattZeile={werkstattZeile}
-          werkstattBoxen={werkstattBoxen ?? []} werkstattFreigaben={werkstattFreigaben ?? []} jetzt={jetzt}
+          werkstattBoxen={werkstattBoxen} werkstattFreigaben={werkstattFreigaben ?? []} jetzt={jetzt}
           onNavigate={onNavigate} onGeloescht={() => onNavigate?.(pageRoute('geraete-registry'))} />
       ) : reiter === 'verlauf' ? (
         <VerlaufReiter verlauf={verlauf} jetzt={jetzt} fwProtokoll={fwProtokoll ?? []} fernlaeufe={fernlauf?.verlauf ?? []} />
@@ -353,7 +353,7 @@ function AktenKopf({
   onLoesenOeffnen, ausgebautAm, onEndgueltigOeffnen, werkstattBoxArt, tunnelUpdate,
 }: {
   /** Die Box steht im Werkstatt-Register: Herkunft aus der Werkstatt, auch ohne Abnahme. */
-  imRegister: boolean;
+  imRegister: boolean | null;
   boxRef: string;
   row: FleetRow | null;
   deviceRow: AdminDeviceRow | null;
@@ -410,7 +410,7 @@ function AktenKopf({
                 {row.tenantName} › {row.siteName}
               </span>
             )}
-            {deviceRow && <span className="vp-muted">{herkunftText(deviceRow.werkstattAbnahmeAm, imRegister)}</span>}
+            {deviceRow && herkunftText(deviceRow.werkstattAbnahmeAm, imRegister) && <span className="vp-muted">{herkunftText(deviceRow.werkstattAbnahmeAm, imRegister)}</span>}
           </span>
         }
         actions={
@@ -1233,7 +1233,7 @@ function EinrichtungReiter({ boxRef, deviceRow, pendingRow, werkstattZeile, werk
   deviceRow: AdminDeviceRow | null;
   pendingRow: PendingEnrollment | null;
   werkstattZeile: UebersichtZeile | null;
-  werkstattBoxen: WerkstattBox[];
+  werkstattBoxen: WerkstattBox[] | null;
   werkstattFreigaben: WerkstattFreigabe[];
   jetzt: Date;
   onNavigate?: (target: Route) => void;
@@ -1243,7 +1243,7 @@ function EinrichtungReiter({ boxRef, deviceRow, pendingRow, werkstattZeile, werk
     return (
       <WerkstattBoxSeite
         zeile={werkstattZeile}
-        boxen={werkstattBoxen}
+        boxen={werkstattBoxen ?? []}
         freigaben={werkstattFreigaben}
         jetzt={jetzt}
         onZurueck={() => onNavigate?.(werkstattHashRoute())}
@@ -1280,7 +1280,7 @@ function EinrichtungReiter({ boxRef, deviceRow, pendingRow, werkstattZeile, werk
               </div>
             )}
             <p className="vp-muted">{PENDING_KONTEXT}.</p>
-            <p className="vp-muted">{herkunftText(pendingRow.werkstattAbnahmeAm, werkstattBoxen?.some((b) => b.edgeRef === pendingRow.externalRef) ?? false)}</p>
+            {herkunftText(pendingRow.werkstattAbnahmeAm, werkstattBoxen?.some((b) => b.edgeRef === pendingRow.externalRef) ?? null) && <p className="vp-muted">{herkunftText(pendingRow.werkstattAbnahmeAm, werkstattBoxen?.some((b) => b.edgeRef === pendingRow.externalRef) ?? null)}</p>}
             <p>{p?.hint}</p>
             <p className="vp-muted vp-text-sm" data-testid="akte-wartet-fragt">{fragtSatz(pendingRow, jetzt)}</p>
           </Card>

@@ -55,6 +55,7 @@ export function GeraeteListePage({ onOpen }: { onOpen: (ref: string, werkzeug?: 
   const [geraeteListeFehlt, setGeraeteListeFehlt] = useState(false);
   const [werkstattFehlt, setWerkstattFehlt] = useState(false);
   const [aufraeumen, setAufraeumen] = useState<string[] | null>(null);
+  const [aufraeumHinweis, setAufraeumHinweis] = useState<string | null>(null);
   const [werkzeug] = useState<AnlageWerkzeug | null>(() => parseGeraeteListeWerkzeug(window.location.hash));
   const [jetzt, setJetzt] = useState(() => new Date());
   // §5.2: Bezugszeit des letzten ERFOLGS, nie eine laufende Uhr über einem
@@ -143,7 +144,10 @@ export function GeraeteListePage({ onOpen }: { onOpen: (ref: string, werkzeug?: 
     setLoeschBusy(true);
     setLoeschFehler(null);
     try {
-      await adminApi.anmeldungenAufraeumen(aufraeumen);
+      const antwort = await adminApi.anmeldungenAufraeumen(aufraeumen);
+      setAufraeumHinweis(antwort.behalten.length > 0
+        ? `${antwort.behalten.length} von ${aufraeumen.length} blieben, weil der Server sie nicht löschen darf (inzwischen einem Kunden, der Werkstatt oder einem Aufkleber zugeordnet, oder schon einmal verbunden): ${antwort.behalten.join(', ')}`
+        : null);
       setAufraeumen(null);
       await reload();
     } catch (e) {
@@ -167,6 +171,7 @@ export function GeraeteListePage({ onOpen }: { onOpen: (ref: string, werkzeug?: 
       />
 
       {error && <div className="vp-alert vp-alert-err">{error}</div>}
+      {aufraeumHinweis && <div className="vp-alert vp-alert-info" data-testid="geraete-aufraeumen-hinweis">{aufraeumHinweis}</div>}
 
       {werkzeug && (
         <div className="vp-alert vp-alert-info" data-testid="geraete-liste-werkzeug">
@@ -302,7 +307,7 @@ function GeraeteAnsicht({ liste, filter, onFilter, suche, onSuche, offen, onOffe
 /** „Anna + 2": der erste Name, den Rest zählt das „+ N" - es wird nie abgeschnitten. */
 function BenutzerZelle({ benutzer }: { benutzer: KundenZeile['benutzer'] }) {
   if (benutzer == null) return <b className="leicht">–</b>;
-  if (benutzer.length === 0) return <b className="leicht">Niemand hat Zugriff</b>;
+  if (benutzer.length === 0) return <b className="leicht vp-gl-text">Kein Benutzer</b>;
   const rest = benutzer.length - 1;
   return (
     <span>
@@ -314,12 +319,13 @@ function BenutzerZelle({ benutzer }: { benutzer: KundenZeile['benutzer'] }) {
 
 function KundenReihe({ z, onOpen }: { z: KundenZeile; onOpen: (ref: string) => void }) {
   const v = z.verbindung;
-  const hinweis = z.wlanSchwach ? 'WLAN schwach' : z.stand?.warnt ? z.stand.text : v.zustand === 'verzoegert' ? 'verzögert' : null;
+  // Am Telefon steht „WLAN schwach" und „Verzögert" schon rechts bei der Verbindung; Zeile 2 trägt nur den Software-Hinweis.
+  const hinweis = z.stand?.warnt ? z.stand.text : null;
   return (
     <tr onClick={() => onOpen(z.ref)}>
       <td className="vp-gl-verb" data-label="Verbindung">
         <i className={`vp-gl-punkt ${v.zustand === 'online' ? 'online' : v.zustand === 'verzoegert' ? 'verzoegert' : 'offline'}`} aria-hidden="true" />
-        <b className={v.zustand}><i className={`vp-gl-punkt ${v.zustand === 'online' ? 'online' : v.zustand === 'verzoegert' ? 'verzoegert' : 'offline'}`} aria-hidden="true" />{v.wort}</b>
+        <b className={v.zustand}><i className={`vp-gl-punkt ${v.zustand === 'online' ? 'online' : v.zustand === 'verzoegert' ? 'verzoegert' : 'offline'}`} aria-hidden="true" /><span className="vp-gl-ell" title={v.wort}>{v.wort}</span></b>
         {v.seit && <em className={z.wlanSchwach ? 'warn' : undefined}>{z.wlanSchwach ? 'WLAN schwach' : v.seit}</em>}
       </td>
       <td className="vp-gl-kunde" data-label="Kunde">
@@ -329,7 +335,7 @@ function KundenReihe({ z, onOpen }: { z: KundenZeile; onOpen: (ref: string) => v
       <td className="vp-gl-benutzer" data-label="Benutzer">
         <BenutzerZelle benutzer={z.benutzer} />
         {z.benutzer && z.benutzer.length === 2 && <em className="vp-gl-breit">{z.benutzer[1].name}</em>}
-        <em className={`vp-gl-schmal ${hinweis ? 'warn' : ''}`}>{hinweis ?? ''}</em>
+        {hinweis && <em className="vp-gl-schmal warn vp-gl-hinweis">{hinweis}</em>}
       </td>
       <td className="vp-gl-geraet" data-label="Gerät">
         <b className="leicht vp-gl-text">{z.modell}<span className="vp-gl-schmal"> · {z.anlage}</span></b>
@@ -367,7 +373,7 @@ function RestBereich({ liste, suche, offen, onOffen, onOpen, onLoeschenAnfragen,
           const zeilen = filterRest(liste.rest[g.gruppe], suche);
           const auf = offen.has(g.gruppe);
           const alleZeigen = alle.has(g.gruppe);
-          const loeschbar = g.gruppe === 'unbekannt' ? zeilen.filter((z) => z.loeschen != null) : [];
+          const loeschbar = g.gruppe === 'unbekannt' ? zeilen.filter((z) => z.loeschen != null && !z.nurEinzeln) : [];
           return (
             <div key={g.gruppe} className="vp-gl-gruppe" data-gruppe={g.gruppe}>
               <button type="button" className="vp-gl-gruppenkopf" aria-expanded={auf} onClick={() => onOffen(g.gruppe)}>

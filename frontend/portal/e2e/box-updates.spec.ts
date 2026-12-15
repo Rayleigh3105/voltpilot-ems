@@ -264,6 +264,21 @@ for (const width of [1440, 768, 390, 375]) {
     const hoehen = await liste.locator('tbody tr').evaluateAll((trs) => trs.map((tr) => Math.round(tr.getBoundingClientRect().height)));
     // Eine Zeile misst je nach Rundung der Schrift ±1 px.
     expect(Math.max(...hoehen) - Math.min(...hoehen), `Zeilenhöhen bei ${width}px: ${hoehen}`).toBeLessThanOrEqual(1);
+    // Keine Zeile der Karte schiebt sich über die nächste: Kunde, Benutzer/Hinweis und Gerät stehen untereinander.
+    if (width < 880) {
+      const ueber = await liste.locator('tbody tr').evaluateAll((trs) => trs.flatMap((tr) => {
+        const bl = (s: string) => tr.querySelector(s)?.getBoundingClientRect();
+        const [k, b, g] = [bl('.vp-gl-kunde'), bl('.vp-gl-benutzer'), bl('.vp-gl-geraet')];
+        const bad: string[] = [];
+        if (k && b && k.bottom > b.top + 1) bad.push('Kunde über Benutzer');
+        if (b && g && b.bottom > g.top + 1) bad.push('Benutzer/Hinweis über Gerät');
+        const hinweis = tr.querySelector('.vp-gl-hinweis')?.getBoundingClientRect();
+        const name = tr.querySelector('.vp-gl-benutzer > span')?.getBoundingClientRect();
+        if (hinweis && name && hinweis.left < name.right - 1) bad.push('Hinweis über Benutzername');
+        return bad.map((t) => `${(tr.textContent ?? '').slice(0, 20)}: ${t}`);
+      }));
+      expect(ueber, `Zeilen überlappen bei ${width}px`).toEqual([]);
+    }
     // Das „+ N" hinter dem ersten Benutzer wird nie abgeschnitten.
     if (width < 880) {
       const mehr = liste.locator('tr', { hasText: 'VP-BOX-1001' }).locator('.vp-gl-mehr');
@@ -273,6 +288,48 @@ for (const width of [1440, 768, 390, 375]) {
     expect(errors).toEqual([]);
   });
 }
+
+// Captain 19.11.2026 (vp-wartend-online-aktuell): „komplett vom Strom genommen und das wird seit 8 Minuten
+// als online angezeigt" - die Schwelle richtet sich nach dem Takt der Box, in Liste UND Akten-Kopfzeile.
+for (const width of [390, 1440]) {
+  test(`Geräte-Liste und Akte bei ${width}px: eine NIE zugeordnete Box kippt nach ihrem eigenen (≤ 60 s-) Takt, nicht erst nach 11 Minuten`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 1000 });
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+    await oeffneListe(page);
+    const rest = page.getByTestId('geraete-rest');
+    await rest.getByRole('button', { name: /In der Werkstatt/ }).click();
+    // edge-cyhchfr: nie zugeordnet, 8 Minuten ohne Abfrage - nach ihrem eigenen Takt (≤ 60 s) „Meldet sich nicht".
+    const nieZugeordnet = rest.locator('li').filter({ hasText: 'edge-cyhchfr' });
+    await expect(nieZugeordnet).toContainText('Meldet sich nicht');
+    // edge-px6jphw: schon einmal verbunden, fragt alle 5 min - dieselbe Stille ist hier noch Online.
+    await expect(rest.locator('li').filter({ hasText: 'edge-px6jphw' })).toContainText('Online');
+    await nieZugeordnet.getByRole('button', { name: /Geräteakte öffnen für edge-cyhchfr/ }).click();
+    await expect(page.getByTestId('akte-zustand')).toContainText('Meldet sich nicht, wartet auf Zuordnung');
+    expect(errors).toEqual([]);
+  });
+}
+
+// vp-geraete-herkunft: „Aus der Werkstatt" mit Abnahme-Datum oder „Selbst angemeldet", nie eine dritte
+// Wertung - und die ehrliche Wartezeit statt eines erfundenen Tippfehler-Verdachts.
+test('Geräte-Liste und Akte: Herkunft einer wartenden Box, nie ein erfundener Tippfehler-Verdacht', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  const liste = await oeffneListe(page);
+  await expect(liste).not.toContainText('Selbst angemeldet');
+  const rest = page.getByTestId('geraete-rest');
+  await rest.getByRole('button', { name: /Unbekannte Anmeldungen/ }).click();
+  await expect(rest.locator('li').filter({ hasText: 'edge-xyz234q' })).toContainText('Box im Lager');
+  await rest.locator('li').filter({ hasText: 'edge-xyz234q' }).getByRole('button', { name: /Geräteakte öffnen/ }).click();
+  await page.getByRole('tab', { name: 'Einrichtung' }).click();
+  await expect(page.getByRole('heading', { name: 'Meldet sich, wartet auf Zuordnung' })).toBeVisible();
+  await expect(page.getByText('Selbst angemeldet')).toBeVisible();
+  await expect(page.getByText('Tippfehler')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
 
 // ---------------------------------------------------------------------------
 // Scheibe S2 §4.4: die Geräteakte - EIN Ort je Box, Kopf, Reiter inline.

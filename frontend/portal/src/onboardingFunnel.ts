@@ -299,11 +299,16 @@ export function pendingRows(
 
 /**
  * Herkunft (vp-geraete-herkunft): die eine ehrliche Angabe, die die Plattform zu einer Box
- * hat — aus der Werkstatt (mit Abnahme-Datum) oder selbst angemeldet. Keine dritte Wertung.
+ * hat — aus der Werkstatt (mit Abnahme-Datum, oder ohne, wenn die Box nur im Register steht) oder
+ * selbst angemeldet. `imRegister` null = das Register ist (noch) nicht gelesen: ohne Abnahme-Datum
+ * lässt sich dann nichts Ehrliches sagen, die Angabe fehlt (null) statt „Selbst angemeldet" zu raten.
  */
-export function herkunftText(werkstattAbnahmeAm: string | null, imRegister = false): string {
+export function herkunftText(werkstattAbnahmeAm: string | null, imRegister: boolean | null = false): string | null {
   // Eine Box im Register stammt aus der Werkstatt, auch wenn sie nie abgenommen wurde (Nachtrag).
-  if (!werkstattAbnahmeAm) return imRegister ? 'Aus der Werkstatt' : 'Selbst angemeldet';
+  if (!werkstattAbnahmeAm) {
+    if (imRegister == null) return null;
+    return imRegister ? 'Aus der Werkstatt' : 'Selbst angemeldet';
+  }
   const datum = new Date(werkstattAbnahmeAm).toLocaleDateString('de-DE',
     { day: '2-digit', month: '2-digit', year: 'numeric' });
   return `Aus der Werkstatt · ${datum}`;
