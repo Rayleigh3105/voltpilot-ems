@@ -182,7 +182,7 @@ export function GeraeteListePage({ onOpen }: { onOpen: (ref: string, werkzeug?: 
       {loadError ? (
         <ErrorState message={loadError} onRetry={() => void reload()} />
       ) : (
-        <Blende laedt={loading} skelett={<Card style={{ padding: 0, overflow: 'hidden' }}><TableSkeleton rows={5} cols={6} /></Card>}>
+        <Blende className="vp-gl-rahmen" laedt={loading} skelett={<Card style={{ padding: 0, overflow: 'hidden' }}><TableSkeleton rows={5} cols={6} /></Card>}>
           <GeraeteAnsicht liste={liste} filter={filter} onFilter={setFilter} suche={suche} onSuche={setSuche}
             offen={offen} onOffen={(g) => setOffen((alt) => { const neu = new Set(alt); if (neu.has(g)) neu.delete(g); else neu.add(g); return neu; })}
             onOpen={(ref) => (werkzeug ? onOpen(ref, werkzeug) : onOpen(ref))}
