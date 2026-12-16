@@ -291,8 +291,8 @@ class DataRetentionPolicyTest {
                 "ocpp_meter_sample",
                 "ocpp_station_status_event"
         }) {
-            assertThat(hasJob("policy_retention", table))
-                    .as(table + " retention policy").isTrue();
+            assertThat(hasAufbewahrung(table))
+                    .as(table + " retention job (own job, V20261216100000)").isTrue();
             assertThat(hasJob("policy_compression", table))
                     .as(table + " must have NO compression policy").isFalse();
             assertThat(compressionEnabled(table))
@@ -406,15 +406,33 @@ class DataRetentionPolicyTest {
         }
     }
 
-    /** True iff the hypertable carries a retention job dropping chunks after exactly {@code days}. */
+    /**
+     * True iff the hypertable carries a retention job dropping chunks after exactly {@code days}: the policy, or
+     * for hypertables with a foreign key the own job {@code voltpilot_aufbewahrung} (V20261216100000).
+     */
     private boolean hasRetentionOf(String hypertable, int days) throws Exception {
         try (Connection c = admin();
                 PreparedStatement ps = c.prepareStatement(
                         "SELECT count(*) FROM timescaledb_information.jobs "
-                                + "WHERE proc_name = 'policy_retention' AND hypertable_name = ? "
+                                + "WHERE ((proc_name = 'policy_retention' AND hypertable_name = ?) "
+                                + "OR (proc_name = 'voltpilot_aufbewahrung' AND config->>'hypertable' = 'public.' || ?)) "
                                 + "AND (config->>'drop_after')::interval = make_interval(days => ?)")) {
             ps.setString(1, hypertable);
-            ps.setInt(2, days);
+            ps.setString(2, hypertable);
+            ps.setInt(3, days);
+            try (ResultSet rs = ps.executeQuery()) {
+                rs.next();
+                return rs.getLong(1) > 0;
+            }
+        }
+    }
+
+    private boolean hasAufbewahrung(String hypertable) throws Exception {
+        try (Connection c = admin();
+                PreparedStatement ps = c.prepareStatement(
+                        "SELECT count(*) FROM timescaledb_information.jobs "
+                                + "WHERE proc_name = 'voltpilot_aufbewahrung' AND config->>'hypertable' = 'public.' || ?")) {
+            ps.setString(1, hypertable);
             try (ResultSet rs = ps.executeQuery()) {
                 rs.next();
                 return rs.getLong(1) > 0;

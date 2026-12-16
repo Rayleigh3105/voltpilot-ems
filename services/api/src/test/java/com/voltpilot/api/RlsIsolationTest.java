@@ -475,8 +475,8 @@ class RlsIsolationTest {
                 assertThat(rs.getLong(2)).isEqualTo(1L);
             }
             try (ResultSet rs = s.executeQuery("SELECT count(*) FROM timescaledb_information.jobs "
-                    + "WHERE proc_name='policy_retention' AND hypertable_name="
-                    + "'device_measurement_sample' AND config->>'drop_after'='90 days'")) {
+                    + "WHERE proc_name='voltpilot_aufbewahrung' AND config->>'hypertable'="
+                    + "'public.device_measurement_sample' AND config->>'drop_after'='90 days'")) {
                 assertThat(rs.next()).isTrue();
                 assertThat(rs.getLong(1)).isEqualTo(1L);
             }

@@ -539,7 +539,8 @@ class VorgabenDbTest {
     void beideProtokollTabellenBehaltenZehnJahreOhneKompression() {
         for (String tabelle : List.of("erzeuger_vorgabe", "erzeuger_vorgabe_luecke")) {
             assertThat(root.queryForObject("SELECT config->>'drop_after' FROM timescaledb_information.jobs "
-                    + "WHERE proc_name = 'policy_retention' AND hypertable_name = ?", String.class, tabelle))
+                    + "WHERE proc_name = 'voltpilot_aufbewahrung' AND config->>'hypertable' = 'public.' || ?",
+                    String.class, tabelle))
                     .as(tabelle).isEqualTo("3653 days");
             assertThat(root.queryForObject("SELECT compression_enabled FROM timescaledb_information.hypertables "
                     + "WHERE hypertable_name = ?", Boolean.class, tabelle)).as(tabelle).isFalse();

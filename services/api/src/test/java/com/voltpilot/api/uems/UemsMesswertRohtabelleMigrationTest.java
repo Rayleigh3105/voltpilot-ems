@@ -292,7 +292,7 @@ class UemsMesswertRohtabelleMigrationTest {
     @Test
     void aufbewahrungUndVerdichtungBleibenUnberuehrt() {
         assertThat(anzahl("SELECT count(*) FROM timescaledb_information.jobs "
-                + "WHERE hypertable_name = 'device_measurement_sample' AND proc_name = 'policy_retention'"))
+                + "WHERE config->>'hypertable' = 'public.device_measurement_sample' AND proc_name = 'voltpilot_aufbewahrung'"))
                 .isEqualTo(1L);
         assertThat(anzahl("SELECT count(*) FROM timescaledb_information.jobs "
                 + "WHERE hypertable_name = 'device_measurement_sample' AND proc_name = 'policy_compression'"))
