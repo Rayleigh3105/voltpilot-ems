@@ -18,7 +18,8 @@
 #
 #   Phase B (mit Docker):
 #     seed (Hypertable + komprimierte Chunks wie forecast + Kompressions-Job)
-#       -> vp-db-backup.sh (Basis-Backup + keycloak-Dump)
+#       -> vp-db-backup.sh (Basis-Backup + keycloak-Dump), waehrend Checkpoints
+#          laufend WAL abraeumen; Restore davon allein, ohne WAL-Archiv
 #       -> weitere Schreibvorgaenge (leben NUR im WAL-Archiv) + PITR-Anker
 #       -> Container UND Datenvolume ZERSTOEREN (Totalverlust)
 #       -> vp-db-restore.sh in ein frisches Volume (bis Archiv-Ende), nennt die
@@ -58,7 +59,7 @@ TMP=$(mktemp -d)
 
 cleanup() {
   docker rm -f "$P-db" "$P-kc" "$P-verify" "$P-pitr" >/dev/null 2>&1 || true
-  docker volume rm -f "$P-backup" "$P-data" "$P-rest1" "$P-rest2" >/dev/null 2>&1 || true
+  docker volume rm -f "$P-backup" "$P-data" "$P-rest0" "$P-rest1" "$P-rest2" "$P-solo" >/dev/null 2>&1 || true
   docker network rm "$P-net" >/dev/null 2>&1 || true
   docker rmi "$P-img" >/dev/null 2>&1 || true
   rm -rf "$TMP"
@@ -167,13 +168,13 @@ docker run -d --name "$P-db" --network "$P-net" \
   -v "$P-data:/var/lib/postgresql/data" -v "$P-backup:/backup" \
   "$P-img" postgres -c archive_mode=on -c "$ARCHIVE_CMD" -c archive_timeout=60 >/dev/null
 
-# Ueber TCP fragen: waehrend der Init-Skripte laeuft ein Zwischenserver, der nur
-# auf dem Socket antwortet und danach beendet wird. Wer den Socket fragt, haelt
-# ihn fuer bereit und landet mit dem Seed in der Neustart-Luecke.
-wait_ready() { # wait_ready CONTAINER
+# Ueber TCP gefragt: der kurzlebige Init-Server des offiziellen Images hoert nur
+# auf dem Unix-Socket und meldete sich dort schon "bereit", kurz bevor er fuer
+# den endgueltigen Server beendet wird.
+wait_ready() { # wait_ready CONTAINER [BENUTZER]
   local _i
   for _i in $(seq 1 60); do
-    docker exec "$1" pg_isready -h 127.0.0.1 -U voltpilot -d voltpilot >/dev/null 2>&1 && return 0
+    docker exec "$1" pg_isready -h 127.0.0.1 -U "${2:-voltpilot}" -d "${2:-voltpilot}" >/dev/null 2>&1 && return 0
     sleep 1
   done
   return 1
@@ -190,26 +191,11 @@ pq() { docker exec "$P-db" psql -U voltpilot -d voltpilot -Atc "$1"; }
 docker run -d --name "$P-kc" --network "$P-net" \
   -e POSTGRES_PASSWORD=kc -e POSTGRES_USER=keycloak -e POSTGRES_DB=keycloak \
   "$KC_IMG" >/dev/null
-#
-# pg_isready kann gegen den KURZLEBIGEN Init-Server des offiziellen Postgres-
-# Images antworten (derselbe Unix-Socket-Pfad wie der endgueltige Server);
-# der naechste Befehl landet dann moeglicherweise genau in der Neustart-Luecke
-# und schlaegt fehl, obwohl "bereit" gemeldet wurde. Deshalb wird hier direkt
-# der echte Seed-Befehl wiederholt, bis ER gelingt, statt einem schwaecheren
-# Bereitschafts-Proxy zu vertrauen (empirisch belegt: pg_isready meldet nach
-# ~3s bereit, der direkt folgende Befehl scheitert in der ~1,5s-Neustart-Luecke).
-KC_SEEDED=0
-for _ in $(seq 1 60); do
-  if docker exec "$P-kc" psql -U keycloak -d keycloak -Atc \
-       "CREATE TABLE realm_probe(id int primary key, name text); INSERT INTO realm_probe VALUES (1,'voltpilot');" >/dev/null 2>&1; then
-    KC_SEEDED=1
-    break
-  fi
-  sleep 1
-done
-if [ "$KC_SEEDED" -ne 1 ]; then
-  fail "keycloak-DB: realm_probe-Tabelle konnte nicht angelegt werden (Server kam nicht hoch)"
+if ! wait_ready "$P-kc" keycloak; then
+  fail "keycloak-DB wird nicht bereit"
 fi
+docker exec "$P-kc" psql -U keycloak -d keycloak -Atc \
+  "CREATE TABLE realm_probe(id int primary key, name text); INSERT INTO realm_probe VALUES (1,'voltpilot');" >/dev/null
 
 # --- Seed: Hypertable mit komprimierten Chunks (die forecast-Situation) ------
 docker exec -i "$P-db" psql -U voltpilot -d voltpilot -q -v ON_ERROR_STOP=1 <<'SQL' >/dev/null
@@ -239,14 +225,31 @@ else
 fi
 
 # --- Backup 1 (das echte Skript) ---------------------------------------------
+# Eine Basissicherung ueber mehrere Checkpoints: wie in Produktion haelt der
+# Server kein WAL zurueck (wal_keep_size=0). Ballast macht den Lauf lang genug,
+# die Schleife schaltet waehrenddessen Segmente um und laesst sie abraeumen.
+pq "CREATE TABLE ballast AS SELECT g, md5(random()::text)||md5(random()::text)||md5(random()::text)||md5(random()::text) AS x FROM generate_series(1,1500000) g" >/dev/null
+pq "CREATE TABLE walchurn(t timestamptz)" >/dev/null
+docker exec -d "$P-db" sh -c 'while [ ! -f /tmp/churn-stop ]; do
+  psql -U voltpilot -d voltpilot -qc "INSERT INTO walchurn VALUES (now())" -c "SELECT pg_switch_wal()" -c CHECKPOINT >/dev/null 2>&1
+  sleep 0.2
+done'
+CKPT_BEFORE=$(pq "SELECT checkpoints_req FROM pg_stat_bgwriter")
 if bash tools/backup/vp-db-backup.sh --container "$P-db" --kc-container "$P-kc" >"$TMP/backup1.out" 2>&1; then
   pass "vp-db-backup.sh: Lauf 1 (Basis-Backup + keycloak-Dump)"
 else
   fail "vp-db-backup.sh Lauf 1:"; sed 's/^/        /' "$TMP/backup1.out"
 fi
+docker exec "$P-db" touch /tmp/churn-stop
+CKPT=$(( $(pq "SELECT checkpoints_req FROM pg_stat_bgwriter") - CKPT_BEFORE ))
+if [ "$CKPT" -ge 3 ]; then
+  pass "waehrend Lauf 1 liefen $CKPT Checkpoints"
+else
+  fail "Lauf 1 war zu kurz fuer den Nachweis ueber Checkpoints ($CKPT, erwartet >=3)"
+fi
 B1=$(docker exec "$P-db" sh -c 'ls /backup/base' | grep -E '^[0-9]{8}T[0-9]{6}Z$' | sort | tail -1)
-if [ -n "$B1" ] && docker exec "$P-db" sh -c "test -s /backup/base/$B1/base.tar.gz && test -s /backup/base/$B1/backup_manifest"; then
-  pass "Basis-Backup $B1 mit base.tar.gz + backup_manifest"
+if [ -n "$B1" ] && docker exec "$P-db" sh -c "test -s /backup/base/$B1/base.tar.gz && test -s /backup/base/$B1/pg_wal.tar.gz && test -s /backup/base/$B1/backup_manifest"; then
+  pass "Basis-Backup $B1 mit base.tar.gz + pg_wal.tar.gz + backup_manifest"
 else
   fail "Basis-Backup unvollstaendig"
 fi
@@ -254,6 +257,16 @@ if docker exec "$P-db" sh -c "head -c 5 /backup/keycloak/$B1.dump" | grep -q 'PG
   pass "keycloak-Dump $B1.dump vorhanden (PGDMP-Magic)"
 else
   fail "keycloak-Dump fehlt oder kein pg_dump-Custom-Format"
+fi
+
+# Ohne WAL-Archiv: das Basis-Backup allein muss reichen (Ad-hoc-Sicherung,
+# verlorenes Archiv). Das WAL dafuer liegt nur in pg_wal.tar.gz.
+docker run --rm -v "$P-backup:/von:ro" -v "$P-solo:/nach" --entrypoint sh "$IMG" \
+  -c "mkdir -p /nach/base /nach/wal && cp -a /von/base/$B1 /nach/base/"
+if bash tools/backup/vp-db-restore.sh --backup "$P-solo" --dest-volume "$P-rest0" --timeout 120 --yes >"$TMP/restore-solo.out" 2>&1; then
+  pass "vp-db-restore.sh: Basis-Backup allein, ohne WAL-Archiv"
+else
+  fail "vp-db-restore.sh ohne WAL-Archiv:"; sed 's/^/        /' "$TMP/restore-solo.out"
 fi
 
 # --- Nach dem Backup: Schreibvorgaenge, die NUR im WAL-Archiv leben ----------

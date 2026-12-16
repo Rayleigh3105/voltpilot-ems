@@ -8,4 +8,7 @@ After=docker.service
 
 [Service]
 Type=oneshot
+# Bei nicht erreichbarem Sicherungsspeicher haengt der Zugriff auf der
+# Netzfreigabe; ohne Grenze bliebe die Unit "activating" und nie "failed".
+TimeoutStartSec=5min
 ExecStart=/srv/docker/voltpilot/tools/backup/vp-db-backup-check.sh

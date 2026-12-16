@@ -14,9 +14,12 @@
 #      PHYSISCH und damit kompressionstransparent: die komprimierten
 #      forecast-Chunks reisen als Bytes mit; timescaledb_pre_restore/
 #      post_restore (Werkzeuge des LOGISCHEN Dumps) werden nie gebraucht.
-#      --wal-method=fetch legt das waehrend des Backups entstandene WAL mit
-#      ins Archivpaket - jedes Basis-Backup ist damit AUCH OHNE WAL-Archiv
-#      fuer sich allein wiederherstellbar (auf den Stand seines Endes).
+#      --wal-method=stream holt das waehrend des Backups entstehende WAL
+#      laufend nach pg_wal.tar.gz. "fetch" holte es erst am Ende; bei
+#      wal_keep_size=0 raeumt ein Checkpoint das Start-Segment eines langen
+#      Laufs vorher weg und das Backup scheitert. Jedes Basis-Backup ist damit
+#      AUCH OHNE WAL-Archiv fuer sich allein wiederherstellbar (auf den Stand
+#      seines Endes).
 #   2. pg_dump der keycloak-db (klein, ohne Timescale) nach /backup/keycloak/
 #      - der Verlust aller Logins waere ein eigener Totalschaden; die Kopie
 #      kostet Sekunden. Der Dump reist per Pipe Container -> Container, damit
@@ -224,12 +227,12 @@ docker exec -u postgres "$DB_CONTAINER" pg_basebackup \
   -U "$PGUSER" --no-password \
   -D "$PART" \
   --format=tar --compress=client-gzip:6 \
-  --checkpoint=fast --wal-method=fetch \
+  --checkpoint=fast --wal-method=stream \
   --label="vp-$STAMP" \
   || die "pg_basebackup fehlgeschlagen"
 
-docker exec "$DB_CONTAINER" sh -c "test -s '$PART/base.tar.gz' && test -s '$PART/backup_manifest'" \
-  || die "Backup unvollstaendig: base.tar.gz/backup_manifest fehlen in $PART"
+docker exec "$DB_CONTAINER" sh -c "test -s '$PART/base.tar.gz' && test -s '$PART/pg_wal.tar.gz' && test -s '$PART/backup_manifest'" \
+  || die "Backup unvollstaendig: base.tar.gz/pg_wal.tar.gz/backup_manifest fehlen in $PART"
 docker exec "$DB_CONTAINER" grep -q '"WAL-Ranges"' "$PART/backup_manifest" \
   || die "backup_manifest ohne WAL-Ranges - unerwartetes Format"
 

@@ -121,7 +121,7 @@ tests:
             exp_annotations:
               summary: "Das WAL-Archiv der Datenebene steht"
               description: "Die jüngste WAL-Archivdatei ist 1h 15m 0s alt. Eine Wiederherstellung auf den Punkt reicht nur bis dorthin, und das WAL-Verzeichnis der Datenbank wächst, bis die Platte voll ist."
-              massnahme: "`/srv/docker/voltpilot/tools/backup/vp-db-backup-check.sh` fahren; es nennt den Archiver-Zustand. Häufigste Ursachen: Besitz des Verzeichnisses (uid 70) oder volle Sicherungsplatte (docs/backup-restore.md, Einrichtung Schritt 1)."
+              massnahme: "`/srv/docker/voltpilot/tools/backup/vp-db-backup-check.sh` fahren; es nennt den Archiver-Zustand. Häufigste Ursachen: Besitz des Verzeichnisses (uid 70) oder volle Sicherungsplatte (docs/backup-restore.md, Einrichtung, „Verzeichnisse anlegen“)."
 
   # =========================================================================
   # 4. ES GIBT GAR KEINE SICHERUNG
@@ -151,7 +151,7 @@ tests:
             exp_annotations:
               summary: "Die Datenebene hat keine Basissicherung"
               description: "Der Export des Sicherungsalters läuft, findet aber unter dem Sicherungsverzeichnis kein abgeschlossenes Basis-Backup. Ohne Basis-Backup gibt es keinen Weg zurück."
-              massnahme: "Prüfen, ob `--backup-dir` in vp-db-backup-metrics.service auf DB_BACKUP_DIR zeigt; stimmt es, eine Basissicherung ziehen (docs/backup-restore.md, Einrichtung Schritt 4)."
+              massnahme: "Prüfen, ob `--backup-dir` in vp-db-backup-metrics.service auf DB_BACKUP_DIR zeigt; stimmt es, eine Basissicherung ziehen (docs/backup-restore.md, Einrichtung, „Erstes Basis-Backup ziehen“)."
           - exp_labels:
               namespace: monitoring
               teil: wal
@@ -160,7 +160,7 @@ tests:
             exp_annotations:
               summary: "Die Datenebene hat kein WAL-Archiv"
               description: "Der Export des Sicherungsalters läuft, findet aber keine einzige WAL-Archivdatei. Ohne Archiv ist keine Wiederherstellung auf den Punkt möglich."
-              massnahme: "DB_BACKUP=enabled und archive_mode=on prüfen (`/srv/docker/voltpilot/tools/backup/vp-db-backup-check.sh`, docs/backup-restore.md, Einrichtung Schritte 1–3)."
+              massnahme: "DB_BACKUP=enabled und archive_mode=on prüfen (`/srv/docker/voltpilot/tools/backup/vp-db-backup-check.sh`, docs/backup-restore.md, Einrichtung, „Verzeichnisse anlegen“ bis „Nur timescaledb neu erstellen“)."
 
   # =========================================================================
   # 5. DER EXPORT STEHT (Timer tot, Sicherung selbst vielleicht in Ordnung)
@@ -207,7 +207,7 @@ tests:
             exp_annotations:
               summary: "Das WAL-Archiv der Datenebene steht"
               description: "Die jüngste WAL-Archivdatei ist 1h 15m 0s alt. Eine Wiederherstellung auf den Punkt reicht nur bis dorthin, und das WAL-Verzeichnis der Datenbank wächst, bis die Platte voll ist."
-              massnahme: "`/srv/docker/voltpilot/tools/backup/vp-db-backup-check.sh` fahren; es nennt den Archiver-Zustand. Häufigste Ursachen: Besitz des Verzeichnisses (uid 70) oder volle Sicherungsplatte (docs/backup-restore.md, Einrichtung Schritt 1)."
+              massnahme: "`/srv/docker/voltpilot/tools/backup/vp-db-backup-check.sh` fahren; es nennt den Archiver-Zustand. Häufigste Ursachen: Besitz des Verzeichnisses (uid 70) oder volle Sicherungsplatte (docs/backup-restore.md, Einrichtung, „Verzeichnisse anlegen“)."
           - exp_labels:
               namespace: monitoring
               teil: export

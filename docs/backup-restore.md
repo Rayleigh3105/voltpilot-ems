@@ -14,6 +14,7 @@ Bausteine:
 | WAL-Archivierung (kontinuierlich) | `infra/prod/backup/enabled.yml` + `archive-wal.sh`, aktiviert über `DB_BACKUP=enabled` | im timescaledb-Container, vom Server selbst |
 | Basis-Backup + keycloak-Dump + Rotation (täglich) | `tools/backup/vp-db-backup.sh` | auf der VM (systemd-Timer) |
 | Alterscheck | `tools/backup/vp-db-backup-check.sh` | auf der VM (stündlicher Timer) |
+| Alters-Export | `tools/backup/vp-db-backup-metrics.sh` | auf der VM (Timer alle 5 min), liest nur `DB_BACKUP_DIR` |
 | Wiederherstellung | `tools/backup/vp-db-restore.sh` | auf der VM (oder jeder Maschine mit Docker + den Backup-Dateien) |
 | Timer-Units | `tools/backup/systemd/` | VM, systemd |
 
@@ -63,7 +64,9 @@ Platzbedarf auf der Prod-VM, Stand 16.12.2026 (nach dem Anhalten von Job 1014):
   Ein Basis-Backup belegt nach gzip geschätzt 15 bis 20 GB, weil der schon komprimierte `forecast`-Anteil kaum kleiner wird.
 - Die Datenbank schreibt rund 10 GB WAL am Tag vor gzip (gemessen).
   Nach gzip sind es geschätzt 2,5 bis 5 GB am Tag.
-- 7 tägliche und 4 sonntägliche Basis-Backups mit WAL bis zur ältesten zurück brauchen damit geschätzt 300 bis 445 GB.
+- 7 tägliche und 4 sonntägliche Basis-Backups mit WAL bis zur ältesten zurück brauchen damit geschätzt 250 bis 400 GB.
+- Die Rückspielprobe legt zeitweise eine ausgepackte Kopie der Datenbank dazu, rund 45 GB.
+  Zusammen sind das geschätzt 300 bis 445 GB.
 
 **Reserviert werden mindestens 600 GB.**
 Sie liegen nicht auf der Platte der VM und nicht auf `local-lvm` des Proxmox-Rechners.
@@ -76,7 +79,12 @@ Andere Werte: `vp-db-backup.sh --keep-daily N --keep-weekly M --weekly-dow D` (i
 **Dienstnamen und Compose-Datei:** Auf der Prod-VM (192.168.178.128) laufen neben dem Compose-Projekt noch stillgelegte Alt-Container.
 Jeder `up`/`down` in dieser Anleitung nennt deshalb die Dienste, nie das ganze Projekt.
 Auf dieser VM gilt `/srv/docker/voltpilot/docker-compose.yml` (gelesen am 16.12.2026), eine örtlich geänderte Fassung der Produktionsdatei.
-Alle Befehle dieser Anleitung für die VM nennen deshalb `docker-compose.yml`; im Repo selbst ist eine Datei dieses Namens der Dev-Stack.
+Im Repo selbst ist eine Datei dieses Namens dagegen der Dev-Stack.
+Die `docker compose`-Befehle dieser Anleitung nennen deshalb keine Datei; `COMPOSE_FILE` legt sie einmal je Shell fest:
+
+```bash
+export COMPOSE_FILE=docker-compose.yml
+```
 Vor dem ersten Befehl gegenlesen:
 
 ```bash
@@ -135,8 +143,17 @@ scp vp-sicherung.tar.gz root@192.168.178.128:/tmp/
 Auf der VM zuerst prüfen, dass die Compose-Datei zum laufenden Container passt:
 
 ```bash
+docker compose version
+```
+
+Nötig ist Compose 5.0.0 oder neuer.
+Ältere Versionen (geprüft: 2.32.4 bis 2.40.3) brechen mit `services.timescaledb conflicts with imported resource` ab, sobald `DB_BACKUP=enabled` gesetzt ist, und dann scheitert jeder `docker compose`-Befehl.
+In dem Fall zuerst `apt-get update && apt-get install --only-upgrade docker-compose-plugin` ausführen und die Version erneut prüfen.
+
+```bash
 cd /srv/docker/voltpilot
-docker compose -f docker-compose.yml up -d --no-deps --dry-run timescaledb
+export COMPOSE_FILE=docker-compose.yml
+docker compose up -d --no-deps --dry-run timescaledb
 ```
 
 Das ist ein Probelauf und ändert nichts, auch wenn manche Compose-Versionen ihn nicht als `DRY-RUN` kennzeichnen.
@@ -145,14 +162,15 @@ Steht dort `Recreate`, weicht die Datei schon jetzt vom Container ab: nicht weit
 
 ```bash
 tar -xzf /tmp/vp-sicherung.tar.gz
-docker compose -f docker-compose.yml config timescaledb | grep -v PASSWORD > /tmp/vp-timescaledb-vorher.yml
+docker compose config timescaledb | grep -v PASSWORD > /tmp/vp-timescaledb-vorher.yml
 cp -p docker-compose.yml docker-compose.yml.vor-sicherung
 sed -i '\#path: ./infra/prod/dataplane/#a\  - path: ./infra/prod/backup/${DB_BACKUP:-disabled}.yml' docker-compose.yml
 grep -n -A8 '^include:' docker-compose.yml
 ```
 
 Die `sed`-Zeile nur ausführen, wenn die Datei noch keine Zeile mit `infra/prod/backup/` hat.
-Ein späterer `git pull` verlangt, diese Änderungen vorher beiseitezulegen: `git stash push -u -- tools/backup infra/prod/backup docker-compose.yml`.
+Auf dieser VM laufen weder `git pull` noch `git stash`: beides setzte `docker-compose.yml` auf den eingecheckten Stand zurück, und das ist der Dev-Stack.
+Neue Stände kommen nur über das Archiv aus diesem Schritt.
 
 **3. Verzeichnisse anlegen** (uid 70 = der Postgres-Benutzer im Alpine-Container):
 
@@ -168,7 +186,7 @@ findmnt -T /srv/backup/voltpilot-db
 **4. `.env` ergänzen** (Vorlage in `.env.prod.example`):
 
 ```bash
-cp -p .env .env.vor-sicherung
+install -m 600 .env /root/voltpilot-env.vor-sicherung
 sed -i -E '/^DB_BACKUP(_DIR)?=/d' .env
 printf '\nDB_BACKUP=enabled\nDB_BACKUP_DIR=/srv/backup/voltpilot-db\n' >> .env
 ```
@@ -176,7 +194,7 @@ printf '\nDB_BACKUP=enabled\nDB_BACKUP_DIR=/srv/backup/voltpilot-db\n' >> .env
 **5. Aufgelösten Dienst prüfen:**
 
 ```bash
-docker compose -f docker-compose.yml config timescaledb | grep -v PASSWORD | diff /tmp/vp-timescaledb-vorher.yml -
+docker compose config timescaledb | grep -v PASSWORD | diff /tmp/vp-timescaledb-vorher.yml -
 ```
 
 Neu dürfen nur `command` mit `archive_mode=on`, `archive_command` und `archive_timeout=300` sowie zwei Mounts sein (`/backup` und `vp-archive-wal.sh`).
@@ -186,8 +204,8 @@ Jede andere Zeile heißt: nicht weitermachen.
 
 ```bash
 docker exec voltpilot-timescaledb-1 psql -U voltpilot -d voltpilot -c CHECKPOINT
-docker compose -f docker-compose.yml up -d --no-deps timescaledb
-docker compose -f docker-compose.yml ps timescaledb
+docker compose up -d --no-deps timescaledb
+docker compose ps timescaledb
 docker exec voltpilot-timescaledb-1 psql -U voltpilot -d voltpilot -c "SELECT archived_count, failed_count, last_archived_wal, last_archived_time FROM pg_stat_archiver"
 ls /srv/backup/voltpilot-db/wal/
 ```
@@ -214,6 +232,12 @@ cat /var/lib/node_exporter/textfile_collector/voltpilot_sicherung.prom
 /srv/docker/voltpilot/tools/backup/vp-db-backup-check.sh
 ```
 
+Ist alles grün, die Zwischenkopien löschen; die Kopie der `.env` enthält alle Produktionsgeheimnisse:
+
+```bash
+rm /root/voltpilot-env.vor-sicherung /srv/docker/voltpilot/docker-compose.yml.vor-sicherung /tmp/vp-timescaledb-vorher.yml /tmp/vp-sicherung.tar.gz
+```
+
 Die Basissicherung läuft um 22:40 Uhr deutscher Zeit (`Europe/Berlin` steht im Timer, die VM läuft in UTC).
 
 Cron-Alternative (falls Timer unerwünscht), in `/etc/cron.d/vp-db-backup`, in der Uhr der VM (UTC; 21:40 ist 22:40 Uhr im Winter und 23:40 im Sommer):
@@ -238,6 +262,7 @@ Die Skripte lesen `POSTGRES_USER`/`POSTGRES_DB` aus dem laufenden Container; die
 Vorab-Fakten, die man im Ernstfall nicht suchen will:
 
 - Compose-Projekt `voltpilot`, Datenvolume `voltpilot_timescale-data`, Deploy-Verzeichnis `/srv/docker/voltpilot`.
+- Compose-Datei in jeder neuen Shell zuerst festlegen: auf der heutigen VM `export COMPOSE_FILE=docker-compose.yml`, auf einer neu aus dem Repo aufgesetzten VM stattdessen wie in Fall C.
 - `vp-db-restore.sh` stellt in ein **leeres** Ziel her, niemals über Bestehendes.
 - Das Backup-Verzeichnis wird beim Restore **read-only** gemountet - die Wiederherstellung kann die Backups nicht beschädigen.
 - Ohne `--target-time` wird bis zum Ende des WAL-Archivs wiederhergestellt (= Verlust höchstens der letzten ~5 min, siehe RPO unten); mit `--target-time` bis zu einem Zeitpunkt (PITR).
@@ -260,8 +285,8 @@ cd /srv/docker/voltpilot
 # 1. Laufende Dienste merken und stoppen (die App-Dienste sollen nicht gegen eine
 #    halbe DB schreiben). Bewusst KEIN `down` ohne Dienstnamen: es entfernte auch
 #    Container, die zwar im Projekt stehen, aber stillgelegt bleiben sollen.
-docker compose -f docker-compose.yml ps --services --status running | tee /tmp/vp-dienste.txt
-docker compose -f docker-compose.yml stop $(cat /tmp/vp-dienste.txt)
+docker compose ps --services --status running | tee /tmp/vp-dienste.txt
+docker compose stop $(cat /tmp/vp-dienste.txt)
 
 # 2. Kaputtes Datenvolume beiseite stellen (Beweissicherung; kostet Platz in
 #    DB-Groesse - wenn der Platz fehlt, diesen Schritt bewusst auslassen):
@@ -273,7 +298,7 @@ docker run --rm -v voltpilot_timescale-data:/old:ro -v voltpilot-timescale-broke
 #    (up --no-start legt Volumes an, ohne Container zu starten - so gehoert
 #    das Volume wieder Compose und `up -d` meckert nicht):
 docker volume rm voltpilot_timescale-data
-docker compose -f docker-compose.yml up --no-start timescaledb
+docker compose up --no-start timescaledb
 
 # 4. Wiederherstellen (juengstes Backup, bis zum Ende des WAL-Archivs):
 tools/backup/vp-db-restore.sh --backup /srv/backup/voltpilot-db \
@@ -281,8 +306,8 @@ tools/backup/vp-db-restore.sh --backup /srv/backup/voltpilot-db \
 
 # 5. Genau die in Schritt 1 gemerkten Dienste starten und pruefen
 #    (kein `up -d` ohne Namen: das startete auch stillgelegte Dienste):
-docker compose -f docker-compose.yml up -d $(cat /tmp/vp-dienste.txt)
-docker compose -f docker-compose.yml ps          # alles healthy?
+docker compose up -d $(cat /tmp/vp-dienste.txt)
+docker compose ps          # alles healthy?
 docker exec voltpilot-timescaledb-1 psql -U voltpilot -d voltpilot -c "SELECT count(*) FROM site"
 
 # 6. SOFORT ein frisches Basis-Backup ziehen - der Cluster laeuft jetzt auf
@@ -332,8 +357,7 @@ Voraussetzung: `DB_BACKUP_DIR` liegt auf einer Platte, die den VM-Verlust überl
 
 1. Neue VM nach `docs/deploy.md` "Erstes Deployment" aufsetzen (git clone, `.env` aus der Passwort-Ablage, MQTT-Zertifikate aus deren Sicherung), aber **noch nichts** starten (kein `up -d`).
 2. Backup-Platte/Kopie einhängen (z. B. wieder als `/srv/backup/voltpilot-db`).
-3. `docker compose -f docker-compose.prod.yml up --no-start timescaledb`, dann Fall A ab Schritt 4.
-   Eine neu aus dem Repo aufgesetzte VM hat die Produktionsdatei unter diesem Namen, auch in den Befehlen aus Fall A und im nächsten Abschnitt.
+3. `docker compose version` prüfen (mindestens 5.0.0, siehe Einrichtung). In derselben Shell `export COMPOSE_FILE=docker-compose.prod.yml` (eine neu aus dem Repo aufgesetzte VM hat die Produktionsdatei unter diesem Namen; sie gilt für alle weiteren Befehle, auch aus Fall A und dem nächsten Abschnitt), `docker compose up --no-start timescaledb`, dann Fall A ab Schritt 4.
 4. keycloak-db wiederherstellen (nächster Abschnitt), dann die Datendienste mit Namen starten, die auf der alten VM liefen (`up -d <Dienst> ...`; nie ohne Namen und nie `keycloak`, der läuft im Cluster).
 
 ### keycloak-db wiederherstellen
@@ -363,7 +387,7 @@ Bis Schritt 3 deshalb keinen Deploy auslösen und nichts in gitops `main` mergen
 
 ```bash
 cd /srv/docker/voltpilot
-docker compose -f docker-compose.yml up -d --no-deps keycloak-db   # laeuft auf der Prod-VM schon; legt ihn auf einer neuen VM an
+docker compose up -d --no-deps keycloak-db   # laeuft auf der Prod-VM schon; legt ihn auf einer neuen VM an
 docker exec -i voltpilot-keycloak-db-1 dropdb  -U keycloak --if-exists keycloak
 docker exec -i voltpilot-keycloak-db-1 createdb -U keycloak keycloak
 docker exec -i voltpilot-keycloak-db-1 pg_restore -U keycloak -d keycloak --no-owner \
@@ -391,17 +415,16 @@ Nach einem reinen TimescaleDB-PITR können in Keycloak Benutzer existieren, dere
 - **RPO (maximaler Datenverlust) ~5 min:** `archive_timeout=300` erzwingt spätestens alle 5 min ein archiviertes Segment. Verlust betrifft nur die Zeit zwischen letzter Archivierung und Ausfall - und Telemetrie spielen die Edge-Geräte aus ihrem eigenen Puffer nach, sobald der Ingest wieder läuft (48-h-Ring je Gerät); endgültig verloren ist im Normalfall nur, was weder archiviert noch edge-gepuffert war (z. B. die letzten Minuten Fahrplan-/Registry-Schreibvorgänge).
 - **Restore-Fenster wächst mit der DB:** Entpacken des Basis-Backups + WAL-Replay laufen mit Platten-/CPU-Geschwindigkeit. Größenordnung: zweistellige GB = Minuten; 1 TB = eher 2-6 h (gzip-Entpacken ist single-threaded ~100-300 MB/s, dazu Replay des Tages-WAL). Bei TB-Skala das Restore-Fenster gegen die Anforderungen halten und ggf. auf häufigere Basis-Backups (kleineres Replay-Fenster) oder einen Standby umsteigen - siehe Ausblick.
 - **Backup-Fenster:** `pg_basebackup` läuft online (kein Lock, `--checkpoint=fast`), kostet aber Lese-I/O über die ganze DB. Bei TB-Skala den Timer in ein ruhiges Fenster legen und mit `ionice`/`nice` drosseln, falls nötig.
-- **Netzfreigabe als Sicherungsspeicher:** ist der Speicher-Server nicht erreichbar, steht die Archivierung (`hard`-Mount: der Schreiber wartet), die Datenbank läuft weiter und `pg_wal` wächst auf der Platte der VM. Bei rund 10 GB WAL am Tag und wenigen GB Luft bleibt etwa ein Tag, um zu handeln; der Alterscheck meldet die Stockung.
+- **Netzfreigabe als Sicherungsspeicher:** ist der Speicher-Server nicht erreichbar, steht die Archivierung (`hard`-Mount: der Schreiber wartet), die Datenbank läuft weiter und `pg_wal` wächst auf der Platte der VM. Bei rund 10 GB WAL am Tag und wenigen GB Luft bleibt etwa ein Tag, um zu handeln. Alterscheck und Alters-Export hängen dann selbst an der Freigabe. systemd bricht sie nach 5 bzw. 2 min ab (`TimeoutStartSec`), und die Unit steht in `systemctl --failed`.
 - **Gleiche Platte = halber Schutz:** liegt `DB_BACKUP_DIR` auf derselben Platte wie `/var/lib/docker`, schützt das Backup gegen Software-/Bedienfehler, nicht gegen Plattenausfall. **Außer-Haus-Kopie ist nicht Teil dieses Inkrements** - empfohlen: `rsync`/restic des Backup-Verzeichnisses auf einen zweiten Host oder S3 (die tar.gz-Basis-Backups + WAL-Dateien sind dafür ideal, weil append-only bis auf die Rotation).
 - **Ein Archiv gehört genau einem Cluster:** nie zwei Datenbanken in dasselbe `DB_BACKUP_DIR/wal` archivieren lassen (`archive-wal.sh` verweigert Überschreiben mit abweichendem Inhalt laut - dieser Fehlerfall bedeutet genau das).
-- **`monitoring`/Metriken:** der Alterscheck ist ein Kommando + Timer, kein Prometheus-Export. Wenn die §6.3-Monitoring-Lücken (Skalierungs-Gutachten) angegangen werden, gehört `letztes Backup-Alter` als Gauge dazu; bis dahin ist `systemctl --failed` der Alarm.
+- **Alarm:** bis Regel und Alarm-Übung in Produktion stehen, ist `systemctl --failed` der Alarm; der Export für die Regel steht [unten](#sicherungsalter-als-metrik-ap-20-ip-19).
 - **Dev-Stack:** `docker-compose.yml` (dev) bekommt bewusst kein Backup - Wegwerfdaten.
 
 ## Ausblick (bewusst nicht in diesem Inkrement)
 
 - Außer-Haus-Kopie (rsync/restic/S3) + Verschlüsselung at rest.
 - Streaming-Standby (zweite VM, `primary_conninfo`) sobald das Restore-Fenster bei TB-Skala die Anforderungen reißt - das WAL-Archiv hier ist dafür die halbe Miete.
-- Backup-Alter als Prometheus-Gauge (zusammen mit den §6.3-Gauges des Skalierungs-Gutachtens).
 
 ## Sicherungsalter als Metrik (AP-20 IP-19)
 

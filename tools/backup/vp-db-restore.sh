@@ -131,6 +131,10 @@ chown postgres:postgres "$PGDATA"
 chmod 700 "$PGDATA"
 echo "vp-db-restore: entpacke $B/base.tar.gz ..."
 su-exec postgres tar -xzf "$B/base.tar.gz" -C "$PGDATA"
+# Fehlt in Backups, die ihr WAL noch in base.tar.gz tragen.
+if [ -f "$B/pg_wal.tar.gz" ]; then
+  su-exec postgres tar -xzf "$B/pg_wal.tar.gz" -C "$PGDATA/pg_wal"
+fi
 {
   echo "restore_command = 'sh -c \"test -f /backup/wal/%f.gz && gunzip -c /backup/wal/%f.gz > %p\"'"
   if [ -n "${VP_TARGET_TIME:-}" ]; then

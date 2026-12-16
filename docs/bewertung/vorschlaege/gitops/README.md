@@ -47,19 +47,9 @@ geliefert (NR8). Der promtool-Test löst ihn aus. Die Übung in Produktion erset
 
 ## Auf der VM (Hand des Betreibers)
 
-Vor dem gitops-Merge, sonst meldet die Regel nach 30 min `teil=export, zustand=fehlt`:
-
-```bash
-# auf 192.168.178.128, als root, aus dem Deploy-Checkout /srv/docker/voltpilot
-install -d -m 0755 /var/lib/node_exporter/textfile_collector
-/srv/docker/voltpilot/tools/backup/vp-db-backup-metrics.sh      # einmal von Hand, Ausgabe ansehen
-cp /srv/docker/voltpilot/tools/backup/systemd/vp-db-backup-metrics.{service,timer} /etc/systemd/system/
-systemctl daemon-reload && systemctl enable --now vp-db-backup-metrics.timer
-cat /var/lib/node_exporter/textfile_collector/voltpilot_sicherung.prom
-```
-
-Weicht `DB_BACKUP_DIR` von `/srv/backup/voltpilot-db` ab, `--backup-dir` in der Service-Unit
-anpassen.
+Vor dem gitops-Merge, sonst meldet die Regel nach 30 min `teil=export, zustand=fehlt`.
+Der Export samt Textfile-Verzeichnis gehört zur
+[Einrichtung der Sicherung](../../../backup-restore.md#einrichtung-auf-der-vm-einmalig), Schritt „Timer installieren“.
 
 ## Reihenfolge und Grenze
 

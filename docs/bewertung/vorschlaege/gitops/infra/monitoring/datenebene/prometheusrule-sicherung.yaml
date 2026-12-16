@@ -117,7 +117,7 @@ spec:
             massnahme: >-
               `/srv/docker/voltpilot/tools/backup/vp-db-backup-check.sh` fahren; es nennt den
               Archiver-Zustand. Häufigste Ursachen: Besitz des Verzeichnisses (uid 70) oder
-              volle Sicherungsplatte (docs/backup-restore.md, Einrichtung Schritt 1).
+              volle Sicherungsplatte (docs/backup-restore.md, Einrichtung, „Verzeichnisse anlegen“).
 
         # -------------------------------------------------------------------
         # Es gibt gar keine Sicherung: der Export laeuft, findet aber nichts.
@@ -138,7 +138,7 @@ spec:
               kein abgeschlossenes Basis-Backup. Ohne Basis-Backup gibt es keinen Weg zurück.
             massnahme: >-
               Prüfen, ob `--backup-dir` in vp-db-backup-metrics.service auf DB_BACKUP_DIR zeigt;
-              stimmt es, eine Basissicherung ziehen (docs/backup-restore.md, Einrichtung Schritt 4).
+              stimmt es, eine Basissicherung ziehen (docs/backup-restore.md, Einrichtung, „Erstes Basis-Backup ziehen“).
 
         - alert: VoltPilotSicherungZuAlt
           expr: >-
@@ -158,7 +158,7 @@ spec:
             massnahme: >-
               DB_BACKUP=enabled und archive_mode=on prüfen
               (`/srv/docker/voltpilot/tools/backup/vp-db-backup-check.sh`,
-              docs/backup-restore.md, Einrichtung Schritte 1–3).
+              docs/backup-restore.md, Einrichtung, „Verzeichnisse anlegen“ bis „Nur timescaledb neu erstellen“).
 
         # -------------------------------------------------------------------
         # Der Export selbst steht oder fehlt. Dann ist das Alter der Sicherung
