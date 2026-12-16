@@ -21,7 +21,8 @@
 #       -> vp-db-backup.sh (Basis-Backup + keycloak-Dump)
 #       -> weitere Schreibvorgaenge (leben NUR im WAL-Archiv) + PITR-Anker
 #       -> Container UND Datenvolume ZERSTOEREN (Totalverlust)
-#       -> vp-db-restore.sh in ein frisches Volume (bis Archiv-Ende)
+#       -> vp-db-restore.sh in ein frisches Volume (bis Archiv-Ende), nennt die
+#          TimescaleDB-Version der Anwendungsdatenbank
 #       -> Daten IDENTISCH (Pruefsummen), komprimierte Chunks identisch UND
 #          weiter komprimiert, Timescale-Job da, neue Zeitleiste, Schreiben ok,
 #          Archivierung laeuft auf der neuen Zeitleiste weiter
@@ -139,15 +140,20 @@ fi
 
 echo "== Phase B: der echte Zyklus (Wegwerf-Container, Prefix $P) =="
 
-# Testimage: das Prod-Image + archive-wal.sh an derselben Stelle, an der das
-# Overlay es mountet. BUILD-Kontext statt Bind-Mount - Workspace-Binds
-# funktionieren auf dem CI-Runner nicht (dokumentierte Falle in AGENTS.md).
+# Testimage: das Prod-Image + archive-wal.sh und infra/prod/timescale an
+# denselben Stellen, an denen Overlay und docker-compose.prod.yml sie mounten.
+# Der Mount verdeckt die Init-Skripte des Images. Die legten die Erweiterung
+# auch in der Datenbank postgres an, in Produktion hat sie nur voltpilot.
+# BUILD-Kontext statt Bind-Mount - Workspace-Binds funktionieren auf dem
+# CI-Runner nicht (dokumentierte Falle in AGENTS.md).
 mkdir -p "$TMP/ctx"
 cp infra/prod/backup/archive-wal.sh "$TMP/ctx/"
+cp -R infra/prod/timescale "$TMP/ctx/initdb"
 cat > "$TMP/ctx/Dockerfile" <<EOF
 FROM $IMG
 COPY archive-wal.sh /usr/local/bin/vp-archive-wal.sh
-RUN chmod 755 /usr/local/bin/vp-archive-wal.sh
+RUN chmod 755 /usr/local/bin/vp-archive-wal.sh && rm -rf /docker-entrypoint-initdb.d
+COPY initdb /docker-entrypoint-initdb.d
 EOF
 docker build -q -t "$P-img" "$TMP/ctx" >/dev/null
 docker network create "$P-net" >/dev/null
@@ -161,10 +167,13 @@ docker run -d --name "$P-db" --network "$P-net" \
   -v "$P-data:/var/lib/postgresql/data" -v "$P-backup:/backup" \
   "$P-img" postgres -c archive_mode=on -c "$ARCHIVE_CMD" -c archive_timeout=60 >/dev/null
 
+# Ueber TCP fragen: waehrend der Init-Skripte laeuft ein Zwischenserver, der nur
+# auf dem Socket antwortet und danach beendet wird. Wer den Socket fragt, haelt
+# ihn fuer bereit und landet mit dem Seed in der Neustart-Luecke.
 wait_ready() { # wait_ready CONTAINER
   local _i
   for _i in $(seq 1 60); do
-    docker exec "$1" pg_isready -U voltpilot -d voltpilot >/dev/null 2>&1 && return 0
+    docker exec "$1" pg_isready -h 127.0.0.1 -U voltpilot -d voltpilot >/dev/null 2>&1 && return 0
     sleep 1
   done
   return 1
@@ -269,6 +278,8 @@ else
   fail "Nachbackup-Kompression lief nicht ($COMP1 -> $COMP_F)"
 fi
 
+TS_VERSION=$(pq "SELECT extversion FROM pg_extension WHERE extname='timescaledb'")
+
 # WAL bis einschliesslich dieser Aenderungen ins Archiv zwingen und warten.
 SW=$(pq "SELECT pg_walfile_name(pg_switch_wal())")
 ARCHIVED=0
@@ -295,6 +306,12 @@ if bash tools/backup/vp-db-restore.sh --backup "$P-backup" --dest-volume "$P-res
   pass "vp-db-restore.sh: Restore bis Archiv-Ende"
 else
   fail "vp-db-restore.sh Restore 1:"; sed 's/^/        /' "$TMP/restore1.out"
+fi
+# An dieser Zeile liest der Betreiber ab, ob der Rueckweg gelungen ist.
+if grep -qxF "timescaledb: $TS_VERSION (Datenbank voltpilot)" "$TMP/restore1.out"; then
+  pass "vp-db-restore.sh nennt TimescaleDB $TS_VERSION in der Datenbank voltpilot"
+else
+  fail "vp-db-restore.sh: erwartet TimescaleDB $TS_VERSION in voltpilot, gemeldet: $(grep '^timescaledb:' "$TMP/restore1.out" || echo nichts)"
 fi
 
 # Wiederhergestellten Cluster mit AKTIVER Archivierung starten - exakt die

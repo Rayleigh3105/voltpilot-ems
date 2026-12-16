@@ -169,8 +169,18 @@ done
 echo "vp-db-restore: Recovery abgeschlossen, Cluster ist befoerdert."
 su-exec postgres psql -U "$VP_PGUSER" -d postgres -Atc \
   "SELECT 'Zeitleiste/Segment: '||pg_walfile_name(pg_current_wal_lsn())||'  LSN: '||pg_current_wal_lsn()"
-su-exec postgres psql -U "$VP_PGUSER" -d postgres -Atc \
-  "SELECT 'timescaledb: '||COALESCE((SELECT extversion FROM pg_extension WHERE extname='timescaledb'), 'FEHLT')"
+# Eine Erweiterung gehoert zu einer Datenbank, nicht zum Cluster. In Produktion
+# hat sie nur die Anwendungsdatenbank, deren Namen dieses Skript nicht kennt:
+# deshalb jede Datenbank fragen. Eine unlesbare bricht den Rueckweg nicht ab,
+# die Schritte danach machen das Datenverzeichnis erst fertig.
+ts=$(su-exec postgres psql -U "$VP_PGUSER" -d postgres -Atc \
+    "SELECT datname FROM pg_database WHERE datallowconn AND NOT datistemplate ORDER BY datname" \
+  | while IFS= read -r db; do
+      su-exec postgres psql -U "$VP_PGUSER" -d "$db" -Atc \
+        "SELECT 'timescaledb: '||extversion||' (Datenbank '||current_database()||')' FROM pg_extension WHERE extname='timescaledb'" \
+        || echo "timescaledb: unbekannt (Datenbank $db nicht lesbar)"
+    done)
+echo "${ts:-timescaledb: FEHLT in jeder Datenbank}"
 # Hygiene: Recovery-Parameter nicht im Datenverzeichnis zuruecklassen.
 su-exec postgres psql -U "$VP_PGUSER" -d postgres -q \
   -c "ALTER SYSTEM RESET restore_command" \
