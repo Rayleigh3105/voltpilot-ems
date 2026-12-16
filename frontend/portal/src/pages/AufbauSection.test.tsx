@@ -1364,7 +1364,11 @@ describe('AufbauSection · Gerätesuche (Konzept „Geräte suchen“)', () => {
     portalVerwaltet();
     const start = vi.spyOn(api, 'geraetesucheStarten').mockResolvedValue(structuredClone(F.fertig));
     rendere();
-    expect(await screen.findByRole('dialog', { name: 'Geräte suchen' })).toBeInTheDocument();
+    const dialog = await screen.findByRole('dialog', { name: 'Geräte suchen' });
+    // Der Dialog steht schon da („Suche wird gestartet …“), bevor sein Effekt die Suche startet; ob React den Effekt
+    // vor oder nach diesem Fund ausführt, hängt am Takt der Maschine. Das Ergebnis zeigt er erst mit der Antwort
+    // auf genau diesen Start - erst danach ist der Aufruf sicher geschehen.
+    expect(await within(dialog).findByTestId('gs-ergebnis')).toBeInTheDocument();
     expect(start).toHaveBeenCalledWith(site.id, 'gw', expect.stringMatching(/^portal-/));
     expect(window.location.hash).toBe(`#/anlage/${site.id}/modell`);
   });
