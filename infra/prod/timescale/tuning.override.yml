@@ -1,0 +1,47 @@
+# =============================================================================
+# Datenbank-Einstellung (TimescaleDB) als Overlay für eine bestehende Compose-
+# Datei, z. B. die örtlich geänderte der Datenmaschine:
+#   COMPOSE_FILE=docker-compose.yml:infra/prod/timescale/tuning.override.yml
+# Inhalt und Begründung: docs/db-einstellungen.md. Derselbe Block steht in
+# docker-compose.prod.yml zwischen ">>> db-tuning" und "<<< db-tuning";
+# tools/deploy/verify-migration-deploy.sh (Abschnitt 7) prüft, dass beide gleich
+# sind. `command:` bleibt unberührt - das gehört dem Backup-Overlay.
+# =============================================================================
+services:
+  timescaledb:
+    # Die Werte stehen im entrypoint, nicht in `command`: das Backup-Overlay
+    # (DB_BACKUP=enabled) setzt `command`, ein zweites hier würde es ersetzen
+    # und die WAL-Archivierung still abschalten. So hängen beide aneinander.
+    # Bemessen für 20 GB RAM, 4 Kerne, 71 GiB Platte, neben EMQX, Redpanda und
+    # keycloak-db (Rechnung: docs/db-einstellungen.md).
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        [ "$$#" -gt 0 ] || set -- postgres
+        exec docker-entrypoint.sh "$$@" \
+          -c shared_buffers=4GB \
+          -c effective_cache_size=12GB \
+          -c work_mem=16MB \
+          -c maintenance_work_mem=512MB \
+          -c max_wal_size=2GB \
+          -c random_page_cost=1.1 \
+          -c max_worker_processes=40 \
+          -c timescaledb.max_background_workers=32 \
+          -c max_parallel_workers=4 \
+          -c temp_file_limit=5GB \
+          -c log_lock_waits=on \
+          -c log_min_duration_statement=1s \
+          -c log_parameter_max_length=0 \
+          -c log_temp_files=100MB \
+          -c shared_preload_libraries=timescaledb,pg_stat_statements \
+          -c pg_stat_statements.track=all
+      - vp-timescaledb
+    # /dev/shm trägt die Zwischenspeicher paralleler Abfragen; Docker gibt sonst 64 MB.
+    shm_size: 1gb
+    # Ohne Grenze wächst das Containerlog auf der Datenplatte.
+    logging:
+      driver: json-file
+      options:
+        max-size: 100m
+        max-file: "5"

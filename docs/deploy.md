@@ -62,6 +62,8 @@ Auf einer reinen Daten-VM ausschließlich die benötigten Datendienste verwalten
 
 ## Datenbank und Wiederherstellung
 
+- Die Einstellung der TimescaleDB (Speicher, WAL, Zwischendateien, Log) steht im `entrypoint` des Dienstes, nie in `command` (das gehört dem Backup-Overlay); Werte, Nachweis und Einspielen: [Datenbank-Einstellung](db-einstellungen.md).
+
 - Produktion verwendet standardmäßig ein leeres `SPRING_PROFILES_ACTIVE`. `local` ergänzt Demomigrationen.
 - Angewandte Migrationen unverändert lassen. `out-of-order: true` erlaubt später eintreffende Versionen; nicht umnummerieren.
 - Selbstheilende Prüfsummenkorrektur ersetzt keine SQL-Migration. Unerwartete Flyway-Warnungen untersuchen. [Migrationen](api.md#schema-und-migrationen).

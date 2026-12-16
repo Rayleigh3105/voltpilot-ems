@@ -313,6 +313,39 @@ else
   bad ".env.prod.example missing the DB_BACKUP delta"
 fi
 
+echo "== 7. DB-Einstellung: Werte im entrypoint, command bleibt dem Backup-Overlay =="
+# Die Werte stehen im entrypoint, weil das Backup-Overlay `command` besitzt
+# (docs/db-einstellungen.md). Ein `command` in der Hauptdatei wuerde die
+# WAL-Archivierung still abschalten; der Overlay tuning.override.yml fuer die
+# Datenmaschine muss dasselbe sagen wie der Block in der Hauptdatei.
+TUNE_PY='import sys,json;d=json.load(sys.stdin)["services"]["timescaledb"];print(json.dumps({k:d.get(k) for k in ("entrypoint","shm_size","logging")},sort_keys=True))'
+if TUNE_ON="$(docker compose -f docker-compose.prod.yml --env-file "$ENV_FILE" config --format json timescaledb 2>/dev/null | python3 -c "$TUNE_PY" 2>/dev/null)" && [ -n "$TUNE_ON" ]; then
+  for v in shared_buffers=4GB effective_cache_size=12GB max_wal_size=2GB temp_file_limit=5GB random_page_cost=1.1 max_worker_processes=40 log_lock_waits=on log_min_duration_statement=1s log_temp_files=100MB pg_stat_statements; do
+    if grep -q -- "$v" <<<"$TUNE_ON"; then pass "timescaledb entrypoint traegt $v"; else bad "timescaledb entrypoint ohne $v"; fi
+  done
+  if grep -q '"shm_size": *"\?[0-9]\{9,\}' <<<"$TUNE_ON"; then pass "timescaledb shm_size gesetzt"; else bad "timescaledb shm_size fehlt"; fi
+else
+  bad "timescaledb tuning did not resolve (docker compose config --format json)"
+fi
+if [ "$(docker compose -f docker-compose.prod.yml --env-file "$ENV_FILE" config --format json timescaledb 2>/dev/null | python3 -c 'import sys,json;print(json.load(sys.stdin)["services"]["timescaledb"].get("command"))' 2>/dev/null)" = "None" ]; then
+  pass "docker-compose.prod.yml setzt fuer timescaledb kein command (gehoert dem Backup-Overlay)"
+else
+  bad "docker-compose.prod.yml setzt command fuer timescaledb: ersetzt archive_mode/archive_command des Backup-Overlays"
+fi
+{ cat "$ENV_FILE"; echo "DB_BACKUP=enabled"; echo "DB_BACKUP_DIR=/srv/backup/voltpilot-db"; } > "$BK_ENV"
+if docker compose -f docker-compose.prod.yml --env-file "$BK_ENV" config timescaledb 2>/dev/null | grep -q 'archive_mode=on' \
+   && docker compose -f docker-compose.prod.yml --env-file "$BK_ENV" config timescaledb 2>/dev/null | grep -q 'shared_buffers=4GB'; then
+  pass "DB_BACKUP=enabled: archive_mode=on und die Einstellungen stehen zusammen"
+else
+  bad "DB_BACKUP=enabled: archive_mode oder Einstellungen fehlen"
+fi
+# Overlay fuer die Datenmaschine: gleicher Inhalt wie der Block der Hauptdatei.
+if TUNE_OV="$(docker compose -f docker-compose.prod.yml -f infra/prod/timescale/tuning.override.yml --env-file "$ENV_FILE" config --format json timescaledb 2>/dev/null | python3 -c "$TUNE_PY" 2>/dev/null)" && [ "$TUNE_OV" = "${TUNE_ON:-x}" ]; then
+  pass "tuning.override.yml ist gleich dem Block in docker-compose.prod.yml"
+else
+  bad "tuning.override.yml weicht vom Block in docker-compose.prod.yml ab (beide gemeinsam aendern)"
+fi
+
 echo
 if [ "$fail" -ne 0 ]; then
   echo "DEPLOY CHECKS FAILED"
