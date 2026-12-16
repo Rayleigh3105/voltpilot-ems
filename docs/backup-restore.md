@@ -222,23 +222,54 @@ Voraussetzung: `DB_BACKUP_DIR` liegt auf einer Platte, die den VM-Verlust überl
 1. Neue VM nach `docs/deploy.md` "Erstes Deployment" aufsetzen (git clone, `.env` aus der Passwort-Ablage, MQTT-Zertifikate aus deren Sicherung), aber **noch nichts** starten (kein `up -d`).
 2. Backup-Platte/Kopie einhängen (z. B. wieder als `/srv/backup/voltpilot-db`).
 3. `docker compose -f docker-compose.prod.yml up --no-start timescaledb`, dann Fall A ab Schritt 4.
-4. keycloak-db wiederherstellen (nächster Abschnitt), dann die Dienste mit Namen starten (`up -d <Dienst> ...`, nie ohne Namen).
+4. keycloak-db wiederherstellen (nächster Abschnitt), dann die Datendienste mit Namen starten, die auf der alten VM liefen (`up -d <Dienst> ...`; nie ohne Namen und nie `keycloak`, der läuft im Cluster).
 
 ### keycloak-db wiederherstellen
 
 Die keycloak-db ist klein und ohne Timescale; ihr Backup ist ein `pg_dump -Fc` unter `/srv/backup/voltpilot-db/keycloak/<Stempel>.dump`.
+Dieser Ablauf steht für sich (keycloak-db verloren oder beschädigt) und ist Schritt 4 von Fall C; ein TimescaleDB-Restore (Fall A/B) braucht ihn nicht.
+
+**Wer in die keycloak-db schreibt:** Keycloak läuft seit dem Cutover am 03.08.2026 im k3s-Cluster (`deploy/keycloak` im Namespace `voltpilot-prod`, zwei Pods) und erreicht die keycloak-db über Port 5433 der Prod-VM.
+Der Compose-Dienst `keycloak` auf der Prod-VM (`voltpilot-keycloak-1`, ein alter Keycloak 26.0.5) ist seitdem gestoppt und bleibt es: kein Befehl dieses Ablaufs startet ihn.
+Gestartet liefe er als zweiter Keycloak neben dem Cluster auf derselben Datenbank.
+Der Cluster-Keycloak muss während des Zurückspielens ruhen: er hält Verbindungen, schreibt weiter und behielte danach den Stand von vor dem Zurückspielen in seinen Caches.
+Von Schritt 1 bis Schritt 3 ist deshalb keine Anmeldung und keine Token-Erneuerung möglich.
+Auch in Fall C gilt Schritt 1 zuerst: ein Keycloak, der die leere keycloak-db erreicht, legt sonst ein frisches Schema an und importiert den Realm.
+
+**1. Cluster-Keycloak auf null** (Rechner mit `kubectl`-Zugang zum Cluster, Kommandozeile, aus der Ferne):
 
 ```bash
-docker compose -f docker-compose.prod.yml up -d --no-deps keycloak-db
-docker compose -f docker-compose.prod.yml stop keycloak     # niemand schreibt waehrenddessen
+kubectl -n voltpilot-prod get deploy/keycloak -o jsonpath='{.spec.replicas}{"\n"}'   # Zahl merken, heute 2
+kubectl -n voltpilot-prod scale deploy/keycloak --replicas=0
+kubectl -n voltpilot-prod get pods -l app.kubernetes.io/name=keycloak   # wiederholen, bis "No resources found"
+```
+
+Argo CD läuft ohne `selfHeal`: die Null bleibt stehen, bis Argo den nächsten gitops-Commit synct, und dann stehen die Pods mitten im Zurückspielen wieder auf.
+Bis Schritt 3 deshalb keinen Deploy auslösen und nichts in gitops `main` mergen.
+
+**2. Zurückspielen** (Prod-VM 192.168.178.128, in Fall C die neue VM; Kommandozeile per SSH):
+
+```bash
+cd /srv/docker/voltpilot
+docker compose -f docker-compose.prod.yml up -d --no-deps keycloak-db   # laeuft auf der Prod-VM schon; legt ihn auf einer neuen VM an
 docker exec -i voltpilot-keycloak-db-1 dropdb  -U keycloak --if-exists keycloak
 docker exec -i voltpilot-keycloak-db-1 createdb -U keycloak keycloak
 docker exec -i voltpilot-keycloak-db-1 pg_restore -U keycloak -d keycloak --no-owner \
   < /srv/backup/voltpilot-db/keycloak/20260831T024000Z.dump
-# Danach die Dienste mit Namen starten, die laufen sollen: Fall A/B die Liste aus Fall A Schritt 1
-# (`/tmp/vp-dienste.txt`), Fall C die auf der alten VM laufenden Dienste von Hand benennen:
-docker compose -f docker-compose.prod.yml up -d keycloak $(cat /tmp/vp-dienste.txt)
 ```
+
+`dropdb` bricht mit `database "keycloak" is being accessed by other users` ab, solange noch ein Keycloak verbunden ist.
+Dann Schritt 1 prüfen, nicht mit `dropdb --force` darüber hinweg.
+
+**3. Cluster-Keycloak wieder starten** (derselbe Rechner wie in Schritt 1):
+
+```bash
+kubectl -n voltpilot-prod scale deploy/keycloak --replicas=2   # die Zahl aus Schritt 1
+kubectl -n voltpilot-prod rollout status deploy/keycloak --timeout=5m
+```
+
+Danach im Portal anmelden.
+Was nach der Sicherung in Keycloak entstand (Benutzer, Passwörter, Sitzungen), fehlt danach; wer sich seitdem angemeldet hat, meldet sich neu an.
 
 TimescaleDB und keycloak-db sind zwei unabhängige Cluster; ein TimescaleDB-Restore fasst die Auth nie an (und umgekehrt).
 Nach einem reinen TimescaleDB-PITR können in Keycloak Benutzer existieren, deren Mandant im älteren DB-Stand fehlt - die Admin-Konsole (Benutzer-Seite) zeigt das, Aufräumen von Hand.
