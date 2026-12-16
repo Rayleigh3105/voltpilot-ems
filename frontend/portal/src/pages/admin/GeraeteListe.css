@@ -129,4 +129,9 @@
   .vp-gl-suche input { font-size: 16px; }
   .vp-gl-gruppenkopf, .vp-gl-liste li, .vp-gl-aufraeumen { padding-inline: 16px; }
   .vp-gl-aufraeumen { flex-direction: column; align-items: stretch; }
+  /* Die Zeit-Spalte ist nowrap und drückte die Kennung am Telefon auf einen Buchstaben; untereinander passt jede Zeile. */
+  .vp-gl-eintrag { grid-template-columns: minmax(0, 1fr); }
+  .vp-gl-eintrag > :nth-child(even) { text-align: left; white-space: normal; }
+  .vp-gl-eintrag > :nth-child(3) { order: 2; }
+  .vp-gl-eintrag > :nth-child(2) { order: 3; }
 }

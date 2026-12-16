@@ -270,6 +270,16 @@ test('Geräte-Liste: „Nicht bei Kunden" - Gruppen, „Alle löschen" nur mit R
   await expect(page.getByRole('dialog')).toHaveCount(0);
 });
 
+test('Geräte-Liste am Telefon: Kennungen in „Nicht bei Kunden" werden nicht abgeschnitten', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 900 });
+  await oeffneListe(page);
+  const rest = page.getByTestId('geraete-rest');
+  await rest.getByRole('button', { name: /Unbekannte Anmeldungen/ }).click();
+  const breiten = await rest.locator('[data-gruppe="unbekannt"] li .vp-gl-text').evaluateAll((els) => els.map((e) => ({ ref: e.textContent, ganz: e.scrollWidth <= e.clientWidth + 1, breit: e.clientWidth })));
+  expect(breiten.length).toBeGreaterThan(0);
+  for (const b of breiten) expect(b.ganz, `Kennung ${b.ref} abgeschnitten bei ${b.breit} px`).toBe(true);
+});
+
 for (const width of [1440, 768, 390, 375]) {
   test(`Geräte-Liste bei ${width}px: ohne Überlauf, jede Zeile der Hauptliste gleich hoch`, async ({ page }) => {
     const errors: string[] = [];
