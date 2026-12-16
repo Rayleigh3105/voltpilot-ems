@@ -216,6 +216,7 @@ API, Writer und Ingest liefern interne `/metrics`-Endpunkte auf 8090, 8092 bzw. 
 | `voltpilot_db_table_bytes{class,tenant}` | Täglich gecachter physischer Anteil der AP-07-Speicherklasse je interner Mandantenkennung |
 | `voltpilot_db_table_plan_fraction{class,tenant}`, `…_warning` | Anteil am 100-Messstellen-Plan; Warnung `1` ab einschließlich 70 % |
 | `voltpilot_db_job_last_run_failed`, `voltpilot_db_job_total_failures` | Status/Fehlerzahl der Timescale-Jobs; `policy_telemetry` wird ausgeblendet |
+| `voltpilot_db_job_last_successful_finish_timestamp_seconds{job_id,proc}` | Unix-Sekunden des letzten erfolgreichen Laufendes je Timescale-Job (`job_stats.last_successful_finish`); ein Job ohne Erfolg hat keine Zeile, nie `0`. Alter: `time() - …` (Regeln `DatenbankJobOhneErfolg`, `DatenbankJobErfolgKennzahlFehlt`) |
 | `voltpilot_optimizer_cycle_seconds`, `…_sites_planned`, `…_sites_skipped`, `…_age_seconds` | Persistierter Optimierer-Zyklus; ohne Lauf `NaN` |
 | `voltpilot_db_metrics_collect_age_seconds`, `…_duration_seconds` | Gesundheit des DB-Sammlers |
 | `voltpilot_kafka_consumer_lag{group,topic}` | Committeter Offset bis Log-Ende; unbekannte Gruppe ohne Zeile |

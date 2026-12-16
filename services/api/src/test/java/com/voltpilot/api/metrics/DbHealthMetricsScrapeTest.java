@@ -30,6 +30,9 @@ class DbHealthMetricsScrapeTest {
 
     private static final Instant NOW = Instant.parse("2026-08-31T12:20:00Z");
 
+    /** Letzter erfolgreicher Lauf des fehlgeschlagenen Jobs: vor sieben Stunden. */
+    private static final Instant SUCCESS_FINISH = Instant.parse("2026-08-31T05:20:00Z");
+
     /** Eine ueberschreibbare Attrappe der Datenbank-Schicht. */
     private static final class StubRepo extends DbHealthMetricsRepository {
         private List<HypertableSize> sizes = new ArrayList<>();
@@ -74,10 +77,10 @@ class DbHealthMetricsScrapeTest {
 
         // Ein fehlgeschlagener Retention-Job, ein gesunder Kompressions-Job, ein
         // noch nie gelaufener, und der TimescaleDB-Nutzungs-Reporter (muss RAUS).
-        repo.jobs.add(new JobStat(1000, "policy_retention", "Failed", 4L));
-        repo.jobs.add(new JobStat(1001, "policy_compression", "Success", 0L));
-        repo.jobs.add(new JobStat(1002, "policy_refresh_continuous_aggregate", null, null));
-        repo.jobs.add(new JobStat(1, DbHealthMetrics.USAGE_REPORTER_PROC, "Failed", 9L));
+        repo.jobs.add(new JobStat(1000, "policy_retention", "Failed", 4L, SUCCESS_FINISH));
+        repo.jobs.add(new JobStat(1001, "policy_compression", "Success", 0L, NOW.minus(Duration.ofMinutes(3))));
+        repo.jobs.add(new JobStat(1002, "policy_refresh_continuous_aggregate", null, null, null));
+        repo.jobs.add(new JobStat(1, DbHealthMetrics.USAGE_REPORTER_PROC, "Failed", 9L, NOW));
 
         // Zyklus vor 5 Minuten, 41,5 s, 57 geplant / 3 uebersprungen.
         repo.cycle = new OptimizerCycle(
@@ -93,8 +96,40 @@ class DbHealthMetricsScrapeTest {
         return registry.scrape();
     }
 
+    private static double valueOf(String scrape, String labelStart) {
+        String l = line(scrape, "voltpilot_db_job_last_successful_finish_timestamp_seconds"
+                + labelStart);
+        return Double.parseDouble(l.substring(l.lastIndexOf(' ') + 1));
+    }
+
     private static String line(String scrape, String prefix) {
         return scrape.lines().filter(l -> l.startsWith(prefix)).findFirst().orElse(null);
+    }
+
+    /**
+     * GITO-13 / GITO-20: die Regeln DatenbankJobOhneErfolg und
+     * DatenbankJobErfolgKennzahlFehlt rechnen {@code time() - ...} je Job. Ein
+     * Job mit Erfolg traegt Unix-Sekunden, einer ohne Erfolg KEINE Zeile (nie 0),
+     * und der Nutzungs-Reporter bleibt ausgeblendet.
+     */
+    @Test
+    void theLastSuccessfulFinishIsExposedPerJobAsUnixSecondsAndMissingWithoutSuccess() {
+        String scrape = scrapeOf(fleet());
+        assertThat(line(scrape,
+                "voltpilot_db_job_last_successful_finish_timestamp_seconds{job_id=\"1000\""))
+                .as("auch ein jetzt fehlgeschlagener Job meldet seinen letzten Erfolg")
+                .contains("proc=\"policy_retention\"");
+        assertThat(valueOf(scrape, "{job_id=\"1000\""))
+                .isEqualTo((double) SUCCESS_FINISH.getEpochSecond());
+        assertThat(valueOf(scrape, "{job_id=\"1001\""))
+                .isEqualTo((double) NOW.minus(Duration.ofMinutes(3)).getEpochSecond());
+        assertThat(scrape)
+                .as("nie erfolgreich: keine Zeile statt 0")
+                .doesNotContain(
+                        "voltpilot_db_job_last_successful_finish_timestamp_seconds{job_id=\"1002\"")
+                .as("Nutzungs-Reporter ausgeblendet")
+                .doesNotContain(
+                        "voltpilot_db_job_last_successful_finish_timestamp_seconds{job_id=\"1\"");
     }
 
     @Test
@@ -104,6 +139,7 @@ class DbHealthMetricsScrapeTest {
                 .contains("voltpilot_db_total_bytes{")
                 .contains("voltpilot_db_job_last_run_failed{")
                 .contains("voltpilot_db_job_total_failures{")
+                .contains("voltpilot_db_job_last_successful_finish_timestamp_seconds{")
                 .contains("voltpilot_optimizer_cycle_seconds ")
                 .contains("voltpilot_optimizer_cycle_age_seconds ");
     }
@@ -117,6 +153,7 @@ class DbHealthMetricsScrapeTest {
                 DbHealthMetricsCollector.DB_TOTAL_BYTES,
                 DbHealthMetricsCollector.JOB_LAST_RUN_FAILED,
                 DbHealthMetricsCollector.JOB_TOTAL_FAILURES,
+                DbHealthMetricsCollector.JOB_LAST_SUCCESSFUL_FINISH,
                 DbHealthMetricsCollector.OPTIMIZER_CYCLE_SECONDS,
                 DbHealthMetricsCollector.OPTIMIZER_CYCLE_SITES_PLANNED,
                 DbHealthMetricsCollector.OPTIMIZER_CYCLE_SITES_SKIPPED,
@@ -277,7 +314,7 @@ class DbHealthMetricsScrapeTest {
 
         // 14 Takte spaeter: neue Groesse und ein erholter Job in der Datenbank.
         repo.sizes.set(0, new HypertableSize("telemetry", 20_000_000L));
-        repo.jobs.set(0, new JobStat(1000, "policy_retention", "Success", 4L));
+        repo.jobs.set(0, new JobStat(1000, "policy_retention", "Success", 4L, NOW));
         for (int i = 1; i <= 14; i++) {
             clock.advance(Duration.ofMinutes(1));
             collector.tick();

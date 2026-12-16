@@ -170,6 +170,13 @@ class DbHealthMetricsDbTest {
         // 0) und einen Fehlschlag-Zaehler.
         assertThat(scrape).contains("voltpilot_db_job_last_run_failed{");
         assertThat(scrape).contains("voltpilot_db_job_total_failures{");
+        // Ein per run_job erfolgreich gelaufener Job traegt sein Erfolgsende als
+        // Unix-Sekunden (GITO-13: DatenbankJobOhneErfolg).
+        String success = line(scrape, "voltpilot_db_job_last_successful_finish_timestamp_seconds{");
+        assertThat(success).as("run_job-Erfolg exponiert").isNotNull();
+        double finish = Double.parseDouble(success.substring(success.lastIndexOf(' ') + 1));
+        assertThat(finish).isGreaterThan(System.currentTimeMillis() / 1000.0 - 600)
+                .isLessThan(System.currentTimeMillis() / 1000.0 + 60);
         assertThat(scrape).contains("proc=\"policy_retention\"")
                 .containsAnyOf("proc=\"policy_compression\"", "proc=\"policy_retention\"");
 

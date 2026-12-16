@@ -58,6 +58,14 @@ public class DbHealthMetricsCollector {
     /** Kumulierte Fehlschlaege eines Timescale-Jobs (steigt auch nach Erholung). */
     public static final String JOB_TOTAL_FAILURES = "voltpilot_db_job_total_failures";
 
+    /**
+     * Unix-Sekunden des letzten ERFOLGREICHEN Laufendes eines Timescale-Jobs
+     * (Prometheus-Konvention {@code *_timestamp_seconds}); die Regel rechnet
+     * {@code time() - ...}. Ohne erfolgreichen Lauf fehlt die Zeile.
+     */
+    public static final String JOB_LAST_SUCCESSFUL_FINISH =
+            "voltpilot_db_job_last_successful_finish_timestamp_seconds";
+
     /** Wanduhr-Dauer des letzten Optimierer-Zyklus - die „kippen"-Kurve des Takts. */
     public static final String OPTIMIZER_CYCLE_SECONDS = "voltpilot_optimizer_cycle_seconds";
 
@@ -98,6 +106,7 @@ public class DbHealthMetricsCollector {
     private final MultiGauge dbBytes;
     private final MultiGauge jobFailed;
     private final MultiGauge jobTotalFailures;
+    private final MultiGauge jobLastSuccess;
 
     /**
      * Starke Referenzen fuer die MultiGauge-Zeilen: {@link MultiGauge}
@@ -145,6 +154,10 @@ public class DbHealthMetricsCollector {
                 .register(registry);
         this.jobTotalFailures = MultiGauge.builder(JOB_TOTAL_FAILURES)
                 .description("Kumulierte Fehlschlaege eines Timescale-Jobs")
+                .register(registry);
+        this.jobLastSuccess = MultiGauge.builder(JOB_LAST_SUCCESSFUL_FINISH)
+                .description("Unix-Sekunden des letzten erfolgreichen Laufendes eines"
+                        + " Timescale-Jobs; fehlt, wenn er nie erfolgreich endete")
                 .register(registry);
 
         Gauge.builder(OPTIMIZER_CYCLE_SECONDS, this,
@@ -219,6 +232,7 @@ public class DbHealthMetricsCollector {
 
         List<MultiGauge.Row<?>> failedRows = new ArrayList<>();
         List<MultiGauge.Row<?>> totalRows = new ArrayList<>();
+        List<MultiGauge.Row<?>> successRows = new ArrayList<>();
         for (JobStat job : jobs) {
             if (!DbHealthMetrics.isReportableJob(job.proc())) {
                 continue;
@@ -233,9 +247,14 @@ public class DbHealthMetricsCollector {
             if (job.totalFailures() != null) {
                 totalRows.add(MultiGauge.Row.of(tags, job.totalFailures()));
             }
+            Double success = DbHealthMetrics.lastSuccessfulFinishValue(job.lastSuccessfulFinish());
+            if (success != null) {
+                successRows.add(MultiGauge.Row.of(tags, success));
+            }
         }
         jobFailed.register(failedRows, true);
         jobTotalFailures.register(totalRows, true);
+        jobLastSuccess.register(successRows, true);
 
         this.cycle = latestCycle;
 

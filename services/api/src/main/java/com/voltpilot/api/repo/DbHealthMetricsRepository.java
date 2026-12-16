@@ -152,17 +152,19 @@ public class DbHealthMetricsRepository {
         List<JobStat> jobs = new ArrayList<>();
         admin.query(
                 "SELECT j.job_id, j.proc_name AS proc, "
-                        + "s.last_run_status, s.total_failures "
+                        + "s.last_run_status, s.total_failures, s.last_successful_finish "
                         + "FROM timescaledb_information.jobs j "
                         + "LEFT JOIN timescaledb_information.job_stats s ON s.job_id = j.job_id "
                         + "ORDER BY j.job_id",
                 rs -> {
                     Long totalFailures = rs.getObject("total_failures", Long.class);
+                    Timestamp finish = rs.getTimestamp("last_successful_finish");
                     jobs.add(new JobStat(
                             rs.getLong("job_id"),
                             rs.getString("proc"),
                             rs.getString("last_run_status"),
-                            totalFailures));
+                            totalFailures,
+                            finish == null ? null : finish.toInstant()));
                 });
         return jobs;
     }

@@ -94,8 +94,12 @@ public final class DbHealthMetrics {
      *        Job noch nie lief
      * @param totalFailures kumulierte Fehlschlaege, oder {@code null}, wenn der
      *        Job noch nie lief
+     * @param lastSuccessfulFinish Ende des letzten ERFOLGREICHEN Laufs
+     *        ({@code job_stats.last_successful_finish}), oder {@code null},
+     *        wenn der Job noch nie erfolgreich endete
      */
-    public record JobStat(long jobId, String proc, String lastRunStatus, Long totalFailures) {
+    public record JobStat(long jobId, String proc, String lastRunStatus, Long totalFailures,
+            Instant lastSuccessfulFinish) {
     }
 
     /** Der zuletzt abgeschlossene Optimierer-Zyklus (aus {@code optimizer_cycle_stat}). */
@@ -134,5 +138,21 @@ public final class DbHealthMetrics {
             return 0.0;
         }
         return null;
+    }
+
+    /**
+     * Der Wert der Metrik {@code voltpilot_db_job_last_successful_finish_timestamp_seconds}:
+     * Unix-Sekunden des letzten erfolgreichen Laufendes, {@code null} wenn es
+     * keines gab. <b>Kein Wert heisst „nie erfolgreich", nie {@code 0}</b>: eine
+     * {@code 0} sahe als Alter 56 Jahre aus und waere ein Alarm aus erfundener
+     * Zahl; die Regel {@code DatenbankJobErfolgKennzahlFehlt} faengt die fehlende
+     * Zeile ab.
+     */
+    public static Double lastSuccessfulFinishValue(Instant lastSuccessfulFinish) {
+        if (lastSuccessfulFinish == null) {
+            return null;
+        }
+        return lastSuccessfulFinish.getEpochSecond()
+                + lastSuccessfulFinish.getNano() / 1_000_000_000.0;
     }
 }
