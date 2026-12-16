@@ -271,7 +271,9 @@ Object.assign(adminApi, {
       benutzer: d.deviceId === 'd1'
         ? [{ name: 'Carla Beispiel', email: 'carla@example.test' }, { name: 'Dirk Muster', email: null },
           { name: 'ina@example.test', email: 'ina@example.test' }]
-        : d.deviceId === 'd2' ? [{ name: 'Werner Beispiel', email: null }] : [],
+        : d.deviceId === 'd2' ? [{ name: 'Werner Beispiel', email: null }]
+          // Genau zwei Benutzer: der zweite steht als eigene Zeile in der Zelle, die Zeile bleibt 64 px hoch.
+          : d.deviceId === 'd3' ? [{ name: 'Petra Beispiel-Hohenzollernstein-Bergmann-Wittelsbach', email: null }, { name: 'Tom Muster', email: null }] : [],
       ...(d.deviceId === 'd1' ? { linkKind: 'wlan' as const, signalDbm: -78, linkWeakSince: vor(20 * MIN) } : {}),
     })),
   }),

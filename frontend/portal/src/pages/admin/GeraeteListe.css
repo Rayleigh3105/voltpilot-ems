@@ -66,6 +66,10 @@
   .vp-gl-tabelle thead th { min-width: 0; padding: 0; border: 0; text-align: left; line-height: 44px; font-size: 13px; font-weight: 600; letter-spacing: normal; text-transform: none; color: var(--vp-text-muted); }
   .vp-gl-tabelle tbody tr { box-sizing: border-box; min-height: 64px; padding-block: 10px; }
   .vp-gl-tabelle td { grid-column: auto; grid-row: auto; flex-direction: column; align-items: flex-start; }
+  /* Zweite Benutzerzeile liegt unter dem ersten; der Telefon-Abstand von 8 px machte die Zeile 68 statt 64 px hoch. */
+  .vp-gl-benutzer { gap: 0; }
+  /* Ohne Obergrenze lief ein langer Name über die Spalten Gerät und Software hinaus. */
+  .vp-gl-benutzer > span { max-width: 100%; }
   .vp-gl-verb b { min-width: 0; max-width: 100%; }
   .vp-gl-tabelle td b, .vp-gl-tabelle td em, .vp-gl-text { max-width: 100%; }
   .vp-gl-tabelle td b { font-size: 15px; }

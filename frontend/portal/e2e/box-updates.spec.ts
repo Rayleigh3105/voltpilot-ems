@@ -262,9 +262,9 @@ for (const width of [1440, 768, 390, 375]) {
     const hoehen = await liste.locator('tbody tr').evaluateAll((trs) => trs.map((tr) => Math.round(tr.getBoundingClientRect().height)));
     // Eine Zeile misst je nach Rundung der Schrift ±1 px.
     expect(Math.max(...hoehen) - Math.min(...hoehen), `Zeilenhöhen bei ${width}px: ${hoehen}`).toBeLessThanOrEqual(1);
-    // Kein Text einer Karte liegt über dem Text einer anderen Zelle: gemessen an den Textelementen, nicht an den
-    // Zellen (die feste Zeilenhöhe hält die Zellen auseinander, auch wenn der Text überläuft).
-    if (width < 880) {
+    // Kein Text einer Zeile liegt über dem Text einer anderen Zelle (auch ein sehr langer Name nicht): gemessen an den
+    // Textelementen, nicht an den Zellen (die feste Zeilenhöhe hält die Zellen auseinander, auch wenn der Text überläuft).
+    {
       const ueber = await liste.locator('tbody tr').evaluateAll((trs) => trs.flatMap((tr) => {
         const el = [...tr.querySelectorAll('td b, td em, td .vp-gl-mehr')].filter((e) => e.getBoundingClientRect().width > 0);
         const bad: string[] = [];
