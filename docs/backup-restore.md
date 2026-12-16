@@ -64,7 +64,9 @@ Andere Werte: `vp-db-backup.sh --keep-daily N --keep-weekly M --weekly-dow D` (i
 
 ## Einrichtung auf der VM (einmalig, ~15 min)
 
-Alles Folgende macht der Captain auf der Prod-VM; kein Schritt braucht Downtime außer dem einen `up -d` (kurzer DB-Neustart, Schritt 3).
+**Dienstnamen und Compose-Datei:** Auf der Prod-VM (192.168.178.128) laufen neben dem Compose-Projekt noch stillgelegte Alt-Container. Jeder `up`/`down` in dieser Anleitung nennt deshalb die Dienste, nie das ganze Projekt. Welche Compose-Datei dort gilt (`docker-compose.prod.yml` oder `docker-compose.yml`), ist nicht belegt: `/srv` war lesend nicht erreichbar. Vor dem ersten Befehl prüfen (`ls /srv/docker/voltpilot`, `docker compose ls`) und den Dateinamen in allen Befehlen anpassen.
+
+Alles Folgende macht der Captain auf der Prod-VM; kein Schritt braucht Downtime außer dem einen `up -d --no-deps timescaledb` (kurzer DB-Neustart, Schritt 3).
 
 **1. Backup-Verzeichnis anlegen** (idealerweise eigene Platte/Partition; uid 70 = der Postgres-Benutzer im Alpine-Container):
 
@@ -87,7 +89,7 @@ DB_BACKUP_DIR=/srv/backup/voltpilot-db
 ```bash
 cd /srv/docker/voltpilot
 docker compose -f docker-compose.prod.yml config | grep -A8 'archive_mode'   # Kontrolle: archive_mode=on + /backup-Mount
-docker compose -f docker-compose.prod.yml up -d
+docker compose -f docker-compose.prod.yml up -d --no-deps timescaledb
 ```
 
 Nur `timescaledb` wird neu erstellt (geänderte Kommandozeile + neue Mounts); das ist ein DB-Neustart von wenigen Sekunden, die App-Dienste verbinden sich selbst neu.
@@ -155,8 +157,11 @@ Datenstand, Arbeitslistenrückstand und Lücken/Nachlieferungen zu prüfen; ein 
 ```bash
 cd /srv/docker/voltpilot
 
-# 1. Stack stoppen (die App-Dienste sollen nicht gegen eine halbe DB schreiben):
-docker compose -f docker-compose.prod.yml down
+# 1. Laufende Dienste merken und stoppen (die App-Dienste sollen nicht gegen eine
+#    halbe DB schreiben). Bewusst KEIN `down` ohne Dienstnamen: es entfernte auch
+#    Container, die zwar im Projekt stehen, aber stillgelegt bleiben sollen.
+docker compose -f docker-compose.prod.yml ps --services --status running | tee /tmp/vp-dienste.txt
+docker compose -f docker-compose.prod.yml stop $(cat /tmp/vp-dienste.txt)
 
 # 2. Kaputtes Datenvolume beiseite stellen (Beweissicherung; kostet Platz in
 #    DB-Groesse - wenn der Platz fehlt, diesen Schritt bewusst auslassen):
@@ -174,8 +179,9 @@ docker compose -f docker-compose.prod.yml up --no-start timescaledb
 tools/backup/vp-db-restore.sh --backup /srv/backup/voltpilot-db \
   --dest-volume voltpilot_timescale-data --yes
 
-# 5. Stack starten und pruefen:
-docker compose -f docker-compose.prod.yml up -d
+# 5. Genau die in Schritt 1 gemerkten Dienste starten und pruefen
+#    (kein `up -d` ohne Namen: das startete auch stillgelegte Dienste):
+docker compose -f docker-compose.prod.yml up -d $(cat /tmp/vp-dienste.txt)
 docker compose -f docker-compose.prod.yml ps          # alles healthy?
 docker exec voltpilot-timescaledb-1 psql -U voltpilot -d voltpilot -c "SELECT count(*) FROM site"
 
@@ -213,23 +219,25 @@ Ist der Stand der richtige, weiter wie Fall A ab Schritt 1 (mit denselben `--fro
 
 Voraussetzung: `DB_BACKUP_DIR` liegt auf einer Platte, die den VM-Verlust überlebt, oder wird zusätzlich außer Haus kopiert (siehe Grenzen).
 
-1. Neue VM nach `docs/deploy.md` "Erstes Deployment" aufsetzen (git clone, `.env` aus der Passwort-Ablage, MQTT-Zertifikate aus deren Sicherung), aber **noch nicht** `up -d`.
+1. Neue VM nach `docs/deploy.md` "Erstes Deployment" aufsetzen (git clone, `.env` aus der Passwort-Ablage, MQTT-Zertifikate aus deren Sicherung), aber **noch nichts** starten (kein `up -d`).
 2. Backup-Platte/Kopie einhängen (z. B. wieder als `/srv/backup/voltpilot-db`).
 3. `docker compose -f docker-compose.prod.yml up --no-start timescaledb`, dann Fall A ab Schritt 4.
-4. keycloak-db wiederherstellen (nächster Abschnitt), dann `up -d`.
+4. keycloak-db wiederherstellen (nächster Abschnitt), dann die Dienste mit Namen starten (`up -d <Dienst> ...`, nie ohne Namen).
 
 ### keycloak-db wiederherstellen
 
 Die keycloak-db ist klein und ohne Timescale; ihr Backup ist ein `pg_dump -Fc` unter `/srv/backup/voltpilot-db/keycloak/<Stempel>.dump`.
 
 ```bash
-docker compose -f docker-compose.prod.yml up -d keycloak-db
+docker compose -f docker-compose.prod.yml up -d --no-deps keycloak-db
 docker compose -f docker-compose.prod.yml stop keycloak     # niemand schreibt waehrenddessen
 docker exec -i voltpilot-keycloak-db-1 dropdb  -U keycloak --if-exists keycloak
 docker exec -i voltpilot-keycloak-db-1 createdb -U keycloak keycloak
 docker exec -i voltpilot-keycloak-db-1 pg_restore -U keycloak -d keycloak --no-owner \
   < /srv/backup/voltpilot-db/keycloak/20260831T024000Z.dump
-docker compose -f docker-compose.prod.yml up -d
+# Danach die Dienste mit Namen starten, die laufen sollen: Fall A/B die Liste aus Fall A Schritt 1
+# (`/tmp/vp-dienste.txt`), Fall C die auf der alten VM laufenden Dienste von Hand benennen:
+docker compose -f docker-compose.prod.yml up -d keycloak $(cat /tmp/vp-dienste.txt)
 ```
 
 TimescaleDB und keycloak-db sind zwei unabhängige Cluster; ein TimescaleDB-Restore fasst die Auth nie an (und umgekehrt).
