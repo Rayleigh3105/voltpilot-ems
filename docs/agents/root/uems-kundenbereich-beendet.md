@@ -163,6 +163,7 @@ Betreiber-Ablauf: [Deployment](../../deploy.md#kundenbereich-löschen-vertragsen
   bzw. mit Trigger erscheint unter `verblieben`).
 - **Nachläufer schreiben nur für lebende Mandanten (Folge „Rollup-Race“, `V20260926004700`):** die drei Timescale-Jobs
   (`telemetry_rollups_job` v1 und `telemetry_v2_rollups_job` je 7 Tage, `device_measurement_rollup_job` 90 Tage)
+  (der Box-Job rechnet seit `V20261216110000` nur Buckets mit neu eingetroffenen Rohwerten, in Stapeln mit je einem COMMIT; die Mandantensperre gilt je Stapel)
   verdichten in eigener Transaktion mit `ON CONFLICT`. Jede Stufe ihrer `refresh_*`-Prozeduren liest nur Zeilen mit
   `tenant_id IN (SELECT id FROM tenant FOR KEY SHARE SKIP LOCKED)` — die Sperre eines Fremdschlüssels. Ein EXISTS ohne
   Sperre reicht NICHT (READ COMMITTED: das Statement sieht den Mandanten noch, wenn der Löschzug währenddessen
