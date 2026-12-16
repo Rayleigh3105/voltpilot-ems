@@ -6,6 +6,7 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.security.authentication.AuthenticationServiceException;
@@ -38,6 +39,7 @@ public class SchluesselAusfallFilter extends OncePerRequestFilter {
             response.resetBuffer();
             response.setStatus(HttpServletResponse.SC_SERVICE_UNAVAILABLE);
             response.setHeader("Retry-After", "5");
+            response.setCharacterEncoding(StandardCharsets.UTF_8.name());
             response.setContentType("application/json");
             response.getWriter().write("{\"code\":\"anmeldung_voruebergehend_nicht_pruefbar\",\"message\":\"Die Anmeldung kann gerade nicht geprüft werden. Bitte gleich noch einmal versuchen.\"}");
         }

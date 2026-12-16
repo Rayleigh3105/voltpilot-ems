@@ -24,7 +24,6 @@ import org.springframework.web.context.WebApplicationContext;
  * Auftrag: Kann die API wirklich nicht prüfen, antwortet sie 503 statt 500, und der Abruffehler hat
  * eine Kennzahl. Hier war Keycloak seit dem Start der API nie erreichbar, es gibt keinen Schlüssel.
  */
-// Der Kontext schließt mit der Klasse die Schlüsselquelle, sonst riefe er bis zum Ende der JVM einen toten Port ab.
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 @SpringBootTest(classes = AnmeldungAusfallApiTest.AnmeldungTestApp.class, properties = "voltpilot.security.oidc.enabled=true")
 class AnmeldungOhneKeycloakApiTest {
@@ -79,7 +78,10 @@ class AnmeldungOhneKeycloakApiTest {
 
         assertThat(antwort.getStatus()).isEqualTo(503);
         assertThat(antwort.getHeader("Retry-After")).isEqualTo("5");
-        assertThat(antwort.getContentAsString()).contains("\"code\":\"anmeldung_voruebergehend_nicht_pruefbar\"", "\"message\"");
+        // Der Browser liest den Körper immer als UTF-8; MockHttpServletResponse läse ISO-8859-1 und verdeckte den Fehler.
+        assertThat(new String(antwort.getContentAsByteArray(), java.nio.charset.StandardCharsets.UTF_8))
+                .contains("\"code\":\"anmeldung_voruebergehend_nicht_pruefbar\"")
+                .contains("Die Anmeldung kann gerade nicht geprüft werden.");
         assertThat(registry.counter(AnmeldungSchluesselConfig.ABRUF_FEHLER).count()).isGreaterThan(vorher);
     }
 
