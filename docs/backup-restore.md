@@ -140,15 +140,19 @@ git archive --format=tar.gz -o vp-sicherung.tar.gz origin/main tools/backup infr
 scp vp-sicherung.tar.gz root@192.168.178.128:/tmp/
 ```
 
-Auf der VM zuerst prüfen, dass die Compose-Datei zum laufenden Container passt:
+Auf der VM zuerst die Compose-Version lesen:
 
 ```bash
 docker compose version
 ```
 
 Nötig ist Compose 5.0.0 oder neuer.
-Ältere Versionen (geprüft: 2.32.4 bis 2.40.3) brechen mit `services.timescaledb conflicts with imported resource` ab, sobald `DB_BACKUP=enabled` gesetzt ist, und dann scheitert jeder `docker compose`-Befehl.
-In dem Fall zuerst `apt-get update && apt-get install --only-upgrade docker-compose-plugin` ausführen und die Version erneut prüfen.
+Die VM braucht diese Version schon heute für das Datenebenen-Overlay (`DATA_PLANE=enabled`): Compose 2.32.4 bis 2.40.3 lehnen es mit `services.timescaledb conflicts with imported resource` ab, und mit `DB_BACKUP=enabled` gilt dasselbe für das Sicherungs-Overlay.
+Zeigt die VM eine ältere Version, widerspricht das ihrem laufenden Zustand: nicht weitermachen, erst klären.
+Das Upgrade ist ein ändernder Schritt und nicht Teil dieser Anleitung.
+Bleibt die Version unter 5.0.0: nicht weitermachen.
+
+Dann prüfen, dass die Compose-Datei zum laufenden Container passt:
 
 ```bash
 cd /srv/docker/voltpilot
