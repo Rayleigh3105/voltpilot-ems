@@ -1026,7 +1026,21 @@ public final class VerbrauchRegeln {
      *     (über {@code LUECKE_FAKTOR × Kadenz})
      */
     public record Werteteil(
-            Teilperiode teil, BigDecimal summe, BigDecimal energie, long gemessenS, boolean lueckeInnen) {}
+            Teilperiode teil, BigDecimal summe, BigDecimal energie, long gemessenS, boolean lueckeInnen) {
+
+        /**
+         * Ob dieser Teil seine Werte wirklich trägt. Ein Teil mit Werten ({@code erster}), aber ohne
+         * Summe/Mittel oder ohne Min/Max (ein Monat aus einer älteren Fassung des Laufs) ist UNBEKANNT:
+         * weder eine Null noch ein Absturz, sondern eine Strecke ohne gute Werte.
+         */
+        public boolean traegtWerte() {
+            Ergebnis e = teil.ergebnis();
+            return teil.erster() != null
+                    && (summe != null || e.mittel() != null)
+                    && e.min() != null
+                    && e.max() != null;
+        }
+    }
 
     private static boolean lueckeZwischen(List<Rohwert> gute, Duration kadenz) {
         for (int i = 0; i + 1 < gute.size(); i++) {
@@ -1154,7 +1168,7 @@ public final class VerbrauchRegeln {
             List<Werteteil> teile, Instant von, Instant bis, Duration kadenz, boolean integrieren) {
         Geordnet g = ordnen(teile, von, bis);
         int erwartet = erwartetAusWerteteilen(g.innen(), von, bis, kadenz);
-        List<Werteteil> gut = g.innen().stream().filter(w -> w.teil().erster() != null).toList();
+        List<Werteteil> gut = g.innen().stream().filter(Werteteil::traegtWerte).toList();
         if (gut.isEmpty()) {
             Ergebnis leer = leer(KEINE_WERTE, 0, List.of()).mitAbdeckung(erwartet);
             return new Werteteil(new Teilperiode(von, bis, null, null, null, null, leer), null, null, 0, false);

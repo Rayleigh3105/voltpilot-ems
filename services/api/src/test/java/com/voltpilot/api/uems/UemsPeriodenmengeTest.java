@@ -405,7 +405,8 @@ class UemsPeriodenmengeTest {
 
     @Test
     void einAbbruchLaesstNichtsHalbesZurueck() {
-        assertThat(abbruchWarf).isTrue();
+        // VOE-136: der Fehler eines Eintrags rollt nur diesen Eintrag zurück; er wirft nicht mehr aus dem Stapel.
+        assertThat(abbruchWarf).as("der Stapel läuft weiter").isFalse();
         assertThat(arbeitNachAbbruch).as("der Eintrag steht noch in der Liste").isOne();
         assertThat(zeilenNachAbbruch).as("und keine halbe Zeile").isZero();
         Map<String, Object> vorher = new LinkedHashMap<>(jahrVorAbbruch);

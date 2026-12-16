@@ -299,7 +299,7 @@ final class ViertelstundenTeile {
         }
         List<Werteteil> gut = teile.stream()
                 .filter(w -> !w.teil().von().isBefore(von) && !w.teil().bis().isAfter(bis))
-                .filter(w -> w.teil().erster() != null)
+                .filter(VerbrauchRegeln.Werteteil::traegtWerte)
                 .toList();
         boolean integrieren = !gut.isEmpty() && gut.stream().allMatch(w -> w.energie() != null);
         return VerbrauchRegeln.momentanwertAusTeilperioden(teile, von, bis, kadenz, integrieren);

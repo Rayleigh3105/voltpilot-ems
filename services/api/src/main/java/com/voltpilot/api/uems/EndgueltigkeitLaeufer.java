@@ -112,38 +112,38 @@ public class EndgueltigkeitLaeufer {
             endgueltigkeit.umschalten(jetzt);
         } catch (RuntimeException e) {
             gescheitert = true;
-            log.warn("UEMS Endgültigkeit übersprungen: {}", e.toString());
+            log.warn("UEMS Endgültigkeit übersprungen", e);
         }
         try {
             tage.lauf(jetzt);
         } catch (RuntimeException e) {
             gescheitert = true;
-            log.warn("UEMS Tageslauf übersprungen: {}", e.toString());
+            log.warn("UEMS Tageslauf übersprungen", e);
         }
         try {
             perioden.lauf(jetzt);
         } catch (RuntimeException e) {
             gescheitert = true;
-            log.warn("UEMS Monats-/Jahreslauf übersprungen: {}", e.toString());
+            log.warn("UEMS Monats-/Jahreslauf übersprungen", e);
         }
         try {
             if (ablesungen != null) ablesungen.lauf(jetzt);
         } catch (RuntimeException e) {
             gescheitert = true;
-            log.warn("UEMS Ablesungslücken übersprungen: {}", e.toString());
+            log.warn("UEMS Ablesungslücken übersprungen", e);
         }
         // Nach ALLEN gemessenen Stufen: die berechneten Messstellen lesen, was gerade gebildet wurde.
         try {
             berechnete.lauf(jetzt);
         } catch (RuntimeException e) {
             gescheitert = true;
-            log.warn("UEMS berechnete Periodenwerte übersprungen: {}", e.toString());
+            log.warn("UEMS berechnete Periodenwerte übersprungen", e);
         }
         try {
             if (kanalbindungen != null) kanalbindungen.lauf(jetzt);
         } catch (RuntimeException e) {
             gescheitert = true;
-            log.warn("UEMS Kanalbindung übersprungen: {}", e.toString());
+            log.warn("UEMS Kanalbindung übersprungen", e);
         }
         // Nach den berechneten Messstellen: die Kennzahlen lesen gemessene UND berechnete Periodenwerte (AP-11 IP-6).
         if (kennzahlen != null) {
@@ -151,7 +151,7 @@ public class EndgueltigkeitLaeufer {
                 kennzahlen.lauf(jetzt);
             } catch (RuntimeException e) {
                 gescheitert = true;
-            log.warn("UEMS Kennzahlen übersprungen: {}", e.toString());
+            log.warn("UEMS Kennzahlen übersprungen", e);
             }
         }
         // Zuletzt: was gerade endgültig wurde, kann eine Nachlieferung nur noch vorschlagen — nie anwenden.
@@ -159,7 +159,7 @@ public class EndgueltigkeitLaeufer {
             vorschlaege.lauf(jetzt);
         } catch (RuntimeException e) {
             gescheitert = true;
-            log.warn("UEMS Korrektur-Vorschläge übersprungen: {}", e.toString());
+            log.warn("UEMS Korrektur-Vorschläge übersprungen", e);
         }
         // AP-14 IP-9: der Takt IST gelaufen, auch wenn ein Schritt aussetzte - „steht" und „hatte
         // einen Fehler" sind zwei Fragen, und der Zähler beantwortet die zweite.

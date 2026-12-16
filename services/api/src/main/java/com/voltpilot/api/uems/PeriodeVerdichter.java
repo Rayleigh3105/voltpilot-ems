@@ -8,6 +8,7 @@ import java.math.BigDecimal;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
+import java.sql.Savepoint;
 import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.sql.Types;
@@ -16,9 +17,11 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -110,17 +113,21 @@ public class PeriodeVerdichter {
         int nachgeholt = nachholen();
         int gebildet = 0;
         int geschrieben = 0;
+        // Was in DIESEM Lauf scheiterte, bleibt in der Arbeitsliste, kommt aber erst im nächsten Lauf wieder
+        // dran - sonst nähme jeder Stapel dieselben Einträge immer wieder und die guten kämen nie an die Reihe.
+        Set<String> gescheitert = new HashSet<>();
         for (int i = 0; i < stapelJeLauf; i++) {
-            int[] r = bildeEinenStapel(jetzt);
+            int[] r = bildeEinenStapel(jetzt, gescheitert);
             if (r[0] == 0) {
                 break;
             }
-            gebildet += r[0];
+            gebildet += r[0] - r[2];
             geschrieben += r[1];
         }
-        if (ausFrist > 0 || nachgeholt > 0 || gebildet > 0) {
-            log.info("UEMS Monats-/Jahreslauf: {} aus der Frist, {} nachgeholt, {} gebildet, {} geschrieben",
-                    ausFrist, nachgeholt, gebildet, geschrieben);
+        if (ausFrist > 0 || nachgeholt > 0 || gebildet > 0 || !gescheitert.isEmpty()) {
+            log.info("UEMS Monats-/Jahreslauf: {} aus der Frist, {} nachgeholt, {} gebildet, {} geschrieben, "
+                    + "{} gescheitert (bleiben in der Arbeitsliste)",
+                    ausFrist, nachgeholt, gebildet, geschrieben, gescheitert.size());
         }
         return new Lauf(ausFrist, nachgeholt, gebildet, geschrieben);
     }
@@ -171,48 +178,95 @@ public class PeriodeVerdichter {
     /**
      * Entnimmt EINEN Stapel und schreibt seine Perioden in derselben Transaktion.
      *
-     * @return {@code [entnommene Einträge, wirklich geschriebene Zeilen]}
+     * <p>Jeder Eintrag läuft für sich in einem Sicherungspunkt: scheitert einer, wird nur er zurückgenommen,
+     * mit seiner Ursache ins Log geschrieben und wieder in die Arbeitsliste gelegt - die anderen Einträge
+     * des Stapels werden gebildet und gespeichert.
+     *
+     * @param auslassen Schlüssel der Einträge, die in diesem Lauf schon scheiterten; sie werden nicht noch
+     *     einmal entnommen, und was hier scheitert, kommt hinzu
+     * @return {@code [entnommene Einträge, wirklich geschriebene Zeilen, davon gescheiterte Einträge]}
      */
-    int[] bildeEinenStapel(Instant jetzt) {
+    int[] bildeEinenStapel(Instant jetzt, Set<String> auslassen) {
         return inTransaktion(con -> {
-            List<Auftrag> stapel = entnehmen(con);
+            List<Auftrag> stapel = entnehmen(con, auslassen);
             int geschrieben = 0;
+            int gescheitert = 0;
             try (PreparedStatement upsert = con.prepareStatement(upsertSql());
-                    PreparedStatement jahr = con.prepareStatement(JAHR_EINTRAGEN)) {
+                    PreparedStatement jahr = con.prepareStatement(JAHR_EINTRAGEN);
+                    PreparedStatement zurueck = con.prepareStatement(ZURUECKLEGEN)) {
                 for (Auftrag a : stapel) {
-                    Object[] werte = MONAT.equals(a.art()) ? monat(con, a, jetzt) : jahr(con, a, jetzt);
-                    if (werte == null) {
-                        continue;
-                    }
-                    for (int p = 0; p < werte.length; p++) {
-                        upsert.setObject(p + 1, werte[p]);
-                    }
-                    int n = upsert.executeUpdate();
-                    geschrieben += n;
-                    if (n > 0 && MONAT.equals(a.art())) {
-                        jahr.setObject(1, a.tenant(), Types.OTHER);
-                        jahr.setObject(2, a.entity(), Types.OTHER);
-                        jahr.setString(3, a.kanal());
-                        jahr.setObject(4, a.tag().withDayOfYear(1));
-                        jahr.executeUpdate();
+                    Savepoint sp = con.setSavepoint();
+                    try {
+                        geschrieben += bilde(con, a, jetzt, upsert, jahr);
+                        con.releaseSavepoint(sp);
+                    } catch (Exception e) {
+                        con.rollback(sp);
+                        gescheitert++;
+                        auslassen.add(schluessel(a));
+                        // Die Ursache MIT Stapelspur: e.toString() allein verbarg eine NullPointerException
+                        // in der Regel hinter einem Läufer-Alarm ohne Spur.
+                        log.error("UEMS Monats-/Jahresverdichtung: Eintrag {} {} {} (Mandant {}, Messstelle {}) "
+                                + "gescheitert, bleibt in der Arbeitsliste", a.art(), a.tag(), a.kanal(),
+                                a.tenant(), a.entity(), e);
+                        zurueck.setObject(1, a.tenant(), Types.OTHER);
+                        zurueck.setObject(2, a.entity(), Types.OTHER);
+                        zurueck.setString(3, a.kanal());
+                        zurueck.setString(4, a.art());
+                        zurueck.setObject(5, a.tag());
+                        zurueck.executeUpdate();
                     }
                 }
             }
-            return new int[] {stapel.size(), geschrieben};
+            return new int[] {stapel.size(), geschrieben, gescheitert};
         });
+    }
+
+    int[] bildeEinenStapel(Instant jetzt) {
+        return bildeEinenStapel(jetzt, new HashSet<>());
+    }
+
+    private static final String ZURUECKLEGEN = "INSERT INTO messreihe_periode_arbeit "
+            + "(tenant_id, entity_id, messkanal, art, tag, grund) VALUES (?, ?, ?, ?, ?, 'frist') "
+            + "ON CONFLICT DO NOTHING";
+
+    private static String schluessel(Auftrag a) {
+        return String.join("|", a.tenant().toString(), a.entity().toString(), a.kanal(), a.art(),
+                a.tag().toString());
+    }
+
+    /** Bildet einen Eintrag und schreibt ihn (bei einem Monat samt Jahres-Eintrag); gibt die Zeilen zurück. */
+    private int bilde(Connection con, Auftrag a, Instant jetzt, PreparedStatement upsert,
+            PreparedStatement jahr) throws SQLException {
+        Object[] werte = MONAT.equals(a.art()) ? monat(con, a, jetzt) : jahr(con, a, jetzt);
+        if (werte == null) {
+            return 0;
+        }
+        for (int p = 0; p < werte.length; p++) {
+            upsert.setObject(p + 1, werte[p]);
+        }
+        int n = upsert.executeUpdate();
+        if (n > 0 && MONAT.equals(a.art())) {
+            jahr.setObject(1, a.tenant(), Types.OTHER);
+            jahr.setObject(2, a.entity(), Types.OTHER);
+            jahr.setString(3, a.kanal());
+            jahr.setObject(4, a.tag().withDayOfYear(1));
+            jahr.executeUpdate();
+        }
+        return n;
     }
 
     private static final String JAHR_EINTRAGEN = "INSERT INTO messreihe_periode_arbeit "
             + "(tenant_id, entity_id, messkanal, art, tag, grund) VALUES (?, ?, ?, 'jahr', ?, 'monat') "
             + "ON CONFLICT DO NOTHING";
 
-    private List<Auftrag> entnehmen(Connection con) throws SQLException {
+    private List<Auftrag> entnehmen(Connection con, Set<String> auslassen) throws SQLException {
         List<Auftrag> aus = new ArrayList<>();
         try (PreparedStatement ps = con.prepareStatement("""
                 DELETE FROM messreihe_periode_arbeit a
                  USING (SELECT tenant_id, entity_id, messkanal, art, tag
                           FROM messreihe_periode_arbeit
                          WHERE NOT (tenant_id = ANY (?::uuid[]))
+                           AND concat_ws('|', tenant_id, entity_id, messkanal, art, tag) <> ALL (?::text[])
                          ORDER BY art DESC, tag, eingetragen_am
                          LIMIT ?
                          FOR UPDATE SKIP LOCKED) c
@@ -221,7 +275,8 @@ public class PeriodeVerdichter {
                 RETURNING a.tenant_id, a.entity_id, a.messkanal, a.art, a.tag
                 """)) {
             ps.setObject(1, beendete.sqlFeld()); // Kundenbereich beendet: der Auftrag bleibt liegen
-            ps.setInt(2, stapelGroesse);
+            ps.setArray(2, con.createArrayOf("text", auslassen.toArray()));
+            ps.setInt(3, stapelGroesse);
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
                     aus.add(new Auftrag(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class),

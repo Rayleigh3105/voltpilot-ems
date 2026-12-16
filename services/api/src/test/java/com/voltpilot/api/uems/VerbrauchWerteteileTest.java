@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.voltpilot.api.uems.VerbrauchRegeln.Ergebnis;
 import com.voltpilot.api.uems.VerbrauchRegeln.Rohwert;
+import com.voltpilot.api.uems.VerbrauchRegeln.Teilperiode;
 import com.voltpilot.api.uems.VerbrauchRegeln.Werteteil;
 import java.math.BigDecimal;
 import java.time.Duration;
@@ -245,6 +246,44 @@ class VerbrauchWerteteileTest {
                 von.plus(Duration.ofHours(1)), kadenz, true))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("Energie");
+    }
+
+    /**
+     * VOE-136: ein Monat mit Werten, aber ohne Summe, Mittel, Min und Max (von einer älteren Fassung des Laufs
+     * endgültig geschrieben) ist UNBEKANNT - kein Absturz, keine Null im Mittel, und die Periode wird nicht
+     * vollständig.
+     */
+    @Test
+    void einTeilMitWertenAberOhneZahlenIstUnbekanntNichtNull() {
+        Instant von = VerbrauchRegeln.zeit("2026-08-01T00:00:00+00:00");
+        Instant mitte = VerbrauchRegeln.zeit("2026-09-01T00:00:00+00:00");
+        Instant bis = VerbrauchRegeln.zeit("2026-10-01T00:00:00+00:00");
+        Duration kadenz = Duration.ofSeconds(10);
+        Rohwert erster = new Rohwert(von.plusSeconds(10), new BigDecimal(5));
+        Rohwert letzter = new Rohwert(mitte.minusSeconds(10), new BigDecimal(5));
+        Werteteil gesund = new Werteteil(new Teilperiode(von, mitte, null, null, erster, letzter,
+                new Ergebnis(null, new BigDecimal("12.5"), new BigDecimal(1), new BigDecimal(40), null,
+                        VerbrauchRegeln.VOLLSTAENDIG, 100, 100, null, List.of())),
+                new BigDecimal(1250), null, 1000, false);
+        Rohwert e2 = new Rohwert(mitte.plusSeconds(3600), new BigDecimal(7));
+        Werteteil ohneZahlen = new Werteteil(new Teilperiode(mitte, bis, null, null, e2, e2,
+                new Ergebnis(null, null, null, null, null, VerbrauchRegeln.UNVOLLSTAENDIG, 285, 259200, null,
+                        List.of())),
+                null, null, 0, false);
+
+        Ergebnis e = VerbrauchRegeln.momentanwertAusTeilperioden(List.of(gesund, ohneZahlen), von, bis, kadenz, false)
+                .teil().ergebnis();
+
+        assertThat(e.mittel()).isEqualByComparingTo("12.5");
+        assertThat(e.min()).isEqualByComparingTo("1");
+        assertThat(e.max()).isEqualByComparingTo("40");
+        assertThat(e.erhalten()).isEqualTo(100);
+        assertThat(e.zustand()).isEqualTo(VerbrauchRegeln.UNVOLLSTAENDIG);
+
+        Ergebnis nur = VerbrauchRegeln.momentanwertAusTeilperioden(List.of(ohneZahlen), mitte, bis, kadenz, false)
+                .teil().ergebnis();
+        assertThat(nur.zustand()).isEqualTo(VerbrauchRegeln.KEINE_WERTE);
+        assertThat(nur.mittel()).isNull();
     }
 
     private static JsonNode fall(String praefix) throws Exception {
