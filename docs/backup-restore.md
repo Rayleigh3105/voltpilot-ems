@@ -57,69 +57,149 @@ Der zusammenfassende Betriebsweg steht unter
 - **4 wöchentliche** (das Sonntags-Backup wird aufgehoben) decken "wir merken es erst nach zwei, drei Wochen" - mit Wochen-Granularität, ohne die Platte mit 28 vollen Kopien zu belegen.
 - Das WAL-Archiv wird bei jeder Rotation bis zum Start-Segment des ältesten **behaltenen** Basis-Backups gekürzt (`pg_archivecleanup`). PITR reicht damit lückenlos über die ganzen ~28 Tage zurück; älter als das älteste Basis-Backup kann kein WAL-Replay ansetzen, also wäre längeres Aufheben totes Gewicht.
 
-Platzbedarf grob: 11 Basis-Backups (gzip, bei Zeitreihen typischerweise 3-5x kleiner als die DB; der schon komprimierte `forecast`-Anteil bleibt ~1x) plus ~28 Tage WAL (gzip; wächst mit dem Schreibvolumen, bei 10-s-Telemetrie je Anlage grob einige hundert MB/Tag ab zweistelliger Anlagenzahl).
-Faustregel fürs Sizing von `DB_BACKUP_DIR`: **mindestens 4x die aktuelle DB-Größe** (`docker exec <timescaledb> psql -U voltpilot -d voltpilot -Atc "SELECT pg_size_pretty(pg_database_size('voltpilot'))"`), auf einer anderen physischen Platte als das Docker-Datenverzeichnis.
+Platzbedarf auf der Prod-VM, Stand 16.12.2026 (nach dem Anhalten von Job 1014):
+
+- Die Datenbank ist 41 GB groß.
+  Ein Basis-Backup belegt nach gzip geschätzt 15 bis 20 GB, weil der schon komprimierte `forecast`-Anteil kaum kleiner wird.
+- Die Datenbank schreibt rund 10 GB WAL am Tag vor gzip (gemessen).
+  Nach gzip sind es geschätzt 2,5 bis 5 GB am Tag.
+- 7 tägliche und 4 sonntägliche Basis-Backups mit WAL bis zur ältesten zurück brauchen damit geschätzt 300 bis 445 GB.
+
+**Reserviert werden mindestens 600 GB.**
+Sie liegen nicht auf der Platte der VM und nicht auf `local-lvm` des Proxmox-Rechners.
+Wächst die Datenbank oder das WAL, die Belegung neu messen: `du -sh /srv/backup/voltpilot-db/*`.
 
 Andere Werte: `vp-db-backup.sh --keep-daily N --keep-weekly M --weekly-dow D` (im Timer-Unit ergänzen).
 
-## Einrichtung auf der VM (einmalig, ~15 min)
+## Einrichtung auf der VM (einmalig)
 
-**Dienstnamen und Compose-Datei:** Auf der Prod-VM (192.168.178.128) laufen neben dem Compose-Projekt noch stillgelegte Alt-Container. Jeder `up`/`down` in dieser Anleitung nennt deshalb die Dienste, nie das ganze Projekt. Welche Compose-Datei dort gilt (`docker-compose.prod.yml` oder `docker-compose.yml`), ist nicht belegt: `/srv` war lesend nicht erreichbar. Vor dem ersten Befehl prüfen (`ls /srv/docker/voltpilot`, `docker compose ls`) und den Dateinamen in allen Befehlen anpassen.
-
-Alles Folgende macht der Captain auf der Prod-VM; kein Schritt braucht Downtime außer dem einen `up -d --no-deps timescaledb` (kurzer DB-Neustart, Schritt 3).
-
-**1. Backup-Verzeichnis anlegen** (idealerweise eigene Platte/Partition; uid 70 = der Postgres-Benutzer im Alpine-Container):
+**Dienstnamen und Compose-Datei:** Auf der Prod-VM (192.168.178.128) laufen neben dem Compose-Projekt noch stillgelegte Alt-Container.
+Jeder `up`/`down` in dieser Anleitung nennt deshalb die Dienste, nie das ganze Projekt.
+Welche Compose-Datei dort gilt, vor dem ersten Befehl lesen und den Dateinamen in allen Befehlen anpassen (hier `docker-compose.prod.yml`):
 
 ```bash
-sudo install -d -o 70 -g 70 /srv/backup/voltpilot-db /srv/backup/voltpilot-db/base /srv/backup/voltpilot-db/wal /srv/backup/voltpilot-db/keycloak
+docker inspect voltpilot-timescaledb-1 --format '{{index .Config.Labels "com.docker.compose.project.config_files"}}'
 ```
 
-⚠ Ohne diesen Schritt schlägt die WAL-Archivierung nach dem Aktivieren dauerhaft fehl und `pg_wal` wächst, bis die Platte voll ist.
-Der Alterscheck (Schritt 5) macht genau das binnen einer Stunde sichtbar - aber richtig ist, die Verzeichnisse **vor** Schritt 3 anzulegen.
+Die Schritte führt der Betreiber als root aus.
+Ausfall gibt es nur beim einen `up -d --no-deps timescaledb` in Schritt 6 (Neustart der Datenbank).
 
-**2. `.env` ergänzen** (`/srv/docker/voltpilot/.env`, Vorlage in `.env.prod.example`):
+**1. Sicherungsspeicher einhängen.**
+Er liegt auf einem anderen Rechner als die VM, in Produktion als Ordner auf dem Proxmox Backup Server, außerhalb seines Datastores.
+Vorher prüfen, dass dieser Server nicht auf demselben Proxmox-Rechner läuft wie die VM.
+
+Auf dem Server mit dem Speicher (`<ORDNER>` = neuer, leerer Ordner auf einem Dateisystem mit mindestens 600 GB frei):
 
 ```bash
-DB_BACKUP=enabled
-DB_BACKUP_DIR=/srv/backup/voltpilot-db
+apt-get install -y nfs-kernel-server
+install -d -m 0755 <ORDNER>
+echo '<ORDNER> 192.168.178.17(rw,sync,no_subtree_check,no_root_squash)' >> /etc/exports
+exportfs -ra
 ```
 
-**3. timescaledb mit dem Overlay neu erstellen** (aus dem Deploy-Checkout, der `infra/prod/backup/` enthält - vorher `git pull`):
+`no_root_squash` ist nötig, weil die Skripte als root Verzeichnisse anlegen und ihnen den Besitzer uid 70 geben.
+
+Auf dem Proxmox-Rechner der VM (Container 20260701, privilegiert):
+
+```bash
+apt-get install -y nfs-common
+mkdir -p /mnt/voltpilot-sicherung/voltpilot-db
+chattr +i /mnt/voltpilot-sicherung/voltpilot-db /mnt/voltpilot-sicherung
+echo '<SERVER>:<ORDNER> /mnt/voltpilot-sicherung nfs hard,nfsvers=4.2,_netdev 0 0' >> /etc/fstab
+mount /mnt/voltpilot-sicherung
+findmnt /mnt/voltpilot-sicherung
+pct set 20260701 -mp0 /mnt/voltpilot-sicherung,mp=/srv/backup
+```
+
+Der Einhängepunkt ist schreibgeschützt und enthält nur den leeren Ordner `voltpilot-db`.
+Fehlt die Netzfreigabe beim Start der VM, landet so nichts auf der Systemplatte, und die Datenbank startet trotzdem: Docker findet `/srv/backup/voltpilot-db`, nur die Archivierung scheitert.
+Ohne den leeren Ordner könnte Docker ihn nicht anlegen, und die Datenbank bliebe stehen.
+Wird die Freigabe erst nach dem Start des Containers eingehängt, sieht er sie nicht; dann `pct reboot 20260701`.
+`pct set -mp0` braucht sonst keinen Neustart, und Proxmox sichert den Inhalt eines solchen Ordners nicht mit der VM.
+
+**2. Sicherungsdateien holen, ohne `git pull`.**
+Ein `git pull` brächte eine neuere `docker-compose.prod.yml`, die in `.env` Werte verlangt, die dort noch fehlen; dann scheitert jeder `docker compose`-Befehl.
+Deshalb kommen nur zwei Ordner und eine Zeile:
 
 ```bash
 cd /srv/docker/voltpilot
-docker compose -f docker-compose.prod.yml config | grep -A8 'archive_mode'   # Kontrolle: archive_mode=on + /backup-Mount
+git fetch origin main
+git restore --source=FETCH_HEAD --worktree -- tools/backup infra/prod/backup
+docker compose -f docker-compose.prod.yml config timescaledb | grep -v PASSWORD > /tmp/vp-timescaledb-vorher.yml
+cp -p docker-compose.prod.yml docker-compose.prod.yml.vor-sicherung
+sed -i '\#path: ./infra/prod/dataplane/#a\  - path: ./infra/prod/backup/${DB_BACKUP:-disabled}.yml' docker-compose.prod.yml
+grep -n -A8 '^include:' docker-compose.prod.yml
+```
+
+Die `sed`-Zeile nur ausführen, wenn die Datei noch keine Zeile mit `infra/prod/backup/` hat.
+Ein späterer `git pull` verlangt, diese Änderungen vorher beiseitezulegen: `git stash push -u -- tools/backup infra/prod/backup docker-compose.prod.yml`.
+
+**3. Verzeichnisse anlegen** (uid 70 = der Postgres-Benutzer im Alpine-Container):
+
+```bash
+install -d -o 70 -g 70 /srv/backup/voltpilot-db /srv/backup/voltpilot-db/base /srv/backup/voltpilot-db/wal /srv/backup/voltpilot-db/keycloak
+findmnt -T /srv/backup/voltpilot-db
+```
+
+`findmnt` muss die Netzfreigabe zeigen (`nfs4`), nicht die Platte der VM.
+
+⚠ Fehlen die Verzeichnisse beim Aktivieren, schlägt die WAL-Archivierung dauerhaft fehl und `pg_wal` wächst, bis die Platte der VM voll ist.
+
+**4. `.env` ergänzen** (Vorlage in `.env.prod.example`):
+
+```bash
+cp -p .env .env.vor-sicherung
+sed -i -E '/^DB_BACKUP(_DIR)?=/d' .env
+printf '\nDB_BACKUP=enabled\nDB_BACKUP_DIR=/srv/backup/voltpilot-db\n' >> .env
+```
+
+**5. Aufgelösten Dienst prüfen:**
+
+```bash
+docker compose -f docker-compose.prod.yml config timescaledb | grep -v PASSWORD | diff /tmp/vp-timescaledb-vorher.yml -
+```
+
+Neu dürfen nur `command` mit `archive_mode=on`, `archive_command` und `archive_timeout=300` sowie zwei Mounts sein (`/backup` und `vp-archive-wal.sh`).
+Jede andere Zeile heißt: nicht weitermachen.
+
+**6. Nur timescaledb neu erstellen**, an einem Werktag zwischen 10 und 16 Uhr kurz nach Minute :06 (der Planer lief dann gerade):
+
+```bash
+docker exec voltpilot-timescaledb-1 psql -U voltpilot -d voltpilot -c CHECKPOINT
 docker compose -f docker-compose.prod.yml up -d --no-deps timescaledb
+docker compose -f docker-compose.prod.yml ps timescaledb
+docker exec voltpilot-timescaledb-1 psql -U voltpilot -d voltpilot -c "SELECT archived_count, failed_count, last_archived_wal, last_archived_time FROM pg_stat_archiver"
+ls /srv/backup/voltpilot-db/wal/
 ```
 
-Nur `timescaledb` wird neu erstellt (geänderte Kommandozeile + neue Mounts); das ist ein DB-Neustart von wenigen Sekunden, die App-Dienste verbinden sich selbst neu.
-Danach prüfen, dass die Archivierung wirklich läuft:
+Der Neustart dauert unter einer Minute; die App-Dienste verbinden sich selbst neu.
+Spätestens nach 5 Minuten (`archive_timeout`) liegt in `wal/` eine `*.gz`, und `failed_count` bleibt 0.
+
+**7. Erstes Basis-Backup ziehen** (danach macht es der Timer), Dauer notieren:
 
 ```bash
-docker exec voltpilot-timescaledb-1 psql -U voltpilot -d voltpilot -c "SELECT * FROM pg_stat_archiver"
-ls /srv/backup/voltpilot-db/wal/      # spaetestens nach 5 min (archive_timeout) liegt hier ein *.gz
+time /srv/docker/voltpilot/tools/backup/vp-db-backup.sh
 ```
 
-**4. Erstes Basis-Backup ziehen** (danach macht es der Timer):
+**8. Timer installieren**, samt Export des Sicherungsalters und seinem Textfile-Verzeichnis:
 
 ```bash
-/srv/docker/voltpilot/tools/backup/vp-db-backup.sh
-```
-
-**5. Timer installieren:**
-
-```bash
-sudo cp /srv/docker/voltpilot/tools/backup/systemd/vp-db-backup.{service,timer} /etc/systemd/system/
-sudo cp /srv/docker/voltpilot/tools/backup/systemd/vp-db-backup-check.{service,timer} /etc/systemd/system/
-sudo systemctl daemon-reload
-sudo systemctl enable --now vp-db-backup.timer vp-db-backup-check.timer
+install -d -m 0755 /var/lib/node_exporter/textfile_collector
+cp /srv/docker/voltpilot/tools/backup/systemd/vp-db-backup*.service /srv/docker/voltpilot/tools/backup/systemd/vp-db-backup*.timer /etc/systemd/system/
+systemctl daemon-reload
+systemctl enable --now vp-db-backup.timer vp-db-backup-check.timer vp-db-backup-metrics.timer
+systemctl start vp-db-backup-metrics.service
 systemctl list-timers 'vp-db-*'
+cat /var/lib/node_exporter/textfile_collector/voltpilot_sicherung.prom
+/srv/docker/voltpilot/tools/backup/vp-db-backup-check.sh
 ```
 
-Cron-Alternative (falls Timer unerwünscht), in `/etc/cron.d/vp-db-backup`:
+Die Basissicherung läuft um 22:40 Uhr deutscher Zeit (`Europe/Berlin` steht im Timer, die VM läuft in UTC).
+
+Cron-Alternative (falls Timer unerwünscht), in `/etc/cron.d/vp-db-backup`, in der Uhr der VM (UTC; 21:40 ist 22:40 Uhr im Winter und 23:40 im Sommer):
 
 ```
-40 2 * * * root /srv/docker/voltpilot/tools/backup/vp-db-backup.sh >> /var/log/vp-db-backup.log 2>&1
+40 21 * * * root /srv/docker/voltpilot/tools/backup/vp-db-backup.sh >> /var/log/vp-db-backup.log 2>&1
 15 * * * * root /srv/docker/voltpilot/tools/backup/vp-db-backup-check.sh >> /var/log/vp-db-backup-check.log 2>&1
 ```
 
@@ -192,27 +272,38 @@ tools/backup/vp-db-backup.sh
 
 Danach im Portal stichprobenartig prüfen (Login, eine Anlage, Historie); die Edge-Geräte puffern per Store-and-forward und spielen die Ausfallzeit von selbst nach (Ingest ist idempotent je (device, time)).
 
-### Fall B: "oops" - Datenpanne, Stand von vorhin zurückholen (PITR)
+### Fall B: "oops" - Datenpanne, Stand von vorhin zurückholen (PITR), auch die Rückspielprobe
 
-Erst auf ein **Probe-Volume** herstellen und ansehen, dann entscheiden - nie direkt über die Live-DB:
+Erst in einen **leeren Probe-Ordner auf dem Sicherungsspeicher** herstellen und ansehen, dann entscheiden - nie direkt über die Live-DB.
+Die Platte der VM reicht für eine zweite Kopie der Datenbank nicht.
 
 ```bash
 # Backup-Stand VOR dem Unglueck waehlen (Liste ansehen):
 ls /srv/backup/voltpilot-db/base/
 
-tools/backup/vp-db-restore.sh --backup /srv/backup/voltpilot-db \
+time /srv/docker/voltpilot/tools/backup/vp-db-restore.sh --backup /srv/backup/voltpilot-db \
   --from 20260831T024000Z \
   --target-time '2026-08-31 14:31:00+00' \
-  --dest-volume restore-probe --yes
+  --dest-dir /srv/backup/rueckspielprobe --timeout 7200 --yes
 
-# Ansehen (Wegwerf-Container auf dem Probe-Volume):
-docker run -d --name restore-probe -e POSTGRES_PASSWORD=egal \
-  -v restore-probe:/var/lib/postgresql/data timescale/timescaledb:2.17.2-pg16
-docker exec restore-probe psql -U voltpilot -d voltpilot -c "..."
-docker rm -f restore-probe
+# Ansehen: Wegwerf-Container ohne Netz und ohne Hintergrund-Jobs (sonst
+# veraendern Retention und Verdichtung die Kopie):
+docker run -d --name vp-probe --network none -v /srv/backup/rueckspielprobe:/var/lib/postgresql/data \
+  timescale/timescaledb:2.17.2-pg16 postgres -c timescaledb.max_background_workers=0
+docker exec vp-probe psql -U voltpilot -d voltpilot -c "..."
+
+# Aufraeumen:
+docker rm -f vp-probe
+rm -rf /srv/backup/rueckspielprobe
 ```
 
-Ist der Stand der richtige, weiter wie Fall A ab Schritt 1 (mit denselben `--from`/`--target-time`-Argumenten in Schritt 4; das Probe-Volume vorher wegräumen: `docker volume rm restore-probe`).
+Zum Vergleich dieselben Abfragen auf der Kopie und auf der laufenden Datenbank stellen: den Flyway-Stand
+(`SELECT version, checksum, installed_on FROM flyway_schema_history ORDER BY installed_rank`) und Zeilenzahlen
+großer Tabellen für ein abgeschlossenes Fenster vor dem Zielzeitpunkt, über `received_at`, damit nachgelieferte
+Messwerte die Zahlen nicht verschieben.
+Die Übung trägt die Crew nach [`bewertung/uebungen/`](bewertung/uebungen/README.md) ein.
+
+Ist der Stand der richtige, weiter wie Fall A ab Schritt 1 (mit denselben `--from`/`--target-time`-Argumenten in Schritt 4; vorher die Probe wie oben aufräumen).
 `--target-time` mit Zeitzonen-Offset angeben; der Zeitpunkt muss **nach** dem Ende des gewählten Basis-Backups liegen.
 
 ### Fall C: VM komplett verloren
@@ -279,6 +370,7 @@ Nach einem reinen TimescaleDB-PITR können in Keycloak Benutzer existieren, dere
 - **RPO (maximaler Datenverlust) ~5 min:** `archive_timeout=300` erzwingt spätestens alle 5 min ein archiviertes Segment. Verlust betrifft nur die Zeit zwischen letzter Archivierung und Ausfall - und Telemetrie spielen die Edge-Geräte aus ihrem eigenen Puffer nach, sobald der Ingest wieder läuft (48-h-Ring je Gerät); endgültig verloren ist im Normalfall nur, was weder archiviert noch edge-gepuffert war (z. B. die letzten Minuten Fahrplan-/Registry-Schreibvorgänge).
 - **Restore-Fenster wächst mit der DB:** Entpacken des Basis-Backups + WAL-Replay laufen mit Platten-/CPU-Geschwindigkeit. Größenordnung: zweistellige GB = Minuten; 1 TB = eher 2-6 h (gzip-Entpacken ist single-threaded ~100-300 MB/s, dazu Replay des Tages-WAL). Bei TB-Skala das Restore-Fenster gegen die Anforderungen halten und ggf. auf häufigere Basis-Backups (kleineres Replay-Fenster) oder einen Standby umsteigen - siehe Ausblick.
 - **Backup-Fenster:** `pg_basebackup` läuft online (kein Lock, `--checkpoint=fast`), kostet aber Lese-I/O über die ganze DB. Bei TB-Skala den Timer in ein ruhiges Fenster legen und mit `ionice`/`nice` drosseln, falls nötig.
+- **Netzfreigabe als Sicherungsspeicher:** ist der Speicher-Server nicht erreichbar, steht die Archivierung (`hard`-Mount: der Schreiber wartet), die Datenbank läuft weiter und `pg_wal` wächst auf der Platte der VM. Bei rund 10 GB WAL am Tag und wenigen GB Luft bleibt etwa ein Tag, um zu handeln; der Alterscheck meldet die Stockung.
 - **Gleiche Platte = halber Schutz:** liegt `DB_BACKUP_DIR` auf derselben Platte wie `/var/lib/docker`, schützt das Backup gegen Software-/Bedienfehler, nicht gegen Plattenausfall. **Außer-Haus-Kopie ist nicht Teil dieses Inkrements** - empfohlen: `rsync`/restic des Backup-Verzeichnisses auf einen zweiten Host oder S3 (die tar.gz-Basis-Backups + WAL-Dateien sind dafür ideal, weil append-only bis auf die Rotation).
 - **Ein Archiv gehört genau einem Cluster:** nie zwei Datenbanken in dasselbe `DB_BACKUP_DIR/wal` archivieren lassen (`archive-wal.sh` verweigert Überschreiben mit abweichendem Inhalt laut - dieser Fehlerfall bedeutet genau das).
 - **`monitoring`/Metriken:** der Alterscheck ist ein Kommando + Timer, kein Prometheus-Export. Wenn die §6.3-Monitoring-Lücken (Skalierungs-Gutachten) angegangen werden, gehört `letztes Backup-Alter` als Gauge dazu; bis dahin ist `systemctl --failed` der Alarm.

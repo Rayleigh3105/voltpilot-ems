@@ -27,8 +27,9 @@
 # Container-Postgres (uid 70) gehoeren - sonst schlaegt archive_command fehl
 # und pg_wal waechst, bis die Platte voll ist:
 #   sudo install -d -o 70 -g 70 ${DB_BACKUP_DIR}/{base,wal,keycloak}
-# Danach `docker compose -f docker-compose.prod.yml up -d` (timescaledb wird
-# einmal neu erstellt - kurzer DB-Neustart). Der Alterscheck
+# Danach `docker compose -f docker-compose.prod.yml up -d --no-deps timescaledb`
+# (nur timescaledb wird einmal neu erstellt - kurzer DB-Neustart; nie ohne
+# Dienstnamen, sonst starten auch stillgelegte Dienste). Der Alterscheck
 # tools/backup/vp-db-backup-check.sh alarmiert, wenn die Archivierung danach
 # nicht laeuft.
 # =============================================================================

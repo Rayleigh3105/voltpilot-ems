@@ -1,11 +1,12 @@
-# Taeglich 02:40 lokaler VM-Zeit (+ bis 15 min Zufallsversatz): nach dem
-# ENTSO-E-/Collector-Abendgeschaeft, vor dem Morgenverkehr. Persistent=true
-# holt einen wegen ausgeschalteter VM verpassten Lauf beim Boot nach.
+# Taeglich 22:40 Uhr deutscher Zeit (+ bis 15 min Zufallsversatz). Die Zone
+# steht im Ausdruck, weil die VM in UTC laeuft; die naechtlichen Proxmox-Laeufe
+# und das Morgengeschaeft bleiben so mit Abstand. Persistent=true holt einen
+# wegen ausgeschalteter VM verpassten Lauf beim Boot nach.
 [Unit]
 Description=Daily VoltPilot DB backup
 
 [Timer]
-OnCalendar=*-*-* 02:40:00
+OnCalendar=*-*-* 22:40:00 Europe/Berlin
 RandomizedDelaySec=15m
 Persistent=true
 
