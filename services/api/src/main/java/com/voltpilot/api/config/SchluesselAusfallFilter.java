@@ -18,7 +18,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
  * <p>Spring macht daraus eine {@link AuthenticationServiceException}, die der
  * BearerTokenAuthenticationFilter bewusst weiterwirft (Serverfehler, kein 401) - ohne diesen
  * Filter davor wäre das ein 500. 503 mit {@code Retry-After} sagt dem Portal, dass es nach
- * kurzer Zeit dasselbe Token noch einmal senden soll; ein 401 wäre falsch, denn das Token ist
+ * kurzer Zeit dasselbe Token noch einmal senden kann; ein 401 wäre falsch, denn das Token ist
  * nicht ungültig. Jede andere Ausnahme läuft unverändert weiter.
  */
 public class SchluesselAusfallFilter extends OncePerRequestFilter {

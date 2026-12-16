@@ -41,7 +41,13 @@ import org.springframework.web.context.WebApplicationContext;
  * Durch die echte Sicherheitskette, mit Keycloak als abschaltbarem Schlüsselserver. Die Reihenfolge
  * ist Teil des Ablaufs: erst laufend, dann abgeschaltet.
  */
-@SpringBootTest(classes = AnmeldungAusfallApiTest.AnmeldungTestApp.class, properties = "voltpilot.security.oidc.enabled=true")
+@SpringBootTest(classes = AnmeldungAusfallApiTest.AnmeldungTestApp.class, properties = {
+    "voltpilot.security.oidc.enabled=true",
+    // Gültigkeit der Schlüssel auf 3 s statt 5 min, damit der Ablauf des Zwischenspeichers im Test durchlaufen wird.
+    "voltpilot.security.oidc.jwks.gueltigkeit=PT3S",
+    "voltpilot.security.oidc.jwks.vorlauf=PT0.3S",
+    "voltpilot.security.oidc.jwks.verbindungs-zeitgrenze=PT0.5S",
+    "voltpilot.security.oidc.jwks.lese-zeitgrenze=PT0.5S"})
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 class AnmeldungAusfallApiTest {
 
@@ -102,8 +108,11 @@ class AnmeldungAusfallApiTest {
     @Order(2)
     void nachAbschaltenVonKeycloakBleibtEinGueltigesTokenGueltig() throws Exception {
         KEYCLOAK.abschalten();
+        // Über die Gültigkeit der Schlüssel (3 s) hinaus: die Vorgabe von Spring scheiterte hier mit 500.
+        Thread.sleep(5_000);
 
         assertThat(status(gueltig())).isEqualTo(200);
+        assertThat(registry.counter(AnmeldungSchluesselConfig.ABRUF_FEHLER).count()).isGreaterThan(0);
     }
 
     @Test

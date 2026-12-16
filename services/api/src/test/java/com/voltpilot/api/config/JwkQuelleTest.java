@@ -10,7 +10,9 @@ import java.time.Duration;
 import java.time.Instant;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.oauth2.jwt.BadJwtException;
-import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.jwt.JwtValidators;
+import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtException;
 
 /**
@@ -24,11 +26,28 @@ class JwkQuelleTest {
     private static final Duration GUELTIGKEIT = Duration.ofSeconds(3);
     private static final Duration VORLAUF = Duration.ofMillis(300);
 
-    private static JwtDecoder decoder(AnmeldungSchluessel keycloak, Duration toleranz, SimpleMeterRegistry reg)
-            throws Exception {
-        return AnmeldungSchluesselConfig.baue(reg, AnmeldungSchluessel.AUSSTELLER, keycloak.jwkSetUri(),
-                toleranz, Duration.ofMillis(500), Duration.ofMillis(500), GUELTIGKEIT, VORLAUF,
-                Duration.ofMillis(200));
+    /** Der Decoder wie Spring Boot ihn baut (Schlüsselquelle eingesetzt, Standardprüfung mit Aussteller). */
+    private static final class Pruefer implements AutoCloseable {
+        private final AnmeldungSchluesselConfig.SchluesselQuelle quelle;
+        private final NimbusJwtDecoder decoder;
+
+        Pruefer(AnmeldungSchluessel keycloak, Duration toleranz, SimpleMeterRegistry reg) {
+            quelle = new AnmeldungSchluesselConfig.SchluesselQuelle(reg, keycloak.jwkSetUri(), toleranz,
+                    Duration.ofMillis(500), Duration.ofMillis(500), GUELTIGKEIT, VORLAUF);
+            NimbusJwtDecoder.JwkSetUriJwtDecoderBuilder builder = NimbusJwtDecoder.withJwkSetUri(keycloak.jwkSetUri());
+            quelle.customize(builder);
+            decoder = builder.build();
+            decoder.setJwtValidator(JwtValidators.createDefaultWithIssuer(AnmeldungSchluessel.AUSSTELLER));
+        }
+
+        Jwt decode(String token) {
+            return decoder.decode(token);
+        }
+
+        @Override
+        public void close() throws Exception {
+            quelle.destroy();
+        }
     }
 
     private static double fehler(SimpleMeterRegistry reg) {
@@ -39,8 +58,7 @@ class JwkQuelleTest {
     void keycloakWegNachAblaufDesZwischenspeichersPruftWeiterMitDemZuletztGeholtenSchluessel() throws Exception {
         RSAKey schluessel = AnmeldungSchluessel.neuerSchluessel();
         SimpleMeterRegistry reg = new SimpleMeterRegistry();
-        try (AnmeldungSchluessel keycloak = new AnmeldungSchluessel(true, schluessel)) {
-            JwtDecoder decoder = decoder(keycloak, Duration.ofHours(1), reg);
+        try (AnmeldungSchluessel keycloak = new AnmeldungSchluessel(true, schluessel); Pruefer decoder = new Pruefer(keycloak, Duration.ofHours(1), reg)) {
             String token = AnmeldungSchluessel.token(schluessel, AnmeldungSchluessel.AUSSTELLER,
                     Instant.now().plusSeconds(300));
             assertThat(decoder.decode(token).getSubject()).isEqualTo("nutzer-1");
@@ -58,8 +76,7 @@ class JwkQuelleTest {
     void keycloakWegOhneGeholteSchluesselIstEinAusfallKeinUngueltigesToken() throws Exception {
         RSAKey schluessel = AnmeldungSchluessel.neuerSchluessel();
         SimpleMeterRegistry reg = new SimpleMeterRegistry();
-        try (AnmeldungSchluessel keycloak = new AnmeldungSchluessel(false, schluessel)) {
-            JwtDecoder decoder = decoder(keycloak, Duration.ofHours(1), reg);
+        try (AnmeldungSchluessel keycloak = new AnmeldungSchluessel(false, schluessel); Pruefer decoder = new Pruefer(keycloak, Duration.ofHours(1), reg)) {
             String token = AnmeldungSchluessel.token(schluessel, AnmeldungSchluessel.AUSSTELLER,
                     Instant.now().plusSeconds(300));
 
@@ -74,8 +91,7 @@ class JwkQuelleTest {
     @Test
     void ueberDieAusfalltoleranzHinausGiltDerAlteSchluesselNichtMehr() throws Exception {
         RSAKey schluessel = AnmeldungSchluessel.neuerSchluessel();
-        try (AnmeldungSchluessel keycloak = new AnmeldungSchluessel(true, schluessel)) {
-            JwtDecoder decoder = decoder(keycloak, Duration.ofSeconds(2), new SimpleMeterRegistry());
+        try (AnmeldungSchluessel keycloak = new AnmeldungSchluessel(true, schluessel); Pruefer decoder = new Pruefer(keycloak, Duration.ofSeconds(2), new SimpleMeterRegistry())) {
             String token = AnmeldungSchluessel.token(schluessel, AnmeldungSchluessel.AUSSTELLER,
                     Instant.now().plusSeconds(300));
             decoder.decode(token);
@@ -91,15 +107,12 @@ class JwkQuelleTest {
     void schluesselwechselLostEinenNeuenAbrufAus() throws Exception {
         RSAKey alt = AnmeldungSchluessel.neuerSchluessel();
         RSAKey neu = AnmeldungSchluessel.neuerSchluessel();
-        try (AnmeldungSchluessel keycloak = new AnmeldungSchluessel(true, alt)) {
-            JwtDecoder decoder = decoder(keycloak, Duration.ofHours(1), new SimpleMeterRegistry());
+        try (AnmeldungSchluessel keycloak = new AnmeldungSchluessel(true, alt); Pruefer decoder = new Pruefer(keycloak, Duration.ofHours(1), new SimpleMeterRegistry())) {
             decoder.decode(AnmeldungSchluessel.token(alt, AnmeldungSchluessel.AUSSTELLER,
                     Instant.now().plusSeconds(300)));
             int vorher = keycloak.abrufe();
 
             keycloak.veroeffentliche(alt, neu);
-            // Die Abrufsperre gegen erfundene Kennungen (30 s) gilt erst ab dem ersten Abruf; der
-            // vorausschauende Abruf zählt nicht dazu, sonst bliebe der Wechsel bis zu 30 s unerkannt.
             String mitNeuemSchluessel = AnmeldungSchluessel.token(neu, AnmeldungSchluessel.AUSSTELLER,
                     Instant.now().plusSeconds(300));
 
@@ -109,10 +122,26 @@ class JwkQuelleTest {
     }
 
     @Test
+    void nieVeroeffentlichteSchluesselkennungenBleibenBeiGesundemKeycloakEin401NichtEin503() throws Exception {
+        RSAKey bekannt = AnmeldungSchluessel.neuerSchluessel();
+        try (AnmeldungSchluessel keycloak = new AnmeldungSchluessel(true, bekannt);
+                Pruefer decoder = new Pruefer(keycloak, Duration.ofHours(1), new SimpleMeterRegistry())) {
+            decoder.decode(AnmeldungSchluessel.token(bekannt, AnmeldungSchluessel.AUSSTELLER,
+                    Instant.now().plusSeconds(300)));
+
+            for (int i = 0; i < 5; i++) {
+                RSAKey erfunden = AnmeldungSchluessel.neuerSchluessel();
+                String token = AnmeldungSchluessel.token(erfunden, AnmeldungSchluessel.AUSSTELLER,
+                        Instant.now().plusSeconds(300));
+                assertThatThrownBy(() -> decoder.decode(token)).isInstanceOf(BadJwtException.class);
+            }
+        }
+    }
+
+    @Test
     void abgelaufenFalscherAusstellerUndFalscheSignaturBleibenUngueltigAuchWennKeycloakWegIst() throws Exception {
         RSAKey schluessel = AnmeldungSchluessel.neuerSchluessel();
-        try (AnmeldungSchluessel keycloak = new AnmeldungSchluessel(true, schluessel)) {
-            JwtDecoder decoder = decoder(keycloak, Duration.ofHours(1), new SimpleMeterRegistry());
+        try (AnmeldungSchluessel keycloak = new AnmeldungSchluessel(true, schluessel); Pruefer decoder = new Pruefer(keycloak, Duration.ofHours(1), new SimpleMeterRegistry())) {
             decoder.decode(AnmeldungSchluessel.token(schluessel, AnmeldungSchluessel.AUSSTELLER,
                     Instant.now().plusSeconds(300)));
             keycloak.abschalten();
