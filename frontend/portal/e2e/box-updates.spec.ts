@@ -252,6 +252,9 @@ test('Geräte-Liste: „Nicht bei Kunden" - Gruppen, „Alle löschen" nur mit R
   await expect(rest.getByText('VP-5566-ZQTF')).toBeVisible();
   await rest.getByRole('button', { name: /Unbekannte Anmeldungen/ }).click();
   await expect(rest).toContainText('zuletzt gehört vor');
+  // Die Zeit-Spalte endet in jeder Zeile an derselben Stelle, auch in Zeilen ohne Löschmenü.
+  const rechts = await rest.locator('[data-gruppe="unbekannt"] li .vp-gl-eintrag').evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().right)));
+  expect(new Set(rechts).size, `rechte Kanten der Zeilen: ${rechts}`).toBe(1);
   await rest.getByRole('button', { name: /^Alle \d+ löschen$/ }).click();
   const dialog = page.getByRole('dialog');
   await expect(dialog).toContainText('Das lässt sich nicht rückgängig machen');

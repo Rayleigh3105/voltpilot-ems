@@ -428,13 +428,16 @@ function RestReihe({ z, onOpen, onLoeschenAnfragen }: {
             {pendingErreichbarText(z.erreichbar)}</span>
           : <span />}
       </span>
-      {z.loeschen && (
-        <span className="vp-gl-menue">
+      <span className="vp-gl-menue">
+        {z.loeschen ? (
           <RowMenu label={`Aktionen für ${z.ref}`} items={[
             { label: 'Box löschen', icon: 'trash', danger: true, onClick: () => onLoeschenAnfragen(z.loeschen!) },
           ]} />
-        </span>
-      )}
+        ) : (
+          /* Platzhalter in der Breite der Taste (36 px, am Telefon 44 px): ohne ihn rutscht die Zeit-Spalte von Zeilen ohne Menü nach rechts. */
+          <span className="vp-rowmenu-btn" aria-hidden="true" style={{ visibility: 'hidden' }} />
+        )}
+      </span>
     </li>
   );
 }

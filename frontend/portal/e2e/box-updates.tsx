@@ -306,6 +306,9 @@ Object.assign(adminApi, {
   listPendingEnrollments: async () => [
     { externalRef: 'edge-xyz234q', deviceInfo: 'Box im Lager', csrUpdatedAt: now,
       everIssued: false, issuedAt: null, werkstattAbnahmeAm: null },
+    // Schon einmal verbunden: bleibt in „Unbekannte Anmeldungen", hat aber kein Löschmenü.
+    { externalRef: 'edge-zrt555v', deviceInfo: null, csrUpdatedAt: vor(3 * 24 * 3600_000),
+      everIssued: true, issuedAt: vor(3 * 24 * 3600_000), werkstattAbnahmeAm: null },
     { externalRef: 'edge-wrk88z2k', deviceInfo: null, csrUpdatedAt: vor(2 * 24 * 3600_000 + 60_000),
       everIssued: false, issuedAt: null, werkstattAbnahmeAm: vor(10 * 24 * 3600_000) },
     { externalRef: 'edge-cyhchfr', deviceInfo: null, csrUpdatedAt: vor(8 * MIN),
