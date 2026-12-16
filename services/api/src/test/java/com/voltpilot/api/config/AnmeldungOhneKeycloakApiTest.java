@@ -78,7 +78,6 @@ class AnmeldungOhneKeycloakApiTest {
 
         assertThat(antwort.getStatus()).isEqualTo(503);
         assertThat(antwort.getHeader("Retry-After")).isEqualTo("5");
-        // Der Browser liest den Körper immer als UTF-8; MockHttpServletResponse läse ISO-8859-1 und verdeckte den Fehler.
         assertThat(new String(antwort.getContentAsByteArray(), java.nio.charset.StandardCharsets.UTF_8))
                 .contains("\"code\":\"anmeldung_voruebergehend_nicht_pruefbar\"")
                 .contains("Die Anmeldung kann gerade nicht geprüft werden.");
