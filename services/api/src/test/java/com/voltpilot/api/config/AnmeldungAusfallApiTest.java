@@ -29,6 +29,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestMethodOrder;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
@@ -41,6 +42,8 @@ import org.springframework.web.context.WebApplicationContext;
  * Durch die echte Sicherheitskette, mit Keycloak als abschaltbarem Schlüsselserver. Die Reihenfolge
  * ist Teil des Ablaufs: erst laufend, dann abgeschaltet.
  */
+// Der Kontext schließt mit der Klasse die Schlüsselquelle, sonst riefe er bis zum Ende der JVM einen toten Port ab.
+@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 @SpringBootTest(classes = AnmeldungAusfallApiTest.AnmeldungTestApp.class, properties = {
     "voltpilot.security.oidc.enabled=true",
     // Gültigkeit der Schlüssel auf 3 s statt 5 min, damit der Ablauf des Zwischenspeichers im Test durchlaufen wird.

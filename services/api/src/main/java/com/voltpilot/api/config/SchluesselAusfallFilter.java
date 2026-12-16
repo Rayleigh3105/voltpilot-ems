@@ -39,7 +39,7 @@ public class SchluesselAusfallFilter extends OncePerRequestFilter {
             response.setStatus(HttpServletResponse.SC_SERVICE_UNAVAILABLE);
             response.setHeader("Retry-After", "5");
             response.setContentType("application/json");
-            response.getWriter().write("{\"fehler\":\"anmeldung_voruebergehend_nicht_pruefbar\"}");
+            response.getWriter().write("{\"code\":\"anmeldung_voruebergehend_nicht_pruefbar\",\"message\":\"Die Anmeldung kann gerade nicht geprüft werden. Bitte gleich noch einmal versuchen.\"}");
         }
     }
 

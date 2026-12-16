@@ -12,6 +12,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -23,6 +24,8 @@ import org.springframework.web.context.WebApplicationContext;
  * Auftrag: Kann die API wirklich nicht prüfen, antwortet sie 503 statt 500, und der Abruffehler hat
  * eine Kennzahl. Hier war Keycloak seit dem Start der API nie erreichbar, es gibt keinen Schlüssel.
  */
+// Der Kontext schließt mit der Klasse die Schlüsselquelle, sonst riefe er bis zum Ende der JVM einen toten Port ab.
+@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 @SpringBootTest(classes = AnmeldungAusfallApiTest.AnmeldungTestApp.class, properties = "voltpilot.security.oidc.enabled=true")
 class AnmeldungOhneKeycloakApiTest {
 
@@ -76,6 +79,7 @@ class AnmeldungOhneKeycloakApiTest {
 
         assertThat(antwort.getStatus()).isEqualTo(503);
         assertThat(antwort.getHeader("Retry-After")).isEqualTo("5");
+        assertThat(antwort.getContentAsString()).contains("\"code\":\"anmeldung_voruebergehend_nicht_pruefbar\"", "\"message\"");
         assertThat(registry.counter(AnmeldungSchluesselConfig.ABRUF_FEHLER).count()).isGreaterThan(vorher);
     }
 
