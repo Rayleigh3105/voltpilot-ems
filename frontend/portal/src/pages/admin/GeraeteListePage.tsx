@@ -428,7 +428,7 @@ function RestReihe({ z, onOpen, onLoeschenAnfragen }: {
             {pendingErreichbarText(z.erreichbar)}</span>
           : <span />}
       </span>
-      <span className="vp-gl-menue">
+      <span className={z.loeschen ? 'vp-gl-menue' : 'vp-gl-menue vp-gl-menue-leer'}>
         {z.loeschen ? (
           <RowMenu label={`Aktionen für ${z.ref}`} items={[
             { label: 'Box löschen', icon: 'trash', danger: true, onClick: () => onLoeschenAnfragen(z.loeschen!) },

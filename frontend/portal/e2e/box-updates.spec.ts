@@ -255,6 +255,14 @@ test('Geräte-Liste: „Nicht bei Kunden" - Gruppen, „Alle löschen" nur mit R
   // Die Zeit-Spalte endet in jeder Zeile an derselben Stelle, auch in Zeilen ohne Löschmenü.
   const rechts = await rest.locator('[data-gruppe="unbekannt"] li .vp-gl-eintrag').evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().right)));
   expect(new Set(rechts).size, `rechte Kanten der Zeilen: ${rechts}`).toBe(1);
+  // Auch der freie Platz am rechten Rand einer Zeile ohne Menü öffnet die Geräteakte.
+  const treffer = await rest.locator('[data-gruppe="unbekannt"] li').filter({ hasText: 'edge-zrt555v' }).evaluate((li) => {
+    li.scrollIntoView({ block: 'center' });
+    const r = li.querySelector('.vp-gl-menue')!.getBoundingClientRect();
+    const el = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    return el?.className ?? '';
+  });
+  expect(treffer).toContain('vp-gl-oeffnen');
   await rest.getByRole('button', { name: /^Alle \d+ löschen$/ }).click();
   const dialog = page.getByRole('dialog');
   await expect(dialog).toContainText('Das lässt sich nicht rückgängig machen');

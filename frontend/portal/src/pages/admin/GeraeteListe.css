@@ -115,6 +115,8 @@
 .vp-gl-eintrag .offline { color: var(--vp-industry-end); font-size: 13px; }
 /* Über dem Zeilen-Knopf, damit das Menü selbst klickbar bleibt. */
 .vp-gl-menue { position: relative; z-index: 1; flex: none; }
+/* Der leere Platzhalter hält nur die Spalte; Klicks darauf gehören der Zeile (Geräteakte öffnen). */
+.vp-gl-menue-leer { pointer-events: none; }
 .vp-gl-weitere { font: inherit; font-size: 14px; font-weight: 600; width: 100%; min-height: 44px; background: none; border: 0; border-top: 1px solid var(--vp-border); cursor: pointer; color: var(--vp-link); }
 
 @container vp-gl (max-width: 640px) {
