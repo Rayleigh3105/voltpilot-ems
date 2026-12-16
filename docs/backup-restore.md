@@ -75,7 +75,9 @@ Andere Werte: `vp-db-backup.sh --keep-daily N --keep-weekly M --weekly-dow D` (i
 
 **Dienstnamen und Compose-Datei:** Auf der Prod-VM (192.168.178.128) laufen neben dem Compose-Projekt noch stillgelegte Alt-Container.
 Jeder `up`/`down` in dieser Anleitung nennt deshalb die Dienste, nie das ganze Projekt.
-Welche Compose-Datei dort gilt, vor dem ersten Befehl lesen und den Dateinamen in allen Befehlen anpassen (hier `docker-compose.prod.yml`):
+Auf dieser VM gilt `/srv/docker/voltpilot/docker-compose.yml` (gelesen am 16.12.2026), eine örtlich geänderte Fassung der Produktionsdatei.
+Alle Befehle dieser Anleitung für die VM nennen deshalb `docker-compose.yml`; im Repo selbst ist eine Datei dieses Namens der Dev-Stack.
+Vor dem ersten Befehl gegenlesen:
 
 ```bash
 docker inspect voltpilot-timescaledb-1 --format '{{index .Config.Labels "com.docker.compose.project.config_files"}}'
@@ -117,22 +119,40 @@ Ohne den leeren Ordner könnte Docker ihn nicht anlegen, und die Datenbank blieb
 Wird die Freigabe erst nach dem Start des Containers eingehängt, sieht er sie nicht; dann `pct reboot 20260701`.
 `pct set -mp0` braucht sonst keinen Neustart, und Proxmox sichert den Inhalt eines solchen Ordners nicht mit der VM.
 
-**2. Sicherungsdateien holen, ohne `git pull`.**
-Ein `git pull` brächte eine neuere `docker-compose.prod.yml`, die in `.env` Werte verlangt, die dort noch fehlen; dann scheitert jeder `docker compose`-Befehl.
-Deshalb kommen nur zwei Ordner und eine Zeile:
+**2. Sicherungsdateien kopieren, ohne `git pull`.**
+Ein `git pull` brächte neuere Compose-Dateien, die in `.env` Werte verlangen, die dort noch fehlen; dann scheitert jeder `docker compose`-Befehl.
+Die VM hat außerdem keine Anmeldung am Git-Server, auch `git fetch` scheitert dort.
+Deshalb kommen nur zwei Ordner von einem Rechner mit aktuellem Checkout, dazu eine Zeile.
+
+Auf diesem Rechner, im Checkout:
+
+```bash
+git fetch origin main
+git archive --format=tar.gz -o vp-sicherung.tar.gz origin/main tools/backup infra/prod/backup
+scp vp-sicherung.tar.gz root@192.168.178.128:/tmp/
+```
+
+Auf der VM zuerst prüfen, dass die Compose-Datei zum laufenden Container passt:
 
 ```bash
 cd /srv/docker/voltpilot
-git fetch origin main
-git restore --source=FETCH_HEAD --worktree -- tools/backup infra/prod/backup
-docker compose -f docker-compose.prod.yml config timescaledb | grep -v PASSWORD > /tmp/vp-timescaledb-vorher.yml
-cp -p docker-compose.prod.yml docker-compose.prod.yml.vor-sicherung
-sed -i '\#path: ./infra/prod/dataplane/#a\  - path: ./infra/prod/backup/${DB_BACKUP:-disabled}.yml' docker-compose.prod.yml
-grep -n -A8 '^include:' docker-compose.prod.yml
+docker compose -f docker-compose.yml up -d --no-deps --dry-run timescaledb
+```
+
+Das ist ein Probelauf und ändert nichts, auch wenn manche Compose-Versionen ihn nicht als `DRY-RUN` kennzeichnen.
+Die Ausgabe muss `timescaledb-1  Running` zeigen.
+Steht dort `Recreate`, weicht die Datei schon jetzt vom Container ab: nicht weitermachen.
+
+```bash
+tar -xzf /tmp/vp-sicherung.tar.gz
+docker compose -f docker-compose.yml config timescaledb | grep -v PASSWORD > /tmp/vp-timescaledb-vorher.yml
+cp -p docker-compose.yml docker-compose.yml.vor-sicherung
+sed -i '\#path: ./infra/prod/dataplane/#a\  - path: ./infra/prod/backup/${DB_BACKUP:-disabled}.yml' docker-compose.yml
+grep -n -A8 '^include:' docker-compose.yml
 ```
 
 Die `sed`-Zeile nur ausführen, wenn die Datei noch keine Zeile mit `infra/prod/backup/` hat.
-Ein späterer `git pull` verlangt, diese Änderungen vorher beiseitezulegen: `git stash push -u -- tools/backup infra/prod/backup docker-compose.prod.yml`.
+Ein späterer `git pull` verlangt, diese Änderungen vorher beiseitezulegen: `git stash push -u -- tools/backup infra/prod/backup docker-compose.yml`.
 
 **3. Verzeichnisse anlegen** (uid 70 = der Postgres-Benutzer im Alpine-Container):
 
@@ -156,7 +176,7 @@ printf '\nDB_BACKUP=enabled\nDB_BACKUP_DIR=/srv/backup/voltpilot-db\n' >> .env
 **5. Aufgelösten Dienst prüfen:**
 
 ```bash
-docker compose -f docker-compose.prod.yml config timescaledb | grep -v PASSWORD | diff /tmp/vp-timescaledb-vorher.yml -
+docker compose -f docker-compose.yml config timescaledb | grep -v PASSWORD | diff /tmp/vp-timescaledb-vorher.yml -
 ```
 
 Neu dürfen nur `command` mit `archive_mode=on`, `archive_command` und `archive_timeout=300` sowie zwei Mounts sein (`/backup` und `vp-archive-wal.sh`).
@@ -166,8 +186,8 @@ Jede andere Zeile heißt: nicht weitermachen.
 
 ```bash
 docker exec voltpilot-timescaledb-1 psql -U voltpilot -d voltpilot -c CHECKPOINT
-docker compose -f docker-compose.prod.yml up -d --no-deps timescaledb
-docker compose -f docker-compose.prod.yml ps timescaledb
+docker compose -f docker-compose.yml up -d --no-deps timescaledb
+docker compose -f docker-compose.yml ps timescaledb
 docker exec voltpilot-timescaledb-1 psql -U voltpilot -d voltpilot -c "SELECT archived_count, failed_count, last_archived_wal, last_archived_time FROM pg_stat_archiver"
 ls /srv/backup/voltpilot-db/wal/
 ```
@@ -240,8 +260,8 @@ cd /srv/docker/voltpilot
 # 1. Laufende Dienste merken und stoppen (die App-Dienste sollen nicht gegen eine
 #    halbe DB schreiben). Bewusst KEIN `down` ohne Dienstnamen: es entfernte auch
 #    Container, die zwar im Projekt stehen, aber stillgelegt bleiben sollen.
-docker compose -f docker-compose.prod.yml ps --services --status running | tee /tmp/vp-dienste.txt
-docker compose -f docker-compose.prod.yml stop $(cat /tmp/vp-dienste.txt)
+docker compose -f docker-compose.yml ps --services --status running | tee /tmp/vp-dienste.txt
+docker compose -f docker-compose.yml stop $(cat /tmp/vp-dienste.txt)
 
 # 2. Kaputtes Datenvolume beiseite stellen (Beweissicherung; kostet Platz in
 #    DB-Groesse - wenn der Platz fehlt, diesen Schritt bewusst auslassen):
@@ -253,7 +273,7 @@ docker run --rm -v voltpilot_timescale-data:/old:ro -v voltpilot-timescale-broke
 #    (up --no-start legt Volumes an, ohne Container zu starten - so gehoert
 #    das Volume wieder Compose und `up -d` meckert nicht):
 docker volume rm voltpilot_timescale-data
-docker compose -f docker-compose.prod.yml up --no-start timescaledb
+docker compose -f docker-compose.yml up --no-start timescaledb
 
 # 4. Wiederherstellen (juengstes Backup, bis zum Ende des WAL-Archivs):
 tools/backup/vp-db-restore.sh --backup /srv/backup/voltpilot-db \
@@ -261,8 +281,8 @@ tools/backup/vp-db-restore.sh --backup /srv/backup/voltpilot-db \
 
 # 5. Genau die in Schritt 1 gemerkten Dienste starten und pruefen
 #    (kein `up -d` ohne Namen: das startete auch stillgelegte Dienste):
-docker compose -f docker-compose.prod.yml up -d $(cat /tmp/vp-dienste.txt)
-docker compose -f docker-compose.prod.yml ps          # alles healthy?
+docker compose -f docker-compose.yml up -d $(cat /tmp/vp-dienste.txt)
+docker compose -f docker-compose.yml ps          # alles healthy?
 docker exec voltpilot-timescaledb-1 psql -U voltpilot -d voltpilot -c "SELECT count(*) FROM site"
 
 # 6. SOFORT ein frisches Basis-Backup ziehen - der Cluster laeuft jetzt auf
@@ -313,6 +333,7 @@ Voraussetzung: `DB_BACKUP_DIR` liegt auf einer Platte, die den VM-Verlust überl
 1. Neue VM nach `docs/deploy.md` "Erstes Deployment" aufsetzen (git clone, `.env` aus der Passwort-Ablage, MQTT-Zertifikate aus deren Sicherung), aber **noch nichts** starten (kein `up -d`).
 2. Backup-Platte/Kopie einhängen (z. B. wieder als `/srv/backup/voltpilot-db`).
 3. `docker compose -f docker-compose.prod.yml up --no-start timescaledb`, dann Fall A ab Schritt 4.
+   Eine neu aus dem Repo aufgesetzte VM hat die Produktionsdatei unter diesem Namen, auch in den Befehlen aus Fall A und im nächsten Abschnitt.
 4. keycloak-db wiederherstellen (nächster Abschnitt), dann die Datendienste mit Namen starten, die auf der alten VM liefen (`up -d <Dienst> ...`; nie ohne Namen und nie `keycloak`, der läuft im Cluster).
 
 ### keycloak-db wiederherstellen
@@ -342,7 +363,7 @@ Bis Schritt 3 deshalb keinen Deploy auslösen und nichts in gitops `main` mergen
 
 ```bash
 cd /srv/docker/voltpilot
-docker compose -f docker-compose.prod.yml up -d --no-deps keycloak-db   # laeuft auf der Prod-VM schon; legt ihn auf einer neuen VM an
+docker compose -f docker-compose.yml up -d --no-deps keycloak-db   # laeuft auf der Prod-VM schon; legt ihn auf einer neuen VM an
 docker exec -i voltpilot-keycloak-db-1 dropdb  -U keycloak --if-exists keycloak
 docker exec -i voltpilot-keycloak-db-1 createdb -U keycloak keycloak
 docker exec -i voltpilot-keycloak-db-1 pg_restore -U keycloak -d keycloak --no-owner \
