@@ -176,6 +176,9 @@ public class SecurityConfig {
             // admin API can gate Portal-Admins (platform-admin) from Portal-Users.
             .oauth2ResourceServer(oauth2 -> oauth2.jwt(jwt ->
                 jwt.jwtAuthenticationConverter(new KeycloakRealmRoleConverter())))
+            // Vor der Token-Prüfung, damit er deren AuthenticationServiceException (Schlüssel von
+            // Keycloak nicht prüfbar) als 503 statt 500 beantwortet.
+            .addFilterBefore(new SchluesselAusfallFilter(), BearerTokenAuthenticationFilter.class)
             // Firstmate-Leserolle (firstmate-lesen): VOR dem TenantFilter, damit die
             // Lesesicht der Plattform dessen X-Tenant-Id-Umschalter erreicht; die
             // Schranken (nur GET, keine Geheimnis-Route) stehen im Filter selbst.
