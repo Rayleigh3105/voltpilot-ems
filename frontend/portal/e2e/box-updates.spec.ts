@@ -226,6 +226,19 @@ test('Geräte-Liste: Zähl-Felder, Suche und alte ?filter=-Links', async ({ page
   await page.evaluate(() => { window.location.hash = '#/plattform/geraete?filter=werkstatt'; });
   await page.getByRole('button', { name: 'Geräte', exact: true }).click();
   await expect(page.locator('[data-gruppe="werkstatt"] [aria-expanded="true"]')).toBeVisible();
+
+  // Mit dem Werkzeug-Hinweis über der Liste klebt die Kachelreihe nicht am Hinweis (Abstand wie darüber, 16 px).
+  await page.goto('/e2e/box-updates.html');
+  await page.evaluate(() => { window.location.hash = '#/plattform/geraete?werkzeug=flows'; });
+  await page.getByRole('button', { name: 'Geräte', exact: true }).click();
+  const hinweis = page.getByTestId('geraete-liste-werkzeug');
+  await expect(hinweis).toBeVisible();
+  const luecke = await page.evaluate(() => {
+    const a = document.querySelector('[data-testid="geraete-liste-werkzeug"]')!.getBoundingClientRect();
+    const k = document.querySelector('.vp-gl')!.getBoundingClientRect();
+    return k.top - a.bottom;
+  });
+  expect(luecke, 'Abstand zwischen Hinweis und Kachelreihe').toBeGreaterThanOrEqual(15);
 });
 
 test('Geräte-Liste: „Nicht bei Kunden" - Gruppen, „Alle löschen" nur mit Rückfrage', async ({ page }) => {

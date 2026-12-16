@@ -2,6 +2,8 @@
    Fensters) entscheidet, weil die Seitenleiste dem Inhalt Platz nimmt. */
 .vp-gl { container: vp-gl / inline-size; display: flex; flex-direction: column; min-width: 0; }
 .vp-gl-karte { background: var(--vp-surface); border: 1px solid var(--vp-border); border-radius: var(--vp-radius-md); box-shadow: var(--vp-shadow-sm); }
+/* .vp-alert hat nur Abstand nach oben; ohne diese Regel klebte die Kachelreihe 2 px unter dem Hinweis. */
+.vp-alert + .vp-gl { margin-top: var(--vp-space-4); }
 .vp-gl-mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12.5px; }
 
 /* Zähl-Felder und Suche */
