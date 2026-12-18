@@ -1,5 +1,6 @@
 package com.voltpilot.api.web;
 
+import com.voltpilot.api.modul.ModulLage;
 import com.voltpilot.api.tenant.Betriebsart;
 import com.voltpilot.api.web.dto.TenantContextDto;
 import java.util.List;
@@ -29,8 +30,11 @@ public class TenantContextController {
 
     private final JdbcTemplate jdbc;
 
-    public TenantContextController(JdbcTemplate jdbcTemplate) {
+    private final ModulLage module;
+
+    public TenantContextController(JdbcTemplate jdbcTemplate, ModulLage module) {
         this.jdbc = jdbcTemplate;
+        this.module = module;
     }
 
     @GetMapping
@@ -41,11 +45,13 @@ public class TenantContextController {
                 "SELECT id, name, segment, betriebsart FROM tenant",
                 (rs, i) -> {
                     String segment = rs.getString("segment");
+                    ModulLage.Lage lage = module.fuer(segment);
                     return new TenantContextDto(
                             rs.getObject("id", UUID.class),
                             rs.getString("name"),
                             segment,
-                            Betriebsart.effective(rs.getString("betriebsart"), segment));
+                            Betriebsart.effective(rs.getString("betriebsart"), segment),
+                            lage.basis(), lage.durchsetzung(), lage.gebucht(), lage.buchbar());
                 });
         if (rows.isEmpty()) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "No tenant context");

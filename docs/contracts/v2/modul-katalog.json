@@ -1,0 +1,345 @@
+{
+  "_comment": [
+    "Der MODUL-KATALOG (VOE-156, Teil modul-grundlage): zwei Basen (Zuhause, Industrie) und zehn Module je Kunde.",
+    "Er sagt, WAS ein Kunde mit seiner Basis darf und was er dazubuchen kann - nicht, WIE es durchgesetzt wird.",
+    "Jedes der 87 Rechte der rechte-matrix.json und jede der 11 Anwendungen aus anwendungen/catalog.json steht",
+    "unter `zuordnung` GENAU EINMAL; ein Test bricht bei fehlender, doppelter oder unbekannter Kennung.",
+    "Zuordnungs-Schlüssel: `basis` (in jeder Basis), `immer` (nie an ein Paket gebunden, auch Schutz),",
+    "`nach-ziel` (hängt am Ziel der Steuerung, siehe `nach_ziel_regel`), `plattform` (nur VoltPilot-Betrieb)",
+    "oder eine Modul-Kennung.",
+    "",
+    "⚠ DREI Dateien, byte-gleich: dieser Vertrag, `services/api/src/main/resources/modul/modul-katalog.json`",
+    "(Server) und `frontend/portal/src/modul-katalog.json` (Portal-Image ohne `docs/`). Zusammen ändern;",
+    "`ModulKatalogTest` (Java) und `modulKatalog.sync.test.ts` (TS) pinnen sie.",
+    "",
+    "`fertig: false` heißt: weder buchbar noch angeboten. `braucht`: ein Modul ist erst buchbar, wenn alle",
+    "genannten Module gebucht sind. `segment` einer Basis ist der Wert von tenant.segment, aus dem sie folgt.",
+    "Ein Ende (`endet_am`) einer Buchung schließt den letzten Tag ein."
+  ],
+  "schema_version": "1",
+  "basen": {
+    "basis-zuhause": {
+      "name": "Basis Zuhause",
+      "segment": "B2C",
+      "steuert": [
+        "heizstab ueber Shelly",
+        "wallbox"
+      ],
+      "arten": [
+        "aus",
+        "ein",
+        "mit sonnenstrom",
+        "preis",
+        "uhrzeit",
+        "frist"
+      ],
+      "bereiche": [
+        "cockpit",
+        "verlauf",
+        "steuerung (nur heizstab, wallbox, reihenfolge, schutzgrenzen)",
+        "anlage",
+        "meldungen",
+        "einstellungen",
+        "personen"
+      ]
+    },
+    "basis-industrie": {
+      "name": "Basis Industrie",
+      "segment": "CI",
+      "steuert": [],
+      "bereiche": [
+        "uebersicht",
+        "standorte",
+        "energie",
+        "anlagen-cockpit",
+        "verlauf",
+        "anlage",
+        "meldungen",
+        "einstellungen",
+        "personen"
+      ]
+    }
+  },
+  "module": [
+    {
+      "id": "speicher-fahrplan",
+      "name": "Speicher-Fahrplan",
+      "inhalt": "VoltPilot plant den Speicher nach Sonne und Preis; Fahrplan, Prognose, Reserve, Marktoptimierung",
+      "fuer": [
+        "basis-zuhause",
+        "basis-industrie"
+      ],
+      "braucht": [],
+      "fertig": true
+    },
+    {
+      "id": "weitere-geraete-regeln",
+      "name": "Weitere Geräte und Regeln",
+      "inhalt": "Wärmepumpe, Pumpen, Lüftung, Zeitpläne, Regeln, Szenen",
+      "fuer": [
+        "basis-zuhause",
+        "basis-industrie"
+      ],
+      "braucht": [],
+      "fertig": true
+    },
+    {
+      "id": "individuell",
+      "name": "Individuell",
+      "inhalt": "Eigene Steuerlogik, Register, Messpunkt-Auswahl, Summenwerte, Vorlagen; nach Absprache",
+      "fuer": [
+        "basis-zuhause",
+        "basis-industrie"
+      ],
+      "braucht": [],
+      "fertig": true
+    },
+    {
+      "id": "strings-anomalien",
+      "name": "Strings und Anomalien",
+      "inhalt": "Werte je String, Vergleich, Hinweis auf schwache oder tote Strings",
+      "fuer": [
+        "basis-industrie"
+      ],
+      "braucht": [],
+      "fertig": false
+    },
+    {
+      "id": "alarme",
+      "name": "Alarme",
+      "inhalt": "Eigene Grenzwerte, Empfänger, Ruhezeiten",
+      "fuer": [
+        "basis-industrie"
+      ],
+      "braucht": [],
+      "fertig": true
+    },
+    {
+      "id": "messstellen-berichte",
+      "name": "Messstellen und Berichte",
+      "inhalt": "Messstellen, Bezugsgrößen, Kennzahlen, Kostenstellen, Energiebilanz, eigene Auswertung, Berichte",
+      "fuer": [
+        "basis-industrie"
+      ],
+      "braucht": [],
+      "fertig": true
+    },
+    {
+      "id": "energiemanagement",
+      "name": "Energiemanagement",
+      "inhalt": "Energetische Bewertung, Ziele, Maßnahmen, Audits",
+      "fuer": [
+        "basis-industrie"
+      ],
+      "braucht": [
+        "messstellen-berichte"
+      ],
+      "fertig": true
+    },
+    {
+      "id": "lastspitzen",
+      "name": "Lastspitzen",
+      "inhalt": "Der Speicher senkt die Bezugsspitze",
+      "fuer": [
+        "basis-industrie"
+      ],
+      "braucht": [
+        "speicher-fahrplan"
+      ],
+      "fertig": true
+    },
+    {
+      "id": "ladepark",
+      "name": "Ladepark",
+      "inhalt": "Ladepunkte verwalten, verteilen, freigeben",
+      "fuer": [
+        "basis-industrie"
+      ],
+      "braucht": [],
+      "fertig": true
+    },
+    {
+      "id": "erzeuger-vermarktung",
+      "name": "Erzeuger und Vermarktung",
+      "inhalt": "BHKW und Biogas über WAGO PFC200 steuern, Strom direkt vermarkten",
+      "fuer": [
+        "basis-industrie"
+      ],
+      "braucht": [],
+      "fertig": true
+    }
+  ],
+  "nach_ziel_regel": {
+    "heizstab ueber Shelly": {
+      "in_basis": [
+        "basis-zuhause"
+      ],
+      "sonst": "weitere-geraete-regeln"
+    },
+    "wallbox": {
+      "in_basis": [
+        "basis-zuhause"
+      ],
+      "sonst": "ladepark"
+    },
+    "speicher": {
+      "in_basis": [],
+      "sonst": "speicher-fahrplan"
+    },
+    "erzeuger": {
+      "in_basis": [],
+      "sonst": "erzeuger-vermarktung"
+    },
+    "jedes andere geraet": {
+      "in_basis": [],
+      "sonst": "weitere-geraete-regeln"
+    }
+  },
+  "zuordnung": {
+    "rechte": {
+      "basis": [
+        "unternehmen.bearbeiten",
+        "standort.verwalten",
+        "anlage.ort_berichtigen",
+        "anlage.zuordnen",
+        "aenderung.rueckwirkend",
+        "aenderungsprotokoll.lesen",
+        "anlage.verwalten",
+        "geraet.einrichten",
+        "komponente.loeschen",
+        "aufzeichnungen.loeschen",
+        "messwerte.ansehen",
+        "export.standort",
+        "export.unternehmen",
+        "cockpit.anpassen",
+        "ereignisse.ansehen",
+        "datenquelle.bearbeiten",
+        "datenquelle.zustaendigkeit",
+        "datenquelle.ansehen",
+        "anlage.technische_sicht",
+        "benutzer.verwalten",
+        "zuweisung.verwalten",
+        "unterstuetzung.verwalten",
+        "zugriffsprotokoll.lesen",
+        "konto.eigenes"
+      ],
+      "immer": [
+        "netzanschluss.verwalten",
+        "grenze.eintragen",
+        "steuerung.anhalten_fortsetzen"
+      ],
+      "nach-ziel": [
+        "funktion.steuern_einrichten",
+        "steuerung.starten_beenden",
+        "handeingriff.setzen",
+        "betriebsweise.aendern",
+        "schalttest.durchfuehren",
+        "freigabe.erteilen",
+        "ladepunkt.anbinden"
+      ],
+      "ladepark": [
+        "ladepunkt.betrieb"
+      ],
+      "alarme": [
+        "ueberwachung.eigene",
+        "ueberwachung.verwalten"
+      ],
+      "messstellen-berichte": [
+        "gebaeude.pflegen",
+        "messstelle.bearbeiten",
+        "messstelle.quelle",
+        "messstelle.ansehen",
+        "messstelle.formel",
+        "messstelle.verteilung",
+        "korrektur.erfassen",
+        "korrektur.freigeben",
+        "korrektur.zuruecknehmen",
+        "ersatzwert.erfassen",
+        "vieraugen.einstellen",
+        "ablesung.erfassen",
+        "bezugsgroesse.eingeben",
+        "bezugsgroesse.importieren",
+        "bezugsgroesse.verwalten",
+        "kostenstelle.verwalten",
+        "prozess.verwalten",
+        "messmittel.angaben",
+        "kennzahl.standort_definieren",
+        "kennzahl.unternehmen_definieren",
+        "bericht.standort_abrufen",
+        "bericht.standort_freigeben",
+        "bericht.unternehmen",
+        "bericht.unternehmen_abrufen",
+        "auswertung.anlegen",
+        "funktion.messen_einrichten"
+      ],
+      "energiemanagement": [
+        "energieeinsatz.verwalten",
+        "energieeinsatz.einstufen",
+        "energieeinsatz.ansehen",
+        "bewertung.kriterien",
+        "bewertung.abrufen",
+        "bewertung.ansehen",
+        "bezugsbasis.verwalten",
+        "bezugsbasis.freigeben",
+        "bezugsbasis.ansehen",
+        "verbesserung.verwalten",
+        "verbesserung.abschliessen",
+        "verbesserung.ansehen",
+        "verbesserung.eigene_massnahme",
+        "energiemanagement.verwalten",
+        "energiemanagement.freigeben",
+        "energiemanagement.ansehen"
+      ],
+      "individuell": [
+        "mess_selektion.bearbeiten",
+        "register.schreiben",
+        "logik.bearbeiten"
+      ],
+      "plattform": [
+        "prognose.befoerdern",
+        "plattform.kundenbereich",
+        "plattform.zertifizierung",
+        "plattform.ladepark_rahmen",
+        "plattform.betrieb"
+      ]
+    },
+    "anwendungen": {
+      "monitoring": {
+        "zuordnung": "basis"
+      },
+      "netz-und-vermarktung": {
+        "zuordnung": "immer",
+        "hinweis": "Anzeige der Vorgaben"
+      },
+      "ueberschuss": {
+        "zuordnung": "nach-ziel"
+      },
+      "verbraucher": {
+        "zuordnung": "nach-ziel"
+      },
+      "speicher-fahrplan": {
+        "zuordnung": "speicher-fahrplan"
+      },
+      "marktvermarktung": {
+        "zuordnung": "speicher-fahrplan"
+      },
+      "lastspitzenkappung": {
+        "zuordnung": "lastspitzen"
+      },
+      "lastmanagement": {
+        "zuordnung": "ladepark",
+        "hinweis": "Schutzgrenze immer"
+      },
+      "eigene-auswertung": {
+        "zuordnung": "messstellen-berichte"
+      },
+      "berichte": {
+        "zuordnung": "messstellen-berichte"
+      },
+      "atypische-netznutzung": {
+        "zuordnung": "nicht-angeboten",
+        "hinweis": "steuert nichts"
+      }
+    }
+  }
+}

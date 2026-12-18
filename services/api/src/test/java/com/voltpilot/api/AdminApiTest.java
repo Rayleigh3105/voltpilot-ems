@@ -927,6 +927,12 @@ class AdminApiTest {
         assertThat(ctx.getBody()).containsEntry("tenantId", b2cId);
         assertThat(ctx.getBody()).containsEntry("segment", "B2C");
         assertThat(ctx.getBody()).containsEntry("betriebsart", "betreiber");
+        // Modul-Katalog (VOE-156): ein B2C-Kunde ohne Buchung hat die Basis Zuhause, nichts gebucht, drei
+        // Module buchbar, und die Durchsetzung ist aus (Vorgabe) - er sieht und darf, was er vorher durfte.
+        assertThat(ctx.getBody()).containsEntry("basis", "basis-zuhause")
+                .containsEntry("durchsetzung", false)
+                .containsEntry("gebuchteModule", List.of())
+                .containsEntry("buchbareModule", List.of("speicher-fahrplan", "weitere-geraete-regeln", "individuell"));
 
         // Clearing = the full-representation PUT WITHOUT the field: back to
         // automatic (unknown), and the customer's next bootstrap follows - the

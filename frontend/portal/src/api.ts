@@ -105,6 +105,14 @@ export interface TenantContext {
   segment: string;
   /** null = unknown frame -> the shell derives from the site count. */
   betriebsart: Betriebsart | null;
+  /** Modul-Katalog (VOE-156): `null` bei unbekanntem Segment. */
+  basis: 'basis-zuhause' | 'basis-industrie' | null;
+  /** false: nichts wird gesperrt oder verborgen, auch wenn Module gebucht oder nicht gebucht sind. */
+  durchsetzung: boolean;
+  /** Heute gebuchte Module (Kennungen des Modul-Katalogs). */
+  gebuchteModule: string[];
+  /** Module, die dieser Kunde zubuchen kann: fertig, für die Basis, `braucht` erfüllt. */
+  buchbareModule: string[];
 }
 
 export interface Site {
