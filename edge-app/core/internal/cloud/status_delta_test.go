@@ -321,3 +321,30 @@ func TestStatusAnforderungWirdBestaetigt(t *testing.T) {
 	}
 	t.Fatal("keine Route für die Statusanforderung")
 }
+
+// Die Portal-Leser von logik, koppel und direktvermarktung messen ihre Frist
+// (2 bis 10 min) an der Ankunft des Blocks: sie dürfen im Teil-Schlag nie fehlen
+// (Review VOE-181, F2).
+func TestFristBlockeFehlenNieImTeilSchlag(t *testing.T) {
+	d := newStatusDelta()
+	t0 := time.Date(2026, 12, 18, 9, 0, 0, 0, time.UTC)
+	mk := func() map[string]any {
+		return map[string]any{
+			"update":            map[string]any{"state": "idle"},
+			"logik":             map[string]any{"revision": "l1"},
+			"koppel":            map[string]any{"stand": "ok"},
+			"direktvermarktung": map[string]any{"profil": "p1"},
+		}
+	}
+	d.plan(mk(), t0)
+	p := mk()
+	d.plan(p, t0.Add(15*time.Second))
+	if _, ok := p["update"]; ok {
+		t.Fatal("Vorbedingung: ein unveränderter Delta-Block fehlt im Teil-Schlag")
+	}
+	for _, name := range []string{"logik", "koppel", "direktvermarktung"} {
+		if _, ok := p[name]; !ok {
+			t.Errorf("%s fehlt im Teil-Schlag, obwohl sein Leser die Ankunft misst", name)
+		}
+	}
+}
