@@ -383,6 +383,10 @@ func lastEntry(path string) (Entry, bool) {
 func (b *Buffer) Next() (Entry, bool) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
+	return b.nextLocked()
+}
+
+func (b *Buffer) nextLocked() (Entry, bool) {
 	for {
 		if b.cacheSeg != b.readSeg {
 			entries, err := readSegment(b.segPath(b.readSeg))
@@ -430,6 +434,10 @@ func (b *Buffer) Next() (Entry, bool) {
 func (b *Buffer) Ack(seq int64) error {
 	b.mu.Lock()
 	defer b.mu.Unlock()
+	return b.ackLocked(seq)
+}
+
+func (b *Buffer) ackLocked(seq int64) error {
 	// Identity check against the entry at the cursor (sequence numbers are
 	// unique and monotonic). In the normal drain the cache was just populated
 	// by Next, so this is a slice lookup, not a file read.
@@ -460,6 +468,50 @@ func (b *Buffer) Ack(seq int64) error {
 	b.acksSinceSave++
 	if b.acksSinceSave >= cursorSaveInterval {
 		return b.saveCursorLocked()
+	}
+	return nil
+}
+
+// NextBatch returns the un-acked entries from the cursor on, oldest first, as
+// long as take approves each one given the batch so far (an empty batch for the
+// first entry). It stops at the first entry take refuses, so the result is
+// always a contiguous prefix of the backlog: acking it never skips an entry.
+// It does NOT advance the cursor - call AckBatch after the cloud confirmed the
+// publish.
+func (b *Buffer) NextBatch(take func(batch []Entry, next Entry) bool) []Entry {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	// nextLocked may step the cursor into the following segment while it walks;
+	// the position is restored so an unconfirmed batch is read again.
+	seg, idx := b.readSeg, b.readIdx
+	defer func() { b.readSeg, b.readIdx = seg, idx }()
+	var batch []Entry
+	for {
+		e, ok := b.nextLocked()
+		if !ok || !take(batch, e) {
+			return batch
+		}
+		batch = append(batch, e)
+		b.readIdx++
+	}
+}
+
+// AckBatch acks the entries of a batch NextBatch returned, in order, with the
+// identity rule of Ack: it stops at the first entry that is no longer the one
+// at the cursor (a purge or eviction ran under the in-flight publish), so
+// nothing unpublished is ever skipped.
+func (b *Buffer) AckBatch(batch []Entry) error {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	for _, e := range batch {
+		cur, ok := b.nextLocked()
+		if !ok || cur.Seq != e.Seq {
+			slog.Debug("buffer batch ack stopped: cursor entry changed under an in-flight publish", "acked_seq", e.Seq)
+			return nil
+		}
+		if err := b.ackLocked(e.Seq); err != nil {
+			return err
+		}
 	}
 	return nil
 }

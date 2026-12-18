@@ -535,24 +535,34 @@ func (l *Link) PublishTelemetry(e buffer.Entry) error {
 	return tok.Error()
 }
 
-// PublishTelemetryV2 publishes ONE buffered v2 entry (EntityID non-empty) as
-// a contract-exact mqtt-telemetry-2.0 payload on .../v2/telemetry (QoS1, not
-// retained, ORIGINAL timestamp) and waits for the ack. Since E1b the v2
-// uplink rides the store-and-forward buffer exactly like v1: the caller acks
-// the buffer cursor only on nil error, and a replayed entry keeps its
-// original ts (the cloud writer keys liveness on arrival time and is
-// idempotent per (entity, channel, time)).
-func (l *Link) PublishTelemetryV2(e buffer.Entry) error {
+// PublishTelemetryV2Batch publishes several buffered v2 entries as ONE
+// mqtt-telemetry-2.0 message (QoS1) and waits for the ack: one entity per entry,
+// each with its OWN ts (the contract's per-entity override), so a bundle costs
+// one MQTT packet, one PUBACK and one JSON frame instead of one per entity.
+// The entries must name pairwise different entities - the entities object is
+// keyed by id, a second entry of the same entity would overwrite the first and
+// lose a reading; the caller (BundleV2) guarantees that. The envelope ts is the
+// first (oldest) entry's, seq the last one's; the cloud applies its
+// measurement-time rule per entity, so one implausible entry drops only itself.
+func (l *Link) PublishTelemetryV2Batch(batch []buffer.Entry) error {
+	if len(batch) == 0 {
+		return nil
+	}
+	entities := make(map[string]any, len(batch))
+	for _, e := range batch {
+		entities[e.EntityID] = map[string]any{
+			"ts":       e.Ts.UTC().Format(time.RFC3339Nano),
+			"channels": e.Measurements,
+		}
+	}
 	payload := map[string]any{
 		"schema_version": "2.0",
 		"tenant_id":      l.identity.TenantID,
 		"site_id":        l.identity.SiteID,
 		"device_id":      l.identity.DeviceID,
-		"ts":             e.Ts.UTC().Format(time.RFC3339Nano),
-		"seq":            e.Seq,
-		"entities": map[string]any{
-			e.EntityID: map[string]any{"channels": e.Measurements},
-		},
+		"ts":             batch[0].Ts.UTC().Format(time.RFC3339Nano),
+		"seq":            batch[len(batch)-1].Seq,
+		"entities":       entities,
 	}
 	raw, err := json.Marshal(payload)
 	if err != nil {
@@ -563,6 +573,42 @@ func (l *Link) PublishTelemetryV2(e buffer.Entry) error {
 		return fmt.Errorf("v2 telemetry publish timed out")
 	}
 	return tok.Error()
+}
+
+// Limits of one bundled v2 message: the entity count is the task's cap, the
+// size keeps a message with a wide register image well below broker packet
+// limits (a single entry is always taken, however large).
+const (
+	BundleV2MaxEntities = 32
+	BundleV2MaxBytes    = 16 * 1024
+)
+
+// BundleV2 is the buffer.NextBatch rule for the v2 uplink: only v2 entries
+// (an EntityID), at most BundleV2MaxEntities, at most one per entity, and the
+// estimated JSON size under BundleV2MaxBytes.
+func BundleV2() func(batch []buffer.Entry, next buffer.Entry) bool {
+	size := 0
+	seen := map[string]struct{}{}
+	return func(batch []buffer.Entry, next buffer.Entry) bool {
+		if len(batch) == 0 {
+			size = 0
+			seen = map[string]struct{}{}
+		}
+		if next.EntityID == "" || len(batch) >= BundleV2MaxEntities {
+			return false
+		}
+		if _, dup := seen[next.EntityID]; dup {
+			return false
+		}
+		raw, _ := json.Marshal(next.Measurements)
+		cost := len(raw) + len(next.EntityID) + 64
+		if len(batch) > 0 && size+cost > BundleV2MaxBytes {
+			return false
+		}
+		size += cost
+		seen[next.EntityID] = struct{}{}
+		return true
+	}
 }
 
 // EntitiesSummary is the additive status-heartbeat block acknowledging the

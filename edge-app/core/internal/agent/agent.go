@@ -4476,6 +4476,41 @@ func absorbSnapshot(a guards.AbsorbResult) *state.AbsorbInfo {
 	return info
 }
 
+// Bundle collection after a wake: the publisher waits until no new reading has
+// arrived for bundleQuiet, but never longer than bundleMax in total, so the
+// cloud sees a reading at most bundleMax later - short against the 5 s reading
+// cadence, long enough for the devices of one polling round to land.
+var (
+	bundleQuiet = time.Second
+	bundleMax   = 3 * time.Second
+)
+
+// collectBundle returns false when ctx ended while collecting.
+func (a *Agent) collectBundle(ctx context.Context) bool {
+	deadline := time.NewTimer(bundleMax)
+	defer deadline.Stop()
+	quiet := time.NewTimer(bundleQuiet)
+	defer quiet.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return false
+		case <-deadline.C:
+			return true
+		case <-quiet.C:
+			return true
+		case <-a.wake:
+			if !quiet.Stop() {
+				select {
+				case <-quiet.C:
+				default:
+				}
+			}
+			quiet.Reset(bundleQuiet)
+		}
+	}
+}
+
 // publisherLoop drains the buffer oldest-first whenever the cloud link is
 // up, acking each entry only after the broker confirmed the QoS1 publish.
 func (a *Agent) publisherLoop(ctx context.Context) {
@@ -4485,6 +4520,12 @@ func (a *Agent) publisherLoop(ctx context.Context) {
 		case <-ctx.Done():
 			return
 		case <-a.wake:
+			// Readings of one polling round arrive spread over a moment, each
+			// with its own kick: collecting until things go quiet lets them
+			// leave as ONE bundled v2 message instead of one per reading.
+			if !a.collectBundle(ctx) {
+				return
+			}
 		case <-time.After(5 * time.Second):
 		}
 		a.linkMu.Lock()
@@ -4501,17 +4542,29 @@ func (a *Agent) publisherLoop(ctx context.Context) {
 				break
 			}
 			// One buffer, two eras (E1b): an entry with an EntityID is a v2
-			// per-entity sample, everything else the v1 site sample.
-			publish := link.PublishTelemetry
+			// per-entity sample, everything else the v1 site sample. Pending
+			// v2 samples of different entities leave as ONE message; the slots
+			// are freed only after the broker's PUBACK, live and on replay.
+			var acked int
+			var err error
 			if e.EntityID != "" {
-				publish = link.PublishTelemetryV2
+				batch := a.buf.NextBatch(cloud.BundleV2())
+				if err = link.PublishTelemetryV2Batch(batch); err != nil {
+					slog.Warn("telemetry publish failed; will retry", "seq", e.Seq, "entities", len(batch), "err", err)
+					break
+				}
+				acked = len(batch)
+				err = a.buf.AckBatch(batch)
+			} else {
+				if err = link.PublishTelemetry(e); err != nil {
+					slog.Warn("telemetry publish failed; will retry", "seq", e.Seq, "err", err)
+					break
+				}
+				acked = 1
+				err = a.buf.Ack(e.Seq)
 			}
-			if err := publish(e); err != nil {
-				slog.Warn("telemetry publish failed; will retry", "seq", e.Seq, "err", err)
-				break
-			}
-			if err := a.buf.Ack(e.Seq); err != nil {
-				slog.Error("buffer ack failed", "err", err)
+			if err != nil {
+				slog.Error("buffer ack failed", "err", err, "entries", acked)
 				break
 			}
 			a.State.Update(func(s *state.Snapshot) {

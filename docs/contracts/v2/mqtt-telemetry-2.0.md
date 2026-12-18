@@ -18,6 +18,12 @@ flowchart LR
 - Ingest prüft Version, UUIDs, Zeitformat, Topic-/Payload-Identität sowie sichere Entitätskennungen und numerische Kanäle.
 - Ingest verlangt keine bereits synchronisierte Registry-Entität und keine zentrale Kanal-Whitelist. Die fachliche Capability-Prüfung ist eine andere Grenze.
 
+## Bündeln mehrerer Entitäten
+
+Die Box packt die anstehenden Lesungen verschiedener Entitäten in **eine** Nachricht: je Entität ein Eintrag mit eigenem `ts` (Beispiel: [valid.bundle-own-ts](examples/mqtt-telemetry-2.0.valid.bundle-own-ts.json)), höchstens 32 Entitäten und etwa 16 KiB je Nachricht. Eine Entität kommt je Nachricht höchstens einmal vor; eine zweite Lesung derselben Entität (Nachsenden nach Ausfall) folgt in der nächsten Nachricht. Das Envelope-`ts` ist die älteste Lesung, `seq` die der jüngsten. Die Box gibt Pufferplätze erst nach dem PUBACK des Brokers frei, auch beim Nachsenden.
+
+Die Annahme beurteilt jede Entität und jeden Kanal einzeln: ein ungültiger Wert oder eine unplausible Messzeit weist nur sich selbst ab, die übrigen Entitäten derselben Nachricht werden geschrieben ([invalid.bundle-one-bad-entity](examples/mqtt-telemetry-2.0.invalid.bundle-one-bad-entity.json), `TelemetryV2ValidatorTest`).
+
 ## Wiederholung und Frische
 
 `ts` bleibt der ursprüngliche Messzeitpunkt, auch bei Replay. `received_at` beschreibt die Ankunft; Verbindungs-Liveness und Alter der Messung sind deshalb unterschiedliche Größen. Schreiben ist je `(entity_id, channel, time)` wiederholbar.

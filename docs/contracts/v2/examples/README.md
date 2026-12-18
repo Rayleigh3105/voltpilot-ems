@@ -13,7 +13,7 @@ Ausführbare JSON-Fixtures für Schema- und Laufzeitprüfungen. Dateinamen und I
 | `mqtt-measurement-config.*.json` | 7 | 1 |
 | `mqtt-measurement-samples.*.json` | 1 | 1 |
 | `mqtt-schedule-2.0.*.json` | 5 | 2 |
-| `mqtt-telemetry-2.0.*.json` | 2 | 1 |
+| `mqtt-telemetry-2.0.*.json` | 3 | 2 |
 
 `valid` muss die jeweils geprüfte Regel erfüllen; `invalid` benennt den gezielten Verstoß. Negative Beispiele nicht mit beliebigen Zusatzfeldern ungültig machen. Datumswerte sind eingefrorene Testdaten, keine aktuellen Fahrpläne.
 

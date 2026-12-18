@@ -163,4 +163,28 @@ class TelemetryV2ValidatorTest {
         assertThat(uhrVor.ablehnungen()).containsExactly(
                 new Ablehnungen.Ablehnung(Ereignisart.CLOCK_AHEAD, null, 5, 900L));
     }
+
+    /**
+     * VOE-158 messwerte-buendeln: the box sends the readings of several entities in ONE message,
+     * each entity with its own ts. Every entity is judged on its own: all four are taken with
+     * their own times, and a bad value in one entity refuses only that value.
+     */
+    @Test
+    void aBundleOfEntitiesWithOwnTimesIsTakenEntityByEntity() {
+        var annahme = validator.annehmen(TOPIC,
+                fixture("mqtt-telemetry-2.0.valid.bundle-own-ts.json"), now);
+
+        assertThat(annahme.ablehnungen()).isEmpty();
+        assertThat(annahme.weiter().entities().size()).isEqualTo(4);
+        assertThat(annahme.weiter().entities().get("7b2f4e10-8d3c-4e5f-b0a1-2c3d4e5f6071")
+                .get("ts").asText()).isEqualTo("2026-07-18T11:30:03Z");
+        assertThat(annahme.weiter().seq()).isEqualTo(812L);
+
+        var eineFalsche = validator.annehmen(TOPIC,
+                fixture("mqtt-telemetry-2.0.invalid.bundle-one-bad-entity.json"), now);
+        assertThat(eineFalsche.weiter().entities().size()).isEqualTo(3);
+        assertThat(eineFalsche.weiter().entities().has("6a1e3d0f-7c2b-4d4e-af90-1b2c3d4e5f60")).isFalse();
+        assertThat(eineFalsche.ablehnungen()).containsExactly(
+                new Ablehnungen.Ablehnung(Ereignisart.REJECTED, Grund.SCHEMA_VERLETZT, 1, null));
+    }
 }
