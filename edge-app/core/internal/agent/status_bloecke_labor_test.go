@@ -83,8 +83,8 @@ func TestLaborHerzschlagBloeckeGezaehlteBytes(t *testing.T) {
 				}
 			}()
 
-			// Fünf Schläge im echten Takt: einer voll, danach nur Änderungen.
-			waitFor(t, 120*time.Second, "fünf Herzschläge", func() bool { return len(cb.statusPayloads()) >= 5 })
+			// Acht Schläge im echten Takt: einer voll, danach nur Änderungen.
+			waitFor(t, 180*time.Second, "acht Herzschläge", func() bool { return len(cb.statusPayloads()) >= 8 })
 			msgs := cb.statusPayloads()
 			var voll, teilSumme, teilN int
 			for i, raw := range msgs {
@@ -111,10 +111,13 @@ func TestLaborHerzschlagBloeckeGezaehlteBytes(t *testing.T) {
 				t.Fatalf("nur %d Teil-Herzschläge von %d - die Blöcke fehlen nicht", teilN, len(msgs))
 			}
 			teil := teilSumme / teilN
+			t.Logf("%s: erster Herzschlag (voll): %s", art, msgs[0])
 			t.Logf("%s: letzter Teil-Herzschlag: %s", art, msgs[len(msgs)-1])
-			// Voll (4463 B am Beispiel des Auftrags) ist so groß wie der alte Schlag; Teil darf nur ein Teil davon sein.
-			if teil*2 > voll {
-				t.Fatalf("Teil-Herzschlag %d B ist nicht kleiner als die Hälfte des vollen (%d B)", teil, voll)
+			// Voll ist so groß wie der alte Schlag. Acht Schläge (über 100 s) enthalten mindestens einen
+			// Minutenwechsel, in dem die Entities wegen last_telemetry_at einmal mitkommen; der Mittelwert
+			// zählt das ein, ein einzelner Schlag nicht.
+			if teil*100 > voll*60 {
+				t.Fatalf("Teil-Herzschlag %d B im Mittel ist nicht deutlich kleiner als der volle (%d B)", teil, voll)
 			}
 			// Tagesrechnung des Auftrags: 15-s-Takt = 5760 Schläge, davon alle 15 min einer voll (96).
 			vorher := 5760 * voll
