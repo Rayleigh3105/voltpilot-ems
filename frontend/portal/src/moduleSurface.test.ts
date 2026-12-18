@@ -68,14 +68,15 @@ describe('lastspitzenkappungCard (Tier 2: active vs the honest offer)', () => {
     expect(card.subLine).toBe(`Leistungspreis: 142,50${NBSP}€/kW`);
   });
 
-  it('inactive: the calm offer with plain contact text - NO button, NO mailto (decision 2)', () => {
+  it('inactive: the calm offer that points to Interesse melden - no price, no mailto, no Modul', () => {
     const card = lastspitzenkappungCard(undefined);
     expect(card.active).toBe(false);
     expect(card.stateLabel).toBe('Verfügbar');
     expect(card.managedNote).toBe('Verfügbar für Ihre Anlage.');
     expect(card.line).toContain('mehrere tausend Euro Leistungspreis im Jahr');
     expect(card.subLine).toBe(EINRICHTUNG_DURCH_VOLTPILOT);
-    expect(JSON.stringify(card)).not.toMatch(/mailto|anfragen/i);
+    expect(card.subLine).toContain('Interesse');
+    expect(JSON.stringify(card)).not.toMatch(/mailto|sprechen Sie uns an/i);
   });
 });
 

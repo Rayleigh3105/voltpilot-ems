@@ -10,6 +10,7 @@
  * Mit Anlagensteuerung (SPS) steht ihre Karte in beiden Ansichten: am Rechner rechts oben über den Geräten, am Telefon
  * über dem Tagesbild. Ohne SPS ist die Seite unverändert.
  */
+import { ModulAngebot } from '../components/ModulAngebot';
 import { forwardRef, useEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent, type KeyboardEvent } from 'react';
 import { Recht } from '../components/Recht';
 import { darfSteuern, steuerungSchlank, type SteuerZiel } from '../ebenenNav';
@@ -807,6 +808,8 @@ const Liste = forwardRef<HTMLElement, ListeProps>(function Liste(p, ref) {
           Gerät fehlt? In der Anlage anbinden
         </button>
       )}
+      {/* Das ruhige Angebot der Seite (VOE-156): nur, wo es einen Speicher gibt, den VoltPilot planen könnte. */}
+      <ModulAngebot seite="steuerung" passt={bild.speicher != null} />
     </section>
   );
 });

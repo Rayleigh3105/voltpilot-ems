@@ -1,0 +1,22 @@
+/* „Ihr Paket“ (VOE-156): die Zeilen von `.vp-einst-zeile`, mit einer hellen Kachel statt der farbigen der Konto-Zeilen.
+   Am Telefon rutscht der Knopf unter den Text, sonst drückt er ihn auf eine Spalte. */
+.vp-paket-kachel {
+  flex: 0 0 auto;
+  width: 32px;
+  height: 32px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 10px;
+  background: var(--vp-bg-light, #f1f5f9);
+  color: var(--vp-text-gray, #667);
+}
+.vp-paket-kachel.is-aktiv {
+  background: color-mix(in srgb, var(--vp-action, #2563eb) 12%, #fff);
+  color: var(--vp-action, #2563eb);
+}
+.vp-paket-ende { justify-self: end; }
+@media (max-width: 520px) {
+  .vp-paket-zeile { grid-template-columns: auto minmax(0, 1fr); }
+  .vp-paket-zeile .vp-paket-ende { grid-column: 2; justify-self: start; }
+}

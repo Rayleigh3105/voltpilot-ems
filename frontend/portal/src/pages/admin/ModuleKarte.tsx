@@ -9,6 +9,7 @@ import { VpDatePicker } from '../../components/VpDatePicker';
 import { ApiError } from '../../api';
 import { datumDe } from '../../admin/kundenakte';
 import { adminApi, type ModulBuchung, type ModulStand } from '../../admin/adminApi';
+import { datumAnfrage } from '../../modulAnfrage';
 import { basisName, MODUL_SYMBOL, MODUL_ZEILE, modulName, nachReihe, rang } from '../../modulTexte';
 
 /** Ein Modul ist an {@code heute} noch gebucht, wenn sein Zeitraum begonnen hat und sein letzter Tag nicht vorbei ist. */
@@ -28,11 +29,16 @@ function monatsende(tag: string): string {
   return `${j}-${String(m).padStart(2, '0')}-${String(letzter).padStart(2, '0')}`;
 }
 
-function fehlerText(e: unknown, bei: 'buchen' | 'kuendigen'): string {
+function fehlerText(e: unknown, bei: 'buchen' | 'kuendigen' | 'ablehnen'): string {
   if (e instanceof ApiError && e.status === 409) {
     return bei === 'buchen'
       ? 'Dieses Modul lässt sich gerade nicht buchen: Es ist schon gebucht oder braucht ein anderes. Die Liste ist neu geladen.'
       : 'Ein anderes gebuchtes Modul braucht dieses und läuft länger. Kündige zuerst das andere.';
+  }
+  if (bei === 'ablehnen') {
+    return e instanceof ApiError && e.status === 404
+      ? 'Die Anfrage ist schon entschieden. Die Liste ist neu geladen.'
+      : 'Die Anfrage ließ sich nicht ablehnen. Bitte versuch es erneut.';
   }
   return bei === 'buchen' ? 'Das Modul konnte nicht gebucht werden. Bitte versuch es erneut.'
     : 'Die Kündigung ließ sich nicht speichern. Bitte versuch es erneut.';
@@ -78,6 +84,24 @@ export function ModuleKarte({
 
   const bereit = stand != null && stand !== 'fehler';
   const buchbar = bereit ? stand.buchbar : [];
+  const offene = bereit ? (stand.anfragen ?? []).filter((a) => a.status === 'angefragt') : [];
+  const [anfrageBusy, setAnfrageBusy] = useState<string | null>(null);
+  const [anfrageFehler, setAnfrageFehler] = useState<Record<string, string>>({});
+
+  /** Buchen oder Ablehnen der offenen Anfrage: derselbe Weg wie „Modul buchen“, der Server schließt die Anfrage mit. */
+  async function entscheide(modul: string, was: 'buchen' | 'ablehnen') {
+    if (anfrageBusy) return;
+    setAnfrageBusy(modul);
+    setAnfrageFehler(({ [modul]: _weg, ...rest }) => rest);
+    try {
+      onStand(was === 'buchen' ? await adminApi.modulBuchen(tenantId, modul) : await adminApi.modulAblehnen(tenantId, modul));
+    } catch (e) {
+      setAnfrageFehler((alt) => ({ ...alt, [modul]: fehlerText(e, was === 'buchen' ? 'buchen' : 'ablehnen') }));
+      if (e instanceof ApiError && (e.status === 409 || e.status === 404)) onNeuLaden();
+    } finally {
+      setAnfrageBusy(null);
+    }
+  }
 
   return (
     <Card padding="lg" radius="lg" className="vp-mandant-karte vp-modul-karte">
@@ -140,6 +164,37 @@ export function ModuleKarte({
               </li>
             );
           })}
+          {offene.map((a) => (
+            <li key={a.id} className="vp-modul-zeile is-anfrage" data-anfrage={a.modul}>
+              <IconTile category="industry" size={36}>
+                <Icon name={MODUL_SYMBOL[a.modul] ?? 'layers'} size={18} />
+              </IconTile>
+              <span className="vp-modul-text">
+                <strong>{modulName(a.modul)}</strong>
+                <span className="vp-muted">
+                  {a.personName} hat am {datumAnfrage(a.angefragtAm)} Interesse gemeldet
+                </span>
+                {a.mailStatus === 'fehlgeschlagen' && (
+                  <span className="vp-modul-mailfehler" role="status">
+                    Die Mail an VoltPilot ist nicht angekommen. Die Anfrage steht trotzdem hier.
+                  </span>
+                )}
+                {anfrageFehler[a.modul] && (
+                  <span className="vp-modul-mailfehler" role="alert">{anfrageFehler[a.modul]}</span>
+                )}
+              </span>
+              {schreibbar && (
+                <span className="vp-modul-rechts">
+                  <Button variant="ghost" size="sm" disabled={anfrageBusy === a.modul}
+                    onClick={() => void entscheide(a.modul, 'ablehnen')}
+                    aria-label={`Anfrage ${modulName(a.modul)} ablehnen`}>Ablehnen</Button>
+                  <Button variant="primary" size="sm" disabled={anfrageBusy === a.modul}
+                    onClick={() => void entscheide(a.modul, 'buchen')}
+                    aria-label={`${modulName(a.modul)} buchen`}>Buchen</Button>
+                </span>
+              )}
+            </li>
+          ))}
         </ul>
       )}
 

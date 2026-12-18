@@ -1,0 +1,55 @@
+/* Das ruhige Angebot (VOE-156): leise Karte ohne Farbfläche, links Text, rechts der eine Knopf; unter 520 px
+   untereinander. Komponenten-lokal, eigene Klassennamen. */
+.vp-angebot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--vp-space-3, 12px) var(--vp-space-4, 16px);
+  margin-top: var(--vp-space-3, 12px);
+  padding: var(--vp-space-4, 16px);
+  background: var(--vp-surface, #fff);
+  border: 1px solid var(--vp-border, #e2e8f0);
+  border-radius: var(--vp-radius-lg, 14px);
+  min-width: 0;
+}
+.vp-angebot-text {
+  display: grid;
+  gap: 2px;
+  flex: 1 1 220px;
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+.vp-angebot-text strong { font-size: 0.95rem; color: var(--vp-text-dark, #1a202c); }
+.vp-angebot-text span { font-size: 0.88rem; color: var(--vp-text-gray, #667); }
+.vp-angebot-text .vp-angebot-fehler { color: var(--vp-danger-ink, #991b1b); }
+.vp-angebot-aktion {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--vp-space-3, 12px);
+}
+.vp-angebot-aus {
+  border: 0;
+  background: transparent;
+  padding: 4px 2px;
+  font: inherit;
+  font-size: 0.82rem;
+  color: var(--vp-text-gray, #667);
+  text-decoration: underline;
+  cursor: pointer;
+}
+.vp-angebot-aus:hover { color: var(--vp-text-dark, #1a202c); }
+.vp-angebot-aus:focus-visible { outline: 2px solid var(--vp-action, #2563eb); outline-offset: 2px; }
+.vp-angebot-stand {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--vp-warn-bg, #fff4e0);
+  color: var(--vp-warn-ink, #b45309);
+  font-size: 0.82rem;
+  font-weight: 600;
+}

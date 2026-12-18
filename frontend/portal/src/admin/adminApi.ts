@@ -1,6 +1,7 @@
 import type { Fernlauf, FernlaufStand, NachtlaufSchalter } from '../werkstattFernlauf';
 import type { FernNeustartAuftrag, FernNeustartStand, FernNeustartStufe } from '../fernNeustart';
 import type { BenutzerAngelegt, BenutzerAnlage } from '../benutzer';
+import type { ModulAnfrage } from '../modulAnfrage';
 import {
   ANFRAGE_KENNUNG_KOPF,
   request,
@@ -84,6 +85,8 @@ export interface ModulStand {
   heute: string;
   buchungen: ModulBuchung[];
   buchbar: string[];
+  /** Interesse, das der Kunde gemeldet hat: offene zuerst, dann der Verlauf. */
+  anfragen: ModulAnfrage[];
 }
 
 export interface CreateUserInput {
@@ -649,6 +652,12 @@ export const adminApi = {
     request<ModulStand>(`/api/v1/admin/tenants/${tenantId}/module/${encodeURIComponent(modul)}/kuendigen`, {
       method: 'POST',
       body: JSON.stringify({ endetAm }),
+    }),
+
+  /** Lehnt die offene Anfrage des Kunden zu einem Modul ab. */
+  modulAblehnen: (tenantId: string, modul: string) =>
+    request<ModulStand>(`/api/v1/admin/tenants/${tenantId}/module/${encodeURIComponent(modul)}/ablehnen`, {
+      method: 'POST',
     }),
 
   updateTenant: (tenantId: string, input: UpdateTenantInput) =>

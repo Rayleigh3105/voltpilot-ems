@@ -184,3 +184,13 @@
   .vp-modul-rechts { grid-column: 2; justify-content: flex-start; }
 }
 .vp-modul-dialog-fuss { display: flex; justify-content: flex-end; gap: var(--vp-space-2); margin-top: var(--vp-space-4); }
+
+/* Eine offene Anfrage des Kunden in der Karte „Paket und Module“ (VOE-156, Teil interesse): hebt sich mit einem
+   warmen Grund von den gebuchten Zeilen ab und trägt den Knopf Buchen. */
+.vp-modul-zeile.is-anfrage {
+  background: var(--vp-warn-bg, #fff8ec);
+  border-radius: var(--vp-radius-md, 10px);
+  padding-inline: var(--vp-space-3, 12px);
+  margin-inline: calc(-1 * var(--vp-space-3, 12px));
+}
+.vp-modul-mailfehler { color: var(--vp-warn-ink, #b45309); font-size: 0.82rem; }

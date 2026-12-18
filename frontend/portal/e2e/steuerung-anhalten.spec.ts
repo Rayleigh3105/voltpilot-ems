@@ -156,7 +156,9 @@ for (const breite of [375, 1440] as const) {
 
   test(`SZ-2 A befristet angehalten · Plakette „Pausiert bis …“ und Band · ${breite}px`, async ({ page }) => {
     await page.setViewportSize({ width: breite, height: breite === 375 ? 812 : 900 });
-    await cloud(page, { funktion: 'aktiv', pausiertBis: new Date(Date.now() + 60 * 60_000).toISOString() });
+    // Feste Uhr am Mittag: ab 23 Uhr läge „in einer Stunde“ am nächsten Tag und die Plakette trüge ein Datum.
+    await page.clock.setFixedTime(new Date('2026-12-18T11:00:00Z'));
+    await cloud(page, { funktion: 'aktiv', pausiertBis: '2026-12-18T12:00:00.000Z' });
     await page.goto('/e2e/steuerung-anhalten.html');
     await expect(page.locator('.stn-kopf').getByRole('button', { name: /^Pausiert bis \d{2}:\d{2}$/ })).toBeVisible();
     await expect(page.locator('.stn-band').filter({ hasText: 'Automatik pausiert bis' }).getByRole('button', { name: 'Fortsetzen' })).toBeVisible();

@@ -1,4 +1,5 @@
 import type { Betriebsart, Site } from '../api';
+import { ModulAngebot } from '../components/ModulAngebot';
 import type { EbenenLeistenKachel } from '../ebenenNav';
 import type { Route } from '../nav';
 import { EbenenCockpit } from '../components/EbenenCockpit';
@@ -66,27 +67,33 @@ export function PortfolioPage({
   });
   if (ebene) {
     return (
-      <EbenenCockpit
-        sites={sites}
-        onNavigate={onNavigate}
-        onReload={onReload}
-        isAdmin={isAdmin}
-        betriebsart={rahmen}
-        titel="Portfolio"
-        titelBereitsGenannt
-        ebene={ebene}
-        tieferGruppen={tieferGruppen}
-      />
+      <>
+        <EbenenCockpit
+          sites={sites}
+          onNavigate={onNavigate}
+          onReload={onReload}
+          isAdmin={isAdmin}
+          betriebsart={rahmen}
+          titel="Portfolio"
+          titelBereitsGenannt
+          ebene={ebene}
+          tieferGruppen={tieferGruppen}
+        />
+        <ModulAngebot seite="uebersicht" />
+      </>
     );
   }
   return (
-    <PortfolioCockpit
-      sites={sites}
-      onReload={onReload}
-      isAdmin={isAdmin}
-      titel="Portfolio"
-      titelBereitsGenannt
-      messenEinrichtenEintrag={messenEinrichtenEintrag}
-    />
+    <>
+      <PortfolioCockpit
+        sites={sites}
+        onReload={onReload}
+        isAdmin={isAdmin}
+        titel="Portfolio"
+        titelBereitsGenannt
+        messenEinrichtenEintrag={messenEinrichtenEintrag}
+      />
+      <ModulAngebot seite="uebersicht" />
+    </>
   );
 }

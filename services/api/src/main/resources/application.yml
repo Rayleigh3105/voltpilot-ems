@@ -204,6 +204,9 @@ voltpilot:
   # heute sieht und darf; /tenant-context meldet Basis und Module trotzdem.
   module:
     durchsetzung: ${VOLTPILOT_MODULE_DURCHSETZUNG:false}
+    # Postfach bei VoltPilot, an das "Interesse melden" mailt. Leer = keine Mail; die Anfrage bleibt in der
+    # Kundenakte sichtbar, mit Mailstatus fehlgeschlagen.
+    anfrage-empfaenger: ${VOLTPILOT_MODULE_ANFRAGE_EMPFAENGER:}
   # Logformat auf stdout (logback-spring.xml, docs/k8s-readiness.md "Logs"):
   # text = die Zeile von Spring Boot (Vorgabe), json = eine JSON-Zeile je Ereignis
   # mit request_id und tenant_id. Jeder andere Wert bleibt bei text.

@@ -175,6 +175,7 @@ import '../designsystem/tokens/effects.css';
 import '../designsystem/components/core/core.css';
 import '../designsystem/components/shell/shell.css';
 import '../src/index.css';
+import { modulKunde } from './modul-fixture';
 
 /**
  * E2E-Bühne „Startansicht" (UEMS AP-01 IP-5): die ECHTE Schale mit dem ECHTEN
@@ -1978,6 +1979,11 @@ function Vorschau() {
       )}
     </AppShell></RechteStandort.Provider>
   );
+}
+
+// Der Kunde mit nur seiner Basis sieht ruhige Angebote (VOE-156); Strings und Anomalien ist nicht fertig und bleibt still.
+if (params.get('paket') === 'industrie') {
+  modulKunde('basis-industrie', ['strings-anomalien', 'messstellen-berichte', 'alarme', 'ladepark']);
 }
 
 ReactDOM.createRoot(document.getElementById('root')!).render(

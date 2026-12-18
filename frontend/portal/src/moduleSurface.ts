@@ -12,9 +12,12 @@
  *
  * All copy is German OUTCOME language - the words "Modul", "MILP" or any
  * optimizer-internal vocabulary never appear in customer copy (pinned by
- * moduleSurface.test.ts). The available-but-inactive card carries ONLY calm
- * info text - NO CTA button, no mailto (captain decision 2: Vertrieb läuft
- * persönlich).
+ * moduleSurface.test.ts). The available-but-inactive card carries calm info
+ * text only; the way to ask for it is "Interesse melden" (`ModulAngebot`,
+ * `modulAnfrage.ts`, VOE-156 - supersedes captain decision 2 of 2026-07-16, "no
+ * CTA, Vertrieb läuft persönlich"): the click stores the request and mails
+ * VoltPilot, who still sets the service up. No price anywhere in the portal,
+ * and no mailto - the request goes through the API.
  */
 
 import type { PeakShaving, PlantKind, TarifArt } from './api';
@@ -90,8 +93,8 @@ export function marktoptimierungLine(plantKind: PlantKind, tarifArt: TarifArt): 
   return 'Ihr Speicher verschiebt Ihren Solarstrom dorthin, wo er am meisten wert ist: tagsüber laden, abends nutzen.';
 }
 
-/** The plain-text contact hint of an available-but-inactive service (no CTA). */
-export const EINRICHTUNG_DURCH_VOLTPILOT = 'Einrichtung durch VoltPilot – sprechen Sie uns an.';
+/** The plain-text hint of an available-but-inactive service; the button next to it is "Interesse melden". */
+export const EINRICHTUNG_DURCH_VOLTPILOT = 'Einrichtung durch VoltPilot – melden Sie Ihr Interesse.';
 
 /**
  * "Lastspitzenkappung" - a Tier-2 service VoltPilot sets up per contract.
@@ -99,7 +102,7 @@ export const EINRICHTUNG_DURCH_VOLTPILOT = 'Einrichtung durch VoltPilot – spre
  * backend field may not exist yet - sibling task vp-peakshave-core-p1), null,
  * zero or garbage all read as NOT active, so this surface ships independently
  * of the backend field. The inactive card is the honest offer - calm info
- * text only, no button (Vertrieb läuft persönlich).
+ * text; the request button is `ModulAngebot` (Interesse melden).
  */
 export function lastspitzenkappungCard(
   leistungspreisEurKw: number | null | undefined,
@@ -395,7 +398,7 @@ export const OPTIMIERUNG_INTRO =
 
 /** What a plain customer sees after selecting Lastspitzenkappung as intent. */
 export const LASTSPITZEN_CUSTOMER_INFO =
-  'Richten wir gemeinsam mit Ihnen ein – Einrichtung durch VoltPilot.';
+  'Richten wir gemeinsam mit Ihnen ein – melden Sie Ihr Interesse.';
 
 // --- Admin contract fields (Lastspitzenkappung, optimizer-config) -----------
 

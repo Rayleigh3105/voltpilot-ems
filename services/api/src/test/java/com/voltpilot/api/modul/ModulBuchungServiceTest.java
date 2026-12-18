@@ -60,7 +60,7 @@ class ModulBuchungServiceTest {
         admin = new JdbcTemplate(ds);
         // 15.03. 23:30 UTC ist in Berlin schon der 16.03.
         Clock uhr = Clock.fixed(Instant.parse("2027-03-15T23:30:00Z"), BERLIN);
-        service = new ModulBuchungService(new ModulKatalog(new ObjectMapper()), new ModulBuchungRepository(admin),
+        service = new ModulBuchungService(new ModulKatalog(new ObjectMapper()), new ModulBuchungRepository(admin), new ModulAnfrageRepository(admin, admin),
                 new TenantRepository(admin), ds, uhr);
     }
 

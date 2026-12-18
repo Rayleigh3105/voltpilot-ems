@@ -395,7 +395,8 @@ describe('Review r1 (PR 6)', () => {
 
   it('P6-4: „Öffnen“ lädt das PDF wie „Speichern“ und öffnet kein Fenster mit einem Blob-Dokument', async () => {
     const oeffnen = vi.spyOn(window, 'open').mockImplementation(() => null);
-    vi.stubGlobal('URL', Object.assign(Object.create(URL), { createObjectURL: vi.fn(() => 'blob:vp/pdf'), revokeObjectURL: vi.fn() }));
+    const freigeben = vi.fn();
+    vi.stubGlobal('URL', Object.assign(Object.create(URL), { createObjectURL: vi.fn(() => 'blob:vp/pdf'), revokeObjectURL: freigeben }));
     const klick = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
     render(<MappeSeite id={MAPPE_IDS.abrufbar} onZurueck={vi.fn()} />);
     await act(async () => {});
@@ -405,6 +406,8 @@ describe('Review r1 (PR 6)', () => {
     expect(oeffnen).not.toHaveBeenCalled();
     expect(klick).toHaveBeenCalledTimes(1);
     expect(screen.getByTestId('mappe-abruf').textContent).toBe('Abgerufen, der Abruf ist protokolliert.');
+    // Die Freigabe läuft einen Takt später; ohne darauf zu warten träfe sie das schon wieder echte `URL` von jsdom.
+    await vi.waitFor(() => expect(freigeben).toHaveBeenCalledWith('blob:vp/pdf'));
     klick.mockRestore();
     oeffnen.mockRestore();
   });

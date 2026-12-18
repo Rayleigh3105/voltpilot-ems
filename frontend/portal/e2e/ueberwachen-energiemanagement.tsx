@@ -8,6 +8,7 @@ import { MeldungenPage } from '../src/pages/MeldungenPage';
 import { UeberwachenBlatt } from '../src/components/UeberwachenBlatt';
 import { keycloak } from '../src/auth';
 import './rollen-fixture'; // setzt eine Selbstauskunft mit `ueberwachung.eigene` (JW, Kundenadministrator unternehmensweit)
+import { ohnePaket } from './modul-fixture';
 import '../designsystem/tokens/fonts.css';
 import '../designsystem/tokens/colors.css';
 import '../designsystem/tokens/typography.css';
@@ -38,6 +39,8 @@ const MELDUNGEN_VERLAUF = [
     gesehenAm: '2029-03-03T07:30:00Z', erledigtAm: '2029-03-03T08:00:00Z', bezugKennung: 'anlage:an-1',
   },
 ];
+
+ohnePaket();
 
 const echtesFetch = window.fetch.bind(window);
 window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {

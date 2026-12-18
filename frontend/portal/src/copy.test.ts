@@ -638,6 +638,13 @@ function ohneAusnahmen(text: string): string {
     .replace(ZEIT_SLOT, ' ');
 }
 
+/**
+ * „Interesse melden“ (VOE-156, Entscheid des Captains): dort ist „angefragt“ der Stand, den der Kunde sehen soll,
+ * bis VoltPilot bucht oder ablehnt. M3 meint die Profile und gilt überall sonst weiter.
+ */
+const INTERESSE_FLAECHEN = ['components/IhrPaket.tsx', 'components/ModulAngebot.tsx', 'modulAnfrage.ts', 'useModulSicht.ts'];
+const M3_ANGEFRAGT = /\bAngefragt\b/gi;
+
 /** Every customer-facing portal source file (no tests, no excluded paths). */
 /** JEDE Quelldatei - der Wächter über die Ausnahme braucht auch die ausgenommenen. */
 function walk(dir = SRC): string[] {
@@ -691,8 +698,9 @@ describe('copy guard: the customer surface uses the v3 dictionary', () => {
   it('contains no forbidden vocabulary in any rendered string', () => {
     const violations: string[] = [];
     for (const file of customerFiles()) {
-      const visible = stripComments(readFileSync(file, 'utf8')).replace(GERAETE_MODUS, ' ');
       const rel = file.slice(SRC.length + 1).replace(/\\/g, '/');
+      let visible = stripComments(readFileSync(file, 'utf8')).replace(GERAETE_MODUS, ' ');
+      if (INTERESSE_FLAECHEN.includes(rel)) visible = visible.replace(M3_ANGEFRAGT, ' ');
       for (const { re, why } of FORBIDDEN) {
         const m = re.exec(visible);
         if (m) violations.push(`${rel}: „${m[0]}" — ${why}`);

@@ -1,5 +1,6 @@
 package com.voltpilot.api.modul;
 
+import com.voltpilot.api.modul.ModulAnfrageRepository.Anfrage;
 import com.voltpilot.api.modul.ModulBuchungRepository.Buchung;
 import com.voltpilot.api.repo.TenantRepository;
 import com.voltpilot.api.web.dto.TenantDto;
@@ -28,25 +29,28 @@ import org.springframework.web.server.ResponseStatusException;
 @Service
 public class ModulBuchungService {
 
-    public record Stand(String basis, LocalDate heute, List<Buchung> buchungen, List<String> buchbar) {
+    public record Stand(String basis, LocalDate heute, List<Buchung> buchungen, List<String> buchbar,
+            List<Anfrage> anfragen) {
     }
 
     private final ModulKatalog katalog;
     private final ModulBuchungRepository buchungen;
+    private final ModulAnfrageRepository anfragen;
     private final TenantRepository tenants;
     private final Clock uhr;
     private final TransactionTemplate tx;
 
     @Autowired
-    public ModulBuchungService(ModulKatalog katalog, ModulBuchungRepository buchungen, TenantRepository tenants,
-            @Qualifier("adminDataSource") DataSource adminDataSource) {
-        this(katalog, buchungen, tenants, adminDataSource, Clock.system(ModulLage.BETRIEBSZEIT));
+    public ModulBuchungService(ModulKatalog katalog, ModulBuchungRepository buchungen, ModulAnfrageRepository anfragen,
+            TenantRepository tenants, @Qualifier("adminDataSource") DataSource adminDataSource) {
+        this(katalog, buchungen, anfragen, tenants, adminDataSource, Clock.system(ModulLage.BETRIEBSZEIT));
     }
 
-    ModulBuchungService(ModulKatalog katalog, ModulBuchungRepository buchungen, TenantRepository tenants,
-            DataSource adminDataSource, Clock uhr) {
+    ModulBuchungService(ModulKatalog katalog, ModulBuchungRepository buchungen, ModulAnfrageRepository anfragen,
+            TenantRepository tenants, DataSource adminDataSource, Clock uhr) {
         this.katalog = katalog;
         this.buchungen = buchungen;
+        this.anfragen = anfragen;
         this.tenants = tenants;
         this.uhr = uhr;
         this.tx = new TransactionTemplate(new DataSourceTransactionManager(adminDataSource));
@@ -111,7 +115,7 @@ public class ModulBuchungService {
         List<Buchung> alle = buchungen.liste(tenantId);
         List<String> buchbar = basis == null ? List.of()
                 : katalog.buchbar(basis, laufende(alle, heute)).stream().map(ModulKatalog.Modul::id).toList();
-        return new Stand(basis, heute, alle, buchbar);
+        return new Stand(basis, heute, alle, buchbar, anfragen.liste(tenantId));
     }
 
     /** Bucht ab heute. Ein schon laufendes Modul (auch ein gekündigtes bis zu seinem Enddatum) ist ein 409. */
@@ -127,9 +131,22 @@ public class ModulBuchungService {
         }
         pruefeBuchbar(basis, m, gebucht);
         try {
-            buchungen.buchen(tenantId, modulId, heute, von);
+            // Buchung und Entscheidung zusammen: eine gebuchte Anfrage bleibt nie als "angefragt" stehen.
+            tx.executeWithoutResult(status -> {
+                buchungen.buchen(tenantId, modulId, heute, von);
+                anfragen.entscheiden(tenantId, modulId, ModulAnfrageRepository.GEBUCHT, von);
+            });
         } catch (DataIntegrityViolationException e) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, modulId + " ist schon gebucht");
+        }
+        return stand(tenantId);
+    }
+
+    /** Lehnt die offene Anfrage zu einem Modul ab; der Kunde sieht danach wieder das Angebot, die Akte den Verlauf. */
+    public Stand ablehnen(UUID tenantId, String modulId, String von) {
+        kunde(tenantId);
+        if (anfragen.entscheiden(tenantId, modulId, ModulAnfrageRepository.ABGELEHNT, von) == 0) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Zu " + modulId + " liegt keine offene Anfrage vor");
         }
         return stand(tenantId);
     }

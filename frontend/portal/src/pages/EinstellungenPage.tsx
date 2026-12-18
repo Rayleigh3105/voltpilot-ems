@@ -22,6 +22,9 @@ import {
 } from '../benachrichtigungenApi';
 import { InstallAppPanel } from '../components/InstallAppPanel';
 import { ErrorState } from '../components/States';
+import { IhrPaket } from '../components/IhrPaket';
+import { paketZeilen } from '../modulAnfrage';
+import { useModulSicht } from '../useModulSicht';
 import { VpPicker } from '../components/VpPicker';
 import { VpTimePicker } from '../components/VpTimePicker';
 import {
@@ -267,6 +270,7 @@ export function EinstellungenPage({ ansicht = 'konto' }: { ansicht?: 'konto' | '
   const user = currentUser();
   const meldungsAnsicht = ansicht === 'meldungen';
   const { selbst } = useRollen();
+  const paket = useModulSicht();
 
   const [laden, setLaden] = useState(true);
   const [ladeFehler, setLadeFehler] = useState(false);
@@ -725,7 +729,10 @@ export function EinstellungenPage({ ansicht = 'konto' }: { ansicht?: 'konto' | '
       <>
       <header className="vp-meinst-kopf">
         <h1>Einstellungen</h1>
-        <p>Für Sie persönlich: Ihr Konto und dieses Gerät. Wie Meldungen Sie erreichen, stellen Sie unter Meldungen ein.</p>
+        <p>
+          {paketZeilen(paket.sicht) ? 'Ihr Paket, Ihr Konto und dieses Gerät.' : 'Für Sie persönlich: Ihr Konto und dieses Gerät.'}
+          {' '}Wie Meldungen Sie erreichen, stellen Sie unter Meldungen ein.
+        </p>
       </header>
 
       <button type="button" className="vp-meinst-person" onClick={() => oeffne({ art: 'person' })} aria-haspopup="dialog">
@@ -763,6 +770,7 @@ export function EinstellungenPage({ ansicht = 'konto' }: { ansicht?: 'konto' | '
       )}
 
       <div className="vp-einst-raster">
+        {!meldungsAnsicht && <IhrPaket {...paket} />}
         {!meldungsAnsicht && (
           <Gruppe id="benachrichtigungen" titel="Meldungen">
             <Zeile

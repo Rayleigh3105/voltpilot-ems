@@ -192,9 +192,9 @@ public final class KundeDatenBestand {
                 "vergleich_toleranz")) {
             m.put(t, ueberwachungConfig);
         }
-        String verwaltung = "Verwaltungs-Buchführung des Betriebs - Konten, Zugriff, Vertragsübergänge, gebuchte Module";
+        String verwaltung = "Verwaltungs-Buchführung des Betriebs - Konten, Zugriff, Vertragsübergänge, gebuchte Module, Interesse an Modulen";
         for (String t : List.of("benutzer", "zugriff", "zugriff_bestand", "zugriff_protokoll",
-                "tenant_modul", "unterstuetzung_anfrage", "unterstuetzung_anfrage_standort", "unterstuetzung_hinweis",
+                "tenant_modul", "modul_anfrage", "modul_angebot_ausblendung", "unterstuetzung_anfrage", "unterstuetzung_anfrage_standort", "unterstuetzung_hinweis",
                 "anfrage_kennung", "kundenbereich_uebergang", "kundenbereich_abzug", "standort_vorschlag")) {
             m.put(t, verwaltung);
         }

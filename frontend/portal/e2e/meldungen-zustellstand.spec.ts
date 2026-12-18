@@ -14,6 +14,8 @@ async function oeffnen(page: Page, kunde: 'privat' | 'unternehmen', reiter: stri
   page.on('console', (m) => { if (m.type() === 'error') fehler.push(m.text()); });
   page.on('pageerror', (e) => fehler.push(String(e)));
   await page.setViewportSize({ width: breite, height: breite < 720 ? 812 : 900 });
+  // Die Bühne meldet „vor N Minuten“: kurz nach Mitternacht wäre das gestern und stünde mit Datum statt nur Uhrzeit da.
+  await page.clock.setFixedTime(new Date('2026-12-18T11:00:00Z'));
   await page.goto(`/e2e/meldungen-ein-ort.html?kunde=${kunde}&reiter=${reiter}${ausfall ? '&ausfall=1' : ''}`);
   await expect(page.getByRole('heading', { name: 'Meldungen', level: 1 })).toBeVisible();
   return fehler;

@@ -7,6 +7,7 @@ import { MeldungenPage } from '../src/pages/MeldungenPage';
 import type { Meldung, UeberwachungsRegel } from '../src/meldungenApi';
 import { keycloak } from '../src/auth';
 import './rollen-fixture';
+import { modulKunde, ohnePaket } from './modul-fixture';
 import '../designsystem/tokens/fonts.css';
 import '../designsystem/tokens/colors.css';
 import '../designsystem/tokens/typography.css';
@@ -25,6 +26,9 @@ const reiter = suche.get('reiter') ?? 'jetzt';
 // Kunden-Alarmierung P4: `?ausfall=1` lässt einen Weg ausfallen (privat: die E-Mail, im Unternehmen ein Push-Gerät).
 const ausfall = suche.get('ausfall') === '1';
 const anfragen: unknown[] = [];
+// `paket=industrie`: der Kunde mit durchgesetzter Basis (VOE-156), dem die Seite die Alarme anbietet.
+if (suche.get('paket') === 'industrie') modulKunde('basis-industrie', ['alarme'], [], null);
+else ohnePaket();
 (window as unknown as { __anfragen: unknown[] }).__anfragen = anfragen;
 
 const vor = (min: number) => new Date(Date.now() - min * 60_000).toISOString();

@@ -29,3 +29,13 @@ Alle drei Wege liegen unter `/api/v1/admin` und verlangen `platform-admin`; ein 
 - `POST /tenants/{id}/module/{modul}/kuendigen` (`{endetAm}`) setzt den letzten Tag, heute oder später; so lässt sich ein Enddatum auch ändern. 409, wenn ein anderes laufendes Modul es braucht und länger läuft.
 - `gebuchtVon` ist der Anzeigename der buchenden Person aus dem Token.
 - Wer sich selbst registriert, bekommt die Basis aus dem Segment: Unternehmen Industrie, Zuhause (und ohne Antwort) Zuhause, ohne gebuchtes Modul.
+
+## Interesse melden (Kunde) und Anfragen (Plattform-Verwaltung)
+
+Der Kunde bucht nie selbst, er meldet Interesse. Das Portal zeigt höchstens ein ruhiges Angebot je Seite und den Abschnitt „Ihr Paket“ in den Einstellungen (aktiv, Interesse melden, angefragt). Beides gibt es nur, solange `durchsetzung` an ist, nur für `buchbareModule` und nie für nicht fertige Module. Kein Preis im Portal, und das Wort „Modul“ steht in keinem Kundentext.
+
+- Tabelle `modul_anfrage` (Person, Zeitpunkt, `status` `angefragt`/`gebucht`/`abgelehnt`, `mail_status` `ausstehend`/`gesendet`/`fehlgeschlagen`) und `modul_angebot_ausblendung` (je Person und Modul), beide mit RLS und FORCE. Die App-Rolle darf nur lesen und anlegen; Entscheiden und Mailstatus setzt die Admin-Verbindung. Je Kunde und Modul gibt es höchstens eine offene Anfrage.
+- `GET /api/v1/module/anfragen` liefert die offenen Anfragen des Kunden und die von dieser Person ausgeblendeten Angebote. `POST /api/v1/module/{modul}/interesse` speichert die Anfrage mit Person und Datum und mailt an `voltpilot.module.anfrage-empfaenger` (`VOLTPILOT_MODULE_ANFRAGE_EMPFAENGER`); 409, wenn das Modul für den Kunden nicht buchbar ist. `POST /api/v1/module/{modul}/ausblenden` blendet das Angebot für die Person aus, nie „Ihr Paket“. Die Plattform-Verwaltung bekommt 403: sie bucht selbst.
+- Die Mail geht nach dem Speichern auf einem eigenen Faden ab. Scheitert sie oder ist kein Empfänger eingerichtet, bleibt die Anfrage mit `mail_status = fehlgeschlagen` in der Kundenakte sichtbar.
+- `GET /api/v1/admin/tenants/{id}/module` liefert zusätzlich `anfragen`. Buchen des Moduls schließt die offene Anfrage (`gebucht`), `POST /tenants/{id}/module/{modul}/ablehnen` lehnt sie ab (404 ohne offene Anfrage). Nach einer Ablehnung sieht der Kunde wieder das Angebot, die Akte behält den Verlauf.
+- Seiten mit Angebot (`ANGEBOT_SEITEN` in `modulAnfrage.ts`): Steuerung (Speicher-Fahrplan, nur mit Speicher), Übersicht (Messstellen und Berichte; Strings und Anomalien, sobald fertig), Meldungen (Alarme).

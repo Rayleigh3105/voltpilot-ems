@@ -111,4 +111,35 @@ for (const { name, width, height } of BREITEN) {
     await keinUeberlauf(page);
     expect(fehler).toEqual([]);
   });
+
+  test(`Akte: die Anfrage des Kunden mit Person und Datum, Buchen schließt sie · ${name} ${width}px`, async ({ page }) => {
+    const fehler = fehlerAufzeichnen(page);
+    await page.setViewportSize({ width, height });
+    await page.goto('/e2e/kunde-module.html#/plattform/benutzer/t-ahrenberg');
+    const modulKarte = page.locator('.vp-modul-karte');
+    const anfrage = modulKarte.locator('[data-anfrage="ladepark"]');
+    await expect(anfrage).toContainText('Jana Ahrens hat am 12.01.2027 Interesse gemeldet');
+    await expect(anfrage.getByText('nicht angekommen')).toHaveCount(0);
+    await keinUeberlauf(page);
+
+    await anfrage.getByRole('button', { name: 'Ladepark buchen' }).click();
+    await expect(modulKarte.locator('[data-anfrage="ladepark"]')).toHaveCount(0);
+    await expect(modulKarte.locator('[data-modul="ladepark"]')).toContainText('seit 12.01.2027, gebucht von Lena Voss');
+    await expect(page.locator('.vp-kundenakte-unter')).toContainText('3 Module');
+    expect(fehler).toEqual([]);
+  });
+
+  test(`Akte: scheitert die Mail, bleibt die Anfrage sichtbar; Ablehnen schließt sie · ${name} ${width}px`, async ({ page }) => {
+    const fehler = fehlerAufzeichnen(page);
+    await page.setViewportSize({ width, height });
+    await page.goto('/e2e/kunde-module.html#/plattform/benutzer/t-nord');
+    const anfrage = page.locator('.vp-modul-karte [data-anfrage="alarme"]');
+    await expect(anfrage).toContainText('Tom Berger hat am 11.01.2027 Interesse gemeldet');
+    await expect(anfrage).toContainText('Die Mail an VoltPilot ist nicht angekommen');
+    await keinUeberlauf(page);
+
+    await anfrage.getByRole('button', { name: 'Anfrage Alarme ablehnen' }).click();
+    await expect(page.locator('.vp-modul-karte [data-anfrage="alarme"]')).toHaveCount(0);
+    expect(fehler).toEqual([]);
+  });
 }

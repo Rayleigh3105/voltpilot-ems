@@ -167,6 +167,12 @@ public class AdminController {
         return module.kuendigen(tenantId, modul, request.endetAm());
     }
 
+    @PostMapping("/tenants/{tenantId}/module/{modul}/ablehnen")
+    public ModulBuchungService.Stand modulAnfrageAblehnen(@PathVariable UUID tenantId, @PathVariable String modul,
+            @AuthenticationPrincipal Jwt caller) {
+        return module.ablehnen(tenantId, modul, ModulAkteur.name(caller));
+    }
+
     public record ModulBuchenRequest(@jakarta.validation.constraints.NotBlank String modul) {
     }
 

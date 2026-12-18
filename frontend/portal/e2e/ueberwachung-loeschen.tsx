@@ -9,6 +9,7 @@ import { MeldungenPage } from '../src/pages/MeldungenPage';
 import type { UeberwachungsRegel } from '../src/meldungenApi';
 import { keycloak } from '../src/auth';
 import './rollen-fixture'; // setzt eine Selbstauskunft (Vorgabe JW, Kundenadministrator unternehmensweit; `?person=` wählt eine andere)
+import { ohnePaket } from './modul-fixture';
 import '../designsystem/tokens/fonts.css';
 import '../designsystem/tokens/colors.css';
 import '../designsystem/tokens/typography.css';
@@ -33,6 +34,8 @@ const WERTE_HALLE = [
   { wertart: 'anlage.pv.leistung', name: 'PV-Leistung', satzname: 'die PV-Leistung', bedingungen: ['ueber', 'unter', 'ausserhalb', 'keine_daten'], bezugJson: '{"anlage":"an-1"}', bekannt: true, zahlenwert: 12, zustandswort: null, einheit: 'kW' },
   { wertart: 'geraet.messwert', name: 'Zähler Halle · grid_power_kw', satzname: 'der Messwert', bedingungen: ['ueber', 'unter', 'ausserhalb', 'keine_daten'], bezugJson: '{"komponente":"c-1","kanal":"grid_power_kw"}', bekannt: true, zahlenwert: 4.2, zustandswort: null, einheit: 'kW' },
 ];
+
+ohnePaket();
 
 const echtesFetch = window.fetch.bind(window);
 window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {

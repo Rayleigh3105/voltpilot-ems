@@ -18,6 +18,7 @@ import { ENGELHARDT_LAGEN } from '../src/test/erzeugerFixtures';
 import { GRENZE_LAGEN, grenzeIstKw, grenzeKoppelbild, grenzeNv, grenzeSteuerung, grenzeWerte } from '../src/test/leistungsgrenzeFixtures';
 import { rechteSeed, sichtbareListe, SPRUNG_FALL } from '../src/test/rollenFixtures';
 import D from './steuerung-daten.json';
+import { modulKunde } from './modul-fixture';
 
 /** Die Uhr der Aufnahmen: 13:10 Uhr in Berlin. */
 export const JETZT = '2026-09-29T11:10:00.000Z';
@@ -575,6 +576,7 @@ export function installSteuerungFixtures() {
         ...(await vorherCtx()), segment: 'B2C', basis: 'basis-zuhause', durchsetzung: true, gebuchteModule: [], buchbareModule: [],
       }),
     });
+    modulKunde('basis-zuhause', ['speicher-fahrplan', 'weitere-geraete-regeln', 'individuell']);
   }
 
   // Die Regeln (`/flows`) laufen über fetch - dieselbe Abkürzung wie in den Hilfe-Beispieldaten.

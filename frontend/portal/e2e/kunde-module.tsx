@@ -14,6 +14,7 @@ import { fleetApi } from '../src/admin/fleetApi';
 import { api, ApiError } from '../src/api';
 import { keycloak } from '../src/auth';
 import { MODULE } from '../src/modulKatalog';
+import type { ModulAnfrage } from '../src/modulAnfrage';
 import '../designsystem/tokens/fonts.css';
 import '../designsystem/tokens/colors.css';
 import '../designsystem/tokens/typography.css';
@@ -48,6 +49,17 @@ const buchungen: Record<string, ModulBuchung[]> = {
   't-ahrenberg': [buchung('alarme', '2027-01-04', '2027-01-31'), buchung('messstellen-berichte', '2027-01-04', null)],
 };
 
+// Interesse, das der Kunde gemeldet hat: der Ladepark von Jana Ahrens (Mail kam an), die Anfrage zum Alarm-Modul
+// eines zweiten Kunden hat keine Mail erreicht.
+function anfrage(modul: string, name: string, am: string, mail: ModulAnfrage['mailStatus']): ModulAnfrage {
+  return { id: `a-${modul}`, modul, personName: name, angefragtAm: am, status: 'angefragt', mailStatus: mail,
+    mailFehler: mail === 'fehlgeschlagen' ? 'Verbindung abgelehnt' : null, entschiedenAm: null, entschiedenVon: null };
+}
+const anfragen: Record<string, ModulAnfrage[]> = {
+  't-ahrenberg': [anfrage('ladepark', 'Jana Ahrens', '2027-01-12T09:30:00Z', 'gesendet')],
+  't-nord': [anfrage('alarme', 'Tom Berger', '2027-01-11T14:05:00Z', 'fehlgeschlagen')],
+};
+
 const basisVon = (t: Tenant) => (t.segment === 'B2C' ? 'basis-zuhause' : 'basis-industrie') as ModulStand['basis'];
 const laeuft = (b: ModulBuchung) => b.gebuchtAb <= HEUTE && (b.endetAm == null || b.endetAm >= HEUTE);
 
@@ -57,7 +69,7 @@ function stand(id: string): ModulStand {
   const gebucht = new Set((buchungen[id] ?? []).filter(laeuft).map((b) => b.modul));
   const buchbar = MODULE.filter((m) => m.fertig && m.fuer.includes(basis) && !gebucht.has(m.id) && m.braucht.every((x) => gebucht.has(x)))
     .map((m) => m.id);
-  return { basis, heute: HEUTE, buchungen: buchungen[id] ?? [], buchbar };
+  return { basis, heute: HEUTE, buchungen: buchungen[id] ?? [], buchbar, anfragen: anfragen[id] ?? [] };
 }
 
 Object.assign(adminApi, {
@@ -74,6 +86,12 @@ Object.assign(adminApi, {
   modulBuchen: async (id: string, modul: string) => {
     if (!stand(id).buchbar.includes(modul)) throw new ApiError(409, 'nicht buchbar');
     buchungen[id] = [...buchungen[id], buchung(modul, HEUTE, null)];
+    anfragen[id] = (anfragen[id] ?? []).map((a) => (a.modul === modul ? { ...a, status: 'gebucht' as const } : a));
+    return stand(id);
+  },
+  modulAblehnen: async (id: string, modul: string) => {
+    if (!(anfragen[id] ?? []).some((a) => a.modul === modul && a.status === 'angefragt')) throw new ApiError(404, 'keine Anfrage');
+    anfragen[id] = anfragen[id].map((a) => (a.modul === modul ? { ...a, status: 'abgelehnt' as const } : a));
     return stand(id);
   },
   modulKuendigen: async (id: string, modul: string, endetAm: string) => {

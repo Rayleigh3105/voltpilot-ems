@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { ModulAngebot } from '../components/ModulAngebot';
 import { Button } from '../../designsystem/components/core/Button';
 import { Icon } from '../../designsystem/components/core/Icon';
 import { Switch } from '../../designsystem/components/forms/Switch';
@@ -379,6 +380,7 @@ export function MeldungenPage() {
         <div className="vp-meldungen-einstellen" data-testid="meldungen-einstellen">
           <WegAusfaelle ausfaelle={ausfaelle} jetzt={jetzt} />
           <EinstellungenPage ansicht="meldungen" />
+          <ModulAngebot seite="meldungen" />
           {fehler && regeln === null ? null : (
             <DasMeldenWir
               regeln={regeln}

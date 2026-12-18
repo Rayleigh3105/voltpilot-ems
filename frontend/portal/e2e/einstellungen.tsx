@@ -3,6 +3,7 @@ import ReactDOM from 'react-dom/client';
 import { keycloak } from '../src/auth';
 import { EinstellungenPage } from '../src/pages/EinstellungenPage';
 import { zustellwegeFixture } from './zustellwege-fixture';
+import { modulKunde, ohnePaket } from './modul-fixture';
 import '../designsystem/tokens/fonts.css';
 import '../designsystem/tokens/colors.css';
 import '../designsystem/tokens/typography.css';
@@ -31,6 +32,11 @@ const anmeldeAdresse = p.get('anmeldeAdresse');
 if (anmeldeAdresse) {
   (keycloak as unknown as { tokenParsed: Record<string, unknown> }).tokenParsed = { name: 'Ines Kaltenbach', email: anmeldeAdresse };
 }
+
+if (!p.has('paket')) ohnePaket();
+// `paket=industrie|zuhause`: der Kunde mit durchgesetzter Basis (VOE-156, „Ihr Paket“ und „Interesse melden“).
+if (p.get('paket') === 'industrie') modulKunde('basis-industrie', ['alarme', 'ladepark', 'speicher-fahrplan'], ['strings-anomalien'], null);
+if (p.get('paket') === 'zuhause') modulKunde('basis-zuhause', ['speicher-fahrplan', 'weitere-geraete-regeln', 'individuell'], [], null);
 
 const echtesFetch = window.fetch.bind(window);
 const zustellwege = zustellwegeFixture({ fall, ruhezeitAktiv: p.get('ruhezeitAktiv') === '1' });
