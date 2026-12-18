@@ -35,9 +35,10 @@
 -- =============================================================================
 
 CREATE TEMPORARY TABLE erzeuger_takt (
-    punkt TEXT    PRIMARY KEY,
+    punkt TEXT    NOT NULL,
     alt_s INTEGER NOT NULL,
-    neu_s INTEGER NOT NULL
+    neu_s INTEGER NOT NULL,
+    PRIMARY KEY (punkt, alt_s)
 ) ON COMMIT DROP;
 
 INSERT INTO erzeuger_takt (punkt, alt_s, neu_s) VALUES
@@ -51,6 +52,9 @@ INSERT INTO erzeuger_takt (punkt, alt_s, neu_s) VALUES
     ('erzeuger.dv.d_seit_s',        60, 300),
     ('erzeuger.dv.d_zaehler',       60, 300),
     ('erzeuger.te[*].t_e',          60, 300),
+    -- "seit" nannte der alte Katalog mit 5 s (nicht 60 s): so steht es in jeder automatisch gewählten Auswahl
+    ('erzeuger.nb.n_seit_s',         5, 300),
+    ('erzeuger.dv.d_seit_s',         5, 300),
     -- schnelle Größen und Zustände: 5 -> 60 s (p_installiert_kw, n_kanal, d_kanal, t_art, t_nenn_kw hatten
     -- schon 60 s und behalten sie)
     ('erzeuger.a.a_gueltig',           5, 60),
