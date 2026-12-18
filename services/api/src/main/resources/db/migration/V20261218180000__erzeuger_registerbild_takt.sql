@@ -1,6 +1,6 @@
 -- =============================================================================
 -- Erzeuger-Registerbild: der Takt-Vorschlag des Katalogs sinkt (Katalogstand
--- 2026.12.18.1) - und der Bestand zieht nach.
+-- 2026.12.18.2) - und der Bestand zieht nach.
 --
 -- WARUM: `cadence_s` einer Auswahl ist der LÄNGSTE Abstand zweier gesendeter
 -- Werte (Melde-Regel der Box), nicht der Lesetakt. Mit 5 s wirkte das Totband
@@ -125,7 +125,7 @@ BEGIN
                 md5('erzeuger-registerbild-takt:' || box.device_id || ':' || revision)::uuid, now(), true,
                 anker.cadence_s, anker.enabled_at, NULL, anker.catalog_version,
                 'system:erzeuger-registerbild-takt', 'VoltPilot: Takt des Erzeuger-Registerbilds',
-                'pending_edge', 'Katalogstand 2026.12.18.1: Registerbild nur bei Änderung, spätestens nach 60 s',
+                'pending_edge', 'Katalogstand 2026.12.18.2: Registerbild nur bei Änderung, spätestens nach 60 s',
                 NULL, anker.custom_definition, anker.retention_class, anker.raw_retention_days,
                 anker.long_term_cadence_s, anker.long_term_strategy);
     END LOOP;
