@@ -163,6 +163,56 @@ class ConsumerRequirementLedgerTest {
                 r.requiredRuntimeSeconds(), r.actualRuntimeSeconds(), now)).isTrue();
     }
 
+    /**
+     * Frist gefährdet bei einem Energieziel (Wallbox „20 kWh bis 06:00"): ohne
+     * das blieb die Warnung stumm, bis die Frist verpasst war.
+     */
+    private static Requirement dailyEnergy(String id, double kwh) {
+        return new Requirement(id, "flexible_task", "required_by_deadline",
+                java.util.Set.of(java.time.DayOfWeek.values()), java.time.LocalTime.MIDNIGHT,
+                java.time.LocalTime.MIDNIGHT, true, null, BigDecimal.valueOf(kwh));
+    }
+
+    @Test
+    void fristGefaehrdetWhenTheRemainingEnergyNoLongerFitsAtFullPower() {
+        // 20 kWh bei 11 kW brauchen 6545 s. Frist = Berlin-Mitternacht; um 22:00
+        // Berlin (20:00 UTC Sommer) bleiben 2 h = 7200 s: knapp noch möglich.
+        Instant genug = Instant.parse("2026-08-10T20:00:00Z");
+        // Um 22:30 Berlin bleibt 1,5 h = 5400 s < 6545 s: gefährdet.
+        Instant zuKnapp = Instant.parse("2026-08-10T20:30:00Z");
+        for (Instant now : List.of(genug, zuKnapp)) {
+            Row r = ConsumerRequirementLedger.evaluate(ENTITY, List.of(dailyEnergy("e", 20)),
+                            ev(0, "waiting", null, Boolean.TRUE, EnergyConfirmation.MEASURED,
+                                    BigDecimal.ZERO, new BigDecimal("11")),
+                            now, BERLIN)
+                    .get(0);
+            State effective = ConsumerRequirementLedger.effectiveState(r.state(), r.deadline(), now);
+            boolean atRisk = ConsumerRequirementLedger.atRisk(effective, r.deadline(),
+                    r.requiredRuntimeSeconds(), r.actualRuntimeSeconds(), r.requiredEnergyKwh(),
+                    r.actualEnergyKwh(), new BigDecimal("11"), now);
+            assertThat(atRisk).as("um %s", now).isEqualTo(now.equals(zuKnapp));
+        }
+    }
+
+    @Test
+    void anEnergyGoalIsNotAtRiskOnceTheRestFitsOrWhenProgressOrPowerIsUnknown() {
+        Instant now = Instant.parse("2026-08-10T20:30:00Z"); // 1,5 h bis zur Frist
+        Instant deadline = Instant.parse("2026-08-10T22:00:00Z");
+        BigDecimal ziel = new BigDecimal("20");
+        // 15 von 20 kWh geliefert: Rest 5 kWh / 11 kW = 1636 s < 5400 s.
+        assertThat(ConsumerRequirementLedger.atRisk(State.RUNNING, deadline, null, 0, ziel,
+                new BigDecimal("15"), new BigDecimal("11"), now)).isFalse();
+        // Fortschritt unbekannt: keine erfundene Null, also keine Warnung.
+        assertThat(ConsumerRequirementLedger.atRisk(State.PENDING, deadline, null, 0, ziel, null,
+                new BigDecimal("11"), now)).isFalse();
+        // Nennleistung unbekannt: dito.
+        assertThat(ConsumerRequirementLedger.atRisk(State.PENDING, deadline, null, 0, ziel,
+                BigDecimal.ZERO, null, now)).isFalse();
+        // Erfüllt oder verpasst warnt nie.
+        assertThat(ConsumerRequirementLedger.atRisk(State.FULFILLED, deadline, null, 0, ziel,
+                BigDecimal.ZERO, new BigDecimal("11"), now)).isFalse();
+    }
+
     @Test
     void notAtRiskWhenPlentyOfTimeRemains() {
         Instant now = Instant.parse("2026-08-10T08:00:00Z"); // 10:00 Berlin summer

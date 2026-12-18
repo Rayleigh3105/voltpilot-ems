@@ -25,6 +25,7 @@ from datetime import datetime, timezone
 from urllib.parse import quote
 
 from voltpilot_optimization.config import (
+    controllable_loads_enabled,
     horizon_slots as configured_horizon_slots,
     v2_plan_site_ids,
 )
@@ -234,7 +235,7 @@ def _run_one(args, env: dict[str, str]) -> None:
     # entity_plan_slot) follows the SAME gate plus --no-persist.
     v2_publisher = None
     v2_repository = None
-    if not args.no_publish and v2_plan_site_ids(env):
+    if not args.no_publish and (v2_plan_site_ids(env) or controllable_loads_enabled(env)):
         v2_publisher = MqttPlanV2Publisher.from_env(env)
         if not args.no_persist:
             v2_repository = TimescaleSitePlanRepository(dsn)
@@ -285,7 +286,11 @@ def _what_if_handler(dsn: str, max_concurrent: int):
     gate = threading.Semaphore(max(max_concurrent, 1))
 
     def load_site(site_id):
-        sites = load_battery_sites(dsn, site_id)
+        sites = speicher_nach_modul(
+            load_battery_sites(dsn, site_id), dsn, datetime.now(timezone.utc), env
+        )
+        if not sites and controllable_loads_enabled(env):
+            sites = load_verbraucher_sites(dsn, site_id)
         return sites[0] if sites else None
 
     deps = WhatIfDeps(
@@ -317,7 +322,8 @@ def _replan_handler(dsn: str, env: dict[str, str], max_concurrent: int):
     replan persists and honestly reports published: false.
     """
     from voltpilot_optimization.config import v2_plan_site_ids
-    from voltpilot_optimization.inputs import load_battery_sites
+    from voltpilot_optimization.inputs import load_battery_sites, load_verbraucher_sites
+    from voltpilot_optimization.modul import speicher_nach_modul
     from voltpilot_optimization.persistence import TimescaleScheduleRepository
     from voltpilot_optimization.persistence_v2 import TimescaleSitePlanRepository
     from voltpilot_optimization.publisher import MqttSchedulePublisher
@@ -332,7 +338,7 @@ def _replan_handler(dsn: str, env: dict[str, str], max_concurrent: int):
     v2_sites = v2_plan_site_ids(env)
     v2_publisher = None
     v2_repository = None
-    if publisher is not None and v2_sites:
+    if publisher is not None and (v2_sites or controllable_loads_enabled(env)):
         v2_publisher = MqttPlanV2Publisher.from_env(env)
         v2_repository = TimescaleSitePlanRepository(dsn)
 

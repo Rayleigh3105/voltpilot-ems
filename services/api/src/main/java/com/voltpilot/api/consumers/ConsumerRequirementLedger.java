@@ -248,18 +248,43 @@ public final class ConsumerRequirementLedger {
      */
     public static boolean atRisk(State state, Instant deadline, Integer requiredRuntimeSeconds,
             int actualRuntimeSeconds, Instant now) {
-        if (state == State.FULFILLED || state == State.MISSED || requiredRuntimeSeconds == null) {
+        return atRisk(state, deadline, requiredRuntimeSeconds, actualRuntimeSeconds, null, null,
+                null, now);
+    }
+
+    /**
+     * Wie {@link #atRisk(State, Instant, Integer, int, Instant)}, und zusätzlich
+     * für ein Energieziel („20 kWh bis 06:00"): gefährdet ist die Frist, wenn die
+     * Restenergie selbst mit voller Nennleistung nicht mehr in die Restzeit
+     * passt. Ohne Nennleistung oder ohne bekannten Fortschritt gibt es keine
+     * Aussage - nie ein erfundener Wert; das Portal warnt dann nicht, statt zu
+     * raten.
+     */
+    public static boolean atRisk(State state, Instant deadline, Integer requiredRuntimeSeconds,
+            int actualRuntimeSeconds, BigDecimal requiredEnergyKwh, BigDecimal actualEnergyKwh,
+            BigDecimal ratedPowerKw, Instant now) {
+        if (state == State.FULFILLED || state == State.MISSED) {
             return false;
         }
         if (!now.isBefore(deadline)) {
             return false; // past the deadline the ledger state (missed) is the truth
         }
-        long remainingDemand = Math.max(0, requiredRuntimeSeconds - actualRuntimeSeconds);
-        if (remainingDemand == 0) {
-            return false;
-        }
         long secondsLeft = deadline.getEpochSecond() - now.getEpochSecond();
-        return secondsLeft < remainingDemand;
+        if (requiredRuntimeSeconds != null) {
+            long remainingDemand = Math.max(0, requiredRuntimeSeconds - actualRuntimeSeconds);
+            if (remainingDemand > 0 && secondsLeft < remainingDemand) {
+                return true;
+            }
+        }
+        if (requiredEnergyKwh != null && actualEnergyKwh != null && ratedPowerKw != null
+                && ratedPowerKw.signum() > 0) {
+            BigDecimal remainingKwh = requiredEnergyKwh.subtract(actualEnergyKwh);
+            if (remainingKwh.signum() > 0) {
+                double secondsNeeded = remainingKwh.doubleValue() / ratedPowerKw.doubleValue() * 3600.0;
+                return secondsLeft < secondsNeeded;
+            }
+        }
+        return false;
     }
 
     /**

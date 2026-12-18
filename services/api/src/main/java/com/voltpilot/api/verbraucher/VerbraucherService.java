@@ -194,7 +194,7 @@ public class VerbraucherService {
             out.add(new Eintrag(row.id(), name, row.entityType(),
                     catalog.labelFor(row.entityType()), ladepunkt, chargePointId, steuerart,
                     ansprueche.getOrDefault(row.id().toString(), List.of()).size(),
-                    fortschritt(aufgaben.get(row.id()), now),
+                    fortschritt(aufgaben.get(row.id()), now, p == null ? null : p.ratedPowerKw()),
                     p == null ? null : p.enabled(),
                     optionen(row, p, anlage, hatPv, preisVorgabe, steuerart, speicher)));
             kandidaten.add(kandidat(row.id(), ladepunkt, chargePointId, p));
@@ -344,8 +344,8 @@ public class VerbraucherService {
     }
 
     private ConsumerFulfillmentDto.Task fortschritt(List<ConsumerRequirementLedger.Row> rows,
-            Instant now) {
-        return ConsumerFulfillmentReader.aktuelle(rows, now);
+            Instant now, BigDecimal ratedPowerKw) {
+        return ConsumerFulfillmentReader.aktuelle(rows, now, ratedPowerKw);
     }
 
     private JsonNode dokument(PolicyRow policy) {
