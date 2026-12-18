@@ -6,6 +6,7 @@ import com.voltpilot.api.kundenbereich.Rueckmeldeweg;
 import com.voltpilot.api.metrics.GemeinsameSteuerungHerzschlag;
 import com.voltpilot.api.metrics.GemeinsameSteuerungUhrMetrik;
 import com.voltpilot.api.provisioning.BrokerVerbindung;
+import com.voltpilot.api.provisioning.HerzschlagBloecke;
 import com.voltpilot.api.repo.DeviceRepository;
 import com.voltpilot.api.tenant.TenantContext;
 import com.voltpilot.api.uems.DeviceDataSourceStatusRepository.Meldung;
@@ -109,6 +110,17 @@ public class DataSourceStatusListener extends Rueckmeldeweg {
         this.anteilVerlust = anteilVerlust;
     }
 
+    /**
+     * Bittet eine Box um einen vollen Herzschlag, wenn dieser Prozess noch keinen von ihr sah. Nachgereicht wie die
+     * übrigen; ohne sie (Tests, Broker-lose Aufbauten) wartet das Portal auf den vollen Schlag in spätestens 15 Minuten.
+     */
+    private HerzschlagVollAnforderung vollAnforderung;
+
+    @Autowired(required = false)
+    void vollAnforderung(HerzschlagVollAnforderung vollAnforderung) {
+        this.vollAnforderung = vollAnforderung;
+    }
+
     public DataSourceStatusListener(
             @Value("${voltpilot.provisioning.broker-url:tcp://localhost:1883}") String brokerUrl,
             @Value("${voltpilot.provisioning.username:}") String username,
@@ -202,7 +214,12 @@ public class DataSourceStatusListener extends Rueckmeldeweg {
             }
             Instant capabilityAt = instant(json.get("ts"));
             if (capabilityAt == null) capabilityAt = Instant.now();
-            try {
+            // Ein Teil-Herzschlag ohne supports sagt "unverändert", nicht "keine Fähigkeit gemeldet".
+            boolean supportsUnveraendert = HerzschlagBloecke.teil(json) && !json.has("supports");
+            if (vollAnforderung != null) {
+                vollAnforderung.herzschlag(tenantId, siteId, deviceId, HerzschlagBloecke.teil(json));
+            }
+            if (!supportsUnveraendert) try {
                 var reported = EdgeSupports.parse(json.get("supports"), name -> {
                     // Bounded once-per-process diagnostic, never a customer-visible warning.
                     if (unknownCapabilities.size() < 128 && unknownCapabilities.add(name))

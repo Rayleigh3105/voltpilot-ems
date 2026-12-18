@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.voltpilot.api.kundenbereich.Rueckmeldeweg;
 import com.voltpilot.api.provisioning.BrokerVerbindung;
+import com.voltpilot.api.provisioning.HerzschlagBloecke;
 import com.voltpilot.api.repo.DeviceRepository;
 import com.voltpilot.api.repo.DeviceSourceStatusRepository;
 import com.voltpilot.api.repo.DeviceSourceStatusRepository.SourceRow;
@@ -122,6 +123,11 @@ public class SourceStatusListener extends Rueckmeldeweg {
         }
         JsonNode sources = json == null ? null : json.get("sources");
         if (sources == null || !sources.isObject()) {
+            // Teil-Herzschlag: der sources-Block ist unverändert, die Messwerte kommen in source_readings.
+            JsonNode lese = json == null ? null : json.get("source_readings");
+            if (HerzschlagBloecke.teil(json) && lese != null && lese.isArray()) {
+                handleMesswerte(topic, json, lese);
+            }
             return; // a heartbeat without a sources block
         }
         JsonNode entries = sources.get("entries");
@@ -176,6 +182,61 @@ public class SourceStatusListener extends Rueckmeldeweg {
                 return;
             }
             sourceStatus.replaceForDevice(deviceId, tenantId, siteId, reportedAt, rows);
+        } finally {
+            TenantContext.clear();
+        }
+    }
+
+    /**
+     * Die Messwerte je Quelle eines Teil-Herzschlags: nur die Messwert-Spalten der Zeilen, die der letzte volle
+     * {@code sources}-Block angelegt hat. Eine Quelle, die dort fehlt, legt dieser Weg nie an (Teil-Schläge tragen
+     * Kennung und Werte, nicht Rolle, Marke und Gesundheit).
+     */
+    private void handleMesswerte(String topic, JsonNode json, JsonNode lese) {
+        String[] parts = topic.split("/");
+        if (parts.length != 5) {
+            return;
+        }
+        UUID tenantId = parseUuid(parts[1]);
+        UUID siteId = parseUuid(parts[2]);
+        UUID deviceId = parseUuid(parts[3]);
+        if (tenantId == null || siteId == null || deviceId == null) {
+            return;
+        }
+        if (!tenantId.toString().equals(json.path("tenant_id").asText())
+                || !siteId.toString().equals(json.path("site_id").asText())
+                || !deviceId.toString().equals(json.path("device_id").asText())) {
+            log.warn("source status payload identity does not match topic '{}' - skipped", topic);
+            return;
+        }
+        Instant reportedAt = optInstant(json, "ts");
+        if (reportedAt == null) {
+            reportedAt = Instant.now();
+        }
+        List<DeviceSourceStatusRepository.Messwert> werte = new ArrayList<>();
+        for (JsonNode e : lese) {
+            if (werte.size() >= MAX_ENTRIES) {
+                break;
+            }
+            String id = e.path("id").asText("");
+            if (id.isBlank()) {
+                continue;
+            }
+            JsonNode alter = e.get("age_s");
+            Instant gelesen = alter != null && alter.isNumber() && alter.asLong() >= 0
+                    ? reportedAt.minusSeconds(alter.asLong()) : null;
+            werte.add(new DeviceSourceStatusRepository.Messwert(id,
+                    optDouble(e, "pv_kw"), optDouble(e, "power_kw"), optDouble(e, "load_kw"), gelesen, bms(e),
+                    ladestand(json)));
+        }
+        TenantContext.set(tenantId);
+        try {
+            Optional<DeviceDto> device = devices.findById(deviceId);
+            if (device.isEmpty() || !siteId.equals(device.get().siteId())) {
+                log.warn("source readings for unknown device {} (tenant {}) skipped", deviceId, tenantId);
+                return;
+            }
+            sourceStatus.updateReadings(deviceId, reportedAt, werte);
         } finally {
             TenantContext.clear();
         }

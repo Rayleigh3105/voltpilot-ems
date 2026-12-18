@@ -182,6 +182,67 @@ class DeviceSourceStatusRepositoryRaceTest {
         });
     }
 
+    /**
+     * Teil-Herzschlag (VOE-158): die Messwerte kommen jeden Schlag, der Block nur bei Änderung. Die Werte landen in
+     * den Zeilen des letzten vollen Blocks; Rolle und Gesundheit bleiben, eine unbekannte Quelle entsteht nicht,
+     * und den Ladestand trägt nur der Haupt-Wechselrichter.
+     */
+    @Test
+    void messwerteAusTeilHerzschlagSchreibenNurMesswerteInBestehendeZeilen() {
+        TenantContext.set(tenant);
+        try {
+            tx.executeWithoutResult(s -> repo.replaceForDevice(device, tenant, site, T1, List.of(
+                    new SourceRow("inverter", "primary", null, "Deye", "deye", "sun", 1.0, -0.5, 0.4, "ok", T1,
+                            null, 50.0),
+                    row("src-fronius", "ok", T1))));
+            tx.executeWithoutResult(s -> repo.updateReadings(device, T2, List.of(
+                    new DeviceSourceStatusRepository.Messwert("inverter", 3.4, -1.2, 0.9, T2.minusSeconds(2),
+                            Map.of("bms_soc_pct", 71.0), 64.5),
+                    new DeviceSourceStatusRepository.Messwert("src-fronius", 6.8, null, null, T2.minusSeconds(1),
+                            null, 64.5),
+                    new DeviceSourceStatusRepository.Messwert("src-gibt-es-nicht", 1.0, null, null, T2, null,
+                            null))));
+        } finally {
+            TenantContext.clear();
+        }
+        List<Map<String, Object>> rows = root.queryForList(
+                "SELECT source_id, role, health, label, pv_kw, power_kw, load_kw, read_at, reported_at, soc_pct, "
+                        + "bms::text AS bms FROM device_source_status WHERE device_id = ? ORDER BY source_id",
+                device);
+        assertThat(rows).extracting(r -> r.get("source_id")).containsExactly("inverter", "src-fronius");
+        Map<String, Object> wr = rows.get(0);
+        assertThat(wr.get("pv_kw")).isEqualTo(3.4);
+        assertThat(wr.get("power_kw")).isEqualTo(-1.2);
+        assertThat(wr.get("load_kw")).isEqualTo(0.9);
+        assertThat(wr.get("soc_pct")).isEqualTo(64.5);
+        assertThat(wr.get("label")).isEqualTo("Deye");
+        assertThat(wr.get("bms").toString()).contains("bms_soc_pct");
+        assertThat(((java.sql.Timestamp) wr.get("read_at")).toInstant()).isEqualTo(T2.minusSeconds(2));
+        assertThat(((java.sql.Timestamp) wr.get("reported_at")).toInstant()).isEqualTo(T2);
+        Map<String, Object> fr = rows.get(1);
+        assertThat(fr.get("pv_kw")).isEqualTo(6.8);
+        assertThat(fr.get("role")).isEqualTo("pv-generation");
+        assertThat(fr.get("health")).isEqualTo("ok");
+        assertThat(fr.get("soc_pct")).isNull();
+    }
+
+    /** Ein verspäteter Teil-Herzschlag überschreibt keine jüngeren Messwerte. */
+    @Test
+    void verspaeteteMesswerteUeberschreibenJuengereNicht() {
+        TenantContext.set(tenant);
+        try {
+            tx.executeWithoutResult(s -> repo.replaceForDevice(device, tenant, site, T2, List.of(
+                    new SourceRow("e1", "source", "pv-generation", "PV", null, null, 9.0, null, null, "ok", T2,
+                            null))));
+            tx.executeWithoutResult(s -> repo.updateReadings(device, T1, List.of(
+                    new DeviceSourceStatusRepository.Messwert("e1", 1.0, null, null, T1, null, null))));
+        } finally {
+            TenantContext.clear();
+        }
+        assertThat(root.queryForObject("SELECT pv_kw FROM device_source_status WHERE device_id = ?",
+                Double.class, device)).isEqualTo(9.0);
+    }
+
     private boolean wartetAufSperre() {
         Integer n = root.queryForObject("SELECT count(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock' "
                 + "AND query ILIKE '%device_source_status%'", Integer.class);

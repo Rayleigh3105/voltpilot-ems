@@ -1753,6 +1753,8 @@ func (a *Agent) startCloud(id enroll.Identity, keyPath, certPath, caPath string)
 		// nicht-retained Einmal-Zugangsantwort - siehe direktvermarktung.go.
 		OnDirektvermarktung:       a.onDirektvermarktung,
 		OnDirektvermarktungZugang: a.onDirektvermarktungZugang,
+		// Das Portal bittet um einen vollen Herzschlag (cloud/status_delta.go).
+		OnStatusRequest: a.requestStatusHeartbeat,
 		OnConnect: func(connected bool) {
 			a.handleLinkConnect(link, connected)
 		},

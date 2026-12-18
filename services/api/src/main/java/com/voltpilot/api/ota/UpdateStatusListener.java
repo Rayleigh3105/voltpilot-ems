@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.voltpilot.api.kundenbereich.Rueckmeldeweg;
 import com.voltpilot.api.provisioning.BrokerVerbindung;
+import com.voltpilot.api.provisioning.HerzschlagBloecke;
 import com.voltpilot.api.repo.DeviceRepository;
 import com.voltpilot.api.repo.UpdateStatusRepository;
 import com.voltpilot.api.tenant.TenantContext;
@@ -242,6 +243,9 @@ public class UpdateStatusListener extends Rueckmeldeweg {
             }
             if (version == null && !hasUpdate) {
                 return; // NUR die Adresse gemeldet - nichts über den Stand zu sagen
+            }
+            if (!hasUpdate && HerzschlagBloecke.teil(json)) {
+                return; // Teil-Herzschlag: der unveränderte update-Block bleibt, wie er gespeichert ist
             }
             JsonNode trust = hasUpdate ? update.get("trust") : null;
             boolean hasTrust = trust != null && trust.isObject();

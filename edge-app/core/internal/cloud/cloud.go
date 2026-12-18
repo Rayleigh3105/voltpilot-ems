@@ -43,6 +43,10 @@ type Link struct {
 	// batteryControlFn is the link-level steering-state source (see
 	// Options.BatteryControlFn).
 	batteryControlFn func() *BatteryControlSummary
+	// delta decides per heartbeat which blocks travel (status_delta.go).
+	delta *statusDelta
+	// onStatusRequest wakes the heartbeat after the portal asked for a full one.
+	onStatusRequest func()
 
 	onSchedule          func(payload []byte)
 	onCommand           func(payload []byte) bool
@@ -228,6 +232,10 @@ type Options struct {
 	// missed the answer simply asks again with the fingerprint it still does
 	// not have. nil = the delivery is not wired.
 	OnDirektvermarktungZugang func(payload []byte)
+	// OnStatusRequest is called after the portal asked (.../v2/status-anforderung)
+	// for a full status heartbeat; the link has already marked the next one
+	// full, the callback only wakes the heartbeat loop. nil = wait for the tick.
+	OnStatusRequest func()
 	// OnConnect is called with the connection state on every transition.
 	OnConnect func(connected bool)
 	// ClientID override for dev; production leaves it to the broker (CN).
@@ -267,8 +275,9 @@ func (o Options) brokerURL() string {
 func New(o Options) (*Link, error) {
 	l := &Link{identity: o.Identity, version: o.Version, networkFn: o.NetworkFn,
 		batteryControlFn: o.BatteryControlFn,
-		onSchedule:       o.OnSchedule,
-		onCommand:        o.OnCommand, onEntities: o.OnEntities, onPlanV2: o.OnPlanV2,
+		delta:            newStatusDelta(), onStatusRequest: o.OnStatusRequest,
+		onSchedule: o.OnSchedule,
+		onCommand:  o.OnCommand, onEntities: o.OnEntities, onPlanV2: o.OnPlanV2,
 		onFlows: o.OnFlows, onUpdateTarget: o.OnUpdateTarget,
 		onControlCert:       o.OnControlCert,
 		onVerbundAnteile:    o.OnVerbundAnteile,
@@ -317,6 +326,8 @@ func New(o Options) (*Link, error) {
 
 	opts.OnConnect = func(c pahomqtt.Client) {
 		slog.Info("cloud link connected", "broker", o.brokerURL())
+		// Das Portal kennt nach einer Neuverbindung den Stand der Box nicht sicher.
+		l.delta.Voll()
 		verlusteVorher := l.verluste.Load()
 		// Routes are installed on the process-new Paho client before Connect.
 		// OnConnect only restores broker subscriptions. With CleanSession=false,
@@ -374,6 +385,12 @@ func (l *Link) buildDownlinkRoutes() []downlinkRoute {
 	add("v2/sprungprobe", l.onSprungprobe, false)
 	add("v2/geraetesuche", l.onGeraetesuche, false)
 	add(fernneustart.TopicAuftrag, l.onFernNeustart, false)
+	routes = append(routes, downlinkRoute{l.topic(TopicStatusAnforderung), func(_ pahomqtt.Client, _ pahomqtt.Message) {
+		l.delta.Voll()
+		if l.onStatusRequest != nil {
+			l.onStatusRequest()
+		}
+	}})
 	add("v2/flows", l.onFlows, true)
 	add("v2/update", l.onUpdateTarget, true)
 	add("v2/control-certification", l.onControlCert, true)
@@ -2022,15 +2039,22 @@ func (l *Link) PublishStatus(controlSource string, socPct *float64, control *Con
 		}
 		payload["flow_node_status"] = flowNodes
 	}
+	undo := l.delta.plan(payload, time.Now())
 	raw, err := json.Marshal(payload)
 	if err != nil {
+		undo()
 		return err
 	}
 	tok := l.client.Publish(l.topic("status"), 1, false, raw)
 	if !tok.WaitTimeout(10 * time.Second) {
+		undo()
 		return fmt.Errorf("status publish timed out")
 	}
-	return tok.Error()
+	if err := tok.Error(); err != nil {
+		undo()
+		return err
+	}
+	return nil
 }
 
 // updateStateAckTimeout bounds the durable state publish. It is deliberately

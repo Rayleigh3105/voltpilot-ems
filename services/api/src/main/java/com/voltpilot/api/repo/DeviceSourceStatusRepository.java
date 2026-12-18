@@ -118,6 +118,31 @@ public class DeviceSourceStatusRepository {
         });
     }
 
+    /** Die Messwerte EINER Quelle aus einem Teil-Herzschlag ({@code source_readings}). */
+    public record Messwert(String sourceId, Double pvKw, Double powerKw, Double loadKw, Instant readAt,
+            Map<String, Double> bms, Double socPct) {}
+
+    /**
+     * Schreibt die Messwerte aus einem Teil-Herzschlag in die Zeilen, die ein voller {@code sources}-Block angelegt
+     * hat - nur Messwerte, Lesezeit und Meldezeit; Rolle, Marke, Gesundheit bleiben, wie der letzte volle Block sie
+     * brachte. Eine Quelle ohne Zeile wird nicht angelegt, und eine jüngere Meldung wird nie überschrieben (dieselbe
+     * Regel wie {@link #replaceForDevice}). Der Ladestand gehört nur dem Haupt-Wechselrichter.
+     */
+    @Transactional
+    public void updateReadings(UUID deviceId, Instant reportedAt, List<Messwert> werte) {
+        Timestamp reported = Timestamp.from(reportedAt);
+        for (Messwert w : werte.stream().sorted(java.util.Comparator.comparing(Messwert::sourceId)).toList()) {
+            jdbc.update(
+                    "UPDATE device_source_status SET pv_kw = ?, power_kw = ?, load_kw = ?, read_at = ?, "
+                            + "bms = ?::jsonb, reported_at = ?, "
+                            + "soc_pct = CASE WHEN kind = 'primary' THEN ? ELSE soc_pct END "
+                            + "WHERE device_id = ? AND source_id = ? AND reported_at <= ?",
+                    w.pvKw(), w.powerKw(), w.loadKw(),
+                    w.readAt() == null ? null : Timestamp.from(w.readAt()),
+                    bmsJson(w.bms()), reported, w.socPct(), deviceId, w.sourceId(), reported);
+        }
+    }
+
     /**
      * Every reported measurement point of a site, primary first, stable order - as reported by the
      * boxes that take part in operation (UEMS AP-07 IP-11): the rows of an ausgebaut box stay stored,

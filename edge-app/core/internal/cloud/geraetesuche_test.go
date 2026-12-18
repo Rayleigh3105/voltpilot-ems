@@ -116,7 +116,9 @@ func TestKlopfendeSaeuleAlleinSendetDenLadeBlock(t *testing.T) {
 		&ChargersSummary{Chargers: []ChargerEntry{}, Rejected: []geraetesuche.KlopftAn{}}); err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := sink.last(t)["chargers"]; ok {
+	// last() would return the FIRST heartbeat while the second is still in flight.
+	msgs := sink.waitCount(t, 2)
+	if _, ok := decode(t, msgs[1])["chargers"]; ok {
 		t.Fatal("an empty block went out")
 	}
 }
