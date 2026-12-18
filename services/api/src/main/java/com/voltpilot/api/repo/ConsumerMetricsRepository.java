@@ -51,12 +51,18 @@ public class ConsumerMetricsRepository {
     /** Every current recurring-requirement instance across the fleet. */
     public List<TaskRow> tasks() {
         return admin.query(
-                "SELECT deadline, state, required_runtime_seconds, actual_runtime_seconds "
-                        + "FROM consumer_requirement_state",
+                "SELECT crs.deadline, crs.state, crs.required_runtime_seconds, "
+                        + "crs.actual_runtime_seconds, crs.required_energy_kwh, crs.actual_energy_kwh, "
+                        + "cp.rated_power_kw "
+                        + "FROM consumer_requirement_state crs "
+                        + "LEFT JOIN consumer_profile cp ON cp.entity_id = crs.entity_id",
                 (rs, i) -> new TaskRow(rs.getTimestamp("deadline").toInstant(),
                         State.fromLabel(rs.getString("state")),
                         (Integer) rs.getObject("required_runtime_seconds"),
-                        rs.getInt("actual_runtime_seconds")));
+                        rs.getInt("actual_runtime_seconds"),
+                        rs.getBigDecimal("required_energy_kwh"),
+                        rs.getBigDecimal("actual_energy_kwh"),
+                        rs.getBigDecimal("rated_power_kw")));
     }
 
     /** Connected consumer devices fleet-wide, grouped by entity_type (§D11 list). */

@@ -82,6 +82,12 @@ def run_replan(site_id: UUID, deps: ReplanDeps) -> dict:
         raise ReplanUnavailable(
             f"Die Anlage kann gerade nicht neu geplant werden: {exc}"
         ) from exc
+    if plan is None:
+        # Eine Anlage ohne Speicher-Fahrplan, die keinen planbaren Verbraucher hat.
+        raise ReplanUnavailable(
+            "Die Anlage kann gerade nicht neu geplant werden: kein planbarer "
+            "Verbraucher (und der Speicher gehört nicht zum gebuchten Umfang)."
+        )
     generated_at = getattr(plan, "generated_at", None) or datetime.now(timezone.utc)
     device_id = getattr(plan, "device_id", None)
     return {

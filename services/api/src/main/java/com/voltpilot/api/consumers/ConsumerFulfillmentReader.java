@@ -5,6 +5,7 @@ import com.voltpilot.api.consumers.ConsumerRequirementLedger.State;
 import com.voltpilot.api.repo.ConsumerRequirementStateRepository;
 import com.voltpilot.api.web.dto.ConsumerFulfillmentDto;
 import com.voltpilot.api.web.dto.ConsumerFulfillmentDto.Task;
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -30,8 +31,12 @@ public class ConsumerFulfillmentReader {
     public ConsumerFulfillmentDto forEntity(UUID siteId, UUID entityId) {
         Instant now = Instant.now();
         List<Task> tasks = new ArrayList<>();
+        BigDecimal ratedPowerKw = store.enabledProfiles(siteId).stream()
+                .filter(p -> entityId.equals(p.entityId()))
+                .map(ConsumerRequirementStateRepository.ProfileRow::ratedPowerKw)
+                .findFirst().orElse(null);
         for (Row row : store.listForEntity(siteId, entityId)) {
-            tasks.add(toTask(row, now));
+            tasks.add(toTask(row, now, ratedPowerKw));
         }
         return new ConsumerFulfillmentDto(tasks);
     }
@@ -44,7 +49,7 @@ public class ConsumerFulfillmentReader {
      * zu waehlen haelt die Regel bei EINER Stelle - die Flaeche darf nicht
      * selbst entscheiden, welche Frist „die" ist.
      */
-    public static Task aktuelle(List<Row> rows, Instant now) {
+    public static Task aktuelle(List<Row> rows, Instant now, BigDecimal ratedPowerKw) {
         if (rows == null || rows.isEmpty()) {
             return null;
         }
@@ -54,13 +59,19 @@ public class ConsumerFulfillmentReader {
                 beste = row;
             }
         }
-        return toTask(beste != null ? beste : rows.get(0), now);
+        return toTask(beste != null ? beste : rows.get(0), now, ratedPowerKw);
     }
 
-    static Task toTask(Row row, Instant now) {
+    /**
+     * {@code ratedPowerKw}: die Nennleistung des Verbrauchers, an der ein
+     * Energieziel gemessen wird; {@code null} = unbekannt (nur Laufzeitziele
+     * können dann gefährdet sein).
+     */
+    static Task toTask(Row row, Instant now, BigDecimal ratedPowerKw) {
         State effective = ConsumerRequirementLedger.effectiveState(row.state(), row.deadline(), now);
         boolean atRisk = ConsumerRequirementLedger.atRisk(effective, row.deadline(),
-                row.requiredRuntimeSeconds(), row.actualRuntimeSeconds(), now);
+                row.requiredRuntimeSeconds(), row.actualRuntimeSeconds(), row.requiredEnergyKwh(),
+                row.actualEnergyKwh(), ratedPowerKw, now);
         return new Task(row.requirementId(), row.periodStart(), row.deadline(),
                 row.requiredRuntimeSeconds(), row.actualRuntimeSeconds(), row.requiredEnergyKwh(),
                 row.actualEnergyKwh(), row.energyConfirmation() == null ? null

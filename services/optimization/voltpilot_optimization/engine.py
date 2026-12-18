@@ -39,9 +39,11 @@ from voltpilot_optimization.inputs import (
     load_battery_controls,
     load_battery_sites,
     load_battery_claims,
+    load_verbraucher_sites,
     load_model_choices,
     site_model_choices,
 )
+from voltpilot_optimization.modul import speicher_nach_modul
 from voltpilot_optimization.night_reserve import night_error_quantiles
 from voltpilot_optimization.persistence import ScheduleRepository
 from voltpilot_optimization.publisher import SchedulePublisher
@@ -65,10 +67,17 @@ logger = logging.getLogger("voltpilot.optimization.engine")
 class CycleSummary:
     planned: list[SchedulePlan] = field(default_factory=list)
     skipped: list[tuple[BatterySite, str]] = field(default_factory=list)
+    #: v2-Plaene von Anlagen, deren Speicher nicht geplant wird (nur Verbraucher).
+    nur_verbraucher: list = field(default_factory=list)
 
     def line(self) -> str:
         parts = [
             f"voltpilot-optimization: {len(self.planned)} plan(s)"
+            + (
+                f", {len(self.nur_verbraucher)} Verbraucher-Plan/Plaene ohne Speicher"
+                if self.nur_verbraucher
+                else ""
+            )
             + (f", {len(self.skipped)} site(s) skipped" if self.skipped else "")
         ]
         for plan in self.planned:
@@ -112,8 +121,9 @@ def plan_site(
     battery_claims=None,
     release_settings=None,
     battery_controls=None,
-) -> SchedulePlan:
-    """Plan one site end to end. Raises :class:`SkipSite` when un-plannable.
+):
+    """Plan one site end to end (a ``SchedulePlan``; the v2 ``SitePlan`` or
+    ``None`` for a site whose storage is not planned). Raises :class:`SkipSite` when un-plannable.
 
     ``v2_sites`` (default: the ``VOLTPILOT_V2_PLAN_SITES`` env flag) selects
     the sites that ADDITIONALLY get a co-optimized multi-entity plan published
@@ -147,8 +157,23 @@ def plan_site(
     """
     if horizon_slots is None:
         horizon_slots = configured_horizon_slots()
+    if not site.speicher_geplant and not controllable_loads_enabled():
+        # Nichts zu planen, solange Verbraucher nicht einplanbar sind; die
+        # Prognosen dieser Anlage muessen dafuer nicht gelesen werden.
+        logger.info(
+            "plan.verbraucher_disabled",
+            extra={"context": {"site_id": str(site.site_id)}},
+        )
+        return None
     inp = gather_inputs(dsn, site, now, horizon_slots, model_choices=model_choices,
                         battery_claims=battery_claims, battery_controls=battery_controls)
+    if not site.speicher_geplant:
+        # Kein Speicher-Fahrplan: weder Anlage ohne Speicher noch ein Mandant
+        # ohne das Modul bekommt einen v1-Plan. Nur die Verbraucher werden
+        # geplant (v2); gibt es keine, ist hier nichts zu tun.
+        return _plan_nur_verbraucher(
+            dsn, site, inp, now, v2_publisher, v2_sites, v2_repository
+        )
     plan_id = uuid4()
     plan = _solve_site(inp, plan_id, now, site)
 
@@ -168,6 +193,25 @@ def plan_site(
             )
     _shadow_publish_v2(dsn, site, inp, now, v2_publisher, v2_sites, v2_repository)
     return plan
+
+
+def _plan_nur_verbraucher(dsn, site, inp, now, v2_publisher, v2_sites, v2_repository):
+    """Der v2-Plan einer Anlage, deren Speicher VoltPilot nicht plant: Heizstab,
+    Wallbox und was der Kunde sonst gebucht hat, nie der Speicher. Liefert den
+    Plan oder ``None`` (kein Verbraucher, Schalter aus, keine Box, kein
+    Veroeffentlicher)."""
+    site_plan = _shadow_publish_v2(
+        dsn, site, inp, now, v2_publisher, v2_sites, v2_repository,
+        nur_verbraucher=True,
+    )
+    logger.info(
+        "plan.nur_verbraucher",
+        extra={"context": {
+            "site_id": str(site.site_id),
+            "geplant": site_plan is not None,
+        }},
+    )
+    return site_plan
 
 
 def _solve_site(inp, plan_id, now, site) -> SchedulePlan:
@@ -279,7 +323,8 @@ def _shadow_publish_v2(
     v2_publisher: PlanV2Publisher | None,
     v2_sites: frozenset | None,
     v2_repository: SitePlanRepository | None = None,
-) -> None:
+    nur_verbraucher: bool = False,
+):
     """Co-optimize + persist + publish the v2 plan for a flagged site
     (best-effort).
 
@@ -303,39 +348,40 @@ def _shadow_publish_v2(
     document of before, byte for byte.
     """
     if v2_publisher is None or site.device_id is None:
-        return
+        return None
     stand = getattr(site, "verbund", None)
     verbund_scharf = stand is not None and stand.fuehrende is not None
     flagged = v2_plan_site_ids() if v2_sites is None else v2_sites
-    if site.site_id not in flagged and not verbund_scharf:
-        return
+    # Der Hauptschalter der Verbraucher macht aus der Liste VOLTPILOT_V2_PLAN_SITES
+    # nur noch einen Pilotfilter fuer den Schatten der Speicher: eine Anlage
+    # mit planbarem Verbraucher bekommt ihren v2-Plan ohne Eintrag in der Liste,
+    # sonst bliebe „Preis" und „Frist" fuer jeden neuen Kunden auf einen
+    # Handeintrag der Betreiber angewiesen. Aus (Vorgabe) bleibt alles wie vorher.
+    verbraucher_an = controllable_loads_enabled()
+    if (
+        not nur_verbraucher
+        and site.site_id not in flagged
+        and not verbund_scharf
+        and not verbraucher_an
+    ):
+        return None
+    # Ohne Speicher im Plan: der Speicher gehoert nicht zum gebuchten Umfang
+    # (nur_verbraucher), oder er wird nicht von VoltPilot gefahren.
     # P7: ohne Ladestand entsteht auch kein SCHATTEN-Plan. Der Co-Optimizer
     # bekaeme ueber `from_v1_input` nur den Modell-Platzhalter als Start-SoC
     # und wuerde daraus einen vollen Speicher-Fahrplan rechnen, persistieren
     # (site_plan_run/entity_plan_slot) und auf dem v2-Topic veroeffentlichen -
     # also genau die Erfindung, die der v1-Pfad eine Zeile weiter oben gerade
-    # verweigert hat, nur eine Etage tiefer. Ein ausgelassener Schatten kostet
-    # nichts: er wird nie ausgefuehrt.
+    # verweigert hat, nur eine Etage tiefer.
     # Steuerstand: derselbe Gedanke fuer einen Speicher, den VoltPilot nicht
     # steuert. Der Co-Optimizer kennt keine Eigenverbrauchs-Bahn und wuerde ihn
     # handeln lassen - die Erfindung, die der v1-Pfad gerade vermieden hat.
-    if inp.battery_observed:
-        logger.info(
-            "publish_v2.shadow_skipped_battery_observed",
-            extra={"context": {"site_id": str(site.site_id)}},
-        )
-        return
-    if inp.soc_unbekannt:
-        logger.info(
-            "publish_v2.shadow_skipped_no_soc",
-            extra={
-                "context": {
-                    "site_id": str(site.site_id),
-                    "reason": "kein Ladestand",
-                }
-            },
-        )
-        return
+    # In beiden Faellen wird nur der SPEICHER weggelassen: Verbraucher, die der
+    # Kunde ausdruecklich will (Preis, Uhrzeit, Frist), bekommen ihren Plan
+    # trotzdem - sie brauchen keinen Ladestand, und ohne Plan fuhre der
+    # Preis-Modus nie. Ein ausgelassener Schatten ohne Verbraucher kostet
+    # nichts: er wird nie ausgefuehrt.
+    ohne_speicher = nur_verbraucher or inp.battery_observed or inp.soc_unbekannt
     try:
         co_inp = from_v1_input(inp)
         # Consumer policies join the co-optimization best-effort: a failed
@@ -346,7 +392,7 @@ def _shadow_publish_v2(
             # §19 Inkrement 5: the master gate. OFF (default) => the shadow plan
             # stays consumer-less and byte-identical to the pre-Inkrement-2 model,
             # even for a flagged site. Turned on per the runbook after the pilot.
-            if controllable_loads_enabled():
+            if verbraucher_an:
                 loads = load_consumer_entities(
                     dsn,
                     site.site_id,
@@ -362,8 +408,35 @@ def _shadow_publish_v2(
                     "context": {"site_id": str(site.site_id), "error": str(exc)}
                 },
             )
+        if not loads and (
+            ohne_speicher
+            or (
+                site.site_id not in flagged
+                and not verbund_scharf
+            )
+        ):
+            # Nichts zu planen: ohne Speicher im Plan und ohne Verbraucher, oder
+            # eine Anlage, die nur wegen ihrer Verbraucher v2 geplant wuerde.
+            if inp.battery_observed and not nur_verbraucher:
+                logger.info(
+                    "publish_v2.shadow_skipped_battery_observed",
+                    extra={"context": {"site_id": str(site.site_id)}},
+                )
+            elif inp.soc_unbekannt and not nur_verbraucher:
+                logger.info(
+                    "publish_v2.shadow_skipped_no_soc",
+                    extra={
+                        "context": {
+                            "site_id": str(site.site_id),
+                            "reason": "kein Ladestand",
+                        }
+                    },
+                )
+            return None
         if loads:
             co_inp = replace(co_inp, controllable_loads=loads)
+        if ohne_speicher:
+            co_inp = replace(co_inp, storages=())
         v2_plan_id = uuid4()
         try:
             site_plan = co_optimize(co_inp, v2_plan_id, now)
@@ -382,7 +455,7 @@ def _shadow_publish_v2(
             "publish_v2.shadow_failed",
             extra={"context": {"site_id": str(site.site_id), "error": str(exc)}},
         )
-        return
+        return None
     # AP-15 IP-10 (P3): the cloud notes "veröffentlicht" per box AFTER the
     # send; the box's receipt fills "angenommen". A failed note (e.g. an api
     # not yet migrated) costs the operator view one row, never the plan.
@@ -404,6 +477,7 @@ def _shadow_publish_v2(
                         }
                     },
                 )
+    return site_plan
 
 
 def _assign_run_number(v2_repository, site_plan) -> int | None:
@@ -466,7 +540,11 @@ def run_cycle(
     if horizon_slots is None:
         horizon_slots = configured_horizon_slots()
     summary = CycleSummary()
-    sites = load_battery_sites(dsn)
+    sites = speicher_nach_modul(load_battery_sites(dsn), dsn, now)
+    if controllable_loads_enabled():
+        # Anlagen ohne Speicher mit Heizstab oder Wallbox: ohne diese Liste
+        # bekaeme ein Zuhause ohne Speicher nie einen Plan.
+        sites = sites + load_verbraucher_sites(dsn)
     if not sites:
         logger.warning("cycle.no_battery_sites", extra={"context": {}})
         return summary
@@ -503,7 +581,10 @@ def run_cycle(
                 release_settings=release_settings,
                 battery_controls=battery_controls,
             )
-            summary.planned.append(plan)
+            if isinstance(plan, SchedulePlan):
+                summary.planned.append(plan)
+            elif plan is not None:
+                summary.nur_verbraucher.append(plan)
         except SkipSite as exc:
             summary.skipped.append((site, str(exc)))
             logger.info(

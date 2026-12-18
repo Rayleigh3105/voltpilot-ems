@@ -2,6 +2,7 @@ package com.voltpilot.api.metrics;
 
 import com.voltpilot.api.consumers.ConsumerRequirementLedger;
 import com.voltpilot.api.consumers.ConsumerRequirementLedger.State;
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -31,7 +32,15 @@ public final class ConsumerMetrics {
 
     /** One recurring-requirement instance from the ledger. */
     public record TaskRow(Instant deadline, State stored, Integer requiredRuntimeSeconds,
-            int actualRuntimeSeconds) {}
+            int actualRuntimeSeconds, BigDecimal requiredEnergyKwh, BigDecimal actualEnergyKwh,
+            BigDecimal ratedPowerKw) {
+
+        /** A runtime-only instance (no energy goal). */
+        public TaskRow(Instant deadline, State stored, Integer requiredRuntimeSeconds,
+                int actualRuntimeSeconds) {
+            this(deadline, stored, requiredRuntimeSeconds, actualRuntimeSeconds, null, null, null);
+        }
+    }
 
     /** The computed snapshot the collector publishes. */
     public record Snapshot(int total, int active, int connected, int disturbed,
@@ -79,7 +88,8 @@ public final class ConsumerMetrics {
                     ConsumerRequirementLedger.effectiveState(t.stored(), t.deadline(), now);
             byState.merge(effective.label(), 1, Integer::sum);
             if (ConsumerRequirementLedger.atRisk(effective, t.deadline(),
-                    t.requiredRuntimeSeconds(), t.actualRuntimeSeconds(), now)) {
+                    t.requiredRuntimeSeconds(), t.actualRuntimeSeconds(), t.requiredEnergyKwh(),
+                    t.actualEnergyKwh(), t.ratedPowerKw(), now)) {
                 atRisk++;
             }
         }

@@ -445,10 +445,110 @@ class BatterySite:
     #: Ein-Box-Anlage und jede ohne bestimmte fuehrende Box: dann lesen die
     #: Leser Wort fuer Wort wie vorher.
     fuehrende_box: UUID | None = None
+    #: Plant VoltPilot den Speicher dieser Anlage? ``False`` fuer eine Anlage
+    #: OHNE Speicher (``battery`` ist dann nur ein Platzhalter, nie geloest)
+    #: und fuer eine Anlage, deren Mandant das Modul ``speicher-fahrplan`` nicht
+    #: gebucht hat, solange die Modul-Durchsetzung an ist. Dort entsteht kein
+    #: v1-Fahrplan und kein Speicher im v2-Plan; nur die Verbraucher werden
+    #: geplant (:func:`voltpilot_optimization.engine.plan_site`).
+    speicher_geplant: bool = True
 
 
-def load_battery_sites(dsn: str, site_id: UUID | None = None) -> list[BatterySite]:
+#: Die Verbraucher, die der Optimierer plant: aktives Profil, aktive Regel,
+#: angebundene Komponente (dieselbe Bedingung wie ``consumer_inputs``: ein
+#: nicht angebundener Verbraucher wird nie geplant, §17).
+_VERBRAUCHER_VORHANDEN = """
+    EXISTS (SELECT 1 FROM consumer_profile cp
+              JOIN consumer_policy pol
+                ON pol.entity_id = cp.entity_id AND pol.lifecycle = 'active'
+              JOIN measurement_point mp ON mp.id = cp.entity_id
+             WHERE cp.site_id = s.id AND cp.enabled
+               AND (mp.edge_source_id IS NOT NULL OR mp.device_id IS NOT NULL
+                    OR EXISTS (SELECT 1 FROM device_charge_point dcp
+                                WHERE dcp.entity_id = cp.entity_id
+                                  AND dcp.site_id = cp.site_id)))"""
+
+#: Die Box einer Anlage ohne Speicher: die EINE Box, an der ihre Verbraucher
+#: haengen; sonst die fuehrende Box; sonst die einzige nicht ausgebaute Box.
+#: Mehrere Boxen ohne Wahl ergeben ``NULL`` - dann wird die Anlage nicht
+#: geplant, statt einer Box fremde Verbraucher zu schicken.
+_BOX_OHNE_SPEICHER = """
+    COALESCE(
+      (SELECT CASE WHEN count(DISTINCT x.dev) = 1 THEN min(x.dev::text)::uuid END
+         FROM (SELECT COALESCE(mp.device_id, dcp.device_id) AS dev
+                 FROM consumer_profile cp
+                 JOIN consumer_policy pol
+                   ON pol.entity_id = cp.entity_id AND pol.lifecycle = 'active'
+                 JOIN measurement_point mp ON mp.id = cp.entity_id
+                 LEFT JOIN device_charge_point dcp
+                   ON dcp.entity_id = cp.entity_id AND dcp.site_id = cp.site_id
+                WHERE cp.site_id = s.id AND cp.enabled) x
+        WHERE x.dev IS NOT NULL),
+      (SELECT d.id FROM device d WHERE d.id = s.lead_device_id
+                                    AND d.site_id = s.id AND d.ausgebaut_am IS NULL),
+      (SELECT CASE WHEN count(*) = 1 THEN min(d.id::text)::uuid END
+         FROM device d WHERE d.site_id = s.id AND d.ausgebaut_am IS NULL))"""
+
+
+def load_verbraucher_sites(dsn: str, site_id: UUID | None = None) -> list[BatterySite]:
+    """Anlagen ohne Speicher-Asset, die einen aktiven angebundenen Verbraucher
+    haben (``speicher_geplant=False``): ein Zuhause mit Heizstab oder Wallbox
+    und ohne Speicher. Ohne diese Liste wuerde sie nie geplant - der
+    Preis-Modus hat keinen Ausfuehrer auf der Box, und eine Frist bekaeme nie
+    ihr Zeitfenster."""
+    return load_battery_sites(dsn, site_id, ohne_speicher=True)
+
+
+def _anlagen_sql(ohne_speicher: bool) -> dict[str, str]:
+    """Die drei Stellen, an denen die Anlagenliste ohne Speicher von der mit
+    Speicher abweicht; alles andere (Tarif, Einspeisegrenze, PV) ist dasselbe."""
+    if not ohne_speicher:
+        return {
+            "kopf_a": (
+                "a.tenant_id, a.site_id, a.device_id, s.bidding_zone,\n"
+                "                   a.capacity_kwh, a.max_charge_kw, a.max_discharge_kw,\n"
+                "                   a.roundtrip_efficiency_pct,"
+            ),
+            "wear": "a.wear_cost_ct_per_kwh",
+            "soc_grenzen": "a.soc_min_pct, a.soc_max_pct",
+            "von_wo": (
+                "FROM asset a\n"
+                "            JOIN site s ON s.id = a.site_id\n"
+                "            JOIN tenant t ON t.id = s.tenant_id\n"
+                "            LEFT JOIN asset pv ON pv.site_id = a.site_id AND pv.type = 'pv' AND pv.is_primary\n"
+                "            LEFT JOIN site_supply_price ssp ON ssp.site_id = a.site_id\n"
+                "            WHERE a.type = 'battery' AND a.is_primary"
+            ),
+        }
+    return {
+        "kopf_a": (
+            "s.tenant_id, s.id, " + _BOX_OHNE_SPEICHER + " AS box, s.bidding_zone,\n"
+            "                   1.0, 1.0, 1.0, NULL::numeric,"
+        ),
+        "wear": "NULL::numeric",
+        "soc_grenzen": "NULL::numeric, NULL::numeric",
+        "von_wo": (
+            "FROM site s\n"
+            "            JOIN tenant t ON t.id = s.tenant_id\n"
+            "            LEFT JOIN asset pv ON pv.site_id = s.id AND pv.type = 'pv' AND pv.is_primary\n"
+            "            LEFT JOIN site_supply_price ssp ON ssp.site_id = s.id\n"
+            "            WHERE NOT EXISTS (SELECT 1 FROM asset b\n"
+            "                               WHERE b.site_id = s.id AND b.type = 'battery'\n"
+            "                                 AND b.is_primary)\n"
+            "              AND " + _VERBRAUCHER_VORHANDEN
+        ),
+    }
+
+
+def load_battery_sites(
+    dsn: str, site_id: UUID | None = None, *, ohne_speicher: bool = False
+) -> list[BatterySite]:
     """Every site with a battery asset, with full parameters resolved.
+
+    ``ohne_speicher=True`` liefert stattdessen die Anlagen OHNE geplanten
+    Speicher, die einen aktiven, angebundenen Verbraucher haben
+    (:func:`load_verbraucher_sites`): ``speicher_geplant=False``, ein
+    Platzhalter-Speicher und die Box, die ihre Verbraucher traegt.
 
     ``site_id`` narrows the load to ONE site (the admin what-if re-optimize,
     :mod:`voltpilot_optimization.whatif`) - deliberately the same resolution
@@ -485,17 +585,17 @@ def load_battery_sites(dsn: str, site_id: UUID | None = None) -> list[BatterySit
     sites: list[BatterySite] = []
     with psycopg.connect(dsn) as conn, conn.cursor() as cur:
         cur.execute(
+            (
             """
-            SELECT a.tenant_id, a.site_id, a.device_id, s.bidding_zone,
-                   a.capacity_kwh, a.max_charge_kw, a.max_discharge_kw,
-                   a.roundtrip_efficiency_pct, s.netzladen_erlaubt,
-                   s.latitude, s.longitude, a.wear_cost_ct_per_kwh,
+            SELECT {kopf_a}
+                   s.netzladen_erlaubt,
+                   s.latitude, s.longitude, {wear},
                    s.plant_kind, s.tarif_art, s.tarif_param_ct_kwh,
                    s.anzulegender_wert_ct_kwh, s.einspeiseverguetung_ct_kwh,
                    s.inbetriebnahme_ab_solarspitzengesetz,
                    pv.commissioned_on, pv.pv_capacity_kwp,
                    s.backup_reserve_soc_pct,
-                   a.soc_min_pct, a.soc_max_pct,
+                   {soc_grenzen},
                    s.max_feed_in_kw,
                    s.leistungspreis_eur_kw, s.abrechnung_leistung,
                    s.peak_reserve_soc_pct,
@@ -504,18 +604,14 @@ def load_battery_sites(dsn: str, site_id: UUID | None = None) -> list[BatterySit
                    ssp.konzessionsabgabe_ct, ssp.umlagen_ct,
                    ssp.vertriebsaufschlag_ct, ssp.ust_pct,
                    ssp.komponenten_stand
-            FROM asset a
-            JOIN site s ON s.id = a.site_id
-            JOIN tenant t ON t.id = s.tenant_id
-            LEFT JOIN asset pv ON pv.site_id = a.site_id AND pv.type = 'pv' AND pv.is_primary
-            LEFT JOIN site_supply_price ssp ON ssp.site_id = a.site_id
-            WHERE a.type = 'battery' AND a.is_primary
-              AND (%(site_id)s::uuid IS NULL OR a.site_id = %(site_id)s::uuid)
+            {von_wo}
+              AND (%(site_id)s::uuid IS NULL OR s.id = %(site_id)s::uuid)
               AND """
             + NICHT_BEENDET
             + """
-            ORDER BY a.site_id
-            """,
+            ORDER BY s.id
+            """
+            ).format(**_anlagen_sql(ohne_speicher)),
             {"site_id": str(site_id) if site_id is not None else None},
         )
         for row in cur.fetchall():
@@ -535,6 +631,15 @@ def load_battery_sites(dsn: str, site_id: UUID | None = None) -> list[BatterySit
                 logger.warning(
                     "site.skipped_missing_params",
                     extra={"context": {"site_id": str(site_id)}},
+                )
+                continue
+            if ohne_speicher and device_id is None:
+                logger.warning(
+                    "site.skipped_no_box",
+                    extra={"context": {
+                        "site_id": str(site_id),
+                        "reason": "keine eindeutige Box fuer die Verbraucher",
+                    }},
                 )
                 continue
             soc_min_fraction, soc_max_fraction = _soc_band(
@@ -571,6 +676,7 @@ def load_battery_sites(dsn: str, site_id: UUID | None = None) -> list[BatterySit
                             else None
                         ),
                     ),
+                    speicher_geplant=not ohne_speicher,
                     netzladen_erlaubt=bool(netzladen),
                     latitude=float(lat) if lat is not None else None,
                     longitude=float(lon) if lon is not None else None,
@@ -1096,9 +1202,15 @@ def gather_inputs(
     # plan, and a stale SoC must not plan from yesterday's value. Both come
     # from the battery's own box (P5): stale there means unknown, never the
     # younger reading of another box of the site.
-    soc_pct = _fresh_measurement(
-        dsn, site.site_id, "soc_pct", now, soc_max_age(),
-        device_id=site.device_id,
+    # Eine Anlage ohne geplanten Speicher liest keinen Ladestand: es gibt
+    # nichts zu planen, und ein fremder Ladestand der Anlage waere kein Beleg.
+    soc_pct = (
+        _fresh_measurement(
+            dsn, site.site_id, "soc_pct", now, soc_max_age(),
+            device_id=site.device_id,
+        )
+        if site.speicher_geplant
+        else None
     )
     # P7 (Scout ``vp-deye-diybms-luecke-l5`` §3.3 / Paket P7, Captain-Entscheid
     # E4=b): OHNE frische, ECHTE Messung wird kein Ladestand ERFUNDEN. Bis hier
@@ -1124,21 +1236,22 @@ def gather_inputs(
     if soc_pct is not None:
         soc_source = SOC_SOURCE_GEMESSEN
         initial_soc_kwh = float(soc_pct) / 100.0 * site.battery.capacity_kwh
-    elif require_measured_soc():
+    elif require_measured_soc() or not site.speicher_geplant:
         soc_source = SOC_SOURCE_UNBEKANNT
         initial_soc_kwh = site.battery.soc_min_kwh
-        logger.warning(
-            "soc.missing_no_battery_planning",
-            extra={
-                "context": {
-                    "site_id": str(site.site_id),
-                    "max_age_minutes": round(
-                        soc_max_age().total_seconds() / 60.0, 1
-                    ),
-                    "reason": "kein Ladestand",
-                }
-            },
-        )
+        if site.speicher_geplant:
+            logger.warning(
+                "soc.missing_no_battery_planning",
+                extra={
+                    "context": {
+                        "site_id": str(site.site_id),
+                        "max_age_minutes": round(
+                            soc_max_age().total_seconds() / 60.0, 1
+                        ),
+                        "reason": "kein Ladestand",
+                    }
+                },
+            )
     else:
         soc_source = SOC_SOURCE_GEMESSEN
         initial_soc_kwh = DEFAULT_SOC_PCT / 100.0 * site.battery.capacity_kwh
