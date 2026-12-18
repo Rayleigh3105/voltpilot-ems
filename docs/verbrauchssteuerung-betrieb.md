@@ -9,12 +9,13 @@ Für wirksame Steuerung müssen Datenmodell, Geräteverbindung, Freigaben und Au
 | `VOLTPILOT_CONSUMER_CONTROL_ENABLED` | API: Aktivierung / wirksame Handeingriffe | `false` |
 | `VOLTPILOT_CONSUMER_POLICY_COMPILER_ENABLED` | API: Policy kompilieren und ausrollen | `false` |
 | `OPTIMIZER_CONTROLLABLE_LOADS_ENABLED` | Optimierung: Verbraucher einplanen | `false` |
+| `VOLTPILOT_MODULE_DURCHSETZUNG` | API und Optimierung: ohne gebuchtes Modul `speicher-fahrplan` kein Speicher-Fahrplan; Heizstab und Wallbox werden weiter geplant | `false` |
 | `VP_CONSUMER_CONTROL_ENABLED` | Box: Verbraucherkommandos und Deadline-Fallback | `false` |
 | `OPTIMIZER_STORAGE_RELEASE_ENABLED` | Optimierung: Speicheruntergrenze für „Sonne + Speicher“; aus = alle solchen Ladepunkte fahren „Nur Sonne“ | `true` |
 | `OPTIMIZER_BATTERY_CONTROL_ENABLED` | Optimierung: gemeldeten Steuerstand lesen; nicht gesteuerter Speicher als Eigenverbrauch, Untergrenze ohne Handelsprüfung. Aus = jeder Speicher gesteuert | `true` |
 | `OPTIMIZER_BATTERY_CONTROL_MAX_AGE_MINUTES` | Optimierung: höchstes Alter der Meldung; älter = gesteuert | `10` |
 
-`VP_CONTROL_ENABLED` ist zusätzlich die globale Edge-Freigabe. Bei v2-Planung auch `VOLTPILOT_V2_PLAN_SITES` berücksichtigen. Der **effektive Deploymentwert** kann vom Codedefault abweichen; auf Cloud und Box getrennt prüfen.
+`VP_CONTROL_ENABLED` ist zusätzlich die globale Edge-Freigabe. Anlagen mit planbaren Verbrauchern bekommen den v2-Plan bei `OPTIMIZER_CONTROLLABLE_LOADS_ENABLED=true` auch ohne Speicher und ohne Eintrag in `VOLTPILOT_V2_PLAN_SITES` (das bleibt der Pilotfilter für Speicher-Schattenpläne). Ausrollreihenfolge: [Preis und Frist ausrollen](ausrollen-preis-frist.md). Der **effektive Deploymentwert** kann vom Codedefault abweichen; auf Cloud und Box getrennt prüfen.
 
 Ein abgeschaltetes Aktivierungsflag verhindert neue wirksame Aktivierungen. **Stoppen und Pausieren müssen dennoch bereits ausgerollte Artefakte zurückziehen.** Beleg: `ConsumerPolicyActivationBrokerTest`.
 

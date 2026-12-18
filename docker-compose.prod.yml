@@ -990,6 +990,7 @@ services:
       # steuerbare Verbraucher. OFF (default) = consumer-less v2 shadow, turned
       # on per docs/verbrauchssteuerung-betrieb.md after the pilot.
       OPTIMIZER_CONTROLLABLE_LOADS_ENABLED: ${OPTIMIZER_CONTROLLABLE_LOADS_ENABLED:-false}
+      VOLTPILOT_MODULE_DURCHSETZUNG: ${VOLTPILOT_MODULE_DURCHSETZUNG:-false}
       OPTIMIZER_HEALTH_PORT: ${OPTIMIZER_HEALTH_PORT:-8096}
       POSTGRES_CONNECT_TIMEOUT: ${POSTGRES_CONNECT_TIMEOUT:-10}
     healthcheck:
@@ -1051,6 +1052,7 @@ services:
       MQTT_PASSWORD: ${MQTT_OPTIMIZER_PASSWORD:?set MQTT_OPTIMIZER_PASSWORD in .env}
       VOLTPILOT_V2_PLAN_SITES: ${VOLTPILOT_V2_PLAN_SITES:-}
       OPTIMIZER_CONTROLLABLE_LOADS_ENABLED: ${OPTIMIZER_CONTROLLABLE_LOADS_ENABLED:-false}
+      VOLTPILOT_MODULE_DURCHSETZUNG: ${VOLTPILOT_MODULE_DURCHSETZUNG:-false}
       POSTGRES_CONNECT_TIMEOUT: ${POSTGRES_CONNECT_TIMEOUT:-10}
       # Same pricing layer as the optimizer - keep the ONE price truth
       # (default-supply-components defaults ON platform-wide, opt out with false).

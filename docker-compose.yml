@@ -749,6 +749,7 @@ services:
       # consumer-less, byte-identical to the pre-Inkrement-2 shadow. Turned on
       # per the runbook (docs/verbrauchssteuerung-betrieb.md) after the pilot.
       OPTIMIZER_CONTROLLABLE_LOADS_ENABLED: ${OPTIMIZER_CONTROLLABLE_LOADS_ENABLED:-false}
+      VOLTPILOT_MODULE_DURCHSETZUNG: ${VOLTPILOT_MODULE_DURCHSETZUNG:-false}
 
   # Ersparnis-Simulation service: the SAME optimization image with a different
   # entrypoint (the weather-collector pattern) - an internal async-job HTTP
@@ -794,6 +795,7 @@ services:
       # Verbrauchssteuerung §19 Inkrement 5: same master gate as the optimizer,
       # so a /replan runs the same consumer-less shadow while it is off.
       OPTIMIZER_CONTROLLABLE_LOADS_ENABLED: ${OPTIMIZER_CONTROLLABLE_LOADS_ENABLED:-false}
+      VOLTPILOT_MODULE_DURCHSETZUNG: ${VOLTPILOT_MODULE_DURCHSETZUNG:-false}
       # Same pricing layer as the optimizer - keep the ONE price truth
       # (default-supply-components defaults ON platform-wide, opt out with false).
       OPTIMIZER_DEFAULT_SUPPLY_COMPONENTS: ${OPTIMIZER_DEFAULT_SUPPLY_COMPONENTS:-true}
