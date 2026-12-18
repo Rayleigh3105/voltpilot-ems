@@ -29,7 +29,7 @@ Alle folgenden Verwaltungsrouten liegen unter `/api/v1/admin/sites/{siteId}/v2-e
 | 2. Box aktualisieren | Regulärer [OTA-Pfad](ota-autonomie.md) | Version, Selbsttest, lokale Oberfläche, Cloud-Verbindung |
 | 3. Übernehmen | `POST /bootstrap` | Entitäten gegen Vorschau prüfen; Registry-Push bestätigen |
 | 4. Bei Bedarf erneut senden | `POST /push` | Cloud-Publish und tatsächliche Übernahme auf der Box getrennt prüfen |
-| 5. Planung freigeben | Anlagen-ID in `VOLTPILOT_V2_PLAN_SITES` | v2-Plan, Ausführungsmodus und Messwirkung prüfen |
+| 5. Planung freigeben | Anlagen-ID in `VOLTPILOT_V2_PLAN_SITES` (Anlagen mit planbaren Verbrauchern bekommen v2 bei `OPTIMIZER_CONTROLLABLE_LOADS_ENABLED=true` auch ohne Eintrag) | v2-Plan, Ausführungsmodus und Messwirkung prüfen |
 | 6. Historie umstellen | `PUT /history-cutover`, `{}` für jetzt oder `{"at":"<ISO-Zeit>"}` | Erst nach belegter v2-Telemetrie setzen |
 
 Vorschau schreibt nichts. Bootstrap ist wiederholbar, kann bestehende Einträge aber aus aktuellen Stammdaten aktualisieren. Bereits vorhandene Verbraucher außerhalb der Pilottypen in `skipped[]` sind nicht automatisch Fehler.

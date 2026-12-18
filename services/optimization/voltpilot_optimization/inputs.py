@@ -482,6 +482,9 @@ _BOX_OHNE_SPEICHER = """
                  JOIN measurement_point mp ON mp.id = cp.entity_id
                  LEFT JOIN device_charge_point dcp
                    ON dcp.entity_id = cp.entity_id AND dcp.site_id = cp.site_id
+                 JOIN device dv
+                   ON dv.id = COALESCE(mp.device_id, dcp.device_id)
+                  AND dv.ausgebaut_am IS NULL
                 WHERE cp.site_id = s.id AND cp.enabled) x
         WHERE x.dev IS NOT NULL),
       (SELECT d.id FROM device d WHERE d.id = s.lead_device_id

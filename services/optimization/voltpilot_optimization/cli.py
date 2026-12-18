@@ -286,11 +286,7 @@ def _what_if_handler(dsn: str, max_concurrent: int):
     gate = threading.Semaphore(max(max_concurrent, 1))
 
     def load_site(site_id):
-        sites = speicher_nach_modul(
-            load_battery_sites(dsn, site_id), dsn, datetime.now(timezone.utc), env
-        )
-        if not sites and controllable_loads_enabled(env):
-            sites = load_verbraucher_sites(dsn, site_id)
+        sites = load_battery_sites(dsn, site_id)
         return sites[0] if sites else None
 
     deps = WhatIfDeps(
@@ -310,6 +306,26 @@ def _what_if_handler(dsn: str, max_concurrent: int):
     return handle
 
 
+def replan_load_site(dsn: str, env: dict[str, str]):
+    """Die Anlage fuer den Einzel-Neuplan, nach denselben Regeln wie der Takt:
+    das Modul-Tor nimmt dem Mandanten ohne `speicher-fahrplan` den Speicher,
+    und mit dem Verbraucher-Schalter wird auch eine Anlage ohne Speicher
+    geplant. Sonst veroeffentlichte der Neuplan (jeder Wallbox-Start) fuer
+    Basiskunden weiter einen Speicherplan."""
+    from voltpilot_optimization.inputs import load_battery_sites, load_verbraucher_sites
+    from voltpilot_optimization.modul import speicher_nach_modul
+
+    def load_site(site_id):
+        sites = speicher_nach_modul(
+            load_battery_sites(dsn, site_id), dsn, datetime.now(timezone.utc), env
+        )
+        if not sites and controllable_loads_enabled(env):
+            sites = load_verbraucher_sites(dsn, site_id)
+        return sites[0] if sites else None
+
+    return load_site
+
+
 def _replan_handler(dsn: str, env: dict[str, str], max_concurrent: int):
     """The D8 on-demand replan route's handler (Verbrauchssteuerung §13.4).
 
@@ -322,8 +338,7 @@ def _replan_handler(dsn: str, env: dict[str, str], max_concurrent: int):
     replan persists and honestly reports published: false.
     """
     from voltpilot_optimization.config import v2_plan_site_ids
-    from voltpilot_optimization.inputs import load_battery_sites, load_verbraucher_sites
-    from voltpilot_optimization.modul import speicher_nach_modul
+    from voltpilot_optimization.inputs import load_battery_sites
     from voltpilot_optimization.persistence import TimescaleScheduleRepository
     from voltpilot_optimization.persistence_v2 import TimescaleSitePlanRepository
     from voltpilot_optimization.publisher import MqttSchedulePublisher
@@ -342,12 +357,8 @@ def _replan_handler(dsn: str, env: dict[str, str], max_concurrent: int):
         v2_publisher = MqttPlanV2Publisher.from_env(env)
         v2_repository = TimescaleSitePlanRepository(dsn)
 
-    def load_site(site_id):
-        sites = load_battery_sites(dsn, site_id)
-        return sites[0] if sites else None
-
     deps = ReplanDeps(
-        load_site=load_site,
+        load_site=replan_load_site(dsn, env),
         plan=lambda site: plan_site(
             dsn, site, repository, publisher, datetime.now(timezone.utc),
             v2_publisher=v2_publisher, v2_sites=v2_sites, v2_repository=v2_repository,

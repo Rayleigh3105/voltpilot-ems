@@ -283,3 +283,44 @@ def test_speicher_nach_modul_folgt_den_buchungen_und_dem_schalter(monkeypatch):
     assert modul.speicher_nach_modul(
         sites, "dsn", NOW, env={"VOLTPILOT_MODULE_DURCHSETZUNG": "true"}
     ) is sites
+
+
+def test_faellt_die_verbraucherliste_aus_laufen_die_speicherplaene_weiter(
+    verdrahtet, monkeypatch
+):
+    def kaputt(dsn):
+        raise RuntimeError("Tabelle fehlt")
+
+    monkeypatch.setattr(engine, "load_verbraucher_sites", kaputt)
+    _, mit_modul, ohne_modul = verdrahtet
+    _, v1, _, _, _ = _lauf()
+    for site in (mit_modul, ohne_modul):
+        assert any(f"/{site.site_id}/" in t for t, _ in v1.published)
+
+
+def test_der_neuplan_haelt_das_modul_tor_und_plant_auch_ohne_speicher(
+    verdrahtet, monkeypatch
+):
+    """Der Einzel-Neuplan (jeder Wallbox-Start) laedt die Anlage wie der Takt."""
+    from voltpilot_optimization import cli, inputs
+
+    ohne_speicher, mit_modul, ohne_modul = verdrahtet
+    monkeypatch.setattr(
+        inputs, "load_battery_sites",
+        lambda dsn, site_id=None: [s for s in (mit_modul, ohne_modul) if s.site_id == site_id],
+    )
+    monkeypatch.setattr(
+        inputs, "load_verbraucher_sites",
+        lambda dsn, site_id=None: [ohne_speicher] if site_id == ohne_speicher.site_id else [],
+    )
+    monkeypatch.setattr(
+        modul, "mandanten_mit_speicher_fahrplan", lambda dsn, heute: frozenset({mit_modul.tenant_id})
+    )
+    env = {"VOLTPILOT_MODULE_DURCHSETZUNG": "true", "OPTIMIZER_CONTROLLABLE_LOADS_ENABLED": "true"}
+    lade = cli.replan_load_site("dsn://ignored", env)
+    assert lade(mit_modul.site_id).speicher_geplant is True
+    assert lade(ohne_modul.site_id).speicher_geplant is False
+    assert lade(ohne_speicher.site_id).speicher_geplant is False
+    # Ohne den Verbraucher-Schalter bleibt eine Anlage ohne Speicher ungeplant.
+    aus = cli.replan_load_site("dsn://ignored", {"OPTIMIZER_CONTROLLABLE_LOADS_ENABLED": "false"})
+    assert aus(ohne_speicher.site_id) is None

@@ -31,10 +31,7 @@ public class ConsumerFulfillmentReader {
     public ConsumerFulfillmentDto forEntity(UUID siteId, UUID entityId) {
         Instant now = Instant.now();
         List<Task> tasks = new ArrayList<>();
-        BigDecimal ratedPowerKw = store.enabledProfiles(siteId).stream()
-                .filter(p -> entityId.equals(p.entityId()))
-                .map(ConsumerRequirementStateRepository.ProfileRow::ratedPowerKw)
-                .findFirst().orElse(null);
+        BigDecimal ratedPowerKw = store.ratedPowerKw(siteId, entityId);
         for (Row row : store.listForEntity(siteId, entityId)) {
             tasks.add(toTask(row, now, ratedPowerKw));
         }
