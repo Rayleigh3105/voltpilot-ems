@@ -13,7 +13,8 @@ import (
 //
 //   - schnell (powers, set values, effective limit): as soon as the value
 //     moves by more than the field's dead band (0 = every change), at the
-//     latest after cadence_s.
+//     latest after cadence_s. The dead band of the powers is 1 % of the
+//     nominal power from the image, at least 500 W (totbandVon in bild.go).
 //   - zustand (states, bit fields, plant figures): on every change, at the
 //     latest after cadence_s - the cloud's state_change needs every change.
 //   - zaehler (counters, "seit", meter reading): at the selection's cadence.

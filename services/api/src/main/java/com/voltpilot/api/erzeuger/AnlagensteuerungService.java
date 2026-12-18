@@ -47,8 +47,9 @@ import org.springframework.web.server.ResponseStatusException;
 @Service
 public class AnlagensteuerungService {
 
-    /** Ein Wert gilt als aktuell, solange er gut und jünger als zwei Herzschläge der Box (2 × 60 s) ist. Die Überwachung
-     * (EZ-11, {@code ErzeugerWerteLeser}) liest mit derselben Grenze. */
+    /** Ein Wert gilt als aktuell, solange er gut und höchstens zwei Takte seines Felds alt ist: für Leistungen und
+     * Zustände 2 × 60 s (diese Konstante), für Kopf und Zähler 2 × 300 s ({@link ErzeugerRegisterbild#aktuellBisS}).
+     * Die Überwachung (EZ-11, {@code ErzeugerWerteLeser}) liest mit denselben Grenzen. */
     public static final long AKTUELL_BIS_S = 120;
     static final ZoneId ZONE = ZoneId.of("Europe/Berlin");
     private static final Set<String> ANLAGENARTEN = Set.of("pv", "bhkw", "gemischt");
@@ -161,7 +162,7 @@ public class AnlagensteuerungService {
                     null, null, null);
         }
         boolean aktuell = "good".equals(j.qualitaet())
-                && !j.zeit().isBefore(jetzt.minusSeconds(AKTUELL_BIS_S));
+                && !j.zeit().isBefore(jetzt.minusSeconds(ErzeugerRegisterbild.aktuellBisS(j.pointKey())));
         String wort = null;
         String text = null;
         List<AnlagensteuerungDto.Bit> bits = null;

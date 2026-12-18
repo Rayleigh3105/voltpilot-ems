@@ -271,13 +271,19 @@ class ErzeugerAlarmeTest {
     }
 
     @Test
+    void einProgrammstandVonVorFuenfMinutenIstNochAktuell() {
+        assertThat(ErzeugerAlarme.programmstand(new Werte().alt("kopf.programmstand", 2608, 300).bild(1), null)
+                .bekannt()).as("der Kopf kommt alle 300 s, die Grenze sind zwei Takte").isTrue();
+    }
+
+    @Test
     void einUngueltigerFehlenderOderVeralteterStandBleibtUnbekannt() {
         assertThat(ErzeugerAlarme.programmstand(new Werte().bild(1), null).bekannt()).isFalse();
         assertThat(ErzeugerAlarme.programmstand(new Werte().setze("kopf.programmstand", 0xFFFF).bild(1), null)
                 .bekannt()).isFalse();
         assertThat(ErzeugerAlarme.programmstand(new Werte().setze("kopf.programmstand", 2613).bild(1), null)
                 .bekannt()).isFalse();
-        assertThat(ErzeugerAlarme.programmstand(new Werte().alt("kopf.programmstand", 2608, 600).bild(1), null)
+        assertThat(ErzeugerAlarme.programmstand(new Werte().alt("kopf.programmstand", 2608, 601).bild(1), null)
                 .bekannt()).isFalse();
         assertThat(ErzeugerAlarme.programmstand(new Werte().stale("kopf.programmstand", 2608).bild(1), null)
                 .bekannt()).isFalse();

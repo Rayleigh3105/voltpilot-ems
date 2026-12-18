@@ -70,6 +70,9 @@ const AUFZAEHLUNGEN = Object.freeze({
   t_art: Object.freeze([1, 2]),
 });
 
+/** Das Totband einer Leistung waechst mit der Nennleistung: 1 % davon, mindestens das `totband` des Felds. */
+const TOTBAND_ANTEIL_PROZENT = 1;
+
 /**
  * Die Felder des laufenden Bilds hinter dem Kopf.
  *
@@ -80,6 +83,8 @@ const AUFZAEHLUNGEN = Object.freeze({
  * - `art`: `zahl` · `zustand` (Aufzaehlung) · `bitfeld`; `masseinheit` und `faktor` deuten die Zahl.
  * - `klasse`: wann gemeldet wird (`erzeuger-meldung.js`): `schnell` mit `totband`, `zustand` bei
  *   jeder Aenderung, `zaehler` im Takt der Auswahl.
+ * - `nenn`: ein Leistungsfeld, dessen Totband mit der Nennleistung waechst (`totbandVon`): ein Feld der Anlage
+ *   nach `p_installiert_kw`, ein Feld einer Einheit nach `t_nenn_kw` dieser Einheit. `totband` ist dann das Minimum.
  * - `gueltig`: welches Bit welches Felds diesen Wert deckt (EZ-1 Lesart 5). Bit 0 heisst
  *   „unbekannt", nie 0.
  * - `ueberlauf`: der Zaehler laeuft von 65 535 auf 0 - 0xFFFF ist hier ein Wert (EZ-1 A2).
@@ -93,8 +98,8 @@ const FELDER = Object.freeze([
   { abschnitt: 'kopf', feld: 'anlagenart', offset: 10, typ: 'U16', art: 'zustand', aufzaehlung: 'anlagenart', klasse: 'zustand' },
   { abschnitt: 'a', feld: 'a_gueltig', offset: 12, typ: 'U16', art: 'bitfeld', klasse: 'zustand' },
   { abschnitt: 'a', feld: 'a_alter_s', offset: 13, typ: 'U16', art: 'zahl', masseinheit: 's', klasse: 'schnell', totband: 5 },
-  { abschnitt: 'a', feld: 'p_nvp_w', offset: 14, typ: 'S32', art: 'zahl', masseinheit: 'W', klasse: 'schnell', totband: 500, gueltig: { feld: 'a_gueltig', bit: 0 } },
-  { abschnitt: 'a', feld: 'p_erzeugung_w', offset: 16, typ: 'S32', art: 'zahl', masseinheit: 'W', klasse: 'schnell', totband: 500, gueltig: { feld: 'a_gueltig', bit: 3 } },
+  { abschnitt: 'a', feld: 'p_nvp_w', offset: 14, typ: 'S32', art: 'zahl', masseinheit: 'W', klasse: 'schnell', totband: 500, nenn: true, gueltig: { feld: 'a_gueltig', bit: 0 } },
+  { abschnitt: 'a', feld: 'p_erzeugung_w', offset: 16, typ: 'S32', art: 'zahl', masseinheit: 'W', klasse: 'schnell', totband: 500, nenn: true, gueltig: { feld: 'a_gueltig', bit: 3 } },
   { abschnitt: 'a', feld: 'anlage_zustand', offset: 18, typ: 'U16', art: 'zustand', aufzaehlung: 'zustand', klasse: 'zustand' },
   { abschnitt: 'a', feld: 'a_bits', offset: 19, typ: 'U16', art: 'bitfeld', klasse: 'zustand' },
   { abschnitt: 'a', feld: 'speicher_fuellstand', offset: 20, typ: 'U16', art: 'zahl', masseinheit: '%', faktor: 0.1, klasse: 'schnell', totband: 0.5, gueltig: { feld: 'a_gueltig', bit: 4 } },
@@ -107,18 +112,18 @@ const FELDER = Object.freeze([
   { abschnitt: 'nb', feld: 'n_zaehler', offset: 27, typ: 'U16', art: 'zahl', klasse: 'zaehler', ueberlauf: true },
   { abschnitt: 'dv', feld: 'd_kanal', offset: 28, typ: 'U16', art: 'zustand', aufzaehlung: 'd_kanal', klasse: 'zustand' },
   { abschnitt: 'dv', feld: 'd_bits', offset: 29, typ: 'U16', art: 'bitfeld', klasse: 'zustand' },
-  { abschnitt: 'dv', feld: 'd_soll_w', offset: 30, typ: 'U32', art: 'zahl', masseinheit: 'W', klasse: 'schnell', totband: 500, gueltig: { feld: 'd_bits', bit: 0 } },
+  { abschnitt: 'dv', feld: 'd_soll_w', offset: 30, typ: 'U32', art: 'zahl', masseinheit: 'W', klasse: 'schnell', totband: 500, nenn: true, gueltig: { feld: 'd_bits', bit: 0 } },
   { abschnitt: 'dv', feld: 'd_seit_s', offset: 32, typ: 'U16', art: 'zahl', masseinheit: 's', klasse: 'zaehler', gueltig: { feld: 'd_bits', bit: 0 } },
   { abschnitt: 'dv', feld: 'd_zaehler', offset: 33, typ: 'U16', art: 'zahl', klasse: 'zaehler', ueberlauf: true, gueltig: { feld: 'd_bits', bit: 0 } },
   { abschnitt: 'wirkung', feld: 'quelle_p', offset: 34, typ: 'U16', art: 'zustand', aufzaehlung: 'quelle_p', klasse: 'zustand', gueltig: { feld: 's_bits', bit: 0 } },
   { abschnitt: 'wirkung', feld: 's_bits', offset: 35, typ: 'U16', art: 'bitfeld', klasse: 'zustand' },
-  { abschnitt: 'wirkung', feld: 'p_grenze_w', offset: 36, typ: 'U32', art: 'zahl', masseinheit: 'W', klasse: 'schnell', totband: 500, gueltig: { feld: 's_bits', bit: 0 } },
+  { abschnitt: 'wirkung', feld: 'p_grenze_w', offset: 36, typ: 'U32', art: 'zahl', masseinheit: 'W', klasse: 'schnell', totband: 500, nenn: true, gueltig: { feld: 's_bits', bit: 0 } },
   { einheit: true, feld: 't_zustand', offset: 0, typ: 'U16', art: 'zustand', aufzaehlung: 'zustand', klasse: 'zustand', gueltig: { feld: 't_bits', bit: 0 } },
   { einheit: true, feld: 't_bits', offset: 1, typ: 'U16', art: 'bitfeld', klasse: 'zustand' },
   { einheit: true, feld: 't_art', offset: 2, typ: 'U16', art: 'zustand', aufzaehlung: 't_art', klasse: 'zustand' },
   { einheit: true, feld: 't_nenn_kw', offset: 3, typ: 'U16', art: 'zahl', masseinheit: 'kW', klasse: 'zustand' },
-  { einheit: true, feld: 't_p_ist_w', offset: 4, typ: 'S32', art: 'zahl', masseinheit: 'W', klasse: 'schnell', totband: 500, gueltig: { feld: 't_bits', bit: 0 } },
-  { einheit: true, feld: 't_p_soll_w', offset: 6, typ: 'U32', art: 'zahl', masseinheit: 'W', klasse: 'schnell', totband: 500, gueltig: { feld: 't_bits', bit: 1 } },
+  { einheit: true, feld: 't_p_ist_w', offset: 4, typ: 'S32', art: 'zahl', masseinheit: 'W', klasse: 'schnell', totband: 500, nenn: true, gueltig: { feld: 't_bits', bit: 0 } },
+  { einheit: true, feld: 't_p_soll_w', offset: 6, typ: 'U32', art: 'zahl', masseinheit: 'W', klasse: 'schnell', totband: 500, nenn: true, gueltig: { feld: 't_bits', bit: 1 } },
   { einheit: true, feld: 't_e', offset: 8, typ: 'U32', art: 'zahl', masseinheit: 'kWh', faktor: 0.1, klasse: 'zaehler', gueltig: { feld: 't_bits', bit: 0 } },
 ].map(Object.freeze));
 
@@ -337,6 +342,18 @@ function bitfelder(felder, woerter, start, wortfolge) {
   return out;
 }
 
+/**
+ * Das Totband eines Felds in seiner Einheit: bei einem Leistungsfeld (`nenn`) 1 % der Nennleistung in W,
+ * mindestens `feld.totband`; ohne bekannte Nennleistung (kein Wert, 0) gilt das Minimum. Eine Bewegung
+ * von 1 % der Nennleistung ist das, was den Plan der Cloud und die Anzeige eines Tages aendert - kleinere
+ * Schwankungen eines Wechselrichters sind Messrauschen und kein Bild wert.
+ */
+function totbandVon(feld, nennKw) {
+  if (feld.totband === undefined) return null;
+  if (!feld.nenn || !Number.isFinite(nennKw) || nennKw <= 0) return feld.totband;
+  return Math.max(feld.totband, (nennKw * 1000 * TOTBAND_ANTEIL_PROZENT) / 100);
+}
+
 /** Der Messpunkt eines Felds. Einheiten zaehlen ab 1 (`erzeuger.te[1].…`, Katalog EZ-6). */
 function punktVon(feld, einheit = null) {
   return feld.einheit ? `erzeuger.te[${einheit}].${feld.feld}` : `erzeuger.${feld.abschnitt}.${feld.feld}`;
@@ -378,17 +395,22 @@ function liesErzeugerbild(woerter, { parameter = {}, soll = null } = {}) {
   const anlage = FELDER.filter((f) => !f.einheit);
   const einheit = FELDER.filter((f) => f.einheit);
   const werte = [];
-  const eintrag = (feld, n, gedeutet) => werte.push({ punkt: punktVon(feld, n), feld: feld.feld,
+  const eintrag = (feld, n, gedeutet, nennKw) => werte.push({ punkt: punktVon(feld, n), feld: feld.feld,
     abschnitt: feld.einheit ? `te${n}` : feld.abschnitt, einheit: feld.einheit ? n : null,
-    art: feld.art, klasse: feld.klasse, totband: feld.totband === undefined ? null : feld.totband,
+    art: feld.art, klasse: feld.klasse, totband: totbandVon(feld, nennKw),
     ...gedeutet });
+  // Die Nennleistung steht im Bild selbst: je Anlage `p_installiert_kw`, je Einheit `t_nenn_kw`.
+  const nennVon = (name, start, bits) => deuteFeld(FELDER.find((f) => f.feld === name), woerter, start,
+    wortfolge, bits).wert;
   const bitsAnlage = bitfelder(anlage, woerter, 0, wortfolge);
-  for (const feld of anlage) eintrag(feld, null, deuteFeld(feld, woerter, 0, wortfolge, bitsAnlage));
+  const nennAnlage = nennVon('p_installiert_kw', 0, bitsAnlage);
+  for (const feld of anlage) eintrag(feld, null, deuteFeld(feld, woerter, 0, wortfolge, bitsAnlage), nennAnlage);
   for (let n = 1; n <= kopf.te_anzahl; n++) {
     // Einheit n beginnt bei 38 + (n-1)·10 - mit der Zahl AUS DEM KOPF, nie aus dem Soll.
     const start = FESTER_TEIL + (n - 1) * EINHEIT_LAENGE;
     const bits = bitfelder(einheit, woerter, start, wortfolge);
-    for (const feld of einheit) eintrag(feld, n, deuteFeld(feld, woerter, start, wortfolge, bits));
+    const nennEinheit = nennVon('t_nenn_kw', start, bits);
+    for (const feld of einheit) eintrag(feld, n, deuteFeld(feld, woerter, start, wortfolge, bits), nennEinheit);
   }
   return { ergebnis: 'erkannt', grund: null, kopf, werte };
 }
@@ -528,6 +550,6 @@ module.exports = {
   MAX_EINHEITEN, NAME_WOERTER, MAX_WOERTER_JE_ANFRAGE, LESETAKT_S, FAMILIE, QUELLENART, KOPF,
   UNGUELTIG, AUFZAEHLUNGEN, FELDER, NAMEN, TYP_NAME, GRUENDE, SOLL_GRUENDE, WORTFOLGEN, FUNKTIONSCODES,
   wert32, liesName, laengeBild, planeAnfragen, namensBereich, planeNamen, liesKopf,
-  liesErzeugerbild, liesNamen, kopfBericht, kopfPlan, herzschlagUrteil, istErzeugerPunkt,
+  totbandVon, TOTBAND_ANTEIL_PROZENT, liesErzeugerbild, liesNamen, kopfBericht, kopfPlan, herzschlagUrteil, istErzeugerPunkt,
   punktTeile, punkteFuer, punktVon, vorlageVon, pollGruppe,
 };

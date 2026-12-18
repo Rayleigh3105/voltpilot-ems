@@ -150,12 +150,12 @@ test('alle 5 s gelesen, gesendet nur bei Aenderung ueber dem Totband - spaeteste
       // Nichts bewegt sich: gelesen wird, gesendet nicht.
       assert.deepStrictEqual(samplesVon(await b.runde(5000)), []);
       assert.deepStrictEqual(b.lesungen, [{ start:0, count:68, fc:4, target:`source:${PIN}` }]);
-      // 300 W liegen im Totband (500 W), 2 kW nicht.
-      bilder.woerterVon('S32', 182700, 'big').forEach((w, i) => b.store.setze(16 + i, w));
+      // Das Totband ist 1 % der Nennleistung (hier 265 kW = 2 650 W): 2 kW liegen darin, 2,8 kW nicht.
+      bilder.woerterVon('S32', 184400, 'big').forEach((w, i) => b.store.setze(16 + i, w));
       assert.deepStrictEqual(samplesVon(await b.runde(5000)), []);
-      bilder.woerterVon('S32', 184700, 'big').forEach((w, i) => b.store.setze(16 + i, w));
+      bilder.woerterVon('S32', 185200, 'big').forEach((w, i) => b.store.setze(16 + i, w));
       assert.deepStrictEqual(samplesVon(await b.runde(5000)).map((s) => [s.point_key, s.decoded]),
-        [['erzeuger.a.p_erzeugung_w', 184700]]);
+        [['erzeuger.a.p_erzeugung_w', 185200]]);
       // Ein Zustand meldet jede Aenderung - der Netzbetreiber gibt ab, der Direktvermarkter regelt.
       b.store.setze(34, 2);
       assert.deepStrictEqual(samplesVon(await b.runde(5000)).map((s) => [s.point_key, s.decoded]),

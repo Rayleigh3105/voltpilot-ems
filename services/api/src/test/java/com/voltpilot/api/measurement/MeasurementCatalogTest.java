@@ -120,9 +120,10 @@ class MeasurementCatalogTest {
     void theBoxKeepsItsRuntimeVersionWhileTheContentVersionCarriesQuantityAndDirection() {
         // Seit dem Inhaltsstand 2026.10.26.1 (die dritte KACO-Plattform, seriell) weichen Laufzeit-
         // und Inhaltsstand wieder ab: ihr Lesepfad hat noch keinen generischen Mess-Runtime-Adapter.
-        // 2026.12.07.1 brachte nur Cloud-Wissen (d_kanal 3); 2026.12.18.1 hebt beide Stände wieder gleich (Messeingänge).
+        // 2026.12.07.1 brachte nur Cloud-Wissen (d_kanal 3); 2026.12.18.1 hebt beide Stände wieder gleich (Messeingänge);
+        // 2026.12.18.2 bringt nur neue Takt-Vorschläge des Erzeuger-Registerbilds (default_cadence_s ist Cloud-Vorgabe).
         assertThat(catalog.version()).isEqualTo("2026.12.18.1");
-        assertThat(catalog.inhaltsstand()).isEqualTo("2026.12.18.1");
+        assertThat(catalog.inhaltsstand()).isEqualTo("2026.12.18.2");
 
         assertThat(catalog.semantik("sunspec.model_203.totwhimp"))
                 .isEqualTo(new MeasurementCatalog.Semantik("active_energy", "import"));

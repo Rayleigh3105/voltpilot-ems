@@ -148,21 +148,42 @@ function gore(hs, anlage = {}, kopf = {}, einheiten = null) {
   });
 }
 
+/** Drei Einheiten zu je 10 kW, mit der Leistung `ist` W. */
+function kleineEinheiten(ist) {
+  return [1, 2, 3].map((n) => ({ t_zustand: 3, t_bits: 0b11, t_art: 1, t_nenn_kw: 10, t_p_ist_w: ist,
+    t_p_soll_w: 8000, t_e: 1000 + n }));
+}
+
 async function laufzeitFaelle() {
   const faelle = [];
   faelle.push(await laufzeitFall({
     name: 'gore-melde-regel',
-    why: 'Gore, alle 33 Punkte mit 60 s: der erste Takt sendet jeden Wert; Totband 500 W haelt 400 W '
-      + 'zurueck, 600 W gehen; ein Zustand geht bei jeder Aenderung; nach 60 s geht alles erneut. '
+    why: 'Gore (265 kW), alle 33 Punkte mit 60 s: der erste Takt sendet jeden Wert; das Totband ist 1 % der '
+      + 'Nennleistung, hier 2 650 W - 2 400 W halten zurueck, 2 800 W (gegen den letzten gesendeten Wert) '
+      + 'gehen; ein Zustand geht bei jeder Aenderung; nach 60 s geht alles erneut. '
       + 'Jeder Takt sendet das Standort-Sample (pv_power_kw, power_kw).',
     config: konfiguration(),
     takte: [
       { nach_ms: 0, bild: gore(1000) },
-      { nach_ms: 5000, bild: gore(1005, { p_erzeugung_w: 182800 }) },
-      { nach_ms: 5000, bild: gore(1010, { p_erzeugung_w: 183000, anlage_zustand: 2 }) },
-      { nach_ms: 5000, bild: gore(1015, { p_erzeugung_w: 183000, anlage_zustand: 2, p_nvp_w: -1900 }) },
+      { nach_ms: 5000, bild: gore(1005, { p_erzeugung_w: 184800 }) },
+      { nach_ms: 5000, bild: gore(1010, { p_erzeugung_w: 185200, anlage_zustand: 2 }) },
+      { nach_ms: 5000, bild: gore(1015, { p_erzeugung_w: 185200, anlage_zustand: 2, p_nvp_w: -3000 }) },
       { nach_ms: 2000, bild: gore(1017) },
-      { nach_ms: 48000, bild: gore(1065, { p_erzeugung_w: 183000, anlage_zustand: 2, p_nvp_w: -1900 }) },
+      { nach_ms: 48000, bild: gore(1065, { p_erzeugung_w: 185200, anlage_zustand: 2, p_nvp_w: -3000 }) },
+    ],
+  }));
+  faelle.push(await laufzeitFall({
+    name: 'kleine-anlage-melde-regel',
+    why: 'Eine Anlage mit 30 kW Nennleistung: 1 % waeren 300 W, das Totband bleibt bei seinem Minimum '
+      + 'von 500 W - 400 W halten zurueck, 600 W gehen. Die Leistung einer Einheit folgt der Nennleistung '
+      + 'dieser Einheit (10 kW: ebenfalls 500 W).',
+    config: konfiguration({ punkte: ['erzeuger.a.p_erzeugung_w', 'erzeuger.te[*].t_p_ist_w'] }),
+    takte: [
+      { nach_ms: 0, bild: gore(10, { p_erzeugung_w: 20000, p_installiert_kw: 30 }, {}, kleineEinheiten(10000)) },
+      { nach_ms: 5000, bild: gore(15, { p_erzeugung_w: 20400, p_installiert_kw: 30 }, {},
+        kleineEinheiten(10400)) },
+      { nach_ms: 5000, bild: gore(20, { p_erzeugung_w: 20600, p_installiert_kw: 30 }, {},
+        kleineEinheiten(10600)) },
     ],
   }));
   faelle.push(await laufzeitFall({

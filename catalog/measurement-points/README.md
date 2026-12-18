@@ -257,7 +257,7 @@ steigt mit jeder inhaltlichen Änderung. `RUNTIME_VERSION` → `runtime_catalog_
 und zeigt deshalb den Laufzeitstand (`MeasurementCatalog.version()`).
 
 - Der Laufzeitstand steigt NUR, wenn sich etwas ändert, das Box oder Writer lesen
-  (`RUNTIME_FIELDS` in `tools/cataloglib.py`: Zugriff, Dekodierung, Kadenz, Aggregation,
+  (`RUNTIME_FIELDS` in `tools/cataloglib.py`: Zugriff, Dekodierung, Untergrenze der Kadenz, Aggregation,
   Punktbestand). `validate.py` beweist es: die Box-Sicht des Inhaltsstands ist gleich der des
   ausgelieferten Laufzeitstand-Artefakts — sonst schlägt er fehl.
 - Eine rein cloud-seitige Version (wie 2026.09.17.1: `families[].single_reader`, 2026.09.21.1:
@@ -295,6 +295,13 @@ und zeigt deshalb den Laufzeitstand (`MeasurementCatalog.version()`).
   bis zu 24 Eingänge) und KOSTAL (`kostal_piko`: DC1 bis DC3 über die dxs-Ids, Spannung, Strom, Leistung).
   Nur lesend, Takt 60 Sekunden, nicht vorausgewählt. Die Box-Sicht der bestehenden Familien bleibt gleich;
   eine Box mit älterer Palette lehnt einen Plan mit diesem Stand ab, bis sie das Release trägt.
+  Danach **2026.12.18.2** (nur Inhaltsstand): die Takt-Vorschläge `default_cadence_s` des Erzeuger-Registerbilds
+  sinken - schnelle Größen und Zustände 5 → 60 s, Zähler, „seit“ und Kopf 60 → 300 s (`cadence_s` ist der
+  längste Abstand zweier gesendeter Werte, nicht der Lesetakt; die Box liest weiter alle 5 s und sendet nur bei
+  Änderung). `default_cadence_s` ist dafür aus `EDGE_FIELDS` gefallen: die Box las die Vorgabe nie (sie nimmt
+  das `cadence_s` der Konfiguration), und als Box-Feld hätte die Änderung den Laufzeitstand gehoben und jede Box
+  ohne neues Release von Konfigurationen ausgeschlossen. Palette-Katalog und `katalog.json.gz` verlieren das Feld,
+  der Laufzeitstand bleibt 2026.10.21.1.
 
 ### Familien noch nicht an der Box
 

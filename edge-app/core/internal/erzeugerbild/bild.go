@@ -163,8 +163,13 @@ type Feld struct {
 	Faktor      float64 // 0 = none
 	// Klasse says when the value is sent (meldung.go): schnell (with Totband),
 	// zustand (every change), zaehler (at the selection's cadence).
-	Klasse  string
+	Klasse string
+	// Totband is the dead band in the field's unit; with Nenn it is the minimum
+	// (see totbandVon).
 	Totband *float64
+	// Nenn: a power whose dead band grows with the nominal power - a field of
+	// the plant by p_installiert_kw, a field of a unit by that unit's t_nenn_kw.
+	Nenn    bool
 	Gueltig *Deckung
 	// Ueberlauf: the counter runs from 65535 to 0, 0xFFFF is a value (EZ-1 A2).
 	Ueberlauf bool
@@ -172,6 +177,21 @@ type Feld struct {
 }
 
 func totband(v float64) *float64 { return &v }
+
+// totbandAnteilProzent is the share of the nominal power a power must move by
+// before it is sent again (JS twin: TOTBAND_ANTEIL_PROZENT).
+const totbandAnteilProzent = 1
+
+// totbandVon is the dead band of a field in its unit: for a power with Nenn 1 %
+// of the nominal power in W, at least the field's own Totband; without a known
+// nominal power (no value, 0) the minimum. The JS twin is totbandVon.
+func totbandVon(f Feld, nennKw *float64) *float64 {
+	if f.Totband == nil || !f.Nenn || nennKw == nil || *nennKw <= 0 {
+		return f.Totband
+	}
+	band := math.Max(*f.Totband, *nennKw*1000*totbandAnteilProzent/100)
+	return &band
+}
 
 // Felder is the field table in the order of the JS reader (FELDER).
 var Felder = []Feld{
@@ -181,8 +201,8 @@ var Felder = []Feld{
 	{Abschnitt: "kopf", Name: "anlagenart", Offset: 10, Typ: U16, Art: "zustand", Aufzaehlung: "anlagenart", Klasse: "zustand"},
 	{Abschnitt: "a", Name: "a_gueltig", Offset: 12, Typ: U16, Art: "bitfeld", Klasse: "zustand"},
 	{Abschnitt: "a", Name: "a_alter_s", Offset: 13, Typ: U16, Art: "zahl", Masseinheit: "s", Klasse: "schnell", Totband: totband(5)},
-	{Abschnitt: "a", Name: "p_nvp_w", Offset: 14, Typ: S32, Art: "zahl", Masseinheit: "W", Klasse: "schnell", Totband: totband(500), Gueltig: &Deckung{"a_gueltig", 0}},
-	{Abschnitt: "a", Name: "p_erzeugung_w", Offset: 16, Typ: S32, Art: "zahl", Masseinheit: "W", Klasse: "schnell", Totband: totband(500), Gueltig: &Deckung{"a_gueltig", 3}},
+	{Abschnitt: "a", Name: "p_nvp_w", Offset: 14, Typ: S32, Art: "zahl", Masseinheit: "W", Klasse: "schnell", Totband: totband(500), Nenn: true, Gueltig: &Deckung{"a_gueltig", 0}},
+	{Abschnitt: "a", Name: "p_erzeugung_w", Offset: 16, Typ: S32, Art: "zahl", Masseinheit: "W", Klasse: "schnell", Totband: totband(500), Nenn: true, Gueltig: &Deckung{"a_gueltig", 3}},
 	{Abschnitt: "a", Name: "anlage_zustand", Offset: 18, Typ: U16, Art: "zustand", Aufzaehlung: "zustand", Klasse: "zustand"},
 	{Abschnitt: "a", Name: "a_bits", Offset: 19, Typ: U16, Art: "bitfeld", Klasse: "zustand"},
 	{Abschnitt: "a", Name: "speicher_fuellstand", Offset: 20, Typ: U16, Art: "zahl", Masseinheit: "%", Faktor: 0.1, Klasse: "schnell", Totband: totband(0.5), Gueltig: &Deckung{"a_gueltig", 4}},
@@ -195,18 +215,18 @@ var Felder = []Feld{
 	{Abschnitt: "nb", Name: "n_zaehler", Offset: 27, Typ: U16, Art: "zahl", Klasse: "zaehler", Ueberlauf: true},
 	{Abschnitt: "dv", Name: "d_kanal", Offset: 28, Typ: U16, Art: "zustand", Aufzaehlung: "d_kanal", Klasse: "zustand"},
 	{Abschnitt: "dv", Name: "d_bits", Offset: 29, Typ: U16, Art: "bitfeld", Klasse: "zustand"},
-	{Abschnitt: "dv", Name: "d_soll_w", Offset: 30, Typ: U32, Art: "zahl", Masseinheit: "W", Klasse: "schnell", Totband: totband(500), Gueltig: &Deckung{"d_bits", 0}},
+	{Abschnitt: "dv", Name: "d_soll_w", Offset: 30, Typ: U32, Art: "zahl", Masseinheit: "W", Klasse: "schnell", Totband: totband(500), Nenn: true, Gueltig: &Deckung{"d_bits", 0}},
 	{Abschnitt: "dv", Name: "d_seit_s", Offset: 32, Typ: U16, Art: "zahl", Masseinheit: "s", Klasse: "zaehler", Gueltig: &Deckung{"d_bits", 0}},
 	{Abschnitt: "dv", Name: "d_zaehler", Offset: 33, Typ: U16, Art: "zahl", Klasse: "zaehler", Ueberlauf: true, Gueltig: &Deckung{"d_bits", 0}},
 	{Abschnitt: "wirkung", Name: "quelle_p", Offset: 34, Typ: U16, Art: "zustand", Aufzaehlung: "quelle_p", Klasse: "zustand", Gueltig: &Deckung{"s_bits", 0}},
 	{Abschnitt: "wirkung", Name: "s_bits", Offset: 35, Typ: U16, Art: "bitfeld", Klasse: "zustand"},
-	{Abschnitt: "wirkung", Name: "p_grenze_w", Offset: 36, Typ: U32, Art: "zahl", Masseinheit: "W", Klasse: "schnell", Totband: totband(500), Gueltig: &Deckung{"s_bits", 0}},
+	{Abschnitt: "wirkung", Name: "p_grenze_w", Offset: 36, Typ: U32, Art: "zahl", Masseinheit: "W", Klasse: "schnell", Totband: totband(500), Nenn: true, Gueltig: &Deckung{"s_bits", 0}},
 	{Einheit: true, Name: "t_zustand", Offset: 0, Typ: U16, Art: "zustand", Aufzaehlung: "zustand", Klasse: "zustand", Gueltig: &Deckung{"t_bits", 0}},
 	{Einheit: true, Name: "t_bits", Offset: 1, Typ: U16, Art: "bitfeld", Klasse: "zustand"},
 	{Einheit: true, Name: "t_art", Offset: 2, Typ: U16, Art: "zustand", Aufzaehlung: "t_art", Klasse: "zustand"},
 	{Einheit: true, Name: "t_nenn_kw", Offset: 3, Typ: U16, Art: "zahl", Masseinheit: "kW", Klasse: "zustand"},
-	{Einheit: true, Name: "t_p_ist_w", Offset: 4, Typ: S32, Art: "zahl", Masseinheit: "W", Klasse: "schnell", Totband: totband(500), Gueltig: &Deckung{"t_bits", 0}},
-	{Einheit: true, Name: "t_p_soll_w", Offset: 6, Typ: U32, Art: "zahl", Masseinheit: "W", Klasse: "schnell", Totband: totband(500), Gueltig: &Deckung{"t_bits", 1}},
+	{Einheit: true, Name: "t_p_ist_w", Offset: 4, Typ: S32, Art: "zahl", Masseinheit: "W", Klasse: "schnell", Totband: totband(500), Nenn: true, Gueltig: &Deckung{"t_bits", 0}},
+	{Einheit: true, Name: "t_p_soll_w", Offset: 6, Typ: U32, Art: "zahl", Masseinheit: "W", Klasse: "schnell", Totband: totband(500), Nenn: true, Gueltig: &Deckung{"t_bits", 1}},
 	{Einheit: true, Name: "t_e", Offset: 8, Typ: U32, Art: "zahl", Masseinheit: "kWh", Faktor: 0.1, Klasse: "zaehler", Gueltig: &Deckung{"t_bits", 0}},
 }
 
@@ -549,9 +569,18 @@ func Lies(w []uint16, wortfolge string, soll *Soll) Lesung {
 		}
 	}
 	l := Lesung{Ergebnis: ErgebnisErkannt, Kopf: k}
-	eintrag := func(f Feld, n, start int, bits map[string]*uint32) {
+	nennVon := func(name string, start int, bits map[string]*uint32) *float64 {
+		for _, f := range Felder {
+			if f.Name == name {
+				wert, _, _ := deuteFeld(f, w, start, wortfolge, bits)
+				return wert
+			}
+		}
+		return nil
+	}
+	eintrag := func(f Feld, n, start int, bits map[string]*uint32, nennKw *float64) {
 		v := Wert{Punkt: PunktVon(f, n), Feld: f.Name, Abschnitt: f.Abschnitt, Art: f.Art,
-			Klasse: f.Klasse, Totband: f.Totband}
+			Klasse: f.Klasse, Totband: totbandVon(f, nennKw)}
 		if f.Einheit {
 			v.Abschnitt = "te" + strconv.Itoa(n)
 			v.Einheit = n
@@ -559,16 +588,20 @@ func Lies(w []uint16, wortfolge string, soll *Soll) Lesung {
 		v.Wert, v.Roh, v.Grund = deuteFeld(f, w, start, wortfolge, bits)
 		l.Werte = append(l.Werte, v)
 	}
+	// The nominal power is in the image itself: p_installiert_kw per plant,
+	// t_nenn_kw per unit.
 	bitsAnlage := bitfelder(anlage, w, 0, wortfolge)
+	nennAnlage := nennVon("p_installiert_kw", 0, bitsAnlage)
 	for _, f := range anlage {
-		eintrag(f, 0, 0, bitsAnlage)
+		eintrag(f, 0, 0, bitsAnlage, nennAnlage)
 	}
 	for n := 1; n <= k.TeAnzahl; n++ {
 		// Unit n starts at 38 + (n-1)·10 - with the count FROM THE HEAD.
 		start := FesterTeil + (n-1)*EinheitLaenge
 		bits := bitfelder(einheit, w, start, wortfolge)
+		nennEinheit := nennVon("t_nenn_kw", start, bits)
 		for _, f := range einheit {
-			eintrag(f, n, start, bits)
+			eintrag(f, n, start, bits, nennEinheit)
 		}
 	}
 	return l

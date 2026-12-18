@@ -79,8 +79,12 @@ final class ErzeugerAlarme {
     }
 
     static boolean aktuell(Wert w, Instant jetzt) {
+        return aktuell(w, jetzt, AnlagensteuerungService.AKTUELL_BIS_S);
+    }
+
+    static boolean aktuell(Wert w, Instant jetzt, long grenzeS) {
         return w != null && w.zeit() != null && w.zahl() != null && "good".equals(w.qualitaet())
-                && !w.zeit().isBefore(jetzt.minusSeconds(AnlagensteuerungService.AKTUELL_BIS_S));
+                && !w.zeit().isBefore(jetzt.minusSeconds(grenzeS));
     }
 
     // ------------------------------------------------------------------ Fernsteuerung nicht bereit
@@ -313,7 +317,7 @@ final class ErzeugerAlarme {
      */
     static Urteil programmstand(Bild bild, Integer sollDerFassung) {
         Wert w = bild.werte().get(Programmstand.PUNKT);
-        if (!aktuell(w, bild.jetzt())) {
+        if (!aktuell(w, bild.jetzt(), ErzeugerRegisterbild.aktuellBisS(Programmstand.PUNKT))) {
             return Urteil.UNBEKANNT;
         }
         Programmstand.Vergleich v = Programmstand.vergleiche(w.zahl(), w.zeit(), sollDerFassung);
