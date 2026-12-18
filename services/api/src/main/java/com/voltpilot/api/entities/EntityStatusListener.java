@@ -1,5 +1,6 @@
 package com.voltpilot.api.entities;
 
+import com.voltpilot.api.provisioning.HerzschlagBloecke;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.voltpilot.api.entities.EntityObservedRepository.ObservedRow;
@@ -134,6 +135,10 @@ public class EntityStatusListener extends Rueckmeldeweg {
         }
         JsonNode entities = json == null ? null : json.get("entities");
         if (entities == null || !entities.isObject()) {
+            // Ein Teil-Herzschlag lässt unveränderte Entities weg; der Empfang zählt für die Übergabe trotzdem.
+            if (HerzschlagBloecke.teil(json)) {
+                empfangAuffrischen(topic, json);
+            }
             return; // a heartbeat without an entities block
         }
         String[] parts = topic.split("/");
@@ -201,7 +206,7 @@ public class EntityStatusListener extends Rueckmeldeweg {
                 try {
                     erstbindung.erstbindung(siteId);
                 } catch (RuntimeException e) {
-                    // Die Bindung ist eine Selbstheilung: scheitert sie, holt der Takt sie nach.
+                    // Die Bindung ist eine Selbstheilung: scheitert sie, holt sie der nächste volle Herzschlag nach (spätestens nach 15 min).
                     log.warn("Erstbindung für Anlage {} nicht möglich: {}", siteId, e.toString());
                 }
             }
@@ -214,6 +219,35 @@ public class EntityStatusListener extends Rueckmeldeweg {
                     log.warn("Übergabe-Herzschlag für {} nicht gespeichert: {}", deviceId, e.toString());
                 }
             }
+        } finally {
+            TenantContext.clear();
+        }
+    }
+
+    /**
+     * Die Übergabe zwischen Boxen misst die Frist am Empfang des Herzschlags
+     * ({@code data_source_box_receipt.received_at}), nicht am Inhalt. Ein Teil-Herzschlag ohne
+     * Entities frischt nur den Empfang auf; die Revision bleibt die des letzten vollen Schlags.
+     */
+    private void empfangAuffrischen(String topic, JsonNode json) {
+        String[] parts = topic.split("/");
+        if (parts.length != 5 || uebergaben == null) {
+            return;
+        }
+        UUID tenantId = parseUuid(parts[1]);
+        UUID deviceId = parseUuid(parts[3]);
+        if (tenantId == null || deviceId == null
+                || !tenantId.toString().equals(json.path("tenant_id").asText())
+                || !deviceId.toString().equals(json.path("device_id").asText())) {
+            return;
+        }
+        TenantContext.set(tenantId);
+        try {
+            uebergaben.empfangAuffrischen(tenantId, deviceId, Instant.now());
+        } catch (RuntimeException e) {
+            io.micrometer.core.instrument.Metrics.counter("voltpilot_uems_uebergabe_herzschlag",
+                    "ergebnis", "fehler").increment();
+            log.warn("Übergabe-Herzschlag für {} nicht aufgefrischt: {}", deviceId, e.toString());
         } finally {
             TenantContext.clear();
         }
@@ -270,7 +304,7 @@ public class EntityStatusListener extends Rueckmeldeweg {
                 try {
                     wiederfinden.abgleichen(tenantId, siteId, deviceId, meldungen);
                 } catch (RuntimeException e) {
-                    // Die Box sendet die Meldung mit dem nächsten Herzschlag erneut.
+                    // Die Box sendet die Meldung erst mit dem nächsten Herzschlag erneut, der die Entities trägt (Änderung oder spätestens nach 15 min).
                     log.warn("wiederfinden: Meldungen von Box {} nicht übernommen: {}", deviceId, e.toString());
                 }
             }

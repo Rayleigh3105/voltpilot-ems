@@ -85,6 +85,17 @@ class HerzschlagBloeckeEmpfangTest {
         assertThat(werte.getValue().get(1).readAt()).isNull();
     }
 
+    // reported_at des vollen Pfads ist auf die Sekunde gekürzt; ein Teil-Schlag mit Nanosekunden würde einen
+    // geänderten Block derselben Sekunde als älter abweisen lassen.
+    @Test
+    void teilSchlagSchreibtReportedAtAufDieSekundeGekuerzt() {
+        var stand = mock(DeviceSourceStatusRepository.class);
+        byte[] schlag = new String(schlag(TEIL, LESEN), StandardCharsets.UTF_8)
+                .replace(TS, "2026-12-18T09:00:15.789123Z").getBytes(StandardCharsets.UTF_8);
+        new SourceStatusListener("tcp://localhost:1883", "", "", geraete, stand).handle(TOPIC, schlag);
+        verify(stand).updateReadings(eq(BOX), eq(Instant.parse(TS)), anyList());
+    }
+
     @Test
     void ohneTeilMarkerSchreibenMesswerteNichts() {
         var stand = mock(DeviceSourceStatusRepository.class);
@@ -174,10 +185,11 @@ class HerzschlagBloeckeEmpfangTest {
 
     @Test
     void ersterTeilSchlagOhneVollenLoestEineBitteAusUndNachVollemKeine() throws Exception {
-        var versand = new Versand(Clock.fixed(Instant.parse(TS), ZoneOffset.UTC), 1);
+        // Der Zähler steht auf 2: er läuft nur ab, wenn die Begrenzung versagt und eine zweite Bitte ankommt.
+        var versand = new Versand(Clock.fixed(Instant.parse(TS), ZoneOffset.UTC), 2);
         versand.herzschlag(MANDANT, ANLAGE, BOX, true);
         versand.herzschlag(MANDANT, ANLAGE, BOX, true); // gleiche Minute: keine zweite Bitte
-        assertThat(versand.angekommen.await(5, TimeUnit.SECONDS)).isTrue();
+        assertThat(versand.angekommen.await(1, TimeUnit.SECONDS)).as("zweite Bitte in derselben Minute").isFalse();
         assertThat(versand.gesendet).containsExactly(
                 "ems/" + MANDANT + "/" + ANLAGE + "/" + BOX + "/v2/status-anforderung");
 

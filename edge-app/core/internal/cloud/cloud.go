@@ -385,12 +385,12 @@ func (l *Link) buildDownlinkRoutes() []downlinkRoute {
 	add("v2/sprungprobe", l.onSprungprobe, false)
 	add("v2/geraetesuche", l.onGeraetesuche, false)
 	add(fernneustart.TopicAuftrag, l.onFernNeustart, false)
-	routes = append(routes, downlinkRoute{l.topic(TopicStatusAnforderung), func(_ pahomqtt.Client, _ pahomqtt.Message) {
+	add(TopicStatusAnforderung, func([]byte) {
 		l.delta.Voll()
 		if l.onStatusRequest != nil {
 			l.onStatusRequest()
 		}
-	}})
+	}, true)
 	add("v2/flows", l.onFlows, true)
 	add("v2/update", l.onUpdateTarget, true)
 	add("v2/control-certification", l.onControlCert, true)

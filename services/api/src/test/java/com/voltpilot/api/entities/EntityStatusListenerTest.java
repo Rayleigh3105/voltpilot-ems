@@ -77,6 +77,25 @@ class EntityStatusListenerTest {
         verifyNoInteractions(repo);
     }
 
+    /**
+     * Die Quellenübergabe misst ihre Frist von 300 s am Empfang des Herzschlags. Ein Teil-Herzschlag ohne
+     * Entities frischt den Empfang auf und lässt die Revision stehen; ohne Marker (alte Box) bleibt es dabei,
+     * dass ein Herzschlag ohne Entities nichts zählt. Quelle: Review VOE-181 zu VOE-176.
+     */
+    @Test
+    void teilHerzschlagOhneEntitiesFrischtNurDenEmpfangAufAlteBoxNicht() {
+        var repo = mock(com.voltpilot.api.uems.UebergabeRepository.class);
+        listener.uebergaben(repo);
+        String kopf = "\"schema_version\":\"1.0\",\"tenant_id\":\"%s\",\"site_id\":\"%s\",\"device_id\":\"%s\""
+                .formatted(TENANT, SITE, DEVICE);
+        listener.handle(TOPIC, ("{" + kopf + "}").getBytes(StandardCharsets.UTF_8));
+        org.mockito.Mockito.verifyNoInteractions(repo);
+        listener.handle(TOPIC, ("{" + kopf + ",\"bloecke\":{\"stand\":\"teil\"}}").getBytes(StandardCharsets.UTF_8));
+        verify(repo).empfangAuffrischen(eq(TENANT), eq(DEVICE), any());
+        verify(repo, org.mockito.Mockito.never()).herzschlag(any(), any(), any(), any());
+        verifyNoInteractions(observed);
+    }
+
     /** Ein Herzschlag mit dem gegebenen {@code component_apply}-Block. */
     private void ingest(String applyBlock) {
         String block = applyBlock == null ? "" : ",\"component_apply\":" + applyBlock;

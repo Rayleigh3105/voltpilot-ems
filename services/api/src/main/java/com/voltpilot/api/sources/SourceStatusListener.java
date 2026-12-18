@@ -213,6 +213,9 @@ public class SourceStatusListener extends Rueckmeldeweg {
         if (reportedAt == null) {
             reportedAt = Instant.now();
         }
+        // Der volle Pfad schreibt reported_at auf die Sekunde gekürzt (sources.reported_at); mit Nanosekunden
+        // lehnte replaceForDevice einen geänderten Block derselben Sekunde als älter ab.
+        reportedAt = reportedAt.truncatedTo(java.time.temporal.ChronoUnit.SECONDS);
         List<DeviceSourceStatusRepository.Messwert> werte = new ArrayList<>();
         for (JsonNode e : lese) {
             if (werte.size() >= MAX_ENTRIES) {

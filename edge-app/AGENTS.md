@@ -60,7 +60,7 @@ Neue Vorfallchroniken nicht anhängen. Dauerhafte Regeln hier kurz halten, Fachd
 - `flows.json` mit `nodered/build-flows.js` erzeugen; `flows-sync.test.js` prüft die eingebetteten Modulkopien.
 - Ein neuer Registry-Treiberwert muss zuerst auf der Box unterstützt sein. Selbstlesende Geräte dürfen den Registry-Push anderer Komponenten nicht verhindern.
 - Compose muss konfigurierbare Umgebungsvariablen tatsächlich weiterreichen. Beim Runner gehören Ports und Bind-Mounts zum Docker-Host.
-- Der Herzschlag (`status`) sendet unveränderte Blöcke nur als Prüfsumme (`bloecke`, `statusDeltaBloecke` in `core/internal/cloud/status_delta.go`). Neuer Block: erst prüfen, ob jeder API-Empfänger sein Fehlen als „unverändert“ verträgt, sonst nicht in die Liste; [Vertrag](../docs/contracts/mqtt-status-bloecke.md).
+- Der Herzschlag (`status`) sendet unveränderte Blöcke nur als Prüfsumme (`bloecke`, `statusDeltaBloecke` in `core/internal/cloud/status_delta.go`). Neuer Block: erst prüfen, ob jeder API-Empfänger sein Fehlen als „unverändert“ verträgt und kein Leser eine Frist an die Ankunftszeit des Blocks hängt, sonst nicht in die Liste; [Vertrag](../docs/contracts/mqtt-status-bloecke.md).
 
 ## Themen-Index (der ausgelagerte Bestand)
 

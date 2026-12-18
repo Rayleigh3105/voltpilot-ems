@@ -83,6 +83,14 @@ public class UebergabeRepository {
                 """, tenant, box, revision, ts(eingang));
     }
 
+    /** Nur der Empfang: ein Teil-Herzschlag ohne Entities kennt die Revision nicht und lässt sie stehen. */
+    @org.springframework.transaction.annotation.Transactional(
+            propagation = org.springframework.transaction.annotation.Propagation.REQUIRES_NEW)
+    public void empfangAuffrischen(UUID tenant, UUID box, Instant eingang) {
+        jdbc.update("UPDATE data_source_box_receipt SET received_at=? WHERE tenant_id=? AND device_id=?",
+                ts(eingang), tenant, box);
+    }
+
     public List<UUID> boxen(UUID anlage) {
         return jdbc.queryForList("SELECT id FROM device WHERE site_id=? AND ausgebaut_am IS NULL",
                 UUID.class, anlage);

@@ -294,3 +294,30 @@ func TestStatusAnforderungUeberBrokerWecktUndMachtVoll(t *testing.T) {
 		t.Fatalf("Schlag nach der Anforderung: Stand %q, want voll", got)
 	}
 }
+
+// Jede Downlink-Nachricht wird nach der Behandlung bestätigt (Projektregel):
+// sonst liefert der Broker die Anforderung bei jedem Verbindungsaufbau erneut
+// und erzwingt jedes Mal einen vollen Schlag.
+func TestStatusAnforderungWirdBestaetigt(t *testing.T) {
+	l, err := New(Options{
+		Identity: enroll.Identity{TenantID: testTenant, SiteID: testSite, DeviceID: testDevice},
+		DevURL:   "tcp://127.0.0.1:1",
+		Version:  "edge-1",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(l.Close)
+	for _, route := range l.downlinks {
+		if route.topic != l.topic(TopicStatusAnforderung) {
+			continue
+		}
+		msg := &commandAckMessage{payload: []byte("{}")}
+		route.handler(nil, msg)
+		if msg.acks != 1 {
+			t.Fatalf("Quittungen = %d, want 1", msg.acks)
+		}
+		return
+	}
+	t.Fatal("keine Route für die Statusanforderung")
+}

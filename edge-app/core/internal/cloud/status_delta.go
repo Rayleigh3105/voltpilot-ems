@@ -46,10 +46,11 @@ const (
 // (tragen Prüfzeiten und Erreichbarkeit, deren Alter das Portal beurteilt),
 // consumers, chargers, data_sources, gemeinsame_steuerung, battery_control,
 // register_writes - sie ändern sich je Schlag oder ihr Alter ist selbst eine
-// Aussage.
+// Aussage. Ebenso nicht dabei: logik, koppel, direktvermarktung - ihre
+// Portal-Leser messen eine Frist (2 bis 10 min) an der Ankunft des Blocks, und
+// ein unveränderter Block würde dort als veraltet gelten.
 var statusDeltaBloecke = []string{
 	"entities", "sources", "supports", "update", "flows", "flow_node_status",
-	"logik", "koppel", "direktvermarktung",
 }
 
 // statusFluechtig sind Felder, die allein durch Zeitablauf wechseln. Sie

@@ -25,22 +25,23 @@ Fehlt `bloecke` ganz, gilt `voll` (alte Box).
 
 ## 2. Welche Blöcke
 
-Nur bei Änderung folgen: `entities` (mit `local_setup`, `observed`, `arbitration`), `sources`, `supports`, `update`, `flows`, `flow_node_status`, `logik`, `koppel`, `direktvermarktung`.
+Nur bei Änderung folgen: `entities` (mit `local_setup`, `observed`, `arbitration`), `sources`, `supports`, `update`, `flows`, `flow_node_status`.
 
-Immer im Schlag, auch bei `teil`: Kennungen, `ts`, `online`, `control_source`, `soc_pct`, `version`, `network`, `control`, `curtailment`, `consumers`, `chargers`, `data_sources`, `gemeinsame_steuerung`, `battery_control`, `register_writes`.
+Immer im Schlag, auch bei `teil`: Kennungen, `ts`, `online`, `control_source`, `soc_pct`, `version`, `network`, `control`, `curtailment`, `consumers`, `chargers`, `data_sources`, `gemeinsame_steuerung`, `battery_control`, `register_writes`, `logik`, `koppel`, `direktvermarktung`.
 Sie tragen Prüfzeiten, Erreichbarkeit und Laufwerte, deren Alter das Portal selbst beurteilt, oder ändern sich je Schlag.
+`logik`, `koppel` und `direktvermarktung` bleiben dabei, weil ihre Portal-Leser (Kopplungsbild, Leistungsgrenze, Erzeugeralarme, Steuerlogik, Direktvermarktung) eine Frist von 2 bis 10 Minuten an der Ankunft des Blocks messen.
 
 ## 3. Wann ein Block folgt
 
 Die Box vergleicht jeden Block mit dem zuletzt gesendeten, **ohne flüchtige Felder**: `ts`, `reported_at`, `read_at`, `seen_at`, `since`; `last_telemetry_at` einer Entität zählt nur auf die Minute genau (das Portal zeigt es als Alter, es darf nie älter als etwa eine Minute sein); im `sources`-Block zusätzlich die Messwerte `pv_kw`, `power_kw`, `load_kw`, `bms` (siehe §4).
-Der Block geht (und der Schlag ist `voll`):
+Der Block geht:
 
 1. bei inhaltlicher Änderung - dann trägt der Schlag nur die geänderten Blöcke, `stand` bleibt `teil`;
 2. beim ersten Schlag nach jedem Verbindungsaufbau;
 3. auf Anforderung des Portals (§5);
-4. spätestens alle 15 Minuten - dann `voll`;
-5. wenn ein bekannter Block wegfällt (aus `teil` ließe sich das nicht von „unverändert" unterscheiden) - dann `voll`;
-6. nach einem gescheiterten Senden.
+4. spätestens alle 15 Minuten - dann ist der ganze Schlag `voll`;
+5. wenn ein bekannter Block wegfällt (aus `teil` ließe sich das nicht von „unverändert" unterscheiden) - dann ist der Schlag `voll`;
+6. nach einem gescheiterten Senden - dann ist der nächste Schlag `voll`.
 
 ## 4. Messwerte je Quelle: `source_readings`
 
@@ -71,10 +72,11 @@ Das Topic liegt im `v2/#`-Teilbaum, den die Broker-Rechte der Box schon erlauben
 
 Ein Empfänger, der einen fehlenden Block bisher als „nicht gemeldet" las (und dabei Stand löschte oder auf unbekannt setzte), fragt `HerzschlagBloecke.teil(json)` und lässt in einem `teil`-Schlag den Stand eines fehlenden Blocks stehen.
 Geprüft und geändert sind: `supports` (`DataSourceStatusListener`: sonst „keine Fähigkeit gemeldet"), `update` (`UpdateStatusListener`: sonst würde der gespeicherte Update-Stand mit NULL überschrieben), `sources` (`SourceStatusListener`: Messwerte aus `source_readings`).
-Alle übrigen Empfänger der Blöcke aus §2 (`EntityStatusListener`, `FlowNodeStatusListener`, `SteuerlogikRueckmeldungListener`, `KoppelbildStandListener`, `DirektvermarktungStandListener`) kehren bei einem fehlenden Block ohne Wirkung zurück und brauchen keine Änderung.
+`EntityStatusListener` frischt in einem `teil`-Schlag ohne `entities` nur den Empfang der Übergabe (`data_source_box_receipt.received_at`) auf und lässt die Revision stehen: die Quellenübergabe misst ihre Frist von 300 s an diesem Empfang.
+`FlowNodeStatusListener` kehrt bei einem fehlenden Block ohne Wirkung zurück und braucht keine Änderung.
 `device_status_seen_at` (Herzschlag-Ankunft, `StoerungsWaechter`, `LueckenRegeln`, `Herzschlagbild`) hängt am Eintreffen des Schlags, nicht an einem Block, und bleibt gleich.
 
-Ein Zeitstempel, den ein Block trug (`reported_at`, `since`, `seen_at`), kann dadurch bis zu 15 Minuten alt sein; kein Empfänger darf eine Frische-Entscheidung daran hängen. `last_telemetry_at` bleibt auf etwa eine Minute genau (§3).
+Ein Zeitstempel, den ein Block trug (`reported_at`, `since`, `seen_at`), kann dadurch bis zu 15 Minuten alt sein; kein Leser darf eine Frist an die Ankunftszeit eines Blocks aus §2 hängen, es sei denn, der Empfänger frischt sie wie oben auf. `last_telemetry_at` bleibt auf etwa eine Minute genau (§3).
 
 ## 7. Reihenfolge der Auslieferung
 
