@@ -27,7 +27,7 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
 /**
- * {@code V20261218180000}: der Katalog schlägt für das Erzeuger-Registerbild 60 s (schnell, Zustand) und
+ * {@code V20261218190000}: der Katalog schlägt für das Erzeuger-Registerbild 60 s (schnell, Zustand) und
  * 300 s (Kopf, Energiezähler) statt 5 s; Vorgaben-Zähler und „seit“ 60 s vor (Auftrag „Registerbild nur bei Änderung senden"). Eine Auswahl und eine
  * Fassung der erwarteten Kadenz, die noch den ALTEN Vorschlag tragen, halten die Kette
  * ({@link com.voltpilot.api.uems.KadenzRegeln}) bei 5 s - die Box schickte weiter alle 5 s, der Lückenmelder
@@ -36,8 +36,8 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 @Testcontainers(disabledWithoutDocker = true)
 class ErzeugerRegisterbildTaktMigrationTest {
 
-    private static final String DIESE = "20261218180000";
-    private static final String DATEI = "V20261218180000__erzeuger_registerbild_takt.sql";
+    private static final String DIESE = "20261218190000";
+    private static final String DATEI = "V20261218190000__erzeuger_registerbild_takt.sql";
     private static final String APP_USER = "voltpilot_app";
     private static final String APP_PW = "voltpilot_app_test_pw";
     private static final String ADMIN_USER = "voltpilot_admin";
