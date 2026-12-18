@@ -282,6 +282,9 @@ func eigenschaft(v any, token string) (any, bool) {
 	return nil, false
 }
 
+// schluesselTokenRe matches `liste[feld=wert]` (the twin of the keyed token in measurement-driver.js).
+var schluesselTokenRe = regexp.MustCompile(`^([^\[\]]+)\[([^=\]]+)=([^\]]*)\]$`)
+
 // expandPath walks selector tokens; a `*` fans out over Object.keys.
 func expandPath(root any, selector string) []treffer {
 	s := selector
@@ -317,6 +320,24 @@ func expandPath(root any, selector string) []treffer {
 			return // a string or number does not fan out (typeof !== 'object')
 		}
 		if !present || v == nil {
+			return
+		}
+		if m := schluesselTokenRe.FindStringSubmatch(t); m != nil {
+			// `liste[feld=wert]`: das Element, dessen Feld `feld` den Wert hat - nie das an einer Stelle.
+			// Ein KOSTAL-dxs-Antwort nennt nur bekannte Einträge, in einer Reihenfolge, die das Gerät wählt.
+			var hit any
+			found := false
+			if list, ok := eigenschaft(v, m[1]); ok {
+				if arr, isArr := list.([]any); isArr {
+					for _, e := range arr {
+						if f, has := eigenschaft(e, m[2]); has && e != nil && jsString(f) == m[3] {
+							hit, found = e, true
+							break
+						}
+					}
+				}
+			}
+			walk(hit, found, at+1, captures)
 			return
 		}
 		next, ok := eigenschaft(v, t)

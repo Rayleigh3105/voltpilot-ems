@@ -3,7 +3,7 @@
   "GENERIERT von measurement-planner-vectors.gen.js aus measurement-planner.js und catalog.json - nicht von Hand bearbeiten.",
   "Gepruefte Seiten: measurement-planner-vectors.test.js (JS) und edge-app/core/internal/messwerte (Go, Edge Light)."
  ],
- "catalog_version": "2026.10.21.1",
+ "catalog_version": "2026.12.18.1",
  "faelle": [
   {
    "name": "falsche Katalogfassung",
@@ -34,7 +34,7 @@
    "name": "Deye-Punkte am Primaer-Wechselrichter",
    "config": {
     "revision": 2,
-    "catalog_version": "2026.10.21.1",
+    "catalog_version": "2026.12.18.1",
     "selections": [
      {
       "point_key": "deye.hybrid_3p.battery-1.battery-1",
@@ -172,7 +172,7 @@
    "name": "unbekannt, zu schnell, doppelt",
    "config": {
     "revision": 3,
-    "catalog_version": "2026.10.21.1",
+    "catalog_version": "2026.12.18.1",
     "selections": [
      {
       "point_key": "gibt.es.nicht",
@@ -270,7 +270,7 @@
    "name": "geteilter Punkt je Komponente",
    "config": {
     "revision": 4,
-    "catalog_version": "2026.10.21.1",
+    "catalog_version": "2026.12.18.1",
     "selections": [
      {
       "point_key": "deye.hybrid_3p.battery-1.battery-1",
@@ -427,7 +427,7 @@
    "name": "Bindung: Quelle, fehlende Quelle, ohne Pin, Pin inverter",
    "config": {
     "revision": 5,
-    "catalog_version": "2026.10.21.1",
+    "catalog_version": "2026.12.18.1",
     "selections": [
      {
       "point_key": "sunspec.model_103.a",
@@ -534,8 +534,8 @@
     ],
     "metrics": {
      "samplesPerMinute": 1.2,
-     "requestsPerMinute": 1.2,
-     "dutyPercent": 0.8,
+     "requestsPerMinute": 2.2,
+     "dutyPercent": 1.4666666666666666,
      "warning": null
     },
     "selections": [
@@ -578,6 +578,22 @@
       "requestCostMs": 400
      },
      {
+      "key": "source:src-fronius:sunspec.model_103:sunspec_model:60",
+      "start": 40076,
+      "count": 1,
+      "cadence_s": 60,
+      "source_kind": "sunspec_model",
+      "target": {
+       "key": "source:src-fronius",
+       "sourceId": "src-fronius",
+       "dataSourceId": "DQ-2"
+      },
+      "points": [
+       "sunspec.model_103.a"
+      ],
+      "requestCostMs": 400
+     },
+     {
       "key": "primary:hybrid_3p:modbus_holding:300",
       "start": 10056,
       "count": 1,
@@ -594,7 +610,19 @@
     ],
     "registerbilder": {},
     "httpGroups": [],
-    "decoderPrerequisites": [],
+    "decoderPrerequisites": [
+     {
+      "point_key": "sunspec.model_103.a_sf",
+      "cadence_s": 60,
+      "target": {
+       "key": "source:src-fronius",
+       "sourceId": "src-fronius",
+       "dataSourceId": "DQ-2"
+      },
+      "requested_key": "sunspec.model_103.a",
+      "trigger_key": "sunspec.model_103.a"
+     }
+    ],
     "ocppConfiguration": {}
    }
   },
@@ -602,7 +630,7 @@
    "name": "SunSpec mit und ohne Erkennung, Modul-Vorlage",
    "config": {
     "revision": 6,
-    "catalog_version": "2026.10.21.1",
+    "catalog_version": "2026.12.18.1",
     "selections": [
      {
       "point_key": "sunspec.model_103.a",
@@ -641,8 +669,8 @@
     "rejected": [],
     "metrics": {
      "samplesPerMinute": 4,
-     "requestsPerMinute": 3,
-     "dutyPercent": 2,
+     "requestsPerMinute": 5,
+     "dutyPercent": 3.3333333333333335,
      "warning": null
     },
     "selections": [
@@ -696,6 +724,36 @@
       "requestCostMs": 400
      },
      {
+      "key": "primary:sunspec.model_103:sunspec_model:60",
+      "start": 40076,
+      "count": 1,
+      "cadence_s": 60,
+      "source_kind": "sunspec_model",
+      "target": {
+       "key": "primary"
+      },
+      "points": [
+       "sunspec.model_103.a",
+       "sunspec.model_103.apha"
+      ],
+      "requestCostMs": 400
+     },
+     {
+      "key": "primary:sunspec.model_160:sunspec_model:60",
+      "start": 40202,
+      "count": 1,
+      "cadence_s": 60,
+      "source_kind": "sunspec_model",
+      "target": {
+       "key": "primary"
+      },
+      "points": [
+       "sunspec.model_160.module[0].dca",
+       "sunspec.model_160.module[1].dca"
+      ],
+      "requestCostMs": 400
+     },
+     {
       "key": "primary:sunspec.model_160:sunspec_model:60",
       "start": 40219,
       "count": 1,
@@ -726,7 +784,44 @@
     ],
     "registerbilder": {},
     "httpGroups": [],
-    "decoderPrerequisites": [],
+    "decoderPrerequisites": [
+     {
+      "point_key": "sunspec.model_103.a_sf",
+      "cadence_s": 60,
+      "target": {
+       "key": "primary"
+      },
+      "requested_key": "sunspec.model_103.a",
+      "trigger_key": "sunspec.model_103.a"
+     },
+     {
+      "point_key": "sunspec.model_103.a_sf",
+      "cadence_s": 60,
+      "target": {
+       "key": "primary"
+      },
+      "requested_key": "sunspec.model_103.apha",
+      "trigger_key": "sunspec.model_103.apha"
+     },
+     {
+      "point_key": "sunspec.model_160.dca_sf",
+      "cadence_s": 60,
+      "target": {
+       "key": "primary"
+      },
+      "requested_key": "sunspec.model_160.module[*].dca",
+      "trigger_key": "sunspec.model_160.module[0].dca"
+     },
+     {
+      "point_key": "sunspec.model_160.dca_sf",
+      "cadence_s": 60,
+      "target": {
+       "key": "primary"
+      },
+      "requested_key": "sunspec.model_160.module[*].dca",
+      "trigger_key": "sunspec.model_160.module[1].dca"
+     }
+    ],
     "ocppConfiguration": {}
    }
   },
@@ -734,7 +829,7 @@
    "name": "SunSpec ohne Erkennung",
    "config": {
     "revision": 7,
-    "catalog_version": "2026.10.21.1",
+    "catalog_version": "2026.12.18.1",
     "selections": [
      {
       "point_key": "sunspec.model_103.a",
@@ -777,7 +872,17 @@
     "blocks": [],
     "registerbilder": {},
     "httpGroups": [],
-    "decoderPrerequisites": [],
+    "decoderPrerequisites": [
+     {
+      "point_key": "sunspec.model_103.a_sf",
+      "cadence_s": 60,
+      "target": {
+       "key": "primary"
+      },
+      "requested_key": "sunspec.model_103.a",
+      "trigger_key": "sunspec.model_103.a"
+     }
+    ],
     "ocppConfiguration": {}
    }
   },
@@ -785,7 +890,7 @@
    "name": "HTTP-Gruppen: go-e Filter, Shelly, Fronius, zwei Takte",
    "config": {
     "revision": 8,
-    "catalog_version": "2026.10.21.1",
+    "catalog_version": "2026.12.18.1",
     "selections": [
      {
       "point_key": "goe.api_v2.acp",
@@ -951,7 +1056,7 @@
    "name": "Decoder-Voraussetzungen: Vergleichswert, Variante, Byte-Reihenfolge",
    "config": {
     "revision": 9,
-    "catalog_version": "2026.10.21.1",
+    "catalog_version": "2026.12.18.1",
     "selections": [
      {
       "point_key": "deye.hybrid_1p.load.power",
@@ -1114,7 +1219,7 @@
    "name": "Byte-Reihenfolge eingestellt",
    "config": {
     "revision": 10,
-    "catalog_version": "2026.10.21.1",
+    "catalog_version": "2026.12.18.1",
     "selections": [
      {
       "point_key": "kostal_plenticore.battery-work-capacity",
@@ -1173,7 +1278,7 @@
    "name": "abgeleiteter Punkt",
    "config": {
     "revision": 11,
-    "catalog_version": "2026.10.21.1",
+    "catalog_version": "2026.12.18.1",
     "selections": [
      {
       "point_key": "deye.hybrid_1p.load.power-losses",
@@ -1258,7 +1363,7 @@
    "name": "Bloecke: Luecke und Hoechstbreite",
    "config": {
     "revision": 12,
-    "catalog_version": "2026.10.21.1",
+    "catalog_version": "2026.12.18.1",
     "selections": [
      {
       "point_key": "deye.hybrid_3p.battery-1.battery-1",
@@ -1396,7 +1501,7 @@
    "name": "freie Register: benachbart, je eigener Block",
    "config": {
     "revision": 13,
-    "catalog_version": "2026.10.21.1",
+    "catalog_version": "2026.12.18.1",
     "selections": [
      {
       "point_key": "custom.r0",
@@ -1642,7 +1747,7 @@
    "name": "freies Register zu schnell: Busbelegung",
    "config": {
     "revision": 14,
-    "catalog_version": "2026.10.21.1",
+    "catalog_version": "2026.12.18.1",
     "selections": [
      {
       "point_key": "custom.r",
@@ -1679,7 +1784,7 @@
    "name": "Budget: zu viele Proben",
    "config": {
     "revision": 15,
-    "catalog_version": "2026.10.21.1",
+    "catalog_version": "2026.12.18.1",
     "selections": [
      {
       "point_key": "deye.hybrid_3p.battery.battery",
@@ -2053,7 +2158,7 @@
    "name": "Budget: Warnung, aber angenommen",
    "config": {
     "revision": 20,
-    "catalog_version": "2026.10.21.1",
+    "catalog_version": "2026.12.18.1",
     "selections": [
      {
       "point_key": "deye.hybrid_3p.pv.pv1-voltage",
@@ -2333,7 +2438,7 @@
    "name": "OCPP unterstuetzt",
    "config": {
     "revision": 16,
-    "catalog_version": "2026.10.21.1",
+    "catalog_version": "2026.12.18.1",
     "selections": [
      {
       "point_key": "ocpp.1_6.metervalues.current.export.context[*].format[*].phase[*].location[*].unit[*]",
@@ -2397,7 +2502,7 @@
    "name": "OCPP nur lesend",
    "config": {
     "revision": 17,
-    "catalog_version": "2026.10.21.1",
+    "catalog_version": "2026.12.18.1",
     "selections": [
      {
       "point_key": "ocpp.1_6.metervalues.current.export.context[*].format[*].phase[*].location[*].unit[*]",
@@ -2475,7 +2580,7 @@
    "name": "OCPP zu lang",
    "config": {
     "revision": 18,
-    "catalog_version": "2026.10.21.1",
+    "catalog_version": "2026.12.18.1",
     "selections": [
      {
       "point_key": "ocpp.1_6.metervalues.current.export.context[*].format[*].phase[*].location[*].unit[*]",
@@ -2524,7 +2629,7 @@
    "name": "OCPP ohne Faehigkeit",
    "config": {
     "revision": 19,
-    "catalog_version": "2026.10.21.1",
+    "catalog_version": "2026.12.18.1",
     "selections": [
      {
       "point_key": "ocpp.1_6.metervalues.current.export.context[*].format[*].phase[*].location[*].unit[*]",
@@ -2567,7 +2672,7 @@
    "name": "WAGO: Vorlage je Karte, einzelne Karte, Karte ausserhalb, ohne Bild",
    "config": {
     "revision": 21,
-    "catalog_version": "2026.10.21.1",
+    "catalog_version": "2026.12.18.1",
     "registerbilder": [
      {
       "entity_id": "sps-1",
@@ -2889,7 +2994,7 @@
    "name": "WAGO: zwei Bilder auf einem Ziel - keines gilt",
    "config": {
     "revision": 22,
-    "catalog_version": "2026.10.21.1",
+    "catalog_version": "2026.12.18.1",
     "registerbilder": [
      {
       "entity_id": "sps-1",
@@ -3029,7 +3134,7 @@
    "name": "WAGO: fuenf Karten, Bild ohne Kennung und Variante",
    "config": {
     "revision": 23,
-    "catalog_version": "2026.10.21.1",
+    "catalog_version": "2026.12.18.1",
     "registerbilder": [
      {
       "entity_id": "sps-1",

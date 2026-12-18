@@ -5,6 +5,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -22,7 +23,10 @@ type pikoSim struct {
 	values map[int]any
 	silent bool
 	status int // HTTP status to answer with (0 -> 200)
-	srv    *httptest.Server
+	// umgekehrt answers the entries in the reverse of the request order: the device owns the order.
+	umgekehrt bool
+	anfragen  []string // raw query of every dxs request
+	srv       *httptest.Server
 }
 
 func startPikoSim(t *testing.T) *pikoSim {
@@ -35,6 +39,8 @@ func startPikoSim(t *testing.T) *pikoSim {
 	p.srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		p.mu.Lock()
 		silent, status, values := p.silent, p.status, p.values
+		umgekehrt := p.umgekehrt
+		p.anfragen = append(p.anfragen, r.URL.RawQuery)
 		p.mu.Unlock()
 		if silent {
 			time.Sleep(2 * time.Second)
@@ -57,6 +63,9 @@ func startPikoSim(t *testing.T) *pikoSim {
 			if v, ok := values[id]; ok {
 				entries = append(entries, map[string]any{"dxsId": id, "value": v})
 			}
+		}
+		if umgekehrt {
+			slices.Reverse(entries)
 		}
 		body, _ := json.Marshal(map[string]any{
 			"dxsEntries": entries,

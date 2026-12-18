@@ -1,0 +1,22 @@
+{
+  "schema_version": "1.0",
+  "beschreibung": "Messeingaenge (MPP-Tracker) je Wechselrichter-Familie: welche Messpunkte des Katalogs Spannung, Strom und Leistung eines Eingangs tragen. Nur lesend. Regeln in messeingaenge.md.",
+  "katalog_ab": "2026.12.18.1",
+  "takt_s": 60,
+  "einheiten": {"spannung": "V", "strom": "A", "leistung": "W"},
+  "je_eingang": [
+    {"familie": "hybrid_1p", "von": 1, "bis": 4, "spannung": "deye.hybrid_1p.pv.pv{n}-voltage", "strom": "deye.hybrid_1p.pv.pv{n}-current", "leistung": "deye.hybrid_1p.pv.pv{n}-power", "leistung_aus": "gemessen"},
+    {"familie": "hybrid_3p", "von": 1, "bis": 8, "spannung": "deye.hybrid_3p.pv.pv{n}-voltage", "strom": "deye.hybrid_3p.pv.pv{n}-current", "leistung": "deye.hybrid_3p.pv.pv{n}-power", "leistung_aus": "gemessen"},
+    {"familie": "micro", "von": 1, "bis": 4, "spannung": "deye.micro.pv.pv{n}-voltage", "strom": "deye.micro.pv.pv{n}-current", "leistung": "deye.micro.pv.pv{n}-power", "leistung_aus": "gemessen"},
+    {"familie": "string", "von": 1, "bis": 4, "spannung": "deye.string.pv.pv{n}-voltage", "strom": "deye.string.pv.pv{n}-current", "leistung": "deye.string.pv.pv{n}-power", "leistung_aus": "gemessen"},
+    {"familie": "huawei_sun2000_luna", "von": 1, "bis": 24, "spannung": "huawei_sun2000_luna.pv{n}-voltage", "strom": "huawei_sun2000_luna.pv{n}-current", "leistung": null, "leistung_aus": "spannung_mal_strom", "anzahl": ["huawei_sun2000_luna.pv-string-count", "huawei_sun2000_luna.mppt-count"]},
+    {"familie": "kostal_piko", "von": 1, "bis": 3, "spannung": "kostal_piko.pv{n}-voltage", "strom": "kostal_piko.pv{n}-current", "leistung": "kostal_piko.pv{n}-power", "leistung_aus": "gemessen"},
+    {"familie": "kaco_http_hybrid", "von": 0, "bis": null, "spannung": "kaco_http_hybrid.pv-voltage[{n}]", "strom": "kaco_http_hybrid.pv-current[{n}]", "leistung": null, "leistung_aus": "spannung_mal_strom"},
+    {"familie": "sunspec.model_160", "von": 0, "bis": null, "spannung": "sunspec.model_160.module[{n}].dcv", "strom": "sunspec.model_160.module[{n}].dca", "leistung": "sunspec.model_160.module[{n}].dcw", "leistung_aus": "gemessen", "anzahl": ["sunspec.model_160.n"]}
+  ],
+  "nur_summe": [
+    {"familie": "kaco_serial", "punkte": ["kaco_serial.dc-voltage", "kaco_serial.dc-current", "kaco_serial.dc-power"], "grund": "KACO Powador (seriell) meldet nur die Summe aller Eingaenge."},
+    {"familie": "kaco_http", "punkte": [], "grund": "KACO Powador (HTTP) meldet keine Gleichstromwerte."},
+    {"familie": "fronius_solar_api", "punkte": ["fronius_solar_api.pv-power"], "grund": "Die Solar API nennt nur die Summe; je Tracker liest die SunSpec-Familie sunspec.model_160, wo das Geraet Modell 160 hat. Der Fronius Eco hat einen Eingang und kein Modell 160."}
+  ]
+}

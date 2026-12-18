@@ -38,6 +38,9 @@ type DecodeOptionen struct {
 	VariantWord    *uint16
 	PreviousValues map[string]any
 	DecodedValues  map[string]any
+	// ScaleFactor is the SunSpec scale factor (10^ScaleFactor) of a sunssf point, read in the same
+	// tick; nil when it was not read or is the "not implemented" value -32768.
+	ScaleFactor *int
 }
 
 // wordsRaw is the raw of contiguous words: one word as its number, more as
@@ -110,9 +113,14 @@ func DecodeRegisters(p *Punkt, words []uint16, addresses []int, o DecodeOptionen
 	case kind == "divisor" && isNum:
 		decoded = f / jsNumber(p.Scale.Value)
 	case kind == "sunssf":
-		// The scale factor is never known to the runtime (the Docker box sets
-		// none either): the sample carries raw only.
-		hat = false
+		// Without the scale factor of this tick the sample carries raw only: unknown, never guessed.
+		if !isNum || o.ScaleFactor == nil || *o.ScaleFactor == -32768 {
+			hat = false
+		} else if sf := *o.ScaleFactor; sf < 0 {
+			decoded = f / math.Pow(10, float64(-sf)) // Division: 5231/10 is 523.1, 5231*0.1 is not
+		} else {
+			decoded = f * math.Pow(10, float64(sf))
+		}
 	case kind != "none" && kind != "protocol_value":
 		// conditional/unknown scales - and a factor or divisor on a text value.
 		hat = false

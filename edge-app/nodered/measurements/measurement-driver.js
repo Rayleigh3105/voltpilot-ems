@@ -355,8 +355,9 @@ function decodeRegisters(point, words, scaleFactors, addresses, options) {
   else if (scale.kind === 'divisor' && typeof decoded === 'number') decoded /= Number(scale.value);
   else if (scale.kind === 'sunssf') {
     const sf = scaleFactors && scaleFactors[scale.point];
-    if (!Number.isInteger(sf) || sf === -32768) decoded = undefined;
-    else decoded *= Math.pow(10, sf);
+    if (!Number.isInteger(sf) || sf === -32768 || typeof decoded !== 'number') decoded = undefined;
+    // Division for a negative factor: 5231 / 10 is 523.1, 5231 * 0.1 is not.
+    else decoded = sf < 0 ? decoded / Math.pow(10, -sf) : decoded * Math.pow(10, sf);
   } else if (!['none', 'protocol_value'].includes(scale.kind)) decoded = undefined;
   const out = { point_key: point.point_key, raw, quality: 'good' };
   if (decoded !== undefined) out.decoded = decoded;
@@ -403,7 +404,16 @@ function expandPath(root, selector) {
     if (token === '*') {
       if (value == null || typeof value !== 'object') return;
       for (const key of Object.keys(value)) walk(value[key], at + 1, captures.concat(String(key)));
-    } else if (value != null) walk(value[token], at + 1, captures);
+    } else if (value != null) {
+      // `list[id=7]`: the element of an array whose field `id` is 7, never the one at a position -
+      // a KOSTAL dxs answer lists only the entries it knows, in an order the device chooses.
+      const keyed = /^([^[\]]+)\[([^=\]]+)=([^\]]*)]$/.exec(token);
+      if (keyed) {
+        const list = value[keyed[1]];
+        const hit = Array.isArray(list) ? list.find((e) => e != null && String(e[keyed[2]]) === keyed[3]) : undefined;
+        walk(hit, at + 1, captures);
+      } else walk(value[token], at + 1, captures);
+    }
   };
   walk(root, 0, []);
   return out;

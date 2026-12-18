@@ -2,6 +2,7 @@ package layer1
 
 import (
 	"encoding/json"
+	"math"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -278,8 +279,14 @@ func TestTheLibraryDiscoversTheSunSpecModelsBeforeItReads(t *testing.T) {
 	}
 	var b batch
 	_ = json.Unmarshal(l.wait(t, measurements.LocalSamplesTopic, 1, 5*time.Second)[0], &b)
-	if len(b.Samples) != 1 || b.Samples[0]["raw"] != float64(bild[40074]) || b.Samples[0]["decoded"] != nil {
-		t.Fatalf("A an der erkannten Basis, roh ohne Skalierung (A_SF kennt die Laufzeit nicht): %v", b.Samples)
+	// A_SF (offset 6 of model 103) is read in the same tick: the value is raw / 10^-A_SF, not raw.
+	skala := int16(bild[40078])
+	if skala >= 0 {
+		t.Fatalf("Testbild: A_SF %d prueft keine Division", skala)
+	}
+	if len(b.Samples) != 1 || b.Samples[0]["raw"] != float64(bild[40074]) ||
+		b.Samples[0]["decoded"] != float64(bild[40074])/math.Pow(10, float64(-skala)) {
+		t.Fatalf("A an der erkannten Basis, mit seinem Skalenfaktor A_SF (%d): %v", skala, b.Samples)
 	}
 	if n := sim.refused.Load(); n != 0 {
 		t.Fatalf("%d zweite Verbindungen neben dem Poll", n)

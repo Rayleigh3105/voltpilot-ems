@@ -390,6 +390,7 @@ func (l *Laufzeit) Tick(ctx context.Context) []Sample {
 	for _, g := range plan.HTTPGroups {
 		samples = append(samples, l.readJSON(ctx, g, dueKeys, plan, dueProben, lesetakt)...)
 	}
+	skalen := map[string]int{}
 	for _, x := range plan.DecoderPrerequisites {
 		if !dueKeys[LeseSchluessel(x.Target.Key, x.TriggerKey)] {
 			continue
@@ -398,6 +399,9 @@ func (l *Laufzeit) Tick(ctx context.Context) []Sample {
 		addresses := adressen(x.Point, optionen.discoveryFor(x.Target.Key))
 		if w, ok := alleWorte(words, addresses); ok {
 			_, _ = DecodeRegisters(x.Point, w, addresses, decoderOptionen(x.Point, words, x.Target.Key, plan, decoder))
+			if x.Point.ValueType == "sunssf" && len(w) == 1 && int16(w[0]) != -32768 {
+				skalen[x.Target.Key+"\x00"+x.Point.PointKey] = int(int16(w[0]))
+			}
 		}
 	}
 	dekodiert := map[string]*Sample{}
@@ -420,7 +424,13 @@ func (l *Laufzeit) Tick(ctx context.Context) []Sample {
 		} else if s.Point.Address != nil {
 			addresses := adressen(s.Point, optionen.discoveryFor(s.Target.Key))
 			if w, ok := alleWorte(words, addresses); ok && len(addresses) > 0 {
-				sample, _ = DecodeRegisters(s.Point, w, addresses, decoderOptionen(s.Point, words, s.Target.Key, plan, decoder))
+				o := decoderOptionen(s.Point, words, s.Target.Key, plan, decoder)
+				if s.Point.Scale != nil && s.Point.Scale.Kind == "sunssf" {
+					if sf, ok := skalen[s.Target.Key+"\x00"+s.Point.Family+"."+strings.ToLower(s.Point.Scale.Point)]; ok {
+						o.ScaleFactor = &sf
+					}
+				}
+				sample, _ = DecodeRegisters(s.Point, w, addresses, o)
 			}
 		} else if len(DerivedAddresses(s.Point)) > 0 {
 			sample = DecodeDerived(s.Point, words)

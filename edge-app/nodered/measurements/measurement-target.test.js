@@ -115,8 +115,9 @@ test('a SunSpec point on a bound source uses THAT device discovery, never the pr
     discoveries:{ 'source:src-a':{ models:{ 160:{ base:52000, moduleCount:1 } } } },
   }));
   assert.equal(own.applied, true);
-  assert.deepEqual(own.blocks.map((b) => b.start), [52021]);
-  assert.deepEqual(own.blocks.map((b) => b.target.sourceId), ['src-a']);
+  // 52004 is DCW_SF, read with the value in the same tick - on THAT device's base too.
+  assert.deepEqual(own.blocks.map((b) => b.start), [52004, 52021]);
+  assert.deepEqual(own.blocks.map((b) => b.target.sourceId), ['src-a', 'src-a']);
 });
 
 test('an unbound plan is byte-identical to the pre-3c plan', () => {

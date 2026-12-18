@@ -43,6 +43,8 @@ SQL_BY_RUNTIME_VERSION = {
     "2026.09.23.3": "V20260924030000__measurement_catalog_metadata_runtime_2026_09_23_3.sql",
     # EZ-5: das Erzeuger-Registerbild geht an die Box (wirksam mit dem Box-Release).
     "2026.10.21.1": "V20261021234700__measurement_catalog_metadata_runtime_2026_10_21_1.sql",
+    # Je Messeingang (MPP-Tracker) Spannung und Strom: Huawei und KOSTAL PIKO kommen an die Box.
+    "2026.12.18.1": "V20261218170000__measurement_catalog_metadata_runtime_2026_12_18_1.sql",
 }
 
 

@@ -415,6 +415,13 @@ func (r *Runtime) liesMessRegister(ctx context.Context, a messwerte.Leseauftrag)
 		return nil, messFehler(err)
 	}
 	defer c.Close()
+	// Ein Huawei-Dongle antwortet auf eine Anfrage direkt nach dem Verbinden nicht (Messbericht
+	// 2026-11: erst nach rund 0,7 s); der Messweg wartet wie der Telemetrie-Takt.
+	if g.Communication == CommHuaweiModbus {
+		if err := pauseAfterConnect(ctx, r.opts.HuaweiConnectPause); err != nil {
+			return nil, messFehler(err)
+		}
+	}
 	// modbusFunktionscode: a register image reads with ITS function code (a
 	// plant parameter), never a default.
 	fc := 3

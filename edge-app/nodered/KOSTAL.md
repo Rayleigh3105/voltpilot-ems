@@ -196,6 +196,12 @@ laufende Betrieb. „Verbindung testen" liest zusätzlich Strings, Phasen,
 Status, Begrenzung, Energiezähler und Geräte-Identität (`ALL_IDS`) für die
 Sichtprüfung (Typ, UI-Fassung, Seriennummer, Firmware).
 
+**Messeingänge (DC1 bis DC3):** der Messweg der Bibliothek (Katalogfamilie `kostal_piko`, Punkte `pv1..3-voltage/-current/-power`) liest Spannung, Strom und Leistung je Eingang mit einem Aufruf über die Ids 33555201 bis 33555203 (DC1 A, V, W), 33555457 bis 33555459 (DC2) und 33555713 bis 33555715 (DC3), im Takt von 60 Sekunden und nur auf Auswahl des Portals.
+Der Selektor `dxsEntries[dxsId=<id>].value` findet den Eintrag über seine `dxsId`; fehlt er (DC3 nachts), entsteht kein Messwert.
+Der regelmäßige 5-Sekunden-Poll bleibt bei der AC-Leistung.
+Der RTU-Ausweg (§7.2) hat keinen Messweg; seine Eingänge liest nur der Kern.
+Siehe [Messeingänge](../../docs/contracts/v2/messeingaenge.md).
+
 ### 7.2 Modbus RTU über einen RS485-zu-Ethernet-Wandler (Ausweg, `kostal_piko_rtu`)
 
 | Was | Wert |

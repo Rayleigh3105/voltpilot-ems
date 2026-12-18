@@ -93,6 +93,10 @@ function optionen(p, worte) {
   if (d.validation && d.validation.dev != null && d.source_key) {
     out.push({ previousValues:{ [d.source_key]:0 } }, { previousValues:{ [d.source_key]:worte[0] } });
   }
+  // SunSpec: der Skalenfaktor desselben Takts - negativ, null, positiv und "nicht umgesetzt" (-32768).
+  if (p.scale && p.scale.kind === 'sunssf') {
+    out.push(...[-2, 0, 3, -32768].map((scaleFactor) => ({ scaleFactor })));
+  }
   return out;
 }
 
@@ -122,7 +126,8 @@ for (const p of catalog.points) {
       const opts = alsOptionen(o);
       let ergebnis;
       try {
-        ergebnis = { sample:ohneSchluessel(D.decodeRegisters(p, worte, null, addresses, opts)) };
+        const faktoren = o.scaleFactor === undefined ? null : { [p.scale.point]:o.scaleFactor };
+        ergebnis = { sample:ohneSchluessel(D.decodeRegisters(p, worte, faktoren, addresses, opts)) };
         // Die Vergleichs- und Vorwerte nach dem Aufruf: nur, wo der Decoder sie fuehrt.
         if (opts.decodedValues.size) ergebnis.decoded_values = clean(Object.fromEntries(opts.decodedValues));
         if (opts.previousValues.size) ergebnis.previous_values = clean(Object.fromEntries(opts.previousValues));
@@ -166,9 +171,22 @@ function pfadTokens(point) {
   else if (selector.includes('#')) selector = selector.split('#')[1];
   return selector.replace(/^\$\.?/, '').replace(/\[(\d+|\*)]/g, '.$1').split(/[./]/).filter(Boolean);
 }
+function nutzlastWert(tokens, wert) {
+  // Die Felder hinter dem Schluessel-Token, als Objekt, das in das Element gemischt wird.
+  const rest = nutzlast(tokens, wert, true);
+  return rest && typeof rest === 'object' && !Array.isArray(rest) ? rest : { value:rest };
+}
 function nutzlast(tokens, wert, istArray) {
   if (!tokens.length) return wert;
   const [t, ...rest] = tokens;
+  const keyed = /^([^[\]]+)\[([^=\]]+)=([^\]]*)]$/.exec(t);
+  if (keyed) {
+    // Das gesuchte Element steht NICHT an erster Stelle: ein Vorgaenger mit anderer Kennung, ein
+    // Eintrag ohne das Feld und ein zweiter Treffer, der nie gelesen wird.
+    return { andere:1, [keyed[1]]:[{ [keyed[2]]:'0', ...nutzlastWert(rest, 111) }, { x:1 },
+      { [keyed[2]]:Number(keyed[3]) || keyed[3], ...nutzlastWert(rest, wert) },
+      { [keyed[2]]:Number(keyed[3]) || keyed[3], ...nutzlastWert(rest, 222) }] };
+  }
   if (t === '*') {
     if (istArray) return [nutzlast(rest, wert, istArray), nutzlast(rest, wert === null ? 1 : null, istArray)];
     return { b:nutzlast(rest, wert, istArray), 10:nutzlast(rest, 3, istArray), 2:nutzlast(rest, 'zwei', istArray) };
@@ -187,7 +205,7 @@ const jsonFaelle = [];
   let i = 0;
   for (const p of catalog.points.filter((x) => ['http_api_key', 'rpc_json', 'rest_json'].includes(x.source_kind))) {
     const form = JSON.stringify([p.source_kind, pfadTokens(p).map((t) => (t === '*' || /^\d+$/.test(t) ? t : 'k')),
-      p.scale, /\?id=\*/.test(p.selector), p.point_key.replace(/[^[\]*]/g, '')]);
+      p.scale, pfadTokens(p).some((t) => /=/.test(t)), /\?id=\*/.test(p.selector), p.point_key.replace(/[^[\]*]/g, '')]);
     if (formen.has(form)) continue;
     formen.add(form);
     const tokens = pfadTokens(p);

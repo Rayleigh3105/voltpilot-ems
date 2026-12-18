@@ -654,17 +654,22 @@ func lesungenJeZiel(cands []Kandidat) []Kandidat {
 }
 
 // voraussetzungen are the points a decoder validates against (validation.
-// lookup): read along whenever the point that needs them is read.
+// lookup) and the scale factor points of sunssf values: read along whenever the point that needs them is read.
 func (k *Katalog) voraussetzungen(lesungen []Kandidat) []Kandidat {
 	var reihe []string
 	je := map[string]Kandidat{}
 	for _, s := range lesungen {
 		d := s.Point.Decoder
-		if d == nil || d.Validation == nil || d.Validation.Lookup == "" {
-			continue
+		var p *Punkt
+		switch {
+		case d != nil && d.Validation != nil && d.Validation.Lookup != "":
+			p = k.prereq[s.Point.Family+"\x00"+d.Validation.Lookup]
+		case s.Point.Scale != nil && s.Point.Scale.Kind == "sunssf":
+			// Der Skalenfaktor eines SunSpec-Punkts (`DCV_SF`) ist selbst ein Punkt der Familie und
+			// wird im selben Takt mitgelesen; ohne ihn bleibt der Wert roh (unbekannt, nie geraten).
+			p = k.punkte[s.Point.Family+"."+strings.ToLower(s.Point.Scale.Point)]
 		}
-		p := k.prereq[s.Point.Family+"\x00"+d.Validation.Lookup]
-		if p == nil {
+		if p == nil || p.Address == nil {
 			continue
 		}
 		x := Kandidat{Point: p, CadenceS: s.CadenceS, Target: s.Target, RequestedKey: s.RequestedKey, TriggerKey: s.Point.PointKey}

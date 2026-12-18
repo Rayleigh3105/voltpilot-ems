@@ -222,6 +222,7 @@ class MeasurementRuntime {
       if (task.kind === 'modbus') await this.readBlock(task.block, dueKeys, wireWords);
       else if (task.kind === 'json') samples.push(...await this.readJSON(task.group, dueKeys, plan, dueProben, lesetakt));
     }
+    const skalen = new Map();
     for (const prerequisite of plan.decoderPrerequisites || []) {
       if (!dueKeys.has(leseSchluessel(targetKeyOf(prerequisite), prerequisite.trigger_key))) continue;
       const words = wordsOf(wireWords, targetKeyOf(prerequisite));
@@ -230,6 +231,11 @@ class MeasurementRuntime {
         decodeRegisters(prerequisite.point, addresses.map((address) => words.get(address)),
           this.io.scaleFactors, addresses, this.decoderOptions(prerequisite.point, words,
             targetKeyOf(prerequisite), plan, decoderState));
+        // -32768 is SunSpec's "not implemented": no factor, so the value stays raw.
+        if (prerequisite.point.value_type === 'sunssf' && addresses.length === 1) {
+          const sf = (words.get(addresses[0]) << 16) >> 16;
+          if (sf !== -32768) skalen.set(`${targetKeyOf(prerequisite)}\0${prerequisite.point.point_key}`, sf);
+        }
       }
     }
     // Decode each read ONCE (decoders keep previous values) and hand the
@@ -258,8 +264,11 @@ class MeasurementRuntime {
       } else if (selected.point.address) {
         const addresses = this.addresses(selected.point, targetKeyOf(selected));
         if (addresses.length && addresses.every((address) => words.has(address))) {
+          const scale = selected.point.scale;
+          const sf = scale && scale.kind === 'sunssf'
+            ? skalen.get(`${targetKeyOf(selected)}\0${selected.point.family}.${String(scale.point).toLowerCase()}`) : undefined;
           sample = decodeRegisters(selected.point, addresses.map((address) => words.get(address)),
-            this.io.scaleFactors, addresses, this.decoderOptions(selected.point, words,
+            sf === undefined ? this.io.scaleFactors : { [scale.point]: sf }, addresses, this.decoderOptions(selected.point, words,
               targetKeyOf(selected), plan, decoderState));
         }
       } else if (derivedAddresses(selected.point).length) sample = decodeDerived(selected.point, words);

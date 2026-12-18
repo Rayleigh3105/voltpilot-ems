@@ -12,7 +12,7 @@ flowchart LR
 ```
 
 Das aktuelle, kanonische Artefakt ist
-[`dist/measurement-point-catalog-2026.12.07.1.json`](dist/measurement-point-catalog-2026.12.07.1.json).
+[`dist/measurement-point-catalog-2026.12.18.1.json`](dist/measurement-point-catalog-2026.12.18.1.json).
 Es wird ohne Netz- oder Gerätezugriff ausschließlich aus den unter `sources/`
 eingecheckten Snapshots erzeugt. `sources/manifest.json` pinnt Commit bzw.
 Dokumentationsstand und SHA-256. Das Artefakt enthält keinen Erzeugungszeitstempel;
@@ -290,6 +290,11 @@ und zeigt deshalb den Laufzeitstand (`MeasurementCatalog.version()`).
   („über die VoltPilot-Box“, Berichtigung des Erzeuger-Registerbilds 1.0 vom 07.12.2026). Das Vokabular steht nur
   in der Quelle (Cloud-Wissen); im Artefakt ändern sich nur Prüfsumme und Stand der Quelle an den 33 Punkten, die
   Box-Sicht bleibt byte-gleich, der Laufzeitstand 2026.10.21.1.
+  Danach **2026.12.18.1** (Inhalts- und Laufzeitstand): je Messeingang (MPP-Tracker) Spannung und Strom für
+  Huawei SUN2000 (`huawei_sun2000_luna`: Zahl der Strings 30071, Tracker 30072, Strings ab 32016 in Paaren,
+  bis zu 24 Eingänge) und KOSTAL (`kostal_piko`: DC1 bis DC3 über die dxs-Ids, Spannung, Strom, Leistung).
+  Nur lesend, Takt 60 Sekunden, nicht vorausgewählt. Die Box-Sicht der bestehenden Familien bleibt gleich;
+  eine Box mit älterer Palette lehnt einen Plan mit diesem Stand ab, bis sie das Release trägt.
 
 ### Familien noch nicht an der Box
 

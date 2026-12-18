@@ -14,6 +14,16 @@ flowchart LR
 Edge Light (ohne Node-RED) liest dieselben Punkte mit dem Go-Zwilling `edge-app/core/internal/messwerte`. Er wird an `measurement-driver-vectors.json`, `measurement-planner-vectors.json` und `measurement-runtime-vectors.json` gemessen; die Generatoren `*-vectors.gen.js` daneben erzeugen sie aus diesen Modulen. Wer Treiber, Planer oder Laufzeit ändert, erzeugt die Vektoren neu und lässt die Go-Tests laufen.
 Den Leser des WAGO-Registerbilds (`wago-registerbild.js`, `wago-kopf.js`, `wago-ereignisse.js`) spiegelt `edge-app/core/internal/wagobild`; er wird an den Vertragsfällen und an `wago-vectors.json` gemessen (`wago-vectors.gen.js`: Anfrageplanung, Werte, Kopf-Bericht, Typenschild und jeder Fall des WAGO-Simulators Lesung für Lesung).
 
+## Messeingänge, Skalenfaktoren, Schlüssel-Selektor
+
+Je Messeingang (MPP-Tracker) liest die Bibliothek Spannung, Strom und Leistung als gewöhnliche Katalogpunkte; die Zuordnung je Familie steht in [Messeingänge](../../../docs/contracts/v2/messeingaenge.md).
+Drei Regeln des Lesewegs gehören dazu und gelten gleich in Node und Go:
+
+- Ein SunSpec-Punkt mit `scale.kind: sunssf` (Fronius, Modell 160) liest seinen Skalenfaktor (`DCV_SF` und Geschwister, Punkte derselben Familie) im selben Takt als Voraussetzung mit und rechnet `Rohwert / 10^-SF` (negativer Faktor: Division, nicht Multiplikation mit 0,1).
+  Fehlt der Faktor oder ist er -32768 („nicht umgesetzt“), bleibt der Wert roh ohne `decoded`.
+- Ein JSON-Selektor kennt `liste[feld=wert]`: das Element, dessen Feld den Wert hat, nie das an einer Stelle (KOSTAL `dxsEntries[dxsId=33555201].value`).
+- Ein Huawei-Dongle bleibt direkt nach dem Verbinden taub: der Messweg wartet wie der Telemetrie-Takt 1 s nach dem Verbinden (`HuaweiConnectPause`, `HUAWEI_CONNECT_PAUSE_MS`).
+
 ## Lokale Topics
 
 | Topic | Richtung | Retained |

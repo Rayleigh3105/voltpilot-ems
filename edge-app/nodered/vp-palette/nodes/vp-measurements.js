@@ -22,7 +22,9 @@ const OCPP_RESULT = 'edge/measurements/ocpp-configuration-result';
 const OCPP_CONFIG = 'edge/measurements/ocpp-configuration';
 const CONTROL = 'edge/setpoint';
 
-function request(host, port, frame, expectedLength, timeoutMs) {
+const HUAWEI_CONNECT_PAUSE_MS = 1000;
+
+function request(host, port, frame, expectedLength, timeoutMs, connectPauseMs) {
   return new Promise((resolve, reject) => {
     const socket = net.createConnection({ host, port });
     let data = Buffer.alloc(0); let settled = false;
@@ -31,7 +33,11 @@ function request(host, port, frame, expectedLength, timeoutMs) {
       error ? reject(error) : resolve(value);
     };
     socket.setTimeout(timeoutMs || 3000, () => finish(Object.assign(new Error('Zeitüberschreitung'), { code:'no_answer' })));
-    socket.on('connect', () => socket.write(frame));
+    // Smart Dongle: first request only after the pause (Messbericht 2026-11, huawei-decode.js).
+    socket.on('connect', () => {
+      if (connectPauseMs > 0) setTimeout(() => { if (!settled) socket.write(frame); }, connectPauseMs);
+      else socket.write(frame);
+    });
     socket.on('data', (chunk) => {
       data = Buffer.concat([data, chunk]);
       const length = expectedLength(data);
@@ -199,7 +205,8 @@ module.exports = function (RED) {
         const frame = modbus.buildReadRequest({ txid:requestId, unitId:Number(conn.unit_id) || 1,
           addr:start, count, fc });
         const response = await request(conn.ip, Number(conn.port) || 502, frame,
-          modbus.expectedFrameLength, 3000);
+          modbus.expectedFrameLength, 3000,
+          device.communication === 'huawei_modbus' ? HUAWEI_CONNECT_PAUSE_MS : 0);
         return modbus.parseReadResponse(response, { expectTxid:requestId,
           expectUnit:Number(conn.unit_id) || 1, expectFn:fc });
       },

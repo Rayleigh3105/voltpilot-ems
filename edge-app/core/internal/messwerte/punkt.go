@@ -296,9 +296,13 @@ func LadeKatalog(keys []string) (*Katalog, error) {
 	}
 	k := &Katalog{punkte: map[string]*Punkt{}, prereq: map[string]*Punkt{}}
 	lookups := map[string]bool{}
+	skalen := map[string]bool{} // point keys of the SunSpec scale factors the loaded points need
 	v, err := streamKatalog(func(p *Punkt) {
 		if want[p.PointKey] {
 			k.punkte[p.PointKey] = p
+			if p.Scale != nil && p.Scale.Kind == "sunssf" {
+				skalen[p.Family+"."+strings.ToLower(p.Scale.Point)] = true
+			}
 			if p.Decoder != nil && p.Decoder.Validation != nil && p.Decoder.Validation.Lookup != "" {
 				lookups[p.Family+"\x00"+p.Decoder.Validation.Lookup] = true
 			}
@@ -308,8 +312,11 @@ func LadeKatalog(keys []string) (*Katalog, error) {
 		return nil, err
 	}
 	k.Version = v
-	if len(lookups) > 0 {
+	if len(lookups) > 0 || len(skalen) > 0 {
 		if _, err := streamKatalog(func(p *Punkt) {
+			if skalen[p.PointKey] && k.punkte[p.PointKey] == nil {
+				k.punkte[p.PointKey] = p
+			}
 			if p.Decoder == nil || p.Address == nil {
 				return
 			}

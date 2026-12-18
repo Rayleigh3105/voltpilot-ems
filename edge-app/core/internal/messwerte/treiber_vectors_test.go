@@ -32,6 +32,7 @@ type treiberVektoren struct {
 			VariantWord    *uint16        `json:"variantWord"`
 			DecodedValues  map[string]any `json:"decodedValues"`
 			PreviousValues map[string]any `json:"previousValues"`
+			ScaleFactor    *int           `json:"scaleFactor"`
 		} `json:"options"`
 		Sample         map[string]any `json:"sample"`
 		DecodedValues  map[string]any `json:"decoded_values"`
@@ -135,7 +136,7 @@ func TestDecodeRegistersVectors(t *testing.T) {
 			t.Fatalf("%s fehlt im eingebetteten Katalog", c.PointKey)
 		}
 		o := DecodeOptionen{ByteOrder: c.Options.ByteOrder, ByteOrderWord: c.Options.ByteOrderWord,
-			VariantWord: c.Options.VariantWord, DecodedValues: map[string]any{}, PreviousValues: map[string]any{}}
+			VariantWord: c.Options.VariantWord, ScaleFactor: c.Options.ScaleFactor, DecodedValues: map[string]any{}, PreviousValues: map[string]any{}}
 		for k, v := range c.Options.DecodedValues {
 			o.DecodedValues[k] = v
 		}

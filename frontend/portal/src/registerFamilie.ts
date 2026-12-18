@@ -56,10 +56,12 @@
 export const KATALOG_FAMILIEN: readonly string[] = [
   'fronius_solar_api',
   'goe.api_v2',
+  'huawei_sun2000_luna',
   'hybrid_1p',
   'hybrid_3p',
   'kaco_http',
   'kaco_http_hybrid',
+  'kostal_piko',
   'kostal_plenticore',
   'micro',
   'ocpp.1_6',

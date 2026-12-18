@@ -5,7 +5,7 @@
   "zeit ist ms nach 2026-11-20T08:00:00.000Z; modbus-Antworten sind nach \"ziel:start:anzahl\" geschluesselt, JSON nach der HTTP-Gruppe."
  ],
  "t0": "2026-11-20T08:00:00.000Z",
- "catalog_version": "2026.10.21.1",
+ "catalog_version": "2026.12.18.1",
  "faelle": [
   {
    "name": "Deye: Takte, Fehler eines Blocks, Abweichungspruefung ueber Takte",
@@ -16,7 +16,7 @@
       "zeit": 0,
       "apply": {
        "revision": 3,
-       "catalog_version": "2026.10.21.1",
+       "catalog_version": "2026.12.18.1",
        "selections": [
         {
          "point_key": "deye.hybrid_1p.battery.battery",
@@ -73,7 +73,7 @@
       {
        "topic": "edge/measurements/samples",
        "payload": {
-        "catalog_version": "2026.10.21.1",
+        "catalog_version": "2026.12.18.1",
         "observed_at": "2026-11-20T08:00:00.000Z",
         "samples": [
          {
@@ -169,7 +169,7 @@
       {
        "topic": "edge/measurements/samples",
        "payload": {
-        "catalog_version": "2026.10.21.1",
+        "catalog_version": "2026.12.18.1",
         "observed_at": "2026-11-20T08:00:30.000Z",
         "samples": [
          {
@@ -361,7 +361,7 @@
       "zeit": 0,
       "apply": {
        "revision": 4,
-       "catalog_version": "2026.10.21.1",
+       "catalog_version": "2026.12.18.1",
        "selections": [
         {
          "point_key": "deye.hybrid_1p.battery.battery",
@@ -428,7 +428,7 @@
       {
        "topic": "edge/measurements/samples",
        "payload": {
-        "catalog_version": "2026.10.21.1",
+        "catalog_version": "2026.12.18.1",
         "observed_at": "2026-11-20T08:00:00.000Z",
         "samples": [
          {
@@ -487,7 +487,7 @@
       {
        "topic": "edge/measurements/samples",
        "payload": {
-        "catalog_version": "2026.10.21.1",
+        "catalog_version": "2026.12.18.1",
         "observed_at": "2026-11-20T08:00:30.000Z",
         "samples": [
          {
@@ -546,7 +546,7 @@
       {
        "topic": "edge/measurements/samples",
        "payload": {
-        "catalog_version": "2026.10.21.1",
+        "catalog_version": "2026.12.18.1",
         "observed_at": "2026-11-20T08:01:00.000Z",
         "samples": [
          {
@@ -599,7 +599,7 @@
       "zeit": 0,
       "apply": {
        "revision": 5,
-       "catalog_version": "2026.10.21.1",
+       "catalog_version": "2026.12.18.1",
        "selections": [
         {
          "point_key": "deye.hybrid_1p.load.power",
@@ -651,7 +651,7 @@
       {
        "topic": "edge/measurements/samples",
        "payload": {
-        "catalog_version": "2026.10.21.1",
+        "catalog_version": "2026.12.18.1",
         "observed_at": "2026-11-20T08:00:00.000Z",
         "samples": [
          {
@@ -798,7 +798,7 @@
       "zeit": 0,
       "apply": {
        "revision": 6,
-       "catalog_version": "2026.10.21.1",
+       "catalog_version": "2026.12.18.1",
        "selections": [
         {
          "point_key": "kostal_plenticore.battery-work-capacity",
@@ -859,7 +859,7 @@
       {
        "topic": "edge/measurements/samples",
        "payload": {
-        "catalog_version": "2026.10.21.1",
+        "catalog_version": "2026.12.18.1",
         "observed_at": "2026-11-20T08:00:00.000Z",
         "samples": [
          {
@@ -892,6 +892,10 @@
       {
        "modbus": "source:src-fronius:40072:1",
        "source_kind": "sunspec_model"
+      },
+      {
+       "modbus": "source:src-fronius:40076:1",
+       "source_kind": "sunspec_model"
       }
      ],
      "belege": [
@@ -914,6 +918,16 @@
         "dataSourceId": "DQ-2"
        },
        "requests": 1
+      },
+      {
+       "target": {
+        "key": "source:src-fronius",
+        "sourceId": "src-fronius",
+        "dataSourceId": "DQ-2"
+       },
+       "requests": 1,
+       "failed": true,
+       "error_class": "no_answer"
       },
       {
        "target": {
@@ -946,7 +960,7 @@
       "zeit": 0,
       "apply": {
        "revision": 7,
-       "catalog_version": "2026.10.21.1",
+       "catalog_version": "2026.12.18.1",
        "selections": [
         {
          "point_key": "goe.api_v2.acp",
@@ -1031,7 +1045,7 @@
       {
        "topic": "edge/measurements/samples",
        "payload": {
-        "catalog_version": "2026.10.21.1",
+        "catalog_version": "2026.12.18.1",
         "observed_at": "2026-11-20T08:00:00.000Z",
         "samples": [
          {
@@ -1151,7 +1165,7 @@
       "zeit": 0,
       "apply": {
        "revision": 8,
-       "catalog_version": "2026.10.21.1",
+       "catalog_version": "2026.12.18.1",
        "selections": [
         {
          "point_key": "deye.hybrid_1p.battery.battery",
@@ -1238,7 +1252,7 @@
       {
        "topic": "edge/measurements/samples",
        "payload": {
-        "catalog_version": "2026.10.21.1",
+        "catalog_version": "2026.12.18.1",
         "observed_at": "2026-11-20T08:00:00.000Z",
         "samples": [
          {
@@ -1293,7 +1307,7 @@
       "zeit": 0,
       "apply": {
        "revision": 10,
-       "catalog_version": "2026.10.21.1",
+       "catalog_version": "2026.12.18.1",
        "selections": [
         {
          "point_key": "ocpp.1_6.metervalues.energy.active.import.register.context[*].format[*].phase[*].location[*].unit[*]",
@@ -1379,7 +1393,7 @@
       {
        "topic": "edge/measurements/samples",
        "payload": {
-        "catalog_version": "2026.10.21.1",
+        "catalog_version": "2026.12.18.1",
         "observed_at": "2026-11-20T08:00:01.000Z",
         "samples": [
          {
@@ -1449,7 +1463,7 @@
       {
        "topic": "edge/measurements/samples",
        "payload": {
-        "catalog_version": "2026.10.21.1",
+        "catalog_version": "2026.12.18.1",
         "observed_at": "2026-11-20T08:01:01.000Z",
         "samples": [
          {
@@ -1493,7 +1507,7 @@
       "zeit": 0,
       "apply": {
        "revision": 11,
-       "catalog_version": "2026.10.21.1",
+       "catalog_version": "2026.12.18.1",
        "selections": [
         {
          "point_key": "ocpp.1_6.metervalues.current.import.context[*].format[*].phase[*].location[*].unit[*]",
@@ -1575,7 +1589,7 @@
       {
        "topic": "edge/measurements/samples",
        "payload": {
-        "catalog_version": "2026.10.21.1",
+        "catalog_version": "2026.12.18.1",
         "observed_at": "2026-11-20T08:00:00.000Z",
         "samples": [
          {
@@ -1652,7 +1666,7 @@
       "zeit": 0,
       "apply": {
        "revision": 12,
-       "catalog_version": "2026.10.21.1",
+       "catalog_version": "2026.12.18.1",
        "selections": [
         {
          "point_key": "wago.pm494.karte[*].kartenregister_35",
@@ -1920,7 +1934,7 @@
       {
        "topic": "edge/measurements/samples",
        "payload": {
-        "catalog_version": "2026.10.21.1",
+        "catalog_version": "2026.12.18.1",
         "observed_at": "2026-11-20T08:00:00.000Z",
         "samples": [
          {
@@ -2244,7 +2258,7 @@
       {
        "topic": "edge/measurements/samples",
        "payload": {
-        "catalog_version": "2026.10.21.1",
+        "catalog_version": "2026.12.18.1",
         "observed_at": "2026-11-20T08:01:00.000Z",
         "samples": [
          {
@@ -2568,7 +2582,7 @@
       {
        "topic": "edge/measurements/samples",
        "payload": {
-        "catalog_version": "2026.10.21.1",
+        "catalog_version": "2026.12.18.1",
         "observed_at": "2026-11-20T08:02:00.000Z",
         "samples": [
          {
@@ -2903,7 +2917,7 @@
       {
        "topic": "edge/measurements/samples",
        "payload": {
-        "catalog_version": "2026.10.21.1",
+        "catalog_version": "2026.12.18.1",
         "observed_at": "2026-11-20T08:03:00.000Z",
         "samples": [
          {

@@ -10,9 +10,9 @@ import org.junit.jupiter.api.Test;
 
 class MeasurementCatalogFamiliesTest {
 
-    /** Families whose device socket the box core owns alone (no measurement runtime). */
+    /** Families whose device socket the box core owns alone (no measurement points). */
     private static final Set<String> CORE_OWNED_WITHOUT_POINTS =
-            Set.of("ebyte_m31", "huawei_sun2000_luna", "kostal_piko");
+            Set.of("ebyte_m31");
 
     @Test
     void everyBuiltinBindingFamilyResolvesToCanonicalCatalogPoints() throws Exception {
@@ -38,12 +38,6 @@ class MeasurementCatalogFamiliesTest {
                 // owner): a measurement point would make the Node-RED runtime
                 // open a second connection to the same device. Its states
                 // travel as the device entity's di_k/do_k telemetry instead.
-                // kostal_piko (classic PIKO Web-API /api/dxs.json): same shape -
-                // edge-app/core/internal/layer1/kostaldxs.go only ever calls
-                // r.publishTelemetry (the core's own inverter channel); nothing
-                // in layer1 wires this family into the measurement-selection
-                // runtime, so a catalog point would open a second connection to
-                // the same web server for values the core already reads itself.
                 assertThat(MeasurementCatalogFamilies.expand(Set.of(family), catalog.families()))
                         .as("core-owned family %s offers no measurement points", family)
                         .isEmpty();
@@ -64,6 +58,23 @@ class MeasurementCatalogFamiliesTest {
         }
         assertThat(MeasurementCatalogFamilies.expand(Set.of("sunspec_live"), catalog.families()))
                 .hasSize(19).allMatch(f -> f.startsWith("sunspec.model_"));
+    }
+
+    /**
+     * Seit 2026.12.18.1 lesen Huawei und KOSTAL je Messeingang (MPP-Tracker) über den Messweg. Der
+     * Messweg wartet in der Spur des Geräts auf den Telemetrie-Takt, öffnet also nie eine zweite
+     * Verbindung neben dem Kern (Go: lanes.acquire, Docker-Box: runBusTask).
+     */
+    @Test
+    void huaweiAndKostalOfferTheirInputPointsThroughTheirOwnFamily() {
+        MeasurementCatalog catalog = new MeasurementCatalog(new ObjectMapper());
+        for (String family : Set.of("huawei_sun2000_luna", "kostal_piko")) {
+            assertThat(MeasurementCatalogFamilies.expand(Set.of(family), catalog.families())).containsExactly(family);
+            assertThat(catalog.familienNochNichtAnDerBox()).doesNotContain(family);
+        }
+        assertThat(catalog.resolve("huawei_sun2000_luna.pv1-voltage")).isNotNull();
+        assertThat(catalog.resolve("huawei_sun2000_luna.pv24-current")).isNotNull();
+        assertThat(catalog.resolve("kostal_piko.pv3-power")).isNotNull();
     }
 
     /** UEMS AP-05 IP-4/IP-6b: eine WAGO-Karte heißt wörtlich wie ihre Familie — seit 2026.09.23.3 an der Box. */

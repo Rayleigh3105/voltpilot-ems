@@ -266,6 +266,8 @@ RULES: tuple[tuple[str, str, str | None, str | None, str], ...] = (
      "KACO Standard-Protokoll E „Tagesenergie“ — Powador-Altgeräte haben keinen Speicher, kein Netzzähler"),
     ("kaco_serial", r"kaco_serial\.ac-power", "active_power", "generation",
      "KACO Standard-Protokoll P „Einspeiseleistung“ — reines String-Gerät ohne Speicher, die AC-Ausgangsleistung IST die Erzeugung"),
+    ("kostal_piko", r"kostal_piko\.pv[1-3]-power", "active_power", "generation",
+     "KOSTAL PIKO dxs „DC1/DC2/DC3 Leistung“ - die Gleichstromleistung eines PV-Eingangs, Erzeugung vor dem Wechselrichter"),
     ("fronius_solar_api", r"fronius_solar_api\.grid-power", "active_power", "import_export",
      "Fronius P_Grid „Netzleistung“"),
     ("fronius_solar_api", r"fronius_solar_api\.pv-power", "active_power", "generation",

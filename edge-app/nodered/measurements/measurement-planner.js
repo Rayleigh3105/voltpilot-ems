@@ -509,9 +509,14 @@ function buildPlan(config, options) {
   const prerequisites = lesungen.flatMap((selected) => {
     const lookup = selected.point.decoder && selected.point.decoder.validation
       && selected.point.decoder.validation.lookup;
-    if (!lookup) return [];
+    // A SunSpec value with a scale factor reads that factor (`DCV_SF`, a point of the same family)
+    // in the same tick; without it the value stays raw - unknown, never guessed.
+    const sunssf = selected.point.scale && selected.point.scale.kind === 'sunssf'
+      ? `${selected.point.family}.${String(selected.point.scale.point).toLowerCase()}` : null;
+    if (!lookup && !sunssf) return [];
     const point = catalogDocument.points.find((candidate) => candidate.family === selected.point.family
-      && candidate.decoder && candidate.decoder.source_key === lookup && candidate.address);
+      && candidate.address && (lookup ? candidate.decoder && candidate.decoder.source_key === lookup
+        : candidate.point_key === sunssf));
     return point ? [{ point, cadence_s:selected.cadence_s, target:selected.target,
       requested_key:selected.requested_key, trigger_key:selected.point.point_key }] : [];
   });
