@@ -151,7 +151,7 @@
       "id": "voltpilot.erzeuger_registerbild_v1",
       "path": "sources/voltpilot/erzeuger-registerbild-v1.json",
       "source_revision": "voltpilot-erzeuger-registerbild-v1.0-schlank-2026-12-18",
-      "source_sha256": "568031072508f3b07e3b4c80523f4fa5ca6f2be4814692c1c6dddd01eefe5097",
+      "source_sha256": "4892f46a852ed1f1c9b1ea2869c9611dcc0461b854858268fcc81ba99e5a5163",
       "source_url": "https://codeberg.org/voltpilot/voltpilot-ems"
     }
   ]

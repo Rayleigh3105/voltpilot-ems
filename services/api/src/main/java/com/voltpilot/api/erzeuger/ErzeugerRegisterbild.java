@@ -117,12 +117,13 @@ public final class ErzeugerRegisterbild {
             zahl(EINHEIT, "t_e", "counter", "kWh"));
 
     /**
-     * Die Felder, die die Box nur alle 300 s meldet (Kopf und Zähler; Katalog {@code default_cadence_s} 300): sie
+     * Die Felder, die die Box nur alle 300 s meldet (Kopf und Energiezähler; die Vorgaben-Zähler
+     * und „seit“ kommen alle 60 s, weil die Datierung der Vorgaben sie braucht; Katalog {@code default_cadence_s} 300): sie
      * stehen in {@code catalog/measurement-points/sources/voltpilot/erzeuger-registerbild-v1.json}, und
      * {@code ErzeugerRegisterbildTest} hält diese Liste gegen den Katalog.
      */
     static final java.util.Set<String> LANGSAME_FELDER = java.util.Set.of("te_anzahl", "programmstand",
-            "steuerung_id", "anlagenart", "n_seit_s", "n_zaehler", "d_seit_s", "d_zaehler", "t_e");
+            "steuerung_id", "anlagenart", "t_e");
 
     /** Der längste Abstand zweier Meldungen eines Felds (Katalog-Takt), in Sekunden. */
     static final long TAKT_SCHNELL_S = 60;
@@ -132,7 +133,7 @@ public final class ErzeugerRegisterbild {
 
     /**
      * Wie alt ein Wert des Punkts höchstens sein darf, um als aktuell zu gelten: zwei Takte seines Felds - 120 s für
-     * Leistungen und Zustände, 600 s für Kopf und Zähler. Ein fremder Schlüssel bekommt die kurze Grenze.
+     * Leistungen, Zustände, Vorgaben-Zähler und „seit“, 600 s für Kopf und Energiezähler. Ein fremder Schlüssel bekommt die kurze Grenze.
      */
     public static long aktuellBisS(String pointKey) {
         long takt = feld(pointKey).filter(f -> LANGSAME_FELDER.contains(f.feld())).isPresent()

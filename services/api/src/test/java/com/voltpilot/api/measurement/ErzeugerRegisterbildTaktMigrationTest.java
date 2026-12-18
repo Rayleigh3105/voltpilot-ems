@@ -76,11 +76,11 @@ class ErzeugerRegisterbildTaktMigrationTest {
         assertThat(kadenz(boxA, komponenteA, "erzeuger.a.p_erzeugung_w")).isEqualTo(60);
         assertThat(kadenz(boxA, komponenteA, "erzeuger.te[2].t_p_ist_w")).isEqualTo(60);
         assertThat(kadenz(boxA, komponenteA, "erzeuger.te[*].t_p_soll_w")).isEqualTo(60);
-        // Zähler und Kopf: alter Vorschlag 60 s, neuer 300 s.
-        assertThat(kadenz(boxA, komponenteA, "erzeuger.nb.n_zaehler")).isEqualTo(300);
+        // Kopf: alter Vorschlag 60 s, neuer 300 s.
+        assertThat(kadenz(boxA, komponenteA, "erzeuger.nb.n_zaehler")).as("Vorgaben-Zähler bleiben bei 60 s").isEqualTo(60);
         assertThat(kadenz(boxA, komponenteA, "erzeuger.kopf.te_anzahl")).isEqualTo(300);
-        assertThat(kadenz(boxA, komponenteA, "erzeuger.nb.n_seit_s")).isEqualTo(300);
-        assertThat(kadenz(boxA, komponenteA, "erzeuger.dv.d_seit_s")).isEqualTo(300);
+        assertThat(kadenz(boxA, komponenteA, "erzeuger.nb.n_seit_s")).as("seit: 5 s -> 60 s").isEqualTo(60);
+        assertThat(kadenz(boxA, komponenteA, "erzeuger.dv.d_seit_s")).as("seit bei 60 s bleibt").isEqualTo(60);
         // Eine Zahl, die jemand anders gewählt hat, bleibt - auch die 5 s eines Zählers.
         assertThat(kadenz(boxA, komponenteA, "erzeuger.a.a_gueltig")).isEqualTo(12);
         assertThat(kadenz(boxA, komponenteA, "erzeuger.dv.d_zaehler")).isEqualTo(5);
@@ -97,7 +97,7 @@ class ErzeugerRegisterbildTaktMigrationTest {
         assertThat(rev).isEqualTo(5L);
         assertThat(root.queryForList("SELECT desired_revision FROM device_measurement_selection "
                 + "WHERE device_id = ? AND desired_revision = 5 AND point_key IN ('erzeuger.a.p_erzeugung_w', "
-                + "'erzeuger.te[2].t_p_ist_w', 'erzeuger.te[*].t_p_soll_w', 'erzeuger.nb.n_zaehler', "
+                + "'erzeuger.te[2].t_p_ist_w', 'erzeuger.te[*].t_p_soll_w', 'erzeuger.nb.n_seit_s', "
                 + "'erzeuger.kopf.te_anzahl')", Long.class, boxA)).hasSize(5);
         // Was nicht nachzog, behält seine Revision - die Box liest den Soll-Stand je Revision.
         assertThat(root.queryForObject("SELECT desired_revision FROM device_measurement_selection "

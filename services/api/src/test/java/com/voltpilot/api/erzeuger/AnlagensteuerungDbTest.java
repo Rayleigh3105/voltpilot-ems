@@ -691,7 +691,7 @@ class AnlagensteuerungDbTest {
         Welt w = welt("Erzeuger-Budget");
         faehig(w.box());
         // Zehn Einheiten: 26 + 10 × 7 = 96 Punkte. Mit dem Takt 60 s (Leistungen, Zustände) und 300 s (Kopf, Zähler)
-        // sind das 78 × 1 + 18 × 0,2 = 81,6 Messwerte je Minute, weit unter der Grenze von 600. Mit dem früheren
+        // sind das 82 × 1 + 14 × 0,2 = 84,8 Messwerte je Minute, weit unter der Grenze von 600. Mit dem früheren
         // Takt 5 s waren es 723 und das Bild passte nur bis zur Einheit 7.
         List<AnlagensteuerungDto.NeueEinheit> zehn = IntStream.rangeClosed(1, 10)
                 .mapToObj(n -> new AnlagensteuerungDto.NeueEinheit(n, "pv_wechselrichter", "WR " + n, null, null, null,
@@ -705,7 +705,7 @@ class AnlagensteuerungDbTest {
         assertThat(gewaehlt).containsExactlyElementsOf(ErzeugerRegisterbild.punkte(10));
         MeasurementSelectionService.State stand = als(w.tenant(), () -> auswahl.state(w.box()));
         assertThat(stand.volumeEstimate().hardRejected()).isFalse();
-        assertThat(stand.volumeEstimate().samplesPerMinute()).isEqualTo(81.6);
+        assertThat(stand.volumeEstimate().samplesPerMinute()).isEqualTo(84.8);
     }
 
     @Test
@@ -718,7 +718,7 @@ class AnlagensteuerungDbTest {
         AnlagensteuerungDto.Anlagensteuerung erste = als(w.tenant(), () -> service.anlegen(w.site(),
                 new AnlagensteuerungDto.Anlegen(w.quelle(), 1, "Erste", null, null, null, null, null, "pv", null, null,
                         null, null, zehn, null), "sub-einrichter"));
-        // Ein Betreiber hat 40 schnelle Punkte der ersten Anlage auf 5 s gestellt: 480 + 41,6 Werte je Minute von
+        // Ein Betreiber hat 40 schnelle Punkte der ersten Anlage auf 5 s gestellt: 480 + rund 45 Werte je Minute von
         // der Grenze 600 belegt, für die zweite Anlage bleiben rund 78.
         root.update("UPDATE device_measurement_selection SET cadence_s = 5 WHERE device_id = ? AND entity_id = ? "
                 + "AND point_key IN (SELECT point_key FROM device_measurement_selection WHERE device_id = ? "

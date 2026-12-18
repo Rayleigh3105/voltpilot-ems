@@ -296,12 +296,12 @@ und zeigt deshalb den Laufzeitstand (`MeasurementCatalog.version()`).
   Nur lesend, Takt 60 Sekunden, nicht vorausgewählt. Die Box-Sicht der bestehenden Familien bleibt gleich;
   eine Box mit älterer Palette lehnt einen Plan mit diesem Stand ab, bis sie das Release trägt.
   Danach **2026.12.18.2** (nur Inhaltsstand): die Takt-Vorschläge `default_cadence_s` des Erzeuger-Registerbilds
-  sinken - schnelle Größen und Zustände 5 → 60 s, Zähler, „seit“ und Kopf 60 → 300 s (`cadence_s` ist der
+  sinken - schnelle Größen und Zustände 5 → 60 s, Kopf und Energiezähler (`t_e`) 60 → 300 s; die Vorgaben-Zähler und „seit“ bleiben bei 60 s, weil die Datierung der Vorgaben sie im Minutentakt braucht (`cadence_s` ist der
   längste Abstand zweier gesendeter Werte, nicht der Lesetakt; die Box liest weiter alle 5 s und sendet nur bei
   Änderung). `default_cadence_s` ist dafür aus `EDGE_FIELDS` gefallen: die Box las die Vorgabe nie (sie nimmt
   das `cadence_s` der Konfiguration), und als Box-Feld hätte die Änderung den Laufzeitstand gehoben und jede Box
   ohne neues Release von Konfigurationen ausgeschlossen. Palette-Katalog und `katalog.json.gz` verlieren das Feld,
-  der Laufzeitstand bleibt 2026.10.21.1.
+  der Laufzeitstand bleibt 2026.12.18.1.
 
 ### Familien noch nicht an der Box
 

@@ -48,7 +48,7 @@ import org.springframework.web.server.ResponseStatusException;
 public class AnlagensteuerungService {
 
     /** Ein Wert gilt als aktuell, solange er gut und höchstens zwei Takte seines Felds alt ist: für Leistungen und
-     * Zustände 2 × 60 s (diese Konstante), für Kopf und Zähler 2 × 300 s ({@link ErzeugerRegisterbild#aktuellBisS}).
+     * Zustände 2 × 60 s (diese Konstante), für Kopf und Energiezähler 2 × 300 s ({@link ErzeugerRegisterbild#aktuellBisS}).
      * Die Überwachung (EZ-11, {@code ErzeugerWerteLeser}) liest mit denselben Grenzen. */
     public static final long AKTUELL_BIS_S = 120;
     static final ZoneId ZONE = ZoneId.of("Europe/Berlin");
