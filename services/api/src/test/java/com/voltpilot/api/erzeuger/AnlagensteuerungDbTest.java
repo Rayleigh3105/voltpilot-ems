@@ -690,7 +690,7 @@ class AnlagensteuerungDbTest {
     void auchDasBildMitZehnEinheitenPasstMitDemTaktDesKatalogsInsBudget() {
         Welt w = welt("Erzeuger-Budget");
         faehig(w.box());
-        // Zehn Einheiten: 26 + 10 × 7 = 96 Punkte. Mit dem Takt 60 s (Leistungen, Zustände) und 300 s (Kopf, Zähler)
+        // Zehn Einheiten: 26 + 10 × 7 = 96 Punkte. Mit dem Takt 60 s (Leistungen, Zustände) und 300 s (Kopf, Energiezähler)
         // sind das 82 × 1 + 14 × 0,2 = 84,8 Messwerte je Minute, weit unter der Grenze von 600. Mit dem früheren
         // Takt 5 s waren es 723 und das Bild passte nur bis zur Einheit 7.
         List<AnlagensteuerungDto.NeueEinheit> zehn = IntStream.rangeClosed(1, 10)
@@ -719,7 +719,7 @@ class AnlagensteuerungDbTest {
                 new AnlagensteuerungDto.Anlegen(w.quelle(), 1, "Erste", null, null, null, null, null, "pv", null, null,
                         null, null, zehn, null), "sub-einrichter"));
         // Ein Betreiber hat 40 schnelle Punkte der ersten Anlage auf 5 s gestellt: 480 + rund 45 Werte je Minute von
-        // der Grenze 600 belegt, für die zweite Anlage bleiben rund 78.
+        // der Grenze 600 belegt, für die zweite Anlage bleiben rund 75.
         root.update("UPDATE device_measurement_selection SET cadence_s = 5 WHERE device_id = ? AND entity_id = ? "
                 + "AND point_key IN (SELECT point_key FROM device_measurement_selection WHERE device_id = ? "
                 + "AND entity_id = ? AND cadence_s = 60 ORDER BY point_key LIMIT 40)",
@@ -730,13 +730,21 @@ class AnlagensteuerungDbTest {
                 new AnlagensteuerungDto.Anlegen(w.quelle(), 2, "Zweite", null, null, null, null, null, "pv", null, null,
                         null, null, zehn, null), "sub-einrichter"));
 
-        int gewaehlt = zeilen(w.box(), zweite.entityId()).size();
+        List<String> gewaehltePunkte = zeilen(w.box(), zweite.entityId()).stream()
+                .map(z -> (String) z.get("point_key")).toList();
+        int gewaehlt = gewaehltePunkte.size();
+        // Bildreihenfolge: gewählt wird in der Reihenfolge des Bilds (feste Abschnitte, dann Einheit 1 …); der erste
+        // Punkt, der das Budget sprengt, ist der erste ausgelassene.
+        List<String> bild = ErzeugerRegisterbild.punkte(10);
+        assertThat(gewaehltePunkte).startsWith(bild.get(0)).isEqualTo(bild.stream().filter(gewaehltePunkte::contains).toList());
         assertThat(gewaehlt).as("ein Teil der zweiten Anlage passt noch").isBetween(1, 95);
         JsonNode neu = protokoll(w, w.box()).get(protokoll(w, w.box()).size() - 1);
         assertThat(neu.path("angefragt").asInt()).isEqualTo(96);
         assertThat(neu.path("gewaehlt").asInt()).isEqualTo(gewaehlt);
         assertThat(neu.path("ausgelassen")).hasSize(96 - gewaehlt)
                 .allSatisfy(a -> assertThat(a.path("grund").asText()).isEqualTo("budget"));
+        assertThat(neu.path("ausgelassen").get(0).path("point_key").asText())
+                .isEqualTo(bild.stream().filter(p -> !gewaehltePunkte.contains(p)).findFirst().orElseThrow());
         assertThat(AenderungSatz.satz("datenquelle", "messwerte_ausgewaehlt", null, neu, null))
                 .isEqualTo("Messwerte für die Box ausgewählt: " + gewaehlt + " von 96, " + (96 - gewaehlt)
                         + " ausgelassen (Messwertbudget)");
