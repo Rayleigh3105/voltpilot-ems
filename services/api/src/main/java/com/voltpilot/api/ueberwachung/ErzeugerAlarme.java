@@ -26,7 +26,8 @@ import java.util.Objects;
  * {@link ErzeugerRegisterbild}.
  *
  * <p><b>Unbekannt ist keine Null:</b> nur ein aktueller Wert zählt - Qualität {@code good} und höchstens
- * {@link AnlagensteuerungService#AKTUELL_BIS_S} alt, dieselbe Grenze wie die Werte-Fläche der Anlagensteuerung. Ein
+ * {@link ErzeugerRegisterbild#aktuellBisS} alt (zwei Takte des Felds: 120 s, für Kopf und Zähler 600 s), dieselbe
+ * Grenze wie die Werte-Fläche der Anlagensteuerung. Ein
  * fehlender oder veralteter Wert ergibt {@code zustand == null} (unbekannt), nie einen geratenen Zustand; das
  * Veralten selbst meldet nur die Vorlage „Daten veraltet“.
  */

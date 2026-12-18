@@ -25,7 +25,8 @@ public final class KadenzDto {
 
     /**
      * Eine Fassung. {@code herkunft}: {@code bestand} = beim Umstieg aus der Mess-Selektion
-     * übernommen, {@code eintrag} = von Hand eingetragen. {@code status} gegen „jetzt“ (geplant ·
+     * übernommen oder von VoltPilot bei einer Änderung des Katalogvorschlags fortgeschrieben (Migration
+     * {@code V20261218150000}), {@code eintrag} = von Hand eingetragen. {@code status} gegen „jetzt“ (geplant ·
      * gilt · beendet).
      */
     @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)

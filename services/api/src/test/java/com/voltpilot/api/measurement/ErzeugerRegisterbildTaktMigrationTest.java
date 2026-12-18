@@ -79,6 +79,8 @@ class ErzeugerRegisterbildTaktMigrationTest {
         // Zähler und Kopf: alter Vorschlag 60 s, neuer 300 s.
         assertThat(kadenz(boxA, komponenteA, "erzeuger.nb.n_zaehler")).isEqualTo(300);
         assertThat(kadenz(boxA, komponenteA, "erzeuger.kopf.te_anzahl")).isEqualTo(300);
+        assertThat(kadenz(boxA, komponenteA, "erzeuger.nb.n_seit_s")).isEqualTo(300);
+        assertThat(kadenz(boxA, komponenteA, "erzeuger.dv.d_seit_s")).isEqualTo(300);
         // Eine Zahl, die jemand anders gewählt hat, bleibt - auch die 5 s eines Zählers.
         assertThat(kadenz(boxA, komponenteA, "erzeuger.a.a_gueltig")).isEqualTo(12);
         assertThat(kadenz(boxA, komponenteA, "erzeuger.dv.d_zaehler")).isEqualTo(5);
@@ -197,6 +199,9 @@ class ErzeugerRegisterbildTaktMigrationTest {
         auswahl(boxA, komponenteA, "erzeuger.te[*].t_p_soll_w", 5, 3, true);
         auswahl(boxA, komponenteA, "erzeuger.nb.n_zaehler", 60, 3, true);
         auswahl(boxA, komponenteA, "erzeuger.kopf.te_anzahl", 60, 1, true);
+        // "seit": der alte Katalog schlug 5 s vor, nicht 60 s (so steht es in jeder automatisch gewählten Auswahl).
+        auswahl(boxA, komponenteA, "erzeuger.nb.n_seit_s", 5, 3, true);
+        auswahl(boxA, komponenteA, "erzeuger.dv.d_seit_s", 60, 3, true);
         auswahl(boxA, komponenteA, "erzeuger.a.a_gueltig", 12, 2, true);
         auswahl(boxA, komponenteA, "erzeuger.dv.d_zaehler", 5, 2, true);
         auswahl(boxA, komponenteA, "power_kw", 5, 4, true);

@@ -708,6 +708,43 @@ class AnlagensteuerungDbTest {
         assertThat(stand.volumeEstimate().samplesPerMinute()).isEqualTo(81.6);
     }
 
+    @Test
+    void reichtDasBudgetNichtWirdAusgelassenUndProtokolliertUndNichtNochmalVersucht() {
+        Welt w = welt("Erzeuger-Budget-Voll");
+        faehig(w.box());
+        List<AnlagensteuerungDto.NeueEinheit> zehn = IntStream.rangeClosed(1, 10)
+                .mapToObj(n -> new AnlagensteuerungDto.NeueEinheit(n, "pv_wechselrichter", "WR " + n, null, null, null,
+                        null)).toList();
+        AnlagensteuerungDto.Anlagensteuerung erste = als(w.tenant(), () -> service.anlegen(w.site(),
+                new AnlagensteuerungDto.Anlegen(w.quelle(), 1, "Erste", null, null, null, null, null, "pv", null, null,
+                        null, null, zehn, null), "sub-einrichter"));
+        // Ein Betreiber hat 40 schnelle Punkte der ersten Anlage auf 5 s gestellt: 480 + 41,6 Werte je Minute von
+        // der Grenze 600 belegt, für die zweite Anlage bleiben rund 78.
+        root.update("UPDATE device_measurement_selection SET cadence_s = 5 WHERE device_id = ? AND entity_id = ? "
+                + "AND point_key IN (SELECT point_key FROM device_measurement_selection WHERE device_id = ? "
+                + "AND entity_id = ? AND cadence_s = 60 ORDER BY point_key LIMIT 40)",
+                w.box(), erste.entityId(), w.box(), erste.entityId());
+
+        root.update("UPDATE data_source SET geraete_ids = '{1,2}' WHERE id = ?", w.quelle());
+        AnlagensteuerungDto.Anlagensteuerung zweite = als(w.tenant(), () -> service.anlegen(w.site(),
+                new AnlagensteuerungDto.Anlegen(w.quelle(), 2, "Zweite", null, null, null, null, null, "pv", null, null,
+                        null, null, zehn, null), "sub-einrichter"));
+
+        int gewaehlt = zeilen(w.box(), zweite.entityId()).size();
+        assertThat(gewaehlt).as("ein Teil der zweiten Anlage passt noch").isBetween(1, 95);
+        JsonNode neu = protokoll(w, w.box()).get(protokoll(w, w.box()).size() - 1);
+        assertThat(neu.path("angefragt").asInt()).isEqualTo(96);
+        assertThat(neu.path("gewaehlt").asInt()).isEqualTo(gewaehlt);
+        assertThat(neu.path("ausgelassen")).hasSize(96 - gewaehlt)
+                .allSatisfy(a -> assertThat(a.path("grund").asText()).isEqualTo("budget"));
+        assertThat(AenderungSatz.satz("datenquelle", "messwerte_ausgewaehlt", null, neu, null))
+                .isEqualTo("Messwerte für die Box ausgewählt: " + gewaehlt + " von 96, " + (96 - gewaehlt)
+                        + " ausgelassen (Messwertbudget)");
+        assertThat(messplan.nachholen()).as("das Nachholen versucht es für diese Box nicht wieder")
+                .doesNotContain(w.box());
+        assertThat(zeilen(w.box(), zweite.entityId())).hasSize(gewaehlt);
+    }
+
     private static AnlagensteuerungDto.Anlegen mitNetz(AnlagensteuerungDto.Anlegen a,
             AnlagensteuerungDto.NetzVermarktungVorbelegen nv) {
         return new AnlagensteuerungDto.Anlegen(a.dataSourceId(), a.unitId(), a.bezeichnung(), a.hersteller(), a.typ(),
