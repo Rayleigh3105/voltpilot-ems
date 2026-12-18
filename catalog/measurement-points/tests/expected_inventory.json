@@ -1,5 +1,5 @@
 {
- "catalog_version": "2026.12.18.1",
+ "catalog_version": "2026.12.18.2",
  "runtime_catalog_version": "2026.12.18.1",
  "deye_lock_sha256": "30d4ff814fbb0e17a2322370b6763666ce5181b6468700ab1dab3b879d737b02",
  "deye_direct_register_points": {
@@ -49,7 +49,7 @@
  },
  "goe_german_source_rows": 174,
  "goe_keys_with_german_label": 177,
- "manifest_sha256": "61fb44643234b082154e7c4f53ac933f81265a0dfaf7eaedf99f97b1ec2a4b30",
+ "manifest_sha256": "48133e4603777560eec40b74170e6515ede99782c0aafb8bd37ab73c6e3c5f38",
  "shelly_raw_manifest_sha256": "3a68c3d0bedc74b7fc1dfdd9659743df241f45350abe1c7dbd5e8d8962a74d44",
  "source_versions": {
   "deye.string": "ac1d88b83268beeb0511b8a1b7fc8e17deddc044",
@@ -63,7 +63,7 @@
   "builtin.inverter.runtime": "voltpilot-runtime-2026-12-18-r5",
   "cloud.manufacturer_accuracy": "wago-public-sources-retrieved-2026-09-23",
   "wago.registerbild_v1": "voltpilot-wago-registerbild-v1.0-2026-09-16",
-  "voltpilot.erzeuger_registerbild_v1": "voltpilot-erzeuger-registerbild-v1.0-schlank-2026-12-07"
+  "voltpilot.erzeuger_registerbild_v1": "voltpilot-erzeuger-registerbild-v1.0-schlank-2026-12-18"
  },
  "template_counts": {
   "kaco_http_hybrid": 2,
