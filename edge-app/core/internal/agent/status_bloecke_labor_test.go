@@ -83,26 +83,54 @@ func TestLaborHerzschlagBloeckeGezaehlteBytes(t *testing.T) {
 				}
 			}()
 
-			// Acht Schläge im echten Takt: einer voll, danach nur Änderungen.
-			waitFor(t, 180*time.Second, "acht Herzschläge", func() bool { return len(cb.statusPayloads()) >= 8 })
-			msgs := cb.statusPayloads()
-			var voll, teilSumme, teilN int
-			for i, raw := range msgs {
+			stand := func(raw string) (string, bool) {
 				var m struct {
-					Bloecke struct {
+					Entities *json.RawMessage `json:"entities"`
+					Bloecke  struct {
 						Stand string `json:"stand"`
 					} `json:"bloecke"`
 				}
 				if err := json.Unmarshal([]byte(raw), &m); err != nil {
 					t.Fatal(err)
 				}
-				switch {
-				case i == 0:
-					if m.Bloecke.Stand != "voll" {
-						t.Fatalf("erster Herzschlag ist %q, muss voll sein", m.Bloecke.Stand)
+				return m.Bloecke.Stand, m.Entities != nil
+			}
+			// Der erste Schlag kann vor dem Registry-Push der Anlage liegen und ist dann kleiner als eine
+			// volle Box. Als Maß für "voll" dient darum der Schlag, den die Box auf die Anforderung des
+			// Portals sendet, sobald ihre Entities im Herzschlag stehen.
+			waitFor(t, 120*time.Second, "Herzschlag mit Entities", func() bool {
+				for _, raw := range cb.statusPayloads() {
+					if _, ok := stand(raw); ok {
+						return true
 					}
-					voll = len(raw)
-				case m.Bloecke.Stand == "teil":
+				}
+				return false
+			})
+			if first, _ := stand(cb.statusPayloads()[0]); first != "voll" {
+				t.Fatalf("erster Herzschlag ist %q, muss voll sein", first)
+			}
+			vorAnforderung := len(cb.statusPayloads())
+			if err := cb.server.Publish(fmt.Sprintf("ems/%s/%s/%s/v2/status-anforderung", tTenant, tSite, tDevice),
+				[]byte(`{"schema_version":"1.0"}`), false, 1); err != nil {
+				t.Fatal(err)
+			}
+			vollAb := -1
+			waitFor(t, 60*time.Second, "voller Herzschlag auf Anforderung", func() bool {
+				for i, raw := range cb.statusPayloads() {
+					if st, _ := stand(raw); i >= vorAnforderung && st == "voll" {
+						vollAb = i
+						return true
+					}
+				}
+				return false
+			})
+			// Acht Schläge im echten Takt: einer voll, danach nur Änderungen.
+			waitFor(t, 180*time.Second, "acht Herzschläge", func() bool { return len(cb.statusPayloads()) >= vollAb+8 })
+			msgs := cb.statusPayloads()[vollAb:]
+			voll := len(msgs[0])
+			var teilSumme, teilN int
+			for _, raw := range msgs[1:] {
+				if st, _ := stand(raw); st == "teil" {
 					teilSumme += len(raw)
 					teilN++
 				}
