@@ -49,7 +49,7 @@ Reihenfolge, jeweils erst auf Ansage:
 Vor Schritt 4 prüfen:
 
 - Alle Mandanten mit Speicher-Fahrplan haben eine Buchung in `tenant_modul`; sonst verlieren sie den Speicherplan.
-- **Einspeisegrenze:** der v1-Plan ist der einzige Träger von `grid_export_limit_kw` zur Einspeise-Schranke der Box. Fällt er für eine Anlage weg, behält die Box zwar die letzte bekannte Grenze, aber eine neue oder getauschte Box oder eine geänderte Grenze käme nie an. Netzbetreiber-Vorgaben dürfen an kein Paket gebunden sein. Vor dem Schalter `VOLTPILOT_MODULE_DURCHSETZUNG` muss die Grenze einen eigenen Weg zur Box haben (v2-Plan oder Registry, Arbeit auf Edge Light und Edge Industrie), oder Anlagen mit Einspeisegrenze werden vom Tor ausgenommen. Das ist noch nicht gebaut; es ist als eigene Aufgabe abgelegt.
+- **Einspeisegrenze:** der v1-Plan ist der einzige Träger von `grid_export_limit_kw` zur Einspeise-Schranke der Box. Fällt er für eine Anlage weg, behält die Box zwar die letzte bekannte Grenze, aber eine neue oder getauschte Box oder eine geänderte Grenze käme nie an. Netzbetreiber-Vorgaben dürfen an kein Paket gebunden sein. Vor dem Schalter `VOLTPILOT_MODULE_DURCHSETZUNG` muss die Grenze einen eigenen Weg zur Box haben (v2-Plan oder Registry, Arbeit auf Edge Light und Edge Industrie). Das ist noch nicht gebaut; es ist als eigene Aufgabe abgelegt.
 - Der zuletzt retained v1-Fahrplan einer Anlage, deren Speicher durch das Modul-Tor wegfällt, wird nicht aktiv zurückgenommen; er veraltet, danach gilt die Staleness-Regel der Box.
 
 Rücknahme: die Werte im GitOps-Manifest auf `false` zurücksetzen und über Argo CD synchronisieren, in umgekehrter Reihenfolge.
