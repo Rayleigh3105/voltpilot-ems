@@ -40,7 +40,7 @@ public final class FernlaufRegel {
      * So frisch muss die letzte Schlüsselfrage sein. Eine Box hält ihre Frage bis zu 240 s offen ({@code warte}) und
      * der Dienst merkt sich den Beginn der Frage; 3 Minuten würden eine gesunde Box laufend als stumm werten.
      */
-    public static final Duration SCHLUESSELFRAGE = TunnelGesundheit.STOERUNG_AB;
+    public static final Duration SCHLUESSELFRAGE = com.voltpilot.api.fernwartung.TunnelGesundheit.STOERUNG_AB;
 
     /** {@code deviceInfo} der Zertifikatsanfrage ist {@code "vp-edge-core " + Fassung} ({@code agent.go}). */
     public static final String DEVICE_INFO_PRAEFIX = "vp-edge-core ";
