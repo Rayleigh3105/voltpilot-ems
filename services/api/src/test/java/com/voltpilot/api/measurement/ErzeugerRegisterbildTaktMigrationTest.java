@@ -28,7 +28,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 
 /**
  * {@code V20261218150000}: der Katalog schlägt für das Erzeuger-Registerbild 60 s (schnell, Zustand) und
- * 300 s (Zähler, Kopf) statt 5 s vor (Auftrag „Registerbild nur bei Änderung senden"). Eine Auswahl und eine
+ * 300 s (Kopf, Energiezähler) statt 5 s; Vorgaben-Zähler und „seit“ 60 s vor (Auftrag „Registerbild nur bei Änderung senden"). Eine Auswahl und eine
  * Fassung der erwarteten Kadenz, die noch den ALTEN Vorschlag tragen, halten die Kette
  * ({@link com.voltpilot.api.uems.KadenzRegeln}) bei 5 s - die Box schickte weiter alle 5 s, der Lückenmelder
  * erwartete es. Der Bestand ist wie vor der Migration geschrieben (Revision 4, Fassung 1 von VoltPilot).
