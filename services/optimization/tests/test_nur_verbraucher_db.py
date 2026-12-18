@@ -230,8 +230,13 @@ def test_das_modul_wird_fuer_den_tag_gelesen(dsn):
 
 def test_eine_ausgebaute_box_bekommt_keinen_plan(dsn):
     _, site, (alt, neu) = _anlage(dsn, "Boxtausch", boxen=2)
-    # Der Verbraucher haengt noch an der ausgebauten Box (device_charge_point
-    # wird beim Ausbau nicht geleert), die fuehrende Box ist die neue.
+    # Wie ein echter Ausbau es hinterlaesst: measurement_point.device_id ist
+    # leer, aber device_charge_point nennt noch die ausgebaute Box.
+    _sql(dsn, "UPDATE measurement_point SET device_id = NULL, edge_source_id = 'x' "
+              "WHERE site_id = %s", (site,))
+    _sql(dsn, "INSERT INTO device_charge_point (device_id, charge_point_id, site_id, entity_id) "
+              "SELECT %s, 'cp-1', site_id, id FROM measurement_point WHERE site_id = %s",
+         (alt, site))
     _sql(dsn, "UPDATE device SET ausgebaut_am = now() WHERE id = %s", (alt,))
     _sql(dsn, "UPDATE site SET lead_device_id = %s WHERE id = %s", (neu, site))
     ids = {s.site_id: s for s in load_verbraucher_sites(dsn)}
