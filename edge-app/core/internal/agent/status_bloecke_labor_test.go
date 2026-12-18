@@ -64,9 +64,12 @@ func TestLaborHerzschlagBloeckeGezaehlteBytes(t *testing.T) {
 			// Laufende Messung, wie sie Schicht 1 jede Sekunde liefert; die Werte ändern sich.
 			l1 := startLayer1(t, cfg.LocalMQTTAddr)
 			pub := pahoClient(t, cfg.LocalMQTTAddr, "lab-ent-pub")
-			stop := make(chan struct{})
-			defer close(stop)
+			stop, beendet := make(chan struct{}), make(chan struct{})
+			// Der Schreiber meldet Fehler über t; er muss enden, bevor der Test den Agenten stoppt,
+			// sonst scheitert ein Schlag, der gerade beim Abbau läuft, den fertigen Test.
+			defer func() { close(stop); <-beendet }()
 			go func() {
+				defer close(beendet)
 				tick := time.NewTicker(time.Second)
 				defer tick.Stop()
 				for i := 0; ; i++ {
