@@ -88,7 +88,7 @@ Rollen `pv-generation`/`grid-meter`, und die Rolle `plant-controller` las kein F
   Portal-Zwilling `registerFamilie.ts`. Die Simulator-Abnahme (`tools/edge-simulator`, `KATALOGSTAND`,
   NW6-Vorlage) bleibt auf 2026.09.23.3 bis zum nächsten Abnahmelauf (`make abnahme`).
 - ⚠ **Gelesen wird alle 5 s, egal welche Kadenz eine Auswahl nennt.** Das Budget zählt je Punkt einen Wert je
-  `cadence_s` (Katalog `default_cadence_s`: 60 s für Leistungen und Zustände, 300 s für Kopf und Zähler; seit 2026.12.18.1,
+  `cadence_s` (Katalog `default_cadence_s`: 60 s für Leistungen und Zustände, 300 s für Kopf und Energiezähler (`t_e`), die Vorgaben-Zähler und „seit“ 60 s; seit 2026.12.18.1,
   nur Inhaltsstand, die Box liest das Feld nie) und je Bild 12 bzw. 24
   Anfragen je Minute; Werte über der Untergrenze (Totband,
   Änderung) deckelt das Sample-Fenster der Laufzeit (600/min). Unter 5 s gibt es keine Erzeuger-Kadenz
@@ -96,7 +96,7 @@ Rollen `pv-generation`/`grid-meter`, und die Rolle `plant-controller` las kein F
 - ⚠ **`cadence_s` ist der längste Abstand, nicht der Lesetakt, und das Totband wirkt erst darunter.** Mit 5 s
   im Katalog hielt jeder Wert den Abstand von 5 s und das Totband schwieg (ein Tag: 15.458 Bilder trotz 14
   gleicher Punkte). Frische im Portal: `ErzeugerRegisterbild.aktuellBisS` gilt zwei Takte je Feld (120 s für
-  Leistungen und Zustände, 600 s für Kopf und Zähler); `erzeuger.ts` `VERALTET_MS` nimmt den jüngsten aller
+  Leistungen und Zustände, 600 s für Kopf und Energiezähler); `erzeuger.ts` `VERALTET_MS` nimmt den jüngsten aller
   Werte und bleibt bei 120 s. Die Migration `V20261218150000` zieht Bestandsauswahlen und `bestand`-Fassungen
   mit dem alten Standard nach, von Hand gesetzte (`eintrag`) Fassungen bleiben.
 - ⚠ **Eine nicht lesbare Lesung ist keine Herzschlag-Beobachtung** (Vertrag §8); ein Soll-Grund lässt das Bild

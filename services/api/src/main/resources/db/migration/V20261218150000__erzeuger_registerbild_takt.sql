@@ -5,11 +5,11 @@
 -- WARUM: `cadence_s` einer Auswahl ist der LÄNGSTE Abstand zweier gesendeter
 -- Werte (Melde-Regel der Box), nicht der Lesetakt. Mit 5 s wirkte das Totband
 -- nie: die Box schickte jedes Bild alle 5 s, obwohl fast alle Punkte stehen.
--- Neu: schnelle Größen und Zustände 60 s, Zähler, „seit" und Kopf 300 s. Gelesen
+-- Neu: schnelle Größen, Zustände, Vorgaben-Zähler und „seit" 60 s, Kopf und Energiezähler 300 s. Gelesen
 -- wird weiter alle 5 s; geschickt wird bei Änderung, spätestens nach `cadence_s`.
 --
 -- WAS DIESE MIGRATION ANFASST - nur Zahlen, die genau der ALTE Vorschlag sind
--- (5 s bei schnell/zustand, 60 s bei Zähler/Kopf). Eine Zahl, die jemand anders
+-- (5 s bei schnell/zustand und „seit", 60 s bei Kopf und Energiezähler). Eine Zahl, die jemand anders
 -- gewählt hat, bleibt.
 --   1. device_measurement_selection: die Kadenz der eingeschalteten Zeilen.
 --      Die Box bekommt die neue Zahl nur mit einer NEUEN Revision (sie liest den
@@ -42,19 +42,15 @@ CREATE TEMPORARY TABLE erzeuger_takt (
 ) ON COMMIT DROP;
 
 INSERT INTO erzeuger_takt (punkt, alt_s, neu_s) VALUES
-    -- Kopf und Zähler: 60 -> 300 s
+    -- Kopf und Energiezähler: 60 -> 300 s (die Vorgaben-Zähler und "seit" bleiben bei 60 s: die Datierung der Vorgaben braucht sie)
     ('erzeuger.kopf.te_anzahl',     60, 300),
     ('erzeuger.kopf.programmstand', 60, 300),
     ('erzeuger.kopf.steuerung_id',  60, 300),
     ('erzeuger.kopf.anlagenart',    60, 300),
-    ('erzeuger.nb.n_seit_s',        60, 300),
-    ('erzeuger.nb.n_zaehler',       60, 300),
-    ('erzeuger.dv.d_seit_s',        60, 300),
-    ('erzeuger.dv.d_zaehler',       60, 300),
     ('erzeuger.te[*].t_e',          60, 300),
     -- "seit" nannte der alte Katalog mit 5 s (nicht 60 s): so steht es in jeder automatisch gewählten Auswahl
-    ('erzeuger.nb.n_seit_s',         5, 300),
-    ('erzeuger.dv.d_seit_s',         5, 300),
+    ('erzeuger.nb.n_seit_s',         5, 60),
+    ('erzeuger.dv.d_seit_s',         5, 60),
     -- schnelle Größen und Zustände: 5 -> 60 s (p_installiert_kw, n_kanal, d_kanal, t_art, t_nenn_kw hatten
     -- schon 60 s und behalten sie)
     ('erzeuger.a.a_gueltig',           5, 60),

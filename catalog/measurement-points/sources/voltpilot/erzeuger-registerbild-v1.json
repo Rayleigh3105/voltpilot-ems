@@ -475,7 +475,7 @@
       "scale": {
         "kind": "none"
       },
-      "kadenz_s": 300,
+      "kadenz_s": 60,
       "group": "Netzbetreiber",
       "label_de": "seit der letzten Vorgabe",
       "ungueltig": "0xFFFF"
@@ -491,7 +491,7 @@
       "scale": {
         "kind": "none"
       },
-      "kadenz_s": 300,
+      "kadenz_s": 60,
       "group": "Netzbetreiber",
       "label_de": "Vorgaben seit Programmstart",
       "ungueltig": null,
@@ -610,7 +610,7 @@
       "scale": {
         "kind": "none"
       },
-      "kadenz_s": 300,
+      "kadenz_s": 60,
       "group": "Direktvermarkter",
       "label_de": "seit der letzten Änderung",
       "ungueltig": "0xFFFF",
@@ -630,7 +630,7 @@
       "scale": {
         "kind": "none"
       },
-      "kadenz_s": 300,
+      "kadenz_s": 60,
       "group": "Direktvermarkter",
       "label_de": "Abrufe seit Programmstart",
       "ungueltig": null,
