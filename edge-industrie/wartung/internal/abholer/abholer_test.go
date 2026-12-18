@@ -160,7 +160,7 @@ func TestNurEineGueltigeAntwortAendertDenStand(t *testing.T) {
 func TestWartezeitVorDerFrist(t *testing.T) {
 	b := &bestand{}
 	a := &Abholer{Bestand: b}
-	if w := a.wartezeit(); w != 45*time.Second {
+	if w := a.wartezeit(); w != 240*time.Second {
 		t.Fatalf("ohne Frist: %v", w)
 	}
 	b.frist, b.hatFrst = 20*time.Second, true

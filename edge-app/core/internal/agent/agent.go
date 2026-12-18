@@ -1461,6 +1461,20 @@ func (a *Agent) startCloudWithRetry(ctx context.Context, id enroll.Identity, key
 	}
 }
 
+// reconcileFast is the identity re-check interval while the cloud link is
+// down or a removal is being confirmed. It stays below state.CloudReachWindow.
+const reconcileFast = 5 * time.Minute
+
+// reconcileWait is the time to the next identity re-check: the configured
+// interval, but at most reconcileFast when the link is down or a removal is
+// in doubt.
+func reconcileWait(interval time.Duration, linkUp, inDoubt bool) time.Duration {
+	if !linkUp || inDoubt {
+		return min(interval, reconcileFast)
+	}
+	return interval
+}
+
 // reconcileLoop periodically (and on a disconnect nudge) re-checks the device's
 // identity against the portal and adopts a changed device_id. It runs only for
 // enrolled devices (a DevIdentity never drifts). No-op when the identity is
@@ -1481,21 +1495,27 @@ func (a *Agent) reconcileLoop(ctx context.Context, e *enroll.Enroller, current e
 		interval = time.Duration(a.Cfg.ReconcileIntervalSeconds) * time.Second
 	}
 	if interval <= 0 {
-		interval = 5 * time.Minute
+		interval = 30 * time.Minute
 	}
 	detector := &enroll.UnclaimDetector{
 		Window:   a.Cfg.UnclaimConfirm,
 		MinPolls: a.Cfg.UnclaimConfirmPolls,
 	}
 	removed := false
-	t := time.NewTicker(interval)
-	defer t.Stop()
 	for {
+		// Slow while the link is up and nothing is in doubt; fast while the
+		// link is down, a removal is being confirmed or already confirmed.
+		// The portal's answer to this check is what keeps cloud_erreicht
+		// true for a box without a link (state.CloudReachWindow), so such a
+		// box must ask again within that window.
+		t := time.NewTimer(reconcileWait(interval, a.State.Get().CloudConnected, removed || detector.Pending()))
 		select {
 		case <-ctx.Done():
+			t.Stop()
 			return
 		case <-t.C:
 		case <-a.reconcileNow:
+			t.Stop()
 		}
 		res, err := e.Reconcile(ctx, current)
 		if err != nil {

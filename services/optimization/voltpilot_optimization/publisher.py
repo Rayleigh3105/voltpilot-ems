@@ -21,6 +21,17 @@ from voltpilot_optimization.domain import SchedulePlan, ensure_utc
 
 logger = logging.getLogger("voltpilot.optimization.publisher")
 
+
+def kompakt(doc: object) -> str:
+    """JSON without the blanks ``json.dumps`` puts after ``,`` and ``:``.
+
+    Every plan is re-published retained every 15 min over the box's mobile
+    link; the blanks are about a seventh of a 6-13 KB message and carry no
+    meaning. Same content, same key order, same escaping: only the separators
+    differ. The edge parses the message and checks no digest over its bytes.
+    """
+    return json.dumps(doc, separators=(",", ":"))
+
 SCHEMA_VERSION = "1.0"
 
 #: The edge receives at most 24 h of the plan (Captain-Entscheid 28.08.2026).
@@ -238,7 +249,7 @@ class MqttSchedulePublisher:
         import paho.mqtt.client as mqtt  # lazy: optional [mqtt] extra
 
         topic = schedule_topic(plan)
-        payload = json.dumps(build_schedule_payload(plan))
+        payload = kompakt(build_schedule_payload(plan))
         client = mqtt.Client(
             callback_api_version=mqtt.CallbackAPIVersion.VERSION2,
             client_id=self._client_id,

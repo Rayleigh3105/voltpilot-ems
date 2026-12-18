@@ -47,7 +47,7 @@ type Abholer struct {
 	// Melde bekommt den Wechsel des Zustands, nicht jeden Durchgang.
 	Melde func(string)
 
-	Warte   time.Duration // längstes Halten am Server (0: 45 s; höchstens 300 s)
+	Warte   time.Duration // längstes Halten am Server (0: 240 s; höchstens 300 s)
 	Vorlauf time.Duration // so lange vor einer Frist fragt die Box wieder (0: 5 s)
 	Pause   time.Duration // nach einer Anfrage ohne gültige Antwort (0: 5 s)
 
@@ -70,7 +70,7 @@ func (a *Abholer) Stand() (seit time.Duration, ok bool, grund string) {
 func (a *Abholer) zeiten() (warte, vorlauf, pause time.Duration) {
 	warte, vorlauf, pause = a.Warte, a.Vorlauf, a.Pause
 	if warte <= 0 {
-		warte = 45 * time.Second
+		warte = 240 * time.Second
 	}
 	if warte > 300*time.Second {
 		warte = 300 * time.Second // mehr lässt der Server nicht zu

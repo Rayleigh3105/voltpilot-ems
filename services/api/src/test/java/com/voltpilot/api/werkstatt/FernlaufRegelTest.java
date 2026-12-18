@@ -138,8 +138,10 @@ class FernlaufRegelTest {
                 "nicht_verbunden");
         assertThat(codes(mitTunnel(g, true, true, g.rueckmeldungAm(), g.verbundenSeit(), null))).containsExactly(
                 "fragt_nicht");
-        assertThat(codes(mitTunnel(g, true, true, g.rueckmeldungAm(), g.verbundenSeit(), alt))).containsExactly(
-                "fragt_nicht");
+        // Eine Box mit warte=240 fragt alle ~4 Minuten: 4 Minuten alt ist gesund, über 5 Minuten still ist es nicht.
+        assertThat(codes(mitTunnel(g, true, true, g.rueckmeldungAm(), g.verbundenSeit(), alt))).isEmpty();
+        assertThat(codes(mitTunnel(g, true, true, g.rueckmeldungAm(), g.verbundenSeit(),
+                JETZT.minus(Duration.ofMinutes(5)).minusSeconds(1)))).containsExactly("fragt_nicht");
         assertThat(codes(mitTunnel(g, false, false, null, null, null))).containsExactly("kein_tunnel");
         assertThat(codes(mitTunnel(g, true, false, g.rueckmeldungAm(), g.verbundenSeit(), g.gefragtUm())))
                 .containsExactly("tunnel_gesperrt");

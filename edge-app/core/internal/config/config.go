@@ -222,7 +222,9 @@ type Config struct {
 	SetpointIntervalSeconds int `json:"setpoint_interval_seconds"`
 
 	// ReconcileInterval is how often an enrolled device re-checks its identity
-	// against the portal while connected, so a re-claim (which mints a new
+	// against the portal while its cloud link is up (30 min; with the link
+	// down or a removal being confirmed the loop asks every 5 min, and right
+	// away after a disconnect), so a re-claim (which mints a new
 	// device row id and re-issues the certificate) is adopted automatically
 	// instead of the edge publishing under a stale device_id forever.
 	ReconcileInterval time.Duration `json:"-"`
@@ -322,7 +324,7 @@ func Defaults() Config {
 		SocMaxPct:                   95,
 		BufferHours:                 48,
 		SetpointIntervalSeconds:     10,
-		ReconcileIntervalSeconds:    300,
+		ReconcileIntervalSeconds:    1800,
 		UnclaimConfirmMinutes:       20,
 		UnclaimConfirmPolls:         4,
 		ControlEnabled:              true, // ON by default; the certification allowlist is the per-device gate

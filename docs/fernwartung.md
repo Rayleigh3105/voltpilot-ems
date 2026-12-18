@@ -369,7 +369,7 @@ Empfohlene Reihenfolge: erst die Cloud (Migration, API, Portal), dann der Dienst
 
 Anlass: Seegmüller (`edge-cyhchfr`, 07.12.2026). Handshake und Keepalive des Tunnels liefen weiter, die Box fragte aber ab 16:17Z nicht mehr nach Schlüsseln und war durch den Tunnel nicht erreichbar. Das Portal zeigte trotzdem „Box verbunden“ und in der Geräteakte `tunnelAktiv` grün. Ein Handshake zeigt nur, dass WireGuard läuft. Er zeigt nicht, dass die Box durch den Tunnel etwas annimmt.
 
-**Regel** (`TunnelGesundheit` in der API, Vektor [`tunnel-gesundheit-vectors.json`](contracts/tunnel-gesundheit-vectors.json)): Der Wartungszugang einer aktiven Box gilt als **gestört**, wenn einer der beiden Belege länger als **5 Minuten** still ist:
+**Regel** (`TunnelGesundheit` in der API; die Box hält ihre Schlüsselfrage bis zu 240 s offen und fragt danach sofort neu, die 5 Minuten lassen also eine Frage Spielraum; Vektor [`tunnel-gesundheit-vectors.json`](contracts/tunnel-gesundheit-vectors.json)): Der Wartungszugang einer aktiven Box gilt als **gestört**, wenn einer der beiden Belege länger als **5 Minuten** still ist:
 
 | Beleg | Ursache | Woher |
 |---|---|---|

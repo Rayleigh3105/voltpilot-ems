@@ -416,7 +416,8 @@ type UnclaimDetector struct {
 	pendings     int
 }
 
-// Generous defaults: at the default 5-min reconcile interval, 4 consecutive
+// Generous defaults: while a removal is being confirmed the reconcile loop asks
+// every 5 min (agent.reconcileFast, also at the 30-min default), so 4 consecutive
 // clean 404s span ~15-20 min - a portal blip or a brief mis-answering window
 // can never look like a removal.
 const (
@@ -442,6 +443,9 @@ func (d *UnclaimDetector) ObservePending(now time.Time) bool {
 	}
 	return d.pendings >= minPolls && now.Sub(d.firstPending) >= window
 }
+
+// Pending reports whether a run of clean 404s is under way.
+func (d *UnclaimDetector) Pending() bool { return d.pendings > 0 }
 
 // Reset clears the run. Call it on ANY non-pending outcome - a real certificate
 // answer (claimed), a dial error / timeout / 5xx (portal unreachable), or any

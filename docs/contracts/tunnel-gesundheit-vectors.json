@@ -12,8 +12,8 @@
       "urteil": { "zustand": "gestoert", "seit": -73888, "seitMindestens": false, "ursachen": ["fragt_nicht_mehr"] }
     },
     {
-      "name": "gesunde Box: verbunden, fragt alle 45 s",
-      "eingabe": { "gesperrt": false, "dienstGestartetUm": -79725, "meldungAm": -10, "verbundenSeit": -63868, "gefragtUm": -36 },
+      "name": "gesunde Box: verbunden, fragt alle 240 s (Beginn der letzten Frage 236 s her)",
+      "eingabe": { "gesperrt": false, "dienstGestartetUm": -79725, "meldungAm": -10, "verbundenSeit": -63868, "gefragtUm": -236 },
       "urteil": { "zustand": "ok", "seit": null, "seitMindestens": false, "ursachen": [] }
     },
     {

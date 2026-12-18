@@ -66,7 +66,7 @@ import (
 const (
 	// OhneAntwort: so lange ohne gueltige Antwort des Wartungsservers, dann
 	// ist der Tunnel krank. Gesund antwortet der Server spaetestens alle
-	// ~60 s (warte 45 s + 15 s, schluessel-holen.sh).
+	// ~255 s (warte 240 s + 15 s, schluessel-holen.sh).
 	OhneAntwort = 10 * time.Minute
 	// HandshakeFrisch: so alt darf der juengste Handshake hoechstens sein.
 	// WireGuard erneuert ihn bei Verkehr alle 2 min (persistent_keepalive 25),

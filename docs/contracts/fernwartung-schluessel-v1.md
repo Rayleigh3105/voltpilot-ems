@@ -16,7 +16,7 @@ GET http://<server>:<port>/v1/schluessel?warte=<sekunden>&stand=<prüfwert>
 |---|---|
 | `<server>` | die Server-Adresse im **Techniker-Netz**, bei den Vorgaben `10.10.32.1`. Nur sie erreicht eine Box: Ihr Tunnel führt nur das Techniker-Netz als erlaubtes Netz |
 | `<port>` | `VP_TUNNEL_SCHLUESSEL_PORT` des Dienstes, im Beispiel `8022`. Ist der Wert nicht gesetzt, lauscht niemand |
-| `warte` | so viele Sekunden hält der Server die Anfrage offen, solange sich die Liste nicht ändert. Fehlt der Wert oder ist er `0`, kommt die Antwort sofort. Mehr als 300 wird auf 300 gekürzt |
+| `warte` | so viele Sekunden hält der Server die Anfrage offen, solange sich die Liste nicht ändert. Fehlt der Wert oder ist er `0`, kommt die Antwort sofort. Mehr als 300 wird auf 300 gekürzt. Beide Boxen-Seiten fragen mit `warte=240` (Vorgabe, zuvor 45); das Portal wertet eine Box erst nach 5 Minuten ohne Anfrage als gestört, die Vorprüfung des Fernlaufs ebenso. Eine Änderung der Liste beantwortet der Server unabhängig von `warte` sofort |
 | `stand` | der Prüfwert der letzten Antwort. Fehlt er oder ist er leer, kommt die Antwort sofort |
 
 - Klartext-HTTP, HTTP/1.0 oder 1.1, **eine Anfrage je Verbindung**; der Server schließt nach der Antwort. Den Schutz liefert der Tunnel: WireGuard lässt von einer Box nur ihre eigene Adresse durch, der Absender **ist** die Box. Eine Anmeldung gibt es nicht, einen Rumpf hat die Anfrage nicht.

@@ -37,7 +37,6 @@ payload builder is pure (what the contract test exercises).
 
 from __future__ import annotations
 
-import json
 import logging
 import os
 from dataclasses import dataclass, replace
@@ -53,6 +52,7 @@ from voltpilot_optimization.entities import (
 )
 
 from voltpilot_optimization.publisher import EDGE_PLAN_SLOTS as _EDGE_PLAN_SLOTS
+from voltpilot_optimization.publisher import kompakt
 from voltpilot_optimization.verbund import VerbundStand, erzeuger_id
 
 logger = logging.getLogger("voltpilot.optimization.publisher_v2")
@@ -359,7 +359,7 @@ class MqttPlanV2Publisher:
     def publish(self, plan: SitePlan) -> None:
         topic = plan_v2_topic(plan)
         body = build_plan_v2_payload(plan)
-        self._senden(topic, json.dumps(body))
+        self._senden(topic, kompakt(body))
         logger.info(
             "publish_v2.ok",
             extra={
@@ -375,7 +375,7 @@ class MqttPlanV2Publisher:
         """IP-15: one box's document, retained QoS1 like :meth:`publish`; a
         document without entity is the empty retained message (clear)."""
         body = dokument.payload
-        self._senden(dokument.topic, json.dumps(body) if body is not None else b"")
+        self._senden(dokument.topic, kompakt(body) if body is not None else b"")
         logger.info(
             "publish_v2.ok" if body is not None else "publish_v2.cleared",
             extra={

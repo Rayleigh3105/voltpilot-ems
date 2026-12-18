@@ -84,7 +84,7 @@ PORT="${PORT:-8022}"
 IFACE="${VP_WARTUNG_SCHNITTSTELLE:-$(einstellung schnittstelle)}"
 IFACE="${IFACE:-wg_wartung}"
 WARTE="${VP_WARTUNG_WARTE:-$(einstellung warte)}"
-WARTE="${WARTE:-45}"
+WARTE="${WARTE:-240}"
 DIR="${VP_WARTUNG_DIR:-/tmp/vp-wartung}"
 KEYDIR="${VP_WARTUNG_KEYDIR:-/etc/vp-wartung/keys}"
 DAUER="${VP_WARTUNG_DAUERHAFT:-/etc/dropbear/authorized_keys}"
@@ -667,7 +667,7 @@ case "$ART" in
     case "$SERVER" in *[!0-9.]* | "") echo "FEHLER: Server \"$SERVER\" ist keine IPv4-Adresse" >&2; exit 2 ;; esac
     case "$IFACE" in *[!a-z0-9_]* | "") echo "FEHLER: Schnittstelle \"$IFACE\"" >&2; exit 2 ;; esac
     ganzzahl "$PORT" && [ "$PORT" -ge 1 ] && [ "$PORT" -le 65535 ] || { echo "FEHLER: Port \"$PORT\"" >&2; exit 2; }
-    ganzzahl "$WARTE" || WARTE=45
+    ganzzahl "$WARTE" || WARTE=240
     [ "$WARTE" -ge 5 ] || WARTE=5
     [ "$WARTE" -le 300 ] || WARTE=300 # mehr laesst der Server nicht zu
     if ! tmpfs_da; then

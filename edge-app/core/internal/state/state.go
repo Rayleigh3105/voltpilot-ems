@@ -1028,7 +1028,7 @@ type OcppInfo struct {
 // answers to one question.
 // CloudReachWindow is how long a portal answer counts as "reaches the cloud":
 // longer than the slowest poll that produces one (the enrollment poll backs
-// off to 60 s, the identity re-check of a removed box runs every 5 min).
+// off to 60 s, the identity re-check of a box without a cloud link or a removed box runs every 5 min; with a link up it runs every 30 min and is not needed here).
 const CloudReachWindow = 6 * time.Minute
 
 // CloudReached says whether the box reaches the cloud right now: the cloud

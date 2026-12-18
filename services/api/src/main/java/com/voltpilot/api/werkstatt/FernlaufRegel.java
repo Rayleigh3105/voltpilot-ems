@@ -34,8 +34,13 @@ public final class FernlaufRegel {
     public static final Duration ABHOLFRIST = LaufSeiteService.AUFTRAG_FRIST;
     /** Das Fenster des Dienstes (§4.1). */
     public static final Duration FENSTER = Duration.ofMinutes(30);
-    /** So alt darf die Rückmeldung des Tunnel-Dienstes sein, und so frisch die letzte Schlüsselfrage (§4.2). */
+    /** So alt darf die Rückmeldung des Tunnel-Dienstes sein (§4.2). */
     public static final Duration RUECKMELDUNG = Duration.ofMinutes(3);
+    /**
+     * So frisch muss die letzte Schlüsselfrage sein. Eine Box hält ihre Frage bis zu 240 s offen ({@code warte}) und
+     * der Dienst merkt sich den Beginn der Frage; 3 Minuten würden eine gesunde Box laufend als stumm werten.
+     */
+    public static final Duration SCHLUESSELFRAGE = TunnelGesundheit.STOERUNG_AB;
 
     /** {@code deviceInfo} der Zertifikatsanfrage ist {@code "vp-edge-core " + Fassung} ({@code agent.go}). */
     public static final String DEVICE_INFO_PRAEFIX = "vp-edge-core ";
@@ -131,7 +136,7 @@ public final class FernlaufRegel {
         List<Grund> g = new ArrayList<>();
         boolean frisch = e.rueckmeldungAm() != null && !e.rueckmeldungAm().isBefore(jetzt.minus(RUECKMELDUNG));
         boolean verbunden = frisch && e.verbundenSeit() != null;
-        boolean fragt = verbunden && e.gefragtUm() != null && !e.gefragtUm().isBefore(jetzt.minus(RUECKMELDUNG));
+        boolean fragt = verbunden && e.gefragtUm() != null && !e.gefragtUm().isBefore(jetzt.minus(SCHLUESSELFRAGE));
         boolean ohneKonto = !e.gekoppelt() && !e.zertifikat();
 
         if (e.gekoppelt()) {
@@ -172,7 +177,7 @@ public final class FernlaufRegel {
         } else if (!fragt) {
             g.add(new Grund("fragt_nicht", e.gefragtUm() == null
                     ? "Die Box fragt nicht nach Schlüsseln (Tunnel ohne Schlüsselabholung); einmal von Hand nachrüsten."
-                    : "Die Box hat seit mehr als 3 Minuten nicht nach Schlüsseln gefragt."));
+                    : "Die Box hat seit mehr als 5 Minuten nicht nach Schlüsseln gefragt."));
         }
         if (!e.technikerZugang()) {
             g.add(new Grund("kein_techniker_zugang", "Für den Werkstatt-Dienst ist kein aktiver Techniker-Zugang "
