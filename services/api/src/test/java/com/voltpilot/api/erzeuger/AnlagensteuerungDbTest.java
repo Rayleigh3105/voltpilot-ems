@@ -732,25 +732,27 @@ class AnlagensteuerungDbTest {
 
         List<String> gewaehltePunkte = zeilen(w.box(), zweite.entityId()).stream()
                 .map(z -> (String) z.get("point_key")).toList();
-        int gewaehlt = gewaehltePunkte.size();
-        // Bildreihenfolge: gewählt wird in der Reihenfolge des Bilds (feste Abschnitte, dann Einheit 1 …); der erste
-        // Punkt, der das Budget sprengt, ist der erste ausgelassene.
+        // Frei sind 600 - (84,8 + 40 × 11) = 75,2 Werte je Minute. Das Bild kommt in seiner Reihenfolge: die 26 festen
+        // Punkte kosten 22,8 (4 Kopfpunkte zu 0,2, 22 zu 1), jede Einheit 6,2 (sechs Punkte zu 1, t_e zu 0,2). Die
+        // Einheiten 1-8 passen ganz (72,4), von Einheit 9 passen t_zustand und t_bits (74,4); t_art (75,4) ist der
+        // erste ausgelassene Punkt. Danach passen nur noch die Zähler t_e der Einheiten 9 und 10 (je 0,2).
         List<String> bild = ErzeugerRegisterbild.punkte(10);
-        assertThat(gewaehltePunkte).startsWith(bild.get(0)).isEqualTo(bild.stream().filter(gewaehltePunkte::contains).toList());
-        assertThat(gewaehlt).as("ein Teil der zweiten Anlage passt noch").isBetween(1, 95);
+        java.util.Set<String> erwartet = new java.util.HashSet<>(bild.subList(0, 26));
+        erwartet.addAll(bild.subList(26, 26 + 8 * 7));
+        erwartet.addAll(List.of("erzeuger.te[9].t_zustand", "erzeuger.te[9].t_bits", "erzeuger.te[9].t_e",
+                "erzeuger.te[10].t_e"));
+        assertThat(gewaehltePunkte).containsExactlyInAnyOrderElementsOf(erwartet);
         JsonNode neu = protokoll(w, w.box()).get(protokoll(w, w.box()).size() - 1);
         assertThat(neu.path("angefragt").asInt()).isEqualTo(96);
-        assertThat(neu.path("gewaehlt").asInt()).isEqualTo(gewaehlt);
-        assertThat(neu.path("ausgelassen")).hasSize(96 - gewaehlt)
+        assertThat(neu.path("gewaehlt").asInt()).isEqualTo(86);
+        assertThat(neu.path("ausgelassen")).hasSize(10)
                 .allSatisfy(a -> assertThat(a.path("grund").asText()).isEqualTo("budget"));
-        assertThat(neu.path("ausgelassen").get(0).path("point_key").asText())
-                .isEqualTo(bild.stream().filter(p -> !gewaehltePunkte.contains(p)).findFirst().orElseThrow());
+        assertThat(neu.path("ausgelassen").get(0).path("point_key").asText()).isEqualTo("erzeuger.te[9].t_art");
         assertThat(AenderungSatz.satz("datenquelle", "messwerte_ausgewaehlt", null, neu, null))
-                .isEqualTo("Messwerte für die Box ausgewählt: " + gewaehlt + " von 96, " + (96 - gewaehlt)
-                        + " ausgelassen (Messwertbudget)");
+                .isEqualTo("Messwerte für die Box ausgewählt: 86 von 96, 10 ausgelassen (Messwertbudget)");
         assertThat(messplan.nachholen()).as("das Nachholen versucht es für diese Box nicht wieder")
                 .doesNotContain(w.box());
-        assertThat(zeilen(w.box(), zweite.entityId())).hasSize(gewaehlt);
+        assertThat(zeilen(w.box(), zweite.entityId())).hasSize(86);
     }
 
     private static AnlagensteuerungDto.Anlegen mitNetz(AnlagensteuerungDto.Anlegen a,
