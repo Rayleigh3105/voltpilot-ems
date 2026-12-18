@@ -24,11 +24,15 @@ POINT_KEY_RE = re.compile(r"^[a-z0-9][a-z0-9._*\[\]@-]*$")
 # Laufzeitstand 2026.09.23.3 an die Box (IP-6b) — wer es an einen weiteren Punkt schreibt, hebt ihn.
 EDGE_FIELDS = (
     "address", "aggregation_kind", "catalog_version", "decoder",
-    "default_cadence_s", "derived_from", "edge_min_version", "endian",
+    "derived_from", "edge_min_version", "endian",
     "family", "min_cadence_s", "point_key", "poll_group", "range", "readable",
     "scale", "selector", "signed", "source_kind", "unit", "value_type",
     "width_bits", "dimensions",
 )
+# `default_cadence_s` gehört NICHT dazu: es ist die Vorgabe der Cloud für die Auswahl (die api legt die
+# Selektion mit dieser Zahl an), und die Box liest nur das `cadence_s` der Konfiguration, die Untergrenze
+# `min_cadence_s` und nie die Vorgabe. So hebt ein neuer Takt-Vorschlag den Laufzeitstand nicht - der
+# Laufzeitstand zu heben hieße, jede Box ohne neues Release von Konfigurationen auszuschließen.
 # ... und was der Writer je Punkt nachschlägt (die Metadaten-Migration).
 RUNTIME_FIELDS = EDGE_FIELDS + ("long_term_cadence_s",)
 # Familien, die der INHALTSSTAND führt, die aber noch an keine Box gehen (README „Familien noch nicht

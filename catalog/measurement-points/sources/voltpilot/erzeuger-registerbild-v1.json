@@ -34,7 +34,7 @@
       "scale": {
         "kind": "none"
       },
-      "kadenz_s": 60,
+      "kadenz_s": 300,
       "group": "Kopf",
       "label_de": "Einheiten im Bild (Wechselrichter oder Motoren)",
       "ungueltig": "0xFFFF"
@@ -50,7 +50,7 @@
       "scale": {
         "kind": "none"
       },
-      "kadenz_s": 60,
+      "kadenz_s": 300,
       "group": "Kopf",
       "label_de": "Stand des eingespielten Programms",
       "ungueltig": "0xFFFF"
@@ -66,7 +66,7 @@
       "scale": {
         "kind": "none"
       },
-      "kadenz_s": 60,
+      "kadenz_s": 300,
       "group": "Kopf",
       "label_de": "Kennung der Steuerung, von VoltPilot vergeben",
       "ungueltig": "0xFFFFFFFF"
@@ -82,7 +82,7 @@
       "scale": {
         "kind": "none"
       },
-      "kadenz_s": 60,
+      "kadenz_s": 300,
       "group": "Kopf",
       "label_de": "Art der Anlage",
       "ungueltig": "0xFFFF",
@@ -115,7 +115,7 @@
       "scale": {
         "kind": "none"
       },
-      "kadenz_s": 5,
+      "kadenz_s": 60,
       "group": "Anlage und Netzpunkt",
       "label_de": "Bit 0 Netzpunkt gültig · 1 Netzpunkt berechnet · 2 Netzpunkt-Messung tot · 3 Erzeugung gültig · 4 Gasspeicher gültig",
       "ungueltig": "0xFFFF",
@@ -158,7 +158,7 @@
       "scale": {
         "kind": "none"
       },
-      "kadenz_s": 5,
+      "kadenz_s": 60,
       "group": "Anlage und Netzpunkt",
       "label_de": "Alter der Netzpunkt-Messung",
       "ungueltig": "0xFFFF"
@@ -174,7 +174,7 @@
       "scale": {
         "kind": "none"
       },
-      "kadenz_s": 5,
+      "kadenz_s": 60,
       "group": "Anlage und Netzpunkt",
       "label_de": "Leistung am Netzpunkt",
       "ungueltig": "0x7FFFFFFF",
@@ -194,7 +194,7 @@
       "scale": {
         "kind": "none"
       },
-      "kadenz_s": 5,
+      "kadenz_s": 60,
       "group": "Anlage und Netzpunkt",
       "label_de": "Summe aller Einheiten",
       "ungueltig": "0x7FFFFFFF",
@@ -214,7 +214,7 @@
       "scale": {
         "kind": "none"
       },
-      "kadenz_s": 5,
+      "kadenz_s": 60,
       "group": "Anlage und Netzpunkt",
       "label_de": "Zustand der ganzen Anlage",
       "ungueltig": "0xFFFF",
@@ -267,7 +267,7 @@
       "scale": {
         "kind": "none"
       },
-      "kadenz_s": 5,
+      "kadenz_s": 60,
       "group": "Anlage und Netzpunkt",
       "label_de": "Bit 0 Not-Aus vor Ort · 1 NA-Schutz · 2 Sammelstörung · 3 Hand/Ort · 4 Wartung",
       "ungueltig": "0xFFFF",
@@ -311,7 +311,7 @@
         "kind": "factor",
         "value": 0.1
       },
-      "kadenz_s": 5,
+      "kadenz_s": 60,
       "group": "Anlage und Netzpunkt",
       "label_de": "Gasspeicher (Gassack)",
       "ungueltig": "0xFFFF",
@@ -385,7 +385,7 @@
       "scale": {
         "kind": "none"
       },
-      "kadenz_s": 5,
+      "kadenz_s": 60,
       "group": "Netzbetreiber",
       "label_de": "Bit 0 Vorgabe gültig · 1 Verbindung steht · 2 Wirkleistung begrenzt · 3 Not-Aus · 4 cos-φ-Vorgabe · 5 Kennlinie",
       "ungueltig": "0xFFFF",
@@ -434,7 +434,7 @@
         "kind": "factor",
         "value": 0.1
       },
-      "kadenz_s": 5,
+      "kadenz_s": 60,
       "group": "Netzbetreiber",
       "label_de": "Wirkleistungsgrenze",
       "ungueltig": "0xFFFF",
@@ -455,7 +455,7 @@
         "kind": "factor",
         "value": 0.001
       },
-      "kadenz_s": 5,
+      "kadenz_s": 60,
       "group": "Netzbetreiber",
       "label_de": "cos-φ-Vorgabe",
       "ungueltig": "0x7FFF",
@@ -475,7 +475,7 @@
       "scale": {
         "kind": "none"
       },
-      "kadenz_s": 5,
+      "kadenz_s": 300,
       "group": "Netzbetreiber",
       "label_de": "seit der letzten Vorgabe",
       "ungueltig": "0xFFFF"
@@ -491,7 +491,7 @@
       "scale": {
         "kind": "none"
       },
-      "kadenz_s": 60,
+      "kadenz_s": 300,
       "group": "Netzbetreiber",
       "label_de": "Vorgaben seit Programmstart",
       "ungueltig": null,
@@ -547,7 +547,7 @@
       "scale": {
         "kind": "none"
       },
-      "kadenz_s": 5,
+      "kadenz_s": 60,
       "group": "Direktvermarkter",
       "label_de": "Bit 0 Abschnitt gültig · 1 Aktivierung · 2 Stopp · 3 bereit gemeldet · 4 aktiv gemeldet",
       "ungueltig": "0xFFFF",
@@ -590,7 +590,7 @@
       "scale": {
         "kind": "none"
       },
-      "kadenz_s": 5,
+      "kadenz_s": 60,
       "group": "Direktvermarkter",
       "label_de": "Sollwert des Direktvermarkters",
       "ungueltig": "0xFFFFFFFF",
@@ -610,7 +610,7 @@
       "scale": {
         "kind": "none"
       },
-      "kadenz_s": 5,
+      "kadenz_s": 300,
       "group": "Direktvermarkter",
       "label_de": "seit der letzten Änderung",
       "ungueltig": "0xFFFF",
@@ -630,7 +630,7 @@
       "scale": {
         "kind": "none"
       },
-      "kadenz_s": 60,
+      "kadenz_s": 300,
       "group": "Direktvermarkter",
       "label_de": "Abrufe seit Programmstart",
       "ungueltig": null,
@@ -652,7 +652,7 @@
       "scale": {
         "kind": "none"
       },
-      "kadenz_s": 5,
+      "kadenz_s": 60,
       "group": "Wirkung",
       "label_de": "wer gerade begrenzt",
       "ungueltig": "0xFFFF",
@@ -709,7 +709,7 @@
       "scale": {
         "kind": "none"
       },
-      "kadenz_s": 5,
+      "kadenz_s": 60,
       "group": "Wirkung",
       "label_de": "Bit 0 gültig · 1 Anlage folgt",
       "ungueltig": "0xFFFF",
@@ -737,7 +737,7 @@
       "scale": {
         "kind": "none"
       },
-      "kadenz_s": 5,
+      "kadenz_s": 60,
       "group": "Wirkung",
       "label_de": "wirksame Grenze",
       "ungueltig": "0xFFFFFFFF",
@@ -757,7 +757,7 @@
       "scale": {
         "kind": "none"
       },
-      "kadenz_s": 5,
+      "kadenz_s": 60,
       "group": "Einheit",
       "label_de": "Zustand der Einheit",
       "ungueltig": "0xFFFF",
@@ -814,7 +814,7 @@
       "scale": {
         "kind": "none"
       },
-      "kadenz_s": 5,
+      "kadenz_s": 60,
       "group": "Einheit",
       "label_de": "Bit 0 Werte gültig · 1 Sollwert gültig · 2 DV bereit · 3 DV aktiv · 4–9 Gründe für „nicht bereit“",
       "ungueltig": "0xFFFF",
@@ -926,7 +926,7 @@
       "scale": {
         "kind": "none"
       },
-      "kadenz_s": 5,
+      "kadenz_s": 60,
       "group": "Einheit",
       "label_de": "Leistung der Einheit",
       "ungueltig": "0x7FFFFFFF",
@@ -946,7 +946,7 @@
       "scale": {
         "kind": "none"
       },
-      "kadenz_s": 5,
+      "kadenz_s": 60,
       "group": "Einheit",
       "label_de": "wirksamer Sollwert der Einheit",
       "ungueltig": "0xFFFFFFFF",
@@ -967,7 +967,7 @@
         "kind": "factor",
         "value": 0.1
       },
-      "kadenz_s": 60,
+      "kadenz_s": 300,
       "group": "Einheit",
       "label_de": "Zählerstand Erzeugung",
       "ungueltig": "0xFFFFFFFF",

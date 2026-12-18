@@ -169,7 +169,7 @@ export interface ErzeugerNachschub {
   ohneVerbindung?: boolean;
 }
 
-/** Ab diesem Alter gilt eine Lesung als veraltet: die Box liefert jeden Wert spätestens alle 60 s (EW-5). */
+/** Ab diesem Alter gilt eine Lesung als veraltet: der jüngste aller Werte kommt spätestens alle 60 s (Leistungen und Zustände; Kopf und Zähler alle 300 s). */
 export const VERALTET_MS = 120_000;
 /** Unter diesem Betrag am Netzpunkt fließt „nichts ins Netz“ (Nulleinspeisung). */
 const NULL_KW = 1;

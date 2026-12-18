@@ -491,6 +491,49 @@ test('fremdes Bild: Befund registerbild_unbekannt als layout_changed, keine Wert
 // Melde-Regel
 // ---------------------------------------------------------------------------
 
+// Auftrag „Registerbild nur bei Aenderung senden": das Totband einer Leistung ist 1 % der Nennleistung,
+// mindestens 500 W - die Nennleistung steht im Bild (p_installiert_kw je Anlage, t_nenn_kw je Einheit).
+test('Totband: 1 % der Nennleistung, mindestens 500 W - je Anlage und je Einheit aus dem Bild', () => {
+  const totbaender = (gelesen) => Object.fromEntries(gelesen.werte
+    .filter((w) => w.klasse === 'schnell').map((w) => [w.punkt, w.totband]));
+  const gore = totbaender(bild.liesErzeugerbild(bilder.gore(), { parameter: { wortfolge: 'big' } }));
+  // 265 kW Anlage: 2 650 W; Einheiten zu je 125 kW: 1 250 W.
+  assert.strictEqual(gore['erzeuger.a.p_nvp_w'], 2650);
+  assert.strictEqual(gore['erzeuger.a.p_erzeugung_w'], 2650);
+  assert.strictEqual(gore['erzeuger.dv.d_soll_w'], 2650);
+  assert.strictEqual(gore['erzeuger.wirkung.p_grenze_w'], 2650);
+  assert.strictEqual(gore['erzeuger.te[1].t_p_ist_w'], 1250);
+  assert.strictEqual(gore['erzeuger.te[3].t_p_soll_w'], 1250);
+  // Was keine Leistung ist, behaelt sein Totband.
+  assert.strictEqual(gore['erzeuger.a.a_alter_s'], 5);
+  assert.strictEqual(gore['erzeuger.a.speicher_fuellstand'], 0.5);
+  assert.strictEqual(gore['erzeuger.nb.n_p_prozent'], 0);
+  // 99 kW Anlage: 990 W; die kleine Einheit (33 kW = 330 W) bleibt beim Minimum.
+  const buettner = totbaender(bild.liesErzeugerbild(bilder.buettner(), { parameter: { wortfolge: 'big' } }));
+  assert.strictEqual(buettner['erzeuger.a.p_erzeugung_w'], 990);
+  assert.strictEqual(buettner['erzeuger.te[1].t_p_ist_w'], 660);
+  assert.strictEqual(buettner['erzeuger.te[2].t_p_ist_w'], 500);
+  // Ohne Nennleistung (0 oder ungueltig = Typ-Maximum) gilt das Minimum; die Einheiten behalten ihre eigene.
+  for (const nenn of [0, 0xffff]) {
+    const woerter = bilder.gore();
+    woerter[21] = nenn;
+    const ohne = totbaender(bild.liesErzeugerbild(woerter, { parameter: { wortfolge: 'big' } }));
+    assert.strictEqual(ohne['erzeuger.a.p_erzeugung_w'], 500, String(nenn));
+    assert.strictEqual(ohne['erzeuger.te[1].t_p_ist_w'], 1250, String(nenn));
+  }
+});
+
+test('totbandVon: ohne bekannte Nennleistung das Minimum, ein Feld ohne Totband keines', () => {
+  const feld = (f) => bild.FELDER.find((x) => x.feld === f);
+  assert.strictEqual(bild.totbandVon(feld('p_erzeugung_w'), 265), 2650);
+  assert.strictEqual(bild.totbandVon(feld('p_erzeugung_w'), 20), 500);
+  for (const unbekannt of [0, -1, null, undefined, NaN]) {
+    assert.strictEqual(bild.totbandVon(feld('p_erzeugung_w'), unbekannt), 500, String(unbekannt));
+  }
+  assert.strictEqual(bild.totbandVon(feld('anlage_zustand'), 265), null);
+  assert.strictEqual(bild.totbandVon(feld('a_alter_s'), 265), 5);
+});
+
 test('Melde-Regel: schnelle Groessen mit Totband, Zustaende bei Aenderung, Zaehler im Takt', () => {
   const m = new ErzeugerMeldung();
   const k = (p) => meldeSchluessel('source:sps', null, p);

@@ -55,6 +55,13 @@ class AnlagensteuerungRegelnTest {
                 new BigDecimal("-500"), "stale"), JETZT);
         assertThat(stale.zustand()).isEqualTo("veraltet");
 
+        AnlagensteuerungDto.Wert zaehler = AnlagensteuerungService.wert(new Jungster("erzeuger.te[1].t_e",
+                JETZT.minusSeconds(300), new BigDecimal("1234"), "good"), JETZT);
+        assertThat(zaehler.zustand()).as("Zähler melden alle 300 s: 300 s alt ist aktuell").isEqualTo("aktuell");
+        AnlagensteuerungDto.Wert zaehlerAlt = AnlagensteuerungService.wert(new Jungster("erzeuger.te[1].t_e",
+                JETZT.minusSeconds(601), new BigDecimal("1234"), "good"), JETZT);
+        assertThat(zaehlerAlt.zustand()).isEqualTo("veraltet");
+
         AnlagensteuerungDto.Wert motor = AnlagensteuerungService.wert(new Jungster("erzeuger.te[2].t_art", JETZT,
                 new BigDecimal("2"), "good"), JETZT);
         assertThat(motor.teNr()).isEqualTo(2);

@@ -43,6 +43,24 @@ class ErzeugerRegisterbildTest {
         assertThat(ErzeugerRegisterbild.FELDER).containsExactlyElementsOf(erwartet);
     }
 
+    /** Frische je Feld: zwei Takte des Katalogs (Takt 60 s oder 300 s), sonst zeigt das Portal Kopf und Zähler als veraltet. */
+    @Test
+    void dieFrischeGrenzeJeFeldIstZweiTakteDesKatalogs() throws Exception {
+        JsonNode quelle = new ObjectMapper().readTree(Files.readString(QUELLE));
+        int langsam = 0;
+        for (JsonNode f : quelle.path("felder")) {
+            long takt = f.path("kadenz_s").asLong();
+            assertThat(takt).as("Takt von %s", f.path("feld").asText()).isIn(60L, 300L);
+            String punkt = f.path("abschnitt").asText().equals(ErzeugerRegisterbild.EINHEIT)
+                    ? "erzeuger.te[1]." + f.path("feld").asText()
+                    : "erzeuger." + f.path("abschnitt").asText() + "." + f.path("feld").asText();
+            assertThat(ErzeugerRegisterbild.aktuellBisS(punkt)).as(punkt).isEqualTo(2 * takt);
+            langsam += takt == 300 ? 1 : 0;
+        }
+        assertThat(langsam).isEqualTo(ErzeugerRegisterbild.LANGSAME_FELDER.size());
+        assertThat(ErzeugerRegisterbild.aktuellBisS("fremd.punkt")).isEqualTo(120);
+    }
+
     @Test
     void dieSchluesselEinesBildsFolgenDerZahlDerEinheiten() {
         List<String> gore = ErzeugerRegisterbild.punkte(3);

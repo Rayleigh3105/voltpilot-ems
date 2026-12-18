@@ -589,10 +589,10 @@ class AnlagensteuerungDbTest {
         });
         Map<String, Object> takt = new java.util.HashMap<>();
         zeilen.forEach(z -> takt.put((String) z.get("point_key"), z.get("cadence_s")));
-        assertThat(takt.get("erzeuger.a.p_erzeugung_w")).isEqualTo(5);
-        assertThat(takt.get("erzeuger.te[2].t_p_ist_w")).isEqualTo(5);
-        assertThat(takt.get("erzeuger.te[2].t_e")).isEqualTo(60);
-        assertThat(takt.get("erzeuger.kopf.programmstand")).isEqualTo(60);
+        assertThat(takt.get("erzeuger.a.p_erzeugung_w")).isEqualTo(60);
+        assertThat(takt.get("erzeuger.te[2].t_p_ist_w")).isEqualTo(60);
+        assertThat(takt.get("erzeuger.te[2].t_e")).isEqualTo(300);
+        assertThat(takt.get("erzeuger.kopf.programmstand")).isEqualTo(300);
         assertThat(root.queryForObject("SELECT count(*) FROM device_measurement_selection_event WHERE device_id = ? "
                 + "AND event_kind = 'selection_requested'", Integer.class, w.box())).isEqualTo(47);
         MeasurementSelectionService.State stand = als(w.tenant(), () -> auswahl.state(w.box()));
@@ -687,10 +687,12 @@ class AnlagensteuerungDbTest {
     }
 
     @Test
-    void reichtDasBudgetNichtWirdNachBildreihenfolgeGewaehltUndDasAusgelasseneProtokolliert() {
+    void auchDasBildMitZehnEinheitenPasstMitDemTaktDesKatalogsInsBudget() {
         Welt w = welt("Erzeuger-Budget");
         faehig(w.box());
-        // Zehn Einheiten: 26 + 10 × 7 Punkte wären 723 Messwerte je Minute, die Grenze ist 600.
+        // Zehn Einheiten: 26 + 10 × 7 = 96 Punkte. Mit dem Takt 60 s (Leistungen, Zustände) und 300 s (Kopf, Zähler)
+        // sind das 78 × 1 + 18 × 0,2 = 81,6 Messwerte je Minute, weit unter der Grenze von 600. Mit dem früheren
+        // Takt 5 s waren es 723 und das Bild passte nur bis zur Einheit 7.
         List<AnlagensteuerungDto.NeueEinheit> zehn = IntStream.rangeClosed(1, 10)
                 .mapToObj(n -> new AnlagensteuerungDto.NeueEinheit(n, "pv_wechselrichter", "WR " + n, null, null, null,
                         null)).toList();
@@ -700,24 +702,10 @@ class AnlagensteuerungDbTest {
                 "sub-einrichter"));
 
         List<String> gewaehlt = zeilen(w.box(), s.entityId()).stream().map(z -> (String) z.get("point_key")).toList();
-        // Bildreihenfolge: alle festen Abschnitte (mit der Erzeugung der Anlage) und die Einheiten 1 … 7 ganz.
-        assertThat(gewaehlt).containsAll(ErzeugerRegisterbild.punkte(7)).hasSize(83);
+        assertThat(gewaehlt).containsExactlyElementsOf(ErzeugerRegisterbild.punkte(10));
         MeasurementSelectionService.State stand = als(w.tenant(), () -> auswahl.state(w.box()));
         assertThat(stand.volumeEstimate().hardRejected()).isFalse();
-        assertThat(stand.volumeEstimate().samplesPerMinute()).isEqualTo(600.0);
-
-        // Nie still nichts: das Protokoll nennt jeden ausgelassenen Punkt mit seinem Grund.
-        JsonNode neu = protokoll(w, w.box()).get(0);
-        assertThat(neu.path("angefragt").asInt()).isEqualTo(96);
-        assertThat(neu.path("gewaehlt").asInt()).isEqualTo(83);
-        assertThat(neu.path("ausgelassen")).hasSize(13)
-                .allSatisfy(a -> assertThat(a.path("grund").asText()).isEqualTo("budget"));
-        assertThat(neu.path("ausgelassen").get(0).path("point_key").asText()).isEqualTo("erzeuger.te[8].t_p_ist_w");
-        assertThat(AenderungSatz.satz("datenquelle", "messwerte_ausgewaehlt", null, neu, null))
-                .isEqualTo("Messwerte für die Box ausgewählt: 83 von 96, 13 ausgelassen (Messwertbudget)");
-        // Und nur einmal: das Nachholen versucht es für diese Box nicht wieder.
-        assertThat(messplan.nachholen()).doesNotContain(w.box());
-        assertThat(protokoll(w, w.box())).hasSize(1);
+        assertThat(stand.volumeEstimate().samplesPerMinute()).isEqualTo(81.6);
     }
 
     private static AnlagensteuerungDto.Anlegen mitNetz(AnlagensteuerungDto.Anlegen a,

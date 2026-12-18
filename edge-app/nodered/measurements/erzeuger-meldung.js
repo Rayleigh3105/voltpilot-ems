@@ -7,11 +7,13 @@
  * `erzeuger-registerbild.js` FELDER):
  *
  * - `schnell` (Leistungen, Vorgaben, wirksame Grenze): sobald sich der Wert um mehr als das
- *   Totband des Felds bewegt (Totband 0 = jede Aenderung), spaetestens nach `cadence_s`.
+ *   Totband des Felds bewegt (Totband 0 = jede Aenderung), spaetestens nach `cadence_s`. Das
+ *   Totband der Leistungen ist 1 % der Nennleistung (je Anlage und je Einheit aus dem Bild),
+ *   mindestens 500 W (`totbandVon` in `erzeuger-registerbild.js`).
  * - `zustand` (Zustaende, Bitfelder, Kennzahlen der Anlage): bei jeder Aenderung, spaetestens
  *   nach `cadence_s` - der Cloud-Wechsel `state_change`/`bitfield_change` braucht jede Aenderung.
- * - `zaehler` (Vorgaben-Zaehler, „seit", Zaehlerstand): im Takt der Auswahl (`cadence_s`; fuer die
- *   Zaehler nennt der Katalog 60 s). Ein verpasster Wechsel steckt im Zaehler.
+ * - `zaehler` (Vorgaben-Zaehler, „seit", Zaehlerstand): im Takt der Auswahl (`cadence_s`; fuer Kopf
+ *   und Zaehler nennt der Katalog 300 s, fuer alles andere 60 s). Ein verpasster Wechsel steckt im Zaehler.
  *
  * `cadence_s` der Auswahl ist damit der LAENGSTE Abstand zweier Werte, nicht der Lesetakt.
  * Eine neue Qualitaet wird immer sofort gesendet; ein Wert, der verschwindet (ungueltig, nicht
