@@ -4321,6 +4321,73 @@ class AdminApiTest {
                 + ", 96 FROM generate_series(1, 10) g");
     }
 
+    /**
+     * Module (VOE-156, Teil kunde-anlegen), Ende zu Ende gegen echtes Keycloak: die Plattform-Verwaltung legt einen
+     * Kunden mit Basis und Modulen an, liest, bucht und kündigt zu einem Tag; ein Kunden-Token bekommt auf jeder
+     * dieser Routen 403 und kann nichts buchen.
+     */
+    @Test
+    void nurDiePlattformVerwaltungLegtMitModulenAnBuchtUndKuendigt() {
+        String admin = token("admin", "admin");
+        ResponseEntity<Map<String, Object>> angelegt = rest.exchange(url("/api/v1/admin/tenants"), HttpMethod.POST,
+                new HttpEntity<>(Map.of("name", "Modulwerk GmbH", "basis", "basis-industrie",
+                        "module", List.of("messstellen-berichte", "alarme")), bearer(admin)),
+                new ParameterizedTypeReference<>() {});
+        assertThat(angelegt.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        assertThat(angelegt.getBody()).containsEntry("segment", "CI");
+        String id = (String) angelegt.getBody().get("id");
+
+        Map<String, Object> stand = modulStand(admin, id);
+        assertThat(stand).containsEntry("basis", "basis-industrie");
+        assertThat(((List<Map<String, Object>>) stand.get("buchungen")))
+                .extracting(b -> b.get("modul")).containsExactlyInAnyOrder("messstellen-berichte", "alarme");
+        assertThat(((List<Map<String, Object>>) stand.get("buchungen"))).allSatisfy(
+                b -> assertThat(b.get("gebuchtVon")).isNotNull());
+        assertThat((List<String>) stand.get("buchbar")).contains("energiemanagement");
+
+        ResponseEntity<Map<String, Object>> gebucht = rest.exchange(url("/api/v1/admin/tenants/" + id + "/module"),
+                HttpMethod.POST, new HttpEntity<>(Map.of("modul", "energiemanagement"), bearer(admin)),
+                new ParameterizedTypeReference<>() {});
+        assertThat(gebucht.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(rest.exchange(url("/api/v1/admin/tenants/" + id + "/module"), HttpMethod.POST,
+                new HttpEntity<>(Map.of("modul", "energiemanagement"), bearer(admin)), String.class).getStatusCode())
+                .as("doppelt buchen").isEqualTo(HttpStatus.CONFLICT);
+        assertThat(rest.exchange(url("/api/v1/admin/tenants/" + id + "/module"), HttpMethod.POST,
+                new HttpEntity<>(Map.of("modul", "strings-anomalien"), bearer(admin)), String.class).getStatusCode())
+                .as("nicht fertig").isEqualTo(HttpStatus.CONFLICT);
+
+        String ende = java.time.LocalDate.now(java.time.ZoneId.of("Europe/Berlin")).plusDays(20).toString();
+        ResponseEntity<Map<String, Object>> gekuendigt = rest.exchange(
+                url("/api/v1/admin/tenants/" + id + "/module/energiemanagement/kuendigen"), HttpMethod.POST,
+                new HttpEntity<>(Map.of("endetAm", ende), bearer(admin)), new ParameterizedTypeReference<>() {});
+        assertThat(gekuendigt.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(((List<Map<String, Object>>) gekuendigt.getBody().get("buchungen")))
+                .filteredOn(b -> "energiemanagement".equals(b.get("modul")))
+                .singleElement().satisfies(b -> assertThat(b.get("endetAm")).isEqualTo(ende));
+
+        // Der Kunde selbst: 403 auf Lesen, Buchen, Kündigen und Anlegen mit Modulen.
+        String kunde = token("demo", "demo");
+        String basis = url("/api/v1/admin/tenants/" + id + "/module");
+        assertThat(rest.exchange(basis, HttpMethod.GET, new HttpEntity<>(bearer(kunde)), String.class)
+                .getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(rest.exchange(basis, HttpMethod.POST, new HttpEntity<>(Map.of("modul", "ladepark"), bearer(kunde)),
+                String.class).getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(rest.exchange(basis + "/alarme/kuendigen", HttpMethod.POST,
+                new HttpEntity<>(Map.of("endetAm", ende), bearer(kunde)), String.class).getStatusCode())
+                .isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(rest.exchange(url("/api/v1/admin/tenants"), HttpMethod.POST,
+                new HttpEntity<>(Map.of("name", "Schwarzbucher", "basis", "basis-industrie", "module", List.of("alarme")),
+                        bearer(kunde)), String.class).getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+    }
+
+    @SuppressWarnings("unchecked")
+    private Map<String, Object> modulStand(String token, String tenantId) {
+        ResponseEntity<Map<String, Object>> res = rest.exchange(url("/api/v1/admin/tenants/" + tenantId + "/module"),
+                HttpMethod.GET, new HttpEntity<>(bearer(token)), new ParameterizedTypeReference<>() {});
+        assertThat(res.getStatusCode()).isEqualTo(HttpStatus.OK);
+        return res.getBody();
+    }
+
     private Map<String, Object> createTenant(String token, String name, String segment) {
         ResponseEntity<Map<String, Object>> res = rest.exchange(
                 url("/api/v1/admin/tenants"), HttpMethod.POST,

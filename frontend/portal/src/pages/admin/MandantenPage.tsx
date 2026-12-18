@@ -12,7 +12,7 @@ import { StartpasswortAnzeige } from '../../components/StartpasswortAnzeige';
 import { AufklapperKarte } from '../../components/AufklapperKarte';
 import { benutzerApi, benutzerFehler, KUNDENROLLEN, unternehmensrolle, type BenutzerAnlage, type BenutzerEintrag } from '../../benutzer';
 import { ROLLE_BESCHREIBUNG } from '../../components/BenutzerEinladen';
-import { ApiError, ablehnungCode, api, neueAnfrageKennung, type SelbstauskunftKundenbereichBeendet, type SelbstauskunftStandort, type Site } from '../../api';
+import { ApiError, ablehnungCode, api, type SelbstauskunftKundenbereichBeendet, type SelbstauskunftStandort, type Site } from '../../api';
 import {
   anlagenBoxenZeilen,
   datumDe,
@@ -30,10 +30,15 @@ import type { AdminFleetSite } from '../../admin/fleetApi';
 import {
   adminApi,
   type AdminUser,
+  type ModulStand,
   type Tenant,
   type TenantOffboardingReport,
 } from '../../admin/adminApi';
 import { KundeLoeschenDialog } from './KundeLoeschenDialog';
+import { NeuerKundeFormular } from './NeuerKundeFormular';
+import { ModuleKarte, moduleZahl } from './ModuleKarte';
+import { basisFuerSegment } from '../../modulKatalog';
+import { basisName } from '../../modulTexte';
 import { CreateSiteDrawer } from '../../components/CreateSiteDrawer';
 import { EmptyState, ErrorState, TableSkeleton, TextSkeleton } from '../../components/States';
 import { AdminPageHead } from './AdminPageHead';
@@ -282,6 +287,19 @@ function KundenlisteSeite({
         </div>
       )}
 
+      {neuOffen && (
+        <NeuerKundeFormular
+          tenants={tenants}
+          onAbbrechen={() => setNeuOffen(false)}
+          onAngelegt={(t) => {
+            setNeuOffen(false);
+            onReloadTenants();
+            // Der nächste Schritt (erster Kundenadministrator, Anlage) steht in der Akte.
+            onOeffnen(t);
+          }}
+        />
+      )}
+
       {!neuOffen && (
         <Input
           type="search"
@@ -328,24 +346,12 @@ function KundenlisteSeite({
               </tr>
             </thead>
             <tbody>
-              {neuOffen && (
-                <NeuerKundeZeile
-                  tenants={tenants}
-                  onAbbrechen={() => setNeuOffen(false)}
-                  onAngelegt={(t) => {
-                    setNeuOffen(false);
-                    onReloadTenants();
-                    // Der nächste Schritt (erster Kundenadministrator, Anlage) steht in der Akte.
-                    onOeffnen(t);
-                  }}
-                />
-              )}
               {gefiltert.map((z) => (
                 <tr key={z.tenant.id} className="clickable" onClick={() => onOeffnen(z.tenant)}>
                   <td data-label="Kunde" data-zeile="haupt">
                     <span className="vp-kundenliste-name">
                       <b>{z.tenant.name}</b>
-                      <Badge variant="tint">{segmentLabel(z.tenant.segment)}</Badge>
+                      <Badge variant="tint">{basisName(basisFuerSegment(z.tenant.segment))}</Badge>
                     </span>
                   </td>
                   {/* Am Telefon stehen die drei Zahlen als EINE Zeile unter dem Namen statt drei Etikett-Zeilen. */}
@@ -414,100 +420,6 @@ function KundenlisteSeite({
   );
 }
 
-/**
- * Die Eingabezeile „Neuer Kunde" - inline in der Liste statt eines Fensters (E1 = A).
- *
- * Doppelter Kunde (Befund vp-kundenakte-fremde-personen, Punkt 5): je Formular EINE Anfrage-Kennung
- * (B3) - ein Doppelklick oder das Wiederholen nach einem Netzfehler legt nie zweimal an. Ein Name,
- * den es schon gibt, warnt vor dem Anlegen (Namen sind bewusst nicht eindeutig - zwei Privatkunden
- * dürfen gleich heißen - aber ein Versehen soll sich nicht wie in der Live-Liste verdoppeln).
- */
-function NeuerKundeZeile({
-  tenants,
-  onAbbrechen,
-  onAngelegt,
-}: {
-  tenants: Tenant[];
-  onAbbrechen: () => void;
-  onAngelegt: (t: Tenant) => void;
-}) {
-  const [name, setName] = useState('');
-  const [segment, setSegment] = useState('CI');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [kennung] = useState(() => neueAnfrageKennung());
-  const laeuft = useRef(false);
-
-  const gleicherName = useMemo(() => {
-    const n = name.trim().toLowerCase();
-    return n !== '' && tenants.some((t) => t.name.trim().toLowerCase() === n);
-  }, [name, tenants]);
-
-  async function anlegen() {
-    if (!name.trim() || laeuft.current) return;
-    laeuft.current = true;
-    setBusy(true);
-    setError(null);
-    try {
-      const t = await adminApi.createTenant({ name: name.trim(), segment }, kennung);
-      onAngelegt(t);
-    } catch (e) {
-      setError(
-        e instanceof ApiError && e.status === 409
-          ? 'Ein Kunde mit diesem Namen existiert bereits.'
-          : 'Der Kunde konnte nicht angelegt werden. Bitte versuch es erneut.',
-      );
-    } finally {
-      laeuft.current = false;
-      setBusy(false);
-    }
-  }
-
-  return (
-    <tr className="vp-kunden-neu-zeile">
-      <td colSpan={2}>
-        <Input
-          aria-label="Name des neuen Kunden"
-          placeholder="z. B. Stadtwerke Musterstadt"
-          value={name}
-          autoFocus
-          onChange={(e: React.ChangeEvent<HTMLInputElement>) => setName(e.target.value)}
-          // Bei gleichem Namen legt nur der ausdrückliche Knopf „Trotzdem anlegen" an -
-          // ein blindes Enter soll die Warnung nicht überspringen.
-          onKeyDown={(e: React.KeyboardEvent) => { if (e.key === 'Enter' && !gleicherName) void anlegen(); if (e.key === 'Escape') onAbbrechen(); }}
-        />
-        {gleicherName && (
-          <p className="vp-note" role="status" style={{ margin: 'var(--vp-space-2) 0 0' }}>
-            Einen Kunden mit diesem Namen gibt es schon. Zwei Kunden dürfen gleich heißen -
-            prüf aber, ob du nicht den vorhandenen meinst.
-          </p>
-        )}
-      </td>
-      <td colSpan={2}>
-        <VpPicker
-          id="neuer-kunde-segment"
-          ariaLabel="Segment"
-          options={[
-            { value: 'CI', label: segmentLabel('CI') },
-            { value: 'B2C', label: segmentLabel('B2C') },
-          ]}
-          value={segment}
-          onChange={setSegment}
-        />
-      </td>
-      <td colSpan={2} style={{ textAlign: 'right' }}>
-        <Button variant="ghost" size="sm" onClick={onAbbrechen} disabled={busy}>Abbrechen</Button>{' '}
-        <Button variant="primary" size="sm" onClick={() => void anlegen()} disabled={busy || !name.trim()}>
-          {busy ? 'Wird angelegt…' : gleicherName ? 'Trotzdem anlegen' : 'Anlegen'}
-        </Button>
-      </td>
-      {error && (
-        <td colSpan={6} className="vp-alert vp-alert-err" style={{ marginTop: 'var(--vp-space-2)' }}>{error}</td>
-      )}
-    </tr>
-  );
-}
-
 function KundenaktePage({
   tenant,
   onClose,
@@ -555,8 +467,21 @@ function KundenaktePage({
   const [vertragBusy, setVertragBusy] = useState(false);
   const [vertragError, setVertragError] = useState<string | null>(null);
   const [loeschenDialog, setLoeschenDialog] = useState(false);
+  // VOE-156: Paket und Module laden getrennt vom Rest - scheitern sie, bleibt die Akte benutzbar.
+  const [modulStand, setModulStand] = useState<ModulStand | null | 'fehler'>(null);
+
+  async function modulNeuLaden() {
+    try {
+      const stand = await adminApi.modulStand(tenant.id);
+      // Eine Antwort ohne Buchungsliste ist kein Stand: ehrlicher Fehler statt eines Absturzes der Akte.
+      setModulStand(Array.isArray(stand?.buchungen) ? stand : 'fehler');
+    } catch {
+      setModulStand('fehler');
+    }
+  }
 
   async function reload() {
+    void modulNeuLaden();
     setError(null);
     setLoadError(null);
     try {
@@ -776,8 +701,9 @@ function KundenaktePage({
                   {vertragsende === undefined ? null : <Badge variant={zustand.ton} dot>{zustand.text}</Badge>}
                 </p>
                 <p className="vp-kundenakte-unter">
-                  {tenant.betriebsart == null ? 'Automatisch' : betriebsartLabel(tenant.betriebsart)}
-                  {' · Tarif '}{tenant.plan.toUpperCase()}
+                  {basisName(basisFuerSegment(tenant.segment))}
+                  {modulStand != null && modulStand !== 'fehler' && ` · ${moduleZahl(modulStand)} ${moduleZahl(modulStand) === 1 ? 'Modul' : 'Module'}`}
+                  {tenant.betriebsart != null && ` · ${betriebsartLabel(tenant.betriebsart)}`}
                   {' · seit '}{datumKurz(tenant.createdAt)}
                 </p>
               </>
@@ -808,6 +734,16 @@ function KundenaktePage({
         {error && <div className="vp-alert vp-alert-err" role="alert">{error}</div>}
 
         <div className="vp-kundenakte-spalten">
+          <div className="vp-kundenakte-hauptspalte">
+          <ModuleKarte
+            tenantId={tenant.id}
+            tenantName={tenant.name}
+            seit={tenant.createdAt.slice(0, 10)}
+            stand={modulStand}
+            onStand={setModulStand}
+            schreibbar={vertragsende === null}
+            onNeuLaden={() => void modulNeuLaden()}
+          />
           <Card padding="lg" radius="lg" className="vp-mandant-karte vp-kundenakte-personen">
             <div className="vp-section-head">
               <h2>Personen {personen ? `(${personen.length})` : ''}</h2>
@@ -921,6 +857,7 @@ function KundenaktePage({
               />
             )}
           </Card>
+          </div>
 
           <div className="vp-kundenakte-nebenspalte">
             <AufklapperKarte icon="cpu" titel="Anlagen und Boxen" className="vp-mandant-karte"

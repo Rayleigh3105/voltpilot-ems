@@ -166,6 +166,30 @@ class RegistrationApiTest {
         assertThat(device.getBody()).containsEntry("status", "claimed");
     }
 
+    /**
+     * Module (VOE-156, Teil kunde-anlegen): wer sich selbst registriert, startet in der passenden Basis - ein
+     * Unternehmen in Basis Industrie, ein Zuhause (und eine ältere Anmeldung ohne die Frage) in Basis Zuhause -
+     * ohne ein gebuchtes Modul.
+     */
+    @Test
+    void selbstRegistrierteStartenInDerPassendenBasis() {
+        for (String[] f : new String[][] {
+                {"unternehmen", "Werk Selbst GmbH", "werk-selbst@example.com", "basis-industrie"},
+                {"zuhause", "Familie Selbst", "familie-selbst@example.com", "basis-zuhause"},
+                {null, "Ohne Frage", "ohne-frage@example.com", "basis-zuhause"}}) {
+            Map<String, Object> body = new java.util.HashMap<>(Map.of("name", f[1], "email", f[2], "password", "selbst-pw-123456"));
+            if (f[0] != null) {
+                body.put("zweck", f[0]);
+            }
+            assertThat(rest.exchange(url("/api/v1/registration"), HttpMethod.POST,
+                    json(body, "198.51.100.77"), String.class).getStatusCode()).isEqualTo(HttpStatus.CREATED);
+            ResponseEntity<Map<String, Object>> ctx = rest.exchange(url("/api/v1/tenant-context"), HttpMethod.GET,
+                    new HttpEntity<>(bearer(publicClientToken(f[2], "selbst-pw-123456"))),
+                    new ParameterizedTypeReference<>() {});
+            assertThat(ctx.getBody()).containsEntry("basis", f[3]).containsEntry("gebuchteModule", List.of());
+        }
+    }
+
     // ---- (2) duplicate email -> 409, and no orphan tenant --------------------
 
     @Test

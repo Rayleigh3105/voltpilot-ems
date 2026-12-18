@@ -8,6 +8,8 @@ import com.voltpilot.api.admin.KeycloakAdminClient.KeycloakUser;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.voltpilot.api.kundenbereich.KundenbereichLoeschService;
+import com.voltpilot.api.modul.ModulAkteur;
+import com.voltpilot.api.modul.ModulBuchungService;
 import com.voltpilot.api.kundenbereich.KundenbereichLoeschlaufRepository;
 import com.voltpilot.api.repo.AdminEnrollmentRepository;
 import com.voltpilot.api.repo.AdminProvisionedDeviceRepository;
@@ -89,13 +91,15 @@ public class AdminController {
     private final ObjectMapper json;
     private final AdminAnfrageKennungen anfrageKennungen;
     private final AnfrageKennungen fingerabdrucke;
+    private final ModulBuchungService module;
 
     public AdminController(TenantRepository tenants, AdminSiteRepository sites,
             AdminProvisionedDeviceRepository provisionedDevices,
             AdminEnrollmentRepository enrollments, KeycloakAdminClient keycloak,
             BenutzerService benutzer,
             AdminBenutzerService adminBenutzer, KundenbereichLoeschService loeschService, ObjectMapper json,
-            AdminAnfrageKennungen anfrageKennungen, AnfrageKennungen fingerabdrucke) {
+            AdminAnfrageKennungen anfrageKennungen, AnfrageKennungen fingerabdrucke,
+            ModulBuchungService module) {
         this.tenants = tenants;
         this.sites = sites;
         this.provisionedDevices = provisionedDevices;
@@ -107,6 +111,7 @@ public class AdminController {
         this.json = json;
         this.anfrageKennungen = anfrageKennungen;
         this.fingerabdrucke = fingerabdrucke;
+        this.module = module;
     }
 
     // ---- tenants -------------------------------------------------------------
@@ -132,11 +137,40 @@ public class AdminController {
         String kennung = AnfrageKennungen.kennung(anfrageKopf);
         if (kennung == null) {
             return ResponseEntity.status(HttpStatus.CREATED)
-                    .body(tenants.create(request.name(), request.segmentOrDefault()));
+                    .body(anlegen(request, caller));
         }
         return anfrageKennungen.einmal(caller.getSubject(), ROUTE_KUNDE_ANLEGEN, kennung,
-                fingerabdrucke.fingerabdruck(request), HttpStatus.CREATED,
-                () -> tenants.create(request.name(), request.segmentOrDefault()));
+                fingerabdrucke.fingerabdruck(request), HttpStatus.CREATED, () -> anlegen(request, caller));
+    }
+
+    private TenantDto anlegen(CreateTenantRequest request, Jwt caller) {
+        return module.anlegen(request.name(), request.segment(), request.basis(), request.module(),
+                ModulAkteur.name(caller));
+    }
+
+    // ---- Module (VOE-156): nur die Plattform-Verwaltung bucht --------------------------
+
+    @GetMapping("/tenants/{tenantId}/module")
+    public ModulBuchungService.Stand moduleDesKunden(@PathVariable UUID tenantId) {
+        return module.stand(tenantId);
+    }
+
+    @PostMapping("/tenants/{tenantId}/module")
+    public ModulBuchungService.Stand modulBuchen(@PathVariable UUID tenantId,
+            @Valid @RequestBody ModulBuchenRequest request, @AuthenticationPrincipal Jwt caller) {
+        return module.buchen(tenantId, request.modul(), ModulAkteur.name(caller));
+    }
+
+    @PostMapping("/tenants/{tenantId}/module/{modul}/kuendigen")
+    public ModulBuchungService.Stand modulKuendigen(@PathVariable UUID tenantId, @PathVariable String modul,
+            @Valid @RequestBody ModulKuendigenRequest request) {
+        return module.kuendigen(tenantId, modul, request.endetAm());
+    }
+
+    public record ModulBuchenRequest(@jakarta.validation.constraints.NotBlank String modul) {
+    }
+
+    public record ModulKuendigenRequest(@jakarta.validation.constraints.NotNull java.time.LocalDate endetAm) {
     }
 
     /** Update a tenant's master data (name/segment/betriebsart - U0 shell frame). */

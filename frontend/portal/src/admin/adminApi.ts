@@ -62,6 +62,28 @@ export interface AdminUser {
 export interface CreateTenantInput {
   name: string;
   segment?: string;
+  /** VOE-156: die Basis des Kunden (folgt dem Segment) und die Module, die er von Anfang an gebucht hat. */
+  basis?: 'basis-zuhause' | 'basis-industrie';
+  module?: string[];
+}
+
+/** Ein Buchungszeitraum eines Moduls: `endetAm` ist der LETZTE Tag, an dem es gilt (null = läuft weiter). */
+export interface ModulBuchung {
+  id: string;
+  modul: string;
+  gebuchtAb: string;
+  endetAm: string | null;
+  gebuchtVon: string;
+  angelegtAt: string;
+}
+
+/** Was die Kundenakte zu Paket und Modulen braucht: Basis, jeder Zeitraum und was sich zubuchen lässt. */
+export interface ModulStand {
+  basis: 'basis-zuhause' | 'basis-industrie' | null;
+  /** Der heutige Betriebstag (Europe/Berlin), nach dem der Server „läuft noch" rechnet. */
+  heute: string;
+  buchungen: ModulBuchung[];
+  buchbar: string[];
 }
 
 export interface CreateUserInput {
@@ -612,6 +634,21 @@ export const adminApi = {
       method: 'POST',
       body: JSON.stringify(input),
       ...(kennung ? { headers: { [ANFRAGE_KENNUNG_KOPF]: kennung } } : {}),
+    }),
+
+  modulStand: (tenantId: string) => request<ModulStand>(`/api/v1/admin/tenants/${tenantId}/module`),
+
+  modulBuchen: (tenantId: string, modul: string) =>
+    request<ModulStand>(`/api/v1/admin/tenants/${tenantId}/module`, {
+      method: 'POST',
+      body: JSON.stringify({ modul }),
+    }),
+
+  /** `endetAm` (JJJJ-MM-TT) ist der letzte Tag, an dem das Modul noch gilt. */
+  modulKuendigen: (tenantId: string, modul: string, endetAm: string) =>
+    request<ModulStand>(`/api/v1/admin/tenants/${tenantId}/module/${encodeURIComponent(modul)}/kuendigen`, {
+      method: 'POST',
+      body: JSON.stringify({ endetAm }),
     }),
 
   updateTenant: (tenantId: string, input: UpdateTenantInput) =>

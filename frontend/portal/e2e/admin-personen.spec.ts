@@ -245,7 +245,10 @@ for (const breite of [DESKTOP, PHONE]) {
     await page.waitForSelector('.vp-kundenakte');
 
     await expect(page.getByText('Verwaiste Person')).toBeVisible();
-    await page.getByRole('button', { name: 'Aktionen für Verwaiste Person' }).click();
+    const aktionen = page.getByRole('button', { name: 'Aktionen für Verwaiste Person' });
+    // Mittig statt am unteren Rand: das Menü klappt nach unten auf und läge sonst unter der Leiste am Handy.
+    await aktionen.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+    await aktionen.click();
     // Nur Löschen: Bearbeiten/Startpasswort/Deaktivieren brauchen das Konto, das es nicht mehr gibt.
     await expect(page.getByRole('menuitem')).toHaveCount(1);
     await page.getByRole('menuitem', { name: 'Löschen' }).click();

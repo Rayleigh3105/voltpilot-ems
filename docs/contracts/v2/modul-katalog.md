@@ -18,3 +18,14 @@ Er nennt die Basen, die zehn Module mit Abhängigkeit (`braucht`), Zielgruppe (`
 `docs/contracts/v2/modul-katalog.json` (Vertrag), `services/api/src/main/resources/modul/modul-katalog.json` (Server), `frontend/portal/src/modul-katalog.json` (Portal-Image ohne `docs/`).
 `ModulKatalogTest` und `modulKatalog.sync.test.ts` halten sie gleich und prüfen, dass jedes Recht und jede Anwendung genau einmal vorkommt.
 Neues Recht oder neue Anwendung: Eintrag im Katalog zusammen mit der Quelle ergänzen, sonst brechen beide Tests.
+
+## Anlegen, buchen und kündigen (nur Plattform-Verwaltung)
+
+Alle drei Wege liegen unter `/api/v1/admin` und verlangen `platform-admin`; ein Kunden-Token bekommt 403, die App-Rolle hat auf `tenant_modul` nur SELECT.
+
+- `POST /tenants` nimmt zusätzlich `basis` (`basis-zuhause` oder `basis-industrie`) und `module` (Kennungen). Die Basis setzt das Segment; widersprechen sich `segment` und `basis`, gilt 400. Kunde und Buchungen entstehen in einer Transaktion: eine unzulässige Auswahl legt keinen Kunden an. Ohne beide Felder bleibt es wie vorher.
+- `GET /tenants/{id}/module` liefert `basis`, den Betriebstag `heute`, jeden Buchungszeitraum (`modul`, `gebuchtAb`, `endetAm`, `gebuchtVon`) und die `buchbar`en Module.
+- `POST /tenants/{id}/module` (`{modul}`) bucht ab heute. 409, wenn das Modul schon läuft (auch gekündigt bis zu seinem Enddatum), nicht fertig oder nicht für die Basis ist oder ein `braucht` fehlt.
+- `POST /tenants/{id}/module/{modul}/kuendigen` (`{endetAm}`) setzt den letzten Tag, heute oder später; so lässt sich ein Enddatum auch ändern. 409, wenn ein anderes laufendes Modul es braucht und länger läuft.
+- `gebuchtVon` ist der Anzeigename der buchenden Person aus dem Token.
+- Wer sich selbst registriert, bekommt die Basis aus dem Segment: Unternehmen Industrie, Zuhause (und ohne Antwort) Zuhause, ohne gebuchtes Modul.

@@ -16,6 +16,9 @@ const wiederaufnehmenMandant = vi.fn();
 const benutzerListe = vi.fn();
 const fleet = vi.fn();
 const createTenant = vi.fn();
+const modulStand = vi.fn();
+const modulBuchen = vi.fn();
+const modulKuendigen = vi.fn();
 const deleteTenant = vi.fn();
 // vp-kunde-sofort-loeschen-mit-daten: die Datenauskunft für den Löschdialog - gibt nie vor, ob gelöscht werden darf.
 const kundeLoeschbarkeit = vi.fn();
@@ -43,6 +46,9 @@ vi.mock('../../admin/adminApi', () => ({
     createPerson: (...a: unknown[]) => createPerson(...a),
     createSite: vi.fn(),
     createTenant: (...a: unknown[]) => createTenant(...a),
+    modulStand: (...a: unknown[]) => modulStand(...a),
+    modulBuchen: (...a: unknown[]) => modulBuchen(...a),
+    modulKuendigen: (...a: unknown[]) => modulKuendigen(...a),
     updateTenant: vi.fn(),
     deleteTenant: (...a: unknown[]) => deleteTenant(...a),
     beendenMandant: (...a: unknown[]) => beendenMandant(...a),
@@ -78,9 +84,15 @@ beforeEach(() => {
     folgen: { anlagen: 0, boxen: [], personen: 0 },
   });
   deleteTenant.mockReset();
+  modulStand.mockReset().mockResolvedValue(KEIN_MODUL);
+  modulBuchen.mockReset();
+  modulKuendigen.mockReset();
   // Kein laufender Zug beim Öffnen des Dialogs (404 wie der Server ohne je einen Lauf).
   kundeLoeschlauf.mockReset().mockRejectedValue(Object.assign(new Error('Kein Löschzug'), { status: 404 }));
 });
+
+/** Paket und Module eines Kunden ohne gebuchtes Modul; „heute“ ist ein fester Betriebstag. */
+const KEIN_MODUL = { basis: 'basis-industrie', heute: '2027-01-12', buchungen: [], buchbar: ['alarme', 'messstellen-berichte'] };
 
 const TENANT = {
   id: 't-1',
@@ -595,11 +607,37 @@ describe('MandantenPage - die Kundenliste', () => {
     expect(zeile.querySelector('td[data-label="Zustand"]')).toHaveTextContent('aktiv');
   });
 
-  it('fügt „Neuer Kunde" als Eingabezeile ein, ohne ein Fenster zu öffnen', async () => {
+  it('öffnet „Neuer Kunde" als Karte über der Liste, ohne ein Fenster zu öffnen', async () => {
     render(<MandantenPage tenants={[TENANT]} onReloadTenants={vi.fn()} onJumpToTenant={vi.fn()} />);
     fireEvent.click(await screen.findByRole('button', { name: 'Neuer Kunde' }));
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(screen.getByLabelText('Name des neuen Kunden')).toBeInTheDocument();
+    expect(screen.getByLabelText('Name')).toBeInTheDocument();
+  });
+
+  it('zeigt in der Kopfzeile der Akte Basis und Zahl der Module statt des Tarifs', async () => {
+    modulStand.mockResolvedValue({
+      basis: 'basis-industrie', heute: '2027-01-12', buchbar: [],
+      buchungen: [
+        { id: 'b1', modul: 'alarme', gebuchtAb: '2027-01-04', endetAm: null, gebuchtVon: 'Lena Voss', angelegtAt: '2027-01-04T08:00:00Z' },
+        { id: 'b2', modul: 'ladepark', gebuchtAb: '2027-01-04', endetAm: '2027-01-31', gebuchtVon: 'Lena Voss', angelegtAt: '2027-01-04T08:00:00Z' },
+        { id: 'b3', modul: 'messstellen-berichte', gebuchtAb: '2026-05-01', endetAm: '2026-12-31', gebuchtVon: 'Lena Voss', angelegtAt: '2026-05-01T08:00:00Z' },
+      ],
+    });
+    listUsers.mockResolvedValue([USER]);
+    listSites.mockResolvedValue([]);
+    selbstauskunft.mockResolvedValue({ kundenbereich: { id: 't-1', name: TENANT.name, beendet: null } });
+    render(<MandantenPage tenants={[TENANT]} onReloadTenants={vi.fn()} onJumpToTenant={vi.fn()} />);
+    fireEvent.click(await screen.findByRole('button', { name: `Details zu ${TENANT.name}` }));
+    expect(await screen.findByText(/Basis Industrie · 2 Module · seit/)).toBeInTheDocument();
+    expect(screen.queryByText(/Tarif/)).toBeNull();
+    expect(screen.getByRole('heading', { name: 'Paket und Module' })).toBeInTheDocument();
+  });
+
+  it('die Kundenliste nennt je Kunde die Basis statt des Segments', async () => {
+    render(<MandantenPage tenants={[TENANT, { ...TENANT, id: 't-2', name: 'Solarhof', segment: 'B2C' }]} onReloadTenants={vi.fn()} onJumpToTenant={vi.fn()} />);
+    const zeile = (await screen.findByText('Solarhof')).closest('tr')!;
+    expect(zeile).toHaveTextContent('Basis Zuhause');
+    expect((await screen.findByText(TENANT.name)).closest('tr')).toHaveTextContent('Basis Industrie');
   });
 
   /**
@@ -613,10 +651,10 @@ describe('MandantenPage - die Kundenliste', () => {
       .mockResolvedValue({ ...TENANT, id: 't-neu', name: 'Wüstholz Karl-Friedrich' });
     render(<MandantenPage tenants={[TENANT]} onReloadTenants={vi.fn()} onJumpToTenant={vi.fn()} />);
     fireEvent.click(await screen.findByRole('button', { name: 'Neuer Kunde' }));
-    fireEvent.change(screen.getByLabelText('Name des neuen Kunden'), { target: { value: 'Wüstholz Karl-Friedrich' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Anlegen' }));
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Wüstholz Karl-Friedrich' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Kunde anlegen' }));
     await screen.findByText('Der Kunde konnte nicht angelegt werden. Bitte versuch es erneut.');
-    fireEvent.click(screen.getByRole('button', { name: 'Anlegen' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Kunde anlegen' }));
     await waitFor(() => expect(createTenant).toHaveBeenCalledTimes(2));
     const [, kennung1] = createTenant.mock.calls[0];
     const [, kennung2] = createTenant.mock.calls[1];
@@ -634,8 +672,8 @@ describe('MandantenPage - die Kundenliste', () => {
     // Die Liste der Schale kennt den neuen Kunden erst nach dem Nachladen.
     render(<MandantenPage tenants={[TENANT]} onReloadTenants={onReloadTenants} onJumpToTenant={vi.fn()} />);
     fireEvent.click(await screen.findByRole('button', { name: 'Neuer Kunde' }));
-    fireEvent.change(screen.getByLabelText('Name des neuen Kunden'), { target: { value: NEU.name } });
-    fireEvent.click(screen.getByRole('button', { name: 'Anlegen' }));
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: NEU.name } });
+    fireEvent.click(screen.getByRole('button', { name: 'Kunde anlegen' }));
     expect(await screen.findByRole('region', { name: NEU.name })).toBeInTheDocument();
     expect(window.location.hash).toBe('#/plattform/benutzer/t-neu');
     expect(await screen.findByRole('button', { name: 'Ersten Kundenadministrator anlegen' })).toBeInTheDocument();
@@ -649,8 +687,8 @@ describe('MandantenPage - die Kundenliste', () => {
     createTenant.mockReset().mockImplementation(() => new Promise((r) => { fertig = r; }));
     render(<MandantenPage tenants={[TENANT]} onReloadTenants={vi.fn()} onJumpToTenant={vi.fn()} />);
     fireEvent.click(await screen.findByRole('button', { name: 'Neuer Kunde' }));
-    fireEvent.change(screen.getByLabelText('Name des neuen Kunden'), { target: { value: 'Wüstholz Karl-Friedrich' } });
-    const anlegen = screen.getByRole('button', { name: 'Anlegen' });
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Wüstholz Karl-Friedrich' } });
+    const anlegen = screen.getByRole('button', { name: 'Kunde anlegen' });
     fireEvent.click(anlegen);
     fireEvent.click(anlegen);
     fertig({ ...TENANT, id: 't-neu' });
@@ -661,7 +699,7 @@ describe('MandantenPage - die Kundenliste', () => {
     createTenant.mockReset().mockResolvedValue({ ...TENANT, id: 't-neu' });
     render(<MandantenPage tenants={[TENANT]} onReloadTenants={vi.fn()} onJumpToTenant={vi.fn()} />);
     fireEvent.click(await screen.findByRole('button', { name: 'Neuer Kunde' }));
-    const feld = screen.getByLabelText('Name des neuen Kunden');
+    const feld = screen.getByLabelText('Name');
     // Groß-/Kleinschreibung und Randleerzeichen zählen nicht als Unterschied.
     fireEvent.change(feld, { target: { value: '  nordwind gmbh ' } });
     expect(screen.getByText(/Einen Kunden mit diesem Namen gibt es schon/)).toBeInTheDocument();
@@ -670,7 +708,7 @@ describe('MandantenPage - die Kundenliste', () => {
     expect(createTenant).not.toHaveBeenCalled();
     fireEvent.click(trotzdem);
     await waitFor(() => expect(createTenant).toHaveBeenCalledTimes(1));
-    expect(createTenant.mock.calls[0][0]).toEqual({ name: 'nordwind gmbh', segment: 'CI' });
+    expect(createTenant.mock.calls[0][0]).toEqual({ name: 'nordwind gmbh', basis: 'basis-industrie', module: [] });
   });
 
   it('findet eine Person über die bereits geladenen Konten (zunächst-Suche vor S6)', async () => {

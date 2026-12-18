@@ -134,3 +134,53 @@
 .vp-kundenakte-box-link { text-decoration: none; border-radius: var(--vp-radius-full, 999px); }
 .vp-kundenakte-box-link:hover,
 .vp-kundenakte-box-link:focus-visible { outline: 2px solid var(--vp-focus-ring-color); outline-offset: 1px; }
+
+/* Neuer Kunde (VOE-156): Name, Basis und Module in EINER Karte über der Liste. Die Wahlkarten sind die der
+   Registrierung (`.vp-zweck-karte`); hier stehen sie zweispaltig, am Telefon untereinander. */
+.vp-kunde-neu { margin-bottom: var(--vp-space-5); }
+.vp-kunde-neu-titel { font-size: 1.15rem; margin: 0 0 var(--vp-space-4); }
+.vp-kunde-neu .vp-kunde-neu-gruppe { margin-top: var(--vp-space-5); }
+.vp-kunde-neu .vp-kunde-neu-raster, .vp-modul-wahl .vp-kunde-neu-raster { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.vp-kunde-neu-fuss {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--vp-space-3);
+  margin-top: var(--vp-space-5);
+  padding-top: var(--vp-space-4);
+  border-top: 1px solid var(--vp-border);
+}
+.vp-kunde-neu-knoepfe { display: inline-flex; flex-wrap: wrap; gap: var(--vp-space-2); }
+/* Ein Modul, das nicht wählbar ist (nicht fertig oder ihm fehlt eine Voraussetzung): ruhig grau, mit Grund. */
+.vp-zweck-karte.is-aus:not(.is-an) { background: var(--vp-bg-light); color: var(--vp-text-muted); cursor: default; }
+.vp-zweck-karte.is-aus:not(.is-an):hover { border-color: var(--vp-field-border); }
+.vp-zweck-karte.is-aus:not(.is-an) strong { color: var(--vp-text-muted); }
+@media (max-width: 720px) {
+  .vp-kunde-neu .vp-kunde-neu-raster, .vp-modul-wahl .vp-kunde-neu-raster { grid-template-columns: minmax(0, 1fr); }
+  .vp-kunde-neu-fuss { flex-direction: column; align-items: stretch; }
+  .vp-kunde-neu-knoepfe { justify-content: flex-end; }
+}
+
+/* Karte „Paket und Module“ in der Kundenakte: die Hauptspalte stapelt Module und Personen. */
+.vp-kundenakte-hauptspalte { display: flex; flex-direction: column; gap: var(--vp-space-5); min-width: 0; }
+.vp-modul-liste { list-style: none; margin: 0; padding: 0; }
+.vp-modul-zeile {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--vp-space-3);
+  padding: var(--vp-space-3) 0;
+  border-top: 1px solid var(--vp-border);
+}
+.vp-modul-zeile:first-child { border-top: none; }
+.vp-modul-zeile.is-vorbei { opacity: 0.75; }
+.vp-modul-text { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; font-size: 0.9rem; }
+.vp-modul-text strong { font-size: 1rem; }
+.vp-modul-rechts { display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--vp-space-2); }
+@media (max-width: 720px) {
+  /* Am Telefon steht das Abzeichen mit der Handlung unter dem Text statt ihn auf Spaltenbreite zu drücken. */
+  .vp-modul-zeile { grid-template-columns: auto minmax(0, 1fr); }
+  .vp-modul-rechts { grid-column: 2; justify-content: flex-start; }
+}
+.vp-modul-dialog-fuss { display: flex; justify-content: flex-end; gap: var(--vp-space-2); margin-top: var(--vp-space-4); }
