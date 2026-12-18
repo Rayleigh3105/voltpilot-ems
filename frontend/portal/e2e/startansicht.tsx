@@ -789,7 +789,13 @@ Object.assign(api, {
     { deviceId: C1_IDS.boxHalle1, siteId: FIXTURE_IDS.an1, coreVersion: '2.7.1', paletteVersion: '1.14.0', reportedAt: new Date().toISOString() },
     { deviceId: C1_IDS.boxHalle2, siteId: FIXTURE_IDS.an2, coreVersion: '2.5.0', paletteVersion: '1.12.0', reportedAt: new Date().toISOString() },
   ]),
-  tenantContext: async () => ({ tenantId: FIXTURE_IDS.u, name: 'Kunststoffwerk Ahrenberg GmbH', betriebsart: 'endkunde' }),
+  // `&paket=industrie`: der Kunde hat nur seine Basis (Durchsetzung an, nichts zugebucht) - VOE-156 „Portal zeigt nur, was zum Paket gehört“.
+  tenantContext: async () => ({
+    tenantId: FIXTURE_IDS.u, name: 'Kunststoffwerk Ahrenberg GmbH', betriebsart: 'endkunde',
+    ...(params.get('paket') === 'industrie'
+      ? { segment: 'CI', basis: 'basis-industrie', durchsetzung: true, gebuchteModule: [], buchbareModule: [] }
+      : {}),
+  }),
   overview: async () => structuredClone(overview),
   standortZuordnungVorschlag: async () => standortVorschlagOffen
     ? structuredClone(standortVorschlag)

@@ -567,6 +567,16 @@ export function installSteuerungFixtures() {
     });
   }
 
+  // `?paket=zuhause`: der Kunde hat nur seine Basis (Durchsetzung an, nichts zugebucht) - VOE-156 „Portal zeigt nur, was zum Paket gehört“.
+  if (new URLSearchParams(location.search).get('paket') === 'zuhause') {
+    const vorherCtx = api.tenantContext;
+    Object.assign(api, {
+      tenantContext: async () => ({
+        ...(await vorherCtx()), segment: 'B2C', basis: 'basis-zuhause', durchsetzung: true, gebuchteModule: [], buchbareModule: [],
+      }),
+    });
+  }
+
   // Die Regeln (`/flows`) laufen über fetch - dieselbe Abkürzung wie in den Hilfe-Beispieldaten.
   const vorher = window.fetch;
   window.fetch = async (input, init) => {

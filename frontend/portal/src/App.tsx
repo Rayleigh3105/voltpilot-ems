@@ -103,6 +103,9 @@ import {
   unternehmensGruppen,
   type EbenenLesemodell,
 } from './ebenenNav';
+import { paketAus, paketFlaechen, paketLandung } from './ebenenNav';
+import type { Paket } from './modulKatalog';
+import { PaketAnbieter } from './paketKontext';
 import { healthBadge, sameHealthFacts, type AnlageHealthFacts } from './health';
 import { lageAnsage } from './lage';
 import { LageKontext, useLageQuelle } from './LageKontext';
@@ -519,6 +522,9 @@ function UnifiedPortal() {
   // (resolved server-side; null until loaded or when the call fails - the
   // shell decision then falls back to the v1 site-count heuristic).
   const [betriebsart, setBetriebsart] = useState<Betriebsart | null>(null);
+  // Das Paket des Kunden (VOE-156); `null` = nichts einschränken (Schalter aus oder Kontext nicht gelesen).
+  const [paket, setPaket] = useState<Paket | null>(null);
+  const [paketHinweis, setPaketHinweis] = useState<{ text: string; hash: string } | null>(null);
   const [selectedSite, setSelectedSite] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loaded, setLoaded] = useState(false);
@@ -720,6 +726,7 @@ function UnifiedPortal() {
         setDevices([]);
         setDevicesAt(null);
         setBetriebsart(null);
+        setPaket(null);
         setSelectedSite(null);
         return;
       }
@@ -776,7 +783,10 @@ function UnifiedPortal() {
         } : null);
         setDevices(d);
         setDevicesAt(Date.now());
-        if (ctx) setBetriebsart(ctx.betriebsart);
+        if (ctx) {
+          setBetriebsart(ctx.betriebsart);
+          setPaket(paketAus(ctx));
+        }
         setSelectedSite((cur) =>
           selectSiteId ?? (cur && s.some((x) => x.id === cur) ? cur : s[0]?.id ?? null),
         );
@@ -916,9 +926,9 @@ function UnifiedPortal() {
   const ebene = useMemo(
     () => startEbene({
       isAdmin, betriebsart, siteIds: sites.map((site) => site.id), orte,
-      eingeschraenkt: selbst != null && !selbst.unternehmensweit, funktionen: startFunktionen,
+      eingeschraenkt: selbst != null && !selbst.unternehmensweit, funktionen: startFunktionen, paket,
     }),
-    [isAdmin, betriebsart, sites, orte, selbst, startFunktionen],
+    [isAdmin, betriebsart, sites, orte, selbst, startFunktionen, paket],
   );
 
   // UEMS AP-01 IP-6, Geld-Regel: auf der Unternehmens- und der Standort-Ebene
@@ -1070,7 +1080,7 @@ function UnifiedPortal() {
   // REITER des Verlaufs, also gewöhnliche Unterseiten - ein eigener Zweig für
   // sie gibt es nicht mehr.
   const shellSite = page === 'anlagen' ? resolveAnlage(sites, route.siteId) : null;
-  const { surface, aufmerksam, ladepunktAnzahl } = useAnlageSurface(shellSite);
+  const { surface, aufmerksam, ladepunktAnzahl } = useAnlageSurface(shellSite, 0, paket);
 
   // Die stille Auffrischung der Geräteliste - das Gegenstück zur Bezugszeit
   // oben. Vorher tickte hier nur eine Uhr über einem EINMAL geladenen
@@ -1165,6 +1175,39 @@ function UnifiedPortal() {
     : undefined;
   // Seitenleiste und Reiter „Übersicht" meinen die Flotten-Ebene — ist der
   // Standort die oberste Ebene, ist ER sie (kein Umweg über `#/portfolio`).
+  // Direktlink auf eine Seite, die nicht zum Paket gehört: die nächste sinnvolle Seite, mit einem Satz dazu.
+  // Die Adresse wird ERSETZT (kein Zurück-Schritt in die Sackgasse); der Satz gilt nur für diese Adresse.
+  useEffect(() => {
+    if (!paket) return;
+    let ziel: Route | null = null;
+    let text = '';
+    if (route.page === 'anlagen') {
+      const landung = paketLandung(route.sub, paket);
+      const siteId = shellSite?.id ?? route.siteId;
+      if (landung && siteId) {
+        ziel = anlageRoute(siteId, landung.sub);
+        text = landung.hinweis;
+      }
+    } else if (
+      !paketFlaechen(paket).messen &&
+      (route.page === 'portfolio-messstellen' || route.page === 'portfolio-bezugsgroessen' ||
+        route.page === 'portfolio-kennzahlen' || route.page === 'portfolio-berichte' ||
+        route.page === 'portfolio-bewertung' || route.page === 'portfolio-verbrauch' ||
+        route.page === 'portfolio-verbesserung' || route.page === 'portfolio-energiemanagement' ||
+        (route.page === 'standort' && route.standortBereich !== undefined && route.standortBereich !== 'gebaeude'))
+    ) {
+      ziel = pageRoute('portfolio');
+      text = 'Diese Seite gehört nicht zu Ihrem Angebot. Hier sehen Sie Ihre Übersicht.';
+    } else if (route.page === 'portfolio-erloese' && !paketFlaechen(paket).erloese) {
+      ziel = pageRoute('portfolio');
+      text = 'Die Erlöse gehören nicht zu Ihrem Angebot. Hier sehen Sie Ihre Übersicht.';
+    }
+    if (!ziel) return;
+    const hash = hashForRoute(ziel);
+    setPaketHinweis({ text, hash });
+    window.location.replace(hash);
+  }, [paket, route, shellSite?.id]);
+
   const navigateSchale = (target: Route | PageId) => {
     if (ebene.art === 'standort' && target === 'portfolio') return navigate(flottenLandung(shellFrame));
     // AP-04 IP-5: dasselbe für „Messstellen" — oberster Standort = seine Messstellen.
@@ -1272,7 +1315,8 @@ function UnifiedPortal() {
     // AP-19 IP-9: „Energiemanagement“ nur mit `energiemanagement.ansehen`.
     energiemanagement: selbst ? darfEnergiemanagementSehen(selbst) : null,
     // N3: der Eintrag „Erlöse“ der Flotte nur mit Geld — wie bisher der Reiter.
-    geldWelt: hatGeldWelt(geldSites),
+    geldWelt: hatGeldWelt(geldSites) && paketFlaechen(paket).erloese,
+    paket,
   };
   // firstmate K2 (09.10.2026): solange kein Standort misst (`ebene.art === 'heute'`), bleibt die
   // Navigation zeichengleich zu main — nur EIN Eintrag „Meine Anlagen"/„Portfolio" in Seitenleiste
@@ -1551,6 +1595,7 @@ function UnifiedPortal() {
   const funktionenZiel: Route | null = ebene.art === 'standort' ? standortRoute(ebene.standort.id) : null;
   const messenWirt = { oeffnen: setMessenZiel, runde: messenRunde, karteGezeigtAm };
   return (
+    <PaketAnbieter value={paket}>
     <ReportFirstPaint.Provider value={markLandingReady}>
     <RechteStandort.Provider value={rechteStandort}>
     <MessenEinstiegKontext.Provider value={messenWirt}>
@@ -1718,6 +1763,9 @@ function UnifiedPortal() {
               Anlagen-Seite bleibt statisch (sie ist das Ziel fast jedes
               Besuchs), alles andere kommt beim ersten Aufruf nach. Der
               Platzhalter ist ein Skelett, nie eine erfundene Zahl. */}
+          {paketHinweis && paketHinweis.hash === hashForRoute(route) && (
+            <p className="vp-paket-hinweis" role="status">{paketHinweis.text}</p>
+          )}
           <LazyBoundary>
           {/* Die Reiter der FLOTTEN-Ebene (E3/S4) - sie ersetzen die
               Seitenleisten-Gruppe „Alle Anlagen". */}
@@ -1731,10 +1779,10 @@ function UnifiedPortal() {
                   : 'portfolio'
                 : page
             }
-            showErloese={hatGeldWelt(geldSites)}
+            showErloese={hatGeldWelt(geldSites) && paketFlaechen(paket).erloese}
             // firstmate K2: kein Standort misst (`ebene.art === 'heute'`) → kein Reiter „Standorte",
             // zeichengleich zu main (der Weg ist dort der leise Einstieg im ⋯-Menü).
-            showStandorte={ebene.art !== 'heute'}
+            showStandorte={ebene.art !== 'heute' || (paket != null && (orteQuelle?.liste.standorte.length ?? 0) >= 2)}
             showMessstellen={messstellenDa === true}
             showBezugsgroessen={bezugsgroessenDa === true}
             showKennzahlen={kennzahlenDa === true}
@@ -2099,6 +2147,7 @@ function UnifiedPortal() {
       />
     )}
     </ReportFirstPaint.Provider>
+    </PaketAnbieter>
   );
 }
 

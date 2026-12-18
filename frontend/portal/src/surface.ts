@@ -48,6 +48,7 @@
  * NICHTS rendert bisher hieraus — M1–M4 konsumieren dieses Read-Model.
  */
 
+import type { Paket } from './modulKatalog';
 import type { AnlageAusstattung } from './ausstattung';
 import { anwendungLabel, einstellungenVon } from './anwendungen';
 import { applyProfileStates, type ProfileStates } from './profiles';
@@ -355,6 +356,11 @@ export interface AnlageSurface {
    * gescheitert, älteres Backend) oder ist sie unbekannt, bleibt jede Ableitung in `ausstattungFlaechen.ts` wie vorher.
    */
   ausstattung?: AnlageAusstattung | null;
+  /**
+   * Das Paket, nach dem diese Projektion zugeschnitten ist (`ebenenNav.surfaceImPaket`); die Navigation liest es,
+   * um Reiter und Bereiche ohne Seite im Paket wegzulassen. Fehlt es, gilt alles wie vorher.
+   */
+  paket?: Paket;
 }
 
 // ---------------------------------------------------------------------------

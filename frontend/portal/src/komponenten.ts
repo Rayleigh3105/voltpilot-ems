@@ -1,3 +1,4 @@
+import type { SteuerZiel } from './ebenenNav';
 /**
  * Portal v3 · M6 — the pure derivation behind the Anlagen-Modell.
  *
@@ -87,6 +88,19 @@ import { adoptableSources, suggestEntityType, type AdoptableSource } from './rol
 export { toComponentHealth, type ComponentHealth };
 
 /** The customer-facing component role buckets. */
+/**
+ * Das Ziel eines Steuerbefehls an dieser Komponente (`ebenenNav.darfSteuern`); `null` für Zeilen, die nichts steuern
+ * lassen (Netz, Haus, Solarmodule) - sie bleiben in jedem Paket unverändert.
+ */
+export function komponentenSteuerZiel(c: Pick<PlantComponent, 'role' | 'entityType'>): SteuerZiel | null {
+  if (c.role === 'storage') return 'speicher';
+  if (c.role !== 'consumer') return null;
+  if (c.entityType === 'heating-rod') return 'heizstab';
+  if (c.entityType === 'ev-charger' || c.entityType === 'wallbox') return 'wallbox';
+  if (c.entityType === 'sub-meter') return null;
+  return 'anderes';
+}
+
 export type ComponentRole = 'pv' | 'storage' | 'grid' | 'house' | 'consumer';
 
 /** Canonical group order on the page (the energy-flow reading order). */

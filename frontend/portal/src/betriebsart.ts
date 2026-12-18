@@ -1,4 +1,5 @@
 import type { Betriebsart, Funktionen, StandorteAmStichtag, Unternehmen } from './api';
+import type { Paket } from './modulKatalog';
 import { misst } from './ebenenNav';
 import { UEMS_STANDORT, UEMS_UNTERNEHMEN } from './glossarEinstieg';
 import { anlageRoute, hashForRoute, isPortfolioPage, pageRoute, standortRoute, type Route } from './nav';
@@ -256,6 +257,8 @@ export function startEbene(i: {
    * die Landung die gewohnte Übersicht (firstmate K2).
    */
   funktionen: Funktionen | null;
+  /** Das Paket des Kunden: ohne Leistung „Messstellen und Berichte“ misst kein Standort, die Landung bleibt die Übersicht. */
+  paket?: Paket | null;
 }): Ebene {
   const { orte } = i;
   // Ohne Standorte, als Admin (behält seine Übersicht) und als Betreiber
@@ -266,7 +269,7 @@ export function startEbene(i: {
   if (!i.eingeschraenkt && i.siteIds.length === 0) return EBENE_HEUTE;
   // K2: ohne einen messenden Standort bleibt JEDE Standort-/Unternehmensebene
   // aus — auch eingeschränkt (Teilansicht), ein Betreiber/Admin ist oben schon entschieden.
-  const gemessen = orte.standorte.some((s) => misst({ standorte: null, funktionen: i.funktionen, kennzahlen: null }, s.id));
+  const gemessen = orte.standorte.some((s) => misst({ standorte: null, funktionen: i.funktionen, kennzahlen: null, paket: i.paket }, s.id));
   if (!gemessen) return EBENE_HEUTE;
   if (orte.standorte.length >= 2) {
     return { art: 'unternehmen', name: orte.unternehmen, standorte: orte.standorte };

@@ -22,7 +22,7 @@ import { SteuerungSeite, type SteuerungReiter } from '../steuerung/SteuerungSeit
 export function SteuerungSection({
   site,
   reiter = 'steuerung',
-  tabs = [],
+  tabs,
   onOpenSub,
   devices,
   ausstattung = null,
@@ -36,7 +36,8 @@ export function SteuerungSection({
   /** Konzept Anlagenarten P4: die Ausstattung der Anlage (`surface.ausstattung`). */
   ausstattung?: AusstattungStand;
 }) {
-  const reiterListe: BereichTab[] = tabs.length
+  // `[]` ist „keine Reiter“ (das Paket kennt nur die Geräte); nur ein fehlendes `tabs` bekommt die Vorgabe.
+  const reiterListe: BereichTab[] = tabs
     ? tabs
     : [
         { key: 'steuerung', label: 'Geräte', sub: 'steuerung' },

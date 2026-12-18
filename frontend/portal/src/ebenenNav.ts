@@ -39,7 +39,8 @@
  */
 import type { IconName } from '../designsystem/components/core/Icon';
 import { nurErzeugungOhnePrognose, prognoseSymbol } from './ausstattungFlaechen';
-import type { Betriebsart, Funktionen, Kennzahl, StandortAmStichtag } from './api';
+import type { Betriebsart, Funktionen, Kennzahl, StandortAmStichtag, TenantContext } from './api';
+import { NACH_ZIEL, type Paket } from './modulKatalog';
 import {
   isPortfolioPage,
   pageRoute,
@@ -50,7 +51,7 @@ import {
   type PageId,
   type Route,
 } from './nav';
-import type { AnlageSurface, DeepViewId } from './surface';
+import type { ActiveMode, AnlageSurface, DeepViewId } from './surface';
 import { UEMS_ENERGIEBILANZ, UEMS_ENERGIEMANAGEMENT, UEMS_ZIELE_UND_MASSNAHMEN } from './glossarEinstieg';
 import type { FunktionZustand } from './uemsFunktion';
 
@@ -245,6 +246,175 @@ const SUB_BEREICH: Record<AnlagenSub, BereichId> = {
   logik: 'steuerung',
 };
 
+// ---------------------------------------------------------------------------
+// Das Paket (VOE-156): WAS ein Kunde sieht, folgt seiner Basis und den gebuchten Leistungen - an dieser einen Stelle.
+// Navigation, Seiten und Direktlinks fragen hier; kein Bildschirm kennt die Kennungen des Katalogs selbst.
+// ---------------------------------------------------------------------------
+
+/** Das Paket aus dem Kunden-Kontext; `null` = nichts einschränken (Schalter aus, Kontext fehlt oder Basis unbekannt). */
+export function paketAus(ctx: Pick<TenantContext, 'basis' | 'durchsetzung' | 'gebuchteModule'> | null | undefined): Paket | null {
+  if (!ctx || !ctx.durchsetzung || !ctx.basis) return null;
+  return { basis: ctx.basis, gebucht: ctx.gebuchteModule ?? [] };
+}
+
+/** Das Ziel eines Steuerbefehls - der Schlüssel der Katalog-Regel `nach_ziel_regel` in Kurzform. */
+export type SteuerZiel = 'heizstab' | 'wallbox' | 'speicher' | 'erzeuger' | 'anderes';
+
+const ZIEL_SCHLUESSEL: Record<SteuerZiel, string> = {
+  heizstab: 'heizstab ueber Shelly',
+  wallbox: 'wallbox',
+  speicher: 'speicher',
+  erzeuger: 'erzeuger',
+  anderes: 'jedes andere geraet',
+};
+
+/** Darf das Paket Geräte mit diesem Ziel steuern? Ohne Paket: ja. Sonst: in der Basis oder mit der gebuchten Leistung. */
+export function darfSteuern(paket: Paket | null | undefined, ziel: SteuerZiel): boolean {
+  if (!paket) return true;
+  const regel = NACH_ZIEL[ZIEL_SCHLUESSEL[ziel]];
+  return regel.in_basis.includes(paket.basis) || paket.gebucht.includes(regel.sonst);
+}
+
+/** Die Seiten und Bereiche, die das Paket trägt. Ohne Paket sind alle `true`. */
+export interface PaketFlaechen {
+  fahrplan: boolean;
+  lastspitzen: boolean;
+  laden: boolean;
+  regeln: boolean;
+  logik: boolean;
+  steuerung: boolean;
+  messen: boolean;
+  energiemanagement: boolean;
+  vermarktung: boolean;
+  erloese: boolean;
+}
+
+const ALLE_FLAECHEN: PaketFlaechen = {
+  fahrplan: true, lastspitzen: true, laden: true, regeln: true, logik: true, steuerung: true,
+  messen: true, energiemanagement: true, vermarktung: true, erloese: true,
+};
+
+export function paketFlaechen(paket: Paket | null | undefined): PaketFlaechen {
+  if (!paket) return ALLE_FLAECHEN;
+  const hat = (id: string) => paket.gebucht.includes(id);
+  const fahrplan = hat('speicher-fahrplan');
+  const ziele: SteuerZiel[] = ['heizstab', 'wallbox', 'speicher', 'erzeuger', 'anderes'];
+  return {
+    fahrplan,
+    lastspitzen: hat('lastspitzen'),
+    // In der Basis Zuhause ist die Wallbox Teil der Steuerung selbst, der Reiter „Laden" gehört dem Ladepark.
+    laden: hat('ladepark'),
+    regeln: hat('weitere-geraete-regeln') || hat('individuell'),
+    logik: hat('individuell'),
+    steuerung: ziele.some((z) => darfSteuern(paket, z)),
+    messen: hat('messstellen-berichte'),
+    energiemanagement: hat('energiemanagement'),
+    vermarktung: hat('erzeuger-vermarktung'),
+    erloese: paket.basis === 'basis-zuhause' || fahrplan,
+  };
+}
+
+/**
+ * Zeigt die Steuerung die schlanke Basis-Sicht? Ja, solange weder ein Fahrplan noch Regeln im Paket sind:
+ * Wallbox, Heizstab, ihre Reihenfolge beim Sonnenstrom, die Schutzgrenzen und der Speicher als reine Anzeige.
+ */
+export function steuerungSchlank(paket: Paket | null | undefined): boolean {
+  if (!paket) return false;
+  const fl = paketFlaechen(paket);
+  return !fl.fahrplan && !fl.regeln;
+}
+
+const MODUS_FLAECHE: Record<ActiveMode['kind'], keyof PaketFlaechen | null> = {
+  lastmanagement: 'laden',
+  lastspitzenkappung: 'lastspitzen',
+  marktvermarktung: 'fahrplan',
+  automation: 'regeln',
+  // Wird nirgends angeboten (Katalog: `nicht-angeboten`) - also auch nicht im Paket gezeigt.
+  'atypische-netznutzung': null,
+};
+
+function ansichtImPaket(view: DeepViewId, fl: PaketFlaechen): boolean {
+  switch (view) {
+    case 'fahrplan':
+    case 'marktpreise':
+    case 'prognosequalitaet':
+      return fl.fahrplan;
+    case 'lastspitzen':
+      return fl.lastspitzen;
+    case 'ladevorgaenge':
+      return fl.laden;
+    case 'flow-editor':
+      return fl.logik;
+    case 'erloes-historie':
+      return fl.erloese;
+    default:
+      return true;
+  }
+}
+
+/**
+ * Die Projektion einer Anlage, zugeschnitten auf das Paket: Betriebsmodi, Cockpit-Blöcke, Erlös-Ströme und Tiefen-Ansichten
+ * ohne Seite im Paket entfallen - es bleibt keine leere Kachel zurück. Ohne Paket kommt dieselbe Projektion zurück.
+ */
+export function surfaceImPaket(surface: AnlageSurface, paket: Paket | null | undefined): AnlageSurface {
+  if (!paket) return surface;
+  const fl = paketFlaechen(paket);
+  const modes = surface.modes.filter((m) => {
+    const flaeche = MODUS_FLAECHE[m.kind];
+    return flaeche !== null && fl[flaeche];
+  });
+  const entfallen = new Set(surface.modes.filter((m) => !modes.includes(m)).flatMap((m) => (m.manifest.cockpitBlock ? [m.manifest.cockpitBlock.id] : [])));
+  const behalten = new Set(modes.flatMap((m) => (m.manifest.cockpitBlock ? [m.manifest.cockpitBlock.id] : [])));
+  const strome = modes.flatMap((m) => m.manifest.moneyStreams);
+  const mitStromen = strome.some((s) => !s.unattributed);
+  return {
+    ...surface,
+    modes,
+    cockpitBlocks: surface.cockpitBlocks.filter(
+      (b) => (!entfallen.has(b.id) || behalten.has(b.id)) && (b.id !== 'erloes-komposition' || (mitStromen && fl.erloese)),
+    ),
+    moneyStreams: surface.moneyStreams.filter((s) => strome.includes(s)),
+    deepViews: surface.deepViews.filter((v) => ansichtImPaket(v, fl)),
+    energiebilanz: surface.energiebilanz && fl.messen ? true : undefined,
+    paket,
+  };
+}
+
+/**
+ * Wer eine Seite per Direktlink öffnet, die nicht zum Paket gehört, landet auf der nächsten sinnvollen Seite.
+ * `null` = die Seite gehört zum Paket. Der Satz nennt weder Paket noch Modul, sondern was die Seite wäre und wo man ist.
+ */
+export interface PaketLandung {
+  sub: AnlagenSub | null;
+  hinweis: string;
+}
+
+const SUB_FLAECHE: Partial<Record<AnlagenSub, { fl: keyof PaketFlaechen; was: string }>> = {
+  fahrplan: { fl: 'fahrplan', was: 'Der Fahrplan' },
+  prognose: { fl: 'fahrplan', was: 'Die Prognose' },
+  marktpreise: { fl: 'fahrplan', was: 'Die Marktpreise' },
+  lastspitzen: { fl: 'lastspitzen', was: 'Die Lastspitzen' },
+  ladevorgaenge: { fl: 'laden', was: 'Die Ladevorgänge' },
+  laden: { fl: 'laden', was: 'Das Laden' },
+  regeln: { fl: 'regeln', was: 'Die Regeln' },
+  logik: { fl: 'logik', was: 'Die Steuerlogik' },
+  befehle: { fl: 'regeln', was: 'Die Befehle' },
+  energiebilanz: { fl: 'messen', was: 'Die Energiebilanz' },
+  direktvermarktung: { fl: 'vermarktung', was: 'Die Direktvermarktung' },
+  erloese: { fl: 'erloese', was: 'Die Erlöse' },
+};
+
+export function paketLandung(sub: AnlagenSub | null, paket: Paket | null | undefined): PaketLandung | null {
+  if (!paket || !sub) return null;
+  const regel = SUB_FLAECHE[sub];
+  if (!regel || paketFlaechen(paket)[regel.fl]) return null;
+  const fl = paketFlaechen(paket);
+  if (sub === 'steuerung' || !fl.steuerung) {
+    return { sub: 'messwerte', hinweis: `${regel.was} gehört nicht zu Ihrem Angebot. Hier sehen Sie Ihren Verlauf.` };
+  }
+  return { sub: 'steuerung', hinweis: `${regel.was} gehört nicht zu Ihrem Angebot. Hier steuern Sie Ihre Geräte.` };
+}
+
 function bereich(
   key: BereichId,
   label: string,
@@ -306,6 +476,7 @@ export function anlageBereiche(
   const badge =
     typeof raw === 'number' && Number.isFinite(raw) && raw > 0 ? Math.trunc(raw) : null;
   const views = surface?.deepViews ?? [];
+  const fl = paketFlaechen(surface?.paket);
 
   const out: AnlageBereich[] = [
     bereich('cockpit', 'Cockpit', 'dashboard', null, []),
@@ -337,6 +508,8 @@ export function anlageBereiche(
         ...planKontext,
       ]),
     );
+  } else if (!fl.fahrplan) {
+    // Im Paket ohne Fahrplan gibt es weder Prognose noch Preise als eigenen Bereich: der Kunde sieht Cockpit, Verlauf, Anlage.
   } else if (nurErzeugungOhnePrognose(surface?.ausstattung)) {
     // Konzept Anlagenarten P4 (AK-3 A): eine Anlage, die NUR erzeugt (BHKW,
     // Wind, Wasserkraft - ohne Sonne, ohne Speicher, ohne Verbraucher), hat
@@ -361,7 +534,7 @@ export function anlageBereiche(
   // (`surface.energiebilanz`, gesetzt von `anlageEnergiebilanz.mitEnergiebilanz`). Ohne den Fakt bleibt der Verlauf
   // zeichengleich (Bestandsschutz, AP-13 E2). Bewusst KEIN `VERLAUF_TABS`-Eintrag: der Reiter hängt an keiner Ansicht
   // der Projektion und trägt nie Geld (`anlageGeld.GELD_UNTERSEITEN` liest nur Reiter mit Ansicht).
-  if (surface?.energiebilanz) {
+  if (surface?.energiebilanz && fl.messen) {
     verlaufTabs.splice(1, 0, { key: 'energiebilanz', label: UEMS_ENERGIEBILANZ, sub: 'energiebilanz' });
   }
   out.push(bereich('verlauf', 'Verlauf', 'history', verlaufTabs[0].sub, verlaufTabs));
@@ -371,12 +544,14 @@ export function anlageBereiche(
   // „Laden" nur, wo es Ladepunkte gibt (dasselbe Signal wie die Ladevorgänge),
   // und „Regeln". Das Ziel des Bereichs bleibt `steuerung`.
   const steuerungTabs: BereichTab[] = [{ key: 'steuerung', label: 'Geräte', sub: 'steuerung' }];
-  if (hatLade) steuerungTabs.push({ key: 'laden', label: 'Laden', sub: 'laden' });
-  steuerungTabs.push({ key: 'regeln', label: 'Regeln', sub: 'regeln' });
-  out.push(
-    bereich('steuerung', 'Steuerung', 'zap', 'steuerung', steuerungTabs, badge,
-      badge == null ? null : (badgeTitel ?? null)),
-  );
+  if (hatLade && fl.laden) steuerungTabs.push({ key: 'laden', label: 'Laden', sub: 'laden' });
+  if (fl.regeln) steuerungTabs.push({ key: 'regeln', label: 'Regeln', sub: 'regeln' });
+  if (fl.steuerung) {
+    out.push(
+      bereich('steuerung', 'Steuerung', 'zap', 'steuerung', steuerungTabs, badge,
+        badge == null ? null : (badgeTitel ?? null)),
+    );
+  }
   const anlageTabs = mitPrognosen && views.includes('prognosequalitaet')
     ? [...ANLAGE_TABS_BASIS, { key: 'prognosemodelle', label: 'Prognosen', sub: 'prognosemodelle' as AnlagenSub }]
     : ANLAGE_TABS_BASIS;
@@ -675,6 +850,8 @@ export interface EbenenLesemodell {
    * N3: trägt die Flotte Geld (`geldWelt.hatGeldWelt`)? Nur dann hat sie den Eintrag „Erlöse“ — wie der Reiter bisher.
    */
   geldWelt?: boolean | null;
+  /** Das Paket des Kunden (`paketAus`); ohne Paket gilt alles wie vorher. */
+  paket?: Paket | null;
 }
 
 const EBENEN_BEREICH: Record<EbenenBereichId, EbenenBereich> = {
@@ -697,6 +874,7 @@ const EBENEN_BEREICH: Record<EbenenBereichId, EbenenBereich> = {
 const MISST: ReadonlySet<FunktionZustand> = new Set<FunktionZustand>(['eingerichtet', 'angehalten', 'aktiv']);
 
 export const misst = (lm: EbenenLesemodell, standortId: string) =>
+  paketFlaechen(lm.paket).messen &&
   MISST.has(lm.funktionen?.standorte.find((f) => f.id === standortId)?.messen.zustand ?? 'kein_objekt');
 
 /**
@@ -749,7 +927,7 @@ export function ebenenBereiche(ort: EbenenOrt, lm: EbenenLesemodell): EbenenBere
     // AP-18 IP-8 (§6.3): „Ziele und Maßnahmen“ neben Kennzahlen, Berichte, Bewertung — nur mit `verbesserung.ansehen`.
     if (irgendwoGemessen && lm.verbesserung === true) out.push('verbesserung');
     // AP-19 IP-9 (§6.3): „Energiemanagement“ als neunte Seite, nach derselben Regel mit `energiemanagement.ansehen`.
-    if (irgendwoGemessen && lm.energiemanagement === true) out.push('energiemanagement');
+    if (irgendwoGemessen && lm.energiemanagement === true && paketFlaechen(lm.paket).energiemanagement) out.push('energiemanagement');
   } else {
     const standort = lebenderStandort(lm, ort.standortId);
     if (standort) {

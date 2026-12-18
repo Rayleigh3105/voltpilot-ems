@@ -12,6 +12,8 @@
  */
 import { forwardRef, useEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent, type KeyboardEvent } from 'react';
 import { Recht } from '../components/Recht';
+import { darfSteuern, steuerungSchlank, type SteuerZiel } from '../ebenenNav';
+import { usePaket } from '../paketKontext';
 import type { TarifArt } from '../api';
 import type { SteuerartWunsch } from '../steuerartDialog';
 import type { ErzeugungWorte } from '../erzeugungsart';
@@ -99,8 +101,37 @@ export interface GeraeteReiterProps {
   onLogikSchalter?: (logikId: string, kennung: string, an: boolean) => void;
 }
 
+/** Das Ziel des Befehls, das ein Gerät trägt - nach ihm entscheidet das Paket, ob es gesteuert werden darf (`darfSteuern`). */
+export function steuerZielVon(g: GeraetBild): SteuerZiel {
+  if (g.ladepunkt || g.eintrag.ladepunkt) return 'wallbox';
+  if (g.typ === 'heating-rod') return 'heizstab';
+  return 'anderes';
+}
+
 export function GeraeteReiter(p: GeraeteReiterProps) {
-  const { bild } = p;
+  const paket = usePaket();
+  const schlank = steuerungSchlank(paket);
+  // Die schlanke Sicht kennt nur, was das Paket steuern darf; alles andere steht als „nur zum Ansehen“ darunter.
+  const { bild, sehen } = useMemo(() => {
+    if (!schlank) return { bild: p.bild, sehen: [] as GeraetBild[] };
+    const darf = (g: GeraetBild) => darfSteuern(paket, steuerZielVon(g));
+    const erlaubt = new Set(p.bild.geraete.filter(darf).map((g) => g.id));
+    const ein = p.bild.einordnung;
+    return {
+      sehen: p.bild.geraete.filter((g) => !darf(g)),
+      bild: {
+        ...p.bild,
+        rang: p.bild.rang.filter((id) => id === SPEICHER ? false : erlaubt.has(id)),
+        rest: p.bild.rest.filter((id) => erlaubt.has(id)),
+        einordnung: {
+          neu: ein.neu.filter(darf),
+          nurMessen: ein.nurMessen.filter(darf),
+          nichtSteuerbar: ein.nichtSteuerbar.filter(darf),
+          still: ein.still.filter(darf),
+        },
+      },
+    };
+  }, [p.bild, schlank, paket]);
   const [sel, setSel] = useState<number | null>(null);
   const [tag, setTag] = useState(0);
   const [reo, setReo] = useState<string[] | null>(null);
@@ -158,12 +189,14 @@ export function GeraeteReiter(p: GeraeteReiterProps) {
       logikVon={p.logikVon}
       titel={p.reihenfolgeTitel}
       mitSps={mitSps}
+      schlank={schlank}
+      sehen={sehen}
     />
   );
   return (
     <>
-      <JetztKarte bild={bild} t={t} sel={sel} sonne={sonne} onJetzt={() => { setSel(null); setTag(0); }} oeffne={p.oeffne} />
-      {(p.logiken ?? []).map((k) => (
+      <JetztKarte schlank={schlank} bild={bild} t={t} sel={sel} sonne={sonne} onJetzt={() => { setSel(null); setTag(0); }} oeffne={p.oeffne} />
+      {!schlank && (p.logiken ?? []).map((k) => (
         <LogikKarte
           key={k.logikId}
           karte={k}
@@ -177,14 +210,14 @@ export function GeraeteReiter(p: GeraeteReiterProps) {
         <NeuKarte key={g.id} g={g} bild={bild} busy={p.busy === g.id} oeffne={p.oeffne} onUebernehmen={p.onUebernehmen} onNurMessen={p.onNurMessen} />
       ))}
       {/* Am Telefon löst sich die Spalte auf: die SPS-Karte bleibt hier, die Geräteliste rückt unter das Tagesbild (CSS). */}
-      {mitSps && (
+      {mitSps && !schlank && (
         <div className="rechts stn-sps">
           <AnlagensteuerungListe siteId={p.siteId} steuerungen={steuerungen} werte={sps.werte} nv={nv} />
           {geraeteListe}
         </div>
       )}
-      <Tagesbild bild={bild} tag={tag} setTag={(x) => { setTag(x); setSel(x === 1 ? TAG + bild.raster.jetzt : null); }} sel={sel} setSel={setSel} sonne={sonne} oeffne={p.oeffne} />
-      {!mitSps && geraeteListe}
+      {!schlank && <Tagesbild bild={bild} tag={tag} setTag={(x) => { setTag(x); setSel(x === 1 ? TAG + bild.raster.jetzt : null); }} sel={sel} setSel={setSel} sonne={sonne} oeffne={p.oeffne} />}
+      {(!mitSps || schlank) && geraeteListe}
       <ImmerKarte
         bild={bild}
         oeffne={p.oeffne}
@@ -192,6 +225,7 @@ export function GeraeteReiter(p: GeraeteReiterProps) {
         plantKind={p.plantKind}
         netzladenErlaubt={p.netzladenErlaubt}
         rolle={rolle}
+        schlank={schlank}
       />
     </>
   );
@@ -201,10 +235,12 @@ export function GeraeteReiter(p: GeraeteReiterProps) {
 // Jetzt
 // ---------------------------------------------------------------------------
 
-function JetztKarte({ bild, t, sel, sonne = false, onJetzt, oeffne }: {
+function JetztKarte({ bild, t, sel, sonne = false, schlank = false, onJetzt, oeffne }: {
   bild: SeitenBild; t: number; sel: number | null;
   /** Die Sonnen-Erzählung (§4.7, Scheibe S4); Vorgabe `false` lässt den Zusatz unverändert. */
   sonne?: boolean;
+  /** Basis-Sicht: nur der Satz zu jetzt, ohne Sonnenleiste und Nachtblock. */
+  schlank?: boolean;
   onJetzt: () => void; oeffne: (b: BlattZustand) => void;
 }) {
   const r = bild.raster;
@@ -269,7 +305,7 @@ function JetztKarte({ bild, t, sel, sonne = false, onJetzt, oeffne }: {
         </ul>
       )}
       {unter && <p className="j-sub">{unter}</p>}
-      {l ? <Sonnenleiste l={l} erz={bild.erzeugung} oeffne={oeffne} /> : <Nachtblock bild={bild} t={t} oeffne={oeffne} />}
+      {schlank ? null : l ? <Sonnenleiste l={l} erz={bild.erzeugung} oeffne={oeffne} /> : <Nachtblock bild={bild} t={t} oeffne={oeffne} />}
     </section>
   );
 }
@@ -716,6 +752,10 @@ interface ListeProps {
   busy: boolean;
   zuLaden: () => void;
   logikVon?: Map<string, string>;
+  /** Basis-Sicht (`steuerungSchlank`): Speicher nur zur Anzeige, die Wallbox öffnet ihre Wahl hier statt auf „Laden“. */
+  schlank?: boolean;
+  /** Geräte, die das Paket nicht steuern darf: nur zum Ansehen. */
+  sehen?: GeraetBild[];
 }
 
 const Liste = forwardRef<HTMLElement, ListeProps>(function Liste(p, ref) {
@@ -723,7 +763,7 @@ const Liste = forwardRef<HTMLElement, ListeProps>(function Liste(p, ref) {
   if (p.reo) return <ReoListe {...p} reo={p.reo} ref={ref} />;
   const rang = bild.rang;
   const alle = bild.geraete;
-  const nichts = !rang.length && !bild.rest.length;
+  const nichts = !rang.length && !bild.rest.length && !(p.schlank && bild.speicher) && !(p.sehen?.length);
   return (
     <section aria-label="Geräte und Reihenfolge" className="devs rechts" id="devs" ref={ref}>
       <div className="card-h" style={{ margin: '4px 2px 0' }}>
@@ -749,15 +789,17 @@ const Liste = forwardRef<HTMLElement, ListeProps>(function Liste(p, ref) {
         id === SPEICHER ? (
           <SpeicherKarte key={id} bild={bild} platz={i + 1} oeffne={p.oeffne} />
         ) : (
-          <GeraetKarte key={id} g={alle.find((g) => g.id === id)!} bild={bild} platz={i + 1} oeffne={p.oeffne} zuLaden={p.zuLaden} logik={p.logikVon?.get(id)} />
+          <GeraetKarte key={id} g={alle.find((g) => g.id === id)!} bild={bild} platz={i + 1} oeffne={p.oeffne} zuLaden={p.zuLaden} logik={p.logikVon?.get(id)} schlank={p.schlank} />
         ),
       )}
+      {p.schlank && bild.speicher && <SpeicherKarte bild={bild} platz={null} oeffne={p.oeffne} nurAnzeige />}
       {bild.rest.length > 0 && <div className="linie">nach Zeit, Frist oder Preis</div>}
       {bild.rest.map((id) => {
         const g = alle.find((x) => x.id === id);
-        return g ? <GeraetKarte key={id} g={g} bild={bild} platz={null} oeffne={p.oeffne} zuLaden={p.zuLaden} logik={p.logikVon?.get(id)} /> : null;
+        return g ? <GeraetKarte key={id} g={g} bild={bild} platz={null} oeffne={p.oeffne} zuLaden={p.zuLaden} logik={p.logikVon?.get(id)} schlank={p.schlank} /> : null;
       })}
       <OffenZeilen bild={bild} oeffne={p.oeffne} onAnlage={p.onAnlage} />
+      <SehenZeilen geraete={p.sehen ?? []} />
       {/* Steuern-Regel #779: an einer Anlage ohne Teilnahme kein Anstoß, ein Gerät anzubinden. */}
       {!bild.funktion.ohneTeilnahme && (
         <button type="button" className="add-dev" onClick={(e) => { e.currentTarget.focus(); p.oeffne({ art: 'anbinden' }); }}>
@@ -769,7 +811,8 @@ const Liste = forwardRef<HTMLElement, ListeProps>(function Liste(p, ref) {
   );
 });
 
-function GeraetKarte({ g, bild, platz, oeffne, zuLaden, logik }: {
+function GeraetKarte({ g, bild, platz, oeffne, zuLaden, logik, schlank = false }: {
+  schlank?: boolean;
   g: GeraetBild; bild: SeitenBild; platz: number | null; oeffne: (b: BlattZustand) => void; zuLaden: () => void;
   /** Der Name der scharfen Logik, die das Gerät führt (Bericht 6.5: „Smart: Logik „Heizung““). */
   logik?: string;
@@ -796,7 +839,7 @@ function GeraetKarte({ g, bild, platz, oeffne, zuLaden, logik }: {
       ? <>Smart: <em>Logik „{logik}“</em></>
       : <>Smart: <em>{g.auftrag}</em></>;
   return (
-    <button type="button" className={`dev${bild.funktion.angehalten ? ' matt' : ''}`} id={`dev-${g.id}`} onClick={(e) => { e.currentTarget.focus(); if (lp) zuLaden(); else oeffne({ art: 'geraet', id: g.id }); }}>
+    <button type="button" className={`dev${bild.funktion.angehalten ? ' matt' : ''}`} id={`dev-${g.id}`} onClick={(e) => { e.currentTarget.focus(); if (lp && schlank) oeffne({ art: 'womit', id: g.id }); else if (lp) zuLaden(); else oeffne({ art: 'geraet', id: g.id }); }}>
       <span className={`ico ${icoKlasse}`}>
         <Ic n={g.symbol} s={23} />
         {platz != null && <span className="rk">{platz}</span>}
@@ -825,26 +868,60 @@ function quelle(bild: SeitenBild, t: number): 'pv' | 'sp' | 'netz' {
   return m === pv ? 'pv' : m === ent ? 'sp' : 'netz';
 }
 
-function SpeicherKarte({ bild, platz, oeffne }: { bild: SeitenBild; platz: number; oeffne: (b: BlattZustand) => void }) {
+function SpeicherKarte({ bild, platz, oeffne, nurAnzeige = false }: {
+  bild: SeitenBild; platz: number | null; oeffne: (b: BlattZustand) => void;
+  /** Basis-Sicht: der Wechselrichter regelt den Speicher selbst - eine Anzeige, die nichts öffnet. */
+  nurAnzeige?: boolean;
+}) {
   const sp = bild.speicher;
   if (!sp) return null;
   const an = sp.jetztKw != null && Math.abs(sp.jetztKw) > 0.05;
-  return (
-    <button type="button" className={`dev${bild.funktion.angehalten ? ' matt' : ''}`} id="dev-sp" onClick={(e) => { e.currentTarget.focus(); oeffne({ art: 'speicher' }); }}>
+  const inhalt = (
+    <>
       <span className={`ico ${an ? 'on batt' : ''}`}>
         <Ic n="battery" s={23} />
-        <span className="rk">{platz}</span>
+        {platz != null && <span className="rk">{platz}</span>}
       </span>
       <span className="d-mid">
         <span className="d-name"><b>{sp.name}</b></span>
         <span className="d-satz">{sp.warum}</span>
-        <span className="d-satz">{bild.funktion.wirktNicht ? <>{bild.betriebsmodell}: {bild.funktion.wirktNicht}</> : <>Smart: <em>{bild.betriebsmodell}</em></>}</span>
+        <span className="d-satz">
+          {nurAnzeige
+            ? 'Der Wechselrichter regelt ihn selbst'
+            : bild.funktion.wirktNicht ? <>{bild.betriebsmodell}: {bild.funktion.wirktNicht}</> : <>Smart: <em>{bild.betriebsmodell}</em></>}
+        </span>
       </span>
       <span className="d-right">
         <span className={`pill ${sp.pill[0]}`}><i />{sp.pill[1]}</span>
         <span className="d-kw">{an ? fKw(Math.abs(sp.jetztKw ?? 0)) : sp.soc != null ? fPct(sp.soc) : ''}</span>
       </span>
+    </>
+  );
+  if (nurAnzeige) return <div className={`dev${bild.funktion.angehalten ? ' matt' : ''}`} id="dev-sp">{inhalt}</div>;
+  return (
+    <button type="button" className={`dev${bild.funktion.angehalten ? ' matt' : ''}`} id="dev-sp" onClick={(e) => { e.currentTarget.focus(); oeffne({ art: 'speicher' }); }}>
+      {inhalt}
     </button>
+  );
+}
+
+/** Geräte, die das Paket nicht steuern darf: sichtbar mit ihren Werten, ohne Schalter und ohne Weg zum Steuern. */
+function SehenZeilen({ geraete }: { geraete: GeraetBild[] }) {
+  if (!geraete.length) return null;
+  return (
+    <>
+      <div className="linie">nur zum Ansehen</div>
+      {geraete.map((g) => (
+        <div className="dev offen" id={`sehen-${g.id}`} key={g.id}>
+          <span className="ico"><Ic n={g.symbol} s={23} /></span>
+          <span className="d-mid">
+            <span className="d-name"><b>{g.name}</b></span>
+            <span className="d-satz">{g.typLabel}{g.gemessen && g.jetztKw != null ? ` · ${fKw(g.jetztKw)}` : g.gemessen ? ' · misst' : ''}</span>
+            <span className="d-satz">VoltPilot zeigt es nur an.</span>
+          </span>
+        </div>
+      ))}
+    </>
   );
 }
 
@@ -1048,7 +1125,9 @@ function cssId(id: string): string {
 // Was immer gilt
 // ---------------------------------------------------------------------------
 
-function ImmerKarte({ bild, oeffne, netzanschlussKw, plantKind, netzladenErlaubt, rolle }: {
+function ImmerKarte({ bild, oeffne, netzanschlussKw, plantKind, netzladenErlaubt, rolle, schlank = false }: {
+  /** Basis-Sicht: nur die Schutzgrenzen - der Speicher wird dort nur angezeigt, und über „Wer gewinnt?“ gibt es nichts zu entscheiden. */
+  schlank?: boolean;
   bild: SeitenBild;
   oeffne: (b: BlattZustand) => void;
   netzanschlussKw: number | null;
@@ -1057,11 +1136,11 @@ function ImmerKarte({ bild, oeffne, netzanschlussKw, plantKind, netzladenErlaubt
   /** Die EINE Klassen-Regel (§4.7, Scheibe S4) - aus dem heutigen Lauf, siehe {@link GeraeteReiter}. */
   rolle: PreisRolle;
 }) {
-  const rows: [string, string, string, BlattZustand][] = [
+  const rows: [string, string, string, BlattZustand][] = schlank ? [] : [
     // Worte statt einer Zeichenkette („Schutz › Ihr Eingriff › …“): die Rangfolge selbst steht im Blatt.
     ['shield', 'Wer gewinnt?', 'Wenn sich zwei Wünsche widersprechen', { art: 'vorrang' }],
   ];
-  if (bild.speicher) {
+  if (bild.speicher && !schlank) {
     rows.push(['battery', `Speicher: ${bild.betriebsmodell}`, `Betriebsmodell${bild.speicher.reservePct != null ? ` · Reserve ${fPct(bild.speicher.reservePct)}` : ''}`, { art: 'speicher' }]);
   }
   if (netzanschlussKw != null) {

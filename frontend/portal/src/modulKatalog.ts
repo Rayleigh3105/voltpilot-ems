@@ -36,6 +36,21 @@ export const ANWENDUNG_ZUORDNUNG: Readonly<Record<string, string>> = Object.from
   Object.entries(katalog.zuordnung.anwendungen).map(([id, a]) => [id, a.zuordnung]),
 );
 
+/**
+ * Wer ein Gerät steuern darf, folgt dem ZIEL des Befehls (`nach_ziel_regel`): in der Basis (`in_basis`) oder
+ * mit dem gebuchten Modul `sonst`. Die Schlüssel sind die des Katalogs, ihre Kurzform steht in `ebenenNav.ts`.
+ */
+export const NACH_ZIEL = katalog.nach_ziel_regel as Record<string, { in_basis: BasisId[]; sonst: string }>;
+
+/**
+ * Das Paket eines Kunden, wie das Portal es anwendet: seine Basis und die gebuchten Module.
+ * `null` an jeder Stelle, die ein Paket nimmt, heißt: nichts wird eingeschränkt (Schalter aus oder Kontext unbekannt).
+ */
+export interface Paket {
+  basis: BasisId;
+  gebucht: readonly string[];
+}
+
 function zuordnungen(nachZuordnung: Record<string, string[]>): Record<string, string> {
   return Object.fromEntries(
     Object.entries(nachZuordnung).flatMap(([zuordnung, kennungen]) => kennungen.map((k) => [k, zuordnung])),

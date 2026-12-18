@@ -23,6 +23,7 @@ import {
 import { api } from '../apiVoll';
 import {
   CONTROL_BADGE,
+  komponentenSteuerZiel,
   componentActions,
   ioBindungenAus,
   plantModel,
@@ -51,6 +52,8 @@ import { AufbauTabelle } from '../components/AufbauTabelle';
 import { AufbauSymbol } from '../components/AufbauSymbol';
 import type { SiteCharging } from '../ladepunkte';
 import { ZuordnenDialog } from '../components/ZuordnenDialog';
+import { darfSteuern } from '../ebenenNav';
+import { usePaket } from '../paketKontext';
 import { SchaltFreigabeDrawer } from '../components/SchaltFreigabeDrawer';
 import { freigabeZustand } from '../schaltFreigabe';
 import { REGEL_BRUECKE_LABEL, bietetRegelBruecke, regelBrueckeHash } from '../selbstbauBruecke';
@@ -1786,7 +1789,11 @@ function KomponenteZeile({
   mehrfachGesperrt: boolean;
 }) {
   const entity = technik && c.entityId ? technik.entityFor(c.entityId) : null;
-  const regelBruecke = bietetRegelBruecke({
+  // Was das Paket nicht steuern darf, legt der Aufbau als „nur sehen“ an: kein Sofort-Schalter, keine Freigabe, keine Regel.
+  const paket = usePaket();
+  const ziel = komponentenSteuerZiel(c);
+  const nurSehen = ziel != null && !darfSteuern(paket, ziel);
+  const regelBruecke = !nurSehen && bietetRegelBruecke({
     entityId: c.entityId,
     label: c.label,
     channels: c.channels.map((m) => ({ channel: m.raw })),
@@ -1794,8 +1801,8 @@ function KomponenteZeile({
   const freigabeAnzeige =
     c.schaltbar || c.freigabeFaehig ? freigabeZustand({ schaltbar: c.schaltbar, quelle: c.freigabeQuelle }) : null;
   const hatMehr =
-    sofort != null ||
-    c.freigabeFaehig ||
+    (!nurSehen && sofort != null) ||
+    (!nurSehen && c.freigabeFaehig) ||
     regelBruecke ||
     c.entityId != null ||
     (c.role === 'storage' && geraetHref != null) ||
@@ -1822,7 +1829,7 @@ function KomponenteZeile({
       </div>
       {(c.control || freigabeAnzeige || ohneMesswert || (c.measuredVia && c.reading == null)) && (
         <div className="vp-auf-kb-marken">
-          {c.control && (
+          {c.control && !nurSehen && (
             <span className="vp-auf-marke is-ok">
               <Icon name="shield" size={12} /> {CONTROL_BADGE}
             </span>
@@ -1872,13 +1879,13 @@ function KomponenteZeile({
             </span>
           )}
           <span className="vp-auf-kb-aktionen">
-            {sofort &&
+            {sofort && !nurSehen &&
               sofortAktionen({ connected: true, hasOverride: false }).map((a) => (
                 <Recht aktion="handeingriff.setzen" key={a} kurz={mehrfachGesperrt}><button key={a} type="button" className="vp-auf-aktion" onClick={() => onSofort(sofort, a)}>
                   <Icon name="zap" size={13} /> {SOFORT_LABEL[a]}
                 </button></Recht>
               ))}
-            {c.freigabeFaehig && (
+            {c.freigabeFaehig && !nurSehen && (
               <Recht aktion={['freigabe.erteilen', 'schalttest.durchfuehren']} kurz={mehrfachGesperrt}><button type="button" className="vp-auf-aktion" onClick={() => onFreigabe(c)}>
                 <Icon name="zap" size={13} /> {c.schaltbar ? 'Steuerung dieses Geräts' : 'Steuern freigeben'}
               </button></Recht>

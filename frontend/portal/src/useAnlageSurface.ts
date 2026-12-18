@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { api, type Site, type SiteEntity } from './api';
 import { AUSSTATTUNG_GEAENDERT, ausstattungApi, type AusstattungGeaendert } from './ausstattungApi';
 import { customerFlowApi } from './flows/flowsApi';
@@ -10,6 +10,9 @@ import {
 } from './steuerungAufmerksamkeit';
 import { mitEnergiebilanz } from './energiebilanzReiter';
 import { anlageAufEbene, anlageOhneGeld, ohneGeld } from './anlageGeld';
+import { surfaceImPaket } from './ebenenNav';
+import type { Paket } from './modulKatalog';
+import { usePaket } from './paketKontext';
 import { anlageSurface, type AnlageSurface, type SurfaceFlow } from './surface';
 
 /**
@@ -73,6 +76,8 @@ export interface AnlageSurfaceState {
 export function useAnlageSurface(
   site: Site | null,
   retryKey: number | string = 0,
+  /** Das Paket, wo der Aufrufer über dem Paket-Anbieter steht (die Schale selbst); sonst gilt der Anbieter. */
+  paketVorgabe?: Paket | null,
 ): AnlageSurfaceState {
   const [surface, setSurface] = useState<AnlageSurface | null>(null);
   const [profiles, setProfiles] = useState<SiteProfiles | null>(null);
@@ -200,5 +205,9 @@ export function useAnlageSurface(
     return () => window.removeEventListener(AUSSTATTUNG_GEAENDERT, neu);
   }, [siteId]);
 
-  return { surface, profiles, entities: entityList, loading, failed, aufmerksam, ladepunktAnzahl };
+  const ausAnbieter = usePaket();
+  const paket = paketVorgabe !== undefined ? paketVorgabe : ausAnbieter;
+  const imPaket = useMemo(() => (surface ? surfaceImPaket(surface, paket) : null), [surface, paket]);
+
+  return { surface: imPaket, profiles, entities: entityList, loading, failed, aufmerksam, ladepunktAnzahl };
 }

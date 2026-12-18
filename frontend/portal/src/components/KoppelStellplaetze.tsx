@@ -15,6 +15,8 @@ import { KEIN_ANGEBOT, koppelKopf, stellplatzAnzeigen, type StellplatzAnzeige, t
 import { useKoppelbild } from '../useAnlagensteuerung';
 import { LazyBoundary } from './Lazy';
 import { Recht } from './Recht';
+import { darfSteuern } from '../ebenenNav';
+import { usePaket } from '../paketKontext';
 import './KoppelStellplaetze.css';
 
 const KoppelStellplatzDialog = lazy(() =>
@@ -134,6 +136,7 @@ export function KoppelStellplaetzeAnzeige({
 }
 
 function StellplatzEintrag({ p, href, onOeffnen }: { p: StellplatzAnzeige; href: string | null; onOeffnen: () => void }) {
+  const steuernErlaubt = darfSteuern(usePaket(), 'anderes');
   return (
     <li className="vp-kb-platz" data-testid="koppel-stellplatz">
       <div className="vp-kb-platz-kopf">
@@ -164,7 +167,8 @@ function StellplatzEintrag({ p, href, onOeffnen }: { p: StellplatzAnzeige; href:
         <ZeileAnzeige titel={KOPPEL_QUITTUNG} zeile={p.quittung} />
         <ZeileAnzeige titel={KOPPEL_WIRKSAM} zeile={p.wirksam} />
       </dl>
-      {p.bedienbar && (
+      {/* Ein Stellplatz an der Anlagensteuerung (z. B. BHKW am WAGO PFC200) ist ein „anderes Gerät“: wo das Angebot es nicht steuern darf, bleibt er zum Ansehen. */}
+      {p.bedienbar && steuernErlaubt && (
         <Recht aktion={['schalttest.durchfuehren', 'freigabe.erteilen']}>
           <div className="vp-kb-aktion">
             <Button variant="outline" size="sm" onClick={onOeffnen}>

@@ -2490,6 +2490,17 @@ button.vp-cl-item.is-off .vp-cl-label {
   margin-bottom: var(--vp-space-7);
 }
 
+/* Der eine Satz nach einem Direktlink auf eine Seite, die nicht zum Angebot gehört (`paketLandung`) */
+.vp-paket-hinweis {
+  margin: 0 0 var(--vp-space-5);
+  padding: var(--vp-space-3) var(--vp-space-4);
+  border: 1px solid var(--vp-border);
+  border-left: 3px solid var(--vp-action);
+  border-radius: var(--vp-radius-md);
+  background: var(--vp-surface);
+  color: var(--vp-text-dark);
+}
+
 /* Onboarding wizard (first-run: Standort -> Geraet -> erste Daten) */
 /* Der Einrichtungs-Assistent nutzt die ganze Breite der Haupt-Spalte (`.vp-main`, bis 1240px) -
    vorher eine schmale 560px-Karte, auf der die Adresssuche und ihre Karte eng zusammengedrängt
