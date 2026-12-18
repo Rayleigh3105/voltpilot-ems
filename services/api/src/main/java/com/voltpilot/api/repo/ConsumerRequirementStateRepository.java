@@ -41,6 +41,19 @@ public class ConsumerRequirementStateRepository {
                 siteId);
     }
 
+    /**
+     * The rated power of a consumer's profile, enabled or not (null: no profile
+     * or no power). The deadline warning must read the same source as the
+     * consumer zone and the metrics, which take any profile - a paused
+     * consumer's energy goal warns the same everywhere.
+     */
+    public BigDecimal ratedPowerKw(UUID siteId, UUID entityId) {
+        List<BigDecimal> power = jdbc.query(
+                "SELECT rated_power_kw FROM consumer_profile WHERE site_id = ? AND entity_id = ?",
+                (rs, i) -> rs.getBigDecimal("rated_power_kw"), siteId, entityId);
+        return power.isEmpty() ? null : power.get(0);
+    }
+
     /** The active policy document of a consumer, or null (no active policy). */
     public String activePolicyDocument(UUID siteId, UUID entityId) {
         List<String> docs = jdbc.queryForList(

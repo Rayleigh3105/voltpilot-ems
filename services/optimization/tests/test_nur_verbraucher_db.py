@@ -226,3 +226,13 @@ def test_das_modul_wird_fuer_den_tag_gelesen(dsn):
     gebucht = mandanten_mit_speicher_fahrplan(dsn, heute)
     assert mit in gebucht
     assert not ({abgelaufen, spaeter, ohne} & set(gebucht))
+
+
+def test_eine_ausgebaute_box_bekommt_keinen_plan(dsn):
+    _, site, (alt, neu) = _anlage(dsn, "Boxtausch", boxen=2)
+    # Der Verbraucher haengt noch an der ausgebauten Box (device_charge_point
+    # wird beim Ausbau nicht geleert), die fuehrende Box ist die neue.
+    _sql(dsn, "UPDATE device SET ausgebaut_am = now() WHERE id = %s", (alt,))
+    _sql(dsn, "UPDATE site SET lead_device_id = %s WHERE id = %s", (neu, site))
+    ids = {s.site_id: s for s in load_verbraucher_sites(dsn)}
+    assert ids[site].device_id == neu

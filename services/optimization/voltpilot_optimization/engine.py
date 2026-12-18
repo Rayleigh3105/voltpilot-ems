@@ -544,7 +544,13 @@ def run_cycle(
     if controllable_loads_enabled():
         # Anlagen ohne Speicher mit Heizstab oder Wallbox: ohne diese Liste
         # bekaeme ein Zuhause ohne Speicher nie einen Plan.
-        sites = sites + load_verbraucher_sites(dsn)
+        try:
+            sites = sites + load_verbraucher_sites(dsn)
+        except Exception as exc:  # fail-soft: die Speicherplaene laufen weiter
+            logger.warning(
+                "cycle.verbraucher_sites_failed",
+                extra={"context": {"error": str(exc)}},
+            )
     if not sites:
         logger.warning("cycle.no_battery_sites", extra={"context": {}})
         return summary
