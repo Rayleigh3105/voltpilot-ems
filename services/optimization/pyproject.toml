@@ -16,8 +16,15 @@ dependencies = [
 # HiGHS ships as a platform-specific wheel that isn't available everywhere.
 # Keep it out of the hard runtime deps so `pip install -e` always succeeds and
 # solver tests can importorskip gracefully.
+#
+# Pinned to the releases the full suite has passed on. The tie-breaks sit at
+# the 1e-9 gap, so whether a solve closes at all depends on the HiGHS release:
+# the 1.16.1 patch release stopped closing gaps that 1.16.0 closed (see
+# LP_DUAL_FEASIBILITY_TOLERANCE in solver.py). The Docker image installs this
+# extra, so a newer release reaches production only by widening this range,
+# after `pytest` (without -m) passes on it.
 solver = [
-    "highspy>=1.7",
+    "highspy>=1.16.0,<=1.16.1",
 ]
 # psycopg is only needed for the DB-backed inputs/persistence; kept optional so
 # the solver logic and its tests install without a DB driver present.
