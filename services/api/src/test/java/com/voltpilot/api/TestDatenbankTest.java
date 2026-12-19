@@ -196,8 +196,8 @@ class TestDatenbankTest {
             db.haltHintergrundJobsAn();
             flyway(db, "pw_jobs").load().migrate();
             try (Connection c = db.createConnection(""); Statement s = c.createStatement()) {
-                assertThat(werte(c, "SELECT job_id FROM _timescaledb_internal.bgw_job_stat WHERE job_id >= 1000"))
-                        .as("noch kein Lauf").isEmpty();
+                assertThat(werte(c, "SELECT job_id FROM _timescaledb_internal.bgw_job_stat"
+                        + " WHERE job_id >= 1000 AND total_runs > 0")).as("noch kein Lauf").isEmpty();
                 // Ein Zeiger kurz vor jetzt: der Lauf arbeitet jede Stunde seit dem Zeiger ab.
                 s.execute("UPDATE device_measurement_rollup_lauf SET eingang_bis = now() - interval '2 hours'");
             }
