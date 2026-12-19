@@ -123,7 +123,7 @@ class AclSelfHealBrokerE2eTest {
                 .as("the below-the-deny grant was moved into the region").isGreaterThanOrEqualTo(1);
 
         BrokerAuthzReloader reloader = new BrokerAuthzReloader(aclFile.toString(), restUrl, "", "",
-                DASH_USER, DASH_PASS, Duration.ofSeconds(5), Duration.ofMillis(0));
+                DASH_USER, DASH_PASS, "", "", Duration.ofSeconds(5), Duration.ofMillis(0));
         try {
             boolean reloaded = reloader.reloadNowBlocking(5, Duration.ofMillis(500));
             assertThat(reloaded).as("EMQX accepted the authz reload over REST").isTrue();

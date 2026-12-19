@@ -32,11 +32,16 @@ Alles andere ist verweigert: die ACL endet mit `{deny, all}.`, und `authorizatio
 
 Die Passwörter stehen in `.env` (`MQTT_API_PASSWORD`, `MQTT_INGEST_PASSWORD`, `MQTT_OPTIMIZER_PASSWORD`, `EMQX_RELOAD_PASSWORD`, erzeugen mit `openssl rand -hex 24`). Der Dienst `emqx-accounts` legt die Konten im Broker an und setzt das Passwort bei jedem Start neu. **Ein Passwort drehen** heißt: `.env` ändern und `emqx-accounts` sowie den betroffenen Dienst neu starten. Eine Bootstrap-Datei hätte das nicht geleistet, EMQX ändert vorhandene Benutzer daraus nicht.
 
-Läuft die api im Cluster, bekommt sie `MQTT_USERNAME=vp-api` und das Passwort aus ihrem Secret, ingest `vp-ingest`, der Optimierer `vp-optimizer`. Das Cluster-Manifest liegt im gitops-Repository und muss **vor** diesem Stand auf der Datenebene ausgerollt sein, sonst reißt die Telemetrie ab.
+Im Cluster bekommen api, ingest und Optimierer dieselben Konten aus dem Secret `voltpilot-mqtt`. Die Verdrahtung liegt im gitops-Repository und muss **vor** diesem Stand auf der Datenebene ausgerollt sein, sonst reißt die Telemetrie ab. Reihenfolge, Befehle und Rückweg: [Broker-Anmeldung ausrollen](broker-anmeldung.md).
 
 ## ACL nachladen
 
-EMQX liest `acl.conf` einmal. `emqx-accounts` schiebt die Datei an den Broker, sobald sich ihr Inhalt ändert (Takt 3 s); das gilt auch für eine api im Cluster, die die Datei nur schreibt und `18083` im LAN nicht mehr erreicht. Ist die api neben dem Broker, lädt sie zusätzlich selbst, mit dem Dashboard-Benutzer `vp_reload` statt mit dem Admin-Login. Die Rolle ist in der OSS-Fassung dieselbe wie die des Admins; getrennt sind nur Zugangsdaten und Widerruf. Auf einer api im Cluster `VOLTPILOT_BROKER_AUTHZ_RELOAD_ENABLED=false` setzen.
+EMQX liest `acl.conf` einmal. Zwei Wege laden sie nach:
+
+- Die **api** nach jeder eigenen Änderung, mit dem Dashboard-Benutzer `vp_reload` statt mit dem Admin-Login. Die Rolle ist in der OSS-Fassung dieselbe wie die des Admins; getrennt sind nur Zugangsdaten und Widerruf. Neben dem Broker geht das über `http://emqx:18083`, aus dem Cluster über `https://…:18084`. Dann nennt `VOLTPILOT_BROKER_AUTHZ_RELOAD_CA_FILE` die eigene CA und `VOLTPILOT_BROKER_AUTHZ_RELOAD_SERVER_NAME` den Namen im Serverzertifikat: gewählt wird eine Adresse, ausgestellt ist das Zertifikat auf den Brokernamen.
+- **`emqx-accounts`**, sobald sich der Inhalt der Datei ändert (Takt 3 s). Das fängt ab, was an der api vorbei geändert wurde oder nicht durchkam.
+
+Auf einer api mit Enrollment das eigene Nachladen nicht abschalten: „Vom Kunden lösen“, Boxtausch und das Löschen eines Kundenbereichs warten auf die Bestätigung des Brokers, dass das alte Zertifikat gesperrt ist. `emqx-accounts` gibt sie der api nicht.
 
 Zertifikat: `O=tenant_id`, `OU=site_id`, `CN=device_id`; SPIFFE-SAN enthält dieselbe Identität. EMQX übernimmt CN als Benutzer-/Client-ID. In EMQX 5.8 gehören `peer_cert_as_username` und `peer_cert_as_clientid` zu den globalen `mqtt.*`-Einstellungen, nicht in den Listenerblock.
 
@@ -78,4 +83,7 @@ Der Broker braucht lesbare `server.crt`, `server.key` und `device-ca.crt`. Den p
 [PKI-Werkzeuge und Sicherheitsprüfung](../tools/pki/README.md); API-Enrollment-/Broker-Tests und Ingest-Identitätsprüfungen.
 
 - `python3 tools/pki/verify_mqtt_security.py`: bildet die ACL-Auswertung von EMQX nach und prüft sie gegen die echte `acl.conf`.
-- `bash tools/pki/probe-broker-auth.sh`: startet `emqx` und `emqx-accounts` aus `docker-compose.prod.yml` mit Wegwerf-Zertifikaten und prüft am echten Broker: anonym und falsches Passwort werden abgewiesen, jedes Dienstkonto bleibt auf seinen Topics, ein Gerät kommt allein mit seinem Zertifikat durch, das Serverzertifikat nicht, `18083` liegt nur auf Loopback, `18084` spricht TLS, eine neue Geräte-Freigabe wirkt ohne Neustart, ein gedrehtes Passwort gilt sofort. Braucht Docker mit Compose. Firewallregeln, Zertifikatsgültigkeit und effektive Listenerkonfiguration müssen in der jeweiligen Umgebung geprüft werden.
+- `bash tools/pki/probe-broker-auth.sh`: startet `emqx` und `emqx-accounts` aus `docker-compose.prod.yml` mit Wegwerf-Zertifikaten und prüft am echten Broker: anonym und falsches Passwort werden abgewiesen, jedes Dienstkonto bleibt auf seinen Topics, ein Gerät kommt allein mit seinem Zertifikat durch, das Serverzertifikat nicht, `18083` liegt nur auf Loopback, `18084` hält der Prüfung gegen CA und Brokernamen stand, eine neue Geräte-Freigabe wirkt ohne Neustart, ein gedrehtes Passwort gilt sofort. Braucht Docker mit Compose.
+- `bash tools/deploy/test-broker-zugangsdaten.sh`: prüft offline das Skript, das die Passwörter erzeugt, prüft und für den Cluster ausgibt.
+
+Firewallregeln, Zertifikatsgültigkeit und effektive Listenerkonfiguration müssen in der jeweiligen Umgebung geprüft werden.

@@ -328,8 +328,8 @@ services:
       # NOTE: in EMQX 5.x this is the GLOBAL mqtt.* setting, NOT a listener
       # field - the listener-scoped env form is rejected as unknown_env_vars
       # and silently ignored (verified on 5.8.3). Global is safe: a connection
-      # without a client cert (the loopback-only 1883 backbone clients) is
-      # unaffected, its username/clientid stay whatever the client sent.
+      # without a client cert (the services on 1883) is unaffected, its
+      # username/clientid stay whatever the client sent.
       EMQX_MQTT__PEER_CERT_AS_USERNAME: cn
       EMQX_MQTT__PEER_CERT_AS_CLIENTID: cn
       # --- authorization ----------------------------------------------------
@@ -340,8 +340,8 @@ services:
       # The env value is parsed as HOCON, replacing the default sources array
       # (verified on 5.8.3 - no unknown_env_vars complaint).
       EMQX_AUTHORIZATION__SOURCES: '[{type = file, enable = true, path = "/opt/emqx/etc/acl/acl.conf"}]'
-      # Deny anything no rule matches (the acl.conf still ends with an explicit
-      # allow for anonymous internal clients on the firewalled 1883).
+      # Deny anything no rule matches, should acl.conf ever lose its own final
+      # {deny, all}.
       EMQX_AUTHORIZATION__NO_MATCH: deny
       EMQX_AUTHORIZATION__DENY_ACTION: disconnect
       # --- authentication ----------------------------------------------------
@@ -404,8 +404,8 @@ services:
   # emqx-accounts: creates the MQTT service accounts (vp-api, vp-ingest,
   # vp-optimizer) and the api's dashboard user in EMQX from .env, and pushes
   # acl.conf to the broker whenever it changes. Needed because EMQX reads
-  # acl.conf once, and because the dashboard (18083) is not reachable from the
-  # LAN any more - a cluster api that only writes acl.conf is reloaded from here.
+  # acl.conf once: this catches every change the api did not push itself, e.g.
+  # one made with voltpilot-ca.sh or while the api could not reach the broker.
   # Logic and failure modes: infra/mqtt/emqx-accounts.sh.
   # ---------------------------------------------------------------------------
   emqx-accounts:
@@ -551,9 +551,9 @@ services:
       # the file source over the EMQX REST management API (internal :18083) - the
       # HTTP twin of tools/pki/reload-broker-authz.sh - so a freshly claimed
       # device is publishable within seconds instead of at the next deploy/cron
-      # reload (which stays the backstop). Auth reuses the dashboard credentials
-      # the emqx service already ships. Best-effort: a broker outage only warns,
-      # never fails issuance. Needs a redeploy to take effect.
+      # reload (which stays the backstop). Best-effort for an issuance: a broker
+      # outage only warns. Releasing or swapping a box and deleting a customer do
+      # wait for the broker's confirmation, so do not switch this off.
       VOLTPILOT_BROKER_AUTHZ_RELOAD_ENABLED: ${VOLTPILOT_BROKER_AUTHZ_RELOAD_ENABLED:-true}
       VOLTPILOT_BROKER_AUTHZ_RELOAD_API_URL: http://emqx:18083/api/v5
       # Its own dashboard user (created by emqx-accounts), not the admin login.

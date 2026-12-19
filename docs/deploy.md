@@ -53,10 +53,12 @@ Die Produktions-Compose-Datei unterstützt eine getrennte Datenebene mit `DATA_P
 | 5432 | TimescaleDB |
 | 5433 | Eigene Keycloak-Datenbank |
 | 1883 | Interner MQTT-Verkehr, nur mit Dienstkonto ([MQTT-Sicherheit](security-mqtt.md#konten-der-dienste)) |
-| 18084 | EMQX-Verwaltung nur per HTTPS (`DATA_PLANE_EMQX_HTTPS_PORT`). Die HTTP-Variante 18083 bleibt auf Loopback der VM |
+| 18084 | EMQX-Verwaltung nur per HTTPS (`DATA_PLANE_EMQX_HTTPS_PORT`): ACL-Nachladen der api und Prometheus. Die HTTP-Variante 18083 bleibt auf Loopback der VM |
 | 29092 | Redpanda-EXTERNAL-Listener; intern Containerport 29093. Mit [Anmeldung](#anmeldung-an-redpanda), sobald eingeschaltet |
 
 Die Bindung muss an die tatsächliche LAN-Adresse erfolgen. Firewallzugriff auf die vorgesehenen Cluster-Nodes begrenzen. Kafka-Clients brauchen auch die annoncierte Adresse; bei abweichendem DNS `DATA_PLANE_ADVERTISED_HOST` prüfen. `ExternalName` setzt keine Portnummer um: Keycloak benötigt den passenden Datenbankport.
+
+Einen MQTT-Broker ohne Anmeldung auf diesen Stand bringen, samt Zugangsdaten für Datenebene und Cluster: [Broker-Anmeldung ausrollen](broker-anmeldung.md). Die Reihenfolge ist zwingend.
 
 Auf einer reinen Daten-VM ausschließlich die benötigten Datendienste verwalten. **Kein ungezieltes `compose up` des gesamten Stacks:** sonst können API/Jobs und insbesondere ein zweiter Optimierer neben dem Cluster starten.
 

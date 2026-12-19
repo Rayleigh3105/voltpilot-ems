@@ -46,7 +46,7 @@ class BrokerAuthzReloaderLiveIT {
                 "{deny, all}.") + "\n", StandardCharsets.UTF_8);
 
         BrokerAuthzReloader reloader = new BrokerAuthzReloader(acl.toString(), url, "", "", user, pass,
-                Duration.ofSeconds(5), Duration.ofMillis(0));
+                "", "", Duration.ofSeconds(5), Duration.ofMillis(0));
         try {
             reloader.reloadNow(); // throws nothing; a failure only warns
         } finally {

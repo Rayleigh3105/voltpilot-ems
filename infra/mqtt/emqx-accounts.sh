@@ -11,10 +11,11 @@
 #  2. The dashboard user the api uses for its authz reload (REST), so the
 #     dashboard admin password stays with the operator.
 #  3. Authz reload: EMQX's file authorizer reads acl.conf once and never again.
-#     The api reloads it itself when it runs next to the broker; when it runs in
-#     the cluster it only writes acl.conf, and 18083 is no longer reachable from
-#     the LAN. So this loop pushes acl.conf to the broker whenever its content
-#     changes (every EMQX_ACL_WATCH_SECONDS, default 3).
+#     The api pushes its own changes; this loop pushes acl.conf whenever its
+#     content changes (every EMQX_ACL_WATCH_SECONDS, default 3) and so covers
+#     what the api did not write or could not deliver. It is no substitute for
+#     the api's reload: the api waits for the broker's answer before it releases
+#     or swaps a box, and this loop gives it none.
 #
 # Passwords are restricted to [A-Za-z0-9._~+=/-] (>= 16 characters, e.g.
 # `openssl rand -hex 24`) because they are put into JSON without escaping.

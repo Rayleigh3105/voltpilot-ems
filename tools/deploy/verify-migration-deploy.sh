@@ -355,6 +355,40 @@ else
   bad "tuning.override.yml weicht vom Block in docker-compose.prod.yml ab (beide gemeinsam aendern)"
 fi
 
+echo "== 8. Broker-Anmeldung: Overlay der Datenebene = Hauptdatei =="
+# Die Datenebene faehrt eine oertlich geaenderte Compose-Datei und bekommt die
+# Anmeldung am Broker als Overlay (docs/broker-anmeldung.md). Der Vergleich
+# nimmt der Hauptdatei alles, was das Overlay bringen muss, legt es darueber und
+# verlangt wieder genau die Hauptdatei: so faellt ein anderer Wert ebenso auf
+# wie eine Einstellung, die nur in der Hauptdatei dazukam.
+{ cat "$ENV_FILE"; echo "DATA_PLANE=enabled"; echo "DATA_PLANE_HOST=10.9.8.7"; } > "$DP_ENV"
+BROKER_OHNE="$(mktemp)"
+BROKER_PY='
+import json, re, sys
+ohne = sys.argv[1] == "ohne"
+d = json.load(sys.stdin)["services"]
+s = {n: d[n] for n in ("emqx", "emqx-accounts") if n in d}
+if ohne:
+    del s["emqx-accounts"]
+    e = s["emqx"]["environment"]
+    for k in [k for k in e if re.search("AUTHENTICATION|ENABLE_AUTHN|LISTENERS__HTTPS", k)]:
+        del e[k]
+    s["emqx"]["ports"] = [{"target": 18083, "published": "18083", "host_ip": "10.9.8.7"}]
+else:
+    s["emqx"]["ports"].sort(key=lambda p: (p.get("host_ip", ""), p["target"]))
+print(json.dumps({"services": s, "volumes": {"emqx-data": {}}} if ohne else s, sort_keys=True))'
+broker() { docker compose --project-directory . "$@" --env-file "$DP_ENV" config --format json 2>/dev/null; }
+BROKER_HAUPT="$(broker -f docker-compose.prod.yml | python3 -c "$BROKER_PY" ganz 2>/dev/null)"
+broker -f docker-compose.prod.yml | python3 -c "$BROKER_PY" ohne > "$BROKER_OHNE" 2>/dev/null
+BROKER_OV="$(broker -f "$BROKER_OHNE" -f infra/prod/mqtt/anmeldung.override.yml | python3 -c "$BROKER_PY" ganz 2>/dev/null)"
+rm -f "$BROKER_OHNE"
+if [ -n "$BROKER_HAUPT" ] && [ "$BROKER_HAUPT" = "$BROKER_OV" ]; then
+  pass "anmeldung.override.yml ergibt dieselben Dienste emqx und emqx-accounts wie docker-compose.prod.yml"
+else
+  bad "anmeldung.override.yml weicht von docker-compose.prod.yml ab (beide gemeinsam aendern)"
+  diff <(python3 -m json.tool <<<"${BROKER_HAUPT:-null}") <(python3 -m json.tool <<<"${BROKER_OV:-null}") | head -20
+fi
+
 echo
 if [ "$fail" -ne 0 ]; then
   echo "DEPLOY CHECKS FAILED"

@@ -21,9 +21,10 @@
 #                        infra/mqtt/emqx-accounts.sh), anonyme Clients fliegen raus
 #   emqx         18084   Management-REST-API/Dashboard NUR per HTTPS (Host-Port
 #                        18084 -> Container 18084). Die HTTP-Variante 18083 bleibt
-#                        auf Loopback der VM und im Compose-Netz; der Authz-Reload
-#                        eines Cluster-api laeuft ueber den Dienst emqx-accounts,
-#                        der acl.conf selbst nachlaedt.
+#                        auf Loopback der VM und im Compose-Netz. Aus dem Cluster
+#                        laden darueber die api die ACL nach und Prometheus die
+#                        Zaehler; beide pruefen das Serverzertifikat gegen die
+#                        eigene CA und den Brokernamen.
 #   redpanda     29092   Kafka-API (Host-Port 29092 -> Container 29093, dem
 #                        EXTERNAL-Listener; INTERNAL bleibt auf 29092 fuer die
 #                        Compose-Dienste). Details im redpanda-Block der

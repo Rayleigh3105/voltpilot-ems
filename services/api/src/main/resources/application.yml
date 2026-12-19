@@ -992,7 +992,11 @@ voltpilot:
     # default; only enrollment deployments that expose the internal EMQX REST
     # port enable it. api-url is the REST base incl. /api/v5 (e.g.
     # http://emqx:18083/api/v5). Auth: an EMQX API key (Basic, preferred) OR the
-    # dashboard user/password (reuses EMQX_DASHBOARD_* already in the prod stack).
+    # dashboard user/password (prod: vp_reload, created by emqx-accounts).
+    # An api outside the broker's host reaches only the HTTPS twin
+    # (https://emqx:18084/api/v5): ca-file is the CA that signed the broker's
+    # certificate, server-name the name in it when it differs from the host in
+    # api-url. Both blank = the JVM's own trust store and host check.
     broker-authz-reload:
       enabled: ${VOLTPILOT_BROKER_AUTHZ_RELOAD_ENABLED:false}
       api-url: ${VOLTPILOT_BROKER_AUTHZ_RELOAD_API_URL:}
@@ -1000,6 +1004,8 @@ voltpilot:
       api-secret: ${VOLTPILOT_BROKER_AUTHZ_RELOAD_API_SECRET:}
       username: ${VOLTPILOT_BROKER_AUTHZ_RELOAD_USERNAME:}
       password: ${VOLTPILOT_BROKER_AUTHZ_RELOAD_PASSWORD:}
+      ca-file: ${VOLTPILOT_BROKER_AUTHZ_RELOAD_CA_FILE:}
+      server-name: ${VOLTPILOT_BROKER_AUTHZ_RELOAD_SERVER_NAME:}
       timeout: ${VOLTPILOT_BROKER_AUTHZ_RELOAD_TIMEOUT:PT5S}
       debounce: ${VOLTPILOT_BROKER_AUTHZ_RELOAD_DEBOUNCE:PT0.3S}
   # Fernwartung (Wartungstunnel, Entscheid E5): das Portal fuehrt den Soll-Stand,

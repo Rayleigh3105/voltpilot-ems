@@ -1,16 +1,32 @@
 package com.voltpilot.api.enrollment;
 
 import jakarta.annotation.PreDestroy;
+import java.io.IOException;
+import java.io.InputStream;
+import java.net.HttpURLConnection;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.security.GeneralSecurityException;
+import java.security.KeyStore;
+import java.security.cert.CertificateFactory;
+import java.security.cert.CertificateParsingException;
+import java.security.cert.X509Certificate;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Collection;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import javax.net.ssl.HttpsURLConnection;
+import javax.net.ssl.SSLContext;
+import javax.net.ssl.SSLPeerUnverifiedException;
+import javax.net.ssl.SSLSession;
+import javax.net.ssl.SSLSocketFactory;
+import javax.net.ssl.TrustManagerFactory;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -59,8 +75,18 @@ import org.springframework.web.client.RestClientResponseException;
  * {@code voltpilot.enrollment.broker-authz-reload.enabled=true} <em>and</em> an
  * {@code api-url} is configured; dev, tests and non-enrollment deployments never
  * need EMQX. Auth is either an EMQX API key (Basic, preferred - stateless) or
- * the dashboard user/password (a cached login token, reusing the credentials the
- * prod compose already ships).
+ * the dashboard user/password (a cached login token; prod uses the broker's own
+ * {@code vp_reload} user, created by {@code infra/mqtt/emqx-accounts.sh}).
+ *
+ * <p><strong>Over HTTPS (api in the cluster).</strong> Outside the broker's host
+ * only the TLS twin 18084 is reachable. Its certificate is signed by the project's
+ * own CA and issued for the public broker name, not for the address the api dials:
+ * {@code ca-file} names the CA to trust (nothing else is trusted then) and
+ * {@code server-name} the name the certificate must carry.
+ *
+ * <p>Turning the reload off in the cluster is not an option: releasing a box,
+ * swapping a box and deleting a customer wait for {@link #reloadNowBlocking} to
+ * confirm that the old certificate lost its access, and never finish without it.
  */
 @Component
 @ConditionalOnProperty(name = "voltpilot.enrollment.broker-authz-reload.enabled", havingValue = "true")
@@ -88,6 +114,8 @@ public class BrokerAuthzReloader implements AutoCloseable {
             @Value("${voltpilot.enrollment.broker-authz-reload.api-secret:}") String apiSecret,
             @Value("${voltpilot.enrollment.broker-authz-reload.username:}") String username,
             @Value("${voltpilot.enrollment.broker-authz-reload.password:}") String password,
+            @Value("${voltpilot.enrollment.broker-authz-reload.ca-file:}") String caFile,
+            @Value("${voltpilot.enrollment.broker-authz-reload.server-name:}") String serverName,
             @Value("${voltpilot.enrollment.broker-authz-reload.timeout:PT5S}") Duration timeout,
             @Value("${voltpilot.enrollment.broker-authz-reload.debounce:PT0.3S}") Duration debounce) {
         if (aclFile == null || aclFile.isBlank()) {
@@ -106,7 +134,8 @@ public class BrokerAuthzReloader implements AutoCloseable {
             t.setDaemon(true);
             return t;
         });
-        this.updater = new EmqxFileSourceUpdater(apiUrl, apiKey, apiSecret, username, password, timeout);
+        this.updater = new EmqxFileSourceUpdater(apiUrl, apiKey, apiSecret, username, password,
+                caFile == null || caFile.isBlank() ? null : Path.of(caFile), serverName, timeout);
         log.info("Broker authz auto-reload enabled -> EMQX REST {} (auth: {})", apiUrl,
                 apiKey != null && !apiKey.isBlank() ? "api-key" : "dashboard-login");
     }
@@ -221,8 +250,10 @@ public class BrokerAuthzReloader implements AutoCloseable {
         private Instant cachedTokenExpiry = Instant.EPOCH;
 
         EmqxFileSourceUpdater(String apiUrl, String apiKey, String apiSecret, String username,
-                String password, Duration timeout) {
-            SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
+                String password, Path caFile, String serverName, Duration timeout) {
+            SimpleClientHttpRequestFactory factory = caFile == null
+                    ? new SimpleClientHttpRequestFactory()
+                    : new OwnCaRequestFactory(caFile, serverName);
             int millis = (int) Math.max(1000, timeout.toMillis());
             factory.setConnectTimeout(millis);
             factory.setReadTimeout(millis);
@@ -301,6 +332,63 @@ public class BrokerAuthzReloader implements AutoCloseable {
 
         private static String stripTrailingSlash(String s) {
             return s.endsWith("/") ? s.substring(0, s.length() - 1) : s;
+        }
+    }
+
+    /**
+     * HTTPS against a broker whose certificate comes from the project's own CA. The CA is read per
+     * connection: an unreadable file then fails that one reload (non-fatal, retried) instead of the api start.
+     */
+    private static final class OwnCaRequestFactory extends SimpleClientHttpRequestFactory {
+
+        private static final int SAN_DNS = 2;
+
+        private final Path caFile;
+        private final String serverName;
+
+        OwnCaRequestFactory(Path caFile, String serverName) {
+            this.caFile = caFile;
+            this.serverName = serverName == null ? "" : serverName.trim();
+        }
+
+        @Override
+        protected void prepareConnection(HttpURLConnection connection, String httpMethod) throws IOException {
+            if (connection instanceof HttpsURLConnection https) {
+                https.setSSLSocketFactory(trustingOnlyCaFile());
+                if (!serverName.isEmpty()) {
+                    // Asked only after the check against the dialled host failed; it narrows to ONE other name.
+                    https.setHostnameVerifier((dialled, session) -> issuedForServerName(session));
+                }
+            }
+            super.prepareConnection(connection, httpMethod);
+        }
+
+        private SSLSocketFactory trustingOnlyCaFile() throws IOException {
+            try (InputStream pem = Files.newInputStream(caFile)) {
+                KeyStore trusted = KeyStore.getInstance(KeyStore.getDefaultType());
+                trusted.load(null, null);
+                trusted.setCertificateEntry("broker-ca",
+                        CertificateFactory.getInstance("X.509").generateCertificate(pem));
+                TrustManagerFactory trust =
+                        TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm());
+                trust.init(trusted);
+                SSLContext tls = SSLContext.getInstance("TLS");
+                tls.init(null, trust.getTrustManagers(), null);
+                return tls.getSocketFactory();
+            } catch (GeneralSecurityException e) {
+                throw new IOException("cannot use the broker CA " + caFile + ": " + e.getMessage(), e);
+            }
+        }
+
+        private boolean issuedForServerName(SSLSession session) {
+            try {
+                Collection<List<?>> names =
+                        ((X509Certificate) session.getPeerCertificates()[0]).getSubjectAlternativeNames();
+                return names != null && names.stream().anyMatch(name ->
+                        Integer.valueOf(SAN_DNS).equals(name.get(0)) && serverName.equalsIgnoreCase((String) name.get(1)));
+            } catch (SSLPeerUnverifiedException | CertificateParsingException e) {
+                return false;
+            }
         }
     }
 }

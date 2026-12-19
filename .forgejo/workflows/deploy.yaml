@@ -220,6 +220,7 @@ jobs:
           pip install pyyaml
           bash tools/deploy/test-gitops-image-bump.sh
           bash tools/deploy/test-gitops-bump-workflow.sh
+          bash tools/deploy/test-broker-zugangsdaten.sh
 
       # Go, damit die ECHTE Zeremonie im Selbsttest wirklich laeuft (ohne go
       # ueberspringt er sie sauber - im Gate wollen wir sie aber haben).

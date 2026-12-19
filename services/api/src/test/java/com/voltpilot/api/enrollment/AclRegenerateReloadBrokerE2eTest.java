@@ -145,7 +145,7 @@ class AclRegenerateReloadBrokerE2eTest {
 
     private void reload(Path aclFile, String restUrl) throws Exception {
         BrokerAuthzReloader reloader = new BrokerAuthzReloader(aclFile.toString(), restUrl, "", "",
-                DASH_USER, DASH_PASS, Duration.ofSeconds(5), Duration.ofMillis(0));
+                DASH_USER, DASH_PASS, "", "", Duration.ofSeconds(5), Duration.ofMillis(0));
         try {
             assertThat(reloader.reloadNowBlocking(5, Duration.ofMillis(500)))
                     .as("EMQX accepted the authz reload over REST").isTrue();

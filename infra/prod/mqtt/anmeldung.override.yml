@@ -1,0 +1,56 @@
+# =============================================================================
+# Broker-Anmeldung als Overlay für eine bestehende Compose-Datei, z. B. die
+# örtlich geänderte der Datenebene:
+#   COMPOSE_FILE=docker-compose.yml:infra/prod/mqtt/anmeldung.override.yml
+# Ablauf und Rückweg: docs/broker-anmeldung.md. Dieselben Werte stehen in
+# docker-compose.prod.yml und infra/prod/dataplane/enabled.yml, dort auch ihre
+# Begründung; tools/deploy/verify-migration-deploy.sh (Abschnitt 8) prüft, dass
+# beide Wege dieselben zwei Dienste ergeben.
+#
+# Als Overlay statt als Ersatz der Datei, weil der Rückweg dann eine Zeile ist
+# und die örtlichen Änderungen der Datenebene stehen bleiben.
+# =============================================================================
+services:
+  emqx:
+    environment:
+      EMQX_AUTHENTICATION__1__MECHANISM: password_based
+      EMQX_AUTHENTICATION__1__BACKEND: built_in_database
+      EMQX_AUTHENTICATION__1__USER_ID_TYPE: username
+      EMQX_LISTENERS__TCP__DEFAULT__ENABLE_AUTHN: quick_deny_anonymous
+      EMQX_LISTENERS__SSL__DEFAULT__ENABLE_AUTHN: "false"
+      EMQX_DASHBOARD__LISTENERS__HTTPS__BIND: "18084"
+      EMQX_DASHBOARD__LISTENERS__HTTPS__SSL_OPTIONS__CERTFILE: /opt/emqx/etc/certs/server.crt
+      EMQX_DASHBOARD__LISTENERS__HTTPS__SSL_OPTIONS__KEYFILE: /opt/emqx/etc/certs/server.key
+    # !override, weil Compose Port-Listen sonst zusammenlegt und 18083 (HTTP)
+    # auf der LAN-Adresse bliebe. Deshalb steht die Liste hier ganz.
+    ports: !override
+      - "8883:8883"
+      - "127.0.0.1:1883:1883"
+      - "127.0.0.1:18083:18083"
+      - "${DATA_PLANE_HOST:?set DATA_PLANE_HOST in .env (LAN-IP dieser VM)}:${DATA_PLANE_MQTT_PORT:-1883}:1883"
+      - "${DATA_PLANE_HOST:?set DATA_PLANE_HOST in .env (LAN-IP dieser VM)}:${DATA_PLANE_EMQX_HTTPS_PORT:-18084}:18084"
+
+  emqx-accounts:
+    image: curlimages/curl:8.11.1
+    restart: unless-stopped
+    entrypoint: ["sh", "/emqx-accounts.sh"]
+    depends_on:
+      emqx:
+        condition: service_healthy
+    environment:
+      EMQX_API: http://emqx:18083/api/v5
+      EMQX_DASHBOARD_USER: ${EMQX_DASHBOARD_USER:-admin}
+      EMQX_DASHBOARD_PASSWORD: ${EMQX_DASHBOARD_PASSWORD:?set EMQX_DASHBOARD_PASSWORD in .env}
+      MQTT_API_PASSWORD: ${MQTT_API_PASSWORD:?set MQTT_API_PASSWORD in .env}
+      MQTT_INGEST_PASSWORD: ${MQTT_INGEST_PASSWORD:?set MQTT_INGEST_PASSWORD in .env}
+      MQTT_OPTIMIZER_PASSWORD: ${MQTT_OPTIMIZER_PASSWORD:?set MQTT_OPTIMIZER_PASSWORD in .env}
+      EMQX_RELOAD_PASSWORD: ${EMQX_RELOAD_PASSWORD:?set EMQX_RELOAD_PASSWORD in .env}
+    volumes:
+      - ./infra/mqtt/emqx-accounts.sh:/emqx-accounts.sh:ro
+      - ./infra/mqtt/acl:/acl:ro
+    healthcheck:
+      test: ["CMD", "test", "-f", "/tmp/accounts-ready"]
+      interval: 5s
+      timeout: 3s
+      retries: 24
+      start_period: 5s

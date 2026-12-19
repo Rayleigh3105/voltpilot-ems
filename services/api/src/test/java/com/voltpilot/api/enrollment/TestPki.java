@@ -8,16 +8,24 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.KeyPair;
 import java.security.KeyPairGenerator;
+import java.security.PrivateKey;
 import java.security.cert.CertificateFactory;
 import java.security.cert.X509Certificate;
 import java.security.spec.ECGenParameterSpec;
 import java.util.Date;
 import javax.security.auth.x500.X500Principal;
 import org.bouncycastle.asn1.x509.BasicConstraints;
+import org.bouncycastle.asn1.x509.ExtendedKeyUsage;
 import org.bouncycastle.asn1.x509.Extension;
+import org.bouncycastle.asn1.x509.GeneralName;
+import org.bouncycastle.asn1.x509.GeneralNames;
+import org.bouncycastle.asn1.x509.KeyPurposeId;
 import org.bouncycastle.asn1.x509.KeyUsage;
 import org.bouncycastle.cert.X509CertificateHolder;
 import org.bouncycastle.cert.jcajce.JcaX509v3CertificateBuilder;
+import org.bouncycastle.openssl.PEMKeyPair;
+import org.bouncycastle.openssl.PEMParser;
+import org.bouncycastle.openssl.jcajce.JcaPEMKeyConverter;
 import org.bouncycastle.openssl.jcajce.JcaPEMWriter;
 import org.bouncycastle.operator.jcajce.JcaContentSignerBuilder;
 import org.bouncycastle.pkcs.PKCS10CertificationRequest;
@@ -53,6 +61,33 @@ public final class TestPki {
         Files.writeString(caDir.resolve("serial"), "1000\n", StandardCharsets.US_ASCII);
         Files.writeString(caDir.resolve("index.txt"), "", StandardCharsets.US_ASCII);
         return toX509(holder);
+    }
+
+    /**
+     * Broker server certificate as {@code voltpilot-ca.sh init-ca --domain} issues it: signed by the CA in
+     * {@code caDir}, the domain as its only DNS name. Writes server.crt and server.key into {@code serverDir}.
+     */
+    public static void writeServerCert(Path caDir, Path serverDir, String domain) throws Exception {
+        X509Certificate ca = parseCertificate(Files.readString(caDir.resolve("ca.crt")));
+        PrivateKey caKey;
+        try (PEMParser pem = new PEMParser(Files.newBufferedReader(caDir.resolve("ca.key")))) {
+            caKey = new JcaPEMKeyConverter().getKeyPair((PEMKeyPair) pem.readObject()).getPrivate();
+        }
+        KeyPair server = rsaKeyPair(2048);
+        Date now = new Date();
+        X509CertificateHolder holder = new JcaX509v3CertificateBuilder(
+                ca.getSubjectX500Principal(), BigInteger.valueOf(2), now,
+                new Date(now.getTime() + 365L * 24 * 3600 * 1000),
+                new X500Principal("O=VoltPilot,CN=" + domain), server.getPublic())
+                .addExtension(Extension.basicConstraints, true, new BasicConstraints(false))
+                .addExtension(Extension.extendedKeyUsage, false,
+                        new ExtendedKeyUsage(KeyPurposeId.id_kp_serverAuth))
+                .addExtension(Extension.subjectAlternativeName, false,
+                        new GeneralNames(new GeneralName(GeneralName.dNSName, domain)))
+                .build(new JcaContentSignerBuilder("SHA256withRSA").build(caKey));
+        Files.createDirectories(serverDir);
+        Files.writeString(serverDir.resolve("server.crt"), toPem(holder), StandardCharsets.US_ASCII);
+        Files.writeString(serverDir.resolve("server.key"), toPem(server.getPrivate()), StandardCharsets.US_ASCII);
     }
 
     public static KeyPair rsaKeyPair(int bits) throws Exception {
