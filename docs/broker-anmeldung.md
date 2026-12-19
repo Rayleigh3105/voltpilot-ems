@@ -180,6 +180,7 @@ docker compose logs --tail 20 emqx-accounts
 Der Broker startet einmal neu, Boxen und Dienste verbinden sich von selbst wieder.
 Die ersten Sekunden weist er auch die Dienste ab, bis `emqx-accounts` ihre Konten angelegt hat.
 ingest und api versuchen es weiter und kommen ohne Neustart zurück.
+Im Versuch mit einer Box stand die Telemetrie dabei rund 15 Sekunden still, auf dem Rückweg rund 8.
 Ein Plan des Optimierers, der genau in diese Sekunden fällt, geht nicht hinaus; der nächste Lauf schickt ihn wieder.
 Das Log endet mit `ready; watching /acl/acl.conf every 3s`.
 
