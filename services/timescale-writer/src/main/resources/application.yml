@@ -21,6 +21,15 @@ spring:
 
   kafka:
     bootstrap-servers: ${REDPANDA_BOOTSTRAP_SERVERS:localhost:9092}
+    # Anmeldung am Broker (infra/prod/redpanda/init.sh): ohne die Variablen wie bisher ohne
+    # Anmeldung. Unter PLAINTEXT liest der Client die sasl-Zeilen nicht.
+    security:
+      protocol: ${REDPANDA_SECURITY_PROTOCOL:PLAINTEXT}
+    properties:
+      sasl.mechanism: SCRAM-SHA-256
+      sasl.jaas.config: >-
+        org.apache.kafka.common.security.scram.ScramLoginModule required
+        username="${REDPANDA_SASL_USERNAME:}" password="${REDPANDA_SASL_PASSWORD:}";
     consumer:
       group-id: timescale-writer
       auto-offset-reset: earliest

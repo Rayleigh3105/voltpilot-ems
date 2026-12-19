@@ -54,11 +54,42 @@ Die Produktions-Compose-Datei unterstützt eine getrennte Datenebene mit `DATA_P
 | 5433 | Eigene Keycloak-Datenbank |
 | 1883 | Interner MQTT-Verkehr, nur mit Dienstkonto ([MQTT-Sicherheit](security-mqtt.md#konten-der-dienste)) |
 | 18084 | EMQX-Verwaltung nur per HTTPS (`DATA_PLANE_EMQX_HTTPS_PORT`). Die HTTP-Variante 18083 bleibt auf Loopback der VM |
-| 29092 | Redpanda-EXTERNAL-Listener; intern Containerport 29093 |
+| 29092 | Redpanda-EXTERNAL-Listener; intern Containerport 29093. Mit [Anmeldung](#anmeldung-an-redpanda), sobald eingeschaltet |
 
 Die Bindung muss an die tatsächliche LAN-Adresse erfolgen. Firewallzugriff auf die vorgesehenen Cluster-Nodes begrenzen. Kafka-Clients brauchen auch die annoncierte Adresse; bei abweichendem DNS `DATA_PLANE_ADVERTISED_HOST` prüfen. `ExternalName` setzt keine Portnummer um: Keycloak benötigt den passenden Datenbankport.
 
 Auf einer reinen Daten-VM ausschließlich die benötigten Datendienste verwalten. **Kein ungezieltes `compose up` des gesamten Stacks:** sonst können API/Jobs und insbesondere ein zweiter Optimierer neben dem Cluster starten.
+
+## Anmeldung an Redpanda
+
+Ohne Einstellung nimmt Redpanda jeden an, der den Listener erreicht. `REDPANDA_SECURITY_PROTOCOL=SASL_PLAINTEXT` verlangt an beiden Listenern SASL/SCRAM-SHA-256. Die Verbindung ist damit angemeldet, aber noch nicht verschlüsselt (TLS folgt); die Firewall der Datenebene bleibt nötig.
+
+| Konto | Kennwort in `.env` | Rechte |
+|---|---|---|
+| `ingest` | `REDPANDA_INGEST_PASSWORD` | schreibt die vier Topics, legt fehlendes `events.raw` an |
+| `writer` | `REDPANDA_WRITER_PASSWORD` | liest die vier Topics mit der Gruppe `timescale-writer`, legt `<Topic>.dlt` an und schreibt dorthin |
+| `voltpilot-admin` | `REDPANDA_ADMIN_PASSWORD` | Superuser für den Betrieb und `redpanda-init` |
+
+Konten, Rechte und den Schalter setzt `redpanda-init` ([init.sh](../infra/prod/redpanda/init.sh)) bei jedem Lauf; ein geändertes Kennwort gilt nach dem nächsten Lauf. Die Dienste im Cluster brauchen `REDPANDA_SECURITY_PROTOCOL`, `REDPANDA_SASL_USERNAME` (`ingest` bzw. `writer`) und `REDPANDA_SASL_PASSWORD`.
+
+Umschalten einer Daten-VM mit Cluster:
+
+1. Die drei Kennwörter erzeugen (`openssl rand -hex 24`), in die `.env` der Daten-VM schreiben und die der Dienste als Secret im GitOps-Repo bereitlegen, noch ohne sie auszurollen. Die Dienste brauchen dafür einen Image-Stand, der diese Variablen kennt.
+2. In der `.env` `REDPANDA_SECURITY_PROTOCOL=SASL_PLAINTEXT` setzen und nur die Einrichtung laufen lassen:
+   ```bash
+   docker compose -f docker-compose.prod.yml run --rm --no-deps redpanda-init
+   ```
+3. Sofort danach die Variablen im GitOps-Repo ausrollen. Zwischen Schritt 2 und 3 kann kein Dienst ohne Konto senden oder lesen. Die Datenannahme quittiert in dieser Zeit nichts, der Writer setzt an seinem Offset fort.
+4. Prüfen: `voltpilot_kafka_consumer_lag` geht auf 0, und ein Aufruf ohne Konto wird abgewiesen:
+   ```bash
+   docker compose -f docker-compose.prod.yml exec redpanda rpk topic list -X brokers=redpanda:29092
+   ```
+
+Zurück: `REDPANDA_SECURITY_PROTOCOL=PLAINTEXT` setzen, Schritt 2 wiederholen, danach die Variablen im Cluster zurücknehmen.
+
+Laufen ingest und writer in derselben Compose-Instanz, genügen die `.env` und ein `up -d` dieser Dienste samt `redpanda-init`.
+
+`rpk` braucht danach für Kafka-Befehle das Verwaltungskonto: `-X user=voltpilot-admin -X pass=… -X sasl.mechanism=SCRAM-SHA-256` oder dieselben Werte in einer `RPK_CONFIG`. Die Verwaltungs-API (9644) verlangt keine Anmeldung; sie ist nur im Compose-Netz erreichbar und darf nie veröffentlicht werden.
 
 ## Datenbank und Wiederherstellung
 

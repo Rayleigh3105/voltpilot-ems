@@ -33,9 +33,9 @@
 # VM, NICHT 0.0.0.0. Die Variable ist mit `:?` als Pflichtfeld markiert, damit
 # ein aktivierter Datenebenen-Overlay ohne gesetzte Adresse LAUT abbricht statt
 # still auf allen Interfaces zu lauschen. MQTT und Verwaltung verlangen eine
-# Anmeldung; Redpanda und die Datenbanken sind (Stand dieser Datei) nur durch
-# die Firewall geschuetzt - sie ist die Zusage fuer diese Ports: nur die drei
-# k3s-Nodes duerfen ran (ufw-Abschnitt in docs/deploy.md).
+# Anmeldung; Redpanda verlangt sie erst mit REDPANDA_SECURITY_PROTOCOL=
+# SASL_PLAINTEXT (Vorgabe: ohne). Die Firewall bleibt die Zusage fuer diese
+# Ports: nur die drei k3s-Nodes duerfen ran (ufw-Abschnitt in docs/deploy.md).
 # =============================================================================
 services:
   timescaledb:

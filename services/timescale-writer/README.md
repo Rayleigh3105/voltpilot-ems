@@ -29,6 +29,8 @@ Ein Wiederholen ist überall gefahrlos, weil jeder Schreibweg einen Wert nur ein
 
 Das Ablage-Thema entsteht beim ersten Fall, mit einer Partition, 30 Tagen und höchstens 128 MiB. Gelingt auch die Ablage dreimal nicht, steht der Datensatz vollständig als ERROR im Log. Zurückspielen nach behobener Ursache:
 
+Mit [Anmeldung an Redpanda](../../docs/deploy.md#anmeldung-an-redpanda) brauchen beide `rpk`-Aufrufe das Verwaltungskonto.
+
 ```bash
 rpk topic consume telemetry.raw.dlt -o :end -f '%k\t%v\n' | rpk topic produce telemetry.raw -f '%k\t%v\n'
 ```
