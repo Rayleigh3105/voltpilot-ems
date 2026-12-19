@@ -36,6 +36,18 @@ Zugriffstokens leben 900 Sekunden und werden erneuert. Das Remember-Me-Häkchen 
 
 Ein bestehender Realm bekommt diese fünf Werte (`rememberMe` und die vier Sitzungsdauern) nicht vom Import; `live-realm-anmeldung.sh pruefen`/`angleichen` gleicht sie zusammen mit der Anmelde-Härtung an (vp-login-dauer-d1).
 
+## Upgrade eines bestehenden Realms auf Keycloak 26.8
+
+Beim ersten Start hebt Keycloak das Datenbankschema an; zurück geht es nur mit dem Datenbank-Dump von vorher ([Backup](../../../docs/backup-restore.md)). Den Dump daher unmittelbar vor dem Upgrade ziehen.
+
+Ab 26.8 nimmt die Admin-Schnittstelle nur Token mit dem Client-Scope `kc-admin-api`. `voltpilot-api` bekommt ihn bei einem bestehenden Realm **nicht** von selbst: Bis zur Zuweisung scheitert jede Kontoverwaltung des Portals, Anmeldungen gehen weiter. Direkt nach dem Upgrade deshalb mit [`live-realm-admin-api.sh`](live-realm-admin-api.sh) nachziehen (Anmelden wie in [`live-realm-import.md`](live-realm-import.md), Schritt 2):
+
+```sh
+S=infra/prod/keycloak/live-realm-admin-api.sh
+kubectl -n <namespace> exec -i deploy/keycloak -- bash -c 'export HOME=/tmp; bash -s angleichen' < $S
+kubectl -n <namespace> exec -i deploy/keycloak -- bash -c 'export HOME=/tmp; bash -s pruefen'    < $S   # Exit 0
+```
+
 ## Anmeldung härten (UEMS AP-20 IP-20, E12)
 
 Der Import speichert Anmelde- und Admin-Ereignisse 90 Tage lang. Er setzt die Passwort-Vorgabe `length(12) and notUsername and passwordHistory(3)`, die erst beim nächsten Setzen eines Passworts greift. Für `platform-admin` verlangt er den zweiten Faktor (TOTP) im Browser und sperrt den Passwort-Grant; für alle anderen Konten ist der zweite Faktor wählbar. Der Live-Realm bekommt das **nicht** von selbst. Handgriff, Prüfskript, Rückweg und Bestätigung mit Datum stehen im Blatt [Live-Realm = Import](live-realm-import.md). Keycloak prüft die Vorgabe schon beim Import: Ein importiertes Konto mit kürzerem Klartext-Passwort bricht den Start eines neuen Realms ab. `ProduktionsRealmAnmeldungTest` prüft die Datei, `ProduktionsRealmImportTest` lädt sie in Keycloak im Produktionsmodus und fährt Skript und Rückweg des Blatts.

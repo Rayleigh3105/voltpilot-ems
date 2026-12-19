@@ -278,8 +278,9 @@ schritte_bauen() { # alle Schritte eines obersten Ablaufs samt Unterablaeufen
     if [[ -n "$konfig" ]]; then
       negate=false
       if [[ "$konfig" == nicht-betrieb ]]; then negate=true; fi
+      # Ein Alias je Unterablauf: Keycloak lehnt eine zweite Konfiguration mit demselben Alias ab.
       kc create "authentication/executions/$id/config" -r "$R" \
-        -b "{\"alias\":\"voltpilot-rolle-${konfig/betrieb/platform-admin}\",\"config\":{\"condUserRole\":\"platform-admin\",\"negate\":\"$negate\"}}" > /dev/null
+        -b "{\"alias\":\"voltpilot-rolle-${ablauf#voltpilot-}\",\"config\":{\"condUserRole\":\"platform-admin\",\"negate\":\"$negate\"}}" > /dev/null
     fi
   done
   return 0

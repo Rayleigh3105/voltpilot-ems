@@ -35,7 +35,7 @@ services:
     build:
       context: .
       dockerfile_inline: |
-        FROM quay.io/keycloak/keycloak:26.0.5
+        FROM quay.io/keycloak/keycloak:26.8.3
         COPY infra/local/keycloak/ /opt/keycloak/data/import/
         COPY deploy/keycloak/themes/voltpilot/ /opt/keycloak/themes/voltpilot/
     image: voltpilot-demo-keycloak

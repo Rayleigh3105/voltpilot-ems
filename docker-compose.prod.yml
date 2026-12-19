@@ -176,7 +176,7 @@ services:
     # be dropped after the move. Keep the pinned version here and the
     # ARG KEYCLOAK_VERSION in deploy/keycloak/Dockerfile in lockstep.
     # Details + the IMAGE_TAG caveat: deploy/keycloak/README.md.
-    image: ${KEYCLOAK_IMAGE:-quay.io/keycloak/keycloak:26.0.5}
+    image: ${KEYCLOAK_IMAGE:-quay.io/keycloak/keycloak:26.8.3}
     restart: unless-stopped
     # Deliberately NOT `--optimized`: correct for BOTH images (the project image
     # bakes the identical build options, so Keycloak does not re-augment).

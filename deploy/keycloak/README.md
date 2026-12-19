@@ -15,7 +15,7 @@ flowchart LR
 | [Produktions-Realm](../../infra/prod/keycloak/voltpilot-realm.json) | `/opt/keycloak/data/import/voltpilot-realm.json` |
 | `themes/voltpilot` | `/opt/keycloak/themes/voltpilot` |
 
-Build-Optionen: `KC_DB=postgres`, `KC_HEALTH_ENABLED=true`, `KC_HTTP_RELATIVE_PATH=/auth`. Datenbankzugang, öffentliche URL, Proxy-Einstellungen und Import-Secrets kommen zur Laufzeit. Gepinnte Keycloak-Version in Dockerfile und Compose gemeinsam pflegen.
+Build-Optionen: `KC_DB=postgres`, `KC_HEALTH_ENABLED=true`, `KC_HTTP_RELATIVE_PATH=/auth`. Datenbankzugang, öffentliche URL, Proxy-Einstellungen und Import-Secrets kommen zur Laufzeit. Gepinnte Keycloak-Version in Dockerfile und Compose gemeinsam pflegen; die Keycloak-Tests lesen sie aus dem Dockerfile. Bei einem Versionssprung die [Upgrade-Schritte für bestehende Realms](../../infra/prod/keycloak/README.md) und die Vorlagen des Themes gegen das neue `keycloak.v2` prüfen.
 
 ```bash
 docker build -f deploy/keycloak/Dockerfile   -t git.tecmaxx.de/mamotec/voltpilot-ems/keycloak:local .

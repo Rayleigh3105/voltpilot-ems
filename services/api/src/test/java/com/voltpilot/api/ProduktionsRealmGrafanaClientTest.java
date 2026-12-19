@@ -101,7 +101,7 @@ class ProduktionsRealmGrafanaClientTest {
 
     @Container
     static final GenericContainer<?> KEYCLOAK =
-            new GenericContainer<>(DockerImageName.parse("quay.io/keycloak/keycloak:26.0.5"))
+            new GenericContainer<>(DockerImageName.parse(TestKeycloak.BILD))
                     .withCopyFileToContainer(MountableFile.forHostPath(REALM),
                             "/opt/keycloak/data/import/voltpilot-realm.json")
                     .withCopyFileToContainer(MountableFile.forHostPath(THEMA), "/opt/keycloak/themes/voltpilot")
