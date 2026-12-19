@@ -653,7 +653,8 @@
       "type": "vp.logic.function",
       "type_version": "1.0.0",
       "label": "Funktion (Code)",
-      "description": "Eigener JavaScript-Code, der NUR auf Ihrem Gerät läuft - mit Zeitwächter und ohne Netzwerkzugriff.",
+      "description": "Gesperrt: Eigener Code kann auf dem Gerät noch nicht abgeschottet ausgeführt werden.",
+      "blocked": true,
       "group": "logik",
       "runtimes": [
         "edge"
@@ -692,8 +693,7 @@
           "default": 100,
           "help": "Läuft der Code länger, wird er abgebrochen und der Baustein meldet einen Fehler."
         }
-      ],
-      "hint": "Läuft ausschließlich auf Ihrem Gerät. Auch dieser Baustein kann ein Gerät nur WÜNSCHEN - die Schutzgrenzen der Anlage begrenzen jeden Befehl."
+      ]
     },
     {
       "type": "vp.consumer.reactive",

@@ -205,22 +205,15 @@ test('POST /compile compiles the modbus-read automation to its pinned artifact',
   }
 });
 
-test('POST /compile compiles the sandboxed code node to its pinned artifact', async () => {
-  // Portal v3 M5 / D-16: activation POSTs a document carrying customer code
-  // here. The sidecar must compile it into the watchdog-wrapped function node
-  // (Node-RED `timeout` + the in-body deadline) with a stable hash.
+test('POST /compile refuses a document carrying the blocked code node', async () => {
+  // Intent: activation must not obtain an artifact that runs customer code.
   const { port, close } = await startServer();
   try {
     const graph = fixture('flow-graph.valid.function-node.json');
     const res = await request(port, 'POST', '/compile', { document: graph });
-    assert.strictEqual(res.status, 200, res.text);
-    const artifact = res.json;
-    assert.strictEqual(artifact.content_hash, pinnedFile('pinned-function-hash.txt'));
-    assert.strictEqual(artifact.min_palette_version, '0.2.0');
-    const code = artifact.bundle.nodered_flows.find(
-      (n) => n.type === 'function' && /vp_fn/.test(n.func));
-    assert.ok(code, 'the compiled bundle carries the wrapped code node');
-    assert.strictEqual(code.timeout, 0.1);
+    assert.strictEqual(res.status, 422, res.text);
+    assert.ok(res.json.findings.some((f) => /gesperrt/.test(f.message)), res.text);
+    assert.strictEqual(res.json.bundle, undefined);
   } finally {
     await close();
   }

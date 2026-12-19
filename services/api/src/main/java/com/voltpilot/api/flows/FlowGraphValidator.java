@@ -163,6 +163,12 @@ public class FlowGraphValidator {
                         "Unbekannter Baustein-Typ \"" + typeId + "\"."));
                 continue;
             }
+            if (catalog.isBlocked(typeId)) {
+                findings.add(FlowValidationFinding.error("V-4", List.of(id), List.of(),
+                        "Baustein \"" + label(type) + "\" ist aus Sicherheitsgründen gesperrt. "
+                                + "Bitte entfernen Sie ihn aus dem Flow."));
+                continue;
+            }
             String typeVersion = node.path("type_version").asText("");
             if (!catalog.supportsVersion(typeId, typeVersion)) {
                 findings.add(FlowValidationFinding.error("V-4", List.of(id), List.of(),
@@ -281,10 +287,8 @@ public class FlowGraphValidator {
                                 "muss eine gültige IP-Adresse oder ein Hostname sein"));
                     }
                 }
-                // The sandboxed code node (D-16): source text, length-capped by
-                // the catalog. The SAFETY is not in this check - it is flowc's
-                // watchdog wrapper + the guard chain; this only keeps an
-                // artifact inside its size budget and the editor honest.
+                // Source text, length-capped by the catalog. This is no safety
+                // check: a node that would execute it stays `blocked`.
                 case "code" -> {
                     String code = value.asText("");
                     int max = spec.path("maxLength").asInt(4000);

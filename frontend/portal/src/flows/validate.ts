@@ -145,6 +145,12 @@ function checkNodes(doc: FlowDocument, findings: FlowFinding[]): Map<string, Flo
         `Unbekannter Baustein-Typ "${node.type}".`));
       continue;
     }
+    if (type.blocked === true) {
+      findings.push(error('V-4', [node.id], [],
+        `Baustein "${type.label}" ist aus Sicherheitsgründen gesperrt. `
+        + 'Bitte entfernen Sie ihn aus dem Flow.'));
+      continue;
+    }
     if (!supportsVersion(node.type, node.type_version)) {
       findings.push(error('V-4', [node.id], [],
         `Baustein "${type.label}": Version ${node.type_version} wird vom Katalog `

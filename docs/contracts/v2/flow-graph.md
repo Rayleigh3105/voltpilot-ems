@@ -39,7 +39,7 @@ Versionen durchlaufen `draft`, `simulated`, `active`, `retired`. Änderungen erz
 
 ## Katalogausnahmen
 
-- `vp.logic.function` ist vorhanden: ein Edge-Katalogknoten für begrenzten Kundencode mit Zeitwächter. Das ist keine beliebige Cloud-Codeausführung; die vorgesehenen Effekte gehen über Entitätswünsche.
+- `vp.logic.function` (Kundencode) ist **gesperrt**: Katalog (`blocked`), API, Portal und flowc lehnen ihn ab. Ein Node-RED-Funktionsknoten teilt den Host-Prozess; verdeckte Namen schotten Kundencode nicht ab. Freigabe erst mit einem Interpreter ohne Host-Objekte.
 - `vp.modbus.*` darf ausdrücklich Transport-/Registerparameter tragen. Generische Modbus-Zugriffe sind eine eigene, governancegebundene Ausnahme **außerhalb der normalen Entity-Arbitration**. Sie sind nicht automatisch ein zertifizierter Gerätepfad. Ziel-/LAN-Prüfungen bleiben nötig.
 - `origin` wird für generierte Verbraucher-/Modbus-Artefakte serverseitig gestempelt. Kunden dürfen diesen Marker nicht selbst setzen.
 - `vp.consumer.reactive` benötigt passende Herkunft; frei gesetztes `override` auf `vp.entity.control` wird abgelehnt.
