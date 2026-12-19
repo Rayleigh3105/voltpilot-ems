@@ -49,7 +49,7 @@ Die Kennungen bleiben für Querverweise erhalten; Detailregeln stehen im jeweili
 | D-13 | Explizite Entitäts-Claims im Graph |
 | D-14 | Gemeinsame Kommandos: `setpoint_kw`, `on_off`, `limit_pct`, `limit_kw`, `mode` |
 | D-15 | Generische Modbus-Knoten als gesonderte, governancegebundene Ausnahme |
-| D-16 | Begrenzter `vp.logic.function`-Katalogknoten auf dem Edge |
+| D-16 | `vp.logic.function`-Katalogknoten (Kundencode): gesperrt, bis er abgeschottet läuft |
 | D-17 | `edge_source_id` erhält eindeutige lokale Anzeigezuordnung; keine zweite Telemetrieschreibquelle |
 | D-18 | Eine ConsumerPolicy je Verbraucher mit gemeinsam validierter Semantik |
 | D-19 | Generierter reaktiver Flow über bestehenden Compiler; serverseitiges `origin`, kein freier Control-Override |

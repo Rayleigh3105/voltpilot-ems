@@ -304,6 +304,15 @@ public class FlowActivationService {
         return leadDevices.fuehrendeBox(siteId).bestimmt();
     }
 
+    private boolean traegtGesperrtenBaustein(JsonNode document) {
+        for (JsonNode node : document.path("nodes")) {
+            if (catalog.isBlocked(node.path("type").asText())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /**
      * The COMPLETE desired state for the gateway: every active edge flow's
      * stored artifact of this site plus the further sources (the Steuerlogiken
@@ -330,6 +339,13 @@ public class FlowActivationService {
             if ("active".equals(row.lifecycle()) && "edge".equals(row.runtime())
                     && row.artifactJson() != null && !ersetzt.contains(row.flowId())) {
                 try {
+                    // A version activated before its node type was blocked still has a
+                    // stored artifact; leaving it out of the set removes it from the box.
+                    if (traegtGesperrtenBaustein(mapper.readTree(row.documentJson()))) {
+                        log.warn("flow {} v{} holds a blocked node type, not deployed",
+                                row.flowId(), row.flowVersion());
+                        continue;
+                    }
                     artifacts.add(mapper.readTree(row.artifactJson()));
                 } catch (Exception e) {
                     log.warn("stored artifact of flow {} v{} unreadable, skipped: {}",

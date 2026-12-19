@@ -148,6 +148,11 @@ export interface CatalogType {
    */
   customer_visible?: boolean;
   /**
+   * true = the platform refuses the node type altogether (customer code without
+   * isolation): no palette offers it and the validator refuses a flow with it.
+   */
+  blocked?: boolean;
+  /**
    * D-19: true = the type exists ONLY in platform-GENERATED documents; no
    * palette ever offers it, and the validator refuses it in a document that
    * does not carry THIS type's `generated_origin` kind.

@@ -58,6 +58,16 @@ public class FlowCatalog {
         return type != null && type.path("gated").asBoolean(false);
     }
 
+    /**
+     * Whether the platform refuses this node type altogether, whoever places it
+     * and whatever origin the document carries. Set on {@code vp.logic.function}:
+     * customer code has no isolation and could run commands on the box.
+     */
+    public boolean isBlocked(String typeId) {
+        JsonNode type = byType.get(typeId);
+        return type != null && type.path("blocked").asBoolean(false);
+    }
+
     /** The set of gated node types (AE7 governance). */
     public Set<String> gatedTypes() {
         Set<String> gated = new LinkedHashSet<>();

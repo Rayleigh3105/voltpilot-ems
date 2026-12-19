@@ -18,7 +18,7 @@ const artifact = compile(flowGraph, { compiledAt: new Date().toISOString() });
 
 ## Grenzen und Garantien
 
-- Nur Katalogtypen aus `catalog.js`; Parameter und Runtime-Knoten werden geprüft. `vp.logic.function` ist ein begrenzter Funktionsknoten. `vp.modbus.*` ist die geregelte Register-/Transportausnahme. Deren Grenzen stehen im [Graphvertrag](../../../docs/contracts/v2/flow-graph.md#katalogausnahmen).
+- Nur Katalogtypen aus `catalog.js`; Parameter und Runtime-Knoten werden geprüft. `vp.logic.function` (Kundencode) ist gesperrt und wird nie übersetzt. `vp.modbus.*` ist die geregelte Register-/Transportausnahme. Deren Grenzen stehen im [Graphvertrag](../../../docs/contracts/v2/flow-graph.md#katalogausnahmen).
 - Normale Entitätsaktionen publizieren Wünsche. Der Core arbitriert und begrenzt sie. Delegierte Strategien lassen den Cloud-Plan ausführen; generische Modbus-Schreibknoten müssen gesondert beurteilt werden.
 - Gleicher Graph und gleiche Optionen ergeben identische Bytes und `content_hash`. `compiled_at` ist ohne Option eine feste Epoche; eine andere Aktivierungszeit ändert den Hash.
 - SHA-256 über die RFC-8785-Kanonform; Go-Zwilling in `core/internal/flowdeploy/jcs.go`, gemeinsame Vektoren in `jcs-vectors.json`.

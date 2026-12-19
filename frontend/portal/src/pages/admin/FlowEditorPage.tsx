@@ -781,6 +781,7 @@ export function FlowEditorPage({
                 // vp.consumer.reactive) never appear in ANY palette - not even
                 // the technical layer places one by hand.
                 && t.generated !== true
+                && t.blocked !== true
                 // N-1: a node whose promise the platform cannot keep (the
                 // notification has no delivery channel, and the Wenn/Dann gate
                 // only feeds it) is offered ONLY in the technical layer -

@@ -168,6 +168,28 @@ class FlowActivationServiceTest {
         assertThat(publisher.tenant).isEqualTo(TENANT);
     }
 
+    /**
+     * Intent: a version activated before the code node was blocked must leave the
+     * box with the next deployment set (security audit, critical finding 1).
+     */
+    @Test
+    void anActiveVersionHoldingABlockedNodeIsLeftOutOfTheDeploymentSet() throws IOException {
+        when(entities.batteryAsset(SITE)).thenReturn(
+                new EntityRegistryRepository.BatteryAsset(DEVICE, null, null, null, null));
+        FlowVersionRow withCode = new FlowVersionRow(UUID.randomUUID(), 1, SITE, "Code", "edge",
+                "active", Files.readString(Path.of("..", "..", "docs", "contracts", "v2",
+                        "examples", "flow-graph.valid.function-node.json")),
+                null, fixtureArtifact.toString(), Instant.now(), Instant.now(), null, null);
+        when(flows.versionsForSite(SITE)).thenReturn(List.of(
+                withCode, row(2, "active", fixtureArtifact.toString())));
+
+        assertThat(service(doc -> fixtureArtifact, true).republishForSite(SITE)).isTrue();
+
+        JsonNode deployment = MAPPER.readTree(
+                new String(publisher.payload, StandardCharsets.UTF_8));
+        assertThat(deployment.path("artifacts")).hasSize(1);
+    }
+
     @Test
     void whenTheCompilerIsUnavailableActivationRefusesAndChangesNothing() {
         when(entities.batteryAsset(SITE)).thenReturn(
