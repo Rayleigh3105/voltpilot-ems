@@ -22,11 +22,12 @@ eine Aussage über Zugehörigkeit, kein Eingriff in den Betrieb: geschrieben wer
 ## Die Fallen
 
 1. **Die Kernzusage ist ein Test, keine Prosa.** `AnlageUmzugApiTest` mockt JEDEN MQTT-Sender der Anwendung
-   (`jederMqttSenderIstGezaehlt`: Paho-Import UND `.publish(` im Quelltext = Sender, der Kontext muss genau
+   (`jederMqttSenderIstGezaehlt`: `BrokerVerbindung` UND `.publish(` im Quelltext = Sender, der Kontext muss genau
    diesen Mock tragen) und zählt nach dem Eintrag 0 Aufrufe; dazu die GANZE Datenbank vorher/nachher
    (`Bestandsschutz.fingerabdruck` ohne `anlage_standort`/`ort_aenderung`). Hängt jemand an den Umzug etwas,
    das sendet oder eine andere Tabelle schreibt, bricht der Test — zu Recht. Ein neuer MQTT-Sender gehört in
    die Mock-Liste, sonst fällt die Wache.
+   Dieselbe Liste führen `OrtVerschiebenApiTest` und `UemsBestandSteuerungAusEinemStueckTest`: einen neuen Sender in allen dreien ergänzen.
 2. **Vorschau = Wirkung:** `vorschau` und `umziehen` teilen `planen` (dieselbe Regel, dieselben Fakten, dieselbe
    Form); der Eintrag liest die Zuordnungen danach frisch. Die Folgen-Karte im Portal urteilt nichts — sie setzt
    nur Sätze. Die Vorschau lehnt mit Status, Code und Satz ab wie der Eintrag.

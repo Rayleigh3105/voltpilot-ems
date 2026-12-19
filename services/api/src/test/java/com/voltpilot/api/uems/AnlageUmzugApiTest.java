@@ -143,6 +143,7 @@ class AnlageUmzugApiTest {
     @MockitoBean com.voltpilot.api.geraetesuche.GeraetesuchePublisher geraetesuchePublisher;
     @MockitoBean com.voltpilot.api.direktvermarktung.DirektvermarktungPublisher direktvermarktungPublisher;
     @MockitoBean com.voltpilot.api.fernneustart.FernNeustartPublisher fernNeustartPublisher;
+    @MockitoBean HerzschlagVollAnforderung herzschlagVollAnforderung;
 
     @LocalServerPort
     int port;
@@ -210,7 +211,7 @@ class AnlageUmzugApiTest {
         // Gezählt, nicht vermutet: kein Sender hat irgendetwas bekommen.
         Map<String, Integer> aufrufe = new LinkedHashMap<>();
         sender().forEach((name, mock) -> aufrufe.put(name, Mockito.mockingDetails(mock).getInvocations().size()));
-        assertThat(aufrufe).as("Aufrufe je MQTT-Sender nach der Zuordnung").hasSize(17)
+        assertThat(aufrufe).as("Aufrufe je MQTT-Sender nach der Zuordnung").hasSize(18)
                 .allSatisfy((name, n) -> assertThat(n).as(name).isZero());
         assertThat(r.getBody().get("befehle").asInt()).isZero();
         // Und in der Datenbank ändern sich nur Zuordnung und Protokoll.
@@ -271,8 +272,8 @@ class AnlageUmzugApiTest {
 
     /**
      * Jede Klasse, die über MQTT SENDET, ist ein Sender dieses Tests: der Quelltext ist die Liste
-     * (Paho-Import und {@code .publish(}), der Spring-Kontext muss für jede einen Mock tragen. Kommt ein neuer Sender
-     * dazu, fällt dieser Test, bevor A11 still weniger zählt, als die Anwendung sendet.
+     * ({@code BrokerVerbindung} und {@code .publish(}), der Spring-Kontext muss für jede einen Mock tragen. Kommt ein
+     * neuer Sender dazu, fällt dieser Test, bevor A11 still weniger zählt, als die Anwendung sendet.
      */
     @Test
     void jederMqttSenderIstGezaehlt() throws IOException {
@@ -627,6 +628,7 @@ class AnlageUmzugApiTest {
         m.put("GeraetesuchePublisher", geraetesuchePublisher);
         m.put("DirektvermarktungPublisher", direktvermarktungPublisher);
         m.put("FernNeustartPublisher", fernNeustartPublisher);
+        m.put("HerzschlagVollAnforderung", herzschlagVollAnforderung);
         return m;
     }
 
