@@ -1,5 +1,7 @@
 package com.voltpilot.api.web;
 
+import com.voltpilot.api.modul.ModulZiel;
+import com.voltpilot.api.modul.ZielArt;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -55,6 +57,7 @@ public class SiteOcppControlController {
 
     @PutMapping
     @Recht(value = "freigabe.erteilen", ziel = RechtZiel.ANLAGE)
+    @ModulZiel(ZielArt.WALLBOX)
     // AP-03 IP-7 (E13): the Recht decides — Kundenadministrator and VoltPilot-Betrieb. The realm roles stay only
     // as the coarse gate; a customer account without realm role (KONTO_benutzer) now passes it like site-admin.
     @PreAuthorize("hasAnyRole('admin', 'site-admin', 'platform-admin') or hasAuthority('KONTO_benutzer')")

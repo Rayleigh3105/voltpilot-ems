@@ -1,5 +1,7 @@
 package com.voltpilot.api.web;
 
+import com.voltpilot.api.modul.ModulZiel;
+import com.voltpilot.api.modul.ZielArt;
 import com.voltpilot.api.szenen.SzenenService;
 import com.voltpilot.api.zugriff.Geltungsbereich;
 import com.voltpilot.api.zugriff.Recht;
@@ -56,6 +58,7 @@ public class SiteSceneController {
     // Eine Szene nutzt den Pausenweg der Verbraucher (POST /consumers/{id}/pause trägt dasselbe Recht).
     @PutMapping("/scene")
     @Recht(value = "betriebsweise.aendern", ziel = RechtZiel.ANLAGE)
+    @ModulZiel(ZielArt.ANDERES)
     public SceneDto put(@PathVariable UUID siteId,
             @RequestBody(required = false) SceneRequest request, @AuthenticationPrincipal Jwt jwt) {
         requireSite(siteId);
@@ -66,6 +69,7 @@ public class SiteSceneController {
 
     @DeleteMapping("/scene")
     @Recht(value = "betriebsweise.aendern", ziel = RechtZiel.ANLAGE)
+    @ModulZiel(ZielArt.IMMER)
     public SceneDto delete(@PathVariable UUID siteId, @AuthenticationPrincipal Jwt jwt) {
         requireSite(siteId);
         SzenenService.Ergebnis e = szenen.beenden(siteId, jwt == null ? null : jwt.getSubject());

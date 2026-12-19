@@ -1,5 +1,6 @@
 package com.voltpilot.api.web;
 
+import com.voltpilot.api.modul.ModulLesen;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.voltpilot.api.uems.BezugsbasisPflegeService;
 import com.voltpilot.api.uems.BezugsbasisPflegeService.Abgelehnt;
@@ -34,6 +35,7 @@ import org.springframework.web.server.ResponseStatusException;
  * die genaue Prüfung macht {@code KennzahlService.fuerBezugsbasis}, wie IP-7); Lesen {@code bezugsbasis.ansehen} über die
  * Sichtbarkeit der Kennzahl. Die Anfrage wird streng gelesen: ein unbekanntes Feld ist 400 {@code anfrage_ungueltig}.
  */
+@ModulLesen("energiemanagement")
 @RestController
 public class BezugsbasisPflegeController {
 

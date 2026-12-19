@@ -3,6 +3,9 @@ package com.voltpilot.api.steuerlogik;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.voltpilot.api.flows.WeitereArtefakte;
+import com.voltpilot.api.modul.ModulSperre;
+import com.voltpilot.api.modul.ZielArt;
+import com.voltpilot.api.tenant.TenantContext;
 import com.voltpilot.api.repo.SteuerlogikRepository;
 import com.voltpilot.api.uems.BoxFaehigkeiten;
 import java.util.ArrayList;
@@ -11,6 +14,7 @@ import java.util.Set;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 /**
@@ -49,6 +53,36 @@ public class SteuerlogikAuslieferung implements WeitereArtefakte {
         this.json = json;
     }
 
+    private ModulSperre modulSperre;
+
+    /**
+     * VOE-156: was das Paket nicht (mehr) trägt, verlässt den Satz - der Heizstab-Regler nach der Regel des Heizstabs,
+     * eine übersetzte Regel mit dem Modul Weitere Geräte und Regeln, eine von Hand geschriebene Logik mit dem Modul
+     * Individuell. Eine übersetzte Steuerart bleibt: ihr Gerät verliert mit dem Registry-Push seinen Fristauftrag.
+     * Ohne Spring und bei ausgeschalteter Durchsetzung entfällt das.
+     */
+    @Autowired(required = false)
+    public void setModulSperre(ModulSperre modulSperre) {
+        this.modulSperre = modulSperre;
+    }
+
+    private boolean paketTraegt(SteuerlogikRepository.Auslieferung a) {
+        if (modulSperre == null || !modulSperre.durchsetzung()) {
+            return true;
+        }
+        java.util.UUID tenant = TenantContext.get();
+        if (SteuerlogikRepository.HERKUNFT_HEIZSTAB.equals(a.herkunft())) {
+            return modulSperre.darfSteuern(tenant, ZielArt.HEIZSTAB);
+        }
+        if (a.ausRegel()) {
+            return modulSperre.darfSteuern(tenant, ZielArt.ANDERES);
+        }
+        if (a.ausSteuerart()) {
+            return true;
+        }
+        return modulSperre.gebucht(tenant, "individuell");
+    }
+
     @Override
     public List<JsonNode> artefakte(UUID siteId, UUID gateway) {
         List<SteuerlogikRepository.Auslieferung> aktive = logiken.aktiveArtefakte(siteId);
@@ -59,6 +93,7 @@ public class SteuerlogikAuslieferung implements WeitereArtefakte {
         Set<UUID> flowsImKern = null;
         Set<UUID> staebeImKern = null;
         for (SteuerlogikRepository.Auslieferung a : aktive) {
+            if (!paketTraegt(a)) continue;
             if (a.ausSteuerart() && a.scharf()) {
                 if (SteuerlogikRepository.HERKUNFT_STEUERART.equals(a.herkunft())) {
                     if (flowsImKern == null) flowsImKern = geraete.ersetzteFlows(siteId, gateway);

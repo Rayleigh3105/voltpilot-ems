@@ -1,5 +1,6 @@
 package com.voltpilot.api.web;
 
+import com.voltpilot.api.modul.ModulLesen;
 import com.voltpilot.api.uems.KennzahlAbgelehnt;
 import com.voltpilot.api.uems.KennzahlAbgelehnt.Ablehnung;
 import com.voltpilot.api.uems.VariablenVorschlag;
@@ -25,6 +26,7 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
  * <p><b>Rechte:</b> wie die Kennzahl lesen ({@code messwerte.ansehen}); eine Kennzahl aus einem fremden Kundenbereich
  * oder außerhalb der Sichtbarkeit ist 404, nie 403.
  */
+@ModulLesen("messstellen-berichte")
 @RestController
 @RequestMapping("/api/v1/kennzahlen")
 public class KennzahlVariablenVorschlagController {

@@ -1,5 +1,6 @@
 package com.voltpilot.api.web;
 
+import com.voltpilot.api.modul.ModulLesen;
 import com.voltpilot.api.ocpp.OcppActionPolicy;
 import com.voltpilot.api.ocpp.OcppActionService;
 import com.voltpilot.api.zugriff.Geltungsbereich;
@@ -25,6 +26,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
 /** Write boundary for the complete OCPP 1.6 CSMS action surface. */
+@ModulLesen("ladepark")
 @RestController
 @RequestMapping("/api/v1/sites/{siteId}/ocpp")
 // AP-03 IP-3: or a customer account without realm role (KONTO_benutzer, KeycloakRealmRoleConverter).

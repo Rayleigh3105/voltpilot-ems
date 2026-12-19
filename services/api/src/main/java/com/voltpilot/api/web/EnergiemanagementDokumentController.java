@@ -1,5 +1,6 @@
 package com.voltpilot.api.web;
 
+import com.voltpilot.api.modul.ModulLesen;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.MapperFeature;
@@ -40,6 +41,7 @@ import org.springframework.web.server.ResponseStatusException;
  * des Bezugs, ein Dokument am Unternehmen sieht nur, wer unternehmensweit liest; außerhalb 404. Gelöscht wird nie: es
  * gibt keine Löschroute, „aufheben“ lässt das Dokument lesbar (DK8).
  */
+@ModulLesen("energiemanagement")
 @RestController
 @RequestMapping("/api/v1/energiemanagement/dokumente")
 public class EnergiemanagementDokumentController {

@@ -39,6 +39,7 @@ public class ModulBuchungService {
     private final TenantRepository tenants;
     private final Clock uhr;
     private final TransactionTemplate tx;
+    private ModulSperre sperre;
 
     @Autowired
     public ModulBuchungService(ModulKatalog katalog, ModulBuchungRepository buchungen, ModulAnfrageRepository anfragen,
@@ -139,6 +140,7 @@ public class ModulBuchungService {
         } catch (DataIntegrityViolationException e) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, modulId + " ist schon gebucht");
         }
+        vergessen();
         return stand(tenantId);
     }
 
@@ -181,7 +183,20 @@ public class ModulBuchungService {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                     "Das Enddatum liegt vor dem Beginn der Buchung");
         }
+        vergessen();
         return stand(tenantId);
+    }
+
+    /** Nach jeder Änderung: der Server liest die Buchung sofort neu, nicht erst, wenn der gehaltene Stand abläuft. */
+    private void vergessen() {
+        if (sperre != null) {
+            sperre.vergessen();
+        }
+    }
+
+    @Autowired(required = false)
+    void setModulSperre(ModulSperre sperre) {
+        this.sperre = sperre;
     }
 
     private TenantDto kunde(UUID tenantId) {

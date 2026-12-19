@@ -1,5 +1,6 @@
 package com.voltpilot.api.web;
 
+import com.voltpilot.api.modul.ModulLesen;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.MapperFeature;
@@ -37,6 +38,7 @@ import org.springframework.web.server.ResponseStatusException;
  * „Einsicht“); Lesen {@code energiemanagement.ansehen} als Kennung im Kommentar, nur unternehmensweit sichtbar. Ein
  * Vermerk wird nie gelöscht: es gibt keine Löschroute, „aufheben“ beendet ihn einmal.
  */
+@ModulLesen("energiemanagement")
 @RestController
 @RequestMapping("/api/v1/energiemanagement")
 public class EnergiemanagementTeilVermerkController {

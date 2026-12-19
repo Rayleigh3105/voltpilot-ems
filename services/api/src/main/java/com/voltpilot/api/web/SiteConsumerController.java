@@ -1,5 +1,7 @@
 package com.voltpilot.api.web;
 
+import com.voltpilot.api.modul.ModulZiel;
+import com.voltpilot.api.modul.ZielArt;
 import com.voltpilot.api.consumers.ConsumerDeviationReader;
 import com.voltpilot.api.consumers.ConsumerFulfillmentReader;
 import com.voltpilot.api.consumers.ConsumerOverrideService;
@@ -120,6 +122,7 @@ public class SiteConsumerController {
      */
     @PutMapping("/io-modules/{entityId}/outputs/{channel}")
     @Recht(value = "schalttest.durchfuehren", ziel = RechtZiel.ANLAGE)
+    @ModulZiel(quelle = ModulZiel.Quelle.IO_AUSGANG, variable = "entityId")
     public com.voltpilot.api.consumers.IoModuleSwitchService.Outcome switchOutput(
             @PathVariable UUID siteId, @PathVariable UUID entityId, @PathVariable int channel,
             @RequestBody com.voltpilot.api.consumers.IoModuleSwitchService.Request request,
@@ -165,6 +168,7 @@ public class SiteConsumerController {
      */
     @PatchMapping("/consumers/{id}")
     @Recht(value = {"geraet.einrichten", "betriebsweise.aendern"}, ziel = RechtZiel.DIENST)
+    @ModulZiel(quelle = ModulZiel.Quelle.VERBRAUCHER, variable = "id")
     public ConsumerDto patch(@PathVariable UUID siteId, @PathVariable UUID id,
             @RequestBody PatchConsumerRequest request) {
         requireSite(siteId);
@@ -205,6 +209,7 @@ public class SiteConsumerController {
     /** Store a NEW draft policy version (lifecycle stays draft in Increment 1). */
     @PutMapping("/consumers/{id}/policy")
     @Recht(value = "betriebsweise.aendern", ziel = RechtZiel.ANLAGE)
+    @ModulZiel(quelle = ModulZiel.Quelle.VERBRAUCHER, variable = "id")
     public PolicyDto putPolicy(@PathVariable UUID siteId, @PathVariable UUID id,
             @RequestBody SavePolicyRequest request,
             @AuthenticationPrincipal Jwt jwt) {
@@ -224,6 +229,7 @@ public class SiteConsumerController {
      */
     @PostMapping("/consumers/{id}/policy/activate")
     @Recht(value = "betriebsweise.aendern", ziel = RechtZiel.ANLAGE)
+    @ModulZiel(quelle = ModulZiel.Quelle.VERBRAUCHER, variable = "id")
     public ConsumerPolicyActivationService.ActivationOutcome activatePolicy(
             @PathVariable UUID siteId, @PathVariable UUID id, @AuthenticationPrincipal Jwt jwt) {
         requireSite(siteId);
@@ -237,6 +243,7 @@ public class SiteConsumerController {
      */
     @PostMapping("/consumers/{id}/policy/deactivate")
     @Recht(value = "betriebsweise.aendern", ziel = RechtZiel.ANLAGE)
+    @ModulZiel(ZielArt.IMMER)
     public ConsumerPolicyActivationService.StopOutcome deactivatePolicy(
             @PathVariable UUID siteId, @PathVariable UUID id, @AuthenticationPrincipal Jwt jwt) {
         requireSite(siteId);
@@ -246,6 +253,7 @@ public class SiteConsumerController {
     /** Pause = Gesamtschalter aus + Artefakt-Rückzug → the device failsafe (§11). */
     @PostMapping("/consumers/{id}/pause")
     @Recht(value = "betriebsweise.aendern", ziel = RechtZiel.ANLAGE)
+    @ModulZiel(ZielArt.IMMER)
     public ConsumerPolicyActivationService.StopOutcome pause(
             @PathVariable UUID siteId, @PathVariable UUID id, @AuthenticationPrincipal Jwt jwt) {
         requireSite(siteId);
@@ -255,6 +263,7 @@ public class SiteConsumerController {
     /** Resume after a pause: re-enable + re-deploy the stored artifact (no compile). */
     @PostMapping("/consumers/{id}/resume")
     @Recht(value = "betriebsweise.aendern", ziel = RechtZiel.ANLAGE)
+    @ModulZiel(quelle = ModulZiel.Quelle.VERBRAUCHER, variable = "id")
     public ConsumerPolicyActivationService.ActivationOutcome resume(
             @PathVariable UUID siteId, @PathVariable UUID id, @AuthenticationPrincipal Jwt jwt) {
         requireSite(siteId);
@@ -358,6 +367,7 @@ public class SiteConsumerController {
      */
     @PostMapping("/consumers/{id}/override")
     @Recht(value = "handeingriff.setzen", ziel = RechtZiel.ANLAGE)
+    @ModulZiel(quelle = ModulZiel.Quelle.VERBRAUCHER, variable = "id")
     public OverrideOutcome startOverride(@PathVariable UUID siteId, @PathVariable UUID id,
             @RequestBody OverrideRequest request, @AuthenticationPrincipal Jwt jwt) {
         requireSite(siteId);
@@ -367,6 +377,7 @@ public class SiteConsumerController {
     /** "Automatik fortsetzen" (§14.13): end the manual intervention now. */
     @DeleteMapping("/consumers/{id}/override")
     @Recht(value = "handeingriff.setzen", ziel = RechtZiel.ANLAGE)
+    @ModulZiel(ZielArt.IMMER)
     public OverrideOutcome clearOverride(@PathVariable UUID siteId, @PathVariable UUID id,
             @AuthenticationPrincipal Jwt jwt) {
         requireSite(siteId);

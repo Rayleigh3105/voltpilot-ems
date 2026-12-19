@@ -1,5 +1,6 @@
 package com.voltpilot.api.web;
 
+import com.voltpilot.api.modul.ModulLesen;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -13,6 +14,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 /** UEMS AP-16 IP-8: Kriterien-Fassungen und Vier-Augen-Entscheidung. */
+@ModulLesen("energiemanagement")
 @RestController
 @RequestMapping("/api/v1/unternehmen/bewertung/kriterien")
 public class BewertungKriterienController {

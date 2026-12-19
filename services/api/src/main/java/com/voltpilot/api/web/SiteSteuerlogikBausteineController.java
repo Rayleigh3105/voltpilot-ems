@@ -1,5 +1,6 @@
 package com.voltpilot.api.web;
 
+import com.voltpilot.api.modul.ModulLesen;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.voltpilot.api.steuerlogik.SteuerlogikBausteine;
@@ -38,6 +39,7 @@ import org.springframework.web.bind.annotation.RestController;
  * Ein Kundenkonto setzt Bausteine ein, speichert aber keine (E4 = A) - keine eigene Zeile der Rechte-Matrix, denn
  * es ist eine Frage der Kontoart, nicht der Rolle im Kundenbereich.
  */
+@ModulLesen("individuell")
 @RestController
 @RequestMapping("/api/v1/sites/{siteId}/steuerlogik/bausteine")
 public class SiteSteuerlogikBausteineController {

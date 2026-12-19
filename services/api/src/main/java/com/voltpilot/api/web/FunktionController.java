@@ -1,5 +1,7 @@
 package com.voltpilot.api.web;
 
+import com.voltpilot.api.modul.ZielArt;
+import com.voltpilot.api.modul.ModulZiel;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.voltpilot.api.uems.FunktionAbgelehnt;
 import com.voltpilot.api.uems.FunktionService;
@@ -79,6 +81,7 @@ public class FunktionController {
      */
     @PutMapping("/api/v1/sites/{siteId}/funktionen/steuern")
     @Recht(value = {STEUERN_EINRICHTEN, STARTEN_BEENDEN, ANHALTEN_FORTSETZEN}, ziel = RechtZiel.DIENST)
+    @ModulZiel(ZielArt.IMMER)
     public FunktionDto.SteuernErgebnis steuernAnlage(@PathVariable UUID siteId,
             @RequestBody(required = false) JsonNode body, Authentication auth) {
         String aktion = aktion(body);
@@ -92,6 +95,7 @@ public class FunktionController {
      */
     @PutMapping("/api/v1/standorte/{standortId}/funktionen/steuern")
     @Recht(value = {STARTEN_BEENDEN, ANHALTEN_FORTSETZEN}, ziel = RechtZiel.DIENST)
+    @ModulZiel(ZielArt.IMMER)
     public FunktionDto.SteuernErgebnis steuernStandort(@PathVariable UUID standortId,
             @RequestBody(required = false) JsonNode body, Authentication auth) {
         String aktion = aktion(body);

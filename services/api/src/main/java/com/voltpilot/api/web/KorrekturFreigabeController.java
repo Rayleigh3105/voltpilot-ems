@@ -1,5 +1,6 @@
 package com.voltpilot.api.web;
 
+import com.voltpilot.api.modul.ModulLesen;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonMappingException;
@@ -46,6 +47,7 @@ import org.springframework.web.bind.annotation.RestController;
  * <p><b>Die Anfrage wird streng gelesen:</b> ein JSON-Objekt, nur das eine bekannte Feld, Text bzw. bei
  * {@code vieraugen} ein Wahrheitswert — sonst 400 {@code anfrage_ungueltig} mit {@code feld}.
  */
+@ModulLesen("messstellen-berichte")
 @RestController
 @RequestMapping("/api/v1")
 public class KorrekturFreigabeController {

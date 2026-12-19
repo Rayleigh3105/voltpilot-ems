@@ -1,5 +1,7 @@
 package com.voltpilot.api.web;
 
+import com.voltpilot.api.modul.ModulZiel;
+import com.voltpilot.api.modul.ZielArt;
 import com.voltpilot.api.web.dto.ProtokollDto;
 import com.voltpilot.api.interventions.DeviceOverrideService;
 import com.voltpilot.api.interventions.DeviceOverrideService.Outcome;
@@ -121,6 +123,7 @@ public class SiteInterventionController {
      */
     @PostMapping("/battery-override")
     @Recht(value = "handeingriff.setzen", ziel = RechtZiel.ANLAGE)
+    @ModulZiel(ZielArt.SPEICHER)
     public Outcome startBattery(@PathVariable UUID siteId,
             @RequestBody InterventionRequest request, @AuthenticationPrincipal Jwt jwt) {
         requireSite(siteId);
@@ -130,6 +133,7 @@ public class SiteInterventionController {
     /** „Automatik fortsetzen" für den Speicher. */
     @DeleteMapping("/battery-override")
     @Recht(value = "handeingriff.setzen", ziel = RechtZiel.ANLAGE)
+    @ModulZiel(ZielArt.IMMER)
     public Outcome clearBattery(@PathVariable UUID siteId, @AuthenticationPrincipal Jwt jwt) {
         requireSite(siteId);
         return service.clearBattery(siteId, actor(jwt));
@@ -142,6 +146,7 @@ public class SiteInterventionController {
      */
     @PostMapping("/automation-pause")
     @Recht(value = "handeingriff.setzen", ziel = RechtZiel.ANLAGE)
+    @ModulZiel(ZielArt.IMMER)
     public Outcome pause(@PathVariable UUID siteId, @RequestBody InterventionRequest request,
             @AuthenticationPrincipal Jwt jwt) {
         requireSite(siteId);
@@ -151,6 +156,7 @@ public class SiteInterventionController {
     /** „Automatik fortsetzen" für die Anlage. */
     @DeleteMapping("/automation-pause")
     @Recht(value = "handeingriff.setzen", ziel = RechtZiel.ANLAGE)
+    @ModulZiel(ZielArt.IMMER)
     public Outcome resume(@PathVariable UUID siteId, @AuthenticationPrincipal Jwt jwt) {
         requireSite(siteId);
         return service.resume(siteId, actor(jwt));

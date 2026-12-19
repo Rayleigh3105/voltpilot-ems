@@ -1,5 +1,6 @@
 package com.voltpilot.api.web;
 
+import com.voltpilot.api.modul.ModulLesen;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.voltpilot.api.uems.AblesungAbgelehnt;
 import com.voltpilot.api.uems.AblesungRepository;
@@ -25,6 +26,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /** UEMS AP-09 IP-8: Ablesungen erfassen, berichtigen und mit Herkunft lesen. */
+@ModulLesen("messstellen-berichte")
 @RestController
 @RequestMapping("/api/v1/messstellen/{kennzeichen}/ablesungen")
 public class AblesungController {

@@ -111,9 +111,20 @@ public class RegisterWritePublisher {
         public static final String LANE_LAN = "lan";
     }
 
+    private com.voltpilot.api.modul.ModulSperre modulSperre;
+
+    /** VOE-156: Registerschreiben ist das Modul Individuell. Ohne Spring gilt alles. */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setModulSperre(com.voltpilot.api.modul.ModulSperre modulSperre) {
+        this.modulSperre = modulSperre;
+    }
+
     /** Veröffentlicht einen Auftrag. Wirft, wenn er nicht hinausging. */
     public synchronized void publish(UUID tenantId, UUID siteId, UUID deviceId, String requestId,
             Instant requestedAt, String requestedBy, Order order) throws Exception {
+        if (modulSperre != null && !modulSperre.gebucht(tenantId, "individuell")) {
+            throw new com.voltpilot.api.modul.ModulNichtGebucht("individuell");
+        }
         MqttMessage message = new MqttMessage(
                 envelope(tenantId, siteId, deviceId, requestId, requestedAt, requestedBy, order));
         message.setQos(1);

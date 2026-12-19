@@ -1,5 +1,6 @@
 package com.voltpilot.api.web;
 
+import com.voltpilot.api.modul.ModulLesen;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.DeserializationFeature;
@@ -21,6 +22,7 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
 /** UEMS: Portal-Lesewege und append-only Ersatzwerte, AP-08 IP-16. */
+@ModulLesen("messstellen-berichte")
 @RestController
 @RequestMapping("/api/v1")
 public class KorrekturPortalController {

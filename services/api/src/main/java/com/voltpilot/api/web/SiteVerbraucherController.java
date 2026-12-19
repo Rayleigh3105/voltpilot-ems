@@ -1,5 +1,7 @@
 package com.voltpilot.api.web;
 
+import com.voltpilot.api.modul.ModulZiel;
+import com.voltpilot.api.modul.ZielArt;
 import com.voltpilot.api.zugriff.Geltungsbereich;
 import com.voltpilot.api.verbraucher.RanglisteAbleitung;
 import com.voltpilot.api.verbraucher.RanglisteService;
@@ -111,6 +113,7 @@ public class SiteVerbraucherController {
      */
     @PutMapping("/verbraucher/{entityId}/steuerart")
     @Recht(value = "betriebsweise.aendern", ziel = RechtZiel.ANLAGE)
+    @ModulZiel(quelle = ModulZiel.Quelle.VERBRAUCHER, variable = "entityId")
     public SteuerartService.Ergebnis setzeSteuerart(@PathVariable UUID siteId,
             @PathVariable UUID entityId, @RequestBody SteuerartWunsch wunsch,
             @AuthenticationPrincipal Jwt jwt) {
@@ -125,6 +128,7 @@ public class SiteVerbraucherController {
      */
     @PutMapping("/rangliste")
     @Recht(value = "betriebsweise.aendern", ziel = RechtZiel.ANLAGE)
+    @ModulZiel(ZielArt.HEIZSTAB)
     public VerbraucherDto rangliste(@PathVariable UUID siteId,
             @Valid @RequestBody RanglisteRequest req, @AuthenticationPrincipal Jwt caller) {
         requireSite(siteId);

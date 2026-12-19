@@ -1,5 +1,6 @@
 package com.voltpilot.api.web;
 
+import com.voltpilot.api.modul.ModulLesen;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonMappingException;
@@ -58,6 +59,7 @@ import org.springframework.web.server.ResponseStatusException;
  * enthalten ist ({@link KostenstelleEnergieService#doppelzaehlungBeimSetzen}) — nur an Kostenstellen, deren Sicht der
  * Aufrufer lesen darf (derselbe Zaun wie {@code GET …/kostenstellen/{id}/energie}).
  */
+@ModulLesen("messstellen-berichte")
 @RestController
 @RequestMapping("/api/v1")
 public class VerteilungController {

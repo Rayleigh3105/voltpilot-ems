@@ -1,5 +1,6 @@
 package com.voltpilot.api.web;
 
+import com.voltpilot.api.modul.ModulLesen;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -45,6 +46,7 @@ import org.springframework.web.server.ResponseStatusException;
  * Maßnahme (403 {@code recht_fehlt}), bewerten {@code verbesserung.abschliessen} ebenda; Lesen {@code verbesserung.ansehen} als Kennung im Kommentar — die Sichtbarkeit
  * kommt über {@code standort_id} (RLS) und die Kennzahl, außerhalb 404.
  */
+@ModulLesen("energiemanagement")
 @RestController
 @RequestMapping("/api/v1/massnahmen")
 public class MassnahmeController {

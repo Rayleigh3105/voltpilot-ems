@@ -1,5 +1,6 @@
 package com.voltpilot.api.web;
 
+import com.voltpilot.api.modul.ModulLesen;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -35,6 +36,7 @@ import org.springframework.web.server.ResponseStatusException;
  * IP-7, Vertrag {@code bezugsbasis.md} „Routen“); beantragen, freigeben, ablehnen, Fassung n + 1 und der
  * Verantwortliche (IP-8, F1, F2, F4, B4). Beenden und „bleibt“ stehen im eigenen Controller (IP-17).
  */
+@ModulLesen("energiemanagement")
 @RestController
 @RequestMapping("/api/v1/kennzahlen/{id}/bezugsbasen")
 public class BezugsbasisController {

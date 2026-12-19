@@ -1,5 +1,7 @@
 package com.voltpilot.api.web;
 
+import com.voltpilot.api.modul.ModulZiel;
+import com.voltpilot.api.modul.ZielArt;
 import com.voltpilot.api.zugriff.Geltungsbereich;
 import com.voltpilot.api.repo.SiteSuggestionStateRepository;
 import com.voltpilot.api.suggestions.Vorschlaege;
@@ -82,6 +84,7 @@ public class SiteSuggestionController {
      */
     @PutMapping("/suggestion-states/{key}")
     @Recht(value = "betriebsweise.aendern", ziel = RechtZiel.ANLAGE)
+    @ModulZiel(ZielArt.IMMER)
     public SuggestionStateDto put(@PathVariable UUID siteId, @PathVariable String key,
             @RequestBody(required = false) SuggestionStateRequest request,
             @AuthenticationPrincipal Jwt jwt) {
@@ -105,6 +108,7 @@ public class SiteSuggestionController {
      */
     @DeleteMapping("/suggestion-states/{key}")
     @Recht(value = "betriebsweise.aendern", ziel = RechtZiel.ANLAGE)
+    @ModulZiel(ZielArt.IMMER)
     public ResponseEntity<Void> delete(@PathVariable UUID siteId, @PathVariable String key) {
         requireSite(siteId);
         store.delete(siteId, schluessel(key));

@@ -1,5 +1,6 @@
 package com.voltpilot.api.web;
 
+import com.voltpilot.api.modul.ModulLesen;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.MapperFeature;
@@ -40,6 +41,7 @@ import org.springframework.web.server.ResponseStatusException;
  * sichtbar (Zaun {@code site_scope}) - „Einsicht“ liest und ruft ab. Eine Mappe wird nie geändert und nie gelöscht;
  * ihre Dateien sind 30 Tage abrufbar (danach 410 {@code mappe_abgelaufen}), jeder Abruf protokolliert.
  */
+@ModulLesen("energiemanagement")
 @RestController
 @RequestMapping("/api/v1/energiemanagement")
 public class EnergiemanagementMappeController {

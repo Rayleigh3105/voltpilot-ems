@@ -1,5 +1,6 @@
 package com.voltpilot.api.web;
 
+import com.voltpilot.api.modul.ModulLesen;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.MapperFeature;
@@ -39,6 +40,7 @@ import org.springframework.web.server.ResponseStatusException;
  * {@code POST /api/v1/berichte/{kennung}/freigeben} — nur mit Sitzung, Leitung und Beschluss (422
  * {@code sitzung_fehlt} · {@code leitung_fehlt} · {@code beschluss_fehlt}).
  */
+@ModulLesen("energiemanagement")
 @RestController
 @RequestMapping("/api/v1/energiemanagement/managementbewertungen/{kennung}")
 public class ManagementbewertungController {

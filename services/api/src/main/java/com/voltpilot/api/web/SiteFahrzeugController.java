@@ -1,5 +1,6 @@
 package com.voltpilot.api.web;
 
+import com.voltpilot.api.modul.ModulLesen;
 import com.voltpilot.api.fahrzeuge.FahrzeugService;
 import com.voltpilot.api.fahrzeuge.FahrzeugSteuerart;
 import com.voltpilot.api.web.dto.FahrzeugDto;
@@ -35,6 +36,7 @@ import org.springframework.web.server.ResponseStatusException;
  * führt seine EIGENEN, anders gepfefferten Bezüge und wird mit diesen hier
  * bewusst nicht verbunden.
  */
+@ModulLesen("ladepark")
 @RestController
 @RequestMapping("/api/v1/sites/{siteId}/fahrzeuge")
 public class SiteFahrzeugController {

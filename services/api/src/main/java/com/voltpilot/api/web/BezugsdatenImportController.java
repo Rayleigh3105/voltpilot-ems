@@ -1,5 +1,6 @@
 package com.voltpilot.api.web;
 
+import com.voltpilot.api.modul.ModulLesen;
 import com.voltpilot.api.uems.ImportUebernahmeService;
 import com.voltpilot.api.uems.KorrekturFreigabeService;
 import com.voltpilot.api.uems.KorrekturFreigabeAbgelehnt;
@@ -61,6 +62,7 @@ import org.springframework.web.multipart.support.MissingServletRequestPartExcept
  * ({@code RechteKennungenDerRoutenTest}); seit AP-03 IP-6 setzt {@code @Recht} sie vor dem Handler durch
  * (403 {@code recht_fehlt}, außerhalb des Geltungsbereichs 404).
  */
+@ModulLesen("messstellen-berichte")
 @RestController
 @RequestMapping("/api/v1/bezugsdaten/importe")
 public class BezugsdatenImportController {

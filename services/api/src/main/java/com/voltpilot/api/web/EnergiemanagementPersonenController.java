@@ -1,5 +1,6 @@
 package com.voltpilot.api.web;
 
+import com.voltpilot.api.modul.ModulLesen;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.MapperFeature;
@@ -45,6 +46,7 @@ import org.springframework.web.server.ResponseStatusException;
  * Standort-Leser braucht den Namen hinter „entschieden von“), Aufgaben sieht nur, wer unternehmensweit liest. Eine
  * Person wird nie gelöscht: es gibt keine Löschroute, „bis“ beendet sie (PA5).
  */
+@ModulLesen("energiemanagement")
 @RestController
 @RequestMapping("/api/v1/energiemanagement")
 public class EnergiemanagementPersonenController {

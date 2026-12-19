@@ -465,6 +465,25 @@ ORDER BY cp.entity_id
 """
 
 
+def consumer_sql() -> str:
+    """:data:`_CONSUMER_SQL`, bei eingeschalteter Durchsetzung der Module nur um die Verbraucher, die das
+    Paket des Kunden trägt (VOE-156; Heizstab und Wallbox in der Basis Zuhause, sonst das Modul der Regel).
+    Ausgeschaltet bleibt der Text Zeichen für Zeichen derselbe."""
+    from voltpilot_forecast.kundenbereich import durchsetzung_an, verbraucher_im_paket
+
+    if not durchsetzung_an():
+        return _CONSUMER_SQL
+    kopf, rest = _CONSUMER_SQL.split("WHERE cp.site_id = %s", 1)
+    return (
+        kopf
+        + "JOIN site st ON st.id = cp.site_id\nJOIN tenant t ON t.id = st.tenant_id\n"
+        + "WHERE cp.site_id = %s\n  AND "
+        + verbraucher_im_paket("mp.entity_type")
+        + "\n  AND"
+        + rest.split("\n  AND", 1)[1]
+    )
+
+
 def load_consumer_entities(
     dsn: str,
     site_id: UUID,
@@ -485,7 +504,7 @@ def load_consumer_entities(
 
     entities: list[ControllableLoadEntity] = []
     with psycopg.connect(dsn) as conn:
-        rows = conn.execute(_CONSUMER_SQL, (site_id,)).fetchall()
+        rows = conn.execute(consumer_sql(), (site_id,)).fetchall()
     for row in rows:
         (
             entity_id,

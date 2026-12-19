@@ -1,5 +1,6 @@
 package com.voltpilot.api.web;
 
+import com.voltpilot.api.modul.ModulLesen;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -16,6 +17,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 /** AP-16 IP-19: Messplanung am Energieeinsatz; Übersicht je Standort: {@link MessbedarfUebersichtController}. */
+@ModulLesen("energiemanagement")
 @RestController
 @RequestMapping("/api/v1/unternehmen/energieeinsaetze/{id}/messbedarf")
 public class MessbedarfController {

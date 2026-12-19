@@ -1,5 +1,6 @@
 package com.voltpilot.api.web;
 
+import com.voltpilot.api.modul.ModulLesen;
 import com.voltpilot.api.registerwrite.RegisterKnowledge;
 import com.voltpilot.api.registerwrite.RegisterWriteEvents;
 import com.voltpilot.api.registerwrite.RegisterWriteService;
@@ -81,6 +82,7 @@ import org.springframework.web.server.ResponseStatusException;
  * Zeitfenster, LAN-Whitelist, Selbstkonflikt-Sperre und Einmaligkeit auf dem
  * Gerät.
  */
+@ModulLesen("individuell")
 @RestController
 @RequestMapping("/api/v1/sites/{siteId}/register-write")
 public class SiteRegisterWriteController {
@@ -155,6 +157,7 @@ public class SiteRegisterWriteController {
     }
 
     /** Der Verlauf: derselbe Journal-Inhalt, den auch die Befehle-Seite zeigt. */
+    @ModulLesen(value = "individuell", verlauf = true)
     @GetMapping("/history")
     public List<RegisterWriteEventDto> history(@PathVariable UUID siteId,
             @RequestParam(required = false) UUID deviceId,

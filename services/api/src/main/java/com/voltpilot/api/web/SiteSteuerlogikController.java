@@ -1,5 +1,8 @@
 package com.voltpilot.api.web;
 
+import com.voltpilot.api.modul.ZielArt;
+import com.voltpilot.api.modul.ModulZiel;
+import com.voltpilot.api.modul.ModulLesen;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.voltpilot.api.repo.SteuerlogikRepository;
@@ -40,6 +43,7 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
  * Kundenadministrator, der Unterstützer und die Plattform (E3 = B). Scharf schalten, zurücknehmen und stilllegen
  * bleiben in dieser Stufe Sache der Plattform ({@link AdminSteuerlogikController}).
  */
+@ModulLesen("individuell")
 @RestController
 @RequestMapping("/api/v1/sites/{siteId}/steuerlogik")
 public class SiteSteuerlogikController {
@@ -82,6 +86,7 @@ public class SiteSteuerlogikController {
      * Recht: lesend wie die Steuerung der Anlage - der Verlauf eines Tages der Anlage: die Schaltungen (was die
      * Logik wollte und was das Gerät tat) und wer welchen Wert gestellt hat.
      */
+    @ModulLesen(value = "individuell", verlauf = true)
     @GetMapping("/{logikId}/verlauf")
     public SteuerlogikDto.Verlauf verlauf(@PathVariable UUID siteId, @PathVariable UUID logikId,
             @RequestParam(required = false) String tag) {
@@ -104,6 +109,7 @@ public class SiteSteuerlogikController {
      */
     @PutMapping("/{logikId}/stellwerte/{kennung}")
     @Recht(value = RECHT, ziel = RechtZiel.ANLAGE)
+    @ModulZiel(ZielArt.ANDERES)
     public SteuerlogikDto.Gestellt stelle(@PathVariable UUID siteId, @PathVariable UUID logikId,
             @PathVariable String kennung, @RequestBody SteuerlogikDto.Wert body, @AuthenticationPrincipal Jwt jwt) {
         geltungsbereich.requireSite(siteId);

@@ -1,5 +1,6 @@
 package com.voltpilot.api.web;
 
+import com.voltpilot.api.modul.ModulLesen;
 import com.voltpilot.api.uems.EnergiemanagementAbgelehnt;
 import com.voltpilot.api.uems.EnergiemanagementWiedervorlageService;
 import com.voltpilot.api.web.dto.EnergiemanagementWiedervorlageDto;
@@ -23,6 +24,7 @@ import org.springframework.web.bind.annotation.RestController;
  * (die Dienste lesen mit den Rechten des Aufrufers). Der Kalender-Abzug hat dasselbe Recht wie die Seite und wird nicht
  * eigens protokolliert — auch „Einsicht“ darf ihn laden (RE3, Z4). Nichts wird verschickt.
  */
+@ModulLesen("energiemanagement")
 @RestController
 @RequestMapping("/api/v1/energiemanagement")
 public class EnergiemanagementWiedervorlageController {

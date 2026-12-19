@@ -1,5 +1,6 @@
 package com.voltpilot.api.web;
 
+import com.voltpilot.api.modul.ModulLesen;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonMappingException;
@@ -57,6 +58,7 @@ import org.springframework.web.server.ResponseStatusException;
  * Text ist (bei {@code prozesse}: keine Liste von Texten), ein Tag oder eine ID in falscher Form sind
  * 400 {@code anfrage_ungueltig} mit {@code feld}.
  */
+@ModulLesen("messstellen-berichte")
 @RestController
 @RequestMapping("/api/v1")
 public class KostenstelleProzessController {

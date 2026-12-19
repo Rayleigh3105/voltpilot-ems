@@ -1,5 +1,6 @@
 package com.voltpilot.api.web;
 
+import com.voltpilot.api.modul.ModulLesen;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -54,6 +55,7 @@ import org.springframework.web.server.ResponseStatusException;
  * falschen Typs und eine ID, die keine ist, sind 400 {@code anfrage_ungueltig} mit {@code feld} — nie still
  * verworfen. Jede Ablehnung spricht Code, Status und Satz aus dem geschlossenen Satz {@link Ablehnung}.
  */
+@ModulLesen("messstellen-berichte")
 @RestController
 @RequestMapping("/api/v1/kennzahlen")
 public class KennzahlController {

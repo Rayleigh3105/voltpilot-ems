@@ -1,5 +1,6 @@
 package com.voltpilot.api.web;
 
+import com.voltpilot.api.modul.ModulLesen;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.JsonMappingException;
@@ -43,6 +44,7 @@ import org.springframework.web.server.ResponseStatusException;
  * Die Freischaltung „nur mit Messen &amp; Auswerten“ (E6) hängt an den Funktions-Objekten aus
  * AP-01 IP-2 und kommt mit ihnen — hier wird keine zweite Sperre erfunden.
  */
+@ModulLesen("messstellen-berichte")
 @RestController
 @RequestMapping("/api/v1/standorte/{id}/messstellen-vorschlag")
 public class MessstelleVorschlagController {

@@ -106,6 +106,11 @@ class RechtRoutenArchitekturTest {
         m.put("ZustellwegController#telegramVerbinden", eigeneBenachrichtigung);
         m.put("ZustellwegController#telegramZielEinstellungen", eigeneBenachrichtigung);
         m.put("ZustellwegController#telegramZielEntfernen", eigeneBenachrichtigung);
+        String interesse = "„Interesse melden“ (VOE-156): jede Person des Kunden darf ein Angebot anfragen oder für sich "
+                + "ausblenden - nichts an Anlage oder Paket ändert sich, gebucht wird allein von VoltPilot; Person und "
+                + "Kundenbereich kommen aus dem Token.";
+        m.put("ModulAnfrageController#interesse", interesse);
+        m.put("ModulAnfrageController#ausblenden", interesse);
         String probeSenden = "Einstellungen Scheibe 2 (Konzept-Entscheid 10A, §4.12): \"Probe senden\" schreibt "
                 + "keinen fremden Zustand - entweder nichts (eine Testnachricht an den eigenen, schon "
                 + "eingerichteten Weg) oder einen ephemeren, nie gespeicherten Testversand VOR dem Anlegen; "

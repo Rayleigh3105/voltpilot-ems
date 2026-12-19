@@ -1,5 +1,6 @@
 package com.voltpilot.api.web;
 
+import com.voltpilot.api.modul.ModulLesen;
 import com.voltpilot.api.uems.EnergiemanagementAbgelehnt;
 import com.voltpilot.api.uems.EnergiemanagementNachweise;
 import com.voltpilot.api.web.dto.EnergiemanagementDokumentDto;
@@ -24,6 +25,7 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
  * Bezugs: am Einsatz sein abgeleiteter Standort, an Person und Aufgabe das Unternehmen (nur unternehmensweit sichtbar);
  * ein Einsatz außerhalb des Zauns ist 404.
  */
+@ModulLesen("energiemanagement")
 @RestController
 @RequestMapping("/api/v1/energiemanagement")
 public class EnergiemanagementNachweiseController {

@@ -1,11 +1,13 @@
 package com.voltpilot.api.web;
 
+import com.voltpilot.api.modul.ModulLesen;
 import com.voltpilot.api.measurement.SummenwertQuellenService;
 import com.voltpilot.api.zugriff.Geltungsbereich;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.web.bind.annotation.*;
 
+@ModulLesen("individuell")
 @RestController
 @RequestMapping("/api/v1/sites/{siteId}/summenwert-quellen")
 public class SummenwertQuellenController {

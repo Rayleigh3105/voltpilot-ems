@@ -54,6 +54,14 @@ public class ChargingBoostPublisher {
 
     private final BrokerVerbindung verbindung;
 
+    private com.voltpilot.api.modul.ModulSperre modulSperre;
+
+    /** VOE-156: ein Boost-Start braucht, was die Wallbox im Paket des Kunden braucht. Ohne Spring gilt alles. */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setModulSperre(com.voltpilot.api.modul.ModulSperre modulSperre) {
+        this.modulSperre = modulSperre;
+    }
+
     public ChargingBoostPublisher(
             @Value("${voltpilot.provisioning.broker-url:tcp://localhost:1883}") String brokerUrl,
             @Value("${voltpilot.provisioning.username:}") String username,
@@ -92,6 +100,10 @@ public class ChargingBoostPublisher {
     public synchronized boolean publish(UUID tenantId, UUID siteId, UUID deviceId,
             String chargePointId, int connectorId, Integer minutes, boolean untilUnplug,
             boolean cancel, boolean pause, String actor, Instant requestedAt) {
+        if (!cancel && !pause && modulSperre != null
+                && !modulSperre.darfSteuern(tenantId, com.voltpilot.api.modul.ZielArt.WALLBOX)) {
+            return false; // ein Start außerhalb des Pakets; Rücknahme und Pause gehen immer
+        }
         String topic = boostTopic(tenantId, siteId, deviceId);
         byte[] payload = document(tenantId, siteId, deviceId, chargePointId, connectorId, minutes,
                 untilUnplug, cancel, pause, actor, requestedAt);

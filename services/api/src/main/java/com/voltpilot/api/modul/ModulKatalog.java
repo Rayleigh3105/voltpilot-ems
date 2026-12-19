@@ -30,6 +30,11 @@ public class ModulKatalog {
     public record Modul(String id, String name, List<String> fuer, List<String> braucht, boolean fertig) {
     }
 
+    /** Wo ein Befehl nach Zielart zu Hause ist: in welchen Basen enthalten, sonst welches Modul. */
+    public record NachZiel(Set<String> inBasis, String sonst) {
+    }
+
+    private final Map<String, NachZiel> nachZiel = new LinkedHashMap<>();
     private final Map<String, Basis> basen = new LinkedHashMap<>();
     private final Map<String, Modul> module = new LinkedHashMap<>();
     private final Map<String, String> rechte = new LinkedHashMap<>();
@@ -58,6 +63,15 @@ public class ModulKatalog {
         });
         raw.path("zuordnung").path("anwendungen").fields()
                 .forEachRemaining(e -> anwendungen.put(e.getKey(), e.getValue().path("zuordnung").asText()));
+        raw.path("nach_ziel_regel").fields().forEachRemaining(e -> nachZiel.put(e.getKey(),
+                new NachZiel(Set.copyOf(texte(e.getValue().path("in_basis"))), e.getValue().path("sonst").asText())));
+        for (ZielArt art : ZielArt.values()) {
+            art.katalogSchluessel().ifPresent(s -> {
+                if (!nachZiel.containsKey(s)) {
+                    throw new IllegalStateException("modul/modul-katalog.json: nach_ziel_regel fehlt: " + s);
+                }
+            });
+        }
         if (basen.isEmpty() || module.isEmpty()) {
             throw new IllegalStateException("modul/modul-katalog.json declares no basen or module");
         }
@@ -84,6 +98,16 @@ public class ModulKatalog {
     /** Recht -> Zuordnung ({@code basis}, {@code immer}, {@code nach-ziel}, {@code plattform} oder Modul-Kennung). */
     public Map<String, String> rechte() {
         return Map.copyOf(rechte);
+    }
+
+    /** Die Zuordnung eines Rechts; leer für eine Kennung, die der Katalog nicht kennt. */
+    public Optional<String> zuordnungDesRechts(String kennung) {
+        return Optional.ofNullable(rechte.get(kennung));
+    }
+
+    /** Wo ein Befehl dieser Zielart zu Hause ist. {@link ZielArt#IMMER} hat keine Regel. */
+    public Optional<NachZiel> nachZiel(ZielArt art) {
+        return art.katalogSchluessel().map(nachZiel::get);
     }
 
     /** Anwendung -> Zuordnung, wie bei {@link #rechte()}; zusätzlich {@code nicht-angeboten}. */

@@ -1,0 +1,147 @@
+package com.voltpilot.api.modul;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.reset;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import com.voltpilot.api.TestDatenbank;
+import com.voltpilot.api.admin.KeycloakAdminClient;
+import com.voltpilot.api.entities.EntityRegistryService;
+import com.voltpilot.api.flows.FlowActivationService;
+import java.time.LocalDate;
+import java.util.UUID;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.DriverManagerDataSource;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.testcontainers.junit.jupiter.Container;
+import org.testcontainers.junit.jupiter.Testcontainers;
+
+/**
+ * Endet ein Modul, zieht der Server zurück (VOE-156, Teil modul-sperre): der Läufer sendet Registry und Soll-Satz der
+ * Anlagen des Kunden neu - nur wenn sich sein Modulstand ändert, und nach einem Neustart nur für Kunden, deren Buchung ein
+ * Ende trägt. Gegen echte Buchungen in der Datenbank; Registry und Soll-Satz sind Ersatz, denn was sie dann weglassen,
+ * prüfen {@code ModulSperreTest} (die Frage) und der Registry-Aufbau selbst.
+ */
+@Testcontainers(disabledWithoutDocker = true)
+@SpringBootTest
+@ActiveProfiles("local")
+class ModulRuecknahmeApiTest {
+
+    private static final String APP_USER = "voltpilot_app";
+    private static final String APP_PW = "voltpilot_app_test_pw";
+
+    @Container
+    static final TestDatenbank POSTGRES = new TestDatenbank();
+
+    @DynamicPropertySource
+    static void properties(DynamicPropertyRegistry registry) {
+        registry.add("spring.datasource.url", POSTGRES::getJdbcUrl);
+        registry.add("spring.datasource.username", () -> APP_USER);
+        registry.add("spring.datasource.password", () -> APP_PW);
+        registry.add("voltpilot.admin-datasource.url", POSTGRES::getJdbcUrl);
+        registry.add("voltpilot.admin-datasource.username", () -> "voltpilot_admin");
+        registry.add("voltpilot.admin-datasource.password", () -> "voltpilot_admin_test_pw");
+        registry.add("spring.flyway.placeholders.adminDbUser", () -> "voltpilot_admin");
+        registry.add("spring.flyway.placeholders.adminDbPassword", () -> "voltpilot_admin_test_pw");
+        registry.add("spring.flyway.url", POSTGRES::getJdbcUrl);
+        registry.add("spring.flyway.user", POSTGRES::getUsername);
+        registry.add("spring.flyway.password", POSTGRES::getPassword);
+        registry.add("spring.flyway.placeholders.appDbUser", () -> APP_USER);
+        registry.add("spring.flyway.placeholders.appDbPassword", () -> APP_PW);
+        registry.add("voltpilot.module.durchsetzung", () -> "true");
+        registry.add("voltpilot.security.oidc.enabled", () -> "true");
+        registry.add("spring.security.oauth2.resourceserver.jwt.issuer-uri", () -> "http://127.0.0.1:9/realms/voltpilot");
+        registry.add("spring.security.oauth2.resourceserver.jwt.jwk-set-uri",
+                () -> "http://127.0.0.1:9/realms/voltpilot/protocol/openid-connect/certs");
+    }
+
+    @Autowired ModulBuchungRepository buchungen;
+    @Autowired ModulSperre sperre;
+    @MockitoBean KeycloakAdminClient keycloak;
+    @MockitoBean EntityRegistryService registry;
+    @MockitoBean FlowActivationService flows;
+
+    private JdbcTemplate root;
+    private UUID tenant;
+    private UUID site;
+
+    @BeforeEach
+    void seed() {
+        reset(registry, flows);
+        root = new JdbcTemplate(new DriverManagerDataSource(POSTGRES.getJdbcUrl(), POSTGRES.getUsername(),
+                POSTGRES.getPassword()));
+        tenant = root.queryForObject("INSERT INTO tenant (name, segment) VALUES (?, 'B2C') RETURNING id", UUID.class,
+                "Rücknahmekunde " + UUID.randomUUID());
+        site = root.queryForObject("INSERT INTO site (tenant_id, name, bidding_zone) VALUES (?, 'Anlage', 'DE-LU') "
+                + "RETURNING id", UUID.class, tenant);
+        EntityRegistryService.PushOutcome ok = new EntityRegistryService.PushOutcome(true, true, null, null);
+        when(registry.pushRegistryBestEffort(any(UUID.class))).thenReturn(ok);
+        when(flows.hasGatewayDevice(any(UUID.class))).thenReturn(true);
+        when(flows.republishForSite(any(UUID.class))).thenReturn(true);
+    }
+
+    private ModulRuecknahmeLaeufer laeufer() {
+        return new ModulRuecknahmeLaeufer(buchungen, sperre, provider(registry), provider(flows));
+    }
+
+    @SuppressWarnings("unchecked")
+    private static <T> ObjectProvider<T> provider(T wert) {
+        ObjectProvider<T> p = mock(ObjectProvider.class);
+        when(p.getIfAvailable()).thenReturn(wert);
+        return p;
+    }
+
+    private void buchen(String modul, LocalDate ab, LocalDate bis) {
+        root.update("INSERT INTO tenant_modul (tenant_id, modul, gebucht_ab, endet_am, gebucht_von) VALUES (?, ?, ?, ?, 'test')",
+                tenant, modul, ab, bis);
+    }
+
+    @Test
+    void einModulendeSendetRegistryUndSollSatzEinmalNeu() {
+        buchen("speicher-fahrplan", LocalDate.now().minusDays(30), null);
+        ModulRuecknahmeLaeufer laeufer = laeufer();
+        laeufer.einmal();
+        verify(registry, never()).pushRegistryBestEffort(site);
+
+        root.update("UPDATE tenant_modul SET endet_am = ? WHERE tenant_id = ?", LocalDate.now().minusDays(1), tenant);
+        assertThat(laeufer.einmal()).isGreaterThanOrEqualTo(1);
+        verify(registry).pushRegistryBestEffort(site);
+        verify(flows).republishForSite(site);
+
+        laeufer.einmal();
+        verify(registry).pushRegistryBestEffort(site); // genau einmal, der Stand ist gemerkt
+    }
+
+    @Test
+    void eineNeueBuchungSendetEbenfallsNeu() {
+        ModulRuecknahmeLaeufer laeufer = laeufer();
+        buchen("alarme", LocalDate.now().minusDays(1), null); // der Kunde hat jetzt eine Buchung: baseline
+        laeufer.einmal();
+        buchen("ladepark", LocalDate.now(), null);
+        laeufer.einmal();
+        verify(registry).pushRegistryBestEffort(site);
+    }
+
+    @Test
+    void nachEinemNeustartHandeltNurWerEinEndeTraegt() {
+        buchen("speicher-fahrplan", LocalDate.now().minusDays(30), null);
+        laeufer().einmal();
+        verify(registry, never()).pushRegistryBestEffort(site);
+
+        root.update("UPDATE tenant_modul SET endet_am = ? WHERE tenant_id = ?", LocalDate.now().minusDays(1), tenant);
+        laeufer().einmal(); // ein frischer Läufer, wie nach einem Neustart
+        verify(registry).pushRegistryBestEffort(site);
+    }
+}

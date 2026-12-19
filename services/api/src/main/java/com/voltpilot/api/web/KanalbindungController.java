@@ -1,5 +1,6 @@
 package com.voltpilot.api.web;
 
+import com.voltpilot.api.modul.ModulLesen;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.voltpilot.api.uems.*;
 import com.voltpilot.api.zugriff.*;
@@ -9,6 +10,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
+@ModulLesen("messstellen-berichte")
 @RestController
 @RequestMapping("/api/v1/bezugsgroessen/{id}/kanalbindung")
 public class KanalbindungController {

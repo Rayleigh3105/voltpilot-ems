@@ -1,5 +1,7 @@
 package com.voltpilot.api.web;
 
+import com.voltpilot.api.modul.ModulZiel;
+import com.voltpilot.api.modul.ZielArt;
 import com.voltpilot.api.chargers.ChargingBoostService;
 import com.voltpilot.api.zugriff.Recht;
 import com.voltpilot.api.zugriff.RechtZiel;
@@ -62,6 +64,7 @@ public class SiteChargingBoostController {
 
     @PostMapping("/charging-boost")
     @Recht(value = "handeingriff.setzen", ziel = RechtZiel.ANLAGE)
+    @ModulZiel(ZielArt.WALLBOX)
     public ChargingBoostService.BoostResult boost(@PathVariable UUID siteId,
             @Valid @RequestBody BoostRequest req, @AuthenticationPrincipal Jwt caller) {
         return service.boost(siteId, req.chargePointId(), req.connectorId(), req.minutes(),

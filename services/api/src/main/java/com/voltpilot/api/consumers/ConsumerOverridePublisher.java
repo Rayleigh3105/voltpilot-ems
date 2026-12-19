@@ -94,6 +94,9 @@ public class ConsumerOverridePublisher {
      */
     public boolean publishOverride(UUID tenantId, UUID siteId, UUID deviceId, UUID entityId,
             Boolean onOff, BigDecimal setpointKw, int ttlSeconds, Instant now, String requestId) {
+        if (!Boolean.FALSE.equals(onOff) && !paketTraegt(tenantId, entityId)) {
+            return false; // ein Start an einem Gerät außerhalb des Pakets; das Anhalten (onOff=false) geht immer
+        }
         return publish(tenantId, siteId, deviceId,
                 envelope(entityId, onOff, setpointKw, null, ttlSeconds, now, requestId).toString(), entityId);
     }
@@ -113,8 +116,23 @@ public class ConsumerOverridePublisher {
     /** Wie oben, mit der request_id der Schaltspur (siehe {@link #publishOverride(UUID, UUID, UUID, UUID, Boolean, BigDecimal, int, Instant, String)}). */
     public boolean publishPhasenOverride(UUID tenantId, UUID siteId, UUID deviceId, UUID entityId,
             BigDecimal setpointKw, java.util.List<Integer> outputs, int ttlSeconds, Instant now, String requestId) {
+        if (!paketTraegt(tenantId, entityId)) {
+            return false;
+        }
         return publish(tenantId, siteId, deviceId,
                 envelope(entityId, null, setpointKw, outputs, ttlSeconds, now, requestId).toString(), entityId);
+    }
+
+    private com.voltpilot.api.modul.ModulSperre modulSperre;
+
+    /** VOE-156: ein Handeingriff-Start an einem Gerät, das das Paket nicht trägt, geht nicht hinaus. Ohne Spring gilt alles. */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setModulSperre(com.voltpilot.api.modul.ModulSperre modulSperre) {
+        this.modulSperre = modulSperre;
+    }
+
+    private boolean paketTraegt(UUID tenantId, UUID entityId) {
+        return modulSperre == null || modulSperre.darfEntitaetSteuern(tenantId, entityId);
     }
 
     /** Die request_id vor der Schaltspur: Entität und Sekunde (der Weg der Speicher-Eingriffe bis heute). */

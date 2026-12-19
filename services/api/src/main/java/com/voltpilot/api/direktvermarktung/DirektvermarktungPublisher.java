@@ -38,6 +38,14 @@ public class DirektvermarktungPublisher {
                 "voltpilot-api-direktvermarktung-" + UUID.randomUUID(), true, username, password, null, null);
     }
 
+    private com.voltpilot.api.modul.ModulSperre modulSperre;
+
+    /** VOE-156: ein Profil geht nur an, wer Erzeuger und Vermarktung hat. Ohne Spring gilt alles. */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setModulSperre(com.voltpilot.api.modul.ModulSperre modulSperre) {
+        this.modulSperre = modulSperre;
+    }
+
     @EventListener(ContextRefreshedEvent.class)
     public void start() {
         verbindung.sicherstellen();
@@ -53,6 +61,9 @@ public class DirektvermarktungPublisher {
 
     /** Veröffentlicht das Profil-Dokument retained an EINE Box. */
     public boolean publishProfil(UUID tenantId, UUID siteId, UUID deviceId, byte[] dokument) {
+        if (modulSperre != null && !modulSperre.darfSteuern(tenantId, com.voltpilot.api.modul.ZielArt.ERZEUGER)) {
+            return false; // das Profil trägt das Paket nicht; der Rückzug (clearProfil) geht immer
+        }
         return publish(profilTopic(tenantId, siteId, deviceId), dokument, true, "profil");
     }
 

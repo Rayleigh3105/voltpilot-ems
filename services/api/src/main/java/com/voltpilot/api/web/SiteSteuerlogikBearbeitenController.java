@@ -1,5 +1,8 @@
 package com.voltpilot.api.web;
 
+import com.voltpilot.api.modul.ZielArt;
+import com.voltpilot.api.modul.ModulZiel;
+import com.voltpilot.api.modul.ModulLesen;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.voltpilot.api.repo.SteuerlogikRepository;
@@ -46,6 +49,7 @@ import org.springframework.web.server.ResponseStatusException;
  * Logik und fragen eine Änderung an ({@code betriebsweise.aendern}). Scharf schalten bleibt in dieser Stufe Sache der
  * Plattform ({@link AdminSteuerlogikController}); für den Kunden heißt eine neue Fassung „zur Freigabe vorlegen“.
  */
+@ModulLesen("individuell")
 @RestController
 @RequestMapping("/api/v1/sites/{siteId}/steuerlogik")
 public class SiteSteuerlogikBearbeitenController {
@@ -142,6 +146,7 @@ public class SiteSteuerlogikBearbeitenController {
      * Recht: lesend wie die Steuerung der Anlage - das Protokoll einer Logik über einen Zeitraum der Anlage (Tage,
      * letzter eingeschlossen; ohne Angabe die letzten 90 Tage): wer hat wann was gestellt, gespeichert, geschaltet.
      */
+    @ModulLesen(value = "individuell", verlauf = true)
     @GetMapping("/{logikId}/protokoll")
     public SteuerlogikDto.Zeitraum protokoll(@PathVariable UUID siteId, @PathVariable UUID logikId,
             @RequestParam(required = false) String von, @RequestParam(required = false) String bis) {
@@ -254,6 +259,7 @@ public class SiteSteuerlogikBearbeitenController {
      */
     @PostMapping("/{logikId}/anfragen")
     @Recht(value = SiteSteuerlogikController.RECHT, ziel = RechtZiel.ANLAGE)
+    @ModulZiel(ZielArt.ANDERES)
     public ResponseEntity<Map<String, Object>> frageAn(@PathVariable UUID siteId, @PathVariable UUID logikId,
             @RequestBody SteuerlogikDto.AnfrageNeu body, Authentication auth) {
         geltungsbereich.requireSite(siteId);

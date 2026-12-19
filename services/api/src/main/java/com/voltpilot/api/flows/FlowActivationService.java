@@ -146,6 +146,31 @@ public class FlowActivationService {
         this.regelnImKern = regelnImKern;
     }
 
+    private com.voltpilot.api.modul.ModulSperre modulSperre;
+
+    /**
+     * VOE-156: trägt das Paket keine Regeln (Modul Weitere Geräte und Regeln fehlt oder endete), gehen die Flows nicht mehr
+     * in den Soll-Satz an die Box (die Steuerlogiken entscheiden selbst, {@code SteuerlogikAuslieferung}); ihre Entwürfe
+     * und Einstellungen bleiben. Ohne Spring und bei ausgeschalteter Durchsetzung entfällt das.
+     */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setModulSperre(com.voltpilot.api.modul.ModulSperre modulSperre,
+            com.voltpilot.api.modul.ZielAufloeser ziele) {
+        this.modulSperre = modulSperre;
+        this.ziele = ziele;
+    }
+
+    private com.voltpilot.api.modul.ZielAufloeser ziele;
+
+    /** Trägt das Paket diesen Flow? Ein für ein Gerät erzeugter folgt dem Gerät, jeder andere dem Modul für Regeln. */
+    private boolean paketTraegt(UUID tenantId, UUID flowId, java.util.Map<UUID, com.voltpilot.api.modul.ZielArt> erzeugt) {
+        if (modulSperre == null) {
+            return true;
+        }
+        return modulSperre.darfSteuern(tenantId,
+                erzeugt.getOrDefault(flowId, com.voltpilot.api.modul.ZielArt.ANDERES));
+    }
+
     /** Activate one validated version. Never throws for the honest stops. */
     @Transactional
     public ActivationOutcome activate(UUID siteId, FlowVersionRow version, JsonNode document) {
@@ -335,9 +360,12 @@ public class FlowActivationService {
         // Kern; its Node-RED artifact stays out, so a device never has two executors.
         java.util.Set<UUID> ersetzt = regelnImKern == null ? java.util.Set.of()
                 : regelnImKern.ersetzt(siteId, gateway);
+        java.util.Map<UUID, com.voltpilot.api.modul.ZielArt> erzeugt = modulSperre != null && ziele != null
+                && modulSperre.durchsetzung() ? ziele.erzeugteFlows(siteId) : java.util.Map.of();
         for (FlowVersionRow row : flows.versionsForSite(siteId)) {
             if ("active".equals(row.lifecycle()) && "edge".equals(row.runtime())
-                    && row.artifactJson() != null && !ersetzt.contains(row.flowId())) {
+                    && row.artifactJson() != null && !ersetzt.contains(row.flowId())
+                    && paketTraegt(tenantId, row.flowId(), erzeugt)) {
                 try {
                     // A version activated before its node type was blocked still has a
                     // stored artifact; leaving it out of the set removes it from the box.

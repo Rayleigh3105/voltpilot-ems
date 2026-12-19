@@ -1,5 +1,7 @@
 package com.voltpilot.api.web;
 
+import com.voltpilot.api.modul.ModulZiel;
+import com.voltpilot.api.modul.ZielArt;
 import com.voltpilot.api.erzeuger.KoppelbildService;
 import com.voltpilot.api.web.dto.KoppelbildDto;
 import com.voltpilot.api.zugriff.Recht;
@@ -43,6 +45,7 @@ public class KoppelbildController {
      */
     @PostMapping("/api/v1/geraete/{id}/koppelbild/stellplaetze/{platz}/test")
     @Recht(value = "schalttest.durchfuehren", ziel = RechtZiel.GERAET)
+    @ModulZiel(ZielArt.ERZEUGER)
     public KoppelbildDto.TestErgebnis testen(@PathVariable UUID id, @PathVariable int platz,
             @RequestBody(required = false) KoppelbildDto.TestAnfrage anfrage, Principal actor) {
         return service.testen(id, platz, anfrage, actor.getName());
@@ -54,6 +57,7 @@ public class KoppelbildController {
      */
     @PostMapping("/api/v1/geraete/{id}/koppelbild/stellplaetze/{platz}/freigabe")
     @Recht(value = "freigabe.erteilen", ziel = RechtZiel.GERAET)
+    @ModulZiel(ZielArt.ERZEUGER)
     public KoppelbildDto.Koppelbild freigeben(@PathVariable UUID id, @PathVariable int platz,
             @RequestBody(required = false) KoppelbildDto.FreigabeAnfrage anfrage, Principal actor) {
         return service.freigeben(id, platz, anfrage, actor.getName());
@@ -62,6 +66,7 @@ public class KoppelbildController {
     /** Recht: {@code freigabe.erteilen}. Nimmt die Freigabe zurück (idempotent); die Box liest weiter. */
     @DeleteMapping("/api/v1/geraete/{id}/koppelbild/stellplaetze/{platz}/freigabe")
     @Recht(value = "freigabe.erteilen", ziel = RechtZiel.GERAET)
+    @ModulZiel(ZielArt.IMMER)
     public KoppelbildDto.Koppelbild zuruecknehmen(@PathVariable UUID id, @PathVariable int platz, Principal actor) {
         return service.zuruecknehmen(id, platz, actor.getName());
     }

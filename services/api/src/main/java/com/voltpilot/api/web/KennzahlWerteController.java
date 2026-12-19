@@ -1,5 +1,6 @@
 package com.voltpilot.api.web;
 
+import com.voltpilot.api.modul.ModulLesen;
 import com.voltpilot.api.uems.KennzahlAbgelehnt;
 import com.voltpilot.api.uems.KennzahlAbgelehnt.Ablehnung;
 import com.voltpilot.api.uems.KennzahlWerteService;
@@ -32,6 +33,7 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
  * {@code anfrage_ungueltig} mit {@code feld}; eine Version, die es an keinem Schritt gibt, ist 404
  * {@code version_gibt_es_nicht} in der Form der Messstelle (AP-08 IP-18).
  */
+@ModulLesen(value = "messstellen-berichte", verlauf = true)
 @RestController
 @RequestMapping("/api/v1/kennzahlen")
 public class KennzahlWerteController {

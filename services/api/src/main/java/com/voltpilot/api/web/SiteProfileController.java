@@ -1,5 +1,7 @@
 package com.voltpilot.api.web;
 
+import com.voltpilot.api.modul.ModulZiel;
+import com.voltpilot.api.modul.ZielArt;
 import com.voltpilot.api.profile.SiteProfileService;
 import com.voltpilot.api.web.dto.SiteDto;
 import com.voltpilot.api.web.dto.SiteProfilesDto;
@@ -66,6 +68,7 @@ public class SiteProfileController {
 
     @PutMapping("/profiles")
     @Recht(value = "betriebsweise.aendern", ziel = RechtZiel.ANLAGE)
+    @ModulZiel(ZielArt.ANDERES)
     public SiteProfilesDto set(@PathVariable UUID siteId,
             @RequestBody ProfileStateRequest request) {
         if (request == null || request.profile() == null || request.profile().isBlank()) {
@@ -83,6 +86,7 @@ public class SiteProfileController {
      */
     @PutMapping("/anwendungs-preset")
     @Recht(value = "betriebsweise.aendern", ziel = RechtZiel.ANLAGE)
+    @ModulZiel(ZielArt.IMMER)
     public SiteDto setAnwendungsPreset(@PathVariable UUID siteId,
             @RequestBody(required = false) AnwendungsPresetRequest request) {
         String profil = request == null || request.profil() == null ? null

@@ -1,5 +1,6 @@
 package com.voltpilot.api.web;
 
+import com.voltpilot.api.modul.ModulLesen;
 import com.voltpilot.api.uems.FaktorenVorschlag;
 import com.voltpilot.api.uems.KennzahlAbgelehnt;
 import com.voltpilot.api.uems.KennzahlAbgelehnt.Ablehnung;
@@ -25,6 +26,7 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
  * {@code RechteKennungenDerRoutenTest}); der Zaun ist die Kennzahl selbst: wer sie nicht ganz sieht, bekommt 404,
  * nie 403 und nie einen Teil der Struktur.
  */
+@ModulLesen("messstellen-berichte")
 @RestController
 @RequestMapping("/api/v1/kennzahlen")
 public class FaktorenVorschlagController {

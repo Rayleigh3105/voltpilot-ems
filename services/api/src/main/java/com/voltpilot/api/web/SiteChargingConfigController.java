@@ -1,5 +1,7 @@
 package com.voltpilot.api.web;
 
+import com.voltpilot.api.modul.ModulZiel;
+import com.voltpilot.api.modul.ZielArt;
 import com.voltpilot.api.chargers.ChargingConfigService;
 import com.voltpilot.api.ocpp.OcppWiring;
 import com.voltpilot.api.web.dto.ChargingConfigDto;
@@ -126,6 +128,7 @@ public class SiteChargingConfigController {
      */
     @PutMapping("/charging-config")
     @Recht(value = {"grenze.eintragen", "betriebsweise.aendern"}, ziel = RechtZiel.DIENST)
+    @ModulZiel(ZielArt.WALLBOX)
     public ChargingConfigDto save(@PathVariable UUID siteId,
             @Valid @RequestBody SaveChargingConfigRequest req,
             @AuthenticationPrincipal Jwt caller) {
@@ -163,6 +166,7 @@ public class SiteChargingConfigController {
      */
     @PostMapping("/charging-config/charge-points")
     @Recht(value = "ladepunkt.anbinden", ziel = RechtZiel.ANLAGE)
+    @ModulZiel(ZielArt.WALLBOX)
     public ChargingConfigDto admit(@PathVariable UUID siteId,
             @Valid @RequestBody AdmitChargePointRequest req,
             @AuthenticationPrincipal Jwt caller) {
@@ -195,6 +199,7 @@ public class SiteChargingConfigController {
      */
     @PutMapping("/charging-config/charge-points/{chargePointId}/source")
     @Recht(value = "betriebsweise.aendern", ziel = RechtZiel.ANLAGE)
+    @ModulZiel(ZielArt.WALLBOX)
     public ChargingConfigDto setChargePointSource(@PathVariable UUID siteId,
             @PathVariable String chargePointId,
             @Valid @RequestBody SaveChargePointSourceRequest req) {
@@ -210,6 +215,7 @@ public class SiteChargingConfigController {
      */
     @PutMapping("/charging-config/storage-release")
     @Recht(value = "betriebsweise.aendern", ziel = RechtZiel.ANLAGE)
+    @ModulZiel(ZielArt.WALLBOX)
     public ChargingConfigDto setStorageReleaseReserve(@PathVariable UUID siteId,
             @RequestBody StorageReleaseReserveRequest req, @AuthenticationPrincipal Jwt caller) {
         return service.setStorageReleaseReserve(siteId, req == null ? null : req.reserveKwh(),
@@ -234,6 +240,7 @@ public class SiteChargingConfigController {
      */
     @DeleteMapping("/charging-config/charge-points/{chargePointId}")
     @Recht(value = "ladepunkt.anbinden", ziel = RechtZiel.ANLAGE)
+    @ModulZiel(ZielArt.WALLBOX)
     public ChargingConfigDto remove(@PathVariable UUID siteId,
             @PathVariable String chargePointId, @AuthenticationPrincipal Jwt caller) {
         return service.remove(siteId, chargePointId,

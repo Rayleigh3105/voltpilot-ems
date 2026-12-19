@@ -415,6 +415,9 @@
                              Grund wie die zwei Sammler darueber. Wer ihn prueft,
                              ruft renewOnce() direkt. -->
                         <voltpilot.interventions.renewal-enabled>false</voltpilot.interventions.renewal-enabled>
+                        <!-- Die Rücknahme nach einem Modulende (VOE-156) ist ein Takt wie der darüber: im
+                             Testlauf aus, wer sie prüft, ruft einmal() direkt. -->
+                        <voltpilot.module.ruecknahme-enabled>false</voltpilot.module.ruecknahme-enabled>
                         <!-- Die Bestandsuebernahme der Standorte (UEMS AP-02
                              IP-9) ist ein START-Lauf, kein Takt - aber in jeder
                              Testklasse mit Dev-Saat (local-Profil) bekaeme

@@ -1,5 +1,6 @@
 package com.voltpilot.api.web;
 
+import com.voltpilot.api.modul.ModulLesen;
 import com.voltpilot.api.uems.MessstelleAbgelehnt;
 import com.voltpilot.api.uems.MessstelleFormelService;
 import com.voltpilot.api.uems.MessstelleWerteRegeln;
@@ -37,6 +38,7 @@ import org.springframework.web.server.ResponseStatusException;
  * {@code von} nicht vor {@code bis}, ein Tag, den es nicht gibt, oder zu viele Schritte sind 400
  * {@code anfrage_ungueltig} mit {@code feld} und {@code grund} — nie ein technischer Fehler.
  */
+@ModulLesen(value = "messstellen-berichte", verlauf = true)
 @RestController
 @RequestMapping("/api/v1/messstellen")
 public class MessstelleWerteController {

@@ -1,5 +1,6 @@
 package com.voltpilot.api.web;
 
+import com.voltpilot.api.modul.ModulLesen;
 import com.voltpilot.api.uems.EnergiemanagementAbgelehnt;
 import com.voltpilot.api.uems.EnergiemanagementVerzeichnisService;
 import com.voltpilot.api.web.dto.EnergiemanagementVerzeichnisDto;
@@ -26,6 +27,7 @@ import org.springframework.web.bind.annotation.RestController;
  * (die Dienste lesen mit den Rechten des Aufrufers). Die CSV hat dasselbe Recht wie die Seite und wird nicht eigens
  * protokolliert (VZ4) — auch „Einsicht“ darf sie abrufen (RE3, Z4).
  */
+@ModulLesen("energiemanagement")
 @RestController
 @RequestMapping("/api/v1/energiemanagement")
 public class EnergiemanagementVerzeichnisController {

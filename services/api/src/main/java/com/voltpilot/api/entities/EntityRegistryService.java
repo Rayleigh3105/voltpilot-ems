@@ -188,6 +188,18 @@ public class EntityRegistryService {
     }
 
     /**
+     * VOE-156: trägt das Paket das Gerät nicht (mehr), reist sein Fristauftrag ({@code flex_requirements}) und sein
+     * Heizstab-Regler nicht mehr mit. Einstellungen, Treiber und {@code owner_claimed} bleiben: ohne Plan und ohne Regel
+     * gibt die Box das Gerät in den sicheren Zustand; ohne Spring und bei ausgeschalteter Durchsetzung greift nichts.
+     */
+    private com.voltpilot.api.modul.ModulSperre modulSperre;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void modulSperre(com.voltpilot.api.modul.ModulSperre modulSperre) {
+        this.modulSperre = modulSperre;
+    }
+
+    /**
      * Steuerlogik Stufe 6, dritter Teil: der Heizstab-Regler als Logik des Kerns. Führt die scharfe Übersetzung einen
      * Stab, bleibt sein Block aus dem Push (die Komponente bleibt owner_claimed); ohne Spring keiner.
      */
@@ -1375,7 +1387,12 @@ public class EntityRegistryService {
             if (claimed.containsKey(row.id())) {
                 d.put("owner_claimed", true);
             }
-            ObjectNode heizstabBlock = heizstaebe.get(row.id());
+            boolean gesperrt = modulSperre != null && !modulSperre.darfSteuern(tenantId,
+                    com.voltpilot.api.modul.ZielArt.ausEntitaetstyp(row.entityType()));
+            if (gesperrt && heizstaebe.containsKey(row.id())) {
+                d.put("owner_claimed", true); // kein Plan-Sollwert an einen Stab, dessen Regler ruht
+            }
+            ObjectNode heizstabBlock = gesperrt ? null : heizstaebe.get(row.id());
             if (heizstabBlock != null) {
                 // Der Regler der Box IST die Regel dieses Heizstabs: der Plan bleibt draußen. Führt ihn die
                 // Übersetzung im Kern, fehlt nur der Block; der Plan bleibt trotzdem draußen.
@@ -1414,7 +1431,7 @@ public class EntityRegistryService {
                     d.set("role_assignment", block);
                 }
             }
-            EntityRegistryRepository.ConsumerFlexSource fs = flex.get(row.id());
+            EntityRegistryRepository.ConsumerFlexSource fs = gesperrt ? null : flex.get(row.id());
             if (fs != null) {
                 ArrayNode reqs = flexRequirementsFor(parseOr(fs.documentJson(), null),
                         fs.ratedPowerKw(), mapper);

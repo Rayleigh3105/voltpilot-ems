@@ -1,5 +1,7 @@
 package com.voltpilot.api.web;
 
+import com.voltpilot.api.modul.ModulZiel;
+import com.voltpilot.api.modul.ZielArt;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.voltpilot.api.uems.GemeinsameSteuerungAbgelehnt;
 import com.voltpilot.api.uems.GemeinsameSteuerungErklaerung;
@@ -105,6 +107,7 @@ public class GemeinsameSteuerungController {
     /** Recht: {@code funktion.steuern_einrichten} an der Anlage — einrichten oder ändern (S0/S1), mit der Erklärung. */
     @PutMapping(PFAD)
     @Recht(value = "funktion.steuern_einrichten", ziel = RechtZiel.ANLAGE)
+    @ModulZiel(ZielArt.SPEICHER)
     public GemeinsameSteuerungDto.Zustand einrichten(@PathVariable UUID siteId,
             @RequestBody(required = false) JsonNode body, Authentication auth) {
         return dienst.einrichten(siteId, mitglieder(body), erklaerung(body), akteur(auth));
@@ -117,6 +120,7 @@ public class GemeinsameSteuerungController {
      */
     @PostMapping(PFAD + "/einrichten/vorschau")
     @Recht(value = "funktion.steuern_einrichten", ziel = RechtZiel.ANLAGE)
+    @ModulZiel(ZielArt.SPEICHER)
     public GemeinsameSteuerungEinrichtenDto.Vorschau einrichtenVorschau(@PathVariable UUID siteId,
             @RequestBody(required = false) JsonNode body, Authentication auth) {
         return vorschau.vorschau(siteId, mitglieder(body), erklaerung(body), akteur(auth));
@@ -139,6 +143,7 @@ public class GemeinsameSteuerungController {
      */
     @PutMapping(PFAD + "/komponenten/{komponenteId}/rueckfall")
     @Recht(value = "funktion.steuern_einrichten", ziel = RechtZiel.ANLAGE)
+    @ModulZiel(ZielArt.SPEICHER)
     public List<GemeinsameSteuerungEinrichtenDto.RueckfallAngabe> rueckfallHinterlegen(@PathVariable UUID siteId,
             @PathVariable UUID komponenteId, @RequestBody(required = false) JsonNode body, Authentication auth) {
         objekt(body, FELDER_RUECKFALL, "Erwartet ist {\"richtung\", \"rueckfall\", …}.");
@@ -159,6 +164,7 @@ public class GemeinsameSteuerungController {
     /** Recht: {@code steuerung.starten_beenden} an der Anlage — anhalten (I5); die Anteile bleiben in Kraft. */
     @PostMapping(PFAD + "/anhalten")
     @Recht(value = "steuerung.starten_beenden", ziel = RechtZiel.ANLAGE)
+    @ModulZiel(ZielArt.SPEICHER)
     public GemeinsameSteuerungDto.Zustand anhalten(@PathVariable UUID siteId,
             @RequestBody(required = false) JsonNode body, Authentication auth) {
         leer(body);
@@ -171,6 +177,7 @@ public class GemeinsameSteuerungController {
      */
     @PostMapping(PFAD + "/fortsetzen")
     @Recht(value = "steuerung.starten_beenden", ziel = RechtZiel.ANLAGE)
+    @ModulZiel(ZielArt.SPEICHER)
     public GemeinsameSteuerungDto.Zustand fortsetzen(@PathVariable UUID siteId,
             @RequestBody(required = false) JsonNode body, Authentication auth) {
         leer(body);
@@ -180,6 +187,7 @@ public class GemeinsameSteuerungController {
     /** Recht: {@code steuerung.starten_beenden} an der Anlage — auflösen; nach dem Scharfschalten im gemeinsamen Zweischritt. */
     @PostMapping(PFAD + "/aufloesen")
     @Recht(value = "steuerung.starten_beenden", ziel = RechtZiel.ANLAGE)
+    @ModulZiel(ZielArt.SPEICHER)
     public GemeinsameSteuerungDto.Zustand aufloesen(@PathVariable UUID siteId,
             @RequestBody(required = false) JsonNode body, Authentication auth) {
         leer(body);
@@ -193,6 +201,7 @@ public class GemeinsameSteuerungController {
      */
     @PostMapping(PFAD + "/mitglieder/{boxId}/ausscheiden")
     @Recht(value = "steuerung.starten_beenden", ziel = RechtZiel.ANLAGE)
+    @ModulZiel(ZielArt.SPEICHER)
     public GemeinsameSteuerungDto.Zustand ausscheiden(@PathVariable UUID siteId, @PathVariable UUID boxId,
             @RequestBody(required = false) JsonNode body, Authentication auth) {
         leer(body);

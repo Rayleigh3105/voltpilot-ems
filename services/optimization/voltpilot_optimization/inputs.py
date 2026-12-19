@@ -563,7 +563,7 @@ def load_battery_sites(
     on-demand replan finds no site.
     """
     import psycopg  # lazy: optional [db] extra
-    from voltpilot_forecast.kundenbereich import NICHT_BEENDET
+    from voltpilot_forecast.kundenbereich import NICHT_BEENDET, modul_gebucht
 
     # Platform default for assets without a per-asset wear override (NULL
     # column); resolved once per cycle so an env change needs only a restart.
@@ -611,6 +611,10 @@ def load_battery_sites(
               AND (%(site_id)s::uuid IS NULL OR s.id = %(site_id)s::uuid)
               AND """
             + NICHT_BEENDET
+            # VOE-156: ohne das Modul Speicher-Fahrplan kein Plan; die Box regelt den
+            # Speicher selbst. Durchsetzung aus: TRUE, die Abfrage wie vorher.
+            + " AND "
+            + modul_gebucht("speicher-fahrplan")
             + """
             ORDER BY s.id
             """

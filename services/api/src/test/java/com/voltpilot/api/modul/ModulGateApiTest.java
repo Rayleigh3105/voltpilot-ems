@@ -1,0 +1,291 @@
+package com.voltpilot.api.modul;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.when;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.voltpilot.api.TestDatenbank;
+import com.voltpilot.api.admin.KeycloakAdminClient;
+import com.voltpilot.api.config.KeycloakRealmRoleConverter;
+import java.nio.charset.StandardCharsets;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.DriverManagerDataSource;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.testcontainers.junit.jupiter.Container;
+import org.testcontainers.junit.jupiter.Testcontainers;
+
+/**
+ * Die Tore der Module an echten Routen (VOE-156, Teil modul-sperre): sichtbar und erlaubt ist nur, was gebucht ist.
+ * Ein Kunde der Basis Zuhause steuert Heizstab und Wallbox, aber weder Speicher noch Regeln noch Register; ein Kunde der
+ * Basis Industrie keines davon. Eine Buchung öffnet nur ihr Modul, ein Ende schließt das Schreiben und das laufende
+ * Lesen, lässt den Verlauf aber lesbar. Nie am Paket: Anhalten, Zurücknehmen, Löschen. Mit ausgeschalteter
+ * Durchsetzung antwortet jede Route wie vor den Modulen.
+ *
+ * <p>"Gesperrt" ist {@code 403 modul_nicht_gebucht}. "Offen" heißt hier: das Tor lässt durch - die Route antwortet
+ * dann mit ihrer eigenen Antwort (meist 400/404, denn der Körper ist leer), nie mit dieser.
+ */
+@Testcontainers(disabledWithoutDocker = true)
+@SpringBootTest
+@AutoConfigureMockMvc
+@ActiveProfiles("local")
+class ModulGateApiTest {
+
+    private static final String APP_USER = "voltpilot_app";
+    private static final String APP_PW = "voltpilot_app_test_pw";
+    private static final ObjectMapper JSON = new ObjectMapper();
+
+    @Container
+    static final TestDatenbank POSTGRES = new TestDatenbank();
+
+    @DynamicPropertySource
+    static void properties(DynamicPropertyRegistry registry) {
+        registry.add("spring.datasource.url", POSTGRES::getJdbcUrl);
+        registry.add("spring.datasource.username", () -> APP_USER);
+        registry.add("spring.datasource.password", () -> APP_PW);
+        registry.add("voltpilot.admin-datasource.url", POSTGRES::getJdbcUrl);
+        registry.add("voltpilot.admin-datasource.username", () -> "voltpilot_admin");
+        registry.add("voltpilot.admin-datasource.password", () -> "voltpilot_admin_test_pw");
+        registry.add("spring.flyway.placeholders.adminDbUser", () -> "voltpilot_admin");
+        registry.add("spring.flyway.placeholders.adminDbPassword", () -> "voltpilot_admin_test_pw");
+        registry.add("spring.flyway.url", POSTGRES::getJdbcUrl);
+        registry.add("spring.flyway.user", POSTGRES::getUsername);
+        registry.add("spring.flyway.password", POSTGRES::getPassword);
+        registry.add("spring.flyway.placeholders.appDbUser", () -> APP_USER);
+        registry.add("spring.flyway.placeholders.appDbPassword", () -> APP_PW);
+        registry.add("voltpilot.security.oidc.enabled", () -> "true");
+        registry.add("spring.security.oauth2.resourceserver.jwt.issuer-uri",
+                () -> "http://127.0.0.1:9/realms/voltpilot");
+        registry.add("spring.security.oauth2.resourceserver.jwt.jwk-set-uri",
+                () -> "http://127.0.0.1:9/realms/voltpilot/protocol/openid-connect/certs");
+    }
+
+    @Autowired MockMvc mvc;
+    @Autowired ModulSperre sperre;
+    @Autowired ModulBuchungService buchungsdienst;
+    @MockitoBean KeycloakAdminClient keycloak;
+    /** Der Schalter ist ein Wert der Konfiguration; der Test stellt ihn je Fall. */
+    @MockitoBean ModulProperties einstellungen;
+
+    private JdbcTemplate root;
+    private Kunde zuhause;
+    private Kunde industrie;
+
+    private record Kunde(UUID tenant, UUID site, UUID heizstab, UUID pumpe, String admin) {
+    }
+
+    @BeforeEach
+    void seed() {
+        when(einstellungen.durchsetzung()).thenReturn(true);
+        root = new JdbcTemplate(new DriverManagerDataSource(POSTGRES.getJdbcUrl(), POSTGRES.getUsername(),
+                POSTGRES.getPassword()));
+        zuhause = kunde("B2C");
+        industrie = kunde("CI");
+        sperre.vergessen();
+    }
+
+    private Kunde kunde(String segment) {
+        String nr = UUID.randomUUID().toString().substring(0, 8);
+        UUID tenant = root.queryForObject("INSERT INTO tenant (name, segment) VALUES (?, ?) RETURNING id", UUID.class,
+                "Modulkunde " + nr, segment);
+        UUID site = root.queryForObject("INSERT INTO site (tenant_id, name, bidding_zone) VALUES (?, 'Anlage', 'DE-LU') "
+                + "RETURNING id", UUID.class, tenant);
+        UUID heizstab = punkt(tenant, site, "heating-rod");
+        UUID pumpe = punkt(tenant, site, "pump");
+        String admin = "kunde-" + nr;
+        root.update("INSERT INTO benutzer (tenant_id, sub, konto, anzeigename, zustand) VALUES (?, ?, 'benutzer', ?, 'aktiv')",
+                tenant, admin, admin);
+        root.update("INSERT INTO zugriff (tenant_id, benutzer_sub, rolle, standort_id, gueltig_ab, zeitzone) "
+                + "VALUES (?, ?, 'kundenadministrator', NULL, '2024-01-01T00:00:00Z', 'Europe/Berlin')", tenant, admin);
+        return new Kunde(tenant, site, heizstab, pumpe, admin);
+    }
+
+    private UUID punkt(UUID tenant, UUID site, String typ) {
+        return root.queryForObject("INSERT INTO measurement_point (tenant_id, site_id, role, label, entity_type) "
+                + "VALUES (?, ?, 'consumer', ?, ?) RETURNING id", UUID.class, tenant, site, typ, typ);
+    }
+
+    private void buchen(Kunde k, String modul, LocalDate ab, LocalDate bis) {
+        root.update("INSERT INTO tenant_modul (tenant_id, modul, gebucht_ab, endet_am, gebucht_von) "
+                + "VALUES (?, ?, ?, ?, 'test')", k.tenant(), modul, ab, bis);
+        sperre.vergessen();
+    }
+
+    // ---------------------------------------------------------------------------------------------- Schreiben
+
+    @Test
+    void zuhauseSteuertHeizstabUndWallboxOhneBuchung() throws Exception {
+        assertThat(code(post(s(zuhause, "/consumers/" + zuhause.heizstab() + "/override")), zuhause)).isNotEqualTo("modul_nicht_gebucht");
+        assertThat(code(put(s(zuhause, "/consumers/" + zuhause.heizstab() + "/policy")), zuhause)).isNotEqualTo("modul_nicht_gebucht");
+        assertThat(code(post(s(zuhause, "/charging-boost")), zuhause)).isNotEqualTo("modul_nicht_gebucht");
+    }
+
+    @Test
+    void zuhauseOhneBuchungSteuertWederPumpeNochSpeicherNochRegelnNochRegister() throws Exception {
+        assertGesperrt(post(s(zuhause, "/consumers/" + zuhause.pumpe() + "/override")), zuhause, "weitere-geraete-regeln");
+        assertGesperrt(post(s(zuhause, "/battery-override")), zuhause, "speicher-fahrplan");
+        assertGesperrt(put(s(zuhause, "/scene")), zuhause, "weitere-geraete-regeln");
+        assertGesperrt(post(s(zuhause, "/register-write/preview")), zuhause, "individuell");
+        assertGesperrt(put(s(zuhause, "/anlagensteuerungen/" + UUID.randomUUID() + "/leistungsgrenze")), zuhause,
+                "erzeuger-vermarktung");
+    }
+
+    @Test
+    void industrieOhneBuchungSteuertAuchHeizstabUndWallboxNicht() throws Exception {
+        assertGesperrt(post(s(industrie, "/consumers/" + industrie.heizstab() + "/override")), industrie,
+                "weitere-geraete-regeln");
+        assertGesperrt(post(s(industrie, "/charging-boost")), industrie, "ladepark");
+    }
+
+    @Test
+    void eineBuchungOeffnetNurIhrModul() throws Exception {
+        buchen(zuhause, "speicher-fahrplan", LocalDate.now().minusDays(1), null);
+        assertThat(code(post(s(zuhause, "/battery-override")), zuhause)).isNotEqualTo("modul_nicht_gebucht");
+        assertGesperrt(put(s(zuhause, "/scene")), zuhause, "weitere-geraete-regeln");
+
+        buchen(industrie, "ladepark", LocalDate.now(), null);
+        assertThat(code(post(s(industrie, "/charging-boost")), industrie)).isNotEqualTo("modul_nicht_gebucht");
+        assertGesperrt(post(s(industrie, "/battery-override")), industrie, "speicher-fahrplan");
+    }
+
+    /** Wer bucht, sieht das Modul im Portal sofort; die Sperre darf nicht noch bis zum Ablauf ihres Stands ablehnen. */
+    @Test
+    void eineBuchungDurchDieVerwaltungWirktSofort() throws Exception {
+        assertGesperrt(post(s(zuhause, "/battery-override")), zuhause, "speicher-fahrplan");
+        buchungsdienst.buchen(zuhause.tenant(), "speicher-fahrplan", "test");
+        assertThat(code(post(s(zuhause, "/battery-override")), zuhause)).isNotEqualTo("modul_nicht_gebucht");
+    }
+
+    @Test
+    void einBeendetesModulSperrtAbDemTagNachDemEnde() throws Exception {
+        buchen(zuhause, "speicher-fahrplan", LocalDate.now().minusDays(10), LocalDate.now());
+        assertThat(code(post(s(zuhause, "/battery-override")), zuhause)).as("der letzte Tag zählt noch")
+                .isNotEqualTo("modul_nicht_gebucht");
+        root.update("UPDATE tenant_modul SET endet_am = ? WHERE tenant_id = ?", LocalDate.now().minusDays(1), zuhause.tenant());
+        sperre.vergessen();
+        assertGesperrt(post(s(zuhause, "/battery-override")), zuhause, "speicher-fahrplan");
+    }
+
+    @Test
+    void nieAmPaketAnhaltenZuruecknehmenLoeschen() throws Exception {
+        for (Kunde k : List.of(zuhause, industrie)) {
+            assertThat(code(post(s(k, "/automation-pause")), k)).as("Anhalten von Hand").isNotEqualTo("modul_nicht_gebucht");
+            assertThat(code(delete(s(k, "/automation-pause")), k)).as("Fortsetzen").isNotEqualTo("modul_nicht_gebucht");
+            assertThat(code(delete(s(k, "/battery-override")), k)).as("Speicher-Eingriff zurücknehmen").isNotEqualTo("modul_nicht_gebucht");
+            assertThat(code(delete(s(k, "/scene")), k)).as("Szene löschen").isNotEqualTo("modul_nicht_gebucht");
+            assertThat(code(post(s(k, "/consumers/" + k.pumpe() + "/pause")), k)).as("Verbraucher anhalten")
+                    .isNotEqualTo("modul_nicht_gebucht");
+            assertThat(code(delete(s(k, "/anlagensteuerungen/" + UUID.randomUUID() + "/leistungsgrenze")), k))
+                    .as("Grenze aufheben").isNotEqualTo("modul_nicht_gebucht");
+        }
+    }
+
+    // ---------------------------------------------------------------------------------------------- Lesen
+
+    @Test
+    void lesenBrauchtDasModulUndDerVerlaufBleibtNachDemEnde() throws Exception {
+        assertGesperrt(get(s(zuhause, "/register-write/targets")), zuhause, "individuell");
+        assertGesperrt(get(s(zuhause, "/register-write/history")), zuhause, "individuell");
+
+        buchen(zuhause, "individuell", LocalDate.now().minusDays(30), LocalDate.now().minusDays(5));
+        assertGesperrt(get(s(zuhause, "/register-write/targets")), zuhause, "individuell");
+        assertThat(code(get(s(zuhause, "/register-write/history")), zuhause)).as("Verlauf nach dem Ende lesbar")
+                .isNotEqualTo("modul_nicht_gebucht");
+
+        buchen(industrie, "individuell", LocalDate.now(), null);
+        assertThat(code(get(s(industrie, "/register-write/targets")), industrie)).isNotEqualTo("modul_nicht_gebucht");
+    }
+
+    @Test
+    void dasLesenDerBasisBleibtOffen() throws Exception {
+        for (Kunde k : List.of(zuhause, industrie)) {
+            assertThat(code(get("/api/v1/sites"), k)).isNotEqualTo("modul_nicht_gebucht");
+            assertThat(code(get(s(k, "/consumers")), k)).isNotEqualTo("modul_nicht_gebucht");
+            assertThat(code(get("/api/v1/tenant-context"), k)).isNotEqualTo("modul_nicht_gebucht");
+        }
+    }
+
+    // ---------------------------------------------------------------------------------------------- Schalter aus
+
+    /** Mit ausgeschalteter Durchsetzung ändert sich nichts: keine Route antwortet mit dem Modulfehler, die Buchung wird nicht gelesen. */
+    @Test
+    void ausgeschaltetAntwortetJedeRouteWieVorDenModulen() throws Exception {
+        when(einstellungen.durchsetzung()).thenReturn(false);
+        sperre.vergessen();
+        List<MockHttpServletRequestBuilder> alle = List.of(
+                post(s(industrie, "/consumers/" + industrie.pumpe() + "/override")),
+                post(s(industrie, "/battery-override")),
+                put(s(industrie, "/scene")),
+                post(s(industrie, "/register-write/preview")),
+                post(s(industrie, "/charging-boost")),
+                put(s(industrie, "/anlagensteuerungen/" + UUID.randomUUID() + "/leistungsgrenze")),
+                get(s(industrie, "/register-write/targets")),
+                get(s(industrie, "/register-write/history")));
+        for (MockHttpServletRequestBuilder b : alle) {
+            assertThat(code(b, industrie)).isNotEqualTo("modul_nicht_gebucht");
+        }
+    }
+
+    // ---------------------------------------------------------------------------------------------- Plumbing
+
+    private static String s(Kunde k, String pfad) {
+        return "/api/v1/sites/" + k.site() + pfad;
+    }
+
+    private void assertGesperrt(MockHttpServletRequestBuilder b, Kunde k, String modul) throws Exception {
+        MvcResult r = mvc.perform(b.contentType(MediaType.APPLICATION_JSON).content("{}").with(authentication(konto(k))))
+                .andReturn();
+        String text = r.getResponse().getContentAsString(StandardCharsets.UTF_8);
+        assertThat(r.getResponse().getStatus()).as(text).isEqualTo(403);
+        JsonNode koerper = JSON.readTree(text);
+        assertThat(koerper.path("code").asText()).as(text).isEqualTo("modul_nicht_gebucht");
+        assertThat(koerper.path("modul").asText()).as(text).isEqualTo(modul);
+    }
+
+    /** Der {@code code} der Antwort, leer wenn keiner. */
+    private String code(MockHttpServletRequestBuilder b, Kunde k) throws Exception {
+        MvcResult r = mvc.perform(b.contentType(MediaType.APPLICATION_JSON).content("{}").with(authentication(konto(k))))
+                .andReturn();
+        String text = r.getResponse().getContentAsString(StandardCharsets.UTF_8);
+        try {
+            return text.isBlank() ? "" : JSON.readTree(text).path("code").asText("");
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
+    private static Authentication konto(Kunde k) {
+        Map<String, Object> claims = new HashMap<>();
+        claims.put("sub", k.admin());
+        claims.put("preferred_username", k.admin());
+        claims.put("realm_access", Map.of("roles", List.of()));
+        claims.put("tenant_id", k.tenant().toString());
+        return new KeycloakRealmRoleConverter().convert(new Jwt("token", Instant.now(), Instant.now().plusSeconds(3600),
+                Map.of("alg", "none"), claims));
+    }
+}

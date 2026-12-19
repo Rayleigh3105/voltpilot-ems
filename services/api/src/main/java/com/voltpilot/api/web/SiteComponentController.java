@@ -1,5 +1,7 @@
 package com.voltpilot.api.web;
 
+import com.voltpilot.api.modul.ModulZiel;
+import com.voltpilot.api.modul.ZielArt;
 import com.voltpilot.api.components.ComponentConnectionReceipts;
 import com.voltpilot.api.components.ComponentConnectionSchema;
 import com.voltpilot.api.components.ComponentService;
@@ -230,6 +232,7 @@ public class SiteComponentController {
      */
     @PostMapping("/components/custom/{entityId}/switch-test")
     @Recht(value = "schalttest.durchfuehren", ziel = RechtZiel.ANLAGE)
+    @ModulZiel(ZielArt.ANDERES)
     public SelfBuildComponentService.SwitchTestResult switchTest(@PathVariable UUID siteId,
             @PathVariable UUID entityId,
             @RequestBody SelfBuildComponentService.SwitchTestRequest request,
@@ -240,6 +243,7 @@ public class SiteComponentController {
     /** Bricht den laufenden Test ab und schreibt den Sicherheitswert SOFORT. */
     @PostMapping("/components/custom/{entityId}/switch-test/cancel")
     @Recht(value = "schalttest.durchfuehren", ziel = RechtZiel.ANLAGE)
+    @ModulZiel(ZielArt.ANDERES)
     public SelfBuildComponentService.SwitchTestResult switchCancel(@PathVariable UUID siteId,
             @PathVariable UUID entityId,
             @RequestBody SelfBuildComponentService.SwitchTestRequest request,
@@ -250,6 +254,7 @@ public class SiteComponentController {
     /** Die Freigabe - nur mit bestandenem Test UND bestaetigter Wirkung. */
     @PostMapping("/components/custom/{entityId}/switch-release")
     @Recht(value = "freigabe.erteilen", ziel = RechtZiel.ANLAGE)
+    @ModulZiel(ZielArt.ANDERES)
     public SiteComponentsDto switchRelease(@PathVariable UUID siteId, @PathVariable UUID entityId,
             @RequestBody SelfBuildComponentService.SwitchReleaseRequest request,
             @AuthenticationPrincipal Jwt jwt) {
@@ -259,6 +264,7 @@ public class SiteComponentController {
     /** Nimmt die Freigabe zurueck - das Geraet ist danach wieder ein Sensor. */
     @DeleteMapping("/components/custom/{entityId}/switch-release")
     @Recht(value = "freigabe.erteilen", ziel = RechtZiel.ANLAGE)
+    @ModulZiel(ZielArt.IMMER)
     public SiteComponentsDto switchRevoke(@PathVariable UUID siteId, @PathVariable UUID entityId,
             @AuthenticationPrincipal Jwt jwt) {
         return selfBuild.switchRevoke(siteId, entityId, subject(jwt));
@@ -285,6 +291,7 @@ public class SiteComponentController {
     /** Der Test EINES Schreibwerts: schreibt einmal, zurück auf den Ruhewert nach 30 s. */
     @PostMapping("/components/custom/{entityId}/geraet/test")
     @Recht(value = "schalttest.durchfuehren", ziel = RechtZiel.ANLAGE)
+    @ModulZiel(ZielArt.ANDERES)
     public SelfBuildComponentService.SwitchTestResult testGeraet(@PathVariable UUID siteId,
             @PathVariable UUID entityId, @RequestBody ModbusGeraetService.TestRequest request,
             @AuthenticationPrincipal Jwt jwt) {
@@ -294,6 +301,7 @@ public class SiteComponentController {
     /** Die Freigabe der Schreibwerte - nur mit bestandenem Test je Schreibwert UND bestätigter Wirkung. */
     @PostMapping("/components/custom/{entityId}/geraet/freigabe")
     @Recht(value = "freigabe.erteilen", ziel = RechtZiel.ANLAGE)
+    @ModulZiel(ZielArt.ANDERES)
     public SiteComponentsDto freigabeGeraet(@PathVariable UUID siteId, @PathVariable UUID entityId,
             @RequestBody ModbusGeraetService.FreigabeRequest request, @AuthenticationPrincipal Jwt jwt) {
         return geraete.freigeben(siteId, entityId, request, subject(jwt));
@@ -302,6 +310,7 @@ public class SiteComponentController {
     /** Nimmt die Freigabe der Schreibwerte zurück - die Box liest weiter, schreibt nichts mehr. */
     @DeleteMapping("/components/custom/{entityId}/geraet/freigabe")
     @Recht(value = "freigabe.erteilen", ziel = RechtZiel.ANLAGE)
+    @ModulZiel(ZielArt.IMMER)
     public SiteComponentsDto freigabeGeraetZuruecknehmen(@PathVariable UUID siteId, @PathVariable UUID entityId,
             @AuthenticationPrincipal Jwt jwt) {
         return geraete.zuruecknehmen(siteId, entityId, subject(jwt));

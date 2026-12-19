@@ -39,3 +39,16 @@ Der Kunde bucht nie selbst, er meldet Interesse. Das Portal zeigt höchstens ein
 - Die Mail geht nach dem Speichern auf einem eigenen Faden ab. Scheitert sie oder ist kein Empfänger eingerichtet, bleibt die Anfrage mit `mail_status = fehlgeschlagen` in der Kundenakte sichtbar.
 - `GET /api/v1/admin/tenants/{id}/module` liefert zusätzlich `anfragen`. Buchen des Moduls schließt die offene Anfrage (`gebucht`), `POST /tenants/{id}/module/{modul}/ablehnen` lehnt sie ab (404 ohne offene Anfrage). Nach einer Ablehnung sieht der Kunde wieder das Angebot, die Akte behält den Verlauf.
 - Seiten mit Angebot (`ANGEBOT_SEITEN` in `modulAnfrage.ts`): Steuerung (Speicher-Fahrplan, nur mit Speicher), Übersicht (Messstellen und Berichte; Strings und Anomalien, sobald fertig), Meldungen (Alarme).
+
+## Durchsetzung am Server
+
+Sichtbar und erlaubt ist nur, was gebucht, vorhanden, der Person erlaubt und fertig ist.
+Bei ausgeschaltetem Schalter ändert sich nichts; `ModulGateApiTest` und `ModulSperreTest` belegen das.
+
+- **Schreibende Routen:** der `RechtInterceptor` prüft zuerst das Recht, dann das Modul aus dem Katalog. Fehlt das Modul, antwortet die Route mit 403 `modul_nicht_gebucht` und dem Feld `modul`.
+- **Nach Ziel:** Routen mit einem Recht `nach-ziel` tragen `@ModulZiel`. Das Ziel (Heizstab, Wallbox, Speicher, Erzeuger, anderes Gerät) entscheidet über `nach_ziel_regel`, welches Modul gebraucht wird.
+- **Lesende Routen:** `@Recht` ist auf Lesen verboten, darum tragen sie `@ModulLesen("<modul>")`, bei Verlaufsrouten mit `verlauf = true`. `ModulSperreArchitekturTest` prüft, dass jede Route ein Tor hat oder mit Grund in `OHNE_LESEGATE` steht.
+- **Nie am Paket:** Rechte der Zuordnung `immer` und `basis` (Schutzgrenzen, Netzanschluss und Grenze, Anhalten von Hand, Export, Löschen), Fernwartung, Box-Updates und die Meldungen Box meldet sich nicht und Gerät liefert keine Daten.
+- **Läufer und Optimierer:** wer ohne Anfrage plant oder sendet, liest dieselbe Buchung. `ModulBuchungArchitekturTest` listet jede Klasse mit `verbundenerClient()` als mit oder ohne Buchung; der Optimierer filtert in SQL (`modul_gebucht`, `verbraucher_im_paket`).
+- **Rücknahme:** endet ein Modul, schickt der Server der Box den vollständigen Soll-Stand ohne dessen Teile. Die Registry lässt `heizstab` und `flex_requirements` des Ziels weg, Flows und Steuerlogiken des Ziels werden zurückgezogen, Übersteuerungen werden nicht erneuert, Versand von Aufträgen (Übersteuerung, Ladeboost, Registerschreiben, Direktvermarktung) wird abgelehnt. Der Speicher regelt sich selbst, Geräte fallen in den sicheren Zustand, Einstellungen und Verlauf bleiben. `ModulRuecknahmeLaeufer` sendet den Stand erneut, sobald sich die gebuchten Module eines Kunden ändern.
+- **Bekannte Grenzen:** Routen mit mehreren Rechten prüfen das Modul nach Ziel mit ANY-Semantik; übersetzte Steuerart-Regeln bleiben im Paket, das Gerät verliert aber seine Flex-Anforderung über die Registry.

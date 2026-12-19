@@ -1,5 +1,6 @@
 package com.voltpilot.api.web;
 
+import com.voltpilot.api.modul.ModulLesen;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonMappingException;
@@ -70,6 +71,7 @@ import org.springframework.web.server.ResponseStatusException;
  * mitschickt, ebenso nicht — Ort und Stellung haben ihre eigenen, zeitgültigen Routen (IP-7,
  * {@link MessstelleZuordnungService}).
  */
+@ModulLesen("messstellen-berichte")
 @RestController
 @RequestMapping("/api/v1/messstellen")
 public class MessstelleController {

@@ -1,5 +1,6 @@
 package com.voltpilot.api.web;
 
+import com.voltpilot.api.modul.ModulLesen;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.MapperFeature;
@@ -42,6 +43,7 @@ import org.springframework.web.server.ResponseStatusException;
  * {@code energiemanagement.ansehen} als Kennung im Kommentar — die Sichtbarkeit kommt aus RLS und dem Standort-Zaun von
  * IP-16 (ein Audit ohne Standort sieht nur, wer unternehmensweit liest). Gelöscht wird nie.
  */
+@ModulLesen("energiemanagement")
 @RestController
 @RequestMapping("/api/v1/energiemanagement/audits")
 public class InternesAuditController {

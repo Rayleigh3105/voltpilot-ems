@@ -1,5 +1,7 @@
 package com.voltpilot.api.web;
 
+import com.voltpilot.api.modul.ModulZiel;
+import com.voltpilot.api.modul.ZielArt;
 import com.voltpilot.api.profile.UsageProfileDeriver;
 import com.voltpilot.api.profile.UsageProfileService;
 import com.voltpilot.api.repo.SiteRepository;
@@ -56,6 +58,7 @@ public class UsageProfileController {
      */
     @PutMapping
     @Recht(value = "betriebsweise.aendern", ziel = RechtZiel.ANLAGE)
+    @ModulZiel(ZielArt.SPEICHER)
     @Transactional
     public UsageProfileDto set(@PathVariable UUID siteId, @RequestBody OverrideRequest request) {
         String override = request == null ? null : request.override();

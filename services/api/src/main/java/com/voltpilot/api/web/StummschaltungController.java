@@ -1,5 +1,6 @@
 package com.voltpilot.api.web;
 
+import com.voltpilot.api.modul.ModulLesen;
 import com.voltpilot.api.ruhezeit.RuhezeitRepository;
 import com.voltpilot.api.ruhezeit.StummschaltungService;
 import com.voltpilot.api.zugriff.Recht;
@@ -21,6 +22,7 @@ import org.springframework.web.server.ResponseStatusException;
  * Standort, EINMALIG mit Ende-Pflicht. Betrifft ALLE Empfänger der getroffenen Regel(n) - deshalb
  * immer {@code ueberwachung.verwalten} (die Rechte-Matrix nennt das ausdrücklich bei diesem Recht).
  */
+@ModulLesen("alarme")
 @RestController
 @RequestMapping("/api/v1/stummschaltungen")
 public class StummschaltungController {

@@ -1,5 +1,6 @@
 package com.voltpilot.api.web;
 
+import com.voltpilot.api.modul.ModulLesen;
 import com.voltpilot.api.cockpit.EigeneAuswertungService;
 import com.voltpilot.api.web.dto.EigeneAuswertungDto;
 import java.time.LocalDate;
@@ -24,6 +25,7 @@ import org.springframework.web.bind.annotation.RestController;
  * <p>Read-only, ohne einen einzigen Schreibpfad: die Definitionen entstehen im
  * Layout-Dokument, hier werden nur ihre Zahlen geholt.
  */
+@ModulLesen("messstellen-berichte")
 @RestController
 @RequestMapping("/api/v1/sites/{siteId}/eigene-auswertung")
 public class SiteEigeneAuswertungController {

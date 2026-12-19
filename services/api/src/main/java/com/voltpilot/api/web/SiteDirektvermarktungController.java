@@ -1,5 +1,6 @@
 package com.voltpilot.api.web;
 
+import com.voltpilot.api.modul.ModulLesen;
 import com.voltpilot.api.direktvermarktung.DirektvermarktungService;
 import com.voltpilot.api.direktvermarktung.DirektvermarktungService.Abgelehnt;
 import com.voltpilot.api.direktvermarktung.DirektvermarktungService.Status;
@@ -46,6 +47,7 @@ import org.springframework.web.server.ResponseStatusException;
  * (Muster {@link SiteEinspeiseverguetungController}) - derselbe Code, mit dem der Kunde heute schon Einspeise­
  * vergütung und Netzvermarktung bearbeitet.
  */
+@ModulLesen("erzeuger-vermarktung")
 @RestController
 @RequestMapping("/api/v1/sites/{siteId}/direktvermarktung")
 public class SiteDirektvermarktungController {
@@ -69,6 +71,7 @@ public class SiteDirektvermarktungController {
         return DirektvermarktungDto.von(dienst.stand(siteId), darf(siteId));
     }
 
+    @ModulLesen(value = "erzeuger-vermarktung", verlauf = true)
     @GetMapping("/verlauf")
     public List<ProtokollZeileDto> verlauf(@PathVariable UUID siteId,
             @RequestParam(name = "grenze", defaultValue = "200") int grenze) {

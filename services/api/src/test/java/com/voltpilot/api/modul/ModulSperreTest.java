@@ -1,0 +1,173 @@
+package com.voltpilot.api.modul;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.voltpilot.api.modul.ModulBuchungRepository.Kunde;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+import org.junit.jupiter.api.Test;
+
+/**
+ * Die Frage "darf dieser Kunde das?" (VOE-156, Teil modul-sperre): Basis und Modul entscheiden, die sieben Rechte nach
+ * Ziel entscheiden am Gerät, nie am Paket bleibt offen, und mit ausgeschalteter Durchsetzung ändert sich nichts. Die
+ * Erwartungen stammen aus dem Auftrag (Heizstab über Shelly und Wallbox: Basis Zuhause; Speicher: Speicher-Fahrplan;
+ * Erzeuger: Erzeuger und Vermarktung; sonst Weitere Geräte und Regeln). Rein; läuft ohne Docker.
+ */
+class ModulSperreTest {
+
+    private static final ModulKatalog KATALOG = new ModulKatalog(new ObjectMapper());
+    private static final UUID ZUHAUSE = UUID.randomUUID();
+    private static final UUID INDUSTRIE = UUID.randomUUID();
+
+    private final ModulBuchungRepository buchungen = mock(ModulBuchungRepository.class);
+
+    private ModulSperre sperre(boolean an) {
+        return new ModulSperre(KATALOG, buchungen, new ModulProperties(an),
+                Clock.fixed(Instant.parse("2026-12-18T10:00:00Z"), ZoneOffset.UTC));
+    }
+
+    private void kunde(UUID id, String segment, String... gebucht) {
+        when(buchungen.kunde(any(UUID.class), any(LocalDate.class))).thenReturn(Optional.empty());
+        when(buchungen.kunde(org.mockito.ArgumentMatchers.eq(id), any(LocalDate.class)))
+                .thenReturn(Optional.of(new Kunde(segment, Set.of(gebucht), Set.of(gebucht))));
+    }
+
+    @Test
+    void zuhauseSteuertHeizstabUndWallboxOhneBuchung() {
+        kunde(ZUHAUSE, "B2C");
+        ModulSperre s = sperre(true);
+        assertThat(s.darfSteuern(ZUHAUSE, ZielArt.HEIZSTAB)).isTrue();
+        assertThat(s.darfSteuern(ZUHAUSE, ZielArt.WALLBOX)).isTrue();
+    }
+
+    @Test
+    void zuhauseBrauchtFuerAlleAnderenZieleDasModulDerRegel() {
+        kunde(ZUHAUSE, "B2C");
+        ModulSperre s = sperre(true);
+        assertThat(s.fehlendesModulFuer(ZUHAUSE, ZielArt.SPEICHER)).contains("speicher-fahrplan");
+        assertThat(s.fehlendesModulFuer(ZUHAUSE, ZielArt.ERZEUGER)).contains("erzeuger-vermarktung");
+        assertThat(s.fehlendesModulFuer(ZUHAUSE, ZielArt.ANDERES)).contains("weitere-geraete-regeln");
+    }
+
+    @Test
+    void industrieBrauchtAuchFuerDenHeizstabEinModulUndFuerDieWallboxDenLadepark() {
+        kunde(INDUSTRIE, "CI");
+        ModulSperre s = sperre(true);
+        assertThat(s.fehlendesModulFuer(INDUSTRIE, ZielArt.HEIZSTAB)).contains("weitere-geraete-regeln");
+        assertThat(s.fehlendesModulFuer(INDUSTRIE, ZielArt.WALLBOX)).contains("ladepark");
+    }
+
+    @Test
+    void einGebuchtesModulOeffnetNurSeineZiele() {
+        kunde(ZUHAUSE, "B2C", "speicher-fahrplan");
+        ModulSperre s = sperre(true);
+        assertThat(s.darfSteuern(ZUHAUSE, ZielArt.SPEICHER)).isTrue();
+        assertThat(s.darfSteuern(ZUHAUSE, ZielArt.ERZEUGER)).isFalse();
+        assertThat(s.darfSteuern(ZUHAUSE, ZielArt.ANDERES)).isFalse();
+    }
+
+    @Test
+    void nieAmPaketDasAnhaltenVonHandAberAuchSchutzgrenzeUndExport() {
+        kunde(INDUSTRIE, "CI");
+        ModulSperre s = sperre(true);
+        assertThat(s.darfSteuern(INDUSTRIE, ZielArt.IMMER)).isTrue();
+        for (String recht : new String[] {"steuerung.anhalten_fortsetzen", "grenze.eintragen", "netzanschluss.verwalten",
+                "export.standort"}) {
+            assertThat(KATALOG.zuordnungDesRechts(recht).orElseThrow()).as(recht).isIn("immer", "basis");
+            assertThat(s.fehlendesModul(INDUSTRIE, new String[] {recht}, ZielArt.ANDERES)).as(recht).isEmpty();
+        }
+    }
+
+    @Test
+    void einRechtEinesModulsBrauchtDasModulUnabhaengigVomZiel() {
+        kunde(ZUHAUSE, "B2C");
+        ModulSperre s = sperre(true);
+        String recht = KATALOG.rechte().entrySet().stream().filter(e -> e.getValue().equals("ladepark"))
+                .map(java.util.Map.Entry::getKey).findFirst().orElseThrow();
+        assertThat(s.fehlendesModul(ZUHAUSE, new String[] {recht}, ZielArt.IMMER)).contains("ladepark");
+    }
+
+    @Test
+    void mehrereRechteEinesGenuegt() {
+        kunde(ZUHAUSE, "B2C");
+        ModulSperre s = sperre(true);
+        String basis = KATALOG.rechte().entrySet().stream().filter(e -> e.getValue().equals("basis"))
+                .map(java.util.Map.Entry::getKey).findFirst().orElseThrow();
+        assertThat(s.fehlendesModul(ZUHAUSE, new String[] {"betriebsweise.aendern", basis}, ZielArt.ANDERES)).isEmpty();
+    }
+
+    @Test
+    void einBeendetesModulSperrtDenSteuerwegAberDerVerlaufBleibtLesbar() {
+        when(buchungen.kunde(any(UUID.class), any(LocalDate.class)))
+                .thenReturn(Optional.of(new Kunde("B2C", Set.of(), Set.of("messstellen-berichte"))));
+        ModulSperre s = sperre(true);
+        assertThat(s.fehlendesModulLesen(ZUHAUSE, "messstellen-berichte", false)).contains("messstellen-berichte");
+        assertThat(s.fehlendesModulLesen(ZUHAUSE, "messstellen-berichte", true)).isEmpty();
+        assertThat(s.fehlendesModulLesen(ZUHAUSE, "ladepark", true)).contains("ladepark");
+    }
+
+    @Test
+    void pruefeSteuernWirftDenModulFehler() {
+        kunde(ZUHAUSE, "B2C");
+        assertThatThrownBy(() -> sperre(true).pruefeSteuern(ZUHAUSE, ZielArt.SPEICHER))
+                .isInstanceOf(ModulNichtGebucht.class);
+    }
+
+    @Test
+    void ausgeschaltetErlaubtAllesUndLiestDieBuchungNicht() {
+        ModulSperre s = sperre(false);
+        for (ZielArt art : ZielArt.values()) {
+            assertThat(s.darfSteuern(ZUHAUSE, art)).as(art.name()).isTrue();
+        }
+        assertThat(s.gebucht(ZUHAUSE, "ladepark")).isTrue();
+        assertThat(s.warGebucht(ZUHAUSE, "ladepark")).isTrue();
+        assertThat(s.fehlendesModulLesen(ZUHAUSE, "ladepark", false)).isEmpty();
+        assertThat(s.fehlendesModul(ZUHAUSE, new String[] {"betriebsweise.aendern"}, null)).isEmpty();
+        verifyNoInteractions(buchungen);
+    }
+
+    @Test
+    void unbekannterKundeUndLesefehlerHaltenKeinenSteuerwegAn() {
+        when(buchungen.kunde(any(UUID.class), any(LocalDate.class))).thenReturn(Optional.empty());
+        assertThat(sperre(true).darfSteuern(UUID.randomUUID(), ZielArt.SPEICHER)).isTrue();
+
+        ModulBuchungRepository kaputt = mock(ModulBuchungRepository.class);
+        when(kaputt.kunde(any(UUID.class), any(LocalDate.class))).thenThrow(new IllegalStateException("db weg"));
+        ModulSperre s = new ModulSperre(KATALOG, kaputt, new ModulProperties(true), Clock.systemUTC());
+        assertThat(s.darfSteuern(ZUHAUSE, ZielArt.SPEICHER)).as("noch kein Stand: erlaubt").isTrue();
+    }
+
+    @Test
+    void derStandWirdEineMinuteGehaltenUndNachVergessenNeuGelesen() {
+        kunde(ZUHAUSE, "B2C");
+        ModulSperre s = sperre(true);
+        s.darfSteuern(ZUHAUSE, ZielArt.SPEICHER);
+        s.darfSteuern(ZUHAUSE, ZielArt.SPEICHER);
+        verify(buchungen, org.mockito.Mockito.times(1)).kunde(any(UUID.class), any(LocalDate.class));
+        s.vergessen();
+        s.darfSteuern(ZUHAUSE, ZielArt.SPEICHER);
+        verify(buchungen, org.mockito.Mockito.times(2)).kunde(any(UUID.class), any(LocalDate.class));
+    }
+
+    @Test
+    void ausEntitaetstypOrdnetDieZielartZu() {
+        assertThat(ZielArt.ausEntitaetstyp("heating-rod")).isEqualTo(ZielArt.HEIZSTAB);
+        assertThat(ZielArt.ausEntitaetstyp("wallbox")).isEqualTo(ZielArt.WALLBOX);
+        assertThat(ZielArt.ausEntitaetstyp("ev-charger")).isEqualTo(ZielArt.WALLBOX);
+        assertThat(ZielArt.ausEntitaetstyp("battery")).isEqualTo(ZielArt.SPEICHER);
+        assertThat(ZielArt.ausEntitaetstyp("pump")).isEqualTo(ZielArt.ANDERES);
+    }
+
+}

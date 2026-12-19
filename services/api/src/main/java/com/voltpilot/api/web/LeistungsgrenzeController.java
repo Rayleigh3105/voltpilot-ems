@@ -1,5 +1,7 @@
 package com.voltpilot.api.web;
 
+import com.voltpilot.api.modul.ModulZiel;
+import com.voltpilot.api.modul.ZielArt;
 import com.voltpilot.api.erzeuger.LeistungsgrenzeService;
 import com.voltpilot.api.web.dto.LeistungsgrenzeDto;
 import com.voltpilot.api.zugriff.Recht;
@@ -39,6 +41,7 @@ public class LeistungsgrenzeController {
      */
     @PutMapping("/api/v1/sites/{siteId}/anlagensteuerungen/{geraetId}/leistungsgrenze")
     @Recht(value = "handeingriff.setzen", ziel = RechtZiel.ANLAGE)
+    @ModulZiel(ZielArt.ERZEUGER)
     public LeistungsgrenzeDto.Stand setzen(@PathVariable UUID siteId, @PathVariable UUID geraetId,
             @RequestBody(required = false) LeistungsgrenzeDto.Anfrage anfrage, Principal actor) {
         return service.setzen(siteId, geraetId, anfrage, actor.getName());
@@ -47,6 +50,7 @@ public class LeistungsgrenzeController {
     /** Recht: {@code handeingriff.setzen}. Hebt die Grenze auf; geht immer, auch während der Netzbetreiber begrenzt. */
     @DeleteMapping("/api/v1/sites/{siteId}/anlagensteuerungen/{geraetId}/leistungsgrenze")
     @Recht(value = "handeingriff.setzen", ziel = RechtZiel.ANLAGE)
+    @ModulZiel(ZielArt.IMMER)
     public LeistungsgrenzeDto.Stand aufheben(@PathVariable UUID siteId, @PathVariable UUID geraetId, Principal actor) {
         return service.aufheben(siteId, geraetId, actor.getName());
     }
@@ -57,6 +61,7 @@ public class LeistungsgrenzeController {
      */
     @PutMapping("/api/v1/geraete/{id}/betriebsgrenzen")
     @Recht(value = "freigabe.erteilen", ziel = RechtZiel.GERAET)
+    @ModulZiel(ZielArt.ERZEUGER)
     public LeistungsgrenzeDto.Stand betriebsgrenzen(@PathVariable UUID id,
             @RequestBody(required = false) LeistungsgrenzeDto.BetriebsgrenzenAnfrage anfrage, Principal actor) {
         return service.betriebsgrenzen(id, anfrage, actor.getName());

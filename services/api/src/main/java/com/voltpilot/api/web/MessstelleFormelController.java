@@ -1,5 +1,6 @@
 package com.voltpilot.api.web;
 
+import com.voltpilot.api.modul.ModulLesen;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonMappingException;
@@ -80,6 +81,7 @@ public class MessstelleFormelController {
      * Terme der Fassung, die an dem Tag gilt, in Reihenfolge, und ihr Stand. Ohne {@code am}: heute —
      * dieselbe Antwort wie vor AP-10 IP-3; mit {@code am} zusätzlich {@code fassung_am}.
      */
+    @ModulLesen("messstellen-berichte")
     @GetMapping("/{id}/formel")
     public MessstelleFormelDto.Formel formel(@PathVariable UUID id,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate am) {
@@ -139,6 +141,7 @@ public class MessstelleFormelController {
      * Recht: {@code messwerte.ansehen}. Der Live-Wert: gewichtete Summe der frischesten Eingänge;
      * {@code null}, wenn unvollständig.
      */
+    @ModulLesen(value = "messstellen-berichte", verlauf = true)
     @GetMapping("/{id}/wert")
     public MessstelleFormelDto.Wert wert(@PathVariable UUID id) {
         imZugriff(id);
@@ -152,6 +155,7 @@ public class MessstelleFormelController {
      * Recht: {@code messwerte.ansehen}. Der Verlauf: je 15-min-Bucket die Summe, wenn alle Terme
      * einen Wert haben, sonst {@code null}.
      */
+    @ModulLesen(value = "messstellen-berichte", verlauf = true)
     @GetMapping("/{id}/verlauf")
     public MessstelleFormelDto.Verlauf verlauf(@PathVariable UUID id,
             @RequestParam(name = "range", required = false) String range) {

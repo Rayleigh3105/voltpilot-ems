@@ -1,5 +1,6 @@
 package com.voltpilot.api.web;
 
+import com.voltpilot.api.modul.ModulLesen;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.voltpilot.api.uems.KennzahlVorlagen;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -16,6 +17,7 @@ import org.springframework.web.bind.annotation.RestController;
  * kein Recht für Vorlagen). Wer aus einer Vorlage anlegt, braucht erst beim Anlegen und in der Vorschau
  * {@code kennzahl.standort_definieren} bzw. {@code kennzahl.unternehmen_definieren} ({@link KennzahlController}).
  */
+@ModulLesen("messstellen-berichte")
 @RestController
 @RequestMapping("/api/v1/kennzahl-vorlagen")
 public class KennzahlVorlagenController {

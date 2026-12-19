@@ -1,5 +1,6 @@
 package com.voltpilot.api.web;
 
+import com.voltpilot.api.modul.ModulLesen;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -26,6 +27,7 @@ import org.springframework.web.server.ResponseStatusException;
  * UEMS AP-16 IP-17 (G5, E10 = A): Monatsvergleich führend ↔ Vergleich je Vergleichsquelle und die Toleranz als
  * Fassung. Gelesen am Messstellen-Weg — der Befund gehört an die Messstelle, und ihr Standort-Zaun gilt (AP-04).
  */
+@ModulLesen("messstellen-berichte")
 @RestController
 public class VergleichToleranzController {
     private final VergleichToleranzService vergleich;

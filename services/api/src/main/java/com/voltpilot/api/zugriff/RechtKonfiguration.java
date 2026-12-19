@@ -1,5 +1,6 @@
 package com.voltpilot.api.zugriff;
 
+import com.voltpilot.api.modul.ModulTor;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
@@ -14,14 +15,16 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 public class RechtKonfiguration implements WebMvcConfigurer {
 
     private final ObjectProvider<RechtPruefung> pruefung;
+    private final ObjectProvider<ModulTor> modulTor;
 
-    public RechtKonfiguration(ObjectProvider<RechtPruefung> pruefung) {
+    public RechtKonfiguration(ObjectProvider<RechtPruefung> pruefung, ObjectProvider<ModulTor> modulTor) {
         this.pruefung = pruefung;
+        this.modulTor = modulTor;
     }
 
     @Override
     public void addInterceptors(InterceptorRegistry registry) {
-        registry.addInterceptor(new RechtInterceptor(pruefung))
+        registry.addInterceptor(new RechtInterceptor(pruefung, modulTor))
                 .addPathPatterns("/api/v1/**")
                 .excludePathPatterns("/api/v1/admin/**");
     }

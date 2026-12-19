@@ -54,3 +54,87 @@ def lebenden_bereich_sperren(cur, tenant_id) -> bool:  # noqa: ANN001 - psycopg 
     """
     cur.execute(_SPERRE_SQL, (str(tenant_id),))
     return cur.fetchone() is not None
+
+
+# ---------------------------------------------------------------------------
+# Module (VOE-156): was der Kunde gebucht hat, entscheidet, was geplant wird.
+# ---------------------------------------------------------------------------
+
+#: Derselbe Schalter wie in der api (``voltpilot.module.durchsetzung``). Aus: jede
+#: Bedingung unten ist ``TRUE`` und die Abfragen bleiben, wie sie waren.
+MODUL_DURCHSETZUNG_ENV = "VOLTPILOT_MODULE_DURCHSETZUNG"
+
+#: Der Tag der Buchung in der Betriebszeit der api (``ModulLage.BETRIEBSZEIT``).
+_HEUTE = "(now() AT TIME ZONE 'Europe/Berlin')::date"
+
+#: ``segment`` der Basis Zuhause (``docs/contracts/v2/modul-katalog.json``, ``basen``); der Test
+#: ``test_modul_buchung`` bindet diese Werte an den Vertrag.
+SEGMENT_ZUHAUSE = "B2C"
+#: Entitätstypen, die die Basis Zuhause ohne Modul trägt (Heizstab, Wallbox; ``nach_ziel_regel.in_basis``).
+TYPEN_IN_BASIS_ZUHAUSE = ("heating-rod", "wallbox", "ev-charger")
+#: Modul je Entitätstyp, wo die Basis es nicht trägt (``nach_ziel_regel.sonst``).
+MODUL_JE_TYP = {"heating-rod": "weitere-geraete-regeln", "wallbox": "ladepark", "ev-charger": "ladepark"}
+MODUL_ANDERES = "weitere-geraete-regeln"
+
+
+def durchsetzung_an(env=None) -> bool:  # noqa: ANN001 - mapping
+    import os
+
+    quelle = os.environ if env is None else env
+    return str(quelle.get(MODUL_DURCHSETZUNG_ENV, "false")).strip().lower() == "true"
+
+
+def modul_gebucht(modul: str, tenant_alias: str = "t", *, an: bool | None = None) -> str:
+    """SQL-Bedingung: ``tenant_alias`` hat das Modul heute (``endet_am`` zählt noch mit).
+
+    ``modul`` ist eine feste Kennung aus dem Katalog, nie eine Eingabe. Bei
+    ausgeschalteter Durchsetzung ``TRUE``.
+    """
+    if not (durchsetzung_an() if an is None else an):
+        return "TRUE"
+    return (
+        "EXISTS (SELECT 1 FROM tenant_modul m WHERE m.tenant_id = "
+        + tenant_alias
+        + ".id AND m.modul = '"
+        + modul
+        + "' AND m.gebucht_ab <= "
+        + _HEUTE
+        + " AND (m.endet_am IS NULL OR m.endet_am >= "
+        + _HEUTE
+        + "))"
+    )
+
+
+def verbraucher_im_paket(
+    typ_spalte: str, tenant_alias: str = "t", *, an: bool | None = None
+) -> str:
+    """SQL-Bedingung: das Paket des Kunden trägt einen Verbraucher dieses Entitätstyps.
+
+    Heizstab und Wallbox gehören zur Basis Zuhause, jedes andere Gerät und die
+    anderen Basen brauchen das Modul der ``nach_ziel_regel``. Bei
+    ausgeschalteter Durchsetzung ``TRUE``.
+    """
+    if not (durchsetzung_an() if an is None else an):
+        return "TRUE"
+    in_basis = ", ".join("'" + t + "'" for t in TYPEN_IN_BASIS_ZUHAUSE)
+    faelle = " ".join(
+        "WHEN '" + typ + "' THEN " + modul_gebucht(modul, tenant_alias, an=True)
+        for typ, modul in MODUL_JE_TYP.items()
+    )
+    return (
+        "(("
+        + tenant_alias
+        + ".segment = '"
+        + SEGMENT_ZUHAUSE
+        + "' AND "
+        + typ_spalte
+        + " IN ("
+        + in_basis
+        + ")) OR CASE "
+        + typ_spalte
+        + " "
+        + faelle
+        + " ELSE "
+        + modul_gebucht(MODUL_ANDERES, tenant_alias, an=True)
+        + " END)"
+    )

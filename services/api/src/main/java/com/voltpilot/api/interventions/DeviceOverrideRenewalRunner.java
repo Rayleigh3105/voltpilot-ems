@@ -70,6 +70,26 @@ public class DeviceOverrideRenewalRunner {
         this.beendete = beendete;
     }
 
+    private com.voltpilot.api.modul.ModulSperre modulSperre;
+
+    /**
+     * VOE-156: einen Handeingriff an einem Gerät, das das Paket nicht (mehr) trägt, erneuert der Läufer nicht - er
+     * verfällt mit seiner Frist von selbst und das Gerät geht in den sicheren Zustand. Ohne Spring gilt alles.
+     */
+    @Autowired(required = false)
+    void setModulSperre(com.voltpilot.api.modul.ModulSperre modulSperre) {
+        this.modulSperre = modulSperre;
+    }
+
+    private boolean paketTraegt(UUID tenantId, UUID entityId) {
+        if (modulSperre == null || !modulSperre.durchsetzung()) {
+            return true;
+        }
+        List<String> typ = adminJdbc.queryForList("SELECT entity_type FROM measurement_point WHERE id = ?",
+                String.class, entityId);
+        return typ.isEmpty() || modulSperre.darfSteuern(tenantId, com.voltpilot.api.modul.ZielArt.ausEntitaetstyp(typ.get(0)));
+    }
+
     public DeviceOverrideRenewalRunner(DeviceOverrideRepository overrides,
             EntityRegistryRepository entities,
             @Qualifier("adminJdbcTemplate") JdbcTemplate adminJdbc,
@@ -158,6 +178,9 @@ public class DeviceOverrideRenewalRunner {
                 // jedem Takt erneut auftaucht.
                 overrides.markRenewed(adminJdbc, row.id());
                 continue;
+            }
+            if (!DeviceOverrideRepository.KIND_PAUSE.equals(row.kind()) && !paketTraegt(row.tenantId(), row.entityId())) {
+                continue; // Anhalten von Hand hängt nie am Paket
             }
             if (resend(row, now)) {
                 overrides.markRenewed(adminJdbc, row.id());
