@@ -372,13 +372,17 @@ class StandortLesemodellApiTest {
         // `boxGeloestHinweis` ist das additive Feld aus vp-plattform-admin-box-benutzer-konzept
         // (B3) - wie `standort` ans Ende, nichts Bestehendes verschoben.
         erwartet.add("boxGeloestHinweis");
+        // `lage` ist das additive Feld aus „Live zuerst“, ebenso am Ende.
+        erwartet.add("lage");
+        // startsWith: zugesagt sind die bekannten Felder in ihrer Reihenfolge; ein weiteres additives Feld
+        // am Ende ist erlaubt, ein fehlendes, umbenanntes oder dazwischen geschobenes nicht.
         for (JsonNode zeile : overview.path("sites")) {
-            assertThat(feldnamen(zeile)).containsExactlyElementsOf(erwartet);
+            assertThat(feldnamen(zeile)).startsWith(erwartet.toArray(String[]::new));
             assertThat(zeile.path("standort").isNull()).isTrue();
         }
         // `teilansicht` ist das additive Feld aus AP-03 IP-10 - wie `standort` hier: ans Ende, nichts
         // Bestehendes umbenannt oder umgedeutet.
-        assertThat(feldnamen(overview)).containsExactly("sites", "totals", "dailySavings", "teilansicht");
+        assertThat(feldnamen(overview)).startsWith("sites", "totals", "dailySavings", "teilansicht");
 
         // /sites/{id}: die Listen-Zeile, zeichengleich, plus standort am Ende.
         JsonNode liste = ok(get("/api/v1/sites", demo, null)).get("eintraege");

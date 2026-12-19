@@ -53,6 +53,15 @@ class TestDatenbankTest {
             "public.messreihe_tag_lauf", List.of("geaendert_am"),
             "public.messreihe_viertelstunde_lauf", List.of("geaendert_am"));
 
+    /**
+     * Tabellen, deren Zeilen ein TimescaleDB-Job auch auf einer leeren Datenbank schreibt: sein eigener Stand
+     * (Eingangs-Zeiger der Box-Verdichtung, fertige Tage der Sparzeile). Der Scheduler läuft sofort, ob ein Job vor
+     * dem Abdruck schon dran war, entscheidet die Uhr. Kommt ein Job mit eigenem Stand dazu, schlägt
+     * {@link #einLaufDerHintergrundJobsAendertDenAbdruckNicht()} fehl - unabhängig vom Zeitpunkt.
+     */
+    static final List<String> STAND_DER_HINTERGRUND_JOBS = List.of(
+            "public.device_measurement_rollup_lauf", "public.schedule_savings_1d_state");
+
     private static void docker() {
         Assumptions.assumeTrue(DockerClientFactory.instance().isDockerAvailable(), "Docker fehlt");
     }
@@ -172,6 +181,76 @@ class TestDatenbankTest {
         danach.stop();
     }
 
+    /**
+     * Der Abdruck hängt nicht davon ab, welche Hintergrund-Jobs schon liefen: hier läuft jeder einmal, auf Zuruf
+     * statt nach Takt. Ohne das bräche {@link #vorlageIstDieselbeDatenbankWieEinVollerLauf()} je nach Uhrzeit.
+     */
+    @Test
+    void einLaufDerHintergrundJobsAendertDenAbdruckNicht() throws Exception {
+        docker();
+        TestDatenbank db = new TestDatenbank();
+        db.start();
+        try {
+            // Kein Job darf vor der ersten Messung gelaufen sein, auch nicht in einer Vorlage: sonst stünde sein
+            // Ergebnis schon im Vergleichswert.
+            db.haltHintergrundJobsAn();
+            flyway(db, "pw_jobs").load().migrate();
+            try (Connection c = db.createConnection(""); Statement s = c.createStatement()) {
+                assertThat(werte(c, "SELECT job_id FROM _timescaledb_internal.bgw_job_stat WHERE job_id >= 1000"))
+                        .as("noch kein Lauf").isEmpty();
+                // Ein Zeiger kurz vor jetzt: der Lauf arbeitet jede Stunde seit dem Zeiger ab.
+                s.execute("UPDATE device_measurement_rollup_lauf SET eingang_bis = now() - interval '2 hours'");
+            }
+            List<String> vorher = abdruck(db);
+
+            try (Connection c = db.createConnection(""); Statement s = c.createStatement()) {
+                List<String> jobs = werte(c, "SELECT job_id FROM timescaledb_information.jobs WHERE job_id >= 1000"
+                        + " ORDER BY job_id");
+                assertThat(jobs).isNotEmpty();
+                for (String job : jobs) {
+                    s.execute("CALL run_job(" + job + ")");
+                }
+                assertThat(werte(c, "SELECT stufe FROM device_measurement_rollup_lauf"
+                        + " WHERE eingang_bis > now() - interval '1 hour' ORDER BY stufe"))
+                        .as("die Läufe haben ihren Stand wirklich fortgeschrieben").containsExactly("15m", "5m");
+                // Die Verbindung hält die temporäre Tabelle des Verdichtungs-Jobs noch, wie ein laufender Job.
+                assertThat(werte(c, "SELECT relname FROM pg_class WHERE relname = 'dm_rollup_schluessel'")).hasSize(1);
+                assertThat(abdruck(db)).isEqualTo(vorher);
+            }
+        } finally {
+            db.stop();
+        }
+    }
+
+    /** Nach dem Anhalten läuft kein Job mehr: auch der nicht, der gerade läuft oder erst danach eingeschaltet wird. */
+    @Test
+    void nachDemAnhaltenLaeuftKeinHintergrundJobMehr() throws Exception {
+        docker();
+        String hintergrund = "SELECT backend_type FROM pg_stat_activity WHERE datname = current_database()"
+                + " AND backend_type NOT IN ('client backend', 'autovacuum worker', 'parallel worker')";
+        TestDatenbank db = new TestDatenbank();
+        db.start();
+        try (Connection c = db.createConnection(""); Statement s = c.createStatement()) {
+            s.execute("CREATE TABLE job_spur (x int)");
+            s.execute("CREATE PROCEDURE langer_job(job_id int, config jsonb) LANGUAGE plpgsql AS $$ BEGIN"
+                    + " INSERT INTO job_spur VALUES (1); COMMIT; PERFORM pg_sleep(600);"
+                    + " INSERT INTO job_spur VALUES (2); END $$");
+            s.execute("SELECT add_job('langer_job', INTERVAL '1 hour')");
+            s.execute("SET statement_timeout = '60s'");
+            s.execute("DO $$ BEGIN WHILE NOT EXISTS (SELECT 1 FROM job_spur) LOOP PERFORM pg_sleep(0.1); END LOOP;"
+                    + " END $$");
+            assertThat(werte(c, hintergrund)).as("Scheduler und Job laufen").hasSizeGreaterThanOrEqualTo(2);
+
+            db.haltHintergrundJobsAn();
+
+            s.execute("SELECT alter_job(job_id, scheduled => true, next_start => now())"
+                    + " FROM timescaledb_information.jobs WHERE proc_name = 'langer_job'");
+            assertThat(werte(c, hintergrund)).isEmpty();
+        } finally {
+            db.stop();
+        }
+    }
+
     @Test
     void nieAusDerVorlageWasVomZeitpunktOderZielAbhaengt() {
         assertThat(TestDatenbank.Cluster.vorlagenSchluessel(basis("x").load().getConfiguration())).isNotNull();
@@ -273,8 +352,10 @@ class TestDatenbankTest {
      * Einschränkungen, Indizes, Richtlinien, Rechte, Funktionen, Auslöser, Sichten, Sequenzen,
      * Rollen mit Attributen und Einstellungen), TimescaleDB-Katalog und jede Zeile jeder Tabelle.
      * Es fehlen nur die Ausführungsspalten der Flyway-Historie (wann, wie lange), die
-     * {@link #ZEITPUNKT_DER_MIGRATION} und die Laufstatistik der TimescaleDB-Jobs (ob der Scheduler
-     * einen Job schon ausgeführt hat, hängt auch bei zwei frischen Läufen vom Zeitpunkt ab).
+     * {@link #ZEITPUNKT_DER_MIGRATION} und was ein Lauf der TimescaleDB-Jobs hinterlässt: Laufstatistik,
+     * die Zeilen aus {@link #STAND_DER_HINTERGRUND_JOBS} und temporäre Tabellen fremder Sitzungen (ob der
+     * Scheduler einen Job schon ausgeführt hat oder gerade ausführt, hängt auch bei zwei frischen Läufen vom
+     * Zeitpunkt ab).
      */
     static List<String> abdruck(TestDatenbank db) throws SQLException {
         List<String> zeilen = new ArrayList<>();
@@ -285,6 +366,7 @@ class TestDatenbankTest {
                            || ' owner=' || pg_get_userbyid(c.relowner)
                     FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
                     WHERE n.nspname NOT IN ('pg_catalog', 'information_schema') AND n.nspname NOT LIKE 'pg_toast%'
+                      AND NOT pg_is_other_temp_schema(n.oid)
                     ORDER BY 1"""));
             zeilen.addAll(werte(c, """
                     SELECT 'col ' || table_schema || '.' || table_name || '.' || column_name || ' ' || data_type
@@ -293,10 +375,12 @@ class TestDatenbankTest {
                     ORDER BY 1"""));
             zeilen.addAll(werte(c, """
                     SELECT 'con ' || conrelid::regclass || ' ' || conname || ' ' || pg_get_constraintdef(oid)
-                    FROM pg_constraint WHERE connamespace NOT IN ('pg_catalog'::regnamespace) ORDER BY 1"""));
+                    FROM pg_constraint WHERE connamespace NOT IN ('pg_catalog'::regnamespace)
+                      AND NOT pg_is_other_temp_schema(connamespace) ORDER BY 1"""));
             zeilen.addAll(werte(c, """
                     SELECT 'idx ' || schemaname || '.' || indexname || ' ' || indexdef FROM pg_indexes
-                    WHERE schemaname NOT IN ('pg_catalog') ORDER BY 1"""));
+                    WHERE schemaname NOT IN ('pg_catalog')
+                      AND NOT pg_is_other_temp_schema(schemaname::regnamespace) ORDER BY 1"""));
             zeilen.addAll(werte(c, """
                     SELECT 'pol ' || schemaname || '.' || tablename || ' ' || policyname || ' ' || permissive
                            || ' ' || array_to_string(roles, ',') || ' ' || cmd || ' ' || coalesce(qual, '-')
@@ -318,7 +402,8 @@ class TestDatenbankTest {
                     WHERE schemaname NOT IN ('pg_catalog', 'information_schema') ORDER BY 1"""));
             zeilen.addAll(werte(c, """
                     SELECT 'nsp ' || nspname || ' ' || coalesce(nspacl::text, '-') || ' '
-                           || pg_get_userbyid(nspowner) FROM pg_namespace ORDER BY 1"""));
+                           || pg_get_userbyid(nspowner) FROM pg_namespace
+                    WHERE NOT pg_is_other_temp_schema(oid) ORDER BY 1"""));
             zeilen.addAll(werte(c, """
                     SELECT 'defacl ' || coalesce(defaclnamespace::regnamespace::text, '-') || ' '
                            || pg_get_userbyid(defaclrole) || ' ' || defaclobjtype::text || ' ' || defaclacl::text
@@ -339,10 +424,12 @@ class TestDatenbankTest {
                     FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
                     WHERE c.relkind IN ('r', 'p') AND n.nspname NOT IN ('pg_catalog', 'information_schema')
                       AND n.nspname NOT LIKE 'pg_toast%'
+                      AND NOT pg_is_other_temp_schema(n.oid)
                       AND (n.nspname, c.relname) NOT IN (('_timescaledb_catalog', 'metadata'),
                                                        ('_timescaledb_internal', 'bgw_job_stat'),
                                                        ('_timescaledb_internal', 'bgw_job_stat_history'))
                     ORDER BY 1""");
+            tabellen.removeAll(STAND_DER_HINTERGRUND_JOBS);
             for (String tabelle : tabellen) {
                 List<String> ohne = new ArrayList<>(ZEITPUNKT_DER_MIGRATION.getOrDefault(tabelle, List.of()));
                 if (tabelle.endsWith(".flyway_schema_history")) {

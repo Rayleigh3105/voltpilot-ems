@@ -63,6 +63,8 @@ class SiteAusstattungMigrationTest {
 
     @Test
     void aufDemStandDerProduktionFuegtDieMigrationNurHinzu() throws Exception {
+        // Ein Löschlauf zwischen den beiden Messungen nähme Chunks der 60 Tage alten Telemetrie mit.
+        POSTGRES.haltHintergrundJobsAn();
         // 1. Stand der Produktion, mit Bestand.
         flyway().target(STAND_PRODUKTION).load().migrate();
         JdbcTemplate db = root();
@@ -96,8 +98,8 @@ class SiteAusstattungMigrationTest {
         String zahlenVorher = db.queryForObject(ZAHLEN, String.class);
         assertThat(chunksVorher).contains("/true");
 
-        // 2. Die Migration.
-        flyway().load().migrate();
+        // 2. Die Migration, und nur sie: was spätere hinzufügen, ist nicht ihre Zusage.
+        flyway().target(VERSION).load().migrate();
         assertThat(angewandt(db)).isTrue();
 
         // 3. Nur hinzugefügt.

@@ -6,7 +6,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.voltpilot.api.enrollment.TestPki;
+import com.voltpilot.api.fernwartung.FernwartungService;
 import com.voltpilot.api.werkstatt.EinloesenVertrag;
+import com.voltpilot.api.werkstatt.WerkstattPruefungen;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -15,13 +17,16 @@ import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.security.Signature;
 import java.security.cert.X509Certificate;
+import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.Base64;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.Supplier;
 import org.junit.jupiter.api.MethodOrderer;
 import org.junit.jupiter.api.Order;
 import org.junit.jupiter.api.Test;
@@ -44,6 +49,7 @@ import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
 import org.testcontainers.junit.jupiter.Container;
@@ -136,6 +142,9 @@ class WerkstattEinloesenApiTest {
         // Klein, damit die Tagesgrenze im Test greift.
         registry.add("voltpilot.werkstatt.tagesgrenze", () -> "3");
     }
+
+    @Autowired
+    private FernwartungService fernwartung;
 
     @LocalServerPort
     int port;
@@ -464,12 +473,18 @@ class WerkstattEinloesenApiTest {
         }
 
         // Übergangsfrist (Entscheid des Kapitäns vom 15.11.2026 zu PR #1885): fehlt nur
-        // einrichtung_wlan_bereit, geht die Abnahme trotzdem durch und ist im Register
+        // einrichtung_wlan_bereit, geht die Abnahme bis zur Frist trotzdem durch und ist im Register
         // als Dienst-Fassung vor Einrichtungs-WLAN gekennzeichnet; die übrigen Pflicht-Prüfungen bleiben Pflicht.
+        // Ab der Frist ist auch dieser Beleg Pflicht.
         Map<String, String> ohneEinrichtungWlan = new HashMap<>(belege());
         ohneEinrichtungWlan.remove("einrichtung_wlan_bereit");
-        ResponseEntity<String> uebergang = send(HttpMethod.POST, abnahme, dienst,
-                abnahmeAntrag(box, Map.of("belege", ohneEinrichtungWlan)));
+        Instant frist = WerkstattPruefungen.EINRICHTUNG_WLAN_UEBERGANG_BIS;
+        ResponseEntity<String> nachFrist = zurZeit(frist, () -> send(HttpMethod.POST, abnahme, dienst,
+                abnahmeAntrag(box, Map.of("belege", ohneEinrichtungWlan))));
+        assertThat(nachFrist.getStatusCode()).as(nachFrist.getBody()).isEqualTo(HttpStatus.UNPROCESSABLE_CONTENT);
+        assertThat(message(nachFrist)).contains("Es fehlt: einrichtung_wlan_bereit.");
+        ResponseEntity<String> uebergang = zurZeit(frist.minusSeconds(1), () -> send(HttpMethod.POST, abnahme, dienst,
+                abnahmeAntrag(box, Map.of("belege", ohneEinrichtungWlan))));
         assertThat(uebergang.getStatusCode()).as(uebergang.getBody()).isEqualTo(HttpStatus.CREATED);
         JsonNode regUebergang = json
                 .readTree(send(HttpMethod.GET, "/api/v1/admin/werkstatt/boxen/" + BOX2, admin, null).getBody());
@@ -505,6 +520,17 @@ class WerkstattEinloesenApiTest {
                         + "pruefungen, probe, erfasst_von, quelle) SELECT box_id, edge_ref, host_schluessel, fassung, "
                         + "tunnel_adresse, lan_netz, pruefungen, probe, 'x', 'dienst' FROM werkstatt_abnahme LIMIT 1"))
                 .rootCause().hasMessageContaining("werkstatt_abnahme_dienst_chk");
+    }
+
+    /** Ein Aufruf, während die Uhr der Fernwartung (nach ihr urteilt die Abnahme) auf {@code jetzt} steht. */
+    private <T> T zurZeit(Instant jetzt, Supplier<T> aufruf) {
+        Object uhr = ReflectionTestUtils.getField(fernwartung, "clock");
+        ReflectionTestUtils.setField(fernwartung, "clock", Clock.fixed(jetzt, ZoneOffset.UTC));
+        try {
+            return aufruf.get();
+        } finally {
+            ReflectionTestUtils.setField(fernwartung, "clock", uhr);
+        }
     }
 
     private static Map<String, String> belege() {

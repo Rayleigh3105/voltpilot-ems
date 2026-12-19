@@ -172,6 +172,17 @@ public final class TestDatenbank implements Startable {
         return konfiguration.load().migrate();
     }
 
+    /**
+     * Hält den TimescaleDB-Scheduler dieser Datenbank an und beendet laufende Jobs - für Vergleiche
+     * vorher/nachher, in denen sonst die Uhr mitschriebe. Anders als {@code alter_job(scheduled => false)}
+     * wirkt es auch auf Jobs, die eine spätere Migration anlegt oder wieder einschaltet.
+     * {@code CALL run_job(...)} geht weiter.
+     */
+    public void haltHintergrundJobsAn() {
+        name();
+        cluster.sql(name, "SELECT _timescaledb_functions.stop_background_workers()");
+    }
+
     private String name() {
         if (cluster == null || cluster.aktiv != this) {
             throw new IllegalStateException("TestDatenbank ist nicht (mehr) gestartet");
