@@ -29,7 +29,7 @@ ok()  { PASS=$((PASS+1)); echo "  ok: $1"; }
 bad() { FAIL=$((FAIL+1)); echo "FAIL: $1"; }
 check() { if "${@:2}"; then ok "$1"; else bad "$1"; fi; }
 
-cleanup() { (cd "$W" && $DC -p "$P" -f docker-compose.prod.yml --env-file .env down -v --remove-orphans >/dev/null 2>&1) || true; rm -rf "$W"; }
+cleanup() { (cd "$W" && $DC -p "$P" -f docker-compose.prod.yml -f probe.override.yml --env-file .env down -v --remove-orphans >/dev/null 2>&1) || true; rm -rf "$W"; }
 trap cleanup EXIT
 
 PORT_MQTT=$((20000 + RANDOM % 10000)); PORT_TLS=$((PORT_MQTT + 1)); PORT_HTTP=$((PORT_MQTT + 2)); PORT_HTTPS=$((PORT_MQTT + 3))
