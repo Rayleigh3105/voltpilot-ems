@@ -481,6 +481,16 @@ VERBUND_CURTAIL_TIEBREAK_EUR_PER_KW = 5e-7
 MIP_REL_GAP = 1e-9
 MIP_ABS_GAP = 1e-9
 
+# The dual bound of a branch-and-bound node is only as exact as the LP's dual
+# feasibility tolerance (HiGHS default 1e-7): reduced costs within it count as
+# zero, so on a tie-heavy horizon (flat prices, a deficit in every slot) the
+# bound can stay 1e-8-1e-7 EUR below the true optimum. MIP_ABS_GAP is then
+# unprovable: HiGHS holds the optimal plan within seconds and branches on
+# without end (no time limit is set). highspy <= 1.16.0 happened to close such
+# gaps anyway; 1.16.1 does not. Holding the LP duals to the gap's own 1e-9
+# lets the bound reach the incumbent. Keep it at or below MIP_ABS_GAP.
+LP_DUAL_FEASIBILITY_TOLERANCE = 1e-9
+
 
 def build_model(inp: OptimizationInput, enforce_grid_limit: bool = True) -> ConcreteModel:
     """Build the dispatch MILP for one site over the horizon.
@@ -1489,10 +1499,14 @@ def _solve(model: ConcreteModel) -> None:
     # place on/off runs; the v1 charge tie-breaks ride continuous variables
     # and never hit it). 1e-9 restores exact tie resolution - never loosen it
     # to "speed up" a tie, and never raise an epsilon instead.
+    #
+    # dual_feasibility_tolerance is the THIRD knob: without it the 1e-9 gap
+    # is unprovable on tie-heavy horizons (see LP_DUAL_FEASIBILITY_TOLERANCE).
     solver.highs_options = {
         "mip_rel_gap": MIP_REL_GAP,
         "mip_abs_gap": MIP_ABS_GAP,
         "mip_feasibility_tolerance": 1e-9,
+        "dual_feasibility_tolerance": LP_DUAL_FEASIBILITY_TOLERANCE,
     }
     results = solver.solve(model)
     if results.termination_condition != TerminationCondition.optimal:
