@@ -228,12 +228,12 @@ remove_acl_grant() {
 # device grant block (anywhere in the file), drops <device-to-drop>, appends
 # the block in <blockfile> if given, then re-emits: preamble + BEGIN + all
 # grants + END + a single collapsed tail (duplicate anchors and any tail below
-# the first `{allow, all}.` removed). All grants therefore land above the deny.
+# the first terminal `{deny, all}.` (or older `{allow, all}.`) removed). All grants therefore land above the deny.
 normalize_acl() {
   local drop_device="$1" blockfile="$2"
   local tmp; tmp="$(mktemp)"
   awk -v drop="$drop_device" -v blockfile="$blockfile" '
-    function is_allow_all(s) { gsub(/^[ \t]+|[ \t]+$/, "", s); return s == "{allow, all}." }
+    function is_allow_all(s) { gsub(/^[ \t]+|[ \t]+$/, "", s); return s == "{deny, all}." || s == "{allow, all}." }
     # ---- split into skeleton (everything else) + device blocks, keyed by id ----
     # A device block opens with "%%<<device <id> ..." so field 2 is the id
     # (portable: no gawk 3-arg match()).

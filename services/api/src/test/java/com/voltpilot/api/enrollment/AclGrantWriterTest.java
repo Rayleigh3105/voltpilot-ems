@@ -36,11 +36,11 @@ class AclGrantWriterTest {
     void setUp() throws Exception {
         aclFile = dir.resolve("acl.conf");
         Files.writeString(aclFile, """
-                {allow, {username, "vp-internal"}, all, ["#"]}.
+                {allow, {username, "vp-ingest"}, subscribe, ["ems/+/+/+/telemetry"]}.
                 %%<<BEGIN GENERATED DEVICE GRANTS>>
                 %%<<END GENERATED DEVICE GRANTS>>
                 {deny, all, subscribe, ["$SYS/#"]}.
-                {allow, all}.
+                {deny, all}.
                 """, StandardCharsets.UTF_8);
         writer = new AclGrantWriter(aclFile);
         originalInode = Files.getAttribute(aclFile, "unix:ino");
@@ -65,7 +65,7 @@ class AclGrantWriterTest {
                 + "\"}, subscribe, [\"" + base + "measurement-config-status\", \""
                 + base + "measurement-samples\"]");
         // The surrounding policy is untouched.
-        assertThat(content).contains("vp-internal").contains("{allow, all}.");
+        assertThat(content).contains("vp-ingest").contains("{deny, all}.");
     }
 
     @Test
@@ -272,6 +272,39 @@ class AclGrantWriterTest {
         assertThat(countOccurrences(content, "%%<<END GENERATED DEVICE GRANTS>>")).isEqualTo(1);
         assertThat(countOccurrences(content, DEFAULT_DENY)).isEqualTo(1);
         assertThat(countLines(lines, "{allow, all}.")).isEqualTo(1);
+    }
+
+    /**
+     * The shipped ACL now ends in {@code {deny, all}.} (anonymous clients are refused, see
+     * infra/mqtt/acl/acl.conf). The healing must treat it as the terminal catch-all exactly like the older
+     * {@code {allow, all}.}: a grant below it is unreachable, a duplicated tail after it is dropped.
+     */
+    @Test
+    void selfHealsAGrantBelowTheDenyWhenTheFileEndsInDenyAll() throws Exception {
+        UUID seed = UUID.fromString("00000000-0000-0000-0000-000000000003");
+        UUID broken = UUID.fromString("cdba2ee8-0000-0000-0000-000000000009");
+        String tail = "%% --- Default-deny for devices. ---\n"
+                + DEFAULT_DENY + "\n"
+                + "{deny, all, subscribe, [\"$SYS/#\"]}.\n"
+                + "{deny, all}.\n";
+        Files.writeString(aclFile, ""
+                + "%%<<BEGIN GENERATED DEVICE GRANTS>>\n"
+                + block(seed)
+                + "%%<<END GENERATED DEVICE GRANTS>>\n"
+                + tail
+                + block(broken)
+                + "%%<<END GENERATED DEVICE GRANTS>>\n"
+                + tail,
+                StandardCharsets.UTF_8);
+
+        writer.writeGrant(TENANT, SITE, broken);
+
+        List<String> lines = Files.readAllLines(aclFile);
+        int deny = indexOf(lines, DEFAULT_DENY);
+        assertThat(lastAllowLineFor(lines, seed)).isLessThan(deny);
+        assertThat(lastAllowLineFor(lines, broken)).isLessThan(deny);
+        assertThat(countLines(lines, "{deny, all}.")).as("single terminal catch-all").isEqualTo(1);
+        assertThat(countOccurrences(Files.readString(aclFile), DEFAULT_DENY)).isEqualTo(1);
     }
 
     @Test

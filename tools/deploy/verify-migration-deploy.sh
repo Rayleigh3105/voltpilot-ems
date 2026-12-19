@@ -34,6 +34,10 @@ ADMIN_DB_PASSWORD=x
 APP_DB_PASSWORD=x
 DOMAIN=example.com
 EMQX_DASHBOARD_PASSWORD=x
+MQTT_API_PASSWORD=x
+MQTT_INGEST_PASSWORD=x
+MQTT_OPTIMIZER_PASSWORD=x
+EMQX_RELOAD_PASSWORD=x
 EMQX_NODE_COOKIE=x
 KEYCLOAK_ADMIN_PASSWORD=x
 KEYCLOAK_DB_PASSWORD=x
@@ -227,11 +231,16 @@ if DP_ON="$(docker compose -f docker-compose.prod.yml --env-file "$DP_ENV" confi
   # The five ports the gitops ExternalName services expect (see that repo's
   # apps/voltpilot/base/external/README.md). keycloak-db is 5433 on purpose:
   # a second Postgres INSTANCE cannot share 5432 on the same host IP.
-  for spec in '5432:timescaledb' '5433:keycloak-db' '1883:emqx-backbone' '18083:emqx-mgmt' '29092:redpanda'; do
+  for spec in '5432:timescaledb' '5433:keycloak-db' '1883:emqx-backbone' '18084:emqx-mgmt-https' '29092:redpanda'; do
     port="${spec%%:*}"; what="${spec##*:}"
     if grep -qE "published: \"$port\"" <<<"$DP_ON"; then pass "publishes $port ($what)"
     else bad "data plane does not publish $port ($what) - gitops ExternalName contract broken"; fi
   done
+  # SECURITY: the EMQX management HTTP port (18083) must never leave the VM's
+  # loopback; only its TLS twin 18084 is offered on the LAN address.
+  lan18083="$(awk '/host_ip:/{h=$2} /published: "18083"/{ if (h != "127.0.0.1") print h }' <<<"$DP_ON")"
+  if [ -z "$lan18083" ]; then pass "EMQX 18083 (plain HTTP) stays on 127.0.0.1 with the data plane on"
+  else bad "EMQX 18083 (plain HTTP) is published on $lan18083"; fi
   # SECURITY: every data-plane port must bind the LAN address, never 0.0.0.0.
   # The one legitimate 0.0.0.0 is the pre-existing frontend APP_PORT.
   bindall="$(grep -c 'host_ip: 0.0.0.0' <<<"$DP_ON" || true)"

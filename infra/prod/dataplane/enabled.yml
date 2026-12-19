@@ -16,8 +16,14 @@
 #                        weil 5432 auf derselben Host-IP schon vergeben ist.
 #                        Der Cluster braucht dafuer KC_DB_URL mit :5433
 #                        (ExternalName kann Ports nicht umbiegen).
-#   emqx          1883   Backbone (ingest subscribed, api/optimizer publishen)
-#   emqx         18083   Management-REST-API fuer den Authz-Reload des api
+#   emqx          1883   Backbone (ingest subscribed, api/optimizer publishen);
+#                        verlangt Anmeldung (ein Konto je Dienst, siehe
+#                        infra/mqtt/emqx-accounts.sh), anonyme Clients fliegen raus
+#   emqx         18084   Management-REST-API/Dashboard NUR per HTTPS (Host-Port
+#                        18084 -> Container 18084). Die HTTP-Variante 18083 bleibt
+#                        auf Loopback der VM und im Compose-Netz; der Authz-Reload
+#                        eines Cluster-api laeuft ueber den Dienst emqx-accounts,
+#                        der acl.conf selbst nachlaedt.
 #   redpanda     29092   Kafka-API (Host-Port 29092 -> Container 29093, dem
 #                        EXTERNAL-Listener; INTERNAL bleibt auf 29092 fuer die
 #                        Compose-Dienste). Details im redpanda-Block der
@@ -26,10 +32,10 @@
 # SICHERHEIT: jeder Bind haengt an ${DATA_PLANE_HOST} - der LAN-Adresse dieser
 # VM, NICHT 0.0.0.0. Die Variable ist mit `:?` als Pflichtfeld markiert, damit
 # ein aktivierter Datenebenen-Overlay ohne gesetzte Adresse LAUT abbricht statt
-# still auf allen Interfaces zu lauschen. Die Ports sind damit zwar im LAN
-# sichtbar, aber unauthentifiziert bzw. nur passwortgeschuetzt - die Firewall
-# ist die eigentliche Zusage: nur die drei k3s-Nodes duerfen ran
-# (ufw-Abschnitt in docs/deploy.md).
+# still auf allen Interfaces zu lauschen. MQTT und Verwaltung verlangen eine
+# Anmeldung; Redpanda und die Datenbanken sind (Stand dieser Datei) nur durch
+# die Firewall geschuetzt - sie ist die Zusage fuer diese Ports: nur die drei
+# k3s-Nodes duerfen ran (ufw-Abschnitt in docs/deploy.md).
 # =============================================================================
 services:
   timescaledb:
@@ -44,7 +50,7 @@ services:
   emqx:
     ports:
       - "${DATA_PLANE_HOST:?set DATA_PLANE_HOST in .env (LAN-IP dieser VM) wenn DATA_PLANE=enabled}:${DATA_PLANE_MQTT_PORT:-1883}:1883"
-      - "${DATA_PLANE_HOST:?set DATA_PLANE_HOST in .env (LAN-IP dieser VM) wenn DATA_PLANE=enabled}:${DATA_PLANE_EMQX_API_PORT:-18083}:18083"
+      - "${DATA_PLANE_HOST:?set DATA_PLANE_HOST in .env (LAN-IP dieser VM) wenn DATA_PLANE=enabled}:${DATA_PLANE_EMQX_HTTPS_PORT:-18084}:18084"
 
   redpanda:
     ports:

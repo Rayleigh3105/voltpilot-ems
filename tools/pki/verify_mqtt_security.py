@@ -20,8 +20,12 @@ SAME machinery EMQX uses:
         B3 a device is DENIED publishing another tenant's telemetry (cross-tenant),
         B4 a device is DENIED publishing to its own schedule (down-only topic),
         B5 a revoked/ungranted device UUID is denied everything,
-        B6 the internal "vp-internal" backbone user keeps full ems/# access,
-        B7 an anonymous dev client (empty username, plaintext 1883) is allowed.
+        B6 each service account reaches only what its service uses (ingest
+           reads uplink, optimizer publishes plans, api talks the ems/ tree),
+        B7 an anonymous client (empty username) and the retired "vp-internal"
+           user are denied everything,
+        B8 a cert whose CN is neither a UUID nor a service account (the
+           broker's own server cert) is denied everything.
 
 Run:  python3 tools/pki/verify_mqtt_security.py
 Exit code 0 = all checks passed. Requires openssl on PATH; no Docker, no broker.
@@ -318,13 +322,49 @@ def verify_acl() -> None:
           evaluate(rules, ungranted, "publish", f"{other}/telemetry") == "deny"
           and evaluate(rules, ungranted, "subscribe", f"{other}/schedule") == "deny")
 
-    internal = {"username": "vp-internal", "clientid": "voltpilot-ingest-1", "ipaddr": "10.0.0.5"}
-    check("B6 internal backbone user reads ems/+/+/+/telemetry -> allow",
-          evaluate(rules, internal, "subscribe", f"{other}/telemetry") == "allow")
+    def svc(name):
+        return {"username": name, "clientid": f"{name}-1", "ipaddr": "10.0.0.5"}
+
+    ingest, optimizer, api = svc("vp-ingest"), svc("vp-optimizer"), svc("vp-api")
+    check("B6a ingest reads every box's telemetry, v2 telemetry, samples and events",
+          all(evaluate(rules, ingest, "subscribe", f"{other}/{leaf}") == "allow"
+              for leaf in ("telemetry", "v2/telemetry", "v2/measurement-samples", "v2/events")))
+    check("B6b ingest answers the zero-touch hello with the provision config",
+          evaluate(rules, ingest, "subscribe", "provision/edge-1/hello") == "allow"
+          and evaluate(rules, ingest, "publish", "provision/edge-1/config") == "allow")
+    check("B6c ingest CANNOT publish to a box (schedule/command) or read $SYS",
+          evaluate(rules, ingest, "publish", f"{own}/schedule") == "deny"
+          and evaluate(rules, ingest, "publish", f"{own}/command") == "deny"
+          and evaluate(rules, ingest, "subscribe", "$SYS/brokers") == "deny")
+    check("B6d optimizer publishes the v1 schedule and v2 plan",
+          evaluate(rules, optimizer, "publish", f"{own}/schedule") == "allow"
+          and evaluate(rules, optimizer, "publish", f"{own}/v2/plan") == "allow")
+    check("B6e optimizer CANNOT read telemetry or send commands",
+          evaluate(rules, optimizer, "subscribe", f"{own}/telemetry") == "deny"
+          and evaluate(rules, optimizer, "publish", f"{own}/command") == "deny"
+          and evaluate(rules, optimizer, "publish", f"{own}/v2/register-write") == "deny")
+    check("B6f api reads status and sends commands/register writes",
+          evaluate(rules, api, "subscribe", f"{other}/status") == "allow"
+          and evaluate(rules, api, "publish", f"{own}/command") == "allow"
+          and evaluate(rules, api, "publish", f"{own}/v2/register-write") == "allow")
+    check("B6g api CANNOT leave the ems/ tree or read $SYS",
+          evaluate(rules, api, "publish", "foo/bar") == "deny"
+          and evaluate(rules, api, "subscribe", "#") == "deny"
+          and evaluate(rules, api, "subscribe", "$SYS/brokers") == "deny")
 
     anon = {"username": "", "clientid": "nodered-dev", "ipaddr": "172.20.0.4"}
-    check("B7 anonymous dev client (empty username, 1883) -> allow",
-          evaluate(rules, anon, "publish", f"{own}/telemetry") == "allow")
+    internal = {"username": "vp-internal", "clientid": "voltpilot-ingest-1", "ipaddr": "10.0.0.5"}
+    check("B7a anonymous client (empty username) -> denied everything",
+          evaluate(rules, anon, "publish", f"{own}/telemetry") == "deny"
+          and evaluate(rules, anon, "subscribe", "ems/#") == "deny")
+    check("B7b the retired shared 'vp-internal' user -> denied everything",
+          evaluate(rules, internal, "subscribe", f"{other}/telemetry") == "deny"
+          and evaluate(rules, internal, "publish", f"{own}/schedule") == "deny")
+
+    server_cert = {"username": "mqtt.example.com", "clientid": "mqtt.example.com", "ipaddr": "203.0.113.9"}
+    check("B8 broker's own server cert as a client (CN is a hostname) -> denied everything",
+          evaluate(rules, server_cert, "publish", f"{own}/telemetry") == "deny"
+          and evaluate(rules, server_cert, "subscribe", "#") == "deny")
 
 
 def main() -> int:

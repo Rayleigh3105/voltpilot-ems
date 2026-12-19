@@ -52,8 +52,8 @@ Die Produktions-Compose-Datei unterstützt eine getrennte Datenebene mit `DATA_P
 |---|---|
 | 5432 | TimescaleDB |
 | 5433 | Eigene Keycloak-Datenbank |
-| 1883 | Interner MQTT-Verkehr |
-| 18083 | EMQX-Verwaltung / Authz-Reload |
+| 1883 | Interner MQTT-Verkehr, nur mit Dienstkonto ([MQTT-Sicherheit](security-mqtt.md#konten-der-dienste)) |
+| 18084 | EMQX-Verwaltung nur per HTTPS (`DATA_PLANE_EMQX_HTTPS_PORT`). Die HTTP-Variante 18083 bleibt auf Loopback der VM |
 | 29092 | Redpanda-EXTERNAL-Listener; intern Containerport 29093 |
 
 Die Bindung muss an die tatsächliche LAN-Adresse erfolgen. Firewallzugriff auf die vorgesehenen Cluster-Nodes begrenzen. Kafka-Clients brauchen auch die annoncierte Adresse; bei abweichendem DNS `DATA_PLANE_ADVERTISED_HOST` prüfen. `ExternalName` setzt keine Portnummer um: Keycloak benötigt den passenden Datenbankport.

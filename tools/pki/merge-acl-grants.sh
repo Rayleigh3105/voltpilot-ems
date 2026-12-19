@@ -29,7 +29,7 @@ if [ ! -f "$deployed" ]; then
 fi
 
 awk -v deployed="$deployed" '
-  function is_allow_all(s) { gsub(/^[ \t]+|[ \t]+$/, "", s); return s == "{allow, all}." }
+  function is_allow_all(s) { gsub(/^[ \t]+|[ \t]+$/, "", s); return s == "{deny, all}." || s == "{allow, all}." }
   # Collect every device grant block from a file into block[id] (id order in
   # order[]); the last occurrence of an id wins. Portable: the id is field 2 of
   # the "%%<<device <id> ..." opener (no gawk 3-arg match()).

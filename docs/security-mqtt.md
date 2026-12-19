@@ -12,15 +12,37 @@ flowchart LR
 
 ## Listener und Identität
 
-- `8883`: Client-Zertifikat erforderlich; `verify_peer` und `fail_if_no_peer_cert` sind aktiv.
-- `1883`: interner Backbone. Im eigenständigen Compose-Betrieb am Host Loopback; optional über die begrenzte [Datenebene](deploy.md#datenebene-und-cluster) für Cluster-Nodes erreichbar.
-- `18083`: Brokerverwaltung, kein öffentlicher Gerätezugang.
+- `8883`: Anmeldung ist das Zertifikat. Der Listener überspringt die Passwortprüfung (`enable_authn = false`); `verify_peer` und `fail_if_no_peer_cert` ersetzen sie.
+- `1883`: interner Backbone, **nur mit Benutzername und Passwort** (`quick_deny_anonymous`). Im eigenständigen Compose-Betrieb am Host Loopback; optional über die begrenzte [Datenebene](deploy.md#datenebene-und-cluster) für Cluster-Nodes erreichbar.
+- `18083`: Brokerverwaltung per HTTP, nur im Compose-Netz und auf dem Loopback der VM. Ins LAN geht nur die TLS-Variante `18084` (gleiches Serverzertifikat wie `8883`), und nur mit der Datenebene.
+
+## Konten der Dienste
+
+Jeder Dienst meldet sich auf `1883` mit einem eigenen Konto an. Die ACL (`infra/mqtt/acl/acl.conf`) begrenzt jedes Konto auf das, was der Dienst braucht:
+
+| Konto | Dienst | Darf lesen | Darf schreiben |
+|---|---|---|---|
+| `vp-ingest` | ingest | `ems/+/+/+/telemetry`, `…/v2/telemetry`, `…/v2/measurement-samples`, `…/v2/events`, `provision/+/hello` | `provision/+/config` |
+| `vp-optimizer` | optimization, simulation | nichts | `ems/+/+/+/schedule`, `ems/+/+/+/v2/plan` |
+| `vp-api` | api | `ems/+/+/+/#` | `ems/+/+/+/#`, `provision/+/config` |
+
+Alles andere ist verweigert: die ACL endet mit `{deny, all}.`, und `authorization.no_match` steht auf `deny`. Das schließt auch ein Zertifikat, das weder eine Geräte-UUID noch ein Dienstkonto als CN trägt, etwa das eigene Serverzertifikat des Brokers als Client-Zertifikat.
+
+`vp-api` ist der eine vertrauenswürdige Schreiber der Gerätekanäle. Seine Rechte folgen dem Baum `ems/+/+/+/#`, nicht der einzelnen Topic-Liste, weil die api rund drei Dutzend Abwärts- und Aufwärts-Topics bedient; eine engere Liste ist offene Arbeit.
+
+Die Passwörter stehen in `.env` (`MQTT_API_PASSWORD`, `MQTT_INGEST_PASSWORD`, `MQTT_OPTIMIZER_PASSWORD`, `EMQX_RELOAD_PASSWORD`, erzeugen mit `openssl rand -hex 24`). Der Dienst `emqx-accounts` legt die Konten im Broker an und setzt das Passwort bei jedem Start neu. **Ein Passwort drehen** heißt: `.env` ändern und `emqx-accounts` sowie den betroffenen Dienst neu starten. Eine Bootstrap-Datei hätte das nicht geleistet, EMQX ändert vorhandene Benutzer daraus nicht.
+
+Läuft die api im Cluster, bekommt sie `MQTT_USERNAME=vp-api` und das Passwort aus ihrem Secret, ingest `vp-ingest`, der Optimierer `vp-optimizer`. Das Cluster-Manifest liegt im gitops-Repository und muss **vor** diesem Stand auf der Datenebene ausgerollt sein, sonst reißt die Telemetrie ab.
+
+## ACL nachladen
+
+EMQX liest `acl.conf` einmal. `emqx-accounts` schiebt die Datei an den Broker, sobald sich ihr Inhalt ändert (Takt 3 s); das gilt auch für eine api im Cluster, die die Datei nur schreibt und `18083` im LAN nicht mehr erreicht. Ist die api neben dem Broker, lädt sie zusätzlich selbst, mit dem Dashboard-Benutzer `vp_reload` statt mit dem Admin-Login. Die Rolle ist in der OSS-Fassung dieselbe wie die des Admins; getrennt sind nur Zugangsdaten und Widerruf. Auf einer api im Cluster `VOLTPILOT_BROKER_AUTHZ_RELOAD_ENABLED=false` setzen.
 
 Zertifikat: `O=tenant_id`, `OU=site_id`, `CN=device_id`; SPIFFE-SAN enthält dieselbe Identität. EMQX übernimmt CN als Benutzer-/Client-ID. In EMQX 5.8 gehören `peer_cert_as_username` und `peer_cert_as_clientid` zu den globalen `mqtt.*`-Einstellungen, nicht in den Listenerblock.
 
 ## ACL und Dateimounts
 
-ACL-Regeln werden in Reihenfolge ausgewertet. Interne Dienste verwenden den vorgesehenen Backbone-Zugang; Geräte erhalten ihren eigenen `ems/{tenant}/{site}/{device}/…`-Pfad. v2 verwendet den geräteeigenen `v2/#`-Unterbaum. Eine gültige Zertifikatssignatur allein erteilt keinen fremden Topic-Zugriff.
+ACL-Regeln werden in Reihenfolge ausgewertet. Interne Dienste verwenden ihr eigenes Konto (siehe oben); Geräte erhalten ihren eigenen `ems/{tenant}/{site}/{device}/…`-Pfad. v2 verwendet den geräteeigenen `v2/#`-Unterbaum. Eine gültige Zertifikatssignatur allein erteilt keinen fremden Topic-Zugriff.
 
 `infra/mqtt/acl/` wird als Verzeichnis gemountet: API schreibbar, Broker lesbar. Einzeldatei-Mounts für `acl.conf` verhindern den atomaren Rename beziehungsweise halten den alten Inode fest.
 
@@ -53,4 +75,7 @@ Der Broker braucht lesbare `server.crt`, `server.key` und `device-ca.crt`. Den p
 
 ## Prüfung
 
-[PKI-Werkzeuge und Sicherheitsprüfung](../tools/pki/README.md); API-Enrollment-/Broker-Tests und Ingest-Identitätsprüfungen. Firewallregeln, Zertifikatsgültigkeit und effektive Listenerkonfiguration müssen in der jeweiligen Umgebung geprüft werden.
+[PKI-Werkzeuge und Sicherheitsprüfung](../tools/pki/README.md); API-Enrollment-/Broker-Tests und Ingest-Identitätsprüfungen.
+
+- `python3 tools/pki/verify_mqtt_security.py`: bildet die ACL-Auswertung von EMQX nach und prüft sie gegen die echte `acl.conf`.
+- `bash tools/pki/probe-broker-auth.sh`: startet `emqx` und `emqx-accounts` aus `docker-compose.prod.yml` mit Wegwerf-Zertifikaten und prüft am echten Broker: anonym und falsches Passwort werden abgewiesen, jedes Dienstkonto bleibt auf seinen Topics, ein Gerät kommt allein mit seinem Zertifikat durch, das Serverzertifikat nicht, `18083` liegt nur auf Loopback, `18084` spricht TLS, eine neue Geräte-Freigabe wirkt ohne Neustart, ein gedrehtes Passwort gilt sofort. Braucht Docker mit Compose. Firewallregeln, Zertifikatsgültigkeit und effektive Listenerkonfiguration müssen in der jeweiligen Umgebung geprüft werden.

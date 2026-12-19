@@ -97,11 +97,14 @@ services:
       EMQX_NODE__COOKIE: voltpilot_dev_cookie
       EMQX_DASHBOARD__DEFAULT_USERNAME: ${EMQX_DASHBOARD_USER:-admin}
       EMQX_DASHBOARD__DEFAULT_PASSWORD: ${EMQX_DASHBOARD_PASSWORD:-voltpilot_dev_pw}
+    # The dev broker is open (no login, default dashboard password), so it only
+    # listens on this machine. EMQX_BIND_HOST=0.0.0.0 shares it on purpose, e.g.
+    # with a real box on the same LAN - only on a network you trust.
     ports:
-      - "${EMQX_MQTT_PORT:-1883}:1883"       # MQTT
-      - "${EMQX_MQTT_TLS_PORT:-8883}:8883"   # MQTT over TLS
-      - "${EMQX_WS_PORT:-8083}:8083"         # MQTT over WebSocket
-      - "${EMQX_DASHBOARD_PORT:-18083}:18083" # Dashboard
+      - "${EMQX_BIND_HOST:-127.0.0.1}:${EMQX_MQTT_PORT:-1883}:1883"       # MQTT
+      - "${EMQX_BIND_HOST:-127.0.0.1}:${EMQX_MQTT_TLS_PORT:-8883}:8883"   # MQTT over TLS
+      - "${EMQX_BIND_HOST:-127.0.0.1}:${EMQX_WS_PORT:-8083}:8083"         # MQTT over WebSocket
+      - "${EMQX_BIND_HOST:-127.0.0.1}:${EMQX_DASHBOARD_PORT:-18083}:18083" # Dashboard
     volumes:
       - emqx-data:/opt/emqx/data
     healthcheck:

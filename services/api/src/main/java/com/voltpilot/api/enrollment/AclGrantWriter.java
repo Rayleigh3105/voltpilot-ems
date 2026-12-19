@@ -33,7 +33,7 @@ import org.slf4j.LoggerFactory;
  *
  * <p>EMQX's file authorizer is FIRST-MATCH, top-to-bottom, and the ACL ends
  * with a catch-all default-deny for UUID (device) usernames followed by
- * {@code {allow, all}}. A device grant is therefore only reachable if it sits
+ * the service rules and a final {@code {deny, all}}. A device grant is therefore only reachable if it sits
  * ABOVE that default-deny - which is what the
  * {@code %%<<BEGIN..>> .. %%<<END GENERATED DEVICE GRANTS>>} region is for.
  * Every write is a full CANONICALIZING rebuild: all device grants are collected
@@ -68,8 +68,15 @@ class AclGrantWriter {
     static final String BEGIN_ANCHOR = "%%<<BEGIN GENERATED DEVICE GRANTS>>";
     static final String END_ANCHOR = "%%<<END GENERATED DEVICE GRANTS>>";
 
-    /** The terminal catch-all of the ACL; anything after the first one is a duplicated tail. */
-    private static final String ALLOW_ALL = "{allow, all}.";
+    /**
+     * The terminal catch-all of the ACL; anything after the first one is a duplicated tail. The shipped ACL ends in
+     * {@code {deny, all}.}; {@code {allow, all}.} is the older terminal and still recognized so an ACL written before
+     * the broker required logins is normalized as before.
+     */
+    private static boolean isTerminal(String line) {
+        String t = line.trim();
+        return t.equals("{deny, all}.") || t.equals("{allow, all}.");
+    }
 
     /** A per-device block opens with {@code %%<<device <id> ...>>}; capture the id. */
     private static final Pattern DEVICE_BEGIN = Pattern.compile("^%%<<device (\\S+) ");
@@ -334,11 +341,11 @@ class AclGrantWriter {
         return count;
     }
 
-    /** Number of terminal {@code {allow, all}.} lines (a healthy file has exactly one). */
+    /** Number of terminal catch-all lines (a healthy file has exactly one). */
     private static int countTail(List<String> lines) {
         int n = 0;
         for (String line : lines) {
-            if (line.trim().equals(ALLOW_ALL)) {
+            if (isTerminal(line)) {
                 n++;
             }
         }
@@ -470,13 +477,13 @@ class AclGrantWriter {
 
     /**
      * Collapses a possibly-duplicated tail to a single one: keep everything up
-     * to and including the first {@code {allow, all}.} (the ACL's terminal
-     * line) and drop the rest. If there is no terminal allow-all (a customized
+     * to and including the first terminal catch-all (the ACL's last
+     * line) and drop the rest. If there is no terminal catch-all (a customized
      * ACL), fall back to removing repeated default-deny lines, keeping the first.
      */
     private static List<String> collapseTail(List<String> rest) {
         for (int i = 0; i < rest.size(); i++) {
-            if (rest.get(i).trim().equals(ALLOW_ALL)) {
+            if (isTerminal(rest.get(i))) {
                 return new ArrayList<>(rest.subList(0, i + 1));
             }
         }

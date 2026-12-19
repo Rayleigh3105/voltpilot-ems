@@ -129,7 +129,7 @@ bei 2 000 Boxen 434 323, dazu fehlten rund 40 % der v1-Telemetrie hinter dem ing
 
 | Was | Vertrag |
 |---|---|
-| Abruf | `GET :18083/api/v5/prometheus/stats` am Broker, **ohne Anmeldung** (EMQX-Vorgabe `prometheus.enable_basic_auth = false`) |
+| Abruf | `GET /api/v5/prometheus/stats` am Broker, **ohne Anmeldung** (EMQX-Vorgabe `prometheus.enable_basic_auth = false`). Auf der VM `:18083` (Loopback, Compose-Netz); aus dem Cluster `https://<Datenebene>:18084` (Serverzertifikat des Brokers) |
 | Zähler | `emqx_delivery_dropped_queue_full` (`counter`): an eine volle Sitzungs-Warteschlange verworfene Zustellungen, über alle Sitzungen; `emqx_delivery_dropped` (alle Gründe), `emqx_messages_delivered`, `emqx_connections_count` zum Einordnen |
 | Abbild | das `emqx`-Abbild aus `docker-compose.prod.yml` (heute `emqx/emqx:5.8.3`) |
 | Beleg | `BrokerVerlustMetrikTest` (services/ingest, Testcontainers gegen dieses Abbild): Pfad ohne Anmeldung, Zählername und -typ, und ein Abonnent mit dauerhafter Sitzung, der 1 500 Nachrichten nicht liest, ergibt 499 verworfene Zustellungen |

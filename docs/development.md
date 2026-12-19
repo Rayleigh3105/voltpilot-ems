@@ -43,7 +43,7 @@ Portal: <http://localhost:5173>. `demo`/`demo` und `demo2`/`demo2` gehören zu v
 | Postgres | 5432 |
 | Keycloak | 8081 |
 | MQTT / TLS / WebSocket | 1883 / 8883 / 8083 |
-| EMQX-Verwaltung | 18083 |
+| EMQX-Verwaltung | 18083 (der Entwicklungs-Broker lauscht nur auf `127.0.0.1`; `EMQX_BIND_HOST=0.0.0.0` gibt ihn bewusst ins Netz frei) |
 | Redpanda / Console | 9092 / 8080 |
 | Node-RED / SunSpec-Simulator im Profil `edge` | 1880 / 15020 |
 

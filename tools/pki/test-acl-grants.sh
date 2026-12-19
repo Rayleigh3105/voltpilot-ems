@@ -3,7 +3,7 @@
 # ABOVE the catch-all default-deny (EMQX file authorizer is first-match) and
 # self-heal a previously corrupted acl.conf. Regression for the 2026-07-08
 # prod-down incident: a claimed device's grant was written BELOW the deny +
-# {allow, all} (unreachable -> device kicked off the broker), with the template
+# a final catch-all (unreachable -> device kicked off the broker), with the template
 # tail duplicated. Covers both voltpilot-ca.sh (issue/revoke) and
 # merge-acl-grants.sh (deploy). No Docker/openssl/network needed.
 #
@@ -41,7 +41,7 @@ assert_canonical() {
                       || bad "$label: BEGIN anchor not unique"
   [ "$(count "$f" 'END GENERATED DEVICE GRANTS')" -eq 1 ] && ok "$label: exactly one END anchor" \
                       || bad "$label: END anchor not unique"
-  [ "$(count "$f" '{allow, all}.')" -eq 1 ] && ok "$label: exactly one {allow, all} tail" \
+  [ "$(grep -cE '^\{(allow|deny), all\}\.$' "$f")" -eq 1 ] && ok "$label: exactly one terminal catch-all" \
                       || bad "$label: duplicated tail"
   [ "$(grep -c 'deny, {username, {re' "$f")" -eq 1 ] && ok "$label: exactly one default-deny" \
                       || bad "$label: duplicated default-deny"
@@ -66,8 +66,8 @@ SEED="00000000-0000-0000-0000-000000000003"
 CDBA="cdba2ee8-0000-0000-0000-000000000009"
 
 # The exact corrupted shape from the incident: grant below the deny + dup tail.
-make_corrupt() { # outfile
-  local tail
+make_corrupt() { # outfile [terminal catch-all, default {deny, all}.]
+  local term="${2:-{deny, all\}.}" tail
   tail="$(printf '%%%% --- Default-deny for devices. ---\n')"
   {
     printf '{allow, {username, "vp-internal"}, all, ["#"]}.\n'
@@ -77,13 +77,13 @@ make_corrupt() { # outfile
     printf '%s\n' "$tail"
     printf '{deny, {username, {re, "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"}}, all, ["#"]}.\n'
     printf '{deny, all, subscribe, ["$SYS/#"]}.\n'
-    printf '{allow, all}.\n'
+    printf '%s\n' "$term"
     block "$CDBA"                                  # <-- unreachable, below the deny
     printf '%%%%<<END GENERATED DEVICE GRANTS>>\n' # <-- duplicated tail below
     printf '%s\n' "$tail"
     printf '{deny, {username, {re, "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"}}, all, ["#"]}.\n'
     printf '{deny, all, subscribe, ["$SYS/#"]}.\n'
-    printf '{allow, all}.\n'
+    printf '%s\n' "$term"
   } > "$1"
 }
 
@@ -97,6 +97,11 @@ VP_ACL_FILE="$CORRUPT" bash -c "set -e; source '${WORK}/ca_lib.sh'; write_acl_gr
 assert_canonical "$CORRUPT" "ca-heal"
 [ "$(count "$CORRUPT" "<<device ${CDBA}")" -eq 1 ] && ok "ca-heal: cdba block not duplicated" || bad "ca-heal: cdba duplicated"
 [ "$(count "$CORRUPT" "<<device ${SEED}")" -eq 1 ] && ok "ca-heal: seed block preserved once" || bad "ca-heal: seed lost/duplicated"
+
+echo "== voltpilot-ca.sh also heals a file that still ends in the older {allow, all}. =="
+LEGACY="${WORK}/legacy.conf"; make_corrupt "$LEGACY" '{allow, all}.'
+VP_ACL_FILE="$LEGACY" bash -c "set -e; source '${WORK}/ca_lib.sh'; write_acl_grant t s ${CDBA}" >/dev/null
+assert_canonical "$LEGACY" "ca-legacy-heal"
 
 echo "== write is idempotent (re-run byte-identical) =="
 cp "$CORRUPT" "${WORK}/once.conf"
@@ -136,7 +141,7 @@ VS="00000000-0000-0000-0000-000000000002"
 VD="00000000-0000-0000-0000-000000000003"
 VB="ems/${VT}/${VS}/${VD}"
 TPL="${WORK}/template.conf"
-printf '%%%%<<BEGIN GENERATED DEVICE GRANTS>>\n%%%%<<END GENERATED DEVICE GRANTS>>\n{allow, all}.\n' > "$TPL"
+printf '%%%%<<BEGIN GENERATED DEVICE GRANTS>>\n%%%%<<END GENERATED DEVICE GRANTS>>\n{deny, all}.\n' > "$TPL"
 VP_ACL_FILE="$TPL" bash -c "set -e; source '${WORK}/ca_lib.sh'; write_acl_grant ${VT} ${VS} ${VD}" >/dev/null
 cat > "${WORK}/expected-block" <<EOF
 %%<<device ${VD} tenant ${VT} site ${VS}>>
