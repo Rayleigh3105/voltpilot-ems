@@ -124,12 +124,26 @@
          unter common: der frueher hier stehende resourcesCommonPath lief auf 404
          und die Pruefung "in einem anderen Tab angemeldet" fiel still aus. -->
     <script type="module">
-        import { checkCookiesAndSetTimer } from "${url.resourcesPath}/js/authChecker.js?v=${properties.assetVersion}";
+        <#outputformat "JavaScript">
+        import { startSessionPolling } from "${url.resourcesPath}/js/authChecker.js?v=${properties.assetVersion}";
 
-        checkCookiesAndSetTimer(
-            "${url.ssoLoginInOtherTabsUrl?no_esc}"
+        startSessionPolling(
+            ${url.ssoLoginInOtherTabsUrl?c}
         );
+        </#outputformat>
     </script>
+    <#-- Bricht eine alte Seite ab, sobald ein anderer Tab die Anmelde-Sitzung ersetzt hat. -->
+    <#if authenticationSession??>
+        <script type="module">
+            <#outputformat "JavaScript">
+            import { checkAuthSession } from "${url.resourcesPath}/js/authChecker.js?v=${properties.assetVersion}";
+
+            checkAuthSession(
+                ${authenticationSession.authSessionIdHash?c}
+            );
+            </#outputformat>
+        </script>
+    </#if>
 </head>
 
 <body id="keycloak-bg" class="${properties.kcBodyClass!}">

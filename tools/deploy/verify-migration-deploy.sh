@@ -141,7 +141,7 @@ echo "== 4. Keycloak image: build-option + version lockstep, and CI builds it ==
 # one database), so they are checked here instead:
 #   a) every ENV in deploy/keycloak/Dockerfile's builder stage matches the
 #      runtime value the compose keycloak service supplies,
-#   b) ARG KEYCLOAK_VERSION == the version the compose image default pins,
+#   b) ARG KEYCLOAK_VERSION == the version every compose file pins (prod, dev, demo),
 #   c) both deploy workflows carry the `keycloak` build-matrix entry.
 # The GitOps repo's keycloak.env is the cluster's runtime half; it lives in
 # another repository and is therefore verified there, not here.
@@ -180,6 +180,12 @@ elif arg.group(1) != img.group(1):
     print(f"  FAIL version drift: Dockerfile {arg.group(1)} vs compose {img.group(1)}"); ok = False
 else:
     print(f"  ok   version {arg.group(1)} pinned identically in Dockerfile and compose")
+for other in ("docker-compose.yml", "infra/local/demo/docker-compose.demo.yml"):
+    pins = re.findall(r"quay\.io/keycloak/keycloak:([^}\s]+)", open(other).read())
+    if arg and pins and set(pins) == {arg.group(1)}:
+        print(f"  ok   {other} pins {arg.group(1)}")
+    else:
+        print(f"  FAIL {other} pins {pins}, not the Dockerfile version"); ok = False
 
 # (c) CI builds the image in both pipelines
 for wf in (".forgejo/workflows/deploy.yaml", ".forgejo/workflows/deploy-fast.yaml"):

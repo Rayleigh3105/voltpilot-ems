@@ -12,8 +12,11 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Duration;
 import java.util.Objects;
+import java.util.stream.Stream;
 import org.testcontainers.lifecycle.Startable;
 
 /**
@@ -29,7 +32,8 @@ import org.testcontainers.lifecycle.Startable;
  */
 public final class TestKeycloak implements Startable {
 
-    private static final String BILD = "quay.io/keycloak/keycloak:26.0.5";
+    /** Dieselbe Version wie das ausgelieferte Image: einzige Quelle ist {@code ARG KEYCLOAK_VERSION}. */
+    static final String BILD = "quay.io/keycloak/keycloak:" + ausgelieferteVersion();
     static final String REALM_DATEI = "keycloak/voltpilot-realm.json";
     static final String REALM = "voltpilot";
     private static final ObjectMapper JSON = new ObjectMapper();
@@ -41,6 +45,18 @@ public final class TestKeycloak implements Startable {
     private static final EinmalStart STARTVERSUCH = new EinmalStart("Der geteilte Keycloak-Container");
     /** Wie oft ein Container hochgefahren ist - für den Beleg, dass Zurücksetzen keinen braucht. */
     static int containerStarts;
+
+    private static String ausgelieferteVersion() {
+        Path dockerfile = Path.of("../../deploy/keycloak/Dockerfile");
+        try (Stream<String> zeilen = Files.lines(dockerfile)) {
+            return zeilen.filter(z -> z.startsWith("ARG KEYCLOAK_VERSION="))
+                    .map(z -> z.substring(z.indexOf('=') + 1).strip())
+                    .findFirst()
+                    .orElseThrow(() -> new IllegalStateException("ARG KEYCLOAK_VERSION fehlt in " + dockerfile));
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
 
     @Override
     public void start() {

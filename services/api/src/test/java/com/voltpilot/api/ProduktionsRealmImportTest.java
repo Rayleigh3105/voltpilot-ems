@@ -56,6 +56,8 @@ class ProduktionsRealmImportTest {
 
     private static final Path REALM = Path.of("..", "..", "infra", "prod", "keycloak", "voltpilot-realm.json");
     private static final Path SKRIPT = Path.of("..", "..", "infra", "prod", "keycloak", "live-realm-anmeldung.sh");
+    private static final Path ADMIN_API_SKRIPT =
+            Path.of("..", "..", "infra", "prod", "keycloak", "live-realm-admin-api.sh");
     private static final Path BLATT = Path.of("..", "..", "infra", "prod", "keycloak", "live-realm-import.md");
     private static final Path THEMA = Path.of("..", "..", "deploy", "keycloak", "themes", "voltpilot");
     private static final String ORIGIN = "http://localhost:5173";
@@ -80,11 +82,13 @@ class ProduktionsRealmImportTest {
 
     @Container
     static final GenericContainer<?> KEYCLOAK =
-            new GenericContainer<>(DockerImageName.parse("quay.io/keycloak/keycloak:26.0.5"))
+            new GenericContainer<>(DockerImageName.parse(TestKeycloak.BILD))
                     .withCopyFileToContainer(MountableFile.forHostPath(REALM),
                             "/opt/keycloak/data/import/voltpilot-realm.json")
                     .withCopyFileToContainer(MountableFile.forHostPath(THEMA), "/opt/keycloak/themes/voltpilot")
                     .withCopyFileToContainer(MountableFile.forHostPath(SKRIPT, 0755), "/opt/keycloak/live-realm-anmeldung.sh")
+                    .withCopyFileToContainer(MountableFile.forHostPath(ADMIN_API_SKRIPT, 0755),
+                            "/opt/keycloak/live-realm-admin-api.sh")
                     .withCopyToContainer(Transferable.of(KCADM_MIT_ABBRUCH, 0755), "/opt/keycloak/kcadm-mit-abbruch.sh")
                     .withEnv("KC_BOOTSTRAP_ADMIN_USERNAME", KC_ADMIN)
                     .withEnv("KC_BOOTSTRAP_ADMIN_PASSWORD", KC_ADMIN_PASSWORT)
@@ -132,11 +136,49 @@ class ProduktionsRealmImportTest {
     }
 
     @Test
-    void dasApiServicekontoBekommtWeiterSeinToken() throws Exception {
+    void dasApiServicekontoDarfMitSeinemTokenKontenVerwalten() throws Exception {
+        assertThat(kontenLesenAlsApi()).isEqualTo(200);
+    }
+
+    /** Ein Realm von vor dem Upgrade auf 26.8: das Dienstkonto hat den Scope {@code kc-admin-api} noch nicht. */
+    @Test
+    void dasSkriptGibtEinemBestehendenRealmDieKontoverwaltungDerApiZurueck() throws Exception {
+        String clientId = adminGet("/clients?clientId=voltpilot-api").get(0).path("id").asText();
+        String scopeId = null;
+        for (JsonNode s : adminGet("/client-scopes")) {
+            if ("kc-admin-api".equals(s.path("name").asText())) {
+                scopeId = s.path("id").asText();
+            }
+        }
+        String zuweisung = "/clients/" + clientId + "/default-client-scopes/" + scopeId;
+        assertThat(adminDeleteIn("voltpilot", zuweisung)).isEqualTo(204);
+        try {
+            assertThat(kontenLesenAlsApi()).isEqualTo(401);
+            var vorher = angemeldet("/opt/keycloak/live-realm-admin-api.sh pruefen");
+            assertThat(vorher.getExitCode()).as(vorher.getStdout() + vorher.getStderr()).isEqualTo(1);
+            assertThat(vorher.getStdout()).contains("ABWEICHUNG Client voltpilot-api");
+
+            var lauf = angemeldet("/opt/keycloak/live-realm-admin-api.sh angleichen");
+            assertThat(lauf.getExitCode()).as(lauf.getStdout() + lauf.getStderr()).isZero();
+            assertThat(kontenLesenAlsApi()).isEqualTo(200);
+            var nochmal = angemeldet("/opt/keycloak/live-realm-admin-api.sh angleichen");
+            assertThat(nochmal.getExitCode()).as(nochmal.getStdout() + nochmal.getStderr()).isZero();
+            var danach = angemeldet("/opt/keycloak/live-realm-admin-api.sh pruefen");
+            assertThat(danach.getExitCode()).as(danach.getStdout() + danach.getStderr()).isZero();
+        } finally {
+            // Der importierte Realm gehört allen Tests dieser Klasse.
+            http.send(adminAnfrage("voltpilot", zuweisung).PUT(HttpRequest.BodyPublishers.noBody()).build(),
+                    HttpResponse.BodyHandlers.discarding());
+        }
+    }
+
+    private int kontenLesenAlsApi() throws Exception {
         HttpResponse<String> r = post(tokenUrl(), Map.of("grant_type", "client_credentials",
                 "client_id", "voltpilot-api", "client_secret", API_SECRET));
         assertThat(r.statusCode()).as(r.body()).isEqualTo(200);
-        assertThat(JSON.readTree(r.body()).path("access_token").asText()).isNotBlank();
+        return http.send(HttpRequest.newBuilder(URI.create(basis() + "/admin/realms/voltpilot/users?max=1"))
+                .header("Authorization", "Bearer " + JSON.readTree(r.body()).path("access_token").asText())
+                .GET().build(), HttpResponse.BodyHandlers.ofString()).statusCode();
     }
 
     /**
@@ -172,8 +214,8 @@ class ProduktionsRealmImportTest {
         assertThat(claim(tokenNachher.path("access_token").asText(), "preferred_username")).isEqualTo(neu);
 
         // Der alte Anmeldename meldet nicht mehr an (Keycloak kennt ihn nicht mehr: ungültige
-        // Zugangsdaten, 401), der neue sofort, die E-Mail geht unverändert weiter.
-        assertThat(passwortGrant(alt, passwort).statusCode()).isEqualTo(401);
+        // Zugangsdaten, 400 invalid_grant), der neue sofort, die E-Mail geht unverändert weiter.
+        assertThat(passwortGrant(alt, passwort).statusCode()).isEqualTo(400);
         assertThat(passwortGrant(neu, passwort).statusCode()).isEqualTo(200);
         assertThat(passwortGrant(alt + "@beispiel.invalid", passwort).statusCode())
                 .as("loginWithEmailAllowed bleibt unberührt").isEqualTo(200);
@@ -329,13 +371,34 @@ class ProduktionsRealmImportTest {
         assertThat(kontoAnlegen(name, passwort, false)).isEqualTo(201);
         String id = kontoId(name);
         assertThat(passwortGrant(name, passwort).statusCode()).isEqualTo(200);
-        assertThat(passwortGrant(name, "falsches-Passwort-123").statusCode()).isEqualTo(401);
+        assertThat(passwortGrant(name, "falsches-Passwort-123").statusCode()).isEqualTo(400);
 
         JsonNode anmeldungen = adminGet("/events?user=" + id + "&max=50");
         assertThat(anmeldungen.findValuesAsText("type")).contains("LOGIN", "LOGIN_ERROR");
 
         JsonNode adminEreignisse = adminGet("/admin-events?resourceTypes=USER&operationTypes=CREATE&max=200");
         assertThat(adminEreignisse.findValuesAsText("resourcePath")).contains("users/" + id);
+    }
+
+    /**
+     * Unser {@code template.ftl} ersetzt das von keycloak.v2, die Skripte darin gehören aber Keycloak. Benennt eine
+     * neue Version eine Funktion um, lädt die Datei weiter und nur die Prüfung der Anmelde-Sitzung fällt still aus.
+     */
+    @Test
+    void jedeFunktionDieDieAnmeldeseiteImportiertGibtEsInDiesemKeycloak() throws Exception {
+        String seite = http.send(HttpRequest.newBuilder(URI.create(anmeldeUrl())).GET().build(),
+                HttpResponse.BodyHandlers.ofString()).body();
+        Matcher importe = Pattern.compile("import \\{ (\\w+) \\} from \"([^\"]+)\"").matcher(seite);
+        List<String> gefunden = new ArrayList<>();
+        while (importe.find()) {
+            HttpResponse<String> modul = http.send(HttpRequest.newBuilder(URI.create(basis() + importe.group(2)))
+                    .GET().build(), HttpResponse.BodyHandlers.ofString());
+            assertThat(modul.statusCode()).as(importe.group(2)).isEqualTo(200);
+            assertThat(modul.body()).as(importe.group(2))
+                    .containsPattern("export (async )?function " + importe.group(1) + "\\(");
+            gefunden.add(importe.group(1));
+        }
+        assertThat(gefunden).contains("startSessionPolling", "checkAuthSession");
     }
 
     /**
@@ -734,7 +797,7 @@ class ProduktionsRealmImportTest {
             String bedingung = "";
             if (e.hasNonNull("authenticationConfig")) {
                 JsonNode c = adminGetIn(realm, "/authentication/config/" + e.path("authenticationConfig").asText());
-                bedingung = c.path("alias").asText() + ":" + c.path("config");
+                bedingung = c.path("config").toString();
             }
             bild.add(e.path("level").asText() + "|" + e.path("index").asText() + "|"
                     + e.path("requirement").asText() + "|" + e.path("providerId").asText() + "|"

@@ -13,5 +13,5 @@ Ausgelagert aus `AGENTS.md` am 05.09.2026 (Abschnitt Nr. 2).
 | Timeseries + master data | TimescaleDB (one Postgres instance) | timescale/timescaledb 2.17.2-pg16 |
 | MQTT broker | EMQX | 5.8.3 |
 | Event log | Redpanda (Kafka API) | v24.2.7 |
-| Auth (OIDC) | Keycloak | 26.0.5 |
+| Auth (OIDC) | Keycloak | 26.8.3 |
 
