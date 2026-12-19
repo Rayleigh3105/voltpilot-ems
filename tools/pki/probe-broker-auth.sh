@@ -171,7 +171,7 @@ check "management API refuses a call without login" \
 check "the Prometheus endpoint answers over HTTPS without a login" \
   grep -q '^emqx_delivery_dropped_queue_full' <<<"$(https "https://$BROKER_NAME/api/v5/prometheus/stats")"
 TOKEN=$(printf '{"username":"vp_reload","password":"%s"}' "$RELPW" \
-  | https -X POST "https://$BROKER_NAME/api/v5/login" -H 'content-type: application/json' --data-binary @- | sed -n 's/.*"token":"\([^"]*\)".*/\1/p')
+  | https -X POST "https://$BROKER_NAME/api/v5/login" -H 'content-type: application/json' --data-binary @- | sed -n 's/.*"token":"\([^"]*\)".*/\1/p') || true
 check "dashboard user vp_reload (api) can log in and read the authz sources over HTTPS" \
   [ "$(https -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $TOKEN" "https://$BROKER_NAME/api/v5/authorization/sources")" = 200 ]
 
