@@ -37,6 +37,9 @@ Datenbank-Testklassen in `services/api` nehmen `new TestDatenbank()` statt `new 
 Jede Klasse bekommt in einem je JVM geteilten Container eine frische Datenbank und frische Rollen bzw. einen frisch importierten Realm; weitere eigene Datenbanken über `getJdbcUrl(name)`.
 Ein voller Lauf nur mit `classpath:db/migration` über `POSTGRES.migriere(...)` kommt aus einer Vorlage; die Dev-Saat `db/dev` und Läufe mit `target` nie, weil ihre Zeilen an `now()` hängen.
 Schreibt eine neue Migration `now()` in eine Zeile, schlägt `vorlageIstDieselbeDatenbankWieEinVollerLauf` an: dann prüfen, ob ein Test vom Alter des Werts abhängt, bevor er in `ZEITPUNKT_DER_MIGRATION` darf.
+Der TimescaleDB-Scheduler der Testdatenbank läuft sofort: wer einen Stand vorher und nachher vergleicht, ruft vor der ersten Messung `POSTGRES.haltHintergrundJobsAn()`; das gilt auch für Jobs, die eine spätere Migration anlegt oder wieder einschaltet (`alter_job … scheduled => false` nicht).
+Schreibt ein neuer Job auch auf einer leeren Datenbank einen eigenen Stand fort, schlägt `einLaufDerHintergrundJobsAendertDenAbdruckNicht` an: seine Tabelle gehört dann in `STAND_DER_HINTERGRUND_JOBS` und in `Bestandsschutz.HINTERGRUND_ZWISCHENSPEICHER`.
+Ein Test über die Wirkung EINER Migration migriert bis zu ihr (`target(VERSION)`), nicht bis zum neuesten Stand: was spätere Migrationen umbauen, ist nicht ihre Zusage.
 Je Testlauf gibt es EINEN Startversuch je geteiltem Container (`EinmalStart`; je `withCommand`-Befehl bei der Datenbank): scheitert er, scheitern alle späteren Container-Klassen sofort mit Zeitpunkt und Ursache des einen Versuchs - Nachtlauf #715 riss sonst mit wiederholten 5-Minuten-Wartezeiten die Job-Zeitgrenze, und der Abbruch ließ den CI-Fehlerbericht aus.
 Lokal heißt das: nach einem Docker-Schluckauf den Lauf neu starten, mitten im Lauf erholt sich nichts.
 

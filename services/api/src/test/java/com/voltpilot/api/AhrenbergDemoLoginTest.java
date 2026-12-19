@@ -42,13 +42,22 @@ class AhrenbergDemoLoginTest {
     void dasRealmIstGueltigesJsonUndKenntDenLoginAhrenberg() throws Exception {
         JsonNode realm = new ObjectMapper().readTree(REALM.toFile());
 
-        List<String> namen = new ArrayList<>();
-        realm.path("users").forEach(u -> namen.add(u.path("username").asText()));
-        // service-account-voltpilot-tunnel-dienst kam mit der Fernwartung (PR #1458) in den lokalen Realm,
-        // service-account-voltpilot-werkstatt-dienst mit der Werkstatt-Automatik (V1, Freigabe in der API).
-        assertThat(namen).containsExactly("service-account-voltpilot-release-publisher",
-                "service-account-voltpilot-tunnel-dienst", "service-account-voltpilot-werkstatt-dienst",
-                "service-account-voltpilot-api", "admin", "demo", "demo2", "ahrenberg",
+        // Die Logins von Menschen stehen hier vollständig. Ein Dienstkonto gehört zu seinem Client und kommt
+        // mit dessen Dienst dazu; als solches gilt nur, was an einem Client mit Dienstkonto hängt und kein
+        // Passwort trägt - jeder andere Benutzer ist ein Login und fällt in der Liste auf.
+        List<String> dienstClients = new ArrayList<>();
+        realm.path("clients").forEach(c -> {
+            if (c.path("serviceAccountsEnabled").asBoolean()) {
+                dienstClients.add(c.path("clientId").asText());
+            }
+        });
+        List<String> logins = new ArrayList<>();
+        realm.path("users").forEach(u -> {
+            if (!dienstClients.contains(u.path("serviceAccountClientId").asText()) || u.has("credentials")) {
+                logins.add(u.path("username").asText());
+            }
+        });
+        assertThat(logins).containsExactly("admin", "demo", "demo2", "ahrenberg",
                 "jonas", "ines", "peter", "murat", "claudia", "partner-brunner", "support-voss");
 
         JsonNode a = benutzer(realm, "ahrenberg");

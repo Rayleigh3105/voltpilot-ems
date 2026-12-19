@@ -29,7 +29,8 @@ import org.testcontainers.junit.jupiter.Testcontainers;
  * Speicherplatz Datenebene). Belegt wird:
  * <ul>
  *   <li>Die Migration ersetzt die 90-Tage-Regel durch genau eine 30-Tage-Regel; ein zweiter Lauf ändert nichts.
- *       Die Regel von {@code device_measurement_sample} bleibt bei 90 Tagen.
+ *       Die Regel von {@code device_measurement_sample} bleibt dabei bei 90 Tagen (ihre Frist auf dem neuesten
+ *       Stand prüft {@code DataRetentionPolicyTest}).
  *   <li>Der Löschlauf entfernt alte Rohwerte, die Verdichtungen 15 min / 1 h / 1 Tag bleiben Zeile für Zeile.
  *       Auch ein Refresh nach dem Löschen, mit einem Fenster weit über die Grenze hinaus, leert keine.
  *   <li>Die Tagesansichten (Anlagen-Historie, Entitäts-Verlauf mit v1/v2-Naht, Entitäts-Energie) zeigen nach dem
@@ -68,7 +69,8 @@ class TelemetryV2DreissigTageTest {
         assertThat(fristen("telemetry_v2")).containsExactly("90 days");
         assertThat(fristen("device_measurement_sample")).containsExactly("90 days");
 
-        flyway().load().migrate();
+        // Nur bis zu dieser Migration: spätere dürfen die Löschregeln umbauen (V20261216100000 tut es).
+        flyway().target(VERSION).load().migrate();
 
         assertThat(angewandt(VERSION)).isTrue();
         assertThat(fristen("telemetry_v2")).containsExactly("30 days");

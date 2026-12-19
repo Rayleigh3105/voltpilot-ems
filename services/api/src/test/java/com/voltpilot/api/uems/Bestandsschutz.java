@@ -57,13 +57,16 @@ final class Bestandsschutz {
     static final String KATALOG_METADATEN = "measurement_catalog_point_metadata";
 
     /**
-     * Tabellen, die ein TimescaleDB-Job im Hintergrund aus anderen Tabellen neu rechnet - kein Bestand,
-     * sondern ein Zwischenspeicher: {@code schedule_savings_1d_job} (V20261105090000, stündlich) füllt die
-     * Sparzeile je Anlage und Tag aus {@code schedule}. Der Job läuft, sobald der Scheduler der Datenbank
-     * anläuft (im Testcontainer gut eine Minute nach dem Start) - mitten in einem Vergleich hinge das
-     * Ergebnis also an der Uhr, nicht am Paket. Gemessen bleibt seine Quelle {@code schedule}.
+     * Tabellen, die ein TimescaleDB-Job im Hintergrund fortschreibt - kein Bestand, sondern ein Zwischenspeicher
+     * oder der Stand des Jobs: {@code schedule_savings_1d_job} (V20261105090000, stündlich) füllt die Sparzeile je
+     * Anlage und Tag aus {@code schedule}; {@code device_measurement_rollup_job} (V20261216110000, alle fünf
+     * Minuten) rückt in {@code device_measurement_rollup_lauf} je Stufe seinen Eingangs-Zeiger vor, dessen zwei
+     * Startzeilen seine Migration anlegt. Der Scheduler der Testdatenbank läuft sofort - mitten in einem Vergleich
+     * hinge das Ergebnis also an der Uhr, nicht am Paket. Gemessen bleiben die Quellen {@code schedule} und
+     * {@code device_measurement_sample} und die Verdichtungen {@code device_measurement_rollup_5m/_15m}.
      */
-    static final List<String> HINTERGRUND_ZWISCHENSPEICHER = List.of("schedule_savings_1d", "schedule_savings_1d_state");
+    static final List<String> HINTERGRUND_ZWISCHENSPEICHER = List.of("schedule_savings_1d", "schedule_savings_1d_state",
+            "device_measurement_rollup_lauf");
 
     /**
      * Tabellen, deren EIGENE spätere Migration allen Bestandskunden einen Startwert anlegt - kein
@@ -205,7 +208,7 @@ final class Bestandsschutz {
             assertThat(abweichungen(vorher, fingerabdruck(db, ausnahmen))).as("neue Tabelle mit Inhalt")
                     .containsExactly("bestandsschutz_probe: neue Tabelle mit Inhalt");
         });
-        // Der Zwischenspeicher des Hintergrund-Jobs, so beschrieben wie der Job ihn schreibt: kein Unterschied.
+        // Was die Hintergrund-Jobs fortschreiben, so beschrieben wie sie es schreiben: kein Unterschied.
         tx.executeWithoutResult(status -> {
             status.setRollbackOnly();
             if (!Boolean.TRUE.equals(db.queryForObject(
@@ -218,6 +221,18 @@ final class Bestandsschutz {
             db.update("INSERT INTO schedule_savings_1d (site_id, day, tenant_id, savings_eur) "
                     + "SELECT id, DATE '2026-01-31', tenant_id, 1.5 FROM site ON CONFLICT (site_id, day) DO NOTHING");
             assertThat(abweichungen(vorher, fingerabdruck(db, ausnahmen))).as("Lauf des Hintergrund-Jobs").isEmpty();
+        });
+        tx.executeWithoutResult(status -> {
+            status.setRollbackOnly();
+            if (!Boolean.TRUE.equals(db.queryForObject(
+                    "SELECT to_regclass('device_measurement_rollup_lauf') IS NOT NULL", Boolean.class))) {
+                return; // eine Schemafassung vor dem Zeiger - dann gibt es nichts zu proben
+            }
+            Map<String, String> vorher = fingerabdruck(db, ausnahmen);
+            assertThat(db.update("UPDATE device_measurement_rollup_lauf SET eingang_bis = eingang_bis "
+                    + "+ interval '1 hour', geaendert_am = now()")).as("ein Zeiger je Stufe").isEqualTo(2);
+            assertThat(abweichungen(vorher, fingerabdruck(db, ausnahmen))).as("vorgerückter Eingangs-Zeiger")
+                    .isEmpty();
         });
         // Die Katalog-Metadaten je Laufzeitstand, auf der echten Tabelle (UEMS AP-05 IP-6b): ein neuer Stand
         // ist keine Abweichung, eine Zeile mehr an einem bestehenden Stand schon.

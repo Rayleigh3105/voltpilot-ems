@@ -95,14 +95,11 @@ class UemsBewertungBestandsschutzTest {
         root = new JdbcTemplate(ds(POSTGRES.getUsername(), POSTGRES.getPassword()));
         flyway().target(letzteFassungVor(ERSTE_AP16)).load().migrate();
         bestand();
-        root.queryForList("SELECT alter_job(job_id, scheduled => false) FROM timescaledb_information.jobs "
-                + "WHERE job_id >= 1000");
+        POSTGRES.haltHintergrundJobsAn();
         vorher = Bestandsschutz.fingerabdruck(root, List.of());
         berichtVorher = Bestandsschutz.inhalt(root, "bericht", null);
 
         flyway().load().migrate();
-        root.queryForList("SELECT alter_job(job_id, scheduled => false) FROM timescaledb_information.jobs "
-                + "WHERE job_id >= 1000");
         nachher = Bestandsschutz.fingerabdruck(root, List.of());
     }
 
