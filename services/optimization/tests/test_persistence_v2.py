@@ -165,9 +165,10 @@ def test_shadow_persists_consumer_slots_only_for_the_flagged_site(monkeypatch):
         v2_publisher=v2_pub,
         v2_repository=v2_repo,
     )
-    # Loader consulted ONLY for the flagged site (the unflagged one never
-    # reaches the shadow path at all).
-    assert calls == [flagged.site_id]
+    # With the controllable-loads switch on, every site is asked for its
+    # consumers (a Basis home has none in the site list); only the flagged
+    # site has any, so only it is persisted and published below.
+    assert sorted(calls) == sorted(s.site_id for s in sites)
     # Persisted: the run + the heater's full slot grid.
     assert len(v2_repo.plans) == 1
     stored = v2_repo.plans[0]
