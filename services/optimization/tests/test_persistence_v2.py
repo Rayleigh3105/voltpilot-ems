@@ -122,6 +122,9 @@ def test_shadow_persists_consumer_slots_only_for_the_flagged_site(monkeypatch):
 
     sites = [make_site(), make_site()]
     monkeypatch.setattr(engine, "load_battery_sites", lambda dsn: sites)
+    # No consumer-only homes beside the two battery sites; without this the
+    # extra read fails on the placeholder DSN and only the fail-soft hides it.
+    monkeypatch.setattr(engine, "load_verbraucher_sites", lambda dsn: [])
     monkeypatch.setattr(
         engine,
         "gather_inputs",
@@ -166,8 +169,8 @@ def test_shadow_persists_consumer_slots_only_for_the_flagged_site(monkeypatch):
         v2_repository=v2_repo,
     )
     # With the controllable-loads switch on, every site is asked for its
-    # consumers (a Basis home has none in the site list); only the flagged
-    # site has any, so only it is persisted and published below.
+    # consumers; only the flagged site has any, so only it is persisted and
+    # published below.
     assert sorted(calls) == sorted(s.site_id for s in sites)
     # Persisted: the run + the heater's full slot grid.
     assert len(v2_repo.plans) == 1
