@@ -34,6 +34,7 @@ public class EnergieeinsatzController {
     }
 
     /** Recht: {@code energieeinsatz.ansehen}; sichtbar über die Messstellen des Prozesses. */
+    @ModulLesen(value = "energiemanagement", verlauf = true)
     @GetMapping
     public Liste liste(@RequestParam(required = false) UUID prozess) { return dienst.liste(prozess); }
 
@@ -42,6 +43,7 @@ public class EnergieeinsatzController {
     public Vorschlaege vorschlaege() { return dienst.vorschlaege(); }
 
     /** Recht: {@code energieeinsatz.ansehen}; außerhalb dieselbe 404 wie unbekannt. */
+    @ModulLesen(value = "energiemanagement", verlauf = true)
     @GetMapping("/{id}")
     public Einsatz einer(@PathVariable UUID id) { return dienst.einer(id); }
 

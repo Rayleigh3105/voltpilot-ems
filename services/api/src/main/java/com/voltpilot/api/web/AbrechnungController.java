@@ -68,6 +68,7 @@ public class AbrechnungController {
     }
 
     /** Alle gespeicherten Prüfungen der Anlage („Frühere Prüfungen"), der jüngste Zeitraum zuerst. */
+    @ModulLesen(value = "messstellen-berichte", verlauf = true)
     @GetMapping("/pruefungen")
     public List<PruefungDto> pruefungen(@PathVariable UUID siteId) {
         site(siteId);
@@ -75,6 +76,7 @@ public class AbrechnungController {
     }
 
     /** Die Prüfung genau dieses Zeitraums; 204 ohne Eintrag. */
+    @ModulLesen(value = "messstellen-berichte", verlauf = true)
     @GetMapping("/pruefung")
     public ResponseEntity<PruefungDto> pruefung(@PathVariable UUID siteId,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate von,

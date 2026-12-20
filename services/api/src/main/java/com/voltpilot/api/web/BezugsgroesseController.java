@@ -80,12 +80,14 @@ public class BezugsgroesseController {
     }
 
     /** Recht: {@code messwerte.ansehen} (AP-09 §4.11 „Bezugsgrößen und Werte … ansehen“). Archivierte eingeschlossen. */
+    @ModulLesen(value = "messstellen-berichte", verlauf = true)
     @GetMapping
     public BezugsgroesseDto.Liste alle() {
         return bezugsgroessen.alle();
     }
 
     /** Recht: {@code messwerte.ansehen}. */
+    @ModulLesen(value = "messstellen-berichte", verlauf = true)
     @GetMapping("/{id}")
     public BezugsgroesseDto.Bezugsgroesse eine(@PathVariable UUID id) {
         return bezugsgroessen.eine(id);
@@ -147,6 +149,7 @@ public class BezugsgroesseController {
      * {@code periode_art}, {@code von} und {@code bis} (Tage, der letzte einschließlich) zusätzlich der Wert je
      * Periode am Stichtag = dem letzten Tag der Periode (E17) mit den Übergängen als Kennzeichen (S3).
      */
+    @ModulLesen(value = "messstellen-berichte", verlauf = true)
     @GetMapping("/{id}/stammdatum")
     public BezugsgroesseDto.Stammdatum stammdatum(@PathVariable UUID id,
             @RequestParam(name = "periode_art", required = false) String periodeArt,

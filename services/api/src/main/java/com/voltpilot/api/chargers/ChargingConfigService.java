@@ -434,12 +434,21 @@ public class ChargingConfigService {
 
     /**
      * Nach dem Anfang oder Ende eines Moduls (VOE-156): dasselbe retained Dokument noch einmal, der Publisher setzt die
-     * Regeln zurück. Eine Anlage ohne Ladepark-Box hat nichts, was gelten könnte.
+     * Regeln zurück. Eine Anlage ohne Ladepark-Box hat nichts, was gelten könnte; eine, für die das Portal nie etwas zum
+     * Laden gespeichert hat, bekommt kein Dokument - dessen leere Listen nähmen der Box ihren lokal gepflegten Vorrang.
      */
     public boolean regelnNeuSenden(UUID tenantId, UUID siteId) {
         boolean keineBox = verteilung(siteId).isEmpty()
                 && zielBoxen(configs.deviceIds(siteId), configs.deviceIdsWithChargePoints(siteId)).isEmpty();
-        return publisher.getIfAvailable() == null || keineBox || republishForSite(tenantId, siteId);
+        return publisher.getIfAvailable() == null || keineBox || !hatEinrichtung(siteId)
+                || republishForSite(tenantId, siteId);
+    }
+
+    private boolean hatEinrichtung(UUID siteId) {
+        ChargingConfigDto c = configs.forSite(siteId);
+        List<VehicleProfileDto> fahrzeuge = vehicleProfiles(siteId);
+        return c.updatedAt() != null || !c.priorityChargePointIds().isEmpty() || !c.chargePoints().isEmpty()
+                || !c.removedChargePointIds().isEmpty() || !c.wallboxes().isEmpty() || (fahrzeuge != null && !fahrzeuge.isEmpty());
     }
 
     private boolean pushResult(UUID tenantId, UUID siteId, ChargingConfigDto config) {

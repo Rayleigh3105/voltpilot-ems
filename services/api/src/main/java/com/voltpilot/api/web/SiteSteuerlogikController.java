@@ -67,6 +67,7 @@ public class SiteSteuerlogikController {
     }
 
     /** Recht: lesend wie die Steuerung der Anlage - die scharfen Logiken als Karten, mit dem Recht des Aufrufers. */
+    @ModulLesen(value = "individuell", verlauf = true)
     @GetMapping
     public SteuerlogikDto.Karten karten(@PathVariable UUID siteId) {
         geltungsbereich.requireSite(siteId);

@@ -89,6 +89,7 @@ public class KennzahlController {
      * (Konzept Auswerten a1, PR1) legt an jede nicht archivierte Kennzahl mit Monatswerten ihre Auswertung - Urteil des
      * letzten abgeschlossenen Monats, zwölf Monate, Vorjahr, Energieziel; ein anderer Wert ist 400 {@code anfrage_ungueltig}.
      */
+    @ModulLesen(value = "messstellen-berichte", verlauf = true)
     @GetMapping
     public KennzahlDto.Liste alle(@RequestParam(required = false) String mit) {
         return auswertung.liste(mit);
@@ -134,6 +135,7 @@ public class KennzahlController {
      * an eine nicht archivierte Kennzahl mit Monatswerten dieselbe Auswertung wie die Liste; ein anderer Wert ist 400
      * {@code anfrage_ungueltig}.
      */
+    @ModulLesen(value = "messstellen-berichte", verlauf = true)
     @GetMapping("/{id}")
     public KennzahlDto.Kennzahl eine(@PathVariable UUID id, @RequestParam(required = false) String mit) {
         return auswertung.eine(id, mit);

@@ -401,6 +401,29 @@ class SteuerwegGeraeteApiTest {
                 + "'active'", Integer.class, w.stab())).isEqualTo(1);
     }
 
+    /** VOE-156: eine übernommene Steuerart folgt ihrem Gerät (Pumpe: Regel-Modul), der Heizstab der Basis Zuhause. */
+    @Test
+    void uebernommeneLogikenDerGeraeteFolgenDemPaket() throws Exception {
+        Welt w = welt(BoxArt.DOCKER);
+        assertThat(als(w, "kundenadministrator", post(w.weg() + "/mitlauf")).status()).isEqualTo(200);
+        assertThat(als(w, "kundenadministrator", post(w.weg() + "/uebernehmen")).status()).isEqualTo(200);
+        when(einstellungen.durchsetzung()).thenReturn(true);
+
+        imPaket(w, "B2C");
+        assertThat(logiken(letzterSatz(w))).containsExactly(w.logikStab().toString());
+        imPaket(w, "CI");
+        assertThat(logiken(letzterSatz(w))).isEmpty();
+        root.update("INSERT INTO tenant_modul (tenant_id, modul, gebucht_ab, gebucht_von) VALUES (?, "
+                + "'weitere-geraete-regeln', (now() AT TIME ZONE 'Europe/Berlin')::date - 1, 'test')", w.mandant());
+        imPaket(w, "CI");
+        assertThat(logiken(letzterSatz(w))).containsExactlyInAnyOrder(w.logikStab().toString(),
+                w.logikPumpe().toString());
+    }
+
+    private static List<String> logiken(JsonNode satz) {
+        return steuerlogik(satz).stream().map(a -> a.path("flow_id").asText()).toList();
+    }
+
     private void imPaket(Welt w, String segment) {
         root.update("UPDATE tenant SET segment = ? WHERE id = ?", segment, w.mandant());
         sperre.vergessen();

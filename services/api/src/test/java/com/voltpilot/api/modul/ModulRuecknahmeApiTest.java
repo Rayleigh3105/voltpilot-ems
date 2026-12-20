@@ -11,6 +11,7 @@ import static org.mockito.Mockito.when;
 
 import com.voltpilot.api.TestDatenbank;
 import com.voltpilot.api.admin.KeycloakAdminClient;
+import com.voltpilot.api.chargers.ChargingConfigService;
 import com.voltpilot.api.entities.EntityRegistryService;
 import com.voltpilot.api.flows.FlowActivationService;
 import java.time.LocalDate;
@@ -27,6 +28,7 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
@@ -135,6 +137,23 @@ class ModulRuecknahmeApiTest {
 
         laeufer.einmal();
         verify(registry).pushRegistryBestEffort(site); // genau einmal, der Stand ist gemerkt
+    }
+
+    /** Die Lade-Konfiguration gehört zur Rücknahme; ging sie nicht hinaus, wiederholt der nächste Takt. */
+    @Test
+    void dieLadeKonfigurationGehtMitUndWirdBeiFehlschlagWiederholt() {
+        ChargingConfigService laden = mock(ChargingConfigService.class);
+        when(laden.regelnNeuSenden(any(UUID.class), any(UUID.class))).thenReturn(true);
+        ModulRuecknahmeLaeufer laeufer = laeufer();
+        ReflectionTestUtils.invokeMethod(laeufer, "setLaden", provider(laden));
+        laeufer.einmal();
+        verify(laden).regelnNeuSenden(tenant, site);
+
+        when(laden.regelnNeuSenden(tenant, site)).thenReturn(false);
+        buchen("ladepark", heute(), null);
+        assertThat(laeufer.einmal()).isZero();
+        when(laden.regelnNeuSenden(tenant, site)).thenReturn(true);
+        assertThat(laeufer.einmal()).isEqualTo(1);
     }
 
     @Test

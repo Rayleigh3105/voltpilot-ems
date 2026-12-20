@@ -55,6 +55,7 @@ public class StummschaltungController {
         return ResponseEntity.status(org.springframework.http.HttpStatus.CREATED).body(dto);
     }
 
+    @ModulLesen(value = "alarme", verlauf = true)
     @GetMapping
     public List<Dto> aktive() {
         return dienst.aktive(Instant.now()).stream().map(Dto::aus).toList();

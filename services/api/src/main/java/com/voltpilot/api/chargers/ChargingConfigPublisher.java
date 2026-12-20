@@ -94,9 +94,16 @@ public class ChargingConfigPublisher {
         this.modulSperre = modulSperre;
     }
 
+    /**
+     * Ein Rang für alle, unter dem Speicher (Rang 1): die Box liest einen fehlenden Rang als „keine Aussage" und behielte
+     * die alte Reihenfolge. Ein {@code min_kw} lässt sich über diesen Vertrag nicht zurücksetzen (die Box übernimmt nur
+     * Werte über 0); unter „schnell" hebt es nur die kleinste Startleistung.
+     */
+    private static final int RANG_OHNE_REIHENFOLGE = 2;
+
     private static AllowedChargePointDto ohneRegeln(AllowedChargePointDto cp) {
         return new AllowedChargePointDto(cp.chargePointId(), cp.label(), cp.ratedKw(), cp.connectors(), "schnell",
-                null, cp.connection(), null, cp.addedAt(), cp.addedBy(), false);
+                null, cp.connection(), RANG_OHNE_REIHENFOLGE, cp.addedAt(), cp.addedBy(), false);
     }
 
     /** Das Konfigurations-Topic eines Geräts (v2/#-Teilbaum, D-2). */
@@ -155,6 +162,9 @@ public class ChargingConfigPublisher {
             storagePriority = "speicher_vor_auto";
             storageRank = 1;
             vehicleProfiles = List.of();
+            wallboxes = wallboxes == null ? null : wallboxes.stream()
+                    .map(w -> new WallboxDto(w.entityId(), w.label(), w.ratedKw(), w.minKw(), RANG_OHNE_REIHENFOLGE))
+                    .toList();
             chargePoints = chargePoints == null ? null
                     : chargePoints.stream().map(ChargingConfigPublisher::ohneRegeln).toList();
         }

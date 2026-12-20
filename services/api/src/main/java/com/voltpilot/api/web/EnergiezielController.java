@@ -63,6 +63,7 @@ public class EnergiezielController {
      * Recht: {@code verbesserung.ansehen} (Zaun über Kennzahl und Standort). Das Register; {@code kennzahl} (ID) und
      * {@code zustand} ({@code offen · bewertet · beendet}) filtern.
      */
+    @ModulLesen(value = "energiemanagement", verlauf = true)
     @GetMapping
     public EnergiezielDto.Liste liste(@RequestParam(required = false) String kennzahl,
             @RequestParam(required = false) String zustand, HttpServletRequest anfrage) {
@@ -84,6 +85,7 @@ public class EnergiezielController {
     }
 
     /** Recht: {@code verbesserung.ansehen}. Das Energieziel mit Verlauf; außerhalb der Sicht 404. */
+    @ModulLesen(value = "energiemanagement", verlauf = true)
     @GetMapping("/{id}")
     public EnergiezielDto.Energieziel eines(@PathVariable UUID id) {
         return ziele.eines(id);

@@ -76,6 +76,7 @@ public class SiteSteuerlogikBearbeitenController {
     // --- Lesen ---------------------------------------------------------------------------------------------------
 
     /** Recht: lesend wie die Steuerung der Anlage - die Logiken der Anlage im Überblick, mit dem Recht des Aufrufers. */
+    @ModulLesen(value = "individuell", verlauf = true)
     @GetMapping("/logiken")
     public SteuerlogikDto.Logiken logiken(@PathVariable UUID siteId) {
         geltungsbereich.requireSite(siteId);
@@ -102,6 +103,7 @@ public class SiteSteuerlogikBearbeitenController {
     }
 
     /** Recht: lesend wie die Steuerung der Anlage - eine Logik mit Fassungen, Anfragen, Werten und Lauf. */
+    @ModulLesen(value = "individuell", verlauf = true)
     @GetMapping("/{logikId}")
     public SteuerlogikDto.LogikAnsicht logik(@PathVariable UUID siteId, @PathVariable UUID logikId) {
         geltungsbereich.requireSite(siteId);

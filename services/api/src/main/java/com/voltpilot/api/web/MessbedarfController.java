@@ -28,6 +28,7 @@ public class MessbedarfController {
                 .disable(com.fasterxml.jackson.databind.MapperFeature.ALLOW_COERCION_OF_SCALARS);
     }
     /** Recht: {@code energieeinsatz.ansehen}; verworfene Bedarfe bleiben lesbar. */
+    @ModulLesen(value = "energiemanagement", verlauf = true)
     @GetMapping public Liste liste(@PathVariable("id") UUID einsatzId) { return dienst.liste(einsatzId); }
     /** Recht: {@code energieeinsatz.verwalten}. */
     @PostMapping @Recht(value="energieeinsatz.verwalten",ziel=RechtZiel.UNTERNEHMEN)

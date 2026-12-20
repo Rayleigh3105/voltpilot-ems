@@ -122,12 +122,6 @@ public class SiteChargingConfigController {
         return service.read(siteId);
     }
 
-    /**
-     * Zwei Rechte in EINEM Rumpf (AP-03 IP-7): die Anschlussgrenze ist Rahmen ({@code grenze.eintragen} —
-     * Kundenadministrator, Unterstützer ab „Einrichten"), Reihenfolge und Quellen-Wahl sind Betrieb
-     * ({@code betriebsweise.aendern} — auch Bedienberechtigt). Der Interceptor prüft vor, ob eines davon irgendwo
-     * gilt; hier wird jedes Feld, das der Rumpf wirklich trägt, an der Anlage geprüft.
-     */
     private ModulSperre modulSperre;
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
@@ -135,6 +129,12 @@ public class SiteChargingConfigController {
         this.modulSperre = modulSperre;
     }
 
+    /**
+     * Zwei Rechte in EINEM Rumpf (AP-03 IP-7): die Anschlussgrenze ist Rahmen ({@code grenze.eintragen} —
+     * Kundenadministrator, Unterstützer ab „Einrichten"), Reihenfolge und Quellen-Wahl sind Betrieb
+     * ({@code betriebsweise.aendern} — auch Bedienberechtigt). Der Interceptor prüft vor, ob eines davon irgendwo
+     * gilt; hier wird jedes Feld, das der Rumpf wirklich trägt, an der Anlage geprüft.
+     */
     @PutMapping("/charging-config")
     @Recht(value = {"grenze.eintragen", "betriebsweise.aendern"}, ziel = RechtZiel.DIENST)
     @ModulZiel(ZielArt.WALLBOX)

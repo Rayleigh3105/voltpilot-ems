@@ -5,6 +5,7 @@ import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 
@@ -247,6 +248,75 @@ class ModulGateApiTest {
         }
     }
 
+    /** Gespeicherte Nachweise bleiben nach dem Ende lesbar, auch wo die Klasse das laufende Modul verlangt. */
+    @Test
+    void gespeicherteNachweiseBleibenNachDemEndeLesbarRechnungenNicht() throws Exception {
+        List<String[]> verlauf = List.of(
+                new String[] {s(zuhause, "/abrechnung/pruefungen"), "messstellen-berichte"},
+                new String[] {"/api/v1/massnahmen", "energiemanagement"},
+                new String[] {s(zuhause, "/direktvermarktung"), "erzeuger-vermarktung"});
+        for (String[] r : verlauf) {
+            assertGesperrt(get(r[0]), zuhause, r[1]);
+            buchen(zuhause, r[1], heute().minusDays(30), heute().minusDays(5));
+            assertThat(code(get(r[0]), zuhause)).as(r[0]).isNotEqualTo("modul_nicht_gebucht");
+        }
+        assertGesperrt(get(s(zuhause, "/abrechnung?von=2026-01-01&bis=2026-01-31")), zuhause, "messstellen-berichte");
+    }
+
+    // ------------------------------------------------------------------------------- Regeln in einem freien Rumpf
+
+    /** Die Anschlussgrenze ist Schutz und frei; Reihenfolge und Quellen-Wahl sind Ladepark. */
+    @Test
+    void ladeRegelnBrauchenDenLadeparkDieAnschlussgrenzeNicht() throws Exception {
+        String pfad = s(industrie, "/charging-config");
+        assertThat(codeMit(put(pfad), "{\"gridLimitKw\":40}", industrie)).isNotEqualTo("modul_nicht_gebucht");
+        assertThat(codeMit(put(pfad), "{\"surplusPolicy\":\"nur_sonne\"}", industrie)).isEqualTo("modul_nicht_gebucht");
+        buchen(industrie, "ladepark", heute(), null);
+        assertThat(codeMit(put(pfad), "{\"surplusPolicy\":\"nur_sonne\"}", industrie))
+                .isNotEqualTo("modul_nicht_gebucht");
+    }
+
+    @Test
+    void speicherDarfAushelfenIstEineRegelAmGeraet() throws Exception {
+        String rumpf = "{\"allowStorageDischarge\":true}";
+        assertThat(codeMit(patch(s(industrie, "/consumers/" + industrie.heizstab())), rumpf, industrie))
+                .isEqualTo("modul_nicht_gebucht");
+        assertThat(codeMit(patch(s(zuhause, "/consumers/" + zuhause.heizstab())), rumpf, zuhause))
+                .isNotEqualTo("modul_nicht_gebucht");
+    }
+
+    @Test
+    void eineAnwendungEinschaltenBrauchtIhrModulAusschaltenNicht() throws Exception {
+        String pfad = s(zuhause, "/profiles");
+        String an = "{\"profile\":\"speicher-fahrplan\",\"state\":\"an\"}";
+        assertThat(codeMit(put(pfad), an, zuhause)).isEqualTo("modul_nicht_gebucht");
+        assertThat(codeMit(put(pfad), an.replace("\"an\"", "\"aus\""), zuhause)).isNotEqualTo("modul_nicht_gebucht");
+        buchen(zuhause, "speicher-fahrplan", heute(), null);
+        assertThat(codeMit(put(pfad), an, zuhause)).isNotEqualTo("modul_nicht_gebucht");
+    }
+
+    @Test
+    void dieReihenfolgeGehoertZumPaketSobaldEinGeraetDarinSteuerbarIst() throws Exception {
+        String stab = "{\"eintraege\":[{\"art\":\"verbraucher\",\"entityId\":\"%s\"}]}";
+        assertThat(codeMit(put(s(industrie, "/rangliste")), stab.formatted(industrie.heizstab()), industrie))
+                .isEqualTo("modul_nicht_gebucht");
+        assertThat(codeMit(put(s(zuhause, "/rangliste")), stab.formatted(zuhause.heizstab()), zuhause))
+                .isNotEqualTo("modul_nicht_gebucht");
+    }
+
+    @Test
+    void anhaltenUeberDieRoutenGehtOhneModul() throws Exception {
+        assertThat(codeMit(post(s(industrie, "/consumers/" + industrie.pumpe() + "/override")),
+                "{\"action\":\"stop\"}", industrie)).isNotEqualTo("modul_nicht_gebucht");
+        for (String rumpf : List.of(BOOST.replace("\"cancel\":false", "\"cancel\":true"),
+                BOOST.replace("\"cancel\":false", "\"cancel\":false,\"action\":\"pause\""))) {
+            assertThat(codeMit(post(s(industrie, "/charging-boost")), rumpf, industrie)).as(rumpf)
+                    .isNotEqualTo("modul_nicht_gebucht");
+        }
+        assertThat(codeMit(post(s(industrie, "/gemeinsame-steuerung/anhalten")), "", industrie))
+                .isNotEqualTo("modul_nicht_gebucht");
+    }
+
     // ---------------------------------------------------------------------------------------------- Schalter aus
 
     /** Mit ausgeschalteter Durchsetzung ändert sich nichts: keine Route antwortet mit dem Modulfehler, die Buchung wird nicht gelesen. */
@@ -283,6 +353,13 @@ class ModulGateApiTest {
         JsonNode koerper = JSON.readTree(text);
         assertThat(koerper.path("code").asText()).as(text).isEqualTo("modul_nicht_gebucht");
         assertThat(koerper.path("modul").asText()).as(text).isEqualTo(modul);
+    }
+
+    private String codeMit(MockHttpServletRequestBuilder b, String rumpf, Kunde k) throws Exception {
+        MvcResult r = mvc.perform(b.contentType(MediaType.APPLICATION_JSON).content(rumpf).with(authentication(konto(k))))
+                .andReturn();
+        String text = r.getResponse().getContentAsString(StandardCharsets.UTF_8);
+        return text.isBlank() ? "" : JSON.readTree(text).path("code").asText("");
     }
 
     /** Der {@code code} der Antwort, leer wenn keiner. */

@@ -26,6 +26,7 @@ public class BewertungKriterienController {
                 .disable(com.fasterxml.jackson.databind.MapperFeature.ALLOW_COERCION_OF_SCALARS);
     }
     /** Recht: {@code energieeinsatz.ansehen}; Vorgabe ohne Schreibwirkung, Standort-Zaun im Dienst. */
+    @ModulLesen(value = "energiemanagement", verlauf = true)
     @GetMapping
     public Fassung lesen() { return dienst.lesen(); }
 

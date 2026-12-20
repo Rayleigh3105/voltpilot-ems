@@ -21,15 +21,15 @@ import org.springframework.stereotype.Component;
 
 /**
  * Endet ein Modul (oder fängt eines an), zieht der Server zurück, was daran hing (VOE-156): er sendet für jede Anlage des
- * Kunden die Registry und den Soll-Satz der Flows neu. Beide fragen {@link ModulSperre} und lassen weg, was das Paket nicht
+ * Kunden die Registry, die Lade-Konfiguration und den Soll-Satz der Flows neu. Alle drei fragen {@link ModulSperre} und lassen weg, was das Paket nicht
  * mehr trägt - Fristaufträge und Heizstab-Regler außerhalb des Pakets, Regeln und Flows. Die Einstellungen und der Verlauf
  * bleiben; die Box regelt den Speicher mit dem Plan, den sie hat, selbst weiter, und ein Gerät ohne Auftrag geht in den
  * sicheren Zustand. Der Optimierer liest dieselbe Buchung selbst und plant nicht mehr.
  *
  * <p><b>Ohne neue Tabelle:</b> der Läufer merkt sich je Kunde den Satz der heute gebuchten Module nur im Speicher. Beim
  * ersten Blick - also nach dem Einschalten der Durchsetzung und nach jedem Neustart - handelt er für JEDEN Kunden, auch
- * ohne Buchung: was die Basis nicht trägt, muss dann von der Box. Das Neusenden schadet nichts, jedes Dokument ist der
- * vollständige Sollbestand. Das Ende eines Tages (Mitternacht, {@link ModulLage#BETRIEBSZEIT}) fängt der nächste Takt.
+ * ohne Buchung: was die Basis nicht trägt, muss dann von der Box. Jedes Dokument ist der vollständige Sollbestand;
+ * eine Lade-Konfiguration geht nur an Anlagen, für die das Portal eine gespeichert hat. Das Ende eines Tages (Mitternacht, {@link ModulLage#BETRIEBSZEIT}) fängt der nächste Takt.
  *
  * <p>Wie jeder {@code @Scheduled} im Testlauf aus ({@code voltpilot.module.ruecknahme-enabled=false} per surefire).
  * Ein Fehlschlag wird protokolliert und beim nächsten Takt wiederholt; der Läufer wirft nie.
@@ -113,7 +113,7 @@ public class ModulRuecknahmeLaeufer {
         return gesendet;
     }
 
-    /** Registry und Soll-Satz jeder Anlage des Kunden; {@code false}, wenn eine nicht hinausging (dann bleibt der Stand ungemerkt). */
+    /** Registry, Lade-Konfiguration und Soll-Satz jeder Anlage des Kunden; {@code false}, wenn eine nicht hinausging (dann bleibt der Stand ungemerkt). */
     private boolean neuSenden(UUID kundenbereich) {
         EntityRegistryService reg = registry.getIfAvailable();
         FlowActivationService fl = flows.getIfAvailable();
@@ -142,7 +142,7 @@ public class ModulRuecknahmeLaeufer {
                 TenantContext.set(vorher);
             }
         }
-        log.info("Modulstand von {} hat sich geändert: Registry und Soll-Satz neu gesendet ({})", kundenbereich,
+        log.info("Modulstand von {} an die Boxen gesendet: Registry, Lade-Konfiguration und Soll-Satz ({})", kundenbereich,
                 alles ? "alles" : "teilweise");
         return alles;
     }

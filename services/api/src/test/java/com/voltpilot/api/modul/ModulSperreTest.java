@@ -9,7 +9,10 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.voltpilot.api.flows.FlowActivationService;
 import com.voltpilot.api.modul.ModulBuchungRepository.Kunde;
+import com.voltpilot.api.profile.AnwendungKatalog;
+import com.voltpilot.api.repo.FlowRepository;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -22,6 +25,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import org.springframework.test.util.ReflectionTestUtils;
 
 /**
  * Die Frage "darf dieser Kunde das?" (VOE-156, Teil modul-sperre): Basis und Modul entscheiden, die sieben Rechte nach
@@ -121,6 +125,41 @@ class ModulSperreTest {
         assertThat(s.fehlendesModulLesen(ZUHAUSE, "messstellen-berichte", false)).contains("messstellen-berichte");
         assertThat(s.fehlendesModulLesen(ZUHAUSE, "messstellen-berichte", true)).isEmpty();
         assertThat(s.fehlendesModulLesen(ZUHAUSE, "ladepark", true)).contains("ladepark");
+    }
+
+    @Test
+    void eineAnwendungBrauchtDasModulDesKatalogs() {
+        kunde(ZUHAUSE, "B2C");
+        ModulSperre s = sperre(true);
+        assertThat(s.fehlendesModulAnwendung(ZUHAUSE, "monitoring")).isEmpty();
+        assertThat(s.fehlendesModulAnwendung(ZUHAUSE, "ueberschuss")).as("Heizstab und Wallbox: Basis").isEmpty();
+        assertThat(s.fehlendesModulAnwendung(ZUHAUSE, "speicher-fahrplan")).contains("speicher-fahrplan");
+        assertThat(s.fehlendesModulAnwendung(ZUHAUSE, "lastspitzenkappung")).contains("lastspitzen");
+        assertThat(s.fehlendesModulAnwendung(ZUHAUSE, "atypische-netznutzung")).contains("weitere-geraete-regeln");
+        kunde(INDUSTRIE, "CI");
+        s.vergessen();
+        assertThat(s.fehlendesModulAnwendung(INDUSTRIE, "ueberschuss")).contains("weitere-geraete-regeln");
+    }
+
+    /** Ein Flow mit dem Strategie-Knoten einer Anwendung folgt deren Modul, jede andere Regel dem Regel-Modul. */
+    @Test
+    void einFlowImSollSatzFolgtDemModulSeinerAnwendung() {
+        kunde(ZUHAUSE, "B2C", "speicher-fahrplan");
+        FlowActivationService flows = new FlowActivationService(null, null, null, null, null, null, null,
+                new ObjectMapper(), false, null);
+        flows.setModulSperre(sperre(true), null);
+        ReflectionTestUtils.invokeMethod(flows, "setAnwendungen", new AnwendungKatalog(new ObjectMapper()));
+
+        assertThat(traegt(flows, "vp.strategy.market")).as("gebucht").isTrue();
+        assertThat(traegt(flows, "vp.strategy.peakshaving")).as("Lastspitzen fehlt").isFalse();
+        assertThat(traegt(flows, "vp.consumer.reactive")).as("eigene Regel").isFalse();
+    }
+
+    private static boolean traegt(FlowActivationService flows, String knoten) {
+        FlowRepository.FlowVersionRow row = new FlowRepository.FlowVersionRow(UUID.randomUUID(), 1, UUID.randomUUID(),
+                "Regel", "edge", "active", "{\"nodes\":[{\"id\":\"n\",\"type\":\"" + knoten + "\"}]}", null,
+                "{}", null, null, null, null);
+        return ReflectionTestUtils.invokeMethod(flows, "paketTraegt", ZUHAUSE, row, Map.<UUID, ZielArt>of());
     }
 
     @Test

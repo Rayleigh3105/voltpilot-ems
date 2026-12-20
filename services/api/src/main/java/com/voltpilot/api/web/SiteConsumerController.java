@@ -161,13 +161,6 @@ public class SiteConsumerController {
         return consumers.get(siteId, id);
     }
 
-    /**
-     * Zwei Rechte in EINEM Rumpf (Nachzug der neuen Steuerung, Paket 1b): „Speicher darf aushelfen“
-     * ({@code allowStorageDischarge}) ist Betrieb ({@code betriebsweise.aendern} — wie früher über die Regel, auch
-     * Bedienberechtigt), alles andere ist Einrichtung ({@code geraet.einrichten}). Der Interceptor prüft vor, ob eines
-     * davon irgendwo gilt; hier wird jedes Feld, das der Rumpf wirklich trägt, an der Anlage geprüft — ein Rumpf ohne
-     * Feld bleibt Einrichtung.
-     */
     private ModulSperre modulSperre;
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
@@ -175,6 +168,13 @@ public class SiteConsumerController {
         this.modulSperre = modulSperre;
     }
 
+    /**
+     * Zwei Rechte in EINEM Rumpf (Nachzug der neuen Steuerung, Paket 1b): „Speicher darf aushelfen“
+     * ({@code allowStorageDischarge}) ist Betrieb ({@code betriebsweise.aendern} — wie früher über die Regel, auch
+     * Bedienberechtigt), alles andere ist Einrichtung ({@code geraet.einrichten}). Der Interceptor prüft vor, ob eines
+     * davon irgendwo gilt; hier wird jedes Feld, das der Rumpf wirklich trägt, an der Anlage geprüft — ein Rumpf ohne
+     * Feld bleibt Einrichtung.
+     */
     @PatchMapping("/consumers/{id}")
     @Recht(value = {"geraet.einrichten", "betriebsweise.aendern"}, ziel = RechtZiel.DIENST)
     @ModulZiel(quelle = ModulZiel.Quelle.VERBRAUCHER, variable = "id")

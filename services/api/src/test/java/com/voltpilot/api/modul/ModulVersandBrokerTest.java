@@ -20,6 +20,7 @@ import com.voltpilot.api.interventions.DeviceOverrideRenewalRunner;
 import com.voltpilot.api.registerwrite.RegisterWritePublisher;
 import com.voltpilot.api.repo.DeviceOverrideRepository;
 import com.voltpilot.api.web.dto.ChargingConfigDto.AllowedChargePointDto;
+import com.voltpilot.api.web.dto.ChargingConfigDto.WallboxDto;
 import com.voltpilot.api.web.dto.FahrzeugDto.VehicleProfileDto;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
@@ -147,22 +148,26 @@ class ModulVersandBrokerTest {
         ChargingConfigPublisher p = mitSperre(new ChargingConfigPublisher(brokerUrl(), "", ""));
         AllowedChargePointDto saeule = new AllowedChargePointDto("saeule-1", "Säule", 11.0, 1, "nur_sonne", 4.2, null, 2,
                 null, null, true);
+        UUID wallbox = UUID.randomUUID();
         assertThat(p.publish(TENANT, SITE, DEVICE, 40.0, List.of("saeule-1"), "nur_sonne", "auto_vor_speicher",
-                List.of(saeule), List.of(), null, 3, null,
+                List.of(saeule), List.of(), null, 3, List.of(new WallboxDto(wallbox, "Garage", 11.0, 4.2, 4)),
                 List.of(new VehicleProfileDto("tag", "Wagen", "nur_sonne", 4.2)), AT)).isTrue();
         JsonNode d = naechste();
         assertThat(d.path("grid_limit_kw").asDouble()).isEqualTo(40.0);
-        assertThat(d.path("priority_charge_points")).isEmpty();
+        assertThat(d.has("priority_charge_point_ids")).isTrue();
+        assertThat(d.path("priority_charge_point_ids")).isEmpty();
         assertThat(d.path("surplus_policy").asText()).isEqualTo("schnell");
         assertThat(d.path("storage_priority").asText()).isEqualTo("speicher_vor_auto");
         assertThat(d.path("storage_rank").asInt()).isEqualTo(1);
+        assertThat(d.has("vehicle_profiles")).isTrue();
         assertThat(d.path("vehicle_profiles")).isEmpty();
         JsonNode s = d.path("charge_points").path(0);
         assertThat(s.path("id").asText()).isEqualTo("saeule-1");
         assertThat(s.path("source").asText()).isEqualTo("schnell");
-        assertThat(s.has("min_kw")).isFalse();
-        assertThat(s.has("rank")).isFalse();
+        // Ein fehlender Rang ließe den alten auf der Box stehen; Rang 2 liegt unter dem Speicher.
+        assertThat(s.path("rank").asInt()).isEqualTo(2);
         assertThat(s.path("storage_release").asBoolean()).isFalse();
+        assertThat(d.path("wallboxes").path(0).path("rank").asInt()).isEqualTo(2);
     }
 
     /** Anhalten von Hand wird erneuert, auch ohne Paket; ein Speicher-Eingriff ohne Speicher-Fahrplan verfällt. */

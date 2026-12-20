@@ -43,6 +43,7 @@ public class EnergiemanagementVerzeichnisController {
      * {@code von}/{@code bis} filtern den Tag (beide eingeschlossen), {@code person} die Zeilen in ihrem Namen;
      * {@code format=csv} liefert dieselben Zeilen als Datei.
      */
+    @ModulLesen(value = "energiemanagement", verlauf = true)
     @GetMapping("/verzeichnis")
     public ResponseEntity<?> verzeichnis(@RequestParam(required = false) String gruppe,
             @RequestParam(required = false) String von, @RequestParam(required = false) String bis,

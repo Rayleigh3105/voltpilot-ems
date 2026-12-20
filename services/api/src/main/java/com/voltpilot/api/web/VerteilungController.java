@@ -84,6 +84,7 @@ public class VerteilungController {
      * Recht: {@code messstelle.ansehen}. Ohne {@code am} alle wirksamen Anteile; mit {@code am} die an dem Tag
      * geltenden und der Zustand — {@code verteilt} oder {@code nicht verteilt}.
      */
+    @ModulLesen(value = "messstellen-berichte", verlauf = true)
     @GetMapping("/messstellen/{id}/verteilung")
     public VerteilungDto.Verteilung verteilung(@PathVariable UUID id, @RequestParam(required = false) String am) {
         LocalDate tag = tag("am", am);

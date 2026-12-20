@@ -27,6 +27,7 @@ public class BewertungUmfangController {
                 .disable(com.fasterxml.jackson.databind.MapperFeature.ALLOW_COERCION_OF_SCALARS);
     }
     /** Recht: {@code energieeinsatz.ansehen}; nur sichtbare Standorte und Anlagen. */
+    @ModulLesen(value = "energiemanagement", verlauf = true)
     @GetMapping
     public Umfang lesen(@RequestParam(required=false) LocalDate am) { return dienst.lesen(am); }
 

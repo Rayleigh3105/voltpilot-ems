@@ -66,6 +66,7 @@ public class SiteDirektvermarktungController {
         this.recht = recht;
     }
 
+    @ModulLesen(value = "erzeuger-vermarktung", verlauf = true)
     @GetMapping
     public DirektvermarktungDto stand(@PathVariable UUID siteId) {
         geltungsbereich.requireSite(siteId);

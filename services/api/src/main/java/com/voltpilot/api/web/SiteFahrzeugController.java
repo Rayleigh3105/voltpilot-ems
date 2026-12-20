@@ -56,6 +56,7 @@ public class SiteFahrzeugController {
     public record FahrzeugRequest(@Size(max = 200) String name, @Size(max = 40) String quelle,
             @Size(max = 40) String ueberschussModus, BigDecimal mindestleistungKw) {}
 
+    @ModulLesen(value = "ladepark", verlauf = true)
     @GetMapping
     public FahrzeugDto list(@PathVariable UUID siteId) {
         return service.read(siteId);
