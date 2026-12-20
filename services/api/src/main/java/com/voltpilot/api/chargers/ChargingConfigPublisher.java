@@ -95,15 +95,20 @@ public class ChargingConfigPublisher {
     }
 
     /**
-     * Ein Rang für alle, unter dem Speicher (Rang 1): die Box liest einen fehlenden Rang als „keine Aussage" und behielte
-     * die alte Reihenfolge. Ein {@code min_kw} lässt sich über diesen Vertrag nicht zurücksetzen (die Box übernimmt nur
-     * Werte über 0); unter „schnell" hebt es nur die kleinste Startleistung.
+     * Ein gespeicherter Rang wird zu einem Rang für alle, unter dem Speicher (Rang 1): die Box liest einen fehlenden Rang
+     * als „keine Aussage" und behielte die alte Reihenfolge. Ein {@code min_kw} lässt sich über diesen Vertrag nicht
+     * zurücksetzen (die Box übernimmt nur Werte über 0); unter „schnell" hebt es nur die kleinste Startleistung.
      */
     private static final int RANG_OHNE_REIHENFOLGE = 2;
 
     private static AllowedChargePointDto ohneRegeln(AllowedChargePointDto cp) {
-        return new AllowedChargePointDto(cp.chargePointId(), cp.label(), cp.ratedKw(), cp.connectors(), "schnell",
-                null, cp.connection(), RANG_OHNE_REIHENFOLGE, cp.addedAt(), cp.addedBy(), false);
+        return new AllowedChargePointDto(cp.chargePointId(), cp.label(), cp.ratedKw(), cp.connectors(),
+                cp.source() == null ? null : "schnell", null, cp.connection(), ohneReihenfolge(cp.rank()), cp.addedAt(),
+                cp.addedBy(), false);
+    }
+
+    private static Integer ohneReihenfolge(Integer rang) {
+        return rang == null ? null : RANG_OHNE_REIHENFOLGE;
     }
 
     /** Das Konfigurations-Topic eines Geräts (v2/#-Teilbaum, D-2). */
@@ -155,15 +160,16 @@ public class ChargingConfigPublisher {
             List<WallboxDto> wallboxes, List<VehicleProfileDto> vehicleProfiles,
             String ocppControl, Instant publishedAt) {
         if (modulSperre != null && !modulSperre.darfSteuern(tenantId, ZielArt.WALLBOX)) {
-            // Ohne Ladepark bleiben Grenze, Rahmen und Säulenliste; die Regeln setzt das Dokument ausdrücklich zurück,
-            // denn ein fehlendes Feld lässt die Box, wie sie ist. Position 1: kein Rang liegt über dem Speicher.
+            // Ohne Ladepark bleiben Grenze, Rahmen und Säulenliste. Zurückgesetzt wird nur, was das Portal selbst hält:
+            // die Box behält jeden Wert, bis ein neuer kommt, und nach erneuter Buchung schickt das Dokument nur die
+            // gespeicherten. Position 1: kein Rang liegt über dem Speicher.
             priorities = List.of();
-            surplusPolicy = "schnell";
-            storagePriority = "speicher_vor_auto";
-            storageRank = 1;
+            surplusPolicy = surplusPolicy == null ? null : "schnell";
+            storagePriority = storagePriority == null ? null : "speicher_vor_auto";
+            storageRank = storageRank == null ? null : 1;
             vehicleProfiles = List.of();
             wallboxes = wallboxes == null ? null : wallboxes.stream()
-                    .map(w -> new WallboxDto(w.entityId(), w.label(), w.ratedKw(), w.minKw(), RANG_OHNE_REIHENFOLGE))
+                    .map(w -> new WallboxDto(w.entityId(), w.label(), w.ratedKw(), w.minKw(), ohneReihenfolge(w.rank())))
                     .toList();
             chargePoints = chargePoints == null ? null
                     : chargePoints.stream().map(ChargingConfigPublisher::ohneRegeln).toList();

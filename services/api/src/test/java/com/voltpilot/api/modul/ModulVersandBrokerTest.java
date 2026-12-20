@@ -146,7 +146,7 @@ class ModulVersandBrokerTest {
     @Test
     void ladeKonfigurationOhneLadeparkBehaeltGrenzeUndSetztRegelnZurueck() throws Exception {
         ChargingConfigPublisher p = mitSperre(new ChargingConfigPublisher(brokerUrl(), "", ""));
-        AllowedChargePointDto saeule = new AllowedChargePointDto("saeule-1", "Säule", 11.0, 1, "nur_sonne", 4.2, null, 2,
+        AllowedChargePointDto saeule = new AllowedChargePointDto("saeule-1", "Säule", 11.0, 1, "nur_sonne", 4.2, null, 5,
                 null, null, true);
         UUID wallbox = UUID.randomUUID();
         assertThat(p.publish(TENANT, SITE, DEVICE, 40.0, List.of("saeule-1"), "nur_sonne", "auto_vor_speicher",
@@ -168,6 +168,28 @@ class ModulVersandBrokerTest {
         assertThat(s.path("rank").asInt()).isEqualTo(2);
         assertThat(s.path("storage_release").asBoolean()).isFalse();
         assertThat(d.path("wallboxes").path(0).path("rank").asInt()).isEqualTo(2);
+    }
+
+    /**
+     * Die Box behält jeden Wert, bis ein neuer kommt, und nach erneuter Buchung lässt das Dokument weg, was der Kunde nie
+     * gewählt hat. Deshalb setzt die Rücknahme auch nur Gespeichertes zurück.
+     */
+    @Test
+    void ladeKonfigurationOhneLadeparkErfindetKeineWerte() throws Exception {
+        ChargingConfigPublisher p = mitSperre(new ChargingConfigPublisher(brokerUrl(), "", ""));
+        AllowedChargePointDto saeule = new AllowedChargePointDto("saeule-1", "Säule", 11.0, 1, null, null, null, null,
+                null, null, false);
+        assertThat(p.publish(TENANT, SITE, DEVICE, 40.0, List.of(), null, null, List.of(saeule), List.of(), null, null,
+                List.of(new WallboxDto(UUID.randomUUID(), "Garage", 11.0, null, null)), List.of(), AT)).isTrue();
+        JsonNode d = naechste();
+        assertThat(d.has("surplus_policy")).isFalse();
+        assertThat(d.has("storage_priority")).isFalse();
+        assertThat(d.has("storage_rank")).isFalse();
+        JsonNode s = d.path("charge_points").path(0);
+        assertThat(s.path("id").asText()).isEqualTo("saeule-1");
+        assertThat(s.has("source")).isFalse();
+        assertThat(s.has("rank")).isFalse();
+        assertThat(d.path("wallboxes").path(0).has("rank")).isFalse();
     }
 
     /** Anhalten von Hand wird erneuert, auch ohne Paket; ein Speicher-Eingriff ohne Speicher-Fahrplan verfällt. */
