@@ -43,7 +43,7 @@ import org.springframework.web.server.ResponseStatusException;
  * {@code energiemanagement.ansehen} als Kennung im Kommentar — die Sichtbarkeit kommt aus RLS und dem Standort-Zaun von
  * IP-16 (ein Audit ohne Standort sieht nur, wer unternehmensweit liest). Gelöscht wird nie.
  */
-@ModulLesen("energiemanagement")
+@ModulLesen(value = "energiemanagement", verlauf = true)
 @RestController
 @RequestMapping("/api/v1/energiemanagement/audits")
 public class InternesAuditController {

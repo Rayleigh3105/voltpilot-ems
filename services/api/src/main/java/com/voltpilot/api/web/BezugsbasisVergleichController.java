@@ -1,5 +1,6 @@
 package com.voltpilot.api.web;
 
+import com.voltpilot.api.modul.ModulLesen;
 import com.voltpilot.api.uems.BezugsbasisAbgelehnt;
 import com.voltpilot.api.uems.BezugsbasisVergleich;
 import com.voltpilot.api.uems.KennzahlAbgelehnt;
@@ -26,6 +27,7 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
  * <p><b>Rechte:</b> {@code bezugsbasis.ansehen} als Kennung im Kommentar; die Sichtbarkeit kommt über die Kennzahl —
  * außerhalb der Sicht oder aus einem fremden Kundenbereich 404, nie 403.
  */
+@ModulLesen("energiemanagement")
 @RestController
 @RequestMapping("/api/v1/kennzahlen")
 public class BezugsbasisVergleichController {

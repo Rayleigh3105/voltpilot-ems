@@ -1,6 +1,10 @@
 package com.voltpilot.api.web;
 
+import com.voltpilot.api.modul.ModulSperre;
 import com.voltpilot.api.modul.ModulZiel;
+import com.voltpilot.api.modul.ZielAufloeser;
+import com.voltpilot.api.verbraucher.RanglisteProjektion;
+import com.voltpilot.api.tenant.TenantContext;
 import com.voltpilot.api.modul.ZielArt;
 import com.voltpilot.api.zugriff.Geltungsbereich;
 import com.voltpilot.api.verbraucher.RanglisteAbleitung;
@@ -128,7 +132,7 @@ public class SiteVerbraucherController {
      */
     @PutMapping("/rangliste")
     @Recht(value = "betriebsweise.aendern", ziel = RechtZiel.ANLAGE)
-    @ModulZiel(ZielArt.HEIZSTAB)
+    @ModulZiel(ZielArt.IMMER)
     public VerbraucherDto rangliste(@PathVariable UUID siteId,
             @Valid @RequestBody RanglisteRequest req, @AuthenticationPrincipal Jwt caller) {
         requireSite(siteId);
@@ -141,8 +145,43 @@ public class SiteVerbraucherController {
                 : req.eintraege()) {
             wunsch.add(new RanglisteAbleitung.Wunsch(e.art(), e.entityId()));
         }
+        pruefePaket(siteId, wunsch);
         return rangliste.speichere(siteId, wunsch,
                 caller == null ? "unbekannt" : caller.getSubject());
+    }
+
+    private ModulSperre modulSperre;
+    private ZielAufloeser ziele;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setModulSperre(ModulSperre modulSperre, ZielAufloeser ziele) {
+        this.modulSperre = modulSperre;
+        this.ziele = ziele;
+    }
+
+    /**
+     * Die Reihenfolge gehört zum Paket, sobald EIN gelisteter Ladepunkt oder Verbraucher darin liegt: die Liste
+     * führt jedes Gerät der Anlage, und was das Paket nicht trägt, bekommt trotz eines Rangs keinen Auftrag.
+     */
+    private void pruefePaket(UUID siteId, List<RanglisteAbleitung.Wunsch> wunsch) {
+        if (modulSperre == null || !modulSperre.durchsetzung()) {
+            return;
+        }
+        UUID kunde = TenantContext.get();
+        List<ZielArt> arten = new ArrayList<>();
+        for (RanglisteAbleitung.Wunsch w : wunsch) {
+            if (RanglisteProjektion.ART_LADEPUNKT.equals(w.art())) {
+                arten.add(ZielArt.WALLBOX);
+            } else if (RanglisteProjektion.ART_VERBRAUCHER.equals(w.art()) && w.entityId() != null) {
+                ziele.verbraucher(w.entityId()).ifPresent(arten::add);
+            }
+        }
+        if (arten.isEmpty()) {
+            arten.add(ZielArt.SPEICHER);
+        }
+        if (arten.stream().noneMatch(a -> modulSperre.darfSteuern(kunde, a))) {
+            modulSperre.pruefeSteuern(kunde, arten.get(0));
+        }
     }
 
     private void requireSite(UUID siteId) {

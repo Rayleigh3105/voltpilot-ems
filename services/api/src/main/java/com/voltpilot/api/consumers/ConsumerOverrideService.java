@@ -1,5 +1,7 @@
 package com.voltpilot.api.consumers;
 
+import com.voltpilot.api.modul.ModulSperre;
+import com.voltpilot.api.modul.ZielArt;
 import com.voltpilot.api.consumers.ConsumerRepository.ConsumerRow;
 import com.voltpilot.api.repo.ConsumerOverrideRepository;
 import com.voltpilot.api.tenant.TenantContext;
@@ -108,6 +110,13 @@ public class ConsumerOverrideService {
         this.ziel = ziel;
     }
 
+    private ModulSperre modulSperre;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setModulSperre(ModulSperre modulSperre) {
+        this.modulSperre = modulSperre;
+    }
+
     @Transactional
     public OverrideOutcome start(UUID siteId, UUID entityId, OverrideRequest req, String actor) {
         Instant eingang = Instant.now();
@@ -116,6 +125,10 @@ public class ConsumerOverrideService {
         boolean stop = "stop".equals(action);
         if (!stop && !"start".equals(action)) {
             throw badRequest("Unbekannte Aktion. Erlaubt sind \"start\" und \"stop\".");
+        }
+        // Die Route trägt kein Paket (Anhalten von Hand geht immer); erst der Start fragt es.
+        if (!stop && modulSperre != null) {
+            modulSperre.pruefeSteuern(TenantContext.get(), ZielArt.ausEntitaetstyp(row.entityType()));
         }
         java.util.List<Integer> ausgaenge = req.ausgaenge() == null ? null
                 : req.ausgaenge().stream().sorted().toList();

@@ -34,6 +34,10 @@ public class ModulTor {
         if (!sperre.durchsetzung() || kunde == null) {
             return Optional.empty();
         }
+        ModulSchreiben pflicht = methode.getMethodAnnotation(ModulSchreiben.class);
+        if (pflicht != null && !sperre.gebucht(kunde, pflicht.value())) {
+            return Optional.of(pflicht.value());
+        }
         ModulZiel ziel = methode.getMethodAnnotation(ModulZiel.class);
         Optional<ZielArt> art = ziel == null ? Optional.empty() : ziel(ziel, pfad);
         if (ziel != null && art.isEmpty()) {

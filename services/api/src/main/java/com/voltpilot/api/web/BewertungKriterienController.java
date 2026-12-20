@@ -30,6 +30,7 @@ public class BewertungKriterienController {
     public Fassung lesen() { return dienst.lesen(); }
 
     /** Recht: {@code energieeinsatz.ansehen}; jede Fassung einschließlich offener Anträge bleibt lesbar. */
+    @ModulLesen(value = "energiemanagement", verlauf = true)
     @GetMapping("/fassungen")
     public Historie historie() { return dienst.historie(); }
 

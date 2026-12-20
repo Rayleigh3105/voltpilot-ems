@@ -94,8 +94,11 @@ public class ConsumerOverridePublisher {
      */
     public boolean publishOverride(UUID tenantId, UUID siteId, UUID deviceId, UUID entityId,
             Boolean onOff, BigDecimal setpointKw, int ttlSeconds, Instant now, String requestId) {
-        if (!Boolean.FALSE.equals(onOff) && !paketTraegt(tenantId, entityId)) {
-            return false; // ein Start an einem Gerät außerhalb des Pakets; das Anhalten (onOff=false) geht immer
+        // Anhalten ist "aus" am Schaltgerät und 0 kW am Gerät mit Sollwert.
+        boolean haltAn = Boolean.FALSE.equals(onOff)
+                || onOff == null && setpointKw != null && setpointKw.signum() == 0;
+        if (!haltAn && !paketTraegt(tenantId, entityId)) {
+            return false; // ein Start an einem Gerät außerhalb des Pakets; das Anhalten geht immer
         }
         return publish(tenantId, siteId, deviceId,
                 envelope(entityId, onOff, setpointKw, null, ttlSeconds, now, requestId).toString(), entityId);

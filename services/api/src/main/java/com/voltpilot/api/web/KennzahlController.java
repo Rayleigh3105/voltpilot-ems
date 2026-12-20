@@ -172,6 +172,7 @@ public class KennzahlController {
     }
 
     /** Recht: {@code messwerte.ansehen}. Jede Fassung der Berechnung, nach Nummer. */
+    @ModulLesen(value = "messstellen-berichte", verlauf = true)
     @GetMapping("/{id}/fassungen")
     public KennzahlDto.Fassungen fassungen(@PathVariable UUID id) {
         return kennzahlen.fassungen(id);

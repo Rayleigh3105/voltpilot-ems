@@ -600,8 +600,13 @@ def load_battery_sites(
                    s.backup_reserve_soc_pct,
                    {soc_grenzen},
                    s.max_feed_in_kw,
-                   s.leistungspreis_eur_kw, s.abrechnung_leistung,
-                   s.peak_reserve_soc_pct,
+                   CASE WHEN """
+            # VOE-156: die Bezugsspitze senkt der Speicher nur im Modul Lastspitzen.
+            + modul_gebucht("lastspitzen")
+            + """ THEN s.leistungspreis_eur_kw END, s.abrechnung_leistung,
+                   CASE WHEN """
+            + modul_gebucht("lastspitzen")
+            + """ THEN s.peak_reserve_soc_pct END,
                    ssp.site_id AS ssp_site_id,
                    ssp.netzentgelt_arbeitspreis_ct, ssp.stromsteuer_ct,
                    ssp.konzessionsabgabe_ct, ssp.umlagen_ct,

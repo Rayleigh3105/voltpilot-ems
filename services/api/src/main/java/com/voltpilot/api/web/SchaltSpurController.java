@@ -1,6 +1,7 @@
 package com.voltpilot.api.web;
 
 import com.voltpilot.api.modul.ModulZiel;
+import com.voltpilot.api.modul.ZielArt;
 import com.voltpilot.api.consumers.SchaltSpur;
 import com.voltpilot.api.consumers.SchaltSpurRepository;
 import com.voltpilot.api.zugriff.Geltungsbereich;
@@ -74,7 +75,7 @@ public class SchaltSpurController {
 
     @PostMapping("/api/v1/sites/{siteId}/consumers/{id}/schaltspuren/{spurId}/portal")
     @Recht(value = "handeingriff.setzen", ziel = RechtZiel.ANLAGE)
-    @ModulZiel(quelle = ModulZiel.Quelle.VERBRAUCHER, variable = "id")
+    @ModulZiel(ZielArt.IMMER)
     public ResponseEntity<Void> portal(@PathVariable UUID siteId, @PathVariable UUID id, @PathVariable UUID spurId,
             @RequestBody PortalZeiten zeiten) {
         geltungsbereich.requireSite(siteId);

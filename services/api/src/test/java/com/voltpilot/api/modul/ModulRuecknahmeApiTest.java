@@ -2,6 +2,7 @@ package com.voltpilot.api.modul;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.reset;
@@ -13,6 +14,7 @@ import com.voltpilot.api.admin.KeycloakAdminClient;
 import com.voltpilot.api.entities.EntityRegistryService;
 import com.voltpilot.api.flows.FlowActivationService;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -30,8 +32,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 
 /**
  * Endet ein Modul, zieht der Server zurück (VOE-156, Teil modul-sperre): der Läufer sendet Registry und Soll-Satz der
- * Anlagen des Kunden neu - nur wenn sich sein Modulstand ändert, und nach einem Neustart nur für Kunden, deren Buchung ein
- * Ende trägt. Gegen echte Buchungen in der Datenbank; Registry und Soll-Satz sind Ersatz, denn was sie dann weglassen,
+ * Anlagen des Kunden neu - beim ersten Blick für jeden Kunden, danach nur, wenn sich sein Modulstand ändert. Gegen echte Buchungen in der Datenbank; Registry und Soll-Satz sind Ersatz, denn was sie dann weglassen,
  * prüfen {@code ModulSperreTest} (die Frage) und der Registry-Aufbau selbst.
  */
 @Testcontainers(disabledWithoutDocker = true)
@@ -86,7 +87,7 @@ class ModulRuecknahmeApiTest {
                 "Rücknahmekunde " + UUID.randomUUID());
         site = root.queryForObject("INSERT INTO site (tenant_id, name, bidding_zone) VALUES (?, 'Anlage', 'DE-LU') "
                 + "RETURNING id", UUID.class, tenant);
-        EntityRegistryService.PushOutcome ok = new EntityRegistryService.PushOutcome(true, true, null, null);
+        EntityRegistryService.PushOutcome ok = new EntityRegistryService.PushOutcome(true, true, null, null, List.of());
         when(registry.pushRegistryBestEffort(any(UUID.class))).thenReturn(ok);
         when(flows.hasGatewayDevice(any(UUID.class))).thenReturn(true);
         when(flows.republishForSite(any(UUID.class))).thenReturn(true);
@@ -103,20 +104,32 @@ class ModulRuecknahmeApiTest {
         return p;
     }
 
+    private static LocalDate heute() {
+        return LocalDate.now(ModulLage.BETRIEBSZEIT);
+    }
+
     private void buchen(String modul, LocalDate ab, LocalDate bis) {
         root.update("INSERT INTO tenant_modul (tenant_id, modul, gebucht_ab, endet_am, gebucht_von) VALUES (?, ?, ?, ?, 'test')",
                 tenant, modul, ab, bis);
     }
 
+    /** Beim ersten Blick sendet der Läufer jedem Kunden; die Fälle zählen erst danach. */
+    private ModulRuecknahmeLaeufer eingelaufen() {
+        ModulRuecknahmeLaeufer laeufer = laeufer();
+        laeufer.einmal();
+        clearInvocations(registry, flows);
+        return laeufer;
+    }
+
     @Test
     void einModulendeSendetRegistryUndSollSatzEinmalNeu() {
-        buchen("speicher-fahrplan", LocalDate.now().minusDays(30), null);
-        ModulRuecknahmeLaeufer laeufer = laeufer();
+        buchen("speicher-fahrplan", heute().minusDays(30), null);
+        ModulRuecknahmeLaeufer laeufer = eingelaufen();
         laeufer.einmal();
         verify(registry, never()).pushRegistryBestEffort(site);
 
-        root.update("UPDATE tenant_modul SET endet_am = ? WHERE tenant_id = ?", LocalDate.now().minusDays(1), tenant);
-        assertThat(laeufer.einmal()).isGreaterThanOrEqualTo(1);
+        root.update("UPDATE tenant_modul SET endet_am = ? WHERE tenant_id = ?", heute().minusDays(1), tenant);
+        assertThat(laeufer.einmal()).isEqualTo(1);
         verify(registry).pushRegistryBestEffort(site);
         verify(flows).republishForSite(site);
 
@@ -126,22 +139,37 @@ class ModulRuecknahmeApiTest {
 
     @Test
     void eineNeueBuchungSendetEbenfallsNeu() {
-        ModulRuecknahmeLaeufer laeufer = laeufer();
-        buchen("alarme", LocalDate.now().minusDays(1), null); // der Kunde hat jetzt eine Buchung: baseline
-        laeufer.einmal();
-        buchen("ladepark", LocalDate.now(), null);
+        ModulRuecknahmeLaeufer laeufer = eingelaufen();
+        buchen("ladepark", heute(), null);
         laeufer.einmal();
         verify(registry).pushRegistryBestEffort(site);
     }
 
+    /** Wer beim Einschalten nichts gebucht hat, muss trotzdem zurückgezogen werden: die Basis trägt nicht alles. */
     @Test
-    void nachEinemNeustartHandeltNurWerEinEndeTraegt() {
-        buchen("speicher-fahrplan", LocalDate.now().minusDays(30), null);
+    void derErsteBlickSendetAuchOhneJedeBuchung() {
         laeufer().einmal();
-        verify(registry, never()).pushRegistryBestEffort(site);
+        verify(registry).pushRegistryBestEffort(site);
+        verify(flows).republishForSite(site);
+    }
 
-        root.update("UPDATE tenant_modul SET endet_am = ? WHERE tenant_id = ?", LocalDate.now().minusDays(1), tenant);
-        laeufer().einmal(); // ein frischer Läufer, wie nach einem Neustart
+    /** Eine Anlage ohne führende Box ist fertig; nur ein versuchter, gescheiterter Versand wird wiederholt. */
+    @Test
+    void ohneBoxWirdNichtEndlosWiederholtEinGescheiterterVersandSchon() {
+        ModulRuecknahmeLaeufer laeufer = eingelaufen();
+        when(registry.pushRegistryBestEffort(any(UUID.class)))
+                .thenReturn(new EntityRegistryService.PushOutcome(false, false, "keine Box", null, List.of()));
+        when(flows.hasGatewayDevice(any(UUID.class))).thenReturn(false);
+        buchen("ladepark", heute(), null);
+        assertThat(laeufer.einmal()).isEqualTo(1);
+        assertThat(laeufer.einmal()).isZero();
+
+        when(registry.pushRegistryBestEffort(any(UUID.class)))
+                .thenReturn(new EntityRegistryService.PushOutcome(true, false, "Broker", null, List.of()));
+        buchen("alarme", heute(), null);
+        assertThat(laeufer.einmal()).isZero();
+        clearInvocations(registry);
+        laeufer.einmal();
         verify(registry).pushRegistryBestEffort(site);
     }
 }

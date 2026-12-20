@@ -133,6 +133,7 @@ public class SiteSteuerlogikBearbeitenController {
     }
 
     /** Recht: lesend wie die Steuerung der Anlage - der Text einer Fassung, wie er gespeichert wurde. */
+    @ModulLesen(value = "individuell", verlauf = true)
     @GetMapping("/{logikId}/fassungen/{fassung}")
     public SteuerlogikDto.FassungText text(@PathVariable UUID siteId, @PathVariable UUID logikId,
             @PathVariable int fassung) {

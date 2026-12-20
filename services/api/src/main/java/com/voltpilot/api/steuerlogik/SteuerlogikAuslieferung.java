@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.voltpilot.api.flows.WeitereArtefakte;
 import com.voltpilot.api.modul.ModulSperre;
+import com.voltpilot.api.modul.ZielAufloeser;
 import com.voltpilot.api.modul.ZielArt;
 import com.voltpilot.api.tenant.TenantContext;
 import com.voltpilot.api.repo.SteuerlogikRepository;
@@ -58,15 +59,18 @@ public class SteuerlogikAuslieferung implements WeitereArtefakte {
     /**
      * VOE-156: was das Paket nicht (mehr) trägt, verlässt den Satz - der Heizstab-Regler nach der Regel des Heizstabs,
      * eine übersetzte Regel mit dem Modul Weitere Geräte und Regeln, eine von Hand geschriebene Logik mit dem Modul
-     * Individuell. Eine übersetzte Steuerart bleibt: ihr Gerät verliert mit dem Registry-Push seinen Fristauftrag.
-     * Ohne Spring und bei ausgeschalteter Durchsetzung entfällt das.
+     * Individuell. Eine übersetzte Steuerart folgt ihrem Gerät. Ohne Spring und bei ausgeschalteter Durchsetzung
+     * entfällt das.
      */
     @Autowired(required = false)
-    public void setModulSperre(ModulSperre modulSperre) {
+    public void setModulSperre(ModulSperre modulSperre, ZielAufloeser ziele) {
         this.modulSperre = modulSperre;
+        this.ziele = ziele;
     }
 
-    private boolean paketTraegt(SteuerlogikRepository.Auslieferung a) {
+    private ZielAufloeser ziele;
+
+    private boolean paketTraegt(UUID siteId, SteuerlogikRepository.Auslieferung a) {
         if (modulSperre == null || !modulSperre.durchsetzung()) {
             return true;
         }
@@ -78,7 +82,10 @@ public class SteuerlogikAuslieferung implements WeitereArtefakte {
             return modulSperre.darfSteuern(tenant, ZielArt.ANDERES);
         }
         if (a.ausSteuerart()) {
-            return true;
+            ZielArt art = a.herkunftGeraet() != null
+                    ? ziele.verbraucher(a.herkunftGeraet()).orElse(ZielArt.ANDERES)
+                    : ziele.erzeugteFlows(siteId).getOrDefault(a.herkunftFlowId(), ZielArt.ANDERES);
+            return modulSperre.darfSteuern(tenant, art);
         }
         return modulSperre.gebucht(tenant, "individuell");
     }
@@ -93,7 +100,7 @@ public class SteuerlogikAuslieferung implements WeitereArtefakte {
         Set<UUID> flowsImKern = null;
         Set<UUID> staebeImKern = null;
         for (SteuerlogikRepository.Auslieferung a : aktive) {
-            if (!paketTraegt(a)) continue;
+            if (!paketTraegt(siteId, a)) continue;
             if (a.ausSteuerart() && a.scharf()) {
                 if (SteuerlogikRepository.HERKUNFT_STEUERART.equals(a.herkunft())) {
                     if (flowsImKern == null) flowsImKern = geraete.ersetzteFlows(siteId, gateway);

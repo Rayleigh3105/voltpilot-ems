@@ -164,7 +164,7 @@ public class GemeinsameSteuerungController {
     /** Recht: {@code steuerung.starten_beenden} an der Anlage — anhalten (I5); die Anteile bleiben in Kraft. */
     @PostMapping(PFAD + "/anhalten")
     @Recht(value = "steuerung.starten_beenden", ziel = RechtZiel.ANLAGE)
-    @ModulZiel(ZielArt.SPEICHER)
+    @ModulZiel(ZielArt.IMMER)
     public GemeinsameSteuerungDto.Zustand anhalten(@PathVariable UUID siteId,
             @RequestBody(required = false) JsonNode body, Authentication auth) {
         leer(body);
@@ -187,7 +187,7 @@ public class GemeinsameSteuerungController {
     /** Recht: {@code steuerung.starten_beenden} an der Anlage — auflösen; nach dem Scharfschalten im gemeinsamen Zweischritt. */
     @PostMapping(PFAD + "/aufloesen")
     @Recht(value = "steuerung.starten_beenden", ziel = RechtZiel.ANLAGE)
-    @ModulZiel(ZielArt.SPEICHER)
+    @ModulZiel(ZielArt.IMMER)
     public GemeinsameSteuerungDto.Zustand aufloesen(@PathVariable UUID siteId,
             @RequestBody(required = false) JsonNode body, Authentication auth) {
         leer(body);
@@ -201,7 +201,7 @@ public class GemeinsameSteuerungController {
      */
     @PostMapping(PFAD + "/mitglieder/{boxId}/ausscheiden")
     @Recht(value = "steuerung.starten_beenden", ziel = RechtZiel.ANLAGE)
-    @ModulZiel(ZielArt.SPEICHER)
+    @ModulZiel(ZielArt.IMMER)
     public GemeinsameSteuerungDto.Zustand ausscheiden(@PathVariable UUID siteId, @PathVariable UUID boxId,
             @RequestBody(required = false) JsonNode body, Authentication auth) {
         leer(body);

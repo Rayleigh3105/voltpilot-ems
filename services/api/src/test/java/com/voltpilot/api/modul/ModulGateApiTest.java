@@ -28,6 +28,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
+import org.springframework.mock.web.MockServletContext;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.test.context.ActiveProfiles;
@@ -59,6 +60,13 @@ class ModulGateApiTest {
     private static final String APP_USER = "voltpilot_app";
     private static final String APP_PW = "voltpilot_app_test_pw";
     private static final ObjectMapper JSON = new ObjectMapper();
+    /**
+     * Gültige Starts: Handeingriff ({@code action}) und Ladeboost (Säule und Stecker) fragen das Paket erst, wenn der
+     * Körper einer ist; andere Routen übergehen die Felder.
+     */
+    private static final String HANDEINGRIFF = "{\"action\":\"start\"}";
+    private static final String BOOST =
+            "{\"chargePointId\":\"saeule-1\",\"connectorId\":1,\"cancel\":false,\"untilUnplug\":false}";
 
     @Container
     static final TestDatenbank POSTGRES = new TestDatenbank();
@@ -125,9 +133,18 @@ class ModulGateApiTest {
         return new Kunde(tenant, site, heizstab, pumpe, admin);
     }
 
+    /** Ein verbundener Verbraucher: ohne Profil und Quelle antwortet der Handeingriff vor der Frage nach dem Paket. */
     private UUID punkt(UUID tenant, UUID site, String typ) {
-        return root.queryForObject("INSERT INTO measurement_point (tenant_id, site_id, role, label, entity_type) "
-                + "VALUES (?, ?, 'consumer', ?, ?) RETURNING id", UUID.class, tenant, site, typ, typ);
+        UUID id = root.queryForObject("INSERT INTO measurement_point (tenant_id, site_id, role, label, entity_type, "
+                + "edge_source_id) VALUES (?, ?, 'consumer', ?, ?, ?) RETURNING id", UUID.class, tenant, site, typ, typ,
+                "quelle-" + typ);
+        root.update("INSERT INTO consumer_profile (entity_id, tenant_id, site_id, control_kind, rated_power_kw) "
+                + "VALUES (?, ?, ?, 'on_off', 1)", id, tenant, site);
+        return id;
+    }
+
+    private static LocalDate heute() {
+        return LocalDate.now(ModulLage.BETRIEBSZEIT);
     }
 
     private void buchen(Kunde k, String modul, LocalDate ab, LocalDate bis) {
@@ -164,11 +181,11 @@ class ModulGateApiTest {
 
     @Test
     void eineBuchungOeffnetNurIhrModul() throws Exception {
-        buchen(zuhause, "speicher-fahrplan", LocalDate.now().minusDays(1), null);
+        buchen(zuhause, "speicher-fahrplan", heute().minusDays(1), null);
         assertThat(code(post(s(zuhause, "/battery-override")), zuhause)).isNotEqualTo("modul_nicht_gebucht");
         assertGesperrt(put(s(zuhause, "/scene")), zuhause, "weitere-geraete-regeln");
 
-        buchen(industrie, "ladepark", LocalDate.now(), null);
+        buchen(industrie, "ladepark", heute(), null);
         assertThat(code(post(s(industrie, "/charging-boost")), industrie)).isNotEqualTo("modul_nicht_gebucht");
         assertGesperrt(post(s(industrie, "/battery-override")), industrie, "speicher-fahrplan");
     }
@@ -183,10 +200,10 @@ class ModulGateApiTest {
 
     @Test
     void einBeendetesModulSperrtAbDemTagNachDemEnde() throws Exception {
-        buchen(zuhause, "speicher-fahrplan", LocalDate.now().minusDays(10), LocalDate.now());
+        buchen(zuhause, "speicher-fahrplan", heute().minusDays(10), heute());
         assertThat(code(post(s(zuhause, "/battery-override")), zuhause)).as("der letzte Tag zählt noch")
                 .isNotEqualTo("modul_nicht_gebucht");
-        root.update("UPDATE tenant_modul SET endet_am = ? WHERE tenant_id = ?", LocalDate.now().minusDays(1), zuhause.tenant());
+        root.update("UPDATE tenant_modul SET endet_am = ? WHERE tenant_id = ?", heute().minusDays(1), zuhause.tenant());
         sperre.vergessen();
         assertGesperrt(post(s(zuhause, "/battery-override")), zuhause, "speicher-fahrplan");
     }
@@ -212,12 +229,12 @@ class ModulGateApiTest {
         assertGesperrt(get(s(zuhause, "/register-write/targets")), zuhause, "individuell");
         assertGesperrt(get(s(zuhause, "/register-write/history")), zuhause, "individuell");
 
-        buchen(zuhause, "individuell", LocalDate.now().minusDays(30), LocalDate.now().minusDays(5));
+        buchen(zuhause, "individuell", heute().minusDays(30), heute().minusDays(5));
         assertGesperrt(get(s(zuhause, "/register-write/targets")), zuhause, "individuell");
         assertThat(code(get(s(zuhause, "/register-write/history")), zuhause)).as("Verlauf nach dem Ende lesbar")
                 .isNotEqualTo("modul_nicht_gebucht");
 
-        buchen(industrie, "individuell", LocalDate.now(), null);
+        buchen(industrie, "individuell", heute(), null);
         assertThat(code(get(s(industrie, "/register-write/targets")), industrie)).isNotEqualTo("modul_nicht_gebucht");
     }
 
@@ -258,7 +275,8 @@ class ModulGateApiTest {
     }
 
     private void assertGesperrt(MockHttpServletRequestBuilder b, Kunde k, String modul) throws Exception {
-        MvcResult r = mvc.perform(b.contentType(MediaType.APPLICATION_JSON).content("{}").with(authentication(konto(k))))
+        MvcResult r = mvc.perform(b.contentType(MediaType.APPLICATION_JSON).content(b.buildRequest(new MockServletContext()).getRequestURI().endsWith("/charging-boost")
+                        ? BOOST : HANDEINGRIFF).with(authentication(konto(k))))
                 .andReturn();
         String text = r.getResponse().getContentAsString(StandardCharsets.UTF_8);
         assertThat(r.getResponse().getStatus()).as(text).isEqualTo(403);
@@ -269,7 +287,8 @@ class ModulGateApiTest {
 
     /** Der {@code code} der Antwort, leer wenn keiner. */
     private String code(MockHttpServletRequestBuilder b, Kunde k) throws Exception {
-        MvcResult r = mvc.perform(b.contentType(MediaType.APPLICATION_JSON).content("{}").with(authentication(konto(k))))
+        MvcResult r = mvc.perform(b.contentType(MediaType.APPLICATION_JSON).content(b.buildRequest(new MockServletContext()).getRequestURI().endsWith("/charging-boost")
+                        ? BOOST : HANDEINGRIFF).with(authentication(konto(k))))
                 .andReturn();
         String text = r.getResponse().getContentAsString(StandardCharsets.UTF_8);
         try {

@@ -162,13 +162,47 @@ public class FlowActivationService {
 
     private com.voltpilot.api.modul.ZielAufloeser ziele;
 
-    /** Trägt das Paket diesen Flow? Ein für ein Gerät erzeugter folgt dem Gerät, jeder andere dem Modul für Regeln. */
-    private boolean paketTraegt(UUID tenantId, UUID flowId, java.util.Map<UUID, com.voltpilot.api.modul.ZielArt> erzeugt) {
-        if (modulSperre == null) {
+    private com.voltpilot.api.profile.AnwendungKatalog anwendungen;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setAnwendungen(com.voltpilot.api.profile.AnwendungKatalog anwendungen) {
+        this.anwendungen = anwendungen;
+    }
+
+    /**
+     * Trägt das Paket diesen Flow? Ein für ein Gerät erzeugter folgt dem Gerät, ein Flow mit dem Strategie-Knoten einer
+     * Anwendung deren Modul, jeder andere dem Modul für Regeln.
+     */
+    private boolean paketTraegt(UUID tenantId, FlowVersionRow row,
+            java.util.Map<UUID, com.voltpilot.api.modul.ZielArt> erzeugt) {
+        if (modulSperre == null || !modulSperre.durchsetzung()) {
             return true;
         }
-        return modulSperre.darfSteuern(tenantId,
-                erzeugt.getOrDefault(flowId, com.voltpilot.api.modul.ZielArt.ANDERES));
+        com.voltpilot.api.modul.ZielArt art = erzeugt.get(row.flowId());
+        if (art != null) {
+            return modulSperre.darfSteuern(tenantId, art);
+        }
+        String anwendung = anwendungDesFlows(row);
+        return anwendung == null ? modulSperre.darfSteuern(tenantId, com.voltpilot.api.modul.ZielArt.ANDERES)
+                : modulSperre.fehlendesModulAnwendung(tenantId, anwendung).isEmpty();
+    }
+
+    private String anwendungDesFlows(FlowVersionRow row) {
+        if (anwendungen == null || row.documentJson() == null) {
+            return null;
+        }
+        try {
+            for (JsonNode knoten : mapper.readTree(row.documentJson()).path("nodes")) {
+                for (var a : anwendungen.alle()) {
+                    if (a.strategieKnoten() != null && a.strategieKnoten().equals(knoten.path("type").asText())) {
+                        return a.id();
+                    }
+                }
+            }
+        } catch (java.io.IOException e) {
+            log.warn("flow document {} unreadable: {}", row.flowId(), e.getMessage());
+        }
+        return null;
     }
 
     /** Activate one validated version. Never throws for the honest stops. */
@@ -365,7 +399,7 @@ public class FlowActivationService {
         for (FlowVersionRow row : flows.versionsForSite(siteId)) {
             if ("active".equals(row.lifecycle()) && "edge".equals(row.runtime())
                     && row.artifactJson() != null && !ersetzt.contains(row.flowId())
-                    && paketTraegt(tenantId, row.flowId(), erzeugt)) {
+                    && paketTraegt(tenantId, row, erzeugt)) {
                 try {
                     // A version activated before its node type was blocked still has a
                     // stored artifact; leaving it out of the set removes it from the box.

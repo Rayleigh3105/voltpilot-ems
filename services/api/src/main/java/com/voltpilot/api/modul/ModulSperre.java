@@ -167,6 +167,29 @@ public class ModulSperre {
         };
     }
 
+    /**
+     * Das Modul, das zu einer Anwendung fehlt ({@code zuordnung.anwendungen} im Katalog); leer, wenn der Kunde sie
+     * einschalten darf. Eine Anwendung "nach Ziel" kann er, sobald er irgendein Verbrauchsgerät steuern darf.
+     */
+    public Optional<String> fehlendesModulAnwendung(UUID kundenbereich, String anwendung) {
+        if (!durchsetzung() || kundenbereich == null) {
+            return Optional.empty();
+        }
+        String zuordnung = katalog.anwendungen().get(anwendung);
+        if (zuordnung == null || zuordnung.equals("basis") || zuordnung.equals("immer")) {
+            return Optional.empty();
+        }
+        if (zuordnung.equals("nach-ziel")) {
+            return darfSteuern(kundenbereich, ZielArt.HEIZSTAB) || darfSteuern(kundenbereich, ZielArt.WALLBOX)
+                    ? Optional.empty()
+                    : fehlendesModulFuer(kundenbereich, ZielArt.ANDERES);
+        }
+        if (katalog.modul(zuordnung).isEmpty()) {
+            return fehlendesModulFuer(kundenbereich, ZielArt.ANDERES); // nicht angeboten: wie jede eigene Regel
+        }
+        return gebucht(kundenbereich, zuordnung) ? Optional.empty() : Optional.of(zuordnung);
+    }
+
     /** Für den Handler, der sein Ziel erst aus dem Anfragekörper kennt: wirft, wenn das Paket es nicht trägt. */
     public void pruefeSteuern(UUID kundenbereich, ZielArt art) {
         fehlendesModulFuer(kundenbereich, art).ifPresent(m -> {

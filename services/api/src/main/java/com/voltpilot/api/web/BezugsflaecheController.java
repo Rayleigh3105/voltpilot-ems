@@ -1,5 +1,6 @@
 package com.voltpilot.api.web;
 
+import com.voltpilot.api.modul.ModulLesen;
 import com.voltpilot.api.uems.BezugsflaecheLesemodell;
 import com.voltpilot.api.uems.BezugsgroesseAbgelehnt;
 import com.voltpilot.api.web.dto.BezugsgroesseDto;
@@ -27,6 +28,7 @@ import org.springframework.web.bind.annotation.RestController;
  * steht im Kommentar der Route ({@code RechteKennungenDerRoutenTest}). Fehlerform und Sätze sind die der
  * Bezugsgrößen-Schnittstelle ({@link BezugsgroesseAbgelehnt}).
  */
+@ModulLesen("messstellen-berichte")
 @RestController
 @RequestMapping("/api/v1/bezugsflaechen")
 public class BezugsflaecheController {

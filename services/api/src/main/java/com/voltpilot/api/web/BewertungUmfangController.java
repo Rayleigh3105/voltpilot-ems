@@ -43,6 +43,7 @@ public class BewertungUmfangController {
         return dienst.speichern(eingabe,wer);
     }
     /** Recht: {@code energieeinsatz.ansehen}; aufgehobene Fassungen bleiben sichtbar. */
+    @ModulLesen(value = "energiemanagement", verlauf = true)
     @GetMapping("/fassungen")
     public Historie historie() { return dienst.historie(); }
 }

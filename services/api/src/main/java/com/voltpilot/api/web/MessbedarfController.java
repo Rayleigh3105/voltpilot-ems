@@ -51,6 +51,7 @@ public class MessbedarfController {
         return dienst.verwerfen(einsatzId,messbedarfId,lies(body,Verwerfen.class),wer(auth));
     }
     /** Recht: {@code energieeinsatz.ansehen}; unveränderliches Messbedarf-Protokoll. */
+    @ModulLesen(value = "energiemanagement", verlauf = true)
     @GetMapping("/{messbedarfId}/protokoll") public Protokoll protokoll(@PathVariable("id") UUID einsatzId,@PathVariable UUID messbedarfId) {
         return dienst.protokoll(einsatzId,messbedarfId);
     }

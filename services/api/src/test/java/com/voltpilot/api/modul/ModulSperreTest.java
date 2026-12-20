@@ -14,6 +14,10 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -84,7 +88,8 @@ class ModulSperreTest {
         ModulSperre s = sperre(true);
         assertThat(s.darfSteuern(INDUSTRIE, ZielArt.IMMER)).isTrue();
         for (String recht : new String[] {"steuerung.anhalten_fortsetzen", "grenze.eintragen", "netzanschluss.verwalten",
-                "export.standort"}) {
+                "export.standort",
+                "export.unternehmen", "komponente.loeschen", "aufzeichnungen.loeschen"}) {
             assertThat(KATALOG.zuordnungDesRechts(recht).orElseThrow()).as(recht).isIn("immer", "basis");
             assertThat(s.fehlendesModul(INDUSTRIE, new String[] {recht}, ZielArt.ANDERES)).as(recht).isEmpty();
         }
@@ -162,12 +167,21 @@ class ModulSperreTest {
     }
 
     @Test
-    void ausEntitaetstypOrdnetDieZielartZu() {
-        assertThat(ZielArt.ausEntitaetstyp("heating-rod")).isEqualTo(ZielArt.HEIZSTAB);
-        assertThat(ZielArt.ausEntitaetstyp("wallbox")).isEqualTo(ZielArt.WALLBOX);
-        assertThat(ZielArt.ausEntitaetstyp("ev-charger")).isEqualTo(ZielArt.WALLBOX);
-        assertThat(ZielArt.ausEntitaetstyp("battery")).isEqualTo(ZielArt.SPEICHER);
-        assertThat(ZielArt.ausEntitaetstyp("pump")).isEqualTo(ZielArt.ANDERES);
+    void jederEntitaetstypDesKatalogsHatSeineZielart() throws Exception {
+        // Die Typen kommen aus dem Katalog, nicht aus diesem Test: ein neuer Typ fällt hier auf, bis er eingeordnet ist.
+        Map<String, ZielArt> erwartet = new HashMap<>(Map.of(
+                "heating-rod", ZielArt.HEIZSTAB, "wallbox", ZielArt.WALLBOX, "ev-charger", ZielArt.WALLBOX,
+                "battery-hybrid", ZielArt.SPEICHER, "producer", ZielArt.ERZEUGER, "anlagensteuerung", ZielArt.ERZEUGER));
+        for (String anderes : List.of("grid-meter", "house-load", "heat-pump-sgready", "pump", "generic-load",
+                "sub-meter", "io-module", "modbus-generic", "modbus-device", "modbus-load", "fuehler")) {
+            erwartet.put(anderes, ZielArt.ANDERES);
+        }
+        List<String> katalog = new ArrayList<>();
+        try (var in = getClass().getResourceAsStream("/entitytypes/catalog.json")) {
+            new ObjectMapper().readTree(in).path("types").forEach(t -> katalog.add(t.path("type").asText()));
+        }
+        assertThat(katalog).containsExactlyInAnyOrderElementsOf(erwartet.keySet());
+        erwartet.forEach((typ, art) -> assertThat(ZielArt.ausEntitaetstyp(typ)).as(typ).isEqualTo(art));
     }
 
 }

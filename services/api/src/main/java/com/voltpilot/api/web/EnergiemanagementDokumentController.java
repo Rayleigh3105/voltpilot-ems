@@ -41,7 +41,7 @@ import org.springframework.web.server.ResponseStatusException;
  * des Bezugs, ein Dokument am Unternehmen sieht nur, wer unternehmensweit liest; außerhalb 404. Gelöscht wird nie: es
  * gibt keine Löschroute, „aufheben“ lässt das Dokument lesbar (DK8).
  */
-@ModulLesen("energiemanagement")
+@ModulLesen(value = "energiemanagement", verlauf = true)
 @RestController
 @RequestMapping("/api/v1/energiemanagement/dokumente")
 public class EnergiemanagementDokumentController {

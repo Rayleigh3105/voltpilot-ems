@@ -12,6 +12,8 @@ import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
+import com.voltpilot.api.modul.ModulSperre;
+import com.voltpilot.api.modul.ZielArt;
 import org.eclipse.paho.client.mqttv3.MqttMessage;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -85,6 +87,18 @@ public class ChargingConfigPublisher {
         verbindung.sicherstellen();
     }
 
+    private ModulSperre modulSperre;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setModulSperre(ModulSperre modulSperre) {
+        this.modulSperre = modulSperre;
+    }
+
+    private static AllowedChargePointDto ohneRegeln(AllowedChargePointDto cp) {
+        return new AllowedChargePointDto(cp.chargePointId(), cp.label(), cp.ratedKw(), cp.connectors(), "schnell",
+                null, cp.connection(), null, cp.addedAt(), cp.addedBy(), false);
+    }
+
     /** Das Konfigurations-Topic eines Geräts (v2/#-Teilbaum, D-2). */
     public static String configTopic(UUID tenantId, UUID siteId, UUID deviceId) {
         return "ems/" + tenantId + "/" + siteId + "/" + deviceId + "/v2/charging-config";
@@ -133,6 +147,17 @@ public class ChargingConfigPublisher {
             List<String> removedChargePointIds, LadeparkRahmenDto frame, Integer storageRank,
             List<WallboxDto> wallboxes, List<VehicleProfileDto> vehicleProfiles,
             String ocppControl, Instant publishedAt) {
+        if (modulSperre != null && !modulSperre.darfSteuern(tenantId, ZielArt.WALLBOX)) {
+            // Ohne Ladepark bleiben Grenze, Rahmen und Säulenliste; die Regeln setzt das Dokument ausdrücklich zurück,
+            // denn ein fehlendes Feld lässt die Box, wie sie ist. Position 1: kein Rang liegt über dem Speicher.
+            priorities = List.of();
+            surplusPolicy = "schnell";
+            storagePriority = "speicher_vor_auto";
+            storageRank = 1;
+            vehicleProfiles = List.of();
+            chargePoints = chargePoints == null ? null
+                    : chargePoints.stream().map(ChargingConfigPublisher::ohneRegeln).toList();
+        }
         String topic = configTopic(tenantId, siteId, deviceId);
         byte[] payload = document(tenantId, siteId, deviceId, gridLimitKw, priorities,
                 surplusPolicy, storagePriority, chargePoints, removedChargePointIds, frame,

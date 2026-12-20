@@ -25,7 +25,7 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
  * Bezugs: am Einsatz sein abgeleiteter Standort, an Person und Aufgabe das Unternehmen (nur unternehmensweit sichtbar);
  * ein Einsatz außerhalb des Zauns ist 404.
  */
-@ModulLesen("energiemanagement")
+@ModulLesen(value = "energiemanagement", verlauf = true)
 @RestController
 @RequestMapping("/api/v1/energiemanagement")
 public class EnergiemanagementNachweiseController {

@@ -3,6 +3,7 @@ package com.voltpilot.api.modul;
 import static java.util.Map.entry;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.voltpilot.api.kundenbereich.LaeuferBeendetArchitekturTest;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
@@ -28,6 +29,8 @@ class ModulBuchungArchitekturTest {
 
     /** Sender, die ein Modul oder ein Ziel tragen: sie senden nur, was das Paket des Kunden trägt. */
     static final Map<String, String> MIT_BUCHUNG = Map.ofEntries(
+            entry("ChargingConfigPublisher", "Grenze und Säulenliste gehen immer (Schutz); ohne Ladepark sind die Regeln darin "
+                    + "zurückgesetzt"),
             entry("ChargingBoostPublisher", "ein Boost-Start braucht die Wallbox im Paket; Rücknahme und Pause gehen immer"),
             entry("ConsumerOverridePublisher", "ein Handeingriff-Start braucht das Gerät im Paket; Anhalten, Rücknahme und "
                     + "Leistungsgrenze gehen immer"),
@@ -40,7 +43,6 @@ class ModulBuchungArchitekturTest {
     /** Sender, die nie am Paket hängen - mit dem Grund (Auftrag: Schutzgrenzen, Netzbetreiber, Fernwartung, Updates, Meldungen). */
     static final Map<String, String> OHNE_BUCHUNG = Map.ofEntries(
             entry("BrokerVerbindung", "die Verbindung selbst, kein Sender eines Auftrags"),
-            entry("ChargingConfigPublisher", "trägt die Netzgrenze der Ladepunkte: Schutzgrenze, nie am Paket"),
             entry("ControlCertificationPublisher", "Freigabe-Nachweis eines Geräts (Schutz und Haftung), nie am Paket"),
             entry("FernNeustartPublisher", "Fernwartung, nie am Paket"),
             entry("HerzschlagVollAnforderung", "bittet die Box um ihren vollen Zustand: Überwachung, kein Auftrag"),
@@ -56,6 +58,108 @@ class ModulBuchungArchitekturTest {
     /** Stellen, die Plan, Regeln und Aufträge bei einem Modulende zurückziehen. */
     static final List<String> LIEST_BUCHUNG = List.of("EntityRegistryService", "FlowActivationService",
             "SteuerlogikAuslieferung", "DeviceOverrideRenewalRunner", "ModulRuecknahmeLaeufer", "RechtInterceptor");
+
+    /** Läufer (Takt oder Start-Lauf), deren Weg die Buchung fragt - in sich oder in den Klassen, an die sie übergeben. */
+    static final Map<String, List<String>> LAEUFER_MIT_BUCHUNG = Map.ofEntries(
+            entry("ModulRuecknahmeLaeufer", List.of("ModulRuecknahmeLaeufer")),
+            entry("DeviceOverrideRenewalRunner", List.of("DeviceOverrideRenewalRunner")),
+            entry("DirektvermarktungZustellungTakt", List.of("DirektvermarktungZustellung")),
+            entry("DirektvermarktungNachtlauf", List.of("DirektvermarktungZustellung")),
+            entry("DirektvermarktungAnfrageListener", List.of("DirektvermarktungZustellung")),
+            entry("DirektvermarktungQuittungListener", List.of("DirektvermarktungZustellung")),
+            entry("LadeparkGrenzeLaeufer", List.of("ChargingConfigPublisher")),
+            entry("PreisfassungZustellungLaeufer", List.of("ChargingConfigPublisher")),
+            entry("BoxTauschZustellung", List.of("EntityRegistryService", "FlowActivationService", "ChargingConfigPublisher")),
+            entry("HeizstabFaehigkeitenNachtrag", List.of("EntityRegistryService")),
+            entry("V2SiteBackfillRunner", List.of("EntityRegistryService")),
+            entry("UebergabeLaeufer", List.of("EntityRegistryService")),
+            entry("ComponentActivationOutboxService", List.of("EntityRegistryService")),
+            entry("MoveProvisioningOutboxService", List.of("EntityRegistryService")),
+            entry("ComponentAdoptionRunner", List.of("EntityRegistryService")));
+
+    /** Läufer ohne Buchung - mit dem Grund. Ein neuer Läufer muss sich für eine der beiden Listen entscheiden. */
+    static final Map<String, String> LAEUFER_OHNE_BUCHUNG = Map.ofEntries(
+            entry("ConsumerMetricsCollector", "liest nur: Kennzahlen des Betriebs"),
+            entry("DbHealthMetricsCollector", "liest nur: Kennzahlen des Betriebs"),
+            entry("DbStorageMetricsCollector", "liest nur: Kennzahlen des Betriebs"),
+            entry("FleetMetricsCollector", "liest nur: Kennzahlen des Betriebs"),
+            entry("GemeinsameSteuerungMetrikSammler", "liest nur: Kennzahlen des Betriebs"),
+            entry("UemsMetricsCollector", "liest nur: Kennzahlen des Betriebs"),
+            entry("VerbundBilanzMetrik", "liest nur: Kennzahlen des Betriebs"),
+            entry("VorbehaltMetrik", "liest nur: Kennzahlen des Betriebs"),
+            entry("MeasurementConfigStatusListener", "Rückmeldeweg der Box, kein Auftrag"),
+            entry("GeraetesucheListener", "Rückmeldeweg der Box, kein Auftrag"),
+            entry("FernNeustartListener", "Rückmeldeweg der Box, kein Auftrag"),
+            entry("ChargerStatusListener", "Rückmeldeweg der Box, kein Auftrag"),
+            entry("KoppelbildStandListener", "Rückmeldeweg der Box, kein Auftrag"),
+            entry("DataSourceStatusListener", "Rückmeldeweg der Box, kein Auftrag"),
+            entry("ConsumerReplanTriggerListener", "Rückmeldeweg der Box, kein Auftrag"),
+            entry("ConsumerRuntimeStatusListener", "Rückmeldeweg der Box, kein Auftrag"),
+            entry("ControlStatusListener", "Rückmeldeweg der Box, kein Auftrag"),
+            entry("CurtailmentStatusListener", "Rückmeldeweg der Box, kein Auftrag"),
+            entry("EntityStatusListener", "Rückmeldeweg der Box, kein Auftrag"),
+            entry("FlowNodeStatusListener", "Rückmeldeweg der Box, kein Auftrag"),
+            entry("LoadResidualReplanListener", "Rückmeldeweg der Box, kein Auftrag"),
+            entry("ProbeResultListener", "Rückmeldeweg der Box, kein Auftrag"),
+            entry("PurgeRequestListener", "Rückmeldeweg der Box, kein Auftrag"),
+            entry("RegisterWriteResultListener", "Rückmeldeweg der Box, kein Auftrag"),
+            entry("RegisterWriteUplinkListener", "Rückmeldeweg der Box, kein Auftrag"),
+            entry("SourceStatusListener", "Rückmeldeweg der Box, kein Auftrag"),
+            entry("UpdateStatusListener", "Rückmeldeweg der Box, kein Auftrag"),
+            entry("PlanResultListener", "Rückmeldeweg der Box, kein Auftrag"),
+            entry("SprungprobeBerichtListener", "Rückmeldeweg der Box, kein Auftrag"),
+            entry("SteuerlogikRueckmeldungListener", "Rückmeldeweg der Box, kein Auftrag"),
+            entry("DirektvermarktungStandListener", "Rückmeldeweg der Box, kein Auftrag"),
+            entry("VerbundAnteileResultListener", "Rückmeldeweg der Box, kein Auftrag"),
+            entry("AblaufLaeufer", "Bestand, Aufbewahrung oder Katalog in der Datenbank, kein Auftrag an eine Box"),
+            entry("BestandsuebernahmeLaeufer", "Bestand, Aufbewahrung oder Katalog in der Datenbank, kein Auftrag an eine Box"),
+            entry("FunktionBestandLaeufer", "Bestand, Aufbewahrung oder Katalog in der Datenbank, kein Auftrag an eine Box"),
+            entry("ZugriffBestandLaeufer", "Bestand, Aufbewahrung oder Katalog in der Datenbank, kein Auftrag an eine Box"),
+            entry("TagesmengeNachtragLaeufer", "Bestand, Aufbewahrung oder Katalog in der Datenbank, kein Auftrag an eine Box"),
+            entry("WagoAnschlussNachtragLaeufer", "Bestand, Aufbewahrung oder Katalog in der Datenbank, kein Auftrag an eine Box"),
+            entry("PlanZustellungAufbewahrungLaeufer", "Bestand, Aufbewahrung oder Katalog in der Datenbank, kein Auftrag an eine Box"),
+            entry("ZeilentextAufbewahrungLaeufer", "Bestand, Aufbewahrung oder Katalog in der Datenbank, kein Auftrag an eine Box"),
+            entry("GeraetesucheAufraeumen", "Bestand, Aufbewahrung oder Katalog in der Datenbank, kein Auftrag an eine Box"),
+            entry("CertificateNotAfterBackfillRunner", "Bestand, Aufbewahrung oder Katalog in der Datenbank, kein Auftrag an eine Box"),
+            entry("ComponentTemplateSeeder", "Bestand, Aufbewahrung oder Katalog in der Datenbank, kein Auftrag an eine Box"),
+            entry("WagoComponentTemplateSeeder", "Bestand, Aufbewahrung oder Katalog in der Datenbank, kein Auftrag an eine Box"),
+            entry("OcppActionService", "Bestand, Aufbewahrung oder Katalog in der Datenbank, kein Auftrag an eine Box"),
+            entry("EndgueltigkeitLaeufer", "Messwerte, Prognosen und Register auswerten, kein Auftrag an eine Box"),
+            entry("ErsatzwertLaeufer", "Messwerte, Prognosen und Register auswerten, kein Auftrag an eine Box"),
+            entry("KorrekturKaskadeLaeufer", "Messwerte, Prognosen und Register auswerten, kein Auftrag an eine Box"),
+            entry("LageLaeufer", "Messwerte, Prognosen und Register auswerten, kein Auftrag an eine Box"),
+            entry("LueckenLaeufer", "Messwerte, Prognosen und Register auswerten, kein Auftrag an eine Box"),
+            entry("StrukturAenderungLaeufer", "Messwerte, Prognosen und Register auswerten, kein Auftrag an eine Box"),
+            entry("ViertelstundeLaeufer", "Messwerte, Prognosen und Register auswerten, kein Auftrag an eine Box"),
+            entry("WetterArchivLaeufer", "Messwerte, Prognosen und Register auswerten, kein Auftrag an eine Box"),
+            entry("SteuerungVorsprungLaeufer", "Messwerte, Prognosen und Register auswerten, kein Auftrag an eine Box"),
+            entry("AutomatikLaeufer", "Messwerte, Prognosen und Register auswerten, kein Auftrag an eine Box"),
+            entry("RegisterAbgleichLaeufer", "Messwerte, Prognosen und Register auswerten, kein Auftrag an eine Box"),
+            entry("UeberwachungsLaeufer", "Meldungen: Box meldet sich nicht und Gerät liefert keine Daten hängen nie am Paket"),
+            entry("ZustellLaeufer", "Meldungen: Box meldet sich nicht und Gerät liefert keine Daten hängen nie am Paket"),
+            entry("ControlCertificationService", "Freigaberegister, Box-Updates, Messkonfiguration und Preise: nie am Paket"),
+            entry("RolloutWatcher", "Freigaberegister, Box-Updates, Messkonfiguration und Preise: nie am Paket"),
+            entry("NachtlaufWatcher", "Freigaberegister, Box-Updates, Messkonfiguration und Preise: nie am Paket"),
+            entry("MeasurementConfigReconciler", "Freigaberegister, Box-Updates, Messkonfiguration und Preise: nie am Paket"),
+            entry("PreisZuleitungTakt", "Freigaberegister, Box-Updates, Messkonfiguration und Preise: nie am Paket"),
+            entry("VorgabenLaeufer", "Schutzgrenzen und Netzbetreiber-Vorgaben, nie am Paket"),
+            entry("WechselrichterUntergrenzeLaeufer", "Schutzgrenzen und Netzbetreiber-Vorgaben, nie am Paket"),
+            entry("VerbundBilanzLaeufer", "Schutzgrenzen und Netzbetreiber-Vorgaben, nie am Paket"),
+            entry("VorbehaltLaeufer", "Schutzgrenzen und Netzbetreiber-Vorgaben, nie am Paket"),
+            entry("VorbehaltViertelstundeLaeufer", "Schutzgrenzen und Netzbetreiber-Vorgaben, nie am Paket"),
+            entry("SelfconsumptionFlowSweepRunner", "zieht nur alte Flows zurück, sendet nie einen Start"));
+
+    @Test
+    void jederLaeuferFragtDieBuchungOderNenntSeinenGrund() {
+        Map<String, Path> klassen = klassen();
+        TreeSet<String> gelistet = new TreeSet<>(LAEUFER_MIT_BUCHUNG.keySet());
+        gelistet.addAll(LAEUFER_OHNE_BUCHUNG.keySet());
+        assertThat(gelistet).as("genau die Läufer des Codes, jeder in einer Liste")
+                .hasSize(LAEUFER_MIT_BUCHUNG.size() + LAEUFER_OHNE_BUCHUNG.size())
+                .containsExactlyElementsOf(LaeuferBeendetArchitekturTest.laeuferImCode().keySet());
+        LAEUFER_MIT_BUCHUNG.forEach((laeufer, wege) -> wege.forEach(weg -> assertThat(fragt(klassen.get(weg)))
+                .as("%s (Läufer %s) fragt ModulSperre", weg, laeufer).isTrue()));
+    }
 
     @Test
     void jederSenderFragtDieBuchungOderNenntSeinenGrund() {

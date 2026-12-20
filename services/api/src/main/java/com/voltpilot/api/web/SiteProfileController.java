@@ -1,6 +1,9 @@
 package com.voltpilot.api.web;
 
+import com.voltpilot.api.modul.ModulNichtGebucht;
+import com.voltpilot.api.modul.ModulSperre;
 import com.voltpilot.api.modul.ModulZiel;
+import com.voltpilot.api.tenant.TenantContext;
 import com.voltpilot.api.modul.ZielArt;
 import com.voltpilot.api.profile.SiteProfileService;
 import com.voltpilot.api.web.dto.SiteDto;
@@ -66,13 +69,26 @@ public class SiteProfileController {
         return dto;
     }
 
+    private ModulSperre modulSperre;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setModulSperre(ModulSperre modulSperre) {
+        this.modulSperre = modulSperre;
+    }
+
     @PutMapping("/profiles")
     @Recht(value = "betriebsweise.aendern", ziel = RechtZiel.ANLAGE)
-    @ModulZiel(ZielArt.ANDERES)
+    @ModulZiel(ZielArt.IMMER)
     public SiteProfilesDto set(@PathVariable UUID siteId,
             @RequestBody ProfileStateRequest request) {
         if (request == null || request.profile() == null || request.profile().isBlank()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "profile fehlt.");
+        }
+        // Welches Modul, sagt die Anwendung; Ausschalten geht immer.
+        if ("an".equals(request.state()) && modulSperre != null) {
+            modulSperre.fehlendesModulAnwendung(TenantContext.get(), request.profile().trim()).ifPresent(m -> {
+                throw new ModulNichtGebucht(m);
+            });
         }
         return profiles.setState(siteId, request.profile().trim(), request.state());
     }

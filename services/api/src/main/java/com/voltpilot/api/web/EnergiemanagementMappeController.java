@@ -41,7 +41,7 @@ import org.springframework.web.server.ResponseStatusException;
  * sichtbar (Zaun {@code site_scope}) - „Einsicht“ liest und ruft ab. Eine Mappe wird nie geändert und nie gelöscht;
  * ihre Dateien sind 30 Tage abrufbar (danach 410 {@code mappe_abgelaufen}), jeder Abruf protokolliert.
  */
-@ModulLesen("energiemanagement")
+@ModulLesen(value = "energiemanagement", verlauf = true)
 @RestController
 @RequestMapping("/api/v1/energiemanagement")
 public class EnergiemanagementMappeController {

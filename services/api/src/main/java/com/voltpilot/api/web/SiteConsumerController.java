@@ -1,6 +1,8 @@
 package com.voltpilot.api.web;
 
+import com.voltpilot.api.modul.ModulSperre;
 import com.voltpilot.api.modul.ModulZiel;
+import com.voltpilot.api.tenant.TenantContext;
 import com.voltpilot.api.modul.ZielArt;
 import com.voltpilot.api.consumers.ConsumerDeviationReader;
 import com.voltpilot.api.consumers.ConsumerFulfillmentReader;
@@ -166,6 +168,13 @@ public class SiteConsumerController {
      * davon irgendwo gilt; hier wird jedes Feld, das der Rumpf wirklich trägt, an der Anlage geprüft — ein Rumpf ohne
      * Feld bleibt Einrichtung.
      */
+    private ModulSperre modulSperre;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setModulSperre(ModulSperre modulSperre) {
+        this.modulSperre = modulSperre;
+    }
+
     @PatchMapping("/consumers/{id}")
     @Recht(value = {"geraet.einrichten", "betriebsweise.aendern"}, ziel = RechtZiel.DIENST)
     @ModulZiel(quelle = ModulZiel.Quelle.VERBRAUCHER, variable = "id")
@@ -174,6 +183,11 @@ public class SiteConsumerController {
         requireSite(siteId);
         if (request.allowStorageDischarge() != null) {
             recht.pruefen("betriebsweise.aendern", RechtZiel.ANLAGE, siteId, null);
+            // Das Tor lässt die Route schon mit geraet.einrichten durch, das frei ist.
+            if (modulSperre != null) {
+                modulSperre.pruefeSteuern(TenantContext.get(),
+                        ZielArt.ausEntitaetstyp(consumers.get(siteId, id).type()));
+            }
         }
         if (traegtEinrichtung(request) || request.allowStorageDischarge() == null) {
             recht.pruefen("geraet.einrichten", RechtZiel.ANLAGE, siteId, null);
@@ -367,7 +381,7 @@ public class SiteConsumerController {
      */
     @PostMapping("/consumers/{id}/override")
     @Recht(value = "handeingriff.setzen", ziel = RechtZiel.ANLAGE)
-    @ModulZiel(quelle = ModulZiel.Quelle.VERBRAUCHER, variable = "id")
+    @ModulZiel(ZielArt.IMMER)
     public OverrideOutcome startOverride(@PathVariable UUID siteId, @PathVariable UUID id,
             @RequestBody OverrideRequest request, @AuthenticationPrincipal Jwt jwt) {
         requireSite(siteId);

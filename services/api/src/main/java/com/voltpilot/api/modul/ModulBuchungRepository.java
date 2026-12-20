@@ -89,13 +89,9 @@ public class ModulBuchungRepository {
         return Optional.of(new Kunde(segment.get(), Set.copyOf(gebucht), Set.copyOf(jemals)));
     }
 
-    /** Kunden mit mindestens einer Buchungszeile, und ob eine davon ein Ende trägt (für die Rücknahme nach einem Neustart). */
-    public record Gebucht(UUID kundenbereich, boolean mitEnde) {
-    }
-
-    public List<Gebucht> kundenMitBuchung() {
-        return jdbc.query("SELECT tenant_id, bool_or(endet_am IS NOT NULL) FROM tenant_modul GROUP BY tenant_id",
-                (rs, i) -> new Gebucht(rs.getObject(1, UUID.class), rs.getBoolean(2)));
+    /** Alle Kundenbereiche (Admin-Verbindung). */
+    public List<UUID> kundenbereiche() {
+        return jdbc.queryForList("SELECT id FROM tenant ORDER BY id", UUID.class);
     }
 
     /** Die Anlagen eines Kunden (Admin-Verbindung). */

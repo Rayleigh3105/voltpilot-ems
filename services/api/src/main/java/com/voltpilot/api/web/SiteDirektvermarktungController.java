@@ -1,6 +1,7 @@
 package com.voltpilot.api.web;
 
 import com.voltpilot.api.modul.ModulLesen;
+import com.voltpilot.api.modul.ModulSchreiben;
 import com.voltpilot.api.direktvermarktung.DirektvermarktungService;
 import com.voltpilot.api.direktvermarktung.DirektvermarktungService.Abgelehnt;
 import com.voltpilot.api.direktvermarktung.DirektvermarktungService.Status;
@@ -81,6 +82,7 @@ public class SiteDirektvermarktungController {
     }
 
     /** Bildschirm 4 "Direktvermarkter wählen". Body {@code {"partner": "luox"}}. */
+    @ModulSchreiben("erzeuger-vermarktung")
     @PostMapping("/waehlen")
     @Recht(value = RECHT, ziel = RechtZiel.ANLAGE)
     public DirektvermarktungDto waehlen(@PathVariable UUID siteId, @RequestBody Map<String, String> body,
@@ -91,6 +93,7 @@ public class SiteDirektvermarktungController {
     }
 
     /** Bildschirm 6 "Zustimmen". Body {@code {"textfassung": "..."}}. */
+    @ModulSchreiben("erzeuger-vermarktung")
     @PostMapping("/zustimmen")
     @Recht(value = RECHT, ziel = RechtZiel.ANLAGE)
     public DirektvermarktungDto zustimmen(@PathVariable UUID siteId, @RequestBody Map<String, String> body,
@@ -101,6 +104,7 @@ public class SiteDirektvermarktungController {
     }
 
     /** Bildschirm 14 "Startdatum eintragen". Body {@code {"startdatum": "2026-12-01"}}, {@code null} setzt zurück. */
+    @ModulSchreiben("erzeuger-vermarktung")
     @PutMapping("/startdatum")
     @Recht(value = RECHT, ziel = RechtZiel.ANLAGE)
     public DirektvermarktungDto startdatum(@PathVariable UUID siteId,
@@ -121,6 +125,7 @@ public class SiteDirektvermarktungController {
     }
 
     /** Bildschirm 28 "Wechsel geplant". Body {@code {"partner": "b", "stichtag": "2027-01-01"}}. */
+    @ModulSchreiben("erzeuger-vermarktung")
     @PostMapping("/wechseln")
     @Recht(value = RECHT, ziel = RechtZiel.ANLAGE)
     public DirektvermarktungDto wechseln(@PathVariable UUID siteId, @RequestBody Map<String, String> body,
@@ -135,6 +140,7 @@ public class SiteDirektvermarktungController {
     }
 
     /** Bildschirm 19 "Jetzt neu verbinden". */
+    @ModulSchreiben("erzeuger-vermarktung")
     @PostMapping("/neu-verbinden")
     @Recht(value = RECHT, ziel = RechtZiel.ANLAGE)
     public DirektvermarktungDto neuVerbinden(@PathVariable UUID siteId, Authentication auth) {
@@ -148,6 +154,7 @@ public class SiteDirektvermarktungController {
      * genau einem Grund aus {@code passwort_falsch}, {@code keine_zugangsdatei}, {@code abgelaufen},
      * {@code schon_in_verwendung}, {@code beschaedigt} (409, über {@link #abgelehnt}).
      */
+    @ModulSchreiben("erzeuger-vermarktung")
     @PostMapping(path = "/zugang", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @Recht(value = RECHT, ziel = RechtZiel.ANLAGE)
     public DirektvermarktungDto.ZugangErgebnisDto zugangHochladen(@PathVariable UUID siteId,

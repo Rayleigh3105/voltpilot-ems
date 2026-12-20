@@ -42,8 +42,8 @@ public enum ZielArt {
         return switch (entitaetstyp) {
             case "heating-rod" -> HEIZSTAB;
             case "wallbox", "ev-charger" -> WALLBOX;
-            case "battery" -> SPEICHER;
-            case "pv", "chp", "bhkw", "generator" -> ERZEUGER;
+            case "battery-hybrid" -> SPEICHER;
+            case "producer", "anlagensteuerung" -> ERZEUGER;
             default -> ANDERES;
         };
     }

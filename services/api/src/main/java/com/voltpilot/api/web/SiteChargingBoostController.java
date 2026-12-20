@@ -1,6 +1,8 @@
 package com.voltpilot.api.web;
 
+import com.voltpilot.api.modul.ModulSperre;
 import com.voltpilot.api.modul.ModulZiel;
+import com.voltpilot.api.tenant.TenantContext;
 import com.voltpilot.api.modul.ZielArt;
 import com.voltpilot.api.chargers.ChargingBoostService;
 import com.voltpilot.api.zugriff.Recht;
@@ -62,13 +64,25 @@ public class SiteChargingBoostController {
         this.service = service;
     }
 
+    private ModulSperre modulSperre;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setModulSperre(ModulSperre modulSperre) {
+        this.modulSperre = modulSperre;
+    }
+
     @PostMapping("/charging-boost")
     @Recht(value = "handeingriff.setzen", ziel = RechtZiel.ANLAGE)
-    @ModulZiel(ZielArt.WALLBOX)
+    @ModulZiel(ZielArt.IMMER)
     public ChargingBoostService.BoostResult boost(@PathVariable UUID siteId,
             @Valid @RequestBody BoostRequest req, @AuthenticationPrincipal Jwt caller) {
+        // Abbrechen und Pause sind Anhalten von Hand; nur das Starten fragt das Paket.
+        ChargingBoostService.Action aktion = ChargingBoostService.Action.of(req.action());
+        if (!req.cancel() && aktion != ChargingBoostService.Action.PAUSE && modulSperre != null) {
+            modulSperre.pruefeSteuern(TenantContext.get(), ZielArt.WALLBOX);
+        }
         return service.boost(siteId, req.chargePointId(), req.connectorId(), req.minutes(),
-                req.untilUnplug(), req.cancel(), ChargingBoostService.Action.of(req.action()),
+                req.untilUnplug(), req.cancel(), aktion,
                 caller == null ? "unbekannt" : caller.getSubject());
     }
 

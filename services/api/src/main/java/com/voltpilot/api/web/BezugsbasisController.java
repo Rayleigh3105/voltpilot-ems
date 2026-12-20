@@ -92,6 +92,7 @@ public class BezugsbasisController {
     }
 
     /** Recht: {@code bezugsbasis.ansehen}. Die gespeicherte Fassung — byte-gleich zur Vorschau ihres Entwurfs. */
+    @ModulLesen(value = "energiemanagement", verlauf = true)
     @GetMapping("/{bid}/fassungen/{n}")
     public BezugsbasisDto.Fassung fassung(@PathVariable UUID id, @PathVariable UUID bid, @PathVariable int n) {
         return bezugsbasen.fassung(id, bid, n);

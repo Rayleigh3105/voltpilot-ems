@@ -96,6 +96,7 @@ public class BezugsgroesseController {
      * sind Tage (der letzte einschließlich), beide dürfen fehlen; {@code fassungen} ist
      * {@code wirksam} (Vorgabe) oder {@code alle}.
      */
+    @ModulLesen(value = "messstellen-berichte", verlauf = true)
     @GetMapping("/{id}/werte")
     public BezugsgroesseDto.Werte werte(@PathVariable UUID id,
             @RequestParam(required = false) String von,

@@ -1,5 +1,6 @@
 package com.voltpilot.api.web;
 
+import com.voltpilot.api.modul.ModulLesen;
 import com.voltpilot.api.uems.BilanzAbgelehnt;
 import com.voltpilot.api.uems.KostenstelleEnergieService;
 import com.voltpilot.api.uems.MessstelleAbgelehnt;
@@ -28,6 +29,7 @@ import org.springframework.web.server.ResponseStatusException;
  * steht an der Route ({@code RechteKennungenDerRoutenTest} hält sie an die Matrix); gelesen wird über die Geltung
  * Unternehmen der Kostenstelle ({@link RechtPruefung#pruefenLesen}, AP-03 R-A1).
  */
+@ModulLesen(value = "messstellen-berichte", verlauf = true)
 @RestController
 @RequestMapping("/api/v1/unternehmen/kostenstellen")
 public class KostenstelleEnergieController {

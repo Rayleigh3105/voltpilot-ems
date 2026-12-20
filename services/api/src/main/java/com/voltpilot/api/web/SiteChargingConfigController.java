@@ -1,6 +1,8 @@
 package com.voltpilot.api.web;
 
+import com.voltpilot.api.modul.ModulSperre;
 import com.voltpilot.api.modul.ModulZiel;
+import com.voltpilot.api.tenant.TenantContext;
 import com.voltpilot.api.modul.ZielArt;
 import com.voltpilot.api.chargers.ChargingConfigService;
 import com.voltpilot.api.ocpp.OcppWiring;
@@ -126,6 +128,13 @@ public class SiteChargingConfigController {
      * ({@code betriebsweise.aendern} — auch Bedienberechtigt). Der Interceptor prüft vor, ob eines davon irgendwo
      * gilt; hier wird jedes Feld, das der Rumpf wirklich trägt, an der Anlage geprüft.
      */
+    private ModulSperre modulSperre;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setModulSperre(ModulSperre modulSperre) {
+        this.modulSperre = modulSperre;
+    }
+
     @PutMapping("/charging-config")
     @Recht(value = {"grenze.eintragen", "betriebsweise.aendern"}, ziel = RechtZiel.DIENST)
     @ModulZiel(ZielArt.WALLBOX)
@@ -137,6 +146,10 @@ public class SiteChargingConfigController {
         }
         if (req.priorityChargePointIds() != null || req.surplusPolicy() != null || req.storagePriority() != null) {
             recht.pruefen("betriebsweise.aendern", RechtZiel.ANLAGE, siteId, null);
+            // Das Tor lässt die Route schon mit dem freien Recht durch (Anschlussgrenze).
+            if (modulSperre != null) {
+                modulSperre.pruefeSteuern(TenantContext.get(), ZielArt.WALLBOX);
+            }
         }
         return service.save(siteId, req.gridLimitKw(), req.priorityChargePointIds(),
                 req.surplusPolicy(), req.storagePriority(),
@@ -240,7 +253,7 @@ public class SiteChargingConfigController {
      */
     @DeleteMapping("/charging-config/charge-points/{chargePointId}")
     @Recht(value = "ladepunkt.anbinden", ziel = RechtZiel.ANLAGE)
-    @ModulZiel(ZielArt.WALLBOX)
+    @ModulZiel(ZielArt.IMMER)
     public ChargingConfigDto remove(@PathVariable UUID siteId,
             @PathVariable String chargePointId, @AuthenticationPrincipal Jwt caller) {
         return service.remove(siteId, chargePointId,

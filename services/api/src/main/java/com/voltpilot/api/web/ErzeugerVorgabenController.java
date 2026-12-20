@@ -1,6 +1,5 @@
 package com.voltpilot.api.web;
 
-import com.voltpilot.api.modul.ModulLesen;
 import com.voltpilot.api.erzeuger.VorgabenService;
 import com.voltpilot.api.web.dto.ErzeugerVorgabenDto;
 import java.util.UUID;
@@ -18,7 +17,6 @@ import org.springframework.web.bind.annotation.RestController;
  * heute geregelt?“. Nur lesend; abgeleitet hat sie der {@code VorgabenLaeufer}. Recht: {@code messwerte.ansehen}
  * (Standort-Zaun); eine fremde oder umzäunte Anlage ist 404, nie 403.
  */
-@ModulLesen("erzeuger-vermarktung")
 @RestController
 public class ErzeugerVorgabenController {
 

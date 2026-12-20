@@ -86,6 +86,7 @@ public class EnergieeinsatzController {
     }
 
     /** Recht: {@code energieeinsatz.ansehen}; derselbe Standort-Zaun wie am Einsatz. */
+    @ModulLesen(value = "energiemanagement", verlauf = true)
     @GetMapping("/{id}/protokoll")
     public Protokoll protokoll(@PathVariable UUID id) { return dienst.protokoll(id); }
 
@@ -107,6 +108,7 @@ public class EnergieeinsatzController {
     }
 
     /** Recht: {@code energieeinsatz.ansehen}; alle Fassungen bleiben lesbar. */
+    @ModulLesen(value = "energiemanagement", verlauf = true)
     @GetMapping("/{id}/einstufungen")
     public com.voltpilot.api.web.dto.EnergieeinsatzEinstufungDto.Historie einstufungen(@PathVariable UUID id) {
         return einstufungen.historie(id);

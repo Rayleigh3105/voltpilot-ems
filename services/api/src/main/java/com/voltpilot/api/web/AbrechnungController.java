@@ -1,5 +1,6 @@
 package com.voltpilot.api.web;
 
+import com.voltpilot.api.modul.ModulLesen;
 import com.voltpilot.api.abrechnung.AbrechnungService;
 import com.voltpilot.api.abrechnung.AbrechnungService.AbrechnungDto;
 import com.voltpilot.api.abrechnung.AbrechnungService.PruefungDto;
@@ -34,6 +35,7 @@ import org.springframework.web.server.ResponseStatusException;
  * danebenschreibt. Lesen darf jeder, der die Anlage sieht; schreiben, wer eine eigene Auswertung der Anlage
  * anlegen darf ({@code auswertung.anlegen}). Eine fremde Anlage ist 404, nie 403.
  */
+@ModulLesen("messstellen-berichte")
 @RestController
 @RequestMapping("/api/v1/sites/{siteId}/abrechnung")
 public class AbrechnungController {

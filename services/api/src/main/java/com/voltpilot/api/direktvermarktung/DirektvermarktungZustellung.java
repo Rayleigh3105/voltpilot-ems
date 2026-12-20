@@ -6,6 +6,8 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.voltpilot.api.entities.LeadDeviceService;
 import com.voltpilot.api.measurement.MeasurementConfigPublisher;
 import com.voltpilot.api.measurement.MeasurementSelectionService;
+import com.voltpilot.api.modul.ModulSperre;
+import com.voltpilot.api.modul.ZielArt;
 import com.voltpilot.api.repo.DirektvermarktungRepository;
 import com.voltpilot.api.repo.DirektvermarktungRepository.Eintrag;
 import com.voltpilot.api.repo.DirektvermarktungRepository.Zustellung;
@@ -93,6 +95,18 @@ public class DirektvermarktungZustellung {
         this.clock = clock;
     }
 
+    private ModulSperre modulSperre;
+
+    @Autowired(required = false)
+    void setModulSperre(ModulSperre modulSperre) {
+        this.modulSperre = modulSperre;
+    }
+
+    /** Ohne Erzeuger und Vermarktung soll keine Box das Profil halten; Eintrag, Zugang und Verlauf bleiben. */
+    private boolean imPaket(UUID tenantId) {
+        return modulSperre == null || modulSperre.darfSteuern(tenantId, ZielArt.ERZEUGER);
+    }
+
     /** Was ein Abgleich einer Anlage getan hat (für Logs und Tests). */
     public enum Ergebnis { NICHTS, ZURUECKGEZOGEN, ZUGESTELLT, WARTET_AUF_QUITTUNG, KEIN_ZIEL }
 
@@ -111,7 +125,7 @@ public class DirektvermarktungZustellung {
         Eintrag aktiv = repo.aktiverOhneEnde(siteId);
         ZugangZeile zugang = null;
         UUID zielBox = null;
-        if (aktiv != null && !DirektvermarktungRepository.ENTWURF.equals(aktiv.zustand())) {
+        if (aktiv != null && !DirektvermarktungRepository.ENTWURF.equals(aktiv.zustand()) && imPaket(tenantId)) {
             zugang = repo.aktuellerZugang(aktiv.id());
             if (zugang != null) {
                 LeadDeviceService.FuehrendeBox lead = leadDevices.fuehrendeBox(siteId);
@@ -211,7 +225,7 @@ public class DirektvermarktungZustellung {
         UUID tenantId = TenantContext.get();
         Instant jetzt = clock.instant();
         Eintrag aktiv = repo.aktiverOhneEnde(siteId);
-        if (aktiv == null) {
+        if (aktiv == null || !imPaket(tenantId)) {
             return false;
         }
         Zustellung stand = repo.zustellung(aktiv.id());

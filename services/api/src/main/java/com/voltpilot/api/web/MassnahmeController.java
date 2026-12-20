@@ -178,6 +178,7 @@ public class MassnahmeController {
     }
 
     /** Recht: {@code verbesserung.ansehen}. Alle Stände der Bewertung nach Nr. (WK6); außerhalb der Sicht 404. */
+    @ModulLesen(value = "energiemanagement", verlauf = true)
     @GetMapping("/{id}/bewertungen")
     public MassnahmeDto.Bewertungen bewertungen(@PathVariable UUID id) {
         return bewertung.liste(id);

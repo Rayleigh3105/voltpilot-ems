@@ -432,6 +432,16 @@ public class ChargingConfigService {
         return pushResult(tenantId, siteId, configs.forSite(siteId));
     }
 
+    /**
+     * Nach dem Anfang oder Ende eines Moduls (VOE-156): dasselbe retained Dokument noch einmal, der Publisher setzt die
+     * Regeln zurück. Eine Anlage ohne Ladepark-Box hat nichts, was gelten könnte.
+     */
+    public boolean regelnNeuSenden(UUID tenantId, UUID siteId) {
+        boolean keineBox = verteilung(siteId).isEmpty()
+                && zielBoxen(configs.deviceIds(siteId), configs.deviceIdsWithChargePoints(siteId)).isEmpty();
+        return publisher.getIfAvailable() == null || keineBox || republishForSite(tenantId, siteId);
+    }
+
     private boolean pushResult(UUID tenantId, UUID siteId, ChargingConfigDto config) {
         Optional<Verteilung> jeBox = verteilung(siteId);
         if (jeBox.isPresent()) {

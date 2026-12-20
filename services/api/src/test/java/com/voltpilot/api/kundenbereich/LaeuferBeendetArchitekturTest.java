@@ -23,7 +23,7 @@ import org.junit.jupiter.api.Test;
  * <p>„Lässt aus" heißt im Quelltext: die Klasse fragt {@link BeendeteKundenbereiche} — {@code beendete.beendet(…)} in
  * ihrer Schleife je Kundenbereich oder {@code beendete.sqlFeld()} im SQL ihrer Warteschlange.
  */
-class LaeuferBeendetArchitekturTest {
+public class LaeuferBeendetArchitekturTest {
 
     private static final Path QUELLE = Path.of("src/main/java/com/voltpilot/api");
 
@@ -141,7 +141,7 @@ class LaeuferBeendetArchitekturTest {
     }
 
     /** Klassenname → Datei aller Läufer: ein Takt oder Start-Lauf im CODE, nicht im Javadoc. */
-    static Map<String, Path> laeuferImCode() {
+    public static Map<String, Path> laeuferImCode() {
         Map<String, Path> aus = new TreeMap<>();
         alleKlassen().forEach((name, datei) -> {
             if (hatLauf(datei)) {

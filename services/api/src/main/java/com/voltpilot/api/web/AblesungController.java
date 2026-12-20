@@ -26,7 +26,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /** UEMS AP-09 IP-8: Ablesungen erfassen, berichtigen und mit Herkunft lesen. */
-@ModulLesen("messstellen-berichte")
+@ModulLesen(value = "messstellen-berichte", verlauf = true)
 @RestController
 @RequestMapping("/api/v1/messstellen/{kennzeichen}/ablesungen")
 public class AblesungController {

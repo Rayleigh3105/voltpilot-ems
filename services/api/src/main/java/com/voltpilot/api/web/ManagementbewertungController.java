@@ -40,7 +40,7 @@ import org.springframework.web.server.ResponseStatusException;
  * {@code POST /api/v1/berichte/{kennung}/freigeben} — nur mit Sitzung, Leitung und Beschluss (422
  * {@code sitzung_fehlt} · {@code leitung_fehlt} · {@code beschluss_fehlt}).
  */
-@ModulLesen("energiemanagement")
+@ModulLesen(value = "energiemanagement", verlauf = true)
 @RestController
 @RequestMapping("/api/v1/energiemanagement/managementbewertungen/{kennung}")
 public class ManagementbewertungController {

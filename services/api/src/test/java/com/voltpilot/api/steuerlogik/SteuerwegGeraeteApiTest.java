@@ -388,12 +388,12 @@ class SteuerwegGeraeteApiTest {
         assertThat(nodeRed(letzterSatz(w))).isEmpty();
 
         root.update("INSERT INTO tenant_modul (tenant_id, modul, gebucht_ab, gebucht_von) VALUES (?, "
-                + "'weitere-geraete-regeln', CURRENT_DATE - 1, 'test')", w.mandant());
+                + "'weitere-geraete-regeln', (now() AT TIME ZONE 'Europe/Berlin')::date - 1, 'test')", w.mandant());
         imPaket(w, "CI");
         assertThat(letzteRegistry(w, w.stab()).has("heizstab")).isTrue();
         assertThat(nodeRed(letzterSatz(w))).containsExactly(w.flow().toString());
 
-        root.update("UPDATE tenant_modul SET endet_am = CURRENT_DATE - 1 WHERE tenant_id = ?", w.mandant());
+        root.update("UPDATE tenant_modul SET endet_am = (now() AT TIME ZONE 'Europe/Berlin')::date - 1 WHERE tenant_id = ?", w.mandant());
         imPaket(w, "CI");
         assertThat(letzteRegistry(w, w.stab()).has("heizstab")).isFalse();
         assertThat(nodeRed(letzterSatz(w))).isEmpty();

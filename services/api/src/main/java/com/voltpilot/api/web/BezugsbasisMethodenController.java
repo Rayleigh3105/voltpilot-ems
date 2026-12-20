@@ -1,5 +1,6 @@
 package com.voltpilot.api.web;
 
+import com.voltpilot.api.modul.ModulLesen;
 import java.io.IOException;
 import java.io.InputStream;
 import org.springframework.http.MediaType;
@@ -21,6 +22,7 @@ import org.springframework.web.bind.annotation.RestController;
  * AP-11 E9) — kein Kundenobjekt, kein Recht. Wer eine Bezugsbasis anlegt oder freigibt, braucht das Recht an der
  * Bezugsbasis-Route (IP-8), nicht hier.
  */
+@ModulLesen("energiemanagement")
 @RestController
 public class BezugsbasisMethodenController {
 

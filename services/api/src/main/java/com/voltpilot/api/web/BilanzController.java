@@ -6,6 +6,7 @@ import com.fasterxml.jackson.databind.JsonMappingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.exc.UnrecognizedPropertyException;
+import com.voltpilot.api.modul.ModulLesen;
 import com.voltpilot.api.uems.BilanzAbgelehnt;
 import com.voltpilot.api.uems.BilanzService;
 import com.voltpilot.api.uems.ProtokollAkteur;
@@ -48,6 +49,7 @@ import org.springframework.web.server.ResponseStatusException;
  * <p><b>Die Anfrage wird streng gelesen:</b> ein unbekanntes Feld (auch camelCase) ist 400
  * {@code anfrage_ungueltig} mit {@code feld}.
  */
+@ModulLesen("messstellen-berichte")
 @RestController
 @RequestMapping("/api/v1/sites/{siteId}/bilanz")
 public class BilanzController {

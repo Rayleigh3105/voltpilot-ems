@@ -1,9 +1,9 @@
 package com.voltpilot.api.modul;
 
+import com.voltpilot.api.chargers.ChargingConfigService;
 import com.voltpilot.api.entities.EntityRegistryService;
 import com.voltpilot.api.flows.FlowActivationService;
 import com.voltpilot.api.kundenbereich.BeendeteKundenbereiche;
-import com.voltpilot.api.modul.ModulBuchungRepository.Gebucht;
 import com.voltpilot.api.tenant.TenantContext;
 import java.time.Clock;
 import java.time.LocalDate;
@@ -26,10 +26,10 @@ import org.springframework.stereotype.Component;
  * bleiben; die Box regelt den Speicher mit dem Plan, den sie hat, selbst weiter, und ein Gerät ohne Auftrag geht in den
  * sicheren Zustand. Der Optimierer liest dieselbe Buchung selbst und plant nicht mehr.
  *
- * <p><b>Ohne neue Tabelle:</b> der Läufer merkt sich je Kunde den Satz der heute gebuchten Module nur im Speicher. Nach
- * einem Neustart handelt er beim ersten Blick nur für Kunden, deren Buchung ein Ende trägt (der Neusendung schadet nichts:
- * Registry und Soll-Satz sind je der vollständige Sollbestand), sonst erst bei einer Änderung. Das Ende eines Tages
- * (Mitternacht, {@link ModulLage#BETRIEBSZEIT}) fängt der nächste Takt.
+ * <p><b>Ohne neue Tabelle:</b> der Läufer merkt sich je Kunde den Satz der heute gebuchten Module nur im Speicher. Beim
+ * ersten Blick - also nach dem Einschalten der Durchsetzung und nach jedem Neustart - handelt er für JEDEN Kunden, auch
+ * ohne Buchung: was die Basis nicht trägt, muss dann von der Box. Das Neusenden schadet nichts, jedes Dokument ist der
+ * vollständige Sollbestand. Das Ende eines Tages (Mitternacht, {@link ModulLage#BETRIEBSZEIT}) fängt der nächste Takt.
  *
  * <p>Wie jeder {@code @Scheduled} im Testlauf aus ({@code voltpilot.module.ruecknahme-enabled=false} per surefire).
  * Ein Fehlschlag wird protokolliert und beim nächsten Takt wiederholt; der Läufer wirft nie.
@@ -68,6 +68,13 @@ public class ModulRuecknahmeLaeufer {
         this.beendete = beendete;
     }
 
+    private ObjectProvider<ChargingConfigService> laden;
+
+    @Autowired(required = false)
+    void setLaden(ObjectProvider<ChargingConfigService> laden) {
+        this.laden = laden;
+    }
+
     @Scheduled(fixedDelayString = "${voltpilot.module.ruecknahme-interval-ms:300000}",
             initialDelayString = "${voltpilot.module.ruecknahme-initial-delay-ms:90000}")
     public void takt() {
@@ -85,26 +92,22 @@ public class ModulRuecknahmeLaeufer {
         }
         sperre.vergessen();
         int gesendet = 0;
-        for (Gebucht g : buchungen.kundenMitBuchung()) {
-            if (beendete.beendet(g.kundenbereich())) {
+        for (UUID kundenbereich : buchungen.kundenbereiche()) {
+            if (beendete.beendet(kundenbereich)) {
                 continue;
             }
             try {
-                var kunde = buchungen.kunde(g.kundenbereich(), LocalDate.now(uhr));
+                var kunde = buchungen.kunde(kundenbereich, LocalDate.now(uhr));
                 if (kunde.isEmpty()) {
                     continue;
                 }
                 String stand = String.join(",", new TreeSet<>(kunde.get().gebucht()));
-                String vorher = zuletzt.get(g.kundenbereich());
-                boolean handeln = vorher == null ? g.mitEnde() : !vorher.equals(stand);
-                if (handeln && neuSenden(g.kundenbereich())) {
+                if (!stand.equals(zuletzt.get(kundenbereich)) && neuSenden(kundenbereich)) {
                     gesendet++;
-                    zuletzt.put(g.kundenbereich(), stand);
-                } else if (!handeln) {
-                    zuletzt.put(g.kundenbereich(), stand);
+                    zuletzt.put(kundenbereich, stand);
                 }
             } catch (RuntimeException e) {
-                log.warn("Rücknahme für {} nicht gesendet, nächster Takt: {}", g.kundenbereich(), e.toString());
+                log.warn("Rücknahme für {} nicht gesendet, nächster Takt: {}", kundenbereich, e.toString());
             }
         }
         return gesendet;
@@ -114,12 +117,18 @@ public class ModulRuecknahmeLaeufer {
     private boolean neuSenden(UUID kundenbereich) {
         EntityRegistryService reg = registry.getIfAvailable();
         FlowActivationService fl = flows.getIfAvailable();
+        ChargingConfigService ladepark = laden == null ? null : laden.getIfAvailable();
         UUID vorher = TenantContext.get();
         boolean alles = true;
         try {
             TenantContext.set(kundenbereich);
             for (UUID anlage : buchungen.anlagen(kundenbereich)) {
-                if (reg != null && !reg.pushRegistryBestEffort(anlage).published()) {
+                // Ohne führende Box wurde nichts versucht: es liegt nichts auf einer Box, das zurück müsste.
+                var zustellung = reg == null ? null : reg.pushRegistryBestEffort(anlage);
+                if (zustellung != null && zustellung.attempted() && !zustellung.published()) {
+                    alles = false;
+                }
+                if (ladepark != null && !ladepark.regelnNeuSenden(kundenbereich, anlage)) {
                     alles = false;
                 }
                 if (fl != null && fl.hasGatewayDevice(anlage) && !fl.republishForSite(anlage)) {

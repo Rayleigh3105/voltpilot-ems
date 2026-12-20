@@ -38,7 +38,7 @@ import org.springframework.web.server.ResponseStatusException;
  * „Einsicht“); Lesen {@code energiemanagement.ansehen} als Kennung im Kommentar, nur unternehmensweit sichtbar. Ein
  * Vermerk wird nie gelöscht: es gibt keine Löschroute, „aufheben“ beendet ihn einmal.
  */
-@ModulLesen("energiemanagement")
+@ModulLesen(value = "energiemanagement", verlauf = true)
 @RestController
 @RequestMapping("/api/v1/energiemanagement")
 public class EnergiemanagementTeilVermerkController {

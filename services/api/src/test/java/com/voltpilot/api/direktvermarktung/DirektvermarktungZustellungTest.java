@@ -20,6 +20,8 @@ import com.voltpilot.api.repo.DirektvermarktungRepository.Zustellung;
 import com.voltpilot.api.repo.DirektvermarktungRepository.ZugangZeile;
 import com.voltpilot.api.tenant.TenantContext;
 import com.voltpilot.api.uems.BoxFaehigkeiten;
+import com.voltpilot.api.modul.ModulSperre;
+import com.voltpilot.api.modul.ZielArt;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
@@ -29,6 +31,7 @@ import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.ObjectProvider;
 
@@ -107,6 +110,25 @@ class DirektvermarktungZustellungTest {
         when(repo.aktuellerZugang(EINTRAG)).thenReturn(null);
         assertThat(zustellung.abgleichen(SITE)).isEqualTo(Ergebnis.KEIN_ZIEL);
         verify(publisher, never()).publishProfil(any(), any(), any(), any());
+    }
+
+    /** Ohne Erzeuger und Vermarktung (VOE-156) verliert die Box ihr Profil und bekommt keinen Zugang mehr. */
+    @Test
+    void ohneErzeugerModulWirdZurueckgezogenUndKeinZugangGesendet() {
+        ModulSperre sperre = mock(ModulSperre.class);
+        ReflectionTestUtils.invokeMethod(zustellung, "setModulSperre", sperre);
+        when(sperre.darfSteuern(TENANT, ZielArt.ERZEUGER)).thenReturn(false);
+        when(repo.aktiverOhneEnde(SITE)).thenReturn(eintrag(DirektvermarktungRepository.VERBINDET));
+        when(repo.aktuellerZugang(EINTRAG)).thenReturn(zugang("SHA256:abc"));
+        when(repo.zustellungenMitBox(SITE)).thenReturn(List.of(new Zustellung(EINTRAG, BOX, JETZT, 1, "SHA256:abc")));
+        when(repo.zustellung(EINTRAG)).thenReturn(new Zustellung(EINTRAG, BOX, JETZT, 1, "SHA256:abc"));
+        when(lead.fuehrendeBox(SITE)).thenReturn(new FuehrendeBox(BOX, null));
+        when(faehigkeiten.kann(BOX, "direktvermarktung")).thenReturn(true);
+
+        assertThat(zustellung.abgleichen(SITE)).isEqualTo(Ergebnis.WARTET_AUF_QUITTUNG);
+        verify(publisher).clearProfil(TENANT, SITE, BOX);
+        assertThat(zustellung.zugangSenden(SITE, BOX, "SHA256:abc", null)).isFalse();
+        verify(publisher, never()).publishZugang(any(), any(), any(), any());
     }
 
     @Test
