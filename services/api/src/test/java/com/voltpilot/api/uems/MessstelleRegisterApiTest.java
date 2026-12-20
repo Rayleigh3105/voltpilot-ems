@@ -443,6 +443,8 @@ class MessstelleRegisterApiTest {
     void nachDemModulendeZeigtDasRegisterOhneStichtagDenLetztenGebuchtenTag() {
         Buehne b = buehne("Modul beendet ohne Stichtag", 60);
         wert(b, "2026-04-20T08:00:00Z", 7.0, "good");
+        // Neuer als der letzte gebuchte Tag: ohne die Kappung wäre dies der letzte Wert.
+        wert(b, "2026-05-10T08:00:00Z", 9.0, "good");
         UUID kunde = b.wer().kundenbereich();
         root.update("INSERT INTO tenant_modul (tenant_id, modul, gebucht_ab, endet_am, gebucht_von) "
                 + "VALUES (?, 'messstellen-berichte', '2020-01-01', '2026-04-30', 'test')", kunde);
@@ -451,6 +453,13 @@ class MessstelleRegisterApiTest {
         try {
             JsonNode zeile = zeile(register(b.wer(), ""), "MS-0001");
             assertThat(zeile.at("/letzter_wert/wert").asDouble()).isEqualTo(7.0);
+            JsonNode quellen = ok(rufe(HttpMethod.GET, "/messstellen/" + zeile.get("id").asText() + "/quellen",
+                    b.wer()));
+            List<Double> beiDerQuelle = new ArrayList<>();
+            quellen.findValues("letzter_wert").stream().filter(n -> !n.isNull())
+                    .forEach(n -> beiDerQuelle.add(n.path("wert").asDouble()));
+            assertThat(beiDerQuelle).as("die Quellenkarte liest ebenfalls bis zum letzten gebuchten Tag")
+                    .isNotEmpty().containsOnly(7.0);
         } finally {
             org.mockito.Mockito.when(module.durchsetzung()).thenReturn(false);
             root.update("DELETE FROM tenant_modul WHERE tenant_id = ?", kunde);

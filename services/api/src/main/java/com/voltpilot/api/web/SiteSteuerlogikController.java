@@ -129,7 +129,8 @@ public class SiteSteuerlogikController {
 
     private SteuerlogikDto.Karte karte(SteuerlogikService.Karte k, boolean darf, boolean fachbetrieb) {
         SteuerlogikRepository.Fassung f = k.fassung();
-        // Nach dem Ende des Moduls zeigt die Karte nichts mehr, was die Box zuletzt meldete.
+        // Nach dem Ende des Moduls zeigt die Karte nichts mehr, was die Box zuletzt meldete - auch keine Störung, die
+        // aus ihrer Meldung folgt; geblieben ist, ob die Box die Fassung übernommen hat (die Quittung der Auslieferung).
         JsonNode r = ModulStichtag.gilt() ? null : k.rueckmeldung();
         JsonNode werte = lies(k.einstellung().werteJson());
         Long standBox = r != null && r.path("stellwerte").path("stand").isIntegralNumber()
@@ -164,7 +165,8 @@ public class SiteSteuerlogikController {
         }
         return new SteuerlogikDto.Karte(f.logikId(), f.name(), f.fassung(), f.scharfAm(),
                 k.lauf() == null || r == null ? null : k.lauf().gemeldetAm(), feld(r, "lage"),
-                k.stoerungen().stream().map(x -> new SteuerlogikDto.Stoerung(x.code(), x.text())).toList(), geraete,
+                k.stoerungen().stream().filter(x -> !ModulStichtag.gilt() || "box_lehnt_ab".equals(x.code()))
+                        .map(x -> new SteuerlogikDto.Stoerung(x.code(), x.text())).toList(), geraete,
                 stellwerte, k.einstellung().stand(), standBox, feld(r, "warum"), feld(r, "meldungen"));
     }
 

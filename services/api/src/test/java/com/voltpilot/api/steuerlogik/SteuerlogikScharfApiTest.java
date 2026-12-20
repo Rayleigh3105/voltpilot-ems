@@ -343,6 +343,9 @@ class SteuerlogikScharfApiTest {
         // Noch kein Herzschlag: die Karte sagt, dass die Logik auf der Box nicht läuft.
         JsonNode karte = einzigeKarte(w, "bedienberechtigt");
         assertThat(karte.path("stoerungen").get(0).path("code").asText()).isEqualTo("haelt_an");
+        assertThat(als(w, "bedienberechtigt", get(w.kunde()).requestAttr(ModulStichtag.ATTRIBUT,
+                java.time.LocalDate.parse("2026-11-01"))).body().path("logiken").get(0).path("stoerungen"))
+                .as("nach dem Modulende liest keine Störung die Meldung der Box").isEmpty();
 
         // Der Kundenadministrator stellt „Nie kälter als“ auf 42 °C (Stand 1) - der Wert, den der gepinnte Block der
         // Box mit Stand 1 meldet: Cloud und Box stimmen überein, wie im Betrieb.
