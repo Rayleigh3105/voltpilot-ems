@@ -43,6 +43,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
+import com.voltpilot.api.modul.ModulProperties;
+import com.voltpilot.api.modul.ModulSperre;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -118,6 +120,9 @@ class SteuerwegGeraeteApiTest {
     @MockitoBean FlowCompiler compiler;
     @MockitoBean FlowDeploymentPublisher publisher;
     @MockitoBean EntityRegistryPublisher registryPublisher;
+    /** Ohne Stellung aus (Mockito): nur der Paket-Fall schaltet die Durchsetzung ein. */
+    @MockitoBean ModulProperties einstellungen;
+    @Autowired ModulSperre sperre;
 
     private static JdbcTemplate root;
     private static final AtomicInteger NR = new AtomicInteger();
@@ -362,6 +367,45 @@ class SteuerwegGeraeteApiTest {
         assertThat(an.body().path("stand").path("geraeteModus").asText()).isEqualTo("alt");
         assertThat(zustaende(w.logikPumpe())).isEmpty();
         assertThat(nodeRed(letzterSatz(w))).containsExactly(w.flow().toString());
+    }
+
+    /**
+     * VOE-156, Rücknahme: was das Paket nicht trägt, verlässt Soll-Satz und Registry; die Basis Zuhause behält den
+     * Heizstab. Flow und Steuerart bleiben gespeichert und reisen mit der Buchung wieder.
+     */
+    @Test
+    void wasDasPaketNichtTraegtVerlaesstSatzUndRegistryDerHeizstabZuhauseBleibt() throws Exception {
+        Welt w = welt(BoxArt.DOCKER);
+        when(einstellungen.durchsetzung()).thenReturn(true);
+
+        imPaket(w, "B2C");
+        assertThat(letzteRegistry(w, w.stab()).has("heizstab")).as("Heizstab gehört zur Basis Zuhause").isTrue();
+        assertThat(nodeRed(letzterSatz(w))).as("die Pumpenregel braucht ein Modul").isEmpty();
+
+        imPaket(w, "CI");
+        assertThat(letzteRegistry(w, w.stab()).has("heizstab")).as("Basis Industrie steuert nichts").isFalse();
+        assertThat(letzteRegistry(w, w.stab()).path("owner_claimed").asBoolean()).as("auch kein Plan-Sollwert").isTrue();
+        assertThat(nodeRed(letzterSatz(w))).isEmpty();
+
+        root.update("INSERT INTO tenant_modul (tenant_id, modul, gebucht_ab, gebucht_von) VALUES (?, "
+                + "'weitere-geraete-regeln', CURRENT_DATE - 1, 'test')", w.mandant());
+        imPaket(w, "CI");
+        assertThat(letzteRegistry(w, w.stab()).has("heizstab")).isTrue();
+        assertThat(nodeRed(letzterSatz(w))).containsExactly(w.flow().toString());
+
+        root.update("UPDATE tenant_modul SET endet_am = CURRENT_DATE - 1 WHERE tenant_id = ?", w.mandant());
+        imPaket(w, "CI");
+        assertThat(letzteRegistry(w, w.stab()).has("heizstab")).isFalse();
+        assertThat(nodeRed(letzterSatz(w))).isEmpty();
+        assertThat(root.queryForObject("SELECT count(*) FROM consumer_policy WHERE entity_id = ? AND lifecycle = "
+                + "'active'", Integer.class, w.stab())).isEqualTo(1);
+    }
+
+    private void imPaket(Welt w, String segment) {
+        root.update("UPDATE tenant SET segment = ? WHERE id = ?", segment, w.mandant());
+        sperre.vergessen();
+        republish(w);
+        schiebeRegistry(w);
     }
 
     // --- Welt ----------------------------------------------------------------------------------------------------
