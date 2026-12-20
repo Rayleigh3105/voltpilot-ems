@@ -49,7 +49,7 @@ Auch die Ablage kommt von selbst wieder in Gang: nach jedem Fehlschlag bekommt s
 
 ### Nach einer Störung prüfen, ob etwas fehlt
 
-1. Rückstand abgebaut: `voltpilot_kafka_consumer_lag` und `…_lag_age_seconds` sind `0`.
+1. Rückstand abgebaut: `voltpilot_kafka_consumer_lag` und `…_lag_age_seconds` sind `0`, und `…_lag_collect_age_seconds` ist höchstens rund 60 s. Ist dieser Wert höher oder `NaN`, gelang zuletzt keine Abfrage, und die `0` belegt nichts.
 2. Nichts beiseitegelegt: `increase(voltpilot_writer_abgelegt_total[24h])` ist `0`.
 3. EMQX hat nichts verworfen: `emqx_delivery_dropped_queue_full` ist im Zeitraum nicht gestiegen und `emqx_messages_dropped_no_subscribers` nicht stärker als sonst. Sonst fehlen Werte, die nie in Redpanda ankamen.
 4. Lücken je Box in der Datenbank:
