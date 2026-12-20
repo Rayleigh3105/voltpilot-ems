@@ -13,6 +13,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import org.eclipse.paho.client.mqttv3.MqttMessage;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.event.ContextRefreshedEvent;
@@ -46,6 +47,7 @@ public class HerzschlagVollAnforderung {
     private final Set<UUID> vollGesehen = ConcurrentHashMap.newKeySet();
     private final Map<UUID, Instant> zuletztGefragt = new ConcurrentHashMap<>();
 
+    @Autowired
     public HerzschlagVollAnforderung(
             @Value("${voltpilot.provisioning.broker-url:tcp://localhost:1883}") String brokerUrl,
             @Value("${voltpilot.provisioning.username:}") String username,
