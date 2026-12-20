@@ -97,7 +97,7 @@ Rollen `pv-generation`/`grid-meter`, und die Rolle `plant-controller` las kein F
   im Katalog hielt jeder Wert den Abstand von 5 s und das Totband schwieg (ein Tag: 15.458 Bilder trotz 14
   gleicher Punkte). Frische im Portal: `ErzeugerRegisterbild.aktuellBisS` gilt zwei Takte je Feld (120 s für
   Leistungen und Zustände, 600 s für Kopf und Energiezähler); `erzeuger.ts` `VERALTET_MS` nimmt den jüngsten aller
-  Werte und bleibt bei 120 s. Die Migration `V20261218190000` zieht Bestandsauswahlen und `bestand`-Fassungen
+  Werte und bleibt bei 120 s. Die Migration `V20261218200000` zieht Bestandsauswahlen und `bestand`-Fassungen
   mit dem alten Standard nach, von Hand gesetzte (`eintrag`) Fassungen bleiben.
 - ⚠ **Eine nicht lesbare Lesung ist keine Herzschlag-Beobachtung** (Vertrag §8); ein Soll-Grund lässt das Bild
   lesbar, sein Herzschlag zählt. Ein Lesefehler liefert keinen Wert und meldet den Quellenstatus — `data_gap`
