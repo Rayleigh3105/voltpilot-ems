@@ -119,7 +119,10 @@ public final class ConsumerRequirementLedger {
         }
     }
 
-    /** One computed ledger row (matches consumer_requirement_state). */
+    /**
+     * One computed ledger row (matches consumer_requirement_state). {@code actualEnergyKwh} null =
+     * unknown and stored as NULL; {@code energyConfirmation} is then null too.
+     */
     public record Row(UUID instanceId, String requirementId, Instant periodStart, Instant deadline,
             BigDecimal requiredEnergyKwh, Integer requiredRuntimeSeconds, BigDecimal actualEnergyKwh,
             int actualRuntimeSeconds, EnergyConfirmation energyConfirmation, State state,

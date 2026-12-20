@@ -11,6 +11,7 @@ import com.voltpilot.api.repo.DeviceRepository;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -722,28 +723,7 @@ class ConsumerApiTest {
                 "controlKind", "on_off"));
         String id = (String) c.get("id");
         try {
-            // Enable it + a DAILY flexible 60-min task, then make the policy
-            // ACTIVE and give it a relay confirmation channel directly (activation
-            // is flag-gated; the ledger only needs an active policy).
-            patch(tok, id, Map.of("enabled", true));
-            put(tok, "/api/v1/sites/" + BERLIN_SITE + "/consumers/" + id + "/policy", Map.of(
-                    "document", Map.of("schema_version", "1.0", "entity_id", id,
-                            "timezone", "Europe/Berlin", "requirements", List.of(Map.of(
-                                    "id", "rod-daily-hour", "kind", "flexible_task",
-                                    "enforcement", "required_by_deadline",
-                                    "recurrence", Map.of("days", "daily", "from", "00:00",
-                                            "to", "24:00"),
-                                    "demand", Map.of("runtime_minutes", 60, "contiguous", true),
-                                    "target", Map.of("kind", "on_off", "value", true))))));
-            TenantContext.set(tenantA);
-            try {
-                jdbc.update("UPDATE consumer_policy SET lifecycle='active' WHERE entity_id = ?",
-                        UUID.fromString(id));
-                jdbc.update("UPDATE consumer_profile SET confirmation_channel='relay_state' "
-                        + "WHERE entity_id = ?", UUID.fromString(id));
-            } finally {
-                TenantContext.clear();
-            }
+            dailyHourTask(tok, tenantA, id, "relay_state");
 
             // Honest empty state before any evidence.
             @SuppressWarnings("unchecked")
@@ -764,13 +744,7 @@ class ConsumerApiTest {
                     + "{\"runtime_seconds_today\":5400,\"starts_today\":1}}}}";
             listener.handle(topic, hb.getBytes(StandardCharsets.UTF_8));
 
-            @SuppressWarnings("unchecked")
-            Map<String, Object> after = getMap("/api/v1/sites/" + BERLIN_SITE + "/consumers/" + id
-                    + "/fulfillment", tok);
-            @SuppressWarnings("unchecked")
-            List<Map<String, Object>> tasks = (List<Map<String, Object>>) after.get("tasks");
-            assertThat(tasks).hasSize(1);
-            Map<String, Object> t = tasks.get(0);
+            Map<String, Object> t = onlyTask(tok, id);
             assertThat(t.get("requirementId")).isEqualTo("rod-daily-hour");
             assertThat(t.get("state")).isEqualTo("fulfilled");
             assertThat(t.get("energyConfirmation")).isEqualTo("assumed");
@@ -784,18 +758,119 @@ class ConsumerApiTest {
                     new HttpEntity<>(bearer(token("demo2", "demo2"))), String.class)
                     .getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
         } finally {
-            patch(tok, id, Map.of("enabled", false));
-            TenantContext.set(tenantA);
-            try {
-                jdbc.update("DELETE FROM consumer_requirement_state WHERE entity_id = ?",
-                        UUID.fromString(id));
-                jdbc.update("UPDATE consumer_policy SET lifecycle='retired' WHERE entity_id = ?",
-                        UUID.fromString(id));
-            } finally {
-                TenantContext.clear();
-            }
-            delete(tok, id);
+            removeLedgerConsumer(tok, tenantA, id);
         }
+    }
+
+    /**
+     * Intent: a heartbeat whose energy is unknown is stored as unknown, never as 0, and costs no
+     * other consumer of the site its row (bug: the NULL violated the column's NOT NULL, and the
+     * failure dropped every consumer after it). Both everyday ways to an unknown energy come first
+     * in the heartbeat: a metering rod whose task only counts runtime (nobody reads its power),
+     * and a relay rod that has not run yet today.
+     */
+    @Test
+    void unknownEnergyIsStoredAsUnknownAndKeepsTheOtherConsumersOfTheSite() {
+        String tok = token("demo", "demo");
+        UUID tenantA = UUID.fromString("00000000-0000-0000-0000-000000000001");
+        String device = "00000000-0000-0000-0000-000000000003"; // BERLIN seed inverter
+        List<String> ids = new ArrayList<>();
+        try {
+            for (String name : List.of("Heizstab misst", "Heizstab wartet", "Heizstab fertig")) {
+                ids.add((String) create(tok, Map.of("type", "heating-rod", "name", name,
+                        "ratedPowerKw", 3.0, "controlKind", "on_off")).get("id"));
+            }
+            String metering = ids.get(0);
+            String waiting = ids.get(1);
+            String done = ids.get(2);
+            dailyHourTask(tok, tenantA, metering, "power_kw");
+            dailyHourTask(tok, tenantA, waiting, "relay_state");
+            dailyHourTask(tok, tenantA, done, "relay_state");
+
+            String hb = "{\"tenant_id\":\"" + tenantA + "\",\"site_id\":\"" + BERLIN_SITE + "\","
+                    + "\"device_id\":\"" + device + "\",\"ts\":\"2026-08-10T12:00:00Z\","
+                    + "\"consumers\":{"
+                    + "\"" + metering + "\":{\"state\":\"running_optimized\",\"actual_kw\":2.9,"
+                    + "\"confirmed\":true,\"requirement_progress\":"
+                    + "{\"runtime_seconds_today\":1800,\"starts_today\":1}},"
+                    + "\"" + waiting + "\":{\"state\":\"waiting\",\"confirmed\":true,"
+                    + "\"requirement_progress\":{\"runtime_seconds_today\":0,\"starts_today\":0}},"
+                    + "\"" + done + "\":{\"state\":\"fulfilled\",\"confirmed\":true,"
+                    + "\"requirement_progress\":{\"runtime_seconds_today\":5400,\"starts_today\":1}}}}";
+            new ConsumerRuntimeStatusListener("tcp://localhost:1883", "", "", deviceRepository,
+                    runtimeStatusRepository, ledgerWriter, ruleEventWriter, commandLogWriter)
+                    .handle("ems/" + tenantA + "/" + BERLIN_SITE + "/" + device + "/status",
+                            hb.getBytes(StandardCharsets.UTF_8));
+
+            Map<String, Object> m = onlyTask(tok, metering);
+            assertThat(m.get("actualRuntimeSeconds")).isEqualTo(1800);
+            assertThat(m.get("actualEnergyKwh")).isNull();
+            assertThat(m.get("energyConfirmation")).isNull();
+
+            Map<String, Object> w = onlyTask(tok, waiting);
+            assertThat(w.get("actualRuntimeSeconds")).isEqualTo(0);
+            assertThat(w.get("actualEnergyKwh")).isNull();
+            assertThat(w.get("energyConfirmation")).isNull();
+
+            // 3.0 kW x 1.5 h: the consumer after them keeps its fulfilment and its energy.
+            Map<String, Object> d = onlyTask(tok, done);
+            assertThat(d.get("state")).isEqualTo("fulfilled");
+            assertThat(((Number) d.get("actualEnergyKwh")).doubleValue()).isEqualTo(4.5);
+        } finally {
+            for (String id : ids) {
+                removeLedgerConsumer(tok, tenantA, id);
+            }
+        }
+    }
+
+    /**
+     * Enables the consumer with a DAILY flexible 60-min task, makes the policy ACTIVE and sets the
+     * confirmation channel directly (activation is flag-gated; the ledger only needs an active
+     * policy).
+     */
+    private void dailyHourTask(String tok, UUID tenant, String id, String confirmationChannel) {
+        patch(tok, id, Map.of("enabled", true));
+        put(tok, "/api/v1/sites/" + BERLIN_SITE + "/consumers/" + id + "/policy", Map.of(
+                "document", Map.of("schema_version", "1.0", "entity_id", id,
+                        "timezone", "Europe/Berlin", "requirements", List.of(Map.of(
+                                "id", "rod-daily-hour", "kind", "flexible_task",
+                                "enforcement", "required_by_deadline",
+                                "recurrence", Map.of("days", "daily", "from", "00:00",
+                                        "to", "24:00"),
+                                "demand", Map.of("runtime_minutes", 60, "contiguous", true),
+                                "target", Map.of("kind", "on_off", "value", true))))));
+        TenantContext.set(tenant);
+        try {
+            jdbc.update("UPDATE consumer_policy SET lifecycle='active' WHERE entity_id = ?",
+                    UUID.fromString(id));
+            jdbc.update("UPDATE consumer_profile SET confirmation_channel = ? WHERE entity_id = ?",
+                    confirmationChannel, UUID.fromString(id));
+        } finally {
+            TenantContext.clear();
+        }
+    }
+
+    /** The one ledger task of a consumer, as the portal reads it. */
+    private Map<String, Object> onlyTask(String tok, String id) {
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> tasks = (List<Map<String, Object>>) getMap("/api/v1/sites/"
+                + BERLIN_SITE + "/consumers/" + id + "/fulfillment", tok).get("tasks");
+        assertThat(tasks).hasSize(1);
+        return tasks.get(0);
+    }
+
+    private void removeLedgerConsumer(String tok, UUID tenant, String id) {
+        patch(tok, id, Map.of("enabled", false));
+        TenantContext.set(tenant);
+        try {
+            jdbc.update("DELETE FROM consumer_requirement_state WHERE entity_id = ?",
+                    UUID.fromString(id));
+            jdbc.update("UPDATE consumer_policy SET lifecycle='retired' WHERE entity_id = ?",
+                    UUID.fromString(id));
+        } finally {
+            TenantContext.clear();
+        }
+        delete(tok, id);
     }
 
     @Test

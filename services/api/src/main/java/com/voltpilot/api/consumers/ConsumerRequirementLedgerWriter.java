@@ -31,7 +31,9 @@ import org.springframework.stereotype.Component;
  * gathers evidence (the active policy's recurring requirements, the confirmation
  * level from the confirmation channel, the measured/integrated energy from
  * telemetry_v2) and upserts. It NEVER throws - a ledger failure must never sink
- * the heartbeat ingest (the listener wraps it, but this is belt and braces).
+ * the heartbeat ingest (the listener wraps it, but this is belt and braces) -
+ * and a failure of one consumer costs only that consumer its row, never the
+ * consumers reported after it.
  */
 @Component
 public class ConsumerRequirementLedgerWriter {
@@ -68,7 +70,12 @@ public class ConsumerRequirementLedgerWriter {
                 if (profile == null) {
                     continue; // disabled or no profile - nothing to measure against
                 }
-                ingestOne(siteId, r, profile, now);
+                try {
+                    ingestOne(siteId, r, profile, now);
+                } catch (Exception e) {
+                    log.warn("consumer fulfilment ledger ingest for consumer {} of site {} failed: {}",
+                            r.entityId(), siteId, e.getMessage());
+                }
             }
         } catch (Exception e) {
             log.warn("consumer fulfilment ledger ingest for site {} failed: {}", siteId,
