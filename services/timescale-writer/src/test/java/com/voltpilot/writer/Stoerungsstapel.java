@@ -11,7 +11,6 @@ import java.sql.Statement;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
-import java.util.Properties;
 import java.util.UUID;
 import org.apache.kafka.clients.admin.Admin;
 import org.apache.kafka.clients.admin.NewTopic;
@@ -71,8 +70,12 @@ final class Stoerungsstapel {
         return "jdbc:postgresql://" + postgres.getHost() + ":" + port + "/voltpilot";
     }
 
+    private Map<String, Object> zugang() {
+        return Map.of("bootstrap.servers", redpanda.getBootstrapServers());
+    }
+
     Admin admin() {
-        return Admin.create(Map.of("bootstrap.servers", (Object) redpanda.getBootstrapServers()));
+        return Admin.create(zugang());
     }
 
     void sql(String anweisung) throws Exception {
@@ -104,9 +107,13 @@ final class Stoerungsstapel {
         }
     }
 
-    /** 0 auch dann, wenn es das Thema gar nicht gibt. */
     long logEnde(String thema) throws Exception {
-        try (Admin a = admin()) {
+        return logEnde(zugang(), thema);
+    }
+
+    /** 0 auch dann, wenn es das Thema gar nicht gibt. */
+    static long logEnde(Map<String, Object> zugang, String thema) throws Exception {
+        try (Admin a = Admin.create(zugang)) {
             if (!a.listTopics().names().get().contains(thema)) {
                 return 0;
             }
@@ -116,10 +123,12 @@ final class Stoerungsstapel {
     }
 
     void senden(String thema, String anlage, String... werte) throws Exception {
-        Properties p = new Properties();
-        p.put("bootstrap.servers", redpanda.getBootstrapServers());
+        senden(zugang(), thema, anlage, werte);
+    }
+
+    static void senden(Map<String, Object> zugang, String thema, String anlage, String... werte) throws Exception {
         try (KafkaProducer<String, String> producer =
-                new KafkaProducer<>(p, new StringSerializer(), new StringSerializer())) {
+                new KafkaProducer<>(zugang, new StringSerializer(), new StringSerializer())) {
             for (String w : werte) {
                 producer.send(new ProducerRecord<>(thema, TENANT + ":" + anlage, w)).get();
             }

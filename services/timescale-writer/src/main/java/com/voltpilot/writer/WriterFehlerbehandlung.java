@@ -13,6 +13,7 @@ import org.apache.kafka.common.errors.RetriableException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.kafka.autoconfigure.DefaultKafkaProducerFactoryCustomizer;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.kafka.KafkaException;
@@ -98,6 +99,15 @@ class WriterFehlerbehandlung {
         return handler;
     }
 
+    /**
+     * Je Faden ein eigener Producer: die Ablage ersetzt ihren nach einem Fehlschlag. Am gemeinsamen
+     * bräche sie damit die Ablage eines anderen Stroms ab, und das zählte dort als Fehlschlag.
+     */
+    @Bean
+    DefaultKafkaProducerFactoryCustomizer producerJeFaden() {
+        return fabrik -> fabrik.setProducerPerThread(true);
+    }
+
     private static BackOff wachsend(Duration start, Duration hoechstens, long versuche) {
         ExponentialBackOff pause = new ExponentialBackOff(start.toMillis(), 2.0);
         pause.setMaxInterval(hoechstens.toMillis());
@@ -119,12 +129,14 @@ class WriterFehlerbehandlung {
         private record Gescheitert(long offset, int versuche) {}
 
         private final DeadLetterPublishingRecoverer ablage;
+        private final KafkaTemplate<?, ?> kafka;
         private final KafkaAdmin admin;
         private final WriterFehlerMetriken metriken;
         private final Map<TopicPartition, Gescheitert> gescheitert = new ConcurrentHashMap<>();
         private final Set<String> angelegt = ConcurrentHashMap.newKeySet();
 
         Ablage(KafkaTemplate<?, ?> kafka, KafkaAdmin admin, WriterFehlerMetriken metriken) {
+            this.kafka = kafka;
             this.admin = admin;
             this.metriken = metriken;
             this.ablage = new DeadLetterPublishingRecoverer(kafka,
@@ -142,6 +154,10 @@ class WriterFehlerbehandlung {
                 ablage.accept(satz, null, fehler);
             } catch (RuntimeException ablageFehler) {
                 angelegt.remove(satz.topic() + ABLAGE_ENDUNG);
+                // Der nächste Versuch bekommt einen neuen Producer: weist Redpanda die erste Anmeldung
+                // eines Producers ab, verliert der Kafka-Client (4.2.2) seine Anfrage nach der
+                // Producer-Kennung und sendet nie wieder, auch wenn das Konto längst wieder gilt.
+                kafka.getProducerFactory().closeThreadBoundProducer();
                 if (brokerWeg(ablageFehler)) {
                     throw ablageFehler; // ohne Redpanda steht auch der Verbraucher - warten statt aufgeben
                 }

@@ -1,5 +1,10 @@
 package com.voltpilot.writer;
 
+import static com.voltpilot.writer.Stoerungsstapel.V1;
+import static com.voltpilot.writer.Stoerungsstapel.logEnde;
+import static com.voltpilot.writer.Stoerungsstapel.senden;
+import static com.voltpilot.writer.Stoerungsstapel.v1;
+import static com.voltpilot.writer.Stoerungsstapel.warteAuf;
 import static java.util.concurrent.TimeUnit.SECONDS;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -12,25 +17,32 @@ import java.sql.DriverManager;
 import java.sql.ResultSet;
 import java.sql.Statement;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.UUID;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicReference;
 import org.apache.kafka.clients.admin.Admin;
-import org.apache.kafka.clients.consumer.KafkaConsumer;
-import org.apache.kafka.clients.producer.KafkaProducer;
+import org.apache.kafka.clients.producer.ProducerInterceptor;
 import org.apache.kafka.clients.producer.ProducerRecord;
 import org.apache.kafka.common.TopicPartition;
 import org.apache.kafka.common.errors.TopicAuthorizationException;
-import org.apache.kafka.common.serialization.StringDeserializer;
-import org.apache.kafka.common.serialization.StringSerializer;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.ConfigurableApplicationContext;
+import org.springframework.context.event.GenericApplicationListener;
 import org.springframework.kafka.config.KafkaListenerEndpointRegistry;
 import org.springframework.kafka.core.KafkaAdmin;
 import org.springframework.kafka.core.KafkaTemplate;
+import org.springframework.kafka.event.ConsumerRetryAuthEvent;
+import org.springframework.kafka.event.ConsumerStoppedEvent;
+import org.springframework.kafka.event.KafkaEvent;
+import org.springframework.kafka.listener.MessageListenerContainer;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.testcontainers.containers.Container.ExecResult;
@@ -47,7 +59,7 @@ import org.testcontainers.utility.MountableFile;
  * Konto): mit dem Broker, wie ihn das ausgelieferte {@code infra/prod/redpanda/init.sh} einrichtet,
  * meldet sich der Writer über seine {@code application.yml} an, schreibt den Datensatz der
  * Datenannahme, legt einen nicht schreibbaren in seine Ablage und liest seinen Rückstand - und darf
- * selbst keine Messdaten einspeisen.
+ * selbst keine Messdaten einspeisen. Nach einer Abweisung tut er das alles wieder, ohne Neustart.
  */
 @Testcontainers(disabledWithoutDocker = true)
 @SpringBootTest
@@ -56,6 +68,9 @@ class RedpandaAnmeldungTest {
     private static final String TENANT = "00000000-0000-0000-0000-000000000001";
     private static final String SITE = "00000000-0000-0000-0000-000000000002";
     private static final String DEVICE = "00000000-0000-0000-0000-000000000003";
+    /** Eine Zahl, die in keine Spalte passt: der Datensatz gehört in die Ablage. */
+    private static final String UNSCHREIBBAR = "1e400000";
+    private static final String ABLAGE = V1 + WriterFehlerbehandlung.ABLAGE_ENDUNG;
     private static final String APP_PW = "voltpilot_app_test_pw";
     private static final String VERWALTUNG = "v".repeat(32);
     private static final String ANNAHME = "a".repeat(32);
@@ -63,7 +78,7 @@ class RedpandaAnmeldungTest {
     private static final int AUSSEN = freierPort();
 
     @Container
-    static final GenericContainer<?> REDPANDA = redpanda();
+    static final GenericContainer<?> REDPANDA = redpanda(AUSSEN);
 
     @Container
     static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>(
@@ -81,12 +96,8 @@ class RedpandaAnmeldungTest {
     KafkaAdmin verwaltungDesWriters;
 
     @BeforeAll
-    static void einrichten() throws Exception {
-        ExecResult lauf = REDPANDA.execInContainer("env", "REDPANDA_SECURITY_PROTOCOL=SASL_PLAINTEXT",
-                "REDPANDA_ADMIN_PASSWORD=" + VERWALTUNG, "REDPANDA_INGEST_PASSWORD=" + ANNAHME,
-                "REDPANDA_WRITER_PASSWORD=" + SCHREIBER, "REDPANDA_INIT_BROKERS=localhost:29092",
-                "REDPANDA_INIT_ADMIN_API=localhost:9644", "bash", "/redpanda-init.sh");
-        assertThat(lauf.getExitCode()).as(lauf.getStdout() + lauf.getStderr()).isZero();
+    static void vorbereiten() throws Exception {
+        einrichten(REDPANDA, "SASL_PLAINTEXT", SCHREIBER);
         EreignisTabelleImTest.anlegen(POSTGRES, TENANT);
     }
 
@@ -109,27 +120,11 @@ class RedpandaAnmeldungTest {
 
     @Test
     void liestSchreibtUndLegtAbMitSeinemKonto() throws Exception {
-        try (KafkaProducer<String, String> annahme =
-                new KafkaProducer<>(konto("ingest", ANNAHME), new StringSerializer(), new StringSerializer())) {
-            String key = TENANT + ":" + SITE;
-            annahme.send(new ProducerRecord<>("telemetry.raw", key, ereignis("2.29"))).get(30, SECONDS);
-            // Eine Zahl, die in keine Spalte passt: der Datensatz gehört in die Ablage.
-            annahme.send(new ProducerRecord<>("telemetry.raw", key, ereignis("1e400000"))).get(30, SECONDS);
-        }
+        senden(konto(AUSSEN, "ingest", ANNAHME), V1, SITE, v1(SITE, DEVICE, "2026-07-01T08:58:45.827Z", "2.29"),
+                v1(SITE, DEVICE, "2026-07-01T08:59:45.827Z", UNSCHREIBBAR));
 
-        TopicPartition ablage = new TopicPartition("telemetry.raw.dlt", 0);
-        try (KafkaConsumer<String, String> betrieb = new KafkaConsumer<>(
-                konto("voltpilot-admin", VERWALTUNG), new StringDeserializer(), new StringDeserializer())) {
-            betrieb.assign(List.of(ablage));
-            betrieb.seekToBeginning(List.of(ablage));
-            int gefunden = 0;
-            long frist = System.nanoTime() + Duration.ofSeconds(60).toNanos();
-            while (gefunden == 0 && System.nanoTime() < frist) {
-                gefunden = betrieb.poll(Duration.ofMillis(500)).count();
-            }
-            assertThat(gefunden).as("Datensatz in der Ablage").isEqualTo(1);
-        }
-        assertThat(zeilen()).isEqualTo(1);
+        warteAuf("ein Datensatz in der Ablage", () -> abgelegt(AUSSEN) == 1);
+        assertThat(zeilen(DEVICE)).isEqualTo(1);
 
         // Der Rückstand kommt über den Verwaltungs-Client: Gruppe und Topic-Enden lesen (der getaktete
         // Sammler ist im Testlauf aus, pom.xml).
@@ -143,48 +138,160 @@ class RedpandaAnmeldungTest {
         assertThatThrownBy(() -> vorlageDesWriters.send("telemetry.raw", "k", "{}").get(30, SECONDS))
                 .as("der Writer speist keine Messdaten ein")
                 .hasRootCauseInstanceOf(TopicAuthorizationException.class);
-        try (Admin betrieb = Admin.create(konto("voltpilot-admin", VERWALTUNG))) {
+        try (Admin betrieb = Admin.create(konto(AUSSEN, "voltpilot-admin", VERWALTUNG))) {
             assertThat(betrieb.listConsumerGroupOffsets("timescale-writer")
                     .partitionsToOffsetAndMetadata().get(10, SECONDS).keySet())
                     .extracting(TopicPartition::topic).contains("telemetry.raw");
         }
     }
 
-    private static Map<String, Object> konto(String name, String kennwort) {
-        return Map.of("bootstrap.servers", "localhost:" + AUSSEN, "security.protocol", "SASL_PLAINTEXT",
+    /**
+     * Der Fehler aus der Probe zum Umschalten: der Writer bekam sein Konto, bevor Redpanda die Anmeldung
+     * verlangte, und las danach bis zu einem Neustart nichts mehr, obwohl er sich bereit meldete.
+     */
+    @Test
+    void nachEinerAbweisungLiestSchreibtUndLegtDerWriterOhneNeustartAb() throws Exception {
+        String box = "00000000-0000-0000-0000-000000000004";
+        int aussen = freierPort();
+        try (GenericContainer<?> redpanda = redpanda(aussen)) {
+            redpanda.start();
+            einrichten(redpanda, "PLAINTEXT", SCHREIBER);
+            Set<String> abgewiesen = ConcurrentHashMap.newKeySet();
+            try (ConfigurableApplicationContext writer = writer(aussen, abgewiesen)) {
+                warteAuf("Redpanda hat alle vier Verbraucher abgewiesen", () -> abgewiesen.size() == 4);
+
+                einrichten(redpanda, "SASL_PLAINTEXT", SCHREIBER);
+                senden(konto(aussen, "ingest", ANNAHME), V1, SITE, v1(SITE, box, "2026-07-01T09:00:45.827Z", "7.25"),
+                        v1(SITE, box, "2026-07-01T09:01:45.827Z", UNSCHREIBBAR));
+
+                warteAuf("geschrieben", () -> zeilen(box) == 1);
+                warteAuf("abgelegt", () -> abgelegt(aussen) == 1);
+                warteAuf("alle vier Verbraucher lesen wieder", () -> writer.getBean(KafkaListenerEndpointRegistry.class)
+                        .getListenerContainers().stream().noneMatch(z -> z.getAssignedPartitions().isEmpty()));
+            }
+        }
+    }
+
+    /**
+     * Trifft die Abweisung die erste Anmeldung des Producers der Ablage, sandte er nie wieder; der nächste
+     * nicht schreibbare Datensatz hielt dann sein ganzes Thema an.
+     */
+    @Test
+    void nachEinerAbweisungSeinesProducersLegtDerWriterOhneNeustartAb() throws Exception {
+        String box = "00000000-0000-0000-0000-000000000005";
+        int aussen = freierPort();
+        try (GenericContainer<?> redpanda = redpanda(aussen)) {
+            redpanda.start();
+            einrichten(redpanda, "SASL_PLAINTEXT", SCHREIBER);
+            VorDerAnmeldung.EINMAL.set(() -> einrichten(redpanda, "SASL_PLAINTEXT", "x".repeat(32)));
+            try (ConfigurableApplicationContext writer = writer(aussen, ConcurrentHashMap.newKeySet(),
+                    "--spring.kafka.producer.properties.interceptor.classes=" + VorDerAnmeldung.class.getName())) {
+                Map<String, Object> annahme = konto(aussen, "ingest", ANNAHME);
+                senden(annahme, V1, SITE, v1(SITE, box, "2026-07-01T09:02:45.827Z", UNSCHREIBBAR),
+                        v1(SITE, box, "2026-07-01T09:03:45.827Z", "7.25"));
+                warteAuf("der Datensatz hinter dem abgewiesenen ist geschrieben", () -> zeilen(box) == 1);
+                assertThat(abgelegt(aussen)).as("der Producer wurde abgewiesen").isZero();
+
+                einrichten(redpanda, "SASL_PLAINTEXT", SCHREIBER);
+                senden(annahme, V1, SITE, v1(SITE, box, "2026-07-01T09:04:45.827Z", UNSCHREIBBAR),
+                        v1(SITE, box, "2026-07-01T09:05:45.827Z", "7.5"));
+
+                // Beide Fristen liegen unter den 120 s, nach denen ein Datensatz in einem stummen Producer abläuft.
+                warteAuf("abgelegt", () -> abgelegt(aussen) == 1);
+                warteAuf("der Datensatz dahinter ist geschrieben", () -> zeilen(box) == 2);
+            }
+        }
+    }
+
+    /** Kafka ruft {@link #configure} im Konstruktor des Producers auf, also vor dessen erster Anmeldung. */
+    public static class VorDerAnmeldung implements ProducerInterceptor<String, String> {
+
+        private interface Schritt {
+            void tun() throws Exception;
+        }
+
+        private static final AtomicReference<Schritt> EINMAL = new AtomicReference<>();
+
+        @Override
+        public void configure(Map<String, ?> werte) {
+            Schritt schritt = EINMAL.getAndSet(null);
+            if (schritt != null) {
+                try {
+                    schritt.tun();
+                } catch (Exception e) {
+                    throw new IllegalStateException(e);
+                }
+            }
+        }
+
+        @Override
+        public ProducerRecord<String, String> onSend(ProducerRecord<String, String> satz) {
+            return satz;
+        }
+
+        @Override
+        public void close() {
+        }
+    }
+
+    /** Der ganze Dienst an einem eigenen Redpanda; {@code abgewiesen} sammelt die Verbraucher, die es abweist. */
+    private static ConfigurableApplicationContext writer(int aussen, Set<String> abgewiesen, String... weitere) {
+        List<String> werte = new ArrayList<>(List.of("--server.port=0",
+                "--REDPANDA_BOOTSTRAP_SERVERS=localhost:" + aussen, "--REDPANDA_SECURITY_PROTOCOL=SASL_PLAINTEXT",
+                "--REDPANDA_SASL_USERNAME=writer", "--REDPANDA_SASL_PASSWORD=" + SCHREIBER,
+                "--spring.datasource.url=" + POSTGRES.getJdbcUrl(), "--spring.datasource.username=voltpilot_app",
+                "--spring.datasource.password=" + APP_PW));
+        werte.addAll(List.of(weitere));
+        return new SpringApplicationBuilder(WriterApplication.class)
+                .listeners(GenericApplicationListener.forEventType(KafkaEvent.class, e -> {
+                    if (e instanceof ConsumerRetryAuthEvent || e instanceof ConsumerStoppedEvent ende
+                            && ende.getReason() == ConsumerStoppedEvent.Reason.AUTH) {
+                        abgewiesen.add(e.getContainer(MessageListenerContainer.class).getListenerId());
+                    }
+                }))
+                .run(werte.toArray(String[]::new));
+    }
+
+    private static void einrichten(GenericContainer<?> redpanda, String protokoll, String kennwortDesWriters)
+            throws Exception {
+        ExecResult lauf = redpanda.execInContainer("env", "REDPANDA_SECURITY_PROTOCOL=" + protokoll,
+                "REDPANDA_ADMIN_PASSWORD=" + VERWALTUNG, "REDPANDA_INGEST_PASSWORD=" + ANNAHME,
+                "REDPANDA_WRITER_PASSWORD=" + kennwortDesWriters, "REDPANDA_INIT_BROKERS=localhost:29092",
+                "REDPANDA_INIT_ADMIN_API=localhost:9644", "bash", "/redpanda-init.sh");
+        assertThat(lauf.getExitCode()).as(lauf.getStdout() + lauf.getStderr()).isZero();
+    }
+
+    private static Map<String, Object> konto(int aussen, String name, String kennwort) {
+        return Map.of("bootstrap.servers", "localhost:" + aussen, "security.protocol", "SASL_PLAINTEXT",
                 "sasl.mechanism", "SCRAM-SHA-256", "sasl.jaas.config",
                 "org.apache.kafka.common.security.scram.ScramLoginModule required username=\"" + name
                         + "\" password=\"" + kennwort + "\";");
     }
 
-    private static String ereignis(String leistung) {
-        return "{\"schema_version\":\"1.0\",\"event_id\":\"" + UUID.randomUUID() + "\",\"tenant_id\":\""
-                + TENANT + "\",\"site_id\":\"" + SITE + "\",\"device_id\":\"" + DEVICE
-                + "\",\"observed_at\":\"2026-07-01T08:58:45.827Z\",\"ingested_at\":\"2026-07-01T08:58:46.000Z\","
-                + "\"source_topic\":\"ems/" + TENANT + "/" + SITE + "/" + DEVICE + "/telemetry\","
-                + "\"measurements\":{\"power_kw\":" + leistung + "}}";
+    private static long abgelegt(int aussen) throws Exception {
+        return logEnde(konto(aussen, "voltpilot-admin", VERWALTUNG), ABLAGE);
     }
 
-    private static int zeilen() throws Exception {
+    private static int zeilen(String box) throws Exception {
         try (Connection c = DriverManager.getConnection(
                 POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword());
                 Statement st = c.createStatement();
-                ResultSet rs = st.executeQuery("SELECT count(*) FROM telemetry WHERE device_id = '" + DEVICE + "'")) {
+                ResultSet rs = st.executeQuery("SELECT count(*) FROM telemetry WHERE device_id = '" + box + "'")) {
             rs.next();
             return rs.getInt(1);
         }
     }
 
-    private static GenericContainer<?> redpanda() {
+    private static GenericContainer<?> redpanda(int aussen) {
         GenericContainer<?> c = new GenericContainer<>(DockerImageName.parse("redpandadata/redpanda:v24.2.7"))
                 .withCommand("redpanda", "start", "--smp=1", "--memory=1G", "--reserve-memory=0M",
                         "--overprovisioned", "--node-id=0", "--check=false",
                         "--kafka-addr=INTERNAL://0.0.0.0:29092,EXTERNAL://0.0.0.0:29093",
-                        "--advertise-kafka-addr=INTERNAL://localhost:29092,EXTERNAL://localhost:" + AUSSEN)
+                        "--advertise-kafka-addr=INTERNAL://localhost:29092,EXTERNAL://localhost:" + aussen)
                 .withCopyFileToContainer(MountableFile.forHostPath(
                         Path.of("../../infra/prod/redpanda/init.sh").toAbsolutePath()), "/redpanda-init.sh")
                 .waitingFor(Wait.forLogMessage(".*Successfully started Redpanda!.*", 1));
-        c.setPortBindings(List.of(AUSSEN + ":29093"));
+        c.setPortBindings(List.of(aussen + ":29093"));
         return c;
     }
 

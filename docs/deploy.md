@@ -72,7 +72,7 @@ Ohne Einstellung nimmt Redpanda jeden an, der den Listener erreicht. `REDPANDA_S
 | `writer` | `REDPANDA_WRITER_PASSWORD` | liest die vier Topics mit der Gruppe `timescale-writer`, legt `<Topic>.dlt` an und schreibt dorthin |
 | `voltpilot-admin` | `REDPANDA_ADMIN_PASSWORD` | Superuser für den Betrieb und `redpanda-init` |
 
-Konten, Rechte und den Schalter setzt `redpanda-init` ([init.sh](../infra/prod/redpanda/init.sh)) bei jedem Lauf; ein geändertes Kennwort gilt nach dem nächsten Lauf. Die Dienste im Cluster brauchen `REDPANDA_SECURITY_PROTOCOL`, `REDPANDA_SASL_USERNAME` (`ingest` bzw. `writer`) und `REDPANDA_SASL_PASSWORD`.
+Konten, Rechte und den Schalter setzt `redpanda-init` ([init.sh](../infra/prod/redpanda/init.sh)) bei jedem Lauf; ein geändertes Kennwort gilt nach dem nächsten Lauf. Die Dienste im Cluster brauchen `REDPANDA_SECURITY_PROTOCOL`, `REDPANDA_SASL_USERNAME` (`ingest` bzw. `writer`) und `REDPANDA_SASL_PASSWORD`. Weist Redpanda den Writer ab, etwa weil seine Variablen vor dem Konto ankommen, versucht er es weiter und liest ohne Neustart, sobald das Konto gilt ([Einzelheiten](../services/timescale-writer/README.md#wenn-redpanda-die-anmeldung-abweist)).
 
 Umschalten einer Daten-VM mit Cluster:
 

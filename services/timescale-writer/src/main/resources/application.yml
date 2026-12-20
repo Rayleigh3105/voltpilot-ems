@@ -47,6 +47,10 @@ spring:
       max-poll-records: 100
     listener:
       ack-mode: record
+      # Weist Redpanda die Anmeldung ab, versucht der Verbraucher es in diesem Abstand erneut. Ohne
+      # den Wert beendet Spring Kafka ihn beim ersten Mal für immer: der Dienst meldet sich weiter
+      # bereit, liest aber bis zu einem Neustart nichts mehr.
+      auth-exception-retry-interval: 5s
   # Runtime connection: the non-privileged app role so Postgres RLS is enforced
   # on writes (the writer sets app.tenant_id per event; see the repository).
   datasource:
