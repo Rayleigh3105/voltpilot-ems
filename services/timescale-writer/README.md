@@ -35,17 +35,17 @@ Mit [Anmeldung an Redpanda](../../docs/deploy.md#anmeldung-an-redpanda) brauchen
 rpk topic consume telemetry.raw.dlt -o :end -f '%k\t%v\n' | rpk topic produce telemetry.raw -f '%k\t%v\n'
 ```
 
-### Wenn Redpanda die Anmeldung abweist
-
-Alle vier Verbraucher versuchen es alle 5 s erneut (`auth-exception-retry-interval`). Gilt das Konto wieder, lesen sie nach rund 15 s am alten Offset weiter, ohne Neustart. Health und Readiness melden die Abweisung nicht; sie steht im Log (`Authentication/Authorization Exception, retrying`) und im wachsenden Rückstand.
-
-Auch die Ablage kommt von selbst wieder in Gang: nach jedem Fehlschlag bekommt sie einen neuen Kafka-Producer, denn einer, dessen erste Anmeldung abgewiesen wurde, sendet nie wieder. Ein nicht schreibbarer Datensatz, der während der Abweisung ankommt, steht nach drei Versuchen nur im Log.
-
 | Metrik | Bedeutung |
 |---|---|
 | `voltpilot_kafka_consumer_lag_age_seconds{group,topic}` | So lange wartet der älteste unverarbeitete Datensatz; `0` = kein Rückstand, `NaN` = Alter nicht lesbar |
 | `voltpilot_writer_gescheiterte_versuche_total{strom,klasse}` | Gescheiterte Schreibversuche |
 | `voltpilot_writer_abgelegt_total{strom,ziel}` | Nicht geschriebene Datensätze; `ziel` = `ablage` \| `log` |
+
+### Wenn Redpanda die Anmeldung abweist
+
+Alle vier Verbraucher versuchen es alle 5 s erneut (`auth-exception-retry-interval`). Gilt das Konto wieder, lesen sie nach rund 15 s am alten Offset weiter, ohne Neustart. Health und Readiness melden die Abweisung nicht; sie steht im Log (`Authentication/Authorization Exception, retrying`) und im wachsenden Rückstand.
+
+Auch die Ablage kommt von selbst wieder in Gang: nach jedem Fehlschlag bekommt sie einen neuen Kafka-Producer, denn einer, dessen erste Anmeldung abgewiesen wurde, sendet nie wieder. Ein nicht schreibbarer Datensatz, der während der Abweisung ankommt, steht nach drei Versuchen nur im Log.
 
 ### Nach einer Störung prüfen, ob etwas fehlt
 
