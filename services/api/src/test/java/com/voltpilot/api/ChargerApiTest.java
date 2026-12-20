@@ -18,6 +18,8 @@ import java.util.Collections;
 import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import org.springframework.jdbc.datasource.DriverManagerDataSource;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate;
@@ -116,6 +118,12 @@ class ChargerApiTest {
     ChargingConfigPublisher chargingConfigPublisher;
 
     private final ObjectMapper json = new ObjectMapper();
+
+    /** Aus, wie ohne Mock; nur der Fall „Modul beendet“ stellt ihn an. */
+    @org.springframework.test.context.bean.override.mockito.MockitoBean
+    com.voltpilot.api.modul.ModulProperties module;
+    @org.springframework.beans.factory.annotation.Autowired
+    com.voltpilot.api.modul.ModulSperre sperre;
 
     @Test
     void ocppControlIsRevisionedTenantFencedAndSeparatesDesiredFromObserved() throws Exception {
@@ -1133,6 +1141,28 @@ class ChargerApiTest {
                 assertThat(f.get("letzterLadepunkt").asText()).isEqualTo("saeule-1");
                 assertThat(f.get("ersteSichtungAm").asText()).isNotBlank();
             }
+
+            // Ladepark beendet (VOE-156): Sichtungen nach dem letzten gebuchten Tag zeigt der Server nicht mehr.
+            // Der Herzschlag der Karten trägt den 31.08.
+            java.time.LocalDate letzterTag = java.time.LocalDate.parse("2026-08-15");
+            var root = new JdbcTemplate(new DriverManagerDataSource(POSTGRES.getJdbcUrl(), POSTGRES.getUsername(),
+                    POSTGRES.getPassword()));
+            UUID kunde = root.queryForObject("SELECT tenant_id FROM site WHERE id = ?", UUID.class, site);
+            root.update("UPDATE site_vehicle_tag SET first_seen_at = '2026-08-01T00:00:00Z' WHERE site_id = ? "
+                    + "AND tag_ref = ?", site, CARD_A);
+            root.update("INSERT INTO tenant_modul (tenant_id, modul, gebucht_ab, endet_am, gebucht_von) "
+                    + "VALUES (?, 'ladepark', '2020-01-01', ?, 'test')", kunde, java.sql.Date.valueOf(letzterTag));
+            org.mockito.Mockito.when(module.durchsetzung()).thenReturn(true);
+            sperre.vergessen();
+            JsonNode beendet = getJson("/api/v1/sites/" + site + "/fahrzeuge", customer);
+            org.mockito.Mockito.when(module.durchsetzung()).thenReturn(false);
+            root.update("DELETE FROM tenant_modul WHERE tenant_id = ?", kunde);
+            sperre.vergessen();
+            // Die Karte, die erst danach auftauchte, fehlt; die frühere steht ohne die spätere Sichtung da.
+            assertThat(beendet.get("fahrzeuge")).hasSize(1);
+            assertThat(beendet.at("/fahrzeuge/0/letzteSichtungAm").isNull()).isTrue();
+            assertThat(beendet.at("/fahrzeuge/0/letzterLadepunkt").isNull()).isTrue();
+            assertThat(beendet.at("/fahrzeuge/0/laedt").asBoolean()).isFalse();
 
             // 2 · Benennen ALLEIN gibt noch keine Steuerart - „benannt" und
             //     „gesteuert" sind zwei Schritte.

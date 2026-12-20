@@ -1,5 +1,7 @@
 package com.voltpilot.api.modul;
 
+import java.util.Map;
+import java.util.HashMap;
 import java.sql.Date;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -26,8 +28,11 @@ public class ModulBuchungRepository {
     }
 
 
-    /** Segment des Kunden und seine Module: heute gebucht, und je gebucht gewesen (auch beendet, auch künftig). */
-    public record Kunde(String segment, Set<String> gebucht, Set<String> jemals) {
+    /**
+     * Segment des Kunden und seine Module: heute gebucht, bis heute je gebucht gewesen und je Modul mit beendeter
+     * Buchung deren letzter Tag.
+     */
+    public record Kunde(String segment, Set<String> gebucht, Set<String> jemals, Map<String, LocalDate> zuletzt) {
     }
 
     private final JdbcTemplate jdbc;
@@ -75,6 +80,7 @@ public class ModulBuchungRepository {
         }
         Set<String> gebucht = new LinkedHashSet<>();
         Set<String> jemals = new LinkedHashSet<>();
+        Map<String, LocalDate> zuletzt = new HashMap<>();
         jdbc.query("SELECT modul, gebucht_ab, endet_am FROM tenant_modul WHERE tenant_id = ?", rs -> {
             String modul = rs.getString("modul");
             Date ab = rs.getDate("gebucht_ab");
@@ -83,10 +89,12 @@ public class ModulBuchungRepository {
                 jemals.add(modul);
                 if (ende == null || !ende.toLocalDate().isBefore(tag)) {
                     gebucht.add(modul);
+                } else {
+                    zuletzt.merge(modul, ende.toLocalDate(), (a, b) -> a.isAfter(b) ? a : b);
                 }
             }
         }, kundenbereich);
-        return Optional.of(new Kunde(segment.get(), Set.copyOf(gebucht), Set.copyOf(jemals)));
+        return Optional.of(new Kunde(segment.get(), Set.copyOf(gebucht), Set.copyOf(jemals), Map.copyOf(zuletzt)));
     }
 
     /** Alle Kundenbereiche (Admin-Verbindung). */

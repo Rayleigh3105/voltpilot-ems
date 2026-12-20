@@ -22,8 +22,9 @@ public @interface ModulLesen {
     String value();
 
     /**
-     * {@code true}: die Route liefert Verlauf, also schon gespeicherte Werte. Die bleiben lesbar, wenn das Modul
-     * endet ("Endet ein Modul, bleiben seine alten Werte lesbar"); ein Kunde, der das Modul nie hatte, liest sie nicht.
+     * {@code true}: die Route liefert Verlauf. Er bleibt lesbar, wenn das Modul endet, aber nur bis zum letzten
+     * gebuchten Tag: Werte liefert die Route dann über {@link ModulStichtag}. Ein Kunde, der das Modul nie hatte,
+     * liest nichts.
      */
     boolean verlauf() default false;
 }

@@ -49,7 +49,7 @@ class ModulSperreTest {
     private void kunde(UUID id, String segment, String... gebucht) {
         when(buchungen.kunde(any(UUID.class), any(LocalDate.class))).thenReturn(Optional.empty());
         when(buchungen.kunde(org.mockito.ArgumentMatchers.eq(id), any(LocalDate.class)))
-                .thenReturn(Optional.of(new Kunde(segment, Set.of(gebucht), Set.of(gebucht))));
+                .thenReturn(Optional.of(new Kunde(segment, Set.of(gebucht), Set.of(gebucht), Map.of())));
     }
 
     @Test
@@ -120,7 +120,7 @@ class ModulSperreTest {
     @Test
     void einBeendetesModulSperrtDenSteuerwegAberDerVerlaufBleibtLesbar() {
         when(buchungen.kunde(any(UUID.class), any(LocalDate.class)))
-                .thenReturn(Optional.of(new Kunde("B2C", Set.of(), Set.of("messstellen-berichte"))));
+                .thenReturn(Optional.of(new Kunde("B2C", Set.of(), Set.of("messstellen-berichte"), Map.of())));
         ModulSperre s = sperre(true);
         assertThat(s.fehlendesModulLesen(ZUHAUSE, "messstellen-berichte", false)).contains("messstellen-berichte");
         assertThat(s.fehlendesModulLesen(ZUHAUSE, "messstellen-berichte", true)).isEmpty();

@@ -108,6 +108,12 @@ class CockpitLayoutApiTest {
     @Autowired
     TestRestTemplate rest;
 
+    /** Aus, wie ohne Mock; nur der Fall „Modul beendet“ stellt ihn an. */
+    @org.springframework.test.context.bean.override.mockito.MockitoBean
+    com.voltpilot.api.modul.ModulProperties module;
+    @org.springframework.beans.factory.annotation.Autowired
+    com.voltpilot.api.modul.ModulSperre sperre;
+
     @Test
     void theCustomerArrangesTheirCockpitAndTheAdminsVorgabeStaysBesideIt() {
         String demo = token("demo", "demo");
@@ -325,6 +331,21 @@ class CockpitLayoutApiTest {
             assertThat(wert(gestern, "eigen:wp-jetzt").path("wert").isNull()).isTrue();
             assertThat(wert(gestern, "eigen:wp-jetzt").path("hinweis").asText())
                     .contains("keine Messwerte");
+
+            // Modul beendet (VOE-156): die Kacheln stehen beim letzten gebuchten Tag, die Messwerte von heute
+            // zeigt der Server nicht mehr.
+            LocalDate letzterTag = LocalDate.now(java.time.ZoneId.of("Europe/Berlin")).minusDays(1);
+            exec("INSERT INTO tenant_modul (tenant_id, modul, gebucht_ab, endet_am, gebucht_von) VALUES ('" + TENANT_A
+                    + "', 'messstellen-berichte', '2020-01-01', '" + letzterTag + "', 'test')");
+            org.mockito.Mockito.when(module.durchsetzung()).thenReturn(true);
+            sperre.vergessen();
+            JsonNode beendet = customer(werte(BERLIN_SITE), HttpMethod.GET, demo, null).getBody();
+            org.mockito.Mockito.when(module.durchsetzung()).thenReturn(false);
+            exec("DELETE FROM tenant_modul WHERE tenant_id = '" + TENANT_A + "'");
+            sperre.vergessen();
+            assertThat(beendet.path("at").asText()).isEqualTo(letzterTag.toString());
+            assertThat(wert(beendet, "eigen:wp-jetzt").path("wert").isNull()).isTrue();
+            assertThat(wert(beendet, "eigen:wp-energie").path("wert").isNull()).isTrue();
 
             // -- 4. Jede unehrliche Kombination ist ein 400 MIT Grund ---------
             record Fall(Object def, String enthaelt) {}

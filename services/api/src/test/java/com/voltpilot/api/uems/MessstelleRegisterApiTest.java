@@ -109,6 +109,8 @@ class MessstelleRegisterApiTest {
     @DynamicPropertySource
     static void properties(DynamicPropertyRegistry registry) {
         registry.add("spring.datasource.url", POSTGRES::getJdbcUrl);
+        // Der OCPP-Takt fragt sonst mitten in die Zählung der Register-Abfragen.
+        registry.add("voltpilot.ocpp.action-expiry-ms", () -> "86400000");
         registry.add("spring.datasource.username", () -> APP_USER);
         registry.add("spring.datasource.password", () -> APP_PW);
         registry.add("spring.flyway.url", POSTGRES::getJdbcUrl);
@@ -178,6 +180,12 @@ class MessstelleRegisterApiTest {
     }
 
     // ---- §5.16: das Soll-Bild ------------------------------------------------------------------
+
+    /** Aus, wie ohne Mock; nur der Fall „Modul beendet“ stellt ihn an. */
+    @org.springframework.test.context.bean.override.mockito.MockitoBean
+    com.voltpilot.api.modul.ModulProperties module;
+    @org.springframework.beans.factory.annotation.Autowired
+    com.voltpilot.api.modul.ModulSperre sperre;
 
     /**
      * Das Register am 20.11.2026 (§5.16, Stand nach dem Zählerwechsel): 21 Zeilen nach Kennzeichen,
@@ -401,6 +409,33 @@ class MessstelleRegisterApiTest {
         }
         assertThat(ohne.toString()).doesNotContain("letzter_monat");
         abgelehnt(rufe(HttpMethod.GET, "/messstellen?letzterMonat=1", ah.wer()), "letzterMonat");
+    }
+
+    /** Nach dem Modulende: der letzte volle Monat bis dahin und kein Wert, der später gemessen wurde. */
+    @Test
+    void nachDemModulendeZeigtDasRegisterNurWasBisDahinGemessenWar() {
+        Buehne b = buehne("Modul beendet", 60);
+        wert(b, "2026-05-01T08:00:00Z", 1.0, "good");
+        String abfrage = "?letzterMonat=true&stichtag=2026-06-15T08:00:00Z";
+        JsonNode vorher = zeile(register(b.wer(), abfrage), "MS-0001");
+        assertThat(vorher.at("/letzter_wert/wert").asDouble()).isEqualTo(1.0);
+        assertThat(vorher.at("/letzter_monat/monat").asText()).isEqualTo("2026-05");
+
+        UUID kunde = b.wer().kundenbereich();
+        root.update("INSERT INTO tenant_modul (tenant_id, modul, gebucht_ab, endet_am, gebucht_von) "
+                + "VALUES (?, 'messstellen-berichte', '2020-01-01', '2026-04-30', 'test')", kunde);
+        org.mockito.Mockito.when(module.durchsetzung()).thenReturn(true);
+        sperre.vergessen();
+        try {
+            JsonNode nachher = zeile(register(b.wer(), abfrage), "MS-0001");
+            assertThat(nachher.path("letzter_wert").isNull() || nachher.path("letzter_wert").isMissingNode())
+                    .as(nachher.path("letzter_wert").toString()).isTrue();
+            assertThat(nachher.at("/letzter_monat/monat").asText()).isEqualTo("2026-04");
+        } finally {
+            org.mockito.Mockito.when(module.durchsetzung()).thenReturn(false);
+            root.update("DELETE FROM tenant_modul WHERE tenant_id = ?", kunde);
+            sperre.vergessen();
+        }
     }
 
     /** Ohne Stichtag gilt jetzt: der Tag von heute in der Zeitzone der Schnittstelle. */

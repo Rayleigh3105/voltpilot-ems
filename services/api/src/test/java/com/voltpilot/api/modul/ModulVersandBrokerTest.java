@@ -75,7 +75,7 @@ class ModulVersandBrokerTest {
 
     @BeforeEach
     void verbinde() throws Exception {
-        when(buchungen.kunde(any(), any())).thenReturn(Optional.of(new ModulBuchungRepository.Kunde("CI", Set.of(), Set.of())));
+        when(buchungen.kunde(any(), any())).thenReturn(Optional.of(new ModulBuchungRepository.Kunde("CI", Set.of(), Set.of(), java.util.Map.of())));
         when(buchungen.entitaetstyp(PUMPE)).thenReturn(Optional.of("pump"));
         sperre = new ModulSperre(new ModulKatalog(JSON), buchungen, new ModulProperties(true));
         box = new MqttClient(brokerUrl(), "box-" + UUID.randomUUID(), new MemoryPersistence());

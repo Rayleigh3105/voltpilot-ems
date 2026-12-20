@@ -1,5 +1,6 @@
 package com.voltpilot.api.uems;
 
+import com.voltpilot.api.modul.ModulStichtag;
 import com.voltpilot.api.tenant.TenantContext;
 import com.voltpilot.api.uems.KennzahlAbgelehnt.Ablehnung;
 import com.voltpilot.api.web.dto.KennzahlDto;
@@ -123,6 +124,7 @@ public class KennzahlWerteService {
         WertVersionenRegeln.pruefeVorhanden(version, hoechste);
 
         List<LocalDate[]> schritte = schritte(periode, von, bis);
+        schritte.stream().filter(s -> ModulStichtag.reichtUeber(s[1])).forEach(s -> jePeriode.remove(s[0]));
         Map<LocalDate, KennzahlWerteLeser.Zeile> gewaehlt = new LinkedHashMap<>();
         for (LocalDate[] s : schritte) {
             KennzahlWerteLeser.Zeile z = waehle(jePeriode.getOrDefault(s[0], List.of()), version);
@@ -173,7 +175,8 @@ public class KennzahlWerteService {
     public KennzahlDto.Historie historie(UUID id, Collection<String> parameter, String periode, String von) {
         Anfrage a = historieAnfrage(parameter, periode, von);
         Lesung l = lesung(id);
-        List<KennzahlWerteLeser.Zeile> zeilen = leser.zeilen(id, a.periode(), a.von(), a.von());
+        List<KennzahlWerteLeser.Zeile> zeilen = ModulStichtag.reichtUeber(schritte(a.periode(), a.von(), a.von()).get(0)[1])
+                ? List.of() : leser.zeilen(id, a.periode(), a.von(), a.von());
         Integer versionen = versionen(zeilen);
         if (versionen == null) {
             String grund = zeilen.isEmpty() ? NOCH_NICHT_GEBILDET : zeilen.get(zeilen.size() - 1).grund();

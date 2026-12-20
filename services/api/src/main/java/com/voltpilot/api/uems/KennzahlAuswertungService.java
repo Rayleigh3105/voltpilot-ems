@@ -1,5 +1,6 @@
 package com.voltpilot.api.uems;
 
+import com.voltpilot.api.modul.ModulStichtag;
 import com.voltpilot.api.web.dto.BezugsbasisVergleichDto;
 import com.voltpilot.api.web.dto.EnergiezielDto;
 import com.voltpilot.api.web.dto.KennzahlDto;
@@ -184,7 +185,7 @@ public class KennzahlAuswertungService {
      */
     public KennzahlDto.Auswertung auswertung(UUID id, YearMonth bis, List<EnergiezielDto.Energieziel> ziele) {
         KennzahlService.BasisKennzahl k = kennzahlen.fuerBezugsbasis(id, null, null, null);
-        YearMonth monat = bis != null ? bis : KennzahlAuswertung.letzterMonat(LocalDate.ofInstant(k.jetzt(), k.zone()));
+        YearMonth monat = bis != null ? bis : KennzahlAuswertung.letzterMonat(LocalDate.ofInstant(ModulStichtag.jetzt(k.jetzt()), k.zone()));
         KennzahlDto.Werte gelesen = werte.werte(id, WERTE_PARAMETER, MONAT,
                 monat.minusMonths(KennzahlAuswertung.MONATE_GELESEN - 1).atDay(1).toString(),
                 monat.atEndOfMonth().toString(), null);

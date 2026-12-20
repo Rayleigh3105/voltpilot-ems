@@ -1,5 +1,6 @@
 package com.voltpilot.api.uems;
 
+import com.voltpilot.api.modul.ModulStichtag;
 import com.voltpilot.api.measurement.MesskanalService;
 import com.voltpilot.api.uems.MessstelleQuelleRepository.Quelle;
 import com.voltpilot.api.uems.MessstelleRegeln.Groesse;
@@ -366,7 +367,7 @@ public class MessstelleRegisterService {
      */
     private MessstelleDto.RegisterZeile mitMonat(MessstelleDto.RegisterZeile z, MessstelleRepository.Messstelle m,
             ZoneId zone, Instant zeitpunkt, MessstelleWerteService.EingaengeImZugriff eingaenge) {
-        YearMonth monat = YearMonth.from(zeitpunkt.atZone(zone)).minusMonths(1);
+        YearMonth monat = YearMonth.from(ModulStichtag.jetzt(zeitpunkt).atZone(zone)).minusMonths(1);
         MessstelleWerteService.Monatswert w = werte.monatswert(m, monat, eingaenge);
         return new MessstelleDto.RegisterZeile(z.id(), z.kennzeichen(), z.name(), z.art(), z.medium(),
                 z.hauptgroesse(), z.ort(), z.elektrischeStellung(), z.quelle(), z.lebenszyklus(), z.fehlt(),

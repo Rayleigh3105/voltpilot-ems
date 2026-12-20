@@ -1,5 +1,6 @@
 package com.voltpilot.api.cockpit;
 
+import com.voltpilot.api.modul.ModulStichtag;
 import com.voltpilot.api.cockpit.EigeneAuswertung.CustomBaustein;
 import com.voltpilot.api.entities.EntityRegistryRepository;
 import com.voltpilot.api.entities.EntityRegistryRepository.EntityRow;
@@ -85,7 +86,7 @@ public class EigeneAuswertungService {
      */
     public EigeneAuswertungDto forSite(UUID siteId, LocalDate at) {
         geltungsbereich.requireSite(siteId);
-        LocalDate anchor = at != null ? at : LocalDate.now(HistoryRange.ZONE);
+        LocalDate anchor = ModulStichtag.tag(at != null ? at : LocalDate.now(HistoryRange.ZONE));
         HistoryRange.Window window = HistoryRange.DAY.window(anchor);
 
         Map<String, CustomBaustein> defs = definitionen(siteId);

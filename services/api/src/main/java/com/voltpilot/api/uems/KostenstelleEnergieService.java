@@ -1,5 +1,6 @@
 package com.voltpilot.api.uems;
 
+import com.voltpilot.api.modul.ModulStichtag;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.voltpilot.api.tenant.TenantContext;
@@ -124,7 +125,7 @@ public class KostenstelleEnergieService {
         String zoneText = lesen.zeitzone();
         ZoneId zone = zoneText == null ? ZoneId.of("UTC") : ZoneId.of(zoneText);
         Instant jetzt = uhr.instant();
-        LocalDate tag = am != null ? am : LocalDate.ofInstant(jetzt, zone);
+        LocalDate tag = am != null ? am : ModulStichtag.tag(LocalDate.ofInstant(jetzt, zone));
         Sicht s = sicht(null, k, periode, tag, version, zone, jetzt);
         // Die Warnung liest dieselben Quellen und rechnet NICHTS an u: sie steht neben den Blöcken.
         KostenstelleDoppelzaehlung.Urteil doppelt = KostenstelleDoppelzaehlung.pruefe(k.kennzeichen(), s.von(), s.bis(),

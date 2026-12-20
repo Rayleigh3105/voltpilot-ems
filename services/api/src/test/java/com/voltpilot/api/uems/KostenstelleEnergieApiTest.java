@@ -1,5 +1,6 @@
 package com.voltpilot.api.uems;
 
+import com.voltpilot.api.modul.ModulStichtag;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
@@ -235,6 +236,12 @@ class KostenstelleEnergieApiTest {
         for (int i = 0; i < 31; i++) {
             tageswert(w, "MS-07", JANUAR.plusDays(i), "500");
         }
+
+        // Modul zum 20.01. beendet: der 20. hat seine Zahl, der 21. keine mehr, der ganze Januar auch nicht.
+        assertThat(beendet(w, k4100, "periode=tag&am=2027-01-20").path("verteilt").path("menge").decimalValue())
+                .isEqualByComparingTo("300");
+        assertThat(beendet(w, k4100, "periode=tag&am=2027-01-21").path("verteilt").path("menge").isNull()).isTrue();
+        assertThat(beendet(w, k4100, "periode=monat&am=2027-01-15").path("verteilt").path("menge").isNull()).isTrue();
 
         JsonNode a = energie(w, k4100, "periode=monat&am=2027-01-15");
         assertThat(a.path("von").asText()).isEqualTo("2027-01-01");
@@ -1205,6 +1212,18 @@ class KostenstelleEnergieApiTest {
     }
 
     // ================================================================ lesen
+
+    private JsonNode beendet(Welt w, UUID kostenstelle, String abfrage) throws Exception {
+        MvcResult r = mvc.perform(get("/api/v1/unternehmen/kostenstellen/" + kostenstelle + "/energie?" + abfrage)
+                .requestAttr(ModulStichtag.ATTRIBUT, LocalDate.parse("2027-01-20")).with(jwt().jwt(j -> {
+                    j.subject("sub-" + w.mandant());
+                    j.claim("name", "Ines Test");
+                    j.claim("tenant_id", w.mandant().toString());
+                }))).andReturn();
+        String text = r.getResponse().getContentAsString(StandardCharsets.UTF_8);
+        assertThat(r.getResponse().getStatus()).as(text).isEqualTo(200);
+        return MAPPER.readTree(text);
+    }
 
     private JsonNode energie(Welt w, UUID kostenstelle, String abfrage) throws Exception {
         MvcResult r = abrufen(w, kostenstelle, abfrage);

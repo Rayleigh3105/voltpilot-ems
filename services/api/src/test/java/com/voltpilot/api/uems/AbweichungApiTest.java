@@ -1,5 +1,6 @@
 package com.voltpilot.api.uems;
 
+import com.voltpilot.api.modul.ModulStichtag;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request;
@@ -143,6 +144,17 @@ class AbweichungApiTest {
         assertThat(liste.status()).as(liste.text()).isEqualTo(200);
         assertThat(liste.body().get("offen").asInt()).isEqualTo(2);
         assertThat(liste.body().at("/kennzahl/kennzeichen").asText()).isEqualTo("KZ-0004");
+        // Modul beendet: nur Vermerke zu Monaten bis zum letzten gebuchten Tag.
+        for (String p : List.of(pfad, "/api/v1/auffaelligkeiten")) {
+            String beendet = mvc.perform(request(HttpMethod.GET, p)
+                    .requestAttr(ModulStichtag.ATTRIBUT, java.time.LocalDate.parse("2027-11-30")).with(authentication(
+                    new KeycloakRealmRoleConverter().convert(Jwt.withTokenValue("test").header("alg", "none")
+                            .subject(sub(w, "ines")).issuedAt(Instant.now()).expiresAt(Instant.now().plusSeconds(3600))
+                            .claim("tenant_id", w.mandant().toString()).claim("realm_access", Map.of("roles", List.of()))
+                            .claim("name", NAMEN.get("ines")).claim("preferred_username", NAMEN.get("ines")).build()))))
+                    .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+            assertThat(MAPPER.readTree(beendet).get("vermerke").findValuesAsText("periode")).containsExactly("2026-11");
+        }
 
         Antwort a = ruf(w, "ines", HttpMethod.POST, pfad + "/" + dezember + "/antwort", Map.of("antwort", "abweichung",
                 "frist", "2028-01-31", "verantwortlich", sub(w, "ines")));
@@ -798,4 +810,5 @@ class AbweichungApiTest {
         return new Antwort(r.getResponse().getStatus(), text.isEmpty() ? NullNode.getInstance() : MAPPER.readTree(text),
                 text);
     }
+
 }

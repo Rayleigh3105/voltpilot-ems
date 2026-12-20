@@ -57,7 +57,11 @@ public class ModulTor {
         if (lesen == null) {
             return Optional.empty();
         }
-        return sperre.fehlendesModulLesen(kunde, lesen.value(), lesen.verlauf());
+        Optional<String> fehlt = sperre.fehlendesModulLesen(kunde, lesen.value(), lesen.verlauf());
+        if (fehlt.isEmpty() && lesen.verlauf()) {
+            sperre.verlaufBis(kunde, lesen.value()).ifPresent(ModulStichtag::setzen);
+        }
+        return fehlt;
     }
 
     /** Die Annotation der Methode, sonst die der Klasse. */

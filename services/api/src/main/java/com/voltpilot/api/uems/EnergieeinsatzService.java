@@ -1,5 +1,6 @@
 package com.voltpilot.api.uems;
 
+import com.voltpilot.api.modul.ModulStichtag;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -157,7 +158,7 @@ public class EnergieeinsatzService {
     private Messstelle messstelle(UUID id) {
         rechte.pruefenLesen(RechtZiel.MESSSTELLE, id, EnergieeinsatzAbgelehnt::fehlt);
         var m = messstellen.eine(id);
-        YearMonth monat = YearMonth.from(heute()).minusMonths(1);
+        YearMonth monat = YearMonth.from(ModulStichtag.heute(heute())).minusMonths(1);
         // Nur direkte Messwerte; berechnete Messstellen bleiben ohne Wertübersicht (B3).
         var letzterMonat = m.art().equals("gemessen")
                 ? werte.werte(m.kennzeichen(), "monat", monat.atDay(1).toString(), monat.atEndOfMonth().toString(), null) : null;

@@ -1,5 +1,7 @@
 package com.voltpilot.api.uems;
 
+import java.time.LocalDate;
+import com.voltpilot.api.modul.ModulStichtag;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -802,6 +804,33 @@ class MessstelleWerteApiTest {
 
     private static UUID uuid(String sql, Object... args) {
         return root.queryForObject(sql, UUID.class, args);
+    }
+
+    /** Nach dem Modulende (VOE-156, Antwort „bis zum letzten gebuchten Tag“): keine Periode, die danach endet. */
+    @Test
+    void nachDemStichtagTraegtKeinePeriodeMehrEineZahl() throws Exception {
+        String monat = "/api/v1/messstellen/MS-06/werte?raster=monat&von=2026-10-01&bis=2026-10-31";
+        JsonNode bis = bisZum(OKT, monat, LocalDate.parse("2026-10-31")).path("werte").get(0);
+        assertThat(bis.path("menge").isNull()).isFalse();
+        JsonNode davor = bisZum(OKT, monat, LocalDate.parse("2026-10-30")).path("werte").get(0);
+        assertThat(davor.path("menge").isNull()).isTrue();
+        assertThat(davor.path("grund").asText()).isEqualTo("keine_quelle");
+
+        String tag = "/api/v1/messstellen/MS-10/werte?raster=viertelstunde&von=2026-11-03&bis=2026-11-03";
+        assertThat(bisZum(KB, tag, LocalDate.parse("2026-11-03")).path("werte").findValues("menge"))
+                .anyMatch(m -> !m.isNull());
+        assertThat(bisZum(KB, tag, LocalDate.parse("2026-11-02")).path("werte").findValues("menge"))
+                .allMatch(JsonNode::isNull);
+    }
+
+    private JsonNode bisZum(UUID kunde, String pfad, LocalDate letzterTag) throws Exception {
+        MvcResult r = mvc.perform(get(pfad).requestAttr(ModulStichtag.ATTRIBUT, letzterTag).with(jwt().jwt(j -> {
+            j.subject("sub-ines-" + kunde);
+            j.claim("preferred_username", "Ines Kaltenbach");
+            j.claim("tenant_id", kunde.toString());
+        }))).andReturn();
+        assertThat(r.getResponse().getStatus()).isEqualTo(200);
+        return MAPPER.readTree(r.getResponse().getContentAsString(StandardCharsets.UTF_8));
     }
 
 }

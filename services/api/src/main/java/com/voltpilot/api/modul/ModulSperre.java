@@ -229,4 +229,17 @@ public class ModulSperre {
         boolean ok = verlauf ? warGebucht(kundenbereich, modul) : gebucht(kundenbereich, modul);
         return ok ? Optional.empty() : Optional.of(modul);
     }
+
+    /**
+     * Bis wann ein Verlauf Werte zeigt, den es nur noch wegen früherer Buchung gibt: der letzte gebuchte Tag. Leer,
+     * solange das Modul gebucht ist (oder die Durchsetzung aus). Ohne beendete Buchung - das Modul ist erst für später
+     * gebucht - gibt es keinen Tag, dessen Werte dazugehören.
+     */
+    public Optional<LocalDate> verlaufBis(UUID kundenbereich, String modul) {
+        if (!durchsetzung()) {
+            return Optional.empty();
+        }
+        return kunde(kundenbereich).filter(k -> !k.gebucht().contains(modul))
+                .map(k -> k.zuletzt().getOrDefault(modul, LocalDate.EPOCH));
+    }
 }

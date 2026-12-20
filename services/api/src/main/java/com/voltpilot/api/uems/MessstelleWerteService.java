@@ -1,5 +1,6 @@
 package com.voltpilot.api.uems;
 
+import com.voltpilot.api.modul.ModulStichtag;
 import com.voltpilot.api.measurement.MeasurementHistoryService.EnergieAusLeistung;
 import com.voltpilot.api.measurement.MesskanalService;
 import com.voltpilot.api.measurement.SpeicherklasseHistorie;
@@ -1030,6 +1031,9 @@ public class MessstelleWerteService {
                     VerbrauchRegeln.stunden(s.von(), s.bis()), null);
             Deckung d = "berechnet".equals(m.art()) ? new Deckung(null, null, OhneZahl.BERECHNET)
                     : MessstelleWerteRegeln.deckung(bindungen, s);
+            if (ModulStichtag.reichtUeber(s.bis())) {
+                d = new Deckung(null, null, OhneZahl.KEINE_QUELLE);
+            }
             werte.add(d.reihe() == null ? ohneReihe(r, d.grund()) : woche(r, s, d, tenant, spaetere, jetzt, zone.id()));
         }
         Instant ab = MessstelleWerteRegeln.woche(von, zone.id()).von();
@@ -1207,6 +1211,9 @@ public class MessstelleWerteService {
         Rahmen r = new Rahmen(MessstelleWerteRegeln.iso(s.von(), zone), MessstelleWerteRegeln.iso(s.bis(), zone),
                 l.beschriftung().von(s), stunden(z, s),
                 z.raster() == Raster.TAG ? ErgebnisZustand.tagesdauer(TagRegeln.tag(s.von(), zone), zone) : null);
+        if (ModulStichtag.reichtUeber(s.bis())) {
+            return ohneReihe(r, OhneZahl.KEINE_QUELLE);
+        }
         if (l.ablesung() != null && l.spur() != null && !l.spur().containsKey(s.von())
                 && l.spurVersionen().getOrDefault(s.von(), List.of()).isEmpty()) {
             if (d.reihe() != null) return wert(r, s, d, l.gelesen().get(d.reihe()), z, version, l.jetzt());

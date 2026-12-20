@@ -1,5 +1,6 @@
 package com.voltpilot.api.fahrzeuge;
 
+import com.voltpilot.api.modul.ModulStichtag;
 import com.voltpilot.api.chargers.ChargingConfigService;
 import com.voltpilot.api.repo.DeviceChargerStatusRepository;
 import com.voltpilot.api.zugriff.Geltungsbereich;
@@ -54,10 +55,15 @@ public class FahrzeugService {
         Set<String> laedt = ladendeKarten(siteId);
         List<FahrzeugDto.Eintrag> out = new ArrayList<>();
         for (SiteVehicleRepository.Row r : vehicles.forSite(siteId)) {
+            if (r.firstSeenAt() != null && ModulStichtag.nach(r.firstSeenAt())) {
+                continue;
+            }
+            // Gespeichert ist nur die letzte Sichtung: liegt sie nach dem Stichtag, entfällt sie samt Säule.
+            boolean spaeter = r.lastSeenAt() != null && ModulStichtag.nach(r.lastSeenAt());
             out.add(new FahrzeugDto.Eintrag(r.tagRef(), r.name(),
                     FahrzeugSteuerart.steuerart(r.source(), r.minKw()), r.minKw(),
-                    r.firstSeenAt(), r.lastSeenAt(), r.lastChargePointId(),
-                    laedt.contains(r.tagRef())));
+                    r.firstSeenAt(), spaeter ? null : r.lastSeenAt(), spaeter ? null : r.lastChargePointId(),
+                    !ModulStichtag.gilt() && laedt.contains(r.tagRef())));
         }
         return new FahrzeugDto(out);
     }

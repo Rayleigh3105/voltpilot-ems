@@ -1,5 +1,6 @@
 package com.voltpilot.api.uems;
 
+import com.voltpilot.api.modul.ModulStichtag;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.voltpilot.api.measurement.MeasurementCatalog;
 import com.voltpilot.api.measurement.SummenwertQuellenService;
@@ -692,6 +693,10 @@ public class MessstelleFormelService {
         Instant cutoff = uhr.instant().minus(FRISCHE);
         LocalDate heute = heute(zone());
         RohWert r = liveWert(m, cutoff, heute, new HashSet<>(List.of(id)), 0);
+        // Ein Live-Wert ist immer neuer als jeder Stichtag.
+        if (ModulStichtag.gilt()) {
+            return new MessstelleFormelDto.Wert(null, r.einheit(), true, List.of(), null);
+        }
         return new MessstelleFormelDto.Wert(r.wert(), r.einheit(), r.wert() == null, r.fehlende(),
                 r.stand() == null ? null : zeit(r.stand()));
     }
@@ -1299,7 +1304,7 @@ public class MessstelleFormelService {
      */
     public MessstelleFormelDto.Verlauf verlauf(UUID id, String range) {
         Messstelle m = berechnete(id);
-        Instant bis = viertelstunde(uhr.instant());
+        Instant bis = viertelstunde(ModulStichtag.jetzt(uhr.instant()));
         Instant von = bis.minus(zeitraum(range));
         List<MessstelleFormelDto.VerlaufPunkt> punkte = new ArrayList<>();
         for (Map.Entry<Instant, Double> e : summenVerlauf(m, von, bis, zone(), new HashSet<>(List.of(id)), 0)

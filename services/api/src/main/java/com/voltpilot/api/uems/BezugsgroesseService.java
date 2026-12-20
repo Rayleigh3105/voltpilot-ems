@@ -1,5 +1,6 @@
 package com.voltpilot.api.uems;
 
+import com.voltpilot.api.modul.ModulStichtag;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -126,7 +127,7 @@ public class BezugsgroesseService {
      * dennoch da (Bühnen-Bestand der Prüfumgebung), zeigt die Route ihn erst, wenn die Zeit ihn erreicht.
      */
     public BezugsgroesseDto.Werte werteImGeltungsbereich(UUID id, LocalDate von, LocalDate bis, String lesart) {
-        return werte(this::sichtbar, id, von, bis, lesart, uhr.instant());
+        return werte(this::sichtbar, id, von, bis, lesart, ModulStichtag.jetzt(uhr.instant()));
     }
 
     /**

@@ -340,6 +340,19 @@ class ModulGateApiTest {
 
     // ---------------------------------------------------------------------------------------------- Plumbing
 
+    /** Ein Verlauf endet beim letzten gebuchten Tag der jüngsten Buchung; wieder gebucht, endet er nirgends. */
+    @Test
+    void derVerlaufReichtBisZumLetztenGebuchtenTag() {
+        buchen(zuhause, "ladepark", heute().minusDays(30), heute().minusDays(20));
+        buchen(zuhause, "ladepark", heute().minusDays(10), heute().minusDays(2));
+        sperre.vergessen();
+        assertThat(sperre.verlaufBis(zuhause.tenant(), "ladepark")).contains(heute().minusDays(2));
+
+        buchen(zuhause, "ladepark", heute(), null);
+        sperre.vergessen();
+        assertThat(sperre.verlaufBis(zuhause.tenant(), "ladepark")).isEmpty();
+    }
+
     private static String s(Kunde k, String pfad) {
         return "/api/v1/sites/" + k.site() + pfad;
     }

@@ -1,5 +1,6 @@
 package com.voltpilot.api.uems;
 
+import com.voltpilot.api.modul.ModulStichtag;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -451,6 +452,17 @@ class KennzahlWerteApiTest {
 
         String werte = PFAD + "/" + kz1 + "/werte?periode=monat&von=2026-10-01&bis=2026-12-31";
         JsonNode antwort = ok(ruf(w, werte));
+        // Modul beendet: ein Monat, der nach dem letzten gebuchten Tag endet, hat keine Zahl mehr.
+        JsonNode gekappt = ok(mvc.perform(request(HttpMethod.GET, werte)
+                .requestAttr(ModulStichtag.ATTRIBUT, LocalDate.parse("2026-10-31"))
+                .with(jwt().jwt(j -> {
+                    j.subject("sub-ines-" + w.mandant());
+                    j.claim("preferred_username", "Ines Kaltenbach");
+                    j.claim("tenant_id", w.mandant().toString());
+                })))).get("werte");
+        assertThat(gekappt.get(0).get("wert")).isEqualTo(antwort.get("werte").get(0).get("wert"));
+        assertThat(antwort.get("werte").get(1).get("grund").asText()).isEqualTo("nenner_fehlt");
+        assertThat(gekappt.get(1).get("grund").asText()).isEqualTo("noch_nicht_gebildet");
         assertThat(felder(antwort)).containsExactly("kennzahl", "periode", "von", "bis", "zeitzone", "version", "werte");
         assertThat(felder(antwort.get("kennzahl"))).containsExactly("id", "kennzeichen", "name", "rechenform", "einheit",
                 "einheit_anzeige");
@@ -866,6 +878,11 @@ class KennzahlWerteApiTest {
         MvcResult r = mvc.perform(anfrage).andReturn();
         String text = r.getResponse().getContentAsString(StandardCharsets.UTF_8);
         return new Antwort(r.getResponse().getStatus(), text.isEmpty() ? NullNode.getInstance() : MAPPER.readTree(text));
+    }
+
+    private static JsonNode ok(org.springframework.test.web.servlet.ResultActions a) throws Exception {
+        return MAPPER.readTree(a.andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
+                .status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8));
     }
 
     private static JsonNode ok(Antwort a) {

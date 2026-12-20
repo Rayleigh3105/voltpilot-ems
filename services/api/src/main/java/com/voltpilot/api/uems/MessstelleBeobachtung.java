@@ -1,5 +1,6 @@
 package com.voltpilot.api.uems;
 
+import com.voltpilot.api.modul.ModulStichtag;
 import com.voltpilot.api.uems.MessstelleRegisterRepository.QuelleZeile;
 import com.voltpilot.api.uems.MessstelleRegisterRepository.Werte;
 import com.voltpilot.api.web.dto.MessstelleDto;
@@ -133,7 +134,7 @@ final class MessstelleBeobachtung {
      * nebeneinander, die verschieden gebildet wurden (E3).
      */
     static MessstelleDto.RegisterWert letzterWert(Werte werte, String einheit, String anteil) {
-        if (werte == null || werte.letzterGuterWert() == null) {
+        if (werte == null || werte.letzterGuterWert() == null || ModulStichtag.nach(werte.letzterGuterWert())) {
             return null;
         }
         Double zahl = anteil == null || werte.zahl() == null ? werte.zahl()

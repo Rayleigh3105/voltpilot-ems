@@ -1,5 +1,6 @@
 package com.voltpilot.api.uems;
 
+import com.voltpilot.api.modul.ModulStichtag;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request;
@@ -609,4 +610,41 @@ class MessstelleFormelApiTest {
         return new Antwort(r.getResponse().getStatus(),
                 text.isEmpty() ? NullNode.getInstance() : MAPPER.readTree(text));
     }
+    /** Nach dem Modulende: kein Live-Wert mehr, der Verlauf endet mit dem letzten gebuchten Tag. */
+    @Test
+    void nachDemStichtagKeinLiveWertUndEinVerlaufBisDahin() throws Exception {
+        Welt w = welt();
+        ZoneId berlin = ZoneId.of("Europe/Berlin");
+        LocalDate letzter = LocalDate.now(berlin).minusDays(3);
+        Instant damals = letzter.atTime(12, 0).atZone(berlin).toInstant();
+        long viertel = 15 * 60;
+        Instant eben = Instant.ofEpochSecond(Instant.now().getEpochSecond() / viertel * viertel - viertel);
+        for (String pv : List.of(PV1, PV2, PV3)) {
+            rollup(w, pv, damals, 8000);
+            rollup(w, pv, eben, 5000);
+            probe(w, pv, 5000);
+        }
+        UUID id = UUID.fromString(ok(ruf(w, HttpMethod.POST, "/api/v1/messstellen/berechnet",
+                anlegen("Gesamt-PV", term(w, PV1), term(w, PV2), term(w, PV3))), 201).get("id").asText());
+        String pfad = "/api/v1/messstellen/" + id;
+        assertThat(ok(ruf(w, HttpMethod.GET, pfad + "/wert", null), 200).get("wert").asDouble()).isEqualTo(15.0);
+
+        JsonNode wert = beendet(w, pfad + "/wert", letzter);
+        assertThat(wert.get("wert").isNull()).isTrue();
+        assertThat(wert.get("stand").isNull()).isTrue();
+        assertThat(beendet(w, pfad + "/verlauf?range=24h", letzter).get("punkte").findValuesAsText("wert"))
+                .containsExactly("24.0");
+    }
+
+    private JsonNode beendet(Welt w, String pfad, LocalDate letzterTag) throws Exception {
+        MvcResult r = mvc.perform(request(HttpMethod.GET, pfad).requestAttr(ModulStichtag.ATTRIBUT, letzterTag)
+                .with(jwt().jwt(j -> {
+                    j.subject("sub-" + w.mandant());
+                    j.claim("name", "Test");
+                    j.claim("tenant_id", w.mandant().toString());
+                }))).andReturn();
+        assertThat(r.getResponse().getStatus()).isEqualTo(200);
+        return MAPPER.readTree(r.getResponse().getContentAsString(StandardCharsets.UTF_8));
+    }
+
 }

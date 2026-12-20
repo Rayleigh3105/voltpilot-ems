@@ -1,5 +1,6 @@
 package com.voltpilot.api.uems;
 
+import com.voltpilot.api.modul.ModulStichtag;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
 import static org.mockito.ArgumentMatchers.any;
@@ -468,6 +469,13 @@ class BezugsbasisVergleichApiTest {
         assertThat(kz7.get("vergleich").isNull()).isTrue();
         assertThat(kz7.get("monate").findValues("delta_prozent")).allMatch(JsonNode::isNull);
         assertThat(kz7.at("/monate/11/wert").isNull()).isFalse();
+
+        // Modul beendet: das Urteil gilt dem letzten vollen Monat bis zum letzten gebuchten Tag.
+        String beendet = mvc.perform(request(HttpMethod.GET, PFAD + "?mit=auswertung")
+                .requestAttr(ModulStichtag.ATTRIBUT, java.time.LocalDate.parse("2026-02-28")).with(ines(w)))
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        assertThat(kennzahlIn(MAPPER.readTree(beendet), "KZ-0004").at("/auswertung/monat").asText())
+                .isEqualTo("2026-02");
     }
 
     /**
@@ -994,4 +1002,5 @@ class BezugsbasisVergleichApiTest {
         return new Antwort(r.getResponse().getStatus(), text.isEmpty() ? NullNode.getInstance() : MAPPER.readTree(text),
                 text);
     }
+
 }

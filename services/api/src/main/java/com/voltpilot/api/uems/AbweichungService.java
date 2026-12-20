@@ -1,5 +1,6 @@
 package com.voltpilot.api.uems;
 
+import com.voltpilot.api.modul.ModulStichtag;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -90,6 +91,11 @@ public class AbweichungService {
             + "JOIN bezugsbasis b ON b.id = a.bezugsbasis_id AND b.tenant_id = a.tenant_id "
             + "LEFT JOIN massnahme m ON m.id = a.massnahme_id AND m.tenant_id = a.tenant_id ";
 
+    /** Ein Vermerk urteilt über seinen Monat; endet der nach dem Stichtag, gehört er nicht mehr zum Verlauf. */
+    private static boolean nachStichtag(Map<String, Object> vermerk) {
+        return ModulStichtag.reichtUeber(YearMonth.parse((String) vermerk.get("periode")).atEndOfMonth());
+    }
+
     private static final String VERMERK = "SELECT v.*, k.kennzeichen AS kz, k.name AS kz_name, "
             + "b.kennzeichen AS bb, a.kennzeichen AS aw FROM auffaelligkeit v "
             + "JOIN kennzahl k ON k.id = v.kennzahl_id AND k.tenant_id = v.tenant_id "
@@ -112,6 +118,9 @@ public class AbweichungService {
         int offen = 0;
         for (Map<String, Object> z : jdbc.queryForList(VERMERK + "WHERE v.kennzahl_id = ? ORDER BY v.periode, v.fassung",
                 kennzahl)) {
+            if (nachStichtag(z)) {
+                continue;
+            }
             if (OFFEN.equals(z.get("zustand"))) {
                 offen++;
             }
@@ -146,7 +155,7 @@ public class AbweichungService {
         for (Map<String, Object> z : jdbc.queryForList(VERMERK + "WHERE v.zustand = 'offen' OR ?::text IS NULL "
                 + "OR v.zustand = ? ORDER BY v.periode, k.kennzeichen, v.fassung", zustand, zustand)) {
             UUID kz = (UUID) z.get("kennzahl_id");
-            if (!lesbar.computeIfAbsent(kz, x -> kennzahlen.lesbareKennzahlOderNichts(x) != null)) {
+            if (nachStichtag(z) || !lesbar.computeIfAbsent(kz, x -> kennzahlen.lesbareKennzahlOderNichts(x) != null)) {
                 continue;
             }
             if (OFFEN.equals(z.get("zustand"))) {

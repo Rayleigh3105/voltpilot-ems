@@ -1,5 +1,6 @@
 package com.voltpilot.api.uems;
 
+import com.voltpilot.api.modul.ModulStichtag;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
@@ -500,6 +501,10 @@ class BezugsgroesseApiTest {
         standwert(w, st, OffsetDateTime.parse("2025-10-01T07:15:00+02:00"), "48211");
         // 01.11. 00:30 in Berlin ist in UTC noch der 31.10. — gezählt wird der Tag des Standorts.
         standwert(w, st, OffsetDateTime.parse("2025-11-01T00:30:00+01:00"), "49451");
+        // Modul beendet: nur Perioden und Stände bis zum letzten gebuchten Tag.
+        assertThat(perioden(beendet(w, werte, LocalDate.parse("2025-10-30")))).containsExactly("2025-09-01");
+        assertThat(beendet(w, PFAD + "/" + st + "/werte", LocalDate.parse("2025-10-31")).body().get("werte"))
+                .hasSize(1);
         JsonNode oktober = ruf(w, HttpMethod.GET, PFAD + "/" + st + "/werte?von=2025-10-01&bis=2025-10-31", null).body();
         assertThat(oktober.get("werte")).hasSize(1);
         assertThat(oktober.at("/werte/0/zeitpunkt").asText()).isEqualTo("2025-10-01T07:15:00+02:00");
@@ -867,6 +872,19 @@ class BezugsgroesseApiTest {
         if (body != null) {
             anfrage.content(MAPPER.writeValueAsString(body));
         }
+        MvcResult r = mvc.perform(anfrage).andReturn();
+        String text = r.getResponse().getContentAsString(StandardCharsets.UTF_8);
+        return new Antwort(r.getResponse().getStatus(), text.isEmpty() ? NullNode.getInstance() : MAPPER.readTree(text));
+    }
+
+    private Antwort beendet(Welt w, String pfad, LocalDate letzterTag) throws Exception {
+        MockHttpServletRequestBuilder anfrage = request(HttpMethod.GET, pfad).requestAttr(ModulStichtag.ATTRIBUT, letzterTag)
+                .with(jwt().jwt(j -> {
+                    j.subject("sub-ines-" + w.mandant());
+                    j.claim("preferred_username", "Ines Kaltenbach");
+                    j.claim("tenant_id", w.mandant().toString());
+                }))
+                .contentType(MediaType.APPLICATION_JSON);
         MvcResult r = mvc.perform(anfrage).andReturn();
         String text = r.getResponse().getContentAsString(StandardCharsets.UTF_8);
         return new Antwort(r.getResponse().getStatus(), text.isEmpty() ? NullNode.getInstance() : MAPPER.readTree(text));
