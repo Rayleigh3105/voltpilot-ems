@@ -152,7 +152,7 @@ public class MessstelleRegisterService {
      */
     public MessstelleDto.Liste liste(Instant am, Filter filter, Predicate<UUID> sichtbar,
             Predicate<UUID> komponenteSichtbar, MessstelleWerteService.EingaengeImZugriff letzterMonat) {
-        Instant zeitpunkt = am != null ? am : uhr.instant();
+        Instant zeitpunkt = ModulStichtag.jetzt(am != null ? am : uhr.instant());
         LocalDate tag = LocalDate.ofInstant(zeitpunkt, MessstelleService.ZEITZONE);
         List<Bestand> bestand = register.alle();
         if (bestand.isEmpty()) {
@@ -236,7 +236,7 @@ public class MessstelleRegisterService {
      */
     @Transactional(readOnly = true)
     public List<Ablesestelle> ablesestellen(Instant am, Predicate<UUID> sichtbar) {
-        Instant zeitpunkt = am != null ? am : uhr.instant();
+        Instant zeitpunkt = ModulStichtag.jetzt(am != null ? am : uhr.instant());
         Map<UUID, MessstelleRegisterRepository.Ablesung> ablesungen = register.ablesungen(zeitpunkt);
         if (ablesungen.isEmpty()) {
             return List.of();
@@ -367,7 +367,7 @@ public class MessstelleRegisterService {
      */
     private MessstelleDto.RegisterZeile mitMonat(MessstelleDto.RegisterZeile z, MessstelleRepository.Messstelle m,
             ZoneId zone, Instant zeitpunkt, MessstelleWerteService.EingaengeImZugriff eingaenge) {
-        YearMonth monat = YearMonth.from(ModulStichtag.jetzt(zeitpunkt).atZone(zone)).minusMonths(1);
+        YearMonth monat = YearMonth.from(zeitpunkt.atZone(zone)).minusMonths(1);
         MessstelleWerteService.Monatswert w = werte.monatswert(m, monat, eingaenge);
         return new MessstelleDto.RegisterZeile(z.id(), z.kennzeichen(), z.name(), z.art(), z.medium(),
                 z.hauptgroesse(), z.ort(), z.elektrischeStellung(), z.quelle(), z.lebenszyklus(), z.fehlt(),

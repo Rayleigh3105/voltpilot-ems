@@ -274,6 +274,23 @@ class SiteDirektvermarktungApiTest {
         assertThat(res.body().path("stand").path("abfragenJeMinute").asDouble()).isEqualTo(4.25);
     }
 
+    /** Nach dem Modulende bleibt der Eintrag sichtbar, die letzten Messwerte der Box (Stand) nicht mehr. */
+    @Test
+    void nachDemModulendeZeigtDerStatusKeinenLiveStand() throws Exception {
+        when(katalog.finde("luox")).thenReturn(LUOX);
+        Welt w = welt();
+        als(w, post(w.basis() + "/waehlen").content("{\"partner\":\"luox\"}").contentType(MediaType.APPLICATION_JSON));
+        root.update("INSERT INTO direktvermarktung_stand (site_id, tenant_id, handshake_am, letzte_abfrage_am, "
+                + "abfragen_je_minute, vorgabe_pct, lebenszeichen_am) VALUES (?, ?, now(), now(), 4.25, 100, now())",
+                w.site(), w.mandant());
+
+        Antwort res = als(w, get(w.basis()).requestAttr(com.voltpilot.api.modul.ModulStichtag.ATTRIBUT,
+                LocalDate.parse("2026-01-01")));
+        assertThat(res.status()).isEqualTo(200);
+        assertThat(res.body().path("aktuell").path("partner").asText()).isEqualTo("luox");
+        assertThat(res.body().path("stand").isNull() || res.body().path("stand").isMissingNode()).isTrue();
+    }
+
     /**
      * §5.7 "Die Zugangsdatei": ZIP + Passwort gegen die echte Route, echte Verschlüsselung
      * (Testschlüssel aus {@link ZugangsdateiTestfixturen#testSchluesselBase64()}), echte Datenbank - nie

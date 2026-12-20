@@ -2,6 +2,7 @@ package com.voltpilot.api.direktvermarktung;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.voltpilot.api.modul.ModulStichtag;
 import com.voltpilot.api.repo.DirektvermarktungRepository;
 import com.voltpilot.api.repo.DirektvermarktungRepository.Eintrag;
 import com.voltpilot.api.repo.DirektvermarktungRepository.ProtokollZeile;
@@ -109,7 +110,7 @@ public class DirektvermarktungService {
                 && !(repo.referenzWp(siteId) > 0);
         return new Status(aktuell, geplant, aktuell == null ? null : katalog.finde(aktuell.partner()),
                 geplant == null ? null : katalog.finde(geplant.partner()),
-                aktuell == null ? null : repo.stand(siteId), repo.protokoll(siteId, VERLAUF_KURZ), katalog.alle(),
+                aktuell == null || ModulStichtag.gilt() ? null : repo.stand(siteId), repo.protokoll(siteId, VERLAUF_KURZ), katalog.alle(),
                 referenzFehlt);
     }
 

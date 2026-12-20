@@ -27,6 +27,7 @@ import com.voltpilot.api.config.KeycloakRealmRoleConverter;
 import com.voltpilot.api.consumers.ConsumerPolicyActivationService;
 import com.voltpilot.api.entities.EntityRegistryService;
 import com.voltpilot.api.flows.FlowDeploymentPublisher;
+import com.voltpilot.api.modul.ModulStichtag;
 import com.voltpilot.api.repo.DeviceRepository;
 import com.voltpilot.api.repo.FlowClaimRepository;
 import com.voltpilot.api.repo.SteuerlogikRepository;
@@ -376,6 +377,22 @@ class SteuerlogikScharfApiTest {
         assertThat(werte.get("mindest").path("uebernommen").asBoolean()).isTrue();
         pinneKarte(karte);
 
+        // Nach dem Modulende (Stichtag gesetzt) zeigt die Karte nichts mehr, was die Box zuletzt meldete.
+        JsonNode nachEnde = als(w, "bedienberechtigt",
+                get(w.kunde()).requestAttr(ModulStichtag.ATTRIBUT, java.time.LocalDate.parse("2026-11-01")))
+                .body().path("logiken").get(0);
+        assertThat(nachEnde.path("name").asText()).as("die Logik selbst bleibt sichtbar").isEqualTo("Warmwasser");
+        assertThat(nachEnde.path("lage").isNull() || nachEnde.path("lage").isMissingNode()).isTrue();
+        assertThat(nachEnde.path("warum").isNull() || nachEnde.path("warum").isMissingNode()).isTrue();
+        JsonNode stabNachEnde = nachEnde.path("geraete").get(0);
+        for (String feld : List.of("wunsch", "ist", "befehl", "schutz")) {
+            assertThat(stabNachEnde.path(feld).isNull() || stabNachEnde.path(feld).isMissingNode()).as(feld).isTrue();
+        }
+        for (JsonNode sw : nachEnde.path("stellwerte")) {
+            assertThat(sw.path("wertBox").isNull() || sw.path("wertBox").isMissingNode())
+                    .as("was die Box anwendet: " + sw.path("kennung").asText()).isTrue();
+        }
+
         // Bedienberechtigt: der Zielwert ja, der Wert des Fachbetriebs nicht.
         Antwort ziel = als(w, "bedienberechtigt", put(w.kunde() + "/" + logik + "/stellwerte/ziel")
                 .content("{\"wert\":\"60 °C\"}"));
@@ -425,6 +442,11 @@ class SteuerlogikScharfApiTest {
         assertThat(einzigeKarte(w, "leser").path("stellwerte").get(0).path("aendern").asBoolean()).isFalse();
         assertThat(als(w, "leser", put(w.kunde() + "/" + logik + "/stellwerte/ziel").content("{\"wert\":\"50 °C\"}"))
                 .status()).isEqualTo(403);
+
+        // Ohne Tag zeigt der Verlauf nach dem Modulende den letzten gebuchten Tag, nicht heute.
+        assertThat(als(w, "bedienberechtigt", get(w.kunde() + "/" + logik + "/verlauf")
+                .requestAttr(ModulStichtag.ATTRIBUT, java.time.LocalDate.parse("2026-11-01"))).body().path("tag")
+                .asText()).isEqualTo("2026-11-01");
 
         // Der Verlauf des Tages nennt, wer welchen Wert gestellt hat.
         JsonNode verlauf = als(w, "bedienberechtigt", get(w.kunde() + "/" + logik + "/verlauf")).body();

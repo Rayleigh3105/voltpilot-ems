@@ -438,6 +438,26 @@ class MessstelleRegisterApiTest {
         }
     }
 
+    /** Ohne Stichtag zeigt das Register nach dem Modulende den letzten Wert bis zum letzten gebuchten Tag. */
+    @Test
+    void nachDemModulendeZeigtDasRegisterOhneStichtagDenLetztenGebuchtenTag() {
+        Buehne b = buehne("Modul beendet ohne Stichtag", 60);
+        wert(b, "2026-04-20T08:00:00Z", 7.0, "good");
+        UUID kunde = b.wer().kundenbereich();
+        root.update("INSERT INTO tenant_modul (tenant_id, modul, gebucht_ab, endet_am, gebucht_von) "
+                + "VALUES (?, 'messstellen-berichte', '2020-01-01', '2026-04-30', 'test')", kunde);
+        org.mockito.Mockito.when(module.durchsetzung()).thenReturn(true);
+        sperre.vergessen();
+        try {
+            JsonNode zeile = zeile(register(b.wer(), ""), "MS-0001");
+            assertThat(zeile.at("/letzter_wert/wert").asDouble()).isEqualTo(7.0);
+        } finally {
+            org.mockito.Mockito.when(module.durchsetzung()).thenReturn(false);
+            root.update("DELETE FROM tenant_modul WHERE tenant_id = ?", kunde);
+            sperre.vergessen();
+        }
+    }
+
     /** Ohne Stichtag gilt jetzt: der Tag von heute in der Zeitzone der Schnittstelle. */
     @Test
     void ohneStichtagGiltJetzt() {

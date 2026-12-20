@@ -3,6 +3,7 @@ package com.voltpilot.api.uems;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.voltpilot.api.measurement.MesskanalService;
+import com.voltpilot.api.modul.ModulStichtag;
 import com.voltpilot.api.tenant.TenantContext;
 import com.voltpilot.api.uems.GeraetRepository.SpeisungAm;
 import com.voltpilot.api.uems.MessstelleAbgelehnt.Schnittstelle;
@@ -150,8 +151,8 @@ public class MessstelleQuelleService {
         Messstelle m = finde(messstelleId);
         List<Nebengroesse> neben = messstellen.nebengroessen(m.id());
         List<Quelle> alle = quellen.derMessstelle(m.id());
-        Instant jetzt = uhr.instant();
-        Instant stichtag = am == null ? jetzt : am;
+        Instant jetzt = ModulStichtag.jetzt(uhr.instant());
+        Instant stichtag = am == null ? jetzt : ModulStichtag.jetzt(am);
         Messwerte messwerte = messwerte(alle, stichtag);
         OffsetDateTime beginn = zeit(beginn(m));
         List<MessstelleQuelleDto.GroesseAmStichtag> groessen = new ArrayList<>();

@@ -1,5 +1,6 @@
 package com.voltpilot.api.web;
 
+import com.voltpilot.api.modul.ModulStichtag;
 import com.voltpilot.api.modul.ZielArt;
 import com.voltpilot.api.modul.ModulZiel;
 import com.voltpilot.api.modul.ModulLesen;
@@ -92,7 +93,7 @@ public class SiteSteuerlogikController {
     public SteuerlogikDto.Verlauf verlauf(@PathVariable UUID siteId, @PathVariable UUID logikId,
             @RequestParam(required = false) String tag) {
         geltungsbereich.requireSite(siteId);
-        LocalDate t = AdminSteuerlogikController.tag(tag);
+        LocalDate t = ModulStichtag.tag(AdminSteuerlogikController.tag(tag));
         List<SteuerlogikDto.Wechsel> wechsel = dienst.wechsel(siteId, logikId, t).stream()
                 .map(w -> new SteuerlogikDto.Wechsel(w.deviceId(), w.fassung(), w.laufSeit(), w.nr(), w.t(),
                         w.geraet(), w.was(), lies(w.neuJson()), lies(w.andereJson()), w.lage()))
@@ -128,7 +129,8 @@ public class SiteSteuerlogikController {
 
     private SteuerlogikDto.Karte karte(SteuerlogikService.Karte k, boolean darf, boolean fachbetrieb) {
         SteuerlogikRepository.Fassung f = k.fassung();
-        JsonNode r = k.rueckmeldung();
+        // Nach dem Ende des Moduls zeigt die Karte nichts mehr, was die Box zuletzt meldete.
+        JsonNode r = ModulStichtag.gilt() ? null : k.rueckmeldung();
         JsonNode werte = lies(k.einstellung().werteJson());
         Long standBox = r != null && r.path("stellwerte").path("stand").isIntegralNumber()
                 ? r.path("stellwerte").path("stand").asLong() : null;
@@ -161,7 +163,7 @@ public class SiteSteuerlogikController {
                     feld(b, "schutz"), feld(b, "konflikt")));
         }
         return new SteuerlogikDto.Karte(f.logikId(), f.name(), f.fassung(), f.scharfAm(),
-                k.lauf() == null ? null : k.lauf().gemeldetAm(), feld(r, "lage"),
+                k.lauf() == null || r == null ? null : k.lauf().gemeldetAm(), feld(r, "lage"),
                 k.stoerungen().stream().map(x -> new SteuerlogikDto.Stoerung(x.code(), x.text())).toList(), geraete,
                 stellwerte, k.einstellung().stand(), standBox, feld(r, "warum"), feld(r, "meldungen"));
     }
