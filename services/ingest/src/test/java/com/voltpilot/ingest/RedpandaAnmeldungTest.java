@@ -7,16 +7,24 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.io.IOException;
 import java.net.ServerSocket;
 import java.nio.file.Path;
+import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
+import org.apache.kafka.common.errors.AuthenticationException;
 import org.apache.kafka.common.errors.TopicAuthorizationException;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
+import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.boot.kafka.autoconfigure.KafkaAutoConfiguration;
 import org.springframework.boot.test.context.ConfigDataApplicationContextInitializer;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.kafka.core.KafkaAdmin;
 import org.springframework.kafka.core.KafkaTemplate;
+import org.springframework.kafka.support.KafkaHeaders;
+import org.springframework.messaging.support.MessageBuilder;
 import org.testcontainers.containers.Container.ExecResult;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.wait.strategy.Wait;
@@ -36,6 +44,13 @@ class RedpandaAnmeldungTest {
     private static final String VERWALTUNG = "v".repeat(32);
     private static final String ANNAHME = "a".repeat(32);
     private static final String SCHREIBER = "s".repeat(32);
+
+    private static final String MANDANT = "00000000-0000-0000-0000-000000000001";
+    private static final String ANLAGE = "00000000-0000-0000-0000-000000000002";
+    private static final String BOX = "00000000-0000-0000-0000-000000000003";
+    private static final String WERT = "{\"schema_version\":\"1.0\",\"tenant_id\":\"" + MANDANT + "\",\"site_id\":\""
+            + ANLAGE + "\",\"device_id\":\"" + BOX + "\",\"ts\":\"2026-12-20T11:36:33.500Z\",\"seq\":1,"
+            + "\"measurements\":{\"power_kw\":7.25}}";
 
     @Test
     void anonymWirdAbgewiesenUndDieDatenannahmeDarfNurSchreiben() throws Exception {
@@ -84,6 +99,35 @@ class RedpandaAnmeldungTest {
         }
     }
 
+    /**
+     * Der Fehler aus der Probe zum Umschalten: der ingest bekam sein Konto, bevor Redpanda die Anmeldung
+     * verlangte, und sandte danach bis zu einem Neustart nichts mehr, obwohl er sich bereit meldete.
+     */
+    @Test
+    void nachEinerAbgewiesenenAnmeldungSendetDieDatenannahmeOhneNeustartWeiter() throws Exception {
+        int aussen = freierPort();
+        try (GenericContainer<?> redpanda = redpanda(aussen)) {
+            redpanda.start();
+            einrichten(redpanda, "PLAINTEXT");
+            try (ConfigurableApplicationContext ingest = ingest(aussen, konto("ingest", ANNAHME))) {
+                KafkaTemplate<?, ?> kafka = ingest.getBean(KafkaTemplate.class);
+                assertThatThrownBy(() -> kafka.send(MessageBuilder.withPayload("{}")
+                        .setHeader(KafkaHeaders.TOPIC, "telemetry.raw").build()).get(30, SECONDS))
+                        .as("die erste Anmeldung").hasRootCauseInstanceOf(AuthenticationException.class);
+                CompletableFuture<Void> quittiert = new CompletableFuture<>();
+                ingest.getBean(TelemetryIngestHandler.class).handle(
+                        SofortVersand.nachricht(WERT, () -> quittiert.complete(null)),
+                        "ems/" + MANDANT + "/" + ANLAGE + "/" + BOX + "/telemetry");
+
+                einrichten(redpanda, "SASL_PLAINTEXT");
+
+                // Unter den 120 s, nach denen ein Datensatz in einem stummen Producer abläuft.
+                assertThat(quittiert).as("quittiert, also in Redpanda").succeedsWithin(Duration.ofSeconds(60));
+            }
+            assertThat(rpk(redpanda, "topic consume telemetry.raw --num 1 --format %v")).contains("\"power_kw\":7.25");
+        }
+    }
+
     private interface Schritt {
         void mit(KafkaTemplate<String, String> kafka) throws Exception;
     }
@@ -91,6 +135,14 @@ class RedpandaAnmeldungTest {
     private static Map<String, String> konto(String name, String kennwort) {
         return Map.of("REDPANDA_SECURITY_PROTOCOL", "SASL_PLAINTEXT", "REDPANDA_SASL_USERNAME", name,
                 "REDPANDA_SASL_PASSWORD", kennwort);
+    }
+
+    /** Der ganze Dienst, nur ohne MQTT: die Nachricht kommt im Test von Hand herein. */
+    private static ConfigurableApplicationContext ingest(int port, Map<String, String> umgebung) {
+        List<String> werte = new ArrayList<>(List.of("--server.port=0", "--voltpilot.provisioning.enabled=false",
+                "--spring.integration.endpoint.no-auto-startup=*", "--REDPANDA_BOOTSTRAP_SERVERS=localhost:" + port));
+        umgebung.forEach((name, wert) -> werte.add("--" + name + "=" + wert));
+        return new SpringApplicationBuilder(IngestApplication.class).run(werte.toArray(String[]::new));
     }
 
     private static ApplicationContextRunner runner(int port, Map<String, String> umgebung) {

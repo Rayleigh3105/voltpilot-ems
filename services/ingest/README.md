@@ -40,6 +40,7 @@ Die Box löscht einen Wert, sobald **EMQX** ihn bestätigt; vom ingest erfährt 
 
 - v1, v2, Messwerte und Box-Ereignisse lesen je über eine dauerhafte Sitzung mit fester Kennung (`<MQTT_CLIENT_ID>-telemetry`, `-telemetry-v2`, `-measurements`, `-events`) und QoS 1. Ist der ingest nicht da, sammelt EMQX in dieser Sitzung. Deshalb läuft er mit **einer** Replik: zwei mit derselben Kennung werfen sich gegenseitig hinaus.
 - Quittiert wird erst, wenn Redpanda alles bestätigt hat, was aus der Nachricht entstand (`BestaetigterVersand`). Kann Redpanda nicht, wird wiederholt und nichts quittiert. Nur was Redpanda nie nimmt (zu groß), wird als `nicht_sendbar` verworfen.
+- Weist Redpanda die Anmeldung ab, gilt dasselbe. Gelingt sie später, sendet der ingest ohne Neustart weiter: `ProducerErneuerung` ersetzt den Kafka-Producer, denn der abgewiesene käme nie wieder in Gang (der Client verliert bei der Abweisung seine Anfrage nach der Producer-Kennung).
 - Nach einem Ausfall von EMQX ist der ingest in höchstens 8 s zurück (`MqttVerbindung`), nicht erst nach zwei Minuten.
 
 **Was EMQX hält, ist begrenzt** (Vorgaben von 5.8.3, in `docker-compose.prod.yml` nicht geändert): je Sitzung 32 Nachrichten unterwegs und 1 000 in der Warteschlange, danach fällt die älteste weg; nach 2 h ohne Verbindung verfällt die Sitzung; ein Neustart von EMQX löscht alle Sitzungen. Die Haltezeit ist also `1 000 ÷ Nachrichten je Sekunde dieses Stroms`: bei 10 je Sekunde rund 100 Sekunden. Das deckt einen Neustart des ingest, keinen stundenlangen Ausfall.

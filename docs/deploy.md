@@ -81,7 +81,7 @@ Umschalten einer Daten-VM mit Cluster:
    ```bash
    docker compose -f docker-compose.prod.yml run --rm --no-deps redpanda-init
    ```
-3. Sofort danach die Variablen im GitOps-Repo ausrollen. Zwischen Schritt 2 und 3 kann kein Dienst ohne Konto senden oder lesen. Die Datenannahme quittiert in dieser Zeit nichts, der Writer setzt an seinem Offset fort.
+3. Sofort danach die Variablen im GitOps-Repo ausrollen. Zwischen Schritt 2 und 3 kann kein Dienst ohne Konto senden oder lesen. Die Datenannahme quittiert in dieser Zeit nichts, der Writer setzt an seinem Offset fort. Kommen die Variablen versehentlich vor Schritt 2 an, ist die Datenannahme bis dahin nicht bereit und sendet danach ohne Neustart weiter.
 4. Prüfen: `voltpilot_kafka_consumer_lag` geht auf 0, und ein Aufruf ohne Konto wird abgewiesen:
    ```bash
    docker compose -f docker-compose.prod.yml exec redpanda rpk topic list -X brokers=redpanda:29092
