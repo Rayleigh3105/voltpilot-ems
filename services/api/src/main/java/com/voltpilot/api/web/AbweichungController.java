@@ -60,8 +60,8 @@ public class AbweichungController {
      * ({@code offen · abgeschlossen}), {@code ueberfaellig} ({@code true · false}, Operation {@code frist} beim Abruf)
      * und {@code kennzahl} (ID) filtern.
      */
-    @ModulLesen(value = "energiemanagement", verlauf = true)
     @GetMapping
+    @ModulLesen(value = "energiemanagement", verlauf = true)
     public AbweichungDto.Liste liste(@RequestParam(required = false) String zustand,
             @RequestParam(required = false) String ueberfaellig, @RequestParam(required = false) String kennzahl,
             HttpServletRequest anfrage) {
@@ -82,8 +82,8 @@ public class AbweichungController {
     }
 
     /** Recht: {@code verbesserung.ansehen}. Die Abweichung mit Vermerken und Verlauf; außerhalb der Sicht 404. */
-    @ModulLesen(value = "energiemanagement", verlauf = true)
     @GetMapping("/{id}")
+    @ModulLesen(value = "energiemanagement", verlauf = true)
     public AbweichungDto.Abweichung eine(@PathVariable UUID id) {
         return abweichungen.eine(id);
     }

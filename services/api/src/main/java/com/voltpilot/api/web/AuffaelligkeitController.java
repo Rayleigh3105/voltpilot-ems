@@ -58,8 +58,8 @@ public class AuffaelligkeitController {
      * Recht: {@code verbesserung.ansehen} (Zaun über die Kennzahl). Die Vermerke nach Monat, beantwortete mit ihrer
      * Antwort; {@code zustand} ({@code offen · beantwortet}) filtert, {@code offen} zählt immer alle offenen.
      */
-    @ModulLesen(value = "energiemanagement", verlauf = true)
     @GetMapping
+    @ModulLesen(value = "energiemanagement", verlauf = true)
     public AbweichungDto.Vermerke liste(@PathVariable UUID id, @RequestParam(required = false) String zustand,
             HttpServletRequest anfrage) {
         return abweichungen.vermerke(id, anfrage.getParameterMap().keySet(), zustand);

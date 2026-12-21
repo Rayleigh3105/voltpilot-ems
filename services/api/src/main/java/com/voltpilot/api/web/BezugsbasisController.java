@@ -66,15 +66,15 @@ public class BezugsbasisController {
      * Recht: {@code bezugsbasis.ansehen}. Die Basis-Zeile der Kennzahl (B3): jede Bezugsbasis mit laufender
      * freigegebener Fassung, Zustand und {@code vorlaeufig}; Sichtbarkeit über die Kennzahl (404).
      */
-    @ModulLesen(value = "energiemanagement", verlauf = true)
     @GetMapping
+    @ModulLesen(value = "energiemanagement", verlauf = true)
     public BezugsbasisDto.Liste liste(@PathVariable UUID id) {
         return bezugsbasen.liste(id);
     }
 
     /** Recht: {@code bezugsbasis.ansehen}. Die Bezugsbasis mit ihren Fassungen; Sichtbarkeit über die Kennzahl (404). */
-    @ModulLesen(value = "energiemanagement", verlauf = true)
     @GetMapping("/{bid}")
+    @ModulLesen(value = "energiemanagement", verlauf = true)
     public BezugsbasisDto.Bezugsbasis eine(@PathVariable UUID id, @PathVariable UUID bid) {
         return bezugsbasen.eine(id, bid);
     }
@@ -94,8 +94,8 @@ public class BezugsbasisController {
     }
 
     /** Recht: {@code bezugsbasis.ansehen}. Die gespeicherte Fassung — byte-gleich zur Vorschau ihres Entwurfs. */
-    @ModulLesen(value = "energiemanagement", verlauf = true)
     @GetMapping("/{bid}/fassungen/{n}")
+    @ModulLesen(value = "energiemanagement", verlauf = true)
     public BezugsbasisDto.Fassung fassung(@PathVariable UUID id, @PathVariable UUID bid, @PathVariable int n) {
         return bezugsbasen.fassung(id, bid, n);
     }

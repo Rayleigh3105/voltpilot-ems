@@ -66,15 +66,15 @@ public class SiteDirektvermarktungController {
         this.recht = recht;
     }
 
-    @ModulLesen(value = "erzeuger-vermarktung", verlauf = true)
     @GetMapping
+    @ModulLesen(value = "erzeuger-vermarktung", verlauf = true)
     public DirektvermarktungDto stand(@PathVariable UUID siteId) {
         geltungsbereich.requireSite(siteId);
         return DirektvermarktungDto.von(dienst.stand(siteId), darf(siteId));
     }
 
-    @ModulLesen(value = "erzeuger-vermarktung", verlauf = true)
     @GetMapping("/verlauf")
+    @ModulLesen(value = "erzeuger-vermarktung", verlauf = true)
     public List<ProtokollZeileDto> verlauf(@PathVariable UUID siteId,
             @RequestParam(name = "grenze", defaultValue = "200") int grenze) {
         geltungsbereich.requireSite(siteId);

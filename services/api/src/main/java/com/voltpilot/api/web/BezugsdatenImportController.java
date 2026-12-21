@@ -128,16 +128,16 @@ public class BezugsdatenImportController {
     }
 
     /** Recht: lesend — keine eigene Kennung; der Dienst prüft alle Ziele und verbirgt fremde Importe. */
-    @ModulLesen(value = "messstellen-berichte", verlauf = true)
     @GetMapping("/{kennung}")
+    @ModulLesen(value = "messstellen-berichte", verlauf = true)
     public ImportUebernahmeService.ProtokollEintrag status(
             @PathVariable String kennung) {
         return uebernahme.detail(kennung);
     }
 
     /** Recht: {@code bezugsgroesse.importieren}; ein Eintrag mit einem Ziel außerhalb des Zugriffs fehlt. */
-    @ModulLesen(value = "messstellen-berichte", verlauf = true)
     @GetMapping
+    @ModulLesen(value = "messstellen-berichte", verlauf = true)
     public ImportUebernahmeService.Protokoll importe() {
         return uebernahme.protokoll();
     }

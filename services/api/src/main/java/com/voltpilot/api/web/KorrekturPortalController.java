@@ -34,14 +34,14 @@ public class KorrekturPortalController {
                 .disable(com.fasterxml.jackson.databind.MapperFeature.ALLOW_COERCION_OF_SCALARS);
     }
     /** Recht: lesend, keine eigene Kennung; Mandant und Standort-Zaun, kein eigenes Schreibrecht. */
-    @ModulLesen(value = "messstellen-berichte", verlauf = true)
     @GetMapping("/standorte/{standortId}/korrekturen")
+    @ModulLesen(value = "messstellen-berichte", verlauf = true)
     public List<Detail> liste(@PathVariable UUID standortId, Authentication auth) {
         return dienst.liste(standortId, OrtAnfrage.akteur(auth));
     }
     /** Recht: lesend, keine eigene Kennung; alle betroffenen Standorte müssen sichtbar sein, sonst 404. */
-    @ModulLesen(value = "messstellen-berichte", verlauf = true)
     @GetMapping("/korrekturen/{kennung}")
+    @ModulLesen(value = "messstellen-berichte", verlauf = true)
     public Detail detail(@PathVariable String kennung, Authentication auth) {
         return dienst.detail(kennung, OrtAnfrage.akteur(auth));
     }

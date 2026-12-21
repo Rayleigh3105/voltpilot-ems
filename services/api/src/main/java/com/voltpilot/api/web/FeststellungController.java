@@ -63,8 +63,8 @@ public class FeststellungController {
      * Recht: {@code energiemanagement.ansehen}. Die Feststellungen am {@code tag} (Vorgabe heute): offene zuerst, am
      * längsten überfällig oben, dann abgeschlossene mit Ergebnis; „überfällig seit n Tagen“ beim Abruf (FS1).
      */
-    @ModulLesen(value = "energiemanagement", verlauf = true)
     @GetMapping
+    @ModulLesen(value = "energiemanagement", verlauf = true)
     public FeststellungDto.Liste liste(@RequestParam(required = false) String tag) {
         return dienst.liste(tag(tag));
     }
@@ -87,8 +87,8 @@ public class FeststellungController {
      * Recht: {@code energiemanagement.ansehen}. Die Feststellung mit Einträgen, Maßnahmen, Ständen, Verlauf und dem
      * Antwortfeld {@code vieraugen} („Vier-Augen nicht erfüllbar: …“, FS6); unbekannt 404.
      */
-    @ModulLesen(value = "energiemanagement", verlauf = true)
     @GetMapping("/{id}")
+    @ModulLesen(value = "energiemanagement", verlauf = true)
     public FeststellungDto.FeststellungMitVerlauf feststellung(@PathVariable UUID id, Authentication auth) {
         return dienst.feststellung(id, ProtokollAkteur.aus(auth).orElse(null));
     }

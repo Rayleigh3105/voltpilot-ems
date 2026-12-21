@@ -36,8 +36,8 @@ public class SiteEigeneAuswertungController {
         this.service = service;
     }
 
-    @ModulLesen(value = "messstellen-berichte", verlauf = true)
     @GetMapping
+    @ModulLesen(value = "messstellen-berichte", verlauf = true)
     public EigeneAuswertungDto werte(@PathVariable UUID siteId,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
             LocalDate at) {

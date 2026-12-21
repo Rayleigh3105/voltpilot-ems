@@ -116,8 +116,8 @@ public class MessstelleController {
      * des Stichtags und seinen Wert, wie {@code …/werte?raster=monat} ihn zeigt (Messen PR5) - bei einer berechneten
      * Messstelle mit einem Eingang außerhalb des Zugriffs ohne Zahl, wie an der Werte-Route.
      */
-    @ModulLesen(value = "messstellen-berichte", verlauf = true)
     @GetMapping
+    @ModulLesen(value = "messstellen-berichte", verlauf = true)
     public MessstelleDto.Liste alle(
             @RequestParam(required = false) String standort,
             @RequestParam(required = false) String ort,
@@ -210,8 +210,8 @@ public class MessstelleController {
     }
 
     /** Recht: {@code messstelle.ansehen}. */
-    @ModulLesen(value = "messstellen-berichte", verlauf = true)
     @GetMapping("/{id}")
+    @ModulLesen(value = "messstellen-berichte", verlauf = true)
     public MessstelleDto.Messstelle eine(@PathVariable UUID id) {
         imZugriff(id);
         return messstellen.eine(id);
@@ -286,8 +286,8 @@ public class MessstelleController {
     }
 
     /** Recht: {@code messstelle.ansehen}; ein Tag in der Vergangenheit („Stand am“) zusätzlich {@code aenderungsprotokoll.lesen}. */
-    @ModulLesen(value = "messstellen-berichte", verlauf = true)
     @GetMapping("/{id}/standort")
+    @ModulLesen(value = "messstellen-berichte", verlauf = true)
     public MessstelleDto.StandortAm standort(@PathVariable UUID id,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate am) {
         imZugriff(id);
@@ -301,8 +301,8 @@ public class MessstelleController {
      * {@code stichtag} (Zeitpunkt mit Versatz oder Tag; fehlend = jetzt), der Zeitstrahl der
      * führenden Quellen mit jeder Lücke, dazu die ganze Historie.
      */
-    @ModulLesen(value = "messstellen-berichte", verlauf = true)
     @GetMapping("/{id}/quellen")
+    @ModulLesen(value = "messstellen-berichte", verlauf = true)
     public MessstelleQuelleDto.Liste quellen(@PathVariable UUID id,
             @RequestParam(required = false) String stichtag) {
         Instant am = stichtag(stichtag);
@@ -311,8 +311,8 @@ public class MessstelleController {
     }
 
     /** Recht: {@code messstelle.ansehen}. */
-    @ModulLesen(value = "messstellen-berichte", verlauf = true)
     @GetMapping("/{id}/quellen/{quelleId}")
+    @ModulLesen(value = "messstellen-berichte", verlauf = true)
     public MessstelleQuelleDto.Quelle quelle(@PathVariable UUID id, @PathVariable UUID quelleId) {
         imZugriff(id);
         return quellen.eine(id, quelleId);

@@ -81,8 +81,8 @@ public class MessstelleFormelController {
      * Terme der Fassung, die an dem Tag gilt, in Reihenfolge, und ihr Stand. Ohne {@code am}: heute —
      * dieselbe Antwort wie vor AP-10 IP-3; mit {@code am} zusätzlich {@code fassung_am}.
      */
-    @ModulLesen("messstellen-berichte")
     @GetMapping("/{id}/formel")
+    @ModulLesen("messstellen-berichte")
     public MessstelleFormelDto.Formel formel(@PathVariable UUID id,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate am) {
         imZugriff(id);
@@ -141,8 +141,8 @@ public class MessstelleFormelController {
      * Recht: {@code messwerte.ansehen}. Der Live-Wert: gewichtete Summe der frischesten Eingänge;
      * {@code null}, wenn unvollständig.
      */
-    @ModulLesen(value = "messstellen-berichte", verlauf = true)
     @GetMapping("/{id}/wert")
+    @ModulLesen(value = "messstellen-berichte", verlauf = true)
     public MessstelleFormelDto.Wert wert(@PathVariable UUID id) {
         imZugriff(id);
         MessstelleFormelDto.Wert w = formeln.wert(id);
@@ -155,8 +155,8 @@ public class MessstelleFormelController {
      * Recht: {@code messwerte.ansehen}. Der Verlauf: je 15-min-Bucket die Summe, wenn alle Terme
      * einen Wert haben, sonst {@code null}.
      */
-    @ModulLesen(value = "messstellen-berichte", verlauf = true)
     @GetMapping("/{id}/verlauf")
+    @ModulLesen(value = "messstellen-berichte", verlauf = true)
     public MessstelleFormelDto.Verlauf verlauf(@PathVariable UUID id,
             @RequestParam(name = "range", required = false) String range) {
         imZugriff(id);

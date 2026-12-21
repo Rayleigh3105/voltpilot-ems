@@ -68,8 +68,8 @@ public class SiteSteuerlogikController {
     }
 
     /** Recht: lesend wie die Steuerung der Anlage - die scharfen Logiken als Karten, mit dem Recht des Aufrufers. */
-    @ModulLesen(value = "individuell", verlauf = true)
     @GetMapping
+    @ModulLesen(value = "individuell", verlauf = true)
     public SteuerlogikDto.Karten karten(@PathVariable UUID siteId) {
         geltungsbereich.requireSite(siteId);
         boolean darf = recht.erlaubt(RECHT, RechtZiel.ANLAGE, siteId);
@@ -88,8 +88,8 @@ public class SiteSteuerlogikController {
      * Recht: lesend wie die Steuerung der Anlage - der Verlauf eines Tages der Anlage: die Schaltungen (was die
      * Logik wollte und was das Gerät tat) und wer welchen Wert gestellt hat.
      */
-    @ModulLesen(value = "individuell", verlauf = true)
     @GetMapping("/{logikId}/verlauf")
+    @ModulLesen(value = "individuell", verlauf = true)
     public SteuerlogikDto.Verlauf verlauf(@PathVariable UUID siteId, @PathVariable UUID logikId,
             @RequestParam(required = false) String tag) {
         geltungsbereich.requireSite(siteId);

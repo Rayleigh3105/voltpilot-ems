@@ -83,8 +83,8 @@ public class KostenstelleProzessController {
      * Der Auswahl-Katalog ({@link RechtPruefung#auswahlKatalog}, Entscheid 21.09.2026, Lesart B): ganz für eine
      * unternehmensweite Rolle; nur die Stammdaten für ein Konto, das Messstellen zuordnen darf; sonst leer.
      */
-    @ModulLesen(value = "messstellen-berichte", verlauf = true)
     @GetMapping("/unternehmen/kostenstellen")
+    @ModulLesen(value = "messstellen-berichte", verlauf = true)
     public KostenstelleProzessDto.Kostenstellen kostenstellen(@RequestParam(required = false) String stichtag) {
         LocalDate tag = tag("stichtag", stichtag);
         return switch (rechte.auswahlKatalog()) {
@@ -107,8 +107,8 @@ public class KostenstelleProzessController {
      * Recht: heute lesend — keine eigene Kennung. Geltung Unternehmen (AP-03 R-A1, §4.9): nur eine unternehmensweite
      * Rolle sieht sie; jedes andere Konto bekommt Status und Körper einer Kostenstelle, die es nicht gibt.
      */
-    @ModulLesen(value = "messstellen-berichte", verlauf = true)
     @GetMapping("/unternehmen/kostenstellen/{id}")
+    @ModulLesen(value = "messstellen-berichte", verlauf = true)
     public KostenstelleProzessDto.Kostenstelle kostenstelle(@PathVariable UUID id) {
         rechte.pruefenLesen(RechtZiel.UNTERNEHMEN, id, () -> KostenstelleProzessAbgelehnt.von(Ablehnung.NICHT_GEFUNDEN));
         return dienst.kostenstelle(id);
@@ -135,8 +135,8 @@ public class KostenstelleProzessController {
     // ----------------------------------------------------------------------- Prozesse
 
     /** Recht: heute lesend — keine eigene Kennung. Der Auswahl-Katalog wie bei den Kostenstellen. */
-    @ModulLesen(value = "messstellen-berichte", verlauf = true)
     @GetMapping("/unternehmen/prozesse")
+    @ModulLesen(value = "messstellen-berichte", verlauf = true)
     public KostenstelleProzessDto.Prozesse prozesse(@RequestParam(required = false) String stichtag) {
         LocalDate tag = tag("stichtag", stichtag);
         return switch (rechte.auswahlKatalog()) {
@@ -156,16 +156,16 @@ public class KostenstelleProzessController {
     }
 
     /** Recht: heute lesend — keine eigene Kennung. Geltung Unternehmen wie die Kostenstelle (AP-03 R-A1, §4.9). */
-    @ModulLesen(value = "messstellen-berichte", verlauf = true)
     @GetMapping("/unternehmen/prozesse/{id}")
+    @ModulLesen(value = "messstellen-berichte", verlauf = true)
     public KostenstelleProzessDto.Prozess prozess(@PathVariable UUID id) {
         rechte.pruefenLesen(RechtZiel.UNTERNEHMEN, id, () -> KostenstelleProzessAbgelehnt.von(Ablehnung.NICHT_GEFUNDEN));
         return dienst.prozess(id);
     }
 
     /** Recht: {@code energieeinsatz.ansehen}; Standort-Zaun wie am Energieeinsatz, keine eigene Schreibberechtigung. */
-    @ModulLesen(value = "messstellen-berichte", verlauf = true)
     @GetMapping("/unternehmen/prozesse/{id}/messstellen")
+    @ModulLesen(value = "messstellen-berichte", verlauf = true)
     public com.voltpilot.api.web.dto.ProzessMessstellenDto.Antwort prozessMessstellen(@PathVariable UUID id,
             @RequestParam String am) {
         LocalDate tag = tag("am", am);
@@ -194,8 +194,8 @@ public class KostenstelleProzessController {
     // ------------------------------------------------------------ Prozesse einer Messstelle
 
     /** Recht: {@code messstelle.ansehen}. Mit {@code am} nur die an dem Tag geltenden Intervalle. */
-    @ModulLesen(value = "messstellen-berichte", verlauf = true)
     @GetMapping("/messstellen/{id}/prozesse")
+    @ModulLesen(value = "messstellen-berichte", verlauf = true)
     public KostenstelleProzessDto.MessstelleProzesse prozesseDerMessstelle(@PathVariable UUID id,
             @RequestParam(required = false) String am) {
         LocalDate tag = tag("am", am);

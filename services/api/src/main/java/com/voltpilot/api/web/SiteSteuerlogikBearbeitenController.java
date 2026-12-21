@@ -76,8 +76,8 @@ public class SiteSteuerlogikBearbeitenController {
     // --- Lesen ---------------------------------------------------------------------------------------------------
 
     /** Recht: lesend wie die Steuerung der Anlage - die Logiken der Anlage im Überblick, mit dem Recht des Aufrufers. */
-    @ModulLesen(value = "individuell", verlauf = true)
     @GetMapping("/logiken")
+    @ModulLesen(value = "individuell", verlauf = true)
     public SteuerlogikDto.Logiken logiken(@PathVariable UUID siteId) {
         geltungsbereich.requireSite(siteId);
         List<SteuerlogikDto.LogikKopf> out = new ArrayList<>();
@@ -103,8 +103,8 @@ public class SiteSteuerlogikBearbeitenController {
     }
 
     /** Recht: lesend wie die Steuerung der Anlage - eine Logik mit Fassungen, Anfragen, Werten und Lauf. */
-    @ModulLesen(value = "individuell", verlauf = true)
     @GetMapping("/{logikId}")
+    @ModulLesen(value = "individuell", verlauf = true)
     public SteuerlogikDto.LogikAnsicht logik(@PathVariable UUID siteId, @PathVariable UUID logikId) {
         geltungsbereich.requireSite(siteId);
         SteuerlogikService.Logik l = dienst.logik(siteId, logikId);
@@ -135,8 +135,8 @@ public class SiteSteuerlogikBearbeitenController {
     }
 
     /** Recht: lesend wie die Steuerung der Anlage - der Text einer Fassung, wie er gespeichert wurde. */
-    @ModulLesen(value = "individuell", verlauf = true)
     @GetMapping("/{logikId}/fassungen/{fassung}")
+    @ModulLesen(value = "individuell", verlauf = true)
     public SteuerlogikDto.FassungText text(@PathVariable UUID siteId, @PathVariable UUID logikId,
             @PathVariable int fassung) {
         geltungsbereich.requireSite(siteId);
@@ -149,8 +149,8 @@ public class SiteSteuerlogikBearbeitenController {
      * Recht: lesend wie die Steuerung der Anlage - das Protokoll einer Logik über einen Zeitraum der Anlage (Tage,
      * letzter eingeschlossen; ohne Angabe die letzten 90 Tage): wer hat wann was gestellt, gespeichert, geschaltet.
      */
-    @ModulLesen(value = "individuell", verlauf = true)
     @GetMapping("/{logikId}/protokoll")
+    @ModulLesen(value = "individuell", verlauf = true)
     public SteuerlogikDto.Zeitraum protokoll(@PathVariable UUID siteId, @PathVariable UUID logikId,
             @RequestParam(required = false) String von, @RequestParam(required = false) String bis) {
         geltungsbereich.requireSite(siteId);

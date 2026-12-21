@@ -44,8 +44,8 @@ public class BezugsflaecheController {
      * (tag · woche · monat · jahr), {@code von} und {@code bis} (Tage, der letzte einschließlich) sind Pflicht;
      * gefragt sind alle Perioden, die den Zeitraum berühren.
      */
-    @ModulLesen(value = "messstellen-berichte", verlauf = true)
     @GetMapping
+    @ModulLesen(value = "messstellen-berichte", verlauf = true)
     public BezugsgroesseDto.Bezugsflaechen werte(
             @RequestParam(name = "periode_art", required = false) String periodeArt,
             @RequestParam(required = false) String von,

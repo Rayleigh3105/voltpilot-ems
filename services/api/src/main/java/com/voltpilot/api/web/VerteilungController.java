@@ -84,8 +84,8 @@ public class VerteilungController {
      * Recht: {@code messstelle.ansehen}. Ohne {@code am} alle wirksamen Anteile; mit {@code am} die an dem Tag
      * geltenden und der Zustand — {@code verteilt} oder {@code nicht verteilt}.
      */
-    @ModulLesen(value = "messstellen-berichte", verlauf = true)
     @GetMapping("/messstellen/{id}/verteilung")
+    @ModulLesen(value = "messstellen-berichte", verlauf = true)
     public VerteilungDto.Verteilung verteilung(@PathVariable UUID id, @RequestParam(required = false) String am) {
         LocalDate tag = tag("am", am);
         // Außerhalb des Zugriffs (AP-03 R-A1): Status und Körper einer Messstelle, die es nicht gibt.

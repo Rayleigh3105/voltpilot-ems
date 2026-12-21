@@ -34,8 +34,8 @@ public class EnergieeinsatzController {
     }
 
     /** Recht: {@code energieeinsatz.ansehen}; sichtbar über die Messstellen des Prozesses. */
-    @ModulLesen(value = "energiemanagement", verlauf = true)
     @GetMapping
+    @ModulLesen(value = "energiemanagement", verlauf = true)
     public Liste liste(@RequestParam(required = false) UUID prozess) { return dienst.liste(prozess); }
 
     /** Recht: {@code energieeinsatz.ansehen}; Prozesse ohne laufenden Stromeinsatz. */
@@ -43,8 +43,8 @@ public class EnergieeinsatzController {
     public Vorschlaege vorschlaege() { return dienst.vorschlaege(); }
 
     /** Recht: {@code energieeinsatz.ansehen}; außerhalb dieselbe 404 wie unbekannt. */
-    @ModulLesen(value = "energiemanagement", verlauf = true)
     @GetMapping("/{id}")
+    @ModulLesen(value = "energiemanagement", verlauf = true)
     public Einsatz einer(@PathVariable UUID id) { return dienst.einer(id); }
 
     /** Recht: {@code energieeinsatz.verwalten}. */
@@ -88,8 +88,8 @@ public class EnergieeinsatzController {
     }
 
     /** Recht: {@code energieeinsatz.ansehen}; derselbe Standort-Zaun wie am Einsatz. */
-    @ModulLesen(value = "energiemanagement", verlauf = true)
     @GetMapping("/{id}/protokoll")
+    @ModulLesen(value = "energiemanagement", verlauf = true)
     public Protokoll protokoll(@PathVariable UUID id) { return dienst.protokoll(id); }
 
     /** Recht: {@code energieeinsatz.einstufen}; eine Person, Pflichtbegründung und vollständige Herkunft. */
@@ -110,8 +110,8 @@ public class EnergieeinsatzController {
     }
 
     /** Recht: {@code energieeinsatz.ansehen}; alle Fassungen bleiben lesbar. */
-    @ModulLesen(value = "energiemanagement", verlauf = true)
     @GetMapping("/{id}/einstufungen")
+    @ModulLesen(value = "energiemanagement", verlauf = true)
     public com.voltpilot.api.web.dto.EnergieeinsatzEinstufungDto.Historie einstufungen(@PathVariable UUID id) {
         return einstufungen.historie(id);
     }

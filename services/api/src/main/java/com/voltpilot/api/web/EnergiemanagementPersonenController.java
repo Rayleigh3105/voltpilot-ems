@@ -64,8 +64,8 @@ public class EnergiemanagementPersonenController {
     }
 
     /** Recht: {@code energiemanagement.ansehen}. Alle Personen des Kundenbereichs, aktive zuerst, auch beendete. */
-    @ModulLesen(value = "energiemanagement", verlauf = true)
     @GetMapping("/personen")
+    @ModulLesen(value = "energiemanagement", verlauf = true)
     public EnergiemanagementPersonenDto.Personen personen() {
         return dienst.personen();
     }
@@ -84,8 +84,8 @@ public class EnergiemanagementPersonenController {
     }
 
     /** Recht: {@code energiemanagement.ansehen}. Die Person mit ihrem Verlauf; unbekannt 404. */
-    @ModulLesen(value = "energiemanagement", verlauf = true)
     @GetMapping("/personen/{id}")
+    @ModulLesen(value = "energiemanagement", verlauf = true)
     public EnergiemanagementPersonenDto.PersonMitVerlauf person(@PathVariable UUID id) {
         return dienst.person(id);
     }
@@ -109,8 +109,8 @@ public class EnergiemanagementPersonenController {
      * je Wort die laufenden Zuordnungen, ohne Person der Satz „… — keine Person festgelegt.“, die Leitung (PA3) und
      * alle Zuordnungen.
      */
-    @ModulLesen(value = "energiemanagement", verlauf = true)
     @GetMapping("/aufgaben")
+    @ModulLesen(value = "energiemanagement", verlauf = true)
     public EnergiemanagementPersonenDto.Aufgaben aufgaben(@RequestParam(required = false) String tag) {
         return dienst.aufgaben(tag(tag));
     }
@@ -121,8 +121,8 @@ public class EnergiemanagementPersonenController {
      * (Vorgabe heute): wer eine Fassung mit Leitungs-Pflicht freigibt, wählt sie als „entschieden von“, auch ohne die
      * Aufgaben unternehmensweit zu lesen (Konzept Nachweisen n1, Befund A4).
      */
-    @ModulLesen(value = "energiemanagement", verlauf = true)
     @GetMapping("/leitung")
+    @ModulLesen(value = "energiemanagement", verlauf = true)
     public EnergiemanagementPersonenDto.Leitung leitung(@RequestParam(required = false) String tag,
             @RequestParam(required = false) UUID standort) {
         return dienst.leitung(tag(tag), standort);
@@ -159,8 +159,8 @@ public class EnergiemanagementPersonenController {
      * (Vorgabe heute; nur unternehmensweit, wie {@code GET …/aufgaben}), die Verantwortlichen der Objekte und die
      * Freigaben der Bezugsbasen — jede Quelle in ihrem eigenen Zaun gelesen, nichts kopiert.
      */
-    @ModulLesen(value = "energiemanagement", verlauf = true)
     @GetMapping("/verantwortung")
+    @ModulLesen(value = "energiemanagement", verlauf = true)
     public EnergiemanagementVerantwortungDto.Verantwortung verantwortung(@RequestParam(required = false) String tag) {
         return verantwortung.lesen(tag(tag));
     }

@@ -28,8 +28,8 @@ public class MessbedarfController {
                 .disable(com.fasterxml.jackson.databind.MapperFeature.ALLOW_COERCION_OF_SCALARS);
     }
     /** Recht: {@code energieeinsatz.ansehen}; verworfene Bedarfe bleiben lesbar. */
-    @ModulLesen(value = "energiemanagement", verlauf = true)
     @GetMapping public Liste liste(@PathVariable("id") UUID einsatzId) { return dienst.liste(einsatzId); }
+    @ModulLesen(value = "energiemanagement", verlauf = true)
     /** Recht: {@code energieeinsatz.verwalten}. */
     @PostMapping @Recht(value="energieeinsatz.verwalten",ziel=RechtZiel.UNTERNEHMEN)
     public ResponseEntity<Bedarf> anlegen(@PathVariable("id") UUID einsatzId,@RequestBody JsonNode body,Authentication auth) {
@@ -52,8 +52,8 @@ public class MessbedarfController {
         return dienst.verwerfen(einsatzId,messbedarfId,lies(body,Verwerfen.class),wer(auth));
     }
     /** Recht: {@code energieeinsatz.ansehen}; unveränderliches Messbedarf-Protokoll. */
-    @ModulLesen(value = "energiemanagement", verlauf = true)
     @GetMapping("/{messbedarfId}/protokoll") public Protokoll protokoll(@PathVariable("id") UUID einsatzId,@PathVariable UUID messbedarfId) {
+    @ModulLesen(value = "energiemanagement", verlauf = true)
         return dienst.protokoll(einsatzId,messbedarfId);
     }
     private <T>T lies(JsonNode body,Class<T> typ) {

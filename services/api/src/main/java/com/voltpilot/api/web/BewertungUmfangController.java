@@ -27,8 +27,8 @@ public class BewertungUmfangController {
                 .disable(com.fasterxml.jackson.databind.MapperFeature.ALLOW_COERCION_OF_SCALARS);
     }
     /** Recht: {@code energieeinsatz.ansehen}; nur sichtbare Standorte und Anlagen. */
-    @ModulLesen(value = "energiemanagement", verlauf = true)
     @GetMapping
+    @ModulLesen(value = "energiemanagement", verlauf = true)
     public Umfang lesen(@RequestParam(required=false) LocalDate am) { return dienst.lesen(am); }
 
     /** Recht: {@code energieeinsatz.verwalten}; eine Änderung legt eine neue Fassung an. */
@@ -44,7 +44,7 @@ public class BewertungUmfangController {
         return dienst.speichern(eingabe,wer);
     }
     /** Recht: {@code energieeinsatz.ansehen}; aufgehobene Fassungen bleiben sichtbar. */
-    @ModulLesen(value = "energiemanagement", verlauf = true)
     @GetMapping("/fassungen")
+    @ModulLesen(value = "energiemanagement", verlauf = true)
     public Historie historie() { return dienst.historie(); }
 }

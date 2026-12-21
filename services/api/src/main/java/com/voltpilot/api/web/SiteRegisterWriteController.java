@@ -157,8 +157,8 @@ public class SiteRegisterWriteController {
     }
 
     /** Der Verlauf: derselbe Journal-Inhalt, den auch die Befehle-Seite zeigt. */
-    @ModulLesen(value = "individuell", verlauf = true)
     @GetMapping("/history")
+    @ModulLesen(value = "individuell", verlauf = true)
     public List<RegisterWriteEventDto> history(@PathVariable UUID siteId,
             @RequestParam(required = false) UUID deviceId,
             @RequestParam(required = false) Integer limit) {

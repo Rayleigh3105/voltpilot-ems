@@ -80,15 +80,15 @@ public class BezugsgroesseController {
     }
 
     /** Recht: {@code messwerte.ansehen} (AP-09 §4.11 „Bezugsgrößen und Werte … ansehen“). Archivierte eingeschlossen. */
-    @ModulLesen(value = "messstellen-berichte", verlauf = true)
     @GetMapping
+    @ModulLesen(value = "messstellen-berichte", verlauf = true)
     public BezugsgroesseDto.Liste alle() {
         return bezugsgroessen.alle();
     }
 
     /** Recht: {@code messwerte.ansehen}. */
-    @ModulLesen(value = "messstellen-berichte", verlauf = true)
     @GetMapping("/{id}")
+    @ModulLesen(value = "messstellen-berichte", verlauf = true)
     public BezugsgroesseDto.Bezugsgroesse eine(@PathVariable UUID id) {
         return bezugsgroessen.eine(id);
     }
@@ -98,8 +98,8 @@ public class BezugsgroesseController {
      * sind Tage (der letzte einschließlich), beide dürfen fehlen; {@code fassungen} ist
      * {@code wirksam} (Vorgabe) oder {@code alle}.
      */
-    @ModulLesen(value = "messstellen-berichte", verlauf = true)
     @GetMapping("/{id}/werte")
+    @ModulLesen(value = "messstellen-berichte", verlauf = true)
     public BezugsgroesseDto.Werte werte(@PathVariable UUID id,
             @RequestParam(required = false) String von,
             @RequestParam(required = false) String bis,
@@ -149,8 +149,8 @@ public class BezugsgroesseController {
      * {@code periode_art}, {@code von} und {@code bis} (Tage, der letzte einschließlich) zusätzlich der Wert je
      * Periode am Stichtag = dem letzten Tag der Periode (E17) mit den Übergängen als Kennzeichen (S3).
      */
-    @ModulLesen(value = "messstellen-berichte", verlauf = true)
     @GetMapping("/{id}/stammdatum")
+    @ModulLesen(value = "messstellen-berichte", verlauf = true)
     public BezugsgroesseDto.Stammdatum stammdatum(@PathVariable UUID id,
             @RequestParam(name = "periode_art", required = false) String periodeArt,
             @RequestParam(required = false) String von,

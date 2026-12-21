@@ -35,7 +35,7 @@ public class KanalbindungController {
     @GetMapping("/kanaele")
     public List<KanalbindungService.Auswahl> auswahl(@PathVariable UUID id) { return service.auswahl(id); }
     /** Recht: {@code messwerte.ansehen}. */
-    @ModulLesen(value = "messstellen-berichte", verlauf = true)
     @GetMapping
+    @ModulLesen(value = "messstellen-berichte", verlauf = true)
     public List<KanalbindungService.Bindung> liste(@PathVariable UUID id) { return service.listeImGeltungsbereich(id); }
 }

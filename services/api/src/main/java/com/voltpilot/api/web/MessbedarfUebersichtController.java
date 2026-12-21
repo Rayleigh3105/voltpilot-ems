@@ -20,8 +20,8 @@ public class MessbedarfUebersichtController {
      * Recht: {@code energieeinsatz.ansehen}; je Bedarf der Zaun seines Energieeinsatzes. Mit {@code standort} nur Bedarfe,
      * deren strukturierter Ort heute dort hängt; ein unbekannter oder fremder Standort ist 404.
      */
-    @ModulLesen(value = "energiemanagement", verlauf = true)
     @GetMapping public Liste liste(@RequestParam(name="standort",required=false) UUID standort) {
+    @ModulLesen(value = "energiemanagement", verlauf = true)
         return dienst.alle(standort);
     }
 }

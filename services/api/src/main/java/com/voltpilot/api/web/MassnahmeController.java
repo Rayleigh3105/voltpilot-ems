@@ -74,8 +74,8 @@ public class MassnahmeController {
      * beobachtete Wirkung in Kurzform ({@code wirkung_kurz}, Verbessern-Konzept v1 §6.5) - dieselbe Operation
      * {@code wirkung} wie {@code …/{id}/wirkung}.
      */
-    @ModulLesen(value = "energiemanagement", verlauf = true)
     @GetMapping
+    @ModulLesen(value = "energiemanagement", verlauf = true)
     public MassnahmeDto.Liste liste(@RequestParam(required = false) String zustand,
             @RequestParam(required = false) String ueberfaellig, @RequestParam(required = false) String kennzahl,
             @RequestParam(required = false) String einsatz, @RequestParam(required = false) String energieziel,
@@ -111,8 +111,8 @@ public class MassnahmeController {
     }
 
     /** Recht: {@code verbesserung.ansehen}. Die Maßnahme mit Verlauf; außerhalb der Sicht 404. */
-    @ModulLesen(value = "energiemanagement", verlauf = true)
     @GetMapping("/{id}")
+    @ModulLesen(value = "energiemanagement", verlauf = true)
     public MassnahmeDto.Massnahme eine(@PathVariable UUID id) {
         return massnahmen.eine(id);
     }
@@ -180,8 +180,8 @@ public class MassnahmeController {
     }
 
     /** Recht: {@code verbesserung.ansehen}. Alle Stände der Bewertung nach Nr. (WK6); außerhalb der Sicht 404. */
-    @ModulLesen(value = "energiemanagement", verlauf = true)
     @GetMapping("/{id}/bewertungen")
+    @ModulLesen(value = "energiemanagement", verlauf = true)
     public MassnahmeDto.Bewertungen bewertungen(@PathVariable UUID id) {
         return bewertung.liste(id);
     }
