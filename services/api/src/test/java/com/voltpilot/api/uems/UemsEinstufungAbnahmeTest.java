@@ -185,14 +185,21 @@ class UemsEinstufungAbnahmeTest {
                 Map.of("stand", "128.340", "begruendung", "Ablesefehler um 60 kWh berichtigt."), 200,
                 "R7 Korrektur: Monatswert berichtigen");
         String korrekturKennung = korrektur.path("korrektur").asText();
+        Instant kaskadenZeit = korrekturZeit.plusSeconds(60);
         KorrekturKaskade.Betroffen betroffen = new KorrekturKaskade.Betroffen(tenant, korrekturKennung, 2,
                 KorrekturKaskade.FREIGEGEBEN, List.of(), Instant.parse("2026-09-30T22:00:00Z"),
                 Instant.parse("2026-10-31T23:00:00Z"), ZoneId.of("Europe/Berlin"), LocalDate.parse("2026-10-01"),
-                LocalDate.parse("2026-10-31"), List.of("MS-01"), List.of(), 1, korrekturZeit.plusSeconds(60));
+                LocalDate.parse("2026-10-31"), List.of("MS-01"), List.of(), 1, kaskadenZeit);
+        // Die Kaskade nimmt als Datenstand die spätere von Laufzeit und ECHTER DB-Uhr (BerichtKaskade#datenstand).
+        // Seit die echte Uhr die Bühne (11.12.2026) überholt hat, lag der neue Entwurf sonst nach der Freigabe von
+        // Stand 2, und die Freigabe scheiterte mit entwurf_veraltet (freigabe_vor_datenstand).
+        BerichtKaskade.dbUhrStellen(con -> kaskadenZeit);
         try (Connection con = root.getDataSource().getConnection()) {
             con.setAutoCommit(false);
             KorrekturKaskade.berichteBenachrichtigen(con, berichtKaskade, betroffen);
             con.commit();
+        } finally {
+            BerichtKaskade.dbUhrStellen(null);
         }
         uhr(korrekturZeit.plusSeconds(120));
 
