@@ -2,6 +2,8 @@ package com.voltpilot.api.web;
 
 import com.voltpilot.api.modul.ModulAkteur;
 import com.voltpilot.api.modul.ModulAnfrageService;
+import com.voltpilot.api.zugriff.Recht;
+import com.voltpilot.api.zugriff.RechtZiel;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -32,12 +34,21 @@ public class ModulAnfrageController {
         return anfragen.sicht(caller.getSubject());
     }
 
+    /**
+     * Ohne Matrix-Recht, mit Grund in {@code RechtRoutenArchitekturTest.OHNE_RECHT}: die Anfrage bucht nichts, VoltPilot
+     * entscheidet. Wer sie auf eine Rolle beschränken will, braucht zuerst eine Zeile in der Rechte-Matrix.
+     */
     @PostMapping("/{modul}/interesse")
     public ModulAnfrageService.KundeSicht interesse(@PathVariable String modul, @AuthenticationPrincipal Jwt caller) {
         return anfragen.interesse(modul, caller.getSubject(), ModulAkteur.name(caller));
     }
 
+    /**
+     * Recht: {@code konto.eigenes} - das Ausblenden gilt nur für die aufrufende Person (Subject aus dem Token), nie für
+     * den Kundenbereich, und nie für „Ihr Paket“.
+     */
     @PostMapping("/{modul}/ausblenden")
+    @Recht(value = "konto.eigenes", ziel = RechtZiel.UNTERNEHMEN)
     public ModulAnfrageService.KundeSicht ausblenden(@PathVariable String modul, @AuthenticationPrincipal Jwt caller) {
         return anfragen.ausblenden(modul, caller.getSubject());
     }

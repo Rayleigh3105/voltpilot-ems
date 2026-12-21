@@ -115,6 +115,13 @@ class RechtRoutenArchitekturTest {
         m.put("ZustellwegController#webhookProbe", probeSenden);
         m.put("ZustellwegController#webhookProbeVorAnlegen", probeSenden);
         m.put("ZustellwegController#telegramProbe", probeSenden);
+        m.put("ModulAnfrageController#interesse",
+                "Interesse melden (docs/contracts/v2/modul-katalog.md): die Route bucht nichts und schaltet nichts "
+                        + "frei, sie legt eine Anfrage mit Person und Zeitpunkt an; VoltPilot bucht oder lehnt sie in "
+                        + "der Kundenakte ab. Darum kein Matrix-Recht: jede Person, die den Kundenbereich sieht, darf "
+                        + "es, so wie ihr das Portal das Angebot zeigt. Mandant aus der Sitzung, Person aus dem Token, "
+                        + "je Kunde und Modul höchstens eine offene Anfrage (Teilindex), die App-Rolle darf nur "
+                        + "anlegen; die Plattform-Verwaltung bekommt 403 (@PreAuthorize), sie bucht selbst.");
         m.put("TelegramWebhookController#webhook",
                 "Alerting Scheibe 6 (§7 Scheibe 6): Telegram selbst ruft den Update-Webhook auf - kein "
                         + "Kundenkonto, kein Kundenbereich; geschützt über Telegrams eigenen secret_token-Header "
