@@ -181,16 +181,17 @@ public class SiteConsumerController {
     public ConsumerDto patch(@PathVariable UUID siteId, @PathVariable UUID id,
             @RequestBody PatchConsumerRequest request) {
         requireSite(siteId);
-        if (request.allowStorageDischarge() != null) {
+        boolean betrieb = request.allowStorageDischarge() != null;
+        if (betrieb) {
             recht.pruefen("betriebsweise.aendern", RechtZiel.ANLAGE, siteId, null);
-            // Das Tor lässt die Route schon mit geraet.einrichten durch, das frei ist.
-            if (modulSperre != null) {
-                modulSperre.pruefeSteuern(TenantContext.get(),
-                        ZielArt.ausEntitaetstyp(consumers.get(siteId, id).type()));
-            }
         }
-        if (traegtEinrichtung(request) || request.allowStorageDischarge() == null) {
+        if (!betrieb || traegtEinrichtung(request)) {
             recht.pruefen("geraet.einrichten", RechtZiel.ANLAGE, siteId, null);
+        }
+        // Das Tor lässt die Route schon mit geraet.einrichten durch, das frei ist. Erst beide Rechte, dann das
+        // Paket: das Lesen des Verbrauchers antwortet 404, wo ein fehlendes Recht 403 antworten muss.
+        if (betrieb && modulSperre != null) {
+            modulSperre.pruefeSteuern(TenantContext.get(), ZielArt.ausEntitaetstyp(consumers.get(siteId, id).type()));
         }
         return consumers.patch(siteId, id, request);
     }
