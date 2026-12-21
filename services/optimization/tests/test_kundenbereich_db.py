@@ -40,6 +40,7 @@ from voltpilot_optimization.inputs import (  # noqa: E402
 from voltpilot_optimization.modul import speicher_nach_modul  # noqa: E402
 from voltpilot_optimization.persistence import TimescaleScheduleRepository  # noqa: E402
 from voltpilot_optimization.persistence_v2 import TimescaleSitePlanRepository  # noqa: E402
+from voltpilot_optimization.whatif import WhatIfUnavailable  # noqa: E402
 
 IMAGE = "timescale/timescaledb:2.17.2-pg16"
 DDL = Path(__file__).resolve().parents[3] / "infra" / "local" / "timescale"
@@ -283,7 +284,8 @@ def test_ohne_buchung_kein_speicherplan_und_nur_die_verbraucher_der_basis(dsn, m
         return [s.speicher_geplant for s in sites]
 
     assert speicher_geplant() == [False]  # die Anlage bleibt, der Speicher nicht
-    assert whatif_load_site(dsn)(site) is None
+    with pytest.raises(WhatIfUnavailable, match="Speicher-Fahrplan nicht gebucht"):
+        whatif_load_site(dsn)(site)
     assert replan_load_site(dsn, {"VOLTPILOT_MODULE_DURCHSETZUNG": "true"})(site).speicher_geplant is False
     assert verbraucher() == set()  # Basis Industrie controls nothing
     _sql(dsn, "UPDATE tenant SET segment = 'B2C' WHERE id = %s", (tenant,))

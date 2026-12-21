@@ -303,16 +303,25 @@ def _what_if_handler(dsn: str, max_concurrent: int):
 
 
 def whatif_load_site(dsn: str, env: dict[str, str] | None = None):
-    """Die Anlage fuer die Was-waere-wenn-Vorschau: nur mit geplantem Speicher,
-    damit sie keinen Fahrplan zeigt, den der Takt nie rechnet."""
+    """Die Anlage fuer die Was-waere-wenn-Vorschau: ohne das Modul
+    `speicher-fahrplan` eine Absage, damit sie keinen Fahrplan zeigt, den der
+    Takt nie rechnet."""
     from voltpilot_optimization.inputs import load_battery_sites
     from voltpilot_optimization.modul import speicher_nach_modul
+    from voltpilot_optimization.whatif import WhatIfUnavailable
 
     def load_site(site_id):
         sites = speicher_nach_modul(
             load_battery_sites(dsn, site_id), dsn, datetime.now(timezone.utc), env
         )
-        return sites[0] if sites and sites[0].speicher_geplant else None
+        if not sites:
+            return None
+        if not sites[0].speicher_geplant:
+            raise WhatIfUnavailable(
+                "Für diese Anlage ist das Modul Speicher-Fahrplan nicht gebucht - "
+                "der Optimierer plant ihren Speicher nicht."
+            )
+        return sites[0]
 
     return load_site
 

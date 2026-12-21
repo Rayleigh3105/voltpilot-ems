@@ -554,8 +554,9 @@ def load_battery_sites(
     Platzhalter-Speicher und die Box, die ihre Verbraucher traegt.
 
     Das Modul ``speicher-fahrplan`` filtert hier nicht: ohne es bleiben die
-    Verbraucher im Plan, die Aufrufer nehmen mit
-    :func:`voltpilot_optimization.modul.speicher_nach_modul` nur den Speicher weg.
+    Verbraucher im Plan, Takt und Neuplan nehmen mit
+    :func:`voltpilot_optimization.modul.speicher_nach_modul` nur den Speicher weg;
+    die Vorschau zeigt ohne das Modul keinen Plan.
 
     ``site_id`` narrows the load to ONE site (the admin what-if re-optimize,
     :mod:`voltpilot_optimization.whatif`) - deliberately the same resolution
