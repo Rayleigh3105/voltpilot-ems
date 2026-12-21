@@ -25,12 +25,14 @@
 #       sie meldet steuerlogik_regeln.
 #   L2  Sonnenstrom 3 kW: die Pumpe geht an (echte Switch.Set-Anfragen),
 #       1,5 kW: aus.
+#   L3  Das Modul endet: der Satz ohne Flows und Logiken laesst die Regel
+#       ruhen, bei 3 kW schaltet nichts mehr (Docker-Box: D6, gleicher Satz).
 #
 # Die "Cloud" ist der eigene lokale Bus der Box (VP_DEV_CLOUD_URL) wie in
 # steuerlogik-scharf-probe.sh. Dauer je Box-Art etwa drei Minuten. Braucht
 # Go >= 1.24, node und python3 mit paho-mqtt.
 #
-#   edge-light/test/regel-kern-probe.sh [docker|light]   (ohne Angabe: beide)
+#   edge-light/test/regel-kern-probe.sh [docker|light|industrie]   (ohne Angabe: alle drei; Edge Industrie ist dasselbe Programm wie Edge Light)
 # shellcheck source=edge-light/scripts/lib.sh
 source "$(dirname "$0")/../scripts/lib.sh"
 
@@ -38,7 +40,7 @@ have_local_go || { echo "FEHLER: Go >= 1.24 fehlt (die Probe startet die Program
 command -v node >/dev/null || { echo "FEHLER: node fehlt (flowc kompiliert das Node-RED-Artefakt)" >&2; exit 1; }
 python3 -c 'import paho.mqtt.client' 2>/dev/null || { echo "FEHLER: python3 mit paho-mqtt fehlt (liest den Herzschlag)" >&2; exit 1; }
 
-ARTEN="${1:-docker light}"
+ARTEN="${1:-docker light industrie}"
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/vp-regel-kern-probe.XXXXXX")"
 PIDS=()
 cleanup() {
@@ -65,8 +67,8 @@ waitfor() { # <sekunden> <beschreibung> <befehl...>
 }
 port() { python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1])'; }
 
-echo "--- baue vp-edge-core, vp-edge-light, vp-logik-dienst, vp-shelly-sim und Bus-Werkzeug (fuer diesen Rechner)"
-for c in vp-edge-core vp-edge-light vp-logik-dienst vp-shelly-sim vp-mqtt-pub; do
+echo "--- baue vp-edge-core, vp-edge-light, vp-edge-industrie, vp-logik-dienst, vp-shelly-sim und Bus-Werkzeug (fuer diesen Rechner)"
+for c in vp-edge-core vp-edge-light vp-edge-industrie vp-logik-dienst vp-shelly-sim vp-mqtt-pub; do
   go_run CGO_ENABLED=0 -- build -o "$WORK/$c" "./cmd/$c"
 done
 
@@ -170,6 +172,7 @@ start_box() { # <art>
   BUS_PORT="$(port)"; WEB_PORT="$(port)"; MIRROR_PORT="$(port)"
   BUS="tcp://127.0.0.1:${BUS_PORT}"; BOX="http://127.0.0.1:${WEB_PORT}"
   rm -rf "$WORK/data" "$WORK/herzschlag.json"; mkdir -p "$WORK/data"
+  [ "$art" = industrie ] && bin=vp-edge-industrie
   if [ "$art" = docker ]; then
     bin=vp-edge-core
     extra=(VP_NODERED_ADMIN_URL="http://127.0.0.1:${NR_PORT}" VP_NODERED_USER=probe VP_NODERED_PASSWORD=probe)
@@ -185,13 +188,22 @@ start_box() { # <art>
   BOX_PID=$!
   waitfor 40 "$bin antwortet" curl -sf "$BOX/health" -o /dev/null
   python3 - "$BUS_PORT" "$T_BASE/status" "$WORK/herzschlag.json" >"$WORK/hoerer.log" 2>&1 <<'PY' &
-import os, sys
+import json, os, sys
 import paho.mqtt.client as mqtt
 port, topic, ziel = int(sys.argv[1]), sys.argv[2], sys.argv[3]
+# Der Herzschlag sendet diese Bloecke nur bei Aenderung (statusDeltaBloecke, status_delta.go): ihr Stand ist der zuletzt
+# gesendete. Jeder andere Block (logik, koppel ...) gilt nur, wenn der Schlag ihn traegt.
+DELTA = ("entities", "sources", "supports", "update", "flows", "flow_node_status")
+stand = {}
 def on_message(_c, _u, msg):
+    neu = json.loads(msg.payload)
+    stand.update(neu)
+    for k in list(stand):
+        if k not in DELTA and k not in neu:
+            del stand[k]
     tmp = ziel + ".tmp"
-    with open(tmp, "wb") as f:
-        f.write(msg.payload)
+    with open(tmp, "w") as f:
+        json.dump(stand, f)
     os.replace(tmp, ziel)
 c = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id="regel-kern-hoerer")
 c.on_connect = lambda cl, *_: cl.subscribe(topic, 1)
@@ -289,7 +301,8 @@ PY
   satz "$WORK/satz-mit.json" "$WORK/nodered.json" "$WORK/mit.json"
   pub -topic "$T_BASE/v2/flows" -retain -file "$WORK/satz-mit.json"
   waitfor 75 "beide aktiv quittiert" hs "a.get('$H_NR',{}).get('state')=='active' and a.get('$H_MIT',{}).get('state')=='active'"
-  hs "'steuerlogik_regeln' in h.get('supports', [])" || fail "die Box meldet steuerlogik_regeln nicht"
+  pub -topic "$T_BASE/v2/status-anforderung" -payload '{}'
+  waitfor 30 "die Box meldet steuerlogik_regeln" hs "'steuerlogik_regeln' in h.get('supports', [])"
   waitfor 30 "Regel-Tab in Node-RED" test "$(tab)" = True
   waitfor 30 "Uebersetzung laeuft mit" hs "l is not None and l['zustand']=='mitlaufend'"
   pass "Node-RED hat den Regel-Tab, der Kern laeuft mit (Fassung 1), steuerlogik_regeln gemeldet"
@@ -326,21 +339,30 @@ PY
   waitfor 30 "Regel-Tab wieder in Node-RED" test "$(tab)" = True
   waitfor 75 "die Uebersetzung laeuft nicht mehr" hs "l is None and h['entities']['arbitration']['$PUMPE'].get('holder','') != 'steuerlogik'"
   pass "der Kern laesst los, Node-RED hat die Regel wieder"
+
+  echo "--- D6: Das Modul endet - der Satz ohne Flows und Logiken (VOE-156, modul-sperre)"
+  satz "$WORK/satz-leer.json"
+  pub -topic "$T_BASE/v2/flows" -retain -file "$WORK/satz-leer.json"
+  waitfor 30 "Regel-Tab aus Node-RED genommen" test "$(tab)" = False
+  waitfor 75 "nichts mehr angewendet" hs "not (h.get('flows') or {}).get('applied') and l is None"
+  pass "der leere Satz nimmt die Regel von der Docker-Box, die Box meldet keinen Fehler"
   stop_box
   kill "$nr_pid" 2>/dev/null || true
 }
 
 # ---------------------------------------------------------------- Edge Light
-light_box() {
-  echo "=== Edge Light (vp-edge-light)"
+light_box() { # <light|industrie>: dasselbe Programm, zwei Geraetelinien
+  local art="$1"
+  echo "=== Edge ${art} (vp-edge-${art})"
   curl -sf -X POST "$SHELLY/rpc/Switch.Set?id=0&on=false" -o /dev/null || true
-  start_box light
+  start_box "$art"
   echo "--- L1: Node-RED-Artefakt und scharfe Uebersetzung im Satz"
   satz "$WORK/satz-light.json" "$WORK/nodered.json" "$WORK/scharf.json"
   pub -topic "$T_BASE/v2/flows" -retain -file "$WORK/satz-light.json"
   waitfor 75 "Uebersetzung aktiv, Node-RED-Artefakt abgelehnt" hs "a.get('$H_SCHARF',{}).get('state')=='active' and a.get('$H_NR',{}).get('state') not in (None, 'active')"
-  hs "'steuerlogik_regeln' in h.get('supports', [])" || fail "die Edge Light meldet steuerlogik_regeln nicht"
-  pass "die Edge Light lehnt den alten Weg ab wie bisher und fuehrt die Uebersetzung aus"
+  pub -topic "$T_BASE/v2/status-anforderung" -payload '{}'
+  waitfor 30 "die Box meldet steuerlogik_regeln" hs "'steuerlogik_regeln' in h.get('supports', [])"
+  pass "die Box lehnt den alten Weg ab wie bisher und fuehrt die Uebersetzung aus"
 
   echo "--- L2: 3 kW Sonnenstrom: an, 1,5 kW: aus"
   local vorher; vorher="$(anfragen_an)"
@@ -350,14 +372,25 @@ light_box() {
   waitfor 75 "Lauf scharf, Halter die Logik" hs "l is not None and l['zustand']=='scharf' and h['entities']['arbitration']['$PUMPE']['holder']=='steuerlogik'"
   echo -1.5 >"$WORK/netz"
   waitfor 40 "Pumpe aus" sh "on == [False]"
-  pass "die Regel schaltet auf der Edge Light: an bei 3 kW, aus bei 1,5 kW"
+  pass "die Regel schaltet auf der Box: an bei 3 kW, aus bei 1,5 kW"
+
+  echo "--- L3: Das Modul endet - der Satz ohne Flows und Logiken (VOE-156, modul-sperre)"
+  satz "$WORK/satz-leer.json"
+  pub -topic "$T_BASE/v2/flows" -retain -file "$WORK/satz-leer.json"
+  waitfor 75 "nichts mehr angewendet, keine Logik" hs "not (h.get('flows') or {}).get('applied') and l is None"
+  hs "h['entities']['arbitration'].get('$PUMPE', {}).get('holder', '') != 'steuerlogik'" || fail "die Logik haelt die Pumpe nach dem leeren Satz weiter"
+  local nach_ende; nach_ende="$(anfragen_an)"
+  echo -3.0 >"$WORK/netz"
+  sleep 15
+  [ "$(anfragen_an)" = "$nach_ende" ] || fail "die zurueckgezogene Regel hat nach dem Ende noch geschaltet"
+  pass "der leere Satz nimmt die Regel von der Box, bei 3 kW Sonnenstrom schaltet nichts mehr"
   stop_box
 }
 
 for art in $ARTEN; do
   case "$art" in
     docker) docker_box ;;
-    light) light_box ;;
+    light|industrie) light_box "$art" ;;
     *) fail "unbekannte Box-Art: $art" ;;
   esac
 done
