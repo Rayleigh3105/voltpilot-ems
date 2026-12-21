@@ -739,9 +739,16 @@ class EnergiemanagementWiedervorlageApiTest {
         return JSON.readTree(r.getContentAsString(StandardCharsets.UTF_8));
     }
 
+    /**
+     * Ein Standort, der seit dem 01.01.2020 besteht, wie die Orte und Messstellen dieser Welt. Ohne {@code created_at}
+     * begänne er am Tag des Testlaufs (sein Bestehen beginnt mit dem Anlegen, {@code StandortLesemodell.baum}); eine
+     * Messstelle, die nur an ihm hängt, stünde dann an jedem gestellten Tag davor an keinem Ort, und das Ergebnis hinge
+     * vom Kalender ab.
+     */
     private UUID standort(String k, String name) {
-        return root.queryForObject("INSERT INTO standort(tenant_id,unternehmen_id,name,kurzzeichen,zeitzone,zustand) "
-                + "VALUES (?,?,?,?,'Europe/Berlin','aktiv') RETURNING id", UUID.class, tenant, unternehmen, name, k);
+        return root.queryForObject("INSERT INTO standort(tenant_id,unternehmen_id,name,kurzzeichen,zeitzone,zustand,"
+                + "created_at) VALUES (?,?,?,?,'Europe/Berlin','aktiv','2020-01-01T00:00:00+01:00') RETURNING id",
+                UUID.class, tenant, unternehmen, name, k);
     }
 
     private void benutzer(String sub, String rolle, UUID standort) {
