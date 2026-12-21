@@ -111,6 +111,7 @@ Einen Job, den eine Migration mit `add_job` anlegt, startet TimescaleDB sofort; 
 Eine Datenbank mit Historie migriert ohne Pause: das Anhalten beendet laufende Jobs, und TimescaleDB startet einen so beendeten Job erst fünf Minuten später wieder.
 Nach jedem Migrationslauf, auch einem gescheiterten, ruft die API `_timescaledb_functions.start_background_workers()`; läuft der Scheduler schon, ändert das nichts.
 So holt der nächste Start das Starten nach, wenn ein Prozess mitten im ersten Lauf endete.
+Nach einer gelungenen ersten Migration wartet der Start höchstens zwei Minuten, bis jeder fällige Job aus den Migrationen einmal gelaufen ist; ohne Pause lief dieser erste Lauf schon während der Migration.
 Beides verlangt einen Superuser als Flyway-Benutzer; ohne dieses Recht migriert Flyway wie zuvor und warnt.
 Meldet das Log „ließen sich nach der ersten Migration nicht wieder starten“, laufen bis zum nächsten Start der API oder der Datenbank keine Jobs; von Hand: `SELECT _timescaledb_functions.start_background_workers();` als Superuser in dieser Datenbank.
 Reine Flyway-Läufe ohne die API, etwa in Tests, haben diese Pause nicht.
@@ -128,7 +129,7 @@ Nachweise: `FlywayStartupGuardTest` (vollständiger main-Satz → UEMS → alter
 → neuer Start, kanonischer Historienfingerabdruck; Produktionsmuster der geheilten Marker und jede
 Abweichung davon), `SelfHealingFlywayMigrationStrategyTest`,
 `FlywayIgnoreMissingBootTest`, `FlywayOutOfOrderBootTest`, `BetriebsabfragenBlaetterTest`,
-`ErsteMigrationOhneHintergrundJobsTest` (erzwungene Reihenfolge des Befunds auf leerer Datenbank).
+`ErsteMigrationOhneHintergrundJobsTest` (erzwungene Reihenfolge des Befunds auf leerer Datenbank, erste Läufe vor dem Weiterstarten).
 
 ## Betrieb und Änderungspunkte
 

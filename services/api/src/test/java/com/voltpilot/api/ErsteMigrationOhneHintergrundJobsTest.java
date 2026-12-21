@@ -9,6 +9,8 @@ import java.sql.Connection;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -95,12 +97,34 @@ class ErsteMigrationOhneHintergrundJobsTest {
 
             assertThat(start.get(5, TimeUnit.MINUTES)).as("Start der API").isNull();
             assertThat(flyway(orte).load().info().pending()).as("ausstehende Migrationen").isEmpty();
-            // Nach der Migration startet der Scheduler den fälligen Job.
-            warte(blick, "(SELECT total_runs FROM timescaledb_information.job_stats WHERE job_id = "
-                    + wert(blick, "SELECT job_id FROM timescaledb_information.jobs"
-                            + " WHERE proc_name = 'device_measurement_rollup_job'") + ") > 0");
         } finally {
             api.shutdownNow();
+        }
+    }
+
+    /**
+     * Ohne Pause lief der erste Lauf eines Jobs gleich bei {@code add_job}, mitten in der Migration. Mit Pause
+     * holt der Start ihn nach, bevor er weitergeht; sonst schrieben alle Jobs auf einmal in den ersten
+     * Sekunden danach, in Tests mitten in einen Test, der Zeilen zählt (ein Löschtest fand so
+     * Rollup-Zeilen, die es bei seiner ersten Zählung noch nicht gab).
+     */
+    @Test
+    void nachDemStartHatJederJobAusDenMigrationenSeinenErstenLaufHinterSich() throws Exception {
+        String vorher;
+        try (Connection c = POSTGRES.createConnection("")) {
+            vorher = wert(c, "SELECT max(job_id) FROM timescaledb_information.jobs");
+        }
+
+        assertThat(startfehler(api(null))).as("Start der API").isNull();
+
+        try (Connection c = POSTGRES.createConnection("")) {
+            String ausDenMigrationen = " FROM timescaledb_information.jobs j"
+                    + " JOIN timescaledb_information.job_stats s USING (job_id) WHERE j.job_id > " + vorher;
+            assertThat(werte(c, "SELECT j.proc_name" + ausDenMigrationen + " AND j.scheduled"
+                    + " AND ((s.total_runs = 0 AND j.next_start <= now()) OR s.job_status = 'Running')"))
+                    .as("fällige Jobs aus den Migrationen ohne beendeten ersten Lauf").isEmpty();
+            assertThat(wert(c, "SELECT s.total_runs" + ausDenMigrationen
+                    + " AND j.proc_name = 'device_measurement_rollup_job'")).as("Läufe des Rollup-Jobs").isEqualTo("1");
         }
     }
 
@@ -215,6 +239,16 @@ class ErsteMigrationOhneHintergrundJobsTest {
         try (Statement s = c.createStatement()) {
             s.execute(sql);
         }
+    }
+
+    private static List<String> werte(Connection c, String abfrage) throws SQLException {
+        List<String> werte = new ArrayList<>();
+        try (Statement s = c.createStatement(); ResultSet r = s.executeQuery(abfrage)) {
+            while (r.next()) {
+                werte.add(r.getString(1));
+            }
+        }
+        return werte;
     }
 
     private static String wert(Connection c, String abfrage) throws SQLException {
