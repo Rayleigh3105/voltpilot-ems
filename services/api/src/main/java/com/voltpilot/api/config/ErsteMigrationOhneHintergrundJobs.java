@@ -5,6 +5,10 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.time.Duration;
+import java.time.OffsetDateTime;
+import java.util.ArrayList;
+import java.util.List;
 import org.flywaydb.core.api.callback.Callback;
 import org.flywaydb.core.api.callback.Context;
 import org.flywaydb.core.api.callback.Event;
@@ -33,6 +37,12 @@ import org.slf4j.LoggerFactory;
  * endete der Prozess mitten im ersten Lauf, findet der nächste Start schon eine Historie und hält nicht
  * mehr an, holt aber das Starten nach. Läuft der Scheduler schon, ändert der Aufruf nichts.
  *
+ * <p>Nach einer gelungenen ersten Migration wartet er, bis jeder fällige Job, den die Migrationen angelegt
+ * haben, einmal gelaufen ist, höchstens {@link #ERSTE_LAEUFE_HOECHSTENS}. Ohne Pause lief dieser erste Lauf
+ * gleich bei {@code add_job}, also noch während der Migration; so beginnt der Betrieb wie zuvor danach.
+ * Sonst fielen alle ersten Läufe auf einmal in die ersten Sekunden nach dem Start, in Tests mitten in die
+ * ersten Tests: einer zählte dabei Rollup-Zeilen, die ein Job zwischen zwei Zählungen schrieb.
+ *
  * <p>Beide Funktionen verlangen einen Superuser; die API migriert als einer. Ohne TimescaleDB oder ohne
  * dieses Recht migriert Flyway wie zuvor, mit einer Warnung.
  */
@@ -43,12 +53,29 @@ public class ErsteMigrationOhneHintergrundJobs implements Callback {
     private static final String ANHALTEN = "_timescaledb_functions.stop_background_workers()";
     private static final String STARTEN = "_timescaledb_functions.start_background_workers()";
 
+    static final Duration ERSTE_LAEUFE_HOECHSTENS = Duration.ofMinutes(2);
+    private static final long ABFRAGE_ABSTAND_MS = 100;
+
+    /** Jobs, die die Migrationen angelegt haben, deren erster Lauf fällig ist und noch aussteht oder läuft. */
+    private static final String OFFENE_ERSTE_LAEUFE = "SELECT j.job_id, j.proc_name"
+            + " FROM timescaledb_information.jobs j JOIN timescaledb_information.job_stats s USING (job_id)"
+            + " WHERE j.job_id > ? AND j.scheduled"
+            + " AND ((s.total_runs = 0 AND j.next_start <= ?) OR s.job_status = 'Running')"
+            + " ORDER BY j.job_id";
+
     private enum Ergebnis { ERLEDIGT, OHNE_TIMESCALE, ABGELEHNT }
 
     private enum Zustand { NICHT_NOETIG, OFFEN, ANGEHALTEN, NICHT_ANGEHALTEN }
 
     /** Je Migrationslauf; Flyway ruft die Callbacks einer Konfiguration nacheinander auf, nie gleichzeitig. */
     private Zustand zustand = Zustand.NICHT_NOETIG;
+
+    /**
+     * Höchste Job-Nummer beim Anhalten: TimescaleDB vergibt sie aufsteigend, darüber liegen die Jobs der
+     * Migrationen. Die eigenen Jobs der Erweiterung darunter (etwa der Telemetrie-Bericht, der ins Netz
+     * geht) zählen beim Warten nicht. {@code null}, wenn sie nicht lesbar war: dann wird nicht gewartet.
+     */
+    private Long letzterJobVorDerPause;
 
     @Override
     public boolean supports(Event event, Context context) {
@@ -71,7 +98,7 @@ public class ErsteMigrationOhneHintergrundJobs implements Callback {
                     halteAn(context.getConfiguration());
                 }
             }
-            default -> starte(context.getConfiguration());
+            default -> starte(context.getConfiguration(), event == Event.AFTER_MIGRATE);
         }
     }
 
@@ -84,6 +111,7 @@ public class ErsteMigrationOhneHintergrundJobs implements Callback {
         switch (rufe(konfiguration, ANHALTEN)) {
             case ERLEDIGT -> {
                 zustand = Zustand.ANGEHALTEN;
+                letzterJobVorDerPause = letzterJob(konfiguration);
                 log.info("Erste Migration dieser Datenbank: TimescaleDB-Hintergrund-Jobs ruhen, bis Flyway fertig ist.");
             }
             case ABGELEHNT -> {
@@ -98,11 +126,14 @@ public class ErsteMigrationOhneHintergrundJobs implements Callback {
         }
     }
 
-    private void starte(Configuration konfiguration) {
+    private void starte(Configuration konfiguration, boolean migriert) {
         Ergebnis start = rufe(konfiguration, STARTEN);
         if (zustand == Zustand.ANGEHALTEN) {
             if (start == Ergebnis.ERLEDIGT) {
                 log.info("TimescaleDB-Hintergrund-Jobs laufen nach der ersten Migration wieder.");
+                if (migriert && letzterJobVorDerPause != null) {
+                    warteAufErsteLaeufe(konfiguration, letzterJobVorDerPause);
+                }
             } else {
                 log.error("TimescaleDB-Hintergrund-Jobs ließen sich nach der ersten Migration nicht wieder starten. "
                         + "Bis zum nächsten Start der API oder der Datenbank läuft kein Job. Von Hand: SELECT {};",
@@ -113,6 +144,67 @@ public class ErsteMigrationOhneHintergrundJobs implements Callback {
                     + "erster Lauf sie an, laufen sie bis zum Neustart der Datenbank nicht.", STARTEN);
         }
         zustand = Zustand.NICHT_NOETIG;
+        letzterJobVorDerPause = null;
+    }
+
+    private static Long letzterJob(Configuration konfiguration) {
+        try (Connection verbindung = konfiguration.getDataSource().getConnection();
+                Statement anweisung = verbindung.createStatement();
+                ResultSet ergebnis = anweisung.executeQuery(
+                        "SELECT coalesce(max(job_id), 0) FROM timescaledb_information.jobs")) {
+            ergebnis.next();
+            return ergebnis.getLong(1);
+        } catch (SQLException fehler) {
+            log.warn("TimescaleDB-Jobs vor der ersten Migration nicht lesbar; nach ihr wird nicht auf die ersten "
+                    + "Läufe gewartet: {}", fehler.getMessage());
+            return null;
+        }
+    }
+
+    /**
+     * Fällig heißt: fällig, als der Scheduler wieder anlief. Ein Job, den eine Migration erst für später
+     * angelegt hat, läuft auch ohne Pause erst dann.
+     */
+    private static void warteAufErsteLaeufe(Configuration konfiguration, long letzterJob) {
+        long beginn = System.nanoTime();
+        long frist = beginn + ERSTE_LAEUFE_HOECHSTENS.toNanos();
+        try (Connection verbindung = konfiguration.getDataSource().getConnection()) {
+            verbindung.setAutoCommit(true);
+            OffsetDateTime neustart;
+            try (Statement anweisung = verbindung.createStatement();
+                    ResultSet ergebnis = anweisung.executeQuery("SELECT clock_timestamp()")) {
+                ergebnis.next();
+                neustart = ergebnis.getObject(1, OffsetDateTime.class);
+            }
+            try (PreparedStatement offen = verbindung.prepareStatement(OFFENE_ERSTE_LAEUFE)) {
+                offen.setLong(1, letzterJob);
+                offen.setObject(2, neustart);
+                while (true) {
+                    List<String> ausstehend = new ArrayList<>();
+                    try (ResultSet ergebnis = offen.executeQuery()) {
+                        while (ergebnis.next()) {
+                            ausstehend.add(ergebnis.getString(2) + " [" + ergebnis.getLong(1) + "]");
+                        }
+                    }
+                    if (ausstehend.isEmpty()) {
+                        log.info("Die Jobs aus den Migrationen hatten nach {} ms ihren ersten Lauf.",
+                                Duration.ofNanos(System.nanoTime() - beginn).toMillis());
+                        return;
+                    }
+                    if (System.nanoTime() > frist) {
+                        log.warn("Nach {} hatten {} Jobs aus den Migrationen ihren ersten Lauf noch nicht beendet;"
+                                + " die API startet weiter, die Jobs laufen nebenher: {}",
+                                ERSTE_LAEUFE_HOECHSTENS, ausstehend.size(), ausstehend);
+                        return;
+                    }
+                    Thread.sleep(ABFRAGE_ABSTAND_MS);
+                }
+            }
+        } catch (SQLException fehler) {
+            log.warn("Erste Läufe der TimescaleDB-Jobs nicht lesbar; die API startet weiter: {}", fehler.getMessage());
+        } catch (InterruptedException unterbrochen) {
+            Thread.currentThread().interrupt();
+        }
     }
 
     /**
