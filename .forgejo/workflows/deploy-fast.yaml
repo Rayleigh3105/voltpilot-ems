@@ -33,55 +33,6 @@ jobs:
             context: .
             dockerfile: ./services/api/Dockerfile
             build_args: ""
-          - component: ingest
-            context: ./services/ingest
-            build_args: ""
-          - component: timescale-writer
-            context: ./services/timescale-writer
-            build_args: ""
-          - component: market-data
-            context: ./services/market-data
-            build_args: ""
-          - component: forecast
-            context: ./services/forecast
-            build_args: ""
-          # Repo-root context: the optimizer image installs services/forecast
-          # alongside (see services/optimization/Dockerfile).
-          - component: optimization
-            context: .
-            dockerfile: ./services/optimization/Dockerfile
-            build_args: ""
-          # flowc-serve: the cloud-side flow-graph -> flow-artifact compiler
-          # sidecar the api compiles flows through during activation (E2 flowc).
-          - component: flowc
-            context: ./edge-app/nodered/flowc
-            build_args: ""
-          # logik-dienst: the Steuerlogik service beside the api (Steuerlogik
-          # Stufe 2); core module context, it reads the language with the box's
-          # own packages.
-          - component: logik-dienst
-            context: ./edge-app/core
-            dockerfile: ./edge-app/core/cmd/vp-logik-dienst/Dockerfile
-            build_args: ""
-          # Repo-root context like the optimizer: the image bakes the realm
-          # import (infra/prod/keycloak) AND the login theme
-          # (deploy/keycloak/themes), which live in different directories.
-          # Compose still defaults to the upstream image; the k8s Deployment
-          # pulls this one (deploy/keycloak/README.md).
-          - component: keycloak
-            context: .
-            dockerfile: ./deploy/keycloak/Dockerfile
-            build_args: ""
-          # VITE_KEYCLOAK_URL is appended in the "Compose image build args" step
-          # below: the secrets context is NOT available inside strategy.matrix
-          # (Forgejo resolves the matrix before secrets exist and rejects the
-          # whole job), so ${{ secrets.DOMAIN }} must never appear here.
-          - component: frontend
-            context: ./frontend/portal
-            build_args: |
-              VITE_API_BASE=
-              VITE_KEYCLOAK_REALM=voltpilot
-              VITE_KEYCLOAK_CLIENT_ID=voltpilot-frontend
 
     steps:
       - name: Checkout Repository
