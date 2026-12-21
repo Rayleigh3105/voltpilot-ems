@@ -85,20 +85,24 @@ def test_der_schalter_liest_dieselbe_umgebungsvariable_wie_die_api():
     assert kb.durchsetzung_an({"VOLTPILOT_MODULE_DURCHSETZUNG": "true"}) is True
     assert kb.durchsetzung_an({"VOLTPILOT_MODULE_DURCHSETZUNG": "false"}) is False
     assert kb.durchsetzung_an({}) is False
+    assert kb.durchsetzung_an({"VOLTPILOT_MODULE_DURCHSETZUNG": "on"}) is True
+    assert kb.durchsetzung_an({"VOLTPILOT_MODULE_DURCHSETZUNG": " 1 "}) is True
+    with pytest.raises(ValueError):
+        kb.durchsetzung_an({"VOLTPILOT_MODULE_DURCHSETZUNG": "an"})
 
 
-def test_die_speicherliste_fragt_die_buchung_nur_bei_eingeschalteter_durchsetzung(fake_db, monkeypatch):
+def test_die_speicherliste_filtert_nie_nach_speicher_fahrplan(fake_db, monkeypatch):
     monkeypatch.delenv(kb.MODUL_DURCHSETZUNG_ENV, raising=False)
     assert inputs.load_battery_sites("dsn") == []
     (aus,) = fake_db.statements
     assert "tenant_modul" not in aus
-    assert " AND TRUE" in aus
 
     fake_db.statements.clear()
     monkeypatch.setenv(kb.MODUL_DURCHSETZUNG_ENV, "true")
     assert inputs.load_battery_sites("dsn") == []
     (an,) = fake_db.statements
-    assert "m.modul = 'speicher-fahrplan'" in an
+    assert "m.modul = 'speicher-fahrplan'" not in an  # nur die Lastspitzen fragen die Buchung
+    assert "m.modul = 'lastspitzen'" in an
     assert "m.endet_am IS NULL OR m.endet_am >=" in an  # der letzte Tag zählt noch mit
     assert "t.id" in an and kb.NICHT_BEENDET in an
 

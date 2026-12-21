@@ -279,18 +279,14 @@ def _what_if_handler(dsn: str, max_concurrent: int):
     calls are refused immediately with the job store's TooBusyError, which the
     server maps to 429 - never queued behind a minutes-long year chain.
     """
-    from voltpilot_optimization.inputs import gather_inputs, load_battery_sites
+    from voltpilot_optimization.inputs import gather_inputs
     from voltpilot_optimization.simulation.jobs import TooBusyError
     from voltpilot_optimization.whatif import WhatIfDeps, parse_request, run_what_if
 
     gate = threading.Semaphore(max(max_concurrent, 1))
 
-    def load_site(site_id):
-        sites = load_battery_sites(dsn, site_id)
-        return sites[0] if sites else None
-
     deps = WhatIfDeps(
-        load_site=load_site,
+        load_site=whatif_load_site(dsn),
         gather=lambda site, now, slots: gather_inputs(dsn, site, now, slots),
     )
 
@@ -304,6 +300,21 @@ def _what_if_handler(dsn: str, max_concurrent: int):
             gate.release()
 
     return handle
+
+
+def whatif_load_site(dsn: str, env: dict[str, str] | None = None):
+    """Die Anlage fuer die Was-waere-wenn-Vorschau: nur mit geplantem Speicher,
+    damit sie keinen Fahrplan zeigt, den der Takt nie rechnet."""
+    from voltpilot_optimization.inputs import load_battery_sites
+    from voltpilot_optimization.modul import speicher_nach_modul
+
+    def load_site(site_id):
+        sites = speicher_nach_modul(
+            load_battery_sites(dsn, site_id), dsn, datetime.now(timezone.utc), env
+        )
+        return sites[0] if sites and sites[0].speicher_geplant else None
+
+    return load_site
 
 
 def replan_load_site(dsn: str, env: dict[str, str]):

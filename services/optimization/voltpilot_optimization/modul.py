@@ -11,33 +11,16 @@ der Optimierer jeden Speicher wie vor den Modulen.
 from __future__ import annotations
 
 import logging
-import os
 from dataclasses import replace
 from datetime import date, datetime
 from zoneinfo import ZoneInfo
 
 logger = logging.getLogger("voltpilot.optimization.modul")
 
-DURCHSETZUNG_ENV = "VOLTPILOT_MODULE_DURCHSETZUNG"
 SPEICHER_FAHRPLAN = "speicher-fahrplan"
 #: Die Buchung rechnet in Kalendertagen; ``tenant_modul.endet_am`` ist der
 #: LETZTE Tag, an dem das Modul gilt.
 ZONE = ZoneInfo("Europe/Berlin")
-
-
-def modul_durchsetzung(env=None) -> bool:
-    """Ob fehlende Module greifen. Vorgabe aus; ein ungueltiger Wert faellt laut
-    auf (dieselbe Disziplin wie die anderen Schalter)."""
-    env = os.environ if env is None else env
-    raw = env.get(DURCHSETZUNG_ENV)
-    if raw is None or raw.strip() == "":
-        return False
-    v = raw.strip().lower()
-    if v in ("true", "1", "yes", "on"):
-        return True
-    if v in ("false", "0", "no", "off"):
-        return False
-    raise ValueError(f"{DURCHSETZUNG_ENV} must be a boolean, got {raw!r}")
 
 
 def mandanten_mit_speicher_fahrplan(dsn: str, heute: date) -> frozenset | None:
@@ -65,7 +48,9 @@ def speicher_nach_modul(sites, dsn: str, jetzt: datetime, env=None):
     """Setzt ``speicher_geplant=False`` an jeder Anlage, deren Mandant das Modul
     nicht gebucht hat. Ohne Durchsetzung (Vorgabe) und bei nicht lesbarer
     Buchung kommt die Liste unveraendert zurueck."""
-    if not modul_durchsetzung(env) or not sites:
+    from voltpilot_forecast.kundenbereich import durchsetzung_an
+
+    if not durchsetzung_an(env) or not sites:
         return sites
     gebucht = mandanten_mit_speicher_fahrplan(dsn, jetzt.astimezone(ZONE).date())
     if gebucht is None:

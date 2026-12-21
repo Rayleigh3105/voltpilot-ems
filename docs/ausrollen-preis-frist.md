@@ -35,7 +35,7 @@ Die Änderung besteht aus Umgebungswerten, nicht aus Code:
 | Dienst (GitOps-Manifest) | Wert | Wirkung |
 |---|---|---|
 | Optimierer, Takt und Neuplan | `OPTIMIZER_CONTROLLABLE_LOADS_ENABLED=true` | Anlagen mit planbaren Verbrauchern bekommen einen v2-Plan, auch ohne Speicher. Der Schalter gilt für alle Anlagen zugleich. |
-| Optimierer | `VOLTPILOT_MODULE_DURCHSETZUNG=true` | Mandanten ohne gebuchtes `speicher-fahrplan` bekommen keinen Speicherplan mehr. |
+| Optimierer | `VOLTPILOT_MODULE_DURCHSETZUNG=true` | Mandanten ohne gebuchtes `speicher-fahrplan` bekommen keinen Speicherplan mehr. Heizstab und Wallbox werden in der Basis Zuhause weiter geplant, sonst nur mit `ladepark` (Wallbox) oder `weitere-geraete-regeln` (Heizstab und andere Geräte); ohne `lastspitzen` plant der Speicher ohne Leistungspreis und Spitzenreserve. |
 | API | `VOLTPILOT_CONSUMER_CONTROL_ENABLED=true`, `VOLTPILOT_CONSUMER_POLICY_COMPILER_ENABLED=true`, bei Bedarf `VOLTPILOT_MODULE_DURCHSETZUNG=true` | Steuerarten anlegen und ausrollen; Modul-Durchsetzung in der API. |
 | Box (Edge Light, Edge Industrie: `konfig`; Docker-Box: `edge-app/.env`) | `VP_CONSUMER_CONTROL_ENABLED=true` | Die Box führt Verbraucherbefehle aus und nutzt den Frist-Rückfall. |
 

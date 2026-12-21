@@ -553,6 +553,10 @@ def load_battery_sites(
     (:func:`load_verbraucher_sites`): ``speicher_geplant=False``, ein
     Platzhalter-Speicher und die Box, die ihre Verbraucher traegt.
 
+    Das Modul ``speicher-fahrplan`` filtert hier nicht: ohne es bleiben die
+    Verbraucher im Plan, die Aufrufer nehmen mit
+    :func:`voltpilot_optimization.modul.speicher_nach_modul` nur den Speicher weg.
+
     ``site_id`` narrows the load to ONE site (the admin what-if re-optimize,
     :mod:`voltpilot_optimization.whatif`) - deliberately the same resolution
     path as the tick loop, so a preview can never disagree with the plan that
@@ -616,10 +620,6 @@ def load_battery_sites(
               AND (%(site_id)s::uuid IS NULL OR s.id = %(site_id)s::uuid)
               AND """
             + NICHT_BEENDET
-            # VOE-156: ohne das Modul Speicher-Fahrplan kein Plan; die Box regelt den
-            # Speicher selbst. Durchsetzung aus: TRUE, die Abfrage wie vorher.
-            + " AND "
-            + modul_gebucht("speicher-fahrplan")
             + """
             ORDER BY s.id
             """

@@ -9,7 +9,7 @@ Für wirksame Steuerung müssen Datenmodell, Geräteverbindung, Freigaben und Au
 | `VOLTPILOT_CONSUMER_CONTROL_ENABLED` | API: Aktivierung / wirksame Handeingriffe | `false` |
 | `VOLTPILOT_CONSUMER_POLICY_COMPILER_ENABLED` | API: Policy kompilieren und ausrollen | `false` |
 | `OPTIMIZER_CONTROLLABLE_LOADS_ENABLED` | Optimierung: Verbraucher einplanen | `false` |
-| `VOLTPILOT_MODULE_DURCHSETZUNG` | API und Optimierung: ohne gebuchtes Modul `speicher-fahrplan` kein Speicher-Fahrplan; Heizstab und Wallbox werden weiter geplant | `false` |
+| `VOLTPILOT_MODULE_DURCHSETZUNG` | API und Optimierung: ohne gebuchtes Modul `speicher-fahrplan` kein Speicher-Fahrplan; Heizstab und Wallbox werden in der Basis Zuhause weiter geplant, sonst nur mit `ladepark` (Wallbox) oder `weitere-geraete-regeln` (Heizstab und andere Geräte); ohne `lastspitzen` plant der Speicher ohne Leistungspreis und Spitzenreserve | `false` |
 | `VP_CONSUMER_CONTROL_ENABLED` | Box: Verbraucherkommandos und Deadline-Fallback | `false` |
 | `OPTIMIZER_STORAGE_RELEASE_ENABLED` | Optimierung: Speicheruntergrenze für „Sonne + Speicher“; aus = alle solchen Ladepunkte fahren „Nur Sonne“ | `true` |
 | `OPTIMIZER_BATTERY_CONTROL_ENABLED` | Optimierung: gemeldeten Steuerstand lesen; nicht gesteuerter Speicher als Eigenverbrauch, Untergrenze ohne Handelsprüfung. Aus = jeder Speicher gesteuert | `true` |

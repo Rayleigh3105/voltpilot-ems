@@ -31,8 +31,13 @@ from voltpilot_optimization.domain import (  # noqa: E402
     SchedulePlan,
 )
 from voltpilot_optimization.entities import LoadDispatch, LoadSlot, SitePlan  # noqa: E402
+from voltpilot_optimization.cli import replan_load_site, whatif_load_site  # noqa: E402
 from voltpilot_optimization.consumer_inputs import consumer_sql  # noqa: E402
-from voltpilot_optimization.inputs import load_battery_sites  # noqa: E402
+from voltpilot_optimization.inputs import (  # noqa: E402
+    load_battery_sites,
+    load_verbraucher_sites,
+)
+from voltpilot_optimization.modul import speicher_nach_modul  # noqa: E402
 from voltpilot_optimization.persistence import TimescaleScheduleRepository  # noqa: E402
 from voltpilot_optimization.persistence_v2 import TimescaleSitePlanRepository  # noqa: E402
 
@@ -244,7 +249,9 @@ CREATE TABLE IF NOT EXISTS consumer_profile (
     min_off_seconds INT, max_starts_per_day INT, enabled BOOLEAN NOT NULL);
 CREATE TABLE IF NOT EXISTS consumer_policy (
     entity_id UUID NOT NULL, lifecycle TEXT NOT NULL, document JSONB);
-CREATE TABLE IF NOT EXISTS device_charge_point (entity_id UUID, site_id UUID);
+CREATE TABLE IF NOT EXISTS device_charge_point (entity_id UUID, site_id UUID, device_id UUID);
+ALTER TABLE device ADD COLUMN IF NOT EXISTS ausgebaut_am TIMESTAMPTZ;
+ALTER TABLE site ADD COLUMN IF NOT EXISTS lead_device_id UUID;
 """
 
 
@@ -271,12 +278,20 @@ def test_ohne_buchung_kein_speicherplan_und_nur_die_verbraucher_der_basis(dsn, m
         _sql(dsn, "INSERT INTO tenant_modul VALUES (%s, %s, "
                   "(now() AT TIME ZONE 'Europe/Berlin')::date, NULL)", (tenant, modul))
 
-    assert load_battery_sites(dsn, site) == []
+    def speicher_geplant() -> list[bool]:
+        sites = speicher_nach_modul(load_battery_sites(dsn, site), dsn, datetime.now(timezone.utc))
+        return [s.speicher_geplant for s in sites]
+
+    assert speicher_geplant() == [False]  # die Anlage bleibt, der Speicher nicht
+    assert whatif_load_site(dsn)(site) is None
+    assert replan_load_site(dsn, {"VOLTPILOT_MODULE_DURCHSETZUNG": "true"})(site).speicher_geplant is False
     assert verbraucher() == set()  # Basis Industrie controls nothing
     _sql(dsn, "UPDATE tenant SET segment = 'B2C' WHERE id = %s", (tenant,))
     assert verbraucher() == {str(punkte["heating-rod"])}
 
     buchen("speicher-fahrplan")
+    assert speicher_geplant() == [True]
+    assert whatif_load_site(dsn)(site).site_id == site
     (ohne_spitzen,) = load_battery_sites(dsn, site)
     assert ohne_spitzen.leistungspreis_eur_kw is None
     assert ohne_spitzen.battery.peak_reserve_pct is None
@@ -289,5 +304,26 @@ def test_ohne_buchung_kein_speicherplan_und_nur_die_verbraucher_der_basis(dsn, m
     assert verbraucher() == {str(p) for p in punkte.values()}
     _sql(dsn, "UPDATE tenant_modul SET endet_am = (now() AT TIME ZONE 'Europe/Berlin')::date - 1, "
               "gebucht_ab = (now() AT TIME ZONE 'Europe/Berlin')::date - 2 WHERE tenant_id = %s", (tenant,))
-    assert load_battery_sites(dsn, site) == []
+    assert speicher_geplant() == [False]
     assert verbraucher() == {str(punkte["heating-rod"])}
+
+
+def test_ein_zuhause_ohne_speicher_und_modul_behaelt_seinen_heizstab_im_plan(dsn, monkeypatch):
+    """VOE-156: Heizstab und Wallbox der Basis Zuhause werden auch ohne Speicher
+    nach Preis, Uhrzeit und Frist geplant."""
+    monkeypatch.setenv("VOLTPILOT_MODULE_DURCHSETZUNG", "true")
+    _sql(dsn, _MODUL_ZUSATZ)
+    tenant, site, device = _bereich(dsn, "Ohne Speicher")
+    _sql(dsn, "UPDATE tenant SET segment = 'B2C' WHERE id = %s", (tenant,))
+    _sql(dsn, "DELETE FROM asset WHERE site_id = %s", (site,))
+    punkt = uuid4()
+    _sql(dsn, "INSERT INTO measurement_point (id, entity_type, device_id) VALUES (%s, 'heating-rod', %s)",
+         (punkt, device))
+    _sql(dsn, "INSERT INTO consumer_profile (entity_id, site_id, enabled) VALUES (%s, %s, true)",
+         (punkt, site))
+    _sql(dsn, "INSERT INTO consumer_policy (entity_id, lifecycle) VALUES (%s, 'active')", (punkt,))
+
+    (anlage,) = load_verbraucher_sites(dsn, site)
+    assert (anlage.speicher_geplant, anlage.device_id) == (False, device)
+    assert replan_load_site(dsn, {"VOLTPILOT_MODULE_DURCHSETZUNG": "true",
+                                  "OPTIMIZER_CONTROLLABLE_LOADS_ENABLED": "true"})(site).site_id == site

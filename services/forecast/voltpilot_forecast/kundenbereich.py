@@ -78,10 +78,18 @@ MODUL_ANDERES = "weitere-geraete-regeln"
 
 
 def durchsetzung_an(env=None) -> bool:  # noqa: ANN001 - mapping
+    """Ob fehlende Module greifen. Vorgabe aus; ein ungueltiger Wert faellt laut
+    auf, statt still als aus zu gelten."""
     import os
 
     quelle = os.environ if env is None else env
-    return str(quelle.get(MODUL_DURCHSETZUNG_ENV, "false")).strip().lower() == "true"
+    roh = quelle.get(MODUL_DURCHSETZUNG_ENV)
+    wert = "" if roh is None else str(roh).strip().lower()
+    if wert in ("true", "1", "yes", "on"):
+        return True
+    if wert in ("", "false", "0", "no", "off"):
+        return False
+    raise ValueError(f"{MODUL_DURCHSETZUNG_ENV} must be a boolean, got {roh!r}")
 
 
 def modul_gebucht(modul: str, tenant_alias: str = "t", *, an: bool | None = None) -> str:
