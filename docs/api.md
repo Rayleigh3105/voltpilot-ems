@@ -106,6 +106,15 @@ gewarnt. Eine lokale Reparatur kann dabei DELETE-Marker erzeugen und einen spät
 der Modus ist kein Kompatibilitätsnachweis und ausschließlich für Entwicklungsdaten gedacht.
 SQL-Fehler oder unlesbare Diagnosen bleiben Startfehler, die Startsperre bleibt aktiv.
 
+**Erste Migration ohne TimescaleDB-Jobs:** `ErsteMigrationOhneHintergrundJobs` (Flyway-Callback aus `FlywayConfig`) hält den TimescaleDB-Scheduler der Datenbank an, solange Flyway eine Datenbank ohne angewandte Migration migriert.
+Einen Job, den eine Migration mit `add_job` anlegt, startet TimescaleDB sofort; auf einer leeren Datenbank verklemmte sich so `device_measurement_rollup_job` aus `V20260848000000` mit `V20260850000000` („deadlock detected“).
+Eine Datenbank mit Historie migriert ohne Pause: das Anhalten beendet laufende Jobs, und TimescaleDB startet einen so beendeten Job erst fünf Minuten später wieder.
+Nach jedem Migrationslauf, auch einem gescheiterten, ruft die API `_timescaledb_functions.start_background_workers()`; läuft der Scheduler schon, ändert das nichts.
+So holt der nächste Start das Starten nach, wenn ein Prozess mitten im ersten Lauf endete.
+Beides verlangt einen Superuser als Flyway-Benutzer; ohne dieses Recht migriert Flyway wie zuvor und warnt.
+Meldet das Log „ließen sich nach der ersten Migration nicht wieder starten“, laufen bis zum nächsten Start der API oder der Datenbank keine Jobs; von Hand: `SELECT _timescaledb_functions.start_background_workers();` als Superuser in dieser Datenbank.
+Reine Flyway-Läufe ohne die API, etwa in Tests, haben diese Pause nicht.
+
 Bei einem Rolling Update mit neuer Migration kann ein neu startender alter Pod bis zu seiner
 Ersetzung in CrashLoop gehen; er meldet keine Readiness. Der neue Pod kennt die Migrationen und
 kann weiter starten. API-Welle 0 mit Readiness und `maxSurge: 1`/`maxUnavailable: 0` erlaubt diesen
@@ -118,7 +127,8 @@ API/Writer anhalten, Befund sichern und geübten Rückweg auf den Wiederherstell
 Nachweise: `FlywayStartupGuardTest` (vollständiger main-Satz → UEMS → alter Start ohne Schreibzugriff
 → neuer Start, kanonischer Historienfingerabdruck; Produktionsmuster der geheilten Marker und jede
 Abweichung davon), `SelfHealingFlywayMigrationStrategyTest`,
-`FlywayIgnoreMissingBootTest`, `FlywayOutOfOrderBootTest`, `BetriebsabfragenBlaetterTest`.
+`FlywayIgnoreMissingBootTest`, `FlywayOutOfOrderBootTest`, `BetriebsabfragenBlaetterTest`,
+`ErsteMigrationOhneHintergrundJobsTest` (erzwungene Reihenfolge des Befunds auf leerer Datenbank).
 
 ## Betrieb und Änderungspunkte
 
