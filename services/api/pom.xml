@@ -583,6 +583,16 @@
                              die Datenbank und erwarten den neuen Stand - im Testlauf hält der Speicher nichts fest.
                              AdminFlottenSpeicherTest prueft das Festhalten selbst. -->
                         <voltpilot.admin.flotte-speicher-ms>0</voltpilot.admin.flotte-speicher-ms>
+                        <!-- Der eingebettete Server der Testklassen (RANDOM_PORT) lauscht auf der Adresse,
+                             zu der die Testclients "localhost" aufloesen, nicht auf der IPv6-Wildcard [::].
+                             Unter macOS waehlt Port 0 fuer [::] auch einen Port, auf dem ein anderes Programm
+                             schon ueber IPv4 lauscht (0.0.0.0 oder 127.0.0.1); Anfragen an localhost
+                             (127.0.0.1) landen dann bei diesem Programm, und die ganze Testklasse scheitert
+                             mit "HTTP/1.1 header parser received no bytes" (so StandortApiTest im vollen
+                             Gate). Fuer 127.0.0.1 ueberspringt die Portwahl belegte Ports, und keine spaetere
+                             Wildcard-Bindung schiebt sich davor. TestserverAdresseTest belegt das; eine
+                             Testklasse, die eine andere Adresse braucht, setzt server.address inline. -->
+                        <server.address>localhost</server.address>
                     </systemPropertyVariables>
                     <environmentVariables>
                         <DOCKER_API_VERSION>${docker.api.version}</DOCKER_API_VERSION>
