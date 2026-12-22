@@ -9,8 +9,6 @@ import (
 	"testing"
 	"time"
 
-	pahomqtt "github.com/eclipse/paho.mqtt.golang"
-
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/enroll"
 )
 
@@ -18,10 +16,7 @@ func TestMeasurementConfigQoS1IsAckedAfterDurableAdoptionAndOnlyAdoptedOnceAcros
 	sink := startStatusSink(t)
 	topic := fmt.Sprintf("ems/%s/%s/%s/v2/measurement-config", testTenant, testSite, testDevice)
 	payload := []byte(`{"schema_version":"2.0","revision":7}`)
-	publisher := measurementConfigPublisher(t, sink, "vp-measurement-config-publisher")
-	if token := publisher.Publish(topic, 1, true, payload); !token.WaitTimeout(5*time.Second) || token.Error() != nil {
-		t.Fatalf("publish retained measurement config: %v", token.Error())
-	}
+	publishRetainedMeasurementConfig(t, sink, topic, payload)
 
 	path := filepath.Join(t.TempDir(), "measurement-config.json")
 	var deliveries atomic.Int32
@@ -70,10 +65,7 @@ func TestMeasurementConfigQoS1IsAckedAfterDurableAdoptionAndOnlyAdoptedOnceAcros
 func TestMeasurementConfigFailureRemainsUnacknowledgedInRealBroker(t *testing.T) {
 	sink := startStatusSink(t)
 	topic := fmt.Sprintf("ems/%s/%s/%s/v2/measurement-config", testTenant, testSite, testDevice)
-	publisher := measurementConfigPublisher(t, sink, "vp-measurement-config-failure-publisher")
-	if token := publisher.Publish(topic, 1, true, []byte(`{"schema_version":"2.0","revision":8}`)); !token.WaitTimeout(5*time.Second) || token.Error() != nil {
-		t.Fatalf("publish retained measurement config: %v", token.Error())
-	}
+	publishRetainedMeasurementConfig(t, sink, topic, []byte(`{"schema_version":"2.0","revision":8}`))
 
 	var deliveries atomic.Int32
 	const clientID = "vp-measurement-config-failure"
@@ -86,15 +78,16 @@ func TestMeasurementConfigFailureRemainsUnacknowledgedInRealBroker(t *testing.T)
 	waitBrokerInflight(t, sink, clientID, 1)
 }
 
-func measurementConfigPublisher(t *testing.T, sink *statusSink, clientID string) pahomqtt.Client {
+// publishRetainedMeasurementConfig publishes through the broker's inline client
+// because mochi answers a client's PUBLISH with PUBACK before it forwards the
+// message to subscribers. A link that subscribed after that PUBACK would get the
+// retained copy and the live forward, a second delivery these tests count.
+// The inline path forwards before it returns.
+func publishRetainedMeasurementConfig(t *testing.T, sink *statusSink, topic string, payload []byte) {
 	t.Helper()
-	publisher := pahomqtt.NewClient(pahomqtt.NewClientOptions().AddBroker("tcp://" + sink.addr).
-		SetClientID(clientID))
-	if token := publisher.Connect(); !token.WaitTimeout(5*time.Second) || token.Error() != nil {
-		t.Fatalf("publisher connect: %v", token.Error())
+	if err := sink.server.Publish(topic, payload, true, 1); err != nil {
+		t.Fatalf("publish retained measurement config: %v", err)
 	}
-	t.Cleanup(func() { publisher.Disconnect(100) })
-	return publisher
 }
 
 func connectedMeasurementConfigLink(t *testing.T, sink *statusSink, clientID string, adopt func([]byte) bool) *Link {

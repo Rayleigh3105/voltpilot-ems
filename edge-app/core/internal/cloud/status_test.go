@@ -296,7 +296,9 @@ func TestHeartbeatCarriesTheRegisterWriteAuditOnlyWhenThereIsOne(t *testing.T) {
 		}, nil); err != nil {
 		t.Fatal(err)
 	}
-	got := sink.last(t)
+	// last() would return the first heartbeat while the second is still on the way.
+	msgs := sink.waitCount(t, 2)
+	got := decode(t, msgs[len(msgs)-1])
 	block, ok := got["register_writes"].(map[string]any)
 	if !ok {
 		t.Fatalf("der Block fehlt: %v", got["register_writes"])
