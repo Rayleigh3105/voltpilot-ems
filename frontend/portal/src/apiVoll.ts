@@ -75,6 +75,7 @@ import type {
   BausteinEingesetzt, BausteinFuellung, BausteinListe, BausteinLuecke, BausteinSatzTeil,
 } from './api';
 import { freshToken } from './auth';
+import type { GeraetMeldetAntwort } from './geraetMeldet';
 import type { BezugsbasisUebersicht, BezugsbasisZustand } from './bezugsbasisUebersicht';
 import type { DirektvermarktungStatus, DirektvermarktungZugangErgebnis } from './direktvermarktung';
 import type { BezugsbasisVergleich, BezugsbasisVergleichWahl } from './bezugsbasisVergleich';
@@ -1168,6 +1169,10 @@ const weitere = {
   /** Die Messkanäle einer Komponente mit ihrer Vertrags-Größe (Read-Model AP-04). */
   komponenteMesskanaele: (siteId: string, entityId: string, stichtag?: string) =>
     request<MesskanalListe>(`/api/v1/sites/${siteId}/komponenten/${entityId}/messkanaele${stichtag ? `?stichtag=${encodeURIComponent(stichtag)}` : ''}`),
+
+  /** Was der Wechselrichter einer Komponente über seine Stör- und Zustandswörter meldet (Karte „Das Gerät meldet“). */
+  geraetMeldet: (deviceId: string, entityId: string) =>
+    request<GeraetMeldetAntwort>(`/api/v1/devices/${deviceId}/geraet-meldet?entityId=${encodeURIComponent(entityId)}`),
 
   /** Alle Messstellen des Kundenbereichs (für die Auswahl der berechneten). */
   messstellen: () => request<{ messstellen: Messstelle[] }>(`/api/v1/messstellen`),

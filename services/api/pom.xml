@@ -270,6 +270,7 @@
                     <include>bewertung-vectors.json</include>
                     <include>edge-capabilities.json</include>
                     <include>measurement-budget-vectors.json</include>
+                    <include>geraete-stoerung.json</include>
                 </includes>
             </resource>
             <!-- Steuerlogik Stufe 5: die Bausteine von VoltPilot für den Start - die Vertragsdateien
@@ -487,6 +488,7 @@
                              dieselbe @Scheduled-Falle, im Testlauf aus, in PRODUKTION an.
                              Wer sie prueft, ruft WechselrichterUntergrenzeAbgleich.lauf() selbst. -->
                         <voltpilot.wechselrichter-untergrenze.enabled>false</voltpilot.wechselrichter-untergrenze.enabled>
+                        <voltpilot.geraete-stoerung.enabled>false</voltpilot.geraete-stoerung.enabled>
                         <!-- Die Kaskaden-Naht der Berichte (AP-12 IP-8): im Testlauf
                              aus, in PRODUKTION an. KorrekturKaskadeWiringTest prueft die
                              ausgelieferte Vorgabe; UemsBerichtKaskadeTest baut die Naht

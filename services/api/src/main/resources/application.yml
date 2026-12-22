@@ -676,6 +676,11 @@ voltpilot:
   wechselrichter-untergrenze:
     enabled: ${VOLTPILOT_WECHSELRICHTER_UNTERGRENZE_ENABLED:true}
     interval-ms: ${VOLTPILOT_WECHSELRICHTER_UNTERGRENZE_INTERVAL_MS:120000}
+  # Stör- und Zustandswörter der Wechselrichter (docs/contracts/v2/geraete-stoerung.md): der Läufer legt sie in den
+  # Messplan der Box (GeraeteStoerungAbgleich). Vorgabe AN, im Testlauf AUS (surefire).
+  geraete-stoerung:
+    enabled: ${VOLTPILOT_GERAETE_STOERUNG_ENABLED:true}
+    interval-ms: ${VOLTPILOT_GERAETE_STOERUNG_INTERVAL_MS:600000}
   # UEMS AP-02 IP-9: die BESTANDSÜBERNAHME der Standorte läuft AUTOMATISCH bei
   # jedem Start (BestandsuebernahmeLaeufer, kein Takt): ein Kundenbereich mit
   # genau einer Anlage bekommt seinen Standort (Entwurf, Adresse fehlt) samt

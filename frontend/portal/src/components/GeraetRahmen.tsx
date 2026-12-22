@@ -139,7 +139,7 @@ export interface TechnikTeil {
  * §6.5) - alle vier tragen ihren Titel selbst.
  */
 type KernBausteine = Partial<
-  Record<Exclude<BausteinId, 'details'> | 'modul' | 'bilanz' | 'speicher' | 'status', BausteinInhalt | null>
+  Record<Exclude<BausteinId, 'details'> | 'modul' | 'bilanz' | 'speicher' | 'status' | 'meldet', BausteinInhalt | null>
 >;
 
 /** Der eine Weg zum Entfernen, ganz unten auf der Geräteseite (vp-anlage-konzept-n1 E6, S6):
@@ -395,11 +395,12 @@ export function GeraetRahmen({
   }
 
   const karte = (
-    id: Exclude<BausteinId, 'details'> | 'modul' | 'bilanz' | 'speicher' | 'status',
+    id: Exclude<BausteinId, 'details'> | 'modul' | 'bilanz' | 'speicher' | 'status' | 'meldet',
     b: BausteinInhalt | null | undefined,
   ) => {
     if (!b) return null;
-    const ohneEigeneAdresse = id === 'modul' || id === 'bilanz' || id === 'speicher' || id === 'status';
+    const ohneEigeneAdresse = id === 'modul' || id === 'bilanz' || id === 'speicher' || id === 'status'
+      || id === 'meldet';
     const titel = b.titel?.trim() || (ohneEigeneAdresse ? '' : BAUSTEIN_TITEL[id]);
     const titelId = `geraet-baustein-${id}-titel`;
     return (
@@ -430,7 +431,7 @@ export function GeraetRahmen({
   };
 
   const offen = detailsOffen ?? !isPhone;
-  const rechtsLeer = !bausteine.steuerung && !bausteine.aktivitaet
+  const rechtsLeer = !bausteine.steuerung && !bausteine.aktivitaet && !bausteine.meldet
     && !(modulSpalte === 'rechts' && bausteine.modul);
   const technikKurz = technik.map((t) => t.titel?.trim() || TECHNIK_TITEL[t.id]).join(' · ');
   const technikHinweis = technik.map((t) => t.hinweis?.trim()).filter(Boolean).join(' · ');
@@ -479,6 +480,7 @@ export function GeraetRahmen({
         {!rechtsLeer && (
           <div className={mitStaffel('vp-kern-spalte is-rechts', staffel)}>
             {karte('steuerung', bausteine.steuerung)}
+            {karte('meldet', bausteine.meldet)}
             {modulSpalte === 'rechts' && karte('modul', bausteine.modul)}
             {karte('aktivitaet', bausteine.aktivitaet)}
           </div>

@@ -233,6 +233,8 @@
 .vp-kern-karte.is-status { order: 2; }
 .vp-kern-karte.is-steuerung { order: 2; }
 .vp-kern-karte.is-modul { order: 3; }
+/* „Das Gerät meldet“ steht nach der Steuerung und vor „Heute“. */
+.vp-kern-karte.is-meldet { order: 3; }
 .vp-kern-karte.is-heute { order: 4; }
 /* Die Speicher-Bilanz folgt „Heute“ (gleiche Ordnung, die Quellreihenfolge entscheidet); die
    Speicher-Angaben („Größe", „So nutzt VoltPilot ihn", „Aus dem Netz laden") ebenso - der

@@ -12,6 +12,7 @@ COPY docs/contracts/v2/rechte-matrix.json /app/docs/contracts/v2/rechte-matrix.j
 COPY docs/contracts/v2/bewertung-vectors.json /app/docs/contracts/v2/bewertung-vectors.json
 COPY docs/contracts/v2/edge-capabilities.json /app/docs/contracts/v2/edge-capabilities.json
 COPY docs/contracts/v2/measurement-budget-vectors.json /app/docs/contracts/v2/measurement-budget-vectors.json
+COPY docs/contracts/v2/geraete-stoerung.json /app/docs/contracts/v2/geraete-stoerung.json
 # Steuerlogik Stufe 5: die Bausteine von VoltPilot (pom.xml legt sie ins Jar).
 COPY docs/contracts/v2/steuerlogik/bausteine/ /app/docs/contracts/v2/steuerlogik/bausteine/
 # Werkstatt-Zubehör (vp-werkstatt-zubehoer-download): pom.xml legt diese Druckdateien ins Jar.

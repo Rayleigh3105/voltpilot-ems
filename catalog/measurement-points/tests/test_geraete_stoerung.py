@@ -26,6 +26,7 @@ class GeraeteStoerungTest(unittest.TestCase):
             with self.subTest(punkt=w["punkt"]):
                 point = POINTS[w["punkt"]]
                 self.assertEqual(point["aggregation_kind"], w["art"])
+                self.assertEqual(point["family"], w["katalog_familie"])
                 self.assertTrue(point["readable"])
                 self.assertLessEqual(point["min_cadence_s"], w["takt_s"])
                 self.assertEqual(point["value_type"][-2:], str(w["breite_bit"]))

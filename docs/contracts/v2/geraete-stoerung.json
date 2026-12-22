@@ -6,6 +6,7 @@
     {
       "punkt": "deye.hybrid_1p.control.device-alarm",
       "familie": "deye",
+      "katalog_familie": "hybrid_1p",
       "wort": "device-alarm",
       "art": "bitfield",
       "breite_bit": 32,
@@ -15,6 +16,7 @@
     {
       "punkt": "deye.hybrid_1p.control.device-fault",
       "familie": "deye",
+      "katalog_familie": "hybrid_1p",
       "wort": "device-fault",
       "art": "bitfield",
       "breite_bit": 64,
@@ -24,6 +26,7 @@
     {
       "punkt": "deye.hybrid_1p.control.device-state",
       "familie": "deye",
+      "katalog_familie": "hybrid_1p",
       "wort": "device-state",
       "art": "state",
       "breite_bit": 16,
@@ -33,6 +36,7 @@
     {
       "punkt": "deye.hybrid_3p.state.device-alarm",
       "familie": "deye",
+      "katalog_familie": "hybrid_3p",
       "wort": "device-alarm",
       "art": "bitfield",
       "breite_bit": 32,
@@ -42,6 +46,7 @@
     {
       "punkt": "deye.hybrid_3p.state.device-fault",
       "familie": "deye",
+      "katalog_familie": "hybrid_3p",
       "wort": "device-fault",
       "art": "bitfield",
       "breite_bit": 64,
@@ -51,6 +56,7 @@
     {
       "punkt": "deye.hybrid_3p.state.device-state",
       "familie": "deye",
+      "katalog_familie": "hybrid_3p",
       "wort": "device-state",
       "art": "state",
       "breite_bit": 16,
@@ -60,6 +66,7 @@
     {
       "punkt": "deye.micro.control.device-alarm",
       "familie": "deye",
+      "katalog_familie": "micro",
       "wort": "device-alarm",
       "art": "bitfield",
       "breite_bit": 32,
@@ -69,6 +76,7 @@
     {
       "punkt": "deye.micro.control.device-fault",
       "familie": "deye",
+      "katalog_familie": "micro",
       "wort": "micro.device-fault",
       "art": "bitfield",
       "breite_bit": 64,
@@ -78,6 +86,7 @@
     {
       "punkt": "deye.micro.control.device-state",
       "familie": "deye",
+      "katalog_familie": "micro",
       "wort": "device-state",
       "art": "state",
       "breite_bit": 16,
@@ -87,6 +96,7 @@
     {
       "punkt": "deye.string.control.device-alarm",
       "familie": "deye",
+      "katalog_familie": "string",
       "wort": "device-alarm",
       "art": "bitfield",
       "breite_bit": 32,
@@ -96,6 +106,7 @@
     {
       "punkt": "deye.string.control.device-fault",
       "familie": "deye",
+      "katalog_familie": "string",
       "wort": "device-fault",
       "art": "bitfield",
       "breite_bit": 64,
@@ -105,6 +116,7 @@
     {
       "punkt": "deye.string.control.device-state",
       "familie": "deye",
+      "katalog_familie": "string",
       "wort": "device-state",
       "art": "state",
       "breite_bit": 16,
@@ -114,6 +126,7 @@
     {
       "punkt": "huawei_sun2000_luna.alarm-1",
       "familie": "huawei",
+      "katalog_familie": "huawei_sun2000_luna",
       "wort": "alarm-1",
       "art": "bitfield",
       "breite_bit": 16,
@@ -123,6 +136,7 @@
     {
       "punkt": "huawei_sun2000_luna.alarm-2",
       "familie": "huawei",
+      "katalog_familie": "huawei_sun2000_luna",
       "wort": "alarm-2",
       "art": "bitfield",
       "breite_bit": 16,
@@ -132,6 +146,7 @@
     {
       "punkt": "huawei_sun2000_luna.alarm-3",
       "familie": "huawei",
+      "katalog_familie": "huawei_sun2000_luna",
       "wort": "alarm-3",
       "art": "bitfield",
       "breite_bit": 16,
@@ -141,6 +156,7 @@
     {
       "punkt": "huawei_sun2000_luna.device-status",
       "familie": "huawei",
+      "katalog_familie": "huawei_sun2000_luna",
       "wort": "device-status",
       "art": "state",
       "breite_bit": 16,
@@ -150,6 +166,7 @@
     {
       "punkt": "kaco_http.error",
       "familie": "kaco",
+      "katalog_familie": "kaco_http",
       "wort": "error",
       "art": "bitfield",
       "breite_bit": 32,
@@ -159,6 +176,7 @@
     {
       "punkt": "kaco_http_hybrid.error",
       "familie": "kaco",
+      "katalog_familie": "kaco_http_hybrid",
       "wort": "error",
       "art": "bitfield",
       "breite_bit": 32,
@@ -168,6 +186,7 @@
     {
       "punkt": "kostal_plenticore.inverter-state",
       "familie": "kostal",
+      "katalog_familie": "kostal_plenticore",
       "wort": "inverter-state",
       "art": "state",
       "breite_bit": 32,
@@ -177,6 +196,7 @@
     {
       "punkt": "sunspec.model_101.evt1",
       "familie": "sunspec",
+      "katalog_familie": "sunspec.model_101",
       "wort": "evt1",
       "art": "bitfield",
       "breite_bit": 32,
@@ -186,6 +206,7 @@
     {
       "punkt": "sunspec.model_101.evt2",
       "familie": "sunspec",
+      "katalog_familie": "sunspec.model_101",
       "wort": "evt2",
       "art": "bitfield",
       "breite_bit": 32,
@@ -195,6 +216,7 @@
     {
       "punkt": "sunspec.model_101.evtvnd1",
       "familie": "sunspec",
+      "katalog_familie": "sunspec.model_101",
       "wort": "evtvnd",
       "art": "bitfield",
       "breite_bit": 32,
@@ -204,6 +226,7 @@
     {
       "punkt": "sunspec.model_101.evtvnd2",
       "familie": "sunspec",
+      "katalog_familie": "sunspec.model_101",
       "wort": "evtvnd",
       "art": "bitfield",
       "breite_bit": 32,
@@ -213,6 +236,7 @@
     {
       "punkt": "sunspec.model_101.evtvnd3",
       "familie": "sunspec",
+      "katalog_familie": "sunspec.model_101",
       "wort": "evtvnd",
       "art": "bitfield",
       "breite_bit": 32,
@@ -222,6 +246,7 @@
     {
       "punkt": "sunspec.model_101.evtvnd4",
       "familie": "sunspec",
+      "katalog_familie": "sunspec.model_101",
       "wort": "evtvnd",
       "art": "bitfield",
       "breite_bit": 32,
@@ -231,6 +256,7 @@
     {
       "punkt": "sunspec.model_102.evt1",
       "familie": "sunspec",
+      "katalog_familie": "sunspec.model_102",
       "wort": "evt1",
       "art": "bitfield",
       "breite_bit": 32,
@@ -240,6 +266,7 @@
     {
       "punkt": "sunspec.model_102.evt2",
       "familie": "sunspec",
+      "katalog_familie": "sunspec.model_102",
       "wort": "evt2",
       "art": "bitfield",
       "breite_bit": 32,
@@ -249,6 +276,7 @@
     {
       "punkt": "sunspec.model_102.evtvnd1",
       "familie": "sunspec",
+      "katalog_familie": "sunspec.model_102",
       "wort": "evtvnd",
       "art": "bitfield",
       "breite_bit": 32,
@@ -258,6 +286,7 @@
     {
       "punkt": "sunspec.model_102.evtvnd2",
       "familie": "sunspec",
+      "katalog_familie": "sunspec.model_102",
       "wort": "evtvnd",
       "art": "bitfield",
       "breite_bit": 32,
@@ -267,6 +296,7 @@
     {
       "punkt": "sunspec.model_102.evtvnd3",
       "familie": "sunspec",
+      "katalog_familie": "sunspec.model_102",
       "wort": "evtvnd",
       "art": "bitfield",
       "breite_bit": 32,
@@ -276,6 +306,7 @@
     {
       "punkt": "sunspec.model_102.evtvnd4",
       "familie": "sunspec",
+      "katalog_familie": "sunspec.model_102",
       "wort": "evtvnd",
       "art": "bitfield",
       "breite_bit": 32,
@@ -285,6 +316,7 @@
     {
       "punkt": "sunspec.model_103.evt1",
       "familie": "sunspec",
+      "katalog_familie": "sunspec.model_103",
       "wort": "evt1",
       "art": "bitfield",
       "breite_bit": 32,
@@ -294,6 +326,7 @@
     {
       "punkt": "sunspec.model_103.evt2",
       "familie": "sunspec",
+      "katalog_familie": "sunspec.model_103",
       "wort": "evt2",
       "art": "bitfield",
       "breite_bit": 32,
@@ -303,6 +336,7 @@
     {
       "punkt": "sunspec.model_103.evtvnd1",
       "familie": "sunspec",
+      "katalog_familie": "sunspec.model_103",
       "wort": "evtvnd",
       "art": "bitfield",
       "breite_bit": 32,
@@ -312,6 +346,7 @@
     {
       "punkt": "sunspec.model_103.evtvnd2",
       "familie": "sunspec",
+      "katalog_familie": "sunspec.model_103",
       "wort": "evtvnd",
       "art": "bitfield",
       "breite_bit": 32,
@@ -321,6 +356,7 @@
     {
       "punkt": "sunspec.model_103.evtvnd3",
       "familie": "sunspec",
+      "katalog_familie": "sunspec.model_103",
       "wort": "evtvnd",
       "art": "bitfield",
       "breite_bit": 32,
@@ -330,6 +366,7 @@
     {
       "punkt": "sunspec.model_103.evtvnd4",
       "familie": "sunspec",
+      "katalog_familie": "sunspec.model_103",
       "wort": "evtvnd",
       "art": "bitfield",
       "breite_bit": 32,
@@ -339,6 +376,7 @@
     {
       "punkt": "sunspec.model_111.evt1",
       "familie": "sunspec",
+      "katalog_familie": "sunspec.model_111",
       "wort": "evt1",
       "art": "bitfield",
       "breite_bit": 32,
@@ -348,6 +386,7 @@
     {
       "punkt": "sunspec.model_111.evt2",
       "familie": "sunspec",
+      "katalog_familie": "sunspec.model_111",
       "wort": "evt2",
       "art": "bitfield",
       "breite_bit": 32,
@@ -357,6 +396,7 @@
     {
       "punkt": "sunspec.model_111.evtvnd1",
       "familie": "sunspec",
+      "katalog_familie": "sunspec.model_111",
       "wort": "evtvnd",
       "art": "bitfield",
       "breite_bit": 32,
@@ -366,6 +406,7 @@
     {
       "punkt": "sunspec.model_111.evtvnd2",
       "familie": "sunspec",
+      "katalog_familie": "sunspec.model_111",
       "wort": "evtvnd",
       "art": "bitfield",
       "breite_bit": 32,
@@ -375,6 +416,7 @@
     {
       "punkt": "sunspec.model_111.evtvnd3",
       "familie": "sunspec",
+      "katalog_familie": "sunspec.model_111",
       "wort": "evtvnd",
       "art": "bitfield",
       "breite_bit": 32,
@@ -384,6 +426,7 @@
     {
       "punkt": "sunspec.model_111.evtvnd4",
       "familie": "sunspec",
+      "katalog_familie": "sunspec.model_111",
       "wort": "evtvnd",
       "art": "bitfield",
       "breite_bit": 32,
@@ -393,6 +436,7 @@
     {
       "punkt": "sunspec.model_112.evt1",
       "familie": "sunspec",
+      "katalog_familie": "sunspec.model_112",
       "wort": "evt1",
       "art": "bitfield",
       "breite_bit": 32,
@@ -402,6 +446,7 @@
     {
       "punkt": "sunspec.model_112.evt2",
       "familie": "sunspec",
+      "katalog_familie": "sunspec.model_112",
       "wort": "evt2",
       "art": "bitfield",
       "breite_bit": 32,
@@ -411,6 +456,7 @@
     {
       "punkt": "sunspec.model_112.evtvnd1",
       "familie": "sunspec",
+      "katalog_familie": "sunspec.model_112",
       "wort": "evtvnd",
       "art": "bitfield",
       "breite_bit": 32,
@@ -420,6 +466,7 @@
     {
       "punkt": "sunspec.model_112.evtvnd2",
       "familie": "sunspec",
+      "katalog_familie": "sunspec.model_112",
       "wort": "evtvnd",
       "art": "bitfield",
       "breite_bit": 32,
@@ -429,6 +476,7 @@
     {
       "punkt": "sunspec.model_112.evtvnd3",
       "familie": "sunspec",
+      "katalog_familie": "sunspec.model_112",
       "wort": "evtvnd",
       "art": "bitfield",
       "breite_bit": 32,
@@ -438,6 +486,7 @@
     {
       "punkt": "sunspec.model_112.evtvnd4",
       "familie": "sunspec",
+      "katalog_familie": "sunspec.model_112",
       "wort": "evtvnd",
       "art": "bitfield",
       "breite_bit": 32,
@@ -447,6 +496,7 @@
     {
       "punkt": "sunspec.model_113.evt1",
       "familie": "sunspec",
+      "katalog_familie": "sunspec.model_113",
       "wort": "evt1",
       "art": "bitfield",
       "breite_bit": 32,
@@ -456,6 +506,7 @@
     {
       "punkt": "sunspec.model_113.evt2",
       "familie": "sunspec",
+      "katalog_familie": "sunspec.model_113",
       "wort": "evt2",
       "art": "bitfield",
       "breite_bit": 32,
@@ -465,6 +516,7 @@
     {
       "punkt": "sunspec.model_113.evtvnd1",
       "familie": "sunspec",
+      "katalog_familie": "sunspec.model_113",
       "wort": "evtvnd",
       "art": "bitfield",
       "breite_bit": 32,
@@ -474,6 +526,7 @@
     {
       "punkt": "sunspec.model_113.evtvnd2",
       "familie": "sunspec",
+      "katalog_familie": "sunspec.model_113",
       "wort": "evtvnd",
       "art": "bitfield",
       "breite_bit": 32,
@@ -483,6 +536,7 @@
     {
       "punkt": "sunspec.model_113.evtvnd3",
       "familie": "sunspec",
+      "katalog_familie": "sunspec.model_113",
       "wort": "evtvnd",
       "art": "bitfield",
       "breite_bit": 32,
@@ -492,6 +546,7 @@
     {
       "punkt": "sunspec.model_113.evtvnd4",
       "familie": "sunspec",
+      "katalog_familie": "sunspec.model_113",
       "wort": "evtvnd",
       "art": "bitfield",
       "breite_bit": 32,
@@ -501,6 +556,7 @@
     {
       "punkt": "sunspec.model_160.evt",
       "familie": "sunspec",
+      "katalog_familie": "sunspec.model_160",
       "wort": "dcevt",
       "art": "bitfield",
       "breite_bit": 32,

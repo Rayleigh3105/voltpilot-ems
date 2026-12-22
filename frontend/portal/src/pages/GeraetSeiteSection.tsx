@@ -65,6 +65,7 @@ import type { IconName } from '../../designsystem/components/core/Icon';
 import { EmptyState, ErrorState, TextSkeleton } from '../components/States';
 import { GeraetProtokoll } from '../components/GeraetProtokoll';
 import { GeraetHerkunft } from '../components/GeraetHerkunft';
+import { GeraetMeldetInhalt, useGeraetMeldet } from '../components/GeraetMeldet';
 import { GeraetGefahrenzone, gefahrMenueLabel } from '../components/GeraetGefahrenzone';
 import { GeraetSummenwerte } from '../components/GeraetSummenwerte';
 import { gefahrenzone } from '../geraetLoeschen';
@@ -1136,6 +1137,11 @@ function GeraetSeiteKern({
    */
   const istWechselrichter = gattung === 'wechselrichter-speicher' || gattung === 'wechselrichter';
   const erzeugt = Boolean(view?.komponenten.some((c) => c.role === 'pv'));
+  // „Das Gerät meldet“: nur an einem Wechselrichter, und nur, wenn die Box ein Stör- oder Zustandswort liest.
+  const geraetMeldet = useGeraetMeldet(
+    istWechselrichter ? boxDevice?.id : null,
+    istWechselrichter ? (view?.komponenten ?? []).map((c) => c.entityId) : [],
+  );
   const hinweis = useMemo(() => {
     const waechter = exportGuardView(curtailment, new Date(now));
     const befunde: (Befund | null)[] = [
@@ -1989,6 +1995,7 @@ function GeraetSeiteKern({
               bilanz: speicherBilanzBaustein,
               modul: zaehlerBaustein,
               speicher: speicherBaustein,
+              meldet: geraetMeldet ? { titel: 'Das Gerät meldet', inhalt: <GeraetMeldetInhalt sicht={geraetMeldet} /> } : null,
             }}
             details={details}
             technik={technik}

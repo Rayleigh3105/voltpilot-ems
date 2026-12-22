@@ -1,0 +1,86 @@
+/*
+ * Karte „Das Gerät meldet“. Telefon zuerst: jede Zeile bricht um, nichts hat eine Mindestbreite über dem
+ * Bildschirm; die Karte erbt Kopf und Rahmen von `.vp-kern-karte`.
+ */
+.vp-gm {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.vp-gm-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 4px;
+  font-weight: 650;
+}
+
+.vp-gm-punkt {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--vp-text-muted, #4a5568);
+}
+
+.vp-gm-status.is-ok { color: var(--vp-ok-ink, #166534); }
+.vp-gm-status.is-ok .vp-gm-punkt { background: var(--vp-ok, #16a34a); }
+.vp-gm-status.is-warn { color: var(--vp-warn-ink, #92400e); }
+.vp-gm-status.is-warn .vp-gm-punkt { background: var(--vp-warn, #d97706); }
+.vp-gm-status.is-stoerung { color: var(--vp-danger-ink, #8a1f1f); }
+.vp-gm-status.is-stoerung .vp-gm-punkt { background: var(--vp-danger-ink, #8a1f1f); }
+.vp-gm-status.is-unbekannt { color: var(--vp-text-muted, #4a5568); }
+
+.vp-gm-text {
+  margin: 0 0 6px;
+  font-size: 0.9rem;
+  line-height: 1.4;
+}
+
+.vp-gm-liste {
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.vp-gm-meldung + .vp-gm-meldung {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--vp-border, #e2e8f0);
+}
+
+.vp-gm-zeit {
+  margin: 0 0 2px;
+  color: var(--vp-text-muted, #4a5568);
+  font-size: 0.8rem;
+}
+
+.vp-gm-titel {
+  margin: 0 0 4px;
+  font-size: 0.95rem;
+  font-weight: 700;
+}
+
+.vp-gm-hersteller {
+  margin: 0;
+  color: var(--vp-text-muted, #4a5568);
+  font-family: var(--vp-font-mono, ui-monospace, monospace);
+  font-size: 0.75rem;
+}
+
+.vp-gm-unter {
+  margin: 16px 0 0;
+  color: var(--vp-text-muted, #4a5568);
+  font-size: 0.8rem;
+  font-weight: 650;
+}
+
+.vp-gm-mehr {
+  margin-top: 12px;
+  font-size: 0.85rem;
+}
+
+.vp-gm-mehr summary {
+  cursor: pointer;
+  color: var(--vp-link, #2c5282);
+}

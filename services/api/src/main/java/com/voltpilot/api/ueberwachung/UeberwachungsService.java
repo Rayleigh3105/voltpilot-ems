@@ -100,6 +100,13 @@ public class UeberwachungsService {
     void direktvermarktungLeser(DirektvermarktungWerteLeser direktvermarktungLeser) {
         this.direktvermarktungLeser = direktvermarktungLeser;
     }
+    /** Stör- und Zustandswörter der Wechselrichter (geraete-stoerung.md); optional wie der Direktvermarktungs-Leser. */
+    private GeraeteMeldetWerteLeser geraeteMeldetLeser;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void geraeteMeldetLeser(GeraeteMeldetWerteLeser geraeteMeldetLeser) {
+        this.geraeteMeldetLeser = geraeteMeldetLeser;
+    }
     private final ZugriffRepository zugriffe;
     private final PriceRepository preise;
     private final PeakShavingRepository peakShaving;
@@ -159,6 +166,7 @@ public class UeberwachungsService {
             case "ladepunkt" -> ladepunktLeser;
             case "steuerlogik" -> steuerlogikLeser;
             case "direktvermarktung" -> direktvermarktungLeser;
+            case "geraet_meldet" -> geraeteMeldetLeser;
             default -> null;
         };
     }
@@ -573,7 +581,8 @@ public class UeberwachungsService {
         } else {
             lesung = leser.lese(eintrag, bezug, jetzt);
             erfuellung = BedingungsPruefung.pruefen(bedingung, lesung);
-            if (leser == direktvermarktungLeser && direktvermarktungLeser != null && !lesung.bekannt()) {
+            if (((leser == direktvermarktungLeser && direktvermarktungLeser != null)
+                    || (leser == geraeteMeldetLeser && geraeteMeldetLeser != null)) && !lesung.bekannt()) {
                 // "Unbekannt hält" (Konzept §5.7): eine stumme Box sagt nicht, dass der Partner wieder
                 // liest oder die Anlage wieder folgt - ein ausgelöster Alarm HÄLT wie beim Erzeuger-Leser;
                 // auslösen kann Unbekannt weiterhin nie.

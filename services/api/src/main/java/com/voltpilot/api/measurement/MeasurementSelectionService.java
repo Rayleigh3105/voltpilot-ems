@@ -357,6 +357,68 @@ public class MeasurementSelectionService {
         return new Automatik(true, revision, List.of(pointKey), List.of());
     }
 
+    /** Wer die Stör- und Zustandswörter der Wechselrichter in den Messplan legt (geraete-stoerung.md). */
+    public static final String GERAETE_STOERUNG_AKTEUR = "system:geraete-stoerung";
+
+    /**
+     * Ergänzt Punkte einer Komponente, die schon eine Auswahl hat: je Punkt, zu dem es noch keine Zeile gibt (eine Abwahl
+     * von Hand bleibt stehen), mit dem Takt, den der Aufrufer je Punkt nennt (null: Standard des Katalogs). Anders als {@link #punktErgaenzen} hält sie die WEICHE Grenze
+     * ein: ein Punkt, der den Plan auf 120 Werte je Minute oder darüber brächte, wird ausgelassen. Eine Komponente ohne
+     * jede Zeile bleibt der Automatik beim Anlegen überlassen, die sonst nichts mehr auswählte. Wirft für keinen
+     * erwarteten Zustand.
+     */
+    @Transactional
+    public Automatik punkteErgaenzen(UUID deviceId, UUID entityId, Map<String, Integer> taktJePunkt, String akteur) {
+        List<String> pointKeys = List.copyOf(taktJePunkt.keySet());
+        DeviceScope scope = repository.lockDevice(deviceId);
+        if (scope == null || entityId == null || !scope.siteId().equals(repository.entitySiteId(entityId))) {
+            return Automatik.NICHTS;
+        }
+        List<Row> current = repository.current(deviceId);
+        if (current.stream().noneMatch(r -> entityId.equals(r.entityId()))) {
+            return Automatik.NICHTS;
+        }
+        List<MeasurementBudget.Candidate> candidates = candidates(current);
+        Map<String, Resolved> gewaehlt = new java.util.LinkedHashMap<>();
+        List<Auslassung> ausgelassen = new ArrayList<>();
+        for (String pointKey : pointKeys) {
+            if (current.stream().anyMatch(r -> entityId.equals(r.entityId()) && pointKey.equals(r.pointKey()))) {
+                continue;
+            }
+            Resolved resolved;
+            try {
+                resolved = resolveCatalog(pointKey, taktJePunkt.get(pointKey));
+            } catch (ResponseStatusException e) {
+                ausgelassen.add(new Auslassung(pointKey, "nicht_im_katalog"));
+                continue;
+            }
+            MeasurementBudget.Candidate candidate = resolved.candidate(candidateKey(entityId, pointKey), true,
+                    resolved.cadenceS());
+            candidates.add(candidate);
+            MeasurementBudget.Estimate budget = estimate(candidates);
+            if (budget.hardRejected() || budget.softWarning()) {
+                candidates.remove(candidate);
+                ausgelassen.add(new Auslassung(pointKey, "budget"));
+                continue;
+            }
+            gewaehlt.put(pointKey, resolved);
+        }
+        long revision = repository.revision(deviceId);
+        for (Map.Entry<String, Resolved> e : gewaehlt.entrySet()) {
+            revision++;
+            Resolved r = e.getValue();
+            Row saved = repository.save(scope, entityId, e.getKey(), true, r.cadenceS(), revision, catalog.version(),
+                    akteur, ANSTOSS_NAME, PENDING_REASON, null, r.retention());
+            repository.appendEvent(scope, entityId, e.getKey(), revision,
+                    UUID.nameUUIDFromBytes(("punkte-ergaenzen:" + deviceId + ":" + revision)
+                            .getBytes(java.nio.charset.StandardCharsets.UTF_8)),
+                    true, r.cadenceS(), saved.enabledAt(), saved.disabledAt(), catalog.version(), akteur,
+                    ANSTOSS_NAME, PENDING_REASON, null, r.retention());
+        }
+        return new Automatik(!gewaehlt.isEmpty(), revision, List.copyOf(gewaehlt.keySet()),
+                List.copyOf(ausgelassen));
+    }
+
     /** Wer die dv.*-Punkte der Direktvermarktungs-Zustellung in den Messplan legt. */
     public static final String DIREKTVERMARKTUNG_AKTEUR = "system:direktvermarktung-zustellung";
 

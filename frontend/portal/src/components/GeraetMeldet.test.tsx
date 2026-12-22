@@ -1,0 +1,131 @@
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { api } from '../apiVoll';
+import {
+  geraetMeldetSicht,
+  zeitraumText,
+  type GeraetMeldetAntwort,
+  type GeraetMeldungZeile,
+} from '../geraetMeldet';
+import { GeraetMeldetInhalt, useGeraetMeldet } from './GeraetMeldet';
+
+/**
+ * Teil "geraet-stoerungen" des Konzepts PV-Monitoring: die Karte „Das Gerät meldet“ zeigt Klartext mit Zeitraum,
+ * bei unbekanntem Code Herstellertext und Code, und sagt „keine Störung“ nur bei gutem, frischem Stand.
+ * Die Antworten haben die Form von GeraeteMeldungenService.Antwort (Deye-Wechselrichter, lokale Zeit).
+ */
+
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
+
+const WR = '2f6f6f6e-0000-4000-8000-000000000001';
+const JETZT = new Date(2026, 5, 13, 13, 30, 0);
+const lokal = (h: number, m: number) => new Date(2026, 5, 13, h, m, 0).toISOString();
+
+function zeile(teil: Partial<GeraetMeldungZeile>): GeraetMeldungZeile {
+  return {
+    entityId: WR, familie: 'deye', wort: 'device-fault', wortAnzeige: 'Fehler', code: 63,
+    titel: 'Wechselrichter zu heiß', ursache: 'Der Wechselrichter ist überhitzt, meist durch zu wenig Belüftung.',
+    schritt: 'Lüftungswege freihalten und Kühlflächen reinigen; er läuft nach dem Abkühlen weiter.',
+    lage: 'stoerung', herstellertext: 'Temperature is too high', herkunft: 'Deye-Registerbeschreibung',
+    von: lokal(13, 2), bis: lokal(13, 9), ...teil,
+  };
+}
+
+const antwort = (teil: Partial<GeraetMeldetAntwort>): GeraetMeldetAntwort => ({
+  status: 'keine', gelesenAm: lokal(13, 29), aktuell: [], verlauf: [], ...teil,
+});
+
+describe('geraetMeldetSicht', () => {
+  it('zeigt keine Karte, wenn die Box kein Wort liest', () => {
+    expect(geraetMeldetSicht([antwort({ status: 'nicht_gelesen', gelesenAm: null })], JETZT)).toBeNull();
+  });
+
+  it('sagt „Keine Störung gemeldet“ nur bei gutem, frischem Stand', () => {
+    expect(geraetMeldetSicht([antwort({})], JETZT)?.status).toBe('Keine Störung gemeldet');
+  });
+
+  it('sagt bei unbekanntem Stand nie „in Ordnung“', () => {
+    const sicht = geraetMeldetSicht([antwort({ status: 'unbekannt', gelesenAm: lokal(9, 15) })], JETZT);
+    expect(sicht?.ton).toBe('unbekannt');
+    expect(sicht?.status).toBe('Stand unbekannt');
+    expect(sicht?.satz).toContain('um 09:15 Uhr');
+    expect(sicht?.status + sicht?.satz).not.toMatch(/Keine Störung/);
+  });
+
+  it('ein Wechselrichter mit gutem und ein zweiter mit unbekanntem Stand ist unbekannt, nicht in Ordnung', () => {
+    const sicht = geraetMeldetSicht([antwort({}), antwort({ status: 'unbekannt' })], JETZT);
+    expect(sicht?.ton).toBe('unbekannt');
+  });
+
+  it('eine Meldung der Lage Störung macht die Karte zur Störung, ein Hinweis allein nicht', () => {
+    const stoerung = geraetMeldetSicht([antwort({ status: 'meldet', aktuell: [zeile({ bis: null })] })], JETZT);
+    expect(stoerung?.ton).toBe('stoerung');
+    const hinweis = geraetMeldetSicht([antwort({ status: 'meldet', aktuell: [zeile({ lage: 'hinweis', bis: null })] })], JETZT);
+    expect(hinweis?.ton).toBe('warn');
+    expect(hinweis?.status).toBe('Das Gerät meldet einen Hinweis');
+  });
+});
+
+describe('zeitraumText', () => {
+  it('nennt Tag und Uhrzeiten wie im Entwurf', () => {
+    expect(zeitraumText({ von: lokal(13, 2), bis: lokal(13, 9) })).toBe('Sa 13.06. · 13:02 bis 13:09 Uhr');
+  });
+
+  it('sagt „seit“, solange die Meldung anliegt', () => {
+    expect(zeitraumText({ von: lokal(13, 2), bis: null })).toBe('seit Sa 13.06. · 13:02 Uhr');
+  });
+});
+
+describe('Karte „Das Gerät meldet“', () => {
+  it('zeigt Klartext, Ursache, nächsten Schritt und den Herstellertext', () => {
+    const sicht = geraetMeldetSicht([antwort({ status: 'meldet', aktuell: [zeile({ bis: null })] })], JETZT)!;
+    render(<GeraetMeldetInhalt sicht={sicht} />);
+    const karte = screen.getByTestId('geraet-meldet');
+    expect(within(karte).getByText('Das Gerät meldet eine Störung')).toBeTruthy();
+    expect(within(karte).getByRole('heading', { name: 'Wechselrichter zu heiß' })).toBeTruthy();
+    expect(within(karte).getByText(/Lüftungswege freihalten/)).toBeTruthy();
+    expect(within(karte).getByText('Meldung des Herstellers: Temperature is too high')).toBeTruthy();
+    expect(within(karte).getByText('seit Sa 13.06. · 13:02 Uhr')).toBeTruthy();
+  });
+
+  it('zeigt bei einem Code ohne Tabelleneintrag Wort und Code statt eines geratenen Klartexts', () => {
+    const huawei = zeile({
+      familie: 'huawei', wort: 'alarm-1', wortAnzeige: 'Alarm 1', code: 5, titel: null, ursache: null, schritt: null,
+      herstellertext: null, bis: null,
+    });
+    const sicht = geraetMeldetSicht([antwort({ status: 'meldet', aktuell: [huawei] })], JETZT)!;
+    render(<GeraetMeldetInhalt sicht={sicht} />);
+    expect(screen.getByRole('heading', { name: 'Meldung ohne Klartext' })).toBeTruthy();
+    expect(screen.getByText('Meldung des Herstellers: Alarm 1, Code 5')).toBeTruthy();
+  });
+
+  it('listet frühere Meldungen mit Zeitraum unter „Zuletzt gemeldet“', () => {
+    const sicht = geraetMeldetSicht([antwort({ verlauf: [zeile({})] })], JETZT)!;
+    render(<GeraetMeldetInhalt sicht={sicht} />);
+    expect(screen.getByText('Zuletzt gemeldet')).toBeTruthy();
+    expect(screen.getByText('Sa 13.06. · 13:02 bis 13:09 Uhr')).toBeTruthy();
+  });
+});
+
+describe('useGeraetMeldet', () => {
+  function Probe({ jetzt }: { jetzt: Date }) {
+    const sicht = useGeraetMeldet('box-1', [WR], jetzt);
+    return <p data-testid="p">{sicht === undefined ? 'lädt' : sicht === null ? 'keine Karte' : sicht.status}</p>;
+  }
+
+  it('zeigt keine Karte, wenn der Abruf scheitert - nie ein „in Ordnung“', async () => {
+    vi.spyOn(api, 'geraetMeldet').mockRejectedValue(new Error('500'));
+    render(<Probe jetzt={JETZT} />);
+    await waitFor(() => expect(screen.getByTestId('p').textContent).toBe('keine Karte'));
+  });
+
+  it('liest die Antwort der Komponente', async () => {
+    const spy = vi.spyOn(api, 'geraetMeldet').mockResolvedValue(antwort({}));
+    render(<Probe jetzt={JETZT} />);
+    await waitFor(() => expect(screen.getByTestId('p').textContent).toBe('Keine Störung gemeldet'));
+    expect(spy).toHaveBeenCalledWith('box-1', WR);
+  });
+});
