@@ -22,6 +22,9 @@ import type { WerkstattBox } from '../../werkstatt';
 import { useFreshnessPoll } from '../../useFreshnessPoll';
 import { LIST_POLL_MS } from '../../pollCadence';
 import { parseGeraeteListeFilter, parseGeraeteListeWerkzeug, type AnlageWerkzeug } from '../../nav';
+import {
+  ListenChip, ListenGruppenKopf, ListenSteuerung, type ListenTon,
+} from '../../components/ListenBausteine';
 import './GeraeteListe.css';
 
 const WERKZEUG_LABEL: Record<AnlageWerkzeug, string> = { plan: 'Plan erklären (Optimizer)', flows: 'Flows' };
@@ -256,29 +259,13 @@ function GeraeteAnsicht({ liste, filter, onFilter, suche, onSuche, offen, onOffe
   const altFilter = filter && filter in ALT_FILTER_LABEL ? ALT_FILTER_LABEL[filter as keyof typeof ALT_FILTER_LABEL] : null;
   return (
     <div className="vp-gl" data-testid="geraete-ansicht">
-      <div className="vp-gl-steuer">
-        <div className="vp-gl-kacheln" role="group" aria-label="Geräte filtern">
-          {KACHELN.map((k) => (
-            <button key={k.kachel} type="button" className="vp-gl-karte vp-gl-kachel" aria-pressed={filter === k.kachel}
-              onClick={() => onFilter(filter === k.kachel ? null : k.kachel)}>
-              <span className="vp-gl-zahl">{zahlen[k.kachel]}
-                {k.kachel === 'verbunden' && <small> von {liste.boxen.length}</small>}</span>
-              <span className="vp-gl-wort"><i className={`vp-gl-punkt ${k.ton}`} aria-hidden="true" />{k.wort}</span>
-            </button>
-          ))}
-        </div>
-        <label className="vp-gl-suche">
-          <Icon name="search" size={18} />
-          <span className="vp-sr-only">Geräte durchsuchen</span>
-          <input type="search" value={suche} placeholder="Kunde, Benutzer, Anlage, Gerät"
-            onChange={(e) => onSuche(e.target.value)} />
-        </label>
-      </div>
-      {altFilter && (
-        <button type="button" className="vp-gl-chip" onClick={() => onFilter(null)} aria-label={`Filter ${altFilter} entfernen`}>
-          {altFilter} <Icon name="x" size={14} />
-        </button>
-      )}
+      <ListenSteuerung label="Geräte filtern" kacheln={KACHELN.map((k) => ({
+        id: k.kachel, zahl: zahlen[k.kachel], von: k.kachel === 'verbunden' ? liste.boxen.length : undefined, wort: k.wort,
+        ton: k.ton as ListenTon,
+      }))} aktiv={filter && KACHELN.some((k) => k.kachel === filter) ? (filter as Kachel) : null}
+        onWahl={(id) => onFilter(id)} suche={suche} onSuche={onSuche}
+        suchLabel="Geräte durchsuchen" platzhalter="Kunde, Benutzer, Anlage, Gerät" />
+      {altFilter && <ListenChip text={altFilter} onLoesen={() => onFilter(null)} />}
       {sichtbar.length === 0 ? (
         <Card padding="lg" radius="lg">
           <EmptyState icon="list" category="primary"
@@ -376,11 +363,8 @@ function RestBereich({ liste, suche, offen, onOffen, onOpen, onLoeschenAnfragen,
           const loeschbar = g.gruppe === 'unbekannt' ? zeilen.filter((z) => z.loeschen != null && !z.nurEinzeln) : [];
           return (
             <div key={g.gruppe} className="vp-gl-gruppe" data-gruppe={g.gruppe}>
-              <button type="button" className="vp-gl-gruppenkopf" aria-expanded={auf} onClick={() => onOffen(g.gruppe)}>
-                <span><b>{g.titel}</b><em>{g.satz}</em></span>
-                <i>{liste.rest[g.gruppe].length}</i>
-                <Icon name={auf ? 'chevron-down' : 'chevron-right'} size={18} />
-              </button>
+              <ListenGruppenKopf titel={g.titel} satz={g.satz} anzahl={liste.rest[g.gruppe].length} offen={auf}
+                onToggle={() => onOffen(g.gruppe)} />
               {auf && (
                 <>
                   {loeschbar.length > 0 && (
