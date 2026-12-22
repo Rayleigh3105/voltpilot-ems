@@ -66,6 +66,7 @@ bekommt ohne Verdrahtung keine Grenze. Das Portal führt sie deshalb mit der Sä
 - **Fehlt sie trotzdem**, nennt die Box das fehlende Stück: im Kontrollstatus der
   Säule `note` („Verdrahtung fehlt: Für die Ladesäule … nicht hinterlegt …") und
   `note_code: "verdrahtung_fehlt"`, woran das Portal den Link zur Frage setzt.
+  Dasselbe Wort trägt jede Säule im Block `chargers` des Herzschlags (`note_code` neben `note`, dazu `need_kw` neben `kein_ueberschuss` und der Grund ab dem Einstecken): [Vertrag](contracts/ocpp-chargers-gruende.md).
 
 Einrichtung, Freigabe und Änderungen (`PUT …/ocpp/control`) sind Sache des
 Kundenadministrators — das Recht `freigabe.erteilen` der Rechte-Matrix (UEMS AP-03

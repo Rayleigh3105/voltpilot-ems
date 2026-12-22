@@ -17,6 +17,7 @@ flowchart LR
 | v1-Telemetrie / Ereignis | [MQTT](mqtt-telemetry.schema.json), [telemetry.raw](telemetry-raw.event.schema.json) |
 | v1-Fahrplan | [mqtt-schedule](mqtt-schedule.schema.json) |
 | Status-Herzschlag: Steuerstand des Speichers | [Vertrag](speicher-steuerstand.md), [Vektoren](speicher-steuerstand-vectors.json) |
+| Status-Herzschlag: Maschinenwörter der Ladesäulen-Gründe (`note_code`, `need_kw`, Grund ab dem Einstecken) | [Vertrag](ocpp-chargers-gruende.md), [Vektoren](ocpp-chargers-gruende-vectors.json) |
 | Status-Herzschlag: Ladequelle je Säule (Echo für „Box hat übernommen“) | [Vertrag](ladepunkt-quelle-echo.md), [Vektoren](ladepunkt-quelle-echo-vectors.json) |
 | Status-Herzschlag: Gerät der Box im Update-Block (Modell, Architektur, Edge-Light-Loader; Geräte & Updates G8) | [Vertrag](v2/box-geraet.md), [Vektoren](v2/box-geraet-vectors.json) |
 | Status-Herzschlag: Blöcke nur bei Änderung (`bloecke`, `source_readings`, Anforderung des Portals) | [Vertrag](mqtt-status-bloecke.md) |

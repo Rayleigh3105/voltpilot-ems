@@ -519,7 +519,16 @@ type Allocation struct {
 	// while SOME surplus is there, just not enough (W-11). 0 = no sun at
 	// all, or another reason. AllocationText names it.
 	NeedKw float64 `json:"need_kw,omitempty"`
+	// StartKw is the surplus a session paused for ReasonNoSurplus needs before
+	// the sun may start it - set with or without any sun at all, unlike NeedKw,
+	// which only changes the sentence. It is what the portal shows as
+	// „Start ab X kW".
+	StartKw float64 `json:"start_kw,omitempty"`
 }
+
+// StartKw is the surplus one plug needs before „Nur Sonnenstrom" may start it:
+// the same minimum the allocator admits a session at.
+func StartKw(s Session, set Settings) float64 { return effectiveMin(s, set) }
 
 // Plan is one decision over the whole site.
 type Plan struct {
@@ -775,6 +784,7 @@ func Decide(in Input) Plan {
 	exemptOf := map[string]bool{}
 	boostOf := map[string]bool{}
 	need := map[string]float64{}
+	startKw := map[string]float64{}
 	rest, srcRest, aboveRest := budget, srcBudget, aboveBudget
 	belowRest, storageRest := belowBudget, storageBudget
 
@@ -953,6 +963,7 @@ func Decide(in Input) Plan {
 					if avail > 1e-9 {
 						need[s.Key] = minKw
 					}
+					startKw[s.Key] = minKw
 					continue
 				}
 				pausedReason[s.Key] = ReasonBudget
@@ -964,6 +975,7 @@ func Decide(in Input) Plan {
 					if old, held := pauseHeld(s); held {
 						pausedReason[s.Key] = ReasonNoSurplus
 						need[s.Key] = old.NeedKw
+						startKw[s.Key] = minKw
 						continue
 					}
 				}
@@ -1106,6 +1118,7 @@ func Decide(in Input) Plan {
 			}
 			if a.Reason == ReasonNoSurplus {
 				a.NeedKw = round3(need[s.Key])
+				a.StartKw = round3(startKw[s.Key])
 			}
 			if a.Reason == ReasonBudget {
 				// ⚠ The turn is estimated within the session's OWN rank: the

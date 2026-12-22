@@ -1074,8 +1074,11 @@ type OcppCharger struct {
 	Serial string `json:"serial,omitempty"`
 	// Ready is true once the two permanent profiles are installed. Note names
 	// the reason when it is not - never an unexplained "not ready".
-	Ready      bool   `json:"ready"`
-	Note       string `json:"note,omitempty"`
+	Ready bool   `json:"ready"`
+	Note  string `json:"note,omitempty"`
+	// NoteCode is the stable word behind Note (csms.Note*); empty only with
+	// an empty Note.
+	NoteCode   string `json:"note_code,omitempty"`
 	LastSeenMs int64  `json:"last_seen_ms,omitempty"`
 	// Connection is WHERE this station hangs: "haus" (behind the house
 	// connection) or "eigen" (its own grid connection). Always one of the two -
@@ -1105,6 +1108,9 @@ type OcppConnector struct {
 	// sentence (see lastmgmt.Text).
 	Reason     string `json:"reason,omitempty"`
 	ReasonText string `json:"reason_text,omitempty"`
+	// NeedKw is the surplus a plug waiting for ReasonNoSurplus needs before
+	// the sun may start it (kW); 0 = not waiting for surplus.
+	NeedKw float64 `json:"need_kw,omitempty"`
 	// NextTurnMs is when a waiting plug is estimated to get its turn (0 = not
 	// computable, and then the surface must say nothing).
 	NextTurnMs int64 `json:"next_turn_ms,omitempty"`

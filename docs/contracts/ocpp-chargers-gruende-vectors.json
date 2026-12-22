@@ -1,0 +1,211 @@
+{
+  "schema_version": "1.0",
+  "_comment": [
+    "Maschinenwörter des Herzschlag-Blocks `chargers` (Konzept VOE-261, Teil p-box-gruende), Vertrag: ocpp-chargers-gruende.md.",
+    "`noten`: je Säule `note` (deutscher Satz) neben `note_code`. Go-Test `TestEveryNoteVectorIsWhatTheBoxProduces` (csms) und `TestTheNoteVectorsAreTheHeartbeatShape` (agent) erzeugen den Satz an der echten Box; `ChargerStatusListenerTest` (Java) nimmt jede Zeile als Herzschlag an.",
+    "`wartet`: je Stecker `reason`/`reason_text`/`need_kw`. `szenario` sagt, wie der Go-Test (`TestTheWaitingVectorsAreWhatTheBoxReports`) den Fall an der echten Box erzeugt: `quelle` ist die Bahn der Säule, `standort_min_kw` die Mindestleistung der Anlage, `haus_kw`/`pv_kw` die gemessene Anlage (Überschuss = pv - haus), `stecker` ist `Preparing` (Auto steckt, keine Sitzung) oder `Sitzung` (laufender Ladevorgang, vom Verteiler pausiert).",
+    "`woerter` ist das ganze Vokabular von `note_code`; ein neues Wort ändert diese Datei, den Vertrag und den Go-Test gemeinsam."
+  ],
+  "woerter": [
+    "verdrahtung_fehlt",
+    "spannung_fehlt",
+    "pruefung_laeuft",
+    "einstellungen_unbestaetigt",
+    "noch_nicht_gemeldet",
+    "faehigkeiten_fehlen",
+    "einheit_fehlt",
+    "steckerzahl_fehlt",
+    "phasenumschaltung_braucht_ampere",
+    "phasenumschaltung_nicht_gemeldet",
+    "phasenumschaltung_nicht_freigegeben",
+    "kartenfreigabe_nicht_abgesichert",
+    "station_lehnt_ab",
+    "einrichtung_fehlgeschlagen"
+  ],
+  "noten": [
+    {
+      "name": "verdrahtung_fehlt",
+      "beschreibung": "Ampere-Steuerung, aber für den Stecker ist keine Verdrahtung hinterlegt. Das Portal setzt daran die eine Frage des Assistenten.",
+      "sim": "wiring",
+      "edge": {
+        "id": "CP-GARAGE",
+        "connected": true,
+        "ready": false,
+        "note": "Verdrahtung fehlt: Für die Ladesäule CP-GARAGE sind Spannung, Phasen und Höchststrom nicht hinterlegt - im Portal unter Technik > OCPP > AC-Anschluss und Phasengrenzen eintragen",
+        "note_code": "verdrahtung_fehlt"
+      }
+    },
+    {
+      "name": "spannung_fehlt",
+      "beschreibung": "Verdrahtung ohne Netzspannung - aus ihr lässt sich keine Ampere-Grenze bilden.",
+      "sim": "voltage",
+      "edge": {
+        "id": "CP-GARAGE",
+        "connected": true,
+        "ready": false,
+        "note": "Spannung fehlt: Für die Ladesäule CP-GARAGE ist keine Netzspannung hinterlegt - im Portal unter Technik > OCPP > AC-Anschluss eintragen",
+        "note_code": "spannung_fehlt"
+      }
+    },
+    {
+      "name": "pruefung_laeuft",
+      "beschreibung": "Die Säule wird gerade eingerichtet, das Ergebnis steht noch aus.",
+      "sim": "const",
+      "edge": {
+        "id": "CP-GARAGE",
+        "connected": true,
+        "ready": false,
+        "note": "Sicherheitsprofile werden geprüft",
+        "note_code": "pruefung_laeuft"
+      }
+    },
+    {
+      "name": "einstellungen_unbestaetigt",
+      "beschreibung": "Neue Sicherheitseinstellungen, die Säule hat sie noch nicht bestätigt.",
+      "sim": "const",
+      "edge": {
+        "id": "CP-GARAGE",
+        "connected": true,
+        "ready": false,
+        "note": "Neue Sicherheitseinstellungen noch nicht von der Säule bestätigt",
+        "note_code": "einstellungen_unbestaetigt"
+      }
+    },
+    {
+      "name": "einheit_fehlt",
+      "beschreibung": "Die Säule hat keine Einheit für Ladegrenzen gemeldet.",
+      "sim": "unit",
+      "edge": {
+        "id": "CP-GARAGE",
+        "connected": true,
+        "ready": false,
+        "note": "Diese Ladesäule hat keine unterstützte Einheit für Ladegrenzen gemeldet.",
+        "note_code": "einheit_fehlt"
+      }
+    },
+    {
+      "name": "noch_nicht_gemeldet",
+      "beschreibung": "Die Säule ist eingetragen und hat sich nie gemeldet.",
+      "sim": "never",
+      "edge": {
+        "id": "CP-GARAGE",
+        "connected": false,
+        "ready": false,
+        "note": "Diese Ladesäule hat sich noch nicht gemeldet.",
+        "note_code": "noch_nicht_gemeldet"
+      }
+    }
+  ],
+  "wartet": [
+    {
+      "name": "preparing_nur_sonne_ohne_sonne",
+      "beschreibung": "Auto steckt (Preparing) unter „Nur Sonnenstrom“, keine Sonne: Grund und Schwelle ab dem Einstecken. 4,14 kW = 6 A x 230 V x 3.",
+      "szenario": {
+        "quelle": "nur_sonne",
+        "standort_min_kw": 0,
+        "haus_kw": 20,
+        "pv_kw": 20,
+        "stecker": "Preparing"
+      },
+      "edge": {
+        "id": 1,
+        "status": "Preparing",
+        "charging": false,
+        "reason": "kein_ueberschuss",
+        "reason_text": "wartet — kein Überschuss (Ihre Priorität: Nur Sonnenstrom)",
+        "need_kw": 4.14
+      }
+    },
+    {
+      "name": "preparing_nur_sonne_etwas_sonne",
+      "beschreibung": "Dasselbe mit 2 kW Sonne: der Satz nennt den Bedarf, das Maschinenwort bleibt.",
+      "szenario": {
+        "quelle": "nur_sonne",
+        "standort_min_kw": 0,
+        "haus_kw": 20,
+        "pv_kw": 22,
+        "stecker": "Preparing"
+      },
+      "edge": {
+        "id": 1,
+        "status": "Preparing",
+        "charging": false,
+        "reason": "kein_ueberschuss",
+        "reason_text": "wartet — für die Wallbox reicht die Sonne gerade nicht (braucht 4,1 kW)",
+        "need_kw": 4.14
+      }
+    },
+    {
+      "name": "preparing_genug_sonne",
+      "beschreibung": "Reicht die Sonne schon, wartet nichts - der Start folgt gleich, die Box behauptet keinen Grund.",
+      "szenario": {
+        "quelle": "nur_sonne",
+        "standort_min_kw": 0,
+        "haus_kw": 20,
+        "pv_kw": 30,
+        "stecker": "Preparing"
+      },
+      "edge": {
+        "id": 1,
+        "status": "Preparing",
+        "charging": false
+      }
+    },
+    {
+      "name": "preparing_schnell",
+      "beschreibung": "„Schnell laden“ wartet auf keine Sonne.",
+      "szenario": {
+        "quelle": "schnell",
+        "standort_min_kw": 0,
+        "haus_kw": 20,
+        "pv_kw": 20,
+        "stecker": "Preparing"
+      },
+      "edge": {
+        "id": 1,
+        "status": "Preparing",
+        "charging": false
+      }
+    },
+    {
+      "name": "sitzung_ohne_sonne",
+      "beschreibung": "Pausierte Sitzung ohne jede Sonne trägt jetzt auch die Schwelle (bisher nur mit etwas Sonne und nur im Satz).",
+      "szenario": {
+        "quelle": "nur_sonne",
+        "standort_min_kw": 0,
+        "haus_kw": 20,
+        "pv_kw": 20,
+        "stecker": "Sitzung"
+      },
+      "edge": {
+        "id": 1,
+        "status": "Charging",
+        "charging": true,
+        "allocated_kw": 0.0,
+        "reason": "kein_ueberschuss",
+        "reason_text": "wartet — kein Überschuss (Ihre Priorität: Nur Sonnenstrom)",
+        "need_kw": 4.14
+      }
+    },
+    {
+      "name": "sitzung_etwas_sonne",
+      "beschreibung": "Pausierte Sitzung mit 2 kW Sonne: Satz und need_kw nennen dieselbe Schwelle.",
+      "szenario": {
+        "quelle": "nur_sonne",
+        "standort_min_kw": 0,
+        "haus_kw": 20,
+        "pv_kw": 22,
+        "stecker": "Sitzung"
+      },
+      "edge": {
+        "id": 1,
+        "status": "Charging",
+        "charging": true,
+        "allocated_kw": 0.0,
+        "reason": "kein_ueberschuss",
+        "reason_text": "wartet — für die Wallbox reicht die Sonne gerade nicht (braucht 4,1 kW)",
+        "need_kw": 4.14
+      }
+    }
+  ]
+}

@@ -74,11 +74,11 @@ func (s *Server) Commission(ctx context.Context, chargerID string, maxKw, defaul
 	owned, ownedAuthSig := s.stackStillOurs(chargerID, bootedAt, connectedAt, identity, now)
 	s.mu.Unlock()
 	// Previous acknowledgements are no evidence for this connection/setup.
-	s.recordCommission(chargerID, nil, nil, errors.New(commissionRunning))
+	s.recordCommission(chargerID, nil, nil, commissionRunningError())
 
 	values, unknown, err := t.getConfiguration(ctx, chargerID, CapabilityKeys())
 	if err != nil {
-		e := fmt.Errorf("die Ladesäule hat ihre Fähigkeiten nicht gemeldet: %w", err)
+		e := withCode(NoteCapabilitiesAbsent, fmt.Errorf("die Ladesäule hat ihre Fähigkeiten nicht gemeldet: %w", err))
 		s.recordCommission(chargerID, nil, nil, e)
 		return e
 	}
@@ -89,8 +89,7 @@ func (s *Server) Commission(ctx context.Context, chargerID string, maxKw, defaul
 	}
 	s.mu.Unlock()
 
-	if ok, why := caps.Usable(); !ok {
-		e := errors.New(why)
+	if e := unusableCapabilities(caps); e != nil {
 		s.recordCommission(chargerID, nil, nil, e)
 		return e
 	}
@@ -144,11 +143,11 @@ func (s *Server) Commission(ctx context.Context, chargerID string, maxKw, defaul
 		guard.LimitKw, guard.LimitA = 0, 0
 		guard.StackLevel = caps.MaxStackLevel
 		if st, err := t.setChargingProfile(ctx, chargerID, 0, guard); err != nil {
-			e := fmt.Errorf("die Höchstgrenze konnte nicht hinterlegt werden: %w", err)
+			e := withCode(NoteStationRefused, fmt.Errorf("die Höchstgrenze konnte nicht hinterlegt werden: %w", err))
 			s.recordCommission(chargerID, nil, nil, e)
 			return e
 		} else if st != "Accepted" {
-			e := fmt.Errorf("die Ladesäule hat die Höchstgrenze abgelehnt (%s)", st)
+			e := withCode(NoteStationRefused, fmt.Errorf("die Ladesäule hat die Höchstgrenze abgelehnt (%s)", st))
 			s.recordCommission(chargerID, nil, nil, e)
 			return e
 		}
@@ -169,11 +168,11 @@ func (s *Server) Commission(ctx context.Context, chargerID string, maxKw, defaul
 	}
 
 	if st, err := t.setChargingProfile(ctx, chargerID, 0, fallback); err != nil {
-		e := fmt.Errorf("das Sicherheitsprofil konnte nicht hinterlegt werden: %w", err)
+		e := withCode(NoteStationRefused, fmt.Errorf("das Sicherheitsprofil konnte nicht hinterlegt werden: %w", err))
 		s.recordCommission(chargerID, &maxKw, nil, e)
 		return e
 	} else if st != "Accepted" {
-		e := fmt.Errorf("die Ladesäule hat das Sicherheitsprofil abgelehnt (%s)", st)
+		e := withCode(NoteStationRefused, fmt.Errorf("die Ladesäule hat das Sicherheitsprofil abgelehnt (%s)", st))
 		s.recordCommission(chargerID, &maxKw, nil, e)
 		return e
 	}
@@ -184,7 +183,7 @@ func (s *Server) Commission(ctx context.Context, chargerID string, maxKw, defaul
 		return err
 	}
 	if st, err := t.setChargingProfile(ctx, chargerID, 0, maximum); err != nil || st != "Accepted" {
-		e := fmt.Errorf("die Höchstgrenze wurde nicht bestätigt (%s): %v", st, err)
+		e := withCode(NoteStationRefused, fmt.Errorf("die Höchstgrenze wurde nicht bestätigt (%s): %v", st, err))
 		s.recordCommission(chargerID, nil, &defaultKw, e)
 		return e
 	}
@@ -303,6 +302,24 @@ func (s *Server) configureSampledData(ctx context.Context, t *transport, charger
 	}
 	s.log.Info("Ladesäule lehnt jede Messgrößen-Auswahl ab — meldet sie keine Leistung, bleibt die Sonnen-Steuerung blind",
 		"charge_point_id", chargerID)
+}
+
+func commissionRunningError() error {
+	return withCode(NoteCheckRunning, errors.New(commissionRunning))
+}
+
+// unusableCapabilities is the commission refusal for a station whose smart
+// charging answer cannot carry a limit, nil when it can.
+func unusableCapabilities(caps Capabilities) error {
+	ok, why := caps.Usable()
+	if ok {
+		return nil
+	}
+	code := NoteCapabilitiesAbsent
+	if caps.Read {
+		code = NoteNoRateUnit
+	}
+	return withCode(code, errors.New(why))
 }
 
 func (s *Server) recordCommission(chargerID string, maxKw, defaultKw *float64, err error) {

@@ -34,13 +34,59 @@ func (e wiringMissingError) Error() string {
 // Code is the machine-readable form of the error (see WiringMissingCode).
 func (wiringMissingError) Code() string { return WiringMissingCode }
 
+// Stable words of every commission note, beside its German sentence. The
+// portal reads only the word; the sentence is for the box's own card.
+const (
+	NoteCheckRunning       = "pruefung_laeuft"
+	NoteUnconfirmed        = "einstellungen_unbestaetigt"
+	NoteNeverReported      = "noch_nicht_gemeldet"
+	NoteCapabilitiesAbsent = "faehigkeiten_fehlen"
+	NoteNoRateUnit         = "einheit_fehlt"
+	NoteVoltageMissing     = "spannung_fehlt"
+	NotePlugCountMissing   = "steckerzahl_fehlt"
+	NoteSwitchNeedsAmps    = "phasenumschaltung_braucht_ampere"
+	NoteSwitchNotReported  = "phasenumschaltung_nicht_gemeldet"
+	NoteSwitchNotAllowed   = "phasenumschaltung_nicht_freigegeben"
+	NoteCardsUnsafe        = "kartenfreigabe_nicht_abgesichert"
+	NoteStationRefused     = "station_lehnt_ab"
+	// NoteOther is every setup failure without a word of its own, so a note
+	// never travels without a code.
+	NoteOther = "einrichtung_fehlgeschlagen"
+)
+
+// codedError carries a stable note word through fmt.Errorf("%w") chains.
+type codedError struct {
+	code string
+	err  error
+}
+
+func (e codedError) Error() string { return e.err.Error() }
+func (e codedError) Unwrap() error { return e.err }
+func (e codedError) Code() string  { return e.code }
+
+func withCode(code string, err error) error { return codedError{code, err} }
+
+// errCode is the stable word of a commission error; any error has one.
 func errCode(err error) string {
+	if err == nil {
+		return ""
+	}
 	var coded interface{ Code() string }
 	if errors.As(err, &coded) {
 		return coded.Code()
 	}
-	return ""
+	return NoteOther
 }
+
+// voltageMissingError is a wiring entry without a usable voltage: a limit in
+// ampere cannot be computed from it.
+type voltageMissingError struct{ id string }
+
+func (e voltageMissingError) Error() string {
+	return "Spannung fehlt: Für die Ladesäule " + e.id + " ist keine Netzspannung hinterlegt - im Portal unter Technik > OCPP > AC-Anschluss eintragen"
+}
+
+func (voltageMissingError) Code() string { return NoteVoltageMissing }
 
 func (s *Server) SetControlPolicy(p ocppcontrol.Policy) error {
 	if err := p.Validate(); err != nil {
@@ -108,7 +154,7 @@ func (s *Server) SetControlPolicy(p ocppcontrol.Policy) error {
 		if before.SafetyKey() != p.SafetyKey() {
 			for _, c := range s.chargers {
 				c.CommissionedAt = time.Time{}
-				c.CommissionError, c.CommissionCode = "Neue Sicherheitseinstellungen noch nicht von der Säule bestätigt", ""
+				c.CommissionError, c.CommissionCode = "Neue Sicherheitseinstellungen noch nicht von der Säule bestätigt", NoteUnconfirmed
 			}
 			s.wakeStartWaitersLocked()
 		}
@@ -342,12 +388,12 @@ func (s *Server) configureAuthorization(ctx context.Context, t *transport, id st
 		key, desired := setting[0], setting[1]
 		status, _ := t.changeConfiguration(ctx, id, key, desired)
 		if status != "Accepted" && status != "Rejected" && status != "NotSupported" {
-			return fmt.Errorf("Kartenfreigabe nicht abgesichert: %s (%s)", key, status)
+			return withCode(NoteCardsUnsafe, fmt.Errorf("Kartenfreigabe nicht abgesichert: %s (%s)", key, status))
 		}
 		if status == "Accepted" {
 			values, _, err := t.getConfiguration(ctx, id, []string{key})
 			if err != nil || values[key] != desired {
-				return fmt.Errorf("Kartenfreigabe nicht zurückgelesen: %s", key)
+				return withCode(NoteCardsUnsafe, fmt.Errorf("Kartenfreigabe nicht zurückgelesen: %s", key))
 			}
 			continue
 		}
@@ -364,9 +410,9 @@ func (s *Server) configureAuthorization(ctx context.Context, t *transport, id st
 			continue
 		}
 		if known {
-			return fmt.Errorf("Kartenfreigabe nicht abgesichert: %s (%s, steht auf %s)", key, status, value)
+			return withCode(NoteCardsUnsafe, fmt.Errorf("Kartenfreigabe nicht abgesichert: %s (%s, steht auf %s)", key, status, value))
 		}
-		return fmt.Errorf("Kartenfreigabe nicht abgesichert: %s (%s)", key, status)
+		return withCode(NoteCardsUnsafe, fmt.Errorf("Kartenfreigabe nicht abgesichert: %s (%s)", key, status))
 	}
 	return nil
 }
@@ -389,7 +435,7 @@ func (s *Server) stationProfile(id string, connector int, p ChargingProfile) (Ch
 	policy := s.ControlPolicy()
 	if len(policy.PhaseLimitsA) > 0 {
 		if count < 1 {
-			return p, errors.New("Steckerzahl für die Phasengrenzen fehlt")
+			return p, withCode(NotePlugCountMissing, errors.New("Steckerzahl für die Phasengrenzen fehlt"))
 		}
 		for plug := 1; plug <= count; plug++ {
 			if _, ok := policy.Wiring(id, plug); !ok {
@@ -401,14 +447,14 @@ func (s *Server) stationProfile(id string, connector int, p ChargingProfile) (Ch
 		// An EXPLICIT phase count: only for a connector the operator allowed
 		// to switch, and one phase only when the station said it can.
 		if !caps.AmpsAllowed {
-			return p, errors.New("Phasenumschaltung braucht Ampere-Steuerung")
+			return p, withCode(NoteSwitchNeedsAmps, errors.New("Phasenumschaltung braucht Ampere-Steuerung"))
 		}
 		if p.NumberPhases == 1 && (caps.PhaseSwitch == nil || !*caps.PhaseSwitch) {
-			return p, errors.New("Die Ladesäule hat keine Umschaltung auf eine Phase gemeldet")
+			return p, withCode(NoteSwitchNotReported, errors.New("Die Ladesäule hat keine Umschaltung auf eine Phase gemeldet"))
 		}
 		amps, ok := policy.SwitchAmpere(id, connector, p.LimitKw, p.NumberPhases)
 		if !ok {
-			return p, errors.New("Phasenumschaltung ist für diesen Stecker nicht freigegeben")
+			return p, withCode(NoteSwitchNotAllowed, errors.New("Phasenumschaltung ist für diesen Stecker nicht freigegeben"))
 		}
 		wiring, _ := policy.Wiring(id, connector)
 		p.RateUnit, p.LimitA = "A", amps
@@ -422,10 +468,10 @@ func (s *Server) stationProfile(id string, connector int, p ChargingProfile) (Ch
 		return p, nil
 	}
 	if !caps.AmpsAllowed {
-		return p, errors.New("Keine unterstützte Einheit für Ladegrenzen")
+		return p, withCode(NoteNoRateUnit, errors.New("Keine unterstützte Einheit für Ladegrenzen"))
 	}
 	if count < 1 {
-		return p, errors.New("Steckerzahl für Ampere-Steuerung fehlt")
+		return p, withCode(NotePlugCountMissing, errors.New("Steckerzahl für Ampere-Steuerung fehlt"))
 	}
 	var wiring ocppcontrol.Electrical
 	if connector > 0 {
@@ -433,6 +479,9 @@ func (s *Server) stationProfile(id string, connector int, p ChargingProfile) (Ch
 		wiring, ok = policy.Wiring(id, connector)
 		if !ok {
 			return p, wiringMissingError{id}
+		}
+		if wiring.VoltageV <= 0 {
+			return p, voltageMissingError{id}
 		}
 	} else {
 		// One connector-0 profile covers all plugs. Use the most restrictive
@@ -443,6 +492,9 @@ func (s *Server) stationProfile(id string, connector int, p ChargingProfile) (Ch
 			e, ok := policy.Wiring(id, plug)
 			if !ok {
 				return p, wiringMissingError{id}
+			}
+			if e.VoltageV <= 0 {
+				return p, voltageMissingError{id}
 			}
 			wiring.VoltageV = math.Max(wiring.VoltageV, e.VoltageV)
 			wiring.MaxCurrentA = math.Min(wiring.MaxCurrentA, e.MaxCurrentA)

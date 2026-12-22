@@ -1080,6 +1080,9 @@ type ChargerEntry struct {
 	// an unexplained "not ready".
 	Ready bool   `json:"ready"`
 	Note  string `json:"note,omitempty"`
+	// NoteCode is the machine word beside Note (additive; the portal reads
+	// only this one). It is present exactly when Note is.
+	NoteCode string `json:"note_code,omitempty"`
 	// LastSeen is the newest message of ANY kind from this station (RFC 3339);
 	// empty = it has never spoken to this box.
 	LastSeen string `json:"last_seen,omitempty"`
@@ -1123,6 +1126,10 @@ type ChargerConnectorEntry struct {
 	// sentence - both from internal/lastmgmt, never re-worded here.
 	Reason     string `json:"reason,omitempty"`
 	ReasonText string `json:"reason_text,omitempty"`
+	// NeedKw is the surplus (kW) this plug needs before „Nur Sonnenstrom" may
+	// start it, beside Reason kein_ueberschuss; absent = not waiting for sun.
+	// Reporting only: it changes no allocation and no limit.
+	NeedKw float64 `json:"need_kw,omitempty"`
 	// NextTurn is when a waiting plug is estimated to get its turn (RFC 3339);
 	// empty = not computable, and then the surface must say nothing.
 	NextTurn string `json:"next_turn,omitempty"`

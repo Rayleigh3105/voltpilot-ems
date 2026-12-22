@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"math"
 	"sort"
 	"strings"
 	"sync"
@@ -1156,7 +1157,7 @@ func (a *Agent) ocppInfo() *state.OcppInfo {
 		oc := state.OcppCharger{
 			ID: c.ID, Label: c.Label, Priority: c.Priority, Connected: c.Connected,
 			Vendor: c.Vendor, Model: c.Model, Firmware: c.Firmware, Serial: c.Serial,
-			Ready: c.ProfilesInForce(), Note: c.CommissionError,
+			Ready: c.ProfilesInForce(), Note: c.CommissionError, NoteCode: c.CommissionCode,
 			// Der AUFGELÖSTE Wert (abwesend = hinter dem Haus): die Karte und
 			// der Herzschlag sollen nicht beide dieselbe Vorgabe-Regel führen.
 			Connection: c.ConnectionOrHaus(),
@@ -1175,6 +1176,9 @@ func (a *Agent) ocppInfo() *state.OcppInfo {
 		}
 		if oc.Note == "" && !oc.Ready && !c.Connected {
 			oc.Note = "Diese Ladesäule hat sich noch nicht gemeldet."
+		}
+		if oc.Note != "" && oc.NoteCode == "" {
+			oc.NoteCode = csms.NoteNeverReported
 		}
 		for _, con := range c.Connectors {
 			ocn := state.OcppConnector{
@@ -1238,6 +1242,9 @@ func (a *Agent) ocppInfo() *state.OcppInfo {
 					// start needs („braucht 4,1 kW").
 					ocn.ReasonText = lastmgmt.AllocationText(alloc,
 						lastmgmt.NormalizePolicy(lastmgmt.SurplusPolicy(c.SourceOrSite(string(set.SurplusPolicy)))))
+					if alloc.Reason == lastmgmt.ReasonNoSurplus {
+						ocn.NeedKw = alloc.StartKw
+					}
 					ocn.Boost = alloc.Boost
 					if !alloc.NextTurnAt.IsZero() {
 						ocn.NextTurnMs = alloc.NextTurnAt.UnixMilli()
@@ -1252,6 +1259,21 @@ func (a *Agent) ocppInfo() *state.OcppInfo {
 				ocn.Reason = lastmgmt.ReasonNoSession
 				ocn.ReasonText = lastmgmt.Text(lastmgmt.ReasonNoSession)
 			}
+			// Reporting only: a plug that waits for sun from the moment of
+			// plug-in. It changes no allocation and no limit sent.
+			if need, ok := ocppPreparingNeed(c, con, lane, allowed, surplus, set, rt.srv.ControlPolicy()); ok && ocn.Reason == "" && !ocn.Boost && !ocn.HandPaused {
+				ocn.Reason = lastmgmt.ReasonNoSurplus
+				ocn.NeedKw = need
+				sun := 0.0
+				if surplus.Active {
+					sun = surplus.Kw
+				}
+				text := lastmgmt.Allocation{Reason: lastmgmt.ReasonNoSurplus}
+				if sun > 1e-9 {
+					text.NeedKw = need
+				}
+				ocn.ReasonText = lastmgmt.AllocationText(text, lane)
+			}
 			oc.Connectors = append(oc.Connectors, ocn)
 		}
 		sort.Slice(oc.Connectors, func(i, j int) bool { return oc.Connectors[i].ID < oc.Connectors[j].ID })
@@ -1262,6 +1284,27 @@ func (a *Agent) ocppInfo() *state.OcppInfo {
 		info.MeasuredKw = &measured
 	}
 	return info
+}
+
+// ocppPreparingNeed is the start threshold of a plug that is plugged in
+// (Preparing, no transaction yet) on a station whose own lane is „Nur
+// Sonnenstrom", while the sun does not reach it. ok=false = say nothing:
+// another lane, a station the box does not steer, an unreachable station, or
+// sun that already suffices (the start is then a moment away).
+//
+// ⚠ The bridge's own caps (plan, rule) are not part of the plug's minimum
+// here: no session exists yet, so none of them can have been formed.
+func ocppPreparingNeed(c csms.ChargerState, con csms.Connector, lane lastmgmt.SurplusPolicy, controlAllowed bool,
+	surplus lastmgmt.SurplusVerdict, set lastmgmt.Settings, control ocppcontrol.Policy) (float64, bool) {
+	if con.Session != nil || con.Status != csms.StatusPreparing || !c.Connected || !controlAllowed || lane != lastmgmt.PolicySolarOnly {
+		return 0, false
+	}
+	maxKw := c.RatedKw
+	need := lastmgmt.StartKw(lastmgmt.Session{MinKw: c.MinKw, MaxKw: maxKw, FloorKw: ocppFloorKw(control, c, con.ID)}, set)
+	if need <= 0 || (surplus.Active && surplus.Kw+1e-9 >= need) {
+		return 0, false
+	}
+	return math.Round(need*1000) / 1000, true
 }
 
 // ocpConnectorWithoutSession: the station says a car is plugged in and a

@@ -557,4 +557,40 @@ class ChargerStatusListenerTest {
         listener.handle(TOPIC, envelope("\"version\":\"2026.10.7\"").getBytes(StandardCharsets.UTF_8));
         assertThat(speicher.lesen(TENANT, DEVICE, List.of(), jetzt)).isNull();
     }
+
+    /**
+     * Die Maschinenwörter der Box (Vertrag ocpp-chargers-gruende.md, Teil
+     * p-box-gruende) reisen additiv neben den Sätzen. Dieser Teil speichert sie
+     * noch nicht (p-api-daten); er beweist, dass jede Zeile der gemeinsamen
+     * Vektoren als Herzschlag ankommt, ohne die Sätze und Gründe zu verlieren, die
+     * er schon liest.
+     */
+    @Test
+    void theBoxReasonVectorsArriveAsHeartbeatsWithoutLosingTheSentences() throws Exception {
+        var json = new com.fasterxml.jackson.databind.ObjectMapper();
+        var vectors = json.readTree(java.nio.file.Path.of("../../docs/contracts/ocpp-chargers-gruende-vectors.json").toFile());
+        assertThat(vectors.path("noten")).isNotEmpty();
+        assertThat(vectors.path("wartet")).isNotEmpty();
+
+        for (var n : vectors.path("noten")) {
+            reset(store);
+            var charger = (com.fasterxml.jackson.databind.node.ObjectNode) n.path("edge").deepCopy();
+            Captured c = ingest("\"chargers\":{\"reported_at\":\"2026-12-22T09:00:00Z\",\"enabled\":true,\"chargers\":["
+                    + json.writeValueAsString(charger) + "]}");
+            ChargePointRow p = c.chargers().get(0);
+            assertThat(p.note()).as(n.path("name").asText()).isEqualTo(n.path("edge").path("note").asText());
+            assertThat(p.ready()).isEqualTo(n.path("edge").path("ready").asBoolean());
+        }
+        for (var w : vectors.path("wartet")) {
+            reset(store);
+            var edge = w.path("edge");
+            Captured c = ingest("\"chargers\":{\"reported_at\":\"2026-12-22T09:00:00Z\",\"enabled\":true,\"chargers\":["
+                    + "{\"id\":\"SAEULE-1\",\"connected\":true,\"ready\":true,\"connectors\":["
+                    + json.writeValueAsString(edge) + "]}]}");
+            var con = c.chargers().get(0).connectors().get(0);
+            assertThat(con.status()).as(w.path("name").asText()).isEqualTo(edge.path("status").asText());
+            assertThat(con.reason()).isEqualTo(edge.has("reason") ? edge.path("reason").asText() : null);
+            assertThat(con.reasonText()).isEqualTo(edge.has("reason_text") ? edge.path("reason_text").asText() : null);
+        }
+    }
 }

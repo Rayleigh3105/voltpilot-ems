@@ -100,7 +100,7 @@ func chargerEntry(c state.OcppCharger) cloud.ChargerEntry {
 	e := cloud.ChargerEntry{
 		ID: c.ID, Label: c.Label, Priority: c.Priority, Connected: c.Connected,
 		Vendor: c.Vendor, Model: c.Model, Firmware: c.Firmware, Serial: c.Serial,
-		Ready: c.Ready, Note: c.Note,
+		Ready: c.Ready, Note: c.Note, NoteCode: c.NoteCode,
 		LastSeen:   msTime(c.LastSeenMs),
 		Connection: c.Connection,
 	}
@@ -122,7 +122,7 @@ func chargerEntry(c state.OcppCharger) cloud.ChargerEntry {
 		e.Connectors = append(e.Connectors, cloud.ChargerConnectorEntry{
 			ID: con.ID, Status: con.Status, Charging: con.Charging,
 			AllocatedKw: con.AllocatedKw,
-			Reason:      con.Reason, ReasonText: con.ReasonText,
+			Reason:      con.Reason, ReasonText: con.ReasonText, NeedKw: con.NeedKw,
 			NextTurn:      msTime(con.NextTurnMs),
 			PowerKw:       con.PowerKw,
 			EnergyKwh:     con.EnergyKwh,
