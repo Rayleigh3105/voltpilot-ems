@@ -109,9 +109,8 @@ test.describe('Geräteakte: einklappbare Sektionen mit Urteilszeile (Anlage, Sof
     await page.goto('/e2e/geraete-akte.html?reiter=software');
     await page.waitForSelector('[data-testid="geraete-akte"]');
 
-    // Primär: Linie/Stand und die Aktualisieren-Karte bleiben offen.
+    // Primär: Linie/Stand bleiben offen.
     await expect(page.getByText('Läuft · meldet die Box')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Aktualisieren', exact: true }).last()).toBeVisible();
 
     const vertrauen = page.locator('details', { hasText: 'Vertrauen' });
     await expect(vertrauen).not.toHaveAttribute('open', '');

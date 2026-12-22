@@ -39,7 +39,6 @@ for (const breite of BREITEN) {
       const karte = page.getByTestId('akte-fernlauf');
       await expect(karte).toContainText('Wie in der Werkstatt. Etwa 5 Min., startet einmal neu.');
       for (const h of ['Tunnel verbunden', 'Fragt nach Schlüsseln', 'Kein Kundenkonto']) await expect(karte).toContainText(h);
-      await expect(page.getByRole('button', { name: 'Aktualisieren' })).toBeVisible();
       await keinUeberlauf(page);
 
       await page.getByTestId('akte-fernlauf-knopf').click();
@@ -105,14 +104,13 @@ for (const breite of BREITEN) {
       await keinUeberlauf(page);
     });
 
-    test('zurückgenommen: Grund, „Noch einmal", „Fernwartung öffnen" und Belege', async ({ page }, info) => {
+    test('zurückgenommen: Grund, „Noch einmal" und Belege', async ({ page }, info) => {
       test.skip(info.project.name !== 'desktop-chromium');
       await oeffne(page, breite, 'zurueck');
       const e = page.getByTestId('akte-fernlauf-ergebnis');
       await expect(e).toContainText('Zurück auf 2026.11.5');
       await expect(e).toContainText('edge-light-2026.11.14');
       await expect(page.getByTestId('akte-fernlauf-knopf')).toHaveText('Noch einmal');
-      await expect(page.getByRole('button', { name: 'Fernwartung öffnen' }).last()).toBeVisible();
       await page.getByRole('button', { name: 'Belege' }).click();
       await expect(page.locator('.vp-fl-belege')).toContainText('Bisherige Fassung zurückspielen');
       await keinUeberlauf(page);

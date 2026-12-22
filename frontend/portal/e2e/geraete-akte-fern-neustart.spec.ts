@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 /**
- * Fern-Neustart in der Geräteakte (mqtt-fern-neustart §5): Reiter „Verbindung" einer erfundenen Box - drei feste
+ * Fern-Neustart in der Geräteakte (mqtt-fern-neustart §5): Reiter „Fernwartung" einer erfundenen Box - drei feste
  * Stufen unter der Fernwartung, die Box-Stufe wegen des Abstands gesperrt mit Uhrzeit, der Bestätigungsdialog nennt
  * Box und Stufe und zählt die Folgen auf, nach dem Auslösen steht der Auftrag „Gesendet" oben und alle Stufen warten.
  * Am Telefon (375) und am Rechner (1440), ohne Überlauf und ohne Konsolenfehler.
@@ -28,11 +28,11 @@ for (const breite of BREITEN) {
       await page.setViewportSize({ width: breite, height: 900 });
       // Bilder ohne Öffnungsanimation des Dialogs.
       await page.emulateMedia({ reducedMotion: 'reduce' });
-      await page.goto('/e2e/geraete-akte.html?reiter=verbindung');
+      await page.goto('/e2e/geraete-akte.html?reiter=fernwartung');
+      await page.getByTestId('akte-fern-neustart-aufklapp').locator('summary').click();
 
       const karte = page.getByTestId('akte-fern-neustart');
       await expect(karte).toBeVisible();
-      await expect(page.getByTestId('akte-wartung')).toContainText('Fern-Neustart');
       await expect(karte).toContainText('kein freier Befehl');
       await expect(page.getByTestId('fern-neustart-programm')).toBeEnabled();
       await expect(page.getByTestId('fern-neustart-tunnel')).toBeEnabled();
@@ -67,7 +67,7 @@ for (const breite of BREITEN) {
 
 test('eine wartende Box ohne Gerätezeile zeigt keinen Fern-Neustart', async ({ page }, info) => {
   test.skip(info.project.name !== 'desktop-chromium');
-  await page.goto('/e2e/geraete-akte.html?szenario=wartet&reiter=verbindung&fernlauf=knopf');
+  await page.goto('/e2e/geraete-akte.html?szenario=wartet&reiter=fernwartung&fernlauf=knopf');
   await expect(page.getByTestId('akte-reiter')).toBeVisible();
   await expect(page.getByTestId('akte-fern-neustart')).toHaveCount(0);
 });
