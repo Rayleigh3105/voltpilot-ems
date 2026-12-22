@@ -28,11 +28,11 @@ OCPP-Vokabular — sie ist bewusst duenn.
 - **⚠ Eine unveraenderte Grenze wird nur NACH BEDARF neu geschrieben.** Der
   Executor ruft `ApplyLimitPhases` jeden Takt (20 s) auf, geschrieben wird,
   wenn sich das Profil aendert, nach einem Neuverbinden, nach einem Fehler oder
-  wenn von der Restgueltigkeit nur noch `txRefreshMargin` (100 s von 120 s)
-  uebrig ist, also hoechstens einmal je Takt (go-e: vorher rund 550 gleiche
-  Schreibvorgaenge je Stunde, auch durch MeterValues-Signale zwischen den
-  Takten). Es ist der SCHREIBVORGANG, der den Totmann neu spannt: die Station
-  haelt nach dem letzten Schreiben hoechstens 120 s und mindestens 100 s. Die Schonung gegen
+  bei jedem 20-s-Takt (`csms.WithRefresh`) oder wenn
+  nur noch `txRefreshMargin` (100 s von 120 s) uebrig ist; Durchgaenge durch
+  MeterValues-Signale zwischen den Takten schreiben nur Aenderungen (go-e: vorher
+  rund 550 gleiche Schreibvorgaenge je Stunde). Es ist der SCHREIBVORGANG, der den
+  Totmann neu spannt: die Station haelt nach dem letzten Takt etwa 100 s. Die Schonung gegen
   sinnloses Hin und Her am WERT bleibt eine Schicht hoeher (`lastmgmt.Pacing`).
 - **Das Sicherheitsprofil ist eine ANLAGEN-Groesse**, also wird bei jeder
   Aenderung der Steckerzahl (eine Saeule kommt dazu) JEDE Saeule neu

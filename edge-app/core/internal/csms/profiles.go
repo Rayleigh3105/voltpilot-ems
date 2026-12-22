@@ -47,8 +47,8 @@ func TxProfileID(connectorID int) int { return profileIDTxBase + connectorID }
 // TxProfileDuration is how long a live allocation stays valid on the station
 // without a refresh. It is the LENGTH OF THE FUSE: too short and a lost packet
 // throttles a customer's car, too long and a dead box keeps a big allocation
-// standing. A profile is rewritten once txRefreshMargin or less of it is
-// left, so the head room after the last write stays at least 100 s.
+// standing. The executor's tick writes it again every 20 s, so the head room
+// after the last tick stays about 100 s.
 const TxProfileDuration = 120 * time.Second
 
 // ChargingProfile is one profile in plain types.

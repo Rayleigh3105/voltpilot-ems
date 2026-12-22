@@ -22,25 +22,13 @@ const (
 	CloseDuplicate   = "duplicate"         // a second socket of the same ID was refused
 )
 
-// closeNote is one reason, remembered until the socket's disconnect arrives.
+// closeNote is the reason of one disconnect.
 type closeNote struct {
-	at     time.Time
 	code   string
 	detail string
 }
 
-// closeCauseWindow is how long an error stays a candidate cause: the library
-// reports it from the same goroutine that then closes the socket.
-const closeCauseWindow = 3 * time.Second
-
 var closeCodeRE = regexp.MustCompile(`close (\d+)`)
-
-func (s *Server) setCloseCauseLocked(id string, n closeNote) {
-	if s.closeCause == nil {
-		s.closeCause = map[string]closeNote{}
-	}
-	s.closeCause[id] = n
-}
 
 // noteTransportError journals a library error under the station it names, at
 // the moment it arrives. It runs on the library's error-drain goroutine while
@@ -96,11 +84,8 @@ func tail(msg string) string {
 // classifyCloseLocked decides the reason of the disconnect happening now.
 // Call with s.mu held.
 func (s *Server) classifyCloseLocked(id string, silent time.Duration) closeNote {
-	if n, ok := s.closeCause[id]; ok { // only the box's own shutdown is noted ahead of time
-		delete(s.closeCause, id)
-		if time.Since(n.at) <= closeCauseWindow { // wall clock: n.at is stamped by the library's goroutines, not the injectable clock
-			return n
-		}
+	if s.stopping {
+		return closeNote{code: CloseBoxClosed, detail: "Die Box wurde beendet."}
 	}
 	if silent >= socketPongWait*9/10 {
 		return closeNote{code: CloseTimeout,

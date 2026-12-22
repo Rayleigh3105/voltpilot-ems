@@ -343,10 +343,10 @@ func (s *Server) ApplyLimit(ctx context.Context, chargerID string, connectorID, 
 // An unchanged profile is NOT written again on every call: the executor ticks
 // every 20 s and every MeterValues wakes it, which on a go-e was about 550
 // identical writes an hour. It is written again when anything in it changed,
-// after a reconnect or a failure, and once its remaining validity falls below
-// txRefreshMargin. The station thus never holds a profile that expires later
-// than TxProfileDuration after the box's last write, and a box that goes
-// silent leaves it at least 100 s of validity, as on every tick before.
+// after a reconnect or a failure, on every executor tick (WithRefresh), and
+// once its remaining validity falls to txRefreshMargin. The station thus never
+// holds a profile that expires later than TxProfileDuration after the box's
+// last write, and a box that goes silent leaves it about 100 s of validity.
 func (s *Server) ApplyLimitPhases(ctx context.Context, chargerID string, connectorID, transactionID int, limitKw float64, phases int) error {
 	s.profileMu.Lock()
 	defer s.profileMu.Unlock()
@@ -391,7 +391,7 @@ func (s *Server) ApplyLimitPhases(ctx context.Context, chargerID string, connect
 		connection = c.ConnectedAt
 	}
 	s.mu.Unlock()
-	if hadLast && last.stillHolds(p, connection, now) {
+	if refresh, _ := ctx.Value(refreshKey{}).(bool); hadLast && !refresh && last.stillHolds(p, connection, now) {
 		s.mu.Lock()
 		s.txSent[sentKey] = last
 		s.mu.Unlock()
@@ -639,12 +639,19 @@ type txSent struct {
 }
 
 // txRefreshMargin is the remaining validity at or below which an unchanged
-// profile is written again. With the executor's 20 s tick and the 120 s
-// duration that is once per tick (a fresh write has 120 s left, the next look
-// 100 s), which keeps the station's ride-through after the last write at 100 s
-// as before; what is saved are the writes the MeterValues wakes caused between
-// ticks. A profile of 100 s or less is always written.
+// profile is written even on a pass that did not ask for a refresh. The
+// executor's tick passes always ask (WithRefresh), so the station gets its
+// profile at least every 20 s tick; the margin only bounds what a stream of
+// change signals could skip. A profile of 100 s or less is always written.
 const txRefreshMargin = 100 * time.Second
+
+type refreshKey struct{}
+
+// WithRefresh marks a pass that must write the live profile even when it is
+// unchanged: the executor's tick, which re-arms the dead man's switch.
+func WithRefresh(ctx context.Context) context.Context {
+	return context.WithValue(ctx, refreshKey{}, true)
+}
 
 // stillHolds reports whether the station already holds exactly this profile
 // with enough validity left to skip a write: the same command on the same

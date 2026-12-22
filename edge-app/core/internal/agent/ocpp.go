@@ -38,12 +38,12 @@ const (
 	// ocppTickInterval is how often the allocation is recomputed AND the live
 	// profiles are refreshed.
 	//
-	// ⚠ It must stay comfortably below csms.TxProfileDuration: a profile is
-	// written again once 100 s or less of its 120 s validity is left
-	// (csms.txRefreshMargin), that is on every tick, so the ratio of the two
-	// is still the number of consecutive missed ticks a charging vehicle
+	// ⚠ It must stay comfortably below csms.TxProfileDuration: every tick
+	// writes the live profiles again (csms.WithRefresh), so the ratio of the
+	// two is the number of consecutive missed ticks a charging vehicle
 	// survives before it drops to the safe default. 20 s against 120 s = five
-	// to six.
+	// to six. Passes woken by a change signal write only a changed profile or
+	// one with 100 s or less left (csms.txRefreshMargin).
 	ocppTickInterval = 20 * time.Second
 	// ocppReadbackInterval bounds how often ONE connector is asked what it
 	// will actually do. The readback is evidence, not control, so it runs on a
@@ -298,12 +298,22 @@ func (a *Agent) ocppLoop(ctx context.Context) {
 	rt := a.ocpp
 	tick := time.NewTicker(ocppTickInterval)
 	defer tick.Stop()
+	refresh := true
 	for {
-		a.ocppStep(ctx)
+		step := ctx
+		if refresh {
+			// The tick re-arms the dead man's switch: it writes the live
+			// profiles even when unchanged. Passes woken by a change signal
+			// do not (csms.WithRefresh).
+			step = csms.WithRefresh(ctx)
+		}
+		a.ocppStep(step)
+		refresh = false
 		select {
 		case <-ctx.Done():
 			return
 		case <-tick.C:
+			refresh = true
 		case <-rt.srv.Changed():
 			// A station connected, a session started or a measurement moved:
 			// re-decide at once rather than waiting out the tick. The channel
@@ -697,12 +707,13 @@ func ocppFloorKw(control ocppcontrol.Policy, c csms.ChargerState, connector int)
 	return lastmgmt.ChargeFloorKw(phases, volts)
 }
 
-// ocppApply hands the live allocation to the server every tick.
+// ocppApply hands the live allocation to the server on every pass.
 //
-// ⚠ Calling it every tick is what keeps the dead man's switch armed, but the
-// server writes the profile to the station only when it changed or its
-// remaining validity runs short (csms.ApplyLimitPhases). The pacing of the
-// VALUE itself happens one layer up (lastmgmt.Pacing).
+// ⚠ The tick passes carry csms.WithRefresh and so write even an unchanged
+// profile: that write is what keeps the dead man's switch armed. Other passes
+// (MeterValues, status) write only a changed profile or one that ran short
+// (csms.ApplyLimitPhases). The pacing of the VALUE itself happens one layer up
+// (lastmgmt.Pacing).
 func (a *Agent) ocppApply(ctx context.Context, plan lastmgmt.Plan, byKey map[string]ocppClaim, banded map[string]bool, now time.Time) {
 	rt := a.ocpp
 	seen := map[string]int{}

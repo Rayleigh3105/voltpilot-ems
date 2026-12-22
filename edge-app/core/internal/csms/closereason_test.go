@@ -170,7 +170,7 @@ func TestTheStackClaimEndsWhereTheBoundsSay(t *testing.T) {
 		{"a gap over 10 minutes takes it again", boot2.Add(-11 * time.Minute), boot2, "go-e|V4|59.4|1", boot2, false},
 		{"a boot on a live socket takes it again", time.Time{}, boot2, "go-e|V4|59.4|1", boot2, false},
 		{"new firmware takes it again", boot2.Add(-30 * time.Second), boot2, "go-e|V4|59.5|1", boot2, false},
-		{"a takeover older than a day is taken again", boot2.Add(-30 * time.Second), t0.Add(25 * time.Hour), "go-e|V4|59.4|1", t0.Add(25 * time.Hour), false},
+		{"a takeover older than a day is taken again", t0.Add(25*time.Hour - 30*time.Second), t0.Add(25 * time.Hour), "go-e|V4|59.4|1", t0.Add(25 * time.Hour), false},
 	}
 	for _, c := range cases {
 		s := claim()
@@ -216,6 +216,6 @@ func TestAnUnchangedProfileIsRefreshedWhereTheMarginSays(t *testing.T) {
 	}
 	short := TxProfile(1, 7, 7, now, 90*time.Second)
 	if (txSent{profile: short, connectedAt: conn, expiresAt: now.Add(90 * time.Second)}).stillHolds(short, conn, now) {
-		t.Error("a profile shorter than the floor is always written")
+		t.Error("a profile shorter than the refresh margin is always written")
 	}
 }

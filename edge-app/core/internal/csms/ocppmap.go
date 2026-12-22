@@ -221,9 +221,6 @@ func (t *transport) stop() {
 	// deadline or spawning a new goroutine on every poll.
 	t.stopping.Store(true)
 	t.srv.mu.Lock()
-	for id := range t.srv.chargers {
-		t.srv.setCloseCauseLocked(id, closeNote{at: time.Now().UTC(), code: CloseBoxClosed, detail: "Die Box wurde beendet."})
-	}
 	ids := make([]string, 0, len(t.srv.chargers))
 	for id := range t.srv.chargers {
 		ids = append(ids, id)

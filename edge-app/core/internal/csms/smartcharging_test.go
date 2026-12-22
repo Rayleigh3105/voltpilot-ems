@@ -660,7 +660,7 @@ func TestAReconnectWithoutARebootKeepsTheSetUp(t *testing.T) {
 // TestARetryDoesNotCapTheCarAtZeroAgain is W-08: commissioning takes the
 // station's profile stack under a 0-W guard. A slow station failed late and
 // was set up again and again - each attempt capping the charging car at 0 W
-// once more. The guard runs once per station boot; a retry resumes behind it.
+// once more. The guard runs once per takeover of the stack (a go-e boots on every connect and does not take it again); a retry resumes behind it.
 func TestARetryDoesNotCapTheCarAtZeroAgain(t *testing.T) {
 	s, endpoint := startServer(t, "SAEULE-1")
 	cp, st := connectStation(t, s, endpoint, "SAEULE-1", time.Now)
@@ -1040,5 +1040,38 @@ func TestAGoodCallAfterAFailureIsWrittenAgain(t *testing.T) {
 	c, _ := s.Snapshot().ChargerByID("SAEULE-1")
 	if con := c.ConnectorByID(1); con == nil || con.CommandStatus != "Accepted" {
 		t.Fatalf("command status: %+v", con)
+	}
+}
+
+// The executor's tick must write an unchanged limit (the station's dead man's
+// switch rides on it), while a pass between ticks must not, and a changed limit
+// is written at once.
+func TestARefreshingPassWritesAnUnchangedLimit(t *testing.T) {
+	s, endpoint := startServer(t, "SAEULE-1")
+	_, st := connectStation(t, s, endpoint, "SAEULE-1", time.Now)
+	if err := s.Commission(ctx5(t), "SAEULE-1", 240, 15, 0); err != nil {
+		t.Fatal(err)
+	}
+	calls := func() int {
+		st.mu.Lock()
+		defer st.mu.Unlock()
+		return st.setCalls
+	}
+	apply := func(c context.Context, kw float64) int {
+		t.Helper()
+		if err := s.ApplyLimit(c, "SAEULE-1", 1, 4711, kw); err != nil {
+			t.Fatal(err)
+		}
+		return calls()
+	}
+	base := apply(ctx5(t), 11)
+	if got := apply(ctx5(t), 11); got != base {
+		t.Fatalf("a pass between ticks wrote an unchanged limit: %d -> %d", base, got)
+	}
+	if got := apply(csms.WithRefresh(ctx5(t)), 11); got != base+1 {
+		t.Fatalf("a tick must write an unchanged limit: %d -> %d", base, got)
+	}
+	if got := apply(ctx5(t), 7); got != base+2 {
+		t.Fatalf("a changed limit between ticks must be written: %d -> %d", base+1, got)
 	}
 }

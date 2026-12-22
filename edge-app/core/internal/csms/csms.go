@@ -127,6 +127,9 @@ type Server struct {
 	// transport is the ocpp-go half. It is created in Start and is the ONLY
 	// place the library is touched besides ocppmap.go.
 	transport *transport
+	// stopping is set while Stop closes the sockets, so their disconnects are
+	// journaled as the box's own doing.
+	stopping bool
 
 	measurementApplyMu sync.Mutex
 	profileMu          sync.Mutex
@@ -146,9 +149,7 @@ type Server struct {
 	// station's feature set only changes with its firmware, and a go-e boots on
 	// every connect, so a per-boot memory would still ask 13 times a day.
 	compositeUnsupported map[string]string
-	// closeCause remembers per station the last transport error the library
-	// reported for it, so the Disconnected journal event can name it.
-	closeCause map[string]closeNote
+
 	// clockResyncAt paces the request to a station to set its clock (W-09).
 	clockResyncAt      map[string]time.Time
 	controlTest        *ControlTest
@@ -203,7 +204,6 @@ func New(opts Options) (*Server, error) {
 		stackOwned:           map[string]stackOwnership{},
 		compositeUnsupported: map[string]string{},
 		txSent:               map[string]txSent{},
-		closeCause:           map[string]closeNote{},
 		clockResyncAt:        map[string]time.Time{},
 		nextTxID:             saved.NextTransactionID,
 		changed:              make(chan struct{}, 1),
@@ -333,6 +333,7 @@ func (s *Server) startOnce(ctx context.Context) error {
 	t := newTransport(s, s.opts.Port, s.opts.URLPath)
 	s.mu.Lock()
 	s.transport = t
+	s.stopping = false
 	s.mu.Unlock()
 
 	if err := t.start(ctx); err != nil {
@@ -358,6 +359,7 @@ func (s *Server) Stop() {
 	t := s.transport
 	s.transport = nil
 	s.listening = false
+	s.stopping = t != nil
 	s.mu.Unlock()
 	if t != nil {
 		t.stop()

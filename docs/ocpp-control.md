@@ -68,10 +68,11 @@ und am Mandanten-Umschalter der Plattform. `SetChargingProfile` und
   (Sicherheitsprofil, Höchstgrenze) wieder, ohne Nullgrenze und ohne erneut die
   Karten-Schlüssel zu senden.
 - Das Live-Profil eines Steckers wird nur geschrieben, wenn es sich ändert, nach
-  einem Neuverbinden oder einem Fehler oder wenn von seinen 120 s nur noch 100 s oder weniger
-  übrig sind (höchstens einmal je 20-s-Takt, nicht mehr bei jedem MeterValues-Signal).
-  Der Totmannschalter bleibt unverändert: das Profil läuft spätestens 120 s nach dem
-  letzten Schreiben ab, und der Säule bleiben nach dem letzten Takt mindestens 100 s.
+  einem Neuverbinden oder einem Fehler oder bei jedem 20-s-Takt oder
+  wenn von seinen 120 s nur noch 100 s oder weniger übrig sind, nicht mehr bei jedem
+  MeterValues-Signal. Der Totmannschalter bleibt unverändert: das Profil läuft
+  spätestens 120 s nach dem letzten Schreiben ab, und der Säule bleiben nach dem
+  letzten Takt etwa 100 s.
   Eine Säule, die `GetCompositeSchedule` mit `NotImplemented` beantwortet (go-e V4),
   wird dazu nicht mehr gefragt, solange Box und Firmware/Seriennummer der Säule
   gleich bleiben; der Rücklesestand sagt „wird nicht unterstützt“ statt „Keine
