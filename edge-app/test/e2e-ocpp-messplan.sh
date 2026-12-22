@@ -194,15 +194,18 @@ JSON
   echo "--- M4: Messwerte des OCPP-Punkts"
   curl -sf -X POST "http://${sim_status}/plug?connector=1&demand=11&min=4" >/dev/null \
     || fail "M4: Fahrzeug steckt nicht an"
+  # Ein Messwert nennt den konkreten Schluessel, den die Saeule liefert: jedes [*]
+  # der Auswahl steht dort fuer einen Wert, z. B. context[sample-periodic].
   messwert_da() {
     python3 - "$dir/cloud.jsonl" "$PUNKT" <<'PY'
-import json, os, sys
+import json, os, re, sys
 if not os.path.exists(sys.argv[1]):
     sys.exit(1)
+auswahl = re.compile(re.escape(sys.argv[2]).replace(re.escape("[*]"), r"\[[^\]]+\]") + "$")
 for line in open(sys.argv[1], encoding="utf-8"):
     m = json.loads(line)
     if m["topic"].endswith("/v2/measurement-samples") and any(
-            s.get("point_key") == sys.argv[2] for s in m["payload"].get("samples", [])):
+            auswahl.match(s.get("point_key", "")) for s in m["payload"].get("samples", [])):
         sys.exit(0)
 sys.exit(1)
 PY

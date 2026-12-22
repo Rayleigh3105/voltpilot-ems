@@ -58,7 +58,10 @@ func keinErgebnis(t *testing.T, results chan csms.MeasurementConfigurationResult
 
 // The station leaves after it took MeterValuesSampledData and before it
 // answered StopTxnSampledData - before any readback, the drop that used to
-// disable its measurement points.
+// disable its measurement points. Its return is checked with a second station
+// in TestMeasurementResultComesFromTheStationsThatStayed: returning at once
+// here could overtake ocpp-go's handling of the drop, which then holds back
+// every call to the returned station.
 func TestMeasurementResultWaitsForAStationThatLeftBeforeItsReadback(t *testing.T) {
 	s, endpoint, results := messServer(t)
 	_, first, stop := connectStoppableStation(t, s, endpoint, messSaeule, time.Now)
@@ -76,21 +79,64 @@ func TestMeasurementResultWaitsForAStationThatLeftBeforeItsReadback(t *testing.T
 		t.Fatal("the update reported success although the station left before it answered")
 	}
 	keinErgebnis(t, results)
+}
 
+// Of two stations, the one that leaves before it answered counts as one that
+// was not connected: the one that stayed decides the result, and the one that
+// left gets the keys when it returns. The leaving station sorts first, and the
+// CSMS works through stations in ID order, so the calls to the one that stayed
+// pass ocpp-go's dispatcher after the drop and the return cannot overtake it.
+func TestMeasurementResultComesFromTheStationsThatStayed(t *testing.T) {
+	const blieb = "SAEULE-ZWEITE"
+	s, endpoint, results := messServer(t)
+	if _, err := s.Add(csms.AddRequest{ID: blieb}); err != nil {
+		t.Fatalf("add: %v", err)
+	}
+	_, ging, stop := connectStoppableStation(t, s, endpoint, messSaeule, time.Now)
+	_, stayed := connectStation(t, s, endpoint, blieb, time.Now)
+	release := make(chan struct{})
+	ging.onChange = func(key string) error {
+		if key == "StopTxnSampledData" {
+			stop()
+			<-release
+		}
+		return nil
+	}
+	err := s.SetMeasurementConfiguration(ctx5(t), messKonfiguration())
+	close(release)
+	if err != nil {
+		t.Fatalf("the station that stayed confirmed, but the update failed: %v", err)
+	}
+	want := csms.MeasurementConfigurationResult{Revision: 7, Applied: true}
+	select {
+	case r := <-results:
+		if r != want {
+			t.Fatalf("result: %+v, want %+v", r, want)
+		}
+	default:
+		t.Fatal("the station that stayed confirmed, but no result was reported")
+	}
+
+	waitFor(t, "the CSMS recorded "+messSaeule+" as gone", func() bool {
+		c, ok := s.Snapshot().ChargerByID(messSaeule)
+		return ok && !c.Connected
+	})
 	_, back := connectStation(t, s, endpoint, messSaeule, time.Now)
 	select {
 	case r := <-results:
-		if r != (csms.MeasurementConfigurationResult{Revision: 7, Applied: true}) {
+		if r != want {
 			t.Fatalf("result after the station came back: %+v", r)
 		}
 	case <-time.After(5 * time.Second):
 		t.Fatal("the station came back, but its connect confirmed nothing")
 	}
-	back.mu.Lock()
-	defer back.mu.Unlock()
-	if back.config["MeterValuesSampledData"] != "Voltage" || back.config["StopTxnSampledData"] != "Voltage" ||
-		back.targetedConfigurationReads == 0 {
-		t.Fatalf("returned station: %+v reads=%d", back.config, back.targetedConfigurationReads)
+	for name, st := range map[string]*station{"returned": back, "stayed": stayed} {
+		st.mu.Lock()
+		if st.config["MeterValuesSampledData"] != "Voltage" || st.config["StopTxnSampledData"] != "Voltage" ||
+			st.targetedConfigurationReads == 0 {
+			t.Errorf("%s station: %+v reads=%d", name, st.config, st.targetedConfigurationReads)
+		}
+		st.mu.Unlock()
 	}
 }
 
