@@ -6,6 +6,7 @@ const fernwartung = vi.fn();
 const fernwartungBoxen = vi.fn();
 const fernwartungTechniker = vi.fn();
 const fernwartungProtokoll = vi.fn();
+const werkstattBoxen = vi.fn();
 const fernwartungFensterOeffnen = vi.fn();
 const fernwartungFensterSchliessen = vi.fn();
 const fernwartungSchluessel = vi.fn();
@@ -22,6 +23,7 @@ vi.mock('../../admin/adminApi', () => ({
     fernwartungBoxen: () => fernwartungBoxen(),
     fernwartungTechniker: () => fernwartungTechniker(),
     fernwartungProtokoll: (f: unknown) => fernwartungProtokoll(f),
+    werkstattBoxen: () => werkstattBoxen(),
     fernwartungFensterOeffnen: (i: unknown) => fernwartungFensterOeffnen(i),
     fernwartungFensterSchliessen: (id: string) => fernwartungFensterSchliessen(id),
     fernwartungSchluessel: (ref: string, i: unknown) => fernwartungSchluessel(ref, i),
@@ -35,6 +37,12 @@ vi.mock('../../admin/adminApi', () => ({
 }));
 
 const { FernwartungPage } = await import('./FernwartungPage');
+
+/** Eine Zugangs-Zeile öffnet ein Fenster mit den Handlungen; der Knopf liegt darin, nicht in der Zeile. */
+async function zugangKnopf(zeile: HTMLElement, name: string): Promise<HTMLElement> {
+  fireEvent.click(zeile);
+  return within(await screen.findByTestId('fw-zugang')).getByRole('button', { name });
+}
 
 const server = {
   endpunkt: 'wartung.voltpilot.de',
@@ -143,6 +151,7 @@ describe('FernwartungPage', () => {
       box({ id: 'b2', edgeRef: 'edge-k7m2xq3', adresse: '10.10.16.3', status: 'gesperrt', siteName: null, tenantName: null }),
     ]);
     fernwartungTechniker.mockResolvedValue([max]);
+    werkstattBoxen.mockResolvedValue([]);
     fernwartungProtokoll.mockResolvedValue([
       {
         id: 'p1',
@@ -301,16 +310,18 @@ describe('FernwartungPage', () => {
     it('bietet „Löschen" nur am gesperrten Zugang an', async () => {
       render(<FernwartungPage />);
       const tabelle = await screen.findByTestId('fw-techniker');
-      expect(within(zeile(tabelle, '10.10.32.3')).getByRole('button', { name: 'Löschen' })).toBeEnabled();
-      expect(within(zeile(tabelle, '10.10.32.3')).getByRole('button', { name: 'Entsperren' })).toBeEnabled();
-      expect(within(zeile(tabelle, '10.10.32.2')).queryByRole('button', { name: 'Löschen' })).toBeNull();
-      expect(within(zeile(tabelle, '10.10.32.2')).getByRole('button', { name: 'Sperren' })).toBeEnabled();
+      expect(await zugangKnopf(zeile(tabelle, '10.10.32.3'), 'Löschen')).toBeEnabled();
+      expect(within(screen.getByTestId('fw-zugang')).getByRole('button', { name: 'Entsperren' })).toBeEnabled();
+      fireEvent.click(screen.getByRole('button', { name: 'Schließen' }));
+      await waitFor(() => expect(screen.queryByTestId('fw-zugang')).toBeNull());
+      expect(await zugangKnopf(zeile(tabelle, '10.10.32.2'), 'Sperren')).toBeEnabled();
+      expect(within(screen.getByTestId('fw-zugang')).queryByRole('button', { name: 'Löschen' })).toBeNull();
     });
 
     it('fragt mit einem Satz nach, löscht erst auf Bestätigung und lädt die Liste neu', async () => {
       render(<FernwartungPage />);
       const tabelle = await screen.findByTestId('fw-techniker');
-      fireEvent.click(within(zeile(tabelle, '10.10.32.3')).getByRole('button', { name: 'Löschen' }));
+      fireEvent.click(await zugangKnopf(zeile(tabelle, '10.10.32.3'), 'Löschen'));
 
       const dialog = await screen.findByRole('dialog');
       expect(within(dialog).getByText('Zugang löschen?')).toBeInTheDocument();
@@ -334,7 +345,7 @@ describe('FernwartungPage', () => {
     it('Abbrechen löscht nichts', async () => {
       render(<FernwartungPage />);
       const tabelle = await screen.findByTestId('fw-techniker');
-      fireEvent.click(within(zeile(tabelle, '10.10.32.3')).getByRole('button', { name: 'Löschen' }));
+      fireEvent.click(await zugangKnopf(zeile(tabelle, '10.10.32.3'), 'Löschen'));
       const dialog = await screen.findByRole('dialog');
       fireEvent.click(within(dialog).getByRole('button', { name: 'Abbrechen' }));
       await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
@@ -348,7 +359,7 @@ describe('FernwartungPage', () => {
       );
       render(<FernwartungPage />);
       const tabelle = await screen.findByTestId('fw-techniker');
-      fireEvent.click(within(zeile(tabelle, '10.10.32.3')).getByRole('button', { name: 'Löschen' }));
+      fireEvent.click(await zugangKnopf(zeile(tabelle, '10.10.32.3'), 'Löschen'));
       fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Endgültig löschen' }));
       expect(await screen.findByText(/Erst sperren, dann löschen/)).toBeInTheDocument();
       expect(within(screen.getByTestId('fw-techniker')).getByText('10.10.32.3')).toBeInTheDocument();
@@ -406,7 +417,7 @@ describe('FernwartungPage', () => {
       fernwartungTechnikerSshSetzen.mockResolvedValue({ ...tablet, sshPublicKey: rsaZeile(), sshFingerabdruck: 'SHA256:neu', sshBits: 2048 });
       render(<FernwartungPage />);
       const tabelle = await screen.findByTestId('fw-techniker');
-      fireEvent.click(within(zeile(tabelle, '10.10.32.3')).getByRole('button', { name: 'SSH-Schlüssel' }));
+      fireEvent.click(await zugangKnopf(zeile(tabelle, '10.10.32.3'), 'SSH-Schlüssel'));
       const dialog = await screen.findByRole('dialog');
       expect(within(dialog).getByText('Zugang „Werkstatt-Tablet“ (10.10.32.3)')).toBeInTheDocument();
       expect(within(dialog).getByTestId('fw-ssh-aktuell')).toHaveTextContent('Kein SSH-Schlüssel hinterlegt');
@@ -442,7 +453,7 @@ describe('FernwartungPage', () => {
     it('ein privater Schlüssel verlässt den Browser nicht', async () => {
       render(<FernwartungPage />);
       const tabelle = await screen.findByTestId('fw-techniker');
-      fireEvent.click(within(zeile(tabelle, '10.10.32.3')).getByRole('button', { name: 'SSH-Schlüssel' }));
+      fireEvent.click(await zugangKnopf(zeile(tabelle, '10.10.32.3'), 'SSH-Schlüssel'));
       const dialog = await screen.findByRole('dialog');
       fireEvent.change(within(dialog).getByLabelText(/Öffentlicher SSH-Schlüssel/), {
         target: { value: '-----BEGIN OPENSSH PRIVATE KEY-----\nb3BlbnNzaC1rZXk=\n-----END OPENSSH PRIVATE KEY-----' },
@@ -457,7 +468,7 @@ describe('FernwartungPage', () => {
       fernwartungTechnikerSshEntfernen.mockResolvedValue(max);
       render(<FernwartungPage />);
       const tabelle = await screen.findByTestId('fw-techniker');
-      fireEvent.click(within(zeile(tabelle, '10.10.32.2')).getByRole('button', { name: 'SSH-Schlüssel' }));
+      fireEvent.click(await zugangKnopf(zeile(tabelle, '10.10.32.2'), 'SSH-Schlüssel'));
       const dialog = await screen.findByRole('dialog');
       expect(within(dialog).getByTestId('fw-ssh-aktuell')).toHaveTextContent(`${FINGERABDRUCK} (RSA 3072)`);
       fireEvent.change(within(dialog).getByLabelText(/Öffentlicher SSH-Schlüssel/), { target: { value: rsaZeile() } });
@@ -608,13 +619,47 @@ describe('FernwartungPage', () => {
     render(<FernwartungPage />);
     const tabelle = await screen.findByTestId('fw-techniker');
     expect(within(tabelle).getByRole('columnheader', { name: 'Letzter Handshake' })).toBeInTheDocument();
-    const zellen = within(tabelle).getAllByTestId('fw-handshake');
-    expect(zellen.map((z) => z.getAttribute('data-fall'))).toEqual(['gemeldet', 'noch_nie', 'unbekannt']);
-    expect(zellen[0]).toHaveTextContent(/^vor 4[6-9] s$/);
-    expect(zellen[0].getAttribute('title')).toMatch(/^Letzter Handshake: \d{2}\.\d{2}\.\d{4}, \d{2}:\d{2}:\d{2}\./);
-    expect(zellen[1]).toHaveTextContent('noch nie');
-    expect(zellen[2]).toHaveTextContent('unbekannt');
-    expect(zellen[2].getAttribute('title')).toMatch(/nennt diesen Zugang nicht/);
+    const zeilen = Array.from(tabelle.querySelectorAll<HTMLElement>('[data-zugang]'));
+    expect(zeilen.map((z) => z.getAttribute('data-fall'))).toEqual(['gemeldet', 'noch_nie', 'unbekannt']);
+    expect(zeilen[0]).toHaveTextContent(/vor 4[6-9] s/);
+    expect(zeilen[1]).toHaveTextContent('noch nie');
+    expect(zeilen[2]).toHaveTextContent('unbekannt');
+    // Die Erklärung steht in der Zeile, wenn der Handshake unbekannt ist (keine Maus nötig, am Handy sichtbar).
+    expect(zeilen[2]).toHaveTextContent(/nennt diesen Zugang nicht/);
+  });
+
+  // VOE-191: die Liste nennt, wer beim Kunden ohne Tunnel steht und welche Läufe ein späterer ersetzt hat (Werkstatt-Register).
+  it('gruppiert aus dem Werkstatt-Register: beim Kunden ohne Tunnel, abgebrochene Läufe - und zeigt das letzte Fenster', async () => {
+    const reg = (edgeRef: string, over: Record<string, unknown>) => ({
+      id: edgeRef, edgeRef, boxArt: 'edge-light', lanNetz: null, schritte: {}, notiz: null, angelegtAm: '2026-12-01T10:00:00Z',
+      angelegtVon: 'moritz', geaendertAm: '2026-12-01T10:00:00Z', abnahmen: [], kunde: null, abgeloestDurch: null, ...over,
+    });
+    fernwartungBoxen.mockResolvedValue([
+      box(),
+      box({ id: 'b3', edgeRef: 'edge-awkky2d', adresse: '10.10.16.9', siteName: null, tenantName: null }),
+      box({ id: 'b4', edgeRef: 'edge-m3qfzxg', adresse: '10.10.16.8', siteName: null, tenantName: null }),
+    ]);
+    werkstattBoxen.mockResolvedValue([
+      reg('edge-zay5sdd', { kunde: { mandant: 'Familie Dirolf', anlage: 'Dirolf', seit: '2026-12-02T10:00:00Z' } }),
+      reg('edge-awkky2d', { abgeloestDurch: 'edge-qdtaj8c' }),
+      reg('edge-m3qfzxg', {}),
+      reg('edge-45gz7da', { kunde: { mandant: 'Familie Beispiel', anlage: 'Haus', seit: '2026-12-01T10:00:00Z' } }),
+    ]);
+    fernwartungProtokoll.mockResolvedValue([
+      { id: 'p1', zeit: '2026-12-20T08:00:00Z', akteur: 'moritz', aktion: 'fenster_geoeffnet', edgeRef: 'edge-zay5sdd', technikerId: null, technikerName: null, fensterId: 'f1', details: {} },
+    ]);
+    render(<FernwartungPage />);
+    const tabelle = await screen.findByTestId('fw-boxen');
+    expect(within(tabelle).getByText('zuletzt geöffnet')).toBeInTheDocument();
+    const gruppe = (titel: RegExp) => screen.getByRole('button', { name: titel });
+    // Aufgeklappt zeigt jede Gruppe genau ihre Boxen: der Lauf, den ein späterer ersetzt hat, steht nicht bei „Ohne Kunde".
+    fireEvent.click(gruppe(/^Abgebrochene Läufe/));
+    expect(screen.getByText('ersetzt durch edge-qdtaj8c')).toBeInTheDocument();
+    fireEvent.click(gruppe(/^Ohne Kunde/));
+    expect(screen.getAllByLabelText(/Geräteakte öffnen für edge-m3qfzxg/)).toHaveLength(1);
+    expect(screen.queryAllByLabelText(/Geräteakte öffnen für edge-awkky2d/)).toHaveLength(1);
+    fireEvent.click(gruppe(/^Beim Kunden, ohne Tunnel/));
+    expect(screen.getByLabelText(/Geräteakte öffnen für edge-45gz7da/)).toBeInTheDocument();
   });
 
   it('warnt, wenn der Tunnel-Dienst nicht abholt', async () => {

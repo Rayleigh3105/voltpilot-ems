@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { gruppenOeffnen } from './swGruppen';
 
 /** Kein Element ragt über die Seite oder seinen Elternblock hinaus. */
 async function ueberlauf(page: import('@playwright/test').Page, auswahl: string) {
@@ -21,6 +22,7 @@ test('Updates: Lage, Linien und Braucht dich - „Box ansehen" führt in die Ger
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto('/e2e/box-updates.html');
+  await gruppenOeffnen(page);
   // Scheibe S1 (N5): die Seite trägt seither EINEN Namen - „Software" (Reiter des Raums „Plattform").
   await expect(page.getByRole('tab', { name: 'Software', exact: true })).toHaveAttribute('aria-selected', 'true');
   // Die Docker-Box bekommt keine Linien-Karte mehr (Captain 23.11.2026); ihre Boxen bleiben trotzdem
@@ -48,6 +50,7 @@ test('Box-Art: Stufe 1 - „Nachrüsten" führt in die Geräteakte statt in ein 
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto('/e2e/box-updates.html');
+  await gruppenOeffnen(page);
   const light = page.getByTestId('linie-light');
   await expect(light).toContainText('1 nur von Hand (Stufe 1)');
   await expect(light.getByRole('button', { name: 'Verteilen …' })).toHaveCount(0);
@@ -61,6 +64,7 @@ test('Update verteilen: Gruppen, „Erst eine Box“ und der Knopf, der sagt, wa
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto('/e2e/box-updates.html');
+  await gruppenOeffnen(page);
   // Edge Industrie, weil die Docker-Box keine Karte mehr hat (Captain 23.11.2026).
   await page.getByTestId('linie-industrie').getByRole('button', { name: 'Releases (2)' }).click();
   await page.getByRole('dialog', { name: 'Releases · Edge Industrie' }).getByRole('button', { name: /Verteilen/ }).first().click();
@@ -98,6 +102,7 @@ test('Release-Seite: Inhalt, was neu ist, wo es läuft, wann verteilt - von dort
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto('/e2e/box-updates.html');
+  await gruppenOeffnen(page);
   // Edge Industrie, weil die Docker-Box keine Karte mehr hat (Captain 23.11.2026).
   await page.getByTestId('linie-industrie').getByTestId('linie-neuestes').click();
   const seite = page.getByRole('dialog', { name: 'edge-industrie-2026.09.10' });
@@ -135,6 +140,7 @@ test('Je Software-Linie eine Karte: nebeneinander am Rechner, untereinander am T
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
   await page.goto('/e2e/box-updates.html');
+  await gruppenOeffnen(page);
   // Die Docker-Box bekommt keine Karte mehr (Captain 23.11.2026); Edge Industrie steht hier für die
   // zweite Linie neben Edge Light.
   const industrie = page.getByTestId('linie-industrie');

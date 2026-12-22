@@ -1,6 +1,7 @@
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
+import { gruppenOeffnen } from './swGruppen';
 
 /**
  * Plattform › Geräte › Updates, Karte „Ohne Kundenkonto" (Konzept vp-update-vor-zuordnung, S2): drei erfundene
@@ -31,6 +32,7 @@ for (const breite of BREITEN) {
       const fehler = wache(page);
       await page.setViewportSize({ width: breite, height: breite === 390 ? 844 : 900 });
       await page.goto('/e2e/edge-updates.html');
+      await gruppenOeffnen(page);
 
       const karte = page.getByTestId('ohne-kundenkonto');
       await expect(karte).toBeVisible();
@@ -62,6 +64,7 @@ for (const breite of BREITEN) {
       const fehler = wache(page);
       await page.setViewportSize({ width: breite, height: breite === 390 ? 844 : 900 });
       await page.goto('/e2e/edge-updates.html?pfc200=1');
+      await gruppenOeffnen(page);
 
       const karte = page.getByTestId('ohne-kundenkonto');
       await expect(karte).toContainText('4 Boxen warten auf ihr Kundenkonto');
@@ -94,6 +97,7 @@ for (const breite of BREITEN) {
       const fehler = wache(page);
       await page.setViewportSize({ width: breite, height: breite === 390 ? 844 : 900 });
       await page.goto('/e2e/edge-updates.html');
+      await gruppenOeffnen(page);
       const karte = page.getByTestId('ohne-kundenkonto');
       const zeilen = karte.getByTestId('ohne-kundenkonto-zeile');
       await expect(zeilen.first()).toContainText('edge-cyhchfr');

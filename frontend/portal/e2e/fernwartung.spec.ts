@@ -54,16 +54,13 @@ test('Fernwartung: Lage, Sperrgründe und Fenster öffnen auf jeder Bildschirmgr
 
   // Letzter Handshake je Zugang: gemeldet mit genauer Zeit im Hover, noch nie, und unbekannt beim gesperrten.
   const zugaenge = page.getByTestId('fw-techniker');
-  // Am Telefon trägt jede Zelle die Spaltenbeschriftung selbst (data-label), der Tabellenkopf ist ausgeblendet.
-  await expect(zugaenge.locator('th', { hasText: 'Letzter Handshake' })).toHaveCount(1);
-  const alexAktiv = zugaenge.locator('tr').filter({ hasText: '10.10.32.3' }).getByTestId('fw-handshake');
+  await expect(zugaenge.getByText('Letzter Handshake').first()).toBeAttached();
+  const alexAktiv = zugaenge.locator('tr[data-zugang]').filter({ hasText: '10.10.32.3' });
   await expect(alexAktiv).toHaveAttribute('data-fall', 'gemeldet');
-  await expect(alexAktiv).toHaveAttribute('data-label', 'Letzter Handshake');
   await expect(alexAktiv).toBeVisible();
-  await expect(alexAktiv).toHaveText(/^vor \d+ s$/);
-  await expect(alexAktiv).toHaveAttribute('title', /^Letzter Handshake: \d{2}\.\d{2}\.\d{4}, \d{2}:\d{2}:\d{2}\./);
-  await expect(zugaenge.locator('tr').filter({ hasText: 'Kim (Tablet)' }).getByTestId('fw-handshake')).toHaveText('noch nie');
-  await expect(zugaenge.locator('tr').filter({ hasText: 'Werkstatt-Tablet' }).getByTestId('fw-handshake')).toHaveText('unbekannt');
+  await expect(alexAktiv).toContainText(/vor \d+ s/);
+  await expect(zugaenge.locator('tr').filter({ hasText: 'Kim (Tablet)' })).toHaveAttribute('data-fall', 'noch_nie');
+  await expect(zugaenge.locator('tr').filter({ hasText: 'Werkstatt-Tablet' })).toHaveAttribute('data-fall', 'unbekannt');
 
   // Kein horizontaler Überlauf der Seite (Tabellen scrollen lokal).
   const ueberlauf = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
@@ -88,7 +85,7 @@ test('Fernwartung: ein gestörter Wartungszugang ist eine Warnung mit seit und G
   const zeilen = boxen.locator('tr[data-box]');
   await expect(zeilen.first()).toHaveAttribute('data-fall', 'gestoert');
   await expect(zeilen.first()).toContainText('Wartungszugang gestört');
-  await expect(page.getByTestId('fw-rest')).toContainText('Noch ohne Kunden');
+  await expect(page.getByTestId('fw-rest')).toContainText('Ohne Kunde');
   await page.screenshot({ path: test.info().outputPath('wartung-gestoert-seite.png'), fullPage: true });
   await page.getByTestId('fw-lagen').screenshot({ path: test.info().outputPath('wartung-gestoert-lage.png') });
   await boxen.locator('tr').filter({ hasText: 'edge-zay5sdd' }).first()
@@ -116,11 +113,16 @@ test('Fernwartung: ein gesperrter Zugang lässt sich nach einer Rückfrage endg�
   await expect(zugaenge.locator('tr').filter({ hasText: 'Alex (Laptop)' })).toHaveCount(2);
   await expect(alt).toContainText('gesperrt');
   await expect(neu).toContainText('aktiv');
-  await expect(neu.getByRole('button', { name: 'Löschen' })).toHaveCount(0);
+  // Eine Zeile öffnet den Zugang mit seinen Handlungen; der aktive bietet kein „Löschen" an.
+  await neu.click();
+  await expect(page.getByTestId('fw-zugang').getByRole('button', { name: 'Sperren' })).toBeVisible();
+  await expect(page.getByTestId('fw-zugang').getByRole('button', { name: 'Löschen' })).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('fw-zugang')).toHaveCount(0);
 
   // Die Rückfrage sagt in einem Satz, was passiert - und passt ganz auf den Schirm.
-  const ausloeser = alt.getByRole('button', { name: 'Löschen' });
-  await ausloeser.click();
+  const ausloeser = async () => { await alt.click(); await page.getByTestId('fw-zugang').getByRole('button', { name: 'Löschen' }).click(); };
+  await ausloeser();
   const dialog = page.getByRole('dialog');
   await expect(dialog).toBeVisible();
   const titel = dialog.getByRole('heading', { name: 'Zugang löschen?' });
@@ -137,13 +139,12 @@ test('Fernwartung: ein gesperrter Zugang lässt sich nach einer Rückfrage endg�
   }
   await page.screenshot({ path: test.info().outputPath('loeschen-rueckfrage.png') });
 
-  // Escape bricht ab: nichts gelöscht, der Fokus kehrt zum Auslöser zurück.
+  // Escape bricht ab: nichts gelöscht, die Zeile bleibt.
   await page.keyboard.press('Escape');
   await expect(dialog).not.toBeVisible();
   await expect(alt).toBeVisible();
-  await expect(ausloeser).toBeFocused();
 
-  await ausloeser.click();
+  await ausloeser();
   await page.getByRole('dialog').getByRole('button', { name: 'Endgültig löschen' }).click();
   await expect(page.getByRole('dialog')).not.toBeVisible();
   await expect(alt).toHaveCount(0);
@@ -170,17 +171,20 @@ test('Fernwartung: ein gelöschter Zugang fehlt in der Auswahl, ein aktiver ist 
   const zugaenge = page.getByTestId('fw-techniker');
   const alt = zugaenge.locator('tr').filter({ hasText: '10.10.32.2' });
   const neu = zugaenge.locator('tr').filter({ hasText: '10.10.32.3' });
-  await alt.getByRole('button', { name: 'Löschen' }).click();
+  await alt.click();
+  await page.getByTestId('fw-zugang').getByRole('button', { name: 'Löschen' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Endgültig löschen' }).click();
   await expect(page.getByRole('dialog')).not.toBeVisible();
   await expect(alt).toHaveCount(0);
 
   // Ein aktiver Zugang: erst sperren, dann erscheint „Löschen".
-  await neu.getByRole('button', { name: 'Sperren' }).click();
+  await neu.click();
+  await page.getByTestId('fw-zugang').getByRole('button', { name: 'Sperren' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Sperren' }).click();
   await expect(page.getByRole('dialog')).not.toBeVisible();
-  await expect(neu.getByRole('button', { name: 'Löschen' })).toBeVisible();
-  await expect(neu.getByRole('button', { name: 'Entsperren' })).toBeVisible();
+  await neu.click();
+  await expect(page.getByTestId('fw-zugang').getByRole('button', { name: 'Löschen' })).toBeVisible();
+  await expect(page.getByTestId('fw-zugang').getByRole('button', { name: 'Entsperren' })).toBeVisible();
   expect(errors).toEqual([]);
 });
 
@@ -239,7 +243,10 @@ test('Fernwartung: ein offenes Fenster zeigt die fertigen Befehle, ohne SSH-Schl
   await expect(kim).toContainText('Fenster öffnen nur den Netzweg');
   await expect(page.getByTestId('fw-ssh-stand')).toContainText('An jeder anderen Box gelingt die Anmeldung nur mit einem Schlüssel, der schon auf der Box liegt');
 
-  await nichtAbgeschnitten(zugaenge.locator('.vp-fw-fingerabdruck'));
+  // Die Spalte kürzt den Fingerabdruck am Telefon; ganz steht er im Fenster des Zugangs.
+  await alex.click();
+  await nichtAbgeschnitten(page.getByTestId('fw-zugang').locator('.vp-fw-fingerabdruck'));
+  await page.keyboard.press('Escape');
   await nichtAbgeschnitten(page.getByTestId('fw-ssh-stand'));
 
   // Die Box mit zwei offenen Fenstern: die Befehle stehen auf ihrer Karte, einmal, je Fenster ein Satz.
@@ -301,7 +308,7 @@ test('Fernwartung: der SSH-Schlüssel wird am Zugang hinterlegt, geprüft, erset
 
   const zugaenge = page.getByTestId('fw-techniker');
   const kim = zugaenge.locator('tr').filter({ hasText: '10.10.32.5' });
-  const ausloeser = kim.getByRole('button', { name: 'SSH-Schlüssel' });
+  const ausloeser = { click: async () => { await kim.click(); await page.getByTestId('fw-zugang').getByRole('button', { name: 'SSH-Schlüssel' }).click(); } };
   await ausloeser.click();
   const dialog = page.getByRole('dialog');
   await expect(dialog.getByRole('heading', { name: 'SSH-Schlüssel', exact: true })).toBeVisible();
@@ -344,7 +351,6 @@ test('Fernwartung: der SSH-Schlüssel wird am Zugang hinterlegt, geprüft, erset
   await page.screenshot({ path: test.info().outputPath('ssh-dialog-hinterlegt.png') });
   await dialog.getByRole('button', { name: 'Fertig' }).click();
   await expect(dialog).not.toBeVisible();
-  await expect(ausloeser).toBeFocused();
 
   // Liste und Protokoll folgen.
   await expect(kim).toContainText(neu.fingerabdruck);

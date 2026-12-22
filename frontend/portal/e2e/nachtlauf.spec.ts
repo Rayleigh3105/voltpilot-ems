@@ -1,6 +1,7 @@
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { gruppenOeffnen } from './swGruppen';
 
 /**
  * Nachts von selbst (Konzept vp-update-vor-zuordnung §11.2, S4) mit erfundenen Boxen: in der Karte „Ohne
@@ -52,6 +53,7 @@ for (const breite of BREITEN) {
       const fehler = wache(page);
       await page.setViewportSize({ width: breite, height: breite === 390 ? 844 : 900 });
       await page.goto('/e2e/edge-updates.html');
+      await gruppenOeffnen(page);
 
       const karte = page.getByTestId('ohne-kundenkonto');
       const schalter = karte.getByTestId('ohne-kundenkonto-nachtlauf');

@@ -1,7 +1,28 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import type { ReactElement } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { EdgeUpdates, FleetRow, UpdateFakten } from '../../adminEdgeUpdates';
 import type { Fernlauf, FernlaufStand, NachtlaufSchalter } from '../../werkstattFernlauf';
+
+/**
+ * Rendert die Seite und klappt die Gruppen unter der Liste auf (Linien, Ohne Kundenkonto, Automatik, Verlauf): sie sind
+ * eingeklappt und hängen ihren Inhalt erst beim Aufklappen ein. Fehlt der Gruppenbereich (Ladefehler), bleibt es beim Rendern.
+ */
+// Ein Beobachter zur Zeit: zwei würden dieselbe Gruppe zweimal anklicken und sie wieder zuklappen.
+let beobachter: MutationObserver | null = null;
+
+async function renderSeite(el: ReactElement) {
+  const r = render(el);
+  // Die Gruppe „Ohne Kundenkonto" kommt erst, wenn ihre Daten da sind: jede neu erscheinende Gruppe wird aufgeklappt.
+  const aufklappen = () => {
+    for (const k of Array.from(document.querySelectorAll<HTMLButtonElement>('[data-testid="sw-gruppen"] button[aria-expanded="false"]'))) k.click();
+  };
+  beobachter?.disconnect();
+  beobachter = new MutationObserver(aufklappen);
+  beobachter.observe(document.body, { childList: true, subtree: true });
+  aufklappen();
+  return r;
+}
 
 const edgeUpdates = vi.fn();
 const edgeRelease = vi.fn();
@@ -176,7 +197,7 @@ describe('EdgeUpdatesPage', () => {
       alle: true, docker: true, light: false,
       eintraege: [{ bereich: 'light', an: false, geaendertVon: 'moritz', geaendertAm: '2026-11-16T09:50:00Z' }],
     });
-    render(<EdgeUpdatesPage />);
+    await renderSeite(<EdgeUpdatesPage />);
     const karte = await screen.findByTestId('erstverbindung-schalter');
     const light = await within(karte).findByTestId('erstverbindung-light');
     expect(light).toBeChecked();
@@ -192,14 +213,15 @@ describe('EdgeUpdatesPage', () => {
   });
 
   it('zeigt Lage, Linien und den Verlauf - der Lauf steht in der Linien-Karte, nicht darunter (G6)', async () => {
-    render(<EdgeUpdatesPage />);
+    await renderSeite(<EdgeUpdatesPage />);
     expect(await screen.findByTestId('lage')).toBeInTheDocument();
     expect(screen.getByTestId('linie-light')).toHaveTextContent('edge-light-2026.08.0');
     // Die frühere Boxen-Tabelle und die Rollout-Karte gibt es nicht mehr; die Boxen stehen in der Liste „Boxen und ihre Version".
     expect(screen.queryByTestId('box-versions')).toBeNull();
     expect(screen.queryByTestId('rollout-card')).toBeNull();
     expect(screen.getByTestId('journal')).toBeInTheDocument();
-    expect(screen.getByText('Verlauf').closest('details')).not.toHaveAttribute('open');
+    // Die Gruppen unter der Liste starten eingeklappt; renderSeite klappt sie für die Tests auf.
+    expect(screen.getByRole('button', { name: /^Verlauf/ })).toHaveAttribute('aria-expanded', 'true');
     // Die Online-Uhr kommt mit der Flotte (G2) - kein zweiter Abruf des Inventars.
     expect(listDevices).not.toHaveBeenCalled();
   });
@@ -254,7 +276,7 @@ describe('EdgeUpdatesPage', () => {
       { arch: 'linux/mipsle', groesse: 9, empfangen: 9, fertig: true },
       { arch: 'linux/arm64', groesse: 9, empfangen: 3, fertig: false },
     ] });
-    render(<EdgeUpdatesPage onNavigate={nav} />);
+    await renderSeite(<EdgeUpdatesPage onNavigate={nav} />);
     const light = await screen.findByTestId('linie-light');
     // Die Docker-Box-Linie hat weiterhin eine Flotte und ein Release, bekommt aber keine Karte mehr.
     expect(screen.queryByTestId('linie-docker')).toBeNull();
@@ -306,7 +328,7 @@ describe('EdgeUpdatesPage', () => {
     const d = mitStand(data(), { d1: { stand: 'aelter', releasesDahinter: 1 } });
     d.releases[1].releaseSeq = 20;
     edgeUpdates.mockResolvedValue(d);
-    render(<EdgeUpdatesPage />);
+    await renderSeite(<EdgeUpdatesPage />);
     const light = await screen.findByTestId('linie-light');
     expect(within(light).getByTestId('linie-neuestes')).toHaveTextContent('edge-light-2026.07.2');
     expect(light).toHaveTextContent('nicht signiert – nicht verteilbar');
@@ -326,7 +348,7 @@ describe('EdgeUpdatesPage', () => {
         total: 2, confirmed: 1, failed: 0 }],
     });
     edgeEignung.mockResolvedValue(eignung(12, 'edge-light-2026.08.0', { d1: ['bereit', null] }));
-    render(<EdgeUpdatesPage />);
+    await renderSeite(<EdgeUpdatesPage />);
     fireEvent.click(within(await screen.findByTestId('linie-light')).getByTestId('linie-neuestes'));
     const seite = await screen.findByRole('dialog', { name: 'edge-light-2026.08.0' });
     expect(edgeRelease).toHaveBeenCalledWith(12);
@@ -341,7 +363,7 @@ describe('EdgeUpdatesPage', () => {
   });
 
   it('erhält bei einem fehlgeschlagenen Refresh die Versionen mit sichtbarem Hinweis', async () => {
-    render(<EdgeUpdatesPage />);
+    await renderSeite(<EdgeUpdatesPage />);
     await screen.findByTestId('linie-light');
     edgeUpdates.mockRejectedValue(new Error('offline'));
     fireEvent.click(screen.getByRole('button', { name: 'Neu laden' }));
@@ -350,7 +372,7 @@ describe('EdgeUpdatesPage', () => {
   });
 
   it('bietet ein Update NUR für ein signiertes Release an', async () => {
-    render(<EdgeUpdatesPage />);
+    await renderSeite(<EdgeUpdatesPage />);
     fireEvent.click(await screen.findByRole('button', { name: 'Releases (2)' }));
     const table = within(await screen.findByRole('dialog', { name: 'Releases · Edge Light' })).getByTestId('releases');
     const rows = within(table).getAllByRole('row');
@@ -366,7 +388,7 @@ describe('EdgeUpdatesPage', () => {
     createRollout.mockResolvedValue({ rolloutId: 'r2' });
     edgeUpdates.mockResolvedValue(mitStand(data({ rollouts: [] }), { d1: aelter07 }));
     edgeEignung.mockResolvedValue(eignung(12, 'edge-light-2026.08.0', { d1: ['bereit', null], d2: ['wartet', null] }));
-    render(<EdgeUpdatesPage />);
+    await renderSeite(<EdgeUpdatesPage />);
     fireEvent.click(within(await screen.findByTestId('linie-light')).getByRole('button', { name: 'Verteilen …' }));
     const dialog = await screen.findByRole('dialog', { name: 'Update verteilen · Edge Light' });
     // Nur signierte Releases dieser Linie: das unsignierte steht nicht zur Wahl.
@@ -387,7 +409,7 @@ describe('EdgeUpdatesPage', () => {
     createRollout.mockResolvedValue({ rolloutId: 'r3' });
     edgeUpdates.mockResolvedValue(mitStand(data({ rollouts: [] }), { d1: aelter07 }));
     edgeEignung.mockResolvedValue(eignung(12, 'edge-light-2026.08.0', { d1: ['bereit', null], d2: ['wartet', null] }));
-    render(<EdgeUpdatesPage />);
+    await renderSeite(<EdgeUpdatesPage />);
     fireEvent.click(within(await screen.findByTestId('linie-light')).getByRole('button', { name: 'Verteilen …' }));
     const dialog = await screen.findByRole('dialog', { name: 'Update verteilen · Edge Light' });
     await within(dialog).findByTestId('verteil-bereit');
@@ -398,7 +420,7 @@ describe('EdgeUpdatesPage', () => {
   it('verteilt aus der Linien-Karte das neueste Release dieser Linie', async () => {
     edgeUpdates.mockResolvedValue(mitStand(data({ rollouts: [] }), { d1: aelter07 }));
     edgeEignung.mockResolvedValue(eignung(12, 'edge-light-2026.08.0', { d1: ['bereit', null] }));
-    render(<EdgeUpdatesPage />);
+    await renderSeite(<EdgeUpdatesPage />);
     const light = await screen.findByTestId('linie-light');
     fireEvent.click(within(light).getByRole('button', { name: 'Verteilen …' }));
     const dialog = await screen.findByRole('dialog', { name: 'Update verteilen · Edge Light' });
@@ -414,7 +436,7 @@ describe('EdgeUpdatesPage', () => {
       d2: { ist: 'edge-light-2026.07.2-665d59b8c0de', istRelease: 'edge-light-2026.07.2', releasesDahinter: 1, stand: 'aelter' },
     }));
     edgeEignung.mockResolvedValue(eignung(12, 'edge-light-2026.08.0', { d1: ['aktuell', null], d2: ['bereit', null] }));
-    render(<EdgeUpdatesPage />);
+    await renderSeite(<EdgeUpdatesPage />);
     const lauf = await screen.findByTestId('linie-lauf');
     expect(lauf).toHaveTextContent('edge-light-2026.08.0 an 1 Box');
     expect(lauf).toHaveTextContent('1angefragt (Portal)1angenommen (Box)1bestätigt (Box)');
@@ -436,7 +458,7 @@ describe('EdgeUpdatesPage', () => {
       d2: { ist: 'edge-light-2026.07.2-665d59b8c0de', istRelease: 'edge-light-2026.07.2', releasesDahinter: 1, stand: 'offline',
         lastSeenAt: vor(3 * 3600_000), fakten: fakten({ angenommen: 'wartet' }) },
     }));
-    render(<EdgeUpdatesPage onNavigate={nav} />);
+    await renderSeite(<EdgeUpdatesPage onNavigate={nav} />);
     expect(await screen.findByTestId('lage')).toHaveTextContent('1 Box braucht dich: Pilsting meldet ein fehlgeschlagenes Update.');
     const aufgaben = within(screen.getByTestId('braucht-dich')).getAllByTestId('aufgabe');
     expect(aufgaben.map((a) => a.querySelector('h3')?.textContent)).toEqual([
@@ -468,7 +490,7 @@ describe('EdgeUpdatesPage', () => {
     edgeUpdates.mockResolvedValue(mitStand(data(), {
       d2: { stand: 'offline', lastSeenAt: vor(3 * 3600_000), fakten: fakten({ angenommen: 'wartet' }) },
     }));
-    render(<EdgeUpdatesPage onNavigate={nav} />);
+    await renderSeite(<EdgeUpdatesPage onNavigate={nav} />);
     const liste = await screen.findByTestId('software-liste');
     const zeilen = within(within(liste).getByTestId('software-boxen')).getAllByRole('row').slice(1);
     // Jede Box steht genau einmal da: in der Tabelle oder in einer Gruppe der Boxen auf dem neuesten Stand.
@@ -488,7 +510,7 @@ describe('EdgeUpdatesPage', () => {
     edgeUpdates.mockResolvedValue(mitStand(data(), {
       d2: { stand: 'offline', lastSeenAt: vor(3 * 3600_000), fakten: fakten({ angenommen: 'wartet' }) },
     }));
-    render(<EdgeUpdatesPage />);
+    await renderSeite(<EdgeUpdatesPage />);
     fireEvent.click(within(await screen.findByTestId('braucht-dich')).getByRole('button', { name: 'Anfrage zurückziehen' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Die Box hat keine Anfrage mehr.');
   });
@@ -499,7 +521,7 @@ describe('EdgeUpdatesPage', () => {
       d1: { ist: 'edge-light-2026.07.2-665d59b8c0de', istRelease: 'edge-light-2026.07.2', releasesDahinter: 1, stand: 'laeuft',
         state: 'laedt', fakten: fakten({ bestaetigt: 'laeuft', schritt: 'laedt' }) },
     }));
-    render(<EdgeUpdatesPage onNavigate={nav} />);
+    await renderSeite(<EdgeUpdatesPage onNavigate={nav} />);
     expect(await screen.findByTestId('lage')).toHaveTextContent('Ein Update läuft: edge-light-2026.08.0 an 1 Edge-Light-Box · 0 bestätigt.');
     fireEvent.click(within(screen.getByTestId('linie-light')).getByRole('button', { name: 'Fortschritt' }));
     expect(nav).toHaveBeenCalledWith(expect.objectContaining({ page: 'geraete-registry' }));
@@ -510,7 +532,7 @@ describe('EdgeUpdatesPage', () => {
       d2: { ist: 'edge-light-2026.08.0-3bf8c038e1d2', istRelease: 'edge-light-2026.08.0', releasesDahinter: 0, stand: 'aktuell' },
     });
     edgeUpdates.mockResolvedValue(d);
-    render(<EdgeUpdatesPage />);
+    await renderSeite(<EdgeUpdatesPage />);
     expect(await screen.findByTestId('lage')).toHaveTextContent('Alle 2 Boxen laufen auf dem neuesten Release ihrer Linie.');
     expect(within(screen.getByTestId('linie-light')).getByRole('button', { name: 'Alle aktuell' })).toBeDisabled();
     expect(screen.queryByTestId('braucht-dich')).toBeNull();
@@ -524,7 +546,7 @@ describe('EdgeUpdatesPage', () => {
     );
     edgeUpdates.mockResolvedValue(mitStand(data({ rollouts: [] }), { d1: aelter07 }));
     edgeEignung.mockResolvedValue(eignung(12, 'edge-light-2026.08.0', { d1: ['bereit', null], d2: ['wartet', null] }));
-    render(<EdgeUpdatesPage />);
+    await renderSeite(<EdgeUpdatesPage />);
     fireEvent.click(within(await screen.findByTestId('linie-light')).getByRole('button', { name: 'Verteilen …' }));
     const dialog = await screen.findByRole('dialog', { name: 'Update verteilen · Edge Light' });
     await within(dialog).findByTestId('verteil-bereit');
@@ -543,7 +565,7 @@ describe('EdgeUpdatesPage', () => {
     edgeUpdates.mockResolvedValue(mitStand(data({ rollouts: [] }), { d1: aelter07 }));
     edgeEignung.mockRejectedValueOnce(new ApiError(503, 'Die Eignung ist gerade nicht erreichbar.'))
       .mockResolvedValueOnce(eignung(12, 'edge-light-2026.08.0', { d1: ['bereit', null] }));
-    render(<EdgeUpdatesPage />);
+    await renderSeite(<EdgeUpdatesPage />);
     fireEvent.click(within(await screen.findByTestId('linie-light')).getByRole('button', { name: 'Verteilen …' }));
     const dialog = await screen.findByRole('dialog', { name: 'Update verteilen · Edge Light' });
     expect(await within(dialog).findByRole('alert')).toHaveTextContent('Die Eignung ist gerade nicht erreichbar.');
@@ -574,7 +596,7 @@ describe('EdgeUpdatesPage', () => {
 
     it('nennt Stufe 1 in „Braucht dich" ruhig als „nur von Hand" (die Box-Zeilen stehen in der Liste „Boxen und ihre Version")', async () => {
       edgeUpdates.mockResolvedValue(mitEdgeLight());
-      render(<EdgeUpdatesPage />);
+      await renderSeite(<EdgeUpdatesPage />);
       const aufgabe = within(await screen.findByTestId('braucht-dich')).getByTestId('aufgabe');
       expect(aufgabe).toHaveTextContent('Hof Linde: nur von Hand (Stufe 1)');
       expect(aufgabe).not.toHaveTextContent('ohne Vertrauens-Set');
@@ -585,7 +607,7 @@ describe('EdgeUpdatesPage', () => {
       edgeUpdates.mockResolvedValue(mitEdgeLight());
       // Der Server liefert nur die Boxen der Linie (und unbekannter Art); die andere Linie zählt er.
       edgeEignung.mockResolvedValue(eignung(12, 'edge-light-2026.08.0', { d1: ['bereit', null], d2: ['wartet', null] }, 1));
-      render(<EdgeUpdatesPage />);
+      await renderSeite(<EdgeUpdatesPage />);
       fireEvent.click(within(await screen.findByTestId('linie-light')).getByRole('button', { name: 'Verteilen …' }));
       const dialog = await screen.findByRole('dialog', { name: 'Update verteilen · Edge Light' });
       await within(dialog).findByTestId('verteil-bereit');
@@ -603,7 +625,7 @@ describe('EdgeUpdatesPage', () => {
       d.releases[0].boxArt = 'docker';
       d.releases[1].boxArt = 'light';
       edgeUpdates.mockResolvedValue(d);
-      render(<EdgeUpdatesPage />);
+      await renderSeite(<EdgeUpdatesPage />);
       fireEvent.click(within(await screen.findByTestId('linie-light')).getByRole('button', { name: 'Releases (1)' }));
       const releases = await screen.findByRole('dialog', { name: 'Releases · Edge Light' });
       expect(releases).toHaveTextContent('edge-light-2026.07.2');
@@ -612,7 +634,7 @@ describe('EdgeUpdatesPage', () => {
   });
 
   it('bietet NIRGENDS einen zweiten Schritt am Gerät an', async () => {
-    render(<EdgeUpdatesPage />);
+    await renderSeite(<EdgeUpdatesPage />);
     await screen.findByTestId('lage');
     for (const gone of [/Nächste Welle/, /Jetzt anwenden/, /Auf dem Gerät anwenden/,
       /Not-Aus/, /Rollout einfrieren/, /Pausieren/]) {
@@ -630,7 +652,7 @@ describe('EdgeUpdatesPage', () => {
     d.rollouts.push({ ...d.rollouts[0], id: 'r-old', releaseVersion: 'edge-light-2026.07.2', releaseSeq: 11,
       createdAt: '2026-07-20T08:00:00Z', devices: d.rollouts[0].devices.map((x) => ({ ...x, state: 'laedt' })) });
     edgeUpdates.mockResolvedValue(d);
-    render(<EdgeUpdatesPage />);
+    await renderSeite(<EdgeUpdatesPage />);
     const lauf = await screen.findByTestId('linie-lauf');
     expect(lauf).toHaveTextContent('edge-light-2026.08.0 an 1 Box');
     expect(lauf).not.toHaveTextContent('edge-light-2026.07.2');
@@ -641,7 +663,7 @@ describe('EdgeUpdatesPage', () => {
       d2: { state: 'blockiert', blocker: 'platte', stand: 'gehalten', reason: 'Autonomie blockiert: zu wenig Platz.',
         fakten: fakten({ angenommen: 'zurueckgestellt' }) },
     }));
-    render(<EdgeUpdatesPage />);
+    await renderSeite(<EdgeUpdatesPage />);
     const aufgabe = within(await screen.findByTestId('braucht-dich')).getByTestId('aufgabe');
     expect(aufgabe).toHaveTextContent('Auernheim: hält das Update zurück');
     expect(aufgabe).toHaveTextContent('Autonomie blockiert: zu wenig Platz.');
@@ -656,14 +678,14 @@ describe('EdgeUpdatesPage', () => {
     };
     d.fleet = [d.fleet[0]];
     edgeUpdates.mockResolvedValue(d);
-    render(<EdgeUpdatesPage />);
+    await renderSeite(<EdgeUpdatesPage />);
     await screen.findByTestId('linie-light');
     expect(document.body).not.toHaveTextContent('7a1f0c2e-1111');
     expect(document.body).not.toHaveTextContent('Entferntes Gerät');
   });
 
   it('blendet das Zustands-Protokoll aus dem Verlauf aus', async () => {
-    render(<EdgeUpdatesPage />);
+    await renderSeite(<EdgeUpdatesPage />);
     const journal = await screen.findByTestId('journal');
     fireEvent.click(screen.getByText('Verlauf'));
     expect(journal).toHaveTextContent('Aktualisierung gestartet');
@@ -671,14 +693,14 @@ describe('EdgeUpdatesPage', () => {
   });
 
   it('zeigt die Bezugszeit der gezeigten Daten', async () => {
-    render(<EdgeUpdatesPage />);
+    await renderSeite(<EdgeUpdatesPage />);
     expect(await screen.findByTestId('freshness')).toHaveTextContent('Stand:');
   });
 
   it('pollt sich SELBST, statt auf einen Knopfdruck zu warten', async () => {
     vi.useFakeTimers();
     try {
-      render(<EdgeUpdatesPage />);
+      await renderSeite(<EdgeUpdatesPage />);
       await act(async () => { await Promise.resolve(); });
       expect(edgeUpdates).toHaveBeenCalledTimes(1);
       await act(async () => { await vi.advanceTimersByTimeAsync(30_000); });
@@ -697,7 +719,7 @@ describe('EdgeUpdatesPage', () => {
       rolloutId: null,
     }));
     edgeUpdates.mockResolvedValue(d);
-    render(<EdgeUpdatesPage />);
+    await renderSeite(<EdgeUpdatesPage />);
 
     // Ohne heutige Zuweisung läuft nichts: keine Lauf-Karte, kein „läuft" im Lage-Satz.
     expect(await screen.findByTestId('lage')).not.toHaveTextContent('läuft');
@@ -710,7 +732,7 @@ describe('EdgeUpdatesPage', () => {
       rootKeyIds: [], trustSetKeyIds: [], trustSetGeneratedAt: null, trustSetError: null,
     };
     edgeUpdates.mockResolvedValue(d);
-    render(<EdgeUpdatesPage />);
+    await renderSeite(<EdgeUpdatesPage />);
     expect(await screen.findByTestId('fleet-pointer')).toHaveTextContent('Crossover offen');
   });
 
@@ -731,7 +753,7 @@ describe('EdgeUpdatesPage', () => {
         fernlaufStand({ edgeRef: 'edge-mnpqrsb', moeglich: false,
           gruende: [{ code: 'nicht_verbunden', text: 'Die Box ist gerade nicht im Tunnel.' }] }),
       ]);
-      render(<EdgeUpdatesPage />);
+      await renderSeite(<EdgeUpdatesPage />);
       const karte = await screen.findByTestId('ohne-kundenkonto');
       expect(karte).toHaveTextContent('2 Boxen warten auf ihr Kundenkonto');
       const zeilen = within(karte).getAllByTestId('ohne-kundenkonto-zeile');
@@ -748,7 +770,7 @@ describe('EdgeUpdatesPage', () => {
           neueste: 'edge-industrie-2026.11.20', werkstattFassung: 'edge-industrie-2026.11.5' }),
       ]);
       geraeteFernlaufAufspielen.mockResolvedValue({});
-      render(<EdgeUpdatesPage />);
+      await renderSeite(<EdgeUpdatesPage />);
       const karte = await screen.findByTestId('ohne-kundenkonto');
       expect(karte).toHaveTextContent('2 laufen älter als die neueste Fassung ihrer Linie');
       const zeilen = within(karte).getAllByTestId('ohne-kundenkonto-zeile');
@@ -762,7 +784,7 @@ describe('EdgeUpdatesPage', () => {
     it('„Aufspielen" je Box legt denselben Auftrag wie die Akte an (S1, keine zweite Logik)', async () => {
       geraeteOhneKundenkonto.mockResolvedValue([fernlaufStand()]);
       geraeteFernlaufAufspielen.mockResolvedValue({});
-      render(<EdgeUpdatesPage />);
+      await renderSeite(<EdgeUpdatesPage />);
       const karte = await screen.findByTestId('ohne-kundenkonto');
       fireEvent.click(within(karte).getByRole('button', { name: 'Auf 2026.11.15 bringen' }));
       await waitFor(() => expect(geraeteFernlaufAufspielen)
@@ -784,7 +806,7 @@ describe('EdgeUpdatesPage', () => {
         ergebnis: { ergebnis: 'fertig', grund: null, schritt: 'tunnel', fassungNachher: 'edge-light-2026.11.15',
           belege: {}, quelle: 'dienst', erfasstAm: '2026-11-18T17:00:00Z' },
       }] }));
-      render(<EdgeUpdatesPage />);
+      await renderSeite(<EdgeUpdatesPage />);
       const karte = await screen.findByTestId('ohne-kundenkonto');
       fireEvent.click(within(karte).getByTestId('ohne-kundenkonto-alle'));
       await waitFor(() => expect(geraeteFernlaufAufspielen).toHaveBeenCalledTimes(2));
@@ -805,7 +827,7 @@ describe('EdgeUpdatesPage', () => {
         ergebnis: { ergebnis: 'zurueck', grund: 'Testgrund', schritt: 'neustart',
           fassungNachher: 'edge-light-2026.11.5', belege: {}, quelle: 'dienst', erfasstAm: '2026-11-18T17:00:00Z' },
       }] }));
-      render(<EdgeUpdatesPage />);
+      await renderSeite(<EdgeUpdatesPage />);
       const karte = await screen.findByTestId('ohne-kundenkonto');
       fireEvent.click(within(karte).getByTestId('ohne-kundenkonto-alle'));
       await waitFor(() => expect(geraeteFernlaufAufspielen).toHaveBeenCalledTimes(1));
@@ -825,7 +847,7 @@ describe('EdgeUpdatesPage', () => {
         ergebnis: { ergebnis: 'zurueck', grund: '/health nennt eine andere Fassung', schritt: 'neustart',
           fassungNachher: 'edge-light-2026.11.5', belege: {}, quelle: 'dienst', erfasstAm: '2026-11-18T17:00:00Z' },
       }] })]);
-      render(<EdgeUpdatesPage onNavigate={nav} />);
+      await renderSeite(<EdgeUpdatesPage onNavigate={nav} />);
       const braucht = await screen.findByTestId('ohne-kundenkonto-braucht-dich');
       expect(braucht).toHaveTextContent('edge-k7m2xq3');
       expect(braucht).toHaveTextContent('zurückgenommen');
@@ -854,7 +876,7 @@ describe('EdgeUpdatesPage', () => {
             : { dran: false, grund: 'Nachts von selbst ist angehalten; es bleibt der Knopf.' } })]);
           return neu;
         });
-        render(<EdgeUpdatesPage />);
+        await renderSeite(<EdgeUpdatesPage />);
         const zeile = await screen.findByTestId('ohne-kundenkonto-nachtlauf');
         expect(zeile).toHaveTextContent('Nachts von selbst: an · nächster Lauf 02:00');
         const karte = screen.getByTestId('ohne-kundenkonto');
@@ -877,7 +899,7 @@ describe('EdgeUpdatesPage', () => {
       it('in der Nacht: „läuft bis 05:00" mit den angelegten Läufen', async () => {
         geraeteOhneKundenkonto.mockResolvedValue([fernlaufStand()]);
         nachtlaufSchalter.mockResolvedValue(schalter({ imFenster: true, angelegt: 3 }));
-        render(<EdgeUpdatesPage />);
+        await renderSeite(<EdgeUpdatesPage />);
         expect(await screen.findByTestId('ohne-kundenkonto-nachtlauf'))
           .toHaveTextContent('Nachts von selbst: an · läuft bis 05:00 · 3 von 20');
       });
@@ -888,7 +910,7 @@ describe('EdgeUpdatesPage', () => {
           fernlaufStand({ edgeRef: 'edge-bbbbbb2', nachtlauf: { dran: false, grund: 'Der letzte Lauf …' } }),
         ]);
         nachtlaufSchalter.mockResolvedValue(schalter());
-        render(<EdgeUpdatesPage />);
+        await renderSeite(<EdgeUpdatesPage />);
         const karte = await screen.findByTestId('ohne-kundenkonto');
         await within(karte).findByTestId('ohne-kundenkonto-nachtlauf');
         const zeilen = within(karte).getAllByTestId('ohne-kundenkonto-zeile');
@@ -898,7 +920,7 @@ describe('EdgeUpdatesPage', () => {
 
       it('ohne geladenen Schalter keine Zeile und kein „heute Nacht" (keine Behauptung)', async () => {
         geraeteOhneKundenkonto.mockResolvedValue([fernlaufStand({ nachtlauf: { dran: true, grund: null } })]);
-        render(<EdgeUpdatesPage />);
+        await renderSeite(<EdgeUpdatesPage />);
         const karte = await screen.findByTestId('ohne-kundenkonto');
         expect(within(karte).queryByTestId('ohne-kundenkonto-nachtlauf')).toBeNull();
         expect(within(karte).queryByTestId('ohne-kundenkonto-heute-nacht')).toBeNull();
@@ -918,7 +940,7 @@ describe('EdgeUpdatesPage', () => {
           fernlaufStand({ edgeRef: 'edge-mnpqrsb', verlauf: [{ ...nacht, id: 'h', nachts: false, akteurName: 'moritz' }] }),
         ]);
         nachtlaufSchalter.mockResolvedValue(schalter());
-        render(<EdgeUpdatesPage />);
+        await renderSeite(<EdgeUpdatesPage />);
         const braucht = await screen.findByTestId('ohne-kundenkonto-braucht-dich');
         expect(braucht).toHaveTextContent('Über den Tunnel auf 2026.11.15 · zurückgenommen · Automatik · nachts');
         expect(within(braucht).getAllByTestId('ohne-kundenkonto-braucht-grund')[0])

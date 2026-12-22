@@ -169,14 +169,15 @@ export function ListenZeile({ onOpen, ariaLabel, status, haupt, zweite, dritte, 
 export function ListenGruppenKopf({ titel, satz, anzahl, offen, onToggle }: {
   titel: string;
   satz: string;
-  anzahl: number;
+  /** Fehlt sie, zeigt der Kopf keinen Zähler (eine Gruppe, die eine Karte statt Zeilen trägt). */
+  anzahl?: number;
   offen: boolean;
   onToggle: () => void;
 }) {
   return (
     <button type="button" className="vp-gl-gruppenkopf" aria-expanded={offen} onClick={onToggle}>
       <span><b>{titel}</b><em>{satz}</em></span>
-      <i>{anzahl}</i>
+      {anzahl != null && <i>{anzahl}</i>}
       <Icon name={offen ? 'chevron-down' : 'chevron-right'} size={18} />
     </button>
   );

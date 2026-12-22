@@ -28,6 +28,7 @@ import {
 } from '../adminFernwartung';
 import { fernwartungHash } from '../nav';
 import { ConfirmDialog } from './ConfirmDialog';
+import { FensterSchliessenDialog, type SchliessFrage } from './FensterSchliessenDialog';
 import { useFreshnessPoll } from '../useFreshnessPoll';
 import { FensterDialog, LageZeile, SchluesselDialog } from './FernwartungDialoge';
 import { BoxAnmeldungBlock } from './FernwartungSsh';
@@ -47,7 +48,7 @@ export function FernwartungKarte({ edgeRef, mitSperre = false }: {
   const [fensterOffen, setFensterOffen] = useState(false);
   const [schluesselOffen, setSchluesselOffen] = useState(false);
   const [sperrFrage, setSperrFrage] = useState(false);
-  const [schliessFrage, setSchliessFrage] = useState<{ id: string; geplant: boolean; grund: string } | null>(null);
+  const [schliessFrage, setSchliessFrage] = useState<SchliessFrage | null>(null);
   const [jetzt, setJetzt] = useState(() => new Date());
 
   async function laden() {
@@ -143,7 +144,7 @@ export function FernwartungKarte({ edgeRef, mitSperre = false }: {
                   </Badge>
                   <span>{fensterTeile(f, jetzt).text}</span>
                   <span className="vp-cell-sub">{f.grund}</span>
-                  <Button variant="ghost" size="sm" disabled={busy} onClick={() => setSchliessFrage({ id: f.id, geplant: f.zustand === 'geplant', grund: f.grund })}>
+                  <Button variant="ghost" size="sm" disabled={busy} onClick={() => setSchliessFrage({ id: f.id, ref: edgeRef, geplant: f.zustand === 'geplant', grund: f.grund })}>
                     {f.zustand === 'geplant' ? 'Absagen' : 'Schließen'}
                   </Button>
                 </li>
@@ -204,19 +205,8 @@ export function FernwartungKarte({ edgeRef, mitSperre = false }: {
         onCancel={() => setSperrFrage(false)}
         onConfirm={() => { setSperrFrage(false); void sperren('sperren'); }}
       />
-      <ConfirmDialog
-        open={schliessFrage != null}
-        title={schliessFrage?.geplant ? 'Geplantes Fenster absagen?' : 'Fenster jetzt schließen?'}
-        intro={schliessFrage ? `${edgeRef} · ${schliessFrage.grund}` : ''}
-        consequences={[
-          'Der Tunnel-Dienst schließt den Weg beim nächsten Abruf, auch eine laufende Sitzung.',
-          'Das Schließen steht im Protokoll.',
-        ]}
-        confirmLabel={schliessFrage?.geplant ? 'Absagen' : 'Schließen'}
-        busy={busy}
-        onCancel={() => setSchliessFrage(null)}
-        onConfirm={() => { const f = schliessFrage; setSchliessFrage(null); if (f) void schliessen(f.id); }}
-      />
+      <FensterSchliessenDialog frage={schliessFrage} busy={busy} onCancel={() => setSchliessFrage(null)}
+        onConfirm={(id) => { setSchliessFrage(null); void schliessen(id); }} />
       <SchluesselDialog
         offen={schluesselOffen}
         vorbelegt={edgeRef}

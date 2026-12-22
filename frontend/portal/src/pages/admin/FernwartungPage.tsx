@@ -13,7 +13,6 @@
  * Ableitungen stehen im reinen `adminFernwartung.ts`.
  */
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Badge } from '../../../designsystem/components/core/Badge';
 import { Button } from '../../../designsystem/components/core/Button';
 import { Card } from '../../../designsystem/components/core/Card';
 import { Icon } from '../../../designsystem/components/core/Icon';
@@ -23,22 +22,20 @@ import {
   abrufLage,
   aktionLabel,
   wartungLage,
-  loeschbar,
   loeschenRueckfrage,
   protokollDetail,
   RUECKMELDUNG_TAKT_MS,
   rueckmeldungLage,
   serverLage,
   SSH_STAND_SATZ,
-  technikerHandshake,
   ZUSTIMMUNG_SATZ,
   zeitpunkt,
   type FernwartungBox,
   type FernwartungProtokollEintrag,
   type FernwartungTechniker,
   type FernwartungUebersicht,
-  type TechnikerHandshake,
 } from '../../adminFernwartung';
+import type { WerkstattBox } from '../../werkstatt';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import {
   LageZeile,
@@ -52,6 +49,7 @@ import { Modal } from '../../../designsystem/components/shell/Modal';
 import { useFreshnessPoll } from '../../useFreshnessPoll';
 import { AdminPageHead } from './AdminPageHead';
 import { FernwartungListe } from './FernwartungListe';
+import { FernwartungTechnikerListe } from './FernwartungTechnikerListe';
 import './Fernwartung.css';
 
 /** Der Satz zum SSH-Stand in zwei Teilen: was passiert (immer sichtbar) und wann es klappt (aufklappbar). */
@@ -68,6 +66,8 @@ export function FernwartungPage({ tabs }: { tabs?: ReactNode } = {}) {
   const [boxen, setBoxen] = useState<FernwartungBox[] | null>(null);
   const [techniker, setTechniker] = useState<FernwartungTechniker[] | null>(null);
   const [protokoll, setProtokoll] = useState<FernwartungProtokollEintrag[] | null>(null);
+  // Das Werkstatt-Register sagt, welche Boxen beim Kunden stehen und welche Läufe ein späterer ersetzt hat; fehlt es, bleiben diese Gruppen leer.
+  const [register, setRegister] = useState<WerkstattBox[]>([]);
   const [ladeFehler, setLadeFehler] = useState<string | null>(null);
   const [aktionsFehler, setAktionsFehler] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -81,16 +81,18 @@ export function FernwartungPage({ tabs }: { tabs?: ReactNode } = {}) {
 
   async function laden() {
     setLadeFehler(null);
-    const [u, b, t, p] = await Promise.allSettled([
+    const [u, b, t, p, w] = await Promise.allSettled([
       adminApi.fernwartung(),
       adminApi.fernwartungBoxen(),
       adminApi.fernwartungTechniker(),
       adminApi.fernwartungProtokoll({ box: null, limit: 100 }),
+      adminApi.werkstattBoxen(),
     ]);
     if (u.status === 'fulfilled') setUebersicht(u.value);
     if (b.status === 'fulfilled') setBoxen(b.value);
     if (t.status === 'fulfilled') setTechniker(t.value);
     if (p.status === 'fulfilled') setProtokoll(p.value);
+    if (w.status === 'fulfilled' && Array.isArray(w.value)) setRegister(w.value);
     const erster = [u, b, t, p].find((r) => r.status === 'rejected') as PromiseRejectedResult | undefined;
     if (erster) {
       setLadeFehler(
@@ -163,7 +165,7 @@ export function FernwartungPage({ tabs }: { tabs?: ReactNode } = {}) {
           {aktionsFehler && <p className="vp-alert vp-alert-err">{aktionsFehler}</p>}
 
           {/* ── Boxen ─────────────────────────────────────────────── */}
-          <FernwartungListe boxen={sortierteBoxen} uebersicht={uebersicht} jetzt={jetzt}
+          <FernwartungListe boxen={sortierteBoxen} uebersicht={uebersicht} jetzt={jetzt} register={register} protokoll={protokoll ?? []}
             onHinterlegen={() => setSchluesselOffen(true)} onGeaendert={() => void laden()} />
 
           {/* ── Techniker ─────────────────────────────────────────── */}
@@ -196,99 +198,9 @@ export function FernwartungPage({ tabs }: { tabs?: ReactNode } = {}) {
                 />
               </Card>
             ) : (
-              <Card style={{ padding: 0, overflow: 'hidden' }}>
-                <div className="vp-table-scroll">
-                  <table className="vp-table responsive vp-zeilen vp-fw-tabelle-breit" data-testid="fw-techniker">
-                    <thead>
-                      <tr>
-                        <th>Zugang</th>
-                        <th>Tunnel</th>
-                        <th>SSH-Schlüssel</th>
-                        <th>Letzter Handshake</th>
-                        <th>Status</th>
-                        <th aria-label="Aktionen" />
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {[...techniker]
-                        .sort((a, b) => a.name.localeCompare(b.name, 'de'))
-                        .map((t) => (
-                          <tr key={t.id}>
-                            <td data-label="Zugang" data-zeile="haupt">
-                              <span className="vp-cell-main">
-                                <span className="vp-fw-name">{t.name}</span>
-                                {t.notiz && <span className="vp-cell-sub">{t.notiz}</span>}
-                              </span>
-                            </td>
-                            <td data-label="Tunnel" data-zeile="neben" className="vp-zeilen-etikett">
-                              <span className="vp-cell-main">
-                                <span>{t.adresse}</span>
-                                <span className="vp-cell-sub vp-fw-schluessel" title={t.publicKey}>
-                                  {t.publicKeyKurz}
-                                </span>
-                              </span>
-                            </td>
-                            <td data-label="SSH-Schlüssel" data-zeile="neben" className="vp-fw-zelle-ssh vp-zeilen-etikett">
-                              {t.sshFingerabdruck ? (
-                                <span className="vp-cell-main">
-                                  <span className="vp-fw-fingerabdruck">{t.sshFingerabdruck}</span>
-                                  {t.sshBits && <span className="vp-cell-sub">RSA {t.sshBits}</span>}
-                                </span>
-                              ) : (
-                                <span className="vp-cell-main">
-                                  <span className="vp-muted">keiner</span>
-                                  <span className="vp-cell-sub">Fenster öffnen nur den Netzweg</span>
-                                </span>
-                              )}
-                            </td>
-                            <HandshakeZelle handshake={technikerHandshake(t, uebersicht, jetzt)} />
-                            <td data-label="Status" data-zeile="marke">
-                              <Badge variant={t.status === 'aktiv' ? 'ok' : 'off'} dot>
-                                {t.status}
-                              </Badge>
-                            </td>
-                            <td data-label="Aktionen" data-zeile="fuss">
-                              <div className="vp-fw-aktionen vp-fw-aktionen-raster">
-                                <Button variant="ghost" size="sm" onClick={() => setKonfigFuer(t)}>
-                                  Konfiguration
-                                </Button>
-                                <Button variant="ghost" size="sm" onClick={() => setSshFuer(t)}>
-                                  SSH-Schlüssel
-                                </Button>
-                                <Button
-                                  variant="ghost"
-                                  size="sm"
-                                  disabled={busy}
-                                  onClick={() =>
-                                    t.status === 'gesperrt'
-                                      ? void aktion(
-                                          () => adminApi.fernwartungTechnikerEntsperren(t.id),
-                                          'Entsperren fehlgeschlagen.',
-                                        )
-                                      : setSperrziel(t)
-                                  }
-                                >
-                                  {t.status === 'gesperrt' ? 'Entsperren' : 'Sperren'}
-                                </Button>
-                                {loeschbar(t) && (
-                                  <Button
-                                    variant="ghost"
-                                    size="sm"
-                                    className="vp-btn-danger"
-                                    disabled={busy}
-                                    onClick={() => setLoeschziel(t)}
-                                  >
-                                    Löschen
-                                  </Button>
-                                )}
-                              </div>
-                            </td>
-                          </tr>
-                        ))}
-                    </tbody>
-                  </table>
-                </div>
-              </Card>
+              <FernwartungTechnikerListe techniker={techniker} uebersicht={uebersicht} jetzt={jetzt} busy={busy}
+                onKonfig={setKonfigFuer} onSsh={setSshFuer} onSperren={setSperrziel} onLoeschen={setLoeschziel}
+                onEntsperren={(t) => void aktion(() => adminApi.fernwartungTechnikerEntsperren(t.id), 'Entsperren fehlgeschlagen.')} />
             )}
           </section>
 
@@ -409,26 +321,5 @@ export function ProtokollListe({
         </table>
       </div>
     </Card>
-  );
-}
-
-/**
- * „Letzter Handshake" eines Techniker-Zugangs: relativ in der Zelle, die genaue
- * Zeit (oder warum es unbekannt ist) beim Darüberfahren.
- */
-function HandshakeZelle({ handshake }: { handshake: TechnikerHandshake }) {
-  return (
-    <td
-      data-label="Letzter Handshake"
-      data-zeile="neben"
-      className="vp-zeilen-etikett"
-      data-testid="fw-handshake"
-      data-fall={handshake.fall}
-      title={handshake.titel}
-    >
-      <Badge variant={handshake.ton} dot>
-        {handshake.text}
-      </Badge>
-    </td>
   );
 }

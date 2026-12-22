@@ -15,6 +15,8 @@ import { ReleaseSeite } from './ReleaseSeite';
 import { BrauchtDich, LinienKarten, UpdatesLage } from './GeraeteUpdates';
 import { SoftwareListe } from './SoftwareListe';
 import { VerteilDialog, type VerteilStart } from './VerteilDialog';
+import { ListenGruppen, ListenGruppenKopf } from '../../components/ListenBausteine';
+import './GeraeteListe.css';
 import { ErstverbindungSchalter } from './ErstverbindungSchalter';
 import { OhneKundenkontoKarte } from './OhneKundenkontoKarte';
 import {
@@ -58,6 +60,20 @@ function neuestesLightRelease(data: EdgeUpdates): number | null {
   return light[0]?.releaseSeq ?? null;
 }
 
+/**
+ * Eine eingeklappte Gruppe unter der Liste (Zeile mit Titel, Satz und Zähler wie in den anderen Listen); ihr Inhalt
+ * wird erst beim Aufklappen eingehängt. `id` hängt an `data-gruppe`.
+ */
+function Gruppe({ id, titel, satz, anzahl, children }: { id: string; titel: string; satz: string; anzahl?: number; children: ReactNode }) {
+  const [offen, setOffen] = useState(false);
+  return (
+    <div className="vp-gl-gruppe" data-gruppe={id}>
+      <ListenGruppenKopf titel={titel} satz={satz} anzahl={anzahl} offen={offen} onToggle={() => setOffen((o) => !o)} />
+      {offen && <div className="vp-gl-gruppe-inhalt">{children}</div>}
+    </div>
+  );
+}
+
 /** Zu einem Abschnitt der Seite springen - ohne Bewegung, die Seite rückt nur. */
 function zeige(id: string) {
   window.requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView?.({ block: 'start' }));
@@ -66,10 +82,11 @@ function zeige(id: string) {
 /**
  * Plattform → **Geräte & Updates** (Geräte & Updates G5, Konzept vom 05.11.2026).
  *
- * Oben ein Satz zur Lage, darunter „Braucht dich" mit Grund und nächstem
- * Schritt, dann die Liste „Boxen und ihre Version" (eine Zeile je Box, sie
- * führt in die Geräteakte), danach je Software-Linie eine Karte (Edge Light
- * und Edge Industrie nebeneinander, jede mit ihrem neuesten Release - die
+ * Oben ein Satz zur Lage, darunter die Liste „Boxen und ihre Version" (eine
+ * Zeile je Box, sie führt in die Geräteakte), dann „Braucht dich" mit Grund und
+ * nächstem Schritt, zuletzt eingeklappte Gruppen: je Software-Linie eine Karte
+ * (Edge Light und Edge Industrie, jede mit ihrem neuesten Release), Ohne
+ * Kundenkonto, Automatik beim ersten Verbinden und Verlauf. Die
  * Docker-Box bekommt seit 23.11.2026 keine Karte mehr, ihre Boxen bleiben in
  * „Braucht dich" und der Liste erreichbar). Drei Wörter,
  * nie vermischt: angefragt (Portal) · angenommen (Box) · bestätigt (Box).
@@ -356,7 +373,11 @@ export function EdgeUpdatesPage({
         <div className="vp-gu">
           {lageSatz && <UpdatesLage lage={lageSatz} onZiel={zuZiel} />}
 
-          {/* Warn-first: was Aufmerksamkeit braucht, steht oben und NENNT die
+          {/* Je Box eine Zeile mit der Version, die sie meldet; eine Zeile öffnet ihre Akte, Reiter Software. */}
+          <SoftwareListe daten={data} jetzt={jetzt}
+            onOeffne={(ref) => { setActionError(null); onNavigate?.(geraeteAkteRoute(ref, 'software', null, 'software')); }} />
+
+          {/* Warn-first, unter der Liste: was Aufmerksamkeit braucht, NENNT die
               Box, den Grund und den nächsten Schritt. Ein Hinweis, keine
               Sperre - nichts hält deswegen an. */}
           <BrauchtDich
@@ -372,70 +393,62 @@ export function EdgeUpdatesPage({
             onNachruesten={oeffneBox}
           />
 
-          {/* Je Box eine Zeile mit der Version, die sie meldet; eine Zeile öffnet ihre Akte, Reiter Software. */}
-          <SoftwareListe daten={data} jetzt={jetzt}
-            onOeffne={(ref) => { setActionError(null); onNavigate?.(geraeteAkteRoute(ref, 'software', null, 'software')); }} />
-
-          {/* Je Software-Linie eine Karte: ein Edge-Light-Release verdrängt das
-              Docker-Release nicht mehr (Geräte & Updates S0/G5). */}
-          <LinienKarten
-            karten={karten}
-            busy={busy || data.fleet.length === 0}
-            onVerteilen={(release) => { setActionError(null); setVerteilen({ art: releaseBoxArt(release), releaseSeq: release.releaseSeq }); }}
-            onReleases={setReleasesFor}
-            onFortschritt={fortschritt}
-            onNachruesten={oeffneBox}
-            onRelease={(seq) => setReleaseFor(seq)}
-            onWeiter={(art, releaseSeq, uebrige) => {
-              setActionError(null);
-              setVerteilen({ art, releaseSeq, nur: uebrige, reihenfolge: 'alle' });
-            }}
-          />
-
-          {/* Boxen ohne Kundenkonto mit Tunnel-Zugang (vp-update-vor-zuordnung, S2): eigene Karte unter den
-              Linien, nicht in der Flotte oben - sie haben noch keine Gerätezeile. */}
-          {ohneKonto && ohneKonto.length > 0 && (
-            <OhneKundenkontoKarte
-              liste={ohneKonto}
-              jetzt={ohneKontoJetzt}
-              nachtlauf={nachtlauf}
-              onNachtlauf={(an) => void nachtlaufSchalten(an)}
-              busy={busy}
-              laeuft={reiheAktiv}
-              reihe={reihe}
-              onBox={oeffneOhneKonto}
-              onAufspielen={(stand) => void aufspielenOhneKundenkonto(stand)}
-              onAlleAufspielen={() => void alleAufspielen()}
-            />
-          )}
-
           {/* Der ruhige TOFU-Hinweis: zählt nur BELEGT offene Crossover; Stufe 1
               steht schon in „Braucht dich". Ein Gerät, das nichts meldet, wird
               getrennt genannt - aus „unbekannt" lässt sich keine Aufgabe ableiten. */}
           {crossover && <p className="vp-muted vp-text-sm" data-testid="fleet-pointer" style={{ margin: 0 }}>{crossover}</p>}
 
-          <ErstverbindungSchalter onGeaendert={() => void load()} />
-
-          <Card padding="lg" radius="lg">
-            <details>
-            <summary className="vp-sec-summary"><h3 style={{ margin: 0, display: 'inline' }}>
-              Verlauf
-            </h3></summary>
-            {journal.length === 0 ? (
-              <EmptyState title="Noch nichts passiert" description="" />
-            ) : (
-              <ul className="vp-plain-list" data-testid="journal">
-                {journal.slice(0, 50).map((e) => (
-                  <li key={e.id}>
-                    <span className="vp-muted">{fmtWhen(e.at)}</span> ·{' '}
-                    <strong>{actorLabel(e.actor)}</strong> · {eventLabel(e.event)}
-                    {e.detail ? ` – ${e.detail}` : ''}
-                  </li>
-                ))}
-              </ul>
+          <ListenGruppen titel="Weitere Bereiche" testId="sw-gruppen">
+            <Gruppe id="linien" titel="Software-Linien" satz="Releases je Linie ansehen und verteilen">
+              <LinienKarten
+                karten={karten}
+                busy={busy || data.fleet.length === 0}
+                onVerteilen={(release) => { setActionError(null); setVerteilen({ art: releaseBoxArt(release), releaseSeq: release.releaseSeq }); }}
+                onReleases={setReleasesFor}
+                onFortschritt={fortschritt}
+                onNachruesten={oeffneBox}
+                onRelease={(seq) => setReleaseFor(seq)}
+                onWeiter={(art, releaseSeq, uebrige) => {
+                  setActionError(null);
+                  setVerteilen({ art, releaseSeq, nur: uebrige, reihenfolge: 'alle' });
+                }}
+              />
+            </Gruppe>
+            {ohneKonto && ohneKonto.length > 0 && (
+              <Gruppe id="ohne-konto" titel="Ohne Kundenkonto" satz="Boxen mit Tunnel-Zugang, die noch keinem Kunden gehören" anzahl={ohneKonto.length}>
+                <OhneKundenkontoKarte
+                  liste={ohneKonto}
+                  jetzt={ohneKontoJetzt}
+                  nachtlauf={nachtlauf}
+                  onNachtlauf={(an) => void nachtlaufSchalten(an)}
+                  busy={busy}
+                  laeuft={reiheAktiv}
+                  reihe={reihe}
+                  onBox={oeffneOhneKonto}
+                  onAufspielen={(stand) => void aufspielenOhneKundenkonto(stand)}
+                  onAlleAufspielen={() => void alleAufspielen()}
+                />
+              </Gruppe>
             )}
-            </details>
-          </Card>
+            <Gruppe id="automatik" titel="Automatik beim ersten Verbinden" satz="Ob eine neue Box beim ersten Verbinden von allein aktualisiert">
+              <ErstverbindungSchalter onGeaendert={() => void load()} />
+            </Gruppe>
+            <Gruppe id="verlauf" titel="Verlauf" satz="Was zuletzt mit den Boxen passiert ist" anzahl={journal.length}>
+              {journal.length === 0 ? (
+                <EmptyState title="Noch nichts passiert" description="" />
+              ) : (
+                <ul className="vp-plain-list" data-testid="journal">
+                  {journal.slice(0, 50).map((e) => (
+                    <li key={e.id}>
+                      <span className="vp-muted">{fmtWhen(e.at)}</span> ·{' '}
+                      <strong>{actorLabel(e.actor)}</strong> · {eventLabel(e.event)}
+                      {e.detail ? ` – ${e.detail}` : ''}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Gruppe>
+          </ListenGruppen>
         </div>
       )}
 

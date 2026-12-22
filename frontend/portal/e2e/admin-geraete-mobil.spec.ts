@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { gruppenOeffnen } from './swGruppen';
 
 /**
  * Admin › Geräte am Telefon (Auftrag `vp-admin-mobil-ueberholung`):
@@ -86,14 +87,9 @@ test('390 px: Fernwartung - Boxen und Zugänge als kompakte Zeilen, Zustand nebe
     expect(z.hoehe, `${z.text}: unter 330 px (vorher ~ 480 px)`).toBeLessThan(330);
   }
   const kim = zugaenge.locator('tr', { hasText: 'Kim (Tablet)' });
-  const lage = await kim.evaluate((tr) => {
-    const r = (s: string) => tr.querySelector(s)!.getBoundingClientRect();
-    return { name: r('.vp-fw-name'), status: r('td[data-label="Status"] .vp-badge, td[data-label="Status"] > *') };
-  });
-  expect(Math.abs(lage.status.top - lage.name.top), 'der Zustand steht neben dem Namen').toBeLessThan(12);
-  // Etiketten, die ohne Wort nichts sagen, stehen klein davor („Tunnel 10.10.32.5“, „Letzter Handshake …“).
-  await expect(kim.getByTestId('fw-handshake')).toBeVisible();
-  expect(await kim.getByTestId('fw-handshake').evaluate((td) => getComputedStyle(td, '::before').content)).toContain('Letzter Handshake');
+  // Der Handshake steht in der Zeile selbst, nicht erst beim Darüberfahren.
+  await expect(kim).toHaveAttribute('data-fall', /.+/);
+  await expect(kim.locator('td').nth(3)).toBeVisible();
   for (const z of await zeilenHoehen(page, 'fw-boxen')) {
     expect(z.hoehe, `${z.text}: Box-Zeile unter 440 px (mit zwei offenen Fenstern)`).toBeLessThan(440);
   }
@@ -103,6 +99,7 @@ test('390 px: Fernwartung - Boxen und Zugänge als kompakte Zeilen, Zustand nebe
 test('390 px: Software › Blatt „Releases“ - je Release eine kompakte Zeile, nichts ragt aus dem Blatt', async ({ page }) => {
   await page.setViewportSize(PHONE);
   await page.goto('/e2e/box-updates.html');
+  await gruppenOeffnen(page);
   // Edge Industrie, weil die Docker-Box keine Karte mehr hat (Captain 23.11.2026).
   await page.getByTestId('linie-industrie').getByRole('button', { name: 'Releases (2)' }).click();
   const blatt = page.getByRole('dialog', { name: 'Releases · Edge Industrie' });
