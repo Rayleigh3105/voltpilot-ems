@@ -46,15 +46,26 @@ func main() {
 		rejectFull = flag.Bool("reject-full-configuration", false,
 			"reject empty-key/full GetConfiguration while accepting targeted reads")
 		meterEvery = flag.Duration("meter-interval", 2*time.Second, "how often meter values are published")
+		exitOn     = flag.String("exit-on-change-configuration", "",
+			"exit without answering when asked to change this configuration key - a station that loses power or reboots in the middle of an update")
 	)
 	flag.Parse()
 
-	st := ocppsim.New(ocppsim.Config{
+	cfg := ocppsim.Config{
 		ID: *id, Connectors: *connectors,
 		Vendor: *vendor, Model: *model, Firmware: *firmware,
 		AmpsOnly: *ampsOnly, RejectFullConfiguration: *rejectFull,
 		MeterInterval: *meterEvery,
-	})
+	}
+	if *exitOn != "" {
+		cfg.BeforeChangeConfiguration = func(key string) {
+			if key == *exitOn {
+				log.Printf("vp-ocpp-sim %s: asked to change %s - exiting without an answer", *id, key)
+				os.Exit(3)
+			}
+		}
+	}
+	st := ocppsim.New(cfg)
 
 	// Retry the dial: the rig starts stations and the box in whatever order,
 	// and a station that gives up on the first refused connection would make

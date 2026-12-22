@@ -50,6 +50,7 @@ node --test nodered/*.test.js nodered/deye/*.test.js
 ./test/e2e-compose.sh
 ./test/e2e-ocpp.sh
 ./test/e2e-ocpp-industrie.sh
+./test/e2e-ocpp-messplan.sh
 ```
 
 Konfiguration: [`.env.example`](.env.example). `VP_DEV_*` ist nur für Entwicklung; Kundeninstallationen verwenden Enrollment und mTLS. Änderungen an Compose/Installer zusätzlich mit den Install-/Update-Selbstchecks prüfen.

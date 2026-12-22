@@ -55,6 +55,10 @@ type Config struct {
 	// CompositeError makes the station answer GetCompositeSchedule with this
 	// OCPP error code instead, for a fault that is not a missing feature.
 	CompositeError ocpp.ErrorCode
+	// BeforeChangeConfiguration runs before the station takes a
+	// ChangeConfiguration of the key. The rig uses it to let a station die in
+	// the middle of a configuration update, before it answered.
+	BeforeChangeConfiguration func(key string)
 	// Now is the clock (injectable, so a rig can compress time).
 	Now func() time.Time
 }
@@ -533,6 +537,9 @@ func (s *Station) OnGetConfiguration(r *core.GetConfigurationRequest) (*core.Get
 }
 
 func (s *Station) OnChangeConfiguration(r *core.ChangeConfigurationRequest) (*core.ChangeConfigurationConfirmation, error) {
+	if s.cfg.BeforeChangeConfiguration != nil {
+		s.cfg.BeforeChangeConfiguration(r.Key)
+	}
 	s.answerLate()
 	s.count("ChangeConfiguration")
 	s.count("ChangeConfiguration:" + r.Key)

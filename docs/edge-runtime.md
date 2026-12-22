@@ -133,6 +133,7 @@ Web `8484`, Node-RED-Editor `1881` und OCPP `8887` gehören ins Kundennetz. Der 
 - `test/e2e-compose.sh`: vollständiger Simulatorpfad.
 - `test/e2e-ocpp.sh`: OCPP-Protokoll, Budget und Ausfallverhalten.
 - `test/e2e-ocpp-industrie.sh`: OCPP-Probe für Edge Industrie (verbinden, einrichten, begrenzen, rücklesen, wieder verbinden) gegen eine simulierte Ladesäule.
+- `test/e2e-ocpp-messplan.sh`: OCPP-Messpunkte auf Edge Light und Edge Industrie, wenn die Ladesäule mitten in der Messkonfiguration wegfällt: die Revision bleibt ohne Ergebnis, das nächste Verbinden bestätigt sie, und die Messwerte kommen in der Cloud an.
 - `edge-light/test/tageswechsel-probe.sh`: Tag und Uhrzeit der Anlage auf jeder Box-Art (mipsle in OpenWrt 25.12.5, ARMv7 in BusyBox, Docker-Box in Alpine), ohne Zonendatenbank des Geräts: Verbraucher-Zähler und Schreibbudget wechseln um Mitternacht Berlin, der Go-Zwilling der Deye-Steuerung trifft die Node-RED-Vektoren mit Zeiten in UTC.
 - [OTA-Soak](../edge-app/test/ota-soak/README.md): unterbrochene Updates und Rücknahme.
 
