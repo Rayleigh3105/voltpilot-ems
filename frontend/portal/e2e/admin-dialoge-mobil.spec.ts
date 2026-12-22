@@ -21,8 +21,8 @@ async function feldUntereinander(page: Page, feld: Locator) {
 for (const breite of [390, 1440]) {
   test(`${breite} px: „Fernwartung öffnen“ - „Grund *“ steht unter seiner Beschriftung in voller Breite`, async ({ page }) => {
     await page.setViewportSize({ width: breite, height: breite < 720 ? 844 : 900 });
-    await page.goto('/e2e/fernwartung.html');
-    await page.getByTestId('fw-boxen').locator('tr').filter({ hasText: 'edge-k7m2xq3' }).getByRole('button', { name: 'Fenster öffnen' }).click();
+    await page.goto('/e2e/fernwartung.html?ansicht=box&box=edge-k7m2xq3');
+    await page.getByTestId('fw-karte').getByRole('button', { name: 'Fenster öffnen' }).click();
     const dialog = page.getByRole('dialog');
     await expect(dialog).toBeVisible();
     const feld = dialog.locator('label.vp-field', { hasText: 'Grund' });

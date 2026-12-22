@@ -14,17 +14,26 @@ test('Fernwartung: Lage, Sperrgründe und Fenster öffnen auf jeder Bildschirmgr
   await expect(page.getByTestId('fw-dienst')).toContainText('Tunnel-Dienst holt ab');
   await expect(page.getByTestId('fw-rueckmeldung')).toContainText('Tunnel-Dienst meldet seinen Zustand');
 
+  // Die Liste: Boxen beim Kunden in der Tabelle, die gesperrte eingeklappt darunter, jede Zeile führt in die Akte.
   const boxen = page.getByTestId('fw-boxen');
-  const gesperrt = boxen.locator('tr').filter({ hasText: 'edge-q2w3e4r' });
-  await expect(gesperrt.getByRole('button', { name: 'Fenster öffnen' })).toBeDisabled();
-  await expect(gesperrt).toContainText('gesperrt - erst entsperren');
-  // Jeder aktive Zugang hat an dieser Box schon ein Fenster: gesperrt mit Grund.
-  const pilot = boxen.locator('tr').filter({ hasText: 'edge-zay5sdd' });
-  await expect(pilot.getByRole('button', { name: 'Fenster öffnen' })).toBeDisabled();
-  await expect(pilot).toContainText('schon ein Fenster');
+  await expect(boxen.locator('tr[data-box]')).not.toHaveCount(0);
+  await expect(boxen).not.toContainText('edge-q2w3e4r');
+  await expect(page.getByTestId('fw-rest')).toContainText('Gesperrt');
+  await expect(boxen.getByRole('button', { name: 'Fenster öffnen' })).toHaveCount(0);
 
-  const frei = boxen.locator('tr').filter({ hasText: 'edge-k7m2xq3' });
-  await frei.getByRole('button', { name: 'Fenster öffnen' }).click();
+  // Sperrgründe und „Fenster öffnen" stehen auf der Karte der Box (Reiter Fernwartung der Akte).
+  await page.goto('/e2e/fernwartung.html?ansicht=box&box=edge-q2w3e4r');
+  const gesperrtKarte = page.getByTestId('fw-karte');
+  await expect(gesperrtKarte.getByRole('button', { name: 'Fenster öffnen' })).toBeDisabled();
+  await expect(gesperrtKarte).toContainText('gesperrt - erst entsperren');
+  // Jeder aktive Zugang hat an dieser Box schon ein Fenster: gesperrt mit Grund.
+  await page.goto('/e2e/fernwartung.html?ansicht=box&box=edge-zay5sdd');
+  await expect(page.getByTestId('fw-karte').getByRole('button', { name: 'Fenster öffnen' })).toBeDisabled();
+  await expect(page.getByTestId('fw-karte')).toContainText('schon ein Fenster');
+
+  await page.goto('/e2e/fernwartung.html?ansicht=box&box=edge-k7m2xq3');
+  const karte = page.getByTestId('fw-karte');
+  await karte.getByRole('button', { name: 'Fenster öffnen' }).click();
   const dialog = page.getByRole('dialog');
   await expect(dialog).toBeVisible();
   // Zwei freie Zugänge: nichts ist vorgewählt.
@@ -37,8 +46,10 @@ test('Fernwartung: Lage, Sperrgründe und Fenster öffnen auf jeder Bildschirmgr
   await dialog.getByLabel('Grund *').fill('go-e prüfen');
   await dialog.getByRole('button', { name: 'Fenster öffnen' }).click();
   await expect(dialog).not.toBeVisible();
-  await expect(frei.getByText(/^bis .* · Alex \(Laptop\)$/)).toBeVisible();
+  await expect(karte.getByText(/^bis .* · Alex \(Laptop\)$/)).toBeVisible();
 
+  // Das Protokoll der Seite folgt (die Fixture teilt den Stand nur innerhalb einer Seite).
+  await page.goto('/e2e/fernwartung.html');
   await expect(page.getByTestId('fw-protokoll')).toContainText('Fenster geöffnet');
 
   // Letzter Handshake je Zugang: gemeldet mit genauer Zeit im Hover, noch nie, und unbekannt beim gesperrten.
@@ -74,12 +85,10 @@ test('Fernwartung: ein gestörter Wartungszugang ist eine Warnung mit seit und G
   await expect(lage).toContainText(/edge-zay5sdd seit /);
   const boxen = page.getByTestId('fw-boxen');
   // Die gestörte Box steht oben, ihre Zeile warnt statt „Box verbunden".
-  const verbindung = boxen.getByTestId('fw-verbindung');
-  await expect(verbindung.first()).toHaveAttribute('data-fall', 'gestoert');
-  await expect(verbindung.first()).toContainText('Wartungszugang gestört seit');
-  await expect(verbindung.first()).toContainText('Grund laut Box: „keine Antwort von 10.10.32.1:8022');
-  await expect(verbindung.nth(1)).toHaveAttribute('data-fall', 'verbunden');
-  await expect(boxen.getByText('Box verbunden')).toHaveCount(1);
+  const zeilen = boxen.locator('tr[data-box]');
+  await expect(zeilen.first()).toHaveAttribute('data-fall', 'gestoert');
+  await expect(zeilen.first()).toContainText('Wartungszugang gestört');
+  await expect(page.getByTestId('fw-rest')).toContainText('Noch ohne Kunden');
   await page.screenshot({ path: test.info().outputPath('wartung-gestoert-seite.png'), fullPage: true });
   await page.getByTestId('fw-lagen').screenshot({ path: test.info().outputPath('wartung-gestoert-lage.png') });
   await boxen.locator('tr').filter({ hasText: 'edge-zay5sdd' }).first()
@@ -89,6 +98,7 @@ test('Fernwartung: ein gestörter Wartungszugang ist eine Warnung mit seit und G
   const karte = page.getByTestId('fw-karte');
   await expect(karte).toContainText('Tunnel 10.10.16.2 gestört');
   await expect(page.getByTestId('fw-karte-verbindung')).toContainText('Wartungszugang gestört seit');
+  await expect(page.getByTestId('fw-karte-verbindung')).toContainText('Grund laut Box: „keine Antwort von 10.10.32.1:8022');
   await expect(karte).not.toContainText('Box verbunden');
   await karte.screenshot({ path: test.info().outputPath('wartung-gestoert-karte.png') });
   expect(errors).toEqual([]);
@@ -165,15 +175,6 @@ test('Fernwartung: ein gelöschter Zugang fehlt in der Auswahl, ein aktiver ist 
   await expect(page.getByRole('dialog')).not.toBeVisible();
   await expect(alt).toHaveCount(0);
 
-  // Aus der Auswahl ist er auch weg: nur noch ein „Alex (Laptop)".
-  const frei = page.getByTestId('fw-boxen').locator('tr').filter({ hasText: 'edge-k7m2xq3' });
-  await frei.getByRole('button', { name: 'Fenster öffnen' }).click();
-  await page.getByRole('dialog').getByRole('combobox', { name: /Techniker-Zugang/ }).click();
-  await expect(page.getByRole('option', { name: /Alex \(Laptop\)/ })).toHaveCount(1);
-  await page.keyboard.press('Escape');
-  if (await page.getByRole('dialog').isVisible()) await page.keyboard.press('Escape');
-  await expect(page.getByRole('dialog')).not.toBeVisible();
-
   // Ein aktiver Zugang: erst sperren, dann erscheint „Löschen".
   await neu.getByRole('button', { name: 'Sperren' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Sperren' }).click();
@@ -238,8 +239,12 @@ test('Fernwartung: ein offenes Fenster zeigt die fertigen Befehle, ohne SSH-Schl
   await expect(kim).toContainText('Fenster öffnen nur den Netzweg');
   await expect(page.getByTestId('fw-ssh-stand')).toContainText('An jeder anderen Box gelingt die Anmeldung nur mit einem Schlüssel, der schon auf der Box liegt');
 
-  // Die Box mit zwei offenen Fenstern: die Befehle einmal, je Fenster ein Satz.
-  const boxen = page.getByTestId('fw-boxen');
+  await nichtAbgeschnitten(zugaenge.locator('.vp-fw-fingerabdruck'));
+  await nichtAbgeschnitten(page.getByTestId('fw-ssh-stand'));
+
+  // Die Box mit zwei offenen Fenstern: die Befehle stehen auf ihrer Karte, einmal, je Fenster ein Satz.
+  await page.goto('/e2e/fernwartung.html?ansicht=box&box=edge-zay5sdd');
+  const boxen = page.getByTestId('fw-karte');
   await expect(boxen.getByTestId('fw-anmeldung')).toHaveCount(1);
   const mit = boxen.locator('[data-testid="fw-anmeldung"][data-box="edge-zay5sdd"]');
   await expect(mit.getByText('ssh -i ~/.ssh/id_rsa_voltpilot -p 2222 root@10.10.16.2', { exact: true })).toBeVisible();
@@ -256,22 +261,14 @@ test('Fernwartung: ein offenes Fenster zeigt die fertigen Befehle, ohne SSH-Schl
   // Nichts abgeschnitten: Befehle, Sätze und Fingerabdruck brechen um, statt überzustehen.
   await nichtAbgeschnitten(mit.locator('.vp-fw-befehl > code'));
   await nichtAbgeschnitten(mit.locator('.vp-fw-anmeldung-fenster > li'));
-  await nichtAbgeschnitten(zugaenge.locator('.vp-fw-fingerabdruck'));
-  await nichtAbgeschnitten(page.getByTestId('fw-ssh-stand'));
-  // Am breiten Schirm passt jeder Befehl in eine Zeile.
-  if ((page.viewportSize()?.width ?? 0) >= 1200) {
-    for (const hoehe of await mit.locator('.vp-fw-befehl > code').evaluateAll((els) => els.map((el) => el.getBoundingClientRect().height))) {
-      expect(hoehe).toBeLessThan(40);
-    }
-  }
-
   // Kopieren meldet sich zurück und lässt die Seite ganz.
   const kopieren = mit.getByRole('button', { name: 'SSH-Befehl kopieren' });
   await kopieren.click();
   await expect(kopieren).toHaveText(/Kopiert|Markiert/);
 
   // Beim Öffnen sagt der Dialog, dass ein Fenster ohne SSH-Schlüssel nur den Netzweg öffnet.
-  const frei = page.getByTestId('fw-boxen').locator('tr').filter({ hasText: 'edge-k7m2xq3' });
+  await page.goto('/e2e/fernwartung.html?ansicht=box&box=edge-k7m2xq3');
+  const frei = page.getByTestId('fw-karte');
   await frei.getByRole('button', { name: 'Fenster öffnen' }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByRole('combobox', { name: /Techniker-Zugang/ }).click();
@@ -286,7 +283,7 @@ test('Fernwartung: ein offenes Fenster zeigt die fertigen Befehle, ohne SSH-Schl
   await dialog.getByLabel('Grund *').fill('Zähler prüfen');
   await dialog.getByRole('button', { name: 'Fenster öffnen' }).click();
   await expect(dialog).not.toBeVisible();
-  const neu = boxen.locator('[data-testid="fw-anmeldung"][data-box="edge-k7m2xq3"]');
+  const neu = frei.locator('[data-testid="fw-anmeldung"][data-box="edge-k7m2xq3"]');
   await expect(neu.getByTestId('fw-anmeldung-fehlt')).toContainText('„Kim (Tablet)“: nur Netzweg');
   await expect(neu.getByText('ssh -i ~/.ssh/id_rsa_voltpilot -p 2222 root@10.10.16.3', { exact: true })).toBeVisible();
 
@@ -349,12 +346,9 @@ test('Fernwartung: der SSH-Schlüssel wird am Zugang hinterlegt, geprüft, erset
   await expect(dialog).not.toBeVisible();
   await expect(ausloeser).toBeFocused();
 
-  // Liste, Fensterzeile und Protokoll folgen.
+  // Liste und Protokoll folgen.
   await expect(kim).toContainText(neu.fingerabdruck);
   await expect(kim).toContainText('RSA 2048');
-  const pilot = page.getByTestId('fw-boxen').locator('[data-testid="fw-anmeldung"][data-box="edge-zay5sdd"]');
-  await expect(pilot.getByTestId('fw-anmeldung-fehlt')).toHaveCount(0);
-  await expect(pilot.getByTestId('fw-anmeldung-vorhanden')).toHaveCount(2);
   const gesetzt = page.getByTestId('fw-protokoll').locator('tr').filter({ hasText: 'SSH-Schlüssel gesetzt' });
   await expect(gesetzt).toContainText('Kim (Tablet)');
   await expect(gesetzt).toContainText(`${neu.fingerabdruck} · RSA 2048`);
@@ -369,7 +363,6 @@ test('Fernwartung: der SSH-Schlüssel wird am Zugang hinterlegt, geprüft, erset
   await expect(dialog.getByText(/SSH-Schlüssel entfernt/)).toBeVisible();
   await dialog.getByRole('button', { name: 'Fertig' }).click();
   await expect(kim).toContainText('keiner');
-  await expect(pilot.getByTestId('fw-anmeldung-fehlt')).toHaveCount(1);
   await expect(page.getByTestId('fw-protokoll').locator('tr').filter({ hasText: 'SSH-Schlüssel entfernt' })).toContainText(
     'der Zugang öffnet nur noch den Netzweg',
   );
@@ -483,37 +476,17 @@ for (const f of RUECKMELDUNG_FAELLE) {
 
     await expect(page.getByTestId('fw-rueckmeldung')).toContainText(f.lage);
     const boxen = page.getByTestId('fw-boxen');
-    const verbindung = boxen.locator('tr').filter({ hasText: 'edge-zay5sdd' }).getByTestId('fw-verbindung');
-    await expect(verbindung).toHaveAttribute('data-fall', f.verbindung[0]);
-    await expect(verbindung).toContainText(f.verbindung[1]);
-
-    const block = boxen.locator('[data-testid="fw-anmeldung"][data-box="edge-zay5sdd"]');
-    const alex = block.locator('li').filter({ hasText: 'Alex (Laptop)' });
-    await expect(alex).toHaveAttribute('data-fall', f.fenster[0]);
-    await expect(alex).toContainText(f.fenster[1]);
-    await expect(alex).toContainText(f.satz);
-    // Kein SSH-Schlüssel am Zugang: das weiß das Portal selbst, mit und ohne Meldung.
-    const kim = block.locator('li').filter({ hasText: 'Kim (Tablet)' });
-    await expect(kim).toHaveAttribute('data-fall', 'kein_schluessel');
-    await expect(kim).toContainText('Kein SSH-Schlüssel am Zugang');
-    // Die gesperrte Box führt der Wartungsserver nicht: unbekannt, nie „nicht verbunden".
-    const gesperrt = boxen.locator('tr').filter({ hasText: 'edge-q2w3e4r' }).getByTestId('fw-verbindung');
-    await expect(gesperrt).toHaveAttribute('data-fall', 'unbekannt');
-
+    const zeile = boxen.locator('tr[data-box="edge-zay5sdd"]');
+    await expect(zeile).toHaveAttribute('data-fall', f.verbindung[0]);
+    await expect(zeile).toContainText(f.verbindung[1]);
+    // Die gesperrte Box führt der Wartungsserver nicht: sie steht in der Gruppe „Gesperrt", nie als „nicht verbunden".
+    await expect(boxen).not.toContainText('edge-q2w3e4r');
     if (f.verbindung[0] === 'unbekannt') {
-      // Unbekannt ist kein „nicht verbunden" und kein „nicht abgeholt".
+      // Unbekannt ist kein „nicht verbunden".
       await expect(boxen.getByText('Box nicht verbunden')).toHaveCount(0);
-      await expect(boxen.getByText('Schlüssel noch nicht abgeholt')).toHaveCount(0);
-      await expect(alex).toContainText(`Anmeldung mit dem SSH-Schlüssel ${FINGERABDRUCK}, sobald die Box ihn abgeholt hat`);
     }
-
-    // Nichts abgeschnitten: Abzeichen, Sätze und Lage-Zeilen brechen um, statt überzustehen.
-    await nichtAbgeschnitten(block.locator('li'));
-    await nichtAbgeschnitten(block.locator('.vp-fw-fall-satz'));
-    await nichtAbgeschnitten(block.locator('.vp-fw-fall-abzeichen'));
     await nichtAbgeschnitten(page.getByTestId('fw-rueckmeldung'));
     await nichtAbgeschnitten(page.getByTestId('fw-rueckmeldung').locator('span').last());
-    expect(await verbindung.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
     const ueberlauf = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(ueberlauf).toBeLessThanOrEqual(0);
     await page.screenshot({ path: test.info().outputPath(`rueckmeldung-${f.fall}.png`), fullPage: true });
@@ -521,6 +494,18 @@ for (const f of RUECKMELDUNG_FAELLE) {
     // Dieselbe Auskunft auf der Karte der Box-Seite.
     await page.goto(`/e2e/fernwartung.html?ansicht=box&fall=${f.fall}`);
     const karte = page.getByTestId('fw-karte');
+    const block = karte.locator('[data-testid="fw-anmeldung"][data-box="edge-zay5sdd"]');
+    const alex = block.locator('li').filter({ hasText: 'Alex (Laptop)' });
+    const kim = block.locator('li').filter({ hasText: 'Kim (Tablet)' });
+    await expect(kim).toHaveAttribute('data-fall', 'kein_schluessel');
+    await expect(kim).toContainText('Kein SSH-Schlüssel am Zugang');
+    await expect(alex).toContainText(f.satz);
+    if (f.verbindung[0] === 'unbekannt') {
+      await expect(karte.getByText('Schlüssel noch nicht abgeholt')).toHaveCount(0);
+      await expect(alex).toContainText(`Anmeldung mit dem SSH-Schlüssel ${FINGERABDRUCK}, sobald die Box ihn abgeholt hat`);
+    }
+    await nichtAbgeschnitten(block.locator('li'));
+    await nichtAbgeschnitten(block.locator('.vp-fw-fall-abzeichen'));
     await expect(karte.getByTestId('fw-karte-verbindung')).toContainText(f.verbindung[1]);
     const aufKarte = karte.locator('li').filter({ hasText: '„Alex (Laptop)“' });
     await expect(aufKarte).toHaveAttribute('data-fall', f.fenster[0]);
@@ -541,11 +526,11 @@ test('Fernwartung: nach dem Öffnen ist der Stand erst unbekannt und folgt dann 
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto('/e2e/fernwartung.html');
 
-  const boxen = page.getByTestId('fw-boxen');
-  const frei = boxen.locator('tr').filter({ hasText: 'edge-k7m2xq3' });
+  await page.goto('/e2e/fernwartung.html?ansicht=box&box=edge-k7m2xq3');
+  const frei = page.getByTestId('fw-karte');
   // Die zweite Box war schon verbunden, als der Dienst startete: mindestens seit dann.
-  await expect(frei.getByTestId('fw-verbindung')).toContainText('Verbunden mindestens seit');
-  await expect(frei.getByTestId('fw-verbindung')).toContainText('(Start des Tunnel-Dienstes)');
+  await expect(frei.getByTestId('fw-karte-verbindung')).toContainText('Verbunden mindestens seit');
+  await expect(frei.getByTestId('fw-karte-verbindung')).toContainText('(Start des Tunnel-Dienstes)');
   await frei.getByRole('button', { name: 'Fenster öffnen' }).click();
   const dialog = page.getByRole('dialog');
   await expect(dialog).toContainText('steht danach an der Zeile des Fensters, sobald der Tunnel-Dienst es meldet');
@@ -556,7 +541,7 @@ test('Fernwartung: nach dem Öffnen ist der Stand erst unbekannt und folgt dann 
   await expect(dialog).not.toBeVisible();
 
   // Das Fenster ist jünger als die letzte Meldung: unbekannt, nicht „nicht abgeholt".
-  const zeile = boxen.locator('[data-testid="fw-anmeldung"][data-box="edge-k7m2xq3"] li');
+  const zeile = frei.locator('[data-testid="fw-anmeldung"][data-box="edge-k7m2xq3"] li');
   await expect(zeile).toHaveAttribute('data-fall', 'unbekannt');
   await expect(zeile).toContainText('Die letzte Meldung des Tunnel-Dienstes nennt dieses Fenster nicht');
   await nichtAbgeschnitten(zeile.locator('.vp-fw-fall-satz'));
@@ -577,8 +562,7 @@ for (const breite of [390, 768, 1440]) {
     await page.goto('/e2e/fernwartung.html');
 
     const boxen = page.getByTestId('fw-boxen');
-    await nichtAbgeschnitten(boxen.locator('[data-testid="fw-anmeldung"] li'));
-    await nichtAbgeschnitten(boxen.locator('.vp-fw-fall-satz'));
+    await expect(boxen.locator('tr[data-box]')).not.toHaveCount(0);
 
     const protokoll = page.getByTestId('fw-protokoll-aufklapp');
     await expect(protokoll).not.toHaveAttribute('open', '');

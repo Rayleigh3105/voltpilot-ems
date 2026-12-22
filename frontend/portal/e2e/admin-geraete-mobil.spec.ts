@@ -57,7 +57,7 @@ test('390 px: die vier Geräte-Reiter passen in die Breite', async ({ page }) =>
   await expect(reiter.getByRole('tab', { name: 'Fernwartung' })).toBeInViewport({ ratio: 1 });
 });
 
-test('390 px: der Kopf der Geräteakte - Zustand vorn, Stand dabei, Knöpfe in einer Reihe', async ({ page }) => {
+test('390 px: der Kopf der Geräteakte - Zustand vorn, Stand dabei, nur das Menü darunter', async ({ page }) => {
   await page.setViewportSize(PHONE);
   await page.goto('/e2e/box-updates.html#');
   await page.getByRole('button', { name: 'Geräte', exact: true }).click();
@@ -73,9 +73,7 @@ test('390 px: der Kopf der Geräteakte - Zustand vorn, Stand dabei, Knöpfe in e
   expect(mass.zustand.top).toBeLessThanOrEqual(mass.stand.top + 1);
   expect(mass.status.height, 'Zustand + Stand höchstens zwei Zeilen').toBeLessThan(64);
   for (const k of mass.knoepfe) expect(k.top, 'Knöpfe unter dem Zustand').toBeGreaterThanOrEqual(mass.status.bottom - 1);
-  expect(mass.knoepfe.length).toBeGreaterThanOrEqual(2);
-  const oben = mass.knoepfe.map((k) => Math.round(k.top));
-  expect(Math.max(...oben) - Math.min(...oben), 'die Knöpfe stehen in einer Reihe').toBeLessThan(6);
+  expect(mass.knoepfe.length, 'Fernwartung öffnen und Aktualisieren sind aus dem Kopf; das Menü bleibt').toBe(1);
   await keinUeberlauf(page);
 });
 

@@ -334,7 +334,7 @@ Object.assign(adminApi, {
 /** Die Karte der Box-Seite (Plattform-Sicht) allein, wie sie unter „Technik & Diagnose" steht. */
 function BoxKarte() {
   return <main style={{ maxWidth: 760, margin: '0 auto', padding: 'var(--vp-space-4)' }} data-testid="fixture-box-karte">
-    <FernwartungKarte edgeRef="edge-zay5sdd" />
+    <FernwartungKarte edgeRef={parameter.get('box') ?? 'edge-zay5sdd'} />
   </main>;
 }
 
