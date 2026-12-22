@@ -38,10 +38,12 @@ const (
 	// ocppTickInterval is how often the allocation is recomputed AND the live
 	// profiles are refreshed.
 	//
-	// ⚠ It must stay comfortably below csms.TxProfileDuration: every tick
-	// re-arms the dead man's switch, so the ratio between the two IS the
-	// number of consecutive missed ticks a charging vehicle survives before it
-	// drops to the safe default. 20 s against 120 s = six.
+	// ⚠ It must stay comfortably below csms.TxProfileDuration: a profile is
+	// written again once 100 s or less of its 120 s validity is left
+	// (csms.txRefreshMargin), that is on every tick, so the ratio of the two
+	// is still the number of consecutive missed ticks a charging vehicle
+	// survives before it drops to the safe default. 20 s against 120 s = five
+	// to six.
 	ocppTickInterval = 20 * time.Second
 	// ocppReadbackInterval bounds how often ONE connector is asked what it
 	// will actually do. The readback is evidence, not control, so it runs on a

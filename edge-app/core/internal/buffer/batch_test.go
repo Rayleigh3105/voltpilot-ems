@@ -12,7 +12,9 @@ import (
 
 func appendEntities(t *testing.T, b *Buffer, n int) {
 	t.Helper()
-	base := time.Date(2026, 12, 18, 10, 0, 0, 0, time.UTC)
+	// Inside the 48 h retention horizon whenever the test runs: a fixed date
+	// made the segment eviction drop the entries once two days had passed.
+	base := time.Now().UTC().Add(-time.Hour).Truncate(time.Second)
 	for i := 0; i < n; i++ {
 		if _, err := b.AppendEntity(fmt.Sprintf("dev-%d", i), base.Add(time.Duration(i)*time.Second),
 			map[string]float64{"power_kw": float64(i)}); err != nil {

@@ -18,7 +18,7 @@ import (
 //	ChargePointMaxProfile  — a permanent hard cap for the whole station
 //	TxDefaultProfile       — a permanent, SAFE per-connector default
 //	TxProfile              — the LIVE allocation, with a SHORT duration,
-//	                         refreshed every few seconds
+//	                         rewritten when it changes or runs short
 //
 // If the box dies, the TxProfile expires ON THE STATION and it falls back to
 // the TxDefaultProfile all by itself. Nothing of ours has to work for that —
@@ -47,8 +47,8 @@ func TxProfileID(connectorID int) int { return profileIDTxBase + connectorID }
 // TxProfileDuration is how long a live allocation stays valid on the station
 // without a refresh. It is the LENGTH OF THE FUSE: too short and a lost packet
 // throttles a customer's car, too long and a dead box keeps a big allocation
-// standing. 120 s against the ~15-30 s refresh cadence gives four missed
-// refreshes of head room.
+// standing. A profile is rewritten once txRefreshMargin or less of it is
+// left, so the head room after the last write stays at least 100 s.
 const TxProfileDuration = 120 * time.Second
 
 // ChargingProfile is one profile in plain types.

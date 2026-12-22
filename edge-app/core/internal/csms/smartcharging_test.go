@@ -1002,3 +1002,43 @@ func TestUpdateKeepsWhatItIsNotToldAbout(t *testing.T) {
 	}
 	_ = fmt.Sprint()
 }
+
+// After a refused call the next good call with the same limit is WRITTEN
+// again (not skipped as unchanged), so the connector's command status shows
+// the station's answer and not the earlier failure.
+func TestAGoodCallAfterAFailureIsWrittenAgain(t *testing.T) {
+	s, endpoint := startServer(t, "SAEULE-1")
+	_, st := connectStation(t, s, endpoint, "SAEULE-1", time.Now)
+	if err := s.Commission(ctx5(t), "SAEULE-1", 240, 15, 0); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.ApplyLimit(ctx5(t), "SAEULE-1", 1, 4711, 11); err != nil {
+		t.Fatal(err)
+	}
+	st.mu.Lock()
+	writes := st.setCalls
+	st.mu.Unlock()
+	if err := s.ApplyLimit(ctx5(t), "SAEULE-1", 1, 4711, 11); err != nil {
+		t.Fatal(err)
+	}
+	st.mu.Lock()
+	if st.setCalls != writes {
+		t.Fatalf("an unchanged limit was written again: %d -> %d", writes, st.setCalls)
+	}
+	st.mu.Unlock()
+	if err := s.ApplyLimit(ctx5(t), "SAEULE-1", 1, 4711, -1); err == nil {
+		t.Fatal("an invalid limit must fail")
+	}
+	if err := s.ApplyLimit(ctx5(t), "SAEULE-1", 1, 4711, 11); err != nil {
+		t.Fatal(err)
+	}
+	st.mu.Lock()
+	if st.setCalls != writes+1 {
+		t.Fatalf("the good call after a failure must be written: %d -> %d", writes, st.setCalls)
+	}
+	st.mu.Unlock()
+	c, _ := s.Snapshot().ChargerByID("SAEULE-1")
+	if con := c.ConnectorByID(1); con == nil || con.CommandStatus != "Accepted" {
+		t.Fatalf("command status: %+v", con)
+	}
+}

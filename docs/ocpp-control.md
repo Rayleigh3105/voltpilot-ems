@@ -68,16 +68,20 @@ und am Mandanten-Umschalter der Plattform. `SetChargingProfile` und
   (Sicherheitsprofil, Höchstgrenze) wieder, ohne Nullgrenze und ohne erneut die
   Karten-Schlüssel zu senden.
 - Das Live-Profil eines Steckers wird nur geschrieben, wenn es sich ändert, nach
-  einem Neuverbinden oder wenn seine Restgültigkeit unter die Hälfte der 120 s
-  (mindestens 45 s) fällt; der Totmannschalter bleibt unverändert. Eine Säule, die
-  `GetCompositeSchedule` mit `NotImplemented` beantwortet (go-e V4), wird dazu nicht
-  mehr gefragt; der Rücklesestand sagt „wird nicht unterstützt“ statt „Keine
-  Antwort“. Das Journal nennt beim Ereignis `Disconnected` den Grund
-  (`reason`: `timeout`, `peer_closed`, `peer_close_code`, `ping_write_failed`,
-  `write_failed`, `box_closed`), und ein abgewiesener zweiter Socket derselben
-  Kennung steht als `ConnectionRefused` (`duplicate`). Die WebSocket-Bibliothek
-  meldet den Close-Code nur für ungewöhnliche Codes; `peer_closed` und `timeout`
-  sind aus der Stille abgeleitet.
+  einem Neuverbinden oder einem Fehler oder wenn von seinen 120 s nur noch 100 s oder weniger
+  übrig sind (höchstens einmal je 20-s-Takt, nicht mehr bei jedem MeterValues-Signal).
+  Der Totmannschalter bleibt unverändert: das Profil läuft spätestens 120 s nach dem
+  letzten Schreiben ab, und der Säule bleiben nach dem letzten Takt mindestens 100 s.
+  Eine Säule, die `GetCompositeSchedule` mit `NotImplemented` beantwortet (go-e V4),
+  wird dazu nicht mehr gefragt, solange Box und Firmware/Seriennummer der Säule
+  gleich bleiben; der Rücklesestand sagt „wird nicht unterstützt“ statt „Keine
+  Antwort“. Das Journal nennt beim Ereignis `Disconnected` einen vermuteten Grund
+  (`reason`: `timeout`, `peer_closed`, `box_closed`). Die Bibliothek meldet nur
+  ungewöhnliche Close-Codes und Schreibfehler; sie stehen als eigenes Ereignis
+  `ConnectionError` (`peer_close_code` nur mit Zahl, `ping_write_failed`,
+  `write_failed`), ein abgewiesener zweiter Socket derselben Kennung als
+  `ConnectionRefused` (`duplicate`). `timeout` und `peer_closed` sind aus der
+  Zeit seit der letzten OCPP-Nachricht abgeleitet, nicht aus Pongs.
 - Ampere-Profile werden mit erklärter Spannung und Phasen auf 0,1 A abgerundet.
   Phasenbudgets werden konservativ und fest auf die erklärten Stecker aufgeteilt,
   einschließlich getrennter Säulen. Es gibt keine dynamische Umverteilung zwischen

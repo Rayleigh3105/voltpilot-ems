@@ -138,7 +138,7 @@ func (s *Server) Commission(ctx context.Context, chargerID string, maxKw, defaul
 	// Take ownership of the entire profile stack under a temporary zero cap.
 	// Old foreign IDs, connector-specific defaults and higher Tx stacks must
 	// not survive commissioning and defeat the 120-second fallback later.
-	// Once per station boot: behind it the stack holds only our own profiles.
+	// Once per takeover (stackStillOurs): behind it the stack holds only our own profiles.
 	if !owned {
 		guard := maximum
 		guard.LimitKw, guard.LimitA = 0, 0
@@ -343,13 +343,20 @@ func (s *Server) ApplyLimit(ctx context.Context, chargerID string, connectorID, 
 // An unchanged profile is NOT written again on every call: the executor ticks
 // every 20 s and every MeterValues wakes it, which on a go-e was about 550
 // identical writes an hour. It is written again when anything in it changed,
-// after a reconnect, and once its remaining validity falls below
-// txRefreshMargin - so the station always holds a profile that expires at
-// most TxProfileDuration after the box's last word, and the dead man's
-// switch is exactly as before.
+// after a reconnect or a failure, and once its remaining validity falls below
+// txRefreshMargin. The station thus never holds a profile that expires later
+// than TxProfileDuration after the box's last write, and a box that goes
+// silent leaves it at least 100 s of validity, as on every tick before.
 func (s *Server) ApplyLimitPhases(ctx context.Context, chargerID string, connectorID, transactionID int, limitKw float64, phases int) error {
 	s.profileMu.Lock()
 	defer s.profileMu.Unlock()
+	sentKey := fmt.Sprintf("%s#%d", chargerID, connectorID)
+	// Whatever fails below, the next good call writes again: a skip would
+	// leave this failure standing as the connector's command status.
+	s.mu.Lock()
+	last, hadLast := s.txSent[sentKey]
+	delete(s.txSent, sentKey)
+	s.mu.Unlock()
 	t, err := s.liveTransport(chargerID)
 	if err != nil {
 		s.recordCommand(chargerID, connectorID, nil, err.Error())
@@ -377,31 +384,27 @@ func (s *Server) ApplyLimitPhases(ctx context.Context, chargerID string, connect
 		s.recordCommand(chargerID, connectorID, nil, err.Error())
 		return err
 	}
-	sentKey := fmt.Sprintf("%s#%d", chargerID, connectorID)
 	now := s.opts.Now()
 	s.mu.Lock()
 	var connection time.Time
 	if c, ok := s.chargers[chargerID]; ok {
 		connection = c.ConnectedAt
 	}
-	last, hadLast := s.txSent[sentKey]
 	s.mu.Unlock()
 	if hadLast && last.stillHolds(p, connection, now) {
+		s.mu.Lock()
+		s.txSent[sentKey] = last
+		s.mu.Unlock()
 		return nil
 	}
 	status, err := t.setChargingProfile(ctx, chargerID, connectorID, p)
 	if err != nil {
-		s.mu.Lock()
-		delete(s.txSent, sentKey)
-		s.mu.Unlock()
 		s.recordCommand(chargerID, connectorID, nil, "Keine Antwort der Ladesäule: "+err.Error())
 		return err
 	}
 	s.mu.Lock()
 	if status == "Accepted" {
 		s.txSent[sentKey] = txSent{profile: p, connectedAt: connection, expiresAt: now.Add(p.Duration)}
-	} else {
-		delete(s.txSent, sentKey)
 	}
 	s.mu.Unlock()
 	kw := p.LimitKw
@@ -470,7 +473,7 @@ func (s *Server) ReadBack(ctx context.Context, chargerID string, connectorID int
 		s.mu.Lock()
 		s.compositeUnsupported[chargerID] = identity
 		s.mu.Unlock()
-		s.log.Info("Ladesäule kann ihren Ladeplan nicht zurückmelden (GetCompositeSchedule nicht unterstützt) — die Rückfrage entfällt",
+		s.log.Info("Ladesäule kann ihren Ladeplan nicht zurückmelden (GetCompositeSchedule nicht unterstützt), die Rückfrage entfällt",
 			"charge_point_id", chargerID)
 		s.recordReadback(chargerID, connectorID, CompositeSchedule{}, ReadbackUnknown, readbackNotSupported)
 		return CompositeSchedule{}, ReadbackUnknown, nil
@@ -635,18 +638,20 @@ type txSent struct {
 	expiresAt   time.Time
 }
 
-// txRefreshFloor is the least remaining validity at which an unchanged
-// profile is still left alone. It must exceed the executor's 20 s tick plus
-// the time a write takes, or the profile could lapse between two looks.
-const txRefreshFloor = 45 * time.Second
+// txRefreshMargin is the remaining validity at or below which an unchanged
+// profile is written again. With the executor's 20 s tick and the 120 s
+// duration that is once per tick (a fresh write has 120 s left, the next look
+// 100 s), which keeps the station's ride-through after the last write at 100 s
+// as before; what is saved are the writes the MeterValues wakes caused between
+// ticks. A profile of 100 s or less is always written.
+const txRefreshMargin = 100 * time.Second
 
 // stillHolds reports whether the station already holds exactly this profile
 // with enough validity left to skip a write: the same command on the same
-// connection, and the remaining time beyond max(half its length, the floor).
+// connection, and more than txRefreshMargin of it remaining.
 func (t txSent) stillHolds(p ChargingProfile, connectedAt, now time.Time) bool {
-	if !t.profile.SameAs(p) || !t.connectedAt.Equal(connectedAt) || p.Duration <= txRefreshFloor {
+	if !t.profile.SameAs(p) || !t.connectedAt.Equal(connectedAt) || p.Duration <= txRefreshMargin {
 		return false
 	}
-	margin := max(p.Duration/2, txRefreshFloor)
-	return t.expiresAt.Sub(now) > margin
+	return t.expiresAt.Sub(now) > txRefreshMargin
 }

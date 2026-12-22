@@ -70,7 +70,11 @@ func TestAGoeV4OnBothBoxTypesIsNotSetUpOverAndOverAgain(t *testing.T) {
 				t.Fatalf("first set-up sent the authorization keys %d times, want 1", st.Count(authKey))
 			}
 
+			fallbacks := func() (int, int) {
+				return st.Count("SetChargingProfile:" + ocppsim.PurposeTxDefault), st.Count("SetChargingProfile:" + ocppsim.PurposeMax)
+			}
 			for i := 0; i < 5; i++ {
+				defaults0, max0 := fallbacks()
 				before := a.ocpp.srv.Snapshot()
 				c0, _ := before.ChargerByID("GOE")
 				st.Drop()
@@ -85,6 +89,9 @@ func TestAGoeV4OnBothBoxTypesIsNotSetUpOverAndOverAgain(t *testing.T) {
 					c, _ := a.ocpp.srv.Snapshot().ChargerByID("GOE")
 					return commissioned() && c.CommissionedAt.After(c0.CommissionedAt)
 				})
+				if d, m := fallbacks(); d <= defaults0 || m <= max0 {
+					t.Fatalf("reconnect %d: the fallback (%d->%d) and the maximum (%d->%d) must be installed again", i+1, defaults0, d, max0, m)
+				}
 			}
 			if n := st.ZeroCaps(); n != 1 {
 				t.Fatalf("5 reconnects with a BootNotification each: %d zero caps, want 1", n)
@@ -92,10 +99,6 @@ func TestAGoeV4OnBothBoxTypesIsNotSetUpOverAndOverAgain(t *testing.T) {
 			if n := st.Count(authKey); n != 1 {
 				t.Fatalf("5 reconnects sent the authorization keys %d times in total, want 1", n)
 			}
-			if findProfileSoft(st, ocppsim.PurposeTxDefault) <= 0 || findProfileSoft(st, ocppsim.PurposeMax) <= 0 {
-				t.Fatalf("the fallback and the maximum must be installed behind every reconnect: %+v", st.Profiles())
-			}
-
 			// A new firmware is another station behind the same ID: the stack is taken again.
 			st.Drop()
 			waitUntil(t, "the CSMS saw the socket drop", func() bool { c, _ := a.ocpp.srv.Snapshot().ChargerByID("GOE"); return !c.Connected })
@@ -147,22 +150,49 @@ func TestAnUnchangedLimitIsNotWrittenOnEveryTick(t *testing.T) {
 }
 
 // S5: a go-e answers GetCompositeSchedule with NotImplemented. The box asks
-// once, then stops, and the surface says the readback is not supported
-// instead of "Keine Antwort".
+// once, keeps that across a reconnect, asks again only for new firmware, and
+// the surface says the readback is not supported instead of "Keine Antwort".
 func TestANotImplementedReadbackIsAskedOnceAndNamed(t *testing.T) {
-	a, st := goeRigWith(t, false, nil, ocppsim.GoEV4("GOE"))
-	sunStep(t, a, st, 0.5, 7.5)
-	for i := 0; i < 4; i++ {
-		_, verdict, err := a.ocpp.srv.ReadBack(context.Background(), "GOE", 1)
-		if err != nil || verdict != csms.ReadbackUnknown {
-			t.Fatalf("readback %d: verdict %q err %v", i, verdict, err)
-		}
-	}
-	if n := st.Count("GetCompositeSchedule"); n != 1 {
-		t.Fatalf("GetCompositeSchedule asked %d times, want once", n)
-	}
-	con := goeView(t, a)
-	if !strings.Contains(con.ReadbackNote, "nicht unterstützt") || strings.Contains(con.ReadbackNote, "Keine Antwort") {
-		t.Fatalf("the note must say the readback is not supported: %q", con.ReadbackNote)
+	for _, art := range []string{geraetesuche.BoxArtEdgeLight, geraetesuche.BoxArtEdgeIndustrie} {
+		t.Run(art, func(t *testing.T) {
+			a, st := goeRigWith(t, false, func(c *config.Config) { c.BoxArt = art }, ocppsim.GoEV4("GOE"))
+			sunStep(t, a, st, 0.5, 7.5)
+			ask := func() {
+				for i := 0; i < 3; i++ {
+					_, verdict, err := a.ocpp.srv.ReadBack(context.Background(), "GOE", 1)
+					if err != nil || verdict != csms.ReadbackUnknown {
+						t.Fatalf("readback: verdict %q err %v", verdict, err)
+					}
+				}
+			}
+			ask()
+			if n := st.Count("GetCompositeSchedule"); n != 1 {
+				t.Fatalf("GetCompositeSchedule asked %d times, want once", n)
+			}
+			note := goeView(t, a).ReadbackNote
+			if !strings.Contains(note, "nicht unterstützt") || strings.Contains(note, "Keine Antwort") {
+				t.Fatalf("the note must say the readback is not supported: %q", note)
+			}
+			redial := func() {
+				st.Drop()
+				waitUntil(t, "the CSMS saw the socket drop", func() bool { c, _ := a.ocpp.srv.Snapshot().ChargerByID("GOE"); return !c.Connected })
+				for deadline := time.Now().Add(5 * time.Second); st.Connect(ocppEndpoint(a)) != nil; time.Sleep(20 * time.Millisecond) {
+					if time.Now().After(deadline) {
+						t.Fatal("redial failed")
+					}
+				}
+			}
+			redial()
+			ask()
+			if n := st.Count("GetCompositeSchedule"); n != 1 {
+				t.Fatalf("after a reconnect the box asked again (%d), want once in total", n)
+			}
+			st.Reboot("59.5")
+			redial()
+			ask()
+			if n := st.Count("GetCompositeSchedule"); n != 2 {
+				t.Fatalf("new firmware must be asked once more: %d, want 2", n)
+			}
+		})
 	}
 }

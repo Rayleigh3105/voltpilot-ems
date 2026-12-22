@@ -25,12 +25,15 @@ OCPP-Vokabular — sie ist bewusst duenn.
   Bewusst pessimistisch: ein nicht belegter Stecker an einer toten Saeule
   reserviert Leistung, die er nicht braucht, und das ist die richtige
   Richtung, in der man falsch liegt.
-- **⚠ Die Auffrischung ist BEDINGUNGSLOS.** Auch eine unveraenderte Grenze
-  wird jeden Takt neu geschrieben, denn es ist der SCHREIBVORGANG, der den
-  Totmann neu spannt. Das Verhaeltnis `ocppTickInterval : csms.TxProfileDuration`
-  (20 s : 120 s) IST die Zahl der verpassten Takte, die ein ladendes Fahrzeug
-  ueberlebt. Die Schonung gegen sinnloses Hin und Her passiert eine Schicht
-  hoeher, am WERT (`lastmgmt.Pacing`), nie am Schreibvorgang.
+- **⚠ Eine unveraenderte Grenze wird nur NACH BEDARF neu geschrieben.** Der
+  Executor ruft `ApplyLimitPhases` jeden Takt (20 s) auf, geschrieben wird,
+  wenn sich das Profil aendert, nach einem Neuverbinden, nach einem Fehler oder
+  wenn von der Restgueltigkeit nur noch `txRefreshMargin` (100 s von 120 s)
+  uebrig ist, also hoechstens einmal je Takt (go-e: vorher rund 550 gleiche
+  Schreibvorgaenge je Stunde, auch durch MeterValues-Signale zwischen den
+  Takten). Es ist der SCHREIBVORGANG, der den Totmann neu spannt: die Station
+  haelt nach dem letzten Schreiben hoechstens 120 s und mindestens 100 s. Die Schonung gegen
+  sinnloses Hin und Her am WERT bleibt eine Schicht hoeher (`lastmgmt.Pacing`).
 - **Das Sicherheitsprofil ist eine ANLAGEN-Groesse**, also wird bei jeder
   Aenderung der Steckerzahl (eine Saeule kommt dazu) JEDE Saeule neu
   eingerichtet. Der Fingerabdruck enthaelt zusaetzlich die
