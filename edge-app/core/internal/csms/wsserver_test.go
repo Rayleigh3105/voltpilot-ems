@@ -14,7 +14,7 @@ import (
 	"github.com/gorilla/websocket"
 )
 
-func dialStation(t *testing.T, s *Server, id string) *websocket.Conn {
+func dialRawSocket(t *testing.T, s *Server, id string) *websocket.Conn {
 	t.Helper()
 	snap := s.Snapshot()
 	conn, _, err := (&websocket.Dialer{Subprotocols: []string{"ocpp1.6"}}).Dial(
@@ -66,7 +66,7 @@ func TestStopWaitsForTheDisconnectBeforeTheJournalCloses(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(s.Stop)
-	dialStation(t, s, "BOXSTOP")
+	dialRawSocket(t, s, "BOXSTOP")
 
 	stall.Store(true)
 	s.Stop()
@@ -128,7 +128,7 @@ func TestPingsAndPongsWhileTheBoxClosesTheSocket(t *testing.T) {
 
 	var senders sync.WaitGroup
 	for _, id := range ids {
-		conn := dialStation(t, s, id)
+		conn := dialRawSocket(t, s, id)
 		senders.Add(1)
 		go func() {
 			defer senders.Done()
