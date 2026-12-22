@@ -12,7 +12,7 @@ Fallstricke stehen in [`edge-app/AGENTS.md`](edge-app/AGENTS.md)**; hier nur,
 was jede Session wissen muss:
 
 - **Vier Pakete:** `internal/csms` (OCPP 1.6J CSMS, `lorenzodonini/ocpp-go`
-  **MIT** in GENAU zwei Dateien gekapselt), `internal/lastmgmt` (die reine
+  **MIT** in diesem Paket gekapselt), `internal/lastmgmt` (die reine
   Verteilung + die Ausfall-Profil-Ableitung), `agent/ocpp.go` (der Executor),
   `internal/ocppsim` + `cmd/vp-ocpp-sim` (der Ladesäulen-Simulator).
 - **⚠ HERSTELLERNEUTRAL ist Konstruktion** (Konzept §0, VERBINDLICH): Identität
