@@ -14,8 +14,9 @@ import java.util.UUID;
  * und ohne Lücke ist innerhalb der Aufzeichnung bestätigt aus; vor {@code aufzeichnungSeit} ist nichts bekannt.
  * Die Energie ist ANGENOMMEN (kein Zähler): derselbe Tageszähler wie {@code stufeEnergieKwhHeute}, hier auf die
  * Abschnitte verteilt. Er zählt in UTC und beginnt nach einem Neustart neu; der Verlauf folgt ihm und markiert jeden
- * Sprung, also kann die Tagessumme in der Stunde nach der UTC-Mitternacht und nach einem Neustart von
- * {@code energieHeuteKwh} abweichen.
+ * Sprung. Die Tagessumme weicht von {@code energieHeuteKwh} ab: von der Berliner bis zur UTC-Mitternacht (eine Stunde im
+ * Winter, zwei im Sommer) zeigt die Box noch den Vortag, danach fehlt ihr, was der Stab in dieser Zeit heizte, und nach
+ * einem Neustart fehlt ihr, was davor lief - beides bis zum Ende des Berliner Tages.
  *
  * @param aufzeichnungSeit  erste Zeile des Verlaufs dieses Verbrauchers; null = noch nichts aufgezeichnet
  * @param phasenAnzahl      Ausgänge des Stabs (L1..Ln); {@code phasenKw} deren Nennleistung (null = unbekannt)

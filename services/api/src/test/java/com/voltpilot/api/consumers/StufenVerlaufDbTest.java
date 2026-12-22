@@ -501,6 +501,24 @@ class StufenVerlaufDbTest {
     }
 
     @Test
+    void schreibtDerLetzteHerzschlagVorDemSchweigenNochEineZeileLaeuftSieNichtAlsBestaetigtWeiter()
+            throws Exception {
+        Welt w = welt("Stufen Letzte Zeile");
+        minuetlich(w, "2026-12-22", "10:00", "10:02", List.of(0), "ueberschuss", 0);
+        beat(w, "2026-12-22T10:03:00Z", eintrag("running_optimized", null, List.of(0, 1), "ueberschuss", 180));
+
+        JsonNode tag = verlauf(w, Instant.parse("2026-12-22T10:30:00Z"), "").path("tage").get(0);
+        for (JsonNode a : tag.path("abschnitte")) {
+            assertThat(a.path("offen").asBoolean()).as("kein Abschnitt läuft bis jetzt weiter").isFalse();
+            assertThat(a.path("bis").asText()).isLessThanOrEqualTo("2026-12-22T10:03:00Z");
+        }
+        JsonNode luecke = tag.path("luecken").get(0);
+        assertThat(luecke.path("art").asText()).isEqualTo("box_still");
+        assertThat(luecke.path("von").asText()).isEqualTo("2026-12-22T10:03:00Z");
+        assertThat(luecke.path("offen").asBoolean()).isTrue();
+    }
+
+    @Test
     void einVergangenerTagBeiSchweigenderBoxEndetMitDemLetztenHerzschlagNichtMitMitternacht() throws Exception {
         Welt w = welt("Stufen Gestern");
         minuetlich(w, "2026-12-22", "10:00", "10:04", List.of(0), "ueberschuss", 0);

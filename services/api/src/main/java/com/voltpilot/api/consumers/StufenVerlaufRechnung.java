@@ -26,8 +26,10 @@ import java.util.TreeMap;
  * Herzschlags; die Energie eines Abschnitts ist die Differenz seines Endes und seines Beginns, der offene Abschnitt
  * endet im heutigen Wert der Box. Eine Zahl kommt hier nirgends aus einer eigenen kW-Annahme. Der Zähler der Box
  * zählt ihren Tag in UTC und beginnt bei jedem Neustart neu: der Verlauf folgt ihm und rechnet nie über einen
- * Sprung ({@code zaehler}-Zeile) - die Summe des heutigen Tages kann deshalb in der Stunde nach der UTC-Mitternacht
- * und nach einem Neustart von {@code stufe_energie_kwh_heute} abweichen.
+ * Sprung ({@code zaehler}-Zeile). Die Summe des heutigen Tages weicht deshalb von {@code stufe_energie_kwh_heute} ab:
+ * von der Berliner bis zur UTC-Mitternacht (eine Stunde im Winter, zwei im Sommer) zeigt die Box noch den Vortag, danach
+ * fehlt ihr, was der Stab in dieser Zeit heizte, und nach einem Neustart fehlt ihr, was davor lief - beides bis zum
+ * Ende des Berliner Tages.
  */
 public final class StufenVerlaufRechnung {
 
@@ -102,7 +104,7 @@ public final class StufenVerlaufRechnung {
             boolean beiJetzt = !jetzt.isBefore(von) && jetzt.isBefore(bis);
             Instant letzter = zuletzt == null || zuletzt.zeit() == null ? null : zuletzt.zeit();
             if (letzter != null && Duration.between(letzter, jetzt).compareTo(StufenVerlauf.LUECKE) > 0
-                    && letzter.isAfter(offenVon) && letzter.isBefore(ende)) {
+                    && !letzter.isBefore(offenVon) && letzter.isBefore(ende)) {
                 // Die Box schweigt: der Stand endet mit ihrem letzten Herzschlag, danach ist es eine Lücke - auch in
                 // einem vergangenen Fenster, offen nur, solange das Fenster bis jetzt reicht.
                 out.add(stueck(offen, offenVon, letzter, null, zuletzt.energieHeuteKwh(), false));

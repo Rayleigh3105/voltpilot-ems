@@ -159,4 +159,17 @@ class StufenVerlaufRechnungTest {
         assertThat(dto.vonMinute()).isEqualTo(23 * 60);
         assertThat(dto.bisMinute()).isEqualTo(1440);
     }
+
+    @Test
+    void einStandDessenZeileDerLetzteHerzschlagIstEndetDortUndEineLueckeFolgt() {
+        Row an = wechsel(1, "2026-12-22T10:03:00Z", List.of(1, 2), "sonne", "ueberschuss", "0.100");
+        Instant jetzt = utc("2026-12-22T10:30:00Z");
+        List<Stueck> s = StufenVerlaufRechnung.stuecke(null, List.of(an), TAG_VON, TAG_BIS, jetzt,
+                new Herzschlag(utc("2026-12-22T10:03:00Z"), new BigDecimal("0.100")));
+        assertThat(s).extracting(Stueck::art).containsExactly(Art.AKTIV, Art.BOX_STILL);
+        assertThat(s.get(0).offen()).isFalse();
+        assertThat(s.get(1).von()).isEqualTo(utc("2026-12-22T10:03:00Z"));
+        assertThat(s.get(1).offen()).isTrue();
+        assertThat(StufenVerlaufRechnung.zuschneiden(s.get(0), TAG_VON, TAG_BIS)).isNull();
+    }
 }
