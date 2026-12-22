@@ -34,7 +34,7 @@ public class GeraeteMeldungenService {
     static final Duration RUECKBLICK = Duration.ofDays(7);
     static final int VERLAUF_HOECHSTENS = 30;
 
-    /** {@code nicht_gelesen}: kein Wort im Messplan; {@code unbekannt}: kein gutes, frisches Wort; sonst {@code meldet} oder {@code keine}. */
+    /** {@code nicht_gelesen}: kein Wort im Messplan; {@code wartet_auf_box}: Wörter im Plan, aber noch keines von der Box angewendet; {@code unbekannt}: kein gutes, frisches Wort; sonst {@code meldet} oder {@code keine}. */
     public record Antwort(String status, Instant gelesenAm, List<Zeile> aktuell, List<Zeile> verlauf) {}
 
     /** Eine Meldung mit Zeitraum; {@code bis} ist {@code null}, solange sie anliegt. */
@@ -56,6 +56,19 @@ public class GeraeteMeldungenService {
     }
 
     public Antwort lesen(UUID deviceId, UUID entityId, Instant jetzt) {
+        return lesen(deviceId, entityId, jetzt, true);
+    }
+
+    /**
+     * Nur der heutige Stand aus den jüngsten Proben, ohne die Wechsel der sieben Tage: für die Zustandsquelle des
+     * Werte-Katalogs, die jeden Takt liest und weder Zeiträume noch Verlauf braucht ({@code von} ist dann die Zeit der
+     * Probe).
+     */
+    public Antwort lesenAktuell(UUID deviceId, UUID entityId, Instant jetzt) {
+        return lesen(deviceId, entityId, jetzt, false);
+    }
+
+    private Antwort lesen(UUID deviceId, UUID entityId, Instant jetzt, boolean mitVerlauf) {
         DeviceScope scope = selections.deviceScope(deviceId);
         if (scope == null) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Gerät nicht gefunden.");
@@ -65,10 +78,20 @@ public class GeraeteMeldungenService {
                 .map(MeasurementSelectionRepository.Row::pointKey)
                 .filter(k -> GeraeteStoerungVertrag.vertrag().wort(k) != null)
                 .collect(Collectors.toCollection(java.util.LinkedHashSet::new));
-        return auswerten(entityId, gewaehlt, proben.neueste(deviceId, entityId, gewaehlt),
-                proben.wechsel(deviceId, entityId, gewaehlt, jetzt.minus(RUECKBLICK)), jetzt);
+        List<Probe> neueste = proben.neueste(deviceId, entityId, gewaehlt);
+        // Die Box nimmt neue Wörter erst mit ihrem Update an und lehnt sie davor als unsupported_catalog ab; solange
+        // keines angewendet ist und keine Probe vorliegt, fehlt nichts, das Gerät wird nur noch nicht gelesen.
+        boolean keinesAngewendet = selections.current(deviceId).stream()
+                .filter(r -> r.enabled() && entityId.equals(r.entityId()) && gewaehlt.contains(r.pointKey()))
+                .noneMatch(r -> "applied".equals(r.applyStatus()) || "first_sample".equals(r.applyStatus()));
+        if (!gewaehlt.isEmpty() && neueste.isEmpty() && keinesAngewendet) {
+            return new Antwort("wartet_auf_box", null, List.of(), List.of());
+        }
+        return auswerten(entityId, gewaehlt, neueste,
+                mitVerlauf ? proben.wechsel(deviceId, entityId, gewaehlt, jetzt.minus(RUECKBLICK)) : null, jetzt);
     }
 
+    /** {@code wechsel == null}: nur der heutige Stand, {@code von} ist die Zeit der jüngsten Probe des Worts. */
     static Antwort auswerten(UUID entityId, Set<String> gewaehlt, List<Probe> neueste, List<Probe> wechsel,
             Instant jetzt) {
         if (gewaehlt.isEmpty()) {
@@ -94,7 +117,7 @@ public class GeraeteMeldungenService {
 
         List<Zeile> aktuell = new ArrayList<>();
         List<Zeile> verlauf = new ArrayList<>();
-        Map<String, List<Probe>> jeWort = wechsel.stream().collect(Collectors.groupingBy(Probe::punkt,
+        Map<String, List<Probe>> jeWort = (wechsel == null ? List.<Probe>of() : wechsel).stream().collect(Collectors.groupingBy(Probe::punkt,
                 LinkedHashMap::new, Collectors.toList()));
         for (String punkt : gewaehlt) {
             Wort wort = vertrag.wort(punkt);
@@ -123,6 +146,12 @@ public class GeraeteMeldungenService {
                 }
             }
             BigInteger heute = jetztWert.get(punkt);
+            if (wechsel == null && heute != null) {
+                Instant zeit = neueste.stream().filter(x -> x.punkt().equals(punkt)).findFirst().orElseThrow().zeit();
+                for (Meldung m : GeraeteStoerung.aktiv(wort, heute, tabelle)) {
+                    aktuell.add(zeile(entityId, wort, m, zeit, null, tabelle));
+                }
+            }
             for (var e : offen.entrySet()) {
                 Zeile z = zeile(entityId, wort, bekannt.get(e.getKey()), e.getValue(), null, tabelle);
                 if (heute != null) {

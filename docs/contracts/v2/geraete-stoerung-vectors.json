@@ -337,6 +337,13 @@
      "lage": "stoerung"
     }
    ]
+  },
+  {
+   "id": "sunspec-evtvnd2-nicht-implementiert",
+   "familie": "sunspec",
+   "wort": "evtvnd",
+   "wert": 4294967295,
+   "meldungen": []
   }
  ]
 }

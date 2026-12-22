@@ -193,7 +193,12 @@ class GeraeteStoerungDbTest {
 
         basisPunkt(w);
         abgleichen(w);
-        // Im Plan, aber noch keine Probe: unbekannt.
+        // Im Plan, aber von der Box noch nicht angewendet und ohne Probe: sie liest erst nach ihrem Update.
+        assertThat(als(w.tenant(), () -> meldungen.lesen(w.box(), w.wr(), jetzt)).status())
+                .isEqualTo("wartet_auf_box");
+        root.update("UPDATE device_measurement_selection SET apply_status = 'applied', applied_at = now() "
+                + "WHERE device_id = ? AND point_key LIKE '%.state.device-%'", w.box());
+        // Angewendet, aber noch keine Probe: unbekannt.
         assertThat(als(w.tenant(), () -> meldungen.lesen(w.box(), w.wr(), jetzt)).status()).isEqualTo("unbekannt");
 
         // Deye: Alarm Bit 3 (Zähler) kam vor 20 Minuten und ging vor 10 wieder; Fehler Bit 63 liegt seit 5 Minuten an.

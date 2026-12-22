@@ -26,13 +26,13 @@ export interface GeraetMeldungZeile {
 }
 
 export interface GeraetMeldetAntwort {
-  status: 'nicht_gelesen' | 'unbekannt' | 'keine' | 'meldet';
+  status: 'nicht_gelesen' | 'wartet_auf_box' | 'unbekannt' | 'keine' | 'meldet';
   gelesenAm: string | null;
   aktuell: GeraetMeldungZeile[];
   verlauf: GeraetMeldungZeile[];
 }
 
-export type GeraetMeldetTon = 'ok' | 'warn' | 'stoerung' | 'unbekannt';
+export type GeraetMeldetTon = 'ok' | 'warn' | 'stoerung' | 'unbekannt' | 'wartet';
 
 export interface GeraetMeldetSicht {
   ton: GeraetMeldetTon;
@@ -50,7 +50,18 @@ export function geraetMeldetSicht(antworten: readonly GeraetMeldetAntwort[], jet
   if (gelesen.length === 0) return null;
   const aktuell = gelesen.flatMap((a) => a.aktuell);
   const verlauf = gelesen.flatMap((a) => a.verlauf).sort((a, b) => b.von.localeCompare(a.von));
-  const unbekannt = gelesen.some((a) => a.status === 'unbekannt');
+  const wartet = gelesen.filter((a) => a.status === 'wartet_auf_box').length;
+  if (wartet === gelesen.length) {
+    return {
+      ton: 'wartet',
+      status: 'Noch keine Meldungen',
+      satz: 'Die Box liest die Meldungen des Wechselrichters mit ihrem nächsten Update.',
+      aktuell: [],
+      verlauf: [],
+      gelesenAm: null,
+    };
+  }
+  const unbekannt = gelesen.some((a) => a.status === 'unbekannt' || a.status === 'wartet_auf_box');
   const stamps = gelesen.map((a) => a.gelesenAm).filter((x): x is string => Boolean(x)).sort();
   const gelesenAm = stamps.length > 0 ? stamps[stamps.length - 1] : null;
 

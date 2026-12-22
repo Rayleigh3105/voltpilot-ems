@@ -1644,7 +1644,7 @@
       "zeit": 0,
       "apply": {
        "revision": 13,
-       "catalog_version": "2026.12.18.1",
+       "catalog_version": "2026.12.22.1",
        "selections": [
         {
          "point_key": "ocpp.1_6.metervalues.energy.active.import.register.context[*].format[*].phase[*].location[*].unit[*]",
@@ -1704,7 +1704,7 @@
       "zeit": 2000,
       "apply": {
        "revision": 14,
-       "catalog_version": "2026.12.18.1",
+       "catalog_version": "2026.12.22.1",
        "selections": [
         {
          "point_key": "ocpp.1_6.metervalues.energy.active.import.register.context[*].format[*].phase[*].location[*].unit[*]",
@@ -1760,7 +1760,7 @@
       {
        "topic": "edge/measurements/samples",
        "payload": {
-        "catalog_version": "2026.12.18.1",
+        "catalog_version": "2026.12.22.1",
         "observed_at": "2026-11-20T08:00:03.000Z",
         "samples": [
          {
@@ -1843,7 +1843,7 @@
       {
        "topic": "edge/measurements/samples",
        "payload": {
-        "catalog_version": "2026.12.18.1",
+        "catalog_version": "2026.12.22.1",
         "observed_at": "2026-11-20T08:01:05.000Z",
         "samples": [
          {

@@ -2110,6 +2110,36 @@ paths:
               schema: { $ref: "#/components/schemas/MeasurementSelectionState" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { description: Gerät oder Komponente nicht gefunden (RLS). }
+  /api/v1/devices/{deviceId}/geraet-meldet:
+    get:
+      tags: [measurements]
+      summary: Was der Wechselrichter einer Komponente über seine Stör- und Zustandswörter meldet.
+      description: >
+        Die Karte "Das Gerät meldet" (docs/contracts/v2/geraete-stoerung.md). Nur lesend; Recht
+        `messwerte.ansehen`. `status`: `nicht_gelesen` (die Box liest kein Wort), `wartet_auf_box` (Wörter im Plan, noch keines von der
+        Box angewendet, bis zu ihrem nächsten Update), `unbekannt`
+        (kein gutes, frisches Wort und nichts, was anliegt), `keine` (alle Wörter gut und frisch,
+        nichts liegt an), `meldet`. Unbekannt ist nie "keine". `aktuell` liegt jetzt an, `verlauf` sind die
+        Meldungen der letzten sieben Tage (höchstens 30, neueste zuerst). Ein Code ohne Tabelleneintrag
+        trägt `titel`, `ursache` und `schritt` als null.
+      parameters:
+        - name: deviceId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: entityId
+          in: query
+          required: true
+          schema: { type: string, format: uuid }
+          description: Die Komponente (measurement_point) dieses Geräts.
+      responses:
+        "200":
+          description: Der Stand der Komponente.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/GeraetMeldet" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { description: Gerät nicht gefunden oder eines anderen Mandanten (RLS). }
   /api/v1/devices/{deviceId}/measurement-selection/catalog:
     get:
       tags: [measurements]
@@ -22048,6 +22078,31 @@ components:
         application/json:
           schema: { $ref: "#/components/schemas/EinstellungFehler" }
   schemas:
+    GeraetMeldet:
+      type: object
+      required: [status, aktuell, verlauf]
+      properties:
+        status: { type: string, enum: [nicht_gelesen, wartet_auf_box, unbekannt, keine, meldet] }
+        gelesenAm: { type: [string, "null"], format: date-time, description: Die jüngste Probe eines Worts. }
+        aktuell: { type: array, items: { $ref: "#/components/schemas/GeraetMeldung" } }
+        verlauf: { type: array, items: { $ref: "#/components/schemas/GeraetMeldung" } }
+    GeraetMeldung:
+      type: object
+      required: [entityId, familie, wort, wortAnzeige, code, lage, herkunft, von]
+      properties:
+        entityId: { type: string, format: uuid }
+        familie: { type: string, enum: [deye, sunspec, kostal, kaco, huawei] }
+        wort: { type: string }
+        wortAnzeige: { type: string }
+        code: { type: integer }
+        titel: { type: [string, "null"] }
+        ursache: { type: [string, "null"] }
+        schritt: { type: [string, "null"] }
+        lage: { type: string, enum: [ok, hinweis, stoerung] }
+        herstellertext: { type: [string, "null"] }
+        herkunft: { type: string, description: Woher die Übersetzung stammt. }
+        von: { type: string, format: date-time }
+        bis: { type: [string, "null"], format: date-time, description: null solange die Meldung anliegt. }
     SteuerlogikText:
       type: object
       required: [text]

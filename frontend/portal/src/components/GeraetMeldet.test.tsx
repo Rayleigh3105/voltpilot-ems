@@ -69,6 +69,20 @@ describe('geraetMeldetSicht', () => {
   });
 });
 
+describe('Wörter im Plan, Box noch ohne Update (Teil geraet-stoerungen, Antwort des Betreibers auf die Frage F5)', () => {
+  it('sagt in einem kleinen Satz, dass die Box die Meldungen mit ihrem nächsten Update liest, nie „Stand unbekannt“', () => {
+    const sicht = geraetMeldetSicht([antwort({ status: 'wartet_auf_box', gelesenAm: null })], JETZT)!;
+    expect(sicht.ton).toBe('wartet');
+    expect(sicht.satz).toBe('Die Box liest die Meldungen des Wechselrichters mit ihrem nächsten Update.');
+    expect(sicht.status).not.toMatch(/unbekannt|Keine Störung/);
+  });
+
+  it('mit einer weiteren Komponente, die schon liest, bleibt der Stand unbekannt statt in Ordnung', () => {
+    const sicht = geraetMeldetSicht([antwort({ status: 'wartet_auf_box', gelesenAm: null }), antwort({})], JETZT)!;
+    expect(sicht.ton).toBe('unbekannt');
+  });
+});
+
 describe('zeitraumText', () => {
   it('nennt Tag und Uhrzeiten wie im Entwurf', () => {
     expect(zeitraumText({ von: lokal(13, 2), bis: lokal(13, 9) })).toBe('Sa 13.06. · 13:02 bis 13:09 Uhr');
@@ -111,8 +125,8 @@ describe('Karte „Das Gerät meldet“', () => {
 });
 
 describe('useGeraetMeldet', () => {
-  function Probe({ jetzt }: { jetzt: Date }) {
-    const sicht = useGeraetMeldet('box-1', [WR], jetzt);
+  function Probe({ jetzt, ids = [WR] }: { jetzt: Date; ids?: string[] }) {
+    const sicht = useGeraetMeldet('box-1', ids, jetzt);
     return <p data-testid="p">{sicht === undefined ? 'lädt' : sicht === null ? 'keine Karte' : sicht.status}</p>;
   }
 
@@ -120,6 +134,17 @@ describe('useGeraetMeldet', () => {
     vi.spyOn(api, 'geraetMeldet').mockRejectedValue(new Error('500'));
     render(<Probe jetzt={JETZT} />);
     await waitFor(() => expect(screen.getByTestId('p').textContent).toBe('keine Karte'));
+  });
+
+  it('fragt eine Komponente, die zwei Aspekte teilen (Hybrid-Wechselrichter), nur einmal und zeigt jede Meldung einmal', async () => {
+    const spy = vi.spyOn(api, 'geraetMeldet').mockResolvedValue(antwort({ status: 'meldet', aktuell: [zeile({ bis: null })] }));
+    function Liste() {
+      const sicht = useGeraetMeldet('box-1', [WR, WR], JETZT);
+      return <p data-testid="n">{sicht ? sicht.aktuell.length : 'lädt'}</p>;
+    }
+    render(<Liste />);
+    await waitFor(() => expect(screen.getByTestId('n').textContent).toBe('1'));
+    expect(spy).toHaveBeenCalledTimes(1);
   });
 
   it('liest die Antwort der Komponente', async () => {

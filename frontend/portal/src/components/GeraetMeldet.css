@@ -30,6 +30,7 @@
 .vp-gm-status.is-stoerung { color: var(--vp-danger-ink, #8a1f1f); }
 .vp-gm-status.is-stoerung .vp-gm-punkt { background: var(--vp-danger-ink, #8a1f1f); }
 .vp-gm-status.is-unbekannt { color: var(--vp-text-muted, #4a5568); }
+.vp-gm-status.is-wartet { color: var(--vp-text-muted, #4a5568); font-size: var(--vp-fs-sm, 0.875rem); font-weight: 500; }
 
 .vp-gm-text {
   margin: 0 0 6px;

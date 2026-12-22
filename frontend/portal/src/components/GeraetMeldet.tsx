@@ -19,7 +19,8 @@ import './GeraetMeldet.css';
 export function useGeraetMeldet(deviceId: string | null | undefined, entityIds: readonly string[], jetzt?: Date):
   GeraetMeldetSicht | null | undefined {
   const [sicht, setSicht] = useState<GeraetMeldetSicht | null | undefined>(undefined);
-  const schluessel = entityIds.join(',');
+  // Haupt- und PV-Aspekt eines Hybrid-Wechselrichters teilen eine entityId: eine Abfrage je Komponente, nicht je Aspekt.
+  const schluessel = [...new Set(entityIds)].join(',');
   useEffect(() => {
     let aktiv = true;
     setSicht(undefined);

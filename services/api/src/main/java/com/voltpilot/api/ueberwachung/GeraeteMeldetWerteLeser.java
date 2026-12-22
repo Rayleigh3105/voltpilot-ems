@@ -45,11 +45,11 @@ public class GeraeteMeldetWerteLeser implements WerteLeser {
         Instant juengste = null;
         List<String> titel = new java.util.ArrayList<>();
         for (GeraeteMeldungenRepository.Komponente k : komponenten.komponenten(bezug.id(), familien)) {
-            GeraeteMeldungenService.Antwort a = meldungen.lesen(k.deviceId(), k.entityId(), jetzt);
+            GeraeteMeldungenService.Antwort a = meldungen.lesenAktuell(k.deviceId(), k.entityId(), jetzt);
             if ("nicht_gelesen".equals(a.status())) {
                 continue;
             }
-            if ("unbekannt".equals(a.status())) {
+            if ("unbekannt".equals(a.status()) || "wartet_auf_box".equals(a.status())) {
                 alleGelesen = false;
                 continue;
             }
