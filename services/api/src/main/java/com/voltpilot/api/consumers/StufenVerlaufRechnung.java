@@ -25,9 +25,9 @@ import java.util.TreeMap;
  * <p><b>Energie ist eine Rechnung.</b> Die Zeilen tragen den Tagesstand {@code stufe_energie_kwh_heute} ihres
  * Herzschlags; die Energie eines Abschnitts ist die Differenz seines Endes und seines Beginns, der offene Abschnitt
  * endet im heutigen Wert der Box. Eine Zahl kommt hier nirgends aus einer eigenen kW-Annahme. Der Zähler der Box
- * zählt ihren Tag in UTC und beginnt bei jedem Neustart neu: der Verlauf folgt ihm und rechnet nie über einen
- * Sprung ({@code zaehler}-Zeile). Die Summe des heutigen Tages weicht deshalb von {@code stufe_energie_kwh_heute} ab:
- * von der Berliner bis zur UTC-Mitternacht (eine Stunde im Winter, zwei im Sommer) zeigt die Box noch den Vortag, danach
+ * zählt ihren Tag bei Boxen ohne die Umstellung auf den Berliner Tag in UTC und beginnt bei jedem Neustart neu: der Verlauf folgt ihm und rechnet nie über einen
+ * Sprung ({@code zaehler}-Zeile). Die Summe des heutigen Tages weicht deshalb nach jedem Neustart und bei einer UTC-Box von
+ * {@code stufe_energie_kwh_heute} ab; bei einer UTC-Box gilt: von der Berliner bis zur UTC-Mitternacht (eine Stunde im Winter, zwei im Sommer) zeigt die Box noch den Vortag, danach
  * fehlt ihr, was der Stab in dieser Zeit heizte, und nach einem Neustart fehlt ihr, was davor lief - beides bis zum
  * Ende des Berliner Tages.
  */

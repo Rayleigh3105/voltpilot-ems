@@ -11933,7 +11933,8 @@ paths:
         Auslieferung. `tag` ist der letzte Tag des Fensters (Standard heute);
         Tage sind Berliner Kalendertage, Intervalle minutengenau halboffen.
         Die Energie folgt dem Tageszähler `stufe_energie_kwh_heute` der Box
-        (UTC-Tag, Neustart setzt zurück). Die Tagessumme weicht davon ab:
+        (UTC-Tag bei Boxen vor der Umstellung auf den Berliner Tag, Neustart
+        setzt zurück). Die Tagessumme weicht davon bei einer UTC-Box ab:
         von der Berliner bis zur UTC-Mitternacht (1 h im Winter, 2 h im
         Sommer) zeigt die Box noch den Vortag, danach fehlt ihr, was der Stab
         in dieser Zeit heizte, und nach einem Neustart fehlt ihr, was davor

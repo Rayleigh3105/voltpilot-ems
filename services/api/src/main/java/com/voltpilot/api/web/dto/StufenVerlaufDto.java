@@ -13,8 +13,8 @@ import java.util.UUID;
  * Rücklesung oder schweigt die Box, steht das in {@code luecken} - eine Lücke ist nie "aus". Alles ohne Abschnitt
  * und ohne Lücke ist innerhalb der Aufzeichnung bestätigt aus; vor {@code aufzeichnungSeit} ist nichts bekannt.
  * Die Energie ist ANGENOMMEN (kein Zähler): derselbe Tageszähler wie {@code stufeEnergieKwhHeute}, hier auf die
- * Abschnitte verteilt. Er zählt in UTC und beginnt nach einem Neustart neu; der Verlauf folgt ihm und markiert jeden
- * Sprung. Die Tagessumme weicht von {@code energieHeuteKwh} ab: von der Berliner bis zur UTC-Mitternacht (eine Stunde im
+ * Abschnitte verteilt. Er zählt bei Boxen ohne die Umstellung auf den Berliner Tag in UTC und beginnt nach einem Neustart neu; der Verlauf folgt ihm und markiert jeden
+ * Sprung. Die Tagessumme weicht nach jedem Neustart und bei einer UTC-Box von {@code energieHeuteKwh} ab; bei einer UTC-Box gilt: von der Berliner bis zur UTC-Mitternacht (eine Stunde im
  * Winter, zwei im Sommer) zeigt die Box noch den Vortag, danach fehlt ihr, was der Stab in dieser Zeit heizte, und nach
  * einem Neustart fehlt ihr, was davor lief - beides bis zum Ende des Berliner Tages.
  *
