@@ -166,8 +166,8 @@
       }
     },
     {
-      "name": "missing-circuit-reservation",
-      "valid": false,
+      "name": "wiring-without-circuit-limits",
+      "valid": true,
       "policy": {
         "revision": 1,
         "authorization": {

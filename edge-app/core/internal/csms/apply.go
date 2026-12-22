@@ -40,9 +40,13 @@ func (s *Server) onConnect(id string) {
 		c.LastSeen = now
 		reconcile = s.measurementDesired.Revision > 0
 	}
+	retry := s.refusedPolicy != nil
 	s.mu.Unlock()
 	if !ok {
 		return
+	}
+	if retry {
+		go s.retryRefusedPolicy()
 	}
 	s.log.Info("Ladesäule verbunden", "charge_point_id", id)
 	s.journal.RecordConnection(id, "Connected", now)
@@ -160,9 +164,13 @@ func (s *Server) onStatus(id string, connectorID int, status, errorCode string, 
 			}
 		}
 	}
+	retry := ok && s.refusedPolicy != nil
 	s.mu.Unlock()
 	if ok {
 		s.notifyChanged()
+	}
+	if retry {
+		go s.retryRefusedPolicy()
 	}
 }
 

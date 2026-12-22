@@ -29,6 +29,8 @@ public final class OcppWiring {
      * Nennleistung gebunden.
      */
     private static final double OVERSHOOT = 1.01;
+    /** Der Vorschlag für eine einphasige Säule geht nicht über 32 A (die übliche Obergrenze je Phase). */
+    private static final double MAX_ONE_PHASE_PREFILL_A = 32.0;
 
     private OcppWiring() {}
 
@@ -67,7 +69,8 @@ public final class OcppWiring {
                 throw new IllegalArgumentException(
                         "Ohne Nennleistung lässt sich der Höchststrom nicht vorbelegen - bitte Höchststrom oder Nennleistung angeben.");
             }
-            current = ceiling;
+            // Einphasig ergäbe die Nennleistung eines 11-kW-Geräts 47,8 A - keine Wallbox liefert das je Phase.
+            current = phases.size() == 1 ? Math.min(ceiling, MAX_ONE_PHASE_PREFILL_A) : ceiling;
         } else {
             current = asked;
             if (rated && current * voltage * phases.size() > ratedKw * 1000 * OVERSHOOT) {
@@ -104,10 +107,10 @@ public final class OcppWiring {
     }
 
     /**
-     * Nimmt alles einer Kennung aus dem Dokument (Verdrahtung, Begrenzungen, einen Prüflauf). Bleibt keine
-     * Verdrahtung übrig, gehen auch die Phasengrenzen: sie schützen einen Stromkreis, an dem niemand mehr hängt.
+     * Nimmt alles einer Kennung aus dem Dokument (Verdrahtung, Begrenzungen, einen Prüflauf). Die Phasengrenzen
+     * bleiben: der Stromkreis gehört dem Elektriker und ändert sich nur unter Technik.
      *
-     * @return das Gemerkte ({@code electrical} und {@code phase_limits_a} von vorher) oder null, wenn die Kennung
+     * @return das Gemerkte ({@code electrical} von vorher) oder null, wenn die Kennung
      *         keine Verdrahtung hatte (dann bleibt das Dokument unverändert)
      */
     public static ObjectNode remove(ObjectNode doc, String chargePointId) {
@@ -116,58 +119,74 @@ public final class OcppWiring {
         }
         ObjectNode memory = JSON.createObjectNode();
         ArrayNode mine = memory.putArray("electrical");
-        ArrayNode kept = JSON.createArrayNode();
         for (JsonNode e : doc.path("electrical")) {
-            (chargePointId.equals(e.path("charge_point_id").asText()) ? mine : kept).add(e);
-        }
-        memory.set("phase_limits_a", doc.path("phase_limits_a").deepCopy());
-        doc.set("electrical", kept);
-        if (kept.isEmpty()) {
-            doc.putArray("phase_limits_a");
-        }
-        for (String field : List.of("limits")) {
-            ArrayNode rest = JSON.createArrayNode();
-            for (JsonNode l : doc.path(field)) {
-                if (!chargePointId.equals(l.path("charge_point_id").asText())) {
-                    rest.add(l);
-                }
+            if (chargePointId.equals(e.path("charge_point_id").asText())) {
+                mine.add(e.deepCopy());
             }
-            doc.set(field, rest);
         }
-        if (doc.hasNonNull("test") && chargePointId.equals(doc.path("test").path("charge_point_id").asText())) {
-            doc.remove("test");
-        }
+        strip(doc, chargePointId);
         return memory;
     }
 
     /**
-     * Setzt die Verdrahtung einer Kennung (ersetzt ihre bisherigen Zeilen). Fehlen Phasengrenzen im Dokument,
-     * bekommen sie {@code fallbackLimits} (das Gemerkte), sonst den Höchststrom - der Stromkreis trägt dann
-     * genau die eine Wallbox.
+     * Nimmt alle Zeilen einer Kennung aus dem Dokument, auch wenn sie keine Verdrahtung mehr hat (Begrenzungen
+     * und Prüflauf allein).
+     *
+     * @return ob sich etwas änderte
      */
-    public static void put(ObjectNode doc, String chargePointId, List<ObjectNode> entries, JsonNode fallbackLimits) {
+    public static boolean strip(ObjectNode doc, String chargePointId) {
+        boolean changed = false;
+        ArrayNode kept = JSON.createArrayNode();
+        for (JsonNode e : doc.path("electrical")) {
+            if (chargePointId.equals(e.path("charge_point_id").asText())) {
+                changed = true;
+            } else {
+                kept.add(e);
+            }
+        }
+        doc.set("electrical", kept);
+        ArrayNode rest = JSON.createArrayNode();
+        for (JsonNode l : doc.path("limits")) {
+            if (chargePointId.equals(l.path("charge_point_id").asText())) {
+                changed = true;
+            } else {
+                rest.add(l);
+            }
+        }
+        doc.set("limits", rest);
+        if (doc.hasNonNull("test") && chargePointId.equals(doc.path("test").path("charge_point_id").asText())) {
+            doc.remove("test");
+            changed = true;
+        }
+        return changed;
+    }
+
+    /**
+     * Setzt die Verdrahtung einer Kennung (ersetzt ihre bisherigen Zeilen). Phasengrenzen schreibt sie nie: ein
+     * Dokument ohne sie gilt je Säule mit deren Höchststrom.
+     */
+    public static void put(ObjectNode doc, String chargePointId, List<ObjectNode> entries) {
         ArrayNode all = JSON.createArrayNode();
+        java.util.Set<Integer> switching = new java.util.HashSet<>();
         for (JsonNode e : doc.path("electrical")) {
             if (!chargePointId.equals(e.path("charge_point_id").asText())) {
                 all.add(e);
+            } else if (e.path("phase_switching").asBoolean(false)) {
+                switching.add(e.path("connector_id").asInt());
             }
         }
-        double max = 0;
+        // Die Phasenumschaltung ist eine Eigenschaft der Wallbox, nicht der Eingabe: wer nur Spannung oder Strom
+        // ändert, schaltet sie nicht aus. Sie gilt nur dreiphasig (Validator).
+        for (ObjectNode e : entries) {
+            if (e.path("phases").size() == 3 && switching.contains(e.path("connector_id").asInt())
+                    && !e.has("phase_switching")) {
+                e.put("phase_switching", true);
+            }
+        }
         for (ObjectNode e : entries) {
             all.add(e);
-            max = Math.max(max, e.path("max_current_a").asDouble());
         }
         doc.set("electrical", all);
-        if (doc.path("phase_limits_a").size() != 3) {
-            ArrayNode limits = doc.putArray("phase_limits_a");
-            if (fallbackLimits != null && fallbackLimits.isArray() && fallbackLimits.size() == 3) {
-                fallbackLimits.forEach(limits::add);
-            } else {
-                for (int i = 0; i < 3; i++) {
-                    limits.add(max);
-                }
-            }
-        }
     }
 
     /** Das Dokument einer Anlage ohne Steuerdokument: frei, ohne Verdrahtung (das Verhalten ohne Dokument). */

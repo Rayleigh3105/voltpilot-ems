@@ -155,9 +155,14 @@ type Server struct {
 	compositeUnsupported map[string]string
 
 	// clockResyncAt paces the request to a station to set its clock (W-09).
-	clockResyncAt      map[string]time.Time
-	controlTest        *ControlTest
-	seenTags           []string
+	clockResyncAt map[string]time.Time
+	controlTest   *ControlTest
+	seenTags      []string
+	// refusedPolicy is the newest policy the idle gate or the registration
+	// check turned away. A station that becomes free later retries it
+	// (retryRefusedPolicy): the cloud sends a revision once, and nothing else
+	// would ever bring it back.
+	refusedPolicy      *ocppcontrol.Policy
 	rejectedRevision   int64
 	controlRejection   string
 	measurementDesired MeasurementConfiguration

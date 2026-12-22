@@ -32,7 +32,7 @@ public class OcppControlValidator {
             target(e); check(targets.add(key(e)));
             number(e.path("voltage_v"), 100, 300); number(e.path("max_current_a"), 1, 2000);
             var phases = e.path("phases"); array(phases, 3);
-            check(!phases.isEmpty() && phaseLimits.size() == 3);
+            check(!phases.isEmpty());
             var seen = new HashSet<Integer>();
             for (var phase : phases) check(phase.isIntegralNumber() && phase.asInt() >= 1 && phase.asInt() <= 3 && seen.add(phase.asInt()));
             // Switching to one phase needs three wired phases to switch from.

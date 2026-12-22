@@ -106,7 +106,7 @@ func (p Policy) Validate() error {
 	seen := map[string]bool{}
 	for _, e := range p.Electrical {
 		key := Key(e.ChargePointID, e.ConnectorID)
-		if !target(e.ChargePointID, e.ConnectorID) || seen[key] || !finite(e.VoltageV, 100, 300) || !finite(e.MaxCurrentA, 1, 2000) || len(e.Phases) < 1 || len(e.Phases) > 3 || len(p.PhaseLimitsA) != 3 {
+		if !target(e.ChargePointID, e.ConnectorID) || seen[key] || !finite(e.VoltageV, 100, 300) || !finite(e.MaxCurrentA, 1, 2000) || len(e.Phases) < 1 || len(e.Phases) > 3 {
 			return bad()
 		}
 		seen[key] = true

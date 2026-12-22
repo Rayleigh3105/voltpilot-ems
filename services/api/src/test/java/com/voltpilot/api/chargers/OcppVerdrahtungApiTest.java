@@ -112,22 +112,23 @@ class OcppVerdrahtungApiTest {
     void ruecknahmeRaeumtDieVerdrahtungAbUndPhasengrenzenGehenMit() throws Exception {
         Welt w = welt();
         TenantContext.set(w.mandant());
-        service.admit(w.site(), "goe-300808", null, 11.0, 1, null, null, null, w.box(), "t");
-        service.admit(w.site(), "zweite", null, 11.0, 1, null, null, null, w.box(), "t");
+        service.admit(w.site(), "goe-300808", null, 11.0, 1, null, null, null, w.box(), null, "t");
+        service.admit(w.site(), "zweite", null, 11.0, 1, null, null, null, w.box(), null, "t");
         service.setWiring(w.site(), "goe-300808", new OcppWiring.Spec(List.of(1, 2, 3), 230.0, 16.0), "t");
         service.setWiring(w.site(), "zweite", new OcppWiring.Spec(List.of(1, 2, 3), 230.0, 16.0), "t");
         assertThat(wiringIds(w)).containsExactlyInAnyOrder("goe-300808", "zweite");
+        assertThat(control(w).path("phase_limits_a")).as("die Antwort des Kunden schreibt keine Phasengrenzen").isEmpty();
+        phasengrenzenDesElektrikers(w, 20);
 
         service.remove(w.site(), "goe-300808", "t");
         assertThat(wiringIds(w)).as("nur die zurückgenommene Kennung verliert ihre Verdrahtung")
                 .containsExactly("zweite");
-        assertThat(control(w).path("phase_limits_a")).as("der Stromkreis hat noch eine Säule").hasSize(3);
 
         service.remove(w.site(), "zweite", "t");
         JsonNode doc = control(w);
         assertThat(wiringIds(w)).isEmpty();
-        assertThat(doc.path("phase_limits_a")).as("Phasengrenzen ohne Verdrahtung sperren die nächste Säule")
-                .isEmpty();
+        assertThat(doc.path("phase_limits_a")).as("der Stromkreis gehört dem Elektriker, nicht der Säule")
+                .hasSize(3);
         assertThat(doc.path("revision").asLong()).isGreaterThan(2);
     }
 
@@ -135,7 +136,7 @@ class OcppVerdrahtungApiTest {
     void ruecknahmeEinerSaeuleOhneVerdrahtungLaesstDasDokumentStehen() throws Exception {
         Welt w = welt();
         TenantContext.set(w.mandant());
-        service.admit(w.site(), "ohne", null, 11.0, 1, null, null, null, w.box(), "t");
+        service.admit(w.site(), "ohne", null, 11.0, 1, null, null, null, w.box(), null, "t");
         long vorher = control(w).path("revision").asLong();
         service.remove(w.site(), "ohne", "t");
         assertThat(control(w).path("revision").asLong()).isEqualTo(vorher);
@@ -145,12 +146,12 @@ class OcppVerdrahtungApiTest {
     void dieselbeWallboxUnterNeuerKennungBekommtDieVerdrahtungUeberDenHerzschlag() throws Exception {
         Welt w = welt();
         TenantContext.set(w.mandant());
-        service.admit(w.site(), "goe-300808", null, 11.0, 1, null, null, null, w.box(), "t");
+        service.admit(w.site(), "goe-300808", null, 11.0, 1, null, null, null, w.box(), null, "t");
         service.setWiring(w.site(), "goe-300808", new OcppWiring.Spec(List.of(1, 2, 3), 230.0, 16.0), "t");
         herzschlag(w, "goe-300808", "go-e", "300808");
 
         service.remove(w.site(), "goe-300808", "t");
-        service.admit(w.site(), "wallbox", null, 11.0, 1, null, null, null, w.box(), "t");
+        service.admit(w.site(), "wallbox", null, 11.0, 1, null, null, null, w.box(), null, "t");
         assertThat(wiringIds(w)).as("vor der ersten Meldung weiß niemand, welche Wallbox es ist").isEmpty();
 
         herzschlag(w, "wallbox", "go-e", "300808");
@@ -159,21 +160,61 @@ class OcppVerdrahtungApiTest {
         assertThat(e.path("max_current_a").asDouble()).isEqualTo(16.0);
         assertThat(e.path("voltage_v").asDouble()).isEqualTo(230.0);
         assertThat(e.path("phases")).hasSize(3);
-        assertThat(control(w).path("phase_limits_a")).hasSize(3);
+        assertThat(control(w).path("phase_limits_a")).isEmpty();
 
         // Ein Merker gilt einmal: entfernt der Kunde die Verdrahtung von Hand, kommt sie nicht wieder.
         assertThat(configs.verdrahtungsMerker(w.site())).isEmpty();
+    }
+
+    /** Zeilen einer entfernten Kennung aus der Zeit vor dieser Regel dürfen keine neue Verdrahtung mehr sperren. */
+    @Test
+    void zeilenEntfernterSaeulenGehenBeiJederNeuenVerdrahtungMit() throws Exception {
+        Welt w = welt();
+        TenantContext.set(w.mandant());
+        service.admit(w.site(), "goe-300808", null, 11.0, 1, null, null, null, w.box(), null, "t");
+        service.remove(w.site(), "goe-300808", "t");
+        String stale = """
+                {"revision":4,"authorization":{"mode":"free","allowed_tags":[]},"phase_limits_a":[16,16,16],
+                 "electrical":[{"charge_point_id":"goe-300808","connector_id":1,"voltage_v":230,"phases":[1,2,3],"max_current_a":16}],
+                 "limits":[]}""";
+        dokumentSetzen(w, stale);
+
+        service.admit(w.site(), "wallbox", null, 11.0, 1, null, null, null, w.box(), new OcppWiring.Spec(null, null, null), "t");
+        assertThat(wiringIds(w)).as("nur die lebende Säule behält ihre Zeilen").containsExactly("wallbox");
+        assertThat(control(w).path("phase_limits_a")).as("die Grenzen des Elektrikers bleiben").hasSize(3);
+    }
+
+    /** Wer nur den Strom ändert, schaltet die Phasenumschaltung der Wallbox nicht aus. */
+    @Test
+    void neueVerdrahtungBehaeltDiePhasenumschaltung() throws Exception {
+        Welt w = welt();
+        TenantContext.set(w.mandant());
+        service.admit(w.site(), "wb", null, 11.0, 1, null, null, null, w.box(), null, "t");
+        String doc = """
+                {"revision":1,"authorization":{"mode":"free","allowed_tags":[]},"phase_limits_a":[16,16,16],
+                 "electrical":[{"charge_point_id":"wb","connector_id":1,"voltage_v":230,"phases":[1,2,3],"max_current_a":16,"phase_switching":true}],
+                 "limits":[]}""";
+        dokumentSetzen(w, doc);
+
+        service.setWiring(w.site(), "wb", new OcppWiring.Spec(List.of(1, 2, 3), 230.0, 10.0), "t");
+        JsonNode e = control(w).path("electrical").get(0);
+        assertThat(e.path("max_current_a").asDouble()).isEqualTo(10.0);
+        assertThat(e.path("phase_switching").asBoolean()).isTrue();
+
+        service.setWiring(w.site(), "wb", new OcppWiring.Spec(List.of(1), 230.0, 10.0), "t");
+        assertThat(control(w).path("electrical").get(0).path("phase_switching").asBoolean())
+                .as("einphasig gibt es keine Umschaltung").isFalse();
     }
 
     @Test
     void eineAndereSeriennummerBekommtNichts() throws Exception {
         Welt w = welt();
         TenantContext.set(w.mandant());
-        service.admit(w.site(), "goe-300808", null, 11.0, 1, null, null, null, w.box(), "t");
+        service.admit(w.site(), "goe-300808", null, 11.0, 1, null, null, null, w.box(), null, "t");
         service.setWiring(w.site(), "goe-300808", new OcppWiring.Spec(List.of(1, 2, 3), 230.0, 16.0), "t");
         herzschlag(w, "goe-300808", "go-e", "300808");
         service.remove(w.site(), "goe-300808", "t");
-        service.admit(w.site(), "fremde", null, 11.0, 1, null, null, null, w.box(), "t");
+        service.admit(w.site(), "fremde", null, 11.0, 1, null, null, null, w.box(), null, "t");
 
         herzschlag(w, "fremde", "go-e", "999999");
         herzschlag(w, "fremde", "andere-marke", "300808");
@@ -192,7 +233,7 @@ class OcppVerdrahtungApiTest {
         assertThat(e.path("voltage_v").asDouble()).isEqualTo(230.0);
         assertThat(e.path("max_current_a").asDouble()).as("11 kW / (230 V x 3), auf 0,1 A abgerundet")
                 .isEqualTo(15.9);
-        assertThat(control(w).path("phase_limits_a")).hasSize(3);
+        assertThat(control(w).path("phase_limits_a")).isEmpty();
 
         assertThatThrownBy(() -> service.setWiring(w.site(), "wb", new OcppWiring.Spec(List.of(1, 2, 3), 230.0, 32.0), "t"))
                 .isInstanceOfSatisfying(ResponseStatusException.class, ex -> {
@@ -201,9 +242,9 @@ class OcppVerdrahtungApiTest {
                 });
         assertThat(control(w).path("electrical").get(0).path("max_current_a").asDouble()).isEqualTo(15.9);
 
-        // Einphasig: dieselbe Decke, nur durch eine Phase.
+        // Einphasig ergäbe die Nennleistung 47,8 A; der Vorschlag hält bei 32 A.
         service.setWiring(w.site(), "wb", new OcppWiring.Spec(List.of(2), null, null), "t");
-        assertThat(control(w).path("electrical").get(0).path("max_current_a").asDouble()).isEqualTo(47.8);
+        assertThat(control(w).path("electrical").get(0).path("max_current_a").asDouble()).isEqualTo(32.0);
         assertThat(control(w).path("electrical").get(0).path("phases").get(0).asInt()).isEqualTo(2);
     }
 
@@ -228,6 +269,27 @@ class OcppVerdrahtungApiTest {
         root.update("INSERT INTO device (id, tenant_id, site_id, external_ref, status) VALUES (?, ?, ?, ?, 'claimed')",
                 box, t, site, "edge-verdrahtung-" + nr);
         return new Welt(t, site, box);
+    }
+
+    /** Schreibt ein Dokument wie vor dieser Regel (mit dem, was die Anlage gerade hält, als Vorgänger). */
+    private void dokumentSetzen(Welt w, String json) throws Exception {
+        JsonNode jetzt = control(w);
+        long revision = jetzt.path("revision").asLong();
+        com.fasterxml.jackson.databind.node.ObjectNode doc = (com.fasterxml.jackson.databind.node.ObjectNode) MAPPER.readTree(json);
+        doc.put("revision", revision + 1);
+        assertThat(configs.saveOcppControl(w.mandant(), w.site(), doc.toString(), revision, "t")).isTrue();
+    }
+
+    /** Der Stromkreis, wie ihn der Elektriker unter Technik einträgt (PUT …/ocpp/control). */
+    private void phasengrenzenDesElektrikers(Welt w, int ampere) throws Exception {
+        com.fasterxml.jackson.databind.node.ObjectNode doc = (com.fasterxml.jackson.databind.node.ObjectNode) control(w);
+        long revision = doc.path("revision").asLong();
+        com.fasterxml.jackson.databind.node.ArrayNode limits = doc.putArray("phase_limits_a");
+        for (int i = 0; i < 3; i++) {
+            limits.add(ampere);
+        }
+        doc.put("revision", revision + 1);
+        assertThat(configs.saveOcppControl(w.mandant(), w.site(), doc.toString(), revision, "elektriker")).isTrue();
     }
 
     private JsonNode control(Welt w) throws Exception {

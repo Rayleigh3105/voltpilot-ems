@@ -707,13 +707,6 @@ public class ChargingConfigService {
      */
     private static final java.util.Set<String> CONNECTIONS = java.util.Set.of("haus", "eigen");
 
-    public ChargingConfigDto admit(UUID siteId, String chargePointId, String label,
-            Double ratedKw, Integer connectors, String source, Double minKw, String connection,
-            UUID deviceId, String actor) {
-        return admit(siteId, chargePointId, label, ratedKw, connectors, source, minKw, connection, deviceId,
-                null, actor);
-    }
-
     @Transactional
     public ChargingConfigDto admit(UUID siteId, String chargePointId, String label,
             Double ratedKw, Integer connectors, String source, Double minKw, String connection,
@@ -915,7 +908,7 @@ public class ChargingConfigService {
     /**
      * Die Verdrahtung gehört zur WALLBOX, nicht zur Kennung (Audit VOE-258 S1): mit der Säule geht ihre
      * Verdrahtung aus dem Steuerdokument - sonst bliebe sie für immer an einer Kennung, die es nicht mehr gibt,
-     * und die Phasengrenzen sperrten die nächste Säule. Kannte die Box Hersteller und Seriennummer der Säule,
+     * und sie sperrte die nächste Revision. Kannte die Box Hersteller und Seriennummer der Säule,
      * merkt sich der Grabstein die Verdrahtung für genau diese Wallbox ({@link #verdrahtungUebernehmen}).
      *
      * <p>Das Dokument reist mit dem Push der Rücknahme.
@@ -947,7 +940,13 @@ public class ChargingConfigService {
                 String raw = configs.ocppControl(siteId);
                 ObjectNode doc = raw == null ? OcppWiring.emptyDocument() : (ObjectNode) JSON.readTree(raw);
                 long expected = doc.path("revision").asLong(0);
-                if (!change.test(doc)) {
+                boolean geaendert = change.test(doc);
+                // Zeilen entfernter Säulen bleiben nie liegen (auch nicht aus der Zeit vor dieser Regel): sie
+                // würden sonst jede nächste Revision für Säulen sperren, die es nicht mehr gibt.
+                for (String entfernt : configs.removedChargePointIds(siteId)) {
+                    geaendert |= OcppWiring.strip(doc, entfernt);
+                }
+                if (!geaendert) {
                     return false;
                 }
                 doc.put("revision", expected + 1);
@@ -999,14 +998,21 @@ public class ChargingConfigService {
                         copy.put("charge_point_id", row.chargePointId());
                         zeilen.add(copy);
                     }
+                    java.util.concurrent.atomic.AtomicBoolean schonDa = new java.util.concurrent.atomic.AtomicBoolean();
                     boolean gespeichert = ocppControlAendern(tenantId, siteId, "wiring-uebernahme", doc -> {
                         if (OcppWiring.hasWiring(doc, row.chargePointId())) {
+                            schonDa.set(true);
                             return false;
                         }
-                        OcppWiring.put(doc, row.chargePointId(), zeilen, gemerkt.path("phase_limits_a"));
+                        OcppWiring.put(doc, row.chargePointId(), zeilen);
                         return true;
                     });
                     // Ein Merker ist verbraucht, sobald seine Wallbox Verdrahtung hat - übernommen oder schon eigene.
+                    // Scheiterte das Speichern (gleichzeitige Änderung, ungültiges Dokument), bleibt er für den
+                    // nächsten Herzschlag stehen.
+                    if (!gespeichert && !schonDa.get()) {
+                        break;
+                    }
                     configs.verdrahtungsMerkerVerbraucht(siteId, m.chargePointId());
                     if (gespeichert) {
                         log.info("Verdrahtung der Wallbox {} (zuvor {}) an Anlage {} übernommen", row.chargePointId(),
@@ -1059,7 +1065,7 @@ public class ChargingConfigService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, e.getMessage());
         }
         boolean ok = ocppControlAendern(tenantId, siteId, actor, doc -> {
-            OcppWiring.put(doc, id, zeilen, null);
+            OcppWiring.put(doc, id, zeilen);
             return true;
         });
         if (!ok) {

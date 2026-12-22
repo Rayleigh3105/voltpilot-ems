@@ -12,7 +12,10 @@ Einstellungen und zeigt die Meldungen der Box. Ein Speichern beweist weder die
 2. Bei AC-Steuerung in Ampere **AC-Anschluss und Phasengrenzen** ausfüllen:
    bestätigte obere Betriebsspannung Phase–Neutralleiter, tatsächlich angeschlossene
    Netzphasen, maximaler Steckerstrom und das verfügbare Ladepark-Budget je Phase.
-   Keine angenommene Spannung oder Phasenzahl. Alle betroffenen Säulen hängen an
+   Der Anbinde-Assistent schlägt aus der Nennleistung dreiphasig und 230 V vor; die
+   Eingabe bestätigt oder ändert das, die Nennleistung bleibt die Obergrenze. Ohne
+   Eintrag gilt nichts als angenommen: die Säule wird nicht eingerichtet und die Box
+   nennt die fehlende Verdrahtung. Alle betroffenen Säulen hängen an
    derselben Box; alle Stecker müssen beim Ändern frei und die Säulen verbunden sein.
    Bei drei angeschlossenen Phasen lässt sich darunter **Laden auf einer Phase**
    erlauben; das geht auch mit eingestecktem Auto (siehe Phasenumschaltung unten).
@@ -42,10 +45,12 @@ Eine Säule, die nur Ampere kennt (go-e V4: `ChargingScheduleAllowedChargingRate
 bekommt ohne Verdrahtung keine Grenze. Das Portal führt sie deshalb mit der Säule:
 
 - **Rücknahme** einer Ladepunkt-Kennung nimmt ihre Verdrahtung, ihre Begrenzungen und
-  einen Prüflauf aus `ocpp_control` (Revision +1). Bleibt keine Verdrahtung übrig,
-  gehen die Phasengrenzen mit. Die Box ignoriert Phasengrenzen ohnehin, an denen
-  keine eingetragene Säule hängt, und nimmt ein neues Dokument auch an, wenn das
-  alte noch die Verdrahtung einer entfernten Kennung nennt.
+  einen Prüflauf aus `ocpp_control` (Revision +1). Die Phasengrenzen (`phase_limits_a`)
+  bleiben: der Stromkreis gehört dem Elektriker und ändert sich nur unter Technik.
+  Auch jede spätere Änderung des Portals nimmt Zeilen schon entfernter Kennungen mit.
+  Die Box nimmt ein neues Dokument an, wenn das alte noch die Verdrahtung einer
+  entfernten Kennung nennt, und holt eine Revision nach, die sie wegen eines
+  eingesteckten Autos ablehnte, sobald alle Säulen verbunden und frei sind.
 - **Dieselbe Wallbox unter neuer Kennung** (gleicher Hersteller und gleiche
   Seriennummer, beides aus ihrer BootNotification, im Herzschlag als `serial`)
   bekommt die Verdrahtung der alten Kennung mit ihrer ersten Meldung zurück; der
@@ -54,7 +59,8 @@ bekommt ohne Verdrahtung keine Grenze. Das Portal führt sie deshalb mit der Sä
   Worte; die Box entscheidet nie danach.
 - **Anbinden**: `POST …/charging-config/charge-points` nimmt optional `wiring`
   (`phases`, `voltageV`, `maxCurrentA`; leer = Vorschlag aus der Nennleistung:
-  dreiphasig, 230 V, `Nennleistung/(230·3)` auf 0,1 A abgerundet).
+  dreiphasig, 230 V, `Nennleistung/(230·3)` auf 0,1 A abgerundet; einphasig höchstens
+  32 A). Der Assistent schreibt nur die Verdrahtung, nie Phasengrenzen.
   `PUT …/charge-points/{id}/wiring` ändert sie später. Die Nennleistung bleibt die
   Decke. Der Elektriker-Weg unter Technik (`PUT …/ocpp/control`) bleibt.
 - **Fehlt sie trotzdem**, nennt die Box das fehlende Stück: im Kontrollstatus der
@@ -109,7 +115,8 @@ und am Mandanten-Umschalter der Plattform. `SetChargingProfile` und
   `ConnectionRefused` (`duplicate`). `timeout` und `peer_closed` sind aus der
   Zeit seit der letzten OCPP-Nachricht abgeleitet, nicht aus Pongs.
 - Ampere-Profile werden mit erklärter Spannung und Phasen auf 0,1 A abgerundet.
-  Phasenbudgets werden konservativ und fest auf die erklärten Stecker aufgeteilt,
+  Phasenbudgets (nur wo der Elektriker Phasengrenzen eingetragen hat; ohne sie gilt je
+  Säule ihr Höchststrom) werden konservativ und fest auf die erklärten Stecker aufgeteilt,
   einschließlich getrennter Säulen. Es gibt keine dynamische Umverteilung zwischen
   Phasen. Bei Änderungen bleiben neue Starts gesperrt,
   bis sämtliche Säulen die neuen Schutzprofile angenommen haben. Fehlende Angaben

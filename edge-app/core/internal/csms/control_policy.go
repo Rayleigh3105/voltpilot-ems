@@ -13,34 +13,10 @@ import (
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/ocppcontrol"
 )
 
-// ControlPolicy is a copy of the policy as it ACTS: phase limits that no
-// registered station is wired to are dropped (limitsActiveLocked).
 func (s *Server) ControlPolicy() ocppcontrol.Policy {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	p := s.control.Clone()
-	if !s.limitsActiveLocked() {
-		p.PhaseLimitsA = nil
-	}
-	return p
-}
-
-// limitsActiveLocked reports whether the circuit limits (phase_limits_a)
-// protect anything: at least one station registered on this box must have
-// wiring. Limits left behind by a removed charge point have nothing to share,
-// and must neither hold the next station back nor ask for its approval -
-// that station is then refused only for its OWN missing wiring, by name
-// (wiringMissingError).
-func (s *Server) limitsActiveLocked() bool {
-	if len(s.control.PhaseLimitsA) == 0 {
-		return false
-	}
-	for _, e := range s.control.Electrical {
-		if s.chargers[e.ChargePointID] != nil {
-			return true
-		}
-	}
-	return false
+	return s.control.Clone()
 }
 
 // WiringMissingCode is the stable word the portal links on: the station named
@@ -52,7 +28,7 @@ const WiringMissingCode = "verdrahtung_fehlt"
 type wiringMissingError struct{ id string }
 
 func (e wiringMissingError) Error() string {
-	return "Verdrahtung fehlt: Für die Ladesäule " + e.id + " sind Spannung, Phasen und Höchststrom nicht hinterlegt - im Portal beim Ladepunkt unter Anschluss eintragen"
+	return "Verdrahtung fehlt: Für die Ladesäule " + e.id + " sind Spannung, Phasen und Höchststrom nicht hinterlegt - im Portal unter Technik > OCPP > AC-Anschluss und Phasengrenzen eintragen"
 }
 
 // Code is the machine-readable form of the error (see WiringMissingCode).
@@ -90,33 +66,28 @@ func (s *Server) SetControlPolicy(p ocppcontrol.Policy) error {
 		// Changing a circuit can increase another connector's reserved share.
 		// Never do that while an unreachable or charging station still holds
 		// an old fallback. New starts stay gated until EVERY station is ready.
-		// The new policy may name registered stations only. The OLD one may
-		// still name a removed station: it holds no fallback anywhere, so it
-		// cannot lock the next revision out (the new wiring that replaces it).
+		// Only the NEW policy must name registered stations. The old one may
+		// still name a removed station: it is no longer registered here, so
+		// nothing on this box can reach it, and its rows must not lock out
+		// the revision that replaces them.
 		for _, e := range p.Electrical {
 			if s.chargers[e.ChargePointID] == nil {
 				s.rejectedRevision, s.controlRejection = p.Revision, "Phasengrenzen benötigen alle Säulen an derselben Box."
+				pc := p.Clone()
+				s.refusedPolicy = &pc
 				s.mu.Unlock()
 				s.notifyChanged()
 				return errors.New("Phasengrenzen benötigen alle Säulen an derselben Box")
 			}
 		}
-		for _, c := range s.chargers {
-			idle := c.Connected && len(c.Connectors) > 0
-			for plug := 1; plug <= c.Charger.Connectors; plug++ {
-				con := c.ConnectorByID(plug)
-				idle = idle && con != nil && con.Session == nil && con.Status == StatusAvailable
-			}
-			for _, con := range c.Connectors {
-				idle = idle && con.Session == nil && con.Status == StatusAvailable
-			}
-			if !idle {
-				s.rejectedRevision, s.controlRejection = p.Revision, "Phasengrenzen erst ändern, wenn alle Säulen verbunden und alle Stecker frei sind."
-				reason := s.controlRejection
-				s.mu.Unlock()
-				s.notifyChanged()
-				return errors.New(reason)
-			}
+		if !s.allIdleLocked() {
+			s.rejectedRevision, s.controlRejection = p.Revision, "Phasengrenzen erst ändern, wenn alle Säulen verbunden und alle Stecker frei sind."
+			pc := p.Clone()
+			s.refusedPolicy = &pc
+			reason := s.controlRejection
+			s.mu.Unlock()
+			s.notifyChanged()
+			return errors.New(reason)
 		}
 	}
 	before := s.control
@@ -133,6 +104,7 @@ func (s *Server) SetControlPolicy(p ocppcontrol.Policy) error {
 		s.controlTest = previousTest
 	} else {
 		s.rejectedRevision, s.controlRejection = 0, ""
+		s.refusedPolicy = nil
 		if before.SafetyKey() != p.SafetyKey() {
 			for _, c := range s.chargers {
 				c.CommissionedAt = time.Time{}
@@ -168,11 +140,11 @@ func (s *Server) authorized(idTag string) bool {
 }
 
 func (s *Server) startReadyLocked(id string) bool {
-	if s.control.Authorization.Mode != "allowlist" && !s.limitsActiveLocked() {
+	if s.control.Authorization.Mode != "allowlist" && len(s.control.PhaseLimitsA) == 0 {
 		return true
 	}
 	for _, c := range s.chargers {
-		if c.ID != id && !s.limitsActiveLocked() {
+		if c.ID != id && len(s.control.PhaseLimitsA) == 0 {
 			continue
 		}
 		if !c.ProfilesInForce() || c.SafetyKey != s.control.SafetyKey() {
@@ -225,12 +197,12 @@ var startCommissionWait = 20 * time.Second
 // set-up, a station that is offline or safety settings the stations have not
 // confirmed are not waited for - those stay a refusal as before.
 func (s *Server) startAwaitsCommissionLocked(id string) bool {
-	if s.control.Authorization.Mode != "allowlist" && !s.limitsActiveLocked() {
+	if s.control.Authorization.Mode != "allowlist" && len(s.control.PhaseLimitsA) == 0 {
 		return false
 	}
 	waiting := false
 	for _, c := range s.chargers {
-		if c.ID != id && !s.limitsActiveLocked() {
+		if c.ID != id && len(s.control.PhaseLimitsA) == 0 {
 			continue
 		}
 		if c.ProfilesInForce() && c.SafetyKey == s.control.SafetyKey() {
@@ -248,7 +220,7 @@ func (s *Server) startAwaitsCommissionLocked(id string) bool {
 // back - for the log line of a refused StartTransaction.
 func (s *Server) startBlockReasonLocked(id string) string {
 	for _, c := range s.chargers {
-		if c.ID != id && !s.limitsActiveLocked() {
+		if c.ID != id && len(s.control.PhaseLimitsA) == 0 {
 			continue
 		}
 		switch {
@@ -486,4 +458,43 @@ func (s *Server) stationProfile(id string, connector int, p ChargingProfile) (Ch
 	p.LimitA = wiring.AmpereCeiling(p.LimitKw)
 	p.LimitKw = p.LimitA * wiring.VoltageV * float64(len(wiring.Phases)) / 1000
 	return p, nil
+}
+
+// allIdleLocked is true when every registered station is connected and every
+// plug is free; only then may a circuit change take effect.
+func (s *Server) allIdleLocked() bool {
+	for _, c := range s.chargers {
+		idle := c.Connected && len(c.Connectors) > 0
+		for plug := 1; plug <= c.Charger.Connectors; plug++ {
+			con := c.ConnectorByID(plug)
+			idle = idle && con != nil && con.Session == nil && con.Status == StatusAvailable
+		}
+		for _, con := range c.Connectors {
+			idle = idle && con.Session == nil && con.Status == StatusAvailable
+		}
+		if !idle {
+			return false
+		}
+	}
+	return true
+}
+
+// retryRefusedPolicy applies the policy that was turned away earlier as soon
+// as the stations allow it. The cloud sends a revision once, so without this
+// a refusal during a charge would never be lifted.
+func (s *Server) retryRefusedPolicy() {
+	s.mu.Lock()
+	p := s.refusedPolicy
+	ready := p != nil && s.allIdleLocked()
+	if ready {
+		for _, e := range p.Electrical {
+			if s.chargers[e.ChargePointID] == nil {
+				ready = false
+			}
+		}
+	}
+	s.mu.Unlock()
+	if ready {
+		_ = s.SetControlPolicy(*p)
+	}
 }
