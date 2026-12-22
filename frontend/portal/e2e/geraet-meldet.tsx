@@ -33,6 +33,7 @@ const FAELLE: Record<string, object> = {
   verlauf: antwort({ verlauf: [netz, unbekannt] }),
   stoerung: antwort({ status: 'meldet', aktuell: [{ ...netz, bis: null }], verlauf: [unbekannt] }),
   unbekannt: antwort({ status: 'unbekannt', gelesenAm: lokal(9, 15) }),
+  wartet: antwort({ status: 'wartet_auf_box', gelesenAm: null }),
 };
 const sicht = geraetMeldetSicht([FAELLE[SZENARIO] as never], JETZT)!;
 

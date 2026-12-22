@@ -18,3 +18,16 @@ for (const breite of [390, 1440]) {
     expect(ueberlauf).toBeLessThanOrEqual(1);
   });
 }
+
+for (const breite of [390, 1440]) {
+  test(`vor dem Update der Box sagt die Karte, dass die Box die Meldungen nachliest, bei ${breite} px`, async ({ page }) => {
+    await page.setViewportSize({ width: breite, height: breite < 600 ? 844 : 900 });
+    await page.goto('/e2e/geraet-meldet.html?szenario=wartet');
+    const karte = page.getByTestId('geraet-meldet');
+    await expect(karte.getByText('Noch keine Meldungen')).toBeVisible();
+    await expect(karte.getByText('Die Box liest die Meldungen des Wechselrichters mit ihrem nächsten Update.')).toBeVisible();
+    await expect(karte.getByText('Keine Störung gemeldet')).toHaveCount(0);
+    const ueberlauf = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(ueberlauf).toBeLessThanOrEqual(1);
+  });
+}
