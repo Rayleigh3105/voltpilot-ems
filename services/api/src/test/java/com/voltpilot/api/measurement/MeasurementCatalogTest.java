@@ -19,7 +19,7 @@ class MeasurementCatalogTest {
         var result = catalog.search("Batteriestrom", Set.of("hybrid_1p"), null, null,
                 null, false, false, Set.of(), Map.of(), Set.of(), Map.of(), 0, 20);
 
-        assertThat(result.catalogVersion()).isEqualTo("2026.12.18.1");
+        assertThat(result.catalogVersion()).isEqualTo("2026.12.22.1");
         assertThat(result.customPointActionLabel()).isEqualTo("Eigenen Messwert hinzufügen");
         assertThat(result.points()).isNotEmpty();
         assertThat(result.points()).allSatisfy(p -> {
@@ -121,9 +121,10 @@ class MeasurementCatalogTest {
         // Seit dem Inhaltsstand 2026.10.26.1 (die dritte KACO-Plattform, seriell) weichen Laufzeit-
         // und Inhaltsstand wieder ab: ihr Lesepfad hat noch keinen generischen Mess-Runtime-Adapter.
         // 2026.12.07.1 brachte nur Cloud-Wissen (d_kanal 3); 2026.12.18.1 hebt beide Stände wieder gleich (Messeingänge);
-        // 2026.12.18.2 bringt nur neue Takt-Vorschläge des Erzeuger-Registerbilds (default_cadence_s ist Cloud-Vorgabe).
-        assertThat(catalog.version()).isEqualTo("2026.12.18.1");
-        assertThat(catalog.inhaltsstand()).isEqualTo("2026.12.18.2");
+        // 2026.12.18.2 bringt nur neue Takt-Vorschläge des Erzeuger-Registerbilds (default_cadence_s ist Cloud-Vorgabe);
+        // 2026.12.22.1 hebt beide Stände wieder gleich (Gerätestörungen: Huawei Alarm 1 bis 3, Device status).
+        assertThat(catalog.version()).isEqualTo("2026.12.22.1");
+        assertThat(catalog.inhaltsstand()).isEqualTo("2026.12.22.1");
 
         assertThat(catalog.semantik("sunspec.model_203.totwhimp"))
                 .isEqualTo(new MeasurementCatalog.Semantik("active_energy", "import"));
@@ -154,7 +155,7 @@ class MeasurementCatalogTest {
         assertThat(zaehler.klasse()).isEqualTo("MID");
         assertThat(catalog.herstellerGenauigkeit("WAGO", "879-3100")).isNull();
         assertThat(catalog.herstellerGenauigkeit("anderer Hersteller", "750-494")).isNull();
-        assertThat(catalog.version()).isEqualTo("2026.12.18.1");
+        assertThat(catalog.version()).isEqualTo("2026.12.22.1");
     }
 
     /**
@@ -210,7 +211,7 @@ class MeasurementCatalogTest {
         assertThat(catalog.resolve("wago.pm495.karte[*].energy_import_total")).isNotNull();
         assertThat(catalog.search("", Set.of("wago.pm494", "wago.pm495"), null, null, null, false, false,
                 Set.of("wago.pm494", "wago.pm495"), Map.of(), Set.of(), Map.of(), 0, 250).total()).isPositive();
-        assertThat(catalog.version()).isEqualTo("2026.12.18.1");
+        assertThat(catalog.version()).isEqualTo("2026.12.22.1");
     }
 
     @Test void missingOrUnknownFamilyIsNamedInsteadOfAnUnexplainedEmptyCatalog() {

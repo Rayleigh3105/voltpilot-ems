@@ -28,7 +28,7 @@ class MeasurementBudgetVectorsTest {
     @Test
     void releasedRuntimeCatalogKeepsEveryCloudCostAndVersion() throws Exception {
         var catalog = new ObjectMapper().readTree(Path.of("../../edge-app/nodered/measurements/catalog.json").toFile());
-        assertThat(catalog.required("catalog_version").asText()).isEqualTo("2026.12.18.1");
+        assertThat(catalog.required("catalog_version").asText()).isEqualTo("2026.12.22.1");
         for (var p : catalog.required("points")) {
             String kind = p.required("source_kind").asText();
             // Die WAGO-Karten kamen mit 2026.09.23.3 an die Box (UEMS AP-05 IP-6b), das Erzeuger-Registerbild

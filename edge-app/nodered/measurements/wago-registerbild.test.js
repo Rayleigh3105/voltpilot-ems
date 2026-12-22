@@ -400,7 +400,7 @@ test('die Box-Sicht des Katalogs fuehrt die WAGO-Karten (seit Laufzeitstand 2026
   // reist als Box-Feld mit. Die 750-494 bleibt ohne belegten Datentyp nicht lesbar (Befund 4).
   const { catalogDocument } = require('./measurement-driver');
   // Seit 2026.10.21.1 (EZ-5) fuehrt dieselbe Palette auch das Erzeuger-Registerbild.
-  assert.strictEqual(catalogDocument.catalog_version, '2026.12.18.1');
+  assert.strictEqual(catalogDocument.catalog_version, '2026.12.22.1');
   const karte = resolvePoint('wago.pm495.karte[0].energy_import_total');
   assert.strictEqual(karte.source_kind, 'wago_registerbild');
   assert.strictEqual(karte.readable, true);

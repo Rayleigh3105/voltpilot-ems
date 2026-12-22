@@ -123,8 +123,8 @@
       "family": "builtin.inverter",
       "id": "builtin.inverter.runtime",
       "path": "sources/builtin/inverter-runtime.json",
-      "source_revision": "voltpilot-runtime-2026-12-18-r5",
-      "source_sha256": "81db86eb8eef637624da7c5292ff356671e12389998a88ea6588e9237f6f6c1a",
+      "source_revision": "voltpilot-runtime-2026-12-22-r6",
+      "source_sha256": "804dcea87c8145a0be24eff83cc98d1783c9ed48499e329e375e2ce30a92ea7a",
       "source_url": "https://codeberg.org/voltpilot/voltpilot-ems"
     },
     {

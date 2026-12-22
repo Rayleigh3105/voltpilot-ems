@@ -12,7 +12,7 @@ flowchart LR
 ```
 
 Das aktuelle, kanonische Artefakt ist
-[`dist/measurement-point-catalog-2026.12.18.2.json`](dist/measurement-point-catalog-2026.12.18.2.json).
+[`dist/measurement-point-catalog-2026.12.22.1.json`](dist/measurement-point-catalog-2026.12.22.1.json).
 Es wird ohne Netz- oder Gerätezugriff ausschließlich aus den unter `sources/`
 eingecheckten Snapshots erzeugt. `sources/manifest.json` pinnt Commit bzw.
 Dokumentationsstand und SHA-256. Das Artefakt enthält keinen Erzeugungszeitstempel;
@@ -302,6 +302,13 @@ und zeigt deshalb den Laufzeitstand (`MeasurementCatalog.version()`).
   das `cadence_s` der Konfiguration), und als Box-Feld hätte die Änderung den Laufzeitstand gehoben und jede Box
   ohne neues Release von Konfigurationen ausgeschlossen. Palette-Katalog und `katalog.json.gz` verlieren das Feld,
   der Laufzeitstand bleibt 2026.12.18.1.
+  Danach **2026.12.22.1** (Inhalts- und Laufzeitstand): Gerätestörungen. Huawei SUN2000 bekommt Alarm 1 bis 3
+  (32008 bis 32010, Bitfield16) und Device status (32089, Enum16), nur lesend, Takt 60 Sekunden, nicht
+  vorausgewählt. Adresse, Typ und Länge sind gegen Huaweis Solar Inverter Modbus Interface Definitions (V3.0,
+  Issue 01 vom 17.01.2023) und SUN2000MB V200R023C10 (Issue 02 vom 01.02.2024) abgeglichen; die Bedeutung der Bits
+  steht in Blättern außerhalb des PDF, darum trägt der Katalog keinen Klartext dazu. Die Box-Sicht der
+  bestehenden Familien bleibt gleich (Metadaten `V20261222120000__measurement_catalog_metadata_runtime_2026_12_22_1.sql`);
+  eine Box mit älterer Palette lehnt einen Plan mit diesem Stand ab, bis sie das Release trägt.
 
 ### Familien noch nicht an der Box
 

@@ -1,6 +1,6 @@
 {
- "catalog_version": "2026.12.18.2",
- "runtime_catalog_version": "2026.12.18.1",
+ "catalog_version": "2026.12.22.1",
+ "runtime_catalog_version": "2026.12.22.1",
  "deye_lock_sha256": "30d4ff814fbb0e17a2322370b6763666ce5181b6468700ab1dab3b879d737b02",
  "deye_direct_register_points": {
   "hybrid_1p": 193,
@@ -11,7 +11,7 @@
  "family_counts": {
   "fronius_solar_api": 5,
   "goe.api_v2": 316,
-  "huawei_sun2000_luna": 50,
+  "huawei_sun2000_luna": 54,
   "hybrid_1p": 199,
   "hybrid_3p": 624,
   "kaco_http": 7,
@@ -49,7 +49,7 @@
  },
  "goe_german_source_rows": 174,
  "goe_keys_with_german_label": 177,
- "manifest_sha256": "48133e4603777560eec40b74170e6515ede99782c0aafb8bd37ab73c6e3c5f38",
+ "manifest_sha256": "e00d90d927a95345dbf6e957fab880318b5e689d9d5360f9c94447488dd0dd1a",
  "shelly_raw_manifest_sha256": "3a68c3d0bedc74b7fc1dfdd9659743df241f45350abe1c7dbd5e8d8962a74d44",
  "source_versions": {
   "deye.string": "ac1d88b83268beeb0511b8a1b7fc8e17deddc044",
@@ -60,7 +60,7 @@
   "goe.api_v2": "b4d7f85325f5fd7243d007f7fd639ac2db16c5da",
   "shelly.status": "official-html-retrieved-2026-08-25",
   "ocpp.1_6.meter_values": "a1eec917af884db0585752f909a61893aa667480",
-  "builtin.inverter.runtime": "voltpilot-runtime-2026-12-18-r5",
+  "builtin.inverter.runtime": "voltpilot-runtime-2026-12-22-r6",
   "cloud.manufacturer_accuracy": "wago-public-sources-retrieved-2026-09-23",
   "wago.registerbild_v1": "voltpilot-wago-registerbild-v1.0-2026-09-16",
   "voltpilot.erzeuger_registerbild_v1": "voltpilot-erzeuger-registerbild-v1.0-schlank-2026-12-18"
@@ -75,7 +75,7 @@
   "wago.pm494": 27,
   "wago.pm495": 27
  },
- "total_points": 2496,
+ "total_points": 2500,
  "quantity_counts": {
   "active_energy": 158,
   "active_power": 203,
@@ -84,7 +84,7 @@
   "current": 187,
   "energy_capacity": 4,
   "frequency": 36,
-  "null": 1155,
+  "null": 1159,
   "power_factor": 41,
   "reactive_energy": 104,
   "reactive_power": 42,
@@ -101,7 +101,7 @@
   "import": 140,
   "import_export": 50,
   "none": 604,
-  "null": 1505
+  "null": 1509
  },
  "energy_points": 315,
  "energy_points_without_direction": 14

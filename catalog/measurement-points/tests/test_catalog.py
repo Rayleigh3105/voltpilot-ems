@@ -812,11 +812,11 @@ class WagoQuelleTest(unittest.TestCase):
         # der generische Mess-Runtime-Adapter fehlt noch - siehe NOCH_NICHT_AN_DER_BOX.
         self.assertEqual({name for name, an in families.items() if not an}, {"kaco_serial"})
         self.assertEqual(set(cataloglib.NOCH_NICHT_AN_DER_BOX), {"kaco_serial"})
-        self.assertEqual(self.catalog["runtime_catalog_version"], "2026.12.18.1")
-        karten = [p for p in runtime_projection(self.catalog, "2026.12.18.1") if p["family"].startswith("wago.")]
+        self.assertEqual(self.catalog["runtime_catalog_version"], "2026.12.22.1")
+        karten = [p for p in runtime_projection(self.catalog, "2026.12.22.1") if p["family"].startswith("wago.")]
         self.assertEqual(len(karten), 54)
         palette = json.loads((REPO / "edge-app" / "nodered" / "measurements" / "catalog.json").read_bytes())
-        self.assertEqual(palette["catalog_version"], "2026.12.18.1")
+        self.assertEqual(palette["catalog_version"], "2026.12.22.1")
         im_katalog = {p["point_key"]: p for p in palette["points"] if p["family"] in self.KARTEN}
         self.assertEqual(set(im_katalog), {p["point_key"] for p in karten})
         # `range` reist als Box-Feld mit: der Leser aus IP-6 macht aus dem UNGÜLTIG-Wert keinen Messwert.

@@ -4,7 +4,7 @@
   "Gemeinsame Laufzeit-Vektoren des Erzeuger-Wegs: Palette (Quelle der Wahrheit) und Go-Zwilling",
   "(edge-app/core/internal/erzeugerbild, internal/layer1). Simulator, kein Beleg."
  ],
- "katalog_version": "2026.12.18.1",
+ "katalog_version": "2026.12.22.1",
  "start": "2026-10-21T20:00:00.000Z",
  "laufzeit": [
   {
@@ -36,7 +36,7 @@
     "config": {
      "schema_version": "2.0",
      "revision": 7,
-     "catalog_version": "2026.12.18.1",
+     "catalog_version": "2026.12.22.1",
      "selections": [
       {
        "point_key": "erzeuger.kopf.te_anzahl",
@@ -732,7 +732,7 @@
        {
         "topic": "edge/measurements/samples",
         "payload": {
-         "catalog_version": "2026.12.18.1",
+         "catalog_version": "2026.12.22.1",
          "observed_at": "2026-10-21T20:00:00.000Z",
          "samples": [
           {
@@ -1097,7 +1097,7 @@
        {
         "topic": "edge/measurements/samples",
         "payload": {
-         "catalog_version": "2026.12.18.1",
+         "catalog_version": "2026.12.22.1",
          "observed_at": "2026-10-21T20:00:10.000Z",
          "samples": [
           {
@@ -1185,7 +1185,7 @@
        {
         "topic": "edge/measurements/samples",
         "payload": {
-         "catalog_version": "2026.12.18.1",
+         "catalog_version": "2026.12.22.1",
          "observed_at": "2026-10-21T20:01:05.000Z",
          "samples": [
           {
@@ -1521,7 +1521,7 @@
     "config": {
      "schema_version": "2.0",
      "revision": 7,
-     "catalog_version": "2026.12.18.1",
+     "catalog_version": "2026.12.22.1",
      "selections": [
       {
        "point_key": "erzeuger.a.p_erzeugung_w",
@@ -1809,7 +1809,7 @@
        {
         "topic": "edge/measurements/samples",
         "payload": {
-         "catalog_version": "2026.12.18.1",
+         "catalog_version": "2026.12.22.1",
          "observed_at": "2026-10-21T20:00:00.000Z",
          "samples": [
           {
@@ -1901,7 +1901,7 @@
        {
         "topic": "edge/measurements/samples",
         "payload": {
-         "catalog_version": "2026.12.18.1",
+         "catalog_version": "2026.12.22.1",
          "observed_at": "2026-10-21T20:00:10.000Z",
          "samples": [
           {
@@ -1978,7 +1978,7 @@
     "config": {
      "schema_version": "2.0",
      "revision": 7,
-     "catalog_version": "2026.12.18.1",
+     "catalog_version": "2026.12.22.1",
      "selections": [
       {
        "point_key": "erzeuger.a.p_erzeugung_w",
@@ -2642,7 +2642,7 @@
        {
         "topic": "edge/measurements/samples",
         "payload": {
-         "catalog_version": "2026.12.18.1",
+         "catalog_version": "2026.12.22.1",
          "observed_at": "2026-10-21T20:00:00.000Z",
          "samples": [
           {
@@ -2730,7 +2730,7 @@
        {
         "topic": "edge/measurements/samples",
         "payload": {
-         "catalog_version": "2026.12.18.1",
+         "catalog_version": "2026.12.22.1",
          "observed_at": "2026-10-21T20:00:10.000Z",
          "samples": [
           {
@@ -2806,7 +2806,7 @@
        {
         "topic": "edge/measurements/samples",
         "payload": {
-         "catalog_version": "2026.12.18.1",
+         "catalog_version": "2026.12.22.1",
          "observed_at": "2026-10-21T20:00:20.000Z",
          "samples": [
           {
@@ -2931,7 +2931,7 @@
        {
         "topic": "edge/measurements/samples",
         "payload": {
-         "catalog_version": "2026.12.18.1",
+         "catalog_version": "2026.12.22.1",
          "observed_at": "2026-10-21T20:00:35.000Z",
          "samples": [
           {
@@ -3001,7 +3001,7 @@
     "config": {
      "schema_version": "2.0",
      "revision": 7,
-     "catalog_version": "2026.12.18.1",
+     "catalog_version": "2026.12.22.1",
      "selections": [
       {
        "point_key": "erzeuger.a.p_erzeugung_w",
@@ -3367,7 +3367,7 @@
        {
         "topic": "edge/measurements/samples",
         "payload": {
-         "catalog_version": "2026.12.18.1",
+         "catalog_version": "2026.12.22.1",
          "observed_at": "2026-10-21T20:00:00.000Z",
          "samples": [
           {
@@ -3458,7 +3458,7 @@
        {
         "topic": "edge/measurements/samples",
         "payload": {
-         "catalog_version": "2026.12.18.1",
+         "catalog_version": "2026.12.22.1",
          "observed_at": "2026-10-21T20:00:15.000Z",
          "samples": [
           {
@@ -3512,7 +3512,7 @@
        {
         "topic": "edge/measurements/samples",
         "payload": {
-         "catalog_version": "2026.12.18.1",
+         "catalog_version": "2026.12.22.1",
          "observed_at": "2026-10-21T20:00:20.000Z",
          "samples": [
           {
@@ -3575,7 +3575,7 @@
     "config": {
      "schema_version": "2.0",
      "revision": 7,
-     "catalog_version": "2026.12.18.1",
+     "catalog_version": "2026.12.22.1",
      "selections": [
       {
        "point_key": "erzeuger.a.p_erzeugung_w",
@@ -3813,7 +3813,7 @@
        {
         "topic": "edge/measurements/samples",
         "payload": {
-         "catalog_version": "2026.12.18.1",
+         "catalog_version": "2026.12.22.1",
          "observed_at": "2026-10-21T20:00:05.000Z",
          "samples": [
           {
@@ -3869,7 +3869,7 @@
     "config": {
      "schema_version": "2.0",
      "revision": 7,
-     "catalog_version": "2026.12.18.1",
+     "catalog_version": "2026.12.22.1",
      "selections": [
       {
        "point_key": "erzeuger.a.p_erzeugung_w",
@@ -4180,7 +4180,7 @@
        {
         "topic": "edge/measurements/samples",
         "payload": {
-         "catalog_version": "2026.12.18.1",
+         "catalog_version": "2026.12.22.1",
          "observed_at": "2026-10-21T20:00:00.000Z",
          "samples": [
           {
@@ -4253,7 +4253,7 @@
        {
         "topic": "edge/measurements/samples",
         "payload": {
-         "catalog_version": "2026.12.18.1",
+         "catalog_version": "2026.12.22.1",
          "observed_at": "2026-10-21T20:00:05.000Z",
          "samples": [
           {
@@ -4303,7 +4303,7 @@
        {
         "topic": "edge/measurements/samples",
         "payload": {
-         "catalog_version": "2026.12.18.1",
+         "catalog_version": "2026.12.22.1",
          "observed_at": "2026-10-21T20:00:10.000Z",
          "samples": [
           {
@@ -4359,7 +4359,7 @@
     "config": {
      "schema_version": "2.0",
      "revision": 7,
-     "catalog_version": "2026.12.18.1",
+     "catalog_version": "2026.12.22.1",
      "selections": [
       {
        "point_key": "erzeuger.a.p_erzeugung_w",
@@ -4664,7 +4664,7 @@
        {
         "topic": "edge/measurements/samples",
         "payload": {
-         "catalog_version": "2026.12.18.1",
+         "catalog_version": "2026.12.22.1",
          "observed_at": "2026-10-21T20:00:00.000Z",
          "samples": [
           {
@@ -4755,7 +4755,7 @@
     "config": {
      "schema_version": "2.0",
      "revision": 7,
-     "catalog_version": "2026.12.18.1",
+     "catalog_version": "2026.12.22.1",
      "selections": [
       {
        "point_key": "erzeuger.a.p_erzeugung_w",
@@ -4975,7 +4975,7 @@
        {
         "topic": "edge/measurements/samples",
         "payload": {
-         "catalog_version": "2026.12.18.1",
+         "catalog_version": "2026.12.22.1",
          "observed_at": "2026-10-21T20:00:00.000Z",
          "samples": [
           {
@@ -5101,7 +5101,7 @@
     "config": {
      "schema_version": "2.0",
      "revision": 7,
-     "catalog_version": "2026.12.18.1",
+     "catalog_version": "2026.12.22.1",
      "selections": [
       {
        "point_key": "erzeuger.a.p_erzeugung_w",
@@ -5280,7 +5280,7 @@
        {
         "topic": "edge/measurements/samples",
         "payload": {
-         "catalog_version": "2026.12.18.1",
+         "catalog_version": "2026.12.22.1",
          "observed_at": "2026-10-21T20:00:00.000Z",
          "samples": [
           {
@@ -5336,7 +5336,7 @@
     "config": {
      "schema_version": "2.0",
      "revision": 7,
-     "catalog_version": "2026.12.18.1",
+     "catalog_version": "2026.12.22.1",
      "selections": [
       {
        "point_key": "erzeuger.a.p_erzeugung_w",
@@ -5475,7 +5475,7 @@
     "config": {
      "schema_version": "2.0",
      "revision": 7,
-     "catalog_version": "2026.12.18.1",
+     "catalog_version": "2026.12.22.1",
      "selections": [
       {
        "point_key": "erzeuger.a.p_erzeugung_w",
