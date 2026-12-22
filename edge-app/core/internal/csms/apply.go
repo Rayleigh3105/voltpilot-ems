@@ -54,8 +54,13 @@ func (s *Server) onDisconnect(id string) {
 	now := s.opts.Now()
 	s.mu.Lock()
 	c, ok := s.chargers[id]
+	var reason closeNote
+	var silent, connected time.Duration
 	if ok {
+		silent, connected = now.Sub(c.LastSeen), now.Sub(c.ConnectedAt)
+		reason = s.classifyCloseLocked(id, silent)
 		c.Connected = false
+		s.noteSocketGone(id, now)
 		s.wakeStartWaitersLocked()
 	}
 	s.mu.Unlock()
@@ -63,8 +68,9 @@ func (s *Server) onDisconnect(id string) {
 		return
 	}
 	s.log.Warn("Ladesäule getrennt — sie fällt auf ihr hinterlegtes Sicherheitsprofil zurück",
-		"charge_point_id", id)
-	s.journal.RecordConnection(id, "Disconnected", now)
+		"charge_point_id", id, "reason", reason.code, "detail", reason.detail,
+		"silent_s", int(silent.Seconds()), "connected_s", int(connected.Seconds()))
+	s.journal.RecordConnectionReason(id, "Disconnected", now, reason.code, reason.detail, silent, connected)
 	s.notifyChanged()
 }
 

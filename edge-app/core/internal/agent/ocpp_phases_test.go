@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/config"
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/csms"
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/lastmgmt"
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/ocppcontrol"
@@ -23,7 +24,14 @@ const rigPhaseWait = 300 * time.Millisecond
 // battery, and switching allowed - with the pacing shortened for the rig.
 func goeRig(t *testing.T, switching, stationCanSwitch bool) (*Agent, *ocppsim.Station) {
 	t.Helper()
-	a := ocppAgent(t, nil)
+	return goeRigWith(t, switching, nil, ocppsim.Config{ID: "GOE", Connectors: 1, AmpsOnly: true, AmpsVoltageV: 230,
+		PhaseSwitch: stationCanSwitch})
+}
+
+// goeRigWith is goeRig with the simulated station's own configuration.
+func goeRigWith(t *testing.T, switching bool, tune func(*config.Config), station ocppsim.Config) (*Agent, *ocppsim.Station) {
+	t.Helper()
+	a := ocppAgent(t, tune)
 	// The pilot entered the three-phase minimum as Mindestleistung je Auto.
 	set := lastmgmt.Settings{GridLimitKw: 24, MarginPct: 10, RotationPeriod: 15 * time.Minute, MinPowerKw: 4.2,
 		SurplusPolicy: lastmgmt.PolicySolarOnly, StoragePriority: lastmgmt.CarsBeforeStorage}.WithDefaults()
@@ -41,8 +49,7 @@ func goeRig(t *testing.T, switching, stationCanSwitch bool) (*Agent, *ocppsim.St
 	if _, err := a.ocpp.srv.Add(csms.AddRequest{ID: "GOE", Connectors: 1, RatedKw: 11, MinKw: 4.2}); err != nil {
 		t.Fatal(err)
 	}
-	st := ocppsim.New(ocppsim.Config{ID: "GOE", Connectors: 1, AmpsOnly: true, AmpsVoltageV: 230,
-		PhaseSwitch: stationCanSwitch})
+	st := ocppsim.New(station)
 	t.Cleanup(st.Stop)
 	for deadline := time.Now().Add(5 * time.Second); ; {
 		err := st.Connect(ocppEndpoint(a))

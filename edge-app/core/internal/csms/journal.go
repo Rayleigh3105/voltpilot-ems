@@ -397,6 +397,17 @@ func (j *Journal) RecordConnection(chargePointID, action string, at time.Time) {
 		Payload: json.RawMessage(`{}`)})
 }
 
+// RecordConnectionReason is RecordConnection with the cause of the event: a
+// stable code (CloseTimeout and the like), a German sentence, how long the
+// station had been silent and how long the socket had stood.
+func (j *Journal) RecordConnectionReason(chargePointID, action string, at time.Time, code, detail string, silent, connected time.Duration) {
+	j.append(ProtocolEvent{SchemaVersion: "1.0", EventID: newEventID(),
+		OccurredAt: at.UTC().Format(time.RFC3339Nano), ChargePointID: chargePointID,
+		Direction: "internal", MessageType: "Event", Action: action,
+		Payload: mustJSON(map[string]any{"reason": code, "detail": detail,
+			"silent_seconds": int(silent.Seconds()), "connected_seconds": int(connected.Seconds())})})
+}
+
 // RecordCommandEvent gives cloud operators a durable, privacy-safe reason why
 // a syntactically valid downlink was not written to a station.
 func (j *Journal) RecordCommandEvent(chargePointID, correlation, action, actionID, code, reason string, at time.Time) {

@@ -7,11 +7,13 @@ import (
 	"sync"
 	"time"
 
+	"github.com/lorenzodonini/ocpp-go/ocpp"
 	ocpp16 "github.com/lorenzodonini/ocpp-go/ocpp1.6"
 	"github.com/lorenzodonini/ocpp-go/ocpp1.6/core"
 	"github.com/lorenzodonini/ocpp-go/ocpp1.6/firmware"
 	"github.com/lorenzodonini/ocpp-go/ocpp1.6/smartcharging"
 	"github.com/lorenzodonini/ocpp-go/ocpp1.6/types"
+	"github.com/lorenzodonini/ocpp-go/ocppj"
 )
 
 // This file binds the pure model to a REAL ocpp-go charge point, so the rig
@@ -47,6 +49,9 @@ type Config struct {
 	// ReplyDelay makes the station answer every configuration and
 	// Smart-Charging request this late - a firmware on a slow WLAN. 0 = at once.
 	ReplyDelay time.Duration
+	// CompositeNotImplemented makes the station answer GetCompositeSchedule
+	// with the OCPP error NotImplemented, as a go-e Charger V4 does.
+	CompositeNotImplemented bool
 	// Now is the clock (injectable, so a rig can compress time).
 	Now func() time.Time
 }
@@ -64,6 +69,66 @@ type Station struct {
 	energyWh map[int]float64
 	lastTick time.Time
 	stopped  bool
+	counts   map[string]int
+	zeroCaps int
+}
+
+// GoEV4 is the behaviour of a go-e Charger V4 (firmware 59.4) as measured on
+// a customer site: it takes limits in amperes only (3 phases at 230 V),
+// answers GetCompositeSchedule with NotImplemented, and sends a
+// BootNotification on EVERY websocket connect, not only after a reboot -
+// Connect does that for every simulated station.
+func GoEV4(id string) Config {
+	return Config{ID: id, Connectors: 1, Vendor: "go-e", Model: "Charger V4", Firmware: "59.4",
+		AmpsOnly: true, AmpsVoltageV: 230, CompositeNotImplemented: true}
+}
+
+// Count is how many requests of an OCPP action the station has received
+// (SetChargingProfile, ClearChargingProfile, ChangeConfiguration,
+// GetCompositeSchedule, GetConfiguration); ChangeConfiguration is also
+// counted per key as "ChangeConfiguration:<key>".
+func (s *Station) Count(action string) int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.counts[action]
+}
+
+// ZeroCaps is how many SetChargingProfile requests carried a 0 limit - the
+// box's temporary guard while it takes over a profile stack.
+func (s *Station) ZeroCaps() int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.zeroCaps
+}
+
+func (s *Station) count(action string) {
+	s.mu.Lock()
+	if s.counts == nil {
+		s.counts = map[string]int{}
+	}
+	s.counts[action]++
+	s.mu.Unlock()
+}
+
+// Drop ends the websocket without marking the station stopped: a network
+// blip. Connect dials again and announces itself with a BootNotification, as
+// a go-e does. Dial again only after the CSMS saw the drop; a second socket of
+// the same ID while the first still stands is refused.
+func (s *Station) Drop() {
+	if s.cp != nil {
+		s.cp.Stop()
+	}
+}
+
+// Reboot makes the station lose its profiles and optionally take another
+// firmware; the next Connect then announces that firmware.
+func (s *Station) Reboot(firmware string) {
+	s.mu.Lock()
+	s.profiles = map[int]Profile{}
+	if firmware != "" {
+		s.cfg.Firmware = firmware
+	}
+	s.mu.Unlock()
 }
 
 // New builds a station (it does not connect yet).
@@ -340,7 +405,15 @@ func (s *Station) answerLate() {
 
 func (s *Station) OnSetChargingProfile(r *smartcharging.SetChargingProfileRequest) (*smartcharging.SetChargingProfileConfirmation, error) {
 	s.answerLate()
+	s.count("SetChargingProfile")
+	s.count("SetChargingProfile:" + string(r.ChargingProfile.ChargingProfilePurpose))
 	p := r.ChargingProfile
+	if sch := p.ChargingSchedule; sch != nil && len(sch.ChargingSchedulePeriod) > 0 &&
+		sch.ChargingSchedulePeriod[0].Limit == 0 && p.ChargingProfilePurpose == types.ChargingProfilePurposeChargePointMaxProfile {
+		s.mu.Lock()
+		s.zeroCaps++
+		s.mu.Unlock()
+	}
 	amps := p.ChargingSchedule != nil && p.ChargingSchedule.ChargingRateUnit == types.ChargingRateUnitAmperes
 	if s.cfg.AmpsOnly && (s.cfg.AmpsVoltageV <= 0 || !amps) {
 		// A station that only speaks amperes refuses a watt limit. It is the
@@ -378,6 +451,7 @@ func (s *Station) OnSetChargingProfile(r *smartcharging.SetChargingProfileReques
 
 func (s *Station) OnClearChargingProfile(r *smartcharging.ClearChargingProfileRequest) (*smartcharging.ClearChargingProfileConfirmation, error) {
 	s.answerLate()
+	s.count("ClearChargingProfile")
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if r.Id == nil {
@@ -392,6 +466,10 @@ func (s *Station) OnClearChargingProfile(r *smartcharging.ClearChargingProfileRe
 
 func (s *Station) OnGetCompositeSchedule(r *smartcharging.GetCompositeScheduleRequest) (*smartcharging.GetCompositeScheduleConfirmation, error) {
 	s.answerLate()
+	s.count("GetCompositeSchedule")
+	if s.cfg.CompositeNotImplemented {
+		return nil, ocpp.NewHandlerError(ocppj.NotImplemented, "GetCompositeSchedule")
+	}
 	s.mu.Lock()
 	list := s.profileList()
 	s.mu.Unlock()
@@ -438,6 +516,8 @@ func (s *Station) OnGetConfiguration(r *core.GetConfigurationRequest) (*core.Get
 
 func (s *Station) OnChangeConfiguration(r *core.ChangeConfigurationRequest) (*core.ChangeConfigurationConfirmation, error) {
 	s.answerLate()
+	s.count("ChangeConfiguration")
+	s.count("ChangeConfiguration:" + r.Key)
 	s.mu.Lock()
 	s.config[r.Key] = r.Value
 	s.mu.Unlock()

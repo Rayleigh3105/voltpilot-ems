@@ -132,12 +132,23 @@ type Server struct {
 	profileMu          sync.Mutex
 	control            ocppcontrol.Policy
 	startWatermarks    map[string]startWatermark
-	// stackOwned records per station the boot (BootedAt) in which commissioning
-	// already cleared the foreign profile stack under the 0-W guard. A retry or
-	// a re-commissioning in the same boot resumes behind it instead of capping
-	// the car at 0 W again (W-08). Runtime only: after a box restart nobody
-	// knows what the station holds, so the first set-up takes the stack again.
-	stackOwned map[string]time.Time
+	// stackOwned records per station that commissioning cleared the foreign
+	// profile stack under the 0-W guard (see stackOwnership for when that
+	// stays valid). Runtime only: after a box restart nobody knows what the
+	// station holds, so the first set-up takes the stack again.
+	stackOwned map[string]stackOwnership
+	// txSent remembers per connector ("<id>#<connector>") the live profile the
+	// station last accepted, so an unchanged one is not written again until
+	// its remaining validity runs short (ApplyLimitPhases).
+	txSent map[string]txSent
+	// compositeUnsupported remembers per station the firmware identity (see
+	// bootIdentity) that answered GetCompositeSchedule with NotImplemented. A
+	// station's feature set only changes with its firmware, and a go-e boots on
+	// every connect, so a per-boot memory would still ask 13 times a day.
+	compositeUnsupported map[string]string
+	// closeCause remembers per station the last transport error the library
+	// reported for it, so the Disconnected journal event can name it.
+	closeCause map[string]closeNote
 	// clockResyncAt paces the request to a station to set its clock (W-09).
 	clockResyncAt      map[string]time.Time
 	controlTest        *ControlTest
@@ -183,20 +194,23 @@ func New(opts Options) (*Server, error) {
 		return nil, fmt.Errorf("OCPP measurement configuration: %w", err)
 	}
 	s := &Server{
-		opts:               opts,
-		store:              st,
-		journal:            journal,
-		commands:           commands,
-		log:                opts.Log,
-		chargers:           map[string]*ChargerState{},
-		stackOwned:         map[string]time.Time{},
-		clockResyncAt:      map[string]time.Time{},
-		nextTxID:           saved.NextTransactionID,
-		changed:            make(chan struct{}, 1),
-		observed:           make(chan struct{}, 1),
-		measurementDesired: measurementDesired,
-		commissionWake:     make(chan struct{}),
-		startPending:       map[string]int{},
+		opts:                 opts,
+		store:                st,
+		journal:              journal,
+		commands:             commands,
+		log:                  opts.Log,
+		chargers:             map[string]*ChargerState{},
+		stackOwned:           map[string]stackOwnership{},
+		compositeUnsupported: map[string]string{},
+		txSent:               map[string]txSent{},
+		closeCause:           map[string]closeNote{},
+		clockResyncAt:        map[string]time.Time{},
+		nextTxID:             saved.NextTransactionID,
+		changed:              make(chan struct{}, 1),
+		observed:             make(chan struct{}, 1),
+		measurementDesired:   measurementDesired,
+		commissionWake:       make(chan struct{}),
+		startPending:         map[string]int{},
 	}
 	journal.RestoreCommandMappings(commands.wireMappings())
 	if saved.Control != nil {
@@ -480,6 +494,12 @@ func (s *Server) Remove(id string) error {
 		s.chargers[id] = previous
 	} else {
 		delete(s.stackOwned, id)
+		delete(s.compositeUnsupported, id)
+		for key := range s.txSent {
+			if strings.HasPrefix(key, id+"#") {
+				delete(s.txSent, key)
+			}
+		}
 	}
 	t := s.transport
 	s.mu.Unlock()

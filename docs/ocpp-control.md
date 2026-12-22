@@ -60,7 +60,24 @@ und am Mandanten-Umschalter der Plattform. `SetChargingProfile` und
 - Schutz- und Live-Profile gehören dem Verteiler. Rohe `SetChargingProfile`,
   `ClearChargingProfile` und eingebettete Profile in `RemoteStartTransaction`
   werden an API und Box abgelehnt. Beim Einrichten werden fremde Tx-, Default-
-  und Max-Profile unter einer temporären Nullgrenze abgeglichen.
+  und Max-Profile unter einer temporären Nullgrenze abgeglichen. Das geschieht
+  nur bei der ersten Einrichtung nach einem Boxstart, nach neuer Firmware oder
+  Seriennummer, nach mehr als 10 Minuten ohne Verbindung, bei einer BootNotification
+  ohne zwischenzeitlich getrennten Socket und danach einmal am Tag. Ein Neuverbinden
+  mit BootNotification (go-e: bei jedem Verbinden) setzt nur die Schutzprofile
+  (Sicherheitsprofil, Höchstgrenze) wieder, ohne Nullgrenze und ohne erneut die
+  Karten-Schlüssel zu senden.
+- Das Live-Profil eines Steckers wird nur geschrieben, wenn es sich ändert, nach
+  einem Neuverbinden oder wenn seine Restgültigkeit unter die Hälfte der 120 s
+  (mindestens 45 s) fällt; der Totmannschalter bleibt unverändert. Eine Säule, die
+  `GetCompositeSchedule` mit `NotImplemented` beantwortet (go-e V4), wird dazu nicht
+  mehr gefragt; der Rücklesestand sagt „wird nicht unterstützt“ statt „Keine
+  Antwort“. Das Journal nennt beim Ereignis `Disconnected` den Grund
+  (`reason`: `timeout`, `peer_closed`, `peer_close_code`, `ping_write_failed`,
+  `write_failed`, `box_closed`), und ein abgewiesener zweiter Socket derselben
+  Kennung steht als `ConnectionRefused` (`duplicate`). Die WebSocket-Bibliothek
+  meldet den Close-Code nur für ungewöhnliche Codes; `peer_closed` und `timeout`
+  sind aus der Stille abgeleitet.
 - Ampere-Profile werden mit erklärter Spannung und Phasen auf 0,1 A abgerundet.
   Phasenbudgets werden konservativ und fest auf die erklärten Stecker aufgeteilt,
   einschließlich getrennter Säulen. Es gibt keine dynamische Umverteilung zwischen

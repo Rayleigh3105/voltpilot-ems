@@ -258,9 +258,9 @@ type Connector struct {
 	CommandStatus string    `json:"command_status,omitempty"`
 	CommandedAt   time.Time `json:"commanded_at,omitzero"`
 	// CommandedChangedAt is when the commanded VALUE last CHANGED - which is
-	// NOT CommandedAt: the executor re-writes an unchanged limit on every tick
-	// (it is the write that re-arms the dead man's switch), so CommandedAt
-	// moves constantly while the station's regime does not.
+	// NOT CommandedAt: an unchanged limit is re-written whenever its validity
+	// runs short (it is the write that re-arms the dead man's switch), so
+	// CommandedAt moves while the station's regime does not.
 	//
 	// ⚠ It exists for exactly ONE job: telling a MeterValues sample that still
 	// describes the PREVIOUS limit apart from one that describes the current
@@ -620,4 +620,10 @@ func sortChargers(list []ChargerState) {
 // sortConnectors orders connectors ascending by id.
 func sortConnectors(list []Connector) {
 	sort.Slice(list, func(i, j int) bool { return list[i].ID < list[j].ID })
+}
+
+// bootIdentity is what a BootNotification said about the station; a change in
+// it means another firmware or another device behind the same ID.
+func (c *ChargerState) bootIdentity() string {
+	return c.Vendor + "|" + c.Model + "|" + c.Firmware + "|" + c.Serial
 }

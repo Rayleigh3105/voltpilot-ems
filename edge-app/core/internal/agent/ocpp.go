@@ -695,12 +695,12 @@ func ocppFloorKw(control ocppcontrol.Policy, c csms.ChargerState, connector int)
 	return lastmgmt.ChargeFloorKw(phases, volts)
 }
 
-// ocppApply writes the live allocation and REFRESHES it every tick.
+// ocppApply hands the live allocation to the server every tick.
 //
-// ⚠ The refresh is unconditional: an unchanged limit still has to be
-// re-written, because it is the WRITE that re-arms the dead man's switch. The
-// pacing that avoids pointless churn happens one layer up, on the VALUE
-// (lastmgmt.Pacing), not on the write.
+// ⚠ Calling it every tick is what keeps the dead man's switch armed, but the
+// server writes the profile to the station only when it changed or its
+// remaining validity runs short (csms.ApplyLimitPhases). The pacing of the
+// VALUE itself happens one layer up (lastmgmt.Pacing).
 func (a *Agent) ocppApply(ctx context.Context, plan lastmgmt.Plan, byKey map[string]ocppClaim, banded map[string]bool, now time.Time) {
 	rt := a.ocpp
 	seen := map[string]int{}

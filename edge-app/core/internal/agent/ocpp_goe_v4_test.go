@@ -1,0 +1,167 @@
+package agent
+
+import (
+	"context"
+	"strings"
+	"testing"
+	"time"
+
+	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/config"
+	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/csms"
+	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/geraetesuche"
+	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/lastmgmt"
+	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/ocppcontrol"
+	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/ocppsim"
+)
+
+// The audit of the go-e Charger V4 (firmware 59.4) on a customer site found
+// that it sends a BootNotification on every websocket connect, takes limits in
+// amperes only and answers GetCompositeSchedule with NotImplemented. On the
+// real box that meant 315 zero caps in 14 days, about 550 identical
+// SetChargingProfile an hour and a readback asked every minute. The OCPP path
+// is the same Go code on both box types; each case runs once per type.
+func TestAGoeV4OnBothBoxTypesIsNotSetUpOverAndOverAgain(t *testing.T) {
+	for _, art := range []string{geraetesuche.BoxArtEdgeLight, geraetesuche.BoxArtEdgeIndustrie} {
+		t.Run(art, func(t *testing.T) {
+			a := ocppAgent(t, func(c *config.Config) { c.BoxArt = art })
+			set := lastmgmt.Settings{GridLimitKw: 24, MarginPct: 10, RotationPeriod: 15 * time.Minute, MinPowerKw: 4.2,
+				SurplusPolicy: lastmgmt.PolicySolarOnly, StoragePriority: lastmgmt.CarsBeforeStorage}.WithDefaults()
+			a.ocpp.mu.Lock()
+			a.ocpp.settings = set
+			a.ocpp.mu.Unlock()
+			if err := a.ocpp.store.Save(set); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := a.ocpp.srv.Add(csms.AddRequest{ID: "GOE", Connectors: 1, RatedKw: 11, MinKw: 4.2}); err != nil {
+				t.Fatal(err)
+			}
+			st := ocppsim.New(ocppsim.GoEV4("GOE"))
+			t.Cleanup(st.Stop)
+			connect := func(redial func() error) {
+				for deadline := time.Now().Add(5 * time.Second); ; time.Sleep(20 * time.Millisecond) {
+					if err := redial(); err == nil {
+						return
+					} else if !time.Now().Before(deadline) {
+						t.Fatal(err)
+					}
+				}
+			}
+			connect(func() error { return st.Connect(ocppEndpoint(a)) })
+			if err := a.ocpp.srv.SetControlPolicy(ocppcontrol.Policy{Revision: 1,
+				Authorization: ocppcontrol.Authorization{Mode: "free"}, PhaseLimitsA: []float64{16, 16, 16},
+				Electrical: []ocppcontrol.Electrical{{ChargePointID: "GOE", ConnectorID: 1, VoltageV: 230,
+					Phases: []int{1, 2, 3}, MaxCurrentA: 16}}}); err != nil {
+				t.Fatal(err)
+			}
+			commissioned := func() bool {
+				c, _ := a.ocpp.srv.Snapshot().ChargerByID("GOE")
+				a.ocpp.mu.Lock()
+				fp := a.ocpp.commissioned["GOE"]
+				a.ocpp.mu.Unlock()
+				return c.ProfilesInForce() && fp != "" && c.CommissionError == ""
+			}
+			a.ocppStep(context.Background())
+			waitUntil(t, "the go-e is set up", commissioned)
+			if st.ZeroCaps() != 1 {
+				t.Fatalf("first set-up: %d zero caps, want 1", st.ZeroCaps())
+			}
+			authKey := "ChangeConfiguration:AuthorizationCacheEnabled"
+			if st.Count(authKey) != 1 {
+				t.Fatalf("first set-up sent the authorization keys %d times, want 1", st.Count(authKey))
+			}
+
+			for i := 0; i < 5; i++ {
+				before := a.ocpp.srv.Snapshot()
+				c0, _ := before.ChargerByID("GOE")
+				st.Drop()
+				waitUntil(t, "the CSMS saw the socket drop", func() bool { c, _ := a.ocpp.srv.Snapshot().ChargerByID("GOE"); return !c.Connected })
+				connect(func() error { return st.Connect(ocppEndpoint(a)) })
+				waitUntil(t, "the reconnect booted", func() bool {
+					c, _ := a.ocpp.srv.Snapshot().ChargerByID("GOE")
+					return c.Connected && c.BootedAt.After(c0.BootedAt)
+				})
+				a.ocppStep(context.Background())
+				waitUntil(t, "the go-e is set up behind the reconnect", func() bool {
+					c, _ := a.ocpp.srv.Snapshot().ChargerByID("GOE")
+					return commissioned() && c.CommissionedAt.After(c0.CommissionedAt)
+				})
+			}
+			if n := st.ZeroCaps(); n != 1 {
+				t.Fatalf("5 reconnects with a BootNotification each: %d zero caps, want 1", n)
+			}
+			if n := st.Count(authKey); n != 1 {
+				t.Fatalf("5 reconnects sent the authorization keys %d times in total, want 1", n)
+			}
+			if findProfileSoft(st, ocppsim.PurposeTxDefault) <= 0 || findProfileSoft(st, ocppsim.PurposeMax) <= 0 {
+				t.Fatalf("the fallback and the maximum must be installed behind every reconnect: %+v", st.Profiles())
+			}
+
+			// A new firmware is another station behind the same ID: the stack is taken again.
+			st.Drop()
+			waitUntil(t, "the CSMS saw the socket drop", func() bool { c, _ := a.ocpp.srv.Snapshot().ChargerByID("GOE"); return !c.Connected })
+			st.Reboot("59.5")
+			connect(func() error { return st.Connect(ocppEndpoint(a)) })
+			a.ocppStep(context.Background())
+			waitUntil(t, "set up after the firmware change", func() bool { return st.ZeroCaps() == 2 && commissioned() })
+			if n := st.Count(authKey); n != 2 {
+				t.Fatalf("the firmware change must take the station over again, authorization keys sent %d times, want 2", n)
+			}
+		})
+	}
+}
+
+// A go-e that is charging gets its limit written when it changes and when the
+// last write runs short of validity - not on every 20 s tick and every
+// MeterValues (S4: about 550 identical writes an hour). The dead man's switch
+// stays: the profile is still refreshed well inside its 120 s.
+func TestAnUnchangedLimitIsNotWrittenOnEveryTick(t *testing.T) {
+	for _, art := range []string{geraetesuche.BoxArtEdgeLight, geraetesuche.BoxArtEdgeIndustrie} {
+		t.Run(art, func(t *testing.T) {
+			a, st := goeRigWith(t, false, func(c *config.Config) { c.BoxArt = art }, ocppsim.GoEV4("GOE"))
+			tx := func() int { return st.Count("SetChargingProfile:" + ocppsim.PurposeTx) }
+
+			sunStep(t, a, st, 0.5, 7.5)
+			first := tx()
+			if first == 0 {
+				t.Fatal("the first tick must write the limit")
+			}
+			for i := 0; i < 8; i++ {
+				sunStep(t, a, st, 0.5, 7.5)
+			}
+			if n := tx() - first; n > 1 {
+				t.Fatalf("8 ticks with the same limit wrote it %d more times, want at most 1", n)
+			}
+			if len(st.Profiles()) == 0 {
+				t.Fatal("no profile at the station")
+			}
+
+			before := tx()
+			sunStep(t, a, st, 0.5, 5.5)
+			sunStep(t, a, st, 0.5, 5.5)
+			if tx() <= before {
+				t.Fatal("a changed limit must be written at once")
+			}
+		})
+	}
+}
+
+// S5: a go-e answers GetCompositeSchedule with NotImplemented. The box asks
+// once, then stops, and the surface says the readback is not supported
+// instead of "Keine Antwort".
+func TestANotImplementedReadbackIsAskedOnceAndNamed(t *testing.T) {
+	a, st := goeRigWith(t, false, nil, ocppsim.GoEV4("GOE"))
+	sunStep(t, a, st, 0.5, 7.5)
+	for i := 0; i < 4; i++ {
+		_, verdict, err := a.ocpp.srv.ReadBack(context.Background(), "GOE", 1)
+		if err != nil || verdict != csms.ReadbackUnknown {
+			t.Fatalf("readback %d: verdict %q err %v", i, verdict, err)
+		}
+	}
+	if n := st.Count("GetCompositeSchedule"); n != 1 {
+		t.Fatalf("GetCompositeSchedule asked %d times, want once", n)
+	}
+	con := goeView(t, a)
+	if !strings.Contains(con.ReadbackNote, "nicht unterstützt") || strings.Contains(con.ReadbackNote, "Keine Antwort") {
+		t.Fatalf("the note must say the readback is not supported: %q", con.ReadbackNote)
+	}
+}

@@ -140,6 +140,7 @@ func (t *transport) start(ctx context.Context) error {
 		for err := range errC {
 			if err != nil {
 				t.srv.log.Warn("OCPP-Server meldet einen Fehler", "err", privacySafeProtocolError(err))
+				t.srv.noteTransportError(err, time.Now().UTC())
 			}
 		}
 	}()
@@ -220,6 +221,9 @@ func (t *transport) stop() {
 	// deadline or spawning a new goroutine on every poll.
 	t.stopping.Store(true)
 	t.srv.mu.Lock()
+	for id := range t.srv.chargers {
+		t.srv.setCloseCauseLocked(id, closeNote{at: time.Now().UTC(), code: CloseBoxClosed, detail: "Die Box wurde beendet."})
+	}
 	ids := make([]string, 0, len(t.srv.chargers))
 	for id := range t.srv.chargers {
 		ids = append(ids, id)
@@ -536,7 +540,7 @@ func privacySafeProtocolError(err error) error {
 	}
 	var protocolErr *ocpp.Error
 	if errors.As(err, &protocolErr) {
-		return fmt.Errorf("OCPP CallError (%s): %s", protocolErr.Code, redactedErrorDescription)
+		return &callError{Code: string(protocolErr.Code), text: fmt.Sprintf("OCPP CallError (%s): %s", protocolErr.Code, redactedErrorDescription)}
 	}
 	return err
 }
@@ -729,4 +733,20 @@ func (t *transport) changeConfiguration(ctx context.Context, id, key, value stri
 		return string(conf.Status), fmt.Errorf("die Ladesäule hat die Einstellung %s abgelehnt (%s)", key, conf.Status)
 	}
 	return string(conf.Status), nil
+}
+
+// callError is a station's CALLERROR with its typed code kept and its free
+// text redacted (privacySafeProtocolError).
+type callError struct {
+	Code string
+	text string
+}
+
+func (e *callError) Error() string { return e.text }
+
+// isNotImplemented reports a station that answered the request with the
+// OCPP error NotImplemented (or NotSupported): it does not know the action.
+func isNotImplemented(err error) bool {
+	var ce *callError
+	return errors.As(err, &ce) && (ce.Code == "NotImplemented" || ce.Code == "NotSupported")
 }
