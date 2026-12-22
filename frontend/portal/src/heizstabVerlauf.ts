@@ -580,7 +580,8 @@ export function kalender(v: StufenVerlauf, heute: string): KalenderZeile[] {
 export function beginnHinweis(v: StufenVerlauf): string | null {
   if (v.tage.every((t) => t.aufgezeichnet)) return null;
   if (!v.aufzeichnungSeit) return 'Der Verlauf beginnt, sobald die Box den ersten Wechsel meldet.';
-  return `Der Verlauf beginnt am ${datumKurz(berlinTag(new Date(v.aufzeichnungSeit)))}.`;
+  const datum = datumKurz(berlinTag(new Date(v.aufzeichnungSeit)));
+  return `Der Verlauf beginnt am ${datum}${datum.endsWith('.') ? '' : '.'}`;
 }
 
 /** Die Gründe, die in diesem Fenster vorkommen - für die Legende. */

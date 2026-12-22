@@ -89,7 +89,7 @@ for (const breite of [375, 1440] as const) {
       const st = (await page.getByTestId('baustein-steuerung').boundingBox())!;
       if (breite >= 720) {
         expect(h.x).toBeLessThan(st.x);
-        const jetzt = (await page.getByTestId('baustein-status').boundingBox())!;
+        const jetzt = (await page.getByTestId('geraet-kopf').boundingBox())!;
         expect(h.y).toBeGreaterThanOrEqual(jetzt.y + jetzt.height - 1);
       } else {
         expect(h.y).toBeGreaterThanOrEqual(st.y + st.height - 1);
@@ -115,10 +115,9 @@ for (const breite of [375, 1440] as const) {
       await expect(ablesung).toContainText('Ein: Überschuss reichte für 2 Phasen');
       await expect(ablesung).toContainText('Aus: Netzbezug · eine Phase zurück');
       await bild(page, 'v-ablesung', breite);
-      // L2 um 12:25: bestätigt aus, mit dem Grund des Laufs davor.
-      await lesen(2, (12 * 60 + 25) / 1440);
-      await expect(ablesung).toContainText('Aus seit 12:20');
-      await expect(ablesung).toContainText('Aus: Netzbezug · eine Phase zurück');
+      // L2 um 09:20, weit vom nächsten Lauf: bestätigt aus, mit dem Ende des Laufs davor.
+      await lesen(2, (9 * 60 + 20) / 1440);
+      await expect(ablesung).toContainText('Aus seit 07:00');
       // Die Lücke um 03:20 gilt für jede Spur und heißt „keine Daten", nie „aus".
       await lesen(3, (3 * 60 + 20) / 1440);
       await expect(ablesung).toContainText('03:12–03:41 · 29 min');
