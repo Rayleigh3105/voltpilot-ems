@@ -137,31 +137,12 @@ func TestRetryableCommandRemainsUnacknowledgedInRealBroker(t *testing.T) {
 	clientID := "vp-command-manual-ack"
 	topic := fmt.Sprintf("ems/%s/%s/%s/command", testTenant, testSite, testDevice)
 	var deliveries atomic.Int32
-	newCommandLink := func(decide func([]byte) bool) *Link {
-		link, err := New(Options{Identity: enroll.Identity{TenantID: testTenant, SiteID: testSite, DeviceID: testDevice},
-			DevURL: "tcp://" + sink.addr, DevClientID: clientID,
-			OnCommand: func(payload []byte) bool {
-				deliveries.Add(1)
-				return decide(payload)
-			}})
-		if err != nil {
-			t.Fatal(err)
-		}
-		link.Connect()
-		deadline := time.Now().Add(5 * time.Second)
-		for !link.Connected() && time.Now().Before(deadline) {
-			time.Sleep(10 * time.Millisecond)
-		}
-		if !link.Connected() {
-			t.Fatal("command link did not connect")
-		}
-		// Connected becomes true just before OnConnect finishes subscriptions.
-		time.Sleep(100 * time.Millisecond)
-		return link
-	}
-
-	first := newCommandLink(func([]byte) bool { return false })
-	t.Cleanup(first.Close)
+	connectLink(t, Options{Identity: enroll.Identity{TenantID: testTenant, SiteID: testSite, DeviceID: testDevice},
+		DevURL: "tcp://" + sink.addr, DevClientID: clientID,
+		OnCommand: func([]byte) bool {
+			deliveries.Add(1)
+			return false
+		}})
 	publisher := pahomqtt.NewClient(pahomqtt.NewClientOptions().AddBroker("tcp://" + sink.addr).
 		SetClientID("vp-command-publisher"))
 	if token := publisher.Connect(); !token.WaitTimeout(5*time.Second) || token.Error() != nil {

@@ -15,7 +15,6 @@ package cloud
 // Recht nach: rauswerfen (Produktion) und SUBACK 0x80 (deny_action = ignore).
 
 import (
-	"fmt"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -23,7 +22,6 @@ import (
 
 	mochi "github.com/mochi-mqtt/server/v2"
 	"github.com/mochi-mqtt/server/v2/hooks/auth"
-	"github.com/mochi-mqtt/server/v2/listeners"
 	"github.com/mochi-mqtt/server/v2/packets"
 
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/enroll"
@@ -72,14 +70,11 @@ func (h *ablehnHook) OnACLCheck(_ *mochi.Client, _ string, _ bool) bool { return
 
 func brokerMit(t *testing.T, hook mochi.Hook) string {
 	t.Helper()
-	addr := fmt.Sprintf("127.0.0.1:%d", freeTestPort(t))
 	s := mochi.New(&mochi.Options{InlineClient: true})
 	if err := s.AddHook(hook, nil); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.AddListener(listeners.NewTCP(listeners.Config{ID: hook.ID(), Address: addr})); err != nil {
-		t.Fatal(err)
-	}
+	addr := listenLocal(t, s, hook.ID())
 	go func() { _ = s.Serve() }()
 	t.Cleanup(func() { _ = s.Close() })
 	return addr
@@ -173,14 +168,11 @@ func TestAlleAbosAbgelehntIstNichtVerbunden(t *testing.T) {
 // Gegenprobe: mit Rechten bleibt alles wie bisher - genau eine Meldung
 // „verbunden", sobald die Abos stehen.
 func TestMitRechtenMeldetDerLinkVerbunden(t *testing.T) {
-	addr := fmt.Sprintf("127.0.0.1:%d", freeTestPort(t))
 	s := mochi.New(&mochi.Options{InlineClient: true})
 	if err := s.AddHook(new(auth.AllowHook), nil); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.AddListener(listeners.NewTCP(listeners.Config{ID: "mit-rechten", Address: addr})); err != nil {
-		t.Fatal(err)
-	}
+	addr := listenLocal(t, s, "mit-rechten")
 	go func() { _ = s.Serve() }()
 	t.Cleanup(func() { _ = s.Close() })
 

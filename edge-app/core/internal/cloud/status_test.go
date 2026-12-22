@@ -12,8 +12,6 @@ package cloud
 
 import (
 	"encoding/json"
-	"fmt"
-	"net"
 	"sync"
 	"testing"
 	"time"
@@ -40,19 +38,16 @@ type statusSink struct {
 
 	mu   sync.Mutex
 	msgs [][]byte
+	seen int // len(msgs) when last() returned
 }
 
 func startStatusSink(t *testing.T) *statusSink {
 	t.Helper()
-	s := &statusSink{addr: fmt.Sprintf("127.0.0.1:%d", freeTestPort(t))}
-	s.server = mochi.New(&mochi.Options{InlineClient: true})
+	s := &statusSink{server: mochi.New(&mochi.Options{InlineClient: true})}
 	if err := s.server.AddHook(new(auth.AllowHook), nil); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.server.AddListener(
-		listeners.NewTCP(listeners.Config{ID: "status-sink", Address: s.addr})); err != nil {
-		t.Fatal(err)
-	}
+	s.addr = listenLocal(t, s.server, "status-sink")
 	if err := s.server.Subscribe("ems/+/+/+/status", 1,
 		func(_ *mochi.Client, _ packets.Subscription, pk packets.Packet) {
 			s.mu.Lock()
@@ -66,7 +61,10 @@ func startStatusSink(t *testing.T) *statusSink {
 	return s
 }
 
-// last waits briefly for the newest published status and decodes it.
+// last waits for a status heartbeat that arrived after the one it returned
+// before and decodes the newest. A test that publishes twice and reads after
+// each publish so gets the second heartbeat, never the first one again while
+// the second is still on its way.
 func (s *statusSink) last(t *testing.T) map[string]any {
 	t.Helper()
 	deadline := time.Now().Add(5 * time.Second)
@@ -74,8 +72,9 @@ func (s *statusSink) last(t *testing.T) map[string]any {
 		s.mu.Lock()
 		n := len(s.msgs)
 		var raw []byte
-		if n > 0 {
+		if n > s.seen {
 			raw = s.msgs[n-1]
+			s.seen = n
 		}
 		s.mu.Unlock()
 		if raw != nil {
@@ -91,14 +90,16 @@ func (s *statusSink) last(t *testing.T) map[string]any {
 	return nil
 }
 
-func freeTestPort(t *testing.T) int {
+// listenLocal binds a TCP listener of s to a port the kernel picks and returns
+// the bound address. Asking for a free port first and binding it afterwards
+// leaves a gap in which a test process running in parallel can take the port.
+func listenLocal(t *testing.T, s *mochi.Server, id string) string {
 	t.Helper()
-	l, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
+	l := listeners.NewTCP(listeners.Config{ID: id, Address: "127.0.0.1:0"})
+	if err := s.AddListener(l); err != nil {
 		t.Fatal(err)
 	}
-	defer l.Close()
-	return l.Addr().(*net.TCPAddr).Port
+	return l.Address()
 }
 
 // connectedLink builds a link against the sink over the dev (plain MQTT) path
@@ -111,7 +112,7 @@ func connectedLinkWith(
 	t *testing.T, s *statusSink, version string, network func() *NetworkSummary,
 ) *Link {
 	t.Helper()
-	l, err := New(Options{
+	return connectLink(t, Options{
 		Identity: enroll.Identity{
 			TenantID: testTenant, SiteID: testSite, DeviceID: testDevice,
 		},
@@ -120,20 +121,40 @@ func connectedLinkWith(
 		Version:     version,
 		NetworkFn:   network,
 	})
+}
+
+// connectLink builds a link from o, connects it and returns once the link has
+// reported itself connected through OnConnect. Connected() is true from the
+// CONNACK on; the downlink subscriptions and the full-heartbeat mark of a new
+// connection follow later in Paho's OnConnect goroutine. A test that goes on
+// at the CONNACK loses downlinks published before the subscription and can see
+// its second heartbeat full.
+func connectLink(t *testing.T, o Options) *Link {
+	t.Helper()
+	up := make(chan struct{})
+	var once sync.Once
+	next := o.OnConnect
+	o.OnConnect = func(connected bool) {
+		if connected {
+			once.Do(func() { close(up) })
+		}
+		if next != nil {
+			next(connected)
+		}
+	}
+	l, err := New(o)
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(l.Close)
 	l.Connect()
-	deadline := time.Now().Add(5 * time.Second)
-	for time.Now().Before(deadline) {
-		if l.Connected() {
-			return l
-		}
-		time.Sleep(20 * time.Millisecond)
+	select {
+	case <-up:
+		return l
+	case <-time.After(10 * time.Second):
+		t.Fatal("link did not connect to the in-process broker")
+		return nil
 	}
-	t.Fatal("link did not connect to the in-process broker")
-	return nil
 }
 
 // TestHeartbeatCarriesTheVersionWithoutAnyFlowsBlock is the regression guard
@@ -296,9 +317,7 @@ func TestHeartbeatCarriesTheRegisterWriteAuditOnlyWhenThereIsOne(t *testing.T) {
 		}, nil); err != nil {
 		t.Fatal(err)
 	}
-	// last() would return the first heartbeat while the second is still on the way.
-	msgs := sink.waitCount(t, 2)
-	got := decode(t, msgs[len(msgs)-1])
+	got := sink.last(t)
 	block, ok := got["register_writes"].(map[string]any)
 	if !ok {
 		t.Fatalf("der Block fehlt: %v", got["register_writes"])
@@ -335,9 +354,10 @@ func TestHeartbeatCarriesTheBoxNetworkBlockOnlyWhenItKnowsSomething(t *testing.T
 		nil, nil, nil, nil); err != nil {
 		t.Fatal(err)
 	}
-	net, ok := sink.last(t)["network"].(map[string]any)
+	hb := sink.last(t)
+	net, ok := hb["network"].(map[string]any)
 	if !ok {
-		t.Fatalf("network block missing: %v", sink.last(t)["network"])
+		t.Fatalf("network block missing: %v", hb["network"])
 	}
 	if net["lan_host"] != "192.168.178.42:8484" || net["host"] != "192.168.254.51:8484" ||
 		net["seen_at"] != "2026-08-21T09:11:44Z" {
@@ -395,9 +415,10 @@ func TestHeartbeatCarriesLinkKindAndSignalWhenKnown(t *testing.T) {
 		nil, nil, nil, nil); err != nil {
 		t.Fatal(err)
 	}
-	net, ok := sink.last(t)["network"].(map[string]any)
+	hb := sink.last(t)
+	net, ok := hb["network"].(map[string]any)
 	if !ok {
-		t.Fatalf("network block missing: %v", sink.last(t)["network"])
+		t.Fatalf("network block missing: %v", hb["network"])
 	}
 	if net["link_kind"] != "wlan" {
 		t.Fatalf("network.link_kind = %v, want wlan", net["link_kind"])
@@ -417,9 +438,10 @@ func TestHeartbeatOmitsSignalDbmOnCable(t *testing.T) {
 		nil, nil, nil, nil); err != nil {
 		t.Fatal(err)
 	}
-	net, ok := sink.last(t)["network"].(map[string]any)
+	hb := sink.last(t)
+	net, ok := hb["network"].(map[string]any)
 	if !ok {
-		t.Fatalf("network block missing: %v", sink.last(t)["network"])
+		t.Fatalf("network block missing: %v", hb["network"])
 	}
 	if net["link_kind"] != "kabel" {
 		t.Fatalf("network.link_kind = %v, want kabel", net["link_kind"])

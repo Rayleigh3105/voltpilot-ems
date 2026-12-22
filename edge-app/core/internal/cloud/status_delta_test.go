@@ -261,21 +261,13 @@ func TestPruefsummeIgnoriertZeitUndLesewerteAberNichtInhalt(t *testing.T) {
 func TestStatusAnforderungUeberBrokerWecktUndMachtVoll(t *testing.T) {
 	sink := startStatusSink(t)
 	woken := make(chan struct{}, 1)
-	l, err := New(Options{
+	l := connectLink(t, Options{
 		Identity:        enroll.Identity{TenantID: testTenant, SiteID: testSite, DeviceID: testDevice},
 		DevURL:          "tcp://" + sink.addr,
 		DevClientID:     "vp-status-anforderung-test",
 		Version:         "edge-1",
 		OnStatusRequest: func() { woken <- struct{}{} },
 	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(l.Close)
-	l.Connect()
-	for i := 0; !l.Connected() && i < 250; i++ {
-		time.Sleep(20 * time.Millisecond)
-	}
 	t0 := time.Date(2026, 12, 18, 9, 0, 0, 0, time.UTC)
 	beat(t, l, t0, 3.0, "ok")
 	beat(t, l, t0.Add(15*time.Second), 3.0, "ok")
