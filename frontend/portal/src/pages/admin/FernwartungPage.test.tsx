@@ -630,7 +630,7 @@ describe('FernwartungPage', () => {
     expect(await screen.findByTestId('fw-zugang-handshake')).toHaveTextContent(/WireGuard-App/);
     expect(zeilen[1]).toHaveTextContent('noch nie');
     expect(zeilen[2]).toHaveTextContent('unbekannt');
-    // Wie auf main: „unbekannt" ist grau (keine Warnung), die Erklärung steht beim Darüberfahren.
+    // „unbekannt" ist grau (keine Warnung), die Erklärung steht beim Darüberfahren.
     expect(zeilen[2].querySelector('em.warn')).toBeNull();
     expect(zeilen[2].querySelector('[title*="nennt diesen Zugang nicht"]')?.getAttribute('title')).toMatch(/nennt diesen Zugang nicht/);
     fireEvent.keyDown(document.body, { key: 'Escape' });
