@@ -103,7 +103,8 @@ test('ein Serverfehler bietet "Erneut versuchen" an - ein zweiter Versuch kann g
   await oeffne(page, 1440, 'temporaer-kaputt');
 
   await expect(page.getByRole('heading', { name: 'Das hat gerade nicht geklappt' })).toBeVisible();
+  // „Erneut versuchen“ lädt die Seite neu; danach liefert der Dev-Server jede Quelldatei neu - unter Last mehr als 5 s.
   await page.getByRole('button', { name: 'Erneut versuchen' }).click();
-  await expect(page.getByRole('heading', { name: 'E-Mail-Adresse bestätigt' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'E-Mail-Adresse bestätigt' })).toBeVisible({ timeout: 30_000 });
   expect(aufrufe).toBe(2);
 });
