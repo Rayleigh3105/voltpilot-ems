@@ -12,12 +12,17 @@
 --
 --   kind          'wechsel'  der bestätigte Stand ab `occurred_at` (Phasen,
 --                            Quelle, Grundcode); der erste Herzschlag, der
---                            Stand nach einer Lücke und der Tageswechsel
---                            schreiben ihn auch ohne Änderung (Ausgangspunkt).
+--                            Stand nach einer Lücke schreiben ihn auch ohne
+--                            Änderung (Ausgangspunkt); phasen NULL = unbekannt
+--                            (keine Rücklesung, Stufe oder Stab fehlt).
 --                 'tag'      Mitternacht Berlin MITTEN in einem Abschnitt: der
---                            Abschnitt wird am Tagesende geschlossen, die
---                            Energie des alten Tages (`energie_vorher_kwh`)
---                            steht dabei, der neue Tag zählt bei 0.
+--                            Abschnitt wird am Tagesende geschlossen. Der
+--                            Zähler der Box läuft dort weiter (sie zählt ihren
+--                            Tag in UTC), die Zeile trägt ihn in beiden
+--                            Energiefeldern.
+--                 'zaehler'  Der Tageszähler der Box fiel (UTC-Mitternacht der
+--                            Box, Neustart): `energie_vorher_kwh` = Stand
+--                            davor, `energie_tag_kwh` = Stand danach.
 --                 'luecke'   die Box schwieg länger als 60 s: [gap_from,
 --                            occurred_at). Danach folgt immer ein 'wechsel'.
 --                 'gedeckelt' Vermerk des Tages-Deckels - „ab hier nicht
@@ -61,7 +66,7 @@ CREATE TABLE IF NOT EXISTS consumer_stage_event (
     energie_vorher_kwh NUMERIC(12,3),
     created_at         TIMESTAMPTZ   NOT NULL DEFAULT now(),
     CONSTRAINT consumer_stage_event_kind_chk
-        CHECK (kind IN ('wechsel', 'tag', 'luecke', 'gedeckelt')),
+        CHECK (kind IN ('wechsel', 'tag', 'zaehler', 'luecke', 'gedeckelt')),
     CONSTRAINT consumer_stage_event_quelle_chk
         CHECK (quelle IS NULL OR quelle IN ('sonne', 'hand', 'plan')),
     -- Eine Lücke trägt ihren Beginn, nichts sonst.

@@ -116,18 +116,64 @@ class StufenVerlaufTest {
         Instant vorherAt = Instant.parse("2026-12-22T22:59:50Z");
         Instant jetztAt = Instant.parse("2026-12-22T23:00:05Z");
         Row vorher = row(List.of(0), "running_optimized", null, "ueberschuss", "7.250", vorherAt);
-        Row jetzt = row(List.of(0), "running_optimized", null, "ueberschuss", "0.010", jetztAt);
+        Row jetzt = row(List.of(0), "running_optimized", null, "ueberschuss", "7.260", jetztAt);
         List<StufenVerlauf.Zeile> z = ab(vorher, jetzt, jetztAt);
         assertThat(z).hasSize(1);
         assertThat(z.get(0).kind()).isEqualTo("tag");
         assertThat(z.get(0).occurredAt()).isEqualTo(Instant.parse("2026-12-22T23:00:00Z"));
         assertThat(z.get(0).energieVorherKwh()).isEqualByComparingTo("7.250");
-        assertThat(z.get(0).energieTagKwh()).isEqualByComparingTo("0");
+        assertThat(z.get(0).energieTagKwh()).as("der Zähler der Box läuft über die Berliner Mitternacht weiter")
+                .isEqualByComparingTo("7.250");
+    }
+
+    @Test
+    void faelltDerZaehlerDerBoxSchreibtDasEineEigeneZeileMitStandDavorUndDanach() {
+        Row vorher = row(List.of(0), "running_optimized", null, "ueberschuss", "4.000", T0);
+        Row jetzt = row(List.of(0), "running_optimized", null, "ueberschuss", "0.010", T0.plusSeconds(15));
+        List<StufenVerlauf.Zeile> z = ab(vorher, jetzt, T0.plusSeconds(15));
+        assertThat(z).hasSize(1);
+        assertThat(z.get(0).kind()).isEqualTo("zaehler");
+        assertThat(z.get(0).energieVorherKwh()).isEqualByComparingTo("4.000");
+        assertThat(z.get(0).energieTagKwh()).isEqualByComparingTo("0.010");
+        assertThat(z.get(0).phasen()).containsExactly(1);
+    }
+
+    @Test
+    void faelltDerZaehlerUndWechseltDerStandKommtErstDerSprungMitDemAltenStandDannDerWechsel() {
+        Row vorher = row(List.of(0), "running_optimized", null, "ueberschuss", "4.000", T0);
+        Row jetzt = row(List.of(0, 1), "running_optimized", null, "ueberschuss", "0.010", T0.plusSeconds(15));
+        List<StufenVerlauf.Zeile> z = ab(vorher, jetzt, T0.plusSeconds(15));
+        assertThat(z).extracting(StufenVerlauf.Zeile::kind).containsExactly("zaehler", "wechsel");
+        assertThat(z.get(0).phasen()).as("der Sprung gehört noch dem alten Stand").containsExactly(1);
+        assertThat(z.get(1).phasen()).containsExactly(1, 2);
     }
 
     @Test
     void einStabOhneStufeSchreibtNichts() {
         Row ohne = new Row(STAB, "waiting", null, null, null, null, null);
         assertThat(ab(null, ohne, T0)).isEmpty();
+    }
+
+    private static Row ohneStufe(Instant at) {
+        return new Row(STAB, "running_optimized", null, null, null, 100, 1, null, null, null, null, at);
+    }
+
+    @Test
+    void einHerzschlagOhneStufeNachBestaetigtemStandSchreibtUnbekanntNieDenAltenStand() {
+        Row vorher = row(List.of(0), "running_optimized", null, "ueberschuss", "0.500", T0);
+        List<StufenVerlauf.Zeile> z = ab(vorher, ohneStufe(T0.plusSeconds(15)), T0.plusSeconds(15));
+        assertThat(z).hasSize(1);
+        assertThat(z.get(0).kind()).isEqualTo("wechsel");
+        assertThat(z.get(0).phasen()).isNull();
+        assertThat(ab(ohneStufe(T0), ohneStufe(T0.plusSeconds(15)), T0.plusSeconds(15))).isEmpty();
+    }
+
+    @Test
+    void einStabDerImHerzschlagFehltIstUnbekanntUndEineLueckeStehtDavor() {
+        Row vorher = row(List.of(0), "running_optimized", null, "ueberschuss", "0.500", T0);
+        List<StufenVerlauf.Zeile> z = ab(vorher, null, T0.plusSeconds(300));
+        assertThat(z).extracting(StufenVerlauf.Zeile::kind).containsExactly("luecke", "wechsel");
+        assertThat(z.get(1).phasen()).isNull();
+        assertThat(ab(null, null, T0)).isEmpty();
     }
 }

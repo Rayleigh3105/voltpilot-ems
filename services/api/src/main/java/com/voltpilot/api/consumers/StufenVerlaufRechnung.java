@@ -24,8 +24,10 @@ import java.util.TreeMap;
  *
  * <p><b>Energie ist eine Rechnung.</b> Die Zeilen tragen den Tagesstand {@code stufe_energie_kwh_heute} ihres
  * Herzschlags; die Energie eines Abschnitts ist die Differenz seines Endes und seines Beginns, der offene Abschnitt
- * endet im heutigen Wert der Box. Eine Zahl kommt hier nirgends aus einer eigenen kW-Annahme: die Summe des
- * heutigen Tages ist {@code stufe_energie_kwh_heute}.
+ * endet im heutigen Wert der Box. Eine Zahl kommt hier nirgends aus einer eigenen kW-Annahme. Der Zähler der Box
+ * zählt ihren Tag in UTC und beginnt bei jedem Neustart neu: der Verlauf folgt ihm und rechnet nie über einen
+ * Sprung ({@code zaehler}-Zeile) - die Summe des heutigen Tages kann deshalb in der Stunde nach der UTC-Mitternacht
+ * und nach einem Neustart von {@code stufe_energie_kwh_heute} abweichen.
  */
 public final class StufenVerlaufRechnung {
 
@@ -67,10 +69,10 @@ public final class StufenVerlaufRechnung {
         Instant offenVon = stand == null ? null : stand.occurredAt();
         for (Row z : zeilen) {
             switch (z.kind()) {
-                case StufenVerlauf.WECHSEL, StufenVerlauf.TAG -> {
+                case StufenVerlauf.WECHSEL, StufenVerlauf.TAG, StufenVerlauf.ZAEHLER -> {
                     if (offen != null) {
-                        BigDecimal endEnergie = StufenVerlauf.TAG.equals(z.kind()) ? z.energieVorherKwh()
-                                : z.energieTagKwh();
+                        BigDecimal endEnergie = StufenVerlauf.WECHSEL.equals(z.kind()) ? z.energieTagKwh()
+                                : z.energieVorherKwh();
                         out.add(stueck(offen, offenVon, z.occurredAt(), z, endEnergie, false));
                     }
                     offen = z;
@@ -84,6 +86,14 @@ public final class StufenVerlaufRechnung {
                     offen = null;
                     offenVon = null;
                 }
+                case StufenVerlauf.GEDECKELT -> {
+                    // Ab dem Deckel steht nichts mehr im Protokoll: der Stand davor gilt dort nicht als bestätigt.
+                    if (offen != null) {
+                        out.add(stueck(offen, offenVon, z.occurredAt(), z, null, false));
+                    }
+                    offen = z;
+                    offenVon = z.occurredAt();
+                }
                 default -> {
                 }
             }
@@ -91,11 +101,12 @@ public final class StufenVerlaufRechnung {
         if (offen != null && offenVon.isBefore(ende)) {
             boolean beiJetzt = !jetzt.isBefore(von) && jetzt.isBefore(bis);
             Instant letzter = zuletzt == null || zuletzt.zeit() == null ? null : zuletzt.zeit();
-            if (beiJetzt && letzter != null && Duration.between(letzter, jetzt).compareTo(StufenVerlauf.LUECKE) > 0
-                    && letzter.isAfter(offenVon)) {
-                // Die Box schweigt gerade: der Stand endet mit ihrem letzten Herzschlag, danach ist es eine offene Lücke.
+            if (letzter != null && Duration.between(letzter, jetzt).compareTo(StufenVerlauf.LUECKE) > 0
+                    && letzter.isAfter(offenVon) && letzter.isBefore(ende)) {
+                // Die Box schweigt: der Stand endet mit ihrem letzten Herzschlag, danach ist es eine Lücke - auch in
+                // einem vergangenen Fenster, offen nur, solange das Fenster bis jetzt reicht.
                 out.add(stueck(offen, offenVon, letzter, null, zuletzt.energieHeuteKwh(), false));
-                out.add(new Stueck(letzter, ende, Art.BOX_STILL, null, null, null, null, null, true));
+                out.add(new Stueck(letzter, ende, Art.BOX_STILL, null, null, null, null, null, beiJetzt));
             } else if (beiJetzt) {
                 out.add(stueck(offen, offenVon, ende, null, zuletzt == null ? null : zuletzt.energieHeuteKwh(), true));
             } else {
@@ -112,8 +123,8 @@ public final class StufenVerlaufRechnung {
         BigDecimal start = beginn.energieTagKwh();
         BigDecimal energie = null;
         if (start != null && endEnergie != null) {
-            // Fällt der Tageszähler (neuer Tag der Box), beginnt er bei 0: dann gilt der Endstand selbst.
-            energie = endEnergie.compareTo(start) >= 0 ? endEnergie.subtract(start) : endEnergie;
+            // Ein Sprung des Zählers steht als eigene Zeile; ein Rückgang ohne sie ist unbekannt, nie geraten.
+            energie = endEnergie.compareTo(start) >= 0 ? endEnergie.subtract(start) : null;
         }
         return new Stueck(von, bis, art, beginn.phasen(), beginn.quelle(), beginn, ende, energie, offen);
     }
@@ -253,38 +264,5 @@ public final class StufenVerlaufRechnung {
 
     private static double gewicht(List<Double> gewichte, int phase) {
         return gewichte == null || phase < 1 || phase > gewichte.size() ? 1.0 : gewichte.get(phase - 1);
-    }
-
-    /**
-     * Der heutige Tag geht auf: der OFFENE Abschnitt bekommt, was von {@code stufe_energie_kwh_heute} nach den
-     * geschlossenen übrig ist - so ist die Summe des Tages genau der Wert der Box und nie eine zweite Zahl. Ein
-     * Fenster ohne offenen aktiven Abschnitt bleibt, wie es ist.
-     */
-    static List<Teil> heuteAbgleichen(List<Teil> teile, BigDecimal energieHeute) {
-        if (energieHeute == null) {
-            return teile;
-        }
-        int offen = -1;
-        BigDecimal geschlossen = BigDecimal.ZERO;
-        for (int i = 0; i < teile.size(); i++) {
-            Teil t = teile.get(i);
-            if (t.art() != Art.AKTIV) {
-                continue;
-            }
-            if (t.offen()) {
-                offen = i;
-            } else if (t.energie() != null) {
-                geschlossen = geschlossen.add(t.energie());
-            }
-        }
-        if (offen < 0 || !teile.get(offen).beginntHier()) {
-            return teile;
-        }
-        BigDecimal rest = energieHeute.subtract(geschlossen).max(BigDecimal.ZERO);
-        List<Teil> neu = new ArrayList<>(teile);
-        Teil t = teile.get(offen);
-        neu.set(offen, new Teil(t.von(), t.bis(), t.art(), t.phasen(), t.quelle(), t.beginn(), t.ende(), rest,
-                t.offen(), t.beginntHier(), t.endetHier()));
-        return neu;
     }
 }

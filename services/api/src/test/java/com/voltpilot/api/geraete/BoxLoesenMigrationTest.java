@@ -243,7 +243,7 @@ class BoxLoesenMigrationTest {
             Map.entry("telemetry", "Kein FK (V20260913150000) - BoxLoesenRegel.messwertAm prüft sie direkt."),
             Map.entry("telemetry_v2", "Kein FK (V20260913150000) - BoxLoesenRegel.messwertAm prüft sie direkt."),
             // Cloud-Spiegel einer Box-Meldung (SPIEGEL): ohne Herzschlag nie geschrieben.
-            Map.entry("consumer_runtime_status", SPIEGEL), Map.entry("device_battery_control", SPIEGEL),
+            Map.entry("consumer_runtime_status", SPIEGEL), Map.entry("consumer_stage_event", SPIEGEL), Map.entry("device_battery_control", SPIEGEL),
             Map.entry("device_charge_connector", SPIEGEL), Map.entry("device_charge_point", SPIEGEL),
             Map.entry("device_charging_budget", SPIEGEL), Map.entry("device_command_log", SPIEGEL),
             Map.entry("device_control_activation", SPIEGEL), Map.entry("device_control_status", SPIEGEL),

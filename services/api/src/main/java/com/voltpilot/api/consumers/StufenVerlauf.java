@@ -27,6 +27,7 @@ public final class StufenVerlauf {
 
     public static final String WECHSEL = "wechsel";
     public static final String TAG = "tag";
+    public static final String ZAEHLER = "zaehler";
     public static final String LUECKE_ART = "luecke";
     public static final String GEDECKELT = "gedeckelt";
 
@@ -56,20 +57,22 @@ public final class StufenVerlauf {
      * Die Zeilen dieses Herzschlags.
      *
      * @param vorher  der Schnappschuss des vorigen Herzschlags (mit {@code reportedAt}), oder null
-     * @param jetzt   der neue Schnappschuss; ohne Stufe schreibt nichts
+     * @param jetzt   der neue Schnappschuss; null (der Stab fehlt im Herzschlag) oder ohne Stufe (Box gerade neu
+     *                gestartet, Relais-Gruppe ruht) heißt UNBEKANNT, nie "aus" und nie der alte Stand
      * @param kanaele die Ausgangsmenge des Stabs in Phasenfolge (L1 = erster), null = unbekannt; erst gelesen, wenn
      *                wirklich eine Zeile entsteht (der Vergleich Alt gegen Neu braucht sie nicht)
      * @param at      die Zeit dieses Herzschlags
      */
     public static List<Zeile> ableiten(Row vorher, Row jetzt, java.util.function.Supplier<List<Integer>> kanaele,
             Instant at) {
-        if (jetzt == null || jetzt.stufe() == null) {
+        boolean stufeVorher = vorher != null && vorher.stufe() != null;
+        boolean stufeJetzt = jetzt != null && jetzt.stufe() != null;
+        if (!stufeVorher && !stufeJetzt) {
             return List.of();
         }
-        boolean hatVorher = vorher != null && vorher.stufe() != null;
         List<Zeile> out = new ArrayList<>(2);
-        boolean wechselt = !hatVorher || !schluessel(vorher).equals(schluessel(jetzt));
-        boolean luecke = hatVorher && vorher.reportedAt() != null
+        boolean wechselt = vorher == null || !schluessel(vorher).equals(schluessel(jetzt));
+        boolean luecke = stufeVorher && vorher.reportedAt() != null
                 && Duration.between(vorher.reportedAt(), at).compareTo(LUECKE) > 0;
         if (luecke) {
             // Der alte Abschnitt endet mit dem letzten Herzschlag davor; sein Energie-Endstand steht an der Lücke.
@@ -78,14 +81,22 @@ public final class StufenVerlauf {
             out.add(wechsel(jetzt, kanaele.get(), at));
             return out;
         }
-        boolean tagWechsel = hatVorher && vorher.reportedAt() != null
+        boolean tagWechsel = stufeVorher && vorher.reportedAt() != null
                 && !RuleEvents.berlinDayStart(vorher.reportedAt()).equals(RuleEvents.berlinDayStart(at));
         if (tagWechsel) {
             // Mitternacht Berlin mitten in einem Abschnitt: er wird dort geschlossen, damit kein Abschnitt zwei Tage
-            // trägt - die Energie des alten Tages steht dabei, der neue Tag zählt bei 0.
+            // trägt. Der Zähler der Box läuft über diese Mitternacht weiter (sie zählt ihren Tag in UTC), also trägt
+            // die Zeile ihn in beiden Feldern und die Energie bleibt eine Differenz.
             Zeile alt = wechsel(vorher, kanaele.get(), RuleEvents.berlinDayStart(at));
             out.add(new Zeile(TAG, alt.occurredAt(), null, alt.phasen(), alt.quelle(), alt.reglerCode(),
-                    alt.reasonCode(), alt.state(), BigDecimal.ZERO.setScale(3), vorher.stufeEnergieKwhHeute()));
+                    alt.reasonCode(), alt.state(), vorher.stufeEnergieKwhHeute(), vorher.stufeEnergieKwhHeute()));
+        }
+        if (stufeVorher && zaehlerFiel(vorher, jetzt)) {
+            // Der Tageszähler der Box fiel (ihr UTC-Tageswechsel, ein Neustart): der Abschnitt davor endet mit dem
+            // alten Stand, der nächste beginnt beim neuen - der Verlauf rechnet nie über den Sprung hinweg.
+            Zeile basis = wechsel(wechselt ? vorher : jetzt, kanaele.get(), at);
+            out.add(new Zeile(ZAEHLER, at, null, basis.phasen(), basis.quelle(), basis.reglerCode(),
+                    basis.reasonCode(), basis.state(), jetzt.stufeEnergieKwhHeute(), vorher.stufeEnergieKwhHeute()));
         }
         if (wechselt) {
             out.add(wechsel(jetzt, kanaele.get(), at));
@@ -93,16 +104,22 @@ public final class StufenVerlauf {
         return out;
     }
 
+    private static boolean zaehlerFiel(Row vorher, Row jetzt) {
+        return jetzt != null && vorher.stufeEnergieKwhHeute() != null && jetzt.stufeEnergieKwhHeute() != null
+                && jetzt.stufeEnergieKwhHeute().compareTo(vorher.stufeEnergieKwhHeute()) < 0;
+    }
+
     private static Zeile wechsel(Row r, List<Integer> kanaele, Instant at) {
-        List<Integer> phasen = phasen(r, kanaele);
+        List<Integer> phasen = r == null ? null : phasen(r, kanaele);
         return new Zeile(WECHSEL, at, null, phasen, phasen == null || phasen.isEmpty() ? null : quelle(r),
-                reglerCode(r), r.reasonCode(), r.state(), r.stufeEnergieKwhHeute(), null);
+                r == null ? null : reglerCode(r), r == null ? null : r.reasonCode(), r == null ? null : r.state(),
+                r == null ? null : r.stufeEnergieKwhHeute(), null);
     }
 
     /** Was einen Wechsel ausmacht: die bestätigten Phasen und - nur solange der Stab heizt - die Quelle. */
     private static List<Object> schluessel(Row r) {
         // Die Zuordnung Kanal -> Position ist eineindeutig, der Vergleich braucht die Ausgangsmenge also nicht.
-        List<Integer> phasen = phasen(r, null);
+        List<Integer> phasen = r == null ? null : phasen(r, null);
         String quelle = phasen == null || phasen.isEmpty() ? null : quelle(r);
         return java.util.Arrays.asList(phasen, quelle);
     }

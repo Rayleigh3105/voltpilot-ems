@@ -12,8 +12,10 @@ import java.util.UUID;
  * <p>Ehrlichkeit an der Antwort: {@code phasen} sind BESTÄTIGTE Ausgänge (Rücklesung), nie der Befehl. Fehlt die
  * Rücklesung oder schweigt die Box, steht das in {@code luecken} - eine Lücke ist nie "aus". Alles ohne Abschnitt
  * und ohne Lücke ist innerhalb der Aufzeichnung bestätigt aus; vor {@code aufzeichnungSeit} ist nichts bekannt.
- * Die Energie ist ANGENOMMEN (kein Zähler): dieselbe Rechnung wie {@code stufeEnergieKwhHeute}, hier nur auf die
- * Abschnitte verteilt - die Summe des heutigen Tages ist genau dieser Wert.
+ * Die Energie ist ANGENOMMEN (kein Zähler): derselbe Tageszähler wie {@code stufeEnergieKwhHeute}, hier auf die
+ * Abschnitte verteilt. Er zählt in UTC und beginnt nach einem Neustart neu; der Verlauf folgt ihm und markiert jeden
+ * Sprung, also kann die Tagessumme in der Stunde nach der UTC-Mitternacht und nach einem Neustart von
+ * {@code energieHeuteKwh} abweichen.
  *
  * @param aufzeichnungSeit  erste Zeile des Verlaufs dieses Verbrauchers; null = noch nichts aufgezeichnet
  * @param phasenAnzahl      Ausgänge des Stabs (L1..Ln); {@code phasenKw} deren Nennleistung (null = unbekannt)

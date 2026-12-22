@@ -139,7 +139,7 @@ Die Quelle (Sonne, Hand, Plan) folgt aus Zustand, Reason-Code und Regler-Code de
 
 `GET /api/v1/sites/{siteId}/consumers/{id}/verlauf?tag=YYYY-MM-DD&tage=1|7` liefert Abschnitte, Lücken, Ereignisse (Handeingriff, Pause, Einstellungen aus `consumer_audit_event`, Befehlsprotokoll) und Summen je Phase und Quelle.
 `tag` ist der letzte Tag des Fensters; Tage sind Berliner Kalendertage (23 oder 25 Stunden an Umstelltagen), Intervalle sind minutengenau halboffen.
-Die Energie ist eine Rechnung: die Summe des heutigen Tages gleicht `stufe_energie_kwh_heute` des Herzschlags.
+Die Energie folgt dem Tageszähler `stufe_energie_kwh_heute` der Box, der in UTC zählt und bei einem Neustart neu beginnt: jeder Sprung steht als Zeile `zaehler`, der Verlauf rechnet nie darüber hinweg. Die Tagessumme kann deshalb in der Stunde nach der UTC-Mitternacht und nach einem Neustart vom Wert der Steuerung abweichen (Ursache auf der Box: VOE-272).
 Die Route nutzt denselben Site-Zaun wie `/consumers/{id}/status`; ein serverseitiges Paketgate gibt es für Verbraucherrouten noch nicht (VOE-161).
 
 ## Betrieb und Tests

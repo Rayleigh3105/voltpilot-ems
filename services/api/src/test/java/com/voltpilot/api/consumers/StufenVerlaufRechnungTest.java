@@ -33,7 +33,7 @@ class StufenVerlaufRechnungTest {
     private static final Instant TAG_VON = utc("2026-12-21T23:00:00Z"); // 22.12. 00:00 Berlin
     private static final Instant TAG_BIS = utc("2026-12-22T23:00:00Z");
 
-    /** 06:00-07:00 Berlin L1+L2 (Hand) 2,0 kWh angenommen: 4 kW x 1 h = 4,0 - hier 0,5 -> 2,5 laut Zeilen. */
+    /** 06:00-07:00 Berlin L1+L2 (Hand): der Tagesstand steigt von 0,5 auf 4,5 kWh, der Abschnitt trägt die Differenz 4,0. */
     @Test
     void dieEnergieEinesAbschnittsIstDieDifferenzZweierZeilen() {
         Row an = wechsel(1, "2026-12-22T05:00:00Z", List.of(1, 2), "hand", null, "0.500");
@@ -102,8 +102,8 @@ class StufenVerlaufRechnungTest {
     }
 
     @Test
-    void derOffeneAbschnittNimmtWasVonDerTagesenergieDerBoxUebrigIst() {
-        // Zwei geschlossene Abschnitte 1,0 und 0,5 kWh; die Box meldet heute 2,0 -> der offene bekommt 0,5.
+    void derOffeneAbschnittEndetImZaehlerDerBoxUndDieSummeIstDieSummeDerAbschnitte() {
+        // Zwei geschlossene Abschnitte 1,0 und 0,5 kWh; die Box meldet jetzt 2,0 -> der offene hat 0,5 (2,0 - 1,5).
         Row a1 = wechsel(1, "2026-12-22T05:00:00Z", List.of(1), "sonne", null, "0.000");
         Row a2 = wechsel(2, "2026-12-22T06:00:00Z", List.of(), null, null, "1.000");
         Row a3 = wechsel(3, "2026-12-22T07:00:00Z", List.of(1, 2), "hand", null, "1.000");
@@ -113,8 +113,20 @@ class StufenVerlaufRechnungTest {
                 new Herzschlag(utc("2026-12-22T07:59:50Z"), new BigDecimal("2.000")));
         List<Teil> teile = new ArrayList<>();
         s.forEach(x -> teile.add(StufenVerlaufRechnung.zuschneiden(x, TAG_VON, TAG_BIS)));
-        List<Teil> abgeglichen = StufenVerlaufRechnung.heuteAbgleichen(teile, new BigDecimal("2.000"));
-        assertThat(StufenVerlaufRechnung.summen(abgeglichen, 3, null).energieKwh()).isEqualByComparingTo("2.000");
+        assertThat(StufenVerlaufRechnung.summen(teile, 3, null).energieKwh()).isEqualByComparingTo("2.000");
+    }
+
+    @Test
+    void einSprungDesBoxZaehlersStehtAlsZeileUndDieEnergieRechnetNieUeberIhnHinweg() {
+        Row an = wechsel(1, "2026-12-22T05:00:00Z", List.of(1), "sonne", "ueberschuss", "3.000");
+        Row zaehler = new Row(2, "zaehler", utc("2026-12-22T06:00:00Z"), null, List.of(1), "sonne", "ueberschuss",
+                null, null, new BigDecimal("0.010"), new BigDecimal("4.000"));
+        Row aus = wechsel(3, "2026-12-22T07:00:00Z", List.of(), null, "kein_ueberschuss", "1.010");
+        List<Stueck> s = StufenVerlaufRechnung.stuecke(null, List.of(an, zaehler, aus), TAG_VON, TAG_BIS,
+                utc("2026-12-23T10:00:00Z"), null);
+        // 3,0 -> 4,0 vor dem Sprung (1,0) und 0,01 -> 1,01 danach (1,0): zusammen 2,0, nie 1,01 - 3,0.
+        assertThat(s.get(0).energie()).isEqualByComparingTo("1.000");
+        assertThat(s.get(1).energie()).isEqualByComparingTo("1.000");
     }
 
     @Test
@@ -134,7 +146,7 @@ class StufenVerlaufRechnungTest {
     void einAbschnittBisGenauMitternachtGehoertNichtMehrZumNaechstenTag() {
         Row an = wechsel(1, "2026-12-22T22:00:00Z", List.of(1), "sonne", null, "0.000");
         Row tag = new Row(2, "tag", utc("2026-12-22T23:00:00Z"), null, List.of(1), "sonne", null, null, null,
-                BigDecimal.ZERO, new BigDecimal("2.000"));
+                new BigDecimal("2.000"), new BigDecimal("2.000"));
         List<Stueck> s = StufenVerlaufRechnung.stuecke(null, List.of(an, tag), TAG_VON, utc("2026-12-23T23:00:00Z"),
                 utc("2026-12-24T10:00:00Z"), null);
         Stueck erstes = s.get(0);

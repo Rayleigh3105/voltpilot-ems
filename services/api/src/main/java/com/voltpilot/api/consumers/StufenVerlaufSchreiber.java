@@ -43,11 +43,16 @@ public class StufenVerlaufSchreiber {
 
     private final ConsumerStageEventRepository store;
     private final HeizstabGeraet heizstab;
+    private volatile java.time.Clock uhr = java.time.Clock.systemUTC();
     private final AtomicReference<Instant> lastPrune = new AtomicReference<>(null);
 
     public StufenVerlaufSchreiber(ConsumerStageEventRepository store, HeizstabGeraet heizstab) {
         this.store = store;
         this.heizstab = heizstab;
+    }
+
+    void uhrStellen(java.time.Clock uhr) {
+        this.uhr = uhr;
     }
 
     /** Was sich seit dem letzten Herzschlag DIESES Geräts an seinen Stufen-Verbrauchern geändert hat. */
@@ -56,36 +61,39 @@ public class StufenVerlaufSchreiber {
         try {
             Map<UUID, ConsumerRuntimeStatusRepository.Row> vorher = new java.util.HashMap<>();
             previous.forEach(p -> vorher.put(p.entityId(), p));
-            for (ConsumerRuntimeStatusRepository.Row jetzt : current) {
-                if (jetzt.stufe() == null) {
-                    continue;
-                }
-                je(siteId, deviceId, vorher.get(jetzt.entityId()), jetzt, at);
+            Map<UUID, ConsumerRuntimeStatusRepository.Row> aktuell = new java.util.HashMap<>();
+            current.forEach(c -> aktuell.put(c.entityId(), c));
+            // Auch ein Stab, der im Herzschlag fehlt oder ohne Stufe kommt, ist ein Schritt: der Stand davor
+            // läuft nicht als bestätigt weiter (unbekannt ist keine Null, aber auch nie der alte Stand).
+            java.util.Set<UUID> ids = new java.util.LinkedHashSet<>(aktuell.keySet());
+            ids.addAll(vorher.keySet());
+            for (UUID id : ids) {
+                je(siteId, deviceId, vorher.get(id), aktuell.get(id), id, at);
             }
-            pruneIfDue(at);
+            pruneIfDue();
         } catch (Exception e) {
             log.warn("Stufen-Verlauf für Anlage {} konnte nicht fortgeschrieben werden: {}", siteId, e.getMessage());
         }
     }
 
     private void je(UUID siteId, UUID deviceId, ConsumerRuntimeStatusRepository.Row vorher,
-            ConsumerRuntimeStatusRepository.Row jetzt, Instant at) {
+            ConsumerRuntimeStatusRepository.Row jetzt, UUID entityId, Instant at) {
         List<StufenVerlauf.Zeile> zeilen = StufenVerlauf.ableiten(vorher, jetzt,
-                () -> kanaele(siteId, jetzt.entityId()), at);
+                () -> kanaele(siteId, entityId), at);
         if (zeilen.isEmpty()) {
             return;
         }
         Instant tagBeginn = RuleEvents.berlinDayStart(at);
-        if (store.countSince(jetzt.entityId(), tagBeginn) >= MAX_ZEILEN_JE_VERBRAUCHER_TAG) {
-            if (!store.deckelVermerkSeit(jetzt.entityId(), tagBeginn)) {
-                store.append(siteId, deviceId, jetzt.entityId(), List.of(new StufenVerlauf.Zeile(
+        if (store.countSince(entityId, tagBeginn) >= MAX_ZEILEN_JE_VERBRAUCHER_TAG) {
+            if (!store.deckelVermerkSeit(entityId, tagBeginn)) {
+                store.append(siteId, deviceId, entityId, List.of(new StufenVerlauf.Zeile(
                         StufenVerlauf.GEDECKELT, at, null, null, null, null, null, null, null, null)));
                 log.warn("Stufen-Verlauf des Verbrauchers {} hat den Tages-Deckel ({}) erreicht - bis Mitternacht "
-                        + "wird nicht weiter protokolliert", jetzt.entityId(), MAX_ZEILEN_JE_VERBRAUCHER_TAG);
+                        + "wird nicht weiter protokolliert", entityId, MAX_ZEILEN_JE_VERBRAUCHER_TAG);
             }
             return;
         }
-        store.append(siteId, deviceId, jetzt.entityId(), zeilen);
+        store.append(siteId, deviceId, entityId, zeilen);
     }
 
     /** Die Ausgangsmenge des Stabs in Phasenfolge; null, wenn die Verbindung keine kennt. */
@@ -94,7 +102,9 @@ public class StufenVerlaufSchreiber {
         return menge == null ? null : HeizstabAusgaenge.ausgaenge(menge);
     }
 
-    private void pruneIfDue(Instant now) {
+    /** Mit der Uhr des Servers: die Zeit der Box darf weder die 90-Tage-Grenze noch den Takt bestimmen. */
+    private void pruneIfDue() {
+        Instant now = uhr.instant();
         Instant last = lastPrune.get();
         if (last != null && last.plus(PRUNE_EVERY).isAfter(now)) {
             return;

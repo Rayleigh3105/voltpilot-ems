@@ -75,7 +75,7 @@ class StufenVerlaufDbTest {
     @Autowired ConsumerRequirementLedgerWriter ledger;
     @Autowired com.voltpilot.api.rules.RuleEventWriter ruleEvents;
     @Autowired com.voltpilot.api.command.CommandLogWriter commandLog;
-    @Autowired StufenVerlaufSchreiber schreiber;
+    @Autowired HeizstabGeraet heizstab;
     @Autowired StufenVerlaufLeser leser;
     @Autowired ConsumerStageEventRepository events;
     @Autowired JdbcTemplate app;
@@ -90,6 +90,9 @@ class StufenVerlaufDbTest {
         root = new JdbcTemplate(new DriverManagerDataSource(POSTGRES.getJdbcUrl(), POSTGRES.getUsername(),
                 POSTGRES.getPassword()));
     }
+
+    /** Die Uhr des Servers im Test: 90 Tage Aufbewahrung rechnen von hier (nach dem frühesten Herzschlag der Tests), nicht von den Zeiten der Herzschläge. */
+    private static final Instant SERVER_JETZT = Instant.parse("2026-03-30T12:00:00Z");
 
     record Welt(UUID tenant, UUID site, UUID box, UUID stab) {}
 
@@ -123,7 +126,10 @@ class StufenVerlaufDbTest {
     private ConsumerRuntimeStatusListener listener() {
         ConsumerRuntimeStatusListener l = new ConsumerRuntimeStatusListener("tcp://unused", "", "", devices, store,
                 ledger, ruleEvents, commandLog);
-        l.stufenVerlauf(schreiber);
+        // Ein frischer Schreiber je Aufruf: sein stündlicher Aufräum-Takt gehört nicht zwischen die Tests.
+        StufenVerlaufSchreiber frisch = new StufenVerlaufSchreiber(events, heizstab);
+        frisch.uhrStellen(Clock.fixed(SERVER_JETZT, ZoneOffset.UTC));
+        l.stufenVerlauf(frisch);
         return l;
     }
 
@@ -154,6 +160,15 @@ class StufenVerlaufDbTest {
     private void beatAn(Welt w, UUID payloadTenant, String ts, String eintrag) {
         String body = "{\"tenant_id\":\"" + payloadTenant + "\",\"site_id\":\"" + w.site() + "\",\"device_id\":\""
                 + w.box() + "\",\"ts\":\"" + ts + "\",\"consumers\":{\"" + w.stab() + "\":{" + eintrag + "}}}";
+        listener().handle("ems/" + w.tenant() + "/" + w.site() + "/" + w.box() + "/status",
+                body.getBytes(StandardCharsets.UTF_8));
+    }
+
+    /** Ein Herzschlag der Box, in dem der Stab nicht vorkommt (nur ein unbekannter Eintrag). */
+    private void beatOhneStab(Welt w, String ts) {
+        String body = "{\"tenant_id\":\"" + w.tenant() + "\",\"site_id\":\"" + w.site() + "\",\"device_id\":\""
+                + w.box() + "\",\"ts\":\"" + ts + "\",\"consumers\":{\"" + UUID.randomUUID()
+                + "\":{\"state\":\"idle\"}}}";
         listener().handle("ems/" + w.tenant() + "/" + w.site() + "/" + w.box() + "/status",
                 body.getBytes(StandardCharsets.UTF_8));
     }
@@ -247,27 +262,50 @@ class StufenVerlaufDbTest {
     // -- Aufbewahrung und Tages-Deckel --------------------------------------------------------------------------
 
     @Test
-    void nach90TagenWirdGeraeumtNurDerEigeneMandantUndNurDasAlte() {
+    void nach90TagenWirdGeraeumtNachDerServeruhrNurDerEigeneMandantUndNurDasAlte() {
         Welt w = welt("Stufen Alt A");
         Welt fremd = welt("Stufen Alt B");
-        String alt = "2026-12-01T10:00:00Z"; // 91 Tage vor dem Herzschlag unten
-        String frisch = "2026-12-02T10:00:00Z"; // 90 Tage minus 1 Tag zuvor: bleibt
+        Instant jetzt = SERVER_JETZT;
+        Instant alt = jetzt.minus(java.time.Duration.ofDays(91));
+        Instant frisch = jetzt.minus(java.time.Duration.ofDays(89));
         for (Welt x : List.of(w, fremd)) {
             root.update("INSERT INTO consumer_stage_event (tenant_id, site_id, device_id, entity_id, kind, "
-                    + "occurred_at, phasen) VALUES (?, ?, ?, ?, 'wechsel', ?::timestamptz, '{1}')", x.tenant(),
-                    x.site(), x.box(), x.stab(), alt);
+                    + "occurred_at, phasen) VALUES (?, ?, ?, ?, 'wechsel', ?, '{1}')", x.tenant(),
+                    x.site(), x.box(), x.stab(), java.sql.Timestamp.from(alt));
         }
         root.update("INSERT INTO consumer_stage_event (tenant_id, site_id, device_id, entity_id, kind, "
-                + "occurred_at, phasen) VALUES (?, ?, ?, ?, 'wechsel', ?::timestamptz, '{1}')", w.tenant(), w.site(),
-                w.box(), w.stab(), frisch);
+                + "occurred_at, phasen) VALUES (?, ?, ?, ?, 'wechsel', ?, '{1}')", w.tenant(), w.site(),
+                w.box(), w.stab(), java.sql.Timestamp.from(frisch));
 
-        beat(w, "2027-03-02T10:00:00Z", eintrag("running_optimized", null, List.of(0), "ueberschuss", 0));
+        // Die Uhr der Box geht 200 Tage vor: nach ihr wäre auch die 89 Tage alte Zeile "älter als 90 Tage".
+        beat(w, jetzt.plus(java.time.Duration.ofDays(200)).toString(),
+                eintrag("running_optimized", null, List.of(0), "ueberschuss", 0));
 
-        assertThat(root.queryForList("SELECT occurred_at::text FROM consumer_stage_event WHERE entity_id = ? "
-                + "ORDER BY occurred_at", String.class, w.stab())).as("die 91 Tage alte Zeile ist weg")
-                .hasSize(2).noneMatch(s -> s.startsWith("2026-12-01"));
+        assertThat(root.queryForList("SELECT occurred_at FROM consumer_stage_event WHERE entity_id = ? "
+                + "AND occurred_at < ?", java.sql.Timestamp.class, w.stab(), java.sql.Timestamp.from(jetzt)))
+                .as("die 91 Tage alte Zeile ist weg, die 89 Tage alte bleibt").hasSize(1);
         assertThat(root.queryForObject("SELECT count(*) FROM consumer_stage_event WHERE entity_id = ?",
                 Integer.class, fremd.stab())).as("ein fremder Mandant wird nicht berührt").isEqualTo(1);
+    }
+
+    @Test
+    void einStabOhneStufeOderOhneEintragIstUnbekanntNieDerAlteStand() {
+        Welt w = welt("Stufen Stufenlos");
+        beat(w, "2026-12-22T10:00:00Z", eintrag("running_optimized", null, List.of(0), "ueberschuss", 0));
+        beat(w, "2026-12-22T10:00:15Z", "\"state\":\"running_optimized\"");
+        beat(w, "2026-12-22T10:00:30Z", "\"state\":\"running_optimized\"");
+        assertThat(zeilen(w)).as("Stufe fehlt: unbekannt, nur einmal")
+                .containsExactly("wechsel:1:sonne:ueberschuss", "wechsel:?:-:-");
+
+        beat(w, "2026-12-22T10:00:45Z", eintrag("running_optimized", null, List.of(0), "ueberschuss", 45));
+        beatOhneStab(w, "2026-12-22T10:01:00Z");
+        assertThat(zeilen(w)).as("zurück, dann fehlt der Stab im Herzschlag").containsExactly(
+                "wechsel:1:sonne:ueberschuss", "wechsel:?:-:-", "wechsel:1:sonne:ueberschuss", "wechsel:?:-:-");
+
+        beat(w, "2026-12-22T10:02:00Z", eintrag("running_optimized", null, List.of(0), "ueberschuss", 60));
+        beat(w, "2026-12-22T10:06:00Z", "\"state\":\"running_optimized\"");
+        assertThat(zeilen(w).subList(4, 7)).as("fünf Minuten Schweigen vor einem Herzschlag ohne Stufe")
+                .containsExactly("wechsel:1:sonne:ueberschuss", "luecke:?:-:-", "wechsel:?:-:-");
     }
 
     @Test
@@ -348,11 +386,11 @@ class StufenVerlaufDbTest {
     void einAbschnittUeberMitternachtGehoertJedemTagNurMitSeinemStueckUndDieEnergieDemTagAnDemSieLief()
             throws Exception {
         Welt w = welt("Stufen Mitternacht");
-        // 22.12./23.12.2026, CET: Mitternacht ist 23:00Z. L1 heizt von 22:58Z bis 23:02Z, Laufzeit zählt weiter.
+        // 22.12./23.12.2026, CET: Mitternacht ist 23:00Z. L1 heizt von 22:58Z bis 23:02Z; der Zähler der Box
+        // zählt ihren Tag in UTC und läuft über die Berliner Mitternacht weiter.
         minuetlich(w, "2026-12-22", "22:55", "22:57", List.of(), "kein_ueberschuss", 0);
-        minuetlich(w, "2026-12-22", "22:58", "22:59", List.of(0), "ueberschuss", 100);
-        minuetlich(w, "2026-12-22", "23:00", "23:01", List.of(0), "ueberschuss", 5); // Zähler der Box beginnt neu
-        beat(w, "2026-12-22T23:02:00Z", eintrag("waiting", null, List.of(), "kein_ueberschuss", 125));
+        minuetlich(w, "2026-12-22", "22:58", "23:01", List.of(0), "ueberschuss", 100);
+        beat(w, "2026-12-22T23:02:00Z", eintrag("waiting", null, List.of(), "kein_ueberschuss", 340));
 
         JsonNode antwort = verlauf(w, Instant.parse("2026-12-24T10:00:00Z"), "?tag=2026-12-23&tage=7");
         assertThat(antwort.path("tage")).hasSize(7);
@@ -370,6 +408,25 @@ class StufenVerlaufDbTest {
         // Aufzeichnung beginnt am Abend des 22.: der Tag davor ist "nicht aufgezeichnet", nie "aus".
         assertThat(antwort.path("tage").get(4).path("aufgezeichnet").asBoolean()).isFalse();
         assertThat(alt.path("aufgezeichnet").asBoolean()).isTrue();
+    }
+
+    @Test
+    void einNeustartDerBoxMarkiertDenZaehlerSprungUndDieEnergieRechnetNieUeberIhnHinweg() throws Exception {
+        Welt w = welt("Stufen Neustart");
+        minuetlich(w, "2026-12-22", "10:00", "10:02", List.of(0, 1), "ueberschuss", 0); // 0,0667 kWh bis 10:02
+        minuetlich(w, "2026-12-22", "10:03", "10:04", List.of(0, 1), "ueberschuss", 0); // Neustart: Laufzeit fällt
+        beat(w, "2026-12-22T10:05:00Z", eintrag("waiting", null, List.of(), "kein_ueberschuss", 120));
+
+        assertThat(zeilen(w)).containsExactly("wechsel:1,2:sonne:ueberschuss", "zaehler:1,2:sonne:ueberschuss",
+                "wechsel::-:kein_ueberschuss");
+        JsonNode tag = verlauf(w, Instant.parse("2026-12-22T10:30:00Z"), "").path("tage").get(0);
+        double summe = 0;
+        for (JsonNode a : tag.path("abschnitte")) {
+            assertThat(a.path("energieKwh").asDouble()).isGreaterThanOrEqualTo(0.0);
+            summe += a.path("energieKwh").asDouble();
+        }
+        // 4 kW: 120 s vor dem Neustart (0,133 kWh) und 120 s danach (0,133 kWh) - nicht 0,133 - 0,267.
+        assertThat(summe).isEqualTo(0.267, org.assertj.core.data.Offset.offset(0.002));
     }
 
     // -- Leseroute ----------------------------------------------------------------------------------------------
@@ -441,6 +498,38 @@ class StufenVerlaufDbTest {
         assertThat(luecke.path("offen").asBoolean()).isTrue();
         assertThat(luecke.path("von").asText()).isEqualTo("2026-12-22T10:04:00Z");
         assertThat(tag.path("summen").path("keineDatenSekunden").asInt()).isEqualTo(26 * 60);
+    }
+
+    @Test
+    void einVergangenerTagBeiSchweigenderBoxEndetMitDemLetztenHerzschlagNichtMitMitternacht() throws Exception {
+        Welt w = welt("Stufen Gestern");
+        minuetlich(w, "2026-12-22", "10:00", "10:04", List.of(0), "ueberschuss", 0);
+
+        JsonNode tag = verlauf(w, Instant.parse("2026-12-23T12:00:00Z"), "?tag=2026-12-22").path("tage").get(0);
+        assertThat(tag.path("abschnitte")).hasSize(1);
+        assertThat(tag.path("abschnitte").get(0).path("bis").asText()).isEqualTo("2026-12-22T10:04:00Z");
+        JsonNode luecke = tag.path("luecken").get(0);
+        assertThat(luecke.path("art").asText()).isEqualTo("box_still");
+        assertThat(luecke.path("offen").asBoolean()).as("ein vergangener Tag hat keine offene Lücke").isFalse();
+        assertThat(luecke.path("von").asText()).isEqualTo("2026-12-22T10:04:00Z");
+    }
+
+    @Test
+    void nachDemTagesDeckelLaeuftDerLetzteStandNichtAlsBestaetigtWeiter() throws Exception {
+        Welt w = welt("Stufen Nach Deckel");
+        root.update("INSERT INTO consumer_stage_event (tenant_id, site_id, device_id, entity_id, kind, occurred_at, "
+                + "phasen) SELECT ?, ?, ?, ?, 'wechsel', '2026-12-22T00:00:00Z'::timestamptz + (g || ' seconds')::interval, "
+                + "'{1}' FROM generate_series(1, ?) g", w.tenant(), w.site(), w.box(), w.stab(),
+                StufenVerlaufSchreiber.MAX_ZEILEN_JE_VERBRAUCHER_TAG);
+        beat(w, "2026-12-22T10:00:00Z", eintrag("running_optimized", null, List.of(0), "ueberschuss", 0));
+        beat(w, "2026-12-22T10:00:15Z", eintrag("running_optimized", null, List.of(0, 1), "ueberschuss", 15));
+
+        JsonNode tag = verlauf(w, Instant.parse("2026-12-22T10:00:30Z"), "").path("tage").get(0);
+        JsonNode letzteAbschnitt = tag.path("abschnitte").get(tag.path("abschnitte").size() - 1);
+        assertThat(letzteAbschnitt.path("bis").asText()).isEqualTo("2026-12-22T10:00:00Z");
+        JsonNode luecke = tag.path("luecken").get(tag.path("luecken").size() - 1);
+        assertThat(luecke.path("art").asText()).isEqualTo("ohne_rueckmeldung");
+        assertThat(luecke.path("von").asText()).isEqualTo("2026-12-22T10:00:00Z");
     }
 
     @Test

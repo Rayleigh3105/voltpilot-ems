@@ -39,6 +39,16 @@ public class ConsumerAuditRepository {
                 wer == null ? null : wer.rolle(), wer == null ? null : wer.art());
     }
 
+    private static final org.springframework.jdbc.core.RowMapper<AuditRow> ZEILE = (rs, n) -> new AuditRow(
+            rs.getLong("id"),
+            rs.getObject("entity_id", UUID.class),
+            rs.getString("event_type"),
+            rs.getObject("policy_id", UUID.class),
+            (Integer) rs.getObject("policy_version"),
+            rs.getString("actor"),
+            rs.getString("detail"),
+            rs.getObject("occurred_at", java.time.OffsetDateTime.class).toInstant());
+
     /** Newest first, per consumer (support/diagnosis read). */
     public List<AuditRow> forConsumer(UUID siteId, UUID entityId, int limit) {
         return jdbc.query(
@@ -46,14 +56,7 @@ public class ConsumerAuditRepository {
                         + "occurred_at FROM consumer_audit_event "
                         + "WHERE site_id = ? AND entity_id = ? ORDER BY occurred_at DESC, id DESC "
                         + "LIMIT ?",
-                (rs, n) -> new AuditRow(rs.getLong("id"),
-                        rs.getObject("entity_id", UUID.class),
-                        rs.getString("event_type"),
-                        rs.getObject("policy_id", UUID.class),
-                        (Integer) rs.getObject("policy_version"),
-                        rs.getString("actor"),
-                        rs.getString("detail"),
-                        rs.getObject("occurred_at", java.time.OffsetDateTime.class).toInstant()),
+                ZEILE,
                 siteId, entityId, limit);
     }
 
@@ -64,14 +67,7 @@ public class ConsumerAuditRepository {
                         + "occurred_at FROM consumer_audit_event "
                         + "WHERE site_id = ? AND entity_id = ? AND occurred_at >= ? AND occurred_at < ? "
                         + "ORDER BY occurred_at, id",
-                (rs, n) -> new AuditRow(rs.getLong("id"),
-                        rs.getObject("entity_id", UUID.class),
-                        rs.getString("event_type"),
-                        rs.getObject("policy_id", UUID.class),
-                        (Integer) rs.getObject("policy_version"),
-                        rs.getString("actor"),
-                        rs.getString("detail"),
-                        rs.getObject("occurred_at", java.time.OffsetDateTime.class).toInstant()),
+                ZEILE,
                 siteId, entityId, java.sql.Timestamp.from(von), java.sql.Timestamp.from(bis));
     }
 }

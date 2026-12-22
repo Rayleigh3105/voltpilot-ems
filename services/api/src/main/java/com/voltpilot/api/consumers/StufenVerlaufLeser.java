@@ -133,9 +133,6 @@ public class StufenVerlaufLeser {
                     teile.add(teil);
                 }
             }
-            if (t.equals(heute) && herzschlag != null) {
-                teile = StufenVerlaufRechnung.heuteAbgleichen(teile, herzschlag.stufeEnergieKwhHeute());
-            }
             List<AbschnittDto> abschnitte = new ArrayList<>();
             List<LueckeDto> luecken = new ArrayList<>();
             for (Teil teil : teile) {

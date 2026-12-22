@@ -11932,7 +11932,9 @@ paths:
         wird nur aus Wechseln im Herzschlag; der Verlauf beginnt am Tag der
         Auslieferung. `tag` ist der letzte Tag des Fensters (Standard heute);
         Tage sind Berliner Kalendertage, Intervalle minutengenau halboffen.
-        Die Summe des heutigen Tages gleicht `stufe_energie_kwh_heute`.
+        Die Energie folgt dem Tageszähler `stufe_energie_kwh_heute` der Box
+        (UTC-Tag, Neustart setzt zurück); die Tagessumme kann nach der
+        UTC-Mitternacht und nach einem Neustart davon abweichen.
         Aufbewahrung 90 Tage. Kein Heizstab oder fremde Anlage = 404.
       parameters:
         - { name: siteId, in: path, required: true, schema: { type: string, format: uuid } }

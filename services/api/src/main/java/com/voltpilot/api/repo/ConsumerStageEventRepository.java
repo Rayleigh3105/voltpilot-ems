@@ -57,7 +57,7 @@ public class ConsumerStageEventRepository {
         return n == null ? 0 : n;
     }
 
-    /** Ob die jüngste Zeile des Verbrauchers seit {@code seit} schon der Deckel-Vermerk ist. */
+    /** Ob seit {@code seit} schon irgendein Deckel-Vermerk des Verbrauchers steht. */
     public boolean deckelVermerkSeit(UUID entityId, Instant seit) {
         Integer n = jdbc.queryForObject(
                 "SELECT count(*) FROM consumer_stage_event WHERE entity_id = ? AND kind = 'gedeckelt' "
@@ -79,7 +79,7 @@ public class ConsumerStageEventRepository {
      */
     public List<Row> imFenster(UUID entityId, Instant von, Instant bis) {
         return jdbc.query("SELECT " + SPALTEN + " FROM consumer_stage_event WHERE entity_id = ? "
-                        + "AND kind <> 'gedeckelt' AND ((occurred_at >= ? AND occurred_at <= ?) "
+                        + "AND ((occurred_at >= ? AND occurred_at <= ?) "
                         + "OR (kind = 'luecke' AND gap_from < ? AND occurred_at > ?)) "
                         + "ORDER BY occurred_at, id",
                 (rs, i) -> map(rs), entityId, Timestamp.from(von), Timestamp.from(bis), Timestamp.from(bis),
@@ -89,7 +89,7 @@ public class ConsumerStageEventRepository {
     /** Der Stand, der in das Fenster hineinreicht: die jüngste Wechsel-/Tag-Zeile VOR {@code von}. */
     public Optional<Row> standVor(UUID entityId, Instant von) {
         return jdbc.query("SELECT " + SPALTEN + " FROM consumer_stage_event WHERE entity_id = ? "
-                        + "AND kind IN ('wechsel', 'tag') AND occurred_at < ? "
+                        + "AND kind IN ('wechsel', 'tag', 'zaehler') AND occurred_at < ? "
                         + "ORDER BY occurred_at DESC, id DESC LIMIT 1",
                 (rs, i) -> map(rs), entityId, Timestamp.from(von)).stream().findFirst();
     }
