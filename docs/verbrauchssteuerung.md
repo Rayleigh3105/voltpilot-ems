@@ -142,6 +142,11 @@ Die Quelle (Sonne, Hand, Plan) folgt aus Zustand, Reason-Code und Regler-Code de
 Die Energie folgt dem Tageszähler `stufe_energie_kwh_heute` der Box, der bei Boxen ohne die Umstellung auf den Berliner Tag (VOE-272) in UTC zählt und bei jedem Neustart neu beginnt: jeder Sprung steht als Zeile `zaehler`, der Verlauf rechnet nie darüber hinweg. Die Tagessumme weicht deshalb bei einer solchen Box und nach jedem Neustart vom Wert der Steuerung ab; bei einer solchen Box gilt: von der Berliner bis zur UTC-Mitternacht (eine Stunde im Winter, zwei im Sommer) zeigt die Box noch den Vortag, danach fehlt ihr, was der Stab in dieser Zeit heizte, und nach einem Neustart fehlt ihr, was davor lief - beides bis zum Ende des Berliner Tages (Ursache auf der Box: VOE-272).
 Die Route nutzt denselben Site-Zaun wie `/consumers/{id}/status`; ein serverseitiges Paketgate gibt es für Verbraucherrouten noch nicht (VOE-161).
 
+Das Portal zeigt ihn auf der Geräteseite eines Heizstabs, den VoltPilot schaltet, als Karte „Verlauf“ im Baustein Heute (links unter Jetzt, am Handy nach der Steuerung; kein eigener Reiter): Kopfzahl, eine Spur je Phase, gefärbt nach dem Grund (Sonnenüberschuss, Von Hand, Günstige Stunden; „Keine Daten“ grau schraffiert, nie „aus“), Ablesung mit „Ein:“ und „Aus:“, Ereignisliste; „7 Tage“ ist ein Heizkalender, Pfeile reichen 90 Tage zurück.
+Alle Werte kommen aus der Route, das Portal rechnet keine zweite Energie; „an“ heißt Relais bestätigt geschlossen, kWh bleibt „angenommen“.
+Die Ableitung ist `frontend/portal/src/heizstabVerlauf.ts` (Test dort, Fixture `src/test/heizstabVerlaufFixtures.ts`), die Komponente `components/HeizstabVerlauf.tsx`, die Prüfung `e2e/heizstab-verlauf.spec.ts` auf der Bühne `e2e/heizstab-geraet`.
+Ein nur gemessener Heizstab zeigt die Karte nicht.
+
 ## Betrieb und Tests
 
 [Betriebshandbuch](verbrauchssteuerung-betrieb.md) für Flags, Freigabe und Rücknahme. Belege: API-`ConsumerApiTest`, Policy-Compiler-/Broker-Tests, Co-Solver-Szenarien, Edge-Arbitration-/Deadline-/Zyklenschutztests und Portal-Regeltests.

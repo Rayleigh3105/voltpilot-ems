@@ -5,6 +5,8 @@ import ReactDOM from 'react-dom/client';
 import { api, type Device, type Site } from '../src/api';
 import { keycloak } from '../src/auth';
 import { consumersApi } from '../src/consumers/consumersApi';
+import { berlinTag } from '../src/heizstabVerlauf';
+import { verlaufAntwort } from '../src/test/heizstabVerlaufFixtures';
 import { GeraetSeiteSection } from '../src/pages/GeraetSeiteSection';
 import '../designsystem/tokens/fonts.css';
 import '../designsystem/tokens/colors.css';
@@ -38,9 +40,13 @@ if (new URLSearchParams(window.location.search).get('admin') === '1') {
  * - `zusammen`: ein Stab „nur alle zusammen“ (ein Schalter);
  * - `ruht`: Smart ruht (Gerät pausiert), der Stab ist aus;
  * - `einrichtung`: der Stab wurde mit nur Ausgang 0 angelegt (Fall GATE) und wird unter „Technik“ repariert;
+ * - `gemessen`: der Stab ist nur gemessen, VoltPilot schaltet ihn nicht (kein Verbraucher, keine Steuerkarte);
  * - `widerspruch` (Teil A, Captain-Befund 05.11.2026): bestätigt 3 Phasen · 6,0 kW, die gemessene
  *   Hausbilanz derselben Anlage gibt nur ≈0,3 kW her (PV 0,2 + Speicherentladung 0,1, Netz ausgeglichen) -
  *   der Thermostat des Stabs hat vermutlich selbst abgeschaltet.
+ *
+ * `?verlauf=fehler` lässt die Route des Verlaufs scheitern. Der Verlauf ist die fiktive Woche 16. bis 22. Dezember
+ * (`test/heizstabVerlaufFixtures.ts`); die Spec stellt dafür die Uhr auf den 22. Dezember, 13:10 Berlin.
  *
  * Die Uhr der Seite stellt die Spec (`page.clock`); belegt ist, was die Seite fragt, alles Übrige antwortet
  * „nichts da“. Die Bühne ruft nie eine Cloud.
@@ -283,11 +289,16 @@ for (const [name, wert] of Object.entries(offen)) {
   offen[name] = belegt[name] ?? (() => Promise.reject(new Error(`E2E-Bühne: ${name} ist nicht belegt`)));
 }
 Object.assign(consumersApi, {
-  list: ok([verbraucher]),
+  list: ok(fall === 'gemessen' ? [] : [verbraucher]),
   overrides: ok(overrides),
   status: ok(status),
   fulfillment: () => Promise.reject(new Error('E2E-Bühne: fulfillment ist nicht belegt')),
   startOverride: (...a: unknown[]) => { merke.startOverride = a.at(-1); return Promise.resolve({ pushed: true, phasenGenau: true }); },
+  verlauf: (_site: string, _id: string, tag: string | null, tage: 1 | 7) => {
+    ((merke.verlauf ??= []) as unknown[]).push({ tag, tage });
+    if (frage.get('verlauf') === 'fehler') return Promise.reject(new Error('E2E-Bühne: Verlauf nicht erreichbar'));
+    return Promise.resolve(structuredClone(verlaufAntwort(tag ?? berlinTag(new Date()), tage)));
+  },
   clearOverride: (...a: unknown[]) => { merke.clearOverride = a; return Promise.resolve({}); },
   pause: (...a: unknown[]) => { merke.pause = a; return Promise.resolve({ published: true, message: '' }); },
   resume: (...a: unknown[]) => { merke.resume = a; return Promise.resolve({ activated: true, reason: null, message: '', published: true, policyVersion: 1 }); },

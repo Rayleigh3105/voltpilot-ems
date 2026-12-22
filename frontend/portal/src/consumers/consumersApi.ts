@@ -140,6 +140,14 @@ export const consumersApi = {
   overrides: (siteId: string) =>
     request<import('./fulfillment').ManualOverride[]>(
       `/api/v1/sites/${siteId}/consumer-overrides`),
+  /**
+   * Der Verlauf eines Heizstabs: ein Berliner Tag (`tage` 1) oder sieben, endend auf `tag` (Standard heute).
+   * Die Route liefert bestätigte Phasen, Lücken und die angenommene Energie - das Portal rechnet nichts nach
+   * (`heizstabVerlauf.ts`).
+   */
+  verlauf: (siteId: string, id: string, tag: string | null, tage: 1 | 7) =>
+    request<import('../heizstabVerlauf').StufenVerlauf>(
+      `${base(siteId)}/${id}/verlauf?tage=${tage}${tag ? `&tag=${tag}` : ''}`),
   /** "Jetzt starten"/"Jetzt stoppen" (§14.13): a TTL-bound intervention. */
   startOverride: (
     siteId: string,

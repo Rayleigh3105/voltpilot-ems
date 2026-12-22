@@ -1,0 +1,340 @@
+/* ===========================================================================
+   Die Karte „Verlauf" eines Heizstabs (Variante B „Phasenspuren").
+
+   ⚠ Keine zweite Chart-Palette: die Farben des Grunds kommen aus den Tokens
+   (`QUELLE_FARBE` in `heizstabVerlauf.ts`). Amber (`--vp-flow-pv`) erreicht auf
+   Weiß nur 2,15:1 - darum nennt jede Fläche den Grund auch in Worten
+   (Legende, Dauer, Ablesung).
+   =========================================================================== */
+
+.vp-vl {
+  --vl-label: 2rem;
+  --vl-dauer: 3.6rem;
+  --vl-spur-h: 28px;
+  --vl-spur: color-mix(in srgb, var(--vp-text-gray) 11%, var(--vp-surface));
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--vp-space-2, 0.5rem);
+}
+@media (max-width: 720px) {
+  .vp-vl {
+    --vl-spur-h: 34px;
+    --vl-dauer: 3.4rem;
+  }
+}
+
+/* Umschalter im Kartenkopf: das Haus-Segment, nur dichter. */
+.vp-vl-seg {
+  vertical-align: middle;
+}
+
+.vp-vl-zeit {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--vp-space-2, 0.5rem);
+}
+.vp-vl-fenster {
+  margin: 0;
+  font-size: var(--vp-c-fs-14, 14px);
+  font-weight: 600;
+  color: var(--vp-text-dark);
+}
+.vp-vl-pfeile {
+  display: inline-flex;
+  gap: 6px;
+  flex: none;
+}
+.vp-vl-pfeil {
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 36px;
+  padding: 0;
+  border: 1px solid var(--vp-border);
+  border-radius: var(--vp-radius-btn);
+  background: var(--vp-surface);
+  color: var(--vp-text-dark);
+  cursor: pointer;
+}
+.vp-vl-pfeil:hover:not(:disabled) {
+  background: var(--vp-bg-light);
+}
+.vp-vl-pfeil:disabled {
+  color: var(--vp-text-muted);
+  opacity: 0.45;
+  cursor: default;
+}
+.vp-vl-pfeil:focus-visible,
+.vp-vl-spur:focus-visible,
+.vp-vl-tag:focus-visible {
+  outline: 2px solid var(--vp-action);
+  outline-offset: 2px;
+}
+
+.vp-vl-platz {
+  min-height: 9rem;
+}
+
+.vp-vl-kopfzahl {
+  margin: var(--vp-space-2, 0.5rem) 0 0;
+  font-size: 1.75rem;
+  line-height: 1.15;
+  color: var(--vp-text-dark);
+}
+.vp-vl-kopfzahl strong {
+  font-weight: 700;
+}
+.vp-vl-kopfzahl span {
+  font-size: 1rem;
+  font-weight: 600;
+}
+.vp-vl-satz {
+  margin: 0;
+  color: var(--vp-text-muted);
+  font-size: var(--vp-c-fs-14, 14px);
+}
+
+/* --- Die Spuren ----------------------------------------------------------- */
+.vp-vl-feld {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 1.1rem;
+  margin-top: var(--vp-space-2, 0.5rem);
+}
+.vp-vl-reihe,
+.vp-vl-tag {
+  display: grid;
+  grid-template-columns: var(--vl-label) minmax(0, 1fr) var(--vl-dauer);
+  align-items: center;
+  gap: 0 6px;
+}
+.vp-vl-phase,
+.vp-vl-tag-name {
+  font-weight: 700;
+  font-size: var(--vp-c-fs-14, 14px);
+  color: var(--vp-text-dark);
+}
+.vp-vl-dauer {
+  text-align: right;
+  font-size: var(--vp-c-fs-14, 14px);
+  font-variant-numeric: tabular-nums;
+  color: var(--vp-text-muted);
+}
+
+/* Die Spur ist EINE Trefferfläche über ihre ganze Breite; ein 40-Minuten-Lauf ist am Telefon nur ~6 px breit. */
+.vp-vl-spur {
+  position: relative;
+  height: var(--vl-spur-h);
+  border-radius: 8px;
+  background: var(--vl-spur);
+  overflow: hidden;
+  cursor: crosshair;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.vp-vl-lauf {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  min-width: 4px;
+  border-radius: 6px;
+  box-shadow: 0 0 0 1px var(--vp-surface);
+}
+.vp-vl-lauf.is-gewaehlt {
+  outline: 2px solid var(--vp-text-dark);
+  outline-offset: -2px;
+}
+/* „Keine Daten" ist grau SCHRAFFIERT - nie die Fläche von „aus". */
+.vp-vl-luecke,
+.vp-vl-punkt.is-keine-daten {
+  background: repeating-linear-gradient(
+    -45deg,
+    color-mix(in srgb, var(--vp-text-gray) 70%, var(--vp-surface)) 0 2px,
+    var(--vp-surface) 2px 5px
+  );
+}
+.vp-vl-luecke {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  min-width: 3px;
+}
+/* Die Zukunft des heutigen Tages blendet aus: dort ist nichts bekannt, und das Weiß sagt nicht „aus". */
+.vp-vl-zukunft {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: 0;
+  background: linear-gradient(90deg, transparent, var(--vp-surface) 90%);
+  pointer-events: none;
+}
+.vp-vl-jetzt {
+  position: absolute;
+  top: -2px;
+  bottom: -2px;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--vp-text-dark);
+  pointer-events: none;
+}
+.vp-vl-jetzt-text {
+  position: absolute;
+  top: 0;
+  transform: translateX(-50%);
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--vp-text-dark);
+}
+
+.vp-vl-achse {
+  position: relative;
+  height: 1.3em;
+  margin: 0 var(--vl-dauer) 0 var(--vl-label);
+  padding-left: 6px;
+  box-sizing: content-box;
+  color: var(--vp-text-muted);
+  font-size: var(--vp-c-fs-12, 12px);
+  font-variant-numeric: tabular-nums;
+}
+.vp-vl-achse > span {
+  position: absolute;
+  top: 0;
+  transform: translateX(-50%);
+}
+.vp-vl-achse > span.is-anfang {
+  transform: none;
+}
+.vp-vl-achse > span.is-ende {
+  transform: translateX(-100%);
+}
+.vp-vl-achse.is-kalender {
+  margin-top: 4px;
+}
+
+/* Die Ablesung: folgt dem Zeiger, nimmt dem Zeiger nichts weg. */
+.vp-vl-lesen {
+  position: absolute;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: max-content;
+  max-width: min(17rem, calc(100% - 4px));
+  padding: 10px 12px;
+  border: 1px solid var(--vp-border);
+  border-radius: 12px;
+  background: var(--vp-surface);
+  box-shadow: var(--vp-shadow-md, 0 6px 18px rgba(0, 0, 0, 0.14));
+  font-size: var(--vp-c-fs-14, 14px);
+  color: var(--vp-text-dark);
+  pointer-events: none;
+}
+.vp-vl-lesen span {
+  color: var(--vp-text-muted);
+}
+
+/* --- Der Heizkalender ------------------------------------------------------ */
+.vp-vl-kalender {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: var(--vp-space-2, 0.5rem);
+}
+.vp-vl-tag {
+  --vl-label: 3.4rem;
+  width: 100%;
+  min-height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.vp-vl-tag:hover .vp-vl-spur {
+  box-shadow: 0 0 0 2px var(--vp-border);
+}
+.vp-vl-tag .vp-vl-spur {
+  height: 24px;
+  cursor: pointer;
+}
+.vp-vl-tag-name {
+  font-weight: 500;
+  color: var(--vp-text-muted);
+}
+.vp-vl-tag.is-heute .vp-vl-tag-name,
+.vp-vl-tag.is-heute .vp-vl-dauer {
+  font-weight: 700;
+  color: var(--vp-text-dark);
+}
+.vp-vl-tag.is-ohne {
+  opacity: 0.6;
+}
+.vp-vl-kalender .vp-vl-achse {
+  margin-right: var(--vl-dauer);
+  margin-left: 3.4rem;
+}
+
+/* --- Legende und Ereignisse ------------------------------------------------ */
+.vp-vl-legende {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: var(--vp-space-1, 0.25rem) 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--vp-text-muted);
+  font-size: var(--vp-c-fs-14, 14px);
+}
+.vp-vl-legende li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.vp-vl-punkt {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 4px;
+}
+.vp-vl-hinweis {
+  margin: 0;
+}
+
+.vp-vl-ereignisse {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: var(--vp-space-2, 0.5rem) 0 0;
+  padding: var(--vp-space-3, 0.75rem) 0 0;
+  border-top: 1px solid var(--vp-border);
+  list-style: none;
+  font-size: var(--vp-c-fs-14, 14px);
+}
+.vp-vl-ereignisse li {
+  display: grid;
+  grid-template-columns: 3rem 18px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  color: var(--vp-text-dark);
+}
+.vp-vl-ereignisse time {
+  color: var(--vp-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+.vp-vl-ereignisse .is-hand svg {
+  color: var(--vp-chart-price);
+}
+.vp-vl-ereignisse .is-smart svg {
+  color: var(--vp-flow-pv-ink, var(--vp-text-muted));
+}
+.vp-vl-ereignisse .is-offline svg,
+.vp-vl-ereignisse .is-einstellung svg,
+.vp-vl-ereignisse .is-hinweis svg {
+  color: var(--vp-text-muted);
+}

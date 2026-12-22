@@ -1,6 +1,8 @@
 import { Recht } from '../components/Recht';
 import { InfoTip } from '../components/InfoTip';
 import { HeizstabKarte } from '../components/HeizstabKarte';
+import { HeizstabVerlauf, VerlaufUmschalter } from '../components/HeizstabVerlauf';
+import { verlaufAnsichtHeute, type VerlaufAnsicht } from '../heizstabVerlauf';
 import { SchaltSpurListe } from '../components/SchaltSpurListe';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import { Card } from '../../designsystem/components/core/Card';
@@ -351,6 +353,7 @@ function GeraetSeiteKern({
   const [repin, setRepin] = useState<PlantComponent | null>(null);
   const [remove, setRemove] = useState<PlantComponent | null>(null);
   const [heuteAusfall, setHeuteAusfall] = useState(false);
+  const [verlaufAnsicht, setVerlaufAnsicht] = useState<VerlaufAnsicht | null>(null);
   const [targets, setTargets] = useState<RegisterWriteTarget[] | null>(null);
   const [writes, setWrites] = useState<RegisterWriteEvent[] | null>(null);
   const [knowledge, setKnowledge] = useState<RegisterKnowledgeFamily[] | null>(null);
@@ -1601,7 +1604,26 @@ function GeraetSeiteKern({
           : null;
 
         // --- Heute ----------------------------------------------------------
-        const heute = heuteBaustein(site.id, gesichtView, view, setHeuteAusfall, heuteAusfall);
+        // Ein Heizstab, den VoltPilot schaltet, misst keine Leistung: sein Baustein „Heute" ist der Verlauf der
+        // bestätigten Phasen. Ein nur gemessener Heizstab (keine Steuerkarte) behält „Heute · Leistung".
+        const verlaufAnsichtHier = heizstabKarte && eigenerVerbraucher
+          ? (verlaufAnsicht?.entityId === eigenerVerbraucher.id ? verlaufAnsicht : verlaufAnsichtHeute(eigenerVerbraucher.id))
+          : null;
+        const heute = verlaufAnsichtHier && eigenerVerbraucher
+          ? {
+            titel: 'Verlauf',
+            kopfRechts: <VerlaufUmschalter ansicht={verlaufAnsichtHier} onAnsicht={setVerlaufAnsicht} />,
+            inhalt: (
+              <HeizstabVerlauf
+                siteId={site.id}
+                entityId={eigenerVerbraucher.id}
+                ansicht={verlaufAnsichtHier}
+                onAnsicht={setVerlaufAnsicht}
+                jetzt={new Date(now)}
+              />
+            ),
+          }
+          : heuteBaustein(site.id, gesichtView, view, setHeuteAusfall, heuteAusfall);
 
         // --- Zählerwerte (Unterverteilungen, Entscheid UV-3 A) ----------------
         // Phasen und Zählerstände eines Shelly-Zählers - als Unterzähler wie am Netzanschluss.
