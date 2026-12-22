@@ -145,8 +145,13 @@ fi
 chown postgres:postgres "$PGDATA/postgresql.auto.conf"
 su-exec postgres touch "$PGDATA/recovery.signal"
 echo "vp-db-restore: starte Recovery (WAL-Replay aus /backup/wal) ..."
-su-exec postgres pg_ctl -D "$PGDATA" -w -t "$VP_TIMEOUT" -l /tmp/vp-restore.log start \
-  -o "-c listen_addresses='' -c archive_mode=off" \
+# hot_standby=off: Mit Hot Standby verlangt PostgreSQL von diesem Server mindestens
+# die Werte des gesicherten Primaers (max_worker_processes=40 in der Produktion,
+# hier standardmaessig 8) und bricht sonst die Recovery ab oder haelt sie an. Ohne
+# Hot Standby nimmt der Server erst nach der Befoerderung Verbindungen an; darum
+# kein "-w" (es wartete bis zum Zeitlimit) und der Fortschritt kommt aus dem Log.
+su-exec postgres pg_ctl -D "$PGDATA" -l /tmp/vp-restore.log start \
+  -o "-c listen_addresses='' -c archive_mode=off -c hot_standby=off" \
   || { echo "vp-db-restore: Serverstart fehlgeschlagen:" >&2; tail -100 /tmp/vp-restore.log >&2; exit 1; }
 deadline=$(( $(date +%s) + VP_TIMEOUT ))
 i=0
@@ -165,8 +170,8 @@ while :; do
   fi
   i=$((i + 1))
   if [ $((i % 15)) -eq 0 ]; then
-    lsn=$(su-exec postgres psql -U "$VP_PGUSER" -d postgres -Atc 'SELECT pg_last_wal_replay_lsn()' 2>/dev/null || echo '?')
-    echo "vp-db-restore: Replay laeuft, LSN $lsn"
+    seg=$(grep 'restored log file' /tmp/vp-restore.log | tail -1 || true)
+    echo "vp-db-restore: Replay laeuft, ${seg:-noch kein Segment aus dem Archiv gelesen}"
   fi
   sleep 2
 done

@@ -163,10 +163,12 @@ docker volume create "$P-data" >/dev/null
 
 # Primaer-DB: dieselben Serverflags wie infra/prod/backup/enabled.yml, nur mit
 # kuerzerem archive_timeout, damit der Test nicht 5 min auf ein Segment wartet.
+# max_worker_processes=40 wie in der Produktion (docker-compose.prod.yml): ein
+# Restore-Server mit dem Standardwert 8 braucht hot_standby=off, sonst scheitert er.
 docker run -d --name "$P-db" --network "$P-net" \
   -e POSTGRES_PASSWORD=vpbk -e POSTGRES_USER=voltpilot -e POSTGRES_DB=voltpilot \
   -v "$P-data:/var/lib/postgresql/data" -v "$P-backup:/backup" \
-  "$P-img" postgres -c archive_mode=on -c "$ARCHIVE_CMD" -c archive_timeout=60 >/dev/null
+  "$P-img" postgres -c archive_mode=on -c "$ARCHIVE_CMD" -c archive_timeout=60 -c max_worker_processes=40 >/dev/null
 
 # Ueber TCP gefragt: der kurzlebige Init-Server des offiziellen Images hoert nur
 # auf dem Unix-Socket und meldete sich dort schon "bereit", kurz bevor er fuer
@@ -332,7 +334,7 @@ fi
 docker run -d --name "$P-verify" --network "$P-net" \
   -e POSTGRES_PASSWORD=vpbk -e POSTGRES_USER=voltpilot -e POSTGRES_DB=voltpilot \
   -v "$P-rest1:/var/lib/postgresql/data" -v "$P-backup:/backup" \
-  "$P-img" postgres -c archive_mode=on -c "$ARCHIVE_CMD" -c archive_timeout=60 >/dev/null
+  "$P-img" postgres -c archive_mode=on -c "$ARCHIVE_CMD" -c archive_timeout=60 -c max_worker_processes=40 >/dev/null
 if ! wait_ready "$P-verify"; then
   fail "wiederhergestellte DB wird nicht bereit"; docker logs "$P-verify" 2>&1 | tail -30
 fi

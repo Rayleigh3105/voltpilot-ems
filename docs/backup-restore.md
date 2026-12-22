@@ -80,16 +80,16 @@ Andere Werte: `vp-db-backup.sh --keep-daily N --keep-weekly M --weekly-dow D` (i
 Jeder `up`/`down` in dieser Anleitung nennt deshalb die Dienste, nie das ganze Projekt.
 Auf dieser VM gilt `/srv/docker/voltpilot/docker-compose.yml` (gelesen am 16.12.2026), eine örtlich geänderte Fassung der Produktionsdatei.
 Im Repo selbst ist eine Datei dieses Namens dagegen der Dev-Stack.
-Die `docker compose`-Befehle dieser Anleitung nennen deshalb keine Datei; `COMPOSE_FILE` legt sie einmal je Shell fest:
+Die `docker compose`-Befehle dieser Anleitung nennen deshalb keine Datei; `COMPOSE_FILE` legt sie einmal je Shell fest, und zwar aus dem laufenden Container.
+Das gilt auch, wenn die Datenmaschine zusätzlich das Overlay `infra/prod/timescale/tuning.override.yml` trägt (siehe [Datenbank-Einstellung](db-einstellungen.md)); ein fest eingetragener Dateiname ließe es weg, der Probelauf zeigte `Recreate`, und Fall A stellte die Datenbank ohne die Einstellungen wieder her.
 
 ```bash
-export COMPOSE_FILE=docker-compose.yml
+cd /srv/docker/voltpilot
+export COMPOSE_FILE=$(docker inspect voltpilot-timescaledb-1 --format '{{index .Config.Labels "com.docker.compose.project.config_files"}}' | tr ',' ':')
+echo "$COMPOSE_FILE"
 ```
-Vor dem ersten Befehl gegenlesen:
 
-```bash
-docker inspect voltpilot-timescaledb-1 --format '{{index .Config.Labels "com.docker.compose.project.config_files"}}'
-```
+Die Ausgabe muss `/srv/docker/voltpilot/docker-compose.yml` nennen, mit dem Tuning-Overlay dahinter, sobald es angewendet ist.
 
 Die Schritte führt der Betreiber als root aus.
 Ausfall gibt es nur beim einen `up -d --no-deps timescaledb` in Schritt 6 (Neustart der Datenbank).
@@ -152,11 +152,10 @@ Zeigt die VM eine ältere Version, widerspricht das ihrem laufenden Zustand: nic
 Das Upgrade ist ein ändernder Schritt und nicht Teil dieser Anleitung.
 Bleibt die Version unter 5.0.0: nicht weitermachen.
 
-Dann prüfen, dass die Compose-Datei zum laufenden Container passt:
+Dann prüfen, dass die Compose-Datei zum laufenden Container passt (in der Shell, in der `COMPOSE_FILE` oben gesetzt wurde; sonst die zwei Zeilen von dort wiederholen):
 
 ```bash
 cd /srv/docker/voltpilot
-export COMPOSE_FILE=docker-compose.yml
 docker compose up -d --no-deps --dry-run timescaledb
 ```
 
@@ -266,7 +265,7 @@ Die Skripte lesen `POSTGRES_USER`/`POSTGRES_DB` aus dem laufenden Container; die
 Vorab-Fakten, die man im Ernstfall nicht suchen will:
 
 - Compose-Projekt `voltpilot`, Datenvolume `voltpilot_timescale-data`, Deploy-Verzeichnis `/srv/docker/voltpilot`.
-- Compose-Datei in jeder neuen Shell zuerst festlegen: auf der heutigen VM `export COMPOSE_FILE=docker-compose.yml`, auf einer neu aus dem Repo aufgesetzten VM stattdessen wie in Fall C.
+- Compose-Datei in jeder neuen Shell zuerst festlegen: auf der heutigen VM wie am Anfang der Einrichtung aus dem laufenden Container, auf einer neu aus dem Repo aufgesetzten VM stattdessen wie in Fall C.
 - `vp-db-restore.sh` stellt in ein **leeres** Ziel her, niemals über Bestehendes.
 - Das Backup-Verzeichnis wird beim Restore **read-only** gemountet - die Wiederherstellung kann die Backups nicht beschädigen.
 - Ohne `--target-time` wird bis zum Ende des WAL-Archivs wiederhergestellt (= Verlust höchstens der letzten ~5 min, siehe RPO unten); mit `--target-time` bis zu einem Zeitpunkt (PITR).
