@@ -118,6 +118,7 @@ func seedRestartTestLedger(t *testing.T, dir string, now, d1 time.Time) {
 
 func newRestartCommandLink(t *testing.T, broker *restartTestBroker, clientID string, deliveries *atomic.Int32, results chan<- error, server *Server) *cloud.Link {
 	t.Helper()
+	subscribed := make(chan struct{}, 1)
 	link, err := cloud.New(cloud.Options{
 		Identity: enroll.Identity{TenantID: "tenant-a", SiteID: "site-a", DeviceID: "device-a"},
 		DevURL:   "tcp://" + broker.addr, DevClientID: clientID,
@@ -128,17 +129,27 @@ func newRestartCommandLink(t *testing.T, broker *restartTestBroker, clientID str
 			results <- err
 			return !errors.Is(err, ErrCommandStorage)
 		},
+		// link.Connected() turns true at CONNACK, before the link subscribes;
+		// on the fresh broker of each subtest a command published in that gap
+		// has no subscriber and is dropped. OnConnect(true) comes only after
+		// the broker granted the subscriptions.
+		OnConnect: func(connected bool) {
+			if connected {
+				select {
+				case subscribed <- struct{}{}:
+				default:
+				}
+			}
+		},
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	link.Connect()
-	deadline := time.Now().Add(10 * time.Second)
-	for !link.Connected() && time.Now().Before(deadline) {
-		time.Sleep(10 * time.Millisecond)
-	}
-	if !link.Connected() {
-		t.Fatal("command link did not connect")
+	select {
+	case <-subscribed:
+	case <-time.After(10 * time.Second):
+		t.Fatal("command link did not report connected with granted subscriptions")
 	}
 	return link
 }
