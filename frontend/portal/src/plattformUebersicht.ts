@@ -392,7 +392,7 @@ export function uebersichtBrauchtDich(input: BrauchtDichEingabe, now: Date): Bra
         key: `wartung-${box.edgeRef}`, icon: 'alert-triangle', ton: 'warn', box: box.edgeRef,
         kunde: box.siteName ? (box.tenantName ? `${box.siteName} · ${box.tenantName}` : box.siteName) : null,
         grund: `Wartungszugang gestört${seit} · ${was}`,
-        kurz: 'Wartung gestört', schrittLabel: 'Verbindung', route: geraeteAkteRoute(box.edgeRef, 'verbindung'),
+        kurz: 'Wartung gestört', schrittLabel: 'Verbindung', route: geraeteAkteRoute(box.edgeRef, 'fernwartung'),
         rang: RANG.wartungGestoert, art: 'wartungGestoert',
       });
     }
@@ -403,7 +403,7 @@ export function uebersichtBrauchtDich(input: BrauchtDichEingabe, now: Date): Bra
         key: `fenster-${fenster.id}`, icon: 'lock', ton: 'warn', box: box.edgeRef,
         kunde: box.siteName ? (box.tenantName ? `${box.siteName} · ${box.tenantName}` : box.siteName) : null,
         grund: `Fenster offen seit ${zeitpunkt(fenster.geoeffnetAm, now)} · Schlüssel nicht abgeholt`,
-        kurz: 'Fenster ohne Schlüssel', schrittLabel: 'Verbindung', route: geraeteAkteRoute(box.edgeRef, 'verbindung'),
+        kurz: 'Fenster ohne Schlüssel', schrittLabel: 'Verbindung', route: geraeteAkteRoute(box.edgeRef, 'fernwartung'),
         rang: RANG.fensterOhneSchluessel, art: 'fensterOhneSchluessel',
       });
     }
@@ -435,7 +435,7 @@ export function uebersichtBrauchtDich(input: BrauchtDichEingabe, now: Date): Bra
   // die Anlage hat längst eine Box, sonst gäbe es keinen Herzschlag/Zugang zu melden).
   for (const z of input.direktvermarktung ?? []) {
     if (!z.leadDeviceRef) continue;
-    const akte = geraeteAkteRoute(z.leadDeviceRef, 'verbindung');
+    const akte = geraeteAkteRoute(z.leadDeviceRef, 'fernwartung');
     if (z.zustand === 'gestoert') {
       out.push({
         key: `luox-nicht-erreicht-${z.siteId}`, icon: 'wifi', ton: 'warn', box: z.siteName,

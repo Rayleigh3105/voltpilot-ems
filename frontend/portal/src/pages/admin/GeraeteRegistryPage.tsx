@@ -5,7 +5,7 @@ import { GeraeteListePage } from './GeraeteListePage';
 import { EdgeUpdatesPage } from './EdgeUpdatesPage';
 import { FernwartungPage } from './FernwartungPage';
 import { WerkstattPage } from './WerkstattPage';
-import {
+import { type AkteHerkunft,
   GERAETE_BEREICH, geraeteAkteRoute, pageRoute,
   type AnlageWerkzeug, type GeraeteAkteReiter, type PageId, type Route,
 } from '../../nav';
@@ -27,7 +27,7 @@ export function GeraeteBereich({
   tenants,
 }: {
   page: PageId;
-  geraeteAkte?: { ref: string; reiter: GeraeteAkteReiter | null; werkzeug?: AnlageWerkzeug | null } | null;
+  geraeteAkte?: { ref: string; reiter: GeraeteAkteReiter | null; werkzeug?: AnlageWerkzeug | null; von?: AkteHerkunft | null } | null;
   onNavigate: (target: Route | PageId) => void;
   /** Reiter „Anlage" (S3): „Wie der Kunde es sieht"-Werkzeuge (Prognose, Gemeinsame Steuerung). */
   onJumpToTenant?: (tenantId: string, target: Route) => void;
@@ -106,7 +106,7 @@ export function GeraeteRegistryPage({
   tenants,
   tabs,
 }: {
-  geraeteAkte?: { ref: string; reiter: GeraeteAkteReiter | null; werkzeug?: AnlageWerkzeug | null } | null;
+  geraeteAkte?: { ref: string; reiter: GeraeteAkteReiter | null; werkzeug?: AnlageWerkzeug | null; von?: AkteHerkunft | null } | null;
   onNavigate?: (target: Route) => void;
   /** Reiter „Anlage" (S3): „Wie der Kunde es sieht"-Werkzeuge (Prognose, Gemeinsame Steuerung). */
   onJumpToTenant?: (tenantId: string, target: Route) => void;
@@ -117,7 +117,7 @@ export function GeraeteRegistryPage({
     return (
       <>
         {tabs}
-        <GeraeteAktePage boxRef={geraeteAkte.ref} reiter={geraeteAkte.reiter} werkzeug={geraeteAkte.werkzeug ?? null}
+        <GeraeteAktePage boxRef={geraeteAkte.ref} reiter={geraeteAkte.reiter} werkzeug={geraeteAkte.werkzeug ?? null} von={geraeteAkte.von ?? null}
           onNavigate={onNavigate} onJumpToTenant={onJumpToTenant} tenants={tenants ?? []} />
       </>
     );

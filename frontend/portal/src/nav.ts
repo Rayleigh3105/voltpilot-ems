@@ -254,13 +254,21 @@ export interface Route {
    * `#/plattform/geraete/{ref}[/software|verbindung|anlage[/plan|flows]|einrichtung|verlauf]`.
    * Absent = die Liste.
    */
-  geraeteAkte?: { ref: string; reiter: GeraeteAkteReiter | null; werkzeug?: AnlageWerkzeug | null };
+  geraeteAkte?: { ref: string; reiter: GeraeteAkteReiter | null; werkzeug?: AnlageWerkzeug | null; von?: AkteHerkunft | null };
 }
 
 /** Ein Reiter der Geräteakte (§4.4, Scheibe S3). */
-export type GeraeteAkteReiter = 'software' | 'verbindung' | 'anlage' | 'einrichtung' | 'verlauf';
+/** Die Liste, aus der man in die Akte kam: der Zurück-Link der Akte nennt sie. Fehlt sie, ist es die Geräteliste. */
+export type AkteHerkunft = 'werkstatt' | 'fernwartung' | 'software';
 
-const GERAETE_AKTE_REITER = new Set<string>(['software', 'verbindung', 'anlage', 'einrichtung', 'verlauf']);
+const AKTE_HERKUNFT = new Set<string>(['werkstatt', 'fernwartung', 'software']);
+
+export type GeraeteAkteReiter = 'software' | 'fernwartung' | 'anlage' | 'einrichtung' | 'verlauf';
+
+const GERAETE_AKTE_REITER = new Set<string>(['software', 'fernwartung', 'anlage', 'einrichtung', 'verlauf']);
+
+/** Alte Reiter-Namen, die Lesezeichen noch tragen: der Reiter „Verbindung" heißt seit der neuen Akte „Fernwartung". */
+const GERAETE_AKTE_REITER_ALT: Record<string, GeraeteAkteReiter> = { verbindung: 'fernwartung' };
 
 /**
  * Ein WERKZEUG des Reiters „Anlage" (§4.2/4.4, Scheibe S3): öffnet mit
@@ -686,7 +694,7 @@ export function canonicalPlatformHash(hash: string): string | null {
   }
   if (head === 'fernwartung') {
     const ref = parseFernwartungBox(hash);
-    if (ref) return geraeteAkteHash(ref, 'verbindung');
+    if (ref) return geraeteAkteHash(ref, 'fernwartung');
   }
   if (head === 'werkstatt' && !istWerkstattWerkbank(hash)) {
     const ref = parseFernwartungBox(hash);
@@ -1000,10 +1008,14 @@ export function parseRoute(hash: string): Route {
     if (segment === 'geraete' && segments[2]) {
       const ref = decodeURIComponent(segments[2]);
       const reiterRaw = segments[3];
-      const reiter = reiterRaw && GERAETE_AKTE_REITER.has(reiterRaw) ? (reiterRaw as GeraeteAkteReiter) : null;
+      const reiter = reiterRaw && GERAETE_AKTE_REITER.has(reiterRaw)
+        ? (reiterRaw as GeraeteAkteReiter)
+        : (reiterRaw ? GERAETE_AKTE_REITER_ALT[reiterRaw] ?? null : null);
       const werkzeugRaw = reiter === 'anlage' ? segments[4] : undefined;
       const werkzeug = werkzeugRaw && ANLAGE_WERKZEUGE.has(werkzeugRaw) ? (werkzeugRaw as AnlageWerkzeug) : null;
-      return { page: 'geraete-registry', siteId: null, sub: null, geraeteAkte: { ref, reiter, werkzeug } };
+      const vonRaw = new URLSearchParams(hash.split('?').slice(1).join('?')).get('von');
+      const von = vonRaw && AKTE_HERKUNFT.has(vonRaw) ? (vonRaw as AkteHerkunft) : null;
+      return { page: 'geraete-registry', siteId: null, sub: null, geraeteAkte: { ref, reiter, werkzeug, ...(von ? { von } : {}) } };
     }
     const page = PLATTFORM_SEGMENT_PAGE[segment] ?? 'plattform-uebersicht';
     return { page, siteId: null, sub: null };
@@ -1147,7 +1159,7 @@ export function hashForRoute(route: Route): string {
   if (route.page === 'kunden-benutzer') return '#/unternehmen/einstellungen/benutzer';
   // Die Geräteakte (Scheibe S2): `#/plattform/geraete/{ref}[/{reiter}]`.
   if (route.page === 'geraete-registry' && route.geraeteAkte) {
-    return geraeteAkteHash(route.geraeteAkte.ref, route.geraeteAkte.reiter, route.geraeteAkte.werkzeug);
+    return geraeteAkteHash(route.geraeteAkte.ref, route.geraeteAkte.reiter, route.geraeteAkte.werkzeug, route.geraeteAkte.von);
   }
   // Die drei Räume (§4.2): die Plattform-Landung und ihre Reiter/Unterräume
   // schreiben sich zweistufig unter `#/plattform/…`, Geräte und Benutzer je
@@ -1720,16 +1732,21 @@ export function parseGeraetRef(hash: string): string | null {
  * Box-Kennung, nicht die Geräte-UUID - dasselbe Lesezeichen-Argument wie bei
  * {@link geraetSeiteHash}. `werkzeug` gilt nur unter `reiter === 'anlage'`.
  */
-export function geraeteAkteHash(ref: string, reiter?: GeraeteAkteReiter | null, werkzeug?: AnlageWerkzeug | null): string {
+export function geraeteAkteHash(
+  ref: string, reiter?: GeraeteAkteReiter | null, werkzeug?: AnlageWerkzeug | null, von?: AkteHerkunft | null,
+): string {
   const base = `#/plattform/geraete/${encodeURIComponent(ref)}`;
-  if (!reiter) return base;
+  const frage = von ? `?von=${von}` : '';
+  if (!reiter) return `${base}${frage}`;
   const reiterBase = `${base}/${reiter}`;
-  return reiter === 'anlage' && werkzeug ? `${reiterBase}/${werkzeug}` : reiterBase;
+  return `${reiter === 'anlage' && werkzeug ? `${reiterBase}/${werkzeug}` : reiterBase}${frage}`;
 }
 
 /** Die Route der Geräteakte, zum Aufrufen über `onNavigate`. */
-export function geraeteAkteRoute(ref: string, reiter: GeraeteAkteReiter | null = null, werkzeug: AnlageWerkzeug | null = null): Route {
-  return { page: 'geraete-registry', siteId: null, sub: null, geraeteAkte: { ref, reiter, werkzeug } };
+export function geraeteAkteRoute(
+  ref: string, reiter: GeraeteAkteReiter | null = null, werkzeug: AnlageWerkzeug | null = null, von: AkteHerkunft | null = null,
+): Route {
+  return { page: 'geraete-registry', siteId: null, sub: null, geraeteAkte: { ref, reiter, werkzeug, ...(von ? { von } : {}) } };
 }
 
 /**

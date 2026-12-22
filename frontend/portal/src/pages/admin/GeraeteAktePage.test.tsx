@@ -116,10 +116,36 @@ describe('GeraeteAktePage (§4.4, Scheiben S2/S3): EIN Ort je Box, inline statt 
     const tabs = screen.getByTestId('akte-reiter');
     expect(tabs).toHaveTextContent('Überblick');
     expect(tabs).toHaveTextContent('Software');
-    expect(tabs).toHaveTextContent('Verbindung');
+    expect(tabs).toHaveTextContent('Fernwartung');
+    expect(tabs).not.toHaveTextContent('Verbindung');
     expect(tabs).toHaveTextContent('Anlage');
     expect(tabs).toHaveTextContent('Einrichtung');
     expect(tabs).toHaveTextContent('Verlauf');
+  });
+
+  it('Kopf: der Kunde ist der Titel, keine Kopf-Knöpfe, und der Zurück-Link nennt die Liste, aus der man kam', async () => {
+    edgeUpdates.mockResolvedValue({ ...emptyEdgeUpdates(), fleet: [connectedRow] });
+    const nav = vi.fn();
+    render(<GeraeteAktePage boxRef="edge-a1" reiter={null} von="werkstatt" onNavigate={nav} />);
+    await screen.findByTestId('akte-zustand');
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(connectedRow.tenantName);
+    expect(screen.queryByRole('button', { name: 'Fernwartung öffnen' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Aktualisieren' })).toBeNull();
+    expect(screen.queryByTestId('akte-nicht-versenden')).toBeNull();
+    const zurueck = screen.getByTestId('akte-zurueck');
+    expect(zurueck).toHaveTextContent('Werkstatt');
+    fireEvent.click(zurueck);
+    expect(nav).toHaveBeenCalledWith(expect.objectContaining({ page: 'werkstatt' }));
+    // Ein Reiter-Wechsel behält die Herkunft, damit der Zurück-Link derselbe bleibt.
+    fireEvent.click(screen.getByRole('tab', { name: 'Fernwartung' }));
+    expect(nav).toHaveBeenLastCalledWith(expect.objectContaining({
+      geraeteAkte: { ref: 'edge-a1', reiter: 'fernwartung', werkzeug: null, von: 'werkstatt' },
+    }));
+  });
+
+  it('Kopf: eine Box ohne Kunde trägt „Nicht versenden: Stufe 1" (Entscheid 5c)', async () => {
+    render(<GeraeteAktePage boxRef="edge-neu" reiter={null} />);
+    expect(await screen.findByTestId('akte-nicht-versenden')).toHaveTextContent('Nicht versenden: Stufe 1');
   });
 
   it('Überblick: „Wie der Kunde es sieht" ist ein Knopf zur Anlage der Box (das Kopf-Menü ⋯ trägt ihn nicht)', async () => {
@@ -138,7 +164,7 @@ describe('GeraeteAktePage (§4.4, Scheiben S2/S3): EIN Ort je Box, inline statt 
     await screen.findByTestId('akte-zustand');
     fireEvent.click(screen.getByRole('tab', { name: 'Software' }));
     expect(nav).toHaveBeenCalledWith(expect.objectContaining({
-      page: 'geraete-registry', geraeteAkte: { ref: 'edge-a1', reiter: 'software' },
+      page: 'geraete-registry', geraeteAkte: { ref: 'edge-a1', reiter: 'software', werkzeug: null },
     }));
     expect(screen.queryByRole('dialog')).toBeNull();
   });
@@ -151,15 +177,15 @@ describe('GeraeteAktePage (§4.4, Scheiben S2/S3): EIN Ort je Box, inline statt 
     expect(boxVerlauf).toHaveBeenCalledWith('d1');
   });
 
-  it('Reiter Verbindung: bettet die Fernwartungs-Karte EINER Box inline ein', async () => {
+  it('Reiter Fernwartung: bettet die Fernwartungs-Karte EINER Box inline ein', async () => {
     edgeUpdates.mockResolvedValue({ ...emptyEdgeUpdates(), fleet: [connectedRow] });
-    render(<GeraeteAktePage boxRef="edge-a1" reiter="verbindung" />);
+    render(<GeraeteAktePage boxRef="edge-a1" reiter="fernwartung" />);
     expect(await screen.findByTestId('fw-karte')).toBeInTheDocument();
     expect(await screen.findByText(/kein Tunnel-Schlüssel hinterlegt/)).toBeInTheDocument();
     expect(fernwartungBox).toHaveBeenCalledWith('edge-a1');
   });
 
-  it('Reiter Verbindung: der Fern-Neustart steht unter der Fernwartung derselben Box', async () => {
+  it('Reiter Fernwartung: der Fern-Neustart steht eingeklappt unter der Fernwartung derselben Box', async () => {
     edgeUpdates.mockResolvedValue({ ...emptyEdgeUpdates(), fleet: [connectedRow] });
     const moeglich = { moeglich: true, code: null, text: null, wiederAb: null };
     geraeteFernNeustart.mockResolvedValue({
@@ -167,14 +193,16 @@ describe('GeraeteAktePage (§4.4, Scheiben S2/S3): EIN Ort je Box, inline statt 
       stufen: [{ stufe: 'programm', ...moeglich }, { stufe: 'tunnel', ...moeglich }, { stufe: 'box', ...moeglich }],
       verlauf: [], stand: '2026-12-08T10:00:30Z',
     });
-    render(<GeraeteAktePage boxRef="edge-a1" reiter="verbindung" />);
+    render(<GeraeteAktePage boxRef="edge-a1" reiter="fernwartung" />);
     const karte = await screen.findByTestId('akte-fern-neustart');
-    expect(screen.getByTestId('akte-wartung')).toContainElement(karte);
+    const aufklapp = screen.getByTestId('akte-fern-neustart-aufklapp') as HTMLDetailsElement;
+    expect(aufklapp).toContainElement(karte);
+    expect(aufklapp.open).toBe(false);
     expect(geraeteFernNeustart).toHaveBeenCalledWith('edge-a1');
     expect(screen.getByTestId('fern-neustart-box')).toHaveTextContent('Box neu starten');
   });
 
-  it('Reiter Verbindung: eine Anlage ohne jeden Direktvermarktung-Anschluss zeigt keine leere Karte', async () => {
+  it('Reiter Anlage: eine Anlage ohne jeden Direktvermarktung-Anschluss zeigt keine leere Karte', async () => {
     edgeUpdates.mockResolvedValue({ ...emptyEdgeUpdates(), fleet: [connectedRow] });
     geraeteAkte.mockResolvedValue({
       externalRef: 'edge-a1', lebensabschnitt: 'kunde', lebensabschnittSeit: null,
@@ -182,13 +210,12 @@ describe('GeraeteAktePage (§4.4, Scheiben S2/S3): EIN Ort je Box, inline statt 
         herzschlagAm: null, messwertAm: null, lastSeenAt: null, ausgebautAm: null },
       software: null, verbindung: null, einrichtung: null,
     });
-    render(<GeraeteAktePage boxRef="edge-a1" reiter="verbindung" />);
-    expect(await screen.findByTestId('fw-karte')).toBeInTheDocument();
-    expect(direktvermarktungAkte).toHaveBeenCalledWith('s1');
+    render(<GeraeteAktePage boxRef="edge-a1" reiter="anlage" />);
+    await waitFor(() => expect(direktvermarktungAkte).toHaveBeenCalledWith('s1'));
     expect(screen.queryByTestId('akte-direktvermarkter')).toBeNull();
   });
 
-  it('Reiter Verbindung: eine Anlage MIT Direktvermarktung-Anschluss zeigt die Karte, nie Chiffrat/Nonce', async () => {
+  it('Reiter Anlage: eine Anlage MIT Direktvermarktung-Anschluss zeigt die Karte, nie Chiffrat/Nonce', async () => {
     edgeUpdates.mockResolvedValue({ ...emptyEdgeUpdates(), fleet: [connectedRow] });
     geraeteAkte.mockResolvedValue({
       externalRef: 'edge-a1', lebensabschnitt: 'kunde', lebensabschnittSeit: null,
@@ -208,7 +235,7 @@ describe('GeraeteAktePage (§4.4, Scheiben S2/S3): EIN Ort je Box, inline statt 
     direktvermarktungProtokoll.mockResolvedValue([
       { id: 1, ereignis: 'zugestimmt', von: 'kunde@example.test', rolle: 'kundenadministrator', am: new Date().toISOString() },
     ]);
-    render(<GeraeteAktePage boxRef="edge-a1" reiter="verbindung" />);
+    render(<GeraeteAktePage boxRef="edge-a1" reiter="anlage" />);
     const karte = await screen.findByTestId('akte-direktvermarkter');
     expect(karte).toHaveTextContent('luox');
     expect(karte).toHaveTextContent('ab:cd:ef');
@@ -273,8 +300,8 @@ describe('GeraeteAktePage (§4.4, Scheiben S2/S3): EIN Ort je Box, inline statt 
       expect(karte).toHaveTextContent('Läuft2026.11.5');
       expect(karte).toHaveTextContent('gerade nach ihrem Zertifikat');
       expect(screen.queryByRole('heading', { name: 'Noch nicht verbunden' })).toBeNull();
-      // Kopf: „Aktualisieren" führt auch für die wartende Box hierher (§4.5).
-      expect(screen.getByRole('button', { name: 'Aktualisieren' })).toBeInTheDocument();
+      // Der Kopf trägt keinen „Aktualisieren"-Knopf mehr: der Reiter „Software" tut dasselbe.
+      expect(screen.queryByRole('button', { name: 'Aktualisieren' })).toBeNull();
       fireEvent.click(screen.getByTestId('akte-fernlauf-knopf'));
       const dialog = await screen.findByRole('dialog');
       expect(dialog).toHaveTextContent('edge-k7m2xq3 von 2026.11.5 auf 2026.11.15 bringen?');
@@ -356,7 +383,7 @@ describe('GeraeteAktePage (§4.4, Scheiben S2/S3): EIN Ort je Box, inline statt 
       // Kennung), und ohne Knopf bleibt das Menü „⋯" neben Stand/Zustand statt auf einer eigenen Zeile.
       expect(screen.getByTestId('box-art')).toHaveTextContent('Docker-Box');
       expect(screen.getByTestId('box-art')).toHaveAttribute('data-box-art', 'docker');
-      expect(document.querySelector('.vp-akte-aktionen--nur-menu')).not.toBeNull();
+      expect(screen.getByRole('button', { name: 'Weitere Handlungen' })).toBeInTheDocument();
     });
   });
 

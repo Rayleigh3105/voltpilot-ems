@@ -115,6 +115,11 @@ export interface WerkstattBox {
    * Fehlt bei einer API vor diesem Feld.
    */
   gehaeuse?: WerkstattGehaeuseDatei | null;
+  /**
+   * Die Referenz eines späteren Laufs DESSELBEN Geräts (gleicher Host-Schlüssel), den der Server berechnet; null =
+   * kein späterer Lauf. Fehlt bei einer API vor diesem Feld: dann ist es unbekannt, nicht „nicht abgelöst".
+   */
+  abgeloestDurch?: string | null;
 }
 
 /** Der Kunde einer Box: Mandant, Anlage (null = ohne Anlage), seit wann (ISO). */

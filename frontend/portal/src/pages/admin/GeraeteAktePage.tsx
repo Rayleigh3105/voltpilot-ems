@@ -4,7 +4,6 @@ import { Button } from '../../../designsystem/components/core/Button';
 import { Card } from '../../../designsystem/components/core/Card';
 import { Icon } from '../../../designsystem/components/core/Icon';
 import { AufklapperKarte } from '../../components/AufklapperKarte';
-import { useReiterRand } from '../../reiterRand';
 import { VpPicker } from '../../components/VpPicker';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { ApiError } from '../../api';
@@ -43,7 +42,7 @@ import { OptimizerPage } from './OptimizerPage';
 import { FlowsPage } from './FlowsPage';
 import {
   anlageRoute, geraeteAkteRoute, pageRoute,
-  type AnlageWerkzeug, type GeraeteAkteReiter, type Route,
+  type AkteHerkunft, type AnlageWerkzeug, type GeraeteAkteReiter, type Route,
 } from '../../nav';
 import { BoxArtChip } from './BoxArtChip';
 import { BoxLoesenDialog } from './BoxLoesenDialog';
@@ -51,6 +50,7 @@ import { BoxEndgueltigLoeschenDialog } from './BoxEndgueltigLoeschenDialog';
 import { AdminPageHead } from './AdminPageHead';
 import { Zeitleiste } from './Zeitleiste';
 import { WerkstattBoxSeite } from './WerkstattBoxSeite';
+import { VERSAND_SATZ } from '../../werkstatt';
 import {
   bestaetigung, fassungKurz, fernlaufLinie, FERNLAUF_SCHRITTE, knopfSatz, fragtSatz, haken as fernlaufHaken, schrittleiste,
   sonstHeuteNacht, standZeilen, tunnelKarte, verlaufZeile,
@@ -78,12 +78,15 @@ export function GeraeteAktePage({
   boxRef,
   reiter,
   werkzeug = null,
+  von = null,
   onNavigate,
   onJumpToTenant,
   tenants = [],
 }: {
   boxRef: string;
   reiter: GeraeteAkteReiter | null;
+  /** Die Liste, aus der man kam; der Zurück-Link nennt sie (fehlt sie: die Geräteliste). */
+  von?: AkteHerkunft | null;
   /** Nur unter `reiter === 'anlage'` (§4.4, Scheibe S3): öffnet das Werkzeug direkt. */
   werkzeug?: AnlageWerkzeug | null;
   onNavigate?: (target: Route) => void;
@@ -248,7 +251,7 @@ export function GeraeteAktePage({
     ? { fassung: werkstattBox.abnahmen[0].fassung, erfasstAm: werkstattBox.abnahmen[0].erfasstAm }
     : null;
 
-  const nav = (r: GeraeteAkteReiter | null) => onNavigate?.({ page: 'geraete-registry', siteId: null, sub: null, geraeteAkte: { ref: boxRef, reiter: r } });
+  const nav = (r: GeraeteAkteReiter | null) => onNavigate?.(geraeteAkteRoute(boxRef, r, null, von));
 
   if (loading) {
     return (
@@ -262,8 +265,7 @@ export function GeraeteAktePage({
   return (
     <div className="vp-admin-page vp-geraete-akte" data-testid="geraete-akte">
       <AktenKopf imRegister={werkstattBoxen == null ? null : werkstattBox != null} boxRef={boxRef} row={row} deviceRow={deviceRow} pendingRow={pendingRow} jetzt={jetzt}
-        tunnelUpdate={row == null && fernlauf != null && (fernlauf.moeglich || fernlauf.verlauf.length > 0)}
-        reiter={reiter} onReiter={nav} onNavigate={onNavigate} pulsiert={pulsiert} nieGemeldet={nieGemeldet}
+        reiter={reiter} onReiter={nav} onNavigate={onNavigate} von={von} pulsiert={pulsiert}
         werkstattBoxArt={fernlaufLinie(werkstattBoxArtWert, fernlauf?.laeuft ?? null)}
         onLoesenOeffnen={() => setLoesenOffen(true)}
         ausgebautAm={ausgebaut ? (akte?.kopf?.ausgebautAm ?? akte?.lebensabschnittSeit ?? null) : null}
@@ -280,12 +282,12 @@ export function GeraeteAktePage({
       {reiter === 'software' ? (
         <SoftwareReiter boxRef={boxRef} fernlauf={fernlauf} row={row} ersterLeerLauf={ersterLeerLauf} verlauf={verlauf} jetzt={jetzt} busy={busy}
           onAufspielen={(fassung) => act(() => adminApi.geraeteFernlaufAufspielen(boxRef, fassung))}
-          onVerbindung={() => nav('verbindung')}
+          onVerbindung={() => nav('fernwartung')}
           releases={edgeUpdates?.releases ?? []} onAssign={(seq) => act(() => adminApi.setUpdateTarget(row!.deviceId, { releaseSeq: seq }))}
           onRevert={() => act(() => adminApi.revertUpdateTarget(row!.deviceId))}
           werkstattBoxArt={werkstattBoxArtWert} werkstattStand={werkstattStand} />
-      ) : reiter === 'verbindung' ? (
-        <VerbindungReiter boxRef={boxRef} row={row} jetzt={jetzt} akte={akte} />
+      ) : reiter === 'fernwartung' ? (
+        <FernwartungReiter boxRef={boxRef} fwProtokoll={fwProtokoll ?? []} jetzt={jetzt} />
       ) : reiter === 'anlage' ? (
         <AnlageReiter boxRef={boxRef} row={row} tenants={tenants} jetzt={jetzt} onNavigate={onNavigate}
           onJumpToTenant={onJumpToTenant} werkzeug={werkzeug}
@@ -293,7 +295,7 @@ export function GeraeteAktePage({
       ) : reiter === 'einrichtung' ? (
         <EinrichtungReiter boxRef={boxRef} deviceRow={deviceRow} pendingRow={pendingRow} werkstattZeile={werkstattZeile}
           werkstattBoxen={werkstattBoxen} werkstattFreigaben={werkstattFreigaben ?? []} jetzt={jetzt}
-          onNavigate={onNavigate} onGeloescht={() => onNavigate?.(pageRoute('geraete-registry'))} />
+          onGeloescht={() => onNavigate?.(pageRoute(ZURUECK[von ?? 'geraete'].seite))} />
       ) : reiter === 'verlauf' ? (
         <VerlaufReiter verlauf={verlauf} jetzt={jetzt} fwProtokoll={fwProtokoll ?? []} fernlaeufe={fernlauf?.verlauf ?? []} />
       ) : (
@@ -311,7 +313,7 @@ export function GeraeteAktePage({
 const REITER: { id: GeraeteAkteReiter | null; label: string }[] = [
   { id: null, label: 'Überblick' },
   { id: 'software', label: 'Software' },
-  { id: 'verbindung', label: 'Verbindung' },
+  { id: 'fernwartung', label: 'Fernwartung' },
   { id: 'anlage', label: 'Anlage' },
   { id: 'einrichtung', label: 'Einrichtung' },
   { id: 'verlauf', label: 'Verlauf' },
@@ -348,10 +350,19 @@ function zustandBadgeAusWartend(v: BoxVerbindung): { variant: 'ok' | 'warn' | 'o
   }
 }
 
+const ZURUECK: Record<AkteHerkunft | 'geraete', { wort: string; seite: 'geraete-registry' | 'werkstatt' | 'fernwartung' | 'edge-updates' }> = {
+  geraete: { wort: 'Geräte', seite: 'geraete-registry' },
+  werkstatt: { wort: 'Werkstatt', seite: 'werkstatt' },
+  fernwartung: { wort: 'Fernwartung', seite: 'fernwartung' },
+  software: { wort: 'Software', seite: 'edge-updates' },
+};
+
 function AktenKopf({
-  boxRef, row, deviceRow, pendingRow, jetzt, reiter, onReiter, onNavigate, pulsiert, stand, nieGemeldet, imRegister,
-  onLoesenOeffnen, ausgebautAm, onEndgueltigOeffnen, werkstattBoxArt, tunnelUpdate,
+  boxRef, row, deviceRow, pendingRow, jetzt, reiter, onReiter, onNavigate, pulsiert, stand, imRegister,
+  onLoesenOeffnen, ausgebautAm, onEndgueltigOeffnen, werkstattBoxArt, von,
 }: {
+  /** Die Liste, aus der man kam (Zurück-Link); fehlt sie, ist es die Geräteliste. */
+  von: AkteHerkunft | null;
   /** Die Box steht im Werkstatt-Register: Herkunft aus der Werkstatt, auch ohne Abnahme. */
   imRegister: boolean | null;
   boxRef: string;
@@ -366,8 +377,6 @@ function AktenKopf({
   pulsiert: boolean;
   /** §5.2: „Stand vor 3 s · alle 10 s", bei gescheiterter Abfrage „Aktualisierung schlägt fehl · Stand 14:02". */
   stand: string;
-  /** B1-B4: verbunden, aber weder Herzschlag noch Messwert je gesehen (N8: dann keine Fernwartung/Update). */
-  nieGemeldet: boolean;
   onLoesenOeffnen: () => void;
   /** Ausgebaut (vierter Löschweg): der Kopf sagt es, das Menü bietet „Endgültig löschen …" an. */
   ausgebautAm: string | null;
@@ -375,18 +384,10 @@ function AktenKopf({
   /** N2/Fernlauf S3 (§4.7): Bauart aus der Werkstatt oder (ohne Werkstatt-Eintrag) aus der von
       ihr gemeldeten Fassung, solange die Box selbst noch kein Kundenkonto hat. */
   werkstattBoxArt: BoxArt | null;
-  /** Fernlauf (§4.5): „Aktualisieren" auch für die wartende Box, führt auf die Karte im Reiter „Software". */
-  tunnelUpdate: boolean;
 }) {
   const [menuOffen, setMenuOffen] = useState(false);
-  const reiterRand = useReiterRand<HTMLDivElement>();
   const verbindung = row ? verbindungSicht(row, jetzt) : null;
   const name = row?.siteName?.trim() || deviceRow?.label || boxRef;
-  const zeigtFernwartung = row != null && !nieGemeldet;
-  const zeigtAktualisieren = (row != null && !nieGemeldet && !(row.stand === 'hand' || row.stufe1)) || (row == null && tunnelUpdate);
-  // S3 §4.7: eine wartende Docker-Box hat keinen der beiden Knöpfe - ohne Markierung stand das Menü
-  // am Telefon dann allein auf einer eigenen, fast leeren Zeile statt rechtsbündig neben Stand/Zustand.
-  const nurMenu = !zeigtFernwartung && !zeigtAktualisieren;
   const zustandBadge = ausgebautAm != null
     ? { variant: 'off' as const, text: `Ausgebaut · ${fmtRelative(ausgebautAm, jetzt)}` }
     : verbindung
@@ -395,99 +396,77 @@ function AktenKopf({
         ? zustandBadgeAusWartend(pendingRows([pendingRow], jetzt)[0].erreichbar)
         : { variant: 'off' as const, text: 'Noch nicht verbunden' };
 
+  const kunde = row?.tenantName?.trim() || deviceRow?.tenantName?.trim() || null;
+  const ohneKunde = row == null && kunde == null;
+  const zurueck = ZURUECK[von ?? 'geraete'];
+  const menu = (
+    <div className="vp-akte-menu" style={{ position: 'relative' }}>
+      <Button variant="ghost" size="sm" aria-label="Weitere Handlungen" onClick={() => setMenuOffen((v) => !v)}>⋯</Button>
+      {menuOffen && (
+        <div className="vp-akte-menu-liste" role="menu" style={{ position: 'absolute', right: 0, top: '100%', zIndex: 5 }}>
+          <button type="button" role="menuitem" onClick={() => { void navigator.clipboard?.writeText(boxRef); setMenuOffen(false); }}>
+            Kennung kopieren
+          </button>
+          {row && onNavigate && (
+            <button type="button" role="menuitem" onClick={() => { setMenuOffen(false); onNavigate(pageRoute('geraete-registry')); }}>
+              Zur Geräte-Liste
+            </button>
+          )}
+          {/* vp-admin-box-ausbauen: EIN Einstieg für beide Ergebnisse - hat die Box schon Daten
+              (kein nieGemeldet), bietet der Dialog selbst "Box ausbauen" statt "Lösen" an. */}
+          {row && ausgebautAm == null && (
+            <button type="button" role="menuitem" onClick={() => { setMenuOffen(false); onLoesenOeffnen(); }}>
+              Vom Kunden lösen …
+            </button>
+          )}
+          {ausgebautAm != null && (
+            <button type="button" role="menuitem" onClick={() => { setMenuOffen(false); onEndgueltigOeffnen(); }}>
+              Endgültig löschen …
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+
   return (
     <>
+      {onNavigate && (
+        <button type="button" className="vp-akte-zurueck" data-testid="akte-zurueck"
+          onClick={() => onNavigate(pageRoute(zurueck.seite))}>
+          <Icon name="chevron-left" size={16} />{zurueck.wort}
+        </button>
+      )}
       <AdminPageHead
         icon="cpu"
         category="primary"
-        title={name}
+        title={kunde ?? name}
         description={
           <span className="vp-row-gap vp-akte-kennung" style={{ alignItems: 'center' }}>
-            <BoxArtChip boxArt={row?.boxArt ?? werkstattBoxArt ?? null} />
+            {row?.siteName && <span>{row.siteName}</span>}
             <span className="vp-mono">{boxRef}</span>
-            {row && (
-              <span>
-                {row.tenantName} › {row.siteName}
-              </span>
+            <BoxArtChip boxArt={row?.boxArt ?? werkstattBoxArt ?? null} />
+            {ohneKunde && (
+              <Badge variant="warn" title={VERSAND_SATZ} data-testid="akte-nicht-versenden">Nicht versenden: Stufe 1</Badge>
             )}
             {deviceRow && herkunftText(deviceRow.werkstattAbnahmeAm, imRegister) && <span className="vp-muted">{herkunftText(deviceRow.werkstattAbnahmeAm, imRegister)}</span>}
           </span>
         }
         actions={
-          // Am Telefon: Zustand und Stand in EINER Zeile, darunter die Knöpfe in einer Reihe
-          // (vorher verteilten sich Stand, Zustand und drei Knöpfe auf drei unordentliche Zeilen).
-          // Ohne Knopf (S3 §4.7, wartende Docker-Box) bekäme das Menü sonst eine eigene, fast leere
-          // Zeile - es teilt sich dann stattdessen die Zeile von "Stand" (nurMenu).
-          (() => {
-            const menu = (
-              <div className="vp-akte-menu" style={{ position: 'relative' }}>
-                <Button variant="ghost" size="sm" aria-label="Weitere Handlungen" onClick={() => setMenuOffen((v) => !v)}>⋯</Button>
-                {menuOffen && (
-                  <div className="vp-akte-menu-liste" role="menu" style={{ position: 'absolute', right: 0, top: '100%', zIndex: 5 }}>
-                    <button type="button" role="menuitem" onClick={() => { void navigator.clipboard?.writeText(boxRef); setMenuOffen(false); }}>
-                      Kennung kopieren
-                    </button>
-                    {row && onNavigate && (
-                      <button type="button" role="menuitem" onClick={() => { setMenuOffen(false); onNavigate(pageRoute('geraete-registry')); }}>
-                        Zur Geräte-Liste
-                      </button>
-                    )}
-                    {/* vp-admin-box-ausbauen: EIN Einstieg für beide Ergebnisse - hat die Box schon Daten
-                        (kein nieGemeldet), bietet der Dialog selbst "Box ausbauen" statt "Lösen" an. */}
-                    {row && ausgebautAm == null && (
-                      <button type="button" role="menuitem" onClick={() => { setMenuOffen(false); onLoesenOeffnen(); }}>
-                        Vom Kunden lösen …
-                      </button>
-                    )}
-                    {ausgebautAm != null && (
-                      <button type="button" role="menuitem"
-                        onClick={() => { setMenuOffen(false); onEndgueltigOeffnen(); }}>
-                        Endgültig löschen …
-                      </button>
-                    )}
-                  </div>
-                )}
-              </div>
-            );
-            const badge = (
+          // Zustand, Stand und Menü: am Telefon steht der Zustand vorn, Stand und Menü teilen sich die Zeile darunter.
+          // Die Handlungen „Fernwartung öffnen" und „Aktualisieren" gibt es nicht mehr; die Reiter tun dasselbe.
+          <div className="vp-row-gap vp-akte-aktionen" style={{ alignItems: 'center' }}>
+            <span className="vp-akte-status">
+              <span className="vp-muted vp-text-sm" data-testid="akte-stand">{stand}</span>
               <Badge variant={zustandBadge.variant} dot pulse={pulsiert} data-testid="akte-zustand">
                 {zustandBadge.text}
               </Badge>
-            );
-            const standText = <span className="vp-muted vp-text-sm" data-testid="akte-stand">{stand}</span>;
-            return (
-              <div className={`vp-row-gap vp-akte-aktionen${nurMenu ? ' vp-akte-aktionen--nur-menu' : ''}`} style={{ alignItems: 'center' }}>
-                {nurMenu ? (
-                  // Dieselbe Reihenfolge wie in .vp-akte-status (Stand, Zustand): am Rechner liest sich
-                  // die Zeile links nach rechts, am Telefon (order:-1 in GeraeteAkte.css) steht der
-                  // Zustand zuerst, Stand und Menü teilen sich die Zeile darunter.
-                  <>
-                    {standText}
-                    {badge}
-                    {menu}
-                  </>
-                ) : (
-                  <>
-                    <span className="vp-akte-status">{standText}{badge}</span>
-                    {/* N8: eine Box, die sich nie gemeldet hat, hat weder einen Tunnel noch einen
-                        Software-Stand zu öffnen - die Knöpfe boten vorher zwei Reiter an, deren
-                        Inhalt nie entstehen kann, und am Telefon klebte „Fernwartung öffnen"
-                        zusätzlich am Rand. */}
-                    {zeigtFernwartung && (
-                      <Button variant="outline" size="sm" onClick={() => onReiter('verbindung')}>Fernwartung öffnen</Button>
-                    )}
-                    {zeigtAktualisieren && (
-                      <Button variant="outline" size="sm" onClick={() => onReiter('software')}>Aktualisieren</Button>
-                    )}
-                    {menu}
-                  </>
-                )}
-              </div>
-            );
-          })()
+            </span>
+            {menu}
+          </div>
         }
       />
-      <div ref={reiterRand} className="vp-seg vp-bereich-tabs" role="tablist" aria-label="Geräteakte" data-testid="akte-reiter">
+      <div className="vp-seg vp-bereich-tabs" role="tablist" aria-label="Geräteakte" data-testid="akte-reiter">
         {REITER.map((t) => (
           <button key={t.id ?? 'ueberblick'} type="button" role="tab" aria-selected={reiter === t.id}
             className={reiter === t.id ? 'active' : ''} onClick={() => onReiter(t.id)}>
@@ -562,6 +541,19 @@ function UeberblickReiter({ row, ersterLeerLauf, jetzt, onReiter, akte, onJumpTo
           <Button variant="outline" size="sm" onClick={() => onReiter('software')}>Zur Software</Button>
         </Card>
       )}
+      <Card padding="lg" radius="lg" className="vp-geraet-sek" data-testid="akte-herzschlag">
+        <h2><Icon name="link" size={18} /> Herzschlag zur Cloud</h2>
+        <p>
+          <Badge variant={zustandBadgeAusVerbindung(verbindung).variant} dot>{verbindung.text}</Badge>
+          {verbindung.gesehen && <span className="vp-cell-sub"> {verbindung.gesehen}</span>}
+        </p>
+        {akte?.einrichtung?.zertifikatGueltigBis && (
+          <dl className="vp-kv" data-testid="akte-zertifikat">
+            <dt>Zertifikat gültig bis</dt>
+            <dd>{new Date(akte.einrichtung.zertifikatGueltigBis).toLocaleDateString('de-DE')}</dd>
+          </dl>
+        )}
+      </Card>
       <Card padding="lg" radius="lg" className="vp-geraet-sek">
         <h2><Icon name="activity" size={18} /> Jetzt</h2>
         {luecke ? (
@@ -588,8 +580,8 @@ function UeberblickReiter({ row, ersterLeerLauf, jetzt, onReiter, akte, onJumpTo
             <dd><button type="button" className="vp-linklike" onClick={() => onReiter('software')}>{row!.ist ?? 'nichts gemeldet'}</button></dd>
           </div>
           <div className="vp-kv-row">
-            <dt>Verbindung</dt>
-            <dd><button type="button" className="vp-linklike" onClick={() => onReiter('verbindung')}>{verbindung.text}{verbindung.gesehen ? ` · ${verbindung.gesehen}` : ''}</button></dd>
+            <dt>Fernwartung</dt>
+            <dd><button type="button" className="vp-linklike" onClick={() => onReiter('fernwartung')}>Tunnel und Wartungsfenster</button></dd>
           </div>
           <div className="vp-kv-row">
             <dt>Anlage</dt>
@@ -921,42 +913,36 @@ function SoftwareReiter({ boxRef, fernlauf, row, ersterLeerLauf, verlauf, jetzt,
   );
 }
 
-// ── Verbindung ────────────────────────────────────────────────────────────
+// ── Fernwartung ───────────────────────────────────────────────────────────
 
-function VerbindungReiter({ boxRef, row, jetzt, akte }: {
+/**
+ * Reiter „Fernwartung": Tunnel, „Fenster öffnen", offene und letzte Fenster. Eingeklappt darunter, was seltener
+ * gebraucht wird: Fern-Neustart, „Tunnel sperren" und das Protokoll dieser Box. Der Herzschlag steht im Überblick.
+ */
+function FernwartungReiter({ boxRef, fwProtokoll, jetzt }: {
   boxRef: string;
-  row: FleetRow | null;
+  fwProtokoll: FernwartungProtokollEintrag[];
   jetzt: Date;
-  /** Lücke L4 (S6): das Zertifikats-Ablaufdatum - aus der Akte-in-einer-Antwort (L3), vom Wirt geladen. */
-  akte: AdminGeraeteAkte | null;
 }) {
-  const verbindung = row ? verbindungSicht(row, jetzt) : null;
-  const zertifikat = akte?.einrichtung ? {
-    ausgestelltAm: akte.einrichtung.zertifikatAusgestelltAm,
-    gueltigBis: akte.einrichtung.zertifikatGueltigBis,
-  } : null;
   return (
     <div className="vp-geraet-grid">
-      <Card padding="lg" radius="lg" className="vp-geraet-sek">
-        <h2><Icon name="link" size={18} /> Herzschlag zur Cloud</h2>
-        {verbindung ? (
-          <p>
-            <Badge variant={zustandBadgeAusVerbindung(verbindung).variant} dot>{verbindung.text}</Badge>
-            {verbindung.gesehen && <span className="vp-cell-sub"> {verbindung.gesehen}</span>}
-          </p>
-        ) : <p className="vp-muted">Diese Box hat sich der Cloud noch nie gemeldet.</p>}
-        {zertifikat?.gueltigBis && (
-          <dl className="vp-kv" data-testid="akte-zertifikat">
-            <dt>Zertifikat gültig bis</dt>
-            <dd>{new Date(zertifikat.gueltigBis).toLocaleDateString('de-DE')}</dd>
-          </dl>
-        )}
-      </Card>
       <Card padding="lg" radius="lg" className="vp-geraet-sek vp-geraet-breit" data-testid="akte-wartung">
-        <FernwartungKarte edgeRef={boxRef} />
-        <FernNeustartKarte boxRef={boxRef} />
+        <FernwartungKarte edgeRef={boxRef} mitSperre />
       </Card>
-      <DirektvermarkterKarte siteId={akte?.kopf?.siteId ?? null} />
+      <Card padding="md" radius="lg" className="vp-geraet-sek vp-geraet-breit">
+        <details data-testid="akte-fern-neustart-aufklapp">
+          <summary className="vp-sec-summary"><h3 style={{ margin: 0, display: 'inline' }}>Fern-Neustart</h3></summary>
+          <FernNeustartKarte boxRef={boxRef} />
+        </details>
+      </Card>
+      <Card padding="md" radius="lg" className="vp-geraet-sek vp-geraet-breit">
+        <details data-testid="akte-protokoll-aufklapp">
+          <summary className="vp-sec-summary">
+            <h3 style={{ margin: 0, display: 'inline' }}>Protokoll dieser Box</h3> <span className="vp-muted">· {fwProtokoll.length} Einträge</span>
+          </summary>
+          <ProtokollListe eintraege={fwProtokoll} jetzt={jetzt} />
+        </details>
+      </Card>
     </div>
   );
 }
@@ -1194,6 +1180,8 @@ function AnlageReiter({
         </div>
       </AufklapperKarte>
 
+      <DirektvermarkterKarte siteId={row?.siteId ?? null} />
+
       <ConfirmDialog
         open={arming}
         title="Steuerung für diese Anlage aktivieren?"
@@ -1228,7 +1216,7 @@ function AnlageReiter({
 
 // ── Einrichtung ───────────────────────────────────────────────────────────
 
-function EinrichtungReiter({ boxRef, deviceRow, pendingRow, werkstattZeile, werkstattBoxen, werkstattFreigaben, jetzt, onNavigate, onGeloescht }: {
+function EinrichtungReiter({ boxRef, deviceRow, pendingRow, werkstattZeile, werkstattBoxen, werkstattFreigaben, jetzt, onGeloescht }: {
   boxRef: string;
   deviceRow: AdminDeviceRow | null;
   pendingRow: PendingEnrollment | null;
@@ -1236,7 +1224,6 @@ function EinrichtungReiter({ boxRef, deviceRow, pendingRow, werkstattZeile, werk
   werkstattBoxen: WerkstattBox[] | null;
   werkstattFreigaben: WerkstattFreigabe[];
   jetzt: Date;
-  onNavigate?: (target: Route) => void;
   onGeloescht: (ref: string) => void;
 }) {
   if (werkstattZeile) {
@@ -1246,7 +1233,6 @@ function EinrichtungReiter({ boxRef, deviceRow, pendingRow, werkstattZeile, werk
         boxen={werkstattBoxen ?? []}
         freigaben={werkstattFreigaben}
         jetzt={jetzt}
-        onZurueck={() => onNavigate?.(werkstattHashRoute())}
         onGeloescht={onGeloescht}
       />
     );
@@ -1295,9 +1281,6 @@ function EinrichtungReiter({ boxRef, deviceRow, pendingRow, werkstattZeile, werk
   );
 }
 
-function werkstattHashRoute(): Route {
-  return { page: 'werkstatt', siteId: null, sub: null };
-}
 
 // ── Verlauf ───────────────────────────────────────────────────────────────
 

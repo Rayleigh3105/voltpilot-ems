@@ -563,7 +563,7 @@ describe('PLATTFORM_ROOMS - die drei Räume (Scheibe S1, Konzept vp-adminview-ko
     // Scheibe S2 (Umzugstabelle §4.7): eine Adresse MIT Box-Referenz führt
     // direkt in die Geräteakte, nicht mehr auf die alte Seite.
     expect(canonicalPlatformHash('#/geraete-registry?geraet=edge-1')).toBe('#/plattform/geraete/edge-1');
-    expect(canonicalPlatformHash('#/fernwartung?box=edge-1')).toBe('#/plattform/geraete/edge-1/verbindung');
+    expect(canonicalPlatformHash('#/fernwartung?box=edge-1')).toBe('#/plattform/geraete/edge-1/fernwartung');
     expect(canonicalPlatformHash('#/werkstatt?box=edge-1')).toBe('#/plattform/geraete/edge-1/einrichtung');
     expect(canonicalPlatformHash('#/werkstatt?werkbank=1')).toBe('#/plattform/werkstatt?werkbank=1');
     expect(canonicalPlatformHash('#/mandanten')).toBe('#/plattform/benutzer');
@@ -607,9 +607,19 @@ describe('PLATTFORM_ROOMS - die drei Räume (Scheibe S1, Konzept vp-adminview-ko
     expect(parseRoute('#/plattform/geraete/edge-k2m4pqj/software')).toEqual({
       page: 'geraete-registry', siteId: null, sub: null, geraeteAkte: { ref: 'edge-k2m4pqj', reiter: 'software', werkzeug: null },
     });
-    expect(parseRoute('#/plattform/geraete/VP-DEMO-0001/verbindung')).toEqual({
-      page: 'geraete-registry', siteId: null, sub: null, geraeteAkte: { ref: 'VP-DEMO-0001', reiter: 'verbindung', werkzeug: null },
+    expect(parseRoute('#/plattform/geraete/VP-DEMO-0001/fernwartung')).toEqual({
+      page: 'geraete-registry', siteId: null, sub: null, geraeteAkte: { ref: 'VP-DEMO-0001', reiter: 'fernwartung', werkzeug: null },
     });
+    // Ein Lesezeichen auf den alten Reiter „Verbindung" öffnet den umbenannten Reiter „Fernwartung".
+    expect(parseRoute('#/plattform/geraete/VP-DEMO-0001/verbindung')).toEqual({
+      page: 'geraete-registry', siteId: null, sub: null, geraeteAkte: { ref: 'VP-DEMO-0001', reiter: 'fernwartung', werkzeug: null },
+    });
+    // Die Liste, aus der man kam, reist als ?von= mit und fehlt, wenn es die Geräteliste war.
+    expect(parseRoute('#/plattform/geraete/edge-1/einrichtung?von=werkstatt')).toEqual({
+      page: 'geraete-registry', siteId: null, sub: null, geraeteAkte: { ref: 'edge-1', reiter: 'einrichtung', werkzeug: null, von: 'werkstatt' },
+    });
+    expect(geraeteAkteHash('edge-1', 'software', null, 'fernwartung')).toBe('#/plattform/geraete/edge-1/software?von=fernwartung');
+    expect(geraeteAkteHash('edge-1', null, null, 'software')).toBe('#/plattform/geraete/edge-1?von=software');
     // Ein unbekannter Reiter fällt auf den Überblick zurück, statt ins Leere zu zeigen.
     expect(parseRoute('#/plattform/geraete/edge-1/unbekannt')).toEqual({
       page: 'geraete-registry', siteId: null, sub: null, geraeteAkte: { ref: 'edge-1', reiter: null, werkzeug: null },

@@ -27,12 +27,17 @@ import {
   type FernwartungUebersicht,
 } from '../adminFernwartung';
 import { fernwartungHash } from '../nav';
+import { ConfirmDialog } from './ConfirmDialog';
 import { useFreshnessPoll } from '../useFreshnessPoll';
 import { FensterDialog, LageZeile, SchluesselDialog } from './FernwartungDialoge';
 import { BoxAnmeldungBlock } from './FernwartungSsh';
 import '../pages/admin/Fernwartung.css';
 
-export function FernwartungKarte({ edgeRef }: { edgeRef: string }) {
+export function FernwartungKarte({ edgeRef, mitSperre = false }: {
+  edgeRef: string;
+  /** In der Geräteakte: „Tunnel sperren" und „Entsperren" gehören hierher, nicht mehr in die Zeile der Fernwartungs-Liste. */
+  mitSperre?: boolean;
+}) {
   // `undefined` = lädt, `null` = kein Tunnel-Schlüssel hinterlegt (404).
   const [box, setBox] = useState<FernwartungBox | null | undefined>(undefined);
   const [uebersicht, setUebersicht] = useState<FernwartungUebersicht | null>(null);
@@ -41,6 +46,7 @@ export function FernwartungKarte({ edgeRef }: { edgeRef: string }) {
   const [busy, setBusy] = useState(false);
   const [fensterOffen, setFensterOffen] = useState(false);
   const [schluesselOffen, setSchluesselOffen] = useState(false);
+  const [sperrFrage, setSperrFrage] = useState(false);
   const [jetzt, setJetzt] = useState(() => new Date());
 
   async function laden() {
@@ -74,6 +80,19 @@ export function FernwartungKarte({ edgeRef }: { edgeRef: string }) {
       await laden();
     } catch (e) {
       setFehler(e instanceof ApiError ? e.message : 'Schließen fehlgeschlagen.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function sperren(art: 'sperren' | 'entsperren') {
+    setBusy(true);
+    setFehler(null);
+    try {
+      await (art === 'sperren' ? adminApi.fernwartungBoxSperren(edgeRef) : adminApi.fernwartungBoxEntsperren(edgeRef));
+      await laden();
+    } catch (e) {
+      setFehler(e instanceof ApiError ? e.message : art === 'sperren' ? 'Sperren fehlgeschlagen.' : 'Entsperren fehlgeschlagen.');
     } finally {
       setBusy(false);
     }
@@ -142,14 +161,20 @@ export function FernwartungKarte({ edgeRef }: { edgeRef: string }) {
               Fenster öffnen
             </Button>
             {sperre && <span className="vp-cell-sub">{sperre}</span>}
+            {mitSperre && (
+              <Button variant="ghost" size="sm" disabled={busy}
+                onClick={() => (box.status === 'gesperrt' ? void sperren('entsperren') : setSperrFrage(true))}>
+                {box.status === 'gesperrt' ? 'Tunnel entsperren' : 'Tunnel sperren'}
+              </Button>
+            )}
           </div>
         </>
       )}
       {uebersicht && box !== undefined && <LageZeile lage={abrufLage(uebersicht, jetzt)} testId="fw-karte-dienst" />}
       {fehler && <p className="vp-alert vp-alert-err">{fehler}</p>}
       <p style={{ margin: 0 }}>
-        <a href={fernwartungHash(edgeRef)} className="vp-box-oberflaeche">
-          Zugänge und Protokoll <Icon name="chevron-right" size={14} />
+        <a href={fernwartungHash(null)} className="vp-box-oberflaeche">
+          Zugänge aller Techniker <Icon name="chevron-right" size={14} />
         </a>
       </p>
 
@@ -162,6 +187,21 @@ export function FernwartungKarte({ edgeRef }: { edgeRef: string }) {
           setFensterOffen(false);
           void laden();
         }}
+      />
+      <ConfirmDialog
+        open={sperrFrage}
+        title={`Box ${edgeRef} für die Fernwartung sperren?`}
+        intro="Die Sperre gilt, bis sie aufgehoben wird. Die Tunnel-Adresse bleibt reserviert."
+        consequences={[
+          'Der Tunnel-Dienst entfernt den Zugang beim nächsten Abruf vom Wartungsserver.',
+          'Offene und geplante Fenster werden sofort geschlossen und protokolliert.',
+          'Der Betrieb der Box hängt nicht am Tunnel und läuft weiter.',
+        ]}
+        confirmLabel="Sperren"
+        tone="danger"
+        busy={busy}
+        onCancel={() => setSperrFrage(false)}
+        onConfirm={() => { setSperrFrage(false); void sperren('sperren'); }}
       />
       <SchluesselDialog
         offen={schluesselOffen}

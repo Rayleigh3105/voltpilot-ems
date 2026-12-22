@@ -258,7 +258,6 @@ export function WerkstattPage({ tabs }: { tabs?: ReactNode } = {}) {
               freigabenPfc200={freigabenPfc}
               jetzt={jetzt}
               gehaeuseAuftraege={dienst?.ansicht?.gehaeuse}
-              onZurueck={() => waehle(null)}
               onGeloescht={(ref) => {
                 setBoxen((alt) => (alt ? alt.filter((b) => b.edgeRef !== ref) : alt));
                 waehle(null);

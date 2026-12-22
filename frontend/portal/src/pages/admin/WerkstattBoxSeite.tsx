@@ -178,7 +178,6 @@ export function WerkstattBoxSeite({
   freigabenPfc200 = [],
   jetzt,
   gehaeuseAuftraege,
-  onZurueck,
   onGeloescht,
 }: {
   zeile: UebersichtZeile;
@@ -189,7 +188,6 @@ export function WerkstattBoxSeite({
   jetzt: Date;
   /** Offene Gehäuse-Aufträge aus der Ansicht des Dienstes (additiv); fehlt ohne Stand des Dienstes. */
   gehaeuseAuftraege?: readonly GehaeuseAuftragAnsicht[] | null;
-  onZurueck: () => void;
   /** Nach dem Löschen: zurück zur Liste ohne diese Box. */
   onGeloescht?: (ref: string) => void;
 }) {
@@ -272,25 +270,35 @@ export function WerkstattBoxSeite({
     : freigabeDerBox(abnahme, zeile.lauf?.freigabe, freigaben);
   const verbindung = verb.art === 'da' ? boxVerbindung(verb.box, verb.uebersicht, jetzt) : null;
   const kunde = kundenStand(box, ref);
+  const fruehere = boxen.filter((b) => b.abgeloestDurch === ref);
 
   return (
     <div className="vp-ws-detail vp-ws-seite" data-testid="ws-detail">
-      <div className="vp-ws-seitenkopf">
-        <Button variant="outline" size="sm" onClick={onZurueck} data-testid="ws-zurueck">
-          ‹ Alle Boxen
-        </Button>
-        <div className="vp-ws-seitentitel">
-          <h2 style={{ margin: 0 }}>{ref}</h2>
-          <p className="vp-muted" style={{ margin: '2px 0 0' }}>
-            {zeile.geraet}
-            {zeile.lauf?.freigabe ? ` · Freigabe ${zeile.lauf.freigabe}` : ''}
-          </p>
-        </div>
-        <div className="vp-ws-seitenstand">
-          <Badge variant={stand.variant} data-testid="ws-stand">{stand.text}</Badge>
-          <Badge variant="warn" title={VERSAND_SATZ}>Nicht versenden: Stufe 1</Badge>
-        </div>
+      {/* Kopf, Kennung und Zustand stehen im Kopf der Geräteakte; hier nur, was die Werkstatt zu dieser Box sagt. */}
+      <div className="vp-ws-seitenstand" data-testid="ws-seitenstand">
+        <Badge variant={stand.variant} data-testid="ws-stand">{stand.text}</Badge>
+        <span className="vp-muted">
+          {zeile.geraet}
+          {zeile.lauf?.freigabe ? ` · Freigabe ${zeile.lauf.freigabe}` : ''}
+        </span>
       </div>
+      {fruehere.length > 0 && (
+        <details className="vp-ws-aufklapp" data-testid="ws-fruehere-laeufe">
+          <summary>Frühere Läufe desselben Geräts ({fruehere.length})</summary>
+          <p className="vp-muted" style={{ margin: '4px 0' }}>
+            Diese Einträge tragen denselben Host-Schlüssel wie diese Box. Der Werkstatt-Dienst lässt abgebrochene Läufe
+            als Verlauf stehen.
+          </p>
+          <ul className="vp-ws-belege">
+            {fruehere.map((b) => (
+              <li key={b.edgeRef}>
+                <span className="vp-ws-pruefung">{b.edgeRef}</span>
+                <span>{b.abnahmen.length > 0 ? `abgenommen ${zeitpunkt(b.abnahmen[0].erfasstAm, jetzt)}` : `nicht abgenommen · angelegt ${zeitpunkt(b.angelegtAm, jetzt)}`}</span>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
 
       {zeile.geraet === 'Docker-Box' && (
         <p className="vp-alert vp-alert-warn">Für die Docker-Box gibt es keinen Ablauf im Dienst und keine Abnahme; neue Boxen entstehen nur noch als Mango oder PFC200.</p>

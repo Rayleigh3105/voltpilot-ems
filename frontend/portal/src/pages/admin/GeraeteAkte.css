@@ -4,55 +4,48 @@
   grid-column: 1 / -1;
 }
 
-/* Mobil-Durchgang (vp-adminview-mobile-rework): am Telefon klebt die
-   Reiterleiste unter der 68 px hohen Kopfzeile (`index.css` `.vp-topbar`,
-   GEMESSEN wie im Vorbild `components/BereichTabs.css` S1) - ein Reiter-
-   Wechsel braucht sonst jedes Mal den Rücksprung zum Seitenanfang, um die
-   Reiter wieder zu sehen. Nur am Telefon: am Rechner bleibt die Leiste im
-   normalen Fluss (Desktop darf nicht schlechter werden). */
+/* Sechs Reiter: am Rechner in einer Reihe, am Telefon zwei Reihen zu drei - ohne seitliches Wischen, damit kein Reiter
+   hinter dem Rand liegt. Die Leiste klebt am Telefon unter der 68 px hohen Kopfzeile (`index.css` `.vp-topbar`), damit
+   ein Reiter-Wechsel nicht den Rücksprung zum Seitenanfang braucht. */
 @media (max-width: 720px) {
   .vp-geraete-akte .vp-bereich-tabs {
     position: sticky;
     top: 68px;
     z-index: 10;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    overflow: visible;
     background: var(--vp-bg-light, #f7f9fc);
   }
-
-  /* Die Kante, hinter der noch Reiter liegen, blendet weich aus - derselbe
-     Griff wie `components/BereichTabs.css` (`reiterRand.ts` setzt
-     `data-rand`), hier auf die Segment-Pillen dieser Leiste gemünzt statt auf
-     den Unterstrich-Stil. Nur am Telefon: am Rechner passen alle sechs Reiter
-     ohnehin nebeneinander. */
-  .vp-geraete-akte .vp-bereich-tabs[data-rand]::before,
-  .vp-geraete-akte .vp-bereich-tabs[data-rand]::after {
-    content: '';
-    position: sticky;
-    z-index: 1;
-    flex: 0 0 24px;
-    pointer-events: none;
-    visibility: hidden;
-  }
-  .vp-geraete-akte .vp-bereich-tabs[data-rand]::before {
-    left: 0;
-    margin-right: -24px;
-    background: linear-gradient(to right, var(--vp-bg-light, #f7f9fc) 20%, transparent);
-  }
-  .vp-geraete-akte .vp-bereich-tabs[data-rand]::after {
-    right: 0;
-    margin-left: -24px;
-    background: linear-gradient(to left, var(--vp-bg-light, #f7f9fc) 20%, transparent);
-  }
-  .vp-geraete-akte .vp-bereich-tabs[data-rand='links']::before,
-  .vp-geraete-akte .vp-bereich-tabs[data-rand='beide']::before,
-  .vp-geraete-akte .vp-bereich-tabs[data-rand='rechts']::after,
-  .vp-geraete-akte .vp-bereich-tabs[data-rand='beide']::after {
-    visibility: visible;
+  .vp-geraete-akte .vp-bereich-tabs button {
+    min-width: 0;
+    padding-inline: 4px;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 }
 
-/* Kopf der Akte: Stand und Zustand gehören zusammen. Am Telefon steht der Zustand vorn
-   in EINER Zeile mit dem Stand, darunter die Knöpfe nebeneinander; die Kennzeile nennt
-   Referenz und Kunde › Anlage ohne „Box-Art unbekannt“ (die Einrichtung nennt sie). */
+/* Zurück-Link über dem Kopf: nennt die Liste, aus der man kam. */
+.vp-akte-zurueck {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  margin-left: -6px;
+  padding: 0 8px 0 4px;
+  background: none;
+  border: 0;
+  border-radius: var(--vp-radius-sm);
+  font: inherit;
+  font-size: var(--vp-text-sm);
+  font-weight: 600;
+  color: var(--vp-link);
+  cursor: pointer;
+}
+.vp-akte-zurueck:focus-visible { outline: 3px solid var(--vp-focus-ring-color); outline-offset: -3px; }
+
+/* Kopf der Akte: Stand und Zustand gehören zusammen. Am Telefon steht der Zustand vorn,
+   der Stand darunter, rechts das Menü; die Kennzeile nennt Anlage und Referenz ohne „Box-Art unbekannt“ (die Einrichtung nennt sie). */
 .vp-akte-status {
   display: inline-flex;
   flex-wrap: wrap;
@@ -63,20 +56,12 @@
   .vp-akte-kennung { font-size: 0.875rem; row-gap: 2px; }
   .vp-akte-kennung > :has([data-box-art='unbekannt']),
   .vp-akte-kennung > [data-box-art='unbekannt'] { display: none !important; }
-  .vp-akte-aktionen { gap: var(--vp-space-2); }
-  .vp-akte-aktionen .vp-akte-status { flex: 1 1 100%; }
+  .vp-akte-aktionen { gap: var(--vp-space-2); flex-wrap: nowrap; justify-content: space-between; width: 100%; }
+  .vp-akte-aktionen .vp-akte-status { flex: 1 1 auto; min-width: 0; }
   .vp-akte-aktionen .vp-akte-status [data-testid='akte-zustand'] { order: -1; }
   .vp-akte-aktionen .vp-akte-status [data-testid='akte-stand'] { font-size: 0.8125rem; }
-  .vp-akte-aktionen > .vp-btn { flex: 1 1 0; min-width: 0; }
   .vp-akte-aktionen > .vp-akte-menu { flex: 0 0 auto; }
 
-  /* S3 §4.7: ohne „Fernwartung öffnen" oder „Aktualisieren" (wartende Docker-Box) teilt sich das
-     Menü die Zeile von „Stand" (statt allein auf einer eigenen, fast leeren Zeile zu stehen):
-     Zustand zuerst auf eigener Zeile (wie die Badge-Zeile der Status-Gruppe), „Stand" wächst in
-     die verbleibende Breite der zweiten Zeile und schiebt das Menü an ihr rechtes Ende. */
-  .vp-akte-aktionen--nur-menu [data-testid='akte-zustand'] { order: -1; flex: 1 1 100%; }
-  .vp-akte-aktionen--nur-menu [data-testid='akte-stand'] { flex: 1 1 auto; font-size: 0.8125rem; }
-  .vp-akte-aktionen--nur-menu > .vp-akte-menu { flex: 0 0 auto; }
 }
 
 .vp-akte-menu-liste {
