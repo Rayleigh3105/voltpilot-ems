@@ -66,11 +66,12 @@ function zeige(id: string) {
 /**
  * Plattform → **Geräte & Updates** (Geräte & Updates G5, Konzept vom 05.11.2026).
  *
- * Oben ein Satz zur Lage, dann je Software-Linie eine Karte (Edge Light und
- * Edge Industrie nebeneinander, jede mit ihrem neuesten Release - die
+ * Oben ein Satz zur Lage, darunter „Braucht dich" mit Grund und nächstem
+ * Schritt, dann die Liste „Boxen und ihre Version" (eine Zeile je Box, sie
+ * führt in die Geräteakte), danach je Software-Linie eine Karte (Edge Light
+ * und Edge Industrie nebeneinander, jede mit ihrem neuesten Release - die
  * Docker-Box bekommt seit 23.11.2026 keine Karte mehr, ihre Boxen bleiben in
- * „Braucht dich" und der Geräte-Liste erreichbar), darunter „Braucht dich"
- * mit Grund und nächstem Schritt, dann die Boxen nach Linie. Drei Wörter,
+ * „Braucht dich" und der Liste erreichbar). Drei Wörter,
  * nie vermischt: angefragt (Portal) · angenommen (Box) · bestätigt (Box).
  *
  * <b>Verteilen bleibt EIN Schritt:</b> Release wählen, Geräte ankreuzen,
@@ -291,8 +292,8 @@ export function EdgeUpdatesPage({
     .filter((r) => crossoverState(r.trust, r.boxArt, r.loader).state !== 'von_hand')), [data]);
 
   /**
-   * Die Boxenliste entfällt hier (§4.3, Scheibe S2) - jede Box-Zeile führt
-   * seither in ihre Geräteakte (`geraeteAkteRoute`), nie mehr in ein Fenster.
+   * Jede Zeile der Liste „Boxen und ihre Version" führt in die Geräteakte
+   * der Box (`geraeteAkteRoute`), nie in ein Fenster.
    */
   const oeffneBox = (deviceId: string) => {
     setActionError(null);
@@ -304,7 +305,7 @@ export function EdgeUpdatesPage({
     setActionError(null);
     if (onNavigate) onNavigate(geraeteAkteRoute(edgeRef, 'software', null, 'software'));
   };
-  // „Fortschritt" und „Älter": die Box-Liste steht darunter in „Boxen und ihre Version"; die Geräte-Liste hat die Chips „Update läuft"/„Älter".
+  // „Fortschritt" und „Älter" führen in die Geräte-Liste, deren Chips „Update läuft"/„Älter" die Boxen filtern; die Liste dieser Seite steht darüber, über den Linien-Karten.
   const fortschritt = (_art?: BoxArt | null) => onNavigate?.({ page: 'geraete-registry', siteId: null, sub: null });
   const zuZiel = (ziel: LageZiel) => {
     if (ziel === 'braucht') zeige('vp-gu-braucht');

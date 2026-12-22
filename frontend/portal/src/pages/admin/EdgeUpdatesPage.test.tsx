@@ -195,7 +195,7 @@ describe('EdgeUpdatesPage', () => {
     render(<EdgeUpdatesPage />);
     expect(await screen.findByTestId('lage')).toBeInTheDocument();
     expect(screen.getByTestId('linie-light')).toHaveTextContent('edge-light-2026.08.0');
-    // Die Boxenliste entfällt hier (Scheibe S2, §4.3) - sie wohnt in der Geräte-Liste.
+    // Die frühere Boxen-Tabelle und die Rollout-Karte gibt es nicht mehr; die Boxen stehen in der Liste „Boxen und ihre Version".
     expect(screen.queryByTestId('box-versions')).toBeNull();
     expect(screen.queryByTestId('rollout-card')).toBeNull();
     expect(screen.getByTestId('journal')).toBeInTheDocument();
@@ -493,7 +493,7 @@ describe('EdgeUpdatesPage', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Die Box hat keine Anfrage mehr.');
   });
 
-  it('„Fortschritt" führt in die Geräte-Liste - die Boxenliste wohnt seit Scheibe S2 dort', async () => {
+  it('„Fortschritt" führt in die Geräte-Liste', async () => {
     const nav = vi.fn();
     edgeUpdates.mockResolvedValue(mitStand(data({ rollouts: [] }), {
       d1: { ist: 'edge-light-2026.07.2-665d59b8c0de', istRelease: 'edge-light-2026.07.2', releasesDahinter: 1, stand: 'laeuft',
@@ -572,7 +572,7 @@ describe('EdgeUpdatesPage', () => {
       return d;
     };
 
-    it('nennt Stufe 1 in „Braucht dich" ruhig als „nur von Hand" (die Box-Tabelle selbst wohnt seit S2 in der Geräte-Liste)', async () => {
+    it('nennt Stufe 1 in „Braucht dich" ruhig als „nur von Hand" (die Box-Zeilen stehen in der Liste „Boxen und ihre Version")', async () => {
       edgeUpdates.mockResolvedValue(mitEdgeLight());
       render(<EdgeUpdatesPage />);
       const aufgabe = within(await screen.findByTestId('braucht-dich')).getByTestId('aufgabe');
