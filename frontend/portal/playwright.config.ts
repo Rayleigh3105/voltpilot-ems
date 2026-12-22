@@ -1,4 +1,10 @@
 import { defineConfig, devices } from '@playwright/test';
+import { chromiumOhneNetzwechsel } from './playwright.netzwechsel';
+
+// Ohne das bricht Chromium laufende Anfragen an den Entwicklungsserver ab, sobald auf diesem
+// Rechner ein Docker-Container startet oder endet (playwright.netlink-aus.c). Nur die
+// Chromium-Projekte: der Abbruch gehört zum Netzstapel von Chromium.
+const chromiumStart = chromiumOhneNetzwechsel();
 
 export default defineConfig({
   testDir: './e2e',
@@ -22,9 +28,9 @@ export default defineConfig({
     reuseExistingServer: false,
   },
   projects: [
-    { name: 'desktop-chromium', use: { ...devices['Desktop Chrome'] } },
-    { name: 'tablet-chromium', use: { ...devices['Desktop Chrome'], viewport: { width: 834, height: 1194 }, hasTouch: true } },
-    { name: 'mobile-chromium', use: { ...devices['Pixel 5'] } },
+    { name: 'desktop-chromium', use: { ...devices['Desktop Chrome'], launchOptions: chromiumStart } },
+    { name: 'tablet-chromium', use: { ...devices['Desktop Chrome'], viewport: { width: 834, height: 1194 }, hasTouch: true, launchOptions: chromiumStart } },
+    { name: 'mobile-chromium', use: { ...devices['Pixel 5'], launchOptions: chromiumStart } },
     { name: 'mobile-webkit', use: { ...devices['iPhone 13'] } },
   ],
 });

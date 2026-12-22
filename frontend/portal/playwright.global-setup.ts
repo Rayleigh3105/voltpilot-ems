@@ -1,4 +1,5 @@
 import { chromium, type Browser, type FullConfig } from '@playwright/test';
+import { chromiumOhneNetzwechsel } from './playwright.netzwechsel';
 
 /* =========================================================================
    DIE ERSTE SEITE EINES LAUFS ZAHLT DIE ÜBERSETZUNG — NICHT EINE ZUSICHERUNG
@@ -78,7 +79,7 @@ export default async function globalSetup(config: FullConfig): Promise<void> {
   //   beginnen — nicht schon vor dem ersten Test scheitern.
   let browser: Browser;
   try {
-    browser = await chromium.launch();
+    browser = await chromium.launch(chromiumOhneNetzwechsel());
   } catch (fehler) {
     console.warn(`[e2e] Kein Browser zum Vorwaermen: ${String(fehler)}`);
     return;

@@ -17,7 +17,8 @@
     "test:csp": "test/csp-smoke.sh",
     "test:cache": "test/cache-smoke.sh",
     "test:bundle": "test/bundle-smoke.sh",
-    "test:layout": "test/layout-smoke.sh"
+    "test:layout": "test/layout-smoke.sh",
+    "test:netzwechsel": "test/netzwechsel-probe.sh"
   },
   "dependencies": {
     "echarts": "^6.1.0",
