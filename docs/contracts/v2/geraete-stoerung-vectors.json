@@ -1,0 +1,342 @@
+{
+ "version": 1,
+ "beschreibung": "Vektoren zu geraete-stoerung.md. dekodieren: die Register, die die Box liest, und der Wert, den die API daraus liest. klartext: was die Tabelle je Familie liefert. aktiv: welche Meldungen ein Wert auslöst.",
+ "dekodieren": [
+  {
+   "id": "huawei-alarm-1",
+   "punkt": "huawei_sun2000_luna.alarm-1",
+   "worte": [
+    5
+   ],
+   "raw": 5,
+   "wert": 5,
+   "codes": [
+    0,
+    2
+   ]
+  },
+  {
+   "id": "huawei-alarm-1-null",
+   "punkt": "huawei_sun2000_luna.alarm-1",
+   "worte": [
+    0
+   ],
+   "raw": 0,
+   "wert": 0,
+   "codes": []
+  },
+  {
+   "id": "huawei-gerätestatus",
+   "punkt": "huawei_sun2000_luna.device-status",
+   "worte": [
+    512
+   ],
+   "raw": 512,
+   "wert": 512,
+   "codes": [
+    512
+   ]
+  },
+  {
+   "id": "sunspec-103-evt1",
+   "punkt": "sunspec.model_103.evt1",
+   "worte": [
+    0,
+    4
+   ],
+   "raw": "00000004",
+   "wert": 4,
+   "codes": [
+    2
+   ]
+  },
+  {
+   "id": "sunspec-103-evtvnd2-hohes-bit",
+   "punkt": "sunspec.model_103.evtvnd2",
+   "worte": [
+    32768,
+    1
+   ],
+   "raw": "80000001",
+   "wert": 2147483649,
+   "codes": [
+    0,
+    31
+   ]
+  },
+  {
+   "id": "sunspec-160-evt",
+   "punkt": "sunspec.model_160.evt",
+   "worte": [
+    0,
+    32768
+   ],
+   "raw": "00008000",
+   "wert": 32768,
+   "codes": [
+    15
+   ]
+  },
+  {
+   "id": "deye-3p-alarm-niederes-wort-zuerst",
+   "punkt": "deye.hybrid_3p.state.device-alarm",
+   "worte": [
+    2,
+    0
+   ],
+   "raw": "00020000",
+   "wert": 2,
+   "codes": [
+    1
+   ]
+  },
+  {
+   "id": "deye-3p-alarm-bit-31",
+   "punkt": "deye.hybrid_3p.state.device-alarm",
+   "worte": [
+    0,
+    32768
+   ],
+   "raw": "00008000",
+   "wert": 2147483648,
+   "codes": [
+    31
+   ]
+  },
+  {
+   "id": "deye-3p-fehler-bit-6",
+   "punkt": "deye.hybrid_3p.state.device-fault",
+   "worte": [
+    64,
+    0,
+    0,
+    0
+   ],
+   "raw": "0040000000000000",
+   "wert": 64,
+   "codes": [
+    6
+   ]
+  },
+  {
+   "id": "deye-3p-fehler-bit-63",
+   "punkt": "deye.hybrid_3p.state.device-fault",
+   "worte": [
+    0,
+    0,
+    0,
+    32768
+   ],
+   "raw": "0000000000008000",
+   "wert": 9223372036854775808,
+   "codes": [
+    63
+   ]
+  },
+  {
+   "id": "deye-3p-zustand",
+   "punkt": "deye.hybrid_3p.state.device-state",
+   "worte": [
+    4
+   ],
+   "raw": 4,
+   "wert": 4,
+   "codes": [
+    4
+   ]
+  },
+  {
+   "id": "kostal-einspeisen",
+   "punkt": "kostal_plenticore.inverter-state",
+   "worte": [
+    6,
+    0
+   ],
+   "raw": "00060000",
+   "wert": 6,
+   "codes": [
+    6
+   ]
+  }
+ ],
+ "klartext": [
+  {
+   "familie": "sunspec",
+   "wort": "evt1",
+   "code": 10,
+   "titel": "Netzspannung zu hoch",
+   "hersteller": "AC_OVER_VOLT",
+   "lage": "stoerung"
+  },
+  {
+   "familie": "sunspec",
+   "wort": "dcevt",
+   "code": 15,
+   "titel": "Lichtbogen erkannt",
+   "hersteller": "ARC_DETECTION",
+   "lage": "stoerung"
+  },
+  {
+   "familie": "sunspec",
+   "wort": "evt2",
+   "code": 3,
+   "titel": null
+  },
+  {
+   "familie": "deye",
+   "wort": "device-fault",
+   "code": 63,
+   "titel": "Wechselrichter zu heiß",
+   "hersteller": "Temperature is too high",
+   "lage": "stoerung"
+  },
+  {
+   "familie": "deye",
+   "wort": "micro.device-fault",
+   "code": 8,
+   "titel": "Netzstrom zu hoch",
+   "hersteller": "Grid OverCurrent",
+   "lage": "stoerung"
+  },
+  {
+   "familie": "deye",
+   "wort": "device-state",
+   "code": 2,
+   "titel": "Läuft normal",
+   "hersteller": "Normal",
+   "lage": "ok"
+  },
+  {
+   "familie": "kostal",
+   "wort": "inverter-state",
+   "code": 14,
+   "titel": "Zu heiß",
+   "hersteller": "Overheating",
+   "lage": "stoerung"
+  },
+  {
+   "familie": "kostal",
+   "wort": "inverter-state",
+   "code": 5,
+   "titel": null
+  },
+  {
+   "familie": "kaco",
+   "wort": "error",
+   "code": 4,
+   "titel": null
+  },
+  {
+   "familie": "huawei",
+   "wort": "alarm-2",
+   "code": 0,
+   "titel": null
+  }
+ ],
+ "aktiv": [
+  {
+   "id": "kostal-einspeisen-ist-nichts",
+   "familie": "kostal",
+   "wort": "inverter-state",
+   "wert": 6,
+   "meldungen": []
+  },
+  {
+   "id": "kostal-ueberhitzt",
+   "familie": "kostal",
+   "wort": "inverter-state",
+   "wert": 14,
+   "meldungen": [
+    {
+     "code": 14,
+     "titel": "Zu heiß",
+     "lage": "stoerung"
+    }
+   ]
+  },
+  {
+   "id": "kostal-unbekannter-zustand",
+   "familie": "kostal",
+   "wort": "inverter-state",
+   "wert": 5,
+   "meldungen": [
+    {
+     "code": 5,
+     "titel": null,
+     "lage": "hinweis"
+    }
+   ]
+  },
+  {
+   "id": "deye-alarm-zaehler",
+   "familie": "deye",
+   "wort": "device-alarm",
+   "wert": 8,
+   "meldungen": [
+    {
+     "code": 3,
+     "titel": "Zähler antwortet nicht",
+     "lage": "hinweis"
+    }
+   ]
+  },
+  {
+   "id": "deye-alarm-bit-unbekannt",
+   "familie": "deye",
+   "wort": "device-alarm",
+   "wert": 16,
+   "meldungen": [
+    {
+     "code": 4,
+     "titel": null,
+     "lage": "stoerung"
+    }
+   ]
+  },
+  {
+   "id": "huawei-alarm-1-nur-code",
+   "familie": "huawei",
+   "wort": "alarm-1",
+   "wert": 5,
+   "meldungen": [
+    {
+     "code": 0,
+     "titel": null,
+     "lage": "stoerung"
+    },
+    {
+     "code": 2,
+     "titel": null,
+     "lage": "stoerung"
+    }
+   ]
+  },
+  {
+   "id": "huawei-gerätestatus-ohne-bedeutung-ist-keine-meldung",
+   "familie": "huawei",
+   "wort": "device-status",
+   "wert": 512,
+   "meldungen": []
+  },
+  {
+   "id": "sunspec-evt1-null",
+   "familie": "sunspec",
+   "wort": "evt1",
+   "wert": 0,
+   "meldungen": []
+  },
+  {
+   "id": "deye-zustand-fehler",
+   "familie": "deye",
+   "wort": "device-state",
+   "wert": 4,
+   "meldungen": [
+    {
+     "code": 4,
+     "titel": "Gerät meldet Fehler",
+     "lage": "stoerung"
+    }
+   ]
+  }
+ ]
+}

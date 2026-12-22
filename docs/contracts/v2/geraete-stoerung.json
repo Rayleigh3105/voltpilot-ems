@@ -1,0 +1,511 @@
+{
+  "version": 1,
+  "takt_s": 60,
+  "weiche_grenze_je_minute": 120,
+  "woerter": [
+    {
+      "punkt": "deye.hybrid_1p.control.device-alarm",
+      "familie": "deye",
+      "wort": "device-alarm",
+      "art": "bitfield",
+      "breite_bit": 32,
+      "wortfolge": "little",
+      "takt_s": 60
+    },
+    {
+      "punkt": "deye.hybrid_1p.control.device-fault",
+      "familie": "deye",
+      "wort": "device-fault",
+      "art": "bitfield",
+      "breite_bit": 64,
+      "wortfolge": "little",
+      "takt_s": 60
+    },
+    {
+      "punkt": "deye.hybrid_1p.control.device-state",
+      "familie": "deye",
+      "wort": "device-state",
+      "art": "state",
+      "breite_bit": 16,
+      "wortfolge": "little",
+      "takt_s": 60
+    },
+    {
+      "punkt": "deye.hybrid_3p.state.device-alarm",
+      "familie": "deye",
+      "wort": "device-alarm",
+      "art": "bitfield",
+      "breite_bit": 32,
+      "wortfolge": "little",
+      "takt_s": 60
+    },
+    {
+      "punkt": "deye.hybrid_3p.state.device-fault",
+      "familie": "deye",
+      "wort": "device-fault",
+      "art": "bitfield",
+      "breite_bit": 64,
+      "wortfolge": "little",
+      "takt_s": 60
+    },
+    {
+      "punkt": "deye.hybrid_3p.state.device-state",
+      "familie": "deye",
+      "wort": "device-state",
+      "art": "state",
+      "breite_bit": 16,
+      "wortfolge": "little",
+      "takt_s": 60
+    },
+    {
+      "punkt": "deye.micro.control.device-alarm",
+      "familie": "deye",
+      "wort": "device-alarm",
+      "art": "bitfield",
+      "breite_bit": 32,
+      "wortfolge": "little",
+      "takt_s": 60
+    },
+    {
+      "punkt": "deye.micro.control.device-fault",
+      "familie": "deye",
+      "wort": "micro.device-fault",
+      "art": "bitfield",
+      "breite_bit": 64,
+      "wortfolge": "little",
+      "takt_s": 60
+    },
+    {
+      "punkt": "deye.micro.control.device-state",
+      "familie": "deye",
+      "wort": "device-state",
+      "art": "state",
+      "breite_bit": 16,
+      "wortfolge": "little",
+      "takt_s": 60
+    },
+    {
+      "punkt": "deye.string.control.device-alarm",
+      "familie": "deye",
+      "wort": "device-alarm",
+      "art": "bitfield",
+      "breite_bit": 32,
+      "wortfolge": "little",
+      "takt_s": 60
+    },
+    {
+      "punkt": "deye.string.control.device-fault",
+      "familie": "deye",
+      "wort": "device-fault",
+      "art": "bitfield",
+      "breite_bit": 64,
+      "wortfolge": "little",
+      "takt_s": 60
+    },
+    {
+      "punkt": "deye.string.control.device-state",
+      "familie": "deye",
+      "wort": "device-state",
+      "art": "state",
+      "breite_bit": 16,
+      "wortfolge": "little",
+      "takt_s": 60
+    },
+    {
+      "punkt": "huawei_sun2000_luna.alarm-1",
+      "familie": "huawei",
+      "wort": "alarm-1",
+      "art": "bitfield",
+      "breite_bit": 16,
+      "wortfolge": "big",
+      "takt_s": 60
+    },
+    {
+      "punkt": "huawei_sun2000_luna.alarm-2",
+      "familie": "huawei",
+      "wort": "alarm-2",
+      "art": "bitfield",
+      "breite_bit": 16,
+      "wortfolge": "big",
+      "takt_s": 60
+    },
+    {
+      "punkt": "huawei_sun2000_luna.alarm-3",
+      "familie": "huawei",
+      "wort": "alarm-3",
+      "art": "bitfield",
+      "breite_bit": 16,
+      "wortfolge": "big",
+      "takt_s": 60
+    },
+    {
+      "punkt": "huawei_sun2000_luna.device-status",
+      "familie": "huawei",
+      "wort": "device-status",
+      "art": "state",
+      "breite_bit": 16,
+      "wortfolge": "big",
+      "takt_s": 60
+    },
+    {
+      "punkt": "kaco_http.error",
+      "familie": "kaco",
+      "wort": "error",
+      "art": "bitfield",
+      "breite_bit": 32,
+      "wortfolge": "big",
+      "takt_s": 60
+    },
+    {
+      "punkt": "kaco_http_hybrid.error",
+      "familie": "kaco",
+      "wort": "error",
+      "art": "bitfield",
+      "breite_bit": 32,
+      "wortfolge": "big",
+      "takt_s": 60
+    },
+    {
+      "punkt": "kostal_plenticore.inverter-state",
+      "familie": "kostal",
+      "wort": "inverter-state",
+      "art": "state",
+      "breite_bit": 32,
+      "wortfolge": "little",
+      "takt_s": 60
+    },
+    {
+      "punkt": "sunspec.model_101.evt1",
+      "familie": "sunspec",
+      "wort": "evt1",
+      "art": "bitfield",
+      "breite_bit": 32,
+      "wortfolge": "big",
+      "takt_s": 60
+    },
+    {
+      "punkt": "sunspec.model_101.evt2",
+      "familie": "sunspec",
+      "wort": "evt2",
+      "art": "bitfield",
+      "breite_bit": 32,
+      "wortfolge": "big",
+      "takt_s": 60
+    },
+    {
+      "punkt": "sunspec.model_101.evtvnd1",
+      "familie": "sunspec",
+      "wort": "evtvnd",
+      "art": "bitfield",
+      "breite_bit": 32,
+      "wortfolge": "big",
+      "takt_s": 60
+    },
+    {
+      "punkt": "sunspec.model_101.evtvnd2",
+      "familie": "sunspec",
+      "wort": "evtvnd",
+      "art": "bitfield",
+      "breite_bit": 32,
+      "wortfolge": "big",
+      "takt_s": 60
+    },
+    {
+      "punkt": "sunspec.model_101.evtvnd3",
+      "familie": "sunspec",
+      "wort": "evtvnd",
+      "art": "bitfield",
+      "breite_bit": 32,
+      "wortfolge": "big",
+      "takt_s": 60
+    },
+    {
+      "punkt": "sunspec.model_101.evtvnd4",
+      "familie": "sunspec",
+      "wort": "evtvnd",
+      "art": "bitfield",
+      "breite_bit": 32,
+      "wortfolge": "big",
+      "takt_s": 60
+    },
+    {
+      "punkt": "sunspec.model_102.evt1",
+      "familie": "sunspec",
+      "wort": "evt1",
+      "art": "bitfield",
+      "breite_bit": 32,
+      "wortfolge": "big",
+      "takt_s": 60
+    },
+    {
+      "punkt": "sunspec.model_102.evt2",
+      "familie": "sunspec",
+      "wort": "evt2",
+      "art": "bitfield",
+      "breite_bit": 32,
+      "wortfolge": "big",
+      "takt_s": 60
+    },
+    {
+      "punkt": "sunspec.model_102.evtvnd1",
+      "familie": "sunspec",
+      "wort": "evtvnd",
+      "art": "bitfield",
+      "breite_bit": 32,
+      "wortfolge": "big",
+      "takt_s": 60
+    },
+    {
+      "punkt": "sunspec.model_102.evtvnd2",
+      "familie": "sunspec",
+      "wort": "evtvnd",
+      "art": "bitfield",
+      "breite_bit": 32,
+      "wortfolge": "big",
+      "takt_s": 60
+    },
+    {
+      "punkt": "sunspec.model_102.evtvnd3",
+      "familie": "sunspec",
+      "wort": "evtvnd",
+      "art": "bitfield",
+      "breite_bit": 32,
+      "wortfolge": "big",
+      "takt_s": 60
+    },
+    {
+      "punkt": "sunspec.model_102.evtvnd4",
+      "familie": "sunspec",
+      "wort": "evtvnd",
+      "art": "bitfield",
+      "breite_bit": 32,
+      "wortfolge": "big",
+      "takt_s": 60
+    },
+    {
+      "punkt": "sunspec.model_103.evt1",
+      "familie": "sunspec",
+      "wort": "evt1",
+      "art": "bitfield",
+      "breite_bit": 32,
+      "wortfolge": "big",
+      "takt_s": 60
+    },
+    {
+      "punkt": "sunspec.model_103.evt2",
+      "familie": "sunspec",
+      "wort": "evt2",
+      "art": "bitfield",
+      "breite_bit": 32,
+      "wortfolge": "big",
+      "takt_s": 60
+    },
+    {
+      "punkt": "sunspec.model_103.evtvnd1",
+      "familie": "sunspec",
+      "wort": "evtvnd",
+      "art": "bitfield",
+      "breite_bit": 32,
+      "wortfolge": "big",
+      "takt_s": 60
+    },
+    {
+      "punkt": "sunspec.model_103.evtvnd2",
+      "familie": "sunspec",
+      "wort": "evtvnd",
+      "art": "bitfield",
+      "breite_bit": 32,
+      "wortfolge": "big",
+      "takt_s": 60
+    },
+    {
+      "punkt": "sunspec.model_103.evtvnd3",
+      "familie": "sunspec",
+      "wort": "evtvnd",
+      "art": "bitfield",
+      "breite_bit": 32,
+      "wortfolge": "big",
+      "takt_s": 60
+    },
+    {
+      "punkt": "sunspec.model_103.evtvnd4",
+      "familie": "sunspec",
+      "wort": "evtvnd",
+      "art": "bitfield",
+      "breite_bit": 32,
+      "wortfolge": "big",
+      "takt_s": 60
+    },
+    {
+      "punkt": "sunspec.model_111.evt1",
+      "familie": "sunspec",
+      "wort": "evt1",
+      "art": "bitfield",
+      "breite_bit": 32,
+      "wortfolge": "big",
+      "takt_s": 60
+    },
+    {
+      "punkt": "sunspec.model_111.evt2",
+      "familie": "sunspec",
+      "wort": "evt2",
+      "art": "bitfield",
+      "breite_bit": 32,
+      "wortfolge": "big",
+      "takt_s": 60
+    },
+    {
+      "punkt": "sunspec.model_111.evtvnd1",
+      "familie": "sunspec",
+      "wort": "evtvnd",
+      "art": "bitfield",
+      "breite_bit": 32,
+      "wortfolge": "big",
+      "takt_s": 60
+    },
+    {
+      "punkt": "sunspec.model_111.evtvnd2",
+      "familie": "sunspec",
+      "wort": "evtvnd",
+      "art": "bitfield",
+      "breite_bit": 32,
+      "wortfolge": "big",
+      "takt_s": 60
+    },
+    {
+      "punkt": "sunspec.model_111.evtvnd3",
+      "familie": "sunspec",
+      "wort": "evtvnd",
+      "art": "bitfield",
+      "breite_bit": 32,
+      "wortfolge": "big",
+      "takt_s": 60
+    },
+    {
+      "punkt": "sunspec.model_111.evtvnd4",
+      "familie": "sunspec",
+      "wort": "evtvnd",
+      "art": "bitfield",
+      "breite_bit": 32,
+      "wortfolge": "big",
+      "takt_s": 60
+    },
+    {
+      "punkt": "sunspec.model_112.evt1",
+      "familie": "sunspec",
+      "wort": "evt1",
+      "art": "bitfield",
+      "breite_bit": 32,
+      "wortfolge": "big",
+      "takt_s": 60
+    },
+    {
+      "punkt": "sunspec.model_112.evt2",
+      "familie": "sunspec",
+      "wort": "evt2",
+      "art": "bitfield",
+      "breite_bit": 32,
+      "wortfolge": "big",
+      "takt_s": 60
+    },
+    {
+      "punkt": "sunspec.model_112.evtvnd1",
+      "familie": "sunspec",
+      "wort": "evtvnd",
+      "art": "bitfield",
+      "breite_bit": 32,
+      "wortfolge": "big",
+      "takt_s": 60
+    },
+    {
+      "punkt": "sunspec.model_112.evtvnd2",
+      "familie": "sunspec",
+      "wort": "evtvnd",
+      "art": "bitfield",
+      "breite_bit": 32,
+      "wortfolge": "big",
+      "takt_s": 60
+    },
+    {
+      "punkt": "sunspec.model_112.evtvnd3",
+      "familie": "sunspec",
+      "wort": "evtvnd",
+      "art": "bitfield",
+      "breite_bit": 32,
+      "wortfolge": "big",
+      "takt_s": 60
+    },
+    {
+      "punkt": "sunspec.model_112.evtvnd4",
+      "familie": "sunspec",
+      "wort": "evtvnd",
+      "art": "bitfield",
+      "breite_bit": 32,
+      "wortfolge": "big",
+      "takt_s": 60
+    },
+    {
+      "punkt": "sunspec.model_113.evt1",
+      "familie": "sunspec",
+      "wort": "evt1",
+      "art": "bitfield",
+      "breite_bit": 32,
+      "wortfolge": "big",
+      "takt_s": 60
+    },
+    {
+      "punkt": "sunspec.model_113.evt2",
+      "familie": "sunspec",
+      "wort": "evt2",
+      "art": "bitfield",
+      "breite_bit": 32,
+      "wortfolge": "big",
+      "takt_s": 60
+    },
+    {
+      "punkt": "sunspec.model_113.evtvnd1",
+      "familie": "sunspec",
+      "wort": "evtvnd",
+      "art": "bitfield",
+      "breite_bit": 32,
+      "wortfolge": "big",
+      "takt_s": 60
+    },
+    {
+      "punkt": "sunspec.model_113.evtvnd2",
+      "familie": "sunspec",
+      "wort": "evtvnd",
+      "art": "bitfield",
+      "breite_bit": 32,
+      "wortfolge": "big",
+      "takt_s": 60
+    },
+    {
+      "punkt": "sunspec.model_113.evtvnd3",
+      "familie": "sunspec",
+      "wort": "evtvnd",
+      "art": "bitfield",
+      "breite_bit": 32,
+      "wortfolge": "big",
+      "takt_s": 60
+    },
+    {
+      "punkt": "sunspec.model_113.evtvnd4",
+      "familie": "sunspec",
+      "wort": "evtvnd",
+      "art": "bitfield",
+      "breite_bit": 32,
+      "wortfolge": "big",
+      "takt_s": 60
+    },
+    {
+      "punkt": "sunspec.model_160.evt",
+      "familie": "sunspec",
+      "wort": "dcevt",
+      "art": "bitfield",
+      "breite_bit": 32,
+      "wortfolge": "big",
+      "takt_s": 60
+    }
+  ]
+}

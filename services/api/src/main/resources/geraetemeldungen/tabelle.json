@@ -1,0 +1,654 @@
+{
+ "version": 1,
+ "beschreibung": "Klartext der Stör- und Zustandswörter je Herstellerfamilie. Ein Code ohne Eintrag zeigt Herstellertext (falls bekannt) und Code, nie einen geratenen Klartext.",
+ "familien": {
+  "sunspec": {
+   "herkunft": "SunSpec Information Model Reference: Modelle 101-103 und 111-113, Feld Evt1 (Bits der Quelle sources/sunspec/model_101.json bis model_113.json); Modell 160, Feld Evt (sources/sunspec/model_160.json). Evt2 und EvtVnd sind in der Referenz ohne Bits (Evt2 reserviert, EvtVnd herstellereigen), daher ohne Klartext. Deutsche Erläuterungen: VoltPilot.",
+   "woerter": {
+    "evt1": {
+     "art": "bit",
+     "anzeige": "Ereignis 1",
+     "codes": {
+      "0": {
+       "hersteller": "GROUND_FAULT",
+       "titel": "Erdschluss erkannt",
+       "ursache": "Zwischen den Modulen oder DC-Leitungen und Erde fließt Strom, meist durch beschädigte Isolierung oder Feuchtigkeit.",
+       "schritt": "Wechselrichter und Leitungen nicht selbst öffnen; den Installationsbetrieb den Isolationswiderstand der Strings messen lassen.",
+       "lage": "stoerung"
+      },
+      "1": {
+       "hersteller": "DC_OVER_VOLT",
+       "titel": "Gleichspannung zu hoch",
+       "ursache": "Die Spannung der Modulstrings liegt über dem, was der Wechselrichter verträgt, etwa bei sehr kalten, sonnigen Tagen oder zu langen Strings.",
+       "schritt": "Meldet er sich nur an kalten, klaren Tagen, die Stringlänge vom Installationsbetrieb prüfen lassen.",
+       "lage": "stoerung"
+      },
+      "2": {
+       "hersteller": "AC_DISCONNECT",
+       "titel": "AC-Trennschalter offen",
+       "ursache": "Der Trennschalter zwischen Wechselrichter und Netz ist offen.",
+       "schritt": "Prüfen, ob der Leitungsschutz oder Trennschalter ausgeschaltet ist, und ihn wieder einschalten.",
+       "lage": "stoerung"
+      },
+      "3": {
+       "hersteller": "DC_DISCONNECT",
+       "titel": "DC-Trennschalter offen",
+       "ursache": "Der Trennschalter zwischen Modulen und Wechselrichter ist offen.",
+       "schritt": "Prüfen, ob der DC-Trenner am Wechselrichter ausgeschaltet ist, und ihn wieder einschalten.",
+       "lage": "stoerung"
+      },
+      "4": {
+       "hersteller": "GRID_DISCONNECT",
+       "titel": "Vom Netz getrennt",
+       "ursache": "Der Wechselrichter ist vom Stromnetz getrennt, etwa bei Netzausfall oder Netzfehler.",
+       "schritt": "Prüfen, ob Netzspannung anliegt. Kommt sie zurück, startet der Wechselrichter von selbst nach einigen Minuten.",
+       "lage": "hinweis"
+      },
+      "5": {
+       "hersteller": "CABINET_OPEN",
+       "titel": "Gehäuse geöffnet",
+       "ursache": "Ein Kontakt meldet, dass das Gehäuse offen ist.",
+       "schritt": "Gehäuse schließen; bleibt die Meldung, den Installationsbetrieb rufen.",
+       "lage": "stoerung"
+      },
+      "6": {
+       "hersteller": "MANUAL_SHUTDOWN",
+       "titel": "Von Hand abgeschaltet",
+       "ursache": "Der Wechselrichter wurde am Gerät oder per Fernbefehl abgeschaltet.",
+       "schritt": "Wenn das nicht gewollt war, am Gerät wieder einschalten.",
+       "lage": "hinweis"
+      },
+      "7": {
+       "hersteller": "OVER_TEMP",
+       "titel": "Übertemperatur",
+       "ursache": "Der Wechselrichter ist zu heiß, meist durch zu wenig Belüftung oder verschmutzte Kühlflächen.",
+       "schritt": "Lüftungswege und Kühlrippen freihalten und reinigen; der Wechselrichter läuft nach dem Abkühlen weiter.",
+       "lage": "stoerung"
+      },
+      "8": {
+       "hersteller": "OVER_FREQUENCY",
+       "titel": "Netzfrequenz zu hoch",
+       "ursache": "Die Frequenz im Stromnetz liegt über dem zulässigen Bereich.",
+       "schritt": "Meist ein Netzthema und kurzzeitig. Bleibt es, den Netzbetreiber fragen.",
+       "lage": "stoerung"
+      },
+      "9": {
+       "hersteller": "UNDER_FREQUENCY",
+       "titel": "Netzfrequenz zu niedrig",
+       "ursache": "Die Frequenz im Stromnetz liegt unter dem zulässigen Bereich.",
+       "schritt": "Meist ein Netzthema und kurzzeitig. Bleibt es, den Netzbetreiber fragen.",
+       "lage": "stoerung"
+      },
+      "10": {
+       "hersteller": "AC_OVER_VOLT",
+       "titel": "Netzspannung zu hoch",
+       "ursache": "Am Netzanschluss liegt mehr Spannung an, als der Wechselrichter einspeisen darf. Das passiert oft mittags bei viel Einspeisung im Ortsnetz.",
+       "schritt": "Wiederholt es sich täglich, den Installationsbetrieb die Netzspannung am Anschluss messen lassen und beim Netzbetreiber melden.",
+       "lage": "stoerung"
+      },
+      "11": {
+       "hersteller": "AC_UNDER_VOLT",
+       "titel": "Netzspannung zu niedrig",
+       "ursache": "Am Netzanschluss liegt weniger Spannung an, als der Wechselrichter zum Einspeisen braucht.",
+       "schritt": "Meist kurz und ein Netzthema. Wiederholt es sich, den Netzbetreiber fragen.",
+       "lage": "stoerung"
+      },
+      "12": {
+       "hersteller": "BLOWN_STRING_FUSE",
+       "titel": "Stringsicherung ausgelöst",
+       "ursache": "Eine Sicherung eines Modulstrings hat ausgelöst, dieser String liefert nichts.",
+       "schritt": "Den Installationsbetrieb Sicherung und String prüfen lassen.",
+       "lage": "stoerung"
+      },
+      "13": {
+       "hersteller": "UNDER_TEMP",
+       "titel": "Untertemperatur",
+       "ursache": "Der Wechselrichter ist zu kalt zum Betrieb.",
+       "schritt": "Warten, bis es wärmer wird; er startet dann von selbst.",
+       "lage": "hinweis"
+      },
+      "14": {
+       "hersteller": "MEMORY_LOSS",
+       "titel": "Speicherfehler",
+       "ursache": "Gespeicherte Einstellungen oder Daten im Wechselrichter gingen verloren.",
+       "schritt": "Wechselrichter prüfen lassen; Einstellungen vom Installationsbetrieb kontrollieren lassen.",
+       "lage": "stoerung"
+      },
+      "15": {
+       "hersteller": "HW_TEST_FAILURE",
+       "titel": "Hardwaretest fehlgeschlagen",
+       "ursache": "Ein Selbsttest des Geräts beim Start ist fehlgeschlagen.",
+       "schritt": "Wechselrichter einmal aus- und einschalten. Bleibt es, den Installationsbetrieb rufen.",
+       "lage": "stoerung"
+      }
+     }
+    },
+    "evt2": {
+     "art": "bit",
+     "anzeige": "Ereignis 2",
+     "codes": {}
+    },
+    "evtvnd": {
+     "art": "bit",
+     "anzeige": "Herstellerereignis",
+     "codes": {}
+    },
+    "dcevt": {
+     "art": "bit",
+     "anzeige": "Gleichstromereignis",
+     "codes": {
+      "0": {
+       "hersteller": "GROUND_FAULT",
+       "titel": "Erdschluss erkannt",
+       "ursache": "Zwischen den Modulen oder DC-Leitungen und Erde fließt Strom, meist durch beschädigte Isolierung oder Feuchtigkeit.",
+       "schritt": "Wechselrichter und Leitungen nicht selbst öffnen; den Installationsbetrieb den Isolationswiderstand der Strings messen lassen.",
+       "lage": "stoerung"
+      },
+      "3": {
+       "hersteller": "DC_DISCONNECT",
+       "titel": "DC-Trennschalter offen",
+       "ursache": "Der Trennschalter zwischen Modulen und Wechselrichter ist offen.",
+       "schritt": "Prüfen, ob der DC-Trenner am Wechselrichter ausgeschaltet ist, und ihn wieder einschalten.",
+       "lage": "stoerung"
+      },
+      "5": {
+       "hersteller": "CABINET_OPEN",
+       "titel": "Gehäuse geöffnet",
+       "ursache": "Ein Kontakt meldet, dass das Gehäuse offen ist.",
+       "schritt": "Gehäuse schließen; bleibt die Meldung, den Installationsbetrieb rufen.",
+       "lage": "stoerung"
+      },
+      "6": {
+       "hersteller": "MANUAL_SHUTDOWN",
+       "titel": "Von Hand abgeschaltet",
+       "ursache": "Der Wechselrichter wurde am Gerät oder per Fernbefehl abgeschaltet.",
+       "schritt": "Wenn das nicht gewollt war, am Gerät wieder einschalten.",
+       "lage": "hinweis"
+      },
+      "7": {
+       "hersteller": "OVER_TEMP",
+       "titel": "Übertemperatur",
+       "ursache": "Der Wechselrichter ist zu heiß, meist durch zu wenig Belüftung oder verschmutzte Kühlflächen.",
+       "schritt": "Lüftungswege und Kühlrippen freihalten und reinigen; der Wechselrichter läuft nach dem Abkühlen weiter.",
+       "lage": "stoerung"
+      },
+      "12": {
+       "hersteller": "BLOWN_FUSE",
+       "titel": "Sicherung ausgelöst",
+       "ursache": "Eine Sicherung im Eingang hat ausgelöst.",
+       "schritt": "Den Installationsbetrieb die Sicherung prüfen lassen.",
+       "lage": "stoerung"
+      },
+      "13": {
+       "hersteller": "UNDER_TEMP",
+       "titel": "Untertemperatur",
+       "ursache": "Der Wechselrichter ist zu kalt zum Betrieb.",
+       "schritt": "Warten, bis es wärmer wird; er startet dann von selbst.",
+       "lage": "hinweis"
+      },
+      "14": {
+       "hersteller": "MEMORY_LOSS",
+       "titel": "Speicherfehler",
+       "ursache": "Gespeicherte Einstellungen oder Daten im Wechselrichter gingen verloren.",
+       "schritt": "Wechselrichter prüfen lassen; Einstellungen vom Installationsbetrieb kontrollieren lassen.",
+       "lage": "stoerung"
+      },
+      "15": {
+       "hersteller": "ARC_DETECTION",
+       "titel": "Lichtbogen erkannt",
+       "ursache": "Das Gerät hat einen Lichtbogen im Gleichstromteil erkannt und abgeschaltet.",
+       "schritt": "Wechselrichter nicht selbst öffnen; den Installationsbetrieb die Steckverbinder und Leitungen prüfen lassen.",
+       "lage": "stoerung"
+      },
+      "1": {
+       "hersteller": "INPUT_OVER_VOLTAGE",
+       "titel": "Eingangsspannung zu hoch",
+       "ursache": "Die Spannung der Modulstrings liegt über dem, was der Wechselrichter verträgt, etwa bei sehr kalten, sonnigen Tagen oder zu langen Strings.",
+       "schritt": "Meldet er sich nur an kalten, klaren Tagen, die Stringlänge vom Installationsbetrieb prüfen lassen.",
+       "lage": "stoerung"
+      },
+      "20": {
+       "hersteller": "TEST_FAILED",
+       "titel": "Selbsttest fehlgeschlagen",
+       "ursache": "Ein Selbsttest des Geräts beim Start ist fehlgeschlagen.",
+       "schritt": "Wechselrichter einmal aus- und einschalten. Bleibt es, den Installationsbetrieb rufen.",
+       "lage": "stoerung"
+      },
+      "21": {
+       "hersteller": "INPUT_UNDER_VOLTAGE",
+       "titel": "Eingangsspannung zu niedrig",
+       "ursache": "Die Spannung am Eingang liegt unter dem Betriebsbereich, etwa in der Dämmerung oder bei verschatteten Modulen.",
+       "schritt": "Tritt es nur morgens und abends auf, ist das normal. Sonst Verschattung und Verkabelung prüfen lassen.",
+       "lage": "hinweis"
+      },
+      "22": {
+       "hersteller": "INPUT_OVER_CURRENT",
+       "titel": "Eingangsstrom zu hoch",
+       "ursache": "Der Strom am Eingang liegt über dem zulässigen Wert.",
+       "schritt": "Den Installationsbetrieb die Belegung der Eingänge prüfen lassen.",
+       "lage": "stoerung"
+      }
+     }
+    }
+   }
+  },
+  "deye": {
+   "herkunft": "Deye-Registerbeschreibung wie in den Katalogquellen sources/deye (deye_hybrid, deye_string, deye_micro): Texte der Bit-Nachschlagetabellen device_alarm_sensor, device_fault_sensor, device_state_sensor. Zusammengesetzte Bit-Muster der Mikro-Wechselrichter sind nicht übernommen und zeigen die einzelnen Bits. Deutsche Erläuterungen: VoltPilot.",
+   "woerter": {
+    "device-alarm": {
+     "art": "bit",
+     "anzeige": "Alarm",
+     "codes": {
+      "1": {
+       "hersteller": "Fan failure",
+       "titel": "Lüfter defekt",
+       "ursache": "Ein Lüfter des Wechselrichters dreht nicht oder zu langsam.",
+       "schritt": "Lüftungsöffnungen freihalten. Bleibt es, den Installationsbetrieb den Lüfter prüfen lassen.",
+       "lage": "stoerung"
+      },
+      "2": {
+       "hersteller": "Grid phase failure",
+       "titel": "Netzphase fehlt",
+       "ursache": "Auf einer Phase des Netzanschlusses liegt keine Spannung an.",
+       "schritt": "Sicherungen der Zuleitung prüfen. Bleibt es, den Elektriker oder Netzbetreiber rufen.",
+       "lage": "stoerung"
+      },
+      "3": {
+       "hersteller": "Meter communication failure",
+       "titel": "Zähler antwortet nicht",
+       "ursache": "Der Wechselrichter erreicht den angeschlossenen Energiezähler nicht.",
+       "schritt": "Verbindung und Stromversorgung des Zählers prüfen.",
+       "lage": "hinweis"
+      },
+      "30": {
+       "hersteller": "Battery loss",
+       "titel": "Batterie nicht erkannt",
+       "ursache": "Der Wechselrichter erkennt die Batterie nicht, etwa durch Kommunikationsfehler oder abgeschalteten Batterieschalter.",
+       "schritt": "Batterieschalter und Kommunikationskabel prüfen; Batteriemodul einschalten.",
+       "lage": "stoerung"
+      },
+      "31": {
+       "hersteller": "Parallel communication quality",
+       "titel": "Verbindung zwischen parallelen Geräten schlecht",
+       "ursache": "Die Kommunikation zwischen parallel geschalteten Wechselrichtern ist gestört.",
+       "schritt": "Das Verbindungskabel zwischen den Geräten prüfen.",
+       "lage": "hinweis"
+      }
+     }
+    },
+    "device-fault": {
+     "art": "bit",
+     "anzeige": "Fehler",
+     "codes": {
+      "6": {
+       "hersteller": "DC/DC Soft Start failure",
+       "titel": "Sanftanlauf der Gleichspannung fehlgeschlagen",
+       "ursache": "Die Gleichspannungsstufe konnte nicht sauber anlaufen.",
+       "schritt": "Wechselrichter vom Installationsbetrieb prüfen lassen, wenn es sich wiederholt.",
+       "lage": "stoerung"
+      },
+      "9": {
+       "hersteller": "Auxiliary power supply failure",
+       "titel": "Hilfsspannung gestört",
+       "ursache": "Die interne Hilfsstromversorgung liefert nicht die richtige Spannung.",
+       "schritt": "Wechselrichter einmal aus- und einschalten. Bleibt es, den Installationsbetrieb rufen.",
+       "lage": "stoerung"
+      },
+      "12": {
+       "hersteller": "Working mode changed",
+       "titel": "Betriebsart gewechselt",
+       "ursache": "Der Wechselrichter hat seine Betriebsart geändert, zum Beispiel durch eine Einstellung oder ein Ereignis.",
+       "schritt": "Meist ohne Folgen. Kam der Wechsel unerwartet, die Einstellungen prüfen.",
+       "lage": "hinweis"
+      },
+      "17": {
+       "hersteller": "AC Over-current failure",
+       "titel": "Wechselstrom zu hoch",
+       "ursache": "Der Wechselstrom am Netzanschluss lag über dem erlaubten Wert.",
+       "schritt": "Wiederholt es sich, den Installationsbetrieb rufen.",
+       "lage": "stoerung"
+      },
+      "18": {
+       "hersteller": "Tz_Integ_Fault failure",
+       "titel": "Interner Stromfehler",
+       "ursache": "Eine interne Überwachung der Stromerfassung hat angeschlagen.",
+       "schritt": "Wechselrichter einmal aus- und einschalten. Bleibt es, den Installationsbetrieb rufen.",
+       "lage": "stoerung"
+      },
+      "19": {
+       "hersteller": "DC Over-current failure",
+       "titel": "Gleichstrom zu hoch",
+       "ursache": "Der Gleichstrom lag über dem erlaubten Wert.",
+       "schritt": "Wiederholt es sich, den Installationsbetrieb die Belegung der Eingänge prüfen lassen.",
+       "lage": "stoerung"
+      },
+      "22": {
+       "hersteller": "AC current leakage failure",
+       "titel": "Fehlerstrom im Wechselstromteil",
+       "ursache": "Es fließt ein Fehlerstrom über die Erdung ab.",
+       "schritt": "Wechselrichter und Leitungen nicht selbst öffnen; den Installationsbetrieb die Isolation prüfen lassen.",
+       "lage": "stoerung"
+      },
+      "63": {
+       "hersteller": "Temperature is too high",
+       "titel": "Wechselrichter zu heiß",
+       "ursache": "Der Wechselrichter ist überhitzt, meist durch zu wenig Belüftung.",
+       "schritt": "Lüftungswege freihalten und Kühlflächen reinigen; er läuft nach dem Abkühlen weiter.",
+       "lage": "stoerung"
+      }
+     }
+    },
+    "micro.device-fault": {
+     "art": "bit",
+     "anzeige": "Fehler",
+     "codes": {
+      "0": {
+       "hersteller": "DC OverVoltage",
+       "titel": "Gleichspannung zu hoch",
+       "ursache": "Eine interne Schutzfunktion des Mikro-Wechselrichters hat angeschlagen.",
+       "schritt": "Wenn die Meldung bleibt oder wiederkehrt, den Installationsbetrieb mit dem Herstellertext verständigen.",
+       "lage": "stoerung"
+      },
+      "1": {
+       "hersteller": "DC Bus OverVoltage",
+       "titel": "Zwischenkreisspannung zu hoch",
+       "ursache": "Eine interne Schutzfunktion des Mikro-Wechselrichters hat angeschlagen.",
+       "schritt": "Wenn die Meldung bleibt oder wiederkehrt, den Installationsbetrieb mit dem Herstellertext verständigen.",
+       "lage": "stoerung"
+      },
+      "2": {
+       "hersteller": "DC Bus Uneven Voltage",
+       "titel": "Zwischenkreis ungleich belastet",
+       "ursache": "Eine interne Schutzfunktion des Mikro-Wechselrichters hat angeschlagen.",
+       "schritt": "Wenn die Meldung bleibt oder wiederkehrt, den Installationsbetrieb mit dem Herstellertext verständigen.",
+       "lage": "stoerung"
+      },
+      "3": {
+       "hersteller": "DC Bus UnderVoltage",
+       "titel": "Zwischenkreisspannung zu niedrig",
+       "ursache": "Eine interne Schutzfunktion des Mikro-Wechselrichters hat angeschlagen.",
+       "schritt": "Wenn die Meldung bleibt oder wiederkehrt, den Installationsbetrieb mit dem Herstellertext verständigen.",
+       "lage": "stoerung"
+      },
+      "4": {
+       "hersteller": "DC Bus2 Uneven Voltage",
+       "titel": "Zweiter Zwischenkreis ungleich belastet",
+       "ursache": "Eine interne Schutzfunktion des Mikro-Wechselrichters hat angeschlagen.",
+       "schritt": "Wenn die Meldung bleibt oder wiederkehrt, den Installationsbetrieb mit dem Herstellertext verständigen.",
+       "lage": "stoerung"
+      },
+      "5": {
+       "hersteller": "DC A path OverCurrent",
+       "titel": "Gleichstrom Eingang A zu hoch",
+       "ursache": "Eine interne Schutzfunktion des Mikro-Wechselrichters hat angeschlagen.",
+       "schritt": "Wenn die Meldung bleibt oder wiederkehrt, den Installationsbetrieb mit dem Herstellertext verständigen.",
+       "lage": "stoerung"
+      },
+      "6": {
+       "hersteller": "DC B path OverCurrent",
+       "titel": "Gleichstrom Eingang B zu hoch",
+       "ursache": "Eine interne Schutzfunktion des Mikro-Wechselrichters hat angeschlagen.",
+       "schritt": "Wenn die Meldung bleibt oder wiederkehrt, den Installationsbetrieb mit dem Herstellertext verständigen.",
+       "lage": "stoerung"
+      },
+      "7": {
+       "hersteller": "DC Input Disturbance",
+       "titel": "Störung am Gleichstromeingang",
+       "ursache": "Eine interne Schutzfunktion des Mikro-Wechselrichters hat angeschlagen.",
+       "schritt": "Wenn die Meldung bleibt oder wiederkehrt, den Installationsbetrieb mit dem Herstellertext verständigen.",
+       "lage": "stoerung"
+      },
+      "8": {
+       "hersteller": "Grid OverCurrent",
+       "titel": "Netzstrom zu hoch",
+       "ursache": "Eine interne Schutzfunktion des Mikro-Wechselrichters hat angeschlagen.",
+       "schritt": "Wenn die Meldung bleibt oder wiederkehrt, den Installationsbetrieb mit dem Herstellertext verständigen.",
+       "lage": "stoerung"
+      },
+      "9": {
+       "hersteller": "IGBT OverCurrent",
+       "titel": "Überstrom im Leistungsteil",
+       "ursache": "Eine interne Schutzfunktion des Mikro-Wechselrichters hat angeschlagen.",
+       "schritt": "Wenn die Meldung bleibt oder wiederkehrt, den Installationsbetrieb mit dem Herstellertext verständigen.",
+       "lage": "stoerung"
+      },
+      "10": {
+       "hersteller": "Grid Disturbance 2",
+       "titel": "Netzstörung",
+       "ursache": "Eine interne Schutzfunktion des Mikro-Wechselrichters hat angeschlagen.",
+       "schritt": "Wenn die Meldung bleibt oder wiederkehrt, den Installationsbetrieb mit dem Herstellertext verständigen.",
+       "lage": "stoerung"
+      },
+      "11": {
+       "hersteller": "Arc Self-Test Protection",
+       "titel": "Lichtbogen-Selbsttest ausgelöst",
+       "ursache": "Eine interne Schutzfunktion des Mikro-Wechselrichters hat angeschlagen.",
+       "schritt": "Wenn die Meldung bleibt oder wiederkehrt, den Installationsbetrieb mit dem Herstellertext verständigen.",
+       "lage": "stoerung"
+      },
+      "12": {
+       "hersteller": "Arc Fault Reservation",
+       "titel": "Lichtbogenfehler (Reserve)",
+       "ursache": "Eine interne Schutzfunktion des Mikro-Wechselrichters hat angeschlagen.",
+       "schritt": "Wenn die Meldung bleibt oder wiederkehrt, den Installationsbetrieb mit dem Herstellertext verständigen.",
+       "lage": "stoerung"
+      },
+      "13": {
+       "hersteller": "Grid Current Sample Abnormality",
+       "titel": "Netzstrom wird nicht plausibel gemessen",
+       "ursache": "Eine interne Schutzfunktion des Mikro-Wechselrichters hat angeschlagen.",
+       "schritt": "Wenn die Meldung bleibt oder wiederkehrt, den Installationsbetrieb mit dem Herstellertext verständigen.",
+       "lage": "stoerung"
+      }
+     }
+    },
+    "device-state": {
+     "art": "zustand",
+     "anzeige": "Zustand",
+     "codes": {
+      "0": {
+       "hersteller": "Standby",
+       "titel": "Bereitschaft",
+       "ursache": "Der Wechselrichter wartet, etwa nachts oder bei zu wenig Sonne.",
+       "schritt": "Nichts zu tun.",
+       "lage": "ok"
+      },
+      "1": {
+       "hersteller": "Self-test",
+       "titel": "Selbsttest",
+       "ursache": "Der Wechselrichter prüft sich nach dem Einschalten.",
+       "schritt": "Nichts zu tun.",
+       "lage": "ok"
+      },
+      "2": {
+       "hersteller": "Normal",
+       "titel": "Läuft normal",
+       "ursache": "Der Wechselrichter arbeitet ohne Meldung.",
+       "schritt": "Nichts zu tun.",
+       "lage": "ok"
+      },
+      "3": {
+       "hersteller": "Alarm",
+       "titel": "Gerät meldet Alarm",
+       "ursache": "Der Wechselrichter läuft, hat aber einen Alarm gesetzt. Welcher, steht im Alarmwort des Geräts.",
+       "schritt": "Die Alarmmeldung unter „Das Gerät meldet“ lesen und danach handeln.",
+       "lage": "hinweis"
+      },
+      "4": {
+       "hersteller": "Fault",
+       "titel": "Gerät meldet Fehler",
+       "ursache": "Der Wechselrichter hat sich wegen eines Fehlers abgeschaltet. Welcher, steht im Fehlerwort des Geräts.",
+       "schritt": "Die Fehlermeldung unter „Das Gerät meldet“ lesen und danach handeln.",
+       "lage": "stoerung"
+      }
+     }
+    }
+   }
+  },
+  "kostal": {
+   "herkunft": "KOSTAL Interface description MODBUS (TCP) & SunSpec, Revision 2.7 vom 20.11.2025, Abschnitt Inverter States (Register 56). Deutsche Erläuterungen: VoltPilot.",
+   "woerter": {
+    "inverter-state": {
+     "art": "zustand",
+     "anzeige": "Wechselrichterstatus",
+     "codes": {
+      "0": {
+       "hersteller": "Off",
+       "titel": "Aus",
+       "ursache": "Aus ist nachts normal.",
+       "schritt": "Nichts zu tun.",
+       "lage": "ok"
+      },
+      "1": {
+       "hersteller": "Init",
+       "titel": "Startet",
+       "ursache": "Der Wechselrichter fährt nach dem Einschalten hoch.",
+       "schritt": "Nichts zu tun.",
+       "lage": "ok"
+      },
+      "2": {
+       "hersteller": "IsoMeas",
+       "titel": "Isolationsmessung vor dem Start",
+       "ursache": "Normale Phase vor dem Einspeisen.",
+       "schritt": "Nichts zu tun.",
+       "lage": "ok"
+      },
+      "3": {
+       "hersteller": "GridCheck",
+       "titel": "Netzprüfung vor dem Start",
+       "ursache": "Normale Phase vor dem Einspeisen.",
+       "schritt": "Nichts zu tun.",
+       "lage": "ok"
+      },
+      "4": {
+       "hersteller": "StartUp",
+       "titel": "Fährt hoch",
+       "ursache": "Normale Phase vor dem Einspeisen.",
+       "schritt": "Nichts zu tun.",
+       "lage": "ok"
+      },
+      "6": {
+       "hersteller": "FeedIn",
+       "titel": "Speist ein",
+       "ursache": "Der Wechselrichter arbeitet normal.",
+       "schritt": "Nichts zu tun.",
+       "lage": "ok"
+      },
+      "7": {
+       "hersteller": "Throttled",
+       "titel": "Leistung gedrosselt",
+       "ursache": "Der Wechselrichter begrenzt seine Leistung, zum Beispiel wegen Netzvorgaben, Einspeisegrenze oder Wärme.",
+       "schritt": "Nur eingreifen, wenn die Drosselung nicht gewollt ist.",
+       "lage": "hinweis"
+      },
+      "8": {
+       "hersteller": "ExtSwitchOff",
+       "titel": "Extern abgeschaltet",
+       "ursache": "Ein externer Schalter oder Befehl hat den Wechselrichter abgeschaltet.",
+       "schritt": "Prüfen, ob der Abschaltbefehl gewollt ist.",
+       "lage": "hinweis"
+      },
+      "9": {
+       "hersteller": "Update",
+       "titel": "Aktualisiert die Software",
+       "ursache": "Der Wechselrichter installiert gerade eine Aktualisierung.",
+       "schritt": "Nicht ausschalten, bis die Aktualisierung fertig ist.",
+       "lage": "hinweis"
+      },
+      "10": {
+       "hersteller": "Standby",
+       "titel": "Bereitschaft",
+       "ursache": "Der Wechselrichter wartet, etwa bei zu wenig Sonne.",
+       "schritt": "Nichts zu tun.",
+       "lage": "ok"
+      },
+      "11": {
+       "hersteller": "GridSync",
+       "titel": "Synchronisiert sich mit dem Netz",
+       "ursache": "Normale Phase vor dem Einspeisen.",
+       "schritt": "Nichts zu tun.",
+       "lage": "ok"
+      },
+      "12": {
+       "hersteller": "GridPreCheck",
+       "titel": "Netzvorprüfung",
+       "ursache": "Normale Phase vor dem Einspeisen.",
+       "schritt": "Nichts zu tun.",
+       "lage": "ok"
+      },
+      "13": {
+       "hersteller": "GridSwitchOff",
+       "titel": "Vom Netz getrennt",
+       "ursache": "Der Wechselrichter hat sich vom Netz getrennt, etwa wegen Netzfehlers.",
+       "schritt": "Prüfen, ob Netzspannung anliegt. Der Wechselrichter startet danach von selbst.",
+       "lage": "hinweis"
+      },
+      "14": {
+       "hersteller": "Overheating",
+       "titel": "Zu heiß",
+       "ursache": "Der Wechselrichter ist überhitzt.",
+       "schritt": "Lüftungswege und Kühlflächen freihalten und reinigen.",
+       "lage": "stoerung"
+      },
+      "15": {
+       "hersteller": "Shutdown",
+       "titel": "Fährt herunter",
+       "ursache": "Der Wechselrichter fährt herunter, zum Beispiel abends.",
+       "schritt": "Nichts zu tun.",
+       "lage": "ok"
+      },
+      "16": {
+       "hersteller": "ImproperDcVoltage",
+       "titel": "Gleichspannung unpassend",
+       "ursache": "Die Spannung der Module passt nicht zum Betrieb.",
+       "schritt": "Den Installationsbetrieb Strings und Verkabelung prüfen lassen.",
+       "lage": "stoerung"
+      },
+      "17": {
+       "hersteller": "ESB",
+       "titel": "Notstrom-Sonderzustand (ESB)",
+       "ursache": "Der Wechselrichter meldet den Sonderzustand ESB.",
+       "schritt": "Bleibt es, den Installationsbetrieb rufen.",
+       "lage": "hinweis"
+      }
+     }
+    }
+   }
+  },
+  "kaco": {
+   "herkunft": "Keine öffentliche Beschreibung der Fehlerbits der KACO-HTTP-Schnittstelle gefunden; die Codes zeigen deshalb nur die Nummer. Nachtragen, sobald KACO die Modbus-Beschreibung liefert.",
+   "woerter": {
+    "error": {
+     "art": "bit",
+     "anzeige": "Fehler",
+     "codes": {}
+    }
+   }
+  },
+  "huawei": {
+   "herkunft": "Huawei Solar Inverter Modbus Interface Definitions V3.0 (2023-01-17) und SUN2000MB V200R023C10 (2024-02-01): Register 32008-32010 (Alarm 1-3) und 32089 (Gerätestatus) sind dort mit Adresse und Typ, ihre Bedeutungen aber nur als Verweis auf Beiblätter geführt, die nicht Teil der Dokumente sind. Daher ohne Klartext, nur Code.",
+   "woerter": {
+    "alarm-1": {
+     "art": "bit",
+     "anzeige": "Alarm 1",
+     "codes": {}
+    },
+    "alarm-2": {
+     "art": "bit",
+     "anzeige": "Alarm 2",
+     "codes": {}
+    },
+    "alarm-3": {
+     "art": "bit",
+     "anzeige": "Alarm 3",
+     "codes": {}
+    },
+    "device-status": {
+     "art": "zustand",
+     "anzeige": "Gerätestatus",
+     "codes": {}
+    }
+   }
+  }
+ }
+}
