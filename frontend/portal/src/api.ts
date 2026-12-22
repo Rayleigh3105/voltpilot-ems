@@ -9311,6 +9311,31 @@ export async function zustellwegAbmelden(token: string): Promise<ZustellwegAbmel
   return 'abgemeldet';
 }
 
+/**
+ * Ein externer Empfänger einer Überwachung bestätigt seine Adresse über den Link aus der Mail
+ * (MeldungenController#externenEmpfaengerBestaetigen, Entscheid 11B). Er hat kein Portal-Konto - darum wie
+ * `zustellwegBestaetigen` ohne request(). 410 fasst ungültig, abgelaufen und schon verwendet zusammen.
+ */
+export async function externenEmpfaengerBestaetigen(token: string): Promise<ZustellwegBestaetigungsErgebnis> {
+  const res = await fetch(
+    `${API_BASE}/api/v1/meldungen/externe-empfaenger/bestaetigen?token=${encodeURIComponent(token)}`,
+  );
+  if (res.status === 410) return 'abgelaufen';
+  if (!res.ok) throw new ApiError(res.status, 'Die Bestätigung ist zurzeit nicht möglich.');
+  return 'bestaetigt';
+}
+
+/**
+ * „Abbestellen" aus einer Meldungs-Mail an einen externen Empfänger (MeldungenController#externenEmpfaengerAbbestellen,
+ * Entscheid 11B), ohne Anmeldung. Der Server antwortet auch auf einen schon abbestellten Link mit 200.
+ */
+export async function externenEmpfaengerAbbestellen(token: string): Promise<void> {
+  const res = await fetch(
+    `${API_BASE}/api/v1/meldungen/externe-empfaenger/abbestellen?token=${encodeURIComponent(token)}`,
+  );
+  if (!res.ok) throw new ApiError(res.status, 'Das Abbestellen ist zurzeit nicht möglich.');
+}
+
 export type { ProfileState, SiteProfile, SiteProfiles } from './profiles';
 export type {
   CockpitLayoutDocument,

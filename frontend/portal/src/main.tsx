@@ -19,7 +19,14 @@ import { BOOT_TIMEOUT_MS, BootTimeoutError, bootOutcome, withTimeout } from './b
 import { BootErrorBoundary, BootSplash } from './components/Boot';
 import { initInstallApp } from './installApp';
 import { koppelEmpfang, koppelLinkAnnehmen } from './koppelLink';
-import { isRegisterRoute, zustellwegAbmeldenToken, zustellwegBestaetigenToken } from './nav';
+import {
+  externerEmpfaengerAbbestellenToken,
+  externerEmpfaengerBestaetigenToken,
+  isRegisterRoute,
+  istMailLink,
+  zustellwegAbmeldenToken,
+  zustellwegBestaetigenToken,
+} from './nav';
 import { registerServiceWorker } from './serviceWorker';
 
 // Die Bestätigungsseite braucht nur, wer den Link aus der Mail öffnet - ein Lazy-Stück, nicht Teil des
@@ -29,6 +36,12 @@ const ZustellwegBestaetigenScreen = lazy(() =>
 );
 const ZustellwegAbmeldenScreen = lazy(() =>
   import('./components/ZustellwegAbmeldenScreen').then((m) => ({ default: m.ZustellwegAbmeldenScreen })),
+);
+const ExternerEmpfaengerBestaetigenScreen = lazy(() =>
+  import('./components/ExternerEmpfaengerScreen').then((m) => ({ default: m.ExternerEmpfaengerBestaetigenScreen })),
+);
+const ExternerEmpfaengerAbbestellenScreen = lazy(() =>
+  import('./components/ExternerEmpfaengerScreen').then((m) => ({ default: m.ExternerEmpfaengerAbbestellenScreen })),
 );
 
 // App-Hülle. Beides läuft VOR dem Auth-Bootstrap, weil beides von ihm
@@ -99,8 +112,12 @@ const zustellwegToken = zustellwegBestaetigenToken();
 // (`sessionStorage`). Vor der App angemeldet, also vor ihren `hashchange`-Hörern - die sehen den Link nie.
 // Kunden-Alarmierung P2 (KA-1 A): „Abmelden" unter jeder Mail - derselbe Weg ohne Anmeldung.
 const abmeldenToken = zustellwegAbmeldenToken();
+// Alerting Scheibe 6 (Entscheid 11B): die Links aus den Mails an einen externen Empfänger einer Überwachung. Er hat
+// kein Portal-Konto und käme über die Anmeldung nie hinaus - darum ebenfalls vor `initAuth()`.
+const externBestaetigenToken = externerEmpfaengerBestaetigenToken();
+const externAbbestellenToken = externerEmpfaengerAbbestellenToken();
 window.addEventListener('hashchange', (e) => {
-  if (!zustellwegBestaetigenToken() && !zustellwegAbmeldenToken()) return;
+  if (!istMailLink()) return;
   e.stopImmediatePropagation();
   window.location.reload();
 });
@@ -114,6 +131,18 @@ if (zustellwegToken) {
   render(
     <Suspense fallback={<BootSplash />}>
       <ZustellwegAbmeldenScreen token={abmeldenToken} />
+    </Suspense>,
+  );
+} else if (externBestaetigenToken) {
+  render(
+    <Suspense fallback={<BootSplash />}>
+      <ExternerEmpfaengerBestaetigenScreen token={externBestaetigenToken} />
+    </Suspense>,
+  );
+} else if (externAbbestellenToken) {
+  render(
+    <Suspense fallback={<BootSplash />}>
+      <ExternerEmpfaengerAbbestellenScreen token={externAbbestellenToken} />
     </Suspense>,
   );
 } else {

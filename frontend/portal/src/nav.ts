@@ -795,7 +795,7 @@ export function isRegisterRoute(): boolean {
  * Token fehlt.
  */
 export function zustellwegBestaetigenToken(): string | null {
-  return zustellwegLinkToken('zustellweg/bestaetigen');
+  return mailLinkToken('zustellweg/bestaetigen');
 }
 
 /**
@@ -803,10 +803,33 @@ export function zustellwegBestaetigenToken(): string | null {
  * Bestätigungs-Link ohne Anmeldung, darum ebenfalls vor `initAuth()` in `main.tsx` abgefangen.
  */
 export function zustellwegAbmeldenToken(): string | null {
-  return zustellwegLinkToken('zustellweg/abmelden');
+  return mailLinkToken('zustellweg/abmelden');
 }
 
-function zustellwegLinkToken(route: string): string | null {
+/**
+ * Die zwei Links aus den Mails an einen externen Empfänger einer Überwachung (Alerting Scheibe 6, Entscheid 11B;
+ * gebaut in `ExterneEmpfaengerService`): Bestätigen und Abbestellen. Ein externer Empfänger hat kein Portal-Konto -
+ * beide Seiten rendern darum vor `initAuth()` in `main.tsx`, wie die Zustellweg-Links.
+ */
+export function externerEmpfaengerBestaetigenToken(): string | null {
+  return mailLinkToken('ueberwachungen/externe-empfaenger/bestaetigen');
+}
+
+export function externerEmpfaengerAbbestellenToken(): string | null {
+  return mailLinkToken('ueberwachungen/externe-empfaenger/abbestellen');
+}
+
+/** Nennt der Hash einen der Mail-Links, die ohne Anmeldung vor `initAuth()` rendern? */
+export function istMailLink(): boolean {
+  return (
+    zustellwegBestaetigenToken() !== null ||
+    zustellwegAbmeldenToken() !== null ||
+    externerEmpfaengerBestaetigenToken() !== null ||
+    externerEmpfaengerAbbestellenToken() !== null
+  );
+}
+
+function mailLinkToken(route: string): string | null {
   const [pfad, ...rest] = window.location.hash.replace(/^#\/?/, '').split('?');
   if (pfad !== route) return null;
   return new URLSearchParams(rest.join('?')).get('token')?.trim() || null;

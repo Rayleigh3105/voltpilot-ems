@@ -66,10 +66,12 @@ export type BootOutcome =
  * auto-redirects (the redirect could not succeed and would hide the German
  * "zu viele Versuche" explanation behind a Keycloak page).
  *
- * NOTE: the confirmation-mail link (`#/zustellweg/bestaetigen?token=...`) is
- * NOT a case here - main.tsx short-circuits to its own screen BEFORE calling
- * initAuth() at all, so that an unreachable/slow Keycloak can never block a
- * link whose own API endpoint takes no login in the first place.
+ * NOTE: the links from notification mails (`nav.istMailLink`: confirming and
+ * unsubscribing a delivery route, and the same for an external recipient of an
+ * Überwachung) are NOT a case here - main.tsx short-circuits to their own
+ * screens BEFORE calling initAuth() at all, so that an unreachable/slow
+ * Keycloak can never block a link whose own API endpoint takes no login in the
+ * first place.
  */
 export function bootOutcome(input: {
   authenticated: boolean;

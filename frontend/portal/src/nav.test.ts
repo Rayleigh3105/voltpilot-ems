@@ -62,6 +62,9 @@ import {
   standortAufbauHash,
   zustellwegAbmeldenToken,
   zustellwegBestaetigenToken,
+  externerEmpfaengerAbbestellenToken,
+  externerEmpfaengerBestaetigenToken,
+  istMailLink,
 } from './nav';
 import { anlageSidebar } from './ebenenNav';
 import { sprungziel } from './uemsOberflaechen';
@@ -977,5 +980,31 @@ describe('zustellwegAbmeldenToken', () => {
     expect(zustellwegAbmeldenToken()).toBeNull();
     window.location.hash = '#/zustellweg/abmelden';
     expect(zustellwegAbmeldenToken()).toBeNull();
+  });
+});
+
+// Die Links aus den Mails an einen externen Empfänger einer Überwachung (ExterneEmpfaengerService, Entscheid 11B): er
+// hat kein Portal-Konto, beide Routen müssen den Token also vor dem Auth-Bootstrap lesen.
+describe('externerEmpfaengerBestaetigenToken / externerEmpfaengerAbbestellenToken', () => {
+  it('liest den Token aus der Link-Adresse der Mail, jeder nur auf seiner Route', () => {
+    window.location.hash = '#/ueberwachungen/externe-empfaenger/bestaetigen?token=Vr3xQ9kTz2mLp8sW';
+    expect(externerEmpfaengerBestaetigenToken()).toBe('Vr3xQ9kTz2mLp8sW');
+    expect(externerEmpfaengerAbbestellenToken()).toBeNull();
+    expect(istMailLink()).toBe(true);
+
+    window.location.hash = '#/ueberwachungen/externe-empfaenger/abbestellen?token=Hn4pW8qZc2xLm7sD';
+    expect(externerEmpfaengerAbbestellenToken()).toBe('Hn4pW8qZc2xLm7sD');
+    expect(externerEmpfaengerBestaetigenToken()).toBeNull();
+    expect(istMailLink()).toBe(true);
+  });
+
+  it('ist null ohne Token und auf jeder anderen Route', () => {
+    window.location.hash = '#/ueberwachungen/externe-empfaenger/bestaetigen?token=';
+    expect(externerEmpfaengerBestaetigenToken()).toBeNull();
+    window.location.hash = '#/ueberwachungen/externe-empfaenger/abbestellen';
+    expect(externerEmpfaengerAbbestellenToken()).toBeNull();
+    window.location.hash = '#/meldungen?reiter=einstellen';
+    expect(externerEmpfaengerBestaetigenToken()).toBeNull();
+    expect(istMailLink()).toBe(false);
   });
 });
