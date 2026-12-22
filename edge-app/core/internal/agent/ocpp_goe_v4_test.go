@@ -113,11 +113,11 @@ func TestAGoeV4OnBothBoxTypesIsNotSetUpOverAndOverAgain(t *testing.T) {
 	}
 }
 
-// A go-e that is charging gets its limit written when it changes and when the
-// last write runs short of validity - not on every 20 s tick and every
-// MeterValues (S4: about 550 identical writes an hour). The dead man's switch
-// stays: the profile is still refreshed well inside its 120 s.
-func TestAnUnchangedLimitIsNotWrittenOnEveryTick(t *testing.T) {
+// A go-e that is charging gets its limit written on every 20 s tick, but a pass
+// woken by a change signal (every MeterValues) writes only a changed limit or
+// one running short (S4: about 550 identical writes an hour). The dead man's
+// switch stays: the tick refreshes well inside the profile's 120 s.
+func TestAnUnchangedLimitIsNotWrittenOnEveryChangePass(t *testing.T) {
 	for _, art := range []string{geraetesuche.BoxArtEdgeLight, geraetesuche.BoxArtEdgeIndustrie} {
 		t.Run(art, func(t *testing.T) {
 			a, st := goeRigWith(t, false, func(c *config.Config) { c.BoxArt = art }, ocppsim.GoEV4("GOE"))

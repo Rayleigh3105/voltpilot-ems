@@ -141,8 +141,9 @@ type Server struct {
 	// station holds, so the first set-up takes the stack again.
 	stackOwned map[string]stackOwnership
 	// txSent remembers per connector ("<id>#<connector>") the live profile the
-	// station last accepted, so an unchanged one is not written again until
-	// its remaining validity runs short (ApplyLimitPhases).
+	// station last accepted, so a pass between executor ticks does not write
+	// an unchanged one while its validity lasts; a tick always writes
+	// (WithRefresh, ApplyLimitPhases).
 	txSent map[string]txSent
 	// compositeUnsupported remembers per station the firmware identity (see
 	// bootIdentity) that answered GetCompositeSchedule with NotImplemented. A

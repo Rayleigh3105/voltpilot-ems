@@ -25,10 +25,10 @@ OCPP-Vokabular — sie ist bewusst duenn.
   Bewusst pessimistisch: ein nicht belegter Stecker an einer toten Saeule
   reserviert Leistung, die er nicht braucht, und das ist die richtige
   Richtung, in der man falsch liegt.
-- **⚠ Eine unveraenderte Grenze wird nur NACH BEDARF neu geschrieben.** Der
+- **⚠ Jeder 20-s-Takt schreibt die Grenze neu, Durchgaenge dazwischen nur bei Bedarf.** Der
   Executor ruft `ApplyLimitPhases` jeden Takt (20 s) auf, geschrieben wird,
   wenn sich das Profil aendert, nach einem Neuverbinden, nach einem Fehler oder
-  bei jedem 20-s-Takt (`csms.WithRefresh`) oder wenn
+  bei jedem 20-s-Takt (`csms.WithRefresh`, auch unveraendert) oder wenn
   nur noch `txRefreshMargin` (100 s von 120 s) uebrig ist; Durchgaenge durch
   MeterValues-Signale zwischen den Takten schreiben nur Aenderungen (go-e: vorher
   rund 550 gleiche Schreibvorgaenge je Stunde). Es ist der SCHREIBVORGANG, der den

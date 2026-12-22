@@ -9,7 +9,7 @@ import "math"
 //
 // The idea is the OCPP-native dead man's switch (Konzept §3.1): every station
 // permanently stores a TxDefaultProfile. The box's live allocation rides a
-// TxProfile with a short duration, rewritten when it changes or runs short. If the box
+// TxProfile with a short duration, rewritten on every executor tick (20 s); passes between ticks write only changes or when little validity is left. If the box
 // dies, the TxProfile expires and each station falls back to its stored
 // default ON ITS OWN — nothing of ours has to work for that.
 //

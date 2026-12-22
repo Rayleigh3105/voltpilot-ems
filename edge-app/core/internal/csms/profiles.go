@@ -18,7 +18,7 @@ import (
 //	ChargePointMaxProfile  — a permanent hard cap for the whole station
 //	TxDefaultProfile       — a permanent, SAFE per-connector default
 //	TxProfile              — the LIVE allocation, with a SHORT duration,
-//	                         rewritten when it changes or runs short
+//	                         rewritten on every executor tick (20 s); passes between ticks write only changes or when little validity is left
 //
 // If the box dies, the TxProfile expires ON THE STATION and it falls back to
 // the TxDefaultProfile all by itself. Nothing of ours has to work for that —
