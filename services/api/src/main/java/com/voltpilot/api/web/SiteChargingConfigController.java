@@ -195,6 +195,7 @@ public class SiteChargingConfigController {
      */
     @PutMapping("/charging-config/charge-points/{chargePointId}/wiring")
     @Recht(value = "ladepunkt.anbinden", ziel = RechtZiel.ANLAGE)
+    @ModulZiel(ZielArt.WALLBOX)
     public ChargingConfigDto setWiring(@PathVariable UUID siteId, @PathVariable String chargePointId,
             @Valid @RequestBody WiringRequest req, @AuthenticationPrincipal Jwt caller) {
         return service.setWiring(siteId, chargePointId, req.spec(),
