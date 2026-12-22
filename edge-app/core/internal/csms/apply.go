@@ -27,10 +27,18 @@ func (s *Server) onConnect(id string) {
 	now := s.opts.Now()
 	s.mu.Lock()
 	c, ok := s.chargers[id]
+	// Decided in the critical section that marks the station connected: a
+	// SetMeasurementConfiguration that stores its desired state after this
+	// point already finds the station connected and reconciles it itself.
+	// Deciding any later would send the same keys a second time, and that
+	// second reconcile reports the station incompatible when it leaves
+	// before the readback.
+	reconcile := false
 	if ok {
 		c.Connected = true
 		c.ConnectedAt = now
 		c.LastSeen = now
+		reconcile = s.measurementDesired.Revision > 0
 	}
 	s.mu.Unlock()
 	if !ok {
@@ -39,7 +47,9 @@ func (s *Server) onConnect(id string) {
 	s.log.Info("Ladesäule verbunden", "charge_point_id", id)
 	s.journal.RecordConnection(id, "Connected", now)
 	s.notifyChanged()
-	s.reconcileMeasurementConfigurationAsync()
+	if reconcile {
+		s.reconcileMeasurementConfigurationAsync()
+	}
 }
 
 // onDisconnect records the loss of a station's websocket.

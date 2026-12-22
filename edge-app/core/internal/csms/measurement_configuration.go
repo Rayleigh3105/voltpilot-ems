@@ -126,12 +126,6 @@ func (s *Server) SetMeasurementConfiguration(ctx context.Context, desired Measur
 }
 
 func (s *Server) reconcileMeasurementConfigurationAsync() {
-	s.mu.Lock()
-	hasDesired := s.measurementDesired.Revision > 0
-	s.mu.Unlock()
-	if !hasDesired {
-		return
-	}
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
