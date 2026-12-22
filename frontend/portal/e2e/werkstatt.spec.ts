@@ -78,8 +78,9 @@ for (const breite of [1440, 390, 375]) {
     await page.screenshot({ path: test.info().outputPath(`werkstatt-uebersicht-${breite}.png`), fullPage: true });
 
     await liste.getByRole('button', { name: 'edge-5t2dcy6' }).click();
-    await expect(page).toHaveURL(/#\/werkstatt\?box=edge-5t2dcy6$/);
+    await expect(page).toHaveURL(/#\/plattform\/geraete\/edge-5t2dcy6\/einrichtung\?von=werkstatt$/);
     const detail = page.getByTestId('ws-detail');
+    await expect(detail).toBeVisible();
     await expect(page.getByTestId('ws-boxen')).toHaveCount(0);
     await expect(detail.getByTestId('ws-stand')).toHaveText('abgenommen');
     if (breite <= 720) {
@@ -132,13 +133,13 @@ for (const breite of [1440, 390, 375]) {
     await passt(page);
     await page.screenshot({ path: test.info().outputPath(`werkstatt-box-${breite}.png`), fullPage: true });
 
-    await detail.getByTestId('ws-zurueck').click();
+    await page.getByTestId('akte-zurueck').click();
     await expect(page.getByTestId('ws-boxen')).toBeVisible();
     await liste.getByRole('button', { name: 'edge-p3n8rv4' }).click();
     await expect(page.getByTestId('ws-grund')).toContainText('kein Handshake an wg_wartung');
     await expect(page.getByTestId('ws-bindung')).toContainText('noch kein Tunnel-SchlÃ¼ssel hinterlegt');
     await page.screenshot({ path: test.info().outputPath(`werkstatt-box-problem-${breite}.png`), fullPage: true });
-    await page.getByTestId('ws-zurueck').click();
+    await page.getByTestId('akte-zurueck').click();
 
     await page.getByTestId('ws-zur-werkbank').click();
     await expect(page.getByTestId('wsb')).toHaveAttribute('data-bildschirm', 'start');
@@ -270,7 +271,7 @@ test('Einrichtungs-Detailseite: der 3MF-Download holt GENAU die Box-Druckdatei Ã
       body: inhalt,
     });
   });
-  await geheZurWerkstatt(page, '/e2e/werkstatt.html#/werkstatt?box=edge-5t2dcy6');
+  await geheZurWerkstatt(page, '/e2e/werkstatt.html#/plattform/geraete/edge-5t2dcy6/einrichtung?von=werkstatt');
   const karte = page.getByTestId('ws-gehaeuse');
   await expect(karte.getByTestId('ws-gehaeuse-hinweis')).toHaveCount(0);
   const [download] = await Promise.all([
@@ -307,7 +308,7 @@ for (const z of [
         body: inhalt,
       });
     });
-    await geheZurWerkstatt(page, '/e2e/werkstatt.html#/werkstatt?box=edge-5t2dcy6');
+    await geheZurWerkstatt(page, '/e2e/werkstatt.html#/plattform/geraete/edge-5t2dcy6/einrichtung?von=werkstatt');
     const karte = page.getByTestId('ws-zubehoer');
     const [download] = await Promise.all([
       page.waitForEvent('download'),

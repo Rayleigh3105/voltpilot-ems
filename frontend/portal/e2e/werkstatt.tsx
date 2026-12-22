@@ -12,16 +12,13 @@
  * („Beim Kunden“), jede andere Box holt sie sich beim ersten Verbinden („Beim ersten Verbinden“).
  * Alle Referenzen, Schlüssel und Prüfsummen sind erfunden.
  */
-import { useState } from 'react';
 import ReactDOM from 'react-dom/client';
-import { AppShell } from '../src/shell/AppShell';
-import { GeraeteBereich } from '../src/pages/admin/GeraeteRegistryPage';
+import { WerkstattBuehne, akteStubs } from './werkstattBuehne';
 import { adminApi } from '../src/admin/adminApi';
 import { ApiError } from '../src/api';
 import { keycloak } from '../src/auth';
 import { type WerkstattBox } from '../src/werkstatt';
 import type { LaufStand, Loesung, SchrittBeleg, WerkstattAnsicht, WerkstattBetrieb, WerkstattDienst, WerkstattFreigabe, WerkstattLauf, WerkstattRegel, ZurSeite } from '../src/werkstattBank';
-import { type PageId } from '../src/nav';
 import '../designsystem/tokens/fonts.css';
 import '../designsystem/tokens/colors.css';
 import '../designsystem/tokens/typography.css';
@@ -248,6 +245,7 @@ function dienst(): WerkstattDienst {
   return { ansicht: a, gemeldetAm: new Date().toISOString(), dienstZeit: a.zeit, alterSekunden: 3, aktuell: true, laeufe, zurSeite };
 }
 
+Object.assign(adminApi, akteStubs);
 Object.assign(adminApi, {
   werkstattBoxen: async () => {
     const lb = ansicht().lauf?.box;
@@ -321,11 +319,4 @@ window.fetch = (input, init) => {
   return echtesFetch(input, init);
 };
 
-function Fixture() {
-  const [page, setPage] = useState<PageId>('werkstatt');
-  return <AppShell page={page} onNavigate={setPage} isAdmin showOverview={false} showAddAnlage={false}
-    counts={{ sites: 3, devices: 3 }} tenants={[]} tenantOverride={null} onTenantChange={() => {}}>
-    <GeraeteBereich page={page} onNavigate={(r) => setPage(typeof r === 'string' ? r : r.page)} />
-  </AppShell>;
-}
-ReactDOM.createRoot(document.getElementById('root')!).render(<Fixture />);
+ReactDOM.createRoot(document.getElementById('root')!).render(<WerkstattBuehne />);

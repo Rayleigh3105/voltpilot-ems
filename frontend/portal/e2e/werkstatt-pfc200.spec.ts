@@ -154,7 +154,7 @@ for (const breite of [1440, 375]) {
     await expect(page.getByTestId('ws-werkstatt-pfc200')).toContainText('PFC200: Edge Industrie 2026.11.0 · Firmware 04.08.09(30)');
     await passt(page);
 
-    await page.goto(`${BUEHNE}#/werkstatt?box=edge-k7m2xq3`);
+    await page.goto(`${BUEHNE}#/plattform/geraete/edge-k7m2xq3/einrichtung?von=werkstatt`);
     const seite = page.getByTestId('ws-detail');
     await expect(seite).toContainText('PFC200');
     await expect(page.getByTestId('ws-karte-schild')).toBeVisible();
