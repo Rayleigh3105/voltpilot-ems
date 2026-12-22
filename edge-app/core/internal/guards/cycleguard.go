@@ -19,11 +19,12 @@ package guards
 // reason_code vocabulary, cycle-guard extension) plus a German sentence for
 // the status surfaces ("wartet - Mindestpause").
 //
-// State is in-memory (last transition instants, a start counter per SITE-LOCAL
-// day, the last applied level). A reboot forgets it - deliberately: a guard
-// that cannot KNOW how long the device has been off must not invent a pause
-// (the no-fabricated-protection rule), so after a restart every axis starts
-// from a clean baseline.
+// State is in-memory (last transition instants, a start counter and the ON
+// time per plant day - Europe/Berlin, plantday.go - and the last applied
+// level). A reboot forgets it - deliberately: a guard that cannot KNOW how
+// long the device has been off must not invent a pause (the
+// no-fabricated-protection rule), so after a restart every axis starts from a
+// clean baseline.
 
 import (
 	"math"
@@ -77,7 +78,7 @@ type CycleState struct {
 	On bool
 	// Hold is the active intervention, nil when the last decision passed.
 	Hold *CycleHold
-	// StartsToday counts commanded starts in the current site-local day.
+	// StartsToday counts commanded starts in the current plant day.
 	StartsToday int
 	// RuntimeTodaySeconds is the accumulated commanded ON time today.
 	RuntimeTodaySeconds int
@@ -104,12 +105,12 @@ type CycleGuard struct {
 	lastHold *CycleHold
 }
 
-// NewCycleGuard builds a guard with the given limits. loc is the site-local
-// timezone for the per-day start budget (nil = time.Local; v1 pins site time
-// to the device clock, which is Europe/Berlin on the fleet).
+// NewCycleGuard builds a guard with the given limits. loc is the zone of the
+// day the start budget and the ON time count in; nil = the plant's day,
+// Europe/Berlin - never the device clock (plantday.go).
 func NewCycleGuard(limits CycleLimits, loc *time.Location) *CycleGuard {
 	if loc == nil {
-		loc = time.Local
+		loc = plantLocation
 	}
 	return &CycleGuard{limits: sanitizeCycleLimits(limits), loc: loc}
 }

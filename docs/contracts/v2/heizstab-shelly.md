@@ -115,6 +115,7 @@ Zu `consumers.{id}` kommt additiv `stage` hinzu:
 - `at`: Zeitpunkt der Lesung
 
 Das ist der Beleg, mit dem das Ledger die Energie aus den kW der **bestätigten** Stufe rechnet statt aus Nennleistung × Zeit. Die Cloud schreibt dafür je Herzschlag die Laufzeit-Differenz der Box × kW der zuvor gemeldeten Stufe fort (`consumer_runtime_status.stufe_energie_kwh_heute`); fällt der Laufzeit-Zähler der Box, beginnt ein neuer Tag.
+Die Box zählt diese Laufzeit (`runtime_seconds_today`) im Tag der Anlage, Europe/Berlin, nie in der Zone ihrer Uhr ([Tag der Anlage](../../edge-runtime.md#ausführung)): der Zähler fällt um Mitternacht Berlin auf 0, außerdem bei jedem Programmstart der Box, weil er nur im Speicher liegt.
 
 Ein sichtbarer Wechsel in diesem Block (Zustand, `confirmed`, Stufe oder eine beginnende/endende Abweichung) schickt den Herzschlag sofort, statt auf den nächsten Takt zu warten.
 Das gilt für jeden über `consumerControlLoop` geschalteten Verbraucher, nicht nur den Heizstab (`agent/consumer_status_kick.go`, derselbe Wächter wie bei den Ladepunkten, [Stufe 3](../../agents/edge/stufe-3-der-herzschlag-traegt-die-ladepu.md)).

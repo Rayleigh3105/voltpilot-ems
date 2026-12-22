@@ -19,6 +19,11 @@ flowchart TD
 
 Nicht jede Quelle darf jede Priorität beanspruchen. Der normale Entitätsflow schreibt keine Register am Arbiter vorbei. Explizite generische Modbus-Knoten sind die gesonderte [Governance-Ausnahme](contracts/v2/flow-graph.md#katalogausnahmen), kein automatisch zertifizierter Steuerpfad. Verbindliche Reihenfolge und Ausnahmen stehen in [Arbitration](contracts/v2/edge-desired-arbitration.md) und [Ausführungsverantwortung](contracts/v2/plan-execution-ownership.md).
 
+**Tag der Anlage.** Die Cloud rechnet Tage in Europe/Berlin; ein Tageszähler der Box, den sie liest, zählt im selben Tag.
+Die Uhr der Box taugt dafür nicht: kein Box-Programm bekommt ein `TZ`, und `/etc/localtime` fehlt oder ist UTC (Alpine der Docker-Box, OpenWrt der Mango, das BusyBox-Bild der Edge-Industrie-Proben); `time.Local` ist dort UTC.
+Ein solcher Zähler nimmt die Zone deshalb ausdrücklich, mit der eingebetteten Zonendatenbank (`time/tzdata`), so der Zyklen-Guard für Laufzeit und Starts je Verbraucher (`guards/plantday.go`) und der Anteilsverlust (`agent/anteil_verlust.go`).
+Beleg für den Zyklen-Guard auf jeder Box-Art: `edge-light/test/tageswechsel-probe.sh`.
+
 ## Messwerte
 
 Die Standortbilanz wird in dieser Reihenfolge gebildet: frische PV-Quellen addieren, frischen Standort-Netzzähler gegenüber dem primären Wechselrichter bevorzugen, gemessene Batterieleistung übernehmen und Hauslast ableiten:
@@ -125,6 +130,7 @@ Web `8484`, Node-RED-Editor `1881` und OCPP `8887` gehören ins Kundennetz. Der 
 - `test/e2e-compose.sh`: vollständiger Simulatorpfad.
 - `test/e2e-ocpp.sh`: OCPP-Protokoll, Budget und Ausfallverhalten.
 - `test/e2e-ocpp-industrie.sh`: OCPP-Probe für Edge Industrie (verbinden, einrichten, begrenzen, rücklesen, wieder verbinden) gegen eine simulierte Ladesäule.
+- `edge-light/test/tageswechsel-probe.sh`: Tageswechsel der Verbraucher-Zähler um Mitternacht Berlin auf jeder Box-Art (mipsle in OpenWrt 25.12.5, ARMv7 in BusyBox, Docker-Box in Alpine), ohne Zonendatenbank des Geräts.
 - [OTA-Soak](../edge-app/test/ota-soak/README.md): unterbrochene Updates und Rücknahme.
 
 Installationsregeln: [Edge-Deployment](../edge-app/DEPLOY.md). Signatur-/Updatepfad: [OTA](ota-autonomie.md).

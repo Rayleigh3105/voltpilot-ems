@@ -62,9 +62,10 @@ type Deps struct {
 	// OnDecision, when set, is nudged after a decision changed an entity's
 	// granted command (the agent re-runs the v1 setpoint path for the battery).
 	OnDecision func(entityID string)
-	// CycleLocation is the site-local timezone for the consumer cycle guard's
-	// per-day start budget (Verbrauchssteuerung §13.1). nil = time.Local (the
-	// device clock, which v1 pins to the site's own time).
+	// CycleLocation is the zone of the day the consumer cycle guard counts its
+	// start budget and ON time in (Verbrauchssteuerung §13.1). nil = the
+	// plant's day, Europe/Berlin (guards.NewCycleGuard), never the device
+	// clock.
 	CycleLocation *time.Location
 }
 

@@ -185,3 +185,60 @@ func TestOnOffWishWithoutALevelKeepsNaN(t *testing.T) {
 		t.Fatalf("a pure on/off wish must not grow a level: kw=%v", kw)
 	}
 }
+
+// The day counters belong to the plant's day, Europe/Berlin: the cloud keeps
+// runtime_seconds_today under it and starts stufe_energie_kwh_heute over when
+// this counter falls. The device clock does not decide it - on the boxes it is
+// UTC (no TZ, /etc/localtime missing or UTC), and the arbiter builds the
+// guard without a zone. So a guard without a zone, on a UTC device clock, must roll over at
+// Berlin midnight and not at UTC midnight, in winter and in summer time.
+func TestCycleGuardWithoutAZoneCountsTheBerlinDayOnAUTCDeviceClock(t *testing.T) {
+	deviceClock := time.Local
+	time.Local = time.UTC
+	t.Cleanup(func() { time.Local = deviceClock })
+
+	for _, tt := range []struct {
+		name string
+		// berlinMidnight is 00:00 Berlin time as a UTC instant, utcMidnight
+		// the UTC midnight that follows it within the same Berlin day.
+		berlinMidnight, utcMidnight time.Time
+		// runtimeAtUTCMidnight is the ON time from one minute after Berlin
+		// midnight to one minute after UTC midnight.
+		runtimeAtUTCMidnight int
+	}{
+		{"winter time (CET)", time.Date(2026, 12, 22, 23, 0, 0, 0, time.UTC),
+			time.Date(2026, 12, 23, 0, 0, 0, 0, time.UTC), 3600},
+		{"summer time (CEST)", time.Date(2026, 6, 30, 22, 0, 0, 0, time.UTC),
+			time.Date(2026, 7, 1, 0, 0, 0, 0, time.UTC), 7200},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			m := tt.berlinMidnight
+			g := NewCycleGuard(CycleLimits{MaxStartsPerDay: 1}, nil)
+
+			// The day's one start runs 20 minutes until 23:50 Berlin time.
+			if on, _, hold := g.Apply(m.Add(-30*time.Minute), true, math.NaN()); !on || hold != nil {
+				t.Fatalf("first start of the day refused: on=%v hold=%+v", on, hold)
+			}
+			g.Apply(m.Add(-10*time.Minute), false, math.NaN())
+			if on, _, hold := g.Apply(m.Add(-5*time.Minute), true, math.NaN()); on || hold == nil || hold.Code != CycleReasonMaxStarts {
+				t.Fatalf("second start before Berlin midnight must be held: on=%v hold=%+v", on, hold)
+			}
+			if st := g.State(m.Add(-time.Second)); st.StartsToday != 1 || st.RuntimeTodaySeconds != 1200 {
+				t.Fatalf("before Berlin midnight: starts=%d runtime=%d s, want 1 and 1200 s", st.StartsToday, st.RuntimeTodaySeconds)
+			}
+
+			// Berlin midnight: a new day with a fresh budget.
+			if st := g.State(m.Add(30 * time.Second)); st.StartsToday != 0 || st.RuntimeTodaySeconds != 0 {
+				t.Fatalf("after Berlin midnight: starts=%d runtime=%d s, want 0 and 0 s", st.StartsToday, st.RuntimeTodaySeconds)
+			}
+			if on, _, hold := g.Apply(m.Add(time.Minute), true, math.NaN()); !on || hold != nil {
+				t.Fatalf("first start of the new Berlin day refused: on=%v hold=%+v", on, hold)
+			}
+
+			// UTC midnight later in the same Berlin day changes nothing.
+			if st := g.State(tt.utcMidnight.Add(time.Minute)); st.StartsToday != 1 || st.RuntimeTodaySeconds != tt.runtimeAtUTCMidnight {
+				t.Fatalf("after UTC midnight: starts=%d runtime=%d s, want 1 and %d s", st.StartsToday, st.RuntimeTodaySeconds, tt.runtimeAtUTCMidnight)
+			}
+		})
+	}
+}
