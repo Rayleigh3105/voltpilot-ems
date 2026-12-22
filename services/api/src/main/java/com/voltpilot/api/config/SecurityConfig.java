@@ -142,6 +142,14 @@ public class SecurityConfig {
                 // Schlüssel des Weges ist der Nachweis; die Wirkung ist nur
                 // „Weg abschalten“ (ZustellwegController#abmelden).
                 .requestMatchers(HttpMethod.POST, "/api/v1/zustellwege/abmelden").permitAll()
+                // Alerting Scheibe 6 (Entscheid 11B): ein externer Meldungs-Empfänger
+                // hat KEIN Portal-Konto, seine Links aus der Mail kommen nie mit
+                // einer Anmeldung. Nachweis ist allein der Token: zum Bestätigen
+                // einmalig und nach zwei Tagen abgelaufen, zum Abbestellen fest und
+                // nur „abschalten“ (ExterneEmpfaengerRepository). EXAKTE Pfade, nur
+                // GET; die Verwaltung der Empfänger im selben Baum bleibt angemeldet.
+                .requestMatchers(HttpMethod.GET, "/api/v1/meldungen/externe-empfaenger/bestaetigen",
+                        "/api/v1/meldungen/externe-empfaenger/abbestellen").permitAll()
                 // Alerting Scheibe 6: Telegram selbst ruft den Update-Webhook auf,
                 // ohne jedes Benutzer-Token - die Absicherung ist Telegrams eigener
                 // secret_token-Header, den TelegramWebhookController zeitkonstant

@@ -10,6 +10,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.voltpilot.api.TestDatenbank;
 import com.voltpilot.api.admin.KeycloakAdminClient;
 import com.voltpilot.api.config.KeycloakRealmRoleConverter;
+import com.voltpilot.api.tenant.TenantContext;
+import com.voltpilot.api.versand.BestaetigungsToken;
 import com.voltpilot.api.zugriff.ZugriffKontextLader;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
@@ -48,6 +50,8 @@ import org.testcontainers.junit.jupiter.Testcontainers;
  *   <li><b>Sichtbar, aber ohne Recht</b> (Leserin am Standort der Regel): 403 {@code recht_fehlt}.</li>
  *   <li><b>Die Plattform im Mandantensprung</b> (Zugang {@code umschalter}): 200 wie der Kundenadministrator —
  *       {@code RechtPruefung.aufrufer()} ist dort sein Recht (Auftrag vom 29.10.2026), nicht mehr leer (403).</li>
+ *   <li><b>Die Links aus den Mails</b> an einen externen Empfänger (Bestätigen, Abbestellen) wirken ohne Anmeldung;
+ *       nur diese zwei GETs sind offen.</li>
  * </ul>
  *
  * <p>Die Route gab es vor UEMS AP-03 IP-4 nicht, und ihr Dienst spricht sein Urteil über den Aufrufer selbst
@@ -65,6 +69,10 @@ public class ExterneEmpfaengerApiTest {
     /** Der Aufruf, den {@code ZugriffZaunApiTest} als Probe dieser Route nennt (wörtlich, er sucht ihn hier). */
     public static final String PROBE =
             "/api/v1/meldungen/regeln/0a1e0000-0000-4000-8000-00000000e301/externe-empfaenger";
+
+    /** Die beiden Links aus den Mails an einen externen Empfänger (ohne Anmeldung). */
+    private static final String BESTAETIGEN = "/api/v1/meldungen/externe-empfaenger/bestaetigen";
+    private static final String ABBESTELLEN = "/api/v1/meldungen/externe-empfaenger/abbestellen";
 
     private static final String APP_USER = "voltpilot_app";
     private static final String APP_PW = "voltpilot_app_test_pw";
@@ -96,11 +104,13 @@ public class ExterneEmpfaengerApiTest {
     }
 
     @Autowired MockMvc mvc;
+    @Autowired ExterneEmpfaengerService externeEmpfaenger;
     @MockitoBean KeycloakAdminClient keycloak;
 
     // Die Welt entsteht einmal: REGEL ist eine feste Kennung (die Probe des Zauns).
     private static JdbcTemplate root;
     private static UUID tenant;
+    private static UUID werk;
     private static UUID fremdeRegel;
     private static UUID regelAnderswo;
 
@@ -117,6 +127,7 @@ public class ExterneEmpfaengerApiTest {
                 + "RETURNING id", UUID.class, tenant);
         UUID st1 = standort(tenant, unternehmen, "Werk Ahrenberg", "ST-1");
         UUID st2 = standort(tenant, unternehmen, "Lager Ostheim", "ST-2");
+        werk = st1;
         regel(REGEL, tenant, st1, "Netzbezug Halle 1");
         regelAnderswo = regel(UUID.randomUUID(), tenant, st2, "Netzbezug Lager");
         root.update("INSERT INTO ueberwachung_externer_empfaenger (tenant_id, ueberwachung_id, email, "
@@ -207,6 +218,97 @@ public class ExterneEmpfaengerApiTest {
         UUID id = UUID.fromString(JSON.readTree(koerper(a)).path("id").asText());
         assertThat(root.queryForObject("SELECT angelegt_von FROM ueberwachung WHERE id = ?", String.class, id))
                 .isEqualTo("betrieb-voss");
+    }
+
+    /**
+     * Ein externer Empfänger hat kein Portal-Konto: der Link aus der Bestätigungs-Mail und der Abbestellen-Link aus
+     * jeder Meldungs-Mail wirken ohne Anmeldung. Ohne die Freigabe in {@code SecurityConfig} antworten beide mit 401,
+     * der Empfänger bleibt unbestätigt und bekommt nie eine Meldung. Die Tokens kommen aus den Mails selbst, so wie
+     * der Empfänger sie erhält.
+     */
+    @Test
+    void derExterneEmpfaengerBestaetigtUndBestelltAbMitDenLinksAusSeinenMailsOhneAnmeldung() throws Exception {
+        UUID regel = regel(UUID.randomUUID(), tenant, werk, "Netzbezug Halle 2");
+        String adresse = "service@elektro-kaiser.example";
+        MvcResult eingetragen = ruf(post(pfad(regel)).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":\"" + adresse + "\"}"), konto("jw"));
+        assertThat(eingetragen.getResponse().getStatus()).as(koerper(eingetragen)).isEqualTo(201);
+
+        String bestaetigen = linkToken(mail(adresse, "externe_empfaenger_bestaetigung"),
+                "/#/ueberwachungen/externe-empfaenger/bestaetigen?token=");
+        MvcResult bestaetigt = anonym(get(BESTAETIGEN).param("token", bestaetigen));
+        assertThat(bestaetigt.getResponse().getStatus()).as(koerper(bestaetigt)).isEqualTo(200);
+        assertThat(empfaengerGilt(adresse, "bestaetigt_am IS NOT NULL AND aktiv")).isTrue();
+        assertThat(anonym(get(BESTAETIGEN).param("token", bestaetigen)).getResponse().getStatus())
+                .as("der Bestätigungslink gilt nur einmal").isEqualTo(410);
+
+        meldungAusloesen(regel);
+        String abbestellen = linkToken(mail(adresse, "ausgeloest"),
+                "/#/ueberwachungen/externe-empfaenger/abbestellen?token=");
+        MvcResult abbestellt = anonym(get(ABBESTELLEN).param("token", abbestellen));
+        assertThat(abbestellt.getResponse().getStatus()).as(koerper(abbestellt)).isEqualTo(200);
+        assertThat(empfaengerGilt(adresse, "NOT aktiv AND abbestellt_am IS NOT NULL")).isTrue();
+        assertThat(anonym(get(ABBESTELLEN).param("token", abbestellen)).getResponse().getStatus())
+                .as("ein zweiter Klick auf Abbestellen ist kein Fehler").isEqualTo(200);
+
+        meldungAusloesen(regel);
+        assertThat(root.queryForObject("SELECT count(*) FROM benachrichtigung WHERE ziel = ? AND anlass = 'ausgeloest'",
+                Integer.class, adresse)).as("nach dem Abbestellen keine weitere Mail").isEqualTo(1);
+    }
+
+    @Test
+    void einAbgelaufenerOderUnbekannterBestaetigungslinkIst410UndBestaetigtNichts() throws Exception {
+        UUID regel = regel(UUID.randomUUID(), tenant, werk, "Netzbezug Halle 3");
+        String abgelaufen = BestaetigungsToken.erzeugen();
+        root.update("INSERT INTO ueberwachung_externer_empfaenger (tenant_id, ueberwachung_id, email, "
+                + "bestaetigung_token, bestaetigung_ablauf, bestaetigung_versandt_am, abbestellen_token, "
+                + "hinzugefuegt_von) VALUES (?, ?, 'pforte@kunststoffwerk.example', ?, now() - interval '1 minute', "
+                + "now() - interval '2 days 1 minute', ?, 'jw')", tenant, regel, abgelaufen,
+                BestaetigungsToken.erzeugen());
+
+        assertThat(anonym(get(BESTAETIGEN).param("token", abgelaufen)).getResponse().getStatus()).isEqualTo(410);
+        assertThat(empfaengerGilt("pforte@kunststoffwerk.example", "bestaetigt_am IS NULL")).isTrue();
+        assertThat(anonym(get(BESTAETIGEN).param("token", BestaetigungsToken.erzeugen())).getResponse().getStatus())
+                .isEqualTo(410);
+    }
+
+    /** Freigegeben sind nur die zwei GETs der Mail-Links; die Verwaltung der Empfänger bleibt hinter der Anmeldung. */
+    @Test
+    void ohneAnmeldungBleibtDieVerwaltungDerEmpfaengerZu() throws Exception {
+        assertThat(anonym(get(PROBE)).getResponse().getStatus()).isEqualTo(401);
+        assertThat(anonym(post(PROBE).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":\"fremd@example.test\"}")).getResponse().getStatus()).isEqualTo(401);
+        assertThat(anonym(post(BESTAETIGEN).param("token", "egal")).getResponse().getStatus()).isEqualTo(401);
+    }
+
+    /** Was die Überwachung bei einer Auslösung tut: die Mail an jeden bestätigten, aktiven externen Empfänger. */
+    private void meldungAusloesen(UUID regel) {
+        TenantContext.set(tenant);
+        try {
+            externeEmpfaenger.benachrichtigen(regel, UUID.randomUUID(), "Netzbezug Halle 2", Instant.now());
+        } finally {
+            TenantContext.clear();
+        }
+    }
+
+    private static String mail(String adresse, String anlass) {
+        return root.queryForObject("SELECT inhalt FROM benachrichtigung WHERE ziel = ? AND anlass = ?", String.class,
+                adresse, anlass);
+    }
+
+    private static String linkToken(String mail, String link) {
+        int start = mail.indexOf(link);
+        assertThat(start).as("Link " + link + " in der Mail:\n" + mail).isNotNegative();
+        return mail.substring(start + link.length()).split("\\s", 2)[0];
+    }
+
+    private static boolean empfaengerGilt(String adresse, String bedingung) {
+        return Boolean.TRUE.equals(root.queryForObject("SELECT EXISTS (SELECT 1 FROM ueberwachung_externer_empfaenger "
+                + "WHERE email = ? AND " + bedingung + ")", Boolean.class, adresse));
+    }
+
+    private MvcResult anonym(MockHttpServletRequestBuilder anfrage) throws Exception {
+        return mvc.perform(anfrage).andReturn();
     }
 
     private static UUID standort(UUID kunde, UUID unternehmen, String name, String kurzzeichen) {
