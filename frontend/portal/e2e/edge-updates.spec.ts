@@ -2,10 +2,9 @@ import { expect, test, type Page } from '@playwright/test';
 
 /**
  * Mobil-Durchgang Software (`vp-adminview-mobile-rework`): die Seite war
- * schon vor diesem Auftrag kompakt (zwei dichte Linien-Karten, „Verlauf"
- * schon als natives `<details>` zu) - dieser Lauf belegt nur, dass das bei
- * 390/1440 px so bleibt (kein Überlauf, der Raum-Reiter „Software" ist voll
- * sichtbar, „Verlauf" bleibt zu), ohne etwas Funktionierendes umzubauen.
+ * schon vor diesem Auftrag kompakt; dieser Lauf belegt bei 390/1440 px, dass kein
+ * Überlauf entsteht, der Raum-Reiter „Software" voll sichtbar ist, die Gruppen
+ * unter der Liste zu starten und die Linien-Karten nach dem Öffnen beide da sind.
  */
 const PHONE = 390;
 const DESKTOP = 1440;
@@ -28,12 +27,15 @@ for (const breite of [PHONE, DESKTOP]) {
     expect(r!.x).toBeGreaterThanOrEqual(l!.x - 1);
     expect(r!.x + r!.width).toBeLessThanOrEqual(l!.x + l!.width + 1);
 
+    // Die Linien-Karten und der Verlauf stehen in eingeklappten Gruppen unter der Liste; die Linien werden hier geöffnet.
+    const gruppen = page.getByTestId('sw-gruppen');
+    await expect(gruppen.locator('button[aria-expanded="true"]')).toHaveCount(0);
+    await gruppen.locator('[data-gruppe="linien"] button').first().click();
     // Die Docker-Box bekommt keine Karte mehr (Captain 23.11.2026); Edge Industrie steht hier für
     // die zweite Linie neben Edge Light.
     await expect(page.getByRole('heading', { name: 'Edge Industrie' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Edge Light' })).toBeVisible();
-    const verlauf = page.locator('details', { has: page.getByRole('heading', { name: 'Verlauf', exact: true }) });
-    await expect(verlauf).not.toHaveAttribute('open', '');
+    await expect(gruppen.locator('[data-gruppe="verlauf"] button').first()).toHaveAttribute('aria-expanded', 'false');
 
     await keinUeberlauf(page);
     expect(fehler).toEqual([]);
