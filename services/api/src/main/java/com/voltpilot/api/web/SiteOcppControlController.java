@@ -71,6 +71,9 @@ public class SiteOcppControlController {
         // uses the additive contract's absent/null collection form.
         for (String field : List.of("electrical", "phase_limits_a", "limits"))
             if (!next.hasNonNull(field)) next.putArray(field);
+        // Rows of charge points removed earlier would make the box refuse the whole document.
+        for (String removed : configs.removedChargePointIds(siteId))
+            com.voltpilot.api.ocpp.OcppWiring.strip(next, removed);
         ObjectNode auth = (ObjectNode) next.path("authorization");
         if (!auth.hasNonNull("allowed_tags")) auth.putArray("allowed_tags");
         UUID tenantId = TenantContext.get();

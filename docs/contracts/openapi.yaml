@@ -3102,8 +3102,8 @@ paths:
         und Höchststrom der Säule, vorbelegt aus ihrer Nennleistung (dreiphasig,
         230 V, so viel Strom, wie die Nennleistung je Stecker hergibt). Ein
         leerer Rumpf nimmt den Vorschlag. Sie ersetzt die Verdrahtung dieser
-        Kennung in `ocpp_control.electrical` (Phasengrenzen entstehen mit dem
-        Höchststrom, wenn es noch keine gibt) und stellt das Dokument zu.
+        Kennung in `ocpp_control.electrical` (Phasengrenzen schreibt sie nie: der
+        Stromkreis bleibt Sache des Elektrikers) und stellt das Dokument zu.
 
 
         DIE NENNLEISTUNG BLEIBT DIE DECKE: Spannung × Phasen × Höchststrom über

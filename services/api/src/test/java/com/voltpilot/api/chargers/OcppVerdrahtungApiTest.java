@@ -82,6 +82,9 @@ class OcppVerdrahtungApiTest {
     @Autowired
     DeviceRepository devices;
 
+    @Autowired
+    org.springframework.transaction.PlatformTransactionManager transactions;
+
     @MockitoBean
     ChargingConfigPublisher publisher;
 
@@ -109,7 +112,7 @@ class OcppVerdrahtungApiTest {
 
     /** Das Dirolf-Bild: Wallbox "goe-300808" mit 16/16/16 A, dreiphasig, 230 V, von der Box gemeldet. */
     @Test
-    void ruecknahmeRaeumtDieVerdrahtungAbUndPhasengrenzenGehenMit() throws Exception {
+    void ruecknahmeRaeumtDieVerdrahtungAbUndPhasengrenzenBleiben() throws Exception {
         Welt w = welt();
         TenantContext.set(w.mandant());
         service.admit(w.site(), "goe-300808", null, 11.0, 1, null, null, null, w.box(), null, "t");
@@ -204,6 +207,29 @@ class OcppVerdrahtungApiTest {
         service.setWiring(w.site(), "wb", new OcppWiring.Spec(List.of(1), 230.0, 10.0), "t");
         assertThat(control(w).path("electrical").get(0).path("phase_switching").asBoolean())
                 .as("einphasig gibt es keine Umschaltung").isFalse();
+    }
+
+    /** Das Formular unter Technik (PUT ocpp/control) lässt Zeilen entfernter Säulen nicht in das Dokument der Box. */
+    @Test
+    void expertenFormularNimmtZeilenEntfernterSaeulenNichtMit() throws Exception {
+        Welt w = welt();
+        TenantContext.set(w.mandant());
+        service.admit(w.site(), "goe-300808", null, 11.0, 1, null, null, null, w.box(), null, "t");
+        service.remove(w.site(), "goe-300808", "t");
+        service.admit(w.site(), "wallbox", null, 11.0, 1, null, null, null, w.box(), null, "t");
+        var controller = new com.voltpilot.api.web.SiteOcppControlController(
+                mock(com.voltpilot.api.zugriff.Geltungsbereich.class), configs, service, chargerStatus,
+                new com.voltpilot.api.ocpp.OcppControlValidator(), MAPPER);
+        JsonNode input = MAPPER.readTree("""
+                {"revision":%d,"authorization":{"mode":"free","allowed_tags":[]},"phase_limits_a":[16,16,16],
+                 "electrical":[
+                  {"charge_point_id":"goe-300808","connector_id":1,"voltage_v":230,"phases":[1,2,3],"max_current_a":16},
+                  {"charge_point_id":"wallbox","connector_id":1,"voltage_v":230,"phases":[1,2,3],"max_current_a":16}],
+                 "limits":[]}""".formatted(control(w).path("revision").asLong()));
+        new org.springframework.transaction.support.TransactionTemplate(transactions).executeWithoutResult(s ->
+                controller.save(w.site(), input, new org.springframework.security.authentication.TestingAuthenticationToken("e", "x")));
+        assertThat(wiringIds(w)).containsExactly("wallbox");
+        assertThat(control(w).path("phase_limits_a")).hasSize(3);
     }
 
     @Test

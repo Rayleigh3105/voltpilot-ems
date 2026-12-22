@@ -473,7 +473,7 @@
           }
         }
       },
-      "description": "Durable, revisioned local OCPP policy. Absent preserves legacy enable/free authorization; false disables OCPP only. Limits restrict allocation and expire within 24 hours. Tests restrict for 3 x 60 seconds. Phases require declared upper line-neutral voltage and all three reserved circuit budgets, without assuming wiring. Cross-field uniqueness/time/phase rules are pinned by v2/ocpp-control-vectors.json. Phase reservations are fixed across declared connectors including disconnected ones; changing wiring requires all stations on one box, connected and idle. Card policy applies to new transactions; running transactions are not stopped by revocation."
+      "description": "Durable, revisioned local OCPP policy. Absent preserves legacy enable/free authorization; false disables OCPP only. Limits restrict allocation and expire within 24 hours. Tests restrict for 3 x 60 seconds. Phases require declared upper line-neutral voltage; the three circuit budgets (phase_limits_a) are optional and set by the electrician, without assuming wiring. Cross-field uniqueness/time/phase rules are pinned by v2/ocpp-control-vectors.json. Phase reservations are fixed across declared connectors including disconnected ones; changing the circuit budgets requires all stations on one box, connected and idle (a refused revision is retried by the box once they are). Card policy applies to new transactions; running transactions are not stopped by revocation."
     }
   }
 }
