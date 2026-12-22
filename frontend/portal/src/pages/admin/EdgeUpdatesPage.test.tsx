@@ -209,7 +209,7 @@ describe('EdgeUpdatesPage', () => {
     await waitFor(() => expect(within(karte).getByTestId('erstverbindung-light')).not.toBeChecked());
     // Docker-Box steht nicht mehr zur Wahl: der Schalter zeigt sie nicht mehr an.
     expect(within(karte).queryByTestId('erstverbindung-docker')).toBeNull();
-    expect(karte).toHaveTextContent('teilweise aus');
+    expect(karte).toHaveTextContent('Teilweise aus');
     expect(karte).toHaveTextContent('von moritz');
     await waitFor(() => expect(edgeUpdates.mock.calls.length).toBeGreaterThan(vorher));
   });

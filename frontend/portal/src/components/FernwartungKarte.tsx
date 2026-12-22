@@ -164,7 +164,7 @@ export function FernwartungKarte({ edgeRef, mitSperre = false }: {
             </Button>
             {sperre && <span className="vp-cell-sub">{sperre}</span>}
             {mitSperre && (
-              <Button variant="ghost" size="sm" disabled={busy}
+              <Button variant="ghost" size="sm" disabled={busy} className="vp-fw-sperren"
                 onClick={() => (box.status === 'gesperrt' ? void sperren('entsperren') : setSperrFrage(true))}>
                 {box.status === 'gesperrt' ? 'Tunnel entsperren' : 'Tunnel sperren'}
               </Button>

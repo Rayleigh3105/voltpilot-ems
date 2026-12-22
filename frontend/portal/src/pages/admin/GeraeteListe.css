@@ -55,10 +55,12 @@
 .vp-gl-benutzer .vp-gl-mehr { flex: none; font-size: 13px; line-height: 18px; color: var(--vp-text-muted); }
 .vp-gl-geraet { grid-column: 1 / -1; grid-row: 3; justify-content: space-between; gap: 12px; }
 .vp-gl-geraet em.vp-gl-mono { flex: none; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12.5px; }
-/* Am Telefon: mit „Schließen" in der Zelle bleibt das Wort „offen" stehen (sonst schrumpft es auf einen Strich); die Zeitangabe kürzt statt des Knopfes zu verdrängen. */
-.vp-gl-geraet:has(.vp-gl-aktion) { gap: 8px; }
-.vp-gl-geraet:has(.vp-gl-aktion) b { flex: none; }
-.vp-gl-geraet:has(.vp-gl-aktion) em.vp-gl-mono { flex: 0 1 auto; }
+/* Am Telefon: mit „Schließen" in der Zelle bleibt das Wort „offen" stehen (sonst schrumpft es auf einen Strich); die Zeitangabe kürzt statt des Knopfes zu verdrängen. Im Breiten gilt die Breitenregel (:has schlüge sie sonst). */
+@container vp-gl (max-width: 879px) {
+  .vp-gl-geraet:has(.vp-gl-aktion) { gap: 8px; }
+  .vp-gl-geraet:has(.vp-gl-aktion) b { flex: none; }
+  .vp-gl-geraet:has(.vp-gl-aktion) em.vp-gl-mono { flex: 0 1 auto; }
+}
 .vp-gl-tabelle td.vp-gl-software, .vp-gl-breit { display: none !important; }
 /* Die ganze Zeile ist der Knopf zur Akte. */
 .vp-gl-tabelle td.vp-gl-pfeil { position: absolute; inset: 0; }
@@ -127,8 +129,9 @@
   .vp-gl-kacheln { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; width: 100%; }
   /* Vier Kacheln stehen als zwei Reihen zu zwei: drei in einer Reihe würden die Wörter abschneiden. */
   .vp-gl-kacheln[style*='--gl-kacheln: 4'] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .vp-gl-kachel { min-width: 0; padding: 10px 12px; }
-  .vp-gl-wort { font-size: 13px; gap: 6px; }
+  .vp-gl-kachel { min-width: 0; padding: 10px; }
+  /* Drei Kacheln in einer Reihe sind je rund 110 px breit: „Abgenommen" samt Punkt muss hinein, ohne an den Rand zu stoßen. */
+  .vp-gl-wort { font-size: 12px; gap: 4px; min-width: 0; overflow-wrap: anywhere; }
   .vp-gl-zahl { font-size: 24px; line-height: 28px; }
   .vp-gl-zahl small { font-size: 13px; }
   .vp-gl-suche { flex: 1 1 100%; }

@@ -55,6 +55,10 @@ test('Fernwartung: Lage, Sperrgründe und Fenster öffnen auf jeder Bildschirmgr
   // Letzter Handshake je Zugang: gemeldet mit genauer Zeit im Hover, noch nie, und unbekannt beim gesperrten.
   const zugaenge = page.getByTestId('fw-techniker');
   await expect(zugaenge.getByText('Letzter Handshake').first()).toBeAttached();
+  // Am Desktop steht die Liste im Breitenrahmen: Spaltenköpfe sichtbar (ohne Rahmen bliebe sie in der Telefonform ohne Köpfe).
+  if ((page.viewportSize()?.width ?? 0) >= 1200) {
+    await expect(zugaenge.getByRole('columnheader', { name: 'Letzter Handshake' })).toBeVisible();
+  }
   const alexAktiv = zugaenge.locator('tr[data-zugang]').filter({ hasText: '10.10.32.3' });
   await expect(alexAktiv).toHaveAttribute('data-fall', 'gemeldet');
   await expect(alexAktiv).toBeVisible();

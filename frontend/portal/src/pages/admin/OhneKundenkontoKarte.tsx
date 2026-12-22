@@ -47,7 +47,8 @@ export function OhneKundenkontoKarte({ liste, jetzt, ...a }: {
   return (
     <section className="vp-gu-block vp-gu-ok" aria-labelledby="vp-gu-ok-titel" data-testid="ohne-kundenkonto">
       <div className="vp-gu-block-titel vp-gu-ok-kopf">
-        <h2 id="vp-gu-ok-titel">Ohne Kundenkonto</h2>
+        {/* Die Gruppe darüber nennt den Titel schon; die Überschrift bleibt für Vorlesegeräte. */}
+        <h2 id="vp-gu-ok-titel" className="vp-sr-only">Ohne Kundenkonto</h2>
         {a.nachtlauf && (() => {
           const z = nachtlaufZeile(a.nachtlauf);
           return (

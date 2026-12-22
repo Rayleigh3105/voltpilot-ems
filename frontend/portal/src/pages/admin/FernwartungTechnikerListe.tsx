@@ -12,7 +12,7 @@ import {
   type FernwartungUebersicht,
   type TechnikerHandshake,
 } from '../../adminFernwartung';
-import { ListenTabelle, ListenZeile } from '../../components/ListenBausteine';
+import { ListenRahmen, ListenTabelle, ListenZeile } from '../../components/ListenBausteine';
 import './GeraeteListe.css';
 
 export function FernwartungTechnikerListe({ techniker, uebersicht, jetzt, busy, onKonfig, onSsh, onSperren, onEntsperren, onLoeschen }: {
@@ -34,25 +34,28 @@ export function FernwartungTechnikerListe({ techniker, uebersicht, jetzt, busy, 
 
   return (
     <>
-      <ListenTabelle kopf={['Zugang', 'Name', 'Tunnel', 'SSH-Schlüssel', 'Letzter Handshake']}
-        spalten="130px minmax(0,1.4fr) minmax(0,1.2fr) minmax(0,1.4fr) minmax(0,1fr)" testId="fw-techniker">
-        {sortiert.map((t) => {
-          const h = technikerHandshake(t, uebersicht, jetzt);
-          return (
-            <ListenZeile key={t.id} onOpen={() => setOffenId(t.id)} ariaLabel={`Zugang ${t.name} öffnen`}
-              status={{ ton: t.status === 'aktiv' ? 'online' : 'neutral', wort: t.status }}
-              haupt={{ titel: t.name, sub: t.notiz }}
-              zweite={{ titel: t.adresse, sub: t.publicKeyKurz }}
-              dritte={t.sshFingerabdruck
-                ? { titel: t.sshFingerabdruck, sub: t.sshBits ? `RSA ${t.sshBits}` : undefined }
-                : { titel: 'keiner', sub: 'Fenster öffnen nur den Netzweg' }}
-              vierte={{ titel: h.text, hinweis: h.titel,
-                sub: h.fall === 'noch_nie' ? 'Schlüssel prüfen' : undefined,
-                warnt: h.fall === 'noch_nie' }}
-              daten={{ 'data-zugang': t.id, 'data-fall': h.fall }} />
-          );
-        })}
-      </ListenTabelle>
+      {/* Ohne den Rahmen greifen die Breitenregeln der Listen nicht: am Desktop stünde die Tabelle in der Telefonform. */}
+      <ListenRahmen>
+        <ListenTabelle kopf={['Zugang', 'Name', 'Tunnel', 'SSH-Schlüssel', 'Letzter Handshake']}
+          spalten="130px minmax(0,1.4fr) minmax(0,1.2fr) minmax(0,1.4fr) minmax(0,1fr)" testId="fw-techniker">
+          {sortiert.map((t) => {
+            const h = technikerHandshake(t, uebersicht, jetzt);
+            return (
+              <ListenZeile key={t.id} onOpen={() => setOffenId(t.id)} ariaLabel={`Zugang ${t.name} öffnen`}
+                status={{ ton: t.status === 'aktiv' ? 'online' : 'neutral', wort: t.status }}
+                haupt={{ titel: t.name, sub: t.notiz }}
+                zweite={{ titel: t.adresse, sub: t.publicKeyKurz }}
+                dritte={t.sshFingerabdruck
+                  ? { titel: t.sshFingerabdruck, sub: t.sshBits ? `RSA ${t.sshBits}` : undefined }
+                  : { titel: 'keiner', sub: 'Fenster öffnen nur den Netzweg' }}
+                vierte={{ titel: h.text, hinweis: h.titel,
+                  sub: h.fall === 'noch_nie' ? 'Schlüssel prüfen' : undefined,
+                  warnt: h.fall === 'noch_nie' }}
+                daten={{ 'data-zugang': t.id, 'data-fall': h.fall }} />
+            );
+          })}
+        </ListenTabelle>
+      </ListenRahmen>
       {offen && (
         <Modal open onClose={() => setOffenId(null)} title={`Zugang · ${offen.name}`}>
           <div className="vp-fw-zugang" data-testid="fw-zugang">
