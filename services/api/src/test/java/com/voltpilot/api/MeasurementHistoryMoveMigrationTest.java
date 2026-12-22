@@ -39,10 +39,9 @@ class MeasurementHistoryMoveMigrationTest {
     void v49PreviewSchemaUpgradesWithoutChecksumDriftAndPreservesMoveHistory() throws Exception {
         // Relative to "now", not a fixed calendar date: device_measurement_sample carries a
         // 90-day retention policy (V48), and a fixed date ages past that window as real time
-        // passes, so TimescaleDB's retention job can drop the row mid-test (flaky "ResultSet
-        // not positioned properly" once the fixed date falls outside 90 days). Aligned well
-        // inside a 5-minute time_bucket (not just truncated to the second): the samples span
-        // 50 s and must stay in ONE bucket for the rollup counts below.
+        // passes into rows the policy drops. Aligned well inside a 5-minute time_bucket (not
+        // just truncated to the second): the samples span 50 s and must stay in ONE bucket for
+        // the rollup counts below.
         long bucketStart = Instant.now().minus(5, ChronoUnit.DAYS).getEpochSecond();
         bucketStart -= bucketStart % 300;
         Instant basis = Instant.ofEpochSecond(bucketStart + 60);
@@ -51,6 +50,12 @@ class MeasurementHistoryMoveMigrationTest {
         String t30 = basis.plusSeconds(30).toString();
         String t40 = basis.plusSeconds(40).toString();
         String t50 = basis.plusSeconds(50).toString();
+        // A pure Flyway run lacks the API's job pause (ErsteMigrationOhneHintergrundJobs):
+        // add_job in V20260848000000 starts device_measurement_rollup_job at once, the job locks
+        // device_measurement_rollup_5m and then waits for device_measurement_sample, while
+        // V20260849000000 holds sample before it alters rollup_5m (40P01 in the full API suite).
+        // Halted for the whole test, which refreshes the rollup itself and counts its rows.
+        POSTGRES.haltHintergrundJobsAn();
         flyway().target("20260849000000").load().migrate();
         execute("INSERT INTO tenant(id,name) VALUES ('" + TENANT + "','Upgrade tenant')");
         execute("INSERT INTO site(id,tenant_id,name) VALUES "
