@@ -71,6 +71,9 @@ type Options struct {
 	// OnMeasurementConfigurationResult reports only a station-confirmed,
 	// read-back result. The Node-RED measurement plan must not acknowledge an
 	// OCPP selection merely because a local desired document was parsed.
+	// Applied false comes only from a station's own refusal: both runtimes
+	// keep the first result of a revision, so a station that left or stayed
+	// silent gets no result and its next connect decides.
 	OnMeasurementConfigurationResult func(MeasurementConfigurationResult)
 }
 

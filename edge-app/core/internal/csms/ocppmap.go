@@ -43,11 +43,12 @@ var (
 
 // transport owns the ocpp-go central system and its websocket server.
 type transport struct {
-	srv  *Server
-	cs   ocpp16.CentralSystem
-	wsrv ws.Server
-	port int
-	path string
+	srv   *Server
+	cs    ocpp16.CentralSystem
+	wsrv  ws.Server
+	links *linkWsServer
+	port  int
+	path  string
 
 	done         chan struct{}
 	stopServer   func()
@@ -65,10 +66,11 @@ func newTransport(s *Server, port int, path string) *transport {
 	timeouts.PingWait = socketPongWait
 	timeouts.PingPeriod, timeouts.PongWait = socketPingPeriod, socketPongWait
 	upstream.SetTimeoutConfig(timeouts)
-	wsrv := &journalWsServer{Server: upstream, journal: s.journal}
-	cs := ocpp16.NewCentralSystem(nil, wsrv)
+	links := &linkWsServer{Server: &journalWsServer{Server: upstream, journal: s.journal},
+		links: map[string]stationLink{}}
+	cs := ocpp16.NewCentralSystem(nil, links)
 	t := &transport{
-		srv: s, cs: cs, wsrv: wsrv, port: port, path: path, done: make(chan struct{}),
+		srv: s, cs: cs, wsrv: links, links: links, port: port, path: path, done: make(chan struct{}),
 		stopServer: cs.Stop, drainTimeout: commandSocketWriteWait + time.Second,
 	}
 
@@ -125,6 +127,69 @@ func (s *journalWsServer) Write(id string, data []byte) error {
 		s.journal.RecordWire("csms_to_station", id, data)
 	}
 	return err
+}
+
+// linkWsServer records each station's websocket opening, closing and every
+// failed write to it, each BEFORE the library acts on it: ocpp-go fails a call
+// still waiting for its answer with an ocpp.Error when the socket closes
+// (GenericError) or the write fails (InternalError) - the type a station's own
+// CALLERROR has. Only this record tells a station that refused from one that
+// was gone (lostSince).
+type linkWsServer struct {
+	ws.Server
+	mu    sync.Mutex
+	links map[string]stationLink
+}
+
+// stationLink is one station's websocket as this layer last saw it. seq
+// counts every opening, closing and failed write, so a reading taken before a
+// call shows whether any of them happened while it ran.
+type stationLink struct {
+	open bool
+	seq  uint64
+}
+
+func (s *linkWsServer) note(id string, open bool) {
+	s.mu.Lock()
+	l := s.links[id]
+	s.links[id] = stationLink{open: open, seq: l.seq + 1}
+	s.mu.Unlock()
+}
+
+func (s *linkWsServer) SetNewClientHandler(handler ws.ConnectedHandler) {
+	s.Server.SetNewClientHandler(func(ch ws.Channel) {
+		s.note(ch.ID(), true)
+		handler(ch)
+	})
+}
+
+func (s *linkWsServer) SetDisconnectedClientHandler(handler func(ws.Channel)) {
+	s.Server.SetDisconnectedClientHandler(func(ch ws.Channel) {
+		s.note(ch.ID(), false)
+		handler(ch)
+	})
+}
+
+// Write fails only for a socket that is closed or already gone (ws.Server).
+func (s *linkWsServer) Write(id string, data []byte) error {
+	err := s.Server.Write(id, data)
+	if err != nil {
+		s.note(id, false)
+	}
+	return err
+}
+
+func (s *linkWsServer) link(id string) stationLink {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.links[id]
+}
+
+// lostSince reports whether the station's socket closed, failed a write or was
+// replaced after before was read.
+func (s *linkWsServer) lostSince(id string, before stationLink) bool {
+	now := s.link(id)
+	return !now.open || now.seq != before.seq
 }
 
 // start launches the server goroutine and returns once the socket accepts a

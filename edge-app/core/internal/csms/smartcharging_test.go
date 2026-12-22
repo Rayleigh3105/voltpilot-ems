@@ -116,6 +116,10 @@ type station struct {
 	sets                       []storedProfile
 	targetedConfigurationReads int
 	fullConfigurationReads     int
+	// onChange runs before the station takes a ChangeConfiguration, outside
+	// its lock, so it may stop the station or hold the answer back; an error
+	// it returns goes back as the station's CALLERROR.
+	onChange func(key string) error
 }
 
 type storedProfile struct {
@@ -321,6 +325,11 @@ func TestCommissioningSurvivesARefusedFullConfigurationInventory(t *testing.T) {
 }
 
 func (s *station) OnChangeConfiguration(r *core.ChangeConfigurationRequest) (*core.ChangeConfigurationConfirmation, error) {
+	if s.onChange != nil {
+		if err := s.onChange(r.Key); err != nil {
+			return nil, err
+		}
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.notSupported[r.Key] {

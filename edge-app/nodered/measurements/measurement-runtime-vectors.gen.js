@@ -208,6 +208,24 @@ const FAELLE = [
     ],
   },
   {
+    // Faellt die Saeule vor ihrer Antwort weg, meldet der Kern fuer die Revision
+    // kein Ergebnis: bis zur Bestaetigung bei ihrem naechsten Verbinden liest der
+    // vorige Plan seine OCPP-Punkte weiter.
+    name:'OCPP: Abstimmung ohne Ergebnis, der vorige Plan liest weiter bis zur Bestaetigung',
+    io:{ ocppCapability:{ supported:true, readonly:false, maxLength:1024 } },
+    schritte:[
+      { zeit:0, apply:plan(13, [{ point_key:'ocpp.1_6.metervalues.energy.active.import.register.context[*].format[*].phase[*].location[*].unit[*]', cadence_s:60 }]) },
+      { zeit:0, ocpp_ergebnis:{ revision:13, antwort:{ applied:true } } },
+      { zeit:2000, apply:plan(14, [{ point_key:'ocpp.1_6.metervalues.energy.active.import.register.context[*].format[*].phase[*].location[*].unit[*]', cadence_s:60 },
+        { point_key:'ocpp.1_6.metervalues.current.import.context[*].format[*].phase[*].location[*].unit[*]', cadence_s:60 }]) },
+      { zeit:3000, zaehler:{ at:3000, values:[{ measurand:'Energy.Active.Import.Register', value:'1234.5', unit:'Wh' },
+        { measurand:'Current.Import', value:'7', unit:'A' }] } },
+      { zeit:64000, ocpp_ergebnis:{ revision:14, antwort:{ applied:true } } },
+      { zeit:65000, zaehler:{ at:65000, values:[{ measurand:'Energy.Active.Import.Register', value:'1300', unit:'Wh' },
+        { measurand:'Current.Import', value:'8', unit:'A' }] } },
+    ],
+  },
+  {
     name:'WAGO: Kartenwerte, Herzschlag steht dreimal, Bild fremd',
     io:{ binding:WAGO_BINDUNG },
     schritte:[

@@ -97,8 +97,9 @@ func persistMeasurementConfiguration(dir string, desired MeasurementConfiguratio
 }
 
 // SetMeasurementConfiguration persists before attempting a station command.
-// With no connected station it returns successfully but emits no result; the
-// desired keys are retried automatically at the next connect/boot.
+// With no connected station it returns successfully but emits no result; with
+// none that answered it returns why and emits none either. The desired keys
+// are retried automatically at the next connect/boot.
 func (s *Server) SetMeasurementConfiguration(ctx context.Context, desired MeasurementConfiguration) error {
 	if err := validateMeasurementConfiguration(desired); err != nil {
 		return err
@@ -141,6 +142,13 @@ func (s *Server) reconcileMeasurementConfiguration(ctx context.Context) error {
 	return s.reconcileMeasurementConfigurationLocked(ctx)
 }
 
+// reconcileMeasurementConfigurationLocked sets and reads back the desired keys
+// on every connected station. Both runtimes take the first result of a
+// revision as final, so only a station's own answer may make it Applied false.
+// A station that was gone before it answered counts as one that was not
+// connected: it gets the keys at its next connect (onConnect), and the others
+// still decide the result. One that stays connected without answering leaves
+// the revision without a result until it connects again.
 func (s *Server) reconcileMeasurementConfigurationLocked(ctx context.Context) error {
 	s.mu.Lock()
 	desired := s.measurementDesired
@@ -160,35 +168,93 @@ func (s *Server) reconcileMeasurementConfigurationLocked(ctx context.Context) er
 		keys = append(keys, key)
 	}
 	sort.Strings(keys)
+	confirmed := 0
+	var gone, unanswered error
 	for _, id := range connected {
-		t, err := s.liveTransport(id)
-		if err != nil {
+		outcome, err := s.applyMeasurementConfiguration(ctx, id, desired, keys)
+		switch outcome {
+		case stationConfirmed:
+			confirmed++
+		case stationRefused:
 			return s.measurementConfigurationFailed(desired.Revision, err)
+		case stationGone:
+			gone = fmt.Errorf("Ladesäule %s war vor ihrer Antwort weg: %w", id, err)
+		case stationUnanswered:
+			unanswered = fmt.Errorf("Ladesäule %s hat nicht geantwortet: %w", id, err)
 		}
-		for _, key := range keys {
-			if _, err := t.changeConfiguration(ctx, id, key, desired.Values[key]); err != nil {
-				return s.measurementConfigurationFailed(desired.Revision, err)
-			}
-		}
-		values, unknown, err := t.getConfiguration(ctx, id, keys)
-		if err != nil {
-			return s.measurementConfigurationFailed(desired.Revision, err)
-		}
-		if len(unknown) != 0 {
-			return s.measurementConfigurationFailed(desired.Revision,
-				fmt.Errorf("unknown OCPP configuration keys: %v", unknown))
-		}
-		for _, key := range keys {
-			if values[key] != desired.Values[key] {
-				return s.measurementConfigurationFailed(desired.Revision,
-					fmt.Errorf("OCPP readback mismatch for %s", key))
-			}
-		}
+	}
+	if unanswered != nil {
+		return fmt.Errorf("OCPP-Messkonfiguration Revision %d bleibt ohne Ergebnis: %w", desired.Revision, unanswered)
+	}
+	if confirmed == 0 {
+		return fmt.Errorf("OCPP-Messkonfiguration Revision %d bleibt ohne Ergebnis: %w", desired.Revision, gone)
+	}
+	if gone != nil {
+		s.log.Info("OCPP-Messkonfiguration bestätigt; eine Ladesäule bekommt sie beim nächsten Verbinden",
+			"revision", desired.Revision, "err", gone)
 	}
 	if callback := s.opts.OnMeasurementConfigurationResult; callback != nil {
 		callback(MeasurementConfigurationResult{Revision: desired.Revision, Applied: true})
 	}
 	return nil
+}
+
+// stationOutcome is what one station made of the desired keys.
+type stationOutcome int
+
+const (
+	stationConfirmed  stationOutcome = iota // set and read back as desired
+	stationRefused                          // the station's own answer refused them
+	stationGone                             // its socket closed or failed before it answered
+	stationUnanswered                       // still connected, but no answer in time
+)
+
+func (s *Server) applyMeasurementConfiguration(ctx context.Context, id string,
+	desired MeasurementConfiguration, keys []string) (stationOutcome, error) {
+	t, err := s.liveTransport(id)
+	if err != nil {
+		return stationGone, err
+	}
+	before := t.links.link(id)
+	if !before.open {
+		return stationGone, ErrNotConnected
+	}
+	// A failed call is a refusal only when the station sent it. The library
+	// reports a closed socket or failed write as a CALLERROR too, but always
+	// after linkWsServer recorded it.
+	failed := func(err error) (stationOutcome, error) {
+		var ce *callError
+		switch {
+		case t.links.lostSince(id, before):
+			return stationGone, err
+		case errors.As(err, &ce):
+			return stationRefused, err
+		default:
+			return stationUnanswered, err
+		}
+	}
+	for _, key := range keys {
+		status, err := t.changeConfiguration(ctx, id, key, desired.Values[key])
+		if err != nil && status != "" {
+			return stationRefused, err
+		}
+		if err != nil {
+			return failed(err)
+		}
+	}
+	values, unknown, err := t.getConfiguration(ctx, id, keys)
+	if err != nil {
+		return failed(err)
+	}
+	if len(unknown) != 0 {
+		return stationRefused, fmt.Errorf("unknown OCPP configuration keys: %v", unknown)
+	}
+	for _, key := range keys {
+		if values[key] != desired.Values[key] {
+			return stationRefused, fmt.Errorf("OCPP readback mismatch for %s", key)
+		}
+	}
+	return stationConfirmed, nil
 }
 
 func cloneStringMap(values map[string]string) map[string]string {

@@ -1630,6 +1630,262 @@
    ]
   },
   {
+   "name": "OCPP: Abstimmung ohne Ergebnis, der vorige Plan liest weiter bis zur Bestaetigung",
+   "io": {
+    "ocppCapability": {
+     "supported": true,
+     "readonly": false,
+     "maxLength": 1024
+    }
+   },
+   "protokoll": [
+    {
+     "schritt": {
+      "zeit": 0,
+      "apply": {
+       "revision": 13,
+       "catalog_version": "2026.12.18.1",
+       "selections": [
+        {
+         "point_key": "ocpp.1_6.metervalues.energy.active.import.register.context[*].format[*].phase[*].location[*].unit[*]",
+         "cadence_s": 60
+        }
+       ]
+      }
+     },
+     "ergebnis": {
+      "applied": true,
+      "pending": true
+     },
+     "veroeffentlicht": [],
+     "anfragen": [],
+     "belege": [],
+     "ocpp_auftraege": [
+      {
+       "revision": 13,
+       "configuration": {
+        "MeterValuesSampledData": "Energy.Active.Import.Register",
+        "StopTxnSampledData": "Energy.Active.Import.Register"
+       }
+      }
+     ]
+    },
+    {
+     "schritt": {
+      "zeit": 0,
+      "ocpp_ergebnis": {
+       "revision": 13,
+       "antwort": {
+        "applied": true
+       }
+      }
+     },
+     "ergebnis": null,
+     "veroeffentlicht": [
+      {
+       "topic": "edge/measurements/config-status",
+       "payload": {
+        "revision": 13,
+        "applied_at": "2026-11-20T08:00:00.000Z",
+        "accepted": [
+         "ocpp.1_6.metervalues.energy.active.import.register.context[*].format[*].phase[*].location[*].unit[*]"
+        ],
+        "rejected": []
+       },
+       "retained": true
+      }
+     ],
+     "anfragen": [],
+     "belege": [],
+     "ocpp_auftraege": []
+    },
+    {
+     "schritt": {
+      "zeit": 2000,
+      "apply": {
+       "revision": 14,
+       "catalog_version": "2026.12.18.1",
+       "selections": [
+        {
+         "point_key": "ocpp.1_6.metervalues.energy.active.import.register.context[*].format[*].phase[*].location[*].unit[*]",
+         "cadence_s": 60
+        },
+        {
+         "point_key": "ocpp.1_6.metervalues.current.import.context[*].format[*].phase[*].location[*].unit[*]",
+         "cadence_s": 60
+        }
+       ]
+      }
+     },
+     "ergebnis": {
+      "applied": true,
+      "pending": true
+     },
+     "veroeffentlicht": [],
+     "anfragen": [],
+     "belege": [],
+     "ocpp_auftraege": [
+      {
+       "revision": 14,
+       "configuration": {
+        "MeterValuesSampledData": "Energy.Active.Import.Register,Current.Import",
+        "StopTxnSampledData": "Energy.Active.Import.Register,Current.Import"
+       }
+      }
+     ]
+    },
+    {
+     "schritt": {
+      "zeit": 3000,
+      "zaehler": {
+       "at": 3000,
+       "values": [
+        {
+         "measurand": "Energy.Active.Import.Register",
+         "value": "1234.5",
+         "unit": "Wh"
+        },
+        {
+         "measurand": "Current.Import",
+         "value": "7",
+         "unit": "A"
+        }
+       ]
+      }
+     },
+     "ergebnis": {
+      "samples": 1
+     },
+     "veroeffentlicht": [
+      {
+       "topic": "edge/measurements/samples",
+       "payload": {
+        "catalog_version": "2026.12.18.1",
+        "observed_at": "2026-11-20T08:00:03.000Z",
+        "samples": [
+         {
+          "point_key": "ocpp.1_6.metervalues.energy.active.import.register.context[sample-periodic].format[raw].phase[none].location[outlet].unit[wh]",
+          "raw": "1234.5",
+          "quality": "good",
+          "decoded": 1234.5
+         }
+        ],
+        "applied_revision": 13
+       },
+       "retained": false
+      }
+     ],
+     "anfragen": [],
+     "belege": [
+      {
+       "target": {
+        "key": "ocpp"
+       },
+       "samples": 1,
+       "point_key": "ocpp.1_6.metervalues.energy.active.import.register.context[*].format[*].phase[*].location[*].unit[*]"
+      }
+     ],
+     "ocpp_auftraege": []
+    },
+    {
+     "schritt": {
+      "zeit": 64000,
+      "ocpp_ergebnis": {
+       "revision": 14,
+       "antwort": {
+        "applied": true
+       }
+      }
+     },
+     "ergebnis": null,
+     "veroeffentlicht": [
+      {
+       "topic": "edge/measurements/config-status",
+       "payload": {
+        "revision": 14,
+        "applied_at": "2026-11-20T08:01:04.000Z",
+        "accepted": [
+         "ocpp.1_6.metervalues.energy.active.import.register.context[*].format[*].phase[*].location[*].unit[*]",
+         "ocpp.1_6.metervalues.current.import.context[*].format[*].phase[*].location[*].unit[*]"
+        ],
+        "rejected": []
+       },
+       "retained": true
+      }
+     ],
+     "anfragen": [],
+     "belege": [],
+     "ocpp_auftraege": []
+    },
+    {
+     "schritt": {
+      "zeit": 65000,
+      "zaehler": {
+       "at": 65000,
+       "values": [
+        {
+         "measurand": "Energy.Active.Import.Register",
+         "value": "1300",
+         "unit": "Wh"
+        },
+        {
+         "measurand": "Current.Import",
+         "value": "8",
+         "unit": "A"
+        }
+       ]
+      }
+     },
+     "ergebnis": {
+      "samples": 2
+     },
+     "veroeffentlicht": [
+      {
+       "topic": "edge/measurements/samples",
+       "payload": {
+        "catalog_version": "2026.12.18.1",
+        "observed_at": "2026-11-20T08:01:05.000Z",
+        "samples": [
+         {
+          "point_key": "ocpp.1_6.metervalues.energy.active.import.register.context[sample-periodic].format[raw].phase[none].location[outlet].unit[wh]",
+          "raw": "1300",
+          "quality": "good",
+          "decoded": 1300
+         },
+         {
+          "point_key": "ocpp.1_6.metervalues.current.import.context[sample-periodic].format[raw].phase[none].location[outlet].unit[a]",
+          "raw": "8",
+          "quality": "good",
+          "decoded": 8
+         }
+        ],
+        "applied_revision": 14
+       },
+       "retained": false
+      }
+     ],
+     "anfragen": [],
+     "belege": [
+      {
+       "target": {
+        "key": "ocpp"
+       },
+       "samples": 1,
+       "point_key": "ocpp.1_6.metervalues.energy.active.import.register.context[*].format[*].phase[*].location[*].unit[*]"
+      },
+      {
+       "target": {
+        "key": "ocpp"
+       },
+       "samples": 1,
+       "point_key": "ocpp.1_6.metervalues.current.import.context[*].format[*].phase[*].location[*].unit[*]"
+      }
+     ],
+     "ocpp_auftraege": []
+    }
+   ]
+  },
+  {
    "name": "WAGO: Kartenwerte, Herzschlag steht dreimal, Bild fremd",
    "io": {
     "binding": {
