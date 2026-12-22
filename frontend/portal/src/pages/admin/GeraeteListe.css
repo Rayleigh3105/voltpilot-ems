@@ -60,6 +60,11 @@
   .vp-gl-geraet:has(.vp-gl-aktion) { gap: 8px; }
   .vp-gl-geraet:has(.vp-gl-aktion) b { flex: none; }
   .vp-gl-geraet:has(.vp-gl-aktion) em.vp-gl-mono { flex: 0 1 auto; }
+  /* Die dritte Spur ist 18 px hoch; „Schließen" braucht 36 px (4 px Abstand, 32 px Tippfläche) und ragte sonst in die nächste Zeile. */
+  .vp-gl-tabelle tbody tr:has(.vp-gl-aktion) { grid-template-rows: 22px 18px auto; }
+  /* Techniker-Zugänge: „keiner" bleibt ganz, der lange Hinweis daneben kürzt. */
+  .vp-gl-tabelle[data-testid='fw-techniker'] .vp-gl-geraet b { flex: none; }
+  .vp-gl-tabelle[data-testid='fw-techniker'] .vp-gl-geraet em.vp-gl-mono { flex: 0 1 auto; }
 }
 .vp-gl-tabelle td.vp-gl-software, .vp-gl-breit { display: none !important; }
 /* Die ganze Zeile ist der Knopf zur Akte. */

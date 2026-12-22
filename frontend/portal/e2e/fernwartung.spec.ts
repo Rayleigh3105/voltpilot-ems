@@ -612,3 +612,23 @@ for (const breite of [390, 768, 1440]) {
     expect(errors).toEqual([]);
   });
 }
+
+// Prüfung VOE-276 (schliessen-ueber-zeile, techniker-keiner-gekuerzt): am Telefon bleibt „Schließen" in seiner Zeile,
+// und „keiner" in der Techniker-Zeile steht ganz da.
+for (const breite of [360, 390]) {
+  test(`Fernwartung bei ${breite} px: „Schließen" liegt in seiner Zeile, „keiner" ist nicht gekürzt`, async ({ page }) => {
+    await page.setViewportSize({ width: breite, height: 1400 });
+    await page.goto('/e2e/fernwartung.html');
+    const zeile = page.getByTestId('fw-boxen').locator('tr[data-box]').filter({ has: page.getByRole('button', { name: /schließen/i }) }).first();
+    await expect(zeile).toBeVisible();
+    const m = await zeile.evaluate((tr) => {
+      const knopf = tr.querySelector('.vp-gl-aktion')!.getBoundingClientRect();
+      const reihe = tr.getBoundingClientRect();
+      return { ueber: knopf.bottom - (reihe.bottom - parseFloat(getComputedStyle(tr).paddingBottom)) };
+    });
+    expect(m.ueber).toBeLessThanOrEqual(0.5);
+    const keiner = page.getByTestId('fw-techniker').locator('b', { hasText: /^keiner$/ }).first();
+    await expect(keiner).toBeVisible();
+    expect(await keiner.evaluate((b) => b.scrollWidth - b.clientWidth)).toBeLessThanOrEqual(0);
+  });
+}
