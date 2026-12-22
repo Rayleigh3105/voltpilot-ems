@@ -113,14 +113,14 @@ const register = [
   regBox('edge-45gz7da', { kunde: { mandant: 'Familie Muster', anlage: 'Haus am See', seit: iso(-70_000_000) } }),
 ];
 let protokoll: FernwartungProtokollEintrag[] = [
-  { id: 'p0', zeit: iso(-172_800_000), akteur: 'alex', aktion: 'fenster_geoeffnet', edgeRef: 'edge-vv6yx5m', technikerId: 't1',
-    technikerName: 'Alex (Laptop)', fensterId: 'f0', details: {} },
   { id: 'p2', zeit: iso(-600_000), akteur: 'alex', aktion: 'fenster_geoeffnet', edgeRef: 'edge-zay5sdd', technikerId: 't1',
     technikerName: 'Alex (Laptop)', fensterId: 'f1', details: { dauerMinuten: '60', beginn: iso(-600_000), grund: 'Update auf Stufe 2' } },
   { id: 'p1', zeit: iso(-3_600_000), akteur: 'alex', aktion: 'techniker_gesperrt', edgeRef: null, technikerId: 't2',
     technikerName: 'Werkstatt-Tablet', fensterId: null, details: { grund: 'Gerät verloren gemeldet' } },
   { id: 'p0', zeit: iso(-88_000_000), akteur: 'alex', aktion: 'techniker_gesperrt', edgeRef: null, technikerId: 't0',
     technikerName: 'Alex (Laptop)', fensterId: null, details: { grund: 'falscher Schlüssel' } },
+  { id: 'p-frueher', zeit: iso(-172_800_000), akteur: 'alex', aktion: 'fenster_geoeffnet', edgeRef: 'edge-vv6yx5m', technikerId: 't1',
+    technikerName: 'Alex (Laptop)', fensterId: 'f0', details: {} },
 ];
 
 /** Ein Protokolleintrag zu einem Zugang, neueste zuerst wie auf dem Server. */
