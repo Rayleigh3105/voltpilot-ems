@@ -71,6 +71,7 @@ type Station struct {
 	stopped  bool
 	counts   map[string]int
 	zeroCaps int
+	txLimits []float64
 }
 
 // GoEV4 is the behaviour of a go-e Charger V4 (firmware 59.4) as measured on
@@ -99,6 +100,14 @@ func (s *Station) ZeroCaps() int {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.zeroCaps
+}
+
+// TxLimitsW is the limit (W) of every accepted TxProfile, in the order the
+// station received them.
+func (s *Station) TxLimitsW() []float64 {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return append([]float64(nil), s.txLimits...)
 }
 
 func (s *Station) count(action string) {
@@ -445,6 +454,9 @@ func (s *Station) OnSetChargingProfile(r *smartcharging.SetChargingProfileReques
 	}
 	s.mu.Lock()
 	s.profiles[prof.ID] = prof
+	if prof.Purpose == PurposeTx {
+		s.txLimits = append(s.txLimits, prof.LimitW)
+	}
 	s.mu.Unlock()
 	return smartcharging.NewSetChargingProfileConfirmation(smartcharging.ChargingProfileStatusAccepted), nil
 }

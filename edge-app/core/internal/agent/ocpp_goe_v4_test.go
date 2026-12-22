@@ -120,19 +120,20 @@ func TestAnUnchangedLimitIsNotWrittenOnEveryTick(t *testing.T) {
 			a, st := goeRigWith(t, false, func(c *config.Config) { c.BoxArt = art }, ocppsim.GoEV4("GOE"))
 			tx := func() int { return st.Count("SetChargingProfile:" + ocppsim.PurposeTx) }
 
-			sunStep(t, a, st, 0.5, 7.5)
-			first := tx()
-			if first == 0 {
-				t.Fatal("the first tick must write the limit")
-			}
-			for i := 0; i < 8; i++ {
+			for i := 0; i < 9; i++ {
 				sunStep(t, a, st, 0.5, 7.5)
 			}
-			if n := tx() - first; n > 1 {
-				t.Fatalf("8 ticks with the same limit wrote it %d more times, want at most 1", n)
+			writes := st.TxLimitsW()
+			if len(writes) == 0 {
+				t.Fatal("the limit was never written")
 			}
-			if len(st.Profiles()) == 0 {
-				t.Fatal("no profile at the station")
+			// The whole run takes about a second against a profile that stays
+			// valid for 120 s: a write that repeats the previous value is the
+			// bug (the value itself may still settle while the sun averages).
+			for i := 1; i < len(writes); i++ {
+				if writes[i] == writes[i-1] {
+					t.Fatalf("the unchanged limit %.0f W was written again: %v", writes[i], writes)
+				}
 			}
 
 			before := tx()
