@@ -148,9 +148,11 @@ echo "vp-db-restore: starte Recovery (WAL-Replay aus /backup/wal) ..."
 # hot_standby=off: Mit Hot Standby verlangt PostgreSQL von diesem Server mindestens
 # die Werte des gesicherten Primaers (max_worker_processes=40 in der Produktion,
 # hier standardmaessig 8) und bricht sonst die Recovery ab oder haelt sie an. Ohne
-# Hot Standby nimmt der Server erst nach der Befoerderung Verbindungen an; darum
-# kein "-w" (es wartete bis zum Zeitlimit) und der Fortschritt kommt aus dem Log.
-su-exec postgres pg_ctl -D "$PGDATA" -l /tmp/vp-restore.log start \
+# Hot Standby nimmt der Server erst nach der Befoerderung Verbindungen an; pg_ctl
+# kehrt zurueck, sobald der Replay beginnt, und der Fortschritt kommt aus dem Log.
+# -t: Vor dem Replay synchronisiert PostgreSQL das ganze Datenverzeichnis (fsync),
+# bei 41 GB auf dem Netzspeicher laenger als pg_ctls Vorgabe von 60 s.
+su-exec postgres pg_ctl -D "$PGDATA" -w -t "$VP_TIMEOUT" -l /tmp/vp-restore.log start \
   -o "-c listen_addresses='' -c archive_mode=off -c hot_standby=off" \
   || { echo "vp-db-restore: Serverstart fehlgeschlagen:" >&2; tail -100 /tmp/vp-restore.log >&2; exit 1; }
 deadline=$(( $(date +%s) + VP_TIMEOUT ))
