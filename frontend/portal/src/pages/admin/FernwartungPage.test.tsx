@@ -213,7 +213,7 @@ describe('FernwartungPage', () => {
     expect(window.location.hash).toBe('#/plattform/geraete/edge-zay5sdd/fernwartung?von=fernwartung');
   });
 
-  it('die Zeile trägt keine Knöpfe mehr: Fenster, Sperren und Protokoll der Box stehen in der Akte', async () => {
+  it('die Zeile trägt nur „Schließen“: Fenster öffnen, Sperren und Protokoll der Box stehen in der Akte', async () => {
     fernwartungBoxen.mockResolvedValue([box({ laufendeFenster: [offenesFenster()] })]);
     render(<FernwartungPage />);
     const boxen = await screen.findByTestId('fw-boxen');
@@ -222,6 +222,21 @@ describe('FernwartungPage', () => {
     expect(within(boxen).queryByRole('button', { name: 'Sperren' })).toBeNull();
     expect(within(boxen).queryByRole('button', { name: 'Protokoll' })).toBeNull();
     expect(within(boxen).queryByTestId('fw-anmeldung')).toBeNull();
+  });
+
+  it('„Schließen“ an einer Zeile mit offenem Fenster fragt erst nach und öffnet nicht die Akte', async () => {
+    fernwartungBoxen.mockResolvedValue([box({ laufendeFenster: [offenesFenster({ id: 'f9' })] })]);
+    fernwartungFensterSchliessen.mockResolvedValue({});
+    window.location.hash = '#/fernwartung';
+    render(<FernwartungPage />);
+    const boxen = await screen.findByTestId('fw-boxen');
+    fireEvent.click(within(boxen).getByRole('button', { name: 'Fenster von edge-zay5sdd schließen' }));
+    const frage = await screen.findByRole('dialog');
+    expect(frage).toHaveTextContent('Fenster jetzt schließen?');
+    expect(fernwartungFensterSchliessen).not.toHaveBeenCalled();
+    expect(window.location.hash).toBe('#/fernwartung');
+    fireEvent.click(within(frage).getAllByRole('button', { name: 'Schließen' }).at(-1)!);
+    await waitFor(() => expect(fernwartungFensterSchliessen).toHaveBeenCalledWith('f9'));
   });
 
   it('offene Fenster stehen oben, auch vor einer gestörten Box', async () => {

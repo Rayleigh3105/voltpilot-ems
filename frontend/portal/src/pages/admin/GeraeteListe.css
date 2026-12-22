@@ -139,3 +139,7 @@
   .vp-gl-eintrag > :nth-child(2) { order: 3; }
   .vp-gl-eintrag > :nth-child(4) { order: 4; }
 }
+
+/* Handlung einer Zeile, etwa „Schließen“: klein, als Rand-Knopf unter dem Text, mit Tippfläche von 32 px. */
+.vp-gl-aktion { align-self: flex-start; margin-top: 4px; min-height: 32px; padding: 0 12px; border: 1px solid var(--line-2, #cbd5e1); border-radius: 8px; background: transparent; color: var(--fg-1, inherit); font: inherit; font-size: 13px; cursor: pointer; }
+.vp-gl-aktion:hover { background: var(--bg-2, rgba(0,0,0,.04)); }

@@ -30,7 +30,7 @@ import { FernNeustartKarte } from './FernNeustartKarte';
 import { DirektvermarkterKarte } from '../../components/DirektvermarkterKarte';
 import { ProtokollListe } from './FernwartungPage';
 import { type FernwartungProtokollEintrag } from '../../adminFernwartung';
-import { liesDienst, uebersicht, type UebersichtZeile, type WerkstattDienst, type WerkstattFreigabe } from '../../werkstattBank';
+import { liesDienst, uebersicht, type UebersichtZeile, type WerkstattDienst, type WerkstattFreigabe, type WerkstattFreigabePfc200, type GehaeuseAuftragAnsicht } from '../../werkstattBank';
 import type { WerkstattBox } from '../../werkstatt';
 import { fleetApi, type AdminFleetSite } from '../../admin/fleetApi';
 import { controlMatrixRow, planCell, type BoxVerbindung } from '../../adminFleet';
@@ -100,6 +100,7 @@ export function GeraeteAktePage({
   const [werkstattBoxen, setWerkstattBoxen] = useState<WerkstattBox[] | null>(null);
   const [werkstattDienst, setWerkstattDienst] = useState<WerkstattDienst | null>(null);
   const [werkstattFreigaben, setWerkstattFreigaben] = useState<WerkstattFreigabe[] | null>(null);
+  const [werkstattFreigabenPfc, setWerkstattFreigabenPfc] = useState<WerkstattFreigabePfc200[]>([]);
   const [verlauf, setVerlauf] = useState<BoxVerlauf | null>(null);
   const [fwProtokoll, setFwProtokoll] = useState<FernwartungProtokollEintrag[] | null>(null);
   const [akte, setAkte] = useState<AdminGeraeteAkte | null>(null);
@@ -142,6 +143,11 @@ export function GeraeteAktePage({
     if (wb.status === 'fulfilled') setWerkstattBoxen(wb.value);
     if (wd.status === 'fulfilled') setWerkstattDienst(liesDienst(wd.value));
     if (wf.status === 'fulfilled') setWerkstattFreigaben(wf.value);
+    // Die Freigabe-Zeile eines PFC200 steht in eigenen Freigaben; scheitert das Laden, bleibt der letzte Stand.
+    if (wb.status === 'fulfilled' && wb.value.some((b) => b.edgeRef === boxRef && b.boxArt === 'edge-industrie')) {
+      const [pf] = await Promise.allSettled([adminApi.werkstattFreigabenPfc200()]);
+      if (pf.status === 'fulfilled') setWerkstattFreigabenPfc(pf.value);
+    }
     if (fw.status === 'fulfilled') setFwProtokoll(fw.value);
     if (ak.status === 'fulfilled') {
       const neu = ak.value.kopf?.herzschlagAm ?? null;
@@ -294,7 +300,8 @@ export function GeraeteAktePage({
           onWerkzeug={(w) => onNavigate?.(geraeteAkteRoute(boxRef, 'anlage', w))} />
       ) : reiter === 'einrichtung' ? (
         <EinrichtungReiter boxRef={boxRef} deviceRow={deviceRow} pendingRow={pendingRow} werkstattZeile={werkstattZeile}
-          werkstattBoxen={werkstattBoxen} werkstattFreigaben={werkstattFreigaben ?? []} jetzt={jetzt}
+          werkstattBoxen={werkstattBoxen} werkstattFreigaben={werkstattFreigaben ?? []} werkstattFreigabenPfc={werkstattFreigabenPfc}
+          gehaeuseAuftraege={werkstattDienst?.ansicht?.gehaeuse} jetzt={jetzt}
           onGeloescht={() => onNavigate?.(pageRoute(ZURUECK[von ?? 'geraete'].seite))} />
       ) : reiter === 'verlauf' ? (
         <VerlaufReiter verlauf={verlauf} jetzt={jetzt} fwProtokoll={fwProtokoll ?? []} fernlaeufe={fernlauf?.verlauf ?? []} />
@@ -1216,13 +1223,15 @@ function AnlageReiter({
 
 // ── Einrichtung ───────────────────────────────────────────────────────────
 
-function EinrichtungReiter({ boxRef, deviceRow, pendingRow, werkstattZeile, werkstattBoxen, werkstattFreigaben, jetzt, onGeloescht }: {
+function EinrichtungReiter({ boxRef, deviceRow, pendingRow, werkstattZeile, werkstattBoxen, werkstattFreigaben, werkstattFreigabenPfc, gehaeuseAuftraege, jetzt, onGeloescht }: {
   boxRef: string;
   deviceRow: AdminDeviceRow | null;
   pendingRow: PendingEnrollment | null;
   werkstattZeile: UebersichtZeile | null;
   werkstattBoxen: WerkstattBox[] | null;
   werkstattFreigaben: WerkstattFreigabe[];
+  werkstattFreigabenPfc: WerkstattFreigabePfc200[];
+  gehaeuseAuftraege?: readonly GehaeuseAuftragAnsicht[] | null;
   jetzt: Date;
   onGeloescht: (ref: string) => void;
 }) {
@@ -1232,6 +1241,8 @@ function EinrichtungReiter({ boxRef, deviceRow, pendingRow, werkstattZeile, werk
         zeile={werkstattZeile}
         boxen={werkstattBoxen ?? []}
         freigaben={werkstattFreigaben}
+        freigabenPfc200={werkstattFreigabenPfc}
+        gehaeuseAuftraege={gehaeuseAuftraege}
         jetzt={jetzt}
         onGeloescht={onGeloescht}
       />

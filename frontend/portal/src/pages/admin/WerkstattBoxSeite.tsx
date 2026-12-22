@@ -1,5 +1,5 @@
 /**
- * Die Einrichtungs-Detailseite einer Box in der Werkstatt (`#/werkstatt?box=<referenz>`,
+ * Die Einrichtungs-Detailseite einer Box in der Werkstatt (Reiter „Einrichtung“ der Geräteakte, `#/plattform/geraete/<referenz>/einrichtung`,
  * auch das Ziel des Direktlinks vom Gehäuse): alles, was die Einrichtung für
  * diese Box festhält, an einem Ort. Anzeige und Download; am Ablauf
  * der Einrichtung ändert sie nichts. Einzige Aktion: eine Box löschen, die
@@ -19,7 +19,7 @@ import { boxVerbindung, zeitpunkt, type FernwartungBox, type FernwartungUebersic
 import { ApiError, ladeWerkstattGehaeuse, ladeWerkstattZubehoer } from '../../api';
 import { Befehl } from '../../components/FernwartungSsh';
 import { mb } from '../../geraeteUpdates';
-import { fernwartungHash } from '../../nav';
+import { geraeteAkteHash } from '../../nav';
 import { loeschbar, loeschtTunnelSchluessel, VERSAND_SATZ, type WerkstattBox } from '../../werkstatt';
 import type { UebersichtZeile, WerkstattFreigabe, WerkstattFreigabePfc200 } from '../../werkstattBank';
 import { CODESYS_SATZ, SPS_SATZ, ZUGAENGE_SATZ, ADMIN_PASSWORT_SATZ } from '../../werkstattPfc200';
@@ -465,7 +465,7 @@ export function WerkstattBoxSeite({
               </>
             )}
             <p style={{ margin: 0 }}>
-              <a href={fernwartungHash(ref)}>Fernwartung dieser Box</a>
+              <a href={geraeteAkteHash(ref, 'fernwartung')}>Fernwartung dieser Box</a>
             </p>
           </WsKarte>
 

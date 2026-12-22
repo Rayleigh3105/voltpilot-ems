@@ -1,5 +1,5 @@
 /**
- * Die Karte „Direktvermarkter" auf Geräteakte › Verbindung (Konzept vp-direktvermarktung-konzept d2
+ * Die Karte „Direktvermarkter" auf Geräteakte › Anlage (Konzept vp-direktvermarktung-konzept d2
  * §7.7) - NUR in der Plattform-Schicht, nie für den Kunden. Sie zeigt den Anschluss dieser Anlage an
  * einen Direktvermarkter (z. B. luox): Tunnel, Herzschlag, die fünf Register, die der Partner liest,
  * den Zugang (nie Chiffrat/Nonce/Passwort - „Nie sichtbar", §7.7) und die Ereignisse.

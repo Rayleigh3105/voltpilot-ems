@@ -20,6 +20,9 @@ import {
 import { EmptyState } from '../../components/States';
 import { Card } from '../../../designsystem/components/core/Card';
 import { geraeteAkteHash } from '../../nav';
+import { adminApi } from '../../admin/adminApi';
+import { ApiError } from '../../api';
+import { ConfirmDialog } from '../../components/ConfirmDialog';
 import './GeraeteListe.css';
 
 type Kachel = 'fenster' | 'warnt' | 'verbunden';
@@ -34,12 +37,17 @@ const TON: Record<string, ListenStatus['ton']> = {
 
 const oeffne = (ref: string) => { window.location.hash = geraeteAkteHash(ref, 'fernwartung', null, 'fernwartung'); };
 
-export function FernwartungListe({ boxen, uebersicht, jetzt, onHinterlegen }: {
+export function FernwartungListe({ boxen, uebersicht, jetzt, onHinterlegen, onGeaendert }: {
   boxen: readonly FernwartungBox[];
   uebersicht: FernwartungUebersicht;
   jetzt: Date;
   onHinterlegen: () => void;
+  /** Nach dem Schließen eines Fensters: die Seite lädt neu. */
+  onGeaendert?: () => void;
 }) {
+  const [schliessen, setSchliessen] = useState<{ id: string; ref: string; grund: string } | null>(null);
+  const [fehler, setFehler] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
   const [kachel, setKachel] = useState<Kachel | null>(null);
   const [suche, setSuche] = useState('');
   const [offen, setOffen] = useState<ReadonlySet<Gruppe>>(new Set());
@@ -103,6 +111,10 @@ export function FernwartungListe({ boxen, uebersicht, jetzt, onHinterlegen }: {
                       sub: fenster?.text,
                     }}
                     vierte={{ titel: b.adresse }}
+                    aktion={b.laufendeFenster[0]?.zustand === 'offen' ? {
+                      label: 'Schließen', ariaLabel: `Fenster von ${b.edgeRef} schließen`,
+                      onClick: () => setSchliessen({ id: b.laufendeFenster[0].id, ref: b.edgeRef, grund: b.laufendeFenster[0].grund }),
+                    } : undefined}
                     daten={{ 'data-box': b.edgeRef, 'data-fall': v.fall }} />
                 );
               })}
@@ -127,6 +139,34 @@ export function FernwartungListe({ boxen, uebersicht, jetzt, onHinterlegen }: {
           )}
         </div>
       )}
+      {fehler && <p className="vp-alert vp-alert-err">{fehler}</p>}
+      <ConfirmDialog
+        open={schliessen != null}
+        title="Fenster jetzt schließen?"
+        intro={schliessen ? `${schliessen.ref} · ${schliessen.grund}` : ''}
+        consequences={[
+          'Der Tunnel-Dienst schließt den Weg beim nächsten Abruf, auch eine laufende Sitzung.',
+          'Das Schließen steht im Protokoll.',
+        ]}
+        confirmLabel="Schließen"
+        busy={busy}
+        onCancel={() => setSchliessen(null)}
+        onConfirm={async () => {
+          const f = schliessen;
+          setSchliessen(null);
+          if (!f) return;
+          setBusy(true);
+          setFehler(null);
+          try {
+            await adminApi.fernwartungFensterSchliessen(f.id);
+            onGeaendert?.();
+          } catch (e) {
+            setFehler(e instanceof ApiError ? e.message : 'Schließen fehlgeschlagen.');
+          } finally {
+            setBusy(false);
+          }
+        }}
+      />
     </section>
   );
 }

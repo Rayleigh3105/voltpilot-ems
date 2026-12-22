@@ -392,7 +392,7 @@ export function uebersichtBrauchtDich(input: BrauchtDichEingabe, now: Date): Bra
         key: `wartung-${box.edgeRef}`, icon: 'alert-triangle', ton: 'warn', box: box.edgeRef,
         kunde: box.siteName ? (box.tenantName ? `${box.siteName} · ${box.tenantName}` : box.siteName) : null,
         grund: `Wartungszugang gestört${seit} · ${was}`,
-        kurz: 'Wartung gestört', schrittLabel: 'Verbindung', route: geraeteAkteRoute(box.edgeRef, 'fernwartung'),
+        kurz: 'Wartung gestört', schrittLabel: 'Fernwartung', route: geraeteAkteRoute(box.edgeRef, 'fernwartung'),
         rang: RANG.wartungGestoert, art: 'wartungGestoert',
       });
     }
@@ -403,7 +403,7 @@ export function uebersichtBrauchtDich(input: BrauchtDichEingabe, now: Date): Bra
         key: `fenster-${fenster.id}`, icon: 'lock', ton: 'warn', box: box.edgeRef,
         kunde: box.siteName ? (box.tenantName ? `${box.siteName} · ${box.tenantName}` : box.siteName) : null,
         grund: `Fenster offen seit ${zeitpunkt(fenster.geoeffnetAm, now)} · Schlüssel nicht abgeholt`,
-        kurz: 'Fenster ohne Schlüssel', schrittLabel: 'Verbindung', route: geraeteAkteRoute(box.edgeRef, 'fernwartung'),
+        kurz: 'Fenster ohne Schlüssel', schrittLabel: 'Fernwartung', route: geraeteAkteRoute(box.edgeRef, 'fernwartung'),
         rang: RANG.fensterOhneSchluessel, art: 'fensterOhneSchluessel',
       });
     }
@@ -435,13 +435,13 @@ export function uebersichtBrauchtDich(input: BrauchtDichEingabe, now: Date): Bra
   // die Anlage hat längst eine Box, sonst gäbe es keinen Herzschlag/Zugang zu melden).
   for (const z of input.direktvermarktung ?? []) {
     if (!z.leadDeviceRef) continue;
-    const akte = geraeteAkteRoute(z.leadDeviceRef, 'fernwartung');
+    const akte = geraeteAkteRoute(z.leadDeviceRef, 'anlage');
     if (z.zustand === 'gestoert') {
       out.push({
         key: `luox-nicht-erreicht-${z.siteId}`, icon: 'wifi', ton: 'warn', box: z.siteName,
         kunde: z.tenantName, grund: `luox erreicht die Anlage nicht · seit ${relAge(now.getTime()
           - new Date(z.aktualisiertAm).getTime()).replace(/^vor /, '')}`,
-        kurz: 'luox erreicht nicht', schrittLabel: 'Verbindung', route: akte, rang: RANG.luoxNichtErreicht,
+        kurz: 'luox erreicht nicht', schrittLabel: 'Anlage', route: akte, rang: RANG.luoxNichtErreicht,
         art: 'luoxNichtErreicht',
       });
     }
@@ -451,7 +451,7 @@ export function uebersichtBrauchtDich(input: BrauchtDichEingabe, now: Date): Bra
         out.push({
           key: `zugang-laeuft-ab-${z.siteId}`, icon: 'lock', ton: 'warn', box: z.siteName, kunde: z.tenantName,
           grund: tageBis <= 0 ? 'Zugang läuft ab' : `Zugang läuft in ${tageBis === 1 ? '1 Tag' : `${tageBis} Tagen`} ab`,
-          kurz: 'Zugang läuft ab', schrittLabel: 'Verbindung', route: akte, rang: RANG.zugangLaeuftAb,
+          kurz: 'Zugang läuft ab', schrittLabel: 'Anlage', route: akte, rang: RANG.zugangLaeuftAb,
           art: 'zugangLaeuftAb',
         });
       }

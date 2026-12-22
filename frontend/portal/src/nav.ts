@@ -251,18 +251,18 @@ export interface Route {
    * Nur bei `page === 'geraete-registry'` MIT Referenz: die GERÄTEAKTE einer
    * Box statt der Geräte-Liste (Konzept `vp-adminview-konzept-k1` §4.2/4.4,
    * Scheiben S2/S3) -
-   * `#/plattform/geraete/{ref}[/software|verbindung|anlage[/plan|flows]|einrichtung|verlauf]`.
+   * `#/plattform/geraete/{ref}[/software|fernwartung|anlage[/plan|flows]|einrichtung|verlauf]`.
    * Absent = die Liste.
    */
   geraeteAkte?: { ref: string; reiter: GeraeteAkteReiter | null; werkzeug?: AnlageWerkzeug | null; von?: AkteHerkunft | null };
 }
 
-/** Ein Reiter der Geräteakte (§4.4, Scheibe S3). */
 /** Die Liste, aus der man in die Akte kam: der Zurück-Link der Akte nennt sie. Fehlt sie, ist es die Geräteliste. */
 export type AkteHerkunft = 'werkstatt' | 'fernwartung' | 'software';
 
 const AKTE_HERKUNFT = new Set<string>(['werkstatt', 'fernwartung', 'software']);
 
+/** Ein Reiter der Geräteakte (§4.4, Scheibe S3). */
 export type GeraeteAkteReiter = 'software' | 'fernwartung' | 'anlage' | 'einrichtung' | 'verlauf';
 
 const GERAETE_AKTE_REITER = new Set<string>(['software', 'fernwartung', 'anlage', 'einrichtung', 'verlauf']);

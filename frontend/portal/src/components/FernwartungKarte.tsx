@@ -5,7 +5,7 @@
  * Sie zeigt den Tunnel dieser Box, ob sie laut Tunnel-Dienst verbunden ist,
  * laufende Fenster mit dem Stand der Anmeldung und ob der Tunnel-Dienst
  * abholt; sie öffnet und schließt Fenster. Zugänge und das volle Protokoll
- * wohnen auf „Geräte › Fernwartung" (Link).
+ * wohnen auf „Geräte › Fernwartung" (Link); Fenster öffnen und schließen, Befehle und Sperre dieser Box stehen hier.
  */
 import { useEffect, useState } from 'react';
 import { Badge } from '../../designsystem/components/core/Badge';
@@ -47,6 +47,7 @@ export function FernwartungKarte({ edgeRef, mitSperre = false }: {
   const [fensterOffen, setFensterOffen] = useState(false);
   const [schluesselOffen, setSchluesselOffen] = useState(false);
   const [sperrFrage, setSperrFrage] = useState(false);
+  const [schliessFrage, setSchliessFrage] = useState<{ id: string; geplant: boolean; grund: string } | null>(null);
   const [jetzt, setJetzt] = useState(() => new Date());
 
   async function laden() {
@@ -142,7 +143,7 @@ export function FernwartungKarte({ edgeRef, mitSperre = false }: {
                   </Badge>
                   <span>{fensterTeile(f, jetzt).text}</span>
                   <span className="vp-cell-sub">{f.grund}</span>
-                  <Button variant="ghost" size="sm" disabled={busy} onClick={() => void schliessen(f.id)}>
+                  <Button variant="ghost" size="sm" disabled={busy} onClick={() => setSchliessFrage({ id: f.id, geplant: f.zustand === 'geplant', grund: f.grund })}>
                     {f.zustand === 'geplant' ? 'Absagen' : 'Schließen'}
                   </Button>
                 </li>
@@ -202,6 +203,19 @@ export function FernwartungKarte({ edgeRef, mitSperre = false }: {
         busy={busy}
         onCancel={() => setSperrFrage(false)}
         onConfirm={() => { setSperrFrage(false); void sperren('sperren'); }}
+      />
+      <ConfirmDialog
+        open={schliessFrage != null}
+        title={schliessFrage?.geplant ? 'Geplantes Fenster absagen?' : 'Fenster jetzt schließen?'}
+        intro={schliessFrage ? `${edgeRef} · ${schliessFrage.grund}` : ''}
+        consequences={[
+          'Der Tunnel-Dienst schließt den Weg beim nächsten Abruf, auch eine laufende Sitzung.',
+          'Das Schließen steht im Protokoll.',
+        ]}
+        confirmLabel={schliessFrage?.geplant ? 'Absagen' : 'Schließen'}
+        busy={busy}
+        onCancel={() => setSchliessFrage(null)}
+        onConfirm={() => { const f = schliessFrage; setSchliessFrage(null); if (f) void schliessen(f.id); }}
       />
       <SchluesselDialog
         offen={schluesselOffen}

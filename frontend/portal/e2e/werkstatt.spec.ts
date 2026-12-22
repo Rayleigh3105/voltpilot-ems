@@ -72,6 +72,15 @@ for (const breite of [1440, 390, 375]) {
     await expect(liste.locator('tr[data-stand="laeuft"]')).toContainText('edge-k7m2xq3');
     await expect(liste.locator('tr[data-stand="problem"]')).toContainText('edge-p3n8rv4');
     await expect(liste).toContainText('Docker-Box');
+    // Der Fall aus dem Betrieb: die Box beim Kunden und die drei abgebrochenen Läufe desselben Geräts stehen nicht in der Tabelle.
+    await expect(liste).not.toContainText('edge-qdtaj8c');
+    await expect(liste).not.toContainText('edge-awkky2d');
+    const rest = page.getByTestId('ws-rest');
+    await expect(rest.locator('[data-gruppe="kunde"]')).toContainText('Beim Kunden');
+    await expect(rest.locator('[data-gruppe="abgebrochen"]')).toContainText('Abgebrochene Läufe');
+    await rest.getByRole('button', { name: /Abgebrochene Läufe/ }).click();
+    await expect(rest.getByRole('button', { name: 'Alle 3 löschen' })).toBeVisible();
+    await rest.getByRole('button', { name: /Abgebrochene Läufe/ }).click();
     await expect(page.getByTestId('ws-zur-seite')).toContainText('edge-p3n8rv4');
     await expect(page.getByTestId('ws-zur-seite')).toContainText('kein Handshake an wg_wartung');
     await passt(page);

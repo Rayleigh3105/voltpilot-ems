@@ -329,7 +329,7 @@ Entscheid des Kapitäns (K3 a, 08.10.2026): Der Tunnel-Dienst darf dem Portal R�
 | zuletzt gefragt | die Box hat die Schlüsselausgabe aufgerufen. Das tut nur eine Box mit dem `service-tunnel.sh` ab Schritt 3 |
 | Schlüssel abgeholt | die Box hat in einer späteren Anfrage den Prüfwert der Liste genannt, die den Schlüssel enthält. Das tut sie erst, nachdem sie die Liste geprüft und in ihre Schlüsseldatei geschrieben hat |
 
-**Was das Portal daraus zeigt,** an jeder Box (Spalte „Verbindung“, auf der Box-Seite in der Karte „Fernwartung“) und an jedem offenen Fenster, immer mit dem Alter der Angabe („Stand: vor 20 s“):
+**Was das Portal daraus zeigt,** an jeder Box (Spalte „Verbindung“ der Liste, auf der Box-Seite in der Karte „Fernwartung“) und an jedem offenen Fenster, immer mit dem Alter der Angabe („Stand: vor 20 s“):
 
 | Am offenen Fenster | Wann |
 |---|---|
@@ -399,7 +399,7 @@ Anlass: Seegmüller (`edge-cyhchfr`, 07.12.2026). Handshake und Keepalive des Tu
 ## Fern-Neustart über die Cloud
 
 Ist der Tunnel einer Box tot (etwa [Wartungszugang gestört](#wartungszugang-gestört)), die Cloud-Verbindung aber
-da, startet ein Plattform-Admin in der Geräteakte (Reiter „Verbindung“, unter der Fernwartungs-Karte) eine von drei
+da, startet ein Plattform-Admin in der Geräteakte (Reiter „Fernwartung“, unter der Fernwartungs-Karte) eine von drei
 festen Stufen neu: **Programm** (das Edge-Programm),
 **Tunnel** (`ubus` down/up genau der Tunnel-Schnittstelle wie die [Selbstheilung](#selbstheilung-des-tunnels-auf-der-box), dann `vp-wartung restart`; nie das ganze Netz) oder **Box** (`reboot`). Der Weg ist der
 bestehende Befehlsweg über MQTT, nicht der Tunnel; Vertrag: [mqtt-fern-neustart](contracts/v2/mqtt-fern-neustart.md).

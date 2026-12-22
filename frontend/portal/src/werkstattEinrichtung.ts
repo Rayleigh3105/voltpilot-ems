@@ -1,5 +1,5 @@
 /**
- * Die Einrichtungs-Detailseite einer Box in der Werkstatt (`#/werkstatt?box=<referenz>`):
+ * Die Einrichtungs-Detailseite einer Box in der Werkstatt (Reiter „Einrichtung“ der Geräteakte):
  * die reine Schicht dahinter. Sie sagt, was zur Box gehört (Hardware, Fassungen,
  * Netz, Bindung) und welchen Stand die Box-Druckdatei des Gehäuses hat.
  *

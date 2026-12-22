@@ -132,6 +132,9 @@ describe('Werkstatt: Übersicht am Rechner', () => {
     expect(technik).toHaveTextContent('fest im Code');
     expect(within(technik).getByTestId('ws-freigaben')).toHaveTextContent('2026-11-mango-1 · Regel · Edge Light 2026.11.1 · OpenWrt 25.12.5 · Release 12');
     expect(screen.getByTestId('ws-bruecke')).toHaveTextContent('bereit · Kabel am Werkstatt-Anschluss');
+    // Stand und Brücke bilden eine Karte (ein Rahmen, zwei Abschnitte).
+    expect(within(screen.getByTestId('ws-stand-bruecke')).getByTestId('ws-werkstatt')).toBeInTheDocument();
+    expect(within(screen.getByTestId('ws-stand-bruecke')).getByTestId('ws-bruecke')).toBeInTheDocument();
     expect(screen.getByTestId('ws-versand-oben')).toHaveTextContent('Nicht versenden: Stufe 1');
     expect(within(screen.getByTestId('ws-boxen')).getByText('edge-5t2dcy6')).toBeInTheDocument();
     // Keine Handschritte mehr: kein Passwort-Generator, keine Probe-Knöpfe.
@@ -146,7 +149,7 @@ describe('Werkstatt: Übersicht am Rechner', () => {
     expect(screen.getByTestId('ws-bruecke')).toHaveTextContent('kein aktueller Stand');
   });
 
-  it('eine gewählte Box zeigt ihre Belege (?box= ist auch das Ziel des Direktlinks)', async () => {
+  it('eine gewählte Box zeigt ihre Belege (Reiter Einrichtung der Akte)', async () => {
     render(<BoxSeite box="edge-5t2dcy6" />);
     const detail = await screen.findByTestId('ws-detail');
     expect(detail).toHaveTextContent('edge-5t2dcy6');
@@ -265,6 +268,23 @@ describe('Werkstatt: die Liste (nur, was noch in der Werkstatt steht)', () => {
     await waitFor(() => expect(screen.queryByText('Abgebrochene Läufe')).toBeNull());
   });
 
+  it('nach einem Teilfehler sendet „Alle löschen“ beim zweiten Druck nur noch, was blieb', async () => {
+    werkstattBoxen.mockResolvedValue(register());
+    werkstattBoxLoeschen.mockImplementation(async (ref: string) => { if (ref === 'edge-t6e7jny') throw new Error('gesperrt'); });
+    render(<WerkstattPage />);
+    const rest = await screen.findByTestId('ws-rest');
+    fireEvent.click(within(rest).getByRole('button', { name: /Abgebrochene Läufe/ }));
+    fireEvent.click(within(rest).getByRole('button', { name: 'Alle 3 löschen' }));
+    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Alle 3 löschen' }));
+    await waitFor(() => expect(werkstattBoxLoeschen).toHaveBeenCalledTimes(3));
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog).toHaveTextContent('Alle 1 abgebrochenen Läufe löschen?');
+    werkstattBoxLoeschen.mockClear();
+    fireEvent.click(within(dialog).getByRole('button', { name: /löschen/ }));
+    await waitFor(() => expect(werkstattBoxLoeschen).toHaveBeenCalledTimes(1));
+    expect(werkstattBoxLoeschen).toHaveBeenCalledWith('edge-t6e7jny');
+  });
+
   it('ein abgebrochener Lauf, den der Server nicht löschen darf, bleibt: kein Knopf für ihn', async () => {
     const r = register();
     r[2] = { ...r[2], inGebrauch: ['für sie ist ein Zertifikat ausgestellt (Kopplung)'] };
@@ -313,7 +333,7 @@ describe('Werkstatt: Einrichtungs-Detailseite einer Box', () => {
     await waitFor(() => expect(b).toHaveTextContent('noch kein Tunnel-Schlüssel hinterlegt'));
     expect(within(b).getByTestId('ws-zeile-tunnel-schluessel')).toHaveTextContent('nicht hinterlegt');
     expect(within(b).queryByTestId('ws-verbindung')).toBeNull();
-    expect(within(b).getByRole('link', { name: 'Fernwartung dieser Box' })).toHaveAttribute('href', '#/fernwartung?box=edge-5t2dcy6');
+    expect(within(b).getByRole('link', { name: 'Fernwartung dieser Box' })).toHaveAttribute('href', '#/plattform/geraete/edge-5t2dcy6/fernwartung');
   });
 
   it('Erstverbindung S3: „Beim ersten Verbinden“ vor dem Kunden, „Beim Kunden“ mit Fassung und Zeit danach', async () => {

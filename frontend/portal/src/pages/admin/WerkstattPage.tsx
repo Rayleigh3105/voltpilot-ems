@@ -5,8 +5,8 @@
  * `#/werkstatt?werkbank=1`), am Rechner die Übersicht (D1) mit dem Stand der
  * Werkstatt (sie nimmt immer die neueste Fassung; „Werkstatt anhalten“ und
  * „Werkstatt fortsetzen“, Details für Technik), der Werkbank-Brücke, den Boxen
- * und den Belegen der gewählten Box (`?box=<referenz>`, auch das Ziel des
- * Direktlinks). Handschritte, Passwort-Generator und Probe-Knöpfe gibt es
+ * und der Liste der Boxen ohne Kunden (eine Zeile öffnet die Geräteakte; `?box=<referenz>`,
+ * auch das Ziel des Direktlinks, leitet dorthin um). Handschritte, Passwort-Generator und Probe-Knöpfe gibt es
  * nicht mehr: Das macht der Dienst, jeden Schritt mit Beleg.
  */
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
@@ -227,6 +227,7 @@ export function WerkstattPage({ tabs }: { tabs?: ReactNode } = {}) {
           {aktionsFehler && <p className="vp-alert vp-alert-err">{aktionsFehler}</p>}
 
           <div className="vp-ws-haupt">
+            <div className="vp-ws-eine-karte" data-testid="ws-stand-bruecke">
             {stand && (
               <WerkstattStandKarte
                 stand={stand}
@@ -241,6 +242,7 @@ export function WerkstattPage({ tabs }: { tabs?: ReactNode } = {}) {
               />
             )}
             <BrueckeKarte dienst={dienst} />
+            </div>
             <WerkstattListe zeilen={zeilen} boxen={boxen ?? []} jetzt={jetzt} onGeloescht={() => void laden()} />
             {dienst?.zurSeite && <ZurSeiteKarte liste={dienst.zurSeite} laeufe={dienst.laeufe} onWaehle={oeffneAkte} />}
           </div>
@@ -542,16 +544,20 @@ function WerkstattListe({ zeilen, boxen, jetzt, onGeloescht }: {
     setBusy(true);
     setFehler(null);
     const geblieben: string[] = [];
+    const nochDa: typeof aufraeumen = [];
     for (const b of aufraeumen) {
       try {
         await adminApi.werkstattBoxLoeschen(b.edgeRef);
       } catch (e) {
+        nochDa.push(b);
         geblieben.push(`${b.edgeRef} (${fehlerText(e, 'ließ sich nicht löschen')})`);
       }
     }
     setBusy(false);
     if (geblieben.length > 0) {
       setFehler(`${geblieben.length} von ${aufraeumen.length} blieben: ${geblieben.join(', ')}`);
+      // Ein zweiter Druck sendet nur noch, was blieb - die schon gelöschten Boxen sind weg.
+      setAufraeumen(nochDa);
       onGeloescht();
       return;
     }

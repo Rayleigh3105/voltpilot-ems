@@ -534,7 +534,7 @@ export interface AdminDirektvermarktungZeile {
   ez8Direktvermarkter: string | null;
 }
 
-/** Geräteakte › Verbindung, Block „Direktvermarkter" - nie Chiffrat/Nonce/Passwort (§7.7 „Nie sichtbar"). */
+/** Geräteakte › Anlage, Block „Direktvermarkter" - nie Chiffrat/Nonce/Passwort (§7.7 „Nie sichtbar"). */
 export interface AdminDirektvermarktungDetail {
   siteId: string;
   tenantId: string;
@@ -988,7 +988,7 @@ export const adminApi = {
   /** Plattform-Liste: jede Anlage mit einem nicht beendeten Anschluss. */
   direktvermarktungListe: () => request<AdminDirektvermarktungZeile[]>('/api/v1/admin/direktvermarktung'),
 
-  /** Geräteakte › Verbindung. 404 = diese Anlage hat nie einen Anschluss gehabt. */
+  /** Geräteakte › Fernwartung. 404 = diese Anlage hat nie einen Anschluss gehabt. */
   direktvermarktungAkte: (siteId: string) =>
     request<AdminDirektvermarktungDetail>(`/api/v1/admin/direktvermarktung/${encodeURIComponent(siteId)}`),
 

@@ -1055,3 +1055,8 @@
   .vp-table.responsive.vp-zeilen.vp-ws-tabelle td { border-bottom: 0; }
   .vp-ws-tabelle.vp-zeilen td[data-zeile='marke'] { color: var(--vp-text-muted); font-size: 0.8125rem; }
 }
+
+/* Stand der Werkstatt und Werkbank-Brücke lesen sich als eine Karte: zwei Abschnitte, ein Rahmen, eine Trennlinie. */
+.vp-ws-eine-karte { border: 1px solid var(--line-1); border-radius: var(--vp-radius-lg, 16px); background: var(--bg-0, #fff); overflow: hidden; min-width: 0; }
+.vp-ws-eine-karte > .vp-ws-karte { border: 0; border-radius: 0; box-shadow: none; background: transparent; }
+.vp-ws-eine-karte > .vp-ws-karte + .vp-ws-karte { border-top: 1px solid var(--line-1); }

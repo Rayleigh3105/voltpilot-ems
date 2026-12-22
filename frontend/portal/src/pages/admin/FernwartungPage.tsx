@@ -164,7 +164,7 @@ export function FernwartungPage({ tabs }: { tabs?: ReactNode } = {}) {
 
           {/* ── Boxen ─────────────────────────────────────────────── */}
           <FernwartungListe boxen={sortierteBoxen} uebersicht={uebersicht} jetzt={jetzt}
-            onHinterlegen={() => setSchluesselOffen(true)} />
+            onHinterlegen={() => setSchluesselOffen(true)} onGeaendert={() => void laden()} />
 
           {/* ── Techniker ─────────────────────────────────────────── */}
           <section className="vp-fw-sektion" aria-labelledby="fw-sektion-techniker">

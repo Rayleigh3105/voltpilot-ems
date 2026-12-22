@@ -38,6 +38,8 @@ vi.mock('../../admin/adminApi', () => ({
     werkstattErstesVerbinden: () => Promise.resolve(undefined),
     werkstattDienst: (...a: unknown[]) => werkstattDienst(...a),
     werkstattFreigaben: (...a: unknown[]) => werkstattFreigaben(...a),
+    werkstattFernlaufZeile: () => Promise.reject(new Error('kein Fernlauf')),
+    werkstattFreigabenPfc200: () => Promise.resolve([]),
     fernwartungProtokoll: (...a: unknown[]) => fernwartungProtokoll(...a),
     boxVerlauf: (...a: unknown[]) => boxVerlauf(...a),
     fernwartungBox: (...a: unknown[]) => fernwartungBox(...a),
@@ -249,6 +251,21 @@ describe('GeraeteAktePage (§4.4, Scheiben S2/S3): EIN Ort je Box, inline statt 
     // Admin-Durchgang F15: der Überblick sagt, WO die Box einem Kunden zugeordnet wird -
     // vorher schickte er nur in den Reiter „Einrichtung", der nichts dazu sagt.
     expect(await screen.findByText(/Verbunden wird die Box beim Kunden/)).toHaveTextContent('„VoltPilot-Box hinzufügen“');
+  });
+
+  it('Reiter Einrichtung einer Werkstatt-Box: ein Fehler beim Gehäuse bietet „Erneut erstellen“ (der Akte fehlten die Aufträge der Ansicht)', async () => {
+    werkstattBoxen.mockResolvedValue([{
+      id: 'w1', edgeRef: 'edge-5t2dcy6', boxArt: 'edge-light', lanNetz: '10.213.0.1/24', schritte: {}, notiz: null,
+      angelegtAm: '2026-11-02T10:00:00Z', angelegtVon: 'werkstatt-dienst', geaendertAm: '2026-11-02T10:00:00Z', abnahmen: [], kunde: null,
+    }]);
+    werkstattDienst.mockResolvedValue({
+      ansicht: { gehaeuse: [{ referenz: 'edge-5t2dcy6', zustand: 'fehler', grund: 'Ruhezone 2,1 Module (mindestens 3)', bestellt: '2026-11-09T09:00:00Z' }] },
+      gemeldetAm: new Date().toISOString(), dienstZeit: null, alterSekunden: 3, aktuell: true, laeufe: [],
+    });
+    render(<GeraeteAktePage boxRef="edge-5t2dcy6" reiter="einrichtung" />);
+    const g = await screen.findByTestId('ws-gehaeuse');
+    expect(within(g).getByTestId('ws-gehaeuse-hinweis')).toHaveTextContent('Ruhezone 2,1 Module');
+    expect(within(g).getByRole('button', { name: 'Erneut erstellen' })).toBeInTheDocument();
   });
 
   it('Reiter Einrichtung einer noch nicht verbundenen Box sagt ehrlich, dass nichts verzeichnet ist', async () => {

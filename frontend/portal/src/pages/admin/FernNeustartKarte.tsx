@@ -15,7 +15,7 @@ import './Fernwartung.css';
 const NACHFRAGE_MS = 5000;
 
 /**
- * Fern-Neustart in der Geräteakte (Reiter „Verbindung"), nur für Plattform-Admins - die Akte selbst ist nur
+ * Fern-Neustart in der Geräteakte (Reiter „Fernwartung"), nur für Plattform-Admins - die Akte selbst ist nur
  * ihnen offen, und die Route prüft die Rolle noch einmal (mqtt-fern-neustart.md §5). Drei feste Stufen, jede erst
  * nach einem Dialog, der Box und Stufe nennt und die Folgen aufzählt; darunter die letzten Aufträge mit dem, was
  * die Box quittiert hat.

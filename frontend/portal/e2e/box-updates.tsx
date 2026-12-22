@@ -222,7 +222,7 @@ const werkstattDienst: WerkstattDienst = {
   ansicht: null, gemeldetAm: vor(5_000), dienstZeit: vor(5_000), alterSekunden: 5, aktuell: true, laeufe: [],
 };
 const gedrucktOhneGeraet = 'VP-5566-ZQTF';
-// Fernwartung je Box (Akte › Verbindung): d1 hat einen offenen Tunnel, der Rest sagt ehrlich, dass kein Schlüssel hinterlegt ist.
+// Fernwartung je Box (Akte › Fernwartung): d1 hat einen offenen Tunnel, der Rest sagt ehrlich, dass kein Schlüssel hinterlegt ist.
 const fernwartungUebersicht: FernwartungUebersicht = {
   server: {
     endpunkt: 'wartung.voltpilot.example', port: 51820, publicKey: 'srv-pub-key', eingerichtet: true,

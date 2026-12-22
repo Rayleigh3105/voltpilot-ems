@@ -7,6 +7,8 @@ const fernwartungBox = vi.fn();
 const fernwartungTechniker = vi.fn();
 const fernwartungFensterSchliessen = vi.fn();
 const fernwartungFensterOeffnen = vi.fn();
+const fernwartungBoxSperren = vi.fn();
+const fernwartungBoxEntsperren = vi.fn();
 
 vi.mock('../admin/adminApi', () => ({
   adminApi: {
@@ -15,6 +17,8 @@ vi.mock('../admin/adminApi', () => ({
     fernwartungTechniker: () => fernwartungTechniker(),
     fernwartungFensterSchliessen: (id: string) => fernwartungFensterSchliessen(id),
     fernwartungFensterOeffnen: (i: unknown) => fernwartungFensterOeffnen(i),
+    fernwartungBoxSperren: (r: string) => fernwartungBoxSperren(r),
+    fernwartungBoxEntsperren: (r: string) => fernwartungBoxEntsperren(r),
   },
 }));
 
@@ -104,8 +108,41 @@ describe('FernwartungKarte (Box-Seite, nur Plattform-Schicht)', () => {
     expect(screen.getByTestId('fw-anmeldung-unbekannt')).toHaveTextContent(/nicht bekannt/);
     expect(screen.getByText('ssh -i ~/.ssh/id_rsa_voltpilot -p 2222 root@10.10.16.2')).toBeInTheDocument();
 
+    // Das Schließen beendet auch eine laufende Sitzung: erst die Frage, dann der Aufruf.
     fireEvent.click(screen.getByRole('button', { name: 'Schließen' }));
+    const frage = await screen.findByRole('dialog');
+    expect(frage).toHaveTextContent('Fenster jetzt schließen?');
+    expect(fernwartungFensterSchliessen).not.toHaveBeenCalled();
+    fireEvent.click(within(frage).getAllByRole('button', { name: 'Schließen' }).at(-1)!);
     await waitFor(() => expect(fernwartungFensterSchliessen).toHaveBeenCalledWith('f1'));
+  });
+
+  describe('Tunnel sperren', () => {
+    const gesperrtBox = (status: string) => ({
+      id: 'b1', edgeRef: 'edge-zay5sdd', publicKey: 'jUg9DePFPkIQ+KNIAXqSEuVTw2UNHwbUH/HPFK5HiEM=', publicKeyKurz: 'jUg9DePF…5HiEM=',
+      adresse: '10.10.16.2', status, notiz: null, angelegtAm: '2026-10-07T10:00:00Z', geaendertAm: '2026-10-07T10:00:00Z',
+      siteId: null, siteName: null, tenantId: null, tenantName: null, laufendeFenster: [],
+    });
+
+    it('sperrt erst nach der Bestätigung, entsperrt ohne Frage', async () => {
+      fernwartungBoxSperren.mockResolvedValue({}); fernwartungBoxEntsperren.mockResolvedValue({});
+      fernwartungBox.mockResolvedValue(gesperrtBox('aktiv'));
+      const { unmount } = render(<FernwartungKarte edgeRef="edge-zay5sdd" mitSperre />);
+      fireEvent.click(await screen.findByRole('button', { name: 'Tunnel sperren' }));
+      const frage = await screen.findByRole('dialog');
+      expect(frage).toHaveTextContent('für die Fernwartung sperren?');
+      expect(fernwartungBoxSperren).not.toHaveBeenCalled();
+      fireEvent.click(within(frage).getByRole('button', { name: 'Sperren' }));
+      await waitFor(() => expect(fernwartungBoxSperren).toHaveBeenCalledWith('edge-zay5sdd'));
+      unmount();
+
+      fernwartungBox.mockResolvedValue(gesperrtBox('gesperrt'));
+      render(<FernwartungKarte edgeRef="edge-zay5sdd" mitSperre />);
+      fireEvent.click(await screen.findByRole('button', { name: 'Tunnel entsperren' }));
+      expect(screen.queryByRole('dialog')).toBeNull();
+      await waitFor(() => expect(fernwartungBoxEntsperren).toHaveBeenCalledWith('edge-zay5sdd'));
+      expect(fernwartungBoxSperren).toHaveBeenCalledTimes(1);
+    });
   });
 
   it('zeigt am offenen Fenster die fertigen Befehle und den Fingerabdruck des Zugangs', async () => {

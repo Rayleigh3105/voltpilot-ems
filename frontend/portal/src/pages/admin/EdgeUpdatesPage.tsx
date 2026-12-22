@@ -304,7 +304,7 @@ export function EdgeUpdatesPage({
     setActionError(null);
     if (onNavigate) onNavigate(geraeteAkteRoute(edgeRef, 'software', null, 'software'));
   };
-  // „Fortschritt" und „Älter": die Boxenliste wohnt seither in der Geräte-Liste (Chips „Update läuft"/„Älter").
+  // „Fortschritt" und „Älter": die Box-Liste steht darunter in „Boxen und ihre Version"; die Geräte-Liste hat die Chips „Update läuft"/„Älter".
   const fortschritt = (_art?: BoxArt | null) => onNavigate?.({ page: 'geraete-registry', siteId: null, sub: null });
   const zuZiel = (ziel: LageZiel) => {
     if (ziel === 'braucht') zeige('vp-gu-braucht');
@@ -355,6 +355,26 @@ export function EdgeUpdatesPage({
         <div className="vp-gu">
           {lageSatz && <UpdatesLage lage={lageSatz} onZiel={zuZiel} />}
 
+          {/* Warn-first: was Aufmerksamkeit braucht, steht oben und NENNT die
+              Box, den Grund und den nächsten Schritt. Ein Hinweis, keine
+              Sperre - nichts hält deswegen an. */}
+          <BrauchtDich
+            aufgaben={brauchtDich}
+            busy={busy}
+            onBox={oeffneBox}
+            onNochmal={(deviceId, releaseSeq) => void act(() => adminApi.setUpdateTarget(deviceId, { releaseSeq }))}
+            onZurueckziehen={(ids) => void act(async () => {
+              // Nacheinander: ein Fehlschlag hält an und nennt seinen Grund.
+              for (const id of ids) await adminApi.revertUpdateTarget(id);
+            })}
+            onFernwartung={onNavigate ? () => onNavigate(pageRoute('fernwartung')) : undefined}
+            onNachruesten={oeffneBox}
+          />
+
+          {/* Je Box eine Zeile mit der Version, die sie meldet; eine Zeile öffnet ihre Akte, Reiter Software. */}
+          <SoftwareListe daten={data} jetzt={jetzt}
+            onOeffne={(ref) => { setActionError(null); onNavigate?.(geraeteAkteRoute(ref, 'software', null, 'software')); }} />
+
           {/* Je Software-Linie eine Karte: ein Edge-Light-Release verdrängt das
               Docker-Release nicht mehr (Geräte & Updates S0/G5). */}
           <LinienKarten
@@ -387,26 +407,6 @@ export function EdgeUpdatesPage({
               onAlleAufspielen={() => void alleAufspielen()}
             />
           )}
-
-          {/* Warn-first: was Aufmerksamkeit braucht, steht oben und NENNT die
-              Box, den Grund und den nächsten Schritt. Ein Hinweis, keine
-              Sperre - nichts hält deswegen an. */}
-          <BrauchtDich
-            aufgaben={brauchtDich}
-            busy={busy}
-            onBox={oeffneBox}
-            onNochmal={(deviceId, releaseSeq) => void act(() => adminApi.setUpdateTarget(deviceId, { releaseSeq }))}
-            onZurueckziehen={(ids) => void act(async () => {
-              // Nacheinander: ein Fehlschlag hält an und nennt seinen Grund.
-              for (const id of ids) await adminApi.revertUpdateTarget(id);
-            })}
-            onFernwartung={onNavigate ? () => onNavigate(pageRoute('fernwartung')) : undefined}
-            onNachruesten={oeffneBox}
-          />
-
-          {/* Je Box eine Zeile mit der Version, die sie meldet; eine Zeile öffnet ihre Akte, Reiter Software. */}
-          <SoftwareListe daten={data} jetzt={jetzt}
-            onOeffne={(ref) => { setActionError(null); onNavigate?.(geraeteAkteRoute(ref, 'software', null, 'software')); }} />
 
           {/* Der ruhige TOFU-Hinweis: zählt nur BELEGT offene Crossover; Stufe 1
               steht schon in „Braucht dich". Ein Gerät, das nichts meldet, wird

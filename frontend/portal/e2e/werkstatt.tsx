@@ -233,6 +233,12 @@ const register: WerkstattBox[] = [
       } }],
   }),
   registerBox('edge-p3n8rv4', 'edge-light', { geaendertAm: iso(-17.5 * 3_600_000) }),
+  // Der Fall aus dem Betrieb: eine Box ist beim Kunden, drei frühere Läufe desselben Geräts brachen ab und stehen
+  // nur noch als „Abgebrochene Läufe“ da, nie in der Tabelle der Werkstatt.
+  registerBox('edge-qdtaj8c', 'edge-light', { geaendertAm: iso(-30 * 86_400_000),
+    kunde: { mandant: 'Beispiel GmbH', anlage: 'Halle 2', seit: iso(-29 * 86_400_000) } }),
+  ...['edge-awkky2d', 'edge-t6e7jny', 'edge-d3azz6j'].map((r, i) => registerBox(r, 'edge-light', {
+    geaendertAm: iso(-(31 + i) * 86_400_000), abgeloestDurch: 'edge-qdtaj8c', inGebrauch: [], loeschtMit: [] })),
   registerBox('edge-wrk8cdb', 'edge-app', { notiz: 'Raspberry Pi 5, für die Prüfanlage', angelegtVon: 'alex', geaendertAm: iso(-86_400_000) }),
 ];
 

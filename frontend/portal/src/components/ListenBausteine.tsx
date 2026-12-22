@@ -113,7 +113,7 @@ export function ListenTabelle({ kopf, spalten, testId, children }: {
  * Eine Zeile: der Zustand, die Hauptzelle (Kunde oder Box), eine zweite Zeile unter ihr (am Telefon die Zeile des
  * Benutzers), und zwei Zellen, die am Telefon in der dritten Zeile stehen. Die ganze Zeile öffnet die Akte.
  */
-export function ListenZeile({ onOpen, ariaLabel, status, haupt, zweite, dritte, vierte, markiert, daten }: {
+export function ListenZeile({ onOpen, ariaLabel, status, haupt, zweite, dritte, vierte, markiert, daten, aktion }: {
   onOpen: () => void;
   ariaLabel: string;
   status: ListenStatus;
@@ -123,6 +123,8 @@ export function ListenZeile({ onOpen, ariaLabel, status, haupt, zweite, dritte, 
   vierte?: ListenZelle;
   markiert?: boolean;
   daten?: Record<string, string>;
+  /** Eine Handlung der Zeile (etwa „Schließen“); sie öffnet nicht die Akte. */
+  aktion?: { label: string; ariaLabel: string; onClick: () => void };
 }) {
   const punkt = status.ton === 'neutral' ? '' : status.ton;
   return (
@@ -144,6 +146,10 @@ export function ListenZeile({ onOpen, ariaLabel, status, haupt, zweite, dritte, 
       <td className="vp-gl-geraet" data-label="Dritte">
         <b className="leicht vp-gl-text">{dritte.titel}</b>
         {dritte.sub && <em className="vp-gl-mono vp-gl-text">{dritte.sub}</em>}
+        {aktion && (
+          <button type="button" className="vp-gl-aktion" aria-label={aktion.ariaLabel}
+            onClick={(e) => { e.stopPropagation(); aktion.onClick(); }}>{aktion.label}</button>
+        )}
       </td>
       <td className="vp-gl-software" data-label="Vierte">
         <b className="leicht vp-gl-text">{vierte?.titel ?? ''}</b>
