@@ -52,6 +52,9 @@ type Config struct {
 	// CompositeNotImplemented makes the station answer GetCompositeSchedule
 	// with the OCPP error NotImplemented, as a go-e Charger V4 does.
 	CompositeNotImplemented bool
+	// CompositeError makes the station answer GetCompositeSchedule with this
+	// OCPP error code instead, for a fault that is not a missing feature.
+	CompositeError ocpp.ErrorCode
 	// Now is the clock (injectable, so a rig can compress time).
 	Now func() time.Time
 }
@@ -479,6 +482,9 @@ func (s *Station) OnClearChargingProfile(r *smartcharging.ClearChargingProfileRe
 func (s *Station) OnGetCompositeSchedule(r *smartcharging.GetCompositeScheduleRequest) (*smartcharging.GetCompositeScheduleConfirmation, error) {
 	s.answerLate()
 	s.count("GetCompositeSchedule")
+	if s.cfg.CompositeError != "" {
+		return nil, ocpp.NewHandlerError(s.cfg.CompositeError, "GetCompositeSchedule")
+	}
 	if s.cfg.CompositeNotImplemented {
 		return nil, ocpp.NewHandlerError(ocppj.NotImplemented, "GetCompositeSchedule")
 	}

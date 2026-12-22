@@ -6,6 +6,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/lorenzodonini/ocpp-go/ocppj"
+
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/config"
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/csms"
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/geraetesuche"
@@ -192,6 +194,34 @@ func TestANotImplementedReadbackIsAskedOnceAndNamed(t *testing.T) {
 			ask()
 			if n := st.Count("GetCompositeSchedule"); n != 2 {
 				t.Fatalf("new firmware must be asked once more: %d, want 2", n)
+			}
+		})
+	}
+}
+
+// S5 adverse: a readback that fails for another reason than a missing feature
+// is no "not supported". It must say "Keine Antwort" and be asked again, or a
+// passing fault would silence the readback until the next firmware change.
+func TestAFailedReadbackIsNotRememberedAsNotSupported(t *testing.T) {
+	for _, art := range []string{geraetesuche.BoxArtEdgeLight, geraetesuche.BoxArtEdgeIndustrie} {
+		t.Run(art, func(t *testing.T) {
+			sim := ocppsim.GoEV4("GOE")
+			sim.CompositeNotImplemented = false
+			sim.CompositeError = ocppj.InternalError
+			a, st := goeRigWith(t, false, func(c *config.Config) { c.BoxArt = art }, sim)
+			sunStep(t, a, st, 0.5, 7.5)
+			base := st.Count("GetCompositeSchedule")
+			for i := 1; i <= 2; i++ {
+				if _, _, err := a.ocpp.srv.ReadBack(context.Background(), "GOE", 1); err == nil {
+					t.Fatal("a station error must be returned")
+				}
+				if n := st.Count("GetCompositeSchedule") - base; n != i {
+					t.Fatalf("after %d readbacks the station was asked %d times, want %d", i, n, i)
+				}
+			}
+			note := goeView(t, a).ReadbackNote
+			if !strings.Contains(note, "Keine Antwort") || strings.Contains(note, "nicht unterstützt") {
+				t.Fatalf("the note must stay Keine Antwort: %q", note)
 			}
 		})
 	}
