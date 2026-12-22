@@ -38,15 +38,37 @@ Ein bestehender Realm bekommt diese fünf Werte (`rememberMe` und die vier Sitzu
 
 ## Upgrade eines bestehenden Realms auf Keycloak 26.8
 
-Beim ersten Start hebt Keycloak das Datenbankschema an; zurück geht es nur mit dem Datenbank-Dump von vorher ([Backup](../../../docs/backup-restore.md)). Den Dump daher unmittelbar vor dem Upgrade ziehen.
+Beim ersten Start hebt Keycloak das Datenbankschema an; zurück geht es nur mit dem Datenbank-Dump von vorher ([Backup](../../../docs/backup-restore.md), „keycloak-db wiederherstellen“).
+Alte und neue Version dürfen nie nebeneinander laufen: Die neue migriert das Schema, und im Infinispan-Verbund sprächen beide nicht miteinander.
+Die Reihenfolge ist deshalb fest:
 
-Ab 26.8 nimmt die Admin-Schnittstelle nur Token mit dem Client-Scope `kc-admin-api`. `voltpilot-api` bekommt ihn bei einem bestehenden Realm **nicht** von selbst: Bis zur Zuweisung scheitert jede Kontoverwaltung des Portals, Anmeldungen gehen weiter. Direkt nach dem Upgrade deshalb mit [`live-realm-admin-api.sh`](live-realm-admin-api.sh) nachziehen (Anmelden wie in [`live-realm-import.md`](live-realm-import.md), Schritt 2):
+1. Das ganze Deployment auf 0 und warten, bis kein Pod mehr läuft (`kubectl -n <namespace> scale deploy/keycloak --replicas=0`). Ab hier geht keine Anmeldung.
+2. Den Dump ziehen, auf der Prod-VM als root:
+   `docker exec voltpilot-keycloak-db-1 pg_dump -U keycloak -Fc keycloak > /srv/backup/voltpilot-db/keycloak/vor-<version>.dump`.
+   Ein Name ohne Zeitstempel bleibt von der Rotation des täglichen Backups unberührt.
+3. Erst jetzt den neuen Abbild-Tag im GitOps-Repository mergen. Der Auto-Sync setzt die Replicas wieder auf 2, und beide neuen Pods starten gemeinsam auf der gestoppten Datenbank.
+
+Ein Merge vor Schritt 1 startet per Auto-Sync einen neuen Pod neben den alten (RollingUpdate mit `maxSurge`).
+Steht der Tag schon in `main`, startet nach dem Dump `kubectl -n <namespace> scale deploy/keycloak --replicas=2` die neuen Pods.
+Die Regel steht auch im GitOps-Repository (`deploy-robustheit.md`, „Keycloak-Versionssprung“).
+
+Ab 26.8 nimmt die Admin-Schnittstelle nur Token mit dem Client-Scope `kc-admin-api`.
+`voltpilot-api` bekommt ihn bei einem bestehenden Realm **nicht** von selbst: Bis zur Zuweisung scheitert jede Kontoverwaltung des Portals, Anmeldungen gehen weiter.
+Direkt nach dem Upgrade deshalb mit [`live-realm-admin-api.sh`](live-realm-admin-api.sh) nachziehen.
+Anmeldung und Skript laufen im selben, benannten Pod, denn `kcadm` legt die Anmeldung nur in dem Pod ab, in dem sie entstand.
+Die dritte Zeile meldet `kcadm` mit dem Bootstrap-Administrator aus der Umgebung des Pods an; hat der Realm `master` inzwischen einen anderen Administrator, gilt [`live-realm-import.md`](live-realm-import.md), Schritt 2.
 
 ```sh
 S=infra/prod/keycloak/live-realm-admin-api.sh
-kubectl -n <namespace> exec -i deploy/keycloak -- bash -c 'export HOME=/tmp; bash -s angleichen' < $S
-kubectl -n <namespace> exec -i deploy/keycloak -- bash -c 'export HOME=/tmp; bash -s pruefen'    < $S   # Exit 0
+P=$(kubectl -n <namespace> get pods -l app.kubernetes.io/name=keycloak -o jsonpath='{.items[0].metadata.name}')
+kubectl -n <namespace> exec "$P" -- bash -c '/opt/keycloak/bin/kcadm.sh config credentials --server http://localhost:8080/auth --realm master --user "$KC_BOOTSTRAP_ADMIN_USERNAME" --password "$KC_BOOTSTRAP_ADMIN_PASSWORD"'
+kubectl -n <namespace> exec -i "$P" -- bash -c 'export HOME=/tmp; bash -s angleichen' < $S
+kubectl -n <namespace> exec -i "$P" -- bash -c 'export HOME=/tmp; bash -s pruefen'    < $S   # Exit 0
+kubectl -n <namespace> exec "$P" -- rm -f /opt/keycloak/.keycloak/kcadm.config
 ```
+
+Nach `angleichen` kann die Kontoverwaltung noch bis zu 15 Minuten scheitern.
+Das API hält sein Dienst-Token bis 30 Sekunden vor Ablauf (Lebensdauer 900 Sekunden) und holt erst dann eines mit dem neuen Scope.
 
 ## Anmeldung härten (UEMS AP-20 IP-20, E12)
 
