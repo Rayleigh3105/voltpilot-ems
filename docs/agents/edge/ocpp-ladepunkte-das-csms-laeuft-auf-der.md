@@ -18,9 +18,8 @@ hängen. Die Cloud bekommt (wie überall) Sichtbarkeit, nie Steuerung.
   dem Ausblenden der Anzeige-Felder einen **byte-gleichen** Zustand.
   `DataTransfer` — die Tür, durch die Hersteller-Logik in ein CSMS kommt —
   antwortet deshalb ausdrücklich `UnknownVendorId`.
-- **Die Bibliothek wohnt nur in diesem Paket.** `lorenzodonini/ocpp-go` (MIT)
-  wird ausschließlich in `internal/csms/ocppmap.go`, `dispatcher.go` und
-  `commands.go` importiert; alles darüber sieht nur einfache Go-Typen
+- **Die Bibliothek wohnt im Paket `internal/csms`.** `lorenzodonini/ocpp-go` (MIT)
+  wird auf der CSMS-Seite nur dort importiert (`ocppmap.go`, `dispatcher.go`, `commands.go`, `wsserver.go`; der Stations-Simulator `internal/ocppsim` nutzt den Client); alles darüber sieht nur einfache Go-Typen
   (`csms.Snapshot`). Ein Versions-Sprung oder der spätere 2.0.1-Adapter (E3:
   1.6J zuerst) ist damit eine Änderung INNERHALB dieses Pakets — das
   `DayAheadPriceSource`/`PlantRegistryClient`-Muster des Hauses.
@@ -102,22 +101,19 @@ hängen. Die Cloud bekommt (wie überall) Sichtbarkeit, nie Steuerung.
   Event unter `data/ocpp-journal`; erst ein erfolgreicher MQTT-QoS1-Publish auf
   `ems/{t}/{s}/{d}/v2/ocpp-events` löscht genau diese Datei. Der Upload-Loop in
   `agent/ocpp.go` ist reine Sichtbarkeit und stellt keinen Downlink/Command-Pfad
-  bereit. `Journal.Close` ist die Lifecycle-Barriere gegen verspätete
-  Disconnect-Callbacks beim Shutdown. Davor blockiert `transport.stop` neue
-  Reconnects und drainiert zugelassene WebSockets begrenzt auf
-  `commandSocketWriteWait + 1s`; im Normalpfad sind danach Register und Pumps
-  leer, bei einer nicht kooperierenden Dependency übernimmt der synchronisierte
-  `Server.Stop` als bounded Fallback (niemals eine unbegrenzte Stop-Schleife).
-  Auch `StopConnection` selbst darf nicht inline in der Deadline-Schleife
-  liegen: genau ein Close-Worker versucht alle Sockets einmal, die Hauptroutine
-  prüft unabhängig ihre monotone Frist, ruft dann den synchronisierten Fallback
-  auf und joint den Worker wiederum begrenzt. So kann ein Mutex-stauender Close
-  weder die Frist umgehen noch pro Poll neue Shutdown-Goroutinen erzeugen.
-  Der Core pinnt dazu den ersten
-  offiziellen post-v0.19-Upstream-Stand mit per-Socket-Mutex: v0.19.0 hatte
-  sowohl `writePump.error` gegen `errC`-Close als auch `StopConnection` gegen
-  `cleanupConnection`/`closeC` ungeschützt. Diese Reihenfolge und den Pin nicht
-  auf v0.19.0 oder `Stop()`-direkt zurückbauen.
+  bereit.
+  `Journal.Close` ist die Lifecycle-Barriere gegen verspätete Disconnect-Callbacks beim Shutdown.
+  Davor blockiert `transport.stop` neue Reconnects und wartet begrenzt auf `commandSocketWriteWait + 1s`, bis der Websocket-Server keinen Handshake und keinen Socket mehr hält, dessen Disconnect-Handler oder Leser noch läuft (`stationWsServer.Live`).
+  Dass ein Socket nur aus der Verbindungstabelle verschwunden ist, reicht nicht: der Handler, der `Disconnected` journalt, läuft erst danach (`TestStopWaitsForTheDisconnectBeforeTheJournalCloses`).
+  Bei einer nicht kooperierenden Dependency übernimmt der synchronisierte `Server.Stop` als bounded Fallback (niemals eine unbegrenzte Stop-Schleife).
+  Auch `StopConnection` selbst darf nicht inline in der Deadline-Schleife liegen: genau ein Close-Worker versucht alle Sockets einmal, die Hauptroutine prüft unabhängig ihre monotone Frist, ruft dann den synchronisierten Fallback auf und joint den Worker wiederum begrenzt.
+  So kann ein stauender Close weder die Frist umgehen noch pro Poll neue Shutdown-Goroutinen erzeugen.
+  Diese Reihenfolge nicht auf `Stop()`-direkt zurückbauen.
+- **Der Websocket-Server unter OCPP-J ist eigener Code** (`csms/wsserver.go`, implementiert `ws.Server` von ocpp-go); OCPP-J, Dispatcher und Profile bleiben auf dem gepinnten Upstream-Stand.
+  Der Server von ocpp-go behandelte Ping und Pong einer Säule im Leser ohne Sperre gegen den Abbau des Sockets: `onPing` sendete auf einen schon geschlossenen Kanal, `onPong` las die genullte Verbindung.
+  Eine Säule, die beim Entfernen oder beim Beenden der Box pingte, brachte den Core mit `send on closed channel` zum Absturz (`TestPingsAndPongsWhileTheBoxClosesTheSocket`); Upstream-master (17.08.2025) hat denselben Code.
+  Die Fehlertexte des Upstream-Servers bleiben wortgleich, weil `closereason.go` und `measurement_configuration.go` sie lesen.
+  Nicht auf `ws.NewServer` zurückbauen.
 - **Ein voller Spool darf nie wie Vollständigkeit aussehen:** Kapazitäts-
   Evictions und Event-Write-/Rename-/Encode-Fehler landen im separaten,
   atomischen `data/ocpp-journal-gaps.json` mit monotonem Gesamtzähler und

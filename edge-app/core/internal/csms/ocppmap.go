@@ -1,11 +1,11 @@
 package csms
 
-// This file, dispatcher.go (sending the box's calls) and commands.go (the
-// cloud command surface) are the ONLY places `github.com/lorenzodonini/ocpp-go`
-// (MIT) is imported in this repository.
-// Everything above them sees plain Go types, so an ocpp-go version bump, or the
-// later OCPP 2.0.1 adapter (Konzept E3: 1.6J first, 2.0.1 when a real station
-// demands it), is a change inside this package.
+// This file, dispatcher.go (sending the box's calls), commands.go (the cloud
+// command surface) and wsserver.go (the websocket server under the OCPP-J
+// layer) import `github.com/lorenzodonini/ocpp-go` (MIT), nowhere else on the
+// CSMS side. Everything above this package sees plain Go types, so an ocpp-go
+// version bump, or the later OCPP 2.0.1 adapter (Konzept E3: 1.6J first, 2.0.1
+// when a real station demands it), is a change inside this package.
 
 import (
 	"context"
@@ -52,12 +52,13 @@ var (
 
 // transport owns the ocpp-go central system and its websocket server.
 type transport struct {
-	srv   *Server
-	cs    ocpp16.CentralSystem
-	wsrv  ws.Server
-	links *linkWsServer
-	port  int
-	path  string
+	srv     *Server
+	cs      ocpp16.CentralSystem
+	wsrv    ws.Server
+	links   *linkWsServer
+	sockets interface{ Live() int } // the websocket server under wsrv
+	port    int
+	path    string
 
 	done         chan struct{}
 	stopServer   func()
@@ -69,13 +70,13 @@ func newTransport(s *Server, port int, path string) *transport {
 	// Journal at the websocket boundary: typed handlers cannot see malformed
 	// calls or CALLERROR frames, whereas Slice 10 must preserve all three OCPP-J
 	// message kinds. The wrapper delegates byte-for-byte after recording.
-	upstream := ws.NewServer()
+	sockets := newStationWsServer()
 	timeouts := ws.NewServerTimeoutConfig()
 	timeouts.WriteWait = commandSocketWriteWait
 	timeouts.PingWait = socketPongWait
 	timeouts.PingPeriod, timeouts.PongWait = socketPingPeriod, socketPongWait
-	upstream.SetTimeoutConfig(timeouts)
-	links := &linkWsServer{Server: &journalWsServer{Server: upstream, journal: s.journal},
+	sockets.SetTimeoutConfig(timeouts)
+	links := &linkWsServer{Server: &journalWsServer{Server: sockets, journal: s.journal},
 		links: map[string]stationLink{}}
 	// Given a dispatcher of another type than its own, ocppj.NewServer makes
 	// the pending-call state without a lock, yet the socket readers and the
@@ -88,8 +89,8 @@ func newTransport(s *Server, port int, path string) *transport {
 		certificates.Profile, securefirmware.Profile)
 	cs := ocpp16.NewCentralSystem(endpoint, links)
 	t := &transport{
-		srv: s, cs: cs, wsrv: links, links: links, port: port, path: path, done: make(chan struct{}),
-		stopServer: cs.Stop, drainTimeout: commandSocketWriteWait + time.Second,
+		srv: s, cs: cs, wsrv: links, links: links, sockets: sockets, port: port, path: path,
+		done: make(chan struct{}), stopServer: cs.Stop, drainTimeout: commandSocketWriteWait + time.Second,
 	}
 
 	// The allowlist gate. Returning false makes the library refuse the
@@ -135,7 +136,7 @@ func (s *journalWsServer) SetMessageHandler(handler ws.MessageHandler) {
 }
 
 func (s *journalWsServer) Write(id string, data []byte) error {
-	// Upstream has a one-slot per-station handoff queue. Serializing every
+	// The websocket server has a small per-station handoff queue. Serializing every
 	// producer here prevents an unbounded stack of blocked writes from defeating
 	// the command gateway's deadline reserve.
 	s.writeMu.Lock()
@@ -294,14 +295,14 @@ func (t *transport) start(ctx context.Context) error {
 }
 
 func (t *transport) stop() {
-	// Stop admitting reconnects before draining. The post-v0.19 upstream channel
-	// lifecycle serializes Close with websocket cleanup; waiting for every
-	// admitted socket to disappear then also ensures no writePump can report into
-	// errC while Server.Stop closes it. This keeps both closeC and errC owned by
-	// the dependency's synchronized lifecycle, without a local dependency fork.
-	// StopConnection itself may wait on that lifecycle mutex, so run one bounded
-	// worker for all sockets rather than letting an inline call defeat the drain
-	// deadline or spawning a new goroutine on every poll.
+	// Stop admitting reconnects before draining. The drain waits until the
+	// websocket server holds no handshake and no socket whose disconnect handler
+	// or reader is still running (stationWsServer.Live): Server.Stop closes the
+	// journal next, and a socket that had merely left the server's map could
+	// still be about to journal its Disconnected event. StopConnection runs on
+	// one bounded worker for all sockets rather than inline, so a dependency
+	// that blocks in it cannot defeat the drain deadline, and no poll spawns a
+	// goroutine.
 	t.stopping.Store(true)
 	t.srv.mu.Lock()
 	ids := make([]string, 0, len(t.srv.chargers))
@@ -330,14 +331,7 @@ func (t *transport) stop() {
 	drained := false
 drain:
 	for {
-		open := false
-		for _, id := range ids {
-			if _, ok := t.wsrv.GetChannel(id); ok {
-				open = true
-				break
-			}
-		}
-		if !open {
+		if t.sockets.Live() == 0 {
 			drained = true
 			break
 		}
