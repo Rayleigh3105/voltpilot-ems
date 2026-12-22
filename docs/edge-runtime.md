@@ -124,6 +124,7 @@ Web `8484`, Node-RED-Editor `1881` und OCPP `8887` gehören ins Kundennetz. Der 
 - Node-RED-Modul-/Palette-Tests: Routing, Protokolle, eingebettete Flows, Readback.
 - `test/e2e-compose.sh`: vollständiger Simulatorpfad.
 - `test/e2e-ocpp.sh`: OCPP-Protokoll, Budget und Ausfallverhalten.
+- `test/e2e-ocpp-industrie.sh`: OCPP-Probe für Edge Industrie (verbinden, einrichten, begrenzen, rücklesen, wieder verbinden) gegen eine simulierte Ladesäule.
 - [OTA-Soak](../edge-app/test/ota-soak/README.md): unterbrochene Updates und Rücknahme.
 
 Installationsregeln: [Edge-Deployment](../edge-app/DEPLOY.md). Signatur-/Updatepfad: [OTA](ota-autonomie.md).

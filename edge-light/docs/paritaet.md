@@ -94,6 +94,22 @@ Diese Funktionen laufen in Edge Light ab dem ersten Tag, weil sie im Core stecke
 | Updates mit signierter Kette, Rückfall, Selbsttest | Updater-Container | ✅ gebaut (Konzept vp-edge-light-update, K1–K5): Zuweisung im Portal wie bei der Docker-Box, Programm prüft und lädt, Loader tauscht, wacht 10 min / 3 Starts und nimmt zurück, eine bestätigte Fassung im Flash ([boot-und-updates.md](boot-und-updates.md)) · belegt im Container (`boot-update-probe.sh`, `labor/labor-probe.sh`) · 🔒 Laborbeweis P1–P11 an der Labor-Mango und erstes Portal-Update auf `edge-tgjn9gd` offen ([Labor](../labor/README.md), [Nachrüsten](nachruesten.md)) |
 | Node-RED-Editor als Servicezugang (`:1881`) | ja | **entfällt** – Ersatz für individuelle Verdrahtungen (`CUSTOM-INVERTER.md`) sind Selbstbau-Geräte und Automationen aus dem Portal. Bestandsanlagen mit Handverdrahtung vor einem Umstieg prüfen |
 
+## G. Wallboxen: welcher Weg auf welcher Linie belegt ist
+
+Belegt heißt: ein Lauf einer Probe oder ein Versuch an echter Hardware.
+Ein Simulator-Lauf ist kein Hardwarebeweis.
+
+| Weg | Edge Light | Edge Industrie (PFC200) |
+|---|---|---|
+| OCPP-Ladesäule: verbinden, einrichten, begrenzen, rücklesen, wieder verbinden | ✅ Lastmanagement-Rig [`e2e-ocpp.sh`](../../edge-app/test/e2e-ocpp.sh) (L1–L16, Simulator) · 🔒 echte Ladesäule: go-e V4 am Mango verbunden und angenommen (03.10.2026, ohne Fahrzeug und ohne Befehle, [mango.md](mango.md#ocpp-mit-einer-echten-go-e-03102026-box-ungekoppelt-keine-anschlussgrenze)) | 🟡 Probe [`e2e-ocpp-industrie.sh`](../../edge-app/test/e2e-ocpp-industrie.sh) (E1–E5, Simulator, dasselbe Programm `vp-edge-industrie`) · ⬜ Lastmanagement-Rig nicht auf Industrie · 🔒 keine echte Ladesäule |
+| OCPP-Port 8887 erreichbar | ✅ am Mango gegen die go-e belegt (03.10.2026) | 🔒 ungeprüft: der Werkstatt-Schritt öffnet 8887; ob der Port am PFC200 frei ist, zeigt PS-P5 |
+| go-e steuern (HTTP-API v2, Phasenumschaltung) | ✅ Code · 🔒 Typ `wallbox` noch `simulator_only` | ⬜ kein Beleg, keine Probe |
+| Wallbox nur mit Ampere-Grenzen (ohne Phasenangabe) | ⬜ kein Beleg, Verdrahtung hängt noch an der Ladepunkt-Kennung (Audit VOE-258, S1) | ⬜ kein Beleg |
+
+Eine Kundenanlage mit go-e V4 hat sich seit dem Boxtausch auf Edge Light (2. Dezember) nicht wieder mit der Box verbunden.
+Die Ursache ist nicht geklärt (Audit VOE-258, S2).
+Bis sie geklärt ist, gilt für Wallboxen im Kundenbetrieb nichts als belegt, was in dieser Tabelle nicht mit ✅ steht.
+
 ## Reihenfolge
 
 Geordnet nach dem Nutzen für die Anlagen, die heute über den Mango angebunden sind (Deye + go-e):
@@ -112,6 +128,6 @@ Geordnet nach dem Nutzen für die Anlagen, die heute über den Mango angebunden 
 ## Abschlusskriterium „komplett umschalten"
 
 1. Jede Zeile oben ist ✅.
-2. Die bestehenden Prüfstände laufen gegen Edge Light grün: `edge-app/test/e2e-compose.sh`, `e2e-v2-compose.sh`, `e2e-ocpp.sh`.
+2. Die bestehenden Prüfstände laufen gegen Edge Light grün: `edge-app/test/e2e-compose.sh`, `e2e-v2-compose.sh`, `e2e-ocpp.sh`; die OCPP-Probe `e2e-ocpp-industrie.sh` läuft gegen Edge Industrie grün.
 3. Jede Hardware-Freigabe (Deye, Fronius, go-e, Ladesäulen) ist mit Edge Light am Prüfstand wiederholt – eine Freigabe gilt für Code, der geprüft wurde.
 4. Eine Bestandsanlage je Gerätetyp lief mindestens zwei Wochen parallel (Docker-Box und Edge Light lesend am selben Gerät ist wegen der Ein-Client-Logger **nicht** möglich – also nacheinander, mit Vergleich der Tagesverläufe).

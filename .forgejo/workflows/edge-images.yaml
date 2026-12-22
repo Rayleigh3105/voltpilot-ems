@@ -308,6 +308,9 @@ jobs:
       - name: OCPP system rig
         run: bash edge-app/test/e2e-ocpp.sh
 
+      - name: OCPP probe Edge Industrie
+        run: bash edge-app/test/e2e-ocpp-industrie.sh
+
       - name: Set up Python (Günstig rig)
         uses: actions/setup-python@v5
         with:
