@@ -40,7 +40,7 @@ have_local_go || { echo "FEHLER: Go >= 1.24 fehlt (die Probe startet die Program
 command -v node >/dev/null || { echo "FEHLER: node fehlt (flowc kompiliert das Node-RED-Artefakt)" >&2; exit 1; }
 python3 -c 'import paho.mqtt.client' 2>/dev/null || { echo "FEHLER: python3 mit paho-mqtt fehlt (liest den Herzschlag)" >&2; exit 1; }
 
-ARTEN="${1:-docker light industrie}"
+ARTEN="${*:-docker light industrie}"
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/vp-regel-kern-probe.XXXXXX")"
 PIDS=()
 cleanup() {

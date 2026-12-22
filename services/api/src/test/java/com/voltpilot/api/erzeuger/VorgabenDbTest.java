@@ -293,8 +293,8 @@ class VorgabenDbTest {
                 && t0.plusSeconds(1260).atZone(VorgabenAbleitung.ZONE).toLocalDate().equals(tag);
         ErzeugerVorgabenDto.Zaehlung z = als(w.tenant(), () -> vorgaben.zaehlung(w.site(), "tag", tag.toString(),
                 tag.toString()));
+        // Über Mitternacht zählt der Tag eine statt zwei Vorgaben, je nachdem, wo Mitternacht zwischen den beiden liegt.
         if (einTag) {
-            // Liegen die Werte über Mitternacht, teilen sie sich auf zwei Tage; dann zählt dieser Tag nur eine Vorgabe.
             assertThat(z.abschnitte()).singleElement().satisfies(a -> {
                 assertThat(a.gruppen()).singleElement().satisfies(g -> {
                     assertThat(g.urheber()).isEqualTo("netzbetreiber");
