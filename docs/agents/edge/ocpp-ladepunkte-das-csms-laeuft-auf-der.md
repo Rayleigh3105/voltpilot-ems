@@ -105,6 +105,8 @@ hängen. Die Cloud bekommt (wie überall) Sichtbarkeit, nie Steuerung.
   `Journal.Close` ist die Lifecycle-Barriere gegen verspätete Disconnect-Callbacks beim Shutdown.
   Davor blockiert `transport.stop` neue Reconnects und wartet begrenzt auf `commandSocketWriteWait + 1s`, bis der Websocket-Server keinen Handshake und keinen Socket mehr hält, dessen Disconnect-Handler oder Leser noch läuft (`stationWsServer.Live`).
   Dass ein Socket nur aus der Verbindungstabelle verschwunden ist, reicht nicht: der Handler, der `Disconnected` journalt, läuft erst danach (`TestStopWaitsForTheDisconnectBeforeTheJournalCloses`).
+  Eine Säule, die die Freigabeliste kurz vor dem Stop noch durchgelassen hat, steht noch nicht in der Tabelle; `stationWsServer.Refuse` beendet ihren Handshake vor dem Connect, sonst wartete der Drain seine ganze Frist (`TestAHandshakeAdmittedAsTheBoxStopsEndsBeforeItConnects`).
+  Nach dem Server-Stop wartet `transport.stop` auch auf den Leser des Fehlerkanals, denn er journalt `ConnectionError` und `ConnectionRefused` (`TestStopWaitsForTheErrorReaderBeforeTheJournalCloses`).
   Bei einer nicht kooperierenden Dependency übernimmt der synchronisierte `Server.Stop` als bounded Fallback (niemals eine unbegrenzte Stop-Schleife).
   Auch `StopConnection` selbst darf nicht inline in der Deadline-Schleife liegen: genau ein Close-Worker versucht alle Sockets einmal, die Hauptroutine prüft unabhängig ihre monotone Frist, ruft dann den synchronisierten Fallback auf und joint den Worker wiederum begrenzt.
   So kann ein stauender Close weder die Frist umgehen noch pro Poll neue Shutdown-Goroutinen erzeugen.

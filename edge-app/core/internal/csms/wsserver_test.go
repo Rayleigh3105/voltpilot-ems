@@ -3,15 +3,19 @@ package csms
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
+	"net"
+	"net/http"
 	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/gorilla/websocket"
+	"github.com/lorenzodonini/ocpp-go/ws"
 )
 
 func dialRawSocket(t *testing.T, s *Server, id string) *websocket.Conn {
@@ -71,11 +75,21 @@ func TestStopWaitsForTheDisconnectBeforeTheJournalCloses(t *testing.T) {
 	stall.Store(true)
 	s.Stop()
 
+	reasons := journalEvents(t, s.journal, "BOXSTOP", "Disconnected")
+	if len(reasons) != 1 || reasons[0] != CloseBoxClosed {
+		t.Fatalf("Disconnected events of BOXSTOP after Stop: %v, want one with %q", reasons, CloseBoxClosed)
+	}
+}
+
+// journalEvents reads every event the journal still holds for one station and
+// action, acknowledging each entry it reads.
+func journalEvents(t *testing.T, j *Journal, id, action string) []string {
+	t.Helper()
 	var reasons []string
 	for {
-		raw, token, ok := s.journal.Next()
+		raw, token, ok := j.Next()
 		if !ok {
-			break
+			return reasons
 		}
 		var e struct {
 			ChargePointID string `json:"charge_point_id"`
@@ -87,13 +101,143 @@ func TestStopWaitsForTheDisconnectBeforeTheJournalCloses(t *testing.T) {
 		if err := json.Unmarshal(raw, &e); err != nil {
 			t.Fatal(err)
 		}
-		if e.ChargePointID == "BOXSTOP" && e.Action == "Disconnected" {
+		if e.ChargePointID == id && e.Action == action {
 			reasons = append(reasons, e.Payload.Reason)
 		}
-		_ = s.journal.Ack(token)
+		_ = j.Ack(token)
 	}
-	if len(reasons) != 1 || reasons[0] != CloseBoxClosed {
-		t.Fatalf("Disconnected events of BOXSTOP after Stop: %v, want one with %q", reasons, CloseBoxClosed)
+}
+
+// stallingLog sleeps on every record with the message msg while stall is set,
+// as a descheduled goroutine would, and counts the stalls.
+type stallingLog struct {
+	msg     string
+	stall   *atomic.Bool
+	stalled *atomic.Int32
+}
+
+func (h stallingLog) Enabled(context.Context, slog.Level) bool { return true }
+func (h stallingLog) WithAttrs([]slog.Attr) slog.Handler       { return h }
+func (h stallingLog) WithGroup(string) slog.Handler            { return h }
+func (h stallingLog) Handle(_ context.Context, r slog.Record) error {
+	if h.stall.Load() && r.Message == h.msg {
+		h.stalled.Add(1)
+		time.Sleep(200 * time.Millisecond)
+	}
+	return nil
+}
+
+// The error reader journals why a station's socket failed, such as a close
+// frame with an unusual code (noteTransportError). Server.Stop closes the
+// journal after the drain, and nothing waited for that reader: an entry it was
+// still writing was lost. Here its log line, which comes before the entry,
+// stalls; the entry must still be journaled.
+func TestStopWaitsForTheErrorReaderBeforeTheJournalCloses(t *testing.T) {
+	var stall atomic.Bool
+	var stalled atomic.Int32
+	s, err := New(Options{Enabled: true, DataDir: t.TempDir(),
+		Log: slog.New(stallingLog{msg: "OCPP-Server meldet einen Fehler", stall: &stall, stalled: &stalled})})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Add(AddRequest{ID: "CODE"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Start(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(s.Stop)
+	conn := dialRawSocket(t, s, "CODE")
+
+	stall.Store(true)
+	_ = conn.WriteControl(websocket.CloseMessage, websocket.FormatCloseMessage(4000, "bye"), time.Now().Add(time.Second))
+	// The socket hands its error to the reader before its disconnect handler
+	// marks the station as gone.
+	for end := time.Now().Add(5 * time.Second); ; time.Sleep(5 * time.Millisecond) {
+		if c, _ := s.Snapshot().ChargerByID("CODE"); !c.Connected {
+			break
+		}
+		if time.Now().After(end) {
+			t.Fatal("CODE never showed as gone")
+		}
+	}
+	s.Stop()
+
+	reasons := journalEvents(t, s.journal, "CODE", "ConnectionError")
+	if stalled.Load() == 0 {
+		t.Fatal("the error reader never logged the close code, so nothing stalled it")
+	}
+	if len(reasons) != 1 || reasons[0] != ClosePeerCode {
+		t.Fatalf("ConnectionError events of CODE after Stop: %v, want one with %q", reasons, ClosePeerCode)
+	}
+}
+
+// A station the allowlist lets through in the instant the box begins to stop
+// is not in the socket map yet, so the close worker of transport.stop does not
+// find it. The drain then waited its whole deadline for a socket nobody
+// closed, and the journal could close before that station's Disconnected.
+// After Refuse such a handshake must end before it connects.
+func TestAHandshakeAdmittedAsTheBoxStopsEndsBeforeItConnects(t *testing.T) {
+	srv := newStationWsServer()
+	srv.AddSupportedSubprotocol("ocpp1.6")
+	admitted, release := make(chan struct{}), make(chan struct{})
+	srv.SetCheckClientHandler(func(string, *http.Request) bool {
+		close(admitted)
+		<-release
+		return true
+	})
+	var connects atomic.Int32
+	srv.SetNewClientHandler(func(ws.Channel) { connects.Add(1) })
+	srv.SetDisconnectedClientHandler(func(ws.Channel) {})
+	srv.SetMessageHandler(func(ws.Channel, []byte) error { return nil })
+	go func() {
+		for range srv.Errors() {
+		}
+	}()
+	go srv.Start(0, "/ocpp/{ws}")
+	t.Cleanup(srv.Stop)
+	var addr *net.TCPAddr
+	for end := time.Now().Add(5 * time.Second); ; time.Sleep(5 * time.Millisecond) {
+		if addr = srv.Addr(); addr != nil {
+			break
+		}
+		if time.Now().After(end) {
+			t.Fatal("the server never listened")
+		}
+	}
+
+	type dialed struct {
+		conn *websocket.Conn
+		err  error
+	}
+	dialC := make(chan dialed, 1)
+	go func() {
+		conn, _, err := (&websocket.Dialer{Subprotocols: []string{"ocpp1.6"}}).Dial(
+			fmt.Sprintf("ws://127.0.0.1:%d/ocpp/LATE", addr.Port), nil)
+		dialC <- dialed{conn, err}
+	}()
+	<-admitted
+	srv.Refuse(websocket.CloseError{Code: websocket.CloseNormalClosure, Text: "Edge wird beendet"})
+	close(release)
+	d := <-dialC
+	if d.err != nil {
+		t.Fatalf("dial LATE: %v", d.err)
+	}
+	t.Cleanup(func() { _ = d.conn.Close() })
+
+	_ = d.conn.SetReadDeadline(time.Now().Add(2 * time.Second))
+	_, _, err := d.conn.ReadMessage()
+	var closed *websocket.CloseError
+	if !errors.As(err, &closed) || closed.Code != websocket.CloseNormalClosure || closed.Text != "Edge wird beendet" {
+		t.Fatalf("LATE read %v, want the close frame 1000 \"Edge wird beendet\"", err)
+	}
+	for end := time.Now().Add(2 * time.Second); srv.Live() != 0; time.Sleep(5 * time.Millisecond) {
+		if time.Now().After(end) {
+			t.Fatalf("the refused handshake still counts as live (%d)", srv.Live())
+		}
+	}
+	if n := connects.Load(); n != 0 {
+		t.Fatalf("the connect handler ran %d times for a refused handshake", n)
 	}
 }
 
@@ -126,9 +270,14 @@ func TestPingsAndPongsWhileTheBoxClosesTheSocket(t *testing.T) {
 	}
 	t.Cleanup(s.Stop)
 
+	// Every station is connected before any floods: a flood slows the dial of
+	// the next station by seconds.
+	conns := make([]*websocket.Conn, stations)
+	for i, id := range ids {
+		conns[i] = dialRawSocket(t, s, id)
+	}
 	var senders sync.WaitGroup
-	for _, id := range ids {
-		conn := dialRawSocket(t, s, id)
+	for _, conn := range conns {
 		senders.Add(1)
 		go func() {
 			defer senders.Done()

@@ -20,7 +20,10 @@ package csms
 //     always follow its connect;
 //   - Live counts every handshake from its first byte and every socket until
 //     its disconnect handler and its reader have returned; the shutdown drain
-//     waits for zero before the journal closes.
+//     waits for zero before the journal closes;
+//   - after Refuse, a handshake the allowlist had already let through ends
+//     before it connects, so the drain need not wait for a socket nobody
+//     closes.
 
 import (
 	"context"
@@ -52,10 +55,11 @@ type stationWsServer struct {
 	checkClient  ws.CheckClientHandler
 	basicAuth    func(username, password string) bool
 
-	mu      sync.Mutex
-	sockets map[string]*stationSocket
-	live    int
-	addr    *net.TCPAddr
+	mu       sync.Mutex
+	sockets  map[string]*stationSocket
+	live     int
+	addr     *net.TCPAddr
+	refusing *websocket.CloseError
 
 	// errC is 1-buffered and its senders block until the transport reads it,
 	// as upstream's does. stopC releases a blocked sender at Stop; errMu and
@@ -210,6 +214,16 @@ func (s *stationWsServer) Live() int {
 	return s.live
 }
 
+// Refuse ends every handshake that has not reached the socket map yet with
+// closeError, without the connect handler. A socket in the map when Refuse
+// returns stays the caller's to close: the map and the refusal share one lock,
+// so a handshake is either in the map then or refused.
+func (s *stationWsServer) Refuse(closeError websocket.CloseError) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.refusing = &closeError
+}
+
 func (s *stationWsServer) settle() {
 	s.mu.Lock()
 	s.live--
@@ -281,6 +295,14 @@ negotiate:
 		return
 	}
 	s.mu.Lock()
+	if refusal := s.refusing; refusal != nil {
+		s.mu.Unlock()
+		_ = conn.WriteControl(websocket.CloseMessage,
+			websocket.FormatCloseMessage(refusal.Code, refusal.Text),
+			time.Now().Add(s.timeouts.WriteWait))
+		_ = conn.Close()
+		return
+	}
 	if _, exists := s.sockets[id]; exists {
 		s.mu.Unlock()
 		s.error(fmt.Errorf("client %s already exists, closing duplicate client", id))

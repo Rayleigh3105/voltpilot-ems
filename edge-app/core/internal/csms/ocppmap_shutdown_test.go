@@ -28,7 +28,8 @@ func (s *stuckShutdownServer) StopConnection(string, websocket.CloseError) error
 	return nil
 }
 
-func (s *stuckShutdownServer) Live() int { return 1 }
+func (s *stuckShutdownServer) Live() int                   { return 1 }
+func (s *stuckShutdownServer) Refuse(websocket.CloseError) {}
 
 type stuckShutdownChannel struct{}
 
@@ -66,7 +67,8 @@ func (s *blockingShutdownServer) StopConnection(string, websocket.CloseError) er
 
 func (s *blockingShutdownServer) unblock() { s.releaseOnce.Do(func() { close(s.release) }) }
 
-func (s *blockingShutdownServer) Live() int { return 1 }
+func (s *blockingShutdownServer) Live() int                   { return 1 }
+func (s *blockingShutdownServer) Refuse(websocket.CloseError) {}
 
 func TestTransportStopIsBoundedWhenDependencyNeverRemovesChannel(t *testing.T) {
 	const limit = 25 * time.Millisecond
@@ -79,7 +81,7 @@ func TestTransportStopIsBoundedWhenDependencyNeverRemovesChannel(t *testing.T) {
 			chargers: map[string]*ChargerState{"STUCK": {}},
 			log:      slog.New(slog.NewTextHandler(io.Discard, nil)),
 		},
-		wsrv: dependency, sockets: dependency, done: done, drainTimeout: limit,
+		wsrv: dependency, sockets: dependency, done: done, errorsDone: done, drainTimeout: limit,
 		stopServer: func() { stopped.Store(true) },
 	}
 
@@ -109,7 +111,7 @@ func TestTransportStopBoundsBlockingDependencyCloseAndJoinsItAfterFallback(t *te
 			chargers: map[string]*ChargerState{"STUCK": {}},
 			log:      slog.New(slog.NewTextHandler(io.Discard, nil)),
 		},
-		wsrv: dependency, sockets: dependency, done: done, drainTimeout: limit,
+		wsrv: dependency, sockets: dependency, done: done, errorsDone: done, drainTimeout: limit,
 		stopServer: func() {
 			stopped.Store(true)
 			select {

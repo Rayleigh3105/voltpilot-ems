@@ -56,11 +56,15 @@ type transport struct {
 	cs      ocpp16.CentralSystem
 	wsrv    ws.Server
 	links   *linkWsServer
-	sockets interface{ Live() int } // the websocket server under wsrv
-	port    int
-	path    string
+	sockets interface { // the websocket server under wsrv
+		Live() int
+		Refuse(websocket.CloseError)
+	}
+	port int
+	path string
 
 	done         chan struct{}
+	errorsDone   chan struct{} // closed when the error reader returned
 	stopServer   func()
 	drainTimeout time.Duration
 	stopping     atomic.Bool
@@ -90,7 +94,8 @@ func newTransport(s *Server, port int, path string) *transport {
 	cs := ocpp16.NewCentralSystem(endpoint, links)
 	t := &transport{
 		srv: s, cs: cs, wsrv: links, links: links, sockets: sockets, port: port, path: path,
-		done: make(chan struct{}), stopServer: cs.Stop, drainTimeout: commandSocketWriteWait + time.Second,
+		done: make(chan struct{}), errorsDone: make(chan struct{}),
+		stopServer: cs.Stop, drainTimeout: commandSocketWriteWait + time.Second,
 	}
 
 	// The allowlist gate. Returning false makes the library refuse the
@@ -221,6 +226,7 @@ func (t *transport) start(ctx context.Context) error {
 	// must be drained for the lifetime of the server or a second error wedges
 	// the writer. Stop() closes the channel, which ends this goroutine.
 	go func() {
+		defer close(t.errorsDone)
 		for err := range errC {
 			if err != nil {
 				t.srv.log.Warn("OCPP-Server meldet einen Fehler", "err", privacySafeProtocolError(err))
@@ -299,11 +305,14 @@ func (t *transport) stop() {
 	// websocket server holds no handshake and no socket whose disconnect handler
 	// or reader is still running (stationWsServer.Live): Server.Stop closes the
 	// journal next, and a socket that had merely left the server's map could
-	// still be about to journal its Disconnected event. StopConnection runs on
-	// one bounded worker for all sockets rather than inline, so a dependency
-	// that blocks in it cannot defeat the drain deadline, and no poll spawns a
-	// goroutine.
+	// still be about to journal its Disconnected event. A station the allowlist
+	// let through just before stopping is refused before it connects, as the
+	// close worker below would not find it. StopConnection runs on one bounded
+	// worker for all sockets rather than inline, so a dependency that blocks in
+	// it cannot defeat the drain deadline, and no poll spawns a goroutine.
+	closing := websocket.CloseError{Code: websocket.CloseNormalClosure, Text: "Edge wird beendet"}
 	t.stopping.Store(true)
+	t.sockets.Refuse(closing)
 	t.srv.mu.Lock()
 	ids := make([]string, 0, len(t.srv.chargers))
 	for id := range t.srv.chargers {
@@ -317,10 +326,7 @@ func (t *transport) stop() {
 			if _, ok := t.wsrv.GetChannel(id); !ok {
 				continue
 			}
-			_ = t.wsrv.StopConnection(id, websocket.CloseError{
-				Code: websocket.CloseNormalClosure,
-				Text: "Edge wird beendet",
-			})
+			_ = t.wsrv.StopConnection(id, closing)
 		}
 	}()
 
@@ -354,9 +360,15 @@ drain:
 		t.srv.log.Warn("OCPP-Close-Worker blieb trotz synchronisiertem Server-Stop blockiert; Prozess-Shutdown läuft weiter",
 			"timeout", t.drainTimeout)
 	}
-	select {
-	case <-t.done:
-	case <-time.After(3 * time.Second):
+	// The error reader journals why a socket failed (noteTransportError) and
+	// ends once stopServer closed the error channel; Server.Stop closes the
+	// journal next.
+	ended := time.After(3 * time.Second)
+	for _, done := range []chan struct{}{t.done, t.errorsDone} {
+		select {
+		case <-done:
+		case <-ended:
+		}
 	}
 }
 
