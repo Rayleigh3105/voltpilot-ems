@@ -39,7 +39,7 @@ Der Server legt die Wörter nur in den Messplan, solange der Plan unter dieser G
 Ein Wort wird als vorzeichenlose Zahl gelesen, nach `wortfolge` der Wörter (`little`: das niedrige Register zuerst, Deye und KOSTAL; `big`: SunSpec, Huawei).
 Art `bitfield`: jedes gesetzte Bit ist ein Code (Bit 0 ist Code 0); 0 heißt: keine Meldung.
 Art `state`: der Wert selbst ist der Code.
-SunSpec: lauter gesetzte Bits in der Breite des Worts (0xFFFF, 0xFFFFFFFF) ist der Wert "nicht implementiert" der optionalen Wörter Evt2 und EvtVnd; er löst keine Meldung aus und gilt als gelesen, nicht als Störung.
+SunSpec: lauter gesetzte Bits in der Breite des Worts (0xFFFF, 0xFFFFFFFF) ist der Wert "nicht implementiert" der Wörter EvtVnd (optional) und Evt2 (reserviert); er löst keine Meldung aus und gilt als gelesen, nicht als Störung.
 Ein Wert, den der Server nicht sicher lesen kann (Güte nicht gut, veraltet), ist unbekannt und nie "keine Meldung".
 
 ## 5. Klartext

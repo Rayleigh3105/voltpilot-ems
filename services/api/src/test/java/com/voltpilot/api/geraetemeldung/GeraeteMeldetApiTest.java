@@ -118,7 +118,7 @@ class GeraeteMeldetApiTest {
         } finally {
             TenantContext.clear();
         }
-        // Fehlerwort Deye, Bit 63 (Wechselrichter zu heiß), seit fünf Minuten.
+        // Fehlerwort Deye, Bit 63 (Wechselrichter zu heiß), vor einer Minute gelesen.
         root.update("INSERT INTO device_measurement_sample (time, received_at, tenant_id, site_id, device_id, "
                 + "entity_id, point_key, raw_text, quality, catalog_version, edge_sequence, aggregation_kind, "
                 + "long_term_cadence_s) VALUES (?, now(), ?, ?, ?, ?, ?, '0000000000008000', 'good', '2026.12.22.1', "

@@ -73,22 +73,27 @@ public class GeraeteMeldungenService {
         if (scope == null) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Gerät nicht gefunden.");
         }
-        Set<String> gewaehlt = selections.current(deviceId).stream()
-                .filter(r -> r.enabled() && entityId.equals(r.entityId()))
-                .map(MeasurementSelectionRepository.Row::pointKey)
-                .filter(k -> GeraeteStoerungVertrag.vertrag().wort(k) != null)
+        List<MeasurementSelectionRepository.Row> worte = selections.current(deviceId).stream()
+                .filter(r -> r.enabled() && entityId.equals(r.entityId())
+                        && GeraeteStoerungVertrag.vertrag().wort(r.pointKey()) != null)
+                .toList();
+        Set<String> gewaehlt = worte.stream().map(MeasurementSelectionRepository.Row::pointKey)
                 .collect(Collectors.toCollection(java.util.LinkedHashSet::new));
         List<Probe> neueste = proben.neueste(deviceId, entityId, gewaehlt);
-        // Die Box nimmt neue Wörter erst mit ihrem Update an und lehnt sie davor als unsupported_catalog ab; solange
-        // keines angewendet ist und keine Probe vorliegt, fehlt nichts, das Gerät wird nur noch nicht gelesen.
-        boolean keinesAngewendet = selections.current(deviceId).stream()
-                .filter(r -> r.enabled() && entityId.equals(r.entityId()) && gewaehlt.contains(r.pointKey()))
-                .noneMatch(r -> "applied".equals(r.applyStatus()) || "first_sample".equals(r.applyStatus()));
-        if (!gewaehlt.isEmpty() && neueste.isEmpty() && keinesAngewendet) {
+        // Die Box nimmt neue Wörter erst mit ihrem Update an und lehnt sie davor als unsupported_catalog oder
+        // edge_too_old ab. Nur solange alle Wörter so auf das Update warten und keine Probe vorliegt, wird das Gerät
+        // noch nicht gelesen; eine Ablehnung, die ein Update nicht behebt (Budget, Anbindung), bleibt unbekannt.
+        if (!gewaehlt.isEmpty() && neueste.isEmpty() && worte.stream().allMatch(GeraeteMeldungenService::wartetAufUpdate)) {
             return new Antwort("wartet_auf_box", null, List.of(), List.of());
         }
         return auswerten(entityId, gewaehlt, neueste,
                 mitVerlauf ? proben.wechsel(deviceId, entityId, gewaehlt, jetzt.minus(RUECKBLICK)) : null, jetzt);
+    }
+
+    private static boolean wartetAufUpdate(MeasurementSelectionRepository.Row r) {
+        return "pending_edge".equals(r.applyStatus())
+                || "rejected".equals(r.applyStatus())
+                        && ("unsupported_catalog".equals(r.applyReason()) || "edge_too_old".equals(r.applyReason()));
     }
 
     /** {@code wechsel == null}: nur der heutige Stand, {@code von} ist die Zeit der jüngsten Probe des Worts. */

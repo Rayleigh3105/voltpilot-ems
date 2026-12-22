@@ -45,9 +45,9 @@ public final class GeraeteStoerung {
     }
 
     /**
-     * SunSpec belegt den Wert "nicht implementiert" eines optionalen Bitfelds mit lauter gesetzten Bits (0xFFFF,
-     * 0xFFFFFFFF); die Wörter EvtVnd und Evt2 sind optional. Ein solcher Wert heißt: der Wechselrichter bietet das Wort
-     * nicht an, nicht 16 oder 32 Störungen.
+     * SunSpec belegt den Wert "nicht implementiert" eines Bitfelds mit lauter gesetzten Bits (0xFFFF, 0xFFFFFFFF);
+     * die Wörter EvtVnd sind optional, Evt2 ist vorgesehen, aber reserviert. Ein solcher Wert heißt: der Wechselrichter
+     * bietet das Wort nicht an, nicht 16 oder 32 Störungen.
      */
     public static boolean nichtAngeboten(Wort wort, BigInteger wert) {
         return "sunspec".equals(wort.familie()) && wort.istBitfeld() && wert.bitLength() == wort.breiteBit()

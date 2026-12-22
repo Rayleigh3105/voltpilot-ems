@@ -232,6 +232,23 @@ class GeraeteStoerungDbTest {
     }
 
     @Test
+    void eineAblehnungDurchsBudgetWartetNichtAufEinUpdate() {
+        Welt w = welt("Karte Budget", "deye", "hybrid_3p");
+        Instant jetzt = Instant.now().truncatedTo(ChronoUnit.SECONDS);
+        basisPunkt(w);
+        abgleichen(w);
+        root.update("UPDATE device_measurement_selection SET apply_status = 'rejected', "
+                + "apply_reason = 'budget_samples' WHERE device_id = ? AND point_key LIKE '%.state.device-%'", w.box());
+        assertThat(als(w.tenant(), () -> meldungen.lesen(w.box(), w.wr(), jetzt)).status())
+                .as("ein Update behebt das Budget nicht: nie der Satz über das nächste Update").isEqualTo("unbekannt");
+
+        root.update("UPDATE device_measurement_selection SET apply_reason = 'unsupported_catalog' "
+                + "WHERE device_id = ? AND point_key LIKE '%.state.device-%'", w.box());
+        assertThat(als(w.tenant(), () -> meldungen.lesen(w.box(), w.wr(), jetzt)).status())
+                .isEqualTo("wartet_auf_box");
+    }
+
+    @Test
     void einAltesWortIstUnbekanntUndNieKeineStoerung() {
         Welt w = welt("Karte Alt", "deye", "hybrid_3p");
         Instant jetzt = Instant.now().truncatedTo(ChronoUnit.SECONDS);
