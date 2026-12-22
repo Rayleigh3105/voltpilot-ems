@@ -59,9 +59,7 @@ func keinErgebnis(t *testing.T, results chan csms.MeasurementConfigurationResult
 // The station leaves after it took MeterValuesSampledData and before it
 // answered StopTxnSampledData - before any readback, the drop that used to
 // disable its measurement points. Its return is checked with a second station
-// in TestMeasurementResultComesFromTheStationsThatStayed: returning at once
-// here could overtake ocpp-go's handling of the drop, which then holds back
-// every call to the returned station.
+// in TestMeasurementResultComesFromTheStationsThatStayed.
 func TestMeasurementResultWaitsForAStationThatLeftBeforeItsReadback(t *testing.T) {
 	s, endpoint, results := messServer(t)
 	_, first, stop := connectStoppableStation(t, s, endpoint, messSaeule, time.Now)
@@ -83,9 +81,7 @@ func TestMeasurementResultWaitsForAStationThatLeftBeforeItsReadback(t *testing.T
 
 // Of two stations, the one that leaves before it answered counts as one that
 // was not connected: the one that stayed decides the result, and the one that
-// left gets the keys when it returns. The leaving station sorts first, and the
-// CSMS works through stations in ID order, so the calls to the one that stayed
-// pass ocpp-go's dispatcher after the drop and the return cannot overtake it.
+// left gets the keys when it returns.
 func TestMeasurementResultComesFromTheStationsThatStayed(t *testing.T) {
 	const blieb = "SAEULE-ZWEITE"
 	s, endpoint, results := messServer(t)

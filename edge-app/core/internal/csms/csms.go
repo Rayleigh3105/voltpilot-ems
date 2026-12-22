@@ -127,8 +127,8 @@ type Server struct {
 	// cannot share one channel without stealing each other's wake-ups.
 	observed chan struct{}
 
-	// transport is the ocpp-go half. It is created in Start and is the ONLY
-	// place the library is touched besides ocppmap.go.
+	// transport is the ocpp-go half (ocppmap.go, dispatcher.go). It is created
+	// in Start.
 	transport *transport
 	// stopping is set while Stop closes the sockets, so their disconnects are
 	// journaled as the box's own doing.

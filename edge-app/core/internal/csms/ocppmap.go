@@ -1,8 +1,9 @@
 package csms
 
-// This file — together with csms.go's Options plumbing — is the ONLY place
-// `github.com/lorenzodonini/ocpp-go` (MIT) is imported in this repository.
-// Everything above it sees plain Go types, so an ocpp-go version bump, or the
+// This file, dispatcher.go (sending the box's calls) and commands.go (the
+// cloud command surface) are the ONLY places `github.com/lorenzodonini/ocpp-go`
+// (MIT) is imported in this repository.
+// Everything above them sees plain Go types, so an ocpp-go version bump, or the
 // later OCPP 2.0.1 adapter (Konzept E3: 1.6J first, 2.0.1 when a real station
 // demands it), is a change inside this package.
 
@@ -21,11 +22,19 @@ import (
 
 	"github.com/lorenzodonini/ocpp-go/ocpp"
 	ocpp16 "github.com/lorenzodonini/ocpp-go/ocpp1.6"
+	"github.com/lorenzodonini/ocpp-go/ocpp1.6/certificates"
 	"github.com/lorenzodonini/ocpp-go/ocpp1.6/core"
+	"github.com/lorenzodonini/ocpp-go/ocpp1.6/extendedtriggermessage"
 	"github.com/lorenzodonini/ocpp-go/ocpp1.6/firmware"
+	"github.com/lorenzodonini/ocpp-go/ocpp1.6/localauth"
+	"github.com/lorenzodonini/ocpp-go/ocpp1.6/logging"
 	"github.com/lorenzodonini/ocpp-go/ocpp1.6/remotetrigger"
+	"github.com/lorenzodonini/ocpp-go/ocpp1.6/reservation"
+	"github.com/lorenzodonini/ocpp-go/ocpp1.6/securefirmware"
+	"github.com/lorenzodonini/ocpp-go/ocpp1.6/security"
 	"github.com/lorenzodonini/ocpp-go/ocpp1.6/smartcharging"
 	"github.com/lorenzodonini/ocpp-go/ocpp1.6/types"
+	"github.com/lorenzodonini/ocpp-go/ocppj"
 	"github.com/lorenzodonini/ocpp-go/ws"
 )
 
@@ -68,7 +77,16 @@ func newTransport(s *Server, port int, path string) *transport {
 	upstream.SetTimeoutConfig(timeouts)
 	links := &linkWsServer{Server: &journalWsServer{Server: upstream, journal: s.journal},
 		links: map[string]stationLink{}}
-	cs := ocpp16.NewCentralSystem(nil, links)
+	// Given a dispatcher of another type than its own, ocppj.NewServer makes
+	// the pending-call state without a lock, yet the socket readers and the
+	// dispatcher share it; this one has its own.
+	endpoint := ocppj.NewServer(links, newRequestDispatcher(), ocppj.NewServerState(new(sync.RWMutex)),
+		// The profiles ocpp16.NewCentralSystem registers when it builds the
+		// endpoint itself.
+		core.Profile, localauth.Profile, firmware.Profile, reservation.Profile, remotetrigger.Profile,
+		smartcharging.Profile, logging.Profile, security.Profile, extendedtriggermessage.Profile,
+		certificates.Profile, securefirmware.Profile)
+	cs := ocpp16.NewCentralSystem(endpoint, links)
 	t := &transport{
 		srv: s, cs: cs, wsrv: links, links: links, port: port, path: path, done: make(chan struct{}),
 		stopServer: cs.Stop, drainTimeout: commandSocketWriteWait + time.Second,

@@ -18,12 +18,17 @@ hängen. Die Cloud bekommt (wie überall) Sichtbarkeit, nie Steuerung.
   dem Ausblenden der Anzeige-Felder einen **byte-gleichen** Zustand.
   `DataTransfer` — die Tür, durch die Hersteller-Logik in ein CSMS kommt —
   antwortet deshalb ausdrücklich `UnknownVendorId`.
-- **Die Bibliothek wohnt in GENAU zwei Dateien.** `lorenzodonini/ocpp-go` (MIT)
-  wird ausschließlich in `internal/csms/ocppmap.go` (+ dem Options-Durchreichen
-  in `csms.go`) importiert; alles darüber sieht nur einfache Go-Typen
+- **Die Bibliothek wohnt nur in diesem Paket.** `lorenzodonini/ocpp-go` (MIT)
+  wird ausschließlich in `internal/csms/ocppmap.go`, `dispatcher.go` und
+  `commands.go` importiert; alles darüber sieht nur einfache Go-Typen
   (`csms.Snapshot`). Ein Versions-Sprung oder der spätere 2.0.1-Adapter (E3:
   1.6J zuerst) ist damit eine Änderung INNERHALB dieses Pakets — das
   `DayAheadPriceSource`/`PlantRegistryClient`-Muster des Hauses.
+- **Aufrufe an die Säulen schickt der eigene Dispatcher (`dispatcher.go`), nicht `ocppj.DefaultServerDispatcher`.**
+  Dessen Schleife erfuhr vom Wegfall einer Säule erst später und führte den Zeitablauf je Kennung.
+  Kam die Säule vorher zurück, warteten alle Aufrufe an sie, bis der alte Aufruf nach 30 s ablief und ein weiterer Aufruf kam.
+  Hier gehören Warteschlange und Zeitablauf zu einem Socket; `TestAStationBackBeforeTheDispatcherSawItsDropGetsItsCalls` belegt es.
+  Bei einem Versions-Sprung prüfen, ob die Profil-Liste in `newTransport` noch der von `ocpp16.NewCentralSystem` entspricht.
 - **⚠ Der `ocpp-go`-CLIENT hängt seine eigene Id an die Basis-URL an**
   (`ocppj.Client.Start`), eine ECHTE Säule wird dagegen mit der VOLLEN URL
   konfiguriert. Deshalb gibt es beides: `Endpoint(host)` (Basis, für den

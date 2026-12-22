@@ -3,9 +3,9 @@
 // §3.2/E1: the connection limit is a PHYSICAL limit, so its watchdog must not
 // hang off the WAN). It wraps `github.com/lorenzodonini/ocpp-go` (MIT) behind a
 // narrow, plain-typed surface — the DayAheadPriceSource/PlantRegistryClient
-// discipline of the house: the library appears in exactly two files of this
-// package (csms.go, ocppmap.go) and NOWHERE else in the repo, so a version
-// bump or a 2.0.1 adapter is a change inside this package.
+// discipline of the house: the library appears in three files of this
+// package (ocppmap.go, dispatcher.go, commands.go) and NOWHERE else in the
+// repo, so a version bump or a 2.0.1 adapter is a change inside this package.
 //
 // ⚠ HERSTELLERNEUTRAL, and it is a construction property, not a promise
 // (Konzept §0, VERBINDLICH): a charge point's identity is its OCPP
