@@ -485,3 +485,6 @@ tr.vp-fw-gewaehlt > td {
   gap: 0.25rem;
   min-width: 0;
 }
+
+/* In der Geräteakte steht die Karte als erste Sache ihrer Karte: kein zusätzlicher Abstand nach oben. */
+.vp-geraet-sek > .vp-fw-karte { margin-top: 0; }
