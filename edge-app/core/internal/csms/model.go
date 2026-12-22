@@ -258,9 +258,9 @@ type Connector struct {
 	CommandStatus string    `json:"command_status,omitempty"`
 	CommandedAt   time.Time `json:"commanded_at,omitzero"`
 	// CommandedChangedAt is when the commanded VALUE last CHANGED - which is
-	// NOT CommandedAt: an unchanged limit is re-written whenever its validity
-	// runs short (it is the write that re-arms the dead man's switch), so
-	// CommandedAt moves while the station's regime does not.
+	// NOT CommandedAt: the executor re-writes an unchanged limit on every tick
+	// (it is the write that re-arms the dead man's switch), so CommandedAt
+	// moves constantly while the station's regime does not.
 	//
 	// ⚠ It exists for exactly ONE job: telling a MeterValues sample that still
 	// describes the PREVIOUS limit apart from one that describes the current

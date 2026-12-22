@@ -431,7 +431,7 @@ func (s *Server) recordCommand(chargerID string, connectorID int, kw *float64, s
 	now := s.opts.Now()
 	if kw != nil {
 		// ⚠ CommandedChangedAt moves only on a REAL change of the value. The
-		// executor re-writes an unchanged limit when its validity runs short (that write is what
+		// executor re-writes an unchanged limit every tick (that write is what
 		// re-arms the dead man's switch), so stamping it here unconditionally
 		// would mark every connector "in transit" forever and starve the
 		// dynamic budget of measurements (Connector.MeterInTransit).
