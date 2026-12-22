@@ -24,7 +24,12 @@
  * in eigenen Teilstufen.
  */
 
-process.env.TZ = 'Europe/Berlin';
+// Die Zone des Node-RED-Containers der Docker-Box: ohne TZ und /etc/localtime
+// ist sie UTC. Tag des ToU-Budgets und Minute des aktiven Programms nehmen
+// beide Zwillinge aus der Uhr der Anlage (Europe/Berlin, deye-tou-budget.js
+// plantDay/plantMinute, Go: internal/anlagentag), nie aus dieser Zone; der Go-
+// Test reicht die Zeiten ebenso in UTC herein.
+process.env.TZ = 'UTC';
 
 const fs = require('fs');
 const path = require('path');

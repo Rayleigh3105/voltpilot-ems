@@ -8,7 +8,24 @@ const test = require('node:test');
 const assert = require('node:assert');
 const B = require('./deye-tou-budget');
 
-const at = (y, mo, d, h = 0, mi = 0) => new Date(y, mo - 1, d, h, mi).getTime();
+// A wall-clock time of the plant (Berlin) in September 2026, summer time (UTC+2).
+const at = (y, mo, d, h = 0, mi = 0) => Date.UTC(y, mo - 1, d, h - 2, mi);
+
+// The budget's day and the minute of the active ToU program are the plant's
+// clock, Europe/Berlin, whatever the zone of the process - UTC in the Docker
+// box's Node-RED container: Berlin midnight starts the day in winter and in
+// summer time, before UTC midnight does.
+test('day and minute are the plant clock (Europe/Berlin), not the zone of the box', () => {
+  const winter = Date.UTC(2026, 11, 22, 23, 30); // 23.12.2026 00:30 CET
+  const summer = Date.UTC(2026, 5, 30, 22, 30); // 01.07.2026 00:30 CEST
+  assert.strictEqual(B.touBudgetDay(winter), '2026-12-23');
+  assert.strictEqual(B.plantMinute(winter), 30);
+  assert.strictEqual(B.touBudgetDay(summer), '2026-07-01');
+  assert.strictEqual(B.plantMinute(summer), 30);
+  assert.strictEqual(B.plantMinute(Date.UTC(2026, 11, 22, 22, 59)), 23 * 60 + 59, '23:59 Berlin');
+  assert.deepStrictEqual(B.touBudgetToday({ day: '2026-12-22', changes: 20, held: true }, winter),
+    { day: '2026-12-23', changes: 0, held: false }, 'the spent budget of the day before is gone at Berlin midnight');
+});
 
 test('the budget is the profile statement inside (0, 20], else the Vorgabe 20', () => {
   assert.strictEqual(B.DEYE_TOU_PLAN_CHANGES_PER_DAY, 20);
@@ -18,7 +35,7 @@ test('the budget is the profile statement inside (0, 20], else the Vorgabe 20', 
   for (const bad of [0, -3, 2.5, NaN, '12', null]) assert.strictEqual(B.touBudgetLimit(bad), 20, String(bad));
 });
 
-test('the record belongs to the local day; another day starts over, a corrupt count is spent', () => {
+test('the record belongs to the plant day; another day starts over, a corrupt count is spent', () => {
   const noon = at(2026, 9, 24, 12);
   assert.deepStrictEqual(B.touBudgetToday(undefined, noon), { day: '2026-09-24', changes: 0, held: false });
   const rec = { day: '2026-09-24', changes: 7, held: true };

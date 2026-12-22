@@ -20,7 +20,7 @@ package guards
 // the status surfaces ("wartet - Mindestpause").
 //
 // State is in-memory (last transition instants, a start counter and the ON
-// time per plant day - Europe/Berlin, plantday.go - and the last applied
+// time per plant day - Europe/Berlin, internal/anlagentag - and the last applied
 // level). A reboot forgets it - deliberately: a guard that cannot KNOW how
 // long the device has been off must not invent a pause (the
 // no-fabricated-protection rule), so after a restart every axis starts from a
@@ -30,6 +30,8 @@ import (
 	"math"
 	"sync"
 	"time"
+
+	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/anlagentag"
 )
 
 // The cycle-guard reason codes (the §15 reason_code vocabulary, Inkrement-3
@@ -107,10 +109,10 @@ type CycleGuard struct {
 
 // NewCycleGuard builds a guard with the given limits. loc is the zone of the
 // day the start budget and the ON time count in; nil = the plant's day,
-// Europe/Berlin - never the device clock (plantday.go).
+// Europe/Berlin - never the device clock (internal/anlagentag).
 func NewCycleGuard(limits CycleLimits, loc *time.Location) *CycleGuard {
 	if loc == nil {
-		loc = plantLocation
+		loc = anlagentag.Ort()
 	}
 	return &CycleGuard{limits: sanitizeCycleLimits(limits), loc: loc}
 }

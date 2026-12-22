@@ -1437,7 +1437,8 @@ function nativeSelectionKey(selection, built) {
  *
  *   cfg: raw register values keyed by the ROLE of each read spec in
  *        `preconditions` (`own_config` = the block) plus `now_min`, the minutes
- *        since local midnight at the read - that is how the executor caches them
+ *        since the plant's midnight (Europe/Berlin, deye-tou-budget.js
+ *        plantMinute) at the read - that is how the executor caches them
  *   floorPct: the platform's effective reserve floor (null = unknown)
  *   solarOnly: the site's EEG posture
  *   reg: the family's control map (the block's offsets)

@@ -42,12 +42,38 @@ function touBudgetLimit(stated) {
   return (Number.isInteger(n) && n > 0 && n <= DEYE_TOU_PLAN_CHANGES_PER_DAY) ? n : DEYE_TOU_PLAN_CHANGES_PER_DAY;
 }
 
-const pad2 = (v) => (v < 10 ? '0' : '') + v;
+// THE PLANT'S CLOCK (the Go twin is edge-app/core/internal/anlagentag): the day
+// whose midnight touBudgetReason promises, and the clock the inverter starts its
+// ToU programs by, are Europe/Berlin - never the box's own zone. Node-RED on the
+// Docker box runs without TZ and /etc/localtime, so Date's local fields are UTC
+// there. Intl carries the zone data in Node itself (full ICU).
+const PLANT_ZONE = 'Europe/Berlin';
 
-// The box's LOCAL calendar day (like the core's day counter), as YYYY-MM-DD.
+function plantClock(nowMs) {
+  const fmt = new Intl.DateTimeFormat('en-US', {
+    timeZone: PLANT_ZONE, hourCycle: 'h23',
+    year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit',
+  });
+  const p = {};
+  for (const part of fmt.formatToParts(nowMs)) p[part.type] = part.value;
+  return p;
+}
+
+// plantDay - the plant's calendar day of `nowMs` as YYYY-MM-DD.
+function plantDay(nowMs) {
+  const p = plantClock(nowMs);
+  return p.year + '-' + p.month + '-' + p.day;
+}
+
+// plantMinute - the plant's wall-clock minute of the day of `nowMs`, 0..1439.
+function plantMinute(nowMs) {
+  const p = plantClock(nowMs);
+  return Number(p.hour) * 60 + Number(p.minute);
+}
+
+// The budget's day is the plant's day (like the core's day counter).
 function touBudgetDay(nowMs) {
-  const d = new Date(nowMs);
-  return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
+  return plantDay(nowMs);
 }
 
 /**
@@ -95,6 +121,9 @@ function touBudgetReport(budget, limit) {
 
 module.exports = {
   DEYE_TOU_PLAN_CHANGES_PER_DAY,
+  PLANT_ZONE,
+  plantDay,
+  plantMinute,
   touBudgetLimit,
   touBudgetDay,
   touBudgetToday,

@@ -247,7 +247,8 @@ func TestExportWithHeadroomIsAHintNotATakeBack(t *testing.T) {
 func TestWriteBudget(t *testing.T) {
 	run := func(persistent bool, budget int) (engagedSlots, writes int) {
 		n := NewNativeMode(time.Minute)
-		day := time.Date(2026, 9, 24, 0, 0, 0, 0, time.UTC)
+		// One plant day: 24.09.2026 from 00:00 Berlin (CEST), on a UTC clock.
+		day := time.Date(2026, 9, 23, 22, 0, 0, 0, time.UTC)
 		for i := 0; i < 96; i++ {
 			slot := day.Add(time.Duration(i) * 15 * time.Minute)
 			in := surplusInput()
@@ -287,5 +288,63 @@ func TestWriteBudget(t *testing.T) {
 	}
 	if s, w := run(false, 6); s != 48 || w != 96 {
 		t.Fatalf("RAM lever with a profile budget: %d slots, %d writes", s, w)
+	}
+}
+
+// The day of the write budget is the plant's day, Europe/Berlin - the day the
+// Deye ToU path's twin (steuerplan.TouBudgetDay) counts its plan changes in and
+// whose end its readback names ("bis Mitternacht"). The device clock does not
+// decide it: on the boxes it is UTC, and the agent hands in time.Now() in it.
+// A day budget spent before Berlin midnight is fresh at Berlin midnight - from
+// the first tick of the new day on - and UTC midnight later in that Berlin day
+// does not hand out another, in winter and in summer time.
+func TestWriteBudgetDayIsTheBerlinDayOnAUTCDeviceClock(t *testing.T) {
+	deviceClock := time.Local
+	time.Local = time.UTC
+	t.Cleanup(func() { time.Local = deviceClock })
+
+	for _, tt := range []struct {
+		name string
+		// berlinMidnight is 00:00 Berlin time as a UTC instant, utcMidnight
+		// the UTC midnight that follows it within the same Berlin day.
+		berlinMidnight, utcMidnight time.Time
+	}{
+		{"winter time (CET)", time.Date(2026, 12, 22, 23, 0, 0, 0, time.UTC), time.Date(2026, 12, 23, 0, 0, 0, 0, time.UTC)},
+		{"summer time (CEST)", time.Date(2026, 6, 30, 22, 0, 0, 0, time.UTC), time.Date(2026, 7, 1, 0, 0, 0, 0, time.UTC)},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			n := NewNativeMode(time.Minute)
+			tick := func(slot time.Time, intent string) NativeDecision {
+				in := surplusInput()
+				in.Levers = &NativeLevers{Intents: allLevers.Intents, Window: true, Persistent: true}
+				in.PersistentWriteBudget = 2 // one hand-over a day: its entry and its exit
+				in.SlotStart, in.Intent = slot, intent
+				return n.Decide(slot.Add(time.Second), in)
+			}
+			m := tt.berlinMidnight
+
+			// The day's one hand-over: in at 23:30, out at 23:45 Berlin time.
+			if d := tick(m.Add(-30*time.Minute), NativeIntentSurplusCharge); !d.Native || d.WritesToday != 1 {
+				t.Fatalf("hand-over before Berlin midnight: native=%v writes=%d, want true and 1", d.Native, d.WritesToday)
+			}
+			if d := tick(m.Add(-15*time.Minute), ""); d.Native || d.WritesToday != 2 {
+				t.Fatalf("way back before Berlin midnight: native=%v writes=%d, want false and 2", d.Native, d.WritesToday)
+			}
+
+			// Berlin midnight: the first slot of the new day hands over again.
+			if d := tick(m, NativeIntentSurplusCharge); !d.Native || d.WritesToday != 1 {
+				t.Fatalf("first slot after Berlin midnight: native=%v reason=%s writes=%d, want a hand-over and 1 write",
+					d.Native, d.Reason, d.WritesToday)
+			}
+			if d := tick(m.Add(15*time.Minute), ""); d.Native || d.WritesToday != 2 {
+				t.Fatalf("way back after Berlin midnight: native=%v writes=%d, want false and 2", d.Native, d.WritesToday)
+			}
+
+			// UTC midnight in the same Berlin day: the day's budget stays spent.
+			if d := tick(tt.utcMidnight, NativeIntentSurplusCharge); d.Native || d.Reason != NativeWriteBudget || d.WritesToday != 2 {
+				t.Fatalf("after UTC midnight: native=%v reason=%s writes=%d, want the budget refusal and 2",
+					d.Native, d.Reason, d.WritesToday)
+			}
+		})
 	}
 }

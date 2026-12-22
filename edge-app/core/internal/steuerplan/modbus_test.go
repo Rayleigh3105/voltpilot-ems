@@ -56,7 +56,7 @@ func (r *modbusReplay) Schreibe(_ context.Context, addr, value int) error {
 }
 
 func TestVektorenModbus(t *testing.T) {
-	loc := berlin(t)
+	loc := geraeteuhr()
 	for _, c := range list(get(m(vectorFile(t, "steuerplan-modbus-vectors.json")), "kette")) {
 		o := m(c)
 		catalog := catalogFor(t, str(o["catalog"]))

@@ -1,9 +1,10 @@
 package steuerplan
 
 import (
-	"fmt"
 	"math"
 	"time"
+
+	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/anlagentag"
 )
 
 // The day budget of the Deye Time-of-Use path: the Go twin of
@@ -44,10 +45,9 @@ func TouBudgetLimit(stated any) int {
 	return TouPlanChangesPerDay
 }
 
-// TouBudgetDay is the box's local calendar day of now as YYYY-MM-DD.
-func TouBudgetDay(now time.Time) string {
-	return fmt.Sprintf("%04d-%02d-%02d", now.Year(), int(now.Month()), now.Day())
-}
+// TouBudgetDay is the plant's calendar day of now as YYYY-MM-DD: the day
+// whose midnight TouBudgetReason promises, never the device clock's.
+func TouBudgetDay(now time.Time) string { return anlagentag.Tag(now) }
 
 // TouBudgetToday is the record for the day of now: a record of another day
 // starts over, a record of today whose count is not a count reads as spent

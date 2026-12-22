@@ -3502,7 +3502,7 @@ test('ToU-Schreibbudget: ein ganzer Tag - 19 Planwechsel, die Rückgabe, der 21.
     [REG.energyPattern]: 1, [REG.workMode]: 2, [REG.maxSellPower]: 7182, [REG.touEnable]: 0,
   });
   try {
-    const day0 = new Date(2026, 8, 24, 0, 0).getTime();
+    const day0 = Date.UTC(2026, 8, 23, 22, 0); // 24.09.2026 00:00 Berlin (CEST), the plant day
     const clock = { now: day0 };
     const rig = makeTouRig(port, clock);
     // Two ticks per quarter hour: at its start (the plan changes) and 10 s later
@@ -3556,7 +3556,7 @@ test('ToU-Schreibbudget: ein engeres Profil-Budget (persistent_write_budget) gil
   const REG = controlRouting.DEYE_CONTROL_REG.hybrid_3p;
   const { server, port, writes } = await startSolarmanServer({ [REG.touEnable]: 0 });
   try {
-    const day0 = new Date(2026, 8, 24, 0, 0).getTime();
+    const day0 = Date.UTC(2026, 8, 23, 22, 0); // 24.09.2026 00:00 Berlin (CEST), the plant day
     const clock = { now: day0 };
     const rig = makeTouRig(port, clock);
     const wrote = [];

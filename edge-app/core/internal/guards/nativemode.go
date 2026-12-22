@@ -50,6 +50,8 @@ import (
 	"math"
 	"sync"
 	"time"
+
+	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/anlagentag"
 )
 
 // The duty word that authorised a native slot - which of the two cloud-published
@@ -469,7 +471,8 @@ type NativeMode struct {
 	// First-seen time of "the storage feeds into the grid" (NativeStorageExport).
 	storageExportSince time.Time
 	// The day's write counter (§6.6): published = the battery_mode/intent the
-	// last tick published ("" = setpoint), day = the counter's day.
+	// last tick published ("" = setpoint), day = the start of the counter's
+	// plant day.
 	published string
 	day       time.Time
 	writes    int
@@ -499,16 +502,19 @@ const nativeDefaultGrace = 60 * time.Second
 func (n *NativeMode) Decide(now time.Time, in NativeInput) NativeDecision {
 	n.mu.Lock()
 	defer n.mu.Unlock()
+	// The day's write counter (§6.6) counts the plant's day (anlagentag), the
+	// day of the Deye ToU path's budget, never the device clock's. It turns
+	// over BEFORE the decision, so the first tick of a day is weighed against
+	// that day's budget, not the spent one of the day before.
+	if day := anlagentag.Beginn(now); !day.Equal(n.day) {
+		n.day, n.writes = day, 0
+	}
 	d := n.decide(now, in)
-	// The day's write counter (§6.6): every change of what the setpoint topic
-	// asks of the device - enter, change, leave - is one write on the device.
+	// Every change of what the setpoint topic asks of the device - enter,
+	// change, leave - is one write on the device.
 	pub := ""
 	if d.Native {
 		pub = d.Mode + "/" + d.Intent
-	}
-	day := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
-	if !day.Equal(n.day) {
-		n.day, n.writes = day, 0
 	}
 	if pub != n.published {
 		n.writes++

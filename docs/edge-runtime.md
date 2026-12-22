@@ -20,9 +20,12 @@ flowchart TD
 Nicht jede Quelle darf jede Priorität beanspruchen. Der normale Entitätsflow schreibt keine Register am Arbiter vorbei. Explizite generische Modbus-Knoten sind die gesonderte [Governance-Ausnahme](contracts/v2/flow-graph.md#katalogausnahmen), kein automatisch zertifizierter Steuerpfad. Verbindliche Reihenfolge und Ausnahmen stehen in [Arbitration](contracts/v2/edge-desired-arbitration.md) und [Ausführungsverantwortung](contracts/v2/plan-execution-ownership.md).
 
 **Tag der Anlage.** Die Cloud rechnet Tage in Europe/Berlin; ein Tageszähler der Box, den sie liest, zählt im selben Tag.
-Die Uhr der Box taugt dafür nicht: kein Box-Programm bekommt ein `TZ`, und `/etc/localtime` fehlt oder ist UTC (Alpine der Docker-Box, OpenWrt der Mango, das BusyBox-Bild der Edge-Industrie-Proben); `time.Local` ist dort UTC.
-Ein solcher Zähler nimmt die Zone deshalb ausdrücklich, mit der eingebetteten Zonendatenbank (`time/tzdata`), so der Zyklen-Guard für Laufzeit und Starts je Verbraucher (`guards/plantday.go`) und der Anteilsverlust (`agent/anteil_verlust.go`).
-Beleg für den Zyklen-Guard auf jeder Box-Art: `edge-light/test/tageswechsel-probe.sh`.
+Dasselbe gilt für jeden Tag und jede Uhrzeit, die außerhalb der Box nach der Uhr an der Wand gelesen werden: das Tagesbudget, dessen Readback „bis Mitternacht“ verspricht, und die Minute, mit der die Deye-Steuerung das gerade gültige ToU-Programm bestimmt (der Wechselrichter startet seine Programme nach seiner eigenen Uhr in Ortszeit).
+Die Uhr der Box taugt dafür nicht: kein Box-Programm bekommt ein `TZ`, und `/etc/localtime` fehlt oder ist UTC (Alpine der Docker-Box und ihres Node-RED-Containers, OpenWrt der Mango, das BusyBox-Bild der Edge-Industrie-Proben); `time.Local` und die lokalen Felder von `Date` sind dort UTC.
+Der Go-Core nimmt Tag und Minute deshalb aus `internal/anlagentag`, mit der eingebetteten Zonendatenbank (`time/tzdata`): der Zyklen-Guard für Laufzeit und Starts je Verbraucher, das Schreibbudget eines Dauerspeicher-Hebels (`guards.NativeMode`), Tag des ToU-Budgets (Deye und Huawei) und `now_min` der Deye-Steuerung (`steuerplan`); der Anteilsverlust (`agent/anteil_verlust.go`) nimmt die Zone selbst.
+Der Node-RED-Zwilling der Docker-Box rechnet dasselbe in `deye-tou-budget.js` (`plantDay`, `plantMinute`, über `Intl` mit der Zonendatenbank von Node); seine Vektoren entstehen unter `TZ=UTC`.
+Kein Tag der Anlage sind der Zeitstempel, den OpenVPN in seine Statusdatei schreibt (`vermarktertunnel` liest ihn in der Zone der Geräteuhr, in der er geschrieben wird), und der Sonnenstand (rechnet in UTC).
+Beleg auf jeder Box-Art: `edge-light/test/tageswechsel-probe.sh`.
 
 ## Messwerte
 
@@ -130,7 +133,7 @@ Web `8484`, Node-RED-Editor `1881` und OCPP `8887` gehören ins Kundennetz. Der 
 - `test/e2e-compose.sh`: vollständiger Simulatorpfad.
 - `test/e2e-ocpp.sh`: OCPP-Protokoll, Budget und Ausfallverhalten.
 - `test/e2e-ocpp-industrie.sh`: OCPP-Probe für Edge Industrie (verbinden, einrichten, begrenzen, rücklesen, wieder verbinden) gegen eine simulierte Ladesäule.
-- `edge-light/test/tageswechsel-probe.sh`: Tageswechsel der Verbraucher-Zähler um Mitternacht Berlin auf jeder Box-Art (mipsle in OpenWrt 25.12.5, ARMv7 in BusyBox, Docker-Box in Alpine), ohne Zonendatenbank des Geräts.
+- `edge-light/test/tageswechsel-probe.sh`: Tag und Uhrzeit der Anlage auf jeder Box-Art (mipsle in OpenWrt 25.12.5, ARMv7 in BusyBox, Docker-Box in Alpine), ohne Zonendatenbank des Geräts: Verbraucher-Zähler und Schreibbudget wechseln um Mitternacht Berlin, der Go-Zwilling der Deye-Steuerung trifft die Node-RED-Vektoren mit Zeiten in UTC.
 - [OTA-Soak](../edge-app/test/ota-soak/README.md): unterbrochene Updates und Rücknahme.
 
 Installationsregeln: [Edge-Deployment](../edge-app/DEPLOY.md). Signatur-/Updatepfad: [OTA](ota-autonomie.md).

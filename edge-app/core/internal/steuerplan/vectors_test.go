@@ -103,14 +103,13 @@ func same(t *testing.T, what string, input any, got, want any) {
 func m(v any) Obj      { return obj(v) }
 func list(v any) []any { a, _ := v.([]any); return a }
 
-func berlin(t *testing.T) *time.Location {
-	t.Helper()
-	loc, err := time.LoadLocation("Europe/Berlin")
-	if err != nil {
-		t.Fatal(err)
-	}
-	return loc
-}
+// geraeteuhr is the zone of the clock the box hands the twin (time.Now()):
+// UTC on every box image - no TZ, /etc/localtime missing or UTC
+// (docs/edge-runtime.md, Tag der Anlage). The vectors come from Node-RED
+// under Europe/Berlin, so the twin only passes them when it takes the day of
+// the ToU budget and the minute of the active program from the plant's clock
+// (internal/anlagentag) and not from the zone of the time it is handed.
+func geraeteuhr() *time.Location { return time.UTC }
 
 func at(loc *time.Location, ms any) time.Time { return time.UnixMilli(int64(num(ms))).In(loc) }
 
@@ -137,7 +136,7 @@ func TestVektorenRueckmeldung(t *testing.T) {
 }
 
 func TestVektorenBudget(t *testing.T) {
-	loc := berlin(t)
+	loc := geraeteuhr()
 	b := m(get(modul(t), "budget"))
 	for _, c := range list(get(b, "today")) {
 		o := m(c)
@@ -324,7 +323,7 @@ func catalogFor(t *testing.T, name string) []NativeCapability {
 }
 
 func TestVektorenPlanKnoten(t *testing.T) {
-	loc := berlin(t)
+	loc := geraeteuhr()
 	for _, file := range []string{"steuerplan-knoten-vectors.json", "steuerplan-automatik-vectors.json"} {
 		cases := list(get(m(vectorFile(t, file)), "plan"))
 		if len(cases) == 0 {

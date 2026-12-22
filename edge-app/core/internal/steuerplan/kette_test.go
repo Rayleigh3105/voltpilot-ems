@@ -136,7 +136,7 @@ func ablageBild(a *Ablage) Obj {
 }
 
 func TestVektorenKette(t *testing.T) {
-	loc := berlin(t)
+	loc := geraeteuhr()
 	cases := list(get(m(vectorFile(t, "steuerplan-kette-vectors.json")), "kette"))
 	if len(cases) == 0 {
 		t.Fatal("keine Faelle")

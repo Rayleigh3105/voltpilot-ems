@@ -137,7 +137,7 @@ func (r *abregelReplay) Schreibe16(_ context.Context, unit, addr int, values []i
 func (r *abregelReplay) Close() {}
 
 func TestAbregelKette(t *testing.T) {
-	loc := berlin(t)
+	loc := geraeteuhr()
 	for _, c := range list(get(abregelVektoren(t), "kette")) {
 		o := m(c)
 		flow := clone(get(o, "flow")).(map[string]any)

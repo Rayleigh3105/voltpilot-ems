@@ -8,6 +8,8 @@ import (
 	"regexp"
 	"strconv"
 	"time"
+
+	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/anlagentag"
 )
 
 // The Deye executor ("Deye Solarman-V5 schreiben + zuruecklesen", the flow's
@@ -321,7 +323,9 @@ func Ausfuehren(ctx context.Context, in AusfuehrEingabe, a *Ablage, verbinde fun
 		a.Snapshot = snap
 		out.Dauerhaft = true
 		snapshotCaptured = true
-		nowMin := float64(in.Now.Hour()*60 + in.Now.Minute())
+		// The inverter starts its ToU programs by its own clock, which runs
+		// on the plant's local time - not by the device clock of the box.
+		nowMin := float64(anlagentag.Minute(in.Now))
 		activeSlotConflict = DeyeProgram1Displaced(times, nowMin)
 		if activeSlotConflict {
 			out.Warnungen = append(out.Warnungen, "Deye-Steuerung N2 ("+target+"): ein spaeteres ToU-Programm ist aktiv - Programm 1 wird ignoriert. Startzeiten der Programme 2-6 pruefen (DEYE.md).")
@@ -332,7 +336,7 @@ func Ausfuehren(ctx context.Context, in AusfuehrEingabe, a *Ablage, verbinde fun
 	}
 	var preGridCharge *bool
 	if len(ctrl.NativePreconditions) > 0 {
-		ncfg := Obj{"at": nowMs, "now_min": float64(in.Now.Hour()*60 + in.Now.Minute())}
+		ncfg := Obj{"at": nowMs, "now_min": float64(anlagentag.Minute(in.Now))}
 		g := ctrl.NativeGridChargeProof
 		for _, pc := range ctrl.NativePreconditions {
 			count := 1
