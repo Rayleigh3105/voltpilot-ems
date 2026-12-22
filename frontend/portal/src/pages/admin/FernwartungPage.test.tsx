@@ -630,8 +630,14 @@ describe('FernwartungPage', () => {
     expect(await screen.findByTestId('fw-zugang-handshake')).toHaveTextContent(/WireGuard-App/);
     expect(zeilen[1]).toHaveTextContent('noch nie');
     expect(zeilen[2]).toHaveTextContent('unbekannt');
-    // Die Erklärung steht in der Zeile, wenn der Handshake unbekannt ist (keine Maus nötig, am Handy sichtbar).
-    expect(zeilen[2]).toHaveTextContent(/nennt diesen Zugang nicht/);
+    // Wie auf main: „unbekannt" ist grau (keine Warnung), die Erklärung steht beim Darüberfahren.
+    expect(zeilen[2].querySelector('em.warn')).toBeNull();
+    expect(zeilen[2].querySelector('[title*="nennt diesen Zugang nicht"]')?.getAttribute('title')).toMatch(/nennt diesen Zugang nicht/);
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    fireEvent.click(zeilen[0]);
+    // Der gemeldete Fall nennt „Letzter Handshake" genau einmal.
+    const fenster = await screen.findByTestId('fw-zugang-handshake');
+    expect(fenster.textContent?.match(/Letzter Handshake/g)).toHaveLength(1);
   });
 
   // VOE-191: die Liste nennt, wer beim Kunden ohne Tunnel steht und welche Läufe ein späterer ersetzt hat (Werkstatt-Register).
