@@ -169,9 +169,12 @@ describe('FernwartungPage', () => {
     expect(screen.getByTestId('fw-rueckmeldung')).toHaveTextContent(/ist deshalb nicht bekannt/);
     expect(screen.getByText(/sieht die einzelnen Fenster nicht/)).toBeInTheDocument();
 
+    // Die Box beim Kunden steht in der Tabelle mit Kunde und Anlage; die ohne Kunden gesperrt darunter.
     const boxen = screen.getByTestId('fw-boxen');
-    expect(within(boxen).getByText('Dirolf · Familie Dirolf')).toBeInTheDocument();
-    expect(within(boxen).getByText('noch nicht gekoppelt')).toBeInTheDocument();
+    expect(within(boxen).getByText('Familie Dirolf')).toBeInTheDocument();
+    expect(within(boxen).getByText('Dirolf')).toBeInTheDocument();
+    expect(within(boxen).queryByText('edge-k7m2xq3')).toBeNull();
+    expect(within(screen.getByTestId('fw-rest')).getByText('Gesperrt')).toBeInTheDocument();
     expect(within(screen.getByTestId('fw-protokoll')).getByText('1 Stunde · Grund: Update auf Stufe 2')).toBeInTheDocument();
   });
 
@@ -192,9 +195,9 @@ describe('FernwartungPage', () => {
     expect(lage).toHaveTextContent('Wartungszugang einer Box gestört');
     expect(lage).toHaveTextContent(/^Wartungszugang einer Box gestörtedge-cyhchfr seit /);
     // Die gestörte Box steht vor der gesunden, obwohl ihre Adresse größer ist.
-    const zeilen = within(boxen).getAllByTestId('fw-verbindung');
+    const zeilen = within(boxen).getAllByRole('row').slice(1);
     expect(zeilen.map((z) => z.getAttribute('data-fall'))).toEqual(['gestoert', 'unbekannt']);
-    expect(zeilen[0]).toHaveTextContent(/Wartungszugang gestört seit .+ aber die Box hat zuletzt um/);
+    expect(zeilen[0]).toHaveTextContent(/Wartungszugang gestört/);
   });
 
   it('ohne gestörte Box gibt es keine Warnzeile', async () => {
@@ -203,41 +206,32 @@ describe('FernwartungPage', () => {
     expect(screen.queryByTestId('fw-wartung-gestoert')).not.toBeInTheDocument();
   });
 
-  it('eine gesperrte Box zeigt „Fenster öffnen" gesperrt MIT Grund (E10)', async () => {
+  it('eine Zeile führt in die Geräteakte, Reiter Fernwartung, mit der Herkunft Fernwartung', async () => {
     render(<FernwartungPage />);
     const boxen = await screen.findByTestId('fw-boxen');
-    const zeile = within(boxen).getByText('edge-k7m2xq3').closest('tr') as HTMLElement;
-    expect(within(zeile).getByRole('button', { name: 'Fenster öffnen' })).toBeDisabled();
-    expect(within(zeile).getByText(/gesperrt - erst entsperren/)).toBeInTheDocument();
-    expect(within(zeile).getByRole('button', { name: 'Entsperren' })).toBeEnabled();
+    fireEvent.click(within(boxen).getByText('edge-zay5sdd'));
+    expect(window.location.hash).toBe('#/plattform/geraete/edge-zay5sdd/fernwartung?von=fernwartung');
   });
 
-  it('ein Fenster braucht einen Grund und geht dann mit Box, Techniker und Dauer raus', async () => {
+  it('die Zeile trägt keine Knöpfe mehr: Fenster, Sperren und Protokoll der Box stehen in der Akte', async () => {
+    fernwartungBoxen.mockResolvedValue([box({ laufendeFenster: [offenesFenster()] })]);
     render(<FernwartungPage />);
     const boxen = await screen.findByTestId('fw-boxen');
-    const zeile = within(boxen).getByText('edge-zay5sdd').closest('tr') as HTMLElement;
-    fireEvent.click(within(zeile).getByRole('button', { name: 'Fenster öffnen' }));
+    expect(within(boxen).getByText('offen')).toBeInTheDocument();
+    expect(within(boxen).queryByRole('button', { name: 'Fenster öffnen' })).toBeNull();
+    expect(within(boxen).queryByRole('button', { name: 'Sperren' })).toBeNull();
+    expect(within(boxen).queryByRole('button', { name: 'Protokoll' })).toBeNull();
+    expect(within(boxen).queryByTestId('fw-anmeldung')).toBeNull();
+  });
 
-    const dialog = await screen.findByRole('dialog');
-    // Der einzige freie Zugang ist vorgewählt - und der Picker hat seinen Namen
-    // (eine doppelte id auf der Seite nahm ihm einmal die Beschriftung).
-    expect(within(dialog).getByRole('combobox', { name: /Techniker-Zugang/ })).toHaveTextContent('Max (Laptop)');
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Fenster öffnen' }));
-    expect(await within(dialog).findByText(/Ein Grund ist Pflicht/)).toBeInTheDocument();
-    expect(fernwartungFensterOeffnen).not.toHaveBeenCalled();
-
-    fireEvent.change(within(dialog).getByPlaceholderText(/Update auf Stufe 2/), {
-      target: { value: 'go-e prüfen' },
-    });
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Fenster öffnen' }));
-    await waitFor(() =>
-      expect(fernwartungFensterOeffnen).toHaveBeenCalledWith({
-        edgeRef: 'edge-zay5sdd',
-        technikerId: 't1',
-        grund: 'go-e prüfen',
-        dauerMinuten: 60,
-      }),
-    );
+  it('offene Fenster stehen oben, auch vor einer gestörten Box', async () => {
+    fernwartungBoxen.mockResolvedValue([
+      box({ id: 'b1', edgeRef: 'edge-aaa1111', adresse: '10.10.16.2' }),
+      box({ id: 'b2', edgeRef: 'edge-bbb2222', adresse: '10.10.16.9', laufendeFenster: [offenesFenster({ edgeRef: 'edge-bbb2222' })] }),
+    ]);
+    render(<FernwartungPage />);
+    const boxen = await screen.findByTestId('fw-boxen');
+    expect(within(boxen).getAllByRole('row').slice(1).map((r) => r.getAttribute('data-box'))).toEqual(['edge-bbb2222', 'edge-aaa1111']);
   });
 
   it('ein anderer Schlüssel verlangt die ausdrückliche Tausch-Markierung', async () => {
@@ -393,79 +387,6 @@ describe('FernwartungPage', () => {
       expect(screen.getByTestId('fw-ssh-stand').querySelector('p')).toHaveTextContent(/^Das Portal gibt den SSH-Schlüssel eines Zugangs an den Wartungsserver weiter\.$/);
     });
 
-    it('zur Zeile eines offenen Fensters stehen die fertigen Befehle für SSH und die Web-App', async () => {
-      fernwartungBoxen.mockResolvedValue([box({ laufendeFenster: [offenesFenster()] }), box({ id: 'b2', edgeRef: 'edge-k7m2xq3', adresse: '10.10.16.3' })]);
-      render(<FernwartungPage />);
-      const boxen = await screen.findByTestId('fw-boxen');
-      // Nur die Box mit offenem Fenster bekommt die Befehle, gleich unter ihrer Zeile.
-      const anmeldung = within(boxen).getByTestId('fw-anmeldung');
-      expect(anmeldung).toHaveAttribute('data-box', 'edge-zay5sdd');
-      const zeile = within(boxen).getByText('edge-zay5sdd').closest('tr') as HTMLElement;
-      expect(zeile.nextElementSibling).toBe(anmeldung.closest('tr'));
-      expect(within(anmeldung).getByText('ssh -i ~/.ssh/id_rsa_voltpilot -p 2222 root@10.10.16.2')).toBeInTheDocument();
-      expect(
-        within(anmeldung).getByText('ssh -i ~/.ssh/id_rsa_voltpilot -p 2222 -L 8484:127.0.0.1:8484 root@10.10.16.2'),
-      ).toBeInTheDocument();
-      expect(within(anmeldung).getByText('http://127.0.0.1:8484')).toBeInTheDocument();
-      // Der direkte Weg: service-tunnel.sh gibt die Web-App für das Techniker-Netz frei.
-      expect(within(anmeldung).getByText('http://10.10.16.2:8484')).toBeInTheDocument();
-      expect(within(anmeldung).getByRole('button', { name: 'Adresse der Web-App kopieren' })).toBeEnabled();
-      expect(within(anmeldung).getByRole('button', { name: 'SSH-Befehl kopieren' })).toBeEnabled();
-      expect(within(anmeldung).getByRole('button', { name: 'Befehl für die Web-App kopieren' })).toBeEnabled();
-      expect(within(anmeldung).getByTestId('fw-anmeldung-vorhanden')).toHaveTextContent(
-        `„Max (Laptop)“: Anmeldung mit dem SSH-Schlüssel ${FINGERABDRUCK}`,
-      );
-    });
-
-    it('ein Fenster für einen Zugang ohne SSH-Schlüssel heißt „nur Netzweg", ein geplantes zählt nicht', async () => {
-      fernwartungBoxen.mockResolvedValue([
-        box({
-          laufendeFenster: [
-            offenesFenster({ technikerId: 't2', technikerName: 'Werkstatt-Tablet' }),
-            offenesFenster({ id: 'f2', zustand: 'geplant', beginn: new Date(Date.now() + 3_600_000).toISOString() }),
-          ],
-        }),
-        box({
-          id: 'b2',
-          edgeRef: 'edge-k7m2xq3',
-          adresse: '10.10.16.3',
-          laufendeFenster: [offenesFenster({ id: 'f3', edgeRef: 'edge-k7m2xq3', zustand: 'geplant' })],
-        }),
-      ]);
-      render(<FernwartungPage />);
-      const boxen = await screen.findByTestId('fw-boxen');
-      expect(within(boxen).getAllByTestId('fw-anmeldung')).toHaveLength(1);
-      const anmeldung = within(boxen).getByTestId('fw-anmeldung');
-      expect(within(anmeldung).getAllByRole('listitem')).toHaveLength(1);
-      expect(within(anmeldung).getByTestId('fw-anmeldung-fehlt')).toHaveTextContent(
-        '„Werkstatt-Tablet“: nur Netzweg. Der Zugang hat keinen SSH-Schlüssel',
-      );
-      // Der Netzweg ist offen: die Befehle stehen trotzdem da.
-      expect(within(anmeldung).getByText('ssh -i ~/.ssh/id_rsa_voltpilot -p 2222 root@10.10.16.2')).toBeInTheDocument();
-    });
-
-    it('sagt beim Öffnen eines Fensters, dass es ohne SSH-Schlüssel nur den Netzweg öffnet', async () => {
-      render(<FernwartungPage />);
-      const boxen = await screen.findByTestId('fw-boxen');
-      fireEvent.click(
-        within(within(boxen).getByText('edge-zay5sdd').closest('tr') as HTMLElement).getByRole('button', {
-          name: 'Fenster öffnen',
-        }),
-      );
-      const dialog = await screen.findByRole('dialog');
-      // Zwei freie Zugänge: nichts ist vorgewählt, also auch kein Hinweis.
-      expect(within(dialog).queryByTestId('fw-fenster-nur-netzweg')).toBeNull();
-      fireEvent.click(within(dialog).getByRole('combobox', { name: /Techniker-Zugang/ }));
-      fireEvent.click(await screen.findByRole('option', { name: /Werkstatt-Tablet/ }));
-      expect(await within(dialog).findByTestId('fw-fenster-nur-netzweg')).toHaveTextContent(
-        'Dieses Fenster öffnet nur den Netzweg. Der Zugang „Werkstatt-Tablet“ hat keinen SSH-Schlüssel',
-      );
-      fireEvent.click(within(dialog).getByRole('combobox', { name: /Techniker-Zugang/ }));
-      fireEvent.click(await screen.findByRole('option', { name: /Max \(Laptop\)/ }));
-      expect(await within(dialog).findByTestId('fw-fenster-ssh')).toHaveTextContent(`${FINGERABDRUCK} (RSA 3072)`);
-      expect(within(dialog).queryByTestId('fw-fenster-nur-netzweg')).toBeNull();
-    });
-
     it('hinterlegt einen Schlüssel am Zugang und zeigt den Fingerabdruck der API', async () => {
       fernwartungTechnikerSshSetzen.mockResolvedValue({ ...tablet, sshPublicKey: rsaZeile(), sshFingerabdruck: 'SHA256:neu', sshBits: 2048 });
       render(<FernwartungPage />);
@@ -605,14 +526,13 @@ describe('FernwartungPage', () => {
       fenster: 1,
       ...over,
     });
-    const zelle = (boxen: HTMLElement, ref: string) =>
-      within(within(boxen).getByText(ref).closest('tr') as HTMLElement).getByTestId('fw-verbindung');
+    const zelle = (boxen: HTMLElement, ref: string) => within(boxen).getByText(ref).closest('tr') as HTMLElement;
 
     beforeEach(() => {
       fernwartungTechniker.mockResolvedValue([maxMitSsh, { ...max, id: 't2', name: 'Werkstatt-Tablet', adresse: '10.10.32.3' }]);
     });
 
-    it('alles bereit: Box verbunden, Schlüssel abgeholt - mit dem Alter der Angabe', async () => {
+    it('verbunden und nicht verbunden stehen am Zustand der Zeile, mit dem Alter der Angabe an der Lage oben', async () => {
       const gemeldetAm = vor(20);
       fernwartung.mockResolvedValue(uebersicht({ rueckmeldungen: [meldung(20, { zuletztAm: gemeldetAm })] }));
       fernwartungBoxen.mockResolvedValue([
@@ -626,84 +546,32 @@ describe('FernwartungPage', () => {
       const boxen = await screen.findByTestId('fw-boxen');
       expect(screen.getByTestId('fw-rueckmeldung')).toHaveTextContent('Tunnel-Dienst meldet seinen Zustand');
       expect(screen.getByTestId('fw-rueckmeldung')).toHaveTextContent(/Letzte Meldung vor \d+ s \(2 Boxen, 1 offene Fenster/);
-
       expect(zelle(boxen, 'edge-zay5sdd')).toHaveAttribute('data-fall', 'verbunden');
-      expect(zelle(boxen, 'edge-zay5sdd')).toHaveTextContent(/Box verbunden.*Verbunden seit .* Sie hat zuletzt um .* nach Schlüsseln gefragt\. Stand: vor \d+ s\./);
-      // Die zweite Box: gemeldet als nicht verbunden.
+      expect(zelle(boxen, 'edge-zay5sdd')).toHaveTextContent('Box verbunden');
       expect(zelle(boxen, 'edge-k7m2xq3')).toHaveAttribute('data-fall', 'nicht_verbunden');
-      expect(zelle(boxen, 'edge-k7m2xq3')).toHaveTextContent(/Box nicht verbunden.*kein WireGuard-Handshake in den letzten 3 Minuten/);
-
-      const fall = within(within(boxen).getByTestId('fw-anmeldung')).getByRole('listitem');
-      expect(fall).toHaveAttribute('data-fall', 'bereit');
-      expect(fall).toHaveTextContent('Alles bereit');
-      expect(fall).toHaveTextContent(new RegExp(`hat den SSH-Schlüssel ${FINGERABDRUCK.replace(/[+]/g, '\\+')} um .* abgeholt\\. Die Anmeldung ist möglich\\. Stand: vor \\d+ s\\.`));
+      expect(zelle(boxen, 'edge-k7m2xq3')).toHaveTextContent('Box nicht verbunden');
     });
 
-    it('unterscheidet „Schlüssel noch nicht abgeholt", „Box nicht verbunden" und „kein SSH-Schlüssel am Zugang"', async () => {
-      const gemeldetAm = vor(10);
-      fernwartung.mockResolvedValue(uebersicht({ rueckmeldungen: [meldung(10, { zuletztAm: gemeldetAm })] }));
-      const offen = { rueckmeldung: { gemeldetAm, schluesselAbgeholtUm: null } };
-      fernwartungBoxen.mockResolvedValue([
-        box({
-          rueckmeldung: { gemeldetAm, verbundenSeit: vor(3600), zuletztGefragtUm: vor(5) },
-          laufendeFenster: [
-            offenesFenster(offen),
-            offenesFenster({ id: 'f2', technikerId: 't2', technikerName: 'Werkstatt-Tablet', ...offen }),
-          ],
-        }),
-        box({
-          id: 'b2',
-          edgeRef: 'edge-k7m2xq3',
-          adresse: '10.10.16.3',
-          rueckmeldung: { gemeldetAm, verbundenSeit: null, zuletztGefragtUm: null },
-          laufendeFenster: [offenesFenster({ id: 'f3', edgeRef: 'edge-k7m2xq3', ...offen })],
-        }),
-      ]);
-      render(<FernwartungPage />);
-      const boxen = await screen.findByTestId('fw-boxen');
-      const faelle = (ref: string) =>
-        within(boxen.querySelector(`[data-testid="fw-anmeldung"][data-box="${ref}"]`) as HTMLElement)
-          .getAllByRole('listitem')
-          .map((li) => li.getAttribute('data-fall'));
-      expect(faelle('edge-zay5sdd')).toEqual(['nicht_abgeholt', 'kein_schluessel']);
-      expect(faelle('edge-k7m2xq3')).toEqual(['nicht_verbunden']);
-      expect(within(boxen).getByText('Schlüssel noch nicht abgeholt')).toBeInTheDocument();
-      expect(within(boxen).getByText('Kein SSH-Schlüssel am Zugang')).toBeInTheDocument();
-      expect(within(boxen).getByText(/Das Fenster ist offen, aber niemand erreicht die Box/)).toBeInTheDocument();
-      expect(within(boxen).getByText(/Sie fragt nach Schlüsseln, zuletzt um .*; in der Regel folgt der Schlüssel nach wenigen Sekunden/)).toBeInTheDocument();
-    });
-
-    it('unbekannt ist kein „nicht verbunden": eine veraltete Meldung zeigt, was niemand mehr weiß', async () => {
+    it('unbekannt ist kein „nicht verbunden": eine veraltete Meldung oder keine Rückmeldung zeigt, dass niemand es weiß', async () => {
       const gemeldetAm = vor(1200);
-      // Der Dienst hat zuletzt vor 20 Minuten gemeldet - damals: nicht verbunden, nicht abgeholt.
       fernwartung.mockResolvedValue(uebersicht({ abrufe: [], rueckmeldungen: [meldung(1200, { zuletztAm: gemeldetAm })] }));
       fernwartungBoxen.mockResolvedValue([
-        box({
-          rueckmeldung: { gemeldetAm, verbundenSeit: null, zuletztGefragtUm: null },
-          laufendeFenster: [offenesFenster({ rueckmeldung: { gemeldetAm, schluesselAbgeholtUm: null } })],
-        }),
+        box({ rueckmeldung: { gemeldetAm, verbundenSeit: null, zuletztGefragtUm: null }, laufendeFenster: [offenesFenster()] }),
       ]);
-      render(<FernwartungPage />);
-      const boxen = await screen.findByTestId('fw-boxen');
+      const { unmount } = render(<FernwartungPage />);
+      let boxen = await screen.findByTestId('fw-boxen');
       expect(screen.getByTestId('fw-rueckmeldung')).toHaveTextContent('Meldung des Tunnel-Dienstes veraltet');
-      expect(screen.getByTestId('fw-rueckmeldung')).toHaveTextContent(/Letzte Meldung vor 20 min/);
       expect(zelle(boxen, 'edge-zay5sdd')).toHaveAttribute('data-fall', 'unbekannt');
-      expect(zelle(boxen, 'edge-zay5sdd')).toHaveTextContent(/Verbindung unbekannt.*ist nicht bekannt: Die letzte Meldung des Tunnel-Dienstes ist 20 min alt\. Damals war die Box nicht verbunden\./);
+      expect(zelle(boxen, 'edge-zay5sdd')).toHaveTextContent('Verbindung unbekannt');
       expect(within(boxen).queryByText('Box nicht verbunden')).toBeNull();
-      const fall = within(within(boxen).getByTestId('fw-anmeldung')).getByRole('listitem');
-      expect(fall).toHaveAttribute('data-fall', 'unbekannt');
-      expect(fall).toHaveTextContent('Stand unbekannt');
-      expect(fall).not.toHaveTextContent(/noch nicht abgeholt/);
-    });
+      unmount();
 
-    it('eine API ohne Rückmeldung (kein Feld) zeigt „unbekannt", nicht „nicht verbunden"', async () => {
-      // Die Vorgabe der übrigen Fälle: weder `rueckmeldungen` noch `rueckmeldung` an der Box.
+      // Eine API ohne Rückmeldung (kein Feld) bleibt „unbekannt".
+      fernwartung.mockResolvedValue(uebersicht());
       fernwartungBoxen.mockResolvedValue([box({ laufendeFenster: [offenesFenster()] })]);
       render(<FernwartungPage />);
-      const boxen = await screen.findByTestId('fw-boxen');
+      boxen = await screen.findByTestId('fw-boxen');
       expect(zelle(boxen, 'edge-zay5sdd')).toHaveAttribute('data-fall', 'unbekannt');
-      expect(zelle(boxen, 'edge-zay5sdd')).toHaveTextContent(/noch nie seinen Zustand gemeldet/);
-      expect(within(within(boxen).getByTestId('fw-anmeldung')).getByRole('listitem')).toHaveAttribute('data-fall', 'unbekannt');
     });
   });
 

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../api';
 
@@ -6,6 +6,7 @@ const fernwartung = vi.fn();
 const fernwartungBox = vi.fn();
 const fernwartungTechniker = vi.fn();
 const fernwartungFensterSchliessen = vi.fn();
+const fernwartungFensterOeffnen = vi.fn();
 
 vi.mock('../admin/adminApi', () => ({
   adminApi: {
@@ -13,6 +14,7 @@ vi.mock('../admin/adminApi', () => ({
     fernwartungBox: (ref: string) => fernwartungBox(ref),
     fernwartungTechniker: () => fernwartungTechniker(),
     fernwartungFensterSchliessen: (id: string) => fernwartungFensterSchliessen(id),
+    fernwartungFensterOeffnen: (i: unknown) => fernwartungFensterOeffnen(i),
   },
 }));
 
@@ -68,10 +70,7 @@ describe('FernwartungKarte (Box-Seite, nur Plattform-Schicht)', () => {
     render(<FernwartungKarte edgeRef="edge-zay5sdd" />);
     expect(await screen.findByText(/kein Tunnel-Schlüssel hinterlegt/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Tunnel-Schlüssel hinterlegen' })).toBeEnabled();
-    expect(screen.getByRole('link', { name: /Zugänge und Protokoll/ })).toHaveAttribute(
-      'href',
-      '#/fernwartung?box=edge-zay5sdd',
-    );
+    expect(screen.getByRole('link', { name: /Zugänge aller Techniker/ })).toHaveAttribute('href', '#/fernwartung');
   });
 
   it('zeigt das offene Fenster, schließt es und nennt, warum kein neues geht', async () => {
@@ -214,6 +213,58 @@ describe('FernwartungKarte (Box-Seite, nur Plattform-Schicht)', () => {
     expect(await screen.findByTestId('fw-karte-verbindung')).toHaveTextContent(/Box verbunden.*Stand: vor \d+ s\./);
     expect(screen.getByTestId('fw-anmeldung-vorhanden')).toHaveAttribute('data-fall', 'bereit');
     expect(screen.getByTestId('fw-anmeldung-vorhanden')).toHaveTextContent('Alles bereit');
+  });
+
+  describe('Fenster öffnen', () => {
+    const FINGERABDRUCK = 'SHA256:TDOx3bpPNtPLIdd+juZoGcDMz3ZRCklaP5G6aBrp9Zc';
+    const zugang = (id: string, name: string, adresse: string, mitSsh: boolean) => ({
+      id, name, publicKey: 'FY4LLXFaOvh8LPZu/gA4AeS2WJjXkuOUPB4hlxBI8/Y=', publicKeyKurz: 'FY4LLXFa…BI8/Y=', adresse, status: 'aktiv', notiz: null,
+      angelegtAm: '2026-10-07T10:00:00Z', geaendertAm: '2026-10-07T10:00:00Z',
+      sshPublicKey: mitSsh ? 'ssh-rsa AAAAB3NzaC1yc2EA' : null, sshFingerabdruck: mitSsh ? FINGERABDRUCK : null, sshBits: mitSsh ? 3072 : null,
+    });
+    const box = {
+      id: 'b1', edgeRef: 'edge-zay5sdd', publicKey: 'jUg9DePFPkIQ+KNIAXqSEuVTw2UNHwbUH/HPFK5HiEM=', publicKeyKurz: 'jUg9DePF…5HiEM=',
+      adresse: '10.10.16.2', status: 'aktiv', notiz: null, angelegtAm: '2026-10-07T10:00:00Z', geaendertAm: '2026-10-07T10:00:00Z',
+      siteId: null, siteName: null, tenantId: null, tenantName: null, laufendeFenster: [],
+    };
+
+    it('ein Fenster braucht einen Grund und geht dann mit Box, Techniker und Dauer raus', async () => {
+      fernwartungTechniker.mockResolvedValue([zugang('t1', 'Max (Laptop)', '10.10.32.2', true)]);
+      fernwartungBox.mockResolvedValue(box);
+      fernwartungFensterOeffnen.mockResolvedValue({});
+      render(<FernwartungKarte edgeRef="edge-zay5sdd" />);
+      fireEvent.click(await screen.findByRole('button', { name: 'Fenster öffnen' }));
+      const dialog = await screen.findByRole('dialog');
+      // Der einzige freie Zugang ist vorgewählt.
+      expect(within(dialog).getByRole('combobox', { name: /Techniker-Zugang/ })).toHaveTextContent('Max (Laptop)');
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Fenster öffnen' }));
+      expect(await within(dialog).findByText(/Ein Grund ist Pflicht/)).toBeInTheDocument();
+      expect(fernwartungFensterOeffnen).not.toHaveBeenCalled();
+      fireEvent.change(within(dialog).getByPlaceholderText(/Update auf Stufe 2/), { target: { value: 'go-e prüfen' } });
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Fenster öffnen' }));
+      await waitFor(() => expect(fernwartungFensterOeffnen).toHaveBeenCalledWith({
+        edgeRef: 'edge-zay5sdd', technikerId: 't1', grund: 'go-e prüfen', dauerMinuten: 60,
+      }));
+    });
+
+    it('sagt beim Öffnen, dass ein Zugang ohne SSH-Schlüssel nur den Netzweg öffnet', async () => {
+      fernwartungTechniker.mockResolvedValue([zugang('t1', 'Max (Laptop)', '10.10.32.2', true), zugang('t2', 'Werkstatt-Tablet', '10.10.32.3', false)]);
+      fernwartungBox.mockResolvedValue(box);
+      render(<FernwartungKarte edgeRef="edge-zay5sdd" />);
+      fireEvent.click(await screen.findByRole('button', { name: 'Fenster öffnen' }));
+      const dialog = await screen.findByRole('dialog');
+      // Zwei freie Zugänge: nichts ist vorgewählt, also auch kein Hinweis.
+      expect(within(dialog).queryByTestId('fw-fenster-nur-netzweg')).toBeNull();
+      fireEvent.click(within(dialog).getByRole('combobox', { name: /Techniker-Zugang/ }));
+      fireEvent.click(await screen.findByRole('option', { name: /Werkstatt-Tablet/ }));
+      expect(await within(dialog).findByTestId('fw-fenster-nur-netzweg')).toHaveTextContent(
+        'Dieses Fenster öffnet nur den Netzweg. Der Zugang „Werkstatt-Tablet“ hat keinen SSH-Schlüssel',
+      );
+      fireEvent.click(within(dialog).getByRole('combobox', { name: /Techniker-Zugang/ }));
+      fireEvent.click(await screen.findByRole('option', { name: /Max \(Laptop\)/ }));
+      expect(await within(dialog).findByTestId('fw-fenster-ssh')).toHaveTextContent(`${FINGERABDRUCK} (RSA 3072)`);
+      expect(within(dialog).queryByTestId('fw-fenster-nur-netzweg')).toBeNull();
+    });
   });
 
   it('ein gestörter Wartungszugang ist nie „Tunnel …" in Grün, sondern eine Warnung mit Grund', async () => {
