@@ -96,6 +96,10 @@ let boxen: FernwartungBox[] = [
   { id: 'b4', edgeRef: 'edge-awkky2d', publicKey: 'Tq7mN1v3B5x9Zc2Lk8Hd4Jf6Gs0Pw1Ye3Ra5Uo7Ii9k=', publicKeyKurz: 'Tq7mN1v3…Ii9k=',
     adresse: '10.10.16.5', status: 'aktiv', notiz: null, angelegtAm: iso(-9_000_000), geaendertAm: iso(-9_000_000),
     siteId: null, siteName: null, tenantId: null, tenantName: null, laufendeFenster: [] },
+  // Beim Kunden, ohne offenes Fenster, aber mit einem früheren: die Spalte „Letztes Fenster“ zeigt „zuletzt geöffnet“.
+  { id: 'b5', edgeRef: 'edge-vv6yx5m', publicKey: 'Hn2bV4c6X8z0Lk1Jg3Fd5Sa7Qw9Er1Ty3Ui5Op7As9d=', publicKeyKurz: 'Hn2bV4c6…As9d=',
+    adresse: '10.10.16.6', status: 'aktiv', notiz: null, angelegtAm: iso(-9_500_000), geaendertAm: iso(-9_500_000),
+    siteId: 's5', siteName: 'Scheune Nord', tenantId: 'k5', tenantName: 'Hof Weber', laufendeFenster: [] },
 ];
 // Das Werkstatt-Register, soweit die Fernwartung es liest: wer beim Kunden steht und welcher Lauf ersetzt ist.
 const regBox = (edgeRef: string, over: Record<string, unknown>) => ({
@@ -109,6 +113,8 @@ const register = [
   regBox('edge-45gz7da', { kunde: { mandant: 'Familie Muster', anlage: 'Haus am See', seit: iso(-70_000_000) } }),
 ];
 let protokoll: FernwartungProtokollEintrag[] = [
+  { id: 'p0', zeit: iso(-172_800_000), akteur: 'alex', aktion: 'fenster_geoeffnet', edgeRef: 'edge-vv6yx5m', technikerId: 't1',
+    technikerName: 'Alex (Laptop)', fensterId: 'f0', details: {} },
   { id: 'p2', zeit: iso(-600_000), akteur: 'alex', aktion: 'fenster_geoeffnet', edgeRef: 'edge-zay5sdd', technikerId: 't1',
     technikerName: 'Alex (Laptop)', fensterId: 'f1', details: { dauerMinuten: '60', beginn: iso(-600_000), grund: 'Update auf Stufe 2' } },
   { id: 'p1', zeit: iso(-3_600_000), akteur: 'alex', aktion: 'techniker_gesperrt', edgeRef: null, technikerId: 't2',

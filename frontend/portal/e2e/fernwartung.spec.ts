@@ -71,9 +71,6 @@ test('Fernwartung: Lage, Sperrgründe und Fenster öffnen auf jeder Bildschirmgr
   expect(errors).toEqual([]);
 });
 
-// Tunnel-Gesundheit ehrlich melden (Seegmüller edge-cyhchfr, 07.12.2026): Handshake und Keepalive
-// laufen, die Box fragt aber seit 20 h nicht mehr nach Schlüsseln, und sie selbst meldet keine
-// Antwort des Wartungsservers. Das ist eine Warnung mit seit und Grund - nie „verbunden" in Grün.
 test('Fernwartung: Gruppen aus dem Werkstatt-Register, letztes Fenster und ein Zugang öffnet sein Fenster', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
@@ -87,7 +84,8 @@ test('Fernwartung: Gruppen aus dem Werkstatt-Register, letztes Fenster und ein Z
   await rest.getByRole('button', { name: /^Beim Kunden, ohne Tunnel/ }).click();
   await expect(rest.getByLabel('Geräteakte öffnen für edge-45gz7da')).toBeVisible();
   // Das letzte Fenster steht neben der Box, die ein Fenster hatte, aber keins offen hat.
-  await expect(page.getByTestId('fw-boxen')).toContainText('Letztes Fenster');
+  const hof = page.getByTestId('fw-boxen').locator('tr').filter({ hasText: 'edge-vv6yx5m' });
+  await expect(hof).toContainText('zuletzt geöffnet');
   // Ein Zugang öffnet sein Fenster mit Handshake und Handlungen.
   await page.getByTestId('fw-techniker').locator('tr').filter({ hasText: 'Kim (Tablet)' }).click();
   const zugang = page.getByTestId('fw-zugang');
@@ -98,6 +96,9 @@ test('Fernwartung: Gruppen aus dem Werkstatt-Register, letztes Fenster und ein Z
   expect(errors).toEqual([]);
 });
 
+// Tunnel-Gesundheit ehrlich melden (Seegmüller edge-cyhchfr, 07.12.2026): Handshake und Keepalive
+// laufen, die Box fragt aber seit 20 h nicht mehr nach Schlüsseln, und sie selbst meldet keine
+// Antwort des Wartungsservers. Das ist eine Warnung mit seit und Grund - nie „verbunden" in Grün.
 test('Fernwartung: ein gestörter Wartungszugang ist eine Warnung mit seit und Grund', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
