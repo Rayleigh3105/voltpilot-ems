@@ -293,18 +293,19 @@ class VorgabenDbTest {
                 && t0.plusSeconds(1260).atZone(VorgabenAbleitung.ZONE).toLocalDate().equals(tag);
         ErzeugerVorgabenDto.Zaehlung z = als(w.tenant(), () -> vorgaben.zaehlung(w.site(), "tag", tag.toString(),
                 tag.toString()));
-        assertThat(z.abschnitte()).singleElement().satisfies(a -> {
-            assertThat(a.gruppen()).singleElement().satisfies(g -> {
-                assertThat(g.urheber()).isEqualTo("netzbetreiber");
-                assertThat(g.anzahl()).isEqualTo(2);
-                if (einTag) {
+        if (einTag) {
+            // Liegen die Werte über Mitternacht, teilen sie sich auf zwei Tage; dann zählt dieser Tag nur eine Vorgabe.
+            assertThat(z.abschnitte()).singleElement().satisfies(a -> {
+                assertThat(a.gruppen()).singleElement().satisfies(g -> {
+                    assertThat(g.urheber()).isEqualTo("netzbetreiber");
+                    assertThat(g.anzahl()).isEqualTo(2);
                     // 340 s vor t0 bis 300 s danach, dann 660 s bis 1170 s.
                     assertThat(g.dauerS()).isEqualTo(640 + 510);
-                }
-                assertThat(g.energieKwh()).isNotNull();
+                    assertThat(g.energieKwh()).isNotNull();
+                });
+                assertThat(a.jeUrheber()).singleElement().satisfies(u -> assertThat(u.anzahl()).isEqualTo(2));
             });
-            assertThat(a.jeUrheber()).singleElement().satisfies(u -> assertThat(u.anzahl()).isEqualTo(2));
-        });
+        }
         if (einTag && tag.equals(LocalDate.now(VorgabenAbleitung.ZONE))) {
             ErzeugerVorgabenDto.Heute h = als(w.tenant(), () -> vorgaben.heute(w.site()));
             assertThat(h.jeUrheber()).singleElement().satisfies(u -> {
