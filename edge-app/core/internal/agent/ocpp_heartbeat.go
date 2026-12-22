@@ -99,7 +99,7 @@ func (a *Agent) chargersSummary() *cloud.ChargersSummary {
 func chargerEntry(c state.OcppCharger) cloud.ChargerEntry {
 	e := cloud.ChargerEntry{
 		ID: c.ID, Label: c.Label, Priority: c.Priority, Connected: c.Connected,
-		Vendor: c.Vendor, Model: c.Model, Firmware: c.Firmware,
+		Vendor: c.Vendor, Model: c.Model, Firmware: c.Firmware, Serial: c.Serial,
 		Ready: c.Ready, Note: c.Note,
 		LastSeen:   msTime(c.LastSeenMs),
 		Connection: c.Connection,

@@ -235,7 +235,11 @@ haelt() {
 
 echo "=== OCPP-Lastmanagement-Rig ==="
 echo "--- bauen"
-( cd core && go build -o "$WORK/vp-edge-core" ./cmd/vp-edge-core )
+# Dieselbe Strecke fährt jede Linie des gemeinsamen Kerns: CORE_CMD=vp-edge-light
+# oder vp-edge-industrie (Vorgabe vp-edge-core). Der Kern liest dieselbe
+# Umgebung; ein Unterschied zwischen den Linien fällt hier auf.
+CORE_CMD="${CORE_CMD:-vp-edge-core}"
+( cd core && go build -o "$WORK/vp-edge-core" "./cmd/$CORE_CMD" )
 ( cd core && go build -o "$WORK/vp-ocpp-sim" ./cmd/vp-ocpp-sim )
 ( cd core && go build -o "$WORK/vp-netz-sim" ./cmd/vp-netz-sim )
 ( cd core && go build -o "$WORK/vp-mqtt-pub" ./cmd/vp-mqtt-pub )

@@ -196,6 +196,37 @@ public class ChargingConfigRepository {
                 Timestamp.from(Instant.now()), actor, siteId, chargePointId) > 0;
     }
 
+    /** Was ein Grabstein von seiner Wallbox weiss: Hersteller, Seriennummer und ihre Verdrahtung (JSON). */
+    public record VerdrahtungsMerker(String chargePointId, String vendor, String serial, String wiring) {}
+
+    /**
+     * Merkt am Grabstein einer Kennung, welche Wallbox sie war und wie sie verdrahtet war, damit dieselbe
+     * Wallbox unter neuer Kennung sie wiederbekommt (Audit VOE-258 S1).
+     */
+    @Transactional
+    public void merkeVerdrahtung(UUID siteId, String chargePointId, String vendor, String serial, String wiring) {
+        jdbc.update("UPDATE site_charge_point_allowlist SET removed_vendor = ?, removed_serial = ?, "
+                + "removed_wiring = ?::jsonb WHERE site_id = ? AND charge_point_id = ?",
+                vendor, serial, wiring, siteId, chargePointId);
+    }
+
+    /** Die Grabsteine dieser Anlage, die eine Verdrahtung gemerkt haben (neueste zuerst). */
+    public List<VerdrahtungsMerker> verdrahtungsMerker(UUID siteId) {
+        return jdbc.query("SELECT charge_point_id, removed_vendor, removed_serial, removed_wiring::text "
+                + "FROM site_charge_point_allowlist WHERE site_id = ? AND removed_wiring IS NOT NULL "
+                + "ORDER BY removed_at DESC NULLS LAST, charge_point_id",
+                (rs, n) -> new VerdrahtungsMerker(rs.getString(1), rs.getString(2), rs.getString(3),
+                        rs.getString(4)),
+                siteId);
+    }
+
+    /** Ein Merker gilt einmal: ist die Verdrahtung uebernommen, vergisst ihn der Grabstein. */
+    @Transactional
+    public void verdrahtungsMerkerVerbraucht(UUID siteId, String chargePointId) {
+        jdbc.update("UPDATE site_charge_point_allowlist SET removed_wiring = NULL "
+                + "WHERE site_id = ? AND charge_point_id = ?", siteId, chargePointId);
+    }
+
     /** Setzt die Anschlussgrenze (Upsert, mit Papier-Spur wer und wann). */
     @Transactional
     public void saveGridLimit(UUID tenantId, UUID siteId, double gridLimitKw, String actor) {

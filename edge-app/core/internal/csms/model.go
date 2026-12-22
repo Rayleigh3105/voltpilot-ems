@@ -322,6 +322,9 @@ type ChargerState struct {
 	// nor explained is the state this field exists to prevent.
 	CommissionedAt  time.Time `json:"commissioned_at,omitzero"`
 	CommissionError string    `json:"commission_error,omitempty"`
+	// CommissionCode is the stable word of an error the portal acts on
+	// (WiringMissingCode); empty for every other failure.
+	CommissionCode string `json:"commission_code,omitempty"`
 }
 
 // ProfilesInForce reports whether the two permanent profiles were confirmed

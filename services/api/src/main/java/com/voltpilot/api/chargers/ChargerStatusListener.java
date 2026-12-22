@@ -161,6 +161,14 @@ public class ChargerStatusListener extends Rueckmeldeweg {
                 (client, quittung) -> client.subscribe(STATUS_FILTER, 1, null, quittung), this::empfangen);
     }
 
+    /** Audit VOE-258 S1: dieselbe Wallbox unter neuer Kennung bekommt ihre Verdrahtung; ohne (Einzeltests) nichts. */
+    private ChargingConfigService verdrahtung;
+
+    @Autowired(required = false)
+    public void setVerdrahtung(ChargingConfigService verdrahtung) {
+        this.verdrahtung = verdrahtung;
+    }
+
     @Autowired(required = false)
     public void setKlopftAn(KlopftAnSpeicher klopftAn) {
         this.klopftAn = klopftAn;
@@ -241,6 +249,7 @@ public class ChargerStatusListener extends Rueckmeldeweg {
             chargers.add(new ChargePointRow(id, textOrNull(c, "label"),
                     c.path("priority").asBoolean(false), c.path("connected").asBoolean(false),
                     textOrNull(c, "vendor"), textOrNull(c, "model"), textOrNull(c, "firmware"),
+                    textOrNull(c, "serial"),
                     c.path("ready").asBoolean(false), textOrNull(c, "note"),
                     optInstant(c, "last_seen"), vocabulary(c, "connection", CONNECTIONS),
                     quelleEcho(c), connectors(c.get("connectors"))));
@@ -257,6 +266,9 @@ public class ChargerStatusListener extends Rueckmeldeweg {
                     chargers);
             if (klopftAn != null) {
                 klopftAn.merken(tenantId, deviceId, block, Instant.now());
+            }
+            if (verdrahtung != null) {
+                verdrahtung.verdrahtungUebernehmen(tenantId, siteId, chargers);
             }
             JsonNode controlStatus = block.get("control_status");
             if (validControlStatus(controlStatus))

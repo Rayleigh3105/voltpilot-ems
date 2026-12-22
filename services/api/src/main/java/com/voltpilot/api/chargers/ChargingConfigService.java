@@ -6,6 +6,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.voltpilot.api.consumers.ConsumerRepository;
 import com.voltpilot.api.ocpp.OcppControlValidator;
+import com.voltpilot.api.ocpp.OcppWiring;
+import com.voltpilot.api.repo.DeviceChargerStatusRepository.ChargePointRow;
 import com.voltpilot.api.verbraucher.SteuerartProjektion;
 import com.voltpilot.api.repo.DeviceChargerStatusRepository;
 import com.voltpilot.api.uems.AnlageGrenzen;
@@ -705,10 +707,17 @@ public class ChargingConfigService {
      */
     private static final java.util.Set<String> CONNECTIONS = java.util.Set.of("haus", "eigen");
 
-    @Transactional
     public ChargingConfigDto admit(UUID siteId, String chargePointId, String label,
             Double ratedKw, Integer connectors, String source, Double minKw, String connection,
             UUID deviceId, String actor) {
+        return admit(siteId, chargePointId, label, ratedKw, connectors, source, minKw, connection, deviceId,
+                null, actor);
+    }
+
+    @Transactional
+    public ChargingConfigDto admit(UUID siteId, String chargePointId, String label,
+            Double ratedKw, Integer connectors, String source, Double minKw, String connection,
+            UUID deviceId, OcppWiring.Spec wiring, String actor) {
         requireSite(siteId);
         UUID tenantId = TenantContext.get();
         UUID zielBox = zielBoxFuerAnbinden(siteId, deviceId);
@@ -760,6 +769,12 @@ public class ChargingConfigService {
         configs.admitChargePoint(tenantId, siteId, id, name, ratedKw, connectors, src, minKw, conn,
                 actor);
         ocppFreigabeBeimAnbinden(tenantId, siteId, actor);
+        if (wiring != null) {
+            // Die Antwort auf die Frage des Assistenten; ohne sie bleibt die Säule unverdrahtet, und die Box
+            // benennt das fehlende Stück (commission_code verdrahtung_fehlt).
+            verdrahtungSetzen(tenantId, siteId, id, connectors == null || connectors < 1 ? 1 : connectors,
+                    ratedKw, wiring, actor);
+        }
         nennleistungInsProfil(siteId, ratedKw);
         ChargingConfigDto saved = configs.forSite(siteId);
         // Vor der ersten Meldung gibt es noch keinen device_charge_point-Beleg.
@@ -884,15 +899,173 @@ public class ChargingConfigService {
         String id = chargePointId == null ? "" : chargePointId.trim();
         boolean warZugelassen = configs.removeChargePoint(siteId, id, actor);
         List<UUID> komponenten = chargers.entityIdsOf(siteId, id);
+        Optional<String[]> wallbox = chargers.identityOf(siteId, id);
         boolean hatteZeile = chargers.deleteChargePoint(siteId, id);
         if (!warZugelassen && !hatteZeile) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND,
                     "Diese Anlage führt keine eingetragene Ladepunkt-Kennung \"" + id + "\".");
         }
+        verdrahtungMitnehmen(tenantId, siteId, id, wallbox, actor);
         komponentenAbbauen(siteId, id, komponenten);
         ChargingConfigDto saved = configs.forSite(siteId);
         push(tenantId, siteId, saved);
         return saved;
+    }
+
+    /**
+     * Die Verdrahtung gehört zur WALLBOX, nicht zur Kennung (Audit VOE-258 S1): mit der Säule geht ihre
+     * Verdrahtung aus dem Steuerdokument - sonst bliebe sie für immer an einer Kennung, die es nicht mehr gibt,
+     * und die Phasengrenzen sperrten die nächste Säule. Kannte die Box Hersteller und Seriennummer der Säule,
+     * merkt sich der Grabstein die Verdrahtung für genau diese Wallbox ({@link #verdrahtungUebernehmen}).
+     *
+     * <p>Das Dokument reist mit dem Push der Rücknahme.
+     */
+    private void verdrahtungMitnehmen(UUID tenantId, UUID siteId, String id, Optional<String[]> wallbox,
+            String actor) {
+        java.util.concurrent.atomic.AtomicReference<ObjectNode> memory = new java.util.concurrent.atomic.AtomicReference<>();
+        boolean geaendert = ocppControlAendern(tenantId, siteId, actor, doc -> {
+            ObjectNode m = OcppWiring.remove(doc, id);
+            memory.set(m);
+            return m != null;
+        });
+        if (geaendert && memory.get() != null && wallbox.isPresent()) {
+            configs.merkeVerdrahtung(siteId, id, wallbox.get()[0], wallbox.get()[1], memory.get().toString());
+        }
+    }
+
+    /**
+     * Ändert das Steuerdokument der Anlage mit Revisionsprüfung (einmal wiederholt, wenn gleichzeitig jemand
+     * schrieb). Existiert keins, gibt es nichts zu ändern - {@code change} bekommt dann das leere Dokument und
+     * schreibt nur, wenn es etwas ergänzt.
+     *
+     * @return ob gespeichert wurde
+     */
+    private boolean ocppControlAendern(UUID tenantId, UUID siteId, String actor,
+            java.util.function.Predicate<ObjectNode> change) {
+        for (int versuch = 0; versuch < 2; versuch++) {
+            try {
+                String raw = configs.ocppControl(siteId);
+                ObjectNode doc = raw == null ? OcppWiring.emptyDocument() : (ObjectNode) JSON.readTree(raw);
+                long expected = doc.path("revision").asLong(0);
+                if (!change.test(doc)) {
+                    return false;
+                }
+                doc.put("revision", expected + 1);
+                OCPP_CONTROL.validate(doc);
+                if (configs.saveOcppControl(tenantId, siteId, doc.toString(), expected, actor)) {
+                    return true;
+                }
+            } catch (JsonProcessingException | IllegalArgumentException | ClassCastException e) {
+                log.warn("OCPP-Verdrahtung der Anlage {} nicht geändert: {}", siteId, e.getMessage());
+                return false;
+            }
+        }
+        log.warn("OCPP-Verdrahtung der Anlage {} nicht geändert: gleichzeitig geändert", siteId);
+        return false;
+    }
+
+    /**
+     * Dieselbe Wallbox unter neuer Kennung (gleicher Hersteller, gleiche Seriennummer) bekommt die Verdrahtung
+     * zurück, die ihre alte Kennung hatte - der Kunde beantwortet die Frage nicht ein zweites Mal. Aufgerufen mit
+     * jedem Herzschlag; die Antwort auf „gibt es etwas zu übernehmen" kostet eine indizierte Abfrage.
+     *
+     * <p>⚠ Nur für eine eingetragene Kennung ohne eigene Verdrahtung, und nur bei beiden Angaben (Hersteller UND
+     * Seriennummer) und genau diesen Worten: eine andere Seriennummer bekommt nichts. Ein Merker gilt einmal.
+     * Nie werfend - der Herzschlag zählt mehr als die Übernahme.
+     */
+    public void verdrahtungUebernehmen(UUID tenantId, UUID siteId, List<ChargePointRow> gemeldet) {
+        try {
+            List<ChargingConfigRepository.VerdrahtungsMerker> merker = configs.verdrahtungsMerker(siteId);
+            if (merker.isEmpty()) {
+                return;
+            }
+            Set<String> eingetragen = new HashSet<>();
+            for (var c : configs.allowlist(siteId)) {
+                eingetragen.add(c.chargePointId());
+            }
+            boolean uebernommen = false;
+            for (ChargePointRow row : gemeldet) {
+                if (!eingetragen.contains(row.chargePointId()) || blank(row.vendor()) || blank(row.serial())) {
+                    continue;
+                }
+                for (var m : merker) {
+                    if (!row.vendor().equals(m.vendor()) || !row.serial().equals(m.serial())) {
+                        continue;
+                    }
+                    ObjectNode gemerkt = (ObjectNode) JSON.readTree(m.wiring());
+                    List<ObjectNode> zeilen = new ArrayList<>();
+                    for (JsonNode e : gemerkt.path("electrical")) {
+                        ObjectNode copy = (ObjectNode) e.deepCopy();
+                        copy.put("charge_point_id", row.chargePointId());
+                        zeilen.add(copy);
+                    }
+                    boolean gespeichert = ocppControlAendern(tenantId, siteId, "wiring-uebernahme", doc -> {
+                        if (OcppWiring.hasWiring(doc, row.chargePointId())) {
+                            return false;
+                        }
+                        OcppWiring.put(doc, row.chargePointId(), zeilen, gemerkt.path("phase_limits_a"));
+                        return true;
+                    });
+                    // Ein Merker ist verbraucht, sobald seine Wallbox Verdrahtung hat - übernommen oder schon eigene.
+                    configs.verdrahtungsMerkerVerbraucht(siteId, m.chargePointId());
+                    if (gespeichert) {
+                        log.info("Verdrahtung der Wallbox {} (zuvor {}) an Anlage {} übernommen", row.chargePointId(),
+                                m.chargePointId(), siteId);
+                        uebernommen = true;
+                    }
+                    break;
+                }
+            }
+            if (uebernommen) {
+                pushFor(tenantId, siteId);
+            }
+        } catch (RuntimeException | JsonProcessingException e) {
+            log.warn("Verdrahtung der Anlage {} nicht übernommen: {}", siteId, e.toString());
+        }
+    }
+
+    private static boolean blank(String s) {
+        return s == null || s.isBlank();
+    }
+
+    /**
+     * Trägt die Verdrahtung einer eingetragenen Säule ein: die Antwort des Kunden auf die EINE Frage des
+     * Anbinde-Assistenten (Phasen, Spannung, Höchststrom - alles vorbelegt aus der Nennleistung). Ohne Angaben
+     * gilt der Vorschlag: dreiphasig, 230 V, so viel Strom, wie die Nennleistung hergibt.
+     *
+     * <p>Die Nennleistung bleibt die Decke: ein Höchststrom darüber ist eine benannte Ablehnung.
+     */
+    @Transactional
+    public ChargingConfigDto setWiring(UUID siteId, String chargePointId, OcppWiring.Spec spec, String actor) {
+        requireSite(siteId);
+        UUID tenantId = TenantContext.get();
+        String id = chargePointId == null ? "" : chargePointId.trim();
+        var eintrag = configs.allowlist(siteId).stream().filter(c -> c.chargePointId().equals(id)).findFirst()
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
+                        "Diese Anlage führt keine eingetragene Ladepunkt-Kennung \"" + id + "\"."));
+        verdrahtungSetzen(tenantId, siteId, id, eintrag.connectors() == null ? 1 : eintrag.connectors(),
+                eintrag.ratedKw(), spec, actor);
+        ChargingConfigDto saved = configs.forSite(siteId);
+        pushFor(tenantId, siteId);
+        return saved;
+    }
+
+    private void verdrahtungSetzen(UUID tenantId, UUID siteId, String id, int connectors, Double ratedKw,
+            OcppWiring.Spec spec, String actor) {
+        List<ObjectNode> zeilen;
+        try {
+            zeilen = OcppWiring.entries(id, connectors, ratedKw, spec);
+        } catch (IllegalArgumentException e) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, e.getMessage());
+        }
+        boolean ok = ocppControlAendern(tenantId, siteId, actor, doc -> {
+            OcppWiring.put(doc, id, zeilen, null);
+            return true;
+        });
+        if (!ok) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Die OCPP-Einstellungen wurden zwischenzeitlich geändert. Bitte neu laden.");
+        }
     }
 
     /**

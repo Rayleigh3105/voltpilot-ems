@@ -14,6 +14,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
@@ -55,7 +56,7 @@ public class DeviceChargerStatusRepository {
 
     /** Eine gemeldete Ladesäule. */
     public record ChargePointRow(String chargePointId, String label, boolean priority,
-            boolean connected, String vendor, String model, String firmware, boolean ready,
+            boolean connected, String vendor, String model, String firmware, String serial, boolean ready,
             String note, Instant lastSeen,
             /*
              * connection = WO die Saeule laut BOX haengt ("haus"/"eigen",
@@ -205,8 +206,8 @@ public class DeviceChargerStatusRepository {
                     "INSERT INTO device_charge_point (device_id, charge_point_id, tenant_id, "
                             + "site_id, label, priority, connected, vendor, model, firmware, "
                             + "ready, note, last_seen, connection, entity_id, reported_at, "
-                            + "applied_source, applied_min_kw, applied_storage_release) "
-                            + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) "
+                            + "applied_source, applied_min_kw, applied_storage_release, serial) "
+                            + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) "
                             + "ON CONFLICT (device_id, charge_point_id) DO UPDATE SET "
                             + "tenant_id = EXCLUDED.tenant_id, site_id = EXCLUDED.site_id, "
                             + "label = EXCLUDED.label, priority = EXCLUDED.priority, "
@@ -217,7 +218,9 @@ public class DeviceChargerStatusRepository {
                             + "reported_at = EXCLUDED.reported_at, "
                             + "applied_source = EXCLUDED.applied_source, "
                             + "applied_min_kw = EXCLUDED.applied_min_kw, "
-                            + "applied_storage_release = EXCLUDED.applied_storage_release "
+                            + "applied_storage_release = EXCLUDED.applied_storage_release, "
+                            // ⚠ Eine ältere Box meldet keine Seriennummer: ihr Schweigen löscht keine bekannte.
+                            + "serial = COALESCE(EXCLUDED.serial, device_charge_point.serial) "
                             + "WHERE device_charge_point.reported_at <= EXCLUDED.reported_at",
                     deviceId, c.chargePointId(), tenantId, siteId, c.label(), c.priority(),
                     c.connected(), c.vendor(), c.model(), c.firmware(), c.ready(), c.note(),
@@ -225,7 +228,8 @@ public class DeviceChargerStatusRepository {
                     reported,
                     c.quelle() == null ? null : c.quelle().source(),
                     c.quelle() == null ? null : c.quelle().minKw(),
-                    c.quelle() == null ? null : c.quelle().storageRelease());
+                    c.quelle() == null ? null : c.quelle().storageRelease(),
+                    c.serial());
             List<ConnectorRow> orderedConnectors = c.connectors().stream()
                     .sorted(java.util.Comparator.comparingInt(ConnectorRow::connectorId)).toList();
             for (ConnectorRow con : orderedConnectors) {
@@ -285,6 +289,17 @@ public class DeviceChargerStatusRepository {
             ps.setArray(3, con.createArrayOf("text", keptPoints.toArray()));
             return ps;
         });
+    }
+
+    /**
+     * Hersteller und Seriennummer, mit denen sich die Säule dieser Kennung zuletzt gemeldet hat
+     * ({vendor, serial}); leer, wenn sie nie eine Seriennummer genannt hat.
+     */
+    public Optional<String[]> identityOf(UUID siteId, String chargePointId) {
+        return jdbc.query("SELECT vendor, serial FROM device_charge_point WHERE site_id = ? AND charge_point_id = ? "
+                + "AND serial IS NOT NULL AND vendor IS NOT NULL ORDER BY reported_at DESC LIMIT 1",
+                (rs, n) -> new String[] {rs.getString(1), rs.getString(2)}, siteId, chargePointId)
+                .stream().findFirst();
     }
 
     /** Die Komponenten-Bindungen eines Geräts (charge_point_id -> entity_id). */

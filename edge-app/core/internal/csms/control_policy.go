@@ -13,10 +13,57 @@ import (
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/ocppcontrol"
 )
 
+// ControlPolicy is a copy of the policy as it ACTS: phase limits that no
+// registered station is wired to are dropped (limitsActiveLocked).
 func (s *Server) ControlPolicy() ocppcontrol.Policy {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.control.Clone()
+	p := s.control.Clone()
+	if !s.limitsActiveLocked() {
+		p.PhaseLimitsA = nil
+	}
+	return p
+}
+
+// limitsActiveLocked reports whether the circuit limits (phase_limits_a)
+// protect anything: at least one station registered on this box must have
+// wiring. Limits left behind by a removed charge point have nothing to share,
+// and must neither hold the next station back nor ask for its approval -
+// that station is then refused only for its OWN missing wiring, by name
+// (wiringMissingError).
+func (s *Server) limitsActiveLocked() bool {
+	if len(s.control.PhaseLimitsA) == 0 {
+		return false
+	}
+	for _, e := range s.control.Electrical {
+		if s.chargers[e.ChargePointID] != nil {
+			return true
+		}
+	}
+	return false
+}
+
+// WiringMissingCode is the stable word the portal links on: the station named
+// in the commission error has no wiring (voltage, phases, maximum current).
+const WiringMissingCode = "verdrahtung_fehlt"
+
+// wiringMissingError is the commission error of a station without wiring of
+// its own. The text names the missing piece and where it is given.
+type wiringMissingError struct{ id string }
+
+func (e wiringMissingError) Error() string {
+	return "Verdrahtung fehlt: Für die Ladesäule " + e.id + " sind Spannung, Phasen und Höchststrom nicht hinterlegt - im Portal beim Ladepunkt unter Anschluss eintragen"
+}
+
+// Code is the machine-readable form of the error (see WiringMissingCode).
+func (wiringMissingError) Code() string { return WiringMissingCode }
+
+func errCode(err error) string {
+	var coded interface{ Code() string }
+	if errors.As(err, &coded) {
+		return coded.Code()
+	}
+	return ""
 }
 
 func (s *Server) SetControlPolicy(p ocppcontrol.Policy) error {
@@ -43,7 +90,10 @@ func (s *Server) SetControlPolicy(p ocppcontrol.Policy) error {
 		// Changing a circuit can increase another connector's reserved share.
 		// Never do that while an unreachable or charging station still holds
 		// an old fallback. New starts stay gated until EVERY station is ready.
-		for _, e := range append(append([]ocppcontrol.Electrical{}, p.Electrical...), s.control.Electrical...) {
+		// The new policy may name registered stations only. The OLD one may
+		// still name a removed station: it holds no fallback anywhere, so it
+		// cannot lock the next revision out (the new wiring that replaces it).
+		for _, e := range p.Electrical {
 			if s.chargers[e.ChargePointID] == nil {
 				s.rejectedRevision, s.controlRejection = p.Revision, "Phasengrenzen benötigen alle Säulen an derselben Box."
 				s.mu.Unlock()
@@ -86,7 +136,7 @@ func (s *Server) SetControlPolicy(p ocppcontrol.Policy) error {
 		if before.SafetyKey() != p.SafetyKey() {
 			for _, c := range s.chargers {
 				c.CommissionedAt = time.Time{}
-				c.CommissionError = "Neue Sicherheitseinstellungen noch nicht von der Säule bestätigt"
+				c.CommissionError, c.CommissionCode = "Neue Sicherheitseinstellungen noch nicht von der Säule bestätigt", ""
 			}
 			s.wakeStartWaitersLocked()
 		}
@@ -118,11 +168,11 @@ func (s *Server) authorized(idTag string) bool {
 }
 
 func (s *Server) startReadyLocked(id string) bool {
-	if s.control.Authorization.Mode != "allowlist" && len(s.control.PhaseLimitsA) == 0 {
+	if s.control.Authorization.Mode != "allowlist" && !s.limitsActiveLocked() {
 		return true
 	}
 	for _, c := range s.chargers {
-		if c.ID != id && len(s.control.PhaseLimitsA) == 0 {
+		if c.ID != id && !s.limitsActiveLocked() {
 			continue
 		}
 		if !c.ProfilesInForce() || c.SafetyKey != s.control.SafetyKey() {
@@ -175,12 +225,12 @@ var startCommissionWait = 20 * time.Second
 // set-up, a station that is offline or safety settings the stations have not
 // confirmed are not waited for - those stay a refusal as before.
 func (s *Server) startAwaitsCommissionLocked(id string) bool {
-	if s.control.Authorization.Mode != "allowlist" && len(s.control.PhaseLimitsA) == 0 {
+	if s.control.Authorization.Mode != "allowlist" && !s.limitsActiveLocked() {
 		return false
 	}
 	waiting := false
 	for _, c := range s.chargers {
-		if c.ID != id && len(s.control.PhaseLimitsA) == 0 {
+		if c.ID != id && !s.limitsActiveLocked() {
 			continue
 		}
 		if c.ProfilesInForce() && c.SafetyKey == s.control.SafetyKey() {
@@ -198,7 +248,7 @@ func (s *Server) startAwaitsCommissionLocked(id string) bool {
 // back - for the log line of a refused StartTransaction.
 func (s *Server) startBlockReasonLocked(id string) string {
 	for _, c := range s.chargers {
-		if c.ID != id && len(s.control.PhaseLimitsA) == 0 {
+		if c.ID != id && !s.limitsActiveLocked() {
 			continue
 		}
 		switch {
@@ -371,7 +421,7 @@ func (s *Server) stationProfile(id string, connector int, p ChargingProfile) (Ch
 		}
 		for plug := 1; plug <= count; plug++ {
 			if _, ok := policy.Wiring(id, plug); !ok {
-				return p, errors.New("Bestätigte Phasenzuordnung für jeden Stecker erforderlich")
+				return p, wiringMissingError{id}
 			}
 		}
 	}
@@ -410,7 +460,7 @@ func (s *Server) stationProfile(id string, connector int, p ChargingProfile) (Ch
 		var ok bool
 		wiring, ok = policy.Wiring(id, connector)
 		if !ok {
-			return p, errors.New("Ampere-Steuerung braucht Spannung und Phasenzuordnung")
+			return p, wiringMissingError{id}
 		}
 	} else {
 		// One connector-0 profile covers all plugs. Use the most restrictive
@@ -420,7 +470,7 @@ func (s *Server) stationProfile(id string, connector int, p ChargingProfile) (Ch
 		for plug := 1; plug <= count; plug++ {
 			e, ok := policy.Wiring(id, plug)
 			if !ok {
-				return p, errors.New("Ampere-Steuerung braucht die Verdrahtung aller Stecker")
+				return p, wiringMissingError{id}
 			}
 			wiring.VoltageV = math.Max(wiring.VoltageV, e.VoltageV)
 			wiring.MaxCurrentA = math.Min(wiring.MaxCurrentA, e.MaxCurrentA)

@@ -315,11 +315,11 @@ func (s *Server) recordCommission(chargerID string, maxKw, defaultKw *float64, e
 	defer s.wakeStartWaitersLocked()
 	c.MaxKw, c.DefaultKw = maxKw, defaultKw
 	if err != nil {
-		c.CommissionError = err.Error()
+		c.CommissionError, c.CommissionCode = err.Error(), errCode(err)
 		c.CommissionedAt = time.Time{}
 		return
 	}
-	c.CommissionError = ""
+	c.CommissionError, c.CommissionCode = "", ""
 	c.CommissionedAt = s.opts.Now()
 	c.SafetyKey = s.control.SafetyKey()
 }

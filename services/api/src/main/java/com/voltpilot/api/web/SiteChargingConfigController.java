@@ -1,6 +1,7 @@
 package com.voltpilot.api.web;
 
 import com.voltpilot.api.chargers.ChargingConfigService;
+import com.voltpilot.api.ocpp.OcppWiring;
 import com.voltpilot.api.web.dto.ChargingConfigDto;
 import com.voltpilot.api.zugriff.Recht;
 import com.voltpilot.api.zugriff.RechtZiel;
@@ -83,7 +84,20 @@ public class SiteChargingConfigController {
              */
             @Size(max = 32) String source, Double minKw,
             /* Die Box, deren echte LAN-Adresse der Assistent zeigt. */
-            UUID deviceId) {}
+            UUID deviceId,
+            /*
+             * Die Antwort auf die EINE Frage des Assistenten (Audit VOE-258 S1): wie die Säule am Netz hängt.
+             * null = nicht gefragt/nicht beantwortet; die Säule bleibt dann unverdrahtet und die Box benennt es.
+             * Ein leeres Objekt {} nimmt den Vorschlag aus der Nennleistung (dreiphasig, 230 V).
+             */
+            @Valid WiringRequest wiring) {}
+
+    /** Phasen (1-3 aus {1,2,3}), Spannung (V) und Höchststrom (A) - jedes Feld leer = der Vorschlag. */
+    public record WiringRequest(@Size(max = 3) List<Integer> phases, Double voltageV, Double maxCurrentA) {
+        OcppWiring.Spec spec() {
+            return new OcppWiring.Spec(phases, voltageV, maxCurrentA);
+        }
+    }
 
     /**
      * Der Rumpf der Steuerart je Säule (P5): beide Felder optional, aber nicht
@@ -154,7 +168,19 @@ public class SiteChargingConfigController {
             @AuthenticationPrincipal Jwt caller) {
         return service.admit(siteId, req.chargePointId(), req.label(), req.ratedKw(),
                 req.connectors(), req.source(), req.minKw(), req.connection(),
-                req.deviceId(),
+                req.deviceId(), req.wiring() == null ? null : req.wiring().spec(),
+                caller == null ? "unbekannt" : caller.getSubject());
+    }
+
+    /**
+     * Trägt die Verdrahtung einer eingetragenen Säule ein oder ändert sie - das Ziel des Links aus der
+     * Fehlermeldung {@code verdrahtung_fehlt}. Ein Leerer Rumpf nimmt den Vorschlag aus der Nennleistung.
+     */
+    @PutMapping("/charging-config/charge-points/{chargePointId}/wiring")
+    @Recht(value = "ladepunkt.anbinden", ziel = RechtZiel.ANLAGE)
+    public ChargingConfigDto setWiring(@PathVariable UUID siteId, @PathVariable String chargePointId,
+            @Valid @RequestBody WiringRequest req, @AuthenticationPrincipal Jwt caller) {
+        return service.setWiring(siteId, chargePointId, req.spec(),
                 caller == null ? "unbekannt" : caller.getSubject());
     }
 

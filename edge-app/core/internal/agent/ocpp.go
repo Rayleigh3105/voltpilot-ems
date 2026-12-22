@@ -1155,7 +1155,7 @@ func (a *Agent) ocppInfo() *state.OcppInfo {
 	for _, c := range snap.Chargers {
 		oc := state.OcppCharger{
 			ID: c.ID, Label: c.Label, Priority: c.Priority, Connected: c.Connected,
-			Vendor: c.Vendor, Model: c.Model, Firmware: c.Firmware,
+			Vendor: c.Vendor, Model: c.Model, Firmware: c.Firmware, Serial: c.Serial,
 			Ready: c.ProfilesInForce(), Note: c.CommissionError,
 			// Der AUFGELÖSTE Wert (abwesend = hinter dem Haus): die Karte und
 			// der Herzschlag sollen nicht beide dieselbe Vorgabe-Regel führen.

@@ -1071,6 +1071,10 @@ type ChargerEntry struct {
 	Vendor    string `json:"vendor,omitempty"`
 	Model     string `json:"model,omitempty"`
 	Firmware  string `json:"firmware,omitempty"`
+	// Serial is the station's own serial number (OCPP BootNotification), a
+	// display value like the three above; the cloud uses it only to recognise
+	// the same physical wallbox re-added under a new ID.
+	Serial string `json:"serial,omitempty"`
 	// Ready is true once the two PERMANENT profiles (station cap + safe
 	// default) are installed; Note names the reason when they are not - never
 	// an unexplained "not ready".

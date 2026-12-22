@@ -106,7 +106,7 @@ class DeviceChargerStatusRepositoryRaceTest {
     }
 
     private static ChargePointRow point(String id, String label, ConnectorRow... connectors) {
-        return new ChargePointRow(id, label, false, true, null, null, null, true, null, null, null, null,
+        return new ChargePointRow(id, label, false, true, null, null, null, null, true, null, null, null, null,
                 List.of(connectors));
     }
 
@@ -237,7 +237,7 @@ class DeviceChargerStatusRepositoryRaceTest {
                 "device_charge_point", List.of("device_id", "charge_point_id", "tenant_id", "site_id",
                         "label", "priority", "connected", "vendor", "model", "firmware", "ready", "note",
                         "last_seen", "connection", "entity_id", "reported_at", "applied_source",
-                        "applied_min_kw", "applied_storage_release"),
+                        "applied_min_kw", "applied_storage_release", "serial"),
                 "device_charge_connector", List.of("device_id", "charge_point_id", "connector_id",
                         "tenant_id", "site_id", "status", "charging", "allocated_kw", "reason",
                         "reason_text", "next_turn", "power_kw", "energy_kwh", "soc_pct", "command_status",

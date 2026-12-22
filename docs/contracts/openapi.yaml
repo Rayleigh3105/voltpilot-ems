@@ -2952,6 +2952,14 @@ paths:
                 deviceId: { type: string, format: uuid, nullable: true, description: "Die Box, mit der sich die Säule verbinden soll. Bei mehreren Boxen Pflicht; bei einer Ein-Box-Anlage darf ein älterer Client das Feld weglassen." }
                 source: { type: string, nullable: true, enum: [nur_sonne, sonne_zuerst, schnell], description: "Die STEUERART dieser Säule (P5) - woher IHR Ladestrom kommen soll. Abwesend = für sie äußert sich das Portal nicht und es gilt der ANLAGEN-STANDARD (surplusPolicy); nie \"schnell\", das wäre eine Netzstrom-Freigabe, die niemand erteilt hat." }
                 minKw: { type: number, nullable: true, description: "Ab welcher Leistung diese Säule überhaupt anfängt. Abwesend = unbekannt, nie 0." }
+                wiring:
+                  type: object
+                  nullable: true
+                  description: "Die Antwort auf die eine Frage des Assistenten: wie die Säule am Netz hängt (siehe `PUT …/wiring`). Abwesend = nicht gefragt; die Säule bleibt unverdrahtet und die Box meldet `note_code: verdrahtung_fehlt`. Ein leeres Objekt nimmt den Vorschlag aus der Nennleistung."
+                  properties:
+                    phases: { type: array, nullable: true, maxItems: 3, items: { type: integer, minimum: 1, maximum: 3 } }
+                    voltageV: { type: number, nullable: true }
+                    maxCurrentA: { type: number, nullable: true }
       responses:
         "200":
           description: Die gespeicherte Konfiguration inklusive der Allowlist.
@@ -3085,6 +3093,47 @@ paths:
         "400": { description: Unbekannte Quelle, unplausible Mindestleistung oder ein leerer Rumpf (deutscher Grund im Körper). }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { description: Anlage unbekannt, oder diese Kennung ist hier nicht eingetragen. }
+  /api/v1/sites/{siteId}/charging-config/charge-points/{chargePointId}/wiring:
+    put:
+      tags: [sites]
+      summary: Die Verdrahtung EINER Ladesäule eintragen (Audit VOE-258 S1).
+      description: >
+        Die Antwort auf die eine Frage des Anbinde-Assistenten: Phasen, Spannung
+        und Höchststrom der Säule, vorbelegt aus ihrer Nennleistung (dreiphasig,
+        230 V, so viel Strom, wie die Nennleistung je Stecker hergibt). Ein
+        leerer Rumpf nimmt den Vorschlag. Sie ersetzt die Verdrahtung dieser
+        Kennung in `ocpp_control.electrical` (Phasengrenzen entstehen mit dem
+        Höchststrom, wenn es noch keine gibt) und stellt das Dokument zu.
+
+
+        DIE NENNLEISTUNG BLEIBT DIE DECKE: Spannung × Phasen × Höchststrom über
+        der Nennleistung (1 % Toleranz) ist eine benannte 400. Ohne Nennleistung
+        braucht es einen Höchststrom. Das Ziel des Links, wenn die Box
+        `note_code: verdrahtung_fehlt` meldet. Recht `ladepunkt.anbinden`; eine
+        fremde Anlage ist 404.
+      parameters:
+        - { name: siteId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: chargePointId, in: path, required: true, schema: { type: string, maxLength: 64 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                phases: { type: array, nullable: true, maxItems: 3, items: { type: integer, minimum: 1, maximum: 3 } }
+                voltageV: { type: number, nullable: true }
+                maxCurrentA: { type: number, nullable: true }
+      responses:
+        "200":
+          description: Die gespeicherte Konfiguration inklusive der Allowlist.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ChargingConfig" }
+        "400": { description: Phasen, Spannung oder Höchststrom unplausibel oder über der Nennleistung (deutscher Grund im Körper). }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { description: Anlage unbekannt, oder diese Kennung ist hier nicht eingetragen. }
+        "409": { description: Die OCPP-Einstellungen wurden gleichzeitig geändert; neu laden. }
   /api/v1/sites/{siteId}/charging-frame:
     put:
       tags: [sites]

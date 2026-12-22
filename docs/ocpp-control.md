@@ -36,6 +36,31 @@ Einstellungen und zeigt die Meldungen der Box. Ein Speichern beweist weder die
    Modell, Firmware und Zeitpunkt bleiben im Ergebnis sichtbar. Fehlende Belege
    heißen „nicht vollständig nachgewiesen“, nicht „Säule defekt“.
 
+### Verdrahtung gehört zur Wallbox
+
+Eine Säule, die nur Ampere kennt (go-e V4: `ChargingScheduleAllowedChargingRateUnit=Current`),
+bekommt ohne Verdrahtung keine Grenze. Das Portal führt sie deshalb mit der Säule:
+
+- **Rücknahme** einer Ladepunkt-Kennung nimmt ihre Verdrahtung, ihre Begrenzungen und
+  einen Prüflauf aus `ocpp_control` (Revision +1). Bleibt keine Verdrahtung übrig,
+  gehen die Phasengrenzen mit. Die Box ignoriert Phasengrenzen ohnehin, an denen
+  keine eingetragene Säule hängt, und nimmt ein neues Dokument auch an, wenn das
+  alte noch die Verdrahtung einer entfernten Kennung nennt.
+- **Dieselbe Wallbox unter neuer Kennung** (gleicher Hersteller und gleiche
+  Seriennummer, beides aus ihrer BootNotification, im Herzschlag als `serial`)
+  bekommt die Verdrahtung der alten Kennung mit ihrer ersten Meldung zurück; der
+  Grabstein der Kennung merkt sie bis dahin (`removed_wiring`) und vergisst sie
+  danach. Eine andere Seriennummer bekommt nichts. Nur das Portal vergleicht diese
+  Worte; die Box entscheidet nie danach.
+- **Anbinden**: `POST …/charging-config/charge-points` nimmt optional `wiring`
+  (`phases`, `voltageV`, `maxCurrentA`; leer = Vorschlag aus der Nennleistung:
+  dreiphasig, 230 V, `Nennleistung/(230·3)` auf 0,1 A abgerundet).
+  `PUT …/charge-points/{id}/wiring` ändert sie später. Die Nennleistung bleibt die
+  Decke. Der Elektriker-Weg unter Technik (`PUT …/ocpp/control`) bleibt.
+- **Fehlt sie trotzdem**, nennt die Box das fehlende Stück: im Kontrollstatus der
+  Säule `note` („Verdrahtung fehlt: Für die Ladesäule … nicht hinterlegt …") und
+  `note_code: "verdrahtung_fehlt"`, woran das Portal den Link zur Frage setzt.
+
 Einrichtung, Freigabe und Änderungen (`PUT …/ocpp/control`) sind Sache des
 Kundenadministrators — das Recht `freigabe.erteilen` der Rechte-Matrix (UEMS AP-03
 IP-7); der VoltPilot-Betrieb behält seine Plattform-Zeile. Jeder Benutzer mit

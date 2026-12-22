@@ -1068,6 +1068,10 @@ type OcppCharger struct {
 	Vendor   string `json:"vendor,omitempty"`
 	Model    string `json:"model,omitempty"`
 	Firmware string `json:"firmware,omitempty"`
+	// Serial is the station's own serial (BootNotification). Display and
+	// the portal's carry-over of a removed station's wiring to the same
+	// physical wallbox under a new ID; the box never branches on it.
+	Serial string `json:"serial,omitempty"`
 	// Ready is true once the two permanent profiles are installed. Note names
 	// the reason when it is not - never an unexplained "not ready".
 	Ready      bool   `json:"ready"`

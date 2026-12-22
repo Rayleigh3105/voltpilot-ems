@@ -14,12 +14,15 @@ type ControlStatus struct {
 }
 
 type ControlStation struct {
-	ID               string             `json:"id"`
-	Connected        bool               `json:"connected"`
-	CapabilitiesRead bool               `json:"capabilities_read"`
-	ProfilesAccepted bool               `json:"profiles_accepted"`
-	Note             string             `json:"note,omitempty"`
-	Connectors       []ControlConnector `json:"connectors"`
+	ID               string `json:"id"`
+	Connected        bool   `json:"connected"`
+	CapabilitiesRead bool   `json:"capabilities_read"`
+	ProfilesAccepted bool   `json:"profiles_accepted"`
+	Note             string `json:"note,omitempty"`
+	// NoteCode is the stable word behind Note when the portal can act on it
+	// (WiringMissingCode links to the wiring form); absent otherwise.
+	NoteCode   string             `json:"note_code,omitempty"`
+	Connectors []ControlConnector `json:"connectors"`
 
 	// PhaseSwitchSupported is the station's own ConnectorSwitch3to1PhaseSupported
 	// (nil = not reported).
@@ -80,7 +83,7 @@ func (s *Server) ControlStatus(enabled bool, now time.Time) ControlStatus {
 		c := s.chargers[declared.ID]
 		station := ControlStation{ID: c.ID, Connected: c.Connected, CapabilitiesRead: c.Capabilities.Read,
 			ProfilesAccepted: c.ProfilesInForce(),
-			Note:             c.CommissionError, Connectors: []ControlConnector{},
+			Note:             c.CommissionError, NoteCode: c.CommissionCode, Connectors: []ControlConnector{},
 			PhaseSwitchSupported: cloneBool(c.Capabilities.PhaseSwitch)}
 		for _, con := range c.Connectors {
 			station.Connectors = append(station.Connectors, ControlConnector{ID: con.ID,
