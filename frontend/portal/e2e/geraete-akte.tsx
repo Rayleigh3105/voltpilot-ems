@@ -262,7 +262,7 @@ Object.assign(adminApi, {
     rueckmeldungen: [{ dienst: 'tunnel-dienst', zuletztAm: iso(-30_000), gestartetUm: iso(-7 * 86_400_000), schluesselausgabe: true, boxen: 4, fenster: 1 }],
     boxenAktiv: 4, boxenGesperrt: 0, technikerAktiv: 2, technikerGesperrt: 0, fensterOffen: 1, fensterGeplant: 0, stand: iso(-30_000),
   }),
-  fernwartungTechniker: async () => [{ id: 't1', name: 'Jan Techniker' }],
+  fernwartungTechniker: async () => [{ id: 't1', name: 'Jan Techniker', status: 'aktiv' }],
   controlCandidates: async () => [{
     deviceId: 'd1', activated: true, activatedBy: 'Alex', platformCertVerdict: 'bereit', certSource: 'plattform',
   }],

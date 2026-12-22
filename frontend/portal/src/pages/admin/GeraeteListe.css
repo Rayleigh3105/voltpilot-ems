@@ -126,12 +126,12 @@
 .vp-gl-weitere { font: inherit; font-size: 14px; font-weight: 600; width: 100%; min-height: 44px; background: none; border: 0; border-top: 1px solid var(--vp-border); cursor: pointer; color: var(--vp-link); }
 
 @container vp-gl (max-width: 640px) {
-  .vp-gl-kacheln { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; width: 100%; }
+  .vp-gl-kacheln { display: grid; grid-template-columns: repeat(auto-fit, minmax(114px, 1fr)); gap: 8px; width: 100%; }
   /* Vier Kacheln stehen als zwei Reihen zu zwei: drei in einer Reihe würden die Wörter abschneiden. */
   .vp-gl-kacheln[style*='--gl-kacheln: 4'] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .vp-gl-kachel { min-width: 0; padding: 10px; }
-  /* Drei Kacheln in einer Reihe sind je rund 110 px breit: „Abgenommen" samt Punkt muss hinein, ohne an den Rand zu stoßen. */
-  .vp-gl-wort { font-size: 12px; gap: 4px; min-width: 0; overflow-wrap: anywhere; }
+  /* Eine Kachel ist mindestens 114 px breit, damit „Abgenommen" samt Punkt in ihre Innenbreite passt; wo drei nicht nebeneinander stehen (unter etwa 384 px), rutscht die dritte in die zweite Reihe. */
+  .vp-gl-kachel { min-width: 0; padding: 10px 8px; }
+  .vp-gl-wort { font-size: 12px; gap: 4px; }
   .vp-gl-zahl { font-size: 24px; line-height: 28px; }
   .vp-gl-zahl small { font-size: 13px; }
   .vp-gl-suche { flex: 1 1 100%; }

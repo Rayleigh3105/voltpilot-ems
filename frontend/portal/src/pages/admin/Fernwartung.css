@@ -291,7 +291,8 @@
   .vp-fw-aktionen {
     justify-content: flex-start;
   }
-  /* Der Ghost-Knopf trägt 1.1rem Innenpolster; umbrochen unter „Fenster öffnen" stünde sein Text sonst eingerückt neben dem Text der Karte. */
+  /* Der Ghost-Knopf trägt 1.1rem Innenpolster: untereinander gestapelt (nie nebeneinander, sonst überdeckte der Versatz „Fenster öffnen") fluchtet sein Text mit dem Text der Karte. */
+  .vp-fw-aktionen:has(> .vp-fw-sperren) { flex-direction: column; align-items: flex-start; }
   .vp-fw-aktionen > .vp-fw-sperren { margin-inline-start: -1.1rem; }
 }
 /* Zugangs-Fenster: die bis zu vier Aktionen als ruhiges 2 × 2-Raster, rechtsbündig. */

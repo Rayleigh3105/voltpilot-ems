@@ -180,3 +180,23 @@ test.describe('„Vom Kunden lösen" (L1/L2/N8, vp-plattform-admin-box-benutzer-
     });
   }
 });
+
+// Prüfung VOE-276 (sperren-gleiche-reihe): mit aktivem Techniker-Zugang steht kein Sperrgrund zwischen den Knöpfen.
+test('Geräteakte bei 390 px: „Tunnel sperren" steht unter „Fenster öffnen", bündig und ohne es zu überdecken', async ({ page }) => {
+  await page.setViewportSize({ width: PHONE, height: 844 });
+  await page.goto('/e2e/geraete-akte.html?reiter=fernwartung');
+  const oeffnen = page.getByRole('button', { name: 'Fenster öffnen' });
+  const sperren = page.getByRole('button', { name: 'Tunnel sperren' });
+  await expect(oeffnen).toBeEnabled();
+  const m = await page.evaluate(() => {
+    const knopf = (t: string) => Array.from(document.querySelectorAll('button')).find((b) => b.textContent?.trim() === t)!;
+    const o = knopf('Fenster öffnen').getBoundingClientRect();
+    const sp = knopf('Tunnel sperren');
+    const r = document.createRange();
+    r.selectNodeContents(sp);
+    return { oeffnenLinks: o.left, oeffnenUnten: o.bottom, sperrenOben: sp.getBoundingClientRect().top, textLinks: r.getBoundingClientRect().left };
+  });
+  expect(m.sperrenOben).toBeGreaterThanOrEqual(m.oeffnenUnten);
+  expect(Math.abs(m.textLinks - m.oeffnenLinks)).toBeLessThanOrEqual(3);
+  await expect(sperren).toBeVisible();
+});

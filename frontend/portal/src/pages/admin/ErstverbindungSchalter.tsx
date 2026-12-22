@@ -52,37 +52,35 @@ export function ErstverbindungSchalter({ onGeaendert }: { onGeaendert?: () => vo
   return (
     <Card padding="lg" radius="lg" data-testid="erstverbindung-schalter">
       {/* Die Gruppe darüber trägt den Titel und klappt auf: ein zweites Aufklappen hier wäre ein zweiter Klick für denselben Schalter. */}
-      <>
-        <h3 className="vp-sr-only">Automatik beim ersten Verbinden</h3>
-        {/* `docker` zählt hier nicht mehr mit: der Schalter zeigt ihn nicht mehr, ein Urteil über ihn wäre unsichtbar begründet. */}
-        {stand && <p style={{ margin: 0 }}><b>{stand.alle && stand.light && stand.industrie ? 'An' : 'Teilweise aus'}</b></p>}
-        <p className="vp-muted" style={{ marginTop: 'var(--vp-space-2)' }}>
-          Neu verbundene Boxen holen sich mit ihrer ersten Meldung die neueste signierte Fassung ihrer Linie. Hier
-          schaltest du das ohne Deploy ab; jede Änderung steht im Verlauf.
+      <h3 className="vp-sr-only">Automatik beim ersten Verbinden</h3>
+      {/* `docker` zählt hier nicht mehr mit: der Schalter zeigt ihn nicht mehr, ein Urteil über ihn wäre unsichtbar begründet. */}
+      {stand && <p style={{ margin: 0 }}><b>{stand.alle && stand.light && stand.industrie ? 'An' : 'Teilweise aus'}</b></p>}
+      <p className="vp-muted" style={{ marginTop: 'var(--vp-space-2)' }}>
+        Neu verbundene Boxen holen sich mit ihrer ersten Meldung die neueste signierte Fassung ihrer Linie. Hier
+        schaltest du das ohne Deploy ab; jede Änderung steht im Verlauf.
+      </p>
+      {stand && (
+        <fieldset disabled={busy} style={{ border: 0, padding: 0, margin: 0, display: 'grid', gap: 'var(--vp-space-2)' }}>
+          <legend className="vp-sr-only">Automatik beim ersten Verbinden</legend>
+          {BEREICHE.map((b) => (
+            <label key={b.id} style={{ display: 'flex', alignItems: 'center', gap: 'var(--vp-space-2)', minHeight: 44 }}>
+              <input
+                type="checkbox"
+                checked={stand[b.id]}
+                onChange={(e) => void schalten(b.id, e.currentTarget.checked)}
+                data-testid={`erstverbindung-${b.id}`}
+              />
+              {b.label}
+            </label>
+          ))}
+        </fieldset>
+      )}
+      {zuletzt && (
+        <p className="vp-muted vp-text-sm" style={{ marginBottom: 0 }}>
+          Zuletzt geändert {wann(zuletzt.geaendertAm)} von {zuletzt.geaendertVon}.
         </p>
-        {stand && (
-          <fieldset disabled={busy} style={{ border: 0, padding: 0, margin: 0, display: 'grid', gap: 'var(--vp-space-2)' }}>
-            <legend className="vp-sr-only">Automatik beim ersten Verbinden</legend>
-            {BEREICHE.map((b) => (
-              <label key={b.id} style={{ display: 'flex', alignItems: 'center', gap: 'var(--vp-space-2)', minHeight: 44 }}>
-                <input
-                  type="checkbox"
-                  checked={stand[b.id]}
-                  onChange={(e) => void schalten(b.id, e.currentTarget.checked)}
-                  data-testid={`erstverbindung-${b.id}`}
-                />
-                {b.label}
-              </label>
-            ))}
-          </fieldset>
-        )}
-        {zuletzt && (
-          <p className="vp-muted vp-text-sm" style={{ marginBottom: 0 }}>
-            Zuletzt geändert {wann(zuletzt.geaendertAm)} von {zuletzt.geaendertVon}.
-          </p>
-        )}
-        {fehler && <p className="vp-alert vp-alert-warn" role="alert" style={{ marginBottom: 0 }}>{fehler}</p>}
-      </>
+      )}
+      {fehler && <p className="vp-alert vp-alert-warn" role="alert" style={{ marginBottom: 0 }}>{fehler}</p>}
     </Card>
   );
 }

@@ -405,3 +405,20 @@ for (const breite of [1440, 390]) {
     expect(fehler).toEqual([]);
   });
 }
+
+// Prüfung VOE-276 (kachelwort-schmal): bei 360 und 390 px darf kein Kachelwort in den Rand der Kachel laufen.
+for (const breite of [360, 390]) test(`Werkstatt bei ${breite} px: jedes Kachelwort liegt innerhalb der Kachel samt ihrem Polster`, async ({ page }) => {
+  await page.setViewportSize({ width: breite, height: 800 });
+  await geheZurWerkstatt(page, '/e2e/werkstatt.html');
+  const kacheln = page.locator('.vp-gl-kachel');
+  await expect(kacheln).toHaveCount(3);
+  const zuweit = await kacheln.evaluateAll((ks) => ks.map((k) => {
+    const wort = k.querySelector('.vp-gl-wort')!;
+    const r = document.createRange();
+    r.selectNodeContents(wort);
+    const stil = getComputedStyle(k);
+    const innen = k.getBoundingClientRect().right - parseFloat(stil.borderRightWidth) - parseFloat(stil.paddingRight);
+    return { wort: wort.textContent, ueber: r.getBoundingClientRect().right - innen };
+  }).filter((x) => x.ueber > 0));
+  expect(zuweit).toEqual([]);
+});
