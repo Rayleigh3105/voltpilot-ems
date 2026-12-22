@@ -8,6 +8,7 @@ const listDevices = vi.fn();
 const listPendingEnrollments = vi.fn();
 const werkstattBoxen = vi.fn();
 const werkstattDienst = vi.fn();
+const werkstattFreigabenPfc200 = vi.fn();
 const werkstattFreigaben = vi.fn();
 const fernwartungProtokoll = vi.fn();
 const boxVerlauf = vi.fn();
@@ -39,7 +40,7 @@ vi.mock('../../admin/adminApi', () => ({
     werkstattDienst: (...a: unknown[]) => werkstattDienst(...a),
     werkstattFreigaben: (...a: unknown[]) => werkstattFreigaben(...a),
     werkstattFernlaufZeile: () => Promise.reject(new Error('kein Fernlauf')),
-    werkstattFreigabenPfc200: () => Promise.resolve([]),
+    werkstattFreigabenPfc200: (...a: unknown[]) => werkstattFreigabenPfc200(...a),
     fernwartungProtokoll: (...a: unknown[]) => fernwartungProtokoll(...a),
     boxVerlauf: (...a: unknown[]) => boxVerlauf(...a),
     fernwartungBox: (...a: unknown[]) => fernwartungBox(...a),
@@ -98,6 +99,7 @@ describe('GeraeteAktePage (§4.4, Scheiben S2/S3): EIN Ort je Box, inline statt 
     werkstattBoxen.mockResolvedValue([]);
     werkstattDienst.mockResolvedValue({ ansicht: null, gemeldetAm: null, dienstZeit: null, alterSekunden: null, aktuell: true, laeufe: [] });
     werkstattFreigaben.mockResolvedValue([]);
+    werkstattFreigabenPfc200.mockResolvedValue([]);
     fernwartungProtokoll.mockResolvedValue([]);
     boxVerlauf.mockResolvedValue({ deviceId: 'd1', eintraege: [] });
     fernwartungBox.mockRejectedValue(new ApiError(404, 'Für edge-a1 ist kein Tunnel-Schlüssel hinterlegt.'));
@@ -266,6 +268,25 @@ describe('GeraeteAktePage (§4.4, Scheiben S2/S3): EIN Ort je Box, inline statt 
     const g = await screen.findByTestId('ws-gehaeuse');
     expect(within(g).getByTestId('ws-gehaeuse-hinweis')).toHaveTextContent('Ruhezone 2,1 Module');
     expect(within(g).getByRole('button', { name: 'Erneut erstellen' })).toBeInTheDocument();
+  });
+
+  it('Reiter Einrichtung eines PFC200: die Freigabe-Zeile kommt aus den PFC200-Freigaben', async () => {
+    const box = (ref: string, boxArt: string) => ({
+      id: `w-${ref}`, edgeRef: ref, boxArt, lanNetz: '10.213.0.1/24', schritte: {}, notiz: null,
+      angelegtAm: '2026-11-02T10:00:00Z', angelegtVon: 'werkstatt-dienst', geaendertAm: '2026-11-02T10:00:00Z', kunde: null,
+      abnahmen: [{ id: 'a1', edgeRef: ref, hostSchluessel: 'SHA256:x', fassung: 'edge-industrie-2026.11.0', tunnelAdresse: '10.10.16.9', lanNetz: '10.213.0.1/24',
+        pruefungen: [], probe: { fensterId: 'p1', technikerName: 'Werkstatt-Dienst', grund: 'Probe', beginn: '2026-11-02T09:00:00Z', ende: '2026-11-02T09:05:00Z', geschlossenAm: '2026-11-02T09:05:00Z', geschlossenVon: 'werkstatt-dienst', schluesselAbgeholtUm: '2026-11-02T09:01:00Z', gemeldetAm: '2026-11-02T09:05:00Z' } as never, notiz: null, erfasstAm: '2026-11-02T10:00:00Z', erfasstVon: 'werkstatt-dienst', quelle: 'dienst', freigabeId: 'p1', einloesungId: null, belege: {} }],
+    });
+    werkstattFreigabenPfc200.mockResolvedValue([{
+      id: 'p1', kennung: '2026-11-pfc200-1', boxArt: 'pfc200', gueltigAb: '2026-11-02T08:00:00Z', gueltigBis: '2026-11-30T08:00:00Z', obergrenze: 20,
+      openwrt: null, edgeLight: { fassung: 'edge-industrie-2026.11.0', quelle: 'https://e.example/', programmSha256: '4'.repeat(64), skripteSha256: '5'.repeat(64), wartungSha256: '6'.repeat(64) },
+      firmware: { fassung: '04.08.09(30)', datei: 'x.wup', sha256: '0'.repeat(64), quelle: 'https://w.example/' },
+      notiz: null, erteiltAm: '2026-11-02T08:00:00Z', erteiltVon: 'Regel', beendetAm: null, beendetVon: null, zustand: 'laufend', grund: null, quelle: 'regel', edgeReleaseSeq: 21,
+    }]);
+    werkstattBoxen.mockResolvedValue([box('edge-k7m2xq3', 'edge-industrie')]);
+    render(<GeraeteAktePage boxRef="edge-k7m2xq3" reiter="einrichtung" />);
+    expect(await screen.findByTestId('ws-zeile-freigabe')).toHaveTextContent('2026-11-pfc200-1');
+    expect(werkstattFreigabenPfc200).toHaveBeenCalled();
   });
 
   it('Reiter Einrichtung einer noch nicht verbundenen Box sagt ehrlich, dass nichts verzeichnet ist', async () => {

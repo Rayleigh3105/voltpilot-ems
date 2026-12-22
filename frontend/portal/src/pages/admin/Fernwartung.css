@@ -471,7 +471,7 @@ tr.vp-fw-gewaehlt > td {
   .vp-table.vp-zeilen .vp-fw-fenster li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 8px; align-items: center; }
 }
 
-/* Fern-Neustart (Karte in der Geräteakte, Reiter „Verbindung"). */
+/* Fern-Neustart (Karte in der Geräteakte, Reiter „Fernwartung"). */
 .vp-fn-stufen {
   display: flex;
   flex-wrap: wrap;

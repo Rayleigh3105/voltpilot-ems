@@ -988,7 +988,7 @@ export const adminApi = {
   /** Plattform-Liste: jede Anlage mit einem nicht beendeten Anschluss. */
   direktvermarktungListe: () => request<AdminDirektvermarktungZeile[]>('/api/v1/admin/direktvermarktung'),
 
-  /** Geräteakte › Fernwartung. 404 = diese Anlage hat nie einen Anschluss gehabt. */
+  /** Geräteakte › Anlage. 404 = diese Anlage hat nie einen Anschluss gehabt. */
   direktvermarktungAkte: (siteId: string) =>
     request<AdminDirektvermarktungDetail>(`/api/v1/admin/direktvermarktung/${encodeURIComponent(siteId)}`),
 
