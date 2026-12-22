@@ -114,6 +114,13 @@ public class EinloesungRepository {
                 + "ORDER BY eingeloest_am DESC, id", EinloesungRepository::einloesung, edgeRef);
     }
 
+    /** Alle Host-Schlüssel aus Einlösungen, je Referenz und Zeitpunkt (für die Zuordnung abgelöster Läufe). */
+    public List<WerkstattService.HostBeleg> hostBelege() {
+        return jdbc.query("SELECT edge_ref, host_schluessel, eingeloest_am FROM werkstatt_einloesung",
+                (rs, i) -> new WerkstattService.HostBeleg(rs.getString("edge_ref"), rs.getString("host_schluessel"),
+                        rs.getTimestamp("eingeloest_am").toInstant()));
+    }
+
     public Optional<Einloesung> einloesungMitFenster(UUID fensterId) {
         return jdbc.query("SELECT " + EINLOESUNG_SPALTEN + "FROM werkstatt_einloesung WHERE fenster_id = ?",
                 EinloesungRepository::einloesung, fensterId).stream().findFirst();

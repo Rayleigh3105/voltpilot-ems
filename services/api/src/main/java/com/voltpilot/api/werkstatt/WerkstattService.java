@@ -78,7 +78,51 @@ public class WerkstattService {
      * {@code kunde}: wer die Box eingerichtet hat (Claim), null = noch kein Kunde.
      */
     public record Stand(Box box, Map<String, SchrittStand> schritte, List<Abnahme> abnahmen,
-            List<String> inGebrauch, List<String> loeschtMit, WerkstattRepository.Kunde kunde) {
+            List<String> inGebrauch, List<String> loeschtMit, WerkstattRepository.Kunde kunde,
+            String abgeloestDurch) {
+    }
+
+    /** Ein Host-Schlüssel, den eine Referenz zu einem Zeitpunkt trug (aus Abnahme oder Einlösung). */
+    public record HostBeleg(String edgeRef, String hostSchluessel, Instant am) {
+    }
+
+    /**
+     * Welche Referenzen ein späterer Lauf desselben Geräts abgelöst hat. Das Gerät erkennt man am Host-Schlüssel:
+     * Ein PFC200 ohne festen Lauf-Schlüssel (VOE-58) bekommt bei jedem Lauf eine neue Kennung, behält aber seinen
+     * Host-Schlüssel. Unter den Referenzen mit demselben Schlüssel gilt die mit dem jüngsten Beleg; die übrigen
+     * nennen sie als Nachfolger. Eine Referenz allein mit ihrem Schlüssel hat keinen Eintrag.
+     */
+    static Map<String, String> abgeloestDurch(Collection<HostBeleg> belege) {
+        Map<String, Map<String, Instant>> jeSchluessel = new LinkedHashMap<>();
+        for (HostBeleg b : belege) {
+            if (b.hostSchluessel() == null || b.hostSchluessel().isBlank() || b.am() == null) {
+                continue;
+            }
+            jeSchluessel.computeIfAbsent(b.hostSchluessel(), k -> new LinkedHashMap<>())
+                    .merge(b.edgeRef(), b.am(), (x, y) -> x.isAfter(y) ? x : y);
+        }
+        Map<String, String> ergebnis = new LinkedHashMap<>();
+        for (Map<String, Instant> refs : jeSchluessel.values()) {
+            if (refs.size() < 2) {
+                continue;
+            }
+            String neueste = refs.entrySet().stream()
+                    .max((x, y) -> {
+                        int c = x.getValue().compareTo(y.getValue());
+                        return c != 0 ? c : x.getKey().compareTo(y.getKey());
+                    }).orElseThrow().getKey();
+            refs.keySet().stream().filter(r -> !r.equals(neueste)).forEach(r -> ergebnis.put(r, neueste));
+        }
+        return ergebnis;
+    }
+
+    private Map<String, String> abgeloestDurchAlle() {
+        List<HostBeleg> belege = new ArrayList<>();
+        for (Abnahme a : repo.abnahmen(null)) {
+            belege.add(new HostBeleg(a.edgeRef(), a.hostSchluessel(), a.erfasstAm()));
+        }
+        belege.addAll(einloesungen.hostBelege());
+        return abgeloestDurch(belege);
     }
 
     public record Angelegt(boolean neu, Stand stand) {
@@ -130,10 +174,11 @@ public class WerkstattService {
         for (Abnahme a : repo.abnahmen(null)) {
             jeBox.computeIfAbsent(a.boxId(), k -> new ArrayList<>()).add(a);
         }
+        Map<String, String> abgeloest = abgeloestDurchAlle();
         return repo.boxen().stream()
                 .map(b -> new Stand(b, schritte(b), jeBox.getOrDefault(b.id(), List.of()),
                         repo.inGebrauch(b.id(), b.edgeRef()), loeschtMit(repo.mitgeloescht(b.edgeRef())),
-                        repo.kunde(b.edgeRef()).orElse(null)))
+                        repo.kunde(b.edgeRef()).orElse(null), abgeloest.get(b.edgeRef())))
                 .toList();
     }
 
@@ -531,7 +576,8 @@ public class WerkstattService {
 
     private Stand stand(Box b) {
         return new Stand(b, schritte(b), repo.abnahmen(b.id()), repo.inGebrauch(b.id(), b.edgeRef()),
-                loeschtMit(repo.mitgeloescht(b.edgeRef())), repo.kunde(b.edgeRef()).orElse(null));
+                loeschtMit(repo.mitgeloescht(b.edgeRef())), repo.kunde(b.edgeRef()).orElse(null),
+                abgeloestDurchAlle().get(b.edgeRef()));
     }
 
     private Map<String, SchrittStand> schritte(Box b) {

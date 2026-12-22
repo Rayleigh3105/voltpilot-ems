@@ -111,11 +111,13 @@ public class AdminWerkstattController {
      * {@code inGebrauch}: was das Löschen sperrt (Abnahme, Kopplung), in Worten; leer = die Box
      * lässt sich mit {@code DELETE /boxen/{ref}} löschen. {@code loeschtMit}: was dabei mitgeht
      * (Tunnel-Schlüssel, Fenster, Codes, Geräteschlüssel, Zertifikatsanfrage). {@code kunde}: wer die Box über
-     * den QR-Einstieg eingerichtet hat (Claim); null = noch kein Kunde.
+     * den QR-Einstieg eingerichtet hat (Claim); null = noch kein Kunde. {@code abgeloestDurch}: die Referenz eines
+     * späteren Laufs desselben Geräts (gleicher Host-Schlüssel); null = kein späterer Lauf. Berechnet, nicht gespeichert.
      */
     public record BoxDto(UUID id, String edgeRef, String boxArt, String lanNetz, Map<String, SchrittDto> schritte,
             String notiz, Instant angelegtAm, String angelegtVon, Instant geaendertAm, List<AbnahmeDto> abnahmen,
-            List<String> inGebrauch, List<String> loeschtMit, KundeDto kunde, GehaeuseDto gehaeuse) {
+            List<String> inGebrauch, List<String> loeschtMit, KundeDto kunde, GehaeuseDto gehaeuse,
+            String abgeloestDurch) {
     }
 
     /** Der Kunde einer Box: Mandant, Anlage (null = ohne Anlage) und seit wann sie zu ihm gehört. */
@@ -524,7 +526,7 @@ public class AdminWerkstattController {
                 s.box().notiz(), s.box().angelegtAm(), name(s.box().angelegtVonName(), s.box().angelegtVon()),
                 s.box().geaendertAm(), s.abnahmen().stream().map(this::abnahmeDto).toList(), s.inGebrauch(), s.loeschtMit(),
                 s.kunde() == null ? null : new KundeDto(s.kunde().mandant(), s.kunde().anlage(), s.kunde().seit()),
-                gehaeuseDateien.stand(s.box().edgeRef()).map(GehaeuseDto::of).orElse(null));
+                gehaeuseDateien.stand(s.box().edgeRef()).map(GehaeuseDto::of).orElse(null), s.abgeloestDurch());
     }
 
     private AbnahmeDto abnahmeDto(Abnahme a) {
