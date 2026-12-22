@@ -18,10 +18,15 @@ import { Modal } from '../../../designsystem/components/shell/Modal';
 import { ApiError } from '../../api';
 import { adminApi } from '../../admin/adminApi';
 import { ErrorState, TableSkeleton } from '../../components/States';
-import { istWerkstattWerkbank, parseFernwartungBox, werkstattHash, werkstattWerkbankHash } from '../../nav';
-import { replaceCurrentNavigation } from '../../navigationBlocker';
+import { geraeteAkteHash, istWerkstattWerkbank, werkstattWerkbankHash, werkstattHash } from '../../nav';
+import { ConfirmDialog } from '../../components/ConfirmDialog';
+import {
+  ListenAufraeumen, ListenGruppen, ListenGruppenKopf, ListenKompaktZeile, ListenSteuerung, ListenTabelle, ListenZeile,
+  type ListenKachel, type ListenStatus,
+} from '../../components/ListenBausteine';
+import './GeraeteListe.css';
 import { useFreshnessPoll } from '../../useFreshnessPoll';
-import { VERSAND_SATZ, type WerkstattBox } from '../../werkstatt';
+import { loeschbar, VERSAND_SATZ, type WerkstattBox } from '../../werkstatt';
 import {
   freigabeListenZeile,
   kurzSha,
@@ -44,7 +49,6 @@ import { WerkstattBank } from './WerkstattBank';
 import { neueresRelease, schrittTitel } from '../../werkstattLauf';
 import type { EdgeUpdatesRelease } from '../../adminEdgeUpdates';
 import { STAND_BADGE } from './WerkstattTeile';
-import { WerkstattBoxSeite } from './WerkstattBoxSeite';
 import './Fernwartung.css';
 import './Werkstatt.css';
 
@@ -78,7 +82,6 @@ export function WerkstattPage({ tabs }: { tabs?: ReactNode } = {}) {
   const [ladeFehler, setLadeFehler] = useState<string | null>(null);
   const [aktionsFehler, setAktionsFehler] = useState<string | null>(null);
   const [werkbank, setWerkbank] = useState(() => istWerkstattWerkbank(window.location.hash));
-  const [auswahl, setAuswahl] = useState<string | null>(() => parseFernwartungBox(window.location.hash));
   const [anhalten, setAnhalten] = useState(false);
   const [grund, setGrund] = useState('');
   const [busy, setBusy] = useState(false);
@@ -111,7 +114,6 @@ export function WerkstattPage({ tabs }: { tabs?: ReactNode } = {}) {
     void laden();
     const onHash = () => {
       setWerkbank(istWerkstattWerkbank(window.location.hash));
-      setAuswahl(parseFernwartungBox(window.location.hash));
     };
     window.addEventListener('hashchange', onHash);
     return () => window.removeEventListener('hashchange', onHash);
@@ -145,12 +147,10 @@ export function WerkstattPage({ tabs }: { tabs?: ReactNode } = {}) {
     return fassung ? neueresRelease(fassung, releases) : null;
   }, [dienst, freigaben, releases]);
   const zeilen = useMemo(() => uebersicht(boxen ?? [], dienst?.laeufe ?? []), [boxen, dienst]);
-  const gewaehlt = auswahl ? zeilen.find((z) => z.box === auswahl) ?? null : null;
   const geladen = boxen && dienst && freigaben && regel;
 
-  function waehle(ref: string | null) {
-    setAuswahl(ref);
-    replaceCurrentNavigation(werkstattHash(ref));
+  function oeffneAkte(ref: string) {
+    window.location.hash = geraeteAkteHash(ref, 'einrichtung', null, 'werkstatt');
   }
 
   async function schalten(art: 'anhalten' | 'fortsetzen') {
@@ -192,7 +192,7 @@ export function WerkstattPage({ tabs }: { tabs?: ReactNode } = {}) {
           freigabenPfc200={freigabenPfc}
           neuerEdgeLight={neuerEdgeLight}
           onUebersicht={() => { window.location.hash = werkstattHash(null); }}
-          onBox={(ref) => { window.location.hash = werkstattHash(ref); }}
+          onBox={(ref) => oeffneAkte(ref)}
           onNochmal={async (lauf) => {
             try {
               await adminApi.werkstattNochmal(lauf);
@@ -212,7 +212,7 @@ export function WerkstattPage({ tabs }: { tabs?: ReactNode } = {}) {
         />
       ) : (
         <>
-          {auswahl == null && (
+          {(
             <div className="vp-ws-kopfzeile">
               <Button onClick={() => { window.location.hash = werkstattWerkbankHash(); }} data-testid="ws-zur-werkbank">
                 An der Werkbank
@@ -226,45 +226,24 @@ export function WerkstattPage({ tabs }: { tabs?: ReactNode } = {}) {
           {ladeFehler && <p className="vp-alert vp-alert-warn">{ladeFehler}</p>}
           {aktionsFehler && <p className="vp-alert vp-alert-err">{aktionsFehler}</p>}
 
-          {auswahl == null ? (
-            <div className="vp-ws-haupt">
-              {stand && (
-                <WerkstattStandKarte
-                  stand={stand}
-                  regel={regel}
-                  freigaben={freigaben}
-                  pfc200={regelPfc}
-                  freigabenPfc200={freigabenPfc}
-                  jetzt={jetzt}
-                  busy={busy}
-                  onAnhalten={() => setAnhalten(true)}
-                  onFortsetzen={() => void schalten('fortsetzen')}
-                />
-              )}
-              <BrueckeKarte dienst={dienst} />
-              <BoxTabelle zeilen={zeilen} auswahl={auswahl} onWaehle={waehle} />
-              {dienst?.zurSeite && <ZurSeiteKarte liste={dienst.zurSeite} laeufe={dienst.laeufe} onWaehle={waehle} />}
-            </div>
-          ) : !gewaehlt ? (
-            <div className="vp-ws-box" data-testid="ws-box">
-              <p style={{ marginTop: 0 }}>{auswahl} steht nicht in der Werkstatt-Liste.</p>
-              <Button variant="outline" size="sm" onClick={() => waehle(null)}>Alle Boxen</Button>
-            </div>
-          ) : (
-            <WerkstattBoxSeite
-              zeile={gewaehlt}
-              boxen={boxen}
-              freigaben={freigaben}
-              freigabenPfc200={freigabenPfc}
-              jetzt={jetzt}
-              gehaeuseAuftraege={dienst?.ansicht?.gehaeuse}
-              onGeloescht={(ref) => {
-                setBoxen((alt) => (alt ? alt.filter((b) => b.edgeRef !== ref) : alt));
-                waehle(null);
-                void laden();
-              }}
-            />
-          )}
+          <div className="vp-ws-haupt">
+            {stand && (
+              <WerkstattStandKarte
+                stand={stand}
+                regel={regel}
+                freigaben={freigaben}
+                pfc200={regelPfc}
+                freigabenPfc200={freigabenPfc}
+                jetzt={jetzt}
+                busy={busy}
+                onAnhalten={() => setAnhalten(true)}
+                onFortsetzen={() => void schalten('fortsetzen')}
+              />
+            )}
+            <BrueckeKarte dienst={dienst} />
+            <WerkstattListe zeilen={zeilen} boxen={boxen ?? []} jetzt={jetzt} onGeloescht={() => void laden()} />
+            {dienst?.zurSeite && <ZurSeiteKarte liste={dienst.zurSeite} laeufe={dienst.laeufe} onWaehle={oeffneAkte} />}
+          </div>
         </>
       )}
 
@@ -501,49 +480,163 @@ function BrueckeKarte({ dienst }: { dienst: WerkstattDienst | null }) {
   );
 }
 
-function BoxTabelle({ zeilen, auswahl, onWaehle }: { zeilen: UebersichtZeile[]; auswahl: string | null; onWaehle: (ref: string) => void }) {
-  if (zeilen.length === 0) {
-    return <p className="vp-muted" data-testid="ws-leer">Noch keine Box in der Werkstatt. Steckt eine Mango am orangen Kabel, erscheint sie hier.</p>;
+type WerkstattKachel = 'laeuft' | 'braucht' | 'abgenommen';
+type WerkstattGruppe = 'kunde' | 'abgebrochen';
+
+const ZEILEN_STATUS: Record<UebersichtZeile['stand'], ListenStatus['ton']> = {
+  abgenommen: 'online',
+  problem: 'verzoegert',
+  'fertig-ohne-abnahme': 'verzoegert',
+  laeuft: 'neutral',
+  register: 'neutral',
+};
+
+/**
+ * Die Werkstatt als Liste: oben die Boxen, die noch bei dir stehen (ohne Kunden, von keinem späteren Lauf desselben
+ * Geräts abgelöst), darunter eingeklappt die beim Kunden und die abgebrochenen Läufe. Eine Zeile führt in die Akte der
+ * Box (Reiter Einrichtung); alles, was eine Box betrifft, steht dort.
+ */
+function WerkstattListe({ zeilen, boxen, jetzt, onGeloescht }: {
+  zeilen: UebersichtZeile[];
+  boxen: readonly WerkstattBox[];
+  jetzt: Date;
+  onGeloescht: () => void;
+}) {
+  const [kachel, setKachel] = useState<WerkstattKachel | null>(null);
+  const [suche, setSuche] = useState('');
+  const [offen, setOffen] = useState<ReadonlySet<WerkstattGruppe>>(new Set());
+  const [aufraeumen, setAufraeumen] = useState<WerkstattBox[] | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [fehler, setFehler] = useState<string | null>(null);
+
+  const refDerBox = useMemo(() => new Map(boxen.map((b) => [b.edgeRef, b])), [boxen]);
+  const beimKunden = useMemo(() => boxen.filter((b) => b.kunde != null), [boxen]);
+  const abgebrochen = useMemo(() => boxen.filter((b) => b.kunde == null && b.abgeloestDurch != null), [boxen]);
+  const inWerkstatt = useMemo(
+    () => zeilen.filter((z) => {
+      const b = z.box ? refDerBox.get(z.box) : undefined;
+      return !b || (b.kunde == null && b.abgeloestDurch == null);
+    }),
+    [zeilen, refDerBox],
+  );
+
+  const braucht = (z: UebersichtZeile) => z.stand === 'problem' || z.stand === 'fertig-ohne-abnahme';
+  const kacheln: ListenKachel<WerkstattKachel>[] = [
+    { id: 'laeuft', zahl: inWerkstatt.filter((z) => z.stand === 'laeuft').length, von: inWerkstatt.length, wort: 'Läuft gerade', ton: 'neutral' },
+    { id: 'braucht', zahl: inWerkstatt.filter(braucht).length, von: inWerkstatt.length, wort: 'Braucht dich', ton: 'warnung' },
+    { id: 'abgenommen', zahl: inWerkstatt.filter((z) => z.stand === 'abgenommen').length, von: inWerkstatt.length, wort: 'Abgenommen', ton: 'online' },
+  ];
+  const q = suche.trim().toLowerCase();
+  const passt = (ref: string | null) => q === '' || (ref ?? '').toLowerCase().includes(q);
+  const sichtbar = inWerkstatt.filter((z) => passt(z.box)
+    && (kachel == null || (kachel === 'laeuft' ? z.stand === 'laeuft' : kachel === 'braucht' ? braucht(z) : z.stand === 'abgenommen')));
+  const kundenSicht = beimKunden.filter((b) => passt(b.edgeRef));
+  const abgebrochenSicht = abgebrochen.filter((b) => passt(b.edgeRef));
+  const loeschbare = abgebrochenSicht.filter((b) => loeschbar(b));
+
+  const umschalten = (g: WerkstattGruppe) => setOffen((alt) => { const neu = new Set(alt); if (neu.has(g)) neu.delete(g); else neu.add(g); return neu; });
+  const oeffne = (ref: string) => { window.location.hash = geraeteAkteHash(ref, 'einrichtung', null, 'werkstatt'); };
+
+  async function alleLoeschen() {
+    if (!aufraeumen) return;
+    setBusy(true);
+    setFehler(null);
+    const geblieben: string[] = [];
+    for (const b of aufraeumen) {
+      try {
+        await adminApi.werkstattBoxLoeschen(b.edgeRef);
+      } catch (e) {
+        geblieben.push(`${b.edgeRef} (${fehlerText(e, 'ließ sich nicht löschen')})`);
+      }
+    }
+    setBusy(false);
+    if (geblieben.length > 0) {
+      setFehler(`${geblieben.length} von ${aufraeumen.length} blieben: ${geblieben.join(', ')}`);
+      onGeloescht();
+      return;
+    }
+    setAufraeumen(null);
+    onGeloescht();
   }
+
+  const mit = [...new Set((aufraeumen ?? []).flatMap((b) => b.loeschtMit ?? []))];
   return (
-    <div className="vp-ws-tabelle-rahmen vp-table-scroll">
-      {/* Am Telefon (`vp-zeilen`): Box und Zeit oben, darunter Gerät und Stand - statt vier Etikett-Zeilen je Box. */}
-      <table className="vp-table responsive vp-zeilen vp-ws-tabelle" data-testid="ws-boxen">
-        <thead>
-          <tr>
-            <th>Box</th>
-            <th>Gerät</th>
-            <th>Stand</th>
-            <th>Seit</th>
-          </tr>
-        </thead>
-        <tbody>
-          {zeilen.map((z, i) => {
+    <div className="vp-gl" data-testid="ws-liste">
+      <ListenSteuerung kacheln={kacheln} aktiv={kachel} onWahl={setKachel} label="Boxen in der Werkstatt filtern"
+        suche={suche} onSuche={setSuche} suchLabel="Box suchen" platzhalter="Kennung suchen" />
+      {inWerkstatt.length === 0 ? (
+        <p className="vp-muted" data-testid="ws-leer">Keine Box steht in der Werkstatt. Steckt eine Mango am orangen Kabel, erscheint sie hier.</p>
+      ) : (
+        <ListenTabelle kopf={['Stand', 'Box', 'Was gerade ist', 'Gerät', 'Seit']} spalten="184px minmax(0,1.2fr) minmax(0,1.5fr) 150px 150px" testId="ws-boxen">
+          {sichtbar.map((z, i) => {
             const b = STAND_BADGE[z.stand];
             return (
-              <tr key={z.box ?? `ohne-${i}`} className={z.box && z.box === auswahl ? 'vp-ws-gewaehlt' : undefined} data-stand={z.stand}>
-                <td data-label="Box" data-zeile="haupt">
-                  {z.box ? (
-                    <button type="button" className="vp-ws-link" onClick={() => onWaehle(z.box as string)}>{z.box}</button>
-                  ) : (
-                    '–'
-                  )}
-                </td>
-                <td data-label="Gerät" data-zeile="neben">{z.geraet}</td>
-                <td data-label="Stand" data-zeile="neben">
-                  <Badge variant={b.variant}>{b.text}</Badge> {z.text !== b.text && <span className="vp-muted">{z.text}</span>}
-                </td>
-                {/* Heute nur die Uhrzeit, sonst mit Tag: „05:06“ von gestern sähe sonst aus wie heute. */}
-                <td data-label="Seit" data-zeile="marke">{zeitpunkt(z.seit, new Date())}</td>
-              </tr>
+              <ListenZeile key={z.box ?? `ohne-${i}`}
+                onOpen={() => (z.box ? oeffne(z.box) : (window.location.hash = werkstattWerkbankHash()))}
+                ariaLabel={z.box ? `Geräteakte öffnen für ${z.box}` : 'An der Werkbank ansehen'}
+                status={{ ton: ZEILEN_STATUS[z.stand], wort: b.text }}
+                haupt={{ titel: z.box ?? 'noch ohne Kennung' }}
+                zweite={{ titel: z.text }}
+                dritte={{ titel: z.geraet }}
+                vierte={{ titel: zeitpunkt(z.seit, jetzt) }}
+                daten={{ 'data-stand': z.stand, ...(z.box ? { 'data-box': z.box } : {}) }} />
             );
           })}
-        </tbody>
-      </table>
+        </ListenTabelle>
+      )}
+      {(kundenSicht.length > 0 || abgebrochenSicht.length > 0) && (
+        <ListenGruppen titel="Nicht mehr in der Werkstatt" testId="ws-rest">
+          {kundenSicht.length > 0 && (
+            <div className="vp-gl-gruppe" data-gruppe="kunde">
+              <ListenGruppenKopf titel="Beim Kunden" satz="Eingerichtet und einem Kunden zugeordnet" anzahl={kundenSicht.length}
+                offen={offen.has('kunde')} onToggle={() => umschalten('kunde')} />
+              {offen.has('kunde') && (
+                <ul className="vp-gl-liste">
+                  {kundenSicht.map((b) => (
+                    <ListenKompaktZeile key={b.edgeRef} onOpen={() => oeffne(b.edgeRef)} ariaLabel={`Geräteakte öffnen für ${b.edgeRef}`}
+                      kennung={b.edgeRef} zeit={zeitpunkt(b.kunde!.seit, jetzt)} satz={b.kunde!.anlage ?? 'ohne Anlage'} />
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
+          {abgebrochenSicht.length > 0 && (
+            <div className="vp-gl-gruppe" data-gruppe="abgebrochen">
+              <ListenGruppenKopf titel="Abgebrochene Läufe" satz="Ein späterer Lauf hat dasselbe Gerät eingerichtet" anzahl={abgebrochenSicht.length}
+                offen={offen.has('abgebrochen')} onToggle={() => umschalten('abgebrochen')} />
+              {offen.has('abgebrochen') && (
+                <>
+                  {loeschbare.length > 0 && (
+                    <ListenAufraeumen satz="Diese Kennungen sind durch einen späteren Lauf desselben Geräts ersetzt und noch nirgends in Gebrauch."
+                      anzahl={loeschbare.length} onKlick={() => { setFehler(null); setAufraeumen(loeschbare); }} />
+                  )}
+                  <ul className="vp-gl-liste">
+                    {abgebrochenSicht.map((b) => (
+                      <ListenKompaktZeile key={b.edgeRef} onOpen={() => oeffne(b.edgeRef)} ariaLabel={`Geräteakte öffnen für ${b.edgeRef}`}
+                        kennung={b.edgeRef} zeit={zeitpunkt(b.geaendertAm, jetzt)} satz={`ersetzt durch ${b.abgeloestDurch}`} />
+                    ))}
+                  </ul>
+                </>
+              )}
+            </div>
+          )}
+        </ListenGruppen>
+      )}
+      <ConfirmDialog
+        open={aufraeumen != null}
+        tone="danger"
+        title={aufraeumen ? `Alle ${aufraeumen.length} abgebrochenen Läufe löschen?` : ''}
+        intro="Das lässt sich nicht rückgängig machen."
+        consequences={mit.length > 0 ? mit : ['Mit jeder Kennung geht nur ihr Eintrag im Register.']}
+        confirmLabel={busy ? 'Löscht …' : `Alle ${aufraeumen?.length ?? 0} löschen`}
+        busy={busy}
+        onCancel={() => { if (!busy) { setAufraeumen(null); setFehler(null); } }}
+        onConfirm={() => void alleLoeschen()}
+        extra={fehler && <div className="vp-alert vp-alert-err">{fehler}</div>}
+      />
     </div>
   );
 }
-
 /** Die zur Seite gelegten Boxen (E2 A): mit Fall, Lösung, Grund und Zeit, neueste zuerst. */
 function ZurSeiteKarte({ liste, laeufe, onWaehle }: { liste: ZurSeite[]; laeufe: readonly WerkstattLauf[]; onWaehle: (ref: string) => void }) {
   // Das Gerät sagt der Lauf, solange die Ansicht ihn noch hält; sonst gelten die Worte der Mango wie bisher.

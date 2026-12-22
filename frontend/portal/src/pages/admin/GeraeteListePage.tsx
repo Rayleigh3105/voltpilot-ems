@@ -23,7 +23,7 @@ import { useFreshnessPoll } from '../../useFreshnessPoll';
 import { LIST_POLL_MS } from '../../pollCadence';
 import { parseGeraeteListeFilter, parseGeraeteListeWerkzeug, type AnlageWerkzeug } from '../../nav';
 import {
-  ListenChip, ListenGruppenKopf, ListenSteuerung, type ListenTon,
+  ListenAufraeumen, ListenChip, ListenGruppenKopf, ListenKompaktZeile, ListenSteuerung, type ListenTon,
 } from '../../components/ListenBausteine';
 import './GeraeteListe.css';
 
@@ -368,13 +368,8 @@ function RestBereich({ liste, suche, offen, onOffen, onOpen, onLoeschenAnfragen,
               {auf && (
                 <>
                   {loeschbar.length > 0 && (
-                    <div className="vp-gl-aufraeumen">
-                      <p>Diese Einträge haben sich einmal gemeldet und hatten nie einen Zugang.</p>
-                      <button type="button" className="vp-gl-loeschen"
-                        onClick={() => onAufraeumen(loeschbar.map((z) => z.ref))}>
-                        <Icon name="trash" size={16} />Alle {loeschbar.length} löschen
-                      </button>
-                    </div>
+                    <ListenAufraeumen satz="Diese Einträge haben sich einmal gemeldet und hatten nie einen Zugang."
+                      anzahl={loeschbar.length} onKlick={() => onAufraeumen(loeschbar.map((z) => z.ref))} />
                   )}
                   <ul className="vp-gl-liste">
                     {(alleZeigen ? zeilen : zeilen.slice(0, MAX_REST)).map((z) => (
@@ -401,27 +396,16 @@ function RestReihe({ z, onOpen, onLoeschenAnfragen }: {
   z: RestZeile; onOpen: (ref: string) => void; onLoeschenAnfragen: (k: LoeschKandidat) => void;
 }) {
   return (
-    <li>
-      <button type="button" className="vp-gl-oeffnen" aria-label={`Geräteakte öffnen für ${z.ref}`} onClick={() => onOpen(z.ref)} />
-      <span className="vp-gl-eintrag">
-        <span className="vp-gl-mono vp-gl-text">{z.ref}</span>
-        <em>{z.zeit ?? ''}</em>
-        <em>{z.satz}</em>
-        {z.erreichbar && z.erreichbar.zustand !== 'nie'
-          ? <span className={z.erreichbar.zustand === 'online' ? 'online' : 'offline'} data-testid="geraete-wartet-erreichbar">
-            {pendingErreichbarText(z.erreichbar)}</span>
-          : <span />}
-      </span>
-      <span className={z.loeschen ? 'vp-gl-menue' : 'vp-gl-menue vp-gl-menue-leer'}>
-        {z.loeschen ? (
-          <RowMenu label={`Aktionen für ${z.ref}`} items={[
-            { label: 'Box löschen', icon: 'trash', danger: true, onClick: () => onLoeschenAnfragen(z.loeschen!) },
-          ]} />
-        ) : (
-          /* Platzhalter in der Breite der Taste (36 px, am Telefon 44 px): ohne ihn rutscht die Zeit-Spalte von Zeilen ohne Menü nach rechts. */
-          <span className="vp-rowmenu-btn" aria-hidden="true" style={{ visibility: 'hidden' }} />
-        )}
-      </span>
-    </li>
+    <ListenKompaktZeile onOpen={() => onOpen(z.ref)} ariaLabel={`Geräteakte öffnen für ${z.ref}`}
+      kennung={z.ref} zeit={z.zeit} satz={z.satz}
+      vierte={z.erreichbar && z.erreichbar.zustand !== 'nie'
+        ? <span className={z.erreichbar.zustand === 'online' ? 'online' : 'offline'} data-testid="geraete-wartet-erreichbar">
+          {pendingErreichbarText(z.erreichbar)}</span>
+        : undefined}
+      menue={z.loeschen ? (
+        <RowMenu label={`Aktionen für ${z.ref}`} items={[
+          { label: 'Box löschen', icon: 'trash', danger: true, onClick: () => onLoeschenAnfragen(z.loeschen!) },
+        ]} />
+      ) : undefined} />
   );
 }

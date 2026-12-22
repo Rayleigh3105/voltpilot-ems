@@ -185,3 +185,46 @@ export function ListenGruppen({ titel, testId, children }: { titel: string; test
     </section>
   );
 }
+
+/** Eine Kompaktzeile in einer Gruppe: Kennung, Zeit, ein Satz und eine vierte Angabe; die ganze Zeile öffnet die Akte. */
+export function ListenKompaktZeile({ onOpen, ariaLabel, kennung, zeit, satz, vierte, menue, daten }: {
+  onOpen: () => void;
+  ariaLabel: string;
+  kennung: string;
+  zeit?: string | null;
+  satz: ReactNode;
+  vierte?: ReactNode;
+  /** Das Menü rechts; fehlt es, bleibt sein Platz frei, damit die Zeit-Spalte nicht wandert. */
+  menue?: ReactNode;
+  daten?: Record<string, string>;
+}) {
+  return (
+    <li {...daten}>
+      <button type="button" className="vp-gl-oeffnen" aria-label={ariaLabel} onClick={onOpen} />
+      <span className="vp-gl-eintrag">
+        <span className="vp-gl-mono vp-gl-text">{kennung}</span>
+        <em>{zeit ?? ''}</em>
+        <em>{satz}</em>
+        {vierte ?? <span />}
+      </span>
+      <span className={menue ? 'vp-gl-menue' : 'vp-gl-menue vp-gl-menue-leer'}>
+        {menue ?? (
+          /* Platzhalter in der Breite der Taste (36 px, am Telefon 44 px). */
+          <span className="vp-rowmenu-btn" aria-hidden="true" style={{ visibility: 'hidden' }} />
+        )}
+      </span>
+    </li>
+  );
+}
+
+/** Der Satz über einer Gruppe, die sich in einem Zug leeren lässt, mit dem Knopf „Alle n löschen". */
+export function ListenAufraeumen({ satz, anzahl, onKlick }: { satz: string; anzahl: number; onKlick: () => void }) {
+  return (
+    <div className="vp-gl-aufraeumen">
+      <p>{satz}</p>
+      <button type="button" className="vp-gl-loeschen" onClick={onKlick}>
+        <Icon name="trash" size={16} />Alle {anzahl} löschen
+      </button>
+    </div>
+  );
+}

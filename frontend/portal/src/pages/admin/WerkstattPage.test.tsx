@@ -43,6 +43,7 @@ vi.mock('../../admin/adminApi', () => ({
 }));
 
 const { WerkstattPage } = await import('./WerkstattPage');
+const { BoxSeite } = await import('./werkstattBoxSeiteHarness');
 
 /** Die Ansicht, wie Go sie schreibt (Vertrag werkstatt-ansicht-v1). */
 const vektor: WerkstattAnsicht = JSON.parse(
@@ -146,8 +147,7 @@ describe('Werkstatt: Übersicht am Rechner', () => {
   });
 
   it('eine gewählte Box zeigt ihre Belege (?box= ist auch das Ziel des Direktlinks)', async () => {
-    window.location.hash = '#/werkstatt?box=edge-5t2dcy6';
-    render(<WerkstattPage />);
+    render(<BoxSeite box="edge-5t2dcy6" />);
     const detail = await screen.findByTestId('ws-detail');
     expect(detail).toHaveTextContent('edge-5t2dcy6');
     expect(within(detail).getByTestId('ws-belege')).toHaveTextContent('Schritt probe: Anmeldung über den Tunnel');
@@ -159,8 +159,7 @@ describe('Werkstatt: Übersicht am Rechner', () => {
     const alt = box('edge-5t2dcy6');
     alt.abnahmen[0] = { ...alt.abnahmen[0], dienstFassungVorEinrichtungWlan: true };
     werkstattBoxen.mockResolvedValue([alt]);
-    window.location.hash = '#/werkstatt?box=edge-5t2dcy6';
-    render(<WerkstattPage />);
+    render(<BoxSeite box="edge-5t2dcy6" />);
     const detail = await screen.findByTestId('ws-detail');
     expect(within(detail).getByTestId('ws-abnahme-dienst-alt')).toHaveTextContent('Dienst-Fassung vor Einrichtungs-WLAN');
   });
@@ -212,6 +211,71 @@ describe('Werkstatt: Übersicht am Rechner', () => {
   });
 });
 
+describe('Werkstatt: die Liste (nur, was noch in der Werkstatt steht)', () => {
+  const MIT = ['der Tunnel-Schlüssel (Adresse 10.10.16.3)'];
+  const kunde = { mandant: 'Muster GmbH', anlage: 'Halle 1', seit: '2026-11-10T09:00:00Z' };
+  /** Der echte Fall: eine Box in der Werkstatt, eine beim Kunden, drei abgebrochene Läufe, die dasselbe Gerät wie die beim Kunden hatten. */
+  function register() {
+    const abgebrochen = (ref: string) => ({ ...box(ref), abnahmen: [], inGebrauch: [] as string[], loeschtMit: MIT, kunde: null, abgeloestDurch: 'edge-qdtaj8c' });
+    return [
+      { ...box('edge-m3qfzxg'), kunde: null, abgeloestDurch: null },
+      { ...box('edge-qdtaj8c'), kunde, inGebrauch: ['ein Kunde hat sie eingerichtet (Gerät)'], abgeloestDurch: null },
+      abgebrochen('edge-awkky2d'), abgebrochen('edge-t6e7jny'), abgebrochen('edge-d3azz6j'),
+    ];
+  }
+
+  it('die Tabelle zeigt nur die Box ohne Kunden, die kein späterer Lauf ersetzt hat; die anderen stehen eingeklappt darunter', async () => {
+    werkstattBoxen.mockResolvedValue(register());
+    render(<WerkstattPage />);
+    const tabelle = await screen.findByTestId('ws-boxen');
+    expect(within(tabelle).getAllByRole('row').slice(1)).toHaveLength(1);
+    expect(within(tabelle).getByText('edge-m3qfzxg')).toBeInTheDocument();
+    expect(within(tabelle).queryByText('edge-qdtaj8c')).toBeNull();
+    expect(within(tabelle).queryByText('edge-awkky2d')).toBeNull();
+    const rest = screen.getByTestId('ws-rest');
+    expect(within(rest).getByText('Beim Kunden')).toBeInTheDocument();
+    expect(within(rest).getByText('Abgebrochene Läufe')).toBeInTheDocument();
+    expect(within(rest).queryByText('edge-qdtaj8c')).toBeNull();
+    fireEvent.click(within(rest).getByRole('button', { name: /Beim Kunden/ }));
+    expect(within(rest).getByText('edge-qdtaj8c')).toBeInTheDocument();
+  });
+
+  it('eine Zeile führt in die Geräteakte, Reiter Einrichtung, mit der Herkunft Werkstatt', async () => {
+    werkstattBoxen.mockResolvedValue(register());
+    render(<WerkstattPage />);
+    const tabelle = await screen.findByTestId('ws-boxen');
+    fireEvent.click(within(tabelle).getByText('edge-m3qfzxg'));
+    expect(window.location.hash).toBe('#/plattform/geraete/edge-m3qfzxg/einrichtung?von=werkstatt');
+  });
+
+  it('„Alle 3 löschen“ in der Gruppe fragt nach, löscht genau die drei abgebrochenen Läufe und lädt neu', async () => {
+    werkstattBoxen.mockResolvedValueOnce(register()).mockResolvedValue(register().slice(0, 2));
+    werkstattBoxLoeschen.mockResolvedValue(undefined);
+    render(<WerkstattPage />);
+    const rest = await screen.findByTestId('ws-rest');
+    fireEvent.click(within(rest).getByRole('button', { name: /Abgebrochene Läufe/ }));
+    fireEvent.click(within(rest).getByRole('button', { name: 'Alle 3 löschen' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(werkstattBoxLoeschen).not.toHaveBeenCalled();
+    expect(dialog).toHaveTextContent('Alle 3 abgebrochenen Läufe löschen?');
+    expect(dialog).toHaveTextContent('der Tunnel-Schlüssel (Adresse 10.10.16.3)');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Alle 3 löschen' }));
+    await waitFor(() => expect(werkstattBoxLoeschen).toHaveBeenCalledTimes(3));
+    expect(werkstattBoxLoeschen.mock.calls.map((c) => c[0]).sort()).toEqual(['edge-awkky2d', 'edge-d3azz6j', 'edge-t6e7jny']);
+    await waitFor(() => expect(screen.queryByText('Abgebrochene Läufe')).toBeNull());
+  });
+
+  it('ein abgebrochener Lauf, den der Server nicht löschen darf, bleibt: kein Knopf für ihn', async () => {
+    const r = register();
+    r[2] = { ...r[2], inGebrauch: ['für sie ist ein Zertifikat ausgestellt (Kopplung)'] };
+    werkstattBoxen.mockResolvedValue(r);
+    render(<WerkstattPage />);
+    const rest = await screen.findByTestId('ws-rest');
+    fireEvent.click(within(rest).getByRole('button', { name: /Abgebrochene Läufe/ }));
+    expect(within(rest).getByRole('button', { name: 'Alle 2 löschen' })).toBeInTheDocument();
+  });
+});
+
 describe('Werkstatt: Einrichtungs-Detailseite einer Box', () => {
   const fwBox = {
     id: 'b1', edgeRef: 'edge-5t2dcy6', publicKey: 'k', publicKeyKurz: 'AbCd…xyz=', adresse: '10.10.16.5', status: 'aktiv', notiz: null,
@@ -219,21 +283,17 @@ describe('Werkstatt: Einrichtungs-Detailseite einer Box', () => {
     laufendeFenster: [], rueckmeldung: null,
   };
 
-  it('ersetzt die Liste durch die Seite der Box, „Alle Boxen“ führt zurück', async () => {
-    window.location.hash = '#/werkstatt?box=edge-5t2dcy6';
-    render(<WerkstattPage />);
+  it('die Seite der Box trägt keinen eigenen Kopf: Stand der Werkstatt in einer Zeile, früheres Gerät nur aufklappbar', async () => {
+    render(<BoxSeite box="edge-5t2dcy6" />);
     const seite = await screen.findByTestId('ws-detail');
-    expect(screen.queryByTestId('ws-boxen')).toBeNull();
     expect(within(seite).getByTestId('ws-stand')).toHaveTextContent('abgenommen');
-    fireEvent.click(within(seite).getByTestId('ws-zurueck'));
-    expect(await screen.findByTestId('ws-boxen')).toBeInTheDocument();
-    expect(screen.queryByTestId('ws-detail')).toBeNull();
-    expect(window.location.hash).toBe('#/werkstatt');
+    expect(within(seite).queryByTestId('ws-zurueck')).toBeNull();
+    expect(within(seite).queryByRole('heading', { level: 2 })).toBeNull();
+    expect(within(seite).queryByTestId('ws-fruehere-laeufe')).toBeNull();
   });
 
   it('zeigt Hardware, Fassungen, Netz und Schlüssel aus Register, Abnahme und Freigabe', async () => {
-    window.location.hash = '#/werkstatt?box=edge-5t2dcy6';
-    render(<WerkstattPage />);
+    render(<BoxSeite box="edge-5t2dcy6" />);
     const e = await screen.findByTestId('ws-einrichtung');
     expect(within(e).getByTestId('ws-zeile-hardware')).toHaveTextContent('GL.iNet GL-MT300N-V2');
     expect(within(e).getByTestId('ws-zeile-edge-light')).toHaveTextContent('edge-light-2026.11.1');
@@ -248,8 +308,7 @@ describe('Werkstatt: Einrichtungs-Detailseite einer Box', () => {
   });
 
   it('Bindung: ohne Tunnel-Schlüssel steht das ehrlich da, nicht „verbunden“', async () => {
-    window.location.hash = '#/werkstatt?box=edge-5t2dcy6';
-    render(<WerkstattPage />);
+    render(<BoxSeite box="edge-5t2dcy6" />);
     const b = await screen.findByTestId('ws-bindung');
     await waitFor(() => expect(b).toHaveTextContent('noch kein Tunnel-Schlüssel hinterlegt'));
     expect(within(b).getByTestId('ws-zeile-tunnel-schluessel')).toHaveTextContent('nicht hinterlegt');
@@ -259,15 +318,14 @@ describe('Werkstatt: Einrichtungs-Detailseite einer Box', () => {
 
   it('Erstverbindung S3: „Beim ersten Verbinden“ vor dem Kunden, „Beim Kunden“ mit Fassung und Zeit danach', async () => {
     werkstattErstesVerbinden.mockResolvedValue({ stand: 'vorher', release: 'edge-light-2026.11.13', am: null, grund: null });
-    window.location.hash = '#/werkstatt?box=edge-5t2dcy6';
-    const { unmount } = render(<WerkstattPage />);
+    const { unmount } = render(<BoxSeite box="edge-5t2dcy6" />);
     const e = await screen.findByTestId('ws-einrichtung');
     expect(await within(e).findByTestId('ws-zeile-erstes-verbinden')).toHaveTextContent('holt sich die neueste Fassung selbst (heute 2026.11.13)');
     expect(werkstattErstesVerbinden).toHaveBeenCalledWith('edge-5t2dcy6');
     unmount();
 
     werkstattErstesVerbinden.mockResolvedValue({ stand: 'fertig', release: 'edge-light-2026.11.13', am: '2026-11-16T09:46:00Z', grund: null });
-    render(<WerkstattPage />);
+    render(<BoxSeite box="edge-5t2dcy6" />);
     const nach = await screen.findByTestId('ws-einrichtung');
     expect(await within(nach).findByTestId('ws-zeile-beim-kunden'))
       .toHaveTextContent('✓ 16.11., 10:46 auf 2026.11.13 · automatisch beim ersten Verbinden');
@@ -275,8 +333,7 @@ describe('Werkstatt: Einrichtungs-Detailseite einer Box', () => {
   });
 
   it('Fernlauf S3 (§4.6): „Nach der Werkstatt" zeigt den letzten Fernlauf durch den Tunnel, keine Zeile ohne einen', async () => {
-    window.location.hash = '#/werkstatt?box=edge-5t2dcy6';
-    const { unmount } = render(<WerkstattPage />);
+    const { unmount } = render(<BoxSeite box="edge-5t2dcy6" />);
     const ohne = await screen.findByTestId('ws-einrichtung');
     await waitFor(() => expect(werkstattFernlaufZeile).toHaveBeenCalledWith('edge-5t2dcy6'));
     expect(within(ohne).queryByTestId('ws-zeile-fernlauf')).toBeNull();
@@ -292,7 +349,7 @@ describe('Werkstatt: Einrichtungs-Detailseite einer Box', () => {
         belege: {}, quelle: 'dienst', erfasstAm: '2026-11-18T16:09:00Z',
       },
     });
-    render(<WerkstattPage />);
+    render(<BoxSeite box="edge-5t2dcy6" />);
     const e = await screen.findByTestId('ws-einrichtung');
     expect(await within(e).findByTestId('ws-zeile-fernlauf'))
       .toHaveTextContent('Über den Tunnel auf 2026.11.15 · fertig · Moritz · 18.11., 17:09');
@@ -300,8 +357,7 @@ describe('Werkstatt: Einrichtungs-Detailseite einer Box', () => {
 
   it('Bindung: Kunde, Zugang und Verbindung kommen aus der Fernwartung; ohne Meldung des Tunnel-Dienstes „unbekannt“', async () => {
     fernwartungBox.mockResolvedValue({ ...fwBox, siteName: 'Halle 1', tenantName: 'Muster GmbH' });
-    window.location.hash = '#/werkstatt?box=edge-5t2dcy6';
-    render(<WerkstattPage />);
+    render(<BoxSeite box="edge-5t2dcy6" />);
     const b = await screen.findByTestId('ws-bindung');
     await waitFor(() => expect(within(b).getByTestId('ws-zeile-ort')).toHaveTextContent('Halle 1 · Muster GmbH'));
     expect(within(b).getByTestId('ws-zeile-zugang')).toHaveTextContent('aktiv');
@@ -311,15 +367,13 @@ describe('Werkstatt: Einrichtungs-Detailseite einer Box', () => {
 
   it('Bindung: ein Fehler der API steht da, ohne die Seite zu kippen', async () => {
     fernwartungBox.mockRejectedValue(new ApiError(500, 'Datenbank nicht erreichbar'));
-    window.location.hash = '#/werkstatt?box=edge-5t2dcy6';
-    render(<WerkstattPage />);
+    render(<BoxSeite box="edge-5t2dcy6" />);
     expect(await within(await screen.findByTestId('ws-bindung')).findByText('Datenbank nicht erreichbar')).toBeInTheDocument();
     expect(screen.getByTestId('ws-einrichtung')).toBeInTheDocument();
   });
 
   it('3MF: eine abgenommene Box ohne Datei im Portal und ohne Auftrag der Ansicht: wird automatisch erstellt (kein Handgriff)', async () => {
-    window.location.hash = '#/werkstatt?box=edge-5t2dcy6';
-    render(<WerkstattPage />);
+    render(<BoxSeite box="edge-5t2dcy6" />);
     const g = await screen.findByTestId('ws-gehaeuse');
     expect(within(g).getByTestId('ws-gehaeuse-baut')).toHaveTextContent('Druckdatei wird erstellt');
     expect(within(g).queryByRole('button')).toBeNull();
@@ -331,8 +385,7 @@ describe('Werkstatt: Einrichtungs-Detailseite einer Box', () => {
     werkstattDienst.mockResolvedValue(dienst({}, {}, [
       { referenz: 'edge-5t2dcy6', zustand: 'baut', bestellt: new Date(Date.now() - 60_000).toISOString() },
     ]));
-    window.location.hash = '#/werkstatt?box=edge-5t2dcy6';
-    render(<WerkstattPage />);
+    render(<BoxSeite box="edge-5t2dcy6" />);
     const g = await screen.findByTestId('ws-gehaeuse');
     const baut = within(g).getByTestId('ws-gehaeuse-baut');
     expect(baut).toHaveTextContent('Druckdatei wird erstellt');
@@ -344,8 +397,7 @@ describe('Werkstatt: Einrichtungs-Detailseite einer Box', () => {
       { referenz: 'edge-5t2dcy6', zustand: 'fehler', grund: 'Ruhezone 2,1 Module (mindestens 3)', bestellt: '2026-11-09T09:00:00Z' },
     ]));
     werkstattGehaeuseErneut.mockResolvedValue({ id: 'a1', art: 'gehaeuse', lauf: 'edge-5t2dcy6', erteiltAm: '2026-11-09T09:05:00Z' });
-    window.location.hash = '#/werkstatt?box=edge-5t2dcy6';
-    render(<WerkstattPage />);
+    render(<BoxSeite box="edge-5t2dcy6" />);
     const g = await screen.findByTestId('ws-gehaeuse');
     expect(within(g).getByTestId('ws-gehaeuse-hinweis')).toHaveTextContent('Ruhezone 2,1 Module');
     const knopf = within(g).getByRole('button', { name: 'Erneut erstellen' });
@@ -356,8 +408,7 @@ describe('Werkstatt: Einrichtungs-Detailseite einer Box', () => {
 
   it('3MF: ohne Abnahme (noch kein Werkstatt-Lauf) sagt die Karte ehrlich, dass sie noch gebaut wird', async () => {
     werkstattBoxen.mockResolvedValue([{ ...box('edge-5t2dcy6'), abnahmen: [] }]);
-    window.location.hash = '#/werkstatt?box=edge-5t2dcy6';
-    render(<WerkstattPage />);
+    render(<BoxSeite box="edge-5t2dcy6" />);
     const g = await screen.findByTestId('ws-gehaeuse');
     expect(within(g).getByTestId('ws-gehaeuse-hinweis')).toHaveTextContent('wird nach einem Werkstatt-Lauf ohne Fehler hier abgelegt');
     expect(within(g).queryByRole('button')).toBeNull();
@@ -368,8 +419,7 @@ describe('Werkstatt: Einrichtungs-Detailseite einer Box', () => {
       ...box('edge-5t2dcy6'),
       gehaeuse: { name: 'gehaeuse-edge-5t2dcy6.3mf', sha256: '0'.repeat(64), bytes: 4_700_000, hochgeladenAm: '2026-11-05T08:00:00Z' },
     }]);
-    window.location.hash = '#/werkstatt?box=edge-5t2dcy6';
-    render(<WerkstattPage />);
+    render(<BoxSeite box="edge-5t2dcy6" />);
     const g = await screen.findByTestId('ws-gehaeuse');
     expect(within(g).queryByTestId('ws-gehaeuse-hinweis')).toBeNull();
     expect(within(g).getByRole('button', { name: 'Box-Druckdatei (3MF) laden' })).toBeInTheDocument();
@@ -381,8 +431,7 @@ describe('Werkstatt: Einrichtungs-Detailseite einer Box', () => {
     werkstattBoxen.mockResolvedValue([{ ...box('edge-5t2dcy6'), kunde: null }]);
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
-    window.location.hash = '#/werkstatt?box=edge-5t2dcy6';
-    render(<WerkstattPage />);
+    render(<BoxSeite box="edge-5t2dcy6" />);
     const k = await screen.findByTestId('ws-kunde');
     expect(k).toHaveTextContent('Noch nicht vom Kunden eingerichtet');
     expect(k).toHaveTextContent('privaten Fenster');
@@ -396,16 +445,14 @@ describe('Werkstatt: Einrichtungs-Detailseite einer Box', () => {
 
   it('Kunde: eingerichtet nennt Mandant und Anlage, ohne Knopf', async () => {
     werkstattBoxen.mockResolvedValue([{ ...box('edge-5t2dcy6'), kunde: { mandant: 'Familie Probe', anlage: 'Dach Süd', seit: '2026-11-03T08:00:00Z' } }]);
-    window.location.hash = '#/werkstatt?box=edge-5t2dcy6';
-    render(<WerkstattPage />);
+    render(<BoxSeite box="edge-5t2dcy6" />);
     const k = await screen.findByTestId('ws-kunde');
     expect(k).toHaveTextContent('Vom Kunden eingerichtet: Familie Probe, Anlage Dach Süd');
     expect(screen.queryByTestId('ws-kunde-link')).toBeNull();
   });
 
   it('Kunde: ohne Angabe der API unbekannt, nie „nicht eingerichtet“', async () => {
-    window.location.hash = '#/werkstatt?box=edge-5t2dcy6';
-    render(<WerkstattPage />);
+    render(<BoxSeite box="edge-5t2dcy6" />);
     const k = await screen.findByTestId('ws-kunde');
     expect(k).toHaveTextContent('nicht bekannt');
     expect(screen.queryByTestId('ws-kunde-link')).toBeNull();
@@ -414,8 +461,7 @@ describe('Werkstatt: Einrichtungs-Detailseite einer Box', () => {
   it('eine Box ohne Abnahme sagt, was fehlt, statt Werte zu erfinden', async () => {
     const b = box('edge-5t2dcy6');
     werkstattBoxen.mockResolvedValue([{ ...b, abnahmen: [] }]);
-    window.location.hash = '#/werkstatt?box=edge-5t2dcy6';
-    render(<WerkstattPage />);
+    render(<BoxSeite box="edge-5t2dcy6" />);
     const e = await screen.findByTestId('ws-einrichtung');
     expect(within(e).getByTestId('ws-zeile-edge-light')).toHaveTextContent('–');
     expect(within(e).getByTestId('ws-zeile-host')).toHaveTextContent('–');
@@ -426,8 +472,7 @@ describe('Werkstatt: Einrichtungs-Detailseite einer Box', () => {
   it('frühere Abnahmen stehen aufklappbar unter der neuesten', async () => {
     const b = box('edge-5t2dcy6');
     werkstattBoxen.mockResolvedValue([{ ...b, abnahmen: [b.abnahmen[0], { ...b.abnahmen[0], id: 'a0', fassung: 'edge-light-2026.10.6', quelle: 'hand' }] }]);
-    window.location.hash = '#/werkstatt?box=edge-5t2dcy6';
-    render(<WerkstattPage />);
+    render(<BoxSeite box="edge-5t2dcy6" />);
     const f = await screen.findByTestId('ws-fruehere');
     expect(f).toHaveTextContent('Frühere Abnahmen (1)');
     expect(f).toHaveTextContent('edge-light-2026.10.6');
@@ -436,19 +481,23 @@ describe('Werkstatt: Einrichtungs-Detailseite einer Box', () => {
   it('die Docker-Box hat keine Beschriftung und keine Druckdatei', async () => {
     const b = box('edge-5t2dcy6');
     werkstattBoxen.mockResolvedValue([{ ...b, boxArt: 'edge-app', abnahmen: [] }]);
-    window.location.hash = '#/werkstatt?box=edge-5t2dcy6';
-    render(<WerkstattPage />);
+    render(<BoxSeite box="edge-5t2dcy6" />);
     expect(await screen.findByTestId('ws-einrichtung')).toHaveTextContent('Docker-Box');
     expect(screen.queryByTestId('ws-gehaeuse')).toBeNull();
     expect(screen.queryByTestId('ws-beschriftung')).toBeNull();
   });
 
-  it('eine unbekannte Referenz führt zurück zur Liste', async () => {
-    window.location.hash = '#/werkstatt?box=edge-unbekannt';
-    render(<WerkstattPage />);
-    expect(await screen.findByTestId('ws-box')).toHaveTextContent('edge-unbekannt steht nicht in der Werkstatt-Liste');
-    fireEvent.click(screen.getByRole('button', { name: 'Alle Boxen' }));
-    expect(await screen.findByTestId('ws-boxen')).toBeInTheDocument();
+  it('frühere Läufe desselben Geräts stehen aufklappbar auf der Seite der neuesten Kennung', async () => {
+    werkstattBoxen.mockResolvedValue([
+      box('edge-5t2dcy6'),
+      { ...box('edge-alt0001'), abnahmen: [], abgeloestDurch: 'edge-5t2dcy6' },
+      { ...box('edge-alt0002'), abnahmen: [], abgeloestDurch: 'edge-5t2dcy6' },
+    ]);
+    render(<BoxSeite box="edge-5t2dcy6" />);
+    const frueher = await screen.findByTestId('ws-fruehere-laeufe');
+    expect(frueher).toHaveTextContent('Frühere Läufe desselben Geräts (2)');
+    expect(frueher).toHaveTextContent('edge-alt0001');
+    expect(frueher).toHaveTextContent('edge-alt0002');
   });
 });
 
@@ -464,8 +513,7 @@ describe('Werkstatt: eine Box löschen (Fehlversuch)', () => {
     werkstattBoxen.mockResolvedValueOnce([box('edge-5t2dcy6'), fehlversuch()]).mockResolvedValue([box('edge-5t2dcy6')]);
     werkstattDienst.mockResolvedValue(dienst({}, { laeufe: [angehalten()] as unknown as WerkstattDienst['laeufe'] }));
     werkstattBoxLoeschen.mockResolvedValue(undefined);
-    window.location.hash = `#/werkstatt?box=${REF}`;
-    render(<WerkstattPage />);
+    render(<BoxSeite box={REF} />);
     const karte = await screen.findByTestId('ws-loeschen');
     expect(within(karte).getByRole('heading')).toHaveTextContent('Löschen');
     expect(within(karte).getByTestId('ws-loeschen-start')).toHaveTextContent(/^Löschen$/);
@@ -483,18 +531,14 @@ describe('Werkstatt: eine Box löschen (Fehlversuch)', () => {
     expect(werkstattBoxLoeschen).not.toHaveBeenCalled();
     fireEvent.click(within(frage).getByTestId('ws-loeschen-ja'));
     await waitFor(() => expect(werkstattBoxLoeschen).toHaveBeenCalledWith(REF));
-    const liste = await screen.findByTestId('ws-boxen');
+    expect(await screen.findByTestId('box-geloescht')).toHaveTextContent(REF);
     expect(screen.queryByTestId('ws-detail')).toBeNull();
-    expect(window.location.hash).toBe('#/werkstatt');
-    await waitFor(() => expect(within(liste).queryByText(REF)).toBeNull());
-    expect(within(liste).getByText('edge-5t2dcy6')).toBeInTheDocument();
   });
 
   it('nur im Register: die Rückfrage sagt, dass nur der Eintrag geht; ein laufender Lauf wird genannt', async () => {
     werkstattBoxen.mockResolvedValue([{ ...fehlversuch(), loeschtMit: [] }]);
     werkstattDienst.mockResolvedValue(dienst({}, { laeufe: [{ ...angehalten(), zustand: 'laeuft', ende: null }] as unknown as WerkstattDienst['laeufe'] }));
-    window.location.hash = `#/werkstatt?box=${REF}`;
-    render(<WerkstattPage />);
+    render(<BoxSeite box={REF} />);
     fireEvent.click(await screen.findByTestId('ws-loeschen-start'));
     const frage = screen.getByTestId('ws-loeschen-frage');
     expect(within(frage).getByTestId('ws-loeschen-mit')).toHaveTextContent('Mit ihr geht nur der Eintrag im Register.');
@@ -505,8 +549,7 @@ describe('Werkstatt: eine Box löschen (Fehlversuch)', () => {
   it('Abbrechen ruft nichts auf; ein 409 der API steht in der Rückfrage, die Seite bleibt', async () => {
     werkstattBoxen.mockResolvedValue([fehlversuch()]);
     werkstattBoxLoeschen.mockRejectedValue(new ApiError(409, `${REF} lässt sich nicht löschen: ein Kunde hat sie eingerichtet (Gerät).`));
-    window.location.hash = `#/werkstatt?box=${REF}`;
-    render(<WerkstattPage />);
+    render(<BoxSeite box={REF} />);
     fireEvent.click(await screen.findByTestId('ws-loeschen-start'));
     fireEvent.click(screen.getByTestId('ws-loeschen-nein'));
     expect(screen.queryByTestId('ws-loeschen-frage')).toBeNull();
@@ -526,8 +569,7 @@ describe('Werkstatt: eine Box löschen (Fehlversuch)', () => {
     ];
     for (const b of faelle) {
       werkstattBoxen.mockResolvedValue([b]);
-      window.location.hash = `#/werkstatt?box=${REF}`;
-      const { unmount } = render(<WerkstattPage />);
+      const { unmount } = render(<BoxSeite box={REF} />);
       await screen.findByTestId('ws-detail');
       expect(screen.queryByTestId('ws-loeschen')).toBeNull();
       unmount();
@@ -777,10 +819,9 @@ describe('Werkstatt: Ansichten des Dienstes vom 04.11.2026', () => {
   });
 
   it.each(ABLAUF)('Übersicht am Rechner mit gewählter Box: %s (Läufe %j)', async (name, laeufe) => {
-    window.location.hash = '#/werkstatt?box=edge-5t2dcy6';
     werkstattDienst.mockResolvedValue(ausZustand(name, laeufe));
     const fehler = vi.spyOn(console, 'error').mockImplementation(() => {});
-    render(<Fehlergrenze><WerkstattPage /></Fehlergrenze>);
+    render(<Fehlergrenze><BoxSeite box="edge-5t2dcy6" /></Fehlergrenze>);
     expect(await screen.findByTestId('ws-detail')).toBeInTheDocument();
     expect(screen.queryByText(FEHLER_IM_BEREICH)).toBeNull();
     expect(fehler).not.toHaveBeenCalled();

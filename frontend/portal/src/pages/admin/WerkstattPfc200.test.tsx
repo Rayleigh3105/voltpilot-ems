@@ -41,6 +41,7 @@ vi.mock('../../admin/adminApi', () => ({
 }));
 
 const { WerkstattPage } = await import('./WerkstattPage');
+const { BoxSeite } = await import('./werkstattBoxSeiteHarness');
 
 const contracts = resolve(__dirname, '../../../../../docs/contracts');
 /** Die Ansicht in jedem Zustand eines Laufs am PFC200, erzeugt aus dem Dienst selbst (TestAnsichtZustaendePFC200). */
@@ -353,7 +354,7 @@ describe('Werkstatt, PFC200: jeder Zustand des Dienstes', () => {
     expect(within(screen.getAllByTestId('wsb-software')[0]).getByTestId('wsb-soft-edge-industrie')).toHaveTextContent('✓ update-bereit');
     // Zur Seite der Box, wo der verschlüsselte Text steht.
     fireEvent.click(screen.getByTestId('wsb-zur-box'));
-    expect(window.location.hash).toBe(`#/werkstatt?box=${BOX}`);
+    expect(window.location.hash).toContain(`#/plattform/geraete/${BOX}/einrichtung`);
   });
 });
 
@@ -402,8 +403,7 @@ describe('Werkstatt, PFC200: Übersicht und Seite der Box', () => {
   });
 
   it('Seite der Box: Schild statt Druckdatei, Firmware nur gelesen, zwei Netze, jede Prüfung des PFC200 mit Beleg, drei Zugänge verschlüsselt', async () => {
-    window.location.hash = `#/werkstatt?box=${BOX}`;
-    render(<WerkstattPage />);
+    render(<BoxSeite box={BOX} />);
     const seite = await screen.findByTestId('ws-detail');
     expect(seite).toHaveTextContent('PFC200');
     expect(screen.getByTestId('ws-stand')).toHaveTextContent('abgenommen');
@@ -455,8 +455,7 @@ describe('Werkstatt, PFC200: Übersicht und Seite der Box', () => {
   it('ohne Abnahme erfindet die Seite nichts: Firmware, Netze und Prüfsummen bleiben leer', async () => {
     werkstattBoxen.mockResolvedValue([pfcBox({ abnahmen: [], lanNetz: null })]);
     werkstattFreigabenPfc200.mockResolvedValue([]);
-    window.location.hash = `#/werkstatt?box=${BOX}`;
-    render(<WerkstattPage />);
+    render(<BoxSeite box={BOX} />);
     await screen.findByTestId('ws-detail');
     for (const id of ['firmware', 'artikel', 'seriennummer', 'pruefsummen', 'freigabe', 'netz-x1', 'lan', 'tunnel', 'host']) {
       expect(screen.getByTestId(`ws-zeile-${id}`), id).toHaveTextContent('–');
