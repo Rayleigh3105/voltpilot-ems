@@ -271,7 +271,7 @@ describe('EdgeUpdatesPage', () => {
     // Stufe 1: der Knopf führt zur Box-Akte, nicht in einen Verteil-Dialog.
     fireEvent.click(within(light).getByRole('button', { name: 'Nachrüsten: so geht’s' }));
     expect(nav).toHaveBeenCalledWith(expect.objectContaining({
-      page: 'geraete-registry', geraeteAkte: { ref: 'edge-tgjn9gd', reiter: 'software', werkzeug: null },
+      page: 'geraete-registry', geraeteAkte: { ref: 'edge-tgjn9gd', reiter: 'software', werkzeug: null, von: 'software' },
     }));
     nav.mockClear();
 
@@ -298,7 +298,7 @@ describe('EdgeUpdatesPage', () => {
     fireEvent.click(within(kannNicht).getByRole('button', { name: 'Nachrüsten' }));
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Update verteilen · Edge Light' })).toBeNull());
     expect(nav).toHaveBeenCalledWith(expect.objectContaining({
-      page: 'geraete-registry', geraeteAkte: { ref: 'edge-tgjn9gd', reiter: 'software', werkzeug: null },
+      page: 'geraete-registry', geraeteAkte: { ref: 'edge-tgjn9gd', reiter: 'software', werkzeug: null, von: 'software' },
     }));
   });
 
@@ -459,7 +459,26 @@ describe('EdgeUpdatesPage', () => {
     // „Box ansehen" führt seit Scheibe S2 in die Geräteakte statt in ein Fenster.
     fireEvent.click(within(neu[0]).getByRole('button', { name: 'Box ansehen' }));
     expect(nav).toHaveBeenCalledWith(expect.objectContaining({
-      page: 'geraete-registry', geraeteAkte: { ref: 'edge-a1', reiter: 'software', werkzeug: null },
+      page: 'geraete-registry', geraeteAkte: { ref: 'edge-a1', reiter: 'software', werkzeug: null, von: 'software' },
+    }));
+  });
+
+  it('die Liste hat je Box eine Zeile mit ihrer Version; eine Zeile öffnet die Akte, Reiter Software', async () => {
+    const nav = vi.fn();
+    edgeUpdates.mockResolvedValue(mitStand(data(), {
+      d2: { stand: 'offline', lastSeenAt: vor(3 * 3600_000), fakten: fakten({ angenommen: 'wartet' }) },
+    }));
+    render(<EdgeUpdatesPage onNavigate={nav} />);
+    const liste = await screen.findByTestId('software-liste');
+    const zeilen = within(within(liste).getByTestId('software-boxen')).getAllByRole('row').slice(1);
+    // Jede Box steht genau einmal da: in der Tabelle oder in einer Gruppe der Boxen auf dem neuesten Stand.
+    const gruppenKoepfe = liste.querySelectorAll('[data-testid="software-rest"] .vp-gl-gruppenkopf i');
+    const inGruppenZahl = Array.from(gruppenKoepfe).reduce((n, i) => n + Number(i.textContent), 0);
+    expect(zeilen.length + inGruppenZahl).toBe(data().fleet.length);
+    fireEvent.click(zeilen[0]);
+    expect(nav).toHaveBeenCalledWith(expect.objectContaining({
+      page: 'geraete-registry',
+      geraeteAkte: expect.objectContaining({ ref: zeilen[0].getAttribute('data-box'), reiter: 'software', von: 'software' }),
     }));
   });
 

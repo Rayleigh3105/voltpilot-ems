@@ -13,6 +13,7 @@ import './BoxVersions.css';
 import { AdminPageHead } from './AdminPageHead';
 import { ReleaseSeite } from './ReleaseSeite';
 import { BrauchtDich, LinienKarten, UpdatesLage } from './GeraeteUpdates';
+import { SoftwareListe } from './SoftwareListe';
 import { VerteilDialog, type VerteilStart } from './VerteilDialog';
 import { ErstverbindungSchalter } from './ErstverbindungSchalter';
 import { OhneKundenkontoKarte } from './OhneKundenkontoKarte';
@@ -296,12 +297,12 @@ export function EdgeUpdatesPage({
   const oeffneBox = (deviceId: string) => {
     setActionError(null);
     const ref = data?.fleet.find((r) => r.deviceId === deviceId)?.externalRef;
-    if (ref && onNavigate) onNavigate(geraeteAkteRoute(ref, 'software'));
+    if (ref && onNavigate) onNavigate(geraeteAkteRoute(ref, 'software', null, 'software'));
   };
   /** Karte „Ohne Kundenkonto" (S2): die Box dort kennt der Admin schon an ihrer edge-Referenz, kein Umweg über eine Geräte-Kennung. */
   const oeffneOhneKonto = (edgeRef: string) => {
     setActionError(null);
-    if (onNavigate) onNavigate(geraeteAkteRoute(edgeRef, 'software'));
+    if (onNavigate) onNavigate(geraeteAkteRoute(edgeRef, 'software', null, 'software'));
   };
   // „Fortschritt" und „Älter": die Boxenliste wohnt seither in der Geräte-Liste (Chips „Update läuft"/„Älter").
   const fortschritt = (_art?: BoxArt | null) => onNavigate?.({ page: 'geraete-registry', siteId: null, sub: null });
@@ -402,6 +403,10 @@ export function EdgeUpdatesPage({
             onFernwartung={onNavigate ? () => onNavigate(pageRoute('fernwartung')) : undefined}
             onNachruesten={oeffneBox}
           />
+
+          {/* Je Box eine Zeile mit der Version, die sie meldet; eine Zeile öffnet ihre Akte, Reiter Software. */}
+          <SoftwareListe daten={data} jetzt={jetzt}
+            onOeffne={(ref) => { setActionError(null); onNavigate?.(geraeteAkteRoute(ref, 'software', null, 'software')); }} />
 
           {/* Der ruhige TOFU-Hinweis: zählt nur BELEGT offene Crossover; Stufe 1
               steht schon in „Braucht dich". Ein Gerät, das nichts meldet, wird
