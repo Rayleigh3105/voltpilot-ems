@@ -1,5 +1,5 @@
 -- =============================================================================
--- V20261222100000 - Die Verdrahtung gehoert zur WALLBOX, nicht zur Kennung
+-- V20261222100100 - Die Verdrahtung gehoert zur WALLBOX, nicht zur Kennung
 -- (Audit VOE-258 S1).
 -- -----------------------------------------------------------------------------
 -- ocpp_control.electrical ist je Kennung geschluesselt. Wer eine Saeule
