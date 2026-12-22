@@ -45,7 +45,9 @@ export function FernwartungTechnikerListe({ techniker, uebersicht, jetzt, busy, 
               dritte={t.sshFingerabdruck
                 ? { titel: t.sshFingerabdruck, sub: t.sshBits ? `RSA ${t.sshBits}` : undefined }
                 : { titel: 'keiner', sub: 'Fenster öffnen nur den Netzweg' }}
-              vierte={{ titel: h.text, sub: h.fall === 'unbekannt' ? h.titel : undefined, warnt: h.fall === 'unbekannt' }}
+              vierte={{ titel: h.text, hinweis: h.titel,
+                sub: h.fall === 'unbekannt' ? h.titel : h.fall === 'noch_nie' ? 'Schlüssel prüfen' : undefined,
+                warnt: h.fall !== 'gemeldet' }}
               daten={{ 'data-zugang': t.id, 'data-fall': h.fall }} />
           );
         })}
@@ -54,6 +56,9 @@ export function FernwartungTechnikerListe({ techniker, uebersicht, jetzt, busy, 
         <Modal open onClose={() => setOffenId(null)} title={`Zugang · ${offen.name}`}>
           <div className="vp-fw-zugang" data-testid="fw-zugang">
             <p style={{ margin: '0 0 12px' }}>{offen.adresse} · {offen.status}{offen.notiz ? ` · ${offen.notiz}` : ''}</p>
+            <p data-testid="fw-zugang-handshake" data-fall={technikerHandshake(offen, uebersicht, jetzt).fall} style={{ margin: '0 0 12px' }}>
+              Letzter Handshake: {technikerHandshake(offen, uebersicht, jetzt).text}. {technikerHandshake(offen, uebersicht, jetzt).titel}
+            </p>
             {/* In der Zeile kürzt die Spalte den Fingerabdruck am Telefon; hier steht er ganz. */}
             {offen.sshFingerabdruck && (
               <p className="vp-fw-fingerabdruck" style={{ margin: '0 0 12px', overflowWrap: 'anywhere' }}>{offen.sshFingerabdruck}{offen.sshBits ? ` (RSA ${offen.sshBits})` : ''}</p>

@@ -41,7 +41,9 @@ test('Updates: Lage, Linien und Braucht dich - „Box ansehen" führt in die Ger
   // Die Boxenliste entfällt hier (§4.3, S2): „Box ansehen" führt direkt in die Geräteakte dieser Box, nie in ein Fenster.
   await aufgaben.nth(0).getByRole('button', { name: 'Box ansehen' }).click();
   await expect(page.getByTestId('akte-zustand')).toBeVisible();
-  await expect(page.getByRole('heading', { level: 1, name: 'Gewerbepark West' })).toBeVisible();
+  // Die Akte nennt den Kunden als Titel, die Anlage steht darunter.
+  await expect(page.getByRole('heading', { level: 1, name: 'Muster Solar GmbH' })).toBeVisible();
+  await expect(page.locator('.vp-akte-kennung').getByText('Gewerbepark West')).toBeVisible();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   expect(errors).toEqual([]);
 });
@@ -55,7 +57,9 @@ test('Box-Art: Stufe 1 - „Nachrüsten" führt in die Geräteakte statt in ein 
   await expect(light).toContainText('1 nur von Hand (Stufe 1)');
   await expect(light.getByRole('button', { name: 'Verteilen …' })).toHaveCount(0);
   await light.getByRole('button', { name: 'Nachrüsten: so geht’s' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Kleingarten Ostend' })).toBeVisible();
+  // Die Akte nennt den Kunden als Titel, die Anlage steht darunter.
+  await expect(page.getByRole('heading', { level: 1, name: 'Familie Beispiel' })).toBeVisible();
+  await expect(page.locator('.vp-akte-kennung').getByText('Kleingarten Ostend')).toBeVisible();
   await expect(page.getByTestId('akte-reiter').getByRole('tab', { name: 'Software' })).toHaveAttribute('aria-selected', 'true');
   expect(errors).toEqual([]);
 });
@@ -119,11 +123,14 @@ test('Release-Seite: Inhalt, was neu ist, wo es läuft, wann verteilt - von dort
   }
   // Von der Release-Seite führt eine Box seit S2 direkt in ihre Geräteakte, nie in ein zweites Fenster.
   await seite.getByRole('button', { name: 'Solarpark Sonnenhof' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Solarpark Sonnenhof' })).toBeVisible();
+  // Die Akte nennt den Kunden als Titel, die Anlage steht darunter.
+  await expect(page.getByRole('heading', { level: 1, name: 'Stadtwerke Musterstadt' })).toBeVisible();
+  await expect(page.locator('.vp-akte-kennung').getByText('Solarpark Sonnenhof')).toBeVisible();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   // … und zum Verteilen (zurück auf der Software-Seite).
   await page.getByRole('button', { name: 'Plattform', exact: true }).click();
   await page.getByRole('tab', { name: 'Software', exact: true }).click();
+  await gruppenOeffnen(page);
   await page.getByTestId('linie-light').getByTestId('linie-neuestes').click();
   const light = page.getByRole('dialog', { name: 'edge-light-2026.09.12' });
   await expect(light.getByTestId('release-inhalt')).toContainText('Mango');
@@ -176,7 +183,7 @@ test('Je Software-Linie eine Karte: nebeneinander am Rechner, untereinander am T
 
 const oeffneListe = async (page: import('@playwright/test').Page) => {
   await page.goto('/e2e/box-updates.html');
-  await page.getByRole('button', { name: 'Geräte', exact: true }).click();
+  await page.getByRole('button', { name: 'Geräte', exact: true }).first().click();
   const liste = page.getByTestId('geraete-liste');
   await expect(liste).toBeVisible();
   return liste;
@@ -205,7 +212,9 @@ test('Geräte-Liste: Boxen beim Kunden mit Benutzer, Werkstatt-Eintrag Pflicht, 
   expect(hoehen[0], `Zeilenhöhen ${hoehen}`).toBeLessThanOrEqual(64);
 
   await liste.getByRole('button', { name: 'Geräteakte öffnen für VP-BOX-1001' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Solarpark Sonnenhof' })).toBeVisible();
+  // Die Akte nennt den Kunden als Titel, die Anlage steht darunter.
+  await expect(page.getByRole('heading', { level: 1, name: 'Stadtwerke Musterstadt' })).toBeVisible();
+  await expect(page.locator('.vp-akte-kennung').getByText('Solarpark Sonnenhof')).toBeVisible();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   expect(errors).toEqual([]);
 });
@@ -230,13 +239,13 @@ test('Geräte-Liste: Zähl-Felder, Suche und alte ?filter=-Links', async ({ page
   // Die Bühne routet nicht über die Adresse; die Liste liest sie beim Einhängen.
   await page.goto('/e2e/box-updates.html');
   await page.evaluate(() => { window.location.hash = '#/plattform/geraete?filter=werkstatt'; });
-  await page.getByRole('button', { name: 'Geräte', exact: true }).click();
+  await page.getByRole('button', { name: 'Geräte', exact: true }).first().click();
   await expect(page.locator('[data-gruppe="werkstatt"] [aria-expanded="true"]')).toBeVisible();
 
   // Mit dem Werkzeug-Hinweis über der Liste klebt die Kachelreihe nicht am Hinweis (Abstand wie darüber, 16 px).
   await page.goto('/e2e/box-updates.html');
   await page.evaluate(() => { window.location.hash = '#/plattform/geraete?werkzeug=flows'; });
-  await page.getByRole('button', { name: 'Geräte', exact: true }).click();
+  await page.getByRole('button', { name: 'Geräte', exact: true }).first().click();
   const hinweis = page.getByTestId('geraete-liste-werkzeug');
   await expect(hinweis).toBeVisible();
   const luecke = await page.evaluate(() => {
@@ -369,7 +378,7 @@ test('Geräte-Liste und Akte: Herkunft je Box, nie ein erfundener Tippfehler-Ver
   const rest = page.getByTestId('geraete-rest');
   await rest.getByRole('button', { name: /Unbekannte Anmeldungen/ }).click();
   const oeffne = async (ref: string) => {
-    await page.getByRole('button', { name: 'Geräte', exact: true }).click();
+    await page.getByRole('button', { name: 'Geräte', exact: true }).first().click();
     const gruppe = rest.getByRole('button', { name: /Unbekannte Anmeldungen/ });
     if ((await gruppe.getAttribute('aria-expanded')) !== 'true') await gruppe.click();
     await rest.locator('li').filter({ hasText: ref }).getByRole('button', { name: /Geräteakte öffnen/ }).click();
@@ -385,12 +394,12 @@ test('Geräte-Liste und Akte: Herkunft je Box, nie ein erfundener Tippfehler-Ver
   await expect(page.getByText('Tippfehler')).toHaveCount(0);
 
   // Selbst angemeldet: nicht im Register, keine Abnahme.
-  await page.getByRole('button', { name: 'Geräte', exact: true }).click();
+  await page.getByRole('button', { name: 'Geräte', exact: true }).first().click();
   await oeffne('edge-xyz234q');
   await expect(page.getByText('Selbst angemeldet')).toBeVisible();
 
   // Kundenbox nur im Register, ohne Abnahme: „Aus der Werkstatt" ohne Datum, nie „Selbst angemeldet".
-  await page.getByRole('button', { name: 'Geräte', exact: true }).click();
+  await page.getByRole('button', { name: 'Geräte', exact: true }).first().click();
   await liste.locator('tbody tr').filter({ hasText: 'edge-m4ng0q1' }).getByRole('button', { name: /Geräteakte öffnen/ }).click();
   await expect(page.getByText('Aus der Werkstatt', { exact: true })).toBeVisible();
   await expect(page.getByText('Selbst angemeldet')).toHaveCount(0);
@@ -409,20 +418,20 @@ test('Geräteakte: Kopf mit Zustand, fünf Reiter, Fernwartung inline - ohne Üb
   // Aufklapper) - ohne das setzt `mobile-webkit`s Standard-Ansicht (390 px) sie zu.
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/e2e/box-updates.html#');
-  await page.getByRole('button', { name: 'Geräte', exact: true }).click();
+  await page.getByRole('button', { name: 'Geräte', exact: true }).first().click();
   await page.getByTestId('geraete-liste').getByRole('button', { name: /Geräteakte öffnen für VP-BOX-1001/ }).click();
 
   await expect(page.getByTestId('akte-zustand')).toContainText('Verbunden');
   const tabs = page.getByTestId('akte-reiter');
   await expect(tabs).toContainText('Überblick');
   await expect(tabs).toContainText('Software');
-  await expect(tabs).toContainText('Verbindung');
+  await expect(tabs).toContainText('Fernwartung');
   await expect(tabs).toContainText('Anlage');
   await expect(tabs).toContainText('Einrichtung');
   await expect(tabs).toContainText('Verlauf');
 
-  // Verbindung: die Fernwartungs-Karte EINER Box inline, kein zweites Fenster.
-  await tabs.getByRole('tab', { name: 'Verbindung' }).click();
+  // Fernwartung: die Fernwartungs-Karte EINER Box inline, kein zweites Fenster.
+  await tabs.getByRole('tab', { name: 'Fernwartung' }).click();
   await expect(page.getByTestId('fw-karte')).toBeVisible();
   await expect(page.getByTestId('fw-karte')).toContainText('Tunnel 10.90.4.12');
 
@@ -448,7 +457,7 @@ test('Geräteakte: Kopf mit Zustand, fünf Reiter, Fernwartung inline - ohne Üb
 test('Geräteakte am Telefon: Überblick einer nicht verbundenen Box bleibt unter dem Wort-Budget', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/e2e/box-updates.html');
-  await page.getByRole('button', { name: 'Geräte', exact: true }).click();
+  await page.getByRole('button', { name: 'Geräte', exact: true }).first().click();
   await page.getByRole('button', { name: /Vorab registriert/ }).click();
   await page.getByRole('button', { name: 'Geräteakte öffnen für VP-5566-ZQTF' }).click();
   await expect(page.getByTestId('akte-zustand')).toContainText('Noch nicht verbunden');
@@ -471,7 +480,7 @@ test('Geräteakte: alle fünf Zustände nach §5.3 plus der L2-Sonderfall, ohne 
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
   const zumZustand = async (box: string) => {
-    await page.getByRole('button', { name: 'Geräte', exact: true }).click();
+    await page.getByRole('button', { name: 'Geräte', exact: true }).first().click();
     await page.getByTestId('geraete-liste').locator('tbody tr').filter({ hasText: box }).first().getByRole('button', { name: /Geräteakte öffnen/ }).click();
   };
 

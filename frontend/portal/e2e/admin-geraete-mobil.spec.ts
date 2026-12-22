@@ -87,9 +87,10 @@ test('390 px: Fernwartung - Boxen und Zugänge als kompakte Zeilen, Zustand nebe
     expect(z.hoehe, `${z.text}: unter 330 px (vorher ~ 480 px)`).toBeLessThan(330);
   }
   const kim = zugaenge.locator('tr', { hasText: 'Kim (Tablet)' });
-  // Der Handshake steht in der Zeile selbst, nicht erst beim Darüberfahren.
-  await expect(kim).toHaveAttribute('data-fall', /.+/);
-  await expect(kim.locator('td').nth(3)).toBeVisible();
+  // Am Telefon trägt die Zeile die vierte Angabe nicht (wie die Geräte-Liste); der Handshake steht im Fenster des Zugangs.
+  await kim.click();
+  await expect(page.getByTestId('fw-zugang-handshake')).toContainText('noch nie');
+  await page.keyboard.press('Escape');
   for (const z of await zeilenHoehen(page, 'fw-boxen')) {
     expect(z.hoehe, `${z.text}: Box-Zeile unter 440 px (mit zwei offenen Fenstern)`).toBeLessThan(440);
   }

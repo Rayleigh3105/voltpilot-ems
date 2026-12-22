@@ -92,6 +92,21 @@ let boxen: FernwartungBox[] = [
   { id: 'b3', edgeRef: 'edge-q2w3e4r', publicKey: 'Rs0dJ9n7J1n0mF1pY8h2K3v6xQ9wZ5cB7tA4uE2iO0k=', publicKeyKurz: 'Rs0dJ9n7…iO0k=',
     adresse: '10.10.16.4', status: 'gesperrt', notiz: null, angelegtAm: iso(-7_200_000), geaendertAm: iso(-1_800_000),
     siteId: 's3', siteName: 'Gewerbepark West', tenantId: 'k3', tenantName: 'Muster Solar GmbH', laufendeFenster: [] },
+  // Ein abgebrochener Lauf desselben Geräts wie edge-k7m2xq3 (siehe `register`): steht unter „Abgebrochene Läufe“.
+  { id: 'b4', edgeRef: 'edge-awkky2d', publicKey: 'Tq7mN1v3B5x9Zc2Lk8Hd4Jf6Gs0Pw1Ye3Ra5Uo7Ii9k=', publicKeyKurz: 'Tq7mN1v3…Ii9k=',
+    adresse: '10.10.16.5', status: 'aktiv', notiz: null, angelegtAm: iso(-9_000_000), geaendertAm: iso(-9_000_000),
+    siteId: null, siteName: null, tenantId: null, tenantName: null, laufendeFenster: [] },
+];
+// Das Werkstatt-Register, soweit die Fernwartung es liest: wer beim Kunden steht und welcher Lauf ersetzt ist.
+const regBox = (edgeRef: string, over: Record<string, unknown>) => ({
+  id: `w-${edgeRef}`, edgeRef, boxArt: 'edge-light', lanNetz: null, schritte: {}, notiz: null, angelegtAm: iso(-90_000_000),
+  angelegtVon: 'alex', geaendertAm: iso(-90_000_000), abnahmen: [], kunde: null, abgeloestDurch: null, ...over,
+});
+const register = [
+  regBox('edge-zay5sdd', { kunde: { mandant: 'Familie Beispiel', anlage: 'Hof Lindenallee', seit: iso(-80_000_000) } }),
+  regBox('edge-k7m2xq3', {}),
+  regBox('edge-awkky2d', { abgeloestDurch: 'edge-k7m2xq3' }),
+  regBox('edge-45gz7da', { kunde: { mandant: 'Familie Muster', anlage: 'Haus am See', seit: iso(-70_000_000) } }),
 ];
 let protokoll: FernwartungProtokollEintrag[] = [
   { id: 'p2', zeit: iso(-600_000), akteur: 'alex', aktion: 'fenster_geoeffnet', edgeRef: 'edge-zay5sdd', technikerId: 't1',
@@ -258,6 +273,7 @@ Object.assign(adminApi, {
     stand: new Date().toISOString(),
   }),
   fernwartungBoxen: async () => mitRueckmeldung(boxen),
+  werkstattBoxen: async () => register,
   fernwartungBox: async (ref: string) => {
     const b = mitRueckmeldung(boxen).find((x) => x.edgeRef === ref);
     if (!b) throw new ApiError(404, `Für ${ref} ist kein Tunnel-Schlüssel hinterlegt.`);

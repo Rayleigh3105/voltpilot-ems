@@ -193,16 +193,19 @@ EINE Fläche (`pages/admin/EdgeUpdatesPage.tsx`, Bausteine in
 `pages/admin/GeraeteUpdates.tsx` über der reinen `src/geraeteUpdates.ts`, seit
 Geräte & Updates G5): oben EIN Lage-Satz (das Dringendste zuerst: Fehler >
 Zurückhalten > wartende Anfrage offline > Update läuft > Stufe 1 > älter > alles
-aktuell), dann je Linie eine Karte (Docker-Box, Edge Light) mit ihrem neuesten
+aktuell), dann die Liste „Boxen und ihre Version" (`SoftwareListe`: eine Zeile je Box,
+Verbindung aus `lastSeenAt` (`boxVerbindung`, dieselbe Regel wie die Registrierung; fehlt das
+Feld, „Verbindung unbekannt"), laufender Stand, Anfrage (Ziel) und die drei
+Schritte angefragt · angenommen · bestätigt aus `fakten`; die Zeile öffnet die Akte),
+darunter „Braucht dich" (Box, Grund, nächster Schritt) und zuletzt eingeklappte Gruppen
+(`Gruppe` in `EdgeUpdatesPage.tsx`): Software-Linien (je Linie eine Karte, Docker-Box, Edge Light, mit ihrem neuesten
 Release, „für welche Geräte gebaut" (Docker aus dem Bau, Edge Light aus der
 Release-Seite mit ✓ je Programm im Portal), Flottenbalken aus `stand`,
 Versionsleiter aus `lines[].versions` und genau EINEM Hauptknopf
 (`Verteilen …` · `Fortschritt` · `Nachrüsten: so geht's` · `Alle aktuell`);
-„Releases (n)" öffnet die Releases DIESER Linie. Darunter „Braucht dich" (Box,
-Grund, nächster Schritt) und die Boxen nach Linie mit Verbindung aus
-`lastSeenAt` (`boxVerbindung`, dieselbe Regel wie die Registrierung; fehlt das
-Feld, „Verbindung unbekannt"), laufendem Stand, Anfrage (Ziel) und den drei
-Schritten angefragt · angenommen · bestätigt aus `fakten`. Fehlt `stand` (älterer
+„Releases (n)" öffnet die Releases DIESER Linie), Ohne Kundenkonto,
+Automatik beim ersten Verbinden und Verlauf. Die Gruppen hängen ihren Inhalt erst beim
+Aufklappen ein. Fehlt `stand` (älterer
 Server), steht eine Box „ohne Stand", nie „neuestes".
 
 Verteilt wird weiter in EINEM Schritt, seit G6 im Dialog „Update verteilen ·

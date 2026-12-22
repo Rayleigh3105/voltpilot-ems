@@ -76,6 +76,8 @@ export interface ListenZelle {
   sub?: ReactNode;
   /** Der zweite Wert ist ein Hinweis. */
   warnt?: boolean;
+  /** Der genaue Wert beim Darüberfahren (etwa die volle Zeit), wenn die Zelle ihn kürzt. */
+  hinweis?: string;
 }
 
 export interface ListenStatus {
@@ -152,7 +154,7 @@ export function ListenZeile({ onOpen, ariaLabel, status, haupt, zweite, dritte, 
         )}
       </td>
       <td className="vp-gl-software" data-label="Vierte">
-        <b className="leicht vp-gl-text">{vierte?.titel ?? ''}</b>
+        <b className="leicht vp-gl-text" title={vierte?.hinweis}>{vierte?.titel ?? ''}</b>
         {vierte?.sub && <em className={vierte.warnt ? 'warn' : undefined}>{vierte.sub}</em>}
       </td>
       <td className="vp-gl-pfeil">

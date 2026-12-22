@@ -59,7 +59,9 @@ test('Fernwartung: Lage, Sperrgründe und Fenster öffnen auf jeder Bildschirmgr
   await expect(alexAktiv).toHaveAttribute('data-fall', 'gemeldet');
   await expect(alexAktiv).toBeVisible();
   await expect(alexAktiv).toContainText(/vor \d+ s/);
+  await expect(alexAktiv.locator('[title^="Letzter Handshake: "]')).toHaveAttribute('title', /^Letzter Handshake: \d{2}\.\d{2}\.\d{4}, \d{2}:\d{2}:\d{2}\./);
   await expect(zugaenge.locator('tr').filter({ hasText: 'Kim (Tablet)' })).toHaveAttribute('data-fall', 'noch_nie');
+  await expect(zugaenge.locator('tr').filter({ hasText: 'Kim (Tablet)' })).toContainText('Schlüssel prüfen');
   await expect(zugaenge.locator('tr').filter({ hasText: 'Werkstatt-Tablet' })).toHaveAttribute('data-fall', 'unbekannt');
 
   // Kein horizontaler Überlauf der Seite (Tabellen scrollen lokal).
@@ -72,6 +74,30 @@ test('Fernwartung: Lage, Sperrgründe und Fenster öffnen auf jeder Bildschirmgr
 // Tunnel-Gesundheit ehrlich melden (Seegmüller edge-cyhchfr, 07.12.2026): Handshake und Keepalive
 // laufen, die Box fragt aber seit 20 h nicht mehr nach Schlüsseln, und sie selbst meldet keine
 // Antwort des Wartungsservers. Das ist eine Warnung mit seit und Grund - nie „verbunden" in Grün.
+test('Fernwartung: Gruppen aus dem Werkstatt-Register, letztes Fenster und ein Zugang öffnet sein Fenster', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto('/e2e/fernwartung.html');
+  const rest = page.getByTestId('fw-rest');
+  // Der abgebrochene Lauf steht nur in seiner Gruppe, nicht unter „Ohne Kunde“.
+  await rest.getByRole('button', { name: /^Abgebrochene Läufe/ }).click();
+  await expect(rest).toContainText('ersetzt durch edge-k7m2xq3');
+  await rest.getByRole('button', { name: /^Ohne Kunde/ }).click();
+  await expect(rest.getByLabel('Geräteakte öffnen für edge-awkky2d')).toHaveCount(1);
+  await rest.getByRole('button', { name: /^Beim Kunden, ohne Tunnel/ }).click();
+  await expect(rest.getByLabel('Geräteakte öffnen für edge-45gz7da')).toBeVisible();
+  // Das letzte Fenster steht neben der Box, die ein Fenster hatte, aber keins offen hat.
+  await expect(page.getByTestId('fw-boxen')).toContainText('Letztes Fenster');
+  // Ein Zugang öffnet sein Fenster mit Handshake und Handlungen.
+  await page.getByTestId('fw-techniker').locator('tr').filter({ hasText: 'Kim (Tablet)' }).click();
+  const zugang = page.getByTestId('fw-zugang');
+  await expect(zugang.getByRole('button', { name: 'Sperren' })).toBeVisible();
+  await expect(page.getByTestId('fw-zugang-handshake')).toContainText('noch nie');
+  const ueberlauf = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(ueberlauf).toBeLessThanOrEqual(0);
+  expect(errors).toEqual([]);
+});
+
 test('Fernwartung: ein gestörter Wartungszugang ist eine Warnung mit seit und Grund', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));

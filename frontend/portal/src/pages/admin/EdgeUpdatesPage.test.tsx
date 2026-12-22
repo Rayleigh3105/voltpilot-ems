@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { ReactElement } from 'react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { EdgeUpdates, FleetRow, UpdateFakten } from '../../adminEdgeUpdates';
 import type { Fernlauf, FernlaufStand, NachtlaufSchalter } from '../../werkstattFernlauf';
 
@@ -10,6 +10,8 @@ import type { Fernlauf, FernlaufStand, NachtlaufSchalter } from '../../werkstatt
  */
 // Ein Beobachter zur Zeit: zwei würden dieselbe Gruppe zweimal anklicken und sie wieder zuklappen.
 let beobachter: MutationObserver | null = null;
+
+afterEach(() => { beobachter?.disconnect(); beobachter = null; });
 
 async function renderSeite(el: ReactElement) {
   const r = render(el);
@@ -212,6 +214,22 @@ describe('EdgeUpdatesPage', () => {
     await waitFor(() => expect(edgeUpdates.mock.calls.length).toBeGreaterThan(vorher));
   });
 
+  // Die Wahl des Captains (VOE-206): die Gruppen unter der Liste starten eingeklappt und hängen nichts ein.
+  it('die Gruppen unter der Liste starten eingeklappt: Linien, Automatik, Verlauf - ihr Inhalt ist nicht eingehängt', async () => {
+    render(<EdgeUpdatesPage />);
+    const gruppen = await screen.findByTestId('sw-gruppen');
+    const koepfe = within(gruppen).getAllByRole('button', { expanded: false });
+    expect(koepfe.map((k) => k.textContent)).toEqual(expect.arrayContaining([
+      expect.stringMatching(/^Software-Linien/), expect.stringMatching(/^Automatik beim ersten Verbinden/), expect.stringMatching(/^Verlauf/),
+    ]));
+    expect(within(gruppen).queryAllByRole('button', { expanded: true })).toHaveLength(0);
+    expect(screen.queryByTestId('journal')).toBeNull();
+    expect(screen.queryByTestId('linie-light')).toBeNull();
+    expect(screen.queryByTestId('erstverbindung-schalter')).toBeNull();
+    fireEvent.click(koepfe.find((k) => /^Verlauf/.test(k.textContent ?? ''))!);
+    expect(screen.getByTestId('journal')).toBeInTheDocument();
+  });
+
   it('zeigt Lage, Linien und den Verlauf - der Lauf steht in der Linien-Karte, nicht darunter (G6)', async () => {
     await renderSeite(<EdgeUpdatesPage />);
     expect(await screen.findByTestId('lage')).toBeInTheDocument();
@@ -220,8 +238,6 @@ describe('EdgeUpdatesPage', () => {
     expect(screen.queryByTestId('box-versions')).toBeNull();
     expect(screen.queryByTestId('rollout-card')).toBeNull();
     expect(screen.getByTestId('journal')).toBeInTheDocument();
-    // Die Gruppen unter der Liste starten eingeklappt; renderSeite klappt sie für die Tests auf.
-    expect(screen.getByRole('button', { name: /^Verlauf/ })).toHaveAttribute('aria-expanded', 'true');
     // Die Online-Uhr kommt mit der Flotte (G2) - kein zweiter Abruf des Inventars.
     expect(listDevices).not.toHaveBeenCalled();
   });

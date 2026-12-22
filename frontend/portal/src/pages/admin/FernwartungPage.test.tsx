@@ -622,6 +622,12 @@ describe('FernwartungPage', () => {
     const zeilen = Array.from(tabelle.querySelectorAll<HTMLElement>('[data-zugang]'));
     expect(zeilen.map((z) => z.getAttribute('data-fall'))).toEqual(['gemeldet', 'noch_nie', 'unbekannt']);
     expect(zeilen[0]).toHaveTextContent(/vor 4[6-9] s/);
+    // Die genaue Zeit steht beim Darüberfahren; „noch nie“ warnt und nennt den Weg, den Schlüssel zu prüfen.
+    expect(zeilen[0].querySelector('[title^="Letzter Handshake: "]')?.getAttribute('title')).toMatch(/^Letzter Handshake: \d{2}\.\d{2}\.\d{4}, \d{2}:\d{2}:\d{2}\./);
+    expect(zeilen[1]).toHaveTextContent('Schlüssel prüfen');
+    expect(zeilen[1].querySelector('em.warn')).not.toBeNull();
+    fireEvent.click(zeilen[1]);
+    expect(await screen.findByTestId('fw-zugang-handshake')).toHaveTextContent(/WireGuard-App/);
     expect(zeilen[1]).toHaveTextContent('noch nie');
     expect(zeilen[2]).toHaveTextContent('unbekannt');
     // Die Erklärung steht in der Zeile, wenn der Handshake unbekannt ist (keine Maus nötig, am Handy sichtbar).
