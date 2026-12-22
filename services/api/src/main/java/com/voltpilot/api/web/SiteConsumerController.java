@@ -78,6 +78,7 @@ public class SiteConsumerController {
     private final ConsumerOverrideRepository overrides;
     private final com.voltpilot.api.consumers.IoModuleSwitchService ioSwitch;
     private final RechtPruefung recht;
+    private final com.voltpilot.api.consumers.StufenVerlaufLeser stufenVerlauf;
 
     public SiteConsumerController(Geltungsbereich geltungsbereich, ConsumerService consumers,
             ConsumerScheduleRepository consumerSchedules,
@@ -85,7 +86,9 @@ public class SiteConsumerController {
             ConsumerPolicyActivationService activation, ConsumerFulfillmentReader fulfillment,
             ConsumerDeviationReader deviation, ConsumerOverrideService overrideService,
             ConsumerOverrideRepository overrides,
-            com.voltpilot.api.consumers.IoModuleSwitchService ioSwitch, RechtPruefung recht) {
+            com.voltpilot.api.consumers.IoModuleSwitchService ioSwitch, RechtPruefung recht,
+            com.voltpilot.api.consumers.StufenVerlaufLeser stufenVerlauf) {
+        this.stufenVerlauf = stufenVerlauf;
         this.ioSwitch = ioSwitch;
         this.recht = recht;
         this.geltungsbereich = geltungsbereich;
@@ -292,6 +295,20 @@ public class SiteConsumerController {
         return runtimeStatus.forEntity(siteId, id)
                 .map(ResponseEntity::ok)
                 .orElseGet(() -> ResponseEntity.noContent().build());
+    }
+
+    /**
+     * Der Verlauf eines Heizstabs je Berliner Tag (Heizstab-Verlaufsseite): wann welche Phase bestätigt lief und
+     * warum, die Lücken der Box, die Ereignisse dazwischen und die Summen je Phase und Quelle. {@code tag} ist der
+     * letzte Tag des Fensters (Vorgabe heute), {@code tage} 1 oder 7. Wie die übrigen Verbraucher-Routen: ein
+     * fremder oder unbekannter Verbraucher ist 404, der Mandant kommt aus dem Token.
+     */
+    @GetMapping("/consumers/{id}/verlauf")
+    public com.voltpilot.api.web.dto.StufenVerlaufDto verlauf(@PathVariable UUID siteId, @PathVariable UUID id,
+            @org.springframework.web.bind.annotation.RequestParam(required = false) String tag,
+            @org.springframework.web.bind.annotation.RequestParam(required = false) Integer tage) {
+        requireSite(siteId);
+        return stufenVerlauf.lies(siteId, id, tag, tage);
     }
 
     // -- fulfilment ledger (Inkrement 5, §9.4 / §14.13) ----------------------

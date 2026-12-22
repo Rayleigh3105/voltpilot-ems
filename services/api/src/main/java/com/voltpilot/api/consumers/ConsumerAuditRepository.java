@@ -56,4 +56,22 @@ public class ConsumerAuditRepository {
                         rs.getObject("occurred_at", java.time.OffsetDateTime.class).toInstant()),
                 siteId, entityId, limit);
     }
+
+    /** Die Einträge eines Verbrauchers im Fenster {@code [von, bis)}, älteste zuerst. */
+    public List<AuditRow> imFenster(UUID siteId, UUID entityId, Instant von, Instant bis) {
+        return jdbc.query(
+                "SELECT id, entity_id, event_type, policy_id, policy_version, actor, detail, "
+                        + "occurred_at FROM consumer_audit_event "
+                        + "WHERE site_id = ? AND entity_id = ? AND occurred_at >= ? AND occurred_at < ? "
+                        + "ORDER BY occurred_at, id",
+                (rs, n) -> new AuditRow(rs.getLong("id"),
+                        rs.getObject("entity_id", UUID.class),
+                        rs.getString("event_type"),
+                        rs.getObject("policy_id", UUID.class),
+                        (Integer) rs.getObject("policy_version"),
+                        rs.getString("actor"),
+                        rs.getString("detail"),
+                        rs.getObject("occurred_at", java.time.OffsetDateTime.class).toInstant()),
+                siteId, entityId, java.sql.Timestamp.from(von), java.sql.Timestamp.from(bis));
+    }
 }

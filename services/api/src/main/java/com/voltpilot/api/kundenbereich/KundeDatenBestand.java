@@ -69,6 +69,7 @@ public final class KundeDatenBestand {
         m.put("befehle", List.of("device_command_log", "device_command_recording", "register_write_event",
                 "ocpp_action", "ocpp_action_intent", "ocpp_action_audit", "erzeuger_vorgabe_lauf",
                 "erzeuger_vorgabe_luecke", "rule_event", "rule_event_recording", "consumer_audit_event",
+                "consumer_stage_event",
                 "steuerlogik_protokoll", "steuerweg_schritt", "koppelbild_freigabe", "grenze_von_hand", "schaltspur",
                 // Fern-Neustart über die Cloud (V20261208220000): jeder Auftrag ist ein
                 // Befehls-Protokolleintrag (wer, wann, welche Box, was die Box quittierte) -

@@ -11922,6 +11922,32 @@ paths:
         "204": { description: No reported state yet ("Zustand nicht bestätigt"). }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { description: Site not found for this tenant. }
+  /api/v1/sites/{siteId}/consumers/{id}/verlauf:
+    get:
+      tags: [consumer]
+      summary: Der Verlauf der Ausgänge eines Heizstabs (ein Berliner Tag oder 7 Tage).
+      description: >
+        Abschnitte je Phase, Box-Lücken, Ereignisse (Handeingriff, Pause,
+        Einstellungen, Befehle) und Summen je Phase und Quelle. Geschrieben
+        wird nur aus Wechseln im Herzschlag; der Verlauf beginnt am Tag der
+        Auslieferung. `tag` ist der letzte Tag des Fensters (Standard heute);
+        Tage sind Berliner Kalendertage, Intervalle minutengenau halboffen.
+        Die Summe des heutigen Tages gleicht `stufe_energie_kwh_heute`.
+        Aufbewahrung 90 Tage. Kein Heizstab oder fremde Anlage = 404.
+      parameters:
+        - { name: siteId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: tag, in: query, required: false, schema: { type: string, format: date } }
+        - { name: tage, in: query, required: false, schema: { type: integer, enum: [1, 7], default: 1 } }
+      responses:
+        "200":
+          description: Der Verlauf des Fensters.
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        "400": { description: "tage nicht 1 oder 7, ungültiges, künftiges oder über 90 Tage altes Datum." }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { description: Anlage oder Heizstab nicht gefunden. }
   /api/v1/sites/{siteId}/rule-events:
     get:
       tags: [rules]

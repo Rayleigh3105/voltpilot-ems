@@ -127,6 +127,21 @@ Ein Ladepunkt auf dem Anlagen-Standard `sofort` sagt „Lädt immer sofort voll�
 Nach „So laden“ zeigt die Karte drei Schritte: gesendet › Box hat übernommen › Wirkung gemessen.
 Den zweiten belegt das Echo der Bahn je Säule im Herzschlag ([Vertrag](contracts/ladepunkt-quelle-echo.md)), verglichen mit der Wahl je Säule; eine ältere Box ohne Echo bleibt „noch nicht bestätigt“.
 
+## Heizstab-Verlauf (Speicher und Route)
+
+Die API führt für jeden Heizstab, den VoltPilot schaltet, einen Verlauf der bestätigten Ausgänge (Phasen L1 bis L3) in `consumer_stage_event`.
+Geschrieben wird nur aus Wechseln im bestehenden Herzschlag-Strom (`StufenVerlaufSchreiber`, vom `ConsumerRuntimeStatusListener` aufgerufen, weil nur er den vorherigen Stand kennt); die Box ändert sich nicht.
+Der Verlauf beginnt am Tag der Auslieferung, es gibt keinen Nachtrag.
+Der Mandant kommt aus der Gerätezuordnung, nie aus der Nutzlast; die Tabelle steht unter RLS mit FORCE.
+Aufbewahrung: 90 Tage, je Verbraucher und Tag höchstens 1000 Zeilen (danach ein Vermerk `gedeckelt`).
+Eine Box-Lücke (über 60 Sekunden ohne Herzschlag) ist eine eigene Zeile; die Phasen sind dort unbekannt, nicht aus.
+Die Quelle (Sonne, Hand, Plan) folgt aus Zustand, Reason-Code und Regler-Code des Herzschlags; ohne Beleg bleibt sie leer.
+
+`GET /api/v1/sites/{siteId}/consumers/{id}/verlauf?tag=YYYY-MM-DD&tage=1|7` liefert Abschnitte, Lücken, Ereignisse (Handeingriff, Pause, Einstellungen aus `consumer_audit_event`, Befehlsprotokoll) und Summen je Phase und Quelle.
+`tag` ist der letzte Tag des Fensters; Tage sind Berliner Kalendertage (23 oder 25 Stunden an Umstelltagen), Intervalle sind minutengenau halboffen.
+Die Energie ist eine Rechnung: die Summe des heutigen Tages gleicht `stufe_energie_kwh_heute` des Herzschlags.
+Die Route nutzt denselben Site-Zaun wie `/consumers/{id}/status`; ein serverseitiges Paketgate gibt es für Verbraucherrouten noch nicht (VOE-161).
+
 ## Betrieb und Tests
 
 [Betriebshandbuch](verbrauchssteuerung-betrieb.md) für Flags, Freigabe und Rücknahme. Belege: API-`ConsumerApiTest`, Policy-Compiler-/Broker-Tests, Co-Solver-Szenarien, Edge-Arbitration-/Deadline-/Zyklenschutztests und Portal-Regeltests.

@@ -138,6 +138,14 @@ public class ConsumerRuntimeStatusListener extends Rueckmeldeweg {
         this.schaltSpur = schaltSpur;
     }
 
+    /** Der Stufen-Verlauf der Heizstäbe; optional aus demselben Grund wie die Schaltspur. */
+    private StufenVerlaufSchreiber stufenVerlauf;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void stufenVerlauf(StufenVerlaufSchreiber stufenVerlauf) {
+        this.stufenVerlauf = stufenVerlauf;
+    }
+
     @EventListener(ContextRefreshedEvent.class)
     public void start() {
         ensureConnected();
@@ -236,6 +244,10 @@ public class ConsumerRuntimeStatusListener extends Rueckmeldeweg {
             // zweimal zu speichern erzeugte zwei Wahrheiten ueber ein Ereignis
             // - die Seite verbindet stattdessen beide Stroeme.
             commandLog.ingestConsumers(siteId, deviceId, rows, reportedAt);
+            // Und den STUFEN-Verlauf der Heizstäbe: je Phase, nur die Wechsel (Heizstab-Verlaufsseite). Nie werfend.
+            if (stufenVerlauf != null) {
+                stufenVerlauf.ingest(siteId, deviceId, previous, rows, reportedAt);
+            }
             // Und die SCHALTSPUR offener Handeingriffe dieser Box (vp-schalten-3s): erster Herzschlag nach dem
             // Senden, gehalten, bestätigt - Zeitpunkt ist der EMPFANG hier, nicht die Uhr der Box. Nie werfend.
             if (schaltSpur != null) {

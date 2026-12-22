@@ -32,14 +32,26 @@ public class ConsumerRuntimeStatusRepository {
     public record Row(UUID entityId, String state, String reasonCode, Double actualKw,
             Boolean confirmed, Integer runtimeSecondsToday, Integer startsToday,
             HeizstabStufe.Stufe stufe, java.math.BigDecimal stufeEnergieKwhHeute, String reglerJson,
-            Instant reasonUntil) {
+            Instant reasonUntil, Instant reportedAt) {
+
+        /**
+         * Without the heartbeat time. {@code reportedAt} is only filled on the rows the wholesale delete hands back
+         * ({@link #replaceForDevice}): the previous heartbeat's time is what the Verlauf measures a box gap against.
+         */
+        public Row(UUID entityId, String state, String reasonCode, Double actualKw,
+                Boolean confirmed, Integer runtimeSecondsToday, Integer startsToday,
+                HeizstabStufe.Stufe stufe, java.math.BigDecimal stufeEnergieKwhHeute, String reglerJson,
+                Instant reasonUntil) {
+            this(entityId, state, reasonCode, actualKw, confirmed, runtimeSecondsToday, startsToday, stufe,
+                    stufeEnergieKwhHeute, reglerJson, reasonUntil, null);
+        }
 
         /** Without the end of a hold (vp-schalten-3s) - the shape before {@code reason_until}. */
         public Row(UUID entityId, String state, String reasonCode, Double actualKw,
                 Boolean confirmed, Integer runtimeSecondsToday, Integer startsToday,
                 HeizstabStufe.Stufe stufe, java.math.BigDecimal stufeEnergieKwhHeute, String reglerJson) {
             this(entityId, state, reasonCode, actualKw, confirmed, runtimeSecondsToday, startsToday, stufe,
-                    stufeEnergieKwhHeute, reglerJson, null);
+                    stufeEnergieKwhHeute, reglerJson, null, null);
         }
 
         /** Every consumer without stages - the shape before Heizstab V1. */
@@ -51,7 +63,7 @@ public class ConsumerRuntimeStatusRepository {
 
         Row mitEnergie(java.math.BigDecimal kwh) {
             return new Row(entityId, state, reasonCode, actualKw, confirmed, runtimeSecondsToday,
-                    startsToday, stufe, kwh, reglerJson, reasonUntil);
+                    startsToday, stufe, kwh, reglerJson, reasonUntil, reportedAt);
         }
     }
 
@@ -90,14 +102,15 @@ public class ConsumerRuntimeStatusRepository {
                 "DELETE FROM consumer_runtime_status WHERE device_id = ? "
                         + "RETURNING entity_id, state, reason_code, actual_kw, confirmed, "
                         + "runtime_seconds_today, starts_today, stufe_json::text AS stufe_json, "
-                        + "stufe_energie_kwh_heute, heizstab_json::text AS heizstab_json",
+                        + "stufe_energie_kwh_heute, heizstab_json::text AS heizstab_json, reported_at",
                 (rs, i) -> new Row(rs.getObject("entity_id", UUID.class), rs.getString("state"),
                         rs.getString("reason_code"), (Double) rs.getObject("actual_kw"),
                         (Boolean) rs.getObject("confirmed"),
                         (Integer) rs.getObject("runtime_seconds_today"),
                         (Integer) rs.getObject("starts_today"),
                         HeizstabStufe.ausJson(rs.getString("stufe_json")),
-                        rs.getBigDecimal("stufe_energie_kwh_heute"), rs.getString("heizstab_json")),
+                        rs.getBigDecimal("stufe_energie_kwh_heute"), rs.getString("heizstab_json"), null,
+                        rs.getTimestamp("reported_at") == null ? null : rs.getTimestamp("reported_at").toInstant()),
                 deviceId);
         java.util.Map<UUID, Row> vorher = new java.util.HashMap<>();
         previous.forEach(p -> vorher.put(p.entityId(), p));
