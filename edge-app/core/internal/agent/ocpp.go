@@ -92,6 +92,15 @@ type ocppRuntime struct {
 	// wake carries an out-of-band "re-decide now" from the telemetry path, so
 	// a building load step does not have to wait out a full tick.
 	wake chan struct{}
+	// pass is held for a whole ocppStep, from the snapshot to the last write.
+	// A pass reads the budget first and writes the stations afterwards, one
+	// round trip per plug; two passes that overlap can therefore let the one
+	// that decided on the OLDER budget write last. A budget that grew wakes no
+	// pass (BudgetTracker.ObserveM is urgent only for a drop), so that stale
+	// limit stands until a station event or the next tick. ocppLoop never
+	// overlaps itself; the agent tests drive passes from their own goroutine
+	// while the loop runs.
+	pass sync.Mutex
 
 	mu       sync.Mutex
 	settings lastmgmt.Settings
@@ -333,6 +342,8 @@ func (a *Agent) ocppStep(ctx context.Context) {
 	if rt == nil {
 		return
 	}
+	rt.pass.Lock()
+	defer rt.pass.Unlock()
 	now := time.Now().UTC()
 	snap := rt.srv.Snapshot()
 	set := rt.currentSettings()
