@@ -1,0 +1,61 @@
+# VORSCHLAG aus voltpilot-ems (Meldungen verlässlich, Teil 1) - gehoert nach gitops
+# hack/alert-tests/ueberwachung_test.yaml und in die PAIRS von hack/alert-tests/run.sh:
+#   "infra/monitoring/api/prometheusrule-ueberwachung.yaml|ueberwachung_test.yaml|ueberwachung_rules.yaml"
+# Im Anwendungsrepo faehrt ihn docs/bewertung/vorschlaege/gitops/pruefe.sh.
+#
+# Die Zeitreihe ist das Gauge der api: Sekunden seit dem letzten erfolgreichen Takt. Im Normalbetrieb
+# springt es alle 15 s auf 0 und waechst bis 15; steht der Lauf, waechst es jede Minute um 60.
+rule_files:
+  - ueberwachung_rules.yaml
+
+evaluation_interval: 1m
+
+tests:
+  # 1. Normalbetrieb und ein frischer Neustart (-1): keine Meldung.
+  - interval: 1m
+    name: "Takt laeuft alle 15 s, frischer Neustart -> keine Meldung"
+    input_series:
+      - series: 'voltpilot_ueberwachung_rueckstand_s{namespace="voltpilot",pod="api-0"}'
+        values: "10x30"
+      - series: 'voltpilot_ueberwachung_rueckstand_s{namespace="neu",pod="api-0"}'
+        values: "-1x30"
+    alert_rule_test:
+      - eval_time: 29m
+        alertname: VoltPilotUeberwachungHinterher
+        exp_alerts: []
+
+  # 2. Der Lauf steht: ab 60 s Rueckstand (zweite Minute) kommt die Meldung.
+  - interval: 1m
+    name: "Lauf steht -> Meldung ab 60 s Rueckstand"
+    input_series:
+      - series: 'voltpilot_ueberwachung_rueckstand_s{namespace="voltpilot",pod="api-0"}'
+        values: "5 65 125 185"
+    alert_rule_test:
+      - eval_time: 0m
+        alertname: VoltPilotUeberwachungHinterher
+        exp_alerts: []
+      - eval_time: 1m
+        alertname: VoltPilotUeberwachungHinterher
+        exp_alerts:
+          - exp_labels:
+              namespace: voltpilot
+              teil: ueberwachung
+              zustand: rueckstand
+              severity: critical
+            exp_annotations:
+              summary: "Der Überwachungslauf ist seit über 60 Sekunden ohne erfolgreichen Takt"
+              description: "Der letzte erfolgreiche Takt der Überwachung liegt 1m 5s zurück (Normal: unter 30 Sekunden). In dieser Zeit wird keine Meldung ausgelöst, erinnert oder an eine Vertretung weitergegeben."
+              massnahme: "Im Log der api nach „Überwachung: Takt“ suchen: ein einzelner Kundenbereich, der scheitert, steht dort mit seiner Kennung; ein ganzer Takt, der nicht mehr endet, deutet auf den Hintergrund-Pool der Datenbank (`hikaricp_connections_pending{pool=\"voltpilot-background-pool\"}`). Bleibt er voll, `voltpilot.ueberwachung.parallel` senken oder `DB_POOL_BACKGROUND_MAX_SIZE` heben."
+
+  # 3. Zwei Repliken, eine steht: keine Meldung, die andere hat frische Takte.
+  - interval: 1m
+    name: "eine Replik steht, die andere laeuft -> keine Meldung"
+    input_series:
+      - series: 'voltpilot_ueberwachung_rueckstand_s{namespace="voltpilot",pod="api-0"}'
+        values: "5 65 125 185"
+      - series: 'voltpilot_ueberwachung_rueckstand_s{namespace="voltpilot",pod="api-1"}'
+        values: "10x4"
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: VoltPilotUeberwachungHinterher
+        exp_alerts: []

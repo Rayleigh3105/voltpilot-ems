@@ -73,3 +73,15 @@ bash tools/backup/test-backup-metrics.sh        # der Export, offline
 ```
 
 Fehlt `promtool`, bricht `pruefe.sh` mit Exit 2 ab. Der Vorschlag ist dann nicht bewiesen.
+
+## Zweiter Vorschlag: `VoltPilotUeberwachungHinterher` (Meldungen verlässlich)
+
+Der Überwachungslauf der api prüft die Kundenbereiche in einem begrenzten Pool.
+Sein Messwert `voltpilot_ueberwachung_rueckstand_s` (Sekunden seit dem letzten erfolgreichen Takt, -1 vor dem ersten Takt) existiert in der api; die Regel alarmiert ab 60 Sekunden, bei mehreren Repliken erst, wenn keine mehr einen frischen Takt hat.
+
+| Datei | Ziel in gitops |
+|---|---|
+| [`infra/monitoring/api/prometheusrule-ueberwachung.yaml`](infra/monitoring/api/prometheusrule-ueberwachung.yaml) | neue Datei, in die Kustomization des Monitoring-Ordners aufnehmen |
+| [`hack/alert-tests/ueberwachung_test.yaml`](hack/alert-tests/ueberwachung_test.yaml) | neue Datei, Paar in `run.sh` ergänzen (Kopf der Testdatei) |
+
+`./pruefe.sh` beweist beide Vorschläge mit promtool. Eingespielt wird nur auf das Wort des Captains über gitops; dieses Repo ändert nichts an der Produktion.

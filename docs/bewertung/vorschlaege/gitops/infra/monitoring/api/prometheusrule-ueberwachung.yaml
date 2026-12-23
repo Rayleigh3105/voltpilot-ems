@@ -1,0 +1,46 @@
+# VORSCHLAG aus voltpilot-ems (Meldungen verlässlich, Teil 1) - gehoert nach gitops
+# infra/monitoring/api/prometheusrule-ueberwachung.yaml. Einbau: README.md daneben.
+#
+# Der Ueberwachungslauf der api (UeberwachungsLaeufer) prueft alle Kundenbereiche in einem
+# begrenzten Pool (voltpilot.ueberwachung.parallel, Vorgabe 3). Steht er oder kommt er nicht mehr
+# hinterher, geht keine Meldung hinaus - fuer niemanden. Der Messwert
+#
+#   voltpilot_ueberwachung_rueckstand_s   Sekunden seit dem letzten ERFOLGREICHEN Takt
+#
+# ist ein Gauge, das die api beim Scrapen ausrechnet (`now - letzter Takt`): steht der Lauf, waechst
+# der Wert weiter, ein stehendes Alter bliebe nicht stehen. Normal sind 15 s (Takt) plus Laufzeit.
+# -1 heisst: seit dem Start dieses Prozesses noch kein Takt - kein Befund, darum `> 60`.
+#
+# Mehrere Repliken melden jede ihren eigenen Stand; `min by (namespace)` alarmiert nur, wenn KEINE
+# Replik mehr einen frischen Takt hat (dasselbe Muster wie voltpilot_uems_laeufer_*).
+#
+# Schwelle: 60 s = vier verpasste Takte. Kein `for:` - der Wert IST schon eine Dauer.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: api-ueberwachung
+  labels:
+    app.kubernetes.io/name: api
+    app.kubernetes.io/component: alerting
+spec:
+  groups:
+    - name: api-ueberwachung
+      rules:
+        - alert: VoltPilotUeberwachungHinterher
+          expr: >-
+            min by (namespace) (voltpilot_ueberwachung_rueckstand_s) > 60
+          labels:
+            teil: ueberwachung
+            zustand: rueckstand
+            severity: critical
+          annotations:
+            summary: "Der Überwachungslauf ist seit über 60 Sekunden ohne erfolgreichen Takt"
+            description: >-
+              Der letzte erfolgreiche Takt der Überwachung liegt {{ $value | humanizeDuration }}
+              zurück (Normal: unter 30 Sekunden). In dieser Zeit wird keine Meldung ausgelöst,
+              erinnert oder an eine Vertretung weitergegeben.
+            massnahme: >-
+              Im Log der api nach „Überwachung: Takt“ suchen: ein einzelner Kundenbereich, der
+              scheitert, steht dort mit seiner Kennung; ein ganzer Takt, der nicht mehr endet, deutet
+              auf den Hintergrund-Pool der Datenbank (`hikaricp_connections_pending{pool="voltpilot-background-pool"}`).
+              Bleibt er voll, `voltpilot.ueberwachung.parallel` senken oder `DB_POOL_BACKGROUND_MAX_SIZE` heben.
