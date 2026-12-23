@@ -780,20 +780,24 @@ describe('Portal v3 M2 · Das Live-Cockpit einer migrierten Anlage', () => {
     }
   });
 
-  it('das Blatt eines Knotens führt in den Verlauf - ohne zweite Fläche im Cockpit', async () => {
+  // Captain-Meldung: „Verlauf ansehen“ im Speicher-Blatt landete auf dem Reiter Energie statt auf
+  // „Messwerte“ mit dem Ladestand ausgewählt.
+  it('das Blatt eines Knotens führt in den Verlauf seines Messwerts - ohne zweite Fläche im Cockpit', async () => {
     const opened: string[] = [];
+    window.location.hash = '';
     mockAdaptive(true, TOPO);
     mockSurface(MULTI);
     const { container } = renderSeite((sub) => opened.push(sub));
-    await waitFor(() => expect(container.querySelector('.vp-lp-k-grid')).toBeTruthy());
-    fireEvent.click(container.querySelector('.vp-lp-k-grid') as Element);
+    await waitFor(() => expect(container.querySelector('.vp-lp-batt')).toBeTruthy());
+    fireEvent.click(container.querySelector('.vp-lp-batt') as Element);
     const weiter = await waitFor(() => {
       const b = [...document.body.querySelectorAll('button')].find((x) => x.textContent?.includes('Verlauf ansehen'));
       expect(b).toBeTruthy();
       return b as HTMLButtonElement;
     });
     fireEvent.click(weiter);
-    expect(opened).toContain('messwerte');
+    expect(window.location.hash).toBe('#/anlage/s-1/einzelwerte?m=e-batt:soc_pct&z=tag');
+    expect(opened).toEqual([]);
   });
 
   it('V2: der Kopf einer Kachel öffnet ihre Seite über onOpenSub', async () => {

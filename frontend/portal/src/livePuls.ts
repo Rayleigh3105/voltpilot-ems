@@ -41,7 +41,7 @@ import {
   pvState,
   type LiveSnapshot,
 } from './live';
-import type { FlowMember, Role } from './topology';
+import { HOUSE_LOAD_TYPE, type FlowMember, type Role } from './topology';
 import { V1_ENTITY } from './verlaufEntity';
 
 /** Der Kopfhinweis des Boards — beide Zeitbezüge, eine Interaktion. */
@@ -212,6 +212,31 @@ export function componentRows(topo: SiteTopology): LivePulsRow[] {
       today: null,
     };
   });
+}
+
+/** Die Knoten des Energieflusses (`leitungsplan.Rolle`) und ihre Rolle in der Topologie. */
+const KNOTEN_ROLE = { pv: 'pv', batt: 'storage', grid: 'grid', load: 'consumer' } as const;
+const KNOTEN_V1: Record<keyof typeof KNOTEN_ROLE, V1Channel> = { pv: 'pv', batt: 'soc', grid: 'netz', load: 'haus' };
+
+/**
+ * Der Messwert, für den ein Knoten des Energieflusses steht - das Ziel von „Verlauf ansehen“ in seinem
+ * Blatt: die führende Komponente mit dem Kanal ihrer Zeile (Speicher → Ladestand). Der Verbrauch ist nur
+ * dann EIN Messwert, wenn die Haus-Last ihn trägt oder ein einziges Gerät ihn misst; die Summe mehrerer
+ * Verbraucher hat keinen (null). Ohne Topologie die Werte der Anlage (v1).
+ */
+export function knotenZiel(
+  topo: SiteTopology | null,
+  knoten: keyof typeof KNOTEN_ROLE,
+): { entityId: string; channel: string } | null {
+  if (!topo) return { entityId: V1_ENTITY, channel: KNOTEN_V1[knoten] };
+  const role = KNOTEN_ROLE[knoten];
+  const members = topo.topology.nodes.find((n) => n.role === role)?.members ?? [];
+  const rep =
+    role === 'consumer'
+      ? members.find((m) => topo.entities.find((e) => e.id === m.entity_id)?.entityType === HOUSE_LOAD_TYPE) ??
+        (members.length === 1 ? members[0] : undefined)
+      : members.find((m) => m.primary) ?? members[0];
+  return rep ? { entityId: rep.entity_id, channel: resolveChannel(topo, rep.entity_id, role, ROLE_CHANNEL[role]) } : null;
 }
 
 // --- v1 fallback rows (entity-less site) -------------------------------------

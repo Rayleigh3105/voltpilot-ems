@@ -2646,6 +2646,7 @@ export function AnlageSeite({
             isPhone,
             now,
             onBlatt: (art) => { if (art === 'load') setVerbrauchBlattOffen(true); },
+            siteId: site.id,
             erzeuger: erzBuehne,
             direktvermarktungChip: direktvermarktungNetzChip,
           }}

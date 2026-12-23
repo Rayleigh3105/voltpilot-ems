@@ -3,8 +3,10 @@ import { Icon } from '../../designsystem/components/core/Icon';
 import { Modal } from '../../designsystem/components/shell/Modal';
 import { KNOWN_ROLES, roleLabel, type SlotRole } from '../fahrplanWhy';
 import type { PlanWordingKind } from '../schedule';
-import type { RollenKanonischerWert } from '../api';
+import type { RollenKanonischerWert, SiteTopology } from '../api';
 import type { AnlagenSub } from '../nav';
+import { knotenZiel } from '../livePuls';
+import { verlaufHash } from '../verlauf';
 import { showTechnicalLayer } from '../rollen';
 import type { ErzeugerBuehne } from '../erzeuger';
 import type { JetztFluss } from '../flussJetzt';
@@ -74,6 +76,7 @@ export function EnergieBuehne({
   now = new Date(),
   onBlatt,
   onOpenSub,
+  verlaufAnlage = null,
   erzeuger = null,
   bilanz = null,
   seite = null,
@@ -97,8 +100,10 @@ export function EnergieBuehne({
   now?: Date;
   /** Ein Blatt geht auf (Rolle) oder zu (null) - z. B. um die Tagessummen je Gerät erst dann zu holen. */
   onBlatt?: (art: Rolle | null) => void;
-  /** Absprung aus dem Blatt (Energie-Verlauf, Ihre Geräte). */
+  /** Absprung aus dem Blatt (Verlauf › Messwerte, Ihre Geräte). */
   onOpenSub?: (sub: AnlagenSub) => void;
+  /** Die Anlage und ihre Topologie: „Verlauf ansehen“ öffnet im Reiter „Messwerte“ den Messwert des Knotens. */
+  verlaufAnlage?: { siteId: string; topology: SiteTopology | null } | null;
   /**
    * Erzeugeranlage an einer Anlagensteuerung (Konzept „Erzeuger am WAGO-Modbus-Server“, EZ-8): der
    * Moment „jetzt“ kommt dann aus dem Bild der Steuerung (`jetzt` ist schon daraus gebildet), der Satz
@@ -461,6 +466,12 @@ export function EnergieBuehne({
             rolle={rolle}
             erzeuger={erzeuger}
             onOpenSub={onOpenSub ? (sub) => { schliesse(); onOpenSub(sub); } : undefined}
+            onVerlauf={onOpenSub ? () => {
+              schliesse();
+              const ziel = verlaufAnlage ? knotenZiel(verlaufAnlage.topology, blatt.art) : null;
+              if (ziel && verlaufAnlage) window.location.hash = verlaufHash(verlaufAnlage.siteId, ziel, 'day');
+              else onOpenSub('einzelwerte');
+            } : undefined}
           />
         )}
       </Blatt>
@@ -688,6 +699,7 @@ function BlattInhalt({
   rolle,
   erzeuger = null,
   onOpenSub,
+  onVerlauf,
 }: {
   art: Rolle;
   werte: FlussWerte;
@@ -710,6 +722,7 @@ function BlattInhalt({
   rolle: string | null;
   erzeuger?: ErzeugerBuehne | null;
   onOpenSub?: (sub: AnlagenSub) => void;
+  onVerlauf?: () => void;
 }) {
   const f = heute ? kwh : kw;
   const wann = heute ? `bis ${uhr}` : zeit === 'plan' ? `Plan ${uhr}` : zeit === 'live' ? `${vonJetzt ? 'jetzt' : 'Stand'} ${uhr}` : `gemessen ${uhr}`;
@@ -724,10 +737,10 @@ function BlattInhalt({
         {ps.map((p) => <li key={p}><span>{PAAR_TEXT[p]}</span><b>{f(herkunft![p])}</b></li>)}
       </ul>
     ) : null;
-  // Der Weg weiter: der Energie-Verlauf und die Geräte, aus denen die Zahlen stammen.
+  // Der Weg weiter: der Verlauf dieses Messwerts und die Geräte, aus denen die Zahlen stammen.
   const weiter = onOpenSub ? (
     <p className="vp-eb-weiter">
-      <button type="button" className="vp-btn vp-btn--sm vp-btn-ghost" onClick={() => onOpenSub('messwerte')}>
+      <button type="button" className="vp-btn vp-btn--sm vp-btn-ghost" onClick={onVerlauf}>
         Verlauf ansehen <Icon name="chevron-right" size={14} />
       </button>
       <button type="button" className="vp-btn vp-btn--sm vp-btn-ghost" onClick={() => onOpenSub('modell')}>

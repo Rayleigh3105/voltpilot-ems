@@ -167,6 +167,8 @@ export function CockpitHero({
     now: Date;
     /** Ein Knoten-Blatt geht auf/zu (z. B. um die Tagessummen je Gerät zu holen). */
     onBlatt?: (art: Rolle | null) => void;
+    /** Die Anlage: „Verlauf ansehen“ im Blatt öffnet ihren Messwert im Reiter „Messwerte“. */
+    siteId?: string;
     /**
      * Erzeugeranlage an einer Anlagensteuerung (EZ-8): der Moment kommt aus dem Bild der Steuerung,
      * nicht aus der Hausbilanz der Box (die Werte gehen in V1 nicht in die Energiebilanz, Konzept §4.2).
@@ -260,6 +262,7 @@ export function CockpitHero({
             now={buehne?.now ?? new Date()}
             onBlatt={buehne?.onBlatt}
             onOpenSub={onOpenSub}
+            verlaufAnlage={buehne?.siteId ? { siteId: buehne.siteId, topology } : null}
             erzeuger={erzeuger}
             seite={seitenInhalt}
             direktvermarktungChip={buehne?.direktvermarktungChip ?? null}
