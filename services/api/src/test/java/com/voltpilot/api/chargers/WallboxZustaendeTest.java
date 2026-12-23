@@ -303,6 +303,59 @@ class WallboxZustaendeTest {
     }
 
     @Test
+    void uebernehmenSendetNeueKennungAnDieKlopfBoxUndNimmtDieAlteZurueck() {
+        Welt w = welt();
+        UUID zweite = box(w, "zweite");
+        TenantContext.set(w.mandant());
+        service.admit(w.site(), "WB-ALT", "Garage", 11.0, 1, "nur_sonne", null, "haus", w.box(),
+                new OcppWiring.Spec(List.of(1, 2, 3), 230.0, 16.0), "t");
+        Instant jetzt = Instant.now().minusSeconds(30).truncatedTo(java.time.temporal.ChronoUnit.SECONDS);
+        herzschlag(w, w.box(), block(Instant.now(), """
+                {"id":"WB-ALT","connected":false,"ready":false,"connectors":[]}""",
+                "{\"id\":\"WB-NEU\",\"first_seen\":\"" + jetzt.minusSeconds(60) + "\",\"last_seen\":\"" + jetzt
+                        + "\",\"attempts\":4}"));
+        org.mockito.Mockito.clearInvocations(publisher);
+        TenantContext.set(w.mandant());
+
+        service.kennungUebernehmen(w.site(), "WB-ALT", "WB-NEU", "t");
+
+        var gesendet = org.mockito.Mockito.mockingDetails(publisher).getInvocations().stream()
+                .filter(i -> i.getMethod().getName().equals("publish")).toList();
+        assertThat(gesendet).as("genau eine Box bekommt das Dokument").hasSize(1);
+        Object[] a = gesendet.get(0).getArguments();
+        assertThat(a[2]).as("die Box, an der die neue Kennung anklopft").isEqualTo(w.box()).isNotEqualTo(zweite);
+        @SuppressWarnings("unchecked")
+        List<com.voltpilot.api.web.dto.ChargingConfigDto.AllowedChargePointDto> zugelassen =
+                (List<com.voltpilot.api.web.dto.ChargingConfigDto.AllowedChargePointDto>) a[7];
+        @SuppressWarnings("unchecked")
+        List<String> zurueck = (List<String>) a[8];
+        assertThat(zugelassen).extracting("chargePointId").containsExactly("WB-NEU");
+        assertThat(zurueck).as("die alte Kennung wird der Box zurückgenommen").contains("WB-ALT");
+    }
+
+    @Test
+    void uebernehmenAnEinerZweitenBoxOhneGemeinsameSteuerungIst422() {
+        Welt w = welt();
+        UUID zweite = box(w, "zweite");
+        TenantContext.set(w.mandant());
+        service.admit(w.site(), "WB-ALT", "Garage", 11.0, 1, "nur_sonne", null, "haus", w.box(),
+                new OcppWiring.Spec(List.of(1, 2, 3), 230.0, 16.0), "t");
+        herzschlag(w, w.box(), block(Instant.now(), """
+                {"id":"WB-ALT","connected":true,"ready":true,"connectors":[]}""", null));
+        Instant jetzt = Instant.now().minusSeconds(30).truncatedTo(java.time.temporal.ChronoUnit.SECONDS);
+        herzschlag(w, zweite, block(Instant.now(), """
+                {"id":"WB-ANDERE","connected":true,"ready":true,"connectors":[]}""",
+                "{\"id\":\"WB-NEU\",\"first_seen\":\"" + jetzt.minusSeconds(60) + "\",\"last_seen\":\"" + jetzt
+                        + "\",\"attempts\":2}"));
+        TenantContext.set(w.mandant());
+
+        assertThatThrownBy(() -> service.kennungUebernehmen(w.site(), "WB-ALT", "WB-NEU", "t"))
+                .isInstanceOfSatisfying(ResponseStatusException.class,
+                        e -> assertThat(e.getStatusCode().value()).isEqualTo(422));
+        assertThat(configs.allowlist(w.site())).extracting("chargePointId").containsExactly("WB-ALT");
+    }
+
+    @Test
     void uebernehmenEinerFremdenAnlageIst404() {
         Welt w = welt();
         Welt fremd = welt();
