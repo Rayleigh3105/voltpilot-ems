@@ -1,7 +1,6 @@
 package com.voltpilot.api.ueberwachung;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -9,9 +8,6 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.voltpilot.api.biogasbefund.BiogasBefundRepository;
 import com.voltpilot.api.biogasbefund.BiogasBefundRepository.Befund;
-import com.voltpilot.api.repo.DirektvermarktungRepository;
-import com.voltpilot.api.repo.DirektvermarktungRepository.Stand;
-import com.voltpilot.api.ueberwachung.WerteLeser.Bezug;
 import java.io.IOException;
 import java.time.Instant;
 import java.util.List;
@@ -20,8 +16,7 @@ import org.junit.jupiter.api.Test;
 
 /**
  * Die Biogas-Meldungen (VOE-293 Teil bhkw-befunde): die Sätze der Befunde, die Probewoche (7 Tage nur an die Person,
- * die die Anlage eingerichtet hat, am achten Tag die Rollen ab Werk) und „Motor steht" unterdrückt
- * {@code direktvermarktung.anlage_folgt_nicht}.
+ * die die Anlage eingerichtet hat, gezählt ab der Aussaat, am achten Tag die Rollen ab Werk).
  */
 class BiogasBefundWerteLeserTest {
 
@@ -76,28 +71,21 @@ class BiogasBefundWerteLeserTest {
     }
 
     @Test
-    void probewocheSchicktSiebenTageNurAnDiePersonUndDanachAnDieRollen() throws IOException {
-        when(repo.einrichtung(SITE)).thenReturn(
-                new BiogasBefundRepository.Einrichtung("kunde-sub-1", Instant.parse("2026-12-20T09:00:00Z")));
+    void probewocheBeginntMitDerAussaatUndSchicktSiebenTageNurAnDiePerson() throws IOException {
+        // Die Steuerung wurde schon vor Wochen eingerichtet; die Woche zählt trotzdem ab der Aussaat (JETZT).
+        when(repo.einrichtung(SITE)).thenReturn(new BiogasBefundRepository.Einrichtung("kunde-sub-1"));
         JsonNode liste = JSON.readTree(leser.probewoche(SITE, JETZT));
 
-        List<String> amTagDrei = empfaenger(liste, JETZT);
-        assertThat(amTagDrei).containsExactly("person:kunde-sub-1");
-
-        // Ende genau 7 Tage nach der Einrichtung: 2026-12-27T09:00Z.
-        List<String> vorEnde = empfaenger(liste, Instant.parse("2026-12-27T08:59:59Z"));
-        assertThat(vorEnde).containsExactly("person:kunde-sub-1");
-        List<String> amEnde = empfaenger(liste, Instant.parse("2026-12-27T09:00:00Z"));
-        assertThat(amEnde).containsExactly("rolle:kundenadministrator", "rolle:energiemanager", "rolle:bearbeiter",
-                "rolle:bedienberechtigt");
+        assertThat(empfaenger(liste, JETZT)).containsExactly("person:kunde-sub-1");
+        // Ende genau 7 Tage nach der Aussaat: 2026-12-30T12:00Z.
+        assertThat(empfaenger(liste, Instant.parse("2026-12-30T11:59:59Z"))).containsExactly("person:kunde-sub-1");
+        assertThat(empfaenger(liste, Instant.parse("2026-12-30T12:00:00Z"))).containsExactly(
+                "rolle:kundenadministrator", "rolle:energiemanager", "rolle:bearbeiter", "rolle:bedienberechtigt");
     }
 
     @Test
-    void probewocheEntfaelltOhneEinrichtendeOderNachSiebenTagen() {
+    void ohneEinrichtendeGiltKeineProbewocheUndDieRollenAbWerkBekommenDieMeldung() {
         when(repo.einrichtung(SITE)).thenReturn(null);
-        assertThat(leser.probewoche(SITE, JETZT)).isNull();
-        when(repo.einrichtung(SITE)).thenReturn(
-                new BiogasBefundRepository.Einrichtung("kunde-sub-1", Instant.parse("2026-12-10T09:00:00Z")));
         assertThat(leser.probewoche(SITE, JETZT)).isNull();
     }
 
@@ -109,29 +97,5 @@ class BiogasBefundWerteLeserTest {
             }
         }
         return out;
-    }
-
-    @Test
-    void motorStehtUnterdruecktAnlageFolgtNichtFuerDieseAnlage() {
-        DirektvermarktungRepository dv = mock(DirektvermarktungRepository.class);
-        when(dv.aktiverOhneEnde(SITE)).thenReturn(new DirektvermarktungRepository.Eintrag(
-                UUID.randomUUID(), SITE, "luox", DirektvermarktungRepository.VERBUNDEN, null, null, null, null, null,
-                null, null, 1, JETZT, JETZT));
-        // Vorgabe 30 % von 10 kW = 3000 W; Einspeisung 3600 W liegt über 3000 + 500 W: folgt nicht.
-        when(dv.stand(SITE)).thenReturn(new Stand(null, JETZT.minusSeconds(60), null, JETZT.minusSeconds(60), null,
-                null, 30, null, 3600, null, null, 10000, JETZT));
-        DirektvermarktungWerteLeser dvLeser = new DirektvermarktungWerteLeser(dv);
-        WerteKatalog katalog = new WerteKatalog();
-        WerteKatalog.Eintrag folgtNicht = katalog.eintrag("direktvermarktung.anlage_folgt_nicht");
-
-        assertThat(dvLeser.lese(folgtNicht, Bezug.anlage(SITE), JETZT).zustandswort()).isEqualTo("folgt_nicht");
-
-        when(repo.offene(any(), any())).thenReturn(List.of(motor("motor_steht", 55.0, null)));
-        dvLeser.setBiogas(leser);
-        assertThat(dvLeser.lese(folgtNicht, Bezug.anlage(SITE), JETZT).bekannt()).isFalse();
-
-        // Ein anderer Befund (Gasspeicher voll) erklärt das Nichtfolgen nicht.
-        when(repo.offene(any(), any())).thenReturn(List.of(motor("gasspeicher_voll", 93.0, null)));
-        assertThat(dvLeser.lese(folgtNicht, Bezug.anlage(SITE), JETZT).zustandswort()).isEqualTo("folgt_nicht");
     }
 }

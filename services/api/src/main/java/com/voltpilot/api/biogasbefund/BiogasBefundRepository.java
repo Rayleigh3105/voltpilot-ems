@@ -35,14 +35,14 @@ public class BiogasBefundRepository {
                 + "AND t.eingebaut_am <= now() AND (t.ausgebaut_am IS NULL OR t.ausgebaut_am > now())", UUID.class);
     }
 
-    /** Wer die Anlagensteuerung der Anlage eingerichtet hat und wann; leer, wenn es nicht von einer Person kam. */
-    public record Einrichtung(String person, Instant am) {}
+    /** Wer die Anlagensteuerung der Anlage eingerichtet hat; leer, wenn es nicht von einer Person kam. */
+    public record Einrichtung(String person) {}
 
     public Einrichtung einrichtung(UUID siteId) {
-        List<Einrichtung> l = jdbc.query("SELECT created_by, created_at FROM geraet WHERE site_id = ? "
+        List<Einrichtung> l = jdbc.query("SELECT created_by FROM geraet WHERE site_id = ? "
                 + "AND geraeteart = 'controller' AND created_by IS NOT NULL AND btrim(created_by) <> '' "
                 + "ORDER BY created_at, id LIMIT 1",
-                (rs, n) -> new Einrichtung(rs.getString("created_by"), rs.getTimestamp("created_at").toInstant()),
+                (rs, n) -> new Einrichtung(rs.getString("created_by")),
                 siteId);
         return l.isEmpty() ? null : l.get(0);
     }
@@ -95,20 +95,6 @@ public class BiogasBefundRepository {
     public void schliessen(UUID id, Instant jetzt) {
         jdbc.update("UPDATE biogas_befund SET zustand = 'behoben', behoben_am = ? WHERE id = ? AND zustand = 'offen'",
                 Timestamp.from(jetzt), id);
-    }
-
-    /** Offene Befunde, die seit {@code vor} nicht mehr bestätigt wurden (die Steuerung liest nicht mehr, niemand sah sie wieder). */
-    public int veraltetSchliessen(UUID siteId, Instant vor, Instant jetzt) {
-        return jdbc.update("UPDATE biogas_befund SET zustand = 'behoben', behoben_am = ? "
-                + "WHERE site_id = ? AND zustand = 'offen' AND bewertet_am < ?", Timestamp.from(jetzt), siteId,
-                Timestamp.from(vor));
-    }
-
-    /** Die Referenz der Box, wenn die Anlage genau eine eingebaute hat - sonst {@code null}. */
-    public String einzigeBoxRef(UUID siteId) {
-        List<String> refs = jdbc.queryForList("SELECT external_ref FROM device WHERE site_id = ? "
-                + "AND ausgebaut_am IS NULL", String.class, siteId);
-        return refs.size() == 1 ? refs.get(0) : null;
     }
 
     private static Double dbl(BigDecimal v) {

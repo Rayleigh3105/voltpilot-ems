@@ -607,7 +607,8 @@ public class UeberwachungsService {
             erfuellung = BedingungsPruefung.pruefen(bedingung, lesung);
             if (((leser == direktvermarktungLeser && direktvermarktungLeser != null)
                     || (leser == geraeteMeldetLeser && geraeteMeldetLeser != null)
-                    || (leser == pvBefundLeser && pvBefundLeser != null)) && !lesung.bekannt()) {
+                    || (leser == pvBefundLeser && pvBefundLeser != null)
+                    || (leser == biogasBefundLeser && biogasBefundLeser != null)) && !lesung.bekannt()) {
                 // "Unbekannt hält" (Konzept §5.7): eine stumme Box sagt nicht, dass der Partner wieder
                 // liest, die Anlage wieder folgt oder der Wechselrichter wieder liefert - ein ausgelöster Alarm
                 // HÄLT wie beim Erzeuger-Leser; auslösen kann Unbekannt weiterhin nie.

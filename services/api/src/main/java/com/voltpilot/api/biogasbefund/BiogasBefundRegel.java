@@ -52,6 +52,7 @@ public final class BiogasBefundRegel {
     static final List<Integer> STEHT = List.of(0, 1, 4);
     static final int ZUSTAND_LAEUFT = 2;
     static final int ZUSTAND_LAEUFT_BEGRENZT = 3;
+    static final int ZUSTAND_STOERUNG = 4;
     static final int ZUSTAND_HAND_WARTUNG = 5;
     static final int ZUSTAND_NOT_AUS = 6;
 
@@ -106,13 +107,16 @@ public final class BiogasBefundRegel {
                 || bit(m.aBits(), 4) || m.quelleP() == 4) {
             return MotorUrteil.nichtBewertet(Grund.WARTUNG);
         }
-        if (bit(m.tBits(), 5) || bit(m.tBits(), 3) || haltVonAussen(m)) {
+        if (bit(m.tBits(), 5) || haltVonAussen(m)) {
             return MotorUrteil.nichtBewertet(Grund.HALT);
         }
         if (bit(m.tBits(), 8) || (m.fuellstand() != null && m.fuellstand() < LEER_PROZENT)) {
             return MotorUrteil.nichtBewertet(Grund.GAS_LEER);
         }
-        if (m.sollW() != null && m.sollW() <= 0) {
+        // Eine Störung setzt das Soll der Steuerung auf 0: das hält den Motor nicht, es ist der Grund seines Stillstands.
+        boolean stoerung = m.zustand() == ZUSTAND_STOERUNG || bit(m.tBits(), 4);
+        Double soll = stoerung && m.sollW() != null && m.sollW() <= 0 ? null : m.sollW();
+        if (soll != null && soll <= 0) {
             return MotorUrteil.nichtBewertet(Grund.KEIN_SOLL);
         }
         List<Integer> reihe = m.zustandMinuten();
@@ -126,7 +130,7 @@ public final class BiogasBefundRegel {
         if (!letzte.stream().allMatch(STEHT::contains)) {
             return new MotorUrteil(null, false, false, false, null);
         }
-        return new MotorUrteil(null, false, true, m.fuellstand() != null, m.sollW() == null ? null : m.sollW() / 1000.0);
+        return new MotorUrteil(null, false, true, m.fuellstand() != null, soll == null ? null : soll / 1000.0);
     }
 
     /** Netzbetreiber oder Direktvermarkter begrenzen so weit, dass der Motor stehen darf. Ohne Grenze gilt: im Zweifel Halt. */

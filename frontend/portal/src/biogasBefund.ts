@@ -7,7 +7,7 @@ import { fmtNum } from './format';
 import type { BiogasBefund } from './biogasBefundApi';
 
 export interface BiogasBefundZeile {
-  marke: { text: string; art: 'warn' };
+  marke: { text: string; art: 'warn' | 'danger' };
   /** „Seit 11:40 Uhr. Bisher fehlen etwa 133 kWh Strom.“ */
   satz: string;
   /** „Meldung ansehen“ führt in die Meldungen. */
@@ -39,14 +39,14 @@ export function biogasBefundZeile(befunde: readonly BiogasBefund[] | null | unde
   switch (b.art) {
     case 'motor_steht': {
       const verlust = b.verlustKwh == null ? '' : ` Bisher fehlen etwa ${fmtNum(b.verlustKwh, 'kWh', 0)} Strom.`;
-      return { marke: { text: `${name} steht, obwohl Gas da ist`, art: 'warn' }, satz: `${seit}${verlust}`, link };
+      return { marke: { text: `${name} steht, obwohl Gas da ist`, art: 'danger' }, satz: `${seit}${verlust}`, link };
     }
     case 'motor_steht_ohne_grund':
       return { marke: { text: `${name} steht ohne erkannten Grund`, art: 'warn' }, satz: `${seit} Es liegt kein Gasspeicher-Signal vor.`, link };
     case 'gasspeicher_voll': {
       const pct = b.fuellstandPct == null ? '' : ` bei ${fmtNum(b.fuellstandPct, '%', 0)}`;
       const voll = b.vollInMin == null ? '' : ` Voll in etwa ${dauerText(b.vollInMin)}.`;
-      return { marke: { text: `Gasspeicher läuft voll${pct}`, art: 'warn' }, satz: `${seit}${voll}${b.motorSteht ? ' Ein Motor steht.' : ''}`, link };
+      return { marke: { text: `Gasspeicher läuft voll${pct}`, art: b.motorSteht ? 'danger' : 'warn' }, satz: `${seit}${voll}${b.motorSteht ? ' Ein Motor steht.' : ''}`, link };
     }
     case 'gasspeicher_fast_leer':
       return { marke: { text: 'Gasspeicher fast leer', art: 'warn' }, satz: seit, link };

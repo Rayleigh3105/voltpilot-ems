@@ -1,7 +1,6 @@
 package com.voltpilot.api.biogasbefund;
 
 import com.voltpilot.api.zugriff.Geltungsbereich;
-import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -30,22 +29,16 @@ public class BiogasBefundController {
 
     private final BiogasBefundRepository repo;
     private final Geltungsbereich geltungsbereich;
-    private Clock clock = Clock.systemUTC();
 
     public BiogasBefundController(BiogasBefundRepository repo, Geltungsbereich geltungsbereich) {
         this.repo = repo;
         this.geltungsbereich = geltungsbereich;
     }
 
-    /** Für Tests, deren Befunde an einem festen Tag liegen. */
-    void uhrStellen(Clock uhr) {
-        this.clock = uhr;
-    }
-
     @GetMapping("/biogas-befunde")
     public BiogasBefundeDto befunde(@PathVariable UUID siteId) {
         geltungsbereich.requireSite(siteId);
-        List<BefundDto> l = repo.offene(siteId, clock.instant().minus(BiogasBefundDienst.VERALTET_NACH)).stream()
+        List<BefundDto> l = repo.offene(siteId, Instant.now().minus(BiogasBefundDienst.VERALTET_NACH)).stream()
                 .map(b -> new BefundDto(b.art(), b.einheitName(), b.seit(), b.sollKw(), b.fuellstandPct(),
                         b.vollInMin(), b.motorSteht(), b.verlustKwh()))
                 .toList();

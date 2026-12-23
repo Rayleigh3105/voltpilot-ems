@@ -9,12 +9,13 @@ Ein Befund ist eine zusätzliche Meldung von VoltPilot; er ist keine Sicherheits
 
 Geprüft wird in dieser Reihenfolge, der erste Treffer gilt (Grund im Vektor): `lage` (Lage der Anlage nicht „aktuell"; sie ist die einzige Quelle für den Datenstand), `daten` (Zustand, Bits oder Quelle unbekannt, Werte der Steuerung nicht gültig, Lücke in der Minutenreihe).
 Unbekannt ist keine Null.
-Ein nicht bewerteter Lauf lässt einen offenen Befund unverändert; ein Befund ohne Bestätigung seit 6 Stunden gilt als erledigt.
+Ein nicht bewerteter Lauf lässt einen offenen Befund unverändert; ein Befund endet nur, wenn der Dienst den Motor laufen oder den Gasspeicher unter der Grenze sieht.
+Ohne Bestätigung seit 6 Stunden liest die Meldung „unbekannt“ und hält einen ausgelösten Alarm; sie gibt keine Entwarnung.
 
 ## Motor steht
 
 Ein Befund entsteht, wenn der Motor fünf Minuten hintereinander in einem der Zustände aus, bereit oder Störung ist und nichts ihn hält.
-Es hält (Grund, in dieser Reihenfolge): `not_aus` (Zustand Not-Aus, Anlagenbit `not_aus_vor_ort`, Quelle der Grenze Not-Aus), `wartung` (Zustand Hand/Wartung, Motorbits Hand oder Wartung, Anlagenbits Hand oder Wartung, Quelle Hand), `halt` (Vorgabe des Netzbetreibers oder Direktvermarkter-Betrieb am Motor; Grenze von Netzbetreiber oder Direktvermarkter unter 20 % der installierten Leistung, ohne Wert im Zweifel Halt), `gas_leer` (Bit `gasspeicher_leer` oder Füllstand unter 10 %), `kein_soll` (Soll 0).
+Es hält (Grund, in dieser Reihenfolge): `not_aus` (Zustand Not-Aus, Anlagenbit `not_aus_vor_ort`, Quelle der Grenze Not-Aus), `wartung` (Zustand Hand/Wartung, Motorbits Hand oder Wartung, Anlagenbits Hand oder Wartung, Quelle Hand), `halt` (Vorgabe des Netzbetreibers am Motor; ein Abruf des Direktvermarkters hält nicht, der Motor soll dann laufen; Grenze von Netzbetreiber oder Direktvermarkter unter 20 % der installierten Leistung, ohne Wert im Zweifel Halt), `gas_leer` (Bit `gasspeicher_leer` oder Füllstand unter 10 %), `kein_soll` (Soll 0, außer bei Störung: dort setzt die Steuerung das Soll auf 0, und der Verlust bleibt unbekannt).
 Mit gültigem Füllstand heißt der Befund `motor_steht` („obwohl Gas da ist", Dringend), ohne Gasspeicher-Signal `motor_steht_ohne_grund` („Motor steht ohne erkannten Grund", Warnung).
 Der Verlust in kWh ist Soll mal Dauer seit dem Beginn; ohne Soll `null`.
 Euro folgt mit VOE-100, die Tabelle hat dafür keine Spalte.
@@ -42,12 +43,11 @@ Das Anlagenbit `sammelstoerung` drei Minuten hintereinander, Warnung, `biogas.sa
 Die sechs Wertarten (Leserart `biogas_befund`) gehören nach der Regel des Modul-Katalogs zum Modul `erzeuger-vermarktung`.
 Meldewege sind Mail und Push; Hinweise gehen nur als Push.
 Die Vertretung greift bei Dringend nach 30 Minuten wie bei den Direktvermarktungs-Meldungen.
-Ein Motorbefund unterdrückt `direktvermarktung.anlage_folgt_nicht` für die Anlage: der Leser liefert dann „unbekannt", das hält einen aktiven Alarm und löst keinen neuen aus.
-Der Direktvermarkter-Leser kennt den Motor nicht, die Unterdrückung gilt deshalb je Anlage und nicht je Motor.
+`direktvermarktung.anlage_folgt_nicht` bleibt unverändert: es meldet nur ein Überschreiten der Grenze, das ein stehender Motor nicht verursacht, und beide Meldungen können zugleich auslösen.
 
 ## Probewoche
 
-Die ersten 7 Tage nach der Einrichtung der Anlagensteuerung gehen die ab Werk gesäten Meldungen nur an die Person, die die Steuerung eingerichtet hat.
+Die ersten 7 Tage nach der Aussaat der Biogas-Meldungen an einer Anlage gehen sie nur an die Person, die die Steuerung eingerichtet hat.
 Am achten Tag gelten die Rollen ab Werk; der Wechsel steht als `bis` und `ab` in der Empfängerliste, ein Auftrag dafür ist nicht nötig.
 
 ## Tabelle und Route

@@ -111,7 +111,8 @@ test('Kachel „Motoren“ zeigt den Biogas-Befund mit Link in die Meldungen (VO
   const kachel = page.locator('[data-kachel="einheiten"]');
   await expect(kachel.locator('.vp-k-befund')).toBeVisible();
   expect(await text(page, '[data-kachel="einheiten"] .vp-k-marke')).toBe('Motor 1 steht, obwohl Gas da ist');
-  expect(await text(page, '[data-kachel="einheiten"] .vp-k-befund')).toBe('Seit 11:20 Uhr. Bisher fehlen etwa 133 kWh Strom. Meldung ansehen ›');
+  expect(await text(page, '[data-kachel="einheiten"] li:first-child b')).toBe('0,0 kW');
+  expect(await text(page, '[data-kachel="einheiten"] .vp-k-befund')).toBe('Seit 11:20 Uhr. Bisher fehlen etwa 44 kWh Strom. Meldung ansehen ›');
   await expect(kachel.locator('.vp-k-befund a')).toHaveAttribute('href', '#/meldungen');
   expect(await ueberlauf(page)).toBe(0);
   expect(fehler).toEqual([]);

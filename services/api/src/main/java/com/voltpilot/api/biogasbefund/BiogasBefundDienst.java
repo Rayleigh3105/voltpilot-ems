@@ -42,7 +42,7 @@ public class BiogasBefundDienst {
 
     /** Der Takt des Dienstes. */
     public static final Duration TAKT = Duration.ofMinutes(1);
-    /** So lange hält ein Befund ohne neue Bestätigung (die Steuerung liest nicht mehr), dann gilt er als erledigt. */
+    /** So lange gilt ein Befund ohne neue Bestätigung als aktuell; danach liest ihn die Meldung als unbekannt (nie als erledigt). */
     public static final Duration VERALTET_NACH = Duration.ofHours(6);
     public static final String LAGE_AKTUELL = "aktuell";
     static final String EINHEIT_MOTOR = "bhkw_motor";
@@ -107,7 +107,6 @@ public class BiogasBefundDienst {
         if (l == null || !LAGE_AKTUELL.equals(l.zustand())) {
             return;
         }
-        repo.veraltetSchliessen(siteId, jetzt.minus(VERALTET_NACH), jetzt);
         for (Steuerung s : steuerungen.steuerungen(siteId)) {
             List<Teil> motoren = steuerungen.einheiten(s.geraetId()).stream()
                     .filter(t -> EINHEIT_MOTOR.equals(t.einheitArt()) && t.teNr() != null).toList();

@@ -312,7 +312,10 @@ public class UeberwachungAnlegenService {
                 throw new ResponseStatusException(org.springframework.http.HttpStatus.BAD_REQUEST,
                         "Eine Überwachung braucht mindestens einen Empfänger.");
             }
-            empfaengerJson = empfaengerJson(anfrage.empfaenger());
+            // Eine Probewoche (Einträge mit bis/ab) zeigt die Liste nur mit den heute geltenden Empfängern; schickt der
+            // Aufrufer genau diese zurück, ist das keine Änderung und die Fristen bleiben.
+            empfaengerJson = zeigtGeltende(regel.empfaenger(), anfrage.empfaenger(), jetzt)
+                    ? empfaengerJson : empfaengerJson(anfrage.empfaenger());
             nurIchSelbst = nurIchSelbst && anfrage.empfaenger().size() == 1
                     && aufrufer.kennung().equals(anfrage.empfaenger().get(0).person())
                     && anfrage.empfaenger().get(0).rolle() == null;
@@ -451,7 +454,11 @@ public class UeberwachungAnlegenService {
     public static UeberwachungDto listenDto(UeberwachungZeile r, boolean aktiv, java.util.Map<String, String> namen) {
         List<UeberwachungDto.EmpfaengerAnzeige> empfaenger = new java.util.ArrayList<>();
         if (r.empfaenger() != null && r.empfaenger().isArray()) {
+            Instant jetzt = Instant.now();
             for (JsonNode e : r.empfaenger()) {
+                if (!UeberwachungsService.gilt(e, jetzt)) {
+                    continue; // Probewoche: zeigt nur, wer heute Meldungen bekommt
+                }
                 String person = e.hasNonNull("person") ? e.path("person").asText() : null;
                 String rolle = e.hasNonNull("rolle") ? e.path("rolle").asText() : null;
                 empfaenger.add(new UeberwachungDto.EmpfaengerAnzeige(person, rolle,
@@ -674,6 +681,25 @@ public class UeberwachungAnlegenService {
             default -> throw new IllegalStateException("unbekannter Bezug " + bezug.art());
         }
         return n.toString();
+    }
+
+    private static boolean zeigtGeltende(JsonNode gespeichert, List<UeberwachungDto.EmpfaengerEintrag> neu, Instant jetzt) {
+        if (gespeichert == null || !gespeichert.isArray()) {
+            return false;
+        }
+        boolean mitFrist = false;
+        java.util.Set<String> geltende = new java.util.HashSet<>();
+        for (JsonNode e : gespeichert) {
+            mitFrist |= e.has("bis") || e.has("ab");
+            if (UeberwachungsService.gilt(e, jetzt)) {
+                geltende.add(e.hasNonNull("person") ? "p:" + e.path("person").asText() : "r:" + e.path("rolle").asText());
+            }
+        }
+        java.util.Set<String> gesendet = new java.util.HashSet<>();
+        for (UeberwachungDto.EmpfaengerEintrag e : neu) {
+            gesendet.add(e.person() != null ? "p:" + e.person() : "r:" + e.rolle());
+        }
+        return mitFrist && geltende.equals(gesendet);
     }
 
     private static String empfaengerJson(List<UeberwachungDto.EmpfaengerEintrag> empfaenger) {

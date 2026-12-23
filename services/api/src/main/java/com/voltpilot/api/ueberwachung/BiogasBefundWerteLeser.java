@@ -37,6 +37,8 @@ public class BiogasBefundWerteLeser implements WerteLeser {
     private static final DateTimeFormatter UHR = DateTimeFormatter.ofPattern("HH:mm", Locale.GERMANY)
             .withZone(HistoryRange.ZONE);
 
+    private static final com.fasterxml.jackson.databind.ObjectMapper JSON = new com.fasterxml.jackson.databind.ObjectMapper();
+
     private final BiogasBefundRepository repo;
     private LageDienst lage;
 
@@ -54,32 +56,32 @@ public class BiogasBefundWerteLeser implements WerteLeser {
         return repo.anlagenMitBhkw();
     }
 
-    /** Die Probewoche: so lange geht eine Meldung ab Werk nur an die Person, die die Anlage eingerichtet hat. */
+    /** Die Probewoche: so lange ab der Aussaat geht eine Meldung ab Werk nur an die Person, die die Anlage eingerichtet hat. */
     public static final java.time.Duration PROBEWOCHE = java.time.Duration.ofDays(7);
 
     /**
-     * Die Empfängerliste einer Biogas-Meldung, die jetzt ab Werk gesät wird: in der Probewoche nur die Person, die die
-     * Anlagensteuerung eingerichtet hat, danach die Rollen ab Werk (Übergabe am achten Tag). {@code null}: keine
-     * Probewoche (niemand eingerichtet oder sie ist vorbei), es gelten die Rollen ab Werk.
+     * Die Empfängerliste einer Biogas-Meldung, die {@code jetzt} ab Werk gesät wird: sieben Tage ab der Aussaat nur die
+     * Person, die die Anlagensteuerung eingerichtet hat, danach die Rollen ab Werk (Übergabe am achten Tag). Die Woche
+     * beginnt mit der Aussaat, nicht mit der Einrichtung: auch eine Anlage, die schon länger läuft, bekommt die
+     * Schwellen erst eine Woche lang unter Aufsicht. {@code null}: niemand eingerichtet, es gelten die Rollen ab Werk.
      */
     String probewoche(UUID siteId, Instant jetzt) {
         BiogasBefundRepository.Einrichtung e = repo.einrichtung(siteId);
         if (e == null) {
             return null;
         }
-        Instant ende = e.am().plus(PROBEWOCHE);
-        if (!jetzt.isBefore(ende)) {
-            return null;
+        Instant ende = jetzt.plus(PROBEWOCHE);
+        com.fasterxml.jackson.databind.node.ArrayNode liste = JSON.createArrayNode();
+        liste.addObject().put("person", e.person()).put("bis", ende.toString());
+        try {
+            // Die Rollen ab Werk wie bei jeder Meldung ab Werk; die Probewoche hängt ihnen nur den Beginn an.
+            for (com.fasterxml.jackson.databind.JsonNode rolle : JSON.readTree(UeberwachungRepository.EMPFAENGER_AB_WERK)) {
+                liste.add(((com.fasterxml.jackson.databind.node.ObjectNode) rolle).put("ab", ende.toString()));
+            }
+        } catch (com.fasterxml.jackson.core.JsonProcessingException ex) {
+            throw new IllegalStateException(ex);
         }
-        return "[{\"person\":" + json(e.person()) + ",\"bis\":\"" + ende + "\"},"
-                + "{\"rolle\":\"kundenadministrator\",\"ab\":\"" + ende + "\"},"
-                + "{\"rolle\":\"energiemanager\",\"ab\":\"" + ende + "\"},"
-                + "{\"rolle\":\"bearbeiter\",\"ab\":\"" + ende + "\"},"
-                + "{\"rolle\":\"bedienberechtigt\",\"ab\":\"" + ende + "\"}]";
-    }
-
-    private static String json(String s) {
-        return "\"" + s.replace("\\", "\\\\").replace("\"", "\\\"") + "\"";
+        return liste.toString();
     }
 
     @Override
@@ -97,24 +99,24 @@ public class BiogasBefundWerteLeser implements WerteLeser {
             default -> throw new IllegalArgumentException("BiogasBefundWerteLeser: unbekanntes Feld '" + feld + "'");
         };
         boolean nurMitMotor = FELD_GASSPEICHER_VOLL_MOTOR_STEHT.equals(feld);
-        List<Befund> offene = repo.offene(bezug.id(), jetzt.minus(BiogasBefundDienst.VERALTET_NACH)).stream()
-                .filter(b -> art.equals(b.art()) && (!nurMitMotor || b.motorSteht())).toList();
+        List<Befund> alle = repo.offene(bezug.id(), Instant.EPOCH).stream().filter(b -> art.equals(b.art())).toList();
+        Instant frisch = jetzt.minus(BiogasBefundDienst.VERALTET_NACH);
+        List<Befund> offene = alle.stream().filter(b -> !b.bewertetAm().isBefore(frisch)
+                && (!nurMitMotor || b.motorSteht())).toList();
         if (!offene.isEmpty()) {
             Instant messzeit = offene.stream().map(Befund::bewertetAm).max(Instant::compareTo).orElse(jetzt);
             return Lesung.zustand(zustand(feld), messzeit, satz(feld, offene));
+        }
+        if (!alle.isEmpty() && (!nurMitMotor || alle.stream().anyMatch(Befund::motorSteht))) {
+            // Seit Stunden nicht bewertet: das ist keine Entwarnung. Ein Befund endet nur, wenn der Dienst den Motor
+            // laufen oder den Gasspeicher unter der Grenze sieht.
+            return Lesung.unbekannt();
         }
         LageDto l = lage == null ? null : lage.fuer(bezug.id());
         if (l == null || !BiogasBefundDienst.LAGE_AKTUELL.equals(l.zustand())) {
             return Lesung.unbekannt();
         }
         return Lesung.zustand(OK, jetzt);
-    }
-
-    /** Ob an der Anlage ein Motor gemeldet steht: dann folgt sie keiner Vorgabe, und das ist keine eigene Meldung wert. */
-    boolean motorSteht(UUID siteId, Instant jetzt) {
-        return repo.offene(siteId, jetzt.minus(BiogasBefundDienst.VERALTET_NACH)).stream()
-                .anyMatch(b -> BiogasBefundRegel.ART_MOTOR_STEHT.equals(b.art())
-                        || BiogasBefundRegel.ART_MOTOR_STEHT_OHNE_GRUND.equals(b.art()));
     }
 
     static String zustand(String feld) {

@@ -249,6 +249,10 @@ button.vp-k-kopf:focus-visible {
   background: var(--vp-c-warn-bg, #fff7ed);
   color: var(--vp-c-warn-fg, #9a3412);
 }
+.vp-k-marke.is-danger {
+  background: var(--vp-c-danger-bg, #fef2f2);
+  color: var(--vp-c-danger-fg, #991b1b);
+}
 .vp-k-marke.is-ohne {
   padding: 1px 7px;
   border: 1px solid var(--vp-c-border, #e2e8f0);

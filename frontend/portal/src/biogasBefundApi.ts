@@ -1,6 +1,6 @@
 /**
  * Der Abruf der aktuellen Biogas-Befunde einer Anlage (`GET /sites/{id}/biogas-befunde`) für die Kachel „Motoren“.
- * Ein eigenes Modul wie `pvBefundApi.ts`; Bühnen patchen dieses Objekt (`e2e/anlagen-check-fixtures.ts`).
+ * Ein eigenes Modul wie `pvBefundApi.ts`; Bühnen patchen dieses Objekt (`e2e/help-fixtures.ts`).
  * Mandantenbezogen wie jede `/sites/**`-Route - fremde Anlage 404.
  */
 import { request } from './api';

@@ -5,7 +5,8 @@ import { rechteSeed, sichtbareListe } from '../src/test/rollenFixtures';
  */
 import { ausstattungFaehigkeiten, type AusstattungArtId } from '../src/ausstattung';
 import { biogasBefundApi } from '../src/biogasBefundApi';
-import { api, type Funktionen, type Unternehmen } from '../src/api';
+import { api, type ErzeugerJetzt, type Funktionen, type Unternehmen } from '../src/api';
+import { einheitPunkt, ERZEUGER_PUNKT } from '../src/erzeuger';
 import { entitiesApi } from '../src/entitiesApi';
 import { consumersApi } from '../src/consumers/consumersApi';
 import { keycloak } from '../src/auth';
@@ -23,6 +24,18 @@ import {
 } from '../src/test/erzeugerFixtures';
 import type { HistoryRange } from '../src/api';
 import { GRENZE_LAGEN, grenzeErzeuger, grenzeHeute, grenzeVorgaben, leistungsgrenzeBeispiel, type GrenzeLage } from '../src/test/leistungsgrenzeFixtures';
+
+/** Stellt Motor 1 im Registerbild still: Zustand bereit, 0 kW; die Anlage erzeugt nur noch, was Motor 2 liefert. */
+function motorStehtWennGewuenscht(j: ErzeugerJetzt, an: boolean): ErzeugerJetzt {
+  if (!an) return j;
+  const setze = (key: string, wert: number) => { j.werte[key] = { ...j.werte[key], wert }; };
+  setze(einheitPunkt(1, 'zustand'), 1);
+  setze(einheitPunkt(1, 'bits'), 0b0011);
+  setze(einheitPunkt(1, 'p_ist_w'), 0);
+  setze(einheitPunkt(1, 'p_soll_w'), 66_000);
+  setze(ERZEUGER_PUNKT.pErzeugungW, 19_300);
+  return j;
+}
 
 export const NOW = '2026-09-10T10:00:00.000Z';
 const DAY = '2026-09-09T22:00:00.000Z';
@@ -256,15 +269,15 @@ export function installHelpFixtures() {
   // Regler; `window.__grenze('gesperrt')` wechselt die Lage, der nächste Takt zeigt sie.
   let grenzeLage: GrenzeLage | null = erzFall === 'engelhardt' ? GRENZE_LAGEN.find((l) => l === params.get('grenze')) ?? null : null;
   Object.assign(window, { __grenze: (l: GrenzeLage) => { grenzeLage = l; } });
-  // `&biogas=steht|voll` (Cockpit-Kachel „Motoren“, `cockpit-erzeuger.spec.ts`): ein Befund des Biogas-Dienstes.
+  // `&biogas=steht` (Cockpit-Kachel „Motoren“, `cockpit-erzeuger.spec.ts`): Motor 1 steht im Registerbild (Zustand
+  // „bereit“, 0 kW bei 66 kW Soll) und der Biogas-Dienst meldet den Befund dazu - nur ein Zustand, den es gibt.
   const biogasBefund = params.get('biogas');
-  if (erzFall && (biogasBefund === 'steht' || biogasBefund === 'voll')) {
+  if (erzFall === 'buettner' && biogasBefund === 'steht') {
     const seit = new Date(Date.now() - 40 * 60_000).toISOString();
     (biogasBefundApi as unknown as Record<string, unknown>).befunde = async () => ({
       befunde: [
-        biogasBefund === 'steht'
-          ? { art: 'motor_steht', einheitName: 'Motor 1', seit, sollKw: 400, fuellstandPct: 62, vollInMin: null, motorSteht: false, verlustKwh: 133.3 }
-          : { art: 'gasspeicher_voll', einheitName: null, seit, sollKw: null, fuellstandPct: 93, vollInMin: 40, motorSteht: true, verlustKwh: null },
+        // 66 kW x 40 Minuten / 60 = 44 kWh
+        { art: 'motor_steht', einheitName: 'Motor 1', seit, sollKw: 66, fuellstandPct: 62, vollInMin: null, motorSteht: false, verlustKwh: 44 },
       ],
     });
   }
@@ -329,7 +342,7 @@ export function installHelpFixtures() {
       : result(history),
     schedule: erzFall ? async () => { throw new Error('Diese Anlage hat keinen Fahrplan'); } : result(plan),
     // Jeder Abruf eine frische Lesung (sonst altert die Bühne nach zwei Minuten in „veraltet“).
-    erzeugerJetzt: async () => (grenzeLage ? grenzeErzeuger(grenzeLage, new Date()) : erzFall ? erzeugerBeispiel(erzFall, new Date(), erzLage) : null), siteAssets: result(helpAssets),
+    erzeugerJetzt: async () => (grenzeLage ? grenzeErzeuger(grenzeLage, new Date()) : erzFall ? motorStehtWennGewuenscht(erzeugerBeispiel(erzFall, new Date(), erzLage), erzFall === 'buettner' && biogasBefund === 'steht') : null), siteAssets: result(helpAssets),
     siteEntities: result({ registry: { revision: '1', composedAt: NOW, deviceId: 'help-box', reportedRevision: '1', reportedAt: NOW }, entities: erzFall ? entities.filter((e) => e.id === 'help-grid') : wallbox ? [...entities, wallboxEntity] : entities, localSetup, staleOnDevice: [] }),
     topology: result(topology), usageProfile: result({ usageProfile: 'private', derivedProfile: 'private', override: null,
       emphasis: { money: 'prominent', peak: 'visible', flow: 'prominent', devices: 'prominent' },

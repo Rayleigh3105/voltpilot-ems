@@ -87,7 +87,7 @@ export function Kachel({
 
 /** Die ruhige Marke unten in einer Kachel: gemessen, geplant, erwartet. */
 /** `ohne`: ein leiser Umriss für Angaben ohne Urteil („Bezugsbasis vorläufig“, „Vergleich ab …“). */
-export function Marke({ art = 'neutral', children }: { art?: 'neutral' | 'plan' | 'ok' | 'warn' | 'ohne'; children: ReactNode }) {
+export function Marke({ art = 'neutral', children }: { art?: 'neutral' | 'plan' | 'ok' | 'warn' | 'danger' | 'ohne'; children: ReactNode }) {
   return <span className={`vp-k-marke is-${art}`}>{children}</span>;
 }
 

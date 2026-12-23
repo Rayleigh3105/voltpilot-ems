@@ -496,7 +496,7 @@
    }
   },
   {
-   "name": "Direktvermarkter hält den Motor (Bit 3 dv_aktiv)",
+   "name": "Direktvermarkter ruft ab (Bit 3 dv_aktiv) und der Motor steht: Befund",
    "lage_aktuell": true,
    "zustand": 1,
    "t_bits": 9,
@@ -514,11 +514,11 @@
     1
    ],
    "erwartet": {
-    "grund": "halt",
+    "grund": null,
     "laeuft": false,
-    "steht": false,
-    "gas_da": false,
-    "soll_kw": null
+    "steht": true,
+    "gas_da": true,
+    "soll_kw": 400
    }
   },
   {
@@ -830,6 +830,58 @@
     "steht": true,
     "gas_da": true,
     "soll_kw": 400
+   }
+  },
+  {
+   "name": "Störung: die Steuerung setzt das Soll auf 0, der Motor steht trotzdem als Befund (Verlust unbekannt)",
+   "lage_aktuell": true,
+   "zustand": 4,
+   "t_bits": 1,
+   "a_bits": 0,
+   "quelle_p": 0,
+   "grenze_w": null,
+   "installiert_kw": 400,
+   "soll_w": 0,
+   "fuellstand": 55,
+   "zustand_minuten": [
+    4,
+    4,
+    4,
+    4,
+    4
+   ],
+   "erwartet": {
+    "grund": null,
+    "laeuft": false,
+    "steht": true,
+    "gas_da": true,
+    "soll_kw": null
+   }
+  },
+  {
+   "name": "Störungsbit am Motor (Bit 4) mit Soll 0 und Zustand aus",
+   "lage_aktuell": true,
+   "zustand": 0,
+   "t_bits": 17,
+   "a_bits": 0,
+   "quelle_p": 0,
+   "grenze_w": null,
+   "installiert_kw": 400,
+   "soll_w": 0,
+   "fuellstand": 55,
+   "zustand_minuten": [
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "erwartet": {
+    "grund": null,
+    "laeuft": false,
+    "steht": true,
+    "gas_da": true,
+    "soll_kw": null
    }
   }
  ],
