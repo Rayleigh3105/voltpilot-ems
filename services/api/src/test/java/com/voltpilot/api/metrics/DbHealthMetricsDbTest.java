@@ -51,6 +51,8 @@ class DbHealthMetricsDbTest {
     private static final String ADMIN_PW = "pw_admin";
     private static final UUID STORAGE_TENANT =
             UUID.fromString("71000000-0000-0000-0000-000000000016");
+    /** Der Retention-Job, den der Scheduler einmal laufen ließ. */
+    private static long gelaufenerJob;
 
     @Container
     static final TestDatenbank POSTGRES = new TestDatenbank();
@@ -100,19 +102,23 @@ class DbHealthMetricsDbTest {
                     + "(id, finished_at, duration_seconds, sites_planned, sites_skipped, "
                     + " horizon_slots) VALUES (1, now(), 41.5, 57, 3, 192)");
 
-            // Einen Retention-/Kompressions-Job wirklich laufen lassen, damit er
-            // einen Status hat (Success, da nichts Altes zu loeschen ist).
+            // Einen Retention-Job vom Scheduler laufen lassen, damit er einen Status hat (Success, da nichts Altes
+            // zu loeschen ist). CALL run_job fuehrt den Job aus, schreibt aber keine job_stats.
             try (ResultSet rs = s.executeQuery(
                     "SELECT job_id FROM timescaledb_information.jobs "
-                            + "WHERE proc_name IN ('policy_retention', 'policy_compression') "
-                            + "ORDER BY job_id LIMIT 1")) {
-                if (rs.next()) {
-                    long jobId = rs.getLong(1);
-                    try (Statement run = c.createStatement()) {
-                        run.execute("CALL run_job(" + jobId + ")");
-                    }
-                }
+                            + "WHERE proc_name = 'policy_retention' ORDER BY job_id LIMIT 1")) {
+                assertThat(rs.next()).as("ein Retention-Job").isTrue();
+                gelaufenerJob = rs.getLong(1);
             }
+            POSTGRES.starteHintergrundJobs();
+            s.execute("SELECT alter_job(" + gelaufenerJob + ", next_start => now())");
+            s.execute("SET statement_timeout = '120s'");
+            s.execute("DO $$ BEGIN WHILE NOT EXISTS (SELECT 1 FROM timescaledb_information.job_stats"
+                    + " WHERE job_id = " + gelaufenerJob + " AND last_run_status IS NOT NULL"
+                    + " AND job_status = 'Scheduled') LOOP PERFORM pg_sleep(0.1); END LOOP; END $$");
+            s.execute("RESET statement_timeout");
+            // Die uebrigen Tests messen ohne Jobs im Hintergrund, etwa die Kosten eines Sammellaufs.
+            POSTGRES.haltHintergrundJobsAn();
             s.execute("ANALYZE");
         }
     }
@@ -166,19 +172,18 @@ class DbHealthMetricsDbTest {
     @Test
     void aRunJobReportsItsFailStatusAndTheUsageReporterIsExcluded() {
         String scrape = scrape();
-        // Der gelaufene Retention-/Kompressions-Job hat einen Status (Success ->
-        // 0) und einen Fehlschlag-Zaehler.
-        assertThat(scrape).contains("voltpilot_db_job_last_run_failed{");
-        assertThat(scrape).contains("voltpilot_db_job_total_failures{");
-        // Ein per run_job erfolgreich gelaufener Job traegt sein Erfolgsende als
+        // Der gelaufene Retention-Job hat einen Status (Success -> 0) und einen Fehlschlag-Zaehler.
+        String job = "{job_id=\"" + gelaufenerJob + "\",proc=\"policy_retention\"} ";
+        assertThat(scrape).contains("voltpilot_db_job_last_run_failed" + job + "0.0")
+                .contains("voltpilot_db_job_total_failures" + job + "0.0");
+        // Ein erfolgreich gelaufener Job traegt sein Erfolgsende als
         // Unix-Sekunden (GITO-13: DatenbankJobOhneErfolg).
-        String success = line(scrape, "voltpilot_db_job_last_successful_finish_timestamp_seconds{");
-        assertThat(success).as("run_job-Erfolg exponiert").isNotNull();
+        String success = line(scrape, "voltpilot_db_job_last_successful_finish_timestamp_seconds{job_id=\""
+                + gelaufenerJob + "\"");
+        assertThat(success).as("Erfolg des gelaufenen Jobs exponiert").isNotNull();
         double finish = Double.parseDouble(success.substring(success.lastIndexOf(' ') + 1));
         assertThat(finish).isGreaterThan(System.currentTimeMillis() / 1000.0 - 600)
                 .isLessThan(System.currentTimeMillis() / 1000.0 + 60);
-        assertThat(scrape).contains("proc=\"policy_retention\"")
-                .containsAnyOf("proc=\"policy_compression\"", "proc=\"policy_retention\"");
 
         // DER Fehlalarm-Fall gegen einen ECHT fehlschlagenden Job: der
         // TimescaleDB-Nutzungs-Reporter steht ohne Internet auf Failed, darf aber
