@@ -88,6 +88,8 @@ ENERGY_WITHOUT_DIRECTION = {
             ("whs", "energy SOLAR in Wh since car connected"),
         )
     },
+    "biogas.m[*].energie":
+        "Biogas-Bild v1 §7 nennt für `energie` nur U32 und kWh je Motorblock, weder Erzeugung noch Bezug",
 }
 
 # Zähler (`aggregation_kind: counter`), deren Einheit KEINE Anzeige-Einheit des Vertrags
@@ -101,7 +103,11 @@ ZAEHLER_OHNE_ANZEIGE_EINHEIT_ARTEN = {
                              "der Reihe (`MeasurementCatalog.einheit`), nie im Katalog",
     "faktor_zu_erheben": "der Faktor dieser Karte ist nicht belegt und wird am Gerät erhoben (UEMS AP-05 "
                          "Befund 4) — ohne Faktor hat der dekodierte Wert keine Einheit",
+    "dauer": "zählt Betriebszeit; die Zeiteinheit steht am Punkt, aber eine Dauer ist keine Menge in einer "
+             "Anzeige-Einheit",
 }
+# Zeiteinheiten, die ein Zähler der Art `dauer` trägt.
+DAUER_EINHEITEN = frozenset({"s", "min", "h"})
 ZAEHLER_OHNE_ANZEIGE_EINHEIT: dict[str, tuple[str, str]] = {
     **{
         f"deye.hybrid_3p.battery-{n}.battery-{n}-cycles":
@@ -131,6 +137,16 @@ ZAEHLER_OHNE_ANZEIGE_EINHEIT: dict[str, tuple[str, str]] = {
                                         f"Registerbild Erzeuger v1 `{key}` zählt die Vorgaben des {wer} seit "
                                         f"Programmstart (läuft 65535 → 0, EZ-1 A2)")
         for abschnitt, key, wer in (("nb", "n_zaehler", "Netzbetreibers"), ("dv", "d_zaehler", "Direktvermarkters"))
+    },
+    **{
+        f"biogas.{key}": ("keine_energie", f"Biogas-Bild v1 `{key}` zählt die Starts {wessen}")
+        for key, wessen in (("gas.fackel_starts", "der Fackel"), ("m[*].starts", "des Motors"))
+    },
+    **{
+        f"biogas.{key}": ("dauer", f"Biogas-Bild v1 `{key}` zählt {was} in {einheit}")
+        for key, was, einheit in (("gas.fackel_stunden", "die Betriebszeit der Fackel", "Stunden"),
+                                  ("a[*].laufzeit_heute", "die Laufzeit des Antriebs seit Tagesbeginn", "Minuten"),
+                                  ("m[*].betriebsstunden", "die Betriebszeit des Motors", "Stunden"))
     },
     **{
         f"wago.pm494.karte[*].{key}": ("faktor_zu_erheben",

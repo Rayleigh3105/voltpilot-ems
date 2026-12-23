@@ -87,6 +87,7 @@ export const KATALOG_FAMILIEN: readonly string[] = [
   'sunspec.model_211',
   'sunspec.model_212',
   'sunspec.model_213',
+  'voltpilot.biogas_bild_v1',
   'voltpilot.erzeuger_registerbild_v1',
   'wago.pm494',
   'wago.pm495',

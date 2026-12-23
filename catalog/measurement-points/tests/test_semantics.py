@@ -96,16 +96,19 @@ class SemanticsTest(unittest.TestCase):
         ohne = sorted(point["point_key"] for point in counters if point.get("unit") not in anzeige)
         self.assertEqual(ohne, sorted(ZAEHLER_OHNE_ANZEIGE_EINHEIT))
         arten = collections.Counter(art for art, _ in ZAEHLER_OHNE_ANZEIGE_EINHEIT.values())
-        self.assertEqual(dict(arten), {"keine_energie": 31, "einheit_im_schluessel": 4, "faktor_zu_erheben": 2})
+        self.assertEqual(dict(arten), {"keine_energie": 33, "einheit_im_schluessel": 4, "faktor_zu_erheben": 2,
+                                       "dauer": 3})
         einheiten = collections.Counter(point.get("unit") for point in counters)
         # Befund PR 726: 41 ohne Einheit, 25 in VAh, 4 in „0,1 kWh“, 1 in Wmin — dazu seit UEMS AP-05 IP-4
         # die zwei Zählerstände der 750-494, deren Faktor zu erheben ist (noch an keiner Box). Seit dem
         # Laufzeitstand 2026.09.23.2 sprechen die 4 KACO-Zähler kWh und die 8 go-e-Zähler Wh. Seit UEMS EZ-6
         # das Erzeuger-Registerbild: zwei Vorgaben-Zähler ohne Einheit, ein Zählerstand je Einheit in kWh.
         # Seit dem Inhaltsstand 2026.10.26.1: der eine Tagesertrags-Zähler der dritten KACO-Plattform
-        # (`kaco_serial`, seriell) spricht Wh direkt (noch an keiner Box).
-        self.assertEqual((einheiten[None], einheiten["VAh"], einheiten["kWh"], einheiten["Wh"], einheiten["Wmin"]),
-                         (37, 25, 61, 56, 1))
+        # (`kaco_serial`, seriell) spricht Wh direkt (noch an keiner Box). Seit dem Laufzeitstand 2026.12.23.1
+        # das Biogas-Bild: zwei Start-Zähler ohne Einheit, drei Betriebszeiten (2 in h, 1 in min), eine Energie in kWh.
+        self.assertEqual((einheiten[None], einheiten["VAh"], einheiten["kWh"], einheiten["Wh"], einheiten["Wmin"],
+                          einheiten["h"], einheiten["min"]),
+                         (39, 25, 62, 56, 1, 2, 1))
         self.assertFalse([unit for unit in einheiten if unit and unit[0].isdigit()], "a factor belongs to scale")
         # Scheinarbeit ist nie als Wirkarbeit getarnt; Wmin ist Wirkarbeit.
         self.assertEqual(anzeige["VAh"], "kVAh")
@@ -126,6 +129,18 @@ class SemanticsTest(unittest.TestCase):
         def factor(points):
             points["kaco_http.energy-total"]["unit"] = "0,1 kWh"
         self.assertIn("kaco_http.energy-total: unit carries a factor; put it into scale", self.validation_error(factor))
+
+    def test_validator_holds_a_duration_counter_to_its_time_unit(self) -> None:
+        # Biogas-Bild v1 §7: `betriebsstunden` zählt in h; ohne Zeiteinheit wäre die Zahl keine Dauer mehr.
+        def drop(points):
+            points["biogas.m[*].betriebsstunden"]["unit"] = None
+        self.assertIn("biogas.m[*].betriebsstunden: a duration counter names its time unit (h, min, s)",
+                      self.validation_error(drop))
+
+        def energy(points):
+            points["biogas.gas.fackel_stunden"]["unit"] = "kWh"
+        self.assertIn("biogas.gas.fackel_stunden: a duration counter names its time unit (h, min, s)",
+                      self.validation_error(energy))
 
     def test_validator_rejects_an_energy_point_without_direction(self) -> None:
         def drop(points):

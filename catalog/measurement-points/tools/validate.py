@@ -33,6 +33,7 @@ from generate import (
 )
 from jsonschema_validator import SchemaValidationError, validate_json_schema
 from semantics import (
+    DAUER_EINHEITEN,
     DIRECTIONLESS,
     DIRECTIONS,
     ENERGY_QUANTITIES,
@@ -53,7 +54,7 @@ REQUIRED_POINT_FIELDS = {
 }
 SOURCE_KINDS = {
     "modbus_holding", "modbus_input", "sunspec_model", "http_api_key", "rest_json", "rpc_json",
-    "ocpp_sampled_value", "wago_registerbild", "erzeuger_registerbild",
+    "ocpp_sampled_value", "wago_registerbild", "erzeuger_registerbild", "biogas_bild",
 }
 MODBUS_SOURCE_KINDS = {"modbus_holding", "modbus_input"}
 AGGREGATIONS = {"gauge", "counter", "state", "event", "bitfield", "text", "none"}
@@ -67,6 +68,11 @@ REGISTERBILD_KOPF, REGISTERBILD_KARTE = 12, 42
 # feste Abschnitte in den Wörtern 0 … 37, je Einheit (te_nr 1 … 10) ein Block von 10 Wörtern ab 38.
 ERZEUGER_FEST, ERZEUGER_BLOCK = 38, 10
 ERZEUGER_VORLAGE = f"{ERZEUGER_FEST - ERZEUGER_BLOCK}+index*{ERZEUGER_BLOCK}+"
+# VoltPilot-Biogas-Bild v1 (docs/contracts/v2/biogas-bild.md §2): Bereich ab 3000, Wortfolge fest; Gas in den
+# Wörtern 10 … 29, Blöcke je Behälter (8 Wörter), Antrieb (6) und Motor (16) mit index ab 1.
+BIOGAS_BASIS = 3000
+BIOGAS_GAS = (10, 30)
+BIOGAS_BLOECKE = {"b": (30, 8), "a": (94, 6), "m": (190, 16)}
 # Herkunft je Zahl (UEMS AP-05 IP-4): eine Handbuch-Angabe am Punkt einer WAGO-Karte muss DEREN Artikel nennen.
 WAGO_KARTEN = {"wago.pm494": "750-494", "wago.pm495": "750-495"}
 ANGABE_ARTEN = {"festlegung", "handbuch", "zu erheben"}
@@ -119,7 +125,7 @@ def validate_manifest(errors: ValidationErrors) -> dict[str, Any]:
         source_id = source.get("id")
         ids.append(source_id)
         errors.check(isinstance(source_id, str) and bool(source_id), f"{prefix} has no id")
-        errors.check(source.get("adapter") in {"deye", "sunspec", "goe", "shelly", "ocpp", "builtin_inverter", "wago", "erzeuger", "accuracy"}, f"{prefix} has an unsupported adapter")
+        errors.check(source.get("adapter") in {"deye", "sunspec", "goe", "shelly", "ocpp", "builtin_inverter", "wago", "erzeuger", "biogas", "accuracy"}, f"{prefix} has an unsupported adapter")
         errors.check(bool(source.get("source_commit") or source.get("source_revision")), f"{prefix} has neither commit nor revision")
         if source.get("adapter") == "sunspec":
             errors.check(len(source.get("models", [])) == 19, "SunSpec manifest must pin 19 models")
@@ -145,7 +151,7 @@ def validate_address(errors: ValidationErrors, point: dict[str, Any], prefix: st
     source_kind = point.get("source_kind")
     if address is None:
         errors.check(source_kind not in {"sunspec_model"}, f"{prefix}: SunSpec address may not be null")
-        errors.check(source_kind not in {"wago_registerbild", "erzeuger_registerbild"},
+        errors.check(source_kind not in {"wago_registerbild", "erzeuger_registerbild", "biogas_bild"},
                      f"{prefix}: Registerbild address may not be null")
         return
     errors.check(isinstance(address, dict), f"{prefix}: address must be an object or null")
@@ -222,8 +228,47 @@ def validate_address(errors: ValidationErrors, point: dict[str, Any], prefix: st
                 errors.check(offset + width_words <= ERZEUGER_FEST, f"{prefix}: fixed field reaches into the unit blocks")
         if isinstance(width_words, int):
             errors.check(point.get("width_bits") == width_words * 16, f"{prefix}: Registerbild width_bits mismatch")
+    elif source_kind == "biogas_bild":
+        validate_biogas_address(errors, point, address, prefix)
     else:
         errors.check(False, f"{prefix}: {source_kind} may not have a register address")
+
+
+def validate_biogas_address(errors: ValidationErrors, point: dict[str, Any], address: dict[str, Any],
+                            prefix: str) -> None:
+    """Biogas-Bild v1: fester Bereich ab 3000, Gas fest, je Behälter, Antrieb und Motor eine Vorlage.
+
+    Eine Vorlage `biogas.<b|a|m>[*].<feld>` zählt index ab 1 (§2): Offset = Start − Block + index · Block + Feld.
+    """
+    offset = address.get("offset_words")
+    width_words = address.get("width_words")
+    errors.check(address.get("kind") == "registerbild_relative", f"{prefix}: wrong Registerbild address kind")
+    errors.check(address.get("base") == BIOGAS_BASIS, f"{prefix}: the Biogas image starts at {BIOGAS_BASIS} by contract")
+    errors.check(point.get("endian") == "big", f"{prefix}: the Biogas image sends the high word first (endian big)")
+    errors.check(isinstance(width_words, int) and width_words > 0, f"{prefix}: invalid Registerbild width")
+    if isinstance(width_words, int):
+        errors.check(point.get("width_bits") == width_words * 16, f"{prefix}: Registerbild width_bits mismatch")
+    abschnitt = re.fullmatch(r"biogas\.(gas|b\[\*\]|a\[\*\]|m\[\*\])\.[a-z0-9_]+", str(point.get("point_key")))
+    errors.check(abschnitt is not None, f"{prefix}: a Biogas key is biogas.gas.<feld> or biogas.<b|a|m>[*].<feld>")
+    if abschnitt is None:
+        return
+    block = BIOGAS_BLOECKE.get(abschnitt.group(1)[0]) if abschnitt.group(1) != "gas" else None
+    errors.check(point.get("dynamic") is (block is not None),
+                 f"{prefix}: exactly the block points (b, a, m) are templates; gas is not")
+    if block is None:
+        errors.check(isinstance(offset, int) and not isinstance(offset, bool),
+                     f"{prefix}: a gas field has a fixed offset")
+        if isinstance(offset, int) and isinstance(width_words, int):
+            errors.check(BIOGAS_GAS[0] <= offset and offset + width_words <= BIOGAS_GAS[1],
+                         f"{prefix}: gas field leaves the gas section")
+        return
+    start, laenge = block
+    vorlage = f"{start - laenge}+index*{laenge}+"
+    feld = offset[len(vorlage):] if isinstance(offset, str) and offset.startswith(vorlage) else None
+    errors.check(feld is not None and feld.isdigit() and bool(DYNAMIC_OFFSET_RE.fullmatch(offset)),
+                 f"{prefix}: a block offset must be {vorlage}<offset in the block>")
+    if feld is not None and feld.isdigit() and isinstance(width_words, int):
+        errors.check(int(feld) + width_words <= laenge, f"{prefix}: field leaves the block")
 
 
 def validate_point(errors: ValidationErrors, point: Any, index: int) -> None:
@@ -438,11 +483,15 @@ def validate_semantics(errors: ValidationErrors, point: dict[str, Any], prefix: 
         errors.check(point.get("aggregation_kind") == "counter", f"{prefix}: named as counter, is none")
         errors.check(art in ZAEHLER_OHNE_ANZEIGE_EINHEIT_ARTEN and bool(grund.strip()),
                      f"{prefix}: counter without display unit needs a kind and a reason")
-        errors.check(point.get("unit") is None, f"{prefix}: named without unit, has one")
+        if art == "dauer":
+            errors.check(point.get("unit") in DAUER_EINHEITEN,
+                         f"{prefix}: a duration counter names its time unit ({', '.join(sorted(DAUER_EINHEITEN))})")
+        else:
+            errors.check(point.get("unit") is None, f"{prefix}: named without unit, has one")
         if art == "einheit_im_schluessel":
             errors.check((point.get("scale") or {}).get("kind") == "protocol_value",
                          f"{prefix}: a unit from the key needs scale protocol_value")
-        if art == "keine_energie":
+        if art in {"keine_energie", "dauer"}:
             errors.check(quantity is None, f"{prefix}: no energy, but a quantity")
 
 

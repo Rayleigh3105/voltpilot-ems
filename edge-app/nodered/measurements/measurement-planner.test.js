@@ -4,7 +4,7 @@ const {buildPlan,Scheduler,compatibleOcpp}=require('./measurement-planner');
 const {catalogDocument,resolvePoint,decodeRegisters,decodeDerived,decodeJSON,decodeJSONSamples,decodeOcppSampledValue}=require('./measurement-driver');
 
 const cfg=(selections)=>({revision:3,catalog_version:catalogDocument.catalog_version,selections});
-test('all complete driver families are packaged',()=>{const f=new Set(catalogDocument.points.map(p=>p.family));for(const x of ['string','hybrid_1p','hybrid_3p','micro','fronius_solar_api','kaco_http','kaco_http_hybrid','kostal_plenticore','sunspec.model_160','goe.api_v2','shelly.gen1','shelly.gen2plus','ocpp.1_6','wago.pm494','wago.pm495','voltpilot.erzeuger_registerbild_v1'])assert.ok(f.has(x));assert.equal(catalogDocument.points.length,2491)});
+test('all complete driver families are packaged',()=>{const f=new Set(catalogDocument.points.map(p=>p.family));for(const x of ['string','hybrid_1p','hybrid_3p','micro','fronius_solar_api','kaco_http','kaco_http_hybrid','kostal_plenticore','sunspec.model_160','goe.api_v2','shelly.gen1','shelly.gen2plus','ocpp.1_6','wago.pm494','wago.pm495','voltpilot.erzeuger_registerbild_v1'])assert.ok(f.has(x));assert.equal(catalogDocument.points.length,2526)});
 test('contiguous Deye points share one request',()=>{const p=buildPlan(cfg([{point_key:'deye.hybrid_1p.battery.battery-temperature',cadence_s:60},{point_key:'deye.hybrid_1p.battery.battery-voltage',cadence_s:60},{point_key:'deye.hybrid_1p.battery.battery',cadence_s:60}]));assert.equal(p.applied,true);assert.equal(p.blocks.length,1);assert.equal(p.blocks[0].start,182);assert.equal(p.blocks[0].count,3);assert.equal(p.metrics.requestsPerMinute,1)});
 test('D5 sample request and duty budgets hard-reject atomically',()=>{const many=catalogDocument.points.filter(p=>p.address&&p.source_kind==='modbus_holding'&&p.min_cadence_s<=5).slice(0,80).map(p=>({point_key:p.point_key,cadence_s:5}));const p=buildPlan(cfg(many));assert.equal(p.applied,false);assert.equal(p.accepted.length,0);assert.ok(p.rejected.some(r=>r.reason.startsWith('budget_')))});
 test('full concrete catalog load stays bounded and fails closed on D5', { timeout: 2000 },()=>{const selections=catalogDocument.points.filter(p=>!p.point_key.includes('*')).map(p=>({point_key:p.point_key,cadence_s:Math.max(60,p.min_cadence_s||1)}));const started=Date.now();const p=buildPlan(cfg(selections),{discovery:{models:{}}});assert.equal(p.applied,false);assert.ok(p.rejected.some(r=>r.reason.startsWith('budget_')));assert.ok(Date.now()-started<1500)});
@@ -19,6 +19,24 @@ test('OCPP configuration is station-checked and samples stay dimensioned',()=>{c
 test('OCPP 2^53+1 stays exact raw and never creates a rounded decoded value',()=>{const value={measurand:'Energy.Active.Import.Register',context:'Sample.Periodic',format:'Raw',location:'Outlet',unit:'Wh',value:'9007199254740993'};const s=decodeOcppSampledValue(value);assert.equal(s.raw,'9007199254740993');assert.equal('decoded' in s,false);assert.equal(decodeOcppSampledValue({...value,value:9007199254740992}),null)});
 test('wildcard catalog selections become executable concrete points',()=>{const discovery={models:{160:{base:41000,moduleCount:2}}};const p=buildPlan(cfg([{point_key:'sunspec.model_160.module[*].dcw',cadence_s:60}]),{discovery});assert.equal(p.applied,true);assert.deepEqual(p.blocks.map(b=>b.start),[41004,41021,41041]);assert.deepEqual(p.accepted,['sunspec.model_160.module[*].dcw']);const shelly=resolvePoint('shelly.gen1.emeter[*].emeters[*].power');const samples=decodeJSONSamples(shelly,{emeters:[{power:17},{power:23}]});assert.deepEqual(samples.map(s=>s.point_key),['shelly.gen1.emeter[0].emeters[0].power','shelly.gen1.emeter[1].emeters[1].power']);assert.deepEqual(decodeJSONSamples(resolvePoint('shelly.gen1.system.actions_stats'),{actions_stats:{mode:'eco'}})[0],{point_key:'shelly.gen1.system.actions_stats',raw:'{"mode":"eco"}',quality:'good'})});
 test('custom desired definition resolves into a read-only input-register point',()=>{const definition={sourceKind:'modbus_input',address:42,widthBits:16,valueType:'uint16',signed:false,endian:'big',scale:1};const p=buildPlan(cfg([{point_key:'custom.abc',cadence_s:30,definition}]));assert.equal(p.applied,true);assert.equal(p.blocks[0].start,42);assert.equal(p.blocks[0].source_kind,'modbus_input')});
+
+test('Biogas image points are refused on the Docker box instead of being requested over HTTP',()=>{
+  // docs/contracts/v2/biogas-bild.md §18: only the Go core of Edge Light and Edge Industrie reads the
+  // image; a Docker box that planned these points would ask the plant controller for a Shelly RPC.
+  const plan=buildPlan(cfg([
+    {point_key:'biogas.gas.methan',cadence_s:60},
+    {point_key:'biogas.b[1].temperatur',cadence_s:60},
+    {point_key:'deye.hybrid_1p.battery.battery-temperature',cadence_s:60},
+  ]));
+  assert.equal(plan.applied,true);
+  assert.deepEqual(plan.accepted,['deye.hybrid_1p.battery.battery-temperature']);
+  assert.deepEqual(plan.rejected,[
+    {point_key:'biogas.gas.methan',reason:'driver_unavailable'},
+    {point_key:'biogas.b[1].temperatur',reason:'driver_unavailable'},
+  ]);
+  assert.deepEqual(plan.httpGroups,[]);
+  assert.deepEqual(plan.blocks.map((block)=>block.start),[182]);
+});
 
 test('KACO hybrid keeps MPPT dimensions, scales JSON and separates physical endpoints',()=>{
   const voltage=resolvePoint('kaco_http_hybrid.pv-voltage[*]');

@@ -883,7 +883,69 @@ def generate_erzeuger(source: dict[str, Any]) -> Iterable[dict[str, Any]]:
         )
 
 
+BIOGAS_TYP = {"U16": ("uint16", 0, 2**16 - 1), "S16": ("int16", -(2**15), 2**15 - 1),
+              "U32": ("uint32", 0, 2**32 - 1), "S32": ("int32", -(2**31), 2**31 - 1)}
+
+
+def generate_biogas(source: dict[str, Any]) -> Iterable[dict[str, Any]]:
+    """Punkte am VoltPilot-Biogas-Bild v1 (docs/contracts/v2/biogas-bild.md §2 bis §7, §15).
+
+    Anders als beim Erzeuger-Bild legt der Vertrag Registerbereich und Wortfolge fest: `base` 3000,
+    `endian` big. Gas liegt fest bei 10 + Versatz; Behälter, Antriebe und Motoren sind Vorlagen
+    `biogas.<b|a|m>[*].<feld>` mit index ab 1, also Offset (Start − Basis − Block) + index · Block + Versatz.
+    Unbekannt ist das Typ-Maximum (§1.2), auch an einem Bitfeld (§8). Die Box liest einmal je Minute
+    (§1.6): keine Kadenz darunter.
+    """
+    document = read_json(source_file(source))
+    bild = document["registerbild"]
+    basis = bild["basis"]
+    for feld in document["felder"]:
+        abschnitt = bild["abschnitte"][feld["abschnitt"]]
+        template = "block" in abschnitt
+        if template:
+            prefix = f"{abschnitt['start'] - basis - abschnitt['block']}+index*{abschnitt['block']}+"
+            offset: int | str = f"{prefix}{feld['versatz']}"
+            schluessel = f"biogas.{feld['abschnitt']}[*].{feld['feld']}"
+        else:
+            offset = abschnitt["start"] - basis + feld["versatz"]
+            schluessel = f"biogas.{feld['abschnitt']}.{feld['feld']}"
+        art = feld["art"]
+        value_type, lo, hi = BIOGAS_TYP[feld["typ"]]
+        if art == "bitfield":
+            value_type = f"bitfield{feld['woerter'] * 16}"
+        yield base_point(
+            family=document["family"],
+            point_key=schluessel,
+            source_kind="biogas_bild",
+            address={"base": basis, "kind": "registerbild_relative", "offset_words": offset,
+                     "width_words": feld["woerter"]},
+            selector=f"registerbild:biogas-v{bild['hauptversion']}/"
+                     f"{feld['abschnitt']}{'[*]' if template else ''}+{feld['versatz']}",
+            width_bits=feld["woerter"] * 16,
+            value_type=value_type,
+            signed=feld["typ"].startswith("S"),
+            endian="big",
+            scale={"kind": "none"} if feld["skala"] == 1 else {"kind": "factor", "value": feld["skala"]},
+            unit=feld["einheit"],
+            group=feld["group"],
+            label_de=feld["label_de"],
+            label_source=feld["feld"],
+            semantic_status="known",
+            aggregation_kind=art,
+            default_cadence_s=feld["kadenz_s"],
+            min_cadence_s=bild["lesetakt_s"],
+            long_term_cadence_s=long_term_cadence(feld["einheit"], art, f"{feld['group']} {feld['feld']}"),
+            poll_group=document["poll_group"],
+            source=source,
+            range={"invalid": hi, "max": hi - 1, "min": lo},
+            dynamic=template,
+            point_key_template=template,
+            readable=True,
+        )
+
+
 ADAPTERS = {
+    "biogas": generate_biogas,
     "builtin_inverter": generate_builtin_inverter,
     "deye": generate_deye,
     "erzeuger": generate_erzeuger,

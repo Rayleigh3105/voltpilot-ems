@@ -153,6 +153,15 @@
       "source_revision": "voltpilot-erzeuger-registerbild-v1.0-schlank-2026-12-18",
       "source_sha256": "4892f46a852ed1f1c9b1ea2869c9611dcc0461b854858268fcc81ba99e5a5163",
       "source_url": "https://codeberg.org/voltpilot/voltpilot-ems"
+    },
+    {
+      "adapter": "biogas",
+      "family": "voltpilot.biogas_bild_v1",
+      "id": "voltpilot.biogas_bild_v1",
+      "path": "sources/voltpilot/biogas-bild-v1.json",
+      "source_revision": "voltpilot-biogas-bild-v1.0-2026-12-23",
+      "source_sha256": "69f5178b5d3fbef8b27aac6d332eeeee107f48bce1c15a69a83785c6ac5ec43d",
+      "source_url": "https://codeberg.org/voltpilot/voltpilot-ems"
     }
   ]
 }

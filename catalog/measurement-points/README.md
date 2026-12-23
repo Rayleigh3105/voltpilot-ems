@@ -12,7 +12,7 @@ flowchart LR
 ```
 
 Das aktuelle, kanonische Artefakt ist
-[`dist/measurement-point-catalog-2026.12.22.1.json`](dist/measurement-point-catalog-2026.12.22.1.json).
+[`dist/measurement-point-catalog-2026.12.23.1.json`](dist/measurement-point-catalog-2026.12.23.1.json).
 Es wird ohne Netz- oder Gerätezugriff ausschließlich aus den unter `sources/`
 eingecheckten Snapshots erzeugt. `sources/manifest.json` pinnt Commit bzw.
 Dokumentationsstand und SHA-256. Das Artefakt enthält keinen Erzeugungszeitstempel;
@@ -216,6 +216,22 @@ stehen in der Registerbild-Fassung der Anlagensteuerung (api), nicht im Katalog.
   (`uems/ErzeugerVokabular`, Test gegen diese Datei) und geht nicht in den Punkt — die Box reicht Rohwerte.
 - Noch an keiner Box (nächster Abschnitt): den Leser bringt EZ-5 mit einem Edge-Release.
 
+## Biogas-Bild
+
+`sources/voltpilot/biogas-bild-v1.json` ist die Normalform des VoltPilot-Biogas-Bilds v1 ([Vertrag](../../docs/contracts/v2/biogas-bild.md), Vektoren `biogas-bild-vectors.json`): Familie `voltpilot.biogas_bild_v1`, Quellenart `biogas_bild`, Adresse `registerbild_relative` mit `base: 3000` und `endian: big`.
+Anders als beim Erzeuger-Registerbild legt der Vertrag Bereich, Funktionscode 4 und Wortfolge fest, darum stehen sie im Katalog.
+Felder, Offsets, Typen, Einheiten, Skalen und Takt-Vorschläge sind eine Kopie der Vektoren; `BiogasQuelleTest` hält die Quelle Feld für Feld gegen sie.
+
+- **Gas** mit festem Offset: `biogas.gas.<feld>` in den Wörtern 10 … 29 (Register 3010 … 3029).
+- **Je Behälter, Antrieb und Motor** eine Vorlage `biogas.b[*].<feld>`, `biogas.a[*].<feld>`, `biogas.m[*].<feld>`, konkret `biogas.b[2].temperatur`; index zählt ab 1.
+  Offset `22+index*8+<feld>` (Behälter ab 3030, bis zu 8), `88+index*6+<feld>` (Antrieb ab 3094, bis zu 16) und `174+index*16+<feld>` (Motor ab 3190, bis zu 4).
+  `validate.py` lässt kein Gas-Feld aus seinem Abschnitt und kein Block-Feld aus seinem Block.
+- **Ungültig = Typ-Maximum** (`range.invalid`, auch an Bitfeldern); die Box liest das Bild einmal je Minute, darum ist `min_cadence_s` überall 60.
+- Den Kopf (Register 3000 … 3009: Signatur, Wortfolge, Version, Anzahl der Blöcke, Herzschlag, Gültig-Wort) prüft die Box selbst; er ist kein Messpunkt.
+  Die Namen der Blöcke ab Register 3300 liest die Box noch nicht (Vertrag §9); auch sie stehen nicht im Katalog.
+- Den Leser hat nur der Go-Kern von Edge Light und Edge Industrie (`internal/biogasbild`, Fähigkeit `biogas_bild`); die Palette der Docker-Box lehnt die Punkte mit `driver_unavailable` ab, statt sie als HTTP-Abfrage an die Anlagensteuerung zu schicken.
+- `biogas.m[*].energie` (kWh) trägt keine Richtung: der Vertrag §7 nennt weder Erzeugung noch Bezug (`ENERGY_WITHOUT_DIRECTION`).
+
 ## Zähler ohne Anzeige-Einheit
 
 `unit` nennt die Einheit des **dekodierten** Werts (nach `scale`); gerechnet und gespeichert wird
@@ -226,10 +242,11 @@ trugen die KACO-Punkte die Register-Einheit, Beleg der dekodierten Einheit ist d
 [`ergebnis-zustand`](../../docs/contracts/v2/ergebnis-zustand.md) §3 (Wh/kWh/MWh/Wmin → kWh,
 varh/kvarh → kvarh, VAh/kVAh → kVAh, m³). Jeder Zähler, dessen Einheit dort fehlt, steht mit Art und
 Grund in `ZAEHLER_OHNE_ANZEIGE_EINHEIT` (`tools/semantics.py`); `validate.py` lehnt einen
-unbenannten Zähler ohne Einheit ab, `test_semantics.py` hält die Liste gegen den Vertrag. Heute 35:
-29 ohne Energie (Zyklen, Ereignisse, Revisionen), 4 OCPP-Register mit der Einheit im konkreten
+unbenannten Zähler ohne Einheit ab, `test_semantics.py` hält die Liste gegen den Vertrag. Heute 42:
+33 ohne Energie (Zyklen, Ereignisse, Revisionen, Starts), 4 OCPP-Register mit der Einheit im konkreten
 Schlüssel, 2 Zählerstände der WAGO 750-494, deren Faktor zu erheben ist (`faktor_zu_erheben`, noch an
-keiner Box). Die 8 go-e-Zähler (Wh) und die 4 KACO-Zähler (kWh) sprechen seit dem Laufzeitstand
+keiner Box), 3 Betriebszeiten des Biogas-Bilds (`dauer`: die Zeiteinheit h oder min steht am Punkt, `validate.py`
+verlangt eine aus s, min, h). Die 8 go-e-Zähler (Wh) und die 4 KACO-Zähler (kWh) sprechen seit dem Laufzeitstand
 2026.09.23.2 eine Anzeige-Einheit. ⚠ Ein Nachtrag an `unit` ändert ein Box-Feld und hebt den
 Laufzeitstand (nächster Abschnitt) — die Box liest `unit` zwar nicht, aber die Palette trägt es.
 
@@ -309,6 +326,11 @@ und zeigt deshalb den Laufzeitstand (`MeasurementCatalog.version()`).
   steht in Blättern außerhalb des PDF, darum trägt der Katalog keinen Klartext dazu. Die Box-Sicht der
   bestehenden Familien bleibt gleich (Metadaten `V20261222120000__measurement_catalog_metadata_runtime_2026_12_22_1.sql`);
   eine Box mit älterer Palette lehnt einen Plan mit diesem Stand ab, bis sie das Release trägt.
+  Danach **2026.12.23.1** (Inhalts- und Laufzeitstand): das Biogas-Bild (`voltpilot.biogas_bild_v1`, 35 Punkte, davon 25 Vorlagen; Abschnitt „Biogas-Bild“).
+  Gas, Behälter, Antriebe und Motorwerte einer Anlagensteuerung, nur lesend, Takt ab 60 Sekunden, nicht vorausgewählt.
+  Die Box-Sicht der bestehenden Familien bleibt gleich (Metadaten `V20261223153000__measurement_catalog_metadata_runtime_2026_12_23_1.sql`).
+  Lesen kann die Punkte nur der Go-Kern von Edge Light und Edge Industrie; die Palette der Docker-Box lehnt sie ab.
+  Eine Box mit älterer Palette oder älterem Go-Kern lehnt einen Plan mit diesem Stand ab, bis sie das Release trägt.
 
 ### Familien noch nicht an der Box
 
@@ -387,6 +409,8 @@ unter `API_KEYS_FIRMWARE/`.
   abgerufen 10.09.2026) — noch an keiner Box.
 - Erzeuger: VoltPilot-Registerbild Erzeuger v1, schlanke Fassung (Konzept-Fassung 12, 21.10.2026), 26 feste
   Punkte und 7 Vorlagen je Einheit — noch an keiner Box.
+- Biogas: VoltPilot-Biogas-Bild v1 (Vertrag `docs/contracts/v2/biogas-bild.md`, Fassung 1.0), 10 Gas-Punkte und
+  25 Vorlagen je Behälter, Antrieb und Motor; lesen kann es nur der Go-Kern.
 - KACO seriell (`kaco_serial`): KACO Standard Protocol series "00" (APL_RS485protocol_KACO
   §2.1/2.2.1/2.3), g4bri3lDev/kaco-rs485 `protocol.py` gegen echte Powador 6400xi/8000xi-Aufzeichnungen
   verifiziert, 9 Punkte — noch an keiner Box.

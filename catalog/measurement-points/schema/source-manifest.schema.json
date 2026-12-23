@@ -15,7 +15,7 @@
         "additionalProperties": false,
         "required": ["adapter", "family", "id"],
         "properties": {
-          "adapter": {"enum": ["deye", "sunspec", "goe", "shelly", "ocpp", "builtin_inverter", "wago", "erzeuger", "accuracy"]},
+          "adapter": {"enum": ["deye", "sunspec", "goe", "shelly", "ocpp", "builtin_inverter", "wago", "erzeuger", "biogas", "accuracy"]},
           "family": {"type": "string", "minLength": 1},
           "id": {"type": "string", "minLength": 1},
           "path": {"type": "string"},
@@ -79,6 +79,10 @@
           },
           {
             "if": {"properties": {"adapter": {"const": "erzeuger"}}},
+            "then": {"required": ["path", "source_revision", "source_sha256", "source_url"]}
+          },
+          {
+            "if": {"properties": {"adapter": {"const": "biogas"}}},
             "then": {"required": ["path", "source_revision", "source_sha256", "source_url"]}
           },
           {

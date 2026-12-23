@@ -7,6 +7,8 @@ import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.ResultSet;
@@ -847,6 +849,44 @@ class WriterPipeTest {
 
     private static final String UEMS_CATALOG = "2026.09.12.1";
     private static final String PUNKT = "ahr.zaehler.energie-bezug";
+    /** The generated metadata of the runtime catalog that first carries the Biogas image. */
+    private static final String BIOGAS_LAUFZEIT = "2026.12.23.1";
+    private static final Path BIOGAS_METADATEN = Path.of("..", "api", "src", "main", "resources", "db",
+            "migration", "V20261223153000__measurement_catalog_metadata_runtime_2026_12_23_1.sql");
+
+    /**
+     * Biogas-Bild v1 (docs/contracts/v2/biogas-bild.md §15): the Go core sends a value of family
+     * voltpilot.biogas_bild_v1 under the concrete key of an engine block and the runtime catalog of its
+     * config. The writer takes it through the template of the selection and finds its aggregation in the
+     * REAL metadata migration of that runtime catalog: the bitfield reports a bit change. Without that
+     * row it would fall back to the selection's retention class (counter) and report nothing for 1 -> 3.
+     */
+    @Test
+    void einBiogasWertFindetUeberDieVorlageDieMetadatenSeinesLaufzeitstands() throws Exception {
+        createTopic(MEASUREMENTS_RAW_TOPIC);
+        String device = "70000000-0000-0000-0000-0000000000b1";
+        try (Connection c = admin(); Statement st = c.createStatement()) {
+            st.execute("INSERT INTO device(id,tenant_id,site_id) VALUES ('" + device + "','"
+                    + TENANT_A + "','" + SITE + "')");
+            st.execute(Files.readString(BIOGAS_METADATEN));
+            auswahl(st, device, null, "biogas.m[*].bits", "bitfield", "2026-12-01T00:00:00Z",
+                    "2026-12-01T00:00:30Z", 1);
+        }
+        senden(device,
+                wert(BIOGAS_LAUFZEIT, device, 1, "2026-12-23T10:00:00Z", "2026-12-23T10:00:02Z",
+                        "biogas.m[1].bits", "1", "1"),
+                wert(BIOGAS_LAUFZEIT, device, 2, "2026-12-23T10:01:00Z", "2026-12-23T10:01:02Z",
+                        "biogas.m[1].bits", "3", "3"));
+        awaitMeasurementRows(device, 2);
+
+        assertThat(zaehle("SELECT count(*) FROM device_measurement_sample WHERE device_id='" + device
+                + "' AND point_key='biogas.m[1].bits' AND catalog_version='" + BIOGAS_LAUFZEIT + "'"))
+                .as("both values stored under the concrete key").isEqualTo(2);
+        assertThat(zaehle("SELECT count(*) FROM device_measurement_event WHERE device_id='" + device
+                + "' AND point_key='biogas.m[1].bits' AND event_kind='bitfield_change' "
+                + "AND previous_numeric=1 AND value_numeric=3"))
+                .as("bit 1 set: the metadata row of the template says bitfield").isOne();
+    }
 
     /**
      * A12 + Nachlieferung: ein gespeicherter Wert trägt seine sieben Herkunftsspalten, und JEDE
@@ -1566,9 +1606,14 @@ class WriterPipeTest {
     /** Ein Umschlag mit EINEM Wert. */
     private static String wert(String device, long sequence, String observedAt, String ingestedAt,
             String punkt, String raw, String decoded) {
+        return wert(UEMS_CATALOG, device, sequence, observedAt, ingestedAt, punkt, raw, decoded);
+    }
+
+    private static String wert(String catalog, String device, long sequence, String observedAt,
+            String ingestedAt, String punkt, String raw, String decoded) {
         return "{\"schema_version\":\"1.0\",\"event_id\":\"" + UUID.randomUUID()
                 + "\",\"tenant_id\":\"" + TENANT_A + "\",\"site_id\":\"" + SITE
-                + "\",\"device_id\":\"" + device + "\",\"catalog_version\":\"" + UEMS_CATALOG
+                + "\",\"device_id\":\"" + device + "\",\"catalog_version\":\"" + catalog
                 + "\",\"sequence\":" + sequence + ",\"observed_at\":\"" + observedAt
                 + "\",\"ingested_at\":\"" + ingestedAt + "\",\"source_topic\":\"ems/" + TENANT_A
                 + "/" + SITE + "/" + device + "/v2/measurement-samples\",\"gap\":false,"

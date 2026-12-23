@@ -812,11 +812,11 @@ class WagoQuelleTest(unittest.TestCase):
         # der generische Mess-Runtime-Adapter fehlt noch - siehe NOCH_NICHT_AN_DER_BOX.
         self.assertEqual({name for name, an in families.items() if not an}, {"kaco_serial"})
         self.assertEqual(set(cataloglib.NOCH_NICHT_AN_DER_BOX), {"kaco_serial"})
-        self.assertEqual(self.catalog["runtime_catalog_version"], "2026.12.22.1")
-        karten = [p for p in runtime_projection(self.catalog, "2026.12.22.1") if p["family"].startswith("wago.")]
+        self.assertEqual(self.catalog["runtime_catalog_version"], "2026.12.23.1")
+        karten = [p for p in runtime_projection(self.catalog, "2026.12.23.1") if p["family"].startswith("wago.")]
         self.assertEqual(len(karten), 54)
         palette = json.loads((REPO / "edge-app" / "nodered" / "measurements" / "catalog.json").read_bytes())
-        self.assertEqual(palette["catalog_version"], "2026.12.22.1")
+        self.assertEqual(palette["catalog_version"], "2026.12.23.1")
         im_katalog = {p["point_key"]: p for p in palette["points"] if p["family"] in self.KARTEN}
         self.assertEqual(set(im_katalog), {p["point_key"] for p in karten})
         # `range` reist als Box-Feld mit: der Leser aus IP-6 macht aus dem UNGÜLTIG-Wert keinen Messwert.
@@ -824,8 +824,10 @@ class WagoQuelleTest(unittest.TestCase):
 
         # Die Box-Sicht OHNE die Karten ist die des vorigen Laufzeitstands 2026.09.23.2 — nur der Stand ist neu.
         vorher = json.loads((ROOT / "dist" / "measurement-point-catalog-2026.09.23.2.json").read_text(encoding="utf-8"))
-        # Seit 2026.12.18.1 kommen auch die Eingangs-Punkte (MPP-Tracker) von Huawei und KOSTAL dazu.
-        spaeter = set(self.KARTEN) | {"voltpilot.erzeuger_registerbild_v1", "huawei_sun2000_luna", "kostal_piko"}
+        # Seit 2026.12.18.1 kommen auch die Eingangs-Punkte (MPP-Tracker) von Huawei und KOSTAL dazu, seit
+        # 2026.12.23.1 das Biogas-Bild.
+        spaeter = set(self.KARTEN) | {"voltpilot.erzeuger_registerbild_v1", "huawei_sun2000_luna", "kostal_piko",
+                                      "voltpilot.biogas_bild_v1"}
         ohne_karten = [p for p in runtime_projection(self.catalog, "2026.09.23.2") if p["family"] not in spaeter]
         self.assertEqual(ohne_karten, [p for p in runtime_projection(vorher, "2026.09.23.2")
                                        if p["family"] not in spaeter])
@@ -1035,6 +1037,128 @@ class ErzeugerQuelleTest(unittest.TestCase):
             points["erzeuger.a.p_nvp_w"]["endian"] = "big"
         self.assertIn("erzeuger.a.p_nvp_w: the Registerbild word order is a parameter per installation",
                       self.mutated_error(wortfolge_im_katalog))
+
+
+
+class BiogasQuelleTest(unittest.TestCase):
+    """Quelle `biogas` — das VoltPilot-Biogas-Bild v1 (docs/contracts/v2/biogas-bild.md) als Katalogfamilie.
+
+    Die Quelle ist eine Kopie der Vertrags-Vektoren; ihre Punkte liegen, wo der Vertrag sie nennt, und gehen mit dem
+    Laufzeitstand 2026.12.23.1 an die Box, damit der Server ihre Werte annimmt.
+    """
+
+    FAMILIE = "voltpilot.biogas_bild_v1"
+    QUELLE = ROOT / "sources" / "voltpilot" / "biogas-bild-v1.json"
+    VEKTOREN = REPO / "docs" / "contracts" / "v2" / "biogas-bild-vectors.json"
+    VERTRAGSFELDER = ("abschnitt", "feld", "versatz", "typ", "woerter", "art", "einheit", "skala", "kadenz_s")
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.catalog = json.loads(ARTIFACT.read_text(encoding="utf-8"))
+        cls.quelle = json.loads(cls.QUELLE.read_text(encoding="utf-8"))
+        cls.vektoren = json.loads(cls.VEKTOREN.read_text(encoding="utf-8"))
+        cls.punkte = [point for point in cls.catalog["points"] if point["family"] == cls.FAMILIE]
+        cls.by_key = {point["point_key"]: point for point in cls.punkte}
+        cls.felder = {f["punkt"]: f for f in cls.vektoren["felder"]}
+        cls.typen = {t["typ"]: t for t in cls.vektoren["typen"]}
+        cls.abschnitte = {a["kurz"].lower(): a for a in cls.vektoren["abschnitte"]}
+
+    def mutated_error(self, mutate) -> str:
+        document = copy.deepcopy(self.catalog)
+        mutate({point["point_key"]: point for point in document["points"]})
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "catalog.json"
+            path.write_bytes(canonical_json_bytes(document))
+            with self.assertRaises(ValueError) as raised:
+                validate_catalog(path)
+        return str(raised.exception)
+
+    def register(self, point, index: int) -> int:
+        offset = point["address"]["offset_words"]
+        if isinstance(offset, str):
+            vor, schritt, feld = re.fullmatch(r"(\d+)\+index\*(\d+)\+(\d+)", offset).groups()
+            offset = int(vor) + index * int(schritt) + int(feld)
+        return point["address"]["base"] + offset
+
+    def test_quelle_ist_die_kopie_der_vertragsvektoren(self) -> None:
+        self.assertEqual([{k: f[k] for k in self.VERTRAGSFELDER} for f in self.quelle["felder"]],
+                         [{k: f[k] for k in self.VERTRAGSFELDER} for f in self.vektoren["felder"]])
+        bild, vertrag = self.quelle["registerbild"], self.vektoren["registerbild"]
+        self.assertEqual({k: bild[k] for k in ("hauptversion", "nebenversion", "funktionscode", "basis")},
+                         {k: vertrag[k] for k in ("hauptversion", "nebenversion", "funktionscode", "basis")})
+        self.assertEqual({"gas": {"start": 3010, "woerter": 20}}, {"gas": bild["abschnitte"]["gas"]})
+        for kurz in ("b", "a", "m"):
+            with self.subTest(abschnitt=kurz):
+                self.assertEqual(bild["abschnitte"][kurz],
+                                 {k: self.abschnitte[kurz][k] for k in ("start", "block", "hoechstens")})
+        self.assertEqual(bild["lesetakt_s"], 60)  # biogas-bild.md §11: die Box liest einmal je Minute
+
+    def test_punkte_liegen_wo_der_vertrag_sie_nennt(self) -> None:
+        self.assertEqual(set(self.by_key), set(self.felder))
+        self.assertEqual((len(self.punkte), sum(1 for p in self.punkte if p.get("dynamic"))), (35, 25))
+        for key, point in self.by_key.items():
+            feld, typ = self.felder[key], self.typen[self.felder[key]["typ"]]
+            with self.subTest(point=key):
+                self.assertEqual((point["source_kind"], point["address"]["base"], point["endian"], point["poll_group"]),
+                                 ("biogas_bild", 3000, "big", "biogas:bild"))
+                self.assertEqual((point["address"]["width_words"], point["signed"]), (typ["woerter"], typ["vorzeichen"]))
+                self.assertEqual((point["dynamic"], point["point_key_template"]), (feld["abschnitt"] != "gas",) * 2)
+                if feld["abschnitt"] == "gas":
+                    self.assertEqual(self.register(point, 0), 3010 + feld["versatz"])
+                else:
+                    abschnitt = self.abschnitte[feld["abschnitt"]]
+                    for index in (1, abschnitt["hoechstens"]):
+                        self.assertEqual(self.register(point, index),
+                                         abschnitt["start"] + (index - 1) * abschnitt["block"] + feld["versatz"])
+
+    def test_ungueltig_ist_das_typ_maximum_und_die_skala_die_des_vertrags(self) -> None:
+        for key, point in self.by_key.items():
+            feld = self.felder[key]
+            with self.subTest(point=key):
+                self.assertEqual(point["range"]["invalid"], self.typen[feld["typ"]]["ungueltig"])
+                self.assertEqual(point["unit"], feld["einheit"])
+                if feld["skala"] in (None, 1):
+                    self.assertEqual(point["scale"]["kind"], "none")
+                else:
+                    self.assertEqual((point["scale"]["kind"], point["scale"]["value"]), ("factor", feld["skala"]))
+                self.assertEqual((point["min_cadence_s"], point["default_cadence_s"]), (60, feld["kadenz_s"]))
+
+    def test_die_familie_geht_mit_dem_laufzeitstand_an_die_box_und_an_den_server(self) -> None:
+        (familie,) = [f for f in self.catalog["families"] if f["family"] == self.FAMILIE]
+        self.assertEqual((familie["an_der_box"], familie["point_count"], familie["template_count"]), (True, 35, 25))
+        runtime = self.catalog["runtime_catalog_version"]
+        an_der_box = {p["point_key"] for p in runtime_projection(self.catalog, runtime) if p["family"] == self.FAMILIE}
+        self.assertEqual(an_der_box, set(self.felder))
+        palette = json.loads((REPO / "edge-app" / "nodered" / "measurements" / "catalog.json").read_bytes())
+        self.assertEqual({p["point_key"] for p in palette["points"] if p["family"] == self.FAMILIE}, an_der_box)
+        # Der Writer nimmt einen Wert nur an, wenn die Metadaten seines Laufzeitstands den Punkt kennen.
+        sql = (REPO / "services" / "api" / "src" / "main" / "resources" / "db" / "migration" /
+               "V20261223153000__measurement_catalog_metadata_runtime_2026_12_23_1.sql").read_text(encoding="utf-8")
+        im_sql = set(re.findall(rf"\('{re.escape(runtime)}','(biogas\.[^']+)'", sql))
+        self.assertEqual(im_sql, an_der_box)
+
+    def test_validator_haelt_gas_und_bloecke_im_vertrag(self) -> None:
+        def gas_verlassen(points):
+            points["biogas.gas.speicherdruck"]["address"]["offset_words"] = 30
+        self.assertIn("biogas.gas.speicherdruck: gas field leaves the gas section", self.mutated_error(gas_verlassen))
+
+        def block_verlassen(points):
+            points["biogas.m[*].energie"]["address"]["offset_words"] = "174+index*16+15"
+        self.assertIn("biogas.m[*].energie: field leaves the block", self.mutated_error(block_verlassen))
+
+        def falscher_block(points):
+            points["biogas.b[*].temperatur"]["address"]["offset_words"] = "88+index*6+1"
+        self.assertIn("biogas.b[*].temperatur: a block offset must be 22+index*8+<offset in the block>",
+                      self.mutated_error(falscher_block))
+
+        def andere_basis(points):
+            points["biogas.gas.methan"]["address"]["base"] = 3300
+        self.assertIn("biogas.gas.methan: the Biogas image starts at 3000 by contract", self.mutated_error(andere_basis))
+
+        def wortfolge(points):
+            points["biogas.gas.fackel_stunden"]["endian"] = "little"
+        self.assertIn("biogas.gas.fackel_stunden: the Biogas image sends the high word first (endian big)",
+                      self.mutated_error(wortfolge))
 
 
 if __name__ == "__main__":

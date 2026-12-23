@@ -8,3 +8,5 @@ Vertrag, Vektoren, Go-Leser (`edge-app/core/internal/biogasbild`, `layer1/biogas
 - Eine Auswahl, die ein Fenster von 119 Werten je Minute überschreitet, verwirft die Box nie still: ein Wert verbraucht seinen Takt erst, wenn er gesendet ist, der am längsten fällige geht zuerst.
 - Unbekannt liefert kein Sample, nie 0.
 - Beleg für beide Box-Arten: `layer1/biogas_test.go`.
+- Die Katalogfamilie `voltpilot.biogas_bild_v1` (`catalog/measurement-points/sources/voltpilot/biogas-bild-v1.json`) ist eine Kopie der Felder der Vektoren; `BiogasQuelleTest` hält sie gleich, und jede Änderung an einem Feld hebt den Laufzeitstand des Katalogs.
+- Die Palette der Docker-Box lehnt Punkte der Quellenart `biogas_bild` ab (`driver_unavailable`); das Fähigkeitswort `biogas_bild` meldet nur der Go-Kern.

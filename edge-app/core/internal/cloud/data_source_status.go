@@ -3,6 +3,7 @@ package cloud
 import (
 	"encoding/json"
 
+	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/biogasbild"
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/datasourcestatus"
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/direktvermarkter"
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/fernneustart"
@@ -163,6 +164,11 @@ type StatusExtension struct {
 // Stage 4 (PFC200) and already there. The two Go-core box kinds are the
 // concept's targets (§4 Machbarkeit); the Docker box never reports it.
 //
+// biogas_bild (biogas-bild.md): Layer 1 reads the Biogas image of a plant
+// controller (layer1/biogas.go, internal/biogasbild) for the biogas.* points of
+// catalog family voltpilot.biogas_bild_v1. Both Go-core box kinds carry the
+// reader; the Docker box's palette refuses those points.
+//
 // fern_neustart (mqtt-fern-neustart.md): the box runs a remote restart order
 // - programm, tunnel, box - with fixed OpenWrt commands (internal/
 // fernneustart, agent/fern_neustart.go). Only Edge Light: the Docker box runs
@@ -175,7 +181,7 @@ func BuiltSupports(boxArt string) []string {
 	out = append(out, "geraetesuche", "heizstab_regler", "verbraucherregeln", "heizstab_phasen", "steuerlogik_mitlauf",
 		"modbus_geraet", "steuerlogik_scharf", "steuerlogik_regeln", "steuerlogik_steuerarten")
 	if geraetesuche.GoKern(boxArt) {
-		out = append(out, "koppelbild", "koppel_hand", "deye_modbus_tcp", direktvermarkter.Capability)
+		out = append(out, "koppelbild", "koppel_hand", "deye_modbus_tcp", direktvermarkter.Capability, biogasbild.Faehigkeit)
 	}
 	if boxArt == geraetesuche.BoxArtEdgeLight {
 		out = append(out, fernneustart.Faehigkeit)

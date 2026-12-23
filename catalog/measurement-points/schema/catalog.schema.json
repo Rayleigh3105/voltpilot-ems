@@ -196,9 +196,9 @@
       "type": "object",
       "additionalProperties": false,
       "required": ["base", "kind", "offset_words", "width_words"],
-      "description": "Adresse in einem VoltPilot-Registerbild (WAGO v1, Erzeuger v1): Basisadresse, Funktionscode und Wortfolge sind Parameter je Anlage (wago-registerbild.md §2, Registerbild-Fassung der Erzeuger-Steuerung); der Offset zählt Kopf + index · Block + Feld (Vorlage je Karte/Einheit) oder ist fest (feste Abschnitte des Erzeuger-Bilds).",
+      "description": "Adresse in einem VoltPilot-Registerbild (WAGO v1, Erzeuger v1, Biogas v1): bei WAGO und Erzeuger sind Basisadresse, Funktionscode und Wortfolge Parameter je Anlage (wago-registerbild.md §2, Registerbild-Fassung der Erzeuger-Steuerung), base ist dann parameter; das Biogas-Bild legt seinen Bereich im Vertrag fest (biogas-bild.md §2), base ist dann die Startadresse 3000. Der Offset zählt Kopf + index · Block + Feld (Vorlage je Karte/Einheit/Block) oder ist fest (feste Abschnitte).",
       "properties": {
-        "base": {"const": "parameter"},
+        "base": {"oneOf": [{"const": "parameter"}, {"type": "integer", "minimum": 0, "maximum": 65535}]},
         "kind": {"const": "registerbild_relative"},
         "offset_words": {
           "oneOf": [
@@ -341,7 +341,7 @@
         "signed": {"$ref": "#/$defs/nullableBoolean"},
         "source_commit": {"$ref": "#/$defs/nullableString"},
         "source_key_raw": {"type": "string", "minLength": 1},
-        "source_kind": {"enum": ["modbus_holding", "modbus_input", "sunspec_model", "http_api_key", "rest_json", "rpc_json", "ocpp_sampled_value", "wago_registerbild", "erzeuger_registerbild"]},
+        "source_kind": {"enum": ["modbus_holding", "modbus_input", "sunspec_model", "http_api_key", "rest_json", "rpc_json", "ocpp_sampled_value", "wago_registerbild", "erzeuger_registerbild", "biogas_bild"]},
         "source_evidence": {
           "type": "array",
           "minItems": 1,

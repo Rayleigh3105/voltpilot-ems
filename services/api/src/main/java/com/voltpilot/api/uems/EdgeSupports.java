@@ -15,7 +15,7 @@ public final class EdgeSupports {
             "geraetesuche", "heizstab_regler", "verbraucherregeln", "heizstab_phasen",
             "steuerlogik_mitlauf", "modbus_geraet", "steuerlogik_scharf", "steuerlogik_regeln",
             "steuerlogik_steuerarten", "koppelbild", "koppel_hand", "deye_modbus_tcp", "direktvermarktung",
-            "fern_neustart");
+            "biogas_bild", "fern_neustart");
     private EdgeSupports() {}
 
     public static List<String> parse(JsonNode block, Consumer<String> unknown) {

@@ -424,6 +424,10 @@ function buildPlan(config, options) {
     // discovery where that differs.
     let p = resolvePoint(s.point_key, options.discovery, s.definition);
     if (!p || !p.readable) { abgelehnt('unknown_point'); continue; }
+    // ⚠ The Biogas image (docs/contracts/v2/biogas-bild.md) has its reader only in the Go core of
+    // Edge Light and Edge Industrie. Planned here, its points would fall through to the HTTP groups
+    // and be requested as a Shelly RPC from the plant controller: refuse them instead.
+    if (p.source_kind === 'biogas_bild') { abgelehnt('driver_unavailable'); continue; }
     if (!Number.isInteger(s.cadence_s) || s.cadence_s < (p.min_cadence_s || 1) || s.cadence_s > 86400) {
       abgelehnt('invalid_cadence'); continue;
     }

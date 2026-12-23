@@ -12,7 +12,8 @@
     "custom": "unbenched_register",
     "wago.pm494": "wago_registerbild",
     "wago.pm495": "wago_registerbild",
-    "voltpilot.erzeuger_registerbild_v1": "erzeuger_registerbild"
+    "voltpilot.erzeuger_registerbild_v1": "erzeuger_registerbild",
+    "voltpilot.biogas_bild_v1": "biogas_bild"
   },
   "aliases": {
     "modbus_holding": "modbus",
@@ -28,7 +29,8 @@
     "ocpp_sampled_value": "ocpp",
     "ocpp": "ocpp",
     "wago_registerbild": "wago_registerbild",
-    "erzeuger_registerbild": "erzeuger_registerbild"
+    "erzeuger_registerbild": "erzeuger_registerbild",
+    "biogas_bild": "biogas_bild"
   },
   "families": {
     "modbus": {
@@ -68,6 +70,12 @@
       "request_cost_ms": 400,
       "units_per_request": 8,
       "unit": "erzeugungseinheit"
+    },
+    "biogas_bild": {
+      "_comment": "Biogas-Bild v1 (biogas-bild.md \u00a712): Kopf und Gas 30 W\u00f6rter, dazu 8 je Beh\u00e4lter, 6 je Antrieb, 16 je Motor; h\u00f6chstens 125 W\u00f6rter je Anfrage und ein Block nie auf zwei Anfragen verteilt. Gelesen wird einmal je Minute; der volle Ausbau (8, 16, 4) sind 254 W\u00f6rter in drei Anfragen.",
+      "request_cost_ms": 400,
+      "units_per_request": 125,
+      "unit": "word"
     }
   },
   "cases": [
@@ -783,6 +791,34 @@
         "duty_cycle_percent": 16.0,
         "soft_warning": true,
         "hard_rejected": true
+      }
+    },
+    {
+      "id": "BG-voller-Ausbau",
+      "sources": [
+        {
+          "channels": 92,
+          "cadence_s": 60,
+          "blocks": [
+            {
+              "source_kind": "biogas_bild",
+              "units": 254,
+              "family": "voltpilot.biogas_bild_v1"
+            }
+          ]
+        },
+        {
+          "channels": 114,
+          "cadence_s": 300,
+          "blocks": []
+        }
+      ],
+      "expected": {
+        "samples_per_minute": 114.8,
+        "requests_per_minute": 3.0,
+        "duty_cycle_percent": 2.0,
+        "soft_warning": false,
+        "hard_rejected": false
       }
     }
   ]

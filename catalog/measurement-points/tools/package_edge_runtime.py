@@ -47,6 +47,8 @@ SQL_BY_RUNTIME_VERSION = {
     "2026.12.18.1": "V20261218170000__measurement_catalog_metadata_runtime_2026_12_18_1.sql",
     # Gerätestörungen: Alarm 1 bis 3 und Device status der Huawei-Wechselrichter, nur lesend.
     "2026.12.22.1": "V20261222120000__measurement_catalog_metadata_runtime_2026_12_22_1.sql",
+    # Biogas-Bild v1: Gas, Behälter, Antriebe und Motoren an der Anlagensteuerung, nur lesend (Go-Kern).
+    "2026.12.23.1": "V20261223153000__measurement_catalog_metadata_runtime_2026_12_23_1.sql",
 }
 
 

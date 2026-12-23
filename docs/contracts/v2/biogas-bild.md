@@ -172,11 +172,13 @@ Hauptversion 1: ein Leser dieser Fassung liest Nebenversionen über 1.0 weiter u
 Eine Änderung eines Feldes, einer Einheit, einer Lage oder die Anzahl der Blöcke ist eine neue Hauptversion mit eigener Signatur oder eigenem Bereich.
 Das Erzeuger-Bild v1 und das Biogas-Bild koexistieren: andere Signatur, anderer Registerbereich, andere Punktfamilie.
 
-## 15. Messpunkte und Werte-Katalog (geplant)
+## 15. Messpunkte und Werte-Katalog
 
-Die Punkte heißen `biogas.gas.*`, `biogas.b[*].*`, `biogas.a[*].*` und `biogas.m[*].*`; die Box liest sie schon, wenn ein Plan sie nennt.
-Die Katalogfamilie `voltpilot.biogas_bild_v1` und die Annahme der Samples am Server gibt es noch nicht: sie brauchen einen neuen Laufzeitstand des Messpunkt-Katalogs und kommen in einem eigenen Schritt.
+Die Punkte heißen `biogas.gas.*`, `biogas.b[*].*`, `biogas.a[*].*` und `biogas.m[*].*`.
+Der Messpunkt-Katalog führt sie ab dem Laufzeitstand 2026.12.23.1 als Familie `voltpilot.biogas_bild_v1` mit Quellenart `biogas_bild` ([Katalog](../../../catalog/measurement-points/README.md#biogas-bild)); seine Quelle ist eine Kopie der Felder dieser Vektoren.
+Mit diesem Stand nimmt der Server eine Auswahl dieser Punkte an, und der Writer findet für ihre Samples die Metadaten (Aggregation, Verdichtung).
 Ein Punkt gehört einer Anlagensteuerung (Komponente); die Box liest ihn über die Quelle, an der das Erzeuger-Bild dieser Steuerung hängt.
+Eine Box mit Leser meldet die Fähigkeit `biogas_bild` ([Fähigkeiten](edge-supports.md)); die Palette der Docker-Box hat keinen Leser und lehnt diese Punkte mit `driver_unavailable` ab.
 
 ## 16. Rechenbeispiel
 
@@ -196,4 +198,4 @@ B1 ist die einzige Quelle aus echten Anlagendaten (Engelhardt, ein MAN-Motor 100
 - **Erzeuger-Bild v1** bleibt unverändert; dieses Bild ist kein Zusatz in ihm.
 - **Nur lesen:** kein Schreiben, keine Firmware, nichts an Motor oder Wechselrichter.
 - **Edge Light und Edge Industrie** sind ein Programm (Go-Kern) und lesen das Bild gleich; Beleg `edge-app/core/internal/layer1/biogas_test.go` (beide Box-Arten) und `edge-app/core/internal/biogasbild`.
-- **Noch nicht gebaut:** die Katalogfamilie und die Annahme am Server (§15), das Fähigkeitswort, das Lesen der Namen auf der Box (Probe-Art), die Docker-Box (Node-RED), Befunde, Meldungen und Ansicht im Portal sowie die Firmware der Steuerung.
+- **Noch nicht gebaut:** das Lesen der Namen auf der Box (Probe-Art), ein Leser auf der Docker-Box (Node-RED), Befunde, Meldungen und Ansicht im Portal sowie die Firmware der Steuerung.
