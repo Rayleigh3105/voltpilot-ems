@@ -6,11 +6,22 @@ import { Modal } from '../../../designsystem/components/shell/Modal';
 import { ApiError } from '../../api';
 import { adminApi, type UmstellungKunde, type UmstellungUebersicht } from '../../admin/adminApi';
 import { basisName, modulName, nachReihe } from '../../modulTexte';
+import { modul as katalogModul } from '../../modulKatalog';
 import { ohneBuchungText } from '../../umstellungTexte';
 
 function tag(iso: string | null): string {
   if (!iso) return '';
   return new Date(iso).toLocaleDateString('de-DE', { timeZone: 'Europe/Berlin' });
+}
+
+/** Warum ein Modul nicht zu buchen ist: fehlt nur ein anderes, sagt der Satz, welches zuerst. */
+function nichtBuchbarText(id: string, basis: string | null, gebucht: readonly string[]): string {
+  const m = katalogModul(id);
+  if (m && m.fertig && basis !== null && (m.fuer as string[]).includes(basis)) {
+    const fehlt = m.braucht.filter((b) => !gebucht.includes(b));
+    if (fehlt.length > 0) return `buchbar nach ${fehlt.map(modulName).join(', ')}`;
+  }
+  return 'für diese Basis nicht buchbar';
 }
 
 /** Die Module, die ein Kunde heute nutzt: die Namen in der Reihenfolge der Verwaltung, ohne Dopplung. */
@@ -174,7 +185,7 @@ export function UmstellungKarte() {
                       Buchen
                     </Button>
                   ) : (
-                    <span className="vp-note">für diese Basis nicht buchbar</span>
+                    <span className="vp-note">{nichtBuchbarText(id, gewaehlt.basis, gewaehlt.gebuchteModule)}</span>
                   )}
                 </span>
               </li>

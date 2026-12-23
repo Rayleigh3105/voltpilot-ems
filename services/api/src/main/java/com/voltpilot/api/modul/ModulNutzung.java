@@ -77,10 +77,15 @@ public class ModulNutzung {
                         WHERE x.tenant_id = t.id AND x.control_enabled)
                OR EXISTS (SELECT 1 FROM ziel z WHERE z.tenant_id = t.id AND z.entity_type = 'battery-hybrid')) AS speicher,
               (t.segment <> 'B2C'
-               AND EXISTS (SELECT 1 FROM device_battery_control x
-                            WHERE x.tenant_id = t.id AND x.control_enabled)
                AND EXISTS (SELECT 1 FROM site s WHERE s.tenant_id = t.id
-                            AND (s.leistungspreis_eur_kw IS NOT NULL OR s.peak_reserve_soc_pct IS NOT NULL))) AS lastspitzen,
+                 AND ((s.leistungspreis_eur_kw IS NOT NULL
+                       AND (EXISTS (SELECT 1 FROM device_battery_control x
+                                     WHERE x.site_id = s.id AND x.control_enabled)
+                            OR EXISTS (SELECT 1 FROM consumer_policy c
+                                        WHERE c.site_id = s.id AND c.lifecycle = 'active')))
+                      OR (s.peak_reserve_soc_pct IS NOT NULL
+                          AND EXISTS (SELECT 1 FROM device_battery_control x
+                                       WHERE x.site_id = s.id AND x.control_enabled))))) AS lastspitzen,
               EXISTS (SELECT 1 FROM ueberwachung x
                        WHERE x.tenant_id = t.id AND x.aktiv AND x.herkunft IN ('eigen', 'vorschlag')) AS ueberwachungen,
               (t.segment <> 'B2C' AND (
@@ -204,12 +209,9 @@ public class ModulNutzung {
         if (zuordnung.equals("nach-ziel")) {
             return zuhause ? null : "regeln";
         }
-        return kennungDesModuls(zuordnung).or(() -> katalog.modul(zuordnung)
-                .flatMap(m -> m.braucht().stream().map(ModulNutzung::kennungDesModuls).flatMap(Optional::stream).findFirst()))
-                .orElse("regeln");
+        return kennungDesModuls(zuordnung).orElse("regeln");
     }
 
-    /** Ein Modul wie "Lastspitzen", das keine eigene Nutzung hat, hängt an dem, was es braucht (der Speicher). */
     private static Optional<String> kennungDesModuls(String modul) {
         return ARTEN.stream().filter(a -> a.modul().equals(modul)).map(Nutzung::kennung).findFirst();
     }

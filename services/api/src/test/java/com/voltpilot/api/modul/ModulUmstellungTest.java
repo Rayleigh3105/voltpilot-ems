@@ -409,6 +409,19 @@ class ModulUmstellungTest {
         root.update("UPDATE site SET peak_reserve_soc_pct = 20 WHERE id = ?", ohneSpeicher.site());
         assertThat(nutzungVon(ohneSpeicher)).as("ohne Speicher unter Steuerung senkt nichts die Spitze").isEmpty();
 
+        Anlage ladeStandort = kunde("CI");
+        regel(ladeStandort, "pump", "active");
+        root.update("UPDATE site SET leistungspreis_eur_kw = 9.5 WHERE id = ?", ladeStandort.site());
+        assertThat(nutzungVon(ladeStandort)).as("der Planer preist die Spitze auch an einem Standort nur mit Verbrauchern")
+                .containsExactly("lastspitzen", "regeln");
+
+        Anlage getrennt = kunde("CI");
+        speicher(getrennt, true);
+        root.update("INSERT INTO site (tenant_id, name, bidding_zone, leistungspreis_eur_kw) VALUES (?, 'Halle', 'DE-LU', 9.5)",
+                getrennt.tenant());
+        assertThat(nutzungVon(getrennt)).as("Speicher an einem, Preis an einem anderen Standort senkt keine Spitze")
+                .containsExactly("speicher");
+
         Anlage nurSpeicher = kunde("CI");
         speicher(nurSpeicher, true);
         assertThat(nutzungVon(nurSpeicher)).containsExactly("speicher");

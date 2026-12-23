@@ -82,6 +82,19 @@ describe('UmstellungKarte', () => {
     await waitFor(() => expect(modulUmstellung).toHaveBeenCalledTimes(2));
   });
 
+  /** Quelle: Prüfung von VOE-168 (F16) - Lastspitzen braucht Speicher-Fahrplan und ist für Industrie buchbar, sobald der gebucht ist. */
+  it('sagt bei einem Modul, dem nur ein anderes fehlt, was zuerst zu buchen ist', async () => {
+    const spitzen = {
+      ...KUNSTSTOFF, nutzung: [{ kennung: 'lastspitzen', modul: 'lastspitzen' }], ohneBuchung: ['lastspitzen'],
+      buchbar: ['speicher-fahrplan'],
+    };
+    modulUmstellung.mockResolvedValue(uebersicht([spitzen]));
+    render(<UmstellungKarte />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Entscheiden: Beispiel Kunststoff GmbH' }));
+    expect(screen.getByText('buchbar nach Speicher-Fahrplan')).toBeTruthy();
+    expect(screen.queryByText('für diese Basis nicht buchbar')).toBeNull();
+  });
+
   it('Basis genügt nimmt das Ende hin', async () => {
     modulUmstellung.mockResolvedValue(uebersicht([KUNSTSTOFF]));
     umstellungBasisGenuegt.mockResolvedValue(uebersicht([{ ...KUNSTSTOFF, stand: 'basis-genuegt' }]));
