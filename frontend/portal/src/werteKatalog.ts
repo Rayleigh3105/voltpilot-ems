@@ -39,7 +39,8 @@ export type LeserArt =
   | 'ladepunkt'
   | 'steuerlogik'
   | 'direktvermarktung'
-  | 'geraet_meldet';
+  | 'geraet_meldet'
+  | 'pv_befund';
 
 /** Geschlossenes Vokabular der Bedingungsarten (§6.4). `periode` und `aenderung` (Scheibe 4) gelten
  * nur für periodische Einträge (an ihren `bedingungen`, nicht an der Leserart zu erkennen - Scheibe 5
@@ -589,6 +590,30 @@ export const WERTE_KATALOG: WerteKatalogEintrag[] = [
     zustaende: ['gueltig', 'laeuft_ab'],
     bedingungen: ['zustand'],
     vorschlag: { dauer_s: 0, erholen_s: 300, schwere: 'warnung', ziel: ['laeuft_ab'] },
+  },
+  {
+    wertart: 'anlage.pv.wechselrichter_liefert_nichts',
+    name: 'Wechselrichter liefert nichts',
+    satzname: 'der Wechselrichter',
+    bezug: 'anlage',
+    form: 'zustand',
+    leser: { art: 'pv_befund', feld: 'liefert_nichts' },
+    recht: 'messwerte.ansehen',
+    zustaende: ['ok', 'liefert_nichts'],
+    bedingungen: ['zustand'],
+    vorschlag: { dauer_s: 0, erholen_s: 600, schwere: 'dringend', ziel: ['liefert_nichts'] },
+  },
+  {
+    wertart: 'anlage.pv.unter_erwartung',
+    name: 'PV-Einheit unter der Erwartung',
+    satzname: 'die Einheit',
+    bezug: 'anlage',
+    form: 'zustand',
+    leser: { art: 'pv_befund', feld: 'unter_erwartung' },
+    recht: 'messwerte.ansehen',
+    zustaende: ['ok', 'unter_erwartung'],
+    bedingungen: ['zustand'],
+    vorschlag: { dauer_s: 0, erholen_s: 3600, schwere: 'warnung', ziel: ['unter_erwartung'] },
   },
 ];
 

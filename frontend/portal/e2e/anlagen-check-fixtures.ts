@@ -9,6 +9,7 @@
  */
 import type { AnlagenCheck, AnlagenCheckEinheit, AnlagenCheckGesamt, AnlagenCheckZeitraum, SpeicherBilanz } from '../src/api';
 import { anlagenCheckApi } from '../src/anlagenCheckApi';
+import { pvBefundApi } from '../src/pvBefundApi';
 
 type Fall = 'gut' | 'warn' | 'eine' | 'sonne' | 'fehlt' | 'abgeregelt' | 'frueh';
 type Bilanz = 'normal' | 'wenig' | 'ohnekap' | 'schlecht';
@@ -214,6 +215,18 @@ export function installAnlagenCheck(): void {
       anlagenCheckFixture(solar as Fall, namen, z, at, new Date());
   } else if (solar === 'aus') {
     api.anlagenCheck = async () => ({ pv: false, modus: 'ganze_anlage', kachel: null, zeitraum: null, ohneGeraet: [] });
+  }
+  const befund = q.get('befund');
+  if (befund === 'nichts' || befund === 'weniger') {
+    const jetzt = new Date();
+    const seit = new Date(jetzt.getTime() - 95 * 60_000);
+    (pvBefundApi as unknown as Record<string, unknown>).befunde = async () => ({
+      befunde: [
+        befund === 'nichts'
+          ? { art: 'liefert_nichts', einheitName: 'WR Halle Süd', seit: seit.toISOString(), erwartetKw: 14.2, verlustKwh: 35.4, verlustEur: 6.2, ursachen: ['netz_oder_sicherung', 'geraet_stoerung'], geraet: { boxRef: 'VP-DEMO-1' } }
+          : { art: 'unter_erwartung', einheitName: 'WR Halle Süd', seit: seit.toISOString(), erwartetKw: null, verlustKwh: 12.6, verlustEur: 2.1, ursachen: ['verschmutzung_verschattung'], geraet: { boxRef: 'VP-DEMO-1' } },
+      ],
+    });
   }
   const bilanz = q.get('bilanz');
   if (bilanz && ['normal', 'wenig', 'ohnekap', 'schlecht'].includes(bilanz)) {

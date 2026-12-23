@@ -351,6 +351,13 @@ voltpilot:
     enabled: ${VOLTPILOT_UEBERWACHUNG_ENABLED:true}
     interval-ms: ${VOLTPILOT_UEBERWACHUNG_INTERVAL_MS:15000}
     initial-delay-ms: ${VOLTPILOT_UEBERWACHUNG_INITIAL_DELAY_MS:20000}
+  # Der PV-Befund-Dienst (com.voltpilot.api.pvbefund): je Kundenbereich alle 5 Minuten, bewertet je PV-Einheit
+  # "Wechselrichter liefert nichts" und "unter der Erwartung" und schreibt pv_befund. `enabled` ist der Not-Aus;
+  # Vorgabe AN, im Testlauf AUS (surefire).
+  pv-befund:
+    enabled: ${VOLTPILOT_PV_BEFUND_ENABLED:true}
+    interval-ms: ${VOLTPILOT_PV_BEFUND_INTERVAL_MS:300000}
+    initial-delay-ms: ${VOLTPILOT_PV_BEFUND_INITIAL_DELAY_MS:90000}
   # Die eine Lage je Anlage (com.voltpilot.api.lage, docs/agents/root/lage-der-anlage.md): aktuell, holt auf,
   # Werte fehlen, Box nicht verbunden, Stoerung bei VoltPilot - flottenweit im Takt gerechnet, aus dem Speicher
   # gelesen. `thema` ist das Kafka-Thema der Hauptwerte (REDPANDA_TELEMETRY_TOPIC des Writers). Vorgabe AN, im

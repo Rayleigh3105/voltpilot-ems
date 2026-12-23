@@ -676,4 +676,48 @@ export const WERTART_TEXTE: Record<string, WertartTexte> = {
       entwarnung: 'Seit {ende} gilt wieder ein Zugang mit ausreichender Laufzeit.',
     },
   },
+  "anlage.pv.wechselrichter_liefert_nichts": {
+    zustandsworte: {
+      ok: 'in Ordnung',
+      liefert_nichts: 'liefert nichts',
+    },
+    meldung: {
+      gilt_bei: {
+        zustaende: ['liefert_nichts'],
+      },
+      titel: 'Wechselrichter liefert nichts',
+      lage: [
+        '{satz}',
+        'Ein Wechselrichter Ihrer Anlage liefert seit {beginn} nichts, obwohl die Sonne scheint.',
+      ],
+      ursache: 'Meist ist der Wechselrichter vom Netz getrennt, eine Sicherung ausgelöst oder das Gerät gestört.',
+      was_tun: 'Prüfen Sie Sicherung und Display des Wechselrichters. Bleibt er ohne Strom, rufen Sie Ihren Fachbetrieb an.',
+      push: 'Wechselrichter liefert seit {beginn} nichts.',
+      entwarnung_titel: 'Wechselrichter liefert wieder',
+      entwarnung: 'Seit {ende} liefert der Wechselrichter wieder Strom.',
+      entwarnung_dauer: 'Der Ausfall dauerte {dauer}.',
+    },
+  },
+  "anlage.pv.unter_erwartung": {
+    zustandsworte: {
+      ok: 'wie erwartet',
+      unter_erwartung: 'unter der Erwartung',
+    },
+    meldung: {
+      gilt_bei: {
+        zustaende: ['unter_erwartung'],
+      },
+      titel: 'PV-Einheit liegt unter der Erwartung',
+      lage: [
+        '{satz}',
+        'Eine Einheit Ihrer Anlage liefert seit {beginn} weniger, als bei diesem Wetter zu erwarten ist.',
+      ],
+      ursache: 'Meist sind Module verschmutzt oder verschattet, ein String ist ausgefallen oder ein Modul beschädigt.',
+      was_tun: 'Sehen Sie sich die Einheit im Portal an. Bleibt der Wert niedrig, lassen Sie die Module prüfen.',
+      push: 'Eine PV-Einheit liegt unter der Erwartung.',
+      entwarnung_titel: 'PV-Einheit liefert wieder wie erwartet',
+      entwarnung: 'Seit {ende} liefert die Einheit wieder wie erwartet.',
+      entwarnung_dauer: 'Die Abweichung dauerte {dauer}.',
+    },
+  },
 };

@@ -17,6 +17,8 @@ import {
 } from '../../kacheln';
 import { solarKachel } from '../../anlagenCheck';
 import { anlagenCheckApi } from '../../anlagenCheckApi';
+import { befundZeile } from '../../pvBefund';
+import { pvBefundApi, type PvBefund } from '../../pvBefundApi';
 import { ANLAGEN_CHECK_SOLARANLAGE } from '../../glossar';
 import { GRUNDLAST } from '../../glossarGrundlast';
 import { grundlastKachel } from '../../grundlast';
@@ -762,8 +764,20 @@ export function SolarKachel({ siteId, neuLaden, ...b }: Basis & { siteId: string
       aktiv = false;
     };
   }, [siteId, neuLaden]);
+  const [befunde, setBefunde] = useState<{ siteId: string; b: PvBefund[] } | null>(null);
+  useEffect(() => {
+    let aktiv = true;
+    pvBefundApi.befunde(siteId).then(
+      (r) => aktiv && setBefunde({ siteId, b: r.befunde }),
+      () => aktiv && setBefunde({ siteId, b: [] }),
+    );
+    return () => {
+      aktiv = false;
+    };
+  }, [siteId, neuLaden]);
   const modell = check?.siteId === siteId ? solarKachel(check.c) : null;
   if (!modell) return null;
+  const befund = befundZeile(siteId, befunde?.siteId === siteId ? befunde.b : null);
   return (
     <Kachel
       {...b}
@@ -775,7 +789,15 @@ export function SolarKachel({ siteId, neuLaden, ...b }: Basis & { siteId: string
       groesse={modell.klein ? 'klein' : (b.groesse ?? 'breit')}
       className="vp-k-solar"
     >
-      <Marke art={modell.marke.art}>{modell.marke.text}</Marke>
+      <Marke art={befund ? befund.marke.art : modell.marke.art}>{befund ? befund.marke.text : modell.marke.text}</Marke>
+      {befund && (
+        <p className="vp-k-befund">
+          {befund.satz}{' '}
+          <a href={befund.link.hash} onClick={(e) => e.stopPropagation()}>
+            {befund.link.text} ›
+          </a>
+        </p>
+      )}
       <ul className="vp-k-minis">
         {modell.zeilen.map((z) => (
           <li key={z.id} className={`vp-k-mini${z.warn ? ' is-warn' : ''}`}>

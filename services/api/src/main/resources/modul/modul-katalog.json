@@ -354,6 +354,8 @@
       "ladepunkt.ziel_wird_knapp": "ladepark",
       "anlage.netz.lastspitze_laufend": "lastspitzen",
       "steuerlogik.stoerung": "individuell",
+      "anlage.pv.wechselrichter_liefert_nichts": "alarme",
+      "anlage.pv.unter_erwartung": "alarme",
       "erzeuger.grenze_von_hand": "erzeuger-vermarktung",
       "direktvermarktung.verbindung_weg": "erzeuger-vermarktung",
       "direktvermarktung.partner_liest_nicht": "erzeuger-vermarktung",

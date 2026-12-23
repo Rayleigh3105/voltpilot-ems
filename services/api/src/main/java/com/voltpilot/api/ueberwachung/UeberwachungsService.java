@@ -93,6 +93,14 @@ public class UeberwachungsService {
         this.steuerlogikLeser = steuerlogikLeser;
     }
 
+    /** PV-Befunde (VOE-280 Teil pv-befunde); optional wie der Steuerlogik-Leser. */
+    private PvBefundWerteLeser pvBefundLeser;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void pvBefundLeser(PvBefundWerteLeser pvBefundLeser) {
+        this.pvBefundLeser = pvBefundLeser;
+    }
+
     /** Direktvermarktung-Zustellung §6 (optional wie der Steuerlogik-Leser). */
     private DirektvermarktungWerteLeser direktvermarktungLeser;
 
@@ -167,6 +175,7 @@ public class UeberwachungsService {
             case "steuerlogik" -> steuerlogikLeser;
             case "direktvermarktung" -> direktvermarktungLeser;
             case "geraet_meldet" -> geraeteMeldetLeser;
+            case "pv_befund" -> pvBefundLeser;
             default -> null;
         };
     }
@@ -413,6 +422,7 @@ public class UeberwachungsService {
                 case "wallbox_meldet_sich_nicht", "ziel_wird_knapp" -> repo.anlagenMitLadepunkt();
                 case "stoerung" -> repo.anlagenMitScharferLogik();
                 case "hand_folgen" -> repo.anlagenMitGrenzeVonHand();
+                case "liefert_nichts", "unter_erwartung" -> pvBefundLeser == null ? List.of() : pvBefundLeser.anlagenMitPvEinheiten();
                 case "verbindung", "partner_abfrage", "einspeisegrenze", "zugang_frist_30", "zugang_frist_7" ->
                         repo.anlagenMitDirektvermarktung();
                 default -> List.of();

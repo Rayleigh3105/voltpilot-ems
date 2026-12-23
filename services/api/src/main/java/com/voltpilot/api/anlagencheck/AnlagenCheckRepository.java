@@ -146,7 +146,7 @@ public class AnlagenCheckRepository {
         return v == null ? 0 : v.doubleValue();
     }
 
-    static List<String> entityIds(List<Zuordnung> z) {
+    public static List<String> entityIds(List<Zuordnung> z) {
         List<String> ids = new ArrayList<>();
         for (Zuordnung x : z) {
             if (x.entityId() != null && !ids.contains(x.entityId())) {

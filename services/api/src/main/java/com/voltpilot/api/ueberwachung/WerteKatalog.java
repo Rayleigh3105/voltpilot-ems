@@ -45,7 +45,7 @@ public class WerteKatalog {
      * Scheibe 4: ladepunkt). */
     static final List<String> LESERARTEN = List.of("zustand", "ereignis", "anlagenfluss", "messreihe", "menge", "geld",
             "kennzahl", "zaehlung", "erzeuger", "ladepunkt", "steuerlogik", "direktvermarktung",
-            "geraet_meldet");
+            "geraet_meldet", "pv_befund");
 
     /** Wie ein Eintrag seinen Wert liest (§6.3): Scheibe 1 nutzt {@code feld} ODER {@code arten}+{@code bezugsfeld}. */
     public record LeserVerweis(String art, String feld, List<String> arten, String bezugsfeld) {}
