@@ -40,9 +40,17 @@ class _Conn:
     def cursor(self):
         return self
 
+    #: Was die Frage nach dem Schalter der Umstellung antwortet (``None`` = keine Zeile).
+    umstellung: tuple | None = None
+
     def execute(self, sql, params=None):
-        self.statements.append(sql)
+        self._frage_schalter = "modul_umstellung" in sql
+        if not self._frage_schalter:
+            self.statements.append(sql)
         return self
+
+    def fetchone(self):
+        return self.umstellung
 
     def fetchall(self):
         return []
@@ -50,6 +58,7 @@ class _Conn:
 
 @pytest.fixture
 def fake_db(monkeypatch):
+    kb.schalter_vergessen()
     conn = _Conn()
     fake = types.ModuleType("psycopg")
     fake.connect = lambda dsn: conn
@@ -122,3 +131,53 @@ def test_die_verbraucherliste_traegt_die_regel_nach_ziel(monkeypatch):
     # Der Rest der Abfrage bleibt wie er war.
     assert sql.count("cp.site_id = %s") == 1
     assert "AND cp.enabled" in sql and sql.rstrip().endswith("ORDER BY cp.entity_id")
+
+
+def test_die_umstellung_im_portal_schaltet_die_durchsetzung_ein(fake_db):
+    """Quelle: VOE-156, Teil umstellung - Start im Portal wirkt ohne Umgebungsvariable."""
+    assert kb.durchsetzung_an({}, "dsn") is False  # eine übergebene Umgebung zählt allein
+    assert kb.durchsetzung_an(dsn="dsn") is False  # keine Zeile: aus
+    kb.schalter_vergessen()
+    fake_db.umstellung = (False,)
+    assert kb.durchsetzung_an(dsn="dsn") is False
+    kb.schalter_vergessen()
+    fake_db.umstellung = (True,)
+    assert kb.durchsetzung_an(dsn="dsn") is True
+    assert kb.durchsetzung_an() is False  # ohne dsn nur die Umgebung
+
+
+def test_der_schalter_der_umstellung_wird_kurz_gehalten(fake_db):
+    fake_db.umstellung = (True,)
+    assert kb.durchsetzung_an(dsn="dsn") is True
+    fake_db.umstellung = (False,)
+    assert kb.durchsetzung_an(dsn="dsn") is True  # noch der gehaltene Wert
+    kb.schalter_vergessen()
+    assert kb.durchsetzung_an(dsn="dsn") is False
+
+
+def test_ein_lesefehler_schaltet_die_sperre_nie_ein(monkeypatch):
+    kb.schalter_vergessen()
+    fake = types.ModuleType("psycopg")
+
+    def kaputt(dsn):
+        raise OSError("Datenbank nicht erreichbar")
+
+    fake.connect = kaputt
+    monkeypatch.setitem(sys.modules, "psycopg", fake)
+    assert kb.durchsetzung_an(dsn="dsn") is False
+
+
+def test_die_speicherliste_fragt_nach_der_umstellung_im_portal(fake_db, monkeypatch):
+    monkeypatch.delenv(kb.MODUL_DURCHSETZUNG_ENV, raising=False)
+    fake_db.umstellung = (True,)
+    assert inputs.load_battery_sites("dsn") == []
+    (an,) = fake_db.statements
+    assert "m.modul = 'lastspitzen'" in an
+
+
+def test_die_verbraucherliste_folgt_der_umstellung_im_portal(fake_db, monkeypatch):
+    monkeypatch.delenv(kb.MODUL_DURCHSETZUNG_ENV, raising=False)
+    assert consumer_inputs.consumer_sql("dsn") is consumer_inputs._CONSUMER_SQL
+    kb.schalter_vergessen()
+    fake_db.umstellung = (True,)
+    assert "JOIN tenant t ON t.id = st.tenant_id" in consumer_inputs.consumer_sql("dsn")

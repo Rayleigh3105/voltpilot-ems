@@ -4,8 +4,9 @@ Basis Zuhause plant Heizstab und Wallbox, nie den Speicher; wer das Modul
 ``speicher-fahrplan`` gebucht hat, bekommt beides zusammen. Der Optimierer liest
 dafuer die Buchungen ``tenant_modul`` (Schema und Katalog gehoeren der api,
 ``docs/contracts/v2/modul-katalog.md``) und folgt demselben Schalter wie die
-api: ``VOLTPILOT_MODULE_DURCHSETZUNG``, Vorgabe aus. Solange er aus ist, plant
-der Optimierer jeden Speicher wie vor den Modulen.
+api: ``VOLTPILOT_MODULE_DURCHSETZUNG`` oder die Umstellung im Portal
+(``modul_umstellung``), Vorgabe aus. Solange beide aus sind, plant der Optimierer
+jeden Speicher wie vor den Modulen.
 """
 
 from __future__ import annotations
@@ -50,7 +51,7 @@ def speicher_nach_modul(sites, dsn: str, jetzt: datetime, env=None):
     Buchung kommt die Liste unveraendert zurueck."""
     from voltpilot_forecast.kundenbereich import durchsetzung_an
 
-    if not durchsetzung_an(env) or not sites:
+    if not durchsetzung_an(env, dsn) or not sites:
         return sites
     gebucht = mandanten_mit_speicher_fahrplan(dsn, jetzt.astimezone(ZONE).date())
     if gebucht is None:

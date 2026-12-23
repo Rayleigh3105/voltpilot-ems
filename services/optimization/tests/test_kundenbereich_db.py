@@ -251,6 +251,8 @@ CREATE TABLE IF NOT EXISTS consumer_profile (
 CREATE TABLE IF NOT EXISTS consumer_policy (
     entity_id UUID NOT NULL, lifecycle TEXT NOT NULL, document JSONB);
 CREATE TABLE IF NOT EXISTS device_charge_point (entity_id UUID, site_id UUID, device_id UUID);
+CREATE TABLE IF NOT EXISTS modul_umstellung (id BOOLEAN PRIMARY KEY DEFAULT TRUE, durchsetzung BOOLEAN NOT NULL DEFAULT FALSE);
+INSERT INTO modul_umstellung (id) VALUES (TRUE) ON CONFLICT (id) DO NOTHING;
 ALTER TABLE device ADD COLUMN IF NOT EXISTS ausgebaut_am TIMESTAMPTZ;
 ALTER TABLE site ADD COLUMN IF NOT EXISTS lead_device_id UUID;
 """
@@ -329,3 +331,39 @@ def test_ein_zuhause_ohne_speicher_und_modul_behaelt_seinen_heizstab_im_plan(dsn
     assert (anlage.speicher_geplant, anlage.device_id) == (False, device)
     assert replan_load_site(dsn, {"VOLTPILOT_MODULE_DURCHSETZUNG": "true",
                                   "OPTIMIZER_CONTROLLABLE_LOADS_ENABLED": "true"})(site).site_id == site
+
+
+def test_die_umstellung_im_portal_schaltet_dieselben_filter_ein_und_zurueck(dsn, monkeypatch):
+    """VOE-156 (umstellung): ohne Umgebungsvariable greifen Buchungsfilter, sobald der Schalter in der Datenbank
+    an ist, und nach der Rücknahme gilt wieder der alte Stand."""
+    from voltpilot_forecast import kundenbereich as kb
+
+    monkeypatch.delenv("VOLTPILOT_MODULE_DURCHSETZUNG", raising=False)
+    _sql(dsn, _MODUL_ZUSATZ)
+    tenant, site, device = _bereich(dsn, "Umstellung")
+    punkt = uuid4()
+    _sql(dsn, "INSERT INTO measurement_point (id, entity_type, device_id) VALUES (%s, 'pump', %s)", (punkt, device))
+    _sql(dsn, "INSERT INTO consumer_profile (entity_id, site_id, enabled) VALUES (%s, %s, true)", (punkt, site))
+    _sql(dsn, "INSERT INTO consumer_policy (entity_id, lifecycle) VALUES (%s, 'active')", (punkt,))
+
+    def verbraucher() -> set[str]:
+        kb.schalter_vergessen()
+        with psycopg.connect(dsn) as conn:
+            return {r[0] for r in conn.execute(consumer_sql(dsn), (site,)).fetchall()}
+
+    def speicher_geplant() -> list[bool]:
+        kb.schalter_vergessen()
+        sites = speicher_nach_modul(load_battery_sites(dsn, site), dsn, datetime.now(timezone.utc))
+        return [s.speicher_geplant for s in sites]
+
+    _sql(dsn, "UPDATE modul_umstellung SET durchsetzung = FALSE")
+    assert verbraucher() == {str(punkt)}
+    vorher = speicher_geplant()
+
+    _sql(dsn, "UPDATE modul_umstellung SET durchsetzung = TRUE")
+    assert verbraucher() == set()  # die Pumpe braucht Weitere Geräte und Regeln
+    assert speicher_geplant() == [False]
+
+    _sql(dsn, "UPDATE modul_umstellung SET durchsetzung = FALSE")
+    assert verbraucher() == {str(punkt)}
+    assert speicher_geplant() == vorher

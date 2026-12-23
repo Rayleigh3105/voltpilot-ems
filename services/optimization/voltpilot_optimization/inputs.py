@@ -568,7 +568,10 @@ def load_battery_sites(
     on-demand replan finds no site.
     """
     import psycopg  # lazy: optional [db] extra
-    from voltpilot_forecast.kundenbereich import NICHT_BEENDET, modul_gebucht
+    from voltpilot_forecast.kundenbereich import NICHT_BEENDET, durchsetzung_an, modul_gebucht
+
+    # Beide Schalter (Umgebung, Umstellung im Portal) einmal je Zyklus gelesen.
+    modul_an = durchsetzung_an(dsn=dsn)
 
     # Platform default for assets without a per-asset wear override (NULL
     # column); resolved once per cycle so an env change needs only a restart.
@@ -607,10 +610,10 @@ def load_battery_sites(
                    s.max_feed_in_kw,
                    CASE WHEN """
             # VOE-156: die Bezugsspitze senkt der Speicher nur im Modul Lastspitzen.
-            + modul_gebucht("lastspitzen")
+            + modul_gebucht("lastspitzen", an=modul_an)
             + """ THEN s.leistungspreis_eur_kw END, s.abrechnung_leistung,
                    CASE WHEN """
-            + modul_gebucht("lastspitzen")
+            + modul_gebucht("lastspitzen", an=modul_an)
             + """ THEN s.peak_reserve_soc_pct END,
                    ssp.site_id AS ssp_site_id,
                    ssp.netzentgelt_arbeitspreis_ct, ssp.stromsteuer_ct,

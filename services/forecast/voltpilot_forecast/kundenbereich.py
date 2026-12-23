@@ -60,8 +60,8 @@ def lebenden_bereich_sperren(cur, tenant_id) -> bool:  # noqa: ANN001 - psycopg 
 # Module (VOE-156): was der Kunde gebucht hat, entscheidet, was geplant wird.
 # ---------------------------------------------------------------------------
 
-#: Derselbe Schalter wie in der api (``voltpilot.module.durchsetzung``). Aus: jede
-#: Bedingung unten ist ``TRUE`` und die Abfragen bleiben, wie sie waren.
+#: Derselbe Schalter wie in der api (``voltpilot.module.durchsetzung``); dazu gilt die Umstellung im Portal
+#: (:func:`durchsetzung_in_db`). Aus: jede Bedingung unten ist ``TRUE`` und die Abfragen bleiben, wie sie waren.
 MODUL_DURCHSETZUNG_ENV = "VOLTPILOT_MODULE_DURCHSETZUNG"
 
 #: Der Tag der Buchung in der Betriebszeit der api (``ModulLage.BETRIEBSZEIT``).
@@ -77,8 +77,46 @@ MODUL_JE_TYP = {"heating-rod": "weitere-geraete-regeln", "wallbox": "ladepark", 
 MODUL_ANDERES = "weitere-geraete-regeln"
 
 
-def durchsetzung_an(env=None) -> bool:  # noqa: ANN001 - mapping
-    """Ob fehlende Module greifen. Vorgabe aus; ein ungueltiger Wert faellt laut
+#: Wie lange ein aus der Datenbank gelesener Schalter gilt (Sekunden). Kurz genug, dass Start und Rücknahme der
+#: Umstellung im Portal beim nächsten Takt greifen, lang genug, dass kein Takt die Datenbank je Anlage fragt.
+DB_SCHALTER_ALTER_S = 10.0
+_db_schalter: dict[str, tuple[float, bool]] = {}
+
+
+def schalter_vergessen() -> None:
+    """Der nächste Aufruf liest den Schalter der Umstellung neu (Tests, nach Start oder Rücknahme)."""
+    _db_schalter.clear()
+
+
+def durchsetzung_in_db(dsn: str) -> bool:
+    """Der Schalter der Umstellung im Portal (``modul_umstellung.durchsetzung``, api-Migration
+    ``V20261223100000``). Nicht lesbar - Tabelle fehlt, Datenbank gestört - heißt aus: ein Lesefehler
+    nimmt keinem Kunden Plan oder Verbraucher."""
+    import logging
+    import time
+
+    jetzt = time.monotonic()
+    gelesen = _db_schalter.get(dsn)
+    if gelesen is not None and jetzt - gelesen[0] < DB_SCHALTER_ALTER_S:
+        return gelesen[1]
+    try:
+        import psycopg  # lazy: optional [db] extra
+
+        with psycopg.connect(dsn) as conn:
+            zeile = conn.execute("SELECT durchsetzung FROM modul_umstellung WHERE id").fetchone()
+        an = bool(zeile and zeile[0])
+    except Exception:
+        logging.getLogger("voltpilot.forecast.kundenbereich").warning(
+            "modul.umstellung_not_readable", exc_info=True
+        )
+        an = False
+    _db_schalter[dsn] = (jetzt, an)
+    return an
+
+
+def durchsetzung_an(env=None, dsn=None) -> bool:  # noqa: ANN001 - mapping
+    """Ob fehlende Module greifen: die Umgebung (``VOLTPILOT_MODULE_DURCHSETZUNG``) ODER, mit ``dsn``
+    und ohne übergebene ``env``, die Umstellung im Portal. Vorgabe aus; ein ungueltiger Wert faellt laut
     auf, statt still als aus zu gelten."""
     import os
 
@@ -87,9 +125,9 @@ def durchsetzung_an(env=None) -> bool:  # noqa: ANN001 - mapping
     wert = "" if roh is None else str(roh).strip().lower()
     if wert in ("true", "1", "yes", "on"):
         return True
-    if wert in ("", "false", "0", "no", "off"):
-        return False
-    raise ValueError(f"{MODUL_DURCHSETZUNG_ENV} must be a boolean, got {roh!r}")
+    if wert not in ("", "false", "0", "no", "off"):
+        raise ValueError(f"{MODUL_DURCHSETZUNG_ENV} must be a boolean, got {roh!r}")
+    return dsn is not None and env is None and durchsetzung_in_db(dsn)
 
 
 def modul_gebucht(modul: str, tenant_alias: str = "t", *, an: bool | None = None) -> str:
