@@ -53,8 +53,9 @@ import type { AnlageAusstattung } from './ausstattung';
 import { anwendungLabel, einstellungenVon } from './anwendungen';
 import { applyProfileStates, type ProfileStates } from './profiles';
 import type { PlantKind, TarifArt } from './api';
-import { catalogType, type FlowDocument } from './flows/model';
+import type { FlowDocument } from './flows/model';
 import { hasStrategyNode } from './flows/steuerung';
+import { istStrategieTyp } from './flows/strategieTypen';
 import { preisRolle } from './preisRolle';
 import {
   EINRICHTUNG_DURCH_VOLTPILOT,
@@ -611,7 +612,7 @@ function isActiveFlow(flow: SurfaceFlow): boolean {
 
 function strategyTypesOf(doc: FlowDocument): string[] {
   return (doc?.nodes ?? [])
-    .filter((n) => catalogType(n.type)?.group === 'strategie')
+    .filter((n) => istStrategieTyp(n.type))
     .map((n) => n.type);
 }
 

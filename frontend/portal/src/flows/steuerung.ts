@@ -6,13 +6,14 @@
  * (steuerung.test.ts); the report §4.6 "mode-tab classification" rule
  * (strategy presence wins) lives here.
  */
-import { catalogType, type CatalogType, type FlowDocument } from './model';
+import type { CatalogType, FlowDocument } from './model';
+import { istStrategieTyp } from './strategieTypen';
 
 export type SteuerungMode = 'strategie' | 'automation';
 
 /** Does the document carry any strategy node? (strategy presence wins.) */
 export function hasStrategyNode(doc: FlowDocument): boolean {
-  return doc.nodes.some((n) => catalogType(n.type)?.group === 'strategie');
+  return doc.nodes.some((n) => istStrategieTyp(n.type));
 }
 
 /** The mode a flow is classified under (strategy presence wins). */
