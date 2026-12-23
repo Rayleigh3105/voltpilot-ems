@@ -73,7 +73,9 @@ for (const breite of BREITEN) {
     // GE-2: der Weg ist Teil der Seite des Kastens, an dem er endet - genau einmal, „Datenquelle“ nur noch klein als Kennung.
     const anbindung = sektion.getByTestId('geraet-anbindung');
     await expect(anbindung).toContainText('Modbus TCP · 192.168.1.50:503 · Geräte-ID 1');
-    await expect(anbindung.getByRole('link', { name: /VoltPilot-Box Box Gore/ })).toHaveAttribute('href', '#/anlage/site-gore/box/edge-gore');
+    // Die Box heißt „Box Gore“: kein zweites Box-Wort davor, wie auf der Box-Seite.
+    await expect(anbindung.getByRole('link', { name: 'Box Gore', exact: true })).toHaveAttribute('href', '#/anlage/site-gore/box/edge-gore');
+    await expect(anbindung).not.toContainText('VoltPilot-Box Box');
     await expect(anbindung).toContainText('Liefert Daten');
     await expect(anbindung).toContainText('12 von 30 Anfragen/min · 305 von 600 Messwerten/min');
     await expect(anbindung).toContainText('Kennung DQ-1');
@@ -85,6 +87,7 @@ for (const breite of BREITEN) {
     const verlauf = page.getByTestId('anbindung-verlauf');
     await expect(verlauf).toContainText('Zuständigkeit begonnen');
     await expect(verlauf).toContainText('Box Gore · Ines Kaltenbach');
+    await expect(verlauf).not.toContainText('VoltPilot-Box Box');
     await ohneQuerlauf(page, breite);
     expect(fehler).toEqual([]);
   });

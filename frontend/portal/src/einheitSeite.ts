@@ -52,6 +52,7 @@ import type { Leistungsgrenze } from './leistungBegrenzenApi';
 import { SCHWERE_WORT, wertartSatzname, type Meldung } from './meldungen';
 import type { MiniPoint } from './miniChart';
 import { geraetSeiteHash } from './nav';
+import { boxMitName } from './glossar';
 
 const NF0 = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 0 });
 
@@ -215,7 +216,7 @@ export function einheitSeite(i: EinheitSeiteInput): EinheitSeiteView {
     {
       label: 'Gelesen über',
       wert: steuerungName,
-      detail: i.boxName ? `VoltPilot-Box ${i.boxName}` : null,
+      detail: i.boxName ? boxMitName(i.boxName) : null,
       href: geraetSeiteHash(i.siteId, i.ref, anlagensteuerungGeraetId(s.entity_id)),
     },
     // Mit eigener Bezeichnung nennt die Zeile die Nummer im Bild — sie bleibt, wenn man umbenennt.

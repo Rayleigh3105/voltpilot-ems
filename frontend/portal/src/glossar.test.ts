@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  boxMitName,
   GLOSSAR,
   normalizeTerm,
   VERAEUSSERUNGSFORM_FRAGE,
@@ -12,6 +13,26 @@ describe('normalizeTerm · der Vergleich für Suchen im Portal', () => {
   it('normalisiert Umlaute, ß und Satzzeichen', () => {
     expect(normalizeTerm('Veräußerungs-Form!')).toBe('veraeusserungs form');
     expect(normalizeTerm('LÖSCHEN')).toBe('loeschen');
+  });
+});
+
+// Folgeaufgabe aus der Biogas-Vorschau: „VoltPilot-Box Box Biogas Engelhardt“ in der Geräteanbindung.
+describe('boxMitName · eine Box beim Namen, ohne doppeltes Wort', () => {
+  it('stellt „VoltPilot-Box“ vor einen Namen ohne Box-Wort', () => {
+    expect(boxMitName('Halle 2')).toBe('VoltPilot-Box Halle 2');
+    expect(boxMitName('edge-5mz8bdd')).toBe('VoltPilot-Box edge-5mz8bdd');
+  });
+
+  it('lässt einen Namen, der mit „Box“ oder „VoltPilot Box“ beginnt, wörtlich stehen', () => {
+    expect(boxMitName('Box Biogas Engelhardt')).toBe('Box Biogas Engelhardt');
+    expect(boxMitName('box-halle')).toBe('box-halle');
+    expect(boxMitName('VoltPilot Box')).toBe('VoltPilot Box');
+    expect(boxMitName('VoltPilot-Box Scheune')).toBe('VoltPilot-Box Scheune');
+  });
+
+  it('liest „Boxberg“ und „Boxärmel“ als Namen, nicht als Box-Wort', () => {
+    expect(boxMitName('Boxberg')).toBe('VoltPilot-Box Boxberg');
+    expect(boxMitName('Boxärmel')).toBe('VoltPilot-Box Boxärmel');
   });
 });
 

@@ -79,7 +79,8 @@ for (const breite of BREITEN) {
     const details = sektion.getByTestId('einheit-details');
     await expect(details).toContainText('Einheit 2 · Register 48–57');
     await expect(details.getByRole('link', { name: /Anlagensteuerung Gore/ })).toBeVisible();
-    await expect(details).toContainText('VoltPilot-Box Box Gore');
+    await expect(details).toContainText('Box Gore');
+    await expect(details).not.toContainText('VoltPilot-Box Box');
     await ohneQuerlauf(page, breite);
     expect(fehler).toEqual([]);
   });

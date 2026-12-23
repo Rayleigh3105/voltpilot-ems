@@ -15,7 +15,7 @@ import { request, type Device, type UemsDatenquelle, type UemsDatenquelleBox } f
 import { wegStoerung, type AufbauBaum, type AufbauGeraet, type AufbauWeg } from './aufbauBaum';
 import { lastProzent, lastTeile, protokollName, quellWeg, quellZeile, wegLast, zeitpunkt } from './boxUebersicht';
 import { NBSP } from './format';
-import { UEMS_ANBINDUNG } from './glossar';
+import { boxMitName, UEMS_ANBINDUNG } from './glossar';
 import { gatewaySeiteHash } from './geraetAdresse';
 import type { GeraetTon } from './geraetSeite';
 import { boxSeiteHash } from './nav';
@@ -88,11 +88,14 @@ export function kopfZustand<Z extends { wort: string; ton: GeraetTon; detail: st
   return s ? { wort: s.wort, ton: 'warn', detail: s.grund } : eigen;
 }
 
-/** Eine Box, wie dieser Abschnitt sie nennt: „VoltPilot-Box Halle", sonst mit der Kennung vom Aufkleber. */
+/**
+ * Eine Box, wie dieser Abschnitt sie nennt: „VoltPilot-Box Halle", sonst mit der Kennung vom Aufkleber - nach
+ * derselben Regel wie der Titel der Box-Seite (`boxMitName`).
+ */
 function boxWort(box: UemsDatenquelleBox, devices: readonly Device[]): { wert: string; href: string | null } {
   const d = devices.find((b) => b.id === box.id);
-  if (d) return { wert: `VoltPilot-Box ${d.name?.trim() || d.externalRef}`, href: boxSeiteHash(d.siteId, d.externalRef) };
-  return { wert: box.name?.trim() ? `VoltPilot-Box ${box.name.trim()}` : 'eine entfernte Box', href: null };
+  if (d) return { wert: boxMitName(d.name?.trim() || d.externalRef), href: boxSeiteHash(d.siteId, d.externalRef) };
+  return { wert: box.name?.trim() ? boxMitName(box.name) : 'eine entfernte Box', href: null };
 }
 
 function lesetakt(s: number | null): string | null {

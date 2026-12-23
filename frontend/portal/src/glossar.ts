@@ -164,6 +164,16 @@ export const UEMS_KOMPONENTE = 'Komponente';
 export const UEMS_BOX = 'VoltPilot-Box';
 
 /**
+ * Eine Box beim Namen: „VoltPilot-Box Halle 2“. Beginnt der Name schon mit „Box“ oder „VoltPilot Box“ (der
+ * Standardname), bleibt er wörtlich, sonst stünde das Wort doppelt da („VoltPilot-Box Box Gore“). Nach „Box“
+ * darf kein Buchstabe folgen: „Boxberg“ ist ein Ortsname. `\p{L}` statt `\b`, weil `\b` „Boxärmel“ trennen würde.
+ */
+export function boxMitName(name: string): string {
+  const n = name.trim();
+  return /^(?:voltpilot[\s-]*)?box(?![\p{L}\p{N}])/iu.test(n) ? n : `${UEMS_BOX} ${n}`;
+}
+
+/**
  * Summen-Wächter des geteilten Punkts (AP-07 IP-18b): zwei Messstellen (oder Eingänge) einer Summe lesen denselben
  * Wert an derselben Box über zwei Komponenten. Lesen beide dasselbe Gerät, zählt die Summe ihn zweimal; hängen zwei
  * Geräte hinter demselben Anschluss, stimmt sie. Darum eine Warnung neben den Zahlen, nie eine Sperre (Muster

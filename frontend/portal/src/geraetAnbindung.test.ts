@@ -110,6 +110,27 @@ describe('GE-2 · der Abschnitt „Anbindung"', () => {
     expect(u?.detail).toMatch(/^seit 23\.10\.2026, \d\d:05 · bisher VoltPilot-Box edge-5mz8bdd$/);
   });
 
+  it('nennt eine Box, deren Name schon mit „Box“ beginnt, ohne doppeltes Wort - wie die Box-Seite', () => {
+    // Folgeaufgabe aus der Biogas-Vorschau: dort stand „VoltPilot-Box Box Biogas Engelhardt“.
+    const engelhardt: Device = { ...halle1, id: 'box-3', externalRef: 'edge-engelhardt', name: 'Box Biogas Engelhardt' };
+    const q = quelle({
+      zustaendige_box: { id: 'box-3', name: 'Box Biogas Engelhardt', heimat_anlage: 's-1' },
+      uebergabe: {
+        zustand: 'Übergabe ausstehend', seit: '2026-10-23T10:05:00Z',
+        box_alt: { id: 'box-3', name: 'Box Biogas Engelhardt', heimat_anlage: 's-1' },
+        box_neu: { id: 'box-9', name: 'Box Halle Süd', heimat_anlage: 's-2' },
+      },
+    });
+    const [a] = anbindungen({
+      imAufbau: { geraet: geraet({ anbindungen: [anb(q)] }), gateway: null },
+      datenquellen: [q], devices: [engelhardt], siteId: 's-1', gemeinsamZustand: null,
+    });
+    expect(wert(a, 'Gelesen von')).toMatchObject({ wert: 'Box Biogas Engelhardt', href: '#/anlage/s-1/box/edge-engelhardt' });
+    // box-9 ist keine Box dieser Anlage: der Name kommt nur aus der Übergabe.
+    expect(wert(a, 'Übergabe')?.wert).toBe('Wechselt zu Box Halle Süd');
+    expect(wert(a, 'Übergabe')?.detail).toMatch(/· bisher Box Biogas Engelhardt$/);
+  });
+
   it('hinter einem Gateway: „Gelesen über Gateway DQ-3 (4 Geräte)", eigene Geräte-ID; Box-Wechsel und Last am Gateway', () => {
     const q = quelle({ id: 'dq-3', kennzeichen: 'DQ-3', name: 'Zählergateway', adresse: '192.168.10.31:502', geraete_ids: [1, 2, 3, 4] });
     const gw = { id: 'dq-3', geraete: [{}, {}, {}, {}] } as unknown as AufbauWeg;

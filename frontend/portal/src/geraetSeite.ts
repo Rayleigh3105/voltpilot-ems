@@ -59,6 +59,7 @@ import { anlagensteuerungIdOf, chargePointIdOf, ioVerbraucherIdOf } from './gera
 import { juengsteLesung, werteJe } from './anlagensteuerung';
 import { AUFBAU_REITER } from './ebenenNav';
 import { steuerbarJetzt } from './control';
+import { boxMitName } from './glossar';
 
 /** Welche ART von Gerät die Seite zeigt. */
 /**
@@ -795,8 +796,8 @@ export function geraetSeite(input: GeraetSeiteInput): GeraetSeiteView {
     ? 'Anlagensteuerung'
     : geraeteArtWort(art, setup?.role ?? null, komponenten);
   const unterzeile = ioAusgang
-    ? `${artWort} am Ausgang DO${ioAusgang.kanal} von ${modulName} an Ihrer VoltPilot-Box ${boxLabel}`
-    : `${titel !== technicalTitle ? `${technicalTitle} · ` : ''}${artWort} an Ihrer VoltPilot-Box ${boxLabel}`;
+    ? `${artWort} am Ausgang DO${ioAusgang.kanal} von ${modulName} an Ihrer ${boxMitName(boxLabel)}`
+    : `${titel !== technicalTitle ? `${technicalTitle} · ` : ''}${artWort} an Ihrer ${boxMitName(boxLabel)}`;
 
   const zustand = charger
     ? {
@@ -897,7 +898,7 @@ export function geraetSeite(input: GeraetSeiteInput): GeraetSeiteView {
         'Dieses Gerät meldet keine Verbindungsdaten — dafür braucht Ihre Box einen neueren Stand.';
     }
   }
-  verbindung.push({ label: 'Gelesen über', wert: `VoltPilot-Box ${boxLabel}` });
+  verbindung.push({ label: 'Gelesen über', wert: boxMitName(boxLabel) });
 
   // V2: WO gepflegt wird und in welcher Fassung - für Installateur und
   // Support, nicht für den Blick des Kunden (Technik › Einrichtung).

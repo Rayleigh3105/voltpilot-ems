@@ -291,6 +291,13 @@ describe('boxSeite · Identität', () => {
     expect(v.unterzeile).toContain('Pilsting');
   });
 
+  it('setzt kein zweites Box-Wort vor einen Namen, der mit „Box“ oder „VoltPilot Box“ beginnt', () => {
+    // Folgeaufgabe aus der Biogas-Vorschau: der Titel lautete „VoltPilot-Box Box Biogas Engelhardt“.
+    const mitName = (name: string) => boxSeite(input({ devices: [{ ...BOX, name }] })).titel;
+    expect(mitName('Box Biogas Engelhardt')).toBe('Box Biogas Engelhardt');
+    expect(mitName('VoltPilot Box')).toBe('VoltPilot Box');
+  });
+
   it('löst die EINE Box der Anlage auch ohne Referenz auf', () => {
     // Eine Anlage hat per Captain-Korrektur genau EINE Box; die Adresse muss
     // sie deshalb nicht tragen (`#/anlage/{id}/box`).

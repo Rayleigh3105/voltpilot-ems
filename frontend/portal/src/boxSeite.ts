@@ -48,6 +48,7 @@ import { boxGeraeteBlock, type BoxGeraeteBlock } from './boxGeraete';
 import { boxUebersicht } from './boxUebersicht';
 import { verbindungsStand, warZuletztWlan } from './boxVerbindung';
 import { VERBINDUNG } from './koppelTexte';
+import { boxMitName } from './glossar';
 
 /** Eine der drei Kacheln des Kopfes. */
 export interface BoxKachel {
@@ -446,8 +447,7 @@ export function boxSeite(input: BoxSeiteInput): BoxSeiteView {
   return {
     gefunden: true,
     grund: null,
-    // Heißt die Box schon „VoltPilot Box“ (der Standardname), steht das Wort nicht noch einmal davor.
-    titel: /^voltpilot[\s-]*box\b/i.test(name) ? name : `VoltPilot-Box ${name}`,
+    titel: boxMitName(name),
     unterzeile: `${BOX_ROLLE} · Anlage ${input.siteName}`,
     kennung: box.externalRef,
     zustand,

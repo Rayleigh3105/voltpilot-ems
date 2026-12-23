@@ -106,7 +106,7 @@ describe('Anlagensteuerung als Gerät', () => {
     expect(v.gefunden).toBe(true);
     expect(v.kopf.titel).toBe('Anlagensteuerung Gore');
     expect(v.kopf.modell).toBe('WAGO PFC200 750-8212');
-    expect(v.kopf.unterzeile).toContain('Anlagensteuerung an Ihrer VoltPilot-Box Box Gore');
+    expect(v.kopf.unterzeile).toContain('Anlagensteuerung an Ihrer Box Gore');
     expect(v.kopf.zustand).toMatchObject({ wort: 'liefert Daten', ton: 'ok' });
     expect(v.verbindung.find((z) => z.label === 'Anbindung')?.wert).toBe('Modbus TCP · Registerbild Erzeuger');
     expect(v.verbindung.find((z) => z.label === 'Adresse')).toMatchObject({ wert: '192.168.1.50:503', detail: 'Geräte-ID 1 · Datenquelle DQ-1' });
@@ -168,7 +168,7 @@ describe('Anlagensteuerung mit Pin: ein Gerät, ihr eigenes Gesicht (EZ-22)', ()
     expect(model.devices.map((d) => d.id)).toEqual(['as-' + ENTITY_GORE, 'inverter']);
     expect(model.newlyReported).toEqual([]);
     const v = geraetSeite(input({ entities: [HYBRID, MIT_PIN], localSetup: LOCAL_PIN, model }));
-    expect(v.kopf.unterzeile).toContain('Anlagensteuerung an Ihrer VoltPilot-Box');
+    expect(v.kopf.unterzeile).toContain('Anlagensteuerung an Ihrer Box Gore');
     expect(v.kopf.zustand).toMatchObject({ wort: 'liefert Daten', ton: 'ok' });
   });
 

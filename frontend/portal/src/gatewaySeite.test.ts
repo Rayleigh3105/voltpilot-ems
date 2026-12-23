@@ -84,7 +84,7 @@ describe('GE-5 · Gateway-Seite', () => {
 
     const a = v.anbindung;
     expect(zeile(a.zeilen, 'Weg')?.wert).toBe('Modbus TCP · 192.168.10.31:502 · Geräte-IDs 1–4');
-    expect(zeile(a.zeilen, 'Gelesen von')).toMatchObject({ wert: 'VoltPilot-Box Box Halle', href: '#/anlage/site-hs/box/VP-HS-0001' });
+    expect(zeile(a.zeilen, 'Gelesen von')).toMatchObject({ wert: 'Box Halle', href: '#/anlage/site-hs/box/VP-HS-0001' });
     expect(zeile(a.zeilen, 'Empfang')?.wert).toBe('Liefert Daten');
     // Die Last steht hier, weil sie für alle vier gilt (am Gerät dahinter fehlt sie).
     expect(zeile(a.zeilen, 'Last an der Box')?.wert).toBe('23\u00a0%');
