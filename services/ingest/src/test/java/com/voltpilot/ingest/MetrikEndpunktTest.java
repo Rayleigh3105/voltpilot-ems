@@ -67,7 +67,7 @@ class MetrikEndpunktTest {
     /**
      * Hier laeuft kein MQTT-Adapter. Einen Broker gibt es in diesem Test nicht: ein gestarteter
      * Adapter waehlt immer wieder localhost:1883 an, und am Ende der Test-JVM haengt das Schliessen
-     * des Kontexts in seinem Wiederverbinden, bis Surefire die JVM nach 30 s beendet. Einen
+     * des Kontexts beim Anhalten des Adapters, bis Surefire die JVM nach 30 s beendet. Einen
      * unbekannten Eigenschaftsnamen uebergeht Spring Boot stillschweigend; ein Tippfehler im
      * Schalter ({@code endpoint}, nicht {@code endpoints}) faellt nur hier auf.
      */

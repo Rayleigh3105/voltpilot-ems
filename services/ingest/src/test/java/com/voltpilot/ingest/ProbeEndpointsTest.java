@@ -59,8 +59,8 @@ class ProbeEndpointsTest {
 
     /**
      * No MQTT adapter runs here. There is no broker in this test: a started adapter keeps dialling
-     * localhost:1883, and when the test JVM exits, closing the cached context hangs in the adapter's
-     * reconnect cycle until Surefire kills the fork 30 s later. Spring Boot silently ignores an
+     * localhost:1883, and when the test JVM exits, closing the cached context hangs while it stops
+     * the adapter, until Surefire kills the fork 30 s later. Spring Boot silently ignores an
      * unknown property name, so a misspelt switch ({@code endpoint}, not {@code endpoints}) only
      * shows here.
      */
