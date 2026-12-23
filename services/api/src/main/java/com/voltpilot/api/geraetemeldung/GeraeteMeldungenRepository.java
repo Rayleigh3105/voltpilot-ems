@@ -48,6 +48,18 @@ public class GeraeteMeldungenRepository {
                 rs.getObject(2, UUID.class)), args.toArray());
     }
 
+    /** Die Anlagen (RLS-sichtbar) mit mindestens einer eingebauten Komponente einer der Familien. */
+    public List<UUID> anlagenMitKomponente(Collection<String> familien) {
+        if (familien.isEmpty()) {
+            return List.of();
+        }
+        return jdbc.queryForList("""
+                SELECT DISTINCT b.site_id FROM measurement_point b
+                  JOIN device d ON d.id = b.device_id AND d.ausgebaut_am IS NULL
+                 WHERE b.family IN (%s)
+                """.formatted(platzhalter(familien.size())), UUID.class, familien.toArray());
+    }
+
     /** Die jüngste Probe je Wort. */
     public List<Probe> neueste(UUID deviceId, UUID entityId, Collection<String> punkte) {
         if (punkte.isEmpty()) {

@@ -127,6 +127,7 @@ export const WERTE_KATALOG: WerteKatalogEintrag[] = [
     recht: 'messwerte.ansehen',
     zustaende: ['in_ordnung', 'stoerung'],
     bedingungen: ['zustand'],
+    vorschlag: { dauer_s: 900, erholen_s: 600, schwere: 'warnung', ziel: ['stoerung'] },
   },
   {
     wertart: 'datenquelle.liefert_daten',

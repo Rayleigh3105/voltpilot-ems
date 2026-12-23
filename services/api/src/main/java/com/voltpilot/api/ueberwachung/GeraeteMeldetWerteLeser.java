@@ -31,15 +31,26 @@ public class GeraeteMeldetWerteLeser implements WerteLeser {
         this.meldungen = meldungen;
     }
 
+    /** Die Familien, zu denen der Vertrag Wörter kennt; dieselbe Menge liest der Leser und sät die Aussaat. */
+    private static Set<String> familien() {
+        Set<String> familien = GeraeteStoerungVertrag.vertrag().woerter().stream()
+                .map(w -> w.katalogFamilie().startsWith("sunspec.") ? "sunspec" : w.katalogFamilie())
+                .collect(Collectors.toCollection(TreeSet::new));
+        familien.add("sunspec_live");
+        return familien;
+    }
+
+    /** Grundlage der Aussaat von {@code geraet.meldet_stoerung}: Anlagen mit einem Wechselrichter, den die Karte kennt. */
+    List<UUID> anlagenMitGeraetemeldung() {
+        return komponenten.anlagenMitKomponente(familien());
+    }
+
     @Override
     public Lesung lese(WerteKatalog.Eintrag eintrag, Bezug bezug, Instant jetzt) {
         if (!"anlage".equals(bezug.art())) {
             return Lesung.unbekannt();
         }
-        Set<String> familien = GeraeteStoerungVertrag.vertrag().woerter().stream()
-                .map(w -> w.katalogFamilie().startsWith("sunspec.") ? "sunspec" : w.katalogFamilie())
-                .collect(Collectors.toCollection(TreeSet::new));
-        familien.add("sunspec_live");
+        Set<String> familien = familien();
         boolean alleGelesen = true;
         boolean etwasGelesen = false;
         Instant juengste = null;

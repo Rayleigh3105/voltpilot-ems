@@ -1,14 +1,19 @@
 package com.voltpilot.api.ueberwachung;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.voltpilot.api.TestDatenbank;
+import com.voltpilot.api.geraetemeldung.GeraeteMeldungenRepository;
+import com.voltpilot.api.geraetemeldung.GeraeteMeldungenService;
 import com.voltpilot.api.modul.ModulBuchungRepository;
 import com.voltpilot.api.modul.ModulKatalog;
 import com.voltpilot.api.modul.ModulProperties;
 import com.voltpilot.api.modul.ModulSperre;
+import com.voltpilot.api.pvbefund.PvBefundRepository;
 import com.voltpilot.api.repo.DeviceRepository;
 import com.voltpilot.api.repo.PeakShavingRepository;
 import com.voltpilot.api.repo.PriceRepository;
@@ -124,6 +129,12 @@ class UeberwachungModulIT {
                 mock(MessstelleRepository.class), mock(KennzahlService.class), mock(EnergiezielService.class));
         dienst.setAusgang(BenachrichtigungAusgang.STUMM);
         dienst.setModulSperre(sperre);
+        // Die Box hat noch keine Wörter geliefert: der Leser liest unbekannt, die Aussaat ist davon unabhängig.
+        GeraeteMeldungenService ohneWoerter = mock(GeraeteMeldungenService.class);
+        when(ohneWoerter.lesenAktuell(any(), any(), any())).thenReturn(
+                new GeraeteMeldungenService.Antwort("nicht_gelesen", null, List.of(), List.of()));
+        dienst.geraeteMeldetLeser(new GeraeteMeldetWerteLeser(new GeraeteMeldungenRepository(app), ohneWoerter));
+        dienst.pvBefundLeser(new PvBefundWerteLeser(new PvBefundRepository(app)));
         return dienst;
     }
 
@@ -153,6 +164,54 @@ class UeberwachungModulIT {
     private static int alarme(UUID regel) {
         return app.queryForObject("SELECT count(*) FROM alarm WHERE ueberwachung_id = ? AND zustand <> 'erledigt'",
                 Integer.class, regel);
+    }
+
+    private static void wechselrichterMitStoerungsWoertern(Kunde k) {
+        UUID device = adminJdbc.queryForObject("SELECT id FROM device WHERE site_id = ?", UUID.class, k.anlage());
+        adminJdbc.update("INSERT INTO measurement_point (tenant_id, site_id, device_id, role, label, family) "
+                + "VALUES (?, ?, ?, 'pv-generation', 'Wechselrichter', 'hybrid_1p')", k.tenant(), k.anlage(), device);
+    }
+
+    private static void bestaetigtePvEinheit(Kunde k) {
+        adminJdbc.update("INSERT INTO register_einheit (tenant_id, site_id, art, bezeichnung, inbetriebnahme, "
+                + "leistung_kwp, bestaetigt_am) VALUES (?, ?, 'pv', 'Dach', '2020-01-01', 9.9, now())", k.tenant(),
+                k.anlage());
+    }
+
+    @Test
+    void geraeteStoerungUndPvBefundLaufenInBeidenBasenOhneBuchungDochNurMitWechselrichter() {
+        for (String segment : List.of("B2C", "CI")) {
+            Kunde ohneGeraet = kunde(segment);
+            TenantContext.set(ohneGeraet.tenant());
+            dienst().lauf(Instant.now());
+            assertThat(abWerk("geraet.meldet_stoerung")).as(segment + " ohne Wechselrichter nichts zu überwachen")
+                    .isZero();
+            assertThat(abWerk("pv.wechselrichter_liefert_nichts")).as(segment + " ohne PV-Einheit").isZero();
+
+            Kunde mitGeraet = kunde(segment);
+            wechselrichterMitStoerungsWoertern(mitGeraet);
+            bestaetigtePvEinheit(mitGeraet);
+            TenantContext.set(mitGeraet.tenant());
+            dienst().lauf(Instant.now());
+            assertThat(abWerk("geraet.meldet_stoerung")).as(segment + " ohne Buchung gesät").isEqualTo(1);
+            assertThat(abWerk("pv.wechselrichter_liefert_nichts")).as(segment + " ohne Buchung gesät").isEqualTo(1);
+            assertThat(abWerk("pv.unter_erwartung")).as("bleibt bei Alarme").isZero();
+            assertThat(abWerk("steuerlogik.stoerung")).as("die Steuerlogik-Störung teilt das Feld, aber nicht die "
+                    + "Aussaat").isZero();
+        }
+    }
+
+    @Test
+    void dieUnterErwartungWirdErstMitAlarmeGesaet() {
+        Kunde k = kunde("B2C");
+        bestaetigtePvEinheit(k);
+        TenantContext.set(k.tenant());
+        UeberwachungsService dienst = dienst();
+        dienst.lauf(Instant.now());
+        assertThat(abWerk("pv.unter_erwartung")).isZero();
+        buchen(k, "alarme");
+        dienst.lauf(Instant.now());
+        assertThat(abWerk("pv.unter_erwartung")).isEqualTo(1);
     }
 
     @Test

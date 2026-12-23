@@ -106,7 +106,7 @@ class ModulKatalogTest {
      * eigens sät; die zwei der Basis und die Wallbox-Störung sind {@code immer}, jede andere hängt an einem Modul.
      */
     @Test
-    void jedeMeldungAbWerkHatEineZuordnungUndNurDieZweiDerBasisSindImmer() throws IOException {
+    void jedeMeldungAbWerkHatEineZuordnungUndNurDieVierDerBasisSindImmer() throws IOException {
         Set<String> gesaet = new TreeSet<>(Set.of("anlage.preis.jetzt", "anlage.netz.lastspitze_laufend"));
         MAPPER.readTree(getClass().getResourceAsStream("/wertekatalog/katalog.json")).path("eintraege")
                 .forEach(e -> {
@@ -125,8 +125,10 @@ class ModulKatalogTest {
                 assertThat(katalog.modul(zuordnung)).as("%s gehört zu einem Modul, das es gibt", wertart).isPresent();
             }
         });
-        assertThat(immer).as("Box meldet sich nicht, Gerät liefert keine Daten, Wallbox-Störung")
-                .containsExactly("box.erreichbar", "datenquelle.liefert_daten", "ladepunkt.wallbox_meldet_sich_nicht");
+        assertThat(immer).as("Box meldet sich nicht, Gerät liefert keine Daten, Wallbox-Störung und seit VOE-291 "
+                        + "Wechselrichter liefert nichts, Gerät meldet Störung")
+                .containsExactly("box.erreichbar", "datenquelle.liefert_daten", "geraet.meldet_stoerung",
+                        "ladepunkt.wallbox_meldet_sich_nicht", "pv.wechselrichter_liefert_nichts");
     }
 
     @Test

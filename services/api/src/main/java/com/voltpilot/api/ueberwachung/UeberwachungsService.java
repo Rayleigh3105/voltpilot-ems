@@ -429,7 +429,9 @@ public class UeberwachungsService {
                 case "box_erreichbar" -> repo.anlagenMitAngenommenerBox();
                 case "datenquelle_status" -> repo.anlagenMitDatenquelle();
                 case "wallbox_meldet_sich_nicht", "ziel_wird_knapp" -> repo.anlagenMitLadepunkt();
-                case "stoerung" -> repo.anlagenMitScharferLogik();
+                case "stoerung" -> "geraet_meldet".equals(eintrag.leser().art())
+                        ? (geraeteMeldetLeser == null ? List.of() : geraeteMeldetLeser.anlagenMitGeraetemeldung())
+                        : repo.anlagenMitScharferLogik();
                 case "hand_folgen" -> repo.anlagenMitGrenzeVonHand();
                 case "liefert_nichts", "unter_erwartung" -> pvBefundLeser == null ? List.of() : pvBefundLeser.anlagenMitPvEinheiten();
                 case "motor_steht", "motor_steht_ohne_grund", "gasspeicher_voll", "gasspeicher_voll_motor_steht",
