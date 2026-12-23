@@ -297,9 +297,16 @@ docker volume create voltpilot-timescale-broken-$(date +%F)
 docker run --rm -v voltpilot_timescale-data:/old:ro -v voltpilot-timescale-broken-$(date +%F):/save \
   alpine sh -c 'cp -a /old/. /save/'
 
-# 3. Datenvolume entfernen und LEER mit den Compose-Labels neu anlegen
-#    (up --no-start legt Volumes an, ohne Container zu starten - so gehoert
-#    das Volume wieder Compose und `up -d` meckert nicht):
+# 3. timescaledb-Container entfernen, Datenvolume loeschen und LEER mit den
+#    Compose-Labels neu anlegen. Docker loescht kein Volume, das ein Container
+#    einbindet, auch kein gestoppter. `up --no-start` legt Volume und Container
+#    an, ohne sie zu starten - so gehoert das Volume wieder Compose und `up -d`
+#    meckert nicht. Bis dahin in dieser Shell bleiben: der Container, aus dem
+#    `COMPOSE_FILE` gelesen wird, fehlt zwischen `rm` und `up`.
+#    Meldet `volume rm` "volume is in use", bindet noch ein anderer Container
+#    das Volume ein (`docker ps -a --filter volume=voltpilot_timescale-data`):
+#    nicht weitermachen.
+docker compose rm -f timescaledb
 docker volume rm voltpilot_timescale-data
 docker compose up --no-start timescaledb
 
