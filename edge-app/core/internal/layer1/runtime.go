@@ -141,6 +141,8 @@ type Runtime struct {
 	// that lives across the minute ticks.
 	bioMu sync.Mutex
 	bio   biogasbild.Laufzeit
+	// bioFehler is the last failure class logged per controller.
+	bioFehler map[string]string
 
 	// the direct-marketer connection on Edge Industrie (vermarkter.go).
 	vermMu sync.Mutex

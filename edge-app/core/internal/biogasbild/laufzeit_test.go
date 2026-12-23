@@ -171,6 +171,13 @@ func TestPlanUeberDerGrenzeWirdAbgelehntMitKomponente(t *testing.T) {
 	if len(st.Rejected) != 1 || st.Rejected[0].EntityID != komp2 || st.Rejected[0].Reason != GrundNichtGebunden {
 		t.Errorf("geteilter Punkt: %+v", st.Rejected)
 	}
+	// Ein genau doppelter Eintrag nennt keine Komponente: die erste wird gelesen.
+	st = l.Plane(Konfig{Auswahl: []erzeugerbild.Auswahl{
+		{PointKey: "biogas.gas.methan", CadenceS: 60, EntityID: komp},
+		{PointKey: "biogas.gas.methan", CadenceS: 60, EntityID: komp}}}, bindung())
+	if len(st.Accepted) != 1 || len(st.Rejected) != 1 || st.Rejected[0].EntityID != "" || st.Rejected[0].Reason != GrundUnbekannterPunkt {
+		t.Errorf("doppelter Punkt: %+v", st)
+	}
 }
 
 func TestHoechstensEineLesungJeMinute(t *testing.T) {

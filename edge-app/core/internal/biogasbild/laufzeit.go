@@ -97,7 +97,8 @@ func (l *Laufzeit) Plane(k Konfig, b erzeugerbild.Bindung) erzeugerbild.PlanStat
 		ablehne := func(grund string) { ablehnung(s, grund) }
 		schluessel := s.PointKey + "\x00" + strings.ToLower(s.EntityID)
 		if gesehen[schluessel] {
-			ablehne(GrundUnbekannterPunkt)
+			// Like the Erzeuger runtime: a duplicate names no component, the first one is the one read.
+			status.Rejected = append(status.Rejected, erzeugerbild.Ablehnung{PointKey: s.PointKey, Reason: GrundUnbekannterPunkt})
 			continue
 		}
 		gesehen[schluessel] = true

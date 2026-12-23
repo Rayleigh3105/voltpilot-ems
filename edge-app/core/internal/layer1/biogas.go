@@ -19,8 +19,8 @@ import (
 // below has no write call, and Sitzung (internal/biogasbild) has none either.
 //
 // It reports through the contracts that exist: samples on
-// edge/measurements/samples, events on edge/events (frozen_source,
-// device_restart), receipts on edge/data-sources/poll and the plan's verdict
+// edge/measurements/samples, events on edge/events (frozen_source; the
+// Erzeuger image reports restarts), receipts on edge/data-sources/poll and the plan's verdict
 // merged into the one config status (messwerte.go). It owns no topic.
 //
 // The controller is the one the Erzeuger image is bound to: the selection names
@@ -78,10 +78,30 @@ func (r *Runtime) biogasTakt(ctx context.Context) {
 			r.log.Warn("Biogas-Bild: Nachricht nicht auf den lokalen Bus", "topic", n.Topic, "err", err)
 		}
 	}
-	for _, f := range erg.Fehlschlaege {
-		r.log.Warn("Biogas-Bild: Lesung ohne Bild", "quelle", f.Ziel.DataSourceID, "grund", f.Klasse)
-	}
+	r.biogasProtokoll(erg)
 	r.erzBelege(erg.Belege)
+}
+
+// biogasProtokoll logs a controller's failure when its class changes and once
+// when it reads again - not every minute, the box's log is a small RAM ring.
+func (r *Runtime) biogasProtokoll(erg biogasbild.Ergebnis) {
+	r.bioMu.Lock()
+	defer r.bioMu.Unlock()
+	if r.bioFehler == nil {
+		r.bioFehler = map[string]string{}
+	}
+	for _, f := range erg.Fehlschlaege {
+		if r.bioFehler[f.Ziel.Key] != f.Klasse {
+			r.bioFehler[f.Ziel.Key] = f.Klasse
+			r.log.Warn("Biogas-Bild: Lesung ohne Bild", "quelle", f.Ziel.DataSourceID, "grund", f.Klasse)
+		}
+	}
+	for _, b := range erg.Belege {
+		if _, da := r.bioFehler[b.Ziel.Key]; da && b.Requests > 0 {
+			delete(r.bioFehler, b.Ziel.Key)
+			r.log.Info("Biogas-Bild: Quelle wird wieder gelesen", "quelle", b.Ziel.DataSourceID)
+		}
+	}
 }
 
 // biogasSitzung opens one Modbus TCP session under the lane of the
@@ -91,7 +111,6 @@ func (r *Runtime) biogasSitzung(ctx context.Context, z erzeugerbild.Zielverbindu
 	q := z.Quelle
 	addr := net.JoinHostPort(q.IP, strconv.Itoa(q.Port))
 	if !probe.IsPrivateHost(q.IP) {
-		r.log.Warn("Biogas-Bild: Adresse liegt nicht im Kundennetz", "adresse", addr)
 		return nil, func() {}, "unreachable"
 	}
 	release, frei := r.lanes.acquire(ctx, addr, r.opts.LaneWait)
