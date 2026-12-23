@@ -39,7 +39,12 @@ public final class OcppDto {
             Long meterStop, String stopReason, String startIdTagRef, String stopIdTagRef,
             Integer reservationId, Integer chargingProfileId, String chargingProfilePurpose,
             String startAuthStatus, String stopAuthStatus, String parentIdTagRef,
-            JsonNode transactionData, Instant transactionDataPurgedAt) {}
+            JsonNode transactionData, Instant transactionDataPurgedAt,
+            /*
+             * endeUnbekannt = die Sitzung einer ausgebauten Box, deren Ende nie ankam: stoppedAt bleibt leer, meterStop
+             * ist der letzte Zählerstand (Wh) und letzterWertAm sein Zeitpunkt; ohne Zählerwert ist meterStop leer.
+             */
+            boolean endeUnbekannt, Instant letzterWertAm) {}
 
     /**
      * Eine beendete Ladung mit Herkunft und Geld (Konzept „Ein Ort fürs Laden"
@@ -54,7 +59,7 @@ public final class OcppDto {
      */
     public record TransactionEconomics(String chargePointId, int transactionId, Instant startedAt,
             Instant stoppedAt, Double kwh, Double sonnenanteilPct, Double euro, Double durchschnittCtKwh,
-            String kartenRef) {}
+            String kartenRef, boolean endeUnbekannt, Instant letzterWertAm) {}
 
     public record MeterSample(Instant sampledAt, UUID eventId, int meterValueIndex,
             int sampledValueIndex, UUID deviceId, String chargePointId, int connectorId,

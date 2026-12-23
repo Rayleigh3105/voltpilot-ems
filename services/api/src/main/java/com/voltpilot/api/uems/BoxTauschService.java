@@ -64,7 +64,15 @@ public class BoxTauschService {
     }
 
     public record Ergebnis(UUID oldDeviceId, UUID newDeviceId, UUID siteId, Instant effectiveAt,
-            Map<String, Integer> transferred) {}
+            Map<String, Integer> transferred, OcppSchritt ocpp) {}
+
+    /**
+     * Der Pflichtschritt nach dem Tausch einer Box mit Wallbox: die Wallbox kennt die Adresse der alten Box und
+     * muss die der neuen eintragen. {@code neueAdresse} ist null, solange die neue Box ihre Adresse noch nicht
+     * gemeldet hat; {@code adresseGeaendert} sagt, ob sie sich von der alten unterscheidet (unbekannt = true).
+     */
+    public record OcppSchritt(List<String> wallboxen, String neueAdresse, String alteAdresse,
+            boolean adresseGeaendert, Integer ocppPort, String ocppUrlPath) {}
 
     @Transactional
     public Ergebnis tauschen(UUID newId, UUID oldId, ProtokollAkteur actor) {
@@ -163,6 +171,24 @@ public class BoxTauschService {
             int mitglieder = verbund.uebertragen(old.siteId(), oldId, newId, at, actor).size();
             if (mitglieder > 0) counts.put("gemeinsame_steuerung", mitglieder);
         }
+        // Die Wallboxen der alten Box ziehen mit: Zeile, Komponente (Name, Ziel, Karten) und Zuordnung bleiben,
+        // der Zustand nicht. Sonst verschwände die Wallbox aus dem Portal, bis sie sich an der neuen Box meldet,
+        // und die neue Box bekäme ihre Ladepunkte nicht mit zugestellt. Kein Kontakt, keine Stecker, nicht bereit:
+        // der alte Stand ist nicht der der neuen Box (ihr Kontakt bleibt an der alten Box, daher „Box getauscht“).
+        List<String> wallboxen = jdbc.queryForList("SELECT charge_point_id FROM device_charge_point "
+                + "WHERE device_id=? ORDER BY charge_point_id", String.class, oldId);
+        if (!wallboxen.isEmpty()) {
+            jdbc.update("""
+                    INSERT INTO device_charge_point (device_id,charge_point_id,tenant_id,site_id,label,priority,
+                        connected,vendor,model,firmware,ready,note,note_code,last_seen,connection,entity_id,
+                        reported_at,serial)
+                    SELECT ?,charge_point_id,tenant_id,site_id,label,priority,false,vendor,model,firmware,false,
+                        NULL,NULL,NULL,connection,entity_id,?,serial
+                    FROM device_charge_point WHERE device_id=?
+                    ON CONFLICT (device_id,charge_point_id) DO NOTHING
+                    """, newId, Timestamp.from(at), oldId);
+            counts.put("wallboxen", wallboxen.size());
+        }
         jdbc.update("UPDATE device SET status='retired',ausgebaut_am=? WHERE id=?", Timestamp.from(at), oldId);
         commands.beimAusbauBeenden(oldId);
         jdbc.update("""
@@ -171,7 +197,24 @@ public class BoxTauschService {
                 VALUES (?,?,?,?,?,?,?,?,?,?,?::jsonb)
                 """, tenant, oldId, newId, old.siteId(), replacement.siteId(), Timestamp.from(at),
                 actor.sub(), actor.name(), actor.rolle(), actor.art(), encode(counts));
-        return new Ergebnis(oldId, newId, old.siteId(), at, Map.copyOf(counts));
+        return new Ergebnis(oldId, newId, old.siteId(), at, Map.copyOf(counts), ocppSchritt(wallboxen, old, replacement));
+    }
+
+    private OcppSchritt ocppSchritt(List<String> wallboxen, DeviceDto old, DeviceDto replacement) {
+        if (wallboxen.isEmpty()) return null;
+        var budget = jdbc.query("SELECT ocpp_port, ocpp_url_path FROM device_charging_budget WHERE device_id=?",
+                (rs, n) -> new Object[] {rs.getObject(1, Integer.class), rs.getString(2)}, old.id()).stream().findFirst();
+        String neu = ohnePort(replacement.lanHost());
+        String alt = ohnePort(old.lanHost());
+        return new OcppSchritt(wallboxen, neu, alt, neu == null || !neu.equals(alt),
+                budget.map(b -> (Integer) b[0]).orElse(null), budget.map(b -> (String) b[1]).orElse(null));
+    }
+
+    /** Die Box meldet die Adresse samt Port der lokalen Oberfläche; die Wallbox braucht nur den Host. */
+    private static String ohnePort(String host) {
+        if (host == null || host.isBlank()) return null;
+        int i = host.lastIndexOf(':');
+        return i > 0 && host.indexOf(':') == i ? host.substring(0, i) : host;
     }
 
     private boolean exists(String sql, Object... args) { return Boolean.TRUE.equals(jdbc.queryForObject(sql, Boolean.class, args)); }

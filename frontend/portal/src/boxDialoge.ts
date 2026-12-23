@@ -1,4 +1,4 @@
-import type { ApiError, Device, UemsDatenquelle } from './api';
+import type { ApiError, BoxTauschOcpp, Device, UemsDatenquelle } from './api';
 
 const name = (box: Pick<Device, 'name' | 'externalRef'>): string => box.name?.trim() || box.externalRef;
 
@@ -19,6 +19,7 @@ export function tauschFolgen(
   neu: Pick<Device, 'name' | 'externalRef'>,
   quellen: readonly Pick<UemsDatenquelle, 'kennzeichen'>[],
   fuehrt: boolean,
+  wallboxen: readonly string[] = [],
 ): string[] {
   const teile = [
     'Heimat-Anlage',
@@ -30,8 +31,39 @@ export function tauschFolgen(
   ];
   return [
     `${name(neu)} übernimmt: ${teile.join(', ')}.`,
+    ...(wallboxen.length
+      ? [`${wallboxen.join(', ')} ${wallboxen.length > 1 ? 'wechseln' : 'wechselt'} mit: Name, Ziel, Karten und Anschlussdaten bleiben. Danach tragen Sie in der Wallbox die neue Adresse ein.`]
+      : []),
     `${name(alt)} (${alt.externalRef}) wird als ausgebaut geführt; ihre Werte und Protokolle bleiben.`,
   ];
+}
+
+export interface OcppSchrittSicht {
+  /** Die Adresse zum Eintragen in der Wallbox (ohne Kennung); `null` = noch unbekannt. */
+  adresse: string | null;
+  satz: string;
+}
+
+/**
+ * Der Pflichtschritt nach dem Tausch einer Box mit Wallbox. Eine geänderte Adresse sagt der Satz ausdrücklich:
+ * die Wallbox zeigt sonst weiter auf die alte Box und meldet sich nie.
+ */
+export function ocppSchritt(o: BoxTauschOcpp): OcppSchrittSicht {
+  const port = o.ocppPort ?? 8887;
+  const pfad = o.ocppUrlPath?.trim() ? (o.ocppUrlPath.startsWith('/') ? o.ocppUrlPath : `/${o.ocppUrlPath}`) : '/ocpp';
+  if (!o.neueAdresse) {
+    return {
+      adresse: null,
+      satz: 'Die neue Box hat ihre Adresse im Heimnetz noch nicht gemeldet. Sobald sie online ist, steht sie auf der Box-Seite; tragen Sie sie dann in der Wallbox ein.',
+    };
+  }
+  const adresse = `ws://${o.neueAdresse}:${port}${pfad}`;
+  return {
+    adresse,
+    satz: o.adresseGeaendert
+      ? `Die neue Box hat eine andere Adresse im Heimnetz${o.alteAdresse ? ` (vorher ${o.alteAdresse})` : ''}. Tragen Sie diese Adresse in der Wallbox ein, sonst findet sie die Box nicht.`
+      : 'Die Adresse der Box ist gleich geblieben. Prüfen Sie trotzdem in der Wallbox, ob sie auf diese Adresse zeigt.',
+  };
 }
 
 export function tauschFehler(error: unknown): string {

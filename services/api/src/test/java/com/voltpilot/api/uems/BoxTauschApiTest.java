@@ -63,6 +63,8 @@ class BoxTauschApiTest {
     @Autowired MockMvc mvc;
     @Autowired BoxTauschService service;
     @Autowired BoxTauschZustellung delivery;
+    @Autowired com.voltpilot.api.repo.DeviceRepository devices;
+    @Autowired com.voltpilot.api.repo.DeviceChargerStatusRepository chargers;
     @MockitoBean EnrollmentService enrollment;
     @MockitoBean ProvisioningPublisher provisioning;
     @MockitoBean EntityRegistryPublisher entities;
@@ -231,6 +233,83 @@ class BoxTauschApiTest {
         root.update("INSERT INTO device_control_activation(device_id,activated_by) VALUES (?,'test')",w.next());
         mvc.perform(request(w)).andExpect(status().isConflict());
         assertThat(root.queryForObject("SELECT count(*) FROM device_control_activation WHERE device_id IN (?,?)",Long.class,w.old(),w.next())).isEqualTo(2);
+    }
+
+    /** VOE-262 W-16: die Wallbox zieht mit der Box um; Name, Zuordnung und Komponente bleiben, der Zustand nicht. */
+    @Test void wallboxZiehtMitDerBoxUndNenntDenPflichtschritt() throws Exception {
+        Welt w=welt();
+        UUID komponente=root.queryForObject("INSERT INTO measurement_point(tenant_id,site_id,device_id,role,entity_type,label,control,communication) VALUES (?,?,?,'wallbox','ev-charger','Garage links',true,'ocpp') RETURNING id",UUID.class,w.tenant(),w.site(),w.old());
+        root.update("INSERT INTO device_charge_point(device_id,charge_point_id,tenant_id,site_id,label,priority,connected,vendor,model,firmware,ready,last_seen,entity_id,reported_at,serial) "
+                + "VALUES (?,'goe-300808',?,?,'Garage links',true,true,'go-e','V4','59.4',true,now(),?,now(),'300808')",w.old(),w.tenant(),w.site(),komponente);
+        root.update("INSERT INTO device_charge_connector(device_id,charge_point_id,connector_id,tenant_id,site_id,status,charging,power_kw,reported_at) VALUES (?,'goe-300808',1,?,?,'Charging',true,7.4,now())",w.old(),w.tenant(),w.site());
+        root.update("UPDATE device SET lan_host='192.168.178.20:8484',lan_seen_at=now(),lan_source='schnittstelle' WHERE id=?",w.old());
+        root.update("UPDATE device SET lan_host='192.168.178.31:8484',lan_seen_at=now(),lan_source='schnittstelle' WHERE id=?",w.next());
+        root.update("INSERT INTO device_charging_budget(device_id,tenant_id,site_id,enabled,control_enabled,reported_at,ocpp_port,ocpp_url_path) VALUES (?,?,?,true,true,now(),8887,'/ocpp')",w.old(),w.tenant(),w.site());
+
+        mvc.perform(request(w)).andExpect(status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.tausch.transferred.wallboxen").value(1))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.tausch.ocpp.wallboxen[0]").value("goe-300808"))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.tausch.ocpp.neueAdresse").value("192.168.178.31"))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.tausch.ocpp.alteAdresse").value("192.168.178.20"))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.tausch.ocpp.adresseGeaendert").value(true))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.tausch.ocpp.ocppPort").value(8887));
+
+        var neu=root.queryForMap("SELECT * FROM device_charge_point WHERE device_id=? AND charge_point_id='goe-300808'",w.next());
+        assertThat(neu.get("entity_id")).isEqualTo(komponente);
+        assertThat(neu.get("label")).isEqualTo("Garage links");
+        assertThat(neu.get("priority")).isEqualTo(true);
+        assertThat(neu.get("serial")).isEqualTo("300808");
+        assertThat(neu.get("connected")).isEqualTo(false);
+        assertThat(neu.get("ready")).isEqualTo(false);
+        assertThat(neu.get("last_seen")).as("kein erfundener Kontakt an der neuen Box").isNull();
+        assertThat(root.queryForObject("SELECT count(*) FROM device_charge_connector WHERE device_id=?",Long.class,w.next())).as("der alte Steckerstand ist nicht aktuell").isZero();
+        assertThat(root.queryForObject("SELECT count(*) FROM device_charge_point WHERE device_id=?",Long.class,w.old())).as("die Meldung der alten Box bleibt bei ihrer Hardware").isEqualTo(1);
+    }
+
+    @Test void tauschOhneWallboxHatKeinenOcppSchritt() throws Exception {
+        Welt w=welt();
+        mvc.perform(request(w)).andExpect(status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.tausch.ocpp").doesNotExist())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.tausch.transferred.wallboxen").doesNotExist());
+    }
+
+    /** VOE-262 F7: die nie beendete Ladung einer ausgebauten Box steht in Ladungen, mit Ende unbekannt und Menge bis zum letzten Zählerwert. */
+    @Test void nieBeendeteLadungDerAusgebautenBoxBleibtMitUnbekanntemEnde() throws Exception {
+        Welt w=welt();
+        root.update("INSERT INTO ocpp_transaction(device_id,charge_point_id,transaction_id,tenant_id,site_id,connector_id,started_at,meter_start,updated_at) "
+                + "VALUES (?,'goe-300808',13,?,?,1,date_trunc('month',now())+interval '1 hour',1000000,now())",w.old(),w.tenant(),w.site());
+        for (int i=0;i<3;i++) root.update("INSERT INTO ocpp_meter_sample(sampled_at,event_id,meter_value_index,sampled_value_index,tenant_id,site_id,device_id,charge_point_id,connector_id,transaction_id,source,point_key,measurand,context,value_format,phase,location,unit,value_text,value_numeric) "
+                + "VALUES (date_trunc('month',now())+interval '1 hour'+?*interval '10 minutes',gen_random_uuid(),0,0,?,?,?, 'goe-300808',1,13,'MeterValues','k','Energy.Active.Import.Register','Sample.Periodic','Raw','None','Outlet','Wh',?,?)",
+                i+1,w.tenant(),w.site(),w.old(),String.valueOf(1000000+2500*(i+1)),1000000.0+2500*(i+1));
+        mvc.perform(request(w)).andExpect(status().isOk());
+
+        var liste=mvc.perform(auth(get("/api/v1/sites/"+w.site()+"/ocpp/transactions"),w.tenant())).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        var json=new com.fasterxml.jackson.databind.ObjectMapper().readTree(liste);
+        assertThat(json).hasSize(1);
+        assertThat(json.get(0).get("endeUnbekannt").asBoolean()).isTrue();
+        assertThat(json.get(0).get("stoppedAt").isNull()).isTrue();
+        assertThat(json.get(0).get("meterStop").asLong()).as("letzter Zählerstand in Wh").isEqualTo(1007500L);
+
+        var monat=java.time.YearMonth.now(java.time.ZoneId.of("Europe/Berlin")).toString();
+        var oekonomie=new com.fasterxml.jackson.databind.ObjectMapper().readTree(mvc.perform(auth(get("/api/v1/sites/"+w.site()+"/ocpp/transactions/economics?month="+monat),w.tenant()))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(oekonomie).hasSize(1);
+        assertThat(oekonomie.get(0).get("kwh").asDouble()).as("7,5 kWh bis zum letzten Wert").isEqualTo(7.5);
+        assertThat(oekonomie.get(0).get("endeUnbekannt").asBoolean()).isTrue();
+    }
+
+    /** VOE-262 W-17: eine andere Adresse der Box wird mit der alten gemerkt; eine erste Meldung ist kein Wechsel. */
+    @Test void geaenderteLanAdresseDerBoxWirdGemerkt() {
+        Welt w=welt();
+        TenantContext.set(w.tenant());
+        devices.setLanAddress(w.old(),"192.168.178.20:8484",Instant.now(),"schnittstelle");
+        assertThat(chargers.lanWechsel(w.old())).as("erste Meldung").isEmpty();
+        devices.setLanAddress(w.old(),"192.168.178.20:8484",Instant.now(),"schnittstelle");
+        assertThat(chargers.lanWechsel(w.old())).as("dieselbe Adresse").isEmpty();
+        devices.setLanAddress(w.old(),"192.168.178.77:8484",Instant.now(),"schnittstelle");
+        var wechsel=chargers.lanWechsel(w.old()).orElseThrow();
+        assertThat(wechsel.vorher()).isEqualTo("192.168.178.20:8484");
+        assertThat(wechsel.jetzt()).isEqualTo("192.168.178.77:8484");
     }
 
     private MockHttpServletRequestBuilder request(Welt w) { return auth(post(path(w.next(),w.old())),w.tenant()); }

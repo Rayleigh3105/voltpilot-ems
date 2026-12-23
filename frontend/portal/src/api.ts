@@ -1501,8 +1501,22 @@ export interface BoxTauschAntwort {
     siteId: string;
     effectiveAt: string;
     transferred: Record<string, number>;
+    /** Nur bei einer Box mit Wallbox: der Pflichtschritt „neue Adresse in der Wallbox eintragen“. */
+    ocpp?: BoxTauschOcpp | null;
   };
   zugestellt: boolean;
+}
+
+export interface BoxTauschOcpp {
+  /** Die OCPP-Kennungen der Wallboxen, die mit der Box wechseln. */
+  wallboxen: string[];
+  /** Adresse der neuen Box im Heimnetz ohne Port; `null` = die neue Box hat sie noch nicht gemeldet. */
+  neueAdresse: string | null;
+  alteAdresse: string | null;
+  /** `true`, wenn die Wallbox auf eine andere Adresse umgestellt werden muss (unbekannt zählt als geändert). */
+  adresseGeaendert: boolean;
+  ocppPort: number | null;
+  ocppUrlPath: string | null;
 }
 
 export interface MeasurementCatalogPoint {
@@ -1746,6 +1760,9 @@ export interface OcppTransaction {
   meterStart: number;
   meterStop: number | null;
   stopReason: string | null;
+  /** Die Sitzung einer ausgebauten Box, deren Ende nie ankam: `meterStop` ist der letzte Zählerstand. */
+  endeUnbekannt?: boolean;
+  letzterWertAm?: string | null;
   startIdTagRef: string | null;
   stopIdTagRef: string | null;
   reservationId: number | null;
@@ -1775,6 +1792,9 @@ export interface OcppTransactionEconomics {
   euro: number | null;
   durchschnittCtKwh: number | null;
   kartenRef: string | null;
+  /** Ende nie angekommen (Box ausgebaut): `kwh` reicht nur bis zum letzten Zählerwert `letzterWertAm`. */
+  endeUnbekannt?: boolean;
+  letzterWertAm?: string | null;
 }
 
 export interface OcppMeterSample {

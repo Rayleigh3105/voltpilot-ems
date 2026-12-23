@@ -13,6 +13,7 @@ import {
   deviceWaitedTooLong,
   type Device,
   type BoxTauschAntwort,
+  type BoxTauschOcpp,
   type DevicePurgeResult,
   type Site,
   type UemsDatenquelle,
@@ -31,7 +32,7 @@ import { BLATT } from '../koppelTexte';
 import { isPlatformAdmin } from '../auth';
 import { kennungSendbar, pruefeKennung } from '../edgeRef';
 import { KennungFeld } from './KennungFeld';
-import { tauschFehler, tauschFolgen } from '../boxDialoge';
+import { ocppSchritt, tauschFehler, tauschFolgen } from '../boxDialoge';
 
 /** Status badge for a device row/detail (zero-touch onboarding states). */
 export function DeviceStatusBadge({ device }: { device: Device }) {
@@ -72,6 +73,7 @@ export function AddDeviceDrawer({
   nachfolgerVon = null,
   vorschlag = null,
   datenquellen = [],
+  wallboxen = [],
   // EIN Name je Handlung: eine Box anmelden heißt überall „VoltPilot-Box hinzufügen“ — „Gerät hinzufügen“
   // ist der Gerätekatalog (Zähler, Wechselrichter, Ladesäule hinter der Box).
   title = 'VoltPilot-Box hinzufügen',
@@ -86,6 +88,8 @@ export function AddDeviceDrawer({
   /** Die Referenz aus dem Direktlink vom Gehäuse (`koppelLink.ts`): steht beim Öffnen im Feld. */
   vorschlag?: string | null;
   datenquellen?: UemsDatenquelle[];
+  /** Die Namen der Wallboxen, die an der bisherigen Box hängen; sie wechseln mit der Box. */
+  wallboxen?: readonly string[];
   /** Titel und Knopf; der Aufbau nennt die Box beim Namen („VoltPilot-Box hinzufügen"). */
   title?: string;
   /**
@@ -245,10 +249,12 @@ export function AddDeviceDrawer({
                 claimed,
                 datenquellen.filter((q) => q.zustaendige_box?.id === nachfolgerVon.id),
                 nachfolgerVon.fuehrtAnlage === true,
+                wallboxen,
               ).map((satz) => <li key={satz}>{satz}</li>)}</ul>
               <p>Bestätigen Sie erst nach dieser Prüfung. Bis dahin bleibt die bisherige Box zuständig.</p>
             </section>
           ) : null}
+          {tausch?.tausch.ocpp ? <OcppSchrittKarte ocpp={tausch.tausch.ocpp} /> : null}
           {error && <div className="vp-alert vp-alert-err">{error}</div>}
           {/* M8/M9 (QE-4 A): ehrlich, ob sich die Box schon meldet - die Knöpfe trägt der Fuß des Blatts. */}
           {!nachfolgerVon && (
@@ -316,6 +322,20 @@ export function AddDeviceDrawer({
         </>
       )}
     </Modal>
+  );
+}
+
+/** Pflichtschritt nach dem Tausch einer Box mit Wallbox: die neue Adresse in die Wallbox eintragen. */
+function OcppSchrittKarte({ ocpp }: { ocpp: BoxTauschOcpp }) {
+  const sicht = ocppSchritt(ocpp);
+  return (
+    <section className="vp-dqa-folgen" aria-label="Neue Adresse in der Wallbox eintragen" data-testid="tausch-ocpp-schritt"
+      style={{ overflowWrap: 'anywhere', minWidth: 0 }}>
+      <h3>Noch nötig: neue Adresse in der Wallbox eintragen</h3>
+      <p>{sicht.satz}</p>
+      {sicht.adresse ? <p><code>{sicht.adresse}/{ocpp.wallboxen[0] ?? 'Kennung'}</code></p> : null}
+      <p>Wallbox{ocpp.wallboxen.length > 1 ? 'en' : ''}: {ocpp.wallboxen.join(', ')}. Bis dahin steuert VoltPilot sie nicht.</p>
+    </section>
   );
 }
 

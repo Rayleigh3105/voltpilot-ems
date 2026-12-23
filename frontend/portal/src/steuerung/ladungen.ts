@@ -20,6 +20,8 @@ export interface LadungZeile {
   durchschnittCtKwh: number | null;
   /** Das Karten-Pseudonym der Box - nie der OCPP-Bezug der Cloud. */
   kartenRef: string | null;
+  /** Das Ende der Ladung kam nie an (Box ausgebaut): die Menge reicht bis zum letzten Zählerwert. */
+  endeUnbekannt: boolean;
 }
 
 function zeile(t: OcppTransactionEconomics): LadungZeile {
@@ -31,6 +33,7 @@ function zeile(t: OcppTransactionEconomics): LadungZeile {
     euro: t.euro,
     durchschnittCtKwh: t.durchschnittCtKwh,
     kartenRef: t.kartenRef,
+    endeUnbekannt: t.endeUnbekannt === true,
   };
 }
 

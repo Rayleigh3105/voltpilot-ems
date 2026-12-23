@@ -409,7 +409,7 @@ function LadeKarte({
           <ul className="lq-ladungen">
             {ladungen.map((z) => (
               <li key={z.key}>
-                <span>{ladungDatum(z.startedAt)}{z.sonnenanteilPct != null ? ` · ${fPct(z.sonnenanteilPct)} Sonne` : ''}</span>
+                <span>{ladungDatum(z.startedAt)}{z.endeUnbekannt ? ' · Ende unbekannt' : ''}{z.sonnenanteilPct != null ? ` · ${fPct(z.sonnenanteilPct)} Sonne` : ''}</span>
                 <b>{z.kwh != null ? fKwh(z.kwh) : '—'}{z.euro != null ? <small> {fEur(z.euro)}</small> : null}</b>
               </li>
             ))}
@@ -656,6 +656,7 @@ export function LadungenBlatt({ k, id, siteId, fahrzeuge }: {
               <li key={z.key}>
                 <span>
                   {ladungDatum(z.startedAt)}
+                  {z.endeUnbekannt ? ' · Ende unbekannt, bis zum letzten Zählerwert' : ''}
                   {z.sonnenanteilPct != null ? ` · ${fPct(z.sonnenanteilPct)} Sonne` : ''}
                   {z.kartenRef ? ` · ${autoName(z.kartenRef)}` : ''}
                 </span>

@@ -276,6 +276,25 @@ test.describe('AP-13 IP-2 · Ebenen-Seiten am Standort', () => {
     await expect(dialog).toContainText('wird zugestellt, sobald die Box erreichbar ist');
   });
 
+  // VOE-262 W-16/W-17: der Tausch nennt die mitwechselnde Wallbox, danach steht die neue Adresse als Pflichtschritt da.
+  for (const breite of [375, 1440]) {
+    test(`VOE-262 · Box-Tausch mit Wallbox nennt sie vorab und zeigt danach die neue Adresse (${breite})`, async ({ page }) => {
+      await oeffne(page, 'bild=unternehmen&ansicht=box-halle1&wallbox=1', breite);
+      await page.getByRole('button', { name: 'Box tauschen' }).click();
+      const dialog = page.getByRole('dialog', { name: 'Box tauschen' });
+      await dialog.getByLabel('Kennung *').fill('VP-BOX-2027-0090');
+      await dialog.getByRole('button', { name: 'VoltPilot-Box hinzufügen' }).click();
+      await expect(dialog).toContainText('Garage links wechselt mit: Name, Ziel, Karten und Anschlussdaten bleiben.');
+      if (BILDER) await page.screenshot({ path: join(BILDER, `box-tausch-wallbox-vorher-${breite}.png`), fullPage: true });
+      await dialog.getByRole('button', { name: 'Box-Tausch bestätigen' }).click();
+      const schritt = dialog.getByTestId('tausch-ocpp-schritt');
+      await expect(schritt).toContainText('Noch nötig: neue Adresse in der Wallbox eintragen');
+      await expect(schritt).toContainText('andere Adresse im Heimnetz (vorher 192.168.178.20)');
+      await expect(schritt).toContainText('ws://192.168.178.31:8887/ocpp/goe-300808');
+      if (BILDER) await page.screenshot({ path: join(BILDER, `box-tausch-wallbox-nachher-${breite}.png`), fullPage: true });
+    });
+  }
+
   test('Z4 · Werk Lindach: eine Anlage — ihr Aufbau zeigt genau sie; ohne Gebäude L1 und die Messbereiche', async ({ page }) => {
     await oeffne(page, 'bild=unternehmen&ansicht=lindach-aufbau', 375);
     await expect(page.locator('.vp-auf-t-zeile.is-anlage').first()).toBeVisible();

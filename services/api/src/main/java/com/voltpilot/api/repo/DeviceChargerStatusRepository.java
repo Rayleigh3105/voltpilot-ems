@@ -423,6 +423,17 @@ public class DeviceChargerStatusRepository {
                 siteId, chargePointId) > 0;
     }
 
+    /** Die LAN-Adresse einer Box, die sich geändert hat: vorher, jetzt, wann die Cloud es zuerst sah. */
+    public record LanWechsel(String vorher, String jetzt, Instant am) {}
+
+    /** Der letzte Adresswechsel der Box; leer, solange ihre Adresse nie wechselte. */
+    public Optional<LanWechsel> lanWechsel(UUID deviceId) {
+        return jdbc.query("SELECT lan_host_vorher, lan_host, lan_host_gewechselt_am FROM device "
+                + "WHERE id = ? AND lan_host_vorher IS NOT NULL AND lan_host_gewechselt_am IS NOT NULL",
+                (rs, n) -> new LanWechsel(rs.getString(1), rs.getString(2),
+                        instant(rs.getTimestamp(3))), deviceId).stream().findFirst();
+    }
+
     /**
      * Die ganze Ladepunkt-Sicht einer Anlage. {@code budget} ist null, solange
      * kein Gerät den Block gemeldet hat - der ehrliche Zustand einer Anlage

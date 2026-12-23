@@ -222,4 +222,20 @@ class LadepunktWerteLeserTest {
         WerteLeser.Lesung l = leser.lese(katalog.eintrag("ladepunkt.ziel_wird_knapp"), WerteLeser.Bezug.anlage(ANLAGE), JETZT);
         assertThat(l.bekannt()).isFalse();
     }
+
+    /** VOE-262 W-17: wechselte die Adresse der Box nach dem letzten Kontakt, nennt die Meldung beide Adressen. */
+    @Test
+    void meldungNenntDieGeaenderteAdresseDerBoxOhnePort() {
+        var wallbox = new com.voltpilot.api.web.dto.SiteChargingDto.ChargePointDto(UUID.randomUUID(), "goe-300808",
+                "Garage links", false, false, null, null, null, false, null, null, null, null, JETZT, null, null,
+                List.of(), null, null, Instant.parse("2026-07-15T08:00:00Z"), UUID.randomUUID(), null, List.of());
+        var wechsel = new com.voltpilot.api.repo.DeviceChargerStatusRepository.LanWechsel(
+                "192.168.178.20:8484", "192.168.178.77:8484", Instant.parse("2026-07-15T09:00:00Z"));
+
+        assertThat(LadepunktWerteLeser.satz(wallbox, null, 0, wechsel)).isEqualTo(
+                "Garage links kennt die neue Adresse Ihrer Box nicht: Die Box hat am 15.07.2026 die Adresse im Heimnetz "
+                        + "von 192.168.178.20 auf 192.168.178.77 gewechselt. Tragen Sie in der Wallbox die neue Adresse ein.");
+        assertThat(LadepunktWerteLeser.satz(wallbox, null, 0, null)).as("ohne Wechsel der alte Satz")
+                .startsWith("Garage links hat sich zuletzt am 15.07.2026 um 10:00 Uhr gemeldet.");
+    }
 }

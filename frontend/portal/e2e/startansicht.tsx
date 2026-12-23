@@ -207,6 +207,8 @@ const params = new URLSearchParams(location.search);
 const bild = params.get('bild') ?? 'einzel';
 const ansicht = params.get('ansicht');
 const AUSFALL = params.get('ausfall') === '1';
+/** VOE-262: `&wallbox=1` hängt eine Wallbox an Box Halle 1; der Tausch nennt sie und zeigt den Pflichtschritt mit der neuen Adresse. */
+const MIT_WALLBOX = params.get('wallbox') === '1';
 const KORREKTUR = bild === 'korrektur';
 const messenArt = params.get('messen') === 'bestand' ? 'bestand' : 'eingerichtet';
 /**
@@ -884,7 +886,8 @@ Object.assign(api, {
   claimDevice: async (siteId: string, externalRef: string) => ({ id: 'e0000000-0000-4000-8000-000000000099', siteId,
     externalRef, kind: 'edge', name: 'Box Halle 1 (neu)', status: 'claimed', lastSeenAt: null, createdAt: new Date().toISOString() }),
   boxTauschen: async (newId: string, oldId: string) => ({ tausch: { oldDeviceId: oldId, newDeviceId: newId,
-    siteId: FIXTURE_IDS.an1, effectiveAt: new Date().toISOString(), transferred: { datenquellen: 3 } }, zugestellt: false }),
+    siteId: FIXTURE_IDS.an1, effectiveAt: new Date().toISOString(), transferred: { datenquellen: 3, ...(MIT_WALLBOX ? { wallboxen: 1 } : {}) },
+    ocpp: MIT_WALLBOX ? { wallboxen: ['goe-300808'], neueAdresse: '192.168.178.31', alteAdresse: '192.168.178.20', adresseGeaendert: true, ocppPort: 8887, ocppUrlPath: '/ocpp' } : null }, zugestellt: false }),
   uemsGeraete: async (siteId: string) => ahrenbergUemsGeraete(siteId),
   // AP-13 IP-7: die Energiebilanz je Anlage (O2 Oktober 2026, O4 Halle 2, O3 Lindach am 18.10.2026) — sonst ohne Werte.
   anlageBilanz: async (siteId: string, periode?: 'tag' | 'monat' | 'jahr', am?: string) => bilanzDerBuehne(siteId, periode, am),
@@ -1304,7 +1307,11 @@ Object.assign(api, {
     inbetriebnahme: null, leistungKwp: null, eegEndeAm: null, ohneVerguetungBeiNegativpreis: false,
     anzulegenderWertCtKwh: null, einheiten: [],
   }),
-  siteChargers: nichtGestellt,
+  siteChargers: async (siteId: string) => {
+    if (!MIT_WALLBOX || siteId !== an1) return nichtGestellt();
+    return { budget: null, budgets: [], chargers: [{ deviceId: C1_IDS.boxHalle1, chargePointId: 'goe-300808', label: 'Garage links', priority: true,
+      connected: false, ready: false, connectors: [], rejected: [], lastContactAt: '2026-11-08T08:45:00Z' }] } as never;
+  },
   siteFahrzeuge: nichtGestellt,
   curtailmentStatus: nichtGestellt,
   siteInterventions: nichtGestellt,

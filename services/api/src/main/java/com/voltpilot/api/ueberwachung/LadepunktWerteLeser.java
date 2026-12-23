@@ -136,7 +136,7 @@ public class LadepunktWerteLeser implements WerteLeser {
             return Lesung.zustand(ERREICHBAR, schlechtester.lastContactAt());
         }
         return Lesung.zustand(NICHT_ERREICHBAR, schlechtester.lastContactAt(),
-                satz(schlechtester, anklopfend(schlechtester), ausgefallen - 1));
+                satz(schlechtester, anklopfend(schlechtester), ausgefallen - 1, lanWechsel(schlechtester)));
     }
 
     /** Die Kennung, die an der Box dieser Wallbox gerade anklopft (die zuletzt gesehene); sonst null. */
@@ -157,6 +157,22 @@ public class LadepunktWerteLeser implements WerteLeser {
      * sonst Strom und Netzwerk.
      */
     static String satz(SiteChargingDto.ChargePointDto p, String anklopfend, int weitere) {
+        return satz(p, anklopfend, weitere, null);
+    }
+
+    /**
+     * Der Wechsel der Box-Adresse nach dem letzten Kontakt der Wallbox, sonst null: dann zeigt die Wallbox noch auf
+     * die alte Adresse.
+     */
+    private DeviceChargerStatusRepository.LanWechsel lanWechsel(SiteChargingDto.ChargePointDto p) {
+        if (p.deviceId() == null || p.lastContactAt() == null) {
+            return null;
+        }
+        return chargers.lanWechsel(p.deviceId()).filter(w -> w.am().isAfter(p.lastContactAt())).orElse(null);
+    }
+
+    static String satz(SiteChargingDto.ChargePointDto p, String anklopfend, int weitere,
+            DeviceChargerStatusRepository.LanWechsel lan) {
         ZoneId zone = HistoryRange.ZONE;
         String name = p.label() != null && !p.label().isBlank() ? p.label() : "Wallbox " + p.chargePointId();
         String satz;
@@ -167,6 +183,10 @@ public class LadepunktWerteLeser implements WerteLeser {
             satz = name + " kennt die neue Box noch nicht: Sie hat sich zuletzt bei der alten Box gemeldet, die am "
                     + TAG.format(p.boxSwapAt().atZone(zone)) + " getauscht wurde. Tragen Sie in der Wallbox "
                     + "die Adresse der neuen Box ein.";
+        } else if (lan != null) {
+            satz = name + " kennt die neue Adresse Ihrer Box nicht: Die Box hat am "
+                    + TAG.format(lan.am().atZone(zone)) + " die Adresse im Heimnetz von " + ohnePort(lan.vorher())
+                    + " auf " + ohnePort(lan.jetzt()) + " gewechselt. Tragen Sie in der Wallbox die neue Adresse ein.";
         } else {
             satz = name + " hat sich zuletzt am " + ZEIT.format(p.lastContactAt().atZone(zone)) + " gemeldet. Prüfen Sie, "
                     + "ob die Wallbox Strom hat und mit dem Netzwerk verbunden ist.";
@@ -176,6 +196,12 @@ public class LadepunktWerteLeser implements WerteLeser {
                     : " " + weitere + " weitere Wallboxen melden sich ebenfalls nicht.";
         }
         return satz;
+    }
+
+    /** Die Box meldet ihre Adresse samt Port der lokalen Oberfläche; für OCPP zählt nur der Host. */
+    private static String ohnePort(String host) {
+        int i = host == null ? -1 : host.lastIndexOf(':');
+        return i > 0 && host.indexOf(':') == i ? host.substring(0, i) : host;
     }
 
     private static final java.time.format.DateTimeFormatter TAG =

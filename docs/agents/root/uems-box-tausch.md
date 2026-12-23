@@ -42,6 +42,14 @@ Box bleibt 404. `BoxTauschService` schreibt alle Übernahmen in einer Transaktio
   der Auftrag bleibt erhalten. Der Wiederholer verwendet den vorhandenen
   `voltpilot.uems.uebergabe.enabled`-Schalter (Produktion an, Surefire aus).
   200 bestätigt die Cloud-Zustellung; die gemessene Wirkung bleibt getrennt.
+- Wallboxen wechseln mit: `device_charge_point` der alten Box wird auf die neue
+  kopiert (Name, Priorität, Gerätedaten; `connected=false`, bis die Wallbox sich an der
+  neuen Box meldet), die alten Zeilen bleiben bei der ausgebauten Box. Die Antwort
+  trägt `tausch.ocpp` (neue und alte Adresse, Port, Pfad, `adresseGeaendert`) für den
+  Pflichtschritt „Adresse in der Wallbox eintragen“. Wechselt die LAN-Adresse einer
+  Box, merkt `device.lan_host_vorher`/`lan_host_gewechselt_am` sie, und die Meldung
+  `wallbox_meldet_sich_nicht` nennt sie. Eine nie beendete Ladung der ausgebauten Box
+  bleibt in `/ocpp/transactions` mit `endeUnbekannt` und dem letzten Zählerstand.
 
 Nachweise: `BoxTauschApiTest`, `EnrollmentServiceStartupReloadTest`, Rechte-/Scope-
 Architekturwächter, `RechtMatrixApiTest`, Registry-Push- und Controllerwechsel-

@@ -20,7 +20,7 @@ import {
 } from '../api';
 import { api } from '../apiVoll';
 import { gemeinsameSteuerungAendern, wegDesWechsels } from '../uemsDatenquelle';
-import type { SiteCharging } from '../ladepunkte';
+import { chargerName, type SiteCharging } from '../ladepunkte';
 import {
   BOX_ROLLE,
   boxSeite,
@@ -740,7 +740,8 @@ export function BoxSeiteSection({
         />
       )}
       {tauschOffen && boxDevice && <AddDeviceDrawer open onClose={() => setTauschOffen(false)}
-        sites={[site]} onClaimed={() => {}} nachfolgerVon={boxDevice} datenquellen={datenquellen ?? []} />}
+        sites={[site]} onClaimed={() => {}} nachfolgerVon={boxDevice} datenquellen={datenquellen ?? []}
+        wallboxen={(charging?.chargers ?? []).filter((c) => c.deviceId === boxDevice.id).map(chargerName)} />}
       {wlanOffen && (
         <Modal open onClose={() => setWlanOffen(false)} title="WLAN neu einrichten" blatt>
           <ol className="vp-verbindung-tipps">

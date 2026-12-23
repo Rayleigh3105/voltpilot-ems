@@ -300,8 +300,13 @@ public class DeviceRepository {
     public boolean setLanAddress(UUID deviceId, String host, java.time.Instant seenAt,
             String source) {
         return jdbc.update(
-                "UPDATE device SET lan_host = ?, lan_seen_at = ?, lan_source = ? WHERE id = ?",
-                host, seenAt == null ? null : java.sql.Timestamp.from(seenAt), source,
+                // Der Wechsel wird im selben Statement gemerkt: die rechte Seite sieht noch die alte Adresse.
+                "UPDATE device SET lan_host_vorher = CASE WHEN lan_host IS NOT NULL AND lan_host <> ? "
+                        + "THEN lan_host ELSE lan_host_vorher END, "
+                        + "lan_host_gewechselt_am = CASE WHEN lan_host IS NOT NULL AND lan_host <> ? "
+                        + "THEN now() ELSE lan_host_gewechselt_am END, "
+                        + "lan_host = ?, lan_seen_at = ?, lan_source = ? WHERE id = ?",
+                host, host, host, seenAt == null ? null : java.sql.Timestamp.from(seenAt), source,
                 deviceId) > 0;
     }
 

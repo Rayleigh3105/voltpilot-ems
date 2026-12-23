@@ -46,7 +46,7 @@ class OcppTransactionEconomicsServiceTest {
             long meterStartWh, Long meterStopWh, String cardRef) {
         return new OcppDto.Transaction(UUID.randomUUID(), CP, transactionId, 1, started, stopped,
                 meterStartWh, meterStopWh, null, cardRef, cardRef, null, null, null, null, null, null,
-                null, null);
+                null, null, false, null);
     }
 
     private static OcppTransactionEconomicsService service(

@@ -560,46 +560,59 @@ public class OcppRepository {
     }
 
     /**
-     * Charging sessions, newest first - including those of an ausgebaut box (history). Only a
-     * session of such a box that never received its stop is left out: it would read as still
-     * charging, and nothing will ever end it (UEMS AP-07 IP-11).
+     * Der letzte Gesamtzählerstand (Wh) einer Sitzung: der Stand, bis zu dem eine Ladung belegt ist, deren Ende nie
+     * ankam. Ein Zähler in kWh wird in Wh umgerechnet.
+     */
+    private static final String LETZTER_ZAEHLERSTAND =
+            "LEFT JOIN LATERAL (SELECT round(m.value_numeric * CASE WHEN m.unit = 'kWh' THEN 1000 ELSE 1 END)::bigint AS wh, "
+                    + "m.sampled_at AS am FROM ocpp_meter_sample m WHERE m.device_id = s.device_id "
+                    + "AND m.charge_point_id = s.charge_point_id AND m.transaction_id = s.transaction_id "
+                    + "AND m.measurand = 'Energy.Active.Import.Register' AND m.phase = 'None' "
+                    + "AND m.value_numeric IS NOT NULL ORDER BY m.sampled_at DESC LIMIT 1) letzter ON s.stopped_at IS NULL ";
+
+    private OcppDto.Transaction transaktion(java.sql.ResultSet rs) throws java.sql.SQLException {
+        boolean endeUnbekannt = rs.getBoolean("ende_unbekannt");
+        Long meterStop = endeUnbekannt ? nullableLong(rs, "letzter_wh") : nullableLong(rs, "meter_stop");
+        return new OcppDto.Transaction(UUID.fromString(rs.getString("device_id")),
+                rs.getString("charge_point_id"), rs.getInt("transaction_id"),
+                rs.getInt("connector_id"), instant(rs, "started_at"), instant(rs, "stopped_at"),
+                rs.getLong("meter_start"), meterStop, rs.getString("stop_reason"),
+                rs.getString("start_id_tag_ref"), rs.getString("stop_id_tag_ref"),
+                nullableInt(rs, "reservation_id"), nullableInt(rs, "charging_profile_id"),
+                rs.getString("charging_profile_purpose"), rs.getString("start_auth_status"),
+                rs.getString("stop_auth_status"), rs.getString("parent_id_tag_ref"),
+                parse(rs.getString("transaction_data")), instant(rs, "transaction_data_purged_at"),
+                endeUnbekannt, endeUnbekannt ? instant(rs, "letzter_am") : null);
+    }
+
+    /**
+     * Charging sessions, newest first - including those of an ausgebaut box (history). A session of such a box that
+     * never received its stop stays listed (Audit VOE-258 F7: nothing is lost on a box swap), but never as running:
+     * its end is unknown ({@code endeUnbekannt}) and its energy reaches only to the last meter value.
      */
     public List<OcppDto.Transaction> transactions(UUID siteId, int limit) {
-        return jdbc.query("SELECT * FROM ocpp_transaction s WHERE s.site_id=? AND (s.stopped_at IS NOT NULL OR "
-                        + BOX_AKTIV + ") ORDER BY s.started_at DESC LIMIT ?",
-                (rs, n) -> new OcppDto.Transaction(UUID.fromString(rs.getString("device_id")),
-                        rs.getString("charge_point_id"), rs.getInt("transaction_id"),
-                        rs.getInt("connector_id"), instant(rs, "started_at"), instant(rs, "stopped_at"),
-                        rs.getLong("meter_start"), nullableLong(rs, "meter_stop"), rs.getString("stop_reason"),
-                        rs.getString("start_id_tag_ref"), rs.getString("stop_id_tag_ref"),
-                        nullableInt(rs, "reservation_id"), nullableInt(rs, "charging_profile_id"),
-                        rs.getString("charging_profile_purpose"), rs.getString("start_auth_status"),
-                        rs.getString("stop_auth_status"), rs.getString("parent_id_tag_ref"),
-                        parse(rs.getString("transaction_data")), instant(rs, "transaction_data_purged_at")),
-                siteId, Math.max(1, Math.min(limit, 1000)));
+        return jdbc.query("SELECT s.*, letzter.wh AS letzter_wh, letzter.am AS letzter_am, "
+                        + "(s.stopped_at IS NULL AND NOT " + BOX_AKTIV + ") AS ende_unbekannt "
+                        + "FROM ocpp_transaction s " + LETZTER_ZAEHLERSTAND
+                        + "WHERE s.site_id=? ORDER BY s.started_at DESC LIMIT ?",
+                (rs, n) -> transaktion(rs), siteId, Math.max(1, Math.min(limit, 1000)));
     }
 
     /**
      * BEENDETE Ladungen einer Anlage in einem Zeitfenster, alle Ladepunkte
      * (Konzept „Ein Ort fürs Laden" e1, Scheibe 2 - „Ladungen" mit Herkunft und
      * Geld): eine laufende Sitzung hat keine Menge, also fließt sie hier nicht
-     * ein - dieselbe Regel wie {@link #transactions}. Der Aufrufer filtert nach
-     * Ladepunkt, genau wie {@link #transactions} schon site-weit liefert.
+     * ein - dieselbe Regel wie {@link #transactions}. Die nie beendete Sitzung einer
+     * ausgebauten Box zählt mit unbekanntem Ende bis zum letzten Zählerwert.
+     * Der Aufrufer filtert nach Ladepunkt, genau wie {@link #transactions} schon site-weit liefert.
      */
     public List<OcppDto.Transaction> transactionsForMonth(UUID siteId, Instant from, Instant to) {
-        return jdbc.query("SELECT * FROM ocpp_transaction s WHERE s.site_id=?"
-                        + " AND s.stopped_at IS NOT NULL AND s.started_at>=? AND s.started_at<?"
+        return jdbc.query("SELECT s.*, letzter.wh AS letzter_wh, letzter.am AS letzter_am, "
+                        + "(s.stopped_at IS NULL) AS ende_unbekannt FROM ocpp_transaction s " + LETZTER_ZAEHLERSTAND
+                        + "WHERE s.site_id=? AND (s.stopped_at IS NOT NULL OR NOT " + BOX_AKTIV + ")"
+                        + " AND s.started_at>=? AND s.started_at<?"
                         + " ORDER BY s.started_at DESC",
-                (rs, n) -> new OcppDto.Transaction(UUID.fromString(rs.getString("device_id")),
-                        rs.getString("charge_point_id"), rs.getInt("transaction_id"),
-                        rs.getInt("connector_id"), instant(rs, "started_at"), instant(rs, "stopped_at"),
-                        rs.getLong("meter_start"), nullableLong(rs, "meter_stop"), rs.getString("stop_reason"),
-                        rs.getString("start_id_tag_ref"), rs.getString("stop_id_tag_ref"),
-                        nullableInt(rs, "reservation_id"), nullableInt(rs, "charging_profile_id"),
-                        rs.getString("charging_profile_purpose"), rs.getString("start_auth_status"),
-                        rs.getString("stop_auth_status"), rs.getString("parent_id_tag_ref"),
-                        parse(rs.getString("transaction_data")), instant(rs, "transaction_data_purged_at")),
-                siteId, ts(from), ts(to));
+                (rs, n) -> transaktion(rs), siteId, ts(from), ts(to));
     }
 
     public List<OcppDto.MeterSample> meterSamples(UUID siteId, Instant from, Instant to,

@@ -18,6 +18,15 @@ function ladung(overrides: Partial<OcppTransactionEconomics>): OcppTransactionEc
 }
 
 describe('ladungenZeilen', () => {
+  // Absicht: VOE-262 F7 - die nie beendete Ladung einer ausgebauten Box trägt „Ende unbekannt“ und ihre Menge bis zum letzten Zählerwert.
+  it('führt eine Ladung ohne Ende mit ihrer Menge und dem Merkmal „Ende unbekannt“', () => {
+    const offen = ladung({ transactionId: 13, stoppedAt: null, kwh: 7.5, endeUnbekannt: true, letzterWertAm: '2026-11-08T08:30:00Z' });
+    const [zeile] = ladungenZeilen([offen, ladung({ transactionId: 14 })], 'cp-1');
+    expect(zeile.endeUnbekannt).toBe(true);
+    expect(zeile.kwh).toBe(7.5);
+    expect(ladungenZeilen([ladung({})], 'cp-1')[0].endeUnbekannt).toBe(false);
+  });
+
   // Absicht: VOE-261 - nach „Ja, übernehmen“ bleiben Ladungen unter der früheren Kennung (`formerIds`).
   it('zeigt Ladungen der aktuellen und der früheren Kennung einer Wallbox, nicht die einer fremden', () => {
     const neu = ladung({ transactionId: 5, chargePointId: 'DE-HOF-0002' });

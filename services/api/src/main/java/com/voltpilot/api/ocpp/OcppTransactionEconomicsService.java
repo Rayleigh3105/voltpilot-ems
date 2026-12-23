@@ -90,7 +90,7 @@ public class OcppTransactionEconomicsService {
     private static OcppDto.TransactionEconomics economicsFor(OcppDto.Transaction t, SlotEconomics econ,
             Map<Instant, Double> spotBySlot, Map<Instant, SlotMix> mixBySlot) {
         Double kwh = kwh(t.meterStart(), t.meterStop());
-        List<Instant> buckets = bucketsCovering(t.startedAt(), t.stoppedAt());
+        List<Instant> buckets = bucketsCovering(t.startedAt(), t.endeUnbekannt() ? t.letzterWertAm() : t.stoppedAt());
 
         double pvShareSum = 0;
         int pvShareN = 0;
@@ -131,7 +131,7 @@ public class OcppTransactionEconomicsService {
 
         return new OcppDto.TransactionEconomics(t.chargePointId(), t.transactionId(), t.startedAt(),
                 t.stoppedAt(), kwh, sonnenanteil == null ? null : sonnenanteil * 100.0, euro, avgCt,
-                t.startIdTagRef());
+                t.startIdTagRef(), t.endeUnbekannt(), t.letzterWertAm());
     }
 
     /** Dieselbe Regel wie {@code transaktionsKwh} im Portal ({@code steuerung/ladungen.ts}): nie aus einer laufenden Sitzung. */
