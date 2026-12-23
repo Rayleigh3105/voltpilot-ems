@@ -113,19 +113,26 @@ export function ZustandCard({
         </span>
       </div>
       {view.findings.map((f) => (
-        <div key={f.key} className={`vp-zustand-row ${f.state}`}>
+        <div key={f.id} className={`vp-zustand-row ${f.state}`}>
           <span className="vp-zustand-mark" aria-hidden="true">
             {f.state === 'warn' ? '!' : '–'}
           </span>
           <span className="txt">{f.text}</span>
-          <button
-            type="button"
-            className="vp-zustand-lever"
-            onClick={() => onOpenSub(f.lever.sub)}
-          >
-            {f.lever.label}
-            <Icon name="chevron-right" size={14} />
-          </button>
+          {f.href ? (
+            <a className="vp-zustand-lever" href={f.href}>
+              {f.lever.label}
+              <Icon name="chevron-right" size={14} />
+            </a>
+          ) : (
+            <button
+              type="button"
+              className="vp-zustand-lever"
+              onClick={() => onOpenSub(f.lever.sub)}
+            >
+              {f.lever.label}
+              <Icon name="chevron-right" size={14} />
+            </button>
+          )}
         </div>
       ))}
       {view.okSummary && <p className="vp-zustand-ok">{view.okSummary}</p>}

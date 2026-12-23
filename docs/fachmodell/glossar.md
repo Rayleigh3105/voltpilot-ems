@@ -2,7 +2,7 @@
 
 # Glossar des Unternehmens-Energiemanagements
 
-Alle 23 Begriffs-Einträge aus AP-00 §4.1, dazu 74 NACHTRÄGE späterer Pakete (am Begriff als „Nachtrag <Paket>“ ausgewiesen — dasselbe Muster wie die `nachtrag`-Zeilen der Rechte-Matrix). Ein Nachtrag ergänzt einen FEHLENDEN Begriff; ein bestehender AP-00-Text wird nie umgeschrieben. **Definition · Erläuterung · Beispiel** sind die Kundensprache; **Heute im Code** ist die einzige Spalte, in der interne Namen (`tenant`, `site`, `measurement_point` …) vorkommen dürfen. **Abgrenzung** sagt, was der Begriff NICHT ist.
+Alle 23 Begriffs-Einträge aus AP-00 §4.1, dazu 75 NACHTRÄGE späterer Pakete (am Begriff als „Nachtrag <Paket>“ ausgewiesen — dasselbe Muster wie die `nachtrag`-Zeilen der Rechte-Matrix). Ein Nachtrag ergänzt einen FEHLENDEN Begriff; ein bestehender AP-00-Text wird nie umgeschrieben. **Definition · Erläuterung · Beispiel** sind die Kundensprache; **Heute im Code** ist die einzige Spalte, in der interne Namen (`tenant`, `site`, `measurement_point` …) vorkommen dürfen. **Abgrenzung** sagt, was der Begriff NICHT ist.
 
 Belege sind `datei:zeile` am Stand `origin/main` 36f3e7e8 (10.09.2026); `MIG` = `services/api/src/main/resources/db/migration`, `PORTAL` = `frontend/portal/src`, `DATA` = die Konzept-Ablage des Programms (nicht in diesem Repo). `tools/check_belege.sh` prüft die Pfade.
 
@@ -90,6 +90,7 @@ Ein Kasten **Verfeinert durch** nennt, was ein späteres Konzeptpaket geschärft
 - [Sitzung · Beschluss · Folge](#sitzung--beschluss--folge) — Sicht Organisation · Nachtrag AP-19 §4.1, §4.8 (MG4–MG7, E6)
 - [Tätigkeit des Speichers](#tätigkeit-des-speichers) — Sicht Betrieb · Nachtrag Fahrplan „Tagesuhr und Bildfahrplan“ E8 (24.09.2026)
 - [Szene](#szene) — Sicht Betrieb · Nachtrag Steuerung neu E6 (29.09.2026)
+- [Wallbox](#wallbox) — Sicht Betrieb · Nachtrag Wallbox-Zustände im Portal (VOE-261, W-31)
 - [Sonne + Speicher](#sonne--speicher) — Sicht Betrieb · Nachtrag Ladequelle (06.10.2026)
 - [Nur Sonne](#nur-sonne) — Sicht Betrieb · Nachtrag Ladequelle, Konzept k1 „Jede Wahl zeigt ihren Tag“ (23.10.2026)
 - [Sonne + Minimum](#sonne--minimum) — Sicht Betrieb · Nachtrag Ladequelle, Konzept k1 „Jede Wahl zeigt ihren Tag“ (23.10.2026)
@@ -1578,6 +1579,20 @@ Eine Szene schaltet nichts Eigenes: sie nutzt den Pausenweg der Verbraucher (Reg
 **Heute im Code.** Tabelle `site_scene` mit RLS (MIG/V20260929120000__steuerung_szene_und_nur_messen.sql:49), Dienst `SzenenService` (services/api/src/main/java/com/voltpilot/api/szenen/SzenenService.java:65), Wörter als `STEUERUNG_SZENE` (PORTAL/glossar.ts:156), Vorschläge je Szene in PORTAL/steuerung/szenen.ts:40.
 
 **Abgrenzung.** Nicht die Regel (die reagiert auf eine Bedingung), nicht der Eingriff (der gilt für ein Gerät und endet nach Minuten), nicht die Pause der Automatik (die hält die ganze Anlage an).
+
+## Wallbox
+
+*Sicht: Betrieb · Nachtrag Wallbox-Zustände im Portal (VOE-261, W-31)*
+
+**Das Ladegerät im Haushalt. Es hat Stecker und ist „Nicht verbunden“, „Verbunden · noch nicht gesteuert“ oder „Verbunden und gesteuert“ - dieselben Wörter auf Laden, Cockpit und Geräteseite.**
+
+Auf Haushaltsflächen heißt das Gerät „Wallbox“ und sein Anschluss für das Auto „Stecker“; „Säule“, „Ladesäule“ und „Anschluss“ stehen dort nicht mehr. „Ladepunkt“ bleibt dem Ladepark vorbehalten (Anschlussgrenze, Vorrang, Verteilung). „Nicht verbunden“ nennt die Ursache in dieser Reihenfolge: die Box schweigt, eine andere Kennung klopft an („Ja, übernehmen“), die Box wurde nach dem letzten Kontakt getauscht, die Wallbox hat sich nie gemeldet, sie war schon da. Eine verbundene Wallbox ohne Verdrahtung ist „noch nicht gesteuert“, bis die eine Frage nach dem Anschluss beantwortet ist; „Verbunden und gesteuert“ gilt nur, wenn die Wallbox die Ladegrenzen angenommen hat. Unter „Nur Sonne“ steht „Wartet auf Sonne“ ab dem Einstecken, mit „Sonne übrig“ und „Start ab“. Was eine nicht verbundene Wallbox gerade tut, weiß VoltPilot nicht: das Portal zeigt ihren zuletzt bekannten Zustand und nennt ihn so.
+
+**Beispiel (Referenzunternehmen Ahrenberg).** Wallbox Werkstatt nach einem Box-Tausch: „Nicht verbunden · seit 27.09. 18:40“, die Wallbox kennt nur die Adresse der alten Box. Auf ihrer Geräteseite stehen die neue Adresse mit „Kopieren“ und die Kennung.
+
+**Heute im Code.** Zustände `wallboxAnbindung`, `technikWort`, `wartetAufSonne`, `anschlussVorschlag` in PORTAL/ladepunkte.ts, Wörter als `WALLBOX_ZUSTAND` in PORTAL/glossar.ts, Anzeige in PORTAL/steuerung/LadenReiter.tsx und PORTAL/components/WallboxAnbindung.tsx; Daten aus `GET /sites/{id}/chargers` (noteCode, rejected, lastContactAt, formerIds).
+
+**Abgrenzung.** Nicht der Ladepunkt (die Ladepark-Sicht mit Anschlussgrenze und Vorrang), nicht der Stecker (der Anschluss für das Auto an der Wallbox), nicht die Komponente (die Zeile, die der Kunde im Aufbau sieht).
 
 ## Sonne + Speicher
 

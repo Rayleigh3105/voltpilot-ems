@@ -22,6 +22,7 @@ import {
   connectorName,
   ladepunktSperre,
   ladeZustand,
+  wallboxAnbindung,
   type BudgetBand,
   type ChargePoint,
   type LadeZustandKind,
@@ -29,7 +30,7 @@ import {
   type SiteCharging,
 } from './ladepunkte';
 
-/** E6: bis hierher trägt jede Säule ihre volle Zeile. */
+/** E6: bis hierher trägt jede Wallbox ihre volle Zeile. */
 export const VOLLE_ZEILEN = 6;
 
 /** Die Zustände, in denen wirklich geladen wird. */
@@ -50,7 +51,7 @@ const STECKT: ReadonlySet<LadeZustandKind> = new Set<LadeZustandKind>([
   'kein_ladevorgang',
 ]);
 
-/** Eine Zeile der Kachel - ein Stecker, oder eine Säule ohne Stecker. */
+/** Eine Zeile der Kachel - ein Stecker, oder eine Wallbox ohne Stecker. */
 export interface LadenZeile {
   key: string;
   /** Der Name wie auf der Geräteseite. */
@@ -74,15 +75,15 @@ export interface LadenKachel {
   unterzeile: string | null;
   zeilen: LadenZeile[];
   /**
-   * E6: die ruhenden Säulen sind eingeklappt - dieser Satz sagt, wie viele und
+   * E6: die ruhenden Wallboxen sind eingeklappt - dieser Satz sagt, wie viele und
    * warum. `null`, solange jede Zeile voll dasteht.
    */
   ruhendText: string | null;
   /** Das Netzanschluss-Band als Fußzeile - der Block zieht in diese Kachel. */
   band: BudgetBand | null;
   /**
-   * Regelt VoltPilot eine verbundene Säule gar nicht (Box nicht freigegeben,
-   * Säule nimmt keine Grenzen an), steht es HIER - groß, nicht grau auf einer
+   * Regelt VoltPilot eine verbundene Wallbox gar nicht (Box nicht freigegeben,
+   * Wallbox nimmt keine Grenzen an), steht es HIER - groß, nicht grau auf einer
    * Unterseite (Audit W-01/W-05). Leer, solange VoltPilot jede regelt.
    */
   hinweise: string[];
@@ -93,7 +94,7 @@ export interface LadenKachel {
   ladend: number;
   /** Stecker, an denen ein Auto steckt, aber gerade nicht geladen wird. */
   steckt: number;
-  /** Stecker/Säulen, über die wir gerade GAR NICHTS wissen. */
+  /** Stecker/Wallboxen, über die wir gerade GAR NICHTS wissen. */
   getrennt: number;
   stecker: number;
 }
@@ -103,7 +104,7 @@ export interface LadenKachelInput {
   links?: {
     /** Die Seite „Ladevorgänge" - der Sprung des Kopfes. */
     uebersicht?: () => string | null;
-    /** Die Geräteseite einer Säule. */
+    /** Die Geräteseite einer Wallbox. */
     charger?: (chargePointId: string) => string | null;
   } | null;
 }
@@ -143,7 +144,7 @@ export function ladenKachel(input: LadenKachelInput): LadenKachel | null {
   const hinweise: string[] = [];
 
   for (const c of chargers) {
-    // ⚠ Eine getrennte Säule sagt ihr Zeilenwort selbst; der Hinweis gilt den
+    // ⚠ Eine getrennte Wallbox sagt ihr Zeilenwort selbst; der Hinweis gilt den
     // verbundenen, an denen VoltPilot trotzdem nichts bewirkt.
     const sperre = c.connected ? ladepunktSperre(c, budgetFuer(input.charging, c)) : null;
     if (sperre && sperre.kind !== 'wird_eingerichtet') {
@@ -152,14 +153,14 @@ export function ladenKachel(input: LadenKachelInput): LadenKachel | null {
     const cons = c.connectors ?? [];
     const href = links.charger?.(c.chargePointId) ?? null;
     if (cons.length === 0) {
-      // Eine Säule ohne gemeldeten Stecker ist trotzdem ein Ladepunkt.
+      // Eine Wallbox ohne gemeldeten Stecker ist trotzdem ein Ladepunkt.
       const verbunden = c.connected === true;
       if (!verbunden) getrennt += 1;
       zeilen.push({
         key: `cp:${c.chargePointId}`,
         label: chargerName(c),
-        word: verbunden ? 'Noch kein Stecker gemeldet' : 'Säule getrennt',
-        note: verbunden ? null : letztKontakt(c),
+        word: verbunden ? 'Noch kein Stecker gemeldet' : 'nicht verbunden',
+        note: verbunden ? null : nichtVerbundenNote(c),
         tone: verbunden ? 'ruhig' : 'stoerung',
         kind: verbunden ? 'frei' : 'getrennt',
         kw: null,
@@ -182,9 +183,12 @@ export function ladenKachel(input: LadenKachelInput): LadenKachel | null {
       } else {
         frei += 1;
       }
-      const note = [z.reason, z.detail, seit(con.sessionSince)]
-        .filter((s): s is string => s != null && s !== '')
-        .join(' · ');
+      // ⚠ Über einen Stecker an einer nicht verbundenen Wallbox weiß niemand etwas: nur die Folge, kein Grund der Box.
+      const note = z.kind === 'getrennt'
+        ? nichtVerbundenNote(c)
+        : [z.reason, z.detail, seit(con.sessionSince)]
+          .filter((s): s is string => s != null && s !== '')
+          .join(' · ');
       const label = cons.length > 1
         ? `${chargerName(c)} · ${connectorName(con.connectorId)}`
         : chargerName(c);
@@ -194,7 +198,7 @@ export function ladenKachel(input: LadenKachelInput): LadenKachel | null {
       zeilen.push({
         key: `cp:${c.chargePointId}#${con.connectorId}`,
         label,
-        word: z.word,
+        word: z.kind === 'getrennt' ? 'nicht verbunden' : z.word,
         note: note === '' ? null : note,
         tone: z.tone,
         kind: z.kind,
@@ -213,7 +217,7 @@ export function ladenKachel(input: LadenKachelInput): LadenKachel | null {
   const ruhend = sortiert.length - sichtbar.length;
 
   return {
-    kopf: kopfSatz(ladend, stecker, ladenKw, getrennt, steckt),
+    kopf: kopfSatz(ladend, stecker, ladenKw, getrennt, steckt, zeilen.length === 1 && getrennt === 1 ? zeilen[0].label : null),
     unterzeile: unterSatz(ladend, steckt, frei, getrennt, ersteLadung),
     zeilen: sichtbar,
     ruhendText: ruhend > 0 ? ruhendSatz(ruhend) : null,
@@ -234,12 +238,12 @@ export function ladenKachel(input: LadenKachelInput): LadenKachel | null {
  *
  * ⚠ Er wird aus der SCHON gerechneten Kachel-Sicht abgeleitet, nie aus einem
  * zweiten Durchlauf über die Stecker: Diagramm und Kachel dürfen über dieselbe
- * Säule nichts Verschiedenes behaupten (und die Kachel darf ausgeblendet sein,
+ * Wallbox nichts Verschiedenes behaupten (und die Kachel darf ausgeblendet sein,
  * ohne dass der Knoten seine Zahl verliert — E4 blendet nur die ZEILEN aus).
  *
  * Ehrlichkeit wie überall: `kw` ist `null`, solange keine Ladung gemessen wird
- * (nie eine 0), und sind ALLE Säulen getrennt, sagt der Knoten „Säule
- * getrennt" statt „kein Auto" — über ein Auto an einer stummen Säule wissen wir
+ * (nie eine 0), und sind ALLE Wallboxen getrennt, sagt der Knoten „Wallbox
+ * getrennt" statt „kein Auto" — über ein Auto an einer stummen Wallbox wissen wir
  * nichts (die `kopfSatz`-Regel, hier in kurz).
  */
 export function flussKnoten(view: LadenKachel | null | undefined): ChargingNodeOpts | null {
@@ -249,12 +253,12 @@ export function flussKnoten(view: LadenKachel | null | undefined): ChargingNodeO
     ? 'lädt'
     : alleGetrennt
       ? view.stecker === 1
-        ? 'Säule getrennt'
-        : 'Säulen getrennt'
+        ? 'nicht verbunden'
+        : 'nicht verbunden'
       : view.steckt > 0
         ? 'Auto eingesteckt'
         : view.getrennt > 0
-          ? 'Säule getrennt'
+          ? 'nicht verbunden'
           : 'kein Auto';
   return {
     // Ein ladender Stecker OHNE Messwert lässt die Speiche laufen, aber die
@@ -275,9 +279,9 @@ export function flussKnoten(view: LadenKachel | null | undefined): ChargingNodeO
  * Die BEIDEN Lade-Kreise des Flussbildes (Cockpit Phase 1 / C2), getrennt nach
  * Anschlusspunkt:
  *
- *  * `haus` = die Säulen HINTER dem Hausanschluss - ihre Kilowatt stecken schon
+ *  * `haus` = die Wallboxen HINTER dem Hausanschluss - ihre Kilowatt stecken schon
  *    in der gemessenen Hauslast, ihr Kreis ist ein Abzweig VOM Haus.
- *  * `eigen` = die Säulen an einem EIGENEN Netzanschluss - sie stecken NICHT in
+ *  * `eigen` = die Wallboxen an einem EIGENEN Netzanschluss - sie stecken NICHT in
  *    dieser Messung, ihr Kreis hängt am Hub neben dem Haus.
  *
  * ⚠ Geschlüsselt wird auf `ChargePoint.connection`, den IST der BOX - dieselbe
@@ -327,16 +331,18 @@ function kopfSatz(
   kw: number | null,
   getrennt: number,
   steckt: number,
+  einzelName: string | null,
 ): string {
-  // Alles getrennt: dann gibt es GAR KEINE aktuelle Aussage über Autos.
+  // Alles nicht verbunden: dann gibt es GAR KEINE aktuelle Aussage über Autos. Die Wallbox wird einmal
+  // beim Namen genannt (Kopf), die Zeile darunter wiederholt ihn nicht.
   if (getrennt > 0 && getrennt === stecker) {
-    return stecker === 1 ? 'Säule getrennt' : 'Säulen getrennt';
+    return einzelName ? `${einzelName} nicht verbunden` : stecker === 1 ? 'Wallbox nicht verbunden' : 'Wallboxen nicht verbunden';
   }
   if (ladend === 0) {
     if (steckt > 0) return 'Eingesteckt · lädt gerade nicht';
-    // ⚠ „Kein Auto" wäre eine Aussage auch über die getrennte Säule - über
+    // ⚠ „Kein Auto" wäre eine Aussage auch über die getrennte Wallbox - über
     // deren Stecker weiß niemand etwas (Audit W-12).
-    if (getrennt > 0) return getrennt === 1 ? 'Eine Säule getrennt' : `${getrennt} Säulen getrennt`;
+    if (getrennt > 0) return getrennt === 1 ? 'Eine Wallbox nicht verbunden' : `${getrennt} Wallboxen nicht verbunden`;
     return 'Kein Auto eingesteckt';
   }
   const zahl = kw == null ? 'Leistung nicht messbar' : fmtNum(kw, 'kW');
@@ -360,7 +366,7 @@ function unterSatz(
   const teile: string[] = [];
   if (steckt > 0) teile.push(`${steckt} ${steckt === 1 ? 'wartet' : 'warten'}`);
   if (frei > 0) teile.push(`${frei} frei`);
-  if (getrennt > 0) teile.push(`${getrennt} getrennt`);
+  if (getrennt > 0) teile.push(`${getrennt} nicht verbunden`);
   return teile.length > 0 ? teile.join(' · ') : null;
 }
 
@@ -368,10 +374,12 @@ function ruhendSatz(n: number): string {
   return n === 1 ? '1 weiterer Ladepunkt lädt gerade nicht' : `${n} weitere laden gerade nicht`;
 }
 
-/** „zuletzt 08:50" - null ohne gemeldeten Zeitpunkt. */
-function letztKontakt(c: ChargePoint): string | null {
-  if (!c.lastSeen) return null;
-  const t = new Date(c.lastSeen);
-  if (Number.isNaN(t.getTime())) return null;
-  return `zuletzt ${new Intl.DateTimeFormat('de-DE', { hour: '2-digit', minute: '2-digit' }).format(t)}`;
+/**
+ * „Seit 27.09. 18:40 · VoltPilot steuert sie nicht“ - der letzte Kontakt über alle Boxen der Anlage;
+ * ohne Kontakt „Noch nie gemeldet“. Kein Grund: den nennt die Geräteseite.
+ */
+function nichtVerbundenNote(c: ChargePoint): string {
+  const a = wallboxAnbindung(c);
+  const wann = a.seitText ? `${a.seitText[0].toUpperCase()}${a.seitText.slice(1)}` : 'Noch nie gemeldet';
+  return `${wann} · VoltPilot steuert sie nicht`;
 }

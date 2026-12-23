@@ -14,10 +14,22 @@ import type { LageAnsage } from './lage';
 export type HealthState = 'ok' | 'warn' | 'off';
 
 export interface HealthItem {
-  key: 'device' | 'plan' | 'control' | 'battery' | 'grenze' | 'direktvermarktung';
+  key: 'device' | 'plan' | 'control' | 'battery' | 'grenze' | 'direktvermarktung' | 'wallbox';
   label: string;
   state: HealthState;
   detail: string;
+  /** Nur `wallbox`: je Wallbox ein Befund - Kennung und Sprung auf ihre Seite. */
+  id?: string;
+  href?: string | null;
+}
+
+/** Eine nicht verbundene oder nicht gesteuerte Wallbox (`ladepunkte.wallboxBefunde`), mit dem Sprung auf ihre Seite. */
+export interface WallboxBefundZeile {
+  id: string;
+  name: string;
+  state: 'warn' | 'off';
+  detail: string;
+  href: string | null;
 }
 
 export interface HealthInput {
@@ -70,6 +82,8 @@ export interface HealthInput {
    * nicht“ stammen aus der letzten ANKUNFT von Messwerten, und die steht in jeder Aufholphase still.
    */
   lage?: LageAnsage | null;
+  /** Je nicht verbundener oder nicht gesteuerter Wallbox ein Befund; absent = unbekannt, keine Zeile. */
+  wallboxen?: WallboxBefundZeile[] | null;
 }
 
 /**
@@ -147,6 +161,11 @@ export function healthChecklist(input: HealthInput): HealthItem[] {
     });
   }
 
+  // 7 · Wallboxen: je eine Zeile, die nicht verbunden oder nicht gesteuert ist (VOE-261).
+  for (const w of input.wallboxen ?? []) {
+    items.push({ key: 'wallbox', label: w.name, state: w.state, detail: w.detail, id: w.id, href: w.href });
+  }
+
   // Warnings first so a problem is visible at the top of the list.
   const rank: Record<HealthState, number> = { warn: 0, off: 1, ok: 2 };
   return items.sort((a, b) => rank[a.state] - rank[b.state]);
@@ -164,6 +183,7 @@ const KEY_WORD: Record<HealthItem['key'], string> = {
   battery: 'Speicher',
   grenze: 'Einspeisegrenze',
   direktvermarktung: DIREKTVERMARKTUNG,
+  wallbox: 'Wallbox',
 };
 
 /** „a, b und c" — die deutsche Aufzählung. */
@@ -184,6 +204,8 @@ export const ZUSTAND_LEVER: Record<
   // Die hinterlegte Einspeisegrenze steht in den Einstellungen der Anlage (`AnlageTechnik`).
   grenze: { sub: 'modell', label: 'Einstellungen' },
   direktvermarktung: { sub: 'direktvermarktung', label: DIREKTVERMARKTUNG },
+  // Die Wallbox springt auf ihre eigene Seite (`ZustandFinding.href`); ohne Link bleibt Steuerung › Laden.
+  wallbox: { sub: 'steuerung', label: 'Wallbox' },
 };
 
 /** Kopftitel der lauten Karte — wortgleich mit dem Popover des Abzeichens. */
@@ -191,6 +213,10 @@ export const ZUSTAND_TITLE = 'Zustand der Anlage';
 
 export interface ZustandFinding {
   key: HealthItem['key'];
+  /** Eindeutig je Zeile (mehrere Wallboxen teilen den Schlüssel `wallbox`). */
+  id: string;
+  /** Der Sprung auf die Seite des Befunds (Wallbox); `null` = der Hebel `lever`. */
+  href: string | null;
   /** warn = laut (bernstein), off = ruhig (die Vier-Klassen-Lehre, D5). */
   state: Exclude<HealthState, 'ok'>;
   /** „Gerät: meldet sich nicht" — wortgleich mit den Badge-Befunden. */
@@ -262,6 +288,8 @@ export function zustandView(items: HealthItem[], lage: LageAnsage | null = null)
     line: null,
     findings: findings.map((i) => ({
       key: i.key,
+      id: i.id ?? i.key,
+      href: i.href ?? null,
       state: i.state as Exclude<HealthState, 'ok'>,
       // Die Lage ist schon ein ganzer Satz; „Gerät: Störung bei VoltPilot“ gäbe ihr die falsche Ursache.
       text: lage && i.key === 'device' ? i.detail : `${KEY_WORD[i.key]}: ${i.detail}`,

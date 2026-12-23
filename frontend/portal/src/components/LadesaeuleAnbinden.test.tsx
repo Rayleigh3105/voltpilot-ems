@@ -66,7 +66,7 @@ function mount(device: Device | undefined = BOX) {
 describe('LadesaeuleAnbinden', () => {
   it('schlägt die Kennung aus dem Namen vor und trägt sie ein', async () => {
     mount();
-    fireEvent.change(screen.getByLabelText(/Name der Säule/), { target: { value: 'Hof Nord' } });
+    fireEvent.change(screen.getByLabelText(/Name der Wallbox/), { target: { value: 'Hof Nord' } });
     expect((screen.getByLabelText('Kennung') as HTMLInputElement).value).toBe('hof-nord');
 
     fireEvent.click(screen.getByRole('button', { name: 'Kennung eintragen' }));
@@ -79,6 +79,7 @@ describe('LadesaeuleAnbinden', () => {
         connection: 'haus',
         // Audit W-02: die Nennleistung reist mit - Vorgabe 11 kW.
         ratedKw: 11,
+        wiring: { phases: [1, 2, 3], voltageV: 230, maxCurrentA: 16 },
         deviceId: 'd1',
       }),
     );
@@ -88,7 +89,7 @@ describe('LadesaeuleAnbinden', () => {
   it('lässt den Menschen gewinnen: eine getippte Kennung folgt dem Namen nicht mehr', () => {
     mount();
     fireEvent.change(screen.getByLabelText('Kennung'), { target: { value: 'meine-saeule' } });
-    fireEvent.change(screen.getByLabelText(/Name der Säule/), { target: { value: 'Hof Nord' } });
+    fireEvent.change(screen.getByLabelText(/Name der Wallbox/), { target: { value: 'Hof Nord' } });
     expect((screen.getByLabelText('Kennung') as HTMLInputElement).value).toBe('meine-saeule');
   });
 
@@ -155,7 +156,7 @@ describe('LadesaeuleAnbinden', () => {
 
   it('schickt die gewählte Nennleistung mit (Audit W-02, Paket Cloud)', async () => {
     mount();
-    fireEvent.change(screen.getByLabelText(/Name der Säule/), { target: { value: 'Garage' } });
+    fireEvent.change(screen.getByLabelText(/Name der Wallbox/), { target: { value: 'Garage' } });
     expect((screen.getByLabelText('Nennleistung in kW') as HTMLInputElement).value).toBe('11');
     fireEvent.click(screen.getByRole('button', { name: '22 kW' }));
     expect(screen.getByRole('button', { name: '22 kW' }).getAttribute('aria-pressed')).toBe('true');
@@ -167,7 +168,7 @@ describe('LadesaeuleAnbinden', () => {
 
   it('sperrt das Eintragen bei einer ungültigen Nennleistung und sagt warum', () => {
     mount();
-    fireEvent.change(screen.getByLabelText(/Name der Säule/), { target: { value: 'Garage' } });
+    fireEvent.change(screen.getByLabelText(/Name der Wallbox/), { target: { value: 'Garage' } });
     fireEvent.change(screen.getByLabelText('Nennleistung in kW'), { target: { value: '0' } });
     expect(screen.getByText(/größer als 0 kW/)).toBeTruthy();
     expect((screen.getByRole('button', { name: 'Kennung eintragen' }) as HTMLButtonElement).disabled).toBe(true);
@@ -296,7 +297,7 @@ describe('LadesaeuleAnbinden', () => {
 describe('LadesaeuleAnbinden · Anschluss', () => {
   it('fragt nach dem ORT und wählt den Normalfall vor', () => {
     mount();
-    expect(screen.getByText('Wo hängt diese Säule?')).toBeTruthy();
+    expect(screen.getByText('Wo hängt diese Wallbox?')).toBeTruthy();
     const haus = screen.getByLabelText(/Hinter dem Hausanschluss/) as HTMLInputElement;
     const eigen = screen.getByLabelText(/Eigener Netzanschluss/) as HTMLInputElement;
     expect(haus.checked).toBe(true);
@@ -309,7 +310,7 @@ describe('LadesaeuleAnbinden · Anschluss', () => {
       chargePoints: [{ chargePointId: 'strasse', label: 'Straße', connection: 'eigen' }],
     });
     mount();
-    fireEvent.change(screen.getByLabelText(/Name der Säule/), { target: { value: 'Straße' } });
+    fireEvent.change(screen.getByLabelText(/Name der Wallbox/), { target: { value: 'Straße' } });
     fireEvent.click(screen.getByLabelText(/Eigener Netzanschluss/));
     fireEvent.click(screen.getByRole('button', { name: 'Kennung eintragen' }));
     await waitFor(() =>
@@ -318,6 +319,7 @@ describe('LadesaeuleAnbinden · Anschluss', () => {
         label: 'Straße',
         connection: 'eigen',
         ratedKw: 11,
+        wiring: { phases: [1, 2, 3], voltageV: 230, maxCurrentA: 16 },
         deviceId: 'd1',
       }),
     );

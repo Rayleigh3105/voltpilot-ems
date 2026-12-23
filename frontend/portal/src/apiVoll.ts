@@ -474,12 +474,36 @@ const weitere = {
       connection?: 'haus' | 'eigen';
       /** Die Box, deren echte Adresse der Anbinde-Assistent zeigt. */
       deviceId?: string;
+      /** Die eine Frage nach dem Anschluss (Phasen, Spannung, Höchststrom); weggelassen = nicht gefragt. */
+      wiring?: { phases: number[]; voltageV: number; maxCurrentA: number };
     },
   ) =>
     request<ChargingConfig>(`/api/v1/sites/${siteId}/charging-config/charge-points`, {
       method: 'POST',
       body: JSON.stringify(body),
     }),
+  /**
+   * Die Antwort auf die eine Frage nach dem Anschluss einer Wallbox (Phasen, Spannung, Höchststrom).
+   * Ein leerer Rumpf nimmt den Vorschlag des Servers aus der Nennleistung.
+   */
+  setChargePointWiring: (
+    siteId: string,
+    chargePointId: string,
+    body: { phases?: number[] | null; voltageV?: number | null; maxCurrentA?: number | null },
+  ) =>
+    request<ChargingConfig>(
+      `/api/v1/sites/${siteId}/charging-config/charge-points/${encodeURIComponent(chargePointId)}/wiring`,
+      { method: 'PUT', body: JSON.stringify(body) },
+    ),
+  /**
+   * „Ja, übernehmen“: eine anklopfende Kennung ist diese vorhandene Wallbox. Name, Verlauf und
+   * Einstellungen bleiben; die alte Kennung wird zurückgenommen (409, wenn die Kennung nicht mehr anklopft).
+   */
+  takeOverChargePoint: (siteId: string, chargePointId: string, knockingId: string) =>
+    request<ChargingConfig>(
+      `/api/v1/sites/${siteId}/charging-config/charge-points/${encodeURIComponent(chargePointId)}/take-over`,
+      { method: 'POST', body: JSON.stringify({ knockingId }) },
+    ),
   /**
    * Nimmt EINE eingetragene Ladepunkt-Kennung zurück.
    *

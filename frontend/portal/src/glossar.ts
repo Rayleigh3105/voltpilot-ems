@@ -242,6 +242,20 @@ export const LADEPUNKT_UNGESTEUERT = {
 } as const;
 
 /**
+ * Die Wörter der Wallbox-Zustände (VOE-261, Glossar „Wallbox", W-31): auf Haushaltsflächen „Wallbox" und
+ * „Stecker", nie „Säule" oder „Anschluss"; „Ladepunkt" nur im Ladepark. Dieselben Wörter auf Laden, Cockpit
+ * und Geräteseite.
+ */
+export const WALLBOX_ZUSTAND = {
+  nichtVerbunden: 'Nicht verbunden',
+  nochNichtGesteuert: 'Verbunden · noch nicht gesteuert',
+  gesteuert: 'Verbunden und gesteuert',
+  wartetAufSonne: 'Wartet auf Sonne',
+  ungesteuert: 'Lädt ungesteuert',
+  zuletztBekannt: 'zuletzt bekannt',
+} as const;
+
+/**
  * Die drei Worte des Lademodus (Aus · Smart · Schnell) - EIN Satz Wörter für
  * jede Stelle, die ihn nennt (Konzept „Ein Ort fürs Laden" e1, Abschnitt 4:
  * geschaltet wird nur noch auf „Laden"; andere Stellen zeigen den Zustand und

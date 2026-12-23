@@ -625,6 +625,7 @@ export function SteuerungSeite({ site, reiter, tabs, onOpenSub, devices, ausstat
         })}
         devices={devices}
         economics={daten.ocppTransactionEconomics}
+        onNeuLaden={neuLaden}
       />
     );
   } else if (reiter === 'regeln') {

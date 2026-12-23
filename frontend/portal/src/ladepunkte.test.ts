@@ -1281,9 +1281,9 @@ describe('ladepunktSperre · regelt VoltPilot diese Wallbox gerade?', () => {
   it('⚠ W-12 · connected=false gewinnt vor jeder anderen Aussage, mit Datum am anderen Tag', () => {
     const heute = ladepunktSperre(saeule({ connected: false, lastSeen: '2026-09-29T09:10:00Z' }), { controlEnabled: false }, t)!;
     expect(heute.kind).toBe('getrennt');
-    expect(heute.satz).toMatch(/^Wallbox nicht erreichbar seit \d{2}:\d{2} Uhr$/);
+    expect(heute.satz).toMatch(/^Nicht verbunden seit \d{2}:\d{2} Uhr$/);
     const gestern = ladepunktSperre(saeule({ connected: false, lastSeen: '2026-09-28T09:10:00Z' }), box, t)!;
-    expect(gestern.satz).toMatch(/^Wallbox nicht erreichbar seit 28\.09\. \d{2}:\d{2} Uhr$/);
+    expect(gestern.satz).toMatch(/^Nicht verbunden seit 28\.09\. \d{2}:\d{2} Uhr$/);
     expect(ladepunktSperre(saeule({ connected: false, lastSeen: null }), box, t)?.kind).toBe('nie_gemeldet');
   });
 

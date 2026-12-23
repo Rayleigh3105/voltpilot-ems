@@ -39,14 +39,16 @@ import {
   nennleistungText,
 } from '../ladesaeuleAnbinden';
 import { LadesaeuleEntfernenDialog } from './LadesaeuleEntfernenDialog';
+import { anschlussRumpf, anschlussText, anschlussVorschlag, type Anschluss } from '../ladepunkte';
+import { AnschlussFrage } from '../steuerung/WallboxZustand';
 import './LadesaeuleAnbinden.css';
 
 /**
- * Der ANBINDE-ASSISTENT einer Ladesäule (Geräteseiten Stufe 3, Captain-Entscheid
+ * Der ANBINDE-ASSISTENT einer Wallbox (Geräteseiten Stufe 3, Captain-Entscheid
  * **E1**) — der KÖRPER, ohne Rahmen.
  *
  * Er hat ZWEI Wirte und existiert deshalb genau einmal: den eigenen Drawer der
- * Ladevorgänge-Seite und die Ladesäulen-Tür des Anlege-Assistenten. Eine zweite
+ * Ladevorgänge-Seite und die Wallbox-Tür des Anlege-Assistenten. Eine zweite
  * Kopie hieße, jeden Satz und jede Regel zweimal zu pflegen (das
  * `AdminGeraetKarten`-Muster).
  *
@@ -73,11 +75,12 @@ export function LadesaeuleAnbinden({
   // dem ersten Tastendruck gewinnt der Mensch, immer.
   const [selbstGetippt, setSelbstGetippt] = useState(false);
   /**
-   * WO die Säule hängt (Cockpit Phase 1 / C1). `null` = der Kunde hat das Paar
+   * WO die Wallbox hängt (Cockpit Phase 1 / C1). `null` = der Kunde hat das Paar
    * noch nicht angefasst; angezeigt wird dann das Gespeicherte, sonst die
    * Vorgabe (`anschlussWahl`). Erst ein Klick macht daraus eine eigene Wahl.
    */
   const [anschluss, setAnschluss] = useState<ChargerConnection | null>(null);
+  const [verdrahtungWahl, setVerdrahtungWahl] = useState<{ fuer: string; wahl: Anschluss | null } | null>(null);
   /** Die getippte Nennleistung; `null` = unberührt, dann gilt das Gespeicherte oder die Vorgabe. */
   const [nennEingabe, setNennEingabe] = useState<string | null>(null);
   const [config, setConfig] = useState<ChargingConfig | null>(null);
@@ -134,7 +137,7 @@ export function LadesaeuleAnbinden({
         () => aktiv && setCharging(null),
       );
     laden();
-    // ⚠ Hier wird AKTIV gewartet: der Kunde steht an der Säule und tippt die
+    // ⚠ Hier wird AKTIV gewartet: der Kunde steht an der Wallbox und tippt die
     // Adresse ein. 10 s statt der üblichen 30 - der Assistent lebt nur, solange
     // er offen ist.
     const timer = window.setInterval(laden, 10000);
@@ -164,6 +167,10 @@ export function LadesaeuleAnbinden({
   const soll = anschlussSoll(config?.chargePoints, kennung);
   const wahl = anschluss ?? anschlussWahl(soll);
   const nenn = nennleistungFeld(nennEingabe, nennleistungSoll(config?.chargePoints, kennung), istEingetragen);
+  // Die EINE Frage nach dem Anschluss, vorbelegt aus der Nennleistung; nur beim ersten Eintragen.
+  const vorschlag = anschlussVorschlag(nenn.wert);
+  const vorschlagKey = vorschlag ? anschlussText(vorschlag) : 'keiner';
+  const verdrahtung = !istEingetragen ? (verdrahtungWahl?.fuer === vorschlagKey ? verdrahtungWahl.wahl : vorschlag) : null;
   const aenderung = anschlussZumSenden(wahl, soll) !== undefined || nenn.senden !== undefined;
 
   function setzeName(v: string) {
@@ -185,6 +192,7 @@ export function LadesaeuleAnbinden({
         connection: anschlussZumSenden(wahl, soll),
         ratedKw: nenn.senden,
         deviceId: boxId ?? undefined,
+        wiring: verdrahtung ? anschlussRumpf(verdrahtung) : undefined,
       });
       setNennEingabe(null);
       setConfig(c);
@@ -241,7 +249,7 @@ export function LadesaeuleAnbinden({
           />
         )}
         <Input
-          label="Name der Säule (optional)"
+          label="Name der Wallbox (optional)"
           value={name}
           placeholder="z. B. Hof Nord"
           hint="Nur für Ihre Anzeige."
@@ -289,8 +297,20 @@ export function LadesaeuleAnbinden({
         {/* ⚠ Die Ortsfrage steht VOR dem Eintragen und bleibt danach sichtbar:
             sie ist eine Tatsache der Anlage, die ein Kunde später korrigieren
             können muss - anders als `label`/`priority` überschreibt genau
-            dieses Feld auch auf einer schon bekannten Säule (es hat auf der
+            dieses Feld auch auf einer schon bekannten Wallbox (es hat auf der
             Box gar keine Oberfläche, dort ist also nichts zu schützen). */}
+        {!istEingetragen && (
+          <fieldset className="vp-anbinden-choice">
+            <legend>Wie ist die Wallbox angeschlossen?</legend>
+            <AnschlussFrage
+              key={vorschlagKey}
+              imAssistent
+              ratedKw={nenn.wert}
+              vorschlag={vorschlag}
+              onWahl={(wahl) => setVerdrahtungWahl({ fuer: vorschlagKey, wahl })}
+            />
+          </fieldset>
+        )}
         <fieldset className="vp-anbinden-choice">
           <legend>{ANSCHLUSS_FRAGE}</legend>
           {ANSCHLUSS_OPTIONEN.map((o) => (
@@ -340,7 +360,7 @@ export function LadesaeuleAnbinden({
       </div>
 
       <div className="vp-anbinden-step">
-        <h3 className="vp-anbinden-h">2 · Adresse in der Säule eintragen</h3>
+        <h3 className="vp-anbinden-h">2 · Adresse in der Wallbox eintragen</h3>
         <p className="vp-anbinden-sub">{ziel.satz}</p>
         {ziel.url ? (
           <>
@@ -372,7 +392,7 @@ export function LadesaeuleAnbinden({
       </div>
 
       <div className="vp-anbinden-step">
-        <h3 className="vp-anbinden-h">3 · Säule meldet sich</h3>
+        <h3 className="vp-anbinden-h">3 · Wallbox meldet sich</h3>
         <p className={`vp-anbinden-status is-${m.ton}`}>
           <Icon name={m.ton === 'warn' ? 'alert-triangle' : m.ton === 'ok' ? 'check' : 'wifi'} /> {m.wort}
         </p>
@@ -410,7 +430,7 @@ export function LadesaeuleAnbinden({
                 <Recht aktion="ladepunkt.anbinden"><button
                   type="button"
                   className="vp-anbinden-remove"
-                  aria-label={`Ladesäule „${z.name}" entfernen`}
+                  aria-label={`Wallbox „${z.name}" entfernen`}
                   disabled={busy}
                   onClick={() => setEntfernenZiel({ kennung: z.kennung, name: z.name })}
                 >

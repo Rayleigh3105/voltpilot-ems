@@ -1,7 +1,7 @@
 /**
- * Der ANBINDE-ASSISTENT einer Ladesäule (Geräteseiten-Revision `vp-geraeteseite-rev-b8`
+ * Der ANBINDE-ASSISTENT einer Wallbox (Geräteseiten-Revision `vp-geraeteseite-rev-b8`
  * §8 / NACHTRAG, Captain-Entscheid **E1**): Kennung festlegen → Adresse in der
- * Säule eintragen → warten, bis sie sich meldet.
+ * Wallbox eintragen → warten, bis sie sich meldet.
  *
  * **Es ist eine reine Textschicht.** Jede Regel und jeder Satz steht hier;
  * `components/LadesaeuleAnbinden.tsx` (im Aufbau-Fluss `AnlegenFlow.tsx`
@@ -23,9 +23,9 @@
  * zu behaupten, unter der niemand antwortet.
  *
  * **⚠ 3. Eingetragen ≠ gemeldet.** Dass eine Kennung in der Liste steht heißt,
- * dass die Box sie ANNEHMEN würde — nicht, dass eine Säule sie benutzt hat. Der
+ * dass die Box sie ANNEHMEN würde — nicht, dass eine Wallbox sie benutzt hat. Der
  * Abschluss wird deshalb ausschließlich aus dem gelesen, was die Box über
- * tatsächlich gesehene Säulen berichtet. Auch die Box führt eine eingetragene,
+ * tatsächlich gesehene Wallboxen berichtet. Auch die Box führt eine eingetragene,
  * nie verbundene Kennung in ihrer Liste (`connected=false`, ohne `lastSeen`) -
  * „in der Liste" ist also noch kein „gemeldet" (Audit W-04).
  */
@@ -56,7 +56,7 @@ const KENNUNG = /^[A-Za-z0-9._-]{1,64}$/;
 
 /** Der Hinweis unter dem Kennungs-Feld — er sagt, WORAUF es ankommt. */
 export const KENNUNG_HILFE =
-  'Dieselbe Kennung tragen Sie gleich zeichengleich in der Säule ein.';
+  'Dieselbe Kennung tragen Sie gleich zeichengleich in der Wallbox ein.';
 
 /**
  * Prüft die Kennung, bevor irgendetwas gespeichert wird — und nennt bei einer
@@ -65,7 +65,7 @@ export const KENNUNG_HILFE =
  */
 export function kennungFehler(raw: string, vergeben: string[] = []): string | null {
   const v = String(raw ?? '').trim();
-  if (!v) return 'Bitte eine Kennung eintragen — unter ihr meldet sich die Säule.';
+  if (!v) return 'Bitte eine Kennung eintragen — unter ihr meldet sich die Wallbox.';
   if (v.length > 64) return 'Die Kennung darf höchstens 64 Zeichen lang sein.';
   if (!KENNUNG.test(v)) {
     return 'Erlaubt sind Buchstaben, Ziffern, Punkt, Bindestrich und Unterstrich — keine Leerzeichen, keine Umlaute und keine Schrägstriche.';
@@ -80,7 +80,7 @@ export function kennungFehler(raw: string, vergeben: string[] = []): string | nu
  * Ein Vorschlag für die Kennung, aus dem Namen, den der Kunde ohnehin tippt.
  *
  * Er ist eine BEQUEMLICHKEIT, keine Vorgabe: das Feld bleibt frei editierbar,
- * denn zeichengleich mit der Säule zu sein ist das Einzige, worauf es ankommt.
+ * denn zeichengleich mit der Wallbox zu sein ist das Einzige, worauf es ankommt.
  * Ergibt der Name keine erlaubten Zeichen, wird NICHTS vorgeschlagen — ein
  * erfundener Name wäre schlechter als ein leeres Feld.
  */
@@ -101,14 +101,14 @@ export function kennungVorschlag(name: string): string {
 }
 
 // ---------------------------------------------------------------------------
-// Schritt 2: die Adresse, die in die Säule kommt
+// Schritt 2: die Adresse, die in die Wallbox kommt
 // ---------------------------------------------------------------------------
 
 /** Was die Fläche über den Endpunkt sagen kann — oder eben nicht. */
 export interface EndpunktSicht {
   /** Die vollständige Adresse inklusive Kennung, oder null. */
   url: string | null;
-  /** Dieselbe Adresse OHNE Kennung — manche Säulen hängen sie selbst an. */
+  /** Dieselbe Adresse OHNE Kennung — manche Wallboxen hängen sie selbst an. */
   basis: string | null;
   /** Der Satz daneben: was sie ist, bzw. warum es keine gibt. */
   satz: string;
@@ -122,15 +122,15 @@ export const ENDPUNKT_WEG =
 
 /**
  * ⚠ Der Satz, der die häufigste Fehlbedienung verhindert: OCPP kennt ZWEI
- * Schreibweisen, und welche eine Säule will, weiß nur ihr Handbuch. Eine Fläche,
+ * Schreibweisen, und welche eine Wallbox will, weiß nur ihr Handbuch. Eine Fläche,
  * die nur eine zeigt, schickt die Hälfte der Kunden in einen Verbindungsfehler,
  * den niemand erklären kann.
  */
 export const ENDPUNKT_ZWEI_FORMEN =
-  'Manche Säulen wollen nur den Teil bis „/ocpp" und hängen ihre Kennung selbst an. Im Zweifel die vollständige Adresse.';
+  'Manche Wallboxen wollen nur den Teil bis „/ocpp" und hängen ihre Kennung selbst an. Im Zweifel die vollständige Adresse.';
 
 /**
- * Baut den `ws://`-Endpunkt, den ein Mensch in die Säule tippt.
+ * Baut den `ws://`-Endpunkt, den ein Mensch in die Wallbox tippt.
  *
  * **⚠ Drei Bedingungen, und jede fehlende wird BENANNT statt überspielt:**
  *
@@ -168,7 +168,7 @@ export function endpunkt(
   if (port == null) {
     // ⚠ „Noch nichts gemeldet" ist NICHT „lauscht nicht": eine Box meldet ihre
     // Ladepunkt-Lage erst, wenn es welche gibt. Vor der ersten eingetragenen
-    // Kennung ist das der Normalfall - „es kann sich keine Säule verbinden"
+    // Kennung ist das der Normalfall - „es kann sich keine Wallbox verbinden"
     // wäre dort schlicht falsch.
     if (!charging?.budget) {
       return {
@@ -181,7 +181,7 @@ export function endpunkt(
     return {
       url: null,
       basis: null,
-      satz: `Der Ladepunkt-Server Ihrer Box meldet gerade keinen Anschluss — solange kann sich keine Säule verbinden. ${ENDPUNKT_WEG}`,
+      satz: `Der Ladepunkt-Server Ihrer Box meldet gerade keinen Anschluss — solange kann sich keine Wallbox verbinden. ${ENDPUNKT_WEG}`,
       grund: 'lauscht-nicht',
     };
   }
@@ -191,7 +191,7 @@ export function endpunkt(
     url: id ? `${basis}/${id}` : basis,
     basis,
     satz:
-      'Diese Adresse tragen Sie in der Säule ein — je nach Hersteller heißt das Feld „Backend-URL", „OCPP-Server" oder „Central System".',
+      'Diese Adresse tragen Sie in der Wallbox ein — je nach Hersteller heißt das Feld „Backend-URL", „OCPP-Server" oder „Central System".',
     grund: null,
   };
 }
@@ -225,11 +225,11 @@ export interface MeldungSicht {
 }
 
 /**
- * Hat sich die Säule bei der Box gemeldet?
+ * Hat sich die Wallbox bei der Box gemeldet?
  *
- * **⚠ Gelesen wird ausschließlich das GEMELDETE** (die Säulen-Liste des
+ * **⚠ Gelesen wird ausschließlich das GEMELDETE** (die Wallbox-Liste des
  * Herzschlags), nie der eigene Eintrag — siehe Regel 3 oben. Und auch in der
- * Liste der Box zählt erst eine Säule, die wirklich angerufen hat.
+ * Liste der Box zählt erst eine Wallbox, die wirklich angerufen hat.
  */
 export function meldung(charging: SiteCharging | null, kennung: string, nowMs?: number): MeldungSicht {
   const id = String(kennung ?? '').trim();
@@ -289,7 +289,7 @@ function verbundenSatz(cp: ChargePoint, nowMs?: number): string {
  * Die Frage nach der Nennleistung. Ohne sie plant die Cloud „Günstig“ und
  * Ladeziele für diese Wallbox nicht - sie lässt sie dann ehrlich aus. Der Wert
  * reist als `ratedKw` über die Anbinde-Route (`POST …/charging-config/
- * charge-points`), die Box liest ihn als `rated_kw` im Ladesäulen-Eintrag.
+ * charge-points`), die Box liest ihn als `rated_kw` im Wallbox-Eintrag.
  */
 export const NENNLEISTUNG_FRAGE = 'Nennleistung je Stecker';
 
@@ -394,7 +394,7 @@ export function nennleistungFeld(
  * nicht nach einer Vorliebe — deshalb ist sie eine Ortsfrage und keine
  * Einstellung mit „empfohlen".
  */
-export const ANSCHLUSS_FRAGE = 'Wo hängt diese Säule?';
+export const ANSCHLUSS_FRAGE = 'Wo hängt diese Wallbox?';
 
 /**
  * Warum das ueberhaupt gefragt wird — in der Waehrung des Kunden.
@@ -415,7 +415,7 @@ export interface AnschlussOption {
 }
 
 /**
- * Die zwei Orte, an denen eine Ladesäule hängen kann.
+ * Die zwei Orte, an denen eine Wallbox hängen kann.
  *
  * ⚠ `haus` ist die Vorgabe, und das ist die SICHERE Richtung: sie heißt „ihre
  * Leistung steckt in unserer Netzmessung und wird zurückaddiert". Waere die
@@ -427,13 +427,13 @@ export const ANSCHLUSS_OPTIONEN: AnschlussOption[] = [
   {
     value: 'haus',
     label: 'Hinter dem Hausanschluss',
-    satz: 'Der Normalfall: die Säule hängt an derselben Zuleitung wie Ihr Haus. VoltPilot teilt die verfügbare Leistung zwischen Haus und Ladesäulen auf.',
+    satz: 'Der Normalfall: die Wallbox hängt an derselben Zuleitung wie Ihr Haus. VoltPilot teilt die verfügbare Leistung zwischen Haus und Wallboxen auf.',
     vorgabe: true,
   },
   {
     value: 'eigen',
     label: 'Eigener Netzanschluss',
-    satz: 'Die Säule hat einen eigenen Anschluss mit eigenem Zähler. Ihre Leistung zählt dann nicht gegen den Hausanschluss — und erscheint im Cockpit als eigene Gruppe.',
+    satz: 'Die Wallbox hat einen eigenen Anschluss mit eigenem Zähler. Ihre Leistung zählt dann nicht gegen den Hausanschluss — und erscheint im Cockpit als eigene Gruppe.',
     vorgabe: false,
   },
 ];
@@ -533,19 +533,19 @@ export interface SchrittSicht {
  * Die drei Schritte samt ihrem Fortschritt.
  *
  * ⚠ Erledigt ist nur, was BELEGT ist - und für Schritt 1 gibt es zwei Belege:
- * die Kennung steht in der Allowlist, ODER eine Säule meldet sich schon unter
+ * die Kennung steht in der Allowlist, ODER eine Wallbox meldet sich schon unter
  * ihr (dann ist die Identität durch die Tatsache verabredet - eine Kennung, die
  * ein Betreiber direkt am Gerät eingetragen hat, steht in der Liste des Portals
- * nicht, und einen offenen Schritt neben einer VERBUNDENEN Säule zu zeigen wäre
+ * nicht, und einen offenen Schritt neben einer VERBUNDENEN Wallbox zu zeigen wäre
  * schlicht falsch; im Browser-Beweis aufgefallen). Ob jemand die Adresse in die
- * Säule getippt hat (Schritt 2), kann von hier aus niemand wissen — er gilt als
+ * Wallbox getippt hat (Schritt 2), kann von hier aus niemand wissen — er gilt als
  * erledigt, sobald Schritt 3 es ist, denn dann ist er es nachweislich gewesen.
  */
 export function schritte(eingetragen: boolean, gemeldet: boolean): SchrittSicht[] {
   return [
     { id: 'kennung', titel: 'Kennung festlegen', erledigt: eingetragen || gemeldet },
-    { id: 'eintragen', titel: 'Adresse in der Säule eintragen', erledigt: gemeldet },
-    { id: 'melden', titel: 'Säule meldet sich', erledigt: gemeldet },
+    { id: 'eintragen', titel: 'Adresse in der Wallbox eintragen', erledigt: gemeldet },
+    { id: 'melden', titel: 'Wallbox meldet sich', erledigt: gemeldet },
   ];
 }
 
@@ -566,7 +566,7 @@ export interface EingetrageneZeile {
  * Die Zeilen der Liste „Schon eingetragen".
  *
  * ⚠ Ohne vergebenen Namen wird KEINER erfunden — die Box nimmt dann ebenfalls
- * die Kennung, und zwei verschiedene Anzeigen für dieselbe Säule wären zwei
+ * die Kennung, und zwei verschiedene Anzeigen für dieselbe Wallbox wären zwei
  * Wahrheiten.
  */
 export function eingetrageneZeilen(
@@ -593,7 +593,7 @@ export function eingetrageneZeilen(
 
 /** Der Satz, der die Liste ersetzt, solange sie leer ist. */
 export const KEINE_EINGETRAGEN =
-  'Für diese Anlage ist noch keine Ladesäule eingetragen.';
+  'Für diese Anlage ist noch keine Wallbox eingetragen.';
 
 /**
  * Der Satz am Ende: was jetzt gilt.
@@ -603,15 +603,15 @@ export const KEINE_EINGETRAGEN =
  */
 export function abschluss(gemeldet: boolean): string {
   return gemeldet
-    ? 'Fertig — die Säule ist eingetragen und hat sich gemeldet. Anschlussgrenze und Ausfall-Schutz gelten unverändert.'
-    : 'Die Kennung ist eingetragen. Sobald Ihre Box das nächste Mal verbunden ist, übernimmt sie sie — danach lässt sie die Säule herein.';
+    ? 'Fertig — die Wallbox ist eingetragen und hat sich gemeldet. Anschlussgrenze und Ausfall-Schutz gelten unverändert.'
+    : 'Die Kennung ist eingetragen. Sobald Ihre Box das nächste Mal verbunden ist, übernimmt sie sie — danach lässt sie die Wallbox herein.';
 }
 
 /**
  * Wohin der Kunde nach dem Anbinden schaut (Konzept `vp-verbraucher-cockpit-k1`
  * §8, Phase 0 Schritt 6).
  *
- * ⚠ Er verspricht die Kachel erst, wenn die Säule sich WIRKLICH gemeldet hat.
+ * ⚠ Er verspricht die Kachel erst, wenn die Wallbox sich WIRKLICH gemeldet hat.
  * Eine eingetragene, aber stumme Kennung ist noch kein Ladepunkt — das Cockpit
  * bietet den Baustein dann gar nicht erst an (`verfuegbar`), und ein Satz, der
  * ihn trotzdem ankündigt, schickte den Kunden auf die Suche nach einer Kachel,
@@ -636,12 +636,12 @@ export function cockpitHinweis(gemeldet: boolean): string | null {
  *
  * ⚠ Sie sagt die WAHRHEIT über das, was am Gerät passiert — und die ist nicht
  * „der Ladevorgang endet": OCPP kennt einen eigenen Totmann, das
- * Sicherheitsprofil liegt IN der Säule, und sie lädt damit weiter (langsam,
+ * Sicherheitsprofil liegt IN der Wallbox, und sie lädt damit weiter (langsam,
  * aber sie lädt). Genau so sagt es auch der Dialog auf `:8484`
  * (`VPOcpp.removalConsequences`); zwei Formulierungen derselben Folge wären
  * zwei Wahrheiten über dieselbe Handlung.
  *
- * ⚠ Und sie nennt, was GLEICH bleibt (die anderen Säulen, die Anschlussgrenze)
+ * ⚠ Und sie nennt, was GLEICH bleibt (die anderen Wallboxen, die Anschlussgrenze)
  * — sonst liest sich jede Rücknahme wie ein Lockern der Regeln.
  *
  * Die Zeile zu Steuerung › Laden gibt es nur hier, nicht auf `:8484`: sie ist
@@ -650,17 +650,17 @@ export function cockpitHinweis(gemeldet: boolean): string | null {
  */
 export function entfernenFolgen(name: string): string[] {
   return [
-    `„${name}“ wird nicht mehr angenommen: die Verbindung zur Säule wird getrennt, und ein Wiederverbinden weist VoltPilot ab.`,
-    'Ein laufender Ladevorgang endet dadurch NICHT. Die Säule behält ihr zuletzt hinterlegtes Sicherheitsprofil und lädt damit weiter — langsam, aber sie lädt.',
-    'Alle anderen Säulen, Ihre Anschlussgrenze und der Ausfall-Schutz bleiben unverändert.',
+    `„${name}“ wird nicht mehr angenommen: die Verbindung zur Wallbox wird getrennt, und ein Wiederverbinden weist VoltPilot ab.`,
+    'Ein laufender Ladevorgang endet dadurch NICHT. Die Wallbox behält ihr zuletzt hinterlegtes Sicherheitsprofil und lädt damit weiter — langsam, aber sie lädt.',
+    'Alle anderen Wallboxen, Ihre Anschlussgrenze und der Ausfall-Schutz bleiben unverändert.',
     `Unter Steuerung › Laden verschwindet „${name}“ ebenfalls, samt einem dort eingestellten Ladeziel.`,
-    'Sie können dieselbe Kennung jederzeit wieder eintragen — dann lässt VoltPilot die Säule wieder herein.',
+    'Sie können dieselbe Kennung jederzeit wieder eintragen — dann lässt VoltPilot die Wallbox wieder herein.',
   ];
 }
 
 /** Der eine Satz über der Folgenliste. */
 export function entfernenFrage(name: string): string {
-  return `Soll VoltPilot die Ladesäule „${name}“ nicht mehr annehmen?`;
+  return `Soll VoltPilot die Wallbox „${name}“ nicht mehr annehmen?`;
 }
 
 /**
@@ -698,7 +698,7 @@ function normPfad(raw: string | null | undefined): string {
   return mitSlash.endsWith('/') ? mitSlash.slice(0, -1) : mitSlash;
 }
 
-/** Ein Anschluss, den eine Säule wirklich anwählen kann — sonst nichts. */
+/** Ein Anschluss, den eine Wallbox wirklich anwählen kann — sonst nichts. */
 function anschluss(v: number | null | undefined): number | null {
   return typeof v === 'number' && Number.isInteger(v) && v > 0 && v <= 65535 ? v : null;
 }

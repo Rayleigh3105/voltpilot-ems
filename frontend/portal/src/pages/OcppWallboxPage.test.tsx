@@ -164,7 +164,7 @@ describe('OcppWallboxPage integration', () => {
       expect(await screen.findByTestId('geraet-held-stoerung')).toBeVisible();
       expect(screen.getByText('Was Sie prüfen können')).toBeVisible();
       expect(screen.queryByTestId('geraet-heldsatz')).toBeNull();
-      expect(screen.getByText('Anschluss 1 zuletzt: Frei')).toBeVisible();
+      expect(screen.getByText('Stecker 1 · zuletzt bekannt: Frei')).toBeVisible();
     } else {
       expect(await zustandsSatz(new RegExp(sentence))).toBeVisible();
     }
@@ -362,7 +362,7 @@ describe('OcppWallboxPage integration', () => {
       connectors: [{ connectorId: 1, charging: true, allocatedKw: 11, boost: true, reasonText: 'lädt mit Netzfreigabe' }],
     }} />);
     expect(await zustandsSatz('Status von Anschluss 1 nicht aktuell.')).toBeVisible();
-    expect(screen.getByText('Anschluss 1 zuletzt: Lädt')).toBeVisible();
+    expect(screen.getByText('Stecker 1 · zuletzt bekannt: Lädt')).toBeVisible();
     expect(document.querySelector('.vp-ocpp-primary-action')).toBeNull();
     expect(document.body).not.toHaveTextContent('lädt mit Netzfreigabe');
     expect(document.body).not.toHaveTextContent('11 kW');
@@ -391,7 +391,7 @@ describe('OcppWallboxPage integration', () => {
       connectors: [{ connectorId: 1, charging: true, allocatedKw: 22, boost: true, reasonText: 'Connector 1 lädt' }],
     }} />);
     expect(await zustandsSatz('Status von Anschluss 2 nicht aktuell.')).toBeVisible();
-    expect(screen.getByText('Anschluss 2: kein aktueller Zustand')).toBeVisible();
+    expect(screen.getByText('Stecker 2: kein aktueller Zustand')).toBeVisible();
     expect(document.body).not.toHaveTextContent('Connector 1 lädt');
     expect(document.body).not.toHaveTextContent('22 kW');
     expect(screen.getByText('Sofort laden').nextElementSibling).toHaveTextContent('nicht verfügbar');
@@ -636,18 +636,18 @@ describe('OcppWallboxPage integration', () => {
   });
 });
 
-describe('OcppWallboxPage · Ladesäule entfernen (vp-ladesaeule-entfernen)', () => {
+describe('OcppWallboxPage · Wallbox entfernen (vp-ladesaeule-entfernen)', () => {
   afterEach(() => {
     vi.restoreAllMocks();
     setSelbstauskunft(null);
     window.history.replaceState(null, '', '#/');
   });
 
-  it('bietet ganz unten auf der Geräteseite einen Textlink „Ladesäule entfernen" an - kein Menüeintrag mehr (vp-anlage-konzept-n1 E6)', async () => {
+  it('bietet ganz unten auf der Geräteseite einen Textlink „Wallbox entfernen" an - kein Menüeintrag mehr (vp-anlage-konzept-n1 E6)', async () => {
     render(<OcppWallboxPage siteId="s" chargePointId="CP-1" fallbackTitle="Garage" backHref="#devices" siteHref="#site" />);
-    expect(await screen.findByRole('button', { name: 'Ladesäule entfernen' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Wallbox entfernen' })).toBeInTheDocument();
     fireEvent.click(await screen.findByRole('button', { name: 'Weitere Aktionen' }));
-    expect(screen.queryByRole('menuitem', { name: /Ladesäule entfernen/ })).toBeNull();
+    expect(screen.queryByRole('menuitem', { name: /Wallbox entfernen/ })).toBeNull();
   });
 
   it('fragt nach den Folgen, nimmt erst nach der Bestätigung zurück und führt dann zur Anlage zurück', async () => {
@@ -655,13 +655,13 @@ describe('OcppWallboxPage · Ladesäule entfernen (vp-ladesaeule-entfernen)', ()
       gridLimitKw: null, priorityChargePointIds: [], chargePoints: [], removedChargePointIds: ['CP-1'],
     });
     render(<OcppWallboxPage siteId="s" chargePointId="CP-1" fallbackTitle="Garage" backHref="#devices" siteHref="#site" />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Ladesäule entfernen' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Wallbox entfernen' }));
 
-    const dialog = await screen.findByRole('dialog', { name: 'Ladesäule entfernen' });
-    expect(within(dialog).getByText(/Soll VoltPilot die Ladesäule „Garage“ nicht mehr annehmen\?/)).toBeInTheDocument();
+    const dialog = await screen.findByRole('dialog', { name: 'Wallbox entfernen' });
+    expect(within(dialog).getByText(/Soll VoltPilot die Wallbox „Garage“ nicht mehr annehmen\?/)).toBeInTheDocument();
     expect(removeChargePoint).not.toHaveBeenCalled();
 
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Ladesäule entfernen' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Wallbox entfernen' }));
     await waitFor(() => expect(removeChargePoint).toHaveBeenCalledWith('s', 'CP-1'));
     // Diese Seite hat nach der Rücknahme nichts mehr zu zeigen - zurück zur Anlage.
     await waitFor(() => expect(window.location.hash).toBe('#site'));
@@ -672,9 +672,9 @@ describe('OcppWallboxPage · Ladesäule entfernen (vp-ladesaeule-entfernen)', ()
       new ApiError(404, 'Diese Anlage führt keine eingetragene Ladepunkt-Kennung "CP-1".'),
     );
     render(<OcppWallboxPage siteId="s" chargePointId="CP-1" fallbackTitle="Garage" backHref="#devices" siteHref="#site" />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Ladesäule entfernen' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Ladesäule entfernen' });
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Ladesäule entfernen' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Wallbox entfernen' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Wallbox entfernen' });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Wallbox entfernen' }));
     expect(await within(dialog).findByText(/keine eingetragene Ladepunkt-Kennung/)).toBeInTheDocument();
     expect(window.location.hash).not.toBe('#site');
   });
@@ -689,7 +689,7 @@ describe('OcppWallboxPage · Ladesäule entfernen (vp-ladesaeule-entfernen)', ()
     });
     render(<OcppWallboxPage siteId="s" chargePointId="CP-1" fallbackTitle="Garage" backHref="#devices" siteHref="#site" />);
     await screen.findByRole('button', { name: 'Weitere Aktionen' });
-    expect(screen.queryByRole('button', { name: 'Ladesäule entfernen' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Wallbox entfernen' })).toBeNull();
     expect(screen.getByRole('note')).toHaveTextContent('Dafür fehlt Ihnen das Recht');
   });
 });

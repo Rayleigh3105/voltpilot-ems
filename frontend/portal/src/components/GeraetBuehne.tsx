@@ -109,6 +109,8 @@ export type BuehneGrafik =
     laedt: boolean;
     /** Woher der Ladestrom gerade kommt - färbt die Fluss-Linie (Steuerung › Laden). `null` = Speicher-Farbe wie bisher. */
     herkunft?: 'sonne' | 'speicher' | 'netz' | null;
+    /** Die Wallbox ist nicht verbunden: grau, nichts Lebendiges - was sie tut, weiß niemand. */
+    stumm?: boolean;
     /** Steckt ein Auto? `false` zeichnet es gestrichelt, „frei". Vorgabe `true` (bisheriges Verhalten). */
     angesteckt?: boolean;
   }
@@ -256,7 +258,7 @@ function Grafik({ grafik }: { grafik: BuehneGrafik }) {
     case 'verbraucher':
       return <VerbraucherGrafik w={grafik.werte} freigabe={grafik.freigabe} />;
     case 'wallbox':
-      return <WallboxGrafik kw={grafik.kw} laedt={grafik.laedt} herkunft={grafik.herkunft} angesteckt={grafik.angesteckt} />;
+      return <WallboxGrafik kw={grafik.kw} laedt={grafik.laedt} herkunft={grafik.herkunft} angesteckt={grafik.angesteckt} stumm={grafik.stumm} />;
     case 'box':
       return <BoxGrafik verbunden={grafik.verbunden} geraete={grafik.geraete} />;
     default:
@@ -715,8 +717,8 @@ function VerbraucherGrafik({ w, freigabe }: { w: BuehneWerte; freigabe: boolean 
  * ohne sie bleibt es die bisherige Speicher-Farbe. `angesteckt=false` zeichnet
  * das Auto gestrichelt - „frei", kein erfundenes Fahrzeug.
  */
-function WallboxGrafik({ kw: leistung, laedt, herkunft = null, angesteckt = true }: {
-  kw: number | null; laedt: boolean; herkunft?: 'sonne' | 'speicher' | 'netz' | null; angesteckt?: boolean;
+function WallboxGrafik({ kw: leistung, laedt, herkunft = null, angesteckt = true, stumm = false }: {
+  kw: number | null; laedt: boolean; herkunft?: 'sonne' | 'speicher' | 'netz' | null; angesteckt?: boolean; stumm?: boolean;
 }) {
   const ref = useRef<SVGSVGElement>(null);
   useFlowTempo(ref);
@@ -728,12 +730,12 @@ function WallboxGrafik({ kw: leistung, laedt, herkunft = null, angesteckt = true
       className="vp-buehne-svg"
       viewBox="0 0 320 150"
       role="img"
-      aria-label={laedt ? 'Die Wallbox lädt das Fahrzeug' : angesteckt ? 'Die Wallbox lädt gerade nicht' : 'Kein Fahrzeug angesteckt'}
+      aria-label={stumm ? 'Die Wallbox ist nicht verbunden' : laedt ? 'Die Wallbox lädt das Fahrzeug' : angesteckt ? 'Die Wallbox lädt gerade nicht' : 'Kein Fahrzeug angesteckt'}
     >
       <Fluss von={{ x: 78, y: 104 }} nach={{ x: 196, y: 104 }} farbe={flussFarbe} kwWert={laedt ? leistung : null} />
-      <rect x="24" y="22" width="52" height="100" rx="12" fill={FARBE.battSoft} stroke={FARBE.battInk} strokeWidth={2.5} />
-      <rect x="34" y="34" width="32" height="18" rx="4" fill="#fff" stroke={FARBE.battInk} strokeWidth={1.5} />
-      <Zeichen pfad="stecker" x={50} y={78} size={24} color={FARBE.battInk} />
+      <rect x="24" y="22" width="52" height="100" rx="12" fill={stumm ? 'var(--vp-bg-light, #f3f4f6)' : FARBE.battSoft} stroke={stumm ? FARBE.aus : FARBE.battInk} strokeWidth={2.5} />
+      <rect x="34" y="34" width="32" height="18" rx="4" fill="#fff" stroke={stumm ? FARBE.aus : FARBE.battInk} strokeWidth={1.5} />
+      <Zeichen pfad="stecker" x={50} y={78} size={24} color={stumm ? FARBE.aus : FARBE.battInk} />
       <Zeichen pfad="auto" x={246} y={88} size={104} color={autoFarbe} strokeWidth={1.25} strokeDasharray={angesteckt ? undefined : '6 5'} />
     </svg>
   );

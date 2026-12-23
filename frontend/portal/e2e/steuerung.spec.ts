@@ -420,12 +420,13 @@ test('Laden W-05: die Säule hält die Grenze nicht - „nimmt keine Ladegrenzen
 test('Laden W-12: Wallbox getrennt - nicht „angesteckt · mit Sonne“, Knöpfe gesperrt, letzter Kontakt', async ({ page }) => {
   const fehler = await oeffnen(page, '/e2e/steuerung.html?wallbox=offline#/anlage/help-site/laden');
   const karte = lpKarte(page);
-  await expect(karte.getByRole('status')).toContainText('Wallbox nicht erreichbar seit 11:10 Uhr.');
-  await expect(karte).toContainText('Ob ein Auto steckt, ist gerade unbekannt');
-  await expect(karte).toContainText('keine Verbindung');
+  await expect(karte).toContainText('Nicht verbunden');
+  await expect(karte).toContainText('Ob ein Auto steckt, ist unbekannt');
   await expect(karte).not.toContainText('angesteckt seit');
   await expect(karte).not.toContainText('mit Sonne');
-  for (const knopf of await modusKnoepfe(page).all()) await expect(knopf).toBeDisabled();
+  // VOE-261: solange sie nicht verbunden ist, gibt es keine Modusknöpfe - die gespeicherte Wahl wartet.
+  await expect(modusKnoepfe(page)).toHaveCount(0);
+  await expect(karte).toContainText('Ihre Wahl bleibt gespeichert');
   expect(await ueberstehend(page)).toEqual([]);
   expect(fehler).toEqual([]);
 });
@@ -434,8 +435,8 @@ test('Cockpit W-12: eine getrennte Wallbox - die Kachel sagt nicht „Kein Auto 
   await oeffnen(page, '/e2e/steuerung.html?wallbox=offline#/anlage/help-site/steuerung');
   await page.goto('/e2e/steuerung.html?wallbox=offline#/anlage/help-site');
   const kachel = page.locator('[data-kachel="laden"]');
-  await expect(kachel).toContainText('Eine Säule getrennt');
-  await expect(kachel).toContainText('Wallbox Werkstatt: Säule getrennt');
+  await expect(kachel).toContainText('Wallbox Werkstatt: nicht verbunden');
+  await expect(kachel).toContainText('VoltPilot steuert sie nicht');
   await expect(kachel).not.toContainText('Kein Auto eingesteckt');
 });
 
@@ -673,5 +674,78 @@ test('Regeln: ohne schaltbares Gerät und ohne Regel fällt der Reiter weg, das 
   await expect(page.getByText('Noch gibt es kein Gerät, das eine Regel schalten kann.')).toHaveCount(0);
   expect(await ueberlauf(page)).toBeLessThanOrEqual(0);
   expect(await ueberstehend(page)).toEqual([]);
+  expect(fehler).toEqual([]);
+});
+
+// VOE-261: Wallbox-Zustände auf Laden und Cockpit. Bilder nur mit WALLBOX_BILDER (Ordner außerhalb des Arbeitsverzeichnisses).
+const WALLBOX_BILDER = process.env.WALLBOX_BILDER;
+async function wallboxBild(page: Page, name: string, ziel?: ReturnType<Page['locator']>) {
+  if (!WALLBOX_BILDER) return;
+  const { mkdirSync } = await import('node:fs');
+  mkdirSync(WALLBOX_BILDER, { recursive: true });
+  const breite = page.viewportSize()!.width;
+  const datei = `${WALLBOX_BILDER}/${name}-${breite < 720 ? 'phone' : 'desk'}.png`;
+  if (ziel) {
+    // Klebende Leisten (Reiter, untere Navigation) dürfen die Karte im Bild nicht überdecken.
+    await page.evaluate(() => {
+      for (const el of document.querySelectorAll<HTMLElement>('body *')) {
+        const p = getComputedStyle(el).position;
+        if ((p === 'sticky' || p === 'fixed') && el.getBoundingClientRect().height < 120) el.style.visibility = 'hidden';
+      }
+    });
+    await ziel.screenshot({ path: datei });
+  }
+  else await page.screenshot({ path: datei, fullPage: true });
+}
+
+test('VOE-261 Laden: nach dem Box-Tausch - „Nicht verbunden“ mit Ursache, ein Knopf zur Geräteseite, keine Modusknöpfe', async ({ page }) => {
+  const fehler = await oeffnen(page, '/e2e/steuerung.html?wallbox=tausch#/anlage/help-site/laden');
+  const karte = lpKarte(page);
+  await expect(karte).toContainText('Nicht verbunden');
+  await expect(karte).toContainText('Unter der Kennung CP-WERKSTATT-2 meldet sich eine Wallbox');
+  await expect(karte).toContainText('Ob ein Auto steckt, ist unbekannt');
+  await expect(modusKnoepfe(page)).toHaveCount(0);
+  await expect(karte.getByRole('button', { name: /Womit laden/ })).toHaveCount(0);
+  await expect(karte.getByText('Verbunden und gesteuert')).toHaveCount(0);
+  await expect(karte.getByRole('link', { name: 'Wallbox verbinden' })).toBeVisible();
+  expect(await ueberstehend(page)).toEqual([]);
+  expect(await ueberlauf(page)).toBeLessThanOrEqual(0);
+  await wallboxBild(page, 'laden-tausch', karte);
+  expect(fehler).toEqual([]);
+});
+
+test('VOE-261 Laden: Anschluss fehlt - verbunden, aber noch nicht gesteuert; die eine Frage ist aus 11 kW vorbelegt', async ({ page }) => {
+  const fehler = await oeffnen(page, '/e2e/steuerung.html?wallbox=ampere#/anlage/help-site/laden');
+  const karte = lpKarte(page);
+  await expect(karte).toContainText('noch nicht gesteuert');
+  await expect(karte).toContainText('3 Phasen · 16 A');
+  await expect(modusKnoepfe(page)).toHaveCount(0);
+  await expect(karte.getByText('Verbunden und gesteuert')).toHaveCount(0);
+  expect(await ueberstehend(page)).toEqual([]);
+  expect(await ueberlauf(page)).toBeLessThanOrEqual(0);
+  await wallboxBild(page, 'laden-ampere', karte);
+  expect(fehler).toEqual([]);
+});
+
+test('VOE-261 Laden: „Wartet auf Sonne“ nennt Überschuss und Startschwelle', async ({ page }) => {
+  const fehler = await oeffnen(page, '/e2e/steuerung.html?wallbox=sonne-fehlt#/anlage/help-site/laden');
+  const karte = lpKarte(page);
+  await expect(karte).toContainText('Wartet auf Sonne');
+  await expect(karte).toContainText('1,2 kW');
+  await expect(karte).toContainText('4,1 kW');
+  expect(await ueberstehend(page)).toEqual([]);
+  expect(await ueberlauf(page)).toBeLessThanOrEqual(0);
+  await wallboxBild(page, 'laden-sonne', karte);
+  expect(fehler).toEqual([]);
+});
+
+test('VOE-261 Cockpit: die Laden-Kachel sagt die Lage einmal und der Zustand der Anlage verlinkt die Wallbox', async ({ page }) => {
+  const fehler = await oeffnen(page, '/e2e/steuerung.html?wallbox=offline#/anlage/help-site/steuerung');
+  await page.goto('/e2e/steuerung.html?wallbox=offline#/anlage/help-site');
+  const kachel = page.locator('[data-kachel="laden"]');
+  await expect(kachel).toContainText('Wallbox Werkstatt: nicht verbunden');
+  await expect(kachel.getByText('VoltPilot steuert sie nicht')).toHaveCount(1);
+  expect(await ueberlauf(page)).toBeLessThanOrEqual(0);
+  await wallboxBild(page, 'cockpit-kachel', kachel);
   expect(fehler).toEqual([]);
 });

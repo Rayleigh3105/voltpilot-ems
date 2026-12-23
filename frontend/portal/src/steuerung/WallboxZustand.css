@@ -1,0 +1,57 @@
+/* Wallbox-Zustände (VOE-261): Laden-Karte und Geräteseite teilen dieselben Flächen. */
+:is(.stn, .stn-blatt, .wz-flaeche) .wz-problem{display:grid;grid-template-columns:20px minmax(0,1fr);gap:8px;padding:12px 14px;border-radius:14px;background:var(--st-wait-soft);color:#7c2d12}
+:is(.stn, .stn-blatt, .wz-flaeche) .wz-problem>svg{width:18px;height:18px;color:var(--st-wait);margin-top:2px}
+:is(.stn, .stn-blatt, .wz-flaeche) .wz-problem b{display:block;font:700 15px/1.35 var(--font)}
+:is(.stn, .stn-blatt, .wz-flaeche) .wz-problem p{margin:4px 0 0;font:500 13.5px/1.45 var(--font)}
+:is(.stn, .stn-blatt, .wz-flaeche) .wz-problem .wz-knopf{margin-top:12px;text-decoration:none;min-height:44px}
+:is(.stn, .stn-blatt, .wz-flaeche) .wz-schritte{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:10px;color:var(--c-fg)}
+:is(.stn, .stn-blatt, .wz-flaeche) .wz-schritte li{display:grid;grid-template-columns:24px minmax(0,1fr);gap:10px;font:500 13.5px/1.45 var(--font)}
+:is(.stn, .stn-blatt, .wz-flaeche) .wz-schritte .n{width:24px;height:24px;border-radius:999px;background:#fff;display:grid;place-items:center;font:700 12.5px var(--font);color:#7c2d12}
+:is(.stn, .stn-blatt, .wz-flaeche) .wz-adresse{display:flex;align-items:center;gap:6px 8px;flex-wrap:wrap;justify-content:flex-end;margin-top:6px;padding:6px 6px 6px 10px;border-radius:10px;background:#fff;border:1px solid var(--c-border);min-width:0}
+:is(.stn, .stn-blatt, .wz-flaeche) .wz-adresse code{flex:1 1 200px;min-width:0;font:600 12.5px/1.4 var(--font-mono, ui-monospace, monospace);overflow-wrap:normal;word-break:keep-all;color:var(--c-fg)}
+:is(.stn, .stn-blatt, .wz-flaeche) .wz-kennung{font:600 12.5px var(--font-mono, ui-monospace, monospace);background:#fff;border:1px solid var(--c-border);border-radius:6px;padding:1px 6px}
+:is(.stn, .stn-blatt, .wz-flaeche) .wz-kopie{flex:none;min-height:36px;padding:0 12px;border-radius:9px;border:0;background:var(--c-muted);color:var(--action);font:700 13px var(--font);cursor:pointer}
+:is(.stn, .stn-blatt, .wz-flaeche) .wz-klein{margin:10px 0 0;font:500 12.5px/1.4 var(--font);color:var(--c-muted-fg)}
+:is(.stn, .stn-blatt, .wz-flaeche) .wz-wahl{display:flex;gap:8px;align-items:flex-start}
+:is(.stn, .stn-blatt, .wz-flaeche) .wz-wahl svg{flex:none;margin-top:2px}
+:is(.stn, .stn-blatt, .wz-flaeche) .wz-frage{display:grid;gap:10px;padding:12px 14px;border-radius:14px;border:1px solid color-mix(in srgb,var(--st-wait) 45%,var(--c-border));background:var(--c-bg)}
+:is(.stn, .stn-blatt, .wz-flaeche) .wz-frage.im-assistent{border-color:var(--c-border)}
+:is(.stn, .stn-blatt, .wz-flaeche) .wz-frage-kopf{display:grid;grid-template-columns:20px minmax(0,1fr);gap:8px;margin:0;font:500 13.5px/1.45 var(--font);color:var(--c-fg)}
+:is(.stn, .stn-blatt, .wz-flaeche) .wz-frage-kopf svg{width:18px;height:18px;color:var(--st-wait);margin-top:2px}
+:is(.stn, .stn-blatt, .wz-flaeche) .wz-frage-kopf b{display:block;font:700 15px/1.35 var(--font);margin-bottom:2px}
+:is(.stn, .stn-blatt, .wz-flaeche) .wz-vorschlag{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;padding:10px 12px;border-radius:12px;background:var(--c-muted)}
+:is(.stn, .stn-blatt, .wz-flaeche) .wz-v-zahl{font:800 18px var(--font);font-variant-numeric:tabular-nums}
+:is(.stn, .stn-blatt, .wz-flaeche) .wz-v-satz{font:600 13px var(--font);color:var(--c-muted-fg)}
+:is(.stn, .stn-blatt, .wz-flaeche) .wz-knoepfe{display:flex;flex-wrap:wrap;gap:8px}
+:is(.stn, .stn-blatt, .wz-flaeche) .wz-knoepfe .btn{flex:1 1 140px}
+:is(.stn, .stn-blatt, .wz-flaeche) .wz-anders{display:grid;gap:8px}
+:is(.stn, .stn-blatt, .wz-flaeche) .wz-seg{display:flex;flex-wrap:wrap;gap:6px}
+:is(.stn, .stn-blatt, .wz-flaeche) .wz-seg button{min-height:40px;padding:0 14px;border-radius:10px;border:1px solid var(--c-border);background:var(--c-bg);font:600 14px var(--font);color:var(--c-fg)}
+:is(.stn, .stn-blatt, .wz-flaeche) .wz-seg button[aria-pressed="true"]{border-color:var(--action);box-shadow:inset 0 0 0 1px var(--action);color:var(--action)}
+:is(.stn, .stn-blatt, .wz-flaeche) .wz-sonne{display:grid;gap:6px}
+:is(.stn, .stn-blatt, .wz-flaeche) .wz-sonne .leise{margin-top:2px}
+:is(.stn, .stn-blatt, .wz-flaeche) .lq-technik.wz-aus>svg:first-child{color:var(--c-muted-fg)}
+/* Geräteseite (außerhalb von .stn): dieselben Tokens. */
+.wz-flaeche{--c-bg:var(--vp-c-bg,#f8fafc);--c-fg:var(--vp-c-fg,#1e293b);--c-muted:var(--vp-c-muted,#e9eff8);--c-muted-fg:var(--vp-c-muted-fg,#475569);--c-border:var(--vp-c-border,#e2e8f0);--action:var(--vp-action,#2c5282);--font:var(--vp-c-font,'Plus Jakarta Sans',sans-serif);--st-wait:#b45309;--st-wait-soft:#fdf1dc;--st-wait-ink:#92400e;display:grid;gap:14px;font-family:var(--font);color:var(--c-fg)}
+.wz-flaeche .wg-satz{margin:0;font:600 15px/1.4 var(--font);color:var(--st-wait-ink)}
+.wz-flaeche .wg-satz small{display:block;font:500 13px/1.45 var(--font);color:var(--c-muted-fg)}
+.wz-flaeche .wg-block{display:grid;gap:10px;padding:14px;border:1px solid var(--c-border);border-radius:14px;background:#fff}
+.wz-flaeche .wg-block h3{margin:0;font:700 14px/1.3 var(--font)}
+.wz-flaeche dl{display:grid;grid-template-columns:minmax(96px,max-content) minmax(0,1fr);gap:8px 14px;margin:0;font:500 13.5px/1.4 var(--font)}
+.wz-flaeche dt{color:var(--c-muted-fg)}
+.wz-flaeche dd{margin:0;min-width:0}
+.wz-flaeche dd .wz-adresse{margin-top:0}
+.wz-flaeche .wg-klopf{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px 12px;padding:10px 12px;border-radius:12px;background:var(--st-wait-soft)}
+.wz-flaeche .wg-klopf b{font:700 13.5px var(--font-mono,ui-monospace,monospace)}
+.wz-flaeche .wg-klopf small{grid-column:1;font:500 12.5px/1.4 var(--font);color:var(--st-wait-ink)}
+.wz-flaeche .wg-klopf .btn{grid-row:1/span 2;grid-column:2}
+.wz-flaeche .btn{display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding:0 14px;border-radius:10px;border:0;background:var(--action);color:#fff;font:700 13.5px var(--font);cursor:pointer;text-decoration:none}
+.wz-flaeche .wg-ohne{margin:0;font:500 13px/1.45 var(--font);color:var(--c-muted-fg)}
+.wz-flaeche .wg-ohne button{border:0;background:none;padding:0;font:inherit;color:#b91c1c;text-decoration:underline;cursor:pointer}
+.wz-flaeche .wg-tipps{margin:0;padding-left:18px;font:500 13px/1.5 var(--font);color:var(--c-muted-fg)}
+@media (max-width:520px){.wz-flaeche dl{grid-template-columns:minmax(0,1fr)}.wz-flaeche dt{margin-top:4px}.wz-flaeche .wg-klopf{grid-template-columns:minmax(0,1fr)}.wz-flaeche .wg-klopf .btn{grid-row:auto;grid-column:1}}
+:is(.stn, .stn-blatt, .wz-flaeche) .wz-nw{white-space:nowrap}
+.wz-flaeche .btn.sek{background:#fff;color:var(--action);border:1px solid var(--action)}
+.wz-flaeche .wz-frage.im-assistent{padding:0;border:0;background:none}
+:is(.stn, .stn-blatt, .wz-flaeche) .wz-frage.im-assistent .wz-knoepfe .btn{flex:0 0 auto;min-width:120px}
+.wz-flaeche .wz-kennung+.wz-kennung{margin-left:6px}

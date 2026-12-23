@@ -18,6 +18,18 @@ function ladung(overrides: Partial<OcppTransactionEconomics>): OcppTransactionEc
 }
 
 describe('ladungenZeilen', () => {
+  // Absicht: VOE-261 - nach „Ja, übernehmen“ bleiben Ladungen unter der früheren Kennung (`formerIds`).
+  it('zeigt Ladungen der aktuellen und der früheren Kennung einer Wallbox, nicht die einer fremden', () => {
+    const neu = ladung({ transactionId: 5, chargePointId: 'DE-HOF-0002' });
+    const alt = ladung({ transactionId: 4, chargePointId: 'DE-HOF-0001' });
+    const fremd = ladung({ transactionId: 9, chargePointId: 'DE-GARAGE-0003' });
+    expect(ladungenZeilen([neu, fremd, alt], ['DE-HOF-0002', 'DE-HOF-0001']).map((z) => z.key)).toEqual([
+      'DE-HOF-0002-5',
+      'DE-HOF-0001-4',
+    ]);
+  });
+
+
   it('nimmt nur die Ladungen desselben Ladepunkts, in der Reihenfolge des Servers', () => {
     const andere = ladung({ transactionId: 2, chargePointId: 'cp-2' });
     const erste = ladung({ transactionId: 1 });

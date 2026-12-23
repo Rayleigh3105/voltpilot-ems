@@ -69,8 +69,10 @@ export function LadenKachel({
               <p className="vp-k-zustand">
                 {/* ⚠ Das Wort bleibt, wie die Vektoren es schreiben: klein
                     geschrieben hiesse es „säule getrennt“, „auto pausiert“. */}
-                {haupt.label}: {haupt.word}
-                {haupt.note ? ` · ${haupt.note}` : ''}
+                {/* Der Kopf nennt die eine nicht verbundene Wallbox schon beim Namen: die Zeile wiederholt ihn nicht. */}
+                {haupt.kind === 'getrennt' && view.stecker === 1 && haupt.note
+                  ? haupt.note
+                  : <>{haupt.label}: {haupt.word}{haupt.note ? ` · ${haupt.note}` : ''}</>}
               </p>
             )}
           </div>

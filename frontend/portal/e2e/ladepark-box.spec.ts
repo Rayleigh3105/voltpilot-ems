@@ -12,7 +12,7 @@ for (const breite of [375, 1440]) {
 
     await page.getByRole('combobox', { name: 'Box für die Ladepunkte' }).click();
     await page.getByRole('option', { name: /Box Halle 2/ }).click();
-    await page.getByLabel('Name der Säule (optional)').fill('Parkplatz Halle 2');
+    await page.getByLabel('Name der Wallbox (optional)').fill('Parkplatz Halle 2');
     await expect(page.getByLabel('Kennung')).toHaveValue('parkplatz-halle-2');
     await expect(page.getByText('ws://192.168.10.31:8890/ocpp/parkplatz-halle-2')).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);

@@ -6,21 +6,21 @@ import { ENTFERNEN_HINWEIS, entfernenFolgen, entfernenFrage } from '../ladesaeul
 import { ConfirmDialog } from './ConfirmDialog';
 
 /**
- * Die Rückfrage vor der RÜCKNAHME einer Ladesäulen-Kennung
+ * Die Rückfrage vor der RÜCKNAHME einer Wallbox-Kennung
  * (`DELETE …/charging-config/charge-points/{chargePointId}`, Recht
  * `ladepunkt.anbinden` wie der Server-Endpunkt) — GENAU EIN Ort für Frage,
  * Folgen und Hinweis.
  *
  * Herausgelöst aus `LadesaeuleAnbinden` (vp-ladesaeule-entfernen): die
  * Rücknahme ist dieselbe Handlung, ob sie aus der „Schon eingetragen"-Liste,
- * dem Zeilenmenü im Aufbau oder dem „⋯"-Menü der Ladesäulen-Seite kommt - eine
+ * dem Zeilenmenü im Aufbau oder dem „⋯"-Menü der Wallbox-Seite kommt - eine
  * zweite Kopie hieße, Frage, Folgen und Fehlerbehandlung zweimal zu pflegen.
  */
 export function LadesaeuleEntfernenDialog({
   siteId,
   kennung,
   name,
-  confirmLabel = 'Ladesäule entfernen',
+  confirmLabel = 'Wallbox entfernen',
   onClose,
   onEntfernt,
 }: {
@@ -49,7 +49,7 @@ export function LadesaeuleEntfernenDialog({
   return (
     <ConfirmDialog
       open
-      title="Ladesäule entfernen"
+      title="Wallbox entfernen"
       intro={entfernenFrage(name)}
       consequences={[...entfernenFolgen(name), ENTFERNEN_HINWEIS]}
       confirmLabel={confirmLabel}

@@ -424,7 +424,7 @@ describe('Ladepunkt im Haushalt (Audit vp-ocpp-haushalt)', () => {
     expect(g.jetztKw).toBeNull();
     expect(g.pill).toEqual(['stale', 'keine Verbindung']);
     expect(g.ladepunkt?.sperre?.kind).toBe('getrennt');
-    expect(g.ladepunkt?.sperre?.satz).toMatch(/^Wallbox nicht erreichbar seit \d{2}:\d{2} Uhr$/);
+    expect(g.ladepunkt?.sperre?.satz).toMatch(/^Nicht verbunden seit \d{2}:\d{2} Uhr$/);
     expect(g.warum).toBe(g.ladepunkt?.sperre?.satz);
   });
 

@@ -107,8 +107,8 @@ describe('ladenKachel · der Kopf sagt die Lage', () => {
       saeule({ chargePointId: 'P2', connected: false, lastSeen: '2026-08-28T06:50:00Z',
         connectors: [{ connectorId: 1, status: 'Available', charging: false }] }),
     ]);
-    expect(v.kopf).toBe('Säulen getrennt');
-    expect(v.unterzeile).toBe('2 getrennt');
+    expect(v.kopf).toBe('Wallboxen nicht verbunden');
+    expect(v.unterzeile).toBe('2 nicht verbunden');
     // …und ihre gemeldete Leistung wird NICHT als aktuell ausgegeben.
     expect(v.ladenKw).toBeNull();
     expect(v.zeilen.every((z) => z.kw == null)).toBe(true);
@@ -241,11 +241,11 @@ describe('flussKnoten · der Knoten „Laden" des Energieflusses (Konzept §6)',
   });
 
   it('⚠ sind ALLE Säulen getrennt, sagt er das - über ein Auto daran wissen wir nichts', () => {
-    expect(flussKnoten(k([getrennt('CP1')]))!.wort).toBe('Säule getrennt');
-    expect(flussKnoten(k([getrennt('CP1'), getrennt('CP2')]))!.wort).toBe('Säulen getrennt');
+    expect(flussKnoten(k([getrennt('CP1')]))!.wort).toBe('nicht verbunden');
+    expect(flussKnoten(k([getrennt('CP1'), getrennt('CP2')]))!.wort).toBe('nicht verbunden');
     // ⚠ Eine freie, verbundene daneben macht daraus KEIN „kein Auto": über den
     // Stecker der getrennten weiß niemand etwas (Audit W-12).
-    expect(flussKnoten(k([getrennt('CP1'), frei('CP2')]))!.wort).toBe('Säule getrennt');
+    expect(flussKnoten(k([getrennt('CP1'), frei('CP2')]))!.wort).toBe('nicht verbunden');
     // Steckt nebenan ein Auto, ist DAS die Aussage.
     expect(flussKnoten(k([getrennt('CP1'), steckt('CP2')]))!.wort).toBe('Auto eingesteckt');
   });
@@ -337,9 +337,9 @@ describe('ladenKachel · Audit vp-ocpp-haushalt', () => {
 
   it('⚠ W-12 · eine getrennte Säule neben einer freien: kein „Kein Auto eingesteckt"', () => {
     const v = k([werkstatt({ connected: false, lastSeen: '2026-09-29T09:10:00Z' }), carport], BUDGET);
-    expect(v.kopf).toBe('Eine Säule getrennt');
+    expect(v.kopf).toBe('Eine Wallbox nicht verbunden');
     expect(v.kopf).not.toBe('Kein Auto eingesteckt');
-    expect(v.unterzeile).toBe('1 frei · 1 getrennt');
+    expect(v.unterzeile).toBe('1 frei · 1 nicht verbunden');
     // Der Hinweis gilt den verbundenen - die getrennte sagt ihr Wort selbst.
     expect(v.hinweise).toEqual([]);
   });

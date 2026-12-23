@@ -41,10 +41,13 @@ function zeile(t: OcppTransactionEconomics): LadungZeile {
  */
 export function ladungenZeilen(
   all: readonly OcppTransactionEconomics[] | null | undefined,
-  chargePointId: string,
+  chargePointId: string | readonly string[],
   n?: number,
 ): LadungZeile[] {
-  const gefiltert = (all ?? []).filter((t) => t.chargePointId === chargePointId).map(zeile);
+  // ⚠ Nach „Ja, übernehmen“ bleiben die Ladungen unter der alten Kennung (`formerIds`): die Liste einer
+  // Wallbox fragt ihre aktuelle UND ihre früheren Kennungen.
+  const ids = typeof chargePointId === 'string' ? [chargePointId] : chargePointId;
+  const gefiltert = (all ?? []).filter((t) => ids.includes(t.chargePointId)).map(zeile);
   return n != null ? gefiltert.slice(0, n) : gefiltert;
 }
 

@@ -500,13 +500,13 @@ for (const breite of [390, 1440] as const) {
 
     // vp-anlage-konzept-n1 E6 (Leitsatz 4): „Entfernen" ist ein leiser Text-Knopf ganz unten auf der
     // Geräteseite, kein Menüeintrag im „⋯" mehr.
-    const eintrag = page.getByRole('button', { name: 'Ladesäule entfernen' });
+    const eintrag = page.getByRole('button', { name: 'Wallbox entfernen' });
     await expect(eintrag).toBeVisible();
     await eintrag.click();
 
-    const dialog = page.getByRole('dialog', { name: 'Ladesäule entfernen' });
+    const dialog = page.getByRole('dialog', { name: 'Wallbox entfernen' });
     await expect(dialog).toBeVisible();
-    await expect(dialog.getByText('Soll VoltPilot die Ladesäule „Wallbox Carport“ nicht mehr annehmen?')).toBeVisible();
+    await expect(dialog.getByText('Soll VoltPilot die Wallbox „Wallbox Carport“ nicht mehr annehmen?')).toBeVisible();
     await expect(dialog.getByText(/endet dadurch NICHT/)).toBeVisible();
     // Das Modal blendet ein (Rechner: Opacity, Telefon < 720 px: ein Blatt, das per `transform` hochfährt -
     // Bewegungs-Programm P6, `shell.css`). `toBeVisible()` wartet nicht auf das Ende dieser Animation, ein Bild
@@ -518,7 +518,7 @@ for (const breite of [390, 1440] as const) {
       await page.screenshot({ path: join(BILDER, `ladesaeulen-seite-rueckfrage-${breite}.png`), fullPage: true });
     }
 
-    await dialog.getByRole('button', { name: 'Ladesäule entfernen' }).click();
+    await dialog.getByRole('button', { name: 'Wallbox entfernen' }).click();
     await expect(dialog).toBeHidden();
     // Zurück zur Anlage - diese Seite hätte sonst nichts mehr zu zeigen.
     await expect.poll(() => page.evaluate(() => window.location.hash)).toBe('#back');
@@ -570,5 +570,45 @@ for (const breite of [390, 1440] as const) {
       mkdirSync(S5_BILDER, { recursive: true });
       await page.screenshot({ path: join(S5_BILDER, `wallbox-offline-${breite}.png`), fullPage: true });
     }
+  });
+}
+
+// VOE-261: die Seite einer Wallbox nach dem Box-Tausch - Ursache, anklopfende Kennung, Anbindung.
+// Bilder nur mit WALLBOX_BILDER (Ordner außerhalb des Arbeitsverzeichnisses).
+const WALLBOX_BILDER = process.env.WALLBOX_BILDER;
+for (const breite of [390, 1440]) {
+  test(`Wallbox nach Box-Tausch bei ${breite}: Ursache, „Ja, übernehmen“ sendet die anklopfende Kennung, nichts ragt hinaus`, async ({ page }, info) => {
+    const passend = breite < 720 ? info.project.name.startsWith('mobile') : info.project.name === 'desktop-chromium';
+    test.skip(!passend, 'je Breite nur die passende Maschine');
+    await page.setViewportSize({ width: breite, height: breite < 720 ? 844 : 1000 });
+    await page.clock.setFixedTime(new Date('2026-09-29T11:10:00Z'));
+    const fehler: string[] = [];
+    page.on('pageerror', (e) => fehler.push(e.message));
+    await mock(page, { offline: true });
+    let gesendet: unknown = null;
+    await page.route('**/api/v1/sites/site-e2e/charging-config/charge-points/CP-CARPORT/take-over', async (route) => {
+      gesendet = route.request().postDataJSON();
+      await route.fulfill({ json: { gridLimitKw: null, priorityChargePointIds: [], chargePoints: [] } });
+    });
+    await page.goto('/e2e/ocpp-wallbox.html?tausch');
+    await expect(page.getByRole('heading', { name: 'Wallbox Carport', level: 1 })).toBeVisible();
+    const block = page.getByTestId('wallbox-anbindung');
+    await expect(block).toContainText('Unter der Kennung CP-CARPORT-2 meldet sich eine Wallbox. Ist es diese?');
+    await expect(block).toContainText('Was sie seitdem tut, weiß VoltPilot nicht');
+    await expect(block.getByRole('region', { name: 'Anbindung' })).toContainText('ws://192.168.178.40:8890/CP-CARPORT');
+    await expect(block.getByRole('region', { name: 'Anbindung' })).toContainText('27.09. 18:40 an der früheren Box');
+    await expect(block.getByRole('button', { name: /Kopieren/ })).toBeVisible();
+    await expect(page.getByText('Hat die Wallbox Strom?').first()).toBeVisible();
+    // Die Wallbox liefert keine Stecker: kein „Anschluss 1 lädt“ über einen Stand, den niemand kennt.
+    await expect(page.getByText(/lädt\.$/)).toHaveCount(0);
+    await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running' || a.effect?.getTiming().iterations === Infinity));
+    if (WALLBOX_BILDER) {
+      mkdirSync(WALLBOX_BILDER, { recursive: true });
+      await page.screenshot({ path: join(WALLBOX_BILDER, `geraet-tausch-${breite}.png`), fullPage: true });
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+    await block.getByRole('button', { name: 'Ja, übernehmen' }).click();
+    await expect.poll(() => gesendet).toEqual({ knockingId: 'CP-CARPORT-2' });
+    expect(fehler).toEqual([]);
   });
 }

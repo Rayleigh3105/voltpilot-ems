@@ -280,7 +280,7 @@ describe('Meldung', () => {
       Date.parse('2026-10-26T09:10:00Z'),
     );
     expect(m).toMatchObject({ gemeldet: true, wort: 'Getrennt', ton: 'warten' });
-    expect(m.satz).toMatch(/^Wallbox nicht erreichbar seit 25\.10\. \d{2}:\d{2} Uhr\.$/);
+    expect(m.satz).toMatch(/^Nicht verbunden seit 25\.10\. \d{2}:\d{2} Uhr\.$/);
   });
 
   it('behauptet ohne Kennung gar nichts', () => {

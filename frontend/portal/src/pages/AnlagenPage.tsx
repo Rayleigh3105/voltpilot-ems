@@ -81,6 +81,7 @@ import { AUFBAU_REITER, resolveAnlage } from '../ebenenNav';
 import { fetchGate, readFace, rememberFace } from '../anlageFace';
 import { consumersApi } from '../consumers/consumersApi';
 import { ladeFlussKnoten, ladenKachel } from '../ladenKachel';
+import { wallboxBefunde } from '../ladepunkte';
 import type { ConsumerRuntimeStatus } from '../consumers/status';
 import { ControlStrip } from '../components/ControlStrip';
 import { useAdaptiveLive } from '../useAdaptiveLive';
@@ -1806,6 +1807,18 @@ export function AnlageSeite({
   // The Gesundheits-Checklist — rendered on BOTH cockpit paths (the projected
   // one lists it as its "Zustand" card, so a migrated plant has the surface the
   // header badge drills to; before this it existed only on the v1 branch).
+  // Wallboxen, die nicht verbunden oder nicht gesteuert sind: je eine Zeile in „Zustand der Anlage“ mit Sprung auf ihre Seite.
+  const wallboxBoxRef = (() => {
+    const eigene = (devices ?? []).filter((d) => d.siteId === site.id);
+    return eigene.length === 1 ? eigene[0].externalRef : null;
+  })();
+  const wallboxZeilen = wallboxBefunde(charging).map((w) => ({
+    id: `wallbox:${w.chargePointId}`,
+    name: w.name,
+    state: w.state,
+    detail: w.detail,
+    href: wallboxBoxRef ? geraetSeiteHash(site.id, wallboxBoxRef, chargerGeraetId(w.chargePointId)) : null,
+  }));
   const health = healthChecklist({
     deviceCount: ovSite?.deviceCount ?? 0,
     onlineCount: ovSite?.onlineCount ?? 0,
@@ -1819,6 +1832,7 @@ export function AnlageSeite({
     geraeteGrenze: guardView?.deviceLimitLine ?? null,
     direktvermarktungGestoert,
     lage: lageAnsage(lage, now),
+    wallboxen: wallboxZeilen,
   });
 
   // Report the facts only this page measures up to the shell badge, so header

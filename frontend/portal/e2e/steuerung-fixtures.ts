@@ -11,7 +11,7 @@ import { api } from '../src/apiVoll';
 import { keycloak } from '../src/auth';
 import { consumersApi } from '../src/consumers/consumersApi';
 import { buildGuidedFlow } from '../src/flows/guidedBuilder';
-import { installHelpFixtures, site } from './help-fixtures';
+import { devices as hilfeGeraete, installHelpFixtures, site } from './help-fixtures';
 import { ahrenbergFunktionen } from '../src/test/funktionenFixtures';
 import { engelhardt, engelhardtNv, engelhardtWerte, JETZT as SPS_JETZT, koppelbildEngelhardt } from '../src/test/anlagensteuerungFixtures';
 import { ENGELHARDT_LAGEN } from '../src/test/erzeugerFixtures';
@@ -215,6 +215,29 @@ function wallboxFall(
         reasonText: neu ? 'Die Wallbox hat für dieses Auto keinen Ladevorgang begonnen. Stecker kurz ziehen und wieder einstecken.' : null });
       break;
     }
+    // VOE-261: nach dem Box-Tausch - die Wallbox ist eingetragen, hat sich an der NEUEN Box nie gemeldet;
+    // an der alten sprach sie zuletzt am 27.09. Unter einer zweiten Kennung klopft eine Wallbox an.
+    case 'tausch':
+      Object.assign(wb, { connected: false, ready: false, lastSeen: null, vendor: null, model: null,
+        note: 'Diese Wallbox hat sich noch nicht gemeldet.', connectors: [],
+        lastContactAt: '2026-09-27T16:40:00Z', boxSwapAt: '2026-09-30T08:00:00Z',
+        rejected: [{ id: 'CP-WERKSTATT-2', firstSeen: vor(50), lastSeen: vor(2), attempts: 31 }], formerIds: [] });
+      Object.assign(charging.budget, { measuredKw: null, allocatedKw: 0, connectorCount: 1 });
+      break;
+    // VOE-261: verbunden, aber der Anschluss (Phasen, Ampere) fehlt - die Box nimmt keine Grenze an; das Auto zieht 11 kW.
+    case 'ampere':
+      laedt(11);
+      Object.assign(wb, { ready: false, note: 'Ampere-Steuerung braucht die Verdrahtung aller Stecker', noteCode: 'verdrahtung_fehlt' });
+      Object.assign(con, { allocatedKw: 0, readback: null, reason: 'kein_ueberschuss', reasonText: 'wartet — kein Überschuss (Ihre Priorität: Nur Sonnenstrom)',
+        commandStatus: 'Ladegrenze nicht gesendet: Sicherheitsprofile fehlen oder die Grenze ist ungültig' });
+      break;
+    // VOE-261: Auto gerade eingesteckt, „Nur Sonne“, 1,2 kW Überschuss - die Wallbox braucht 4,1 kW.
+    case 'sonne-fehlt':
+      Object.assign(charging.budget, { measuredKw: 0, allocatedKw: 0, surplusActive: true, surplusKw: 0, surplusTotalKw: 1.2 });
+      Object.assign(rahmen, { verteiltKw: 0 });
+      Object.assign(con, { status: 'Preparing', charging: false, powerKw: 0, allocatedKw: 0, sessionKwh: null, sessionSince: vor(1),
+        reason: 'kein_ueberschuss', needKw: 4.1, reasonText: 'wartet — für die Wallbox reicht die Sonne gerade nicht (braucht 4,1 kW)' });
+      break;
     case 'einspeisung':
       laedt(2.5);
       Object.assign(charging.budget, { siteLoadKw: -4, siteGridKw: -1.5 });
@@ -359,6 +382,10 @@ export function installSteuerungFixtures() {
       { id: 1, ruleKind: 'flow', ruleRef: 'f-neg', entityId: eid('hs'), kind: 'gestartet', state: null, previousState: null, reasonCode: 'price_below_threshold', actualKw: 3, detail: null, occurredAt: ts(52) },
     ] };
 
+  // VOE-261 (`?wallbox=tausch`): die Box selbst spricht - nur die Wallbox hat sich an ihr nie gemeldet.
+  if (WALLBOX_FALL === 'tausch') {
+    Object.assign(api, { listDevices: result(sichtbareListe(hilfeGeraete.map((d) => ({ ...d, lastSeenAt: JETZT })))) });
+  }
   let szene: { key: string; since: string; pausedEntityIds: string[] } | null = null;
   const vorSzene = new Map<string, (typeof status)[number]>();
   Object.assign(api, {
@@ -376,7 +403,9 @@ export function installSteuerungFixtures() {
     }),
     siteChargers: result(charging),
     chargingConfig: result({ gridLimitKw: 22, priorityChargePointIds: ['CP-WERKSTATT'], surplusPolicy: 'nur_sonne', storagePriority: 'speicher_vor_auto', frame: { rotationMinutes: 15 },
-      storageReleaseReserveKwh: null, storageReleaseReserveStandardKwh: 1 }),
+      storageReleaseReserveKwh: null, storageReleaseReserveStandardKwh: 1,
+      // VOE-261: die Nennleistung (11 kW) bestimmt den Vorschlag für die Frage nach dem Anschluss.
+      chargePoints: [{ chargePointId: 'CP-WERKSTATT', label: 'Wallbox Werkstatt', ratedKw: 11 }] }),
     // Das Rahmen-Blatt prüft die Grenze gegen den heute gebundenen Netzanschluss (AP-01 IP-13); das Haus hat keinen Standort.
     siteDetail: result({ ...site, standort: null }),
     saveCustomerChargingFrame: async (_s: string, body: { gridLimitKw: number }) => ({ gridLimitKw: body.gridLimitKw, priorityChargePointIds: ['CP-WERKSTATT'], surplusPolicy: 'nur_sonne', storagePriority: 'speicher_vor_auto', frame: { rotationMinutes: 15 } }),

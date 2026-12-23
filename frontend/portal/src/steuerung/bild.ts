@@ -41,7 +41,7 @@ import { CONSUMER_REASON_TEXT, CONSUMER_STATE_TEXT, STATUS_UNKNOWN_TEXT } from '
 import type { ManualOverride } from '../consumers/fulfillment';
 import { kleinsteReglerStufe, naechsteReglerStufe, reglerSatz, stufeText, type ReglerStufe } from '../heizstab';
 import { LADEQUELLE } from '../glossar';
-import type { ChargePoint, ChargeConnector, LadepunktSperre, LadeZustand, LadeZustandKind, SiteCharging } from '../ladepunkte';
+import type { ChargePoint, ChargeConnector, ChargingBudget, LadepunktSperre, LadeZustand, LadeZustandKind, SiteCharging } from '../ladepunkte';
 import { budgetFuer, ladepunktSperre, ladeZustand, aktuelleLeistung, boostbar, ladevorgangRows, schnellWirktNichtGrund, KEIN_LADEVORGANG_SATZ, keinLadevorgang, ladungLaeuft } from '../ladepunkte';
 import type {
   RanglisteEintrag,
@@ -265,6 +265,12 @@ export interface Eingriff {
 
 export interface LadepunktBezug {
   chargePointId: string;
+  /** Kennungen, die diese Wallbox vor „Ja, übernehmen“ trug - ihre Ladungen liegen noch darunter. */
+  fruehereKennungen: string[];
+  /** Die Zeile der Box und ihr Stecker, wie gemeldet - die Wallbox-Zustände (`wallboxAnbindung`, `wartetAufSonne`) lesen sie. */
+  cp: ChargePoint;
+  con: ChargeConnector | null;
+  budget: ChargingBudget | null;
   connectorId: number;
   angesteckt: boolean;
   sitzungSeit: string | null;
@@ -288,11 +294,11 @@ export interface LadepunktBezug {
   grund: string | null;
   /** Hat die Box die Wahl übernommen? (Server-Vergleich; null = unbekannt) */
   uebernommen: boolean | null;
-  /** Wann die Box die Säule zuletzt gemeldet hat (ISO). */
+  /** Wann die Box die Wallbox zuletzt gemeldet hat (ISO). */
   gemeldetAm: string | null;
   /** Das Zustandswort der EINEN Quelle (`ladeZustand`, Vektoren) - null ohne Stecker. */
   zustand: LadeZustand | null;
-  /** Warum VoltPilot an dieser Säule gerade nichts bewirkt (Audit W-01/W-05/W-12), sonst null. */
+  /** Warum VoltPilot an dieser Wallbox gerade nichts bewirkt (Audit W-01/W-05/W-12), sonst null. */
   sperre: LadepunktSperre | null;
   /**
    * Dieselbe Regel wie auf „Ladevorgänge“ und im Menü „Eingreifen“
@@ -391,7 +397,7 @@ export function symbolFuer(typ: string, name: string): Symbol {
   return SYMBOL_TYP[typ] ?? 'plug';
 }
 
-const TYPWORT = /^(wallbox|ladepunkt|ladesäule|ladesaeule)\s+/i;
+const TYPWORT = /^(wallbox|ladepunkt|Wallbox|ladesaeule)\s+/i;
 
 /** Der kurze Name für Legenden und Sätze („Wallbox Werkstatt“ → „Werkstatt“). */
 export function kurzName(name: string): string {
@@ -502,7 +508,7 @@ export const ANGEHALTEN_ZUSTAND: { pill: [PillArt, string]; kurz: string; lang: 
   lang: 'Die Steuerung ist angehalten: VoltPilot schaltet das Gerät nicht; es gilt sein sicherer Zustand.',
 };
 
-/** Die Zustandswörter, in denen ein Ladepunkt „an“ ist: die Säule meldet Charging. */
+/** Die Zustandswörter, in denen ein Ladepunkt „an“ ist: die Wallbox meldet Charging. */
 const LADEPUNKT_AN: ReadonlySet<LadeZustandKind> = new Set<LadeZustandKind>(['laedt', 'laedt_ohne_messung', 'nimmt_nichts']);
 
 /** Der Ladepunkt eines Eintrags und sein (erster) Stecker. */
@@ -623,12 +629,12 @@ export function geraete(i: GeraeteInput): GeraetBild[] {
     let jetztKw: number | null = null;
     let an: boolean | null = null;
     if (lp?.con && !lp.cp.connected) {
-      // ⚠ Eine getrennte Säule: was ihr Stecker tut, weiß niemand - weder
+      // ⚠ Eine getrennte Wallbox: was ihr Stecker tut, weiß niemand - weder
       // „lädt" noch „aus" (Vektor-Fall `getrennt`, Audit W-12).
       an = null;
     } else if (lp?.con) {
       jetztKw = aktuelleLeistung(lp.con, nowMs);
-      // „An“ heisst: es fliesst (oder die Säule meldet Charging). `charging` allein ist die SITZUNG - die Box
+      // „An“ heisst: es fliesst (oder die Wallbox meldet Charging). `charging` allein ist die SITZUNG - die Box
       // hält es auch für SuspendedEV/SuspendedEVSE wahr; ob geladen wird, sagt das Zustandswort (`ladeZustand`).
       an = ladungLaeuft(lp.con) && LADEPUNKT_AN.has(ladeZustand(lp.con, lp.cp, nowMs).kind);
     } else if (st) {
@@ -690,9 +696,13 @@ export function geraete(i: GeraeteInput): GeraetBild[] {
       ladepunkt: lp
         ? {
             chargePointId: lp.cp.chargePointId,
+            fruehereKennungen: lp.cp.formerIds ?? [],
+            cp: lp.cp,
+            con: lp.con ?? null,
+            budget: budgetFuer(i.charging, lp.cp),
             connectorId: lp.con?.connectorId ?? 1,
             // ⚠ `connected=false` gewinnt vor jedem Status: der letzte Status
-            // einer stummen Säule ist keine Aussage über ein Auto (Audit W-12).
+            // einer stummen Wallbox ist keine Aussage über ein Auto (Audit W-12).
             angesteckt: lp.cp.connected && !!lp.con && lp.con.status != null && !/available|unavailable|faulted/i.test(lp.con.status),
             sitzungSeit: lp.cp.connected ? lp.con?.sessionSince ?? null : null,
             sitzungKwh: num(lp.con?.sessionKwh),
@@ -763,7 +773,7 @@ interface ZustandInput {
 }
 
 /**
- * Der Pausengrund einer Säule im Wort des Kunden. An einer „Günstig“-Säule ohne
+ * Der Pausengrund einer Wallbox im Wort des Kunden. An einer „Günstig“-Wallbox ohne
  * frischen Plan fährt die Box die Bahn `nur_sonne` (#1569) und meldet als Grund
  * `kein_ueberschuss` - gemeint ist dort: der Strom ist gerade nicht billig.
  * `null` = der Satz der Box gilt unverändert.
@@ -774,7 +784,7 @@ export function ladepunktPausenGrund(quelle: string | null | undefined, reasonCo
 
 /** Pille und Satz eines Geräts - nur aus Gemeldetem. */
 /**
- * Sagt der Satz der Säule nur das Zustandswort noch einmal - mit anderen Worten?
+ * Sagt der Satz der Wallbox nur das Zustandswort noch einmal - mit anderen Worten?
  * „Kein Auto eingesteckt · Kein Fahrzeug angeschlossen." und „Lädt · Ladevorgang
  * läuft." waren dieselbe Aussage zweimal (UI-Runde Kundenseiten, Befund #13). Ein
  * Grund, der MEHR sagt (Sonnenstrom, Pause wegen Netzgrenze …), bleibt stehen.
@@ -794,7 +804,7 @@ function zustandVon(z: ZustandInput): { pill: [PillArt, string]; kurz: string; l
     return { pill: ['hand', `Eingriff: ${art}`], kurz: satz, lang: `${satz}.` };
   }
   if (z.pausiert) return { pill: ['lock', 'Pause'], kurz: 'Automatik pausiert', lang: 'Die Automatik ist pausiert; das Gerät ist in seinem sicheren Zustand.' };
-  // --- Ladepunkt: das Wort der Säule.
+  // --- Ladepunkt: das Wort der Wallbox.
   if (z.lp) {
     if (!z.lp.cp.connected) {
       const satz = ladepunktSperre(z.lp.cp, null, z.r.nowMs)?.satz ?? 'Wallbox nicht erreichbar';

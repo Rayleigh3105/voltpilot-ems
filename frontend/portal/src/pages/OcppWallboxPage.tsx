@@ -15,6 +15,7 @@ import {
   type OcppProtocolEvent,
   type OcppStation,
   type OcppTransaction,
+  type Device,
 } from '../api';
 import { api } from '../apiVoll';
 import { fokussierbare } from '../components/VpPanel';
@@ -22,9 +23,13 @@ import { VpPicker } from '../components/VpPicker';
 import { OcppControlPanel } from '../components/OcppControlPanel';
 import {
   ladepunktSperre,
+  letzterKontakt,
+  zeitpunktKurz,
   type ChargePoint,
   type ChargingBudget,
+  type SiteCharging,
 } from '../ladepunkte';
+import { WallboxAnbindung } from '../components/WallboxAnbindung';
 import {
   ACTION_GROUP_LABEL,
   OCPP_ACTIONS,
@@ -94,6 +99,8 @@ export function OcppWallboxPage({
   settingsHref,
   charger = null,
   budget = null,
+  charging = null,
+  box = null,
   onRename,
   messwerte = null,
   heute = null,
@@ -111,6 +118,9 @@ export function OcppWallboxPage({
   onRename?: () => void;
   /** Das Lade-Budget der Anlage - es entscheidet, ob „Sofort laden" etwas bewirken kann. */
   budget?: ChargingBudget | null;
+  /** Die Anlage und ihre Box: Adresse und Anklopfer der Anbindung kommen von dort. */
+  charging?: SiteCharging | null;
+  box?: Device | null;
   /**
    * Die Messbibliothek DIESER Säule - sie hängt am Transport der Box, gehört
    * aber zu den Messwerten in Technik › Messwerte. Der Wirt reicht sie durch,
@@ -237,7 +247,7 @@ export function OcppWallboxPage({
   const station = data.stations.find((item) => item.chargePointId === chargePointId) ?? null;
   const events = data.events.filter((item) => item.chargePointId === chargePointId);
   const gaps = data.gaps.filter((item) => item.deviceId === (station?.deviceId ?? charger?.deviceId));
-  const transactions = data.transactions.filter((item) => item.chargePointId === chargePointId);
+  const transactions = data.transactions.filter((item) => item.chargePointId === chargePointId || (charger?.formerIds ?? []).includes(item.chargePointId));
   const meter = data.meter.filter((item) => item.chargePointId === chargePointId);
   const configuration = data.configuration.find((item) => item.chargePointId === chargePointId) ?? null;
   const hero = wallboxHero(transactions, meter, data.actions, now);
@@ -296,10 +306,10 @@ export function OcppWallboxPage({
   // --- Kopf ------------------------------------------------------------------
   const modell = technicalName ? redactSensitiveText(technicalName) : null;
   const anschlussSatz = state.connectorId != null && state.connectorStatus
-    ? `Anschluss ${state.connectorId}${connectorCurrent || connection.source === 'edge' ? '' : ' zuletzt'}: ${connectorStatus(state.connectorStatus)}`
+    ? `Stecker ${state.connectorId}${connectorCurrent || connection.source === 'edge' ? '' : ' · zuletzt bekannt'}: ${connectorStatus(state.connectorStatus)}`
     : state.connectorId == null
-      ? 'Anschlusszustand nicht gemeldet'
-      : `Anschluss ${state.connectorId}: kein aktueller Zustand`;
+      ? 'Steckerzustand nicht gemeldet'
+      : `Stecker ${state.connectorId}: kein aktueller Zustand`;
   const anschlussVorbehalt = state.connectorId == null || !state.connectorStatus
     || !(connectorCurrent || connection.source === 'edge');
   const menue: MenueEintrag[] = [];
@@ -317,7 +327,7 @@ export function OcppWallboxPage({
         style={{ color: ENTFERNEN_FARBE }}
         onClick={() => setEntfernenOffen(true)}
       >
-        Ladesäule entfernen
+        Wallbox entfernen
       </button>
     </Recht>
   );
@@ -356,7 +366,9 @@ export function OcppWallboxPage({
   // Portal nicht weiß.
   const istStoerung = state.kind === 'offline';
   const buehne: BausteinInhalt = {
-    inhalt: istStoerung ? (
+    inhalt: istStoerung && charger ? (
+      <WallboxAnbindung siteId={siteId} charger={charger} charging={charging} box={box} now={now} onGeaendert={() => onDatenGeaendert?.()} />
+    ) : istStoerung ? (
       <GeraetVerbindungPruefen
         siteId={siteId}
         geraetName={fallbackTitle}
@@ -469,9 +481,9 @@ export function OcppWallboxPage({
           ...(station?.firmwareVersion || charger?.firmware
             ? [{ label: 'Firmware', wert: (station?.firmwareVersion ?? charger?.firmware) as string, detail: 'von der Wallbox gemeldet' }]
             : []),
-          { label: 'Anbindung', wert: 'OCPP 1.6J — die Säule wählt VoltPilot an', detail: connection.detail },
+          { label: 'Anbindung', wert: 'OCPP 1.6J — die Wallbox wählt Ihre Box an', detail: connection.detail },
           {
-            label: 'Anschlüsse',
+            label: istStoerung ? 'Stecker, zuletzt bekannt' : 'Stecker',
             wert: displayConnectors.length
               ? displayConnectors.map((c) => `Stecker ${c.connectorId}: ${connectorStatus(c.status)}`).join(' · ')
               : null,
@@ -687,9 +699,12 @@ export function OcppWallboxPage({
           modell,
           symbol: { icon: 'zap', farbe: 'ev' },
           zustand: {
-            wort: connection.label,
+            // ⚠ Ein Wort für „keine Verbindung“ (Wallbox nicht verbunden); der letzte Kontakt gilt über alle Boxen der Anlage.
+            wort: !connection.online && charger && !charger.connected ? 'Nicht verbunden' : connection.label,
             ton: connection.online ? 'ok' : state.tone === 'error' ? 'warn' : state.tone,
-            detail: connection.lastSeen ? `zuletzt gesehen ${shortTime(connection.lastSeen)}` : 'noch nicht gesehen',
+            detail: !connection.online && charger && !charger.connected
+              ? (letzterKontakt(charger) ? `seit ${zeitpunktKurz(letzterKontakt(charger) as string, now)}` : 'noch nie gemeldet')
+              : connection.lastSeen ? `zuletzt gesehen ${shortTime(connection.lastSeen)}` : 'noch nicht gesehen',
           },
           frische: connection.lastSeen,
           // Der AKTUELLE Anschluss-Zustand ist der Satz der Bühne - das

@@ -1,5 +1,5 @@
 // Die Ladepunkt-Fläche (Lastmanagement Stufe 3) - die EINE reine Schicht, aus
-// der jede Zahl und jeder Satz über Ladesäulen kommt.
+// der jede Zahl und jeder Satz über Wallboxen kommt.
 //
 // Grundlage sind die ABGENOMMENEN Mockups (`data/vp-ocpp-mockups-r5`): die
 // Erklärtexte in §2b stehen hier WÖRTLICH, weil sie die Bau-Vorlage sind.
@@ -13,19 +13,19 @@
 //  2. Was nicht gemessen ist, wird nicht behauptet: ein fehlender Messwert ist
 //     `null` und führt zu einem Satz ÜBER die Lücke, nie zu einer 0.
 //  3. Warten ist kein Fehler. Grau = wartet/ruhig, immer MIT Grund; Bernstein =
-//     die Säule selbst hat ein Problem. Es gibt keinen Alarm-Ton und kein
+//     die Wallbox selbst hat ein Problem. Es gibt keinen Alarm-Ton und kein
 //     Pulsieren - die einzige Bewegung dieses Hauses ist `busy` im Admin-Puls.
 
 import type { RahmenSoll } from './ladeparkRahmen';
 
-/** Der Katalog-Typ einer Ladesäule (seit Stufe 0 im Typkatalog). */
+/** Der Katalog-Typ einer Wallbox (seit Stufe 0 im Typkatalog). */
 export const EV_CHARGER = 'ev-charger';
 
 /**
  * Das Live-Fenster, in dem ein Messwert als AKTUELL gilt (Cockpit Phase 1 / E2).
  *
  * ⚠ Es ist ein bewusster ZWILLING von `api.ts` `ONLINE_WINDOW_MS`: dieses Modul
- * ist import-frei (jede Zahl und jeder Satz über Ladesäulen kommt aus GENAU
+ * ist import-frei (jede Zahl und jeder Satz über Wallboxen kommt aus GENAU
  * hier), und `api.ts` hereinzuziehen hinge die reine Schicht an den ganzen
  * HTTP-Baum. Beide Zahlen zusammen ändern - `messwertAlterFensterStimmtMitApiUeberein`
  * in `ladepunkte.test.ts` liest sie beidseitig und fällt sonst um.
@@ -58,7 +58,12 @@ export interface ChargeConnector {
    */
   sessionKwh?: number | null;
   /**
-   * Wann die Säule zuletzt MeterValues gemeldet hat - das ALTER von
+   * Der Überschuss, ab dem „Nur Sonnenstrom“ diesen Stecker starten darf (kW).
+   * Nur neben `reason: kein_ueberschuss`; `null` = nicht gemeldet, nie 0.
+   */
+  needKw?: number | null;
+  /**
+   * Wann die Wallbox zuletzt MeterValues gemeldet hat - das ALTER von
    * `powerKw`/`energyKwh`/`socPct` (Cockpit Phase 1 / E2).
    *
    * ⚠ `null` heisst „nicht gemeldet" (ein älterer Box-Stand), NIE „gerade
@@ -77,7 +82,7 @@ export interface ChargeConnector {
    * dieselbe Karte trägt dort einen anderen Wert. Nur DIESER hier ist der, den
    * die Box wiedererkennt.
    *
-   * `null`/abwesend = kein Ladevorgang, eine Säule ohne Karte, oder ein
+   * `null`/abwesend = kein Ladevorgang, eine Wallbox ohne Karte, oder ein
    * älterer Box-Stand - nie eine erfundene Karte.
    */
   tagRef?: string | null;
@@ -96,7 +101,7 @@ export interface ChargePoint {
   note?: string | null;
   lastSeen?: string | null;
   /**
-   * WO die Säule laut BOX hängt (Cockpit Phase 1 / C1) - das IST.
+   * WO die Wallbox laut BOX hängt (Cockpit Phase 1 / C1) - das IST.
    *
    * ⚠ `null` heisst „eine ältere Box meldet es nicht" - weder `haus` noch
    * `eigen`: erst eine Meldung belegt, dass die Unterscheidung dort angekommen
@@ -107,21 +112,46 @@ export interface ChargePoint {
   entityId?: string | null;
   reportedAt?: string | null;
   /**
-   * Die Bahn, die die BOX für diese Säule fährt (Echo im Herzschlag, Konzept k1
+   * Die Bahn, die die BOX für diese Wallbox fährt (Echo im Herzschlag, Konzept k1
    * Regel 4, `docs/contracts/ladepunkt-quelle-echo.md`). `null` = eine ältere
    * Box meldet es nicht.
    */
   quelle?: QuellenEcho | null;
   /**
-   * Hat die Box die Wahl je Säule übernommen? Der Server vergleicht Wahl und
-   * Echo. DREIWERTIG: `null` = unbekannt (ältere Box, keine Wahl je Säule) -
+   * Hat die Box die Wahl je Wallbox übernommen? Der Server vergleicht Wahl und
+   * Echo. DREIWERTIG: `null` = unbekannt (ältere Box, keine Wahl je Wallbox) -
    * nie „übernommen".
    */
   quelleUebernommen?: boolean | null;
   connectors?: ChargeConnector[] | null;
+  /**
+   * Das Maschinenwort neben `note` (z. B. `verdrahtung_fehlt`). Das Portal liest
+   * nur das Wort, nie den Satz; `null` = eine ältere Box oder kein Satz.
+   */
+  noteCode?: string | null;
+  /**
+   * Die Kennungen, die an der Box dieser Wallbox gerade anklopfen.
+   * ⚠ DREIWERTIG: `null` = unbekannt, nie „niemand klopft an“; `[]` = niemand.
+   */
+  rejected?: KlopftAn[] | null;
+  /** Letzter Kontakt dieser Kennung an allen Boxen der Anlage; `null` = nie gesehen. */
+  lastContactAt?: string | null;
+  lastContactDeviceId?: string | null;
+  /** Wann die Box ausgebaut wurde, wenn das nach dem letzten Kontakt war. */
+  boxSwapAt?: string | null;
+  /** Kennungen, die diese Wallbox vor „Ja, übernehmen“ trug (älteste zuerst). */
+  formerIds?: string[] | null;
 }
 
-/** Das Echo der Bahn einer Säule. */
+/** Eine Kennung, die an der Box anklopft und abgewiesen wurde. */
+export interface KlopftAn {
+  id: string;
+  firstSeen: string;
+  lastSeen: string;
+  attempts: number;
+}
+
+/** Das Echo der Bahn einer Wallbox. */
 export interface QuellenEcho {
   source: SurplusPolicy;
   minKw: number | null;
@@ -171,7 +201,7 @@ export interface ChargingBudget {
   sourceAllocatedKw?: number | null;
   /**
    * Port und Pfad, unter denen der OCPP-Server der Box lauscht - zusammen mit
-   * ihrer LAN-Adresse der Endpunkt, den eine Säule anwählt.
+   * ihrer LAN-Adresse der Endpunkt, den eine Wallbox anwählt.
    *
    * ⚠ DREIWERTIG: `null`/abwesend heißt „eine ältere Box meldet es nicht" ODER
    * „der Server lauscht gerade nicht" - nie Port 0. Eine Fläche, die einen
@@ -183,7 +213,7 @@ export interface ChargingBudget {
   reportedAt?: string | null;
   /**
    * „Sonne + Speicher“ (06.10.2026): was die BOX gerade aus der Untergrenze
-   * des Fahrplans macht. `null`/abwesend = eine ältere Box, oder keine Säule
+   * des Fahrplans macht. `null`/abwesend = eine ältere Box, oder keine Wallbox
    * fährt die Quelle.
    */
   storageRelease?: SpeicherFreigabe | null;
@@ -230,12 +260,12 @@ export interface ChargingConfig {
    */
   frame?: RahmenSoll | null;
   /**
-   * Die ALLOWLIST: die Kennungen, unter denen die Box eine Säule überhaupt
+   * Die ALLOWLIST: die Kennungen, unter denen die Box eine Wallbox überhaupt
    * annimmt.
    *
    * ⚠ Sie FÜGT NUR HINZU. Eine leere Liste heißt hier „das Portal hat noch
    * keine eingetragen" - anders als beim Vorrang ist sie KEINE Aussage „keine
-   * Säule". Eine Kennung hier WEGZULASSEN ist kein Löschen; das sagt
+   * Wallbox". Eine Kennung hier WEGZULASSEN ist kein Löschen; das sagt
    * `removedChargePointIds` ausdrücklich.
    */
   chargePoints?: AllowedChargePoint[];
@@ -261,11 +291,11 @@ export interface ChargingConfig {
 }
 
 /**
- * Eine im Portal eingetragene Ladesäule. Alles außer der Kennung ist das, was
+ * Eine im Portal eingetragene Wallbox. Alles außer der Kennung ist das, was
  * der Betreiber zufällig schon weiß - `null` heißt „unbekannt", nie 0.
  */
 /**
- * WO eine Ladesäule hängt (Cockpit Phase 1 / C1, Captain-Entscheid E5).
+ * WO eine Wallbox hängt (Cockpit Phase 1 / C1, Captain-Entscheid E5).
  *
  * `haus` = hinter dem Hausanschluss - der Normalfall: ihre Leistung steckt in
  * der Netzmessung der Anlage, das Budget-Gesetz der Box gilt für sie.
@@ -275,7 +305,7 @@ export interface ChargingConfig {
 export type ChargerConnection = 'haus' | 'eigen';
 
 /**
- * Der SOLL-Anschluss einer eingetragenen Säule: `null` heisst „der Kunde hat
+ * Der SOLL-Anschluss einer eingetragenen Wallbox: `null` heisst „der Kunde hat
  * nichts gesagt" und die Box behält, was sie hat - NIE `eigen`.
  */
 export interface AllowedChargePoint {
@@ -411,7 +441,7 @@ export function einspeisungKw(restKw: number | null | undefined, ladenKw: number
 // Die Ladevorgangs-Zeilen
 // ---------------------------------------------------------------------------
 
-/** Grün = lädt · Grau = wartet/ruhig · Bernstein = die Säule hat ein Problem. */
+/** Grün = lädt · Grau = wartet/ruhig · Bernstein = die Wallbox hat ein Problem. */
 export type LadeTone = 'laedt' | 'ruhig' | 'stoerung';
 
 /**
@@ -495,7 +525,7 @@ const ZUSTAND_WORT: Record<LadeZustandKind, string> = {
 };
 
 /**
- * Grün = lädt, Bernstein = die Säule selbst hat ein Problem, sonst grau.
+ * Grün = lädt, Bernstein = die Wallbox selbst hat ein Problem, sonst grau.
  *
  * ⚠ `beendet` ist GRAU, obwohl das Konzept „grün-grau ✓" notiert: dieses Haus
  * kennt drei Töne, und Grün heißt in jeder anderen Zeile „es fließt gerade".
@@ -522,7 +552,7 @@ const ZUSTAND_TON: Record<LadeZustandKind, LadeTone> = {
 
 /** Unsere eigenen Zusätze - nur dort, wo der Zustand allein zu wenig sagt. */
 const ZUSTAND_DETAIL: Partial<Record<LadeZustandKind, string>> = {
-  // Beides ist möglich, und die Säule sagt nicht, welches - also wird nichts
+  // Beides ist möglich, und die Wallbox sagt nicht, welches - also wird nichts
   // geraten, sondern die Unschärfe benannt.
   auto_pausiert: 'voll oder Auto-Timer',
 };
@@ -534,7 +564,7 @@ const ZUSTAND_DETAIL: Partial<Record<LadeZustandKind, string>> = {
  * ⚠ DIE TRAGENDE REGEL (Konzept `vp-verbraucher-cockpit-k1` §1.5/§4.2): DER
  * OCPP-STATUS ENTSCHEIDET DAS WORT, das `charging`-Flag der Box entscheidet
  * NUR den Budget-Anspruch. Die Box hält `charging` ausdrücklich auch für
- * `SuspendedEVSE` (unser eigenes Lastmanagement hält die Säule auf 0 kW) und
+ * `SuspendedEVSE` (unser eigenes Lastmanagement hält die Wallbox auf 0 kW) und
  * `SuspendedEV` (das Auto nimmt nichts) auf TRUE, weil die Sitzung lebt und
  * ihre Zuteilung nicht hin- und herwandern darf (`csms/model.go`
  * `ChargingStatus`). Wer das Flag als Wort liest, sagt „lädt" über ein Auto,
@@ -557,7 +587,7 @@ export function ladeZustand(
   // ⚠ Der Handeingriff wird am MASCHINEN-Wort erkannt, nicht am Satz. Er wird
   // NICHT an einen Zustand gebunden (anders als der Boost): eine pausierte
   // Ladung kann als `wartet`, `saeule_pausiert` oder `nimmt_nichts` gemeldet
-  // werden - welches Wort die Säule wählt, ist ihre Sache, dass WIR sie halten,
+  // werden - welches Wort die Wallbox wählt, ist ihre Sache, dass WIR sie halten,
   // ist unsere.
   const handeingriff = text(con.reason) === 'handeingriff';
   const boost = con.boost === true && (kind === 'laedt' || kind === 'laedt_ohne_messung');
@@ -579,7 +609,7 @@ export function ladeZustand(
     detail = seen === '' ? null : `zuletzt ${seen}`;
   } else if (messwertAlter(con, nowMs) === 'veraltet') {
     // ⚠ Die Lücke wird BENANNT, nicht verschwiegen: ohne diesen Satz sähe eine
-    // Säule, die zu messen aufgehört hat, aus wie eine ohne Messung ab Werk.
+    // Wallbox, die zu messen aufgehört hat, aus wie eine ohne Messung ab Werk.
     const seen = con.meteredAt ? clock(con.meteredAt) : '';
     detail = seen === '' ? 'Leistung veraltet' : `Leistung veraltet · zuletzt ${seen}`;
   }
@@ -618,7 +648,7 @@ export function ladeZustand(
 /**
  * Darf `powerKw` als AKTUELL gelesen werden? (Cockpit Phase 1 / E2)
  *
- * Die Box misst je Stecker über MeterValues; hört eine Säule damit auf (Funk
+ * Die Box misst je Stecker über MeterValues; hört eine Wallbox damit auf (Funk
  * weg, Firmware hängt, das Auto ist abgesteckt und sie schweigt), bleibt die
  * zuletzt gemeldete Zahl im Herzschlag stehen. Bis Phase 1 konnte das keine
  * Fläche sehen - „lädt mit 11 kW" war dann eine Aussage über eine halbe Stunde
@@ -658,7 +688,7 @@ function zustandKind(
   point?: Pick<ChargePoint, 'connected' | 'lastSeen'> | null,
   nowMs?: number,
 ): LadeZustandKind {
-  // Was eine getrennte Säule tut, wissen wir gerade nicht - jedes Wort über
+  // Was eine getrennte Wallbox tut, wissen wir gerade nicht - jedes Wort über
   // ihren Stecker wäre eine Behauptung.
   if (point && point.connected === false) return 'getrennt';
   // ⚠ Ein VERALTETER Messwert zählt wie gar keiner: sonst hiesse ein
@@ -685,7 +715,7 @@ function zustandKind(
     case 'SuspendedEV':
       return 'auto_pausiert';
     case 'SuspendedEVSE':
-      // Die Zuteilung trennt die zwei Ursachen: bei 0 kW halten WIR die Säule
+      // Die Zuteilung trennt die zwei Ursachen: bei 0 kW halten WIR die Wallbox
       // an (mit einem Grund, den die Box mitliefert), sonst hält sie selbst.
       return (num(con.allocatedKw) ?? 0) > 0.05 ? 'saeule_pausiert' : 'wartet';
     case 'Charging':
@@ -700,7 +730,7 @@ function zustandKind(
 
 export interface LadevorgangRow {
   key: string;
-  /** „Säule Hof Nord · Stecker A" */
+  /** „Wallbox Hof Nord · Stecker A" */
   title: string;
   /** Das MASCHINEN-Wort des Zustands - worauf eine Fläche schlüsseln darf. */
   kind: LadeZustandKind;
@@ -722,7 +752,7 @@ export interface LadevorgangRow {
   /** Unser Zusatz zum Zustand („voll oder Auto-Timer", „Leistung veraltet · zuletzt 10:40"). */
   detail: string | null;
   /**
-   * Gemessene Leistung; null = die Säule meldet keine (nie eine 0) ODER der
+   * Gemessene Leistung; null = die Wallbox meldet keine (nie eine 0) ODER der
    * Messwert ist veraltet - dieselbe Altersregel wie Kachel und Karte
    * (`aktuelleLeistung`, Audit W-13).
    */
@@ -751,7 +781,7 @@ export interface LadevorgangRow {
   /** Das Pseudonym der Karte, die hier lädt (P7); null = keine gemeldet. */
   tagRef: string | null;
   /**
-   * Die Bahn, die die BOX für DIESE Säule fährt (Echo `ChargePoint.quelle`,
+   * Die Bahn, die die BOX für DIESE Wallbox fährt (Echo `ChargePoint.quelle`,
    * `docs/contracts/ladepunkt-quelle-echo.md`); `null` = eine ältere Box meldet
    * es nicht. Sie entscheidet, ob „Schnell“ hier etwas übersteuern kann
    * (`quellenBahnWirkt`).
@@ -759,7 +789,7 @@ export interface LadevorgangRow {
   bahn: SurplusPolicy | null;
 }
 
-/** Der Name einer Säule: der vergebene, sonst ihre Kennung (nie erfunden). */
+/** Der Name einer Wallbox: der vergebene, sonst ihre Kennung (nie erfunden). */
 export function chargerName(c: ChargePoint): string {
   const label = text(c.label);
   return label ?? c.chargePointId;
@@ -771,7 +801,7 @@ export function connectorName(id: number): string {
 }
 
 /**
- * Die Zeilen aller Ladevorgänge. Eine getrennte Säule liefert KEINE Zeilen -
+ * Die Zeilen aller Ladevorgänge. Eine getrennte Wallbox liefert KEINE Zeilen -
  * was sie tut, wissen wir gerade nicht, und eine Zeile ohne Wissen wäre eine
  * Behauptung; ihr Zustand steht auf ihrer Komponenten-Karte.
  */
@@ -844,7 +874,7 @@ export function idleLine(charging: SiteCharging): string | null {
 }
 
 // ---------------------------------------------------------------------------
-// Die Säule selbst
+// Die Wallbox selbst
 // ---------------------------------------------------------------------------
 
 export type ChargerState = 'angemeldet' | 'getrennt' | 'nie_gesehen';
@@ -863,18 +893,18 @@ export function chargerView(c: ChargePoint): ChargerView {
       state: 'angemeldet',
       word: 'angemeldet',
       tone: 'laedt',
-      detail: 'Die Säule ist verbunden und hat ihr Sicherheitsprofil bestätigt.',
+      detail: 'Die Wallbox ist verbunden und hat ihr Sicherheitsprofil bestätigt.',
     };
   }
   if (c.connected) {
     // ⚠ Verbunden ist nicht eingerichtet: ohne bestätigtes Sicherheitsprofil
-    // ist die Säule nicht grün (Audit W-05) - der Satz der Box sagt, warum.
+    // ist die Wallbox nicht grün (Audit W-05) - der Satz der Box sagt, warum.
     const note = text(c.note);
     return {
       state: 'angemeldet',
       word: note ? 'nimmt keine Ladegrenzen an' : 'wird eingerichtet',
       tone: note ? 'stoerung' : 'ruhig',
-      detail: note ?? 'Die Säule ist verbunden; ihr Sicherheitsprofil wird gerade hinterlegt.',
+      detail: note ?? 'Die Wallbox ist verbunden; ihr Sicherheitsprofil wird gerade hinterlegt.',
     };
   }
   if (!c.lastSeen) {
@@ -883,7 +913,7 @@ export function chargerView(c: ChargePoint): ChargerView {
       word: 'noch nie gesehen',
       tone: 'ruhig',
       detail:
-        'Diese Säule hat sich noch nicht gemeldet. Während der Einrichtung ist das normal - die Säule wählt VoltPilot selbst an.',
+        'Diese Wallbox hat sich noch nicht gemeldet. Während der Einrichtung ist das normal - die Wallbox wählt VoltPilot selbst an.',
     };
   }
   return {
@@ -891,23 +921,23 @@ export function chargerView(c: ChargePoint): ChargerView {
     word: 'getrennt',
     tone: 'stoerung',
     detail:
-      'Die Verbindung zu dieser Säule steht gerade nicht. Sie lädt weiter, begrenzt sich dabei aber selbst auf ihr hinterlegtes Sicherheitsprofil.',
+      'Die Verbindung zu dieser Wallbox steht gerade nicht. Sie lädt weiter, begrenzt sich dabei aber selbst auf ihr hinterlegtes Sicherheitsprofil.',
   };
 }
 
 // ---------------------------------------------------------------------------
-// Regelt VoltPilot diese Säule gerade? (Audit vp-ocpp-haushalt W-01/W-05/W-12)
+// Regelt VoltPilot diese Wallbox gerade? (Audit vp-ocpp-haushalt W-01/W-05/W-12)
 // ---------------------------------------------------------------------------
 
 /**
- * Warum VoltPilot an einer Säule gerade NICHTS bewirkt - in der Reihenfolge, in
+ * Warum VoltPilot an einer Wallbox gerade NICHTS bewirkt - in der Reihenfolge, in
  * der die Gründe einander schlagen:
  *
- * - `nie_gemeldet` / `getrennt`: die Säule schweigt. `connected=false` gewinnt
+ * - `nie_gemeldet` / `getrennt`: die Wallbox schweigt. `connected=false` gewinnt
  *   vor jedem Status (Vektor-Fall `getrennt`) - was sie tut, weiß niemand.
  * - `nicht_freigegeben`: die BOX schreibt keine Ladegrenzen
- *   (`ChargingBudget.controlEnabled=false`, ab Werk) - die Säule lädt voll.
- * - `keine_grenzen`: die Säule hat ihr Sicherheitsprofil abgelehnt oder hält
+ *   (`ChargingBudget.controlEnabled=false`, ab Werk) - die Wallbox lädt voll.
+ * - `keine_grenzen`: die Wallbox hat ihr Sicherheitsprofil abgelehnt oder hält
  *   die Grenze nicht (`ready=false` mit Satz der Box, Rücklesung `abweichend`).
  * - `wird_eingerichtet`: verbunden, das Sicherheitsprofil ist noch nicht
  *   bestätigt (`ready=false` ohne Satz) - auch dann wirkt noch keine Grenze.
@@ -917,6 +947,7 @@ export type LadepunktSperreKind =
   | 'getrennt'
   | 'nicht_freigegeben'
   | 'keine_grenzen'
+  | 'verdrahtung_fehlt'
   | 'wird_eingerichtet';
 
 export interface LadepunktSperre {
@@ -929,8 +960,9 @@ export interface LadepunktSperre {
 
 /** Die Sätze der Sperre - EINE Quelle für Laden-Karte, Cockpit, Geräteseite und Assistent. */
 export const SPERRE_SATZ = {
-  nie_gemeldet: 'Die Wallbox hat sich noch nicht gemeldet',
-  getrennt: 'Wallbox nicht erreichbar',
+  nie_gemeldet: 'Nicht verbunden – die Wallbox hat sich noch nicht gemeldet',
+  getrennt: 'Nicht verbunden',
+  verdrahtung_fehlt: 'Verbunden, aber noch nicht gesteuert – der Anschluss der Wallbox fehlt',
   nicht_freigegeben: 'VoltPilot regelt diese Wallbox noch nicht – sie lädt mit voller Leistung',
   keine_grenzen: 'Diese Wallbox nimmt keine Ladegrenzen an – VoltPilot kann sie nicht steuern',
   wird_eingerichtet: 'Die Wallbox wird gerade eingerichtet – VoltPilot steuert sie noch nicht',
@@ -941,10 +973,14 @@ const SPERRE_FOLGE: Record<LadepunktSperreKind, string> = {
   getrennt: 'Was sie gerade tut, weiß VoltPilot nicht – ein Eingriff käme nicht an.',
   nicht_freigegeben: 'Bis die Steuerung an Ihrer VoltPilot-Box freigegeben ist, wirkt keine Ladewahl.',
   keine_grenzen: 'Ladewahl und Eingriffe wirken an dieser Wallbox nicht.',
+  verdrahtung_fehlt: 'Bis der Anschluss angegeben ist, lädt sie ungesteuert und Ihre Ladewahl wirkt nicht.',
   wird_eingerichtet: 'Sobald sie ihr Sicherheitsprofil bestätigt hat, wirkt Ihre Ladewahl.',
 };
 
-/** Das Budget der Box, an der diese Säule hängt (`budgets`), sonst die Bestandssicht. */
+/** Das Maschinenwort der Box für „die Verdrahtung aller Stecker fehlt“ (`ocpp-chargers-gruende.md`). */
+export const NOTE_VERDRAHTUNG_FEHLT = 'verdrahtung_fehlt';
+
+/** Das Budget der Box, an der diese Wallbox hängt (`budgets`), sonst die Bestandssicht. */
 export function budgetFuer(
   charging: Pick<SiteCharging, 'budget' | 'budgets'> | null | undefined,
   cp: Pick<ChargePoint, 'deviceId'>,
@@ -953,13 +989,13 @@ export function budgetFuer(
 }
 
 /**
- * Regelt VoltPilot diese Säule gerade? `null` = ja, soweit gemeldet.
+ * Regelt VoltPilot diese Wallbox gerade? `null` = ja, soweit gemeldet.
  *
  * ⚠ Ohne Budget-Block (eine Box, die noch nichts gemeldet hat) behauptet diese
  * Funktion keine fehlende Freigabe - fehlend ist kein `false`.
  */
 export function ladepunktSperre(
-  cp: Pick<ChargePoint, 'connected' | 'ready' | 'note' | 'lastSeen' | 'connectors'>,
+  cp: Pick<ChargePoint, 'connected' | 'ready' | 'note' | 'lastSeen' | 'connectors'> & Partial<Pick<ChargePoint, 'noteCode' | 'lastContactAt'>>,
   budget: Pick<ChargingBudget, 'controlEnabled'> | null | undefined,
   nowMs?: number,
 ): LadepunktSperre | null {
@@ -969,15 +1005,196 @@ export function ladepunktSperre(
     folge: SPERRE_FOLGE[kind],
   });
   if (!cp.connected) {
-    if (!text(cp.lastSeen)) return sperre('nie_gemeldet');
-    const seit = zeitpunktKurz(cp.lastSeen as string, nowMs);
+    // ⚠ Der letzte Kontakt gilt über alle Boxen der Anlage: eine Wallbox, die sich nur an der ausgebauten
+    // Box meldete, ist nicht „nie gemeldet“.
+    const zuletzt = text(cp.lastSeen) ?? text(cp.lastContactAt);
+    if (!zuletzt) return sperre('nie_gemeldet');
+    const seit = zeitpunktKurz(zuletzt, nowMs);
     return sperre('getrennt', seit ? `${SPERRE_SATZ.getrennt} seit ${seit} Uhr` : SPERRE_SATZ.getrennt);
   }
   if (budget && budget.controlEnabled === false) return sperre('nicht_freigegeben');
+  // ⚠ Fehlende Verdrahtung ist ein eigener Zustand mit EINER Frage, kein „nimmt keine Ladegrenzen an“:
+  // die Wallbox kann sie annehmen, sobald der Anschluss angegeben ist. Nur das Maschinenwort zählt.
+  if (!cp.ready && cp.noteCode === NOTE_VERDRAHTUNG_FEHLT) return sperre('verdrahtung_fehlt');
   const abweichend = (cp.connectors ?? []).some((con) => con.readback === 'abweichend');
   if (abweichend || (!cp.ready && text(cp.note))) return sperre('keine_grenzen');
   if (!cp.ready) return sperre('wird_eingerichtet');
   return null;
+}
+
+// ---------------------------------------------------------------------------
+// Verbunden? Die Zustände einer Wallbox in EINEM Wortschatz (VOE-261)
+// ---------------------------------------------------------------------------
+
+/**
+ * Warum eine Wallbox nicht verbunden ist - in der Reihenfolge, in der die Gründe einander schlagen:
+ * die Box selbst schweigt · eine andere Kennung klopft an · die Box wurde nach dem letzten Kontakt
+ * getauscht · sie hat sich nie gemeldet · sie war schon einmal da.
+ */
+export type NichtVerbundenUrsache = 'box_offline' | 'klopft_an' | 'box_tausch' | 'nie_gemeldet' | 'zuvor_gesehen';
+
+export interface WallboxAnbindung {
+  /** Die Wallbox ist verbunden (Herzschlag der Box: `connected`). */
+  verbunden: boolean;
+  ursache: NichtVerbundenUrsache | null;
+  /** Der letzte Kontakt (ISO), über alle Kennungen und Boxen; `null` = nie gesehen. */
+  seit: string | null;
+  /** „seit 27.09. 18:40“ oder `null` ohne Kontakt. */
+  seitText: string | null;
+  /** Der EINE Satz zur Ursache, ohne Folgesatz; leer, solange sie verbunden ist. */
+  satz: string;
+  /** Die Kennung, die anklopft (jüngste zuerst), sonst `null`. */
+  klopft: KlopftAn | null;
+}
+
+/** Die jüngste anklopfende Kennung - die, die der Kunde gerade erlebt. */
+export function klopftAn(cp: Pick<ChargePoint, 'rejected'>): KlopftAn | null {
+  const liste = (cp.rejected ?? []).filter((k) => text(k.id));
+  if (!liste.length) return null;
+  return liste.reduce((a, b) => (Date.parse(b.lastSeen) > Date.parse(a.lastSeen) ? b : a));
+}
+
+/** Der letzte Kontakt einer Wallbox: der der Anlage, sonst der Stand der Box. */
+export function letzterKontakt(cp: Pick<ChargePoint, 'lastContactAt' | 'lastSeen'>): string | null {
+  return text(cp.lastContactAt) ?? text(cp.lastSeen);
+}
+
+/**
+ * @param boxOffline  Schweigt die Box, an der die Wallbox hängt? `null` = unbekannt - nie „offline“.
+ */
+export function wallboxAnbindung(
+  cp: Pick<ChargePoint, 'connected' | 'lastSeen' | 'lastContactAt' | 'rejected' | 'boxSwapAt'>,
+  boxOffline: boolean | null = null,
+  nowMs?: number,
+): WallboxAnbindung {
+  const seit = letzterKontakt(cp);
+  const zeit = seit ? zeitpunktKurz(seit, nowMs) : '';
+  const seitText = zeit ? `seit ${zeit}` : null;
+  const klopft = klopftAn(cp);
+  if (cp.connected) return { verbunden: true, ursache: null, seit, seitText: null, satz: '', klopft: null };
+  const art = (ursache: NichtVerbundenUrsache, satz: string): WallboxAnbindung =>
+    ({ verbunden: false, ursache, seit, seitText, satz, klopft });
+  if (boxOffline === true) {
+    return art('box_offline', 'Ihre VoltPilot-Box ist nicht erreichbar - darum weiß VoltPilot nichts über die Wallbox.');
+  }
+  if (klopft) {
+    return art('klopft_an', `Unter der Kennung ${klopft.id} meldet sich eine Wallbox. Ist es diese?`);
+  }
+  if (text(cp.boxSwapAt)) {
+    const tausch = zeitpunktKurz(cp.boxSwapAt as string, nowMs);
+    return art(
+      'box_tausch',
+      `Die Wallbox hat die neue Box noch nicht gefunden.${zeit ? ` Zuletzt gemeldet: ${zeit}, an der alten Box.` : ''} Seit dem Box-Tausch (${tausch}) steuert VoltPilot sie nicht.`,
+    );
+  }
+  if (!seit) return art('nie_gemeldet', 'Die Wallbox hat sich noch nie gemeldet. Prüfen Sie Adresse und Kennung in der Wallbox.');
+  return art('zuvor_gesehen', `Die Wallbox meldet sich nicht mehr bei Ihrer Box${zeit ? ` (zuletzt ${zeit})` : ''}. Prüfen Sie Strom und Netzwerk der Wallbox.`);
+}
+
+/** Ein Befund für „Zustand der Anlage“: eine Wallbox, die nicht verbunden oder nicht gesteuert ist. */
+export interface WallboxBefund {
+  chargePointId: string;
+  name: string;
+  /** `warn`: sie war schon da oder lädt ungesteuert; `off`: noch nie gemeldet (Einrichtung, kein Alarm). */
+  state: 'warn' | 'off';
+  detail: string;
+}
+
+/**
+ * Je Wallbox, die nicht verbunden oder nicht gesteuert ist, EIN Befund; verbundene und gesteuerte
+ * (und die noch eingerichtet werden) nennen sich nicht.
+ */
+export function wallboxBefunde(charging: Pick<SiteCharging, 'chargers' | 'budget' | 'budgets'> | null | undefined, nowMs?: number): WallboxBefund[] {
+  const out: WallboxBefund[] = [];
+  for (const cp of charging?.chargers ?? []) {
+    const name = chargerName(cp);
+    if (!cp.connected) {
+      const a = wallboxAnbindung(cp, null, nowMs);
+      out.push({
+        chargePointId: cp.chargePointId,
+        name,
+        state: a.seit ? 'warn' : 'off',
+        detail: a.seitText ? `nicht verbunden ${a.seitText}` : 'noch nie gemeldet',
+      });
+      continue;
+    }
+    const sperre = ladepunktSperre(cp, budgetFuer(charging, cp), nowMs);
+    if (sperre && sperre.kind !== 'wird_eingerichtet') {
+      out.push({ chargePointId: cp.chargePointId, name, state: 'warn', detail: 'verbunden, aber nicht gesteuert' });
+    }
+  }
+  return out;
+}
+
+/** Das Wort der Technik-Zeile: „Verbunden und gesteuert“ NUR, wenn verbunden und die Grenzen angenommen sind. */
+export function technikWort(
+  cp: Pick<ChargePoint, 'connected' | 'ready' | 'note' | 'lastSeen' | 'connectors' | 'chargePointId'> & Partial<Pick<ChargePoint, 'noteCode' | 'lastContactAt'>>,
+  budget: Pick<ChargingBudget, 'controlEnabled'> | null | undefined,
+): string {
+  if (!cp.connected) return `Kennung ${cp.chargePointId} · nicht verbunden`;
+  return ladepunktSperre(cp, budget) ? 'Verbunden · noch nicht gesteuert' : 'Verbunden und gesteuert';
+}
+
+/** Ein Vorschlag für die eine Frage nach dem Anschluss, aus der Nennleistung. */
+export interface Anschluss {
+  phasen: 1 | 3;
+  ampere: number;
+}
+
+/** Nennleistung (kW) → Anschluss: 3,7 kW 1×16 A, 7,4 kW 1×32 A, 11 kW 3×16 A, 22 kW 3×32 A. */
+const ANSCHLUSS_VORSCHLAG: Array<{ kw: number; anschluss: Anschluss }> = [
+  { kw: 3.7, anschluss: { phasen: 1, ampere: 16 } },
+  { kw: 7.4, anschluss: { phasen: 1, ampere: 32 } },
+  { kw: 11, anschluss: { phasen: 3, ampere: 16 } },
+  { kw: 22, anschluss: { phasen: 3, ampere: 32 } },
+];
+
+/** `null` = die Nennleistung passt zu keiner gängigen Bauform: nichts vorschlagen, nie raten. */
+export function anschlussVorschlag(ratedKw: number | null | undefined): Anschluss | null {
+  const kw = num(ratedKw);
+  if (kw == null) return null;
+  const treffer = ANSCHLUSS_VORSCHLAG.find((v) => Math.abs(v.kw - kw) / v.kw <= 0.05);
+  return treffer ? { ...treffer.anschluss } : null;
+}
+
+/** „3 Phasen · 16 A“ */
+export function anschlussText(a: Anschluss): string {
+  return `${a.phasen} ${a.phasen === 1 ? 'Phase' : 'Phasen'} · ${a.ampere} A`;
+}
+
+/** Der Rumpf für `PUT …/wiring` - Spannung ist die Netzspannung 230 V je Phase. */
+export function anschlussRumpf(a: Anschluss): { phases: number[]; voltageV: number; maxCurrentA: number } {
+  return { phases: Array.from({ length: a.phasen }, (_, i) => i + 1), voltageV: 230, maxCurrentA: a.ampere };
+}
+
+export interface WartetAufSonne {
+  /** Der Überschuss, der gerade übrig ist (kW), sonst `null`. */
+  uebrigKw: number | null;
+  /** Ab diesem Überschuss startet die Wallbox (kW). */
+  startKw: number;
+}
+
+/**
+ * „Wartet auf Sonne“ gilt ab dem Einstecken: ein Auto steckt, kein Ladevorgang läuft und die Box nennt als
+ * Grund `kein_ueberschuss` MIT der Schwelle. Ohne gemeldete Schwelle (`needKw`) steht hier nichts - fehlend ist keine Null.
+ */
+export function wartetAufSonne(
+  cp: Pick<ChargePoint, 'connected'>,
+  con: Pick<ChargeConnector, 'reason' | 'needKw' | 'charging' | 'status'> | null | undefined,
+  budget: Pick<ChargingBudget, 'surplusTotalKw' | 'surplusKw'> | null | undefined,
+): WartetAufSonne | null {
+  if (!cp.connected || !con) return null;
+  if (text(con.reason) !== 'kein_ueberschuss') return null;
+  if (/available|unavailable|faulted|charging/i.test(con.status ?? '')) return null;
+  const start = num(con.needKw);
+  if (start == null || start <= 0) return null;
+  const uebrig = num(budget?.surplusTotalKw) ?? num(budget?.surplusKw);
+  return { uebrigKw: uebrig == null ? null : Math.max(0, uebrig), startKw: start };
+}
+
+/** Die ruhige Zeile statt toter Knöpfe: die gespeicherte Wahl wartet. */
+export function wahlWartetSatz(wahl: string, bis: 'verbunden' | 'anschluss'): string {
+  return `Ihre Wahl bleibt gespeichert: ${wahl}. Sie wirkt, ${bis === 'verbunden' ? 'sobald die Wallbox verbunden ist' : 'sobald der Anschluss angegeben ist'}.`;
 }
 
 // ---------------------------------------------------------------------------
@@ -999,10 +1216,10 @@ export const VERTEILUNG_TEXT =
   'Dynamisch fair: Alle ladenden Fahrzeuge teilen sich die verfügbare Leistung gleichmäßig - laufend neu berechnet, wenn Gebäude oder Fahrzeuge sich ändern. Reicht sie nicht für alle, wechseln sich Fahrzeuge alle 15 Minuten ab.';
 
 export const VORRANG_TEXT =
-  'Vorrang-Säulen bekommen zuerst ihre volle Leistung - z. B. für Einsatz- oder Dienstfahrzeuge. Alle anderen teilen sich fair den Rest.';
+  'Vorrang-Wallboxen bekommen zuerst ihre volle Leistung - z. B. für Einsatz- oder Dienstfahrzeuge. Alle anderen teilen sich fair den Rest.';
 
 export const VORRANG_OHNE_AUSWAHL =
-  'Zurzeit hat keine Säule Vorrang - alle fair. Mit Vorrang lädt die gewählte Säule zuerst voll; die Wartezeit der anderen steigt, und genau das sagen wir dort dann ehrlich an.';
+  'Zurzeit hat keine Wallbox Vorrang - alle fair. Mit Vorrang lädt die gewählte Wallbox zuerst voll; die Wartezeit der anderen steigt, und genau das sagen wir dort dann ehrlich an.';
 
 // ---------------------------------------------------------------------------
 // PV-Überschussladen (Stufe 4) - Mockups §2a/§2b, Texte WÖRTLICH
@@ -1027,7 +1244,7 @@ export const POLICY_HELP: Record<SurplusPolicy, string> = {
 export const POLICY_DEFAULT: SurplusPolicy = 'sonne_zuerst';
 
 export const POLICY_FOOTER =
-  'Gilt für alle Säulen. Einen einzelnen Ladevorgang übersteuern Sie an seiner Zeile mit „Jetzt voll laden".';
+  'Gilt für alle Wallboxen. Einen einzelnen Ladevorgang übersteuern Sie an seiner Zeile mit „Jetzt voll laden".';
 
 export const STORAGE_LABEL: Record<StoragePriority, string> = {
   speicher_vor_auto: 'Speicher vor Auto',
@@ -1100,18 +1317,18 @@ export function ueberschussVerfuegbar(hasPv: boolean, charging: SiteCharging): b
 // --- „Jetzt voll laden" ----------------------------------------------------
 
 /**
- * Hält eine Quellen-Bahn DIESE Säule an der Sonne? Nur dann gibt es für
+ * Hält eine Quellen-Bahn DIESE Wallbox an der Sonne? Nur dann gibt es für
  * „Schnell“ etwas zu übersteuern.
  *
  * ⚠ Die Bahn der SÄULE geht vor dem Block der Anlage. Seit P5 schreibt das
- * Portal „Womit laden“ je Säule und keine Vorgabe der Anlage mehr; eine Box vor
+ * Portal „Womit laden“ je Wallbox und keine Vorgabe der Anlage mehr; eine Box vor
  * dem Fix leitete `surplusActive` aber allein aus dieser (leeren) Vorgabe ab
  * und meldete `false`, während sie ein Auto auf „Nur Sonne“ ohne Sonne bei
  * 0 kW hielt - „Schnell“ war genau dort grau, wo es helfen sollte. Das Echo je
- * Säule (Konzept k1 Regel 4) nennt die Bahn, die die Box wirklich fährt, und
+ * Wallbox (Konzept k1 Regel 4) nennt die Bahn, die die Box wirklich fährt, und
  * gilt damit auch für die Boxen im Feld.
  *
- * Eine Säule auf `schnell` ist ausgenommen, auch wenn eine Nachbarsäule die
+ * Eine Wallbox auf `schnell` ist ausgenommen, auch wenn eine Nachbarwallbox die
  * Bahn des Standorts aufspannt (`lastmgmt.splitExempt`). Ohne Echo (ältere Box)
  * bleibt nur der Block der Anlage.
  */
@@ -1608,11 +1825,11 @@ export function ausfallSchutz(budget: ChargingBudget | null): string[] {
   steps.push(
     per == null || per <= 0
       ? text(budget.safeDefaultNote) ??
-          'Jede Säule hat ein eigenes Sicherheitsprofil gespeichert. VoltPilot hinterlegt es beim Verbinden.'
-      : `Jede Säule hat ein eigenes Sicherheitsprofil gespeichert: höchstens ${KW(per)} je Stecker. VoltPilot hat es beim Verbinden hinterlegt und die Säule hat es bestätigt.`,
+          'Jede Wallbox hat ein eigenes Sicherheitsprofil gespeichert. VoltPilot hinterlegt es beim Verbinden.'
+      : `Jede Wallbox hat ein eigenes Sicherheitsprofil gespeichert: höchstens ${KW(per)} je Stecker. VoltPilot hat es beim Verbinden hinterlegt und die Wallbox hat es bestätigt.`,
   );
   steps.push(
-    'Jedes Limit von VoltPilot läuft nach 2 Minuten von selbst ab. Bleibt die Box still, fällt die Säule automatisch auf ihr Sicherheitsprofil zurück - dafür muss nichts funktionieren, das ist in der Säule eingebaut.',
+    'Jedes Limit von VoltPilot läuft nach 2 Minuten von selbst ab. Bleibt die Box still, fällt die Wallbox automatisch auf ihr Sicherheitsprofil zurück - dafür muss nichts funktionieren, das ist in der Wallbox eingebaut.',
   );
   const sum = failsafeSum(budget);
   if (sum) steps.push(`Laden geht weiter, nur langsamer. Ihr Anschluss bleibt auch im schlimmsten Fall geschützt: ${sum}`);
@@ -1635,12 +1852,12 @@ export function failsafeSum(budget: ChargingBudget | null): string | null {
 }
 
 // ---------------------------------------------------------------------------
-// Säule anbinden (Mockups Fläche 3)
+// Wallbox anbinden (Mockups Fläche 3)
 // ---------------------------------------------------------------------------
 
 /**
  * Der EINE Satz, der die gewohnte Richtung umdreht - er steht überall dort, wo
- * eine Säule GESUCHT wird, und führt in den Assistenten.
+ * eine Wallbox GESUCHT wird, und führt in den Assistenten.
  *
  * ⚠ Seit Geräteseiten Stufe 3 (E1) sind aus den drei erklärenden Sätzen ein
  * ASSISTENT geworden (`ladesaeuleAnbinden.ts`): er nennt die konkrete Adresse
@@ -1649,11 +1866,11 @@ export function failsafeSum(budget: ChargingBudget | null): string | null {
  * Adresse wird nie erfunden, sondern nur weitergereicht.
  */
 export const ANBINDEN_EINSTIEG =
-  'Ladesäulen verbinden sich selbst: Sie tragen in der Säule die Adresse Ihrer Box und eine Kennung ein.';
+  'Wallboxen verbinden sich selbst: Sie tragen in der Wallbox die Adresse Ihrer Box und eine Kennung ein.';
 
 /** Nur eine eingetragene Kennung wird zugelassen - die Zusage als Satz. */
 export const ANBINDEN_ALLOWLIST =
-  'VoltPilot nimmt nur Ladesäulen mit eingetragener Kennung an.';
+  'VoltPilot nimmt nur Wallboxen mit eingetragener Kennung an.';
 
 // ---------------------------------------------------------------------------
 // Der Aktivieren-Dialog (Anschlussgrenze)
@@ -1666,8 +1883,8 @@ export function aktivierenFolgen(gridLimitKw: number | null): string[] {
       ? 'VoltPilot verteilt ab sofort die verfügbare Leistung Ihres Netzanschlusses auf die ladenden Fahrzeuge.'
       : `VoltPilot rechnet ab sofort mit einer Anschlussgrenze von ${KW(gridLimitKw)} und verteilt die verfügbare Leistung auf die ladenden Fahrzeuge.`,
     'Was Gebäude und Anlage gerade ziehen, wird laufend abgezogen - Ihr Anschluss bleibt geschützt.',
-    'Der Ausfall-Schutz Ihrer Säulen gilt unverändert weiter: er ist in der Säule gespeichert und wirkt auch, wenn VoltPilot still bleibt.',
-    'Sie können die Grenze jederzeit ändern; sie gilt für alle Säulen dieser Anlage.',
+    'Der Ausfall-Schutz Ihrer Wallboxen gilt unverändert weiter: er ist in der Wallbox gespeichert und wirkt auch, wenn VoltPilot still bleibt.',
+    'Sie können die Grenze jederzeit ändern; sie gilt für alle Wallboxen dieser Anlage.',
   ];
   return folgen;
 }
@@ -1706,7 +1923,7 @@ function clock(iso: string): string {
 
 /**
  * „09:12" am selben Tag, sonst „28.09. 09:12" - eine Uhrzeit ohne Datum
- * behauptete über eine Säule, die seit gestern schweigt, sie sei heute noch
+ * behauptete über eine Wallbox, die seit gestern schweigt, sie sei heute noch
  * da gewesen (Audit W-12).
  */
 export function zeitpunktKurz(iso: string, nowMs?: number): string {

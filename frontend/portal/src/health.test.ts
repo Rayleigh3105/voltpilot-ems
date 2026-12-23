@@ -328,6 +328,8 @@ describe('zustandView — leise wenn gesund, laut nur mit Befund', () => {
     expect(v.toneWord).toBe('Warnung');
     expect(v.findings[0]).toEqual({
       key: 'device',
+      id: 'device',
+      href: null,
       state: 'warn',
       text: 'Gerät: meldet sich nicht',
       lever: { sub: 'modell', label: 'Aufbau' },
@@ -353,6 +355,8 @@ describe('zustandView — leise wenn gesund, laut nur mit Befund', () => {
     expect(v.findings).toEqual([
       {
         key: 'control',
+        id: 'control',
+        href: null,
         state: 'off',
         text: 'Steuerung: noch nicht freigegeben',
         lever: { sub: 'steuerung', label: 'Steuerung' },

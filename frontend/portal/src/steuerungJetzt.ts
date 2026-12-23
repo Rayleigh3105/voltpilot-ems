@@ -461,7 +461,7 @@ export const LADEPUNKT_BANNER_ID = '__ladepunkt__';
 
 /**
  * Der Name eines Ladepunkts in der Jetzt-Zone (Konzept §6.2, Mockup 375):
- * „Wallbox Garage" bei genau einem Stecker, sonst „Säule Hof Nord · Stecker A".
+ * „Wallbox Garage" bei genau einem Stecker, sonst „Wallbox Hof Nord · Stecker A".
  *
  * ⚠ Der Stecker wird nur genannt, wo er UNTERSCHEIDET. „Wallbox Garage ·
  * Stecker A" über der einzigen Buchse einer Wallbox ist Technik, die der Kunde
@@ -495,7 +495,7 @@ export function ladepunktName(c: ChargePoint, connectorId: number): string {
  * Stecker nur `boost: true|false`, kein Ende. „noch 1:12 h" wäre erfunden —
  * stattdessen steht dort, was wirklich gilt („endet beim Abstecken").
  *
- * Eine GETRENNTE Säule liefert keine Zeilen (`ladevorgangRows` überspringt
+ * Eine GETRENNTE Wallbox liefert keine Zeilen (`ladevorgangRows` überspringt
  * sie): was sie tut, wissen wir gerade nicht, und ihr Zustand steht auf ihrer
  * Komponenten-Karte.
  */
@@ -512,7 +512,7 @@ export function ladepunktZeilen(
   const chargers = charging?.chargers ?? [];
   if (chargers.length === 0) return { zeilen: [], weitere: null };
   const budget = charging?.budget ?? null;
-  // ⚠ Gezählt wird, was WIRKLICH Zeilen ergibt: eine getrennte Säule steht
+  // ⚠ Gezählt wird, was WIRKLICH Zeilen ergibt: eine getrennte Wallbox steht
   // ohnehin nicht da, sie darf die Liste also auch nicht einklappen.
   const verbunden = chargers.filter((c) => c.connected);
   const alleZeigen = verbunden.length <= LADEPUNKTE_ALLE_BIS;
@@ -526,7 +526,7 @@ export function ladepunktZeilen(
       continue;
     }
     const quelleText = steuerart?.(c.entityId) ?? null;
-    // ⚠ Regelt VoltPilot diese Säule gar nicht (Box nicht freigegeben, Säule
+    // ⚠ Regelt VoltPilot diese Wallbox gar nicht (Box nicht freigegeben, Wallbox
     // nimmt keine Grenzen an), bewirkt kein Eingriff etwas - der Schalter
     // weicht dem Grund (Audit W-01/W-05). Nur der Rückweg eines schon
     // laufenden Eingriffs bleibt.
@@ -587,7 +587,7 @@ export function ladepunktZeilen(
 }
 
 /**
- * „lädt 7,4 kW" — die Zahl nur, wo die Säule sie FRISCH gemeldet hat.
+ * „lädt 7,4 kW" — die Zahl nur, wo die Wallbox sie FRISCH gemeldet hat.
  *
  * ⚠ Der Wert kommt aus `aktuelleLeistung`, nie aus `row.powerKw`: das Feld
  * trägt den ROHEN Messwert, und ein veralteter darf nie als aktuell lesen.
@@ -598,7 +598,7 @@ export function ladepunktZeilen(
  */
 function ladepunktZustand(row: LadevorgangRow, kw: number | null): string {
   // ⚠ Eine von HAND pausierte Ladung sagt genau das - nicht das OCPP-Wort der
-  // Säule („eingesteckt · wartet"), das wie ein Leistungsmangel läse. Den
+  // Wallbox („eingesteckt · wartet"), das wie ein Leistungsmangel läse. Den
   // Urheber nennt die Zeile daneben als Quelle („pausiert · Handeingriff").
   if (row.handeingriff) return 'pausiert';
   const basis = row.boost ? row.basisWort : row.word;

@@ -52,6 +52,7 @@ import {
   connectorName,
   aktuelleLeistung,
   ladeZustand,
+  wallboxAnbindung,
   type ChargePoint,
   type LadeZustandKind,
 } from './ladepunkte';
@@ -216,7 +217,7 @@ export interface VerbrauchKomposition {
   subLine: string | null;
   /** Σ kW der ladenden Stecker HINTER dem Hausanschluss (der Laden-Knoten). */
   ladenKw: number | null;
-  /** Zahl der Ladepunkte (Säulen), egal ob sie gerade laden. */
+  /** Zahl der Ladepunkte (Wallboxen), egal ob sie gerade laden. */
   ladepunktCount: number;
   /** Der jüngste Bezugszeitpunkt der Teile - die Grundlage von „Stand: HH:MM". */
   asOf: string | null;
@@ -249,7 +250,7 @@ export function gruppeFuerTyp(entityType: string | null | undefined): VerbrauchG
 
 export interface VerbrauchInput {
   topology: SiteTopology | null | undefined;
-  /** Die Ladesäulen aus `GET /sites/{id}/chargers`. */
+  /** Die Wallboxen aus `GET /sites/{id}/chargers`. */
   chargers?: ChargePoint[] | null;
   /** Der gemeldete Laufzeit-Zustand steuerbarer Verbraucher (ohne Messung). */
   consumerStatus?: ConsumerRuntimeStatus[] | null;
@@ -372,7 +373,7 @@ export function verbrauchKomposition(input: VerbrauchInput): VerbrauchKompositio
    * Quelle, aus der der Server die Topologie-Rolle `charging-own` auflöst.
    * `null` heisst „eine ältere Box meldet es nicht" und wird als `haus`
    * gelesen: die sichere Richtung, denn so rechnet auch das Budget-Gesetz der
-   * Box. Eine Anlage ohne eine einzige `eigen`-Säule bekommt eine leere Menge
+   * Box. Eine Anlage ohne eine einzige `eigen`-Wallbox bekommt eine leere Menge
    * und ist damit zeichengleich zu vorher.
    */
   const eigeneKeys = new Set<string>();
@@ -385,25 +386,25 @@ export function verbrauchKomposition(input: VerbrauchInput): VerbrauchKompositio
     // Der Anschlusspunkt gilt der SÄULE, nicht dem einzelnen Stecker - beide
     // Zweige unten schreiben deshalb denselben Schlüssel in `eigeneKeys`.
     const eigen = c.connection === 'eigen';
-    // Eine Säule ohne gemeldeten Stecker ist trotzdem ein Ladepunkt - sie
+    // Eine Wallbox ohne gemeldeten Stecker ist trotzdem ein Ladepunkt - sie
     // bekommt eine Zeile mit ihrem eigenen Zustand, statt zu verschwinden.
     if (cons.length === 0) {
-      // Eine Säule, die noch keinen Stecker gemeldet hat, ist trotzdem ein
+      // Eine Wallbox, die noch keinen Stecker gemeldet hat, ist trotzdem ein
       // Ladepunkt - sie bekommt ihre Zeile mit dem EINZIGEN, was belegt ist:
       // ob sie verbunden ist. „Kein Auto eingesteckt" wäre hier eine
       // Behauptung über einen Stecker, den niemand gemeldet hat.
-      const seen = c.connected ? null : zuletzt(c.lastSeen);
+      const seen = c.connected ? null : wallboxAnbindung(c, null, input.nowMs).seitText;
       teile.push({
         key: `cp:${c.chargePointId}`,
         label: chargerName(c),
         kw: null,
-        word: c.connected ? 'Noch kein Stecker gemeldet' : 'Säule getrennt',
+        word: c.connected ? 'Noch kein Stecker gemeldet' : 'nicht verbunden',
         note: seen,
         health: c.connected ? 'ok' : c.lastSeen ? 'stale' : 'never',
         aktiv: false,
         // Ohne gemeldeten Stecker kann der Register-Lesepfad gar nichts
         // liefern (seine Proben tragen eine Stecker-Nummer) - der
-        // Entitäts-Zähler der Säule ist hier die einzige Quelle (Phase 1 / E1).
+        // Entitäts-Zähler der Wallbox ist hier die einzige Quelle (Phase 1 / E1).
         todayKwh:
           today[`cp:${c.chargePointId}`] ??
           (c.entityId ? (today[`e:${c.entityId}`] ?? null) : null),
@@ -420,17 +421,17 @@ export function verbrauchKomposition(input: VerbrauchInput): VerbrauchKompositio
       const z = ladeZustand(con, c, input.nowMs);
       const laedt = LAEDT.has(z.kind);
       // ⚠ Der Messwert gehört NUR einem wirklich ladenden Stecker: eine
-      // stehengebliebene Zahl an einer wartenden Säule wäre eine Behauptung
+      // stehengebliebene Zahl an einer wartenden Wallbox wäre eine Behauptung
       // über Energie, die gerade nicht fliesst.
       //
-      // ⚠ Und seit Phase 1 / E2 auch nur einem FRISCHEN: hat die Säule zu
+      // ⚠ Und seit Phase 1 / E2 auch nur einem FRISCHEN: hat die Wallbox zu
       // messen aufgehört, ist `z.kind` ohnehin `laedt_ohne_messung` - die
       // Zeile bleibt AKTIV (der Rest wird dadurch ehrlich unbestimmbar), aber
       // die veraltete Zahl geht in keine Summe ein.
       const kw = z.kind === 'laedt' ? aktuelleLeistung(con, input.nowMs) : null;
       if (laedt) ladendeStecker += 1;
       // ⚠ `ladenKw` und der Halbsatz „davon Laden" beschreiben einen TEIL DES
-      // HAUSES - eine Säule am eigenen Anschluss steckt nicht darin.
+      // HAUSES - eine Wallbox am eigenen Anschluss steckt nicht darin.
       if (kw != null && !eigen) ladenKw = round3((ladenKw ?? 0) + kw);
       const mehrere = cons.length > 1;
       const note = [z.reason, z.detail, con.sessionSince ? seit(con.sessionSince) : null]
@@ -449,9 +450,9 @@ export function verbrauchKomposition(input: VerbrauchInput): VerbrauchKompositio
         // Rest unbestimmbar, statt seine Leistung stillschweigend hineinzuziehen.
         aktiv: laedt,
         // ⚠ Der Register-Zuwachs JE STECKER gewinnt - nur er kennt den
-        // einzelnen Stecker. Seit Phase 1 / E1 fällt eine Säule, deren Register
+        // einzelnen Stecker. Seit Phase 1 / E1 fällt eine Wallbox, deren Register
         // nichts hergibt, auf ihren Entitäts-Zähler zurück - aber NUR bei EINEM
-        // Stecker: bei mehreren ist der Entitätswert die SUMME der Säule, und
+        // Stecker: bei mehreren ist der Entitätswert die SUMME der Wallbox, und
         // ihn auf einen Stecker zu schreiben wäre eine erfundene Aufteilung.
         todayKwh:
           today[`cp:${c.chargePointId}#${con.connectorId}`] ??
@@ -754,13 +755,6 @@ function laeuft(status: ConsumerRuntimeStatus | undefined): boolean {
   return s === 'running_forced' || s === 'running_optimized' || s === 'running_manual' || s === 'clamped';
 }
 
-/** „zuletzt 8:50" - null, wenn kein Zeitpunkt gemeldet wurde. */
-function zuletzt(iso: string | null | undefined): string | null {
-  if (!iso) return null;
-  const t = new Date(iso);
-  if (Number.isNaN(t.getTime())) return null;
-  return `zuletzt ${new Intl.DateTimeFormat('de-DE', { hour: '2-digit', minute: '2-digit' }).format(t)}`;
-}
 
 /** „seit 14:10" - leer, wenn der Zeitpunkt nicht lesbar ist. */
 function seit(iso: string): string {

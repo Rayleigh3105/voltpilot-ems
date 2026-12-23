@@ -1289,6 +1289,8 @@ function GeraetSeiteKern({
           settingsHref={hashForRoute(anlageRoute(site.id, 'laden'))}
           charger={wallbox}
           budget={wallbox ? budgetFuer(charging, wallbox) : charging?.budget ?? null}
+          charging={charging}
+          box={boxDevice ?? null}
           onRename={chargerRenameTarget ? () => {
             setEditNotice(null);
             setEditError(null);
