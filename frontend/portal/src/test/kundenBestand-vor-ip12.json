@@ -2236,6 +2236,20 @@
       "nachher": "96e11808c69da0b4d056eb8dda8756464a78c7e1da0105041887f76488b91241",
       "commit": "fm/vp-live-trotz-nachlieferung",
       "grund": "Live trotz Nachlieferung (vp-live-trotz-nachlieferung, E1 = A): derselbe Knopf mit derselben Wirkung; spricht die Lage der Anlage, trägt er zusätzlich die Klasse is-lage, damit ihr Wort auch am Telefon steht."
+    },
+    {
+      "datei": "components/LadesaeuleAnbinden.tsx",
+      "vorher": "bb0e74e8ee46d470a886791122699dcf6851cc22d5f4ff6aa4258caf9a27476f",
+      "nachher": "e53309a4aecdfbd354cc57be0e618881998a7ffcb07e4f3bbe0be86a2758b53c",
+      "commit": "6ea5f9fcbf64f1b91972d0601219c5a94ced9bab",
+      "grund": "Wallbox-Zustände (Glossar „Wallbox“, W-31: auf Haushaltsflächen „Wallbox“, nie „Säule“): dasselbe Namensfeld (value, placeholder, hint, onChange) heißt „Name der Wallbox (optional)“ statt „Name der Säule (optional)“."
+    },
+    {
+      "datei": "components/LadesaeuleAnbinden.tsx",
+      "vorher": "a4075925a3150394146ea450aaa394a44a2d2fbe4858f6d1b96a4ee6aafa57b0",
+      "nachher": "295d76f4c48a4f800ee7ef335566b986126700c6e616ce8e9caaab963cb2bac9",
+      "commit": "6ea5f9fcbf64f1b91972d0601219c5a94ced9bab",
+      "grund": "Wallbox-Zustände (Glossar „Wallbox“, W-31: auf Haushaltsflächen „Wallbox“, nie „Ladesäule“): derselbe Entfernen-Knopf (Klasse, disabled, onClick, Icon, Recht ladepunkt.anbinden) trägt das aria-label „Wallbox „…“ entfernen“ statt „Ladesäule „…“ entfernen“."
     }
   ],
   "assistentZusammenfuehrung": {
