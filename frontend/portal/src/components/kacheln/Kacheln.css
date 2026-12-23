@@ -284,30 +284,46 @@ button.vp-k-kopf:focus-visible {
 }
 .vp-k-minis {
   display: grid;
+  /* Die Spalte nie breiter als die Kachel: sonst zöge die Mindestbreite eines
+     überlangen Titelworts die Zeile über den Kachelrand. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 6px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
+/* Titel und Wert in einer Zeile, der Balken darunter. Der Titel ist nie
+   schmaler als sein längstes Wort (Mindestbreite eines Flex-Kinds); passt das
+   neben dem Wert nicht, rückt der Wert rechtsbündig in eine eigene Zeile.
+   Kein `overflow-wrap: anywhere` am Titel: es teilte am Telefon „Verbrauc|h“
+   und „Einspeisun|g“. 8 px Abstand, weil bei 390 px „Verbrauch“ und
+   „≈ 30,6 kWh“ (63,4 + 69,8 px) erst damit in 143 px nebeneinander passen. */
 .vp-k-mini {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 4px 10px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
   align-items: baseline;
   font-size: 0.8125rem;
 }
 .vp-k-mini > span:first-child {
-  /* Umbrechen statt unter die Zahl laufen: in einer schmalen Kachel (Sonne am
-     Telefon) überlappte „PV heute gemessen" sonst den Wert. */
+  /* Mehrere Wörter („PV heute gemessen“) brechen neben der Zahl um, statt sie
+     zu überdecken. `max-width` begrenzt die Mindestbreite: ein Wort, das
+     breiter ist als die ganze Zeile, bricht dann doch, statt überzustehen. */
+  flex: 1 1 0;
+  max-width: 100%;
   white-space: normal;
-  overflow-wrap: anywhere;
-  min-width: 0;
+  overflow-wrap: break-word;
   color: var(--vp-c-muted-fg, #475569);
 }
 .vp-k-mini > b {
+  margin-inline-start: auto;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+}
+/* Der Balken steht immer in einer eigenen Zeile unter Titel und Wert. */
+.vp-k-mini > .vp-k-spur {
+  flex: 0 0 100%;
 }
 /* Wörter statt Zahlen (Tätigkeiten des Plans) dürfen umbrechen. */
 .vp-k-mini > b.is-text {
@@ -321,7 +337,6 @@ button.vp-k-kopf:focus-visible {
   display: none;
 }
 .vp-k-spur {
-  grid-column: 1 / -1;
   display: block;
   height: 6px;
   overflow: hidden;

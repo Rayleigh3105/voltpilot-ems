@@ -26,7 +26,7 @@ Vite startet auf <http://localhost:5173>. API-/Keycloak-Adressen werden über `V
 
 Gezielte Browserfälle: `npm run test:e2e -- help.spec.ts`; weitere Fälle entsprechend auswählen. Browserabhängigkeiten einmalig mit `npx playwright install chromium webkit` installieren.
 
-`npm run test:layout` vermisst Cockpit und Fahrplan in Chromium und WebKit bei 1440 und 375 px (`e2e/layout-waechter.spec.ts`): Symbolgröße im Energiefluss, Überlauf, Leerraum, eine Legende unter dem Fahrplan-Bild, Seitenhöhe. Das Deploy-Gate führt ihn aus; startet auf dem Runner kein Browser, überspringt er mit Warnung.
+`npm run test:layout` vermisst Cockpit und Fahrplan in Chromium und WebKit bei 1440 und 375 px (`e2e/layout-waechter.spec.ts`): Symbolgröße im Energiefluss, Überlauf, Leerraum, ungeteilte Wörter in den Kachelzeilen (die Prognose-Kachel am Telefon auch bei 390 px), eine Legende unter dem Fahrplan-Bild, Seitenhöhe. Das Deploy-Gate führt ihn aus; startet auf dem Runner kein Browser, überspringt er mit Warnung.
 
 Bleibt ein e2e-Wirt leer (`#root` ohne Inhalt, im Trace `net::ERR_NETWORK_CHANGED`), hat Chromium Anfragen an den Entwicklungsserver abgebrochen, weil auf dem Rechner ein Docker-Container startete oder endete.
 Unter Linux lädt `playwright.config.ts` deshalb jedem Chromium `playwright.netlink-aus.c` vor (beim ersten Lauf mit `cc` übersetzt); fehlt der Übersetzer, warnt der Lauf und läuft ohne.

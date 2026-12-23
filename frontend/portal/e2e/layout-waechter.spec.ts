@@ -82,6 +82,77 @@ test('Cockpit: Energiefluss-Symbole bleiben Symbole, nichts ragt über den Rand'
   expect(await ueberlauf(page)).toBeLessThanOrEqual(0);
 });
 
+/** Je Kachelzeile (Titel, Wert, Balken): geteilte Wörter des Titels und die Lage von Titel und Wert. */
+const kachelZeilen = (page: Page) =>
+  page.locator('.vp-k-mini').evaluateAll((zeilen) =>
+    zeilen.map((li) => {
+      const titel = li.firstElementChild!;
+      const wert = li.querySelector('b')!;
+      // Ein Wort (bis zu einem Bindestrich) ist geteilt, wenn seine Zeichen auf zwei Zeilen stehen.
+      const geteilt: string[] = [];
+      for (const n of titel.childNodes) {
+        if (n.nodeType !== Node.TEXT_NODE) continue;
+        for (const m of (n.textContent ?? '').matchAll(/[^\s-]+-?/g)) {
+          const r = document.createRange();
+          r.setStart(n, m.index);
+          r.setEnd(n, m.index + m[0].length);
+          if (new Set([...r.getClientRects()].map((q) => Math.round(q.top))).size > 1) geteilt.push(m[0]);
+        }
+      }
+      const z = li.getBoundingClientRect();
+      const t = titel.getBoundingClientRect();
+      const w = wert.getBoundingClientRect();
+      return {
+        kachel: li.closest('.vp-k')?.querySelector('.vp-k-name')?.textContent ?? '',
+        titel: titel.textContent ?? '',
+        geteilt,
+        // Gleiche Schriftgröße: steht der Wert in der Zeile des Titels, liegt seine Mitte in dessen erster Zeile.
+        nebeneinander: w.top + w.height / 2 < t.top + w.height,
+        titelRechts: t.right,
+        wertLinks: w.left,
+        innen: t.left >= z.left - 0.5 && t.right <= z.right + 0.5 && w.left >= z.left - 0.5 && w.right <= z.right + 0.5,
+      };
+    }),
+  );
+
+/**
+ * Befund im Sichtvergleich am Telefon (23.12.2026): bei 390 px stand in der
+ * Prognose-Kachel „Verbrauc“ und darunter „h“ neben „≈ 30,6 kWh“ - der Spalte
+ * des Titels fehlten 0,2 px. Seither: „Verbrauch“ ungeteilt in derselben Zeile
+ * wie sein Wert, am Telefon bei 390 px wie am Rechner.
+ */
+test('Cockpit: „Verbrauch“ steht in der Prognose-Kachel ungeteilt neben seinem Wert', async ({ page }, testInfo) => {
+  if (testInfo.project.name.startsWith('mobile')) await page.setViewportSize({ width: 390, height: 844 });
+  await oeffnen(page, '/e2e/help.html?steuerung=abweichung#/anlage/help-site');
+  await page.locator('.vp-k-name', { hasText: 'Prognose' }).first().waitFor();
+
+  const zeile = (await kachelZeilen(page)).find((z) => z.kachel === 'Prognose' && z.titel === 'Verbrauch');
+  expect(zeile, 'die Prognose-Kachel hat eine Zeile „Verbrauch“').toBeDefined();
+  expect(zeile!.geteilt, '„Verbrauch“ auf zwei Zeilen geteilt').toEqual([]);
+  expect(zeile!.nebeneinander, 'der Wert steht neben „Verbrauch“, nicht darunter').toBe(true);
+  expect(zeile!.titelRechts, 'Titel und Wert überdecken sich').toBeLessThanOrEqual(zeile!.wertLinks);
+});
+
+/**
+ * Derselbe Befund in jeder Kachelzeile bei der Breite des Wächters (375 px am
+ * Telefon: dort brachen „Verbrauch“ und „Einspeisung“): kein Titel teilt ein
+ * Wort. Passt das längste Wort nicht neben den Wert, rückt der Wert darunter -
+ * Titel und Wert überdecken sich nie und bleiben in ihrer Kachel.
+ */
+test('Cockpit: kein Titel einer Kachelzeile teilt ein Wort oder liegt unter seinem Wert', async ({ page }) => {
+  await oeffnen(page, '/e2e/help.html?steuerung=abweichung#/anlage/help-site');
+  // Die Kacheln laden einzeln nach; gemessen wird erst, wenn beide Kacheln des Befunds stehen.
+  for (const name of ['Prognose', 'Netz heute']) await page.locator('.vp-k-name', { hasText: name }).first().waitFor();
+
+  const zeilen = await kachelZeilen(page);
+  expect(zeilen.length, 'das Cockpit zeigt Kachelzeilen').toBeGreaterThan(0);
+  for (const z of zeilen) {
+    expect(z.geteilt, `${z.kachel}: „${z.titel}“ teilt ein Wort`).toEqual([]);
+    expect(z.innen, `${z.kachel}: „${z.titel}“ ragt aus der Zeile`).toBe(true);
+    if (z.nebeneinander) expect(z.titelRechts, `${z.kachel}: „${z.titel}“ liegt unter dem Wert`).toBeLessThanOrEqual(z.wertLinks);
+  }
+});
+
 /**
  * Die Einführung der Tagesuhr startet beim ersten Besuch von selbst (E11) -
  * die Hilfe-Fixtures sind ein erster Besuch. Die Messungen gelten dem
