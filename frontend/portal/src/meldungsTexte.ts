@@ -156,6 +156,25 @@ export const WERTART_TEXTE: Record<string, WertartTexte> = {
       entwarnung_dauer: 'Die Unterbrechung dauerte {dauer}.',
     },
   },
+  "geraet.meldet_stoerung": {
+    zustandsworte: {
+      in_ordnung: 'meldet keine Störung',
+      stoerung: 'meldet eine Störung',
+    },
+    meldung: {
+      gilt_bei: {
+        zustaende: ['stoerung'],
+      },
+      titel: 'Ihr Wechselrichter meldet eine Störung',
+      lage: 'Ihr Wechselrichter meldet seit {beginn} selbst eine Störung. Was er meldet, steht auf der Geräteseite unter „Das Gerät meldet“.',
+      ursache: 'Der Wechselrichter überwacht sich und das Netz und meldet, wenn er etwas abgeschaltet oder begrenzt hat. Manche Meldungen verschwinden von selbst, etwa bei kurzen Netzschwankungen.',
+      was_tun: 'Öffnen Sie die Geräteseite und lesen Sie unter „Das Gerät meldet“ Ursache und nächsten Schritt. Kommt die Meldung immer wieder oder bleibt sie, rufen Sie Ihren Installationsbetrieb.',
+      push: 'Ihr Wechselrichter meldet seit {beginn} eine Störung.',
+      entwarnung_titel: 'Wechselrichter meldet keine Störung mehr',
+      entwarnung: 'Seit {ende} meldet der Wechselrichter keine Störung mehr.',
+      entwarnung_dauer: 'Die Meldung stand {dauer}.',
+    },
+  },
   "datenquelle.liefert_daten": {
     zustandsworte: {
       ok: 'liefert Daten',

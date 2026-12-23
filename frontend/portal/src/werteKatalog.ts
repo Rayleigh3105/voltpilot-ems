@@ -38,7 +38,8 @@ export type LeserArt =
   | 'erzeuger'
   | 'ladepunkt'
   | 'steuerlogik'
-  | 'direktvermarktung';
+  | 'direktvermarktung'
+  | 'geraet_meldet';
 
 /** Geschlossenes Vokabular der Bedingungsarten (§6.4). `periode` und `aenderung` (Scheibe 4) gelten
  * nur für periodische Einträge (an ihren `bedingungen`, nicht an der Leserart zu erkennen - Scheibe 5
@@ -113,6 +114,17 @@ export const WERTE_KATALOG: WerteKatalogEintrag[] = [
     zustaende: ['erreichbar', 'nicht_erreichbar'],
     bedingungen: ['zustand'],
     vorschlag: { dauer_s: 900, erholen_s: 300, schwere: 'warnung', ziel: ['nicht_erreichbar'] },
+  },
+  {
+    wertart: 'geraet.meldet_stoerung',
+    name: 'Gerät meldet Störung',
+    satzname: 'das Gerät',
+    bezug: 'anlage',
+    form: 'zustand',
+    leser: { art: 'geraet_meldet', feld: 'stoerung' },
+    recht: 'messwerte.ansehen',
+    zustaende: ['in_ordnung', 'stoerung'],
+    bedingungen: ['zustand'],
   },
   {
     wertart: 'datenquelle.liefert_daten',
