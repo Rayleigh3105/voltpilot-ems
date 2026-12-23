@@ -20,7 +20,7 @@ import org.springframework.stereotype.Repository;
 /**
  * Was ein Kunde heute wirklich nutzt und was davon ein Modul trägt (VOE-156, Teil umstellung). Alles aus den Daten,
  * nichts aus Angaben: ein Speicher unter Steuerung, eigene Überwachungen, Ladepunkte, laufende Direktvermarktung
- * und Erzeugersteuerung, Messstellen, aktive Regeln und Flows, laufende und scharfe Steuerlogik. Was die Basis des
+ * und Erzeugersteuerung, Lastspitzen, Messstellen, aktive Regeln und Flows, laufende und scharfe Steuerlogik. Was die Basis des
  * Kunden trägt (Heizstab und Wallbox im Zuhause, die zwei Störmeldungen, ab Werk gesäte Überwachungen), zählt nicht:
  * das endet nie.
  *
@@ -37,6 +37,7 @@ public class ModulNutzung {
     /** Die Kennungen sind der Vertrag mit dem Portal ({@code umstellungTexte.ts}); ein Test hält beide gleich. */
     public static final List<Nutzung> ARTEN = List.of(
             new Nutzung("speicher", "speicher-fahrplan"),
+            new Nutzung("lastspitzen", "lastspitzen"),
             new Nutzung("ueberwachungen", "alarme"),
             new Nutzung("ladepunkte", "ladepark"),
             new Nutzung("erzeuger", "erzeuger-vermarktung"),
@@ -47,6 +48,9 @@ public class ModulNutzung {
     /** Entitätstypen, deren Regeln ein anderes Ziel als "weitere Geräte" haben (siehe {@link ZielArt#ausEntitaetstyp}). */
     private static final String ANDERES_ZIEL_AUSGENOMMEN =
             "('wallbox', 'ev-charger', 'battery-hybrid', 'producer', 'anlagensteuerung', 'heating-rod')";
+
+    /** Wie {@link ZielArt#ausEntitaetstyp}: die Entitätstypen, die das Tor als Erzeugersteuerung sperrt. */
+    private static final String ERZEUGER_ZIEL = "('producer', 'anlagensteuerung')";
 
     /**
      * {@code ziel}: wohin aktive Regeln und Logiken des Kunden wirken - der Entitätstyp ihres Geräts, "heating-rod"
@@ -69,8 +73,14 @@ public class ModulNutzung {
               SELECT s.tenant_id, 'regel'
                 FROM steuerlogik s WHERE s.zustand IN ('mitlaufend', 'scharf') AND s.herkunft = 'regel')
             SELECT t.id AS tenant_id, t.segment,
-              EXISTS (SELECT 1 FROM device_battery_control x
-                       WHERE x.tenant_id = t.id AND x.control_enabled) AS speicher,
+              (EXISTS (SELECT 1 FROM device_battery_control x
+                        WHERE x.tenant_id = t.id AND x.control_enabled)
+               OR EXISTS (SELECT 1 FROM ziel z WHERE z.tenant_id = t.id AND z.entity_type = 'battery-hybrid')) AS speicher,
+              (t.segment <> 'B2C'
+               AND EXISTS (SELECT 1 FROM device_battery_control x
+                            WHERE x.tenant_id = t.id AND x.control_enabled)
+               AND EXISTS (SELECT 1 FROM site s WHERE s.tenant_id = t.id
+                            AND (s.leistungspreis_eur_kw IS NOT NULL OR s.peak_reserve_soc_pct IS NOT NULL))) AS lastspitzen,
               EXISTS (SELECT 1 FROM ueberwachung x
                        WHERE x.tenant_id = t.id AND x.aktiv AND x.herkunft IN ('eigen', 'vorschlag')) AS ueberwachungen,
               (t.segment <> 'B2C' AND (
@@ -85,7 +95,9 @@ public class ModulNutzung {
                OR EXISTS (SELECT 1 FROM koppelbild_freigabe x
                            WHERE x.tenant_id = t.id AND x.freigegeben_at IS NOT NULL AND x.widerrufen_at IS NULL)
                OR EXISTS (SELECT 1 FROM device_override x
-                           WHERE x.tenant_id = t.id AND x.kind = 'erzeugung_begrenzen' AND x.ends_at > now())) AS erzeuger,
+                           WHERE x.tenant_id = t.id AND x.kind = 'erzeugung_begrenzen'
+                             AND (x.ends_at IS NULL OR x.ends_at > now()))
+               OR EXISTS (SELECT 1 FROM ziel z WHERE z.tenant_id = t.id AND z.entity_type IN %2$s)) AS erzeuger,
               EXISTS (SELECT 1 FROM messstelle x
                        WHERE x.tenant_id = t.id AND x.archiviert_am IS NULL) AS messstellen,
               EXISTS (SELECT 1 FROM ziel z WHERE z.tenant_id = t.id
@@ -96,7 +108,7 @@ public class ModulNutzung {
                          AND COALESCE(s.herkunft, '') NOT IN ('regel', 'steuerart', 'heizstab')) AS steuerlogik
               FROM tenant t
              WHERE (to_jsonb(t) ->> 'beendet_am') IS NULL
-            """.formatted(ANDERES_ZIEL_AUSGENOMMEN);
+            """.formatted(ANDERES_ZIEL_AUSGENOMMEN, ERZEUGER_ZIEL);
 
     /** Die Flows, die das Tor an die Box lässt: aktiv, auf der Box, mit Artefakt. */
     private static final String FLOWS_SQL = """

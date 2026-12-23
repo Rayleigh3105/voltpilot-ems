@@ -38,7 +38,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
  * </ul>
  *
  * <p><b>Plattform-Routen</b>, die einen Kundenbereich im Pfad tragen ({@code /admin/tenants/{id}},
- * {@code /admin/sites/{siteId}}, {@code /admin/devices/{deviceId}}, {@code /admin/geraete/{ref}/...}):
+ * {@code /admin/sites/{siteId}}, {@code /admin/devices/{deviceId}}, {@code /admin/geraete/{ref}/...}, {@code /admin/modul-umstellung/kunden/{id}}):
  * jeder Schreibweg → 409, außer den Übergängen
  * selbst (beenden, wiederaufnehmen), dem Löschweg (bleibt in IP-16 unverändert; IP-18 verlangt dort „beendet" und die
  * abgelaufene Frist), dem Aufräumen nach dem Löschen, dem Sperren eines Kontos (schützt, ändert keine Daten) und den

@@ -390,11 +390,28 @@ class ModulUmstellungTest {
 
         Anlage spitzen = kunde("CI");
         flow(spitzen, "active", UUID.randomUUID(), "vp.strategy.peakshaving");
-        assertThat(nutzungVon(spitzen)).as("Lastspitzen hängen am Speicher-Fahrplan").containsExactly("speicher");
+        assertThat(nutzungVon(spitzen)).as("Lastspitzenkappung ist das Modul Lastspitzen, nicht der Speicher").containsExactly("lastspitzen");
 
         Anlage nichtAngeboten = kunde("CI");
         flow(nichtAngeboten, "active", UUID.randomUUID(), "vp.strategy.atypical-grid");
         assertThat(nutzungVon(nichtAngeboten)).containsExactly("regeln");
+    }
+
+    /** Quelle: Prüfung von VOE-168 (F12) - der Optimierer senkt die Bezugsspitze nur mit dem Modul Lastspitzen. */
+    @Test
+    void lastspitzenKappungIstEineEigeneNutzung() {
+        Anlage kappung = kunde("CI");
+        speicher(kappung, true);
+        root.update("UPDATE site SET leistungspreis_eur_kw = 9.5 WHERE id = ?", kappung.site());
+        assertThat(nutzungVon(kappung)).containsExactly("speicher", "lastspitzen");
+
+        Anlage ohneSpeicher = kunde("CI");
+        root.update("UPDATE site SET peak_reserve_soc_pct = 20 WHERE id = ?", ohneSpeicher.site());
+        assertThat(nutzungVon(ohneSpeicher)).as("ohne Speicher unter Steuerung senkt nichts die Spitze").isEmpty();
+
+        Anlage nurSpeicher = kunde("CI");
+        speicher(nurSpeicher, true);
+        assertThat(nutzungVon(nurSpeicher)).containsExactly("speicher");
     }
 
     @Test
@@ -423,6 +440,19 @@ class ModulUmstellungTest {
         Anlage begrenzt = kunde("CI");
         begrenzungVonHand(begrenzt, "2099-01-01T00:00:00Z");
         assertThat(nutzungVon(begrenzt)).containsExactly("erzeuger");
+
+        Anlage dauerhaft = kunde("CI");
+        begrenzungVonHand(dauerhaft, null);
+        assertThat(nutzungVon(dauerhaft)).as("eine Begrenzung ohne Ende steht, bis jemand sie löst").containsExactly("erzeuger");
+
+        Anlage erzeugerRegel = kunde("CI");
+        regel(erzeugerRegel, "anlagensteuerung", "active");
+        assertThat(nutzungVon(erzeugerRegel)).as("eine Regel auf die Anlagensteuerung sperrt das Tor als Erzeuger")
+                .containsExactly("erzeuger");
+
+        Anlage speicherRegel = kunde("CI");
+        regel(speicherRegel, "battery-hybrid", "active");
+        assertThat(nutzungVon(speicherRegel)).containsExactly("speicher");
 
         Anlage abgelaufen = kunde("CI");
         begrenzungVonHand(abgelaufen, "2026-01-01T00:00:00Z");

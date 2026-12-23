@@ -5,6 +5,7 @@
  */
 export const OHNE_BUCHUNG: Record<string, string> = {
   speicher: 'Speicher regelt sich selbst',
+  lastspitzen: 'Speicher senkt die Bezugsspitze nicht mehr',
   ueberwachungen: 'Eigene Alarme enden',
   ladepunkte: 'Laden ohne Plan, Grenze bleibt',
   erzeuger: 'Vermarktung endet, Erzeuger laufen weiter',

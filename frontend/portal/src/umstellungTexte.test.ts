@@ -15,7 +15,7 @@ describe('umstellungTexte', () => {
     const quelle = readFileSync(JAVA, 'utf8');
     const arten = [...quelle.matchAll(/new Nutzung\("([a-z]+)", "([a-z-]+)"\)/g)].map((m) => [m[1], m[2]]);
     expect(arten.map((a) => a[0])).toEqual([
-      'speicher', 'ueberwachungen', 'ladepunkte', 'erzeuger', 'messstellen', 'regeln', 'steuerlogik',
+      'speicher', 'lastspitzen', 'ueberwachungen', 'ladepunkte', 'erzeuger', 'messstellen', 'regeln', 'steuerlogik',
     ]);
     expect(Object.keys(OHNE_BUCHUNG).sort()).toEqual(arten.map((a) => a[0]).sort());
     for (const [, modulId] of arten) expect(modul(modulId)).toBeDefined();
