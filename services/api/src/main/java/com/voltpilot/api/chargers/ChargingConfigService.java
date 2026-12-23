@@ -966,24 +966,28 @@ public class ChargingConfigService {
                     "Die Kennung \"" + neu + "\" klopft gerade an keiner Box dieser Anlage an. Wenn die Wallbox "
                             + "sich neu meldet, erscheint sie wieder - dann übernehmen Sie sie.");
         }
-        List<UUID> komponenten = chargers.entityIdsOf(siteId, alt);
-        UUID komponente = komponenten.isEmpty() ? null : komponenten.get(0);
+        // Dieselben Regeln wie beim Anbinden (eine Box für Ladepunkte, Verbund, Schreibrecht der Box).
+        UUID zielBox = zielBoxFuerAnbinden(siteId, klopftAnBox);
+        // Nach einem Boxtausch hat die alte Kennung je Box eine Komponente: die der installierten Box, die Laden zeigt.
+        UUID komponente = chargers.entityIdAmInstalliertenBox(siteId, alt)
+                .orElseGet(() -> chargers.entityIdsOf(siteId, alt).stream().findFirst().orElse(null));
+        // Jede installierte Box, die die alte Kennung meldete, muss ihre Rücknahme hören, sonst meldet sie sie weiter.
+        Set<UUID> empfaenger = new java.util.LinkedHashSet<>(List.of(zielBox));
+        List<UUID> installiert = configs.deviceIds(siteId);
+        chargers.deviceIdsOf(siteId, alt).stream().filter(installiert::contains).forEach(empfaenger::add);
         configs.admitChargePoint(tenantId, siteId, neu, vorhanden.label(), vorhanden.ratedKw(),
                 vorhanden.connectors(), vorhanden.source(), vorhanden.minKw(), vorhanden.connection(), actor);
         configs.kennungUebernehmen(siteId, alt, neu, komponente);
         verdrahtungUmziehen(tenantId, siteId, alt, neu, actor);
         configs.removeChargePoint(siteId, alt, actor);
         chargers.deleteChargePoint(siteId, alt);
-        if (komponente != null) {
-            chargers.bindFreeEntity(siteId, neu, komponente);
-        }
         ChargingConfigDto saved = configs.forSite(siteId);
         Optional<Verteilung> jeBox = verteilung(siteId);
         if (jeBox.isPresent()) {
-            pushJeBox(tenantId, siteId, saved, jeBox.get(), jeBox(siteId, jeBox.get(), Map.entry(klopftAnBox, neu)),
-                    Set.of(klopftAnBox));
+            pushJeBox(tenantId, siteId, saved, jeBox.get(), jeBox(siteId, jeBox.get(), Map.entry(zielBox, neu)),
+                    empfaenger);
         } else {
-            push(tenantId, siteId, saved, List.of(klopftAnBox));
+            push(tenantId, siteId, saved, List.copyOf(empfaenger));
         }
         log.info("Wallbox {} der Anlage {} heißt jetzt {} (Komponente {})", alt, siteId, neu, komponente);
         return saved;
@@ -1006,7 +1010,8 @@ public class ChargingConfigService {
 
     /** Verdrahtung und Begrenzungen wechseln mit der Wallbox auf die neue Kennung; sonst bliebe sie unverdrahtet. */
     private void verdrahtungUmziehen(UUID tenantId, UUID siteId, String alt, String neu, String actor) {
-        ocppControlAendern(tenantId, siteId, actor, doc -> {
+        java.util.concurrent.atomic.AtomicBoolean zuVerschieben = new java.util.concurrent.atomic.AtomicBoolean();
+        boolean gespeichert = ocppControlAendern(tenantId, siteId, actor, doc -> {
             List<ObjectNode> elektrik = new ArrayList<>();
             for (JsonNode e : doc.path("electrical")) {
                 if (alt.equals(e.path("charge_point_id").asText())) {
@@ -1022,6 +1027,7 @@ public class ChargingConfigService {
             if (elektrik.isEmpty() && grenzen.isEmpty()) {
                 return false;
             }
+            zuVerschieben.set(true);
             OcppWiring.strip(doc, alt);
             if (!elektrik.isEmpty() && !OcppWiring.hasWiring(doc, neu)) {
                 OcppWiring.put(doc, neu, elektrik);
@@ -1029,6 +1035,11 @@ public class ChargingConfigService {
             grenzen.forEach(g -> doc.withArray("limits").add(g));
             return true;
         });
+        // Scheiterte das Speichern, bliebe die Wallbox ohne Verdrahtung: dann gilt die ganze Übernahme nicht.
+        if (zuVerschieben.get() && !gespeichert) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Die OCPP-Einstellungen wurden gleichzeitig geändert - bitte noch einmal übernehmen.");
+        }
     }
 
     /** Per Setter, damit Einzeltests den Dienst unverändert bauen. */

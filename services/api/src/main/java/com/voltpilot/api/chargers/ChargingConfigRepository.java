@@ -191,8 +191,10 @@ public class ChargingConfigRepository {
      */
     @Transactional
     public boolean removeChargePoint(UUID siteId, String chargePointId, String actor) {
-        return jdbc.update("UPDATE site_charge_point_allowlist SET removed_at = ?, removed_by = ? "
-                + "WHERE site_id = ? AND charge_point_id = ? AND removed_at IS NULL",
+        return jdbc.update("UPDATE site_charge_point_allowlist SET removed_at = ?, removed_by = ?, "
+                // Die Übernahme gilt für die Zeit der Zulassung: wer zurückgenommen und neu eingetragen wird, ist
+                // eine neue Wallbox und bindet nie an eine gelöschte Komponente.
+                + "uebernimmt_entity_id = NULL WHERE site_id = ? AND charge_point_id = ? AND removed_at IS NULL",
                 Timestamp.from(Instant.now()), actor, siteId, chargePointId) > 0;
     }
 

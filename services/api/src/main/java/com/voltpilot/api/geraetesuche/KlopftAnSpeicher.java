@@ -11,7 +11,8 @@ import org.springframework.stereotype.Component;
 
 /**
  * Die abgewiesenen Ladesäulen je Box, wie der letzte Herzschlag sie meldete ({@code docs/contracts/ocpp-klopft-an.md}):
- * gefüttert von {@code ChargerStatusListener}, gelesen von der Antwort der Gerätesuche ({@code ladesaeulenKlopfenAn}).
+ * gefüttert von {@code ChargerStatusListener}, gelesen von der Antwort der Gerätesuche ({@code ladesaeulenKlopfenAn}), von {@code GET /sites/{id}/chargers}, von der
+ * Meldung {@code wallbox_meldet_sich_nicht} und vom Schreibweg „Ja, übernehmen“.
  *
  * <p>Ein Spiegel im Speicher, keine Tabelle: das Feld ist Zustand, den die Box selbst 24 h hält und alle 15 s neu
  * sendet; jede Instanz der api hört jeden Herzschlag (N-facher Konsum je Replica), also sieht jede dasselbe. Nach

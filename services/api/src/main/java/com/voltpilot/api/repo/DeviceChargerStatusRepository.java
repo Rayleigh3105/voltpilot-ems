@@ -339,12 +339,6 @@ public class DeviceChargerStatusRepository {
         return out;
     }
 
-    /** Bindet eine noch freie Zeile dieser Kennung (jeder Box der Anlage) an die Komponente; true = gebunden. */
-    public boolean bindFreeEntity(UUID siteId, String chargePointId, UUID entityId) {
-        return jdbc.update("UPDATE device_charge_point SET entity_id = ? WHERE site_id = ? "
-                + "AND charge_point_id = ? AND entity_id IS NULL", entityId, siteId, chargePointId) > 0;
-    }
-
     /** Bindet eine Säule an die Komponente, die die Plattform für sie komponiert hat. */
     public void bindEntity(UUID deviceId, String chargePointId, UUID entityId) {
         jdbc.update("UPDATE device_charge_point SET entity_id = ? "
@@ -382,8 +376,21 @@ public class DeviceChargerStatusRepository {
      */
     public List<UUID> entityIdsOf(UUID siteId, String chargePointId) {
         return jdbc.query("SELECT DISTINCT entity_id FROM device_charge_point "
-                + "WHERE site_id = ? AND charge_point_id = ? AND entity_id IS NOT NULL",
+                + "WHERE site_id = ? AND charge_point_id = ? AND entity_id IS NOT NULL ORDER BY 1",
                 (rs, n) -> rs.getObject("entity_id", UUID.class), siteId, chargePointId);
+    }
+
+    /** Die Komponente der Zeile dieser Kennung an einer installierten Box (die, die Laden zeigt); sonst leer. */
+    public Optional<UUID> entityIdAmInstalliertenBox(UUID siteId, String chargePointId) {
+        return jdbc.query("SELECT s.entity_id FROM device_charge_point s WHERE s.site_id = ? AND s.charge_point_id = ? "
+                + "AND s.entity_id IS NOT NULL AND " + BOX_AKTIV + " ORDER BY s.reported_at DESC, s.device_id LIMIT 1",
+                (rs, n) -> rs.getObject(1, UUID.class), siteId, chargePointId).stream().findFirst();
+    }
+
+    /** Die Boxen, die diese Kennung gemeldet haben (auch ausgebaute): jede muss ihre Rücknahme hören. */
+    public List<UUID> deviceIdsOf(UUID siteId, String chargePointId) {
+        return jdbc.query("SELECT DISTINCT device_id FROM device_charge_point WHERE site_id = ? AND charge_point_id = ?",
+                (rs, n) -> rs.getObject(1, UUID.class), siteId, chargePointId);
     }
 
     /** Ob noch irgendeine gemeldete Säule (gleich welcher Box) diese Komponente trägt. */
@@ -450,12 +457,10 @@ public class DeviceChargerStatusRepository {
                 + "al.storage_release AS wunsch_storage_release "
                 + "FROM device_charge_point cp "
                 + "LEFT JOIN measurement_point mp ON mp.id = cp.entity_id "
-                // Der letzte Kontakt dieser WALLBOX: dieselbe Kennung an jeder Box der Anlage (auch einer
-                // ausgebauten) oder jede Kennung derselben Komponente (nach „Ja, übernehmen“).
+                // Der letzte Kontakt dieser WALLBOX: dieselbe Kennung an jeder Box der Anlage, auch einer ausgebauten.
                 + "LEFT JOIN LATERAL (SELECT x.last_seen, x.device_id FROM device_charge_point x "
                 + "WHERE x.site_id = cp.site_id AND x.last_seen IS NOT NULL "
-                + "AND (x.charge_point_id = cp.charge_point_id "
-                + "OR (cp.entity_id IS NOT NULL AND x.entity_id = cp.entity_id)) "
+                + "AND x.charge_point_id = cp.charge_point_id "
                 + "ORDER BY x.last_seen DESC LIMIT 1) kontakt ON TRUE "
                 + "LEFT JOIN device kd ON kd.id = kontakt.device_id "
                 // Die WAHL je Säule (Soll) neben dem ECHO der Box (Ist) - erst der

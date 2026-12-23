@@ -31691,7 +31691,7 @@ components:
               firstSeen: { type: string, format: date-time }
               lastSeen: { type: string, format: date-time }
               attempts: { type: integer }
-        lastContactAt: { type: string, format: date-time, nullable: true, description: "Der letzte Kontakt dieser Wallbox über alle Kennungen (nach „Ja, übernehmen“) und alle Boxen der Anlage, auch ausgebaute. null = nie gesehen." }
+        lastContactAt: { type: string, format: date-time, nullable: true, description: "Der letzte Kontakt dieser Wallbox (dieselbe Kennung) an allen Boxen der Anlage, auch ausgebauten. null = nie gesehen." }
         lastContactDeviceId: { type: string, format: uuid, nullable: true, description: "Die Box, der sie sich zuletzt meldete." }
         boxSwapAt: { type: string, format: date-time, nullable: true, description: "Wann diese Box ausgebaut wurde, wenn das nach dem letzten Kontakt war: die Wallbox kennt die neue Box noch nicht." }
     ChargeConnector:

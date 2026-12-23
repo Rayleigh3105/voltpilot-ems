@@ -179,34 +179,58 @@ class WallboxZustaendeTest {
     void meldungUrteiltJeWallboxUndEineNieGeseheneSchweigtDieAnderenNicht() {
         Welt w = welt();
         Instant lange = Instant.now().minus(Duration.ofHours(5)).truncatedTo(java.time.temporal.ChronoUnit.SECONDS);
+        // Alte Box: WB-ALT meldete sich zuletzt vor fünf Stunden bei ihr.
+        herzschlag(w, w.box(), block(Instant.now(), """
+                {"id":"WB-ALT","connected":false,"ready":false,"last_seen":"%s","connectors":[]}""".formatted(lange), null));
+        TenantContext.set(w.mandant());
         Instant tausch = lange.plus(Duration.ofHours(1));
-        // Alte Box (ausgebaut): WB-ALT sprach zuletzt vor 5 Stunden mit ihr.
-        station(w, w.box(), "WB-ALT", lange);
         root.update("UPDATE device SET status = 'ausgebaut', ausgebaut_am = ? WHERE id = ?",
                 java.sql.Timestamp.from(tausch), w.box());
         UUID neueBox = box(w, "neu");
 
-        // Nur eine nie gesehene Wallbox: unbekannt, nie „nicht erreichbar“.
-        station(w, neueBox, "WB-LEER", null);
-        assertThat(wallboxMeldung(w).bekannt()).isFalse();
-
-        // Dieselbe Wallbox ist an der neuen Box eingetragen, aber nie gesehen - sie war schon einmal da.
-        station(w, neueBox, "WB-ALT", null);
+        // Die neue Box trägt WB-ALT ein, sah sie aber nie; daneben steht eine nie gesehene WB-LEER.
+        herzschlag(w, neueBox, block(Instant.now(), """
+                {"id":"WB-ALT","connected":false,"ready":false,"connectors":[]},
+                {"id":"WB-LEER","connected":false,"ready":false,"connectors":[]}""", null));
         WerteLeser.Lesung l = wallboxMeldung(w);
-        assertThat(l.bekannt()).as("die nie gesehene WB-LEER schweigt WB-ALT nicht mehr").isTrue();
+        assertThat(l.bekannt()).as("die nie gesehene WB-LEER schweigt WB-ALT nicht").isTrue();
         assertThat(l.zustandswort()).isEqualTo(LadepunktWerteLeser.NICHT_ERREICHBAR);
         assertThat(l.messzeit()).isEqualTo(lange);
         assertThat(l.text()).contains("WB-ALT").contains("kennt die neue Box noch nicht")
                 .contains("Adresse der neuen Box");
         assertThat(l.text()).doesNotContain("WB-LEER");
 
-        // Eine frische Wallbox daneben ändert das Urteil über die stumme nicht.
-        station(w, neueBox, "WB-FRISCH", Instant.now());
-        assertThat(wallboxMeldung(w).zustandswort()).isEqualTo(LadepunktWerteLeser.NICHT_ERREICHBAR);
-
-        // Meldet sich WB-ALT wieder: erreichbar.
-        station(w, neueBox, "WB-ALT", Instant.now());
+        // Meldet sich WB-ALT an der neuen Box wieder: erreichbar, WB-LEER bleibt unbekannt.
+        herzschlag(w, neueBox, block(Instant.now(), """
+                {"id":"WB-ALT","connected":true,"ready":true,"last_seen":"%s","connectors":[]},
+                {"id":"WB-LEER","connected":false,"ready":false,"connectors":[]}""".formatted(Instant.now()), null));
         assertThat(wallboxMeldung(w).zustandswort()).isEqualTo(LadepunktWerteLeser.ERREICHBAR);
+    }
+
+    @Test
+    void nachDerUebernahmeMeldetDieAlteKennungNichtAlsAusgefallen() {
+        Welt w = welt();
+        TenantContext.set(w.mandant());
+        service.admit(w.site(), "WB-ALT", "Garage", 11.0, 1, "nur_sonne", null, "haus", w.box(),
+                new OcppWiring.Spec(List.of(1, 2, 3), 230.0, 16.0), "t");
+        Instant lange = Instant.now().minus(Duration.ofHours(5)).truncatedTo(java.time.temporal.ChronoUnit.SECONDS);
+        herzschlag(w, w.box(), block(Instant.now(), """
+                {"id":"WB-ALT","connected":false,"ready":false,"last_seen":"%s","connectors":[]}""".formatted(lange),
+                "{\"id\":\"WB-NEU\",\"first_seen\":\"" + lange + "\",\"last_seen\":\"" + Instant.now()
+                        + "\",\"attempts\":3}"));
+        WerteLeser.Lesung vorher = wallboxMeldung(w);
+        assertThat(vorher.zustandswort()).isEqualTo(LadepunktWerteLeser.NICHT_ERREICHBAR);
+        assertThat(vorher.text()).contains("klopft mit der Kennung WB-NEU an");
+
+        TenantContext.set(w.mandant());
+        service.kennungUebernehmen(w.site(), "WB-ALT", "WB-NEU", "t");
+        herzschlag(w, w.box(), block(Instant.now(), """
+                {"id":"WB-NEU","connected":true,"ready":true,"last_seen":"%s","connectors":[]}""".formatted(Instant.now()),
+                null));
+
+        WerteLeser.Lesung nachher = wallboxMeldung(w);
+        assertThat(nachher.zustandswort()).as("die alte Kennung ist gestrichen und zählt nicht mehr")
+                .isEqualTo(LadepunktWerteLeser.ERREICHBAR);
     }
 
     // ------------------------------------------------------------------ (3) „Ja, übernehmen“
@@ -295,13 +319,6 @@ class WallboxZustaendeTest {
         root.update("INSERT INTO device (id, tenant_id, site_id, external_ref, status) VALUES (?, ?, ?, ?, 'claimed')",
                 box, w.mandant(), w.site(), "edge-wallbox-" + name + "-" + NR.incrementAndGet());
         return box;
-    }
-
-    private void station(Welt w, UUID box, String id, Instant lastSeen) {
-        root.update("INSERT INTO ocpp_station (device_id, charge_point_id, tenant_id, site_id, last_seen, updated_at) "
-                + "VALUES (?, ?, ?, ?, ?, now()) ON CONFLICT (device_id, charge_point_id) "
-                + "DO UPDATE SET last_seen = EXCLUDED.last_seen",
-                box, id, w.mandant(), w.site(), lastSeen == null ? null : java.sql.Timestamp.from(lastSeen));
     }
 
     private WerteLeser.Lesung wallboxMeldung(Welt w) {

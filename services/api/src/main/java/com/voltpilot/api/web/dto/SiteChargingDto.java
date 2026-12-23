@@ -139,8 +139,9 @@ public record SiteChargingDto(ChargingBudgetDto budget, List<ChargePointDto> cha
             List<KlopftAnDto> rejected,
             /*
              * lastContactAt / lastContactDeviceId = der letzte Kontakt dieser
-             * Wallbox ueber ALLE Kennungen (Uebernahme) und Boxen der Anlage
-             * und die Box, der sie sich zuletzt meldete; null = nie gesehen.
+             * Wallbox (dieselbe Kennung) an ALLEN Boxen der Anlage, auch
+             * ausgebauten, und die Box, der sie sich zuletzt meldete;
+             * null = nie gesehen.
              * boxSwapAt = wann diese Box ausgebaut wurde, wenn das nach diesem
              * Kontakt war - die Wallbox kennt dann die neue Box nicht.
              */

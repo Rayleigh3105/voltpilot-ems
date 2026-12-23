@@ -1,7 +1,11 @@
 package com.voltpilot.api.ueberwachung;
 
+import com.voltpilot.api.geraetesuche.KlopftAn;
+import com.voltpilot.api.geraetesuche.KlopftAnSpeicher;
 import com.voltpilot.api.history.HistoryRange;
 import com.voltpilot.api.ocpp.OcppRepository;
+import com.voltpilot.api.repo.DeviceChargerStatusRepository;
+import com.voltpilot.api.web.dto.SiteChargingDto;
 import com.voltpilot.api.verbraucher.SteuerartProjektion;
 import com.voltpilot.api.verbraucher.VerbraucherService;
 import com.voltpilot.api.web.dto.OcppDto;
@@ -12,7 +16,6 @@ import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeParseException;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 import org.springframework.stereotype.Component;
 
@@ -25,8 +28,10 @@ import org.springframework.stereotype.Component;
  * (der auffälligste Zustand gewinnt, dasselbe Vorbild wie {@code ErzeugerWerteLeser#zusammen}).
  *
  * <p>Liest GENAU die Flächen, die auch das Portal zeigt: {@link OcppRepository#stations} für den
- * Verbindungs- und Stecker-Zustand (wie {@code api.siteChargers}), {@link VerbraucherService#forSite}
- * für die Steuerart samt Ladeziel (wie {@code api.siteVerbraucher}) - nie eine eigene Abfrage.
+ * Stecker-Zustand, {@link VerbraucherService#forSite} für die Steuerart samt Ladeziel (wie
+ * {@code api.siteVerbraucher}) und für {@code wallbox_meldet_sich_nicht} die Zeilen von
+ * {@link DeviceChargerStatusRepository#forSite} (wie {@code api.siteChargers}): nur sie führen jede Wallbox, die
+ * die Box meldet, auch eine, die sich an dieser Box noch nie meldete - nie eine eigene Abfrage.
  *
  * <p><b>{@code ziel_wird_knapp} ist eine bewusst EINFACHE Annäherung, keine Simulation</b>
  * (Konzept §9 "Offene Annahmen"): die volle Vorschau-Rechnung des Portals (`ladeVorschau.ts`,
@@ -64,10 +69,15 @@ public class LadepunktWerteLeser implements WerteLeser {
 
     private final OcppRepository ocpp;
     private final VerbraucherService verbraucher;
+    private final DeviceChargerStatusRepository chargers;
+    private final KlopftAnSpeicher klopftAn;
 
-    public LadepunktWerteLeser(OcppRepository ocpp, VerbraucherService verbraucher) {
+    public LadepunktWerteLeser(OcppRepository ocpp, VerbraucherService verbraucher,
+            DeviceChargerStatusRepository chargers, KlopftAnSpeicher klopftAn) {
         this.ocpp = ocpp;
         this.verbraucher = verbraucher;
+        this.chargers = chargers;
+        this.klopftAn = klopftAn;
     }
 
     /** Hat die Anlage mindestens eine Ladesäule (Grundlage der Aussaat ab Werk)? */
@@ -81,12 +91,14 @@ public class LadepunktWerteLeser implements WerteLeser {
             return Lesung.unbekannt();
         }
         String feld = eintrag.leser().feld();
+        if (FELD_WALLBOX_MELDET_SICH_NICHT.equals(feld)) {
+            return wallboxMeldetSichNicht(bezug.id(), jetzt);
+        }
         List<OcppDto.Station> stationen = ocpp.stations(bezug.id());
         if (stationen.isEmpty()) {
             return Lesung.unbekannt();
         }
         return switch (feld) {
-            case FELD_WALLBOX_MELDET_SICH_NICHT -> wallboxMeldetSichNicht(bezug.id(), stationen, jetzt);
             case FELD_AUTO_ANGESTECKT -> autoAngesteckt(stationen);
             case FELD_LADUNG_FERTIG -> ladungFertig(stationen);
             case FELD_ZIEL_WIRD_KNAPP -> zielWirdKnapp(bezug.id(), stationen, jetzt);
@@ -96,57 +108,67 @@ public class LadepunktWerteLeser implements WerteLeser {
 
     /**
      * Jede Wallbox für sich (VOE-261): ein Urteil über die, die sich schon einmal an dieser Anlage meldete - an
-     * irgendeiner Box oder unter einer anderen Kennung. Eine Wallbox, die sich nirgends je meldete, bleibt
-     * unbekannt und schweigt die anderen nicht mehr; ist keine einzige urteilbar, ist das Ganze unbekannt.
-     * Der schlechteste Fall gewinnt, dieselbe Toleranz wie {@code box.erreichbar}.
+     * irgendeiner Box, auch einer ausgebauten. Eine Wallbox, die sich nirgends je meldete, bleibt unbekannt und
+     * schweigt die anderen nicht mehr; ist keine einzige urteilbar, ist das Ganze unbekannt. Der schlechteste Fall
+     * gewinnt, dieselbe Toleranz wie {@code box.erreichbar}. Die Wallboxen kommen aus den Zeilen, die die
+     * installierten Boxen melden: eine zurückgenommene oder übernommene Kennung steht dort nicht mehr.
      */
-    private Lesung wallboxMeldetSichNicht(UUID anlageId, List<OcppDto.Station> stationen, Instant jetzt) {
-        Map<String, OcppRepository.LetzterKontakt> kontakte = ocpp.letzteKontakte(anlageId);
-        Map<String, String> namen = namen(anlageId);
-        OcppDto.Station schlechtesteStation = null;
-        OcppRepository.LetzterKontakt schlechtester = null;
+    private Lesung wallboxMeldetSichNicht(UUID anlageId, Instant jetzt) {
+        List<SiteChargingDto.ChargePointDto> punkte = chargers.forSite(anlageId).chargers();
+        SiteChargingDto.ChargePointDto schlechtester = null;
         int ausgefallen = 0;
-        for (OcppDto.Station s : stationen) {
-            OcppRepository.LetzterKontakt k = kontakte.get(s.chargePointId());
-            OcppRepository.LetzterKontakt eigener = s.lastSeen() == null ? null
-                    : new OcppRepository.LetzterKontakt(s.lastSeen(), s.deviceId(), null);
-            OcppRepository.LetzterKontakt juengster = k == null ? eigener
-                    : eigener == null || k.am().isAfter(eigener.am()) ? k : eigener;
-            if (juengster == null) {
+        for (SiteChargingDto.ChargePointDto p : punkte) {
+            if (p.lastContactAt() == null) {
                 continue; // nirgends je gesehen: unbekannt, nicht „nicht erreichbar“
             }
-            Instant am = juengster.am();
-            if (jetzt.getEpochSecond() - am.getEpochSecond()
+            if (jetzt.getEpochSecond() - p.lastContactAt().getEpochSecond()
                     > com.voltpilot.api.uems.ZustandAbleitung.TOLERANZ_MINDESTENS_S) {
                 ausgefallen++;
             }
-            if (schlechtester == null || am.isBefore(schlechtester.am())) {
-                schlechtester = juengster;
-                schlechtesteStation = s;
+            if (schlechtester == null || p.lastContactAt().isBefore(schlechtester.lastContactAt())) {
+                schlechtester = p;
             }
         }
         if (schlechtester == null) {
             return Lesung.unbekannt();
         }
-        boolean erreichbar = ausgefallen == 0;
-        if (erreichbar) {
-            return Lesung.zustand(ERREICHBAR, schlechtester.am());
+        if (ausgefallen == 0) {
+            return Lesung.zustand(ERREICHBAR, schlechtester.lastContactAt());
         }
-        String name = namen.getOrDefault(schlechtesteStation.chargePointId(),
-                "Wallbox " + schlechtesteStation.chargePointId());
-        return Lesung.zustand(NICHT_ERREICHBAR, schlechtester.am(), satz(name, schlechtester, ausgefallen - 1));
+        return Lesung.zustand(NICHT_ERREICHBAR, schlechtester.lastContactAt(),
+                satz(schlechtester, anklopfend(schlechtester), ausgefallen - 1));
     }
 
-    /** Der Satz der Meldung: die Wallbox beim Namen und die Ursache; nach einem Boxtausch die Anweisung dazu. */
-    static String satz(String name, OcppRepository.LetzterKontakt kontakt, int weitere) {
+    /** Die Kennung, die an der Box dieser Wallbox gerade anklopft (die zuletzt gesehene); sonst null. */
+    private String anklopfend(SiteChargingDto.ChargePointDto p) {
+        UUID mandant = com.voltpilot.api.tenant.TenantContext.get();
+        if (mandant == null || p.deviceId() == null) {
+            return null;
+        }
+        List<KlopftAn.Eintrag> liste = klopftAn.lesen(mandant, p.deviceId(), List.of(), Instant.now());
+        return liste == null ? null : liste.stream()
+                .max(java.util.Comparator.comparing(KlopftAn.Eintrag::zuletzt))
+                .map(KlopftAn.Eintrag::chargePointId).orElse(null);
+    }
+
+    /**
+     * Der Satz der Meldung: die Wallbox beim Namen und die Ursache in der Reihenfolge des Konzepts - eine andere
+     * Kennung klopft an („Ja, übernehmen“), sonst ein Boxtausch nach dem letzten Kontakt (neue Adresse eintragen),
+     * sonst Strom und Netzwerk.
+     */
+    static String satz(SiteChargingDto.ChargePointDto p, String anklopfend, int weitere) {
         ZoneId zone = HistoryRange.ZONE;
+        String name = p.label() != null && !p.label().isBlank() ? p.label() : "Wallbox " + p.chargePointId();
         String satz;
-        if (kontakt.boxTauschAm() != null) {
+        if (anklopfend != null) {
+            satz = name + " meldet sich nicht unter ihrer Kennung, aber eine Wallbox klopft mit der Kennung "
+                    + anklopfend + " an. Ist das diese Wallbox, übernehmen Sie die Kennung bei der Wallbox.";
+        } else if (p.boxSwapAt() != null) {
             satz = name + " kennt die neue Box noch nicht: Sie hat sich zuletzt bei der alten Box gemeldet, die am "
-                    + TAG.format(kontakt.boxTauschAm().atZone(zone)) + " getauscht wurde. Tragen Sie in der Wallbox "
+                    + TAG.format(p.boxSwapAt().atZone(zone)) + " getauscht wurde. Tragen Sie in der Wallbox "
                     + "die Adresse der neuen Box ein.";
         } else {
-            satz = name + " hat sich zuletzt am " + ZEIT.format(kontakt.am().atZone(zone)) + " gemeldet. Prüfen Sie, "
+            satz = name + " hat sich zuletzt am " + ZEIT.format(p.lastContactAt().atZone(zone)) + " gemeldet. Prüfen Sie, "
                     + "ob die Wallbox Strom hat und mit dem Netzwerk verbunden ist.";
         }
         if (weitere > 0) {
@@ -160,21 +182,6 @@ public class LadepunktWerteLeser implements WerteLeser {
             java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy", java.util.Locale.GERMANY);
     private static final java.time.format.DateTimeFormatter ZEIT =
             java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy 'um' HH:mm 'Uhr'", java.util.Locale.GERMANY);
-
-    /** Die Namen, die die Kundin den Wallboxen gab (dieselbe Quelle wie die Verbraucher-Liste). */
-    private Map<String, String> namen(UUID anlageId) {
-        Map<String, String> out = new java.util.HashMap<>();
-        VerbraucherDto v = verbraucher.forSite(anlageId);
-        if (v == null || v.verbraucher() == null) {
-            return out;
-        }
-        for (VerbraucherDto.Eintrag e : v.verbraucher()) {
-            if (e.chargePointId() != null && e.name() != null && !e.name().isBlank()) {
-                out.putIfAbsent(e.chargePointId(), e.name());
-            }
-        }
-        return out;
-    }
 
     private Lesung autoAngesteckt(List<OcppDto.Station> stationen) {
         boolean angesteckt = stationen.stream().flatMap(s -> s.connectors().stream())

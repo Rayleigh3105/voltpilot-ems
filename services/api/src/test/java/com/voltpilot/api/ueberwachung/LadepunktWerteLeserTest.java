@@ -27,7 +27,11 @@ class LadepunktWerteLeserTest {
 
     private final OcppRepository ocpp = mock(OcppRepository.class);
     private final VerbraucherService verbraucher = mock(VerbraucherService.class);
-    private final LadepunktWerteLeser leser = new LadepunktWerteLeser(ocpp, verbraucher);
+    private final com.voltpilot.api.repo.DeviceChargerStatusRepository chargers =
+            mock(com.voltpilot.api.repo.DeviceChargerStatusRepository.class);
+    private final com.voltpilot.api.geraetesuche.KlopftAnSpeicher klopftAn =
+            mock(com.voltpilot.api.geraetesuche.KlopftAnSpeicher.class);
+    private final LadepunktWerteLeser leser = new LadepunktWerteLeser(ocpp, verbraucher, chargers, klopftAn);
     private final WerteKatalog katalog = new WerteKatalog();
 
     private static OcppDto.Station station(String chargePointId, Instant lastSeen, OcppDto.ConnectorState... connectors) {
@@ -47,6 +51,19 @@ class LadepunktWerteLeserTest {
                 java.math.BigDecimal.TEN, null, null);
         return new VerbraucherDto.Eintrag(UUID.randomUUID(), "Carport", "ev-charger", "Ladepunkt", true,
                 chargePointId, steuerart, 0, null, true, null);
+    }
+
+    private static com.voltpilot.api.web.dto.SiteChargingDto.ChargePointDto punktAnBox(String id, Instant kontakt, Instant tausch, UUID box) {
+        return new com.voltpilot.api.web.dto.SiteChargingDto.ChargePointDto(box, id, null, false, false, null, null, null,
+                false, null, null, null, null, null, null, null, List.of(), null, null, kontakt, box, tausch);
+    }
+
+    private static com.voltpilot.api.web.dto.SiteChargingDto.ChargePointDto punkt(String id, Instant kontakt, Instant tausch) {
+        return punktAnBox(id, kontakt, tausch, UUID.randomUUID());
+    }
+
+    private void gibWallboxen(com.voltpilot.api.web.dto.SiteChargingDto.ChargePointDto... punkte) {
+        when(chargers.forSite(ANLAGE)).thenReturn(new com.voltpilot.api.web.dto.SiteChargingDto(null, List.of(punkte), List.of()));
     }
 
     private void gibVerbraucher(VerbraucherDto.Eintrag... eintraege) {
@@ -73,7 +90,7 @@ class LadepunktWerteLeserTest {
 
     @Test
     void wallboxErreichbarMitFrischerMeldung() {
-        when(ocpp.stations(ANLAGE)).thenReturn(List.of(station("CP-1", JETZT.minusSeconds(60))));
+        gibWallboxen(punkt("CP-1", JETZT.minusSeconds(60), null));
         WerteLeser.Lesung l = leser.lese(katalog.eintrag("ladepunkt.wallbox_meldet_sich_nicht"), WerteLeser.Bezug.anlage(ANLAGE), JETZT);
         assertThat(l.bekannt()).isTrue();
         assertThat(l.zustandswort()).isEqualTo(LadepunktWerteLeser.ERREICHBAR);
@@ -81,16 +98,15 @@ class LadepunktWerteLeserTest {
 
     @Test
     void wallboxNichtErreichbarOhneFrischeMeldungDesSchlechtesten() {
-        when(ocpp.stations(ANLAGE)).thenReturn(List.of(
-                station("CP-1", JETZT.minusSeconds(60)),
-                station("CP-2", JETZT.minus(java.time.Duration.ofDays(1)))));
+        gibWallboxen(punkt("CP-1", JETZT.minusSeconds(60), null),
+                punkt("CP-2", JETZT.minus(java.time.Duration.ofDays(1)), null));
         WerteLeser.Lesung l = leser.lese(katalog.eintrag("ladepunkt.wallbox_meldet_sich_nicht"), WerteLeser.Bezug.anlage(ANLAGE), JETZT);
         assertThat(l.zustandswort()).isEqualTo(LadepunktWerteLeser.NICHT_ERREICHBAR);
     }
 
     @Test
     void wallboxUnbekanntOhneErsteMeldung() {
-        when(ocpp.stations(ANLAGE)).thenReturn(List.of(station("CP-1", null)));
+        gibWallboxen(punkt("CP-1", null, null));
         WerteLeser.Lesung l = leser.lese(katalog.eintrag("ladepunkt.wallbox_meldet_sich_nicht"), WerteLeser.Bezug.anlage(ANLAGE), JETZT);
         assertThat(l.bekannt()).isFalse();
     }
@@ -98,20 +114,43 @@ class LadepunktWerteLeserTest {
     @Test
     void eineNieGeseheneWallboxSchweigtDieAnderenNicht() {
         // VOE-261: früher gab jedes lastSeen null die ganze Anlage als unbekannt zurück.
-        when(ocpp.stations(ANLAGE)).thenReturn(List.of(
-                station("CP-1", JETZT.minusSeconds(60)), station("CP-NEU", null)));
+        gibWallboxen(punkt("CP-1", JETZT.minusSeconds(60), null), punkt("CP-NEU", null, null));
         WerteLeser.Lesung l = leser.lese(katalog.eintrag("ladepunkt.wallbox_meldet_sich_nicht"), WerteLeser.Bezug.anlage(ANLAGE), JETZT);
         assertThat(l.zustandswort()).isEqualTo(LadepunktWerteLeser.ERREICHBAR);
     }
 
     @Test
     void eineStummeWallboxMitFrueherenKontaktenFeuertAuchNebenEinerNieGesehenen() {
-        when(ocpp.stations(ANLAGE)).thenReturn(List.of(station("CP-ALT", null), station("CP-NEU", null)));
-        when(ocpp.letzteKontakte(ANLAGE)).thenReturn(java.util.Map.of("CP-ALT",
-                new OcppRepository.LetzterKontakt(JETZT.minus(java.time.Duration.ofHours(3)), UUID.randomUUID(), null)));
+        gibWallboxen(punkt("CP-ALT", JETZT.minus(java.time.Duration.ofHours(3)), null), punkt("CP-NEU", null, null));
         WerteLeser.Lesung l = leser.lese(katalog.eintrag("ladepunkt.wallbox_meldet_sich_nicht"), WerteLeser.Bezug.anlage(ANLAGE), JETZT);
         assertThat(l.zustandswort()).isEqualTo(LadepunktWerteLeser.NICHT_ERREICHBAR);
         assertThat(l.text()).startsWith("Wallbox CP-ALT hat sich zuletzt am 15.07.2026 um 17:00 Uhr gemeldet").doesNotContain("CP-NEU");
+    }
+
+    @Test
+    void nachBoxtauschNenntDieMeldungDieAdresseDerNeuenBox() {
+        gibWallboxen(punkt("CP-ALT", JETZT.minus(java.time.Duration.ofHours(3)), JETZT.minus(java.time.Duration.ofHours(2))));
+        WerteLeser.Lesung l = leser.lese(katalog.eintrag("ladepunkt.wallbox_meldet_sich_nicht"), WerteLeser.Bezug.anlage(ANLAGE), JETZT);
+        assertThat(l.zustandswort()).isEqualTo(LadepunktWerteLeser.NICHT_ERREICHBAR);
+        assertThat(l.text()).contains("kennt die neue Box noch nicht").contains("Adresse der neuen Box");
+    }
+
+    @Test
+    void klopftEineKennungAnNenntDieMeldungSieVorDemBoxtausch() {
+        UUID mandant = UUID.randomUUID();
+        UUID box = UUID.randomUUID();
+        gibWallboxen(punktAnBox("CP-ALT", JETZT.minus(java.time.Duration.ofHours(3)), JETZT.minus(java.time.Duration.ofHours(2)), box));
+        when(klopftAn.lesen(org.mockito.ArgumentMatchers.eq(mandant), org.mockito.ArgumentMatchers.eq(box),
+                org.mockito.ArgumentMatchers.anyList(), org.mockito.ArgumentMatchers.any()))
+                .thenReturn(List.of(new com.voltpilot.api.geraetesuche.KlopftAn.Eintrag("CP-NEU", null,
+                        JETZT.minusSeconds(600), JETZT.minusSeconds(30), 4)));
+        com.voltpilot.api.tenant.TenantContext.set(mandant);
+        try {
+            WerteLeser.Lesung l = leser.lese(katalog.eintrag("ladepunkt.wallbox_meldet_sich_nicht"), WerteLeser.Bezug.anlage(ANLAGE), JETZT);
+            assertThat(l.text()).contains("klopft mit der Kennung CP-NEU an").doesNotContain("kennt die neue Box");
+        } finally {
+            com.voltpilot.api.tenant.TenantContext.clear();
+        }
     }
 
     // --- auto_angesteckt -------------------------------------------------------------------------
