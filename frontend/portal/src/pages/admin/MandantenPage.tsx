@@ -37,6 +37,7 @@ import {
 import { KundeLoeschenDialog } from './KundeLoeschenDialog';
 import { NeuerKundeFormular } from './NeuerKundeFormular';
 import { ModuleKarte, moduleZahl } from './ModuleKarte';
+import { UmstellungKarte } from './UmstellungKarte';
 import { basisFuerSegment } from '../../modulKatalog';
 import { basisName } from '../../modulTexte';
 import { CreateSiteDrawer } from '../../components/CreateSiteDrawer';
@@ -310,6 +311,8 @@ function KundenlisteSeite({
           style={{ marginBottom: 'var(--vp-space-4)', maxWidth: '24rem' }}
         />
       )}
+
+      {!neuOffen && tenantsLoaded && <UmstellungKarte />}
 
       {tenantsError && tenants.length === 0 ? (
         <Card padding="lg" radius="lg">

@@ -19,6 +19,7 @@ const createTenant = vi.fn();
 const modulStand = vi.fn();
 const modulBuchen = vi.fn();
 const modulKuendigen = vi.fn();
+const modulUmstellung = vi.fn();
 const deleteTenant = vi.fn();
 // vp-kunde-sofort-loeschen-mit-daten: die Datenauskunft für den Löschdialog - gibt nie vor, ob gelöscht werden darf.
 const kundeLoeschbarkeit = vi.fn();
@@ -49,6 +50,7 @@ vi.mock('../../admin/adminApi', () => ({
     modulStand: (...a: unknown[]) => modulStand(...a),
     modulBuchen: (...a: unknown[]) => modulBuchen(...a),
     modulKuendigen: (...a: unknown[]) => modulKuendigen(...a),
+    modulUmstellung: (...a: unknown[]) => modulUmstellung(...a),
     updateTenant: vi.fn(),
     deleteTenant: (...a: unknown[]) => deleteTenant(...a),
     beendenMandant: (...a: unknown[]) => beendenMandant(...a),
@@ -87,6 +89,10 @@ beforeEach(() => {
   modulStand.mockReset().mockResolvedValue(KEIN_MODUL);
   modulBuchen.mockReset();
   modulKuendigen.mockReset();
+  modulUmstellung.mockReset().mockResolvedValue({
+    durchsetzung: false, umgebung: false, boxenNeuSenden: false, gestartetAm: null, gestartetVon: null,
+    zurueckgenommenAm: null, zurueckgenommenVon: null, entschieden: 0, gesamt: 0, startbar: false, kunden: [],
+  });
   // Kein laufender Zug beim Öffnen des Dialogs (404 wie der Server ohne je einen Lauf).
   kundeLoeschlauf.mockReset().mockRejectedValue(Object.assign(new Error('Kein Löschzug'), { status: 404 }));
 });

@@ -89,6 +89,41 @@ export interface ModulStand {
   anfragen: ModulAnfrage[];
 }
 
+/** Eine Nutzung, die der Server aus den Daten eines Kunden ermittelt; `kennung` steht in `umstellungTexte.ts`. */
+export interface UmstellungNutzung {
+  kennung: string;
+  modul: string;
+}
+
+export interface UmstellungKunde {
+  tenantId: string;
+  name: string;
+  basis: 'basis-zuhause' | 'basis-industrie' | null;
+  nutzung: UmstellungNutzung[];
+  /** Kennungen der Nutzung, die ohne Buchung aufhört. */
+  ohneBuchung: string[];
+  gebuchteModule: string[];
+  /** Module, die der Kunde heute zubuchen kann. */
+  buchbar: string[];
+  stand: 'gebucht' | 'basis-genuegt' | 'entscheiden';
+}
+
+/** Die Karte „Umstellung auf Pakete“: jeder heutige Kunde und der Schalter der Durchsetzung. */
+export interface UmstellungUebersicht {
+  durchsetzung: boolean;
+  /** true = die Umgebung schaltet die Durchsetzung fest an; aus dem Portal lässt sie sich nicht zurücknehmen. */
+  umgebung: boolean;
+  boxenNeuSenden: boolean;
+  gestartetAm: string | null;
+  gestartetVon: string | null;
+  zurueckgenommenAm: string | null;
+  zurueckgenommenVon: string | null;
+  entschieden: number;
+  gesamt: number;
+  startbar: boolean;
+  kunden: UmstellungKunde[];
+}
+
 export interface CreateUserInput {
   username: string;
   email: string;
@@ -638,6 +673,20 @@ export const adminApi = {
       body: JSON.stringify(input),
       ...(kennung ? { headers: { [ANFRAGE_KENNUNG_KOPF]: kennung } } : {}),
     }),
+
+  modulUmstellung: () => request<UmstellungUebersicht>('/api/v1/admin/modul-umstellung'),
+
+  umstellungStarten: () => request<UmstellungUebersicht>('/api/v1/admin/modul-umstellung/start', { method: 'POST' }),
+
+  umstellungZuruecknehmen: () =>
+    request<UmstellungUebersicht>('/api/v1/admin/modul-umstellung/zuruecknehmen', { method: 'POST' }),
+
+  /** „Basis genügt“: der Kunde nimmt hin, dass die offene Nutzung ohne Buchung aufhört. */
+  umstellungBasisGenuegt: (tenantId: string) =>
+    request<UmstellungUebersicht>(`/api/v1/admin/modul-umstellung/kunden/${tenantId}/basis-genuegt`, { method: 'POST' }),
+
+  umstellungEntscheidungZurueck: (tenantId: string) =>
+    request<UmstellungUebersicht>(`/api/v1/admin/modul-umstellung/kunden/${tenantId}/basis-genuegt`, { method: 'DELETE' }),
 
   modulStand: (tenantId: string) => request<ModulStand>(`/api/v1/admin/tenants/${tenantId}/module`),
 

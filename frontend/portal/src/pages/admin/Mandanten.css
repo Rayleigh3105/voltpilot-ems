@@ -194,3 +194,41 @@
   margin-inline: calc(-1 * var(--vp-space-3, 12px));
 }
 .vp-modul-mailfehler { color: var(--vp-warn-ink, #b45309); font-size: 0.82rem; }
+
+/* Karte „Umstellung auf Pakete“ (Seite Benutzer): am Rechner eine Tabelle, am Telefon je Kunde ein Block. */
+.vp-umstellung { margin-bottom: var(--vp-space-4); }
+.vp-umstellung-kopf { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--vp-space-4); margin-bottom: var(--vp-space-3); }
+.vp-umstellung-titel { display: flex; flex-direction: column; gap: var(--vp-space-1); min-width: 0; }
+.vp-umstellung-titel .vp-card-title { margin: 0; }
+.vp-umstellung-liste { display: flex; flex-direction: column; }
+.vp-umstellung-zeile {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1.2fr) minmax(0, 1.4fr) 9rem;
+  align-items: center;
+  gap: var(--vp-space-3);
+  padding: var(--vp-space-3) 0;
+  border-top: 1px solid var(--vp-border);
+  overflow-wrap: anywhere;
+  font-size: 0.9rem;
+}
+.vp-umstellung-zeile.is-kopf {
+  border-top: none;
+  padding-top: 0;
+  color: var(--vp-text-muted);
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.vp-umstellung-kunde { display: flex; flex-direction: column; align-items: flex-start; gap: var(--vp-space-1); }
+.vp-umstellung-stand { display: flex; justify-content: flex-end; }
+.vp-umstellung-zeile.is-kopf > :last-child { text-align: right; }
+.vp-umstellung-ende { margin: 0 0 var(--vp-space-3); padding-left: var(--vp-space-5); }
+@media (max-width: 720px) {
+  .vp-umstellung-kopf { flex-direction: column; align-items: stretch; }
+  .vp-umstellung-zeile.is-kopf { display: none; }
+  .vp-umstellung-zeile { grid-template-columns: minmax(0, 1fr) auto; row-gap: var(--vp-space-1); }
+  .vp-umstellung-kunde { flex-direction: row; align-items: center; flex-wrap: wrap; grid-column: 1; }
+  .vp-umstellung-stand { grid-column: 2; grid-row: 1; }
+  .vp-umstellung-zeile > [data-label] { grid-column: 1 / -1; }
+  .vp-umstellung-zeile > [data-label]::before { content: attr(data-label) ': '; color: var(--vp-text-muted); }
+}
