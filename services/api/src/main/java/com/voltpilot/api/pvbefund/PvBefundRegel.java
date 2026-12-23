@@ -42,7 +42,7 @@ public final class PvBefundRegel {
 
     /** Warum nicht bewertet wurde. */
     public enum Grund {
-        LAGE, NACHT, WENIG_SONNE, ABREGELUNG, SCHNEE, MAXIMUM, DATENLUECKE, KEIN_VERGLEICH;
+        LAGE, NACHT, WENIG_SONNE, ABREGELUNG, SCHNEE, MAXIMUM, DATENLUECKE, KEIN_VERGLEICH, WENIG_ERWARTET;
 
         public String code() {
             return name().toLowerCase(java.util.Locale.ROOT);
@@ -67,7 +67,10 @@ public final class PvBefundRegel {
     /**
      * Das Urteil über „liefert nichts". {@code grund != null}: nicht bewertet. Sonst {@code liefertNichts}, und dann
      * ist {@code seitBucket} der Index des ersten Fensters der anhaltenden Nichts-Strecke, {@code erwartetKw} die
-     * Erwartung im letzten Fenster und {@code verlustKwh} die erwartete minus gemessene Energie der Strecke.
+     * Erwartung im letzten Fenster und {@code verlustKwh} die erwartete minus gemessene Energie der Strecke. Ohne
+     * Grund und ohne Befund („in Ordnung") hat die Einheit in einem der letzten {@link #DAUER_BUCKETS} Fenster selbst
+     * mindestens {@link #NICHTS_ANTEIL} der Nennleistung gemessen; nur dann beendet ein bewerteter Lauf einen offenen
+     * Befund.
      */
     public record Urteil(Grund grund, boolean liefertNichts, int seitBucket, Double erwartetKw, Double verlustKwh) {
         static Urteil nichtBewertet(Grund g) {
@@ -137,7 +140,14 @@ public final class PvBefundRegel {
         if (n - seit >= DAUER_BUCKETS) {
             return new Urteil(null, true, seit, erwartetLetzte, verlust);
         }
-        return Urteil.inOrdnung();
+        for (int i = n - DAUER_BUCKETS; i < n; i++) {
+            if (e.eigeneKw().get(i) >= NICHTS_ANTEIL * e.kwp()) {
+                return Urteil.inOrdnung();
+            }
+        }
+        // Die Einheit misst weiter nichts; die Strecke riss nur, weil die Erwartung in einem der letzten Fenster bei
+        // höchstens 10 % lag oder fehlte (Abend, Morgen, Wolken, dunkle Anlage). Das sagt nicht, dass sie liefert.
+        return Urteil.nichtBewertet(Grund.WENIG_ERWARTET);
     }
 
     /**

@@ -21,6 +21,8 @@ import com.voltpilot.api.web.dto.LageDto;
 import java.nio.charset.StandardCharsets;
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.AfterEach;
@@ -248,6 +250,39 @@ class PvBefundDienstIT {
     }
 
     /**
+     * Absicht (Folgeauftrag „PV-Befund schließt abends, wenn die Erwartung unter 10 % fällt"): der ausgefallene
+     * Wechselrichter meldet weiter 0 kW, und die Schwester liefert am Abend und am frühen Morgen weniger als 10 % der
+     * Nennleistung, während die Sonne noch über 5° steht. Das sagt nichts darüber, ob er wieder liefert: der Befund
+     * bleibt offen, mit seinem Beginn vom Mittag, und die ausgelöste Meldung entwarnt nicht. Der Dienst läuft im Takt
+     * der Produktion, alle 5 Minuten bis zum nächsten Morgen.
+     */
+    @Test
+    void misstDieEinheitWeiter0KwBleibtDerBefundAuchBeiSinkenderErwartungOffen() {
+        Welt w = welt(true);
+        lageIst("aktuell");
+        reihen(w, JETZT, AUSFALL_AB);
+        lauf(w, JETZT);
+        ueberwache(w, JETZT);
+        ueberwache(w, JETZT.plusSeconds(60));
+        assertThat(meldung(w)).as("der Ausfall löst die Meldung aus").isEqualTo("aktiv");
+
+        Instant morgen = Instant.parse("2026-06-22T06:00:00Z");
+        weiterNull(w, JETZT, morgen);
+        for (Instant t = JETZT.plusSeconds(300); !t.isAfter(morgen); t = t.plusSeconds(300)) {
+            lauf(w, t);
+            ueberwache(w, t);
+            assertThat(befundZustaende(w)).as("Befund um %s", t).isEqualTo("offen");
+        }
+
+        assertThat(Instant.parse(einziger(w).get("seit").asText())).as("der Beginn bleibt der Mittag des Ausfalls")
+                .isEqualTo(AUSFALL_AB);
+        assertThat(meldung(w)).as("keine Entwarnung am Abend").isEqualTo("aktiv");
+        assertThat(root.queryForObject("SELECT count(*) FROM alarm_verlauf v JOIN alarm a ON a.id = v.alarm_id "
+                + "WHERE a.tenant_id = ? AND a.wertart = 'pv.wechselrichter_liefert_nichts' "
+                + "AND v.art = 'wieder_normal'", Integer.class, w.mandant())).isZero();
+    }
+
+    /**
      * Absicht (derselbe Folgeauftrag): misst die Einheit selbst wieder Strom, endet der Ausfall, auch wenn der Lauf
      * sonst nicht bewertet - hier eine geplante Abregelung zur Mittagszeit, während der Wechselrichter wieder läuft.
      */
@@ -362,6 +397,12 @@ class PvBefundDienstIT {
         return root.queryForObject("SELECT zustand FROM pv_befund WHERE site_id = ?", String.class, w.site());
     }
 
+    /** Die Zustände aller Befunde der Anlage in der Reihenfolge ihres Beginns, mit Komma getrennt. */
+    private String befundZustaende(Welt w) {
+        return root.queryForObject("SELECT string_agg(zustand, ',' ORDER BY seit) FROM pv_befund WHERE site_id = ?",
+                String.class, w.site());
+    }
+
     private JsonNode einziger(Welt w) {
         try {
             MvcResult r = ruf(w, w.site());
@@ -434,10 +475,21 @@ class PvBefundDienstIT {
         }
     }
 
+    /** Minutenwerte beider Wechselrichter von {@code von} bis {@code bis}: der zweite meldet weiter 0 kW. */
+    private void weiterNull(Welt w, Instant von, Instant bis) {
+        List<Object[]> zeilen = new ArrayList<>();
+        for (Instant m = von; m.isBefore(bis); m = m.plusSeconds(60)) {
+            zeilen.add(new Object[] {Timestamp.from(m), w.mandant(), w.site(), w.site(), w.wr1().toString(), kw(m)});
+            zeilen.add(new Object[] {Timestamp.from(m), w.mandant(), w.site(), w.site(), w.wr2().toString(), 0.0});
+        }
+        root.batchUpdate(WERT_SQL, zeilen);
+    }
+
+    private static final String WERT_SQL = "INSERT INTO telemetry_v2 (time, tenant_id, site_id, device_id, entity_id, "
+            + "channel, value) VALUES (?, ?, ?, (SELECT id FROM device WHERE site_id = ?), ?, 'pv_power_kw', ?)";
+
     private static void wert(Welt w, UUID mp, Instant m, double kw) {
-        root.update("INSERT INTO telemetry_v2 (time, tenant_id, site_id, device_id, entity_id, channel, value) "
-                + "VALUES (?, ?, ?, (SELECT id FROM device WHERE site_id = ?), ?, 'pv_power_kw', ?)",
-                Timestamp.from(m), w.mandant(), w.site(), w.site(), mp.toString(), kw);
+        root.update(WERT_SQL, Timestamp.from(m), w.mandant(), w.site(), w.site(), mp.toString(), kw);
     }
 
     /** Leistung eines gesunden 10-kWp-Dachs: 80 % der Nennleistung bei Sonne im Zenit, sonst nach der Sonnenhöhe. */

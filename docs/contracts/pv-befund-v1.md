@@ -17,11 +17,11 @@ Die Erwartung ist in Stufe 1 der Median der spezifischen Leistung (kW je kWp) de
 Nach Stufe 2 kommt sie aus dem Satelliten.
 Der Verlust in kWh ist die Summe aus (erwartet − gemessen) mal 5/60 über die Fenster des Ausfalls.
 
-Nie bewertet wird (Grund, in dieser Reihenfolge geprüft): `lage` (Lage der Anlage nicht „aktuell"; sie ist die einzige Quelle für den Datenstand), `nacht` (Sonne unter 5°), `wenig_sonne` (Strahlung unter 50 W/m², unbekannte Strahlung bewertet weiter), `abregelung` (geplante Abregelung in der letzten Stunde), `schnee` (Frost der letzten 12 Stunden bis 0,5 °C; der Wetterdienst liefert keinen Schnee), `datenluecke` (in den letzten drei Fenstern fehlt ein Wert), `maximum` (Wert bei mindestens 97 % des eigenen Tagesmaximums, Begrenzung am Maximum), `kein_vergleich` (keine andere Einheit).
+Nie bewertet wird (Grund, in dieser Reihenfolge geprüft): `lage` (Lage der Anlage nicht „aktuell"; sie ist die einzige Quelle für den Datenstand), `nacht` (Sonne unter 5°), `wenig_sonne` (Strahlung unter 50 W/m², unbekannte Strahlung bewertet weiter), `abregelung` (geplante Abregelung in der letzten Stunde), `schnee` (Frost der letzten 12 Stunden bis 0,5 °C; der Wetterdienst liefert keinen Schnee), `datenluecke` (in den letzten drei Fenstern fehlt ein Wert), `maximum` (Wert bei mindestens 97 % des eigenen Tagesmaximums, Begrenzung am Maximum), `kein_vergleich` (keine andere Einheit), `wenig_erwartet` (die Einheit liegt in den letzten drei Fenstern unter 1 % der Nennleistung, aber in mindestens einem davon liegt die Erwartung bei höchstens 10 % oder fehlt: Abend, Morgen, Wolken oder eine ganz dunkle Anlage).
 Ein offener Befund endet nur auf einen Beleg, nie nach Zeit:
-ein bewerteter Lauf ohne Nichts-Strecke, der Wert am eigenen Tagesmaximum (`maximum`) oder Strom, den die Einheit selbst misst (`liefert_wieder`: in jedem der letzten drei Fenster mindestens 1 % der Nennleistung).
-Die letzten beiden Belege gelten auch in einem sonst nicht bewerteten Lauf, denn Frost, Abregelung oder ein fehlender Vergleich verhindern nur das Urteil über „nichts".
-Sonst lässt ein nicht bewerteter Lauf einen offenen Befund unverändert, gleich wie lange; Nacht, Datenlücke oder eine nicht aktuelle Lage beenden ihn nie.
+ein bewerteter Lauf ohne Nichts-Strecke, in dem die Einheit in mindestens einem der letzten drei Fenster selbst mindestens 1 % der Nennleistung misst, der Wert am eigenen Tagesmaximum (`maximum`) oder Strom, den die Einheit selbst misst (`liefert_wieder`: in jedem der letzten drei Fenster mindestens 1 % der Nennleistung).
+Die letzten beiden Belege gelten auch in einem sonst nicht bewerteten Lauf, denn Frost, Abregelung, ein fehlender Vergleich oder eine zu kleine Erwartung verhindern nur das Urteil über „nichts".
+Sonst lässt ein nicht bewerteter Lauf einen offenen Befund unverändert, gleich wie lange; Nacht, Datenlücke, eine nicht aktuelle Lage oder eine Erwartung, die am Abend unter 10 % der Nennleistung sinkt, beenden ihn nie.
 
 ## Einheit liegt unter der Erwartung
 

@@ -30,10 +30,11 @@ import org.springframework.stereotype.Service;
  *
  * <p>Den Datenstand liest der Dienst nur aus der Lage der Anlage ({@link LageDienst}): ist sie nicht „aktuell", wird
  * nichts bewertet und nichts geschlossen - eine Datenlücke wird nie zum PV-Fehler und nie zur Entwarnung. Ein offener
- * Befund endet nur auf einen Beleg, nie nach Zeit: Nacht, Frost oder Lücke sagen nicht, dass der Wechselrichter
- * wieder liefert, und erst der geschlossene Befund lässt die Meldung entwarnen. Verlust in
- * Euro: die Erlösanzeige ({@link EarningsRepository#aggregateForSite}) bewertet jede erzeugte kWh der letzten 30 Tage
- * mit ihrem Einspeise- oder Eigenverbrauchswert; derselbe Wert je kWh gilt hier, kein zweites Preismodell.
+ * Befund endet nur auf einen Beleg, nie nach Zeit: Nacht, Frost, Lücke oder eine Erwartung, die am Abend unter 10 % der
+ * Nennleistung sinkt, sagen nicht, dass der Wechselrichter wieder liefert, und erst der geschlossene Befund lässt die
+ * Meldung entwarnen. Verlust in Euro: die Erlösanzeige ({@link EarningsRepository#aggregateForSite}) bewertet jede
+ * erzeugte kWh der letzten 30 Tage mit ihrem Einspeise- oder Eigenverbrauchswert; derselbe Wert je kWh gilt hier, kein
+ * zweites Preismodell.
  */
 @Service
 public class PvBefundDienst {
@@ -161,8 +162,8 @@ public class PvBefundDienst {
             if (u.grund() != null) {
                 // Nicht bewertet: der Befund bleibt offen, es sei denn, die Einheit beweist selbst, dass der
                 // Ausfall endete - am eigenen Höchstwert oder mit gemessenem Strom so lange, wie ein Befund zum
-                // Entstehen braucht. Frost, Abregelung oder ein fehlender Vergleich verhindern ein Urteil über
-                // „nichts", nicht diesen Beweis.
+                // Entstehen braucht. Frost, Abregelung, ein fehlender Vergleich oder eine zu kleine Erwartung
+                // verhindern ein Urteil über „nichts", nicht diesen Beweis.
                 if (offen != null && (u.grund() == PvBefundRegel.Grund.MAXIMUM
                         || PvBefundRegel.liefertWieder(e.kwp(), jeEinheit.get(e.id())))) {
                     repo.schliessen(offen.id(), jetzt);

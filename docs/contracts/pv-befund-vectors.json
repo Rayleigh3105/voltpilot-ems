@@ -20,16 +20,28 @@
       "erwartet": {"grund": null, "liefert_nichts": true, "seit_fenster": 0, "erwartet_kw": 5.5, "verlust_kwh": 2.75}
     },
     {
-      "name": "alle Einheiten dunkel (Netzausfall): niemand liefert, kein Befund",
+      "name": "alle Einheiten dunkel (Netzausfall): niemand liefert, kein Befund und kein Beleg, dass diese Einheit liefert",
       "kwp": 10, "eigene": [0, 0, 0, 0, 0, 0], "nachbarn": [[10, [0, 0, 0, 0, 0, 0]]],
       "lage_aktuell": true, "sonnenhoehe_grad": 40, "strahlung_w_m2": 600, "min_temperatur_c": 12, "abgeregelt": false,
-      "erwartet": {"grund": null, "liefert_nichts": false, "seit_fenster": -1, "erwartet_kw": null, "verlust_kwh": null}
+      "erwartet": {"grund": "wenig_erwartet", "liefert_nichts": false, "seit_fenster": -1, "erwartet_kw": null, "verlust_kwh": null}
     },
     {
       "name": "Erwartung nur 8 % der Nennleistung: zu wenig, um Nichts zu beurteilen",
       "kwp": 10, "eigene": [0, 0, 0, 0, 0, 0], "nachbarn": [[10, [0.8, 0.8, 0.8, 0.8, 0.8, 0.8]]],
       "lage_aktuell": true, "sonnenhoehe_grad": 40, "strahlung_w_m2": 600, "min_temperatur_c": 12, "abgeregelt": false,
-      "erwartet": {"grund": null, "liefert_nichts": false, "seit_fenster": -1, "erwartet_kw": null, "verlust_kwh": null}
+      "erwartet": {"grund": "wenig_erwartet", "liefert_nichts": false, "seit_fenster": -1, "erwartet_kw": null, "verlust_kwh": null}
+    },
+    {
+      "name": "Abend: die Erwartung sinkt unter 10 %, die Einheit misst weiter 0 kW - nicht bewertet, nie in Ordnung",
+      "kwp": 10, "eigene": [0, 0, 0, 0, 0, 0], "nachbarn": [[10, [1.5, 1.4, 1.3, 1.2, 1.1, 0.9]]],
+      "lage_aktuell": true, "sonnenhoehe_grad": 6, "strahlung_w_m2": 60, "min_temperatur_c": 8, "abgeregelt": false,
+      "erwartet": {"grund": "wenig_erwartet", "liefert_nichts": false, "seit_fenster": -1, "erwartet_kw": null, "verlust_kwh": null}
+    },
+    {
+      "name": "Wolke: die Erwartung fällt im vorletzten Fenster unter 10 %, die Einheit misst weiter 0 kW - nicht bewertet",
+      "kwp": 10, "eigene": [0, 0, 0, 0, 0, 0], "nachbarn": [[10, [3.1, 2.8, 2.6, 2.4, 0.8, 2.2]]],
+      "lage_aktuell": true, "sonnenhoehe_grad": 35, "strahlung_w_m2": 150, "min_temperatur_c": 11, "abgeregelt": false,
+      "erwartet": {"grund": "wenig_erwartet", "liefert_nichts": false, "seit_fenster": -1, "erwartet_kw": null, "verlust_kwh": null}
     },
     {
       "name": "Nacht: nie bewertet",
