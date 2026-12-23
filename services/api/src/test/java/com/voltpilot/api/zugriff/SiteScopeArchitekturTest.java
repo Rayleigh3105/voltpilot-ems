@@ -175,6 +175,9 @@ class SiteScopeArchitekturTest {
                     "web/DeviceController.java", "devices.findById(deviceId)"),
             new Erlaubt("repo/SeriesRepository.java", "telemetry_rollup_1d", 2, Grund.UEBER_GERAET,
                     "web/DeviceController.java", "devices.findById(deviceId)"),
+            // Das Gerät kommt aus selections.deviceScope (Tabelle device), ein fremdes Gerät ist 404.
+            new Erlaubt("geraetemeldung/GeraeteMeldungenRepository.java", "device_measurement_sample", 2,
+                    Grund.UEBER_GERAET, ZAUN_GERAET, "CREATE POLICY site_scope ON device"),
             new Erlaubt("measurement/SpeicherklasseHistorie.java", "device_measurement_sample", 1,
                     Grund.UEBER_MESSKOMPONENTE, "uems/MessstelleQuelleRepository.java", "measurement_point"),
             new Erlaubt("uems/MessstelleFormelWerteRepository.java", "device_measurement_sample", 3,
