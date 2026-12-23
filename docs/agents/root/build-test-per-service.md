@@ -42,6 +42,7 @@ Migriert die API selbst (Spring-Kontext) eine frische Testdatenbank, ruht ihr Sc
 Jeder Start eines Spring-Kontexts startet den Scheduler nach Flyway wieder, auch einen mit `haltHintergrundJobsAn()` angehaltenen: angehalten wird nach dem Start des Kontexts.
 Schreibt ein neuer Job auch auf einer leeren Datenbank einen eigenen Stand fort, schlägt `einLaufDerHintergrundJobsAendertDenAbdruckNicht` an: seine Tabelle gehört dann in `STAND_DER_HINTERGRUND_JOBS` und in `Bestandsschutz.HINTERGRUND_ZWISCHENSPEICHER`.
 Ein Test über die Wirkung EINER Migration migriert bis zu ihr (`target(VERSION)`), nicht bis zum neuesten Stand: was spätere Migrationen umbauen, ist nicht ihre Zusage.
+Führt er dabei heutige Abfragen aus (etwa EXPLAIN), migriert er stattdessen alles außer ihr und lässt sie danach spät ankommen (Dateikopie ohne sie unter `filesystem:`, dann der volle Lauf): heutiger Code nennt Tabellen späterer Migrationen, und die Pläne unterscheiden sich nur durch diese eine (`MesswertLeseindexMigrationTest`).
 Je Testlauf gibt es EINEN Startversuch je geteiltem Container (`EinmalStart`; je `withCommand`-Befehl bei der Datenbank): scheitert er, scheitern alle späteren Container-Klassen sofort mit Zeitpunkt und Ursache des einen Versuchs - Nachtlauf #715 riss sonst mit wiederholten 5-Minuten-Wartezeiten die Job-Zeitgrenze, und der Abbruch ließ den CI-Fehlerbericht aus.
 Lokal heißt das: nach einem Docker-Schluckauf den Lauf neu starten, mitten im Lauf erholt sich nichts.
 

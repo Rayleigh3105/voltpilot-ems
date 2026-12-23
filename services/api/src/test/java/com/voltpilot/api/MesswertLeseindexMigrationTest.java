@@ -24,7 +24,9 @@ import java.util.Map;
 import java.util.Set;
 import org.flywaydb.core.Flyway;
 import org.flywaydb.core.api.configuration.FluentConfiguration;
+import org.flywaydb.core.api.output.MigrateResult;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
@@ -49,12 +51,16 @@ import org.testcontainers.junit.jupiter.Testcontainers;
  * Die Abfragen liegen in vier Diensten und zwei Modulen. Wo der Text nicht zugänglich ist, läuft ein Zwilling mit
  * festen Werten, dessen Bedingungs-Text an die Quelldatei gepinnt ist ({@link #dieZwillingeStehenSoInDerQuelle}).
  * Die Pläne vorher und nachher stehen in {@code target/messwert-leseindex-belege.txt}.
+ *
+ * <p>Vorher heißt: jede Migration außer dieser, sie kommt danach spät an. Nicht der Stand vor ihr, denn die Abfragen
+ * sind der heutige Code: {@code BoxDatenBestand} fragt jede Tabelle mit {@code device_id} ab, auch die späterer
+ * Migrationen ({@code consumer_stage_event} aus V20261222100000), und läuft nur auf dem heutigen Schema. So
+ * unterscheiden sich die Pläne vorher und nachher allein durch diese Migration.
  */
 @Testcontainers(disabledWithoutDocker = true)
 class MesswertLeseindexMigrationTest {
 
     private static final String VERSION = "20261212100100";
-    private static final String STAND_VORHER = "20261212100000";
     private static final String MIGRATION = "/db/migration/V20261212100100__messwert_leseindex_entfernen.sql";
     private static final String LESEINDEX = "idx_device_measurement_sample_read";
     private static final List<String> BLEIBEN = List.of(
@@ -105,8 +111,9 @@ class MesswertLeseindexMigrationTest {
     // ---- Indexe -----------------------------------------------------------------------------------------------
 
     @Test
-    void derLeseindexIstAufHypertableUndChunksWegJederPlanBleibtSelektivUndJedeAbfrageLaeuft() throws Exception {
-        flyway().target(STAND_VORHER).load().migrate();
+    void derLeseindexIstAufHypertableUndChunksWegJederPlanBleibtSelektivUndJedeAbfrageLaeuft(@TempDir Path ohneDiese)
+            throws Exception {
+        flyway().locations("filesystem:" + ohneDieseMigration(ohneDiese)).load().migrate();
         assertThat(angewandt(VERSION)).isFalse();
         bestand();
         int chunks = Integer.parseInt(wert("SELECT count(*)::text FROM show_chunks('device_measurement_sample')"));
@@ -129,8 +136,8 @@ class MesswertLeseindexMigrationTest {
                     .contains(LESEINDEX);
         }
 
-        flyway().load().migrate();
-        assertThat(angewandt(VERSION)).isTrue();
+        MigrateResult spaet = flyway().load().migrate();
+        assertThat(spaet.migrations).extracting(m -> m.version).containsExactly(VERSION);
 
         assertThat(indizes(LESEINDEX)).as("nachher: nirgends mehr").isEmpty();
         for (String name : BLEIBEN) {
@@ -490,6 +497,18 @@ class MesswertLeseindexMigrationTest {
     private List<String> indizes(String name) throws Exception {
         return zeilen("SELECT indexname FROM pg_indexes WHERE indexname ~ '^(_hyper_[0-9]+_[0-9]+_chunk_)?"
                 + name + "$' ORDER BY 1");
+    }
+
+    /** Jede Migrationsdatei außer denen dieser Version, mit ihr fällt auch ihre {@code .conf}. */
+    private static Path ohneDieseMigration(Path ziel) throws Exception {
+        try (var dateien = Files.list(Path.of("src", "main", "resources", "db", "migration"))) {
+            for (Path datei : dateien.toList()) {
+                if (!datei.getFileName().toString().startsWith("V" + VERSION + "__")) {
+                    Files.copy(datei, ziel.resolve(datei.getFileName()));
+                }
+            }
+        }
+        return ziel;
     }
 
     private FluentConfiguration flyway() {
