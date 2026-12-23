@@ -592,7 +592,7 @@ export const WERTE_KATALOG: WerteKatalogEintrag[] = [
     vorschlag: { dauer_s: 0, erholen_s: 300, schwere: 'warnung', ziel: ['laeuft_ab'] },
   },
   {
-    wertart: 'anlage.pv.wechselrichter_liefert_nichts',
+    wertart: 'pv.wechselrichter_liefert_nichts',
     name: 'Wechselrichter liefert nichts',
     satzname: 'der Wechselrichter',
     bezug: 'anlage',
@@ -604,7 +604,7 @@ export const WERTE_KATALOG: WerteKatalogEintrag[] = [
     vorschlag: { dauer_s: 0, erholen_s: 600, schwere: 'dringend', ziel: ['liefert_nichts'] },
   },
   {
-    wertart: 'anlage.pv.unter_erwartung',
+    wertart: 'pv.unter_erwartung',
     name: 'PV-Einheit unter der Erwartung',
     satzname: 'die Einheit',
     bezug: 'anlage',

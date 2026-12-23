@@ -2,7 +2,7 @@
 
 Der PV-Befund-Dienst der API bewertet alle 5 Minuten je PV-Einheit, ob sie liefert, was sie liefern müsste.
 Er schreibt nur Befunde in die Tabelle `pv_befund`; eine Zeile gibt es nie für „in Ordnung".
-Die Wertart-Leser `pv_befund` (Felder `liefert_nichts` und `unter_erwartung`) machen daraus die Meldungen `anlage.pv.wechselrichter_liefert_nichts` (Dringend) und `anlage.pv.unter_erwartung` (Warnung).
+Die Wertart-Leser `pv_befund` (Felder `liefert_nichts` und `unter_erwartung`) machen daraus die Meldungen `pv.wechselrichter_liefert_nichts` (Dringend) und `pv.unter_erwartung` (Warnung).
 Die Regeln stehen in `PvBefundRegel.java`, ihre Vektoren in [pv-befund-vectors.json](pv-befund-vectors.json); `PvBefundRegelTest` liest die Datei.
 
 ## Wechselrichter liefert nichts

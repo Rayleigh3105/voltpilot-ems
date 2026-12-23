@@ -147,13 +147,13 @@ class PvBefundDienstIT {
         assertThat(b.at("/ursachen").size()).isGreaterThan(0);
         assertThat(b.at("/geraet/boxRef").asText()).isEqualTo(w.box());
 
-        WerteLeser.Lesung l = lies(w, "anlage.pv.wechselrichter_liefert_nichts", JETZT);
+        WerteLeser.Lesung l = lies(w, "pv.wechselrichter_liefert_nichts", JETZT);
         assertThat(l.bekannt()).isTrue();
         assertThat(l.zustandswort()).isEqualTo("liefert_nichts");
         assertThat(l.text()).contains("Halle Süd liefert seit 10:30 Uhr nichts", "Bisher fehlen etwa",
                 "Häufige Ursachen:", "#/anlage/" + w.site() + "/geraet/" + w.box());
 
-        WerteLeser.Lesung ohne = lies(w, "anlage.pv.unter_erwartung", JETZT);
+        WerteLeser.Lesung ohne = lies(w, "pv.unter_erwartung", JETZT);
         assertThat(ohne.zustandswort()).as("die andere Art bleibt ok").isEqualTo("ok");
     }
 
@@ -201,7 +201,7 @@ class PvBefundDienstIT {
                 .isEqualTo("behoben");
         assertThat(root.queryForObject("SELECT behoben_am IS NOT NULL FROM pv_befund WHERE site_id = ?",
                 Boolean.class, w.site())).isTrue();
-        WerteLeser.Lesung l = lies(w, "anlage.pv.wechselrichter_liefert_nichts", spaeter);
+        WerteLeser.Lesung l = lies(w, "pv.wechselrichter_liefert_nichts", spaeter);
         assertThat(l.zustandswort()).isEqualTo("ok");
     }
 
@@ -215,7 +215,7 @@ class PvBefundDienstIT {
 
         assertThat(root.queryForObject("SELECT count(*) FROM pv_befund WHERE site_id = ?", Integer.class, w.site()))
                 .isZero();
-        WerteLeser.Lesung l = lies(w, "anlage.pv.wechselrichter_liefert_nichts", JETZT);
+        WerteLeser.Lesung l = lies(w, "pv.wechselrichter_liefert_nichts", JETZT);
         assertThat(l.bekannt()).as("eine Datenlücke ist keine Entwarnung").isFalse();
     }
 

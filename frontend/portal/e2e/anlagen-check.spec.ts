@@ -59,6 +59,23 @@ test.describe('Kachel „Solaranlage“', () => {
     });
   }
 
+  for (const breite of BREITEN) {
+    test(`Befund „liefert nichts“: Marke, Beginn, Verlust und Link zur Box (${breite} px)`, async ({ page }) => {
+      const fehler = await oeffnen(page, breite, '/e2e/cockpit-privat.html?lage=abend&einheiten=wr&solar=warn&befund=nichts#/anlage/muehlbach', '2026-11-07T18:47:00Z', '.vp-lp');
+      const kachel = page.locator('[data-kachel="solaranlage"]');
+      await expect(kachel.locator('.vp-k-marke')).toHaveText('Kaco 3 liefert nichts');
+      await expect(kachel.locator('.vp-k-marke')).toHaveClass(/is-warn/);
+      expect(await text(page, '[data-kachel="solaranlage"] .vp-k-befund')).toMatch(/^Seit \d\d:\d\d Uhr\. Heute 35 kWh weniger als erwartet\. Gerät ansehen ›$/);
+      await expect(kachel.locator('.vp-k-befund a')).toHaveAttribute('href', '#/anlage/muehlbach/geraet/VP-DEMO-1');
+      await expect(kachel.locator('.vp-k-mini')).toHaveCount(4);
+      expect(await ueberlauf(page)).toBeLessThanOrEqual(0);
+      expect(fehler).toEqual([]);
+      // Der Link führt auf die Geräteseite der Box, nicht in den Verlauf (der Kopf tut das).
+      await kachel.locator('.vp-k-befund a').click();
+      await expect(page).toHaveURL(/#\/anlage\/muehlbach\/geraet\/VP-DEMO-1/);
+    });
+  }
+
   const ZUSTAENDE: [string, string, RegExp][] = [
     ['gut', 'Alle 4 liefern wie erwartet', /letzte 7 Tage/],
     ['sonne', 'Zu wenig Sonne für einen Vergleich', /ab 3 Tagen mit Sonne/],

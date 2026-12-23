@@ -211,8 +211,8 @@ export const MELDUNGSART_WORT: Record<string, string> = {
   'steuerlogik.stoerung': 'Störung einer Logik',
   'anlage.preis.jetzt': 'Strom gerade günstig',
   'anlage.netz.lastspitze_laufend': 'Lastspitze droht',
-  'anlage.pv.wechselrichter_liefert_nichts': 'Wechselrichter liefert nichts',
-  'anlage.pv.unter_erwartung': 'PV-Einheit unter der Erwartung',
+  'pv.wechselrichter_liefert_nichts': 'Wechselrichter liefert nichts',
+  'pv.unter_erwartung': 'PV-Einheit unter der Erwartung',
 };
 
 /** Reihenfolge der Meldungsarten in „Das melden wir“ (§6.3); eigene Überwachungen stehen dahinter. */

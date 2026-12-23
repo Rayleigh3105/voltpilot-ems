@@ -1167,7 +1167,7 @@
       }
     },
     {
-      "wertart": "anlage.pv.wechselrichter_liefert_nichts",
+      "wertart": "pv.wechselrichter_liefert_nichts",
       "name": "Wechselrichter liefert nichts",
       "satzname": "der Wechselrichter",
       "bezug": "anlage",
@@ -1207,7 +1207,7 @@
       }
     },
     {
-      "wertart": "anlage.pv.unter_erwartung",
+      "wertart": "pv.unter_erwartung",
       "name": "PV-Einheit unter der Erwartung",
       "satzname": "die Einheit",
       "bezug": "anlage",

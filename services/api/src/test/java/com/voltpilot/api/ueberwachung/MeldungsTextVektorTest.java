@@ -186,8 +186,9 @@ class MeldungsTextVektorTest {
         // 15 seit steuerlogik.stoerung (#1892), 18 seit den Koppelbild-Vorlagen (PFC200 Stufe 4),
         // 23 seit den fünf Direktvermarktung-Meldungen (Zustellung, Konzept d2 §5.7),
         // 24 seit „Grenze von Hand wird nicht eingehalten“ („Leistung begrenzen“),
-        // 25 seit „Gerät meldet Störung“ (geraete-stoerung.md).
-        assertThat(arten).as("feste Meldungsarten im Katalog").isEqualTo(25);
+        // 25 seit „Gerät meldet Störung“ (geraete-stoerung.md),
+        // 27 seit den zwei PV-Befunden (Wechselrichter liefert nichts, Einheit unter der Erwartung).
+        assertThat(arten).as("feste Meldungsarten im Katalog").isEqualTo(27);
     }
 
     @Test

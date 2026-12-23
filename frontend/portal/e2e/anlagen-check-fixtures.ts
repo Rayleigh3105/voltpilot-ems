@@ -223,8 +223,8 @@ export function installAnlagenCheck(): void {
     (pvBefundApi as unknown as Record<string, unknown>).befunde = async () => ({
       befunde: [
         befund === 'nichts'
-          ? { art: 'liefert_nichts', einheitName: 'WR Halle Süd', seit: seit.toISOString(), erwartetKw: 14.2, verlustKwh: 35.4, verlustEur: 6.2, ursachen: ['netz_oder_sicherung', 'geraet_stoerung'], geraet: { boxRef: 'VP-DEMO-1' } }
-          : { art: 'unter_erwartung', einheitName: 'WR Halle Süd', seit: seit.toISOString(), erwartetKw: null, verlustKwh: 12.6, verlustEur: 2.1, ursachen: ['verschmutzung_verschattung'], geraet: { boxRef: 'VP-DEMO-1' } },
+          ? { art: 'liefert_nichts', einheitName: 'Kaco 3', seit: seit.toISOString(), erwartetKw: 14.2, verlustKwh: 35.4, verlustEur: 6.2, ursachen: ['netz_oder_sicherung', 'geraet_stoerung'], geraet: { boxRef: 'VP-DEMO-1' } }
+          : { art: 'unter_erwartung', einheitName: 'Kaco 3', seit: seit.toISOString(), erwartetKw: null, verlustKwh: 12.6, verlustEur: 2.1, ursachen: ['verschmutzung_verschattung'], geraet: { boxRef: 'VP-DEMO-1' } },
       ],
     });
   }

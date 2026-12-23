@@ -55,7 +55,9 @@ class WerteKatalogTest {
                         "direktvermarktung.anlage_folgt_nicht", "direktvermarktung.zugang_laeuft_ab",
                         "direktvermarktung.zugang_laeuft_gleich_ab",
                         // „Leistung begrenzen“: gesät erst an einer Anlage, an der jemand eine Grenze gesetzt hat.
-                        "erzeuger.grenze_von_hand");
+                        "erzeuger.grenze_von_hand",
+                        // PV-Befunde (Leserart pv_befund): gesät nur an Anlagen mit einer bestätigten PV-Einheit.
+                        "pv.wechselrichter_liefert_nichts", "pv.unter_erwartung");
     }
 
     @Test

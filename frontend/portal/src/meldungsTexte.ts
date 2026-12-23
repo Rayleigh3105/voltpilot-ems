@@ -676,7 +676,7 @@ export const WERTART_TEXTE: Record<string, WertartTexte> = {
       entwarnung: 'Seit {ende} gilt wieder ein Zugang mit ausreichender Laufzeit.',
     },
   },
-  "anlage.pv.wechselrichter_liefert_nichts": {
+  "pv.wechselrichter_liefert_nichts": {
     zustandsworte: {
       ok: 'in Ordnung',
       liefert_nichts: 'liefert nichts',
@@ -698,7 +698,7 @@ export const WERTART_TEXTE: Record<string, WertartTexte> = {
       entwarnung_dauer: 'Der Ausfall dauerte {dauer}.',
     },
   },
-  "anlage.pv.unter_erwartung": {
+  "pv.unter_erwartung": {
     zustandsworte: {
       ok: 'wie erwartet',
       unter_erwartung: 'unter der Erwartung',
