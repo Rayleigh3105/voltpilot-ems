@@ -36,7 +36,7 @@ for (const scene of ['long', 'admin&long', 'admin&fleet', 'ok', 'unknown']) {
           expect(bounds.title.width, `plant identity @ ${width}`).toBeGreaterThan(scene.includes('long') ? 80 : 70);
           if (bounds.status) {
             // B1 (UI/UX-Wartung u1): eine Ursache, die nicht neben „Warnung“ passt,
-            // bricht jetzt um statt mit „…“ abzuschneiden - dann wird der Block
+            // bricht auf eine zweite Zeile um statt sofort mit „…“ abzuschneiden - dann wird der Block
             // höher als 44px und kann nicht mehr exakt mit dem Avatar fluchten.
             // Im üblichen Fall (keine Ursache oder eine kurze) bleiben Titel- und
             // Zustandszeile weiter ein einziger, mit dem Avatar zentrierter 44px-Block.
@@ -132,6 +132,69 @@ test('cockpit actions stay together below the reserved freshness row', async ({ 
     expect(settings.height).toBeGreaterThanOrEqual(44);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   }
+});
+
+test.describe('a long health cause in the cockpit header', () => {
+  test.use({ locale: 'de-DE', timezoneId: 'Europe/Berlin' });
+
+  // Befund vom 23.12.2026: am Telefon brach die Einspeisegrenze-Ursache in fünf Zeilen um,
+  // ragte aus der 68-px-Kopfzeile, schnitt den Anlagennamen oben an und lag über der
+  // Plakette „Stand gerade eben“. Sie bleibt im Kopf und wird gekürzt; der ganze Satz steht
+  // einen Tipp weiter im Zustand der Anlage.
+  test('stays inside the header and covers neither the plant name nor the freshness chip', async ({ page }) => {
+    await page.clock.setFixedTime(new Date('2026-09-10T10:00:00Z'));
+    await page.goto('/e2e/help.html?steuerung=abweichung#/anlage/help-site');
+    await page.evaluate(() => document.fonts.ready);
+    for (const width of [320, 375, 390, 430, 768, 1024, 1279, 1440]) {
+      await page.setViewportSize({ width, height: 844 });
+      await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+      const badge = page.locator('.vp-topbar .vp-healthbadge');
+      await expect(badge).toContainText('Einspeisegrenze');
+      const stand = page.getByText('Stand gerade eben', { exact: true });
+      await expect(stand).toBeVisible();
+      const r = {
+        header: (await page.locator('.vp-topbar').boundingBox())!,
+        name: (await page.locator('.vp-topbar .here').boundingBox())!,
+        // Die sichtbaren Teile, nicht der Knopf: der Knopf schrumpft in der Kopfzeile, sein Text ragte
+        // dann aus ihm heraus. Ein Teil ohne eigene Box (`display: contents`) zählt mit seinen Kindern.
+        badge: await badge.evaluate((el) => {
+          const teile: DOMRect[] = [];
+          const sammle = (e: Element) => {
+            for (const c of e.children) {
+              const b = c.getBoundingClientRect();
+              if (b.width > 0) teile.push(b);
+              else sammle(c);
+            }
+          };
+          sammle(el);
+          const x = Math.min(...teile.map((b) => b.left));
+          const y = Math.min(...teile.map((b) => b.top));
+          return { x, y, width: Math.max(...teile.map((b) => b.right)) - x, height: Math.max(...teile.map((b) => b.bottom)) - y };
+        }),
+        stand: (await stand.boundingBox())!,
+      };
+      const at = `@ ${width}`;
+      if (process.env.KOPF_HINWEIS_BILDER && (width === 390 || width === 1440)) {
+        mkdirSync(process.env.KOPF_HINWEIS_BILDER, { recursive: true });
+        await page.screenshot({
+          path: join(process.env.KOPF_HINWEIS_BILDER, `kopf-hinweis-${width}-${test.info().project.name}.png`),
+          animations: 'disabled',
+        });
+      }
+      expect.soft(r.name.y, `plant name clipped ${at}`).toBeGreaterThanOrEqual(r.header.y);
+      expect.soft(r.badge.y + r.badge.height, `cause leaves the header ${at}`).toBeLessThanOrEqual(r.header.y + r.header.height);
+      expect.soft(r.badge.y + r.badge.height, `cause covers the freshness chip ${at}`).toBeLessThanOrEqual(r.stand.y);
+      const nebeneinander = r.badge.x >= r.name.x + r.name.width;
+      const untereinander = r.badge.y >= r.name.y + r.name.height;
+      expect.soft(nebeneinander || untereinander, `cause overlaps the plant name ${at}`).toBe(true);
+      expect.soft(await page.evaluate(() => document.documentElement.scrollWidth), `document overflow ${at}`).toBeLessThanOrEqual(width);
+    }
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.locator('.vp-topbar .vp-healthbadge').click();
+    await expect(page.getByRole('dialog', { name: 'Zustand der Anlage' }))
+      .toContainText(/Einspeisegrenze: Ihr Wechselrichter begrenzt die Einspeisung am Netzpunkt auf 70,0\skW/);
+  });
 });
 
 test('sidebar entries carry their name as a title only in the icon rail - nothing floats on the desktop', async ({ page }) => {

@@ -282,6 +282,11 @@
 .vp-glocke.dringend .vp-glocke-zahl {
   background: var(--vp-c-destructive, #b91c1c);
 }
+/* Wort und Ursache: am Rechner zwei Teile der Pille, am Telefon ein Text
+   (Regel unten im Telefon-Block). */
+.vp-healthbadge-text {
+  display: contents;
+}
 /* The CAUSE, visible — never only in a hover title. */
 .vp-healthbadge-cause {
   min-width: 0;
@@ -566,20 +571,20 @@
   /* B1 (UI/UX-Wartung u1): der Wechsler deckt jetzt nur noch den Namen ab
      (`.vp-crumb-anlage`), die Zustandszeile bekommt deshalb ihre eigene
      unsichtbare 44-px-Trefferfläche (Muster `.vp-vb-schritt`) und darf die
-     Ursache umbrechen statt sie mit „…" abzuschneiden - die sichtbare Zeile
+     Ursache auf eine zweite Zeile umbrechen statt sie sofort mit „…"
+     abzuschneiden - die sichtbare Zeile
      bleibt für den üblichen Fall (kurze Ursache) so kompakt wie bisher, der
      „single 44px block, centered with avatar"-Anker in shell-layout.spec.ts
      gilt also unverändert. */
   .vp-app .vp-topbar-anlage .vp-healthbadge {
     align-self: flex-start;
-    flex-wrap: wrap;
-    align-items: center;
+    align-items: baseline;
     max-width: 100%;
     min-height: 20px;
     padding: 0;
     border: none;
     background: none;
-    gap: 0.2rem 0.4rem;
+    gap: 0.4rem;
     font-weight: 500;
   }
   .vp-app .vp-topbar-anlage .vp-healthbadge::before {
@@ -589,9 +594,20 @@
   .vp-app .vp-topbar-anlage .vp-healthbadge-lbl {
     display: inline;
   }
-  /* Die Ursache bricht um statt abzuschneiden, bleibt aber in derselben
-     Zeile wie Punkt und Wort, solange sie dort hinpasst (nur eine wirklich
-     lange Ursache zieht per `flex-wrap` auf eine zweite Zeile um). */
+  /* Wort und Ursache fließen als EIN Text und brechen um, aber höchstens auf
+     zwei Zeilen; danach kürzt „…". Mehr fasst die 68-px-Kopfzeile unter dem
+     Namen nicht: eine frei umbrechende Ursache (Einspeisegrenze, fünf Zeilen
+     bei 390 px) ragte über den Namen und über die Stand-Plakette der Seite.
+     Den ganzen Satz zeigt der Klick. */
+  .vp-app .vp-topbar-anlage .vp-healthbadge-text {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow: hidden;
+    min-width: 0;
+    white-space: normal;
+  }
   .vp-app .vp-topbar-anlage .vp-healthbadge-cause {
     overflow: visible;
     white-space: normal;

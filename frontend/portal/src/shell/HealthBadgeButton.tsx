@@ -110,9 +110,11 @@ export function HealthBadgeButton({
         onClick={() => setOpen((v) => !v)}
       >
         <span className="vp-health-dot" aria-hidden="true" />
-        <span className="vp-healthbadge-lbl">{health.label}</span>
-        {cause && ' '}
-        {cause && <span className="vp-healthbadge-cause">{cause}</span>}
+        <span className="vp-healthbadge-text">
+          <span className="vp-healthbadge-lbl">{health.label}</span>
+          {cause && ' '}
+          {cause && <span className="vp-healthbadge-cause">{cause}</span>}
+        </span>
         <Icon name="chevron-down" size={14} className="vp-healthbadge-caret" />
       </button>
       {open &&
