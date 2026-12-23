@@ -614,7 +614,7 @@ for (const breite of [390, 768, 1440]) {
 }
 
 // Prüfung VOE-276 (schliessen-ueber-zeile, techniker-keiner-gekuerzt): am Telefon bleibt „Schließen" in seiner Zeile,
-// und „keiner" in der Techniker-Zeile steht ganz da.
+// „keiner" und die Schlüsselgröße „RSA 3072" in der Techniker-Zeile stehen ganz da.
 for (const breite of [360, 390]) {
   test(`Fernwartung bei ${breite} px: „Schließen" liegt in seiner Zeile, „keiner" ist nicht gekürzt`, async ({ page }) => {
     await page.setViewportSize({ width: breite, height: 1400 });
@@ -630,5 +630,8 @@ for (const breite of [360, 390]) {
     const keiner = page.getByTestId('fw-techniker').locator('b', { hasText: /^keiner$/ }).first();
     await expect(keiner).toBeVisible();
     expect(await keiner.evaluate((b) => b.scrollWidth - b.clientWidth)).toBeLessThanOrEqual(0);
+    const rsa = page.getByTestId('fw-techniker').locator('em', { hasText: /^RSA 3072$/ }).first();
+    await expect(rsa).toBeVisible();
+    expect(await rsa.evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0);
   });
 }
