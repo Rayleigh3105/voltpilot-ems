@@ -88,7 +88,7 @@ public class ModulRuecknahmeLaeufer {
     /** Ein Durchlauf; gibt zurück, für wie viele Kunden er neu gesendet hat. Aus: keiner. */
     public int einmal() {
         if (!sperre.durchsetzung()) {
-            return 0;
+            return zurueckNachRuecknahme();
         }
         sperre.vergessen();
         int gesendet = 0;
@@ -109,6 +109,48 @@ public class ModulRuecknahmeLaeufer {
             } catch (RuntimeException e) {
                 log.warn("Rücknahme für {} nicht gesendet, nächster Takt: {}", kundenbereich, e.toString());
             }
+        }
+        return gesendet;
+    }
+
+    private ModulUmstellung umstellung;
+
+    @Autowired(required = false)
+    void setModulUmstellung(ModulUmstellung umstellung) {
+        this.umstellung = umstellung;
+    }
+
+    /**
+     * Nach der Rücknahme der Umstellung im Portal: jede Box bekommt den vollen Stand zurück, auch Teile, die die
+     * Durchsetzung weggelassen hatte. Das Merkzeichen steht in der Datenbank ({@code boxen_neu_senden}), damit ein
+     * Neustart es nicht verliert; es fällt erst, wenn jede Box den Stand hat. Ohne Umstellung: nichts zu tun.
+     */
+    private int zurueckNachRuecknahme() {
+        if (umstellung == null || !umstellung.neuLesen().boxenNeuSenden()) {
+            return 0;
+        }
+        sperre.vergessen();
+        zuletzt.clear();
+        int gesendet = 0;
+        boolean alles = true;
+        for (UUID kundenbereich : buchungen.kundenbereiche()) {
+            if (beendete.beendet(kundenbereich)) {
+                continue;
+            }
+            try {
+                if (neuSenden(kundenbereich)) {
+                    gesendet++;
+                } else {
+                    alles = false;
+                }
+            } catch (RuntimeException e) {
+                alles = false;
+                log.warn("Voller Stand nach der Rücknahme für {} nicht gesendet, nächster Takt: {}", kundenbereich,
+                        e.toString());
+            }
+        }
+        if (alles) {
+            umstellung.boxenNeuGesendet();
         }
         return gesendet;
     }

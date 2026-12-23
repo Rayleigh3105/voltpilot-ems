@@ -19,7 +19,7 @@ import org.springframework.stereotype.Component;
  * ({@code RechtInterceptor}), Läufer, Auftragsversand und Optimierer-Anbindung fragen HIER - wie die Wege eines beendeten
  * Kundenbereichs {@code BeendeteKundenbereiche} fragen.
  *
- * <p><b>Aus heißt aus.</b> Solange {@code voltpilot.module.durchsetzung} aus ist, antwortet jede Frage "erlaubt" und
+ * <p><b>Aus heißt aus.</b> Solange {@code voltpilot.module.durchsetzung} und die Umstellung im Portal aus sind, antwortet jede Frage "erlaubt" und
  * liest die Buchung nicht einmal. Das ist der Zustand von vor den Modulen ({@code ModulSperreTest} und {@code ModulGateApiTest}).
  *
  * <p><b>Der Stand</b> eines Kunden wird je Kunde höchstens alle {@link #ALTER} neu gelesen (Admin-Verbindung, ohne
@@ -60,9 +60,20 @@ public class ModulSperre {
         this.uhr = uhr;
     }
 
-    /** Ist die Durchsetzung an? Aus: nichts wird gesperrt, gefiltert oder zurückgezogen. */
+    private ModulUmstellung umstellung;
+
+    /** Der Schalter, den die Verwaltung im Portal setzt; ohne ihn gilt nur die Umgebung. */
+    @Autowired(required = false)
+    void setModulUmstellung(ModulUmstellung umstellung) {
+        this.umstellung = umstellung;
+    }
+
+    /**
+     * Ist die Durchsetzung an - in der Umgebung oder durch die Umstellung im Portal? Aus: nichts wird gesperrt,
+     * gefiltert oder zurückgezogen.
+     */
     public boolean durchsetzung() {
-        return einstellungen.durchsetzung();
+        return einstellungen.durchsetzung() || (umstellung != null && umstellung.laeuft());
     }
 
     /** Die nächste Frage liest neu - nach einer Buchung oder einem Ende in dieser Instanz. */

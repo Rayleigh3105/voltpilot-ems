@@ -35,16 +35,27 @@ public class ModulLage {
         this.uhr = uhr;
     }
 
+    private ModulUmstellung umstellung;
+
+    @Autowired(required = false)
+    void setModulUmstellung(ModulUmstellung umstellung) {
+        this.umstellung = umstellung;
+    }
+
+    private boolean durchsetzung() {
+        return einstellungen.durchsetzung() || (umstellung != null && umstellung.laeuft());
+    }
+
     public Lage fuer(String segment) {
         var basis = katalog.basisFuerSegment(segment);
         if (basis.isEmpty()) {
-            return new Lage(null, einstellungen.durchsetzung(), List.of(), List.of());
+            return new Lage(null, durchsetzung(), List.of(), List.of());
         }
         Set<String> gebucht = buchungen.gebuchtAm(LocalDate.now(uhr));
         // Nur Module, die der Katalog kennt: eine entfernte Kennung in der Tabelle gilt nirgends.
         List<String> bekannt = gebucht.stream().filter(m -> katalog.modul(m).isPresent()).toList();
         List<String> buchbar = katalog.buchbar(basis.get().id(), Set.copyOf(bekannt)).stream()
                 .map(ModulKatalog.Modul::id).toList();
-        return new Lage(basis.get().id(), einstellungen.durchsetzung(), bekannt, buchbar);
+        return new Lage(basis.get().id(), durchsetzung(), bekannt, buchbar);
     }
 }
