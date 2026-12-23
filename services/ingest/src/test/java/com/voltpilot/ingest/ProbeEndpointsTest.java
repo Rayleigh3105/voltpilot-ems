@@ -8,9 +8,12 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
+import java.util.List;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.integration.mqtt.inbound.MqttPahoMessageDrivenChannelAdapter;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 /**
@@ -32,7 +35,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
         properties = {
             "voltpilot.provisioning.enabled=false",
             "voltpilot.telemetry-v2.enabled=false",
-            "spring.integration.endpoints.no-auto-startup=*"
+            "spring.integration.endpoint.no-auto-startup=*"
         })
 class ProbeEndpointsTest {
 
@@ -40,6 +43,8 @@ class ProbeEndpointsTest {
 
     /** Whether the Redpanda topic events.raw exists - there is no Redpanda in this test. */
     @MockitoBean EventsTopicPruefung eventsTopic;
+
+    @Autowired List<MqttPahoMessageDrivenChannelAdapter> mqttAdapters;
 
     private HttpResponse<String> get(String path) throws Exception {
         HttpClient client =
@@ -50,6 +55,19 @@ class ProbeEndpointsTest {
                         .GET()
                         .build(),
                 HttpResponse.BodyHandlers.ofString());
+    }
+
+    /**
+     * No MQTT adapter runs here. There is no broker in this test: a started adapter keeps dialling
+     * localhost:1883, and when the test JVM exits, closing the cached context hangs in the adapter's
+     * reconnect cycle until Surefire kills the fork 30 s later. Spring Boot silently ignores an
+     * unknown property name, so a misspelt switch ({@code endpoint}, not {@code endpoints}) only
+     * shows here.
+     */
+    @Test
+    void noMqttAdapterRunsWithoutABroker() {
+        assertThat(mqttAdapters).isNotEmpty().allSatisfy(adapter ->
+                assertThat(adapter.isRunning()).as("%s running", adapter.getBeanName()).isFalse());
     }
 
     @Test

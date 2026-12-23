@@ -22,7 +22,7 @@ import org.springframework.util.PatternMatchUtils;
  * Heute sendet keine Box Ereignisse (Edge-Release IP-18/IP-19), es geht also nichts verloren; ab
  * dann hält die persistente Sitzung die Umschläge beim Broker, bis das Tor aufgeht.
  *
- * <p>Wer Integrations-Endpunkte per {@code spring.integration.endpoints.no-auto-startup}
+ * <p>Wer Integrations-Endpunkte per {@code spring.integration.endpoint.no-auto-startup}
  * abschaltet (Tests ohne Broker), schaltet auch dieses Tor ab.
  */
 @Component

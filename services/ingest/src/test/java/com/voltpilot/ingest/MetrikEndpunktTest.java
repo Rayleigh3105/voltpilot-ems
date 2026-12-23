@@ -8,12 +8,15 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.micrometer.metrics.test.autoconfigure.AutoConfigureMetrics;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.integration.mqtt.inbound.MqttPahoMessageDrivenChannelAdapter;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 /**
@@ -40,7 +43,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
         properties = {
             "voltpilot.provisioning.enabled=false",
             "voltpilot.telemetry-v2.enabled=false",
-            "spring.integration.endpoints.no-auto-startup=*"
+            "spring.integration.endpoint.no-auto-startup=*"
         })
 class MetrikEndpunktTest {
 
@@ -48,6 +51,8 @@ class MetrikEndpunktTest {
 
     /** Gibt es das Redpanda-Topic events.raw? Hier laeuft kein Redpanda. */
     @MockitoBean EventsTopicPruefung eventsTopic;
+
+    @Autowired List<MqttPahoMessageDrivenChannelAdapter> mqttAdapter;
 
     private HttpResponse<String> get(String path) throws Exception {
         HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
@@ -57,6 +62,19 @@ class MetrikEndpunktTest {
                         .GET()
                         .build(),
                 HttpResponse.BodyHandlers.ofString());
+    }
+
+    /**
+     * Hier laeuft kein MQTT-Adapter. Einen Broker gibt es in diesem Test nicht: ein gestarteter
+     * Adapter waehlt immer wieder localhost:1883 an, und am Ende der Test-JVM haengt das Schliessen
+     * des Kontexts in seinem Wiederverbinden, bis Surefire die JVM nach 30 s beendet. Einen
+     * unbekannten Eigenschaftsnamen uebergeht Spring Boot stillschweigend; ein Tippfehler im
+     * Schalter ({@code endpoint}, nicht {@code endpoints}) faellt nur hier auf.
+     */
+    @Test
+    void ohneBrokerLaeuftKeinMqttAdapter() {
+        assertThat(mqttAdapter).isNotEmpty().allSatisfy(adapter ->
+                assertThat(adapter.isRunning()).as("%s laeuft", adapter.getBeanName()).isFalse());
     }
 
     @Test

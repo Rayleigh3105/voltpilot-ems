@@ -145,7 +145,7 @@ class NachrichtenVorgangTest {
     @SpringBootTest(
             webEnvironment = SpringBootTest.WebEnvironment.NONE,
             properties = {
-                "spring.integration.endpoints.no-auto-startup=*",
+                "spring.integration.endpoint.no-auto-startup=*",
                 // ohne Datenbank: die Sperre beendeter Kundenbereiche fragt sie sonst je Nachricht
                 "voltpilot.kundenbereich-ende.enabled=false"
             })
@@ -159,6 +159,18 @@ class NachrichtenVorgangTest {
         @Autowired
         @Qualifier(MqttIngestConfig.INBOUND_CHANNEL)
         MessageChannel telemetrie;
+
+        /**
+         * Kein Adapter läuft: ohne Broker wählte ein gestarteter Adapter immer wieder localhost:1883
+         * an, und am Ende der Test-JVM hinge das Schließen des Kontexts in seinem Wiederverbinden, bis
+         * Surefire die JVM nach 30 s beendet. Einen falsch geschriebenen Schalter ({@code endpoints}
+         * statt {@code endpoint}) übergeht Spring Boot stillschweigend.
+         */
+        @Test
+        void keinAdapterLaeuft() {
+            assertThat(adapter).isNotEmpty().allSatisfy(a ->
+                    assertThat(a.isRunning()).as("%s läuft", a.getBeanName()).isFalse());
+        }
 
         @Test
         void jederMqttEingangLiegtInDerKlammer() {
