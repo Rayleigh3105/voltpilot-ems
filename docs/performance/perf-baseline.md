@@ -462,6 +462,17 @@ Anfrage, `set_config` dreimal je Anfrage statt zweimal je Repository-Aufruf (`An
 Nutzern auf 10 Verbindungen 276–368 → 428–439 Anfragen/s. Die Zugriffs-Abfrage je Anfrage (H4, zweiter Teil) bleibt
 offen. Messung und Methode: [mandanten-sockel.md](mandanten-sockel.md).
 
+## Portal, Einstieg wieder unter der Grenze (23.12.2026)
+
+Auf `main` stand der Einstieg bei 259,04 kB gz, `test/bundle-smoke.sh` war mit der Grenze 258 rot.
+Sechs Zwilling-Module nehmen 16,61 kB gz heraus, ohne eine Funktion zu ändern: Einstieg 259,04 → 242,43 kB gz (Messung von `test/bundle-smoke.sh`).
+Die Schnitte je Modul und ihr Anteil stehen im Kopf von `test/bundle-smoke.sh`; `einstiegLuft.test.ts` hält sie fest.
+Die Grenze bleibt 258.
+
+Hebel 2 der dritten Welle ist damit für `schedule` erledigt (`fahrplanHeute.ts`).
+Noch ganz im ersten Bild liegen `fahrplanWhy` (≈ 7,2 kB gz), `ladepunkte` (≈ 6,1) und `erloesKomposition` (≈ 4,2), dazu `AuthScreen` (≈ 3,1, Hebel 3).
+Die Werte sind je Quelle für sich gepackt und überschätzen den Anteil am Einstieg etwas.
+
 ## Wiederholen
 
 ```bash

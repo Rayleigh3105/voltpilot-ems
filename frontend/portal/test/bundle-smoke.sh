@@ -63,6 +63,27 @@ cd "$(dirname "$0")/.."
 #   257,73  Bestätigungsseite der Zustellweg-Mail (`ZustellwegBestaetigenScreen`) nur noch als
 #           `lazy` in `main.tsx` - sie braucht allein, wer den Link aus der Mail öffnet. Die Grenze bleibt 258.
 #   243,55  Luft-Auftrag 05.11.2026 (Grenze 258, 14,45 kB Luft) - drei Schnitte, s.u.
+#   259,04  main 23.12.2026 (Grenze 258, rot) - viele kleine Zuwächse seit 05.11.
+#   242,43  Zweiter Luft-Auftrag 23.12.2026 (Grenze 258, 15,57 kB Luft) - sechs Schnitte, s.u.
+#
+# WAS DER ZWEITE LUFT-AUFTRAG HERAUSGENOMMEN HAT (−16,61 kB gz, ohne eine Funktion zu ändern):
+#   Dasselbe Muster wie beim ersten: das erste Bild brauchte von einem Fach-Modul nur wenige Zeilen,
+#   trug aber alles, was irgendein Lazy-Stück aus demselben Modul nutzt. Rollup legt ein Modul ganz in
+#   EINEN Chunk; die Hilfe zieht in einen Zwilling, das alte Modul reicht sie unverändert weiter.
+#   Ein Zwilling darf nie aus dem alten Modul importieren, sonst liegt das alte Modul wieder im Einstieg.
+#   −5,64  `fahrplanHeute.ts` (statt `schedule.ts`): das Cockpit braucht Slot-Art, heutige Slots und den
+#          Plan-Satz; dahinter hingen Diagramm-Reihen, Legende, Abregel-Band und `chartStyle.ts`.
+#   −1,76  `flussHerkunft.ts` (statt `leitungsplan.ts`): Herkunft je Weg und Zahlwörter ohne
+#          Spur-Geometrie, Knotentexte und den Satz der Energie-Bühne.
+#   −1,62  `steuerSpalten.ts` (statt `kacheln.ts`): die Steuerzeile ohne die Kacheln unter der Bühne.
+#   −5,46  `flows/strategieTypen.ts` (statt `flows/model.ts`): drei Strategie-Knotentypen statt des ganzen
+#          Knotenkatalogs (`catalog.json`) und des Editor-Modells; `strategieTypen.test.ts` hält die Liste
+#          am Katalog fest.
+#   −0,77  `flows/customerFlowApi.ts` (statt `flows/flowsApi.ts`): die Kunden-Anbindung ohne den
+#          Admin-Client samt Optimierer-Anbindung.
+#   −1,36  `vergleichsAnker.ts` (statt `historieVergleich.ts`): der Anker der Vergleichsperiode ohne
+#          Delta-Zeile, Wertung und Überlagerung der Historie und ohne `energieBilanz.ts`.
+#   Wächter im Quelltext: `src/einstiegLuft.test.ts`. Die Grenze bleibt 258.
 #
 # WAS DER LUFT-AUFTRAG HERAUSGENOMMEN HAT (−14,45 kB gz, ohne eine Funktion zu ändern; Belege im PR-Text):
 #   Dreimal hing ein ganzes Fach-Modul im ersten Bild, weil EIN winziger Aufruf an ihm hing (die ersten beiden

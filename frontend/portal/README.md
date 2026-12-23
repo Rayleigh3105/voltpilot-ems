@@ -34,4 +34,4 @@ Unter Linux lädt `playwright.config.ts` deshalb jedem Chromium `playwright.netl
 
 ## Messbare Ladezeiten
 
-Wiederholbare Cockpit-/Anlagenwechsel-Messungen: [Performance-Rig](e2e/performance/README.md). `npm run test:bundle` prüft die Grenzen für Einstieg (256 kB gzip) und gemeinsames Chart-Bundle (210 kB gzip).
+Wiederholbare Cockpit-/Anlagenwechsel-Messungen: [Performance-Rig](e2e/performance/README.md). `npm run test:bundle` prüft die Grenzen für Einstieg (258 kB gzip) und gemeinsames Chart-Bundle (225 kB gzip).
