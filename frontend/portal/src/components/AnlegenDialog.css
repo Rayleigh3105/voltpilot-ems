@@ -224,7 +224,8 @@
   gap: var(--vp-space-3, 0.75rem);
   padding: var(--vp-space-4, 1rem) var(--vp-space-6, 1.5rem);
   border-top: 1px solid var(--vp-border, #e2e8f0);
-  background: var(--vp-surface, #fff);
+  /* Kein eigener Hintergrund: der Dialog schneidet seine Kinder nicht an den runden Ecken ab (kein overflow), ein
+     gefüllter Fuß stünde unten mit eckigen Ecken über dem Rahmen. */
 }
 
 .vp-anlegen-fuss > * {

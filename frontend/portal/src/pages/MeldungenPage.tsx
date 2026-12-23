@@ -340,6 +340,9 @@ export function MeldungenPage() {
   const karten = reiter === 'jetzt' ? liste.filter((m) => !istLeise(m)) : liste;
   const leise = reiter === 'jetzt' ? liste.filter(istLeise) : [];
   const zeigeEinrichtung = reiter === 'jetzt' && einrichtung != null && einrichtungOffen(einrichtung) && meldungen !== null;
+  // Allein unter „Alles ruhig“ setzt die Einrichtung dessen Satz fort: mittig und ohne eigene Überschrift. Unter Karten
+  // oder „Leise“ steht sie bündig mit Überschrift - ohne sie läse sie sich als Teil von „Leise“.
+  const einrichtungAmLeeren = karten.length === 0 && leise.length === 0;
 
   return (
     <div className="vp-meldungen" data-testid="meldungen-seite">
@@ -476,8 +479,11 @@ export function MeldungenPage() {
           )}
 
           {zeigeEinrichtung && einrichtung && (
-            <section className="vp-meldungen-einrichtung" aria-label="So erreichen Sie Meldungen">
-              {karten.length > 0 && <h2>So erreichen Sie Meldungen</h2>}
+            <section
+              className={`vp-meldungen-einrichtung${einrichtungAmLeeren ? ' is-am-leeren' : ''}`}
+              aria-label="So erreichen Sie Meldungen"
+            >
+              {!einrichtungAmLeeren && <h2>So erreichen Sie Meldungen</h2>}
               <ErsteEinrichtung stand={einrichtung} onStand={setEinrichtung} />
             </section>
           )}

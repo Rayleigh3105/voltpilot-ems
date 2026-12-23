@@ -35,6 +35,10 @@ for (const breite of [375, 1440] as const) {
       if (kunde === 'privat') {
         await expect(page.getByTestId('meldungen-leise')).toContainText('Leise');
         await expect(page.getByTestId('erste-einrichtung-email')).toContainText('sommer@voltpilot.local');
+        // Unter den Karten steht die Einrichtung bündig an ihrer linken Kante, nicht zur Mitte eingerückt.
+        const einrichtung = page.getByRole('region', { name: 'So erreichen Sie Meldungen' });
+        await expect(einrichtung.getByRole('heading', { name: 'So erreichen Sie Meldungen' })).toBeVisible();
+        expect((await einrichtung.boundingBox())!.x).toBeCloseTo((await karten.first().boundingBox())!.x, 0);
       } else {
         await expect(page.getByTestId('erste-einrichtung')).toHaveCount(0);
         await expect(karten.first()).toContainText('Dringend');

@@ -220,14 +220,13 @@
   color: var(--vp-c-muted-fg);
 }
 
+/* Bündig links unter Karten und „Leise“; die Spaltenbreite hält den Knopf (fullWidth) auf Formularbreite. */
 .vp-meldungen-einrichtung {
   max-width: 480px;
-  margin-left: auto;
-  margin-right: auto;
 }
 
-.vp-meldungen-leer + .vp-meldungen-einrichtung {
-  margin-top: 0;
+.vp-meldungen-einrichtung.is-am-leeren {
+  margin: 0 auto;
 }
 
 /* Einstellen: „So erreichen wir Sie“ (Bausteine der Einstellungsseite), darunter „Das melden wir“. */
