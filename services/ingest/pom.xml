@@ -181,6 +181,16 @@
                          the same pin in services/api). -->
                     <systemPropertyVariables>
                         <api.version>${docker.api.version}</api.version>
+                        <!-- Der eingebettete Server der Testklassen (RANDOM_PORT, server.port=0) lauscht
+                             auf der Adresse, zu der die Testclients "localhost" auflösen, nicht auf der
+                             IPv6-Wildcard [::]. Unter macOS wählt Port 0 für [::] auch einen Port, auf dem
+                             ein anderes Programm schon über IPv4 lauscht (0.0.0.0 oder 127.0.0.1); Anfragen
+                             an localhost (127.0.0.1) landen dann bei diesem Programm, und die ganze
+                             Testklasse scheitert mit "HTTP/1.1 header parser received no bytes". Für
+                             127.0.0.1 überspringt die Portwahl belegte Ports. Dieselbe Zeile steht in
+                             services/api; TestserverAdresseTest belegt sie hier. Eine Testklasse, die eine
+                             andere Adresse braucht, setzt server.address selbst. -->
+                        <server.address>localhost</server.address>
                     </systemPropertyVariables>
                     <environmentVariables>
                         <DOCKER_API_VERSION>${docker.api.version}</DOCKER_API_VERSION>
