@@ -138,9 +138,12 @@ Die Namen sind in Vertrag, Leserpaket und Vektoren (`namen`) festgelegt; die Box
 
 ## 11. Herzschlag
 
-Der Herzschlag zählt weiter, solange das Programm der Steuerung läuft.
-Die Box liest einmal je Minute und bewertet jede lesbare Lesung gegen die vorige: `erste_lesung`, `laeuft`, `steht` (gleicher Wert), `ueberlauf` (Rücksprung, der mit einem Schritt bis 600 vorwärts erklärt ist) oder `rueckwaerts` (Programmneustart).
-Ab der dritten gleichen Lesung in Folge sind alle Werte veraltet (`stale`) und die Box meldet `frozen_source` einmal je Episode; ein Rücksprung meldet `device_restart`.
+Das Programm der Steuerung zählt den Herzschlag (Wort 3008) bei jedem Durchlauf seines Zyklus um 1 hoch und beginnt nach einem Neustart bei 0.
+Nach 65535 folgt 0 (Überlauf).
+Die Box liest einmal je Minute und bewertet jede lesbare Lesung gegen die vorige: `erste_lesung`, `laeuft` (größerer Wert), `steht` (gleicher Wert), `ueberlauf` (kleinerer Wert, den ein Schritt bis 600 über 65535 hinaus erklärt) oder `rueckwaerts` (anderer Rücksprung, Programmneustart).
+Die Regel setzt Zyklen von 100 ms bis 1 s voraus: dann zählt der Herzschlag 60 bis 600 je Minute, ein Überlauf bleibt unter 600 Schritten und jeder andere Rücksprung ist ein Neustart.
+Ab der dritten gleichen Lesung in Folge sind alle Werte veraltet (`stale`), und die Box meldet `frozen_source` einmal je Episode.
+Einen Neustart meldet das Biogas-Bild nicht: das tut das Erzeuger-Bild derselben Steuerung als `device_restart`, ein zweites Ereignis an derselben Datenquelle würde die Zähler ihrer Komponenten doppelt brechen.
 Eine nicht lesbare Lesung ist keine Beobachtung und unterbricht die Folge nicht.
 
 ## 12. Größe, Anfragen und Budget
@@ -159,7 +162,9 @@ Die Tabelle `plaene` der Vektoren nennt zehn Kombinationen mit Anfragen, Wörter
 
 Die Box meldet jede Lesung mit Zeitstempel über die bestehenden Samples (Güte `good` oder `stale`).
 Die Cloud wertet ein Biogas-Bild als unbekannt, sobald seine letzte Lesung älter als 180 s ist oder nie stattfand; bis 180 s einschließlich gilt es als aktuell, ein negatives Alter (Uhr der Box geht vor) zählt als 0.
+Die Box meldet nur gelungene Lesungen als Lese-Beleg der Datenquelle; eine gescheiterte Lesung oder ein nicht lesbares Bild steht nur im Protokoll der Box, denn die Datenquelle teilt sich die Steuerung mit dem Erzeuger-Bild. Der Ausfall zeigt sich am Alter der letzten Lesung.
 Unbekannt ist dabei kein Wert und keine Null.
+Die Regel steht im Java-Zwilling (`BiogasBild.istAktuell`); die Auswertung am Server folgt mit der Annahme der Samples (§15).
 
 ## 14. Versionierung
 
@@ -167,11 +172,11 @@ Hauptversion 1: ein Leser dieser Fassung liest Nebenversionen über 1.0 weiter u
 Eine Änderung eines Feldes, einer Einheit, einer Lage oder die Anzahl der Blöcke ist eine neue Hauptversion mit eigener Signatur oder eigenem Bereich.
 Das Erzeuger-Bild v1 und das Biogas-Bild koexistieren: andere Signatur, anderer Registerbereich, andere Punktfamilie.
 
-## 15. Messpunkte und Werte-Katalog
+## 15. Messpunkte und Werte-Katalog (geplant)
 
-Der Werte-Katalog der Messpunkte führt die Familie `voltpilot.biogas_bild_v1` mit den Punkten `biogas.gas.*`, `biogas.b[*].*`, `biogas.a[*].*` und `biogas.m[*].*`.
+Die Punkte heißen `biogas.gas.*`, `biogas.b[*].*`, `biogas.a[*].*` und `biogas.m[*].*`; die Box liest sie schon, wenn ein Plan sie nennt.
+Die Katalogfamilie `voltpilot.biogas_bild_v1` und die Annahme der Samples am Server gibt es noch nicht: sie brauchen einen neuen Laufzeitstand des Messpunkt-Katalogs und kommen in einem eigenen Schritt.
 Ein Punkt gehört einer Anlagensteuerung (Komponente); die Box liest ihn über die Quelle, an der das Erzeuger-Bild dieser Steuerung hängt.
-Der Server nimmt Samples dieser Punkte an, wie die des Erzeuger-Bilds.
 
 ## 16. Rechenbeispiel
 
@@ -191,4 +196,4 @@ B1 ist die einzige Quelle aus echten Anlagendaten (Engelhardt, ein MAN-Motor 100
 - **Erzeuger-Bild v1** bleibt unverändert; dieses Bild ist kein Zusatz in ihm.
 - **Nur lesen:** kein Schreiben, keine Firmware, nichts an Motor oder Wechselrichter.
 - **Edge Light und Edge Industrie** sind ein Programm (Go-Kern) und lesen das Bild gleich; Beleg `edge-app/core/internal/layer1/biogas_test.go` (beide Box-Arten) und `edge-app/core/internal/biogasbild`.
-- **Noch nicht gebaut:** das Lesen der Namen auf der Box (Probe-Art), die Docker-Box (Node-RED), Befunde, Meldungen und Ansicht im Portal sowie die Firmware der Steuerung.
+- **Noch nicht gebaut:** die Katalogfamilie und die Annahme am Server (§15), das Fähigkeitswort, das Lesen der Namen auf der Box (Probe-Art), die Docker-Box (Node-RED), Befunde, Meldungen und Ansicht im Portal sowie die Firmware der Steuerung.

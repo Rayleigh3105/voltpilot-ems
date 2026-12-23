@@ -78,6 +78,9 @@ func (r *Runtime) biogasTakt(ctx context.Context) {
 			r.log.Warn("Biogas-Bild: Nachricht nicht auf den lokalen Bus", "topic", n.Topic, "err", err)
 		}
 	}
+	for _, f := range erg.Fehlschlaege {
+		r.log.Warn("Biogas-Bild: Lesung ohne Bild", "quelle", f.Ziel.DataSourceID, "grund", f.Klasse)
+	}
 	r.erzBelege(erg.Belege)
 }
 
@@ -88,7 +91,7 @@ func (r *Runtime) biogasSitzung(ctx context.Context, z erzeugerbild.Zielverbindu
 	q := z.Quelle
 	addr := net.JoinHostPort(q.IP, strconv.Itoa(q.Port))
 	if !probe.IsPrivateHost(q.IP) {
-		r.noteError(addr, "Biogas-Bild: Adresse liegt nicht im Kundennetz")
+		r.log.Warn("Biogas-Bild: Adresse liegt nicht im Kundennetz", "adresse", addr)
 		return nil, func() {}, "unreachable"
 	}
 	release, frei := r.lanes.acquire(ctx, addr, r.opts.LaneWait)

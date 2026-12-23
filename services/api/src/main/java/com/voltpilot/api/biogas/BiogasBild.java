@@ -298,6 +298,29 @@ public final class BiogasBild {
         return "rueckwaerts";
     }
 
+    /** Die Folge der Lesungen einer Steuerung: zählt gleiche Herzschläge und sagt, ab wann das Bild veraltet ist. */
+    public static final class Wacht {
+        private Integer vorher;
+        private int steht;
+
+        /** Nimmt eine lesbare Lesung; eine nicht lesbare ist keine Beobachtung und wird nicht übergeben. */
+        public String beobachte(int herzschlag) {
+            String urteil = herzschlagUrteil(vorher, herzschlag);
+            steht = urteil.equals("steht") ? steht + 1 : 0;
+            vorher = herzschlag;
+            return urteil;
+        }
+
+        public int steht() {
+            return steht;
+        }
+
+        /** Ab der dritten gleichen Lesung in Folge. */
+        public boolean veraltet() {
+            return steht + 1 >= STEHT_AB_LESUNGEN;
+        }
+    }
+
     /** Ob das Biogas-Bild zählt: letzte Lesung vor höchstens 180 s; nie gelesen heißt unbekannt, ein negatives Alter 0. */
     public static boolean istAktuell(Long alterS) {
         return alterS != null && Math.max(alterS, 0) <= FRISCHE_GRENZE_S;

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"math"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -78,13 +79,22 @@ func (l *Laufzeit) Plane(k Konfig, b erzeugerbild.Bindung) erzeugerbild.PlanStat
 	status := erzeugerbild.PlanStatus{Accepted: []string{}, Rejected: []erzeugerbild.Ablehnung{}}
 	p := &plan{revision: k.Revision, catalog: k.CatalogVersion, verbindung: map[string]erzeugerbild.BindungsQuelle{}}
 	gesehen := map[string]bool{}
+	var biogas []erzeugerbild.Auswahl
 	for _, s := range k.Auswahl {
-		if !IstBiogasSchluessel(s.PointKey) {
-			continue
+		if IstBiogasSchluessel(s.PointKey) {
+			biogas = append(biogas, s)
 		}
-		ablehne := func(grund string) {
-			status.Rejected = append(status.Rejected, erzeugerbild.Ablehnung{PointKey: s.PointKey, Reason: grund})
+	}
+	geteilt := erzeugerbild.GeteiltePunkte(biogas)
+	ablehnung := func(s erzeugerbild.Auswahl, grund string) {
+		a := erzeugerbild.Ablehnung{PointKey: s.PointKey, Reason: grund}
+		if geteilt[s.PointKey] {
+			a.EntityID = s.EntityID
 		}
+		status.Rejected = append(status.Rejected, a)
+	}
+	for _, s := range biogas {
+		ablehne := func(grund string) { ablehnung(s, grund) }
 		schluessel := s.PointKey + "\x00" + strings.ToLower(s.EntityID)
 		if gesehen[schluessel] {
 			ablehne(GrundUnbekannterPunkt)
@@ -120,7 +130,7 @@ func (l *Laufzeit) Plane(k Konfig, b erzeugerbild.Bindung) erzeugerbild.PlanStat
 	}
 	if samples >= WerteGrenze-1e-9 {
 		for _, g := range p.auswahl {
-			status.Rejected = append(status.Rejected, erzeugerbild.Ablehnung{PointKey: g.requested, Reason: GrundBudgetSamples})
+			ablehnung(erzeugerbild.Auswahl{PointKey: g.requested, EntityID: g.entityID}, GrundBudgetSamples)
 		}
 		l.aktiviere(nil)
 		return status
@@ -257,10 +267,20 @@ func LiesZiel(ctx context.Context, z ZielRunde, oeffne Oeffner) ZielAntwort {
 	return out
 }
 
-// Ergebnis is what one tick did.
+// Fehlschlag is a controller read that gave no image. It is no receipt: the
+// controller's data source is shared with the Erzeuger image, and a failure
+// of this image alone must not turn that source stale. The server's own
+// freshness rule (contract §13) sees a gap.
+type Fehlschlag struct {
+	Ziel   erzeugerbild.Ziel
+	Klasse string
+}
+
+// Ergebnis is what one tick did. Belege are successes only.
 type Ergebnis struct {
-	Nachrichten []erzeugerbild.Nachricht
-	Belege      []erzeugerbild.Beleg
+	Nachrichten  []erzeugerbild.Nachricht
+	Belege       []erzeugerbild.Beleg
+	Fehlschlaege []Fehlschlag
 }
 
 // Beende judges the answers of a Runde, in the order of its Ziele. A plan
@@ -270,8 +290,8 @@ func (l *Laufzeit) Beende(r *Runde, antworten []ZielAntwort) Ergebnis {
 	if r.plan != l.plan {
 		return out
 	}
-	var samples []erzeugerbild.Sample
-	var sampleZiele []erzeugerbild.Ziel
+	var kandidaten []kandidat
+	gewaehlt := map[string]bool{}
 	for i, z := range r.Ziele {
 		var ant ZielAntwort
 		if i < len(antworten) {
@@ -281,19 +301,22 @@ func (l *Laufzeit) Beende(r *Runde, antworten []ZielAntwort) Ergebnis {
 		}
 		ziel := z.Ziel.Ziel
 		if ant.Klasse != "" {
-			out.Belege = append(out.Belege, erzeugerbild.Beleg{Ziel: ziel, Requests: ant.Anfragen, Failed: true, ErrorClass: ant.Klasse})
+			out.Fehlschlaege = append(out.Fehlschlaege, Fehlschlag{Ziel: ziel, Klasse: ant.Klasse})
+			// The counts of the last good image may be what fails now (a shrunk equipment list): start from the head again.
+			delete(l.zahlen, ziel.Key)
 			continue
 		}
 		les := Lies(ant.Segmente)
-		out.Belege = append(out.Belege, erzeugerbild.Beleg{Ziel: ziel, Requests: ant.Anfragen})
 		if les.Ergebnis != ErgebnisLesbar {
-			out.Belege = append(out.Belege, erzeugerbild.Beleg{Ziel: ziel, Failed: true, ErrorClass: erzeugerbild.FindingErrorClass})
+			out.Fehlschlaege = append(out.Fehlschlaege, Fehlschlag{Ziel: ziel, Klasse: les.Grund})
 			l.vergissZiel(ziel.Key)
+			delete(l.zahlen, ziel.Key)
 			continue
 		}
 		if l.zahlen == nil {
 			l.zahlen = map[string]Zahlen{}
 		}
+		out.Belege = append(out.Belege, erzeugerbild.Beleg{Ziel: ziel, Requests: ant.Anfragen})
 		l.zahlen[ziel.Key] = les.Kopf.Zahlen
 		steht, ereignisse := l.beobachte(ziel, r.plan, les.Kopf.Herzschlag, r.jetzt)
 		for _, e := range ereignisse {
@@ -311,19 +334,39 @@ func (l *Laufzeit) Beende(r *Runde, antworten []ZielAntwort) Ergebnis {
 				if w.Roh == nil || !g.trifft(w) {
 					continue
 				}
-				if !l.faelligWert(ziel.Key, g, w.Punkt, r.jetzt) {
+				key := ziel.Key + "\x00" + g.entityID + "\x00" + w.Punkt
+				zuletzt, istFaellig := l.faelligWert(key, g, r.jetzt)
+				if !istFaellig || gewaehlt[key] {
 					continue
 				}
+				gewaehlt[key] = true
 				s := erzeugerbild.Sample{PointKey: w.Punkt, Raw: json.Number(strconv.FormatInt(*w.Roh, 10)),
 					Quality: qualitaet, EntityID: g.entityID}
 				s.Decoded = skaliert(*w.Roh, w.Feld.Skala)
-				samples = append(samples, s)
-				sampleZiele = append(sampleZiele, ziel)
+				kandidaten = append(kandidaten, kandidat{sample: s, ziel: ziel, key: key, zuletzt: zuletzt})
 			}
 		}
 	}
-	l.veroeffentliche(samples, sampleZiele, r, &out)
+	// What was due longest goes first: a value the minute's window had no room for
+	// stays due and is ahead of the next tick, so no point is starved.
+	sort.SliceStable(kandidaten, func(i, j int) bool { return kandidaten[i].zuletzt.Before(kandidaten[j].zuletzt) })
+	samples := make([]erzeugerbild.Sample, len(kandidaten))
+	ziele := make([]erzeugerbild.Ziel, len(kandidaten))
+	for i, k := range kandidaten {
+		samples[i], ziele[i] = k.sample, k.ziel
+	}
+	gesendet := l.veroeffentliche(samples, ziele, r, &out)
+	for i := 0; i < gesendet; i++ {
+		l.letzte[kandidaten[i].key] = r.jetzt
+	}
 	return out
+}
+
+type kandidat struct {
+	sample  erzeugerbild.Sample
+	ziel    erzeugerbild.Ziel
+	key     string
+	zuletzt time.Time
 }
 
 func (g geplant) trifft(w Wert) bool {
@@ -333,14 +376,11 @@ func (g geplant) trifft(w Wert) bool {
 	return g.n == -1 || g.n == w.N
 }
 
-// faelligWert: a point goes out when its own cadence is due.
-func (l *Laufzeit) faelligWert(ziel string, g geplant, punkt string, jetzt time.Time) bool {
-	key := ziel + "\x00" + g.entityID + "\x00" + punkt
-	if t, da := l.letzte[key]; da && jetzt.Sub(t) < g.cadence-cadenceToleranz {
-		return false
-	}
-	l.letzte[key] = jetzt
-	return true
+// faelligWert: a point goes out when its own cadence is due. It only reads: the
+// slot is used up when the value is published, not when it is chosen.
+func (l *Laufzeit) faelligWert(key string, g geplant, jetzt time.Time) (zuletzt time.Time, faellig bool) {
+	t, da := l.letzte[key]
+	return t, !da || jetzt.Sub(t) >= g.cadence-cadenceToleranz
 }
 
 func (l *Laufzeit) vergissZiel(ziel string) {
@@ -352,12 +392,15 @@ func (l *Laufzeit) vergissZiel(ziel string) {
 }
 
 // stehtAb is the number of standing transitions at which the third equal
-// reading is reached (contract §9: readings are counted, not transitions).
+// reading is reached (contract §11: readings are counted, not transitions).
 const stehtAb = StehtAbLesungen - 1
 
 // beobachte takes the heartbeat of a readable image and returns whether the
 // whole image is stale plus the device events it causes (each once per
-// episode). An unreadable image never reaches here: it is no observation.
+// episode). A heartbeat that jumps back is no event here: the Erzeuger image of
+// the same controller reports the program restart once, and a second event on
+// the same data source would break the counters of its components twice.
+// An unreadable image never reaches here: it is no observation.
 func (l *Laufzeit) beobachte(ziel erzeugerbild.Ziel, p *plan, herzschlag int, jetzt time.Time) (bool, []erzeugerbild.Ereignis) {
 	if l.stand == nil {
 		l.stand, l.eingefroren = map[string]wachtStand{}, map[string]bool{}
@@ -389,9 +432,6 @@ func (l *Laufzeit) beobachte(ziel erzeugerbild.Ziel, p *plan, herzschlag int, je
 			raus = append(raus, e)
 		}
 	}
-	if urteil == "rueckwaerts" {
-		melde(erzeugerbild.Ereignis{Art: "device_restart", HerzschlagVorher: vh, HerzschlagNachher: &herzschlag})
-	}
 	stale := steht >= stehtAb
 	if stale && !l.eingefroren[ziel.Key] {
 		lesungen := steht + 1
@@ -405,9 +445,10 @@ func (l *Laufzeit) beobachte(ziel erzeugerbild.Ziel, p *plan, herzschlag int, je
 	return stale, raus
 }
 
-// veroeffentliche puts one batch of the tick on the bus: at most 120 values a
-// minute; what does not fit is dropped and the batch says so (gap).
-func (l *Laufzeit) veroeffentliche(samples []erzeugerbild.Sample, ziele []erzeugerbild.Ziel, r *Runde, out *Ergebnis) {
+// veroeffentliche puts one batch of the tick on the bus: at most 119 values in
+// any minute (the contract's "under 120"); what does not fit is dropped and the
+// batch says so (gap). It returns how many of the samples went out, the first ones.
+func (l *Laufzeit) veroeffentliche(samples []erzeugerbild.Sample, ziele []erzeugerbild.Ziel, r *Runde, out *Ergebnis) int {
 	grenze := r.jetzt.Add(-time.Minute)
 	for len(l.fenster) > 0 && !l.fenster[0].After(grenze) {
 		l.fenster = l.fenster[1:]
@@ -420,13 +461,11 @@ func (l *Laufzeit) veroeffentliche(samples []erzeugerbild.Sample, ziele []erzeug
 	for i := range samples {
 		if i < behalten {
 			out.Belege = append(out.Belege, erzeugerbild.Beleg{Ziel: ziele[i], Samples: 1})
-		} else {
-			out.Belege = append(out.Belege, erzeugerbild.Beleg{Ziel: ziele[i], Failed: true, ErrorClass: "budget"})
 		}
 	}
 	verworfen := len(samples) - behalten
 	if behalten == 0 && verworfen == 0 {
-		return
+		return 0
 	}
 	st := erzeugerbild.Stapel{CatalogVersion: r.plan.catalog, ObservedAt: erzeugerbild.JSZeit(r.jetzt), Samples: samples[:behalten]}
 	rev := r.plan.revision
@@ -435,6 +474,7 @@ func (l *Laufzeit) veroeffentliche(samples []erzeugerbild.Sample, ziele []erzeug
 		st.Gap, st.DroppedSamples = true, verworfen
 	}
 	out.Nachrichten = append(out.Nachrichten, erzeugerbild.Nachricht{Topic: erzeugerbild.SamplesTopic, Payload: st})
+	return behalten
 }
 
 // skaliert is the raw number times the field's factor, shortest JSON form,

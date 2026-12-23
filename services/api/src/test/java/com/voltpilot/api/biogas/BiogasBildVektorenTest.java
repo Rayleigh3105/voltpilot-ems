@@ -144,19 +144,14 @@ class BiogasBildVektorenTest {
     @Test
     void herzschlagFolgen() {
         for (JsonNode folge : v.path("folgen")) {
-            Integer vorher = null;
-            int steht = 0;
+            BiogasBild.Wacht wacht = new BiogasBild.Wacht();
             for (JsonNode l : folge.path("lesungen")) {
                 String wo = folge.path("name").asText();
                 if (!l.path("herzschlag").isNull()) {
-                    int jetzt = l.path("herzschlag").asInt();
-                    String urteil = BiogasBild.herzschlagUrteil(vorher, jetzt);
-                    steht = urteil.equals("steht") ? steht + 1 : 0;
-                    vorher = jetzt;
-                    assertThat(urteil).as(wo).isEqualTo(l.path("urteil").asText());
+                    assertThat(wacht.beobachte(l.path("herzschlag").asInt())).as(wo).isEqualTo(l.path("urteil").asText());
                 }
-                assertThat(steht).as(wo).isEqualTo(l.path("steht").asInt());
-                assertThat(steht + 1 >= BiogasBild.STEHT_AB_LESUNGEN).as(wo).isEqualTo(l.path("stale").asBoolean());
+                assertThat(wacht.steht()).as(wo).isEqualTo(l.path("steht").asInt());
+                assertThat(wacht.veraltet()).as(wo).isEqualTo(l.path("stale").asBoolean());
             }
         }
     }

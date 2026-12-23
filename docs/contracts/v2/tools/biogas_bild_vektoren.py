@@ -163,7 +163,7 @@ def segmente(bild, anfragen):
 
 
 def lies(segs):
-    """Die Lese-Regel des Vertrags §6, noch einmal und unabhängig von Go und Java geschrieben."""
+    """Die Lese-Regel des Vertrags §10, noch einmal und unabhängig von Go und Java geschrieben."""
     w = {}
     for s in segs:
         for i, x in enumerate(s["woerter"]):

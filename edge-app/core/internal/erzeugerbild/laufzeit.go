@@ -199,6 +199,9 @@ type plan struct {
 // unknown_point (the catalog family has no other points).
 func IstErzeugerSchluessel(pointKey string) bool { return strings.HasPrefix(pointKey, "erzeuger.") }
 
+// GeteiltePunkte is the rule for the Biogas runtime too: a refusal of a point named more than once names its component.
+func GeteiltePunkte(auswahl []Auswahl) map[string]bool { return geteiltePunkte(auswahl) }
+
 // geteiltePunkte: a point named more than once, every time with a component.
 func geteiltePunkte(auswahl []Auswahl) map[string]bool {
 	zahl, ohne := map[string]int{}, map[string]bool{}

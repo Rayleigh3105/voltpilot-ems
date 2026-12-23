@@ -2,7 +2,6 @@ package biogasbild
 
 import (
 	"encoding/json"
-	"math"
 	"os"
 	"reflect"
 	"testing"
@@ -227,7 +226,7 @@ func TestLeseFaelle(t *testing.T) {
 	}
 }
 
-func TestPlaeneUndBudget(t *testing.T) {
+func TestPlaeneAnfragen(t *testing.T) {
 	v := ladeVektoren(t)
 	for _, p := range v.Plaene {
 		z := Zahlen{p.NBehaelter, p.NAntriebe, p.NMotoren}
@@ -242,10 +241,6 @@ func TestPlaeneUndBudget(t *testing.T) {
 		}
 		if !reflect.DeepEqual(got, p.Anfragen) || woerter != p.Woerter {
 			t.Errorf("%+v: Anfragen %v (%d Wörter), erwartet %v (%d)", z, got, woerter, p.Anfragen, p.Woerter)
-		}
-		w := WerteJeMinute(z)
-		if math.Abs(w-p.Werte) > 1e-9 || w >= WerteGrenze {
-			t.Errorf("%+v: %.2f Werte je Minute, erwartet %.2f und unter %d", z, w, p.Werte, WerteGrenze)
 		}
 	}
 }

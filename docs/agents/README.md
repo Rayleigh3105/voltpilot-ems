@@ -11,6 +11,7 @@ Projekt-Chronik; einzelne Dateien sind gross.
 
 ## `root/` — aus `AGENTS.md` (174 Einträge)
 
+- [Biogas-Bild auf der Box: Regeln beim Ändern](root/biogas-bild-box.md)
 - [Admin API & the Portal-Admin / Portal-User split (services/api + frontend)](root/admin-api-the-portal-admin-portal-user-s.md)
 - [ALIAS-KONTINUITÄT: ein Kundenname überlebt jeden Reparatur- und Anlege-Weg](root/alias-kontinuitaet-ein-kundenname-ueberl.md)
 - [Anlagen-Topologie-Read-Model (AE1): the ONE adaptive energy-flow read-model](root/anlagen-topologie-read-model-ae1-the-one.md)

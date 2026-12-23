@@ -70,7 +70,7 @@ func KopfZahlen(segs []Segment) (Zahlen, bool) {
 	return l.Kopf.Zahlen, true
 }
 
-// Lies judges raw words in the order of contract §6: head, signature,
+// Lies judges raw words in the order of contract §10: head, signature,
 // version, word order, counts, then every block the counts announce must be
 // there in full - never half an image.
 func Lies(segs []Segment) Lesung {

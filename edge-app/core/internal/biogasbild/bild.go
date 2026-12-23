@@ -91,14 +91,14 @@ const (
 	Motor     = "m"
 )
 
-// Reasons a value is none (contract §5).
+// Reasons a value is none (contract §10).
 const (
 	GrundGueltigkeit = "gueltigkeit"
 	GrundUngueltig   = "ungueltig"
 	GrundFremd       = "fremd"
 )
 
-// Reasons an image is not readable at all (contract §5).
+// Reasons an image is not readable at all (contract §10).
 const (
 	GrundZuWenigWoerter = "zu_wenig_woerter"
 	GrundSignaturFremd  = "signatur_fremd"
