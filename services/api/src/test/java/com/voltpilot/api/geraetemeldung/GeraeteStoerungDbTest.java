@@ -215,6 +215,10 @@ class GeraeteStoerungDbTest {
         assertThat(antwort.status()).isEqualTo("meldet");
         assertThat(antwort.aktuell()).extracting(GeraeteMeldungenService.Zeile::titel)
                 .containsExactlyInAnyOrder("Wechselrichter zu heiß", "Gerät meldet Fehler");
+        var takt = als(w.tenant(), () -> meldungen.lesenAktuell(w.box(), w.wr(), jetzt));
+        assertThat(takt.status()).as("der Takt liest dieselbe frische Störung mit Zeitgrenze").isEqualTo("meldet");
+        assertThat(takt.aktuell()).extracting(GeraeteMeldungenService.Zeile::titel)
+                .containsExactlyInAnyOrder("Wechselrichter zu heiß", "Gerät meldet Fehler");
         var heiss = antwort.aktuell().stream().filter(z -> z.code() == 63).findFirst().orElseThrow();
         assertThat(heiss.von()).isEqualTo(jetzt.minusSeconds(300));
         assertThat(heiss.bis()).isNull();
@@ -259,6 +263,9 @@ class GeraeteStoerungDbTest {
         probe(w, jetzt.minusSeconds(7200), STATE, 2, null, "good");
 
         assertThat(als(w.tenant(), () -> meldungen.lesen(w.box(), w.wr(), jetzt)).status()).isEqualTo("unbekannt");
+        // Der Takt der Überwachung liest mit Zeitgrenze (nur die letzten zehn Minuten): zwei Stunden alt ist dort nichts.
+        assertThat(als(w.tenant(), () -> meldungen.lesenAktuell(w.box(), w.wr(), jetzt)).status())
+                .as("Takt: nur alte Proben").isIn("unbekannt", "wartet_auf_box");
 
         probe(w, jetzt.minusSeconds(30), ALARM, null, "00000000", "good");
         probe(w, jetzt.minusSeconds(30), FEHLER, null, "0000000000000000", "good");

@@ -179,7 +179,7 @@ class UeberwachungModulIT {
     }
 
     @Test
-    void geraeteStoerungUndPvBefundLaufenInBeidenBasenOhneBuchungDochNurMitWechselrichter() {
+    void geraeteStoerungUndPvBefundLaufenInBeidenBasenOhneBuchungDochNurMitWechselrichterUndNichtAlsSteuerlogik() {
         for (String segment : List.of("B2C", "CI")) {
             Kunde ohneGeraet = kunde(segment);
             TenantContext.set(ohneGeraet.tenant());
@@ -191,16 +191,20 @@ class UeberwachungModulIT {
             Kunde mitGeraet = kunde(segment);
             wechselrichterMitStoerungsWoertern(mitGeraet);
             bestaetigtePvEinheit(mitGeraet);
-            // Individuell ist gebucht, damit die Steuerlogik-Störung laufen dürfte: dass sie fehlt, liegt allein an der
-            // Aussaat nach Leserart, denn der Kunde hat keine scharfe Logik.
-            buchen(mitGeraet, "individuell");
             TenantContext.set(mitGeraet.tenant());
-            dienst().lauf(Instant.now());
+            UeberwachungsService dienst = dienst();
+            dienst.lauf(Instant.now());
             assertThat(abWerk("geraet.meldet_stoerung")).as(segment + " ohne Buchung gesät").isEqualTo(1);
             assertThat(abWerk("pv.wechselrichter_liefert_nichts")).as(segment + " ohne Buchung gesät").isEqualTo(1);
             assertThat(abWerk("pv.unter_erwartung")).as("bleibt bei Alarme").isZero();
+
+            // Mit gebuchtem Individuell dürfte die Steuerlogik-Störung laufen: dass sie fehlt, liegt allein an der
+            // Aussaat nach Leserart, denn der Kunde hat keine scharfe Logik.
+            buchen(mitGeraet, "individuell");
+            dienst.lauf(Instant.now());
             assertThat(abWerk("steuerlogik.stoerung")).as("die Steuerlogik-Störung teilt das Feld, aber nicht die "
                     + "Aussaat").isZero();
+            assertThat(abWerk("geraet.meldet_stoerung")).as("bleibt eine Regel").isEqualTo(1);
         }
     }
 

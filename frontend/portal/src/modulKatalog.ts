@@ -36,7 +36,7 @@ export const ANWENDUNG_ZUORDNUNG: Readonly<Record<string, string>> = Object.from
   Object.entries(katalog.zuordnung.anwendungen).map(([id, a]) => [id, a.zuordnung]),
 );
 
-/** Meldung ab Werk (Wertart) -> Zuordnung: `immer` (die zwei der Basis) oder das Modul, zu dem sie gehört. */
+/** Meldung ab Werk (Wertart) -> Zuordnung: `immer` (die vier der Basis und die Wallbox-Störung) oder das Modul, zu dem sie gehört. */
 export const MELDUNG_ZUORDNUNG: Readonly<Record<string, string>> = katalog.zuordnung.meldungen as Record<string, string>;
 
 /**

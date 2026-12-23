@@ -76,6 +76,7 @@ for (const breite of [375, 1440] as const) {
       await foto(page, `basis-${kunde}-das-melden-wir-${breite}`);
       const zeilen = liste.getByTestId('melden-wir-zeile');
       await expect(zeilen.filter({ hasText: 'Box meldet sich nicht' })).toHaveCount(unternehmen(kunde) ? 2 : 1);
+      await expect(zeilen.filter({ hasText: 'Gerät liefert keine Daten' })).toHaveCount(unternehmen(kunde) ? 2 : 1);
       await expect(zeilen.filter({ hasText: 'Wechselrichter liefert nichts' })).toHaveCount(1);
       await expect(zeilen.filter({ hasText: 'Gerät meldet Störung' })).toHaveCount(1);
       await expect(zeilen.filter({ hasText: 'unter der Erwartung' }), 'bleibt bei Alarme').toHaveCount(0);
