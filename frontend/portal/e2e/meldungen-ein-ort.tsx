@@ -195,7 +195,6 @@ window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
   }
   if (p === '/api/v1/zustellwege/angebot') return Response.json({ email: true, webpush: true, telegram: false, webhook: false });
   if (p === '/api/v1/zustellwege/ausfaelle') return Response.json(AUSFAELLE);
-  if (p === '/api/v1/zustellwege/angebot') return Response.json({ email: true, webpush: true, telegram: true, webhook: true });
   if (p === '/api/v1/meldungen/zahl') return Response.json({ ungesehen: 1, dringend: unternehmen });
   const gesehen = p.match(/^\/api\/v1\/meldungen\/([^/]+)\/gesehen$/);
   if (gesehen) {
