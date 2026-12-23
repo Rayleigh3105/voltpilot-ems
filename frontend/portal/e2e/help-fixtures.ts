@@ -23,6 +23,7 @@ import {
   type ErzeugerFall,
 } from '../src/test/erzeugerFixtures';
 import type { HistoryRange } from '../src/api';
+import type { GeraetMeldetAntwort } from '../src/geraetMeldet';
 import { GRENZE_LAGEN, grenzeErzeuger, grenzeHeute, grenzeVorgaben, leistungsgrenzeBeispiel, type GrenzeLage } from '../src/test/leistungsgrenzeFixtures';
 
 /** Stellt Motor 1 im Registerbild still: Zustand bereit, 0 kW; die Anlage erzeugt nur noch, was Motor 2 liefert. */
@@ -475,6 +476,12 @@ export function installHelpFixtures() {
     if (url.pathname.endsWith('/v2-entities')) data = [];
     // Die Ausstattung der Anlage (s. `ausstattungArten` oben).
     if (url.pathname.endsWith('/ausstattung')) data = ausstattungAntwort;
+    // „Das Gerät meldet“ (docs/contracts/v2/geraete-stoerung.md): die fiktive Box liest kein Stör- oder Zustandswort,
+    // also die Server-Antwort für diesen Fall - die Geräteseite bleibt ohne Karte wie in den Hilfe-Bildern. Das
+    // allgemeine `[]` hätte nicht die Form des Vertrags, `geraetMeldetSicht` würfe auf einer leeren Zeile.
+    if (url.pathname.endsWith('/geraet-meldet')) {
+      data = { status: 'nicht_gelesen', gelesenAm: null, aktuell: [], verlauf: [] } satisfies GeraetMeldetAntwort;
+    }
     // Die Vorgaben einer Erzeugeranlage (EZ-7/EZ-9) kommen aus einem eigenen Stück über `request`.
     const vorgabe = /\/erzeuger\/vorgaben\/([^/]+)$/.exec(url.pathname)?.[1];
     // Ohne `grenze=` antwortet die Route wie ein älteres Backend: kein Regler.
