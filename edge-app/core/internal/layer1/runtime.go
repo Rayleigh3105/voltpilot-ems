@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/aiswei"
+	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/biogasbild"
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/deyedecode"
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/erzeugerbild"
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/froniusapi"
@@ -135,6 +136,11 @@ type Runtime struct {
 	erzEnt     map[string]erzeugerbild.BindungsEntitaet
 	erzQuellen map[string]erzeugerbild.BindungsQuelle
 	erzBindSig string
+
+	// the Biogas image (biogas.go): the plan's biogas points and the state
+	// that lives across the minute ticks.
+	bioMu sync.Mutex
+	bio   biogasbild.Laufzeit
 
 	// the direct-marketer connection on Edge Industrie (vermarkter.go).
 	vermMu sync.Mutex
@@ -286,6 +292,7 @@ func (r *Runtime) Run(ctx context.Context) error {
 	close(r.ready)
 	go r.runSources(ctx)
 	go r.runErzeuger(ctx)
+	go r.runBiogas(ctx)
 	if r.opts.VermarkterPfad != "" {
 		go r.runVermarkter(ctx)
 	}

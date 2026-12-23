@@ -83,6 +83,10 @@ func (e Ereignis) gueltig() bool {
 	return true
 }
 
+// Gueltig reports whether the event may be sent: a missing or malformed identifier would cost the
+// whole envelope in the cloud.
+func (e Ereignis) Gueltig() bool { return e.gueltig() }
+
 type wachtStand struct {
 	herzschlag int
 	steht      int

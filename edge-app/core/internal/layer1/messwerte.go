@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/biogasbild"
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/datasourcestatus"
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/erzeugerbild"
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/measurements"
@@ -63,6 +64,7 @@ type messwerteZustand struct {
 	katSig  string
 	desired *messplanDokument
 	erz     erzeugerbild.PlanStatus
+	bio     erzeugerbild.PlanStatus
 	quellen map[string]messwerte.Geraet
 	disc    map[string]*messwerte.Discovery
 	discSig map[string]string
@@ -86,6 +88,7 @@ func newMesswerteZustand() messwerteZustand {
 func (r *Runtime) onMessplan(_ string, payload []byte) {
 	if len(payload) == 0 {
 		r.planeErzeuger(nil)
+		r.planeBiogas(biogasbild.Konfig{})
 		r.mwMu.Lock()
 		r.mw.desired = nil
 		r.mwMu.Unlock()
@@ -153,12 +156,15 @@ func (r *Runtime) messwerteAnwenden(ctx context.Context) {
 	}
 	erz := r.planeErzeuger(&erzeugerbild.Konfig{Revision: int64(*doc.Revision), CatalogVersion: doc.CatalogVersion,
 		Auswahl: erzeugerAuswahl(doc.Selections), Bilder: doc.Erzeugerbilder})
+	bio := r.planeBiogas(biogasbild.Konfig{Revision: int64(*doc.Revision), CatalogVersion: doc.CatalogVersion,
+		Auswahl: erzeugerAuswahl(doc.Selections)})
 	konfig := messwerte.Konfig{Revision: doc.Revision, CatalogVersion: doc.CatalogVersion, Registerbilder: doc.Registerbilder}
 	keys := []string{}
 	for _, s := range doc.Selections {
 		// The Erzeuger image judges its own points; the core reads the Shelly
 		// add-on sensors itself (measurements.KernEigeneVorlagen) - never twice.
-		if !erzeugerbild.IstErzeugerSchluessel(s.PointKey) && !measurements.KernEigeneVorlagen[s.PointKey] {
+		if !erzeugerbild.IstErzeugerSchluessel(s.PointKey) && !biogasbild.IstBiogasSchluessel(s.PointKey) &&
+			!measurements.KernEigeneVorlagen[s.PointKey] {
 			konfig.Selections = append(konfig.Selections, s)
 			keys = append(keys, s.PointKey)
 		}
@@ -166,7 +172,7 @@ func (r *Runtime) messwerteAnwenden(ctx context.Context) {
 	sort.Strings(keys)
 	sig := strings.Join(keys, "\n")
 	r.mwMu.Lock()
-	r.mw.erz = erz
+	r.mw.erz, r.mw.bio = erz, bio
 	k := r.mw.katalog
 	r.mwMu.Unlock()
 	if k == nil || sig != r.mw.katSig {
@@ -185,8 +191,8 @@ func (r *Runtime) messwerteAnwenden(ctx context.Context) {
 		return
 	}
 	if plan.Applied {
-		r.log.Info("Messplan uebernommen", "revision", *doc.Revision, "gelesen", len(plan.Accepted)+len(erz.Accepted),
-			"abgelehnt", len(plan.Rejected)+len(erz.Rejected), "bloecke", len(plan.Blocks), "http", len(plan.HTTPGroups))
+		r.log.Info("Messplan uebernommen", "revision", *doc.Revision, "gelesen", len(plan.Accepted)+len(erz.Accepted)+len(bio.Accepted),
+			"abgelehnt", len(plan.Rejected)+len(erz.Rejected)+len(bio.Rejected), "bloecke", len(plan.Blocks), "http", len(plan.HTTPGroups))
 	}
 }
 
@@ -584,15 +590,19 @@ func PrimaryPinVon(z *messwerte.Ziel) string {
 func (m messwerteIO) Status(s messwerte.Status) {
 	r := m.r
 	r.mwMu.Lock()
-	erz := r.mw.erz
+	erz, bio := r.mw.erz, r.mw.bio
 	r.mwMu.Unlock()
 	accepted := append([]string{}, s.Accepted...)
 	accepted = append(accepted, erz.Accepted...)
+	accepted = append(accepted, bio.Accepted...)
 	var rejected []measurements.Rejection
 	for _, a := range s.Rejected {
 		rejected = append(rejected, measurements.Rejection{PointKey: a.PointKey, Reason: a.Reason, EntityID: a.EntityID})
 	}
 	for _, a := range erz.Rejected {
+		rejected = append(rejected, measurements.Rejection{PointKey: a.PointKey, Reason: a.Reason, EntityID: a.EntityID})
+	}
+	for _, a := range bio.Rejected {
 		rejected = append(rejected, measurements.Rejection{PointKey: a.PointKey, Reason: a.Reason, EntityID: a.EntityID})
 	}
 	if rejected == nil {
