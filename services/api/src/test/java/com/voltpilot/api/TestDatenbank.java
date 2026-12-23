@@ -196,7 +196,7 @@ public final class TestDatenbank implements Startable {
      * Takt, wie in Produktion. Erst nach dem letzten reinen Flyway-Lauf der Klasse (Klassenkommentar).
      */
     public void starteHintergrundJobs() {
-        cluster.scheduler(name(), "start_background_workers");
+        cluster.starteScheduler(name());
     }
 
     /**
@@ -205,7 +205,7 @@ public final class TestDatenbank implements Startable {
      * auch auf Jobs, die eine spätere Migration anlegt oder wieder einschaltet. {@code CALL run_job(...)} geht weiter.
      */
     public void haltHintergrundJobsAn() {
-        cluster.scheduler(name(), "stop_background_workers");
+        cluster.halteSchedulerAn(name());
     }
 
     private String name() {
@@ -475,7 +475,7 @@ public final class TestDatenbank implements Startable {
         private void erzeuge(String name, String vorlage) {
             kopiere(name, vorlage);
             try {
-                scheduler(name, "stop_background_workers");
+                halteSchedulerAn(name);
             } finally {
                 // Eine Vorlage lässt sich nicht löschen, auch nicht beim Zurücksetzen.
                 sql("postgres", "ALTER DATABASE " + ident(name) + " WITH IS_TEMPLATE false");
@@ -483,15 +483,28 @@ public final class TestDatenbank implements Startable {
         }
 
         /**
-         * {@code start_background_workers} oder {@code stop_background_workers} in dieser Datenbank. Beide antworten
-         * {@code false}, wenn der Launcher den Scheduler nicht in den verlangten Zustand brachte - etwa ohne freien
-         * Hintergrundprozess ({@code timescaledb.max_background_workers=0}) beim Starten.
+         * {@code start_background_workers} antwortet {@code false}, wenn der Launcher keinen Scheduler starten konnte,
+         * etwa ohne freien Hintergrundprozess oder ohne Launcher.
          */
-        void scheduler(String datenbank, String funktion) {
-            List<String> antwort = liste(datenbank, "SELECT _timescaledb_functions." + funktion + "()");
-            if (!antwort.equals(List.of("t"))) {
-                throw new IllegalStateException(funktion + " in " + datenbank + " antwortete " + antwort);
+        void starteScheduler(String datenbank) {
+            if (!timescale(datenbank, "start_background_workers")) {
+                throw new IllegalStateException("start_background_workers in " + datenbank + " antwortete false");
             }
+        }
+
+        /**
+         * Mit {@code timescaledb.max_background_workers=0} beendet sich der Launcher gleich beim Start; dann bestätigt
+         * niemand {@code stop_background_workers}, aber es läuft auch kein Scheduler, den es anzuhalten gäbe.
+         */
+        void halteSchedulerAn(String datenbank) {
+            if (!timescale(datenbank, "stop_background_workers")
+                    && !liste(datenbank, "SHOW timescaledb.max_background_workers").equals(List.of("0"))) {
+                throw new IllegalStateException("stop_background_workers in " + datenbank + " antwortete false");
+            }
+        }
+
+        private boolean timescale(String datenbank, String funktion) {
+            return liste(datenbank, "SELECT _timescaledb_functions." + funktion + "()").equals(List.of("t"));
         }
 
         /**
