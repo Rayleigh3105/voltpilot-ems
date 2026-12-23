@@ -67,7 +67,7 @@ import { NETTO_WORT, nettoEur } from './erloesNetto';
 import { fmtNum } from './format';
 import type { PeakBandView } from './peakBand';
 import { quoteSatz, quoteUnplausibel, quoteZahl } from './quoteUnplausibel';
-import { planSentence, type PlanWordingKind } from './schedule';
+import { planSentence, type PlanWordingKind } from './fahrplanHeute';
 import { speicherAussage, type SpeicherAussage, type SpeicherKontext } from './speicherAussage';
 import { steuerungKarte, steuerungKurz, type SteuerungKarte } from './steuerungZeitraum';
 import { winterSatz } from './winterSatz';

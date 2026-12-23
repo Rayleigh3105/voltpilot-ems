@@ -71,7 +71,7 @@ import {
   ladenBeiBezugSeit,
 } from '../ladenBeiBezug';
 import { cockpitRollenTopologie } from '../pvRolle';
-import { todaySlots } from '../schedule';
+import { todaySlots } from '../fahrplanHeute';
 import { slotWhy, surplusWhy } from '../fahrplanWhy';
 import { healthChecklist, type AnlageHealthFacts } from '../health';
 import { AnlageAnlegenDrawerLazy as AnlageAnlegenDrawer } from '../components/AnlageAnlegenDrawerLazy';

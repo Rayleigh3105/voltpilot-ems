@@ -14,7 +14,7 @@
 import type { HistoryTotals } from './api';
 import { KNOWN_ROLES, roleLabel, type SlotRole } from './fahrplanWhy';
 import { kw, prozent, TOTBAND_KW } from './leitungsplan';
-import type { PlanWordingKind } from './schedule';
+import type { PlanWordingKind } from './fahrplanHeute';
 import { energieBis, uhrzeit, VIERTEL_MS, type Tag } from './tagesleiste';
 
 const ROLLEN = new Set<string>(KNOWN_ROLES);

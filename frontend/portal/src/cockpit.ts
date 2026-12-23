@@ -50,7 +50,7 @@ import type { CockpitMoney } from './api';
 import { ctPerKwh, eurAmount, fmtNum } from './format';
 import { quoteSatz, quoteUnplausibel, quoteZahl } from './quoteUnplausibel';
 import type { AnlagenSub } from './nav';
-import { chargeKind, todaySlots, SLOT_DEADBAND_KW } from './schedule';
+import { chargeKind, todaySlots, SLOT_DEADBAND_KW } from './fahrplanHeute';
 import type { ActiveMode, CockpitBlock, CockpitBlockId } from './surface';
 
 // ---------------------------------------------------------------------------
