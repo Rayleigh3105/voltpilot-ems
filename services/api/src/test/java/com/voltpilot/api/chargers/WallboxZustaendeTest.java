@@ -304,13 +304,17 @@ class WallboxZustaendeTest {
 
     @Test
     void uebernehmenSendetNeueKennungAnDieKlopfBoxUndNimmtDieAlteZurueck() {
+        // Boxtausch: die alte Box meldete WB-ALT und ist ausgebaut, WB-NEU klopft an der neuen Box an.
         Welt w = welt();
-        UUID zweite = box(w, "zweite");
         TenantContext.set(w.mandant());
         service.admit(w.site(), "WB-ALT", "Garage", 11.0, 1, "nur_sonne", null, "haus", w.box(),
                 new OcppWiring.Spec(List.of(1, 2, 3), 230.0, 16.0), "t");
-        Instant jetzt = Instant.now().minusSeconds(30).truncatedTo(java.time.temporal.ChronoUnit.SECONDS);
         herzschlag(w, w.box(), block(Instant.now(), """
+                {"id":"WB-ALT","connected":true,"ready":true,"connectors":[]}""", null));
+        root.update("UPDATE device SET status = 'ausgebaut', ausgebaut_am = now() WHERE id = ?", w.box());
+        UUID zweite = box(w, "zweite");
+        Instant jetzt = Instant.now().minusSeconds(30).truncatedTo(java.time.temporal.ChronoUnit.SECONDS);
+        herzschlag(w, zweite, block(Instant.now(), """
                 {"id":"WB-ALT","connected":false,"ready":false,"connectors":[]}""",
                 "{\"id\":\"WB-NEU\",\"first_seen\":\"" + jetzt.minusSeconds(60) + "\",\"last_seen\":\"" + jetzt
                         + "\",\"attempts\":4}"));
@@ -323,7 +327,7 @@ class WallboxZustaendeTest {
                 .filter(i -> i.getMethod().getName().equals("publish")).toList();
         assertThat(gesendet).as("genau eine Box bekommt das Dokument").hasSize(1);
         Object[] a = gesendet.get(0).getArguments();
-        assertThat(a[2]).as("die Box, an der die neue Kennung anklopft").isEqualTo(w.box()).isNotEqualTo(zweite);
+        assertThat(a[2]).as("die Box, an der die neue Kennung anklopft").isEqualTo(zweite).isNotEqualTo(w.box());
         @SuppressWarnings("unchecked")
         List<com.voltpilot.api.web.dto.ChargingConfigDto.AllowedChargePointDto> zugelassen =
                 (List<com.voltpilot.api.web.dto.ChargingConfigDto.AllowedChargePointDto>) a[7];

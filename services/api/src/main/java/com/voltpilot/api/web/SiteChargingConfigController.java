@@ -198,6 +198,7 @@ public class SiteChargingConfigController {
      */
     @PostMapping("/charging-config/charge-points/{chargePointId}/take-over")
     @Recht(value = "ladepunkt.anbinden", ziel = RechtZiel.ANLAGE)
+    @ModulZiel(ZielArt.WALLBOX)
     public ChargingConfigDto takeOver(@PathVariable UUID siteId, @PathVariable String chargePointId,
             @Valid @RequestBody TakeOverRequest req, @AuthenticationPrincipal Jwt caller) {
         return service.kennungUebernehmen(siteId, chargePointId, req.knockingId(),
