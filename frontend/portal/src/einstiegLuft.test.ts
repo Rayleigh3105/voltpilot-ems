@@ -42,6 +42,19 @@ const NICHT_IM_EINSTIEG: Record<string, string> = {
   'src/preisFenster.ts': 'hängt allein an `strompreis.ts`',
   'src/apiVoll.ts':
     'die rund 460 Routen, die das erste Bild nicht ruft (Performance Welle 3); der Einstieg ruft nur die 40 aus `api.ts`, eine weitere Route zieht dorthin um',
+  // Einstieg wieder unter der Grenze (259,04 → 242,43 kB gz): Fach-Module, aus denen das Cockpit je eine Hilfe braucht
+  'src/schedule.ts':
+    'Diagramm-Reihen, Legende, Abregel-Band und Hinweise der Fahrplan-Seite; das Cockpit braucht nur Slot-Art, Slots von heute und Plan-Satz aus `fahrplanHeute.ts`',
+  'src/leitungsplan.ts':
+    'Spur-Geometrie, Knotentexte und Satz der Energie-Bühne; das erste Bild braucht nur Herkunft und Zahlwörter aus `flussHerkunft.ts`',
+  'src/kacheln.ts':
+    'die Kacheln unter der Bühne (ein Lazy-Stück zeichnet sie); das Cockpit braucht nur die Steuerzeile aus `steuerSpalten.ts`',
+  'src/flows/model.ts':
+    'Knotenkatalog (rund 5 kB gz) und Editor-Modell; das erste Bild fragt nur die Strategie-Typen aus `flows/strategieTypen.ts`',
+  'src/flows/flowsApi.ts':
+    'der Admin-Client der Flows samt Optimierer-Anbindung; das Cockpit ruft nur `flows/customerFlowApi.ts`',
+  'src/historieVergleich.ts':
+    'Δ-Zeile, Wertung und Überlagerung der Historie; die Anlagen-Seite braucht nur den Anker aus `vergleichsAnker.ts`',
 };
 
 describe('Einstieg-Luft · Stücke, die das erste Bild nicht trägt', () => {
@@ -68,6 +81,12 @@ describe('Einstieg-Luft · Stücke, die das erste Bild nicht trägt', () => {
     expect(gesehen).toContain('src/komponentenHealth.ts');
     expect(gesehen).toContain('src/verlaufEntity.ts');
     expect(gesehen).toContain('src/strompreisGate.ts');
+    expect(gesehen).toContain('src/fahrplanHeute.ts');
+    expect(gesehen).toContain('src/flussHerkunft.ts');
+    expect(gesehen).toContain('src/steuerSpalten.ts');
+    expect(gesehen).toContain('src/flows/strategieTypen.ts');
+    expect(gesehen).toContain('src/flows/customerFlowApi.ts');
+    expect(gesehen).toContain('src/vergleichsAnker.ts');
     // Die alten Namen bleiben erreichbar (Aufrufer und Tests ändern sich nicht).
     expect(readFileSync(resolve(root, 'src/komponenten.ts'), 'utf8')).toMatch(
       /export \{ toComponentHealth, type ComponentHealth \}/,
