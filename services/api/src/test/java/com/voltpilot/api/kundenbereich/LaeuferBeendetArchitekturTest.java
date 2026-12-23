@@ -41,7 +41,8 @@ public class LaeuferBeendetArchitekturTest {
             entry("WetterArchivLaeufer", List.of("WetterArchivAbruf")),
             entry("RolloutWatcher", List.of("RolloutService")),
             entry("ZustellLaeufer", List.of("VersandRepository")),
-            entry("WechselrichterUntergrenzeLaeufer", List.of("WechselrichterUntergrenzeAbgleich")));
+            entry("WechselrichterUntergrenzeLaeufer", List.of("WechselrichterUntergrenzeAbgleich")),
+            entry("GeraeteStoerungLaeufer", List.of("GeraeteStoerungAbgleich")));
 
     /** Läufer ohne Sperre — mit dem Grund, warum sie auch für einen beendeten Kundenbereich laufen dürfen. */
     static final Map<String, String> OHNE_SPERRE = Map.ofEntries(
