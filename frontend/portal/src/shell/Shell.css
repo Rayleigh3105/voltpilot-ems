@@ -282,17 +282,19 @@
 .vp-glocke.dringend .vp-glocke-zahl {
   background: var(--vp-c-destructive, #b91c1c);
 }
-/* Wort und Ursache: am Rechner zwei Teile der Pille, am Telefon ein Text
-   (Regel unten im Telefon-Block). */
+/* Wort und Ursache sind EIN Text: „Hinweis · Ursache“ mit je einem Wortabstand
+   um den Punkt. Als zwei Teile der Pille stünde vor dem Punkt ihr Abstand
+   (gap) statt eines Wortabstands und wirkte doppelt so breit wie dahinter.
+   Am Rechner eine Zeile mit „…“, am Telefon höchstens zwei (Regel unten im
+   Telefon-Block). */
 .vp-healthbadge-text {
-  display: contents;
-}
-/* The CAUSE, visible — never only in a hover title. */
-.vp-healthbadge-cause {
+  display: block;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
+}
+/* The CAUSE, visible — never only in a hover title. */
+.vp-healthbadge-cause {
   font-weight: 500;
   color: var(--vp-text-gray);
 }
@@ -606,10 +608,6 @@
     line-clamp: 2;
     overflow: hidden;
     min-width: 0;
-    white-space: normal;
-  }
-  .vp-app .vp-topbar-anlage .vp-healthbadge-cause {
-    overflow: visible;
     white-space: normal;
   }
   .vp-app .vp-topbar-anlage .vp-healthbadge-cause::before {

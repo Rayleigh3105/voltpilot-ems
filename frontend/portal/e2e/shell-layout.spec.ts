@@ -197,6 +197,74 @@ test.describe('a long health cause in the cockpit header', () => {
   });
 });
 
+test.describe('the state word and its cause in the desktop pill', () => {
+  test.use({ locale: 'de-DE', timezoneId: 'Europe/Berlin', deviceScaleFactor: 2 });
+
+  // Befund vom 23.12.2026 (Sichtvergleich zur Telefon-Kopfzeile): am Rechner stand in
+  // „Hinweis · Einspeisegrenze …“ vor dem Punkt der Abstand der Pille statt eines Wortabstands,
+  // er wirkte doppelt so breit wie hinter dem Punkt. Gemessen wird die Tinte im Bild der Pille,
+  // also der Abstand, den man sieht: Boxen sagen nichts über die Ränder der Zeichen.
+  for (const [wort, url] of [
+    ['Hinweis', '/e2e/help.html?steuerung=abweichung#/anlage/help-site'],
+    ['Warnung', '/e2e/shell-layout.html?long'],
+  ]) {
+    test(`the dot between them has the same space on both sides: ${wort} @ 1440`, async ({ page }) => {
+      await page.clock.setFixedTime(new Date('2026-09-10T10:00:00Z'));
+      await page.setViewportSize({ width: 1440, height: 844 });
+      await page.goto(url);
+      await page.evaluate(() => document.fonts.ready);
+      const badge = page.locator('.vp-topbar .vp-healthbadge');
+      const lbl = badge.locator('.vp-healthbadge-lbl');
+      await expect(lbl).toHaveText(wort);
+      const png = (await badge.screenshot({ animations: 'disabled' })).toString('base64');
+      const wortBox = await lbl.evaluate((el) => {
+        const b = el.closest('.vp-healthbadge')!.getBoundingClientRect();
+        const r = el.getBoundingClientRect();
+        return { left: r.left - b.left, right: r.right - b.left, top: r.top - b.top, bottom: r.bottom - b.top, badgeWidth: b.width };
+      });
+      const abstand = await page.evaluate(async ({ png, wortBox }) => {
+        const bild = new Image();
+        bild.src = `data:image/png;base64,${png}`;
+        await bild.decode();
+        const leinwand = document.createElement('canvas');
+        leinwand.width = bild.width;
+        leinwand.height = bild.height;
+        const ctx = leinwand.getContext('2d')!;
+        ctx.drawImage(bild, 0, 0);
+        const px = ctx.getImageData(0, 0, bild.width, bild.height).data;
+        const s = bild.width / wortBox.badgeWidth;
+        const oben = Math.round(wortBox.top * s);
+        const unten = Math.round(wortBox.bottom * s);
+        const farbe = (x: number, y: number) => px.slice((y * bild.width + x) * 4, (y * bild.width + x) * 4 + 3);
+        // Grund der Pille zwischen Zustandspunkt und Wort.
+        const grund = farbe(Math.round((wortBox.left - 2) * s), Math.round((oben + unten) / 2));
+        const tinte = (x: number, y: number) => farbe(x, y).some((v, i) => Math.abs(v - grund[i]) > 60);
+        const laeufe: { von: number; bis: number; oben: number; unten: number }[] = [];
+        for (let x = Math.round(wortBox.left * s); x < bild.width; x++) {
+          const zeilen = [];
+          for (let y = oben; y < unten; y++) if (tinte(x, y)) zeilen.push(y);
+          if (zeilen.length === 0) continue;
+          const letzter = laeufe[laeufe.length - 1];
+          if (letzter && letzter.bis === x - 1) {
+            letzter.bis = x;
+            letzter.oben = Math.min(letzter.oben, zeilen[0]);
+            letzter.unten = Math.max(letzter.unten, zeilen[zeilen.length - 1]);
+          } else laeufe.push({ von: x, bis: x, oben: zeilen[0], unten: zeilen[zeilen.length - 1] });
+        }
+        // Der Punkt: das erste Zeichen hinter dem Wort, das nur einen kleinen Fleck in der Zeilenmitte hat.
+        const i = laeufe.findIndex((l) => l.von >= (wortBox.right - 1) * s && l.unten - l.oben <= (unten - oben) * 0.35);
+        if (i < 1 || i >= laeufe.length - 1) return null;
+        return {
+          vor: (laeufe[i].von - laeufe[i - 1].bis - 1) / s,
+          nach: (laeufe[i + 1].von - laeufe[i].bis - 1) / s,
+        };
+      }, { png, wortBox });
+      expect(abstand, 'no dot found between the state word and the cause').not.toBeNull();
+      expect(Math.abs(abstand!.vor - abstand!.nach), `space before ${abstand!.vor} px, after ${abstand!.nach} px`).toBeLessThanOrEqual(1);
+    });
+  }
+});
+
 test('sidebar entries carry their name as a title only in the icon rail - nothing floats on the desktop', async ({ page }) => {
   // Befund vom 02.11.2026: ein natives „Fahrplan"-Tooltip hing über der Brotkrume.
   // Der `title` steht am Zeiger, nicht am Eintrag; auf dem Rechner ist der Name
