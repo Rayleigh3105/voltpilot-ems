@@ -285,13 +285,13 @@ test.describe('AP-13 IP-2 · Ebenen-Seiten am Standort', () => {
       await dialog.getByLabel('Kennung *').fill('VP-BOX-2027-0090');
       await dialog.getByRole('button', { name: 'VoltPilot-Box hinzufügen' }).click();
       await expect(dialog).toContainText('Garage links wechselt mit: Name, Ziel, Karten und Anschlussdaten bleiben.');
-      if (BILDER) await page.screenshot({ path: join(BILDER, `box-tausch-wallbox-vorher-${breite}.png`), fullPage: true });
+      if (BILDER) await page.screenshot({ path: join(BILDER, `box-tausch-wallbox-vorher-${breite}.png`), fullPage: false });
       await dialog.getByRole('button', { name: 'Box-Tausch bestätigen' }).click();
       const schritt = dialog.getByTestId('tausch-ocpp-schritt');
       await expect(schritt).toContainText('Noch nötig: neue Adresse in der Wallbox eintragen');
       await expect(schritt).toContainText('andere Adresse im Heimnetz (vorher 192.168.178.20)');
       await expect(schritt).toContainText('ws://192.168.178.31:8887/ocpp/goe-300808');
-      if (BILDER) await page.screenshot({ path: join(BILDER, `box-tausch-wallbox-nachher-${breite}.png`), fullPage: true });
+      if (BILDER) await page.screenshot({ path: join(BILDER, `box-tausch-wallbox-nachher-${breite}.png`), fullPage: false });
     });
   }
 
