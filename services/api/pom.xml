@@ -410,6 +410,13 @@
                              weitere Katalog-Tabellen die Pruefung spuerbar verlangsamten). Wer ihn
                              prueft, ruft retryPending() selbst. -->
                         <voltpilot.components.activation.enabled>false</voltpilot.components.activation.enabled>
+                        <!-- Der 2-Sekunden-Takt der alten Box-Umzuege (MoveProvisioningOutboxService.retryPending):
+                             dieselbe Falle, im Testlauf aus, in PRODUKTION an (application.yml, matchIfMissing).
+                             Ungeschuetzt warf er im Kontext einer frueheren Klasse
+                             CannotGetJdbcConnectionException gegen deren gestoppte Datenbank. Wer ihn prueft,
+                             ruft retryPending() selbst; MoveProvisioningOutboxWiringTest prueft die
+                             ausgelieferte Vorgabe. -->
+                        <voltpilot.devices.move-provisioning.enabled>false</voltpilot.devices.move-provisioning.enabled>
                         <!-- Der Erneuerungs-Takt der Handeingriffe (Steuerung
                              Stufe 4, B6) ist in PRODUKTION an (application.yml,
                              matchIfMissing) - im Testlauf aus, aus demselben

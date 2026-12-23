@@ -676,6 +676,12 @@ voltpilot:
     # kein Push, kein Kommando. `enabled` ist der Not-Aus - Vorgabe AN, im Testlauf AUS (surefire).
     wago-anschluss-nachtrag:
       enabled: ${VOLTPILOT_COMPONENTS_WAGO_ANSCHLUSS_NACHTRAG_ENABLED:true}
+  # Der 2-Sekunden-Takt, der vor dem Wegfall des Umzugs-Endpunkts angenommene Umzüge
+  # von Boxen nachzieht (MoveProvisioningOutboxService): dieselbe @Scheduled-Falle wie
+  # die Komponenten-Aktivierung - Vorgabe AN, im Testlauf AUS (surefire).
+  devices:
+    move-provisioning:
+      enabled: ${VOLTPILOT_DEVICES_MOVE_PROVISIONING_ENABLED:true}
   # Die Entladegrenze, die am Wechselrichter eingestellt ist (Deye-Hybrid „Battery
   # Low SOC“): der Läufer legt den Messpunkt in den Messplan der Box und übernimmt
   # die jüngste plausible Lesung je Anlage (WechselrichterUntergrenzeAbgleich).

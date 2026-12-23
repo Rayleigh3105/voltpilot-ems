@@ -10,11 +10,25 @@ import java.util.UUID;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
+/**
+ * Zieht Umzugs-Aufträge nach, die vor dem Wegfall des Umzugs-Endpunkts angenommen wurden.
+ *
+ * <p>Der Schalter nimmt die ganze Bean und damit den 2-Sekunden-Takt; die Klasse hat sonst keinen Aufrufer.
+ * Vorgabe AN ({@code application.yml}, matchIfMissing), im Testlauf AUS (surefire): Spring cacht Testkontexte,
+ * und der Takt eines zwischengespeicherten Kontexts lief sonst gegen die gestoppte Test-Datenbank
+ * ({@code CannotGetJdbcConnectionException}); im eigenen Kontext griffe er die offene Umzugs-Zeile an, die
+ * {@code LoeschzugKatalogApiTest} während des Löschzugs anlegt.
+ * Wer ihn prüft, ruft {@link #retryPending()} selbst; {@code MoveProvisioningOutboxWiringTest} hält Vorgabe und
+ * Testlauf-Schalter fest.
+ */
 @Service
+@ConditionalOnProperty(name = "voltpilot.devices.move-provisioning.enabled", havingValue = "true",
+        matchIfMissing = true)
 public class MoveProvisioningOutboxService {
 
     record PendingMove(long id, UUID tenantId, UUID deviceId, UUID fromSiteId,
