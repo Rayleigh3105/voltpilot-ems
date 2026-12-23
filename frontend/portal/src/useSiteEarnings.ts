@@ -14,7 +14,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, ApiError, type SiteEarnings, type SiteEarningsRange } from './api';
-import { vergleichsAnkerFor, type VergleichsModus } from './historieVergleich';
+import { vergleichsAnkerFor, type VergleichsModus } from './vergleichsAnker';
 import { isoDate } from './periodNav';
 import type { HistoryRange } from './api';
 
