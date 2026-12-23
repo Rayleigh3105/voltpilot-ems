@@ -599,6 +599,12 @@
                              in PRODUKTION an; Tests rufen handle() bzw. abgleichen()/run() selbst. -->
                         <voltpilot.direktvermarktung.mqtt-listener-enabled>false</voltpilot.direktvermarktung.mqtt-listener-enabled>
                         <voltpilot.direktvermarktung.zustellung-enabled>false</voltpilot.direktvermarktung.zustellung-enabled>
+                        <!-- Der Nachtlauf der Direktvermarktung (DirektvermarktungNachtlauf.takt, cron 02:20): dieselbe
+                             @Scheduled-Falle, im Testlauf aus, in PRODUKTION an (application.yml, matchIfMissing).
+                             Ungeschuetzt liefe er im Kontext einer frueheren Klasse gegen deren geschlossene Datenbank.
+                             Wer ihn prueft, ruft lauf() selbst; DirektvermarktungNachtlaufWiringTest prueft die
+                             ausgelieferte Vorgabe. -->
+                        <voltpilot.direktvermarktung.nachtlauf.enabled>false</voltpilot.direktvermarktung.nachtlauf.enabled>
                         <!-- Lasttest Rang 5: die Flotten-Antworten der Admin-Seiten werden in PRODUKTION 15 s
                              festgehalten (AdminFlottenSpeicher). Tests schreiben zwischen zwei Abrufen direkt in
                              die Datenbank und erwarten den neuen Stand - im Testlauf hält der Speicher nichts fest.

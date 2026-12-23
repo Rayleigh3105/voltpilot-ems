@@ -507,6 +507,11 @@ voltpilot:
   direktvermarktung:
     mqtt-listener-enabled: ${VOLTPILOT_DIREKTVERMARKTUNG_MQTT_LISTENER_ENABLED:true}
     zustellung-enabled: ${VOLTPILOT_DIREKTVERMARKTUNG_ZUSTELLUNG_ENABLED:true}
+    # Der nächtliche Takt, der erreichte Start- und Enddaten je Mandant umstellt
+    # (DirektvermarktungNachtlauf, cron nachtlauf-cron): dieselbe @Scheduled-Falle wie der
+    # OCPP-Ablauf-Takt - Vorgabe AN, im Testlauf AUS (surefire).
+    nachtlauf:
+      enabled: ${VOLTPILOT_DIREKTVERMARKTUNG_NACHTLAUF_ENABLED:true}
     partnerzugang-schluessel: ${VP_PARTNERZUGANG_SCHLUESSEL:}
   # Steuerlogik Stufe 2 (docs/contracts/v2/steuerlogik.md): `dienst.base-url` is
   # the logic service beside the api (edge-app/core/cmd/vp-logik-dienst, compose
