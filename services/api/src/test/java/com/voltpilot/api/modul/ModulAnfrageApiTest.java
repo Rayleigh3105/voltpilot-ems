@@ -36,13 +36,16 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
 /**
- * Die zwei Kunden-Schreibrouten von „Interesse melden“ durch die ganze Kette (Sicherheitsfilter, Rechte-Interceptor,
- * Methodenschutz, Handler) gegen echtes TimescaleDB, so wie der Vertrag {@code docs/contracts/v2/modul-katalog.md} ihre
- * Rechte nennt: {@code ausblenden} mit {@code konto.eigenes}, {@code interesse} ohne Matrix-Recht (mit Grund in
- * {@code RechtRoutenArchitekturTest.OHNE_RECHT}), die Plattform-Verwaltung bekommt 403.
+ * Die zwei Kunden-Schreibrouten von „Interesse melden“ durch die ganze Kette (Sicherheitsfilter, Rechte-Interceptor mit
+ * Modul-Tor, Methodenschutz, Handler) gegen echtes TimescaleDB, so wie {@code RechtRoutenArchitekturTest.OHNE_RECHT}
+ * sie einordnet: kein Matrix-Recht, jede Person des Kunden darf ein Angebot anfragen oder für sich ausblenden. Die
+ * Plattform-Verwaltung bekommt 403, sie bucht selbst ({@code docs/contracts/v2/modul-katalog.md}).
  *
- * <p>Die Person mit der Rolle „Einsicht“ hat in der Rechte-Matrix nur das eigene Konto (E) und sonst kein Recht. Darf
+ * <p>Die Person mit der Rolle „Einsicht“ hat in der Rechte-Matrix nur das eigene Konto und sonst kein Recht. Darf
  * sie beides, darf es jede Person im Kundenbereich; bekäme eine der Routen ein Recht, das ihr fehlt, wäre sie hier 403.
+ *
+ * <p>Die Modul-Durchsetzung ist an, und der Kunde hat kein Modul gebucht: angefragt wird gerade, was nicht gebucht ist,
+ * darum darf das Modul-Tor keine der beiden Routen sperren.
  */
 @Testcontainers(disabledWithoutDocker = true)
 @SpringBootTest
@@ -73,6 +76,7 @@ class ModulAnfrageApiTest {
         registry.add("spring.flyway.placeholders.appDbUser", () -> APP_USER);
         registry.add("spring.flyway.placeholders.appDbPassword", () -> APP_PW);
         registry.add("voltpilot.security.oidc.enabled", () -> "true");
+        registry.add("voltpilot.module.durchsetzung", () -> "true");
         registry.add("spring.security.oauth2.resourceserver.jwt.issuer-uri",
                 () -> "http://127.0.0.1:9/realms/voltpilot");
         registry.add("spring.security.oauth2.resourceserver.jwt.jwk-set-uri",
@@ -80,6 +84,7 @@ class ModulAnfrageApiTest {
     }
 
     @Autowired MockMvc mvc;
+    @Autowired ModulSperre sperre;
 
     private JdbcTemplate root;
     private UUID kunde;
@@ -103,6 +108,9 @@ class ModulAnfrageApiTest {
 
     @Test
     void einsichtBlendetEinAngebotFuerSichAusUndMeldetInteresse() throws Exception {
+        assertThat(sperre.gebucht(kunde, "alarme")).isFalse();
+        assertThat(sperre.gebucht(kunde, "ladepark")).isFalse();
+
         MvcResult aus = ruf(post("/api/v1/module/alarme/ausblenden"), konto(einsicht, "Robert Falk"));
         assertThat(aus.getResponse().getStatus()).as(text(aus)).isEqualTo(200);
 
