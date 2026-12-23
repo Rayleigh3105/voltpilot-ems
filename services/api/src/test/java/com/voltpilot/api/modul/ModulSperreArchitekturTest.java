@@ -72,6 +72,8 @@ class ModulSperreArchitekturTest {
                 "die Boxen des Kunden (Basis)");
         m.put("DeviceMeasurementSelectionController",
                 "Messwerte, ihr Export und die heutige Auswahl sind Basis; nur das Ändern der Auswahl ist Individuell");
+        m.put("DeviceGeraeteMeldungenController",
+                "Karte Das Gerät meldet auf der Geräteseite: Gerät meldet Störung gehört zur Basis");
         m.put("DirektvermarkterKatalogController",
                 "Liste der Direktvermarkter ohne Kundendaten; Wählen und Zustimmen fragen das Modul");
         m.put("EarningsController",
