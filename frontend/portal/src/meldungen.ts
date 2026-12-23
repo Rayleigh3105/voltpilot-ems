@@ -212,6 +212,7 @@ export const MELDUNGSART_WORT: Record<string, string> = {
   'anlage.preis.jetzt': 'Strom gerade günstig',
   'anlage.netz.lastspitze_laufend': 'Lastspitze droht',
   'pv.wechselrichter_liefert_nichts': 'Wechselrichter liefert nichts',
+  'geraet.meldet_stoerung': 'Gerät meldet Störung',
   'pv.unter_erwartung': 'PV-Einheit unter der Erwartung',
   'biogas.motor_steht': 'Motor steht, obwohl Gas da ist',
   'biogas.motor_steht_ohne_grund': 'Motor steht ohne erkannten Grund',

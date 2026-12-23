@@ -86,7 +86,7 @@ class ModulSperreTest {
     }
 
     @Test
-    void dieZweiMeldungenDerBasisLaufenOhneBuchungJedeAndereBrauchtIhrModul() {
+    void dieVierMeldungenDerBasisLaufenOhneBuchungJedeAndereBrauchtIhrModul() {
         kunde(INDUSTRIE, "CI");
         ModulSperre s = sperre(true);
         assertThat(s.ueberwachungLaeuft(INDUSTRIE, "ab_werk", "box.erreichbar")).isTrue();

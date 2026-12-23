@@ -103,7 +103,7 @@ class ModulKatalogTest {
     /**
      * VOE-167: jede Meldung, die die Aussaat ab Werk sät, hat eine Zuordnung. Die Erwartung kommt aus dem Werte-Katalog
      * (jeder Eintrag mit Vorschlag) und den zwei Preis- und Lastspitzen-Meldungen, die {@code UeberwachungsService}
-     * eigens sät; die zwei der Basis und die Wallbox-Störung sind {@code immer}, jede andere hängt an einem Modul.
+     * eigens sät; die vier der Basis und die Wallbox-Störung sind {@code immer}, jede andere hängt an einem Modul.
      */
     @Test
     void jedeMeldungAbWerkHatEineZuordnungUndNurDieVierDerBasisSindImmer() throws IOException {

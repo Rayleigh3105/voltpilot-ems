@@ -79,7 +79,8 @@ public class GeraeteMeldungenService {
                 .toList();
         Set<String> gewaehlt = worte.stream().map(MeasurementSelectionRepository.Row::pointKey)
                 .collect(Collectors.toCollection(java.util.LinkedHashSet::new));
-        List<Probe> neueste = proben.neueste(deviceId, entityId, gewaehlt);
+        // Der Takt liest nur, was noch frisch ist: eine ältere Probe machte den Stand ohnehin unbekannt.
+        List<Probe> neueste = proben.neueste(deviceId, entityId, gewaehlt, mitVerlauf ? null : jetzt.minus(FRISCH));
         // Die Box nimmt neue Wörter erst mit ihrem Update an und lehnt sie davor als unsupported_catalog oder
         // edge_too_old ab. Nur solange alle Wörter so auf das Update warten und keine Probe vorliegt, wird das Gerät
         // noch nicht gelesen; eine Ablehnung, die ein Update nicht behebt (Budget, Anbindung), bleibt unbekannt.

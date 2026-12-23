@@ -21,6 +21,8 @@ async function foto(page: Page, name: string) {
   if (FOTOS) await page.screenshot({ path: `${FOTOS}/${name}.png`, fullPage: true });
 }
 
+const unternehmen = (kunde: 'privat' | 'unternehmen') => kunde === 'unternehmen';
+
 const ueberlauf = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
@@ -58,6 +60,25 @@ for (const breite of [375, 1440] as const) {
       const fehler = await oeffnen(page, kunde, 'verlauf', breite);
       await expect(page.getByTestId('meldung-dauer')).toContainText('42 Min.');
       await foto(page, `${kunde}-verlauf-${breite}`);
+      expect(await ueberlauf(page)).toBe(0);
+      expect(fehler).toEqual([]);
+    });
+
+    test(`Basis ohne Modul: Das melden wir nennt die vier Meldungen der Basis (${kunde}, ${breite}px)`, async ({ page }) => {
+      const fehler: string[] = [];
+      page.on('console', (m) => { if (m.type() === 'error') fehler.push(m.text()); });
+      page.on('pageerror', (e) => fehler.push(String(e)));
+      await page.setViewportSize({ width: breite, height: breite < 720 ? 812 : 900 });
+      await page.goto(`/e2e/meldungen-ein-ort.html?kunde=${kunde}&reiter=einstellen&paket=basis`);
+      const liste = page.getByTestId('das-melden-wir');
+      await expect(liste).toBeVisible();
+      await page.waitForTimeout(300);
+      await foto(page, `basis-${kunde}-das-melden-wir-${breite}`);
+      const zeilen = liste.getByTestId('melden-wir-zeile');
+      await expect(zeilen.filter({ hasText: 'Box meldet sich nicht' })).toHaveCount(unternehmen(kunde) ? 2 : 1);
+      await expect(zeilen.filter({ hasText: 'Wechselrichter liefert nichts' })).toHaveCount(1);
+      await expect(zeilen.filter({ hasText: 'Gerät meldet Störung' })).toHaveCount(1);
+      await expect(zeilen.filter({ hasText: 'unter der Erwartung' }), 'bleibt bei Alarme').toHaveCount(0);
       expect(await ueberlauf(page)).toBe(0);
       expect(fehler).toEqual([]);
     });

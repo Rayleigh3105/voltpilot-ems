@@ -43,8 +43,8 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
 /**
- * VOE-167, Teil alarme: die Überwachung hängt am gebuchten Modul. Beide Basen bekommen genau die zwei Meldungen
- * (Box meldet sich nicht, Gerät liefert keine Daten); jede andere Meldung ab Werk gehört zu dem Modul ihrer Funktion,
+ * VOE-167, Teil alarme: die Überwachung hängt am gebuchten Modul. Beide Basen bekommen genau die vier Meldungen
+ * (Box meldet sich nicht, Gerät liefert keine Daten, Wechselrichter liefert nichts, Gerät meldet Störung); jede andere Meldung ab Werk gehört zu dem Modul ihrer Funktion,
  * und eine selbst angelegte Überwachung (Grenzwert, Empfänger, Ruhezeiten) braucht Alarme. Eine ruhende Regel bleibt
  * gespeichert und eingeschaltet und läuft nach der Buchung weiter. Echte Datenbank, echte Buchung; nur der Takt wird
  * von Hand gerufen.
@@ -191,6 +191,9 @@ class UeberwachungModulIT {
             Kunde mitGeraet = kunde(segment);
             wechselrichterMitStoerungsWoertern(mitGeraet);
             bestaetigtePvEinheit(mitGeraet);
+            // Individuell ist gebucht, damit die Steuerlogik-Störung laufen dürfte: dass sie fehlt, liegt allein an der
+            // Aussaat nach Leserart, denn der Kunde hat keine scharfe Logik.
+            buchen(mitGeraet, "individuell");
             TenantContext.set(mitGeraet.tenant());
             dienst().lauf(Instant.now());
             assertThat(abWerk("geraet.meldet_stoerung")).as(segment + " ohne Buchung gesät").isEqualTo(1);
@@ -219,7 +222,7 @@ class UeberwachungModulIT {
         Kunde k = kunde("CI");
         TenantContext.set(k.tenant());
         dienst().lauf(Instant.now());
-        assertThat(abWerk("box.erreichbar")).as("eine der zwei Meldungen der Basis").isEqualTo(1);
+        assertThat(abWerk("box.erreichbar")).as("eine der vier Meldungen der Basis").isEqualTo(1);
         assertThat(abWerk("anlage.preis.jetzt")).as("gehört zu Speicher-Fahrplan").isZero();
     }
 
@@ -251,7 +254,7 @@ class UeberwachungModulIT {
         assertThat(app.queryForObject("SELECT aktiv FROM ueberwachung WHERE id = ? AND geloescht_am IS NULL",
                 Boolean.class, eigene)).as("ruht, ist aber weder gelöscht noch ausgeschaltet").isTrue();
 
-        // Die zwei Meldungen der Basis laufen unabhängig davon: nach den 15 Minuten der Regel ab Werk ist der Alarm da.
+        // Die vier Meldungen der Basis laufen unabhängig davon: nach den 15 Minuten der Regel ab Werk ist der Alarm da.
         dienst.lauf(t0.plusSeconds(15 * 60 + 40));
         UUID abWerkRegel = app.queryForObject("SELECT id FROM ueberwachung WHERE herkunft = 'ab_werk' "
                 + "AND wertart = 'box.erreichbar'", UUID.class);

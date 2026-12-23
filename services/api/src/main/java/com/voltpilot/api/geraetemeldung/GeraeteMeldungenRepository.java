@@ -60,10 +60,18 @@ public class GeraeteMeldungenRepository {
                 """.formatted(platzhalter(familien.size())), UUID.class, familien.toArray());
     }
 
-    /** Die jüngste Probe je Wort. */
-    public List<Probe> neueste(UUID deviceId, UUID entityId, Collection<String> punkte) {
+    /**
+     * Die jüngste Probe je Wort; mit {@code ab} nur eine, die nicht älter ist. Die Tabelle ist in Tage geteilt, ohne
+     * Zeitgrenze liest die Abfrage jeden Teil der Aufbewahrung; der Takt der Überwachung setzt sie darum immer.
+     */
+    public List<Probe> neueste(UUID deviceId, UUID entityId, Collection<String> punkte, Instant ab) {
         if (punkte.isEmpty()) {
             return List.of();
+        }
+        Object[] args = argumente(deviceId, punkte, entityId);
+        if (ab != null) {
+            args = java.util.Arrays.copyOf(args, args.length + 1);
+            args[args.length - 1] = Timestamp.from(ab);
         }
         return jdbc.query("""
                 SELECT DISTINCT ON (point_key) time, point_key, entity_id, quality,
@@ -73,8 +81,10 @@ public class GeraeteMeldungenRepository {
                  WHERE device_id = ? AND point_key IN (%s)
                    AND (entity_id IS NULL OR entity_id = ?)
                    AND role IS DISTINCT FROM 'spiegel'
+                   %s
                  ORDER BY point_key, time DESC
-                """.formatted(platzhalter(punkte.size())), (rs, n) -> probe(rs), argumente(deviceId, punkte, entityId));
+                """.formatted(platzhalter(punkte.size()), ab == null ? "" : "AND time >= ?"), (rs, n) -> probe(rs),
+                args);
     }
 
     /**

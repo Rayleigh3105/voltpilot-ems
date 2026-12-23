@@ -28,7 +28,7 @@ import org.springframework.stereotype.Component;
  * Buchung oder ein Ende wirkt in dieser Instanz nach {@link #vergessen()}, in einer zweiten nach spätestens einer Minute.
  *
  * <p><b>Nie am Paket</b> (Schutzgrenzen, Netzbetreiber-Vorgaben, Anhalten von Hand, Datenexport und Löschen,
- * Fernwartung, Box-Updates, die zwei Meldungen) steht im Katalog als {@code immer}; diese Klasse sperrt sie nicht, und
+ * Fernwartung, Box-Updates, die vier Meldungen der Basis) steht im Katalog als {@code immer}; diese Klasse sperrt sie nicht, und
  * {@code ModulSperreArchitekturTest} hält fest, dass kein solches Recht je einem Modul zugeordnet wird.
  */
 @Component
@@ -206,7 +206,7 @@ public class ModulSperre {
 
     /**
      * Läuft diese Überwachung für den Kunden? Eine Meldung ab Werk läuft, wenn ihre Zuordnung {@code immer} ist (die
-     * zwei Meldungen der Basis) oder ihr Modul gebucht ist; eine Wertart ohne Zuordnung und jede selbst angelegte
+     * vier Meldungen der Basis) oder ihr Modul gebucht ist; eine Wertart ohne Zuordnung und jede selbst angelegte
      * Überwachung brauchen {@link #MODUL_ALARME}. Eine ruhende Überwachung bleibt gespeichert und läuft nach der
      * Buchung weiter. Aus: ja.
      */

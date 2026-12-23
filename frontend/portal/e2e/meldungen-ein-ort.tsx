@@ -6,6 +6,8 @@ import ReactDOM from 'react-dom/client';
 import { MeldungenPage } from '../src/pages/MeldungenPage';
 import type { Meldung, UeberwachungsRegel } from '../src/meldungenApi';
 import { keycloak } from '../src/auth';
+import { PaketAnbieter } from '../src/paketKontext';
+import type { Paket } from '../src/modulKatalog';
 import './rollen-fixture';
 import { modulKunde, ohnePaket } from './modul-fixture';
 import '../designsystem/tokens/fonts.css';
@@ -28,6 +30,8 @@ const ausfall = suche.get('ausfall') === '1';
 const anfragen: unknown[] = [];
 // `paket=industrie`: der Kunde mit durchgesetzter Basis (VOE-156), dem die Seite die Alarme anbietet.
 if (suche.get('paket') === 'industrie') modulKunde('basis-industrie', ['alarme'], [], null);
+// `paket=basis`: der Kunde der Basis ohne gebuchtes Modul (VOE-291): „Das melden wir“ zeigt nur die vier Meldungen der Basis.
+else if (suche.get('paket') === 'basis') modulKunde(unternehmen ? 'basis-industrie' : 'basis-zuhause', [], [], null);
 else ohnePaket();
 (window as unknown as { __anfragen: unknown[] }).__anfragen = anfragen;
 
@@ -98,10 +102,18 @@ function regel(id: string, wertart: string, anlage: string | null, extra: Partia
   };
 }
 
+// Die drei PV-Regeln (VOE-291), wie der Server sie sät: zwei laufen in der Basis, die Einheit unter der Erwartung erst mit Alarme.
+const PV_REGELN = [
+  regel('r-wr', 'pv.wechselrichter_liefert_nichts', 'an-1', { schwere: 'dringend', bedingung: { art: 'zustand', dauer_s: 0, erholen_s: 600 } }),
+  regel('r-stoerung', 'geraet.meldet_stoerung', 'an-1', { bedingung: { art: 'zustand', dauer_s: 900, erholen_s: 600 } }),
+  regel('r-erwartung', 'pv.unter_erwartung', 'an-1', { bedingung: { art: 'zustand', dauer_s: 0, erholen_s: 3600 } }),
+];
+
 const REGELN: UeberwachungsRegel[] = unternehmen
   ? [
       ...ANLAGEN.map((a) => regel(`r-box-${a.id}`, 'box.erreichbar', a.id, {})),
       ...ANLAGEN.map((a) => regel(`r-dq-${a.id}`, 'datenquelle.liefert_daten', a.id, { bedingung: { art: 'zustand', dauer_s: 3600 } })),
+      ...PV_REGELN,
       regel('r-spitze', 'anlage.netz.lastspitze_laufend', 'an-1', {
         schwere: 'dringend', bedingung: { art: 'ueber', schwelle: 290, dauer_s: 0 },
         vertretung: [{ person: 'ik', rolle: null, name: 'Ines Kraft' }], vertretungNachS: 1800,
@@ -115,6 +127,7 @@ const REGELN: UeberwachungsRegel[] = unternehmen
       regel('r-box-an-1', 'box.erreichbar', 'an-1', {}),
       regel('r-dq-an-1', 'datenquelle.liefert_daten', 'an-1', { bedingung: { art: 'zustand', dauer_s: 3600 } }),
       regel('r-wb', 'ladepunkt.wallbox_meldet_sich_nicht', 'an-1', {}),
+      ...PV_REGELN,
       regel('r-preis', 'anlage.preis.jetzt', 'an-1', { schwere: 'hinweis', bedingung: { art: 'unter', schwelle: 8, dauer_s: 300 } }),
       regel('r-eigen', 'anlage.preis.jetzt', 'an-1', {
         herkunft: 'eigen', name: 'Börsenpreis über 5 ct/kWh', probelaufBis: new Date(Date.now() + 20 * 86400_000).toISOString(),
@@ -182,6 +195,7 @@ window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
   }
   if (p === '/api/v1/zustellwege/angebot') return Response.json({ email: true, webpush: true, telegram: false, webhook: false });
   if (p === '/api/v1/zustellwege/ausfaelle') return Response.json(AUSFAELLE);
+  if (p === '/api/v1/zustellwege/angebot') return Response.json({ email: true, webpush: true, telegram: true, webhook: true });
   if (p === '/api/v1/meldungen/zahl') return Response.json({ ungesehen: 1, dringend: unternehmen });
   const gesehen = p.match(/^\/api\/v1\/meldungen\/([^/]+)\/gesehen$/);
   if (gesehen) {
@@ -232,4 +246,12 @@ window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
 };
 
 window.location.hash = `#/meldungen?reiter=${reiter}`;
-ReactDOM.createRoot(document.getElementById('root')!).render(<MeldungenPage />);
+// Die Schale setzt das Paket einmal; ohne diese Hülle liefe jede Regel, auch die eines nicht gebuchten Moduls.
+const basis: Paket | null = suche.get('paket') === 'basis'
+  ? { basis: unternehmen ? 'basis-industrie' : 'basis-zuhause', gebucht: [] }
+  : null;
+ReactDOM.createRoot(document.getElementById('root')!).render(
+  <PaketAnbieter value={basis}>
+    <MeldungenPage />
+  </PaketAnbieter>,
+);

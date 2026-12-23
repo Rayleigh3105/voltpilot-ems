@@ -59,7 +59,7 @@ class GeraeteMeldetWerteLeserTest {
         when(auswahl.deviceScope(BOX)).thenReturn(new DeviceScope(TENANT, SITE, BOX));
         when(auswahl.current(BOX)).thenReturn(imPlan.stream().map(GeraeteMeldetWerteLeserTest::zeile).toList());
         when(proben.komponenten(any(), anyCollection())).thenReturn(List.of(new Komponente(WR, BOX)));
-        when(proben.neueste(any(), any(), anyCollection())).thenReturn(neueste);
+        when(proben.neueste(any(), any(), anyCollection(), any())).thenReturn(neueste);
     }
 
     private Lesung lese() {
@@ -118,12 +118,19 @@ class GeraeteMeldetWerteLeserTest {
     }
 
     @Test
+    void derLeserLiestNurProbenDieNochFrischSindDamitDerTaktKeinenTeilDerAufbewahrungDurchsucht() {
+        anlage(List.of(ALARM), List.of(probe(JETZT.minusSeconds(60), ALARM, "good", null, "00000000")));
+        lese();
+        verify(proben).neueste(any(), any(), anyCollection(), org.mockito.ArgumentMatchers.eq(JETZT.minusSeconds(600)));
+    }
+
+    @Test
     void einNichtAngebotenesSunspecWortIstKeineStoerung() {
         String evtvnd = "sunspec.model_103.evtvnd1";
         when(auswahl.deviceScope(BOX)).thenReturn(new DeviceScope(TENANT, SITE, BOX));
         when(auswahl.current(BOX)).thenReturn(List.of(zeile(evtvnd)));
         when(proben.komponenten(any(), anyCollection())).thenReturn(List.of(new Komponente(WR, BOX)));
-        when(proben.neueste(any(), any(), anyCollection())).thenReturn(List.of(
+        when(proben.neueste(any(), any(), anyCollection(), any())).thenReturn(List.of(
                 probe(JETZT.minusSeconds(60), evtvnd, "good", new BigDecimal("4294967295"), null)));
         assertThat(lese().zustandswort()).isEqualTo("in_ordnung");
     }

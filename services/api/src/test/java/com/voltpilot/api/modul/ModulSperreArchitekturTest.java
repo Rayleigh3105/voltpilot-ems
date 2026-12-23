@@ -57,7 +57,7 @@ class ModulSperreArchitekturTest {
         m.put("AnlagensteuerungController",
                 "Werte und Stammdaten Netz und Vermarktung: die Anzeige der Vorgaben ist nie am Paket");
         m.put("AuffaelligkeitenController",
-                "die Auffälligkeiten aller Anlagen, darunter die zwei Meldungen der Basis");
+                "die Auffälligkeiten aller Anlagen, darunter die vier Meldungen der Basis");
         m.put("BenutzerController",
                 "Konten und ihr Protokoll, nie am Paket");
         m.put("BerichtController",
@@ -127,7 +127,7 @@ class ModulSperreArchitekturTest {
         m.put("MeasurementPointController",
                 "die Messpunkte der Anlage (Messen ist Basis)");
         m.put("MeldungenController",
-                "zeigt neben den Modul-Meldungen die zwei Meldungen der Basis (Box meldet sich nicht, Gerät liefert keine Daten)");
+                "zeigt neben den Modul-Meldungen die vier Meldungen der Basis (Box meldet sich nicht, Gerät liefert keine Daten, Wechselrichter liefert nichts, Gerät meldet Störung)");
         m.put("MessmittelController",
                 "Angaben zum Messmittel auf der Geräteseite der Basis; nur das Pflegen ist Messstellen und Berichte");
         m.put("ModulAnfrageController",
@@ -145,7 +145,7 @@ class ModulSperreArchitekturTest {
         m.put("PushController",
                 "öffentlicher Schlüssel der Benachrichtigungen");
         m.put("RuhezeitController",
-                "eigene Ruhezeiten; gelten auch für die zwei Meldungen der Basis");
+                "eigene Ruhezeiten; gelten auch für die vier Meldungen der Basis");
         m.put("SimulationController",
                 "gespeicherte Simulationen mit dem Recht Messwerte ansehen (Basis); sie steuern nichts");
         m.put("SiteAusstattungController",
@@ -227,7 +227,7 @@ class ModulSperreArchitekturTest {
         m.put("ZugriffController",
                 "wer Zugriff hatte: Protokoll, nie am Paket");
         m.put("ZustellwegController",
-                "eigene Zustellwege; sie tragen auch die zwei Meldungen der Basis");
+                "eigene Zustellwege; sie tragen auch die vier Meldungen der Basis");
         return m;
     }
 

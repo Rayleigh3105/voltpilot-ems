@@ -7,7 +7,7 @@ const industrie = (...gebucht: string[]): Paket => ({ basis: 'basis-industrie', 
 const zuhause = (...gebucht: string[]): Paket => ({ basis: 'basis-zuhause', gebucht });
 
 describe('ueberwachungLaeuft', () => {
-  it('lässt die zwei Meldungen der Basis in beiden Basen ohne Buchung laufen', () => {
+  it('lässt die vier Meldungen der Basis in beiden Basen ohne Buchung laufen', () => {
     for (const paket of [industrie(), zuhause()]) {
       expect(ueberwachungLaeuft(paket, 'ab_werk', 'box.erreichbar')).toBe(true);
       expect(ueberwachungLaeuft(paket, 'ab_werk', 'datenquelle.liefert_daten')).toBe(true);

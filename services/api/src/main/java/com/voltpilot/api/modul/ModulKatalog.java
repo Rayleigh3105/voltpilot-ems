@@ -119,7 +119,7 @@ public class ModulKatalog {
     }
 
     /**
-     * Meldung ab Werk (Wertart des Werte-Katalogs der Überwachung) -> Zuordnung: {@code immer} für die zwei Meldungen
+     * Meldung ab Werk (Wertart des Werte-Katalogs der Überwachung) -> Zuordnung: {@code immer} für die vier Meldungen
      * der Basis, sonst die Kennung des Moduls, dessen Funktion sie begleitet.
      */
     public Map<String, String> meldungen() {
