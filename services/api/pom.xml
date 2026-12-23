@@ -417,6 +417,12 @@
                              ruft retryPending() selbst; MoveProvisioningOutboxWiringTest prueft die
                              ausgelieferte Vorgabe. -->
                         <voltpilot.devices.move-provisioning.enabled>false</voltpilot.devices.move-provisioning.enabled>
+                        <!-- Der 10-Sekunden-Takt der OCPP-Auftraege (OcppActionAblaufLaeufer.lauf): dieselbe Falle,
+                             im Testlauf aus, in PRODUKTION an (application.yml, matchIfMissing). Ungeschuetzt warf
+                             er im Kontext einer frueheren Klasse CannotGetJdbcConnectionException gegen deren
+                             geschlossene Datenbank. Wer ihn prueft, ruft lauf() selbst; OcppActionAblaufWiringTest
+                             prueft die ausgelieferte Vorgabe. -->
+                        <voltpilot.ocpp.action-expiry-enabled>false</voltpilot.ocpp.action-expiry-enabled>
                         <!-- Der Erneuerungs-Takt der Handeingriffe (Steuerung
                              Stufe 4, B6) ist in PRODUKTION an (application.yml,
                              matchIfMissing) - im Testlauf aus, aus demselben

@@ -103,8 +103,8 @@ public class LaeuferBeendetArchitekturTest {
             entry("CertificateNotAfterBackfillRunner", "Rückfüllung: liest not_after aus dem schon gespeicherten"
                     + " Zertifikat derselben Zeile (device_enrollment, global ohne Kundenbereich) — keine neue Zeile,"
                     + " spricht keine Box an"),
-            entry("OcppActionService", "schließt abgelaufene OCPP-Aufträge ab und räumt nach Frist (SQL-Funktion);"
-                    + " spricht keine Box an"),
+            entry("OcppActionAblaufLaeufer", "schließt abgelaufene OCPP-Aufträge ab und räumt nach Frist"
+                    + " (SQL-Funktion); spricht keine Box an"),
             entry("ControlCertificationService", "Schutz: das Freigaberegister geht an jede Box — eine Verkleinerung"
                     + " muss auch eine Box eines beendeten Bereichs erreichen"),
             entry("ComponentTemplateSeeder", "Plattform-Katalog, kein Kundenbereich"),

@@ -20,7 +20,6 @@ import java.util.TreeMap;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.beans.factory.ObjectProvider;
-import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.dao.DuplicateKeyException;
@@ -146,9 +145,6 @@ public class OcppActionService {
         if (!actions.cancel(id, currentTenant(), actor, Instant.now()))
             throw conflict("Der Befehl wurde bereits an die Edge übergeben und kann nicht ehrlich zurückgerufen werden.");
     }
-
-    @Scheduled(fixedDelayString = "${voltpilot.ocpp.action-expiry-ms:10000}")
-    public void expire() { Instant now = Instant.now(); actions.expire(now); actions.purgeRetention(now.minus(Duration.ofDays(90)), now.minus(Duration.ofDays(1))); }
 
     private void validateArtifactPolicy(String action, JsonNode n) {
         if ("UpdateFirmware".equals(action)) {

@@ -418,6 +418,10 @@ voltpilot:
     # replica if this service is ever scaled horizontally.
     mqtt-client-id: ${VOLTPILOT_OCPP_MQTT_CLIENT_ID:voltpilot-api-ocpp}
     privacy-pepper: ${VOLTPILOT_OCPP_PRIVACY_PEPPER:local-dev-only-change-me}
+    # Der 10-Sekunden-Takt, der abgelaufene OCPP-Aufträge abschließt und ihre Historie nach
+    # Frist räumt (OcppActionAblaufLaeufer): dieselbe @Scheduled-Falle wie der Umzugs-Takt -
+    # Vorgabe AN, im Testlauf AUS (surefire).
+    action-expiry-enabled: ${VOLTPILOT_OCPP_ACTION_EXPIRY_ENABLED:true}
   # Die Flotten-Antworten der Plattform-Seiten (GET /api/v1/admin/fleet,
   # /admin/edge-updates, /admin/devices) gelten so lange fuer alle
   # Plattform-Administratoren; gleichzeitige Abrufe warten auf EINE Berechnung,
