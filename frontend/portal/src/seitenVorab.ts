@@ -2,7 +2,7 @@ import { DEFAULT_EARNINGS_RANGE } from './anlage';
 import { api, vorabAbrufen } from './api';
 import { ausstattungApi } from './ausstattungApi';
 import { consumersApi } from './consumers/consumersApi';
-import { customerFlowApi } from './flows/flowsApi';
+import { customerFlowApi } from './flows/customerFlowApi';
 import { parseRoute } from './nav';
 
 /**

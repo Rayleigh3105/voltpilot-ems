@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { api, type Site, type SiteEntity } from './api';
 import { AUSSTATTUNG_GEAENDERT, ausstattungApi, type AusstattungGeaendert } from './ausstattungApi';
-import { customerFlowApi } from './flows/flowsApi';
+import { customerFlowApi } from './flows/customerFlowApi';
 import { EV_CHARGER } from './ladepunkte';
 import { profileStatesFrom, type SiteProfiles } from './profiles';
 import {

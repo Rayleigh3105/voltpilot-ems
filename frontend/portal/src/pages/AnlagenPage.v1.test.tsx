@@ -3,7 +3,7 @@ import { fireEvent, render, waitFor } from '@testing-library/react';
 import { AnlageSeite } from './AnlagenPage';
 import { type Site } from '../api';
 import { api } from '../apiVoll';
-import * as flowsApi from '../flows/flowsApi';
+import * as customerFlowApiModul from '../flows/customerFlowApi';
 
 /**
  * Captain-Nachtrag 06.08.2026 (`fm/vp-erst-alt-layout-r5`) — der v1-Beweis
@@ -145,7 +145,7 @@ function stubNeverMigrated() {
       hasLeistungspreis: false,
     },
   } as never);
-  vi.spyOn(flowsApi, 'customerFlowApi').mockReturnValue({
+  vi.spyOn(customerFlowApiModul, 'customerFlowApi').mockReturnValue({
     list: () => Promise.resolve([]),
   } as never);
 }
@@ -156,7 +156,7 @@ function stubBrokenBackend() {
   vi.spyOn(api, 'topology').mockImplementation(boom as never);
   vi.spyOn(api, 'siteEntities').mockImplementation(boom as never);
   vi.spyOn(api, 'usageProfile').mockImplementation(boom as never);
-  vi.spyOn(flowsApi, 'customerFlowApi').mockReturnValue({ list: boom } as never);
+  vi.spyOn(customerFlowApiModul, 'customerFlowApi').mockReturnValue({ list: boom } as never);
 }
 
 function renderSeite() {
@@ -217,7 +217,7 @@ describe('Der Zwischenzustand: kein Layout, solange die Entscheidungs-Eingaben l
         hasLeistungspreis: false,
       },
     } as never);
-    vi.spyOn(flowsApi, 'customerFlowApi').mockReturnValue({
+    vi.spyOn(customerFlowApiModul, 'customerFlowApi').mockReturnValue({
       list: () => Promise.resolve([]),
     } as never);
 
@@ -372,7 +372,7 @@ describe('Der ehrliche "nicht zugeordnet"-Endzustand (Captain-Nachtrag §3)', ()
         hasLeistungspreis: false,
       },
     } as never);
-    vi.spyOn(flowsApi, 'customerFlowApi').mockReturnValue({
+    vi.spyOn(customerFlowApiModul, 'customerFlowApi').mockReturnValue({
       list: () => Promise.resolve([]),
     } as never);
 

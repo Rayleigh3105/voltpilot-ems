@@ -1,11 +1,11 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api, type Site, type SiteTopology } from './api';
-import { customerFlowApi } from './flows/flowsApi';
+import { customerFlowApi } from './flows/customerFlowApi';
 import { useAnlageSurface } from './useAnlageSurface';
 import { useAdaptiveLive } from './useAdaptiveLive';
 
-vi.mock('./flows/flowsApi', () => ({ customerFlowApi: vi.fn() }));
+vi.mock('./flows/customerFlowApi', () => ({ customerFlowApi: vi.fn() }));
 
 function deferred<T>() {
   let resolve!: (value: T) => void;
