@@ -592,10 +592,11 @@ public class UeberwachungsService {
             lesung = leser.lese(eintrag, bezug, jetzt);
             erfuellung = BedingungsPruefung.pruefen(bedingung, lesung);
             if (((leser == direktvermarktungLeser && direktvermarktungLeser != null)
-                    || (leser == geraeteMeldetLeser && geraeteMeldetLeser != null)) && !lesung.bekannt()) {
+                    || (leser == geraeteMeldetLeser && geraeteMeldetLeser != null)
+                    || (leser == pvBefundLeser && pvBefundLeser != null)) && !lesung.bekannt()) {
                 // "Unbekannt hält" (Konzept §5.7): eine stumme Box sagt nicht, dass der Partner wieder
-                // liest oder die Anlage wieder folgt - ein ausgelöster Alarm HÄLT wie beim Erzeuger-Leser;
-                // auslösen kann Unbekannt weiterhin nie.
+                // liest, die Anlage wieder folgt oder der Wechselrichter wieder liefert - ein ausgelöster Alarm
+                // HÄLT wie beim Erzeuger-Leser; auslösen kann Unbekannt weiterhin nie.
                 erfuellung = new BedingungsPruefung.Erfuellung(false, true);
             }
         }

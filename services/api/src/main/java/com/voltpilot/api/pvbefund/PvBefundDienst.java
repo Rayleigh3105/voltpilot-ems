@@ -29,7 +29,9 @@ import org.springframework.stereotype.Service;
  * {@link TenantContext} (den {@link PvBefundLaeufer} setzt) und läuft alle 5 Minuten.
  *
  * <p>Den Datenstand liest der Dienst nur aus der Lage der Anlage ({@link LageDienst}): ist sie nicht „aktuell", wird
- * nichts bewertet und nichts geschlossen - eine Datenlücke wird nie zum PV-Fehler und nie zur Entwarnung. Verlust in
+ * nichts bewertet und nichts geschlossen - eine Datenlücke wird nie zum PV-Fehler und nie zur Entwarnung. Ein offener
+ * Befund endet nur auf einen Beleg, nie nach Zeit: Nacht, Frost oder Lücke sagen nicht, dass der Wechselrichter
+ * wieder liefert, und erst der geschlossene Befund lässt die Meldung entwarnen. Verlust in
  * Euro: die Erlösanzeige ({@link EarningsRepository#aggregateForSite}) bewertet jede erzeugte kWh der letzten 30 Tage
  * mit ihrem Einspeise- oder Eigenverbrauchswert; derselbe Wert je kWh gilt hier, kein zweites Preismodell.
  */
@@ -40,8 +42,6 @@ public class PvBefundDienst {
 
     /** Der Takt des Dienstes. */
     public static final Duration TAKT = Duration.ofMinutes(5);
-    /** So lange hält ein Befund ohne neue Bestätigung (die Nacht dazwischen), dann gilt er als erledigt. */
-    public static final Duration VERALTET_NACH = Duration.ofHours(12);
     /** Der Wert je kWh kommt aus diesem Fenster der Erlösanzeige. */
     static final Duration WERT_FENSTER = Duration.ofDays(30);
     /** Der Anlagen-Check ändert sich mit dem Tag; er wird nur in der ersten Viertelstunde jeder Stunde befragt. */
@@ -88,7 +88,6 @@ public class PvBefundDienst {
         if (l == null || !LAGE_AKTUELL.equals(l.zustand())) {
             return;
         }
-        repo.veraltetSchliessen(siteId, jetzt.minus(VERALTET_NACH), jetzt);
         AnlagenCheckRepository.Stamm stamm = anlagenCheckRepo.stamm(siteId);
         List<Einheit> einheiten = einheiten(siteId);
         if (stamm == null || stamm.breite() == null || stamm.laenge() == null || einheiten.isEmpty()) {
@@ -159,15 +158,16 @@ public class PvBefundDienst {
             PvBefundRepository.Befund offen = repo.offener(siteId, PvBefundRegel.ART_LIEFERT_NICHTS, e.id());
             log.debug("PV-Befund {} Einheit {}: grund={} nichts={} seit={}", siteId, e.name(), u.grund(),
                     u.liefertNichts(), u.seitBucket());
-            if (u.grund() == PvBefundRegel.Grund.MAXIMUM) {
-                // Am eigenen Höchstwert liefert die Einheit: das ist keine Bewertung, aber der Beweis, dass der Ausfall endete.
-                if (offen != null) {
+            if (u.grund() != null) {
+                // Nicht bewertet: der Befund bleibt offen, es sei denn, die Einheit beweist selbst, dass der
+                // Ausfall endete - am eigenen Höchstwert oder mit gemessenem Strom so lange, wie ein Befund zum
+                // Entstehen braucht. Frost, Abregelung oder ein fehlender Vergleich verhindern ein Urteil über
+                // „nichts", nicht diesen Beweis.
+                if (offen != null && (u.grund() == PvBefundRegel.Grund.MAXIMUM
+                        || PvBefundRegel.liefertWieder(e.kwp(), jeEinheit.get(e.id())))) {
                     repo.schliessen(offen.id(), jetzt);
                 }
                 continue;
-            }
-            if (u.grund() != null) {
-                continue; // nicht bewertet: ein offener Befund bleibt, wie er ist
             }
             if (!u.liefertNichts()) {
                 if (offen != null) {

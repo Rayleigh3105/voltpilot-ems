@@ -14,14 +14,13 @@ import com.voltpilot.api.anlagencheck.SonnenStand;
 import com.voltpilot.api.lage.LageDienst;
 import com.voltpilot.api.tenant.TenantContext;
 import com.voltpilot.api.ueberwachung.PvBefundWerteLeser;
+import com.voltpilot.api.ueberwachung.UeberwachungsService;
 import com.voltpilot.api.ueberwachung.WerteKatalog;
 import com.voltpilot.api.ueberwachung.WerteLeser;
 import com.voltpilot.api.web.dto.LageDto;
 import java.nio.charset.StandardCharsets;
 import java.sql.Timestamp;
-import java.time.Clock;
 import java.time.Instant;
-import java.time.ZoneOffset;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.AfterEach;
@@ -45,7 +44,8 @@ import org.testcontainers.junit.jupiter.Testcontainers;
  * Der PV-Befund-Dienst gegen die echte Kette (VOE-280 Teil pv-befunde, Absicht aus dem Auftrag): zwei Wechselrichter
  * an einer Anlage, einer fällt am Mittag aus - der Dienst öffnet den Befund mit Beginn, Verlust in kWh und Euro, die
  * Meldung des Lesers nennt Ursachen, Verlust und den Weg zur Box, und fällt der Wechselrichter zurück, erledigt sich
- * der Befund. Dazu: die Lage der Anlage ist die einzige Datenquelle (nicht „aktuell" heißt nicht bewerten),
+ * der Befund. Die ausgelöste Meldung der Überwachung entwarnt erst dann, nie nach einer Datenlücke, der Nacht oder
+ * ohne aktuelle Lage. Dazu: die Lage der Anlage ist die einzige Datenquelle (nicht „aktuell" heißt nicht bewerten),
  * Mandantentrennung (RLS/FORCE) und die Rechte der App-Rolle.
  *
  * <p>Die Messreihen sind Ersatz: Ein echter Wechselrichter-Verlauf liegt dem Repository nicht bei. Die Kurve folgt der
@@ -95,11 +95,11 @@ class PvBefundDienstIT {
     @Autowired
     PvBefundDienst dienst;
     @Autowired
-    PvBefundController controller;
-    @Autowired
     PvBefundWerteLeser leser;
     @Autowired
     WerteKatalog katalog;
+    @Autowired
+    UeberwachungsService ueberwachung;
     @MockitoBean
     LageDienst lage;
 
@@ -116,11 +116,6 @@ class PvBefundDienstIT {
     @AfterEach
     void zaunZu() {
         TenantContext.clear();
-        controller.uhrStellen(Clock.systemUTC());
-    }
-
-    private void uhrAuf(Instant jetzt) {
-        controller.uhrStellen(Clock.fixed(jetzt, ZoneOffset.UTC));
     }
 
     private void lageIst(String zustand) {
@@ -131,7 +126,6 @@ class PvBefundDienstIT {
     void ausfallMittagsWirdBefundMitVerlustUndMeldungNenntUrsachenUndWeg() {
         Welt w = welt(true);
         lageIst("aktuell");
-        uhrAuf(JETZT);
         reihen(w, JETZT, AUSFALL_AB);
 
         lauf(w, JETZT);
@@ -161,7 +155,6 @@ class PvBefundDienstIT {
     void euroNutztDieErloesGrundlageDerErloesanzeige() {
         Welt w = welt(true);
         lageIst("aktuell");
-        uhrAuf(JETZT);
         reihen(w, JETZT, AUSFALL_AB);
         // Die Erlösanzeige bepreist abgedeckte Viertelstunden aus Rollup und Day-Ahead-Preis; hier 40 Stunden Einspeisung.
         for (int i = 0; i < 160; i++) {
@@ -188,7 +181,6 @@ class PvBefundDienstIT {
     void liefertDerWechselrichterWiederErledigtSichDerBefundUndDieMeldungIstOk() {
         Welt w = welt(true);
         lageIst("aktuell");
-        uhrAuf(JETZT);
         reihen(w, JETZT, AUSFALL_AB);
         lauf(w, JETZT);
         assertThat(einziger(w)).isNotNull();
@@ -203,6 +195,78 @@ class PvBefundDienstIT {
                 Boolean.class, w.site())).isTrue();
         WerteLeser.Lesung l = lies(w, "pv.wechselrichter_liefert_nichts", spaeter);
         assertThat(l.zustandswort()).isEqualTo("ok");
+    }
+
+    /**
+     * Absicht (Folgeauftrag zur falschen Entwarnung): eine ausgelöste Meldung entwarnt nur, wenn der Dienst den Befund
+     * als behoben sieht - nie nach zwölf Stunden ohne Bewertung und nie, solange die Lage nicht „aktuell" ist
+     * („Unbekannt hält"). Der ausgefallene Wechselrichter meldet nach dem Ausfall keine Werte mehr (Datenlücke), die
+     * Nacht folgt; am nächsten Morgen liefert er wieder.
+     */
+    @Test
+    void eineAusgeloesteMeldungEntwarntErstWennDerWechselrichterWiederLiefert() {
+        Welt w = welt(true);
+        lageIst("aktuell");
+        reihen(w, JETZT, AUSFALL_AB);
+        lauf(w, JETZT);
+        ueberwache(w, JETZT);
+        ueberwache(w, JETZT.plusSeconds(60));
+        assertThat(meldung(w)).as("der Ausfall löst die Meldung aus").isEqualTo("aktiv");
+
+        Instant mitternacht = Instant.parse("2026-06-21T22:00:00Z");
+        nurNord(w, JETZT, mitternacht);
+        for (Instant t = JETZT.plusSeconds(3600); !t.isAfter(mitternacht); t = t.plusSeconds(3600)) {
+            lauf(w, t);
+            ueberwache(w, t);
+        }
+        Instant zwoelfStundenSpaeter = JETZT.plusSeconds(12 * 3600 + 300);
+        lauf(w, zwoelfStundenSpaeter);
+        ueberwache(w, zwoelfStundenSpaeter);
+        ueberwache(w, zwoelfStundenSpaeter.plusSeconds(660));
+        assertThat(meldung(w)).as("keine Entwarnung nach einer Datenlücke und der Nacht").isEqualTo("aktiv");
+        assertThat(befundZustand(w)).as("zwölf Stunden ohne Bewertung beheben nichts").isEqualTo("offen");
+        assertThat(lies(w, "pv.wechselrichter_liefert_nichts", zwoelfStundenSpaeter).zustandswort())
+                .isEqualTo("liefert_nichts");
+
+        Instant morgen = Instant.parse("2026-06-22T07:00:00Z");
+        reihen(w, morgen, mitternacht);
+        lauf(w, morgen);
+        assertThat(befundZustand(w)).as("der Wechselrichter liefert wieder").isEqualTo("behoben");
+
+        lageIst("verzoegert");
+        ueberwache(w, morgen);
+        ueberwache(w, morgen.plusSeconds(660));
+        assertThat(meldung(w)).as("ohne aktuelle Lage ist der Wert unbekannt, und Unbekannt hält").isEqualTo("aktiv");
+
+        lageIst("aktuell");
+        ueberwache(w, morgen.plusSeconds(720));
+        ueberwache(w, morgen.plusSeconds(1380));
+        assertThat(meldung(w)).as("erst die aktuelle Lage ohne offenen Befund entwarnt").isEqualTo("erledigt");
+        assertThat(root.queryForObject("SELECT count(*) FROM alarm_verlauf v JOIN alarm a ON a.id = v.alarm_id "
+                + "WHERE a.tenant_id = ? AND a.wertart = 'pv.wechselrichter_liefert_nichts' "
+                + "AND v.art = 'wieder_normal'", Integer.class, w.mandant())).isEqualTo(1);
+    }
+
+    /**
+     * Absicht (derselbe Folgeauftrag): misst die Einheit selbst wieder Strom, endet der Ausfall, auch wenn der Lauf
+     * sonst nicht bewertet - hier eine geplante Abregelung zur Mittagszeit, während der Wechselrichter wieder läuft.
+     */
+    @Test
+    void liefertDerWechselrichterWiederWaehrendDerPlanAbregeltEndetDerBefund() {
+        Welt w = welt(true);
+        lageIst("aktuell");
+        reihen(w, JETZT, AUSFALL_AB);
+        lauf(w, JETZT);
+        assertThat(befundZustand(w)).isEqualTo("offen");
+
+        Instant spaeter = JETZT.plusSeconds(3600);
+        reihen(w, spaeter, JETZT); // ab 10:00 UTC liefert er wieder
+        root.update("INSERT INTO schedule (time, tenant_id, site_id, plan_id, generated_at, battery_kw, curtail_kw) "
+                + "VALUES (?, ?, ?, ?, ?, 0, 4.0)", Timestamp.from(spaeter.minusSeconds(900)), w.mandant(), w.site(),
+                UUID.randomUUID(), Timestamp.from(JETZT));
+        lauf(w, spaeter);
+
+        assertThat(befundZustand(w)).as("15 Minuten gemessener Strom beenden den Ausfall").isEqualTo("behoben");
     }
 
     @Test
@@ -237,7 +301,6 @@ class PvBefundDienstIT {
         Welt a = welt(true);
         Welt b = welt(true);
         lageIst("aktuell");
-        uhrAuf(JETZT);
         reihen(a, JETZT, AUSFALL_AB);
         lauf(a, JETZT);
 
@@ -277,6 +340,26 @@ class PvBefundDienstIT {
         } finally {
             TenantContext.clear();
         }
+    }
+
+    private void ueberwache(Welt w, Instant jetzt) {
+        TenantContext.set(w.mandant());
+        try {
+            ueberwachung.lauf(jetzt);
+        } finally {
+            TenantContext.clear();
+        }
+    }
+
+    /** Der Zustand der Meldung „Wechselrichter liefert nichts"; {@code null}, solange keine ausgelöst ist. */
+    private String meldung(Welt w) {
+        return root.query("SELECT zustand FROM alarm WHERE tenant_id = ? "
+                + "AND wertart = 'pv.wechselrichter_liefert_nichts'", (rs, i) -> rs.getString(1), w.mandant())
+                .stream().findFirst().orElse(null);
+    }
+
+    private String befundZustand(Welt w) {
+        return root.queryForObject("SELECT zustand FROM pv_befund WHERE site_id = ?", String.class, w.site());
     }
 
     private JsonNode einziger(Welt w) {
@@ -341,6 +424,13 @@ class PvBefundDienstIT {
             boolean aus = bis.equals(JETZT) && !m.isBefore(ausfallAb);
             wert(w, w.wr1(), m, kw);
             wert(w, w.wr2(), m, aus ? 0.0 : kw);
+        }
+    }
+
+    /** Minutenwerte nur des ersten Wechselrichters: der zweite meldet von {@code von} bis {@code bis} nichts mehr. */
+    private void nurNord(Welt w, Instant von, Instant bis) {
+        for (Instant m = von; m.isBefore(bis); m = m.plusSeconds(60)) {
+            wert(w, w.wr1(), m, kw(m));
         }
     }
 

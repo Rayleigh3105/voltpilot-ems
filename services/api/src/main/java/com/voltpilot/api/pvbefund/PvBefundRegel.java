@@ -140,6 +140,26 @@ public final class PvBefundRegel {
         return Urteil.inOrdnung();
     }
 
+    /**
+     * Ob die Einheit selbst wieder liefert: in jedem der letzten {@link #DAUER_BUCKETS} Fenster ein Messwert von
+     * mindestens {@link #NICHTS_ANTEIL} der Nennleistung, also so lange, wie „liefert nichts" anhalten muss. Das ist
+     * der Beleg, der einen offenen Befund auch in einem nicht bewerteten Lauf beendet; ein fehlendes Fenster belegt
+     * nichts.
+     */
+    public static boolean liefertWieder(double kwp, List<Double> eigeneKw) {
+        int n = eigeneKw.size();
+        if (n < DAUER_BUCKETS) {
+            return false;
+        }
+        for (int i = n - DAUER_BUCKETS; i < n; i++) {
+            Double kw = eigeneKw.get(i);
+            if (kw == null || kw < NICHTS_ANTEIL * kwp) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     /** Die erwartete Leistung dieser Einheit im Fenster {@code i}: das Mittel der anderen, mal ihre kWp; sonst {@code null}. */
     static Double erwartung(Eingabe e, int i) {
         List<Double> spezifisch = new ArrayList<>();

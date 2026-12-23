@@ -18,12 +18,15 @@ Nach Stufe 2 kommt sie aus dem Satelliten.
 Der Verlust in kWh ist die Summe aus (erwartet − gemessen) mal 5/60 über die Fenster des Ausfalls.
 
 Nie bewertet wird (Grund, in dieser Reihenfolge geprüft): `lage` (Lage der Anlage nicht „aktuell"; sie ist die einzige Quelle für den Datenstand), `nacht` (Sonne unter 5°), `wenig_sonne` (Strahlung unter 50 W/m², unbekannte Strahlung bewertet weiter), `abregelung` (geplante Abregelung in der letzten Stunde), `schnee` (Frost der letzten 12 Stunden bis 0,5 °C; der Wetterdienst liefert keinen Schnee), `datenluecke` (in den letzten drei Fenstern fehlt ein Wert), `maximum` (Wert bei mindestens 97 % des eigenen Tagesmaximums, Begrenzung am Maximum), `kein_vergleich` (keine andere Einheit).
-Ein nicht bewerteter Lauf lässt einen offenen Befund unverändert; ein Befund ohne Bestätigung seit 12 Stunden gilt als erledigt.
+Ein offener Befund endet nur auf einen Beleg, nie nach Zeit:
+ein bewerteter Lauf ohne Nichts-Strecke, der Wert am eigenen Tagesmaximum (`maximum`) oder Strom, den die Einheit selbst misst (`liefert_wieder`: in jedem der letzten drei Fenster mindestens 1 % der Nennleistung).
+Die letzten beiden Belege gelten auch in einem sonst nicht bewerteten Lauf, denn Frost, Abregelung oder ein fehlender Vergleich verhindern nur das Urteil über „nichts".
+Sonst lässt ein nicht bewerteter Lauf einen offenen Befund unverändert, gleich wie lange; Nacht, Datenlücke oder eine nicht aktuelle Lage beenden ihn nie.
 
 ## Einheit liegt unter der Erwartung
 
 Der Dienst fragt in der ersten Viertelstunde jeder Stunde den Anlagen-Check.
-Zustand `weniger` öffnet den Befund, `wie_erwartet` erledigt ihn, `fehlt` und `offen` bewerten nichts.
+Zustand `weniger` öffnet den Befund, `wie_erwartet` erledigt ihn, `fehlt` und `offen` bewerten nichts und lassen einen offenen Befund stehen.
 Der Verlust ist `max(0, erwartet − gemessen)` in kWh, `null` ohne beide Zahlen.
 Schwellen und Fenster bestimmt der Anlagen-Check, nicht dieser Dienst.
 
@@ -36,5 +39,12 @@ Ohne bepreiste Tage bleibt der Wert `null`; unbekannt ist nicht 0 €.
 
 `pv_befund` gehört dem Mandanten (Rechte für die App-Rolle, RLS und `FORCE ROW LEVEL SECURITY`).
 Je Anlage, Art und Einheit gibt es höchstens einen offenen Befund.
-`GET /api/v1/sites/{siteId}/pv-befunde` liefert die aktuellen Befunde für die Cockpit-Kachel; eine fremde Anlage ist 404.
+`GET /api/v1/sites/{siteId}/pv-befunde` liefert die offenen Befunde für die Cockpit-Kachel, gleich wann zuletzt bestätigt; eine fremde Anlage ist 404.
+
+## Meldung
+
+Der Leser meldet jeden offenen Befund seiner Art, gleich wann der Dienst ihn zuletzt bestätigt hat.
+`ok` sagt er nur, wenn kein Befund offen ist und die Lage „aktuell" ist; sonst ist der Wert unbekannt.
+Unbekannt hält eine ausgelöste Meldung und löst nie eine aus, wie bei Erzeuger, Direktvermarktung und Gerätemeldungen.
+Eine Meldung entwarnt also erst, wenn der Dienst den Befund auf einen Beleg geschlossen hat und die Lage aktuell ist.
 Die Meldung verlinkt die Geräteseite der Box der Anlage, denn die Messreihe einer Einheit ist keine Gerätekennung des Portals.

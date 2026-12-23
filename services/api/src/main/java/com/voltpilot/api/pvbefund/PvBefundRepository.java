@@ -118,11 +118,11 @@ public class PvBefundRepository {
                 dbl(rs.getBigDecimal("verlust_eur")), ursachen(rs.getString("ursachen")));
     }
 
-    /** Die offenen Befunde einer Anlage, bestätigt seit {@code bestaetigtSeit}; der älteste zuerst. */
-    public List<Befund> offene(UUID siteId, Instant bestaetigtSeit) {
+    /** Die offenen Befunde einer Anlage, gleich wann zuletzt bestätigt; der älteste zuerst. */
+    public List<Befund> offene(UUID siteId) {
         return jdbc.query("SELECT " + SPALTEN + " FROM pv_befund b LEFT JOIN register_einheit re ON re.id = b.einheit_id "
-                + "WHERE b.site_id = ? AND b.zustand = 'offen' AND b.bewertet_am >= ? ORDER BY b.seit, b.id",
-                PvBefundRepository::befund, siteId, Timestamp.from(bestaetigtSeit));
+                + "WHERE b.site_id = ? AND b.zustand = 'offen' ORDER BY b.seit, b.id",
+                PvBefundRepository::befund, siteId);
     }
 
     public Befund offener(UUID siteId, String art, UUID einheitId) {
@@ -151,13 +151,6 @@ public class PvBefundRepository {
     public void schliessen(UUID id, Instant jetzt) {
         jdbc.update("UPDATE pv_befund SET zustand = 'behoben', behoben_am = ? WHERE id = ? AND zustand = 'offen'",
                 Timestamp.from(jetzt), id);
-    }
-
-    /** Offene Befunde, die seit {@code vor} nicht mehr bestätigt wurden (die Sonne ging unter, niemand sah sie wieder). */
-    public int veraltetSchliessen(UUID siteId, Instant vor, Instant jetzt) {
-        return jdbc.update("UPDATE pv_befund SET zustand = 'behoben', behoben_am = ? "
-                + "WHERE site_id = ? AND zustand = 'offen' AND bewertet_am < ?", Timestamp.from(jetzt), siteId,
-                Timestamp.from(vor));
     }
 
     private static Double dbl(BigDecimal v) {

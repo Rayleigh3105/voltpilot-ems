@@ -63,6 +63,16 @@ class PvBefundRegelTest {
         }
     }
 
+    /** Absicht (Folgeauftrag zur falschen Entwarnung): ein offener Befund endet nur auf einen Beleg, nie nach Zeit. */
+    @Test
+    void jederVektorLiefertWiederErgibtDenBelegDesVertrags() {
+        assertThat(VEKTOREN.path("liefert_wieder").size()).isGreaterThanOrEqualTo(6);
+        for (JsonNode f : VEKTOREN.path("liefert_wieder")) {
+            assertThat(PvBefundRegel.liefertWieder(f.path("kwp").asDouble(), reihe(f.path("eigene"))))
+                    .as(f.path("name").asText()).isEqualTo(f.path("liefert_wieder").asBoolean());
+        }
+    }
+
     @Test
     void jederVektorUnterErwartungErgibtBefundUndVerlustDesVertrags() {
         for (JsonNode f : VEKTOREN.path("unter_erwartung")) {

@@ -23,9 +23,11 @@ import org.springframework.stereotype.Component;
 /**
  * Der {@code pv_befund}-Leser (VOE-280 Teil pv-befunde): macht den Befund des {@link PvBefundDienst} zur Wertart der
  * Überwachung. Bezug ist die Anlage; zwei Felder: {@code liefert_nichts} (Wechselrichter liefert nichts bei Sonne) und
- * {@code unter_erwartung}. Der Zustand ist {@code ok}, sobald die Lage „aktuell" sagt und kein Befund offen ist - sonst
- * ist der Wert UNBEKANNT, nie „ok": eine Datenlücke ist keine Entwarnung. Der Satz der Meldung nennt die Einheiten,
- * seit wann, den Verlust in kWh und Euro, mögliche Ursachen und den Weg zum Gerät.
+ * {@code unter_erwartung}. Ein offener Befund gilt, gleich wann der Dienst ihn zuletzt bestätigt hat, denn nur der
+ * Dienst schließt ihn auf einen Beleg. Der Zustand ist {@code ok}, sobald die Lage „aktuell" sagt und kein Befund offen
+ * ist - sonst ist der Wert UNBEKANNT, nie „ok", und die Überwachung hält eine ausgelöste Meldung: eine Datenlücke ist
+ * keine Entwarnung. Der Satz der Meldung nennt die Einheiten, seit wann, den Verlust in kWh und Euro, mögliche Ursachen
+ * und den Weg zum Gerät.
  */
 @Component
 public class PvBefundWerteLeser implements WerteLeser {
@@ -83,8 +85,7 @@ public class PvBefundWerteLeser implements WerteLeser {
             default -> throw new IllegalArgumentException(
                     "PvBefundWerteLeser: unbekanntes Feld '" + eintrag.leser().feld() + "'");
         };
-        List<Befund> offene = repo.offene(bezug.id(), jetzt.minus(PvBefundDienst.VERALTET_NACH)).stream()
-                .filter(b -> art.equals(b.art())).toList();
+        List<Befund> offene = repo.offene(bezug.id()).stream().filter(b -> art.equals(b.art())).toList();
         if (!offene.isEmpty()) {
             Instant messzeit = offene.stream().map(Befund::bewertetAm).max(Instant::compareTo).orElse(jetzt);
             return Lesung.zustand(art, messzeit, satz(art, offene));

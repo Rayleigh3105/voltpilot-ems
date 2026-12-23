@@ -1,5 +1,5 @@
 {
-  "_hinweis": "Vektoren der Regeln des PV-Befund-Dienstes (PvBefundRegel, VOE-280 Teil pv-befunde). Je Fall: kwp der Einheit, eigene Fünfminutenmittel in kW (älteste zuerst, null = kein Messwert), nachbarn = [kwp, [kW je Fenster]] der anderen Einheiten, lage_aktuell, sonnenhoehe_grad, strahlung_w_m2 und min_temperatur_c (null = unbekannt), abgeregelt. Erwartet: grund (null = bewertet), liefert_nichts, seit_fenster (Index des ersten Fensters der Strecke, -1 ohne), erwartet_kw und verlust_kwh (null ohne Befund).",
+  "_hinweis": "Vektoren der Regeln des PV-Befund-Dienstes (PvBefundRegel, VOE-280 Teil pv-befunde). Je Fall: kwp der Einheit, eigene Fünfminutenmittel in kW (älteste zuerst, null = kein Messwert), nachbarn = [kwp, [kW je Fenster]] der anderen Einheiten, lage_aktuell, sonnenhoehe_grad, strahlung_w_m2 und min_temperatur_c (null = unbekannt), abgeregelt. Erwartet: grund (null = bewertet), liefert_nichts, seit_fenster (Index des ersten Fensters der Strecke, -1 ohne), erwartet_kw und verlust_kwh (null ohne Befund). liefert_wieder: kwp und eigene Fünfminutenmittel der Einheit, erwartet liefert_wieder (der Beleg, der einen offenen Befund auch in einem nicht bewerteten Lauf beendet).",
   "liefert_nichts": [
     {
       "name": "Wechselrichter fällt mittags aus, die Schwester läuft",
@@ -84,6 +84,32 @@
       "kwp": 10, "eigene": [0, 0, 0, 0, 0, 0], "nachbarn": [[10, [5, 5, 5, 5, 5, 5]]],
       "lage_aktuell": true, "sonnenhoehe_grad": 45, "strahlung_w_m2": null, "min_temperatur_c": null, "abgeregelt": false,
       "erwartet": {"grund": null, "liefert_nichts": true, "seit_fenster": 0, "erwartet_kw": 5, "verlust_kwh": 2.5}
+    }
+  ],
+  "liefert_wieder": [
+    {
+      "name": "der Wechselrichter läuft nach der Reparatur wieder: drei Fenster mit Strom beenden den Ausfall",
+      "kwp": 10, "eigene": [0, 0, 0, 2.1, 2.4, 2.6], "liefert_wieder": true
+    },
+    {
+      "name": "zwei Fenster mit Strom sind noch kein Beleg (15 Minuten wie beim Entstehen)",
+      "kwp": 10, "eigene": [0, 0, 0, 0, 2.4, 2.6], "liefert_wieder": false
+    },
+    {
+      "name": "ein fehlendes Fenster belegt nichts",
+      "kwp": 10, "eigene": [0, 0, 0, 2.1, null, 2.6], "liefert_wieder": false
+    },
+    {
+      "name": "unter 1 % der Nennleistung liefert die Einheit weiter nichts",
+      "kwp": 10, "eigene": [0, 0, 0, 0.09, 0.09, 0.09], "liefert_wieder": false
+    },
+    {
+      "name": "genau 1 % der Nennleistung ist kein Nichts mehr",
+      "kwp": 10, "eigene": [0.1, 0.1, 0.1], "liefert_wieder": true
+    },
+    {
+      "name": "kürzer als drei Fenster: kein Beleg",
+      "kwp": 10, "eigene": [2.5, 2.6], "liefert_wieder": false
     }
   ],
   "unter_erwartung": [
