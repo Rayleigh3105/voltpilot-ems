@@ -94,9 +94,15 @@ function mitVorgaben(h: History, range: HistoryRange): History {
   const v = vorgabenVerlaufBeispiel(erzFall, range, new Date());
   return { ...h, events: [...(h.events ?? []), ...v.events].sort((a, b) => a.start.localeCompare(b.start)), vorgaben: v.vorgaben };
 }
+// `?ohneWohin=1`: reine Erzeugeranlage — kein Verbrauch, keine Einspeisung, keine Speicher-Ladung (Achsentitel „↓ wohin“).
+const ohneWohin = new URLSearchParams(location.search).get('ohneWohin') === '1';
+function nurErzeugung(h: History): History {
+  if (!ohneWohin) return h;
+  return { ...h, buckets: h.buckets.map((b) => ({ ...b, loadKwh: null, gridExportKwh: null, batteryChargeKwh: null })) };
+}
 const tenantContext = api.tenantContext;
 Object.assign(api, {
-  history: async (siteId: string, range: HistoryRange, at: string) => mitVorgaben(historyFuer(siteId, range, at || TODAY), range),
+  history: async (siteId: string, range: HistoryRange, at: string) => mitVorgaben(nurErzeugung(historyFuer(siteId, range, at || TODAY)), range),
   siteEarnings: async (siteId: string, range: SiteEarningsRange = 'month', at?: string | null) =>
     siteEarningsFuer(siteId, range, at || TODAY),
   earnings: async (range: EarningsRange = 'month', at?: string | null) => earningsFuer(range, at || TODAY),

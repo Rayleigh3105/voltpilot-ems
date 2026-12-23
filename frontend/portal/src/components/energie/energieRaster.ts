@@ -47,3 +47,25 @@ export function spurLage(
   const x1 = left + Math.min(Math.max(bis, von + 1), n - 1) * schritt;
   return { x: x0, w: Math.max(0, x1 - x0) };
 }
+
+/**
+ * Ob die Bilanz unter der Nulllinie etwas zeigt. Ohne diese Balken endet die y-Achse an der Nulllinie am unteren
+ * Rand; der Achsentitel „↓ wohin“ läge dort auf dem ersten Balken und entfällt. Nur Tage mit Messwerten zählen
+ * (`ok`, `laeuft`), und eine in der Legende ausgeschaltete Reihe zeichnet keinen Balken.
+ */
+export function bilanzHatWohin(
+  zellen: readonly { zustand: string; loadKwh: number | null; exportKwh: number | null; ladenKwh: number | null }[],
+  sichtbar: ReadonlySet<string>,
+): boolean {
+  return zellen.some(
+    (c) =>
+      (c.zustand === 'ok' || c.zustand === 'laeuft') &&
+      (
+        [
+          ['load', c.loadKwh],
+          ['netz', c.exportKwh],
+          ['speicher', c.ladenKwh],
+        ] as const
+      ).some(([rolle, v]) => sichtbar.has(rolle) && v != null && v > 0),
+  );
+}

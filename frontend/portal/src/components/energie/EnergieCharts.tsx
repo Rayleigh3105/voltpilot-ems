@@ -6,7 +6,7 @@ import { zeigerSchwebt } from '../../chartFokus';
 import { fmtNum } from '../../format';
 import { tagHoehe, type EnergieBilanzView, type EnergieTag, type TagesBand } from '../../energieSeite';
 import { useEChart } from '../../useEChart';
-import { bilanzRand, tagRand } from './energieRaster';
+import { bilanzHatWohin, bilanzRand, tagRand } from './energieRaster';
 
 /** Das Wort in einer Fläche ohne Messwerte; `px` ist ihre Breite. */
 const BAND_WORT: Record<TagesBand['art'], (px: number) => string> = {
@@ -389,12 +389,15 @@ export function EnergieBilanzChart({
         k = j;
       }
 
+      const hatWohin = bilanzHatWohin(z, sichtbar);
       chart.setOption(
         {
           textStyle: { fontFamily: t.font },
           title: [
             { text: '↑ woher · kWh', left: left + 4, top: 0, textStyle: { color: t.axis, fontSize: AXIS.fontSize, fontWeight: 600 } },
-            { text: '↓ wohin', left: left + 4, bottom: 26, textStyle: { color: t.axis, fontSize: AXIS.fontSize, fontWeight: 600 } },
+            ...(hatWohin
+              ? [{ text: '↓ wohin', left: left + 4, bottom: 26, textStyle: { color: t.axis, fontSize: AXIS.fontSize, fontWeight: 600 } }]
+              : []),
           ],
           grid: { left, right, top: 22, bottom: 28, containLabel: false },
           tooltip: {

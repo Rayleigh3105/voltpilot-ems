@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { NARROW_PX } from '../../chartStyle';
-import { bilanzRand, spurLage, tagRand } from './energieRaster';
+import { bilanzHatWohin, bilanzRand, spurLage, tagRand } from './energieRaster';
 
 /** Die Spur sitzt nur dann unter ihrem Balken, wenn sie dieselben Ränder rechnet wie das Diagramm. */
 describe('energieRaster — eine Quelle für Diagramm und Spur', () => {
@@ -29,5 +29,24 @@ describe('energieRaster — eine Quelle für Diagramm und Spur', () => {
     const ende = spurLage('tag', 800, 96, 95, 95);
     expect(ende.x).toBeCloseTo(48 + 740);
     expect(ende.w).toBe(0);
+  });
+});
+
+/** Kundenfall Engelhardt (Erzeugeranlage): kein Tag hat einen „wohin“-Wert, der Titel „↓ wohin“ lag auf dem ersten Balken. */
+describe('bilanzHatWohin — Achsentitel „↓ wohin“ nur mit Balken darunter', () => {
+  const alle = new Set(['pv', 'load', 'netz', 'speicher']);
+  const tag = (zustand: string, loadKwh: number | null, exportKwh: number | null, ladenKwh: number | null) => ({ zustand, loadKwh, exportKwh, ladenKwh });
+
+  it('entfällt bei einer reinen Erzeugeranlage', () => {
+    expect(bilanzHatWohin([tag('ok', null, null, null), tag('ok', null, null, null), tag('zukunft', null, null, null)], alle)).toBe(false);
+  });
+  it('steht, sobald ein Tag Verbrauch, Einspeisung oder Speicher-Ladung hat', () => {
+    expect(bilanzHatWohin([tag('ok', null, null, null), tag('ok', 12.5, null, null)], alle)).toBe(true);
+    expect(bilanzHatWohin([tag('laeuft', null, 3, null)], alle)).toBe(true);
+    expect(bilanzHatWohin([tag('ok', null, null, 4)], alle)).toBe(true);
+  });
+  it('zählt keine Lücke, keine Zukunft und keine ausgeschaltete Reihe', () => {
+    expect(bilanzHatWohin([tag('luecke', 9, 9, 9), tag('zukunft', 9, 9, 9)], alle)).toBe(false);
+    expect(bilanzHatWohin([tag('ok', 9, null, null)], new Set(['pv']))).toBe(false);
   });
 });
