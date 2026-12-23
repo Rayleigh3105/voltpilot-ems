@@ -174,7 +174,6 @@ class UemsKennzahlLoeschenMigrationTest {
     /** Out-of-order: eine Datenbank, auf der ALLE anderen Migrationen liegen, bekommt diese als späte Ankunft. */
     @Test
     void dieMigrationTraegtAuchAlsSpaeteAnkunft() throws IOException {
-        root.execute("CREATE DATABASE voltpilot_spaet_loeschen");
         Path ohneDiese = Files.createTempDirectory("migrationen-ohne-kennzahl-loeschen");
         try (var dateien = Files.list(MIGRATIONEN)) {
             for (Path datei : dateien.toList()) {
@@ -183,7 +182,7 @@ class UemsKennzahlLoeschenMigrationTest {
                 }
             }
         }
-        String url = POSTGRES.getJdbcUrl("voltpilot_spaet_loeschen");
+        String url = POSTGRES.weitereDatenbank("voltpilot_spaet_loeschen");
         flyway(url).locations("filesystem:" + ohneDiese.toAbsolutePath()).load().migrate();
         MigrateResult spaet = flyway(url).outOfOrder(true).load().migrate();
         assertThat(spaet.migrations).extracting(m -> m.version).containsExactly(DIESE);

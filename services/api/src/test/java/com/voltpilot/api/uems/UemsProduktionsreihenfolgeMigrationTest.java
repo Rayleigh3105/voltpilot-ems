@@ -44,7 +44,7 @@ class UemsProduktionsreihenfolgeMigrationTest {
         alle.migrate();
         rollenereignisse(frisch, "actor");
 
-        frisch.execute("CREATE DATABASE produktionsreihenfolge");
+        POSTGRES.weitereDatenbank("produktionsreihenfolge");
         JdbcTemplate produktion = db("produktionsreihenfolge");
         Flyway bestand = flyway("produktionsreihenfolge")
                 .locations("filesystem:" + mainMigrations.toAbsolutePath()).load();
@@ -86,9 +86,8 @@ class UemsProduktionsreihenfolgeMigrationTest {
     void produktionssatzDannSpaetereMigrationenErreichenDenFrischenStand() throws IOException {
         List<String> produktionssatz = satz("/migration/main-migrations.txt");
         kopieren(produktionssatz);
-        JdbcTemplate verwaltung = db(POSTGRES.getDatabaseName());
-        verwaltung.execute("CREATE DATABASE frisch_heute");
-        verwaltung.execute("CREATE DATABASE produktion_heute");
+        POSTGRES.weitereDatenbank("frisch_heute");
+        POSTGRES.weitereDatenbank("produktion_heute");
         JdbcTemplate frisch = db("frisch_heute");
         JdbcTemplate produktion = db("produktion_heute");
         Instant beginn = Instant.now();

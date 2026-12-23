@@ -354,11 +354,11 @@ class ScheduleKompaktierungJobTest {
             laeufe(c, TENANT_A, SITE_A2, seedBeginn, jetzt);
             assertThat(zahl(c, "SELECT count(*) FROM schedule WHERE site_id = ? AND time = ?",
                     SITE_A2, Timestamp.from(alt))).isGreaterThanOrEqualTo(HORIZONT_SLOTS);
-            // Der Launcher startet den Scheduler einer Datenbank spätestens mit
-            // seinem nächsten Poll (timescaledb.bgw_launcher_poll_time, 60 s).
-            Instant schedulerFrist = Instant.now().plus(Duration.ofSeconds(120));
+            POSTGRES.starteHintergrundJobs();
+            // Der Launcher meldet den Scheduler gestartet, bevor er sich in pg_stat_activity einträgt.
+            Instant schedulerFrist = Instant.now().plus(Duration.ofSeconds(60));
             while (zahl(c, schedulerDa) == 0 && Instant.now().isBefore(schedulerFrist)) {
-                Thread.sleep(1000);
+                Thread.sleep(100);
             }
             assertThat(zahl(c, schedulerDa))
                     .as("ein Scheduler für diese Datenbank läuft:\n" + befund(c))

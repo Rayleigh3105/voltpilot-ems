@@ -63,8 +63,6 @@ class SiteAusstattungMigrationTest {
 
     @Test
     void aufDemStandDerProduktionFuegtDieMigrationNurHinzu() throws Exception {
-        // Ein Löschlauf zwischen den beiden Messungen nähme Chunks der 60 Tage alten Telemetrie mit.
-        POSTGRES.haltHintergrundJobsAn();
         // 1. Stand der Produktion, mit Bestand.
         flyway().target(STAND_PRODUKTION).load().migrate();
         JdbcTemplate db = root();

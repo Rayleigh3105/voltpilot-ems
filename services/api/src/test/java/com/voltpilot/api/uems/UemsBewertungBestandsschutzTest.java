@@ -95,7 +95,6 @@ class UemsBewertungBestandsschutzTest {
         root = new JdbcTemplate(ds(POSTGRES.getUsername(), POSTGRES.getPassword()));
         flyway().target(letzteFassungVor(ERSTE_AP16)).load().migrate();
         bestand();
-        POSTGRES.haltHintergrundJobsAn();
         vorher = Bestandsschutz.fingerabdruck(root, List.of());
         berichtVorher = Bestandsschutz.inhalt(root, "bericht", null);
 

@@ -44,9 +44,15 @@ import org.testcontainers.utility.DockerImageName;
  *       Migration legt {@code voltpilot_app} und {@code voltpilot_admin} mit ihrem eigenen Passwort
  *       neu an, wie in einem frischen Container (V1/V4 legen nur an, wenn die Rolle fehlt);
  *   <li>die neue Datenbank ist eine Kopie der unberührten Grunddatenbank ({@code vp_leer}, wie
- *       {@code POSTGRES_DB} des Abbilds: nur die Erweiterung {@code timescaledb}), und ihr
- *       TimescaleDB-Scheduler läuft sofort, nicht erst nach der 60-s-Abfrage des Launchers.
+ *       {@code POSTGRES_DB} des Abbilds: nur die Erweiterung {@code timescaledb}).
  * </ul>
+ *
+ * <p>Anders als im eigenen Container ruht der TimescaleDB-Scheduler jeder Datenbank, die sie anlegt (Klassen-Datenbank,
+ * Vorlage, {@link #weitereDatenbank(String)}), bis die Klasse {@link #starteHintergrundJobs()} ruft oder die API
+ * (Spring-Kontext) migriert. Ein reiner Flyway-Lauf hat die Pause der API nicht
+ * ({@code ErsteMigrationOhneHintergrundJobs}): einen Job, den eine Migration mit {@code add_job} anlegt, startet ein
+ * laufender Scheduler sofort, und {@code device_measurement_rollup_job} aus {@code V20260848000000} verklemmte sich
+ * so mit {@code V20260849000000} und {@code V20260850000000} (40P01). Belegt in {@code TestDatenbankTest}.
  *
  * <p>{@link #migriere(FluentConfiguration)} spart den vollen Flyway-Lauf, wo er nachweislich
  * dasselbe Ergebnis hat: eine unberührte Datenbank, die vollständig nur mit
@@ -85,6 +91,7 @@ public final class TestDatenbank implements Startable {
     private List<String> befehl = List.of();
     private Cluster cluster;
     private String name;
+    private final Set<String> weitere = new LinkedHashSet<>();
 
     /**
      * Startbefehl des geteilten Containers, wie {@code PostgreSQLContainer#withCommand}; je
@@ -118,16 +125,28 @@ public final class TestDatenbank implements Startable {
         return getJdbcUrl(name());
     }
 
-    /**
-     * Adresse einer weiteren Datenbank desselben Clusters, die die Klasse selbst anlegt
-     * ({@code CREATE DATABASE voltpilot_spaet}); sie verschwindet mit dem Zurücksetzen.
-     */
+    /** Adresse der Klassen-Datenbank oder einer mit {@link #weitereDatenbank(String)} angelegten. */
     public String getJdbcUrl(String datenbank) {
+        if (!name().equals(datenbank) && !weitere.contains(datenbank)) {
+            // Eine selbst angelegte Datenbank hätte einen laufenden Scheduler (Klassenkommentar).
+            throw new IllegalArgumentException(datenbank + " ist keine Datenbank dieser Klasse;"
+                    + " eine weitere legt weitereDatenbank(\"" + datenbank + "\") an");
+        }
+        return cluster.url(datenbank);
+    }
+
+    /**
+     * Legt eine weitere Datenbank desselben Clusters an, wie die Klassen-Datenbank eine Kopie von {@code vp_leer}
+     * mit ruhendem Scheduler, und gibt ihre Adresse; sie verschwindet mit dem Zurücksetzen.
+     */
+    public String weitereDatenbank(String datenbank) {
         name();
         if (cluster.grundDatenbanken.contains(datenbank) || cluster.istVorlage(datenbank)) {
             // Was dort geschähe, überlebte das Zurücksetzen.
             throw new IllegalArgumentException(datenbank + " gehört dem geteilten Cluster");
         }
+        cluster.erzeuge(datenbank, LEER);
+        weitere.add(datenbank);
         return cluster.url(datenbank);
     }
 
@@ -173,14 +192,20 @@ public final class TestDatenbank implements Startable {
     }
 
     /**
-     * Hält den TimescaleDB-Scheduler dieser Datenbank an und beendet laufende Jobs - für Vergleiche
-     * vorher/nachher, in denen sonst die Uhr mitschriebe. Anders als {@code alter_job(scheduled => false)}
-     * wirkt es auch auf Jobs, die eine spätere Migration anlegt oder wieder einschaltet.
-     * {@code CALL run_job(...)} geht weiter.
+     * Startet den TimescaleDB-Scheduler der Klassen-Datenbank: fällige Jobs laufen dann im Hintergrund nach ihrem
+     * Takt, wie in Produktion. Erst nach dem letzten reinen Flyway-Lauf der Klasse (Klassenkommentar).
+     */
+    public void starteHintergrundJobs() {
+        cluster.scheduler(name(), "start_background_workers");
+    }
+
+    /**
+     * Hält den TimescaleDB-Scheduler der Klassen-Datenbank wieder an und beendet laufende Jobs, etwa nach dem Start
+     * eines Spring-Kontexts, der ihn nach Flyway startet. Anders als {@code alter_job(scheduled => false)} wirkt es
+     * auch auf Jobs, die eine spätere Migration anlegt oder wieder einschaltet. {@code CALL run_job(...)} geht weiter.
      */
     public void haltHintergrundJobsAn() {
-        name();
-        cluster.sql(name, "SELECT _timescaledb_functions.stop_background_workers()");
+        cluster.scheduler(name(), "stop_background_workers");
     }
 
     private String name() {
@@ -439,22 +464,45 @@ public final class TestDatenbank implements Startable {
         }
 
         /**
-         * {@code CREATE DATABASE} aus einer Vorlage, dann den TimescaleDB-Scheduler der neuen Datenbank
-         * starten (wie bei POSTGRES_DB sofort, nicht erst mit der nächsten Abfrage des Launchers).
+         * {@code CREATE DATABASE} aus einer Vorlage; der TimescaleDB-Scheduler der Kopie läuft nie an. Den Scheduler
+         * einer neuen Datenbank startet der Launcher mit seiner nächsten Abfrage aller Datenbanken, und die folgt
+         * sofort: das {@code CREATE DATABASE ... TEMPLATE} schickt ihm selbst ein RESTART für die Vorlage. Zwischen
+         * Kopie und Anhalten liefen so die fälligen Jobs der Kopie an; das Anhalten beendet sie nur mit einem Signal,
+         * ohne auf sie zu warten. Eine Vorlage ({@code IS_TEMPLATE}) übergeht die Abfrage: als solche entsteht die
+         * Kopie, {@code stop_background_workers} legt ihren Eintrag ruhend an, erst dann wird sie eine gewöhnliche
+         * Datenbank. Diesen Eintrag behält der Launcher; keine spätere Abfrage startet ihren Scheduler.
          */
         private void erzeuge(String name, String vorlage) {
             kopiere(name, vorlage);
-            sql(name, "SELECT _timescaledb_functions.start_background_workers()");
+            try {
+                scheduler(name, "stop_background_workers");
+            } finally {
+                // Eine Vorlage lässt sich nicht löschen, auch nicht beim Zurücksetzen.
+                sql("postgres", "ALTER DATABASE " + ident(name) + " WITH IS_TEMPLATE false");
+            }
         }
 
         /**
+         * {@code start_background_workers} oder {@code stop_background_workers} in dieser Datenbank. Beide antworten
+         * {@code false}, wenn der Launcher den Scheduler nicht in den verlangten Zustand brachte - etwa ohne freien
+         * Hintergrundprozess ({@code timescaledb.max_background_workers=0}) beim Starten.
+         */
+        void scheduler(String datenbank, String funktion) {
+            List<String> antwort = liste(datenbank, "SELECT _timescaledb_functions." + funktion + "()");
+            if (!antwort.equals(List.of("t"))) {
+                throw new IllegalStateException(funktion + " in " + datenbank + " antwortete " + antwort);
+            }
+        }
+
+        /**
+         * Die Kopie entsteht als Vorlage, damit der Launcher ihren Scheduler nicht startet (siehe {@link #erzeuge}).
          * Kopieren aus {@code template1} scheitert mit 55006, solange der Launcher dort kurz einen
          * Scheduler anmeldet (der sich gleich wieder abmeldet) - dann noch einmal.
          */
         private void kopiere(String name, String vorlage) {
             for (int versuch = 1; ; versuch++) {
                 try (Connection c = verbinde("postgres"); Statement s = c.createStatement()) {
-                    s.execute("CREATE DATABASE " + ident(name) + " TEMPLATE " + ident(vorlage));
+                    s.execute("CREATE DATABASE " + ident(name) + " TEMPLATE " + ident(vorlage) + " IS_TEMPLATE true");
                     break;
                 } catch (SQLException e) {
                     if (!"55006".equals(e.getSQLState()) || versuch == 50) {

@@ -151,8 +151,7 @@ class UemsMassnahmeHerkunftMigrationTest {
      */
     @Test
     void dieMigrationTraegtAuchAlsSpaeteAnkunft() throws IOException {
-        root.execute("CREATE DATABASE voltpilot_spaet");
-        String url = POSTGRES.getJdbcUrl("voltpilot_spaet");
+        String url = POSTGRES.weitereDatenbank("voltpilot_spaet");
         Path ohneDiese = Files.createTempDirectory("ohne-herkunft");
         try (var dateien = Files.list(Path.of("src", "main", "resources", "db", "migration"))) {
             for (Path datei : dateien.toList()) {

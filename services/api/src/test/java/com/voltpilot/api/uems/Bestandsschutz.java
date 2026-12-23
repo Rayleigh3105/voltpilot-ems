@@ -61,9 +61,10 @@ final class Bestandsschutz {
      * oder der Stand des Jobs: {@code schedule_savings_1d_job} (V20261105090000, stündlich) füllt die Sparzeile je
      * Anlage und Tag aus {@code schedule}; {@code device_measurement_rollup_job} (V20261216110000, alle fünf
      * Minuten) rückt in {@code device_measurement_rollup_lauf} je Stufe seinen Eingangs-Zeiger vor, dessen zwei
-     * Startzeilen seine Migration anlegt. Der Scheduler der Testdatenbank läuft sofort - mitten in einem Vergleich
-     * hinge das Ergebnis also an der Uhr, nicht am Paket. Gemessen bleiben die Quellen {@code schedule} und
-     * {@code device_measurement_sample} und die Verdichtungen {@code device_measurement_rollup_5m/_15m}.
+     * Startzeilen seine Migration anlegt. Läuft der Scheduler der Testdatenbank ({@code starteHintergrundJobs},
+     * Spring-Kontext), hinge das Ergebnis eines Vergleichs an der Uhr, nicht am Paket. Gemessen bleiben die Quellen
+     * {@code schedule} und {@code device_measurement_sample} und die Verdichtungen
+     * {@code device_measurement_rollup_5m/_15m}.
      */
     static final List<String> HINTERGRUND_ZWISCHENSPEICHER = List.of("schedule_savings_1d", "schedule_savings_1d_state",
             "device_measurement_rollup_lauf");

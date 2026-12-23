@@ -12,10 +12,6 @@ import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.Future;
-import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import org.flywaydb.core.Flyway;
 import org.flywaydb.core.api.configuration.FluentConfiguration;
@@ -41,65 +37,22 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 class ErsteMigrationOhneHintergrundJobsTest {
 
     private static final String PASSWORT = "voltpilot_jobpause_test_pw";
-    /** Sitzungssperre, an der die eingeschobene Migration vor {@code V20260850000000} wartet. */
-    private static final int RIEGEL = 250_850;
-    private static final String OHNE_SCHEDULER = "NOT EXISTS (SELECT 1 FROM pg_stat_activity"
-            + " WHERE datname = current_database() AND backend_type = 'TimescaleDB Background Worker Scheduler')";
 
     @Container
     final TestDatenbank POSTGRES = new TestDatenbank();
 
     /**
-     * Die Reihenfolge des Befunds, erzwungen: die Migration hält {@code device_measurement_sample}, der
-     * fällige Rollup-Job hält {@code device_measurement_rollup_5m} und wartet auf sie, und erst dann
-     * verlangt die Migration den Rollup. Ohne Pause der Jobs bricht PostgreSQL hier die Migration ab.
+     * Die Reihenfolge des Befunds, erzwungen ({@link VerklemmungMitDemRollupJob}). Ohne Pause der Jobs bricht
+     * PostgreSQL hier die Migration ab.
      */
     @Test
     void dieErsteMigrationVerklemmtSichNichtMitDemRollupJob(@TempDir Path orte) throws Exception {
-        Files.writeString(orte.resolve("V20260849900000__warte_auf_den_test.sql"),
-                "SELECT pg_advisory_xact_lock(" + RIEGEL + ");");
-        ExecutorService api = Executors.newSingleThreadExecutor();
-        try (Connection blick = POSTGRES.createConnection(""); Connection riegel = POSTGRES.createConnection("");
-                Connection halter = POSTGRES.createConnection("")) {
-            fuehreAus(riegel, "SELECT pg_advisory_lock(" + RIEGEL + ")");
-            Future<Throwable> start = api.submit(() -> startfehler(api(orte)));
-            try {
-                warte(blick, "EXISTS (SELECT 1 FROM pg_locks WHERE locktype = 'advisory' AND NOT granted"
-                        + " AND objid = " + RIEGEL + ")");
-                String job = wert(blick, "SELECT job_id FROM timescaledb_information.jobs"
-                        + " WHERE proc_name = 'device_measurement_rollup_job'");
-                // Ohne Pause startet add_job den ersten Lauf sofort; der nächste ist fünf Minuten später fällig.
-                warte(blick, "EXISTS (SELECT 1 FROM timescaledb_information.job_stats WHERE job_id = " + job
-                        + " AND last_run_status IS NOT NULL AND job_status = 'Scheduled') OR " + OHNE_SCHEDULER);
+        // Wie in einem frischen Container läuft der Scheduler, bevor die API zum ersten Mal migriert.
+        POSTGRES.starteHintergrundJobs();
 
-                halter.setAutoCommit(false);
-                fuehreAus(halter, "LOCK TABLE device_measurement_event IN ACCESS SHARE MODE");
-                fuehreAus(riegel, "SELECT pg_advisory_unlock(" + RIEGEL + ")");
-                try {
-                    // V20260850000000 hält device_measurement_sample und wartet auf device_measurement_event.
-                    warte(blick, "EXISTS (SELECT 1 FROM pg_locks WHERE NOT granted"
-                            + " AND relation = 'device_measurement_event'::regclass)");
-                    fuehreAus(blick, "SELECT alter_job(" + job + ", next_start => now())");
-                    // Entweder startet der Job und wartet auf device_measurement_sample - länger als
-                    // deadlock_timeout, damit PostgreSQL ihn schon geprüft hat und die Prüfung der Migration
-                    // die Verklemmung findet -, oder in dieser Datenbank läuft kein Scheduler, der ihn startet.
-                    warte(blick, "EXISTS (SELECT 1 FROM pg_locks l JOIN pg_stat_activity a ON a.pid = l.pid"
-                            + " WHERE NOT l.granted AND l.relation = 'device_measurement_sample'::regclass"
-                            + " AND a.backend_type <> 'client backend'"
-                            + " AND l.waitstart < clock_timestamp() - 2 * current_setting('deadlock_timeout')::interval)"
-                            + " OR " + OHNE_SCHEDULER);
-                } finally {
-                    halter.commit();
-                }
-            } finally {
-                fuehreAus(riegel, "SELECT pg_advisory_unlock_all()");
-            }
-
-            assertThat(start.get(5, TimeUnit.MINUTES)).as("Start der API").isNull();
-            assertThat(flyway(orte).load().info().pending()).as("ausstehende Migrationen").isEmpty();
-        } finally {
-            api.shutdownNow();
-        }
+        assertThat(VerklemmungMitDemRollupJob.erzwinge(POSTGRES, orte, () -> startfehler(api(orte))))
+                .as("Start der API").isNull();
+        assertThat(flyway(orte).load().info().pending()).as("ausstehende Migrationen").isEmpty();
     }
 
     /**
@@ -135,6 +88,7 @@ class ErsteMigrationOhneHintergrundJobsTest {
     @Test
     void einStartMitNeuerMigrationLaesstEinenLaufendenJobWeiterlaufen(@TempDir Path orte) throws Exception {
         POSTGRES.migriere(flyway());
+        POSTGRES.starteHintergrundJobs();
         Files.writeString(orte.resolve("V29990101000000__spaet.sql"), "CREATE TABLE spaet_angelegt (id int);");
         try (Connection c = POSTGRES.createConnection("")) {
             String pid = starteJob(c, "PERFORM pg_sleep(600);");

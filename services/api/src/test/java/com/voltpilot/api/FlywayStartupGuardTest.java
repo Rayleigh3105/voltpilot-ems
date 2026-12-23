@@ -65,12 +65,9 @@ class FlywayStartupGuardTest {
     @BeforeEach
     void freshDatabase() {
         source = new PGSimpleDataSource();
-        source.setURL(POSTGRES.getJdbcUrl());
+        source.setURL(POSTGRES.weitereDatenbank("guard_" + UUID.randomUUID().toString().replace("-", "")));
         source.setUser(POSTGRES.getUsername());
         source.setPassword(POSTGRES.getPassword());
-        String name = "guard_" + UUID.randomUUID().toString().replace("-", "");
-        new JdbcTemplate(source).execute("CREATE DATABASE " + name);
-        source.setURL(POSTGRES.getJdbcUrl(name));
         db = new JdbcTemplate(source);
     }
 

@@ -23,6 +23,7 @@ import org.flywaydb.core.Flyway;
 import org.flywaydb.core.api.configuration.FluentConfiguration;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.testcontainers.DockerClientFactory;
 
 /**
@@ -55,8 +56,8 @@ class TestDatenbankTest {
 
     /**
      * Tabellen, deren Zeilen ein TimescaleDB-Job auch auf einer leeren Datenbank schreibt: sein eigener Stand
-     * (Eingangs-Zeiger der Box-Verdichtung, fertige Tage der Sparzeile). Der Scheduler läuft sofort, ob ein Job vor
-     * dem Abdruck schon dran war, entscheidet die Uhr. Kommt ein Job mit eigenem Stand dazu, schlägt
+     * (Eingangs-Zeiger der Box-Verdichtung, fertige Tage der Sparzeile). Ob ein Job vor dem Abdruck schon lief,
+     * hängt daran, ob und wie lange sein Scheduler lief. Kommt ein Job mit eigenem Stand dazu, schlägt
      * {@link #einLaufDerHintergrundJobsAendertDenAbdruckNicht()} fehl - unabhängig vom Zeitpunkt.
      */
     static final List<String> STAND_DER_HINTERGRUND_JOBS = List.of(
@@ -92,11 +93,9 @@ class TestDatenbankTest {
             assertThat(werte(c, "SELECT rolname FROM pg_roles"))
                     .doesNotContain("spur_rolle", "voltpilot_app");
             assertThat(werte(c, "SELECT relname FROM pg_class WHERE relname = 'spur'")).isEmpty();
-            // Wie POSTGRES_DB des Abbilds: dieselben Erweiterungen, Scheduler läuft sofort.
+            // Wie POSTGRES_DB des Abbilds: dieselben Erweiterungen.
             assertThat(werte(c, "SELECT extname || ' ' || extversion FROM pg_extension ORDER BY 1"))
                     .isEqualTo(erweiterungenDerContainerDatenbank(zweite));
-            assertThat(werte(c, "SELECT backend_type FROM pg_stat_activity WHERE datname = current_database()"
-                    + " AND backend_type = 'TimescaleDB Background Worker Scheduler'")).hasSize(1);
         } finally {
             zweite.stop();
         }
@@ -183,7 +182,8 @@ class TestDatenbankTest {
 
     /**
      * Der Abdruck hängt nicht davon ab, welche Hintergrund-Jobs schon liefen: hier läuft jeder einmal, auf Zuruf
-     * statt nach Takt. Ohne das bräche {@link #vorlageIstDieselbeDatenbankWieEinVollerLauf()} je nach Uhrzeit.
+     * statt nach Takt. So fällt ein neuer Job mit eigenem Stand hier auf, nicht erst in einem Vergleich, während
+     * dessen sein Scheduler lief.
      */
     @Test
     void einLaufDerHintergrundJobsAendertDenAbdruckNicht() throws Exception {
@@ -191,11 +191,10 @@ class TestDatenbankTest {
         TestDatenbank db = new TestDatenbank();
         db.start();
         try {
-            // Kein Job darf vor der ersten Messung gelaufen sein, auch nicht in einer Vorlage: sonst stünde sein
-            // Ergebnis schon im Vergleichswert.
-            db.haltHintergrundJobsAn();
             flyway(db, "pw_jobs").load().migrate();
             try (Connection c = db.createConnection(""); Statement s = c.createStatement()) {
+                // Kein Job darf vor der ersten Messung gelaufen sein: sonst stünde sein Ergebnis schon im
+                // Vergleichswert.
                 assertThat(werte(c, "SELECT job_id FROM _timescaledb_internal.bgw_job_stat"
                         + " WHERE job_id >= 1000 AND total_runs > 0")).as("noch kein Lauf").isEmpty();
                 // Ein Zeiger kurz vor jetzt: der Lauf arbeitet jede Stunde seit dem Zeiger ab.
@@ -222,6 +221,74 @@ class TestDatenbankTest {
         }
     }
 
+    /**
+     * Jede Datenbank, die eine Klasse bekommt, kommt mit ruhendem Scheduler: die Klassen-Datenbank, auch als Kopie
+     * einer Vorlage, und eine weitere Datenbank. Weder beim Bau der Vorlage noch beim Kopieren lief ein Job; die Kopie
+     * startete der Launcher sonst, bevor sie angehalten war. Erst {@link TestDatenbank#starteHintergrundJobs()}
+     * startet ihn.
+     */
+    @Test
+    void derSchedulerRuhtBisDieKlasseIhnStartet() throws Exception {
+        docker();
+        String scheduler = "SELECT pid FROM pg_stat_activity WHERE datname = current_database()"
+                + " AND backend_type = 'TimescaleDB Background Worker Scheduler'";
+        TestDatenbank db = new TestDatenbank();
+        db.start();
+        try {
+            db.migriere(flyway(db, "pw_ruhe"));
+            String weitere = db.weitereDatenbank("voltpilot_weitere");
+            try (Connection c = db.createConnection(""); Statement s = c.createStatement();
+                    Connection w = DriverManager.getConnection(weitere, db.getUsername(), db.getPassword())) {
+                assertThat(werte(c, scheduler)).as("Klassen-Datenbank aus der Vorlage").isEmpty();
+                assertThat(werte(c, "SELECT job_id FROM _timescaledb_internal.bgw_job_stat WHERE total_runs > 0"))
+                        .as("kein Job lief, weder beim Bau der Vorlage noch beim Kopieren").isEmpty();
+                assertThat(werte(w, scheduler)).as("weitere Datenbank").isEmpty();
+
+                db.starteHintergrundJobs();
+                // Der Launcher meldet den Scheduler gestartet, bevor er sich in pg_stat_activity einträgt.
+                s.execute("SET statement_timeout = '60s'");
+                s.execute("DO $$ BEGIN WHILE NOT EXISTS (" + scheduler + ") LOOP PERFORM pg_sleep(0.1);"
+                        + " PERFORM pg_stat_clear_snapshot(); END LOOP; END $$");
+                assertThat(werte(c, scheduler)).as("nach dem Start").hasSize(1);
+            }
+            try (Connection c = db.createConnection(""); Statement s = c.createStatement()) {
+                s.execute("CREATE DATABASE selbst_angelegt");
+            }
+            assertThatThrownBy(() -> db.getJdbcUrl("selbst_angelegt"))
+                    .as("ihr Scheduler liefe; weitereDatenbank legt sie ruhend an")
+                    .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("weitereDatenbank");
+        } finally {
+            db.stop();
+        }
+    }
+
+    /**
+     * Ein reiner Flyway-Lauf hat die Pause der API nicht ({@code ErsteMigrationOhneHintergrundJobs}). Lief der
+     * Scheduler der Testdatenbank, verklemmten sich der Vorlagenbau und Testklassen mit eigenem Flyway-Lauf mit dem
+     * Rollup-Job aus {@code V20260848000000}; im vollen Testlauf scheiterte so {@code V20260849000000} mit 40P01.
+     */
+    @Test
+    void einReinerFlywayLaufVerklemmtSichNichtMitDemRollupJob(@TempDir Path orte) throws Exception {
+        docker();
+        TestDatenbank db = new TestDatenbank();
+        db.start();
+        try {
+            FluentConfiguration bisZumBefund = flyway(db, "pw_rollup").target("20260850000000")
+                    .locations("classpath:db/migration", "filesystem:" + orte.toAbsolutePath());
+            Throwable fehler = VerklemmungMitDemRollupJob.erzwinge(db, orte, () -> {
+                try {
+                    bisZumBefund.load().migrate();
+                    return null;
+                } catch (RuntimeException e) {
+                    return e;
+                }
+            });
+            assertThat(fehler).as("reiner Flyway-Lauf").isNull();
+        } finally {
+            db.stop();
+        }
+    }
+
     /** Nach dem Anhalten läuft kein Job mehr: auch der nicht, der gerade läuft oder erst danach eingeschaltet wird. */
     @Test
     void nachDemAnhaltenLaeuftKeinHintergrundJobMehr() throws Exception {
@@ -231,6 +298,7 @@ class TestDatenbankTest {
         TestDatenbank db = new TestDatenbank();
         db.start();
         try (Connection c = db.createConnection(""); Statement s = c.createStatement()) {
+            db.starteHintergrundJobs();
             s.execute("CREATE TABLE job_spur (x int)");
             s.execute("CREATE PROCEDURE langer_job(job_id int, config jsonb) LANGUAGE plpgsql AS $$ BEGIN"
                     + " INSERT INTO job_spur VALUES (1); COMMIT; PERFORM pg_sleep(600);"

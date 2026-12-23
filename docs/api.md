@@ -114,7 +114,7 @@ So holt der nächste Start das Starten nach, wenn ein Prozess mitten im ersten L
 Nach einer gelungenen ersten Migration wartet der Start höchstens zwei Minuten, bis jeder fällige Job aus den Migrationen einmal gelaufen ist; ohne Pause lief dieser erste Lauf schon während der Migration.
 Beides verlangt einen Superuser als Flyway-Benutzer; ohne dieses Recht migriert Flyway wie zuvor und warnt.
 Meldet das Log „ließen sich nach der ersten Migration nicht wieder starten“, laufen bis zum nächsten Start der API oder der Datenbank keine Jobs; von Hand: `SELECT _timescaledb_functions.start_background_workers();` als Superuser in dieser Datenbank.
-Reine Flyway-Läufe ohne die API, etwa in Tests, haben diese Pause nicht.
+Reine Flyway-Läufe ohne die API haben diese Pause nicht; in den API-Tests ruht der Scheduler darum jeder Datenbank der `TestDatenbank`, bis die Klasse ihn startet oder die API migriert.
 
 Bei einem Rolling Update mit neuer Migration kann ein neu startender alter Pod bis zu seiner
 Ersetzung in CrashLoop gehen; er meldet keine Readiness. Der neue Pod kennt die Migrationen und

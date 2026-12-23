@@ -121,8 +121,6 @@ class UemsQuelleAnteilTest {
 
         stammdaten();
         rohwerte();
-        // Die Box-Verdichtung schriebe die Rohwerte sonst zwischen zwei Messungen in ihre Rollup-Tabellen.
-        POSTGRES.haltHintergrundJobsAn();
         fingerVorher = fingerabdruck();
         bestandsbindungenVorher = bestandsbindungen();
         rohVorher = tabellenFinger("device_measurement_sample");

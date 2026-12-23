@@ -80,9 +80,7 @@ class BetriebsabfragenBlaetterTest {
                 .load().migrate();
 
         // (2) `bestand_main`: GENAU die 168 Migrationen, die heute in Produktion stehen.
-        try (Connection c = verbindung(POSTGRES.getDatabaseName()); Statement s = c.createStatement()) {
-            s.execute("CREATE DATABASE bestand_main");
-        }
+        POSTGRES.weitereDatenbank("bestand_main");
         List<String> mainSatz = mainSatz();
         for (String name : mainSatz) {
             try (var eingang = BetriebsabfragenBlaetterTest.class

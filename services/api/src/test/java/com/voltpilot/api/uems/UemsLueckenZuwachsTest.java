@@ -128,8 +128,6 @@ class UemsLueckenZuwachsTest {
         flyway().target(letzteFassungVorDieser()).load().migrate();
         stammdaten();
         rohwerteVorher();
-        // Die Box-Verdichtung schriebe die Rohwerte sonst zwischen zwei Messungen in ihre Rollup-Tabellen.
-        POSTGRES.haltHintergrundJobsAn();
         fingerVorher = fingerabdruck();
         flyway().target(DIESE).load().migrate();
         fingerNachMigration = fingerabdruck();

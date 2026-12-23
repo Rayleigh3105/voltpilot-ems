@@ -817,7 +817,6 @@ class UemsBerichtMigrationTest {
      */
     @Test
     void dieMigrationTraegtAuchAlsSpaeteAnkunft() throws IOException {
-        root.execute("CREATE DATABASE voltpilot_spaet");
         Path ohneDiese = Files.createTempDirectory("migrationen-ohne-bericht");
         try (var dateien = Files.list(MIGRATIONEN)) {
             for (Path datei : dateien.toList()) {
@@ -828,7 +827,7 @@ class UemsBerichtMigrationTest {
                 }
             }
         }
-        String url = POSTGRES.getJdbcUrl("voltpilot_spaet");
+        String url = POSTGRES.weitereDatenbank("voltpilot_spaet");
         flyway(url).locations("filesystem:" + ohneDiese.toAbsolutePath()).load().migrate();
         MigrateResult spaet = flyway(url).outOfOrder(true).load().migrate();
         List<String> spaeteAnkunft = new ArrayList<>(List.of(DIESE));

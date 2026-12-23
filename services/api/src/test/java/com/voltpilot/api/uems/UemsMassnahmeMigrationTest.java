@@ -587,8 +587,7 @@ class UemsMassnahmeMigrationTest {
     /** Out-of-order: auf einer Datenbank mit ALLEN anderen Migrationen kommt diese zuletzt an und trägt genauso. */
     @Test
     void dieMigrationTraegtAuchAlsSpaeteAnkunft() throws IOException {
-        root.execute("CREATE DATABASE voltpilot_spaet");
-        String url = POSTGRES.getJdbcUrl("voltpilot_spaet");
+        String url = POSTGRES.weitereDatenbank("voltpilot_spaet");
         Path ohneDiese = Files.createTempDirectory("ohne-massnahme");
         try (var dateien = Files.list(Path.of("src", "main", "resources", "db", "migration"))) {
             for (Path datei : dateien.toList()) {
