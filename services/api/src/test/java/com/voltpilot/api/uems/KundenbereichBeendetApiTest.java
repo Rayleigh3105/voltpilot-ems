@@ -98,6 +98,8 @@ class KundenbereichBeendetApiTest {
         m.put("POST /api/v1/admin/plattform/braucht-dich/erledigen", "Merkliste der Plattform, kein Kundenbereich");
         m.put("DELETE /api/v1/admin/plattform/braucht-dich/{schluessel}", "Merkliste der Plattform, kein Kundenbereich");
         m.put("POST /api/v1/admin/forecast-models", "Plattform-Modell");
+        m.put("POST /api/v1/admin/modul-umstellung/start", "Schalter der Durchsetzung für die ganze Plattform");
+        m.put("POST /api/v1/admin/modul-umstellung/zuruecknehmen", "Schalter der Durchsetzung für die ganze Plattform");
         m.put("POST /api/v1/admin/simulation", "Plattform-Simulation ohne Kundendaten");
         m.put("POST /api/v1/admin/edge-releases", "Box-Software der Plattform");
         m.put("PUT /api/v1/admin/edge-releases/{version}/programme/{os}/{arch}",

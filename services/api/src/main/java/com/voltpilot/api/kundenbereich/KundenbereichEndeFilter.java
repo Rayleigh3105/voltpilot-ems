@@ -64,6 +64,9 @@ public class KundenbereichEndeFilter extends OncePerRequestFilter {
 
     private static final String UUID_MUSTER = "([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})";
     private static final Pattern ADMIN_KUNDENBEREICH = Pattern.compile("^/api/v1/admin/tenants/" + UUID_MUSTER + "(/.*)?$");
+    /** Die Entscheidung der Umstellung auf Pakete gilt einem Kundenbereich; ein beendeter nimmt keine mehr an. */
+    private static final Pattern ADMIN_UMSTELLUNG =
+            Pattern.compile("^/api/v1/admin/modul-umstellung/kunden/" + UUID_MUSTER + "(/.*)?$");
     private static final Pattern ADMIN_ANLAGE = Pattern.compile("^/api/v1/admin/sites/" + UUID_MUSTER + "(/.*)?$");
     private static final Pattern ADMIN_BOX = Pattern.compile("^/api/v1/admin/devices/" + UUID_MUSTER + "(/.*)?$");
     /** Die Box-Lebenszyklus-Aktionen über ihre externe Referenz, kein UUID-Pfad (Vertrag Abschnitt 3.3/3.5). */
@@ -166,6 +169,10 @@ public class KundenbereichEndeFilter extends OncePerRequestFilter {
             String rest = m.group(2) == null ? "" : m.group(2);
             boolean ausnahme = ADMIN_AUSNAHMEN.stream().anyMatch(a -> a.matcher(rest).matches());
             return ausnahme ? Optional.empty() : Optional.of(UUID.fromString(m.group(1)));
+        }
+        m = ADMIN_UMSTELLUNG.matcher(pfad);
+        if (m.matches()) {
+            return Optional.of(UUID.fromString(m.group(1)));
         }
         m = ADMIN_ANLAGE.matcher(pfad);
         if (m.matches()) {
