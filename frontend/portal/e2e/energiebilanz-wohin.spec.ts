@@ -19,6 +19,18 @@ async function oeffne(page: Page, breite: number, query: string, fehler: string[
   const diagramm = page.getByRole('region', { name: 'Energiebilanz je Tag' });
   await expect(diagramm).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
+  await diagramm.scrollIntoViewIfNeeded();
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const c = document.querySelector<HTMLCanvasElement>('[aria-label="Energiebilanz je Tag"] canvas, [role="region"][aria-label="Energiebilanz je Tag"] canvas');
+        if (!c || !c.width) return false;
+        const d = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data;
+        for (let i = 3; i < d.length; i += 4) if (d[i] !== 0) return true;
+        return false;
+      }),
+    )
+    .toBe(true);
   await page.waitForLoadState('networkidle');
   await page.mouse.move(0, 0);
   return diagramm;
