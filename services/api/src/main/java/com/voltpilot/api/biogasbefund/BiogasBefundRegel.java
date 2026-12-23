@@ -58,7 +58,7 @@ public final class BiogasBefundRegel {
 
     /** Warum nicht bewertet wurde. */
     public enum Grund {
-        LAGE, DATEN, NOT_AUS, WARTUNG, HALT, GAS_LEER, KEIN_SOLL, TREND;
+        LAGE, DATEN, NOT_AUS, WARTUNG, HALT, GAS_LEER, KEIN_SOLL, TREND, GEMISCHT;
 
         public String code() {
             return name().toLowerCase(Locale.ROOT);
@@ -128,7 +128,8 @@ public final class BiogasBefundRegel {
             return MotorUrteil.nichtBewertet(Grund.DATEN);
         }
         if (!letzte.stream().allMatch(STEHT::contains)) {
-            return new MotorUrteil(null, false, false, false, null);
+            // Eine Hand-, Wartungs- oder Not-Aus-Minute (oder Lauf) im Fenster: weder Stillstand noch Entwarnung.
+            return MotorUrteil.nichtBewertet(Grund.GEMISCHT);
         }
         return new MotorUrteil(null, false, true, m.fuellstand() != null, soll == null ? null : soll / 1000.0);
     }

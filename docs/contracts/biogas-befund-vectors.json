@@ -799,7 +799,33 @@
     1
    ],
    "erwartet": {
-    "grund": null,
+    "grund": "gemischt",
+    "laeuft": false,
+    "steht": false,
+    "gas_da": false,
+    "soll_kw": null
+   }
+  },
+  {
+   "name": "Reihe gemischt: eine Wartungsminute im Fenster, Befund bleibt offen",
+   "lage_aktuell": true,
+   "zustand": 1,
+   "t_bits": 1,
+   "a_bits": 0,
+   "quelle_p": 0,
+   "grenze_w": null,
+   "installiert_kw": 400,
+   "soll_w": 400000,
+   "fuellstand": 55,
+   "zustand_minuten": [
+    1,
+    1,
+    5,
+    1,
+    1
+   ],
+   "erwartet": {
+    "grund": "gemischt",
     "laeuft": false,
     "steht": false,
     "gas_da": false,

@@ -683,7 +683,7 @@ public class UeberwachungAnlegenService {
         return n.toString();
     }
 
-    private static boolean zeigtGeltende(JsonNode gespeichert, List<UeberwachungDto.EmpfaengerEintrag> neu, Instant jetzt) {
+    static boolean zeigtGeltende(JsonNode gespeichert, List<UeberwachungDto.EmpfaengerEintrag> neu, Instant jetzt) {
         if (gespeichert == null || !gespeichert.isArray()) {
             return false;
         }

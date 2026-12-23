@@ -149,6 +149,7 @@ public class BiogasBefundDienst {
         Double fuellstand = speicherGueltig ? b.jetzt.get("erzeuger.a.speicher_fuellstand") : null;
 
         boolean motorSteht = false;
+        boolean zustandUnbekannt = false;
         for (Teil t : motoren) {
             String p = "erzeuger.te[" + t.teNr() + "].";
             Integer zustand = b.zahlI(p + "t_zustand");
@@ -159,7 +160,9 @@ public class BiogasBefundDienst {
                     b.jetzt.get("erzeuger.wirkung.p_grenze_w"), b.jetzt.get("erzeuger.a.p_installiert_kw"), soll,
                     fuellstand, b.reihe(p + "t_zustand", BiogasBefundRegel.STEHT_MINUTEN).stream()
                             .map(d -> d == null ? null : d.intValue()).toList());
-            if (zustand != null && !BiogasBefundRegel.istLaufzustand(zustand)) {
+            if (zustand == null) {
+                zustandUnbekannt = true;
+            } else if (!BiogasBefundRegel.istLaufzustand(zustand)) {
                 motorSteht = true;
             }
             BiogasBefundRegel.MotorUrteil u = BiogasBefundRegel.motorSteht(true, m);
@@ -168,10 +171,15 @@ public class BiogasBefundDienst {
             if (u.grund() != null) {
                 continue; // nicht bewertet: ein offener Befund bleibt, wie er ist
             }
+            if (u.laeuft()) {
+                // Nur ein gesehener Lauf schließt; beide Arten, damit kein Befund der anderen Art stehen bleibt.
+                schliessen(siteId, BiogasBefundRegel.ART_MOTOR_STEHT, t.teNr(), jetzt);
+                schliessen(siteId, BiogasBefundRegel.ART_MOTOR_STEHT_OHNE_GRUND, t.teNr(), jetzt);
+                continue;
+            }
             String name = name(t);
+            // Kippt das Gassignal, bleibt der Befund der anderen Art unberührt: er altert zu „unbekannt" und hält.
             String art = u.gasDa() ? BiogasBefundRegel.ART_MOTOR_STEHT : BiogasBefundRegel.ART_MOTOR_STEHT_OHNE_GRUND;
-            String andere = u.gasDa() ? BiogasBefundRegel.ART_MOTOR_STEHT_OHNE_GRUND : BiogasBefundRegel.ART_MOTOR_STEHT;
-            schliessen(siteId, andere, t.teNr(), jetzt);
             Instant seit = b.minute.minus(BiogasBefundRegel.STEHT_MINUTEN, ChronoUnit.MINUTES);
             anwenden(mandant, siteId, art, t.teNr(), name, jetzt, u.steht(), seit, u.sollKw(), fuellstand, null, false,
                     true);
@@ -183,8 +191,10 @@ public class BiogasBefundDienst {
             vorTrend = speicherGueltig ? trend.get(i) : null;
         }
         BiogasBefundRepository.Befund vollOffen = repo.offener(siteId, BiogasBefundRegel.ART_GASSPEICHER_VOLL, null);
+        // Ein unbekannter Motorzustand gilt nie als „läuft": ein offener Befund behält seine Dringlichkeit.
+        boolean motorFlag = motorSteht || (zustandUnbekannt && vollOffen != null && vollOffen.motorSteht());
         BiogasBefundRegel.VollUrteil v = BiogasBefundRegel.gasspeicherVoll(true,
-                new BiogasBefundRegel.Speicher(fuellstand, vorTrend, vollOffen != null, motorSteht));
+                new BiogasBefundRegel.Speicher(fuellstand, vorTrend, vollOffen != null, motorFlag));
         if (v.grund() == null) {
             anwenden(mandant, siteId, BiogasBefundRegel.ART_GASSPEICHER_VOLL, null, null, jetzt, v.voll(),
                     jetzt, null, fuellstand, v.vollInMin(), v.motorSteht(), false);

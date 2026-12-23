@@ -396,4 +396,48 @@ class UeberwachungsServiceTest {
 
         verify(mengeLeser).lesePeriode(any(), any(), eq("monat"), eq(false), any());
     }
+
+    private UeberwachungZeile biogasRegel() {
+        return new UeberwachungZeile(REGEL, null, 1, "Motor steht", "biogas.motor_steht",
+                json("{\"anlage\":\"" + ANLAGE + "\"}"),
+                json("{\"art\":\"zustand\",\"ziel\":[\"steht\"],\"dauer_s\":0,\"erholen_s\":300}"),
+                "dringend", json("[{\"person\":\"sub-jonas\"}]"), "ab_werk", "system", null, null);
+    }
+
+    /** VOE-293 Teil bhkw-befunde: sieben Tage nur die einrichtende Person; alle anderen Meldungen die Rollen ab Werk. */
+    @Test
+    void dieAussaatGibtDenBiogasMeldungenDieProbewocheMitUndAllenAnderenDieRollenAbWerk() {
+        BiogasBefundWerteLeser biogas = mock(BiogasBefundWerteLeser.class);
+        dienst.biogasBefundLeser(biogas);
+        String probewoche = "[{\"person\":\"sub-jonas\",\"bis\":\"2026-12-30T12:00:00Z\"}]";
+        when(biogas.anlagenMitBhkw()).thenReturn(List.of(ANLAGE));
+        when(biogas.probewoche(eq(ANLAGE), any())).thenReturn(probewoche);
+        when(repo.anlagenMitAngenommenerBox()).thenReturn(List.of(ANLAGE));
+        when(repo.anlagenMitDatenquelle()).thenReturn(List.of());
+
+        dienst.lauf(Instant.now());
+
+        verify(repo).seedAbWerk(eq(ANLAGE), any(), eq(katalog.eintrag("biogas.motor_steht")), eq(probewoche));
+        verify(repo).seedAbWerk(eq(ANLAGE), any(), eq(katalog.eintrag("biogas.sammelstoerung")), eq(probewoche));
+        verify(repo).seedAbWerk(eq(ANLAGE), any(), eq(katalog.eintrag("box.erreichbar")), eq(null));
+    }
+
+    /** „Unbekannt hält" (Konzept §5.7) gilt auch für die Biogas-Befunde: eine Lücke entwarnt nicht und löst nichts aus. */
+    @Test
+    void einUnbekannterBiogasBefundHaeltEinenAktivenAlarmUndLoestKeinenNeuenAus() {
+        nichtsGesaet();
+        BiogasBefundWerteLeser biogas = mock(BiogasBefundWerteLeser.class);
+        dienst.biogasBefundLeser(biogas);
+        when(biogas.lese(any(), any(), any())).thenReturn(WerteLeser.Lesung.unbekannt());
+        when(repo.aktive()).thenReturn(List.of(biogasRegel()));
+
+        when(repo.instanz(REGEL, BEZUG)).thenReturn(new InstanzZeile("aktiv", Instant.now().minusSeconds(3600), null,
+                null, UUID.randomUUID(), null));
+        dienst.lauf(Instant.now());
+        verify(repo, never()).instanzSpeichern(any(), any(), eq("erholend"), any(), any(), any(), any(), any());
+
+        when(repo.instanz(REGEL, BEZUG)).thenReturn(InstanzZeile.NEU);
+        dienst.lauf(Instant.now());
+        verify(repo, never()).alarmErzeugen(any(), any(), any(), any(), any(), anyBoolean(), any());
+    }
 }

@@ -306,4 +306,57 @@ class BiogasBefundDienstIT {
         assertThat(dringend.zustandswort()).isEqualTo("voll_motor_steht");
         assertThat(dringend.text()).contains("Der Gasspeicher steht bei 93 %", "Ein Motor steht");
     }
+
+    @Test
+    void fensterMitWartungsminute_schliesstDenBefundNicht() {
+        Stand st = new Stand().motor(1, 3, 400_000).anlage(0, 62.0);
+        Welt w = welt(new Stand[] {st});
+        lauf(w, JETZT);
+        assertThat(arten(w)).containsExactly("motor_steht");
+
+        // Jetzt steht er weiter, aber vor drei Minuten meldete die Steuerung Hand/Wartung: nichts gesehen, das schließt.
+        Instant minute = JETZT.plus(10, ChronoUnit.MINUTES).truncatedTo(ChronoUnit.MINUTES);
+        st.reihe.put(TE + "t_zustand", m -> ChronoUnit.MINUTES.between(m, minute) == 3 ? 5.0 : 1.0);
+        lauf(w, JETZT.plus(10, ChronoUnit.MINUTES));
+
+        assertThat(arten(w)).containsExactly("motor_steht");
+    }
+
+    @Test
+    void kippendesGassignal_schliesstDenBefundDerAnderenArtNicht_nurEinLaufSchliesstBeide() {
+        Stand st = new Stand().motor(1, 3, 400_000).anlage(0, 62.0);
+        Welt w = welt(new Stand[] {st});
+        lauf(w, JETZT);
+        assertThat(arten(w)).containsExactly("motor_steht");
+
+        st.anlage(0, null); // das Gasspeicher-Signal fällt aus
+        lauf(w, JETZT.plusSeconds(60));
+        assertThat(arten(w)).as("der Befund mit Gas altert zu unbekannt, er wird nicht geschlossen")
+                .containsExactly("motor_steht", "motor_steht_ohne_grund");
+
+        st.motor(2, 3, 400_000);
+        lauf(w, JETZT.plusSeconds(120));
+        assertThat(arten(w)).as("ein gesehener Lauf schließt beide").isEmpty();
+    }
+
+    @Test
+    void unbekannterMotorzustand_laesstDenVollBefundDringendBleiben() {
+        Stand st = new Stand().motor(1, 3, 400_000).anlage(0, null);
+        Instant minute = JETZT.truncatedTo(ChronoUnit.MINUTES);
+        st.jetzt.put("erzeuger.a.a_gueltig", 16.0);
+        st.jetzt.put("erzeuger.a.speicher_fuellstand", 93.0);
+        st.reihe.put("erzeuger.a.speicher_fuellstand", m -> 93.0 - ChronoUnit.MINUTES.between(m, minute) / 6.0);
+        Welt w = welt(new Stand[] {st});
+        lauf(w, JETZT);
+        assertThat(root.queryForObject("SELECT motor_steht FROM biogas_befund WHERE site_id = ? AND art = "
+                + "'gasspeicher_voll'", Boolean.class, w.site())).isTrue();
+
+        // Der Motorzustand fehlt jetzt (veraltet): kein Lauf, also keine Herabstufung auf Warnung.
+        st.jetzt.remove(TE + "t_zustand");
+        st.reihe.remove(TE + "t_zustand");
+        lauf(w, JETZT.plusSeconds(60));
+
+        assertThat(root.queryForObject("SELECT motor_steht FROM biogas_befund WHERE site_id = ? AND art = "
+                + "'gasspeicher_voll'", Boolean.class, w.site())).isTrue();
+    }
 }

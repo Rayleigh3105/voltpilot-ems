@@ -19,7 +19,7 @@ Es hält (Grund, in dieser Reihenfolge): `not_aus` (Zustand Not-Aus, Anlagenbit 
 Mit gültigem Füllstand heißt der Befund `motor_steht` („obwohl Gas da ist", Dringend), ohne Gasspeicher-Signal `motor_steht_ohne_grund` („Motor steht ohne erkannten Grund", Warnung).
 Der Verlust in kWh ist Soll mal Dauer seit dem Beginn; ohne Soll `null`.
 Euro folgt mit VOE-100, die Tabelle hat dafür keine Spalte.
-Läuft der Motor wieder, endet der Befund.
+Der Befund endet nur, wenn der Motor läuft. Ein Fenster aus Stillstand und anderen Zuständen (etwa einer Wartungs- oder Not-Aus-Minute) wird nicht bewertet (Grund `gemischt`): ein offener Befund bleibt. Kippt das Gassignal, bleibt der Befund der anderen Art unberührt und altert zu „unbekannt".
 
 ## Gasspeicher läuft voll
 
