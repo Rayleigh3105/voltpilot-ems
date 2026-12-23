@@ -140,3 +140,10 @@ Abweichung davon), `SelfHealingFlywayMigrationStrategyTest`,
 - Begrenzte Zeitfenster und vorhandene Rollups für Historie/Erlöse verwenden; keine unbeschränkten Hypertable-Lesungen in regelmäßig abgefragten Portalpfaden.
 
 Gezielte Belege: `PortalApiTest`, `RegistrationApiTest`, `AdminApiTest`, `EnrollmentApiTest`, `DevSeedGuardTest`, `FlywayOutOfOrderBootTest` und `SelfHealingFlywayMigrationStrategyTest`.
+
+## Meldungskette (Überwachung)
+
+- **Vertretung:** `PUT /api/v1/meldungen/regeln/{id}/vertretung` setzt je Überwachung Vertretung und Frist (300 bis 86400 s, Vorgabe 1800 s). Eine dringende Meldung, die nach der Frist niemand als gesehen markiert hat, geht einmal an die Vertretung (Anlass `vertretung`, Wege wie sonst, Ruhezeit und Stumm gelten, dringend durchbricht). Das Setzen schließt keine offene Meldung und beginnt keine neue Fassung der Regel.
+- **Lauf:** `UeberwachungsLaeufer` prüft die Kundenbereiche in einem begrenzten Pool (`voltpilot.ueberwachung.parallel`, Vorgabe 3; der Hintergrund-Pool der Datenbank hat 4 Verbindungen, `DB_POOL_BACKGROUND_MAX_SIZE`). Ein scheiternder Kundenbereich hält die anderen nicht auf. Der Messwert `voltpilot_ueberwachung_rueckstand_s` speist die Alarmregel `VoltPilotUeberwachungHinterher` (ab 60 s; Vorschlag für gitops unter [docs/bewertung/vorschlaege/gitops](bewertung/vorschlaege/gitops/README.md)).
+- **Beleg:** `GET /api/v1/meldungen/zustellung` liefert zusätzlich `empfaenger` je Meldung: Name, Art (`person`, `vertretung`, `installateur`, `extern`), `ich` und die Wege mit Zeit. Eine Adresse steht nie in der Antwort, eine freie Adresse hat keinen Namen.
+- **Installateure:** `GET /regeln/{id}/installateure` nennt die Partner-Konten mit Installateur-Zugriff am Standort der Regel; `POST /regeln/{id}/externe-empfaenger` mit `{"installateur": "<id>"}` trägt sie als externen Empfänger ein, die Bestätigung per Link bleibt.
