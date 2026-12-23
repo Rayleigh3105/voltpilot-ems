@@ -39,6 +39,7 @@ public class ModulKatalog {
     private final Map<String, Modul> module = new LinkedHashMap<>();
     private final Map<String, String> rechte = new LinkedHashMap<>();
     private final Map<String, String> anwendungen = new LinkedHashMap<>();
+    private final Map<String, String> meldungen = new LinkedHashMap<>();
 
     public ModulKatalog(ObjectMapper mapper) {
         JsonNode raw;
@@ -63,6 +64,8 @@ public class ModulKatalog {
         });
         raw.path("zuordnung").path("anwendungen").fields()
                 .forEachRemaining(e -> anwendungen.put(e.getKey(), e.getValue().path("zuordnung").asText()));
+        raw.path("zuordnung").path("meldungen").fields()
+                .forEachRemaining(e -> meldungen.put(e.getKey(), e.getValue().asText()));
         raw.path("nach_ziel_regel").fields().forEachRemaining(e -> nachZiel.put(e.getKey(),
                 new NachZiel(Set.copyOf(texte(e.getValue().path("in_basis"))), e.getValue().path("sonst").asText())));
         for (ZielArt art : ZielArt.values()) {
@@ -113,6 +116,19 @@ public class ModulKatalog {
     /** Anwendung -> Zuordnung, wie bei {@link #rechte()}; zusätzlich {@code nicht-angeboten}. */
     public Map<String, String> anwendungen() {
         return Map.copyOf(anwendungen);
+    }
+
+    /**
+     * Meldung ab Werk (Wertart des Werte-Katalogs der Überwachung) -> Zuordnung: {@code immer} für die zwei Meldungen
+     * der Basis, sonst die Kennung des Moduls, dessen Funktion sie begleitet.
+     */
+    public Map<String, String> meldungen() {
+        return Map.copyOf(meldungen);
+    }
+
+    /** Die Zuordnung einer Meldung ab Werk; leer für eine Wertart, die der Katalog nicht kennt. */
+    public Optional<String> zuordnungDerMeldung(String wertart) {
+        return Optional.ofNullable(meldungen.get(wertart));
     }
 
     /**

@@ -3,6 +3,7 @@ import { ModulAngebot } from '../components/ModulAngebot';
 import { Button } from '../../designsystem/components/core/Button';
 import { Icon } from '../../designsystem/components/core/Icon';
 import { Switch } from '../../designsystem/components/forms/Switch';
+import type { Paket } from '../modulKatalog';
 import { api, ladeMeldungenVerlaufCsv, type Anlagensteuerung } from '../api';
 import { currentUser } from '../auth';
 import { benachrichtigungenApi, type WegAusfall, type Zustellstand } from '../benachrichtigungenApi';
@@ -41,6 +42,8 @@ import {
 } from '../meldungen';
 import { ausgeloest, entwarnung } from '../meldungsText';
 import { datumZeit } from '../rechteTexte';
+import { usePaket } from '../paketKontext';
+import { ueberwachungLaeuft } from '../modulKatalog';
 import { useRollen } from '../rollen';
 import { ueberwachungApi } from '../ueberwachungApi';
 import type { WertWahl } from '../ueberwachungAuswahl';
@@ -151,9 +154,12 @@ export function MeldungenPage() {
   const hatRecht = (recht: string) =>
     !!selbst && selbst.zustand === 'aktiv'
     && (selbst.unternehmen_rechte.includes(recht) || selbst.standorte.some((st) => st.rechte.includes(recht)));
-  const darfAnlegen = hatRecht(RECHT_EIGENE);
+  // Eigene Überwachungen, Stumm und Ruhezeiten gehören zu Alarme; ohne durchgesetztes Paket (null) bleibt alles offen.
+  const paket = usePaket();
+  const alarmeDa = paket === null || paket.gebucht.includes('alarme');
+  const darfAnlegen = alarmeDa && hatRecht(RECHT_EIGENE);
   // „Stumm“ trifft alle Empfänger der Regel und braucht darum ueberwachung.verwalten (der Server prüft am Standort).
-  const darfStumm = hatRecht(RECHT_VERWALTEN);
+  const darfStumm = alarmeDa && hatRecht(RECHT_VERWALTEN);
 
   useEffect(() => {
     let aktiv = true;
@@ -387,6 +393,7 @@ export function MeldungenPage() {
               anlagenNamen={anlagenNamen}
               busy={busy}
               darfAnlegen={darfAnlegen}
+              paket={paket}
               onSchalten={(r, a) => void schalten(r, a)}
               onScharf={(id) => void scharfSchalten(id)}
               onAendern={setBearbeiten}
@@ -700,6 +707,7 @@ function DasMeldenWir({
   anlagenNamen,
   busy,
   darfAnlegen,
+  paket,
   onSchalten,
   onScharf,
   onAendern,
@@ -710,6 +718,7 @@ function DasMeldenWir({
   anlagenNamen: Record<string, string>;
   busy: string | null;
   darfAnlegen: boolean;
+  paket: Paket | null;
   onSchalten: (r: UeberwachungsRegel, aktiv: boolean) => void;
   onScharf: (id: string) => void;
   onAendern: (r: UeberwachungsRegel) => void;
@@ -720,12 +729,22 @@ function DasMeldenWir({
   const [anlage, setAnlage] = useState('alle');
   const ichName = currentUser().name;
   if (regeln === null) return <p>Wird geladen …</p>;
+  const alarmeDa = paket === null || paket.gebucht.includes('alarme');
+  const laeuft = (r: UeberwachungsRegel) => ueberwachungLaeuft(paket, r.herkunft, r.wertart);
+  // Eine Meldung ab Werk aus einem nicht gebuchten Modul gibt es hier nicht; eine eigene Überwachung ohne Alarme
+  // bleibt stehen, steht aber still und lässt sich erst mit Alarme wieder ändern.
+  const sichtbareRegeln = regeln.filter((r) => laeuft(r) || r.herkunft !== 'ab_werk');
+  // Die Wallbox-Störung ist in der Basis ein Teil von „Gerät liefert keine Daten“, nicht eine dritte Meldung.
+  const wallboxInDatenquelle = !alarmeDa && sichtbareRegeln.some((r) => r.herkunft === 'ab_werk' && r.wertart === 'datenquelle.liefert_daten');
+  const gezeigt = wallboxInDatenquelle
+    ? sichtbareRegeln.filter((r) => !(r.herkunft === 'ab_werk' && r.wertart === 'ladepunkt.wallbox_meldet_sich_nicht'))
+    : sichtbareRegeln;
 
-  const anlagen = [...new Set(regeln.map(regelAnlage).filter((a): a is string => a != null))];
+  const anlagen = [...new Set(gezeigt.map(regelAnlage).filter((a): a is string => a != null))];
   const auswahl = anlagen.length > 1
     ? [{ value: 'alle', label: 'Alle Anlagen' }, ...anlagen.map((a) => ({ value: a, label: anlagenNamen[a] ?? 'Anlage' }))]
     : null;
-  const sichtbar = sortiereRegeln(regeln.filter((r) => anlage === 'alle' || regelAnlage(r) === anlage || regelAnlage(r) == null));
+  const sichtbar = sortiereRegeln(gezeigt.filter((r) => anlage === 'alle' || regelAnlage(r) === anlage || regelAnlage(r) == null));
   const mehrereAnlagen = anlagen.length > 1 && anlage === 'alle';
 
   return (
@@ -743,7 +762,10 @@ function DasMeldenWir({
             const wartezeit = wartezeitText(r);
             const an = empfaengerText(r, ichName);
             const anlageName = regelAnlage(r) ? anlagenNamen[regelAnlage(r) as string] : null;
+            const ruht = !laeuft(r);
             const unter = [
+              ruht ? 'Pausiert' : null,
+              wallboxInDatenquelle && r.herkunft === 'ab_werk' && r.wertart === 'datenquelle.liefert_daten' ? 'auch Wallboxen' : null,
               r.wertart === 'anlage.preis.jetzt' && r.herkunft === 'ab_werk' ? 'leise, höchstens einmal am Tag' : null,
               r.herkunft !== 'ab_werk' ? WORT_EIGENE_UEBERWACHUNG : null,
               wartezeit,
@@ -763,6 +785,7 @@ function DasMeldenWir({
                     <b>{name}</b>
                     {unter.length > 0 && <span>{unter.join(' · ')}</span>}
                   </button>
+                  {alarmeDa && !ruht && (
                   <Switch
                     id={`melden-wir-${r.id}`}
                     checked={r.aktiv}
@@ -770,6 +793,7 @@ function DasMeldenWir({
                     onChange={(e) => onSchalten(r, e.target.checked)}
                     label={<span className="vp-sr-only">{name}</span>}
                   />
+                  )}
                 </div>
                 {istOffen && (
                   <div className="vp-melden-wir-details" data-testid="melden-wir-details">
@@ -794,17 +818,17 @@ function DasMeldenWir({
                       )}
                     </dl>
                     <div className="vp-melden-wir-aktionen">
-                      {r.probelaufBis && (
+                      {alarmeDa && r.probelaufBis && (
                         <Button variant="outline" size="sm" disabled={busy === r.id} onClick={() => onScharf(r.id)}>
                           Jetzt melden
                         </Button>
                       )}
-                      {loeschbar(r) && (
+                      {alarmeDa && loeschbar(r) && (
                         <Button variant="outline" size="sm" disabled={busy === r.id} onClick={() => onAendern(r)}>
                           Ändern
                         </Button>
                       )}
-                      {loeschbar(r) && (
+                      {alarmeDa && loeschbar(r) && (
                         <Button
                           variant="ghost"
                           size="sm"

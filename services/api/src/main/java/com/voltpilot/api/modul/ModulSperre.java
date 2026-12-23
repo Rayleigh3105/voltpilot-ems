@@ -190,6 +190,25 @@ public class ModulSperre {
         return gebucht(kundenbereich, zuordnung) ? Optional.empty() : Optional.of(zuordnung);
     }
 
+    /** Das Modul, zu dem eigene Überwachungen (Grenzwert, Empfänger, Ruhezeiten) gehören. */
+    public static final String MODUL_ALARME = "alarme";
+
+    /**
+     * Läuft diese Überwachung für den Kunden? Eine Meldung ab Werk läuft, wenn ihre Zuordnung {@code immer} ist (die
+     * zwei Meldungen der Basis) oder ihr Modul gebucht ist; eine Wertart ohne Zuordnung und jede selbst angelegte
+     * Überwachung brauchen {@link #MODUL_ALARME}. Eine ruhende Überwachung bleibt gespeichert und läuft nach der
+     * Buchung weiter. Aus: ja.
+     */
+    public boolean ueberwachungLaeuft(UUID kundenbereich, String herkunft, String wertart) {
+        if (!durchsetzung()) {
+            return true;
+        }
+        String zuordnung = "ab_werk".equals(herkunft)
+                ? katalog.zuordnungDerMeldung(wertart).orElse(MODUL_ALARME)
+                : MODUL_ALARME;
+        return "immer".equals(zuordnung) || gebucht(kundenbereich, zuordnung);
+    }
+
     /** Für den Handler, der sein Ziel erst aus dem Anfragekörper kennt: wirft, wenn das Paket es nicht trägt. */
     public void pruefeSteuern(UUID kundenbereich, ZielArt art) {
         fehlendesModulFuer(kundenbereich, art).ifPresent(m -> {

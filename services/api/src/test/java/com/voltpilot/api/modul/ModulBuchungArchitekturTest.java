@@ -75,7 +75,8 @@ class ModulBuchungArchitekturTest {
             entry("UebergabeLaeufer", List.of("EntityRegistryService")),
             entry("ComponentActivationOutboxService", List.of("EntityRegistryService")),
             entry("MoveProvisioningOutboxService", List.of("EntityRegistryService")),
-            entry("ComponentAdoptionRunner", List.of("EntityRegistryService")));
+            entry("ComponentAdoptionRunner", List.of("EntityRegistryService")),
+            entry("UeberwachungsLaeufer", List.of("UeberwachungsService")));
 
     /** Läufer ohne Buchung - mit dem Grund. Ein neuer Läufer muss sich für eine der beiden Listen entscheiden. */
     static final Map<String, String> LAEUFER_OHNE_BUCHUNG = Map.ofEntries(
@@ -135,7 +136,6 @@ class ModulBuchungArchitekturTest {
             entry("SteuerungVorsprungLaeufer", "Messwerte, Prognosen und Register auswerten, kein Auftrag an eine Box"),
             entry("AutomatikLaeufer", "Messwerte, Prognosen und Register auswerten, kein Auftrag an eine Box"),
             entry("RegisterAbgleichLaeufer", "Messwerte, Prognosen und Register auswerten, kein Auftrag an eine Box"),
-            entry("UeberwachungsLaeufer", "Meldungen: Box meldet sich nicht und Gerät liefert keine Daten hängen nie am Paket"),
             entry("ZustellLaeufer", "Meldungen: Box meldet sich nicht und Gerät liefert keine Daten hängen nie am Paket"),
             entry("ControlCertificationService", "Freigaberegister, Box-Updates, Messkonfiguration und Preise: nie am Paket"),
             entry("RolloutWatcher", "Freigaberegister, Box-Updates, Messkonfiguration und Preise: nie am Paket"),

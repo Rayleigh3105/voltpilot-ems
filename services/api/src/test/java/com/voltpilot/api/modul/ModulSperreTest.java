@@ -47,7 +47,6 @@ class ModulSperreTest {
     }
 
     private void kunde(UUID id, String segment, String... gebucht) {
-        when(buchungen.kunde(any(UUID.class), any(LocalDate.class))).thenReturn(Optional.empty());
         when(buchungen.kunde(org.mockito.ArgumentMatchers.eq(id), any(LocalDate.class)))
                 .thenReturn(Optional.of(new Kunde(segment, Set.of(gebucht), Set.of(gebucht), Map.of())));
     }
@@ -84,6 +83,43 @@ class ModulSperreTest {
         assertThat(s.darfSteuern(ZUHAUSE, ZielArt.SPEICHER)).isTrue();
         assertThat(s.darfSteuern(ZUHAUSE, ZielArt.ERZEUGER)).isFalse();
         assertThat(s.darfSteuern(ZUHAUSE, ZielArt.ANDERES)).isFalse();
+    }
+
+    @Test
+    void dieZweiMeldungenDerBasisLaufenOhneBuchungJedeAndereBrauchtIhrModul() {
+        kunde(INDUSTRIE, "CI");
+        ModulSperre s = sperre(true);
+        assertThat(s.ueberwachungLaeuft(INDUSTRIE, "ab_werk", "box.erreichbar")).isTrue();
+        assertThat(s.ueberwachungLaeuft(INDUSTRIE, "ab_werk", "datenquelle.liefert_daten")).isTrue();
+        assertThat(s.ueberwachungLaeuft(INDUSTRIE, "ab_werk", "ladepunkt.wallbox_meldet_sich_nicht")).isTrue();
+        assertThat(s.ueberwachungLaeuft(INDUSTRIE, "ab_werk", "anlage.preis.jetzt")).isFalse();
+        assertThat(s.ueberwachungLaeuft(INDUSTRIE, "ab_werk", "ladepunkt.ziel_wird_knapp")).isFalse();
+        assertThat(s.ueberwachungLaeuft(INDUSTRIE, "ab_werk", "anlage.netz.lastspitze_laufend")).isFalse();
+    }
+
+    @Test
+    void eigeneUeberwachungenBrauchenAlarmeAuchWennDieWertartZurBasisGehoert() {
+        kunde(INDUSTRIE, "CI");
+        kunde(ZUHAUSE, "B2C", "speicher-fahrplan");
+        ModulSperre s = sperre(true);
+        assertThat(s.ueberwachungLaeuft(INDUSTRIE, "eigen", "box.erreichbar")).isFalse();
+        assertThat(s.ueberwachungLaeuft(INDUSTRIE, "steuerung", "anlage.pv.leistung")).isFalse();
+        // Zuhause kann Alarme nicht buchen: seine eigenen Überwachungen ruhen, bis es sie dort gibt.
+        assertThat(s.ueberwachungLaeuft(ZUHAUSE, "eigen", "anlage.pv.leistung")).isFalse();
+        assertThat(s.ueberwachungLaeuft(ZUHAUSE, "ab_werk", "anlage.preis.jetzt")).isTrue();
+    }
+
+    @Test
+    void einGebuchtesAlarmeOeffnetDieEigenenUeberwachungen() {
+        kunde(INDUSTRIE, "CI", "alarme");
+        assertThat(sperre(true).ueberwachungLaeuft(INDUSTRIE, "eigen", "anlage.pv.leistung")).isTrue();
+    }
+
+    @Test
+    void ohneDurchsetzungLaeuftJedeUeberwachung() {
+        kunde(INDUSTRIE, "CI");
+        assertThat(sperre(false).ueberwachungLaeuft(INDUSTRIE, "eigen", "anlage.pv.leistung")).isTrue();
+        assertThat(sperre(false).ueberwachungLaeuft(INDUSTRIE, "ab_werk", "anlage.preis.jetzt")).isTrue();
     }
 
     @Test

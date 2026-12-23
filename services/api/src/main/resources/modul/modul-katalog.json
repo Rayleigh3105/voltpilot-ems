@@ -14,7 +14,12 @@
     "",
     "`fertig: false` heißt: weder buchbar noch angeboten. `braucht`: ein Modul ist erst buchbar, wenn alle",
     "genannten Module gebucht sind. `segment` einer Basis ist der Wert von tenant.segment, aus dem sie folgt.",
-    "Ein Ende (`endet_am`) einer Buchung schließt den letzten Tag ein."
+    "Ein Ende (`endet_am`) einer Buchung schließt den letzten Tag ein.",
+    "",
+    "`zuordnung.meldungen`: je Meldung ab Werk (Wertart im Werte-Katalog der Überwachung, die ihr Vorschlag sät) die Zuordnung.",
+    "`immer` sind die zwei Meldungen der Basis: Box meldet sich nicht und Gerät liefert keine Daten (die Wallbox-Störung zählt dazu).",
+    "Jede andere Meldung ab Werk gehört zu dem Modul, dessen Funktion sie begleitet; ohne das Modul wird sie nicht gesät und ruht.",
+    "Selbst angelegte Überwachungen (Grenzwert, Empfänger, Ruhezeiten) gehören zum Modul `alarme` (Rechte `ueberwachung.*`)."
   ],
   "schema_version": "1",
   "basen": {
@@ -340,6 +345,21 @@
         "zuordnung": "nicht-angeboten",
         "hinweis": "steuert nichts"
       }
+    },
+    "meldungen": {
+      "box.erreichbar": "immer",
+      "datenquelle.liefert_daten": "immer",
+      "ladepunkt.wallbox_meldet_sich_nicht": "immer",
+      "anlage.preis.jetzt": "speicher-fahrplan",
+      "ladepunkt.ziel_wird_knapp": "ladepark",
+      "anlage.netz.lastspitze_laufend": "lastspitzen",
+      "steuerlogik.stoerung": "individuell",
+      "erzeuger.grenze_von_hand": "erzeuger-vermarktung",
+      "direktvermarktung.verbindung_weg": "erzeuger-vermarktung",
+      "direktvermarktung.partner_liest_nicht": "erzeuger-vermarktung",
+      "direktvermarktung.anlage_folgt_nicht": "erzeuger-vermarktung",
+      "direktvermarktung.zugang_laeuft_ab": "erzeuger-vermarktung",
+      "direktvermarktung.zugang_laeuft_gleich_ab": "erzeuger-vermarktung"
     }
   }
 }

@@ -40,6 +40,17 @@ export interface ProbeErgebnis {
   fehler: string | null;
 }
 
+/**
+ * Welche Wege diese Installation wirklich zustellen kann (`GET /api/v1/zustellwege/angebot`): E-Mail immer, Push mit
+ * VAPID-Schlüssel, Telegram mit Bot, Team-Kanal nur wenn der Betreiber ihn freigibt. Das Portal bietet nur sie an.
+ */
+export interface WegeAngebot {
+  email: boolean;
+  webpush: boolean;
+  telegram: boolean;
+  webhook: boolean;
+}
+
 /** Ein Webhook-Ziel (Alerting Scheibe 6, §7 Scheibe 6) - ein Teams-Workflow oder Slack-Incoming-Webhook. */
 export interface WebhookZiel {
   id: string;
@@ -135,6 +146,7 @@ export const benachrichtigungenApi = {
       : request<{ zustellungen: Zustellstand[] }>(
           `/api/v1/meldungen/zustellung?ids=${ids.slice(0, 200).map(encodeURIComponent).join(',')}`,
         ).then((r) => r.zustellungen),
+  angebot: () => request<WegeAngebot>('/api/v1/zustellwege/angebot'),
   ausfaelle: () => request<WegAusfall[]>('/api/v1/zustellwege/ausfaelle'),
 
   // ----------------------------------------------------------------- E-Mail (Scheibe 0, Einstellungen Scheibe 3)

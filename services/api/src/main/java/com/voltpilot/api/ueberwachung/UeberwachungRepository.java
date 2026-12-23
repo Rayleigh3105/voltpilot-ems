@@ -372,6 +372,19 @@ public class UeberwachungRepository {
                 """, ts(jetzt), alarmId);
     }
 
+    /**
+     * Lässt eine Regel ruhen: offene Meldungen schließen ({@code regel_geaendert}) und den Stand je Bezug vergessen,
+     * damit nach der Buchung eine frische Wartezeit beginnt. Die Regel selbst bleibt unverändert. Ohne offene Meldung
+     * und ohne Stand ändert der Aufruf nichts.
+     */
+    public void ruhenLassen(UUID ueberwachungId, Instant jetzt) {
+        for (AlarmZeile alarm : offeneAlarmeDerRegel(ueberwachungId)) {
+            alarmSchliessenRegelGeaendert(alarm.id(), jetzt);
+            alarmVerlauf(alarm.id(), "erledigt", "system", "erledigt (Überwachung ruht)", null);
+        }
+        instanzenZuruecksetzen(ueberwachungId);
+    }
+
     /** Anzeigenamen der genannten Konten dieses Kundenbereichs ({@code sub} → Name); ohne Namen kein Eintrag. */
     public java.util.Map<String, String> anzeigenamen(java.util.Collection<String> subs) {
         java.util.Map<String, String> namen = new java.util.HashMap<>();

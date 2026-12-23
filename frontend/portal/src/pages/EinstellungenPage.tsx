@@ -16,6 +16,7 @@ import {
   benachrichtigungenApi,
   type EmailZustellweg,
   type ProbeErgebnis,
+  type WegeAngebot,
   type PushAbo,
   type TelegramZiel,
   type WebhookZiel,
@@ -24,6 +25,7 @@ import { InstallAppPanel } from '../components/InstallAppPanel';
 import { ErrorState } from '../components/States';
 import { IhrPaket } from '../components/IhrPaket';
 import { paketZeilen } from '../modulAnfrage';
+import { usePaket } from '../paketKontext';
 import { useModulSicht } from '../useModulSicht';
 import { VpPicker } from '../components/VpPicker';
 import { VpTimePicker } from '../components/VpTimePicker';
@@ -271,6 +273,11 @@ export function EinstellungenPage({ ansicht = 'konto' }: { ansicht?: 'konto' | '
   const meldungsAnsicht = ansicht === 'meldungen';
   const { selbst } = useRollen();
   const paket = useModulSicht();
+  // Ruhezeit und Zusammenfassung gehören zum Modul Alarme; ohne durchgesetztes Paket (null) bleibt alles wie zuvor.
+  const kundenPaket = usePaket();
+  const alarmeDa = kundenPaket === null || kundenPaket.gebucht.includes('alarme');
+  // Ohne Antwort (null) bleibt die Liste wie bisher: ein Ladefehler nimmt keinen Weg weg, den die Person schon hat.
+  const [angebot, setAngebot] = useState<WegeAngebot | null>(null);
 
   const [laden, setLaden] = useState(true);
   const [ladeFehler, setLadeFehler] = useState(false);
@@ -299,6 +306,19 @@ export function EinstellungenPage({ ansicht = 'konto' }: { ansicht?: 'konto' | '
 
   const [busy, setBusy] = useState<string | null>(null);
   const [folge, setFolge] = useState<FolgeEintrag | null>(null);
+
+  useEffect(() => {
+    let aktiv = true;
+    benachrichtigungenApi.angebot().then(
+      (a) => {
+        if (aktiv) setAngebot(a);
+      },
+      () => {},
+    );
+    return () => {
+      aktiv = false;
+    };
+  }, []);
 
   useEffect(() => {
     let aktiv = true;
@@ -671,6 +691,9 @@ export function EinstellungenPage({ ansicht = 'konto' }: { ansicht?: 'konto' | '
     ? pushAbos.find((a) => a.endpoint === dieserEndpoint)
     : pushAbos.find((a) => a.id === geraetAboId());
   const andereAbos = pushAbos.filter((a) => a.id !== geraetAbo?.id);
+  // Ein Weg, den die Person schon hat, bleibt sichtbar, auch wenn die Installation ihn nicht mehr anbietet.
+  const pushAngeboten = angebot === null || angebot.webpush || !!geraetAbo;
+  const weitererWegAngeboten = angebot === null || angebot.webhook || angebot.telegram;
 
   const kurzbildWege: KurzbildWeg[] = [
     ...(email ? [{ label: 'E-Mail', schwere: email.abSchwere, aktiv: email.bestaetigt && email.aktiv }] : []),
@@ -789,13 +812,15 @@ export function EinstellungenPage({ ansicht = 'konto' }: { ansicht?: 'konto' | '
         <>
         <Gruppe id="wege" titel="So erreichen wir Sie">
           {/* Push, dieses Gerät - immer zuerst (§4.4), lokal anhand des selbst angelegten Abos erkannt (M4). */}
-          <Zeile
-            icon="smartphone"
-            kat="dynamic"
-            label="Push auf diesem Gerät"
-            wert={geraetAbo ? SCHUTZ[stufeAusSchwere(geraetAbo.abSchwere)] : 'Nicht eingerichtet'}
-            onClick={() => oeffne({ art: 'push-geraet' })}
-          />
+          {pushAngeboten && (
+            <Zeile
+              icon="smartphone"
+              kat="dynamic"
+              label="Push auf diesem Gerät"
+              wert={geraetAbo ? SCHUTZ[stufeAusSchwere(geraetAbo.abSchwere)] : 'Nicht eingerichtet'}
+              onClick={() => oeffne({ art: 'push-geraet' })}
+            />
+          )}
           {andereAbos.map((abo) => (
             <Zeile
               key={abo.id}
@@ -841,7 +866,9 @@ export function EinstellungenPage({ ansicht = 'konto' }: { ansicht?: 'konto' | '
               onClick={() => oeffne({ art: 'telegram', ziel })}
             />
           ))}
-          <Zeile icon="plus" kat="navy" label="Weiteren Weg verbinden" onClick={() => oeffne({ art: 'weiterer-weg' })} />
+          {weitererWegAngeboten && (
+            <Zeile icon="plus" kat="navy" label="Weiteren Weg verbinden" onClick={() => oeffne({ art: 'weiterer-weg' })} />
+          )}
           <li>
             <button
               type="button"
@@ -853,7 +880,7 @@ export function EinstellungenPage({ ansicht = 'konto' }: { ansicht?: 'konto' | '
               <Kachel icon="bell" kat="dynamic" />
               <span className="vp-einst-lab">
                 <b>Probe senden</b>
-                <small>An E-Mail und dieses Gerät, ohne Ruhezeit</small>
+                <small>{pushAngeboten ? 'An E-Mail und dieses Gerät, ohne Ruhezeit' : 'An Ihre E-Mail-Adresse'}</small>
               </span>
               <span className="vp-einst-ende" />
             </button>
@@ -861,6 +888,7 @@ export function EinstellungenPage({ ansicht = 'konto' }: { ansicht?: 'konto' | '
           </li>
         </Gruppe>
 
+        {alarmeDa && (
         <Gruppe id="ruhezeit" titel="Ruhezeit und Zusammenfassung">
           <Zeile
             icon="history"
@@ -898,6 +926,7 @@ export function EinstellungenPage({ ansicht = 'konto' }: { ansicht?: 'konto' | '
             />
           )}
         </Gruppe>
+        )}
         </>
         )}
 
@@ -1042,7 +1071,8 @@ export function EinstellungenPage({ ansicht = 'konto' }: { ansicht?: 'konto' | '
 
         {blattInhalt?.art === 'weiterer-weg' && (
           <WeitererWegBlatt
-            telegramVerfuegbar={telegramVerfuegbar}
+            telegramVerfuegbar={telegramVerfuegbar && angebot?.telegram !== false}
+            kanalAngeboten={angebot?.webhook !== false}
             busy={busy}
             onTelegram={() => void telegramVerbinden()}
             onKanalAngelegt={(z) => {
@@ -1449,12 +1479,14 @@ function KanalBlatt({
 
 function WeitererWegBlatt({
   telegramVerfuegbar,
+  kanalAngeboten,
   busy,
   onTelegram,
   onKanalAngelegt,
   folge,
 }: {
   telegramVerfuegbar: boolean;
+  kanalAngeboten: boolean;
   busy: string | null;
   onTelegram: () => void;
   onKanalAngelegt: (ziel: WebhookZiel) => void;
@@ -1507,6 +1539,7 @@ function WeitererWegBlatt({
           <Folge eintrag={folge} />
         </div>
       )}
+      {kanalAngeboten && (
       <div className="vp-meinst-weiterer-abschnitt">
         {!kanalOffen ? (
           <Button type="button" size="md" variant="outline" onClick={() => setKanalOffen(true)}>
@@ -1547,6 +1580,7 @@ function WeitererWegBlatt({
           </>
         )}
       </div>
+      )}
     </div>
   );
 }

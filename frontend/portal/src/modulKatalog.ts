@@ -36,6 +36,19 @@ export const ANWENDUNG_ZUORDNUNG: Readonly<Record<string, string>> = Object.from
   Object.entries(katalog.zuordnung.anwendungen).map(([id, a]) => [id, a.zuordnung]),
 );
 
+/** Meldung ab Werk (Wertart) -> Zuordnung: `immer` (die zwei der Basis) oder das Modul, zu dem sie gehört. */
+export const MELDUNG_ZUORDNUNG: Readonly<Record<string, string>> = katalog.zuordnung.meldungen as Record<string, string>;
+
+/**
+ * Läuft eine Überwachung für dieses Paket? Zwilling von `ModulSperre.ueberwachungLaeuft`: eine Meldung ab Werk folgt
+ * ihrem Modul (unbekannte Wertart: Alarme), jede andere Überwachung braucht Alarme. `null` = nichts einschränken.
+ */
+export function ueberwachungLaeuft(paket: Paket | null, herkunft: string, wertart: string): boolean {
+  if (paket === null) return true;
+  const zuordnung = herkunft === 'ab_werk' ? (MELDUNG_ZUORDNUNG[wertart] ?? 'alarme') : 'alarme';
+  return zuordnung === 'immer' || paket.gebucht.includes(zuordnung);
+}
+
 /**
  * Wer ein Gerät steuern darf, folgt dem ZIEL des Befehls (`nach_ziel_regel`): in der Basis (`in_basis`) oder
  * mit dem gebuchten Modul `sonst`. Die Schlüssel sind die des Katalogs, ihre Kurzform steht in `ebenenNav.ts`.

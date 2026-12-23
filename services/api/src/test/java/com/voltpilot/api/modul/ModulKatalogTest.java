@@ -100,6 +100,35 @@ class ModulKatalogTest {
         });
     }
 
+    /**
+     * VOE-167: jede Meldung, die die Aussaat ab Werk sät, hat eine Zuordnung. Die Erwartung kommt aus dem Werte-Katalog
+     * (jeder Eintrag mit Vorschlag) und den zwei Preis- und Lastspitzen-Meldungen, die {@code UeberwachungsService}
+     * eigens sät; die zwei der Basis und die Wallbox-Störung sind {@code immer}, jede andere hängt an einem Modul.
+     */
+    @Test
+    void jedeMeldungAbWerkHatEineZuordnungUndNurDieZweiDerBasisSindImmer() throws IOException {
+        Set<String> gesaet = new TreeSet<>(Set.of("anlage.preis.jetzt", "anlage.netz.lastspitze_laufend"));
+        MAPPER.readTree(getClass().getResourceAsStream("/wertekatalog/katalog.json")).path("eintraege")
+                .forEach(e -> {
+                    if (e.has("vorschlag")) {
+                        gesaet.add(e.path("wertart").asText());
+                    }
+                });
+
+        assertThat(new TreeSet<>(katalog.meldungen().keySet())).as("gesäte Meldungen ohne Zuordnung (links), "
+                + "Zuordnungen ohne Meldung (rechts)").isEqualTo(gesaet);
+        Set<String> immer = new TreeSet<>();
+        katalog.meldungen().forEach((wertart, zuordnung) -> {
+            if (zuordnung.equals("immer")) {
+                immer.add(wertart);
+            } else {
+                assertThat(katalog.modul(zuordnung)).as("%s gehört zu einem Modul, das es gibt", wertart).isPresent();
+            }
+        });
+        assertThat(immer).as("Box meldet sich nicht, Gerät liefert keine Daten, Wallbox-Störung")
+                .containsExactly("box.erreichbar", "datenquelle.liefert_daten", "ladepunkt.wallbox_meldet_sich_nicht");
+    }
+
     @Test
     void dieBasisFolgtAusDemSegment() {
         assertThat(katalog.basisFuerSegment("B2C").orElseThrow().id()).isEqualTo(ModulKatalog.BASIS_ZUHAUSE);

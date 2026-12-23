@@ -113,6 +113,35 @@ class ZustellwegControllerTest {
         verify(zustellwege).anfordern("sub-test", "jonas@example.test");
     }
 
+    // =================================================================== VOE-167: nur eingerichtete Wege anbieten
+
+    @Test
+    void ohneEingerichtetePushUndTelegramBietetDieInstallationNurEMailAn() throws Exception {
+        when(zustellwege.telegramVerfuegbar()).thenReturn(false);
+
+        mvc.perform(get("/api/v1/zustellwege/angebot").principal(auth))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.email").value(true))
+                .andExpect(jsonPath("$.webpush").value(false))
+                .andExpect(jsonPath("$.telegram").value(false))
+                .andExpect(jsonPath("$.webhook").value(false));
+    }
+
+    @Test
+    void jederEingerichteteWegStehtImAngebot() throws Exception {
+        ZustellwegController controller = new ZustellwegController(zustellwege);
+        org.springframework.test.util.ReflectionTestUtils.setField(controller, "vapidPublicKey", "BKey");
+        org.springframework.test.util.ReflectionTestUtils.setField(controller, "webhookAngebot", true);
+        when(zustellwege.telegramVerfuegbar()).thenReturn(true);
+        MockMvc mitAllem = MockMvcBuilders.standaloneSetup(controller)
+                .setMessageConverters(new MappingJackson2HttpMessageConverter()).build();
+
+        mitAllem.perform(get("/api/v1/zustellwege/angebot").principal(auth))
+                .andExpect(jsonPath("$.webpush").value(true))
+                .andExpect(jsonPath("$.telegram").value(true))
+                .andExpect(jsonPath("$.webhook").value(true));
+    }
+
     // =================================================================== B8: Push beim Abmelden
 
     @Test

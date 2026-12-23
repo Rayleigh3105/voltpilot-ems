@@ -3,6 +3,7 @@ package com.voltpilot.api.ueberwachung;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.voltpilot.api.history.HistoryRange;
 import com.voltpilot.api.lage.LageDienst;
+import com.voltpilot.api.modul.ModulSperre;
 import com.voltpilot.api.repo.PeakShavingRepository;
 import com.voltpilot.api.repo.PriceRepository;
 import com.voltpilot.api.ueberwachung.UeberwachungRepository.AlarmZeile;
@@ -192,6 +193,23 @@ public class UeberwachungsService {
         this.erzeugerLeser = erzeugerLeser;
     }
 
+    /**
+     * Welche Überwachungen der Kunde gebucht hat (VOE-156, Teil alarme); ohne Spring (reine Tests) {@code null} - dann
+     * läuft jede Regel wie vor den Modulen.
+     */
+    private ModulSperre modulSperre;
+
+    @Autowired(required = false)
+    public void setModulSperre(ModulSperre modulSperre) {
+        this.modulSperre = modulSperre;
+    }
+
+    /** Läuft die Überwachung dieser Herkunft und Wertart für den Kunden dieses Takts? */
+    private boolean laeuft(String herkunft, String wertart) {
+        return modulSperre == null
+                || modulSperre.ueberwachungLaeuft(com.voltpilot.api.tenant.TenantContext.get(), herkunft, wertart);
+    }
+
     /** Die Lage der Anlagen; ohne Spring (reine Tests) {@code null} - dann urteilt jede Regel wie bisher. */
     private LageDienst lage;
 
@@ -230,6 +248,13 @@ public class UeberwachungsService {
         int ausgeloest = 0;
         int erledigt = 0;
         for (UeberwachungZeile regel : repo.aktive()) {
+            if (!laeuft(regel.herkunft(), regel.wertart())) {
+                // Ruht: gespeichert und eingeschaltet, aber ohne das gebuchte Modul weder ausgewertet noch gemeldet.
+                // Eine offene Meldung schließt sich, sonst bliebe sie in der Glocke stehen, ohne dass jemand sie
+                // je wieder aufhebt; nach der Buchung entsteht sie neu, wenn der Wert noch trifft.
+                repo.ruhenLassen(regel.id(), jetzt);
+                continue;
+            }
             WerteKatalog.Eintrag eintrag = katalog.eintrag(regel.wertart());
             WerteLeser leser = eintrag == null ? null : leserFuer(eintrag.leser().art());
             if (leser == null) {
@@ -371,6 +396,9 @@ public class UeberwachungsService {
         Set<String> gesaet = repo.abWerkGesaet();
         int n = 0;
         for (WerteKatalog.Eintrag eintrag : katalog.mitVorschlagAbWerk()) {
+            if (!laeuft("ab_werk", eintrag.wertart())) {
+                continue; // ohne das Modul wird die Meldung nicht gesät; nach der Buchung holt der nächste Takt es nach
+            }
             List<UUID> anlagen = switch (eintrag.leser().feld()) {
                 case "box_erreichbar" -> repo.anlagenMitAngenommenerBox();
                 case "datenquelle_status" -> repo.anlagenMitDatenquelle();
@@ -438,7 +466,7 @@ public class UeberwachungsService {
      */
     private int aussaatLastspitzeDrohtGewerbe(Set<String> gesaet) {
         WerteKatalog.Eintrag eintrag = katalog.eintrag(WERTART_LASTSPITZE_LAUFEND);
-        if (eintrag == null) {
+        if (eintrag == null || !laeuft("ab_werk", eintrag.wertart())) {
             return 0;
         }
         Instant jetzt = Instant.now();
@@ -468,7 +496,7 @@ public class UeberwachungsService {
      */
     private int aussaatPreisHinweisPrivatkunde(Set<String> gesaet) {
         WerteKatalog.Eintrag eintrag = katalog.eintrag(WERTART_PREIS_JETZT);
-        if (eintrag == null || !repo.istEndkunde()) {
+        if (eintrag == null || !laeuft("ab_werk", eintrag.wertart()) || !repo.istEndkunde()) {
             return 0;
         }
         int n = 0;

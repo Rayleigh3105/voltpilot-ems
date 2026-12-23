@@ -83,6 +83,19 @@ public class ZustellwegController {
     /** "Gerät umbenennen" (Scheibe 2, §4.12). */
     public record PushNameAnfrage(String geraet) {}
 
+    /**
+     * Welche Wege diese Installation anbietet (VOE-167): nur eingerichtete. E-Mail geht immer, Push mit gesetztem
+     * VAPID-Schlüssel, Telegram mit Bot, der Team-Kanal nur auf Wunsch der Installation. Ein Weg, den eine Person
+     * schon hat, bleibt in ihrer Liste und sendet weiter; das Angebot betrifft nur, was neu hinzukommen kann.
+     */
+    public record Angebot(boolean email, boolean webpush, boolean telegram, boolean webhook) {}
+
+    @org.springframework.beans.factory.annotation.Value("${voltpilot.push.vapid-public-key:}")
+    private String vapidPublicKey = "";
+
+    @org.springframework.beans.factory.annotation.Value("${voltpilot.versand.webhook-angebot:false}")
+    private boolean webhookAngebot;
+
     private final ZustellwegService zustellwege;
 
     public ZustellwegController(ZustellwegService zustellwege) {
@@ -178,6 +191,11 @@ public class ZustellwegController {
      * „Ein Weg fällt aus“ (Kunden-Alarmierung P4): die eigenen Wege, über die gerade nichts ankommt - sichtbar in
      * „Einstellen“ und als Karte in „Jetzt“. Wie jede Route hier nur für das eigene Konto ({@code sub} aus dem Token).
      */
+    @GetMapping("/angebot")
+    public Angebot angebot() {
+        return new Angebot(true, !vapidPublicKey.isBlank(), zustellwege.telegramVerfuegbar(), webhookAngebot);
+    }
+
     @GetMapping("/ausfaelle")
     public List<AusfallDto> ausfaelle(Authentication auth) {
         return zustellwege.ausfaelle(sub(auth)).stream().map(AusfallDto::aus).toList();
