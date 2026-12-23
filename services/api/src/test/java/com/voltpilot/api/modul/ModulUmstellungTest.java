@@ -142,8 +142,8 @@ class ModulUmstellungTest {
                 + "geraeteart, eingebaut_am) VALUES (?, ?, 'WR1', 'WR1', 'wechselrichter', '2027-01-01T00:00:00Z')"
                 + " RETURNING id", UUID.class, a.tenant(), a.site());
         root.update("INSERT INTO erzeuger_vorgabe (id, tenant_id, site_id, geraet_id, urheber, art, beginn, "
-                + "beginn_genau, gesehen_bis, ende) VALUES (?, ?, ?, ?, ?, 'p_begrenzung', '2027-03-01T10:00:00Z', true, "
-                + "'2027-03-01T10:10:00Z', ?::timestamptz)", UUID.randomUUID(), a.tenant(), a.site(), geraet, urheber,
+                + "beginn_genau, gesehen_bis, ende) VALUES (?, ?, ?, ?, ?, 'p_begrenzung', '2020-03-01T10:00:00Z', true, "
+                + "'2020-03-01T10:10:00Z', ?::timestamptz)", UUID.randomUUID(), a.tenant(), a.site(), geraet, urheber,
                 ende);
     }
 
@@ -156,9 +156,9 @@ class ModulUmstellungTest {
     private void koppelbildFreigabe(Anlage a, boolean widerrufen) {
         root.update("INSERT INTO koppelbild_freigabe (tenant_id, site_id, geraet_id, platz, art, ziel, nr, band_min, "
                 + "band_max, kommando, test_at, test_urteil, test_wert, physisch_bestaetigt, freigegeben_at, widerrufen_at, "
-                + "widerrufen_grund) VALUES (?, ?, ?, 1, 'begrenzung', 'p', 1, 0, 100, 'k', '2027-03-01T10:00:00Z', "
+                + "widerrufen_grund) VALUES (?, ?, ?, 1, 'limit_pct', 'erzeugung_gesamt', 1, 0, 100, 'limit_pct', '2027-03-01T10:00:00Z', "
                 + "'angenommen', 50, true, '2027-03-01T10:00:00Z', ?::timestamptz, ?)", a.tenant(), a.site(),
-                anlagensteuerung(a), widerrufen ? "2027-03-02T10:00:00Z" : null, widerrufen ? "Anlage umgebaut" : null);
+                anlagensteuerung(a), widerrufen ? "2027-03-02T10:00:00Z" : null, widerrufen ? "zurueckgenommen" : null);
     }
 
     private void begrenzungVonHand(Anlage a, String endet) {
