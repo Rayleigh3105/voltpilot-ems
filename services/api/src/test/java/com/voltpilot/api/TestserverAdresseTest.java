@@ -8,6 +8,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.net.BindException;
 import java.net.InetSocketAddress;
 import java.net.StandardProtocolFamily;
 import java.net.URI;
@@ -24,7 +25,6 @@ import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
 import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.tomcat.autoconfigure.servlet.TomcatServletWebServerAutoConfiguration;
-import org.springframework.boot.web.server.PortInUseException;
 import org.springframework.boot.web.servlet.ServletRegistrationBean;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.context.annotation.Bean;
@@ -58,7 +58,10 @@ class TestserverAdresseTest {
                     .bannerMode(Banner.Mode.OFF)
                     .run("--server.port=" + port)));
             if (start != null) {
-                assertThat(start).hasCauseInstanceOf(PortInUseException.class);
+                // Nicht PortInUseException: Spring Boot erkennt den belegten Port nur am englischen Systemtext
+                // "in use". Unter deutscher Systemsprache heißt er "Die Adresse wird bereits verwendet", dann
+                // kommt eine WebServerException. Die BindException darunter steht in jeder Sprache da.
+                assertThat(start).hasRootCauseInstanceOf(BindException.class);
                 return;
             }
             try (ConfigurableApplicationContext laufend = server.get()) {
