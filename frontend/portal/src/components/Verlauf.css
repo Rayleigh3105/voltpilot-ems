@@ -108,7 +108,12 @@
   color: var(--vp-action, #2c5282);
   font-weight: 600;
 }
+/* ⚠ Die Beschriftung nimmt den freien Platz der Zeile: sonst stellt
+   `space-between` sie mittig zwischen Haken und Einheit, und die Liste liest
+   sich nicht mehr als Liste - am Rechner wie im Blatt am Telefon. */
 .vp-vi-label {
+  flex: 1 1 auto;
+  text-align: left;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -453,15 +458,6 @@
 .vp-verlauf-sheet .vp-verlauf-item {
   min-height: 48px;
   border-radius: 12px;
-}
-
-/* ⚠ In der schmalen Rail lässt `space-between` die Beschriftung zwischen
-   Haken und Einheit stehen; über die volle Telefonbreite driftet sie in die
-   Mitte und die Liste liest sich nicht mehr als Liste. Im Blatt nimmt die
-   Beschriftung deshalb den freien Platz — die Rail bleibt unberührt. */
-.vp-verlauf-sheet .vp-verlauf-item .vp-vi-label {
-  flex: 1 1 auto;
-  text-align: left;
 }
 
 /* ⚠ Die 44 px gehören dem EINGABEFELD, nicht seinem Rahmen: der Rahmen ist ein
