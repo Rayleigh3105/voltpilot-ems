@@ -474,7 +474,10 @@ export const WERTART_TEXTE: Record<string, WertartTexte> = {
         zustaende: ['nicht_erreichbar'],
       },
       titel: 'Wallbox meldet sich nicht',
-      lage: 'Ihre Wallbox meldet sich seit {beginn} nicht bei der Box.',
+      lage: [
+        'Seit {beginn}: {satz}',
+        'Ihre Wallbox meldet sich seit {beginn} nicht bei der Box.',
+      ],
       ursache: 'Meist hat die Wallbox keinen Strom oder ihre Netzwerkverbindung ist unterbrochen.',
       was_tun: 'Prüfen Sie, ob die Wallbox eingeschaltet ist und ihre Sicherung nicht ausgelöst hat.',
       push: 'Seit {beginn} keine Verbindung zur Wallbox.',
