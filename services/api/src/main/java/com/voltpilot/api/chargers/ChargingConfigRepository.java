@@ -196,6 +196,34 @@ public class ChargingConfigRepository {
                 Timestamp.from(Instant.now()), actor, siteId, chargePointId) > 0;
     }
 
+    /**
+     * Die Einstellungen der Wallbox {@code alt} gehen auf die Kennung {@code neu} über (Priorität, Rang,
+     * „Sonne + Speicher“) und {@code neu} merkt sich die Komponente, die sie übernimmt. Die Allowlist-Zeile
+     * von {@code neu} muss schon stehen.
+     */
+    @Transactional
+    public void kennungUebernehmen(UUID siteId, String alt, String neu, UUID entityId) {
+        jdbc.update("UPDATE site_charge_point_allowlist SET uebernimmt_entity_id = ?, storage_release = "
+                + "COALESCE((SELECT o.storage_release FROM site_charge_point_allowlist o WHERE o.site_id = ? "
+                + "AND o.charge_point_id = ?), storage_release) WHERE site_id = ? AND charge_point_id = ?",
+                entityId, siteId, alt, siteId, neu);
+        jdbc.update("UPDATE site_charge_point_priority SET charge_point_id = ? WHERE site_id = ? "
+                + "AND charge_point_id = ? AND NOT EXISTS (SELECT 1 FROM site_charge_point_priority p "
+                + "WHERE p.site_id = ? AND p.charge_point_id = ?)", neu, siteId, alt, siteId, neu);
+        jdbc.update("UPDATE site_charge_point_rank SET charge_point_id = ? WHERE site_id = ? "
+                + "AND charge_point_id = ? AND NOT EXISTS (SELECT 1 FROM site_charge_point_rank p "
+                + "WHERE p.site_id = ? AND p.charge_point_id = ?)", neu, siteId, alt, siteId, neu);
+        jdbc.update("DELETE FROM site_charge_point_priority WHERE site_id = ? AND charge_point_id = ?", siteId, alt);
+        jdbc.update("DELETE FROM site_charge_point_rank WHERE site_id = ? AND charge_point_id = ?", siteId, alt);
+    }
+
+    /** Die Komponente, die diese Kennung von einer anderen Wallbox übernimmt; leer = keine Übernahme. */
+    public java.util.Optional<UUID> uebernimmtKomponente(UUID siteId, String chargePointId) {
+        return jdbc.query("SELECT uebernimmt_entity_id FROM site_charge_point_allowlist WHERE site_id = ? "
+                + "AND charge_point_id = ? AND removed_at IS NULL AND uebernimmt_entity_id IS NOT NULL",
+                (rs, n) -> rs.getObject(1, UUID.class), siteId, chargePointId).stream().findFirst();
+    }
+
     /** Was ein Grabstein von seiner Wallbox weiss: Hersteller, Seriennummer und ihre Verdrahtung (JSON). */
     public record VerdrahtungsMerker(String chargePointId, String vendor, String serial, String wiring) {}
 

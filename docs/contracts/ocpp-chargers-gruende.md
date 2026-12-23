@@ -59,5 +59,5 @@ Kein Grund steht bei einer anderen Bahn (`sonne_zuerst`, `schnell`), bei ausreic
 | Seite | Regel | Ort |
 |---|---|---|
 | Box (schreibt) | `note_code` aus dem Fehler der Einrichtung (`csms.errCode`); `need_kw` aus `lastmgmt.Allocation.StartKw`, ab Einstecken aus `agent.ocppPreparingNeed` | `edge-app/core/internal/csms/control_policy.go`, `agent/ocpp.go`, `agent/ocpp_heartbeat.go` |
-| API (liest) | Unbekannte Felder werden überlesen; Speichern und Ausliefern von `note_code`/`need_kw` folgt in Teil `p-api-daten` | `ChargerStatusListener` |
+| API (liest) | `ChargerStatusListener` speichert `note_code` (`device_charge_point.note_code`, nur neben `note`, Form `[a-z][a-z0-9_]*`) und `need_kw` (`device_charge_connector.need_kw`, nur neben `kein_ueberschuss`, nie negativ); `GET /sites/{id}/chargers` liefert `noteCode` und `connectors[].needKw` | `ChargerStatusListener`, `DeviceChargerStatusRepository` |
 | Portal | liest nach `p-api-daten` nur die Wörter | – |

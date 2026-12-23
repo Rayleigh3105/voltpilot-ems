@@ -835,6 +835,8 @@ class RechtMatrixApiTest {
         z.add(new Zeile("ladepunkt.anbinden", HttpMethod.POST, s1 + "/charging-config/charge-points", einrichten));
         z.add(new Zeile("ladepunkt.anbinden", HttpMethod.DELETE, s1 + "/charging-config/charge-points/cp-1",
                 einrichten));
+        z.add(new Zeile("ladepunkt.anbinden", HttpMethod.POST, s1 + "/charging-config/charge-points/cp-1/take-over",
+                einrichten));
         z.add(new Zeile("schalttest.durchfuehren", HttpMethod.POST, s1 + "/components/custom/{FREMD}/switch-test",
                 einrichten));
         z.add(new Zeile("schalttest.durchfuehren", HttpMethod.POST,

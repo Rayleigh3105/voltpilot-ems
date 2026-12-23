@@ -102,11 +102,11 @@ class DeviceChargerStatusRepositoryRaceTest {
 
     private static ConnectorRow connector(int id, String status) {
         return new ConnectorRow(id, status, false, null, null, null, null, null, null, null, null, null,
-                null, null, null, null, false, null);
+                null, null, null, null, false, null, null);
     }
 
     private static ChargePointRow point(String id, String label, ConnectorRow... connectors) {
-        return new ChargePointRow(id, label, false, true, null, null, null, null, true, null, null, null, null,
+        return new ChargePointRow(id, label, false, true, null, null, null, null, true, null, null, null, null, null,
                 List.of(connectors));
     }
 
@@ -235,14 +235,14 @@ class DeviceChargerStatusRepositoryRaceTest {
                         "storage_release_kw", "storage_release_floor_soc_pct", "storage_release_soc_pct",
                         "storage_release_mode", "storage_release_note", "ocpp_control_status"),
                 "device_charge_point", List.of("device_id", "charge_point_id", "tenant_id", "site_id",
-                        "label", "priority", "connected", "vendor", "model", "firmware", "ready", "note",
+                        "label", "priority", "connected", "vendor", "model", "firmware", "ready", "note", "note_code",
                         "last_seen", "connection", "entity_id", "reported_at", "applied_source",
                         "applied_min_kw", "applied_storage_release", "serial"),
                 "device_charge_connector", List.of("device_id", "charge_point_id", "connector_id",
                         "tenant_id", "site_id", "status", "charging", "allocated_kw", "reason",
                         "reason_text", "next_turn", "power_kw", "energy_kwh", "soc_pct", "command_status",
                         "readback", "readback_note", "session_since", "session_kwh", "metered_at", "boost",
-                        "tag_ref", "reported_at"));
+                        "tag_ref", "reported_at", "need_kw"));
         bekannt.forEach((table, spalten) -> assertThat(root.queryForList(
                 "SELECT column_name FROM information_schema.columns WHERE table_name = ?", String.class,
                 table)).as(table).containsExactlyInAnyOrderElementsOf(spalten));

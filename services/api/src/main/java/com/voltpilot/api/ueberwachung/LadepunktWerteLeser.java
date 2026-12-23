@@ -12,6 +12,7 @@ import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeParseException;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.springframework.stereotype.Component;
 
@@ -85,7 +86,7 @@ public class LadepunktWerteLeser implements WerteLeser {
             return Lesung.unbekannt();
         }
         return switch (feld) {
-            case FELD_WALLBOX_MELDET_SICH_NICHT -> wallboxMeldetSichNicht(stationen, jetzt);
+            case FELD_WALLBOX_MELDET_SICH_NICHT -> wallboxMeldetSichNicht(bezug.id(), stationen, jetzt);
             case FELD_AUTO_ANGESTECKT -> autoAngesteckt(stationen);
             case FELD_LADUNG_FERTIG -> ladungFertig(stationen);
             case FELD_ZIEL_WIRD_KNAPP -> zielWirdKnapp(bezug.id(), stationen, jetzt);
@@ -93,20 +94,86 @@ public class LadepunktWerteLeser implements WerteLeser {
         };
     }
 
-    /** Mindestens eine Säule ohne frisches Lebenszeichen - dieselbe Toleranz wie {@code box.erreichbar}. */
-    private Lesung wallboxMeldetSichNicht(List<OcppDto.Station> stationen, Instant jetzt) {
-        Instant schlechtester = null;
+    /**
+     * Jede Wallbox für sich (VOE-261): ein Urteil über die, die sich schon einmal an dieser Anlage meldete - an
+     * irgendeiner Box oder unter einer anderen Kennung. Eine Wallbox, die sich nirgends je meldete, bleibt
+     * unbekannt und schweigt die anderen nicht mehr; ist keine einzige urteilbar, ist das Ganze unbekannt.
+     * Der schlechteste Fall gewinnt, dieselbe Toleranz wie {@code box.erreichbar}.
+     */
+    private Lesung wallboxMeldetSichNicht(UUID anlageId, List<OcppDto.Station> stationen, Instant jetzt) {
+        Map<String, OcppRepository.LetzterKontakt> kontakte = ocpp.letzteKontakte(anlageId);
+        Map<String, String> namen = namen(anlageId);
+        OcppDto.Station schlechtesteStation = null;
+        OcppRepository.LetzterKontakt schlechtester = null;
+        int ausgefallen = 0;
         for (OcppDto.Station s : stationen) {
-            if (s.lastSeen() == null) {
-                return Lesung.unbekannt(); // wartet auf die erste Meldung - nicht "nicht erreichbar"
+            OcppRepository.LetzterKontakt k = kontakte.get(s.chargePointId());
+            OcppRepository.LetzterKontakt eigener = s.lastSeen() == null ? null
+                    : new OcppRepository.LetzterKontakt(s.lastSeen(), s.deviceId(), null);
+            OcppRepository.LetzterKontakt juengster = k == null ? eigener
+                    : eigener == null || k.am().isAfter(eigener.am()) ? k : eigener;
+            if (juengster == null) {
+                continue; // nirgends je gesehen: unbekannt, nicht „nicht erreichbar“
             }
-            if (schlechtester == null || s.lastSeen().isBefore(schlechtester)) {
-                schlechtester = s.lastSeen();
+            Instant am = juengster.am();
+            if (jetzt.getEpochSecond() - am.getEpochSecond()
+                    > com.voltpilot.api.uems.ZustandAbleitung.TOLERANZ_MINDESTENS_S) {
+                ausgefallen++;
+            }
+            if (schlechtester == null || am.isBefore(schlechtester.am())) {
+                schlechtester = juengster;
+                schlechtesteStation = s;
             }
         }
-        boolean erreichbar = jetzt.getEpochSecond() - schlechtester.getEpochSecond()
-                <= com.voltpilot.api.uems.ZustandAbleitung.TOLERANZ_MINDESTENS_S;
-        return Lesung.zustand(erreichbar ? ERREICHBAR : NICHT_ERREICHBAR, schlechtester);
+        if (schlechtester == null) {
+            return Lesung.unbekannt();
+        }
+        boolean erreichbar = ausgefallen == 0;
+        if (erreichbar) {
+            return Lesung.zustand(ERREICHBAR, schlechtester.am());
+        }
+        String name = namen.getOrDefault(schlechtesteStation.chargePointId(),
+                "Wallbox " + schlechtesteStation.chargePointId());
+        return Lesung.zustand(NICHT_ERREICHBAR, schlechtester.am(), satz(name, schlechtester, ausgefallen - 1));
+    }
+
+    /** Der Satz der Meldung: die Wallbox beim Namen und die Ursache; nach einem Boxtausch die Anweisung dazu. */
+    static String satz(String name, OcppRepository.LetzterKontakt kontakt, int weitere) {
+        ZoneId zone = HistoryRange.ZONE;
+        String satz;
+        if (kontakt.boxTauschAm() != null) {
+            satz = name + " kennt die neue Box noch nicht: Sie hat sich zuletzt bei der alten Box gemeldet, die am "
+                    + TAG.format(kontakt.boxTauschAm().atZone(zone)) + " getauscht wurde. Tragen Sie in der Wallbox "
+                    + "die Adresse der neuen Box ein.";
+        } else {
+            satz = name + " hat sich zuletzt am " + ZEIT.format(kontakt.am().atZone(zone)) + " gemeldet. Prüfen Sie, "
+                    + "ob die Wallbox Strom hat und mit dem Netzwerk verbunden ist.";
+        }
+        if (weitere > 0) {
+            satz += weitere == 1 ? " Eine weitere Wallbox meldet sich ebenfalls nicht."
+                    : " " + weitere + " weitere Wallboxen melden sich ebenfalls nicht.";
+        }
+        return satz;
+    }
+
+    private static final java.time.format.DateTimeFormatter TAG =
+            java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy", java.util.Locale.GERMANY);
+    private static final java.time.format.DateTimeFormatter ZEIT =
+            java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy 'um' HH:mm 'Uhr'", java.util.Locale.GERMANY);
+
+    /** Die Namen, die die Kundin den Wallboxen gab (dieselbe Quelle wie die Verbraucher-Liste). */
+    private Map<String, String> namen(UUID anlageId) {
+        Map<String, String> out = new java.util.HashMap<>();
+        VerbraucherDto v = verbraucher.forSite(anlageId);
+        if (v == null || v.verbraucher() == null) {
+            return out;
+        }
+        for (VerbraucherDto.Eintrag e : v.verbraucher()) {
+            if (e.chargePointId() != null && e.name() != null && !e.name().isBlank()) {
+                out.putIfAbsent(e.chargePointId(), e.name());
+            }
+        }
+        return out;
     }
 
     private Lesung autoAngesteckt(List<OcppDto.Station> stationen) {

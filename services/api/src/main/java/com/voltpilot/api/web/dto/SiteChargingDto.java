@@ -123,7 +123,38 @@ public record SiteChargingDto(ChargingBudgetDto budget, List<ChargePointDto> cha
              */
             QuellenEcho.Echo quelle,
             Boolean quelleUebernommen,
-            List<ChargeConnectorDto> connectors) {}
+            List<ChargeConnectorDto> connectors,
+            /*
+             * noteCode = das Maschinenwort neben note (ocpp-chargers-gruende.md,
+             * z. B. verdrahtung_fehlt); null = eine aeltere Box oder kein Satz.
+             * Das Portal liest nur das Wort, nie den Satz.
+             */
+            String noteCode,
+            /*
+             * rejected = die Kennungen, die an der Box dieser Wallbox gerade
+             * anklopfen (Herzschlag, 24 h). ⚠ DREIWERTIG: null = unbekannt
+             * (aeltere Box, Herzschlag zu alt, api neu gestartet), eine leere
+             * Liste = es klopft niemand an.
+             */
+            List<KlopftAnDto> rejected,
+            /*
+             * lastContactAt / lastContactDeviceId = der letzte Kontakt dieser
+             * Wallbox ueber ALLE Kennungen (Uebernahme) und Boxen der Anlage
+             * und die Box, der sie sich zuletzt meldete; null = nie gesehen.
+             * boxSwapAt = wann diese Box ausgebaut wurde, wenn das nach diesem
+             * Kontakt war - die Wallbox kennt dann die neue Box nicht.
+             */
+            Instant lastContactAt, UUID lastContactDeviceId, Instant boxSwapAt) {
+
+        public ChargePointDto withRejected(List<KlopftAnDto> abgewiesen) {
+            return new ChargePointDto(deviceId, chargePointId, label, priority, connected, vendor, model, firmware,
+                    ready, note, lastSeen, connection, entityId, reportedAt, quelle, quelleUebernommen, connectors,
+                    noteCode, abgewiesen, lastContactAt, lastContactDeviceId, boxSwapAt);
+        }
+    }
+
+    /** Eine Kennung, die an der Box anklopft und abgewiesen wurde ({@code ocpp-klopft-an.md}). */
+    public record KlopftAnDto(String id, Instant firstSeen, Instant lastSeen, int attempts) {}
 
     /** Ein Stecker: ein Fahrzeug, ein Anspruch auf das Budget. */
     public record ChargeConnectorDto(int connectorId, String status, boolean charging,
@@ -169,5 +200,8 @@ public record SiteChargingDto(ChargingBudgetDto budget, List<ChargePointDto> cha
              * null = kein Ladevorgang, eine Saeule ohne Karte, oder ein
              * aelterer Box-Stand - nie eine erfundene Karte.
              */
-            String tagRef) {}
+            String tagRef,
+            // needKw = Ueberschuss, ab dem "Nur Sonnenstrom" starten darf; nur neben reason
+            // "kein_ueberschuss", null = nicht gemeldet (nie 0).
+            Double needKw) {}
 }

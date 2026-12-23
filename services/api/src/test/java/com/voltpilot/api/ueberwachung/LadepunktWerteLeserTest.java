@@ -95,6 +95,25 @@ class LadepunktWerteLeserTest {
         assertThat(l.bekannt()).isFalse();
     }
 
+    @Test
+    void eineNieGeseheneWallboxSchweigtDieAnderenNicht() {
+        // VOE-261: früher gab jedes lastSeen null die ganze Anlage als unbekannt zurück.
+        when(ocpp.stations(ANLAGE)).thenReturn(List.of(
+                station("CP-1", JETZT.minusSeconds(60)), station("CP-NEU", null)));
+        WerteLeser.Lesung l = leser.lese(katalog.eintrag("ladepunkt.wallbox_meldet_sich_nicht"), WerteLeser.Bezug.anlage(ANLAGE), JETZT);
+        assertThat(l.zustandswort()).isEqualTo(LadepunktWerteLeser.ERREICHBAR);
+    }
+
+    @Test
+    void eineStummeWallboxMitFrueherenKontaktenFeuertAuchNebenEinerNieGesehenen() {
+        when(ocpp.stations(ANLAGE)).thenReturn(List.of(station("CP-ALT", null), station("CP-NEU", null)));
+        when(ocpp.letzteKontakte(ANLAGE)).thenReturn(java.util.Map.of("CP-ALT",
+                new OcppRepository.LetzterKontakt(JETZT.minus(java.time.Duration.ofHours(3)), UUID.randomUUID(), null)));
+        WerteLeser.Lesung l = leser.lese(katalog.eintrag("ladepunkt.wallbox_meldet_sich_nicht"), WerteLeser.Bezug.anlage(ANLAGE), JETZT);
+        assertThat(l.zustandswort()).isEqualTo(LadepunktWerteLeser.NICHT_ERREICHBAR);
+        assertThat(l.text()).startsWith("Wallbox CP-ALT hat sich zuletzt am 15.07.2026 um 17:00 Uhr gemeldet").doesNotContain("CP-NEU");
+    }
+
     // --- auto_angesteckt -------------------------------------------------------------------------
 
     @Test

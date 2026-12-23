@@ -1,6 +1,13 @@
 package com.voltpilot.api.web;
 
+import com.voltpilot.api.geraetesuche.KlopftAn;
+import com.voltpilot.api.geraetesuche.KlopftAnSpeicher;
 import com.voltpilot.api.repo.DeviceChargerStatusRepository;
+import com.voltpilot.api.tenant.TenantContext;
+import java.time.Instant;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import com.voltpilot.api.zugriff.Geltungsbereich;
 import com.voltpilot.api.web.dto.SiteChargingDto;
 import java.util.UUID;
@@ -37,14 +44,36 @@ public class SiteChargerController {
     private final Geltungsbereich geltungsbereich;
     private final DeviceChargerStatusRepository chargers;
 
-    public SiteChargerController(Geltungsbereich geltungsbereich, DeviceChargerStatusRepository chargers) {
+    private final KlopftAnSpeicher klopftAn;
+
+    public SiteChargerController(Geltungsbereich geltungsbereich, DeviceChargerStatusRepository chargers,
+            KlopftAnSpeicher klopftAn) {
         this.geltungsbereich = geltungsbereich;
         this.chargers = chargers;
+        this.klopftAn = klopftAn;
     }
 
     @GetMapping("/chargers")
     public SiteChargingDto chargers(@PathVariable UUID siteId) {
         geltungsbereich.requireSite(siteId);
-        return chargers.forSite(siteId);
+        SiteChargingDto sicht = chargers.forSite(siteId);
+        UUID tenantId = TenantContext.get();
+        Instant jetzt = Instant.now();
+        // Je Box einmal gelesen; null (unbekannt) bleibt null, nie „niemand klopft an“.
+        Map<UUID, List<SiteChargingDto.KlopftAnDto>> jeBox = new HashMap<>();
+        List<SiteChargingDto.ChargePointDto> punkte = sicht.chargers().stream().map(p -> {
+            if (p.deviceId() == null) {
+                return p;
+            }
+            return p.withRejected(jeBox.computeIfAbsent(p.deviceId(), box -> abgewiesen(tenantId, box, jetzt)));
+        }).toList();
+        return new SiteChargingDto(sicht.budget(), punkte, sicht.budgets());
+    }
+
+    private List<SiteChargingDto.KlopftAnDto> abgewiesen(UUID tenantId, UUID box, Instant jetzt) {
+        List<KlopftAn.Eintrag> eintraege = klopftAn.lesen(tenantId, box, List.of(), jetzt);
+        return eintraege == null ? null : eintraege.stream()
+                .map(e -> new SiteChargingDto.KlopftAnDto(e.chargePointId(), e.zuerst(), e.zuletzt(), e.versuche()))
+                .toList();
     }
 }

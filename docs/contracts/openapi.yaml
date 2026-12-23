@@ -3093,6 +3093,41 @@ paths:
         "400": { description: Unbekannte Quelle, unplausible Mindestleistung oder ein leerer Rumpf (deutscher Grund im Körper). }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { description: Anlage unbekannt, oder diese Kennung ist hier nicht eingetragen. }
+  /api/v1/sites/{siteId}/charging-config/charge-points/{chargePointId}/take-over:
+    post:
+      tags: [sites]
+      summary: „Ja, übernehmen“ - eine anklopfende Kennung ist diese vorhandene Wallbox (VOE-261).
+      description: >
+        Verknüpft eine Kennung, die gerade an einer Box der Anlage anklopft
+        (`ladesaeulenKlopfenAn`, `ChargePoint.rejected`), mit der vorhandenen
+        Wallbox `chargePointId`. Die Wallbox behält Komponente (Name, Verlauf,
+        Steuerprofil), Verdrahtung und Einstellungen; die neue Kennung wird
+        zugelassen, die alte zurückgenommen. Beim ersten Melden der neuen Kennung
+        entsteht keine neue Komponente. Nur eine Kennung, die JETZT anklopft
+        (sonst 409). Mandant und Anlage kommen aus dem Anmeldekontext. Recht
+        `ladepunkt.anbinden`; eine fremde Anlage ist 404.
+      parameters:
+        - { name: siteId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: chargePointId, in: path, required: true, schema: { type: string, maxLength: 64 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [knockingId]
+              properties:
+                knockingId: { type: string, maxLength: 64 }
+      responses:
+        "200":
+          description: Die gespeicherte Konfiguration inklusive der Allowlist.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ChargingConfig" }
+        "400": { description: Kennungsform ungültig oder dieselbe Kennung. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { description: Anlage unbekannt, oder die Wallbox ist hier nicht eingetragen. }
+        "409": { description: Die Kennung klopft gerade nicht an, oder ist schon eingetragen. }
   /api/v1/sites/{siteId}/charging-config/charge-points/{chargePointId}/wiring:
     put:
       tags: [sites]
@@ -31644,6 +31679,21 @@ components:
         connectors:
           type: array
           items: { $ref: "#/components/schemas/ChargeConnector" }
+        noteCode: { type: string, nullable: true, description: "Das Maschinenwort neben note (ocpp-chargers-gruende.md), z. B. verdrahtung_fehlt. null = eine ältere Box oder kein Satz. Das Portal liest nur das Wort." }
+        rejected:
+          type: array
+          nullable: true
+          description: "Die Kennungen, die an der Box dieser Wallbox gerade anklopfen (Herzschlag, 24 h, höchstens 16; ocpp-klopft-an.md). null = unbekannt (ältere Box, Herzschlag zu alt, API neu gestartet) - nie „niemand klopft an“; [] = es klopft niemand an."
+          items:
+            type: object
+            properties:
+              id: { type: string }
+              firstSeen: { type: string, format: date-time }
+              lastSeen: { type: string, format: date-time }
+              attempts: { type: integer }
+        lastContactAt: { type: string, format: date-time, nullable: true, description: "Der letzte Kontakt dieser Wallbox über alle Kennungen (nach „Ja, übernehmen“) und alle Boxen der Anlage, auch ausgebaute. null = nie gesehen." }
+        lastContactDeviceId: { type: string, format: uuid, nullable: true, description: "Die Box, der sie sich zuletzt meldete." }
+        boxSwapAt: { type: string, format: date-time, nullable: true, description: "Wann diese Box ausgebaut wurde, wenn das nach dem letzten Kontakt war: die Wallbox kennt die neue Box noch nicht." }
     ChargeConnector:
       type: object
       description: >
@@ -31666,6 +31716,7 @@ components:
         readbackNote: { type: string, nullable: true }
         sessionSince: { type: string, format: date-time, nullable: true }
         sessionKwh: { type: number, nullable: true, description: "Die Bilanz DIESES Ladevorgangs (Cockpit Phase 1 / E2). energyKwh daneben ist ein KUMULATIVES Register - was in der laufenden Sitzung geflossen ist, weiss nur die Box (nur sie kennt den Registerstand bei StartTransaction). null = kein Ladevorgang / kein Register / ein rueckwaerts gesprungenes Register, nie eine erfundene 0." }
+        needKw: { type: number, nullable: true, description: "Der Überschuss, ab dem „Nur Sonnenstrom“ diesen Stecker starten darf (ocpp-chargers-gruende.md). Nur neben reason kein_ueberschuss; null = nicht gemeldet, nie 0." }
         meteredAt: { type: string, format: date-time, nullable: true, description: "Wann die Saeule zuletzt MeterValues gemeldet hat - das ALTER von powerKw/energyKwh/socPct. null = nie gemessen bzw. ein aelterer Edge-Stand; die Flaeche darf die Werte dann NICHT als aktuell ausgeben." }
     SupplyPrice:
       type: object

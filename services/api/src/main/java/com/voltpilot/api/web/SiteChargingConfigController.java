@@ -189,6 +189,21 @@ public class SiteChargingConfigController {
                 caller == null ? "unbekannt" : caller.getSubject());
     }
 
+    /** Der Rumpf von „Ja, übernehmen“: die Kennung, die anklopft und diese Wallbox ist. */
+    public record TakeOverRequest(@NotBlank @Size(max = 64) String knockingId) {}
+
+    /**
+     * „Ja, übernehmen“: verknüpft eine anklopfende Kennung mit einer vorhandenen Wallbox. Die Wallbox behält
+     * Komponente, Verlauf, Verdrahtung und Einstellungen; ihre alte Kennung wird zurückgenommen.
+     */
+    @PostMapping("/charging-config/charge-points/{chargePointId}/take-over")
+    @Recht(value = "ladepunkt.anbinden", ziel = RechtZiel.ANLAGE)
+    public ChargingConfigDto takeOver(@PathVariable UUID siteId, @PathVariable String chargePointId,
+            @Valid @RequestBody TakeOverRequest req, @AuthenticationPrincipal Jwt caller) {
+        return service.kennungUebernehmen(siteId, chargePointId, req.knockingId(),
+                caller == null ? "unbekannt" : caller.getSubject());
+    }
+
     /**
      * Trägt die Verdrahtung einer eingetragenen Säule ein oder ändert sie - das Ziel des Links aus der
      * Fehlermeldung {@code verdrahtung_fehlt}. Ein Leerer Rumpf nimmt den Vorschlag aus der Nennleistung.

@@ -57,7 +57,7 @@ public class DeviceChargerStatusRepository {
     /** Eine gemeldete Ladesäule. */
     public record ChargePointRow(String chargePointId, String label, boolean priority,
             boolean connected, String vendor, String model, String firmware, String serial, boolean ready,
-            String note, Instant lastSeen,
+            String note, String noteCode, Instant lastSeen,
             /*
              * connection = WO die Saeule laut BOX haengt ("haus"/"eigen",
              * Cockpit Phase 1 / C1). null = eine aeltere Box meldet es nicht -
@@ -82,7 +82,9 @@ public class DeviceChargerStatusRepository {
              * tagRef = das PSEUDONYM der Ladekarte dieses Ladevorgangs (P7).
              * null = kein Ladevorgang, keine Karte, oder ein aelterer Box-Stand.
              */
-            String tagRef) {}
+            String tagRef,
+            // needKw: nur neben reason "kein_ueberschuss"; null = nicht gemeldet, nie 0.
+            Double needKw) {}
 
     /**
      * The row {@code s} was reported by a box that takes part in operation (UEMS AP-07 IP-11): not
@@ -205,15 +207,15 @@ public class DeviceChargerStatusRepository {
             jdbc.update(
                     "INSERT INTO device_charge_point (device_id, charge_point_id, tenant_id, "
                             + "site_id, label, priority, connected, vendor, model, firmware, "
-                            + "ready, note, last_seen, connection, entity_id, reported_at, "
+                            + "ready, note, note_code, last_seen, connection, entity_id, reported_at, "
                             + "applied_source, applied_min_kw, applied_storage_release, serial) "
-                            + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) "
+                            + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) "
                             + "ON CONFLICT (device_id, charge_point_id) DO UPDATE SET "
                             + "tenant_id = EXCLUDED.tenant_id, site_id = EXCLUDED.site_id, "
                             + "label = EXCLUDED.label, priority = EXCLUDED.priority, "
                             + "connected = EXCLUDED.connected, vendor = EXCLUDED.vendor, "
                             + "model = EXCLUDED.model, firmware = EXCLUDED.firmware, "
-                            + "ready = EXCLUDED.ready, note = EXCLUDED.note, "
+                            + "ready = EXCLUDED.ready, note = EXCLUDED.note, note_code = EXCLUDED.note_code, "
                             + "last_seen = EXCLUDED.last_seen, connection = EXCLUDED.connection, "
                             + "reported_at = EXCLUDED.reported_at, "
                             + "applied_source = EXCLUDED.applied_source, "
@@ -223,7 +225,7 @@ public class DeviceChargerStatusRepository {
                             + "serial = COALESCE(EXCLUDED.serial, device_charge_point.serial) "
                             + "WHERE device_charge_point.reported_at <= EXCLUDED.reported_at",
                     deviceId, c.chargePointId(), tenantId, siteId, c.label(), c.priority(),
-                    c.connected(), c.vendor(), c.model(), c.firmware(), c.ready(), c.note(),
+                    c.connected(), c.vendor(), c.model(), c.firmware(), c.ready(), c.note(), c.noteCode(),
                     ts(c.lastSeen()), c.connection(), entityIds.get(c.chargePointId()),
                     reported,
                     c.quelle() == null ? null : c.quelle().source(),
@@ -241,9 +243,9 @@ public class DeviceChargerStatusRepository {
                                 + "allocated_kw, reason, reason_text, next_turn, power_kw, "
                                 + "energy_kwh, soc_pct, command_status, readback, readback_note, "
                                 + "session_since, session_kwh, metered_at, boost, tag_ref, "
-                                + "reported_at) "
+                                + "reported_at, need_kw) "
                                 + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, "
-                                + "?, ?, ?, ?, ?, ?, ?, ?, ?) "
+                                + "?, ?, ?, ?, ?, ?, ?, ?, ?, ?) "
                                 + "ON CONFLICT (device_id, charge_point_id, connector_id) "
                                 + "DO UPDATE SET tenant_id = EXCLUDED.tenant_id, "
                                 + "site_id = EXCLUDED.site_id, status = EXCLUDED.status, "
@@ -258,14 +260,15 @@ public class DeviceChargerStatusRepository {
                                 + "session_since = EXCLUDED.session_since, "
                                 + "session_kwh = EXCLUDED.session_kwh, "
                                 + "metered_at = EXCLUDED.metered_at, boost = EXCLUDED.boost, "
-                                + "tag_ref = EXCLUDED.tag_ref, reported_at = EXCLUDED.reported_at "
+                                + "tag_ref = EXCLUDED.tag_ref, reported_at = EXCLUDED.reported_at, "
+                                + "need_kw = EXCLUDED.need_kw "
                                 + "WHERE device_charge_connector.reported_at <= EXCLUDED.reported_at",
                         deviceId, c.chargePointId(), con.connectorId(), tenantId, siteId,
                         con.status(), con.charging(), con.allocatedKw(), con.reason(),
                         con.reasonText(), ts(con.nextTurn()), con.powerKw(), con.energyKwh(),
                         con.socPct(), con.commandStatus(), con.readback(), con.readbackNote(),
                         ts(con.sessionSince()), con.sessionKwh(), ts(con.meteredAt()),
-                        con.boost(), con.tagRef(), reported);
+                        con.boost(), con.tagRef(), reported, con.needKw());
             }
         }
         // Was der Bericht nicht (mehr) nennt, verschwindet - aber nur, was nicht jünger ist.
@@ -334,6 +337,12 @@ public class DeviceChargerStatusRepository {
                     out.put(rs.getObject("entity_id", UUID.class), rs.getString("connection"));
                 }, siteId);
         return out;
+    }
+
+    /** Bindet eine noch freie Zeile dieser Kennung (jeder Box der Anlage) an die Komponente; true = gebunden. */
+    public boolean bindFreeEntity(UUID siteId, String chargePointId, UUID entityId) {
+        return jdbc.update("UPDATE device_charge_point SET entity_id = ? WHERE site_id = ? "
+                + "AND charge_point_id = ? AND entity_id IS NULL", entityId, siteId, chargePointId) > 0;
     }
 
     /** Bindet eine Säule an die Komponente, die die Plattform für sie komponiert hat. */
@@ -423,7 +432,7 @@ public class DeviceChargerStatusRepository {
         jdbc.query("SELECT s.device_id, s.charge_point_id, s.connector_id, s.status, s.charging, "
                 + "s.allocated_kw, s.reason, s.reason_text, s.next_turn, s.power_kw, s.energy_kwh, s.soc_pct, "
                 + "s.command_status, s.readback, s.readback_note, s.session_since, s.session_kwh, "
-                + "s.metered_at, s.boost, s.tag_ref "
+                + "s.metered_at, s.boost, s.tag_ref, s.need_kw "
                 + "FROM device_charge_connector s WHERE s.site_id = ? AND " + BOX_AKTIV
                 + " ORDER BY s.device_id, s.charge_point_id, s.connector_id", rs -> {
                     byPoint.computeIfAbsent(key(rs.getObject("device_id", UUID.class),
@@ -433,12 +442,22 @@ public class DeviceChargerStatusRepository {
         jdbc.query("SELECT cp.device_id, cp.charge_point_id, "
                 + "CASE WHEN cp.entity_id IS NULL THEN cp.label ELSE mp.label END AS display_label, "
                 + "cp.priority, cp.connected, cp.vendor, cp.model, cp.firmware, cp.ready, cp.note, "
-                + "cp.last_seen, cp.connection, cp.entity_id, cp.reported_at, "
+                + "cp.last_seen, cp.connection, cp.entity_id, cp.reported_at, cp.note_code, "
+                + "kontakt.last_seen AS kontakt_am, kontakt.device_id AS kontakt_box, "
+                + "CASE WHEN kd.ausgebaut_am > kontakt.last_seen THEN kd.ausgebaut_am END AS tausch_am, "
                 + "cp.applied_source, cp.applied_min_kw, cp.applied_storage_release, "
                 + "al.source AS wunsch_source, al.min_kw AS wunsch_min_kw, "
                 + "al.storage_release AS wunsch_storage_release "
                 + "FROM device_charge_point cp "
                 + "LEFT JOIN measurement_point mp ON mp.id = cp.entity_id "
+                // Der letzte Kontakt dieser WALLBOX: dieselbe Kennung an jeder Box der Anlage (auch einer
+                // ausgebauten) oder jede Kennung derselben Komponente (nach „Ja, übernehmen“).
+                + "LEFT JOIN LATERAL (SELECT x.last_seen, x.device_id FROM device_charge_point x "
+                + "WHERE x.site_id = cp.site_id AND x.last_seen IS NOT NULL "
+                + "AND (x.charge_point_id = cp.charge_point_id "
+                + "OR (cp.entity_id IS NOT NULL AND x.entity_id = cp.entity_id)) "
+                + "ORDER BY x.last_seen DESC LIMIT 1) kontakt ON TRUE "
+                + "LEFT JOIN device kd ON kd.id = kontakt.device_id "
                 // Die WAHL je Säule (Soll) neben dem ECHO der Box (Ist) - erst der
                 // Vergleich sagt „Box hat übernommen" (QuellenEcho).
                 + "LEFT JOIN site_charge_point_allowlist al ON al.site_id = cp.site_id "
@@ -456,7 +475,11 @@ public class DeviceChargerStatusRepository {
                             rs.getObject("entity_id", UUID.class),
                             instant(rs.getTimestamp("reported_at")),
                             quelleEcho(rs), uebernommen(rs),
-                            byPoint.getOrDefault(key(deviceId, id), List.of())));
+                            byPoint.getOrDefault(key(deviceId, id), List.of()),
+                            rs.getString("note_code"), null,
+                            instant(rs.getTimestamp("kontakt_am")),
+                            rs.getObject("kontakt_box", UUID.class),
+                            instant(rs.getTimestamp("tausch_am"))));
                 }, siteId);
         List<ChargingBudgetDto> budgets = jdbc.query(
                 "SELECT s.* FROM device_charging_budget s WHERE s.site_id = ? AND " + BOX_AKTIV
@@ -498,7 +521,7 @@ public class DeviceChargerStatusRepository {
                 rs.getString("command_status"), rs.getString("readback"),
                 rs.getString("readback_note"), instant(rs.getTimestamp("session_since")),
                 dbl(rs.getObject("session_kwh")), instant(rs.getTimestamp("metered_at")),
-                rs.getBoolean("boost"), rs.getString("tag_ref"));
+                rs.getBoolean("boost"), rs.getString("tag_ref"), dbl(rs.getObject("need_kw")));
     }
 
     private static ChargingBudgetDto mapBudget(ResultSet rs, int rowNum) throws SQLException {

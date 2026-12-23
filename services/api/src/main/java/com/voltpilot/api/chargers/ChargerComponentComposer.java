@@ -66,12 +66,19 @@ public class ChargerComponentComposer {
     private final DeviceChargerStatusRepository chargerStatus;
     private final EntityRegistryService registry;
     private final ConsumerRepository consumers;
+    private volatile ChargingConfigRepository configs;
 
     public ChargerComponentComposer(DeviceChargerStatusRepository chargerStatus,
             EntityRegistryService registry, ConsumerRepository consumers) {
         this.chargerStatus = chargerStatus;
         this.registry = registry;
         this.consumers = consumers;
+    }
+
+    /** Per Setter, damit ein Deployment ohne Allowlist-Zugriff (Einzeltests) sich wie vorher verhält. */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setConfigs(ChargingConfigRepository configs) {
+        this.configs = configs;
     }
 
     /**
@@ -83,6 +90,15 @@ public class ChargerComponentComposer {
             List<UnboundCharger> open = chargerStatus.unbound(siteId);
             for (UnboundCharger c : open) {
                 if (!deviceId.equals(c.deviceId())) {
+                    continue;
+                }
+                // „Ja, übernehmen“: die neue Kennung trägt die Komponente der vorhandenen Wallbox weiter.
+                java.util.Optional<UUID> uebernommen = configs == null ? java.util.Optional.empty()
+                        : configs.uebernimmtKomponente(siteId, c.chargePointId());
+                if (uebernommen.isPresent()) {
+                    chargerStatus.bindEntity(c.deviceId(), c.chargePointId(), uebernommen.get());
+                    log.info("Ladepunkt {} der Anlage {} übernimmt die Komponente {}", c.chargePointId(), siteId,
+                            uebernommen.get());
                     continue;
                 }
                 EntityRow row = registry.createEntity(siteId, TYPE_EV_CHARGER, initialAlias(c), null,

@@ -23,6 +23,8 @@ import com.voltpilot.api.web.dto.ChargingConfigDto;
 import com.voltpilot.api.web.dto.FahrzeugDto.VehicleProfileDto;
 import java.math.BigDecimal;
 import java.time.Clock;
+import com.voltpilot.api.geraetesuche.KlopftAn;
+import com.voltpilot.api.geraetesuche.KlopftAnSpeicher;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -923,6 +925,119 @@ public class ChargingConfigService {
         push(tenantId, siteId, saved);
         return saved;
     }
+
+    /**
+     * „Ja, übernehmen“ (VOE-261): die Kennung {@code neu}, die an einer Box der Anlage anklopft, ist die
+     * vorhandene Wallbox {@code alt} unter anderem Namen. Die Wallbox behält Komponente (Name, Verlauf,
+     * Steuerprofil), Verdrahtung und Einstellungen; die Kennung {@code alt} wird zurückgenommen, {@code neu}
+     * zugelassen. Beim ersten Melden bindet der Zuhörer {@code neu} an die Komponente der alten - es entsteht
+     * keine neue Gerätekennung.
+     *
+     * <p>⚠ Nur eine Kennung, die JETZT anklopft: sonst könnte jeder Aufruf eine beliebige Kennung zulassen, und
+     * die Allowlist bliebe nicht die Allowlist. Mandant und Anlage kommen aus dem Anmeldekontext, nie aus dem Rumpf.
+     */
+    @Transactional
+    public ChargingConfigDto kennungUebernehmen(UUID siteId, String vorhandene, String klopfende, String actor) {
+        requireSite(siteId);
+        UUID tenantId = TenantContext.get();
+        String alt = vorhandene == null ? "" : vorhandene.trim();
+        String neu = klopfende == null ? "" : klopfende.trim();
+        if (!CHARGE_POINT_ID.matcher(neu).matches()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Die Ladepunkt-Kennung darf nur Buchstaben, Ziffern, Punkt, Bindestrich und Unterstrich "
+                            + "enthalten (höchstens 64 Zeichen).");
+        }
+        if (alt.equals(neu)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Die anklopfende Kennung ist schon die der Wallbox.");
+        }
+        List<ChargingConfigDto.AllowedChargePointDto> eingetragen = configs.allowlist(siteId);
+        ChargingConfigDto.AllowedChargePointDto vorhanden = eingetragen.stream()
+                .filter(c -> c.chargePointId().equals(alt)).findFirst()
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
+                        "Diese Anlage führt keine eingetragene Wallbox \"" + alt + "\"."));
+        if (eingetragen.stream().anyMatch(c -> c.chargePointId().equals(neu))) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Die Kennung \"" + neu + "\" ist schon eine eingetragene Wallbox dieser Anlage.");
+        }
+        UUID klopftAnBox = boxMitAnklopfenderKennung(siteId, tenantId, neu);
+        if (klopftAnBox == null) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Die Kennung \"" + neu + "\" klopft gerade an keiner Box dieser Anlage an. Wenn die Wallbox "
+                            + "sich neu meldet, erscheint sie wieder - dann übernehmen Sie sie.");
+        }
+        List<UUID> komponenten = chargers.entityIdsOf(siteId, alt);
+        UUID komponente = komponenten.isEmpty() ? null : komponenten.get(0);
+        configs.admitChargePoint(tenantId, siteId, neu, vorhanden.label(), vorhanden.ratedKw(),
+                vorhanden.connectors(), vorhanden.source(), vorhanden.minKw(), vorhanden.connection(), actor);
+        configs.kennungUebernehmen(siteId, alt, neu, komponente);
+        verdrahtungUmziehen(tenantId, siteId, alt, neu, actor);
+        configs.removeChargePoint(siteId, alt, actor);
+        chargers.deleteChargePoint(siteId, alt);
+        if (komponente != null) {
+            chargers.bindFreeEntity(siteId, neu, komponente);
+        }
+        ChargingConfigDto saved = configs.forSite(siteId);
+        Optional<Verteilung> jeBox = verteilung(siteId);
+        if (jeBox.isPresent()) {
+            pushJeBox(tenantId, siteId, saved, jeBox.get(), jeBox(siteId, jeBox.get(), Map.entry(klopftAnBox, neu)),
+                    Set.of(klopftAnBox));
+        } else {
+            push(tenantId, siteId, saved, List.of(klopftAnBox));
+        }
+        log.info("Wallbox {} der Anlage {} heißt jetzt {} (Komponente {})", alt, siteId, neu, komponente);
+        return saved;
+    }
+
+    private UUID boxMitAnklopfenderKennung(UUID siteId, UUID tenantId, String kennung) {
+        KlopftAnSpeicher speicher = klopftAn;
+        if (speicher == null) {
+            return null;
+        }
+        Instant jetzt = uhr.instant();
+        for (UUID box : configs.deviceIds(siteId)) {
+            List<KlopftAn.Eintrag> liste = speicher.lesen(tenantId, box, List.of(), jetzt);
+            if (liste != null && liste.stream().anyMatch(e -> e.chargePointId().equals(kennung))) {
+                return box;
+            }
+        }
+        return null;
+    }
+
+    /** Verdrahtung und Begrenzungen wechseln mit der Wallbox auf die neue Kennung; sonst bliebe sie unverdrahtet. */
+    private void verdrahtungUmziehen(UUID tenantId, UUID siteId, String alt, String neu, String actor) {
+        ocppControlAendern(tenantId, siteId, actor, doc -> {
+            List<ObjectNode> elektrik = new ArrayList<>();
+            for (JsonNode e : doc.path("electrical")) {
+                if (alt.equals(e.path("charge_point_id").asText())) {
+                    elektrik.add(((ObjectNode) e.deepCopy()).put("charge_point_id", neu));
+                }
+            }
+            List<ObjectNode> grenzen = new ArrayList<>();
+            for (JsonNode l : doc.path("limits")) {
+                if (alt.equals(l.path("charge_point_id").asText())) {
+                    grenzen.add(((ObjectNode) l.deepCopy()).put("charge_point_id", neu));
+                }
+            }
+            if (elektrik.isEmpty() && grenzen.isEmpty()) {
+                return false;
+            }
+            OcppWiring.strip(doc, alt);
+            if (!elektrik.isEmpty() && !OcppWiring.hasWiring(doc, neu)) {
+                OcppWiring.put(doc, neu, elektrik);
+            }
+            grenzen.forEach(g -> doc.withArray("limits").add(g));
+            return true;
+        });
+    }
+
+    /** Per Setter, damit Einzeltests den Dienst unverändert bauen. */
+    @Autowired(required = false)
+    void klopftAnLesen(KlopftAnSpeicher klopftAn) {
+        this.klopftAn = klopftAn;
+    }
+
+    private volatile KlopftAnSpeicher klopftAn;
 
     /**
      * Die Verdrahtung gehört zur WALLBOX, nicht zur Kennung (Audit VOE-258 S1): mit der Säule geht ihre

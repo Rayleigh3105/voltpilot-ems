@@ -250,7 +250,7 @@ public class ChargerStatusListener extends Rueckmeldeweg {
                     c.path("priority").asBoolean(false), c.path("connected").asBoolean(false),
                     textOrNull(c, "vendor"), textOrNull(c, "model"), textOrNull(c, "firmware"),
                     textOrNull(c, "serial"),
-                    c.path("ready").asBoolean(false), textOrNull(c, "note"),
+                    c.path("ready").asBoolean(false), textOrNull(c, "note"), noteCode(c),
                     optInstant(c, "last_seen"), vocabulary(c, "connection", CONNECTIONS),
                     quelleEcho(c), connectors(c.get("connectors"))));
         }
@@ -441,6 +441,19 @@ public class ChargerStatusListener extends Rueckmeldeweg {
         return port > 0 && port <= 65535 ? port : null;
     }
 
+    /** Das Maschinenwort neben dem Satz ({@code ocpp-chargers-gruende.md}); ohne Satz kein Wort, ein ungültiges Wort fällt weg. */
+    private static String noteCode(JsonNode c) {
+        String wort = textOrNull(c, "note_code");
+        return wort != null && textOrNull(c, "note") != null && wort.matches("[a-z][a-z0-9_]{0,63}") ? wort : null;
+    }
+
+    /** Der Bedarf ab dem Starten: nur neben {@code kein_ueberschuss}, nie negativ. */
+    private static Double needKw(JsonNode con) {
+        Double kw = optDouble(con, "need_kw");
+        return kw != null && !kw.isNaN() && !kw.isInfinite() && kw >= 0
+                && "kein_ueberschuss".equals(textOrNull(con, "reason")) ? kw : null;
+    }
+
     private static List<ConnectorRow> connectors(JsonNode list) {
         List<ConnectorRow> out = new ArrayList<>();
         if (list == null || !list.isArray()) {
@@ -462,7 +475,7 @@ public class ChargerStatusListener extends Rueckmeldeweg {
                     textOrNull(con, "command_status"), vocabulary(con, "readback", READBACK),
                     textOrNull(con, "readback_note"), optInstant(con, "session_since"),
                     optDouble(con, "session_kwh"), optInstant(con, "metered_at"),
-                    con.path("boost").asBoolean(false), tagRef(con)));
+                    con.path("boost").asBoolean(false), tagRef(con), needKw(con)));
         }
         return out;
     }

@@ -498,6 +498,40 @@ public class OcppRepository {
         return out;
     }
 
+    /**
+     * Der letzte Kontakt einer Wallbox, wie die Überwachung ihn braucht.
+     *
+     * @param am          wann sie sich zuletzt irgendwo an dieser Anlage meldete
+     * @param boxId       die Box, der sie sich da meldete
+     * @param boxTauschAm wann diese Box ausgebaut wurde, wenn das nach {@code am} war; sonst null
+     */
+    public record LetzterKontakt(Instant am, UUID boxId, Instant boxTauschAm) {}
+
+    /**
+     * Je Kennung der AKTUELLEN Säulen dieser Anlage der letzte Kontakt der WALLBOX: dieselbe Kennung an jeder Box
+     * der Anlage (auch einer ausgebauten) und jede Kennung derselben Komponente (nach „Ja, übernehmen“). Eine
+     * Wallbox, die sich nirgends je meldete, fehlt - sie ist unbekannt, nie „nicht erreichbar“.
+     */
+    public Map<String, LetzterKontakt> letzteKontakte(UUID siteId) {
+        Map<String, LetzterKontakt> out = new java.util.LinkedHashMap<>();
+        jdbc.query("SELECT s.charge_point_id, k.last_seen, k.device_id, "
+                + "CASE WHEN d.ausgebaut_am > k.last_seen THEN d.ausgebaut_am END AS tausch_am "
+                + "FROM ocpp_station s "
+                + "JOIN LATERAL (SELECT x.last_seen, x.device_id FROM ocpp_station x "
+                + "WHERE x.site_id = s.site_id AND x.last_seen IS NOT NULL AND (x.charge_point_id = s.charge_point_id "
+                + "OR x.charge_point_id IN (SELECT c2.charge_point_id FROM device_charge_point c1 "
+                + "JOIN device_charge_point c2 ON c2.site_id = c1.site_id AND c2.entity_id = c1.entity_id "
+                + "WHERE c1.site_id = s.site_id AND c1.charge_point_id = s.charge_point_id "
+                + "AND c1.entity_id IS NOT NULL)) ORDER BY x.last_seen DESC LIMIT 1) k ON TRUE "
+                + "LEFT JOIN device d ON d.id = k.device_id "
+                + "WHERE s.site_id = ? AND " + BOX_AKTIV, rs -> {
+                    out.merge(rs.getString("charge_point_id"), new LetzterKontakt(instant(rs, "last_seen"),
+                            rs.getObject("device_id", UUID.class), instant(rs, "tausch_am")),
+                            (a, b) -> a.am().isAfter(b.am()) ? a : b);
+                }, siteId);
+        return out;
+    }
+
     private OcppDto.Station station(ResultSet rs, UUID siteId) throws SQLException {
         UUID deviceId = UUID.fromString(rs.getString("device_id"));
         String cp = rs.getString("charge_point_id");
