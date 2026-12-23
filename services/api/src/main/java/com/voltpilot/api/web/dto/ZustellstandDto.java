@@ -19,7 +19,21 @@ import java.util.List;
  * ({@code am}: gesendet um, wartet bis, sonst eingereiht um) und die Zahl der Versuche ({@code versuche > 0} bei
  * {@code wartet} heißt: ein Versuch scheiterte, der nächste folgt). Keine Zeile heißt: an diese Person ging nichts.
  */
-public record ZustellstandDto(String meldungId, String still, String stillDurch, List<Weg> wege) {
+public record ZustellstandDto(String meldungId, String still, String stillDurch, List<Weg> wege,
+        List<Empfaenger> empfaenger) {
+
+    public ZustellstandDto(String meldungId, String still, String stillDurch, List<Weg> wege) {
+        this(meldungId, still, stillDurch, wege, List.of());
+    }
+
+    /**
+     * Der Beleg je Empfänger (Meldungen verlässlich): wer die Meldung bekam und auf welchem Weg wann.
+     * {@code art}: {@code person}, {@code vertretung} (bekam sie, weil niemand sie sah), {@code installateur}
+     * (gewählt, mit Anzeigenamen) oder {@code extern} (freie Adresse - ohne Namen: {@code name} ist dann
+     * {@code null}, eine Adresse steht nie in der Antwort). {@code ich}: die Zeile der fragenden Person.
+     * Die Wege tragen dieselben Zustände wie {@link Weg}.
+     */
+    public record Empfaenger(String name, String art, boolean ich, List<Weg> wege) {}
 
     public record Weg(String weg, String anlass, String zustand, String grund, Instant am, int versuche) {}
 

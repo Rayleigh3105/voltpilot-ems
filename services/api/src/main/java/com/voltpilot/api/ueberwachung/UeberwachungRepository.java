@@ -768,6 +768,63 @@ public class UeberwachungRepository {
         return Boolean.TRUE.equals(b);
     }
 
+    /** Vertretung und Frist einer Überwachung (Spalten {@code vertretung}, {@code vertretung_nach_s}). */
+    public record VertretungZeile(JsonNode vertretung, int nachS) {
+        public boolean gesetzt() {
+            return vertretung != null && vertretung.isArray() && !vertretung.isEmpty();
+        }
+    }
+
+    public Optional<VertretungZeile> vertretung(UUID ueberwachungId) {
+        return jdbc.query("SELECT vertretung::text AS v, vertretung_nach_s FROM ueberwachung "
+                + "WHERE id = ? AND geloescht_am IS NULL", UeberwachungRepository::vertretungZeile, ueberwachungId)
+                .stream().findFirst();
+    }
+
+    /** Vertretung und Frist aller nicht gelöschten Regeln, für die Liste "Das melden wir". */
+    public java.util.Map<UUID, VertretungZeile> vertretungen() {
+        java.util.Map<UUID, VertretungZeile> je = new java.util.HashMap<>();
+        jdbc.query("SELECT id, vertretung::text AS v, vertretung_nach_s FROM ueberwachung WHERE geloescht_am IS NULL",
+                (ResultSet rs) -> {
+                    je.put(rs.getObject("id", UUID.class), vertretungZeile(rs, 0));
+                });
+        return je;
+    }
+
+    /**
+     * Setzt Vertretung und Frist, ohne eine neue Fassung zu beginnen: offene Meldungen bleiben offen
+     * (anders als {@link #aendern}) - wer die Vertretung wechselt, will keine Meldung schließen.
+     */
+    public boolean vertretungSetzen(UUID ueberwachungId, String vertretungJson, int nachS, Instant jetzt) {
+        return jdbc.update("UPDATE ueberwachung SET vertretung = ?::jsonb, vertretung_nach_s = ?, geaendert_am = ? "
+                + "WHERE id = ? AND geloescht_am IS NULL", vertretungJson, nachS, ts(jetzt), ueberwachungId) > 0;
+    }
+
+    /**
+     * Dringende Meldungen, die ihre Frist ohne "Gesehen" überschritten haben und deren Überwachung eine
+     * Vertretung kennt. Wie bei der Erinnerung nur, was auch hinausging (kein Probelauf, nicht unter der
+     * Meldung einer Box); {@code zustand = 'aktiv'} schließt gesehene und erledigte aus.
+     */
+    public List<AlarmZeile> dringendFuerVertretung(Instant jetzt) {
+        return jdbc.query("SELECT " + ALARM_SPALTEN + " FROM alarm WHERE zustand = 'aktiv' "
+                + "AND schwere = 'dringend' AND gesehen_von IS NULL AND vertretung_am IS NULL "
+                + "AND NOT probelauf AND unterdrueckt_durch IS NULL AND EXISTS ("
+                + "SELECT 1 FROM ueberwachung u WHERE u.id = alarm.ueberwachung_id AND u.geloescht_am IS NULL "
+                + "AND u.vertretung IS NOT NULL AND jsonb_array_length(u.vertretung) > 0 "
+                + "AND alarm.ausgeloest_am + u.vertretung_nach_s * interval '1 second' <= ?)",
+                UeberwachungRepository::alarmZeile, ts(jetzt));
+    }
+
+    /** {@code true} nur beim ersten Mal: die Vertretung bekommt eine Meldung höchstens einmal. */
+    public boolean vertretungVermerken(UUID alarmId, Instant jetzt) {
+        return jdbc.update("UPDATE alarm SET vertretung_am = ? WHERE id = ? AND vertretung_am IS NULL",
+                ts(jetzt), alarmId) > 0;
+    }
+
+    private static VertretungZeile vertretungZeile(ResultSet rs, int n) throws SQLException {
+        return new VertretungZeile(json(rs.getString("v")), rs.getInt("vertretung_nach_s"));
+    }
+
     public void erinnerungVermerken(UUID alarmId, Instant jetzt) {
         jdbc.update("UPDATE alarm SET erinnerungen_gesendet = erinnerungen_gesendet + 1, letzte_erinnerung_am = ? "
                 + "WHERE id = ?", ts(jetzt), alarmId);

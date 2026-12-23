@@ -945,8 +945,13 @@ public class UeberwachungsService {
      * Das ist nur Ordnung: die Sicht-Prüfung des Zustellers beim Senden bleibt die Grenze.
      */
     Set<String> empfaengerAufloesen(UeberwachungZeile regel, UUID standortDerMeldung) {
+        return empfaengerAufloesen(regel.empfaenger(), standortDerMeldung);
+    }
+
+    /** Dieselbe Auflösung für jede Liste aus {@code person}/{@code rolle}-Einträgen, z. B. die Vertretung. */
+    Set<String> empfaengerAufloesen(JsonNode liste, UUID standortDerMeldung) {
         Set<String> empfaenger = new LinkedHashSet<>();
-        for (JsonNode e : regel.empfaenger()) {
+        for (JsonNode e : liste) {
             if (e.has("person")) {
                 empfaenger.add(e.get("person").asText());
             } else if (e.has("rolle")) {

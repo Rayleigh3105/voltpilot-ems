@@ -46,7 +46,8 @@ public class RuhezeitPruefungImpl implements RuhezeitPruefung {
     @Override
     public Instant wannSenden(UUID alarmId, String empfaengerSub, String weg, String anlass, Instant jetzt) {
         boolean wiederNormal = "wieder_normal".equals(anlass);
-        if (!"ausgeloest".equals(anlass) && !"erinnerung".equals(anlass) && !wiederNormal) {
+        boolean erneut = "erinnerung".equals(anlass) || "vertretung".equals(anlass);
+        if (!"ausgeloest".equals(anlass) && !erneut && !wiederNormal) {
             return jetzt; // zusammenfassung/bestaetigung: nie gehalten
         }
         AlarmZeile alarm = ueberwachung.alarm(alarmId).orElse(null);
@@ -65,8 +66,8 @@ public class RuhezeitPruefungImpl implements RuhezeitPruefung {
             if ("erledigt".equals(alarm.zustand())) {
                 return Instant.MAX; // 3B: stale - keine verspätete Meldung für etwas Erledigtes
             }
-            if ("erinnerung".equals(anlass) && alarm.gesehenVon() != null) {
-                return Instant.MAX; // 3B: Erinnerungen enden bei "Gesehen"
+            if (erneut && alarm.gesehenVon() != null) {
+                return Instant.MAX; // 3B: Erinnerung und Vertretung enden bei "Gesehen"
             }
         }
 

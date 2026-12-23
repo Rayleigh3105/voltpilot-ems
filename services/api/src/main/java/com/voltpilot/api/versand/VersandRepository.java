@@ -310,6 +310,39 @@ public class VersandRepository implements BenachrichtigungAusgang {
     }
 
     /**
+     * Eine Zeile des Versand-Protokolls zu einer Meldung für JEDEN Empfänger: {@code empfaengerSub} ist die Kennung
+     * einer Person oder - für einen externen Empfänger ({@code extern = true}) - {@code extern:<Zeile>}. Eine Adresse
+     * steht hier nie.
+     */
+    public record ZustellungJeEmpfaenger(UUID alarmId, String empfaengerSub, boolean extern, String weg,
+            String anlass, String zustand, String grund, Instant am, int versuche) {}
+
+    /**
+     * Was mit den Meldungen {@code alarmIds} an ALLE Empfänger ging, Personen und Externe. Wie {@link #zustellungen}
+     * mit {@code alarm} verbunden, damit der Standort-Zaun entscheidet. Die Bestätigungs-Mails einer neuen Adresse
+     * ({@code quelle <> 'alarm'}, {@code alarm_extern}) gehören nicht dazu.
+     */
+    public List<ZustellungJeEmpfaenger> zustellungenAlle(List<UUID> alarmIds) {
+        if (alarmIds.isEmpty()) {
+            return List.of();
+        }
+        return jdbc.query("""
+                SELECT b.quelle_id, b.empfaenger_sub, b.quelle, b.weg, b.anlass, b.zustand, b.grund, b.versuche,
+                       CASE b.zustand WHEN 'gesendet' THEN b.gesendet_am WHEN 'wartet' THEN b.naechster_versuch
+                            ELSE b.erstellt_am END AS am
+                  FROM benachrichtigung b
+                  JOIN alarm a ON a.tenant_id = b.tenant_id AND a.id = b.quelle_id
+                 WHERE b.quelle IN ('alarm', 'alarm_extern') AND b.quelle_id = ANY (?::uuid[])
+                 ORDER BY b.erstellt_am, b.weg
+                """, (rs, n) -> new ZustellungJeEmpfaenger(rs.getObject("quelle_id", UUID.class),
+                        rs.getString("empfaenger_sub"), "alarm_extern".equals(rs.getString("quelle")),
+                        rs.getString("weg"), rs.getString("anlass"), rs.getString("zustand"), rs.getString("grund"),
+                        rs.getTimestamp("am") == null ? null : rs.getTimestamp("am").toInstant(),
+                        rs.getInt("versuche")),
+                (Object) alarmIds.stream().map(UUID::toString).toArray(String[]::new));
+    }
+
+    /**
      * Die Meldungen des Tages, die die Beruhigung bei dieser Person zurückhielt oder entfallen ließ - für die
      * Tages-Zusammenfassung (§6.5 „was dazwischen passiert, steht in der Liste und in der Zusammenfassung“).
      */

@@ -247,6 +247,9 @@ class RechtRoutenArchitekturTest {
                 + "Regel (Alerting Scheibe 6, Entscheid 11B)";
         m.put("MeldungenController#externenEmpfaengerHinzufuegen", externerEmpfaenger);
         m.put("MeldungenController#externenEmpfaengerEntfernen", externerEmpfaenger);
+        m.put("MeldungenController#vertretung", "UeberwachungAnlegenService.vertretungSetzen — IMMER "
+                + "ueberwachung.verwalten (die Vertretung bekommt Meldungen, die sie nie bestellt hat), "
+                + "RechteAbleitung.darf am Standort der Regel");
         return m;
     }
 

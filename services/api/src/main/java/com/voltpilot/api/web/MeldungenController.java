@@ -120,6 +120,7 @@ public class MeldungenController {
                         .orElse(null));
             }
         }
+        var belege = belegeJeMeldung(sub, sichtbar);
         List<ZustellstandDto> stand = alarme.stream().map(a -> {
             String still = a.probelauf() ? "probelauf" : a.unterdrueckDurch() != null ? "abhaengig"
                     : heuteSchon.contains(a.id()) ? "heute_schon" : null;
@@ -127,9 +128,68 @@ public class MeldungenController {
                     .map(z -> new ZustellstandDto.Weg(z.weg(), z.anlass(), z.zustand(), z.grund(), z.am(),
                             z.versuche()))
                     .toList();
-            return new ZustellstandDto(a.id().toString(), still, elternKennzeichen.get(a.id()), wege);
+            return new ZustellstandDto(a.id().toString(), still, elternKennzeichen.get(a.id()), wege,
+                    belege.getOrDefault(a.id(), List.of()));
         }).toList();
         return new ZustellstandDto.Liste(stand);
+    }
+
+    /**
+     * Der Beleg je Meldung, Weg und Empfänger: wer die Meldung bekam und wann. Namen aus dem Benutzerspiegel, bei
+     * einem gewählten Installateur seine Bezeichnung; eine freie Adresse bleibt namenlos ("Externe Adresse" zeigt
+     * das Portal) und eine Adresse steht nie in der Antwort. Wer die Meldung als Vertretung bekam, trägt die Art
+     * {@code vertretung} - auch, wenn sie auf anderen Wegen als Empfänger der Regel kam, steht dann eine eigene
+     * Zeile je Art, damit "Vertretung 11:05" nicht in der Zeile der Regel-Empfänger verschwindet.
+     */
+    private java.util.Map<UUID, List<ZustellstandDto.Empfaenger>> belegeJeMeldung(String sub, List<UUID> alarmIds) {
+        var alle = versand.zustellungenAlle(alarmIds);
+        var personen = alle.stream().filter(z -> !z.extern()).map(z -> z.empfaengerSub())
+                .collect(java.util.stream.Collectors.toSet());
+        var namen = repo.anzeigenamen(personen);
+        var externe = externeEmpfaenger.bezeichnungen(alle.stream().filter(z -> z.extern())
+                .map(z -> externeKennung(z.empfaengerSub())).filter(java.util.Objects::nonNull).distinct().toList());
+        java.util.Map<UUID, List<ZustellstandDto.Empfaenger>> je = new java.util.LinkedHashMap<>();
+        var nachMeldung = alle.stream().collect(java.util.stream.Collectors.groupingBy(
+                VersandRepository.ZustellungJeEmpfaenger::alarmId, java.util.LinkedHashMap::new,
+                java.util.stream.Collectors.toList()));
+        nachMeldung.forEach((alarmId, zeilen) -> {
+            var nachEmpfaenger = zeilen.stream().collect(java.util.stream.Collectors.groupingBy(
+                    z -> z.empfaengerSub() + "|" + "vertretung".equals(z.anlass()), java.util.LinkedHashMap::new,
+                    java.util.stream.Collectors.toList()));
+            List<ZustellstandDto.Empfaenger> liste = new java.util.ArrayList<>();
+            for (var gruppe : nachEmpfaenger.values()) {
+                var erste = gruppe.get(0);
+                boolean vertretung = "vertretung".equals(erste.anlass());
+                String name;
+                String art;
+                if (erste.extern()) {
+                    var b = externe.get(externeKennung(erste.empfaengerSub()));
+                    art = b != null && b.installateur() ? "installateur" : "extern";
+                    name = b == null ? null : b.name();
+                } else {
+                    art = vertretung ? "vertretung" : "person";
+                    name = namen.get(erste.empfaengerSub());
+                }
+                var wege = gruppe.stream().map(z -> new ZustellstandDto.Weg(z.weg(), z.anlass(), z.zustand(),
+                        z.grund(), z.am(), z.versuche())).toList();
+                liste.add(new ZustellstandDto.Empfaenger(name, art, !erste.extern() && erste.empfaengerSub().equals(sub),
+                        wege));
+            }
+            je.put(alarmId, liste);
+        });
+        return je;
+    }
+
+    /** {@code extern:<Zeile>} aus {@code ExterneEmpfaengerService#benachrichtigen}; {@code null}, wenn es keine ist. */
+    private static UUID externeKennung(String empfaengerSub) {
+        if (empfaengerSub == null || !empfaengerSub.startsWith("extern:")) {
+            return null;
+        }
+        try {
+            return UUID.fromString(empfaengerSub.substring("extern:".length()));
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
     }
 
     @GetMapping("/zahl")
@@ -170,11 +230,18 @@ public class MeldungenController {
     @GetMapping("/regeln")
     public UeberwachungDto.Liste regeln() {
         List<UeberwachungRepository.RegelMitSchalter> regeln = repo.alleRegeln();
+        var vertretungen = repo.vertretungen();
         var namen = repo.anzeigenamen(regeln.stream()
-                .flatMap(r -> UeberwachungAnlegenService.personen(r.regel().empfaenger()).stream())
+                .flatMap(r -> java.util.stream.Stream.concat(
+                        UeberwachungAnlegenService.personen(r.regel().empfaenger()).stream(),
+                        vertretungen.get(r.regel().id()) == null ? java.util.stream.Stream.<String>empty()
+                                : UeberwachungAnlegenService.personen(vertretungen.get(r.regel().id()).vertretung())
+                                        .stream()))
                 .collect(java.util.stream.Collectors.toSet()));
         List<UeberwachungDto> liste = regeln.stream()
-                .map(r -> UeberwachungAnlegenService.listenDto(r.regel(), r.aktiv(), namen))
+                .map(r -> UeberwachungAnlegenService.mitVertretung(
+                        UeberwachungAnlegenService.listenDto(r.regel(), r.aktiv(), namen),
+                        vertretungen.get(r.regel().id()), namen))
                 .toList();
         return new UeberwachungDto.Liste(liste);
     }
@@ -189,6 +256,17 @@ public class MeldungenController {
     @Recht(value = {"ueberwachung.eigene", "ueberwachung.verwalten"}, ziel = RechtZiel.DIENST)
     public UeberwachungDto aendern(@PathVariable UUID id, @RequestBody UeberwachungDto.Aendern anfrage) {
         return anlegen.aendern(id, anfrage, aufruferOderVerboten(), Instant.now());
+    }
+
+    /**
+     * Vertretung und Frist einer Überwachung: eine dringende Meldung, die nach der Frist niemand als gesehen markiert
+     * hat, geht einmal an die Vertretung. Recht: immer {@code ueberwachung.verwalten} - die genaue Prüfung steht in
+     * {@link UeberwachungAnlegenService#vertretungSetzen} ({@code RechtRoutenArchitekturTest.DIENST}).
+     */
+    @PutMapping("/regeln/{id}/vertretung")
+    @Recht(value = "ueberwachung.verwalten", ziel = RechtZiel.DIENST)
+    public UeberwachungDto vertretung(@PathVariable UUID id, @RequestBody UeberwachungDto.Vertretung anfrage) {
+        return anlegen.vertretungSetzen(id, anfrage, aufruferOderVerboten(), Instant.now());
     }
 
     /**
@@ -262,19 +340,39 @@ public class MeldungenController {
 
     // --------------------------------------------------------------------- Externe Empfänger (Alerting Scheibe 6, Entscheid 11B)
 
-    public record ExterneEmpfaengerAnfrage(String email) {}
+    /** Entweder eine freie {@code email} oder ein gewählter {@code installateur} (Kennung aus {@code /installateure}). */
+    public record ExterneEmpfaengerAnfrage(String email, String installateur) {}
 
+    /** {@code bezeichnung}: Anzeigename eines gewählten Installateurs, sonst {@code null}. */
     public record ExterneEmpfaengerDto(String id, String email, boolean bestaetigt, boolean aktiv,
-            java.time.Instant erstelltAm) {
-        static ExterneEmpfaengerDto aus(ExterneEmpfaengerRepository.ExternerEmpfaenger e) {
-            return new ExterneEmpfaengerDto(e.id().toString(), e.email(), e.bestaetigt(), e.aktiv(), e.erstelltAm());
+            java.time.Instant erstelltAm, String bezeichnung, boolean installateur) {
+        static ExterneEmpfaengerDto aus(ExterneEmpfaengerRepository.ExternerEmpfaenger e,
+                ExterneEmpfaengerRepository.Bezeichnung b) {
+            return new ExterneEmpfaengerDto(e.id().toString(), e.email(), e.bestaetigt(), e.aktiv(), e.erstelltAm(),
+                    b == null ? null : b.name(), b != null && b.installateur());
         }
     }
+
+    /** Ein wählbarer Installateur: Kennung zum Wählen und Anzeigename - nie seine Adresse. */
+    public record InstallateurDto(String id, String name) {}
 
     @GetMapping("/regeln/{id}/externe-empfaenger")
     public List<ExterneEmpfaengerDto> externeEmpfaenger(@PathVariable UUID id) {
         var aufrufer = aufruferOderVerboten();
-        return externeEmpfaenger.eigene(id, aufrufer, Instant.now()).stream().map(ExterneEmpfaengerDto::aus).toList();
+        var eigene = externeEmpfaenger.eigene(id, aufrufer, Instant.now());
+        var bezeichnungen = externeEmpfaenger.bezeichnungenDerRegel(id);
+        return eigene.stream().map(e -> ExterneEmpfaengerDto.aus(e, bezeichnungen.get(e.id()))).toList();
+    }
+
+    /**
+     * Die Installateure dieser Anlage, die als Empfänger wählbar sind (Partner-Konten mit Installateur-Zugriff am
+     * Standort der Regel). Recht wie das Eintragen einer Adresse - die genaue Prüfung steht in
+     * {@link ExterneEmpfaengerService#installateure}.
+     */
+    @GetMapping("/regeln/{id}/installateure")
+    public List<InstallateurDto> installateure(@PathVariable UUID id) {
+        return externeEmpfaenger.installateure(id, aufruferOderVerboten(), Instant.now()).stream()
+                .map(i -> new InstallateurDto(i.sub(), i.name())).toList();
     }
 
     /**
@@ -287,12 +385,22 @@ public class MeldungenController {
     @Recht(value = "ueberwachung.verwalten", ziel = RechtZiel.DIENST)
     public ResponseEntity<ExterneEmpfaengerDto> externenEmpfaengerHinzufuegen(@PathVariable UUID id,
             @RequestBody ExterneEmpfaengerAnfrage anfrage) {
-        if (anfrage.email() == null || anfrage.email().isBlank()) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "email ist ein Pflichtfeld.");
+        boolean installateur = anfrage.installateur() != null && !anfrage.installateur().isBlank();
+        boolean adresse = anfrage.email() != null && !anfrage.email().isBlank();
+        if (installateur == adresse) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Entweder email oder installateur, nicht beides und nicht keins.");
         }
         var aufrufer = aufruferOderVerboten();
-        var neu = externeEmpfaenger.hinzufuegen(id, anfrage.email(), aufrufer, Instant.now());
-        return ResponseEntity.status(HttpStatus.CREATED).body(ExterneEmpfaengerDto.aus(neu));
+        try {
+            var neu = installateur
+                    ? externeEmpfaenger.installateurHinzufuegen(id, anfrage.installateur(), aufrufer, Instant.now())
+                    : externeEmpfaenger.hinzufuegen(id, anfrage.email(), aufrufer, Instant.now());
+            var bezeichnung = externeEmpfaenger.bezeichnungen(List.of(neu.id())).get(neu.id());
+            return ResponseEntity.status(HttpStatus.CREATED).body(ExterneEmpfaengerDto.aus(neu, bezeichnung));
+        } catch (org.springframework.dao.DuplicateKeyException e) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Dieser Empfänger ist schon eingetragen.");
+        }
     }
 
     @DeleteMapping("/regeln/{id}/externe-empfaenger/{empfaengerId}")

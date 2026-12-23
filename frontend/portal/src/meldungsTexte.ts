@@ -51,6 +51,8 @@ export interface MeldungAllgemein {
   dringend_push: string;
   erinnerung_titel: string;
   erinnerung: string;
+  vertretung_titel: string;
+  vertretung: string;
   link_meldung: string;
   link_einstellen: string;
   kennzeichen: string;
@@ -75,6 +77,9 @@ export const MELDUNG_ALLGEMEIN: MeldungAllgemein = {
   dringend_push: 'Dringend · ',
   erinnerung_titel: 'Noch offen – {titel}',
   erinnerung: 'Diese Meldung ist seit {beginn} offen und noch nicht als gesehen markiert.',
+  vertretung_titel: 'Vertretung gefragt – {titel}',
+  vertretung:
+    'Diese dringende Meldung ist seit {beginn} offen. Niemand hat sie als gesehen markiert, darum kommt sie jetzt zu Ihnen als Vertretung.',
   link_meldung: 'Ansehen: {link}',
   link_einstellen: 'Leiser stellen oder abmelden: {link}',
   kennzeichen: 'Meldung {kennzeichen}',

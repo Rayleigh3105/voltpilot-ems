@@ -73,10 +73,43 @@ public class ExterneEmpfaengerService {
     public ExternerEmpfaenger hinzufuegen(UUID ueberwachungId, String email, Benutzer aufrufer, Instant jetzt) {
         UeberwachungZeile regel = regelOderNichtGefunden(ueberwachungId);
         pruefeVerwalten(regel, aufrufer, jetzt);
+        return anlegen(regel, email, aufrufer, jetzt, null, null);
+    }
+
+    /**
+     * Die Installateure, die als Empfänger dieser Überwachung wählbar sind: Partner-Konten, die am Standort der
+     * Regel je Zugriff als Installateur hatten. Recht wie {@link #hinzufuegen}.
+     */
+    public List<ExterneEmpfaengerRepository.Installateur> installateure(UUID ueberwachungId, Benutzer aufrufer,
+            Instant jetzt) {
+        UeberwachungZeile regel = regelOderNichtGefunden(ueberwachungId);
+        pruefeVerwalten(regel, aufrufer, jetzt);
+        return repo.installateure(regel.standortId());
+    }
+
+    /**
+     * Wählt einen Installateur als Empfänger. Dieselbe Bestätigung wie bei jeder externen Adresse (Entscheid 11B):
+     * die Wahl allein sendet nichts, erst sein Klick auf den Link macht sie wirksam. Wer nicht unter
+     * {@link #installateure} steht, ist nicht wählbar (404) - so lässt sich über diese Route keine beliebige
+     * Kennung zur Adresse auflösen.
+     */
+    public ExternerEmpfaenger installateurHinzufuegen(UUID ueberwachungId, String installateurSub, Benutzer aufrufer,
+            Instant jetzt) {
+        UeberwachungZeile regel = regelOderNichtGefunden(ueberwachungId);
+        pruefeVerwalten(regel, aufrufer, jetzt);
+        var wahl = repo.installateure(regel.standortId()).stream()
+                .filter(i -> i.sub().equals(installateurSub)).findFirst()
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        return anlegen(regel, wahl.email(), aufrufer, jetzt, wahl.sub(), wahl.name());
+    }
+
+    private ExternerEmpfaenger anlegen(UeberwachungZeile regel, String email, Benutzer aufrufer, Instant jetzt,
+            String installateurSub, String bezeichnung) {
+        UUID ueberwachungId = regel.id();
         String bestaetigungToken = BestaetigungsToken.erzeugen();
         String abbestellenToken = BestaetigungsToken.erzeugen();
         var angelegt = repo.anlegen(ueberwachungId, email, bestaetigungToken, jetzt.plus(TOKEN_GUELTIGKEIT),
-                abbestellenToken, aufrufer.kennung());
+                abbestellenToken, aufrufer.kennung(), installateurSub, bezeichnung);
         String bestaetigenLink = basisUrl + "/#/ueberwachungen/externe-empfaenger/bestaetigen?token="
                 + bestaetigungToken;
         ausgang.emailExtern(angelegt.id(), "extern_anfrage:" + angelegt.id(), "externe_empfaenger_bestaetigung",
@@ -87,6 +120,16 @@ public class ExterneEmpfaengerService {
                         + "ignorieren Sie diese Mail - es passiert nichts.",
                 email);
         return new ExternerEmpfaenger(angelegt.id(), email, false, true, jetzt);
+    }
+
+    /** Anzeigenamen der gewählten Installateure unter den Empfängern einer Regel (Lesen ohne eigene Rechteprüfung: die Route prüft). */
+    public java.util.Map<UUID, ExterneEmpfaengerRepository.Bezeichnung> bezeichnungenDerRegel(UUID ueberwachungId) {
+        return repo.bezeichnungenDerRegel(ueberwachungId);
+    }
+
+    public java.util.Map<UUID, ExterneEmpfaengerRepository.Bezeichnung> bezeichnungen(
+            java.util.Collection<UUID> ids) {
+        return repo.bezeichnungen(ids);
     }
 
     public boolean entfernen(UUID ueberwachungId, UUID id, Benutzer aufrufer, Instant jetzt) {

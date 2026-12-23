@@ -360,6 +360,55 @@ public class UeberwachungAnlegenService {
         return dto(id);
     }
 
+    /** Kürzeste und längste Frist der Vertretung in Sekunden (Spalte {@code vertretung_nach_s}). */
+    public static final int VERTRETUNG_MIN_S = 300;
+    public static final int VERTRETUNG_MAX_S = 86400;
+
+    /**
+     * Vertretung und Frist einer Überwachung setzen. IMMER {@code ueberwachung.verwalten} am Standort der Regel:
+     * die Vertretung bekommt Meldungen, die sie nie bestellt hat - das ist nie "nur ich selbst". Beginnt keine neue
+     * Fassung und schließt keine offene Meldung.
+     */
+    public UeberwachungDto vertretungSetzen(UUID id, UeberwachungDto.Vertretung anfrage, Benutzer aufrufer,
+            Instant jetzt) {
+        UeberwachungZeile regel = repo.einzelneRegel(id)
+                .orElseThrow(() -> new ResponseStatusException(org.springframework.http.HttpStatus.NOT_FOUND));
+        if (anfrage == null) {
+            throw new ResponseStatusException(org.springframework.http.HttpStatus.BAD_REQUEST, "Anfrage fehlt");
+        }
+        int nachS = anfrage.nachS() != null ? anfrage.nachS()
+                : repo.vertretung(id).map(UeberwachungRepository.VertretungZeile::nachS).orElse(1800);
+        if (nachS < VERTRETUNG_MIN_S || nachS > VERTRETUNG_MAX_S) {
+            throw new ResponseStatusException(org.springframework.http.HttpStatus.BAD_REQUEST,
+                    "Die Frist liegt zwischen " + VERTRETUNG_MIN_S / 60 + " Minuten und " + VERTRETUNG_MAX_S / 3600
+                            + " Stunden.");
+        }
+        List<UeberwachungDto.EmpfaengerEintrag> eintraege =
+                anfrage.vertretung() == null ? List.of() : anfrage.vertretung();
+        for (UeberwachungDto.EmpfaengerEintrag e : eintraege) {
+            boolean person = e.person() != null && !e.person().isBlank();
+            boolean rolle = e.rolle() != null && bekannteRolle(e.rolle());
+            if (person == rolle) {
+                throw new ResponseStatusException(org.springframework.http.HttpStatus.BAD_REQUEST,
+                        "Eine Vertretung ist genau eine Person oder genau eine bekannte Rolle.");
+            }
+        }
+        rechtPruefen(regel, false, aufrufer, jetzt);
+        String json = eintraege.isEmpty() ? null : empfaengerJson(eintraege);
+        if (!repo.vertretungSetzen(id, json, nachS, jetzt)) {
+            throw new ResponseStatusException(org.springframework.http.HttpStatus.NOT_FOUND);
+        }
+        return dto(id);
+    }
+
+    private static boolean bekannteRolle(String code) {
+        try {
+            return Rolle.vonCode(code) != null;
+        } catch (IllegalArgumentException e) {
+            return false; // vonCode wirft bei einem unbekannten Wort, statt null zu liefern
+        }
+    }
+
     /** Offene Meldungen der Regel schließen ({@code regel_geaendert}) und den Stand je Bezug vergessen. */
     private void neuBeginnen(UUID id, Benutzer aufrufer, Instant jetzt, String grund) {
         for (UeberwachungRepository.AlarmZeile alarm : repo.offeneAlarmeDerRegel(id)) {
@@ -374,7 +423,25 @@ public class UeberwachungAnlegenService {
         UeberwachungZeile r = repo.einzelneRegel(id)
                 .orElseThrow(() -> new ResponseStatusException(org.springframework.http.HttpStatus.NOT_FOUND));
         boolean aktiv = repo.aktiv(id).orElse(false);
-        return listenDto(r, aktiv, repo.anzeigenamen(personen(r.empfaenger())));
+        var v = repo.vertretung(id).orElse(null);
+        var namen = repo.anzeigenamen(java.util.stream.Stream.concat(personen(r.empfaenger()).stream(),
+                v == null ? java.util.stream.Stream.<String>empty() : personen(v.vertretung()).stream()).toList());
+        return mitVertretung(listenDto(r, aktiv, namen), v, namen);
+    }
+
+    /** Hängt Vertretung und Frist an die Listenform; ohne gespeicherte Zeile gilt keine Vertretung, Frist 30 Minuten. */
+    public static UeberwachungDto mitVertretung(UeberwachungDto dto, UeberwachungRepository.VertretungZeile v,
+            java.util.Map<String, String> namen) {
+        List<UeberwachungDto.EmpfaengerAnzeige> liste = new java.util.ArrayList<>();
+        if (v != null && v.gesetzt()) {
+            for (JsonNode e : v.vertretung()) {
+                String person = e.hasNonNull("person") ? e.path("person").asText() : null;
+                String rolle = e.hasNonNull("rolle") ? e.path("rolle").asText() : null;
+                liste.add(new UeberwachungDto.EmpfaengerAnzeige(person, rolle,
+                        person == null ? null : namen.get(person)));
+            }
+        }
+        return dto.mitVertretung(liste, v == null ? 1800 : v.nachS());
     }
 
     /**

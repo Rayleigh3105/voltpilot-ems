@@ -5,7 +5,10 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -54,15 +57,64 @@ public class ExterneEmpfaengerRepository {
 
     public Angelegt anlegen(UUID ueberwachungId, String email, String bestaetigungToken, Instant bestaetigungAblauf,
             String abbestellenToken, String hinzugefuegtVon) {
+        return anlegen(ueberwachungId, email, bestaetigungToken, bestaetigungAblauf, abbestellenToken,
+                hinzugefuegtVon, null, null);
+    }
+
+    /** Wie {@link #anlegen}, für einen gewählten Installateur: {@code installateurSub} und sein Anzeigename. */
+    public Angelegt anlegen(UUID ueberwachungId, String email, String bestaetigungToken, Instant bestaetigungAblauf,
+            String abbestellenToken, String hinzugefuegtVon, String installateurSub, String bezeichnung) {
         UUID id = jdbc.queryForObject("""
                 INSERT INTO ueberwachung_externer_empfaenger (tenant_id, ueberwachung_id, email,
                        bestaetigung_token, bestaetigung_ablauf, bestaetigung_versandt_am, abbestellen_token,
-                       hinzugefuegt_von)
-                VALUES (?, ?, ?, ?, ?, now(), ?, ?)
+                       hinzugefuegt_von, installateur_sub, bezeichnung)
+                VALUES (?, ?, ?, ?, ?, now(), ?, ?, ?, ?)
                 RETURNING id
                 """, UUID.class, TenantContext.get(), ueberwachungId, email, bestaetigungToken,
-                Timestamp.from(bestaetigungAblauf), abbestellenToken, hinzugefuegtVon);
+                Timestamp.from(bestaetigungAblauf), abbestellenToken, hinzugefuegtVon, installateurSub, bezeichnung);
         return new Angelegt(id, bestaetigungToken);
+    }
+
+    /** Ein Partner-Konto mit Installateur-Zugriff am Standort - wählbar als externer Empfänger. */
+    public record Installateur(String sub, String name, String email) {}
+
+    /**
+     * Die Installateure, die an diesem Standort (oder, ohne Standort, irgendwo im Kundenbereich) je einen Zugriff
+     * der Art {@code installateur} hatten und eine Adresse haben. Auch ein beendeter Zugriff zählt: wer die Anlage
+     * eingerichtet hat, soll ihre Störungen auch nach dem Ende des Zugriffs erfahren - die Wahl ist eine
+     * Empfängerwahl, kein Zugriff.
+     */
+    public List<Installateur> installateure(UUID standortId) {
+        return jdbc.query("""
+                SELECT b.sub, b.anzeigename, b.email
+                  FROM benutzer b
+                 WHERE b.tenant_id = ? AND b.konto = 'partner' AND b.email IS NOT NULL
+                   AND EXISTS (SELECT 1 FROM zugriff z WHERE z.tenant_id = b.tenant_id AND z.benutzer_sub = b.sub
+                                AND z.art = 'installateur' AND (?::uuid IS NULL OR z.standort_id = ?::uuid))
+                 ORDER BY b.anzeigename, b.sub
+                """, (rs, n) -> new Installateur(rs.getString("sub"), rs.getString("anzeigename"),
+                        rs.getString("email")), TenantContext.get(), standortId, standortId);
+    }
+
+    /** Anzeigename und Herkunft je externem Empfänger - für die Zustellbelege; eine Adresse steht nie darin. */
+    public record Bezeichnung(String name, boolean installateur) {}
+
+    public Map<UUID, Bezeichnung> bezeichnungen(Collection<UUID> ids) {
+        Map<UUID, Bezeichnung> je = new HashMap<>();
+        if (ids.isEmpty()) {
+            return je;
+        }
+        jdbc.query("SELECT id, bezeichnung, installateur_sub FROM ueberwachung_externer_empfaenger "
+                + "WHERE id = ANY (?::uuid[])", (ResultSet rs) -> {
+                    je.put(rs.getObject("id", UUID.class),
+                            new Bezeichnung(rs.getString("bezeichnung"), rs.getString("installateur_sub") != null));
+                }, (Object) ids.stream().map(UUID::toString).toArray(String[]::new));
+        return je;
+    }
+
+    /** Bezeichnung und Installateur-Kennzeichen der Empfänger EINER Regel - für die Liste in den Einstellungen. */
+    public Map<UUID, Bezeichnung> bezeichnungenDerRegel(UUID ueberwachungId) {
+        return bezeichnungen(eigene(ueberwachungId).stream().map(ExternerEmpfaenger::id).toList());
     }
 
     /** Ausdrücklich entfernen (durch die verwaltende Person) - anders als Abbestellen eine echte Löschung. */

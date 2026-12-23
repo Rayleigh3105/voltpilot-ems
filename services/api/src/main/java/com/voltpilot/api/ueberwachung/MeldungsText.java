@@ -131,6 +131,24 @@ public final class MeldungsText {
     }
 
     /**
+     * Die Meldung an die Vertretung (eine dringende Meldung, die nach der Frist niemand als gesehen markiert hat):
+     * derselbe Inhalt wie die Meldung selbst, davor der Satz, warum sie jetzt hier ankommt.
+     */
+    public Nachricht vertretung(Eingabe e, Instant jetzt) {
+        Nachricht basis = ausgeloest(e, jetzt);
+        Map<String, String> w = werte(e, jetzt);
+        w.put("titel", basis.titel());
+        String titel = vorlage(allgemein.path("vertretung_titel"), w);
+        String satz = vorlage(allgemein.path("vertretung"), w);
+        List<String> saetze = new ArrayList<>();
+        hinzu(saetze, satz);
+        saetze.addAll(basis.saetze());
+        boolean dringend = "dringend".equals(e.schwere());
+        String betreff = (dringend ? allgemein.path("dringend_betreff").asText() : "") + titel;
+        return new Nachricht(titel, List.copyOf(saetze), betreff, titel, satz == null ? "" : satz);
+    }
+
+    /**
      * Der Text einer Mail (auch Team-Kanal und Telegram): die Sätze, ein Link zur Meldung, ein Link
      * „Leiser stellen oder abmelden“ und das Kennzeichen der Meldung.
      */

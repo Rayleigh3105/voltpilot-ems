@@ -16,7 +16,22 @@ import java.util.List;
  */
 public record UeberwachungDto(String id, String name, String wertart, String schwere, String herkunft,
         boolean aktiv, Instant probelaufBis, String bezugJson, String standortId, JsonNode bedingung,
-        List<EmpfaengerAnzeige> empfaenger, Integer fassung) {
+        List<EmpfaengerAnzeige> empfaenger, Integer fassung, List<EmpfaengerAnzeige> vertretung,
+        Integer vertretungNachS) {
+
+    /** Die Form vor der Vertretung: ohne Vertretung und mit der Vorgabefrist unbelegt ({@code null}). */
+    public UeberwachungDto(String id, String name, String wertart, String schwere, String herkunft,
+            boolean aktiv, Instant probelaufBis, String bezugJson, String standortId, JsonNode bedingung,
+            List<EmpfaengerAnzeige> empfaenger, Integer fassung) {
+        this(id, name, wertart, schwere, herkunft, aktiv, probelaufBis, bezugJson, standortId, bedingung, empfaenger,
+                fassung, null, null);
+    }
+
+    /** Dieselbe Regel mit ihrer Vertretung ({@code vertretung} leer = keine) und der Frist in Sekunden. */
+    public UeberwachungDto mitVertretung(List<EmpfaengerAnzeige> vertretung, int nachS) {
+        return new UeberwachungDto(id, name, wertart, schwere, herkunft, aktiv, probelaufBis, bezugJson, standortId,
+                bedingung, empfaenger, fassung, vertretung, nachS);
+    }
 
     /**
      * Die Kurzform ohne Bedingung und Empfänger - die Antwort von Anlegen und "scharf schalten", wie vor
@@ -45,6 +60,12 @@ public record UeberwachungDto(String id, String name, String wertart, String sch
      */
     public record Aendern(JsonNode bedingung, String schwere, String name, List<EmpfaengerEintrag> empfaenger,
             Boolean probelauf) {}
+
+    /**
+     * Vertretung und Frist einer Überwachung setzen: {@code vertretung} leer oder {@code null} entfernt sie;
+     * {@code nachS} ist die Frist in Sekunden (300 bis 86400), ohne Angabe bleibt die gespeicherte.
+     */
+    public record Vertretung(List<EmpfaengerEintrag> vertretung, Integer nachS) {}
 
     /** Eine Überwachung an- oder ausschalten (Kunden-Alarmierung P3, Schalter "Das melden wir"). */
     public record Schalten(Boolean aktiv) {}
