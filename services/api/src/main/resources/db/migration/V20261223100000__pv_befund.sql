@@ -27,7 +27,7 @@
 --
 -- Mandantengebunden + RLS/FORCE wie jede Kundentabelle; der Mandant kommt aus
 -- dem TenantContext des Laufs, nie aus einer Nutzlast.
--- Datums-Version ÜBER dem höchsten ausgelieferten Stand (V20261222110000).
+-- Datums-Version ÜBER dem höchsten ausgelieferten Stand (V20261222120000).
 -- =============================================================================
 
 CREATE TABLE IF NOT EXISTS pv_befund (

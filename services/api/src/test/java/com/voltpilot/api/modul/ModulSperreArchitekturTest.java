@@ -74,6 +74,8 @@ class ModulSperreArchitekturTest {
                 "Messwerte, ihr Export und die heutige Auswahl sind Basis; nur das Ändern der Auswahl ist Individuell");
         m.put("DeviceGeraeteMeldungenController",
                 "Karte Das Gerät meldet auf der Geräteseite: Gerät meldet Störung gehört zur Basis");
+        m.put("PvBefundController",
+                "Befund in der Kachel Solaranlage des Cockpits: wie der Anlagen-Check Basis; nur die Meldung hängt am Modul Alarme");
         m.put("DirektvermarkterKatalogController",
                 "Liste der Direktvermarkter ohne Kundendaten; Wählen und Zustimmen fragen das Modul");
         m.put("EarningsController",

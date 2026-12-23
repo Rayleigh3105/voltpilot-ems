@@ -142,6 +142,7 @@ class ModulBuchungArchitekturTest {
             entry("NachtlaufWatcher", "Freigaberegister, Box-Updates, Messkonfiguration und Preise: nie am Paket"),
             entry("MeasurementConfigReconciler", "Freigaberegister, Box-Updates, Messkonfiguration und Preise: nie am Paket"),
             entry("GeraeteStoerungLaeufer", "Freigaberegister, Box-Updates, Messkonfiguration und Preise: nie am Paket"),
+            entry("PvBefundLaeufer", "Befunde für die Kachel Solaranlage der Basis; ob eine Meldung daraus wird, fragt die Überwachung je Meldung beim Modul"),
             entry("PreisZuleitungTakt", "Freigaberegister, Box-Updates, Messkonfiguration und Preise: nie am Paket"),
             entry("VorgabenLaeufer", "Schutzgrenzen und Netzbetreiber-Vorgaben, nie am Paket"),
             entry("WechselrichterUntergrenzeLaeufer", "Schutzgrenzen und Netzbetreiber-Vorgaben, nie am Paket"),
