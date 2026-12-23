@@ -107,7 +107,7 @@ import { GroessenWahl, type RasterGroesse } from '../components/kacheln/Kachel';
 import type { KachelAuftrag } from '../components/kacheln/CockpitKacheln';
 import { jetztFluss } from '../flussJetzt';
 import { anzeigeWerteFuerJetzt, bilanzAusHerzschlag } from '../flussBilanz';
-import { steuerSpalten } from '../kacheln';
+import { steuerSpalten } from '../steuerSpalten';
 import type { ErzeugerJetzt, ErzeugerVorgabe, ErzeugerVorgabenHeute } from '../api';
 import type { Programmstand } from '../programmstand';
 import type { WeatherPoint } from '../api';
