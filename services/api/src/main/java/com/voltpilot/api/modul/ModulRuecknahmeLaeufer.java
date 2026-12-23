@@ -26,7 +26,7 @@ import org.springframework.stereotype.Component;
  * bleiben; die Box regelt den Speicher mit dem Plan, den sie hat, selbst weiter, und ein Gerät ohne Auftrag geht in den
  * sicheren Zustand. Der Optimierer liest dieselbe Buchung selbst und plant nicht mehr.
  *
- * <p><b>Ohne neue Tabelle:</b> der Läufer merkt sich je Kunde den Satz der heute gebuchten Module nur im Speicher. Beim
+ * <p><b>Gedächtnis:</b> der Läufer merkt sich je Kunde den Satz der heute gebuchten Module nur im Speicher; nur die Rücknahme der Umstellung hält eine Marke in der Datenbank ({@code modul_umstellung.boxen_neu_senden}), damit sie einen Neustart übersteht. Beim
  * ersten Blick - also nach dem Einschalten der Durchsetzung und nach jedem Neustart - handelt er für JEDEN Kunden, auch
  * ohne Buchung: was die Basis nicht trägt, muss dann von der Box. Jedes Dokument ist der vollständige Sollbestand;
  * eine Lade-Konfiguration geht nur an Anlagen, für die das Portal eine gespeichert hat. Das Ende eines Tages (Mitternacht, {@link ModulLage#BETRIEBSZEIT}) fängt der nächste Takt.
@@ -85,7 +85,7 @@ public class ModulRuecknahmeLaeufer {
         }
     }
 
-    /** Ein Durchlauf; gibt zurück, für wie viele Kunden er neu gesendet hat. Aus: keiner. */
+    /** Ein Durchlauf; gibt zurück, für wie viele Kunden er neu gesendet hat. Bei ausgeschalteter Durchsetzung sendet er nur nach einer Rücknahme der Umstellung, einmal für jeden Kunden. */
     public int einmal() {
         if (!sperre.durchsetzung()) {
             return zurueckNachRuecknahme();

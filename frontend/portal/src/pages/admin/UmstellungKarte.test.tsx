@@ -44,7 +44,7 @@ function uebersicht(kunden: unknown[], extra: Record<string, unknown> = {}) {
   return {
     durchsetzung: false, umgebung: false, boxenNeuSenden: false, gestartetAm: null, gestartetVon: null,
     zurueckgenommenAm: null, zurueckgenommenVon: null, entschieden, gesamt: kunden.length,
-    startbar: entschieden === kunden.length, kunden, ...extra,
+    startbar: entschieden === kunden.length, startSperre: null, kunden, ...extra,
   };
 }
 
@@ -121,6 +121,23 @@ describe('UmstellungKarte', () => {
     modulUmstellung.mockResolvedValue(uebersicht([BERGER], { durchsetzung: true, umgebung: true }));
     render(<UmstellungKarte />);
     expect(((await screen.findByRole('button', { name: 'Zurücknehmen' })) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('sagt, warum Start gesperrt ist, obwohl jeder entschieden ist', async () => {
+    modulUmstellung.mockResolvedValue(uebersicht([BERGER], {
+      startbar: false, startSperre: 'Die Einspeisegrenze erreicht die Box noch nur über den Plan des Speicher-Fahrplans.',
+    }));
+    render(<UmstellungKarte />);
+    expect(await screen.findByText(/Einspeisegrenze erreicht die Box/)).toBeTruthy();
+    expect((screen.getByRole('button', { name: 'Umstellung starten' }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('behauptet bei einer Umgebung, die die Pakete schon erzwingt, nicht, dass sich nichts ändert', async () => {
+    modulUmstellung.mockResolvedValue(uebersicht([BERGER], { umgebung: true, startbar: false }));
+    render(<UmstellungKarte />);
+    expect(await screen.findByText('Es gilt schon, was gebucht ist: Die Umgebung erzwingt die Pakete.')).toBeTruthy();
+    expect(screen.queryByText(/ändert sich für niemanden etwas/)).toBeNull();
+    expect(screen.getByText(/Zurücknehmen geht nur dort/)).toBeTruthy();
   });
 
   it('zeigt einen Ladefehler ehrlich mit „Erneut laden“', async () => {

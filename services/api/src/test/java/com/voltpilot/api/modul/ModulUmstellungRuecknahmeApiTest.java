@@ -52,6 +52,7 @@ class ModulUmstellungRuecknahmeApiTest {
     @DynamicPropertySource
     static void properties(DynamicPropertyRegistry registry) {
         registry.add("spring.datasource.url", POSTGRES::getJdbcUrl);
+        registry.add("voltpilot.module.einspeisegrenze-eigener-weg", () -> "true");
         registry.add("spring.datasource.username", () -> APP_USER);
         registry.add("spring.datasource.password", () -> APP_PW);
         registry.add("voltpilot.admin-datasource.url", POSTGRES::getJdbcUrl);

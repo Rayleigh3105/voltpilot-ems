@@ -121,6 +121,8 @@ export interface UmstellungUebersicht {
   entschieden: number;
   gesamt: number;
   startbar: boolean;
+  /** Warum Start gesperrt ist, auch wenn jeder entschieden ist; null, wenn nichts im Weg steht. */
+  startSperre: string | null;
   kunden: UmstellungKunde[];
 }
 
@@ -685,8 +687,6 @@ export const adminApi = {
   umstellungBasisGenuegt: (tenantId: string) =>
     request<UmstellungUebersicht>(`/api/v1/admin/modul-umstellung/kunden/${tenantId}/basis-genuegt`, { method: 'POST' }),
 
-  umstellungEntscheidungZurueck: (tenantId: string) =>
-    request<UmstellungUebersicht>(`/api/v1/admin/modul-umstellung/kunden/${tenantId}/basis-genuegt`, { method: 'DELETE' }),
 
   modulStand: (tenantId: string) => request<ModulStand>(`/api/v1/admin/tenants/${tenantId}/module`),
 

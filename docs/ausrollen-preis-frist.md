@@ -10,7 +10,7 @@ Die Produktionswerte der Schalter stehen nicht im Repo und wurden hier nicht ver
 - Eine Anlage mit Heizstab oder Wallbox wird auch ohne Speicher geplant.
   Der Optimierer legt für sie nur einen v2-Plan für diese Verbraucher an (`plan.nur_verbraucher`), nie einen Speicher-Fahrplan und keinen v1-Plan.
 - Mit gebuchtem Modul `speicher-fahrplan` bekommt dieselbe Anlage Speicher und Verbraucher gemeinsam in einem Lauf.
-  Ohne das Modul wird nur dann ein Speicher weggelassen, wenn `VOLTPILOT_MODULE_DURCHSETZUNG=true` ist; solange der Schalter aus ist, planen alle Speicher wie bisher.
+  Ohne das Modul wird nur dann ein Speicher weggelassen, wenn die Durchsetzung an ist (`VOLTPILOT_MODULE_DURCHSETZUNG=true` oder Start der Umstellung in der Verwaltung); solange sie aus ist, planen alle Speicher wie bisher.
   Lässt sich die Buchung nicht lesen, bleibt der Speicher geplant.
 - Eine Anlage mit planbaren Verbrauchern erhält den v2-Plan ohne Eintrag in `VOLTPILOT_V2_PLAN_SITES`, sobald `OPTIMIZER_CONTROLLABLE_LOADS_ENABLED=true` ist.
   Die Liste bleibt ein Pilotfilter für Speicher-Schattenpläne.
@@ -35,7 +35,7 @@ Die Änderung besteht aus Umgebungswerten, nicht aus Code:
 | Dienst (GitOps-Manifest) | Wert | Wirkung |
 |---|---|---|
 | Optimierer, Takt und Neuplan | `OPTIMIZER_CONTROLLABLE_LOADS_ENABLED=true` | Anlagen mit planbaren Verbrauchern bekommen einen v2-Plan, auch ohne Speicher. Der Schalter gilt für alle Anlagen zugleich. |
-| Optimierer | `VOLTPILOT_MODULE_DURCHSETZUNG=true` | Mandanten ohne gebuchtes `speicher-fahrplan` bekommen keinen Speicherplan mehr. Heizstab und Wallbox werden in der Basis Zuhause weiter geplant, sonst nur mit `ladepark` (Wallbox) oder `weitere-geraete-regeln` (Heizstab und andere Geräte); ohne `lastspitzen` plant der Speicher ohne Leistungspreis und Spitzenreserve. |
+| Optimierer | `VOLTPILOT_MODULE_DURCHSETZUNG=true` oder Start der Umstellung in der Verwaltung | Mandanten ohne gebuchtes `speicher-fahrplan` bekommen keinen Speicherplan mehr. Heizstab und Wallbox werden in der Basis Zuhause weiter geplant, sonst nur mit `ladepark` (Wallbox) oder `weitere-geraete-regeln` (Heizstab und andere Geräte); ohne `lastspitzen` plant der Speicher ohne Leistungspreis und Spitzenreserve. |
 | API | `VOLTPILOT_CONSUMER_CONTROL_ENABLED=true`, `VOLTPILOT_CONSUMER_POLICY_COMPILER_ENABLED=true`, bei Bedarf `VOLTPILOT_MODULE_DURCHSETZUNG=true` | Steuerarten anlegen und ausrollen; Modul-Durchsetzung in der API. |
 | Box (Edge Light, Edge Industrie: `konfig`; Docker-Box: `edge-app/.env`) | `VP_CONSUMER_CONTROL_ENABLED=true` | Die Box führt Verbraucherbefehle aus und nutzt den Frist-Rückfall. |
 
@@ -44,7 +44,7 @@ Reihenfolge, jeweils erst auf Ansage:
 1. Merge dieser Änderung und Image-Bau über „Build & Deploy (fast)“. Mit allen Schaltern auf dem Vorgabewert ändert sich nichts.
 2. Die Boxen einzeln auf `VP_CONSUMER_CONTROL_ENABLED=true` stellen und den Registry-Push abwarten. Das ist der eigentliche Pilot: der Optimierer-Schalter ist global, aber nur Boxen mit eingeschaltetem Verbraucher-Schalter folgen einem Verbraucherplan sofort.
 3. API-Schalter, dann Optimierer-Schalter `OPTIMIZER_CONTROLLABLE_LOADS_ENABLED`.
-4. Zuletzt `VOLTPILOT_MODULE_DURCHSETZUNG` (Optimierer und API gemeinsam).
+4. Zuletzt die Durchsetzung (Optimierer und API gemeinsam): entweder `VOLTPILOT_MODULE_DURCHSETZUNG` oder der Start der Umstellung auf der Seite Benutzer, der sich wieder zurücknehmen lässt. Der Start bleibt gesperrt, bis die Einspeisegrenze (siehe unten) einen eigenen Weg hat.
 
 Vor Schritt 4 prüfen:
 

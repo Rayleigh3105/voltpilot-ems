@@ -14,6 +14,7 @@ import java.util.Set;
 import java.util.UUID;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -41,7 +42,7 @@ public class ModulUmstellungService {
 
     public record Uebersicht(boolean durchsetzung, boolean umgebung, boolean boxenNeuSenden, Instant gestartetAm,
             String gestartetVon, Instant zurueckgenommenAm, String zurueckgenommenVon, int entschieden, int gesamt,
-            boolean startbar, List<Kunde> kunden) {
+            boolean startbar, String startSperre, List<Kunde> kunden) {
     }
 
     private final ModulKatalog katalog;
@@ -51,18 +52,22 @@ public class ModulUmstellungService {
     private final ModulProperties einstellungen;
     private final JdbcTemplate jdbc;
     private final Clock uhr;
+    private final boolean einspeisegrenzeEigenerWeg;
     private ModulSperre sperre;
 
     @Autowired
     public ModulUmstellungService(ModulKatalog katalog, ModulNutzung nutzung, ModulBuchungRepository buchungen,
             ModulUmstellung umstellung, ModulProperties einstellungen,
-            @Qualifier("adminJdbcTemplate") JdbcTemplate adminJdbcTemplate) {
+            @Qualifier("adminJdbcTemplate") JdbcTemplate adminJdbcTemplate,
+            @Value("${voltpilot.module.einspeisegrenze-eigener-weg:false}") boolean einspeisegrenzeEigenerWeg) {
         this(katalog, nutzung, buchungen, umstellung, einstellungen, adminJdbcTemplate,
-                Clock.system(ModulLage.BETRIEBSZEIT));
+                Clock.system(ModulLage.BETRIEBSZEIT), einspeisegrenzeEigenerWeg);
     }
 
     ModulUmstellungService(ModulKatalog katalog, ModulNutzung nutzung, ModulBuchungRepository buchungen,
-            ModulUmstellung umstellung, ModulProperties einstellungen, JdbcTemplate jdbc, Clock uhr) {
+            ModulUmstellung umstellung, ModulProperties einstellungen, JdbcTemplate jdbc, Clock uhr,
+            boolean einspeisegrenzeEigenerWeg) {
+        this.einspeisegrenzeEigenerWeg = einspeisegrenzeEigenerWeg;
         this.katalog = katalog;
         this.nutzung = nutzung;
         this.buchungen = buchungen;
@@ -99,10 +104,23 @@ public class ModulUmstellungService {
                     stand(nutzt, gebucht, hingenommen.getOrDefault(id, Set.of()))));
         }
         int entschieden = (int) kunden.stream().filter(k -> !ENTSCHEIDEN.equals(k.stand())).count();
-        boolean startbar = entschieden == kunden.size() && !z.durchsetzung() && !einstellungen.durchsetzung();
+        String sperre = startSperre();
+        boolean startbar = entschieden == kunden.size() && !z.durchsetzung() && !einstellungen.durchsetzung()
+                && sperre == null;
         return new Uebersicht(z.durchsetzung(), einstellungen.durchsetzung(), z.boxenNeuSenden(), z.gestartetAm(),
                 z.gestartetVon(), z.zurueckgenommenAm(), z.zurueckgenommenVon(), entschieden, kunden.size(), startbar,
-                List.copyOf(kunden));
+                sperre, List.copyOf(kunden));
+    }
+
+    /**
+     * Warum Start gesperrt ist, unabhängig von den Entscheidungen; null, wenn nichts im Weg steht. Die Einspeisegrenze
+     * kommt heute nur über den Plan des Speicher-Fahrplans zur Box (docs/ausrollen-preis-frist.md); die Durchsetzung
+     * darf erst an, wenn sie einen eigenen Weg hat, denn sie darf an keinem Paket hängen.
+     */
+    private String startSperre() {
+        return einspeisegrenzeEigenerWeg ? null
+                : "Die Einspeisegrenze erreicht die Box noch nur über den Plan des Speicher-Fahrplans. "
+                        + "Start geht erst, wenn sie einen eigenen Weg hat.";
     }
 
     private static String stand(List<Nutzung> nutzt, Set<String> gebucht, Set<String> hingenommen) {
@@ -129,12 +147,6 @@ public class ModulUmstellungService {
         return uebersicht();
     }
 
-    /** Nimmt die Entscheidung zurück: der Kunde steht wieder auf "entscheiden", wenn etwas offen ist. */
-    public Uebersicht entscheidungZurueck(UUID tenantId) {
-        jdbc.update("DELETE FROM modul_umstellung_entscheidung WHERE tenant_id = ?", tenantId);
-        return uebersicht();
-    }
-
     /**
      * Schaltet die Durchsetzung ein, aber nur, wenn jeder Kunde entschieden ist - auch jetzt, nicht nur beim
      * Anzeigen der Karte. 409 sonst, oder wenn sie schon an ist.
@@ -143,6 +155,9 @@ public class ModulUmstellungService {
         Uebersicht heute = uebersicht();
         if (heute.durchsetzung() || heute.umgebung()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Die Durchsetzung ist schon eingeschaltet");
+        }
+        if (heute.startSperre() != null) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, heute.startSperre());
         }
         if (!heute.startbar()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,

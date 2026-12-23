@@ -116,7 +116,7 @@ def durchsetzung_in_db(dsn: str) -> bool:
 
 def durchsetzung_an(env=None, dsn=None) -> bool:  # noqa: ANN001 - mapping
     """Ob fehlende Module greifen: die Umgebung (``VOLTPILOT_MODULE_DURCHSETZUNG``) ODER, mit ``dsn``
-    und ohne übergebene ``env``, die Umstellung im Portal. Vorgabe aus; ein ungueltiger Wert faellt laut
+    die Umstellung im Portal. Vorgabe aus; ein ungueltiger Wert faellt laut
     auf, statt still als aus zu gelten."""
     import os
 
@@ -127,7 +127,7 @@ def durchsetzung_an(env=None, dsn=None) -> bool:  # noqa: ANN001 - mapping
         return True
     if wert not in ("", "false", "0", "no", "off"):
         raise ValueError(f"{MODUL_DURCHSETZUNG_ENV} must be a boolean, got {roh!r}")
-    return dsn is not None and env is None and durchsetzung_in_db(dsn)
+    return dsn is not None and durchsetzung_in_db(dsn)
 
 
 def modul_gebucht(modul: str, tenant_alias: str = "t", *, an: bool | None = None) -> str:

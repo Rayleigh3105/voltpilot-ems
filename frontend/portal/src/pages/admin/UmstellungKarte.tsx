@@ -46,7 +46,7 @@ function StandAnzeige({ k, onEntscheiden }: { k: UmstellungKunde; onEntscheiden:
  * ohne Buchung aufhört, und seinem Stand. „Umstellung starten“ gilt erst, wenn jeder entschieden ist; vorher ändert
  * sich für niemanden etwas. Nach dem Start lässt sich der Schritt zurücknehmen.
  */
-export function UmstellungKarte({ onGebucht }: { onGebucht?: () => void }) {
+export function UmstellungKarte() {
   const [daten, setDaten] = useState<UmstellungUebersicht | null | 'fehler'>(null);
   const [entscheiden, setEntscheiden] = useState<string | null>(null);
   const [startFrage, setStartFrage] = useState(false);
@@ -93,9 +93,13 @@ export function UmstellungKarte({ onGebucht }: { onGebucht?: () => void }) {
 
   const gewaehlt = daten.kunden.find((k) => k.tenantId === entscheiden) ?? null;
   const endende = daten.kunden.filter((k) => k.ohneBuchung.length > 0);
+  // Die Umgebung kann die Durchsetzung schon erzwingen: dann gilt sie, auch wenn der Start im Portal noch nicht lief.
+  const gilt = daten.durchsetzung || daten.umgebung;
   const untertitel = daten.durchsetzung
     ? `Läuft${daten.gestartetAm ? ` seit ${tag(daten.gestartetAm)}` : ''}. Es gilt, was gebucht ist.`
-    : `${daten.entschieden} von ${daten.gesamt} Kunden entschieden. Bis zum Start ändert sich für niemanden etwas.`;
+    : daten.umgebung
+      ? 'Es gilt schon, was gebucht ist: Die Umgebung erzwingt die Pakete.'
+      : `${daten.entschieden} von ${daten.gesamt} Kunden entschieden. Bis zum Start ändert sich für niemanden etwas.`;
 
   return (
     <Card padding="lg" radius="lg" className="vp-umstellung">
@@ -114,9 +118,10 @@ export function UmstellungKarte({ onGebucht }: { onGebucht?: () => void }) {
           </Button>
         )}
       </div>
-      {daten.durchsetzung && daten.umgebung && (
+      {gilt && daten.umgebung && (
         <p className="vp-note">Die Umgebung schaltet die Umstellung fest ein. Zurücknehmen geht nur dort.</p>
       )}
+      {!gilt && daten.startSperre && <p className="vp-note">{daten.startSperre}</p>}
       {!daten.durchsetzung && daten.boxenNeuSenden && (
         <p className="vp-note">Zurückgenommen{daten.zurueckgenommenAm ? ` am ${tag(daten.zurueckgenommenAm)}` : ''}. Die Boxen bekommen ihren alten Stand in wenigen Minuten wieder.</p>
       )}
@@ -164,7 +169,7 @@ export function UmstellungKarte({ onGebucht }: { onGebucht?: () => void }) {
                       size="sm"
                       disabled={busy}
                       aria-label={`${modulName(id)} buchen`}
-                      onClick={() => void aktion(async () => { await adminApi.modulBuchen(gewaehlt.tenantId, id); return adminApi.modulUmstellung(); }, () => { onGebucht?.(); })}
+                      onClick={() => void aktion(async () => { await adminApi.modulBuchen(gewaehlt.tenantId, id); return adminApi.modulUmstellung(); }, () => undefined)}
                     >
                       Buchen
                     </Button>

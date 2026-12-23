@@ -135,8 +135,8 @@ def test_die_verbraucherliste_traegt_die_regel_nach_ziel(monkeypatch):
 
 def test_die_umstellung_im_portal_schaltet_die_durchsetzung_ein(fake_db):
     """Quelle: VOE-156, Teil umstellung - Start im Portal wirkt ohne Umgebungsvariable."""
-    assert kb.durchsetzung_an({}, "dsn") is False  # eine übergebene Umgebung zählt allein
-    assert kb.durchsetzung_an(dsn="dsn") is False  # keine Zeile: aus
+    assert kb.durchsetzung_an({}, "dsn") is False  # keine Zeile: aus
+    assert kb.durchsetzung_an(dsn="dsn") is False
     kb.schalter_vergessen()
     fake_db.umstellung = (False,)
     assert kb.durchsetzung_an(dsn="dsn") is False
@@ -181,3 +181,29 @@ def test_die_verbraucherliste_folgt_der_umstellung_im_portal(fake_db, monkeypatc
     kb.schalter_vergessen()
     fake_db.umstellung = (True,)
     assert "JOIN tenant t ON t.id = st.tenant_id" in consumer_inputs.consumer_sql("dsn")
+
+
+def test_der_neuplan_auf_anfrage_folgt_dem_schalter_im_portal(fake_db, monkeypatch):
+    """Quelle: Prüfung von VOE-168 (F1) - ``replan_load_site`` reicht ``dict(os.environ)`` durch; nach dem Start im
+    Portal bekommt auch dort kein Kunde ohne ``speicher-fahrplan`` einen Speicherplan."""
+    from dataclasses import dataclass
+    from datetime import datetime, timezone
+
+    from voltpilot_optimization import modul
+
+    @dataclass(frozen=True)
+    class Anlage:
+        tenant_id: str
+        speicher_geplant: bool
+
+    monkeypatch.setattr(modul, "mandanten_mit_speicher_fahrplan", lambda dsn, tag: frozenset({"gebucht"}))
+    anlagen = [Anlage("gebucht", True), Anlage("ohne", True)]
+    umgebung = {"HOME": "/x"}  # wie dict(os.environ): ohne den Schalter der Umgebung
+    jetzt = datetime(2026, 12, 23, 9, 0, tzinfo=timezone.utc)
+
+    assert modul.speicher_nach_modul(anlagen, "dsn", jetzt, umgebung) == anlagen  # Portal-Schalter aus
+
+    kb.schalter_vergessen()
+    fake_db.umstellung = (True,)
+    ergebnis = modul.speicher_nach_modul(anlagen, "dsn", jetzt, umgebung)
+    assert [(a.tenant_id, a.speicher_geplant) for a in ergebnis] == [("gebucht", True), ("ohne", False)]

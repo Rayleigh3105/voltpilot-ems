@@ -69,11 +69,11 @@ class ModulUmstellungTest {
         admin = new JdbcTemplate(ds);
         Clock uhr = Clock.fixed(Instant.parse("2027-03-15T10:00:00Z"), BERLIN);
         ModulKatalog katalog = new ModulKatalog(new ObjectMapper());
-        nutzung = new ModulNutzung(admin);
+        nutzung = new ModulNutzung(admin, katalog, new com.voltpilot.api.profile.AnwendungKatalog(new ObjectMapper()));
         schalter = new ModulUmstellung(admin, uhr);
         ModulBuchungRepository buchungen = new ModulBuchungRepository(admin);
         service = new ModulUmstellungService(katalog, nutzung, buchungen, schalter, new ModulProperties(false), admin,
-                uhr);
+                uhr, true);
         buchung = new ModulBuchungService(katalog, buchungen, new ModulAnfrageRepository(admin, admin),
                 new com.voltpilot.api.repo.TenantRepository(admin), ds, uhr);
     }
@@ -134,12 +134,37 @@ class ModulUmstellungTest {
     }
 
     private void erzeugerVorgabe(Anlage a, String urheber) {
+        erzeugerVorgabe(a, urheber, null);
+    }
+
+    private void erzeugerVorgabe(Anlage a, String urheber, String ende) {
         UUID geraet = root.queryForObject("INSERT INTO geraet (tenant_id, site_id, kennzeichen, einbau_kennzeichen, "
                 + "geraeteart, eingebaut_am) VALUES (?, ?, 'WR1', 'WR1', 'wechselrichter', '2027-01-01T00:00:00Z')"
                 + " RETURNING id", UUID.class, a.tenant(), a.site());
         root.update("INSERT INTO erzeuger_vorgabe (id, tenant_id, site_id, geraet_id, urheber, art, beginn, "
-                + "beginn_genau, gesehen_bis) VALUES (?, ?, ?, ?, ?, 'p_begrenzung', '2027-03-01T10:00:00Z', true, "
-                + "'2027-03-01T10:10:00Z')", UUID.randomUUID(), a.tenant(), a.site(), geraet, urheber);
+                + "beginn_genau, gesehen_bis, ende) VALUES (?, ?, ?, ?, ?, 'p_begrenzung', '2027-03-01T10:00:00Z', true, "
+                + "'2027-03-01T10:10:00Z', ?::timestamptz)", UUID.randomUUID(), a.tenant(), a.site(), geraet, urheber,
+                ende);
+    }
+
+    private UUID anlagensteuerung(Anlage a) {
+        return root.queryForObject("INSERT INTO geraet (tenant_id, site_id, kennzeichen, einbau_kennzeichen, "
+                + "geraeteart, eingebaut_am) VALUES (?, ?, 'AS1', 'AS1', 'controller', '2027-01-01T00:00:00Z')"
+                + " RETURNING id", UUID.class, a.tenant(), a.site());
+    }
+
+    private void koppelbildFreigabe(Anlage a, boolean widerrufen) {
+        root.update("INSERT INTO koppelbild_freigabe (tenant_id, site_id, geraet_id, platz, art, ziel, nr, band_min, "
+                + "band_max, kommando, test_at, test_urteil, test_wert, physisch_bestaetigt, freigegeben_at, widerrufen_at, "
+                + "widerrufen_grund) VALUES (?, ?, ?, 1, 'begrenzung', 'p', 1, 0, 100, 'k', '2027-03-01T10:00:00Z', "
+                + "'angenommen', 50, true, '2027-03-01T10:00:00Z', ?::timestamptz, ?)", a.tenant(), a.site(),
+                anlagensteuerung(a), widerrufen ? "2027-03-02T10:00:00Z" : null, widerrufen ? "Anlage umgebaut" : null);
+    }
+
+    private void begrenzungVonHand(Anlage a, String endet) {
+        root.update("INSERT INTO device_override (tenant_id, site_id, kind, entity_id, target_value, ends_at) "
+                + "VALUES (?, ?, 'erzeugung_begrenzen', ?, 50, ?::timestamptz)", a.tenant(), a.site(),
+                punkt(a, "producer"), endet);
     }
 
     private void messstelle(Anlage a, boolean archiviert) {
@@ -149,16 +174,27 @@ class ModulUmstellungTest {
                 Instant.parse("2027-02-01T00:00:00Z")) : null);
     }
 
-    private void flow(Anlage a, String lebensphase) {
+    /** Ein Ablauf, wie ihn das Tor an die Box lässt: auf der Box, mit Artefakt; {@code knoten} ist sein Strategie-Knoten. */
+    private void flow(Anlage a, String lebensphase, UUID flowId, String knoten) {
         root.update("INSERT INTO flow_definition (flow_id, flow_version, tenant_id, site_id, name, runtime, lifecycle,"
-                + " document) VALUES (?, 1, ?, ?, 'Ablauf', 'edge', ?, '{}'::jsonb)", UUID.randomUUID(), a.tenant(),
-                a.site(), lebensphase);
+                + " document, artifact) VALUES (?, 1, ?, ?, 'Ablauf', 'edge', ?, ?::jsonb, '{}'::jsonb)", flowId,
+                a.tenant(), a.site(), lebensphase,
+                knoten == null ? "{\"nodes\":[]}" : "{\"nodes\":[{\"type\":\"" + knoten + "\"}]}");
+    }
+
+    private void flow(Anlage a, String lebensphase) {
+        flow(a, lebensphase, UUID.randomUUID(), null);
     }
 
     private void steuerlogik(Anlage a, String zustand) {
+        steuerlogik(a, zustand, null, null);
+    }
+
+    private void steuerlogik(Anlage a, String zustand, String herkunft, UUID geraet) {
         root.update("INSERT INTO steuerlogik (logik_id, fassung, tenant_id, site_id, name, quelltext, kanonisch, "
-                + "artefakt, content_hash, bericht, zustand) VALUES (?, 1, ?, ?, 'Logik', 'q', 'k', 'a', ?, "
-                + "'{}'::jsonb, ?)", UUID.randomUUID(), a.tenant(), a.site(), "sha256:" + "0".repeat(64), zustand);
+                + "artefakt, content_hash, bericht, zustand, herkunft, herkunft_geraet, herkunft_flow_id) VALUES (?, 1, "
+                + "?, ?, 'Logik', 'q', 'k', 'a', ?, '{}'::jsonb, ?, ?, ?, ?)", UUID.randomUUID(), a.tenant(), a.site(),
+                "sha256:" + "0".repeat(64), zustand, herkunft, geraet, herkunft == null ? null : UUID.randomUUID());
     }
 
     private List<String> nutzungVon(Anlage a) {
@@ -296,6 +332,114 @@ class ModulUmstellungTest {
         assertThat(nutzungVon(still)).isEmpty();
     }
 
+    // ---------------------------------------------------------------------------------------------- Ermittlung nach dem Tor
+
+    /** Quelle: Prüfung von VOE-168 (F3) - das Tor liefert auch scharfe Logik aus und ordnet sie nach der Herkunft ein. */
+    @Test
+    void scharfeSteuerlogikZaehltWieMitlaufende() {
+        Anlage a = kunde("CI");
+        steuerlogik(a, "scharf");
+        assertThat(nutzungVon(a)).containsExactly("steuerlogik");
+    }
+
+    @Test
+    void uebersetzteSteuerlogikFolgtIhremZielWieImTor() {
+        Anlage heizstabZuhause = kunde("B2C");
+        steuerlogik(heizstabZuhause, "scharf", "heizstab", null);
+        assertThat(nutzungVon(heizstabZuhause)).as("der Heizstab-Regler ist Basis im Zuhause").isEmpty();
+
+        Anlage heizstabIndustrie = kunde("CI");
+        steuerlogik(heizstabIndustrie, "mitlaufend", "heizstab", null);
+        assertThat(nutzungVon(heizstabIndustrie)).containsExactly("regeln");
+
+        Anlage regel = kunde("B2C");
+        steuerlogik(regel, "scharf", "regel", null);
+        assertThat(nutzungVon(regel)).as("eine übersetzte Regel braucht Weitere Geräte und Regeln").containsExactly("regeln");
+
+        Anlage wallboxZuhause = kunde("B2C");
+        steuerlogik(wallboxZuhause, "mitlaufend", "steuerart", punkt(wallboxZuhause, "wallbox"));
+        assertThat(nutzungVon(wallboxZuhause)).isEmpty();
+
+        Anlage wallboxIndustrie = kunde("CI");
+        steuerlogik(wallboxIndustrie, "mitlaufend", "steuerart", punkt(wallboxIndustrie, "wallbox"));
+        assertThat(nutzungVon(wallboxIndustrie)).containsExactly("ladepunkte");
+    }
+
+    /** Quelle: Prüfung von VOE-168 (F4) - {@code FlowActivationService#paketTraegt}: erzeugte Flows folgen ihrem Gerät. */
+    @Test
+    void erzeugteAblaeufeFolgenIhremGeraetWieImTor() {
+        Anlage zuhause = kunde("B2C");
+        flow(zuhause, "active", com.voltpilot.api.consumers.ConsumerPolicyCompiler.generatedFlowId(punkt(zuhause, "wallbox")), null);
+        flow(zuhause, "active", com.voltpilot.api.components.SelfBuildFlowCompiler.generatedFlowId(punkt(zuhause, "heating-rod")), null);
+        assertThat(nutzungVon(zuhause)).as("Wallbox und Heizstab sind Basis").isEmpty();
+
+        Anlage industrie = kunde("CI");
+        flow(industrie, "active", com.voltpilot.api.consumers.ConsumerPolicyCompiler.generatedFlowId(punkt(industrie, "wallbox")), null);
+        assertThat(nutzungVon(industrie)).containsExactly("ladepunkte");
+
+        Anlage pumpe = kunde("B2C");
+        flow(pumpe, "active", com.voltpilot.api.consumers.ConsumerPolicyCompiler.generatedFlowId(punkt(pumpe, "pump")), null);
+        assertThat(nutzungVon(pumpe)).containsExactly("regeln");
+    }
+
+    @Test
+    void ablaeufeEinerAnwendungFolgenDemModulDerAnwendung() {
+        Anlage markt = kunde("CI");
+        flow(markt, "active", UUID.randomUUID(), "vp.strategy.market");
+        assertThat(nutzungVon(markt)).as("Marktvermarktung braucht den Speicher-Fahrplan").containsExactly("speicher");
+
+        Anlage spitzen = kunde("CI");
+        flow(spitzen, "active", UUID.randomUUID(), "vp.strategy.peakshaving");
+        assertThat(nutzungVon(spitzen)).as("Lastspitzen hängen am Speicher-Fahrplan").containsExactly("speicher");
+
+        Anlage nichtAngeboten = kunde("CI");
+        flow(nichtAngeboten, "active", UUID.randomUUID(), "vp.strategy.atypical-grid");
+        assertThat(nutzungVon(nichtAngeboten)).containsExactly("regeln");
+    }
+
+    @Test
+    void einAblaufOhneArtefaktOderAufDerCloudGehtNieAnDieBox() {
+        Anlage a = kunde("CI");
+        root.update("INSERT INTO flow_definition (flow_id, flow_version, tenant_id, site_id, name, runtime, lifecycle,"
+                + " document) VALUES (?, 1, ?, ?, 'Ablauf', 'edge', 'active', '{}'::jsonb)", UUID.randomUUID(),
+                a.tenant(), a.site());
+        root.update("INSERT INTO flow_definition (flow_id, flow_version, tenant_id, site_id, name, runtime, lifecycle,"
+                + " document, artifact) VALUES (?, 1, ?, ?, 'Ablauf', 'cloud', 'active', '{}'::jsonb, '{}'::jsonb)",
+                UUID.randomUUID(), a.tenant(), a.site());
+        assertThat(nutzungVon(a)).isEmpty();
+    }
+
+    /** Quelle: Prüfung von VOE-168 (F5) - das Tor sperrt Erzeugersteuerung der Anlagensteuerung als ZielArt.ERZEUGER. */
+    @Test
+    void erzeugersteuerungUeberDieAnlagensteuerungZaehlt() {
+        Anlage frei = kunde("CI");
+        koppelbildFreigabe(frei, false);
+        assertThat(nutzungVon(frei)).containsExactly("erzeuger");
+
+        Anlage widerrufen = kunde("CI");
+        koppelbildFreigabe(widerrufen, true);
+        assertThat(nutzungVon(widerrufen)).isEmpty();
+
+        Anlage begrenzt = kunde("CI");
+        begrenzungVonHand(begrenzt, "2099-01-01T00:00:00Z");
+        assertThat(nutzungVon(begrenzt)).containsExactly("erzeuger");
+
+        Anlage abgelaufen = kunde("CI");
+        begrenzungVonHand(abgelaufen, "2026-01-01T00:00:00Z");
+        assertThat(nutzungVon(abgelaufen)).as("eine Begrenzung von gestern").isEmpty();
+    }
+
+    @Test
+    void vorgabenDesVermarktersZaehlenNurSolangeSieLaufen() {
+        Anlage altVorgabe = kunde("CI");
+        erzeugerVorgabe(altVorgabe, "direktvermarkter", "2026-01-01T00:00:00Z");
+        assertThat(nutzungVon(altVorgabe)).as("eine beendete Vorgabe").isEmpty();
+
+        Anlage laeuft = kunde("CI");
+        erzeugerVorgabe(laeuft, "direktvermarkter", "2099-01-01T00:00:00Z");
+        assertThat(nutzungVon(laeuft)).containsExactly("erzeuger");
+    }
+
     @Test
     void einKundeMitAllemBekommtjedeNutzungInDerReihenfolgeDerArten() {
         Anlage a = kunde("CI");
@@ -380,10 +524,6 @@ class ModulUmstellungTest {
 
         ladepunkt(a);
         assertThat(zeile(a).stand()).as("neue Nutzung nach der Entscheidung").isEqualTo(ModulUmstellungService.ENTSCHEIDEN);
-
-        service.entscheidungZurueck(a.tenant());
-        assertThat(root.queryForObject("SELECT count(*) FROM modul_umstellung_entscheidung WHERE tenant_id = ?",
-                Integer.class, a.tenant())).isZero();
     }
 
     @Test
@@ -393,6 +533,26 @@ class ModulUmstellungTest {
     }
 
     // ---------------------------------------------------------------------------------------------- Start und Rücknahme
+
+    /** Quelle: Entscheidung des Captains zur Prüfung von VOE-168 - Start bleibt gesperrt, bis die Einspeisegrenze ihren Weg hat. */
+    @Test
+    void startBleibtGesperrtSolangeDieEinspeisegrenzeKeinenEigenenWegHat() {
+        Clock uhr = Clock.fixed(Instant.parse("2027-03-15T10:00:00Z"), BERLIN);
+        ModulUmstellungService gesperrt = new ModulUmstellungService(new ModulKatalog(new ObjectMapper()), nutzung,
+                new ModulBuchungRepository(admin), schalter, new ModulProperties(false), admin, uhr, false);
+        for (Kunde k : gesperrt.uebersicht().kunden()) {
+            if (ModulUmstellungService.ENTSCHEIDEN.equals(k.stand())) {
+                gesperrt.basisGenuegt(k.tenantId(), "Lena Voss");
+            }
+        }
+        ModulUmstellungService.Uebersicht u = gesperrt.uebersicht();
+        assertThat(u.entschieden()).isEqualTo(u.gesamt());
+        assertThat(u.startbar()).isFalse();
+        assertThat(u.startSperre()).contains("Einspeisegrenze");
+        assertThatThrownBy(() -> gesperrt.starten("Lena Voss")).hasMessageContaining("409")
+                .hasMessageContaining("Einspeisegrenze");
+        assertThat(schalter.neuLesen().durchsetzung()).isFalse();
+    }
 
     /** Ein Test für die ganze Strecke, denn der Schalter ist ein einziger Wert der Datenbank. */
     @Test

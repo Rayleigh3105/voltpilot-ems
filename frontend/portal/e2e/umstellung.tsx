@@ -72,7 +72,7 @@ function uebersicht(): UmstellungUebersicht {
     durchsetzung: laeuft, umgebung: false, boxenNeuSenden: false,
     gestartetAm: laeuft ? '2026-12-23T08:00:00Z' : null, gestartetVon: laeuft ? 'Lena Voss' : null,
     zurueckgenommenAm: null, zurueckgenommenVon: null, entschieden, gesamt: kunden.length,
-    startbar: !laeuft && entschieden === kunden.length, kunden,
+    startbar: !laeuft && entschieden === kunden.length, startSperre: null, kunden,
   };
 }
 
