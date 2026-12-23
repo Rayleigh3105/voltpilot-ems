@@ -55,12 +55,12 @@ function box(id: string, anlage: { id: string; name: string }, seit: number, ext
 const JETZT: Meldung[] = unternehmen
   ? [
       {
-        ...box('m-41', ANLAGEN[0], 6), id: 'm-41', wertart: 'anlage.netz.lastspitze_laufend', schwere: 'dringend',
+        ...box('m-41', ANLAGEN[0], 42), id: 'm-41', wertart: 'anlage.netz.lastspitze_laufend', schwere: 'dringend',
         ueberwachungId: 'r-spitze',
         text: {
           wertart: 'anlage.netz.lastspitze_laufend', herkunft: 'ab_werk', regelName: null, schwere: 'dringend',
           bezugArt: 'anlage', ort: ANLAGEN[0].name, bedingung: { art: 'ueber', schwelle: 290, dauer_s: 0 },
-          wert: { zahl: 296.4, einheit: 'kW', zustand: null, satz: null }, beginn: vor(6), ende: null,
+          wert: { zahl: 296.4, einheit: 'kW', zustand: null, satz: null }, beginn: vor(42), ende: null,
         },
       } as Meldung,
       box('m-42', ANLAGEN[1], 34, { gesehenVon: 'Ines Kraft', gesehenAm: vor(20) }),
@@ -102,7 +102,10 @@ const REGELN: UeberwachungsRegel[] = unternehmen
   ? [
       ...ANLAGEN.map((a) => regel(`r-box-${a.id}`, 'box.erreichbar', a.id, {})),
       ...ANLAGEN.map((a) => regel(`r-dq-${a.id}`, 'datenquelle.liefert_daten', a.id, { bedingung: { art: 'zustand', dauer_s: 3600 } })),
-      regel('r-spitze', 'anlage.netz.lastspitze_laufend', 'an-1', { schwere: 'dringend', bedingung: { art: 'ueber', schwelle: 290, dauer_s: 0 } }),
+      regel('r-spitze', 'anlage.netz.lastspitze_laufend', 'an-1', {
+        schwere: 'dringend', bedingung: { art: 'ueber', schwelle: 290, dauer_s: 0 },
+        vertretung: [{ person: 'ik', rolle: null, name: 'Ines Kraft' }], vertretungNachS: 1800,
+      }),
       regel('r-eigen', 'anlage.netz.leistung', 'an-1', {
         herkunft: 'eigen', name: 'Netzbezug über 300 kW', bedingung: { art: 'ueber', schwelle: 300, rueckkehr: 285, dauer_s: 300, erholen_s: 300 },
         empfaenger: [{ person: 'jw', rolle: null, name: 'Jonas Wendlinger' }],
@@ -138,9 +141,17 @@ const z = (weg: string, zustand: string, am: string | null, grund: string | null
   ({ weg, anlass, zustand, grund, am, versuche: zustand === 'wartet' ? 0 : 1 });
 const ohneWeg = (anlass = 'ausgeloest') => [z('webhook', 'unterdrueckt', null, 'kein_weg', anlass), z('telegram', 'unterdrueckt', null, 'kein_weg', anlass)];
 // Kunden-Alarmierung P4: der Zustellstand je Meldung - so, wie das Versand-Protokoll ihn für die angemeldete Person hält.
-const ZUSTELLUNG: Record<string, { still: string | null; stillDurch: string | null; wege: Zeile[] }> = unternehmen
+const ZUSTELLUNG: Record<string, { still: string | null; stillDurch: string | null; wege: Zeile[]; empfaenger?: { name: string | null; art: string; ich: boolean; wege: Zeile[] }[] }> = unternehmen
   ? {
-      'm-41': { still: null, stillDurch: null, wege: [z('email', 'gesendet', vor(6)), z('webpush', 'gesendet', vor(6)), ...ohneWeg()] },
+      // Meldungen verlässlich: dringend, nach 30 Minuten niemand sah sie - Vertretung gefragt; der Installateur bekam sie gleich.
+      'm-41': {
+        still: null, stillDurch: null, wege: [z('email', 'gesendet', vor(42)), z('webpush', 'gesendet', vor(42)), ...ohneWeg()],
+        empfaenger: [
+          { name: 'Jonas Wendlinger', art: 'person', ich: true, wege: [z('email', 'gesendet', vor(42)), z('webpush', 'gesendet', vor(42))] },
+          { name: 'Ines Kraft', art: 'vertretung', ich: false, wege: [z('email', 'gesendet', vor(12), null, 'vertretung'), z('webpush', 'gesendet', vor(12), null, 'vertretung')] },
+          { name: 'Solartechnik Huber', art: 'installateur', ich: false, wege: [z('email', 'gesendet', vor(42))] },
+        ],
+      },
       'm-42': { still: null, stillDurch: null, wege: [z('email', 'wartet', nach(255), 'beruhigt'), z('webpush', 'wartet', nach(255), 'beruhigt'), ...ohneWeg()] },
       'm-01': { still: null, stillDurch: null, wege: [z('email', 'gesendet', vor(60 * 26)), z('webpush', 'gesendet', vor(60 * 26)), z('email', 'gesendet', vor(60 * 26 - 42), null, 'wieder_normal'), ...ohneWeg()] },
     }
@@ -169,6 +180,7 @@ window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
     const ids = (url.searchParams.get('ids') ?? '').split(',').filter((id) => ZUSTELLUNG[id]);
     return Response.json({ zustellungen: ids.map((id) => ({ meldungId: id, ...ZUSTELLUNG[id] })) });
   }
+  if (p === '/api/v1/zustellwege/angebot') return Response.json({ email: true, webpush: true, telegram: false, webhook: false });
   if (p === '/api/v1/zustellwege/ausfaelle') return Response.json(AUSFAELLE);
   if (p === '/api/v1/meldungen/zahl') return Response.json({ ungesehen: 1, dringend: unternehmen });
   const gesehen = p.match(/^\/api\/v1\/meldungen\/([^/]+)\/gesehen$/);
@@ -192,6 +204,20 @@ window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
     const k = JSON.parse(String(init?.body));
     Object.assign(r, { bedingung: k.bedingung, schwere: k.schwere, probelaufBis: k.probelauf ? r.probelaufBis : null, fassung: (r.fassung ?? 1) + 1 });
     return Response.json(r);
+  }
+  const vertretung = p.match(/^\/api\/v1\/meldungen\/regeln\/([^/]+)\/vertretung$/);
+  if (vertretung && methode === 'PUT') {
+    const r = REGELN.find((x) => x.id === vertretung[1])!;
+    const k = JSON.parse(String(init?.body));
+    Object.assign(r, {
+      vertretung: k.vertretung.map((e: { rolle: string }) => ({ person: null, rolle: e.rolle, name: null })),
+      vertretungNachS: k.nachS,
+    });
+    return Response.json(r);
+  }
+  if (/^\/api\/v1\/meldungen\/regeln\/r-spitze\/installateure$/.test(p)) return Response.json([{ id: 'sub-huber', name: 'Solartechnik Huber' }, { id: 'sub-sonne', name: 'Sonnenwerk Albrecht' }]);
+  if (/^\/api\/v1\/meldungen\/regeln\/r-spitze\/externe-empfaenger$/.test(p) && methode === 'GET') {
+    return Response.json([{ id: 'e-1', email: 'huber@example.invalid', bestaetigt: true, aktiv: true, erstelltAm: vor(9000), bezeichnung: 'Solartechnik Huber', installateur: true }]);
   }
   if (p === '/api/v1/stummschaltungen') return Response.json({ id: 's-1' }, { status: 201 });
   if (p === '/api/v1/zustellwege/email') return Response.json(EMAIL);

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Zustellstand, ZustellstandWeg } from './benachrichtigungenApi';
-import { ausfallText, entwarnungSatz, grundWort, zustellSatz } from './zustellstand';
+import { ausfallText, empfaengerZeilen, entwarnungSatz, grundWort, zustellSatz } from './zustellstand';
 
 const JETZT = new Date('2026-11-13T12:00:00Z'); // 13:00 in Berlin
 
@@ -100,5 +100,36 @@ describe('ein Weg fällt aus', () => {
     expect(ausfallText({ weg: 'webpush', id: 'p', name: 'Evas iPhone', seit: '2026-11-12T09:15:00Z' }, JETZT).titel).toBe(
       'Push auf „Evas iPhone“ ist abgemeldet',
     );
+  });
+});
+
+describe('Beleg je Empfänger (Meldungen verlässlich, Vorschau „Gemeldet: E-Mail 11:55 · Push 11:55 · Solartechnik Huber 11:55“)', () => {
+  const beleg = (empfaenger: NonNullable<Zustellstand['empfaenger']>): Zustellstand => ({
+    meldungId: 'm1',
+    still: null,
+    stillDurch: null,
+    wege: [],
+    empfaenger,
+  });
+
+  it('zeigt je Vertretung, Installateur und freie Adresse eine Zeile mit Weg und Uhrzeit, die eigene Zeile steht schon im Satz', () => {
+    const s = beleg([
+      { name: 'Anna Beispiel', art: 'person', ich: true, wege: [weg({ weg: 'email', zustand: 'gesendet', am: '2026-11-13T09:35:00Z' }), weg({ weg: 'webpush', zustand: 'gesendet', am: '2026-11-13T09:35:00Z' })] },
+      { name: 'Max Muster', art: 'vertretung', ich: false, wege: [weg({ weg: 'email', zustand: 'gesendet', anlass: 'vertretung', am: '2026-11-13T10:05:00Z' })] },
+      { name: 'Solartechnik Huber', art: 'installateur', ich: false, wege: [weg({ weg: 'email', zustand: 'gesendet', am: '2026-11-13T10:55:00Z' })] },
+      { name: null, art: 'extern', ich: false, wege: [weg({ weg: 'email', zustand: 'wartet', am: '2026-11-13T18:00:00Z' })] },
+    ]);
+    expect(empfaengerZeilen(s, JETZT, false).map((z) => [z.wer, z.text])).toEqual([
+      ['Vertretung: Max Muster', 'E-Mail 11:05'],
+      ['Solartechnik Huber (Installateur)', 'E-Mail 11:55'],
+      ['Externe Adresse', 'E-Mail um 19:00 (Ruhezeit)'],
+    ]);
+  });
+
+  it('lässt eine Zeile ohne Protokolleintrag weg und zeigt nichts bei älterer API oder stiller Meldung', () => {
+    expect(empfaengerZeilen(stand([]), JETZT, false)).toEqual([]);
+    expect(empfaengerZeilen(undefined, JETZT, false)).toEqual([]);
+    const still = { ...beleg([{ name: 'A', art: 'person', ich: false, wege: [weg({ weg: 'email', zustand: 'gesendet', am: '2026-11-13T09:35:00Z' })] }]), still: 'probelauf' as const };
+    expect(empfaengerZeilen(still, JETZT, false)).toEqual([]);
   });
 });

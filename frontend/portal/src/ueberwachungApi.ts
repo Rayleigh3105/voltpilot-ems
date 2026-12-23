@@ -155,4 +155,35 @@ export const ueberwachungApi = {
       method: 'PUT',
       body: JSON.stringify({ aktiv }),
     }),
+  /** Vertretung und Frist je Überwachung (Meldungen verlässlich): `rolle` je Eintrag, leer entfernt die Vertretung. */
+  vertretungSetzen: (id: string, vertretung: { rolle: string }[], nachS: number) =>
+    request<UeberwachungsRegel>(`/api/v1/meldungen/regeln/${encodeURIComponent(id)}/vertretung`, {
+      method: 'PUT',
+      body: JSON.stringify({ vertretung, nachS }),
+    }),
+  /** Die Installateure dieses Standorts, die als externer Empfänger wählbar sind (nie mit Adresse). */
+  installateure: (id: string) =>
+    request<{ id: string; name: string }[]>(`/api/v1/meldungen/regeln/${encodeURIComponent(id)}/installateure`),
+  externeEmpfaenger: (id: string) =>
+    request<ExternerEmpfaenger[]>(`/api/v1/meldungen/regeln/${encodeURIComponent(id)}/externe-empfaenger`),
+  installateurWaehlen: (id: string, installateur: string) =>
+    request<ExternerEmpfaenger>(`/api/v1/meldungen/regeln/${encodeURIComponent(id)}/externe-empfaenger`, {
+      method: 'POST',
+      body: JSON.stringify({ installateur }),
+    }),
+  externerEmpfaengerEntfernen: (id: string, empfaengerId: string) =>
+    request<void>(
+      `/api/v1/meldungen/regeln/${encodeURIComponent(id)}/externe-empfaenger/${encodeURIComponent(empfaengerId)}`,
+      { method: 'DELETE' },
+    ),
 };
+
+/** Ein externer Empfänger einer Überwachung; `bezeichnung` nur bei einem gewählten Installateur. */
+export interface ExternerEmpfaenger {
+  id: string;
+  email: string;
+  bestaetigt: boolean;
+  aktiv: boolean;
+  bezeichnung: string | null;
+  installateur: boolean;
+}

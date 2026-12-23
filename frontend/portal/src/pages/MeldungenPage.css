@@ -448,3 +448,86 @@
 .vp-meldungen-ausfall-karte p:last-child {
   margin-bottom: 0;
 }
+
+/* Beleg je Empfänger unter der Meldung: eine Zeile je Person, Vertretung, Installateur oder freie Adresse. */
+.vp-meldung-empfaenger {
+  list-style: none;
+  margin: var(--vp-c-space-1) 0 0;
+  padding: 0;
+  display: grid;
+  gap: 2px;
+  font-size: var(--vp-c-fs-12);
+  color: var(--vp-c-muted-fg);
+}
+
+.vp-meldung-empfaenger li {
+  display: grid;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.vp-meldung-empfaenger li.ton-wartet,
+.vp-meldung-empfaenger li.ton-fehler {
+  color: var(--vp-c-warn-fg);
+}
+
+/* Meldekette in den Details einer Überwachung: Vertretung, Frist, Installateure. */
+.vp-meldekette {
+  display: grid;
+  gap: var(--vp-c-space-3);
+  margin: var(--vp-c-space-3) 0;
+  min-width: 0;
+}
+
+.vp-meldekette-form {
+  display: grid;
+  gap: var(--vp-c-space-2);
+  min-width: 0;
+}
+
+.vp-meldekette-form label {
+  display: grid;
+  gap: var(--vp-c-space-1);
+  font-size: var(--vp-c-fs-12);
+  color: var(--vp-c-muted-fg);
+}
+
+.vp-meldekette-installateure {
+  border-top: 1px solid var(--vp-c-border);
+  padding-top: var(--vp-c-space-3);
+}
+
+.vp-meldekette-installateure h4 {
+  margin: 0 0 var(--vp-c-space-2);
+  font-size: var(--vp-c-fs-13);
+}
+
+.vp-meldekette-installateure ul {
+  list-style: none;
+  margin: 0 0 var(--vp-c-space-2);
+  padding: 0;
+  display: grid;
+  gap: var(--vp-c-space-2);
+}
+
+.vp-meldekette-installateure li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--vp-c-space-2);
+  min-width: 0;
+}
+
+.vp-meldekette-installateure li > span {
+  display: grid;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: var(--vp-c-fs-12);
+  color: var(--vp-c-muted-fg);
+}
+
+.vp-meldekette-fehler {
+  margin: 0;
+  color: var(--vp-c-danger-fg, var(--vp-c-warn-fg));
+  font-size: var(--vp-c-fs-12);
+}

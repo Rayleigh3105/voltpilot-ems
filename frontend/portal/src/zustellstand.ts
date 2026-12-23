@@ -8,7 +8,7 @@
  *
  * Nur die Lazy-Seite `pages/MeldungenPage.tsx` importiert dieses Modul.
  */
-import type { WegAusfall, Zustellstand, ZustellstandWeg } from './benachrichtigungenApi';
+import type { WegAusfall, Zustellstand, ZustellstandEmpfaenger, ZustellstandWeg } from './benachrichtigungenApi';
 import { datumZeit } from './rechteTexte';
 
 /** Die Wege in Kundenwörtern - dieselben wie unter „So erreichen wir Sie“. */
@@ -138,6 +138,51 @@ export function zustellSatz(stand: Zustellstand | undefined, jetzt: Date, vorbei
   // Wartet und Fehlschlag sagen es selbst („E-Mail um 07:00 (Ruhezeit)“, „E-Mail nicht zugestellt“).
   const praefix = ausloesung.ton === 'gemeldet' ? 'Gemeldet: ' : ausloesung.ton === 'nicht' ? 'Nicht gesendet: ' : '';
   return { ton: ausloesung.ton, text: praefix + ausloesung.text };
+}
+
+export interface EmpfaengerZeile {
+  schluessel: string;
+  /** „Sie“, „Anna Beispiel“, „Solartechnik Huber (Installateur)“, „Externe Adresse“, „Vertretung: Max Muster“. */
+  wer: string;
+  ton: ZustellTon;
+  /** „E-Mail 11:55 · Push 11:55“, „E-Mail um 07:00 (Ruhezeit)“, „E-Mail nicht zugestellt“. */
+  text: string;
+}
+
+function empfaengerWer(e: ZustellstandEmpfaenger): string {
+  if (e.ich) return e.art === 'vertretung' ? 'Sie als Vertretung' : 'Sie';
+  switch (e.art) {
+    case 'vertretung':
+      return e.name ? `Vertretung: ${e.name}` : 'Vertretung';
+    case 'installateur':
+      return `${e.name ?? 'Installateur'} (Installateur)`;
+    case 'extern':
+      return 'Externe Adresse';
+    default:
+      return e.name ?? 'Eine Person';
+  }
+}
+
+/**
+ * Der Beleg je Empfänger unter der Meldung (Meldungen verlässlich): eine Zeile je weitere Person, Vertretung,
+ * Installateur oder freie Adresse mit dem Weg und der Zeit, zu der es ankam. Nur Zeilen mit einem Protokolleintrag; eine
+ * Vertretung zählt ihre Anlass-Zeile `vertretung`, alle anderen die Auslösung. Ältere API ohne `empfaenger`: leer.
+ */
+export function empfaengerZeilen(stand: Zustellstand | undefined, jetzt: Date, vorbei: boolean): EmpfaengerZeile[] {
+  if (!stand?.empfaenger || stand.still) return [];
+  const zeilen: EmpfaengerZeile[] = [];
+  stand.empfaenger.forEach((e, i) => {
+    // Die eigene Zeile sagt schon der Satz „Gemeldet: …“ darüber.
+    if (e.ich && e.art === 'person') return;
+    const anlass = e.art === 'vertretung' ? 'vertretung' : 'ausgeloest';
+    const satz = anlassSatz(
+      e.wege.filter((w) => w.anlass === anlass),
+      jetzt,
+      vorbei,
+    );
+    if (satz) zeilen.push({ schluessel: `${i}:${e.art}:${e.name ?? ''}`, wer: empfaengerWer(e), ton: satz.ton, text: satz.text });
+  });
+  return zeilen;
 }
 
 /** Die Entwarnung im Verlauf, nur wenn sie hinausging: „Entwarnung: E-Mail 13:00“. */

@@ -12,6 +12,7 @@ import { useBoxen } from '../useBoxRef';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { ErsteEinrichtung, einrichtungOffen, useEinrichtungsStand } from '../components/ErsteEinrichtung';
 import { EmptyState, ErrorState } from '../components/States';
+import { MeldekettePlan } from '../components/MeldekettePlan';
 import { NeueUeberwachung } from '../components/NeueUeberwachung';
 import { UeberwachenBlatt } from '../components/UeberwachenBlatt';
 import { VpPicker } from '../components/VpPicker';
@@ -48,7 +49,7 @@ import { useRollen } from '../rollen';
 import { ueberwachungApi } from '../ueberwachungApi';
 import type { WertWahl } from '../ueberwachungAuswahl';
 import { useIsPhone } from '../useIsPhone';
-import { ausfallText, entwarnungSatz, zustellSatz, type ZustellSatz } from '../zustellstand';
+import { ausfallText, empfaengerZeilen, entwarnungSatz, zustellSatz, type EmpfaengerZeile, type ZustellSatz } from '../zustellstand';
 import { EinstellungenPage } from './EinstellungenPage';
 import '../components/BereichTabs.css';
 import './MeldungenPage.css';
@@ -396,6 +397,7 @@ export function MeldungenPage() {
               paket={paket}
               onSchalten={(r, a) => void schalten(r, a)}
               onScharf={(id) => void scharfSchalten(id)}
+              onRegel={regelErsetzen}
               onAendern={setBearbeiten}
               onLoeschen={setLoeschenZiel}
               onNeu={() => setNeuOffen(true)}
@@ -438,6 +440,7 @@ export function MeldungenPage() {
                   busy={busy === m.id}
                   zustell={zustellSatz(zustellung[m.id], jetzt, m.zustand === 'erledigt')}
                   entwarnungZustell={reiter === 'verlauf' ? entwarnungSatz(zustellung[m.id], jetzt) : null}
+                  empfaenger={empfaengerZeilen(zustellung[m.id], jetzt, m.zustand === 'erledigt')}
                   onStummOeffnen={() => setStummFuer((alt) => (alt === m.id ? null : m.id))}
                   onStumm={(bis, label) => void stummSchalten(m, bis, label)}
                 />
@@ -579,6 +582,7 @@ function MeldungKarte({
   busy,
   zustell,
   entwarnungZustell,
+  empfaenger,
   onStummOeffnen,
   onStumm,
 }: {
@@ -595,6 +599,8 @@ function MeldungKarte({
   zustell: ZustellSatz | null;
   /** Im Verlauf: die Entwarnung, wenn sie hinausging. */
   entwarnungZustell: string | null;
+  /** Meldungen verlässlich: der Beleg je Empfänger und Weg (leer: der Satz oben genügt). */
+  empfaenger: EmpfaengerZeile[];
   onStummOeffnen: () => void;
   onStumm: (bis: Date, label: string) => void;
 }) {
@@ -677,6 +683,16 @@ function MeldungKarte({
             </span>
           </p>
         )}
+        {empfaenger.length > 0 && (
+          <ul className="vp-meldung-empfaenger" aria-label="Zugestellt an" data-testid="meldung-empfaenger">
+            {empfaenger.map((z) => (
+              <li key={z.schluessel} className={`ton-${z.ton}`}>
+                <b>{z.wer}</b>
+                <span>{z.text}</span>
+              </li>
+            ))}
+          </ul>
+        )}
         <p className="vp-meldung-kennzeichen">
           {m.kennzeichen}
           {istEigeneUeberwachung(m.wertart) && (
@@ -710,6 +726,7 @@ function DasMeldenWir({
   paket,
   onSchalten,
   onScharf,
+  onRegel,
   onAendern,
   onLoeschen,
   onNeu,
@@ -721,6 +738,7 @@ function DasMeldenWir({
   paket: Paket | null;
   onSchalten: (r: UeberwachungsRegel, aktiv: boolean) => void;
   onScharf: (id: string) => void;
+  onRegel: (r: UeberwachungsRegel) => void;
   onAendern: (r: UeberwachungsRegel) => void;
   onLoeschen: (r: UeberwachungsRegel) => void;
   onNeu: () => void;
@@ -817,6 +835,9 @@ function DasMeldenWir({
                         </div>
                       )}
                     </dl>
+                    {alarmeDa && !ruht && r.schwere === 'dringend' && (
+                      <MeldekettePlan regel={r} darfAendern={darfAnlegen} onRegel={onRegel} />
+                    )}
                     <div className="vp-melden-wir-aktionen">
                       {alarmeDa && r.probelaufBis && (
                         <Button variant="outline" size="sm" disabled={busy === r.id} onClick={() => onScharf(r.id)}>

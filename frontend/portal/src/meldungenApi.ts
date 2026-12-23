@@ -71,6 +71,10 @@ export interface UeberwachungsRegel {
   empfaenger?: { person: string | null; rolle: string | null; name: string | null }[] | null;
   /** Die Fassung der Regel; jede Änderung zählt hoch. */
   fassung?: number | null;
+  /** Wer die dringende Meldung bekommt, wenn niemand sie sah (leer: niemand). */
+  vertretung?: { person: string | null; rolle: string | null; name: string | null }[] | null;
+  /** Nach wie vielen Sekunden ohne „Gesehen“ die Vertretung gefragt wird (300 bis 86400). */
+  vertretungNachS?: number | null;
 }
 
 /**

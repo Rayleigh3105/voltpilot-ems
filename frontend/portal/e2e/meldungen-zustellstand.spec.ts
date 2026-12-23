@@ -79,3 +79,39 @@ for (const breite of [375, 1440] as const) {
     expect(fehler).toEqual([]);
   });
 }
+
+// Meldungen verlässlich: Beleg je Empfänger an der dringenden Meldung, Vertretung und Installateur unter „Einstellen“.
+for (const breite of [375, 1440] as const) {
+  test(`Jetzt: Beleg je Empfänger mit Vertretung und Installateur (unternehmen, ${breite}px)`, async ({ page }) => {
+    const fehler = await oeffnen(page, 'unternehmen', 'jetzt', breite);
+    const beleg = page.getByTestId('meldung-empfaenger').first();
+    await expect(beleg.locator('li')).toHaveCount(2);
+    await expect(beleg.locator('li').nth(0)).toHaveText(/^Vertretung: Ines KraftE-Mail \d\d:\d\d · Push \d\d:\d\d$/);
+    await expect(beleg.locator('li').nth(1)).toHaveText(/^Solartechnik Huber \(Installateur\)E-Mail \d\d:\d\d$/);
+    await page.waitForTimeout(300);
+    await foto(page, `meldekette-beleg-${breite}`);
+    expect(await ueberlauf(page)).toBe(0);
+    expect(fehler).toEqual([]);
+  });
+
+  test(`Einstellen: Vertretung und Frist ändern, Installateur wählen (unternehmen, ${breite}px)`, async ({ page }) => {
+    const fehler = await oeffnen(page, 'unternehmen', 'einstellen', breite);
+    const zeile = page.getByTestId('melden-wir-zeile').filter({ hasText: 'Lastspitze' });
+    await zeile.getByRole('button').first().click();
+    await expect(zeile.getByTestId('vertretung-satz')).toHaveText('Nach 30 Minuten ohne „Gesehen“ an Ines Kraft');
+    await expect(zeile.getByTestId('installateure')).toContainText('Solartechnik Huber');
+    await foto(page, `meldekette-einstellen-${breite}`);
+
+    await zeile.getByRole('button', { name: 'Vertretung einstellen' }).click();
+    await zeile.getByRole('combobox', { name: 'Vertretung', exact: true }).click();
+    await page.getByRole('option', { name: 'Energiemanager' }).click();
+    await zeile.getByRole('combobox', { name: 'Frist bis zur Vertretung' }).click();
+    await page.getByRole('option', { name: '1 Stunde' }).click();
+    await page.waitForTimeout(300);
+    await foto(page, `meldekette-vertretung-${breite}`);
+    await zeile.getByRole('button', { name: 'Speichern' }).click();
+    await expect(zeile.getByTestId('vertretung-satz')).toHaveText('Nach 1 Stunde ohne „Gesehen“ an Energiemanager');
+    expect(await ueberlauf(page)).toBe(0);
+    expect(fehler).toEqual([]);
+  });
+}

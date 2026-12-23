@@ -114,6 +114,16 @@ export interface Zustellstand {
   /** Bei `abhaengig`: das Kennzeichen der Meldung, unter der sie steht (Box oder Datenquelle). */
   stillDurch: string | null;
   wege: ZustellstandWeg[];
+  /** Der Beleg je Empfänger (ältere API: fehlt). Nie mit Adresse: eine freie Adresse hat keinen Namen. */
+  empfaenger?: ZustellstandEmpfaenger[];
+}
+
+export interface ZustellstandEmpfaenger {
+  name: string | null;
+  art: 'person' | 'vertretung' | 'installateur' | 'extern' | string;
+  /** Die Zeile der angemeldeten Person selbst. */
+  ich: boolean;
+  wege: ZustellstandWeg[];
 }
 
 export interface ZustellstandWeg {
