@@ -288,7 +288,10 @@ cd /srv/docker/voltpilot
 # 1. Laufende Dienste merken und stoppen (die App-Dienste sollen nicht gegen eine
 #    halbe DB schreiben). Bewusst KEIN `down` ohne Dienstnamen: es entfernte auch
 #    Container, die zwar im Projekt stehen, aber stillgelegt bleiben sollen.
-docker compose ps --services --status running | tee /tmp/vp-dienste.txt
+#    timescaledb kommt immer auf die Liste: haengt sie in einer Neustart-Schleife,
+#    zaehlt `--status running` sie nur in manchen Augenblicken mit, und Schritt 3
+#    braucht sie gestoppt.
+{ echo timescaledb; docker compose ps --services --status running; } | sort -u | tee /tmp/vp-dienste.txt
 docker compose stop $(cat /tmp/vp-dienste.txt)
 
 # 2. Kaputtes Datenvolume beiseite stellen (Beweissicherung; kostet Platz in
