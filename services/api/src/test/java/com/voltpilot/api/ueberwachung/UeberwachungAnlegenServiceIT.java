@@ -552,4 +552,44 @@ class UeberwachungAnlegenServiceIT {
             TenantContext.clear();
         }
     }
+
+    /**
+     * VOE-293 Teil bhkw-befunde, Probewoche: ein Umbenennen mit der angezeigten Liste (nur die heute geltenden
+     * Empfänger) lässt die Fristen der gespeicherten Liste stehen; eine wirklich geänderte Liste ersetzt sie.
+     */
+    @Test
+    void einUmbenennenMitDerAngezeigtenListeBehaeltDieFristenDerProbewoche() {
+        Welt w = welt("Probewoche-Patch GmbH");
+        Benutzer admin = benutzerMitRolle(w.tenant(), "sub-jonas", "kundenadministrator", null);
+        TenantContext.set(w.tenant());
+        try {
+            Instant jetzt = Instant.now();
+            String frist = jetzt.plusSeconds(3 * 86400).toString();
+            UUID regel = UUID.randomUUID();
+            app.update("INSERT INTO ueberwachung (id, tenant_id, standort_id, wertart, bezug, bedingung, "
+                    + "schwere, empfaenger, herkunft, angelegt_von) VALUES (?, ?, ?, 'biogas.motor_steht', "
+                    + "jsonb_build_object('anlage', ?::text), "
+                    + "'{\"art\":\"zustand\",\"ziel\":[\"steht\"],\"dauer_s\":0,\"erholen_s\":300}'::jsonb, "
+                    + "'dringend', ?::jsonb, 'ab_werk', 'system')", regel, w.tenant(), w.st1(), w.anlage1(),
+                    "[{\"person\":\"sub-jonas\",\"bis\":\"" + frist + "\"},"
+                            + "{\"rolle\":\"betreiber\",\"ab\":\"" + frist + "\"}]");
+            JsonNode bedingung = json("{\"art\":\"zustand\",\"ziel\":[\"steht\"],\"dauer_s\":0,\"erholen_s\":300}");
+
+            dienst().aendern(regel, new UeberwachungDto.Aendern(bedingung, "dringend", "Motor steht - neu benannt",
+                    List.of(new UeberwachungDto.EmpfaengerEintrag("sub-jonas", null)), null), admin, jetzt);
+            String nachUmbenennen = app.queryForObject("SELECT empfaenger::text FROM ueberwachung WHERE id = ?",
+                    String.class, regel);
+            assertThat(json(nachUmbenennen)).hasSize(2);
+            assertThat(nachUmbenennen).contains("\"bis\"", "\"ab\"");
+
+            dienst().aendern(regel, new UeberwachungDto.Aendern(bedingung, "dringend", "Motor steht - neu benannt",
+                    List.of(new UeberwachungDto.EmpfaengerEintrag("sub-jonas", null),
+                            new UeberwachungDto.EmpfaengerEintrag(null, "betreiber")), null), admin, jetzt);
+            String nachAenderung = app.queryForObject("SELECT empfaenger::text FROM ueberwachung WHERE id = ?",
+                    String.class, regel);
+            assertThat(nachAenderung).as("eine geänderte Liste ersetzt die Fristen").doesNotContain("\"bis\"", "\"ab\"");
+        } finally {
+            TenantContext.clear();
+        }
+    }
 }

@@ -155,7 +155,7 @@ public final class BiogasBefundRegel {
      * @param fuellstand    aktueller Füllstand in %, {@code null} = unbekannt (kein oder nicht gültiges Signal)
      * @param vorTrend      Füllstand vor {@link #TREND_MINUTEN} Minuten, {@code null} = unbekannt
      * @param offen         ein Befund „läuft voll" ist schon offen
-     * @param motorSteht    ein Motor der Anlage steht ({@code false} auch bei unbekanntem Motorzustand)
+     * @param motorSteht    ein Motor der Anlage steht; ein unbekannter Motorzustand gilt nie als „läuft": der Dienst behält dann den Wert eines offenen Befunds
      */
     public record Speicher(Double fuellstand, Double vorTrend, boolean offen, boolean motorSteht) {}
 

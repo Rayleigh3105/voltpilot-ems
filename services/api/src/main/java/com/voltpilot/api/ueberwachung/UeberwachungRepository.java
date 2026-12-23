@@ -111,17 +111,10 @@ public class UeberwachungRepository {
 
     /**
      * Sät die Zeile ab Werk (Entscheid 2A), idempotent (Teil-Index {@code uq_ueberwachung_ab_werk}).
-     * Empfänger: {@link #EMPFAENGER_AB_WERK} als Rollen, erst beim Versand aufgelöst
-     * (§6.4 "Mehrere Empfänger") - so bekommt eine neue Kollegin die Meldungen ohne Regeländerung.
-     */
-    public void seedAbWerk(UUID anlageId, UUID standortId, WerteKatalog.Eintrag eintrag) {
-        seedAbWerk(anlageId, standortId, eintrag, null);
-    }
-
-    /**
-     * Wie {@link #seedAbWerk(UUID, UUID, WerteKatalog.Eintrag)} mit eigener Empfängerliste ({@code null} = die
-     * Rollen ab Werk) - die Probewoche der Biogas-Meldungen nennt für sieben Tage nur die Person, die die Anlage
-     * eingerichtet hat.
+     * Empfänger: {@link #EMPFAENGER_AB_WERK} als Rollen, erst beim Versand aufgelöst (§6.4 "Mehrere Empfänger") - so
+     * bekommt eine neue Kollegin die Meldungen ohne Regeländerung. Mit {@code empfaengerJson} statt der Rollen ab
+     * Werk eine eigene Liste ({@code null} = die Rollen ab Werk) - die Probewoche der Biogas-Meldungen nennt für
+     * sieben Tage nur die Person, die die Anlage eingerichtet hat.
      */
     public void seedAbWerk(UUID anlageId, UUID standortId, WerteKatalog.Eintrag eintrag, String empfaengerJson) {
         WerteKatalog.Vorschlag v = eintrag.vorschlag();
