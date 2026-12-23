@@ -30,6 +30,11 @@ import {
   UEMS_REFERENZPERIODE,
   UEMS_STATISCHER_FAKTOR,
   UEMS_TEMPERATUR_BEZOGEN,
+  NETZBETREIBER_ANDERE_GRENZE,
+  NETZBETREIBER_ANLAGE_FOLGTE,
+  NETZBETREIBER_HAT,
+  NETZBETREIBER_NICHT_ERZEUGT,
+  NETZBETREIBER_VERB,
 } from './glossar';
 import { budgetFreiText, folgenSaetze } from './datenquelle';
 import { rechteSeed } from './test/rollenFixtures';
@@ -1105,6 +1110,20 @@ describe('Gerätesuche · ein Name je Sache (Konzept „Geräte suchen“, Beric
     for (const k of ['UEMS_GERAETE_SUCHEN', 'UEMS_GERAETESUCHE', 'UEMS_IM_HEIMNETZ_SUCHEN', 'UEMS_LISTE_DURCHSUCHEN']) {
       expect(glossar, k).toContain(k);
     }
+  });
+
+  it('der Netzbetreiber im Verlauf sagt „hat begrenzt“, und das Glossar führt die neuen Wörter (VOE-314)', () => {
+    expect([NETZBETREIBER_VERB, NETZBETREIBER_HAT, NETZBETREIBER_NICHT_ERZEUGT, NETZBETREIBER_ANLAGE_FOLGTE, NETZBETREIBER_ANDERE_GRENZE]).toEqual([
+      'begrenzt', 'Netzbetreiber hat begrenzt', 'nicht erzeugt', 'Anlage folgte', 'andere Grenze war strenger',
+    ]);
+    const glossar = readFileSync(join(process.cwd(), '../../docs/fachmodell/glossar.md'), 'utf8');
+    for (const k of ['NETZBETREIBER_VERB', 'NETZBETREIBER_HAT', 'NETZBETREIBER_NICHT_ERZEUGT', 'NETZBETREIBER_ANLAGE_FOLGTE', 'NETZBETREIBER_ANDERE_GRENZE']) {
+      expect(glossar, k).toContain(k);
+    }
+    // Die Zeilen sagen die Wörter aus dem Glossar, nie mehr „folgt ✓“ oder „nicht bindend“ beim Netzbetreiber.
+    const ereignisse = lies('src/historieEreignisse.ts');
+    expect(ereignisse).toContain('NETZBETREIBER_HAT');
+    expect(ereignisse).toContain('NETZBETREIBER_ANDERE_GRENZE');
   });
 
   it('die Gerätegruppen im Aufbau tragen die Wörter von Energiefluss und Cockpit - aus dem Glossar, nie „Bereich“', () => {

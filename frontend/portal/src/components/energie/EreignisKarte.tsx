@@ -157,11 +157,12 @@ export function EreignisKarte({
           {/* „geplant" steht vor der Meta-Zeile: am Telefon bleibt der Titel einzeilig. */}
           <span className="vp-vr-zeile-meta">
             {z.geplant && <Plan />}
-            {kurz ? `${z.titelWert} · ${z.meta}` : z.meta}
+            {kurz ? (z.metaKurz ?? `${z.titelWert} · ${z.meta}`) : z.meta}
           </span>
         </span>
         <span className="vp-vr-zeile-zahl">
           {z.zahl}
+          {z.zahlWort && <small>{z.zahlWort}</small>}
           {z.zahlUnter && <small>{z.zahlUnter}</small>}
         </span>
       </>
@@ -180,7 +181,7 @@ export function EreignisKarte({
             type="button"
             className={`vp-vr-zeile${an ? ' is-fokus' : ''}`}
             title={z.satz}
-            aria-label={`${g.label}: ${z.info.label}, ${z.meta}, ${z.zahl}${z.geplant ? ', geplant' : ''} — ${sprung.range === 'month' ? 'Monat' : 'Tag'} öffnen`}
+            aria-label={`${g.label}: ${z.titel ?? z.info.label}, ${z.meta}, ${z.zahl}${z.zahlWort ? ` ${z.zahlWort}` : ''}${z.geplant ? ', geplant' : ''} — ${sprung.range === 'month' ? 'Monat' : 'Tag'} öffnen`}
             onClick={() => onOeffnen(sprung)}
             {...hover}
           >

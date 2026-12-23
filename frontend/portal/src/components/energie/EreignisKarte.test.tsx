@@ -191,8 +191,8 @@ describe('EreignisKarte — Vorgaben einer Erzeugeranlage (EZ-9)', () => {
 
   it('die Chronik-Zeile sagt Urheber und Vorgabe, ob die Anlage folgte, und die geschätzte Energie', () => {
     vorgabenKarte();
-    const zeile = screen.getByRole('button', { name: /^Netzbetreiber · 60\s%, 1\sStd 11\sMin · folgt ✓/ });
-    expect(sp(zeile.textContent)).toContain('Netzbetreiber · 60 %1 Std 11 Min · folgt ✓≈ 25,0 kWh');
+    const zeile = screen.getByRole('button', { name: /^Netzbetreiber: auf 60\s%\sbegrenzt, 1\sStd 11\sMin · Anlage folgte/ });
+    expect(sp(zeile.textContent)).toContain('Netzbetreiber: auf 60 % begrenzt1 Std 11 Min · Anlage folgte≈ 25,0 kWhnicht erzeugt');
     expect(screen.getByRole('button', { name: /^Direktvermarkter · Abruf 80,0\skW/ })).toHaveTextContent(/nicht bindend/);
     // Die Lücke ist keine Vorgabe: kein Detail, aber ihre weiteren Wechsel stehen da.
     expect(screen.getByText('1 weiterer Wechsel während einer Datenlücke').closest('button')).toBeNull();
@@ -202,7 +202,7 @@ describe('EreignisKarte — Vorgaben einer Erzeugeranlage (EZ-9)', () => {
 
   it('ein Tipp öffnet das Detail mit Rohsignalen und Zählerständen', async () => {
     const { ladeVorgabe } = vorgabenKarte();
-    const zeile = screen.getByRole('button', { name: /^Netzbetreiber · 60\s%/ });
+    const zeile = screen.getByRole('button', { name: /^Netzbetreiber: auf 60\s%/ });
     expect(zeile).toHaveAttribute('aria-expanded', 'false');
     fireEvent.click(zeile);
     expect(zeile).toHaveAttribute('aria-expanded', 'true');
@@ -224,7 +224,7 @@ describe('EreignisKarte — Vorgaben einer Erzeugeranlage (EZ-9)', () => {
       <EreignisKarte spur={spur} gruppen={ereignisChronik(spur, 'day')} range="day" streifenZellen={[]} filter={null}
         onFilter={vi.fn()} fokus={null} onFokus={vi.fn()} ladeVorgabe={ladeVorgabe} />,
     );
-    fireEvent.click(screen.getByRole('button', { name: /^Netzbetreiber · 30\s%/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^Netzbetreiber: auf 30\s%/ }));
     expect(await screen.findByText('Das Detail dieser Vorgabe konnte nicht geladen werden.')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Erneut laden' }));
     expect(await screen.findByText('Rohsignale am Beginn')).toBeInTheDocument();
@@ -232,7 +232,7 @@ describe('EreignisKarte — Vorgaben einer Erzeugeranlage (EZ-9)', () => {
 
   it('Gore: die Euro-Schätzung steht nur, weil EZ-7 sie liefert', () => {
     vorgabenKarte({ fall: 'gore' });
-    expect(sp(screen.getByRole('button', { name: /^Netzbetreiber · 60\s%/ }).textContent)).toContain('≈ 18,4 kWh≈ 1,47 €');
+    expect(sp(screen.getByRole('button', { name: /^Netzbetreiber: auf 60\s%/ }).textContent)).toContain('≈ 18,4 kWhnicht erzeugt≈ 1,47 €');
   });
 
   it('„Nach Art“: Anzahl, Dauer und Energie je Urheber, je Einheit aufklappbar', () => {

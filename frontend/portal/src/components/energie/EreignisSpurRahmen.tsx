@@ -1,4 +1,4 @@
-import { useMemo, useState, type CSSProperties, type ReactNode } from 'react';
+import { Fragment, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import {
   ART_ORDER,
   EREIGNIS_ARTEN,
@@ -7,6 +7,7 @@ import {
   type EreignisArt,
   type EreignisZelle,
 } from '../../historieEreignisse';
+import { NETZBETREIBER_HAT } from '../../glossar';
 import { useContainerWidth } from '../../useContainerWidth';
 import { bilanzRand, spurLage, tagRand, type ZeichenArt } from './energieRaster';
 import { EreignisSymbol } from './EreignisSymbol';
@@ -43,7 +44,40 @@ interface Marke {
   zelleW: number;
   label: string;
   text: string;
+  /** Der Text der Marke selbst (Netzbetreiber), sonst null. */
+  beschriftung: string | null;
+  /** Wo er steht: in der Marke, wenn er passt, sonst rechts oder links daneben - oder gar nicht, wenn kein Platz ist. */
+  beschriftungOrt?: 'innen' | 'rechts' | 'links' | null;
   sprung: ChronikGruppe['sprung'];
+}
+
+/** Die Titelzeile einer Bahn, die sich selbst erklärt: der Netzbetreiber („Netzbetreiber hat begrenzt“). */
+const BAHN_TITEL: Partial<Record<EreignisArt, string>> = { netzbetreiber: NETZBETREIBER_HAT };
+
+/** Ein Fenster unter einer Viertelstunde bliebe sonst ein Strich, an dem sich nichts lesen lässt. */
+const VIERTELSTUNDE_MS = 15 * 60_000;
+const MIN_FENSTER_PX = 18;
+/** Zeichenbreite der Marken-Schrift (12 px, halbfett, Ziffern gleich breit) samt Innenabstand. */
+const ZEICHEN_PX = 7;
+const INNENABSTAND_PX = 10;
+const ABSTAND_NEBEN_PX = 6;
+
+/** Setzt jeden Marken-Text in die Marke, daneben oder weg - ohne dass zwei Texte oder Marken sich überdecken. */
+function beschrifte(marken: Marke[], links: number, rechts: number): void {
+  const sortiert = [...marken].sort((a, b) => a.x - b.x);
+  sortiert.forEach((m, i) => {
+    if (!m.beschriftung) return;
+    const breite = m.beschriftung.length * ZEICHEN_PX;
+    if (m.w >= breite + INNENABSTAND_PX) {
+      m.beschriftungOrt = 'innen';
+      return;
+    }
+    const naechste = sortiert[i + 1];
+    const vorige = sortiert[i - 1];
+    const rechtsFrei = (naechste ? naechste.x : rechts) - (m.x + m.w) - 2 * ABSTAND_NEBEN_PX;
+    const linksFrei = m.x - (vorige ? vorige.x + vorige.w : links) - 2 * ABSTAND_NEBEN_PX;
+    m.beschriftungOrt = rechtsFrei >= breite ? 'rechts' : linksFrei >= breite ? 'links' : null;
+  });
 }
 
 export function EreignisSpurRahmen({
@@ -83,7 +117,8 @@ export function EreignisSpurRahmen({
         const lage = spurLage(art, breite, n, spanne[0], spanne[1]);
         // In der Bilanz steht die Marke wie ein Balken mittig in ihrem Band.
         const rand = art === 'bilanz' ? Math.min(2, lage.w * 0.15) : 0;
-        const w = Math.max(3, lage.w - 2 * rand);
+        const kurz = art === 'tag' && z.art === 'netzbetreiber' && z.ende.getTime() - z.start.getTime() < VIERTELSTUNDE_MS;
+        const w = Math.max(kurz ? MIN_FENSTER_PX : 3, lage.w - 2 * rand);
         const liste = proArt.get(z.art) ?? [];
         liste.push({
           key: g.key,
@@ -93,12 +128,15 @@ export function EreignisSpurRahmen({
           zelleX: lage.x,
           zelleW: Math.max(3, lage.w),
           label: g.label,
-          text: `${z.titel ?? z.info.label} · ${z.meta} · ${z.zahl}`,
+          text: `${z.titel ?? z.info.label} · ${z.meta} · ${z.zahl}${z.zahlWort ? ` ${z.zahlWort}` : ''}`,
+          beschriftung: z.markeText ?? null,
           sprung: g.sprung,
         });
         proArt.set(z.art, liste);
       }
     }
+    const rahmen = art === 'bilanz' ? bilanzRand(breite) : tagRand(breite);
+    for (const marken of proArt.values()) beschrifte(marken, rahmen.left, breite - rahmen.right);
     return ART_ORDER.filter((a) => proArt.has(a)).map((a) => ({ art: a, marken: proArt.get(a) ?? [] }));
   }, [gruppen, zellen, art, breite]);
 
@@ -133,45 +171,74 @@ export function EreignisSpurRahmen({
           aria-label="Ereignisse am Diagramm"
           style={{ '--spur-l': `${rand.left}px`, '--spur-r': `${rand.right}px` } as CSSProperties}
         >
-          {bahnen.map(({ art: a, marken }) => (
-            <div
-              key={a}
-              className={`vp-vr-spur-bahn is-${EREIGNIS_ARTEN[a].farbe}${filter && filter !== a ? ' is-gedimmt' : ''}`}
-            >
-              <span className="vp-vr-spur-symbol" title={EREIGNIS_ARTEN[a].label}>
-                <EreignisSymbol art={a} />
-              </span>
-              {marken.map((m) => {
-                const an = !!fokus && fokus.key === m.key && (!fokus.art || fokus.art === m.art);
-                const klasse = `vp-vr-spur-marke${an ? ' is-fokus' : ''}`;
-                const lage = { left: m.x, width: m.w };
-                const sprung = m.sprung;
-                return sprung && onOeffnen ? (
-                  <button
-                    key={`${m.key}-${m.art}`}
-                    type="button"
-                    className={klasse}
-                    style={lage}
-                    aria-label={`${m.label}: ${m.text}, öffnen`}
-                    onMouseEnter={(e) => zeige(m, e.currentTarget)}
-                    onMouseLeave={verberge}
-                    onFocus={(e) => zeige(m, e.currentTarget)}
-                    onBlur={verberge}
-                    onClick={() => onOeffnen(sprung)}
-                  />
-                ) : (
-                  <span
-                    key={`${m.key}-${m.art}`}
-                    className={klasse}
-                    style={lage}
-                    aria-hidden="true"
-                    onMouseEnter={(e) => zeige(m, e.currentTarget)}
-                    onMouseLeave={verberge}
-                  />
-                );
-              })}
-            </div>
-          ))}
+          {bahnen.map(({ art: a, marken }) => {
+            const titel = BAHN_TITEL[a];
+            const gedimmt = filter && filter !== a ? ' is-gedimmt' : '';
+            return (
+              <div key={a} className={`vp-vr-spur-block is-${EREIGNIS_ARTEN[a].farbe}`}>
+                {titel && (
+                  <div className={`vp-vr-spur-titel${gedimmt}`}>
+                    <EreignisSymbol art={a} />
+                    <span>{titel}</span>
+                  </div>
+                )}
+                <div className={`vp-vr-spur-bahn is-${EREIGNIS_ARTEN[a].farbe}${titel ? ' ist-hoch' : ''}${gedimmt}`}>
+                  {!titel && (
+                    <span className="vp-vr-spur-symbol" title={EREIGNIS_ARTEN[a].label}>
+                      <EreignisSymbol art={a} />
+                    </span>
+                  )}
+                  {marken.map((m) => {
+                    const an = !!fokus && fokus.key === m.key && (!fokus.art || fokus.art === m.art);
+                    const klasse = `vp-vr-spur-marke${an ? ' is-fokus' : ''}`;
+                    const lage = { left: m.x, width: m.w };
+                    const sprung = m.sprung;
+                    const innen = m.beschriftungOrt === 'innen' ? (
+                      <span className="vp-vr-spur-marke-text" aria-hidden="true">{m.beschriftung}</span>
+                    ) : null;
+                    return (
+                      <Fragment key={`${m.key}-${m.art}`}>
+                        {sprung && onOeffnen ? (
+                          <button
+                            type="button"
+                            className={klasse}
+                            style={lage}
+                            aria-label={`${m.label}: ${m.text}, öffnen`}
+                            onMouseEnter={(e) => zeige(m, e.currentTarget)}
+                            onMouseLeave={verberge}
+                            onFocus={(e) => zeige(m, e.currentTarget)}
+                            onBlur={verberge}
+                            onClick={() => onOeffnen(sprung)}
+                          >
+                            {innen}
+                          </button>
+                        ) : (
+                          <span
+                            className={klasse}
+                            style={lage}
+                            aria-hidden="true"
+                            onMouseEnter={(e) => zeige(m, e.currentTarget)}
+                            onMouseLeave={verberge}
+                          >
+                            {innen}
+                          </span>
+                        )}
+                        {(m.beschriftungOrt === 'rechts' || m.beschriftungOrt === 'links') && (
+                          <span
+                            className={`vp-vr-spur-neben is-${m.beschriftungOrt}`}
+                            style={m.beschriftungOrt === 'rechts' ? { left: m.x + m.w + ABSTAND_NEBEN_PX } : { right: breite - m.x + ABSTAND_NEBEN_PX }}
+                            aria-hidden="true"
+                          >
+                            {m.beschriftung}
+                          </span>
+                        )}
+                      </Fragment>
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })}
           {tip && <SpurTip marke={tip.marke} top={tip.top} breite={breite} />}
         </div>
       )}

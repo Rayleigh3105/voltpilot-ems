@@ -542,9 +542,9 @@ describe('Vorgaben — Netzbetreiber, Direktvermarkter, nicht bereit (EZ-9)', ()
     expect(gruppen.map((g) => [g.gross, sp(g.klein), ...g.zeilen.map((z) => [sp(z.titel), sp(z.meta), sp(z.zahl), z.zahlUnter ?? null])])).toEqual([
       ['05:44', 'bis 05:58', ['Netzbetreiber', '1 weiterer Wechsel während einer Datenlücke', '14 Min', null]],
       ['07:24', 'bis 08:09', ['nicht bereit · Motor 2', 'Gasspeicher leer', '45 Min', null]],
-      ['10:04', 'bis 11:19', ['Netzbetreiber · 30 %', '1 Std 15 Min · folgt ✓', '≈ 51,0 kWh', null]],
+      ['10:04', 'bis 11:19', ['Netzbetreiber: auf 30 % begrenzt', '1 Std 15 Min · Anlage folgte', '≈ 51,0 kWh', null]],
       ['13:05', 'läuft', ['Direktvermarkter · Abruf 80,0 kW', '2 Std 38 Min · nicht bindend', '0 kWh', null]],
-      ['14:32', 'läuft', ['Netzbetreiber · 60 %', '1 Std 11 Min · folgt ✓', '≈ 25,0 kWh', null]],
+      ['14:32', 'läuft', ['Netzbetreiber: auf 60 % begrenzt', '1 Std 11 Min · Anlage folgte', '≈ 25,0 kWh', null]],
     ]);
     expect(gruppen[4].label).toBe('ab 14:32 Uhr, läuft');
     expect(gruppen[4].zeilen[0].vorgabe?.id).toBe('vg-bue-2');
@@ -559,13 +559,13 @@ describe('Vorgaben — Netzbetreiber, Direktvermarkter, nicht bereit (EZ-9)', ()
     expect(zeilen.map((z) => [sp(z.titel), sp(z.meta), sp(z.zahl)])).toEqual([
       ['luox energy · Grenze 40,0 kW', '2 Std · folgt ✓', '≈ 48,0 kWh'],
       ['luox energy · Grenze 80,0 kW', '2 Std 39 Min · nicht bindend', '0 kWh'],
-      ['Netzbetreiber · 60 %', '39 Min · folgt ✓', '≈ 9,5 kWh'],
+      ['Netzbetreiber: auf 60 % begrenzt', '39 Min · Anlage folgte', '≈ 9,5 kWh'],
     ]);
     // Am Telefon steht der Urheber allein im Titel: der Partner, nicht das Wort der Art.
     expect(zeilen.map((z) => [z.titelWer, sp(z.titelWert)])).toEqual([
       ['luox energy', 'Grenze 40,0 kW'],
       ['luox energy', 'Grenze 80,0 kW'],
-      ['Netzbetreiber', '60 %'],
+      ['Netzbetreiber', 'auf 60 %'],
     ]);
     // Ohne Namen von der API bleibt das Wort - und ein Weg „Modbus“ bleibt beim Abruf.
     const ohneName = { ...zeilen[0].vorgabe!, direktvermarkter: null };
@@ -590,14 +590,37 @@ describe('Vorgaben — Netzbetreiber, Direktvermarkter, nicht bereit (EZ-9)', ()
       }], 'day'),
     })!;
     const z = ereignisChronik(spur, 'day')[0].zeilen[0];
-    expect([sp(z.titel), sp(z.meta)]).toEqual(['Netzbetreiber · 70 %', 'seit 01.01.2025 00:00 · nicht bindend · unvollständig']);
+    expect([sp(z.titel), sp(z.meta)]).toEqual(['Netzbetreiber: auf 70 % begrenzt', 'seit 01.01.2025 00:00 · andere Grenze war strenger · unvollständig']);
+  });
+
+  it('Woche: zwei Fenster am Tag heißen „Netzbetreiber hat begrenzt“, „2× · zusammen 11 Min“, die Zahl „nicht erzeugt“ (VOE-314)', () => {
+    const tag = local(2026, 10, 21);
+    const fenster = (von: [number, number], bis: [number, number], prozent: number | null, art: 'p_begrenzung' | 'abschaltung', kwh: number) => ({
+      type: 'netzbetreiber' as const, start: local(2026, 10, 21, ...von), end: local(2026, 10, 21, ...bis), text: 'Netzbetreiber',
+      value: kwh, unit: 'kWh' as const, minutes: (bis[0] - von[0]) * 60 + bis[1] - von[1], count: 1, days: 1, facts: [],
+      vorgabe: { id: `v-${von[0]}`, urheber: 'netzbetreiber', art, teNr: null, einheitName: null, beginn: local(2026, 10, 21, ...von),
+        beginnGenau: true, ende: local(2026, 10, 21, ...bis), laeuft: false, vorgabeProzent: prozent, vorgabeW: null, bindung: 'bindend',
+        wertEur: null, unvollstaendig: 0, luecken: 0, weitereWechsel: null, gruende: [] },
+    });
+    const events = [fenster([9, 14], [9, 23], 30, 'p_begrenzung', 10.5), fenster([13, 47], [13, 49], null, 'abschaltung', 3.4)];
+    const woche = ereignisChronik(ereignisSpur(hist([tag], events, 'week'))!, 'week')[0].zeilen[0];
+    expect([woche.titel, sp(woche.meta), sp(woche.zahl), woche.zahlWort, sp(woche.markeText)]).toEqual([
+      'Netzbetreiber hat begrenzt', '2× · zusammen 11 Min', '≈ 13,9 kWh', 'nicht erzeugt', '2× · 11 Min',
+    ]);
+    const tage = ereignisChronik(ereignisSpur(hist([tag], events, 'day'))!, 'day').map((g) => g.zeilen[0]);
+    expect(tage.map((z) => [sp(z.titel), sp(z.meta), sp(z.markeText), z.zahlWort])).toEqual([
+      ['Netzbetreiber: auf 30 % begrenzt', '9 Min · Anlage folgte', '30 %', 'nicht erzeugt'],
+      ['Netzbetreiber: abgeschaltet', '2 Min · Anlage folgte', 'aus', 'nicht erzeugt'],
+    ]);
+    // Am Telefon trägt die Zeitspalte das Fenster: die Zeile sagt nur die Stufe.
+    expect(tage.map((z) => sp(z.metaKurz))).toEqual(['auf 30 %', 'abgeschaltet']);
   });
 
   it('Monat: je Tag eine Zeile je Urheber, Anzahl und Dauer vom Server', () => {
     const spur = ereignisSpur(mitVorgaben('buettner', 'month'))!;
     const gruppen = ereignisChronik(spur, 'month');
     const zeilen = (tag: string) => gruppen.find((g) => g.gross === tag)!.zeilen.map((z) => [sp(z.titel), sp(z.meta), sp(z.zahl)]);
-    expect(zeilen('01')).toEqual([['Netzbetreiber', '10:00–11:30', '≈ 40,0 kWh']]);
+    expect(zeilen('01')).toEqual([['Netzbetreiber hat begrenzt', '10:00–11:30', '≈ 40,0 kWh']]);
     expect(zeilen('02')).toEqual([['Direktvermarkter', '2× · 4 Std 5 Min', '0 kWh']]);
     expect(zeilen('08')).toEqual([
       ['Direktvermarkter', '2× · 4 Std 5 Min', '0 kWh'],

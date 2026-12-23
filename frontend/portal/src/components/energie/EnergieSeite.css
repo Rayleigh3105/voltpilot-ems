@@ -202,6 +202,69 @@
 .vp-vr-spur-bahn.is-gedimmt {
   opacity: 0.2;
 }
+/* Die Spur des Netzbetreibers erklärt sich selbst (VOE-314, Variante A): eine Titelzeile mit Masten-Symbol über einer
+   höheren Bahn; der Text der Marke steht in ihr, wenn er passt, sonst rechts oder links daneben. */
+.vp-vr-spur-block {
+  display: grid;
+  gap: 3px;
+}
+.vp-vr-spur-block.is-netz {
+  --ev: var(--vp-c-chart-grid);
+}
+.vp-vr-spur-titel {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-left: var(--spur-l);
+  min-width: 0;
+  color: var(--ev, var(--vp-text-gray));
+  font-size: var(--vp-c-fs-12);
+  font-weight: var(--vp-c-fw-600);
+  line-height: 16px;
+  transition: opacity var(--vp-motion-base);
+}
+.vp-vr-spur-titel svg {
+  flex: 0 0 auto;
+  width: 14px;
+  height: 14px;
+}
+.vp-vr-spur-titel span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.vp-vr-spur-titel.is-gedimmt {
+  opacity: 0.2;
+}
+.vp-vr-spur-bahn.ist-hoch {
+  height: 24px;
+}
+.vp-vr-spur-bahn.ist-hoch .vp-vr-spur-marke {
+  top: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.vp-vr-spur-marke-text,
+.vp-vr-spur-neben {
+  font-size: var(--vp-c-fs-12);
+  font-weight: var(--vp-c-fw-600);
+  line-height: 1;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.vp-vr-spur-marke-text {
+  color: #fff;
+}
+.vp-vr-spur-neben {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--vp-text-dark);
+  pointer-events: none;
+}
 .vp-vr-spur-symbol {
   position: absolute;
   top: 0;
@@ -727,6 +790,9 @@ button.vp-vr-zeile:hover,
   .vp-vr-spur-bahn {
     height: 12px;
   }
+  .vp-vr-spur-bahn.ist-hoch {
+    height: 24px;
+  }
   .vp-vr-spur-symbol,
   .vp-vr-spur-symbol svg {
     width: 12px;
@@ -763,6 +829,10 @@ button.vp-vr-zeile:hover,
   }
   .vp-vr-zeile-meta {
     font-size: var(--vp-c-fs-12);
+  }
+  /* Bei 375 px lässt „≈ 51,0 kWh“ in 16 px dem Wort „Netzbetreiber“ keine Lücke. */
+  .vp-vr-zeile-zahl {
+    font-size: var(--vp-c-fs-14);
   }
   .vp-vr-zeile-pfeil {
     width: 12px;

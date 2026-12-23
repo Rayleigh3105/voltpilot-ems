@@ -36,6 +36,13 @@ import type {
   HistoryVorgabe,
   HistoryVorgaben,
 } from './api';
+import {
+  NETZBETREIBER_ANDERE_GRENZE,
+  NETZBETREIBER_ANLAGE_FOLGTE,
+  NETZBETREIBER_HAT,
+  NETZBETREIBER_NICHT_ERZEUGT,
+  NETZBETREIBER_VERB,
+} from './glossar';
 import { isoDate } from './periodNav';
 import { monatSchluessel, rasterRange, tagSchluessel } from './verlaufRaster';
 
@@ -163,7 +170,7 @@ export const EREIGNIS_ARTEN: Record<EreignisArt, EreignisArtInfo> = {
     label: 'Netzbetreiber',
     farbe: 'netz',
     erklaerung:
-      'Der Netzbetreiber hat die Anlage begrenzt oder abgeschaltet. „folgt“ heißt: seine Vorgabe war die wirksame Grenze; „nicht bindend“: eine andere Grenze war strenger. Die Energie ist geschätzt.',
+      `Ist das Stromnetz ausgelastet, kann der Netzbetreiber Ihre Anlage zeitweise ${NETZBETREIBER_VERB} oder abschalten. Hier steht, wann, auf welche Stufe und wie viel Strom dadurch geschätzt ${NETZBETREIBER_NICHT_ERZEUGT} wurde. „${NETZBETREIBER_ANLAGE_FOLGTE}“ heißt: seine Vorgabe war die wirksame Grenze; „${NETZBETREIBER_ANDERE_GRENZE}“: eine strengere Grenze galt schon.`,
   },
   direktvermarkter: {
     label: 'Direktvermarkter',
@@ -519,6 +526,12 @@ export interface ChronikZeile {
   titelWert?: string | null;
   /** Der Urheber beim Namen, wenn er einen hat (Direktvermarkter über die VoltPilot-Box) — am Telefon der Titel. */
   titelWer?: string | null;
+  /** Der Text in der Marke der Spur (Netzbetreiber): „2× · 11 Min“, im Tag „30 %“ bzw. „aus“ - sonst nichts. */
+  markeText?: string;
+  /** Am Telefon statt `meta`, wenn die Zeitspalte das Fenster trägt (Netzbetreiber im Tag): nur die Stufe und Auffälliges. */
+  metaKurz?: string;
+  /** Unter der Zahl, über der Euro-Schätzung: was die Zahl ist („nicht erzeugt“), nur wenn eine Zahl dasteht. */
+  zahlWort?: string | null;
   /** Unter der Zahl: die Euro-Schätzung einer Vorgabe, nur wenn EZ-7 sie liefert. */
   zahlUnter?: string | null;
   /** Die Vorgabe hinter der Zeile (EZ-9) — mit `id` öffnet ein Tipp ihr Detail mit Rohsignalen und Zählerständen. */
@@ -789,9 +802,32 @@ export function vorgabeWer(art: VorgabenArt, v: HistoryVorgabe | null): string {
 
 /** Das Wort der Zeile: Urheber und Vorgabe. */
 export function vorgabeTitel(art: VorgabenArt, v: HistoryVorgabe | null): string {
+  const stufe = netzbetreiberStufe(art, v, false);
+  if (stufe) return `Netzbetreiber: ${stufe}`;
   const wert = vorgabeWert(art, v);
   const wer = vorgabeWer(art, v);
   return wert ? `${wer} · ${wert}` : wer;
+}
+
+/**
+ * Die Stufe des Netzbetreibers im Satz: „auf 30 % begrenzt“, „abgeschaltet“; am Telefon (`kurz`) ohne Verb, weil
+ * der Titel den Urheber schon trägt. cos φ ist keine Begrenzung - dafür bleibt die Zeile bei „Netzbetreiber · cos φ“.
+ */
+function netzbetreiberStufe(art: VorgabenArt, v: HistoryVorgabe | null, kurz: boolean): string | null {
+  if (art !== 'netzbetreiber' || !v || v.luecken > 0 || v.id == null || v.art === 'q_vorgabe') return null;
+  if (v.art === 'abschaltung') return 'abgeschaltet';
+  const ziel = v.vorgabeProzent != null
+    ? `${zahlDe(v.vorgabeProzent, 0)}${NB}%`
+    : v.vorgabeW != null ? kwText(v.vorgabeW) : null;
+  if (!ziel) return null;
+  return kurz ? `auf ${ziel}` : `auf ${ziel} ${NETZBETREIBER_VERB}`;
+}
+
+/** Der Text in der Marke des Tages: „30 %“, „aus“, bei einer Leistung „40,0 kW“ - ohne Grundlage null. */
+function netzbetreiberMarke(v: HistoryVorgabe | null): string | null {
+  const stufe = netzbetreiberStufe('netzbetreiber', v, true);
+  if (!stufe) return null;
+  return v?.art === 'abschaltung' ? 'aus' : stufe.replace(/^auf /, '');
 }
 
 /** Die Vorgabe selbst: „60 %“, „Abruf 80,0 kW“ (über die Box „Grenze 40,0 kW“), „Stopp“, bei „nicht bereit“ die Einheit — oder null. */
@@ -817,7 +853,13 @@ export function weitereWechselText(n: number | null, luecken = 1): string {
 }
 
 /** Folgte die Anlage? `bindend` = die Vorgabe war die wirksame Grenze. */
-function folgtText(bindung: HistoryVorgabe['bindung']): string | null {
+function folgtText(art: VorgabenArt, bindung: HistoryVorgabe['bindung']): string | null {
+  // Der Direktvermarkter behält sein Wort, bis seine Zeilen dasselbe Muster bekommen.
+  if (art === 'netzbetreiber') {
+    if (bindung === 'bindend') return NETZBETREIBER_ANLAGE_FOLGTE;
+    if (bindung === 'nicht_bindend') return NETZBETREIBER_ANDERE_GRENZE;
+    return null;
+  }
   if (bindung === 'bindend') return 'folgt ✓';
   if (bindung === 'nicht_bindend') return 'nicht bindend';
   return null;
@@ -833,6 +875,8 @@ function vorgabenZeileTag(c: EreignisChip): ChronikZeile {
   const art = c.art as VorgabenArt;
   const v = c.vorgabe;
   const meta: string[] = [];
+  // Was am Telefon bleibt, wenn die Zeitspalte das Fenster trägt: die Stufe, dazu was auffällt.
+  const kurz: string[] = [];
   let zahl: string;
   if (v && v.luecken > 0) {
     meta.push(weitereWechselText(v.weitereWechsel));
@@ -840,28 +884,39 @@ function vorgabenZeileTag(c: EreignisChip): ChronikZeile {
   } else {
     const beginn = v?.beginn ? new Date(v.beginn) : null;
     // Begann sie vor dem Tag, nennt die Zeile ihren wirklichen Beginn - der Block links zeigt nur den Tag.
-    if (beginn && beginn.getTime() < c.start.getTime()) meta.push(`seit ${datumZeit(beginn, c.start)}`);
+    if (beginn && beginn.getTime() < c.start.getTime()) {
+      meta.push(`seit ${datumZeit(beginn, c.start)}`);
+      kurz.push(`seit ${datumZeit(beginn, c.start)}`);
+    }
     // „nicht bereit“ trägt seine Dauer als Zahl rechts; sonst steht sie hier.
     else if (art !== 'nicht-bereit') meta.push(dauerText(c.minuten));
     if (art === 'nicht-bereit') {
       meta.push(v?.gruende.length ? v.gruende.join(', ') : 'ohne gemeldeten Grund');
       zahl = dauerText(c.minuten);
     } else {
-      const folgt = folgtText(v?.bindung ?? null);
+      const folgt = folgtText(art, v?.bindung ?? null);
       if (folgt) meta.push(folgt);
+      // „Anlage folgte“ ist der Regelfall und braucht am Telefon keinen Platz; die Ausnahme schon.
+      if (folgt && v?.bindung === 'nicht_bindend') kurz.push(folgt);
       zahl = energieText(c.wert);
     }
-    if (v?.unvollstaendig) meta.push('unvollständig');
+    if (v?.unvollstaendig) {
+      meta.push('unvollständig');
+      kurz.push('unvollständig');
+    }
   }
   return {
     key: c.key,
     art,
     info: c.info,
     titel: vorgabeTitel(art, v),
-    titelWert: vorgabeWert(art, v),
+    titelWert: netzbetreiberStufe(art, v, true) ?? vorgabeWert(art, v),
     titelWer: vorgabeWer(art, v),
     meta: meta.join(' · '),
+    markeText: art === 'netzbetreiber' ? (netzbetreiberMarke(v) ?? undefined) : undefined,
+    metaKurz: netzbetreiberStufe(art, v, true) ? [netzbetreiberStufe(art, v, true), ...kurz].join(' · ') : undefined,
     zahl,
+    zahlWort: art === 'netzbetreiber' && c.wert != null && !(v && v.luecken > 0) ? NETZBETREIBER_NICHT_ERZEUGT : null,
     zahlUnter: art === 'nicht-bereit' ? null : euroText(v?.wertEur),
     vorgabe: v,
     geplant: false,
@@ -885,16 +940,20 @@ function vorgabenZeileBuendel(key: string, art: VorgabenArt, xs: readonly Ereign
     : xs.reduce((n, c) => n + (c.vorgabe?.weitereWechsel ?? 0), 0);
   const euros = xs.map((c) => c.vorgabe?.wertEur).filter((v): v is number => v != null);
   const meta: string[] = [];
-  if (anzahl > 0) meta.push(anzahl === 1 && range !== 'year' ? `${hhmm(start)}–${hhmm(ende)}` : `${anzahl}× · ${dauerText(minuten)}`);
+  // Beim Netzbetreiber sind es mehrere Fenster, deren Dauer „zusammen“ gilt - nicht der Abstand vom ersten zum letzten.
+  const zusammen = art === 'netzbetreiber' && anzahl > 1 ? 'zusammen ' : '';
+  if (anzahl > 0) meta.push(anzahl === 1 && range !== 'year' ? `${hhmm(start)}–${hhmm(ende)}` : `${anzahl}× · ${zusammen}${dauerText(minuten)}`);
   if (unvollstaendig > 0) meta.push(`${unvollstaendig} unvollständig`);
   if (luecken > 0) meta.push(weitereWechselText(weitere, luecken));
   return {
     key,
     art,
     info: EREIGNIS_ARTEN[art],
-    titel: EREIGNIS_ARTEN[art].label,
+    titel: art === 'netzbetreiber' ? NETZBETREIBER_HAT : EREIGNIS_ARTEN[art].label,
     meta: meta.join(' · '),
     zahl: art === 'nicht-bereit' || anzahl === 0 ? dauerText(minuten) : energieText(sammle(art, xs)),
+    markeText: art === 'netzbetreiber' && anzahl > 0 ? `${anzahl > 1 || range === 'year' ? `${anzahl}× · ` : ''}${dauerText(minuten)}` : undefined,
+    zahlWort: art === 'netzbetreiber' && anzahl > 0 && sammle(art, xs) != null ? NETZBETREIBER_NICHT_ERZEUGT : null,
     zahlUnter: art === 'nicht-bereit' || euros.length === 0 ? null : euroText(euros.reduce((a, v) => a + v, 0)),
     vorgabe: null,
     geplant: false,

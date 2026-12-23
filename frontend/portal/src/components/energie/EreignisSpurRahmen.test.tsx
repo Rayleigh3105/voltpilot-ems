@@ -85,4 +85,38 @@ describe('EreignisSpurRahmen', () => {
     expect(screen.getByTestId('diagramm')).toBeInTheDocument();
     expect(container.querySelector('.vp-vr-spur')).toBeNull();
   });
+
+  // VOE-314, Variante A: die Spur des Netzbetreibers erklärt sich selbst.
+  describe('Netzbetreiber', () => {
+    const nb = (tag: number, von: number, bis: number): HistoryEvent => ({
+      type: 'netzbetreiber', start: lokal(tag, von), end: lokal(tag, bis), text: 'Netzbetreiber', value: 6.9, unit: 'kWh', minutes: (bis - von) * 60,
+      count: 1, days: 1, facts: [],
+      vorgabe: { id: `v${tag}${von}`, urheber: 'netzbetreiber', art: 'p_begrenzung', teNr: null, einheitName: null, beginn: lokal(tag, von),
+        beginnGenau: true, ende: lokal(tag, bis), laeuft: false, vorgabeProzent: 30, vorgabeW: null, bindung: 'bindend', wertEur: null,
+        unvollstaendig: 0, luecken: 0, weitereWechsel: null, gruende: [] },
+    } as HistoryEvent);
+    const woche: EreignisZelle[] = Array.from({ length: 7 }, (_, i) => ({ start: new Date(2026, 9, 5 + i), ende: new Date(2026, 9, 6 + i) }));
+
+    function netz(zellen: EreignisZelle[], range: 'week' | 'month') {
+      const h = { range, from: '', to: '', bucketMinutes: 60, buckets: [], totals: {}, protocol: [], plan: [], events: [nb(6, 9, 10), nb(6, 13, 14)] } as unknown as History;
+      return render(
+        <EreignisSpurRahmen gruppen={ereignisChronik(ereignisSpur(h)!, range)} zellen={zellen} art="bilanz" filter={null} fokus={null} onFokus={vi.fn()} onOeffnen={vi.fn()}>
+          <div />
+        </EreignisSpurRahmen>,
+      );
+    }
+
+    it('trägt eine Titelzeile „Netzbetreiber hat begrenzt“ und schreibt den Text in die Marke, wenn er passt', () => {
+      const { container } = netz(woche, 'week');
+      expect(container.querySelector('.vp-vr-spur-titel')).toHaveTextContent('Netzbetreiber hat begrenzt');
+      expect(container.querySelector('.vp-vr-spur-marke .vp-vr-spur-marke-text')).toHaveTextContent('2× · 2 Std');
+      expect(container.querySelector('.vp-vr-spur-neben')).toBeNull();
+    });
+
+    it('setzt den Text neben die Marke, wenn die Marke zu schmal ist (Monat: ein Tag ist 24 px breit)', () => {
+      const { container } = netz(oktober, 'month');
+      expect(container.querySelector('.vp-vr-spur-marke-text')).toBeNull();
+      expect(container.querySelector('.vp-vr-spur-neben')).toHaveTextContent('2× · 2 Std');
+    });
+  });
 });

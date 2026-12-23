@@ -32,6 +32,21 @@ const karte = (page: Page) => page.getByRole('region', { name: 'Ereignisse' });
 const ueberlauf = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 const text = (l: ReturnType<Page['locator']>) => l.evaluate((el) => (el.textContent ?? '').replace(/[  ]/g, ' '));
 
+/** VOE-314: die Spur des Netzbetreibers trägt ihre Titelzeile und den Text der Marke - sichtbar und im Rahmen der Spur. */
+async function spurNetzbetreiberLesbar(page: Page) {
+  const spur = page.getByRole('group', { name: 'Ereignisse am Diagramm' });
+  await expect(spur.locator('.vp-vr-spur-titel')).toHaveText('Netzbetreiber hat begrenzt');
+  const texte = spur.locator('.vp-vr-spur-marke-text, .vp-vr-spur-neben');
+  await expect(texte.first()).toBeVisible();
+  expect((await texte.allTextContents()).map((t) => t.replace(/[\u00a0\u202f]/g, ' '))).toContain('60 %');
+  const rahmen = (await spur.boundingBox())!;
+  for (const t of await texte.all()) {
+    const b = (await t.boundingBox())!;
+    expect(b.x).toBeGreaterThanOrEqual(rahmen.x - 1);
+    expect(b.x + b.width).toBeLessThanOrEqual(rahmen.x + rahmen.width + 1);
+  }
+}
+
 /**
  * Ein Bild für den PR: das Fenster so hoch wie die Seite (feste Kopf- und Fußleisten stehen dann oben und unten,
  * nicht mitten im Bild), wahlweise auf die Ziele zugeschnitten.
@@ -61,16 +76,20 @@ test('am Rechner: Spur, Chronik-Zeile mit Vorgabe und Detail, „Vorgaben als CS
   const fehler = await oeffne(page, TAG('buettner'));
   // Die Spur unter der Achse: Netzbetreiber (Netz), Direktvermarkter (Markt), nicht bereit (Daten).
   const spur = page.getByRole('group', { name: 'Ereignisse am Diagramm' });
-  await expect(spur.locator('.vp-vr-spur-bahn').filter({ has: page.locator('[title="Netzbetreiber"]') })).toHaveClass(/is-netz/);
+  // Der Netzbetreiber trägt statt des Symbols links eine Titelzeile über einer höheren Bahn (VOE-314).
+  await expect(spur.locator('.vp-vr-spur-block.is-netz .vp-vr-spur-titel')).toHaveText('Netzbetreiber hat begrenzt');
+  await expect(spur.locator('.vp-vr-spur-bahn.is-netz.ist-hoch')).toHaveCount(1);
   await expect(spur.locator('.vp-vr-spur-bahn').filter({ has: page.locator('[title="Direktvermarkter"]') })).toHaveClass(/is-markt/);
   await expect(spur.locator('.vp-vr-spur-bahn').filter({ has: page.locator('[title="nicht bereit"]') })).toHaveClass(/is-daten/);
 
-  const zeile = karte(page).getByRole('button', { name: /^Netzbetreiber · 60\s%/ });
-  expect(await text(zeile)).toBe('Netzbetreiber · 60 %1 Std 11 Min · folgt ✓≈ 25,0 kWh');
+  await spurNetzbetreiberLesbar(page);
+  const zeile = karte(page).getByRole('button', { name: /^Netzbetreiber: auf 60\s%/ });
+  expect(await text(zeile)).toBe('Netzbetreiber: auf 60 % begrenzt1 Std 11 Min · Anlage folgte≈ 25,0 kWhnicht erzeugt');
   expect(await text(karte(page).getByRole('button', { name: /^Direktvermarkter · Abruf 80,0\skW/ }))).toContain('nicht bindend');
   await expect(karte(page)).toContainText('1 weiterer Wechsel während einer Datenlücke');
   await expect(karte(page)).not.toContainText('Eingriff');
   await bild(page, 'rechner-tag', page.locator('.vp-vr-row .vp-vr-col').first());
+  await bild(page, 'rechner-spur', page.locator('.vp-vr-spurrahmen').first());
 
   await zeile.click();
   const detail = karte(page).locator('.vp-vr-vorgabe-detail');
@@ -97,6 +116,7 @@ test('am Rechner, Monat: „Nach Art“ zählt je Urheber, je Einheit aufklappba
   await karte(page).getByRole('button', { name: 'Je Einheit (2)' }).click();
   await expect(karte(page).getByRole('list', { name: 'Vorgaben je Einheit' })).toContainText('Motor 1');
   await bild(page, 'rechner-monat-nach-art', karte(page));
+  await bild(page, 'rechner-monat-spur', page.locator('.vp-vr-spurrahmen').first());
   expect(await ueberlauf(page)).toBe(0);
   expect(fehler).toEqual([]);
 });
@@ -104,7 +124,7 @@ test('am Rechner, Monat: „Nach Art“ zählt je Urheber, je Einheit aufklappba
 test('Gore (PV): die Euro-Schätzung steht unter der Energie, weil EZ-7 sie liefert', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
   const fehler = await oeffne(page, TAG('gore'));
-  expect(await text(karte(page).getByRole('button', { name: /^Netzbetreiber · 60\s%/ }))).toContain('≈ 18,4 kWh≈ 1,47 €');
+  expect(await text(karte(page).getByRole('button', { name: /^Netzbetreiber: auf 60\s%/ }))).toContain('≈ 18,4 kWhnicht erzeugt≈ 1,47 €');
   expect(fehler).toEqual([]);
 });
 
@@ -113,10 +133,12 @@ test.describe('am Telefon', () => {
 
   test('Chronik als Kontoauszug, Tippziele ≥ 44 px, Detail ohne Überlauf', async ({ page }) => {
     const fehler = await oeffne(page, TAG('buettner'));
-    const zeile = karte(page).getByRole('button', { name: /^Netzbetreiber · 60\s%/ });
+    await spurNetzbetreiberLesbar(page);
+    const zeile = karte(page).getByRole('button', { name: /^Netzbetreiber: auf 60\s%/ });
     await zeile.scrollIntoViewIfNeeded();
     expect((await zeile.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     await bild(page, 'telefon-tag', karte(page));
+    await bild(page, 'telefon-spur', page.locator('.vp-vr-spurrahmen').first());
     await zeile.tap();
     await expect(karte(page).locator('.vp-vr-vorgabe-detail')).toContainText('Rohsignale am Beginn');
     const csv = karte(page).getByRole('button', { name: 'Vorgaben als CSV' });
@@ -135,7 +157,7 @@ test.describe('am Telefon', () => {
   test('eine Erzeugeranlage ohne Hausbilanz zeigt die Ereignisse trotzdem', async ({ page }) => {
     const fehler = await oeffne(page, OHNE_BILANZ);
     await expect(page.getByText('Keine Messwerte in diesem Zeitraum')).toBeVisible();
-    await expect(karte(page).getByRole('button', { name: /^Netzbetreiber · 30\s%/ })).toBeVisible();
+    await expect(karte(page).getByRole('button', { name: /^Netzbetreiber: auf 30\s%/ })).toBeVisible();
     await expect(karte(page).getByRole('button', { name: 'Vorgaben als CSV' })).toBeVisible();
     await bild(page, 'telefon-ohne-bilanz');
     expect(await ueberlauf(page)).toBe(0);

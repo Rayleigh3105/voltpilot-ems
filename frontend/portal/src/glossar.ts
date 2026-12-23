@@ -1231,3 +1231,22 @@ export function normalizeTerm(text: string): string {
     .replace(/[^a-z0-9/]+/g, ' ')
     .trim();
 }
+
+// ---------------------------------------------------------------------------
+// Der Netzbetreiber im Verlauf (VOE-314, Variante A) - Fachmodell-Glossar „netzanschluss“
+// ---------------------------------------------------------------------------
+
+/** Das Verb: dasselbe Wort wie im Cockpit („begrenzt auf 60 %“); „abgeregelt“ gehört der Fahrplan-Abregelung. */
+export const NETZBETREIBER_VERB = 'begrenzt';
+
+/** Die Titelzeile der Spur und der Wochen-/Monatszeile. */
+export const NETZBETREIBER_HAT = `Netzbetreiber hat ${NETZBETREIBER_VERB}`;
+
+/** Unter der geschätzten Energie: was die Zahl ist. */
+export const NETZBETREIBER_NICHT_ERZEUGT = 'nicht erzeugt';
+
+/** Die Anlage hielt sich an die Vorgabe (Server: bindend). */
+export const NETZBETREIBER_ANLAGE_FOLGTE = 'Anlage folgte';
+
+/** Eine strengere Grenze galt schon (Server: nicht bindend). */
+export const NETZBETREIBER_ANDERE_GRENZE = 'andere Grenze war strenger';
