@@ -361,7 +361,13 @@
       "direktvermarktung.partner_liest_nicht": "erzeuger-vermarktung",
       "direktvermarktung.anlage_folgt_nicht": "erzeuger-vermarktung",
       "direktvermarktung.zugang_laeuft_ab": "erzeuger-vermarktung",
-      "direktvermarktung.zugang_laeuft_gleich_ab": "erzeuger-vermarktung"
+      "direktvermarktung.zugang_laeuft_gleich_ab": "erzeuger-vermarktung",
+      "biogas.motor_steht": "erzeuger-vermarktung",
+      "biogas.motor_steht_ohne_grund": "erzeuger-vermarktung",
+      "biogas.gasspeicher_voll": "erzeuger-vermarktung",
+      "biogas.gasspeicher_voll_motor_steht": "erzeuger-vermarktung",
+      "biogas.gasspeicher_fast_leer": "erzeuger-vermarktung",
+      "biogas.sammelstoerung": "erzeuger-vermarktung"
     }
   }
 }

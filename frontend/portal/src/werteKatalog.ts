@@ -40,7 +40,8 @@ export type LeserArt =
   | 'steuerlogik'
   | 'direktvermarktung'
   | 'geraet_meldet'
-  | 'pv_befund';
+  | 'pv_befund'
+  | 'biogas_befund';
 
 /** Geschlossenes Vokabular der Bedingungsarten (§6.4). `periode` und `aenderung` (Scheibe 4) gelten
  * nur für periodische Einträge (an ihren `bedingungen`, nicht an der Leserart zu erkennen - Scheibe 5
@@ -614,6 +615,78 @@ export const WERTE_KATALOG: WerteKatalogEintrag[] = [
     zustaende: ['ok', 'unter_erwartung'],
     bedingungen: ['zustand'],
     vorschlag: { dauer_s: 0, erholen_s: 3600, schwere: 'warnung', ziel: ['unter_erwartung'] },
+  },
+  {
+    wertart: 'biogas.motor_steht',
+    name: 'Motor steht, obwohl Gas da ist',
+    satzname: 'der Motor',
+    bezug: 'anlage',
+    form: 'zustand',
+    leser: { art: 'biogas_befund', feld: 'motor_steht' },
+    recht: 'messwerte.ansehen',
+    zustaende: ['ok', 'steht'],
+    bedingungen: ['zustand'],
+    vorschlag: { dauer_s: 0, erholen_s: 300, schwere: 'dringend', ziel: ['steht'] },
+  },
+  {
+    wertart: 'biogas.motor_steht_ohne_grund',
+    name: 'Motor steht ohne erkannten Grund',
+    satzname: 'der Motor',
+    bezug: 'anlage',
+    form: 'zustand',
+    leser: { art: 'biogas_befund', feld: 'motor_steht_ohne_grund' },
+    recht: 'messwerte.ansehen',
+    zustaende: ['ok', 'steht_ohne_grund'],
+    bedingungen: ['zustand'],
+    vorschlag: { dauer_s: 0, erholen_s: 300, schwere: 'warnung', ziel: ['steht_ohne_grund'] },
+  },
+  {
+    wertart: 'biogas.gasspeicher_voll',
+    name: 'Gasspeicher läuft voll',
+    satzname: 'der Gasspeicher',
+    bezug: 'anlage',
+    form: 'zustand',
+    leser: { art: 'biogas_befund', feld: 'gasspeicher_voll' },
+    recht: 'messwerte.ansehen',
+    zustaende: ['ok', 'voll'],
+    bedingungen: ['zustand'],
+    vorschlag: { dauer_s: 0, erholen_s: 600, schwere: 'warnung', ziel: ['voll'] },
+  },
+  {
+    wertart: 'biogas.gasspeicher_voll_motor_steht',
+    name: 'Gasspeicher läuft voll, ein Motor steht',
+    satzname: 'der Gasspeicher',
+    bezug: 'anlage',
+    form: 'zustand',
+    leser: { art: 'biogas_befund', feld: 'gasspeicher_voll_motor_steht' },
+    recht: 'messwerte.ansehen',
+    zustaende: ['ok', 'voll_motor_steht'],
+    bedingungen: ['zustand'],
+    vorschlag: { dauer_s: 0, erholen_s: 600, schwere: 'dringend', ziel: ['voll_motor_steht'] },
+  },
+  {
+    wertart: 'biogas.gasspeicher_fast_leer',
+    name: 'Gasspeicher fast leer',
+    satzname: 'der Gasspeicher',
+    bezug: 'anlage',
+    form: 'zustand',
+    leser: { art: 'biogas_befund', feld: 'gasspeicher_fast_leer' },
+    recht: 'messwerte.ansehen',
+    zustaende: ['ok', 'fast_leer'],
+    bedingungen: ['zustand'],
+    vorschlag: { dauer_s: 0, erholen_s: 600, schwere: 'hinweis', ziel: ['fast_leer'] },
+  },
+  {
+    wertart: 'biogas.sammelstoerung',
+    name: 'Sammelstörung der Anlage',
+    satzname: 'die Anlagensteuerung',
+    bezug: 'anlage',
+    form: 'zustand',
+    leser: { art: 'biogas_befund', feld: 'sammelstoerung' },
+    recht: 'messwerte.ansehen',
+    zustaende: ['ok', 'sammelstoerung'],
+    bedingungen: ['zustand'],
+    vorschlag: { dauer_s: 0, erholen_s: 300, schwere: 'warnung', ziel: ['sammelstoerung'] },
   },
 ];
 

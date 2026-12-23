@@ -4,6 +4,7 @@ import { rechteSeed, sichtbareListe } from '../src/test/rollenFixtures';
  * No production API/auth fallback: the application bundle never imports this.
  */
 import { ausstattungFaehigkeiten, type AusstattungArtId } from '../src/ausstattung';
+import { biogasBefundApi } from '../src/biogasBefundApi';
 import { api, type Funktionen, type Unternehmen } from '../src/api';
 import { entitiesApi } from '../src/entitiesApi';
 import { consumersApi } from '../src/consumers/consumersApi';
@@ -255,6 +256,18 @@ export function installHelpFixtures() {
   // Regler; `window.__grenze('gesperrt')` wechselt die Lage, der nächste Takt zeigt sie.
   let grenzeLage: GrenzeLage | null = erzFall === 'engelhardt' ? GRENZE_LAGEN.find((l) => l === params.get('grenze')) ?? null : null;
   Object.assign(window, { __grenze: (l: GrenzeLage) => { grenzeLage = l; } });
+  // `&biogas=steht|voll` (Cockpit-Kachel „Motoren“, `cockpit-erzeuger.spec.ts`): ein Befund des Biogas-Dienstes.
+  const biogasBefund = params.get('biogas');
+  if (erzFall && (biogasBefund === 'steht' || biogasBefund === 'voll')) {
+    const seit = new Date(Date.now() - 40 * 60_000).toISOString();
+    (biogasBefundApi as unknown as Record<string, unknown>).befunde = async () => ({
+      befunde: [
+        biogasBefund === 'steht'
+          ? { art: 'motor_steht', einheitName: 'Motor 1', seit, sollKw: 400, fuellstandPct: 62, vollInMin: null, motorSteht: false, verlustKwh: 133.3 }
+          : { art: 'gasspeicher_voll', einheitName: null, seit, sollKw: null, fuellstandPct: 93, vollInMin: 40, motorSteht: true, verlustKwh: null },
+      ],
+    });
+  }
   if (erzFall) {
     Object.assign(site, erzFall === 'buettner'
       ? { name: 'Biogas Lindenhof', plantKind: 'direktvermarktung', maxFeedInKw: 99, netzladenErlaubt: false }

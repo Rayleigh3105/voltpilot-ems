@@ -187,8 +187,9 @@ class MeldungsTextVektorTest {
         // 23 seit den fünf Direktvermarktung-Meldungen (Zustellung, Konzept d2 §5.7),
         // 24 seit „Grenze von Hand wird nicht eingehalten“ („Leistung begrenzen“),
         // 25 seit „Gerät meldet Störung“ (geraete-stoerung.md),
-        // 27 seit den zwei PV-Befunden (Wechselrichter liefert nichts, Einheit unter der Erwartung).
-        assertThat(arten).as("feste Meldungsarten im Katalog").isEqualTo(27);
+        // 27 seit den zwei PV-Befunden (Wechselrichter liefert nichts, Einheit unter der Erwartung),
+        // 33 seit den sechs Biogas-Befunden (Motor steht, Gasspeicher voll / fast leer, Sammelstörung).
+        assertThat(arten).as("feste Meldungsarten im Katalog").isEqualTo(33);
     }
 
     @Test

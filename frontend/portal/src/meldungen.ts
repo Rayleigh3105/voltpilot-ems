@@ -213,6 +213,12 @@ export const MELDUNGSART_WORT: Record<string, string> = {
   'anlage.netz.lastspitze_laufend': 'Lastspitze droht',
   'pv.wechselrichter_liefert_nichts': 'Wechselrichter liefert nichts',
   'pv.unter_erwartung': 'PV-Einheit unter der Erwartung',
+  'biogas.motor_steht': 'Motor steht, obwohl Gas da ist',
+  'biogas.motor_steht_ohne_grund': 'Motor steht ohne erkannten Grund',
+  'biogas.gasspeicher_voll': 'Gasspeicher läuft voll',
+  'biogas.gasspeicher_voll_motor_steht': 'Gasspeicher läuft voll, ein Motor steht',
+  'biogas.gasspeicher_fast_leer': 'Gasspeicher fast leer',
+  'biogas.sammelstoerung': 'Sammelstörung der Anlage',
 };
 
 /** Reihenfolge der Meldungsarten in „Das melden wir“ (§6.3); eigene Überwachungen stehen dahinter. */

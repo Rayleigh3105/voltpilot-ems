@@ -48,6 +48,14 @@ public class DirektvermarktungWerteLeser implements WerteLeser {
         this.repo = repo;
     }
 
+    /** Die Biogas-Befunde: ein gemeldeter stehender Motor erklärt, warum die Anlage der Vorgabe nicht folgt. */
+    private BiogasBefundWerteLeser biogas;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setBiogas(BiogasBefundWerteLeser biogas) {
+        this.biogas = biogas;
+    }
+
     @Override
     public Lesung lese(WerteKatalog.Eintrag eintrag, Bezug bezug, Instant jetzt) {
         if (!"anlage".equals(bezug.art())) {
@@ -69,7 +77,7 @@ public class DirektvermarktungWerteLeser implements WerteLeser {
         return switch (feld) {
             case FELD_VERBINDUNG -> verbindung(stand, jetzt);
             case FELD_ABFRAGE -> abfrage(stand, jetzt);
-            case FELD_GRENZE -> grenze(stand);
+            case FELD_GRENZE -> grenze(stand, bezug, jetzt);
             default -> Lesung.unbekannt();
         };
     }
@@ -95,6 +103,17 @@ public class DirektvermarktungWerteLeser implements WerteLeser {
     }
 
     /** folgt/folgt_nicht gegen die wirksame Grenze; ohne aktive Vorgabe gibt es nichts zu folgen. */
+    private Lesung grenze(Stand stand, Bezug bezug, Instant jetzt) {
+        Lesung l = grenze(stand);
+        // Steht ein Motor (Befund biogas.motor_steht), folgt die Anlage der Vorgabe nicht, weil er steht - das meldet
+        // schon der Befund. Unbekannt hält einen aktiven Alarm und löst nie einen neuen aus.
+        if (l.bekannt() && "folgt_nicht".equals(l.zustandswort()) && biogas != null
+                && biogas.motorSteht(bezug.id(), jetzt)) {
+            return Lesung.unbekannt();
+        }
+        return l;
+    }
+
     private Lesung grenze(Stand stand) {
         Integer pct = stand.vorgabePct();
         if (pct == null || pct >= 100) {

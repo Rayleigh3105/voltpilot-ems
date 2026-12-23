@@ -1,6 +1,9 @@
 import { dauer, einheitUnter, type ErzeugerLage, type GeregeltZeile } from '../../erzeuger';
 import { kw, prozent } from '../../leitungsplan';
-import { Gross, Kachel, type RasterGroesse } from './Kachel';
+import { useEffect, useState } from 'react';
+import { biogasBefundApi, type BiogasBefund } from '../../biogasBefundApi';
+import { biogasBefundZeile } from '../../biogasBefund';
+import { Gross, Kachel, Marke, type RasterGroesse } from './Kachel';
 
 /**
  * Die Kacheln einer Erzeugeranlage (Konzept „Erzeuger am WAGO-Modbus-Server“ §4.5, EZ-8): je Einheit
@@ -14,11 +17,35 @@ interface Basis {
 }
 
 /** „Motoren“ bzw. „Wechselrichter“: je Einheit Ist, darunter Soll und Zustand. */
-export function EinheitenKachel({ lage, stand = null, ...b }: Basis & { lage: ErzeugerLage; /** „Stand 00:27 Uhr“, wenn Soll und Zustand älter sind. */ stand?: string | null }) {
+export function EinheitenKachel({ lage, stand = null, siteId, neuLaden, ...b }: Basis & { lage: ErzeugerLage; /** „Stand 00:27 Uhr“, wenn Soll und Zustand älter sind. */ stand?: string | null; /** Mit Anlage zeigt die Kachel der Motoren die Befunde („Motor steht“). */ siteId?: string; neuLaden?: number }) {
   const motor = lage.art === 'bhkw';
+  const [befunde, setBefunde] = useState<{ siteId: string; b: BiogasBefund[] } | null>(null);
+  useEffect(() => {
+    if (!motor || !siteId) return;
+    let aktiv = true;
+    biogasBefundApi.befunde(siteId).then(
+      (r) => aktiv && setBefunde({ siteId, b: r.befunde }),
+      () => aktiv && setBefunde({ siteId, b: [] }),
+    );
+    return () => {
+      aktiv = false;
+    };
+  }, [motor, siteId, neuLaden]);
+  const befund = motor && befunde && befunde.siteId === siteId ? biogasBefundZeile(befunde.b) : null;
   const name = motor ? 'Motoren' : lage.art === 'pv' ? 'Wechselrichter' : 'Einheiten';
   return (
     <Kachel {...b} id="einheiten" name={name} icon={motor ? 'flame' : 'sun'} ton="pv" ziel="Steuerung">
+      {befund && (
+        <>
+          <Marke art={befund.marke.art}>{befund.marke.text}</Marke>
+          <p className="vp-k-befund">
+            {befund.satz}{' '}
+            <a href={befund.link.hash} onClick={(e) => e.stopPropagation()}>
+              {befund.link.text} ›
+            </a>
+          </p>
+        </>
+      )}
       <ul className="vp-k-ez">
         {lage.einheiten.map((e) => (
           <li key={e.teNr}>

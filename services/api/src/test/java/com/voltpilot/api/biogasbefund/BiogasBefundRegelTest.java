@@ -1,0 +1,128 @@
+package com.voltpilot.api.biogasbefund;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.within;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import org.junit.jupiter.api.Test;
+
+/**
+ * Die Regeln des Biogas-Befund-Dienstes gegen die Vektoren des Vertrags {@code docs/contracts/biogas-befund-vectors.json}
+ * (Auftrag: Motor steht nach 5 Minuten ohne Halt, Gasspeicher voll und fast leer, Sammelstörung; nie bewerten bei
+ * unbekannten Werten; VOE-293 Teil bhkw-befunde). Die erwarteten Werte stehen im Vektor, von Hand gerechnet - nie aus der Regel.
+ */
+class BiogasBefundRegelTest {
+
+    private static final JsonNode VEKTOREN = lesen();
+
+    private static JsonNode lesen() {
+        try {
+            return new ObjectMapper().readTree(Path.of("../../docs/contracts/biogas-befund-vectors.json").toFile());
+        } catch (java.io.IOException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private static Double zahl(JsonNode n, String feld) {
+        return n.path(feld).isNull() ? null : n.path(feld).asDouble();
+    }
+
+    private static Integer ganz(JsonNode n, String feld) {
+        return n.path(feld).isNull() ? null : n.path(feld).asInt();
+    }
+
+    private static Long lang(JsonNode n, String feld) {
+        return n.path(feld).isNull() ? null : n.path(feld).asLong();
+    }
+
+    private static <T> List<T> reihe(JsonNode a, java.util.function.Function<JsonNode, T> f) {
+        List<T> out = new ArrayList<>();
+        a.forEach(v -> out.add(v.isNull() ? null : f.apply(v)));
+        return out;
+    }
+
+    private static String code(BiogasBefundRegel.Grund g) {
+        return g == null ? null : g.code();
+    }
+
+    private static String text(JsonNode n, String feld) {
+        return n.path(feld).isNull() ? null : n.path(feld).asText();
+    }
+
+    @Test
+    void jederMotorVektorErgibtDasUrteilDesVertrags() {
+        assertThat(VEKTOREN.path("motor").size()).isGreaterThanOrEqualTo(30);
+        for (JsonNode f : VEKTOREN.path("motor")) {
+            String name = f.path("name").asText();
+            BiogasBefundRegel.Motor m = new BiogasBefundRegel.Motor(ganz(f, "zustand"), lang(f, "t_bits"),
+                    lang(f, "a_bits"), ganz(f, "quelle_p"), zahl(f, "grenze_w"), zahl(f, "installiert_kw"),
+                    zahl(f, "soll_w"), zahl(f, "fuellstand"),
+                    f.path("zustand_minuten").isNull() ? null : reihe(f.path("zustand_minuten"), JsonNode::asInt));
+            BiogasBefundRegel.MotorUrteil u = BiogasBefundRegel.motorSteht(f.path("lage_aktuell").asBoolean(), m);
+            JsonNode e = f.path("erwartet");
+            assertThat(code(u.grund())).as(name).isEqualTo(text(e, "grund"));
+            assertThat(u.laeuft()).as(name).isEqualTo(e.path("laeuft").asBoolean());
+            assertThat(u.steht()).as(name).isEqualTo(e.path("steht").asBoolean());
+            assertThat(u.gasDa()).as(name).isEqualTo(e.path("gas_da").asBoolean());
+            if (e.path("soll_kw").isNull()) {
+                assertThat(u.sollKw()).as(name).isNull();
+            } else {
+                assertThat(u.sollKw()).as(name).isCloseTo(e.path("soll_kw").asDouble(), within(0.001));
+            }
+        }
+    }
+
+    @Test
+    void jederVollVektorErgibtDasUrteilDesVertrags() {
+        assertThat(VEKTOREN.path("voll").size()).isGreaterThanOrEqualTo(12);
+        for (JsonNode f : VEKTOREN.path("voll")) {
+            String name = f.path("name").asText();
+            BiogasBefundRegel.VollUrteil u = BiogasBefundRegel.gasspeicherVoll(f.path("lage_aktuell").asBoolean(),
+                    new BiogasBefundRegel.Speicher(zahl(f, "fuellstand"), zahl(f, "vor_trend"),
+                            f.path("offen").asBoolean(), f.path("motor_steht").asBoolean()));
+            JsonNode e = f.path("erwartet");
+            assertThat(code(u.grund())).as(name).isEqualTo(text(e, "grund"));
+            assertThat(u.voll()).as(name).isEqualTo(e.path("voll").asBoolean());
+            assertThat(u.vollInMin()).as(name).isEqualTo(ganz(e, "voll_in_min"));
+            assertThat(u.motorSteht()).as(name).isEqualTo(e.path("motor_steht").asBoolean());
+        }
+    }
+
+    @Test
+    void jederFastLeerVektorErgibtDasUrteilDesVertrags() {
+        for (JsonNode f : VEKTOREN.path("fast_leer")) {
+            String name = f.path("name").asText();
+            BiogasBefundRegel.LeerUrteil u = BiogasBefundRegel.gasspeicherFastLeer(f.path("lage_aktuell").asBoolean(),
+                    reihe(f.path("minuten"), JsonNode::asDouble), f.path("offen").asBoolean());
+            assertThat(code(u.grund())).as(name).isEqualTo(text(f.path("erwartet"), "grund"));
+            assertThat(u.fastLeer()).as(name).isEqualTo(f.path("erwartet").path("fast_leer").asBoolean());
+        }
+    }
+
+    @Test
+    void jederSammelstoerungVektorErgibtDasUrteilDesVertrags() {
+        for (JsonNode f : VEKTOREN.path("sammelstoerung")) {
+            String name = f.path("name").asText();
+            BiogasBefundRegel.SammelUrteil u = BiogasBefundRegel.sammelstoerung(f.path("lage_aktuell").asBoolean(),
+                    reihe(f.path("a_bits"), JsonNode::asLong));
+            assertThat(code(u.grund())).as(name).isEqualTo(text(f.path("erwartet"), "grund"));
+            assertThat(u.sammelstoerung()).as(name).isEqualTo(f.path("erwartet").path("sammelstoerung").asBoolean());
+        }
+    }
+
+    @Test
+    void verlustIstSollMalDauerUndUnbekanntOhneSoll() {
+        for (JsonNode f : VEKTOREN.path("verlust")) {
+            Double v = BiogasBefundRegel.verlustKwh(zahl(f, "soll_kw"), f.path("minuten").asLong());
+            if (f.path("verlust_kwh").isNull()) {
+                assertThat(v).as(f.path("name").asText()).isNull();
+            } else {
+                assertThat(v).as(f.path("name").asText()).isCloseTo(f.path("verlust_kwh").asDouble(), within(0.001));
+            }
+        }
+    }
+}

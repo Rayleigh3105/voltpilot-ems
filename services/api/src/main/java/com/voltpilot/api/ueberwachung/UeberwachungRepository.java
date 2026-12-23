@@ -115,12 +115,21 @@ public class UeberwachungRepository {
      * (§6.4 "Mehrere Empfänger") - so bekommt eine neue Kollegin die Meldungen ohne Regeländerung.
      */
     public void seedAbWerk(UUID anlageId, UUID standortId, WerteKatalog.Eintrag eintrag) {
+        seedAbWerk(anlageId, standortId, eintrag, null);
+    }
+
+    /**
+     * Wie {@link #seedAbWerk(UUID, UUID, WerteKatalog.Eintrag)} mit eigener Empfängerliste ({@code null} = die
+     * Rollen ab Werk) - die Probewoche der Biogas-Meldungen nennt für sieben Tage nur die Person, die die Anlage
+     * eingerichtet hat.
+     */
+    public void seedAbWerk(UUID anlageId, UUID standortId, WerteKatalog.Eintrag eintrag, String empfaengerJson) {
         WerteKatalog.Vorschlag v = eintrag.vorschlag();
         String bedingung = """
                 {"art":"zustand","ziel":%s,"dauer_s":%d,"erholen_s":%d}
                 """.formatted(toJsonArray(v.ziel()), v.dauerS(), v.erholenS());
         String bezug = "{\"anlage\":\"" + anlageId + "\"}";
-        String empfaenger = EMPFAENGER_AB_WERK;
+        String empfaenger = empfaengerJson == null ? EMPFAENGER_AB_WERK : empfaengerJson;
         jdbc.update("""
                 INSERT INTO ueberwachung (tenant_id, standort_id, name, wertart, bezug, bedingung, schwere,
                        empfaenger, herkunft, aktiv, angelegt_von)

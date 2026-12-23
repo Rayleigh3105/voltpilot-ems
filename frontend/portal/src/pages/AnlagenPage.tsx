@@ -2596,7 +2596,7 @@ export function AnlageSeite({
         return wertWidget(id);
       case 'einheiten':
         return erzLage && erzLage.einheiten.length > 0 ? (
-          <KachelSpaet art="einheiten" groesse={isPhone ? 'breit' : 'klein'} lage={erzLage} stand={E?.einheitenStand(erzLage, now)} onOpen={() => onOpenSub('steuerung')} />
+          <KachelSpaet art="einheiten" groesse={isPhone ? 'breit' : 'klein'} siteId={site.id} neuLaden={reloadKey} lage={erzLage} stand={E?.einheitenStand(erzLage, now)} onOpen={() => onOpenSub('steuerung')} />
         ) : null;
       case 'geregelt':
         return erzLage ? <KachelSpaet art="geregelt" ergaenzt={verlauf?.folgt} groesse={isPhone ? 'breit' : 'klein'} zeilen={erzGeregelt} onOpen={() => onOpenSub('messwerte')} /> : null;

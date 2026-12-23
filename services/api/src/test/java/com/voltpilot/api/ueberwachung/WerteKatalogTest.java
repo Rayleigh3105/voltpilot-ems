@@ -57,7 +57,10 @@ class WerteKatalogTest {
                         // „Leistung begrenzen“: gesät erst an einer Anlage, an der jemand eine Grenze gesetzt hat.
                         "erzeuger.grenze_von_hand",
                         // PV-Befunde (Leserart pv_befund): gesät nur an Anlagen mit einer bestätigten PV-Einheit.
-                        "pv.wechselrichter_liefert_nichts", "pv.unter_erwartung");
+                        "pv.wechselrichter_liefert_nichts", "pv.unter_erwartung",
+                        // Biogas-Befunde (Leserart biogas_befund): gesät nur an Anlagen mit einem BHKW-Motor.
+                        "biogas.motor_steht", "biogas.motor_steht_ohne_grund", "biogas.gasspeicher_voll",
+                        "biogas.gasspeicher_voll_motor_steht", "biogas.gasspeicher_fast_leer", "biogas.sammelstoerung");
     }
 
     @Test

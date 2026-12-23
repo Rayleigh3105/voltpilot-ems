@@ -573,6 +573,7 @@
                         <!-- PV-Befunde (com.voltpilot.api.pvbefund.PvBefundLaeufer): derselbe @Scheduled-Takt, im
                              Testlauf aus, in PRODUKTION an. Wer ihn prueft, ruft PvBefundDienst.lauf() selbst. -->
                         <voltpilot.pv-befund.enabled>false</voltpilot.pv-befund.enabled>
+                        <voltpilot.biogas-befund.enabled>false</voltpilot.biogas-befund.enabled>
                         <!-- „Live zuerst“: der LageLaeufer-Takt (com.voltpilot.api.lage.LageLaeufer) - dieselbe
                              @Scheduled-Falle, im Testlauf aus, in PRODUKTION an (application.yml,
                              matchIfMissing). Wer ihn prueft, ruft LageDienst.aktualisieren() selbst. -->

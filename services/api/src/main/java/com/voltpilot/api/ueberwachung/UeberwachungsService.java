@@ -101,6 +101,14 @@ public class UeberwachungsService {
         this.pvBefundLeser = pvBefundLeser;
     }
 
+    /** Biogas-Befunde (VOE-293 Teil bhkw-befunde); optional wie der PV-Befund-Leser. */
+    private BiogasBefundWerteLeser biogasBefundLeser;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void biogasBefundLeser(BiogasBefundWerteLeser biogasBefundLeser) {
+        this.biogasBefundLeser = biogasBefundLeser;
+    }
+
     /** Direktvermarktung-Zustellung §6 (optional wie der Steuerlogik-Leser). */
     private DirektvermarktungWerteLeser direktvermarktungLeser;
 
@@ -176,6 +184,7 @@ public class UeberwachungsService {
             case "direktvermarktung" -> direktvermarktungLeser;
             case "geraet_meldet" -> geraeteMeldetLeser;
             case "pv_befund" -> pvBefundLeser;
+            case "biogas_befund" -> biogasBefundLeser;
             default -> null;
         };
     }
@@ -423,6 +432,9 @@ public class UeberwachungsService {
                 case "stoerung" -> repo.anlagenMitScharferLogik();
                 case "hand_folgen" -> repo.anlagenMitGrenzeVonHand();
                 case "liefert_nichts", "unter_erwartung" -> pvBefundLeser == null ? List.of() : pvBefundLeser.anlagenMitPvEinheiten();
+                case "motor_steht", "motor_steht_ohne_grund", "gasspeicher_voll", "gasspeicher_voll_motor_steht",
+                        "gasspeicher_fast_leer", "sammelstoerung" ->
+                        biogasBefundLeser == null ? List.of() : biogasBefundLeser.anlagenMitBhkw();
                 case "verbindung", "partner_abfrage", "einspeisegrenze", "zugang_frist_30", "zugang_frist_7" ->
                         repo.anlagenMitDirektvermarktung();
                 default -> List.of();
@@ -431,7 +443,9 @@ public class UeberwachungsService {
                 if (gesaet.contains(UeberwachungRepository.abWerkSchluessel(eintrag.wertart(), anlageId))) {
                     continue;
                 }
-                repo.seedAbWerk(anlageId, repo.standortHeute(anlageId), eintrag);
+                boolean biogas = "biogas_befund".equals(eintrag.leser().art());
+                repo.seedAbWerk(anlageId, repo.standortHeute(anlageId), eintrag,
+                        biogas && biogasBefundLeser != null ? biogasBefundLeser.probewoche(anlageId, Instant.now()) : null);
                 n++;
             }
         }
@@ -952,7 +966,11 @@ public class UeberwachungsService {
     /** Dieselbe Auflösung für jede Liste aus {@code person}/{@code rolle}-Einträgen, z. B. die Vertretung. */
     Set<String> empfaengerAufloesen(JsonNode liste, UUID standortDerMeldung) {
         Set<String> empfaenger = new LinkedHashSet<>();
+        Instant jetzt = Instant.now();
         for (JsonNode e : liste) {
+            if (!gilt(e, jetzt)) {
+                continue;
+            }
             if (e.has("person")) {
                 empfaenger.add(e.get("person").asText());
             } else if (e.has("rolle")) {
@@ -970,6 +988,27 @@ public class UeberwachungsService {
             }
         }
         return empfaenger;
+    }
+
+    /**
+     * Ob ein Empfänger-Eintrag jetzt gilt: {@code bis} und {@code ab} (ISO-Zeitpunkte) begrenzen ihn - so geht die Probewoche
+     * einer Biogas-Meldung nur an die Person, die die Anlage eingerichtet hat, und danach an die Rollen ab Werk, ohne dass
+     * jemand die Regel ändert. Ein unlesbarer Zeitpunkt zählt nicht als Grenze.
+     */
+    static boolean gilt(JsonNode eintrag, Instant jetzt) {
+        return !grenzeErreicht(eintrag.path("bis"), jetzt, true) && !grenzeErreicht(eintrag.path("ab"), jetzt, false);
+    }
+
+    private static boolean grenzeErreicht(JsonNode zeit, Instant jetzt, boolean bis) {
+        if (!zeit.isTextual()) {
+            return false;
+        }
+        try {
+            Instant t = Instant.parse(zeit.asText());
+            return bis ? !jetzt.isBefore(t) : jetzt.isBefore(t);
+        } catch (java.time.format.DateTimeParseException e) {
+            return false;
+        }
     }
 
     /** Beginn des Kalendertags in der Zeitzone des Standorts (sonst Europe/Berlin) - für KA-4 B „einmal am Tag“. */

@@ -725,4 +725,136 @@ export const WERTART_TEXTE: Record<string, WertartTexte> = {
       entwarnung_dauer: 'Die Abweichung dauerte {dauer}.',
     },
   },
+  "biogas.motor_steht": {
+    zustandsworte: {
+      ok: 'läuft',
+      steht: 'steht',
+    },
+    meldung: {
+      gilt_bei: {
+        zustaende: ['steht'],
+      },
+      titel: 'Motor steht, obwohl Gas da ist',
+      lage: [
+        '{satz}',
+        'Ein Motor Ihrer Biogas-Anlage steht seit {beginn}, obwohl Gas im Speicher ist.',
+      ],
+      ursache: 'Häufige Gründe sind eine Störung der Motorsteuerung, zu hohe Temperaturen oder ein Halt, den VoltPilot nicht sieht.',
+      was_tun: 'Sehen Sie am Motor und an der Motorsteuerung nach. Die Sicherheitseinrichtungen Ihrer Anlage handeln selbst; diese Meldung kommt zusätzlich und ersetzt weder den Störmelder noch Ihren Alarmplan.',
+      push: 'Motor steht seit {beginn}, obwohl Gas da ist.',
+      entwarnung_titel: 'Motor läuft wieder',
+      entwarnung: 'Seit {ende} läuft der Motor wieder.',
+      entwarnung_dauer: 'Der Stillstand dauerte {dauer}.',
+    },
+  },
+  "biogas.motor_steht_ohne_grund": {
+    zustandsworte: {
+      ok: 'läuft',
+      steht_ohne_grund: 'steht ohne erkannten Grund',
+    },
+    meldung: {
+      gilt_bei: {
+        zustaende: ['steht_ohne_grund'],
+      },
+      titel: 'Motor steht ohne erkannten Grund',
+      lage: [
+        '{satz}',
+        'Ein Motor Ihrer Biogas-Anlage steht seit {beginn}. VoltPilot kennt keinen Halt von außen und sieht den Gasspeicher nicht.',
+      ],
+      ursache: 'Ohne Gasspeicher-Signal kann VoltPilot nicht sagen, ob Gas fehlt oder der Motor ohne Grund steht.',
+      was_tun: 'Sehen Sie am Motor und an der Motorsteuerung nach. Die Sicherheitseinrichtungen Ihrer Anlage handeln selbst; diese Meldung kommt zusätzlich und ersetzt weder den Störmelder noch Ihren Alarmplan.',
+      push: 'Motor steht seit {beginn} ohne erkannten Grund.',
+      entwarnung_titel: 'Motor läuft wieder',
+      entwarnung: 'Seit {ende} läuft der Motor wieder.',
+      entwarnung_dauer: 'Der Stillstand dauerte {dauer}.',
+    },
+  },
+  "biogas.gasspeicher_voll": {
+    zustandsworte: {
+      ok: 'nicht voll',
+      voll: 'läuft voll',
+    },
+    meldung: {
+      gilt_bei: {
+        zustaende: ['voll'],
+      },
+      titel: 'Gasspeicher läuft voll',
+      lage: [
+        '{satz}',
+        'Der Gasspeicher Ihrer Biogas-Anlage ist ab {beginn} über 90 % gefüllt und steigt weiter.',
+      ],
+      ursache: 'Der Füllstand steigt, weil mehr Gas entsteht, als die Motoren verbrauchen. Füllstände sind ungenau; „voll in etwa“ ist eine Schätzung.',
+      was_tun: 'Prüfen Sie, ob alle Motoren laufen, die laufen sollen. Die Sicherheitseinrichtungen Ihrer Anlage handeln selbst; diese Meldung kommt zusätzlich und ersetzt weder den Störmelder noch Ihren Alarmplan.',
+      push: 'Gasspeicher läuft voll (seit {beginn} über 90 %).',
+      entwarnung_titel: 'Gasspeicher läuft nicht mehr voll',
+      entwarnung: 'Seit {ende} liegt der Gasspeicher wieder unter 85 %.',
+      entwarnung_dauer: 'Der Füllstand war {dauer} hoch.',
+    },
+  },
+  "biogas.gasspeicher_voll_motor_steht": {
+    zustandsworte: {
+      ok: 'nicht voll',
+      voll_motor_steht: 'läuft voll, ein Motor steht',
+    },
+    meldung: {
+      gilt_bei: {
+        zustaende: ['voll_motor_steht'],
+      },
+      titel: 'Gasspeicher läuft voll, ein Motor steht',
+      lage: [
+        '{satz}',
+        'Der Gasspeicher Ihrer Biogas-Anlage ist ab {beginn} über 90 % gefüllt und ein Motor steht.',
+      ],
+      ursache: 'Ein stehender Motor verbraucht kein Gas, der Füllstand steigt schneller. Füllstände sind ungenau; „voll in etwa“ ist eine Schätzung.',
+      was_tun: 'Sehen Sie am stehenden Motor nach. Die Sicherheitseinrichtungen Ihrer Anlage handeln selbst; diese Meldung kommt zusätzlich und ersetzt weder den Störmelder noch Ihren Alarmplan.',
+      push: 'Gasspeicher läuft voll, ein Motor steht (seit {beginn}).',
+      entwarnung_titel: 'Gasspeicher läuft nicht mehr voll',
+      entwarnung: 'Seit {ende} liegt der Gasspeicher wieder unter 85 % oder alle Motoren laufen.',
+      entwarnung_dauer: 'Die Lage dauerte {dauer}.',
+    },
+  },
+  "biogas.gasspeicher_fast_leer": {
+    zustandsworte: {
+      ok: 'nicht leer',
+      fast_leer: 'fast leer',
+    },
+    meldung: {
+      gilt_bei: {
+        zustaende: ['fast_leer'],
+      },
+      titel: 'Gasspeicher fast leer',
+      lage: [
+        '{satz}',
+        'Der Gasspeicher Ihrer Biogas-Anlage liegt seit {beginn} unter 10 %.',
+      ],
+      ursache: 'Es wird mehr Gas verbraucht, als entsteht. Füllstände sind ungenau.',
+      was_tun: 'Schauen Sie im Portal nach den Motoren und dem Gasertrag. Die Sicherheitseinrichtungen Ihrer Anlage handeln selbst; diese Meldung kommt zusätzlich und ersetzt weder den Störmelder noch Ihren Alarmplan.',
+      push: 'Gasspeicher fast leer (seit {beginn} unter 10 %).',
+      entwarnung_titel: 'Gasspeicher wieder gefüllt',
+      entwarnung: 'Seit {ende} liegt der Gasspeicher wieder über 15 %.',
+      entwarnung_dauer: 'Der Füllstand war {dauer} niedrig.',
+    },
+  },
+  "biogas.sammelstoerung": {
+    zustandsworte: {
+      ok: 'in Ordnung',
+      sammelstoerung: 'meldet eine Sammelstörung',
+    },
+    meldung: {
+      gilt_bei: {
+        zustaende: ['sammelstoerung'],
+      },
+      titel: 'Sammelstörung der Anlage',
+      lage: [
+        '{satz}',
+        'Die Anlagensteuerung Ihrer Biogas-Anlage meldet seit {beginn} eine Sammelstörung.',
+      ],
+      ursache: 'Die Sammelstörung fasst Störungen der Anlage zusammen. VoltPilot sieht nur das Sammelsignal, nicht die Einzelursache.',
+      was_tun: 'Sehen Sie an der Anlagensteuerung nach, welche Störung ansteht. Die Sicherheitseinrichtungen Ihrer Anlage handeln selbst; diese Meldung kommt zusätzlich und ersetzt weder den Störmelder noch Ihren Alarmplan.',
+      push: 'Sammelstörung der Anlage seit {beginn}.',
+      entwarnung_titel: 'Sammelstörung beendet',
+      entwarnung: 'Seit {ende} meldet die Anlage keine Sammelstörung mehr.',
+      entwarnung_dauer: 'Die Sammelstörung stand {dauer}.',
+    },
+  },
 };

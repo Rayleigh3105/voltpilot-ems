@@ -1,0 +1,1298 @@
+{
+ "_hinweis": "Vektoren der Regeln des Biogas-Befund-Dienstes (BiogasBefundRegel, VOE-293 Teil bhkw-befunde). Alle erwarteten Werte sind von Hand aus den Eingaben gerechnet. motor: zustand, t_bits, a_bits, quelle_p, grenze_w, installiert_kw, soll_w, fuellstand (null = unbekannt oder nicht gültig), zustand_minuten (älteste zuerst, null = Lücke). Erwartet: grund (null = bewertet), laeuft, steht, gas_da, soll_kw. voll: fuellstand, vor_trend (30 Minuten früher), offen, motor_steht; erwartet voll, voll_in_min, motor_steht. fast_leer: minuten (10, älteste zuerst). sammelstoerung: a_bits der letzten Minuten. verlust: Soll mal Dauer in kWh; Euro kommt erst mit VOE-100.",
+ "motor": [
+  {
+   "name": "steht fünf Minuten, Gas da, kein Halt",
+   "lage_aktuell": true,
+   "zustand": 1,
+   "t_bits": 1,
+   "a_bits": 0,
+   "quelle_p": 0,
+   "grenze_w": null,
+   "installiert_kw": 400,
+   "soll_w": 400000,
+   "fuellstand": 55,
+   "zustand_minuten": [
+    1,
+    1,
+    1,
+    1,
+    1
+   ],
+   "erwartet": {
+    "grund": null,
+    "laeuft": false,
+    "steht": true,
+    "gas_da": true,
+    "soll_kw": 400
+   }
+  },
+  {
+   "name": "steht ohne Gasspeicher-Signal: Befund, aber ohne Gas-Aussage",
+   "lage_aktuell": true,
+   "zustand": 1,
+   "t_bits": 1,
+   "a_bits": 0,
+   "quelle_p": 0,
+   "grenze_w": null,
+   "installiert_kw": 400,
+   "soll_w": 400000,
+   "fuellstand": null,
+   "zustand_minuten": [
+    1,
+    1,
+    1,
+    1,
+    1
+   ],
+   "erwartet": {
+    "grund": null,
+    "laeuft": false,
+    "steht": true,
+    "gas_da": false,
+    "soll_kw": 400
+   }
+  },
+  {
+   "name": "Soll unbekannt: Befund ohne Verlust",
+   "lage_aktuell": true,
+   "zustand": 1,
+   "t_bits": 1,
+   "a_bits": 0,
+   "quelle_p": 0,
+   "grenze_w": null,
+   "installiert_kw": 400,
+   "soll_w": null,
+   "fuellstand": 55,
+   "zustand_minuten": [
+    1,
+    1,
+    1,
+    1,
+    1
+   ],
+   "erwartet": {
+    "grund": null,
+    "laeuft": false,
+    "steht": true,
+    "gas_da": true,
+    "soll_kw": null
+   }
+  },
+  {
+   "name": "Lage nicht aktuell: nicht bewerten",
+   "lage_aktuell": false,
+   "zustand": 1,
+   "t_bits": 1,
+   "a_bits": 0,
+   "quelle_p": 0,
+   "grenze_w": null,
+   "installiert_kw": 400,
+   "soll_w": 400000,
+   "fuellstand": 55,
+   "zustand_minuten": [
+    1,
+    1,
+    1,
+    1,
+    1
+   ],
+   "erwartet": {
+    "grund": "lage",
+    "laeuft": false,
+    "steht": false,
+    "gas_da": false,
+    "soll_kw": null
+   }
+  },
+  {
+   "name": "Motor läuft: kein Befund",
+   "lage_aktuell": true,
+   "zustand": 2,
+   "t_bits": 1,
+   "a_bits": 0,
+   "quelle_p": 0,
+   "grenze_w": null,
+   "installiert_kw": 400,
+   "soll_w": 400000,
+   "fuellstand": 55,
+   "zustand_minuten": [
+    2,
+    2,
+    2,
+    2,
+    2
+   ],
+   "erwartet": {
+    "grund": null,
+    "laeuft": true,
+    "steht": false,
+    "gas_da": false,
+    "soll_kw": null
+   }
+  },
+  {
+   "name": "Motor läuft begrenzt: kein Befund",
+   "lage_aktuell": true,
+   "zustand": 3,
+   "t_bits": 1,
+   "a_bits": 0,
+   "quelle_p": 0,
+   "grenze_w": null,
+   "installiert_kw": 400,
+   "soll_w": 400000,
+   "fuellstand": 55,
+   "zustand_minuten": [
+    3,
+    3,
+    3,
+    3,
+    3
+   ],
+   "erwartet": {
+    "grund": null,
+    "laeuft": true,
+    "steht": false,
+    "gas_da": false,
+    "soll_kw": null
+   }
+  },
+  {
+   "name": "Zustand unbekannt: unbekannt ist keine Null",
+   "lage_aktuell": true,
+   "zustand": null,
+   "t_bits": 1,
+   "a_bits": 0,
+   "quelle_p": 0,
+   "grenze_w": null,
+   "installiert_kw": 400,
+   "soll_w": 400000,
+   "fuellstand": 55,
+   "zustand_minuten": [
+    1,
+    1,
+    1,
+    1,
+    1
+   ],
+   "erwartet": {
+    "grund": "daten",
+    "laeuft": false,
+    "steht": false,
+    "gas_da": false,
+    "soll_kw": null
+   }
+  },
+  {
+   "name": "Werte nicht gültig (Bit 0 fehlt): nicht bewerten",
+   "lage_aktuell": true,
+   "zustand": 1,
+   "t_bits": 0,
+   "a_bits": 0,
+   "quelle_p": 0,
+   "grenze_w": null,
+   "installiert_kw": 400,
+   "soll_w": 400000,
+   "fuellstand": 55,
+   "zustand_minuten": [
+    1,
+    1,
+    1,
+    1,
+    1
+   ],
+   "erwartet": {
+    "grund": "daten",
+    "laeuft": false,
+    "steht": false,
+    "gas_da": false,
+    "soll_kw": null
+   }
+  },
+  {
+   "name": "Anlagenbits unbekannt: nicht bewerten",
+   "lage_aktuell": true,
+   "zustand": 1,
+   "t_bits": 1,
+   "a_bits": null,
+   "quelle_p": 0,
+   "grenze_w": null,
+   "installiert_kw": 400,
+   "soll_w": 400000,
+   "fuellstand": 55,
+   "zustand_minuten": [
+    1,
+    1,
+    1,
+    1,
+    1
+   ],
+   "erwartet": {
+    "grund": "daten",
+    "laeuft": false,
+    "steht": false,
+    "gas_da": false,
+    "soll_kw": null
+   }
+  },
+  {
+   "name": "Quelle der Grenze unbekannt: nicht bewerten",
+   "lage_aktuell": true,
+   "zustand": 1,
+   "t_bits": 1,
+   "a_bits": 0,
+   "quelle_p": null,
+   "grenze_w": null,
+   "installiert_kw": 400,
+   "soll_w": 400000,
+   "fuellstand": 55,
+   "zustand_minuten": [
+    1,
+    1,
+    1,
+    1,
+    1
+   ],
+   "erwartet": {
+    "grund": "daten",
+    "laeuft": false,
+    "steht": false,
+    "gas_da": false,
+    "soll_kw": null
+   }
+  },
+  {
+   "name": "Not-Aus im Zustand",
+   "lage_aktuell": true,
+   "zustand": 6,
+   "t_bits": 1,
+   "a_bits": 0,
+   "quelle_p": 0,
+   "grenze_w": null,
+   "installiert_kw": 400,
+   "soll_w": 400000,
+   "fuellstand": 55,
+   "zustand_minuten": [
+    1,
+    1,
+    1,
+    1,
+    1
+   ],
+   "erwartet": {
+    "grund": "not_aus",
+    "laeuft": false,
+    "steht": false,
+    "gas_da": false,
+    "soll_kw": null
+   }
+  },
+  {
+   "name": "NOT-AUS vor Ort an der Anlage",
+   "lage_aktuell": true,
+   "zustand": 1,
+   "t_bits": 1,
+   "a_bits": 1,
+   "quelle_p": 0,
+   "grenze_w": null,
+   "installiert_kw": 400,
+   "soll_w": 400000,
+   "fuellstand": 55,
+   "zustand_minuten": [
+    1,
+    1,
+    1,
+    1,
+    1
+   ],
+   "erwartet": {
+    "grund": "not_aus",
+    "laeuft": false,
+    "steht": false,
+    "gas_da": false,
+    "soll_kw": null
+   }
+  },
+  {
+   "name": "Quelle der Grenze ist Not-Aus",
+   "lage_aktuell": true,
+   "zustand": 1,
+   "t_bits": 1,
+   "a_bits": 0,
+   "quelle_p": 5,
+   "grenze_w": null,
+   "installiert_kw": 400,
+   "soll_w": 400000,
+   "fuellstand": 55,
+   "zustand_minuten": [
+    1,
+    1,
+    1,
+    1,
+    1
+   ],
+   "erwartet": {
+    "grund": "not_aus",
+    "laeuft": false,
+    "steht": false,
+    "gas_da": false,
+    "soll_kw": null
+   }
+  },
+  {
+   "name": "Zustand Hand/Wartung",
+   "lage_aktuell": true,
+   "zustand": 5,
+   "t_bits": 1,
+   "a_bits": 0,
+   "quelle_p": 0,
+   "grenze_w": null,
+   "installiert_kw": 400,
+   "soll_w": 400000,
+   "fuellstand": 55,
+   "zustand_minuten": [
+    1,
+    1,
+    1,
+    1,
+    1
+   ],
+   "erwartet": {
+    "grund": "wartung",
+    "laeuft": false,
+    "steht": false,
+    "gas_da": false,
+    "soll_kw": null
+   }
+  },
+  {
+   "name": "Motor meldet Wartung (Bit 7)",
+   "lage_aktuell": true,
+   "zustand": 1,
+   "t_bits": 129,
+   "a_bits": 0,
+   "quelle_p": 0,
+   "grenze_w": null,
+   "installiert_kw": 400,
+   "soll_w": 400000,
+   "fuellstand": 55,
+   "zustand_minuten": [
+    1,
+    1,
+    1,
+    1,
+    1
+   ],
+   "erwartet": {
+    "grund": "wartung",
+    "laeuft": false,
+    "steht": false,
+    "gas_da": false,
+    "soll_kw": null
+   }
+  },
+  {
+   "name": "Motor meldet Hand vor Ort (Bit 6)",
+   "lage_aktuell": true,
+   "zustand": 1,
+   "t_bits": 65,
+   "a_bits": 0,
+   "quelle_p": 0,
+   "grenze_w": null,
+   "installiert_kw": 400,
+   "soll_w": 400000,
+   "fuellstand": 55,
+   "zustand_minuten": [
+    1,
+    1,
+    1,
+    1,
+    1
+   ],
+   "erwartet": {
+    "grund": "wartung",
+    "laeuft": false,
+    "steht": false,
+    "gas_da": false,
+    "soll_kw": null
+   }
+  },
+  {
+   "name": "Anlage meldet Wartung (Bit 4)",
+   "lage_aktuell": true,
+   "zustand": 1,
+   "t_bits": 1,
+   "a_bits": 16,
+   "quelle_p": 0,
+   "grenze_w": null,
+   "installiert_kw": 400,
+   "soll_w": 400000,
+   "fuellstand": 55,
+   "zustand_minuten": [
+    1,
+    1,
+    1,
+    1,
+    1
+   ],
+   "erwartet": {
+    "grund": "wartung",
+    "laeuft": false,
+    "steht": false,
+    "gas_da": false,
+    "soll_kw": null
+   }
+  },
+  {
+   "name": "Grenze von Hand",
+   "lage_aktuell": true,
+   "zustand": 1,
+   "t_bits": 1,
+   "a_bits": 0,
+   "quelle_p": 4,
+   "grenze_w": null,
+   "installiert_kw": 400,
+   "soll_w": 400000,
+   "fuellstand": 55,
+   "zustand_minuten": [
+    1,
+    1,
+    1,
+    1,
+    1
+   ],
+   "erwartet": {
+    "grund": "wartung",
+    "laeuft": false,
+    "steht": false,
+    "gas_da": false,
+    "soll_kw": null
+   }
+  },
+  {
+   "name": "Vorgabe des Netzbetreibers (Bit 5)",
+   "lage_aktuell": true,
+   "zustand": 1,
+   "t_bits": 33,
+   "a_bits": 0,
+   "quelle_p": 0,
+   "grenze_w": null,
+   "installiert_kw": 400,
+   "soll_w": 400000,
+   "fuellstand": 55,
+   "zustand_minuten": [
+    1,
+    1,
+    1,
+    1,
+    1
+   ],
+   "erwartet": {
+    "grund": "halt",
+    "laeuft": false,
+    "steht": false,
+    "gas_da": false,
+    "soll_kw": null
+   }
+  },
+  {
+   "name": "Direktvermarkter hält den Motor (Bit 3 dv_aktiv)",
+   "lage_aktuell": true,
+   "zustand": 1,
+   "t_bits": 9,
+   "a_bits": 0,
+   "quelle_p": 0,
+   "grenze_w": null,
+   "installiert_kw": 400,
+   "soll_w": 400000,
+   "fuellstand": 55,
+   "zustand_minuten": [
+    1,
+    1,
+    1,
+    1,
+    1
+   ],
+   "erwartet": {
+    "grund": "halt",
+    "laeuft": false,
+    "steht": false,
+    "gas_da": false,
+    "soll_kw": null
+   }
+  },
+  {
+   "name": "Netzbetreiber-Grenze 0 W",
+   "lage_aktuell": true,
+   "zustand": 1,
+   "t_bits": 1,
+   "a_bits": 0,
+   "quelle_p": 1,
+   "grenze_w": 0,
+   "installiert_kw": 400,
+   "soll_w": 400000,
+   "fuellstand": 55,
+   "zustand_minuten": [
+    1,
+    1,
+    1,
+    1,
+    1
+   ],
+   "erwartet": {
+    "grund": "halt",
+    "laeuft": false,
+    "steht": false,
+    "gas_da": false,
+    "soll_kw": null
+   }
+  },
+  {
+   "name": "Netzbetreiber-Grenze ohne Wert: im Zweifel Halt",
+   "lage_aktuell": true,
+   "zustand": 1,
+   "t_bits": 1,
+   "a_bits": 0,
+   "quelle_p": 1,
+   "grenze_w": null,
+   "installiert_kw": 400,
+   "soll_w": 400000,
+   "fuellstand": 55,
+   "zustand_minuten": [
+    1,
+    1,
+    1,
+    1,
+    1
+   ],
+   "erwartet": {
+    "grund": "halt",
+    "laeuft": false,
+    "steht": false,
+    "gas_da": false,
+    "soll_kw": null
+   }
+  },
+  {
+   "name": "Direktvermarkter-Grenze 10 kW bei 400 kW installiert (unter 20 %)",
+   "lage_aktuell": true,
+   "zustand": 1,
+   "t_bits": 1,
+   "a_bits": 0,
+   "quelle_p": 2,
+   "grenze_w": 10000,
+   "installiert_kw": 400,
+   "soll_w": 400000,
+   "fuellstand": 55,
+   "zustand_minuten": [
+    1,
+    1,
+    1,
+    1,
+    1
+   ],
+   "erwartet": {
+    "grund": "halt",
+    "laeuft": false,
+    "steht": false,
+    "gas_da": false,
+    "soll_kw": null
+   }
+  },
+  {
+   "name": "Direktvermarkter-Grenze 200 kW (über 20 %): kein Halt, der Motor steht",
+   "lage_aktuell": true,
+   "zustand": 1,
+   "t_bits": 1,
+   "a_bits": 0,
+   "quelle_p": 2,
+   "grenze_w": 200000,
+   "installiert_kw": 400,
+   "soll_w": 400000,
+   "fuellstand": 55,
+   "zustand_minuten": [
+    1,
+    1,
+    1,
+    1,
+    1
+   ],
+   "erwartet": {
+    "grund": null,
+    "laeuft": false,
+    "steht": true,
+    "gas_da": true,
+    "soll_kw": 400
+   }
+  },
+  {
+   "name": "Gasspeicher-Bit leer",
+   "lage_aktuell": true,
+   "zustand": 1,
+   "t_bits": 257,
+   "a_bits": 0,
+   "quelle_p": 0,
+   "grenze_w": null,
+   "installiert_kw": 400,
+   "soll_w": 400000,
+   "fuellstand": 55,
+   "zustand_minuten": [
+    1,
+    1,
+    1,
+    1,
+    1
+   ],
+   "erwartet": {
+    "grund": "gas_leer",
+    "laeuft": false,
+    "steht": false,
+    "gas_da": false,
+    "soll_kw": null
+   }
+  },
+  {
+   "name": "Füllstand 8 %: kein Gas",
+   "lage_aktuell": true,
+   "zustand": 1,
+   "t_bits": 1,
+   "a_bits": 0,
+   "quelle_p": 0,
+   "grenze_w": null,
+   "installiert_kw": 400,
+   "soll_w": 400000,
+   "fuellstand": 8,
+   "zustand_minuten": [
+    1,
+    1,
+    1,
+    1,
+    1
+   ],
+   "erwartet": {
+    "grund": "gas_leer",
+    "laeuft": false,
+    "steht": false,
+    "gas_da": false,
+    "soll_kw": null
+   }
+  },
+  {
+   "name": "Füllstand genau 10 %: Gas da",
+   "lage_aktuell": true,
+   "zustand": 1,
+   "t_bits": 1,
+   "a_bits": 0,
+   "quelle_p": 0,
+   "grenze_w": null,
+   "installiert_kw": 400,
+   "soll_w": 400000,
+   "fuellstand": 10,
+   "zustand_minuten": [
+    1,
+    1,
+    1,
+    1,
+    1
+   ],
+   "erwartet": {
+    "grund": null,
+    "laeuft": false,
+    "steht": true,
+    "gas_da": true,
+    "soll_kw": 400
+   }
+  },
+  {
+   "name": "Soll 0: nichts zu verlieren",
+   "lage_aktuell": true,
+   "zustand": 1,
+   "t_bits": 1,
+   "a_bits": 0,
+   "quelle_p": 0,
+   "grenze_w": null,
+   "installiert_kw": 400,
+   "soll_w": 0,
+   "fuellstand": 55,
+   "zustand_minuten": [
+    1,
+    1,
+    1,
+    1,
+    1
+   ],
+   "erwartet": {
+    "grund": "kein_soll",
+    "laeuft": false,
+    "steht": false,
+    "gas_da": false,
+    "soll_kw": null
+   }
+  },
+  {
+   "name": "nur 4 Minuten Reihe",
+   "lage_aktuell": true,
+   "zustand": 1,
+   "t_bits": 1,
+   "a_bits": 0,
+   "quelle_p": 0,
+   "grenze_w": null,
+   "installiert_kw": 400,
+   "soll_w": 400000,
+   "fuellstand": 55,
+   "zustand_minuten": [
+    1,
+    1,
+    1,
+    1
+   ],
+   "erwartet": {
+    "grund": "daten",
+    "laeuft": false,
+    "steht": false,
+    "gas_da": false,
+    "soll_kw": null
+   }
+  },
+  {
+   "name": "Lücke in der Reihe",
+   "lage_aktuell": true,
+   "zustand": 1,
+   "t_bits": 1,
+   "a_bits": 0,
+   "quelle_p": 0,
+   "grenze_w": null,
+   "installiert_kw": 400,
+   "soll_w": 400000,
+   "fuellstand": 55,
+   "zustand_minuten": [
+    1,
+    null,
+    1,
+    1,
+    1
+   ],
+   "erwartet": {
+    "grund": "daten",
+    "laeuft": false,
+    "steht": false,
+    "gas_da": false,
+    "soll_kw": null
+   }
+  },
+  {
+   "name": "Reihe gemischt: lief vor drei Minuten noch",
+   "lage_aktuell": true,
+   "zustand": 1,
+   "t_bits": 1,
+   "a_bits": 0,
+   "quelle_p": 0,
+   "grenze_w": null,
+   "installiert_kw": 400,
+   "soll_w": 400000,
+   "fuellstand": 55,
+   "zustand_minuten": [
+    2,
+    2,
+    1,
+    1,
+    1
+   ],
+   "erwartet": {
+    "grund": null,
+    "laeuft": false,
+    "steht": false,
+    "gas_da": false,
+    "soll_kw": null
+   }
+  },
+  {
+   "name": "Störung zählt als stehend",
+   "lage_aktuell": true,
+   "zustand": 4,
+   "t_bits": 1,
+   "a_bits": 0,
+   "quelle_p": 0,
+   "grenze_w": null,
+   "installiert_kw": 400,
+   "soll_w": 400000,
+   "fuellstand": 55,
+   "zustand_minuten": [
+    4,
+    4,
+    4,
+    4,
+    4
+   ],
+   "erwartet": {
+    "grund": null,
+    "laeuft": false,
+    "steht": true,
+    "gas_da": true,
+    "soll_kw": 400
+   }
+  }
+ ],
+ "voll": [
+  {
+   "name": "91 % und 2,5 Punkte Anstieg: voll in etwa 110 Minuten",
+   "lage_aktuell": true,
+   "fuellstand": 91,
+   "vor_trend": 88.5,
+   "offen": false,
+   "motor_steht": false,
+   "erwartet": {
+    "grund": null,
+    "voll": true,
+    "voll_in_min": 110,
+    "motor_steht": false
+   }
+  },
+  {
+   "name": "derselbe Füllstand, aber ein Motor steht: Dringend",
+   "lage_aktuell": true,
+   "fuellstand": 91,
+   "vor_trend": 88.5,
+   "offen": false,
+   "motor_steht": true,
+   "erwartet": {
+    "grund": null,
+    "voll": true,
+    "voll_in_min": 110,
+    "motor_steht": true
+   }
+  },
+  {
+   "name": "89 % ist noch nicht voll",
+   "lage_aktuell": true,
+   "fuellstand": 89,
+   "vor_trend": 80,
+   "offen": false,
+   "motor_steht": false,
+   "erwartet": {
+    "grund": null,
+    "voll": false,
+    "voll_in_min": null,
+    "motor_steht": false
+   }
+  },
+  {
+   "name": "92 % ohne Anstieg",
+   "lage_aktuell": true,
+   "fuellstand": 92,
+   "vor_trend": 92,
+   "offen": false,
+   "motor_steht": false,
+   "erwartet": {
+    "grund": null,
+    "voll": false,
+    "voll_in_min": null,
+    "motor_steht": false
+   }
+  },
+  {
+   "name": "92 % und fallend",
+   "lage_aktuell": true,
+   "fuellstand": 92,
+   "vor_trend": 95,
+   "offen": false,
+   "motor_steht": false,
+   "erwartet": {
+    "grund": null,
+    "voll": false,
+    "voll_in_min": null,
+    "motor_steht": false
+   }
+  },
+  {
+   "name": "kein Trend (Wert vor 30 Minuten fehlt)",
+   "lage_aktuell": true,
+   "fuellstand": 92,
+   "vor_trend": null,
+   "offen": false,
+   "motor_steht": false,
+   "erwartet": {
+    "grund": "trend",
+    "voll": false,
+    "voll_in_min": null,
+    "motor_steht": false
+   }
+  },
+  {
+   "name": "Füllstand unbekannt",
+   "lage_aktuell": true,
+   "fuellstand": null,
+   "vor_trend": 90,
+   "offen": false,
+   "motor_steht": false,
+   "erwartet": {
+    "grund": "daten",
+    "voll": false,
+    "voll_in_min": null,
+    "motor_steht": false
+   }
+  },
+  {
+   "name": "Lage nicht aktuell",
+   "lage_aktuell": false,
+   "fuellstand": 92,
+   "vor_trend": 88,
+   "offen": false,
+   "motor_steht": false,
+   "erwartet": {
+    "grund": "lage",
+    "voll": false,
+    "voll_in_min": null,
+    "motor_steht": false
+   }
+  },
+  {
+   "name": "offen: 87 % bleibt offen (Hysterese 85 %)",
+   "lage_aktuell": true,
+   "fuellstand": 87,
+   "vor_trend": null,
+   "offen": true,
+   "motor_steht": false,
+   "erwartet": {
+    "grund": null,
+    "voll": true,
+    "voll_in_min": null,
+    "motor_steht": false
+   }
+  },
+  {
+   "name": "offen: 84 % schließt",
+   "lage_aktuell": true,
+   "fuellstand": 84,
+   "vor_trend": 80,
+   "offen": true,
+   "motor_steht": false,
+   "erwartet": {
+    "grund": null,
+    "voll": false,
+    "voll_in_min": null,
+    "motor_steht": false
+   }
+  },
+  {
+   "name": "100 %: voll in 0 Minuten",
+   "lage_aktuell": true,
+   "fuellstand": 100,
+   "vor_trend": 97,
+   "offen": false,
+   "motor_steht": false,
+   "erwartet": {
+    "grund": null,
+    "voll": true,
+    "voll_in_min": 0,
+    "motor_steht": false
+   }
+  },
+  {
+   "name": "Anstieg 1,1 Punkte: gerundet auf 5 Minuten",
+   "lage_aktuell": true,
+   "fuellstand": 90,
+   "vor_trend": 88.9,
+   "offen": false,
+   "motor_steht": false,
+   "erwartet": {
+    "grund": null,
+    "voll": true,
+    "voll_in_min": 275,
+    "motor_steht": false
+   }
+  },
+  {
+   "name": "offen und kaum steigend: weiter als ein Tag, keine Zeit nennen",
+   "lage_aktuell": true,
+   "fuellstand": 86,
+   "vor_trend": 85.9,
+   "offen": true,
+   "motor_steht": false,
+   "erwartet": {
+    "grund": null,
+    "voll": true,
+    "voll_in_min": null,
+    "motor_steht": false
+   }
+  },
+  {
+   "name": "offen und gleichbleibend: keine Zeit nennen",
+   "lage_aktuell": true,
+   "fuellstand": 88,
+   "vor_trend": 88,
+   "offen": true,
+   "motor_steht": false,
+   "erwartet": {
+    "grund": null,
+    "voll": true,
+    "voll_in_min": null,
+    "motor_steht": false
+   }
+  }
+ ],
+ "fast_leer": [
+  {
+   "name": "zehn Minuten unter 10 %",
+   "lage_aktuell": true,
+   "minuten": [
+    6,
+    6,
+    5,
+    5,
+    5,
+    4,
+    4,
+    4,
+    3,
+    3
+   ],
+   "offen": false,
+   "erwartet": {
+    "grund": null,
+    "fast_leer": true
+   }
+  },
+  {
+   "name": "eine Minute genau 10 % ist nicht unter 10 %",
+   "lage_aktuell": true,
+   "minuten": [
+    6,
+    6,
+    5,
+    5,
+    10,
+    4,
+    4,
+    4,
+    3,
+    3
+   ],
+   "offen": false,
+   "erwartet": {
+    "grund": null,
+    "fast_leer": false
+   }
+  },
+  {
+   "name": "zwei Lücken, acht Werte unter 10 %: bewertet",
+   "lage_aktuell": true,
+   "minuten": [
+    6,
+    null,
+    5,
+    5,
+    5,
+    4,
+    null,
+    4,
+    3,
+    3
+   ],
+   "offen": false,
+   "erwartet": {
+    "grund": null,
+    "fast_leer": true
+   }
+  },
+  {
+   "name": "drei Lücken: Datenlücke",
+   "lage_aktuell": true,
+   "minuten": [
+    6,
+    null,
+    5,
+    5,
+    null,
+    4,
+    null,
+    4,
+    3,
+    3
+   ],
+   "offen": false,
+   "erwartet": {
+    "grund": "daten",
+    "fast_leer": false
+   }
+  },
+  {
+   "name": "kein Signal (leere Reihe)",
+   "lage_aktuell": true,
+   "minuten": [],
+   "offen": false,
+   "erwartet": {
+    "grund": "daten",
+    "fast_leer": false
+   }
+  },
+  {
+   "name": "Lage nicht aktuell",
+   "lage_aktuell": false,
+   "minuten": [
+    6,
+    6,
+    6,
+    6,
+    6,
+    6,
+    6,
+    6,
+    6,
+    6
+   ],
+   "offen": false,
+   "erwartet": {
+    "grund": "lage",
+    "fast_leer": false
+   }
+  },
+  {
+   "name": "offen: 14 % bleibt offen",
+   "lage_aktuell": true,
+   "minuten": [
+    9,
+    9,
+    9,
+    9,
+    9,
+    9,
+    9,
+    9,
+    9,
+    14
+   ],
+   "offen": true,
+   "erwartet": {
+    "grund": null,
+    "fast_leer": true
+   }
+  },
+  {
+   "name": "offen: 15 % schließt",
+   "lage_aktuell": true,
+   "minuten": [
+    9,
+    9,
+    9,
+    9,
+    9,
+    9,
+    9,
+    9,
+    9,
+    15
+   ],
+   "offen": true,
+   "erwartet": {
+    "grund": null,
+    "fast_leer": false
+   }
+  }
+ ],
+ "sammelstoerung": [
+  {
+   "name": "Bit 2 drei Minuten lang",
+   "lage_aktuell": true,
+   "a_bits": [
+    4,
+    4,
+    4
+   ],
+   "erwartet": {
+    "grund": null,
+    "sammelstoerung": true
+   }
+  },
+  {
+   "name": "Bit 2 mit anderen Bits",
+   "lage_aktuell": true,
+   "a_bits": [
+    5,
+    4,
+    6
+   ],
+   "erwartet": {
+    "grund": null,
+    "sammelstoerung": true
+   }
+  },
+  {
+   "name": "nur zwei Minuten",
+   "lage_aktuell": true,
+   "a_bits": [
+    0,
+    4,
+    4
+   ],
+   "erwartet": {
+    "grund": null,
+    "sammelstoerung": false
+   }
+  },
+  {
+   "name": "Lücke in der Reihe",
+   "lage_aktuell": true,
+   "a_bits": [
+    4,
+    null,
+    4
+   ],
+   "erwartet": {
+    "grund": "daten",
+    "sammelstoerung": false
+   }
+  },
+  {
+   "name": "zu kurze Reihe",
+   "lage_aktuell": true,
+   "a_bits": [
+    4,
+    4
+   ],
+   "erwartet": {
+    "grund": "daten",
+    "sammelstoerung": false
+   }
+  },
+  {
+   "name": "Lage nicht aktuell",
+   "lage_aktuell": false,
+   "a_bits": [
+    4,
+    4,
+    4
+   ],
+   "erwartet": {
+    "grund": "lage",
+    "sammelstoerung": false
+   }
+  }
+ ],
+ "verlust": [
+  {
+   "name": "400 kW 30 Minuten",
+   "soll_kw": 400,
+   "minuten": 30,
+   "verlust_kwh": 200
+  },
+  {
+   "name": "Soll unbekannt",
+   "soll_kw": null,
+   "minuten": 30,
+   "verlust_kwh": null
+  },
+  {
+   "name": "null Minuten",
+   "soll_kw": 400,
+   "minuten": 0,
+   "verlust_kwh": 0
+  },
+  {
+   "name": "250 kW 90 Minuten",
+   "soll_kw": 250,
+   "minuten": 90,
+   "verlust_kwh": 375
+  }
+ ]
+}

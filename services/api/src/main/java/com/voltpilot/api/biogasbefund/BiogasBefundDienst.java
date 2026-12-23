@@ -1,0 +1,252 @@
+package com.voltpilot.api.biogasbefund;
+
+import com.voltpilot.api.erzeuger.AnlagensteuerungRepository;
+import com.voltpilot.api.erzeuger.AnlagensteuerungRepository.Eimer;
+import com.voltpilot.api.erzeuger.AnlagensteuerungRepository.Jungster;
+import com.voltpilot.api.erzeuger.AnlagensteuerungRepository.Steuerung;
+import com.voltpilot.api.erzeuger.ErzeugerRegisterbild;
+import com.voltpilot.api.lage.LageDienst;
+import com.voltpilot.api.tenant.TenantContext;
+import com.voltpilot.api.uems.GeraetRepository.Teil;
+import com.voltpilot.api.web.dto.LageDto;
+import java.math.BigDecimal;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Service;
+
+/**
+ * Der Biogas-Befund-Dienst (VOE-293 Teil bhkw-befunde): bewertet je Anlage mit BHKW-Motor das Erzeuger-Registerbild v1
+ * - Motor steht, Gasspeicher voll oder fast leer, Sammelstörung - und hält das Ergebnis in {@code biogas_befund}. Ein
+ * Lauf gilt dem Kundenbereich des {@link TenantContext} (den {@link BiogasBefundLaeufer} setzt) und läuft jede Minute.
+ *
+ * <p>Den Datenstand liest der Dienst aus der Lage der Anlage ({@link LageDienst}) und aus dem Alter jedes Werts (zwei
+ * Takte seines Felds, {@link ErzeugerRegisterbild#aktuellBisS}): ist die Lage nicht „aktuell" oder fehlt ein Wert, wird
+ * nichts bewertet und nichts geschlossen - eine Datenlücke wird nie zum Fehler und nie zur Entwarnung. Der Dienst
+ * schreibt nichts an die Steuerung und gibt keine Sicherheitsaussage ab.
+ *
+ * <p>Grenze: hängen mehrere Anlagensteuerungen an einer Anlage, bewertet der Dienst die erste mit einem BHKW-Motor; die
+ * TE-Nummern zweier Steuerungen wären sonst nicht zu unterscheiden.
+ */
+@Service
+public class BiogasBefundDienst {
+
+    private static final Logger log = LoggerFactory.getLogger(BiogasBefundDienst.class);
+
+    /** Der Takt des Dienstes. */
+    public static final Duration TAKT = Duration.ofMinutes(1);
+    /** So lange hält ein Befund ohne neue Bestätigung (die Steuerung liest nicht mehr), dann gilt er als erledigt. */
+    public static final Duration VERALTET_NACH = Duration.ofHours(6);
+    public static final String LAGE_AKTUELL = "aktuell";
+    static final String EINHEIT_MOTOR = "bhkw_motor";
+    /** Die Reihen reichen bis zum Trendfenster des Gasspeichers zurück. */
+    static final int RUECKBLICK_MIN = BiogasBefundRegel.TREND_MINUTEN + 5;
+
+    private final BiogasBefundRepository repo;
+    private final AnlagensteuerungRepository steuerungen;
+    private final LageDienst lage;
+
+    public BiogasBefundDienst(BiogasBefundRepository repo, AnlagensteuerungRepository steuerungen, LageDienst lage) {
+        this.repo = repo;
+        this.steuerungen = steuerungen;
+        this.lage = lage;
+    }
+
+    /** Ein Lauf für den Kundenbereich im {@link TenantContext}; wirft nie je Anlage. */
+    public void lauf(Instant jetzt) {
+        UUID mandant = TenantContext.get();
+        for (UUID siteId : repo.anlagenMitBhkw()) {
+            try {
+                anlage(mandant, siteId, jetzt);
+            } catch (RuntimeException e) {
+                log.warn("Biogas-Befunde: Anlage {} übersprungen: {}", siteId, e.toString());
+            }
+        }
+    }
+
+    /** Die aktuellen Werte einer Steuerung (Punktschlüssel → Zahl) und ihre Minutenreihen. */
+    private static final class Bild {
+        final Map<String, Double> jetzt = new HashMap<>();
+        final Map<String, Map<Instant, Double>> reihen = new HashMap<>();
+        final Instant minute;
+
+        Bild(Instant minute) {
+            this.minute = minute;
+        }
+
+        Long ganz(String key) {
+            Double d = jetzt.get(key);
+            return d == null ? null : d.longValue();
+        }
+
+        Integer zahlI(String key) {
+            Double d = jetzt.get(key);
+            return d == null ? null : d.intValue();
+        }
+
+        /** Der Wert am Ende der letzten {@code minuten} vollen Minuten, älteste zuerst; {@code null} = fehlt. */
+        List<Double> reihe(String key, int minuten) {
+            Map<Instant, Double> r = reihen.getOrDefault(key, Map.of());
+            List<Double> out = new ArrayList<>(minuten);
+            for (int k = minuten; k >= 1; k--) {
+                out.add(r.get(minute.minus(k, ChronoUnit.MINUTES)));
+            }
+            return out;
+        }
+    }
+
+    private void anlage(UUID mandant, UUID siteId, Instant jetzt) {
+        LageDto l = lage == null ? null : lage.fuer(siteId);
+        if (l == null || !LAGE_AKTUELL.equals(l.zustand())) {
+            return;
+        }
+        repo.veraltetSchliessen(siteId, jetzt.minus(VERALTET_NACH), jetzt);
+        for (Steuerung s : steuerungen.steuerungen(siteId)) {
+            List<Teil> motoren = steuerungen.einheiten(s.geraetId()).stream()
+                    .filter(t -> EINHEIT_MOTOR.equals(t.einheitArt()) && t.teNr() != null).toList();
+            if (!motoren.isEmpty()) {
+                steuerung(mandant, siteId, s, motoren, jetzt);
+                return;
+            }
+        }
+    }
+
+    private Bild lesen(UUID mandant, Steuerung s, List<Teil> motoren, int teAnzahl, Instant jetzt) {
+        Instant minute = jetzt.truncatedTo(ChronoUnit.MINUTES);
+        Bild b = new Bild(minute);
+        for (Jungster j : steuerungen.juengste(mandant, s.entityId(), ErzeugerRegisterbild.punkte(teAnzahl))) {
+            if (j.zeit() != null && j.zahl() != null && "good".equals(j.qualitaet())
+                    && !j.zeit().isBefore(jetzt.minusSeconds(ErzeugerRegisterbild.aktuellBisS(j.pointKey())))) {
+                b.jetzt.put(j.pointKey(), j.zahl().doubleValue());
+            }
+        }
+        List<String> keys = new ArrayList<>(List.of("erzeuger.a.speicher_fuellstand", "erzeuger.a.a_bits"));
+        motoren.forEach(t -> keys.add("erzeuger.te[" + t.teNr() + "].t_zustand"));
+        for (Eimer e : steuerungen.verlauf(mandant, s.entityId(), keys, minute.minus(RUECKBLICK_MIN, ChronoUnit.MINUTES),
+                minute, 1, false)) {
+            BigDecimal last = e.last();
+            if (last != null) {
+                b.reihen.computeIfAbsent(e.pointKey(), k -> new HashMap<>()).put(e.start(), last.doubleValue());
+            }
+        }
+        return b;
+    }
+
+    private void steuerung(UUID mandant, UUID siteId, Steuerung s, List<Teil> motoren, Instant jetzt) {
+        int teAnzahl = Math.max(steuerungen.fassung(s.geraetId())
+                .map(AnlagensteuerungRepository.Fassung::teAnzahl).orElse(1),
+                motoren.stream().mapToInt(Teil::teNr).max().orElse(1));
+        Bild b = lesen(mandant, s, motoren, Math.min(teAnzahl, ErzeugerRegisterbild.MAX_EINHEITEN), jetzt);
+        Long aGueltig = b.ganz("erzeuger.a.a_gueltig");
+        Long aBits = b.ganz("erzeuger.a.a_bits");
+        boolean speicherGueltig = aGueltig != null && BiogasBefundRegel.bit(aGueltig, 4);
+        Double fuellstand = speicherGueltig ? b.jetzt.get("erzeuger.a.speicher_fuellstand") : null;
+
+        boolean motorSteht = false;
+        for (Teil t : motoren) {
+            String p = "erzeuger.te[" + t.teNr() + "].";
+            Integer zustand = b.zahlI(p + "t_zustand");
+            Long tBits = b.ganz(p + "t_bits");
+            Double soll = tBits != null && BiogasBefundRegel.bit(tBits, 1) ? b.jetzt.get(p + "t_p_soll_w") : null;
+            Integer quelle = b.zahlI("erzeuger.wirkung.quelle_p");
+            BiogasBefundRegel.Motor m = new BiogasBefundRegel.Motor(zustand, tBits, aBits, quelle,
+                    b.jetzt.get("erzeuger.wirkung.p_grenze_w"), b.jetzt.get("erzeuger.a.p_installiert_kw"), soll,
+                    fuellstand, b.reihe(p + "t_zustand", BiogasBefundRegel.STEHT_MINUTEN).stream()
+                            .map(d -> d == null ? null : d.intValue()).toList());
+            if (zustand != null && !BiogasBefundRegel.istLaufzustand(zustand)) {
+                motorSteht = true;
+            }
+            BiogasBefundRegel.MotorUrteil u = BiogasBefundRegel.motorSteht(true, m);
+            log.debug("Biogas-Befund {} Motor {}: grund={} steht={} laeuft={}", siteId, t.teNr(), u.grund(), u.steht(),
+                    u.laeuft());
+            if (u.grund() != null) {
+                continue; // nicht bewertet: ein offener Befund bleibt, wie er ist
+            }
+            String name = name(t);
+            String art = u.gasDa() ? BiogasBefundRegel.ART_MOTOR_STEHT : BiogasBefundRegel.ART_MOTOR_STEHT_OHNE_GRUND;
+            String andere = u.gasDa() ? BiogasBefundRegel.ART_MOTOR_STEHT_OHNE_GRUND : BiogasBefundRegel.ART_MOTOR_STEHT;
+            schliessen(siteId, andere, t.teNr(), jetzt);
+            Instant seit = b.minute.minus(BiogasBefundRegel.STEHT_MINUTEN, ChronoUnit.MINUTES);
+            anwenden(mandant, siteId, art, t.teNr(), name, jetzt, u.steht(), seit, u.sollKw(), fuellstand, null, false,
+                    true);
+        }
+
+        Double vorTrend = null;
+        List<Double> trend = b.reihe("erzeuger.a.speicher_fuellstand", BiogasBefundRegel.TREND_MINUTEN);
+        for (int i = 0; i < Math.min(3, trend.size()) && vorTrend == null; i++) {
+            vorTrend = speicherGueltig ? trend.get(i) : null;
+        }
+        BiogasBefundRepository.Befund vollOffen = repo.offener(siteId, BiogasBefundRegel.ART_GASSPEICHER_VOLL, null);
+        BiogasBefundRegel.VollUrteil v = BiogasBefundRegel.gasspeicherVoll(true,
+                new BiogasBefundRegel.Speicher(fuellstand, vorTrend, vollOffen != null, motorSteht));
+        if (v.grund() == null) {
+            anwenden(mandant, siteId, BiogasBefundRegel.ART_GASSPEICHER_VOLL, null, null, jetzt, v.voll(),
+                    jetzt, null, fuellstand, v.vollInMin(), v.motorSteht(), false);
+        }
+
+        List<Double> leerReihe = speicherGueltig
+                ? b.reihe("erzeuger.a.speicher_fuellstand", BiogasBefundRegel.LEER_MINUTEN) : List.of();
+        boolean leerOffen = repo.offener(siteId, BiogasBefundRegel.ART_GASSPEICHER_FAST_LEER, null) != null;
+        BiogasBefundRegel.LeerUrteil leer = BiogasBefundRegel.gasspeicherFastLeer(true, leerReihe, leerOffen);
+        if (leer.grund() == null) {
+            anwenden(mandant, siteId, BiogasBefundRegel.ART_GASSPEICHER_FAST_LEER, null, null, jetzt, leer.fastLeer(),
+                    b.minute.minus(BiogasBefundRegel.LEER_MINUTEN, ChronoUnit.MINUTES), null, fuellstand, null, false,
+                    false);
+        }
+
+        List<Long> sammelReihe = b.reihe("erzeuger.a.a_bits", BiogasBefundRegel.SAMMEL_MINUTEN).stream()
+                .map(d -> d == null ? null : d.longValue()).toList();
+        BiogasBefundRegel.SammelUrteil sammel = BiogasBefundRegel.sammelstoerung(true, sammelReihe);
+        if (sammel.grund() == null) {
+            anwenden(mandant, siteId, BiogasBefundRegel.ART_SAMMELSTOERUNG, null, null, jetzt,
+                    sammel.sammelstoerung(), b.minute.minus(BiogasBefundRegel.SAMMEL_MINUTEN, ChronoUnit.MINUTES), null,
+                    null, null, false, false);
+        }
+    }
+
+    private void schliessen(UUID siteId, String art, Integer nr, Instant jetzt) {
+        BiogasBefundRepository.Befund offen = repo.offener(siteId, art, nr);
+        if (offen != null) {
+            repo.schliessen(offen.id(), jetzt);
+        }
+    }
+
+    private void anwenden(UUID mandant, UUID siteId, String art, Integer nr, String name, Instant jetzt,
+            boolean befund, Instant seit, Double sollKw, Double fuellstand, Integer vollInMin, boolean motorSteht,
+            boolean mitVerlust) {
+        BiogasBefundRepository.Befund offen = repo.offener(siteId, art, nr);
+        if (!befund) {
+            if (offen != null) {
+                repo.schliessen(offen.id(), jetzt);
+            }
+            return;
+        }
+        Instant beginn = offen == null ? seit : offen.seit();
+        Double verlust = mitVerlust
+                ? BiogasBefundRegel.verlustKwh(sollKw, Duration.between(beginn, jetzt).toMinutes()) : null;
+        if (offen == null) {
+            repo.oeffnen(mandant, siteId, art, nr, name, seit, jetzt, sollKw, fuellstand, vollInMin, motorSteht,
+                    verlust);
+        } else {
+            repo.bestaetigen(offen.id(), jetzt, sollKw, fuellstand, vollInMin, motorSteht, verlust);
+        }
+    }
+
+    /** Wie das Portal einen Motor nennt: seine Bezeichnung, sonst der Name aus dem Bild, sonst „Motor n". */
+    static String name(Teil t) {
+        if (t.bezeichnung() != null && !t.bezeichnung().isBlank()) {
+            return t.bezeichnung();
+        }
+        if (t.typBild() != null && !t.typBild().isBlank()) {
+            return t.typBild();
+        }
+        return "Motor " + t.teNr();
+    }
+}

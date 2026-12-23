@@ -88,6 +88,9 @@ public class ErinnerungsService {
     private Set<String> empfaengerAufloesen(UeberwachungZeile regel) {
         Set<String> empfaenger = new LinkedHashSet<>();
         for (JsonNode e : regel.empfaenger()) {
+            if (!UeberwachungsService.gilt(e, Instant.now())) {
+                continue;
+            }
             if (e.has("person")) {
                 empfaenger.add(e.get("person").asText());
             } else if (e.has("rolle")) {

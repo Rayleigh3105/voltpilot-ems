@@ -358,6 +358,13 @@ voltpilot:
     enabled: ${VOLTPILOT_PV_BEFUND_ENABLED:true}
     interval-ms: ${VOLTPILOT_PV_BEFUND_INTERVAL_MS:300000}
     initial-delay-ms: ${VOLTPILOT_PV_BEFUND_INITIAL_DELAY_MS:90000}
+  # Der Biogas-Befund-Dienst (com.voltpilot.api.biogasbefund): je Anlage mit BHKW-Motor jede Minute, bewertet
+  # "Motor steht", Gasspeicher voll / fast leer und Sammelstoerung aus dem Erzeuger-Registerbild und schreibt
+  # biogas_befund. `enabled` ist der Not-Aus; Vorgabe AN, im Testlauf AUS (surefire).
+  biogas-befund:
+    enabled: ${VOLTPILOT_BIOGAS_BEFUND_ENABLED:true}
+    interval-ms: ${VOLTPILOT_BIOGAS_BEFUND_INTERVAL_MS:60000}
+    initial-delay-ms: ${VOLTPILOT_BIOGAS_BEFUND_INITIAL_DELAY_MS:120000}
   # Die eine Lage je Anlage (com.voltpilot.api.lage, docs/agents/root/lage-der-anlage.md): aktuell, holt auf,
   # Werte fehlen, Box nicht verbunden, Stoerung bei VoltPilot - flottenweit im Takt gerechnet, aus dem Speicher
   # gelesen. `thema` ist das Kafka-Thema der Hauptwerte (REDPANDA_TELEMETRY_TOPIC des Writers). Vorgabe AN, im
