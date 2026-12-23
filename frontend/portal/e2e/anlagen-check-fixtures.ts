@@ -5,9 +5,10 @@
  *
  * `?solar=` gut | warn | eine | sonne | fehlt | abgeregelt | frueh | aus (Standard: keine Antwort = keine Kachel)
  * `?einheiten=wr` nennt die Einheiten wie die Wechselrichter einer Beobachtungs-Anlage (Kaco 1–3, PIKO), sonst
- * Dach Scheune · Dach Wohnhaus · Carport. `?bilanz=` normal | wenig | ohnekap | schlecht | aus.
+ * Dach Scheune · Dach Wohnhaus · Carport. `?wr=` viele | ruhig | zwei | schweigt (Karte „Wechselrichter im Vergleich“),
+ * `?quoten=1` (Erwartungsquoten der Übersicht). `?bilanz=` normal | wenig | ohnekap | schlecht | aus.
  */
-import type { AnlagenCheck, AnlagenCheckEinheit, AnlagenCheckGesamt, AnlagenCheckZeitraum, SpeicherBilanz } from '../src/api';
+import type { AnlagenCheck, AnlagenCheckQuote, AnlagenCheckVergleichEinheit, AnlagenCheckEinheit, AnlagenCheckGesamt, AnlagenCheckZeitraum, SpeicherBilanz } from '../src/api';
 import { anlagenCheckApi } from '../src/anlagenCheckApi';
 import { pvBefundApi } from '../src/pvBefundApi';
 
@@ -203,6 +204,57 @@ export function speicherBilanzFixture(fall: Bilanz, jetzt: Date): SpeicherBilanz
   return basis;
 }
 
+type WrFall = 'viele' | 'ruhig' | 'zwei' | 'schweigt';
+
+/**
+ * „Wechselrichter im Vergleich“: zwölf Wechselrichter wie im Vorschaubild des Konzepts - WR 07 fällt ab dem
+ * 11. Tag auf 87 %, WR 03 liefert gestern 60 %, bei WR 04 fehlt ein Tag, ein Tag ist für alle abgeregelt.
+ * Die Zahlen sind ausgedacht, nicht gerechnet (gerechnet wird in `AnlagenCheckService.vergleich`).
+ */
+export function vergleichFixture(fall: WrFall, jetzt: Date): AnlagenCheck {
+  const heute = berlinTag(jetzt);
+  const bis = plus(heute, -1);
+  const von = plus(bis, -13);
+  const n = fall === 'zwei' ? 2 : 12;
+  const einheiten: AnlagenCheckVergleichEinheit[] = Array.from({ length: n }, (_, i) => {
+    const nr = String(i + 1).padStart(2, '0');
+    const tage = Array.from({ length: 14 }, (_, k) => {
+      const tag = plus(von, k);
+      const erw = Math.round(48 * wetter(tag) * 10) / 10;
+      if (k === 5) return { tag, art: 'abgeregelt' as const, gemessenKwh: Math.round(erw * 0.7 * 10) / 10, erwartetKwh: erw };
+      let v = 0.99 + ((i + k) % 3) * 0.005;
+      if (fall === 'viele') {
+        if (nr === '07' && k >= 8) v = [0.82, 0.8, 0.7, 0.68, 0.72, 0.66][k - 8];
+        if (nr === '03' && k === 13) v = 0.6;
+        if (nr === '04' && k === 11) return { tag, art: 'luecke' as const, gemessenKwh: null, erwartetKwh: erw };
+      }
+      if (fall === 'schweigt' && nr === '05' && k >= 10) return { tag, art: 'luecke' as const, gemessenKwh: null, erwartetKwh: erw };
+      return { tag, art: 'wert' as const, gemessenKwh: Math.round(erw * v * 10) / 10, erwartetKwh: erw };
+    });
+    const schlecht = fall === 'viele' && nr === '07';
+    const stumm = fall === 'schweigt' && nr === '05';
+    return {
+      id: `wr-${nr}`,
+      name: `WR ${nr}`,
+      komponente: `komp-${nr}`,
+      verhaeltnis: stumm ? null : schlecht ? 0.87 : fall === 'viele' && nr === '03' ? 0.97 : 0.99,
+      zustand: stumm ? 'fehlt' : schlecht ? 'weniger' : 'wie_erwartet',
+      wenigerSeit: schlecht ? plus(von, 8) : null,
+      tage,
+    };
+  });
+  const basis = anlagenCheckFixture('gut', 'wr', undefined, undefined, jetzt);
+  return { ...basis, vergleich: fall === 'zwei' ? null : { von, bis, einheiten } };
+}
+
+/** Die Quoten der Übersicht: je Anlage eine ausgedachte Erwartungsquote; `unbekannt` fehlt ganz, `leer` hat kein Urteil. */
+export function quotenFixture(ids: readonly string[]): { quoten: AnlagenCheckQuote[] } {
+  const werte: (number | null)[] = [0.97, 0.83, null, 1.0, 0.91];
+  return {
+    quoten: ids.map((siteId, i) => ({ siteId, quote: werte[i % werte.length], gesamt: werte[i % werte.length] == null ? 'zu_wenig_sonne' : 'wie_erwartet' })),
+  };
+}
+
 /** Hängt die gestellten Antworten an `anlagenCheckApi`, wenn die Adresse einen Fall nennt. */
 export function installAnlagenCheck(): void {
   const api = anlagenCheckApi as unknown as Record<string, unknown>;
@@ -216,6 +268,11 @@ export function installAnlagenCheck(): void {
   } else if (solar === 'aus') {
     api.anlagenCheck = async () => ({ pv: false, modus: 'ganze_anlage', kachel: null, zeitraum: null, ohneGeraet: [] });
   }
+  const wr = q.get('wr');
+  if (wr === 'viele' || wr === 'ruhig' || wr === 'zwei' || wr === 'schweigt') {
+    api.vergleich = async () => vergleichFixture(wr, new Date());
+  }
+  if (q.get('quoten') === '1') api.quoten = async (ids: readonly string[]) => quotenFixture(ids);
   const befund = q.get('befund');
   if (befund === 'nichts' || befund === 'weniger') {
     const jetzt = new Date();

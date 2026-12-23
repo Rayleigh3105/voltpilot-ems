@@ -186,6 +186,119 @@ class AnlagenCheckApiTest {
         assertThat(ruf(w, "/anlagen-check?z=quartal").status()).isEqualTo(400);
     }
 
+    // ================================================================== Wechselrichter im Vergleich
+
+    /** Vier Einheiten, 14 Tage: eine fällt ab dem 6. Tag auf 60 %, ein Tag ist abgeregelt, einer ist bei Einheit 2 eine Lücke. */
+    @Test
+    void vergleichZeigtJeEinheitUndTagGemessenGegenErwartetMitAbgeregeltUndLuecke() throws Exception {
+        Welt w = welt();
+        UUID[] e = new UUID[4];
+        UUID[] mp = new UUID[4];
+        for (int i = 0; i < 4; i++) {
+            e[i] = einheit(w, "WR 0" + (i + 1), 10.0);
+            mp[i] = messpunkt(w, "Kaco " + (i + 1));
+            zuordnen(w, e[i], mp[i]);
+        }
+        LocalDate abgeregelt = gestern().minusDays(10);
+        LocalDate luecke = gestern().minusDays(4);
+        for (int i = 0; i < 14; i++) {
+            LocalDate d = gestern().minusDays(i);
+            for (int k = 0; k < 4; k++) {
+                erwartung(w, e[k], d, 50.0);
+                if (k == 1 && d.equals(luecke)) {
+                    continue;
+                }
+                stunden(w, mp[k], d, k == 2 && i <= 8 ? 30.0 : 50.0);
+            }
+        }
+        schedule(w, abgeregelt);
+
+        JsonNode v = ok(ruf(w, "/anlagen-check?vergleich=1")).get("vergleich");
+        assertThat(v.get("bis").asText()).isEqualTo(gestern().toString());
+        assertThat(v.get("von").asText()).isEqualTo(gestern().minusDays(13).toString());
+        assertThat(v.get("einheiten")).hasSize(4);
+        JsonNode wr3 = v.at("/einheiten/2");
+        assertThat(wr3.get("name").asText()).isEqualTo("WR 03");
+        assertThat(wr3.get("tage")).hasSize(14);
+        assertThat(wr3.get("zustand").asText()).isEqualTo("weniger");
+        assertThat(wr3.get("wenigerSeit").asText()).isEqualTo(gestern().minusDays(8).toString());
+        assertThat(wr3.get("komponente").asText()).isEqualTo(mp[2].toString());
+        JsonNode zuletzt = wr3.at("/tage/13");
+        assertThat(zuletzt.get("tag").asText()).isEqualTo(gestern().toString());
+        assertThat(zuletzt.get("art").asText()).isEqualTo("wert");
+        assertThat(zuletzt.get("gemessenKwh").asDouble()).isCloseTo(30.0, within(0.01));
+        assertThat(zuletzt.get("erwartetKwh").asDouble()).isCloseTo(50.0, within(0.01));
+        assertThat(v.at("/einheiten/0/zustand").asText()).isEqualTo("wie_erwartet");
+        // Der abgeregelte Tag ist in JEDER Zeile abgeregelt und trägt trotzdem seine Zahlen.
+        for (int k = 0; k < 4; k++) {
+            assertThat(v.at("/einheiten/" + k + "/tage/3/art").asText()).isEqualTo("abgeregelt");
+            assertThat(v.at("/einheiten/" + k + "/tage/3/erwartetKwh").asDouble()).isCloseTo(50.0, within(0.01));
+        }
+        // Eine Lücke ist leer, nie 0: ohne Messwert kein Vergleich.
+        JsonNode l = v.at("/einheiten/1/tage/9");
+        assertThat(l.get("art").asText()).isEqualTo("luecke");
+        assertThat(l.get("gemessenKwh").isNull()).isTrue();
+        assertThat(v.at("/einheiten/0/tage/9/art").asText()).isEqualTo("wert");
+    }
+
+    @Test
+    void vergleichGibtEsErstAbDreiEinheitenUndNurAufWunsch() throws Exception {
+        Welt zwei = welt();
+        Welt drei = welt();
+        for (Welt w : List.of(zwei, drei)) {
+            int n = w == zwei ? 2 : 3;
+            for (int i = 0; i < n; i++) {
+                UUID e = einheit(w, "WR " + i, 10.0);
+                UUID mp = messpunkt(w, "Kaco " + i);
+                zuordnen(w, e, mp);
+                for (int t = 0; t < 14; t++) {
+                    erwartung(w, e, gestern().minusDays(t), 50.0);
+                    stunden(w, mp, gestern().minusDays(t), 50.0);
+                }
+            }
+        }
+        assertThat(ok(ruf(zwei, "/anlagen-check?vergleich=1")).get("vergleich").isNull()).isTrue();
+        assertThat(ok(ruf(drei, "/anlagen-check")).get("vergleich").isNull()).as("ohne Wunsch nichts").isTrue();
+        assertThat(ok(ruf(drei, "/anlagen-check?vergleich=1")).at("/vergleich/einheiten")).hasSize(3);
+    }
+
+    @Test
+    void quotenSindProAnlageUnbekanntOhneUrteilUndNichtUeberMandantenhinweg() throws Exception {
+        Welt gut = welt();
+        Welt schlecht = weitereAnlage(gut);
+        Welt leer = weitereAnlage(gut);
+        Welt fremd = welt();
+        for (Object[] f : new Object[][] {{gut, 50.0}, {schlecht, 35.0}, {fremd, 10.0}}) {
+            Welt w = (Welt) f[0];
+            // Zwei Einheiten mit Gerät: erst dann rechnet der Check je Einheit statt über die ganze Anlage.
+            for (int i = 0; i < 2; i++) {
+                UUID e = einheit(w, "Dach " + i, 10.0);
+                UUID mp = messpunkt(w, "Kaco " + i);
+                zuordnen(w, e, mp);
+                for (int t = 0; t < 7; t++) {
+                    erwartung(w, e, gestern().minusDays(t), 50.0);
+                    stunden(w, mp, gestern().minusDays(t), (double) f[1]);
+                }
+            }
+        }
+        JsonNode q = ok(quoten(gut, gut.site(), schlecht.site(), leer.site(), fremd.site())).get("quoten");
+        java.util.Map<String, JsonNode> je = new java.util.HashMap<>();
+        q.forEach(n -> je.put(n.get("siteId").asText(), n));
+        assertThat(je.get(gut.site().toString()).get("quote").asDouble()).isCloseTo(1.0, within(0.001));
+        assertThat(je.get(schlecht.site().toString()).get("quote").asDouble()).isCloseTo(0.7, within(0.001));
+        assertThat(je.get(leer.site().toString()).get("quote").isNull()).as("ohne PV unbekannt, nicht 0").isTrue();
+        assertThat(je).as("eine fremde Anlage fehlt, ohne Unterschied zu einer, die es nicht gibt")
+                .doesNotContainKey(fremd.site().toString());
+    }
+
+    @Test
+    void quotenNehmenHoechstensHundertAnlagen() throws Exception {
+        Welt w = welt();
+        UUID[] ids = new UUID[101];
+        java.util.Arrays.fill(ids, w.site());
+        assertThat(quoten(w, ids).status()).isEqualTo(400);
+    }
+
     // ================================================================== Mandantentrennung
 
     @Test
@@ -257,6 +370,13 @@ class AnlagenCheckApiTest {
         return new Welt(t, s);
     }
 
+    /** Eine zweite Anlage desselben Mandanten. */
+    private static Welt weitereAnlage(Welt w) {
+        UUID s = root.queryForObject("INSERT INTO site (tenant_id, name, latitude, longitude) VALUES (?, ?, ?, ?) "
+                + "RETURNING id", UUID.class, w.mandant(), "Zweite Anlage #" + NR.incrementAndGet(), BREITE, LAENGE);
+        return new Welt(w.mandant(), s);
+    }
+
     private static UUID einheit(Welt w, String name, double kwp) {
         return root.queryForObject("INSERT INTO register_einheit (tenant_id, site_id, art, bezeichnung, "
                 + "inbetriebnahme, leistung_kwp, bestaetigt_am) VALUES (?, ?, 'pv', ?, '2020-01-01', ?, now()) "
@@ -292,6 +412,14 @@ class AnlagenCheckApiTest {
         }
     }
 
+    /** Ein Plan mit Abregelung an einem Mittag des Tages - der Anlagen-Check zählt den ganzen Tag als abgeregelt. */
+    private static void schedule(Welt w, LocalDate d) {
+        Instant mittag = d.atTime(12, 0).atZone(HistoryRange.ZONE).toInstant();
+        root.update("INSERT INTO schedule (time, tenant_id, site_id, plan_id, generated_at, battery_kw, curtail_kw) "
+                + "VALUES (?, ?, ?, ?, ?, 0, 2.0)", Timestamp.from(mittag), w.mandant(), w.site(),
+                UUID.randomUUID(), Timestamp.from(mittag.minus(Duration.ofHours(6))));
+    }
+
     private static void tag1d(Welt w, LocalDate d, double hinein, double heraus, double soc) {
         root.update("INSERT INTO telemetry_rollup_1d (bucket, tenant_id, site_id, battery_charge_kwh, "
                 + "battery_discharge_kwh, soc_last_pct, n_samples) VALUES (?, ?, ?, ?, ?, ?, 96)",
@@ -306,6 +434,20 @@ class AnlagenCheckApiTest {
 
     private Antwort ruf(Welt w, String pfad) throws Exception {
         return ruf(w, pfad, w.site());
+    }
+
+    private Antwort quoten(Welt w, UUID... sites) throws Exception {
+        var anfrage = get("/api/v1/anlagen-check/quoten");
+        for (UUID s : sites) {
+            anfrage = anfrage.param("siteIds", s.toString());
+        }
+        MvcResult r = mvc.perform(anfrage.with(jwt().jwt(j -> {
+            j.subject("sub-" + w.mandant());
+            j.claim("preferred_username", "Alex Beispiel");
+            j.claim("tenant_id", w.mandant().toString());
+        }))).andReturn();
+        String text = r.getResponse().getContentAsString(StandardCharsets.UTF_8);
+        return new Antwort(r.getResponse().getStatus(), text.isEmpty() ? NullNode.getInstance() : MAPPER.readTree(text));
     }
 
     private Antwort ruf(Welt w, String pfad, UUID site) throws Exception {

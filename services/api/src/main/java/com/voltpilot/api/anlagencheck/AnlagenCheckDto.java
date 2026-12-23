@@ -2,6 +2,7 @@ package com.voltpilot.api.anlagencheck;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.UUID;
 
 /**
  * Antwort von {@code GET /api/v1/sites/{id}/anlagen-check}: die Kachel „Solaranlage" ({@link #kachel}, immer die
@@ -11,9 +12,42 @@ import java.util.List;
  * @param pv {@code false}: die Anlage erzeugt keinen Solarstrom - keine Kachel, keine Karte
  * @param modus {@code einheiten} (mindestens zwei Einheiten mit gemessenem Gerät) oder {@code ganze_anlage}
  * @param ohneGeraet Namen der PV-Einheiten, die im Einheiten-Modus mangels gemessenem Gerät nicht verglichen werden
+ * @param vergleich die Karte „Wechselrichter im Vergleich"; nur mit {@code vergleich=1} und ab drei verglichenen
+ *     Einheiten, sonst {@code null}
  */
 public record AnlagenCheckDto(boolean pv, String modus, UrteilDto kachel, ZeitraumDto zeitraum,
-        List<String> ohneGeraet) {
+        List<String> ohneGeraet, VergleichDto vergleich) {
+
+    public AnlagenCheckDto(boolean pv, String modus, UrteilDto kachel, ZeitraumDto zeitraum, List<String> ohneGeraet) {
+        this(pv, modus, kachel, zeitraum, ohneGeraet, null);
+    }
+
+    /**
+     * Die letzten 14 abgeschlossenen Tage je Einheit. Zahlen ungerundet.
+     *
+     * @param von erster Tag der Spalten
+     * @param bis letzter (abgeschlossener) Tag
+     */
+    public record VergleichDto(LocalDate von, LocalDate bis, List<VergleichEinheitDto> einheiten) {}
+
+    /**
+     * @param komponente Schlüssel der einen Messreihe der Einheit (Ziel des Links); {@code null}, wenn die Einheit
+     *     mehrere Geräte hat und kein einzelnes Ziel hat
+     * @param verhaeltnis gemessen ÷ erwartet über die gewerteten Tage der 14, {@code null} ohne Urteil
+     * @param zustand {@code wie_erwartet}, {@code weniger}, {@code fehlt}, {@code offen}
+     * @param tage genau ein Eintrag je Tag von {@code von} bis {@code bis}
+     */
+    public record VergleichEinheitDto(String id, String name, String komponente, Double verhaeltnis, String zustand,
+            LocalDate wenigerSeit, List<ZelleDto> tage) {}
+
+    /**
+     * @param art {@code wert} (gemessen und erwartet da), {@code abgeregelt} (geplante Abregelung an diesem Tag, nie
+     *     gewertet) oder {@code luecke} (es fehlt Messung oder Erwartung - kein Vergleich, nie 0)
+     */
+    public record ZelleDto(LocalDate tag, String art, Double gemessenKwh, Double erwartetKwh) {}
+
+    /** Die Erwartungsquote einer Anlage für die Übersicht: Σ gemessen ÷ Σ erwartet der gewerteten Tage. */
+    public record QuoteDto(UUID siteId, Double quote, String gesamt) {}
 
     /**
      * @param gesamt {@code wie_erwartet}, {@code weniger}, {@code messwerte_fehlen}, {@code zu_wenig_sonne},

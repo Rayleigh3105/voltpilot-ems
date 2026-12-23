@@ -38,6 +38,9 @@ ist die beschlossene Änderung dieser Fläche, keine Neuaufnahme anderer Zahlen.
 
 **Text-Runde Kunde (fm/vp-ux-text-kunde, 13.11.2026):** `verlauf-ladevorgaenge.html` trägt in der Karte „Weitere Säule anbinden“ die beiden gekürzten Sätze aus `ladepunkte.ts` (`ANBINDEN_EINSTIEG`, `ANBINDEN_ALLOWLIST`).
 Der Wortvergleich der Aufnahme zeigt nur diese zwei Sätze; alle übrigen Bytes, Zahlen und Klassen sind unverändert.
+
+**Sortierung der Anlagen (Großanlagen-Vergleich):** `portfolio-uebersicht.html` trägt im Block „Ihre Anlagen“ zusätzlich den Umschalter „Wie bisher / Schlechteste Erwartung zuerst“ (`vp-erwsort`).
+Der Vergleich der Aufnahme zeigt nur diese eingefügte Umschaltergruppe; nichts wurde entfernt oder geändert.
 Das ist eine beschlossene Kürzung sichtbaren Texts, keine Neuaufnahme anderer Zahlen.
 
 **Abrechnung prüfen (fm/vp-pk-abrechnung, 14.11.2026, Bedienkonzept vp-privatkunde-bedienkonzept BK-8 = A):** `verlauf-messwerte.html`

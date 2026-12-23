@@ -6170,6 +6170,13 @@ paths:
           required: false
           schema: { type: string, format: date }
           description: Ein Tag im Zeitraum (Europe/Berlin), Vorgabe heute.
+        - name: vergleich
+          in: query
+          required: false
+          schema: { type: string, enum: ["1"] }
+          description: >
+            `1`: dazu `vergleich`, die Karte „Wechselrichter im Vergleich“ (VOE-280): die 14 abgeschlossenen Tage je
+            Einheit, nur im Modus `einheiten` ab drei Einheiten, sonst null.
       responses:
         "200":
           description: Kachel und (mit z) Zeitraum.
@@ -6189,9 +6196,89 @@ paths:
                       Wie das Urteil, dazu z, bisAbgeschlossen (null = noch kein abgeschlossener Tag), gemessenKwh,
                       erwartetKwh, eimer (tag|monat) und saeulen [{start, kwh[] je Einheit}]; gesamt ist null für z=tag.
                   ohneGeraet: { type: array, items: { type: string } }
+                  vergleich:
+                    nullable: true
+                    type: object
+                    required: [von, bis, einheiten]
+                    properties:
+                      von: { type: string, format: date }
+                      bis: { type: string, format: date }
+                      einheiten:
+                        type: array
+                        items:
+                          type: object
+                          required: [id, name, zustand, tage]
+                          properties:
+                            id: { type: string }
+                            name: { type: string }
+                            komponente:
+                              type: string
+                              nullable: true
+                              description: Schlüssel der einen Messreihe der Einheit, Ziel des Links; null bei mehreren Geräten.
+                            verhaeltnis:
+                              type: number
+                              nullable: true
+                              description: gemessen ÷ erwartet über die gewerteten Tage der 14; null ohne Urteil.
+                            zustand: { type: string, enum: [wie_erwartet, weniger, fehlt, offen] }
+                            wenigerSeit: { type: string, format: date, nullable: true }
+                            tage:
+                              type: array
+                              description: Genau ein Eintrag je Tag von `von` bis `bis`.
+                              items:
+                                type: object
+                                required: [tag, art]
+                                properties:
+                                  tag: { type: string, format: date }
+                                  art:
+                                    type: string
+                                    enum: [wert, abgeregelt, luecke]
+                                    description: >
+                                      wert = gemessen und erwartet da; abgeregelt = geplante Abregelung an diesem Tag
+                                      (die Zahlen stehen trotzdem da); luecke = Messung oder Erwartung fehlt, kein
+                                      Vergleich und nie 0.
+                                  gemessenKwh: { type: number, nullable: true }
+                                  erwartetKwh: { type: number, nullable: true }
         "400": { description: z ist nicht tag, woche, monat oder jahr. }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { description: Site not found for this tenant. }
+  /api/v1/anlagen-check/quoten:
+    get:
+      tags: [forecast-quality]
+      summary: Erwartungsquote je Anlage für die Übersicht (Sortierung „schlechteste Erwartung zuerst“).
+      description: >
+        VOE-280 Teil grossanlage-vergleich. Je Anlage Σ gemessen ÷ Σ erwartet über die gewerteten Tage der Kachel des
+        Anlagen-Checks; `quote` ist null, wenn der Check kein Urteil hat (zu wenig Sonne, keine Erwartung, keine PV) -
+        unbekannt ist keine Null. Eine Anlage, die der Aufrufer nicht sieht, fehlt in der Antwort. Höchstens 100 Anlagen
+        je Abruf, jede kostet einen vollen Anlagen-Check.
+      parameters:
+        - name: siteIds
+          in: query
+          required: true
+          schema: { type: array, items: { type: string, format: uuid }, maxItems: 100 }
+          explode: true
+      responses:
+        "200":
+          description: Die Quoten.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [quoten]
+                properties:
+                  quoten:
+                    type: array
+                    items:
+                      type: object
+                      required: [siteId]
+                      properties:
+                        siteId: { type: string, format: uuid }
+                        quote: { type: number, nullable: true }
+                        gesamt:
+                          type: string
+                          nullable: true
+                          enum: [wie_erwartet, weniger, messwerte_fehlen, zu_wenig_sonne, noch_zu_frueh]
+        "400": { description: Mehr als 100 Anlagen. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
   /api/v1/sites/{siteId}/speicher-bilanz:
     get:
       tags: [forecast-quality]

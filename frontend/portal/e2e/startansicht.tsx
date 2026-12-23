@@ -6,6 +6,7 @@ import { rollenMoment } from './rollen-fixture';
 import { sichtbareListe } from '../src/test/rollenFixtures';
 import { C1_IDS, geraeteAhrenberg } from '../src/test/messenAssistentFixtures';
 import './rollen-fixture';
+import { installAnlagenCheck } from './anlagen-check-fixtures';
 import React, { useEffect, useState } from 'react';
 import ReactDOM from 'react-dom/client';
 import {
@@ -1992,6 +1993,9 @@ function Vorschau() {
 if (params.get('paket') === 'industrie') {
   modulKunde('basis-industrie', ['strings-anomalien', 'messstellen-berichte', 'alarme', 'ladepark']);
 }
+
+// Erwartungsquoten der Übersicht (`?quoten=1`): nur wenn die Adresse es nennt.
+installAnlagenCheck();
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>

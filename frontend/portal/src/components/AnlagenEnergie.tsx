@@ -1,8 +1,11 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Icon } from '../../designsystem/components/core/Icon';
 import type { AnlageEnergie, AnlageKurve, EnergieStat } from '../anlageEnergie';
 import { UEMS_ENERGIEBILANZ } from '../glossar';
 import { useStaffel } from '../staffel';
+import { nachSchlechtesterQuote, quoteText } from '../wrVergleich';
+import { useErwartungsSortierung, type Reihenfolge } from '../useErwartungsSortierung';
+import { ErwartungsSortierung } from './ErwartungsSortierung';
 import { flaeche, pfad } from './portfolio/kurveGeometrie';
 import { Recht } from './Recht';
 import './AnlagenEnergie.css';
@@ -104,12 +107,15 @@ function Spark({ kurve, zeigtPv }: { kurve: AnlageKurve; zeigtPv: boolean }) {
 
 function Karte({
   k,
+  erwartung,
   onOeffnen,
   energiebilanz,
   onEnergiebilanz,
   onZuordnungKorrigieren,
 }: {
   k: AnlageEnergie;
+  /** „93 %" nach dem Sortieren nach Erwartung; `null` = kein Urteil, `undefined` = nicht sortiert. */
+  erwartung?: string | null;
   onOeffnen: (siteId: string) => void;
   energiebilanz?: ReadonlySet<string> | null;
   onEnergiebilanz?: (siteId: string) => void;
@@ -136,6 +142,11 @@ function Karte({
         </span>
         <span className="vp-ae-chips">
           {k.nichtZugeordnet && <span className="vp-ae-unzugeordnet">noch nicht zugeordnet</span>}
+          {erwartung !== undefined && (
+            <span className="vp-ae-typ" title="gemessen gegen erwartet, letzte Sonnentage">
+              Erwartung {erwartung ?? '—'}
+            </span>
+          )}
           <span className="vp-ae-typ">{k.typ}</span>
         </span>
       </div>
@@ -203,10 +214,37 @@ export function AnlagenEnergie({
 }: AnlagenEnergieProps) {
   const staffel = useStaffel('portfolio-anlagen');
   const liste = staffel ? `vp-ae-liste ${staffel}` : 'vp-ae-liste';
+  const [reihenfolge, setReihenfolge] = useState<Reihenfolge>('standard');
+  const alle = gruppen ? gruppen.flatMap((g) => g.karten) : (karten ?? []);
+  const stand = useErwartungsSortierung(
+    alle.map((k) => k.id),
+    reihenfolge,
+  );
+  const quoten = stand.art === 'bereit' ? stand.quoten : null;
+  const quote = (id: string) => quoten?.find((q) => q.siteId === id)?.quote ?? null;
+  const sortiert = (l: AnlageEnergie[]) => (quoten ? nachSchlechtesterQuote(l, quoten) : l);
+  // Standorte nach ihrer schlechtesten Anlage; Standorte ohne Quote bleiben am Ende in ihrer Reihenfolge.
+  const gruppenSortiert = gruppen
+    ? quoten
+      ? (() => {
+          const schlechteste = (g: AnlagenEnergieGruppe) => {
+            const q = g.karten.map((k) => quote(k.id)).filter((x): x is number => x != null);
+            return q.length ? Math.min(...q) : null;
+          };
+          const mit = gruppen.filter((g) => schlechteste(g) != null);
+          const ohne = gruppen.filter((g) => schlechteste(g) == null);
+          mit.sort((a, b) => (schlechteste(a) as number) - (schlechteste(b) as number));
+          return [...mit, ...ohne];
+        })()
+      : gruppen
+    : null;
+  const schalter =
+    alle.length > 1 ? <ErwartungsSortierung wert={reihenfolge} onWert={setReihenfolge} stand={stand} /> : null;
   const eine = (k: AnlageEnergie) => (
     <Karte
       key={k.id}
       k={k}
+      erwartung={quoten ? quoteText(quote(k.id)) : undefined}
       onOeffnen={onOeffnen}
       energiebilanz={energiebilanz}
       onEnergiebilanz={onEnergiebilanz}
@@ -216,13 +254,14 @@ export function AnlagenEnergie({
   if (gruppen) {
     return (
       <div className="vp-ae-gruppen">
-        {gruppen.map((g) => (
+        {schalter}
+        {(gruppenSortiert ?? gruppen).map((g) => (
           <section key={g.key} className="vp-ae-gruppe" data-testid="anlagen-gruppe">
             {g.kopf}
             {g.karten.length === 0 && g.leer ? (
               <p className="vp-ae-leer">{g.leer}</p>
             ) : (
-              <div className={liste}>{g.karten.map(eine)}</div>
+              <div className={liste}>{sortiert(g.karten).map(eine)}</div>
             )}
           </section>
         ))}
@@ -230,5 +269,10 @@ export function AnlagenEnergie({
     );
   }
   if (!karten || karten.length === 0) return null;
-  return <div className={liste}>{karten.map(eine)}</div>;
+  return (
+    <>
+      {schalter}
+      <div className={liste}>{sortiert(karten).map(eine)}</div>
+    </>
+  );
 }

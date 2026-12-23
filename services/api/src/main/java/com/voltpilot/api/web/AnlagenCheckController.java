@@ -36,11 +36,13 @@ public class AnlagenCheckController {
      * @param z optional der Zeitraum der Karte ({@code tag|woche|monat|jahr}, wie {@code /history}); ohne nur die
      *     Kachel
      * @param at ein Tag im Zeitraum (Vorgabe heute)
+     * @param vergleich {@code 1}: dazu die Karte „Wechselrichter im Vergleich" (ab drei Einheiten)
      */
     @GetMapping("/anlagen-check")
     public AnlagenCheckDto anlagenCheck(@PathVariable UUID siteId,
             @RequestParam(required = false) String z,
-            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate at) {
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate at,
+            @RequestParam(required = false) String vergleich) {
         HistoryRange range = null;
         if (z != null && !z.isBlank()) {
             range = zeitraum(z);
@@ -48,7 +50,7 @@ public class AnlagenCheckController {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "z muss tag, woche, monat oder jahr sein");
             }
         }
-        return service.anlagenCheck(siteId, range, at);
+        return service.anlagenCheck(siteId, range, at, "1".equals(vergleich));
     }
 
     @GetMapping("/speicher-bilanz")

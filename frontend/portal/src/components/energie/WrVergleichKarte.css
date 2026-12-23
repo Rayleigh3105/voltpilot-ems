@@ -1,0 +1,126 @@
+/*
+ * „Wechselrichter im Vergleich · 14 Tage": ein Gitter aus Zeilen (Wechselrichter) und Spalten (Tage). Die Stufen sind
+ * Mischungen des PV-Tons der Portal-Palette; hell = wie erwartet, dunkel = weit darunter. Die Zahl steht immer daneben
+ * (Prozent am Zeilenende, kWh beim Antippen) - die Farbe ist nie die einzige Aussage.
+ */
+.vp-wrv {
+  --wrv-pv: var(--vp-c-chart-pv, #e65100);
+  --wrv-grund: var(--vp-c-card, #ffffff);
+  --wrv-s-ab95: color-mix(in srgb, var(--wrv-pv) 26%, var(--wrv-grund));
+  --wrv-s-von88: color-mix(in srgb, var(--wrv-pv) 52%, var(--wrv-grund));
+  --wrv-s-von75: color-mix(in srgb, var(--wrv-pv) 82%, var(--wrv-grund));
+  --wrv-s-unter75: color-mix(in srgb, var(--wrv-pv) 70%, #000);
+  --wrv-zelle-h: 28px;
+}
+.vp-wrv-scroll {
+  overflow-x: auto;
+}
+.vp-wrv-gitter {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.vp-wrv-zeile {
+  display: grid;
+  grid-template-columns: minmax(44px, 84px) minmax(0, 1fr) 3.2em;
+  align-items: center;
+  gap: var(--vp-c-space-3);
+}
+.vp-wrv-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--vp-c-fs-14);
+  font-weight: var(--vp-c-fw-600);
+  color: var(--vp-text-gray);
+}
+.vp-wrv-quote {
+  text-align: right;
+  font-size: var(--vp-c-fs-14);
+  font-variant-numeric: tabular-nums;
+  color: var(--vp-text-gray);
+}
+.vp-wrv-zeile.is-auffaellig .vp-wrv-name,
+.vp-wrv-zeile.is-auffaellig .vp-wrv-quote {
+  color: var(--wrv-s-unter75);
+  font-weight: var(--vp-c-fw-700);
+}
+.vp-wrv-zellen {
+  display: grid;
+  grid-template-columns: repeat(var(--wrv-spalten, 14), minmax(0, 1fr));
+  gap: 3px;
+}
+.vp-wrv-zelle {
+  display: block;
+  height: var(--wrv-zelle-h);
+  min-width: 0;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  background: transparent;
+  cursor: pointer;
+}
+.vp-wrv-zelle:focus-visible {
+  outline: 2px solid var(--vp-navy, #1e3a5f);
+  outline-offset: 1px;
+}
+.vp-wrv-zelle.is-gewaehlt {
+  outline: 2px solid var(--vp-navy, #1e3a5f);
+  outline-offset: 1px;
+}
+.vp-wrv-zelle.s-ab95 { background: var(--wrv-s-ab95); }
+.vp-wrv-zelle.s-von88 { background: var(--wrv-s-von88); }
+.vp-wrv-zelle.s-von75 { background: var(--wrv-s-von75); }
+.vp-wrv-zelle.s-unter75 { background: var(--wrv-s-unter75); }
+.vp-wrv-zelle.a-abgeregelt {
+  background: repeating-linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--vp-text-gray, #64748b) 38%, var(--wrv-grund)) 0 2px,
+    var(--wrv-grund) 2px 5px
+  );
+  border-color: color-mix(in srgb, var(--vp-text-gray, #64748b) 38%, var(--wrv-grund));
+}
+.vp-wrv-zelle.a-luecke {
+  border: 1px dashed var(--vp-text-gray, #64748b);
+}
+.vp-wrv-achse .vp-wrv-zellen > span {
+  font-size: var(--vp-c-fs-12);
+  color: var(--vp-text-gray);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  /* Eine Marke über zwei Spalten, rechts bündig an der markierten Spalte. */
+  grid-column: span 1;
+  overflow: visible;
+  white-space: nowrap;
+}
+.vp-wrv-detail {
+  margin: var(--vp-c-space-3) 0 0;
+  min-height: 2.6em;
+  font-size: var(--vp-c-fs-14);
+  color: var(--vp-text-gray);
+}
+.vp-wrv-legende {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px var(--vp-c-space-4);
+  margin: var(--vp-c-space-3) 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--vp-c-fs-12);
+  color: var(--vp-text-gray);
+}
+.vp-wrv-legende li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.vp-wrv-legende .vp-wrv-zelle {
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+  cursor: default;
+}
+.vp-wrv-satz {
+  margin: var(--vp-c-space-4) 0 0;
+  font-size: var(--vp-c-fs-16);
+}

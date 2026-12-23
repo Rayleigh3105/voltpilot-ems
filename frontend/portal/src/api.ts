@@ -1372,6 +1372,43 @@ export interface AnlagenCheckZeitraum {
   saeulen: { start: string; kwh: (number | null)[] }[];
 }
 
+/**
+ * Ein Tag einer Einheit in „Wechselrichter im Vergleich": `wert` = gemessen und erwartet da, `abgeregelt` = geplante
+ * Abregelung (die Zahlen stehen trotzdem da), `luecke` = Messung oder Erwartung fehlt - kein Vergleich, nie 0.
+ */
+export interface AnlagenCheckZelle {
+  tag: string;
+  art: 'wert' | 'abgeregelt' | 'luecke';
+  gemessenKwh: number | null;
+  erwartetKwh: number | null;
+}
+
+export interface AnlagenCheckVergleichEinheit {
+  id: string;
+  name: string;
+  /** Schlüssel der einen Messreihe der Einheit (Ziel des Links); null bei mehreren Geräten. */
+  komponente: string | null;
+  /** gemessen ÷ erwartet über die gewerteten Tage der 14 (Anteil, 1 = 100 %); null ohne Urteil. */
+  verhaeltnis: number | null;
+  zustand: AnlagenCheckZustand;
+  wenigerSeit: string | null;
+  /** Genau ein Eintrag je Tag von `von` bis `bis`. */
+  tage: AnlagenCheckZelle[];
+}
+
+export interface AnlagenCheckVergleich {
+  von: string;
+  bis: string;
+  einheiten: AnlagenCheckVergleichEinheit[];
+}
+
+/** Die Erwartungsquote einer Anlage (`GET /anlagen-check/quoten`); `quote` null = kein Urteil, nie 0. */
+export interface AnlagenCheckQuote {
+  siteId: string;
+  quote: number | null;
+  gesamt: AnlagenCheckGesamt | null;
+}
+
 export interface AnlagenCheck {
   /** false: die Anlage erzeugt keinen Solarstrom - keine Kachel, keine Karte. */
   pv: boolean;
@@ -1380,6 +1417,8 @@ export interface AnlagenCheck {
   zeitraum: AnlagenCheckZeitraum | null;
   /** PV-Einheiten ohne gemessenes Gerät, die im Einheiten-Modus nicht verglichen werden. */
   ohneGeraet: string[];
+  /** Nur mit `?vergleich=1` und ab drei verglichenen Einheiten. */
+  vergleich?: AnlagenCheckVergleich | null;
 }
 
 /** Speicher-Bilanz der Geräteseite (`GET /sites/{id}/speicher-bilanz`, Bedienkonzept §6.5). */

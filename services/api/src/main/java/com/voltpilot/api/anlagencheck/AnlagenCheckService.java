@@ -1,8 +1,12 @@
 package com.voltpilot.api.anlagencheck;
 
 import com.voltpilot.api.anlagencheck.AnlagenCheckDto.EinheitDto;
+import com.voltpilot.api.anlagencheck.AnlagenCheckDto.QuoteDto;
 import com.voltpilot.api.anlagencheck.AnlagenCheckDto.SaeuleDto;
 import com.voltpilot.api.anlagencheck.AnlagenCheckDto.UrteilDto;
+import com.voltpilot.api.anlagencheck.AnlagenCheckDto.VergleichDto;
+import com.voltpilot.api.anlagencheck.AnlagenCheckDto.VergleichEinheitDto;
+import com.voltpilot.api.anlagencheck.AnlagenCheckDto.ZelleDto;
 import com.voltpilot.api.anlagencheck.AnlagenCheckDto.ZeitraumDto;
 import com.voltpilot.api.anlagencheck.AnlagenCheckRegel.EinheitUrteil;
 import com.voltpilot.api.anlagencheck.AnlagenCheckRegel.Modus;
@@ -84,6 +88,10 @@ public class AnlagenCheckService {
     private record Glied(String id, String name, Double kwp, List<String> entityIds) {}
 
     public AnlagenCheckDto anlagenCheck(UUID siteId, HistoryRange range, LocalDate at) {
+        return anlagenCheck(siteId, range, at, false);
+    }
+
+    public AnlagenCheckDto anlagenCheck(UUID siteId, HistoryRange range, LocalDate at, boolean mitVergleich) {
         geltungsbereich.requireSite(siteId);
         LocalDate heute = heute();
         LocalDate gestern = heute.minusDays(1);
@@ -136,8 +144,78 @@ public class AnlagenCheckService {
         Urteil kachel = AnlagenCheckRegel.rollend(reihen, modus, abgeregelt, gestern);
         ZeitraumDto zeitraum = range == null ? null
                 : zeitraum(range, zVon, zBis, zAbgeschlossen, reihen, modus, abgeregelt);
+        VergleichDto vergleich = mitVergleich && modus == Modus.EINHEITEN && reihen.size() >= VERGLEICH_AB_EINHEITEN
+                ? vergleich(reihen, gemessen, abgeregelt, kachelVon, gestern) : null;
         return new AnlagenCheckDto(pv, modus == Modus.EINHEITEN ? MODUS_EINHEITEN : MODUS_GANZE_ANLAGE,
-                urteilDto(kachel), zeitraum, List.copyOf(ohneGeraet));
+                urteilDto(kachel), zeitraum, List.copyOf(ohneGeraet), vergleich);
+    }
+
+    /** Die Karte „Wechselrichter im Vergleich" gibt es ab drei verglichenen Einheiten (VOE-280). */
+    static final int VERGLEICH_AB_EINHEITEN = 3;
+    /** Höchstens so viele Anlagen je Abruf der Erwartungsquoten; jede kostet einen vollen Anlagen-Check. */
+    public static final int QUOTEN_MAX_ANLAGEN = 100;
+
+    /**
+     * Die Spalten sind immer die 14 Tage bis gestern, das Urteil läuft über genau diese 14 (nicht über das kürzere
+     * Fenster der Kachel), damit die Prozentzahl am Zeilenende zu den Zellen daneben passt.
+     */
+    static VergleichDto vergleich(List<Reihe> reihen, List<Glied> glieder, Set<LocalDate> abgeregelt, LocalDate von,
+            LocalDate bis) {
+        Urteil u = AnlagenCheckRegel.urteil(reihen, Modus.EINHEITEN, abgeregelt, von, bis);
+        List<VergleichEinheitDto> zeilen = new ArrayList<>();
+        for (int i = 0; i < reihen.size(); i++) {
+            Reihe r = reihen.get(i);
+            EinheitUrteil eu = u.einheiten().get(i);
+            List<ZelleDto> tage = new ArrayList<>();
+            for (LocalDate d = von; !d.isAfter(bis); d = d.plusDays(1)) {
+                TagWert t = r.am(d);
+                Double gem = t == null ? null : t.gemessenKwh();
+                Double erw = t == null ? null : t.erwartetKwh();
+                String art = abgeregelt.contains(d) ? "abgeregelt"
+                        : gem == null || erw == null || t.luecke() ? "luecke" : "wert";
+                tage.add(new ZelleDto(d, art, gem, erw));
+            }
+            List<String> ids = glieder.get(i).entityIds();
+            zeilen.add(new VergleichEinheitDto(r.id(), r.name(), ids.size() == 1 ? ids.get(0) : null,
+                    eu.verhaeltnis(), wort(eu.zustand()), eu.wenigerSeit(), List.copyOf(tage)));
+        }
+        return new VergleichDto(von, bis, List.copyOf(zeilen));
+    }
+
+    /**
+     * Die Erwartungsquote je Anlage für „Übersicht sortieren nach Erwartung": Σ gemessen ÷ Σ erwartet über die
+     * gewerteten Tage der Kachel. Ohne Urteil (zu wenig Sonne, keine Erwartung, keine PV) {@code null} - unbekannt
+     * ist keine Null. Eine Anlage, die der Aufrufer nicht sieht, fehlt in der Antwort, ohne Unterschied zu einer, die
+     * es nicht gibt.
+     */
+    public List<QuoteDto> erwartungsquoten(List<UUID> siteIds) {
+        if (siteIds.size() > QUOTEN_MAX_ANLAGEN) {
+            throw new IllegalArgumentException("höchstens " + QUOTEN_MAX_ANLAGEN + " Anlagen je Abruf");
+        }
+        List<QuoteDto> out = new ArrayList<>();
+        for (UUID id : siteIds.stream().distinct().toList()) {
+            if (!geltungsbereich.siteVisible(id)) {
+                continue;
+            }
+            AnlagenCheckDto a = anlagenCheck(id, null, null);
+            out.add(new QuoteDto(id, quote(a), a.pv() ? a.kachel().gesamt() : null));
+        }
+        return out;
+    }
+
+    static Double quote(AnlagenCheckDto a) {
+        if (!a.pv() || a.kachel().sonnenTage() < AnlagenCheckRegel.MIN_SONNENTAGE) {
+            return null;
+        }
+        double gem = 0;
+        double erw = 0;
+        for (EinheitDto e : a.kachel().einheiten()) {
+            if (e.verhaeltnis() != null && e.gemessenKwh() != null && e.erwartetKwh() != null) {
+                gem += e.gemessenKwh();
+                erw += e.erwartetKwh();
+            }
+        }
+        return erw > 0 ? gem / erw : null;
     }
 
     /** Der Name einer Einheit: ihre Bezeichnung, sonst das eine zugeordnete Gerät, sonst „Einheit seit …". */

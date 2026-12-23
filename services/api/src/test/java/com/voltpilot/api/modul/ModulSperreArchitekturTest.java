@@ -52,6 +52,8 @@ class ModulSperreArchitekturTest {
                 "Vorschau der Zuordnung einer Anlage zu einem Standort (Stammdaten der Basis)");
         m.put("AnlagenCheckController",
                 "Plausibilität der eigenen Anlage und Speicherbilanz aus Messwerten (Überwachen der Basis)");
+        m.put("AnlagenCheckQuotenController",
+                "Erwartungsquote je Anlage für die Übersicht, gleiche Quelle wie der Anlagen-Check (Überwachen der Basis)");
         m.put("AnlagensteuerungController",
                 "Werte und Stammdaten Netz und Vermarktung: die Anzeige der Vorgaben ist nie am Paket");
         m.put("AuffaelligkeitenController",

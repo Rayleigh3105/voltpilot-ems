@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Icon } from '../../../designsystem/components/core/Icon';
 import type {
   AnlagenKarte,
@@ -9,6 +9,9 @@ import type {
   UebersichtBlock,
 } from '../../kundenUebersicht';
 import { Erklaert } from '../VerlaufRahmen';
+import { ErwartungsSortierung } from '../ErwartungsSortierung';
+import { nachSchlechtesterQuote, quoteText } from '../../wrVergleich';
+import { useErwartungsSortierung, type Reihenfolge } from '../../useErwartungsSortierung';
 import { RowMenu, type RowMenuItem } from '../RowMenu';
 import { Skeleton } from '../States';
 import { B, H, UNTEN, flaeche, pfad } from './kurveGeometrie';
@@ -289,14 +292,23 @@ function Spark({ kurve, jetzt }: { kurve: readonly (number | null)[]; jetzt: num
 }
 
 function AnlagenBlock({ anlagen, hrefFor }: { anlagen: readonly AnlagenKarte[]; hrefFor: (id: string) => string }) {
+  const [reihenfolge, setReihenfolge] = useState<Reihenfolge>('standard');
+  const stand = useErwartungsSortierung(
+    anlagen.map((a) => a.id),
+    reihenfolge,
+  );
+  const quoten = stand.art === 'bereit' ? stand.quoten : null;
+  const sortiert = quoten ? nachSchlechtesterQuote(anlagen, quoten) : anlagen;
+  const quoteVon = (id: string) => quoteText(quoten?.find((q) => q.siteId === id)?.quote);
   return (
     <section className="vp-vr-card vp-ku-anlagen" aria-label="Ihre Anlagen">
       <div className="vp-ku-blockkopf">
         <h2>Ihre Anlagen</h2>
         <span>heute</span>
       </div>
+      {anlagen.length > 1 && <ErwartungsSortierung wert={reihenfolge} onWert={setReihenfolge} stand={stand} />}
       <ul className="vp-ku-liste">
-        {anlagen.map((a) => (
+        {sortiert.map((a) => (
           <li key={a.id}>
             <a className="vp-ku-anlage" href={hrefFor(a.id)}>
               <span className="vp-ku-anlage-kopf">
@@ -307,7 +319,7 @@ function AnlagenBlock({ anlagen, hrefFor }: { anlagen: readonly AnlagenKarte[]; 
               <span className={`vp-ku-satz${a.ton !== 'ok' ? ' warn' : ''}`}>{a.satz}</span>
               <span className="vp-ku-anlage-fuss">
                 <dl>
-                  {a.zahlen.map((z) => (
+                  {[...a.zahlen, ...(quoten ? [{ name: 'Erwartung', wert: quoteVon(a.id) ?? '—' }] : [])].map((z) => (
                     <div key={z.name}>
                       <dt>{z.name}</dt>
                       <dd>{z.wert}</dd>

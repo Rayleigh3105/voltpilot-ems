@@ -63,6 +63,7 @@ import { QuotenKarte, rollenFarbe, SpitzenKarte } from '../components/energie/En
 import { EreignisKarte } from '../components/energie/EreignisKarte';
 import { BereicheKarte } from '../components/energie/BereicheKarte';
 import { EinheitenKarte } from '../components/energie/EinheitenKarte';
+import { WrVergleichKarte } from '../components/energie/WrVergleichKarte';
 import { GrundlastKarte } from '../components/energie/GrundlastKarte';
 import { EreignisSpurRahmen, type EreignisFokus } from '../components/energie/EreignisSpurRahmen';
 import {
@@ -628,6 +629,7 @@ export function MesswerteSection({
                   )}
                 </VrKarte>
                 {ereignisKarte}
+                {!zeitraum && <WrVergleichKarte siteId={site.id} siteName={site.name} />}
               </div>
               <div className="vp-vr-col">
                 {/* „Erzeugung nach Einheiten“, „Verbrauch nach Bereichen“ und „Grundlast“ lesen Routen, die nur die vier
