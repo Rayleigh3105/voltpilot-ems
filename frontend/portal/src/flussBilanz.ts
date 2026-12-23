@@ -32,7 +32,7 @@
  */
 import type { RollenKanonischerWert, SiteTopology, TopologyEntity } from './api';
 import { jetztFluss, type JetztFluss } from './flussJetzt';
-import { kw, TOTBAND_KW, type FlussWerte } from './leitungsplan';
+import { kw, TOTBAND_KW, type FlussWerte } from './flussHerkunft';
 import type { LiveSnapshot } from './live';
 import type { PvComposition, PvContribution } from './pvComposition';
 import { cockpitRollenTopologie } from './pvRolle';

@@ -16,7 +16,7 @@ import {
   type FlussEnergie,
   type FlussWerte,
   type Herkunft,
-} from './leitungsplan';
+} from './flussHerkunft';
 
 export const VIERTEL_MS = 15 * 60 * 1000;
 

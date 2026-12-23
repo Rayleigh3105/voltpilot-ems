@@ -13,7 +13,7 @@
  */
 import type { HistoryTotals } from './api';
 import { KNOWN_ROLES, roleLabel, type SlotRole } from './fahrplanWhy';
-import { kw, prozent, TOTBAND_KW } from './leitungsplan';
+import { kw, prozent, TOTBAND_KW } from './flussHerkunft';
 import type { PlanWordingKind } from './fahrplanHeute';
 import { energieBis, uhrzeit, VIERTEL_MS, type Tag } from './tagesleiste';
 
