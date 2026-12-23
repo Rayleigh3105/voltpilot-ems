@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.catchThrowable;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.net.BindException;
 import java.net.InetSocketAddress;
 import java.net.StandardProtocolFamily;
 import java.net.URI;
@@ -18,7 +19,6 @@ import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.builder.SpringApplicationBuilder;
-import org.springframework.boot.web.server.PortInUseException;
 import org.springframework.context.ConfigurableApplicationContext;
 
 /**
@@ -54,7 +54,10 @@ class TestserverAdresseTest {
                             "--voltpilot.telemetry-v2.enabled=false",
                             "--spring.integration.endpoint.no-auto-startup=*")));
             if (start != null) {
-                assertThat(start).hasCauseInstanceOf(PortInUseException.class);
+                // Nicht PortInUseException: Spring Boot erkennt den belegten Port nur am englischen Systemtext
+                // "in use". Unter deutscher Systemsprache heißt er "Die Adresse wird bereits verwendet", dann
+                // kommt eine WebServerException. Die BindException darunter steht in jeder Sprache da.
+                assertThat(start).hasRootCauseInstanceOf(BindException.class);
                 return;
             }
             try (ConfigurableApplicationContext laufend = ingest.get()) {
