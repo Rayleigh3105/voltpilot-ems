@@ -11,6 +11,10 @@
 --    vorhandenen Wallbox, die diese Kennung uebernimmt. Meldet sich die Kennung
 --    zum ersten Mal, bindet der Zuhoerer sie daran, statt eine neue Komponente
 --    zu komponieren - Name, Verlauf und Einstellungen bleiben bei der Wallbox.
+--  * site_charge_point_allowlist.frueher_kennungen: die Kennungen, die diese
+--    Wallbox vor "Ja, uebernehmen" trug. Ladungen und OCPP-Journal bleiben
+--    unveraendert unter der alten Kennung; das Portal listet sie je Wallbox
+--    unter der aktuellen und den frueheren Kennungen.
 -- Die Tabellen tragen RLS und FORCE seit ihrer Anlage; Rechte der App-Rolle
 -- gelten spaltenunabhaengig.
 -- =============================================================================
@@ -23,3 +27,6 @@ ALTER TABLE device_charge_connector
 
 ALTER TABLE site_charge_point_allowlist
     ADD COLUMN IF NOT EXISTS uebernimmt_entity_id UUID;
+
+ALTER TABLE site_charge_point_allowlist
+    ADD COLUMN IF NOT EXISTS frueher_kennungen TEXT[] NOT NULL DEFAULT '{}';

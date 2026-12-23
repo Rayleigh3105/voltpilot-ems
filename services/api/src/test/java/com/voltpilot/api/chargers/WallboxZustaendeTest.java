@@ -283,6 +283,18 @@ class WallboxZustaendeTest {
         TenantContext.set(w.mandant());
         assertThat(chargerStatus.entityIdsOf(w.site(), "WB-NEU")).containsExactly(komponente);
         assertThat(komponenten(w)).as("keine neue Gerätekennung").isOne();
+        assertThat(lesen(w).chargers()).singleElement().satisfies(wb -> {
+            assertThat(wb.chargePointId()).isEqualTo("WB-NEU");
+            assertThat(wb.formerIds()).as("die Ladungen liegen unter der alten Kennung").containsExactly("WB-ALT");
+        });
+
+        // Wer zurückgenommen wird, ist keine Wallbox mit früheren Kennungen mehr.
+        TenantContext.set(w.mandant());
+        configs.removeChargePoint(w.site(), "WB-NEU", "t");
+        assertThat(root.queryForObject("SELECT cardinality(frueher_kennungen) FROM site_charge_point_allowlist "
+                + "WHERE site_id = ? AND charge_point_id = 'WB-NEU'", Integer.class, w.site())).isZero();
+        assertThat(root.queryForObject("SELECT uebernimmt_entity_id IS NULL FROM site_charge_point_allowlist "
+                + "WHERE site_id = ? AND charge_point_id = 'WB-NEU'", Boolean.class, w.site())).isTrue();
 
         // Eine schon eingetragene Kennung lässt sich nicht noch einmal übernehmen.
         assertThatThrownBy(() -> service.kennungUebernehmen(w.site(), "WB-NEU", "WB-NEU", "t"))

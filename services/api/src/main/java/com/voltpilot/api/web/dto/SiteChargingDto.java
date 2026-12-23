@@ -145,12 +145,19 @@ public record SiteChargingDto(ChargingBudgetDto budget, List<ChargePointDto> cha
              * boxSwapAt = wann diese Box ausgebaut wurde, wenn das nach diesem
              * Kontakt war - die Wallbox kennt dann die neue Box nicht.
              */
-            Instant lastContactAt, UUID lastContactDeviceId, Instant boxSwapAt) {
+            Instant lastContactAt, UUID lastContactDeviceId, Instant boxSwapAt,
+            /*
+             * formerIds = die Kennungen, die diese Wallbox vor „Ja, uebernehmen“
+             * trug (aelteste zuerst; leer = keine). Ladungen und OCPP-Journal
+             * liegen unveraendert unter ihnen; die Ladungsliste der Wallbox
+             * fragt aktuelle und fruehere Kennung.
+             */
+            List<String> formerIds) {
 
         public ChargePointDto withRejected(List<KlopftAnDto> abgewiesen) {
             return new ChargePointDto(deviceId, chargePointId, label, priority, connected, vendor, model, firmware,
                     ready, note, lastSeen, connection, entityId, reportedAt, quelle, quelleUebernommen, connectors,
-                    noteCode, abgewiesen, lastContactAt, lastContactDeviceId, boxSwapAt);
+                    noteCode, abgewiesen, lastContactAt, lastContactDeviceId, boxSwapAt, formerIds);
         }
     }
 

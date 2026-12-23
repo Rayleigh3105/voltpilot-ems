@@ -55,7 +55,7 @@ class LadepunktWerteLeserTest {
 
     private static com.voltpilot.api.web.dto.SiteChargingDto.ChargePointDto punktAnBox(String id, Instant kontakt, Instant tausch, UUID box) {
         return new com.voltpilot.api.web.dto.SiteChargingDto.ChargePointDto(box, id, null, false, false, null, null, null,
-                false, null, null, null, null, null, null, null, List.of(), null, null, kontakt, box, tausch);
+                false, null, null, null, null, null, null, null, List.of(), null, null, kontakt, box, tausch, List.of());
     }
 
     private static com.voltpilot.api.web.dto.SiteChargingDto.ChargePointDto punkt(String id, Instant kontakt, Instant tausch) {

@@ -454,7 +454,7 @@ public class DeviceChargerStatusRepository {
                 + "CASE WHEN kd.ausgebaut_am > kontakt.last_seen THEN kd.ausgebaut_am END AS tausch_am, "
                 + "cp.applied_source, cp.applied_min_kw, cp.applied_storage_release, "
                 + "al.source AS wunsch_source, al.min_kw AS wunsch_min_kw, "
-                + "al.storage_release AS wunsch_storage_release "
+                + "al.storage_release AS wunsch_storage_release, al.frueher_kennungen AS frueher "
                 + "FROM device_charge_point cp "
                 + "LEFT JOIN measurement_point mp ON mp.id = cp.entity_id "
                 // Der letzte Kontakt dieser WALLBOX: dieselbe Kennung an jeder Box der Anlage, auch einer ausgebauten.
@@ -484,13 +484,19 @@ public class DeviceChargerStatusRepository {
                             rs.getString("note_code"), null,
                             instant(rs.getTimestamp("kontakt_am")),
                             rs.getObject("kontakt_box", UUID.class),
-                            instant(rs.getTimestamp("tausch_am"))));
+                            instant(rs.getTimestamp("tausch_am")),
+                            frueher(rs)));
                 }, siteId);
         List<ChargingBudgetDto> budgets = jdbc.query(
                 "SELECT s.* FROM device_charging_budget s WHERE s.site_id = ? AND " + BOX_AKTIV
                         + " ORDER BY s.device_id",
                 DeviceChargerStatusRepository::mapBudget, siteId);
         return new SiteChargingDto(budgets.isEmpty() ? null : budgets.get(0), points, budgets);
+    }
+
+    private static List<String> frueher(java.sql.ResultSet rs) throws java.sql.SQLException {
+        java.sql.Array a = rs.getArray("frueher");
+        return a == null ? List.of() : List.of((String[]) a.getArray());
     }
 
     /** Das gespeicherte Echo der Box; null, wenn sie keine Bahn gemeldet hat. */

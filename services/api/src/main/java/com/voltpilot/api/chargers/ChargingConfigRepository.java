@@ -194,7 +194,7 @@ public class ChargingConfigRepository {
         return jdbc.update("UPDATE site_charge_point_allowlist SET removed_at = ?, removed_by = ?, "
                 // Die Übernahme gilt für die Zeit der Zulassung: wer zurückgenommen und neu eingetragen wird, ist
                 // eine neue Wallbox und bindet nie an eine gelöschte Komponente.
-                + "uebernimmt_entity_id = NULL WHERE site_id = ? AND charge_point_id = ? AND removed_at IS NULL",
+                + "uebernimmt_entity_id = NULL, frueher_kennungen = '{}' WHERE site_id = ? AND charge_point_id = ? AND removed_at IS NULL",
                 Timestamp.from(Instant.now()), actor, siteId, chargePointId) > 0;
     }
 
@@ -205,10 +205,13 @@ public class ChargingConfigRepository {
      */
     @Transactional
     public void kennungUebernehmen(UUID siteId, String alt, String neu, UUID entityId) {
-        jdbc.update("UPDATE site_charge_point_allowlist SET uebernimmt_entity_id = ?, storage_release = "
+        jdbc.update("UPDATE site_charge_point_allowlist SET uebernimmt_entity_id = ?, "
+                // Die Wallbox merkt sich ihre alte Kennung (und deren frühere): ihre Ladungen liegen darunter.
+                + "frueher_kennungen = (SELECT array_append(o.frueher_kennungen, ?) FROM site_charge_point_allowlist o "
+                + "WHERE o.site_id = ? AND o.charge_point_id = ?), storage_release = "
                 + "COALESCE((SELECT o.storage_release FROM site_charge_point_allowlist o WHERE o.site_id = ? "
                 + "AND o.charge_point_id = ?), storage_release) WHERE site_id = ? AND charge_point_id = ?",
-                entityId, siteId, alt, siteId, neu);
+                entityId, alt, siteId, alt, siteId, alt, siteId, neu);
         jdbc.update("UPDATE site_charge_point_priority SET charge_point_id = ? WHERE site_id = ? "
                 + "AND charge_point_id = ? AND NOT EXISTS (SELECT 1 FROM site_charge_point_priority p "
                 + "WHERE p.site_id = ? AND p.charge_point_id = ?)", neu, siteId, alt, siteId, neu);

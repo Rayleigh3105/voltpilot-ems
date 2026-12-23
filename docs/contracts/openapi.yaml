@@ -31693,6 +31693,7 @@ components:
               attempts: { type: integer }
         lastContactAt: { type: string, format: date-time, nullable: true, description: "Der letzte Kontakt dieser Wallbox (dieselbe Kennung) an allen Boxen der Anlage, auch ausgebauten. null = nie gesehen." }
         lastContactDeviceId: { type: string, format: uuid, nullable: true, description: "Die Box, der sie sich zuletzt meldete." }
+        formerIds: { type: array, items: { type: string }, description: "Kennungen, die diese Wallbox vor „Ja, übernehmen“ trug (älteste zuerst, leer = keine). Ladungen bleiben unter ihnen; die Ladungsliste fragt aktuelle und frühere Kennung." }
         boxSwapAt: { type: string, format: date-time, nullable: true, description: "Wann diese Box ausgebaut wurde, wenn das nach dem letzten Kontakt war: die Wallbox kennt die neue Box noch nicht." }
     ChargeConnector:
       type: object
