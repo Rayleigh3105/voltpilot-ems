@@ -57,6 +57,8 @@ import { anschlussGespeichert } from '../glossar';
 import { geraetSeiteHash, komponenteHash } from '../nav';
 import { ueberwachungApi } from '../ueberwachungApi';
 import { useRollen } from '../rollen';
+import { paketFlaechen } from '../ebenenNav';
+import { usePaket } from '../paketKontext';
 import { useIsPhone } from '../useIsPhone';
 import { AnlegenDialog } from './AnlegenDialog';
 import { BiogasSchritt } from './BiogasSchritt';
@@ -114,6 +116,7 @@ export function AnlagensteuerungAssistent({
   herzschlagAbstandMs?: number;
 }) {
   const isPhone = useIsPhone();
+  const mitModul = paketFlaechen(usePaket()).vermarktung;
   const rollen = useRollen();
   const darfEinrichten = rollen.darf('geraet.einrichten') && rollen.darf('datenquelle.bearbeiten')
     && rollen.darf('datenquelle.zustaendigkeit');
@@ -314,7 +317,8 @@ export function AnlagensteuerungAssistent({
     } finally { setBusy(null); }
   }
 
-  const mitBiogas = anlagenart === 'bhkw' || anlagenart === 'gemischt';
+  // Gas, Behälter und die Namen gehören zum Modul Erzeuger und Vermarktung; ohne es gibt es den Schritt nicht.
+  const mitBiogas = (anlagenart === 'bhkw' || anlagenart === 'gemischt') && mitModul;
   const schrittNamen = mitBiogas ? SCHRITTE_BIOGAS : SCHRITTE;
   const titel = isPhone ? 'Anlagensteuerung verbinden' : `Anlagensteuerung an ${site.name} verbinden`;
 

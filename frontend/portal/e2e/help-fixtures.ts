@@ -491,6 +491,15 @@ export function installHelpFixtures() {
   });
   // `&paket=basis`: der Kunde der Basis ohne Erzeuger und Vermarktung (VOE-293, Teil basis-motor-steht).
   if (params.get('paket') === 'basis') modulKunde('basis-industrie', ['erzeuger-vermarktung'], []);
+  // Der Server verweigert dem Kunden ohne das Modul die Biogas-Lage (403 modul_nicht_gebucht); die Bühne lehnt sie ab und
+  // zählt jeden Versuch, damit die Spec belegt, dass das Portal sie gar nicht erst abruft.
+  if (params.get('paket') === 'basis') {
+    Object.assign(window, { __biogasLageAufrufe: 0 });
+    (biogasLageApi as unknown as Record<string, unknown>).lage = async () => {
+      (window as unknown as { __biogasLageAufrufe: number }).__biogasLageAufrufe += 1;
+      throw new Error('modul_nicht_gebucht');
+    };
+  }
   Object.assign(entitiesApi, { typeCatalog: result({ catalog_version: '1.0', types: definitions.map((d) => ({ type: d.entityType, label: d.typeLabel, category: d.category, controllable: d.control, composed: false, default_failsafe: 'release' })) }) });
   Object.assign(consumersApi, { options: result({ types: [], signals: [], intents: [], hasStorage: true, reportedSources: [] }), list: result([]), status: result([]), overrides: result([]), fulfillment: result([]) });
   const ausstattungAntwort = ausstattungArten.length > 0

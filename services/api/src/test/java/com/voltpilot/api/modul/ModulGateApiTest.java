@@ -173,6 +173,21 @@ class ModulGateApiTest {
                 "erzeuger-vermarktung");
     }
 
+    /**
+     * Plan-Antwort "Basis bekommt Motor steht, der Rest bleibt im Modul": Gas, Behälter und Motorwerte lesen und die Namen
+     * dazu schreiben gehört zu Erzeuger und Vermarktung. Das Einrichten braucht nur ein Recht der Basis, trägt das Tor
+     * aber selbst; sonst gäbe seine Antwort die ganze Lage preis.
+     */
+    @Test
+    void dieBiogasLageGehoertZumModulLesenUndEinrichten() throws Exception {
+        for (Kunde k : List.of(zuhause, industrie)) {
+            assertGesperrt(get(s(k, "/biogas")), k, "erzeuger-vermarktung");
+            assertGesperrt(put("/api/v1/geraete/" + UUID.randomUUID() + "/anlagensteuerung/biogas"), k, "erzeuger-vermarktung");
+        }
+        buchen(industrie, "erzeuger-vermarktung", heute().minusDays(1), null);
+        assertThat(code(get(s(industrie, "/biogas")), industrie)).isNotEqualTo("modul_nicht_gebucht");
+    }
+
     @Test
     void industrieOhneBuchungSteuertAuchHeizstabUndWallboxNicht() throws Exception {
         assertGesperrt(post(s(industrie, "/consumers/" + industrie.heizstab() + "/override")), industrie,

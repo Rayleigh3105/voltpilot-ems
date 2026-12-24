@@ -9,9 +9,12 @@ import {
 } from '../api';
 import { api } from '../apiVoll';
 import type { ErzeugerKopf } from '../anlagensteuerungAssistent';
+import type { Paket } from '../modulKatalog';
+import { PaketAnbieter } from '../paketKontext';
 import { RechteStandort, setSelbstauskunft } from '../rollen';
 import { rechteSeed, STANDORT_IDS } from '../test/rollenFixtures';
 import { anlagensteuerungApi } from '../anlagensteuerungApi';
+import { biogasLageApi } from '../biogasLageApi';
 import { ueberwachungApi } from '../ueberwachungApi';
 import { AnlagensteuerungAssistent } from './AnlagensteuerungAssistent';
 
@@ -74,10 +77,10 @@ beforeEach(() => {
   alarm = vi.spyOn(ueberwachungApi, 'anlegen').mockResolvedValue({} as Awaited<ReturnType<typeof ueberwachungApi.anlegen>>);
 });
 
-function zeige(onFertig = vi.fn(), standort: string | null = null) {
-  render(<RechteStandort.Provider value={standort}>
+function zeige(onFertig = vi.fn(), standort: string | null = null, paket: Paket | null = null) {
+  render(<PaketAnbieter value={paket}><RechteStandort.Provider value={standort}>
     <AnlagensteuerungAssistent site={SITE} boxen={[BOX, ALT]} onClose={() => {}} onFertig={onFertig} herzschlagAbstandMs={0} />
-  </RechteStandort.Provider>);
+  </RechteStandort.Provider></PaketAnbieter>);
   return onFertig;
 }
 
@@ -314,5 +317,35 @@ describe('Anlagensteuerung verbinden - Rechte (EW-14 A)', () => {
     expect(screen.getByText('Keine Berechtigung')).toBeTruthy();
     expect(screen.queryByLabelText('Adresse')).toBeNull();
     await waitFor(() => expect(pruefen).not.toHaveBeenCalled());
+  });
+});
+
+
+// VOE-293, Plan-Antwort „Basis bekommt Motor steht, der Rest bleibt im Modul“: Gas, Behälter und die Namen dazu gehören zu
+// Erzeuger und Vermarktung. Ohne das Modul gibt es den Schritt Biogas nicht (der Server verweigerte ihm die Lage).
+describe('Anlagensteuerung verbinden - Schritt Biogas und Modul', () => {
+  async function bisAnlegen(paket: Paket | null) {
+    zeige(vi.fn(), null, paket);
+    await kopfErkannt();
+    for (let i = 0; i < 6 && !screen.queryByRole('button', { name: 'Anlegen' }); i++) {
+      fireEvent.click(weiter());
+      await waitFor(() => expect(screen.queryByRole('button', { name: 'Anlegen' }) ?? weiter()).toBeTruthy());
+    }
+    fireEvent.click(await screen.findByRole('button', { name: 'Anlegen' }));
+    await screen.findByText('Anlagensteuerung angelegt');
+  }
+
+  it('legt mit dem Modul den Schritt Biogas an', async () => {
+    vi.spyOn(biogasLageApi, 'lage').mockResolvedValue({ geraetId: 'g-1', vorhanden: false, stand: 'keine_daten', gemessenAm: null,
+      h2sGrenzePpm: null, gas: null, behaelter: [], antriebe: [], motoren: [] });
+    await bisAnlegen({ basis: 'basis-industrie', gebucht: ['erzeuger-vermarktung'] });
+    expect(screen.getByText('Biogas')).toBeTruthy();
+  });
+
+  it('lässt den Schritt Biogas ohne das Modul weg und fragt die Lage nicht ab', async () => {
+    const lage = vi.spyOn(biogasLageApi, 'lage');
+    await bisAnlegen({ basis: 'basis-industrie', gebucht: [] });
+    expect(screen.queryByText('Biogas')).toBeNull();
+    expect(lage).not.toHaveBeenCalled();
   });
 });

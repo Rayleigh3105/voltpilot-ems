@@ -154,6 +154,9 @@ for (const [name, breite, hoehe] of [['handy', 390, 2700], ['desktop', 1440, 170
     await expect(kachel.locator('.vp-k-befund')).toBeVisible();
     expect(await text(page, '[data-kachel="einheiten"] .vp-k-marke')).toBe('Motor 1 steht, obwohl Gas da ist');
     await expect(kachel.getByRole('button')).toHaveCount(0);
+    // Gas, Behälter und Motorwerte gehören zum Modul: keine Kachel, und das Portal fragt die Lage gar nicht erst ab.
+    await expect(page.locator('[data-kachel="gas"]')).toHaveCount(0);
+    expect(await page.evaluate(() => (window as unknown as { __biogasLageAufrufe: number }).__biogasLageAufrufe)).toBe(0);
     await expect(kachel).not.toContainText('Soll');
     // Die Vorgaben des Netzbetreibers und des Direktvermarkters bleiben wie in der Basis (nie am Paket).
     await expect(page.locator('[data-kachel="geregelt"]')).toHaveCount(1);
