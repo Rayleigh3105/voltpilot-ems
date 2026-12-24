@@ -1879,12 +1879,13 @@ END_IF
      über Modbus) liest das Anlagenprogramm in ST_VP_BiogasBild.
    - Ein Gültig-Flag auf FALSE: jeder gedeckte Wert als Typ-Maximum, jedes
      gedeckte Bit als 0 (Vertrag §1, §3): unbekannt, nie 0.
-   - Herzschlag (Wort 3008): Start 0, +1 alle HERZSCHLAG_MS (500 ms), 65535 → 0.
-     Der Vertrag zählt je Durchlauf und setzt Zyklen von 100 ms bis 1 s voraus
-     (60 bis 600 je Minute, §11). Die Task der Engelhardt-Steuerung läuft mit
-     50 ms und käme auf 1200 je Minute, einen Überlauf läse die Box dann als
-     Neustart; darum zählt der Baustein nach der Systemzeit und ist vom Zyklus
-     unabhängig. Wie beim Erzeuger-Bild bleibt der Rest unter einem Schritt erhalten.
+   - Herzschlag (Wort 3008): Start 0, +1 alle HERZSCHLAG_MS (500 ms) nach der
+     Systemzeit, unabhängig von der Zykluszeit der Task, 65535 → 0 (Vertrag §11).
+     Ein Aufruf nach mehr als 500 ms zählt die verstrichenen Schritte nach; der
+     Rest unter einem Schritt geht in den nächsten Aufruf. Das sind 120 Schritte
+     je Minute, mitten im Bereich 60 bis 600, für den die Überlauf-Regel der Box
+     gilt. Ein Zähler je Aufruf käme in der 50-ms-Task der Engelhardt-Steuerung
+     auf 1200 je Minute, und die Box läse einen Überlauf als Neustart.
    - Anzahl Behälter, Antriebe oder Motoren über dem Höchstwert (8, 16, 4) ist
      der Fehlerweg: die Anzahl steht wie gegeben im Kopf (der Leser lehnt das Bild
      mit anzahl_ungueltig ab und zeigt den Kopf), keine Blöcke, keine Namen,

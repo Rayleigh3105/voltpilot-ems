@@ -8,7 +8,7 @@
  "fassung": "1.1",
  "repository": "voltpilot-sps",
  "pfad": "bibliothek/erzeuger",
- "commit": "c8b100f3cc3aab12b0dcdfaf280398cccfc5a900",
+ "commit": "7909c9271a0d78f999f46aaabaac18c8471e625a",
  "dateien": {
   "F_VP_Bit.st": "41440899d970be1631fcab1b6ff76b083365bbd91bf6d2f3bd2329a09b26faea",
   "T_VP_KoppelWunsch.st": "1c8a86340caa5282881a10adfebe456c16e5116f7f08f2d35d64032581070dd9",
@@ -37,7 +37,7 @@
   "ST_VP_BiogasAntrieb.st": "667dd726e4ac46c912bc59ede139d21b1f3dd6eeaf6cabe1dd524577ba144f9f",
   "ST_VP_BiogasMotor.st": "76344af572903c8817dbe092b0b9c2092532cbc733f1a2e09a6e119e4345bf20",
   "ST_VP_BiogasBild.st": "4a0bd240c2427b6b7e04e6d86069faeb207b4a9712b1c17aa049e8b68c854d5e",
-  "FB_VP_BiogasBild.st": "1e884ba84c83a2f7bd20032b9dc602c7cacf931d786be75a470c21d5b56980fd",
+  "FB_VP_BiogasBild.st": "df71919f88c991302700483cf7d1900286ce4667e23efa2870ae3e3fa162dd0d",
   "F_VP_BiogasMotorStoerung.st": "55e151407a37527481d353da8650615cd4b69e78bc6ce6d816178d316f5292f8"
  },
  "objekte_der_bibliothek": [
