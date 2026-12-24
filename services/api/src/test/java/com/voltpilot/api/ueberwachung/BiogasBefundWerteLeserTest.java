@@ -8,6 +8,8 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.voltpilot.api.biogasbefund.BiogasBefundRepository;
 import com.voltpilot.api.biogasbefund.BiogasBefundRepository.Befund;
+import com.voltpilot.api.geraetemeldung.GeraeteMeldungenRepository;
+import com.voltpilot.api.geraetemeldung.GeraeteMeldungenService;
 import java.io.IOException;
 import java.time.Instant;
 import java.util.List;
@@ -37,6 +39,41 @@ class BiogasBefundWerteLeserTest {
         // 10:40 UTC = 11:40 Uhr in Berlin (Winterzeit); 400 kW x 20 min / 60 = 133,3 kWh -> "133".
         String satz = leser.satz(BiogasBefundWerteLeser.FELD_MOTOR_STEHT,
                 List.of(motor("motor_steht", 55.0, 133.3333)));
+        assertThat(satz).isEqualTo("BHKW 1 steht seit 11:40 Uhr, obwohl Gas da ist (Gasspeicher 55 %). "
+                + "Bisher fehlen etwa 133 kWh Strom.");
+    }
+
+    private static GeraeteMeldungenService.Zeile zeile(String lage, String titel, Integer einheit) {
+        return new GeraeteMeldungenService.Zeile(UUID.randomUUID(), "easygen", "fehler1", "Fehler 1", 12, titel, null,
+                null, lage, null, "tabelle", Instant.parse("2026-12-23T10:40:00Z"), null, 1, einheit);
+    }
+
+    private BiogasBefundWerteLeser mitMotorMeldung(GeraeteMeldungenService.Zeile... zeilen) {
+        UUID komponente = UUID.randomUUID();
+        UUID box = UUID.randomUUID();
+        GeraeteMeldungenRepository komp = mock(GeraeteMeldungenRepository.class);
+        GeraeteMeldungenService dienst = mock(GeraeteMeldungenService.class);
+        when(komp.komponenten(SITE, java.util.Set.of(GeraeteMeldungenRepository.MOTOR_FAMILIE)))
+                .thenReturn(List.of(new GeraeteMeldungenRepository.Komponente(komponente, box, true)));
+        when(dienst.lesenAktuell(box, komponente, JETZT)).thenReturn(
+                new GeraeteMeldungenService.Antwort("ok", JETZT, List.of(zeilen), List.of()));
+        BiogasBefundWerteLeser l = new BiogasBefundWerteLeser(repo);
+        l.setMotorMeldungen(komp, dienst);
+        return l;
+    }
+
+    @Test
+    void motorSteht_nenntDieUrsacheDerMotorsteuerung_ausDerAnliegendenStoerungDesselbenMotors() {
+        String satz = mitMotorMeldung(zeile("stoerung", "Kühlwasser zu heiß", 1), zeile("stoerung", "Öldruck", 2))
+                .satz(BiogasBefundWerteLeser.FELD_MOTOR_STEHT, List.of(motor("motor_steht", 55.0, 133.3333)), JETZT);
+        assertThat(satz).isEqualTo("BHKW 1 steht seit 11:40 Uhr, obwohl Gas da ist (Gasspeicher 55 %). "
+                + "Der Motor meldet „Kühlwasser zu heiß“. Bisher fehlen etwa 133 kWh Strom.");
+    }
+
+    @Test
+    void motorSteht_ohneAnliegendeStoerungDesMotorsRaetVoltPilotKeineUrsache() {
+        String satz = mitMotorMeldung(zeile("hinweis", "Wartung fällig", 1), zeile("stoerung", "Öldruck", 2))
+                .satz(BiogasBefundWerteLeser.FELD_MOTOR_STEHT, List.of(motor("motor_steht", 55.0, 133.3333)), JETZT);
         assertThat(satz).isEqualTo("BHKW 1 steht seit 11:40 Uhr, obwohl Gas da ist (Gasspeicher 55 %). "
                 + "Bisher fehlen etwa 133 kWh Strom.");
     }

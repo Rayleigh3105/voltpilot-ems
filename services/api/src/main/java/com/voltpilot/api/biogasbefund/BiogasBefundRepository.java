@@ -71,6 +71,43 @@ public class BiogasBefundRepository {
         return l.isEmpty() ? null : l.get(0);
     }
 
+    /** Die eingetragenen Namen des Biogas-Bilds als JSON-Text; {@code null} = nichts eingetragen. */
+    public String biogasNamen(UUID geraetId) {
+        List<String> l = jdbc.query("SELECT biogas_namen::text FROM geraet WHERE id = ?",
+                (rs, n) -> rs.getString(1), geraetId);
+        return l.isEmpty() ? null : l.get(0);
+    }
+
+    /** Trägt Motorgrenze und Namen ein; {@code null} löscht den jeweiligen Eintrag. */
+    public void biogasEinrichten(UUID geraetId, Integer h2sGrenzePpm, String namenJson) {
+        jdbc.update("UPDATE geraet SET biogas_h2s_grenze_ppm = ?, biogas_namen = ?::jsonb WHERE id = ?",
+                h2sGrenzePpm, namenJson, geraetId);
+    }
+
+    /**
+     * Die mittleren 90 % (5. bis 95. Perzentil) der guten Werte je Punkt seit {@code von}; ein Punkt mit weniger als
+     * {@code mindestens} Werten fehlt in der Antwort (zu wenig gelernt, nie ein Bereich aus drei Werten).
+     */
+    public java.util.Map<String, BiogasLageDienst.Ueblich> ueblich(UUID tenantId, UUID entityId, List<String> keys,
+            Instant von, int mindestens) {
+        java.util.Map<String, BiogasLageDienst.Ueblich> out = new java.util.HashMap<>();
+        if (keys.isEmpty()) {
+            return out;
+        }
+        jdbc.query("SELECT d.point_key, count(*) AS n, percentile_cont(0.05) WITHIN GROUP (ORDER BY w.z) AS lo, "
+                + "percentile_cont(0.95) WITHIN GROUP (ORDER BY w.z) AS hi FROM device_measurement_sample d "
+                + "CROSS JOIN LATERAL (SELECT coalesce(d.decoded_numeric, d.raw_numeric) AS z) w "
+                + "WHERE d.tenant_id = ? AND d.entity_id = ? AND d.point_key = ANY(?::text[]) AND d.time >= ? "
+                + "AND d.quality = 'good' AND d.role IS DISTINCT FROM 'spiegel' AND w.z IS NOT NULL "
+                + "GROUP BY d.point_key HAVING count(*) >= ?",
+                rs -> {
+                    out.put(rs.getString("point_key"),
+                            new BiogasLageDienst.Ueblich(rs.getDouble("lo"), rs.getDouble("hi")));
+                },
+                tenantId, entityId, keys.toArray(String[]::new), Timestamp.from(von), mindestens);
+        return out;
+    }
+
     /** Anlagen mit einer eingebauten Anlagensteuerung, an der ein BHKW-Motor steckt. */
     public List<UUID> anlagenMitBhkw() {
         return jdbc.queryForList("SELECT DISTINCT g.site_id FROM geraet g JOIN geraet_teil t ON t.geraet_id = g.id "

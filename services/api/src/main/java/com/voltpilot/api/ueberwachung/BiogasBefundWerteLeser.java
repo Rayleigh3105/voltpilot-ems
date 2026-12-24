@@ -4,14 +4,19 @@ import com.voltpilot.api.biogasbefund.BiogasBefundDienst;
 import com.voltpilot.api.biogasbefund.BiogasBefundRegel;
 import com.voltpilot.api.biogasbefund.BiogasBefundRepository;
 import com.voltpilot.api.biogasbefund.BiogasBefundRepository.Befund;
+import com.voltpilot.api.geraetemeldung.GeraeteMeldungenRepository;
+import com.voltpilot.api.geraetemeldung.GeraeteMeldungenService;
 import com.voltpilot.api.history.HistoryRange;
 import com.voltpilot.api.lage.LageDienst;
 import com.voltpilot.api.web.dto.LageDto;
 import java.text.NumberFormat;
 import java.time.Instant;
 import java.time.format.DateTimeFormatter;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
@@ -55,6 +60,41 @@ public class BiogasBefundWerteLeser implements WerteLeser {
     @Autowired(required = false)
     void setLage(LageDienst lage) {
         this.lage = lage;
+    }
+
+    private GeraeteMeldungenRepository komponenten;
+    private GeraeteMeldungenService meldungen;
+
+    /** Die Motorsteuerung nennt die Ursache eines stehenden Motors; ohne sie bleibt der Satz wie er war. */
+    @Autowired(required = false)
+    void setMotorMeldungen(GeraeteMeldungenRepository komponenten, GeraeteMeldungenService meldungen) {
+        this.komponenten = komponenten;
+        this.meldungen = meldungen;
+    }
+
+    /**
+     * Was die Motorsteuerung zu den stehenden Motoren meldet, je Motor der Titel der Störung aus der Tabelle des
+     * Servers (dieselbe Zeile wie „Das Gerät meldet“ auf der Motorseite). Ein Motor ohne anliegende Störung, ohne frische
+     * Probe oder ohne bekannte Einheit bekommt keine Ursache: VoltPilot rät nie.
+     */
+    private Map<Integer, String> ursachen(UUID siteId, Instant jetzt) {
+        if (komponenten == null || meldungen == null) {
+            return Map.of();
+        }
+        Map<Integer, String> out = new LinkedHashMap<>();
+        try {
+            for (GeraeteMeldungenRepository.Komponente k
+                    : komponenten.komponenten(siteId, Set.of(GeraeteMeldungenRepository.MOTOR_FAMILIE))) {
+                for (GeraeteMeldungenService.Zeile z : meldungen.lesenAktuell(k.deviceId(), k.entityId(), jetzt).aktuell()) {
+                    if ("stoerung".equals(z.lage()) && z.einheit() != null && z.titel() != null) {
+                        out.putIfAbsent(z.einheit(), z.titel());
+                    }
+                }
+            }
+        } catch (RuntimeException e) {
+            return Map.of();
+        }
+        return out;
     }
 
     /** Grundlage der Aussaat der Biogas-Meldungen ab Werk. */
@@ -115,7 +155,7 @@ public class BiogasBefundWerteLeser implements WerteLeser {
                 && (!nurMitMotor || b.motorSteht())).toList();
         if (!offene.isEmpty()) {
             Instant messzeit = offene.stream().map(Befund::bewertetAm).max(Instant::compareTo).orElse(jetzt);
-            return Lesung.zustand(zustand(feld), messzeit, satz(feld, offene));
+            return Lesung.zustand(zustand(feld), messzeit, satz(feld, offene, jetzt));
         }
         if (!alle.isEmpty() && (!nurMitMotor || alle.stream().anyMatch(Befund::motorSteht))) {
             // Seit Stunden nicht bewertet: das ist keine Entwarnung. Ein Befund endet nur, wenn der Dienst den Motor
@@ -172,6 +212,10 @@ public class BiogasBefundWerteLeser implements WerteLeser {
     }
 
     String satz(String feld, List<Befund> befunde) {
+        return satz(feld, befunde, null);
+    }
+
+    String satz(String feld, List<Befund> befunde, Instant jetzt) {
         Befund erster = befunde.get(0);
         switch (feld) {
             case FELD_MOTOR_STEHT, FELD_MOTOR_STEHT_OHNE_GRUND -> {
@@ -187,6 +231,19 @@ public class BiogasBefundWerteLeser implements WerteLeser {
                     s.append('.');
                 } else {
                     s.append(" ohne erkannten Grund. VoltPilot liegt kein Gasspeicher-Signal vor.");
+                }
+                if (jetzt != null) {
+                    Map<Integer, String> grund = ursachen(erster.siteId(), jetzt);
+                    List<String> meldet = new java.util.ArrayList<>();
+                    for (Befund b : befunde) {
+                        String u = b.einheitNr() == null ? null : grund.get(b.einheitNr());
+                        if (u != null) {
+                            meldet.add((befunde.size() > 1 ? b.einheitName() : "Der Motor") + " meldet „" + u + "“");
+                        }
+                    }
+                    if (!meldet.isEmpty()) {
+                        s.append(' ').append(String.join(", ", meldet)).append('.');
+                    }
                 }
                 double kwh = 0;
                 boolean bekannt = true;

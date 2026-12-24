@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.voltpilot.api.TestDatenbank;
 import com.voltpilot.api.tenant.TenantContext;
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
@@ -131,5 +132,39 @@ class BiogasBefundRepositoryIT {
                 Boolean.class)).isTrue();
         assertThat(root.queryForObject("SELECT has_table_privilege(?, 'biogas_befund', 'INSERT')", Boolean.class,
                 APP_USER)).isTrue();
+    }
+
+    @Test
+    void uebliche_bereichDerBehaeltertemperaturKommtErstNachEinemTagMinutenwerten_undNamenUndGrenzeSindEingetragen() {
+        Welt w = welt("Biogas D");
+        UUID geraet = root.queryForObject("INSERT INTO geraet (tenant_id, site_id, kennzeichen, einbau_kennzeichen, "
+                + "geraeteart, hersteller, typ, eingebaut_am) VALUES (?, ?, uems_geraet_kennzeichen(?), 'S1', "
+                + "'controller', 'WAGO', 'PFC200', date_trunc('minute', now()) - interval '9 days') RETURNING id", UUID.class, w.mandant(),
+                w.site(), w.mandant());
+        UUID device = root.queryForObject("INSERT INTO device (tenant_id, site_id, external_ref, status) "
+                + "VALUES (?, ?, 'biogas-d', 'online') RETURNING id", UUID.class, w.mandant(), w.site());
+        UUID entitaet = UUID.randomUUID();
+        // 1500 Minutenwerte, 40,0 bis 43,0 grad: das 5. und 95. Perzentil liegt knapp innerhalb.
+        root.update("INSERT INTO device_measurement_sample (time, received_at, tenant_id, site_id, device_id, "
+                + "entity_id, point_key, raw_numeric, quality, catalog_version, edge_sequence, aggregation_kind, "
+                + "long_term_cadence_s) SELECT now() - (g || ' minutes')::interval, now(), ?, ?, ?, ?, "
+                + "'biogas.b[1].temperatur', 40 + 3 * (g % 100) / 99.0, 'good', 't', g, 'gauge', 300 "
+                + "FROM generate_series(1, 1500) g", w.mandant(), w.site(), device, entitaet);
+        TenantContext.set(w.mandant());
+
+        var ueblich = repo.ueblich(w.mandant(), entitaet, List.of("biogas.b[1].temperatur", "biogas.b[2].temperatur"),
+                Instant.now().minusSeconds(7 * 86400), 1440);
+        assertThat(ueblich).containsOnlyKeys("biogas.b[1].temperatur");
+        assertThat(ueblich.get("biogas.b[1].temperatur").von()).isBetween(40.0, 40.3);
+        assertThat(ueblich.get("biogas.b[1].temperatur").bis()).isBetween(42.7, 43.0);
+        assertThat(repo.ueblich(w.mandant(), entitaet, List.of("biogas.b[1].temperatur"),
+                Instant.now().minusSeconds(7 * 86400), 1501)).as("zu wenig Proben: lernt noch").isEmpty();
+
+        repo.biogasEinrichten(geraet, 200, "{\"b\":{\"1\":\"Fermenter\"}}");
+        assertThat(repo.h2sGrenzePpm(geraet)).isEqualTo(200);
+        assertThat(repo.biogasNamen(geraet)).contains("Fermenter");
+        repo.biogasEinrichten(geraet, null, null);
+        assertThat(repo.h2sGrenzePpm(geraet)).isNull();
+        assertThat(repo.biogasNamen(geraet)).isNull();
     }
 }
