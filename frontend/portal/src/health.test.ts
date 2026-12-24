@@ -441,3 +441,22 @@ describe('Konzept vp-direktvermarktung-konzept d2 §7.3: Direktvermarktung gest�
     expect(sameHealthFacts({ direktvermarktungGestoert: SATZ }, { direktvermarktungGestoert: null })).toBe(false);
   });
 });
+
+describe('zustandView mit offenem Biogas-Befund', () => {
+  const ok = (key: HealthItem['key'], label: string): HealthItem => ({ key, label, state: 'ok', detail: 'ok' });
+  const biogas: HealthItem = { key: 'biogas', label: 'Dringend', state: 'warn', detail: 'Motor 1 steht seit 12:58.', href: '#/meldungen' };
+
+  it('ist der Biogas-Befund das Einzige, sagt die Karte ihn in einer Zeile statt „Alles in Ordnung“', () => {
+    const v = zustandView([ok('device', 'Gerät'), biogas])!;
+    expect(v.state).toBe('meldung');
+    expect(v.line).toBe('Dringend — Motor 1 steht seit 12:58.');
+    expect(v.leadWord).toBe('Dringend');
+    expect(v.href).toBe('#/meldungen');
+  });
+
+  it('mit einem zweiten Befund bleibt es die Befund-Karte, der Biogas-Befund steht als Zeile darin', () => {
+    const v = zustandView([{ ...ok('device', 'Gerät'), state: 'warn', detail: 'meldet sich nicht' }, biogas])!;
+    expect(v.state).toBe('befund');
+    expect(v.findings.map((f) => f.key)).toEqual(['device', 'biogas']);
+  });
+});

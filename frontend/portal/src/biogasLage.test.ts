@@ -1,0 +1,122 @@
+import { describe, expect, it } from 'vitest';
+import { antriebZeile, behaelterName, einrichtenAnfrage, gasKachel, gefunden, h2sGrenzeAus, motorWerte, namenFelder } from './biogasLage';
+import type { BiogasLage, BiogasWert } from './biogasLageApi';
+
+/**
+ * Die Wörter der Biogas-Lage (VOE-293 Teil biogas-portal) an den Zahlen der Vorschau der Anlage Engelhardt: Methan 52 %,
+ * Schwefelwasserstoff 120 ppm bei 200 ppm Motorgrenze, Fermenter 41,8 °C (üblich 41,5 bis 42,2), Nachgärer 39,6 °C.
+ * Unbekannt ist „—“, nie 0; ein Wert mit alter Probe sagt sein Alter.
+ */
+const JETZT = Date.parse('2026-12-23T12:00:00Z');
+const frisch = (wert: number | null): BiogasWert => ({ wert, gemessenAm: wert == null ? null : '2026-12-23T11:59:30Z', aktuell: wert != null });
+const unbekannt: BiogasWert = { wert: null, gemessenAm: null, aktuell: false };
+
+const lage = (ueber: Partial<BiogasLage> = {}): BiogasLage => ({
+  geraetId: 'g1', vorhanden: true, stand: 'aktuell', gemessenAm: '2026-12-23T11:59:30Z', h2sGrenzePpm: 200,
+  gas: {
+    methan: { wert: 52, gemessenAm: '2026-12-23T11:59:30Z', aktuell: true }, co2: frisch(46), sauerstoff: frisch(0.4),
+    schwefelwasserstoff: frisch(120), analyseAlterS: { wert: 510, gemessenAm: '2026-12-23T11:59:30Z', aktuell: true },
+    fackel: frisch(0), fackelStunden: unbekannt, fackelStarts: unbekannt, gasBits: unbekannt, speicherdruck: unbekannt, gasspeicher: frisch(90),
+  },
+  behaelter: [
+    { nr: 1, art: 1, name: null, temperatur: frisch(41.8), sollTemperatur: unbekannt, fuellstand: frisch(82), volumen: frisch(2000), bits: unbekannt, ueblich: { von: 41.5, bis: 42.2 } },
+    { nr: 2, art: 2, name: 'Nachgärer', temperatur: frisch(39.6), sollTemperatur: unbekannt, fuellstand: frisch(75), volumen: unbekannt, bits: unbekannt, ueblich: { von: 39.2, bis: 40 } },
+  ],
+  antriebe: [{ nr: 1, art: 1, name: null, behaelter: 1, zustand: frisch(1), strom: unbekannt, laufzeitHeute: frisch(370) }],
+  motoren: [{ nr: 1, einheit: 1, name: null, kuehlwasser: frisch(98), abgas: unbekannt, oeldruck: frisch(0), betriebsstunden: frisch(61240), starts: frisch(2), energie: unbekannt, wartung: frisch(312), fehler: [] }],
+  ...ueber,
+});
+
+describe('gasKachel', () => {
+  it('im üblichen Bereich: Marke ok und die Zeilen der Vorschau', () => {
+    const k = gasKachel(lage(), JETZT)!;
+    expect(k.marke).toEqual({ art: 'ok', text: 'Im üblichen Bereich' });
+    const z = Object.fromEntries(k.zeilen.map((x) => [x.id, x]));
+    expect(z.methan).toMatchObject({ wert: '52\u00a0%', unter: 'Gasanalyse vor 9\u00a0min' });
+    expect(z.h2s).toMatchObject({ wert: '120\u00a0ppm', unter: 'Motor verträgt 200\u00a0ppm' });
+    expect(z.b1).toMatchObject({ name: 'Fermenter', wert: '41,8\u00a0°C', unter: 'üblich 41,5 bis 42,2\u00a0°C' });
+    expect(z.b2.name).toBe('Nachgärer');
+  });
+
+  it('ein Behälter außerhalb seines üblichen Bereichs färbt die Marke, nicht die anderen Zeilen', () => {
+    const l = lage();
+    l.behaelter[0].temperatur = frisch(43.9);
+    const k = gasKachel(l, JETZT)!;
+    expect(k.marke).toEqual({ art: 'warn', text: 'Nicht im üblichen Bereich' });
+    expect(k.zeilen.find((x) => x.id === 'b1')!.ton).toBe('warn');
+    expect(k.zeilen.find((x) => x.id === 'b2')!.ton).toBe('ruhig');
+  });
+
+  it('Schwefelwasserstoff über der eingetragenen Grenze ist außerhalb', () => {
+    const l = lage();
+    l.gas!.schwefelwasserstoff = frisch(260);
+    expect(gasKachel(l, JETZT)!.marke.art).toBe('warn');
+  });
+
+  it('ohne Grenze und ohne üblichen Bereich wird nichts beurteilt: „wird gelernt“, nie „im üblichen Bereich“', () => {
+    const l = lage({ h2sGrenzePpm: null });
+    l.behaelter.forEach((b) => (b.ueblich = null));
+    const k = gasKachel(l, JETZT)!;
+    expect(k.marke).toEqual({ art: 'ohne', text: 'Üblicher Bereich wird gelernt' });
+    expect(k.zeilen.find((x) => x.id === 'h2s')!.unter).toBe('Grenze des Motors nicht eingetragen');
+  });
+
+  it('ein unbekannter Wert ist „—“, nie 0; ein veraltetes Bild trägt sein Alter in der Marke', () => {
+    const l = lage({ stand: 'veraltet', gemessenAm: '2026-12-23T11:30:00Z' });
+    l.behaelter[1].temperatur = unbekannt;
+    const k = gasKachel(l, JETZT)!;
+    expect(k.zeilen.find((x) => x.id === 'b2')!.wert).toBe('—');
+    expect(k.marke).toEqual({ art: 'ohne', text: 'Stand vor 30\u00a0min' });
+  });
+
+  it('ohne Biogas-Bild gibt es keine Kachel', () => {
+    expect(gasKachel(null, JETZT)).toBeNull();
+    expect(gasKachel(lage({ vorhanden: false, gas: null }), JETZT)).toBeNull();
+  });
+});
+
+describe('motorWerte', () => {
+  it('der Motor wird über seine Einheit gefunden; Öldruck 0 bar ist ein Wert, Abgas ohne Probe „—“', () => {
+    const r = motorWerte(lage(), 1, JETZT)!;
+    const z = Object.fromEntries(r.zeilen.map((x) => [x.id, x]));
+    expect(z.kuehlwasser.wert).toBe('98\u00a0°C');
+    expect(z.oeldruck.wert).toBe('0,0\u00a0bar');
+    expect(z.abgas.wert).toBe('—');
+    expect(z.betriebsstunden).toMatchObject({ wert: '61.240\u00a0h', unter: 'nächste Wartung in 312\u00a0h' });
+  });
+  it('eine andere Einheit oder kein Bild: keine Karte', () => {
+    expect(motorWerte(lage(), 2, JETZT)).toBeNull();
+    expect(motorWerte(lage({ vorhanden: false }), 1, JETZT)).toBeNull();
+  });
+});
+
+describe('Namen', () => {
+  it('der eingetragene Name geht vor Art und Nummer; zwei Behälter der gleichen Art tragen die Nummer', () => {
+    expect(behaelterName({ nr: 1, art: 1, name: 'Hauptfermenter' })).toBe('Hauptfermenter');
+    const zwei = [{ art: 1 }, { art: 1 }];
+    expect(behaelterName({ nr: 2, art: 1, name: null }, zwei)).toBe('Fermenter 2');
+    expect(behaelterName({ nr: 3, art: null, name: null })).toBe('Behälter 3');
+  });
+  it('ein Rührwerk zeigt Zustand, Ort und Laufzeit heute (370 min = 6,2 h)', () => {
+    const l = lage();
+    expect(antriebZeile(l.antriebe[0], l.behaelter, JETZT)).toMatchObject({ name: 'Rührwerk 1', wert: 'läuft', unter: 'in Fermenter · heute 6,2\u00a0h gelaufen' });
+  });
+});
+
+describe('Schritt Biogas des Assistenten', () => {
+  it('gefunden: Chips aus dem Bild', () => {
+    expect(gefunden(lage())).toEqual(['Gasanalyse', 'Gasspeicher', 'Fackel', '2 Behälter', '1 Rührwerk oder Pumpe', 'Motorwerte für Motor 1']);
+  });
+  it('Grenze: leer ist erlaubt, sonst eine ganze Zahl von 1 bis 100000', () => {
+    expect(h2sGrenzeAus('')).toEqual({ wert: null, fehler: null });
+    expect(h2sGrenzeAus(' 200 ')).toEqual({ wert: 200, fehler: null });
+    for (const schlecht of ['0', '100001', '1,5', 'abc', '-3']) expect(h2sGrenzeAus(schlecht).fehler).not.toBeNull();
+  });
+  it('die Anfrage trägt jedes Feld; ein geleertes Feld löscht den Namen am Server', () => {
+    const felder = namenFelder(lage());
+    expect(felder[0]).toMatchObject({ abschnitt: 'b', nr: 1, label: 'Behälter 1', hinweis: 'Fermenter · 2.000\u00a0m³' });
+    expect(einrichtenAnfrage(felder, { b1: ' Fermenter ', b2: '' }, 200)).toEqual({
+      h2sGrenzePpm: 200, namen: { b: { '1': 'Fermenter', '2': '' }, a: { '1': '' }, m: { '1': '' } },
+    });
+  });
+});

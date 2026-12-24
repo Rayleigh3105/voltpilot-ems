@@ -59,6 +59,7 @@ import { ueberwachungApi } from '../ueberwachungApi';
 import { useRollen } from '../rollen';
 import { useIsPhone } from '../useIsPhone';
 import { AnlegenDialog } from './AnlegenDialog';
+import { BiogasSchritt } from './BiogasSchritt';
 import { gleicherName, NamenVorschlag } from './NamenVorschlag';
 import { VpPicker } from './VpPicker';
 import './AnlagensteuerungAssistent.css';
@@ -73,6 +74,8 @@ import './AnlagensteuerungAssistent.css';
  */
 
 const SCHRITTE = ['Anschluss', 'Einheiten', 'Netz & Vermarktung', 'Abschluss'] as const;
+/** Mit einem BHKW-Motor kommt nach dem Anlegen der Schritt Biogas: erst dann liest die Box das Biogas-Bild. */
+const SCHRITTE_BIOGAS = [...SCHRITTE, 'Biogas'] as const;
 type Schritt = 1 | 2 | 3 | 4;
 
 interface AlarmErgebnis {
@@ -310,6 +313,8 @@ export function AnlagensteuerungAssistent({
     } finally { setBusy(null); }
   }
 
+  const mitBiogas = anlagenart === 'bhkw' || anlagenart === 'gemischt';
+  const schrittNamen = mitBiogas ? SCHRITTE_BIOGAS : SCHRITTE;
   const titel = isPhone ? 'Anlagensteuerung verbinden' : `Anlagensteuerung an ${site.name} verbinden`;
 
   if (!darfEinrichten) {
@@ -439,7 +444,8 @@ export function AnlagensteuerungAssistent({
       </div>
     </section>;
   } else if (ergebnis) {
-    rumpf = <section className="vp-anst-schritt" data-schritt="fertig">
+    rumpf = <>
+    <section className="vp-anst-schritt" data-schritt="fertig">
       <div className="vp-anst-kasten ist-erkannt" role="status">
         <strong>Anlagensteuerung angelegt</strong>
         <span>{`${ergebnis.steuerung.kennzeichen} · ${ergebnis.steuerung.bezeichnung ?? 'Anlagensteuerung'} mit `
@@ -451,7 +457,9 @@ export function AnlagensteuerungAssistent({
       {ergebnis.alarme.length > 0 && <ul className="vp-anst-liste" aria-label="Alarme">
         {ergebnis.alarme.map((a) => <li key={a.name}>{a.ok ? `✓ ${a.name} angelegt` : `${a.name}: ${a.text}`}</li>)}
       </ul>}
-    </section>;
+    </section>
+    {mitBiogas && <BiogasSchritt siteId={site.id} geraetId={ergebnis.steuerung.geraet_id} />}
+    </>;
   } else {
     rumpf = <section className="vp-anst-schritt" data-schritt="abschluss">
       <div className="vp-anst-felder">
@@ -493,7 +501,7 @@ export function AnlagensteuerungAssistent({
   const footer = <>{zurueck ? <Button variant="ghost" onClick={zurueck}>Zurück</Button>
     : <Button variant="ghost" onClick={onClose}>{ergebnis ? 'Schließen' : 'Abbrechen'}</Button>}{weiter}</>;
 
-  return <AnlegenDialog titel={titel} schritte={[...SCHRITTE]} aktiv={schritt} onClose={onClose} onBack={zurueck}
+  return <AnlegenDialog titel={titel} schritte={[...schrittNamen]} aktiv={ergebnis && mitBiogas ? 5 : schritt} onClose={onClose} onBack={zurueck}
     footer={footer}>
     {rumpf}
     {fehler && <p className="vp-anst-fehler" role="alert" tabIndex={-1}>{fehler}</p>}

@@ -195,3 +195,62 @@ export function behaelterZeile(b: BiogasBehaelter, alle: readonly BiogasBehaelte
     fuellung: istBekannt(b.fuellstand) ? Math.min(100, Math.max(0, b.fuellstand.wert)) : undefined,
   };
 }
+
+/** Die Grenze, die der Motor verträgt: leer = keine eintragen, sonst eine ganze Zahl von 1 bis 100000 ppm. */
+export function h2sGrenzeAus(text: string): { wert: number | null; fehler: string | null } {
+  const t = text.trim();
+  if (t === '') return { wert: null, fehler: null };
+  if (!/^\d+$/.test(t) || Number(t) < 1 || Number(t) > 100000) {
+    return { wert: null, fehler: 'Tragen Sie die Grenze als ganze Zahl in ppm ein, zwischen 1 und 100.000.' };
+  }
+  return { wert: Number(t), fehler: null };
+}
+
+/** Eine Zeile mit Hinweis je Behälter, Antrieb und Motor im Schritt Biogas des Assistenten. */
+export interface NamenFeld {
+  abschnitt: 'b' | 'a' | 'm';
+  nr: number;
+  label: string;
+  /** „Fermenter · 2.000 m³“ - woran der Installateur das Gerät erkennt. */
+  hinweis: string | null;
+  start: string;
+}
+
+export function namenFelder(lage: BiogasLage): NamenFeld[] {
+  const felder: NamenFeld[] = [];
+  for (const b of lage.behaelter) {
+    const art = b.art != null ? BEHAELTER_ART[b.art] : null;
+    const vol = istBekannt(b.volumen) ? fmtNum(b.volumen.wert, 'm³', 0) : null;
+    felder.push({ abschnitt: 'b', nr: b.nr, label: `Behälter ${b.nr}`, hinweis: [art, vol].filter(Boolean).join(' · ') || null, start: b.name ?? '' });
+  }
+  for (const a of lage.antriebe) {
+    const art = a.art != null ? ANTRIEB_ART[a.art] : null;
+    const ort = a.behaelter != null ? `in Behälter ${a.behaelter}` : null;
+    felder.push({ abschnitt: 'a', nr: a.nr, label: `Antrieb ${a.nr}`, hinweis: [art, ort].filter(Boolean).join(' · ') || null, start: a.name ?? '' });
+  }
+  for (const m of lage.motoren) {
+    felder.push({ abschnitt: 'm', nr: m.nr, label: `Motor ${m.nr}`, hinweis: m.einheit != null ? `Einheit ${m.einheit}` : null, start: m.name ?? '' });
+  }
+  return felder;
+}
+
+/** Der Körper der Anfrage: alle Felder, ein leeres löscht den Namen am Server. */
+export function einrichtenAnfrage(felder: readonly NamenFeld[], eingaben: Readonly<Record<string, string>>, h2s: number | null): { h2sGrenzePpm: number | null; namen: Record<'b' | 'a' | 'm', Record<string, string>> } {
+  const namen: Record<'b' | 'a' | 'm', Record<string, string>> = { b: {}, a: {}, m: {} };
+  for (const f of felder) namen[f.abschnitt][String(f.nr)] = (eingaben[`${f.abschnitt}${f.nr}`] ?? f.start).trim();
+  return { h2sGrenzePpm: h2s, namen };
+}
+
+/** „Im Bild gefunden“: was die Steuerung gesendet hat, als Chips. */
+export function gefunden(lage: BiogasLage): string[] {
+  const out: string[] = [];
+  if (lage.gas && (istBekannt(lage.gas.methan) || istBekannt(lage.gas.schwefelwasserstoff))) out.push('Gasanalyse');
+  if (lage.gas && (istBekannt(lage.gas.gasspeicher) || istBekannt(lage.gas.speicherdruck))) out.push('Gasspeicher');
+  if (lage.gas && istBekannt(lage.gas.fackel)) out.push('Fackel');
+  const n = lage.behaelter.length;
+  if (n > 0) out.push(n === 1 ? '1 Behälter' : `${n} Behälter`);
+  const a = lage.antriebe.length;
+  if (a > 0) out.push(a === 1 ? '1 Rührwerk oder Pumpe' : `${a} Rührwerke und Pumpen`);
+  for (const m of lage.motoren) out.push(`Motorwerte für ${motorName(m)}`);
+  return out;
+}

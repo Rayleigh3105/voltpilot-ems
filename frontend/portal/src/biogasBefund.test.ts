@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { biogasBefundZeile } from './biogasBefund';
+import { biogasBefundZeile, biogasStatus } from './biogasBefund';
 import type { BiogasBefund } from './biogasBefundApi';
 
 /**
@@ -85,5 +85,22 @@ describe('biogasBefundZeile', () => {
       const z = biogasBefundZeile([{ ...basis, art, vollInMin: 40, motorSteht: true }])!;
       expect(`${z.marke.text} ${z.satz}`.toLowerCase()).not.toMatch(/sicher|schütz|schutz|garant|verhind|abschalt/);
     }
+  });
+});
+
+describe('biogasStatus (Statuskarte im Cockpit, Wunsch: „Dringend - Motor 1 steht seit 12:58.“ statt „Alles in Ordnung“)', () => {
+  it('Motor steht: Dringend, Uhrzeit in Berlin, Link in die Meldungen', () => {
+    expect(biogasStatus([{ ...basis, einheitName: 'Motor 1', seit: '2026-12-23T11:58:00Z' }])).toEqual({
+      wort: 'Dringend', text: 'Motor 1 steht seit 12:58.', hash: '#/meldungen',
+    });
+  });
+  it('der Motor geht vor dem Gasspeicher; ein Befund ohne Strom-Verlust ist nur ein Hinweis', () => {
+    const voll: BiogasBefund = { ...basis, art: 'gasspeicher_fast_leer', einheitName: null };
+    expect(biogasStatus([voll, basis])!.wort).toBe('Dringend');
+    expect(biogasStatus([voll])).toMatchObject({ wort: 'Hinweis', text: 'Gasspeicher fast leer seit 11:40.' });
+  });
+  it('ohne Befund keine Zeile', () => {
+    expect(biogasStatus([])).toBeNull();
+    expect(biogasStatus(null)).toBeNull();
   });
 });
