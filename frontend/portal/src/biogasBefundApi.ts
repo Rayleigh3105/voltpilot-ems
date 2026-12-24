@@ -18,7 +18,7 @@ export type BiogasBefundArt =
 
 export interface BiogasBefund {
   art: BiogasBefundArt;
-  /** Der Motor; bei den Befunden der ganzen Anlage leer. */
+  /** Der Motor, so genannt wie seine Zeile (`einheitName`): die Bezeichnung, sonst „Motor 1“; bei den Befunden der ganzen Anlage leer. */
   einheitName: string | null;
   /** Die TE-Nummer des Motors (so heißt er in Anlagensteuerung und Motorseite); fehlt bei Befunden der ganzen Anlage. */
   einheitNr?: number | null;

@@ -26,7 +26,7 @@ for (const breite of BREITEN) {
     const fehler = await oeffne(page, breite, '/e2e/anlagensteuerung.html?fall=engelhardt&biogas=1&flaeche=geraet');
     const bio = page.getByTestId('biogas-abschnitt');
     await expect(bio).toBeVisible();
-    await expect(bio.locator('.vp-bio-befund')).toContainText('Dringend: MAN E0836LE steht, obwohl Gas da ist.');
+    await expect(bio.locator('.vp-bio-befund')).toContainText('Dringend: Motor 1 steht, obwohl Gas da ist.');
     await expect(bio.locator('.vp-bio-befund a')).toHaveAttribute('href', '#/meldungen');
     const gas = bio.getByRole('region', { name: 'Gas und Motor' });
     expect(klar(await gas.getByRole('list', { name: 'Gas' }).innerText())).toContain('Gasspeicher steigt, voll in etwa 40 Minuten 90 %');
@@ -74,7 +74,7 @@ for (const breite of BREITEN) {
   test(`Anlagensteuerung: ohne das Recht geraet.einrichten zeigt der Abschnitt Biogas die Werte, aber kein Formular (${breite} px)`, async ({ page }) => {
     const fehler = await oeffne(page, breite, '/e2e/anlagensteuerung.html?fall=engelhardt&biogas=1&flaeche=geraet&person=MD');
     const bio = page.getByTestId('biogas-abschnitt');
-    await expect(bio.locator('.vp-bio-befund')).toContainText('MAN E0836LE steht');
+    await expect(bio.locator('.vp-bio-befund')).toContainText('Motor 1 steht');
     await expect(bio.getByText('Namen und Grenze eintragen')).toHaveCount(0);
     expect(fehler).toEqual([]);
   });

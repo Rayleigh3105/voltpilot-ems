@@ -1,10 +1,14 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import type { AnlagensteuerungWert, Erzeugungseinheit } from './api';
 import {
   datenstandZeile,
   direktvermarkterHinweis,
   direktvermarkterName,
   direktvermarkterWert,
   einheitenZeilen,
+  einheitName,
   einheitZeilen,
   einspeisemanagementWert,
   erzeugerGeraetId,
@@ -230,5 +234,25 @@ describe('Verlauf-Ast: je Einheit ein Sprung auf ihre Seite (GE-3)', () => {
       { label: 'Wechselrichter 2', href: '#/einheit/2' },
     ]);
     expect(erzeugerGruppe(gore()).sprunge).toBeUndefined();
+  });
+});
+
+describe('Name einer Einheit: derselbe wie in Befunden und Meldungen (Fehlerbehebung: Befund nannte den Motor nach dem Typ)', () => {
+  type Fall = {
+    name: string;
+    einheit: Pick<Erzeugungseinheit, 'te_nr' | 'einheit_art' | 'bezeichnung' | 'typ_bild'>;
+    t_art: { wert: number; qualitaet: string; zustand: AnlagensteuerungWert['zustand'] } | null;
+    name_erwartet: string;
+  };
+  const vektoren: { faelle: Fall[] } = JSON.parse(
+    readFileSync(resolve(process.cwd(), '../../docs/contracts/v2/erzeuger-einheit-name-vectors.json'), 'utf8'),
+  );
+  it.each(vektoren.faelle.map((f) => [f.name, f] as const))('%s', (_name, f) => {
+    const e: Erzeugungseinheit = {
+      teil_id: `te-${f.einheit.te_nr}`, typ: f.einheit.typ_bild, nennleistung_kw: null, registry_unit_id: null,
+      eingebaut_am: '2026-10-21T08:00:00Z', ...f.einheit,
+    };
+    const je = werteJe(werte(GERAET_BUETTNER, f.t_art == null ? {} : { [`erzeuger.te[${f.einheit.te_nr}].t_art`]: f.t_art }));
+    expect(einheitName(e, je)).toBe(f.name_erwartet);
   });
 });

@@ -543,7 +543,8 @@ if (frage.get('biogas') === '1') {
   });
   Object.assign(biogasBefundApi, {
     befunde: async () => ({ befunde: [
-      befund('motor_steht', { einheitName: 'MAN E0836LE', einheitNr: 1, sollKw: 80, fuellstandPct: 90, verlustKwh: 29 }),
+      // Der Server nennt den Motor wie seine Zeile: ohne Bezeichnung „Motor 1“, nie nach dem Typ aus dem Bild.
+      befund('motor_steht', { einheitName: 'Motor 1', einheitNr: 1, sollKw: 80, fuellstandPct: 90, verlustKwh: 29 }),
       befund('gasspeicher_voll', { fuellstandPct: 90, vollInMin: 40, motorSteht: true }),
     ] }),
   });
