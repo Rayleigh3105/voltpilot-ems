@@ -283,7 +283,7 @@ export function installHelpFixtures() {
     (biogasBefundApi as unknown as Record<string, unknown>).befunde = async () => ({
       befunde: [
         // 66 kW x 40 Minuten / 60 = 44 kWh
-        { art: 'motor_steht', einheitName: 'Motor 1', seit, sollKw: 66, fuellstandPct: 62, vollInMin: null, motorSteht: false, verlustKwh: 44,
+        { art: 'motor_steht', einheitName: 'Motor 1', einheitNr: 1, seit, sollKw: 66, fuellstandPct: 62, vollInMin: null, motorSteht: false, verlustKwh: 44,
           druckMbar: null, fackelStunden: null, methanPct: null, sauerstoffPct: null, h2sPpm: null, h2sGrenzePpm: null, gruende: null },
       ],
     });

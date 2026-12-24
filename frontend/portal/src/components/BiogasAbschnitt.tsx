@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Icon } from '../../designsystem/components/core/Icon';
 import type { BiogasBefund } from '../biogasBefundApi';
 import { biogasBefundZeile } from '../biogasBefund';
@@ -31,16 +32,18 @@ function Zeilen({ zeilen, label }: { zeilen: BiogasZeile[]; label: string }) {
  * Der Abschnitt Biogas der Anlagensteuerung (Karten je Bereich): der offene Befund als Zeile, darunter „Gas und
  * Motor“, „Behälter“ und „Rührwerke und Pumpen“. Reine Anzeige der Biogas-Lage; Befunde bildet der Server.
  */
-export function BiogasAbschnitt({ lage, befunde, motoren, motorHref, jetzt }: {
+export function BiogasAbschnitt({ lage, befunde, motoren, motorHref, jetzt, bearbeiten }: {
   lage: BiogasLage;
   befunde: readonly BiogasBefund[];
   /** Die Motoren der Steuerung mit Leistung und Zustand aus dem Erzeuger-Bild. */
   motoren: readonly EinheitZeile[];
   motorHref: (teNr: number) => string | null;
   jetzt: number;
+  /** Das Formular für Namen und Grenze; fehlt es (kein Recht `geraet.einrichten`), steht nichts davon da. */
+  bearbeiten?: ReactNode;
 }) {
   const befund = biogasBefundZeile(befunde);
-  const steht = (name: string) => befunde.some((b) => b.art === 'motor_steht' && b.einheitName === name);
+  const steht = (teNr: number) => befunde.some((b) => b.art === 'motor_steht' && b.einheitNr === teNr);
   const gasReihen = gasZeilen(lage, befunde.find((b) => b.art === 'gasspeicher_voll'), jetzt);
   return (
     <div className="vp-bio" data-testid="biogas-abschnitt">
@@ -60,7 +63,7 @@ export function BiogasAbschnitt({ lage, befunde, motoren, motorHref, jetzt }: {
           <h3 id="vp-bio-gas">Gas und Motor</h3>
           <ul className="vp-bio-zeilen" aria-label="Motoren">
             {motoren.map((m) => (
-              <li key={m.teNr} className={steht(m.name) ? 'is-danger' : 'is-ruhig'}>
+              <li key={m.teNr} className={steht(m.teNr) ? 'is-danger' : 'is-ruhig'}>
                 <span className="vp-bio-name">
                   {motorHref(m.teNr) ? <a href={motorHref(m.teNr)!}>{m.name}</a> : m.name}
                   <small>{[m.unter, m.zustand].filter(Boolean).join(' · ')}</small>
@@ -86,6 +89,12 @@ export function BiogasAbschnitt({ lage, befunde, motoren, motorHref, jetzt }: {
           )}
         </div>
       </div>
+      {bearbeiten && (
+        <details className="vp-bio-bearbeiten">
+          <summary>Namen und Grenze eintragen</summary>
+          <div className="vp-bio-formular">{bearbeiten}</div>
+        </details>
+      )}
     </div>
   );
 }

@@ -6,6 +6,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -209,5 +210,29 @@ class BiogasLageDienstTest {
         when(steuerungen.steuerung(GERAET)).thenReturn(Optional.empty());
         assertThatThrownBy(() -> dienst.einrichten(GERAET, new BiogasLageDienst.Einrichten(null, Map.of())))
                 .extracting(e -> ((ResponseStatusException) e).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+    }
+
+    @Test
+    void derUeblicheBereichWirdNurAlleFuenfMinutenNeuBerechnet_nichtBeiJedemAbrufDerOffenenSeiten() {
+        Instant[] jetzt = {JETZT};
+        Clock uhr = new Clock() {
+            @Override public java.time.ZoneId getZone() { return ZoneOffset.UTC; }
+            @Override public Clock withZone(java.time.ZoneId zone) { return this; }
+            @Override public Instant instant() { return jetzt[0]; }
+        };
+        BiogasLageDienst d = new BiogasLageDienst(steuerungen, repo, new ObjectMapper(), uhr);
+        probe("biogas.b[1].art", 1, 30);
+        probe("biogas.b[1].temperatur", 41.8, 30);
+
+        d.lage(SITE);
+        jetzt[0] = JETZT.plusSeconds(10);
+        d.lage(SITE);
+        jetzt[0] = JETZT.plusSeconds(299);
+        d.lage(SITE);
+        verify(repo, times(1)).ueblich(any(), any(), any(), any(), anyInt());
+
+        jetzt[0] = JETZT.plusSeconds(300);
+        d.lage(SITE);
+        verify(repo, times(2)).ueblich(any(), any(), any(), any(), anyInt());
     }
 }

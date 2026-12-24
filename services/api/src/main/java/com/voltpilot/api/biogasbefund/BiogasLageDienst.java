@@ -18,6 +18,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -72,6 +73,7 @@ public class BiogasLageDienst {
     /** Ein Tag Minutenwerte: davor gibt es keinen „üblichen" Bereich, nur „lernt noch". */
     static final int MIN_PROBEN_UEBLICH = 1440;
     static final Duration UEBLICH_RUECKBLICK = Duration.ofDays(7);
+    static final Duration UEBLICH_GUELTIG = Duration.ofMinutes(5);
     private static final Map<String, Integer> MAX = Map.of("b", BiogasBild.MAX_BEHAELTER, "a", BiogasBild.MAX_ANTRIEBE,
             "m", BiogasBild.MAX_MOTOREN);
 
@@ -79,6 +81,13 @@ public class BiogasLageDienst {
     private final BiogasBefundRepository repo;
     private final ObjectMapper json;
     private final Clock uhr;
+    /**
+     * Der übliche Bereich bewegt sich über Stunden, die Abfrage liest je Behälter rund eine Woche Minutenwerte: sie läuft je
+     * Steuerung höchstens alle {@link #UEBLICH_GUELTIG}, nicht bei jedem Abruf der offenen Seiten (alle 10 s).
+     */
+    private final Map<String, GemerkterBereich> bereiche = new ConcurrentHashMap<>();
+
+    private record GemerkterBereich(Instant berechnet, Map<String, Ueblich> bereich) {}
 
     @Autowired
     public BiogasLageDienst(AnlagensteuerungRepository steuerungen, BiogasBefundRepository repo, ObjectMapper json) {
@@ -91,6 +100,18 @@ public class BiogasLageDienst {
         this.repo = repo;
         this.json = json;
         this.uhr = uhr;
+    }
+
+    private Map<String, Ueblich> ueblich(UUID mandant, UUID entitaet, List<String> temperaturen, Instant jetzt) {
+        String schluessel = mandant + "/" + entitaet + "/" + temperaturen;
+        GemerkterBereich alt = bereiche.get(schluessel);
+        if (alt != null && !jetzt.isBefore(alt.berechnet()) && jetzt.isBefore(alt.berechnet().plus(UEBLICH_GUELTIG))) {
+            return alt.bereich();
+        }
+        Map<String, Ueblich> neu = repo.ueblich(mandant, entitaet, temperaturen, jetzt.minus(UEBLICH_RUECKBLICK),
+                MIN_PROBEN_UEBLICH);
+        bereiche.put(schluessel, new GemerkterBereich(jetzt, neu));
+        return neu;
     }
 
     private static ResponseStatusException status(HttpStatus s, String grund) {
@@ -165,8 +186,7 @@ public class BiogasLageDienst {
         }
 
         List<String> temperaturen = bn.stream().map(n -> punkt("b", "temperatur", n)).toList();
-        Map<String, Ueblich> ueblich = repo.ueblich(mandant, s.entityId(), temperaturen,
-                jetzt.minus(UEBLICH_RUECKBLICK), MIN_PROBEN_UEBLICH);
+        Map<String, Ueblich> ueblich = ueblich(mandant, s.entityId(), temperaturen, jetzt);
 
         Gas gas = new Gas(g(j, "methan", jetzt), g(j, "co2", jetzt), g(j, "sauerstoff", jetzt),
                 g(j, "schwefelwasserstoff", jetzt), g(j, "analyse_alter_s", jetzt), g(j, "fackel", jetzt),

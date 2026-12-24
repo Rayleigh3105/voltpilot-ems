@@ -44,6 +44,20 @@ for (const breite of BREITEN) {
     expect(fehler).toEqual([]);
   });
 
+  test(`Anlagensteuerung: Namen und Grenze einer bestehenden Anlage im Abschnitt Biogas eintragen (${breite} px)`, async ({ page }) => {
+    const fehler = await oeffne(page, breite, '/e2e/anlagensteuerung.html?fall=engelhardt&biogas=1&flaeche=geraet');
+    const bio = page.getByTestId('biogas-abschnitt');
+    await bio.getByText('Namen und Grenze eintragen').click();
+    const grenze = bio.getByLabel('Schwefelwasserstoff höchstens (ppm)');
+    await expect(grenze, 'die Grenze der Anlage ist vorbelegt').toHaveValue('200');
+    await expect(bio.getByLabel('Behälter 1')).toBeVisible();
+    await grenze.fill('150');
+    await bio.getByRole('button', { name: 'Biogas speichern' }).click();
+    await expect(bio.getByText(/Die Angaben zu Biogas sind gespeichert/)).toBeVisible();
+    expect(await querlauf(page)).toBe(0);
+    expect(fehler).toEqual([]);
+  });
+
   test(`Karte „Jetzt“ ohne Grafik: der Text beginnt am linken Rand der Karte (${breite} px)`, async ({ page }) => {
     const fehler = await oeffne(page, breite, '/e2e/anlagensteuerung.html?fall=engelhardt&biogas=1&flaeche=geraet');
     const karte = page.getByTestId('baustein-buehne');

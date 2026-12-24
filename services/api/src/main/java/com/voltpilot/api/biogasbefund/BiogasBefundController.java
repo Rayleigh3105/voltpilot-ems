@@ -24,7 +24,7 @@ public class BiogasBefundController {
      * {@code druckMbar} bei Über- und Unterdruck, {@code fackelStunden} bei der Fackel, die übrigen Zahlen bei
      * „Gas nicht in Ordnung" ({@code gruende}: kommagetrennt aus h2s, methan, sauerstoff).
      */
-    public record BefundDto(String art, String einheitName, Instant seit, Double sollKw, Double fuellstandPct,
+    public record BefundDto(String art, String einheitName, Integer einheitNr, Instant seit, Double sollKw, Double fuellstandPct,
             Integer vollInMin, boolean motorSteht, Double verlustKwh, Double druckMbar, Double fackelStunden,
             Double methanPct, Double sauerstoffPct, Double h2sPpm, Integer h2sGrenzePpm, String gruende) {}
 
@@ -42,7 +42,7 @@ public class BiogasBefundController {
     public BiogasBefundeDto befunde(@PathVariable UUID siteId) {
         geltungsbereich.requireSite(siteId);
         List<BefundDto> l = repo.offene(siteId, Instant.now().minus(BiogasBefundDienst.VERALTET_NACH)).stream()
-                .map(b -> new BefundDto(b.art(), b.einheitName(), b.seit(), b.sollKw(), b.fuellstandPct(),
+                .map(b -> new BefundDto(b.art(), b.einheitName(), b.einheitNr(), b.seit(), b.sollKw(), b.fuellstandPct(),
                         b.vollInMin(), b.motorSteht(), b.verlustKwh(), b.zahlen().druckMbar(),
                         b.zahlen().fackelStunden(), b.zahlen().methanPct(), b.zahlen().sauerstoffPct(),
                         b.zahlen().h2sPpm(), b.zahlen().h2sGrenzePpm(), b.zahlen().gruende()))

@@ -191,6 +191,7 @@ import '../components/KomponenteAssistent.css';
 import '../components/DatenquelleAnlegen.css';
 import { AUFBAU_REITER } from '../ebenenNav';
 import { BiogasAbschnitt } from '../components/BiogasAbschnitt';
+import { BiogasFormular } from '../components/BiogasFormular';
 import { einheitZeilen } from '../anlagensteuerung';
 import { einheitHref } from '../erzeugungseinheit';
 import { useBiogasLage } from '../useBiogasLage';
@@ -1705,6 +1706,9 @@ function GeraetSeiteKern({
                 motoren={einheitZeilen(anlagensteuerung, anlagensteuerungWerte, asStand.netzVermarktung, new Date(now))}
                 motorHref={(teNr) => einheitHref(site.id, geraeteRef, anlagensteuerung.entity_id, teNr)}
                 jetzt={now}
+                bearbeiten={rollen.darf('geraet.einrichten', site.id)
+                  ? <BiogasFormular lage={biogas.lage} geraetId={anlagensteuerung.geraet_id} beiGespeichert={() => setReloadKey((k) => k + 1)} />
+                  : undefined}
               />
             ),
           }

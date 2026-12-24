@@ -90,10 +90,12 @@ Am achten Tag gelten die Rollen ab Werk; der Wechsel steht als `bis` und `ab` in
 `biogas_befund` gehört dem Mandanten (Rechte für die App-Rolle, RLS und `FORCE ROW LEVEL SECURITY`).
 Je Anlage, Art und Einheit gibt es höchstens einen offenen Befund.
 Die Zahlen zu Druck, Fackel und Gas (`druck_mbar`, `fackel_stunden`, `methan_pct`, `sauerstoff_pct`, `h2s_ppm`, `h2s_grenze_ppm`) sind `NULL`, wo die Art sie nicht trägt oder der Wert unbekannt ist - nie 0.
-`GET /api/v1/sites/{siteId}/biogas-befunde` liefert die aktuellen Befunde für die Kachel Motoren im Cockpit; eine fremde Anlage ist 404.
+`GET /api/v1/sites/{siteId}/biogas-befunde` liefert die aktuellen Befunde (je Befund auch `einheitNr`, die TE-Nummer des Motors, `null` bei Befunden der ganzen Anlage) für die Kachel Motoren im Cockpit; eine fremde Anlage ist 404.
 Die Dienste werten nur die erste Anlagensteuerung mit einem BHKW-Motor aus.
 
 ## Biogas-Lage für das Portal
+
+Namen und Grenze trägt das Portal an zwei Stellen ein, beide über dieselbe Route `PUT /api/v1/geraete/{id}/anlagensteuerung/biogas`: im Schritt Biogas des Assistenten und im Abschnitt Biogas der Anlagensteuerung (jede bestehende Anlage, nur mit dem Recht `geraet.einrichten`).
 
 `GET /api/v1/sites/{siteId}/biogas` liefert die Werte des Biogas-Bilds für die Kacheln „Gas und Behälter“ und „Motoren“, den Abschnitt Biogas der Anlagensteuerung und die Motorwerte (`BiogasLageDienst`).
 Jeder Wert trägt `wert`, `gemessenAm` und `aktuell`; unbekannt ist `wert: null`, nie 0, und ein Wert älter als 180 s oder als zwei Takte seines Felds (je nachdem, was länger ist; die 300-s-Felder also 600 s) ist nicht `aktuell`.

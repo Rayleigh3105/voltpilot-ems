@@ -79,4 +79,18 @@ describe('BiogasSchritt', () => {
     expect(screen.queryByRole('button', { name: 'Biogas speichern' })).toBeNull();
     expect(einrichten).not.toHaveBeenCalled();
   });
+
+  it('lässt den Dialog nach einem Speicherfehler beim nächsten Druck zugehen, statt ihn für immer zu sperren', async () => {
+    vi.spyOn(biogasLageApi, 'lage').mockResolvedValue(BILD);
+    const einrichten = vi.spyOn(biogasLageApi, 'einrichten').mockRejectedValue(new Error('Server nicht erreichbar'));
+    const verlassen: { current: (() => Promise<boolean>) | null } = { current: null };
+    render(<BiogasSchritt siteId="s1" geraetId="g1" beimVerlassen={verlassen} />);
+    await screen.findByText('Gasanalyse');
+    fireEvent.change(screen.getByLabelText('Behälter 1'), { target: { value: 'Fermenter Nord' } });
+    await waitFor(() => expect(verlassen.current).not.toBeNull());
+    expect(await verlassen.current!(), 'erster Druck: Eingabe ist nicht gespeichert, der Fehler steht da').toBe(false);
+    await screen.findByText('Server nicht erreichbar');
+    expect(await verlassen.current!(), 'zweiter Druck: der Fehler ist gesehen').toBe(true);
+    expect(einrichten).toHaveBeenCalledTimes(1);
+  });
 });

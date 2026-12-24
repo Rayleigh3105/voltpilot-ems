@@ -521,7 +521,7 @@ if (frage.get('biogas') === '1') {
   });
   Object.assign(biogasBefundApi, {
     befunde: async () => ({ befunde: [
-      befund('motor_steht', { einheitName: 'Motor 1', sollKw: 80, fuellstandPct: 90, verlustKwh: 29 }),
+      befund('motor_steht', { einheitName: 'MAN E0836LE', einheitNr: 1, sollKw: 80, fuellstandPct: 90, verlustKwh: 29 }),
       befund('gasspeicher_voll', { fuellstandPct: 90, vollInMin: 40, motorSteht: true }),
     ] }),
   });
