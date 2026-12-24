@@ -419,6 +419,7 @@ class UeberwachungsServiceTest {
 
         verify(repo).seedAbWerk(eq(ANLAGE), any(), eq(katalog.eintrag("biogas.motor_steht")), eq(probewoche));
         verify(repo).seedAbWerk(eq(ANLAGE), any(), eq(katalog.eintrag("biogas.sammelstoerung")), eq(probewoche));
+        verify(repo).seedAbWerk(eq(ANLAGE), any(), eq(katalog.eintrag("geraet.motorsteuerung_meldet_stoerung")), eq(null));
         verify(repo).seedAbWerk(eq(ANLAGE), any(), eq(katalog.eintrag("box.erreichbar")), eq(null));
     }
 

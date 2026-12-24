@@ -429,6 +429,7 @@ public class UeberwachungsService {
                 case "box_erreichbar" -> repo.anlagenMitAngenommenerBox();
                 case "datenquelle_status" -> repo.anlagenMitDatenquelle();
                 case "wallbox_meldet_sich_nicht", "ziel_wird_knapp" -> repo.anlagenMitLadepunkt();
+                case "motor_stoerung" -> biogasBefundLeser == null ? List.of() : biogasBefundLeser.anlagenMitBhkw();
                 case "stoerung" -> "geraet_meldet".equals(eintrag.leser().art())
                         ? (geraeteMeldetLeser == null ? List.of() : geraeteMeldetLeser.anlagenMitGeraetemeldung())
                         : repo.anlagenMitScharferLogik();

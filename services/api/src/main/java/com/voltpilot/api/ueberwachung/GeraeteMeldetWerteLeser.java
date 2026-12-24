@@ -45,7 +45,7 @@ public class GeraeteMeldetWerteLeser implements WerteLeser {
 
     /** Grundlage der Aussaat von {@code geraet.meldet_stoerung}: Anlagen mit einem Wechselrichter, den die Karte kennt. */
     List<UUID> anlagenMitGeraetemeldung() {
-        // Nur Wechselrichter: die Motorsteuerung hat ihre eigene Aussaat im Biogas-Befund.
+        // Nur Wechselrichter: die Motorsteuerung hat eine eigene Wertart, gesät in UeberwachungsService.aussaat an Anlagen mit BHKW-Motor.
         Set<String> ohneMotor = familien();
         ohneMotor.remove(GeraeteMeldungenRepository.MOTOR_FAMILIE);
         return komponenten.anlagenMitKomponente(ohneMotor);

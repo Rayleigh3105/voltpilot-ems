@@ -1194,6 +1194,14 @@
       "bedingungen": [
         "zustand"
       ],
+      "vorschlag": {
+        "dauer_s": 900,
+        "erholen_s": 600,
+        "schwere": "warnung",
+        "ziel": [
+          "stoerung"
+        ]
+      },
       "zustandsworte": {
         "in_ordnung": "meldet keine Störung",
         "stoerung": "meldet eine Störung"
