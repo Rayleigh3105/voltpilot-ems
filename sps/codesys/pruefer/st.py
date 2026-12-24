@@ -6,8 +6,15 @@ Ein Baustein darf am Dateiende ohne END_FUNCTION / END_FUNCTION_BLOCK / END_PROG
 Text im Editor von CODESYS und in jeder Datei der Bibliothek "VoltPilot Erzeuger" (voltpilot-sps, je Datei
 ein Objekt), aus der der Koppelbild-Baustein kommt (voltpilot-erzeuger/, erzeuger_kopie.py).
 
+Fuer das Biogas-Bild der Bibliothek "VoltPilot Erzeuger" (FB_VP_BiogasBild, F_VP_TextIn16, GVL_VP_BiogasKonst)
+kennt er dazu, wie der Interpreter in voltpilot-sps (werkzeuge/st_interpreter.py): WHILE; Pragmas {attribute ...}
+werden ueberlesen (plcopen.py nimmt sie aus dem Text der Liste); Feldgrenzen aus Konstanten wie
+ARRAY[0..GVL_VP_BiogasKonst.BILD_WOERTER - 1], ausgewertet, sobald der Typ gebraucht wird; POINTER TO BYTE auf einen
+STRING, so weit F_VP_TextIn16 ihn braucht: ADR(s), p^ lesen, p := p + 1 (hinter dem Ende des Textes liest er 0; in
+CODESYS stuende dort, was vorher im Speicher war - F_VP_TextIn16 liest dort nie).
+
 Er ersetzt weder den Uebersetzer von CODESYS noch das Geraet: er kennt keine Typpruefung ueber
-das hinaus, was beim Speichern ins Ziel faellt, keine Zeiger, keine Methoden, keine Aufgaben.
+das hinaus, was beim Speichern ins Ziel faellt, keine anderen Zeiger, keine Methoden, keine Aufgaben.
 Was er pruefen soll, ist die Rechnung: welche Woerter der Baustein aus welchen Werten macht.
 Zahlen rechnet er wie CODESYS beim Speichern: ein Ergebnis wird auf den Typ des Ziels
 abgeschnitten (Zweierkomplement, kein Saettigen), Umwandlungen X_TO_Y behalten das Bitmuster.
@@ -28,7 +35,7 @@ KEYWORDS = {
     "TYPE", "END_TYPE", "STRUCT", "END_STRUCT", "ARRAY", "OF", "STRING",
     "FUNCTION", "END_FUNCTION", "FUNCTION_BLOCK", "END_FUNCTION_BLOCK", "PROGRAM", "END_PROGRAM",
     "VAR", "VAR_INPUT", "VAR_OUTPUT", "VAR_IN_OUT", "VAR_GLOBAL", "VAR_TEMP", "END_VAR", "CONSTANT",
-    "IF", "THEN", "ELSIF", "ELSE", "END_IF", "FOR", "TO", "BY", "DO", "END_FOR", "RETURN",
+    "IF", "THEN", "ELSIF", "ELSE", "END_IF", "FOR", "TO", "BY", "DO", "END_FOR", "WHILE", "END_WHILE", "RETURN",
     "AND", "OR", "XOR", "NOT", "MOD", "TRUE", "FALSE",
 }
 
@@ -36,13 +43,14 @@ _TOKEN = re.compile(r"""
     (?P<ws>\s+)
   | (?P<blockcomment>\(\*.*?\*\))
   | (?P<linecomment>//[^\n]*)
+  | (?P<pragma>\{[^}]*\})
   | (?P<time>(?:T|TIME)\#[0-9A-Za-z_.]+)
   | (?P<typed>[A-Za-z_][A-Za-z0-9_]*\#[0-9A-Fa-f_]+(?:\#[0-9A-Fa-f_]+)?)
   | (?P<based>(?:2|8|16)\#[0-9A-Fa-f_]+)
   | (?P<number>[0-9][0-9_]*)
   | (?P<string>'(?:\$.|[^'$])*')
   | (?P<ident>[A-Za-z_][A-Za-z0-9_]*)
-  | (?P<op>:=|=>|<>|<=|>=|\.\.|[-+*/=<>()\[\],;:.])
+  | (?P<op>:=|=>|<>|<=|>=|\.\.|[-+*/=<>()\[\],;:.^])
 """, re.VERBOSE | re.DOTALL)
 
 
@@ -77,7 +85,7 @@ def lexer(text: str) -> list[Tok]:
             raise StFehler(f"Zeile {line}: unbekanntes Zeichen {text[pos]!r}")
         kind = m.lastgroup
         wert = m.group()
-        if kind not in ("ws", "blockcomment", "linecomment"):
+        if kind not in ("ws", "blockcomment", "linecomment", "pragma"):
             if kind == "ident" and wert.upper() in KEYWORDS:
                 kind, wert = "kw", wert.upper()
             toks.append(Tok(kind, wert, line, pos, m.end()))
@@ -131,11 +139,11 @@ BREITE = {
 
 @dataclass
 class Typ:
-    art: str                      # elem, string, array, struct, fb
+    art: str                      # elem, string, array, struct, fb, zeiger
     name: str = ""
     laenge: int = 80              # string
-    lo: int = 0                   # array
-    hi: int = 0
+    lo: object = 0                # array: eine Zahl oder ("grenze", Ausdruck, Quelltext), bis Projekt.aufloesen
+    hi: object = 0
     element: "Typ | None" = None
     felder: list = field(default_factory=list)  # struct: [(name, Typ, init-Ausdruck)]
     quelltext: str = ""                         # wie der Typ im Quelltext steht (Strukturglied)
@@ -164,6 +172,10 @@ def schneide(typ: Typ, wert):
         if 0 in wert:
             wert = wert[: wert.index(0)]
         return wert[: typ.laenge]
+    if typ.art == "zeiger":
+        if wert is not None and not isinstance(wert, Zeiger):
+            raise StFehler(f"Zeiger erwartet, nicht {wert!r}")
+        return wert
     return wert
 
 
@@ -199,6 +211,9 @@ class Parser:
         self.text = text
         self.reihenfolge: list[tuple[str, str]] = []   # (art, name) in der Reihenfolge der Datei
         self.typ_docs: dict[str, str] = {}
+        # Kopf der globalen Liste: der Lexer ueberliest Pragmas, plcopen.py braucht {attribute ...} und CONSTANT
+        self.gvl_attribute: list[tuple[str, str]] = []
+        self.gvl_konstant = False
 
     def doc_vor(self, tok: Tok) -> str:
         """Der Kommentar zwischen dem vorigen Token und tok - die Beschreibung einer Deklaration."""
@@ -241,11 +256,14 @@ class Parser:
                 laenge = _zahl(self.nimm(kind="number").text)
                 self.nimm(")")
             return Typ("string", "STRING", laenge=laenge)
+        if self.optional("POINTER"):
+            self.nimm("TO")
+            return Typ("zeiger", element=self.typ())
         if self.optional("ARRAY"):
             self.nimm("[")
-            lo = self.vorzeichenzahl()
+            lo = self.grenze()
             self.nimm("..")
-            hi = self.vorzeichenzahl()
+            hi = self.grenze()
             self.nimm("]")
             self.nimm("OF")
             return Typ("array", lo=lo, hi=hi, element=self.typ())
@@ -254,10 +272,15 @@ class Parser:
             return Typ("elem", name.upper())
         return Typ("ref", name)
 
-    def vorzeichenzahl(self) -> int:
-        neg = self.optional("-")
-        n = _zahl(self.nimm().text)
-        return -n if neg else n
+    def grenze(self):
+        """Feldgrenze: eine Zahl gleich, ein Ausdruck aus Konstanten erst, wenn der Typ gebraucht wird."""
+        von = self.peek().pos
+        knoten = self.ausdruck()
+        if knoten[0] == "zahl":
+            return knoten[1]
+        if knoten[0] == "neg" and knoten[1][0] == "zahl":
+            return -knoten[1][1]
+        return ("grenze", knoten, self.text[von:self.t[self.i - 1].ende])
 
     def varblock(self) -> list[Var]:
         klasse = self.nimm().text
@@ -319,6 +342,10 @@ class Parser:
                     self.optional(";")
                 self.nimm("END_TYPE")
             elif self.ist("VAR_GLOBAL"):
+                vorher = self.t[self.i - 1].ende if self.i > 0 else 0
+                self.gvl_attribute += re.findall(r"\{attribute\s+'([^']+)'(?:\s*:=\s*'([^']*)')?\s*\}",
+                                                 self.text[vorher:self.peek().pos])
+                self.gvl_konstant = self.peek(1).text.upper() == "CONSTANT"
                 globale += self.varblock()
             elif self.ist("FUNCTION", "FUNCTION_BLOCK", "PROGRAM"):
                 doc = self.doc_vor(self.peek())
@@ -382,6 +409,13 @@ class Parser:
             self.nimm("END_FOR")
             self.optional(";")
             return ("for", var, von, bis, schritt, rumpf, tok.line)
+        if self.optional("WHILE"):
+            bed = self.ausdruck()
+            self.nimm("DO")
+            rumpf = self.anweisungen({"END_WHILE"})
+            self.nimm("END_WHILE")
+            self.optional(";")
+            return ("while", bed, rumpf, tok.line)
         if self.optional("RETURN"):
             self.nimm(";")
             return ("return", tok.line)
@@ -446,6 +480,8 @@ class Parser:
                 index = self.ausdruck()
                 self.nimm("]")
                 knoten = ("index", knoten, index)
+            elif self.optional("^"):
+                knoten = ("inhalt", knoten)
             elif self.ist("(") and knoten[0] in ("name", "feld"):
                 self.nimm("(")
                 args = []
@@ -489,6 +525,28 @@ class Feld:
         return index - self.typ.lo
 
 
+class Zeiger:
+    """Ein Zeiger aus ADR() auf einen STRING: wo der Text steht und wie viele Bytes er weitergerueckt ist."""
+
+    def __init__(self, beh, schl, typ: Typ, versatz: int = 0):
+        if typ is None or typ.art != "string":
+            raise StFehler("ADR nur auf einen STRING")
+        self.beh, self.schl, self.typ, self.versatz = beh, schl, typ, versatz
+
+    def __add__(self, n):
+        if isinstance(n, bool) or not isinstance(n, int):
+            raise StFehler(f"Zeiger + {n!r}")
+        return Zeiger(self.beh, self.schl, self.typ, self.versatz + n)
+
+    __radd__ = __add__
+
+    def lesen(self) -> int:
+        if not 0 <= self.versatz <= self.typ.laenge:
+            raise StFehler(f"Zeiger ausserhalb von STRING({self.typ.laenge}): Byte {self.versatz}")
+        text = self.beh.werte[self.schl] if isinstance(self.beh, Feld) else self.beh[self.schl]
+        return text[self.versatz] if self.versatz < len(text) else 0
+
+
 class Projekt:
     """Bibliothek, globale Variablen und Programme - geladen aus .st-Dateien."""
 
@@ -496,12 +554,16 @@ class Projekt:
         self.typen: dict[str, Typ] = {}
         self.pous: dict[str, Pou] = {}
         self.globale: dict[str, dict] = {}   # Name der Liste -> Variablen
+        self.nur_qualifiziert: set[str] = set()   # {attribute 'qualified_only'}: nur als Liste.Name erreichbar
         self.global_typen: dict[str, dict] = {}
         self.uhr_ms = 0
         self.instanzen: dict[str, FbInstanz] = {}
         self.dateien: list = []   # (Pfad, Parser, Typen, POUs, Globale) je geladener Datei
+        # Feldgrenzen aus Konstanten werden einmal gerechnet, nicht bei jedem Zugriff auf ein Element
+        self._aufgeloest: dict = {}   # id(Typ) -> (Typ, aufgeloester Typ)
 
     def lade(self, pfad: Path):
+        self._aufgeloest.clear()
         text = pfad.read_text(encoding="utf-8")
         parser = Parser(lexer(text), pfad.name, text)
         typen, pous, globale = parser.datei()
@@ -510,11 +572,23 @@ class Projekt:
         self.pous.update(pous)
         if globale:
             liste = pfad.stem
+            if ("qualified_only", "") in parser.gvl_attribute:
+                self.nur_qualifiziert.add(liste)
             self.global_typen[liste] = {v.name: v.typ for v in globale}
             self.globale[liste] = {v.name: self.anfang(v.typ, v.init, {}) for v in globale}
 
     # --- Typen und Anfangswerte
     def aufloesen(self, typ: Typ) -> Typ:
+        if typ.art not in ("ref", "array", "zeiger"):
+            return typ
+        fertig = self._aufgeloest.get(id(typ))
+        if fertig is not None and fertig[0] is typ:
+            return fertig[1]
+        erg = self._aufloesen(typ)
+        self._aufgeloest[id(typ)] = (typ, erg)
+        return erg
+
+    def _aufloesen(self, typ: Typ) -> Typ:
         while typ.art == "ref":
             if typ.name in self.typen:
                 typ = self.typen[typ.name]
@@ -523,8 +597,18 @@ class Projekt:
             else:
                 raise StFehler(f"unbekannter Typ {typ.name}")
         if typ.art == "array":
-            return Typ("array", lo=typ.lo, hi=typ.hi, element=self.aufloesen(typ.element))
+            return Typ("array", lo=self.grenze(typ.lo), hi=self.grenze(typ.hi), element=self.aufloesen(typ.element))
+        if typ.art == "zeiger":
+            return Typ("zeiger", element=self.aufloesen(typ.element))
         return typ
+
+    def grenze(self, g) -> int:
+        if isinstance(g, int):
+            return g
+        wert = self.wert(g[1], {})
+        if isinstance(wert, bool) or not isinstance(wert, int):
+            raise StFehler(f"Feldgrenze {g[2]} ist keine ganze Zahl: {wert!r}")
+        return wert
 
     def anfang(self, typ: Typ, init, env: dict):
         typ = self.aufloesen(typ)
@@ -540,6 +624,8 @@ class Projekt:
             return {n: self.anfang(t, i, env) for n, t, i in typ.felder}
         if typ.art == "fb":
             return self.neue_instanz(self.pous[typ.name])
+        if typ.art == "zeiger":
+            return None
         raise StFehler(f"kein Anfangswert fuer {typ}")
 
     def neue_instanz(self, pou: Pou) -> FbInstanz:
@@ -581,6 +667,8 @@ class Projekt:
                     raise
                 raise StFehler(f"{pou.quelle} Zeile {a[-1]}: {e}") from None
 
+    WHILE_HOECHSTENS = 1_000_000   # eine Schleife, die nicht endet, ist ein Fehler, kein Haenger des Pruefers
+
     def anweisung(self, a, pou: Pou, env: dict):
         art = a[0]
         if art == "zuweisung":
@@ -603,6 +691,13 @@ class Projekt:
             while (env[var] <= ende) if s > 0 else (env[var] >= ende):
                 self.block(rumpf, pou, env)
                 env[var] = schneide(typ, env[var] + s)
+        elif art == "while":
+            runden = 0
+            while self.wahr(self.wert(a[1], env, pou)):
+                runden += 1
+                if runden > self.WHILE_HOECHSTENS:
+                    raise StFehler(f"WHILE nach {self.WHILE_HOECHSTENS} Runden nicht zu Ende")
+                self.block(a[2], pou, env)
         elif art == "return":
             raise Ruecksprung()
 
@@ -621,7 +716,7 @@ class Projekt:
             if name in env:
                 return env, name, self.typ_von(pou, name)
             for liste, werte in self.globale.items():
-                if name in werte:
+                if name in werte and liste not in self.nur_qualifiziert:
                     return werte, name, self.aufloesen(self.global_typen[liste][name])
             raise StFehler(f"unbekannter Name {name}")
         if art == "feld":
@@ -676,6 +771,11 @@ class Projekt:
                 return basis[index] if 0 <= index < len(basis) else 0
             beh, schl, _ = self.ort(knoten, env, pou)
             return beh.werte[schl]
+        if art == "inhalt":
+            zeiger = self.wert(knoten[1], env, pou)
+            if not isinstance(zeiger, Zeiger):
+                raise StFehler("^ auf etwas, das kein Zeiger ist (oder ein Zeiger auf 0)")
+            return zeiger.lesen()
         if art == "not":
             return not self.wahr(self.wert(knoten[1], env, pou))
         if art == "neg":
@@ -760,6 +860,9 @@ class Projekt:
             if isinstance(w, bool):
                 w = int(w)
             return (schneide(Typ("elem", m.group(2)), w),)
+        if n == "ADR":
+            ((_, ziel),) = args
+            return (Zeiger(*self.ort(ziel, env, pou)),)
         if n == "SHL":
             a, b = werte()
             return (a << b,)

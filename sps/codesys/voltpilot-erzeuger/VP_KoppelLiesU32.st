@@ -1,5 +1,5 @@
 (* =====================================================================
-   VoltPilot-Bibliothek „Erzeuger“ · Fassung 1.1 · Bibliotheksstand 2612
+   VoltPilot-Bibliothek „Erzeuger“ · Fassung 1.1 · Bibliotheksstand 2615
    Vertrag „VoltPilot-Koppelbild“ 1.1 · Wunsch 0x0100/0x0101, Quittung 0x0100
    Quelle der Wahrheit: voltpilot-ems docs/contracts/v2/koppelbild.md
    und koppelbild-vectors.json (Kopie: registerbild/).

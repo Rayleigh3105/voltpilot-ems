@@ -152,7 +152,7 @@ löscht dann das Gültigkeitsbit und schreibt das Typ-Maximum - nie 0, nie einen
       <dataType name="T_VP_KoppelWunsch">
         <baseType><array><dimension lower="0" upper="63"/><baseType><WORD/></baseType></array></baseType>
         <documentation><xhtml xmlns="http://www.w3.org/1999/xhtml"> =====================================================================
-   VoltPilot-Bibliothek „Erzeuger“ · Fassung 1.1 · Bibliotheksstand 2612
+   VoltPilot-Bibliothek „Erzeuger“ · Fassung 1.1 · Bibliotheksstand 2615
    Vertrag „VoltPilot-Koppelbild“ 1.1 · Wunsch 0x0100/0x0101, Quittung 0x0100
    Quelle der Wahrheit: voltpilot-ems docs/contracts/v2/koppelbild.md
    und koppelbild-vectors.json (Kopie: registerbild/).
@@ -171,7 +171,7 @@ löscht dann das Gültigkeitsbit und schreibt das Typ-Maximum - nie 0, nie einen
       <dataType name="T_VP_KoppelQuittung">
         <baseType><array><dimension lower="0" upper="115"/><baseType><WORD/></baseType></array></baseType>
         <documentation><xhtml xmlns="http://www.w3.org/1999/xhtml"> =====================================================================
-   VoltPilot-Bibliothek „Erzeuger“ · Fassung 1.1 · Bibliotheksstand 2612
+   VoltPilot-Bibliothek „Erzeuger“ · Fassung 1.1 · Bibliotheksstand 2615
    Vertrag „VoltPilot-Koppelbild“ 1.1 · Wunsch 0x0100/0x0101, Quittung 0x0100
    Quelle der Wahrheit: voltpilot-ems docs/contracts/v2/koppelbild.md
    und koppelbild-vectors.json (Kopie: registerbild/).
@@ -202,7 +202,7 @@ löscht dann das Gültigkeitsbit und schreibt das Typ-Maximum - nie 0, nie einen
           <variable name="xGrundSonstiger"><type><BOOL/></type></variable>
         </struct></baseType>
         <documentation><xhtml xmlns="http://www.w3.org/1999/xhtml"> =====================================================================
-   VoltPilot-Bibliothek „Erzeuger“ · Fassung 1.1 · Bibliotheksstand 2612
+   VoltPilot-Bibliothek „Erzeuger“ · Fassung 1.1 · Bibliotheksstand 2615
    Vertrag „VoltPilot-Koppelbild“ 1.1 · Wunsch 0x0100/0x0101, Quittung 0x0100
    Quelle der Wahrheit: voltpilot-ems docs/contracts/v2/koppelbild.md
    und koppelbild-vectors.json (Kopie: registerbild/).
@@ -231,7 +231,7 @@ löscht dann das Gültigkeitsbit und schreibt das Typ-Maximum - nie 0, nie einen
           <variable name="xUeberstimmt"><type><BOOL/></type></variable>
         </struct></baseType>
         <documentation><xhtml xmlns="http://www.w3.org/1999/xhtml"> =====================================================================
-   VoltPilot-Bibliothek „Erzeuger“ · Fassung 1.1 · Bibliotheksstand 2612
+   VoltPilot-Bibliothek „Erzeuger“ · Fassung 1.1 · Bibliotheksstand 2615
    Vertrag „VoltPilot-Koppelbild“ 1.1 · Wunsch 0x0100/0x0101, Quittung 0x0100
    Quelle der Wahrheit: voltpilot-ems docs/contracts/v2/koppelbild.md
    und koppelbild-vectors.json (Kopie: registerbild/).
@@ -255,7 +255,7 @@ löscht dann das Gültigkeitsbit und schreibt das Typ-Maximum - nie 0, nie einen
           <variable name="uiUrteil"><type><UINT/></type></variable>
         </struct></baseType>
         <documentation><xhtml xmlns="http://www.w3.org/1999/xhtml"> =====================================================================
-   VoltPilot-Bibliothek „Erzeuger“ · Fassung 1.1 · Bibliotheksstand 2612
+   VoltPilot-Bibliothek „Erzeuger“ · Fassung 1.1 · Bibliotheksstand 2615
    Vertrag „VoltPilot-Koppelbild“ 1.1 · Wunsch 0x0100/0x0101, Quittung 0x0100
    Quelle der Wahrheit: voltpilot-ems docs/contracts/v2/koppelbild.md
    und koppelbild-vectors.json (Kopie: registerbild/).
@@ -274,6 +274,159 @@ löscht dann das Gültigkeitsbit und schreibt das Typ-Maximum - nie 0, nie einen
      6 vertrag, meldet das Anlagenprogramm im Erzeuger-Bild quelle_p 2.
    =====================================================================
  Der zugelassene Wunsch eines Stellplatzes. Ohne xGilt fährt das Anlagenprogramm mit eigenen Werten.</xhtml></documentation>
+      </dataType>
+      <dataType name="ST_VP_BiogasGas">
+        <baseType><struct>
+          <variable name="analyse_gueltig"><type><BOOL/></type></variable>
+          <variable name="methan"><type><UINT/></type><initialValue><simpleValue value="16#FFFF"/></initialValue></variable>
+          <variable name="co2"><type><UINT/></type><initialValue><simpleValue value="16#FFFF"/></initialValue></variable>
+          <variable name="sauerstoff"><type><UINT/></type><initialValue><simpleValue value="16#FFFF"/></initialValue></variable>
+          <variable name="schwefelwasserstoff"><type><UINT/></type><initialValue><simpleValue value="16#FFFF"/></initialValue></variable>
+          <variable name="analyse_alter_s"><type><UINT/></type><initialValue><simpleValue value="16#FFFF"/></initialValue></variable>
+          <variable name="fackel_gueltig"><type><BOOL/></type></variable>
+          <variable name="fackel_an"><type><BOOL/></type></variable>
+          <variable name="fackel_stunden"><type><UDINT/></type><initialValue><simpleValue value="16#FFFFFFFF"/></initialValue></variable>
+          <variable name="fackel_starts"><type><UINT/></type><initialValue><simpleValue value="16#FFFF"/></initialValue></variable>
+          <variable name="gasmeldung_gueltig"><type><BOOL/></type></variable>
+          <variable name="ueberdruck"><type><BOOL/></type></variable>
+          <variable name="unterdruck"><type><BOOL/></type></variable>
+          <variable name="gaswarnung"><type><BOOL/></type></variable>
+          <variable name="druck_gueltig"><type><BOOL/></type></variable>
+          <variable name="speicherdruck"><type><INT/></type><initialValue><simpleValue value="16#7FFF"/></initialValue></variable>
+        </struct></baseType>
+        <documentation><xhtml xmlns="http://www.w3.org/1999/xhtml"> =====================================================================
+   VoltPilot-Bibliothek „Erzeuger“ · Fassung 1.1 · Bibliotheksstand 2615
+   Vertrag „VoltPilot-Registerbild Biogas“ 1.0 · Bild 0x0100 (Register ab 3000)
+   Quelle der Wahrheit: voltpilot-ems docs/contracts/v2/biogas-bild.md
+   und biogas-bild-vectors.json (Kopie: registerbild/).
+
+   NICHT ÜBERSETZT. Kein CODESYS in diesem Repository; der ST-Text selbst läuft
+   im Interpreter werkzeuge/st_interpreter.py gegen die Vektoren des Vertrags
+   (werkzeuge/pruefe_biogasbild.py). Übersetzen: Captain (EZ-4).
+
+   ST_VP_BiogasGas: Gas, Fackel und Druck in den Einheiten des Bilds (§4).
+   Der Aufrufer rechnet in diese Einheiten um: Methan und CO2 in 0,1 %,
+   Sauerstoff in 0,01 %, Fackelstunden in 0,1 h, Druck in mbar. Ein Gültig-
+   Flag auf FALSE macht jeden gedeckten Wert im Bild zum Typ-Maximum
+   (unbekannt, nie 0). Startwerte: Typ-Maximum, Flags FALSE, Zähler 0.
+   =====================================================================</xhtml></documentation>
+      </dataType>
+      <dataType name="ST_VP_BiogasBehaelter">
+        <baseType><struct>
+          <variable name="art"><type><UINT/></type><initialValue><simpleValue value="16#FFFF"/></initialValue></variable>
+          <variable name="werte_gueltig"><type><BOOL/></type></variable>
+          <variable name="sollwert_gueltig"><type><BOOL/></type></variable>
+          <variable name="stoerung"><type><BOOL/></type></variable>
+          <variable name="temperatur"><type><INT/></type><initialValue><simpleValue value="16#7FFF"/></initialValue></variable>
+          <variable name="soll_temperatur"><type><INT/></type><initialValue><simpleValue value="16#7FFF"/></initialValue></variable>
+          <variable name="fuellstand"><type><UINT/></type><initialValue><simpleValue value="16#FFFF"/></initialValue></variable>
+          <variable name="volumen"><type><UINT/></type><initialValue><simpleValue value="16#FFFF"/></initialValue></variable>
+          <variable name="name"><type><string length="32"/></type></variable>
+        </struct></baseType>
+        <documentation><xhtml xmlns="http://www.w3.org/1999/xhtml"> =====================================================================
+   VoltPilot-Bibliothek „Erzeuger“ · Fassung 1.1 · Bibliotheksstand 2615
+   Vertrag „VoltPilot-Registerbild Biogas“ 1.0 · Bild 0x0100 (Register ab 3000)
+   Quelle der Wahrheit: voltpilot-ems docs/contracts/v2/biogas-bild.md
+   und biogas-bild-vectors.json (Kopie: registerbild/).
+
+   NICHT ÜBERSETZT. Kein CODESYS in diesem Repository; der ST-Text selbst läuft
+   im Interpreter werkzeuge/st_interpreter.py gegen die Vektoren des Vertrags
+   (werkzeuge/pruefe_biogasbild.py). Übersetzen: Captain (EZ-4).
+
+   ST_VP_BiogasBehaelter: ein Behälter (§5). art und volumen gelten immer;
+   temperatur und fuellstand deckt werte_gueltig, soll_temperatur deckt
+   sollwert_gueltig. Ein Behälter ohne Soll lässt sollwert_gueltig FALSE.
+   =====================================================================</xhtml></documentation>
+      </dataType>
+      <dataType name="ST_VP_BiogasAntrieb">
+        <baseType><struct>
+          <variable name="art"><type><UINT/></type><initialValue><simpleValue value="16#FFFF"/></initialValue></variable>
+          <variable name="behaelter"><type><UINT/></type><initialValue><simpleValue value="16#FFFF"/></initialValue></variable>
+          <variable name="zustand_gueltig"><type><BOOL/></type></variable>
+          <variable name="strom_gueltig"><type><BOOL/></type></variable>
+          <variable name="zustand"><type><UINT/></type><initialValue><simpleValue value="16#FFFF"/></initialValue></variable>
+          <variable name="strom"><type><UINT/></type><initialValue><simpleValue value="16#FFFF"/></initialValue></variable>
+          <variable name="laufzeit_heute"><type><UINT/></type><initialValue><simpleValue value="16#FFFF"/></initialValue></variable>
+          <variable name="name"><type><string length="32"/></type></variable>
+        </struct></baseType>
+        <documentation><xhtml xmlns="http://www.w3.org/1999/xhtml"> =====================================================================
+   VoltPilot-Bibliothek „Erzeuger“ · Fassung 1.1 · Bibliotheksstand 2615
+   Vertrag „VoltPilot-Registerbild Biogas“ 1.0 · Bild 0x0100 (Register ab 3000)
+   Quelle der Wahrheit: voltpilot-ems docs/contracts/v2/biogas-bild.md
+   und biogas-bild-vectors.json (Kopie: registerbild/).
+
+   NICHT ÜBERSETZT. Kein CODESYS in diesem Repository; der ST-Text selbst läuft
+   im Interpreter werkzeuge/st_interpreter.py gegen die Vektoren des Vertrags
+   (werkzeuge/pruefe_biogasbild.py). Übersetzen: Captain (EZ-4).
+
+   ST_VP_BiogasAntrieb: ein Antrieb, Rührwerk, Pumpe, Gasgebläse oder Eintrag
+   (§6). Das Bild liest nur Zustand und Strom; schalten tut es nie.
+   behaelter ist 0 (keiner) oder 1 bis 8, der Behälter, in dem der Antrieb arbeitet.
+   =====================================================================</xhtml></documentation>
+      </dataType>
+      <dataType name="ST_VP_BiogasMotor">
+        <baseType><struct>
+          <variable name="einheit"><type><UINT/></type><initialValue><simpleValue value="16#FFFF"/></initialValue></variable>
+          <variable name="temperaturen_gueltig"><type><BOOL/></type></variable>
+          <variable name="zaehler_gueltig"><type><BOOL/></type></variable>
+          <variable name="wartung_gueltig"><type><BOOL/></type></variable>
+          <variable name="fehler_gueltig"><type><BOOL/></type></variable>
+          <variable name="kuehlwasser"><type><INT/></type><initialValue><simpleValue value="16#7FFF"/></initialValue></variable>
+          <variable name="abgas"><type><INT/></type><initialValue><simpleValue value="16#7FFF"/></initialValue></variable>
+          <variable name="oeldruck"><type><UINT/></type><initialValue><simpleValue value="16#FFFF"/></initialValue></variable>
+          <variable name="betriebsstunden"><type><UDINT/></type><initialValue><simpleValue value="16#FFFFFFFF"/></initialValue></variable>
+          <variable name="starts"><type><UDINT/></type><initialValue><simpleValue value="16#FFFFFFFF"/></initialValue></variable>
+          <variable name="energie"><type><UDINT/></type><initialValue><simpleValue value="16#FFFFFFFF"/></initialValue></variable>
+          <variable name="wartung"><type><INT/></type><initialValue><simpleValue value="16#7FFF"/></initialValue></variable>
+          <variable name="fehler1"><type><UINT/></type><initialValue><simpleValue value="16#FFFF"/></initialValue></variable>
+          <variable name="fehler2"><type><UINT/></type><initialValue><simpleValue value="16#FFFF"/></initialValue></variable>
+          <variable name="fehler3"><type><UINT/></type><initialValue><simpleValue value="16#FFFF"/></initialValue></variable>
+          <variable name="fehler4"><type><UINT/></type><initialValue><simpleValue value="16#FFFF"/></initialValue></variable>
+          <variable name="name"><type><string length="32"/></type></variable>
+        </struct></baseType>
+        <documentation><xhtml xmlns="http://www.w3.org/1999/xhtml"> =====================================================================
+   VoltPilot-Bibliothek „Erzeuger“ · Fassung 1.1 · Bibliotheksstand 2615
+   Vertrag „VoltPilot-Registerbild Biogas“ 1.0 · Bild 0x0100 (Register ab 3000)
+   Quelle der Wahrheit: voltpilot-ems docs/contracts/v2/biogas-bild.md
+   und biogas-bild-vectors.json (Kopie: registerbild/).
+
+   NICHT ÜBERSETZT. Kein CODESYS in diesem Repository; der ST-Text selbst läuft
+   im Interpreter werkzeuge/st_interpreter.py gegen die Vektoren des Vertrags
+   (werkzeuge/pruefe_biogasbild.py). Übersetzen: Captain (EZ-4).
+
+   ST_VP_BiogasMotor: die Werte eines Motors aus der Motorsteuerung (§7), zum
+   Beispiel easYgen über Modbus. Nur lesen: nichts davon geht an den Motor.
+   einheit ist die Nummer des Motors im Erzeuger-Bild (1 bis 10). Die Wartung
+   zählt Betriebsstunden bis zur nächsten Wartung, negativ = überfällig.
+   Fehlercode 0 heißt kein Fehler und ist mit fehler_gueltig ein Wert.
+   =====================================================================</xhtml></documentation>
+      </dataType>
+      <dataType name="ST_VP_BiogasBild">
+        <baseType><struct>
+          <variable name="gas"><type><derived name="ST_VP_BiogasGas"/></type></variable>
+          <variable name="anzahl_behaelter"><type><UINT/></type></variable>
+          <variable name="anzahl_antriebe"><type><UINT/></type></variable>
+          <variable name="anzahl_motoren"><type><UINT/></type></variable>
+          <variable name="behaelter"><type><array><dimension lower="1" upper="8"/><baseType><derived name="ST_VP_BiogasBehaelter"/></baseType></array></type></variable>
+          <variable name="antriebe"><type><array><dimension lower="1" upper="16"/><baseType><derived name="ST_VP_BiogasAntrieb"/></baseType></array></type></variable>
+          <variable name="motoren"><type><array><dimension lower="1" upper="4"/><baseType><derived name="ST_VP_BiogasMotor"/></baseType></array></type></variable>
+        </struct></baseType>
+        <documentation><xhtml xmlns="http://www.w3.org/1999/xhtml"> =====================================================================
+   VoltPilot-Bibliothek „Erzeuger“ · Fassung 1.1 · Bibliotheksstand 2615
+   Vertrag „VoltPilot-Registerbild Biogas“ 1.0 · Bild 0x0100 (Register ab 3000)
+   Quelle der Wahrheit: voltpilot-ems docs/contracts/v2/biogas-bild.md
+   und biogas-bild-vectors.json (Kopie: registerbild/).
+
+   NICHT ÜBERSETZT. Kein CODESYS in diesem Repository; der ST-Text selbst läuft
+   im Interpreter werkzeuge/st_interpreter.py gegen die Vektoren des Vertrags
+   (werkzeuge/pruefe_biogasbild.py). Übersetzen: Captain (EZ-4).
+
+   ST_VP_BiogasBild: alle Werte des Biogas-Bilds, wie das Anlagenprogramm sie
+   kennt. FB_VP_BiogasBild packt daraus die Wörter. Behälter, Antriebe und
+   Motoren zählen in Feldern ab 1 (wie die Schlüssel biogas.b[1] des Vertrags);
+   anzahl_… sagt, wie viele davon im Bild stehen. Mehr als der Vertrag
+   erlaubt (8, 16, 4) ist der Fehlerweg des Bausteins.
+   =====================================================================</xhtml></documentation>
       </dataType>
     </dataTypes>
     <pous>
@@ -783,7 +936,7 @@ TRUE = niederwertiges zuerst ("little"). Innerhalb eines Worts gilt die Modbus-B
           <body><ST><xhtml xmlns="http://www.w3.org/1999/xhtml">F_VP_Bit := SHL(BOOL_TO_WORD(xWert), iBit);
 </xhtml></ST></body>
           <documentation><xhtml xmlns="http://www.w3.org/1999/xhtml"> =====================================================================
-   VoltPilot-Bibliothek „Erzeuger“ · Fassung 1.1 · Bibliotheksstand 2612
+   VoltPilot-Bibliothek „Erzeuger“ · Fassung 1.1 · Bibliotheksstand 2615
    Vertrag „VoltPilot-Registerbild Erzeuger“ 1.0 · Bild 0x0100 (schlanke Fassung)
 
    NICHT ÜBERSETZT. Kein CODESYS in diesem Repository; geprüft über den
@@ -811,7 +964,7 @@ aQ[uiAdresse + 1] := UDINT_TO_WORD(udiWert AND 16#FFFF);
 VP_KoppelSetzeU32 := TRUE;
 </xhtml></ST></body>
           <documentation><xhtml xmlns="http://www.w3.org/1999/xhtml"> =====================================================================
-   VoltPilot-Bibliothek „Erzeuger“ · Fassung 1.1 · Bibliotheksstand 2612
+   VoltPilot-Bibliothek „Erzeuger“ · Fassung 1.1 · Bibliotheksstand 2615
    Vertrag „VoltPilot-Koppelbild“ 1.1 · Wunsch 0x0100/0x0101, Quittung 0x0100
    Quelle der Wahrheit: voltpilot-ems docs/contracts/v2/koppelbild.md
    und koppelbild-vectors.json (Kopie: registerbild/).
@@ -849,7 +1002,7 @@ END_IF
 VP_KoppelSetzeS32 := xBekannt;
 </xhtml></ST></body>
           <documentation><xhtml xmlns="http://www.w3.org/1999/xhtml"> =====================================================================
-   VoltPilot-Bibliothek „Erzeuger“ · Fassung 1.1 · Bibliotheksstand 2612
+   VoltPilot-Bibliothek „Erzeuger“ · Fassung 1.1 · Bibliotheksstand 2615
    Vertrag „VoltPilot-Koppelbild“ 1.1 · Wunsch 0x0100/0x0101, Quittung 0x0100
    Quelle der Wahrheit: voltpilot-ems docs/contracts/v2/koppelbild.md
    und koppelbild-vectors.json (Kopie: registerbild/).
@@ -877,7 +1030,7 @@ VP_KoppelSetzeS32 := xBekannt;
           <body><ST><xhtml xmlns="http://www.w3.org/1999/xhtml">VP_KoppelLiesU32 := SHL(WORD_TO_UDINT(aW[uiAdresse]), 16) OR WORD_TO_UDINT(aW[uiAdresse + 1]);
 </xhtml></ST></body>
           <documentation><xhtml xmlns="http://www.w3.org/1999/xhtml"> =====================================================================
-   VoltPilot-Bibliothek „Erzeuger“ · Fassung 1.1 · Bibliotheksstand 2612
+   VoltPilot-Bibliothek „Erzeuger“ · Fassung 1.1 · Bibliotheksstand 2615
    Vertrag „VoltPilot-Koppelbild“ 1.1 · Wunsch 0x0100/0x0101, Quittung 0x0100
    Quelle der Wahrheit: voltpilot-ems docs/contracts/v2/koppelbild.md
    und koppelbild-vectors.json (Kopie: registerbild/).
@@ -926,7 +1079,7 @@ END_FOR
 VP_KoppelCrcWort := wC;
 </xhtml></ST></body>
           <documentation><xhtml xmlns="http://www.w3.org/1999/xhtml"> =====================================================================
-   VoltPilot-Bibliothek „Erzeuger“ · Fassung 1.1 · Bibliotheksstand 2612
+   VoltPilot-Bibliothek „Erzeuger“ · Fassung 1.1 · Bibliotheksstand 2615
    Vertrag „VoltPilot-Koppelbild“ 1.1 · Wunsch 0x0100/0x0101, Quittung 0x0100
    Quelle der Wahrheit: voltpilot-ems docs/contracts/v2/koppelbild.md
    und koppelbild-vectors.json (Kopie: registerbild/).
@@ -962,7 +1115,7 @@ END_FOR
 VP_KoppelSiegelW := wC;
 </xhtml></ST></body>
           <documentation><xhtml xmlns="http://www.w3.org/1999/xhtml"> =====================================================================
-   VoltPilot-Bibliothek „Erzeuger“ · Fassung 1.1 · Bibliotheksstand 2612
+   VoltPilot-Bibliothek „Erzeuger“ · Fassung 1.1 · Bibliotheksstand 2615
    Vertrag „VoltPilot-Koppelbild“ 1.1 · Wunsch 0x0100/0x0101, Quittung 0x0100
    Quelle der Wahrheit: voltpilot-ems docs/contracts/v2/koppelbild.md
    und koppelbild-vectors.json (Kopie: registerbild/).
@@ -998,7 +1151,7 @@ END_FOR
 VP_KoppelSiegelQ := wC;
 </xhtml></ST></body>
           <documentation><xhtml xmlns="http://www.w3.org/1999/xhtml"> =====================================================================
-   VoltPilot-Bibliothek „Erzeuger“ · Fassung 1.1 · Bibliotheksstand 2612
+   VoltPilot-Bibliothek „Erzeuger“ · Fassung 1.1 · Bibliotheksstand 2615
    Vertrag „VoltPilot-Koppelbild“ 1.1 · Wunsch 0x0100/0x0101, Quittung 0x0100
    Quelle der Wahrheit: voltpilot-ems docs/contracts/v2/koppelbild.md
    und koppelbild-vectors.json (Kopie: registerbild/).
@@ -1255,7 +1408,7 @@ aQuittungRegister[5] := UINT_TO_WORD(uiAnzahl);
 aQuittungRegister[19] := VP_KoppelSiegelQ(aQ := aQuittungRegister);
 </xhtml></ST></body>
           <documentation><xhtml xmlns="http://www.w3.org/1999/xhtml"> =====================================================================
-   VoltPilot-Bibliothek „Erzeuger“ · Fassung 1.1 · Bibliotheksstand 2612
+   VoltPilot-Bibliothek „Erzeuger“ · Fassung 1.1 · Bibliotheksstand 2615
    Vertrag „VoltPilot-Koppelbild“ 1.1 · Wunsch 0x0100/0x0101, Quittung 0x0100
    Quelle der Wahrheit: voltpilot-ems docs/contracts/v2/koppelbild.md
    und koppelbild-vectors.json (Kopie: registerbild/).
@@ -1300,6 +1453,479 @@ Was der Baustein selbst hält:
   - Hand/Ort nimmt jedem Stellplatz die Bereitschaft; ohne Fernsteuerung gilt kein Wunsch.
 
 Was beim ersten Aufruf in den Halteregistern steht, ist kein Telegramm, nur der Vergleichsstand.</xhtml></documentation>
+        </pou>
+        <pou name="F_VP_WortHoch" pouType="function">
+          <interface>
+            <returnType><WORD/></returnType>
+            <inputVars>
+              <variable name="dwWert"><type><DWORD/></type></variable>
+            </inputVars>
+          </interface>
+          <body><ST><xhtml xmlns="http://www.w3.org/1999/xhtml">F_VP_WortHoch := DWORD_TO_WORD(SHR(dwWert, 16));
+</xhtml></ST></body>
+          <documentation><xhtml xmlns="http://www.w3.org/1999/xhtml"> =====================================================================
+   VoltPilot-Bibliothek „Erzeuger“ · Fassung 1.1 · Bibliotheksstand 2615
+   Vertrag „VoltPilot-Registerbild Erzeuger“ 1.0 · Bild 0x0100 (schlanke Fassung)
+
+   NICHT ÜBERSETZT. Kein CODESYS in diesem Repository; geprüft über den
+   Python-Zwilling werkzeuge/bild_zwilling.py, Funktion wort_hoch, gegen die
+   Vektoren (werkzeuge/pruefe_vektoren.py). Übersetzen: Captain (EZ-4).
+
+   F_VP_WortHoch: höherwertiges Wort eines 32-bit-Werts. Jeder 32-bit-Wert
+   steht im Bild höherwertiges Wort zuerst (Vertrag §1): Adresse a bekommt
+   F_VP_WortHoch, Adresse a + 1 F_VP_WortTief. Auch der Prüfwert der
+   Wortfolge geht hier durch (§1 Lesart 9) – packt diese Funktion falsch,
+   meldet der Leser „wortfolge_falsch“ (E5) statt falscher Zahlen.
+   UDINT: UDINT_TO_DWORD(x); DINT: F_VP_S32(x).
+   =====================================================================</xhtml></documentation>
+        </pou>
+        <pou name="F_VP_WortTief" pouType="function">
+          <interface>
+            <returnType><WORD/></returnType>
+            <inputVars>
+              <variable name="dwWert"><type><DWORD/></type></variable>
+            </inputVars>
+          </interface>
+          <body><ST><xhtml xmlns="http://www.w3.org/1999/xhtml">F_VP_WortTief := DWORD_TO_WORD(dwWert AND 16#0000FFFF);
+</xhtml></ST></body>
+          <documentation><xhtml xmlns="http://www.w3.org/1999/xhtml"> =====================================================================
+   VoltPilot-Bibliothek „Erzeuger“ · Fassung 1.1 · Bibliotheksstand 2615
+   Vertrag „VoltPilot-Registerbild Erzeuger“ 1.0 · Bild 0x0100 (schlanke Fassung)
+
+   NICHT ÜBERSETZT. Kein CODESYS in diesem Repository; geprüft über den
+   Python-Zwilling werkzeuge/bild_zwilling.py, Funktion wort_tief, gegen die
+   Vektoren (werkzeuge/pruefe_vektoren.py). Übersetzen: Captain (EZ-4).
+
+   F_VP_WortTief: niederwertiges Wort eines 32-bit-Werts; steht im Bild an
+   der zweiten Adresse (Vertrag §1). Gegenstück zu F_VP_WortHoch.
+   =====================================================================</xhtml></documentation>
+        </pou>
+        <pou name="F_VP_S16" pouType="function">
+          <interface>
+            <returnType><WORD/></returnType>
+            <inputVars>
+              <variable name="iWert"><type><INT/></type></variable>
+            </inputVars>
+          </interface>
+          <body><ST><xhtml xmlns="http://www.w3.org/1999/xhtml">F_VP_S16 := INT_TO_WORD(iWert);
+</xhtml></ST></body>
+          <documentation><xhtml xmlns="http://www.w3.org/1999/xhtml"> =====================================================================
+   VoltPilot-Bibliothek „Erzeuger“ · Fassung 1.1 · Bibliotheksstand 2615
+   Vertrag „VoltPilot-Registerbild Erzeuger“ 1.0 · Bild 0x0100 (schlanke Fassung)
+
+   NICHT ÜBERSETZT. Kein CODESYS in diesem Repository; geprüft über den
+   Python-Zwilling werkzeuge/bild_zwilling.py, Funktion s16, gegen die
+   Vektoren (werkzeuge/pruefe_vektoren.py). Übersetzen: Captain (EZ-4).
+
+   F_VP_S16: INT als Wort im Zweierkomplement (Vertrag §1, §7 Schritt 4):
+   −1 → 16#FFFF, −950 → 16#FC4A (n_cosphi in E1), 32767 → 16#7FFF (der
+   Ungültig-Wert eines S16-Felds). Das Bitmuster bleibt, nur der Typ wechselt.
+   =====================================================================</xhtml></documentation>
+        </pou>
+        <pou name="F_VP_UngueltigU16" pouType="function">
+          <interface>
+            <returnType><UINT/></returnType>
+            <inputVars>
+              <variable name="xGueltig"><type><BOOL/></type></variable>
+              <variable name="uiWert"><type><UINT/></type></variable>
+            </inputVars>
+          </interface>
+          <body><ST><xhtml xmlns="http://www.w3.org/1999/xhtml">IF xGueltig THEN
+    F_VP_UngueltigU16 := uiWert;
+ELSE
+    F_VP_UngueltigU16 := GVL_VP_Konst.U16_UNGUELTIG;
+END_IF
+</xhtml></ST></body>
+          <documentation><xhtml xmlns="http://www.w3.org/1999/xhtml"> =====================================================================
+   VoltPilot-Bibliothek „Erzeuger“ · Fassung 1.1 · Bibliotheksstand 2615
+   Vertrag „VoltPilot-Registerbild Erzeuger“ 1.0 · Bild 0x0100 (schlanke Fassung)
+
+   NICHT ÜBERSETZT. Kein CODESYS in diesem Repository; geprüft über den
+   Python-Zwilling werkzeuge/bild_zwilling.py, Funktion ungueltig_u16, gegen die
+   Vektoren (werkzeuge/pruefe_vektoren.py). Übersetzen: Captain (EZ-4).
+
+   F_VP_UngueltigU16: der Wert, wenn er gültig ist, sonst das Typ-Maximum
+   16#FFFF (Vertrag §1: ungültig ist nie 0). FB_VP_Bild nimmt sie für jeden
+   Wert, den ein Gültig-Bit deckt (§4): ist das Bit 0, steht im Wort das
+   Typ-Maximum, und der Leser liest es nicht.
+   =====================================================================</xhtml></documentation>
+        </pou>
+        <pou name="F_VP_UngueltigS16" pouType="function">
+          <interface>
+            <returnType><INT/></returnType>
+            <inputVars>
+              <variable name="xGueltig"><type><BOOL/></type></variable>
+              <variable name="iWert"><type><INT/></type></variable>
+            </inputVars>
+          </interface>
+          <body><ST><xhtml xmlns="http://www.w3.org/1999/xhtml">IF xGueltig THEN
+    F_VP_UngueltigS16 := iWert;
+ELSE
+    F_VP_UngueltigS16 := GVL_VP_Konst.S16_UNGUELTIG;
+END_IF
+</xhtml></ST></body>
+          <documentation><xhtml xmlns="http://www.w3.org/1999/xhtml"> =====================================================================
+   VoltPilot-Bibliothek „Erzeuger“ · Fassung 1.1 · Bibliotheksstand 2615
+   Vertrag „VoltPilot-Registerbild Erzeuger“ 1.0 · Bild 0x0100 (schlanke Fassung)
+
+   NICHT ÜBERSETZT. Kein CODESYS in diesem Repository; geprüft über den
+   Python-Zwilling werkzeuge/bild_zwilling.py, Funktion ungueltig_s16, gegen die
+   Vektoren (werkzeuge/pruefe_vektoren.py). Übersetzen: Captain (EZ-4).
+
+   F_VP_UngueltigS16: der Wert, wenn er gültig ist, sonst das Typ-Maximum
+   16#7FFF (Vertrag §1: ungültig ist nie 0). FB_VP_Bild nimmt sie für jeden
+   Wert, den ein Gültig-Bit deckt (§4): ist das Bit 0, steht im Wort das
+   Typ-Maximum, und der Leser liest es nicht.
+   =====================================================================</xhtml></documentation>
+        </pou>
+        <pou name="F_VP_UngueltigU32" pouType="function">
+          <interface>
+            <returnType><UDINT/></returnType>
+            <inputVars>
+              <variable name="xGueltig"><type><BOOL/></type></variable>
+              <variable name="udiWert"><type><UDINT/></type></variable>
+            </inputVars>
+          </interface>
+          <body><ST><xhtml xmlns="http://www.w3.org/1999/xhtml">IF xGueltig THEN
+    F_VP_UngueltigU32 := udiWert;
+ELSE
+    F_VP_UngueltigU32 := GVL_VP_Konst.U32_UNGUELTIG;
+END_IF
+</xhtml></ST></body>
+          <documentation><xhtml xmlns="http://www.w3.org/1999/xhtml"> =====================================================================
+   VoltPilot-Bibliothek „Erzeuger“ · Fassung 1.1 · Bibliotheksstand 2615
+   Vertrag „VoltPilot-Registerbild Erzeuger“ 1.0 · Bild 0x0100 (schlanke Fassung)
+
+   NICHT ÜBERSETZT. Kein CODESYS in diesem Repository; geprüft über den
+   Python-Zwilling werkzeuge/bild_zwilling.py, Funktion ungueltig_u32, gegen die
+   Vektoren (werkzeuge/pruefe_vektoren.py). Übersetzen: Captain (EZ-4).
+
+   F_VP_UngueltigU32: der Wert, wenn er gültig ist, sonst das Typ-Maximum
+   16#FFFFFFFF (Vertrag §1: ungültig ist nie 0). FB_VP_Bild nimmt sie für jeden
+   Wert, den ein Gültig-Bit deckt (§4): ist das Bit 0, steht im Wort das
+   Typ-Maximum, und der Leser liest es nicht.
+   =====================================================================</xhtml></documentation>
+        </pou>
+        <pou name="F_VP_TextIn16" pouType="function">
+          <interface>
+            <returnType><BOOL/></returnType>
+            <inputVars>
+              <variable name="sText"><type><string length="32"/></type></variable>
+            </inputVars>
+            <inOutVars>
+              <variable name="aText"><type><array><dimension lower="0" upper="15"/><baseType><WORD/></baseType></array></type></variable>
+            </inOutVars>
+            <localVars>
+              <variable name="p"><type><pointer><baseType><BYTE/></baseType></pointer></type></variable>
+              <variable name="j"><type><INT/></type></variable>
+              <variable name="bHi"><type><BYTE/></type></variable>
+              <variable name="bLo"><type><BYTE/></type></variable>
+              <variable name="xEnde"><type><BOOL/></type></variable>
+            </localVars>
+          </interface>
+          <body><ST><xhtml xmlns="http://www.w3.org/1999/xhtml">p := ADR(sText);
+xEnde := FALSE;
+FOR j := 0 TO 15 DO
+    IF (NOT xEnde) AND (p^ &lt;&gt; 0) THEN bHi := p^; p := p + 1; ELSE bHi := 0; xEnde := TRUE; END_IF
+    IF (NOT xEnde) AND (p^ &lt;&gt; 0) THEN bLo := p^; p := p + 1; ELSE bLo := 0; xEnde := TRUE; END_IF
+    aText[j] := SHL(BYTE_TO_WORD(bHi), 8) OR BYTE_TO_WORD(bLo);
+END_FOR
+F_VP_TextIn16 := TRUE;
+</xhtml></ST></body>
+          <documentation><xhtml xmlns="http://www.w3.org/1999/xhtml"> =====================================================================
+   VoltPilot-Bibliothek „Erzeuger“ · Fassung 1.1 · Bibliotheksstand 2615
+   Vertrag „VoltPilot-Registerbild Biogas“ 1.0 · Bild 0x0100 (Register ab 3000)
+   Quelle der Wahrheit: voltpilot-ems docs/contracts/v2/biogas-bild.md
+   und biogas-bild-vectors.json (Kopie: registerbild/).
+
+   NICHT ÜBERSETZT. Kein CODESYS in diesem Repository; der ST-Text selbst läuft
+   im Interpreter werkzeuge/st_interpreter.py gegen die Vektoren des Vertrags
+   (werkzeuge/pruefe_biogasbild.py). Übersetzen: Captain (EZ-4).
+
+   F_VP_TextIn16: einen Namen in 16 Wörter schreiben (Vertrag §9): 32 Zeichen,
+   1 Byte je Zeichen (CODESYS STRING = ISO 8859-1), erstes Zeichen im
+   höherwertigen Byte, nach dem ersten 0-Byte nur noch 0. Ein leerer Text gibt
+   16 Nullwörter = „kein Name“. Wie F_VP_TextInBild, nur auf ein eigenes
+   Feld von 16 Wörtern: das Biogas-Bild ist länger als das Erzeuger-Bild, ein
+   ARRAY als VAR_IN_OUT muss aber genau dieselbe Länge haben.
+   =====================================================================</xhtml></documentation>
+        </pou>
+        <pou name="FB_VP_BiogasBild" pouType="functionBlock">
+          <interface>
+            <inputVars>
+              <variable name="stBild"><type><derived name="ST_VP_BiogasBild"/></type></variable>
+              <variable name="xNamen"><type><BOOL/></type><initialValue><simpleValue value="TRUE"/></initialValue></variable>
+            </inputVars>
+            <outputVars>
+              <variable name="aBild"><type><array><dimension lower="0" upper="GVL_VP_BiogasKonst.BILD_WOERTER - 1"/><baseType><WORD/></baseType></array></type></variable>
+              <variable name="uiHerzschlag"><type><UINT/></type></variable>
+              <variable name="xFehler"><type><BOOL/></type></variable>
+            </outputVars>
+            <localVars>
+              <variable name="udJetztMs"><type><UDINT/></type></variable>
+              <variable name="udLetztMs"><type><UDINT/></type></variable>
+              <variable name="udRestMs"><type><UDINT/></type></variable>
+              <variable name="xGestartet"><type><BOOL/></type></variable>
+              <variable name="iBehaelter"><type><INT/></type></variable>
+              <variable name="iAntriebe"><type><INT/></type></variable>
+              <variable name="iMotoren"><type><INT/></type></variable>
+              <variable name="i"><type><INT/></type></variable>
+              <variable name="k"><type><INT/></type></variable>
+              <variable name="n"><type><INT/></type></variable>
+              <variable name="w"><type><WORD/></type></variable>
+              <variable name="dw"><type><DWORD/></type></variable>
+              <variable name="aText"><type><array><dimension lower="0" upper="15"/><baseType><WORD/></baseType></array></type></variable>
+              <variable name="xText"><type><BOOL/></type></variable>
+            </localVars>
+          </interface>
+          <body><ST><xhtml xmlns="http://www.w3.org/1999/xhtml">// ---- 1 Herzschlag: +1 alle 500 ms, Start 0, 65535 → 0 (Vertrag §11) ----
+// TIME() = ms seit Systemstart; die UDINT-Differenz stimmt auch nach dem
+// Überlauf des ms-Zählers nach 49,7 Tagen.
+udJetztMs := TIME_TO_UDINT(TIME());
+IF NOT xGestartet THEN
+    udLetztMs  := udJetztMs;
+    xGestartet := TRUE;
+END_IF
+udRestMs  := udRestMs + (udJetztMs - udLetztMs);
+udLetztMs := udJetztMs;
+WHILE udRestMs &gt;= GVL_VP_BiogasKonst.HERZSCHLAG_MS DO
+    udRestMs := udRestMs - GVL_VP_BiogasKonst.HERZSCHLAG_MS;
+    IF uiHerzschlag = GVL_VP_BiogasKonst.ZAEHLER_MAX THEN
+        uiHerzschlag := 0;
+    ELSE
+        uiHerzschlag := uiHerzschlag + 1;
+    END_IF
+END_WHILE
+
+// ---- 2 Bild leeren: jedes Wort 0, dann die belegten schreiben ----
+FOR i := 0 TO GVL_VP_BiogasKonst.BILD_WOERTER - 1 DO
+    aBild[i] := 0;
+END_FOR
+xFehler := (stBild.anzahl_behaelter &gt; INT_TO_UINT(GVL_VP_BiogasKonst.BEHAELTER_MAX))
+        OR (stBild.anzahl_antriebe  &gt; INT_TO_UINT(GVL_VP_BiogasKonst.ANTRIEBE_MAX))
+        OR (stBild.anzahl_motoren   &gt; INT_TO_UINT(GVL_VP_BiogasKonst.MOTOREN_MAX));
+IF xFehler THEN
+    iBehaelter := 0;
+    iAntriebe  := 0;
+    iMotoren   := 0;
+ELSE
+    iBehaelter := UINT_TO_INT(stBild.anzahl_behaelter);
+    iAntriebe  := UINT_TO_INT(stBild.anzahl_antriebe);
+    iMotoren   := UINT_TO_INT(stBild.anzahl_motoren);
+END_IF
+
+// ---- 3 Kopf, Wörter 3000 bis 3009 ----
+aBild[GVL_VP_BiogasKonst.ADR_SIGNATUR]     := GVL_VP_BiogasKonst.SIGNATUR_WORT_0;
+aBild[GVL_VP_BiogasKonst.ADR_SIGNATUR + 1] := GVL_VP_BiogasKonst.SIGNATUR_WORT_1;
+dw := UDINT_TO_DWORD(GVL_VP_BiogasKonst.WORTFOLGE_PRUEFWERT);      // nie als zwei Konstanten (§1, §3)
+aBild[GVL_VP_BiogasKonst.ADR_WORTFOLGE]     := F_VP_WortHoch(dw);
+aBild[GVL_VP_BiogasKonst.ADR_WORTFOLGE + 1] := F_VP_WortTief(dw);
+aBild[GVL_VP_BiogasKonst.ADR_VERSION]       := UINT_TO_WORD(GVL_VP_BiogasKonst.BILDFASSUNG);
+aBild[GVL_VP_BiogasKonst.ADR_N_BEHAELTER]   := UINT_TO_WORD(stBild.anzahl_behaelter);
+aBild[GVL_VP_BiogasKonst.ADR_N_ANTRIEBE]    := UINT_TO_WORD(stBild.anzahl_antriebe);
+aBild[GVL_VP_BiogasKonst.ADR_N_MOTOREN]     := UINT_TO_WORD(stBild.anzahl_motoren);
+aBild[GVL_VP_BiogasKonst.ADR_HERZSCHLAG]    := UINT_TO_WORD(uiHerzschlag);
+aBild[GVL_VP_BiogasKonst.ADR_GUELTIG] :=
+    F_VP_Bit(stBild.gas.analyse_gueltig,    GVL_VP_BiogasKonst.BIT_ANALYSE_GUELTIG)
+ OR F_VP_Bit(stBild.gas.fackel_gueltig,     GVL_VP_BiogasKonst.BIT_FACKEL_GUELTIG)
+ OR F_VP_Bit(stBild.gas.druck_gueltig,      GVL_VP_BiogasKonst.BIT_DRUCK_GUELTIG)
+ OR F_VP_Bit(stBild.gas.gasmeldung_gueltig, GVL_VP_BiogasKonst.BIT_GASMELDUNG_GUELTIG);
+
+// ---- 4 Gas, Wörter 3010 bis 3029 ----
+k := GVL_VP_BiogasKonst.ADR_GAS;
+aBild[k + GVL_VP_BiogasKonst.OFS_G_METHAN] :=
+    UINT_TO_WORD(F_VP_UngueltigU16(stBild.gas.analyse_gueltig, stBild.gas.methan));
+aBild[k + GVL_VP_BiogasKonst.OFS_G_CO2] :=
+    UINT_TO_WORD(F_VP_UngueltigU16(stBild.gas.analyse_gueltig, stBild.gas.co2));
+aBild[k + GVL_VP_BiogasKonst.OFS_G_SAUERSTOFF] :=
+    UINT_TO_WORD(F_VP_UngueltigU16(stBild.gas.analyse_gueltig, stBild.gas.sauerstoff));
+aBild[k + GVL_VP_BiogasKonst.OFS_G_H2S] :=
+    UINT_TO_WORD(F_VP_UngueltigU16(stBild.gas.analyse_gueltig, stBild.gas.schwefelwasserstoff));
+aBild[k + GVL_VP_BiogasKonst.OFS_G_ANALYSE_ALTER] :=
+    UINT_TO_WORD(F_VP_UngueltigU16(stBild.gas.analyse_gueltig, stBild.gas.analyse_alter_s));
+IF stBild.gas.fackel_an THEN
+    n := UINT_TO_INT(GVL_VP_BiogasKonst.FACKEL_AN);
+ELSE
+    n := UINT_TO_INT(GVL_VP_BiogasKonst.FACKEL_AUS);
+END_IF
+aBild[k + GVL_VP_BiogasKonst.OFS_G_FACKEL] :=
+    UINT_TO_WORD(F_VP_UngueltigU16(stBild.gas.fackel_gueltig, INT_TO_UINT(n)));
+dw := UDINT_TO_DWORD(F_VP_UngueltigU32(stBild.gas.fackel_gueltig, stBild.gas.fackel_stunden));
+aBild[k + GVL_VP_BiogasKonst.OFS_G_FACKEL_STUNDEN]     := F_VP_WortHoch(dw);
+aBild[k + GVL_VP_BiogasKonst.OFS_G_FACKEL_STUNDEN + 1] := F_VP_WortTief(dw);
+aBild[k + GVL_VP_BiogasKonst.OFS_G_FACKEL_STARTS] :=
+    UINT_TO_WORD(F_VP_UngueltigU16(stBild.gas.fackel_gueltig, stBild.gas.fackel_starts));
+w := F_VP_Bit(stBild.gas.ueberdruck, GVL_VP_BiogasKonst.BIT_G_UEBERDRUCK)
+  OR F_VP_Bit(stBild.gas.unterdruck, GVL_VP_BiogasKonst.BIT_G_UNTERDRUCK)
+  OR F_VP_Bit(stBild.gas.gaswarnung, GVL_VP_BiogasKonst.BIT_G_GASWARNUNG);
+aBild[k + GVL_VP_BiogasKonst.OFS_G_GAS_BITS] :=
+    UINT_TO_WORD(F_VP_UngueltigU16(stBild.gas.gasmeldung_gueltig, WORD_TO_UINT(w)));
+aBild[k + GVL_VP_BiogasKonst.OFS_G_SPEICHERDRUCK] :=
+    F_VP_S16(F_VP_UngueltigS16(stBild.gas.druck_gueltig, stBild.gas.speicherdruck));
+
+// ---- 5 Behälter, ab Wort 3030, je 8 Wörter ----
+FOR i := 1 TO iBehaelter DO
+    k := GVL_VP_BiogasKonst.ADR_BEHAELTER + (i - 1) * GVL_VP_BiogasKonst.BEHAELTER_WOERTER;
+    aBild[k + GVL_VP_BiogasKonst.OFS_B_ART] := UINT_TO_WORD(stBild.behaelter[i].art);        // immer lesbar
+    aBild[k + GVL_VP_BiogasKonst.OFS_B_TEMPERATUR] :=
+        F_VP_S16(F_VP_UngueltigS16(stBild.behaelter[i].werte_gueltig, stBild.behaelter[i].temperatur));
+    aBild[k + GVL_VP_BiogasKonst.OFS_B_SOLL_TEMPERATUR] :=
+        F_VP_S16(F_VP_UngueltigS16(stBild.behaelter[i].sollwert_gueltig, stBild.behaelter[i].soll_temperatur));
+    aBild[k + GVL_VP_BiogasKonst.OFS_B_FUELLSTAND] :=
+        UINT_TO_WORD(F_VP_UngueltigU16(stBild.behaelter[i].werte_gueltig, stBild.behaelter[i].fuellstand));
+    aBild[k + GVL_VP_BiogasKonst.OFS_B_VOLUMEN] := UINT_TO_WORD(stBild.behaelter[i].volumen);   // immer lesbar
+    aBild[k + GVL_VP_BiogasKonst.OFS_B_BITS] :=
+        F_VP_Bit(stBild.behaelter[i].werte_gueltig,    GVL_VP_BiogasKonst.BIT_B_WERTE_GUELTIG)
+     OR F_VP_Bit(stBild.behaelter[i].sollwert_gueltig, GVL_VP_BiogasKonst.BIT_B_SOLLWERT_GUELTIG)
+     OR F_VP_Bit(stBild.behaelter[i].stoerung,         GVL_VP_BiogasKonst.BIT_B_STOERUNG);
+END_FOR
+
+// ---- 6 Antriebe, ab Wort 3094, je 6 Wörter ----
+FOR i := 1 TO iAntriebe DO
+    k := GVL_VP_BiogasKonst.ADR_ANTRIEBE + (i - 1) * GVL_VP_BiogasKonst.ANTRIEB_WOERTER;
+    aBild[k + GVL_VP_BiogasKonst.OFS_A_ART]       := UINT_TO_WORD(stBild.antriebe[i].art);
+    aBild[k + GVL_VP_BiogasKonst.OFS_A_BEHAELTER] := UINT_TO_WORD(stBild.antriebe[i].behaelter);
+    aBild[k + GVL_VP_BiogasKonst.OFS_A_ZUSTAND] :=
+        UINT_TO_WORD(F_VP_UngueltigU16(stBild.antriebe[i].zustand_gueltig, stBild.antriebe[i].zustand));
+    aBild[k + GVL_VP_BiogasKonst.OFS_A_STROM] :=
+        UINT_TO_WORD(F_VP_UngueltigU16(stBild.antriebe[i].strom_gueltig, stBild.antriebe[i].strom));
+    aBild[k + GVL_VP_BiogasKonst.OFS_A_LAUFZEIT_HEUTE] :=
+        UINT_TO_WORD(F_VP_UngueltigU16(stBild.antriebe[i].zustand_gueltig, stBild.antriebe[i].laufzeit_heute));
+    aBild[k + GVL_VP_BiogasKonst.OFS_A_BITS] :=
+        F_VP_Bit(stBild.antriebe[i].zustand_gueltig, GVL_VP_BiogasKonst.BIT_A_ZUSTAND_GUELTIG)
+     OR F_VP_Bit(stBild.antriebe[i].strom_gueltig,   GVL_VP_BiogasKonst.BIT_A_STROM_GUELTIG);
+END_FOR
+
+// ---- 7 Motorwerte, ab Wort 3190, je 16 Wörter ----
+FOR i := 1 TO iMotoren DO
+    k := GVL_VP_BiogasKonst.ADR_MOTOREN + (i - 1) * GVL_VP_BiogasKonst.MOTOR_WOERTER;
+    aBild[k + GVL_VP_BiogasKonst.OFS_M_EINHEIT] := UINT_TO_WORD(stBild.motoren[i].einheit);   // immer lesbar
+    aBild[k + GVL_VP_BiogasKonst.OFS_M_KUEHLWASSER] :=
+        F_VP_S16(F_VP_UngueltigS16(stBild.motoren[i].temperaturen_gueltig, stBild.motoren[i].kuehlwasser));
+    aBild[k + GVL_VP_BiogasKonst.OFS_M_ABGAS] :=
+        F_VP_S16(F_VP_UngueltigS16(stBild.motoren[i].temperaturen_gueltig, stBild.motoren[i].abgas));
+    aBild[k + GVL_VP_BiogasKonst.OFS_M_OELDRUCK] :=
+        UINT_TO_WORD(F_VP_UngueltigU16(stBild.motoren[i].temperaturen_gueltig, stBild.motoren[i].oeldruck));
+    dw := UDINT_TO_DWORD(F_VP_UngueltigU32(stBild.motoren[i].zaehler_gueltig, stBild.motoren[i].betriebsstunden));
+    aBild[k + GVL_VP_BiogasKonst.OFS_M_BETRIEBSSTUNDEN]     := F_VP_WortHoch(dw);
+    aBild[k + GVL_VP_BiogasKonst.OFS_M_BETRIEBSSTUNDEN + 1] := F_VP_WortTief(dw);
+    dw := UDINT_TO_DWORD(F_VP_UngueltigU32(stBild.motoren[i].zaehler_gueltig, stBild.motoren[i].starts));
+    aBild[k + GVL_VP_BiogasKonst.OFS_M_STARTS]     := F_VP_WortHoch(dw);
+    aBild[k + GVL_VP_BiogasKonst.OFS_M_STARTS + 1] := F_VP_WortTief(dw);
+    dw := UDINT_TO_DWORD(F_VP_UngueltigU32(stBild.motoren[i].zaehler_gueltig, stBild.motoren[i].energie));
+    aBild[k + GVL_VP_BiogasKonst.OFS_M_ENERGIE]     := F_VP_WortHoch(dw);
+    aBild[k + GVL_VP_BiogasKonst.OFS_M_ENERGIE + 1] := F_VP_WortTief(dw);
+    aBild[k + GVL_VP_BiogasKonst.OFS_M_WARTUNG] :=
+        F_VP_S16(F_VP_UngueltigS16(stBild.motoren[i].wartung_gueltig, stBild.motoren[i].wartung));
+    aBild[k + GVL_VP_BiogasKonst.OFS_M_FEHLER1] :=
+        UINT_TO_WORD(F_VP_UngueltigU16(stBild.motoren[i].fehler_gueltig, stBild.motoren[i].fehler1));
+    aBild[k + GVL_VP_BiogasKonst.OFS_M_FEHLER1 + 1] :=
+        UINT_TO_WORD(F_VP_UngueltigU16(stBild.motoren[i].fehler_gueltig, stBild.motoren[i].fehler2));
+    aBild[k + GVL_VP_BiogasKonst.OFS_M_FEHLER1 + 2] :=
+        UINT_TO_WORD(F_VP_UngueltigU16(stBild.motoren[i].fehler_gueltig, stBild.motoren[i].fehler3));
+    aBild[k + GVL_VP_BiogasKonst.OFS_M_FEHLER1 + 3] :=
+        UINT_TO_WORD(F_VP_UngueltigU16(stBild.motoren[i].fehler_gueltig, stBild.motoren[i].fehler4));
+    aBild[k + GVL_VP_BiogasKonst.OFS_M_BITS] :=
+        F_VP_Bit(stBild.motoren[i].temperaturen_gueltig, GVL_VP_BiogasKonst.BIT_M_TEMPERATUREN_GUELTIG)
+     OR F_VP_Bit(stBild.motoren[i].zaehler_gueltig,      GVL_VP_BiogasKonst.BIT_M_ZAEHLER_GUELTIG)
+     OR F_VP_Bit(stBild.motoren[i].wartung_gueltig,      GVL_VP_BiogasKonst.BIT_M_WARTUNG_GUELTIG)
+     OR F_VP_Bit(stBild.motoren[i].fehler_gueltig,       GVL_VP_BiogasKonst.BIT_M_FEHLER_GUELTIG);
+END_FOR
+
+// ---- 8 Namen, ab Wort 3300, je 16 Wörter ----
+IF xNamen THEN
+    FOR i := 1 TO iBehaelter DO
+        xText := F_VP_TextIn16(stBild.behaelter[i].name, aText);
+        k := GVL_VP_BiogasKonst.ADR_NAMEN + (i - 1) * GVL_VP_BiogasKonst.TEXT_WOERTER;
+        FOR n := 0 TO GVL_VP_BiogasKonst.TEXT_WOERTER - 1 DO
+            aBild[k + n] := aText[n];
+        END_FOR
+    END_FOR
+    FOR i := 1 TO iAntriebe DO
+        xText := F_VP_TextIn16(stBild.antriebe[i].name, aText);
+        k := GVL_VP_BiogasKonst.ADR_NAMEN
+           + (GVL_VP_BiogasKonst.NAME_ANTRIEBE_AB + i - 1) * GVL_VP_BiogasKonst.TEXT_WOERTER;
+        FOR n := 0 TO GVL_VP_BiogasKonst.TEXT_WOERTER - 1 DO
+            aBild[k + n] := aText[n];
+        END_FOR
+    END_FOR
+    FOR i := 1 TO iMotoren DO
+        xText := F_VP_TextIn16(stBild.motoren[i].name, aText);
+        k := GVL_VP_BiogasKonst.ADR_NAMEN
+           + (GVL_VP_BiogasKonst.NAME_MOTOREN_AB + i - 1) * GVL_VP_BiogasKonst.TEXT_WOERTER;
+        FOR n := 0 TO GVL_VP_BiogasKonst.TEXT_WOERTER - 1 DO
+            aBild[k + n] := aText[n];
+        END_FOR
+    END_FOR
+END_IF
+</xhtml></ST></body>
+          <documentation><xhtml xmlns="http://www.w3.org/1999/xhtml"> =====================================================================
+   VoltPilot-Bibliothek „Erzeuger“ · Fassung 1.1 · Bibliotheksstand 2615
+   Vertrag „VoltPilot-Registerbild Biogas“ 1.0 · Bild 0x0100 (Register ab 3000)
+   Quelle der Wahrheit: voltpilot-ems docs/contracts/v2/biogas-bild.md
+   und biogas-bild-vectors.json (Kopie: registerbild/).
+
+   NICHT ÜBERSETZT. Kein CODESYS in diesem Repository; der ST-Text selbst läuft
+   im Interpreter werkzeuge/st_interpreter.py gegen die Vektoren des Vertrags
+   (werkzeuge/pruefe_biogasbild.py). Übersetzen: Captain (EZ-4).
+
+   FB_VP_BiogasBild: der Bild-Baustein des Biogas-Bilds. Packt in jedem Aufruf
+   das ganze Bild nach dem Vertrag in aBild; das Anlagenprogramm legt aBild auf
+   die Eingangsregister (FC4) ab Adresse 3000 seines Modbus-TCP-Servers, neben
+   das Erzeuger-Bild ab 0 (FB_VP_Bild), das unverändert bleibt.
+   - Nur lesen: der Baustein hat keinen Ausgang außer dem Bild, dem Herzschlag
+     und xFehler. Er schreibt nichts an einen Motor, eine Motorsteuerung oder
+     einen Wechselrichter; die Werte der Motorsteuerung (zum Beispiel easYgen
+     über Modbus) liest das Anlagenprogramm in ST_VP_BiogasBild.
+   - Ein Gültig-Flag auf FALSE: jeder gedeckte Wert als Typ-Maximum, jedes
+     gedeckte Bit als 0 (Vertrag §1, §3): unbekannt, nie 0.
+   - Herzschlag (Wort 3008): Start 0, +1 alle HERZSCHLAG_MS (500 ms), 65535 → 0.
+     Der Vertrag zählt je Durchlauf und setzt Zyklen von 100 ms bis 1 s voraus
+     (60 bis 600 je Minute, §11). Die Task der Engelhardt-Steuerung läuft mit
+     50 ms und käme auf 1200 je Minute, einen Überlauf läse die Box dann als
+     Neustart; darum zählt der Baustein nach der Systemzeit und ist vom Zyklus
+     unabhängig. Wie beim Erzeuger-Bild bleibt der Rest unter einem Schritt erhalten.
+   - Anzahl Behälter, Antriebe oder Motoren über dem Höchstwert (8, 16, 4) ist
+     der Fehlerweg: die Anzahl steht wie gegeben im Kopf (der Leser lehnt das Bild
+     mit anzahl_ungueltig ab und zeigt den Kopf), keine Blöcke, keine Namen,
+     xFehler = TRUE.
+   - Namen nur mit xNamen = TRUE und nur für Blöcke, die im Bild stehen.
+   - Alle Wörter, die der Vertrag nicht belegt, sind 0.
+   Aufruf: einmal je Zyklus in derselben Task wie die Werte, NACH dem
+   Programm, das sie rechnet.
+   =====================================================================</xhtml></documentation>
+        </pou>
+        <pou name="F_VP_BiogasMotorStoerung" pouType="function">
+          <interface>
+            <returnType><BOOL/></returnType>
+            <inputVars>
+              <variable name="stMotor"><type><derived name="ST_VP_BiogasMotor"/></type></variable>
+            </inputVars>
+          </interface>
+          <body><ST><xhtml xmlns="http://www.w3.org/1999/xhtml">F_VP_BiogasMotorStoerung := stMotor.fehler_gueltig
+    AND (((stMotor.fehler1 &lt;&gt; 0) AND (stMotor.fehler1 &lt;&gt; 16#FFFF))
+      OR ((stMotor.fehler2 &lt;&gt; 0) AND (stMotor.fehler2 &lt;&gt; 16#FFFF))
+      OR ((stMotor.fehler3 &lt;&gt; 0) AND (stMotor.fehler3 &lt;&gt; 16#FFFF))
+      OR ((stMotor.fehler4 &lt;&gt; 0) AND (stMotor.fehler4 &lt;&gt; 16#FFFF)));
+</xhtml></ST></body>
+          <documentation><xhtml xmlns="http://www.w3.org/1999/xhtml"> =====================================================================
+   VoltPilot-Bibliothek „Erzeuger“ · Fassung 1.1 · Bibliotheksstand 2615
+   Vertrag „VoltPilot-Registerbild Biogas“ 1.0 · Bild 0x0100 (Register ab 3000)
+   Quelle der Wahrheit: voltpilot-ems docs/contracts/v2/biogas-bild.md
+   und biogas-bild-vectors.json (Kopie: registerbild/).
+
+   NICHT ÜBERSETZT. Kein CODESYS in diesem Repository; der ST-Text selbst läuft
+   im Interpreter werkzeuge/st_interpreter.py gegen die Vektoren des Vertrags
+   (werkzeuge/pruefe_biogasbild.py). Übersetzen: Captain (EZ-4).
+
+   F_VP_BiogasMotorStoerung: TRUE, wenn die Motorsteuerung mindestens einen
+   Fehlercode meldet, der weder 0 (kein Fehler) noch 16#FFFF (unbekannt, auch der
+   Startwert eines nicht gefüllten Felds) ist. Ohne gültige Fehlercodes ist die Antwort
+   FALSE: wer nichts weiß, meldet keine Störung (das Bild selbst trägt dann
+   „unbekannt“). Das Anlagenprogramm setzt damit die Sammelstörung des
+   Erzeuger-Bilds: stBild.a_sammelstoerung := F_VP_BiogasMotorStoerung(stMotor);
+   bei mehreren Motoren mit OR. Es liest nur; an den Motor geht nichts.
+   =====================================================================</xhtml></documentation>
         </pou>
         <pou name="PLC_PRG" pouType="program">
           <interface>
@@ -1422,11 +2048,244 @@ Koppelbild-Baustein nur dort, sps/codesys/voltpilot-erzeuger ist eine byte-gleic
   </instances>
   <addData>
     <data name="http://www.3s-software.com/plcopenxml/globalvars" handleUnknown="implementation">
+      <globalVars name="GVL_VP_Konst" constant="true">
+        <variable name="BIBLIOTHEK_FASSUNG"><type><string length="8"/></type><initialValue><simpleValue value="'1.1'"/></initialValue></variable>
+        <variable name="BIBLIOTHEK_STAND"><type><UINT/></type><initialValue><simpleValue value="2615"/></initialValue></variable>
+        <variable name="SIGNATUR_WORT_0"><type><WORD/></type><initialValue><simpleValue value="16#5650"/></initialValue></variable>
+        <variable name="SIGNATUR_WORT_1"><type><WORD/></type><initialValue><simpleValue value="16#455A"/></initialValue></variable>
+        <variable name="WORTFOLGE_PRUEFWERT"><type><UDINT/></type><initialValue><simpleValue value="16#01020304"/></initialValue></variable>
+        <variable name="BILDFASSUNG"><type><UINT/></type><initialValue><simpleValue value="16#0100"/></initialValue></variable>
+        <variable name="ZAEHLER_MAX"><type><UINT/></type><initialValue><simpleValue value="65535"/></initialValue></variable>
+        <variable name="SEIT_MAX"><type><UINT/></type><initialValue><simpleValue value="65534"/></initialValue></variable>
+        <variable name="U16_UNGUELTIG"><type><UINT/></type><initialValue><simpleValue value="16#FFFF"/></initialValue></variable>
+        <variable name="S16_UNGUELTIG"><type><INT/></type><initialValue><simpleValue value="16#7FFF"/></initialValue></variable>
+        <variable name="U32_UNGUELTIG"><type><UDINT/></type><initialValue><simpleValue value="16#FFFFFFFF"/></initialValue></variable>
+        <variable name="S32_UNGUELTIG"><type><DINT/></type><initialValue><simpleValue value="16#7FFFFFFF"/></initialValue></variable>
+        <variable name="ADR_KOPF"><type><INT/></type><initialValue><simpleValue value="0"/></initialValue></variable>
+        <variable name="ADR_ANLAGE"><type><INT/></type><initialValue><simpleValue value="12"/></initialValue></variable>
+        <variable name="ADR_NETZBETREIBER"><type><INT/></type><initialValue><simpleValue value="22"/></initialValue></variable>
+        <variable name="ADR_DIREKTVERMARKTER"><type><INT/></type><initialValue><simpleValue value="28"/></initialValue></variable>
+        <variable name="ADR_WIRKUNG"><type><INT/></type><initialValue><simpleValue value="34"/></initialValue></variable>
+        <variable name="ADR_EINHEITEN"><type><INT/></type><initialValue><simpleValue value="38"/></initialValue></variable>
+        <variable name="EINHEIT_WOERTER"><type><INT/></type><initialValue><simpleValue value="10"/></initialValue></variable>
+        <variable name="EINHEITEN_MAX"><type><INT/></type><initialValue><simpleValue value="10"/></initialValue></variable>
+        <variable name="NAMEN_AB"><type><INT/></type><initialValue><simpleValue value="140"/></initialValue></variable>
+        <variable name="TEXT_WOERTER"><type><INT/></type><initialValue><simpleValue value="16"/></initialValue></variable>
+        <variable name="TEXT_ZEICHEN"><type><INT/></type><initialValue><simpleValue value="32"/></initialValue></variable>
+        <variable name="BILD_WOERTER"><type><INT/></type><initialValue><simpleValue value="332"/></initialValue></variable>
+        <variable name="ADR_SIGNATUR"><type><INT/></type><initialValue><simpleValue value="0"/></initialValue></variable>
+        <variable name="ADR_WORTFOLGE"><type><INT/></type><initialValue><simpleValue value="2"/></initialValue></variable>
+        <variable name="ADR_VERSION"><type><INT/></type><initialValue><simpleValue value="4"/></initialValue></variable>
+        <variable name="ADR_TE_ANZAHL"><type><INT/></type><initialValue><simpleValue value="5"/></initialValue></variable>
+        <variable name="ADR_HERZSCHLAG"><type><INT/></type><initialValue><simpleValue value="6"/></initialValue></variable>
+        <variable name="ADR_PROGRAMMSTAND"><type><INT/></type><initialValue><simpleValue value="7"/></initialValue></variable>
+        <variable name="ADR_STEUERUNG_ID"><type><INT/></type><initialValue><simpleValue value="8"/></initialValue></variable>
+        <variable name="ADR_ANLAGENART"><type><INT/></type><initialValue><simpleValue value="10"/></initialValue></variable>
+        <variable name="ADR_BESCHREIBUNG_AB"><type><INT/></type><initialValue><simpleValue value="11"/></initialValue></variable>
+        <variable name="ADR_A_GUELTIG"><type><INT/></type><initialValue><simpleValue value="12"/></initialValue></variable>
+        <variable name="ADR_A_ALTER_S"><type><INT/></type><initialValue><simpleValue value="13"/></initialValue></variable>
+        <variable name="ADR_P_NVP_W"><type><INT/></type><initialValue><simpleValue value="14"/></initialValue></variable>
+        <variable name="ADR_P_ERZEUGUNG_W"><type><INT/></type><initialValue><simpleValue value="16"/></initialValue></variable>
+        <variable name="ADR_ANLAGE_ZUSTAND"><type><INT/></type><initialValue><simpleValue value="18"/></initialValue></variable>
+        <variable name="ADR_A_BITS"><type><INT/></type><initialValue><simpleValue value="19"/></initialValue></variable>
+        <variable name="ADR_SPEICHER_FUELLSTAND"><type><INT/></type><initialValue><simpleValue value="20"/></initialValue></variable>
+        <variable name="ADR_P_INSTALLIERT_KW"><type><INT/></type><initialValue><simpleValue value="21"/></initialValue></variable>
+        <variable name="ADR_N_KANAL"><type><INT/></type><initialValue><simpleValue value="22"/></initialValue></variable>
+        <variable name="ADR_N_BITS"><type><INT/></type><initialValue><simpleValue value="23"/></initialValue></variable>
+        <variable name="ADR_N_P_PROZENT"><type><INT/></type><initialValue><simpleValue value="24"/></initialValue></variable>
+        <variable name="ADR_N_COSPHI"><type><INT/></type><initialValue><simpleValue value="25"/></initialValue></variable>
+        <variable name="ADR_N_SEIT_S"><type><INT/></type><initialValue><simpleValue value="26"/></initialValue></variable>
+        <variable name="ADR_N_ZAEHLER"><type><INT/></type><initialValue><simpleValue value="27"/></initialValue></variable>
+        <variable name="ADR_D_KANAL"><type><INT/></type><initialValue><simpleValue value="28"/></initialValue></variable>
+        <variable name="ADR_D_BITS"><type><INT/></type><initialValue><simpleValue value="29"/></initialValue></variable>
+        <variable name="ADR_D_SOLL_W"><type><INT/></type><initialValue><simpleValue value="30"/></initialValue></variable>
+        <variable name="ADR_D_SEIT_S"><type><INT/></type><initialValue><simpleValue value="32"/></initialValue></variable>
+        <variable name="ADR_D_ZAEHLER"><type><INT/></type><initialValue><simpleValue value="33"/></initialValue></variable>
+        <variable name="ADR_QUELLE_P"><type><INT/></type><initialValue><simpleValue value="34"/></initialValue></variable>
+        <variable name="ADR_S_BITS"><type><INT/></type><initialValue><simpleValue value="35"/></initialValue></variable>
+        <variable name="ADR_P_GRENZE_W"><type><INT/></type><initialValue><simpleValue value="36"/></initialValue></variable>
+        <variable name="OFS_T_ZUSTAND"><type><INT/></type><initialValue><simpleValue value="0"/></initialValue></variable>
+        <variable name="OFS_T_BITS"><type><INT/></type><initialValue><simpleValue value="1"/></initialValue></variable>
+        <variable name="OFS_T_ART"><type><INT/></type><initialValue><simpleValue value="2"/></initialValue></variable>
+        <variable name="OFS_T_NENN_KW"><type><INT/></type><initialValue><simpleValue value="3"/></initialValue></variable>
+        <variable name="OFS_T_P_IST_W"><type><INT/></type><initialValue><simpleValue value="4"/></initialValue></variable>
+        <variable name="OFS_T_P_SOLL_W"><type><INT/></type><initialValue><simpleValue value="6"/></initialValue></variable>
+        <variable name="OFS_T_E"><type><INT/></type><initialValue><simpleValue value="8"/></initialValue></variable>
+        <variable name="OFS_NETZBETREIBER_NAME"><type><INT/></type><initialValue><simpleValue value="0"/></initialValue></variable>
+        <variable name="OFS_DIREKTVERMARKTER_NAME"><type><INT/></type><initialValue><simpleValue value="16"/></initialValue></variable>
+        <variable name="OFS_T_TYP_NAME"><type><INT/></type><initialValue><simpleValue value="32"/></initialValue></variable>
+        <variable name="BIT_A_NETZPUNKT_GUELTIG"><type><INT/></type><initialValue><simpleValue value="0"/></initialValue></variable>
+        <variable name="BIT_A_NETZPUNKT_BERECHNET"><type><INT/></type><initialValue><simpleValue value="1"/></initialValue></variable>
+        <variable name="BIT_A_NETZPUNKT_TOT"><type><INT/></type><initialValue><simpleValue value="2"/></initialValue></variable>
+        <variable name="BIT_A_ERZEUGUNG_GUELTIG"><type><INT/></type><initialValue><simpleValue value="3"/></initialValue></variable>
+        <variable name="BIT_A_GASSPEICHER_GUELTIG"><type><INT/></type><initialValue><simpleValue value="4"/></initialValue></variable>
+        <variable name="BIT_A_NOT_AUS"><type><INT/></type><initialValue><simpleValue value="0"/></initialValue></variable>
+        <variable name="BIT_A_NA_SCHUTZ"><type><INT/></type><initialValue><simpleValue value="1"/></initialValue></variable>
+        <variable name="BIT_A_SAMMELSTOERUNG"><type><INT/></type><initialValue><simpleValue value="2"/></initialValue></variable>
+        <variable name="BIT_A_HAND_ORT"><type><INT/></type><initialValue><simpleValue value="3"/></initialValue></variable>
+        <variable name="BIT_A_WARTUNG"><type><INT/></type><initialValue><simpleValue value="4"/></initialValue></variable>
+        <variable name="BIT_N_VORGABE_GUELTIG"><type><INT/></type><initialValue><simpleValue value="0"/></initialValue></variable>
+        <variable name="BIT_N_VERBINDUNG_STEHT"><type><INT/></type><initialValue><simpleValue value="1"/></initialValue></variable>
+        <variable name="BIT_N_WIRKLEISTUNG_BEGRENZT"><type><INT/></type><initialValue><simpleValue value="2"/></initialValue></variable>
+        <variable name="BIT_N_NOT_AUS"><type><INT/></type><initialValue><simpleValue value="3"/></initialValue></variable>
+        <variable name="BIT_N_COSPHI_VORGABE"><type><INT/></type><initialValue><simpleValue value="4"/></initialValue></variable>
+        <variable name="BIT_N_KENNLINIE"><type><INT/></type><initialValue><simpleValue value="5"/></initialValue></variable>
+        <variable name="BIT_D_ABSCHNITT_GUELTIG"><type><INT/></type><initialValue><simpleValue value="0"/></initialValue></variable>
+        <variable name="BIT_D_AKTIVIERUNG"><type><INT/></type><initialValue><simpleValue value="1"/></initialValue></variable>
+        <variable name="BIT_D_STOPP"><type><INT/></type><initialValue><simpleValue value="2"/></initialValue></variable>
+        <variable name="BIT_D_BEREIT_GEMELDET"><type><INT/></type><initialValue><simpleValue value="3"/></initialValue></variable>
+        <variable name="BIT_D_AKTIV_GEMELDET"><type><INT/></type><initialValue><simpleValue value="4"/></initialValue></variable>
+        <variable name="BIT_S_GUELTIG"><type><INT/></type><initialValue><simpleValue value="0"/></initialValue></variable>
+        <variable name="BIT_S_ANLAGE_FOLGT"><type><INT/></type><initialValue><simpleValue value="1"/></initialValue></variable>
+        <variable name="BIT_T_WERTE_GUELTIG"><type><INT/></type><initialValue><simpleValue value="0"/></initialValue></variable>
+        <variable name="BIT_T_SOLLWERT_GUELTIG"><type><INT/></type><initialValue><simpleValue value="1"/></initialValue></variable>
+        <variable name="BIT_T_DV_BEREIT"><type><INT/></type><initialValue><simpleValue value="2"/></initialValue></variable>
+        <variable name="BIT_T_DV_AKTIV"><type><INT/></type><initialValue><simpleValue value="3"/></initialValue></variable>
+        <variable name="BIT_T_GRUND_STOERUNG"><type><INT/></type><initialValue><simpleValue value="4"/></initialValue></variable>
+        <variable name="BIT_T_GRUND_NETZBETREIBER"><type><INT/></type><initialValue><simpleValue value="5"/></initialValue></variable>
+        <variable name="BIT_T_GRUND_HAND_ORT"><type><INT/></type><initialValue><simpleValue value="6"/></initialValue></variable>
+        <variable name="BIT_T_GRUND_WARTUNG"><type><INT/></type><initialValue><simpleValue value="7"/></initialValue></variable>
+        <variable name="BIT_T_GRUND_GASSPEICHER_LEER"><type><INT/></type><initialValue><simpleValue value="8"/></initialValue></variable>
+        <variable name="BIT_T_GRUND_SONSTIGER"><type><INT/></type><initialValue><simpleValue value="9"/></initialValue></variable>
+        <variable name="ANLAGENART_PV"><type><UINT/></type><initialValue><simpleValue value="1"/></initialValue></variable>
+        <variable name="ANLAGENART_BHKW"><type><UINT/></type><initialValue><simpleValue value="2"/></initialValue></variable>
+        <variable name="ANLAGENART_GEMISCHT"><type><UINT/></type><initialValue><simpleValue value="3"/></initialValue></variable>
+        <variable name="ZUSTAND_AUS"><type><UINT/></type><initialValue><simpleValue value="0"/></initialValue></variable>
+        <variable name="ZUSTAND_BEREIT"><type><UINT/></type><initialValue><simpleValue value="1"/></initialValue></variable>
+        <variable name="ZUSTAND_LAEUFT"><type><UINT/></type><initialValue><simpleValue value="2"/></initialValue></variable>
+        <variable name="ZUSTAND_LAEUFT_BEGRENZT"><type><UINT/></type><initialValue><simpleValue value="3"/></initialValue></variable>
+        <variable name="ZUSTAND_STOERUNG"><type><UINT/></type><initialValue><simpleValue value="4"/></initialValue></variable>
+        <variable name="ZUSTAND_HAND_WARTUNG"><type><UINT/></type><initialValue><simpleValue value="5"/></initialValue></variable>
+        <variable name="ZUSTAND_NOT_AUS"><type><UINT/></type><initialValue><simpleValue value="6"/></initialValue></variable>
+        <variable name="N_KANAL_KEINER"><type><UINT/></type><initialValue><simpleValue value="0"/></initialValue></variable>
+        <variable name="N_KANAL_FESTE_GRENZE"><type><UINT/></type><initialValue><simpleValue value="1"/></initialValue></variable>
+        <variable name="N_KANAL_STUFEN"><type><UINT/></type><initialValue><simpleValue value="2"/></initialValue></variable>
+        <variable name="N_KANAL_FERNWIRKTECHNIK"><type><UINT/></type><initialValue><simpleValue value="3"/></initialValue></variable>
+        <variable name="D_KANAL_KEINER"><type><UINT/></type><initialValue><simpleValue value="0"/></initialValue></variable>
+        <variable name="D_KANAL_RELAIS_UND_MA"><type><UINT/></type><initialValue><simpleValue value="1"/></initialValue></variable>
+        <variable name="D_KANAL_MODBUS"><type><UINT/></type><initialValue><simpleValue value="2"/></initialValue></variable>
+        <variable name="D_KANAL_BOX"><type><UINT/></type><initialValue><simpleValue value="3"/></initialValue></variable>
+        <variable name="QUELLE_KEINE_GRENZE"><type><UINT/></type><initialValue><simpleValue value="0"/></initialValue></variable>
+        <variable name="QUELLE_NETZBETREIBER"><type><UINT/></type><initialValue><simpleValue value="1"/></initialValue></variable>
+        <variable name="QUELLE_DIREKTVERMARKTER"><type><UINT/></type><initialValue><simpleValue value="2"/></initialValue></variable>
+        <variable name="QUELLE_NETZPUNKT_REGELUNG"><type><UINT/></type><initialValue><simpleValue value="3"/></initialValue></variable>
+        <variable name="QUELLE_HAND"><type><UINT/></type><initialValue><simpleValue value="4"/></initialValue></variable>
+        <variable name="QUELLE_NOT_AUS"><type><UINT/></type><initialValue><simpleValue value="5"/></initialValue></variable>
+        <variable name="QUELLE_ERSATZWERT"><type><UINT/></type><initialValue><simpleValue value="6"/></initialValue></variable>
+        <variable name="T_ART_PV_WECHSELRICHTER"><type><UINT/></type><initialValue><simpleValue value="1"/></initialValue></variable>
+        <variable name="T_ART_BHKW_MOTOR"><type><UINT/></type><initialValue><simpleValue value="2"/></initialValue></variable>
+        <variable name="KOPPEL_GRUND_KEINER"><type><UINT/></type><initialValue><simpleValue value="0"/></initialValue></variable>
+        <variable name="KOPPEL_GRUND_MARKT"><type><UINT/></type><initialValue><simpleValue value="1"/></initialValue></variable>
+        <variable name="KOPPEL_GRUND_NETZ"><type><UINT/></type><initialValue><simpleValue value="2"/></initialValue></variable>
+        <variable name="KOPPEL_GRUND_REGEL"><type><UINT/></type><initialValue><simpleValue value="3"/></initialValue></variable>
+        <variable name="KOPPEL_GRUND_HAND"><type><UINT/></type><initialValue><simpleValue value="4"/></initialValue></variable>
+        <variable name="KOPPEL_GRUND_TEST"><type><UINT/></type><initialValue><simpleValue value="5"/></initialValue></variable>
+        <variable name="KOPPEL_GRUND_VERTRAG"><type><UINT/></type><initialValue><simpleValue value="6"/></initialValue></variable>
+        <addData><data name="http://www.3s-software.com/plcopenxml/attributes" handleUnknown="implementation"><Attributes><Attribute Name="qualified_only" Value=""/></Attributes></data></addData>
+      </globalVars>
+      <globalVars name="GVL_VP_BiogasKonst" constant="true">
+        <variable name="REGISTER_BASIS"><type><INT/></type><initialValue><simpleValue value="3000"/></initialValue></variable>
+        <variable name="SIGNATUR_WORT_0"><type><WORD/></type><initialValue><simpleValue value="16#5650"/></initialValue></variable>
+        <variable name="SIGNATUR_WORT_1"><type><WORD/></type><initialValue><simpleValue value="16#4247"/></initialValue></variable>
+        <variable name="WORTFOLGE_PRUEFWERT"><type><UDINT/></type><initialValue><simpleValue value="16#01020304"/></initialValue></variable>
+        <variable name="BILDFASSUNG"><type><UINT/></type><initialValue><simpleValue value="16#0100"/></initialValue></variable>
+        <variable name="ZAEHLER_MAX"><type><UINT/></type><initialValue><simpleValue value="65535"/></initialValue></variable>
+        <variable name="HERZSCHLAG_MS"><type><UDINT/></type><initialValue><simpleValue value="500"/></initialValue></variable>
+        <variable name="BEHAELTER_MAX"><type><INT/></type><initialValue><simpleValue value="8"/></initialValue></variable>
+        <variable name="ANTRIEBE_MAX"><type><INT/></type><initialValue><simpleValue value="16"/></initialValue></variable>
+        <variable name="MOTOREN_MAX"><type><INT/></type><initialValue><simpleValue value="4"/></initialValue></variable>
+        <variable name="NAMEN_MAX"><type><INT/></type><initialValue><simpleValue value="28"/></initialValue></variable>
+        <variable name="TEXT_WOERTER"><type><INT/></type><initialValue><simpleValue value="16"/></initialValue></variable>
+        <variable name="BILD_WOERTER"><type><INT/></type><initialValue><simpleValue value="748"/></initialValue></variable>
+        <variable name="ADR_SIGNATUR"><type><INT/></type><initialValue><simpleValue value="0"/></initialValue></variable>
+        <variable name="ADR_WORTFOLGE"><type><INT/></type><initialValue><simpleValue value="2"/></initialValue></variable>
+        <variable name="ADR_VERSION"><type><INT/></type><initialValue><simpleValue value="4"/></initialValue></variable>
+        <variable name="ADR_N_BEHAELTER"><type><INT/></type><initialValue><simpleValue value="5"/></initialValue></variable>
+        <variable name="ADR_N_ANTRIEBE"><type><INT/></type><initialValue><simpleValue value="6"/></initialValue></variable>
+        <variable name="ADR_N_MOTOREN"><type><INT/></type><initialValue><simpleValue value="7"/></initialValue></variable>
+        <variable name="ADR_HERZSCHLAG"><type><INT/></type><initialValue><simpleValue value="8"/></initialValue></variable>
+        <variable name="ADR_GUELTIG"><type><INT/></type><initialValue><simpleValue value="9"/></initialValue></variable>
+        <variable name="ADR_GAS"><type><INT/></type><initialValue><simpleValue value="10"/></initialValue></variable>
+        <variable name="ADR_BEHAELTER"><type><INT/></type><initialValue><simpleValue value="30"/></initialValue></variable>
+        <variable name="BEHAELTER_WOERTER"><type><INT/></type><initialValue><simpleValue value="8"/></initialValue></variable>
+        <variable name="ADR_ANTRIEBE"><type><INT/></type><initialValue><simpleValue value="94"/></initialValue></variable>
+        <variable name="ANTRIEB_WOERTER"><type><INT/></type><initialValue><simpleValue value="6"/></initialValue></variable>
+        <variable name="ADR_MOTOREN"><type><INT/></type><initialValue><simpleValue value="190"/></initialValue></variable>
+        <variable name="MOTOR_WOERTER"><type><INT/></type><initialValue><simpleValue value="16"/></initialValue></variable>
+        <variable name="ADR_NAMEN"><type><INT/></type><initialValue><simpleValue value="300"/></initialValue></variable>
+        <variable name="NAME_ANTRIEBE_AB"><type><INT/></type><initialValue><simpleValue value="8"/></initialValue></variable>
+        <variable name="NAME_MOTOREN_AB"><type><INT/></type><initialValue><simpleValue value="24"/></initialValue></variable>
+        <variable name="BIT_ANALYSE_GUELTIG"><type><INT/></type><initialValue><simpleValue value="0"/></initialValue></variable>
+        <variable name="BIT_FACKEL_GUELTIG"><type><INT/></type><initialValue><simpleValue value="1"/></initialValue></variable>
+        <variable name="BIT_DRUCK_GUELTIG"><type><INT/></type><initialValue><simpleValue value="2"/></initialValue></variable>
+        <variable name="BIT_GASMELDUNG_GUELTIG"><type><INT/></type><initialValue><simpleValue value="3"/></initialValue></variable>
+        <variable name="OFS_G_METHAN"><type><INT/></type><initialValue><simpleValue value="0"/></initialValue></variable>
+        <variable name="OFS_G_CO2"><type><INT/></type><initialValue><simpleValue value="1"/></initialValue></variable>
+        <variable name="OFS_G_SAUERSTOFF"><type><INT/></type><initialValue><simpleValue value="2"/></initialValue></variable>
+        <variable name="OFS_G_H2S"><type><INT/></type><initialValue><simpleValue value="3"/></initialValue></variable>
+        <variable name="OFS_G_ANALYSE_ALTER"><type><INT/></type><initialValue><simpleValue value="4"/></initialValue></variable>
+        <variable name="OFS_G_FACKEL"><type><INT/></type><initialValue><simpleValue value="5"/></initialValue></variable>
+        <variable name="OFS_G_FACKEL_STUNDEN"><type><INT/></type><initialValue><simpleValue value="6"/></initialValue></variable>
+        <variable name="OFS_G_FACKEL_STARTS"><type><INT/></type><initialValue><simpleValue value="8"/></initialValue></variable>
+        <variable name="OFS_G_GAS_BITS"><type><INT/></type><initialValue><simpleValue value="9"/></initialValue></variable>
+        <variable name="OFS_G_SPEICHERDRUCK"><type><INT/></type><initialValue><simpleValue value="10"/></initialValue></variable>
+        <variable name="BIT_G_UEBERDRUCK"><type><INT/></type><initialValue><simpleValue value="0"/></initialValue></variable>
+        <variable name="BIT_G_UNTERDRUCK"><type><INT/></type><initialValue><simpleValue value="1"/></initialValue></variable>
+        <variable name="BIT_G_GASWARNUNG"><type><INT/></type><initialValue><simpleValue value="2"/></initialValue></variable>
+        <variable name="OFS_B_ART"><type><INT/></type><initialValue><simpleValue value="0"/></initialValue></variable>
+        <variable name="OFS_B_TEMPERATUR"><type><INT/></type><initialValue><simpleValue value="1"/></initialValue></variable>
+        <variable name="OFS_B_SOLL_TEMPERATUR"><type><INT/></type><initialValue><simpleValue value="2"/></initialValue></variable>
+        <variable name="OFS_B_FUELLSTAND"><type><INT/></type><initialValue><simpleValue value="3"/></initialValue></variable>
+        <variable name="OFS_B_VOLUMEN"><type><INT/></type><initialValue><simpleValue value="4"/></initialValue></variable>
+        <variable name="OFS_B_BITS"><type><INT/></type><initialValue><simpleValue value="5"/></initialValue></variable>
+        <variable name="BIT_B_WERTE_GUELTIG"><type><INT/></type><initialValue><simpleValue value="0"/></initialValue></variable>
+        <variable name="BIT_B_SOLLWERT_GUELTIG"><type><INT/></type><initialValue><simpleValue value="1"/></initialValue></variable>
+        <variable name="BIT_B_STOERUNG"><type><INT/></type><initialValue><simpleValue value="2"/></initialValue></variable>
+        <variable name="OFS_A_ART"><type><INT/></type><initialValue><simpleValue value="0"/></initialValue></variable>
+        <variable name="OFS_A_BEHAELTER"><type><INT/></type><initialValue><simpleValue value="1"/></initialValue></variable>
+        <variable name="OFS_A_ZUSTAND"><type><INT/></type><initialValue><simpleValue value="2"/></initialValue></variable>
+        <variable name="OFS_A_STROM"><type><INT/></type><initialValue><simpleValue value="3"/></initialValue></variable>
+        <variable name="OFS_A_LAUFZEIT_HEUTE"><type><INT/></type><initialValue><simpleValue value="4"/></initialValue></variable>
+        <variable name="OFS_A_BITS"><type><INT/></type><initialValue><simpleValue value="5"/></initialValue></variable>
+        <variable name="BIT_A_ZUSTAND_GUELTIG"><type><INT/></type><initialValue><simpleValue value="0"/></initialValue></variable>
+        <variable name="BIT_A_STROM_GUELTIG"><type><INT/></type><initialValue><simpleValue value="1"/></initialValue></variable>
+        <variable name="OFS_M_EINHEIT"><type><INT/></type><initialValue><simpleValue value="0"/></initialValue></variable>
+        <variable name="OFS_M_KUEHLWASSER"><type><INT/></type><initialValue><simpleValue value="1"/></initialValue></variable>
+        <variable name="OFS_M_ABGAS"><type><INT/></type><initialValue><simpleValue value="2"/></initialValue></variable>
+        <variable name="OFS_M_OELDRUCK"><type><INT/></type><initialValue><simpleValue value="3"/></initialValue></variable>
+        <variable name="OFS_M_BETRIEBSSTUNDEN"><type><INT/></type><initialValue><simpleValue value="4"/></initialValue></variable>
+        <variable name="OFS_M_STARTS"><type><INT/></type><initialValue><simpleValue value="6"/></initialValue></variable>
+        <variable name="OFS_M_ENERGIE"><type><INT/></type><initialValue><simpleValue value="8"/></initialValue></variable>
+        <variable name="OFS_M_WARTUNG"><type><INT/></type><initialValue><simpleValue value="10"/></initialValue></variable>
+        <variable name="OFS_M_FEHLER1"><type><INT/></type><initialValue><simpleValue value="11"/></initialValue></variable>
+        <variable name="OFS_M_BITS"><type><INT/></type><initialValue><simpleValue value="15"/></initialValue></variable>
+        <variable name="BIT_M_TEMPERATUREN_GUELTIG"><type><INT/></type><initialValue><simpleValue value="0"/></initialValue></variable>
+        <variable name="BIT_M_ZAEHLER_GUELTIG"><type><INT/></type><initialValue><simpleValue value="1"/></initialValue></variable>
+        <variable name="BIT_M_WARTUNG_GUELTIG"><type><INT/></type><initialValue><simpleValue value="2"/></initialValue></variable>
+        <variable name="BIT_M_FEHLER_GUELTIG"><type><INT/></type><initialValue><simpleValue value="3"/></initialValue></variable>
+        <variable name="FACKEL_AUS"><type><UINT/></type><initialValue><simpleValue value="0"/></initialValue></variable>
+        <variable name="FACKEL_AN"><type><UINT/></type><initialValue><simpleValue value="1"/></initialValue></variable>
+        <variable name="BEHAELTER_FERMENTER"><type><UINT/></type><initialValue><simpleValue value="1"/></initialValue></variable>
+        <variable name="BEHAELTER_NACHGAERER"><type><UINT/></type><initialValue><simpleValue value="2"/></initialValue></variable>
+        <variable name="BEHAELTER_GAERRESTLAGER"><type><UINT/></type><initialValue><simpleValue value="3"/></initialValue></variable>
+        <variable name="BEHAELTER_FAULTURM"><type><UINT/></type><initialValue><simpleValue value="4"/></initialValue></variable>
+        <variable name="ANTRIEB_RUEHRWERK"><type><UINT/></type><initialValue><simpleValue value="1"/></initialValue></variable>
+        <variable name="ANTRIEB_PUMPE"><type><UINT/></type><initialValue><simpleValue value="2"/></initialValue></variable>
+        <variable name="ANTRIEB_GASGEBLAESE"><type><UINT/></type><initialValue><simpleValue value="3"/></initialValue></variable>
+        <variable name="ANTRIEB_EINTRAG"><type><UINT/></type><initialValue><simpleValue value="4"/></initialValue></variable>
+        <variable name="ZUSTAND_AUS"><type><UINT/></type><initialValue><simpleValue value="0"/></initialValue></variable>
+        <variable name="ZUSTAND_LAEUFT"><type><UINT/></type><initialValue><simpleValue value="1"/></initialValue></variable>
+        <variable name="ZUSTAND_PAUSE"><type><UINT/></type><initialValue><simpleValue value="2"/></initialValue></variable>
+        <variable name="ZUSTAND_STOERUNG"><type><UINT/></type><initialValue><simpleValue value="3"/></initialValue></variable>
+        <variable name="ZUSTAND_HAND"><type><UINT/></type><initialValue><simpleValue value="4"/></initialValue></variable>
+        <addData><data name="http://www.3s-software.com/plcopenxml/attributes" handleUnknown="implementation"><Attributes><Attribute Name="qualified_only" Value=""/></Attributes></data></addData>
+      </globalVars>
       <globalVars name="GVL_VoltPilot">
         <variable name="aErzeugerBild"><type><derived name="T_VP_ErzeugerBild"/></type></variable>
         <variable name="aKoppelQuittung"><type><derived name="T_VP_KoppelQuittung"/></type></variable>
         <variable name="aKoppelWunsch"><type><derived name="T_VP_KoppelWunsch"/></type></variable>
         <variable name="aWagoBild"><type><derived name="T_VP_WagoBild"/></type></variable>
+        <variable name="aBiogasBild"><type><array><dimension lower="0" upper="GVL_VP_BiogasKonst.BILD_WOERTER - 1"/><baseType><WORD/></baseType></array></type></variable>
         <variable name="xProbeLampe"><type><BOOL/></type></variable>
       </globalVars>
     </data>

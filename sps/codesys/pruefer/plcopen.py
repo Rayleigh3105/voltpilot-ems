@@ -8,9 +8,12 @@ Die Dateien sind ERZEUGT und werden nicht von Hand geaendert. Ob CODESYS sie ohn
 annimmt, zeigt erst der Import in der IDE (sps/codesys/README.md, "Was nur in der IDE geht").
 
 VoltPilot_Bibliothek.xml traegt nur diese Bibliothek (Erzeuger-Bild, WAGO-Bild). Grundprogramm,
-Probeprojekt und Vorlagen tragen dazu den Koppelbild-Baustein der Bibliothek "VoltPilot Erzeuger"
-(voltpilot-sps) aus der byte-gleichen Kopie in voltpilot-erzeuger/, damit sie ohne die installierte
-Bibliothek uebersetzen; die Namen beider Bibliotheken sind verschieden (pruefe.py).
+Probeprojekt und Vorlagen tragen dazu die Bausteine fuer Koppelbild und Biogas-Bild der Bibliothek
+"VoltPilot Erzeuger" (voltpilot-sps) aus der byte-gleichen Kopie in voltpilot-erzeuger/, damit sie ohne die
+installierte Bibliothek uebersetzen; die Namen beider Bibliotheken sind verschieden (pruefe.py).
+
+Globale Listen behalten CONSTANT und ihre Attribute ({attribute 'qualified_only'}) in der Form, in der
+voltpilot-sps (werkzeuge/bibliothek_plcopen.py) sie schreibt; Feldgrenzen aus Konstanten bleiben Text.
 """
 
 from __future__ import annotations
@@ -29,6 +32,7 @@ CODESYS = HIER.parent
 AUSGABE = CODESYS / "plcopen"
 STAND = "2026-11-20T00:00:00"
 XHTML = "http://www.w3.org/1999/xhtml"
+ATTRIBUTE = "http://www.3s-software.com/plcopenxml/attributes"
 
 BIBLIOTHEK = sorted((CODESYS / "bibliothek").glob("*.st"))
 KOPPELBILD = erzeuger_kopie.dateien()
@@ -56,9 +60,16 @@ def typ_xml(t: st.Typ) -> str:
     if t.art == "string":
         return f'<string length="{t.laenge}"/>'
     if t.art == "array":
-        return (f'<array><dimension lower="{t.lo}" upper="{t.hi}"/>'
+        return (f"<array><dimension lower={quoteattr(grenze(t.lo))} upper={quoteattr(grenze(t.hi))}/>"
                 f"<baseType>{typ_xml(t.element)}</baseType></array>")
+    if t.art == "zeiger":
+        return f"<pointer><baseType>{typ_xml(t.element)}</baseType></pointer>"
     return f"<derived name={quoteattr(t.name)}/>"
+
+
+def grenze(g) -> str:
+    """Eine Zahl oder der Ausdruck aus Konstanten, wie er im Quelltext steht (st.Parser.grenze)."""
+    return str(g) if isinstance(g, int) else g[2]
 
 
 def variable(name: str, t: st.Typ, init_text: str, einzug: str) -> str:
@@ -104,7 +115,7 @@ def datei(titel: str, quellen: list[Path]) -> str:
             else:
                 pous.append(fpous[name])
         if fglobale:
-            globale.append((_pfad.stem, fglobale))
+            globale.append((_pfad.stem, fglobale, parser.gvl_konstant, parser.gvl_attribute))
     out = ['<?xml version="1.0" encoding="utf-8"?>\n',
            '<project xmlns="http://www.plcopen.org/xml/tc6_0201">\n',
            f'  <fileHeader companyName="VoltPilot" productName="VoltPilot EMS" productVersion="1.0" '
@@ -131,9 +142,13 @@ def datei(titel: str, quellen: list[Path]) -> str:
     if globale:
         out.append('  <addData>\n    <data name="http://www.3s-software.com/plcopenxml/globalvars" '
                    'handleUnknown="implementation">\n')
-        for liste, vs in globale:
-            out.append(f"      <globalVars name={quoteattr(liste)}>\n")
+        for liste, vs, konstant, attribute in globale:
+            out.append(f"      <globalVars name={quoteattr(liste)}" + (' constant="true"' if konstant else "") + ">\n")
             out += [variable(v.name, v.typ, v.init_text, "        ") for v in vs]
+            if attribute:
+                out.append(f'        <addData><data name="{ATTRIBUTE}" handleUnknown="implementation"><Attributes>')
+                out += [f"<Attribute Name={quoteattr(n)} Value={quoteattr(w)}/>" for n, w in attribute]
+                out.append("</Attributes></data></addData>\n")
             out.append("      </globalVars>\n")
         out.append("    </data>\n  </addData>\n")
     out.append("</project>\n")

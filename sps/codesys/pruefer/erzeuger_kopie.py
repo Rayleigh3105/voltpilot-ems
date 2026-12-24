@@ -1,21 +1,25 @@
-"""Der Koppelbild-Baustein aus der Bibliothek "VoltPilot Erzeuger" (voltpilot-sps) - hier nur als byte-gleiche Kopie.
+"""Koppelbild und Biogas-Bild aus der Bibliothek "VoltPilot Erzeuger" (voltpilot-sps) - hier nur als byte-gleiche Kopie.
 
     python3 sps/codesys/pruefer/erzeuger_kopie.py                         # Kopie gegen HERKUNFT.json, Exit 1 bei Abweichung
     python3 sps/codesys/pruefer/erzeuger_kopie.py --sps <voltpilot-sps>    # dazu byte-gleich mit einem Checkout von voltpilot-sps
     python3 sps/codesys/pruefer/erzeuger_kopie.py --uebernimm <voltpilot-sps>   # Nachzug: Dateien kopieren, HERKUNFT.json neu
 
-Die einzige gepflegte Quelle von FB_VP_Koppelbild ist voltpilot-sps bibliothek/erzeuger (Entscheid EW-13 B, Bibliothek
-"VoltPilot Erzeuger" ab Fassung 1.1). In voltpilot-ems liegen davon nur die Objekte, die der Baustein braucht, unter
-sps/codesys/voltpilot-erzeuger/ - Datei fuer Datei byte-gleich, mit Commit und sha256 in HERKUNFT.json. Wozu:
+Die einzige gepflegte Quelle von FB_VP_Koppelbild und FB_VP_BiogasBild ist voltpilot-sps bibliothek/erzeuger
+(Entscheid EW-13 B, Bibliothek "VoltPilot Erzeuger" ab Fassung 1.1). In voltpilot-ems liegen davon nur die Objekte,
+die die zwei Bausteine und die BHKW-Vorlage brauchen, unter sps/codesys/voltpilot-erzeuger/ - Datei fuer Datei
+byte-gleich, mit Commit und sha256 in HERKUNFT.json. Wozu:
 
-- pruefe.py fuehrt den Baustein mit Grundprogramm, Probeprojekt und den Vorlagen gegen die Vertragsvektoren aus
-  (koppelbild-vectors.json liegt hier), auch im Release-Lauf von Edge Light, der kein voltpilot-sps hat;
+- pruefe.py fuehrt die Bausteine mit Grundprogramm, Probeprojekt und den Vorlagen gegen die Vertragsvektoren aus
+  (koppelbild-vectors.json und biogas-bild-vectors.json liegen hier), auch im Release-Lauf von Edge Light, der kein
+  voltpilot-sps hat;
 - plcopen.py legt die Objekte in die importierbaren Projektdateien, damit Grundprogramm und Vorlagen ohne die
   installierte Bibliothek uebersetzen.
 
 Wer die Kopie von Hand aendert, macht pruefe.py rot. Geaendert wird in voltpilot-sps; danach hier --uebernimm.
-Welche Objekte der Baustein braucht, sagt voltpilot-sps selbst (werkzeuge/pruefe_koppelbild.py, KOPPELBILD_OBJEKTE
-und AUS_DER_BIBLIOTHEK); --uebernimm liest die zwei Listen dort, ohne die Datei auszufuehren.
+Welche Objekte die Bausteine brauchen, sagt voltpilot-sps selbst: werkzeuge/pruefe_koppelbild.py (KOPPELBILD_OBJEKTE
+und AUS_DER_BIBLIOTHEK) und werkzeuge/pruefe_biogasbild.py (OBJEKTE, die Ladeliste des Interpreters dort);
+--uebernimm liest die Listen, ohne die Dateien auszufuehren. Dazu kommt, was nur die BHKW-Vorlage hier aufruft
+(VORLAGE_BRAUCHT).
 """
 
 from __future__ import annotations
@@ -39,6 +43,10 @@ EIGENE = {"HERKUNFT.json", "README.md"}
 
 SPS_BIBLIOTHEK = Path("bibliothek") / "erzeuger"
 SPS_LISTE = Path("werkzeuge") / "pruefe_koppelbild.py"
+SPS_BIOGAS_LISTE = Path("werkzeuge") / "pruefe_biogasbild.py"
+# F_VP_BiogasMotorStoerung: die BHKW-Vorlage setzt damit die Sammelstoerung des Erzeuger-Bilds; FB_VP_BiogasBild
+# selbst ruft sie nicht auf, darum fehlt sie in OBJEKTE (der Ladeliste von pruefe_biogasbild.py).
+VORLAGE_BRAUCHT = ["F_VP_BiogasMotorStoerung"]
 SPS_KONSTANTEN = SPS_BIBLIOTHEK / "GVL_VP_Konst.st"
 # nur lesen: git soll im Checkout von voltpilot-sps nicht einmal den Index auffrischen
 GIT_NUR_LESEN = {**os.environ, "GIT_OPTIONAL_LOCKS": "0"}
@@ -80,17 +88,19 @@ def pruefe_kopie() -> list[str]:
     return fehler
 
 
-def _liste(quelltext: str, name: str) -> list[str]:
+def _liste(quelltext: str, name: str, datei: Path) -> list[str]:
     for knoten in ast.parse(quelltext).body:
         if isinstance(knoten, ast.Assign) and any(isinstance(z, ast.Name) and z.id == name for z in knoten.targets):
             return list(ast.literal_eval(knoten.value))
-    raise ValueError(f"{SPS_LISTE} hat keine Liste {name}")
+    raise ValueError(f"{datei} hat keine Liste {name}")
 
 
 def _sps_stand(sps: Path) -> dict:
-    """Was voltpilot-sps heute sagt: Objekte des Bausteins, alle Objekte der Bibliothek, Fassung, Commit."""
+    """Was voltpilot-sps heute sagt: Objekte der Bausteine, alle Objekte der Bibliothek, Fassung, Commit."""
     text = (sps / SPS_LISTE).read_text(encoding="utf-8")
-    objekte = _liste(text, "AUS_DER_BIBLIOTHEK") + _liste(text, "KOPPELBILD_OBJEKTE")
+    objekte = _liste(text, "AUS_DER_BIBLIOTHEK", SPS_LISTE) + _liste(text, "KOPPELBILD_OBJEKTE", SPS_LISTE)
+    biogas = _liste((sps / SPS_BIOGAS_LISTE).read_text(encoding="utf-8"), "OBJEKTE", SPS_BIOGAS_LISTE)
+    objekte += [o for o in biogas + VORLAGE_BRAUCHT if o not in objekte]
     konst = (sps / SPS_KONSTANTEN).read_text(encoding="utf-8")
     m = re.search(r"BIBLIOTHEK_FASSUNG\s*:\s*STRING(?:\(\d+\))?\s*:=\s*'([^']+)'", konst)
     if not m:
@@ -107,7 +117,7 @@ def vergleiche_mit_sps(sps: Path) -> tuple[list[str], str]:
     s = _sps_stand(sps)
     fehler = []
     if [f"{o}.st" for o in s["objekte"]] != list(h["dateien"]):
-        fehler.append(f"voltpilot-sps nennt fuer den Baustein {s['objekte']}, kopiert sind {list(h['dateien'])}")
+        fehler.append(f"voltpilot-sps nennt fuer die Bausteine {s['objekte']}, kopiert sind {list(h['dateien'])}")
     for name in h["dateien"]:
         quelle = sps / SPS_BIBLIOTHEK / name
         if not quelle.exists():
@@ -123,8 +133,9 @@ def vergleiche_mit_sps(sps: Path) -> tuple[list[str], str]:
 
 
 def uebernimm(sps: Path) -> dict:
-    """Nachzug: die Objekte des Bausteins aus einem sauberen Checkout von voltpilot-sps kopieren."""
-    schmutz = subprocess.run(["git", "-C", str(sps), "status", "--porcelain", "--", str(SPS_BIBLIOTHEK), str(SPS_LISTE)],
+    """Nachzug: die Objekte der Bausteine aus einem sauberen Checkout von voltpilot-sps kopieren."""
+    schmutz = subprocess.run(["git", "-C", str(sps), "status", "--porcelain", "--", str(SPS_BIBLIOTHEK), str(SPS_LISTE),
+                              str(SPS_BIOGAS_LISTE)],
                              capture_output=True, text=True, check=True, env=GIT_NUR_LESEN).stdout.strip()
     if schmutz:
         raise SystemExit(f"voltpilot-sps hat ungespeicherte Aenderungen in {SPS_BIBLIOTHEK} - erst committen:\n{schmutz}")
@@ -141,7 +152,8 @@ def uebernimm(sps: Path) -> dict:
         "_comment": [
             "ERZEUGT von sps/codesys/pruefer/erzeuger_kopie.py --uebernimm <voltpilot-sps>; nicht von Hand aendern.",
             "Die .st-Dateien daneben sind byte-gleiche Kopien aus voltpilot-sps bibliothek/erzeuger (Bibliothek "
-            "\"VoltPilot Erzeuger\"): die Objekte, die FB_VP_Koppelbild braucht. Gepflegt werden sie nur dort (EW-13 B).",
+            "\"VoltPilot Erzeuger\"): die Objekte, die FB_VP_Koppelbild, FB_VP_BiogasBild und die BHKW-Vorlage "
+            "brauchen. Gepflegt werden sie nur dort (EW-13 B).",
             "objekte_der_bibliothek: alle Objekte der Bibliothek zu diesem Commit; pruefe.py verlangt, dass "
             "sps/codesys/bibliothek keinen dieser Namen traegt (beide Bibliotheken in einem Projekt ohne Namensraum)."],
         "bibliothek": "VoltPilot Erzeuger",

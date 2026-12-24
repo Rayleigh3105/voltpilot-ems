@@ -76,15 +76,16 @@ def falsches_sps(ziel: Path, h: dict) -> Path:
     for name in h["objekte_der_bibliothek"]:
         if f"{name}.st" in h["dateien"]:
             shutil.copyfile(erzeuger_kopie.KOPIE / f"{name}.st", bib / f"{name}.st")
-        elif name == "GVL_VP_Konst":
-            (bib / "GVL_VP_Konst.st").write_text(
-                f"VAR_GLOBAL CONSTANT\n    BIBLIOTHEK_FASSUNG : STRING(8) := '{h['fassung']}';\nEND_VAR\n", encoding="utf-8")
         else:
             (bib / f"{name}.st").write_text(f"(* {name} *)\n", encoding="utf-8")
     objekte = [n[:-3] for n in h["dateien"]]
+    # Koppelbild bis vor GVL_VP_Konst, dahinter das Biogas-Bild; F_VP_BiogasMotorStoerung nennt nur erzeuger_kopie.py
+    biogas_ab = objekte.index("GVL_VP_Konst")
+    biogas = [o for o in objekte[biogas_ab:] if o not in erzeuger_kopie.VORLAGE_BRAUCHT]
     (ziel / "werkzeuge").mkdir()
     (ziel / "werkzeuge" / "pruefe_koppelbild.py").write_text(
-        f"KOPPELBILD_OBJEKTE = {objekte[1:]!r}\nAUS_DER_BIBLIOTHEK = {objekte[:1]!r}\n", encoding="utf-8")
+        f"KOPPELBILD_OBJEKTE = {objekte[1:biogas_ab]!r}\nAUS_DER_BIBLIOTHEK = {objekte[:1]!r}\n", encoding="utf-8")
+    (ziel / "werkzeuge" / "pruefe_biogasbild.py").write_text(f"OBJEKTE = {biogas!r}\n", encoding="utf-8")
     git = ["git", "-C", str(ziel), "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false"]
     subprocess.run(["git", "init", "-q", str(ziel)], check=True)
     subprocess.run(git + ["add", "-A"], check=True)
@@ -93,7 +94,7 @@ def falsches_sps(ziel: Path, h: dict) -> Path:
 
 
 class ErzeugerKopie(unittest.TestCase):
-    """Der Koppelbild-Baustein kommt aus voltpilot-sps; hier liegt er nur byte-gleich (erzeuger_kopie.py)."""
+    """Koppelbild und Biogas-Bild kommen aus voltpilot-sps; hier liegen sie nur byte-gleich (erzeuger_kopie.py)."""
 
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp())

@@ -1,9 +1,10 @@
-# VoltPilot-Bibliothek für CODESYS V3.5 (WAGO): Erzeuger-Bild und WAGO-Bild, dazu das Koppelbild aus „VoltPilot Erzeuger“
+# VoltPilot-Bibliothek für CODESYS V3.5 (WAGO): Erzeuger-Bild und WAGO-Bild, dazu Koppelbild und Biogas-Bild aus „VoltPilot Erzeuger“
 
 Die SPS-Seite der Stufen 2 „Lesen“, 4 „Wünschen“ und 5 „Mehr lesen“ des PFC200-Konzepts (Entscheid E3 = A: VoltPilot verantwortet Bibliothek, Grundprogramm und Vorlagen).
 Der Baustein `FB_VP_ErzeugerBild` füllt das [VoltPilot-Registerbild Erzeuger v1](../../docs/contracts/v2/erzeuger-registerbild.md) aus getippten Werten des Anlagenprogramms; die Box liest es alle 5 s über Modbus TCP, auf einem PFC200 mit VoltPilot über 127.0.0.1 („in diesem Gerät“).
 Der Baustein `FB_VP_Koppelbild` der SPS-Bibliothek **„VoltPilot Erzeuger“** (Repository voltpilot-sps, `bibliothek/erzeuger/`, ab Fassung 1.1) ist die SPS-Seite des [VoltPilot-Koppelbilds v1](../../docs/contracts/v2/koppelbild.md): die Box schreibt Wünsche, der Baustein prüft sie, begrenzt sie auf das Angebot, lässt sie nach der Frist von selbst ablaufen und quittiert; das Anlagenprogramm entscheidet immer selbst.
 Grundprogramm, Probeprojekt und Vorlagen rufen ihn aus dieser Bibliothek auf; hier liegt er nur als byte-gleiche Kopie mit Commit und sha256 ([`voltpilot-erzeuger/`](voltpilot-erzeuger/README.md)), damit der Prüfer sie gegen die Vertragsvektoren ausführt und die PLCopen-Dateien ihn mitbringen.
+Aus derselben Bibliothek (ab Bibliotheksstand 2615) und derselben Kopie kommt `FB_VP_BiogasBild`, die SPS-Seite des [VoltPilot-Registerbilds Biogas v1](../../docs/contracts/v2/biogas-bild.md): Gas, Behälter, Antriebe und Motorwerte ab Eingangsregister 3000, nur zum Lesen; die Vorlage BHKW ruft ihn auf und setzt mit `F_VP_BiogasMotorStoerung` die Sammelstörung im Erzeuger-Bild.
 Der Baustein `FB_VP_WagoBild` füllt das [VoltPilot-Registerbild WAGO v1](../../docs/contracts/v2/wago-registerbild.md) mit den Werten der 3-Phasen-Leistungsmessklemmen 750-494/-495 („Energiekarten“), die das Anlagenprogramm aus den Karten liest; von außen kommt niemand an die Klemmen.
 Der Fachbetrieb rechnet keine Register, packt keine Wörter und baut keinen Herzschlag.
 
@@ -20,19 +21,20 @@ Beide Bibliotheken tragen verschiedene Namen (der Prüfer hält das fest), ein P
 | `bibliothek/VP_WagoTypen.st` | Datentypen des WAGO-Bilds: das Abbild `T_VP_WagoBild` (684 Wörter, höchstens 16 Karten) und `ST_VP_WagoKarte` (Steckplatz, Typ, Variante, je Teil ein Feld `...Gelesen`, Kartenregister 32/35, zwölf Statuswörter, zwölf Messwerte als Bitmuster der Karte) |
 | `bibliothek/VP_WagoPacken.st` | `VP_WagoSetze32`: jeder 32-bit-Wert in der Wortfolge der Anlage, auch der Prüfwert |
 | `bibliothek/FB_VP_WagoBild.st` | der Baustein WAGO-Bild: Kopf 1.0, Herzschlag (Wort 7), je Karte 42 Wörter mit Gültigkeitsbits, unbekannt = Typ-Maximum, Blöcke hinter der Kartenzahl 0 |
-| `voltpilot-erzeuger/` | KOPIE aus voltpilot-sps, Bibliothek „VoltPilot Erzeuger“ 1.1: `FB_VP_Koppelbild` (Prüfung in der Reihenfolge des Vertrags, Frist, Lebenszeichen, Urteile, Quittung), die Abbilder `T_VP_KoppelWunsch` (64 Wörter) und `T_VP_KoppelQuittung` (116 Wörter), Angebot, Rückmeldung und Wunsch je Stellplatz, `VP_Koppel…` (32-bit-Werte, Siegel CRC-16/MODBUS) und `F_VP_Bit`; je Objekt eine Datei, byte-gleich, Commit und sha256 in `HERKUNFT.json`, hier nicht ändern ([README](voltpilot-erzeuger/README.md)) |
-| `grundprogramm/` | `GVL_VoltPilot` (die Abbilder und die Lampe) und das Grundprogramm: Bibliothek, keine Anlage (0 Einheiten), Herzschlag läuft, Probe-Stellplatz 8 auf der Lampe am Gerät |
+| `voltpilot-erzeuger/` | KOPIE aus voltpilot-sps, Bibliothek „VoltPilot Erzeuger“ 1.1, Stand 2615: `FB_VP_Koppelbild` (Prüfung in der Reihenfolge des Vertrags, Frist, Lebenszeichen, Urteile, Quittung), die Abbilder `T_VP_KoppelWunsch` (64 Wörter) und `T_VP_KoppelQuittung` (116 Wörter), Angebot, Rückmeldung und Wunsch je Stellplatz, `VP_Koppel…` (32-bit-Werte, Siegel CRC-16/MODBUS) und `F_VP_Bit`; dazu `FB_VP_BiogasBild` (748 Wörter ab 3000, Herzschlag alle 500 ms) mit `ST_VP_Biogas…`, `GVL_VP_Konst`, `GVL_VP_BiogasKonst`, seinen Packfunktionen und `F_VP_BiogasMotorStoerung`; je Objekt eine Datei, byte-gleich, Commit und sha256 in `HERKUNFT.json`, hier nicht ändern ([README](voltpilot-erzeuger/README.md)) |
+| `grundprogramm/` | `GVL_VoltPilot` (die Abbilder, auch `aBiogasBild`, und die Lampe) und das Grundprogramm: Bibliothek, keine Anlage (0 Einheiten), Herzschlag läuft, Probe-Stellplatz 8 auf der Lampe am Gerät |
 | `probeprojekt/` | Probeprojekt für PS-P9 bis PS-P13: drei ausgedachte PV-Wechselrichter, feste Werte, ein Koppelbild mit Grenze der Erzeugung und Lampe; `erwartung.json` sagt, was die Box davon lesen muss |
-| `vorlagen/pv/`, `vorlagen/bhkw/` | Vorlagen der Anlagenprogramme, die den Wunsch annehmen: PV (Grenze der Erzeugung) und BHKW (Grenze, Motor 1 ein/aus); Vorrang von Netzbetreiber und Direktvermarkter bleibt im Programm |
-| `plcopen/*.xml` | ERZEUGT aus den `.st`-Quellen: PLCopen XML (TC6 0201) zum Import in CODESYS - Bibliothek allein (Erzeuger-Bild, WAGO-Bild), Grundprogramm, Probeprojekt, die zwei Vorlagen; diese vier bringen die Koppelbild-Objekte aus `voltpilot-erzeuger/` mit |
-| `pruefer/` | Prüfer gegen die Vertragsvektoren: ein Interpreter für genau die ST-Teilmenge der Bibliothek, ein unabhängiger Leser nach Vertrag, das Koppelbild aus der Vektor-Datei (`koppel.py`), das WAGO-Bild gegen den Leser der Box (`wago.py`), der PLCopen-Erzeuger, die Kopie aus voltpilot-sps (`erzeuger_kopie.py`: prüfen, vergleichen, nachziehen) |
+| `vorlagen/pv/`, `vorlagen/bhkw/` | Vorlagen der Anlagenprogramme, die den Wunsch annehmen: PV (Grenze der Erzeugung) und BHKW (Grenze, Motor 1 ein/aus, dazu das Biogas-Bild aus `stBiogas` und die Sammelstörung aus den Fehlercodes der Motorsteuerung); Vorrang von Netzbetreiber und Direktvermarkter bleibt im Programm |
+| `plcopen/*.xml` | ERZEUGT aus den `.st`-Quellen: PLCopen XML (TC6 0201) zum Import in CODESYS - Bibliothek allein (Erzeuger-Bild, WAGO-Bild), Grundprogramm, Probeprojekt, die zwei Vorlagen; diese vier bringen die Objekte aus `voltpilot-erzeuger/` mit, globale Listen mit `CONSTANT` und `{attribute 'qualified_only'}` |
+| `pruefer/` | Prüfer gegen die Vertragsvektoren: ein Interpreter für genau die ST-Teilmenge der Bibliothek, ein unabhängiger Leser nach Vertrag, das Koppelbild aus der Vektor-Datei (`koppel.py`), das WAGO-Bild gegen den Leser der Box (`wago.py`), das Biogas-Bild der Vorlage BHKW gegen die Lese-Regel des Vertrags (`biogas.py`), der PLCopen-Erzeuger, die Kopie aus voltpilot-sps (`erzeuger_kopie.py`: prüfen, vergleichen, nachziehen) |
 
 ## Prüfen
 
 ```
 python3 sps/codesys/pruefer/pruefe.py              # Bericht, Exit 1 bei Fehler
 python3 sps/codesys/pruefer/pruefe.py --schreibe   # dazu erwartung.json und plcopen/*.xml neu schreiben
-python3 sps/codesys/pruefer/pruefe.py --sps <voltpilot-sps>   # dazu die Koppelbild-Kopie gegen einen Checkout von voltpilot-sps
+python3 sps/codesys/pruefer/pruefe.py --sps <voltpilot-sps>   # dazu die Kopie gegen einen Checkout von voltpilot-sps
+python3 sps/codesys/pruefer/pruefe.py --zeige-biogas          # dazu das Biogas-Bild der Vorlage BHKW, Wort für Wort gelesen
 python3 -m unittest discover -s sps/codesys/pruefer
 ```
 
@@ -50,17 +52,21 @@ Der Prüfer führt den Structured Text der Bibliothek selbst aus und prüft:
 4. **Prüfwert über die Packfunktion** (Vertrag §1, Fall E5), nie als zwei Konstanten.
 5. **Grundprogramm:** Kopf lesbar (Fassung 1.0, Programmstand 2611), keine Anlage (`te_anzahl` 0), der Herzschlag läuft.
 6. **Probeprojekt:** lesbar, Einspeisung negativ, Umlaut im Typnamen; `erwartung.json` aktuell.
-7. **Koppelbild, Kopie:** die Dateien in `voltpilot-erzeuger/` sind byte-gleich mit `HERKUNFT.json` (sha256), kein Objekt der Bibliothek „VoltPilot Erzeuger“ heißt wie eines aus `bibliothek/`, und `uiBibliothek` meldet deren Fassung (1.1 = 16#0101); mit `--sps` dazu byte-gleich mit einem Checkout von voltpilot-sps.
-   Die folgenden Prüfungen 8 bis 11 führen diese Kopie aus, so wie Grundprogramm, Probeprojekt und Vorlagen sie benutzen.
+7. **Kopie (Koppelbild, Biogas-Bild):** die Dateien in `voltpilot-erzeuger/` sind byte-gleich mit `HERKUNFT.json` (sha256), kein Objekt der Bibliothek „VoltPilot Erzeuger“ heißt wie eines aus `bibliothek/`, und `uiBibliothek` meldet deren Fassung (1.1 = 16#0101); mit `--sps` dazu byte-gleich mit einem Checkout von voltpilot-sps.
+   Die folgenden Prüfungen 8 bis 12 führen diese Kopie aus, so wie Grundprogramm, Probeprojekt und Vorlagen sie benutzen.
 8. **Koppelbild, Vertragsfälle:** für jeden Schritt jedes Falls der [Vektor-Datei](../../docs/contracts/v2/koppelbild-vectors.json) (30 Fälle K1 bis K29) setzt er die Halteregister, ruft den Baustein mit den Eingängen der Anlage auf und verlangt genau die 116 Wörter der Quittung und dieselben Ausgänge (Urteile, zugelassene Werte, Frist, `edge_lebt`).
 9. **Koppelbild, Uhr:** Frist und `edge_lebt` rechnen über den Überlauf von `TIME()` nach 49 Tagen; eine Edge, die 49 Tage schweigt, lebt danach nicht wieder auf. Der Prüfwert der Quittung geht über `VP_KoppelSetzeU32`.
 10. **Grundprogramm:** Probe-Stellplatz 8 schaltet die Lampe und lässt sie nach 20 s Frist los (Fall K20).
 11. **Vorlagen:** PV begrenzt auf Wunsch, der Netzbetreiber überstimmt, nach der Frist und bei Hand fährt die Anlage mit eigenen Werten; BHKW begrenzt und schaltet Motor 1 aus, ein Abruf des Direktvermarkters geht vor.
-12. **WAGO-Bild, Vertragsfälle** (`wago.py`): für jeden Fall der [WAGO-Vektoren](../../docs/contracts/v2/wago-registerbild-vectors.json), den ein Programm mit diesem Baustein schreiben kann, bildet er die Eingänge, ruft den Baustein auf und verlangt dieselben Wörter für jedes Wort, das der Vertrag liest (§5: Kopf, je Karte Steckplatz, Typ, Variante, Gültigkeit und nur hinter gesetzten Bits Kartenregister, Statuswörter, Messwerte).
+12. **Vorlage BHKW, Biogas-Bild** (`biogas.py`): mit den Werten von Fall B2 der [Biogas-Vektoren](../../docs/contracts/v2/biogas-bild-vectors.json) in `stBiogas` liest die Lese-Regel des Vertrags (`docs/contracts/v2/tools/biogas_bild_vektoren.py`) `GVL_VoltPilot.aBiogasBild` genau wie den Fall (Kopf, jeder Wert, jeder Grund); ohne Werte ist das Bild lesbar und jedes Gas-Feld unbekannt.
+    Der Herzschlag zählt bei einem Zyklus von 50 ms alle 500 ms um 1 (Vertrag §11).
+    Die Sammelstörung im Erzeuger-Bild (`a_bits` Bit 2) steht, wenn Motor 2 den Fehlercode 3012 meldet, und nicht bei Fehlercode 16#FFFF, ohne gültige Fehlercodes oder wenn Motor 2 nicht im Bild steht.
+    Mit `--zeige-biogas` steht das gelesene Bild unter dem Bericht: je Feld Adresse, Punkt und Wert in seiner Einheit oder der Grund, warum keiner da ist.
+13. **WAGO-Bild, Vertragsfälle** (`wago.py`): für jeden Fall der [WAGO-Vektoren](../../docs/contracts/v2/wago-registerbild-vectors.json), den ein Programm mit diesem Baustein schreiben kann, bildet er die Eingänge, ruft den Baustein auf und verlangt dieselben Wörter für jedes Wort, das der Vertrag liest (§5: Kopf, je Karte Steckplatz, Typ, Variante, Gültigkeit und nur hinter gesetzten Bits Kartenregister, Statuswörter, Messwerte).
     Danach liest der Leser der Box (`edge-app/nodered/measurements/wago-registerbild.js`; sein Go-Zwilling `edge-app/core/internal/wagobild` hängt an denselben Vektoren) das Bild des Bausteins mit Parameter und Soll des Falls und muss genau die Erwartung ergeben.
     Heute zehn Fälle (V1 bis V3, V7 bis V13; V2 und V3 in Wortfolge `little`); V4 (Fassung 2), V5 (fremde Signatur) und V6 (Fassung 1.1) erzeugt der Baustein nicht.
-13. **WAGO-Bild, Rest:** ein unbekannter Teil steht als Typ-Maximum im Bild (Int32 16#7FFFFFFF), Blöcke hinter der Kartenzahl sind 0, der Herzschlag zählt je Sekunde, der Prüfwert geht über `VP_WagoSetze32`.
-14. **PLCopen XML** aus denselben Quellen und aktuell.
+14. **WAGO-Bild, Rest:** ein unbekannter Teil steht als Typ-Maximum im Bild (Int32 16#7FFFFFFF), Blöcke hinter der Kartenzahl sind 0, der Herzschlag zählt je Sekunde, der Prüfwert geht über `VP_WagoSetze32`.
+15. **PLCopen XML** aus denselben Quellen und aktuell.
 
 Ein Interpreter ist kein CODESYS: er prüft die Rechnung, nicht die Übersetzung.
 Was er voraussetzt, steht im nächsten Abschnitt und wird an der IDE und am Gerät bestätigt.
@@ -70,7 +76,7 @@ Was er voraussetzt, steht im nächsten Abschnitt und wird an der IDE und am Ger�
 1. Neues Standardprojekt für den PFC200 G2 (750-8212) mit der Firmware des Soll-Stands, dann **Projekt › PLCopenXML importieren** mit `plcopen/VoltPilot_Grundprogramm.xml` (oder `..._Probeprojekt.xml`).
    Für eine echte Bibliothek: Bibliotheksprojekt anlegen, `plcopen/VoltPilot_Bibliothek.xml` importieren, als Bibliothek speichern und installieren; sie trägt Erzeuger-Bild und WAGO-Bild.
    Das Koppelbild kommt dann aus der Bibliothek „VoltPilot Erzeuger“ 1.1 (voltpilot-sps: `bibliothek/erzeuger/VoltPilot_Erzeuger.xml` importieren, Schritte im `README.md` dort, „Bibliotheksprojekt … anlegen“); beide in den Bibliotheksverwalter, ohne Namensraum.
-   Wer beide Bibliotheken eingebunden hat, wählt beim Import der Projektdateien die Koppelbild-Objekte und `F_VP_Bit` ab, sonst stehen sie doppelt im Projekt.
+   Wer beide Bibliotheken eingebunden hat, wählt beim Import der Projektdateien die Objekte aus `voltpilot-erzeuger/` ab (Koppelbild, Biogas-Bild, `F_VP_Bit`, `GVL_VP_Konst`), sonst stehen sie doppelt im Projekt.
 2. Im Gerätebaum einen **Modbus TCP Server** (Slave-Gerät) anlegen, Port 502, und seine **Eingangsregister 0 bis 331** auf `GVL_VoltPilot.aErzeugerBild` abbilden (Funktionscode 4, Adresse 0-basiert wie im Telegramm).
 3. `PLC_PRG` in die zyklische Task (z. B. 100 ms); der Baustein läuft in derselben Task, die das Abbild an den Modbus-Server übergibt.
 4. Im Anlagenprogramm statt der festen Werte des Probeprojekts die eigenen Messungen in `stAnlage`, `stNetzbetreiber`, `stDirektvermarkter`, `stWirkung` und `astEinheit` schreiben; `udiSteuerungId` vergibt VoltPilot, `uiProgrammstand` ist der eigene Stand (JJMM).
@@ -89,6 +95,14 @@ Energiekarten (WAGO-Bild) dazu:
 11. Je Karte die gelesenen Werte in `astKarte[n]` kopieren, unverändert in der Skalierung der Karte: was das Programm nicht gelesen hat, bleibt `...Gelesen := FALSE` (Karte gezogen, Klemmenbusfehler, Kartenregister nicht lesbar), nie eine 0.
 12. `fbWago(udiControllerKennung := ..., xWortfolgeLittle := FALSE, uiKartenzahl := ..., astKarte := astKarte, aBild := GVL_VoltPilot.aWagoBild);` einmal je Zyklus in derselben Task.
 13. Basisadresse, Funktionscode, Wortfolge, Controller-Kennung und je Karte Steckplatz, Typ und Variante gehören ins Hardwareblatt der Anlage; daraus prüft die Box jede Lesung (Soll).
+
+Biogas-Bild dazu (Vorlage BHKW):
+
+14. Im selben Modbus-TCP-Server die **Eingangsregister 3000 bis 3747** auf `GVL_VoltPilot.aBiogasBild` abbilden (Funktionscode 4).
+15. In `stBiogas` schreiben, was die Anlage hat: Werte der Motorsteuerung (zum Beispiel easYgen über Modbus) in `motoren[k]`, dazu Gasanalyse, Fackel, Gasspeicher, Behälter und Antriebe; `anzahl_motoren`, `anzahl_behaelter` und `anzahl_antriebe` nennen, was im Bild steht, und ein Wert ohne sein Gültig-Flag bleibt unbekannt, nie 0.
+16. `fbBiogas(stBild := stBiogas, xNamen := TRUE);` einmal je Zyklus in derselben Task, nach den Werten; der Herzschlag zählt nach der Uhr alle 500 ms, die Zykluszeit der Task ist ihm gleich.
+17. Die Sammelstörung im Erzeuger-Bild setzt die Vorlage aus den Fehlercodes jedes Motors im Bild (`F_VP_BiogasMotorStoerung`); weitere Störmeldungen der Anlage dort mit `OR` dazunehmen.
+    Nichts davon schreibt an einen Motor oder die Motorsteuerung.
 
 ## Was nur in der IDE oder am Gerät geht
 
@@ -118,6 +132,8 @@ Offen, bis jemand es mit CODESYS bzw. am Test-PFC200 belegt:
 | WAGO-Bild: `SHR` und `AND` auf `DWORD` wie im Interpreter; ein Int32 der Karte behält über `DINT_TO_DWORD` sein Bitmuster; die Box liest Kartenwerte in Wortfolge `big` und `little` | IDE, PS-P9 |
 | WAGO-Bild: wie ein Programm die Karte liest (Registerkommunikation, Messwert-Auswahl je Gruppe), Bitlage der Bereichsbegrenzung, Datentyp der Lieferung, Energie-Faktor der 750-494 | Vertrag §9, Pilotschritte 1 und 2 an einer Anlage mit Karten |
 | WAGO-Bild: STOP/RUN wie beim Erzeuger-Bild (`frozen_source`, `device_restart`) | PS-P13 |
+| Biogas-Bild: Import und Übersetzen von `GVL_VP_Konst` und `GVL_VP_BiogasKonst` (`VAR_GLOBAL CONSTANT`, `{attribute 'qualified_only'}`), Feldgrenzen aus Konstanten (`ARRAY[0..GVL_VP_BiogasKonst.BILD_WOERTER - 1]`), `WHILE` und `POINTER TO BYTE` mit `ADR` in `F_VP_TextIn16` wie im Interpreter | IDE |
+| Biogas-Bild: die Abbildung der Eingangsregister 3000 bis 3747 auf `GVL_VoltPilot.aBiogasBild` neben den anderen Bildern; Herzschlag in der Task der Anlage +120 je Minute | erster Einbau an einer Biogas-Anlage |
 
 ## Abgrenzung
 

@@ -14,9 +14,16 @@
  * steht dann trotzdem in p_grenze_w, wer stellt, sagt die Quittung. Begrenzt niemand, ist p_grenze_w
  * kein Wert (Typ-Maximum).
  *
+ * Biogas-Bild (Vertrag biogas-bild.md, Eingangsregister 3000..3747): das Anlagenprogramm schreibt die Werte
+ * der Motorsteuerung, von Gasanalyse, Fackel, Behältern und Antrieben in stBiogas; FB_VP_BiogasBild packt sie
+ * nach GVL_VoltPilot.aBiogasBild. Die Sammelstörung im Erzeuger-Bild (a_bits Bit 2) ist gesetzt, sobald eine
+ * Motorsteuerung im Bild einen Fehlercode meldet (F_VP_BiogasMotorStoerung); weitere Störmeldungen der
+ * Anlage nimmt der Fachbetrieb dort mit OR dazu. Das Biogas-Bild liest nur: nichts davon geht an einen Motor.
+ *
  * Bibliotheken: die VoltPilot-Bibliothek (Erzeuger-Bild FB_VP_ErzeugerBild) und "VoltPilot Erzeuger" 1.1
- * aus voltpilot-sps (Koppelbild: FB_VP_Koppelbild, ST_VP_Angebot, ST_VP_Rueckmeldung); gepflegt wird der
- * Koppelbild-Baustein nur dort, sps/codesys/voltpilot-erzeuger ist eine byte-gleiche Kopie.
+ * aus voltpilot-sps (Koppelbild: FB_VP_Koppelbild, ST_VP_Angebot, ST_VP_Rueckmeldung; Biogas-Bild:
+ * FB_VP_BiogasBild, ST_VP_BiogasBild, F_VP_BiogasMotorStoerung); gepflegt werden diese Bausteine nur dort,
+ * sps/codesys/voltpilot-erzeuger ist eine byte-gleiche Kopie.
  *)
 PROGRAM PLC_PRG
 VAR
@@ -39,9 +46,14 @@ VAR
     (* Ausgabe an die Motoren - ANPASSEN an den Feldbus *)
     axMotorEin     : ARRAY[1..10] OF BOOL;
     audiSollW      : ARRAY[1..10] OF UDINT;
+    (* ANPASSEN: Werte für das Biogas-Bild, aus der Motorsteuerung (zum Beispiel easYgen über Modbus) und
+       den Messungen der Anlage; anzahl_motoren, anzahl_behaelter und anzahl_antriebe nennen, was im Bild
+       steht. Ohne Werte bleibt jedes Feld unbekannt (Typ-Maximum), nie 0. *)
+    stBiogas       : ST_VP_BiogasBild;
 
     fbBild     : FB_VP_ErzeugerBild;
     fbKoppel   : FB_VP_Koppelbild;
+    fbBiogas   : FB_VP_BiogasBild;
     stAnlage   : ST_VP_ErzeugerAnlage;
     stNb       : ST_VP_ErzeugerNetzbetreiber;
     stDv       : ST_VP_ErzeugerDirektvermarkter;
@@ -133,6 +145,12 @@ END_FOR
 
 stAnlage.uiInstalliertKw := UDINT_TO_UINT(udiNennW / 1000);
 stAnlage.xHandOrt := xHandOrt;
+(* Sammelstörung: ein Fehlercode einer Motorsteuerung, die im Biogas-Bild steht.
+   ANPASSEN: weitere Störmeldungen der Anlage hier mit OR dazunehmen. *)
+stAnlage.xSammelstoerung := FALSE;
+FOR n := 1 TO MIN(stBiogas.anzahl_motoren, INT_TO_UINT(GVL_VP_BiogasKonst.MOTOREN_MAX)) DO
+    stAnlage.xSammelstoerung := stAnlage.xSammelstoerung OR F_VP_BiogasMotorStoerung(stBiogas.motoren[n]);
+END_FOR
 stNb.uiKanal := 1;
 stNb.xVorgabeGueltig := xNbVorgabe;
 stNb.uiPZehntelProzent := uiNbZehntelProzent;
@@ -160,4 +178,8 @@ END_IF
 fbBild(udiSteuerungId := udiSteuerungId, uiProgrammstand := uiProgrammstand, uiAnlagenart := 2,
     uiTeAnzahl := uiTeAnzahl, stAnlage := stAnlage, stNetzbetreiber := stNb, stDirektvermarkter := stDv,
     stWirkung := stWirkung, astEinheit := astEinheit, xMitNamen := FALSE, aBild := GVL_VoltPilot.aErzeugerBild);
+
+(* --- Biogas-Bild: nach den Werten, in derselben Task ---------------------------------------- *)
+fbBiogas(stBild := stBiogas, xNamen := TRUE);
+GVL_VoltPilot.aBiogasBild := fbBiogas.aBild;
 END_PROGRAM

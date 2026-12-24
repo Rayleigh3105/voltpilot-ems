@@ -1,9 +1,10 @@
 """Pruefer der VoltPilot-Bibliothek fuer CODESYS gegen die Vertragsvektoren des Erzeuger-Bilds,
-des Koppelbilds und des WAGO-Bilds.
+des Koppelbilds, des WAGO-Bilds und des Biogas-Bilds.
 
     python3 sps/codesys/pruefer/pruefe.py            # alles pruefen, Bericht, Exit 1 bei Fehler
     python3 sps/codesys/pruefer/pruefe.py --schreibe # dazu erwartung.json und plcopen/*.xml neu schreiben
-    python3 sps/codesys/pruefer/pruefe.py --sps <voltpilot-sps>   # dazu die Koppelbild-Kopie gegen voltpilot-sps
+    python3 sps/codesys/pruefer/pruefe.py --sps <voltpilot-sps>   # dazu die Kopie gegen voltpilot-sps
+    python3 sps/codesys/pruefer/pruefe.py --zeige-biogas          # dazu das Biogas-Bild der Vorlage BHKW
 
 Was er prueft, jeweils am Structured Text der Bibliothek (st.py fuehrt ihn aus):
 
@@ -20,8 +21,9 @@ Was er prueft, jeweils am Structured Text der Bibliothek (st.py fuehrt ihn aus):
 
 Koppelbild (FB_VP_Koppelbild, koppelbild-vectors.json). Der Baustein ist nicht mehr Teil dieser
 Bibliothek: er kommt aus der Bibliothek "VoltPilot Erzeuger" in voltpilot-sps (EW-13 B) und liegt in
-voltpilot-erzeuger/ als byte-gleiche Kopie (erzeuger_kopie.py). Geprueft wird die Kopie, so wie
-Grundprogramm, Probeprojekt und Vorlagen sie benutzen:
+voltpilot-erzeuger/ als byte-gleiche Kopie (erzeuger_kopie.py), zusammen mit dem Biogas-Bild
+(FB_VP_BiogasBild, F_VP_BiogasMotorStoerung). Geprueft wird die Kopie, so wie Grundprogramm,
+Probeprojekt und Vorlagen sie benutzen:
 
 7a. Kopie byte-gleich (sha256 aus HERKUNFT.json), kein Name doppelt mit dieser Bibliothek, die Vorgabe
     von uiBibliothek ist die Fassung der Bibliothek "VoltPilot Erzeuger"; mit --sps byte-gleich mit
@@ -32,6 +34,10 @@ Grundprogramm, Probeprojekt und Vorlagen sie benutzen:
 10. Grundprogramm: Probe-Stellplatz 8 schaltet die Lampe und laesst sie nach der Frist los.
 11. Vorlagen PV und BHKW nehmen den Wunsch an, Vorrang bleibt im Anlagenprogramm, nach der Frist
     faehrt die Anlage allein.
+11a. Vorlage BHKW, Biogas-Bild (biogas.py): mit den Werten von Fall B2 liest die Lese-Regel des Vertrags
+    GVL_VoltPilot.aBiogasBild genau wie den Fall; der Herzschlag zaehlt +1 je 500 ms, auch bei 50-ms-Zyklus;
+    die Sammelstoerung im Erzeuger-Bild steht nur, wenn ein Motor im Bild einen gueltigen Fehlercode
+    meldet (F_VP_BiogasMotorStoerung). Mit --zeige-biogas steht das gelesene Bild unter dem Bericht.
 
 WAGO-Bild (FB_VP_WagoBild, wago-registerbild-vectors.json; wago.py):
 
@@ -51,6 +57,7 @@ from pathlib import Path
 HIER = Path(__file__).resolve().parent
 sys.path.insert(0, str(HIER))
 
+import biogas  # noqa: E402
 import erzeuger_kopie  # noqa: E402
 import koppel  # noqa: E402
 import st  # noqa: E402
@@ -59,12 +66,14 @@ import wago  # noqa: E402
 
 CODESYS = HIER.parent
 BIBLIOTHEK = sorted((CODESYS / "bibliothek").glob("*.st"))
-# FB_VP_Koppelbild und was er braucht, aus der Bibliothek "VoltPilot Erzeuger" (voltpilot-sps), byte-gleich kopiert
+# FB_VP_Koppelbild, FB_VP_BiogasBild und was sie brauchen, aus der Bibliothek "VoltPilot Erzeuger"
+# (voltpilot-sps), byte-gleich kopiert
 KOPPELBILD = erzeuger_kopie.dateien()
 GVL = CODESYS / "grundprogramm" / "GVL_VoltPilot.st"
 ERWARTUNG = CODESYS / "probeprojekt" / "erwartung.json"
 VORLAGEN = CODESYS / "vorlagen"
 wago.REPO = CODESYS.parent.parent
+biogas.REPO = CODESYS.parent.parent
 
 
 def projekt(programm: Path | None = None) -> st.Projekt:
@@ -224,11 +233,11 @@ def pruefe_koppel_kopie(b: Bericht, sps: Path | None = None):
         mehr, commit = erzeuger_kopie.vergleiche_mit_sps(sps)
         fehler += mehr
         if not mehr:
-            b.ok(f"Koppelbild-Kopie byte-gleich mit dem Checkout von voltpilot-sps ({commit[:10]})")
+            b.ok(f"Kopie (Koppelbild, Biogas-Bild) byte-gleich mit dem Checkout von voltpilot-sps ({commit[:10]})")
     if fehler:
-        b.nein("Koppelbild-Kopie: " + "; ".join(fehler))
+        b.nein("Kopie (Koppelbild, Biogas-Bild): " + "; ".join(fehler))
     else:
-        b.ok(f"Koppelbild aus \"{h['bibliothek']}\" {h['fassung']} (voltpilot-sps {h['commit'][:10]}): "
+        b.ok(f"Koppelbild und Biogas-Bild aus \"{h['bibliothek']}\" {h['fassung']} (voltpilot-sps {h['commit'][:10]}): "
              f"{len(h['dateien'])} Dateien byte-gleich, kein Name doppelt mit dieser Bibliothek, "
              f"Fassungswort 16#{ist:04X}")
 
@@ -667,10 +676,12 @@ def pruefe_plcopen(b: Bericht, schreibe: bool):
 def main(argv: list[str]) -> int:
     b = Bericht()
     sps = Path(argv[argv.index("--sps") + 1]).resolve() if "--sps" in argv else None
+    anzeige = [] if "--zeige-biogas" in argv else None
     for pruefung in (pruefe_vertragsfaelle, pruefe_herzschlag, pruefe_unbekannt, pruefe_pruefwert,
                      pruefe_grundprogramm, lambda x: pruefe_probeprojekt(x, "--schreibe" in argv),
                      lambda x: pruefe_koppel_kopie(x, sps), pruefe_koppel_faelle, pruefe_koppel_ueberlauf, pruefe_koppel_pruefwert,
                      pruefe_koppel_grundprogramm, pruefe_vorlagen,
+                     lambda x: biogas.pruefe_vorlage_bhkw(x, projekt, VORLAGEN / "bhkw" / "PLC_PRG.st", anzeige),
                      lambda x: wago.pruefe_vertragsfaelle(x, projekt), lambda x: wago.pruefe_unbekannt(x, projekt),
                      lambda x: wago.pruefe_herzschlag(x, projekt),
                      lambda x: wago.pruefe_pruefwert(x, CODESYS / "bibliothek" / "FB_VP_WagoBild.st"),
@@ -679,8 +690,11 @@ def main(argv: list[str]) -> int:
             pruefung(b)
         except Exception as fehler:  # noqa: BLE001 - jede Pruefung scheitert fuer sich, mit Grund
             b.nein(f"{getattr(pruefung, '__name__', 'Probeprojekt')}: {type(fehler).__name__}: {fehler}")
-    print("VoltPilot-Bibliothek (CODESYS) gegen die Vertragsvektoren des Erzeuger-Bilds, des Koppelbilds und des WAGO-Bilds:")
+    print("VoltPilot-Bibliothek (CODESYS) gegen die Vertragsvektoren des Erzeuger-Bilds, des Koppelbilds, des WAGO-Bilds "
+          "und des Biogas-Bilds:")
     print("\n".join(b.zeilen))
+    if anzeige:
+        print("\n".join(anzeige))
     if b.fehler:
         print(f"{len(b.fehler)} Fehler")
         return 1

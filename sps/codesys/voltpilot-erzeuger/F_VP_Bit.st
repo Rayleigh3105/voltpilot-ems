@@ -1,5 +1,5 @@
 (* =====================================================================
-   VoltPilot-Bibliothek „Erzeuger“ · Fassung 1.1 · Bibliotheksstand 2612
+   VoltPilot-Bibliothek „Erzeuger“ · Fassung 1.1 · Bibliotheksstand 2615
    Vertrag „VoltPilot-Registerbild Erzeuger“ 1.0 · Bild 0x0100 (schlanke Fassung)
 
    NICHT ÜBERSETZT. Kein CODESYS in diesem Repository; geprüft über den
