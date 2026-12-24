@@ -1166,16 +1166,51 @@
             "stoerung"
           ]
         },
-        "titel": "Ihr Gerät meldet eine Störung",
-        "lage": [
-          "Die Motorsteuerung meldet seit {beginn} selbst eine Störung: {satz}",
-          "Ihr Wechselrichter meldet seit {beginn} selbst eine Störung. Was er meldet, steht auf der Geräteseite unter „Das Gerät meldet“."
-        ],
-        "ursache": "Das Gerät überwacht sich selbst und meldet, wenn eine Überwachung ausgelöst oder etwas abgeschaltet oder begrenzt hat. Manche Meldungen verschwinden von selbst, etwa bei kurzen Netzschwankungen. Die Schutzeinrichtungen der Anlage handeln selbst, VoltPilot greift nicht ein.",
-        "was_tun": "Öffnen Sie die Geräteseite und lesen Sie unter „Das Gerät meldet“ Ursache und nächsten Schritt. Kommt die Meldung immer wieder oder bleibt sie, rufen Sie Ihren Installationsbetrieb oder den Service Ihres Motors.",
-        "push": "Ihr Gerät meldet seit {beginn} eine Störung.",
-        "entwarnung_titel": "Gerät meldet keine Störung mehr",
-        "entwarnung": "Seit {ende} meldet das Gerät keine Störung mehr.",
+        "titel": "Ihr Wechselrichter meldet eine Störung",
+        "lage": "Ihr Wechselrichter meldet seit {beginn} selbst eine Störung. Was er meldet, steht auf der Geräteseite unter „Das Gerät meldet“.",
+        "ursache": "Der Wechselrichter überwacht sich und das Netz und meldet, wenn er etwas abgeschaltet oder begrenzt hat. Manche Meldungen verschwinden von selbst, etwa bei kurzen Netzschwankungen.",
+        "was_tun": "Öffnen Sie die Geräteseite und lesen Sie unter „Das Gerät meldet“ Ursache und nächsten Schritt. Kommt die Meldung immer wieder oder bleibt sie, rufen Sie Ihren Installationsbetrieb.",
+        "push": "Ihr Wechselrichter meldet seit {beginn} eine Störung.",
+        "entwarnung_titel": "Wechselrichter meldet keine Störung mehr",
+        "entwarnung": "Seit {ende} meldet der Wechselrichter keine Störung mehr.",
+        "entwarnung_dauer": "Die Meldung stand {dauer}."
+      }
+    },
+    {
+      "wertart": "geraet.motorsteuerung_meldet_stoerung",
+      "name": "Motorsteuerung meldet Störung",
+      "satzname": "die Motorsteuerung",
+      "bezug": "anlage",
+      "form": "zustand",
+      "leser": {
+        "art": "geraet_meldet",
+        "feld": "motor_stoerung"
+      },
+      "recht": "messwerte.ansehen",
+      "zustaende": [
+        "in_ordnung",
+        "stoerung"
+      ],
+      "bedingungen": [
+        "zustand"
+      ],
+      "zustandsworte": {
+        "in_ordnung": "meldet keine Störung",
+        "stoerung": "meldet eine Störung"
+      },
+      "meldung": {
+        "gilt_bei": {
+          "zustaende": [
+            "stoerung"
+          ]
+        },
+        "titel": "Die Motorsteuerung meldet eine Störung",
+        "lage": "Die Motorsteuerung meldet seit {beginn} selbst eine Störung: {satz}",
+        "ursache": "Die Motorsteuerung überwacht den Motor und meldet, wenn eine Überwachung ausgelöst oder der Motor abgeschaltet hat. Die Schutzeinrichtungen der Anlage handeln selbst, VoltPilot greift nicht ein.",
+        "was_tun": "Öffnen Sie die Seite des Motors und lesen Sie unter „Das Gerät meldet“ Ursache und nächsten Schritt. Kommt die Meldung immer wieder oder bleibt sie, rufen Sie Ihren Installationsbetrieb oder den Service Ihres Motors.",
+        "push": "Die Motorsteuerung meldet seit {beginn} eine Störung.",
+        "entwarnung_titel": "Motorsteuerung meldet keine Störung mehr",
+        "entwarnung": "Seit {ende} meldet die Motorsteuerung keine Störung mehr.",
         "entwarnung_dauer": "Die Meldung stand {dauer}."
       }
     },

@@ -130,6 +130,17 @@ export const WERTE_KATALOG: WerteKatalogEintrag[] = [
     vorschlag: { dauer_s: 900, erholen_s: 600, schwere: 'warnung', ziel: ['stoerung'] },
   },
   {
+    wertart: 'geraet.motorsteuerung_meldet_stoerung',
+    name: 'Motorsteuerung meldet Störung',
+    satzname: 'die Motorsteuerung',
+    bezug: 'anlage',
+    form: 'zustand',
+    leser: { art: 'geraet_meldet', feld: 'motor_stoerung' },
+    recht: 'messwerte.ansehen',
+    zustaende: ['in_ordnung', 'stoerung'],
+    bedingungen: ['zustand'],
+  },
+  {
     wertart: 'datenquelle.liefert_daten',
     name: 'Datenquelle liefert Daten',
     satzname: 'die Datenquelle',

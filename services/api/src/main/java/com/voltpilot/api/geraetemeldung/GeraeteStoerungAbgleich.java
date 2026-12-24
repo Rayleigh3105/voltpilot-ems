@@ -80,20 +80,34 @@ public class GeraeteStoerungAbgleich {
         return ergaenzt;
     }
 
-    /** Alle Komponenten mit einer Familie, zu der der Vertrag Wörter kennt, an einer eingebauten Box. */
+    /**
+     * Alle Komponenten mit einer Familie, zu der der Vertrag Wörter kennt, an einer eingebauten Box, und die
+     * Anlagensteuerungen, deren Box ihre Datenquelle jetzt liest (Motorwörter).
+     */
     public List<Kandidat> kandidaten() {
         Set<String> familien = GeraeteStoerungVertrag.vertrag().woerter().stream().map(Wort::katalogFamilie)
                 .map(f -> f.startsWith("sunspec.") ? "sunspec" : f).collect(Collectors.toCollection(java.util.TreeSet::new));
         familien.add("sunspec_live");
-        String in = String.join(",", java.util.Collections.nCopies(familien.size(), "?"));
-        return adminJdbc.query("""
-                SELECT b.tenant_id, b.site_id, b.id, b.device_id, b.family
-                  FROM measurement_point b
-                  JOIN device d ON d.id = b.device_id AND d.ausgebaut_am IS NULL
-                 WHERE b.family IN (%s)
-                 ORDER BY b.site_id, b.id
-                """.formatted(in), (rs, n) -> new Kandidat(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class),
-                rs.getObject(3, UUID.class), rs.getObject(4, UUID.class), rs.getString(5)), familien.toArray());
+        boolean motor = familien.remove(GeraeteMeldungenRepository.MOTOR_FAMILIE);
+        List<Kandidat> out = new ArrayList<>();
+        if (!familien.isEmpty()) {
+            String in = String.join(",", java.util.Collections.nCopies(familien.size(), "?"));
+            out.addAll(adminJdbc.query("""
+                    SELECT b.tenant_id, b.site_id, b.id, b.device_id, b.family
+                      FROM measurement_point b
+                      JOIN device d ON d.id = b.device_id AND d.ausgebaut_am IS NULL
+                     WHERE b.family IN (%s)
+                     ORDER BY b.site_id, b.id
+                    """.formatted(in), (rs, n) -> new Kandidat(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class),
+                    rs.getObject(3, UUID.class), rs.getObject(4, UUID.class), rs.getString(5)), familien.toArray()));
+        }
+        if (motor) {
+            out.addAll(adminJdbc.query(GeraeteMeldungenRepository.ANLAGENSTEUERUNG_MIT_BOX + " ORDER BY m.site_id, m.id",
+                    (rs, n) -> new Kandidat(rs.getObject("tenant_id", UUID.class), rs.getObject("site_id", UUID.class),
+                            rs.getObject("entity_id", UUID.class), rs.getObject("device_id", UUID.class),
+                            GeraeteMeldungenRepository.MOTOR_FAMILIE)));
+        }
+        return out;
     }
 
     /** Die Wörter, die zu einer Komponente gehören; {@code modelle}: die SunSpec-Modelle ihrer Punkte im Plan. */

@@ -16,6 +16,9 @@ import org.springframework.stereotype.Component;
  * eine Anlage genau das, was die Karte „Das Gerät meldet“ zeigt ({@link GeraeteMeldungenService}), nie eine eigene
  * Abfrage.
  *
+ * <p>Das Feld {@code stoerung} gilt den Wechselrichtern, {@code motor_stoerung} den Motorsteuerungen der
+ * Anlagensteuerungen; jedes liest nur seine Art.
+ *
  * <p>{@code stoerung}, sobald eine Komponente eine Meldung der Lage Störung hat (ein Hinweis allein löst nichts aus).
  * {@code in_ordnung} nur, wenn jede Komponente mit Wörtern im Plan gute, frische Wörter hat. Fehlt eines oder ist es
  * alt, ist die Lesung unbekannt: Unbekannt ist keine Null, und die Überwachung hält einen ausgelösten Alarm dann.
@@ -42,7 +45,10 @@ public class GeraeteMeldetWerteLeser implements WerteLeser {
 
     /** Grundlage der Aussaat von {@code geraet.meldet_stoerung}: Anlagen mit einem Wechselrichter, den die Karte kennt. */
     List<UUID> anlagenMitGeraetemeldung() {
-        return komponenten.anlagenMitKomponente(familien());
+        // Nur Wechselrichter: die Motorsteuerung hat ihre eigene Aussaat im Biogas-Befund.
+        Set<String> ohneMotor = familien();
+        ohneMotor.remove(GeraeteMeldungenRepository.MOTOR_FAMILIE);
+        return komponenten.anlagenMitKomponente(ohneMotor);
     }
 
     /**
@@ -58,18 +64,25 @@ public class GeraeteMeldetWerteLeser implements WerteLeser {
         return z.block() == null || z.schritt() == null || z.schritt().isBlank() ? kopf : kopf + ". " + z.schritt();
     }
 
+    /** Das Feld der Motorsteuerungen; das Feld {@code stoerung} liest die Wechselrichter. */
+    static final String FELD_MOTOR = "motor_stoerung";
+
     @Override
     public Lesung lese(WerteKatalog.Eintrag eintrag, Bezug bezug, Instant jetzt) {
         if (!"anlage".equals(bezug.art())) {
             return Lesung.unbekannt();
         }
+        // Zwei Wertarten, zwei Arten Gerät: eine anliegende Störung des einen hält die Meldung des anderen nicht auf.
+        boolean motor = FELD_MOTOR.equals(eintrag.leser().feld());
         Set<String> familien = familien();
         boolean alleGelesen = true;
         boolean etwasGelesen = false;
         Instant juengste = null;
-        boolean stoerung = false;
-        List<String> motoren = new java.util.ArrayList<>();
+        List<String> saetze = new java.util.ArrayList<>();
         for (GeraeteMeldungenRepository.Komponente k : komponenten.komponenten(bezug.id(), familien)) {
+            if (k.motor() != motor) {
+                continue;
+            }
             GeraeteMeldungenService.Antwort a = meldungen.lesenAktuell(k.deviceId(), k.entityId(), jetzt);
             if ("nicht_gelesen".equals(a.status())) {
                 continue;
@@ -84,17 +97,14 @@ public class GeraeteMeldetWerteLeser implements WerteLeser {
             }
             for (GeraeteMeldungenService.Zeile z : a.aktuell()) {
                 if ("stoerung".equals(z.lage())) {
-                    stoerung = true;
-                    if (z.block() != null) {
-                        motoren.add(meldungsText(z));
-                    }
+                    saetze.add(motor ? meldungsText(z)
+                            : z.titel() != null ? z.titel() : z.wortAnzeige() + ", Code " + z.code());
                 }
             }
         }
-        if (stoerung) {
-            // Der Satz steht nur bei einer Motorsteuerung; die Wechselrichter-Meldung bleibt bei ihrem festen Text.
+        if (!saetze.isEmpty()) {
             return Lesung.zustand("stoerung", juengste == null ? jetzt : juengste,
-                    motoren.isEmpty() ? null : String.join(" ", motoren));
+                    String.join(motor ? " " : "; ", saetze));
         }
         if (etwasGelesen && alleGelesen) {
             return Lesung.zustand("in_ordnung", juengste);

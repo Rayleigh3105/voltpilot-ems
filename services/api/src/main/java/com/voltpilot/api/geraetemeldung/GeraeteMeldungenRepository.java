@@ -28,24 +28,57 @@ public class GeraeteMeldungenRepository {
         this.jdbc = jdbc;
     }
 
-    /** Eine Komponente einer Anlage, an einer eingebauten Box, mit der Familie, zu der der Vertrag Wörter kennt. */
-    public record Komponente(UUID entityId, UUID deviceId) {}
+    /**
+     * Die Familie der Motorwörter. Sie hängt nicht an einer Zeile mit Familie, sondern an der Anlagensteuerung: deren
+     * Box kommt über die Zuständigkeit ihrer Datenquelle, wie ErzeugerWerteLeser sie liest.
+     */
+    public static final String MOTOR_FAMILIE = "voltpilot.biogas_bild_v1";
 
-    /** Die Wechselrichter-Komponenten einer Anlage (RLS-sichtbar), deren Familie der Vertrag kennt. */
+    /**
+     * Die eingebauten Anlagensteuerungen mit der Box, die ihre Datenquelle jetzt liest (Spalten: Mandant, Anlage,
+     * Komponente, Box). Gemeinsam mit dem Abgleich, damit beide dieselben Komponenten meinen.
+     */
+    static final String ANLAGENSTEUERUNG_MIT_BOX = """
+            SELECT DISTINCT m.tenant_id, m.site_id, m.id AS entity_id, a.device_id
+              FROM measurement_point m
+              JOIN geraet_komponente v ON v.entity_id = m.id AND v.gueltig_ab <= now()
+               AND (v.gueltig_bis IS NULL OR v.gueltig_bis > now())
+              JOIN geraet g ON g.id = v.geraet_id AND g.geraeteart = 'controller' AND g.ausgebaut_am IS NULL
+              JOIN data_source q ON q.id = g.data_source_id AND q.archiviert_am IS NULL
+              JOIN data_source_assignment a ON a.data_source_id = q.id AND a.zurueckgenommen_am IS NULL
+               AND a.effective_from <= now() AND (a.effective_to IS NULL OR a.effective_to > now())
+              JOIN device d ON d.id = a.device_id AND d.ausgebaut_am IS NULL
+             WHERE m.entity_type = 'anlagensteuerung'
+            """;
+
+    /** Eine Komponente einer Anlage an einer eingebauten Box; {@code motor}: eine Anlagensteuerung mit Motorwörtern. */
+    public record Komponente(UUID entityId, UUID deviceId, boolean motor) {}
+
+    /**
+     * Die Komponenten einer Anlage (RLS-sichtbar), deren Familie der Vertrag kennt, und ihre Anlagensteuerungen,
+     * sobald der Vertrag Motorwörter führt.
+     */
     public List<Komponente> komponenten(UUID siteId, Collection<String> familien) {
-        if (familien.isEmpty()) {
-            return List.of();
+        List<Komponente> out = new java.util.ArrayList<>();
+        List<String> ohneMotor = familien.stream().filter(f -> !MOTOR_FAMILIE.equals(f)).toList();
+        if (!ohneMotor.isEmpty()) {
+            List<Object> args = new java.util.ArrayList<>();
+            args.add(siteId);
+            args.addAll(ohneMotor);
+            out.addAll(jdbc.query("""
+                    SELECT b.id, b.device_id FROM measurement_point b
+                      JOIN device d ON d.id = b.device_id AND d.ausgebaut_am IS NULL
+                     WHERE b.site_id = ? AND b.family IN (%s)
+                     ORDER BY b.id
+                    """.formatted(platzhalter(ohneMotor.size())), (rs, n) -> new Komponente(
+                    rs.getObject(1, UUID.class), rs.getObject(2, UUID.class), false), args.toArray()));
         }
-        List<Object> args = new java.util.ArrayList<>();
-        args.add(siteId);
-        args.addAll(familien);
-        return jdbc.query("""
-                SELECT b.id, b.device_id FROM measurement_point b
-                  JOIN device d ON d.id = b.device_id AND d.ausgebaut_am IS NULL
-                 WHERE b.site_id = ? AND b.family IN (%s)
-                 ORDER BY b.id
-                """.formatted(platzhalter(familien.size())), (rs, n) -> new Komponente(rs.getObject(1, UUID.class),
-                rs.getObject(2, UUID.class)), args.toArray());
+        if (familien.contains(MOTOR_FAMILIE)) {
+            out.addAll(jdbc.query(ANLAGENSTEUERUNG_MIT_BOX + " AND m.site_id = ? ORDER BY m.id",
+                    (rs, n) -> new Komponente(rs.getObject("entity_id", UUID.class),
+                            rs.getObject("device_id", UUID.class), true), siteId));
+        }
+        return out;
     }
 
     /** Die Anlagen (RLS-sichtbar) mit mindestens einer eingebauten Komponente einer der Familien. */

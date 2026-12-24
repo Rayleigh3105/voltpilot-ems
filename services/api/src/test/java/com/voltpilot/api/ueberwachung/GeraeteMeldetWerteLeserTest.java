@@ -58,7 +58,7 @@ class GeraeteMeldetWerteLeserTest {
     private void anlage(List<String> imPlan, List<Probe> neueste) {
         when(auswahl.deviceScope(BOX)).thenReturn(new DeviceScope(TENANT, SITE, BOX));
         when(auswahl.current(BOX)).thenReturn(imPlan.stream().map(GeraeteMeldetWerteLeserTest::zeile).toList());
-        when(proben.komponenten(any(), anyCollection())).thenReturn(List.of(new Komponente(WR, BOX)));
+        when(proben.komponenten(any(), anyCollection(), any())).thenReturn(List.of(new Komponente(WR, BOX, false)));
         when(proben.neueste(any(), any(), anyCollection(), any())).thenReturn(neueste);
     }
 
@@ -75,7 +75,7 @@ class GeraeteMeldetWerteLeserTest {
         Lesung l = lese();
         assertThat(l.bekannt()).isTrue();
         assertThat(l.zustandswort()).isEqualTo("stoerung");
-        assertThat(l.text()).as("die Meldung des Wechselrichters bleibt bei ihrem festen Text").isNull();
+        assertThat(l.text()).isEqualTo("Wechselrichter zu heiß");
     }
 
     @Test
@@ -129,7 +129,7 @@ class GeraeteMeldetWerteLeserTest {
         String evtvnd = "sunspec.model_103.evtvnd1";
         when(auswahl.deviceScope(BOX)).thenReturn(new DeviceScope(TENANT, SITE, BOX));
         when(auswahl.current(BOX)).thenReturn(List.of(zeile(evtvnd)));
-        when(proben.komponenten(any(), anyCollection())).thenReturn(List.of(new Komponente(WR, BOX)));
+        when(proben.komponenten(any(), anyCollection(), any())).thenReturn(List.of(new Komponente(WR, BOX, false)));
         when(proben.neueste(any(), any(), anyCollection(), any())).thenReturn(List.of(
                 probe(JETZT.minusSeconds(60), evtvnd, "good", new BigDecimal("4294967295"), null)));
         assertThat(lese().zustandswort()).isEqualTo("in_ordnung");
@@ -141,8 +141,8 @@ class GeraeteMeldetWerteLeserTest {
     private void motor(Probe fehler, Probe einheit) {
         when(auswahl.deviceScope(BOX)).thenReturn(new DeviceScope(TENANT, SITE, BOX));
         when(auswahl.current(BOX)).thenReturn(List.of(zeile(FEHLER_1), zeile(EINHEIT_2)));
-        when(proben.komponenten(any(), anyCollection())).thenReturn(List.of(new Komponente(WR, BOX)));
-        when(proben.neueste(any(), any(), anyCollection())).thenAnswer(a -> {
+        when(proben.komponenten(any(), anyCollection())).thenReturn(List.of(new Komponente(WR, BOX, true)));
+        when(proben.neueste(any(), any(), anyCollection(), any())).thenAnswer(a -> {
             java.util.Collection<String> punkte = a.getArgument(2);
             return java.util.stream.Stream.of(fehler, einheit).filter(p -> punkte.contains(p.punkt())).toList();
         });
@@ -152,31 +152,51 @@ class GeraeteMeldetWerteLeserTest {
     void eineStoerungDerMotorsteuerungNenntMotorTitelUndRatUndFuehrtDenMotorAus() {
         motor(probe(JETZT.minusSeconds(60), FEHLER_1, "good", BigDecimal.valueOf(2112), null),
                 probe(JETZT.minusSeconds(60), EINHEIT_2, "good", BigDecimal.valueOf(2), null));
-        Lesung l = lese();
+        Lesung l = leseMotor();
         assertThat(l.zustandswort()).isEqualTo("stoerung");
         assertThat(l.text()).startsWith("Motor 2: Motordrehzahl zu hoch (Grenzwert 1). Betreiber oder Service des Motors"
                 + " informieren").contains("VoltPilot greift nicht ein");
     }
 
     @Test
-    void ohneBekannteEinheitNenntDieMeldungKeinenMotorUndEinFehlercodeNullIstInOrdnung() {
-        motor(probe(JETZT.minusSeconds(60), FEHLER_1, "good", BigDecimal.valueOf(3325), null),
-                probe(JETZT.minusSeconds(7200), EINHEIT_2, "good", BigDecimal.valueOf(2), null));
-        assertThat(lese().text()).startsWith("Motor startet nicht. ");
-
+    void einFehlercodeNullIstInOrdnungUndEinVeralteterIstUnbekannt() {
         motor(probe(JETZT.minusSeconds(60), FEHLER_1, "good", BigDecimal.ZERO, null),
                 probe(JETZT.minusSeconds(60), EINHEIT_2, "good", BigDecimal.valueOf(2), null));
-        assertThat(lese().zustandswort()).as("Code 0 heißt kein Fehler").isEqualTo("in_ordnung");
+        assertThat(leseMotor().zustandswort()).as("Code 0 heißt kein Fehler").isEqualTo("in_ordnung");
 
         motor(probe(JETZT.minusSeconds(60), FEHLER_1, "stale", BigDecimal.ZERO, null),
                 probe(JETZT.minusSeconds(60), EINHEIT_2, "good", BigDecimal.valueOf(2), null));
-        assertThat(lese().bekannt()).as("ein veralteter Fehlercode ist unbekannt, nie in Ordnung").isFalse();
+        assertThat(leseMotor().bekannt()).as("ein veralteter Fehlercode ist unbekannt, nie in Ordnung").isFalse();
     }
 
     @Test
     void einUnbekannterCodeDerMotorsteuerungIstNurEinHinweisMitCodeUndLoestNichtAus() {
         motor(probe(JETZT.minusSeconds(60), FEHLER_1, "good", BigDecimal.valueOf(4711), null),
                 probe(JETZT.minusSeconds(60), EINHEIT_2, "good", BigDecimal.valueOf(2), null));
-        assertThat(lese().zustandswort()).isEqualTo("in_ordnung");
+        assertThat(leseMotor().zustandswort()).isEqualTo("in_ordnung");
+    }
+
+    @Test
+    void ohneFrischeEinheitNenntDieMeldungKeinenMotor() {
+        motor(probe(JETZT.minusSeconds(60), FEHLER_1, "good", BigDecimal.valueOf(3325), null),
+                probe(JETZT.minusSeconds(7200), EINHEIT_2, "good", BigDecimal.valueOf(2), null));
+        assertThat(leseMotor().text()).startsWith("Motor startet nicht. ");
+    }
+
+    @Test
+    void eineStoerungDerMotorsteuerungHaeltDieMeldungDerWechselrichterNichtAufUndUmgekehrt() {
+        motor(probe(JETZT.minusSeconds(60), FEHLER_1, "good", BigDecimal.valueOf(2112), null),
+                probe(JETZT.minusSeconds(60), EINHEIT_2, "good", BigDecimal.valueOf(2), null));
+        assertThat(lese().bekannt()).as("keine Wechselrichter-Komponente, keine Lesung").isFalse();
+
+        anlage(List.of(ALARM, FEHLER, STATE), List.of(
+                probe(JETZT.minusSeconds(60), ALARM, "good", null, "00000000"),
+                probe(JETZT.minusSeconds(60), FEHLER, "good", null, "0000000000008000"),
+                probe(JETZT.minusSeconds(60), STATE, "good", BigDecimal.valueOf(2), null)));
+        assertThat(leseMotor().bekannt()).as("keine Motorsteuerung, keine Lesung").isFalse();
+    }
+
+    private Lesung leseMotor() {
+        return leser.lese(katalog.eintrag("geraet.motorsteuerung_meldet_stoerung"), Bezug.anlage(SITE), JETZT);
     }
 }

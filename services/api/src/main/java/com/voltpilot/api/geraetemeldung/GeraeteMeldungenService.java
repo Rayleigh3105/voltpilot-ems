@@ -23,8 +23,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
 /**
- * Die Karte „Das Gerät meldet“: was der Wechselrichter über seine Stör- und Zustandswörter meldet, in Klartext, mit
- * Zeitraum. Nur lesend; ein Wert ohne gute, frische Probe ist unbekannt und nie „keine Störung“.
+ * Die Karte „Das Gerät meldet“: was ein Wechselrichter oder eine Motorsteuerung über ihre Stör- und Zustandswörter
+ * meldet, in Klartext, mit Zeitraum. Nur lesend; ein Wert ohne gute, frische Probe ist unbekannt und nie „keine Störung“.
  */
 @Service
 public class GeraeteMeldungenService {
@@ -225,10 +225,15 @@ public class GeraeteMeldungenService {
         return new Antwort(status, juengste, aktuell, verlauf);
     }
 
-    /** Im Verlauf zählt der Zeitraum mit; was jetzt anliegt, ist je Block und Code eine Meldung. */
+    /** Im Verlauf zählt der Zeitraum mit; was jetzt anliegt, ist je Motorblock und Code eine Meldung. */
     private static List<Zeile> ohneDoppelte(List<Zeile> zeilen, boolean mitZeitraum) {
         Map<String, Zeile> je = new LinkedHashMap<>();
         for (Zeile z : zeilen) {
+            if (z.block() == null) {
+                // Nur die vier Codeworte eines Motors sind ein Wort; zwei Herstellerereignisse eines Wechselrichters bleiben zwei.
+                je.put("zeile|" + je.size(), z);
+                continue;
+            }
             je.putIfAbsent(z.entityId() + "|" + z.familie() + "|" + z.wortAnzeige() + "|" + z.block() + "|" + z.code()
                     + (mitZeitraum ? "|" + z.von() + "|" + z.bis() : ""), z);
         }
