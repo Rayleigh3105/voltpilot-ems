@@ -38,6 +38,9 @@ import { anlagensteuerungGeraetId } from '../geraetAdresse';
 import { meldungenApi, type Meldung } from '../meldungenApi';
 import { anlageRoute, geraetSeiteHash, hashForRoute } from '../nav';
 import { LIST_POLL_MS } from '../pollCadence';
+import '../components/BiogasAbschnitt.css';
+import { motorWerte } from '../biogasLage';
+import { useBiogasLage } from '../useBiogasLage';
 import { useAnlagensteuerungWerte } from '../useAnlagensteuerung';
 import { useFreshnessPoll } from '../useFreshnessPoll';
 import { verlaufHash } from '../verlauf';
@@ -139,6 +142,9 @@ export function EinheitSeiteSection({
   // Nur ein Motor hat die Karte; die Einheiten einer gemischten Anlage (PV-Wechselrichter) lesen die Motorwörter nicht.
   const istMotor = treffer?.einheit.einheit_art === 'bhkw_motor';
   const geraetMeldet = useGeraetMeldet(istMotor ? lesendeBox?.id : null, [entityId], undefined, { einheit: teNr });
+
+  const biogas = useBiogasLage(istMotor ? site.id : null);
+  const motorwerte = istMotor && biogas?.lage && biogas.lage.geraetId === geraetId ? motorWerte(biogas.lage, teNr, now) : null;
 
   const view = useMemo(
     () =>
@@ -368,6 +374,24 @@ export function EinheitSeiteSection({
           buehne,
           steuerung: begrenzen,
           heute,
+          motorwerte: motorwerte
+            ? {
+              titel: 'Motorwerte',
+              inhalt: (
+                <ul className="vp-bio-zeilen" aria-label="Motorwerte">
+                  {motorwerte.zeilen.map((z) => (
+                    <li key={z.id} className={`is-${z.ton}`}>
+                      <span className="vp-bio-name">
+                        {z.name}
+                        {z.unter && <small>{z.unter}</small>}
+                      </span>
+                      <b>{z.wert}</b>
+                    </li>
+                  ))}
+                </ul>
+              ),
+            }
+            : null,
           meldet: geraetMeldet ? { titel: 'Das Gerät meldet', inhalt: <GeraetMeldetInhalt sicht={geraetMeldet} /> } : null,
           aktivitaet,
         }}

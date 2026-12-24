@@ -35,7 +35,7 @@ import { roleMark } from '../FahrplanWhy';
 import { LadenKachel as Laden } from '../LadenKachel';
 import { StrompreisStrip as Strompreis } from '../StrompreisStrip';
 import { Gross, Kachel, Marke, type RasterGroesse } from './Kachel';
-import { EinheitenKachel, ErzeugerGeldKachel, GeregeltKachel } from './ErzeugerKacheln';
+import { EinheitenKachel, ErzeugerGeldKachel, GasKachel, GeregeltKachel } from './ErzeugerKacheln';
 
 /**
  * **Die Kacheln des Cockpits** (Konzept `docs/konzepte/cockpit-tagesfilm`,
@@ -833,6 +833,7 @@ export type KachelAuftrag =
   | ({ art: 'strompreis' } & ComponentProps<typeof Strompreis>)
   | ({ art: 'laden' } & ComponentProps<typeof Laden>)
   | ({ art: 'einheiten' } & ComponentProps<typeof EinheitenKachel>)
+  | ({ art: 'gas' } & ComponentProps<typeof GasKachel>)
   | ({ art: 'geregelt' } & ComponentProps<typeof GeregeltKachel>)
   | ({ art: 'erzeuger-geld' } & ComponentProps<typeof ErzeugerGeldKachel>)
   | ({ art: 'solaranlage' } & ComponentProps<typeof SolarKachel>);
@@ -857,6 +858,7 @@ export default function KachelSchalter(a: KachelAuftrag) {
     case 'strompreis': return <Strompreis {...a} />;
     case 'laden': return <Laden {...a} />;
     case 'einheiten': return <EinheitenKachel {...a} />;
+    case 'gas': return <GasKachel {...a} />;
     case 'geregelt': return <GeregeltKachel {...a} />;
     case 'erzeuger-geld': return <ErzeugerGeldKachel {...a} />;
     case 'solaranlage': return <SolarKachel {...a} />;

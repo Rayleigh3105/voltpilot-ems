@@ -14,7 +14,7 @@ import type { LageAnsage } from './lage';
 export type HealthState = 'ok' | 'warn' | 'off';
 
 export interface HealthItem {
-  key: 'device' | 'plan' | 'control' | 'battery' | 'grenze' | 'direktvermarktung' | 'wallbox';
+  key: 'device' | 'plan' | 'control' | 'battery' | 'grenze' | 'direktvermarktung' | 'wallbox' | 'biogas';
   label: string;
   state: HealthState;
   detail: string;
@@ -184,6 +184,7 @@ const KEY_WORD: Record<HealthItem['key'], string> = {
   grenze: 'Einspeisegrenze',
   direktvermarktung: DIREKTVERMARKTUNG,
   wallbox: 'Wallbox',
+  biogas: 'Biogas',
 };
 
 /** „a, b und c" — die deutsche Aufzählung. */
@@ -206,6 +207,8 @@ export const ZUSTAND_LEVER: Record<
   direktvermarktung: { sub: 'direktvermarktung', label: DIREKTVERMARKTUNG },
   // Die Wallbox springt auf ihre eigene Seite (`ZustandFinding.href`); ohne Link bleibt Steuerung › Laden.
   wallbox: { sub: 'steuerung', label: 'Wallbox' },
+  // Der offene Biogas-Befund springt in die Meldungen (`ZustandFinding.href`).
+  biogas: { sub: 'steuerung', label: 'Details' },
 };
 
 /** Kopftitel der lauten Karte — wortgleich mit dem Popover des Abzeichens. */
@@ -226,7 +229,7 @@ export interface ZustandFinding {
 
 export interface ZustandView {
   /** ok = die eine ruhige Zeile; nachlieferung = dieselbe Zeile in Blau; befund = die laute Karte. */
-  state: 'ok' | 'nachlieferung' | 'befund';
+  state: 'ok' | 'nachlieferung' | 'befund' | 'meldung';
   /** Das fett gesetzte Wort am Anfang von {@link line}. */
   leadWord?: string;
   /** Grüner Fall: der EINE Satz — er zählt nur auf, was GEMESSEN wurde. */
@@ -237,6 +240,8 @@ export interface ZustandView {
   okSummary: string | null;
   /** Das Kopf-Wort der lauten Karte (Badge-Vokabular), sonst null. */
   toneWord: 'Warnung' | 'Hinweis' | null;
+  /** `meldung`: wohin „Details“ springt (die Meldungen). */
+  href?: string;
 }
 
 /**
@@ -281,6 +286,13 @@ export function zustandView(items: HealthItem[], lage: LageAnsage | null = null)
         ? `Alles in Ordnung — ${words} läuft.`
         : `Alles in Ordnung — ${words} arbeiten zusammen.`;
     return { state: 'ok', line, findings: [], okSummary: null, toneWord: null };
+  }
+  // Ist ein offener Biogas-Befund das Einzige, was nicht stimmt, sagt die Statuskarte ihn in einer Zeile statt als Karte
+  // „Zustand der Anlage“: „Dringend — Motor 1 steht seit 12:58.“
+  const biogas = findings.length === 1 ? findings[0] : null;
+  if (biogas && biogas.key === 'biogas' && biogas.href) {
+    const wort = biogas.label;
+    return { state: 'meldung', leadWord: wort, line: `${wort} — ${biogas.detail}`, findings: [], okSummary: null, toneWord: null, href: biogas.href };
   }
   const ok = items.filter((i) => i.state === 'ok');
   return {

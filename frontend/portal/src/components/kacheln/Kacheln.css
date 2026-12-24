@@ -616,6 +616,13 @@ button.vp-k-kopf:focus-visible {
   height: 100%;
   background: var(--vp-flow-batt, #16a34a);
 }
+/* Ein Wert außerhalb seines üblichen Bereichs und ein Gasspeicher, der sich füllt, stehen in der Warnfarbe. */
+.vp-k-ez li.is-warn b {
+  color: var(--vp-c-warn-fg, #9a3412);
+}
+.vp-k-ez li.is-warn .vp-k-ez-balken i {
+  background: var(--vp-c-warn-fg, #d97706);
+}
 
 /* --- Heute (Konzept vp-cockpit-privat-konzept, E1 = A) ----------------------
    Der Tag in zwei Balken: woher der Strom kam, wohin die Sonne ging. Die große

@@ -190,6 +190,10 @@ import '../components/KomponenteAssistent.css';
 // Ebenso die Stile der Datenquellen-Dialoge (`vp-dqa-*`), seit „Zuständige Box wechseln“ nachgeladen wird.
 import '../components/DatenquelleAnlegen.css';
 import { AUFBAU_REITER } from '../ebenenNav';
+import { BiogasAbschnitt } from '../components/BiogasAbschnitt';
+import { einheitZeilen } from '../anlagensteuerung';
+import { einheitHref } from '../erzeugungseinheit';
+import { useBiogasLage } from '../useBiogasLage';
 import { anlagensteuerungGeraetId, anlagensteuerungIdOf, boxRefOf } from '../geraetAdresse';
 import { aufbauBaum } from '../aufbauBaum';
 import { ablehnungenAus, zentraleListe } from '../zentraleListe';
@@ -549,6 +553,8 @@ function GeraetSeiteKern({
     [asEntity, asStand.liste],
   );
   const anlagensteuerungWerte = useAnlagensteuerungWerte(asEntity ? site.id : null, anlagensteuerung?.geraet_id ?? null);
+
+  const biogas = useBiogasLage(asEntity ? site.id : null, reloadKey);
 
   const view: GeraetSeiteView | null = useMemo(() => {
     if (!data) return null;
@@ -1686,6 +1692,24 @@ function GeraetSeiteKern({
           </div>
         ) : null;
 
+        // --- Biogas ---------------------------------------------------------
+        // Nur an der Anlagensteuerung, deren Biogas-Bild die Lage beschreibt; sonst keine Karte, keine leere Hülle.
+        const biogasBaustein: BausteinInhalt | null = biogas?.lage?.vorhanden && anlagensteuerung
+          && biogas.lage.geraetId === anlagensteuerung.geraet_id
+          ? {
+            titel: 'Biogas',
+            inhalt: (
+              <BiogasAbschnitt
+                lage={biogas.lage}
+                befunde={biogas.befunde}
+                motoren={einheitZeilen(anlagensteuerung, anlagensteuerungWerte, asStand.netzVermarktung, new Date(now))}
+                motorHref={(teNr) => einheitHref(site.id, geraeteRef, anlagensteuerung.entity_id, teNr)}
+                jetzt={now}
+              />
+            ),
+          }
+          : null;
+
         // --- Gerät & Verbindung --------------------------------------------
         const bezuege = view.steuerung.filter(
           (z) => z.label !== NOT_AUS_LABEL
@@ -1997,6 +2021,7 @@ function GeraetSeiteKern({
               bilanz: speicherBilanzBaustein,
               modul: zaehlerBaustein,
               speicher: speicherBaustein,
+              biogas: biogasBaustein,
               meldet: geraetMeldet ? { titel: 'Das Gerät meldet', inhalt: <GeraetMeldetInhalt sicht={geraetMeldet} /> } : null,
             }}
             details={details}

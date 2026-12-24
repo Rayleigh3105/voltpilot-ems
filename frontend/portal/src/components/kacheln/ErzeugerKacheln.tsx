@@ -1,8 +1,11 @@
 import { dauer, einheitUnter, type ErzeugerLage, type GeregeltZeile } from '../../erzeuger';
 import { kw, prozent } from '../../leitungsplan';
+import { fmtNum } from '../../format';
 import { useEffect, useState } from 'react';
 import { biogasBefundApi, type BiogasBefund } from '../../biogasBefundApi';
 import { biogasBefundZeile } from '../../biogasBefund';
+import { biogasLageApi, type BiogasLage } from '../../biogasLageApi';
+import { gasKachel } from '../../biogasLage';
 import { Gross, Kachel, Marke, type RasterGroesse } from './Kachel';
 
 /**
@@ -32,6 +35,13 @@ export function EinheitenKachel({ lage, stand = null, siteId, neuLaden, ...b }: 
     };
   }, [motor, siteId, neuLaden]);
   const befund = motor && befunde && befunde.siteId === siteId ? biogasBefundZeile(befunde.b) : null;
+  // „Steigt“ sagt nur der Befund „Gasspeicher läuft voll“: der Server rechnet ihn aus dem Verlauf, das Portal rät nicht.
+  const voll = motor && befunde && befunde.siteId === siteId ? befunde.b.find((x) => x.art === 'gasspeicher_voll') : undefined;
+  const speicherUnter = voll
+    ? voll.vollInMin == null
+      ? 'steigt'
+      : `steigt, voll in etwa ${voll.vollInMin < 60 ? `${voll.vollInMin} Minuten` : `${fmtNum(Math.round(voll.vollInMin / 30) / 2, 'Stunden', 1)}`}`
+    : null;
   const name = motor ? 'Motoren' : lage.art === 'pv' ? 'Wechselrichter' : 'Einheiten';
   return (
     <Kachel {...b} id="einheiten" name={name} icon={motor ? 'flame' : 'sun'} ton="pv" ziel="Steuerung">
@@ -57,8 +67,11 @@ export function EinheitenKachel({ lage, stand = null, siteId, neuLaden, ...b }: 
           </li>
         ))}
         {motor && (
-          <li className="is-speicher">
-            <span className="vp-k-ez-name">Gasspeicher</span>
+          <li className={`is-speicher${voll ? ' is-warn' : ''}`}>
+            <span className="vp-k-ez-name">
+              Gasspeicher
+              {speicherUnter && <small>{speicherUnter}</small>}
+            </span>
             <b>{prozent(lage.gasspeicherPct)}</b>
             {lage.gasspeicherPct != null && (
               <span className="vp-k-ez-balken" aria-hidden="true">
@@ -67,6 +80,43 @@ export function EinheitenKachel({ lage, stand = null, siteId, neuLaden, ...b }: 
             )}
           </li>
         )}
+      </ul>
+    </Kachel>
+  );
+}
+
+/**
+ * „Gas und Behälter“ (VOE-293 Teil biogas-portal): Gasanalyse, Schwefelwasserstoff gegen die Motorgrenze und je Behälter
+ * die Temperatur mit ihrem üblichen Bereich. Ohne Biogas-Bild gibt es die Kachel nicht (`null`); der Abruf scheitert
+ * leise zu „keine Kachel“, denn ein Fehler beim Laden ist kein Befund über das Gas.
+ */
+export function GasKachel({ siteId, neuLaden, ...b }: Basis & { siteId: string; neuLaden?: number }) {
+  const [lage, setLage] = useState<{ siteId: string; l: BiogasLage | null } | null>(null);
+  useEffect(() => {
+    let aktiv = true;
+    biogasLageApi.lage(siteId).then(
+      (l) => aktiv && setLage({ siteId, l }),
+      () => aktiv && setLage({ siteId, l: null }),
+    );
+    return () => {
+      aktiv = false;
+    };
+  }, [siteId, neuLaden]);
+  const modell = lage && lage.siteId === siteId ? gasKachel(lage.l, Date.now()) : null;
+  if (!modell) return null;
+  return (
+    <Kachel {...b} id="gas" name="Gas und Behälter" icon="thermometer" ton="batt" ziel="Steuerung">
+      <Marke art={modell.marke.art}>{modell.marke.text}</Marke>
+      <ul className="vp-k-ez">
+        {modell.zeilen.map((z) => (
+          <li key={z.id} className={z.ton === 'warn' ? 'is-warn' : undefined}>
+            <span className="vp-k-ez-name">
+              {z.name}
+              {z.unter && <small>{z.unter}</small>}
+            </span>
+            <b>{z.wert}</b>
+          </li>
+        ))}
       </ul>
     </Kachel>
   );

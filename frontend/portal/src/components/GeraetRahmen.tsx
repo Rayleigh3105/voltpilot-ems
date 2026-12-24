@@ -139,7 +139,7 @@ export interface TechnikTeil {
  * §6.5) - alle vier tragen ihren Titel selbst.
  */
 type KernBausteine = Partial<
-  Record<Exclude<BausteinId, 'details'> | 'modul' | 'bilanz' | 'speicher' | 'status' | 'meldet', BausteinInhalt | null>
+  Record<Exclude<BausteinId, 'details'> | 'modul' | 'bilanz' | 'speicher' | 'status' | 'meldet' | 'biogas' | 'motorwerte', BausteinInhalt | null>
 >;
 
 /** Der eine Weg zum Entfernen, ganz unten auf der Geräteseite (vp-anlage-konzept-n1 E6, S6):
@@ -395,12 +395,12 @@ export function GeraetRahmen({
   }
 
   const karte = (
-    id: Exclude<BausteinId, 'details'> | 'modul' | 'bilanz' | 'speicher' | 'status' | 'meldet',
+    id: Exclude<BausteinId, 'details'> | 'modul' | 'bilanz' | 'speicher' | 'status' | 'meldet' | 'biogas' | 'motorwerte',
     b: BausteinInhalt | null | undefined,
   ) => {
     if (!b) return null;
     const ohneEigeneAdresse = id === 'modul' || id === 'bilanz' || id === 'speicher' || id === 'status'
-      || id === 'meldet';
+      || id === 'meldet' || id === 'biogas' || id === 'motorwerte';
     const titel = b.titel?.trim() || (ohneEigeneAdresse ? '' : BAUSTEIN_TITEL[id]);
     const titelId = `geraet-baustein-${id}-titel`;
     return (
@@ -431,7 +431,7 @@ export function GeraetRahmen({
   };
 
   const offen = detailsOffen ?? !isPhone;
-  const rechtsLeer = !bausteine.steuerung && !bausteine.aktivitaet && !bausteine.meldet
+  const rechtsLeer = !bausteine.steuerung && !bausteine.aktivitaet && !bausteine.meldet && !bausteine.motorwerte
     && !(modulSpalte === 'rechts' && bausteine.modul);
   const technikKurz = technik.map((t) => t.titel?.trim() || TECHNIK_TITEL[t.id]).join(' · ');
   const technikHinweis = technik.map((t) => t.hinweis?.trim()).filter(Boolean).join(' · ');
@@ -481,6 +481,7 @@ export function GeraetRahmen({
           <div className={mitStaffel('vp-kern-spalte is-rechts', staffel)}>
             {karte('steuerung', bausteine.steuerung)}
             {karte('meldet', bausteine.meldet)}
+            {karte('motorwerte', bausteine.motorwerte)}
             {modulSpalte === 'rechts' && karte('modul', bausteine.modul)}
             {karte('aktivitaet', bausteine.aktivitaet)}
           </div>
@@ -489,6 +490,7 @@ export function GeraetRahmen({
             die volle Breite - in der rechten Spalte machten sie sie doppelt so
             lang wie die linke. */}
         <div className={mitStaffel('vp-kern-unten', staffel)}>
+          {karte('biogas', bausteine.biogas)}
           {details && (
             <details
               id={ankerId('details')}

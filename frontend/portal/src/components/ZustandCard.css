@@ -41,6 +41,24 @@
 .vp-zustand-line b {
   color: var(--vp-flow-batt-ink, #166534);
 }
+/* Ein offener Biogas-Befund als die eine Zeile der Statuskarte: dringend in Rot, ein Hinweis in Bernstein. */
+.vp-zustand.is-meldung .vp-zustand-dot {
+  background: var(--vp-c-warn-fg, #b45309);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--vp-c-warn-fg, #b45309) 18%, transparent);
+}
+.vp-zustand.is-meldung .vp-zustand-line b {
+  color: var(--vp-c-warn-fg, #b45309);
+}
+.vp-zustand.is-dringend .vp-zustand-dot {
+  background: var(--vp-c-danger-fg, #b91c1c);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--vp-c-danger-fg, #b91c1c) 18%, transparent);
+}
+.vp-zustand.is-dringend .vp-zustand-line b {
+  color: var(--vp-c-danger-fg, #b91c1c);
+}
+a.vp-zustand-details {
+  text-decoration: none;
+}
 /* Liefert Werte nach: dieselbe eine Zeile in Blau, weil nichts zu tun ist. */
 .vp-zustand.is-nachlieferung .vp-zustand-dot {
   background: var(--vp-action);

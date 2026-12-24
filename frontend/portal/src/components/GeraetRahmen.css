@@ -235,6 +235,9 @@
 .vp-kern-karte.is-modul { order: 3; }
 /* „Das Gerät meldet“ steht nach der Steuerung und vor „Heute“. */
 .vp-kern-karte.is-meldet { order: 3; }
+/* Biogas steht am Telefon gleich nach „Jetzt“ und der Steuerung, am Rechner über die ganze Breite unter den Spalten. */
+.vp-kern-karte.is-biogas { order: 3; }
+.vp-kern-karte.is-motorwerte { order: 3; }
 .vp-kern-karte.is-heute { order: 4; }
 /* Die Speicher-Bilanz folgt „Heute“ (gleiche Ordnung, die Quellreihenfolge entscheidet); die
    Speicher-Angaben („Größe", „So nutzt VoltPilot ihn", „Aus dem Netz laden") ebenso - der

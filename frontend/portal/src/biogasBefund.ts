@@ -74,3 +74,25 @@ export function biogasBefundZeile(befunde: readonly BiogasBefund[] | null | unde
       return { marke: { text: 'Sammelstörung der Anlage', art: 'warn' }, satz: seit, link };
   }
 }
+
+export interface BiogasStatus {
+  /** „Dringend“ für den Befund, bei dem Strom fehlt oder der Druck die Anlage betrifft, sonst „Hinweis“. */
+  wort: 'Dringend' | 'Hinweis';
+  /** „Motor 1 steht seit 12:58.“ - der eine Satz der Statuskarte im Cockpit. */
+  text: string;
+  hash: string;
+}
+
+/** Der wichtigste offene Befund als Zeile der Statuskarte; ohne Befund `null` (dann bleibt es bei „Alles in Ordnung“). */
+export function biogasStatus(befunde: readonly BiogasBefund[] | null | undefined): BiogasStatus | null {
+  const b = befunde && [...befunde].sort((x, y) => VORRANG[x.art] - VORRANG[y.art])[0];
+  const z = biogasBefundZeile(b ? [b] : null);
+  if (!b || !z) return null;
+  const uhr = `seit ${UHR.format(new Date(b.seit))}`;
+  const name = b.einheitName ?? 'Ein Motor';
+  const text =
+    b.art === 'motor_steht' ? `${name} steht ${uhr}.`
+    : b.art === 'motor_steht_ohne_grund' ? `${name} steht ${uhr} ohne erkannten Grund.`
+    : `${z.marke.text} ${uhr}.`;
+  return { wort: z.marke.art === 'danger' ? 'Dringend' : 'Hinweis', text, hash: z.link.hash };
+}

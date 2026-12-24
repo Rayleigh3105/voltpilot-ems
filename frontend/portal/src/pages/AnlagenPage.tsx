@@ -1,6 +1,8 @@
 import { Recht } from '../components/Recht';
 import { useRollen, useTechnikSchalter } from '../rollen';
 import { Fragment, lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { biogasBefundApi, type BiogasBefund } from '../biogasBefundApi';
+import { biogasStatus } from '../biogasBefund';
 import type { ReactNode } from 'react';
 import { SUB_CHUNK } from '../pageChunks';
 import { useVerlaufVorladen } from '../verlaufVorladen';
@@ -2521,10 +2523,25 @@ export function AnlageSeite({
     markt: ['sonne', 'speicher', 'handel', '@geld', 'netz', 'solaranlage', 'wetter', 'waermepumpe', 'grundlast', 'automatik'],
     spitze: ['lastspitze', 'sonne', '@geld', 'netz', 'speicher', 'solaranlage', 'handel', 'waermepumpe', 'grundlast', 'automatik', 'wetter'],
   };
+  const [biogasBefunde, setBiogasBefunde] = useState<{ siteId: string; b: BiogasBefund[] } | null>(null);
+  const biogasStatusZeile = erzLage?.art === 'bhkw' && biogasBefunde?.siteId === site.id ? biogasStatus(biogasBefunde.b) : null;
+  useEffect(() => {
+    if (erzLage?.art !== 'bhkw') return;
+    let aktiv = true;
+    biogasBefundApi.befunde(site.id).then(
+      (r) => aktiv && setBiogasBefunde({ siteId: site.id, b: r.befunde }),
+      () => aktiv && setBiogasBefunde({ siteId: site.id, b: [] }),
+    );
+    return () => {
+      aktiv = false;
+    };
+  }, [erzLage?.art, site.id, reloadKey]);
+  // „Gas und Behälter“ steht nur bei einem BHKW; die Kachel selbst verschwindet, wenn die Anlage kein Biogas-Bild sendet.
+  const gasKachelReihe = erzLage?.art === 'bhkw' ? ['gas'] : [];
   // Eine Erzeugeranlage zeigt ihre Einheiten und wer heute geregelt hat (Bild Cockpit des Konzepts);
   // Speicher-, Autarkie- und Handelskacheln haben dort keine Grundlage.
   // Bei Biogas steht „Unterm Strich“ („—“) als dritte Kachel hinter den Einheiten, wie im Bild.
-  const kachelReiheRoh = erzLage ? (erzGeldStrich ? ['einheiten', 'geregelt', '@geld'] : ['einheiten', 'geregelt']) : KACHEL_REIHE[buehneBetrieb];
+  const kachelReiheRoh = erzLage ? (erzGeldStrich ? ['einheiten', ...gasKachelReihe, 'geregelt', '@geld'] : ['einheiten', ...gasKachelReihe, 'geregelt']) : KACHEL_REIHE[buehneBetrieb];
   // Steht „Heute“, trägt er Autarkie, Eigenverbrauch und „PV heute“ - diese Kacheln entfallen. Am Telefon ist
   // „Heute“ selbst die erste Kachel; am Rechner steht er neben dem Fluss.
   const kachelReihe = heuteDa
@@ -2608,6 +2625,8 @@ export function AnlageSeite({
         return erzLage && erzLage.einheiten.length > 0 ? (
           <KachelSpaet art="einheiten" groesse={isPhone ? 'breit' : 'klein'} siteId={site.id} neuLaden={reloadKey} lage={erzeugerSteuern ? erzLage : ohneSoll(erzLage)} stand={E?.einheitenStand(erzLage, now)} onOpen={erzeugerSteuern ? () => onOpenSub('steuerung') : null} />
         ) : null;
+      case 'gas':
+        return erzLage?.art === 'bhkw' ? <KachelSpaet art="gas" groesse={isPhone ? 'breit' : 'klein'} siteId={site.id} neuLaden={reloadKey} onOpen={() => onOpenSub('steuerung')} /> : null;
       case 'geregelt':
         return erzLage ? <KachelSpaet art="geregelt" ergaenzt={verlauf?.folgt} groesse={isPhone ? 'breit' : 'klein'} zeilen={erzGeregelt} onOpen={() => onOpenSub('messwerte')} /> : null;
       default:
@@ -2640,6 +2659,16 @@ export function AnlageSeite({
       !(h.key === 'control' && steuerzeileSichtbar && h.state === 'ok') &&
       !(h.key === 'plan' && ((zeigt('fahrplan') && fahrplanVerfuegbar && h.state === 'ok') || erzZeile != null)),
   );
+  // Ein offener Biogas-Befund steht in der Statuskarte statt „Alles in Ordnung“ (Befunde bildet der Server).
+  if (biogasStatusZeile) {
+    healthOhneDoppel.push({
+      key: 'biogas',
+      label: biogasStatusZeile.wort,
+      state: biogasStatusZeile.wort === 'Dringend' ? 'warn' : 'off',
+      detail: biogasStatusZeile.text,
+      href: biogasStatusZeile.hash,
+    });
+  }
 
   const bausteinNodes: Partial<Record<BausteinId, ReactNode>> = {
     energiefluss:

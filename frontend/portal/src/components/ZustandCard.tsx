@@ -62,25 +62,33 @@ export function ZustandCard({
   if (view.state !== 'befund') {
     const wort = view.leadWord ?? 'Alles in Ordnung';
     const rest = view.line!.startsWith(wort) ? view.line!.slice(wort.length) : view.line!;
+    const meldung = view.state === 'meldung' && view.href;
     return (
-      <Card padding={kompakt ? 'md' : 'lg'} radius="lg" className={`vp-zustand${kompakt ? ' is-kompakt' : ''}${view.state === 'nachlieferung' ? ' is-nachlieferung' : ''}`} style={{ minWidth: 0, ...(kompakt ? { padding: '12px 16px' } : {}) }}>
+      <Card padding={kompakt ? 'md' : 'lg'} radius="lg" className={`vp-zustand${kompakt ? ' is-kompakt' : ''}${view.state === 'nachlieferung' ? ' is-nachlieferung' : ''}${meldung ? ` is-meldung is-${wort === 'Dringend' ? 'dringend' : 'hinweis'}` : ''}`} style={{ minWidth: 0, ...(kompakt ? { padding: '12px 16px' } : {}) }}>
         <div className="vp-zustand-line">
           <span className="vp-zustand-dot" aria-hidden="true" />
           <span className="vp-zustand-text">
             <b>{wort}</b>
             {rest}
           </span>
-          <button
-            type="button"
-            className={`vp-zustand-details${open ? ' is-open' : ''}`}
-            aria-expanded={open}
-            onClick={() => setOpen((o) => !o)}
-          >
-            Details
-            <Icon name="chevron-right" size={14} />
-          </button>
+          {meldung ? (
+            <a className="vp-zustand-details" href={view.href}>
+              Details
+              <Icon name="chevron-right" size={14} />
+            </a>
+          ) : (
+            <button
+              type="button"
+              className={`vp-zustand-details${open ? ' is-open' : ''}`}
+              aria-expanded={open}
+              onClick={() => setOpen((o) => !o)}
+            >
+              Details
+              <Icon name="chevron-right" size={14} />
+            </button>
+          )}
         </div>
-        {open && (
+        {open && !meldung && (
           <ul className="vp-health-list vp-zustand-list">
             {items.map((it) => (
               <li key={it.key} className={`vp-health-item tone-${it.state}`}>

@@ -1,0 +1,121 @@
+/* Abschnitt Biogas der Anlagensteuerung: Karten je Bereich, am Telefon untereinander. */
+.vp-bio {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.vp-bio-stand {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--vp-c-muted-fg, #475569);
+}
+.vp-bio-befund {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: var(--vp-radius-md, 10px);
+  font-size: 0.875rem;
+  line-height: 1.4;
+  background: var(--vp-c-warn-bg, #fff7ed);
+}
+.vp-bio-befund.is-danger {
+  background: var(--vp-c-danger-bg, #fef2f2);
+}
+.vp-bio-befund b {
+  color: var(--vp-c-warn-fg, #9a3412);
+}
+.vp-bio-befund.is-danger b {
+  color: var(--vp-c-danger-fg, #991b1b);
+}
+.vp-bio-befund a {
+  font-weight: 700;
+  color: var(--vp-link);
+  text-decoration: none;
+  white-space: nowrap;
+}
+.vp-bio-raster {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.vp-bio-spalte {
+  display: grid;
+  gap: 12px;
+  align-content: start;
+  min-width: 0;
+}
+@media (min-width: 860px) {
+  .vp-bio-raster {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: start;
+  }
+}
+.vp-bio-block {
+  min-width: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--vp-c-border, #e2e8f0);
+  border-radius: var(--vp-radius-md, 10px);
+}
+.vp-bio-block h3 {
+  margin: 0 0 6px;
+  font-size: 0.9375rem;
+}
+.vp-bio-zeilen {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.vp-bio-zeilen li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 2px 10px;
+  padding: 8px 0;
+  border-top: 1px solid var(--vp-c-border, #e2e8f0);
+  font-size: 0.875rem;
+}
+.vp-bio-zeilen li:first-child {
+  border-top: 0;
+}
+.vp-bio-zeilen b {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.vp-bio-name {
+  display: grid;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.vp-bio-name small {
+  font-size: 0.75rem;
+  color: var(--vp-c-muted-fg, #475569);
+}
+.vp-bio-name a {
+  color: inherit;
+  font-weight: 600;
+}
+.vp-bio-zeilen li.is-warn b,
+.vp-bio-zeilen li.is-warn .vp-bio-name small {
+  color: var(--vp-c-warn-fg, #9a3412);
+}
+.vp-bio-zeilen li.is-danger b {
+  color: var(--vp-c-danger-fg, #991b1b);
+}
+.vp-bio-zeilen li.is-ok b {
+  color: var(--vp-flow-batt-ink, #166534);
+}
+.vp-bio-balken {
+  grid-column: 1 / -1;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--vp-c-muted, #e9eff8);
+  overflow: hidden;
+}
+.vp-bio-balken i {
+  display: block;
+  height: 100%;
+  background: var(--vp-flow-batt, #16a34a);
+}
+.vp-bio-zeilen li.is-warn .vp-bio-balken i {
+  background: var(--vp-c-warn-fg, #d97706);
+}
