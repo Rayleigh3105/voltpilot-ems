@@ -104,6 +104,52 @@ for (const breite of BREITEN) {
     expect(fehler).toEqual([]);
   });
 
+  test(`Behälterseite: Temperatur gegen den üblichen Bereich, Füllstand und die Antriebe, nur gelesen (${breite} px)`, async ({ page }) => {
+    const fehler = await oeffne(page, breite, '/e2e/anlagensteuerung.html?fall=engelhardt&biogas=1&flaeche=behaelter&bh=1');
+    await expect(page.getByRole('heading', { level: 1, name: 'Fermenter' })).toBeVisible();
+    const buehne = page.getByTestId('baustein-buehne');
+    const b = klar(await buehne.innerText());
+    expect(b).toContain('41,8 °C');
+    expect(b).toContain('Im üblichen Bereich - in den letzten 7 Tagen 41,5 bis 42,2 °C.');
+    expect(b).toContain('Füllstand 82 %');
+    expect(b).toContain('Soll 42,0 °C');
+    expect(b).toContain('Rührwerke: 1 läuft, 1 in der Pause');
+    await expect(page.getByTestId('behaelter-heute').locator('svg.vp-behaelter-kurve path.kurve')).toHaveCount(1);
+    await expect(page.getByTestId('behaelter-fuellstand-heute')).toContainText('Füllstand heute 81 % → 82 %');
+    const antriebe = page.getByTestId('behaelter-antriebe');
+    const a = klar(await antriebe.innerText());
+    expect(a).toContain('Rührwerk Fermenter 1 heute 6 h 10 min · 11,2 A läuft');
+    expect(a).toContain('Rührwerk Fermenter 2 Pause');
+    expect(a, 'die Pumpe eines anderen Behälters steht nicht hier').not.toContain('Zentralpumpe');
+    await expect(antriebe.locator('button, input, select, a'), 'Antriebe werden nur gelesen: kein Schalter, kein Link, kein Feld').toHaveCount(0);
+    await expect(page.getByTestId('behaelter-aktivitaet-leer')).toContainText('Kein offener Befund für Fermenter.');
+    await expect(page.getByTestId('behaelter-ueber-steuerung')).toBeVisible();
+    expect(await querlauf(page)).toBe(0);
+    expect(fehler).toEqual([]);
+  });
+
+  test(`Behälterseite: zu warm zeigt den Befund im Kopf und in der Aktivität (${breite} px)`, async ({ page }) => {
+    const fehler = await oeffne(page, breite, '/e2e/anlagensteuerung.html?fall=engelhardt&biogas=1&warm=1&flaeche=behaelter&bh=1');
+    const buehne = klar(await page.getByTestId('baustein-buehne').innerText());
+    expect(buehne).toContain('44,1 °C');
+    expect(buehne).toContain('Über dem üblichen Bereich - in den letzten 7 Tagen 41,5 bis 42,2 °C.');
+    await expect(page.getByTestId('behaelter-aktivitaet')).toContainText('Fermenter ist zu warm');
+    await expect(page.getByTestId('behaelter-aktivitaet').getByRole('link', { name: /Meldung ansehen/ })).toHaveAttribute('href', '#/meldungen');
+    expect(await querlauf(page)).toBe(0);
+    expect(fehler).toEqual([]);
+  });
+
+  test(`Behälterseite: ein Behälter, den das Bild nicht trägt, sagt es (${breite} px)`, async ({ page }) => {
+    await oeffne(page, breite, '/e2e/anlagensteuerung.html?fall=engelhardt&biogas=1&flaeche=behaelter&bh=7');
+    await expect(page.getByText('Das Biogas-Bild dieser Anlage trägt keinen Behälter 7.')).toBeVisible();
+  });
+
+  test(`Anlagensteuerung: die Behälter-Zeilen führen auf die Behälterseite (${breite} px)`, async ({ page }) => {
+    await oeffne(page, breite, '/e2e/anlagensteuerung.html?fall=engelhardt&biogas=1&flaeche=geraet');
+    const link = page.getByTestId('biogas-abschnitt').getByRole('region', { name: 'Behälter' }).getByRole('link', { name: 'Fermenter' });
+    await expect(link).toHaveAttribute('href', /\/geraet\/[^/]+\/as-[^/]+~bh-1$/);
+  });
+
   test(`Motorseite: Karte Motorwerte mit „—“ für fehlende Werte (${breite} px)`, async ({ page }) => {
     const fehler = await oeffne(page, breite, '/e2e/anlagensteuerung.html?fall=engelhardt&biogas=1&flaeche=einheit&te=1');
     const karte = page.getByTestId('baustein-motorwerte');

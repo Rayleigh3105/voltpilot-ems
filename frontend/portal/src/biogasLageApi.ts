@@ -90,7 +90,23 @@ export interface BiogasEinrichten {
   namen: { b?: Record<string, string>; a?: Record<string, string> };
 }
 
+/** Ein Wert der Tageskurve; ein Viertelstunden-Eimer ohne gute Probe fehlt, nie 0. */
+export interface BiogasPunkt {
+  zeit: string;
+  wert: number;
+}
+
+/** Temperatur und Füllstand eines Behälters seit Mitternacht (Berliner Zeit) in Viertelstunden. */
+export interface BiogasBehaelterHeute {
+  nr: number;
+  von: string;
+  bis: string;
+  temperatur: BiogasPunkt[];
+  fuellstand: BiogasPunkt[];
+}
+
 export const biogasLageApi = {
+  behaelterHeute: (siteId: string, nr: number) => request<BiogasBehaelterHeute>(`/api/v1/sites/${siteId}/biogas/behaelter/${nr}/heute`),
   lage: (siteId: string) => request<BiogasLage>(`/api/v1/sites/${siteId}/biogas`),
   einrichten: (geraetId: string, e: BiogasEinrichten) =>
     request<BiogasLage>(`/api/v1/geraete/${geraetId}/anlagensteuerung/biogas`, { method: 'PUT', body: JSON.stringify(e) }),

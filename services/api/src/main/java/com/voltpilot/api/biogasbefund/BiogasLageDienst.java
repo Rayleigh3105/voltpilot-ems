@@ -15,6 +15,7 @@ import com.voltpilot.api.uems.GeraetRepository.Teil;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -133,6 +134,37 @@ public class BiogasLageDienst {
         }
         List<Steuerung> alle = steuerungen.steuerungen(siteId);
         return alle.isEmpty() ? null : alle.get(0);
+    }
+
+    /** Ein Wert der Tageskurve; ein Viertelstunden-Eimer ohne gute Probe fehlt, nie 0. */
+    public record Punkt(Instant zeit, double wert) {}
+
+    /** Temperatur und Füllstand eines Behälters seit Mitternacht (Berliner Zeit) in Viertelstunden. */
+    public record BehaelterHeute(int nr, Instant von, Instant bis, List<Punkt> temperatur, List<Punkt> fuellstand) {}
+
+    /**
+     * Die Tageskurve für die Seite eines Behälters: Mittel je Viertelstunde seit Mitternacht. Nummer außerhalb des
+     * Biogas-Bilds oder eine Anlage ohne Anlagensteuerung ist 404; ein Behälter ohne Werte liefert leere Listen.
+     */
+    @Transactional(readOnly = true)
+    public BehaelterHeute heute(UUID siteId, int nr) {
+        Steuerung s = steuerung(siteId);
+        if (s == null || nr < 1 || nr > BiogasBild.MAX_BEHAELTER) {
+            throw status(HttpStatus.NOT_FOUND, "behaelter_unbekannt");
+        }
+        Instant jetzt = uhr.instant();
+        Instant von = jetzt.atZone(ZoneId.of("Europe/Berlin")).toLocalDate().atStartOfDay(ZoneId.of("Europe/Berlin")).toInstant();
+        String temperatur = punkt("b", "temperatur", nr);
+        String fuellstand = punkt("b", "fuellstand", nr);
+        List<Punkt> t = new ArrayList<>();
+        List<Punkt> f = new ArrayList<>();
+        for (AnlagensteuerungRepository.Eimer e : steuerungen.verlauf(TenantContext.get(), s.entityId(),
+                List.of(temperatur, fuellstand), von, jetzt, 15, false)) {
+            if (e.avg() != null) {
+                (temperatur.equals(e.pointKey()) ? t : f).add(new Punkt(e.start(), e.avg().doubleValue()));
+            }
+        }
+        return new BehaelterHeute(nr, von, jetzt, t, f);
     }
 
     @Transactional(readOnly = true)
@@ -305,7 +337,11 @@ public class BiogasLageDienst {
     }
 
     private Map<String, Map<String, String>> namen(UUID geraetId) {
-        String roh = repo.biogasNamen(geraetId);
+        return namenAus(json, repo.biogasNamen(geraetId));
+    }
+
+    /** Die eingetragenen Namen je Abschnitt (b, a, m) und Nummer ab 1; leer, wo nichts eingetragen ist. */
+    static Map<String, Map<String, String>> namenAus(ObjectMapper json, String roh) {
         if (roh == null) {
             return Map.of();
         }

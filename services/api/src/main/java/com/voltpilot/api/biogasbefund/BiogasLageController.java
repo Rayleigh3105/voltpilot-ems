@@ -39,6 +39,13 @@ public class BiogasLageController {
         return dienst.lage(siteId);
     }
 
+    /** Die Tageskurve eines Behälters für seine Geräteseite; nur lesen. */
+    @GetMapping("/api/v1/sites/{siteId}/biogas/behaelter/{nr}/heute")
+    public BiogasLageDienst.BehaelterHeute heute(@PathVariable UUID siteId, @PathVariable int nr) {
+        geltungsbereich.requireSite(siteId);
+        return dienst.heute(siteId, nr);
+    }
+
     /** Recht {@code geraet.einrichten}; antwortet mit der frischen Lage. */
     @PutMapping("/api/v1/geraete/{id}/anlagensteuerung/biogas")
     @ModulSchreiben("erzeuger-vermarktung")

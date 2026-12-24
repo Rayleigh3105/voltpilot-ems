@@ -4638,5 +4638,963 @@
     "sauerstoff": false
    }
   }
- ]
+ ],
+  "behaelter_temperatur": [
+    {
+      "name": "120 Minuten 44,0 °C über dem Bereich 41,5 bis 42,2: zu warm",
+      "lage_aktuell": true,
+      "reihe": [
+        [
+          44.0,
+          120
+        ]
+      ],
+      "bereich": [
+        41.5,
+        42.2
+      ],
+      "offen_warm": false,
+      "offen_kalt": false,
+      "erwartet": {
+        "grund": null,
+        "warm": true,
+        "kalt": false
+      }
+    },
+    {
+      "name": "120 Minuten 40,0 °C unter dem Bereich: zu kalt",
+      "lage_aktuell": true,
+      "reihe": [
+        [
+          40.0,
+          120
+        ]
+      ],
+      "bereich": [
+        41.5,
+        42.2
+      ],
+      "offen_warm": false,
+      "offen_kalt": false,
+      "erwartet": {
+        "grund": null,
+        "warm": false,
+        "kalt": true
+      }
+    },
+    {
+      "name": "42,5 °C liegt im Spielraum von 0,5 K neben dem Bereich",
+      "lage_aktuell": true,
+      "reihe": [
+        [
+          42.5,
+          120
+        ]
+      ],
+      "bereich": [
+        41.5,
+        42.2
+      ],
+      "offen_warm": false,
+      "offen_kalt": false,
+      "erwartet": {
+        "grund": null,
+        "warm": false,
+        "kalt": false
+      }
+    },
+    {
+      "name": "genau 42,7 °C ist nicht mehr als Bereichsende plus 0,5 K",
+      "lage_aktuell": true,
+      "reihe": [
+        [
+          42.7,
+          120
+        ]
+      ],
+      "bereich": [
+        41.5,
+        42.2
+      ],
+      "offen_warm": false,
+      "offen_kalt": false,
+      "erwartet": {
+        "grund": null,
+        "warm": false,
+        "kalt": false
+      }
+    },
+    {
+      "name": "42,8 °C ist mehr als 0,5 K über dem Bereichsende",
+      "lage_aktuell": true,
+      "reihe": [
+        [
+          42.8,
+          120
+        ]
+      ],
+      "bereich": [
+        41.5,
+        42.2
+      ],
+      "offen_warm": false,
+      "offen_kalt": false,
+      "erwartet": {
+        "grund": null,
+        "warm": true,
+        "kalt": false
+      }
+    },
+    {
+      "name": "119 Minuten außerhalb, eine Minute zurück im Bereich",
+      "lage_aktuell": true,
+      "reihe": [
+        [
+          44.0,
+          119
+        ],
+        [
+          42.0,
+          1
+        ]
+      ],
+      "bereich": [
+        41.5,
+        42.2
+      ],
+      "offen_warm": false,
+      "offen_kalt": false,
+      "erwartet": {
+        "grund": null,
+        "warm": false,
+        "kalt": false
+      }
+    },
+    {
+      "name": "erst die letzte Stunde außerhalb",
+      "lage_aktuell": true,
+      "reihe": [
+        [
+          42.0,
+          60
+        ],
+        [
+          44.0,
+          60
+        ]
+      ],
+      "bereich": [
+        41.5,
+        42.2
+      ],
+      "offen_warm": false,
+      "offen_kalt": false,
+      "erwartet": {
+        "grund": null,
+        "warm": false,
+        "kalt": false
+      }
+    },
+    {
+      "name": "100 von 120 Minuten mit Wert, alle zu warm",
+      "lage_aktuell": true,
+      "reihe": [
+        [
+          null,
+          20
+        ],
+        [
+          44.0,
+          100
+        ]
+      ],
+      "bereich": [
+        41.5,
+        42.2
+      ],
+      "offen_warm": false,
+      "offen_kalt": false,
+      "erwartet": {
+        "grund": null,
+        "warm": true,
+        "kalt": false
+      }
+    },
+    {
+      "name": "99 von 120 Minuten mit Wert: Datenlücke",
+      "lage_aktuell": true,
+      "reihe": [
+        [
+          44.0,
+          99
+        ],
+        [
+          null,
+          21
+        ]
+      ],
+      "bereich": [
+        41.5,
+        42.2
+      ],
+      "offen_warm": false,
+      "offen_kalt": false,
+      "erwartet": {
+        "grund": "daten",
+        "warm": false,
+        "kalt": false
+      }
+    },
+    {
+      "name": "nur 90 Minuten Reihe: Datenlücke",
+      "lage_aktuell": true,
+      "reihe": [
+        [
+          44.0,
+          90
+        ]
+      ],
+      "bereich": [
+        41.5,
+        42.2
+      ],
+      "offen_warm": false,
+      "offen_kalt": false,
+      "erwartet": {
+        "grund": "daten",
+        "warm": false,
+        "kalt": false
+      }
+    },
+    {
+      "name": "keine Lage: nicht bewerten",
+      "lage_aktuell": false,
+      "reihe": [
+        [
+          44.0,
+          120
+        ]
+      ],
+      "bereich": [
+        41.5,
+        42.2
+      ],
+      "offen_warm": false,
+      "offen_kalt": false,
+      "erwartet": {
+        "grund": "lage",
+        "warm": false,
+        "kalt": false
+      }
+    },
+    {
+      "name": "Probewoche, kein Bereich: nur lernen",
+      "lage_aktuell": true,
+      "reihe": [
+        [
+          44.0,
+          120
+        ]
+      ],
+      "bereich": null,
+      "offen_warm": false,
+      "offen_kalt": false,
+      "erwartet": {
+        "grund": "lernt",
+        "warm": false,
+        "kalt": false
+      }
+    },
+    {
+      "name": "letzte drei Minuten ohne Wert: keine aktuelle Temperatur",
+      "lage_aktuell": true,
+      "reihe": [
+        [
+          44.0,
+          117
+        ],
+        [
+          null,
+          3
+        ]
+      ],
+      "bereich": [
+        41.5,
+        42.2
+      ],
+      "offen_warm": false,
+      "offen_kalt": false,
+      "erwartet": {
+        "grund": "daten",
+        "warm": false,
+        "kalt": false
+      }
+    },
+    {
+      "name": "offener Befund zu warm bleibt, solange der Wert über dem Bereichsende steht",
+      "lage_aktuell": true,
+      "reihe": [
+        [
+          42.0,
+          60
+        ],
+        [
+          42.5,
+          60
+        ]
+      ],
+      "bereich": [
+        41.5,
+        42.2
+      ],
+      "offen_warm": true,
+      "offen_kalt": false,
+      "erwartet": {
+        "grund": null,
+        "warm": true,
+        "kalt": false
+      }
+    },
+    {
+      "name": "offener Befund zu warm endet beim ersten Wert im Bereich",
+      "lage_aktuell": true,
+      "reihe": [
+        [
+          44.0,
+          119
+        ],
+        [
+          42.2,
+          1
+        ]
+      ],
+      "bereich": [
+        41.5,
+        42.2
+      ],
+      "offen_warm": true,
+      "offen_kalt": false,
+      "erwartet": {
+        "grund": null,
+        "warm": false,
+        "kalt": false
+      }
+    },
+    {
+      "name": "offener Befund zu kalt bleibt bei 41,4 °C",
+      "lage_aktuell": true,
+      "reihe": [
+        [
+          41.4,
+          120
+        ]
+      ],
+      "bereich": [
+        41.5,
+        42.2
+      ],
+      "offen_warm": false,
+      "offen_kalt": true,
+      "erwartet": {
+        "grund": null,
+        "warm": false,
+        "kalt": true
+      }
+    },
+    {
+      "name": "offener Befund zu kalt endet bei 41,5 °C",
+      "lage_aktuell": true,
+      "reihe": [
+        [
+          40.0,
+          119
+        ],
+        [
+          41.5,
+          1
+        ]
+      ],
+      "bereich": [
+        41.5,
+        42.2
+      ],
+      "offen_warm": false,
+      "offen_kalt": true,
+      "erwartet": {
+        "grund": null,
+        "warm": false,
+        "kalt": false
+      }
+    }
+  ],
+  "antrieb_stoerung": [
+    {
+      "name": "fünf Minuten Störung",
+      "lage_aktuell": true,
+      "minuten": [
+        3,
+        3,
+        3,
+        3,
+        3
+      ],
+      "offen": false,
+      "erwartet": {
+        "grund": null,
+        "gestoert": true
+      }
+    },
+    {
+      "name": "länger als fünf Minuten Störung",
+      "lage_aktuell": true,
+      "minuten": [
+        1,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3
+      ],
+      "offen": false,
+      "erwartet": {
+        "grund": null,
+        "gestoert": true
+      }
+    },
+    {
+      "name": "nur vier Minuten Störung",
+      "lage_aktuell": true,
+      "minuten": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "offen": false,
+      "erwartet": {
+        "grund": "daten",
+        "gestoert": false
+      }
+    },
+    {
+      "name": "Störung unterbrochen durch Pause",
+      "lage_aktuell": true,
+      "minuten": [
+        3,
+        3,
+        3,
+        2,
+        3
+      ],
+      "offen": false,
+      "erwartet": {
+        "grund": null,
+        "gestoert": false
+      }
+    },
+    {
+      "name": "läuft wieder",
+      "lage_aktuell": true,
+      "minuten": [
+        3,
+        3,
+        3,
+        3,
+        1
+      ],
+      "offen": false,
+      "erwartet": {
+        "grund": null,
+        "gestoert": false
+      }
+    },
+    {
+      "name": "Handbetrieb ist keine Störung",
+      "lage_aktuell": true,
+      "minuten": [
+        4,
+        4,
+        4,
+        4,
+        4
+      ],
+      "offen": false,
+      "erwartet": {
+        "grund": null,
+        "gestoert": false
+      }
+    },
+    {
+      "name": "letzter Wert fehlt",
+      "lage_aktuell": true,
+      "minuten": [
+        3,
+        3,
+        3,
+        3,
+        null
+      ],
+      "offen": false,
+      "erwartet": {
+        "grund": "daten",
+        "gestoert": false
+      }
+    },
+    {
+      "name": "Lücke in den letzten fünf Minuten",
+      "lage_aktuell": true,
+      "minuten": [
+        3,
+        3,
+        null,
+        3,
+        3,
+        3
+      ],
+      "offen": false,
+      "erwartet": {
+        "grund": "daten",
+        "gestoert": false
+      }
+    },
+    {
+      "name": "offene Störung bleibt bei einem Wert Störung",
+      "lage_aktuell": true,
+      "minuten": [
+        1,
+        1,
+        1,
+        1,
+        3
+      ],
+      "offen": true,
+      "erwartet": {
+        "grund": null,
+        "gestoert": true
+      }
+    },
+    {
+      "name": "offene Störung endet, wenn er läuft",
+      "lage_aktuell": true,
+      "minuten": [
+        3,
+        3,
+        3,
+        3,
+        1
+      ],
+      "offen": true,
+      "erwartet": {
+        "grund": null,
+        "gestoert": false
+      }
+    },
+    {
+      "name": "keine Lage: nicht bewerten",
+      "lage_aktuell": false,
+      "minuten": [
+        3,
+        3,
+        3,
+        3,
+        3
+      ],
+      "offen": false,
+      "erwartet": {
+        "grund": "lage",
+        "gestoert": false
+      }
+    }
+  ],
+  "antrieb_steht_lang": [
+    {
+      "name": "Pause seit 100 Minuten, längster Stillstand 60: länger als 1,5 mal",
+      "lage_aktuell": true,
+      "zustand": 2,
+      "aktuell_min": 100,
+      "laengste_min": 60,
+      "abgeschlossen": 5,
+      "gelernt": true,
+      "erwartet": {
+        "grund": null,
+        "steht_lang": true
+      }
+    },
+    {
+      "name": "Pause seit genau 90 Minuten, längster 60: nicht mehr als 1,5 mal",
+      "lage_aktuell": true,
+      "zustand": 2,
+      "aktuell_min": 90,
+      "laengste_min": 60,
+      "abgeschlossen": 5,
+      "gelernt": true,
+      "erwartet": {
+        "grund": null,
+        "steht_lang": false
+      }
+    },
+    {
+      "name": "Pause seit 91 Minuten, längster 60",
+      "lage_aktuell": true,
+      "zustand": 2,
+      "aktuell_min": 91,
+      "laengste_min": 60,
+      "abgeschlossen": 5,
+      "gelernt": true,
+      "erwartet": {
+        "grund": null,
+        "steht_lang": true
+      }
+    },
+    {
+      "name": "aus seit 200 Minuten, längster 100",
+      "lage_aktuell": true,
+      "zustand": 0,
+      "aktuell_min": 200,
+      "laengste_min": 100,
+      "abgeschlossen": 4,
+      "gelernt": true,
+      "erwartet": {
+        "grund": null,
+        "steht_lang": true
+      }
+    },
+    {
+      "name": "25 Minuten bei längstem 10: unter der Mindestdauer von 30",
+      "lage_aktuell": true,
+      "zustand": 2,
+      "aktuell_min": 25,
+      "laengste_min": 10,
+      "abgeschlossen": 5,
+      "gelernt": true,
+      "erwartet": {
+        "grund": null,
+        "steht_lang": false
+      }
+    },
+    {
+      "name": "30 Minuten bei längstem 10: Mindestdauer erreicht",
+      "lage_aktuell": true,
+      "zustand": 2,
+      "aktuell_min": 30,
+      "laengste_min": 10,
+      "abgeschlossen": 5,
+      "gelernt": true,
+      "erwartet": {
+        "grund": null,
+        "steht_lang": true
+      }
+    },
+    {
+      "name": "läuft: Befund endet",
+      "lage_aktuell": true,
+      "zustand": 1,
+      "aktuell_min": null,
+      "laengste_min": 60,
+      "abgeschlossen": 5,
+      "gelernt": true,
+      "erwartet": {
+        "grund": null,
+        "steht_lang": false
+      }
+    },
+    {
+      "name": "Störung ist ein eigener Befund",
+      "lage_aktuell": true,
+      "zustand": 3,
+      "aktuell_min": null,
+      "laengste_min": 60,
+      "abgeschlossen": 5,
+      "gelernt": true,
+      "erwartet": {
+        "grund": null,
+        "steht_lang": false
+      }
+    },
+    {
+      "name": "Handbetrieb: nicht bewerten",
+      "lage_aktuell": true,
+      "zustand": 4,
+      "aktuell_min": 500,
+      "laengste_min": 60,
+      "abgeschlossen": 5,
+      "gelernt": true,
+      "erwartet": {
+        "grund": "hand",
+        "steht_lang": false
+      }
+    },
+    {
+      "name": "Probewoche: noch nicht gelernt",
+      "lage_aktuell": true,
+      "zustand": 2,
+      "aktuell_min": 500,
+      "laengste_min": 60,
+      "abgeschlossen": 5,
+      "gelernt": false,
+      "erwartet": {
+        "grund": "lernt",
+        "steht_lang": false
+      }
+    },
+    {
+      "name": "nur zwei abgeschlossene Stillstände",
+      "lage_aktuell": true,
+      "zustand": 2,
+      "aktuell_min": 500,
+      "laengste_min": 60,
+      "abgeschlossen": 2,
+      "gelernt": true,
+      "erwartet": {
+        "grund": "lernt",
+        "steht_lang": false
+      }
+    },
+    {
+      "name": "kein abgeschlossener Stillstand bekannt",
+      "lage_aktuell": true,
+      "zustand": 2,
+      "aktuell_min": 500,
+      "laengste_min": null,
+      "abgeschlossen": 0,
+      "gelernt": true,
+      "erwartet": {
+        "grund": "lernt",
+        "steht_lang": false
+      }
+    },
+    {
+      "name": "Zustand unbekannt",
+      "lage_aktuell": true,
+      "zustand": null,
+      "aktuell_min": null,
+      "laengste_min": 60,
+      "abgeschlossen": 5,
+      "gelernt": true,
+      "erwartet": {
+        "grund": "daten",
+        "steht_lang": false
+      }
+    },
+    {
+      "name": "keine Lage: nicht bewerten",
+      "lage_aktuell": false,
+      "zustand": 2,
+      "aktuell_min": 500,
+      "laengste_min": 60,
+      "abgeschlossen": 5,
+      "gelernt": true,
+      "erwartet": {
+        "grund": "lage",
+        "steht_lang": false
+      }
+    }
+  ],
+  "behaelter_voll": [
+    {
+      "name": "95 % ist fast voll",
+      "lage_aktuell": true,
+      "fuellstand": 95,
+      "anstieg_pro_tag": null,
+      "offen": false,
+      "erwartet": {
+        "grund": null,
+        "fast_voll": true,
+        "voll_in_tage": null
+      }
+    },
+    {
+      "name": "94,9 % ohne Anstieg ist nicht fast voll",
+      "lage_aktuell": true,
+      "fuellstand": 94.9,
+      "anstieg_pro_tag": null,
+      "offen": false,
+      "erwartet": {
+        "grund": null,
+        "fast_voll": false,
+        "voll_in_tage": null
+      }
+    },
+    {
+      "name": "100 % ist fast voll, voll in nicht zu sagen",
+      "lage_aktuell": true,
+      "fuellstand": 100,
+      "anstieg_pro_tag": 1.0,
+      "offen": false,
+      "erwartet": {
+        "grund": null,
+        "fast_voll": true,
+        "voll_in_tage": null
+      }
+    },
+    {
+      "name": "82 % mit 1 Punkt am Tag: voll in 18 Tagen",
+      "lage_aktuell": true,
+      "fuellstand": 82,
+      "anstieg_pro_tag": 1.0,
+      "offen": false,
+      "erwartet": {
+        "grund": null,
+        "fast_voll": true,
+        "voll_in_tage": 18
+      }
+    },
+    {
+      "name": "72 % mit 1 Punkt am Tag: voll in 28 Tagen ist nicht unter 4 Wochen",
+      "lage_aktuell": true,
+      "fuellstand": 72,
+      "anstieg_pro_tag": 1.0,
+      "offen": false,
+      "erwartet": {
+        "grund": null,
+        "fast_voll": false,
+        "voll_in_tage": null
+      }
+    },
+    {
+      "name": "73 % mit 1 Punkt am Tag: voll in 27 Tagen",
+      "lage_aktuell": true,
+      "fuellstand": 73,
+      "anstieg_pro_tag": 1.0,
+      "offen": false,
+      "erwartet": {
+        "grund": null,
+        "fast_voll": true,
+        "voll_in_tage": 27
+      }
+    },
+    {
+      "name": "82 % mit 0,5 Punkten am Tag: voll in 36 Tagen",
+      "lage_aktuell": true,
+      "fuellstand": 82,
+      "anstieg_pro_tag": 0.5,
+      "offen": false,
+      "erwartet": {
+        "grund": null,
+        "fast_voll": false,
+        "voll_in_tage": null
+      }
+    },
+    {
+      "name": "94 % mit 0,25 Punkten am Tag: voll in 24 Tagen",
+      "lage_aktuell": true,
+      "fuellstand": 94,
+      "anstieg_pro_tag": 0.25,
+      "offen": false,
+      "erwartet": {
+        "grund": null,
+        "fast_voll": true,
+        "voll_in_tage": 24
+      }
+    },
+    {
+      "name": "80 % und sinkend",
+      "lage_aktuell": true,
+      "fuellstand": 80,
+      "anstieg_pro_tag": -0.5,
+      "offen": false,
+      "erwartet": {
+        "grund": null,
+        "fast_voll": false,
+        "voll_in_tage": null
+      }
+    },
+    {
+      "name": "80 % ohne Anstieg",
+      "lage_aktuell": true,
+      "fuellstand": 80,
+      "anstieg_pro_tag": 0.0,
+      "offen": false,
+      "erwartet": {
+        "grund": null,
+        "fast_voll": false,
+        "voll_in_tage": null
+      }
+    },
+    {
+      "name": "80 % ohne bekannten Anstieg (Probewoche)",
+      "lage_aktuell": true,
+      "fuellstand": 80,
+      "anstieg_pro_tag": null,
+      "offen": false,
+      "erwartet": {
+        "grund": null,
+        "fast_voll": false,
+        "voll_in_tage": null
+      }
+    },
+    {
+      "name": "offen: 92 % bleibt fast voll",
+      "lage_aktuell": true,
+      "fuellstand": 92,
+      "anstieg_pro_tag": null,
+      "offen": true,
+      "erwartet": {
+        "grund": null,
+        "fast_voll": true,
+        "voll_in_tage": null
+      }
+    },
+    {
+      "name": "offen: 91,9 % schließt",
+      "lage_aktuell": true,
+      "fuellstand": 91.9,
+      "anstieg_pro_tag": null,
+      "offen": true,
+      "erwartet": {
+        "grund": null,
+        "fast_voll": false,
+        "voll_in_tage": null
+      }
+    },
+    {
+      "name": "offen: voll in 30 Tagen bleibt",
+      "lage_aktuell": true,
+      "fuellstand": 70,
+      "anstieg_pro_tag": 1.0,
+      "offen": true,
+      "erwartet": {
+        "grund": null,
+        "fast_voll": true,
+        "voll_in_tage": 30
+      }
+    },
+    {
+      "name": "offen: voll in 40 Tagen schließt",
+      "lage_aktuell": true,
+      "fuellstand": 60,
+      "anstieg_pro_tag": 1.0,
+      "offen": true,
+      "erwartet": {
+        "grund": null,
+        "fast_voll": false,
+        "voll_in_tage": null
+      }
+    },
+    {
+      "name": "Füllstand unbekannt",
+      "lage_aktuell": true,
+      "fuellstand": null,
+      "anstieg_pro_tag": 1.0,
+      "offen": false,
+      "erwartet": {
+        "grund": "daten",
+        "fast_voll": false,
+        "voll_in_tage": null
+      }
+    },
+    {
+      "name": "keine Lage: nicht bewerten",
+      "lage_aktuell": false,
+      "fuellstand": 96,
+      "anstieg_pro_tag": null,
+      "offen": false,
+      "erwartet": {
+        "grund": "lage",
+        "fast_voll": false,
+        "voll_in_tage": null
+      }
+    }
+  ]
 }

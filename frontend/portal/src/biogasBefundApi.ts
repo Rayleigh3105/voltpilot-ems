@@ -14,7 +14,12 @@ export type BiogasBefundArt =
   | 'ueberdruck'
   | 'unterdruck'
   | 'fackel'
-  | 'gasqualitaet';
+  | 'gasqualitaet'
+  | 'behaelter_zu_warm'
+  | 'behaelter_zu_kalt'
+  | 'behaelter_fast_voll'
+  | 'antrieb_gestoert'
+  | 'antrieb_steht_lang';
 
 export interface BiogasBefund {
   art: BiogasBefundArt;
@@ -44,6 +49,16 @@ export interface BiogasBefund {
   h2sGrenzePpm: number | null;
   /** Welche Werte außerhalb stehen, kommagetrennt aus `h2s`, `methan`, `sauerstoff`. */
   gruende: string | null;
+  /** Behälter und Antriebe: Nummer ab 1 (so heißt sie im Biogas-Bild); sonst leer. */
+  behaelterNr?: number | null;
+  /** Temperatur des Behälters in °C bei „zu warm/zu kalt“; `null` heißt unbekannt, nicht 0 °C. */
+  temperaturC?: number | null;
+  /** Der übliche Bereich der letzten 7 Tage in °C. */
+  ueblichVonC?: number | null;
+  ueblichBisC?: number | null;
+  /** Wie lange der Befund schon besteht (Minuten), und der längste Stillstand der letzten 7 Tage bei „steht länger“. */
+  dauerMin?: number | null;
+  ueblichMaxMin?: number | null;
 }
 
 export const biogasBefundApi = {

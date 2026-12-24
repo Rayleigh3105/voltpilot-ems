@@ -164,6 +164,75 @@ class BiogasBefundRegelTest {
         }
     }
 
+    /** Eine Reihe als Läufe {@code [[wert, anzahl], ...]}; {@code null} heißt: kein Wert in diesen Minuten. */
+    private static List<Double> lauf(JsonNode a) {
+        List<Double> out = new ArrayList<>();
+        for (JsonNode paar : a) {
+            for (int i = 0; i < paar.get(1).asInt(); i++) {
+                out.add(paar.get(0).isNull() ? null : paar.get(0).asDouble());
+            }
+        }
+        return out;
+    }
+
+    @Test
+    void jederBehaelterTemperaturVektorErgibtDasUrteilDesVertrags() {
+        assertThat(VEKTOREN.path("behaelter_temperatur").size()).isGreaterThanOrEqualTo(15);
+        for (JsonNode f : VEKTOREN.path("behaelter_temperatur")) {
+            String name = f.path("name").asText();
+            JsonNode b = f.path("bereich");
+            BiogasBehaelterRegel.Bereich bereich = b.isNull() ? null
+                    : new BiogasBehaelterRegel.Bereich(b.get(0).asDouble(), b.get(1).asDouble());
+            BiogasBehaelterRegel.TemperaturUrteil u = BiogasBehaelterRegel.temperatur(f.path("lage_aktuell").asBoolean(),
+                    lauf(f.path("reihe")), bereich, f.path("offen_warm").asBoolean(), f.path("offen_kalt").asBoolean());
+            JsonNode e = f.path("erwartet");
+            assertThat(code(u.grund())).as(name).isEqualTo(text(e, "grund"));
+            assertThat(u.warm()).as(name).isEqualTo(e.path("warm").asBoolean());
+            assertThat(u.kalt()).as(name).isEqualTo(e.path("kalt").asBoolean());
+        }
+    }
+
+    @Test
+    void jederAntriebStoerungVektorErgibtDasUrteilDesVertrags() {
+        assertThat(VEKTOREN.path("antrieb_stoerung").size()).isGreaterThanOrEqualTo(10);
+        for (JsonNode f : VEKTOREN.path("antrieb_stoerung")) {
+            String name = f.path("name").asText();
+            BiogasBehaelterRegel.StoerungUrteil u = BiogasBehaelterRegel.stoerung(f.path("lage_aktuell").asBoolean(),
+                    reihe(f.path("minuten"), JsonNode::asInt), f.path("offen").asBoolean());
+            assertThat(code(u.grund())).as(name).isEqualTo(text(f.path("erwartet"), "grund"));
+            assertThat(u.gestoert()).as(name).isEqualTo(f.path("erwartet").path("gestoert").asBoolean());
+        }
+    }
+
+    @Test
+    void jederAntriebStehtLangVektorErgibtDasUrteilDesVertrags() {
+        assertThat(VEKTOREN.path("antrieb_steht_lang").size()).isGreaterThanOrEqualTo(12);
+        for (JsonNode f : VEKTOREN.path("antrieb_steht_lang")) {
+            String name = f.path("name").asText();
+            BiogasBehaelterRegel.Stillstand s = new BiogasBehaelterRegel.Stillstand(ganz(f, "zustand"),
+                    ganz(f, "aktuell_min"), ganz(f, "laengste_min"), f.path("abgeschlossen").asInt(),
+                    f.path("gelernt").asBoolean());
+            BiogasBehaelterRegel.StillstandUrteil u = BiogasBehaelterRegel.stehtLang(f.path("lage_aktuell").asBoolean(), s);
+            assertThat(code(u.grund())).as(name).isEqualTo(text(f.path("erwartet"), "grund"));
+            assertThat(u.stehtLang()).as(name).isEqualTo(f.path("erwartet").path("steht_lang").asBoolean());
+        }
+    }
+
+    @Test
+    void jederBehaelterVollVektorErgibtDasUrteilDesVertrags() {
+        assertThat(VEKTOREN.path("behaelter_voll").size()).isGreaterThanOrEqualTo(15);
+        for (JsonNode f : VEKTOREN.path("behaelter_voll")) {
+            String name = f.path("name").asText();
+            BiogasBehaelterRegel.VollUrteil u = BiogasBehaelterRegel.fastVoll(f.path("lage_aktuell").asBoolean(),
+                    new BiogasBehaelterRegel.Fuellung(zahl(f, "fuellstand"), zahl(f, "anstieg_pro_tag"),
+                            f.path("offen").asBoolean()));
+            JsonNode e = f.path("erwartet");
+            assertThat(code(u.grund())).as(name).isEqualTo(text(e, "grund"));
+            assertThat(u.fastVoll()).as(name).isEqualTo(e.path("fast_voll").asBoolean());
+            assertThat(u.vollInTagen()).as(name).isEqualTo(ganz(e, "voll_in_tage"));
+        }
+    }
+
     @Test
     void verlustIstSollMalDauerUndUnbekanntOhneSoll() {
         for (JsonNode f : VEKTOREN.path("verlust")) {

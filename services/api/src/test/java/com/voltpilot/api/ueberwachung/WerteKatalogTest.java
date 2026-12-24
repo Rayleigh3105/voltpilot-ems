@@ -62,6 +62,8 @@ class WerteKatalogTest {
                         "biogas.motor_steht", "biogas.motor_steht_ohne_grund", "biogas.gasspeicher_voll",
                         "biogas.gasspeicher_voll_motor_steht", "biogas.gasspeicher_fast_leer", "biogas.sammelstoerung",
                         "biogas.ueberdruck", "biogas.unterdruck", "biogas.fackel", "biogas.gasqualitaet",
+                        "biogas.behaelter_zu_warm", "biogas.behaelter_zu_kalt", "biogas.antrieb_gestoert",
+                        "biogas.antrieb_steht_lang", "biogas.behaelter_fast_voll",
                         // Gerät meldet Störung (Leserart geraet_meldet): gesät an Anlagen mit einem Wechselrichter der Karte.
                         "geraet.meldet_stoerung",
                         // Motorsteuerung meldet Störung: gesät an Anlagen mit einem BHKW-Motor.

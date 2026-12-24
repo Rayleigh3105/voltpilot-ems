@@ -2,7 +2,7 @@
 
 Der Biogas-Befund-Dienst der API bewertet jede Minute je Anlage mit einem BHKW-Motor, ob ein Motor unerklärt steht, ob der Gasspeicher voll läuft oder fast leer ist, ob die Anlage eine Sammelstörung oder Über- oder Unterdruck meldet, ob die Fackel brennt und ob das Gas in Ordnung ist.
 Er liest das Erzeuger-Registerbild v1 (Zustand und Bits je Motor, Anlagenbits, Füllstand `speicher_fuellstand`, Quelle und Höhe der Grenze) und für Druck, Fackel und Gas das [Biogas-Bild](v2/biogas-bild.md) (`biogas.gas.*`); er schreibt nur Befunde in die Tabelle `biogas_befund`; eine Zeile gibt es nie für „in Ordnung".
-Die Regeln stehen in `BiogasBefundRegel.java`, ihre Vektoren in [biogas-befund-vectors.json](biogas-befund-vectors.json); `BiogasBefundRegelTest` liest die Datei.
+Die Regeln stehen in `BiogasBefundRegel.java` und, für Behälter und Antriebe, `BiogasBehaelterRegel.java`, ihre Vektoren in [biogas-befund-vectors.json](biogas-befund-vectors.json); `BiogasBefundRegelTest` liest die Datei.
 Ein Befund ist eine zusätzliche Meldung von VoltPilot; er ist keine Sicherheitseinrichtung und ersetzt weder den Störmelder noch den Alarmplan der Anlage.
 
 ## Nie bewerten
@@ -71,12 +71,40 @@ Ist ein Wert unbekannt und keiner außerhalb, wird nicht bewertet; ein offener B
 Die Spalte `gruende` nennt, welche Werte außerhalb stehen (`h2s`, `methan`, `sauerstoff`).
 Nur die dort genannten Werte schließen mit der Rückkehrgrenze der Tabelle und dem jüngsten Wert; jeder andere Wert wird weiter mit seiner Öffnungsgrenze und Dauer beurteilt, so dass ein Wert, der nie außerhalb stand, einen offenen Befund nicht hält und nicht als Grund erscheint.
 
+## Behälter zu warm oder zu kalt
+
+Warnung, `biogas.behaelter_zu_warm` und `biogas.behaelter_zu_kalt`, je Behälter (`einheit_nr` = Nummer im Biogas-Bild ab 1).
+Der Maßstab ist der übliche Bereich des Behälters selbst: das 5. bis 95. Perzentil seiner Temperatur (`biogas.b[n].temperatur`) in den letzten 7 Tagen, ohne die letzten 2 Stunden, damit eine Abweichung den Bereich nicht selbst verschiebt.
+Außerhalb heißt: mehr als 0,5 K neben dem Bereich, 120 Minuten hintereinander, mindestens 100 Minuten mit Wert.
+Den Spielraum von 0,5 K nennt der Plan nicht; der Fühler löst 0,1 °C auf und ein geregelter Fermenter hält die Temperatur oft auf ein Zehntel genau, der Bereich wäre sonst eine Linie.
+Ein offener Befund bleibt, solange der jüngste Wert neben dem Bereich steht, und endet beim ersten Wert darin.
+
+In der Probewoche wird nur gelernt: ist die erste Probe der Temperatur jünger als 7 Tage oder gibt es weniger als 1440 Proben, ist der Bereich unbekannt, Grund `lernt`, und es wird nichts bewertet.
+Ein Wert ohne frische Probe (älter als `max(180 s, 2 Takte)`) ist unbekannt, nicht 0: Grund `daten`, ein offener Befund bleibt.
+Die Spalten `temperatur_c`, `ueblich_von_c` und `ueblich_bis_c` tragen den Wert und den Bereich zum Zeitpunkt der Bestätigung.
+
+## Rührwerk oder Pumpe gestört, steht länger als sonst
+
+`biogas.antrieb_gestoert` (Warnung): der Zustand eines Antriebs (`biogas.a[n].zustand`) ist 5 Minuten hintereinander 3 (Störung); ein offener Befund endet beim ersten Wert ungleich 3.
+`biogas.antrieb_steht_lang` (Hinweis): der Antrieb steht (Zustand 0 aus oder 2 Pause) seit mindestens 30 Minuten und seit mehr als dem 1,5-Fachen seines längsten abgeschlossenen Stillstands der letzten 7 Tage.
+Zum Lernen braucht es 7 Tage Messreihe und mindestens 3 abgeschlossene Stillstände, sonst Grund `lernt`; im Handbetrieb (4) wird nicht bewertet, Grund `hand`; läuft der Antrieb (1), endet der Befund.
+Die Schwellen 30 Minuten, Faktor 1,5 und 3 Stillstände sind Startwerte und mit echten Messreihen zu prüfen.
+Die Spalten `dauer_min` und `ueblich_max_min` tragen die Dauer und den längsten Stillstand; `behaelter_nr` den Behälter, dem der Antrieb zugeordnet ist (`biogas.a[n].behaelter`), `null`, wenn unbekannt.
+VoltPilot liest die Antriebe nur; kein Wert geht an einen Antrieb zurück.
+
+## Behälter fast voll
+
+Hinweis, `biogas.behaelter_fast_voll`: der Füllstand (`biogas.b[n].fuellstand`) ist mindestens 95 %, oder der Behälter wäre bei dem Anstieg der letzten 7 Tage (Ausgleichsgerade, Prozentpunkte je Tag) in weniger als 28 Tagen voll.
+Ein offener Befund endet erst unter 92 % und bei „voll in“ von mindestens 32 Tagen.
+In der Probewoche gibt es keinen Anstieg; dann gilt nur die Grenze von 95 %.
+„Voll in“ steht in `voll_in_min` in Minuten (Tage mal 1440) und heißt immer „etwa“.
+
 ## Meldungen
 
-Die zehn Wertarten (Leserart `biogas_befund`) gehören nach der Regel des Modul-Katalogs zum Modul `erzeuger-vermarktung`; nur `biogas.motor_steht` („Motor steht, obwohl Gas da ist“) ist `immer` und läuft in beiden Basen ohne Buchung.
+Die fünfzehn Wertarten (Leserart `biogas_befund`) gehören nach der Regel des Modul-Katalogs zum Modul `erzeuger-vermarktung`; nur `biogas.motor_steht` („Motor steht, obwohl Gas da ist“) ist `immer` und läuft in beiden Basen ohne Buchung.
 Die Texte sagen, dass die Sicherheitseinrichtungen der Anlage selbst handeln; sie sagen nichts zu PLT-Schutz, SIL, Gaswarnanlage oder Pflicht-Alarmierung.
 Meldewege sind Mail und Push; Hinweise gehen nur als Push.
-Überdruck und Unterdruck sind Dringend, Fackel und Gas nicht in Ordnung Warnung.
+Überdruck und Unterdruck sind Dringend; Fackel, Gas nicht in Ordnung, Behälter zu warm, Behälter zu kalt und Rührwerk oder Pumpe gestört sind Warnung; Rührwerk oder Pumpe steht länger als sonst und Behälter fast voll sind Hinweis.
 Die Vertretung greift bei Dringend nach 30 Minuten wie bei den Direktvermarktungs-Meldungen.
 `direktvermarktung.anlage_folgt_nicht` bleibt unverändert: es meldet nur ein Überschreiten der Grenze, das ein stehender Motor nicht verursacht, und beide Meldungen können zugleich auslösen.
 
@@ -89,8 +117,8 @@ Am achten Tag gelten die Rollen ab Werk; der Wechsel steht als `bis` und `ab` in
 
 `biogas_befund` gehört dem Mandanten (Rechte für die App-Rolle, RLS und `FORCE ROW LEVEL SECURITY`).
 Je Anlage, Art und Einheit gibt es höchstens einen offenen Befund.
-Die Zahlen zu Druck, Fackel und Gas (`druck_mbar`, `fackel_stunden`, `methan_pct`, `sauerstoff_pct`, `h2s_ppm`, `h2s_grenze_ppm`) sind `NULL`, wo die Art sie nicht trägt oder der Wert unbekannt ist - nie 0.
-`GET /api/v1/sites/{siteId}/biogas-befunde` liefert die aktuellen Befunde (je Befund auch `einheitNr`, die TE-Nummer des Motors, `null` bei Befunden der ganzen Anlage) für die Kachel Motoren im Cockpit; eine fremde Anlage ist 404.
+Die Zahlen zu Druck, Fackel, Gas, Temperatur und Antrieben (`druck_mbar`, `fackel_stunden`, `methan_pct`, `sauerstoff_pct`, `h2s_ppm`, `h2s_grenze_ppm`, `behaelter_nr`, `temperatur_c`, `ueblich_von_c`, `ueblich_bis_c`, `dauer_min`, `ueblich_max_min`) sind `NULL`, wo die Art sie nicht trägt oder der Wert unbekannt ist - nie 0.
+`GET /api/v1/sites/{siteId}/biogas-befunde` liefert die aktuellen Befunde (je Befund auch `einheitNr`, die TE-Nummer des Motors, bei Behältern und Antrieben ihre Nummer im Biogas-Bild, `null` bei Befunden der ganzen Anlage) für die Kachel Motoren im Cockpit; eine fremde Anlage ist 404.
 `einheit_name` (in der Route `einheitName`) nennt den Motor so wie seine Zeile im Portal: die Bezeichnung, sonst „Motor n“, nie den Typ aus dem Bild ([Regel und Fälle](v2/erzeuger-einheit-name-vectors.json)).
 Jede Bestätigung schreibt den Namen neu: ein umbenannter Motor heißt im offenen Befund und in der Meldung ab dem nächsten Lauf so wie in seiner Zeile.
 Die Dienste werten nur die erste Anlagensteuerung mit einem BHKW-Motor aus.

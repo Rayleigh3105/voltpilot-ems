@@ -149,3 +149,11 @@ describe('gasZeilen und vollInText (Abschnitt Biogas und Kachel sagen dasselbe)'
     expect(gasZeilen(lage({ gas: null }), undefined, JETZT)).toEqual([]);
   });
 });
+
+describe('vollInText ab zwei Tagen (Behälter fast voll)', () => {
+  it('sagt Tage statt hunderte Stunden; darunter bleibt es bei Minuten und Stunden', () => {
+    expect(vollInText(20 * 1440)).toBe('20 Tagen');
+    expect(vollInText(2 * 1440 - 1)).toBe('48,0\u00a0Stunden');
+    expect(vollInText(40)).toBe('40 Minuten');
+  });
+});

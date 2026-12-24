@@ -26,11 +26,17 @@ const VORRANG: Record<BiogasBefund['art'], number> = {
   sammelstoerung: 6,
   fackel: 7,
   gasspeicher_fast_leer: 8,
+  antrieb_gestoert: 9,
+  behaelter_zu_warm: 10,
+  behaelter_zu_kalt: 11,
+  antrieb_steht_lang: 12,
+  behaelter_fast_voll: 13,
 };
 
 const GRUND_WORT: Record<string, string> = { h2s: 'Schwefelwasserstoff', methan: 'Methan', sauerstoff: 'Sauerstoff' };
 
 function dauerText(min: number): string {
+  if (min >= 2 * 1440) return `${Math.round(min / 1440)} Tagen`;
   if (min < 60) return `${min} Minuten`;
   const h = Math.round(min / 30) / 2;
   return `${fmtNum(h, '', 1).trim()} ${h === 1 ? 'Stunde' : 'Stunden'}`;
@@ -41,7 +47,7 @@ export function biogasBefundZeile(befunde: readonly BiogasBefund[] | null | unde
   if (!b) return null;
   const seit = `Seit ${UHR.format(new Date(b.seit))} Uhr.`;
   const link = { text: 'Meldung ansehen', hash: '#/meldungen' };
-  const name = b.einheitName ?? 'Ein Motor';
+  const name = b.einheitName ?? (b.behaelterNr != null ? `Behälter ${b.behaelterNr}` : 'Ein Motor');
   switch (b.art) {
     case 'motor_steht': {
       const verlust = b.verlustKwh == null ? '' : ` Bisher fehlen etwa ${fmtNum(b.verlustKwh, 'kWh', 0)} Strom.`;
@@ -69,6 +75,26 @@ export function biogasBefundZeile(befunde: readonly BiogasBefund[] | null | unde
     case 'gasqualitaet': {
       const werte = (b.gruende ?? '').split(',').map((g) => GRUND_WORT[g]).filter(Boolean);
       return { marke: { text: 'Gas nicht in Ordnung', art: 'warn' }, satz: `${seit}${werte.length ? ` Außerhalb: ${werte.join(', ')}.` : ''}`, link };
+    }
+    case 'behaelter_zu_warm':
+    case 'behaelter_zu_kalt': {
+      const warm = b.art === 'behaelter_zu_warm';
+      const teile = [
+        b.temperaturC == null ? null : `Jetzt ${fmtNum(b.temperaturC, '°C', 1)}`,
+        b.ueblichVonC == null || b.ueblichBisC == null ? null : `${b.temperaturC == null ? 'Üblich' : 'üblich'} ${fmtNum(b.ueblichVonC, '', 1).trim()} bis ${fmtNum(b.ueblichBisC, '°C', 1)}`,
+      ].filter(Boolean);
+      return { marke: { text: `${name} ist ${warm ? 'zu warm' : 'zu kalt'}`, art: 'warn' }, satz: `${seit}${teile.length ? ` ${teile.join(', ')}.` : ''}`, link };
+    }
+    case 'antrieb_gestoert':
+      return { marke: { text: `${name} meldet eine Störung`, art: 'warn' }, satz: seit, link };
+    case 'antrieb_steht_lang': {
+      const dauer = b.dauerMin == null ? '' : ` Er steht seit ${dauerText(b.dauerMin)}.`;
+      return { marke: { text: `${name} steht länger als sonst`, art: 'warn' }, satz: `${seit}${dauer}`, link };
+    }
+    case 'behaelter_fast_voll': {
+      const pct = b.fuellstandPct == null ? '' : ` Füllstand ${fmtNum(b.fuellstandPct, '%', 0)}.`;
+      const voll = b.vollInMin == null ? '' : ` Voll in etwa ${dauerText(b.vollInMin)}.`;
+      return { marke: { text: `${name} ist fast voll`, art: 'warn' }, satz: `${seit}${pct}${voll}`, link };
     }
     default:
       return { marke: { text: 'Sammelstörung der Anlage', art: 'warn' }, satz: seit, link };

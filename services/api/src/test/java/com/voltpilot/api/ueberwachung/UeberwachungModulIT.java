@@ -233,7 +233,9 @@ class UeberwachungModulIT {
             assertThat(abWerk("biogas.motor_steht")).as(segment + " ohne Buchung gesät").isEqualTo(1);
             for (String w : List.of("biogas.motor_steht_ohne_grund", "biogas.gasspeicher_voll",
                     "biogas.gasspeicher_voll_motor_steht", "biogas.gasspeicher_fast_leer", "biogas.sammelstoerung",
-                    "biogas.ueberdruck", "biogas.unterdruck", "biogas.fackel", "biogas.gasqualitaet")) {
+                    "biogas.ueberdruck", "biogas.unterdruck", "biogas.fackel", "biogas.gasqualitaet",
+                    "biogas.behaelter_zu_warm", "biogas.behaelter_zu_kalt", "biogas.antrieb_gestoert",
+                    "biogas.antrieb_steht_lang", "biogas.behaelter_fast_voll")) {
                 assertThat(abWerk(w)).as(w + " bleibt im Modul").isZero();
             }
 

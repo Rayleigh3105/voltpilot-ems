@@ -40,8 +40,26 @@ public class BiogasBefundRepository {
      * der Wert unbekannt ist (nie 0). {@code gruende}: kommagetrennt aus h2s, methan, sauerstoff.
      */
     public record Zahlen(Double druckMbar, Double fackelStunden, Double methanPct, Double sauerstoffPct, Double h2sPpm,
-            Integer h2sGrenzePpm, String gruende) {
+            Integer h2sGrenzePpm, String gruende, Integer behaelterNr, Double temperaturC, Double ueblichVonC,
+            Double ueblichBisC, Integer dauerMin, Integer ueblichMaxMin) {
         public static final Zahlen LEER = new Zahlen(null, null, null, null, null, null, null);
+
+        public Zahlen(Double druckMbar, Double fackelStunden, Double methanPct, Double sauerstoffPct, Double h2sPpm,
+                Integer h2sGrenzePpm, String gruende) {
+            this(druckMbar, fackelStunden, methanPct, sauerstoffPct, h2sPpm, h2sGrenzePpm, gruende, null, null, null,
+                    null, null, null);
+        }
+
+        /** Die Zahlen eines Behälterbefunds: Temperatur gegen den üblichen Bereich. */
+        public static Zahlen temperatur(Double temperaturC, Double von, Double bis) {
+            return new Zahlen(null, null, null, null, null, null, null, null, temperaturC, von, bis, null, null);
+        }
+
+        /** Die Zahlen eines Antriebsbefunds: der Behälter und, beim langen Stillstand, die Dauer und der längste übliche. */
+        public static Zahlen antrieb(Integer behaelterNr, Integer dauerMin, Integer ueblichMaxMin) {
+            return new Zahlen(null, null, null, null, null, null, null, behaelterNr, null, null, null, dauerMin,
+                    ueblichMaxMin);
+        }
     }
 
     /** Der jüngste gute Wert eines Punkts und wann ihn die Box lieferte. */
@@ -62,6 +80,23 @@ public class BiogasBefundRepository {
                         rs.getBigDecimal(2) == null ? null : rs.getBigDecimal(2).doubleValue()),
                 pointKey, siteId);
         return l.isEmpty() ? null : l.get(0);
+    }
+
+    /** Wann dieser Punkt der Anlagensteuerung der Anlage zum ersten Mal einen guten Wert hatte; {@code null} = nie. */
+    public Instant ersteProbe(UUID siteId, String pointKey) {
+        List<Instant> l = jdbc.query("SELECT min(d.time) FROM measurement_point m JOIN device_measurement_sample d "
+                + "ON d.tenant_id = m.tenant_id AND d.entity_id = m.id AND d.point_key = ? AND d.quality = 'good' "
+                + "AND d.role IS DISTINCT FROM 'spiegel' WHERE m.site_id = ? AND m.entity_type = '"
+                + AnlagensteuerungRepository.ENTITY_TYPE + "'",
+                (rs, n) -> rs.getTimestamp(1) == null ? null : rs.getTimestamp(1).toInstant(), pointKey, siteId);
+        return l.isEmpty() ? null : l.get(0);
+    }
+
+    /** Anlagen, deren Anlagensteuerung diesen Punkt des Biogas-Bilds je gesendet hat (Behälter 1, Antrieb 1). */
+    public List<UUID> anlagenMitPunkt(String pointKey) {
+        return jdbc.queryForList("SELECT DISTINCT m.site_id FROM measurement_point m WHERE m.entity_type = '"
+                + AnlagensteuerungRepository.ENTITY_TYPE + "' AND EXISTS (SELECT 1 FROM device_measurement_sample d "
+                + "WHERE d.tenant_id = m.tenant_id AND d.entity_id = m.id AND d.point_key = ?)", UUID.class, pointKey);
     }
 
     /** Die Motorgrenze für Schwefelwasserstoff (ppm) der Anlagensteuerung; {@code null} = nicht eingetragen. */
@@ -108,6 +143,109 @@ public class BiogasBefundRepository {
         return out;
     }
 
+    /** Der übliche Bereich einer Temperatur und seit wann es Werte gibt. */
+    public record Gelernt(double von, double bis, Instant erste) {}
+
+    /**
+     * Die mittleren 90 % (5. bis 95. Perzentil) der guten Werte je Punkt zwischen {@code von} und {@code bis} und die
+     * Zeit der ersten Probe überhaupt. Das Ende liegt vor dem Fenster, das gerade bewertet wird, damit zwei Stunden
+     * außerhalb den Bereich nicht selbst verschieben. Ein Punkt mit weniger als {@code mindestens} Werten fehlt.
+     */
+    public java.util.Map<String, Gelernt> gelernt(UUID tenantId, UUID entityId, List<String> keys, Instant von,
+            Instant bis, int mindestens) {
+        java.util.Map<String, Gelernt> out = new java.util.HashMap<>();
+        if (keys.isEmpty()) {
+            return out;
+        }
+        jdbc.query("SELECT d.point_key, count(*) FILTER (WHERE d.time >= ? AND d.time < ?) AS n, "
+                + "percentile_cont(0.05) WITHIN GROUP (ORDER BY w.z) FILTER (WHERE d.time >= ? AND d.time < ?) AS lo, "
+                + "percentile_cont(0.95) WITHIN GROUP (ORDER BY w.z) FILTER (WHERE d.time >= ? AND d.time < ?) AS hi, "
+                + "min(d.time) AS erste FROM device_measurement_sample d "
+                + "CROSS JOIN LATERAL (SELECT coalesce(d.decoded_numeric, d.raw_numeric) AS z) w "
+                + "WHERE d.tenant_id = ? AND d.entity_id = ? AND d.point_key = ANY(?::text[]) "
+                + "AND d.quality = 'good' AND d.role IS DISTINCT FROM 'spiegel' AND w.z IS NOT NULL "
+                + "GROUP BY d.point_key",
+                rs -> {
+                    if (rs.getLong("n") >= mindestens) {
+                        out.put(rs.getString("point_key"), new Gelernt(rs.getDouble("lo"), rs.getDouble("hi"),
+                                rs.getTimestamp("erste").toInstant()));
+                    }
+                },
+                Timestamp.from(von), Timestamp.from(bis), Timestamp.from(von), Timestamp.from(bis),
+                Timestamp.from(von), Timestamp.from(bis), tenantId, entityId, keys.toArray(String[]::new));
+        return out;
+    }
+
+    /** Der Anstieg eines Füllstands in Prozentpunkten je Tag (Ausgleichsgerade) und seit wann es Werte gibt. */
+    public record Anstieg(double proTag, Instant erste) {}
+
+    public java.util.Map<String, Anstieg> anstieg(UUID tenantId, UUID entityId, List<String> keys, Instant von,
+            int mindestens) {
+        java.util.Map<String, Anstieg> out = new java.util.HashMap<>();
+        if (keys.isEmpty()) {
+            return out;
+        }
+        jdbc.query("SELECT d.point_key, count(*) AS n, "
+                + "regr_slope(w.z, extract(epoch FROM d.time) / 86400.0) AS steigung, "
+                + "(SELECT min(x.time) FROM device_measurement_sample x WHERE x.tenant_id = d.tenant_id "
+                + "AND x.entity_id = d.entity_id AND x.point_key = d.point_key) AS erste "
+                + "FROM device_measurement_sample d "
+                + "CROSS JOIN LATERAL (SELECT coalesce(d.decoded_numeric, d.raw_numeric) AS z) w "
+                + "WHERE d.tenant_id = ? AND d.entity_id = ? AND d.point_key = ANY(?::text[]) AND d.time >= ? "
+                + "AND d.quality = 'good' AND d.role IS DISTINCT FROM 'spiegel' AND w.z IS NOT NULL "
+                + "GROUP BY d.point_key, d.tenant_id, d.entity_id HAVING count(*) >= ?",
+                rs -> {
+                    double s = rs.getDouble("steigung");
+                    if (!rs.wasNull()) {
+                        out.put(rs.getString("point_key"), new Anstieg(s, rs.getTimestamp("erste").toInstant()));
+                    }
+                },
+                tenantId, entityId, keys.toArray(String[]::new), Timestamp.from(von), mindestens);
+        return out;
+    }
+
+    /**
+     * Die Stillstände (Zustand aus oder Pause) eines Antriebs seit {@code von}: erste Probe, Zahl der abgeschlossenen
+     * Stillstände (danach kam eine Probe in einem anderen Zustand), der längste davon in Minuten, die erste Probe überhaupt (auch vor {@code von}) und, wenn der Antrieb
+     * jetzt steht, seit wann.
+     */
+    public record Stillstaende(Instant erste, int abgeschlossen, Integer laengsteMin, Instant stehtSeit) {}
+
+    public java.util.Map<String, Stillstaende> stillstaende(UUID tenantId, UUID entityId, List<String> keys,
+            Instant von) {
+        java.util.Map<String, Stillstaende> out = new java.util.HashMap<>();
+        if (keys.isEmpty()) {
+            return out;
+        }
+        jdbc.query("WITH s AS (SELECT d.point_key, d.time, coalesce(d.decoded_numeric, d.raw_numeric) AS z "
+                + "FROM device_measurement_sample d WHERE d.tenant_id = ? AND d.entity_id = ? "
+                + "AND d.point_key = ANY(?::text[]) AND d.time >= ? AND d.quality = 'good' "
+                + "AND d.role IS DISTINCT FROM 'spiegel' AND coalesce(d.decoded_numeric, d.raw_numeric) IS NOT NULL), "
+                + "m AS (SELECT point_key, time, z, (z IN (0, 2)) AS steht, "
+                + "count(*) FILTER (WHERE z NOT IN (0, 2)) OVER (PARTITION BY point_key ORDER BY time) AS lauf, "
+                + "(SELECT min(x.time) FROM device_measurement_sample x WHERE x.tenant_id = ? AND x.entity_id = ? "
+                + "AND x.point_key = s.point_key) AS erste, "
+                + "last_value(z) OVER (PARTITION BY point_key ORDER BY time ROWS BETWEEN UNBOUNDED PRECEDING "
+                + "AND UNBOUNDED FOLLOWING) AS letzter FROM s), "
+                + "inseln AS (SELECT point_key, lauf, min(time) AS ab, max(time) AS bis, min(erste) AS erste, "
+                + "min(letzter) AS letzter, (SELECT max(m2.lauf) FROM m m2 WHERE m2.point_key = m.point_key) AS lauf_max "
+                + "FROM m WHERE steht GROUP BY point_key, lauf) "
+                + "SELECT point_key, min(erste) AS erste, "
+                + "count(*) FILTER (WHERE lauf < lauf_max) AS abgeschlossen, "
+                + "max(extract(epoch FROM (bis - ab)) / 60 + 1) FILTER (WHERE lauf < lauf_max) AS laengste, "
+                + "min(ab) FILTER (WHERE lauf = lauf_max AND letzter IN (0, 2)) AS steht_seit "
+                + "FROM inseln GROUP BY point_key",
+                rs -> {
+                    double l = rs.getDouble("laengste");
+                    Integer laengste = rs.wasNull() ? null : (int) Math.round(l);
+                    Timestamp seit = rs.getTimestamp("steht_seit");
+                    out.put(rs.getString("point_key"), new Stillstaende(rs.getTimestamp("erste").toInstant(),
+                            rs.getInt("abgeschlossen"), laengste, seit == null ? null : seit.toInstant()));
+                },
+                tenantId, entityId, keys.toArray(String[]::new), Timestamp.from(von), tenantId, entityId);
+        return out;
+    }
+
     /** Anlagen mit einer eingebauten Anlagensteuerung, an der ein BHKW-Motor steckt. */
     public List<UUID> anlagenMitBhkw() {
         return jdbc.queryForList("SELECT DISTINCT g.site_id FROM geraet g JOIN geraet_teil t ON t.geraet_id = g.id "
@@ -132,7 +270,8 @@ public class BiogasBefundRepository {
 
     private static final String SPALTEN = "b.id, b.site_id, b.art, b.einheit_nr, b.einheit_name, b.seit, "
             + "b.bewertet_am, b.soll_kw, b.fuellstand_pct, b.voll_in_min, b.motor_steht, b.verlust_kwh, b.druck_mbar, "
-            + "b.fackel_stunden, b.methan_pct, b.sauerstoff_pct, b.h2s_ppm, b.h2s_grenze_ppm, b.gruende";
+            + "b.fackel_stunden, b.methan_pct, b.sauerstoff_pct, b.h2s_ppm, b.h2s_grenze_ppm, b.gruende, b.behaelter_nr, "
+            + "b.temperatur_c, b.ueblich_von_c, b.ueblich_bis_c, b.dauer_min, b.ueblich_max_min";
 
     private static Befund befund(java.sql.ResultSet rs, int i) throws java.sql.SQLException {
         return new Befund(rs.getObject("id", UUID.class), rs.getObject("site_id", UUID.class), rs.getString("art"),
@@ -144,7 +283,10 @@ public class BiogasBefundRepository {
                 new Zahlen(dbl(rs.getBigDecimal("druck_mbar")), dbl(rs.getBigDecimal("fackel_stunden")),
                         dbl(rs.getBigDecimal("methan_pct")), dbl(rs.getBigDecimal("sauerstoff_pct")),
                         dbl(rs.getBigDecimal("h2s_ppm")), (Integer) rs.getObject("h2s_grenze_ppm"),
-                        rs.getString("gruende")));
+                        rs.getString("gruende"), (Integer) rs.getObject("behaelter_nr"),
+                        dbl(rs.getBigDecimal("temperatur_c")), dbl(rs.getBigDecimal("ueblich_von_c")),
+                        dbl(rs.getBigDecimal("ueblich_bis_c")), (Integer) rs.getObject("dauer_min"),
+                        (Integer) rs.getObject("ueblich_max_min")));
     }
 
     /** Die offenen Befunde einer Anlage, bestätigt seit {@code bestaetigtSeit}; der älteste zuerst. */
@@ -173,22 +315,30 @@ public class BiogasBefundRepository {
             Double verlustKwh, Zahlen z) {
         jdbc.update("INSERT INTO biogas_befund (tenant_id, site_id, art, einheit_nr, einheit_name, seit, "
                 + "bewertet_am, soll_kw, fuellstand_pct, voll_in_min, motor_steht, verlust_kwh, druck_mbar, "
-                + "fackel_stunden, methan_pct, sauerstoff_pct, h2s_ppm, h2s_grenze_ppm, gruende) "
-                + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", tenantId, siteId, art,
-                einheitNr, einheitName, Timestamp.from(seit), Timestamp.from(jetzt), sollKw, fuellstandPct,
+                + "fackel_stunden, methan_pct, sauerstoff_pct, h2s_ppm, h2s_grenze_ppm, gruende, behaelter_nr, temperatur_c, "
+                + "ueblich_von_c, ueblich_bis_c, dauer_min, ueblich_max_min) "
+                + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", tenantId, siteId,
+                art, einheitNr, einheitName, Timestamp.from(seit), Timestamp.from(jetzt), sollKw, fuellstandPct,
                 vollInMin, motorSteht, verlustKwh, z.druckMbar(), z.fackelStunden(), z.methanPct(),
-                z.sauerstoffPct(), z.h2sPpm(), z.h2sGrenzePpm(), z.gruende());
+                z.sauerstoffPct(), z.h2sPpm(), z.h2sGrenzePpm(), z.gruende(), z.behaelterNr(), z.temperaturC(),
+                z.ueblichVonC(), z.ueblichBisC(), z.dauerMin(), z.ueblichMaxMin());
     }
 
-    /** Bestätigt einen offenen Befund mit dem jüngsten Stand; {@code einheitName} ersetzt den gespeicherten Namen. */
+    /**
+     * Bestätigt einen offenen Befund mit dem jüngsten Stand; {@code einheitName} ersetzt den gespeicherten Namen.
+     * Der übliche Bereich bleibt der vom Öffnen: ein anhaltendes Abweichen darf ihn nicht selbst verschieben.
+     */
     public void bestaetigen(UUID id, Instant jetzt, String einheitName, Double sollKw, Double fuellstandPct,
             Integer vollInMin, boolean motorSteht, Double verlustKwh, Zahlen z) {
         jdbc.update("UPDATE biogas_befund SET bewertet_am = ?, einheit_name = ?, soll_kw = ?, fuellstand_pct = ?, "
                 + "voll_in_min = ?, motor_steht = ?, verlust_kwh = ?, druck_mbar = ?, fackel_stunden = ?, "
-                + "methan_pct = ?, sauerstoff_pct = ?, h2s_ppm = ?, h2s_grenze_ppm = ?, gruende = ? WHERE id = ?",
+                + "methan_pct = ?, sauerstoff_pct = ?, h2s_ppm = ?, h2s_grenze_ppm = ?, gruende = ?, "
+                + "behaelter_nr = ?, temperatur_c = ?, ueblich_von_c = COALESCE(ueblich_von_c, ?), "
+                + "ueblich_bis_c = COALESCE(ueblich_bis_c, ?), dauer_min = ?, ueblich_max_min = ? WHERE id = ?",
                 Timestamp.from(jetzt), einheitName, sollKw, fuellstandPct, vollInMin, motorSteht, verlustKwh,
                 z.druckMbar(), z.fackelStunden(), z.methanPct(), z.sauerstoffPct(), z.h2sPpm(), z.h2sGrenzePpm(),
-                z.gruende(), id);
+                z.gruende(), z.behaelterNr(), z.temperaturC(), z.ueblichVonC(), z.ueblichBisC(), z.dauerMin(),
+                z.ueblichMaxMin(), id);
     }
 
     public void schliessen(UUID id, Instant jetzt) {

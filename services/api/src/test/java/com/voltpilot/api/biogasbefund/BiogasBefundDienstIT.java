@@ -674,4 +674,173 @@ class BiogasBefundDienstIT {
         assertThat(katalog.eintrag("biogas.fackel").vorschlag().schwere()).isEqualTo("warnung");
         assertThat(katalog.eintrag("biogas.gasqualitaet").vorschlag().schwere()).isEqualTo("warnung");
     }
+
+    /** Ein Behälter und ein Antrieb im Biogas-Bild: Art, aktueller Wert und Minutenreihe (Antrieb 1 ist Rührwerk, Behälter 1 Fermenter). */
+    private static Stand bild(Stand st, double temperatur, double fuellstand, int zustand) {
+        st.jetzt.put("biogas.b[1].art", 1.0);
+        st.jetzt.put("biogas.a[1].art", 1.0);
+        st.jetzt.put("biogas.a[1].behaelter", 1.0);
+        st.jetzt.put("biogas.b[1].temperatur", temperatur);
+        st.reihe.put("biogas.b[1].temperatur", m -> temperatur);
+        st.jetzt.put("biogas.b[1].fuellstand", fuellstand);
+        st.jetzt.put("biogas.a[1].zustand", (double) zustand);
+        st.reihe.put("biogas.a[1].zustand", m -> (double) zustand);
+        return st;
+    }
+
+    /** Sieben bis acht Tage Messreihe der Box: ein Wert je Minute von {@code von} bis {@code bis}, der Wert aus dem SQL-Ausdruck über {@code m} (Minute). */
+    private void verlauf(Welt w, String punkt, Instant von, Instant bis, String ausdruck) {
+        UUID punktId = root.queryForObject("SELECT id FROM measurement_point WHERE site_id = ? "
+                + "AND entity_type = 'anlagensteuerung'", UUID.class, w.site());
+        UUID geraet = root.queryForObject("SELECT id FROM device WHERE site_id = ?", UUID.class, w.site());
+        root.update("INSERT INTO device_measurement_sample (time, received_at, tenant_id, site_id, device_id, entity_id, "
+                + "point_key, raw_numeric, quality, catalog_version, edge_sequence, aggregation_kind, "
+                + "long_term_cadence_s) SELECT g, g, ?, ?, ?, ?, ?, (" + ausdruck + "), 'good', 'test', 1, 'gauge', 300 "
+                + "FROM generate_series(?::timestamptz, ?::timestamptz, interval '1 minute') AS g(m) "
+                + "CROSS JOIN LATERAL (SELECT floor(extract(epoch FROM g.m) / 60)::int AS min) x",
+                w.mandant(), w.site(), geraet, punktId, punkt, java.sql.Timestamp.from(von), java.sql.Timestamp.from(bis));
+    }
+
+    @Test
+    void behaelterInDerProbewoche_wirdNurGelerntAuchBei44Grad() {
+        Stand st = bild(new Stand().motor(2, 3, 400_000).anlage(0, null), 44.0, 50, 1);
+        Welt w = welt(new Stand[] {st});
+        // Die erste Probe ist erst einen Tag alt: Probewoche, auch zwei Stunden 44 °C sind kein Befund.
+        verlauf(w, "biogas.b[1].temperatur", JETZT.minus(1, ChronoUnit.DAYS), JETZT.minus(3, ChronoUnit.HOURS), "42.0");
+        lauf(w, JETZT);
+        assertThat(arten(w)).isEmpty();
+    }
+
+    @Test
+    void behaelterZuWarm_nachDerProbewocheNachZweiStundenAusserhalbDesEigenenBereichs() {
+        Stand st = bild(new Stand().motor(2, 3, 400_000).anlage(0, null), 44.0, 50, 1);
+        // Acht Tage Messreihe bei 41,5 bis 42,5 (Wert nach Minute): 44,0 °C liegt zwei Stunden darüber.
+        Welt w2 = welt(new Stand[] {st});
+        verlauf(w2, "biogas.b[1].temperatur", JETZT.minus(8, ChronoUnit.DAYS), JETZT.minus(3, ChronoUnit.HOURS),
+                "41.5 + (x.min % 11) * 0.1");
+        lauf(w2, JETZT);
+        assertThat(arten(w2)).containsExactly("behaelter_zu_warm");
+        Map<String, Object> zeile = root.queryForMap("SELECT einheit_nr, einheit_name, temperatur_c, ueblich_von_c, "
+                + "ueblich_bis_c FROM biogas_befund WHERE site_id = ? AND art = 'behaelter_zu_warm'", w2.site());
+        assertThat(zeile.get("einheit_nr")).isEqualTo(1);
+        assertThat(zeile.get("einheit_name")).isEqualTo("Fermenter");
+        assertThat(((BigDecimal) zeile.get("temperatur_c")).doubleValue()).isEqualTo(44.0);
+        assertThat(((BigDecimal) zeile.get("ueblich_von_c")).doubleValue()).isEqualTo(41.5);
+        assertThat(((BigDecimal) zeile.get("ueblich_bis_c")).doubleValue()).isEqualTo(42.5);
+        WerteLeser.Lesung l = lies(w2, "biogas.behaelter_zu_warm", JETZT);
+        assertThat(l.zustandswort()).isEqualTo("zu_warm");
+        assertThat(l.text()).isEqualTo("Fermenter (44,0 °C, üblich 41,5 bis 42,5 °C) ist seit 11:01 Uhr zu warm.");
+
+        st.jetzt.put("biogas.b[1].temperatur", 42.0);
+        st.reihe.put("biogas.b[1].temperatur", m -> 42.0);
+        lauf(w2, JETZT.plusSeconds(60));
+        assertThat(arten(w2)).isEmpty();
+    }
+
+    @Test
+    void behaelterZuKalt_unterDemBereichPlusSpielraum() {
+        Stand st = bild(new Stand().motor(2, 3, 400_000).anlage(0, null), 40.0, 50, 1);
+        Welt w = welt(new Stand[] {st});
+        verlauf(w, "biogas.b[1].temperatur", JETZT.minus(8, ChronoUnit.DAYS), JETZT.minus(3, ChronoUnit.HOURS),
+                "41.5 + (x.min % 11) * 0.1");
+        lauf(w, JETZT);
+        assertThat(arten(w)).containsExactly("behaelter_zu_kalt");
+    }
+
+    @Test
+    void behaelterImSpielraumNebenDemBereich_istKeinBefund() {
+        Stand st2 = bild(new Stand().motor(2, 3, 400_000).anlage(0, null), 41.2, 50, 1);
+        Welt w2 = welt(new Stand[] {st2});
+        verlauf(w2, "biogas.b[1].temperatur", JETZT.minus(8, ChronoUnit.DAYS), JETZT.minus(3, ChronoUnit.HOURS),
+                "41.5 + (x.min % 11) * 0.1");
+        lauf(w2, JETZT);
+        assertThat(arten(w2)).isEmpty();
+    }
+
+    @Test
+    void ohneTemperaturWertImmerBleibtDerBefundOffen_undNiemandSagtNull() {
+        Stand st = bild(new Stand().motor(2, 3, 400_000).anlage(0, null), 44.0, 50, 1);
+        Welt w = welt(new Stand[] {st});
+        verlauf(w, "biogas.b[1].temperatur", JETZT.minus(8, ChronoUnit.DAYS), JETZT.minus(3, ChronoUnit.HOURS),
+                "41.5 + (x.min % 11) * 0.1");
+        lauf(w, JETZT);
+        assertThat(arten(w)).containsExactly("behaelter_zu_warm");
+
+        st.jetzt.remove("biogas.b[1].temperatur");
+        st.reihe.remove("biogas.b[1].temperatur");
+        lauf(w, JETZT.plusSeconds(60));
+        assertThat(arten(w)).containsExactly("behaelter_zu_warm");
+    }
+
+    @Test
+    void antriebInStoerungFuenfMinuten_oeffnetUndEndetWennErWiederLaeuft() {
+        Stand st = bild(new Stand().motor(2, 3, 400_000).anlage(0, null), 42.0, 50, 3);
+        Welt w = welt(new Stand[] {st});
+        lauf(w, JETZT);
+        assertThat(arten(w)).containsExactly("antrieb_gestoert");
+        assertThat(root.queryForObject("SELECT einheit_name FROM biogas_befund WHERE site_id = ? AND art = 'antrieb_gestoert'",
+                String.class, w.site())).isEqualTo("Rührwerk 1");
+        assertThat(lies(w, "biogas.antrieb_gestoert", JETZT).text())
+                .isEqualTo("Rührwerk 1 meldet seit 12:55 Uhr eine Störung.");
+
+        bild(st, 42.0, 50, 1);
+        lauf(w, JETZT.plusSeconds(60));
+        assertThat(arten(w)).isEmpty();
+    }
+
+    @Test
+    void antriebDerLaengerStehtAlsInDenLetztenSiebenTagen_istEinHinweis() {
+        Stand st = bild(new Stand().motor(2, 3, 400_000).anlage(0, null), 42.0, 50, 2);
+        Welt w = welt(new Stand[] {st});
+        // Acht Tage lang: 180 Minuten läuft das Rührwerk, 20 Minuten Pause; zuletzt 100 Minuten Pause am Stück.
+        Instant stehtSeit = JETZT.minus(100, ChronoUnit.MINUTES);
+        verlauf(w, "biogas.a[1].zustand", JETZT.minus(8, ChronoUnit.DAYS), stehtSeit.minus(1, ChronoUnit.MINUTES),
+                "CASE WHEN x.min % 200 < 180 THEN 1 ELSE 2 END");
+        verlauf(w, "biogas.a[1].zustand", stehtSeit, JETZT, "2");
+        lauf(w, JETZT);
+        assertThat(arten(w)).containsExactly("antrieb_steht_lang");
+        Map<String, Object> zeile = root.queryForMap("SELECT dauer_min, ueblich_max_min FROM biogas_befund "
+                + "WHERE site_id = ? AND art = 'antrieb_steht_lang'", w.site());
+        assertThat(zeile.get("ueblich_max_min")).isEqualTo(20);
+        assertThat((Integer) zeile.get("dauer_min")).isBetween(99, 101);
+
+        bild(st, 42.0, 50, 1);
+        lauf(w, JETZT.plusSeconds(60));
+        assertThat(arten(w)).isEmpty();
+    }
+
+    @Test
+    void antriebInDerProbewoche_stehtNichtLaengerAlsSonst() {
+        Stand st = bild(new Stand().motor(2, 3, 400_000).anlage(0, null), 42.0, 50, 2);
+        Welt w = welt(new Stand[] {st});
+        verlauf(w, "biogas.a[1].zustand", JETZT.minus(1, ChronoUnit.DAYS), JETZT, "CASE WHEN x.min % 200 < 100 THEN 1 ELSE 2 END");
+        lauf(w, JETZT);
+        assertThat(arten(w)).isEmpty();
+    }
+
+    @Test
+    void behaelterAb95Prozent_istFastVoll_undSchliesstErstUnter92() {
+        Stand st = bild(new Stand().motor(2, 3, 400_000).anlage(0, null), 42.0, 95.0, 1);
+        Welt w = welt(new Stand[] {st});
+        lauf(w, JETZT);
+        assertThat(arten(w)).containsExactly("behaelter_fast_voll");
+        assertThat(lies(w, "biogas.behaelter_fast_voll", JETZT).text()).isEqualTo("Fermenter (95 %) ist fast voll.");
+
+        st.jetzt.put("biogas.b[1].fuellstand", 93.0);
+        lauf(w, JETZT.plusSeconds(60));
+        assertThat(arten(w)).containsExactly("behaelter_fast_voll");
+
+        st.jetzt.put("biogas.b[1].fuellstand", 91.0);
+        lauf(w, JETZT.plusSeconds(120));
+        assertThat(arten(w)).isEmpty();
+    }
+
+    @Test
+    void dieNeuenBehaelterMeldungenHabenDieSchwereDesPlans() {
+        assertThat(katalog.eintrag("biogas.behaelter_zu_warm").vorschlag().schwere()).isEqualTo("warnung");
+        assertThat(katalog.eintrag("biogas.behaelter_zu_kalt").vorschlag().schwere()).isEqualTo("warnung");
+        assertThat(katalog.eintrag("biogas.antrieb_gestoert").vorschlag().schwere()).isEqualTo("warnung");
+        assertThat(katalog.eintrag("biogas.antrieb_steht_lang").vorschlag().schwere()).isEqualTo("hinweis");
+        assertThat(katalog.eintrag("biogas.behaelter_fast_voll").vorschlag().schwere()).isEqualTo("hinweis");
+    }
 }

@@ -158,7 +158,8 @@ class MeldungsTextVektorTest {
             JsonNode gilt = art.path("gilt_bei");
             boolean zahl = gilt.has("herkunft");
             MeldungsText.Wert wert = zahl ? new MeldungsText.Wert(6.6, "ct/kWh", null, null)
-                    : new MeldungsText.Wert(null, null, gilt.path("zustaende").get(0).asText(), null);
+                    : new MeldungsText.Wert(null, null, gilt.path("zustaende").get(0).asText(),
+                            "Der Befund besteht seit 12:18 Uhr.");
             JsonNode bedingung = JSON.readTree(zahl ? "{\"art\":\"unter\",\"schwelle\":8.2,\"dauer_s\":300}"
                     : "{\"art\":\"zustand\",\"dauer_s\":900}");
             MeldungsText.Eingabe eingabe = new MeldungsText.Eingabe(e.path("wertart").asText(),
@@ -189,8 +190,8 @@ class MeldungsTextVektorTest {
         // 25 seit „Gerät meldet Störung“ (geraete-stoerung.md),
         // 27 seit den zwei PV-Befunden (Wechselrichter liefert nichts, Einheit unter der Erwartung),
         // 33 seit den sechs Biogas-Befunden (Motor steht, Gasspeicher voll / fast leer, Sammelstörung),
-        // 37 seit Über- und Unterdruck, Fackel und Gasqualität.
-        assertThat(arten).as("feste Meldungsarten im Katalog").isEqualTo(37);
+        // 37 seit Über- und Unterdruck, Fackel und Gasqualität, 38 seit „Motorsteuerung meldet Störung“, 43 seit Behältern und Antrieben.
+        assertThat(arten).as("feste Meldungsarten im Katalog").isEqualTo(43);
     }
 
     @Test

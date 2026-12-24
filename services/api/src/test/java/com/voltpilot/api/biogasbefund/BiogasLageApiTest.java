@@ -88,6 +88,32 @@ class BiogasLageApiTest {
     }
 
     @Test
+    void tageskurveEinesBehaeltersKommtInViertelstundenSeitBerlinerMitternacht() throws Exception {
+        // 12:00 UTC = 13:00 Berlin (Winterzeit): der Tag beginnt um 23:00 UTC des Vortags (Sekunden seit 1970, der Wandler dieses Tests schreibt keine ISO-Zeit).
+        when(steuerungen.verlauf(any(), any(), any(), any(), any(), org.mockito.ArgumentMatchers.eq(15),
+                org.mockito.ArgumentMatchers.eq(false))).thenReturn(List.of(
+                new AnlagensteuerungRepository.Eimer("biogas.b[1].temperatur", Instant.parse("2026-12-23T11:45:00Z"),
+                        BigDecimal.valueOf(41.8), BigDecimal.valueOf(41.7), BigDecimal.valueOf(41.9),
+                        BigDecimal.valueOf(41.9), 15),
+                new AnlagensteuerungRepository.Eimer("biogas.b[1].fuellstand", Instant.parse("2026-12-23T11:45:00Z"),
+                        BigDecimal.valueOf(82), BigDecimal.valueOf(82), BigDecimal.valueOf(82), BigDecimal.valueOf(82), 15)));
+
+        http.perform(get("/api/v1/sites/{s}/biogas/behaelter/1/heute", SITE))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.nr").value(1))
+                .andExpect(jsonPath("$.von").value(1797980400.0))
+                .andExpect(jsonPath("$.temperatur[0].wert").value(41.8))
+                .andExpect(jsonPath("$.fuellstand[0].wert").value(82.0));
+    }
+
+    @Test
+    void tageskurveEinesBehaelterAusserhalbDesBildsIst404_undEineFremdeAnlageAuch() throws Exception {
+        http.perform(get("/api/v1/sites/{s}/biogas/behaelter/9/heute", SITE)).andExpect(status().isNotFound());
+        doThrow(new ResponseStatusException(HttpStatus.NOT_FOUND)).when(geltungsbereich).requireSite(SITE);
+        http.perform(get("/api/v1/sites/{s}/biogas/behaelter/1/heute", SITE)).andExpect(status().isNotFound());
+    }
+
+    @Test
     void eineFremdeAnlageIst404_undDieLageWirdNichtGelesen() throws Exception {
         doThrow(new ResponseStatusException(HttpStatus.NOT_FOUND, "Anlage nicht gefunden."))
                 .when(geltungsbereich).requireSite(SITE);

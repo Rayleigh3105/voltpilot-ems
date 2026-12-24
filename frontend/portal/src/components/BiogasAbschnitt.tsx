@@ -7,13 +7,13 @@ import { altersText, antriebZeile, behaelterZeile, gasZeilen, type BiogasZeile }
 import type { EinheitZeile } from '../anlagensteuerung';
 import './BiogasAbschnitt.css';
 
-function Zeilen({ zeilen, label }: { zeilen: BiogasZeile[]; label: string }) {
+function Zeilen({ zeilen, label, href }: { zeilen: BiogasZeile[]; label: string; href?: (id: string) => string | null }) {
   return (
     <ul className="vp-bio-zeilen" aria-label={label}>
       {zeilen.map((z) => (
         <li key={z.id} className={`is-${z.ton}`}>
           <span className="vp-bio-name">
-            {z.name}
+            {href?.(z.id) ? <a href={href(z.id)!}>{z.name}</a> : z.name}
             {z.unter && <small>{z.unter}</small>}
           </span>
           <b>{z.wert}</b>
@@ -32,12 +32,14 @@ function Zeilen({ zeilen, label }: { zeilen: BiogasZeile[]; label: string }) {
  * Der Abschnitt Biogas der Anlagensteuerung (Karten je Bereich): der offene Befund als Zeile, darunter „Gas und
  * Motor“, „Behälter“ und „Rührwerke und Pumpen“. Reine Anzeige der Biogas-Lage; Befunde bildet der Server.
  */
-export function BiogasAbschnitt({ lage, befunde, motoren, motorHref, jetzt, bearbeiten }: {
+export function BiogasAbschnitt({ lage, befunde, motoren, motorHref, behaelterHref, jetzt, bearbeiten }: {
   lage: BiogasLage;
   befunde: readonly BiogasBefund[];
   /** Die Motoren der Steuerung mit Leistung und Zustand aus dem Erzeuger-Bild. */
   motoren: readonly EinheitZeile[];
   motorHref: (teNr: number) => string | null;
+  /** Die Seite eines Behälters (Nummer im Biogas-Bild); fehlt sie, steht der Name ohne Weg. */
+  behaelterHref?: (nr: number) => string | null;
   jetzt: number;
   /** Das Formular für Namen und Grenze; fehlt es (kein Recht `geraet.einrichten`), steht nichts davon da. */
   bearbeiten?: ReactNode;
@@ -78,7 +80,11 @@ export function BiogasAbschnitt({ lage, befunde, motoren, motorHref, jetzt, bear
           {lage.behaelter.length > 0 && (
             <section className="vp-bio-block" aria-labelledby="vp-bio-behaelter">
               <h3 id="vp-bio-behaelter">Behälter</h3>
-              <Zeilen zeilen={lage.behaelter.map((b) => behaelterZeile(b, lage.behaelter, jetzt))} label="Behälter" />
+              <Zeilen
+                zeilen={lage.behaelter.map((b) => behaelterZeile(b, lage.behaelter, jetzt))}
+                label="Behälter"
+                href={(id) => behaelterHref?.(Number(id.slice(1))) ?? null}
+              />
             </section>
           )}
           {lage.antriebe.length > 0 && (

@@ -120,6 +120,21 @@ export function einheitAdresseOf(geraetId: string | null): { entityId: string; t
 }
 
 /**
+ * Die Kennung eines Behälters der Biogas-Anlage im Pfad: `as-<Entität>~bh-<n>`. Der Behälter ist keine Komponente und
+ * keine Einheit; seine Werte `biogas.b[n].*` hängen an der Anlagensteuerung, `n` ist seine Nummer im Biogas-Bild
+ * (1 bis 8). Dieselbe Form wie {@link einheitGeraetId}: ohne „/“, „~“ kommt in einer Entitäts-Kennung nie vor.
+ */
+export function behaelterGeraetId(entityId: string, nr: number): string {
+  return `as-${entityId}~bh-${nr}`;
+}
+
+/** Rückrichtung: `as-<Entität>~bh-<n>` → Entität und Behälternummer (1 … 8); null sonst. */
+export function behaelterAdresseOf(geraetId: string | null): { entityId: string; nr: number } | null {
+  const m = geraetId ? /^as-([A-Za-z0-9][A-Za-z0-9._-]{0,63})~bh-([1-8])$/.exec(geraetId) : null;
+  return m ? { entityId: m[1], nr: Number(m[2]) } : null;
+}
+
+/**
  * Die Kennung eines Gateways oder Loggers im Pfad: `dq-<n>` aus seinem Kennzeichen `DQ-<n>` (Konzept „Ein Gerät,
  * ein Eintrag", GE-5). Ein Weg mit mehreren Geräten ist selbst ein Kasten (GD-3 A) und bekommt eine Seite im
  * Geräteseiten-Rahmen. Das Kennzeichen ist seine stabile Kennung (je Kundenbereich eindeutig, Vertrag

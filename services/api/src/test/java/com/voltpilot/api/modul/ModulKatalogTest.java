@@ -143,7 +143,12 @@ class ModulKatalogTest {
                 .containsEntry("biogas.ueberdruck", "erzeuger-vermarktung")
                 .containsEntry("biogas.unterdruck", "erzeuger-vermarktung")
                 .containsEntry("biogas.fackel", "erzeuger-vermarktung")
-                .containsEntry("biogas.gasqualitaet", "erzeuger-vermarktung");
+                .containsEntry("biogas.gasqualitaet", "erzeuger-vermarktung")
+                .containsEntry("biogas.behaelter_zu_warm", "erzeuger-vermarktung")
+                .containsEntry("biogas.behaelter_zu_kalt", "erzeuger-vermarktung")
+                .containsEntry("biogas.antrieb_gestoert", "erzeuger-vermarktung")
+                .containsEntry("biogas.antrieb_steht_lang", "erzeuger-vermarktung")
+                .containsEntry("biogas.behaelter_fast_voll", "erzeuger-vermarktung");
     }
 
     @Test

@@ -439,6 +439,9 @@ public class UeberwachungsService {
                         "gasspeicher_fast_leer", "sammelstoerung", "ueberdruck", "unterdruck", "fackel",
                         "gasqualitaet" ->
                         biogasBefundLeser == null ? List.of() : biogasBefundLeser.anlagenMitBhkw();
+                case "behaelter_zu_warm", "behaelter_zu_kalt", "behaelter_fast_voll", "antrieb_gestoert",
+                        "antrieb_steht_lang" ->
+                        biogasBefundLeser == null ? List.of() : biogasBefundLeser.anlagenMitBehaeltern(eintrag.leser().feld());
                 case "verbindung", "partner_abfrage", "einspeisegrenze", "zugang_frist_30", "zugang_frist_7" ->
                         repo.anlagenMitDirektvermarktung();
                 default -> List.of();

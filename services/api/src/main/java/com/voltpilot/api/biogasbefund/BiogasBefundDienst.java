@@ -238,6 +238,7 @@ public class BiogasBefundDienst {
                     null, null, false, false);
         }
         gasBefunde(mandant, siteId, s, jetzt);
+        behaelterBefunde(mandant, siteId, s, jetzt);
     }
 
     /**
@@ -314,6 +315,200 @@ public class BiogasBefundDienst {
                     new BiogasBefundRepository.Zahlen(null, null, b.jetzt.get(P + "methan"),
                             b.jetzt.get(P + "sauerstoff"), b.jetzt.get(P + "schwefelwasserstoff"), h2sGrenze,
                             String.join(",", gruende)));
+        }
+    }
+
+    /** Der Rückblick der Minutenreihen der Stufe 2: die Strecke der Temperatur („2 h") und der Störung. */
+    static final int RUECKBLICK_BEHAELTER_MIN = BiogasBehaelterRegel.TEMPERATUR_MINUTEN + 5;
+    /** Das Gelernte (üblicher Bereich, Anstieg, Stillstände) bewegt sich über Stunden und kostet je Abfrage eine Woche Messwerte. */
+    static final Duration GELERNT_GUELTIG = Duration.ofMinutes(5);
+    /** Mindestens so viele Minutenwerte (ein Tag), bevor ein Bereich oder ein Anstieg zählt. */
+    static final int MIN_PROBEN_GELERNT = 1440;
+    private static final com.fasterxml.jackson.databind.ObjectMapper JSON = new com.fasterxml.jackson.databind.ObjectMapper();
+
+    private record Gelerntes(Instant berechnet, Map<String, BiogasBefundRepository.Gelernt> bereiche,
+            Map<String, BiogasBefundRepository.Anstieg> anstiege,
+            Map<String, BiogasBefundRepository.Stillstaende> stillstaende) {}
+
+    private final Map<String, Gelerntes> gelerntes = new java.util.concurrent.ConcurrentHashMap<>();
+
+    private Gelerntes gelernt(UUID mandant, Steuerung s, List<String> temperaturen, List<String> fuellstaende,
+            List<String> zustaende, Instant jetzt) {
+        String schluessel = mandant + "/" + s.entityId() + "/" + temperaturen + fuellstaende + zustaende;
+        Gelerntes alt = gelerntes.get(schluessel);
+        if (alt != null && !jetzt.isBefore(alt.berechnet()) && jetzt.isBefore(alt.berechnet().plus(GELERNT_GUELTIG))) {
+            return alt;
+        }
+        Instant von = jetzt.minus(Duration.ofDays(BiogasBehaelterRegel.LERNEN_TAGE));
+        Gelerntes neu = new Gelerntes(jetzt,
+                // Das Ende liegt vor dem bewerteten Fenster: zwei Stunden außerhalb verschieben den Bereich nicht selbst.
+                repo.gelernt(mandant, s.entityId(), temperaturen, von,
+                        jetzt.minus(Duration.ofMinutes(BiogasBehaelterRegel.TEMPERATUR_MINUTEN)), MIN_PROBEN_GELERNT),
+                repo.anstieg(mandant, s.entityId(), fuellstaende, von, MIN_PROBEN_GELERNT),
+                repo.stillstaende(mandant, s.entityId(), zustaende, von));
+        gelerntes.put(schluessel, neu);
+        return neu;
+    }
+
+    private static String bp(String abschnitt, String feld, int n) {
+        return "biogas." + abschnitt + "[" + n + "]." + feld;
+    }
+
+    private static final Map<Integer, String> BEHAELTER_ART = Map.of(1, "Fermenter", 2, "Nachgärer", 3, "Gärrestlager",
+            4, "Faulturm");
+    private static final Map<Integer, String> ANTRIEB_ART = Map.of(1, "Rührwerk", 2, "Pumpe", 3, "Gasgebläse", 4, "Eintrag");
+
+    /** Wie das Portal einen Behälter nennt: der eingetragene Name, sonst die Art (mit Nummer, wenn es mehrere gibt), sonst „Behälter n". */
+    static String behaelterName(Map<String, Map<String, String>> namen, int nr, Integer art, Map<Integer, Integer> arten) {
+        String n = namen.getOrDefault("b", Map.of()).get(String.valueOf(nr));
+        if (n != null && !n.isBlank()) {
+            return n;
+        }
+        String wort = art == null ? null : BEHAELTER_ART.get(art);
+        if (wort == null) {
+            return "Behälter " + nr;
+        }
+        return arten.values().stream().filter(a -> a.equals(art)).count() > 1 ? wort + " " + nr : wort;
+    }
+
+    /** Wie das Portal einen Antrieb nennt: der eingetragene Name, sonst „Rührwerk 2", sonst „Antrieb n". */
+    static String antriebName(Map<String, Map<String, String>> namen, int nr, Integer art) {
+        String n = namen.getOrDefault("a", Map.of()).get(String.valueOf(nr));
+        if (n != null && !n.isBlank()) {
+            return n;
+        }
+        String wort = art == null ? null : ANTRIEB_ART.get(art);
+        return wort == null ? "Antrieb " + nr : wort + " " + nr;
+    }
+
+    /**
+     * Die Befunde der Stufe 2 aus dem Biogas-Bild: Temperatur und Füllstand je Behälter, Zustand je Rührwerk oder Pumpe.
+     * Der Dienst liest nur; ein Antrieb wird nie angesprochen. Was VoltPilot noch lernt (die ersten sieben Tage einer
+     * Messreihe) wird nicht bewertet, und ein Wert ohne frische Probe ist unbekannt, nie 0: der jeweilige Befund wird
+     * dann nicht bewertet und ein offener bleibt, wie er ist.
+     */
+    private void behaelterBefunde(UUID mandant, UUID siteId, Steuerung s, Instant jetzt) {
+        Instant minute = jetzt.truncatedTo(ChronoUnit.MINUTES);
+        List<String> bau = new ArrayList<>();
+        for (int n = 1; n <= BiogasBild.MAX_BEHAELTER; n++) {
+            bau.add(bp("b", "art", n));
+        }
+        for (int n = 1; n <= BiogasBild.MAX_ANTRIEBE; n++) {
+            bau.add(bp("a", "art", n));
+        }
+        Map<String, Jungster> da = new HashMap<>();
+        for (Jungster j : steuerungen.juengste(mandant, s.entityId(), bau)) {
+            if (j.zeit() != null && j.zahl() != null) {
+                da.put(j.pointKey(), j);
+            }
+        }
+        List<Integer> behaelter = new ArrayList<>();
+        List<Integer> antriebe = new ArrayList<>();
+        for (int n = 1; n <= BiogasBild.MAX_BEHAELTER; n++) {
+            if (da.containsKey(bp("b", "art", n))) {
+                behaelter.add(n);
+            }
+        }
+        for (int n = 1; n <= BiogasBild.MAX_ANTRIEBE; n++) {
+            if (da.containsKey(bp("a", "art", n))) {
+                antriebe.add(n);
+            }
+        }
+        if (behaelter.isEmpty() && antriebe.isEmpty()) {
+            return;
+        }
+        List<String> temperaturen = behaelter.stream().map(n -> bp("b", "temperatur", n)).toList();
+        List<String> fuellstaende = behaelter.stream().map(n -> bp("b", "fuellstand", n)).toList();
+        List<String> zustaende = antriebe.stream().map(n -> bp("a", "zustand", n)).toList();
+
+        Bild b = new Bild(minute);
+        List<String> jetztKeys = new ArrayList<>(temperaturen);
+        jetztKeys.addAll(fuellstaende);
+        jetztKeys.addAll(zustaende);
+        antriebe.forEach(n -> jetztKeys.add(bp("a", "behaelter", n)));
+        for (Jungster j : steuerungen.juengste(mandant, s.entityId(), jetztKeys)) {
+            if (j.zeit() != null && j.zahl() != null && "good".equals(j.qualitaet())
+                    && !j.zeit().isBefore(jetzt.minusSeconds(gasFrischeS(j.pointKey())))) {
+                b.jetzt.put(j.pointKey(), j.zahl().doubleValue());
+            }
+        }
+        List<String> reihen = new ArrayList<>(temperaturen);
+        reihen.addAll(zustaende);
+        for (Eimer e : steuerungen.verlauf(mandant, s.entityId(), reihen,
+                minute.minus(RUECKBLICK_BEHAELTER_MIN, ChronoUnit.MINUTES), minute, 1, false)) {
+            if (e.last() != null) {
+                b.reihen.computeIfAbsent(e.pointKey(), k -> new HashMap<>()).put(e.start(), e.last().doubleValue());
+            }
+        }
+
+        Gelerntes g = gelernt(mandant, s, temperaturen, fuellstaende, zustaende, jetzt);
+        Instant lernEnde = jetzt.minus(Duration.ofDays(BiogasBehaelterRegel.LERNEN_TAGE));
+        Map<String, Map<String, String>> namen = BiogasLageDienst.namenAus(JSON, repo.biogasNamen(s.geraetId()));
+        Map<Integer, Integer> arten = new HashMap<>();
+        behaelter.forEach(n -> arten.put(n, da.get(bp("b", "art", n)).zahl().intValue()));
+
+        for (int n : behaelter) {
+            String name = behaelterName(namen, n, arten.get(n), arten);
+            String tKey = bp("b", "temperatur", n);
+            BiogasBefundRepository.Gelernt lern = g.bereiche().get(tKey);
+            // Die Probewoche: erst wenn die Messreihe sieben Tage alt ist, gibt es einen Bereich, an dem sich messen lässt.
+            BiogasBehaelterRegel.Bereich bereich = lern == null || lern.erste().isAfter(lernEnde) ? null
+                    : new BiogasBehaelterRegel.Bereich(lern.von(), lern.bis());
+            boolean warmOffen = repo.offener(siteId, BiogasBefundRegel.ART_BEHAELTER_ZU_WARM, n) != null;
+            boolean kaltOffen = repo.offener(siteId, BiogasBefundRegel.ART_BEHAELTER_ZU_KALT, n) != null;
+            BiogasBehaelterRegel.TemperaturUrteil t = BiogasBehaelterRegel.temperatur(true,
+                    b.reihe(tKey, BiogasBehaelterRegel.TEMPERATUR_MINUTEN), bereich, warmOffen, kaltOffen);
+            log.debug("Biogas-Befund {} Behälter {}: temperatur grund={} warm={} kalt={}", siteId, n, t.grund(),
+                    t.warm(), t.kalt());
+            if (t.grund() == null) {
+                BiogasBefundRepository.Zahlen z = BiogasBefundRepository.Zahlen.temperatur(
+                        b.jetzt.get(tKey), bereich == null ? null : bereich.von(), bereich == null ? null : bereich.bis());
+                Instant seit = minute.minus(BiogasBehaelterRegel.TEMPERATUR_MINUTEN - 1, ChronoUnit.MINUTES);
+                anwenden(mandant, siteId, BiogasBefundRegel.ART_BEHAELTER_ZU_WARM, n, name, jetzt, t.warm(), seit, null,
+                        null, null, false, false, z);
+                anwenden(mandant, siteId, BiogasBefundRegel.ART_BEHAELTER_ZU_KALT, n, name, jetzt, t.kalt(), seit, null,
+                        null, null, false, false, z);
+            }
+
+            BiogasBefundRepository.Anstieg an = g.anstiege().get(bp("b", "fuellstand", n));
+            Double proTag = an == null || an.erste().isAfter(lernEnde) ? null : an.proTag();
+            BiogasBehaelterRegel.VollUrteil v = BiogasBehaelterRegel.fastVoll(true, new BiogasBehaelterRegel.Fuellung(
+                    b.jetzt.get(bp("b", "fuellstand", n)), proTag,
+                    repo.offener(siteId, BiogasBefundRegel.ART_BEHAELTER_FAST_VOLL, n) != null));
+            if (v.grund() == null) {
+                anwenden(mandant, siteId, BiogasBefundRegel.ART_BEHAELTER_FAST_VOLL, n, name, jetzt, v.fastVoll(), jetzt,
+                        null, b.jetzt.get(bp("b", "fuellstand", n)),
+                        v.vollInTagen() == null ? null : v.vollInTagen() * 24 * 60, false, false);
+            }
+        }
+
+        for (int n : antriebe) {
+            String name = antriebName(namen, n, da.get(bp("a", "art", n)).zahl().intValue());
+            String zKey = bp("a", "zustand", n);
+            Double bh = b.jetzt.get(bp("a", "behaelter", n));
+            Integer behaelterNr = bh == null || bh < 1 ? null : bh.intValue();
+            boolean gestoertOffen = repo.offener(siteId, BiogasBefundRegel.ART_ANTRIEB_GESTOERT, n) != null;
+            BiogasBehaelterRegel.StoerungUrteil st = BiogasBehaelterRegel.stoerung(true,
+                    b.reihe(zKey, BiogasBehaelterRegel.STOERUNG_MINUTEN).stream()
+                            .map(d -> d == null ? null : d.intValue()).toList(), gestoertOffen);
+            if (st.grund() == null) {
+                anwenden(mandant, siteId, BiogasBefundRegel.ART_ANTRIEB_GESTOERT, n, name, jetzt, st.gestoert(),
+                        minute.minus(BiogasBehaelterRegel.STOERUNG_MINUTEN, ChronoUnit.MINUTES), null, null, null, false,
+                        false, BiogasBefundRepository.Zahlen.antrieb(behaelterNr, null, null));
+            }
+
+            BiogasBefundRepository.Stillstaende sl = g.stillstaende().get(zKey);
+            Integer zustand = b.zahlI(zKey);
+            Integer aktuell = sl == null || sl.stehtSeit() == null ? null
+                    : (int) Duration.between(sl.stehtSeit(), jetzt).toMinutes();
+            BiogasBehaelterRegel.StillstandUrteil u = BiogasBehaelterRegel.stehtLang(true,
+                    new BiogasBehaelterRegel.Stillstand(zustand, aktuell, sl == null ? null : sl.laengsteMin(),
+                            sl == null ? 0 : sl.abgeschlossen(), sl != null && !sl.erste().isAfter(lernEnde)));
+            if (u.grund() == null) {
+                anwenden(mandant, siteId, BiogasBefundRegel.ART_ANTRIEB_STEHT_LANG, n, name, jetzt, u.stehtLang(),
+                        sl != null && sl.stehtSeit() != null ? sl.stehtSeit() : jetzt, null, null, null, false, false,
+                        BiogasBefundRepository.Zahlen.antrieb(behaelterNr, u.minuten(), u.laengsteMin()));
+            }
         }
     }
 

@@ -225,6 +225,11 @@ export const MELDUNGSART_WORT: Record<string, string> = {
   'biogas.unterdruck': 'Anlage meldet Unterdruck',
   'biogas.fackel': 'Fackel brennt',
   'biogas.gasqualitaet': 'Gas nicht in Ordnung',
+  'biogas.behaelter_zu_warm': 'Behälter zu warm',
+  'biogas.behaelter_zu_kalt': 'Behälter zu kalt',
+  'biogas.antrieb_gestoert': 'Rührwerk oder Pumpe gestört',
+  'biogas.antrieb_steht_lang': 'Rührwerk oder Pumpe steht länger als sonst',
+  'biogas.behaelter_fast_voll': 'Behälter fast voll',
 };
 
 /** Reihenfolge der Meldungsarten in „Das melden wir“ (§6.3); eigene Überwachungen stehen dahinter. */

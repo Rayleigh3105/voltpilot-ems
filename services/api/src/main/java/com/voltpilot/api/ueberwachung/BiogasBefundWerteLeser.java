@@ -3,6 +3,7 @@ package com.voltpilot.api.ueberwachung;
 import com.voltpilot.api.biogasbefund.BiogasBefundDienst;
 import com.voltpilot.api.erzeuger.AnlagensteuerungRepository;
 import com.voltpilot.api.biogasbefund.BiogasBefundRegel;
+import com.voltpilot.api.biogasbefund.BiogasBehaelterRegel;
 import com.voltpilot.api.biogasbefund.BiogasBefundRepository;
 import com.voltpilot.api.biogasbefund.BiogasBefundRepository.Befund;
 import com.voltpilot.api.geraetemeldung.GeraeteMeldungenRepository;
@@ -43,6 +44,11 @@ public class BiogasBefundWerteLeser implements WerteLeser {
     public static final String FELD_UNTERDRUCK = "unterdruck";
     public static final String FELD_FACKEL = "fackel";
     public static final String FELD_GASQUALITAET = "gasqualitaet";
+    public static final String FELD_BEHAELTER_ZU_WARM = "behaelter_zu_warm";
+    public static final String FELD_BEHAELTER_ZU_KALT = "behaelter_zu_kalt";
+    public static final String FELD_BEHAELTER_FAST_VOLL = "behaelter_fast_voll";
+    public static final String FELD_ANTRIEB_GESTOERT = "antrieb_gestoert";
+    public static final String FELD_ANTRIEB_STEHT_LANG = "antrieb_steht_lang";
     public static final String OK = "ok";
     private static final String ANALYSE_ALTER = "biogas.gas.analyse_alter_s";
 
@@ -114,6 +120,17 @@ public class BiogasBefundWerteLeser implements WerteLeser {
         return repo.anlagenMitBhkw();
     }
 
+    /**
+     * Grundlage der Aussaat der Meldungen zu Behältern und Antrieben: nur Anlagen mit einem BHKW-Motor, deren
+     * Steuerung Behälter 1 beziehungsweise Antrieb 1 des Biogas-Bilds gesendet hat. Eine Anlage ohne Behälter bekäme
+     * sonst eine Meldung, die nie etwas anderes als „unbekannt“ sagen kann.
+     */
+    List<UUID> anlagenMitBehaeltern(String feld) {
+        String punkt = feld.startsWith("antrieb") ? "biogas.a[1].art" : "biogas.b[1].art";
+        List<UUID> mitBhkw = repo.anlagenMitBhkw();
+        return repo.anlagenMitPunkt(punkt).stream().filter(mitBhkw::contains).toList();
+    }
+
     /** Die Probewoche: so lange ab der Aussaat geht eine Meldung ab Werk nur an die Person, die die Anlage eingerichtet hat. */
     public static final java.time.Duration PROBEWOCHE = java.time.Duration.ofDays(7);
 
@@ -158,6 +175,11 @@ public class BiogasBefundWerteLeser implements WerteLeser {
             case FELD_UNTERDRUCK -> BiogasBefundRegel.ART_UNTERDRUCK;
             case FELD_FACKEL -> BiogasBefundRegel.ART_FACKEL;
             case FELD_GASQUALITAET -> BiogasBefundRegel.ART_GASQUALITAET;
+            case FELD_BEHAELTER_ZU_WARM -> BiogasBefundRegel.ART_BEHAELTER_ZU_WARM;
+            case FELD_BEHAELTER_ZU_KALT -> BiogasBefundRegel.ART_BEHAELTER_ZU_KALT;
+            case FELD_BEHAELTER_FAST_VOLL -> BiogasBefundRegel.ART_BEHAELTER_FAST_VOLL;
+            case FELD_ANTRIEB_GESTOERT -> BiogasBefundRegel.ART_ANTRIEB_GESTOERT;
+            case FELD_ANTRIEB_STEHT_LANG -> BiogasBefundRegel.ART_ANTRIEB_STEHT_LANG;
             default -> throw new IllegalArgumentException("BiogasBefundWerteLeser: unbekanntes Feld '" + feld + "'");
         };
         boolean nurMitMotor = FELD_GASSPEICHER_VOLL_MOTOR_STEHT.equals(feld);
@@ -187,6 +209,10 @@ public class BiogasBefundWerteLeser implements WerteLeser {
                 return Lesung.unbekannt();
             }
         }
+        if (lernt(bezug.id(), feld, jetzt)) {
+            // Die Probewoche: solange VoltPilot den üblichen Bereich noch lernt, bewertet es nichts und sagt nicht „in Ordnung“.
+            return Lesung.unbekannt();
+        }
         if (FELD_GASQUALITAET.equals(feld)) {
             // Eine Analyse über zwei Stunden bewertet der Dienst nicht; dann ist der Zustand unbekannt, nicht „ok".
             BiogasBefundRepository.Probe alter = repo.letzterWert(bezug.id(), ANALYSE_ALTER);
@@ -199,12 +225,29 @@ public class BiogasBefundWerteLeser implements WerteLeser {
         return Lesung.zustand(OK, jetzt);
     }
 
+    /** Ob die Messreihe, an der sich die Art misst, jünger als die Lernzeit ist (Temperatur, Stillstand). */
+    private boolean lernt(UUID siteId, String feld, Instant jetzt) {
+        String punkt = switch (feld) {
+            case FELD_BEHAELTER_ZU_WARM, FELD_BEHAELTER_ZU_KALT -> "biogas.b[1].temperatur";
+            case FELD_ANTRIEB_STEHT_LANG -> "biogas.a[1].zustand";
+            default -> null;
+        };
+        if (punkt == null) {
+            return false;
+        }
+        Instant erste = repo.ersteProbe(siteId, punkt);
+        return erste == null || erste.isAfter(jetzt.minus(java.time.Duration.ofDays(BiogasBehaelterRegel.LERNEN_TAGE)));
+    }
+
     /** Der Punkt des Biogas-Bilds, ohne dessen frischen Wert die Art nicht „in Ordnung" sagen darf; {@code null} bei den Arten aus dem Erzeuger-Bild. */
     static String beleg(String feld) {
         return switch (feld) {
             case FELD_UEBERDRUCK, FELD_UNTERDRUCK -> "biogas.gas.gas_bits";
             case FELD_FACKEL -> "biogas.gas.fackel";
             case FELD_GASQUALITAET -> "biogas.gas.methan";
+            case FELD_BEHAELTER_ZU_WARM, FELD_BEHAELTER_ZU_KALT -> "biogas.b[1].temperatur";
+            case FELD_BEHAELTER_FAST_VOLL -> "biogas.b[1].fuellstand";
+            case FELD_ANTRIEB_GESTOERT, FELD_ANTRIEB_STEHT_LANG -> "biogas.a[1].zustand";
             default -> null;
         };
     }
@@ -219,6 +262,11 @@ public class BiogasBefundWerteLeser implements WerteLeser {
             case FELD_UEBERDRUCK, FELD_UNTERDRUCK -> feld;
             case FELD_FACKEL -> "brennt";
             case FELD_GASQUALITAET -> "nicht_in_ordnung";
+            case FELD_BEHAELTER_ZU_WARM -> "zu_warm";
+            case FELD_BEHAELTER_ZU_KALT -> "zu_kalt";
+            case FELD_BEHAELTER_FAST_VOLL -> "fast_voll";
+            case FELD_ANTRIEB_GESTOERT -> "gestoert";
+            case FELD_ANTRIEB_STEHT_LANG -> "steht_lang";
             default -> FELD_SAMMELSTOERUNG;
         };
     }
@@ -298,10 +346,51 @@ public class BiogasBefundWerteLeser implements WerteLeser {
             case FELD_GASQUALITAET -> {
                 return gasSatz(erster);
             }
+            case FELD_BEHAELTER_ZU_WARM, FELD_BEHAELTER_ZU_KALT -> {
+                List<String> teile = befunde.stream().map(BiogasBefundWerteLeser::temperaturTeil).toList();
+                return aufzaehlen(teile) + (befunde.size() > 1 ? " sind" : " ist") + " seit " + UHR.format(erster.seit())
+                        + " Uhr " + (FELD_BEHAELTER_ZU_WARM.equals(feld) ? "zu warm" : "zu kalt") + ".";
+            }
+            case FELD_BEHAELTER_FAST_VOLL -> {
+                List<String> teile = befunde.stream().map(b -> b.einheitName() + " (" + zahl(b.fuellstandPct())
+                        + " %" + (b.vollInMin() == null ? "" : ", voll in etwa " + tage(b.vollInMin())) + ")").toList();
+                return aufzaehlen(teile) + (befunde.size() > 1 ? " sind" : " ist") + " fast voll.";
+            }
+            case FELD_ANTRIEB_GESTOERT -> {
+                return aufzaehlen(befunde.stream().map(Befund::einheitName).toList())
+                        + (befunde.size() > 1 ? " melden" : " meldet") + " seit " + UHR.format(erster.seit())
+                        + " Uhr eine Störung.";
+            }
+            case FELD_ANTRIEB_STEHT_LANG -> {
+                List<String> teile = befunde.stream().map(b -> b.einheitName() + (b.zahlen().dauerMin() == null ? ""
+                        : " (" + dauer(b.zahlen().dauerMin()) + (b.zahlen().ueblichMaxMin() == null ? ""
+                                : ", sonst längstens " + dauer(b.zahlen().ueblichMaxMin())) + ")")).toList();
+                return aufzaehlen(teile) + (befunde.size() > 1 ? " stehen" : " steht") + " seit "
+                        + UHR.format(erster.seit()) + " Uhr, länger als in den letzten 7 Tagen.";
+            }
             default -> {
                 return "Die Anlagensteuerung meldet seit " + UHR.format(erster.seit()) + " Uhr eine Sammelstörung.";
             }
         }
+    }
+
+    /** „Fermenter (44,1 °C, üblich 41,5 bis 42,2 °C)“; ein unbekannter Wert wird nicht genannt. */
+    private static String temperaturTeil(Befund b) {
+        BiogasBefundRepository.Zahlen z = b.zahlen();
+        List<String> in = new java.util.ArrayList<>();
+        if (z.temperaturC() != null) {
+            in.add(temp(z.temperaturC()) + " °C");
+        }
+        if (z.ueblichVonC() != null && z.ueblichBisC() != null) {
+            in.add("üblich " + temp(z.ueblichVonC()) + " bis " + temp(z.ueblichBisC()) + " °C");
+        }
+        return b.einheitName() + (in.isEmpty() ? "" : " (" + String.join(", ", in) + ")");
+    }
+
+    /** „20 Tagen“, „1 Tag“ aus Minuten. */
+    static String tage(int minuten) {
+        long t = Math.max(1, Math.round(minuten / 1440.0));
+        return t + (t == 1 ? " Tag" : " Tagen");
     }
 
     /** Nennt nur die Werte, die außerhalb stehen, mit ihrer Grenze; ein unbekannter Wert wird nicht genannt. */
@@ -355,6 +444,14 @@ public class BiogasBefundWerteLeser implements WerteLeser {
         NumberFormat f = NumberFormat.getNumberInstance(Locale.GERMANY);
         f.setMaximumFractionDigits(1);
         f.setMinimumFractionDigits(0);
+        return f.format(v);
+    }
+
+    /** Temperaturen immer mit einer Stelle: der Fühler löst 0,1 °C auf, „44 °C" neben „41,5 bis 42,5" läse sich wie eine ganze Zahl. */
+    private static String temp(double v) {
+        NumberFormat f = NumberFormat.getNumberInstance(Locale.GERMANY);
+        f.setMaximumFractionDigits(1);
+        f.setMinimumFractionDigits(1);
         return f.format(v);
     }
 

@@ -22,7 +22,7 @@ import { consumersApi } from '../src/consumers/consumersApi';
 import { erzeugerVorgabenApi } from '../src/erzeugerVorgabenApi';
 import { biogasLageApi, type BiogasLage, type BiogasWert } from '../src/biogasLageApi';
 import { biogasBefundApi, type BiogasBefund } from '../src/biogasBefundApi';
-import { anlagensteuerungGeraetId, einheitGeraetId } from '../src/geraetAdresse';
+import { anlagensteuerungGeraetId, behaelterGeraetId, einheitGeraetId } from '../src/geraetAdresse';
 import { anbindungApi } from '../src/geraetAnbindung';
 import { anlagensteuerungApi } from '../src/anlagensteuerungApi';
 import { leistungBegrenzenApi, type Leistungsgrenze, type LeistungsgrenzeSetzen } from '../src/leistungBegrenzenApi';
@@ -508,12 +508,12 @@ if (frage.get('biogas') === '1') {
       fackelStunden: w(null), fackelStarts: w(null), gasBits: w(null), speicherdruck: w(null), gasspeicher: w(90),
     },
     behaelter: [
-      { nr: 1, art: 1, name: null, temperatur: w(41.8), sollTemperatur: w(42), fuellstand: w(82), volumen: w(2000), bits: w(null), ueblich: { von: 41.5, bis: 42.2 } },
+      { nr: 1, art: 1, name: null, temperatur: w(frage.get('warm') === '1' ? 44.1 : 41.8), sollTemperatur: w(42), fuellstand: w(82), volumen: w(2000), bits: w(null), ueblich: { von: 41.5, bis: 42.2 } },
       { nr: 2, art: 2, name: null, temperatur: w(39.6), sollTemperatur: w(null), fuellstand: w(75), volumen: w(null), bits: w(null), ueblich: { von: 39.2, bis: 40 } },
       { nr: 3, art: 3, name: 'Gärrestlager', temperatur: w(null), sollTemperatur: w(null), fuellstand: w(64), volumen: w(null), bits: w(null), ueblich: null },
     ],
     antriebe: [
-      { nr: 1, art: 1, name: 'Rührwerk Fermenter 1', behaelter: 1, zustand: w(1), strom: w(null), laufzeitHeute: w(370) },
+      { nr: 1, art: 1, name: 'Rührwerk Fermenter 1', behaelter: 1, zustand: w(1), strom: w(11.2), laufzeitHeute: w(370) },
       { nr: 2, art: 1, name: 'Rührwerk Fermenter 2', behaelter: 1, zustand: w(2), strom: w(null), laufzeitHeute: w(null) },
       { nr: 3, art: 2, name: 'Zentralpumpe', behaelter: null, zustand: w(0), strom: w(null), laufzeitHeute: w(null) },
     ],
@@ -524,6 +524,18 @@ if (frage.get('biogas') === '1') {
   const befund = (art: BiogasBefund['art'], ueber: Partial<BiogasBefund>): BiogasBefund => ({
     art, einheitName: null, seit, sollKw: null, fuellstandPct: null, vollInMin: null, motorSteht: false, verlustKwh: null,
     druckMbar: null, fackelStunden: null, methanPct: null, sauerstoffPct: null, h2sPpm: null, h2sGrenzePpm: null, gruende: null, ...ueber,
+  });
+  // Die Tageskurve des Fermenters: eine Temperatur um 41,8 °C seit Mitternacht (Berliner Zeit) in Viertelstunden, der Füllstand steigt von 81 auf 82 %.
+  Object.assign(biogasLageApi, {
+    behaelterHeute: async (_s: string, nr: number) => {
+      // Mitternacht in Berlin: Datum und Uhrzeit dort lesen, die Verschiebung zur UTC-Zeit abziehen.
+      const teile = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Berlin', hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' }).formatToParts(new Date(jetzt)).map((t) => [t.type, Number(t.value)]));
+      const seitMitternacht = (teile.hour * 3600 + teile.minute * 60 + teile.second) * 1000;
+      const start = Math.floor((jetzt - seitMitternacht) / 900_000) * 900_000;
+      const n = Math.max(1, Math.floor((jetzt - start) / 900_000));
+      const punkte = (f: (i: number) => number) => Array.from({ length: n }, (_, i) => ({ zeit: new Date(start + i * 900_000).toISOString(), wert: f(i) }));
+      return { nr, von: new Date(start).toISOString(), bis: new Date(jetzt).toISOString(), temperatur: punkte((i) => 41.8 + Math.sin(i / 5) * 0.3), fuellstand: punkte((i) => 81 + Math.min(1, i / 40)) };
+    },
   });
   // Der Server hält, was gespeichert wurde: spätere Antworten der Lage tragen die gesendeten Namen und die Grenze.
   // Motoren haben keinen eigenen Eintrag: ein Motor heißt wie seine Einheit.
@@ -550,6 +562,7 @@ if (frage.get('biogas') === '1') {
       // Der Server nennt den Motor wie seine Zeile: die Bezeichnung, ohne sie „Motor 1“, nie nach dem Typ aus dem Bild.
       befund('motor_steht', { einheitName: F.s.einheiten[0].bezeichnung ?? 'Motor 1', einheitNr: 1, sollKw: 80, fuellstandPct: 90, verlustKwh: 29 }),
       befund('gasspeicher_voll', { fuellstandPct: 90, vollInMin: 40, motorSteht: true }),
+      ...(frage.get('warm') === '1' ? [befund('behaelter_zu_warm', { einheitName: 'Fermenter', einheitNr: 1, temperaturC: 44.1, ueblichVonC: 41.5, ueblichBisC: 42.2 })] : []),
     ] }),
   });
 }
@@ -572,6 +585,9 @@ function Flaeche() {
   }
   if (flaeche === 'einheit') {
     return <GeraetSeiteSection site={site} boxRef={box.externalRef} geraetId={einheitGeraetId(F.entity, teNr)} devices={[box]} />;
+  }
+  if (flaeche === 'behaelter') {
+    return <GeraetSeiteSection site={site} boxRef={box.externalRef} geraetId={behaelterGeraetId(F.entity, Number(frage.get('bh') ?? '1'))} devices={[box]} />;
   }
   if (flaeche === 'geraet') {
     return <GeraetSeiteSection site={site} boxRef={box.externalRef} geraetId={anlagensteuerungGeraetId(F.entity)} devices={[box]} />;

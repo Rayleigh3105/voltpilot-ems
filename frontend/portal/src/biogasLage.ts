@@ -86,8 +86,9 @@ function bereichText(von: number, bis: number): string {
   return `üblich ${fmtNum(von, '', 1)} bis ${fmtNum(bis, '°C', 1)}`;
 }
 
-/** „40 Minuten“, „2,5 Stunden“: dieselbe Angabe auf der Kachel und im Abschnitt Biogas. */
+/** „40 Minuten“, „2,5 Stunden“, „20 Tagen“: dieselbe Angabe auf der Kachel und im Abschnitt Biogas. */
 export function vollInText(min: number): string {
+  if (min >= 2 * 1440) return `${Math.round(min / 1440)} Tagen`;
   return min < 60 ? `${min} Minuten` : fmtNum(Math.round(min / 30) / 2, 'Stunden', 1);
 }
 

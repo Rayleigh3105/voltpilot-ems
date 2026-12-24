@@ -373,7 +373,12 @@
       "biogas.unterdruck": "erzeuger-vermarktung",
       "biogas.fackel": "erzeuger-vermarktung",
       "biogas.gasqualitaet": "erzeuger-vermarktung",
-      "geraet.motorsteuerung_meldet_stoerung": "erzeuger-vermarktung"
+      "geraet.motorsteuerung_meldet_stoerung": "erzeuger-vermarktung",
+      "biogas.behaelter_zu_warm": "erzeuger-vermarktung",
+      "biogas.behaelter_zu_kalt": "erzeuger-vermarktung",
+      "biogas.antrieb_gestoert": "erzeuger-vermarktung",
+      "biogas.antrieb_steht_lang": "erzeuger-vermarktung",
+      "biogas.behaelter_fast_voll": "erzeuger-vermarktung"
     }
   }
 }

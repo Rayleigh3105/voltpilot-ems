@@ -148,7 +148,7 @@ class BiogasBefundWerteLeserTest {
             assertThat(alle.toLowerCase()).as(wertart).doesNotContain("plt", "sil ", "gaswarn", "pflicht", "garant",
                     "schutzeinrichtung", "alarmierung");
         }
-        assertThat(geprueft).as("Biogas-Meldungsarten im Katalog").isEqualTo(10);
+        assertThat(geprueft).as("Biogas-Meldungsarten im Katalog").isEqualTo(15);
     }
 
     @Test

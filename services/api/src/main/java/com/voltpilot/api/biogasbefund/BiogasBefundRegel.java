@@ -27,6 +27,11 @@ public final class BiogasBefundRegel {
     public static final String ART_UNTERDRUCK = "unterdruck";
     public static final String ART_FACKEL = "fackel";
     public static final String ART_GASQUALITAET = "gasqualitaet";
+    public static final String ART_BEHAELTER_ZU_WARM = "behaelter_zu_warm";
+    public static final String ART_BEHAELTER_ZU_KALT = "behaelter_zu_kalt";
+    public static final String ART_BEHAELTER_FAST_VOLL = "behaelter_fast_voll";
+    public static final String ART_ANTRIEB_GESTOERT = "antrieb_gestoert";
+    public static final String ART_ANTRIEB_STEHT_LANG = "antrieb_steht_lang";
 
     /** So viele Minuten hintereinander muss ein Motor stehen, bevor es ein Befund ist. */
     public static final int STEHT_MINUTEN = 5;
@@ -85,7 +90,7 @@ public final class BiogasBefundRegel {
 
     /** Warum nicht bewertet wurde. */
     public enum Grund {
-        LAGE, DATEN, NOT_AUS, WARTUNG, HALT, GAS_LEER, KEIN_SOLL, TREND, GEMISCHT, ANALYSE_ALT;
+        LAGE, DATEN, NOT_AUS, WARTUNG, HALT, GAS_LEER, KEIN_SOLL, TREND, GEMISCHT, ANALYSE_ALT, LERNT, HAND;
 
         public String code() {
             return name().toLowerCase(Locale.ROOT);

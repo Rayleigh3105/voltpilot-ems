@@ -202,18 +202,24 @@ import { anbindungen as anbindungenVon, anbindungKurz, geraetImAufbau, kopfZusta
 import { AnbindungAbschnitt, AnbindungVerlauf } from '../components/GeraetAnbindung';
 import { DatenquelleWechselDialogLazy as DatenquelleWechselDialog } from '../components/DatenquelleWechselDialogLazy';
 import { useAnlagensteuerung, useAnlagensteuerungWerte } from '../useAnlagensteuerung';
-import { einheitAdresseOf, gatewayKennzeichenOf } from '../geraetAdresse';
+import { behaelterAdresseOf, behaelterGeraetId, einheitAdresseOf, gatewayKennzeichenOf } from '../geraetAdresse';
+import { BehaelterSeiteSection } from './BehaelterSeiteSection';
 import { EinheitSeiteSection } from './EinheitSeiteSection';
 import { GatewaySeiteSection } from './GatewaySeiteSection';
 
 /**
  * Die Geräteseite einer Adresse: eine Erzeugungseinheit hinter einer Anlagensteuerung (`as-<Entität>~te-<n>`, GE-3)
  * hat ihre eigene Seite im selben Rahmen ({@link EinheitSeiteSection}) — sie liest nur die Routen der Steuerung;
+ * ebenso ein Behälter der Biogas-Anlage (`as-<Entität>~bh-<n>`, {@link BehaelterSeiteSection});
  * ein Gateway (`dq-<n>`, GE-5) ebenso ({@link GatewaySeiteSection}); jede andere Kennung ist ein Gerät der Box.
  */
 export function GeraetSeiteSection(props: Parameters<typeof GeraetSeiteKern>[0]) {
   const einheit = einheitAdresseOf(props.geraetId);
   const gateway = gatewayKennzeichenOf(props.geraetId);
+  const behaelter = behaelterAdresseOf(props.geraetId);
+  if (behaelter) {
+    return <BehaelterSeiteSection site={props.site} boxRef={props.boxRef} entityId={behaelter.entityId} nr={behaelter.nr} />;
+  }
   if (gateway) {
     return (
       <GatewaySeiteSection
@@ -1707,6 +1713,7 @@ function GeraetSeiteKern({
                 befunde={biogas.befunde}
                 motoren={einheitZeilen(anlagensteuerung, anlagensteuerungWerte, asStand.netzVermarktung, new Date(now))}
                 motorHref={(teNr) => einheitHref(site.id, geraeteRef, anlagensteuerung.entity_id, teNr)}
+                behaelterHref={(nr) => geraetSeiteHash(site.id, geraeteRef, behaelterGeraetId(anlagensteuerung.entity_id, nr))}
                 jetzt={now}
                 bearbeiten={rollen.darf('geraet.einrichten')
                   ? <BiogasFormular lage={biogas.lage} geraetId={anlagensteuerung.geraet_id} beiGespeichert={() => setBiogasKey((k) => k + 1)} />

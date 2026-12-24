@@ -80,11 +80,39 @@ describe('biogasBefundZeile', () => {
   });
 
   it('kein Satz verspricht eine Sicherheitsfunktion', () => {
-    const arten: BiogasBefund['art'][] = ['motor_steht', 'motor_steht_ohne_grund', 'gasspeicher_voll', 'gasspeicher_fast_leer', 'sammelstoerung', 'ueberdruck', 'unterdruck', 'fackel', 'gasqualitaet'];
+    const arten: BiogasBefund['art'][] = ['motor_steht', 'motor_steht_ohne_grund', 'gasspeicher_voll', 'gasspeicher_fast_leer', 'sammelstoerung', 'ueberdruck', 'unterdruck', 'fackel', 'gasqualitaet', 'behaelter_zu_warm', 'behaelter_zu_kalt', 'behaelter_fast_voll', 'antrieb_gestoert', 'antrieb_steht_lang'];
     for (const art of arten) {
       const z = biogasBefundZeile([{ ...basis, art, vollInMin: 40, motorSteht: true }])!;
       expect(`${z.marke.text} ${z.satz}`.toLowerCase()).not.toMatch(/sicher|schütz|schutz|garant|verhind|abschalt/);
     }
+  });
+});
+
+describe('Behälter und Antriebe (VOE-293 Teil behaelter-antriebe)', () => {
+  const behaelter: BiogasBefund = { ...basis, art: 'behaelter_zu_warm', einheitName: 'Fermenter', einheitNr: 1, verlustKwh: null, temperaturC: 44.1, ueblichVonC: 41.5, ueblichBisC: 42.2 };
+
+  it('zu warm: Name, Temperatur und der übliche Bereich der letzten 7 Tage', () => {
+    const z = biogasBefundZeile([behaelter])!;
+    expect(z.marke).toEqual({ text: 'Fermenter ist zu warm', art: 'warn' });
+    expect(z.satz).toBe('Seit 11:40 Uhr. Jetzt 44,1\u00a0°C, üblich 41,5 bis 42,2\u00a0°C.');
+  });
+
+  it('eine unbekannte Temperatur wird nicht als 0 °C gesagt', () => {
+    expect(biogasBefundZeile([{ ...behaelter, temperaturC: null }])!.satz).toBe('Seit 11:40 Uhr. Üblich 41,5 bis 42,2\u00a0°C.');
+  });
+
+  it('Rührwerk steht länger als sonst nennt, wie lange; gestört ist eine Zeile ohne Zahlen', () => {
+    const lang: BiogasBefund = { ...behaelter, art: 'antrieb_steht_lang', einheitName: 'Rührwerk 1', dauerMin: 100, ueblichMaxMin: 20 };
+    expect(biogasBefundZeile([lang])!.marke.text).toBe('Rührwerk 1 steht länger als sonst');
+    expect(biogasBefundZeile([lang])!.satz).toBe('Seit 11:40 Uhr. Er steht seit 1,5 Stunden.');
+    expect(biogasBefundZeile([{ ...behaelter, art: 'antrieb_gestoert', einheitName: 'Rührwerk 1' }])!.satz).toBe('Seit 11:40 Uhr.');
+  });
+
+  it('fast voll: Füllstand und „voll in etwa“; Störung des Rührwerks geht vor zu warm', () => {
+    const voll: BiogasBefund = { ...behaelter, art: 'behaelter_fast_voll', fuellstandPct: 96, vollInMin: 3 * 1440 };
+    expect(biogasBefundZeile([voll])!.satz).toBe('Seit 11:40 Uhr. Füllstand 96\u00a0%. Voll in etwa 3 Tagen.');
+    const stoert: BiogasBefund = { ...behaelter, art: 'antrieb_gestoert', einheitName: 'Rührwerk 1' };
+    expect(biogasBefundZeile([behaelter, stoert])!.marke.text).toBe('Rührwerk 1 meldet eine Störung');
   });
 });
 

@@ -964,4 +964,114 @@ export const WERTART_TEXTE: Record<string, WertartTexte> = {
       entwarnung_dauer: 'Die Werte lagen {dauer} außerhalb.',
     },
   },
+  "biogas.behaelter_zu_warm": {
+    zustandsworte: {
+      ok: 'im üblichen Bereich',
+      zu_warm: 'zu warm',
+    },
+    meldung: {
+      gilt_bei: {
+        zustaende: ['zu_warm'],
+      },
+      titel: 'Behälter zu warm',
+      lage: [
+        '{satz}',
+        'Ein Behälter Ihrer Biogas-Anlage liegt seit {beginn} über seinem üblichen Bereich.',
+      ],
+      ursache: 'Die Heizung oder die Regelung des Behälters arbeitet nicht wie sonst, oder ein Fühler liefert falsche Werte. Zu hohe Temperaturen belasten die Bakterien und damit den Gasertrag. VoltPilot vergleicht jeden Behälter mit seinen eigenen letzten 7 Tagen.',
+      was_tun: 'Sehen Sie an der Heizung, an den Wärmetauschern und am Fühler des Behälters nach. Die Sicherheitseinrichtungen Ihrer Anlage handeln selbst; diese Meldung kommt zusätzlich und ersetzt weder den Störmelder noch Ihren Alarmplan.',
+      push: 'Behälter zu warm (seit {beginn}).',
+      entwarnung_titel: 'Behälter wieder im üblichen Bereich',
+      entwarnung: 'Seit {ende} liegt die Temperatur des Behälters wieder im üblichen Bereich.',
+      entwarnung_dauer: 'Der Behälter war {dauer} zu warm.',
+    },
+  },
+  "biogas.behaelter_zu_kalt": {
+    zustandsworte: {
+      ok: 'im üblichen Bereich',
+      zu_kalt: 'zu kalt',
+    },
+    meldung: {
+      gilt_bei: {
+        zustaende: ['zu_kalt'],
+      },
+      titel: 'Behälter zu kalt',
+      lage: [
+        '{satz}',
+        'Ein Behälter Ihrer Biogas-Anlage liegt seit {beginn} unter seinem üblichen Bereich.',
+      ],
+      ursache: 'Die Heizung ist ausgefallen oder liefert zu wenig Wärme, oder ein Fühler liefert falsche Werte. Ein kalter Behälter vergärt langsamer und gibt über Tage weniger Gas; das merkt man sonst erst am Gasertrag.',
+      was_tun: 'Sehen Sie an der Heizung, an der Wärmeversorgung und am Fühler des Behälters nach. Die Sicherheitseinrichtungen Ihrer Anlage handeln selbst; diese Meldung kommt zusätzlich und ersetzt weder den Störmelder noch Ihren Alarmplan.',
+      push: 'Behälter zu kalt (seit {beginn}).',
+      entwarnung_titel: 'Behälter wieder im üblichen Bereich',
+      entwarnung: 'Seit {ende} liegt die Temperatur des Behälters wieder im üblichen Bereich.',
+      entwarnung_dauer: 'Der Behälter war {dauer} zu kalt.',
+    },
+  },
+  "biogas.antrieb_gestoert": {
+    zustandsworte: {
+      ok: 'ohne Störung',
+      gestoert: 'gestört',
+    },
+    meldung: {
+      gilt_bei: {
+        zustaende: ['gestoert'],
+      },
+      titel: 'Rührwerk oder Pumpe gestört',
+      lage: [
+        '{satz}',
+        'Ein Rührwerk oder eine Pumpe Ihrer Biogas-Anlage meldet seit {beginn} eine Störung.',
+      ],
+      ursache: 'Häufige Gründe sind ein ausgelöster Motorschutz, ein Überlastschalter oder ein blockiertes Rührwerk. Steht ein Rührwerk länger, setzt sich die Masse ab und der Gasertrag sinkt.',
+      was_tun: 'Prüfen Sie den Antrieb und seinen Motorschutz vor Ort. VoltPilot liest den Zustand nur und schaltet den Antrieb nie. Die Sicherheitseinrichtungen Ihrer Anlage handeln selbst; diese Meldung kommt zusätzlich und ersetzt weder den Störmelder noch Ihren Alarmplan.',
+      push: 'Rührwerk oder Pumpe gestört (seit {beginn}).',
+      entwarnung_titel: 'Rührwerk oder Pumpe läuft wieder',
+      entwarnung: 'Seit {ende} meldet der Antrieb keine Störung mehr.',
+      entwarnung_dauer: 'Die Störung stand {dauer}.',
+    },
+  },
+  "biogas.antrieb_steht_lang": {
+    zustandsworte: {
+      ok: 'wie sonst',
+      steht_lang: 'steht länger als sonst',
+    },
+    meldung: {
+      gilt_bei: {
+        zustaende: ['steht_lang'],
+      },
+      titel: 'Rührwerk oder Pumpe steht länger als sonst',
+      lage: [
+        '{satz}',
+        'Ein Rührwerk oder eine Pumpe Ihrer Biogas-Anlage steht seit {beginn} länger als in den letzten 7 Tagen.',
+      ],
+      ursache: 'Der Antrieb steht, ohne zu stören: aus oder in der Pause, aber länger als sein längster Stillstand der letzten 7 Tage. Das kann ein geänderter Takt sein oder ein Antrieb, der nicht wieder anläuft.',
+      was_tun: 'Sehen Sie nach, ob der Stillstand gewollt ist. VoltPilot liest den Zustand nur und schaltet den Antrieb nie. Die Sicherheitseinrichtungen Ihrer Anlage handeln selbst; diese Meldung kommt zusätzlich und ersetzt weder den Störmelder noch Ihren Alarmplan.',
+      push: 'Rührwerk oder Pumpe steht länger als sonst (seit {beginn}).',
+      entwarnung_titel: 'Rührwerk oder Pumpe läuft wieder',
+      entwarnung: 'Seit {ende} läuft der Antrieb wieder.',
+      entwarnung_dauer: 'Der Stillstand dauerte {dauer}.',
+    },
+  },
+  "biogas.behaelter_fast_voll": {
+    zustandsworte: {
+      ok: 'nicht voll',
+      fast_voll: 'fast voll',
+    },
+    meldung: {
+      gilt_bei: {
+        zustaende: ['fast_voll'],
+      },
+      titel: 'Behälter fast voll',
+      lage: [
+        '{satz}',
+        'Ein Behälter Ihrer Biogas-Anlage ist seit {beginn} fast voll.',
+      ],
+      ursache: 'Der Behälter ist zu 95 % gefüllt oder wäre bei gleichem Anstieg in weniger als 4 Wochen voll. Füllstände sind ungenau; „voll in“ heißt immer „etwa“.',
+      was_tun: 'Planen Sie die Abfuhr oder das Umpumpen des Gärrests. Die Sicherheitseinrichtungen Ihrer Anlage handeln selbst; diese Meldung kommt zusätzlich und ersetzt weder den Störmelder noch Ihren Alarmplan.',
+      push: 'Behälter fast voll (seit {beginn}).',
+      entwarnung_titel: 'Behälter nicht mehr fast voll',
+      entwarnung: 'Seit {ende} ist der Behälter nicht mehr fast voll.',
+      entwarnung_dauer: 'Der Behälter war {dauer} fast voll.',
+    },
+  },
 };
