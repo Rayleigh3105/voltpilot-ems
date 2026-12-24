@@ -435,7 +435,8 @@ public class UeberwachungsService {
                 case "hand_folgen" -> repo.anlagenMitGrenzeVonHand();
                 case "liefert_nichts", "unter_erwartung" -> pvBefundLeser == null ? List.of() : pvBefundLeser.anlagenMitPvEinheiten();
                 case "motor_steht", "motor_steht_ohne_grund", "gasspeicher_voll", "gasspeicher_voll_motor_steht",
-                        "gasspeicher_fast_leer", "sammelstoerung" ->
+                        "gasspeicher_fast_leer", "sammelstoerung", "ueberdruck", "unterdruck", "fackel",
+                        "gasqualitaet" ->
                         biogasBefundLeser == null ? List.of() : biogasBefundLeser.anlagenMitBhkw();
                 case "verbindung", "partner_abfrage", "einspeisegrenze", "zugang_frist_30", "zugang_frist_7" ->
                         repo.anlagenMitDirektvermarktung();

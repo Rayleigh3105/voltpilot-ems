@@ -368,7 +368,11 @@
       "biogas.gasspeicher_voll": "erzeuger-vermarktung",
       "biogas.gasspeicher_voll_motor_steht": "erzeuger-vermarktung",
       "biogas.gasspeicher_fast_leer": "erzeuger-vermarktung",
-      "biogas.sammelstoerung": "erzeuger-vermarktung"
+      "biogas.sammelstoerung": "erzeuger-vermarktung",
+      "biogas.ueberdruck": "erzeuger-vermarktung",
+      "biogas.unterdruck": "erzeuger-vermarktung",
+      "biogas.fackel": "erzeuger-vermarktung",
+      "biogas.gasqualitaet": "erzeuger-vermarktung"
     }
   }
 }

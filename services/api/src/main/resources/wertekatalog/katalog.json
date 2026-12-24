@@ -1549,6 +1549,202 @@
         "entwarnung": "Seit {ende} meldet die Anlage keine Sammelstörung mehr.",
         "entwarnung_dauer": "Die Sammelstörung stand {dauer}."
       }
+    },
+    {
+      "wertart": "biogas.ueberdruck",
+      "name": "Anlage meldet Überdruck",
+      "satzname": "die Anlage",
+      "bezug": "anlage",
+      "form": "zustand",
+      "leser": {
+        "art": "biogas_befund",
+        "feld": "ueberdruck"
+      },
+      "recht": "messwerte.ansehen",
+      "zustaende": [
+        "ok",
+        "ueberdruck"
+      ],
+      "bedingungen": [
+        "zustand"
+      ],
+      "vorschlag": {
+        "dauer_s": 0,
+        "erholen_s": 300,
+        "schwere": "dringend",
+        "ziel": [
+          "ueberdruck"
+        ]
+      },
+      "zustandsworte": {
+        "ok": "in Ordnung",
+        "ueberdruck": "meldet Überdruck"
+      },
+      "meldung": {
+        "gilt_bei": {
+          "zustaende": [
+            "ueberdruck"
+          ]
+        },
+        "titel": "Anlage meldet Überdruck",
+        "lage": [
+          "{satz}",
+          "Ihre Biogas-Anlage meldet seit {beginn} Überdruck im Gassystem."
+        ],
+        "ursache": "Die Anlage meldet das Signal selbst; VoltPilot misst den Druck nicht nach. Häufige Gründe sind ein voller Gasspeicher oder ein Verbraucher, der kein Gas abnimmt.",
+        "was_tun": "Sehen Sie am Gasspeicher und an der Anlagensteuerung nach. Die Sicherheitseinrichtungen Ihrer Anlage handeln selbst; diese Meldung kommt zusätzlich und ersetzt weder den Störmelder noch Ihren Alarmplan.",
+        "push": "Anlage meldet Überdruck seit {beginn}.",
+        "entwarnung_titel": "Überdruck beendet",
+        "entwarnung": "Seit {ende} meldet die Anlage keinen Überdruck mehr.",
+        "entwarnung_dauer": "Das Signal stand {dauer}."
+      }
+    },
+    {
+      "wertart": "biogas.unterdruck",
+      "name": "Anlage meldet Unterdruck",
+      "satzname": "die Anlage",
+      "bezug": "anlage",
+      "form": "zustand",
+      "leser": {
+        "art": "biogas_befund",
+        "feld": "unterdruck"
+      },
+      "recht": "messwerte.ansehen",
+      "zustaende": [
+        "ok",
+        "unterdruck"
+      ],
+      "bedingungen": [
+        "zustand"
+      ],
+      "vorschlag": {
+        "dauer_s": 0,
+        "erholen_s": 300,
+        "schwere": "dringend",
+        "ziel": [
+          "unterdruck"
+        ]
+      },
+      "zustandsworte": {
+        "ok": "in Ordnung",
+        "unterdruck": "meldet Unterdruck"
+      },
+      "meldung": {
+        "gilt_bei": {
+          "zustaende": [
+            "unterdruck"
+          ]
+        },
+        "titel": "Anlage meldet Unterdruck",
+        "lage": [
+          "{satz}",
+          "Ihre Biogas-Anlage meldet seit {beginn} Unterdruck im Gassystem."
+        ],
+        "ursache": "Die Anlage meldet das Signal selbst; VoltPilot misst den Druck nicht nach. Häufige Gründe sind ein leerer Gasspeicher oder ein Verbraucher, der mehr Gas abnimmt, als entsteht.",
+        "was_tun": "Sehen Sie am Gasspeicher und an der Anlagensteuerung nach. Die Sicherheitseinrichtungen Ihrer Anlage handeln selbst; diese Meldung kommt zusätzlich und ersetzt weder den Störmelder noch Ihren Alarmplan.",
+        "push": "Anlage meldet Unterdruck seit {beginn}.",
+        "entwarnung_titel": "Unterdruck beendet",
+        "entwarnung": "Seit {ende} meldet die Anlage keinen Unterdruck mehr.",
+        "entwarnung_dauer": "Das Signal stand {dauer}."
+      }
+    },
+    {
+      "wertart": "biogas.fackel",
+      "name": "Fackel brennt",
+      "satzname": "die Fackel",
+      "bezug": "anlage",
+      "form": "zustand",
+      "leser": {
+        "art": "biogas_befund",
+        "feld": "fackel"
+      },
+      "recht": "messwerte.ansehen",
+      "zustaende": [
+        "ok",
+        "brennt"
+      ],
+      "bedingungen": [
+        "zustand"
+      ],
+      "vorschlag": {
+        "dauer_s": 0,
+        "erholen_s": 600,
+        "schwere": "warnung",
+        "ziel": [
+          "brennt"
+        ]
+      },
+      "zustandsworte": {
+        "ok": "aus",
+        "brennt": "brennt"
+      },
+      "meldung": {
+        "gilt_bei": {
+          "zustaende": [
+            "brennt"
+          ]
+        },
+        "titel": "Fackel brennt",
+        "lage": [
+          "{satz}",
+          "Die Fackel Ihrer Biogas-Anlage brennt seit {beginn}."
+        ],
+        "ursache": "Die Fackel verbrennt Gas, das nicht genutzt wird. Üblich ist das bei vollem Gasspeicher oder stehenden Motoren; VoltPilot zählt die Fackelstunden mit.",
+        "was_tun": "Prüfen Sie, ob die Motoren laufen und wie voll der Gasspeicher ist. Die Sicherheitseinrichtungen Ihrer Anlage handeln selbst; diese Meldung kommt zusätzlich und ersetzt weder den Störmelder noch Ihren Alarmplan.",
+        "push": "Fackel brennt seit {beginn}.",
+        "entwarnung_titel": "Fackel ist aus",
+        "entwarnung": "Seit {ende} brennt die Fackel nicht mehr.",
+        "entwarnung_dauer": "Die Fackel brannte {dauer}."
+      }
+    },
+    {
+      "wertart": "biogas.gasqualitaet",
+      "name": "Gas nicht in Ordnung",
+      "satzname": "das Biogas",
+      "bezug": "anlage",
+      "form": "zustand",
+      "leser": {
+        "art": "biogas_befund",
+        "feld": "gasqualitaet"
+      },
+      "recht": "messwerte.ansehen",
+      "zustaende": [
+        "ok",
+        "nicht_in_ordnung"
+      ],
+      "bedingungen": [
+        "zustand"
+      ],
+      "vorschlag": {
+        "dauer_s": 0,
+        "erholen_s": 900,
+        "schwere": "warnung",
+        "ziel": [
+          "nicht_in_ordnung"
+        ]
+      },
+      "zustandsworte": {
+        "ok": "in Ordnung",
+        "nicht_in_ordnung": "nicht in Ordnung"
+      },
+      "meldung": {
+        "gilt_bei": {
+          "zustaende": [
+            "nicht_in_ordnung"
+          ]
+        },
+        "titel": "Gas nicht in Ordnung",
+        "lage": [
+          "{satz}",
+          "Die Gasanalyse Ihrer Biogas-Anlage zeigt seit {beginn} Werte außerhalb der Grenzen."
+        ],
+        "ursache": "Zu viel Schwefelwasserstoff belastet die Motoren; wenig Methan oder viel Sauerstoff deuten auf ein Problem im Gas hin. VoltPilot bewertet nur eine Analyse, die nicht älter als zwei Stunden ist.",
+        "was_tun": "Prüfen Sie die Gasanalyse und die Entschwefelung der Anlage. Die Sicherheitseinrichtungen Ihrer Anlage handeln selbst; diese Meldung kommt zusätzlich und ersetzt weder den Störmelder noch Ihren Alarmplan.",
+        "push": "Gas nicht in Ordnung (seit {beginn}).",
+        "entwarnung_titel": "Gas wieder in Ordnung",
+        "entwarnung": "Seit {ende} liegt die Gasanalyse wieder innerhalb der Grenzen.",
+        "entwarnung_dauer": "Die Werte lagen {dauer} außerhalb."
+      }
     }
   ]
 }

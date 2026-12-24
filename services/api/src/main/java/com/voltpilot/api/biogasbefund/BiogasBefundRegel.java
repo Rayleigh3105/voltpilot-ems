@@ -22,6 +22,10 @@ public final class BiogasBefundRegel {
     public static final String ART_GASSPEICHER_VOLL = "gasspeicher_voll";
     public static final String ART_GASSPEICHER_FAST_LEER = "gasspeicher_fast_leer";
     public static final String ART_SAMMELSTOERUNG = "sammelstoerung";
+    public static final String ART_UEBERDRUCK = "ueberdruck";
+    public static final String ART_UNTERDRUCK = "unterdruck";
+    public static final String ART_FACKEL = "fackel";
+    public static final String ART_GASQUALITAET = "gasqualitaet";
 
     /** So viele Minuten hintereinander muss ein Motor stehen, bevor es ein Befund ist. */
     public static final int STEHT_MINUTEN = 5;
@@ -45,6 +49,28 @@ public final class BiogasBefundRegel {
     public static final int SAMMEL_MINUTEN = 3;
     /** Eine Grenze von außen ab diesem Anteil der installierten Leistung hält keinen Motor an. */
     public static final double GRENZE_HOCH_ANTEIL = 0.2;
+    /** Die Fackel brennt „länger als 5 Minuten": sechs Minutenwerte hintereinander, also mehr als fünf Minuten zwischen dem ersten und dem letzten. */
+    public static final int FACKEL_MINUTEN = 6;
+    /** Eine Analyse, die älter ist, wird nicht bewertet (Sekunden). */
+    public static final long ANALYSE_MAX_ALTER_S = 2 * 3600;
+    /** Schwefelwasserstoff über der Motorgrenze muss so viele Minuten hintereinander stehen. */
+    public static final int H2S_MINUTEN = 60;
+    /** Von {@link #H2S_MINUTEN} Minuten müssen mindestens so viele einen Wert haben, sonst ist es eine Datenlücke. */
+    public static final int H2S_MINDEST_WERTE = 50;
+    /** Methan und Sauerstoff müssen so viele Minuten hintereinander außerhalb stehen. */
+    public static final int GAS_MINUTEN = 10;
+    /** Von {@link #GAS_MINUTEN} Minuten müssen mindestens so viele einen Wert haben. */
+    public static final int GAS_MINDEST_WERTE = 8;
+    /** Methan unter diesem Anteil (%) ist ein Befund. */
+    public static final double METHAN_MIN_PROZENT = 45;
+    /** Ein offener Befund schließt bei Methan erst ab diesem Anteil (%). */
+    public static final double METHAN_SCHLIESSEN_PROZENT = 47;
+    /** Sauerstoff über diesem Anteil (%) ist ein Befund. */
+    public static final double SAUERSTOFF_MAX_PROZENT = 1.0;
+    /** Ein offener Befund schließt beim Sauerstoff erst bei höchstens diesem Anteil (%). */
+    public static final double SAUERSTOFF_SCHLIESSEN_PROZENT = 0.8;
+    /** Ein offener Befund schließt bei Schwefelwasserstoff erst unter diesem Anteil der Motorgrenze. */
+    public static final double H2S_SCHLIESSEN_ANTEIL = 0.9;
     /** Länger als so viele Minuten bis „voll" ist keine brauchbare Aussage. */
     public static final int VOLL_IN_MAX_MIN = 24 * 60;
 
@@ -58,7 +84,7 @@ public final class BiogasBefundRegel {
 
     /** Warum nicht bewertet wurde. */
     public enum Grund {
-        LAGE, DATEN, NOT_AUS, WARTUNG, HALT, GAS_LEER, KEIN_SOLL, TREND, GEMISCHT;
+        LAGE, DATEN, NOT_AUS, WARTUNG, HALT, GAS_LEER, KEIN_SOLL, TREND, GEMISCHT, ANALYSE_ALT;
 
         public String code() {
             return name().toLowerCase(Locale.ROOT);
@@ -238,6 +264,130 @@ public final class BiogasBefundRegel {
         }
         return new SammelUrteil(null,
                 aBits.subList(aBits.size() - SAMMEL_MINUTEN, aBits.size()).stream().allMatch(b -> bit(b, 2)));
+    }
+
+    // ------------------------------------------------------------------------------- Druck, Fackel, Gasqualität
+
+    /** Bits der Gasmeldung im Biogas-Bild ({@code biogas.gas.gas_bits}). */
+    static final int BIT_UEBERDRUCK = 0;
+    static final int BIT_UNTERDRUCK = 1;
+
+    public record DruckUrteil(Grund grund, boolean ueberdruck, boolean unterdruck) {}
+
+    /**
+     * Die Anlage meldet Über- oder Unterdruck: ein Signal der Anlage, sofort, ohne Dauer. VoltPilot misst keinen Druck
+     * nach, es gibt nur das Signal weiter.
+     *
+     * @param gasBits die Gasmeldung {@code gas_bits}; {@code null} = unbekannt oder nicht gültig ({@code gasmeldung_gueltig})
+     */
+    public static DruckUrteil druck(boolean lageAktuell, Long gasBits) {
+        if (!lageAktuell) {
+            return new DruckUrteil(Grund.LAGE, false, false);
+        }
+        if (gasBits == null) {
+            return new DruckUrteil(Grund.DATEN, false, false);
+        }
+        return new DruckUrteil(null, bit(gasBits, BIT_UEBERDRUCK), bit(gasBits, BIT_UNTERDRUCK));
+    }
+
+    public record FackelUrteil(Grund grund, boolean brennt) {}
+
+    /**
+     * Die Fackel brennt länger als fünf Minuten. Ein offener Befund endet nur, wenn der jüngste Minutenwert die Fackel
+     * aus zeigt; eine Lücke oder ein gemischtes Fenster lässt ihn stehen.
+     *
+     * @param minuten Wert von {@code fackel} (0 aus, 1 an) am Ende der letzten {@link #FACKEL_MINUTEN} Minuten, älteste
+     *                zuerst, {@code null} = fehlt
+     */
+    public static FackelUrteil fackel(boolean lageAktuell, List<Double> minuten, boolean offen) {
+        if (!lageAktuell) {
+            return new FackelUrteil(Grund.LAGE, false);
+        }
+        if (minuten == null || minuten.size() < FACKEL_MINUTEN) {
+            return new FackelUrteil(Grund.DATEN, false);
+        }
+        List<Double> fenster = minuten.subList(minuten.size() - FACKEL_MINUTEN, minuten.size());
+        Double jetzt = fenster.get(fenster.size() - 1);
+        if (jetzt == null) {
+            return new FackelUrteil(Grund.DATEN, false);
+        }
+        if (jetzt < 0.5) {
+            return new FackelUrteil(null, false);
+        }
+        if (offen || fenster.stream().allMatch(v -> v != null && v >= 0.5)) {
+            return new FackelUrteil(null, true);
+        }
+        return new FackelUrteil(Grund.GEMISCHT, false);
+    }
+
+    /**
+     * Eine Gasanalyse.
+     *
+     * @param alterS       Alter der Analyse in Sekunden ({@code analyse_alter_s}); {@code null} = unbekannt
+     * @param methan       letzter Wert in %, {@code null} = unbekannt
+     * @param sauerstoff   letzter Wert in %, {@code null} = unbekannt
+     * @param h2s          letzter Wert in ppm, {@code null} = unbekannt
+     * @param h2sGrenzePpm die eingetragene Motorgrenze, {@code null} = nicht eingetragen (dann wird Schwefelwasserstoff nicht bewertet)
+     * @param methanReihe  Methan der letzten {@link #GAS_MINUTEN} Minuten, älteste zuerst, {@code null} = fehlt
+     * @param sauerstoffReihe Sauerstoff der letzten {@link #GAS_MINUTEN} Minuten
+     * @param h2sReihe     Schwefelwasserstoff der letzten {@link #H2S_MINUTEN} Minuten
+     * @param offen        ein Befund „Gas nicht in Ordnung" ist schon offen
+     */
+    public record Analyse(Double alterS, Double methan, Double sauerstoff, Double h2s, Double h2sGrenzePpm,
+            List<Double> methanReihe, List<Double> sauerstoffReihe, List<Double> h2sReihe, boolean offen) {}
+
+    /** Was die Analyse zeigt: welche Werte außerhalb stehen. */
+    public record GasUrteil(Grund grund, boolean schlecht, boolean h2s, boolean methan, boolean sauerstoff) {
+        static GasUrteil nichtBewertet(Grund g) {
+            return new GasUrteil(g, false, false, false, false);
+        }
+    }
+
+    private enum Lage { VERLETZT, OK, UNBEKANNT }
+
+    public static GasUrteil gasqualitaet(boolean lageAktuell, Analyse a) {
+        if (!lageAktuell) {
+            return GasUrteil.nichtBewertet(Grund.LAGE);
+        }
+        if (a.alterS() == null) {
+            return GasUrteil.nichtBewertet(Grund.DATEN);
+        }
+        if (a.alterS() > ANALYSE_MAX_ALTER_S) {
+            return GasUrteil.nichtBewertet(Grund.ANALYSE_ALT);
+        }
+        double methanGrenze = a.offen() ? METHAN_SCHLIESSEN_PROZENT : METHAN_MIN_PROZENT;
+        double o2Grenze = a.offen() ? SAUERSTOFF_SCHLIESSEN_PROZENT : SAUERSTOFF_MAX_PROZENT;
+        Lage methan = a.offen() ? jetzt(a.methan(), v -> v < methanGrenze)
+                : reihe(a.methanReihe(), GAS_MINUTEN, GAS_MINDEST_WERTE, v -> v < methanGrenze);
+        Lage o2 = a.offen() ? jetzt(a.sauerstoff(), v -> v > o2Grenze)
+                : reihe(a.sauerstoffReihe(), GAS_MINUTEN, GAS_MINDEST_WERTE, v -> v > o2Grenze);
+        Lage h2s = Lage.OK;
+        if (a.h2sGrenzePpm() != null && a.h2sGrenzePpm() > 0) {
+            double grenze = a.offen() ? a.h2sGrenzePpm() * H2S_SCHLIESSEN_ANTEIL : a.h2sGrenzePpm();
+            h2s = a.offen() ? jetzt(a.h2s(), v -> v > grenze)
+                    : reihe(a.h2sReihe(), H2S_MINUTEN, H2S_MINDEST_WERTE, v -> v > grenze);
+        }
+        boolean schlecht = methan == Lage.VERLETZT || o2 == Lage.VERLETZT || h2s == Lage.VERLETZT;
+        if (!schlecht && (methan == Lage.UNBEKANNT || o2 == Lage.UNBEKANNT || h2s == Lage.UNBEKANNT)) {
+            return GasUrteil.nichtBewertet(Grund.DATEN);
+        }
+        return new GasUrteil(null, schlecht, h2s == Lage.VERLETZT, methan == Lage.VERLETZT, o2 == Lage.VERLETZT);
+    }
+
+    private static Lage jetzt(Double wert, java.util.function.Predicate<Double> verletzt) {
+        return wert == null ? Lage.UNBEKANNT : verletzt.test(wert) ? Lage.VERLETZT : Lage.OK;
+    }
+
+    /** Verletzt, wenn jeder vorhandene Wert verletzt ist (mindestens {@code mindest} von {@code minuten}); bei zu vielen Lücken unbekannt. */
+    private static Lage reihe(List<Double> reihe, int minuten, int mindest, java.util.function.Predicate<Double> verletzt) {
+        if (reihe == null || reihe.size() < minuten) {
+            return Lage.UNBEKANNT;
+        }
+        List<Double> werte = reihe.subList(reihe.size() - minuten, reihe.size()).stream().filter(v -> v != null).toList();
+        if (werte.size() < mindest) {
+            return Lage.UNBEKANNT;
+        }
+        return werte.stream().allMatch(verletzt) ? Lage.VERLETZT : Lage.OK;
     }
 
     /** Ob der Zustand ein laufender ist (läuft, läuft begrenzt). */

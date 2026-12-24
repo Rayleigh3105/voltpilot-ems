@@ -32,6 +32,10 @@ public class BiogasBefundWerteLeser implements WerteLeser {
     public static final String FELD_GASSPEICHER_VOLL_MOTOR_STEHT = "gasspeicher_voll_motor_steht";
     public static final String FELD_GASSPEICHER_FAST_LEER = "gasspeicher_fast_leer";
     public static final String FELD_SAMMELSTOERUNG = "sammelstoerung";
+    public static final String FELD_UEBERDRUCK = "ueberdruck";
+    public static final String FELD_UNTERDRUCK = "unterdruck";
+    public static final String FELD_FACKEL = "fackel";
+    public static final String FELD_GASQUALITAET = "gasqualitaet";
     public static final String OK = "ok";
 
     private static final DateTimeFormatter UHR = DateTimeFormatter.ofPattern("HH:mm", Locale.GERMANY)
@@ -96,6 +100,10 @@ public class BiogasBefundWerteLeser implements WerteLeser {
             case FELD_GASSPEICHER_VOLL, FELD_GASSPEICHER_VOLL_MOTOR_STEHT -> BiogasBefundRegel.ART_GASSPEICHER_VOLL;
             case FELD_GASSPEICHER_FAST_LEER -> BiogasBefundRegel.ART_GASSPEICHER_FAST_LEER;
             case FELD_SAMMELSTOERUNG -> BiogasBefundRegel.ART_SAMMELSTOERUNG;
+            case FELD_UEBERDRUCK -> BiogasBefundRegel.ART_UEBERDRUCK;
+            case FELD_UNTERDRUCK -> BiogasBefundRegel.ART_UNTERDRUCK;
+            case FELD_FACKEL -> BiogasBefundRegel.ART_FACKEL;
+            case FELD_GASQUALITAET -> BiogasBefundRegel.ART_GASQUALITAET;
             default -> throw new IllegalArgumentException("BiogasBefundWerteLeser: unbekanntes Feld '" + feld + "'");
         };
         boolean nurMitMotor = FELD_GASSPEICHER_VOLL_MOTOR_STEHT.equals(feld);
@@ -116,7 +124,26 @@ public class BiogasBefundWerteLeser implements WerteLeser {
         if (l == null || !BiogasBefundDienst.LAGE_AKTUELL.equals(l.zustand())) {
             return Lesung.unbekannt();
         }
+        String beleg = beleg(feld);
+        if (beleg != null) {
+            // Das Biogas-Bild ist ein eigener Bereich der Steuerung: ohne frischen Wert (Bild nicht gelesen, Gültig-Bit
+            // 0) weiß VoltPilot nichts, und unbekannt ist kein „in Ordnung".
+            Instant zuletzt = repo.letzterWert(bezug.id(), beleg);
+            if (zuletzt == null || zuletzt.isBefore(jetzt.minusSeconds(BiogasBefundDienst.gasFrischeS(beleg)))) {
+                return Lesung.unbekannt();
+            }
+        }
         return Lesung.zustand(OK, jetzt);
+    }
+
+    /** Der Punkt des Biogas-Bilds, ohne dessen frischen Wert die Art nicht „in Ordnung" sagen darf; {@code null} bei den Arten aus dem Erzeuger-Bild. */
+    static String beleg(String feld) {
+        return switch (feld) {
+            case FELD_UEBERDRUCK, FELD_UNTERDRUCK -> "biogas.gas.gas_bits";
+            case FELD_FACKEL -> "biogas.gas.fackel";
+            case FELD_GASQUALITAET -> "biogas.gas.methan";
+            default -> null;
+        };
     }
 
     static String zustand(String feld) {
@@ -126,6 +153,9 @@ public class BiogasBefundWerteLeser implements WerteLeser {
             case FELD_GASSPEICHER_VOLL -> "voll";
             case FELD_GASSPEICHER_FAST_LEER -> "fast_leer";
             case FELD_MOTOR_STEHT -> "steht";
+            case FELD_UEBERDRUCK, FELD_UNTERDRUCK -> feld;
+            case FELD_FACKEL -> "brennt";
+            case FELD_GASQUALITAET -> "nicht_in_ordnung";
             default -> FELD_SAMMELSTOERUNG;
         };
     }
@@ -174,10 +204,44 @@ public class BiogasBefundWerteLeser implements WerteLeser {
                 return "Der Gasspeicher liegt seit " + UHR.format(erster.seit()) + " Uhr unter "
                         + zahl(BiogasBefundRegel.LEER_PROZENT) + " % (jetzt " + zahl(erster.fuellstandPct()) + " %).";
             }
+            case FELD_UEBERDRUCK, FELD_UNTERDRUCK -> {
+                String wort = FELD_UEBERDRUCK.equals(feld) ? "Überdruck" : "Unterdruck";
+                Double mbar = erster.zahlen().druckMbar();
+                return "Die Anlage meldet seit " + UHR.format(erster.seit()) + " Uhr " + wort + " im Gassystem"
+                        + (mbar == null ? "." : " (Druck im Gasspeicher " + zahl(mbar) + " mbar).");
+            }
+            case FELD_FACKEL -> {
+                Double h = erster.zahlen().fackelStunden();
+                return "Die Fackel brennt seit " + UHR.format(erster.seit()) + " Uhr."
+                        + (h == null ? "" : " Zählerstand: " + zahl1(h) + " Fackelstunden.");
+            }
+            case FELD_GASQUALITAET -> {
+                return gasSatz(erster);
+            }
             default -> {
                 return "Die Anlagensteuerung meldet seit " + UHR.format(erster.seit()) + " Uhr eine Sammelstörung.";
             }
         }
+    }
+
+    /** Nennt nur die Werte, die außerhalb stehen, mit ihrer Grenze; ein unbekannter Wert wird nicht genannt. */
+    private static String gasSatz(Befund b) {
+        BiogasBefundRepository.Zahlen z = b.zahlen();
+        List<String> teile = new java.util.ArrayList<>();
+        String gruende = z.gruende() == null ? "" : z.gruende();
+        if (gruende.contains("h2s") && z.h2sPpm() != null) {
+            teile.add("Schwefelwasserstoff " + zahl(z.h2sPpm()) + " ppm"
+                    + (z.h2sGrenzePpm() == null ? "" : " (Motorgrenze " + z.h2sGrenzePpm() + " ppm, seit über einer Stunde)"));
+        }
+        if (gruende.contains("methan") && z.methanPct() != null) {
+            teile.add("Methan " + zahl1(z.methanPct()) + " % (unter " + zahl(BiogasBefundRegel.METHAN_MIN_PROZENT) + " %)");
+        }
+        if (gruende.contains("sauerstoff") && z.sauerstoffPct() != null) {
+            teile.add("Sauerstoff " + zahl(z.sauerstoffPct()) + " % (über " + zahl(BiogasBefundRegel.SAUERSTOFF_MAX_PROZENT)
+                    + " %)");
+        }
+        return "Das Biogas ist seit " + UHR.format(b.seit()) + " Uhr nicht in Ordnung"
+                + (teile.isEmpty() ? "." : ": " + aufzaehlen(teile) + ".");
     }
 
     /** „40 Minuten", „2 Stunden", „2,5 Stunden". */
@@ -191,6 +255,14 @@ public class BiogasBefundWerteLeser implements WerteLeser {
 
     private static String zahl(Double v) {
         return v == null ? "?" : zahl((double) v);
+    }
+
+    /** Eine Nachkommastelle auch ab 10: bei Methan würde 44,6 sonst als „45" neben der Grenze 45 stehen. */
+    private static String zahl1(double v) {
+        NumberFormat f = NumberFormat.getNumberInstance(Locale.GERMANY);
+        f.setMaximumFractionDigits(1);
+        f.setMinimumFractionDigits(0);
+        return f.format(v);
     }
 
     private static String zahl(double v) {

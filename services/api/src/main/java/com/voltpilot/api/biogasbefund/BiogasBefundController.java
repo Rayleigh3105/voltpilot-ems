@@ -20,10 +20,13 @@ public class BiogasBefundController {
 
     /**
      * Ein Befund; die Felder, die zur Art nicht gehören, sind {@code null} - unbekannt ist keine Null. {@code
-     * einheitName} nur bei Befunden eines Motors, {@code sollKw} und {@code verlustKwh} nur bei „Motor steht".
+     * einheitName} nur bei Befunden eines Motors, {@code sollKw} und {@code verlustKwh} nur bei „Motor steht",
+     * {@code druckMbar} bei Über- und Unterdruck, {@code fackelStunden} bei der Fackel, die übrigen Zahlen bei
+     * „Gas nicht in Ordnung" ({@code gruende}: kommagetrennt aus h2s, methan, sauerstoff).
      */
     public record BefundDto(String art, String einheitName, Instant seit, Double sollKw, Double fuellstandPct,
-            Integer vollInMin, boolean motorSteht, Double verlustKwh) {}
+            Integer vollInMin, boolean motorSteht, Double verlustKwh, Double druckMbar, Double fackelStunden,
+            Double methanPct, Double sauerstoffPct, Double h2sPpm, Integer h2sGrenzePpm, String gruende) {}
 
     public record BiogasBefundeDto(List<BefundDto> befunde) {}
 
@@ -40,7 +43,9 @@ public class BiogasBefundController {
         geltungsbereich.requireSite(siteId);
         List<BefundDto> l = repo.offene(siteId, Instant.now().minus(BiogasBefundDienst.VERALTET_NACH)).stream()
                 .map(b -> new BefundDto(b.art(), b.einheitName(), b.seit(), b.sollKw(), b.fuellstandPct(),
-                        b.vollInMin(), b.motorSteht(), b.verlustKwh()))
+                        b.vollInMin(), b.motorSteht(), b.verlustKwh(), b.zahlen().druckMbar(),
+                        b.zahlen().fackelStunden(), b.zahlen().methanPct(), b.zahlen().sauerstoffPct(),
+                        b.zahlen().h2sPpm(), b.zahlen().h2sGrenzePpm(), b.zahlen().gruende()))
                 .toList();
         return new BiogasBefundeDto(l);
     }

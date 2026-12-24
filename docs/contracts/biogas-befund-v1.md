@@ -1,7 +1,7 @@
 # Biogas-Befund v1
 
-Der Biogas-Befund-Dienst der API bewertet jede Minute je Anlage mit einem BHKW-Motor, ob ein Motor unerklärt steht, ob der Gasspeicher voll läuft oder fast leer ist und ob die Anlage eine Sammelstörung meldet.
-Er liest nur das Erzeuger-Registerbild v1 (Zustand und Bits je Motor, Anlagenbits, Füllstand `speicher_fuellstand`, Quelle und Höhe der Grenze) und schreibt nur Befunde in die Tabelle `biogas_befund`; eine Zeile gibt es nie für „in Ordnung".
+Der Biogas-Befund-Dienst der API bewertet jede Minute je Anlage mit einem BHKW-Motor, ob ein Motor unerklärt steht, ob der Gasspeicher voll läuft oder fast leer ist, ob die Anlage eine Sammelstörung oder Über- oder Unterdruck meldet, ob die Fackel brennt und ob das Gas in Ordnung ist.
+Er liest das Erzeuger-Registerbild v1 (Zustand und Bits je Motor, Anlagenbits, Füllstand `speicher_fuellstand`, Quelle und Höhe der Grenze) und für Druck, Fackel und Gas das [Biogas-Bild](v2/biogas-bild.md) (`biogas.gas.*`); er schreibt nur Befunde in die Tabelle `biogas_befund`; eine Zeile gibt es nie für „in Ordnung".
 Die Regeln stehen in `BiogasBefundRegel.java`, ihre Vektoren in [biogas-befund-vectors.json](biogas-befund-vectors.json); `BiogasBefundRegelTest` liest die Datei.
 Ein Befund ist eine zusätzliche Meldung von VoltPilot; er ist keine Sicherheitseinrichtung und ersetzt weder den Störmelder noch den Alarmplan der Anlage.
 
@@ -40,10 +40,42 @@ Ein offener Befund schließt ab 15 %.
 
 Das Anlagenbit `sammelstoerung` drei Minuten hintereinander, Warnung, `biogas.sammelstoerung`.
 
+## Über- und Unterdruck
+
+Die Anlage meldet Überdruck (Bit 0) oder Unterdruck (Bit 1) der Gasmeldung `biogas.gas.gas_bits`: ein Befund sofort, ohne Dauer, Dringend (`biogas.ueberdruck`, `biogas.unterdruck`).
+VoltPilot misst den Druck nicht nach und gibt nur das Signal der Anlage weiter; die Meldung nennt den Druck im Gasspeicher (`speicherdruck`), wenn die Anlage ihn gültig meldet, sonst keinen.
+Bit 2 (Gaswarnung) macht keinen Befund.
+Ist die Gasmeldung unbekannt oder nicht gültig (kein Sample), wird nichts bewertet und ein offener Befund bleibt.
+Ein offener Befund endet, sobald die Anlage das Bit nicht mehr meldet.
+
+## Fackel brennt
+
+`biogas.gas.fackel` steht sechs Minutenwerte hintereinander auf 1, also länger als fünf Minuten: Warnung, `biogas.fackel`.
+Die Meldung nennt den Zählerstand der Fackelstunden (`fackel_stunden`, den die Steuerung zählt), wenn er gültig ist, sonst keinen.
+Ein offener Befund bleibt, solange der jüngste Minutenwert 1 ist (auch bei einer Lücke oder einem kurzen Flackern), und endet beim ersten gesehenen Wert 0.
+
+## Gas nicht in Ordnung
+
+Warnung, `biogas.gasqualitaet`, wenn die Analyse (`analyse_gueltig`) nicht älter als zwei Stunden ist (`analyse_alter_s`; eine ältere Analyse wird nicht bewertet, Grund `analyse_alt`) und einer dieser Werte außerhalb steht:
+
+| Wert | Außerhalb | Dauer | Schließt |
+|---|---|---|---|
+| Schwefelwasserstoff | über der eingetragenen Motorgrenze (`geraet.biogas_h2s_grenze_ppm`) | 60 Minuten, mindestens 50 mit Wert | unter 90 % der Grenze |
+| Methan | unter 45 % | 10 Minuten, mindestens 8 mit Wert | ab 47 % |
+| Sauerstoff | über 1 % | 10 Minuten, mindestens 8 mit Wert | bis 0,8 % |
+
+Ohne eingetragene Motorgrenze bewertet VoltPilot den Schwefelwasserstoff nicht; Methan und Sauerstoff bewertet er trotzdem.
+Die Dauer für Methan und Sauerstoff nennt der Plan nicht; zehn Minuten fangen das Rauschen eines Analysators ab.
+Das Eintragen der Grenze gehört zum Assistenten im Portal; bis dahin steht die Spalte leer.
+Ist ein Wert unbekannt und keiner außerhalb, wird nicht bewertet; ein offener Befund bleibt dann.
+Die Spalte `gruende` nennt, welche Werte außerhalb stehen (`h2s`, `methan`, `sauerstoff`).
+
 ## Meldungen
 
-Die sechs Wertarten (Leserart `biogas_befund`) gehören nach der Regel des Modul-Katalogs zum Modul `erzeuger-vermarktung`.
+Die zehn Wertarten (Leserart `biogas_befund`) gehören nach der Regel des Modul-Katalogs zum Modul `erzeuger-vermarktung`.
+Die Texte sagen, dass die Sicherheitseinrichtungen der Anlage selbst handeln; sie sagen nichts zu PLT-Schutz, SIL, Gaswarnanlage oder Pflicht-Alarmierung.
 Meldewege sind Mail und Push; Hinweise gehen nur als Push.
+Überdruck und Unterdruck sind Dringend, Fackel und Gas nicht in Ordnung Warnung.
 Die Vertretung greift bei Dringend nach 30 Minuten wie bei den Direktvermarktungs-Meldungen.
 `direktvermarktung.anlage_folgt_nicht` bleibt unverändert: es meldet nur ein Überschreiten der Grenze, das ein stehender Motor nicht verursacht, und beide Meldungen können zugleich auslösen.
 
@@ -56,5 +88,6 @@ Am achten Tag gelten die Rollen ab Werk; der Wechsel steht als `bis` und `ab` in
 
 `biogas_befund` gehört dem Mandanten (Rechte für die App-Rolle, RLS und `FORCE ROW LEVEL SECURITY`).
 Je Anlage, Art und Einheit gibt es höchstens einen offenen Befund.
+Die Zahlen zu Druck, Fackel und Gas (`druck_mbar`, `fackel_stunden`, `methan_pct`, `sauerstoff_pct`, `h2s_ppm`, `h2s_grenze_ppm`) sind `NULL`, wo die Art sie nicht trägt oder der Wert unbekannt ist - nie 0.
 `GET /api/v1/sites/{siteId}/biogas-befunde` liefert die aktuellen Befunde für die Kachel Motoren im Cockpit; eine fremde Anlage ist 404.
 Die Dienste werten nur die erste Anlagensteuerung mit einem BHKW-Motor aus.

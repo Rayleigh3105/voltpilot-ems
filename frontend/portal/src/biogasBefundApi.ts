@@ -10,7 +10,11 @@ export type BiogasBefundArt =
   | 'motor_steht_ohne_grund'
   | 'gasspeicher_voll'
   | 'gasspeicher_fast_leer'
-  | 'sammelstoerung';
+  | 'sammelstoerung'
+  | 'ueberdruck'
+  | 'unterdruck'
+  | 'fackel'
+  | 'gasqualitaet';
 
 export interface BiogasBefund {
   art: BiogasBefundArt;
@@ -26,6 +30,18 @@ export interface BiogasBefund {
   motorSteht: boolean;
   /** Fehlende Energie seit Beginn; `null` heißt unbekannt, nicht null kWh. */
   verlustKwh: number | null;
+  /** Druck im Gasspeicher in mbar bei Über- und Unterdruck; `null` heißt unbekannt. */
+  druckMbar: number | null;
+  /** Zählerstand der Fackelstunden bei „Fackel brennt“. */
+  fackelStunden: number | null;
+  /** Werte der Analyse bei „Gas nicht in Ordnung“; `null` heißt unbekannt. */
+  methanPct: number | null;
+  sauerstoffPct: number | null;
+  h2sPpm: number | null;
+  /** Die eingetragene Motorgrenze für Schwefelwasserstoff. */
+  h2sGrenzePpm: number | null;
+  /** Welche Werte außerhalb stehen, kommagetrennt aus `h2s`, `methan`, `sauerstoff`. */
+  gruende: string | null;
 }
 
 export const biogasBefundApi = {

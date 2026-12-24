@@ -115,6 +115,50 @@ class BiogasBefundRegelTest {
     }
 
     @Test
+    void jederDruckVektorErgibtDasUrteilDesVertrags() {
+        assertThat(VEKTOREN.path("druck").size()).isGreaterThanOrEqualTo(8);
+        for (JsonNode f : VEKTOREN.path("druck")) {
+            String name = f.path("name").asText();
+            BiogasBefundRegel.DruckUrteil u = BiogasBefundRegel.druck(f.path("lage_aktuell").asBoolean(), lang(f, "gas_bits"));
+            JsonNode e = f.path("erwartet");
+            assertThat(code(u.grund())).as(name).isEqualTo(text(e, "grund"));
+            assertThat(u.ueberdruck()).as(name).isEqualTo(e.path("ueberdruck").asBoolean());
+            assertThat(u.unterdruck()).as(name).isEqualTo(e.path("unterdruck").asBoolean());
+        }
+    }
+
+    @Test
+    void jederFackelVektorErgibtDasUrteilDesVertrags() {
+        assertThat(VEKTOREN.path("fackel").size()).isGreaterThanOrEqualTo(10);
+        for (JsonNode f : VEKTOREN.path("fackel")) {
+            String name = f.path("name").asText();
+            BiogasBefundRegel.FackelUrteil u = BiogasBefundRegel.fackel(f.path("lage_aktuell").asBoolean(),
+                    reihe(f.path("minuten"), JsonNode::asDouble), f.path("offen").asBoolean());
+            assertThat(code(u.grund())).as(name).isEqualTo(text(f.path("erwartet"), "grund"));
+            assertThat(u.brennt()).as(name).isEqualTo(f.path("erwartet").path("brennt").asBoolean());
+        }
+    }
+
+    @Test
+    void jederGasqualitaetVektorErgibtDasUrteilDesVertrags() {
+        assertThat(VEKTOREN.path("gasqualitaet").size()).isGreaterThanOrEqualTo(25);
+        for (JsonNode f : VEKTOREN.path("gasqualitaet")) {
+            String name = f.path("name").asText();
+            BiogasBefundRegel.Analyse a = new BiogasBefundRegel.Analyse(zahl(f, "alter_s"), zahl(f, "methan"),
+                    zahl(f, "sauerstoff"), zahl(f, "h2s"), zahl(f, "h2s_grenze_ppm"),
+                    reihe(f.path("methan_reihe"), JsonNode::asDouble), reihe(f.path("sauerstoff_reihe"), JsonNode::asDouble),
+                    reihe(f.path("h2s_reihe"), JsonNode::asDouble), f.path("offen").asBoolean());
+            BiogasBefundRegel.GasUrteil u = BiogasBefundRegel.gasqualitaet(f.path("lage_aktuell").asBoolean(), a);
+            JsonNode e = f.path("erwartet");
+            assertThat(code(u.grund())).as(name).isEqualTo(text(e, "grund"));
+            assertThat(u.schlecht()).as(name).isEqualTo(e.path("schlecht").asBoolean());
+            assertThat(u.h2s()).as(name).isEqualTo(e.path("h2s").asBoolean());
+            assertThat(u.methan()).as(name).isEqualTo(e.path("methan").asBoolean());
+            assertThat(u.sauerstoff()).as(name).isEqualTo(e.path("sauerstoff").asBoolean());
+        }
+    }
+
+    @Test
     void verlustIstSollMalDauerUndUnbekanntOhneSoll() {
         for (JsonNode f : VEKTOREN.path("verlust")) {
             Double v = BiogasBefundRegel.verlustKwh(zahl(f, "soll_kw"), f.path("minuten").asLong());

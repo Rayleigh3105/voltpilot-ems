@@ -121,6 +121,13 @@ class BiogasBefundDienstIT {
             return this;
         }
 
+        /** Ein Wert des Biogas-Bilds ({@code biogas.gas.<name>}), jetzt und in jeder Minute der Reihe. */
+        Stand gas(String name, double wert) {
+            jetzt.put("biogas.gas." + name, wert);
+            reihe.put("biogas.gas." + name, m -> wert);
+            return this;
+        }
+
         Stand anlage(long aBits, Double fuellstand) {
             jetzt.put("erzeuger.a.a_bits", (double) aBits);
             jetzt.put("erzeuger.a.a_gueltig", fuellstand == null ? 0.0 : 16.0);
@@ -136,6 +143,9 @@ class BiogasBefundDienstIT {
         }
     }
 
+    /** Die Motorgrenze für Schwefelwasserstoff, die der Betreiber eingetragen hat; {@code null} = nicht eingetragen. */
+    private Integer h2sGrenze;
+
     private record Welt(UUID mandant, UUID site, BiogasBefundDienst dienst) {}
 
     private Welt welt(Stand[] stand) {
@@ -149,6 +159,11 @@ class BiogasBefundDienstIT {
             @Override
             public List<UUID> anlagenMitBhkw() {
                 return List.of(s);
+            }
+
+            @Override
+            public Integer h2sGrenzePpm(UUID geraetId) {
+                return h2sGrenze;
             }
         };
         when(steuerungen.steuerungen(s)).thenReturn(List.of(new Steuerung(geraet, s, "SPS", null, null, null, null,
@@ -186,8 +201,25 @@ class BiogasBefundDienstIT {
             }
             return out;
         });
+        root.update("INSERT INTO measurement_point (id, tenant_id, site_id, role, label, control, entity_type, "
+                + "capabilities, guard_config) VALUES (?, ?, ?, 'anlagensteuerung', 'SPS', FALSE, 'anlagensteuerung', "
+                + "'{}'::jsonb, '{}'::jsonb)", entity, t, s);
+        root.update("INSERT INTO device (tenant_id, site_id, external_ref, status) VALUES (?, ?, ?, 'online')", t, s,
+                "edge-" + UUID.randomUUID());
         when(lage.fuer(any())).thenReturn(new LageDto("aktuell", JETZT, JETZT, JETZT, null, null, null, null, null));
         return new Welt(t, s, new BiogasBefundDienst(spy, steuerungen, lage));
+    }
+
+    /** Ein guter Wert des Biogas-Bilds in der Messreihe der Anlagensteuerung, wie ihn die Box liefern würde. */
+    private void belege(Welt w, String punkt, Instant zeit) {
+        UUID punktId = root.queryForObject("SELECT id FROM measurement_point WHERE site_id = ? "
+                + "AND entity_type = 'anlagensteuerung'", UUID.class, w.site());
+        UUID geraet = root.queryForObject("SELECT id FROM device WHERE site_id = ?", UUID.class, w.site());
+        root.update("INSERT INTO device_measurement_sample (time, received_at, tenant_id, site_id, device_id, entity_id, "
+                + "point_key, raw_numeric, quality, catalog_version, edge_sequence, aggregation_kind, "
+                + "long_term_cadence_s) VALUES (?, ?, ?, ?, ?, ?, ?, 1, 'good', 'test', 1, 'gauge', 300)",
+                java.sql.Timestamp.from(zeit), java.sql.Timestamp.from(zeit), w.mandant(), w.site(), geraet, punktId,
+                punkt);
     }
 
     private void lauf(Welt w, Instant jetzt) {
@@ -358,5 +390,152 @@ class BiogasBefundDienstIT {
 
         assertThat(root.queryForObject("SELECT motor_steht FROM biogas_befund WHERE site_id = ? AND art = "
                 + "'gasspeicher_voll'", Boolean.class, w.site())).isTrue();
+    }
+    @Test
+    void ueberdruckDerAnlage_oeffnetSofortUndEndetErstWennDieAnlageEsNichtMehrMeldet() {
+        Stand st = new Stand().motor(2, 3, 400_000).anlage(0, null).gas("gas_bits", 1).gas("speicherdruck", 8);
+        Welt w = welt(new Stand[] {st});
+
+        lauf(w, JETZT);
+
+        assertThat(arten(w)).containsExactly("ueberdruck");
+        WerteLeser.Lesung l = lies(w, "biogas.ueberdruck", JETZT);
+        assertThat(l.zustandswort()).isEqualTo("ueberdruck");
+        assertThat(l.text()).isEqualTo("Die Anlage meldet seit 13:00 Uhr Überdruck im Gassystem (Druck im Gasspeicher 8 mbar).");
+        belege(w, "biogas.gas.gas_bits", JETZT.minusSeconds(10));
+        assertThat(lies(w, "biogas.unterdruck", JETZT).zustandswort()).isEqualTo("ok");
+
+        // Die Gasmeldung ist nicht mehr gültig (kein Sample): nichts bewerten, der Befund bleibt.
+        st.jetzt.remove("biogas.gas.gas_bits");
+        lauf(w, JETZT.plusSeconds(120));
+        assertThat(arten(w)).containsExactly("ueberdruck");
+
+        st.gas("gas_bits", 0);
+        lauf(w, JETZT.plusSeconds(240));
+        assertThat(arten(w)).isEmpty();
+    }
+
+    @Test
+    void ohneFrischenWertDesBiogasBildsSagtDieMeldungNieInOrdnung() {
+        Welt w = welt(new Stand[] {new Stand().motor(2, 3, 400_000).anlage(0, null)});
+
+        lauf(w, JETZT);
+
+        assertThat(arten(w)).isEmpty();
+        assertThat(lies(w, "biogas.fackel", JETZT).bekannt()).as("kein Fackel-Signal gelesen: unbekannt").isFalse();
+        belege(w, "biogas.gas.fackel", JETZT.minusSeconds(200));
+        assertThat(lies(w, "biogas.fackel", JETZT).bekannt()).as("Wert älter als drei Minuten: unbekannt").isFalse();
+        belege(w, "biogas.gas.fackel", JETZT.minusSeconds(30));
+        assertThat(lies(w, "biogas.fackel", JETZT).zustandswort()).isEqualTo("ok");
+    }
+
+    @Test
+    void unterdruckOhneDruckwert_nenntKeinenDruck() {
+        Welt w = welt(new Stand[] {new Stand().motor(2, 3, 400_000).anlage(0, null).gas("gas_bits", 2)});
+
+        lauf(w, JETZT);
+
+        assertThat(arten(w)).containsExactly("unterdruck");
+        assertThat(lies(w, "biogas.unterdruck", JETZT).text())
+                .isEqualTo("Die Anlage meldet seit 13:00 Uhr Unterdruck im Gassystem.");
+    }
+
+    @Test
+    void fackelBrenntErstNachMehrAlsFuenfMinuten_undZaehltDieFackelstunden() {
+        Stand st = new Stand().motor(2, 3, 400_000).anlage(0, null).gas("fackel_stunden", 1873.4);
+        Instant minute = JETZT.truncatedTo(ChronoUnit.MINUTES);
+        // Die Fackel brennt seit genau fünf Minuten: noch kein Befund.
+        st.jetzt.put("biogas.gas.fackel", 1.0);
+        st.reihe.put("biogas.gas.fackel", m -> ChronoUnit.MINUTES.between(m, minute) >= 6 ? 0.0 : 1.0);
+        Welt w = welt(new Stand[] {st});
+        lauf(w, JETZT);
+        assertThat(arten(w)).isEmpty();
+
+        st.gas("fackel", 1);
+        lauf(w, JETZT.plusSeconds(60));
+        assertThat(arten(w)).containsExactly("fackel");
+        WerteLeser.Lesung l = lies(w, "biogas.fackel", JETZT.plusSeconds(60));
+        assertThat(l.zustandswort()).isEqualTo("brennt");
+        assertThat(l.text()).isEqualTo("Die Fackel brennt seit 12:56 Uhr. Zählerstand: 1.873,4 Fackelstunden.");
+
+        st.gas("fackel", 0);
+        lauf(w, JETZT.plusSeconds(120));
+        assertThat(arten(w)).isEmpty();
+    }
+
+    @Test
+    void fackelOhneZaehlerNenntKeineStunden() {
+        Stand st = new Stand().motor(2, 3, 400_000).anlage(0, null).gas("fackel", 1);
+        Welt w = welt(new Stand[] {st});
+
+        lauf(w, JETZT);
+
+        assertThat(lies(w, "biogas.fackel", JETZT).text()).isEqualTo("Die Fackel brennt seit 12:55 Uhr.");
+    }
+
+    @Test
+    void schwefelwasserstoffUeberDerMotorgrenze_eineStundeLang_istGasNichtInOrdnung() {
+        h2sGrenze = 200;
+        Welt w = welt(new Stand[] {new Stand().motor(2, 3, 400_000).anlage(0, null).gas("analyse_alter_s", 600)
+                .gas("methan", 52).gas("sauerstoff", 0.3).gas("schwefelwasserstoff", 250)});
+
+        lauf(w, JETZT);
+
+        assertThat(arten(w)).containsExactly("gasqualitaet");
+        WerteLeser.Lesung l = lies(w, "biogas.gasqualitaet", JETZT);
+        assertThat(l.zustandswort()).isEqualTo("nicht_in_ordnung");
+        assertThat(l.text()).isEqualTo("Das Biogas ist seit 12:00 Uhr nicht in Ordnung: Schwefelwasserstoff 250 ppm "
+                + "(Motorgrenze 200 ppm, seit über einer Stunde).");
+        assertThat(root.queryForObject("SELECT gruende FROM biogas_befund WHERE site_id = ?", String.class, w.site()))
+                .isEqualTo("h2s");
+    }
+
+    @Test
+    void ohneEingetrageneMotorgrenzeBewertetVoltPilotDenSchwefelwasserstoffNicht() {
+        h2sGrenze = null;
+        Welt w = welt(new Stand[] {new Stand().motor(2, 3, 400_000).anlage(0, null).gas("analyse_alter_s", 600)
+                .gas("methan", 52).gas("sauerstoff", 0.3).gas("schwefelwasserstoff", 900)});
+
+        lauf(w, JETZT);
+
+        assertThat(arten(w)).isEmpty();
+    }
+
+    @Test
+    void methanUnter45UndSauerstoffUeber1_nennenBeideWerte() {
+        Welt w = welt(new Stand[] {new Stand().motor(2, 3, 400_000).anlage(0, null).gas("analyse_alter_s", 600)
+                .gas("methan", 44.2).gas("sauerstoff", 1.2).gas("schwefelwasserstoff", 50)});
+
+        lauf(w, JETZT);
+
+        assertThat(arten(w)).containsExactly("gasqualitaet");
+        assertThat(lies(w, "biogas.gasqualitaet", JETZT).text()).isEqualTo("Das Biogas ist seit 12:50 Uhr nicht in Ordnung: "
+                + "Methan 44,2 % (unter 45 %) und Sauerstoff 1,2 % (über 1 %).");
+    }
+
+    @Test
+    void eineAnalyseAelterAlsZweiStundenWirdNichtBewertet_einOffenerBefundBleibt() {
+        Stand st = new Stand().motor(2, 3, 400_000).anlage(0, null).gas("analyse_alter_s", 600).gas("methan", 44)
+                .gas("sauerstoff", 0.3).gas("schwefelwasserstoff", 50);
+        Welt w = welt(new Stand[] {st});
+        lauf(w, JETZT);
+        assertThat(arten(w)).containsExactly("gasqualitaet");
+
+        // Die Analyse ist drei Stunden alt und zeigt wieder gute Werte: das ist keine Entwarnung.
+        st.gas("analyse_alter_s", 3 * 3600).gas("methan", 55);
+        lauf(w, JETZT.plusSeconds(120));
+        assertThat(arten(w)).containsExactly("gasqualitaet");
+
+        st.gas("analyse_alter_s", 600);
+        lauf(w, JETZT.plusSeconds(240));
+        assertThat(arten(w)).isEmpty();
+    }
+
+    @Test
+    void dieNeuenMeldungenHabenDieSchwereDesPlans() {
+        assertThat(katalog.eintrag("biogas.ueberdruck").vorschlag().schwere()).isEqualTo("dringend");
+        assertThat(katalog.eintrag("biogas.unterdruck").vorschlag().schwere()).isEqualTo("dringend");
+        assertThat(katalog.eintrag("biogas.fackel").vorschlag().schwere()).isEqualTo("warnung");
+        assertThat(katalog.eintrag("biogas.gasqualitaet").vorschlag().schwere()).isEqualTo("warnung");
     }
 }

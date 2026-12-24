@@ -188,8 +188,9 @@ class MeldungsTextVektorTest {
         // 24 seit „Grenze von Hand wird nicht eingehalten“ („Leistung begrenzen“),
         // 25 seit „Gerät meldet Störung“ (geraete-stoerung.md),
         // 27 seit den zwei PV-Befunden (Wechselrichter liefert nichts, Einheit unter der Erwartung),
-        // 33 seit den sechs Biogas-Befunden (Motor steht, Gasspeicher voll / fast leer, Sammelstörung).
-        assertThat(arten).as("feste Meldungsarten im Katalog").isEqualTo(33);
+        // 33 seit den sechs Biogas-Befunden (Motor steht, Gasspeicher voll / fast leer, Sammelstörung),
+        // 37 seit Über- und Unterdruck, Fackel und Gasqualität.
+        assertThat(arten).as("feste Meldungsarten im Katalog").isEqualTo(37);
     }
 
     @Test

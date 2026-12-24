@@ -61,13 +61,37 @@ class BiogasBefundWerteLeserTest {
         List<String> felder = List.of(BiogasBefundWerteLeser.FELD_MOTOR_STEHT,
                 BiogasBefundWerteLeser.FELD_MOTOR_STEHT_OHNE_GRUND, BiogasBefundWerteLeser.FELD_GASSPEICHER_VOLL,
                 BiogasBefundWerteLeser.FELD_GASSPEICHER_VOLL_MOTOR_STEHT,
-                BiogasBefundWerteLeser.FELD_GASSPEICHER_FAST_LEER, BiogasBefundWerteLeser.FELD_SAMMELSTOERUNG);
+                BiogasBefundWerteLeser.FELD_GASSPEICHER_FAST_LEER, BiogasBefundWerteLeser.FELD_SAMMELSTOERUNG,
+                BiogasBefundWerteLeser.FELD_UEBERDRUCK, BiogasBefundWerteLeser.FELD_UNTERDRUCK,
+                BiogasBefundWerteLeser.FELD_FACKEL, BiogasBefundWerteLeser.FELD_GASQUALITAET);
         for (String feld : felder) {
             Befund b = new Befund(UUID.randomUUID(), SITE, "gasspeicher_voll", null, "Anlage",
                     Instant.parse("2026-12-23T10:40:00Z"), JETZT, null, 93.0, 40, true, null);
             String satz = leser.satz(feld, List.of(b)).toLowerCase();
-            assertThat(satz).as(feld).doesNotContain("sicher", "schütz", "schutz", "garant", "verhind", "abschalt");
+            assertThat(satz).as(feld).doesNotContain("sicher", "schütz", "schutz", "garant", "verhind", "abschalt", "sil",
+                    "plt", "gaswarn", "pflicht");
         }
+    }
+
+    @Test
+    void jederBiogasTextSagtDassDieSicherheitseinrichtungenSelbstHandelnUndSagtSonstNichtsZuSchutzOderPflicht()
+            throws IOException {
+        JsonNode katalog = JSON.readTree(java.nio.file.Files.readString(
+                java.nio.file.Path.of("src/main/resources/wertekatalog/katalog.json")));
+        int geprueft = 0;
+        for (JsonNode e : katalog.path("eintraege")) {
+            if (!"biogas_befund".equals(e.path("leser").path("art").asText())) {
+                continue;
+            }
+            geprueft++;
+            String alle = e.path("meldung").toString();
+            String wertart = e.path("wertart").asText();
+            assertThat(e.path("meldung").path("was_tun").asText()).as(wertart)
+                    .contains("Die Sicherheitseinrichtungen Ihrer Anlage handeln selbst");
+            assertThat(alle.toLowerCase()).as(wertart).doesNotContain("plt", "sil ", "gaswarn", "pflicht", "garant",
+                    "schutzeinrichtung", "alarmierung");
+        }
+        assertThat(geprueft).as("Biogas-Meldungsarten im Katalog").isEqualTo(10);
     }
 
     @Test

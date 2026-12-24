@@ -6,7 +6,8 @@ import type { BiogasBefund } from './biogasBefundApi';
  * Die Wörter der Kachel „Motoren“ (VOE-293 Teil bhkw-befunde): Der wichtigste Befund geht vor, unbekannte Zahlen
  * werden nicht als 0 gesagt, und kein Satz verspricht eine Sicherheitsfunktion.
  */
-const basis: BiogasBefund = { art: 'motor_steht', einheitName: 'BHKW 1', seit: '2026-12-23T10:40:00Z', sollKw: 400, fuellstandPct: 62, vollInMin: null, motorSteht: false, verlustKwh: 133.3 };
+const basis: BiogasBefund = { art: 'motor_steht', einheitName: 'BHKW 1', seit: '2026-12-23T10:40:00Z', sollKw: 400, fuellstandPct: 62, vollInMin: null, motorSteht: false, verlustKwh: 133.3,
+  druckMbar: null, fackelStunden: null, methanPct: null, sauerstoffPct: null, h2sPpm: null, h2sGrenzePpm: null, gruende: null };
 
 describe('biogasBefundZeile', () => {
   it('ohne Befund keine Zeile', () => {
@@ -48,8 +49,38 @@ describe('biogasBefundZeile', () => {
     expect(biogasBefundZeile([voll, basis])!.marke.text).toContain('steht');
   });
 
+  it('Über- und Unterdruck sind Dringend und nennen den Druck, den die Anlage meldet', () => {
+    const ueber: BiogasBefund = { ...basis, art: 'ueberdruck', einheitName: null, druckMbar: 8 };
+    expect(biogasBefundZeile([ueber])!.marke).toEqual({ text: 'Anlage meldet Überdruck', art: 'danger' });
+    expect(biogasBefundZeile([ueber])!.satz).toBe('Seit 11:40 Uhr. Druck im Gasspeicher 8\u00a0mbar.');
+    const unter: BiogasBefund = { ...ueber, art: 'unterdruck', druckMbar: null };
+    expect(biogasBefundZeile([unter])!.marke.text).toBe('Anlage meldet Unterdruck');
+    expect(biogasBefundZeile([unter])!.satz).toBe('Seit 11:40 Uhr.');
+  });
+
+  it('Fackel brennt: Warnung mit dem Zählerstand der Fackelstunden', () => {
+    const z = biogasBefundZeile([{ ...basis, art: 'fackel', einheitName: null, fackelStunden: 1873.4 }])!;
+    expect(z.marke).toEqual({ text: 'Fackel brennt', art: 'warn' });
+    expect(z.satz).toBe('Seit 11:40 Uhr. Zählerstand 1.873,4\u00a0Fackelstunden.');
+  });
+
+  it('Gas nicht in Ordnung nennt nur die Werte, die außerhalb stehen', () => {
+    const z = biogasBefundZeile([{ ...basis, art: 'gasqualitaet', einheitName: null, gruende: 'h2s,methan' }])!;
+    expect(z.marke).toEqual({ text: 'Gas nicht in Ordnung', art: 'warn' });
+    expect(z.satz).toBe('Seit 11:40 Uhr. Außerhalb: Schwefelwasserstoff, Methan.');
+  });
+
+  it('Druck geht vor Gasspeicher voll, Gasqualität vor Fackel', () => {
+    const voll: BiogasBefund = { ...basis, art: 'gasspeicher_voll', einheitName: null };
+    const druck: BiogasBefund = { ...basis, art: 'ueberdruck', einheitName: null };
+    expect(biogasBefundZeile([voll, druck])!.marke.text).toBe('Anlage meldet Überdruck');
+    const fackel: BiogasBefund = { ...basis, art: 'fackel', einheitName: null };
+    const gas: BiogasBefund = { ...basis, art: 'gasqualitaet', einheitName: null };
+    expect(biogasBefundZeile([fackel, gas])!.marke.text).toBe('Gas nicht in Ordnung');
+  });
+
   it('kein Satz verspricht eine Sicherheitsfunktion', () => {
-    const arten: BiogasBefund['art'][] = ['motor_steht', 'motor_steht_ohne_grund', 'gasspeicher_voll', 'gasspeicher_fast_leer', 'sammelstoerung'];
+    const arten: BiogasBefund['art'][] = ['motor_steht', 'motor_steht_ohne_grund', 'gasspeicher_voll', 'gasspeicher_fast_leer', 'sammelstoerung', 'ueberdruck', 'unterdruck', 'fackel', 'gasqualitaet'];
     for (const art of arten) {
       const z = biogasBefundZeile([{ ...basis, art, vollInMin: 40, motorSteht: true }])!;
       expect(`${z.marke.text} ${z.satz}`.toLowerCase()).not.toMatch(/sicher|schütz|schutz|garant|verhind|abschalt/);

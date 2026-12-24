@@ -1,5 +1,6 @@
 package com.voltpilot.api.biogasbefund;
 
+import com.voltpilot.api.biogas.BiogasBild;
 import com.voltpilot.api.erzeuger.AnlagensteuerungRepository;
 import com.voltpilot.api.erzeuger.AnlagensteuerungRepository.Eimer;
 import com.voltpilot.api.erzeuger.AnlagensteuerungRepository.Jungster;
@@ -48,6 +49,9 @@ public class BiogasBefundDienst {
     static final String EINHEIT_MOTOR = "bhkw_motor";
     /** Die Reihen reichen bis zum Trendfenster des Gasspeichers zurück. */
     static final int RUECKBLICK_MIN = BiogasBefundRegel.TREND_MINUTEN + 5;
+    /** Die Reihen des Biogas-Bilds reichen bis zur Stunde des Schwefelwasserstoffs zurück. */
+    static final int RUECKBLICK_GAS_MIN = BiogasBefundRegel.H2S_MINUTEN + 5;
+    static final String P = "biogas.gas.";
 
     private final BiogasBefundRepository repo;
     private final AnlagensteuerungRepository steuerungen;
@@ -218,6 +222,90 @@ public class BiogasBefundDienst {
                     sammel.sammelstoerung(), b.minute.minus(BiogasBefundRegel.SAMMEL_MINUTEN, ChronoUnit.MINUTES), null,
                     null, null, false, false);
         }
+        gasBefunde(mandant, siteId, s, jetzt);
+    }
+
+    /**
+     * Die Befunde aus dem Biogas-Bild (Druck, Fackel, Gasqualität) einer Steuerung. Das Bild ist ein eigener Bereich
+     * der Steuerung: liest die Box es nicht oder meldet die Steuerung einen Wert nicht gültig, gibt es kein Sample, und
+     * der jeweilige Befund wird nicht bewertet - ein offener bleibt, wie er ist.
+     */
+    private void gasBefunde(UUID mandant, UUID siteId, Steuerung s, Instant jetzt) {
+        Instant minute = jetzt.truncatedTo(ChronoUnit.MINUTES);
+        Bild b = new Bild(minute);
+        List<String> keys = new ArrayList<>();
+        BiogasBild.FELDER.stream().filter(f -> "gas".equals(f.abschnitt())).forEach(f -> keys.add(f.punkt(0)));
+        for (Jungster j : steuerungen.juengste(mandant, s.entityId(), keys)) {
+            if (j.zeit() != null && j.zahl() != null && "good".equals(j.qualitaet())
+                    && !j.zeit().isBefore(jetzt.minusSeconds(gasFrischeS(j.pointKey())))) {
+                b.jetzt.put(j.pointKey(), j.zahl().doubleValue());
+            }
+        }
+        Integer h2sGrenze = repo.h2sGrenzePpm(s.geraetId());
+        List<String> reihen = new ArrayList<>(List.of(P + "fackel", P + "methan", P + "sauerstoff"));
+        if (h2sGrenze != null) {
+            reihen.add(P + "schwefelwasserstoff");
+        }
+        for (Eimer e : steuerungen.verlauf(mandant, s.entityId(), reihen, minute.minus(RUECKBLICK_GAS_MIN, ChronoUnit.MINUTES),
+                minute, 1, false)) {
+            if (e.last() != null) {
+                b.reihen.computeIfAbsent(e.pointKey(), k -> new HashMap<>()).put(e.start(), e.last().doubleValue());
+            }
+        }
+
+        BiogasBefundRegel.DruckUrteil druck = BiogasBefundRegel.druck(true, b.ganz(P + "gas_bits"));
+        if (druck.grund() == null) {
+            BiogasBefundRepository.Zahlen z = new BiogasBefundRepository.Zahlen(b.jetzt.get(P + "speicherdruck"), null,
+                    null, null, null, null, null);
+            anwenden(mandant, siteId, BiogasBefundRegel.ART_UEBERDRUCK, null, null, jetzt, druck.ueberdruck(), jetzt,
+                    null, null, null, false, false, z);
+            anwenden(mandant, siteId, BiogasBefundRegel.ART_UNTERDRUCK, null, null, jetzt, druck.unterdruck(), jetzt,
+                    null, null, null, false, false, z);
+        }
+
+        boolean fackelOffen = repo.offener(siteId, BiogasBefundRegel.ART_FACKEL, null) != null;
+        BiogasBefundRegel.FackelUrteil fackel = BiogasBefundRegel.fackel(true,
+                b.reihe(P + "fackel", BiogasBefundRegel.FACKEL_MINUTEN), fackelOffen);
+        if (fackel.grund() == null) {
+            anwenden(mandant, siteId, BiogasBefundRegel.ART_FACKEL, null, null, jetzt, fackel.brennt(),
+                    minute.minus(BiogasBefundRegel.FACKEL_MINUTEN - 1, ChronoUnit.MINUTES), null, null, null, false,
+                    false, new BiogasBefundRepository.Zahlen(null, b.jetzt.get(P + "fackel_stunden"), null, null, null,
+                            null, null));
+        }
+
+        boolean gasOffen = repo.offener(siteId, BiogasBefundRegel.ART_GASQUALITAET, null) != null;
+        BiogasBefundRegel.GasUrteil gas = BiogasBefundRegel.gasqualitaet(true, new BiogasBefundRegel.Analyse(
+                b.jetzt.get(P + "analyse_alter_s"), b.jetzt.get(P + "methan"), b.jetzt.get(P + "sauerstoff"),
+                b.jetzt.get(P + "schwefelwasserstoff"), h2sGrenze == null ? null : h2sGrenze.doubleValue(),
+                b.reihe(P + "methan", BiogasBefundRegel.GAS_MINUTEN),
+                b.reihe(P + "sauerstoff", BiogasBefundRegel.GAS_MINUTEN),
+                h2sGrenze == null ? List.of() : b.reihe(P + "schwefelwasserstoff", BiogasBefundRegel.H2S_MINUTEN),
+                gasOffen));
+        if (gas.grund() == null) {
+            List<String> gruende = new ArrayList<>();
+            if (gas.h2s()) {
+                gruende.add("h2s");
+            }
+            if (gas.methan()) {
+                gruende.add("methan");
+            }
+            if (gas.sauerstoff()) {
+                gruende.add("sauerstoff");
+            }
+            anwenden(mandant, siteId, BiogasBefundRegel.ART_GASQUALITAET, null, null, jetzt, gas.schlecht(),
+                    minute.minus(gas.h2s() ? BiogasBefundRegel.H2S_MINUTEN : BiogasBefundRegel.GAS_MINUTEN,
+                            ChronoUnit.MINUTES), null, null, null, false, false,
+                    new BiogasBefundRepository.Zahlen(null, null, b.jetzt.get(P + "methan"),
+                            b.jetzt.get(P + "sauerstoff"), b.jetzt.get(P + "schwefelwasserstoff"), h2sGrenze,
+                            String.join(",", gruende)));
+        }
+    }
+
+    /** Frische eines Werts des Biogas-Bilds: die Frische des Bilds (180 s) oder zwei Takte des Felds, je nachdem, was länger ist. */
+    public static long gasFrischeS(String pointKey) {
+        long takt = BiogasBild.FELDER.stream().filter(f -> "gas".equals(f.abschnitt()) && pointKey.equals(f.punkt(0)))
+                .mapToLong(f -> f.kadenzS()).findFirst().orElse(0);
+        return Math.max(BiogasBild.FRISCHE_GRENZE_S, 2 * takt);
     }
 
     private void schliessen(UUID siteId, String art, Integer nr, Instant jetzt) {
@@ -230,6 +318,13 @@ public class BiogasBefundDienst {
     private void anwenden(UUID mandant, UUID siteId, String art, Integer nr, String name, Instant jetzt,
             boolean befund, Instant seit, Double sollKw, Double fuellstand, Integer vollInMin, boolean motorSteht,
             boolean mitVerlust) {
+        anwenden(mandant, siteId, art, nr, name, jetzt, befund, seit, sollKw, fuellstand, vollInMin, motorSteht,
+                mitVerlust, BiogasBefundRepository.Zahlen.LEER);
+    }
+
+    private void anwenden(UUID mandant, UUID siteId, String art, Integer nr, String name, Instant jetzt,
+            boolean befund, Instant seit, Double sollKw, Double fuellstand, Integer vollInMin, boolean motorSteht,
+            boolean mitVerlust, BiogasBefundRepository.Zahlen zahlen) {
         BiogasBefundRepository.Befund offen = repo.offener(siteId, art, nr);
         if (!befund) {
             if (offen != null) {
@@ -242,9 +337,9 @@ public class BiogasBefundDienst {
                 ? BiogasBefundRegel.verlustKwh(sollKw, Duration.between(beginn, jetzt).toMinutes()) : null;
         if (offen == null) {
             repo.oeffnen(mandant, siteId, art, nr, name, seit, jetzt, sollKw, fuellstand, vollInMin, motorSteht,
-                    verlust);
+                    verlust, zahlen);
         } else {
-            repo.bestaetigen(offen.id(), jetzt, sollKw, fuellstand, vollInMin, motorSteht, verlust);
+            repo.bestaetigen(offen.id(), jetzt, sollKw, fuellstand, vollInMin, motorSteht, verlust, zahlen);
         }
     }
 

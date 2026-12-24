@@ -18,11 +18,17 @@ const UHR = new Intl.DateTimeFormat('de-DE', { hour: '2-digit', minute: '2-digit
 
 const VORRANG: Record<BiogasBefund['art'], number> = {
   motor_steht: 0,
-  motor_steht_ohne_grund: 1,
-  gasspeicher_voll: 2,
-  sammelstoerung: 3,
-  gasspeicher_fast_leer: 4,
+  ueberdruck: 1,
+  unterdruck: 2,
+  motor_steht_ohne_grund: 3,
+  gasspeicher_voll: 4,
+  gasqualitaet: 5,
+  sammelstoerung: 6,
+  fackel: 7,
+  gasspeicher_fast_leer: 8,
 };
+
+const GRUND_WORT: Record<string, string> = { h2s: 'Schwefelwasserstoff', methan: 'Methan', sauerstoff: 'Sauerstoff' };
 
 function dauerText(min: number): string {
   if (min < 60) return `${min} Minuten`;
@@ -50,6 +56,20 @@ export function biogasBefundZeile(befunde: readonly BiogasBefund[] | null | unde
     }
     case 'gasspeicher_fast_leer':
       return { marke: { text: 'Gasspeicher fast leer', art: 'warn' }, satz: seit, link };
+    case 'ueberdruck':
+    case 'unterdruck': {
+      const druck = b.druckMbar == null ? '' : ` Druck im Gasspeicher ${fmtNum(b.druckMbar, 'mbar', 0)}.`;
+      const wort = b.art === 'ueberdruck' ? 'Überdruck' : 'Unterdruck';
+      return { marke: { text: `Anlage meldet ${wort}`, art: 'danger' }, satz: `${seit}${druck}`, link };
+    }
+    case 'fackel': {
+      const h = b.fackelStunden == null ? '' : ` Zählerstand ${fmtNum(b.fackelStunden, 'Fackelstunden', 1)}.`;
+      return { marke: { text: 'Fackel brennt', art: 'warn' }, satz: `${seit}${h}`, link };
+    }
+    case 'gasqualitaet': {
+      const werte = (b.gruende ?? '').split(',').map((g) => GRUND_WORT[g]).filter(Boolean);
+      return { marke: { text: 'Gas nicht in Ordnung', art: 'warn' }, satz: `${seit}${werte.length ? ` Außerhalb: ${werte.join(', ')}.` : ''}`, link };
+    }
     default:
       return { marke: { text: 'Sammelstörung der Anlage', art: 'warn' }, satz: seit, link };
   }

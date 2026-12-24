@@ -1,5 +1,6 @@
 package com.voltpilot.api.biogasbefund;
 
+import com.voltpilot.api.erzeuger.AnlagensteuerungRepository;
 import java.math.BigDecimal;
 import java.sql.Timestamp;
 import java.time.Instant;
@@ -25,7 +26,45 @@ public class BiogasBefundRepository {
     /** Ein Befund, wie Meldung und Kachel ihn lesen; {@code einheitNr == null} bei Befunden der Anlage. */
     public record Befund(UUID id, UUID siteId, String art, Integer einheitNr, String einheitName, Instant seit,
             Instant bewertetAm, Double sollKw, Double fuellstandPct, Integer vollInMin, boolean motorSteht,
-            Double verlustKwh) {}
+            Double verlustKwh, Zahlen zahlen) {
+        public Befund(UUID id, UUID siteId, String art, Integer einheitNr, String einheitName, Instant seit,
+                Instant bewertetAm, Double sollKw, Double fuellstandPct, Integer vollInMin, boolean motorSteht,
+                Double verlustKwh) {
+            this(id, siteId, art, einheitNr, einheitName, seit, bewertetAm, sollKw, fuellstandPct, vollInMin,
+                    motorSteht, verlustKwh, Zahlen.LEER);
+        }
+    }
+
+    /**
+     * Die Zahlen der Befunde zu Druck, Fackel und Gasqualität; jedes Feld {@code null}, wo die Art es nicht trägt oder
+     * der Wert unbekannt ist (nie 0). {@code gruende}: kommagetrennt aus h2s, methan, sauerstoff.
+     */
+    public record Zahlen(Double druckMbar, Double fackelStunden, Double methanPct, Double sauerstoffPct, Double h2sPpm,
+            Integer h2sGrenzePpm, String gruende) {
+        public static final Zahlen LEER = new Zahlen(null, null, null, null, null, null, null);
+    }
+
+    /**
+     * Wann die Box zuletzt einen guten Wert dieses Punkts der Anlagensteuerung der Anlage geliefert hat; {@code null} =
+     * nie. Ein Punkt ohne Sample ist unbekannt (Gültig-Bit 0 oder Biogas-Bild nicht gelesen), und die Meldung sagt dann
+     * nie „in Ordnung".
+     */
+    public Instant letzterWert(UUID siteId, String pointKey) {
+        Timestamp t = jdbc.queryForObject("SELECT max(l.time) FROM measurement_point m CROSS JOIN LATERAL "
+                + "(SELECT d.time FROM device_measurement_sample d WHERE d.tenant_id = m.tenant_id "
+                + "AND d.entity_id = m.id AND d.point_key = ? AND d.quality = 'good' "
+                + "AND d.role IS DISTINCT FROM 'spiegel' ORDER BY d.time DESC LIMIT 1) l "
+                + "WHERE m.site_id = ? AND m.entity_type = '" + AnlagensteuerungRepository.ENTITY_TYPE + "'",
+                Timestamp.class, pointKey, siteId);
+        return t == null ? null : t.toInstant();
+    }
+
+    /** Die Motorgrenze für Schwefelwasserstoff (ppm) der Anlagensteuerung; {@code null} = nicht eingetragen. */
+    public Integer h2sGrenzePpm(UUID geraetId) {
+        List<Integer> l = jdbc.query("SELECT biogas_h2s_grenze_ppm FROM geraet WHERE id = ?",
+                (rs, n) -> (Integer) rs.getObject(1), geraetId);
+        return l.isEmpty() ? null : l.get(0);
+    }
 
     /** Anlagen mit einer eingebauten Anlagensteuerung, an der ein BHKW-Motor steckt. */
     public List<UUID> anlagenMitBhkw() {
@@ -50,7 +89,8 @@ public class BiogasBefundRepository {
     // ---------------------------------------------------------------------------------------------- Befunde
 
     private static final String SPALTEN = "b.id, b.site_id, b.art, b.einheit_nr, b.einheit_name, b.seit, "
-            + "b.bewertet_am, b.soll_kw, b.fuellstand_pct, b.voll_in_min, b.motor_steht, b.verlust_kwh";
+            + "b.bewertet_am, b.soll_kw, b.fuellstand_pct, b.voll_in_min, b.motor_steht, b.verlust_kwh, b.druck_mbar, "
+            + "b.fackel_stunden, b.methan_pct, b.sauerstoff_pct, b.h2s_ppm, b.h2s_grenze_ppm, b.gruende";
 
     private static Befund befund(java.sql.ResultSet rs, int i) throws java.sql.SQLException {
         return new Befund(rs.getObject("id", UUID.class), rs.getObject("site_id", UUID.class), rs.getString("art"),
@@ -58,7 +98,11 @@ public class BiogasBefundRepository {
                 rs.getTimestamp("seit").toInstant(), rs.getTimestamp("bewertet_am").toInstant(),
                 dbl(rs.getBigDecimal("soll_kw")), dbl(rs.getBigDecimal("fuellstand_pct")),
                 (Integer) rs.getObject("voll_in_min"), rs.getBoolean("motor_steht"),
-                dbl(rs.getBigDecimal("verlust_kwh")));
+                dbl(rs.getBigDecimal("verlust_kwh")),
+                new Zahlen(dbl(rs.getBigDecimal("druck_mbar")), dbl(rs.getBigDecimal("fackel_stunden")),
+                        dbl(rs.getBigDecimal("methan_pct")), dbl(rs.getBigDecimal("sauerstoff_pct")),
+                        dbl(rs.getBigDecimal("h2s_ppm")), (Integer) rs.getObject("h2s_grenze_ppm"),
+                        rs.getString("gruende")));
     }
 
     /** Die offenen Befunde einer Anlage, bestätigt seit {@code bestaetigtSeit}; der älteste zuerst. */
@@ -78,18 +122,34 @@ public class BiogasBefundRepository {
     public void oeffnen(UUID tenantId, UUID siteId, String art, Integer einheitNr, String einheitName, Instant seit,
             Instant jetzt, Double sollKw, Double fuellstandPct, Integer vollInMin, boolean motorSteht,
             Double verlustKwh) {
+        oeffnen(tenantId, siteId, art, einheitNr, einheitName, seit, jetzt, sollKw, fuellstandPct, vollInMin,
+                motorSteht, verlustKwh, Zahlen.LEER);
+    }
+
+    public void oeffnen(UUID tenantId, UUID siteId, String art, Integer einheitNr, String einheitName, Instant seit,
+            Instant jetzt, Double sollKw, Double fuellstandPct, Integer vollInMin, boolean motorSteht,
+            Double verlustKwh, Zahlen z) {
         jdbc.update("INSERT INTO biogas_befund (tenant_id, site_id, art, einheit_nr, einheit_name, seit, "
-                + "bewertet_am, soll_kw, fuellstand_pct, voll_in_min, motor_steht, verlust_kwh) "
-                + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", tenantId, siteId, art, einheitNr, einheitName,
-                Timestamp.from(seit), Timestamp.from(jetzt), sollKw, fuellstandPct, vollInMin, motorSteht,
-                verlustKwh);
+                + "bewertet_am, soll_kw, fuellstand_pct, voll_in_min, motor_steht, verlust_kwh, druck_mbar, "
+                + "fackel_stunden, methan_pct, sauerstoff_pct, h2s_ppm, h2s_grenze_ppm, gruende) "
+                + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", tenantId, siteId, art,
+                einheitNr, einheitName, Timestamp.from(seit), Timestamp.from(jetzt), sollKw, fuellstandPct,
+                vollInMin, motorSteht, verlustKwh, z.druckMbar(), z.fackelStunden(), z.methanPct(),
+                z.sauerstoffPct(), z.h2sPpm(), z.h2sGrenzePpm(), z.gruende());
     }
 
     public void bestaetigen(UUID id, Instant jetzt, Double sollKw, Double fuellstandPct, Integer vollInMin,
             boolean motorSteht, Double verlustKwh) {
+        bestaetigen(id, jetzt, sollKw, fuellstandPct, vollInMin, motorSteht, verlustKwh, Zahlen.LEER);
+    }
+
+    public void bestaetigen(UUID id, Instant jetzt, Double sollKw, Double fuellstandPct, Integer vollInMin,
+            boolean motorSteht, Double verlustKwh, Zahlen z) {
         jdbc.update("UPDATE biogas_befund SET bewertet_am = ?, soll_kw = ?, fuellstand_pct = ?, voll_in_min = ?, "
-                + "motor_steht = ?, verlust_kwh = ? WHERE id = ?", Timestamp.from(jetzt), sollKw, fuellstandPct,
-                vollInMin, motorSteht, verlustKwh, id);
+                + "motor_steht = ?, verlust_kwh = ?, druck_mbar = ?, fackel_stunden = ?, methan_pct = ?, "
+                + "sauerstoff_pct = ?, h2s_ppm = ?, h2s_grenze_ppm = ?, gruende = ? WHERE id = ?",
+                Timestamp.from(jetzt), sollKw, fuellstandPct, vollInMin, motorSteht, verlustKwh, z.druckMbar(),
+                z.fackelStunden(), z.methanPct(), z.sauerstoffPct(), z.h2sPpm(), z.h2sGrenzePpm(), z.gruende(), id);
     }
 
     public void schliessen(UUID id, Instant jetzt) {

@@ -220,6 +220,10 @@ export const MELDUNGSART_WORT: Record<string, string> = {
   'biogas.gasspeicher_voll_motor_steht': 'Gasspeicher läuft voll, ein Motor steht',
   'biogas.gasspeicher_fast_leer': 'Gasspeicher fast leer',
   'biogas.sammelstoerung': 'Sammelstörung der Anlage',
+  'biogas.ueberdruck': 'Anlage meldet Überdruck',
+  'biogas.unterdruck': 'Anlage meldet Unterdruck',
+  'biogas.fackel': 'Fackel brennt',
+  'biogas.gasqualitaet': 'Gas nicht in Ordnung',
 };
 
 /** Reihenfolge der Meldungsarten in „Das melden wir“ (§6.3); eigene Überwachungen stehen dahinter. */
