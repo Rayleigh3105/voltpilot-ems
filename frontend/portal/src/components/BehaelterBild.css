@@ -23,8 +23,8 @@
   height: 96px;
 }
 .vp-behaelter-kurve .band {
-  fill: var(--vp-flow-batt-soft, #dbeafe);
-  opacity: 0.7;
+  fill: var(--vp-paleblue-start, #eff6ff);
+  opacity: 1;
 }
 .vp-behaelter-kurve .kurve {
   fill: none;
@@ -52,4 +52,16 @@
 .vp-behaelter-bild .prozent {
   fill: var(--vp-c-text-muted, #64748b);
   font-size: 9px;
+}
+
+/* Wie die Vorschau: ab Tabletbreite steht der Behälter links neben der Zahl, auf dem Handy darüber. */
+@media (min-width: 720px) {
+  .vp-buehne.is-inhalt:has(.vp-behaelter-buehne) {
+    grid-template-columns: minmax(180px, 280px) minmax(0, 1fr);
+    grid-template-areas:
+      'inhalt text'
+      'inhalt fuss';
+    column-gap: 32px;
+    align-items: center;
+  }
 }

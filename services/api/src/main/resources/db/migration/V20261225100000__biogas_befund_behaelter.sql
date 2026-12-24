@@ -9,8 +9,8 @@
 --   einheit_nr    bei diesen Arten die Nummer des Behälters (b) beziehungsweise des Antriebs (a) im Biogas-Bild ab 1;
 --                 die Art sagt, welche. einheit_name ist der eingetragene Name, sonst Art und Nummer.
 --   behaelter_nr  bei Antrieben der Behälter, in dem er arbeitet (NULL = keiner genannt).
---   temperatur_c, ueblich_von_c, ueblich_bis_c  Temperatur und üblicher Bereich in der letzten Bewertung; NULL = unbekannt, nie 0.
---   dauer_min     seit wann der Antrieb steht (antrieb_steht_lang), ueblich_max_min der längste Stillstand der letzten 7 Tage.
+--   temperatur_c, ueblich_von_c, ueblich_bis_c  temperatur_c ist die Temperatur der letzten Bestätigung, ueblich_von_c/_bis_c der übliche Bereich, mit dem der Befund aufging (er ändert sich nicht mehr); NULL = unbekannt, nie 0.
+--   dauer_min     wie lange der Antrieb steht (antrieb_steht_lang, in Minuten bis zur letzten Bestätigung), ueblich_max_min der längste Stillstand der letzten 7 Tage.
 --   Der Füllstand steht in fuellstand_pct, „voll in“ in voll_in_min (Minuten; NULL = nicht zu sagen).
 -- Die CHECK-Erweiterung baut auf V20261224110000 auf. Keine neue Tabelle: Rechte und RLS gelten weiter.
 -- =============================================================================

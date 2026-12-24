@@ -830,6 +830,23 @@ class BiogasBefundDienstIT {
     }
 
     @Test
+    void luckeImStillstand_zaehltNichtAlsStehzeit() {
+        Stand st = bild(new Stand().motor(2, 3, 400_000).anlage(0, null), 42.0, 50, 2);
+        Welt w = welt(new Stand[] {st});
+        // Üblich 20 Minuten Pause; der Stillstand hat 30 Minuten Daten, 60 Minuten Lücke, dann 10 Minuten Daten.
+        Instant ende = JETZT;
+        Instant zweiterTeil = ende.minus(10, ChronoUnit.MINUTES);
+        Instant luckeVon = zweiterTeil.minus(60, ChronoUnit.MINUTES);
+        Instant ersterTeil = luckeVon.minus(30, ChronoUnit.MINUTES);
+        verlauf(w, "biogas.a[1].zustand", JETZT.minus(8, ChronoUnit.DAYS), ersterTeil.minus(1, ChronoUnit.MINUTES),
+                "CASE WHEN x.min % 200 < 180 THEN 1 ELSE 2 END");
+        verlauf(w, "biogas.a[1].zustand", ersterTeil, luckeVon, "2");
+        verlauf(w, "biogas.a[1].zustand", zweiterTeil, ende, "2");
+        lauf(w, JETZT);
+        assertThat(arten(w)).isEmpty();
+    }
+
+    @Test
     void antriebInDerProbewoche_stehtNichtLaengerAlsSonst() {
         Stand st = bild(new Stand().motor(2, 3, 400_000).anlage(0, null), 42.0, 50, 2);
         Welt w = welt(new Stand[] {st});

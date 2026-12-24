@@ -72,8 +72,8 @@ export function EinheitenKachel({ lage, stand = null, befunde = null, ...b }: Ba
  * die Temperatur mit ihrem üblichen Bereich. Ohne Biogas-Bild gibt es die Kachel nicht (`null`); der Abruf scheitert
  * leise zu „keine Kachel“, denn ein Fehler beim Laden ist kein Befund über das Gas.
  */
-export function GasKachel({ lage, ...b }: Basis & { lage: BiogasLage | null }) {
-  const modell = gasKachel(lage, Date.now());
+export function GasKachel({ lage, befunde = [], ...b }: Basis & { lage: BiogasLage | null; befunde?: readonly BiogasBefund[] }) {
+  const modell = gasKachel(lage, Date.now(), befunde);
   if (!modell) return null;
   return (
     <Kachel {...b} id="gas" name="Gas und Behälter" icon="thermometer" ton="batt" ziel="Steuerung">

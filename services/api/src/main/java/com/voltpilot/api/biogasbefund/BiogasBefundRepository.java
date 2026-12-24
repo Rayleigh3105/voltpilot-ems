@@ -241,6 +241,12 @@ public class BiogasBefundRepository {
      */
     public record Stillstaende(Instant erste, int abgeschlossen, Integer laengsteMin, Instant stehtSeit) {}
 
+    /**
+     * Zeit ohne Probe, ab der ein Stillstand als unterbrochen gilt: was in der Lücke geschah, hat niemand gesehen, und
+     * unbekannt ist keine Standzeit. Die Messreihen der Box liefern mindestens alle fünf Minuten einen Wert.
+     */
+    static final int LUECKE_MIN = 10;
+
     public java.util.Map<String, Stillstaende> stillstaende(UUID tenantId, UUID entityId, List<String> keys,
             Instant von) {
         java.util.Map<String, Stillstaende> out = new java.util.HashMap<>();
@@ -251,17 +257,23 @@ public class BiogasBefundRepository {
                 + "FROM device_measurement_sample d WHERE d.tenant_id = ? AND d.entity_id = ? "
                 + "AND d.point_key = ANY(?::text[]) AND d.time >= ? AND d.quality = 'good' "
                 + "AND d.role IS DISTINCT FROM 'spiegel' AND coalesce(d.decoded_numeric, d.raw_numeric) IS NOT NULL), "
+                + "g AS (SELECT point_key, time, z, "
+                + "(time - lag(time) OVER (PARTITION BY point_key ORDER BY time)) > interval '" + LUECKE_MIN
+                + " minutes' AS luecke FROM s), "
                 + "m AS (SELECT point_key, time, z, (z IN (0, 2)) AS steht, "
                 + "count(*) FILTER (WHERE z NOT IN (0, 2)) OVER (PARTITION BY point_key ORDER BY time) AS lauf, "
+                + "count(*) FILTER (WHERE luecke) OVER (PARTITION BY point_key ORDER BY time) AS luecken, "
                 + "last_value(z) OVER (PARTITION BY point_key ORDER BY time ROWS BETWEEN UNBOUNDED PRECEDING "
-                + "AND UNBOUNDED FOLLOWING) AS letzter FROM s), "
-                + "n AS (SELECT point_key, time, steht, lauf, letzter, max(lauf) OVER (PARTITION BY point_key) AS lauf_max "
-                + "FROM m), "
-                + "inseln AS (SELECT point_key, lauf, min(time) AS ab, max(time) AS bis, min(letzter) AS letzter, "
-                + "min(lauf_max) AS lauf_max FROM n WHERE steht GROUP BY point_key, lauf) "
-                + "SELECT point_key, count(*) FILTER (WHERE lauf < lauf_max) AS abgeschlossen, "
-                + "max(extract(epoch FROM (bis - ab)) / 60 + 1) FILTER (WHERE lauf < lauf_max) AS laengste, "
-                + "min(ab) FILTER (WHERE lauf = lauf_max AND letzter IN (0, 2)) AS steht_seit "
+                + "AND UNBOUNDED FOLLOWING) AS letzter FROM g), "
+                + "n AS (SELECT point_key, time, steht, lauf, luecken, letzter, "
+                + "max(luecken) OVER (PARTITION BY point_key) AS luecken_max, "
+                + "max(lauf) OVER (PARTITION BY point_key) AS lauf_max FROM m), "
+                + "inseln AS (SELECT point_key, lauf, luecken, min(time) AS ab, max(time) AS bis, "
+                + "min(letzter) AS letzter, (lauf = min(lauf_max) AND luecken = min(luecken_max)) AS jetzt "
+                + "FROM n WHERE steht GROUP BY point_key, lauf, luecken) "
+                + "SELECT point_key, count(*) FILTER (WHERE NOT jetzt) AS abgeschlossen, "
+                + "max(extract(epoch FROM (bis - ab)) / 60 + 1) FILTER (WHERE NOT jetzt) AS laengste, "
+                + "min(ab) FILTER (WHERE jetzt AND letzter IN (0, 2)) AS steht_seit "
                 + "FROM inseln GROUP BY point_key",
                 rs -> {
                     double l = rs.getDouble("laengste");

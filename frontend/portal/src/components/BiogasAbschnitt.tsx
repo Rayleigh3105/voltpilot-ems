@@ -81,7 +81,7 @@ export function BiogasAbschnitt({ lage, befunde, motoren, motorHref, behaelterHr
             <section className="vp-bio-block" aria-labelledby="vp-bio-behaelter">
               <h3 id="vp-bio-behaelter">Behälter</h3>
               <Zeilen
-                zeilen={lage.behaelter.map((b) => behaelterZeile(b, lage.behaelter, jetzt))}
+                zeilen={lage.behaelter.map((b) => behaelterZeile(b, lage.behaelter, jetzt, befunde))}
                 label="Behälter"
                 href={(id) => behaelterHref?.(Number(id.slice(1))) ?? null}
               />

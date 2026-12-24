@@ -1,9 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { antriebName, antriebZeile, behaelterName, einrichtenAnfrage, gasKachel, gasZeilen, gefunden, h2sGrenzeAus, motorWerte, namenFelder, vollInText } from './biogasLage';
+import { behaelterZeile, antriebName, antriebZeile, behaelterName, einrichtenAnfrage, gasKachel, gasZeilen, gefunden, h2sGrenzeAus, motorWerte, namenFelder, vollInText } from './biogasLage';
 import { NBSP } from './format';
 import type { BiogasLage, BiogasWert } from './biogasLageApi';
+import type { BiogasBefund } from './biogasBefundApi';
 
 /**
  * Die Wörter der Biogas-Lage (VOE-293 Teil biogas-portal) an den Zahlen der Vorschau der Anlage Engelhardt: Methan 52 %,
@@ -30,6 +31,11 @@ const lage = (ueber: Partial<BiogasLage> = {}): BiogasLage => ({
   ...ueber,
 });
 
+const warmBefund = (nr: number): BiogasBefund => ({
+  art: 'behaelter_zu_warm', einheitName: 'Fermenter', einheitNr: nr, seit: '2026-12-23T10:40:00Z', sollKw: null, fuellstandPct: null, vollInMin: null,
+  motorSteht: false, verlustKwh: null, druckMbar: null, fackelStunden: null, methanPct: null, sauerstoffPct: null, h2sPpm: null, h2sGrenzePpm: null, gruende: null,
+});
+
 describe('gasKachel', () => {
   it('im üblichen Bereich: Marke ok und die Zeilen der Vorschau', () => {
     const k = gasKachel(lage(), JETZT)!;
@@ -41,13 +47,24 @@ describe('gasKachel', () => {
     expect(z.b2.name).toBe('Nachgärer');
   });
 
-  it('ein Behälter außerhalb seines üblichen Bereichs färbt die Marke, nicht die anderen Zeilen', () => {
+  it('ein Behälter mit offenem Befund färbt die Marke und seine Zeile, nicht die anderen', () => {
     const l = lage();
     l.behaelter[0].temperatur = frisch(43.9);
-    const k = gasKachel(l, JETZT)!;
+    const k = gasKachel(l, JETZT, [warmBefund(1)])!;
     expect(k.marke).toEqual({ art: 'warn', text: 'Nicht im üblichen Bereich' });
     expect(k.zeilen.find((x) => x.id === 'b1')!.ton).toBe('warn');
     expect(k.zeilen.find((x) => x.id === 'b2')!.ton).toBe('ruhig');
+  });
+
+  it('ein Wert neben dem Anzeigebereich ohne Befund warnt nicht, wie auf der Geräteseite des Behälters', () => {
+    const l = lage();
+    l.behaelter[0].temperatur = frisch(43.9);
+    const k = gasKachel(l, JETZT)!;
+    expect(k.zeilen.find((x) => x.id === 'b1')!.ton).toBe('ruhig');
+    expect(k.marke.art).not.toBe('warn');
+    expect(behaelterZeile(l.behaelter[0], l.behaelter, JETZT).ton).toBe('ruhig');
+    expect(behaelterZeile(l.behaelter[0], l.behaelter, JETZT, [warmBefund(1)]).ton).toBe('warn');
+    expect(behaelterZeile(l.behaelter[1], l.behaelter, JETZT, [warmBefund(1)]).ton).toBe('ruhig');
   });
 
   it('Schwefelwasserstoff über der eingetragenen Grenze ist außerhalb', () => {

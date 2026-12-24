@@ -2616,7 +2616,7 @@ export function AnlageSeite({
           <KachelSpaet art="einheiten" groesse={isPhone ? 'breit' : 'klein'} lage={erzeugerSteuern ? erzLage : ohneSoll(erzLage)} befunde={biogas?.befunde ?? null} stand={E?.einheitenStand(erzLage, now)} onOpen={erzeugerSteuern ? () => onOpenSub('steuerung') : null} />
         ) : null;
       case 'gas':
-        return erzLage?.art === 'bhkw' ? <KachelSpaet art="gas" groesse={isPhone ? 'breit' : 'klein'} lage={biogas?.lage ?? null} onOpen={() => onOpenSub('steuerung')} /> : null;
+        return erzLage?.art === 'bhkw' ? <KachelSpaet art="gas" groesse={isPhone ? 'breit' : 'klein'} lage={biogas?.lage ?? null} befunde={biogas?.befunde ?? []} onOpen={() => onOpenSub('steuerung')} /> : null;
       case 'geregelt':
         return erzLage ? <KachelSpaet art="geregelt" ergaenzt={verlauf?.folgt} groesse={isPhone ? 'breit' : 'klein'} zeilen={erzGeregelt} onOpen={() => onOpenSub('messwerte')} /> : null;
       default:

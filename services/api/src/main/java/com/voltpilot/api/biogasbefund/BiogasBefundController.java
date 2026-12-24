@@ -49,8 +49,7 @@ public class BiogasBefundController {
     }
 
     /** Was die Basis zeigt: nur „Motor steht“; alle anderen Befunde gehören zum Modul Erzeuger und Vermarktung. */
-    private static final java.util.Set<String> IN_DER_BASIS = java.util.Set.of(BiogasBefundRegel.ART_MOTOR_STEHT,
-            BiogasBefundRegel.ART_MOTOR_STEHT_OHNE_GRUND);
+    private static final java.util.Set<String> IN_DER_BASIS = java.util.Set.of(BiogasBefundRegel.ART_MOTOR_STEHT);
 
     @GetMapping("/biogas-befunde")
     public BiogasBefundeDto befunde(@PathVariable UUID siteId) {

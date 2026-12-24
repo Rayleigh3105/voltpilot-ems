@@ -191,13 +191,13 @@ class ModulGateApiTest {
     /** Plan-Antwort "Basis bekommt Motor steht, der Rest bleibt im Modul", auch für die Befundliste des Cockpits. */
     @Test
     void dieBefundlisteDerBasisNenntNurMotorSteht() throws Exception {
-        for (String art : List.of("motor_steht", "behaelter_zu_warm", "antrieb_gestoert", "gasqualitaet")) {
+        for (String art : List.of("motor_steht", "motor_steht_ohne_grund", "behaelter_zu_warm", "antrieb_gestoert", "gasqualitaet")) {
             root.update("INSERT INTO biogas_befund (tenant_id, site_id, art, einheit_nr, seit, bewertet_am) "
                     + "VALUES (?, ?, ?, 1, now(), now())", industrie.tenant(), industrie.site(), art);
         }
         assertThat(befundArten(industrie)).containsExactly("motor_steht");
         buchen(industrie, "erzeuger-vermarktung", heute().minusDays(1), null);
-        assertThat(befundArten(industrie)).containsExactlyInAnyOrder("motor_steht", "behaelter_zu_warm",
+        assertThat(befundArten(industrie)).containsExactlyInAnyOrder("motor_steht", "motor_steht_ohne_grund", "behaelter_zu_warm",
                 "antrieb_gestoert", "gasqualitaet");
     }
 

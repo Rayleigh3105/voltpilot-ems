@@ -521,18 +521,33 @@ public class BiogasBefundDienst {
 
     /**
      * Seit wann ein Antrieb steht. Der gemerkte Beginn aus {@code gelernt} ist bis zu fünf Minuten alt: lief der Antrieb
-     * danach noch einmal, zählt der Stillstand ab der Minute nach dem letzten Lauf der frischen Reihe.
+     * danach noch einmal, zählt der Stillstand ab der Minute nach dem letzten Lauf der frischen Reihe. Eine Lücke ohne
+     * Wert (mehr als {@link BiogasBefundRepository#LUECKE_MIN} Minuten) unterbricht ihn wie dort: nach ihr beginnt er neu.
      */
     private static Instant frischerStillstand(Instant gemerkt, Bild b, String key) {
         List<Double> reihe = b.reihe(key, RUECKBLICK_BEHAELTER_MIN);
+        Instant fruehester = null;
+        boolean unterbrochen = false;
+        int ohneWert = 0;
         for (int i = reihe.size() - 1; i >= 0; i--) {
             Double z = reihe.get(i);
-            if (z != null && z.intValue() != 0 && z.intValue() != 2) {
-                Instant frisch = b.minute.minus(reihe.size() - i - 1L, ChronoUnit.MINUTES);
-                return gemerkt == null || frisch.isAfter(gemerkt) ? frisch : gemerkt;
+            Instant minute = b.minute.minus(reihe.size() - i, ChronoUnit.MINUTES);
+            if (z == null) {
+                if (++ohneWert > BiogasBefundRepository.LUECKE_MIN) {
+                    unterbrochen = true;
+                    break;
+                }
+            } else if (z.intValue() == 0 || z.intValue() == 2) {
+                ohneWert = 0;
+                fruehester = minute;
+            } else {
+                fruehester = minute.plus(1, ChronoUnit.MINUTES);
+                unterbrochen = true;
+                break;
             }
         }
-        return gemerkt;
+        // Ohne Lauf und ohne Lücke reicht die Reihe nur 125 Minuten zurück; der gemerkte Beginn kann älter sein.
+        return unterbrochen && fruehester != null && (gemerkt == null || fruehester.isAfter(gemerkt)) ? fruehester : gemerkt;
     }
 
     /** Die Werte, derentwegen der offene Befund steht; ohne Angabe (Zeile ohne {@code gruende}) gelten alle drei. */

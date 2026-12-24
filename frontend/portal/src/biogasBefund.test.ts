@@ -104,7 +104,7 @@ describe('Behälter und Antriebe (VOE-293 Teil behaelter-antriebe)', () => {
   it('Rührwerk steht länger als sonst nennt, wie lange; gestört ist eine Zeile ohne Zahlen', () => {
     const lang: BiogasBefund = { ...behaelter, art: 'antrieb_steht_lang', einheitName: 'Rührwerk 1', dauerMin: 100, ueblichMaxMin: 20 };
     expect(biogasBefundZeile([lang])!.marke.text).toBe('Rührwerk 1 steht länger als sonst');
-    expect(biogasBefundZeile([lang])!.satz).toBe('Seit 11:40 Uhr. Er steht seit 1,5 Stunden.');
+    expect(biogasBefundZeile([lang])!.satz).toBe('Seit 11:40 Uhr. Steht seit 1,5 Stunden.');
     expect(biogasBefundZeile([{ ...behaelter, art: 'antrieb_gestoert', einheitName: 'Rührwerk 1' }])!.satz).toBe('Seit 11:40 Uhr.');
   });
 

@@ -127,7 +127,9 @@ Die Dienste werten nur die erste Anlagensteuerung mit einem BHKW-Motor aus.
 
 ## Biogas-Lage für das Portal
 
-`GET /api/v1/sites/{siteId}/biogas` und `PUT /api/v1/geraete/{id}/anlagensteuerung/biogas` gehören zum Modul Erzeuger und Vermarktung (`@ModulLesen`, `@ModulSchreiben`; ohne das Modul 403 `modul_nicht_gebucht`); in der Basis liegt nur der Befund „Motor steht“ (`GET .../biogas-befunde`, das ohne das Modul nur „Motor steht“ nennt).
+`GET /api/v1/sites/{siteId}/biogas` und `PUT /api/v1/geraete/{id}/anlagensteuerung/biogas` gehören zum Modul Erzeuger und Vermarktung (`@ModulLesen`, `@ModulSchreiben`; ohne das Modul 403 `modul_nicht_gebucht`); in der Basis liegt nur der Befund „Motor steht“ (`GET .../biogas-befunde`, das ohne das Modul nur `motor_steht` nennt, nicht `motor_steht_ohne_grund`).
+
+`GET /api/v1/sites/{siteId}/biogas/behaelter/{nr}/heute` (Modul Erzeuger und Vermarktung wie die Lage; `nr` 1 bis 8) liefert für die Behälterseite Temperatur und Füllstand eines Behälters seit Mitternacht (Berliner Zeit) als Mittel je 15 Minuten (`von`, `bis`, `temperatur`, `fuellstand`, je Punkt `zeit` und `wert`; keine Punkte ohne Wert); ein Behälter außerhalb 1 bis 8 oder ohne Anlagensteuerung ist 404 `behaelter_unbekannt`.
 
 Namen und Grenze trägt das Portal an zwei Stellen ein, beide über dieselbe Route `PUT /api/v1/geraete/{id}/anlagensteuerung/biogas`: im Schritt Biogas des Assistenten und im Abschnitt Biogas der Anlagensteuerung (jede bestehende Anlage, nur mit dem Recht `geraet.einrichten`).
 

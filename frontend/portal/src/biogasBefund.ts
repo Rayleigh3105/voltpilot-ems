@@ -97,7 +97,7 @@ export function biogasBefundZeile(befunde: readonly BiogasBefund[] | null | unde
     case 'antrieb_gestoert':
       return { marke: { text: `${name} meldet eine Störung`, art: 'warn' }, satz: seit, link };
     case 'antrieb_steht_lang': {
-      const dauer = b.dauerMin == null ? '' : ` Er steht seit ${dauerText(b.dauerMin)}.`;
+      const dauer = b.dauerMin == null ? '' : ` Steht seit ${dauerText(b.dauerMin)}.`;
       return { marke: { text: `${name} steht länger als sonst`, art: 'warn' }, satz: `${seit}${dauer}`, link };
     }
     case 'behaelter_fast_voll': {
