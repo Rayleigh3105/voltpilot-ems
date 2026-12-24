@@ -112,6 +112,8 @@ class BiogasBefundDienstIT {
     private static final class Stand {
         final Map<String, Double> jetzt = new HashMap<>();
         final Map<String, Function<Instant, Double>> reihe = new HashMap<>();
+        /** Alter des jüngsten Werts je Punkt in Sekunden; ohne Eintrag 10. */
+        final Map<String, Long> alterS = new HashMap<>();
 
         Stand motor(int zustand, long tBits, double sollW) {
             jetzt.put(TE + "t_zustand", (double) zustand);
@@ -178,7 +180,7 @@ class BiogasBefundDienstIT {
             for (String k : keys) {
                 Double v = stand[0].jetzt.get(k);
                 if (v != null) {
-                    out.add(new Jungster(k, uhr.minusSeconds(10), BigDecimal.valueOf(v), "good"));
+                    out.add(new Jungster(k, uhr.minusSeconds(stand[0].alterS.getOrDefault(k, 10L)), BigDecimal.valueOf(v), "good"));
                 }
             }
             return out;
@@ -212,14 +214,18 @@ class BiogasBefundDienstIT {
 
     /** Ein guter Wert des Biogas-Bilds in der Messreihe der Anlagensteuerung, wie ihn die Box liefern würde. */
     private void belege(Welt w, String punkt, Instant zeit) {
+        belege(w, punkt, zeit, 1);
+    }
+
+    private void belege(Welt w, String punkt, Instant zeit, double wert) {
         UUID punktId = root.queryForObject("SELECT id FROM measurement_point WHERE site_id = ? "
                 + "AND entity_type = 'anlagensteuerung'", UUID.class, w.site());
         UUID geraet = root.queryForObject("SELECT id FROM device WHERE site_id = ?", UUID.class, w.site());
         root.update("INSERT INTO device_measurement_sample (time, received_at, tenant_id, site_id, device_id, entity_id, "
                 + "point_key, raw_numeric, quality, catalog_version, edge_sequence, aggregation_kind, "
-                + "long_term_cadence_s) VALUES (?, ?, ?, ?, ?, ?, ?, 1, 'good', 'test', 1, 'gauge', 300)",
+                + "long_term_cadence_s) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'good', 'test', 1, 'gauge', 300)",
                 java.sql.Timestamp.from(zeit), java.sql.Timestamp.from(zeit), w.mandant(), w.site(), geraet, punktId,
-                punkt);
+                punkt, wert);
     }
 
     private void lauf(Welt w, Instant jetzt) {
@@ -529,6 +535,60 @@ class BiogasBefundDienstIT {
         st.gas("analyse_alter_s", 600);
         lauf(w, JETZT.plusSeconds(240));
         assertThat(arten(w)).isEmpty();
+    }
+
+    @Test
+    void einVeralteterWertEntwarntNie_einOffenerBefundBleibt() {
+        Stand st = new Stand().motor(2, 3, 400_000).anlage(0, null).gas("gas_bits", 1).gas("fackel", 1);
+        Welt w = welt(new Stand[] {st});
+        lauf(w, JETZT);
+        assertThat(arten(w)).containsExactly("fackel", "ueberdruck");
+
+        // Beide Werte stehen jetzt auf 0, sind aber älter als 180 Sekunden (die Box liefert nichts Neues, die
+        // Minutenreihe der Fackel hat keine frischen Werte): keine Entwarnung.
+        st.gas("gas_bits", 0).gas("fackel", 0);
+        st.reihe.put("biogas.gas.fackel", m -> null);
+        st.alterS.put("biogas.gas.gas_bits", 200L);
+        st.alterS.put("biogas.gas.fackel", 200L);
+        lauf(w, JETZT.plusSeconds(120));
+        assertThat(arten(w)).containsExactly("fackel", "ueberdruck");
+    }
+
+    @Test
+    void gasqualitaet_unbekanntStattOk_wennDieAnalyseAelterAlsZweiStundenIst() {
+        Welt w = welt(new Stand[] {new Stand().motor(2, 3, 400_000).anlage(0, null)});
+        lauf(w, JETZT);
+        belege(w, "biogas.gas.methan", JETZT.minusSeconds(30), 52);
+        belege(w, "biogas.gas.analyse_alter_s", JETZT.minusSeconds(30), 3 * 3600);
+        assertThat(lies(w, "biogas.gasqualitaet", JETZT).bekannt()).as("Analyse drei Stunden alt").isFalse();
+        belege(w, "biogas.gas.analyse_alter_s", JETZT.minusSeconds(10), 600);
+        assertThat(lies(w, "biogas.gasqualitaet", JETZT).zustandswort()).isEqualTo("ok");
+    }
+
+    @Test
+    void einWertDerNieAusserhalbStand_haeltDenBefundNichtOffen() {
+        h2sGrenze = 200;
+        Stand st = new Stand().motor(2, 3, 400_000).anlage(0, null).gas("analyse_alter_s", 600).gas("methan", 44)
+                .gas("sauerstoff", 0.3).gas("schwefelwasserstoff", 50);
+        Welt w = welt(new Stand[] {st});
+        lauf(w, JETZT);
+        assertThat(root.queryForObject("SELECT gruende FROM biogas_befund WHERE site_id = ?", String.class, w.site()))
+                .isEqualTo("methan");
+
+        // Methan ist zurück, Sauerstoff steht auf 0,9 % (unter seiner Öffnungsgrenze 1 %, über der Rückkehrgrenze 0,8 %):
+        // der Befund endet, Sauerstoff hält ihn nicht.
+        st.gas("methan", 50).gas("sauerstoff", 0.9);
+        lauf(w, JETZT.plusSeconds(120));
+        assertThat(arten(w)).isEmpty();
+    }
+
+    @Test
+    void sauerstoffNennt104ProzentMitZweiStellen() {
+        Welt w = welt(new Stand[] {new Stand().motor(2, 3, 400_000).anlage(0, null).gas("analyse_alter_s", 600)
+                .gas("methan", 52).gas("sauerstoff", 1.04).gas("schwefelwasserstoff", 50)});
+        lauf(w, JETZT);
+        assertThat(lies(w, "biogas.gasqualitaet", JETZT).text()).isEqualTo(
+                "Das Biogas ist seit 12:50 Uhr nicht in Ordnung: Sauerstoff 1,04 % (über 1 %).");
     }
 
     @Test

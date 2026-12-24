@@ -283,6 +283,18 @@ export function installHelpFixtures() {
       ],
     });
   }
+  // `&biogas=gas` / `&biogas=druck`: die Befunde aus dem Biogas-Bild (VOE-293 Teil biogas-befunde) auf der Kachel „Motoren“ -
+  // Gas mit allen drei Werten außerhalb (der längste Satz) und Überdruck mit Druckwert (die Marke „Gefahr“).
+  if (erzFall === 'buettner' && (biogasBefund === 'gas' || biogasBefund === 'druck')) {
+    const seit = new Date(Date.now() - 75 * 60_000).toISOString();
+    const leer = { einheitName: null, seit, sollKw: null, fuellstandPct: null, vollInMin: null, motorSteht: false, verlustKwh: null,
+      druckMbar: null, fackelStunden: null, methanPct: null, sauerstoffPct: null, h2sPpm: null, h2sGrenzePpm: null, gruende: null };
+    (biogasBefundApi as unknown as Record<string, unknown>).befunde = async () => ({
+      befunde: [biogasBefund === 'gas'
+        ? { ...leer, art: 'gasqualitaet', methanPct: 44.2, sauerstoffPct: 1.04, h2sPpm: 250, h2sGrenzePpm: 200, gruende: 'h2s,methan,sauerstoff' }
+        : { ...leer, art: 'ueberdruck', druckMbar: 8 }],
+    });
+  }
   if (erzFall) {
     Object.assign(site, erzFall === 'buettner'
       ? { name: 'Biogas Lindenhof', plantKind: 'direktvermarktung', maxFeedInKw: 99, netzladenErlaubt: false }

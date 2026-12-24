@@ -44,19 +44,24 @@ public class BiogasBefundRepository {
         public static final Zahlen LEER = new Zahlen(null, null, null, null, null, null, null);
     }
 
+    /** Der jüngste gute Wert eines Punkts und wann ihn die Box lieferte. */
+    public record Probe(Instant zeit, Double zahl) {}
+
     /**
-     * Wann die Box zuletzt einen guten Wert dieses Punkts der Anlagensteuerung der Anlage geliefert hat; {@code null} =
-     * nie. Ein Punkt ohne Sample ist unbekannt (Gültig-Bit 0 oder Biogas-Bild nicht gelesen), und die Meldung sagt dann
-     * nie „in Ordnung".
+     * Der jüngste gute Wert dieses Punkts der Anlagensteuerung der Anlage; {@code null} = nie. Ein Punkt ohne Sample ist
+     * unbekannt (Gültig-Bit 0 oder Biogas-Bild nicht gelesen), und die Meldung sagt dann nie „in Ordnung".
      */
-    public Instant letzterWert(UUID siteId, String pointKey) {
-        Timestamp t = jdbc.queryForObject("SELECT max(l.time) FROM measurement_point m CROSS JOIN LATERAL "
-                + "(SELECT d.time FROM device_measurement_sample d WHERE d.tenant_id = m.tenant_id "
+    public Probe letzterWert(UUID siteId, String pointKey) {
+        List<Probe> l = jdbc.query("SELECT l.time, l.zahl FROM measurement_point m CROSS JOIN LATERAL "
+                + "(SELECT d.time, coalesce(d.decoded_numeric, d.raw_numeric) AS zahl FROM device_measurement_sample d WHERE d.tenant_id = m.tenant_id "
                 + "AND d.entity_id = m.id AND d.point_key = ? AND d.quality = 'good' "
                 + "AND d.role IS DISTINCT FROM 'spiegel' ORDER BY d.time DESC LIMIT 1) l "
-                + "WHERE m.site_id = ? AND m.entity_type = '" + AnlagensteuerungRepository.ENTITY_TYPE + "'",
-                Timestamp.class, pointKey, siteId);
-        return t == null ? null : t.toInstant();
+                + "WHERE m.site_id = ? AND m.entity_type = '" + AnlagensteuerungRepository.ENTITY_TYPE + "' "
+                + "ORDER BY l.time DESC LIMIT 1",
+                (rs, n) -> new Probe(rs.getTimestamp(1).toInstant(),
+                        rs.getBigDecimal(2) == null ? null : rs.getBigDecimal(2).doubleValue()),
+                pointKey, siteId);
+        return l.isEmpty() ? null : l.get(0);
     }
 
     /** Die Motorgrenze für Schwefelwasserstoff (ppm) der Anlagensteuerung; {@code null} = nicht eingetragen. */

@@ -18,9 +18,10 @@ import org.springframework.stereotype.Component;
 
 /**
  * Der {@code biogas_befund}-Leser (VOE-293 Teil bhkw-befunde): macht den Befund des {@link BiogasBefundDienst} zur
- * Wertart der Überwachung. Bezug ist die Anlage; sechs Felder, eins je Meldung. Der Zustand ist {@code ok}, sobald die
- * Lage „aktuell" sagt und kein Befund offen ist - sonst ist der Wert UNBEKANNT, nie „ok": eine Datenlücke ist keine
- * Entwarnung. Der Satz der Meldung nennt den Motor oder den Gasspeicher, seit wann, den Verlust in kWh und, wo er
+ * Wertart der Überwachung. Bezug ist die Anlage; zehn Felder, eins je Meldung. Der Zustand ist {@code ok}, sobald die
+ * Lage „aktuell" sagt und kein Befund offen ist - bei Druck, Fackel und Gas zusätzlich nur mit frischem Wert des
+ * Biogas-Bilds (bei Gas auch einer Analyse, die nicht älter als zwei Stunden ist) - sonst ist der Wert UNBEKANNT, nie
+ * „ok": eine Datenlücke ist keine Entwarnung. Der Satz der Meldung nennt den Motor oder den Gasspeicher, seit wann, den Verlust in kWh und, wo er
  * bekannt ist, die Zahlen. Er verspricht keine Sicherheitsfunktion: VoltPilot meldet zusätzlich zum Störmelder der Anlage.
  */
 @Component
@@ -37,6 +38,7 @@ public class BiogasBefundWerteLeser implements WerteLeser {
     public static final String FELD_FACKEL = "fackel";
     public static final String FELD_GASQUALITAET = "gasqualitaet";
     public static final String OK = "ok";
+    private static final String ANALYSE_ALTER = "biogas.gas.analyse_alter_s";
 
     private static final DateTimeFormatter UHR = DateTimeFormatter.ofPattern("HH:mm", Locale.GERMANY)
             .withZone(HistoryRange.ZONE);
@@ -128,8 +130,17 @@ public class BiogasBefundWerteLeser implements WerteLeser {
         if (beleg != null) {
             // Das Biogas-Bild ist ein eigener Bereich der Steuerung: ohne frischen Wert (Bild nicht gelesen, Gültig-Bit
             // 0) weiß VoltPilot nichts, und unbekannt ist kein „in Ordnung".
-            Instant zuletzt = repo.letzterWert(bezug.id(), beleg);
-            if (zuletzt == null || zuletzt.isBefore(jetzt.minusSeconds(BiogasBefundDienst.gasFrischeS(beleg)))) {
+            BiogasBefundRepository.Probe probe = repo.letzterWert(bezug.id(), beleg);
+            if (probe == null || probe.zeit().isBefore(jetzt.minusSeconds(BiogasBefundDienst.gasFrischeS(beleg)))) {
+                return Lesung.unbekannt();
+            }
+        }
+        if (FELD_GASQUALITAET.equals(feld)) {
+            // Eine Analyse über zwei Stunden bewertet der Dienst nicht; dann ist der Zustand unbekannt, nicht „ok".
+            BiogasBefundRepository.Probe alter = repo.letzterWert(bezug.id(), ANALYSE_ALTER);
+            if (alter == null || alter.zahl() == null
+                    || alter.zeit().isBefore(jetzt.minusSeconds(BiogasBefundDienst.gasFrischeS(ANALYSE_ALTER)))
+                    || alter.zahl() > BiogasBefundRegel.ANALYSE_MAX_ALTER_S) {
                 return Lesung.unbekannt();
             }
         }
@@ -237,7 +248,7 @@ public class BiogasBefundWerteLeser implements WerteLeser {
             teile.add("Methan " + zahl1(z.methanPct()) + " % (unter " + zahl(BiogasBefundRegel.METHAN_MIN_PROZENT) + " %)");
         }
         if (gruende.contains("sauerstoff") && z.sauerstoffPct() != null) {
-            teile.add("Sauerstoff " + zahl(z.sauerstoffPct()) + " % (über " + zahl(BiogasBefundRegel.SAUERSTOFF_MAX_PROZENT)
+            teile.add("Sauerstoff " + zahl2(z.sauerstoffPct()) + " % (über " + zahl(BiogasBefundRegel.SAUERSTOFF_MAX_PROZENT)
                     + " %)");
         }
         return "Das Biogas ist seit " + UHR.format(b.seit()) + " Uhr nicht in Ordnung"
@@ -261,6 +272,14 @@ public class BiogasBefundWerteLeser implements WerteLeser {
     private static String zahl1(double v) {
         NumberFormat f = NumberFormat.getNumberInstance(Locale.GERMANY);
         f.setMaximumFractionDigits(1);
+        f.setMinimumFractionDigits(0);
+        return f.format(v);
+    }
+
+    /** Zwei Nachkommastellen: Sauerstoff löst auf 0,01 % auf, 1,04 % darf nicht als „1" neben der Grenze 1 stehen. */
+    private static String zahl2(double v) {
+        NumberFormat f = NumberFormat.getNumberInstance(Locale.GERMANY);
+        f.setMaximumFractionDigits(2);
         f.setMinimumFractionDigits(0);
         return f.format(v);
     }

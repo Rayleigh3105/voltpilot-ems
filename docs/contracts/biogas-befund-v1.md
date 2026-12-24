@@ -60,7 +60,7 @@ Warnung, `biogas.gasqualitaet`, wenn die Analyse (`analyse_gueltig`) nicht älte
 
 | Wert | Außerhalb | Dauer | Schließt |
 |---|---|---|---|
-| Schwefelwasserstoff | über der eingetragenen Motorgrenze (`geraet.biogas_h2s_grenze_ppm`) | 60 Minuten, mindestens 50 mit Wert | unter 90 % der Grenze |
+| Schwefelwasserstoff | über der eingetragenen Motorgrenze (`geraet.biogas_h2s_grenze_ppm`) | 60 Minuten, mindestens 50 mit Wert | bis 90 % der Grenze |
 | Methan | unter 45 % | 10 Minuten, mindestens 8 mit Wert | ab 47 % |
 | Sauerstoff | über 1 % | 10 Minuten, mindestens 8 mit Wert | bis 0,8 % |
 
@@ -69,6 +69,7 @@ Die Dauer für Methan und Sauerstoff nennt der Plan nicht; zehn Minuten fangen d
 Das Eintragen der Grenze gehört zum Assistenten im Portal; bis dahin steht die Spalte leer.
 Ist ein Wert unbekannt und keiner außerhalb, wird nicht bewertet; ein offener Befund bleibt dann.
 Die Spalte `gruende` nennt, welche Werte außerhalb stehen (`h2s`, `methan`, `sauerstoff`).
+Nur die dort genannten Werte schließen mit der Rückkehrgrenze der Tabelle und dem jüngsten Wert; jeder andere Wert wird weiter mit seiner Öffnungsgrenze und Dauer beurteilt, so dass ein Wert, der nie außerhalb stand, einen offenen Befund nicht hält und nicht als Grund erscheint.
 
 ## Meldungen
 

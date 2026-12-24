@@ -117,3 +117,26 @@ test('Kachel „Motoren“ zeigt den Biogas-Befund mit Link in die Meldungen (VO
   expect(await ueberlauf(page)).toBe(0);
   expect(fehler).toEqual([]);
 });
+
+for (const breite of [390, 1440] as const) {
+  test(`Kachel „Motoren“ zeigt Gas nicht in Ordnung und Überdruck aus dem Biogas-Bild bei ${breite}px (VOE-293 Teil biogas-befunde)`, async ({ page }) => {
+    await page.setViewportSize({ width: breite, height: breite < 720 ? 844 : 1000 });
+    const fehler: string[] = [];
+    page.on('pageerror', (e) => fehler.push(e.message));
+    await page.clock.setFixedTime(new Date('2026-09-10T10:00:00Z'));
+    const bild = process.env.GAS_KACHEL_FOTOS;
+    for (const [fall, marke, satz] of [
+      ['gas', 'Gas nicht in Ordnung', 'Seit 10:45 Uhr. Außerhalb: Schwefelwasserstoff, Methan, Sauerstoff. Meldung ansehen ›'],
+      ['druck', 'Anlage meldet Überdruck', 'Seit 10:45 Uhr. Druck im Gasspeicher 8 mbar. Meldung ansehen ›'],
+    ] as const) {
+      await page.goto(`/e2e/help.html?erzeuger=buettner&biogas=${fall}#/anlage/help-site`);
+      const kachel = page.locator('[data-kachel="einheiten"]');
+      await expect(kachel.locator('.vp-k-befund')).toBeVisible();
+      expect(await text(page, '[data-kachel="einheiten"] .vp-k-marke')).toBe(marke);
+      expect(await text(page, '[data-kachel="einheiten"] .vp-k-befund')).toBe(satz);
+      expect(await ueberlauf(page)).toBe(0);
+      if (bild) await kachel.screenshot({ path: `${bild}/kachel-motoren-${fall}-${breite}.png` });
+    }
+    expect(fehler).toEqual([]);
+  });
+}

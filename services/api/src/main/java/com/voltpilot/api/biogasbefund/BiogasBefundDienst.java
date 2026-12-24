@@ -24,12 +24,14 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 /**
- * Der Biogas-Befund-Dienst (VOE-293 Teil bhkw-befunde): bewertet je Anlage mit BHKW-Motor das Erzeuger-Registerbild v1
- * - Motor steht, Gasspeicher voll oder fast leer, Sammelstörung - und hält das Ergebnis in {@code biogas_befund}. Ein
+ * Der Biogas-Befund-Dienst (VOE-293 Teile bhkw-befunde und biogas-befunde): bewertet je Anlage mit BHKW-Motor das
+ * Erzeuger-Registerbild v1 - Motor steht, Gasspeicher voll oder fast leer, Sammelstörung - und das Biogas-Bild
+ * (Über- und Unterdruck, Fackel, Gasqualität; {@link #gasBefunde}) und hält das Ergebnis in {@code biogas_befund}. Ein
  * Lauf gilt dem Kundenbereich des {@link TenantContext} (den {@link BiogasBefundLaeufer} setzt) und läuft jede Minute.
  *
  * <p>Den Datenstand liest der Dienst aus der Lage der Anlage ({@link LageDienst}) und aus dem Alter jedes Werts (zwei
- * Takte seines Felds, {@link ErzeugerRegisterbild#aktuellBisS}): ist die Lage nicht „aktuell" oder fehlt ein Wert, wird
+ * Takte seines Felds, {@link ErzeugerRegisterbild#aktuellBisS}; beim Biogas-Bild {@link #gasFrischeS}): ist die Lage
+ * nicht „aktuell" oder fehlt ein Wert, wird
  * nichts bewertet und nichts geschlossen - eine Datenlücke wird nie zum Fehler und nie zur Entwarnung. Der Dienst
  * schreibt nichts an die Steuerung und gibt keine Sicherheitsaussage ab.
  *
@@ -273,14 +275,15 @@ public class BiogasBefundDienst {
                             null, null));
         }
 
-        boolean gasOffen = repo.offener(siteId, BiogasBefundRegel.ART_GASQUALITAET, null) != null;
+        BiogasBefundRepository.Befund gasOffen = repo.offener(siteId, BiogasBefundRegel.ART_GASQUALITAET, null);
+        List<String> offeneGruende = gasOffen == null ? List.of() : offeneGruende(gasOffen);
         BiogasBefundRegel.GasUrteil gas = BiogasBefundRegel.gasqualitaet(true, new BiogasBefundRegel.Analyse(
                 b.jetzt.get(P + "analyse_alter_s"), b.jetzt.get(P + "methan"), b.jetzt.get(P + "sauerstoff"),
                 b.jetzt.get(P + "schwefelwasserstoff"), h2sGrenze == null ? null : h2sGrenze.doubleValue(),
                 b.reihe(P + "methan", BiogasBefundRegel.GAS_MINUTEN),
                 b.reihe(P + "sauerstoff", BiogasBefundRegel.GAS_MINUTEN),
                 h2sGrenze == null ? List.of() : b.reihe(P + "schwefelwasserstoff", BiogasBefundRegel.H2S_MINUTEN),
-                gasOffen));
+                offeneGruende));
         if (gas.grund() == null) {
             List<String> gruende = new ArrayList<>();
             if (gas.h2s()) {
@@ -299,6 +302,15 @@ public class BiogasBefundDienst {
                             b.jetzt.get(P + "sauerstoff"), b.jetzt.get(P + "schwefelwasserstoff"), h2sGrenze,
                             String.join(",", gruende)));
         }
+    }
+
+    /** Die Werte, derentwegen der offene Befund steht; ohne Angabe (Zeile ohne {@code gruende}) gelten alle drei. */
+    private static List<String> offeneGruende(BiogasBefundRepository.Befund offen) {
+        String g = offen.zahlen() == null ? null : offen.zahlen().gruende();
+        if (g == null || g.isBlank()) {
+            return List.of(BiogasBefundRegel.GRUND_H2S, BiogasBefundRegel.GRUND_METHAN, BiogasBefundRegel.GRUND_SAUERSTOFF);
+        }
+        return List.of(g.split(","));
     }
 
     /** Frische eines Werts des Biogas-Bilds: die Frische des Bilds (180 s) oder zwei Takte des Felds, je nachdem, was länger ist. */

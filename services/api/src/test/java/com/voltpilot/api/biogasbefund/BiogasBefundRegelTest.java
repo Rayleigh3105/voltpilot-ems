@@ -139,6 +139,12 @@ class BiogasBefundRegelTest {
         }
     }
 
+    private static java.util.List<String> gruende(JsonNode n) {
+        java.util.List<String> l = new java.util.ArrayList<>();
+        n.forEach(x -> l.add(x.asText()));
+        return l;
+    }
+
     @Test
     void jederGasqualitaetVektorErgibtDasUrteilDesVertrags() {
         assertThat(VEKTOREN.path("gasqualitaet").size()).isGreaterThanOrEqualTo(25);
@@ -147,7 +153,7 @@ class BiogasBefundRegelTest {
             BiogasBefundRegel.Analyse a = new BiogasBefundRegel.Analyse(zahl(f, "alter_s"), zahl(f, "methan"),
                     zahl(f, "sauerstoff"), zahl(f, "h2s"), zahl(f, "h2s_grenze_ppm"),
                     reihe(f.path("methan_reihe"), JsonNode::asDouble), reihe(f.path("sauerstoff_reihe"), JsonNode::asDouble),
-                    reihe(f.path("h2s_reihe"), JsonNode::asDouble), f.path("offen").asBoolean());
+                    reihe(f.path("h2s_reihe"), JsonNode::asDouble), gruende(f.path("offen_gruende")));
             BiogasBefundRegel.GasUrteil u = BiogasBefundRegel.gasqualitaet(f.path("lage_aktuell").asBoolean(), a);
             JsonNode e = f.path("erwartet");
             assertThat(code(u.grund())).as(name).isEqualTo(text(e, "grund"));

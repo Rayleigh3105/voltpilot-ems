@@ -915,7 +915,7 @@ export const WERTART_TEXTE: Record<string, WertartTexte> = {
         '{satz}',
         'Die Fackel Ihrer Biogas-Anlage brennt seit {beginn}.',
       ],
-      ursache: 'Die Fackel verbrennt Gas, das nicht genutzt wird. Üblich ist das bei vollem Gasspeicher oder stehenden Motoren; VoltPilot zählt die Fackelstunden mit.',
+      ursache: 'Die Fackel verbrennt Gas, das nicht genutzt wird. Üblich ist das bei vollem Gasspeicher oder stehenden Motoren; die Meldung nennt den Zählerstand der Fackelstunden, wenn die Steuerung ihn meldet.',
       was_tun: 'Prüfen Sie, ob die Motoren laufen und wie voll der Gasspeicher ist. Die Sicherheitseinrichtungen Ihrer Anlage handeln selbst; diese Meldung kommt zusätzlich und ersetzt weder den Störmelder noch Ihren Alarmplan.',
       push: 'Fackel brennt seit {beginn}.',
       entwarnung_titel: 'Fackel ist aus',

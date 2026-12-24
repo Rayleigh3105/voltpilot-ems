@@ -7,8 +7,9 @@ import java.util.Locale;
  * Die Regeln des Biogas-Befund-Dienstes (VOE-293 Teil bhkw-befunde), rein: keine Datenbank, keine Uhr. Die Vektoren in
  * {@code docs/contracts/biogas-befund-vectors.json} halten sie fest ({@code BiogasBefundRegelTest}).
  *
- * <p>Sie lesen nur, was das Erzeuger-Registerbild v1 heute liefert: Zustand und Bits je Motor, die Anlagenbits, den
- * Füllstand des Gasspeichers und die Vorgaben. Wer nicht urteilen kann, sagt es mit einem {@link Grund}: ein
+ * <p>Sie lesen, was das Erzeuger-Registerbild v1 liefert (Zustand und Bits je Motor, die Anlagenbits, den Füllstand des
+ * Gasspeichers und die Vorgaben) und was das Biogas-Bild liefert (Druckbits, Fackel, Methan, Sauerstoff,
+ * Schwefelwasserstoff und das Alter der Analyse). Wer nicht urteilen kann, sagt es mit einem {@link Grund}: ein
  * unbekannter Wert ist keine Null, und ein Urteil, das nicht sicher ist, ist kein Befund. Ein Befund ist eine
  * zusätzliche Meldung von VoltPilot und keine Sicherheitseinrichtung.
  */
@@ -331,10 +332,17 @@ public final class BiogasBefundRegel {
      * @param methanReihe  Methan der letzten {@link #GAS_MINUTEN} Minuten, älteste zuerst, {@code null} = fehlt
      * @param sauerstoffReihe Sauerstoff der letzten {@link #GAS_MINUTEN} Minuten
      * @param h2sReihe     Schwefelwasserstoff der letzten {@link #H2S_MINUTEN} Minuten
-     * @param offen        ein Befund „Gas nicht in Ordnung" ist schon offen
+     * @param offeneGruende die Werte, derentwegen ein Befund „Gas nicht in Ordnung" schon offen ist ({@link #GRUND_H2S},
+     *                     {@link #GRUND_METHAN}, {@link #GRUND_SAUERSTOFF}); leer = keiner offen. Nur diese Werte
+     *                     schließen mit der Rückkehrgrenze und dem jüngsten Wert; jeder andere Wert wird mit seiner
+     *                     Öffnungsregel und Dauer beurteilt, damit ein Wert, der nie außerhalb stand, den Befund nicht hält
      */
     public record Analyse(Double alterS, Double methan, Double sauerstoff, Double h2s, Double h2sGrenzePpm,
-            List<Double> methanReihe, List<Double> sauerstoffReihe, List<Double> h2sReihe, boolean offen) {}
+            List<Double> methanReihe, List<Double> sauerstoffReihe, List<Double> h2sReihe, List<String> offeneGruende) {}
+
+    public static final String GRUND_H2S = "h2s";
+    public static final String GRUND_METHAN = "methan";
+    public static final String GRUND_SAUERSTOFF = "sauerstoff";
 
     /** Was die Analyse zeigt: welche Werte außerhalb stehen. */
     public record GasUrteil(Grund grund, boolean schlecht, boolean h2s, boolean methan, boolean sauerstoff) {
@@ -355,16 +363,19 @@ public final class BiogasBefundRegel {
         if (a.alterS() > ANALYSE_MAX_ALTER_S) {
             return GasUrteil.nichtBewertet(Grund.ANALYSE_ALT);
         }
-        double methanGrenze = a.offen() ? METHAN_SCHLIESSEN_PROZENT : METHAN_MIN_PROZENT;
-        double o2Grenze = a.offen() ? SAUERSTOFF_SCHLIESSEN_PROZENT : SAUERSTOFF_MAX_PROZENT;
-        Lage methan = a.offen() ? jetzt(a.methan(), v -> v < methanGrenze)
+        boolean methanOffen = a.offeneGruende().contains(GRUND_METHAN);
+        boolean o2Offen = a.offeneGruende().contains(GRUND_SAUERSTOFF);
+        boolean h2sOffen = a.offeneGruende().contains(GRUND_H2S);
+        double methanGrenze = methanOffen ? METHAN_SCHLIESSEN_PROZENT : METHAN_MIN_PROZENT;
+        double o2Grenze = o2Offen ? SAUERSTOFF_SCHLIESSEN_PROZENT : SAUERSTOFF_MAX_PROZENT;
+        Lage methan = methanOffen ? jetzt(a.methan(), v -> v < methanGrenze)
                 : reihe(a.methanReihe(), GAS_MINUTEN, GAS_MINDEST_WERTE, v -> v < methanGrenze);
-        Lage o2 = a.offen() ? jetzt(a.sauerstoff(), v -> v > o2Grenze)
+        Lage o2 = o2Offen ? jetzt(a.sauerstoff(), v -> v > o2Grenze)
                 : reihe(a.sauerstoffReihe(), GAS_MINUTEN, GAS_MINDEST_WERTE, v -> v > o2Grenze);
         Lage h2s = Lage.OK;
         if (a.h2sGrenzePpm() != null && a.h2sGrenzePpm() > 0) {
-            double grenze = a.offen() ? a.h2sGrenzePpm() * H2S_SCHLIESSEN_ANTEIL : a.h2sGrenzePpm();
-            h2s = a.offen() ? jetzt(a.h2s(), v -> v > grenze)
+            double grenze = h2sOffen ? a.h2sGrenzePpm() * H2S_SCHLIESSEN_ANTEIL : a.h2sGrenzePpm();
+            h2s = h2sOffen ? jetzt(a.h2s(), v -> v > grenze)
                     : reihe(a.h2sReihe(), H2S_MINUTEN, H2S_MINDEST_WERTE, v -> v > grenze);
         }
         boolean schlecht = methan == Lage.VERLETZT || o2 == Lage.VERLETZT || h2s == Lage.VERLETZT;
