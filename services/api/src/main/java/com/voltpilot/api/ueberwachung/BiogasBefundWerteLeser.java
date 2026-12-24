@@ -240,16 +240,29 @@ public class BiogasBefundWerteLeser implements WerteLeser {
         BiogasBefundRepository.Zahlen z = b.zahlen();
         List<String> teile = new java.util.ArrayList<>();
         String gruende = z.gruende() == null ? "" : z.gruende();
+        // Ein offener Befund bleibt, bis der Wert die Rückkehrgrenze erreicht: liegt er schon wieder innerhalb der
+        // Öffnungsgrenze, nennt der Satz die Rückkehrgrenze und nicht die Grenze, die er nicht mehr verletzt.
         if (gruende.contains("h2s") && z.h2sPpm() != null) {
-            teile.add("Schwefelwasserstoff " + zahl(z.h2sPpm()) + " ppm"
-                    + (z.h2sGrenzePpm() == null ? "" : " (Motorgrenze " + z.h2sGrenzePpm() + " ppm, seit über einer Stunde)"));
+            String grenze = "";
+            if (z.h2sGrenzePpm() != null) {
+                grenze = z.h2sPpm() > z.h2sGrenzePpm()
+                        ? " (Motorgrenze " + z.h2sGrenzePpm() + " ppm, seit über einer Stunde)"
+                        : " (Motorgrenze " + z.h2sGrenzePpm() + " ppm, wieder in Ordnung bis "
+                                + zahl(z.h2sGrenzePpm() * BiogasBefundRegel.H2S_SCHLIESSEN_ANTEIL) + " ppm)";
+            }
+            teile.add("Schwefelwasserstoff " + zahl(z.h2sPpm()) + " ppm" + grenze);
         }
         if (gruende.contains("methan") && z.methanPct() != null) {
-            teile.add("Methan " + zahl1(z.methanPct()) + " % (unter " + zahl(BiogasBefundRegel.METHAN_MIN_PROZENT) + " %)");
+            teile.add("Methan " + zahl1(z.methanPct()) + " % ("
+                    + (z.methanPct() < BiogasBefundRegel.METHAN_MIN_PROZENT
+                            ? "unter " + zahl(BiogasBefundRegel.METHAN_MIN_PROZENT)
+                            : "wieder in Ordnung ab " + zahl(BiogasBefundRegel.METHAN_SCHLIESSEN_PROZENT)) + " %)");
         }
         if (gruende.contains("sauerstoff") && z.sauerstoffPct() != null) {
-            teile.add("Sauerstoff " + zahl2(z.sauerstoffPct()) + " % (über " + zahl(BiogasBefundRegel.SAUERSTOFF_MAX_PROZENT)
-                    + " %)");
+            teile.add("Sauerstoff " + zahl2(z.sauerstoffPct()) + " % ("
+                    + (z.sauerstoffPct() > BiogasBefundRegel.SAUERSTOFF_MAX_PROZENT
+                            ? "über " + zahl(BiogasBefundRegel.SAUERSTOFF_MAX_PROZENT)
+                            : "wieder in Ordnung bis " + zahl(BiogasBefundRegel.SAUERSTOFF_SCHLIESSEN_PROZENT)) + " %)");
         }
         return "Das Biogas ist seit " + UHR.format(b.seit()) + " Uhr nicht in Ordnung"
                 + (teile.isEmpty() ? "." : ": " + aufzaehlen(teile) + ".");

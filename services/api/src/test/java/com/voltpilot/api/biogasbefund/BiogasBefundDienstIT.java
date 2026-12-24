@@ -583,6 +583,27 @@ class BiogasBefundDienstIT {
     }
 
     @Test
+    void imRueckkehrbandNenntDerSatzDieRueckkehrgrenzeStattDerOeffnungsgrenze() {
+        h2sGrenze = 200;
+        Stand st = new Stand().motor(2, 3, 400_000).anlage(0, null).gas("analyse_alter_s", 600).gas("methan", 44)
+                .gas("sauerstoff", 1.2).gas("schwefelwasserstoff", 250);
+        st.reihe.put("biogas.gas.schwefelwasserstoff", m -> 250.0);
+        Welt w = welt(new Stand[] {st});
+        lauf(w, JETZT);
+        assertThat(root.queryForObject("SELECT gruende FROM biogas_befund WHERE site_id = ?", String.class, w.site()))
+                .isEqualTo("h2s,methan,sauerstoff");
+
+        // Alle drei Werte liegen wieder innerhalb ihrer Öffnungsgrenze, aber noch nicht an der Rückkehrgrenze.
+        st.gas("methan", 46).gas("sauerstoff", 0.9).gas("schwefelwasserstoff", 190);
+        lauf(w, JETZT.plusSeconds(120));
+        assertThat(arten(w)).containsExactly("gasqualitaet");
+        assertThat(lies(w, "biogas.gasqualitaet", JETZT.plusSeconds(120)).text()).isEqualTo(
+                "Das Biogas ist seit 12:00 Uhr nicht in Ordnung: Schwefelwasserstoff 190 ppm (Motorgrenze 200 ppm, wieder "
+                        + "in Ordnung bis 180 ppm), Methan 46 % (wieder in Ordnung ab 47 %) und Sauerstoff 0,9 % (wieder in "
+                        + "Ordnung bis 0,8 %).");
+    }
+
+    @Test
     void sauerstoffNennt104ProzentMitZweiStellen() {
         Welt w = welt(new Stand[] {new Stand().motor(2, 3, 400_000).anlage(0, null).gas("analyse_alter_s", 600)
                 .gas("methan", 52).gas("sauerstoff", 1.04).gas("schwefelwasserstoff", 50)});
