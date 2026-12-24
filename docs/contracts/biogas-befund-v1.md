@@ -95,6 +95,8 @@ Die Dienste werten nur die erste Anlagensteuerung mit einem BHKW-Motor aus.
 
 ## Biogas-Lage für das Portal
 
+`GET /api/v1/sites/{siteId}/biogas` gehört zum Modul Erzeuger und Vermarktung (`@ModulLesen`); in der Basis liegt nur der Befund „Motor steht“ (`GET .../biogas-befunde`).
+
 Namen und Grenze trägt das Portal an zwei Stellen ein, beide über dieselbe Route `PUT /api/v1/geraete/{id}/anlagensteuerung/biogas`: im Schritt Biogas des Assistenten und im Abschnitt Biogas der Anlagensteuerung (jede bestehende Anlage, nur mit dem Recht `geraet.einrichten`).
 
 `GET /api/v1/sites/{siteId}/biogas` liefert die Werte des Biogas-Bilds für die Kacheln „Gas und Behälter“ und „Motoren“, den Abschnitt Biogas der Anlagensteuerung und die Motorwerte (`BiogasLageDienst`).

@@ -1,5 +1,6 @@
 package com.voltpilot.api.biogasbefund;
 
+import com.voltpilot.api.modul.ModulLesen;
 import com.voltpilot.api.zugriff.Geltungsbereich;
 import com.voltpilot.api.zugriff.Recht;
 import com.voltpilot.api.zugriff.RechtZiel;
@@ -26,6 +27,8 @@ public class BiogasLageController {
         this.geltungsbereich = geltungsbereich;
     }
 
+    // Gas, Behälter, Antriebe und Motorwerte gehören zum Modul Erzeuger und Vermarktung; in der Basis liegt nur der Befund „Motor steht“.
+    @ModulLesen("erzeuger-vermarktung")
     @GetMapping("/api/v1/sites/{siteId}/biogas")
     public BiogasLageDienst.Lage lage(@PathVariable UUID siteId) {
         geltungsbereich.requireSite(siteId);
