@@ -28,38 +28,21 @@ const unbekannt: GeraetMeldungZeile = {
   ...netz, wort: 'alarm-1', wortAnzeige: 'Alarm 1', code: 40, titel: null, ursache: null, schritt: null,
   herstellertext: null, familie: 'huawei', von: lokal(8, 14), bis: lokal(8, 20),
 };
-const motorMeldung: GeraetMeldungZeile = {
-  entityId: WR, familie: 'easygen', wort: 'fehler1', wortAnzeige: 'Fehlercode der Motorsteuerung', code: 3325,
-  titel: 'Motor startet nicht',
-  ursache: 'Die Motorsteuerung hat den Start abgebrochen, weil der Motor nicht innerhalb der eingestellten Zeit angelaufen ist.',
-  schritt: 'Melden Sie die Störung Ihrem Installationsbetrieb oder dem Service Ihres Motors. VoltPilot greift nicht in den Motor ein.',
-  lage: 'stoerung', herstellertext: 'Start fail', herkunft: 'Woodward easYgen-3000, Handbuch 37225D/37416B',
-  von: lokal(12, 58), bis: null, block: 1, einheit: 2,
-};
-const motorAlt: GeraetMeldungZeile = {
-  ...motorMeldung, code: 15126, titel: 'Gelbe Warnlampe des Motorsteuergeräts', herstellertext: 'Amber warning lamp',
-  lage: 'hinweis', von: lokal(7, 40), bis: lokal(7, 52), ursache: 'Die Motorsteuerung hat die gelbe Warnlampe gesetzt.',
-  schritt: 'Ein Hinweis, der Motor läuft weiter. Sagen Sie es Ihrem Installationsbetrieb beim nächsten Besuch.',
-};
 const antwort = (teil: object) => ({ status: 'keine' as const, gelesenAm: lokal(13, 29), aktuell: [], verlauf: [], ...teil });
 const FAELLE: Record<string, object> = {
   verlauf: antwort({ verlauf: [netz, unbekannt] }),
   stoerung: antwort({ status: 'meldet', aktuell: [{ ...netz, bis: null }], verlauf: [unbekannt] }),
   unbekannt: antwort({ status: 'unbekannt', gelesenAm: lokal(9, 15) }),
   wartet: antwort({ status: 'wartet_auf_box', gelesenAm: null }),
-  motor: antwort({ status: 'meldet', aktuell: [motorMeldung], verlauf: [motorAlt] }),
 };
-const istMotor = SZENARIO === 'motor';
-const sicht = geraetMeldetSicht([FAELLE[SZENARIO] as never], JETZT, istMotor ? { einheit: 2 } : undefined)!;
+const sicht = geraetMeldetSicht([FAELLE[SZENARIO] as never], JETZT)!;
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <GeraetRahmen
     testId="geraet-meldet-vorschau"
     geraetKey="vorschau-wr"
     brotkrume={{ anlageHref: '#/' }}
-    kopf={istMotor
-      ? { titel: 'BHKW 2', typ: 'BHKW-Motor', modell: 'Einheit 2', symbol: { icon: 'cpu', farbe: 'pv' } }
-      : { titel: 'Wechselrichter', typ: 'Hybrid-Wechselrichter', modell: 'Deye SUN-12K', symbol: { icon: 'sun', farbe: 'pv' } }}
+    kopf={{ titel: 'Wechselrichter', typ: 'Hybrid-Wechselrichter', modell: 'Deye SUN-12K', symbol: { icon: 'sun', farbe: 'pv' } }}
     bausteine={{ meldet: { titel: 'Das Gerät meldet', inhalt: <GeraetMeldetInhalt sicht={sicht} /> } }}
   />,
 );

@@ -4,6 +4,7 @@ import {
   geraetMeldetSicht,
   herstellerZeile,
   meldungTitel,
+  nichtZugeordnet,
   zeitraumText,
   type GeraetMeldetAntwort,
   type GeraetMeldetSicht,
@@ -51,6 +52,9 @@ function Meldung({ zeile }: { zeile: GeraetMeldungZeile }) {
       <h3 className="vp-gm-titel">{meldungTitel(zeile)}</h3>
       {zeile.ursache && <p className="vp-gm-text">{zeile.ursache}</p>}
       {zeile.schritt && <p className="vp-gm-text">{zeile.schritt}</p>}
+      {nichtZugeordnet(zeile) && (
+        <p className="vp-gm-text">Das Biogas-Bild nennt gerade nicht, zu welchem Motor die Meldung gehört. Sie steht darum an jedem Motor.</p>
+      )}
       <p className="vp-gm-hersteller">{herstellerZeile(zeile)}</p>
     </li>
   );

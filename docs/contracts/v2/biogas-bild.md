@@ -205,4 +205,4 @@ B1 ist die einzige Quelle aus echten Anlagendaten (Engelhardt, ein MAN-Motor 100
   Die Vorlage BHKW in `sps/codesys/vorlagen/bhkw` ruft ihn auf, und `sps/codesys/pruefer/pruefe.py` liest ihr Bild mit der Lese-Regel der Vektoren.
   `edge-app/core/internal/modbusgeraet/geraetsim` stellt das Bild als Steuerung für Tests bereit.
   Weder der Baustein noch die Vorlage sind in CODESYS übersetzt oder an einer Steuerung belegt.
-- **Noch nicht gebaut:** das Lesen der Namen auf der Box (Probe-Art), ein Leser auf der Docker-Box (Node-RED) sowie Befunde, Meldungen und Ansicht im Portal.
+- **Noch nicht gebaut:** das Lesen der Namen auf der Box (Probe-Art), ein Leser auf der Docker-Box (Node-RED) sowie Befunde. Die Fehlercodes der Motorsteuerung stehen als Meldung `geraet.motorsteuerung_meldet_stoerung` und als Karte „Das Gerät meldet“ auf der Motorseite im Portal ([geraete-stoerung.md](geraete-stoerung.md) §9).

@@ -6,8 +6,8 @@ Dateien: [geraete-stoerung.json](geraete-stoerung.json) (die Wörter), [geraete-
 
 ## 1. Was die Box tut
 
-Die Box liest je Wechselrichter die Stör- und Zustandswörter des Herstellers.
-Sie liest nur, sie schreibt nie an einen Wechselrichter und spielt keine Firmware auf.
+Die Box liest je Wechselrichter die Stör- und Zustandswörter des Herstellers; die vier Fehlercodes der Motorsteuerung liest sie als Teil des Biogas-Bilds (§9).
+Sie liest nur, sie schreibt nie an einen Wechselrichter oder eine Motorsteuerung und spielt keine Firmware auf.
 Die Wörter sind gewöhnliche Katalogpunkte der Messdatenstrecke (`aggregation_kind` `bitfield` oder `state`), im Takt von 60 Sekunden.
 Es gibt keine eigene Nachricht und kein neues Thema.
 
@@ -20,6 +20,7 @@ Familien und Wörter (Quelle: `geraete-stoerung.json`):
 | KACO | `error` (HTTP, Hybrid und Strang) |
 | KOSTAL | `inverter-state` |
 | Huawei | `alarm-1` bis `alarm-3` (32008 bis 32010), `device-status` (32089) |
+| easYgen (Motorsteuerung) | `fehler1` bis `fehler4` je Motorblock des Biogas-Bilds (§9), dazu `einheit` |
 
 Nicht gelesen: KACO `status` (nur in der seriellen Familie, die keine Box liest), SunSpec 160 `dcevt` je Modul (ändert sich mit der Modulzahl und würde das Budget sprengen).
 
@@ -31,8 +32,9 @@ Die Box selbst sendet kein Ereignis dafür; das Vokabular der Box-Ereignisse (`m
 
 ## 3. Budget
 
-Alle Wörter eines schwersten Geräts (SunSpec Modell 103: 6, Deye: 3) liegen bei 6 und 3 Werten je Minute und damit weit unter der weichen Grenze von 120 Werten je Minute ([measurement-budget-vectors.json](measurement-budget-vectors.json)).
+Alle Wörter eines schwersten Wechselrichters (SunSpec Modell 103: 6, Deye: 3) liegen bei 6 und 3 Werten je Minute und damit weit unter der weichen Grenze von 120 Werten je Minute ([measurement-budget-vectors.json](measurement-budget-vectors.json)).
 Der Server legt die Wörter nur in den Messplan, solange der Plan unter dieser Grenze bleibt.
+Die Fehlercodes eines Motorblocks (vier Zustandswerte und die Einheit, 60 s) kommen zu den Werten des Biogas-Bilds und folgen dem Budget des Bilds.
 
 ## 4. Vom Wort zum Code
 
@@ -85,6 +87,9 @@ Die Zustandsmeldungen der Ablaufsteuerung (132xx) sind keine Fehler und zeigen n
 **Annahme.** Die vier Wörter tragen die easYgen-Meldungs-IDs der aktuell anliegenden Alarme; die SPS schreibt sie.
 Das stimmt mit der SPS-Seite (Teil biogas-sps) ab.
 
-**Nicht abgeglichen.** Die XT-Reihe (3400XT/3500XT) ist nicht geprüft; ihre IDs können abweichen.
-Das Biogas-Bild nennt den Reglertyp nicht, deshalb gilt `easygen` für alle Motorblöcke; eine zweite Reglerfamilie braucht eine Auswahl oder eine neue Nebenversion.
+**XT-Reihe.** Verglichen mit den Handbüchern B37580 (Revision P, 3400XT-P1/3500XT-P1, Release 2.17-0) und B37581 (Revision N, P2), Anhang „Alarm Messages“; beide führen je ID denselben Text.
+Von den 149 IDs haben 121 denselben Text, 5 unterscheiden sich nur in der Zeichensetzung (2262, 2263, 2924, 2934, 3124), 19 haben einen kürzeren Standardtext gleicher Bedeutung (10014, 10015, 10060, 16360 bis 16376), und 4 kommen in der XT-Liste nicht vor (2664, 2944, 4064, 10017).
+Keine ID bedeutet bei der XT etwas anderes; der XT-Text steht je ID im Quellenblatt unter `xt`.
+
+**Nicht abgeglichen.** Das Biogas-Bild nennt den Reglertyp nicht, deshalb gilt `easygen` für alle Motorblöcke; eine zweite Reglerfamilie braucht eine Auswahl oder eine neue Nebenversion.
 Eine Box mit älterem Katalog liest die Wörter erst nach dem Update; die Freigabe der Boxen steht bei den Gerätestörungen allgemein aus.

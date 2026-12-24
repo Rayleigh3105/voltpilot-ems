@@ -58,7 +58,7 @@ class GeraeteMeldetWerteLeserTest {
     private void anlage(List<String> imPlan, List<Probe> neueste) {
         when(auswahl.deviceScope(BOX)).thenReturn(new DeviceScope(TENANT, SITE, BOX));
         when(auswahl.current(BOX)).thenReturn(imPlan.stream().map(GeraeteMeldetWerteLeserTest::zeile).toList());
-        when(proben.komponenten(any(), anyCollection(), any())).thenReturn(List.of(new Komponente(WR, BOX, false)));
+        when(proben.komponenten(any(), anyCollection())).thenReturn(List.of(new Komponente(WR, BOX, false)));
         when(proben.neueste(any(), any(), anyCollection(), any())).thenReturn(neueste);
     }
 
@@ -129,7 +129,7 @@ class GeraeteMeldetWerteLeserTest {
         String evtvnd = "sunspec.model_103.evtvnd1";
         when(auswahl.deviceScope(BOX)).thenReturn(new DeviceScope(TENANT, SITE, BOX));
         when(auswahl.current(BOX)).thenReturn(List.of(zeile(evtvnd)));
-        when(proben.komponenten(any(), anyCollection(), any())).thenReturn(List.of(new Komponente(WR, BOX, false)));
+        when(proben.komponenten(any(), anyCollection())).thenReturn(List.of(new Komponente(WR, BOX, false)));
         when(proben.neueste(any(), any(), anyCollection(), any())).thenReturn(List.of(
                 probe(JETZT.minusSeconds(60), evtvnd, "good", new BigDecimal("4294967295"), null)));
         assertThat(lese().zustandswort()).isEqualTo("in_ordnung");

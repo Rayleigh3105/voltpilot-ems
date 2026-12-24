@@ -119,7 +119,7 @@ public class GeraeteMeldungenService {
             return Map.of();
         }
         Map<Integer, Integer> out = new HashMap<>();
-        for (Probe p : proben.neueste(deviceId, entityId, jeBlock.keySet())) {
+        for (Probe p : proben.neueste(deviceId, entityId, jeBlock.keySet(), jetzt.minus(FRISCH))) {
             if (!jeBlock.containsKey(p.punkt())) {
                 continue;
             }

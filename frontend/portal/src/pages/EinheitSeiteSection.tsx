@@ -136,7 +136,9 @@ export function EinheitSeiteSection({
     : (devices ?? []).find((d) => d.externalRef === boxRef) ?? null;
   const boxName = lesendeBox ? lesendeBox.name?.trim() || lesendeBox.externalRef : null;
   // Die Motorsteuerung meldet über die Komponente der Anlagensteuerung; die Karte zeigt nur die Meldungen dieser Einheit.
-  const geraetMeldet = useGeraetMeldet(lesendeBox?.id, [entityId], undefined, { einheit: teNr });
+  // Nur ein Motor hat die Karte; die Einheiten einer gemischten Anlage (PV-Wechselrichter) lesen die Motorwörter nicht.
+  const istMotor = treffer?.einheit.einheit_art === 'bhkw_motor';
+  const geraetMeldet = useGeraetMeldet(istMotor ? lesendeBox?.id : null, [entityId], undefined, { einheit: teNr });
 
   const view = useMemo(
     () =>

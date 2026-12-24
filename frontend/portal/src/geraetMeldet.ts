@@ -49,8 +49,8 @@ export interface GeraetMeldetSicht {
 }
 
 /**
- * Die Seite eines Motors zeigt nur die Meldungen ihrer Einheit; die Motorsteuerung spricht dort für sich.
- * Meldungen, deren Motor das Biogas-Bild nicht frisch nennt, gehören zu keiner Motorseite.
+ * Die Seite eines Motors zeigt die Meldungen ihrer Einheit; die Motorsteuerung spricht dort für sich. Meldungen,
+ * deren Motor das Biogas-Bild nicht frisch nennt, zeigt jede Motorseite als „nicht zugeordnet“.
  */
 export interface MotorAnsicht {
   einheit: number;
@@ -64,7 +64,9 @@ export function geraetMeldetSicht(
 ): GeraetMeldetSicht | null {
   const gelesen = antworten.filter((a) => a.status !== 'nicht_gelesen');
   if (gelesen.length === 0) return null;
-  const meine = (z: GeraetMeldungZeile) => !motor || (z.block != null && z.einheit === motor.einheit);
+  // Eine Motormeldung ohne frische Einheit ist unbekannt, wem sie gehört: sie bleibt sichtbar, markiert als nicht
+  // zugeordnet, statt auf jeder Motorseite „keine Störung“ zu sagen.
+  const meine = (z: GeraetMeldungZeile) => !motor || (z.block != null && (z.einheit === motor.einheit || z.einheit == null));
   const aktuell = gelesen.flatMap((a) => a.aktuell).filter(meine);
   const verlauf = gelesen.flatMap((a) => a.verlauf).filter(meine).sort((a, b) => b.von.localeCompare(a.von));
   const wer = motor ? 'Die Motorsteuerung' : 'Der Wechselrichter';
@@ -148,4 +150,9 @@ export function herstellerZeile(zeile: GeraetMeldungZeile): string {
 /** Der Titel der Meldung; ohne Eintrag in der Tabelle sagt er ehrlich, dass es keinen Klartext gibt. */
 export function meldungTitel(zeile: GeraetMeldungZeile): string {
   return zeile.titel ?? 'Meldung ohne Klartext';
+}
+
+/** Eine Motormeldung, deren Einheit das Biogas-Bild gerade nicht nennt. */
+export function nichtZugeordnet(zeile: GeraetMeldungZeile): boolean {
+  return zeile.block != null && zeile.einheit == null;
 }

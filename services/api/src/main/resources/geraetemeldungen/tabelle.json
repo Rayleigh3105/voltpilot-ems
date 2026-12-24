@@ -651,7 +651,7 @@
    }
   },
   "easygen": {
-   "herkunft": "Woodward easYgen-3000 Series, Handbücher Operation 37225D (Package P1, Software 1.10xx) und 37416B (Package P2, Software 1.12xx und 1.13xx), Anhang Alarm Messages 'Message text and ID': nur Meldungs-IDs, die in beiden Handbüchern mit gleichem Text stehen (Blatt docs/contracts/v2/geraete-stoerung-easygen-quelle.json). Der Herstellertext ist der Meldungstext der Steuerung. Titel, Ursache und Rat sind deutsche Erläuterungen von VoltPilot nach der Bedeutung im Handbuch; der Rat nennt keinen Eingriff in Motor oder Schutzeinrichtung. Die Lage ist eine Einordnung von VoltPilot, die Alarmklasse der Steuerung (Warnung oder Abschaltung) lesen wir nicht. Das Handbuch der Reihe XT (3400XT/3500XT) liegt nicht vor und ist nicht abgeglichen.",
+   "herkunft": "Woodward easYgen-3000 Series, Handbücher Operation 37225D (Package P1, Software 1.10xx) und 37416B (Package P2, Software 1.12xx und 1.13xx), Anhang Alarm Messages 'Message text and ID': nur Meldungs-IDs, die in beiden Handbüchern mit gleichem Text stehen (Blatt docs/contracts/v2/geraete-stoerung-easygen-quelle.json). Der Herstellertext ist der Meldungstext der Steuerung. Titel, Ursache und Rat sind deutsche Erläuterungen von VoltPilot nach der Bedeutung im Handbuch; der Rat nennt keinen Eingriff in Motor oder Schutzeinrichtung. Die Lage ist eine Einordnung von VoltPilot, die Alarmklasse der Steuerung (Warnung oder Abschaltung) lesen wir nicht. Die Reihe XT (3400XT/3500XT) ist mit den Handbüchern B37580 und B37581 verglichen: gleiche Bedeutung je ID, 4 IDs (2664, 2944, 4064, 10017) führt die XT-Liste nicht.",
    "woerter": {
     "fehler": {
      "art": "zustand",

@@ -1,4 +1,5 @@
 import { sichtbareListe } from '../src/test/rollenFixtures';
+import meldungsTabelle from '../../../services/api/src/main/resources/geraetemeldungen/tabelle.json';
 import { werkAhrenberg } from '../src/test/standorteFixtures';
 import './rollen-fixture';
 import React from 'react';
@@ -24,6 +25,7 @@ import { anbindungApi } from '../src/geraetAnbindung';
 import { anlagensteuerungApi } from '../src/anlagensteuerungApi';
 import { leistungBegrenzenApi, type Leistungsgrenze, type LeistungsgrenzeSetzen } from '../src/leistungBegrenzenApi';
 import { ausstattungApi } from '../src/ausstattungApi';
+import type { GeraetMeldetAntwort, GeraetMeldungZeile } from '../src/geraetMeldet';
 import { entitiesApi } from '../src/entitiesApi';
 import { meldungenApi } from '../src/meldungenApi';
 import { AufbauSection } from '../src/pages/AufbauSection';
@@ -91,6 +93,9 @@ if (new URLSearchParams(window.location.search).get('admin') === '1') {
  * (`d_kanal` 3) - mit dem Block „Vorrang an dieser Anlage“; `&koppel=1` gibt ihm den einen Stellplatz.
  * `&grenze=<Lage>` („Leistung begrenzen“, `src/test/leistungsgrenzeFixtures.ts`): derselbe Motor mit dem Regler, ohne
  * Direktvermarkter; `window.__grenze('gesperrt')` wechselt die Lage, der nächste Takt zeigt sie.
+ * `&meldet=motor|fremd|ohne-einheit` („Das Gerät meldet“, Teil bhkw-stoerungen): die Box meldet an der Steuerung die Fehlercode 3325 des
+ * Motors 1 (`motor`), nur Motor 2 (`fremd`) oder einen Code ohne frische Einheit (`ohne-einheit`); Titel, Ursache, Rat und
+ * Herstellertext lesen aus der Tabelle des Servers, nicht aus einem Muster.
  * Belegt ist, was die Flächen fragen; alles Übrige antwortet „nichts da“ - die Bühne ruft nie eine Cloud.
  */
 const frage = new URLSearchParams(window.location.search);
@@ -123,6 +128,28 @@ const werte = {
   ...F.w,
   werte: F.w.werte.map((x) => ({ ...x, gemessen_am: x.gemessen_am ? new Date(Date.parse(x.gemessen_am) + versatz).toISOString() : null })),
 };
+
+// „Das Gerät meldet“ am Motor: die Zeile ist ein Eintrag der Tabelle des Servers, mit dem Wortlaut, den Kunden lesen.
+const meldetParam = frage.get('meldet');
+const motorEintrag = (code: string, einheit: number | null): GeraetMeldungZeile => {
+  const fam = meldungsTabelle.familien.easygen;
+  const e = (fam.woerter.fehler.codes as Record<string, { hersteller: string; titel: string; ursache: string; schritt: string; lage: string }>)[code];
+  return {
+    entityId: F.entity, familie: 'easygen', wort: 'fehler1', wortAnzeige: fam.woerter.fehler.anzeige, code: Number(code),
+    titel: e.titel, ursache: e.ursache, schritt: e.schritt, lage: e.lage as GeraetMeldungZeile['lage'],
+    herstellertext: e.hersteller, herkunft: 'Woodward easYgen', von: new Date(jetzt - 20 * 60_000).toISOString(), bis: null,
+    block: 1, einheit,
+  };
+};
+const geraetMeldetAntwort = (): GeraetMeldetAntwort | null =>
+  meldetParam === 'motor'
+    ? { status: 'meldet', gelesenAm: new Date(jetzt - 30_000).toISOString(), aktuell: [motorEintrag('3325', 1)],
+        verlauf: [{ ...motorEintrag('15126', 1), von: new Date(jetzt - 3 * 3600_000).toISOString(), bis: new Date(jetzt - 2 * 3600_000).toISOString() }] }
+    : meldetParam === 'fremd'
+      ? { status: 'meldet', gelesenAm: new Date(jetzt - 30_000).toISOString(), aktuell: [motorEintrag('3325', 2)], verlauf: [] }
+      : meldetParam === 'ohne-einheit'
+        ? { status: 'meldet', gelesenAm: new Date(jetzt - 30_000).toISOString(), aktuell: [motorEintrag('3325', null)], verlauf: [] }
+        : null;
 
 const site = {
   id: `site-${fall}`,
@@ -255,6 +282,7 @@ const belegt: Record<string, (...args: never[]) => Promise<unknown>> = {
   anlagensteuerungKoppelbild: (async () => structuredClone(grenzeLage && grenzeLage !== grenzeParam ? grenzeKoppelbild(grenzeLage, new Date()) : koppel)) as never,
   // GE-3: Steuerung › Geräte und Verlauf verweisen auf die Seiten der Einheiten — unter der Box der Anlage.
   listDevices: ok(sichtbareListe([box])),
+  geraetMeldet: (async () => structuredClone(geraetMeldetAntwort())) as never,
   boxSoftwareUpdate: ok(updatePhase
     ? { phase: updatePhase, release: 'edge-light-2026.11.13', seit: new Date(jetzt - 130_000).toISOString(), fertigAm: null, updateLaeuft: true }
     : { phase: 'keins', release: null, seit: null, fertigAm: null, updateLaeuft: false }),

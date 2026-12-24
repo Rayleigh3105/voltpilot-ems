@@ -78,7 +78,7 @@ class GeraeteStoerungVektorenTest {
         }
         assertThat(TABELLE.herkunft("kostal")).contains("Revision 2.7");
         assertThat(TABELLE.herkunft("huawei")).contains("32089").contains("nur Code");
-        assertThat(TABELLE.herkunft("easygen")).contains("37225D").contains("37416B").contains("nicht abgeglichen");
+        assertThat(TABELLE.herkunft("easygen")).contains("37225D").contains("37416B").contains("B37580").contains("B37581");
     }
 
     private static final Path QUELLE = Path.of("../../docs/contracts/v2/geraete-stoerung-easygen-quelle.json");
@@ -89,7 +89,11 @@ class GeraeteStoerungVektorenTest {
         java.util.Map<Integer, String> text = new java.util.HashMap<>();
         quelle.path("meldungen").forEach(m -> text.put(m.path("id").asInt(), m.path("text").asText()));
         assertThat(quelle.path("handbuecher")).extracting(h -> h.path("nummer").asText())
-                .containsExactly("37225D", "37416B");
+                .containsExactly("37225D", "37416B", "B37580", "B37581");
+        // Vergleich mit den XT-Handbuechern B37580/B37581: so viele IDs fuehrt die XT-Liste nicht.
+        assertThat(java.util.stream.StreamSupport.stream(quelle.path("meldungen").spliterator(), false)
+                .filter(m -> m.path("xt").isNull()).map(m -> m.path("id").asInt()).toList())
+                .containsExactly(2664, 2944, 4064, 10017);
         int gezaehlt = 0;
         for (int id = 0; id <= 65535; id++) {
             var e = TABELLE.eintrag("easygen", "fehler", id);

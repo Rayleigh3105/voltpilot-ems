@@ -96,6 +96,36 @@ for (const breite of BREITEN) {
     expect(fehler).toEqual([]);
   });
 
+  test(`Büttner: die Motorseite zeigt „Das Gerät meldet“ mit Text und Rat der Motorsteuerung (${breite} px)`, async ({ page }) => {
+    const fehler = await oeffne(page, breite, 'fall=buettner&flaeche=einheit&te=1&meldet=motor');
+    const karte = page.getByTestId('geraet-meldet');
+    await expect(karte.getByText('Das Gerät meldet eine Störung')).toBeVisible();
+    await expect(karte.getByRole('heading', { name: 'Motor startet nicht' })).toBeVisible();
+    await expect(karte.getByText('Betreiber oder Service des Motors informieren')).toBeVisible();
+    await expect(karte.getByText('Meldung des Herstellers: Start fail')).toBeVisible();
+    await expect(karte.getByRole('heading', { name: 'Zuletzt gemeldet' })).toBeVisible();
+    await expect(karte.getByRole('heading', { name: 'Gelbe Warnlampe des Motorsteuergeräts' })).toBeVisible();
+    await ohneQuerlauf(page, breite);
+    expect(fehler).toEqual([]);
+  });
+
+  test(`Büttner: eine Meldung von Motor 2 lässt Motor 1 ohne Störung, eine ohne Einheit nie (${breite} px)`, async ({ page }) => {
+    await oeffne(page, breite, 'fall=buettner&flaeche=einheit&te=1&meldet=fremd');
+    await expect(page.getByTestId('geraet-meldet').getByText('Keine Störung gemeldet')).toBeVisible();
+    await expect(page.getByTestId('geraet-meldet').getByRole('heading', { name: 'Motor startet nicht' })).toHaveCount(0);
+    await oeffne(page, breite, 'fall=buettner&flaeche=einheit&te=1&meldet=ohne-einheit');
+    const karte = page.getByTestId('geraet-meldet');
+    await expect(karte.getByText('Das Gerät meldet eine Störung')).toBeVisible();
+    await expect(karte.getByText('zu welchem Motor die Meldung gehört')).toBeVisible();
+    await expect(karte.getByText('Keine Störung gemeldet')).toHaveCount(0);
+  });
+
+  test(`Gore: die Seite eines PV-Wechselrichters bekommt die Motorkarte nicht (${breite} px)`, async ({ page }) => {
+    await oeffne(page, breite, 'fall=gore&flaeche=einheit&te=2&meldet=motor');
+    await expect(page.getByRole('heading', { level: 1, name: /Wechselrichter 2|WR/ })).toBeVisible();
+    await expect(page.getByTestId('geraet-meldet')).toHaveCount(0);
+  });
+
   test(`Steuerung › Geräte und Verlauf führen auf die Seiten der Wechselrichter (${breite} px)`, async ({ page }) => {
     let fehler = await oeffne(page, breite, 'fall=gore&flaeche=steuerung');
     const links = page.getByTestId('erz-einheit-link');

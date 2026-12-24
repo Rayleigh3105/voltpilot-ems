@@ -173,8 +173,15 @@ describe('geraetMeldetSicht an der Motorseite', () => {
     expect(sicht?.satz).toBe('Die Motorsteuerung meldet es selbst. Ursache und nächster Schritt stehen darunter.');
   });
 
-  it('ordnet eine Meldung ohne frische Einheit keinem Motor zu und sagt dann „Keine Störung“ nur bei gutem Stand', () => {
+  it('eine Meldung ohne frische Einheit bleibt an jeder Motorseite sichtbar, nie „keine Störung“', () => {
     const sicht = geraetMeldetSicht([antwort({ status: 'meldet', aktuell: [motor(null)] })], JETZT, { einheit: 2 });
+    expect(sicht?.aktuell).toHaveLength(1);
+    expect(sicht?.ton).toBe('stoerung');
+    expect(sicht?.status).toBe('Das Gerät meldet eine Störung');
+  });
+
+  it('eine Meldung einer anderen Einheit lässt diesen Motor ohne Störung', () => {
+    const sicht = geraetMeldetSicht([antwort({ status: 'meldet', aktuell: [motor(3)] })], JETZT, { einheit: 2 });
     expect(sicht?.aktuell).toEqual([]);
     expect(sicht?.satz).toBe('Die Motorsteuerung selbst sieht keinen Fehler.');
   });
