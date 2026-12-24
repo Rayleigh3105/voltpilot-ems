@@ -521,9 +521,25 @@ if (frage.get('biogas') === '1') {
     art, einheitName: null, seit, sollKw: null, fuellstandPct: null, vollInMin: null, motorSteht: false, verlustKwh: null,
     druckMbar: null, fackelStunden: null, methanPct: null, sauerstoffPct: null, h2sPpm: null, h2sGrenzePpm: null, gruende: null, ...ueber,
   });
+  // Der Server hält, was gespeichert wurde: spätere Antworten der Lage tragen die gesendeten Namen und die Grenze.
+  let gesendet: { h2sGrenzePpm: number | null; namen: Record<string, Record<string, string>> } | null = null;
+  const lageGesetzt = (): BiogasLage => {
+    const l = lageBiogas();
+    if (!gesendet) return l;
+    const name = (abschnitt: string, nr: number, alt: string | null) => gesendet!.namen[abschnitt]?.[String(nr)] ?? alt;
+    return {
+      ...l, h2sGrenzePpm: gesendet.h2sGrenzePpm,
+      behaelter: l.behaelter.map((b) => ({ ...b, name: name('b', b.nr, b.name) })),
+      antriebe: l.antriebe.map((a) => ({ ...a, name: name('a', a.nr, a.name) })),
+      motoren: l.motoren.map((m) => ({ ...m, name: name('m', m.nr, m.name) })),
+    };
+  };
   Object.assign(biogasLageApi, {
-    lage: async () => lageBiogas(),
-    einrichten: async () => lageBiogas(),
+    lage: async () => lageGesetzt(),
+    einrichten: async (_g: string, body: NonNullable<typeof gesendet>) => {
+      gesendet = body;
+      return lageGesetzt();
+    },
   });
   Object.assign(biogasBefundApi, {
     befunde: async () => ({ befunde: [

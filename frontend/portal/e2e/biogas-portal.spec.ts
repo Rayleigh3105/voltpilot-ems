@@ -67,6 +67,7 @@ for (const breite of BREITEN) {
     await expect(bio.getByText(/Die Angaben zu Biogas sind gespeichert/)).toBeVisible();
     await page.waitForTimeout(2000);
     await expect(bio.getByText(/Die Angaben zu Biogas sind gespeichert/), 'die Seite lädt sich nicht neu: Bestätigung bleibt').toBeVisible();
+    await expect(bio.getByLabel('Schwefelwasserstoff höchstens (ppm)'), 'das Feld zeigt, was gespeichert wurde').toHaveValue('150');
     await expect(bio.locator('details.vp-bio-bearbeiten')).toHaveJSProperty('open', true);
   });
 
