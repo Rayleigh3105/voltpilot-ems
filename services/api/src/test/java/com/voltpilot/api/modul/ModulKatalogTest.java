@@ -139,7 +139,11 @@ class ModulKatalogTest {
                 .containsEntry("biogas.gasspeicher_voll", "erzeuger-vermarktung")
                 .containsEntry("biogas.gasspeicher_voll_motor_steht", "erzeuger-vermarktung")
                 .containsEntry("biogas.gasspeicher_fast_leer", "erzeuger-vermarktung")
-                .containsEntry("biogas.sammelstoerung", "erzeuger-vermarktung");
+                .containsEntry("biogas.sammelstoerung", "erzeuger-vermarktung")
+                .containsEntry("biogas.ueberdruck", "erzeuger-vermarktung")
+                .containsEntry("biogas.unterdruck", "erzeuger-vermarktung")
+                .containsEntry("biogas.fackel", "erzeuger-vermarktung")
+                .containsEntry("biogas.gasqualitaet", "erzeuger-vermarktung");
     }
 
     @Test

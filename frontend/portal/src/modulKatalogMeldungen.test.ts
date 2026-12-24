@@ -19,7 +19,7 @@ describe('ueberwachungLaeuft', () => {
   });
 
   it('lässt die übrigen Biogas-Meldungen bei Erzeuger und Vermarktung', () => {
-    for (const w of ['biogas.motor_steht_ohne_grund', 'biogas.gasspeicher_voll', 'biogas.gasspeicher_voll_motor_steht', 'biogas.gasspeicher_fast_leer', 'biogas.sammelstoerung']) {
+    for (const w of ['biogas.motor_steht_ohne_grund', 'biogas.gasspeicher_voll', 'biogas.gasspeicher_voll_motor_steht', 'biogas.gasspeicher_fast_leer', 'biogas.sammelstoerung', 'biogas.ueberdruck', 'biogas.unterdruck', 'biogas.fackel', 'biogas.gasqualitaet']) {
       expect(ueberwachungLaeuft(zuhause(), 'ab_werk', w), w).toBe(false);
       expect(ueberwachungLaeuft(zuhause('erzeuger-vermarktung'), 'ab_werk', w), w).toBe(true);
     }
