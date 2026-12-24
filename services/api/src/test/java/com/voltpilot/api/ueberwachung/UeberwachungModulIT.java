@@ -221,7 +221,7 @@ class UeberwachungModulIT {
                 + "date_trunc('minute', now()) - interval '2 days', 'bhkw_motor', 400)", k.tenant(), controller);
     }
 
-    /** VOE-293, Teil basis-motor-steht: nur diese eine Biogas-Meldung gehört zur Basis, die anderen fünf zum Modul. */
+    /** VOE-293, Teil basis-motor-steht: nur diese eine Biogas-Meldung gehört zur Basis, die anderen neun zum Modul. */
     @Test
     void motorStehtLaeuftInBeidenBasenOhneBuchungDieUebrigenBiogasMeldungenErstMitErzeugerUndVermarktung() {
         for (String segment : List.of("B2C", "CI")) {
@@ -232,7 +232,8 @@ class UeberwachungModulIT {
             dienst.lauf(Instant.now());
             assertThat(abWerk("biogas.motor_steht")).as(segment + " ohne Buchung gesät").isEqualTo(1);
             for (String w : List.of("biogas.motor_steht_ohne_grund", "biogas.gasspeicher_voll",
-                    "biogas.gasspeicher_voll_motor_steht", "biogas.gasspeicher_fast_leer", "biogas.sammelstoerung")) {
+                    "biogas.gasspeicher_voll_motor_steht", "biogas.gasspeicher_fast_leer", "biogas.sammelstoerung",
+                    "biogas.ueberdruck", "biogas.unterdruck", "biogas.fackel", "biogas.gasqualitaet")) {
                 assertThat(abWerk(w)).as(w + " bleibt im Modul").isZero();
             }
 

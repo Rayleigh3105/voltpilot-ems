@@ -131,7 +131,7 @@ class ModulKatalogTest {
                         "ladepunkt.wallbox_meldet_sich_nicht", "pv.wechselrichter_liefert_nichts");
     }
 
-    /** VOE-293: von den sechs Biogas-Meldungen gehört nur „Motor steht, obwohl Gas da ist“ zur Basis. */
+    /** VOE-293: von den zehn Biogas-Meldungen gehört nur „Motor steht, obwohl Gas da ist“ zur Basis. */
     @Test
     void dieUebrigenBiogasMeldungenBleibenBeiErzeugerUndVermarktung() {
         assertThat(katalog.meldungen()).containsEntry("biogas.motor_steht", "immer")
