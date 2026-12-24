@@ -985,12 +985,12 @@ function AnlagenSubPage({
  * that used to live on Standorte/Geräte), and Mehr (Historie & Erlöse,
  * Wetter). All wording derivation is pure (fleet.ts / schedule.ts).
  */
-/** `/overview` samt dem Zeitpunkt des Aufrufs (für den Rollen-Abruf der Anlagen-Seite, `rollenAbrufRef`). */
 /** Die Einheiten ohne Soll und ohne Bereitschaft zur Vermarktung: beides gehört zur Steuerung. */
 function ohneSoll(lage: ErzeugerLage): ErzeugerLage {
   return { ...lage, einheiten: lage.einheiten.map((e) => ({ ...e, sollKw: null, dvBereit: null, dvAktiv: null, gruende: [] })) };
 }
 
+/** `/overview` samt dem Zeitpunkt des Aufrufs (für den Rollen-Abruf der Anlagen-Seite, `rollenAbrufRef`). */
 function overviewHolen() {
   const gesendet = Date.now();
   return api.overview().then((o) => ({ o, gesendet }));
@@ -2059,8 +2059,8 @@ export function AnlageSeite({
     versteckt: verstecktFuer(betriebAus(blocks)),
   });
   const [anpassenModul, setAnpassenModul] = useState<AnpassenModul | null>(null);
-  // Wer Erzeuger nicht steuern darf (Basis ohne Erzeuger und Vermarktung), sieht die Befunde der Motoren, aber weder
-  // Soll noch den Weg zur Steuerung (VOE-293, Teil basis-motor-steht).
+  // Wer Erzeuger nicht steuern darf (Basis ohne Erzeuger und Vermarktung), sieht die Befunde der Motoren und die
+  // Vorgaben des Netzbetreibers (nie am Paket), aber weder Soll noch einen Weg in die Steuerung (VOE-293, Teil basis-motor-steht).
   const erzeugerSteuern = darfSteuern(usePaket(), 'erzeuger');
   const layoutStart = useRef(layoutRoh.start);
   layoutStart.current = layoutRoh.start;
@@ -2284,7 +2284,7 @@ export function AnlageSeite({
   const erzLage = erzeugerJetzt && E
     ? E.erzeugerLage(erzeugerJetzt, now, erzeugerNachschub(lage, boxLiestSteuerung, moment))
     : null;
-  const erzStatus = erzLage && E && erzeugerSteuern ? E.erzeugerStatus(erzLage) : [];
+  const erzStatus = erzLage && E ? E.erzeugerStatus(erzLage) : [];
   const erzTagesbeginn = new Date(now);
   erzTagesbeginn.setHours(0, 0, 0, 0);
   const H = erzHandDa ? handModul : null;
@@ -2296,13 +2296,12 @@ export function AnlageSeite({
     ? E.erzeugerBuehne(erzeugerJetzt, erzeugerSteuern ? erzLage : ohneSoll(erzLage), buehneTag, now, (teNr) =>
         erzEntity && erzBoxRef ? geraetSeiteHash(site.id, erzBoxRef, einheitGeraetId(erzEntity, teNr)) : null)
     : null;
-  const erzBuehneMitHand = H && erzLage && erzBuehneOhneHand
+  const erzBuehne = H && erzLage && erzBuehneOhneHand
     ? H.handBuehne(erzBuehneOhneHand, erzLage, handGrenze, handVorgaben, buehneTag, now)
     : erzBuehneOhneHand;
-  const erzBuehne = erzBuehneMitHand && !erzeugerSteuern ? { ...erzBuehneMitHand, vorgaben: [] } : erzBuehneMitHand;
   // Die Kette gilt für Anlagen, die VoltPilot nur liest; eine Speicheranlage behält ihre Steuerzeile.
   const erzZeileOhneHand =
-    erzLage && E && erzeugerSteuern && !batteryLinked && controlStatus == null
+    erzLage && E && !batteryLinked && controlStatus == null
       ? { kette: E.erzeugerKette(erzLage, now), blatt: E.erzeugerBlatt(erzLage, now, erzGeregelt), programmstand: erzProgrammstand }
       : null;
   const erzZeile = H && erzLage && erzZeileOhneHand && erzGrenze && handGrenze && erzSteuerungId
@@ -2610,7 +2609,7 @@ export function AnlageSeite({
           <KachelSpaet art="einheiten" groesse={isPhone ? 'breit' : 'klein'} siteId={site.id} neuLaden={reloadKey} lage={erzeugerSteuern ? erzLage : ohneSoll(erzLage)} stand={E?.einheitenStand(erzLage, now)} onOpen={erzeugerSteuern ? () => onOpenSub('steuerung') : null} />
         ) : null;
       case 'geregelt':
-        return erzLage && erzeugerSteuern ? <KachelSpaet art="geregelt" ergaenzt={verlauf?.folgt} groesse={isPhone ? 'breit' : 'klein'} zeilen={erzGeregelt} onOpen={() => onOpenSub('messwerte')} /> : null;
+        return erzLage ? <KachelSpaet art="geregelt" ergaenzt={verlauf?.folgt} groesse={isPhone ? 'breit' : 'klein'} zeilen={erzGeregelt} onOpen={() => onOpenSub('messwerte')} /> : null;
       default:
         return null;
     }
@@ -2719,7 +2718,7 @@ export function AnlageSeite({
                 guard={guardView}
                 spalten={steuerSpaltenView}
                 isPhone={isPhone}
-                onOpenSub={onOpenSub}
+                onOpenSub={erzZeile && !erzeugerSteuern ? undefined : onOpenSub}
                 erzeuger={erzZeile}
               />
             ) : null

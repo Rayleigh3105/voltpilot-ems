@@ -17,7 +17,7 @@
     "Ein Ende (`endet_am`) einer Buchung schließt den letzten Tag ein.",
     "",
     "`zuordnung.meldungen`: je Meldung ab Werk (Wertart im Werte-Katalog der Überwachung, die ihr Vorschlag sät) die Zuordnung.",
-    "`immer` sind die fünf Meldungen der Basis: Box meldet sich nicht, Gerät liefert keine Daten, Wechselrichter liefert nichts, Gerät meldet Störung und Motor steht, obwohl Gas da ist (die Wallbox-Störung zählt dazu).",
+    "`immer` sind die fünf Meldungen der Basis: Box meldet sich nicht, Gerät liefert keine Daten (dazu die Wallbox-Störung), Wechselrichter liefert nichts, Gerät meldet Störung und Motor steht, obwohl Gas da ist.",
     "Jede andere Meldung ab Werk gehört zu dem Modul, dessen Funktion sie begleitet; ohne das Modul wird sie nicht gesät und ruht.",
     "Selbst angelegte Überwachungen (Grenzwert, Empfänger, Ruhezeiten) gehören zum Modul `alarme` (Rechte `ueberwachung.*`)."
   ],

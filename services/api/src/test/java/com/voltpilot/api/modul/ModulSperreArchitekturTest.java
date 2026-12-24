@@ -79,7 +79,7 @@ class ModulSperreArchitekturTest {
         m.put("PvBefundController",
                 "Befund in der Kachel Solaranlage des Cockpits: wie der Anlagen-Check Basis; nur die Meldung hängt am Modul Alarme");
         m.put("BiogasBefundController",
-                "Befund in der Kachel Motoren des Cockpits: wie der Anlagen-Check Basis; nur die Meldung hängt am Modul Erzeuger und Vermarktung");
+                "Befund in der Kachel Motoren des Cockpits: wie der Anlagen-Check Basis; von den Meldungen läuft nur Motor steht in der Basis, die übrigen hängen am Modul Erzeuger und Vermarktung");
         m.put("DirektvermarkterKatalogController",
                 "Liste der Direktvermarkter ohne Kundendaten; Wählen und Zustimmen fragen das Modul");
         m.put("EarningsController",
@@ -127,7 +127,7 @@ class ModulSperreArchitekturTest {
         m.put("MeasurementPointController",
                 "die Messpunkte der Anlage (Messen ist Basis)");
         m.put("MeldungenController",
-                "zeigt neben den Modul-Meldungen die fünf Meldungen der Basis (Box meldet sich nicht, Gerät liefert keine Daten, Wechselrichter liefert nichts, Gerät meldet Störung)");
+                "zeigt neben den Modul-Meldungen die fünf Meldungen der Basis (Box meldet sich nicht, Gerät liefert keine Daten, Wechselrichter liefert nichts, Gerät meldet Störung, Motor steht)");
         m.put("MessmittelController",
                 "Angaben zum Messmittel auf der Geräteseite der Basis; nur das Pflegen ist Messstellen und Berichte");
         m.put("ModulAnfrageController",

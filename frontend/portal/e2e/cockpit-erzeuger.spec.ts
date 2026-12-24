@@ -143,7 +143,7 @@ for (const breite of [390, 1440] as const) {
 
 // VOE-293, Teil basis-motor-steht: „Motor steht, obwohl Gas da ist“ gehört zur Basis. Ein Kunde ohne Erzeuger und
 // Vermarktung sieht die Kachel „Motoren“ mit dem Befund, aber weder Soll noch den Weg in die Steuerung.
-for (const [name, breite, hoehe] of [['handy', 390, 844], ['desktop', 1440, 1000]] as const) {
+for (const [name, breite, hoehe] of [['handy', 390, 2700], ['desktop', 1440, 1700]] as const) {
   test(`Basis ohne Modul sieht „Motor steht“, aber nichts zur Steuerung (${name})`, async ({ page }) => {
     await page.setViewportSize({ width: breite, height: hoehe });
     const fehler: string[] = [];
@@ -155,15 +155,20 @@ for (const [name, breite, hoehe] of [['handy', 390, 844], ['desktop', 1440, 1000
     expect(await text(page, '[data-kachel="einheiten"] .vp-k-marke')).toBe('Motor 1 steht, obwohl Gas da ist');
     await expect(kachel.getByRole('button')).toHaveCount(0);
     await expect(kachel).not.toContainText('Soll');
-    await expect(page.locator('[data-kachel="geregelt"]')).toHaveCount(0);
-    await expect(page.locator('.vp-steuer')).toHaveCount(0);
-    await expect(page.getByTestId('erzeuger-status-nb')).toHaveCount(0);
-    await expect(page.getByTestId('erzeuger-status-dv')).toHaveCount(0);
+    // Die Vorgaben des Netzbetreibers und des Direktvermarkters bleiben wie in der Basis (nie am Paket).
+    await expect(page.locator('[data-kachel="geregelt"]')).toHaveCount(1);
+    await expect(page.locator('.vp-steuer')).toBeVisible();
+    await expect(page.getByTestId('erzeuger-status-nb')).toHaveText('Netzbetreiber begrenzt 60 %');
+    await expect(page.getByTestId('erzeuger-status-dv')).toHaveText('Direktvermarkter ruft ab');
+    await expect(page.locator('body')).not.toContainText('PV und Verbrauch');
     await expect(page.locator('body')).not.toContainText('Soll ');
     await expect(kachel.locator('.vp-k-befund a')).toHaveAttribute('href', '#/meldungen');
     expect(await ueberlauf(page)).toBe(0);
-    await kachel.evaluate((el) => el.scrollIntoView({ block: 'center' }));
-    await page.screenshot({ path: `${process.env.BILD_ORDNER ?? 'test-results'}/basis-motor-steht-${name}.png` });
+    await page.screenshot({ path: `${process.env.BILD_ORDNER ?? 'test-results'}/${process.env.BILD_NAME ?? 'basis-motor-steht'}-${name}.png` });
+    await page.locator('.vp-steuer').getByRole('button', { name: /Warum\?/ }).click();
+    const blatt = page.getByRole('dialog', { name: 'Steuerung jetzt' });
+    await expect(blatt).toBeVisible();
+    await expect(blatt.getByRole('button', { name: /Zur Steuerung/ })).toHaveCount(0);
     expect(fehler).toEqual([]);
   });
 }

@@ -34,7 +34,7 @@ export function EinheitenKachel({ lage, stand = null, siteId, neuLaden, ...b }: 
   const befund = motor && befunde && befunde.siteId === siteId ? biogasBefundZeile(befunde.b) : null;
   const name = motor ? 'Motoren' : lage.art === 'pv' ? 'Wechselrichter' : 'Einheiten';
   return (
-    <Kachel {...b} id="einheiten" name={name} icon={motor ? 'flame' : 'sun'} ton="pv" ziel={b.onOpen ? 'Steuerung' : undefined}>
+    <Kachel {...b} id="einheiten" name={name} icon={motor ? 'flame' : 'sun'} ton="pv" ziel="Steuerung">
       {befund && (
         <>
           <Marke art={befund.marke.art}>{befund.marke.text}</Marke>

@@ -102,7 +102,8 @@ function regel(id: string, wertart: string, anlage: string | null, extra: Partia
   };
 }
 
-// Die drei PV-Regeln (VOE-291), wie der Server sie sät: zwei laufen in der Basis, die Einheit unter der Erwartung erst mit Alarme.
+// Die PV-Regeln (VOE-291) und zwei Biogas-Regeln, wie der Server sie sät: Wechselrichter, Gerät meldet Störung und Motor
+// steht laufen in der Basis, die Einheit unter der Erwartung und die Sammelstörung erst mit Alarme bzw. Erzeuger und Vermarktung.
 const PV_REGELN = [
   regel('r-wr', 'pv.wechselrichter_liefert_nichts', 'an-1', { schwere: 'dringend', bedingung: { art: 'zustand', dauer_s: 0, erholen_s: 600 } }),
   regel('r-stoerung', 'geraet.meldet_stoerung', 'an-1', { bedingung: { art: 'zustand', dauer_s: 900, erholen_s: 600 } }),
