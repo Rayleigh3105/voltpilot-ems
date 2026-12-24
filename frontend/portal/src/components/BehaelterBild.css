@@ -54,8 +54,8 @@
   font-size: 9px;
 }
 
-/* Wie die Vorschau: ab Tabletbreite steht der Behälter links neben der Zahl, auf dem Handy darüber. */
-@media (min-width: 720px) {
+/* Wie jede Gerätebühne: im breiten Kern steht der Behälter links neben der Zahl, sonst unter Zahl und Satz. */
+@container geraet-kern (min-width: 860px) {
   .vp-buehne.is-inhalt:has(.vp-behaelter-buehne) {
     grid-template-columns: minmax(180px, 280px) minmax(0, 1fr);
     grid-template-areas:

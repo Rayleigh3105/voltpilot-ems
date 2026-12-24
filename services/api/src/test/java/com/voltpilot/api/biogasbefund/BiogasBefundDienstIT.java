@@ -873,6 +873,32 @@ class BiogasBefundDienstIT {
     }
 
     @Test
+    void behaelterDerInWenigerAlsVierWochenVollIst_istFastVoll() {
+        Stand st = bild(new Stand().motor(2, 3, 400_000).anlage(0, null), 42.0, 74.0, 1);
+        Welt w = welt(new Stand[] {st});
+        long start = JETZT.minus(8, ChronoUnit.DAYS).getEpochSecond() / 60;
+        // 3 Prozentpunkte je Tag von 50 % auf 74 %: voll (100 %) in knapp 9 Tagen, der Befund rundet auf ganze Tage.
+        verlauf(w, "biogas.b[1].fuellstand", JETZT.minus(8, ChronoUnit.DAYS), JETZT, "50 + (x.min - " + start + ") * 3.0 / 1440");
+        lauf(w, JETZT);
+        assertThat(arten(w)).containsExactly("behaelter_fast_voll");
+        Integer vollIn = root.queryForObject("SELECT voll_in_min FROM biogas_befund WHERE site_id = ? "
+                + "AND art = 'behaelter_fast_voll'", Integer.class, w.site());
+        assertThat(vollIn).isBetween(8 * 24 * 60, 10 * 24 * 60);
+
+    }
+
+    @Test
+    void behaelterMitFlachemAnstieg_istNichtFastVoll() {
+        Stand st = bild(new Stand().motor(2, 3, 400_000).anlage(0, null), 42.0, 74.0, 1);
+        Welt w = welt(new Stand[] {st});
+        long start = JETZT.minus(8, ChronoUnit.DAYS).getEpochSecond() / 60;
+        // 0,5 Prozentpunkte je Tag: voll in rund 52 Tagen.
+        verlauf(w, "biogas.b[1].fuellstand", JETZT.minus(8, ChronoUnit.DAYS), JETZT, "70 + (x.min - " + start + ") * 0.5 / 1440");
+        lauf(w, JETZT);
+        assertThat(arten(w)).isEmpty();
+    }
+
+    @Test
     void dieNeuenBehaelterMeldungenHabenDieSchwereDesPlans() {
         assertThat(katalog.eintrag("biogas.behaelter_zu_warm").vorschlag().schwere()).isEqualTo("warnung");
         assertThat(katalog.eintrag("biogas.behaelter_zu_kalt").vorschlag().schwere()).isEqualTo("warnung");

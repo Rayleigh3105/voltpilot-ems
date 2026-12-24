@@ -236,8 +236,10 @@ public class BiogasBefundRepository {
 
     /**
      * Die Stillstände (Zustand aus oder Pause) eines Antriebs seit {@code von}: erste Probe, Zahl der abgeschlossenen
-     * Stillstände (danach kam eine Probe in einem anderen Zustand), der längste davon in Minuten, die erste Probe überhaupt (auch vor {@code von}) und, wenn der Antrieb
-     * jetzt steht, seit wann.
+     * Stillstände, der längste davon in Minuten, die erste Probe überhaupt (auch vor {@code von}) und, wenn der Antrieb
+     * jetzt steht, seit wann. Ein Stillstand ist abgeschlossen, wenn danach eine Probe in einem anderen Zustand kam oder
+     * eine Lücke von mehr als {@link #LUECKE_MIN} Minuten ohne Probe: der Teil vor der Lücke zählt als abgeschlossen und
+     * für den längsten, der jetzige beginnt nach der Lücke.
      */
     public record Stillstaende(Instant erste, int abgeschlossen, Integer laengsteMin, Instant stehtSeit) {}
 

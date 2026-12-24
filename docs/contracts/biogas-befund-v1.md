@@ -88,6 +88,7 @@ Die Spalte `temperatur_c` trägt den Wert der letzten Bestätigung; `ueblich_von
 
 `biogas.antrieb_gestoert` (Warnung): der Zustand eines Antriebs (`biogas.a[n].zustand`) ist 5 Minuten hintereinander 3 (Störung); ein offener Befund endet beim ersten Wert ungleich 3.
 `biogas.antrieb_steht_lang` (Hinweis): der Antrieb steht (Zustand 0 aus oder 2 Pause) seit mindestens 30 Minuten und seit mehr als dem 1,5-Fachen seines längsten abgeschlossenen Stillstands der letzten 7 Tage.
+Eine Lücke von mehr als 10 Minuten ohne Probe beendet einen Stillstand: was in der Lücke geschah, hat niemand gesehen, und unbekannt ist keine Standzeit; der Teil davor zählt als abgeschlossen, der jetzige Stillstand beginnt nach der Lücke.
 Zum Lernen braucht es 7 Tage Messreihe und mindestens 3 abgeschlossene Stillstände, sonst Grund `lernt`; im Handbetrieb (4) wird nicht bewertet, Grund `hand`; läuft der Antrieb (1), endet der Befund.
 Die Schwellen 30 Minuten, Faktor 1,5 und 3 Stillstände sind Startwerte und mit echten Messreihen zu prüfen.
 Die Spalten `dauer_min` und `ueblich_max_min` tragen die Dauer und den längsten Stillstand; `behaelter_nr` den Behälter, dem der Antrieb zugeordnet ist (`biogas.a[n].behaelter`), `null`, wenn unbekannt.

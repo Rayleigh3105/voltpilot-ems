@@ -56,12 +56,21 @@ describe('gasKachel', () => {
     expect(k.zeilen.find((x) => x.id === 'b2')!.ton).toBe('ruhig');
   });
 
+  it('mit offenem Befund nennt die Zeile den Bereich vom Öffnen, nicht den Anzeigebereich', () => {
+    const l = lage();
+    l.behaelter[0].temperatur = frisch(42.0);
+    const b = { ...warmBefund(1), ueblichVonC: 40.5, ueblichBisC: 41.5 };
+    const k = gasKachel(l, JETZT, [b])!;
+    expect(k.zeilen.find((x) => x.id === 'b1')!.unter).toBe('üblich 40,5 bis 41,5\u00a0°C');
+    expect(behaelterZeile(l.behaelter[0], l.behaelter, JETZT, [b]).unter).toContain('üblich 40,5 bis 41,5\u00a0°C');
+  });
+
   it('ein Wert neben dem Anzeigebereich ohne Befund warnt nicht, wie auf der Geräteseite des Behälters', () => {
     const l = lage();
     l.behaelter[0].temperatur = frisch(43.9);
     const k = gasKachel(l, JETZT)!;
     expect(k.zeilen.find((x) => x.id === 'b1')!.ton).toBe('ruhig');
-    expect(k.marke.art).not.toBe('warn');
+    expect(k.marke).toEqual({ art: 'ohne', text: 'Neben dem üblichen Bereich' });
     expect(behaelterZeile(l.behaelter[0], l.behaelter, JETZT).ton).toBe('ruhig');
     expect(behaelterZeile(l.behaelter[0], l.behaelter, JETZT, [warmBefund(1)]).ton).toBe('warn');
     expect(behaelterZeile(l.behaelter[1], l.behaelter, JETZT, [warmBefund(1)]).ton).toBe('ruhig');

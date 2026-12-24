@@ -117,8 +117,14 @@ const MAX_BEHAELTER_KACHEL = 4;
  * Ein Behälter ist nur mit offenem Befund gewarnt, wie auf seiner Geräteseite: ein Wert neben dem Anzeigebereich allein ist
  * kein Befund, denn die Regel wartet zwei Stunden und lässt Spielraum.
  */
-function behaelterBefundOffen(befunde: readonly BiogasBefund[], nr: number): boolean {
-  return befunde.some((x) => (x.art === 'behaelter_zu_warm' || x.art === 'behaelter_zu_kalt') && x.einheitNr === nr);
+function behaelterBefund(befunde: readonly BiogasBefund[], nr: number): BiogasBefund | undefined {
+  return befunde.find((x) => (x.art === 'behaelter_zu_warm' || x.art === 'behaelter_zu_kalt') && x.einheitNr === nr);
+}
+
+/** Der Bereich unter dem Wert: mit offenem Befund der, mit dem er aufging (wie `bereichSatz` der Behälterseite), sonst der Anzeigebereich. */
+function ueblichText(b: BiogasBehaelter, offen: BiogasBefund | undefined): string {
+  if (offen?.ueblichVonC != null && offen.ueblichBisC != null) return bereichText(offen.ueblichVonC, offen.ueblichBisC);
+  return b.ueblich ? bereichText(b.ueblich.von, b.ueblich.bis) : 'üblicher Bereich wird gelernt';
 }
 
 /** Die Kachel „Gas und Behälter“ des Cockpits; `null`, wenn die Anlage kein Biogas-Bild hat (dann gibt es keine Kachel). */
@@ -139,14 +145,17 @@ export function gasKachel(lage: BiogasLage | null, jetzt: number, befunde: reado
   });
   let beurteilt = h2sOk == null ? 0 : 1;
   let ausserhalb = h2sOk === false ? 1 : 0;
+  let daneben = 0;
   for (const b of lage.behaelter.slice(0, MAX_BEHAELTER_KACHEL)) {
     const ok = imUeblichen(b);
-    const gewarnt = behaelterBefundOffen(befunde, b.nr);
+    const offen = behaelterBefund(befunde, b.nr);
+    const gewarnt = offen != null;
     if (ok != null) {
       beurteilt++;
       if (gewarnt) ausserhalb++;
+      else if (!ok) daneben++;
     }
-    const unter = veraltetUnter(b.temperatur, jetzt) ?? (b.ueblich ? bereichText(b.ueblich.von, b.ueblich.bis) : 'üblicher Bereich wird gelernt');
+    const unter = veraltetUnter(b.temperatur, jetzt) ?? ueblichText(b, offen);
     zeilen.push({ id: `b${b.nr}`, name: behaelterName(b, lage.behaelter), wert: wertText(b.temperatur, '°C', 1), unter, ton: gewarnt ? 'warn' : 'ruhig' });
   }
   if (lage.stand !== 'aktuell') {
@@ -154,6 +163,7 @@ export function gasKachel(lage: BiogasLage | null, jetzt: number, befunde: reado
     return { marke: { art: 'ohne', text: a == null ? 'Keine aktuellen Werte' : `Stand ${altersText(a)}` }, zeilen };
   }
   if (ausserhalb > 0) return { marke: { art: 'warn', text: 'Nicht im üblichen Bereich' }, zeilen };
+  if (daneben > 0) return { marke: { art: 'ohne', text: 'Neben dem üblichen Bereich' }, zeilen };
   if (beurteilt > 0) return { marke: { art: 'ok', text: 'Im üblichen Bereich' }, zeilen };
   return { marke: { art: 'ohne', text: 'Üblicher Bereich wird gelernt' }, zeilen };
 }
@@ -204,13 +214,14 @@ export function antriebZeile(a: BiogasAntrieb, behaelter: readonly BiogasBehaelt
 export function behaelterZeile(b: BiogasBehaelter, alle: readonly BiogasBehaelter[], jetzt: number, befunde: readonly BiogasBefund[] = []): BiogasZeile {
   const teile: string[] = [];
   if (istBekannt(b.fuellstand)) teile.push(`${fmtNum(b.fuellstand.wert, '%', 0)} voll`);
-  teile.push(b.ueblich ? bereichText(b.ueblich.von, b.ueblich.bis) : 'üblicher Bereich wird gelernt');
+  const offen = behaelterBefund(befunde, b.nr);
+  teile.push(ueblichText(b, offen));
   return {
     id: `b${b.nr}`,
     name: behaelterName(b, alle),
     wert: wertText(b.temperatur, '°C', 1),
     unter: veraltetUnter(b.temperatur, jetzt) ?? teile.join(' · '),
-    ton: behaelterBefundOffen(befunde, b.nr) ? 'warn' : 'ruhig',
+    ton: offen ? 'warn' : 'ruhig',
     fuellung: istBekannt(b.fuellstand) ? Math.min(100, Math.max(0, b.fuellstand.wert)) : undefined,
   };
 }
