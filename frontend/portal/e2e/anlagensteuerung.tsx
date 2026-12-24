@@ -373,6 +373,12 @@ if (mitStandort) {
     }) as never,
   });
 }
+// `&langsam=1`: jeder Abruf der Geräteseite nach dem ersten braucht 1,5 s, wie im echten Netz - ein Neuladen der Seite zeigt dann seinen Ladezustand.
+if (frage.get('langsam') === '1') {
+  const seite = belegt.siteEntities;
+  let abrufe = 0;
+  belegt.siteEntities = ((...a: never[]) => (abrufe++ === 0 ? seite(...a) : new Promise((r) => setTimeout(r, 1500)).then(() => seite(...a)))) as never;
+}
 const offen = api as unknown as Record<string, unknown>;
 for (const [name, wert] of Object.entries(offen)) {
   if (typeof wert !== 'function') continue;

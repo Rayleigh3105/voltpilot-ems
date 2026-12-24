@@ -555,7 +555,9 @@ function GeraetSeiteKern({
   );
   const anlagensteuerungWerte = useAnlagensteuerungWerte(asEntity ? site.id : null, anlagensteuerung?.geraet_id ?? null);
 
-  const biogas = useBiogasLage(asEntity ? site.id : null, reloadKey);
+  // Speichern im Abschnitt Biogas lädt nur die Biogas-Werte neu; die Seite selbst bleibt stehen.
+  const [biogasKey, setBiogasKey] = useState(0);
+  const biogas = useBiogasLage(asEntity ? site.id : null, reloadKey + biogasKey);
 
   const view: GeraetSeiteView | null = useMemo(() => {
     if (!data) return null;
@@ -1706,8 +1708,8 @@ function GeraetSeiteKern({
                 motoren={einheitZeilen(anlagensteuerung, anlagensteuerungWerte, asStand.netzVermarktung, new Date(now))}
                 motorHref={(teNr) => einheitHref(site.id, geraeteRef, anlagensteuerung.entity_id, teNr)}
                 jetzt={now}
-                bearbeiten={rollen.darf('geraet.einrichten', site.id)
-                  ? <BiogasFormular lage={biogas.lage} geraetId={anlagensteuerung.geraet_id} beiGespeichert={() => setReloadKey((k) => k + 1)} />
+                bearbeiten={rollen.darf('geraet.einrichten')
+                  ? <BiogasFormular lage={biogas.lage} geraetId={anlagensteuerung.geraet_id} beiGespeichert={() => setBiogasKey((k) => k + 1)} />
                   : undefined}
               />
             ),
