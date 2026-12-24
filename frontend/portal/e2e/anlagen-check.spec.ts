@@ -76,6 +76,18 @@ test.describe('Kachel „Solaranlage“', () => {
     });
   }
 
+  // Absicht (Folgeauftrag „Kachel nennt bei mehrtägigem Ausfall das Datum", Entscheid: Summe seit Beginn).
+  for (const breite of BREITEN) {
+    test(`Befund seit gestern: Tag und Verlust seit Beginn, kein „Heute“ (${breite} px)`, async ({ page }) => {
+      const fehler = await oeffnen(page, breite, '/e2e/cockpit-privat.html?lage=abend&einheiten=wr&solar=warn&befund=nichts-gestern#/anlage/muehlbach', '2026-11-07T18:47:00Z', '.vp-lp');
+      const kachel = page.locator('[data-kachel="solaranlage"]');
+      await expect(kachel.locator('.vp-k-marke')).toHaveText('Kaco 3 liefert nichts');
+      expect(await text(page, '[data-kachel="solaranlage"] .vp-k-befund')).toBe('Seit gestern, 14:00 Uhr. Bisher 19 kWh weniger als erwartet. Gerät ansehen ›');
+      expect(await ueberlauf(page)).toBeLessThanOrEqual(0);
+      expect(fehler).toEqual([]);
+    });
+  }
+
   const ZUSTAENDE: [string, string, RegExp][] = [
     ['gut', 'Alle 4 liefern wie erwartet', /letzte 7 Tage/],
     ['sonne', 'Zu wenig Sonne für einen Vergleich', /ab 3 Tagen mit Sonne/],

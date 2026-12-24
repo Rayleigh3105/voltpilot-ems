@@ -88,7 +88,7 @@ public class PvBefundWerteLeser implements WerteLeser {
         List<Befund> offene = repo.offene(bezug.id()).stream().filter(b -> art.equals(b.art())).toList();
         if (!offene.isEmpty()) {
             Instant messzeit = offene.stream().map(Befund::bewertetAm).max(Instant::compareTo).orElse(jetzt);
-            return Lesung.zustand(art, messzeit, satz(art, offene));
+            return Lesung.zustand(art, messzeit, satz(art, offene, jetzt));
         }
         LageDto l = lage == null ? null : lage.fuer(bezug.id());
         if (l == null || !PvBefundDienst.LAGE_AKTUELL.equals(l.zustand())) {
@@ -97,14 +97,14 @@ public class PvBefundWerteLeser implements WerteLeser {
         return Lesung.zustand(OK, jetzt);
     }
 
-    String satz(String art, List<Befund> befunde) {
+    String satz(String art, List<Befund> befunde, Instant jetzt) {
         boolean nichts = PvBefundRegel.ART_LIEFERT_NICHTS.equals(art);
         Befund erster = befunde.get(0);
         StringBuilder s = new StringBuilder(aufzaehlen(befunde.stream().map(Befund::einheitName).toList()));
         boolean mehrere = befunde.size() > 1;
         if (nichts) {
-            s.append(mehrere ? " liefern" : " liefert").append(" seit ").append(UHR.format(erster.seit()))
-                    .append(" Uhr nichts, obwohl die Sonne scheint und andere Einheiten einspeisen.");
+            s.append(mehrere ? " liefern" : " liefert").append(" seit dem ").append(beginn(erster.seit(), jetzt))
+                    .append(" nichts, obwohl die Sonne scheint und andere Einheiten einspeisen.");
         } else {
             s.append(mehrere ? " liegen" : " liegt").append(" seit dem ").append(TAG.format(erster.seit()))
                     .append(" unter der Erwartung.");
@@ -131,6 +131,17 @@ public class PvBefundWerteLeser implements WerteLeser {
                 .map(k -> URSACHE.getOrDefault(k, k)).toList())).append('.');
         s.append(" Gerät ansehen: ").append(geraetLink(erster)).append('.');
         return s.toString();
+    }
+
+    /**
+     * „21.6., 10:30 Uhr", in einem anderen Jahr als {@code jetzt} mit Jahr. Immer mit Tag, auch am selben Tag: die
+     * Überwachung schreibt den Satz beim Auslösen fest, und Erinnerung und Tageszusammenfassung lesen ihn an späteren
+     * Tagen wieder vor.
+     */
+    static String beginn(Instant seit, Instant jetzt) {
+        int jahr = seit.atZone(HistoryRange.ZONE).getYear();
+        String tag = TAG.format(seit) + (jahr == jetzt.atZone(HistoryRange.ZONE).getYear() ? "" : jahr);
+        return tag + ", " + UHR.format(seit) + " Uhr";
     }
 
     /**

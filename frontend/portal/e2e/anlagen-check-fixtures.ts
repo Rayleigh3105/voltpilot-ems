@@ -7,6 +7,7 @@
  * `?einheiten=wr` nennt die Einheiten wie die Wechselrichter einer Beobachtungs-Anlage (Kaco 1–3, PIKO), sonst
  * Dach Scheune · Dach Wohnhaus · Carport. `?wr=` viele | ruhig | zwei | schweigt (Karte „Wechselrichter im Vergleich“),
  * `?quoten=1` (Erwartungsquoten der Übersicht). `?bilanz=` normal | wenig | ohnekap | schlecht | aus.
+ * `?befund=` nichts | weniger | nichts-gestern (PV-Befund der Kachel; `nichts-gestern` begann gestern 14:00 Uhr).
  */
 import type { AnlagenCheck, AnlagenCheckQuote, AnlagenCheckVergleichEinheit, AnlagenCheckEinheit, AnlagenCheckGesamt, AnlagenCheckZeitraum, SpeicherBilanz } from '../src/api';
 import { anlagenCheckApi } from '../src/anlagenCheckApi';
@@ -42,6 +43,13 @@ const plus = (iso: string, n: number) => {
 };
 /** Der Berliner Tag einer Uhrzeit (Bühnen laufen mit fester Uhr). */
 const berlinTag = (d: Date) => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Berlin' }).format(d);
+/** Der Zeitpunkt einer Berliner Uhrzeit (`14:00`) an einem Tag, Sommer- oder Winterzeit. */
+function berlinUm(iso: string, uhr: string): Date {
+  const lies = new Intl.DateTimeFormat('de-DE', { timeZone: 'Europe/Berlin', hour: '2-digit', minute: '2-digit' });
+  const d = ['+01:00', '+02:00'].map((o) => new Date(`${iso}T${uhr}:00${o}`)).find((x) => lies.format(x) === uhr);
+  if (!d) throw new Error(`keine Berliner Zeit ${iso} ${uhr}`);
+  return d;
+}
 
 /** Wetter des Tages (0,4…1,1) - fest, damit die Säulen stehen wie im Bild. */
 const WETTER = [0.78, 0.82, 1.0, 0.98, 0.8, 1.04, 0.56];
@@ -274,6 +282,13 @@ export function installAnlagenCheck(): void {
   }
   if (q.get('quoten') === '1') api.quoten = async (ids: readonly string[]) => quotenFixture(ids);
   const befund = q.get('befund');
+  if (befund === 'nichts-gestern') {
+    // Kaco 3 liefert seit gestern 14:00 Uhr nichts; der Server summiert den Verlust beider Tage.
+    const seit = berlinUm(plus(berlinTag(new Date()), -1), '14:00');
+    (pvBefundApi as unknown as Record<string, unknown>).befunde = async () => ({
+      befunde: [{ art: 'liefert_nichts', einheitName: 'Kaco 3', seit: seit.toISOString(), erwartetKw: 6.1, verlustKwh: 18.9, verlustEur: 3.3, ursachen: ['netz_oder_sicherung', 'geraet_stoerung'], geraet: { boxRef: 'VP-DEMO-1' } }],
+    });
+  }
   if (befund === 'nichts' || befund === 'weniger') {
     const jetzt = new Date();
     const seit = new Date(jetzt.getTime() - 95 * 60_000);

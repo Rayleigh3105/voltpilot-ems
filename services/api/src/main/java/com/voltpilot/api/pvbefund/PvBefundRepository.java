@@ -25,10 +25,13 @@ public class PvBefundRepository {
         this.jdbc = jdbc;
     }
 
-    /** Ein Befund, wie ihn Meldung und Kachel lesen. */
+    /**
+     * Ein Befund, wie ihn Meldung und Kachel lesen. {@code verlustKwh} gilt seit {@code seit}, über alle Tage;
+     * {@code verlustFrueherKwh} ist sein Teil vor der Strecke, die die letzte Bewertung bestätigte.
+     */
     public record Befund(UUID id, UUID siteId, UUID einheitId, String einheitName, String entityId, String art,
-            Instant seit, Instant bewertetAm, Double erwartetKw, Double verlustKwh, Double verlustEur,
-            List<String> ursachen) {}
+            Instant seit, Instant bewertetAm, Double erwartetKw, Double verlustKwh, double verlustFrueherKwh,
+            Double verlustEur, List<String> ursachen) {}
 
     /** Anlagen, an denen mindestens eine bestätigte PV-Einheit hängt. */
     public List<UUID> anlagenMitPvEinheiten() {
@@ -107,7 +110,7 @@ public class PvBefundRepository {
     // ---------------------------------------------------------------------------------------------- Befunde
 
     private static final String SPALTEN = "b.id, b.site_id, b.einheit_id, b.entity_id, b.art, b.seit, b.bewertet_am, "
-            + "b.erwartet_kw, b.verlust_kwh, b.verlust_eur, b.ursachen::text AS ursachen, "
+            + "b.erwartet_kw, b.verlust_kwh, b.verlust_frueher_kwh, b.verlust_eur, b.ursachen::text AS ursachen, "
             + "coalesce(nullif(re.bezeichnung, ''), 'PV-Einheit') AS name";
 
     private static Befund befund(java.sql.ResultSet rs, int i) throws java.sql.SQLException {
@@ -115,7 +118,8 @@ public class PvBefundRepository {
                 rs.getObject("einheit_id", UUID.class), rs.getString("name"), rs.getString("entity_id"),
                 rs.getString("art"), rs.getTimestamp("seit").toInstant(), rs.getTimestamp("bewertet_am").toInstant(),
                 dbl(rs.getBigDecimal("erwartet_kw")), dbl(rs.getBigDecimal("verlust_kwh")),
-                dbl(rs.getBigDecimal("verlust_eur")), ursachen(rs.getString("ursachen")));
+                rs.getBigDecimal("verlust_frueher_kwh").doubleValue(), dbl(rs.getBigDecimal("verlust_eur")),
+                ursachen(rs.getString("ursachen")));
     }
 
     /** Die offenen Befunde einer Anlage, gleich wann zuletzt bestätigt; der älteste zuerst. */
@@ -142,10 +146,10 @@ public class PvBefundRepository {
     }
 
     public void bestaetigen(UUID id, Instant seit, Instant jetzt, Double erwartetKw, Double verlustKwh,
-            Double verlustEur) {
+            double verlustFrueherKwh, Double verlustEur) {
         jdbc.update("UPDATE pv_befund SET seit = least(seit, ?), bewertet_am = ?, erwartet_kw = ?, verlust_kwh = ?, "
-                + "verlust_eur = ? WHERE id = ?", Timestamp.from(seit), Timestamp.from(jetzt), erwartetKw,
-                verlustKwh, verlustEur, id);
+                + "verlust_frueher_kwh = ?, verlust_eur = ? WHERE id = ?", Timestamp.from(seit),
+                Timestamp.from(jetzt), erwartetKw, verlustKwh, verlustFrueherKwh, verlustEur, id);
     }
 
     public void schliessen(UUID id, Instant jetzt) {

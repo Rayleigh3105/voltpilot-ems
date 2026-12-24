@@ -13,7 +13,7 @@ export interface PvBefund {
   /** Beginn (ISO-Zeitpunkt); bei `unter_erwartung` der erste Tag der Abweichung. */
   seit: string;
   erwartetKw: number | null;
-  /** Fehlende Energie seit Beginn; `null` heißt unbekannt, nicht null kWh. */
+  /** Fehlende Energie seit Beginn, bei `liefert_nichts` über alle Tage; `null` heißt unbekannt, nicht null kWh. */
   verlustKwh: number | null;
   verlustEur: number | null;
   ursachen: string[];

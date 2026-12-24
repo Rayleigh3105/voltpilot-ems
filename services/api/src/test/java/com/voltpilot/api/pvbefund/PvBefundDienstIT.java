@@ -146,7 +146,7 @@ class PvBefundDienstIT {
         WerteLeser.Lesung l = lies(w, "pv.wechselrichter_liefert_nichts", JETZT);
         assertThat(l.bekannt()).isTrue();
         assertThat(l.zustandswort()).isEqualTo("liefert_nichts");
-        assertThat(l.text()).contains("Halle Süd liefert seit 10:30 Uhr nichts", "Bisher fehlen etwa",
+        assertThat(l.text()).contains("Halle Süd liefert seit dem 21.6., 10:30 Uhr nichts", "Bisher fehlen etwa",
                 "Häufige Ursachen:", "#/anlage/" + w.site() + "/geraet/" + w.box());
 
         WerteLeser.Lesung ohne = lies(w, "pv.unter_erwartung", JETZT);
@@ -302,6 +302,65 @@ class PvBefundDienstIT {
         lauf(w, spaeter);
 
         assertThat(befundZustand(w)).as("15 Minuten gemessener Strom beenden den Ausfall").isEqualTo("behoben");
+    }
+
+    /**
+     * Absicht (Folgeauftrag „Kachel nennt bei mehrtägigem Ausfall das Datum", Entscheid: Verlust als Summe seit
+     * Beginn): der Wechselrichter fällt am Mittag aus und meldet bis zum Mittag des nächsten Tages 0 kW. Kachel und
+     * Meldung lesen dann den Verlust beider Tage, nicht nur den des zweiten, und der Satz der Meldung nennt den Tag
+     * des Beginns. Der Dienst läuft im Takt der Produktion, alle 5 Minuten.
+     */
+    @Test
+    void ueberNachtSummiertDerVerlustBeideTageUndDieMeldungNenntDenTag() {
+        Welt w = welt(true);
+        lageIst("aktuell");
+        reihen(w, JETZT, AUSFALL_AB);
+        lauf(w, JETZT);
+
+        Instant mittagDanach = Instant.parse("2026-06-22T10:00:00Z");
+        weiterNull(w, JETZT, mittagDanach);
+        for (Instant t = JETZT.plusSeconds(300); !t.isAfter(mittagDanach); t = t.plusSeconds(300)) {
+            lauf(w, t);
+        }
+
+        JsonNode b = einziger(w);
+        assertThat(Instant.parse(b.get("seit").asText())).as("der Beginn bleibt der Mittag des Ausfalls")
+                .isEqualTo(AUSFALL_AB);
+        double erwartet = verlustBeiErwartung(AUSFALL_AB, mittagDanach);
+        assertThat(b.get("verlustKwh").asDouble()).as("Verlust vom 21.6. ab 10:30 Uhr plus 22.6. bis 12:00 Uhr")
+                .isCloseTo(erwartet, within(0.01));
+
+        WerteLeser.Lesung l = lies(w, "pv.wechselrichter_liefert_nichts", mittagDanach);
+        assertThat(l.text()).contains("Halle Süd liefert seit dem 21.6., 10:30 Uhr nichts", "Bisher fehlen etwa");
+    }
+
+    /**
+     * Absicht (derselbe Folgeauftrag und Entscheid): eine Wolke am Mittag senkt die Erwartung eine Viertelstunde lang
+     * unter 10 % der Nennleistung. Der Befund bleibt offen, und seine Nichts-Strecke beginnt danach neu; der Verlust
+     * vor der Wolke bleibt im Verlust seit Beginn, statt mit der neuen Strecke zu verschwinden.
+     */
+    @Test
+    void eineWolkeAmMittagSetztDenVerlustSeitBeginnNichtZurueck() {
+        Welt w = welt(true);
+        lageIst("aktuell");
+        reihen(w, JETZT, AUSFALL_AB);
+        lauf(w, JETZT);
+
+        Instant wolkeAb = Instant.parse("2026-06-21T10:20:00Z");
+        Instant wolkeBis = Instant.parse("2026-06-21T10:35:00Z");
+        Instant spaeter = Instant.parse("2026-06-21T11:00:00Z");
+        weiterNull(w, JETZT, wolkeAb);
+        wolke(w, wolkeAb, wolkeBis);
+        weiterNull(w, wolkeBis, spaeter);
+        for (Instant t = JETZT.plusSeconds(300); !t.isAfter(spaeter); t = t.plusSeconds(300)) {
+            lauf(w, t);
+        }
+
+        JsonNode b = einziger(w);
+        assertThat(Instant.parse(b.get("seit").asText())).as("der Beginn bleibt vor der Wolke").isEqualTo(AUSFALL_AB);
+        double erwartet = verlustBeiErwartung(AUSFALL_AB, wolkeAb) + verlustBeiErwartung(wolkeBis, spaeter);
+        assertThat(b.get("verlustKwh").asDouble()).as("Verlust vor und nach der Wolke, ohne die Wolke")
+                .isCloseTo(erwartet, within(0.01));
     }
 
     @Test
@@ -485,6 +544,17 @@ class PvBefundDienstIT {
         root.batchUpdate(WERT_SQL, zeilen);
     }
 
+    /** Minutenwerte unter einer Wolke: der erste Wechselrichter liefert 5 % der Nennleistung, der zweite 0 kW. */
+    private void wolke(Welt w, Instant von, Instant bis) {
+        List<Object[]> zeilen = new ArrayList<>();
+        for (Instant m = von; m.isBefore(bis); m = m.plusSeconds(60)) {
+            zeilen.add(new Object[] {Timestamp.from(m), w.mandant(), w.site(), w.site(), w.wr1().toString(),
+                    0.05 * KWP});
+            zeilen.add(new Object[] {Timestamp.from(m), w.mandant(), w.site(), w.site(), w.wr2().toString(), 0.0});
+        }
+        root.batchUpdate(WERT_SQL, zeilen);
+    }
+
     private static final String WERT_SQL = "INSERT INTO telemetry_v2 (time, tenant_id, site_id, device_id, entity_id, "
             + "channel, value) VALUES (?, ?, ?, (SELECT id FROM device WHERE site_id = ?), ?, 'pv_power_kw', ?)";
 
@@ -496,6 +566,21 @@ class PvBefundDienstIT {
     private static double kw(Instant m) {
         double h = SonnenStand.hoehe(BREITE, LAENGE, m);
         return h <= 0 ? 0.0 : 0.8 * KWP * Math.sin(Math.toRadians(h));
+    }
+
+    /**
+     * Was ein gesundes Dach von {@code von} bis {@code bis} in den Fünfminutenfenstern lieferte, in denen es über 10 %
+     * der Nennleistung lag - nur dort erwartet die Regel Strom von der ausgefallenen Schwester.
+     */
+    private static double verlustBeiErwartung(Instant von, Instant bis) {
+        double s = 0;
+        for (Instant f = von; f.isBefore(bis); f = f.plusSeconds(300)) {
+            double kwh = minutenKwh(f, f.plusSeconds(300));
+            if (kwh * 12 > 0.1 * KWP) {
+                s += kwh;
+            }
+        }
+        return s;
     }
 
     private static double minutenKwh(Instant von, Instant bis) {

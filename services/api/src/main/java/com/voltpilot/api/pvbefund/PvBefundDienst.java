@@ -177,15 +177,32 @@ public class PvBefundDienst {
                 continue;
             }
             Instant seit = von.plusSeconds(300L * u.seitBucket());
-            Double eur = u.verlustKwh() == null || wertJeKwh == null ? null : u.verlustKwh() * wertJeKwh;
             if (offen == null) {
+                Double eur = wertJeKwh == null ? null : u.verlustKwh() * wertJeKwh;
                 repo.oeffnen(mandant, siteId, e.id(), e.entityIds().get(0), PvBefundRegel.ART_LIEFERT_NICHTS, seit,
                         jetzt, u.erwartetKw(), u.verlustKwh(), eur,
                         PvBefundRegel.ursachen(PvBefundRegel.ART_LIEFERT_NICHTS));
             } else {
-                repo.bestaetigen(offen.id(), seit, jetzt, u.erwartetKw(), u.verlustKwh(), eur);
+                double frueher = verlustFruehererStrecken(offen, seit);
+                double kwh = frueher + u.verlustKwh();
+                Double eur = wertJeKwh == null ? null : kwh * wertJeKwh;
+                repo.bestaetigen(offen.id(), seit, jetzt, u.erwartetKw(), kwh, frueher, eur);
             }
         }
+    }
+
+    /**
+     * Der Verlust eines offenen Befunds vor der Strecke, die bei {@code streckeSeit} beginnt. Ein Lauf zählt nur die
+     * Nichts-Strecke seines Tages bis jetzt. Die Strecke, die der letzte Lauf bestätigte, reichte bis zu ihm; beginnt
+     * die heutige erst danach, ist sie neu (nächster Tag, oder nach Fenstern mit zu kleiner Erwartung wie einer Wolke),
+     * und der ganze bisherige Verlust gehört früheren Strecken. Sonst ist es dieselbe Strecke, und der gespeicherte
+     * frühere Teil bleibt.
+     */
+    private static double verlustFruehererStrecken(PvBefundRepository.Befund offen, Instant streckeSeit) {
+        if (streckeSeit.isAfter(offen.bewertetAm()) && offen.verlustKwh() != null) {
+            return offen.verlustKwh();
+        }
+        return offen.verlustFrueherKwh();
     }
 
     /** Die Leistung einer Einheit = Summe ihrer Geräte; fehlt einem Gerät ein Fenster, fehlt es der Einheit. */
@@ -240,7 +257,7 @@ public class PvBefundDienst {
                         PvBefundRegel.ART_UNTER_ERWARTUNG, seit, jetzt, null, kwh, eur,
                         PvBefundRegel.ursachen(PvBefundRegel.ART_UNTER_ERWARTUNG));
             } else {
-                repo.bestaetigen(offen.id(), seit, jetzt, null, kwh, eur);
+                repo.bestaetigen(offen.id(), seit, jetzt, null, kwh, 0, eur);
             }
         }
     }

@@ -777,7 +777,7 @@ export function SolarKachel({ siteId, neuLaden, ...b }: Basis & { siteId: string
   }, [siteId, neuLaden]);
   const modell = check?.siteId === siteId ? solarKachel(check.c) : null;
   if (!modell) return null;
-  const befund = befundZeile(siteId, befunde?.siteId === siteId ? befunde.b : null);
+  const befund = befundZeile(siteId, befunde?.siteId === siteId ? befunde.b : null, new Date());
   return (
     <Kachel
       {...b}
