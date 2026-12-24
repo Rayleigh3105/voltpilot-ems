@@ -372,19 +372,21 @@ public class BiogasBefundRepository {
 
     /**
      * Bestätigt einen offenen Befund mit dem jüngsten Stand; {@code einheitName} ersetzt den gespeicherten Namen.
-     * Der übliche Bereich bleibt der vom Öffnen: ein anhaltendes Abweichen darf ihn nicht selbst verschieben.
+     * Der übliche Bereich bleibt sieben Tage lang der vom Öffnen: ein anhaltendes Abweichen darf ihn nicht selbst
+     * verschieben. Danach gilt der übergebene, damit der Befund den Bereich nennt, an dem er gemessen wird.
      */
     public void bestaetigen(UUID id, Instant jetzt, String einheitName, Double sollKw, Double fuellstandPct,
             Integer vollInMin, boolean motorSteht, Double verlustKwh, Zahlen z) {
+        Timestamp haltBis = Timestamp.from(jetzt.minus(java.time.Duration.ofDays(BiogasBehaelterRegel.LERNEN_TAGE)));
         jdbc.update("UPDATE biogas_befund SET bewertet_am = ?, einheit_name = ?, soll_kw = ?, fuellstand_pct = ?, "
                 + "voll_in_min = ?, motor_steht = ?, verlust_kwh = ?, druck_mbar = ?, fackel_stunden = ?, "
                 + "methan_pct = ?, sauerstoff_pct = ?, h2s_ppm = ?, h2s_grenze_ppm = ?, gruende = ?, "
-                + "behaelter_nr = ?, temperatur_c = ?, ueblich_von_c = COALESCE(ueblich_von_c, ?), "
-                + "ueblich_bis_c = COALESCE(ueblich_bis_c, ?), dauer_min = ?, ueblich_max_min = ? WHERE id = ?",
+                + "behaelter_nr = ?, temperatur_c = ?, ueblich_von_c = CASE WHEN seit > ? THEN COALESCE(ueblich_von_c, ?) ELSE COALESCE(?, ueblich_von_c) END, "
+                + "ueblich_bis_c = CASE WHEN seit > ? THEN COALESCE(ueblich_bis_c, ?) ELSE COALESCE(?, ueblich_bis_c) END, dauer_min = ?, ueblich_max_min = ? WHERE id = ?",
                 Timestamp.from(jetzt), einheitName, sollKw, fuellstandPct, vollInMin, motorSteht, verlustKwh,
                 z.druckMbar(), z.fackelStunden(), z.methanPct(), z.sauerstoffPct(), z.h2sPpm(), z.h2sGrenzePpm(),
-                z.gruende(), z.behaelterNr(), z.temperaturC(), z.ueblichVonC(), z.ueblichBisC(), z.dauerMin(),
-                z.ueblichMaxMin(), id);
+                z.gruende(), z.behaelterNr(), z.temperaturC(), haltBis, z.ueblichVonC(), z.ueblichVonC(), haltBis,
+                z.ueblichBisC(), z.ueblichBisC(), z.dauerMin(), z.ueblichMaxMin(), id);
     }
 
     public void schliessen(UUID id, Instant jetzt) {

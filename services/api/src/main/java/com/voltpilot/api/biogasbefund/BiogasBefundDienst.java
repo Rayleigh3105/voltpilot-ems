@@ -458,8 +458,11 @@ public class BiogasBefundDienst {
             BiogasBefundRepository.Befund kaltOffen = repo.offener(siteId, BiogasBefundRegel.ART_BEHAELTER_ZU_KALT, n);
             // Ein offener Befund wird an dem Bereich gemessen, mit dem er aufging: ein anhaltendes Abweichen füllt sonst
             // nach rund zehn Stunden den gleitenden Bereich, und der Befund schlösse ohne Entwarnung des Behälters.
+            // Nach sieben Tagen gilt wieder der gleitende Bereich: wer einen Behälter bewusst auf eine neue Temperatur
+            // stellt, bekommt sonst nie ein Ende der Warnung.
             BiogasBefundRepository.Befund offenT = warmOffen != null ? warmOffen : kaltOffen;
-            if (offenT != null && offenT.zahlen() != null && offenT.zahlen().ueblichVonC() != null
+            if (offenT != null && offenT.seit().isAfter(jetzt.minus(Duration.ofDays(BiogasBehaelterRegel.LERNEN_TAGE)))
+                    && offenT.zahlen() != null && offenT.zahlen().ueblichVonC() != null
                     && offenT.zahlen().ueblichBisC() != null) {
                 bereich = new BiogasBehaelterRegel.Bereich(offenT.zahlen().ueblichVonC(), offenT.zahlen().ueblichBisC());
             }

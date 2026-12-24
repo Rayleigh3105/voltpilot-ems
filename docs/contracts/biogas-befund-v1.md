@@ -79,10 +79,11 @@ Außerhalb heißt: mehr als 0,5 K neben dem Bereich, 120 Minuten hintereinander,
 Den Spielraum von 0,5 K nennt der Plan nicht; der Fühler löst 0,1 °C auf und ein geregelter Fermenter hält die Temperatur oft auf ein Zehntel genau, der Bereich wäre sonst eine Linie.
 Ein offener Befund bleibt, solange der jüngste Wert neben dem Bereich steht, und endet beim ersten Wert darin.
 Gemessen wird er an dem Bereich, mit dem er aufging: ein Abweichen, das zehn Stunden anhält, füllt sonst das obere Zwanzigstel des gleitenden Bereichs, und der Befund schlösse ohne Entwarnung des Behälters.
+Das gilt höchstens 7 Tage: danach gilt wieder der gleitende Bereich der letzten 7 Tage, damit eine bewusst gewählte neue Temperatur die Warnung nach einer Woche beendet.
 
 In der Probewoche wird nur gelernt: ist die erste Probe der Temperatur jünger als 7 Tage oder gibt es weniger als 1440 Proben, ist der Bereich unbekannt, Grund `lernt`, und es wird nichts bewertet.
 Ein Wert ohne frische Probe (älter als `max(180 s, 2 Takte)`) ist unbekannt, nicht 0: Grund `daten`, ein offener Befund bleibt.
-Die Spalte `temperatur_c` trägt den Wert der letzten Bestätigung; `ueblich_von_c` und `ueblich_bis_c` tragen den Bereich vom Öffnen und ändern sich mit einer Bestätigung nicht.
+Die Spalte `temperatur_c` trägt den Wert der letzten Bestätigung; `ueblich_von_c` und `ueblich_bis_c` tragen den Bereich vom Öffnen und ändern sich mit einer Bestätigung nicht; nach 7 Tagen tragen sie den gleitenden Bereich, an dem der Befund dann gemessen wird.
 
 ## Rührwerk oder Pumpe gestört, steht länger als sonst
 

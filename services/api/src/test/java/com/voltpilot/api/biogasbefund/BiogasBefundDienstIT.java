@@ -758,6 +758,22 @@ class BiogasBefundDienstIT {
     }
 
     @Test
+    void behaelterZuWarm_endetNachSiebenTagenAmNeuenBereich() {
+        Stand st = bild(new Stand().motor(2, 3, 400_000).anlage(0, null), 44.0, 50, 1);
+        Welt w = welt(new Stand[] {st});
+        verlauf(w, "biogas.b[1].temperatur", JETZT.minus(8, ChronoUnit.DAYS), JETZT.minus(3, ChronoUnit.HOURS),
+                "41.5 + (x.min % 11) * 0.1");
+        lauf(w, JETZT);
+        assertThat(arten(w)).containsExactly("behaelter_zu_warm");
+
+        // Der Betreiber hat den Behälter bewusst auf 44 °C gestellt: nach acht Tagen ist das der Bereich der letzten sieben.
+        Instant spaeter = JETZT.plus(8, ChronoUnit.DAYS);
+        verlauf(w, "biogas.b[1].temperatur", JETZT.minus(3, ChronoUnit.HOURS).plusSeconds(60), spaeter, "44.0");
+        lauf(w, spaeter);
+        assertThat(arten(w)).isEmpty();
+    }
+
+    @Test
     void behaelterZuKalt_unterDemBereichPlusSpielraum() {
         Stand st = bild(new Stand().motor(2, 3, 400_000).anlage(0, null), 40.0, 50, 1);
         Welt w = welt(new Stand[] {st});
