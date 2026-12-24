@@ -97,15 +97,13 @@ public class BiogasLageDienst {
         return new ResponseStatusException(s, grund);
     }
 
-    /** Die erste Steuerung der Anlage mit einem BHKW-Motor, sonst die erste; dieselbe Wahl wie im Befund-Dienst. */
+    /** Die Steuerung, die auch der Befund-Dienst bewertet (die erste mit BHKW-Motor), sonst die erste der Anlage. */
     private Steuerung steuerung(UUID siteId) {
-        List<Steuerung> alle = steuerungen.steuerungen(siteId);
-        for (Steuerung s : alle) {
-            if (steuerungen.einheiten(s.geraetId()).stream()
-                    .anyMatch(t -> BiogasBefundDienst.EINHEIT_MOTOR.equals(t.einheitArt()))) {
-                return s;
-            }
+        Steuerung s = BiogasBefundDienst.ersteMitMotor(steuerungen, siteId);
+        if (s != null) {
+            return s;
         }
+        List<Steuerung> alle = steuerungen.steuerungen(siteId);
         return alle.isEmpty() ? null : alle.get(0);
     }
 

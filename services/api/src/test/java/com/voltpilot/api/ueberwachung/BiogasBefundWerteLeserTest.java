@@ -6,7 +6,10 @@ import static org.mockito.Mockito.when;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.voltpilot.api.biogasbefund.BiogasBefundDienst;
 import com.voltpilot.api.biogasbefund.BiogasBefundRepository;
+import com.voltpilot.api.erzeuger.AnlagensteuerungRepository;
+import com.voltpilot.api.uems.GeraetRepository;
 import com.voltpilot.api.biogasbefund.BiogasBefundRepository.Befund;
 import com.voltpilot.api.geraetemeldung.GeraeteMeldungenRepository;
 import com.voltpilot.api.geraetemeldung.GeraeteMeldungenService;
@@ -48,17 +51,33 @@ class BiogasBefundWerteLeserTest {
                 null, lage, null, "tabelle", Instant.parse("2026-12-23T10:40:00Z"), null, 1, einheit);
     }
 
+    private static GeraetRepository.Teil motorTeil() {
+        return new GeraetRepository.Teil(UUID.randomUUID(), UUID.randomUUID(), "einheit", null, null, null, null, null, null,
+                1, BiogasBefundDienst.EINHEIT_MOTOR, null, null, null);
+    }
+
     private BiogasBefundWerteLeser mitMotorMeldung(GeraeteMeldungenService.Zeile... zeilen) {
         UUID komponente = UUID.randomUUID();
         UUID box = UUID.randomUUID();
         GeraeteMeldungenRepository komp = mock(GeraeteMeldungenRepository.class);
         GeraeteMeldungenService dienst = mock(GeraeteMeldungenService.class);
+        // Eine zweite Steuerung an der Anlage meldet an ihrem Motor mit derselben TE-Nummer eine fremde Störung.
+        UUID fremdeKomponente = UUID.randomUUID();
+        UUID fremdeBox = UUID.randomUUID();
         when(komp.komponenten(SITE, java.util.Set.of(GeraeteMeldungenRepository.MOTOR_FAMILIE)))
-                .thenReturn(List.of(new GeraeteMeldungenRepository.Komponente(komponente, box, true)));
+                .thenReturn(List.of(new GeraeteMeldungenRepository.Komponente(fremdeKomponente, fremdeBox, true),
+                        new GeraeteMeldungenRepository.Komponente(komponente, box, true)));
+        when(dienst.lesenAktuell(fremdeBox, fremdeKomponente, JETZT)).thenReturn(new GeraeteMeldungenService.Antwort("ok",
+                JETZT, List.of(zeile("stoerung", "Fremder Fehler", 1)), List.of()));
         when(dienst.lesenAktuell(box, komponente, JETZT)).thenReturn(
                 new GeraeteMeldungenService.Antwort("ok", JETZT, List.of(zeilen), List.of()));
+        AnlagensteuerungRepository steuerungen = mock(AnlagensteuerungRepository.class);
+        UUID geraet = UUID.randomUUID();
+        when(steuerungen.steuerungen(SITE)).thenReturn(List.of(new AnlagensteuerungRepository.Steuerung(geraet, SITE, "S1",
+                null, "Anlagensteuerung", null, null, null, komponente, UUID.randomUUID(), null, null, null)));
+        when(steuerungen.einheiten(geraet)).thenReturn(List.of(motorTeil()));
         BiogasBefundWerteLeser l = new BiogasBefundWerteLeser(repo);
-        l.setMotorMeldungen(komp, dienst);
+        l.setMotorMeldungen(komp, dienst, steuerungen);
         return l;
     }
 
@@ -66,7 +85,8 @@ class BiogasBefundWerteLeserTest {
     void motorSteht_nenntDieUrsacheDerMotorsteuerung_ausDerAnliegendenStoerungDesselbenMotors() {
         String satz = mitMotorMeldung(zeile("stoerung", "Kühlwasser zu heiß", 1), zeile("stoerung", "Öldruck", 2))
                 .satz(BiogasBefundWerteLeser.FELD_MOTOR_STEHT, List.of(motor("motor_steht", 55.0, 133.3333)), JETZT);
-        assertThat(satz).isEqualTo("BHKW 1 steht seit 11:40 Uhr, obwohl Gas da ist (Gasspeicher 55 %). "
+        assertThat(satz).as("die Störung der anderen Steuerung mit derselben TE-Nummer wird nicht genannt")
+                .isEqualTo("BHKW 1 steht seit 11:40 Uhr, obwohl Gas da ist (Gasspeicher 55 %). "
                 + "Der Motor meldet „Kühlwasser zu heiß“. Bisher fehlen etwa 133 kWh Strom.");
     }
 

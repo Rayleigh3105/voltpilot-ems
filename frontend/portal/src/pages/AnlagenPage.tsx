@@ -1,7 +1,7 @@
 import { Recht } from '../components/Recht';
 import { useRollen, useTechnikSchalter } from '../rollen';
 import { Fragment, lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
-import { biogasBefundApi, type BiogasBefund } from '../biogasBefundApi';
+import { useBiogasLage } from '../useBiogasLage';
 import { biogasStatus } from '../biogasBefund';
 import type { ReactNode } from 'react';
 import { SUB_CHUNK } from '../pageChunks';
@@ -2523,19 +2523,9 @@ export function AnlageSeite({
     markt: ['sonne', 'speicher', 'handel', '@geld', 'netz', 'solaranlage', 'wetter', 'waermepumpe', 'grundlast', 'automatik'],
     spitze: ['lastspitze', 'sonne', '@geld', 'netz', 'speicher', 'solaranlage', 'handel', 'waermepumpe', 'grundlast', 'automatik', 'wetter'],
   };
-  const [biogasBefunde, setBiogasBefunde] = useState<{ siteId: string; b: BiogasBefund[] } | null>(null);
-  const biogasStatusZeile = erzLage?.art === 'bhkw' && biogasBefunde?.siteId === site.id ? biogasStatus(biogasBefunde.b) : null;
-  useEffect(() => {
-    if (erzLage?.art !== 'bhkw') return;
-    let aktiv = true;
-    biogasBefundApi.befunde(site.id).then(
-      (r) => aktiv && setBiogasBefunde({ siteId: site.id, b: r.befunde }),
-      () => aktiv && setBiogasBefunde({ siteId: site.id, b: [] }),
-    );
-    return () => {
-      aktiv = false;
-    };
-  }, [erzLage?.art, site.id, reloadKey]);
+  // Ein Abruf je Cockpit: Statuskarte, „Motoren“ und „Gas und Behälter“ zeigen denselben Stand des Biogas-Bilds.
+  const biogas = useBiogasLage(erzLage?.art === 'bhkw' ? site.id : null, reloadKey);
+  const biogasStatusZeile = biogas ? biogasStatus(biogas.befunde) : null;
   // „Gas und Behälter“ steht nur bei einem BHKW; die Kachel selbst verschwindet, wenn die Anlage kein Biogas-Bild sendet.
   const gasKachelReihe = erzLage?.art === 'bhkw' ? ['gas'] : [];
   // Eine Erzeugeranlage zeigt ihre Einheiten und wer heute geregelt hat (Bild Cockpit des Konzepts);
@@ -2623,10 +2613,10 @@ export function AnlageSeite({
         return wertWidget(id);
       case 'einheiten':
         return erzLage && erzLage.einheiten.length > 0 ? (
-          <KachelSpaet art="einheiten" groesse={isPhone ? 'breit' : 'klein'} siteId={site.id} neuLaden={reloadKey} lage={erzeugerSteuern ? erzLage : ohneSoll(erzLage)} stand={E?.einheitenStand(erzLage, now)} onOpen={erzeugerSteuern ? () => onOpenSub('steuerung') : null} />
+          <KachelSpaet art="einheiten" groesse={isPhone ? 'breit' : 'klein'} siteId={site.id} neuLaden={reloadKey} lage={erzeugerSteuern ? erzLage : ohneSoll(erzLage)} befunde={biogas?.befunde ?? null} stand={E?.einheitenStand(erzLage, now)} onOpen={erzeugerSteuern ? () => onOpenSub('steuerung') : null} />
         ) : null;
       case 'gas':
-        return erzLage?.art === 'bhkw' ? <KachelSpaet art="gas" groesse={isPhone ? 'breit' : 'klein'} siteId={site.id} neuLaden={reloadKey} onOpen={() => onOpenSub('steuerung')} /> : null;
+        return erzLage?.art === 'bhkw' ? <KachelSpaet art="gas" groesse={isPhone ? 'breit' : 'klein'} lage={biogas?.lage ?? null} onOpen={() => onOpenSub('steuerung')} /> : null;
       case 'geregelt':
         return erzLage ? <KachelSpaet art="geregelt" ergaenzt={verlauf?.folgt} groesse={isPhone ? 'breit' : 'klein'} zeilen={erzGeregelt} onOpen={() => onOpenSub('messwerte')} /> : null;
       default:

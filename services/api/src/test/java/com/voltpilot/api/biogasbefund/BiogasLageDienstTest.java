@@ -129,6 +129,18 @@ class BiogasLageDienstTest {
     }
 
     @Test
+    void einFuenfMinutenFeldIstNachVierMinutenNochAktuell_dieMinutenfelderNachVierMinutenNicht() {
+        probe("biogas.m[1].einheit", 1, 30);
+        probe("biogas.m[1].betriebsstunden", 61240, 240);
+        probe("biogas.m[1].kuehlwasser", 98, 240);
+
+        BiogasLageDienst.Lage l = dienst.lage(SITE);
+
+        assertThat(l.motoren().get(0).betriebsstunden().aktuell()).as("300-s-Feld: zwei Takte sind 600 s").isTrue();
+        assertThat(l.motoren().get(0).kuehlwasser().aktuell()).as("Minutenfeld: 180 s gelten").isFalse();
+    }
+
+    @Test
     void derGasspeicherZaehltNurMitGueltigemBit4() {
         probe("biogas.gas.methan", 52, 30);
         probe("erzeuger.a.speicher_fuellstand", 90, 30);

@@ -167,6 +167,7 @@ export function AnlagensteuerungAssistent({
   const kopf = urteil?.art === 'erkannt' ? urteil.kopf : null;
   // Am Telefon steht das Ergebnis unter den Feldern: nach jeder Prüfung rückt es ins Bild.
   const urteilRef = useRef<HTMLDivElement>(null);
+  const biogasVerlassen = useRef<(() => Promise<boolean>) | null>(null);
   useEffect(() => {
     if (erste || vorab) urteilRef.current?.scrollIntoView?.({ block: 'nearest' });
   }, [erste, zweite, vorab]);
@@ -458,7 +459,7 @@ export function AnlagensteuerungAssistent({
         {ergebnis.alarme.map((a) => <li key={a.name}>{a.ok ? `✓ ${a.name} angelegt` : `${a.name}: ${a.text}`}</li>)}
       </ul>}
     </section>
-    {mitBiogas && <BiogasSchritt siteId={site.id} geraetId={ergebnis.steuerung.geraet_id} />}
+    {mitBiogas && <BiogasSchritt siteId={site.id} geraetId={ergebnis.steuerung.geraet_id} beimVerlassen={biogasVerlassen} />}
     </>;
   } else {
     rumpf = <section className="vp-anst-schritt" data-schritt="abschluss">
@@ -486,6 +487,13 @@ export function AnlagensteuerungAssistent({
     </section>;
   }
 
+  // Eingaben im Schritt Biogas gehen nie still verloren: Schließen und „Zur Geräteseite“ speichern sie zuerst.
+  const nachSpeichern = async (weg: () => void) => {
+    const speichern = biogasVerlassen.current;
+    if (speichern && !(await speichern())) return;
+    weg();
+  };
+  const schliessen = ergebnis ? () => void nachSpeichern(onClose) : onClose;
   const zurueck = schritt > 1 && !ergebnis && busy == null ? () => { setFehler(null); setSchritt((schritt - 1) as Schritt); } : null;
   let weiter: ReactNode;
   if (schritt === 1) weiter = <Button onClick={() => void weiterAusAnschluss()} disabled={!kopf || busy != null}>Weiter</Button>;
@@ -494,14 +502,14 @@ export function AnlagensteuerungAssistent({
   else if (ergebnis) {
     const ref = boxen.find((b) => b.id === boxId)?.externalRef;
     const entityId = ergebnis.steuerung.entity_id;
-    weiter = <Button onClick={() => onFertig({ entityId, titel: ergebnis.steuerung.bezeichnung ?? 'Anlagensteuerung',
-      ziel: ref ? geraetSeiteHash(site.id, ref, anlagensteuerungGeraetId(entityId)) : komponenteHash(site.id, entityId) })}>
+    weiter = <Button onClick={() => void nachSpeichern(() => onFertig({ entityId, titel: ergebnis.steuerung.bezeichnung ?? 'Anlagensteuerung',
+      ziel: ref ? geraetSeiteHash(site.id, ref, anlagensteuerungGeraetId(entityId)) : komponenteHash(site.id, entityId) }))}>
       Zur Geräteseite</Button>;
   } else weiter = <Button onClick={() => void anlegen()} disabled={busy != null}>{busy ?? 'Anlegen'}</Button>;
   const footer = <>{zurueck ? <Button variant="ghost" onClick={zurueck}>Zurück</Button>
-    : <Button variant="ghost" onClick={onClose}>{ergebnis ? 'Schließen' : 'Abbrechen'}</Button>}{weiter}</>;
+    : <Button variant="ghost" onClick={schliessen}>{ergebnis ? 'Schließen' : 'Abbrechen'}</Button>}{weiter}</>;
 
-  return <AnlegenDialog titel={titel} schritte={[...schrittNamen]} aktiv={ergebnis && mitBiogas ? 5 : schritt} onClose={onClose} onBack={zurueck}
+  return <AnlegenDialog titel={titel} schritte={[...schrittNamen]} aktiv={ergebnis && mitBiogas ? 5 : schritt} onClose={schliessen} onBack={zurueck}
     footer={footer}>
     {rumpf}
     {fehler && <p className="vp-anst-fehler" role="alert" tabIndex={-1}>{fehler}</p>}

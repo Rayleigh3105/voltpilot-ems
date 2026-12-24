@@ -48,7 +48,7 @@ public class BiogasBefundDienst {
     /** So lange gilt ein Befund ohne neue Bestätigung als aktuell; danach liest ihn die Meldung als unbekannt (nie als erledigt). */
     public static final Duration VERALTET_NACH = Duration.ofHours(6);
     public static final String LAGE_AKTUELL = "aktuell";
-    static final String EINHEIT_MOTOR = "bhkw_motor";
+    public static final String EINHEIT_MOTOR = "bhkw_motor";
     /** Die Reihen reichen bis zum Trendfenster des Gasspeichers zurück. */
     static final int RUECKBLICK_MIN = BiogasBefundRegel.TREND_MINUTEN + 5;
     /** Die Reihen des Biogas-Bilds reichen bis zur Stunde des Schwefelwasserstoffs zurück. */
@@ -113,14 +113,26 @@ public class BiogasBefundDienst {
         if (l == null || !LAGE_AKTUELL.equals(l.zustand())) {
             return;
         }
+        Steuerung s = ersteMitMotor(steuerungen, siteId);
+        if (s == null) {
+            return;
+        }
+        List<Teil> motoren = steuerungen.einheiten(s.geraetId()).stream()
+                .filter(t -> EINHEIT_MOTOR.equals(t.einheitArt()) && t.teNr() != null).toList();
+        if (!motoren.isEmpty()) {
+            steuerung(mandant, siteId, s, motoren, jetzt);
+        }
+    }
+
+    /** Die Steuerung, die der Dienst bewertet: die erste der Anlage mit einem BHKW-Motor; Lage und Ursache lesen dieselbe. */
+    public static Steuerung ersteMitMotor(AnlagensteuerungRepository steuerungen, UUID siteId) {
         for (Steuerung s : steuerungen.steuerungen(siteId)) {
-            List<Teil> motoren = steuerungen.einheiten(s.geraetId()).stream()
-                    .filter(t -> EINHEIT_MOTOR.equals(t.einheitArt()) && t.teNr() != null).toList();
-            if (!motoren.isEmpty()) {
-                steuerung(mandant, siteId, s, motoren, jetzt);
-                return;
+            if (steuerungen.einheiten(s.geraetId()).stream()
+                    .anyMatch(t -> EINHEIT_MOTOR.equals(t.einheitArt()) && t.teNr() != null)) {
+                return s;
             }
         }
+        return null;
     }
 
     private Bild lesen(UUID mandant, Steuerung s, List<Teil> motoren, int teAnzahl, Instant jetzt) {
@@ -313,9 +325,13 @@ public class BiogasBefundDienst {
         return List.of(g.split(","));
     }
 
-    /** Frische eines Werts des Biogas-Bilds: die Frische des Bilds (180 s) oder zwei Takte des Felds, je nachdem, was länger ist. */
+    /**
+     * Frische eines Werts des Biogas-Bilds (Gas, Behälter, Antriebe, Motoren): die Frische des Bilds (180 s) oder zwei
+     * Takte des Felds, je nachdem, was länger ist. Die Nummer im Punktschlüssel zählt nicht: alle Behälter teilen den Takt.
+     */
     public static long gasFrischeS(String pointKey) {
-        long takt = BiogasBild.FELDER.stream().filter(f -> "gas".equals(f.abschnitt()) && pointKey.equals(f.punkt(0)))
+        String ohneNummer = pointKey.replaceAll("\\[\\d+]", "[1]");
+        long takt = BiogasBild.FELDER.stream().filter(f -> ohneNummer.equals(f.punkt(1)))
                 .mapToLong(f -> f.kadenzS()).findFirst().orElse(0);
         return Math.max(BiogasBild.FRISCHE_GRENZE_S, 2 * takt);
     }

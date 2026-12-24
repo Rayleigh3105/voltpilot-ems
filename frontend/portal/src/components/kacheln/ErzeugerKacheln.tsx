@@ -1,11 +1,9 @@
 import { dauer, einheitUnter, type ErzeugerLage, type GeregeltZeile } from '../../erzeuger';
 import { kw, prozent } from '../../leitungsplan';
-import { fmtNum } from '../../format';
-import { useEffect, useState } from 'react';
-import { biogasBefundApi, type BiogasBefund } from '../../biogasBefundApi';
+import type { BiogasBefund } from '../../biogasBefundApi';
 import { biogasBefundZeile } from '../../biogasBefund';
-import { biogasLageApi, type BiogasLage } from '../../biogasLageApi';
-import { gasKachel } from '../../biogasLage';
+import type { BiogasLage } from '../../biogasLageApi';
+import { gasKachel, vollInText } from '../../biogasLage';
 import { Gross, Kachel, Marke, type RasterGroesse } from './Kachel';
 
 /**
@@ -20,28 +18,12 @@ interface Basis {
 }
 
 /** „Motoren“ bzw. „Wechselrichter“: je Einheit Ist, darunter Soll und Zustand. */
-export function EinheitenKachel({ lage, stand = null, siteId, neuLaden, ...b }: Basis & { lage: ErzeugerLage; /** „Stand 00:27 Uhr“, wenn Soll und Zustand älter sind. */ stand?: string | null; /** Mit Anlage zeigt die Kachel der Motoren die Befunde („Motor steht“). */ siteId?: string; neuLaden?: number }) {
+export function EinheitenKachel({ lage, stand = null, befunde = null, ...b }: Basis & { lage: ErzeugerLage; /** „Stand 00:27 Uhr“, wenn Soll und Zustand älter sind. */ stand?: string | null; /** Die offenen Biogas-Befunde der Anlage (ein Abruf je Cockpit); nur die Kachel der Motoren zeigt sie. */ befunde?: readonly BiogasBefund[] | null }) {
   const motor = lage.art === 'bhkw';
-  const [befunde, setBefunde] = useState<{ siteId: string; b: BiogasBefund[] } | null>(null);
-  useEffect(() => {
-    if (!motor || !siteId) return;
-    let aktiv = true;
-    biogasBefundApi.befunde(siteId).then(
-      (r) => aktiv && setBefunde({ siteId, b: r.befunde }),
-      () => aktiv && setBefunde({ siteId, b: [] }),
-    );
-    return () => {
-      aktiv = false;
-    };
-  }, [motor, siteId, neuLaden]);
-  const befund = motor && befunde && befunde.siteId === siteId ? biogasBefundZeile(befunde.b) : null;
+  const befund = motor && befunde ? biogasBefundZeile(befunde) : null;
   // „Steigt“ sagt nur der Befund „Gasspeicher läuft voll“: der Server rechnet ihn aus dem Verlauf, das Portal rät nicht.
-  const voll = motor && befunde && befunde.siteId === siteId ? befunde.b.find((x) => x.art === 'gasspeicher_voll') : undefined;
-  const speicherUnter = voll
-    ? voll.vollInMin == null
-      ? 'steigt'
-      : `steigt, voll in etwa ${voll.vollInMin < 60 ? `${voll.vollInMin} Minuten` : `${fmtNum(Math.round(voll.vollInMin / 30) / 2, 'Stunden', 1)}`}`
-    : null;
+  const voll = motor && befunde ? befunde.find((x) => x.art === 'gasspeicher_voll') : undefined;
+  const speicherUnter = voll ? (voll.vollInMin == null ? 'steigt' : `steigt, voll in etwa ${vollInText(voll.vollInMin)}`) : null;
   const name = motor ? 'Motoren' : lage.art === 'pv' ? 'Wechselrichter' : 'Einheiten';
   return (
     <Kachel {...b} id="einheiten" name={name} icon={motor ? 'flame' : 'sun'} ton="pv" ziel="Steuerung">
@@ -90,19 +72,8 @@ export function EinheitenKachel({ lage, stand = null, siteId, neuLaden, ...b }: 
  * die Temperatur mit ihrem üblichen Bereich. Ohne Biogas-Bild gibt es die Kachel nicht (`null`); der Abruf scheitert
  * leise zu „keine Kachel“, denn ein Fehler beim Laden ist kein Befund über das Gas.
  */
-export function GasKachel({ siteId, neuLaden, ...b }: Basis & { siteId: string; neuLaden?: number }) {
-  const [lage, setLage] = useState<{ siteId: string; l: BiogasLage | null } | null>(null);
-  useEffect(() => {
-    let aktiv = true;
-    biogasLageApi.lage(siteId).then(
-      (l) => aktiv && setLage({ siteId, l }),
-      () => aktiv && setLage({ siteId, l: null }),
-    );
-    return () => {
-      aktiv = false;
-    };
-  }, [siteId, neuLaden]);
-  const modell = lage && lage.siteId === siteId ? gasKachel(lage.l, Date.now()) : null;
+export function GasKachel({ lage, ...b }: Basis & { lage: BiogasLage | null }) {
+  const modell = gasKachel(lage, Date.now());
   if (!modell) return null;
   return (
     <Kachel {...b} id="gas" name="Gas und Behälter" icon="thermometer" ton="batt" ziel="Steuerung">

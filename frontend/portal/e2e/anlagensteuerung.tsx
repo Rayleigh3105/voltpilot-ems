@@ -126,9 +126,15 @@ const F = grenzeParam
 // Die Werte altern nicht: die Bühne stellt ihre Lesungen auf „jetzt“.
 const jetzt = Date.now();
 const versatz = jetzt - Date.parse(JETZT);
+// `&biogas=1`: Motor 1 steht (bereit, 0 kW bei 80 kW Soll), obwohl Gas da ist - der Befund unten sagt dasselbe wie die Motorzeile.
+const motorSteht: Record<string, number> = {
+  'erzeuger.a.p_erzeugung_w': 0, 'erzeuger.a.anlage_zustand': 1, 'erzeuger.te[1].t_zustand': 1, 'erzeuger.te[1].t_bits': 0b0011,
+  'erzeuger.te[1].t_p_ist_w': 0, 'erzeuger.te[1].t_p_soll_w': 80_000,
+};
+const mitBiogasBild = frage.get('biogas') === '1' && fall === 'engelhardt' && !grenzeParam;
 const werte = {
   ...F.w,
-  werte: F.w.werte.map((x) => ({ ...x, gemessen_am: x.gemessen_am ? new Date(Date.parse(x.gemessen_am) + versatz).toISOString() : null })),
+  werte: F.w.werte.map((x) => ({ ...x, ...(mitBiogasBild && x.point_key in motorSteht ? { wert: motorSteht[x.point_key] } : {}), gemessen_am: x.gemessen_am ? new Date(Date.parse(x.gemessen_am) + versatz).toISOString() : null })),
 };
 
 // „Das Gerät meldet“ am Motor: die Zeile ist ein Eintrag der Tabelle des Servers, mit dem Wortlaut, den Kunden lesen.
@@ -515,7 +521,7 @@ if (frage.get('biogas') === '1') {
   });
   Object.assign(biogasBefundApi, {
     befunde: async () => ({ befunde: [
-      befund('motor_steht', { einheitName: 'Motor 1', sollKw: 400, fuellstandPct: 90, verlustKwh: 49 }),
+      befund('motor_steht', { einheitName: 'Motor 1', sollKw: 80, fuellstandPct: 90, verlustKwh: 29 }),
       befund('gasspeicher_voll', { fuellstandPct: 90, vollInMin: 40, motorSteht: true }),
     ] }),
   });

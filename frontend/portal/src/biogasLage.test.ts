@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { antriebZeile, behaelterName, einrichtenAnfrage, gasKachel, gefunden, h2sGrenzeAus, motorWerte, namenFelder } from './biogasLage';
+import { antriebZeile, behaelterName, einrichtenAnfrage, gasKachel, gasZeilen, gefunden, h2sGrenzeAus, motorWerte, namenFelder, vollInText } from './biogasLage';
+import { NBSP } from './format';
 import type { BiogasLage, BiogasWert } from './biogasLageApi';
 
 /**
@@ -118,5 +119,28 @@ describe('Schritt Biogas des Assistenten', () => {
     expect(einrichtenAnfrage(felder, { b1: ' Fermenter ', b2: '' }, 200)).toEqual({
       h2sGrenzePpm: 200, namen: { b: { '1': 'Fermenter', '2': '' }, a: { '1': '' }, m: { '1': '' } },
     });
+  });
+});
+
+describe('gasZeilen und vollInText (Abschnitt Biogas und Kachel sagen dasselbe)', () => {
+  it('„voll in etwa“ nennt unter einer Stunde Minuten, sonst halbe Stunden', () => {
+    expect(vollInText(40)).toBe("40 Minuten");
+    expect(vollInText(150)).toBe(`2,5${NBSP}Stunden`);
+  });
+
+  it('eine alte Gasanalyse sagt ihr Alter, statt aktuell zu tun; der Gasspeicher nennt sein „voll in etwa“', () => {
+    const alt = (wert: number): BiogasWert => ({ wert, gemessenAm: '2026-12-23T11:50:00Z', aktuell: false });
+    const l = lage();
+    const zeilen = gasZeilen({ ...l, gas: { ...l.gas!, methan: alt(52), schwefelwasserstoff: alt(120) } }, { vollInMin: 150 }, JETZT);
+    const nach = (id: string) => zeilen.find((z) => z.id === id)!;
+    expect(nach('methan').unter).toBe(`Stand vor 10${NBSP}min`);
+    expect(nach('h2s').unter).toBe(`Stand vor 10${NBSP}min`);
+    expect(nach('h2s').ton, 'ein alter Wert löst keine Warnung gegen die Grenze aus').toBe('ruhig');
+    expect(nach('speicher').unter).toBe(`steigt, voll in etwa 2,5${NBSP}Stunden`);
+    expect(nach('co2').unter, 'ein frischer Wert trägt keine Altersangabe').toBeNull();
+  });
+
+  it('ohne Biogas-Bild gibt es keine Gaszeilen', () => {
+    expect(gasZeilen(lage({ gas: null }), undefined, JETZT)).toEqual([]);
   });
 });

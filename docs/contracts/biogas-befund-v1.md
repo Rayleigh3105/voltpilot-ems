@@ -96,7 +96,7 @@ Die Dienste werten nur die erste Anlagensteuerung mit einem BHKW-Motor aus.
 ## Biogas-Lage für das Portal
 
 `GET /api/v1/sites/{siteId}/biogas` liefert die Werte des Biogas-Bilds für die Kacheln „Gas und Behälter“ und „Motoren“, den Abschnitt Biogas der Anlagensteuerung und die Motorwerte (`BiogasLageDienst`).
-Jeder Wert trägt `wert`, `gemessenAm` und `aktuell`; unbekannt ist `wert: null`, nie 0, und ein Wert älter als die Frische des Bilds (180 s) ist nicht `aktuell`.
+Jeder Wert trägt `wert`, `gemessenAm` und `aktuell`; unbekannt ist `wert: null`, nie 0, und ein Wert älter als 180 s oder als zwei Takte seines Felds (je nachdem, was länger ist; die 300-s-Felder also 600 s) ist nicht `aktuell`.
 Der Gasspeicher in % gilt nur mit gültigem Bit 4 von `erzeuger.a.a_gueltig`.
 `ueblich` je Behälter ist ein Anzeigeband (5. bis 95. Perzentil der Temperatur der letzten 7 Tage, erst ab 1 Tag Messwerten); es ist keine Grenze und löst keine Meldung aus.
 Die Namen der Behälter, Antriebe und Motoren stehen in `geraet.biogas_namen`, die Motorgrenze in `geraet.biogas_h2s_grenze_ppm`; beides schreibt nur der `PUT` oben.

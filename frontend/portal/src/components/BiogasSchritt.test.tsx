@@ -52,4 +52,31 @@ describe('BiogasSchritt', () => {
     expect(screen.queryByText('Gasanalyse')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Biogas speichern' })).toBeNull();
   });
+
+  it('speichert beim Verlassen, was getippt ist, und lässt den Dialog nur bei Erfolg zugehen', async () => {
+    vi.spyOn(biogasLageApi, 'lage').mockResolvedValue(BILD);
+    const einrichten = vi.spyOn(biogasLageApi, 'einrichten').mockResolvedValue(BILD);
+    const verlassen: { current: (() => Promise<boolean>) | null } = { current: null };
+    render(<BiogasSchritt siteId="s1" geraetId="g1" beimVerlassen={verlassen} />);
+    await screen.findByText('Gasanalyse');
+    expect(verlassen.current, 'ohne Eingabe gibt es nichts zu speichern').toBeNull();
+    fireEvent.change(screen.getByLabelText('Behälter 1'), { target: { value: 'Fermenter Nord' } });
+    await waitFor(() => expect(verlassen.current).not.toBeNull());
+    expect(await verlassen.current!()).toBe(true);
+    expect(einrichten).toHaveBeenCalledWith('g1', { h2sGrenzePpm: null, namen: { b: { '1': 'Fermenter Nord' }, a: {}, m: {} } });
+    fireEvent.change(screen.getByLabelText('Schwefelwasserstoff höchstens (ppm)'), { target: { value: 'viel' } });
+    await waitFor(() => expect(verlassen.current).not.toBeNull());
+    expect(await verlassen.current!(), 'eine unlesbare Grenze hält den Dialog offen').toBe(false);
+    expect(einrichten).toHaveBeenCalledTimes(1);
+  });
+
+  it('zeigt das Bild einer anderen Steuerung der Anlage nicht als eigenes und schreibt nichts dorthin', async () => {
+    vi.spyOn(biogasLageApi, 'lage').mockResolvedValue({ ...BILD, geraetId: 'andere' });
+    const einrichten = vi.spyOn(biogasLageApi, 'einrichten');
+    render(<BiogasSchritt siteId="s1" geraetId="g1" />);
+    await screen.findByText(/bisher von einer anderen Anlagensteuerung/);
+    expect(screen.queryByText('Gasanalyse')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Biogas speichern' })).toBeNull();
+    expect(einrichten).not.toHaveBeenCalled();
+  });
 });

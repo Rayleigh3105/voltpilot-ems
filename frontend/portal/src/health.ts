@@ -228,7 +228,7 @@ export interface ZustandFinding {
 }
 
 export interface ZustandView {
-  /** ok = die eine ruhige Zeile; nachlieferung = dieselbe Zeile in Blau; befund = die laute Karte. */
+  /** ok = die eine ruhige Zeile; nachlieferung = dieselbe Zeile in Blau; befund = die laute Karte; meldung = ein offener Biogas-Befund des Servers in einer Zeile mit Link in die Meldungen. */
   state: 'ok' | 'nachlieferung' | 'befund' | 'meldung';
   /** Das fett gesetzte Wort am Anfang von {@link line}. */
   leadWord?: string;

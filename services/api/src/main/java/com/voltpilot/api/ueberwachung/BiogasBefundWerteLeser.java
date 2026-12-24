@@ -1,6 +1,7 @@
 package com.voltpilot.api.ueberwachung;
 
 import com.voltpilot.api.biogasbefund.BiogasBefundDienst;
+import com.voltpilot.api.erzeuger.AnlagensteuerungRepository;
 import com.voltpilot.api.biogasbefund.BiogasBefundRegel;
 import com.voltpilot.api.biogasbefund.BiogasBefundRepository;
 import com.voltpilot.api.biogasbefund.BiogasBefundRepository.Befund;
@@ -64,12 +65,15 @@ public class BiogasBefundWerteLeser implements WerteLeser {
 
     private GeraeteMeldungenRepository komponenten;
     private GeraeteMeldungenService meldungen;
+    private AnlagensteuerungRepository steuerungen;
 
     /** Die Motorsteuerung nennt die Ursache eines stehenden Motors; ohne sie bleibt der Satz wie er war. */
     @Autowired(required = false)
-    void setMotorMeldungen(GeraeteMeldungenRepository komponenten, GeraeteMeldungenService meldungen) {
+    void setMotorMeldungen(GeraeteMeldungenRepository komponenten, GeraeteMeldungenService meldungen,
+            AnlagensteuerungRepository steuerungen) {
         this.komponenten = komponenten;
         this.meldungen = meldungen;
+        this.steuerungen = steuerungen;
     }
 
     /**
@@ -78,13 +82,21 @@ public class BiogasBefundWerteLeser implements WerteLeser {
      * Probe oder ohne bekannte Einheit bekommt keine Ursache: VoltPilot rät nie.
      */
     private Map<Integer, String> ursachen(UUID siteId, Instant jetzt) {
-        if (komponenten == null || meldungen == null) {
+        if (komponenten == null || meldungen == null || steuerungen == null) {
             return Map.of();
         }
         Map<Integer, String> out = new LinkedHashMap<>();
         try {
+            // Die TE-Nummern zweier Steuerungen sind nicht zu unterscheiden: nur die Steuerung, die der Befund bewertet.
+            var bewertet = BiogasBefundDienst.ersteMitMotor(steuerungen, siteId);
+            if (bewertet == null) {
+                return Map.of();
+            }
             for (GeraeteMeldungenRepository.Komponente k
                     : komponenten.komponenten(siteId, Set.of(GeraeteMeldungenRepository.MOTOR_FAMILIE))) {
+                if (!k.entityId().equals(bewertet.entityId())) {
+                    continue;
+                }
                 for (GeraeteMeldungenService.Zeile z : meldungen.lesenAktuell(k.deviceId(), k.entityId(), jetzt).aktuell()) {
                     if ("stoerung".equals(z.lage()) && z.einheit() != null && z.titel() != null) {
                         out.putIfAbsent(z.einheit(), z.titel());

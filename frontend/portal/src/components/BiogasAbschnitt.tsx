@@ -2,8 +2,7 @@ import { Icon } from '../../designsystem/components/core/Icon';
 import type { BiogasBefund } from '../biogasBefundApi';
 import { biogasBefundZeile } from '../biogasBefund';
 import type { BiogasLage } from '../biogasLageApi';
-import { altersText, antriebZeile, behaelterZeile, UNBEKANNT, istBekannt, type BiogasZeile } from '../biogasLage';
-import { fmtNum } from '../format';
+import { altersText, antriebZeile, behaelterZeile, gasZeilen, type BiogasZeile } from '../biogasLage';
 import type { EinheitZeile } from '../anlagensteuerung';
 import './BiogasAbschnitt.css';
 
@@ -40,27 +39,9 @@ export function BiogasAbschnitt({ lage, befunde, motoren, motorHref, jetzt }: {
   motorHref: (teNr: number) => string | null;
   jetzt: number;
 }) {
-  const g = lage.gas;
   const befund = biogasBefundZeile(befunde);
-  const speicher = g?.gasspeicher;
-  const steht = befunde.some((b) => b.art === 'motor_steht');
-  const voll = befunde.find((b) => b.art === 'gasspeicher_voll');
-  const grenze = lage.h2sGrenzePpm;
-  const gasZeilen: BiogasZeile[] = g ? [
-    {
-      id: 'speicher', name: 'Gasspeicher', wert: istBekannt(speicher) ? fmtNum(speicher.wert, '%', 0) : UNBEKANNT,
-      unter: voll ? `steigt${voll.vollInMin == null ? '' : ` · voll in etwa ${voll.vollInMin} min`}` : null,
-      ton: voll ? 'warn' : 'ruhig', fuellung: istBekannt(speicher) ? Math.min(100, Math.max(0, speicher.wert)) : undefined,
-    },
-    { id: 'fackel', name: 'Fackel', wert: istBekannt(g.fackel) ? (g.fackel.wert === 1 ? 'brennt' : 'aus') : UNBEKANNT, unter: 'brennt, wenn der Speicher voll ist', ton: g.fackel.wert === 1 ? 'warn' : 'ruhig' },
-    { id: 'methan', name: 'Methan', wert: istBekannt(g.methan) ? fmtNum(g.methan.wert, '%', 0) : UNBEKANNT, unter: null, ton: 'ruhig' },
-    { id: 'co2', name: 'Kohlendioxid', wert: istBekannt(g.co2) ? fmtNum(g.co2.wert, '%', 0) : UNBEKANNT, unter: null, ton: 'ruhig' },
-    {
-      id: 'h2s', name: 'Schwefelwasserstoff', wert: istBekannt(g.schwefelwasserstoff) ? fmtNum(g.schwefelwasserstoff.wert, 'ppm', 0) : UNBEKANNT,
-      unter: grenze != null ? `Motor verträgt ${fmtNum(grenze, 'ppm', 0)}` : 'Grenze des Motors nicht eingetragen', ton: 'ruhig',
-    },
-    { id: 'o2', name: 'Sauerstoff', wert: istBekannt(g.sauerstoff) ? fmtNum(g.sauerstoff.wert, '%', 1) : UNBEKANNT, unter: null, ton: 'ruhig' },
-  ] : [];
+  const steht = (name: string) => befunde.some((b) => b.art === 'motor_steht' && b.einheitName === name);
+  const gasReihen = gasZeilen(lage, befunde.find((b) => b.art === 'gasspeicher_voll'), jetzt);
   return (
     <div className="vp-bio" data-testid="biogas-abschnitt">
       {lage.stand !== 'aktuell' && (
@@ -79,7 +60,7 @@ export function BiogasAbschnitt({ lage, befunde, motoren, motorHref, jetzt }: {
           <h3 id="vp-bio-gas">Gas und Motor</h3>
           <ul className="vp-bio-zeilen" aria-label="Motoren">
             {motoren.map((m) => (
-              <li key={m.teNr} className={steht && m.zustand === 'aus' ? 'is-danger' : 'is-ruhig'}>
+              <li key={m.teNr} className={steht(m.name) ? 'is-danger' : 'is-ruhig'}>
                 <span className="vp-bio-name">
                   {motorHref(m.teNr) ? <a href={motorHref(m.teNr)!}>{m.name}</a> : m.name}
                   <small>{[m.unter, m.zustand].filter(Boolean).join(' · ')}</small>
@@ -88,7 +69,7 @@ export function BiogasAbschnitt({ lage, befunde, motoren, motorHref, jetzt }: {
               </li>
             ))}
           </ul>
-          <Zeilen zeilen={gasZeilen} label="Gas" />
+          <Zeilen zeilen={gasReihen} label="Gas" />
         </section>
         <div className="vp-bio-spalte">
           {lage.behaelter.length > 0 && (

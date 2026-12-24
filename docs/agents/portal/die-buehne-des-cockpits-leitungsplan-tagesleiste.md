@@ -95,7 +95,7 @@ Umsetzung des abgenommenen Konzepts [`docs/konzepte/cockpit-tagesfilm`](../../ko
   Hausbilanz), oberer Knoten „Erzeugung“ mit Motor/Sonne, „Hof“ = Erzeugung + Netzpunkt, ohne Netzpunkt
   (EW-16 C) Netz und Hof „—“; Steuerzeile = Kette Netzbetreiber › Direktvermarkter › (eigene Grenze) ›
   Anlage nur, wenn kein Speicher gesteuert wird (`!batteryLinked && controlStatus == null`), sonst bleibt
-  die Speicher-Zeile; Tagesleiste mit Spuren der Vorgaben; Kacheln „Motoren“/„Wechselrichter“ und
+  die Speicher-Zeile; Tagesleiste mit Spuren der Vorgaben; Kacheln „Motoren“/„Wechselrichter“, bei Biogas „Gas und Behälter“ (nur mit Biogas-Bild) und
   „Wer hat heute geregelt?“ (aus den Wechseln von `quelle_p`, `nb.bits`, `dv.bits`), Biogas „Unterm
   Strich“ „—“. Gültigkeitsbit = 0 ist unbekannt, nie 0. Beweis: `erzeuger.test.ts`,
   `ControlStrip.erzeuger.test.tsx`, `EnergieBuehne.erzeuger.test.tsx`, `e2e/cockpit-erzeuger.spec.ts`

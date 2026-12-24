@@ -29,7 +29,7 @@ for (const breite of BREITEN) {
     await expect(bio.locator('.vp-bio-befund')).toContainText('Dringend: Motor 1 steht, obwohl Gas da ist.');
     await expect(bio.locator('.vp-bio-befund a')).toHaveAttribute('href', '#/meldungen');
     const gas = bio.getByRole('region', { name: 'Gas und Motor' });
-    expect(klar(await gas.getByRole('list', { name: 'Gas' }).innerText())).toContain('Gasspeicher steigt · voll in etwa 40 min 90 %');
+    expect(klar(await gas.getByRole('list', { name: 'Gas' }).innerText())).toContain('Gasspeicher steigt, voll in etwa 40 Minuten 90 %');
     expect(klar(await gas.innerText())).toContain('Schwefelwasserstoff Motor verträgt 200 ppm 120 ppm');
     const behaelter = klar(await bio.getByRole('region', { name: 'Behälter' }).innerText());
     expect(behaelter).toContain('Fermenter 82 % voll · üblich 41,5 bis 42,2 °C 41,8 °C');
@@ -37,6 +37,9 @@ for (const breite of BREITEN) {
     const antriebe = klar(await bio.getByRole('region', { name: 'Rührwerke und Pumpen' }).innerText());
     expect(antriebe).toContain('Rührwerk Fermenter 1 in Fermenter · heute 6,2 h gelaufen läuft');
     expect(antriebe).toContain('Zentralpumpe aus');
+    const motor = bio.getByRole('list', { name: 'Motoren' }).locator('li').first();
+    await expect(motor, 'Motor 1 steht: dieselbe Aussage wie der Befund, die Zeile ist rot').toHaveClass(/is-danger/);
+    expect(klar(await motor.innerText())).toContain('0 kW');
     expect(await querlauf(page)).toBe(0);
     expect(fehler).toEqual([]);
   });

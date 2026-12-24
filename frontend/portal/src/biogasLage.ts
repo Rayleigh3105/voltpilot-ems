@@ -82,6 +82,11 @@ function bereichText(von: number, bis: number): string {
   return `üblich ${fmtNum(von, '', 1)} bis ${fmtNum(bis, '°C', 1)}`;
 }
 
+/** „40 Minuten“, „2,5 Stunden“: dieselbe Angabe auf der Kachel und im Abschnitt Biogas. */
+export function vollInText(min: number): string {
+  return min < 60 ? `${min} Minuten` : fmtNum(Math.round(min / 30) / 2, 'Stunden', 1);
+}
+
 /** Die Temperatur eines Behälters gegen seinen üblichen Bereich: `null` = nicht zu beurteilen (lernt noch). */
 export function imUeblichen(b: BiogasBehaelter): boolean | null {
   if (!istBekannt(b.temperatur) || !b.temperatur.aktuell || !b.ueblich) return null;
@@ -204,6 +209,37 @@ export function h2sGrenzeAus(text: string): { wert: number | null; fehler: strin
     return { wert: null, fehler: 'Tragen Sie die Grenze als ganze Zahl in ppm ein, zwischen 1 und 100.000.' };
   }
   return { wert: Number(t), fehler: null };
+}
+
+/**
+ * Die Gaszeilen des Abschnitts Biogas: Gasspeicher (mit „steigt, voll in etwa …“ aus dem Befund), Fackel, Methan,
+ * Kohlendioxid, Schwefelwasserstoff gegen die Motorgrenze, Sauerstoff. Ein Wert mit alter Probe sagt sein Alter.
+ */
+export function gasZeilen(lage: BiogasLage, vollBefund: { vollInMin: number | null } | undefined, jetzt: number): BiogasZeile[] {
+  const g = lage.gas;
+  if (!g) return [];
+  const speicher = g.gasspeicher;
+  const grenze = lage.h2sGrenzePpm;
+  const h2sOk = h2sInGrenze(lage);
+  return [
+    {
+      id: 'speicher', name: 'Gasspeicher', wert: wertText(speicher, '%', 0),
+      unter: veraltetUnter(speicher, jetzt) ?? (vollBefund ? `steigt${vollBefund.vollInMin == null ? '' : `, voll in etwa ${vollInText(vollBefund.vollInMin)}`}` : null),
+      ton: vollBefund ? 'warn' : 'ruhig', fuellung: istBekannt(speicher) ? Math.min(100, Math.max(0, speicher.wert)) : undefined,
+    },
+    {
+      id: 'fackel', name: 'Fackel', wert: istBekannt(g.fackel) ? (g.fackel.wert === 1 ? 'brennt' : 'aus') : UNBEKANNT,
+      unter: veraltetUnter(g.fackel, jetzt) ?? 'brennt, wenn der Speicher voll ist', ton: istBekannt(g.fackel) && g.fackel.aktuell && g.fackel.wert === 1 ? 'warn' : 'ruhig',
+    },
+    { id: 'methan', name: 'Methan', wert: wertText(g.methan, '%', 0), unter: veraltetUnter(g.methan, jetzt), ton: 'ruhig' },
+    { id: 'co2', name: 'Kohlendioxid', wert: wertText(g.co2, '%', 0), unter: veraltetUnter(g.co2, jetzt), ton: 'ruhig' },
+    {
+      id: 'h2s', name: 'Schwefelwasserstoff', wert: wertText(g.schwefelwasserstoff, 'ppm', 0),
+      unter: veraltetUnter(g.schwefelwasserstoff, jetzt) ?? (grenze != null ? `Motor verträgt ${fmtNum(grenze, 'ppm', 0)}` : 'Grenze des Motors nicht eingetragen'),
+      ton: h2sOk === false ? 'warn' : 'ruhig',
+    },
+    { id: 'o2', name: 'Sauerstoff', wert: wertText(g.sauerstoff, '%', 1), unter: veraltetUnter(g.sauerstoff, jetzt), ton: 'ruhig' },
+  ];
 }
 
 /** Eine Zeile mit Hinweis je Behälter, Antrieb und Motor im Schritt Biogas des Assistenten. */
