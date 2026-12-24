@@ -6,6 +6,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -33,7 +34,8 @@ import org.springframework.web.server.ResponseStatusException;
 
 /**
  * Die Biogas-Lage fürs Portal (VOE-293 Teil biogas-portal): Werte mit Alter, unbekannt ist keine Null, ein zu altes Bild
- * gilt als veraltet, der Gasspeicher zählt nur mit gültigem Bit 4, Namen und Motorgrenze werden geprüft eingetragen.
+ * gilt als veraltet, der Gasspeicher zählt nur mit gültigem Bit 4, ein Motor heißt wie seine Einheit, Namen und
+ * Motorgrenze werden geprüft eingetragen.
  */
 class BiogasLageDienstTest {
 
@@ -175,14 +177,67 @@ class BiogasLageDienstTest {
         assertThat(l.h2sGrenzePpm()).isEqualTo(200);
     }
 
+    private static Teil motor(int teNr, String bezeichnung) {
+        return new Teil(UUID.randomUUID(), GERAET, Teil.ERZEUGUNGSEINHEIT, null, bezeichnung, "MAN E0836LE", null, JETZT,
+                null, teNr, "bhkw_motor", null, null, null);
+    }
+
+    /** Ein Motor hat genau einen Namen: den seiner Einheit, wie in Motorzeile, Befund und Meldung. */
     @Test
-    void einrichtenSchreibtGeprueftNamenUndGrenze_leerLoescht() {
+    void einMotorHeisstWieDieEinheitDieSeinBlockNennt_einAlterFormularnameZaehltNicht() {
+        when(steuerungen.einheiten(GERAET)).thenReturn(List.of(motor(1, "BHKW Nord"), motor(2, null)));
+        when(repo.biogasNamen(GERAET)).thenReturn("{\"m\":{\"1\":\"Motor links\"}}");
+        probe("biogas.m[1].einheit", 2, 30);
+        probe("biogas.m[2].einheit", 1, 30);
+
+        assertThat(dienst.lage(SITE).motoren()).extracting(BiogasLageDienst.Motor::name)
+                .containsExactly("Motor 2", "BHKW Nord");
+    }
+
+    @Test
+    void eineNummerOhneEingebauteEinheitHeisstNachDerArtImBild_auchWennDieArtAltIst() {
+        probe("biogas.m[1].einheit", 3, 30);
+        probe("erzeuger.te[3].t_art", 2, 3 * 24 * 3600);
+        probe("biogas.m[2].einheit", 4, 30);
+
+        assertThat(dienst.lage(SITE).motoren()).extracting(BiogasLageDienst.Motor::name)
+                .containsExactly("Motor 3", "Einheit 4");
+    }
+
+    @Test
+    void einrichtenSchreibtGeprueftNamenUndGrenze_leerLoescht() throws Exception {
         dienst.einrichten(GERAET, new BiogasLageDienst.Einrichten(200,
-                Map.of("b", Map.of("1", "  Fermenter ", "2", ""), "m", Map.of("1", "BHKW Nord"))));
+                Map.of("b", Map.of("1", "  Fermenter ", "2", ""), "a", Map.of("3", "Rührwerk Nord"))));
 
         org.mockito.ArgumentCaptor<String> namen = org.mockito.ArgumentCaptor.forClass(String.class);
         verify(repo).biogasEinrichten(eq(GERAET), eq(200), namen.capture());
-        assertThat(namen.getValue()).contains("\"Fermenter\"", "\"BHKW Nord\"").doesNotContain("\"2\"");
+        assertThat(new ObjectMapper().readTree(namen.getValue())).isEqualTo(
+                new ObjectMapper().readTree("{\"b\":{\"1\":\"Fermenter\"},\"a\":{\"3\":\"Rührwerk Nord\"}}"));
+    }
+
+    /** Ein noch offenes Portal von vor dem einen Motornamen schickt den Abschnitt m mit, den ihm die Lage füllte. */
+    @Test
+    void einMotornameAusEinemAltenPortalAendertNichts_leerOderGleichDemDerEinheit() {
+        when(steuerungen.einheiten(GERAET)).thenReturn(List.of(motor(1, "BHKW Nord")));
+        probe("biogas.m[1].einheit", 1, 30);
+        probe("biogas.m[2].einheit", 2, 30);
+
+        dienst.einrichten(GERAET, new BiogasLageDienst.Einrichten(null,
+                Map.of("b", Map.of("1", "Fermenter"), "m", Map.of("1", " BHKW Nord ", "2", ""))));
+
+        verify(repo).biogasEinrichten(GERAET, null, "{\"b\":{\"1\":\"Fermenter\"}}");
+    }
+
+    @Test
+    void einNeuerMotornameIstEinFehler_erGehoertDerEinheit_undNichtsWirdGeschrieben() {
+        when(steuerungen.einheiten(GERAET)).thenReturn(List.of(motor(1, "BHKW Nord")));
+        probe("biogas.m[1].einheit", 1, 30);
+
+        assertThatThrownBy(() -> dienst.einrichten(GERAET, new BiogasLageDienst.Einrichten(null,
+                Map.of("b", Map.of("1", "Fermenter"), "m", Map.of("1", "BHKW Süd")))))
+                .isInstanceOf(ResponseStatusException.class)
+                .extracting(e -> ((ResponseStatusException) e).getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        verify(repo, never()).biogasEinrichten(any(), any(), any());
     }
 
     @Test

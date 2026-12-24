@@ -2,6 +2,7 @@ package com.voltpilot.api.erzeuger;
 
 import com.voltpilot.api.uems.GeraetRepository.Teil;
 import java.math.BigDecimal;
+import java.util.List;
 import java.util.Set;
 
 /**
@@ -49,5 +50,18 @@ public final class EinheitName {
     /** Der Name einer eingebauten Einheit; {@code tArt} wie bei {@link #von(String, String, Integer, int)}. */
     public static String von(Teil t, Integer tArt) {
         return von(t.bezeichnung(), t.einheitArt(), tArt, t.teNr());
+    }
+
+    /**
+     * Der Name der Einheit {@code teNr} unter den eingebauten Einheiten einer Steuerung; eine Nummer, die keine
+     * eingebaute Einheit trägt, heißt nach Art aus dem Bild und Nummer.
+     */
+    public static String von(List<Teil> einheiten, Integer tArt, int teNr) {
+        for (Teil t : einheiten) {
+            if (t.teNr() != null && t.teNr() == teNr) {
+                return von(t, tArt);
+            }
+        }
+        return von(null, null, tArt, teNr);
     }
 }

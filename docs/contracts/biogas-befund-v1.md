@@ -105,5 +105,8 @@ Namen und Grenze trägt das Portal an zwei Stellen ein, beide über dieselbe Rou
 Jeder Wert trägt `wert`, `gemessenAm` und `aktuell`; unbekannt ist `wert: null`, nie 0, und ein Wert älter als 180 s oder als zwei Takte seines Felds (je nachdem, was länger ist; die 300-s-Felder also 600 s) ist nicht `aktuell`.
 Der Gasspeicher in % gilt nur mit gültigem Bit 4 von `erzeuger.a.a_gueltig`.
 `ueblich` je Behälter ist ein Anzeigeband (5. bis 95. Perzentil der Temperatur der letzten 7 Tage, erst ab 1 Tag Messwerten); es ist keine Grenze und löst keine Meldung aus.
-Die Namen der Behälter, Antriebe und Motoren stehen in `geraet.biogas_namen`, die Motorgrenze in `geraet.biogas_h2s_grenze_ppm`; beides schreibt nur der `PUT` oben.
+Die Namen der Behälter (`b`) und Antriebe (`a`) stehen in `geraet.biogas_namen`, die Motorgrenze in `geraet.biogas_h2s_grenze_ppm`; beides schreibt nur der `PUT` oben.
+Ein Motor hat keinen eigenen Namen: `name` jedes Motors ist der Name der Einheit, die sein Block nennt (`EinheitName`, wie Motorzeile, Befund und Meldung), umbenannt wird er an der Einheit.
+Der `PUT` nimmt den Abschnitt `m` nur noch von Portalen aus der Zeit davor an, leer oder gleich dem Namen der Einheit; ein anderer Motorname ist 400.
+Die Migration V20261224140000 hat eingetragene Motornamen in die Bezeichnung einer Einheit ohne Bezeichnung übernommen.
 Steht ein Motor, nennt der Meldungssatz die Ursache aus der offenen Störung der Motorsteuerung („Der Motor meldet „…“.“), sofern sie zur Einheit passt.

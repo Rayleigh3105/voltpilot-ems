@@ -12,7 +12,6 @@ import com.voltpilot.api.erzeuger.KoppelbildRepository;
 import com.voltpilot.api.erzeuger.LeistungsgrenzeRepository;
 import com.voltpilot.api.erzeuger.Programmstand;
 import com.voltpilot.api.tenant.TenantContext;
-import com.voltpilot.api.uems.GeraetRepository.Teil;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -234,12 +233,7 @@ public class ErzeugerWerteLeser implements WerteLeser {
     private String einheitName(Steuerung s, int teNr, ErzeugerAlarme.Bild bild) {
         ErzeugerAlarme.Wert art = bild.werte().get("erzeuger.te[" + teNr + "].t_art");
         Integer tArt = art == null ? null : EinheitName.artAusBild(art.zahl(), art.qualitaet());
-        for (Teil t : steuerungen.einheiten(s.geraetId())) {
-            if (t.teNr() != null && t.teNr() == teNr) {
-                return EinheitName.von(t, tArt);
-            }
-        }
-        return EinheitName.von(null, null, tArt, teNr);
+        return EinheitName.von(steuerungen.einheiten(s.geraetId()), tArt, teNr);
     }
 
     private static String steuerungName(Steuerung s) {

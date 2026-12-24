@@ -8,8 +8,10 @@ import com.voltpilot.api.biogas.BiogasBild;
 import com.voltpilot.api.erzeuger.AnlagensteuerungRepository;
 import com.voltpilot.api.erzeuger.AnlagensteuerungRepository.Jungster;
 import com.voltpilot.api.erzeuger.AnlagensteuerungRepository.Steuerung;
+import com.voltpilot.api.erzeuger.EinheitName;
 import com.voltpilot.api.erzeuger.ErzeugerRegisterbild;
 import com.voltpilot.api.tenant.TenantContext;
+import com.voltpilot.api.uems.GeraetRepository.Teil;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -29,7 +31,8 @@ import org.springframework.web.server.ResponseStatusException;
  * Die Biogas-Lage einer Anlage für das Portal (VOE-293 Teil biogas-portal): die jüngsten Werte des Biogas-Bilds
  * (Gas, Behälter, Antriebe, Motorwerte) mit ihrem Alter, der Gasspeicher aus dem Erzeuger-Bild, die eingetragenen Namen
  * und die Motorgrenze für Schwefelwasserstoff. Nur lesend, bis auf {@link #einrichten} (Namen und Grenze, die der
- * Assistent einträgt).
+ * Assistent einträgt). Ein Motor heißt wie seine Einheit ({@link EinheitName}), so wie seine Zeile, Befund und Meldung;
+ * einen eigenen Motornamen gibt es nicht.
  *
  * <p>Unbekannt ist keine Null: ein Wert ohne Probe (Gültig-Bit 0, Bild nicht gelesen) kommt als {@code null}; ein Wert,
  * dessen Probe älter ist als die Frische des Bilds, bleibt mit seinem Alter sichtbar und gilt als nicht aktuell. Der
@@ -56,6 +59,7 @@ public class BiogasLageDienst {
     public record Antrieb(int nr, Integer art, String name, Integer behaelter, Wert zustand, Wert strom,
             Wert laufzeitHeute) {}
 
+    /** {@code name}: der Name der Einheit {@code einheit}; {@code null} nur, wenn das Bild keine Einheit nennt. */
     public record Motor(int nr, Integer einheit, String name, Wert kuehlwasser, Wert abgas, Wert oeldruck,
             Wert betriebsstunden, Wert starts, Wert energie, Wert wartung, List<Integer> fehler) {}
 
@@ -66,7 +70,10 @@ public class BiogasLageDienst {
     public record Lage(UUID geraetId, boolean vorhanden, String stand, Instant gemessenAm, Integer h2sGrenzePpm,
             Gas gas, List<Behaelter> behaelter, List<Antrieb> antriebe, List<Motor> motoren) {}
 
-    /** Namen und Grenze, wie der Assistent sie einträgt; {@code namen} je Abschnitt (b, a, m) und Nummer ab 1. */
+    /**
+     * Namen und Grenze, wie der Assistent sie einträgt; {@code namen} je Abschnitt (b, a) und Nummer ab 1. Den Abschnitt m
+     * schicken nur Portale aus der Zeit vor dem einen Motornamen ({@link #pruefeMotornamen}).
+     */
     public record Einrichten(Integer h2sGrenzePpm, Map<String, Map<String, String>> namen) {}
 
     static final int MAX_NAME = 60;
@@ -156,6 +163,7 @@ public class BiogasLageDienst {
                 da.put(j.pointKey(), j);
             }
         }
+        List<Teil> einheiten = steuerungen.einheiten(s.geraetId());
         List<String> keys = new ArrayList<>();
         BiogasBild.FELDER.stream().filter(f -> "gas".equals(f.abschnitt())).forEach(f -> keys.add(f.punkt(0)));
         List<Integer> bn = vorhandene("b", "art", da), an = vorhandene("a", "art", da), mn = vorhandene("m", "einheit", da);
@@ -170,10 +178,20 @@ public class BiogasLageDienst {
         }
         keys.add("erzeuger.a.a_gueltig");
         keys.add("erzeuger.a.speicher_fuellstand");
+        for (int n : mn) {
+            Integer te = ganz(da.get(punkt("m", "einheit", n)));
+            if (te != null) {
+                keys.add(tArtPunkt(te));
+            }
+        }
         Map<String, Jungster> j = new HashMap<>();
+        Map<String, Jungster> arten = new HashMap<>();
         Instant juengste = null;
         for (Jungster x : steuerungen.juengste(mandant, s.entityId(), keys)) {
-            if (x.zeit() != null && x.zahl() != null && "good".equals(x.qualitaet())) {
+            if (x.pointKey().endsWith(".t_art")) {
+                // Die Art zählt wie im Portal auch alt; sie benennt nur, sie misst nichts.
+                arten.put(x.pointKey(), x);
+            } else if (x.zeit() != null && x.zahl() != null && "good".equals(x.qualitaet())) {
                 j.put(x.pointKey(), x);
                 if (x.pointKey().startsWith("biogas.") && (juengste == null || x.zeit().isAfter(juengste))) {
                     juengste = x.zeit();
@@ -216,7 +234,11 @@ public class BiogasLageDienst {
                     fehler.add(f.wert().intValue());
                 }
             }
-            motoren.add(new Motor(n, ganz(da.get(punkt("m", "einheit", n))), name(namen, "m", n),
+            Integer te = ganz(da.get(punkt("m", "einheit", n)));
+            Jungster art = te == null ? null : arten.get(tArtPunkt(te));
+            String name = te == null ? null
+                    : EinheitName.von(einheiten, art == null ? null : EinheitName.artAusBild(art.zahl(), art.qualitaet()), te);
+            motoren.add(new Motor(n, te, name,
                     w(j, punkt("m", "kuehlwasser", n), jetzt), w(j, punkt("m", "abgas", n), jetzt),
                     w(j, punkt("m", "oeldruck", n), jetzt), w(j, punkt("m", "betriebsstunden", n), jetzt),
                     w(j, punkt("m", "starts", n), jetzt), w(j, punkt("m", "energie", n), jetzt),
@@ -233,6 +255,10 @@ public class BiogasLageDienst {
 
     private static String punkt(String abschnitt, String feld, int n) {
         return "biogas." + abschnitt + "[" + n + "]." + feld;
+    }
+
+    private static String tArtPunkt(int teNr) {
+        return "erzeuger.te[" + teNr + "].t_art";
     }
 
     private static List<Integer> vorhandene(String abschnitt, String feld, Map<String, Jungster> da) {
@@ -301,7 +327,7 @@ public class BiogasLageDienst {
      * Trägt Namen und Motorgrenze der Anlagensteuerung ein (der Schritt Biogas im Assistenten). Eine Grenze von 1 bis
      * 100000 ppm oder {@code null} (löschen, dann bewertet VoltPilot den Schwefelwasserstoff nicht); ein Name ist
      * höchstens {@value #MAX_NAME} Zeichen lang, ein leerer Name löscht ihn. Nummern außerhalb des Bilds sind ein
-     * Fehler, nie still verworfen.
+     * Fehler, nie still verworfen; ebenso ein neuer Motorname, denn er gehört der Einheit.
      */
     @Transactional
     public Lage einrichten(UUID geraetId, Einrichten in) {
@@ -313,9 +339,13 @@ public class BiogasLageDienst {
         ObjectNode namen = json.createObjectNode();
         for (Map.Entry<String, Map<String, String>> abschnitt
                 : (in.namen() == null ? Map.<String, Map<String, String>>of() : in.namen()).entrySet()) {
+            if ("m".equals(abschnitt.getKey())) {
+                pruefeMotornamen(s, abschnitt.getValue());
+                continue;
+            }
             Integer max = MAX.get(abschnitt.getKey());
             if (max == null) {
-                throw status(HttpStatus.BAD_REQUEST, "namen kennt die Abschnitte b, a und m.");
+                throw status(HttpStatus.BAD_REQUEST, "namen kennt die Abschnitte b und a.");
             }
             ObjectNode je = json.createObjectNode();
             for (Map.Entry<String, String> e : abschnitt.getValue().entrySet()) {
@@ -343,5 +373,30 @@ public class BiogasLageDienst {
         }
         repo.biogasEinrichten(s.geraetId(), in.h2sGrenzePpm(), namen.isEmpty() ? null : namen.toString());
         return lage(s.siteId());
+    }
+
+    /**
+     * Ein Portal aus der Zeit vor dem einen Motornamen, das noch offen ist, schickt im Abschnitt m den Namen zurück, den
+     * ihm die Lage gab: leer oder gleich dem Namen der Einheit ändert er nichts. Ein anderer Name ginge still verloren
+     * und ist darum ein Fehler.
+     */
+    private void pruefeMotornamen(Steuerung s, Map<String, String> m) {
+        if (m == null || m.values().stream().allMatch(v -> v == null || v.isBlank())) {
+            return;
+        }
+        Lage lage = lage(s.siteId());
+        Map<String, String> heute = new HashMap<>();
+        if (s.geraetId().equals(lage.geraetId())) {
+            for (Motor x : lage.motoren()) {
+                heute.put(String.valueOf(x.nr()), x.name());
+            }
+        }
+        for (Map.Entry<String, String> e : m.entrySet()) {
+            String name = e.getValue() == null ? "" : e.getValue().strip();
+            if (!name.isEmpty() && !name.equals(heute.get(e.getKey()))) {
+                throw status(HttpStatus.BAD_REQUEST,
+                        "Ein Motor heißt wie seine Einheit; seinen Namen ändern Sie an der Einheit.");
+            }
+        }
     }
 }
