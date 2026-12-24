@@ -72,20 +72,24 @@ public final class GeraeteStoerung {
      * Die Meldungen, die ein Wert auslöst. Ein Bitfeld: jedes gesetzte Bit; ohne Eintrag eine Störung nur mit Code.
      * Ein Zustand: der Wert, wenn seine Lage nicht {@code ok} ist; ohne Eintrag ein Hinweis nur mit Code, und ein
      * Zustandswort ohne jede Tabelle wird nicht gewertet, weil ohne Bedeutung kein Normalzustand erkennbar ist.
+     * Ein Zustandswort mit {@code ruhewert} (der Fehlercode 0 einer Motorsteuerung) löst bei diesem Wert nichts aus.
      */
     public static List<Meldung> aktiv(Wort wort, BigInteger wert, GeraeteMeldungTabelle tabelle) {
         List<Meldung> out = new ArrayList<>();
         if (nichtAngeboten(wort, wert)) {
             return out;
         }
-        if (!wort.istBitfeld() && !tabelle.kenntCodes(wort.familie(), wort.wort())) {
+        if (!wort.istBitfeld() && !tabelle.kenntCodes(wort.familie(), wort.tabellenwort())) {
             return out;
         }
         if (!wort.istBitfeld() && wert.bitLength() > 31) {
             return out;
         }
         for (int code : codes(wort.istBitfeld(), wert)) {
-            GeraeteMeldungTabelle.Eintrag e = tabelle.eintrag(wort.familie(), wort.wort(), code);
+            if (wort.ruhewert() != null && wort.ruhewert() == code) {
+                continue;
+            }
+            GeraeteMeldungTabelle.Eintrag e = tabelle.eintrag(wort.familie(), wort.tabellenwort(), code);
             if (e == null) {
                 out.add(new Meldung(code, null, null, null, wort.istBitfeld() ? "stoerung" : "hinweis", null));
             } else if (!"ok".equals(e.lage())) {

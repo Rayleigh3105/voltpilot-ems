@@ -66,7 +66,12 @@ func TestStoerungWoerterStehenLesbarImKatalogDerBox(t *testing.T) {
 		if w.Familie == "kaco" && p.SourceKind != "rest_json" {
 			t.Errorf("%s: KACO wird über die HTTP-Schnittstelle gelesen, nicht %s", w.Punkt, p.SourceKind)
 		}
-		if w.Familie != "kaco" && !strings.HasPrefix(p.SourceKind, "modbus") && p.SourceKind != "sunspec_model" {
+		if w.Familie == "easygen" {
+			// Die Motorsteuerung liest nicht die Box selbst, sondern der SPS-Block des Biogas-Bildes.
+			if p.SourceKind != "biogas_bild" {
+				t.Errorf("%s: Motorwerte kommen aus dem Biogas-Bild, nicht aus %s", w.Punkt, p.SourceKind)
+			}
+		} else if w.Familie != "kaco" && !strings.HasPrefix(p.SourceKind, "modbus") && p.SourceKind != "sunspec_model" {
 			t.Errorf("%s: Quelle %s ist kein Registerlesen", w.Punkt, p.SourceKind)
 		}
 		if p.Address != nil && p.Address.WidthWords*16 != w.BreiteBit {

@@ -36,7 +36,7 @@ class GeraeteStoerungVektorenTest {
         try (var in = GeraeteStoerungVertrag.class.getResourceAsStream("/uems/geraete-stoerung.json")) {
             assertThat(in.readAllBytes()).isEqualTo(Files.readAllBytes(VERTRAG));
         }
-        assertThat(GeraeteStoerungVertrag.vertrag().woerter()).hasSize(56);
+        assertThat(GeraeteStoerungVertrag.vertrag().woerter()).hasSize(60);
         assertThat(GeraeteStoerungVertrag.vertrag().weicheGrenzeJeMinute()).isEqualTo(120);
     }
 
@@ -73,11 +73,52 @@ class GeraeteStoerungVektorenTest {
 
     @Test
     void jedeFamilieNenntIhreHerkunft() {
-        for (String f : List.of("deye", "sunspec", "kaco", "kostal", "huawei")) {
+        for (String f : List.of("deye", "sunspec", "kaco", "kostal", "huawei", "easygen")) {
             assertThat(TABELLE.herkunft(f)).as(f).isNotBlank();
         }
         assertThat(TABELLE.herkunft("kostal")).contains("Revision 2.7");
         assertThat(TABELLE.herkunft("huawei")).contains("32089").contains("nur Code");
+        assertThat(TABELLE.herkunft("easygen")).contains("37225D").contains("37416B").contains("nicht abgeglichen");
+    }
+
+    private static final Path QUELLE = Path.of("../../docs/contracts/v2/geraete-stoerung-easygen-quelle.json");
+
+    @Test
+    void jedeEasygenIdStehtMitIhremMeldungstextImQuellenblattDerHandbuecher() throws Exception {
+        JsonNode quelle = new ObjectMapper().readTree(Files.readAllBytes(QUELLE));
+        java.util.Map<Integer, String> text = new java.util.HashMap<>();
+        quelle.path("meldungen").forEach(m -> text.put(m.path("id").asInt(), m.path("text").asText()));
+        assertThat(quelle.path("handbuecher")).extracting(h -> h.path("nummer").asText())
+                .containsExactly("37225D", "37416B");
+        int gezaehlt = 0;
+        for (int id = 0; id <= 65535; id++) {
+            var e = TABELLE.eintrag("easygen", "fehler", id);
+            if (e == null) {
+                assertThat(text).as("ID " + id + " ohne Eintrag in der Tabelle").doesNotContainKey(id);
+                continue;
+            }
+            gezaehlt++;
+            assertThat(text).as("ID " + id + " ohne Quelle").containsKey(id);
+            assertThat(e.herstellertext()).as("ID " + id).isEqualTo(text.get(id));
+        }
+        assertThat(gezaehlt).isEqualTo(text.size()).isEqualTo(149);
+    }
+
+    @Test
+    void dieVierFehlercodeEinesMotorsLiegenAlsVorlageImVertragUndLoesenSichZumBlockAuf() {
+        GeraeteStoerungVertrag v = GeraeteStoerungVertrag.vertrag();
+        Wort w = v.wort("biogas.m[3].fehler2");
+        assertThat(w).isNotNull();
+        assertThat(w.punkt()).isEqualTo("biogas.m[*].fehler2");
+        assertThat(w.tabellenwort()).isEqualTo("fehler");
+        assertThat(w.punktFuer(3)).isEqualTo("biogas.m[3].fehler2");
+        assertThat(GeraeteStoerungVertrag.block("biogas.m[3].fehler2")).isEqualTo(3);
+        assertThat(v.wort("biogas.m[4].fehler4")).isNotNull();
+        assertThat(v.wort("biogas.m[5].fehler1")).as("ein fünfter Motor gibt es im Bild nicht").isNull();
+        assertThat(v.wort("biogas.m[0].fehler1")).as("Blöcke zählen ab 1").isNull();
+        assertThat(v.wort("biogas.m[1].fehler5")).isNull();
+        assertThat(v.wort("biogas.b[1].bits")).isNull();
+        assertThat(v.zuordnung().punktFuer(2)).isEqualTo("biogas.m[2].einheit");
     }
 
     @Test

@@ -110,6 +110,7 @@ Wort 6 und 7 sind frei und lesen sich als nicht gedeckt.
 | 15 | `bits` | U16 |  |  | 300 s |  | Bits: 0 temperaturen_gueltig, 1 zaehler_gueltig, 2 wartung_gueltig, 3 fehler_gueltig |
 
 `einheit` nennt die Einheit des Motors im Erzeuger-Bild (1 bis 10), damit Leistung und Zustand aus dem Erzeuger-Bild zum Motor passen.
+Was die Codes in `fehler1` bis `fehler4` bedeuten (easYgen-Meldungs-IDs) und wie sie als Klartext erscheinen, steht in [geraete-stoerung.md](geraete-stoerung.md) §9.
 Die Wartung zählt Betriebsstunden bis zur nächsten Wartung; negativ heißt überfällig.
 Fehlercode 0 heißt kein Fehler und ist ein gültiger Wert, solange `fehler_gueltig` gesetzt ist.
 

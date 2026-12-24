@@ -155,6 +155,16 @@ class GeraeteStoerungDbTest {
     }
 
     @Test
+    void einMotorBlockImPlanBekommtSeineVierFehlercodesUndSeineEinheit() {
+        // Teil bhkw-stoerungen: die Fehlercodes kommen nur für Blöcke des Biogas-Bildes, die der Plan schon liest.
+        Welt m = welt("Woerter Motor", "voltpilot", "voltpilot.biogas_bild_v1");
+        als(m.tenant(), () -> selections.punktErgaenzen(m.box(), m.wr(), "biogas.m[2].kuehlwasser", "test"));
+        assertThat(abgleichen(m)).containsExactlyInAnyOrder("biogas.m[2].fehler1", "biogas.m[2].fehler2",
+                "biogas.m[2].fehler3", "biogas.m[2].fehler4", "biogas.m[2].einheit");
+        assertThat(abgleichen(m)).as("ein zweiter Lauf legt nichts mehr an").isEmpty();
+    }
+
+    @Test
     void huaweiBekommtSeineVierWoerter() {
         Welt hw = welt("Woerter Huawei", "huawei", "huawei_sun2000_luna");
         als(hw.tenant(), () -> selections.punktErgaenzen(hw.box(), hw.wr(), "huawei_sun2000_luna.mppt-count",

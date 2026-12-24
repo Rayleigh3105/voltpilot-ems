@@ -45,6 +45,19 @@ public class GeraeteMeldetWerteLeser implements WerteLeser {
         return komponenten.anlagenMitKomponente(familien());
     }
 
+    /**
+     * Der Satz einer Störung für die Meldung. Ohne Eintrag der Tabelle stehen nur Wort und Code, nie ein geratener
+     * Text. Eine Motorsteuerung nennt ihren Motor, sobald dessen Einheit bekannt ist, und den Rat der Tabelle; die
+     * Meldungen der Wechselrichter bleiben beim Titel.
+     */
+    static String meldungsText(GeraeteMeldungenService.Zeile z) {
+        String kopf = z.titel() != null ? z.titel() : z.wortAnzeige() + ", Code " + z.code();
+        if (z.einheit() != null) {
+            kopf = "Motor " + z.einheit() + ": " + kopf;
+        }
+        return z.block() == null || z.schritt() == null || z.schritt().isBlank() ? kopf : kopf + ". " + z.schritt();
+    }
+
     @Override
     public Lesung lese(WerteKatalog.Eintrag eintrag, Bezug bezug, Instant jetzt) {
         if (!"anlage".equals(bezug.art())) {
@@ -54,7 +67,8 @@ public class GeraeteMeldetWerteLeser implements WerteLeser {
         boolean alleGelesen = true;
         boolean etwasGelesen = false;
         Instant juengste = null;
-        List<String> titel = new java.util.ArrayList<>();
+        boolean stoerung = false;
+        List<String> motoren = new java.util.ArrayList<>();
         for (GeraeteMeldungenRepository.Komponente k : komponenten.komponenten(bezug.id(), familien)) {
             GeraeteMeldungenService.Antwort a = meldungen.lesenAktuell(k.deviceId(), k.entityId(), jetzt);
             if ("nicht_gelesen".equals(a.status())) {
@@ -70,12 +84,17 @@ public class GeraeteMeldetWerteLeser implements WerteLeser {
             }
             for (GeraeteMeldungenService.Zeile z : a.aktuell()) {
                 if ("stoerung".equals(z.lage())) {
-                    titel.add(z.titel() != null ? z.titel() : z.wortAnzeige() + ", Code " + z.code());
+                    stoerung = true;
+                    if (z.block() != null) {
+                        motoren.add(meldungsText(z));
+                    }
                 }
             }
         }
-        if (!titel.isEmpty()) {
-            return Lesung.zustand("stoerung", juengste == null ? jetzt : juengste, String.join("; ", titel));
+        if (stoerung) {
+            // Der Satz steht nur bei einer Motorsteuerung; die Wechselrichter-Meldung bleibt bei ihrem festen Text.
+            return Lesung.zustand("stoerung", juengste == null ? jetzt : juengste,
+                    motoren.isEmpty() ? null : String.join(" ", motoren));
         }
         if (etwasGelesen && alleGelesen) {
             return Lesung.zustand("in_ordnung", juengste);

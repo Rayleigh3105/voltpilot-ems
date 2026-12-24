@@ -157,6 +157,42 @@
    "codes": [
     6
    ]
+  },
+  {
+   "id": "easygen-fehler1-overspeed",
+   "punkt": "biogas.m[*].fehler1",
+   "worte": [
+    2112
+   ],
+   "raw": 2112,
+   "wert": 2112,
+   "codes": [
+    2112
+   ]
+  },
+  {
+   "id": "easygen-fehler4-kein-fehler",
+   "punkt": "biogas.m[*].fehler4",
+   "worte": [
+    0
+   ],
+   "raw": 0,
+   "wert": 0,
+   "codes": [
+    0
+   ]
+  },
+  {
+   "id": "easygen-fehler2-hoechste-id",
+   "punkt": "biogas.m[*].fehler2",
+   "worte": [
+    16376
+   ],
+   "raw": 16376,
+   "wert": 16376,
+   "codes": [
+    16376
+   ]
   }
  ],
  "klartext": [
@@ -229,6 +265,64 @@
   {
    "familie": "huawei",
    "wort": "alarm-2",
+   "code": 0,
+   "titel": null
+  },
+  {
+   "familie": "easygen",
+   "wort": "fehler",
+   "code": 2112,
+   "titel": "Motordrehzahl zu hoch (Grenzwert 1)",
+   "hersteller": "Overspeed 1",
+   "lage": "stoerung"
+  },
+  {
+   "familie": "easygen",
+   "wort": "fehler",
+   "code": 3325,
+   "titel": "Motor startet nicht",
+   "hersteller": "Start fail",
+   "lage": "stoerung"
+  },
+  {
+   "familie": "easygen",
+   "wort": "fehler",
+   "code": 10603,
+   "titel": "Digitaleingang 4 hat angesprochen",
+   "hersteller": "Discrete input 4",
+   "lage": "stoerung"
+  },
+  {
+   "familie": "easygen",
+   "wort": "fehler",
+   "code": 15126,
+   "titel": "Gelbe Warnlampe des Motorsteuergeräts",
+   "hersteller": "Amber warning lamp",
+   "lage": "hinweis"
+  },
+  {
+   "familie": "easygen",
+   "wort": "fehler",
+   "code": 2561,
+   "titel": "Wartung nach Betriebsstunden fällig",
+   "hersteller": "Maint. hrs exceeded",
+   "lage": "hinweis"
+  },
+  {
+   "familie": "easygen",
+   "wort": "fehler",
+   "code": 10606,
+   "titel": null
+  },
+  {
+   "familie": "easygen",
+   "wort": "fehler",
+   "code": 13206,
+   "titel": null
+  },
+  {
+   "familie": "easygen",
+   "wort": "fehler",
    "code": 0,
    "titel": null
   }
@@ -344,6 +438,65 @@
    "wort": "evtvnd",
    "wert": 4294967295,
    "meldungen": []
+  },
+  {
+   "id": "easygen-kein-fehler",
+   "familie": "easygen",
+   "wort": "fehler1",
+   "wert": 0,
+   "meldungen": []
+  },
+  {
+   "id": "easygen-overspeed",
+   "familie": "easygen",
+   "wort": "fehler1",
+   "wert": 2112,
+   "meldungen": [
+    {
+     "code": 2112,
+     "titel": "Motordrehzahl zu hoch (Grenzwert 1)",
+     "lage": "stoerung"
+    }
+   ]
+  },
+  {
+   "id": "easygen-wartung-ist-hinweis",
+   "familie": "easygen",
+   "wort": "fehler3",
+   "wert": 2560,
+   "meldungen": [
+    {
+     "code": 2560,
+     "titel": "Wartung nach Tagen fällig",
+     "lage": "hinweis"
+    }
+   ]
+  },
+  {
+   "id": "easygen-unbekannte-id-nur-code",
+   "familie": "easygen",
+   "wort": "fehler2",
+   "wert": 4711,
+   "meldungen": [
+    {
+     "code": 4711,
+     "titel": null,
+     "lage": "hinweis"
+    }
+   ]
+  },
+  {
+   "id": "easygen-zustandsmeldung-der-steuerung-ist-keine-id-der-tabelle",
+   "familie": "easygen",
+   "wort": "fehler4",
+   "wert": 13206,
+   "meldungen": [
+    {
+     "code": 13206,
+     "titel": null,
+     "lage": "hinweis"
+    }
+   ]
   }
  ]
 }

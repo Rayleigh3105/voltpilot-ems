@@ -23,6 +23,10 @@ export interface GeraetMeldungZeile {
   herkunft: string;
   von: string;
   bis: string | null;
+  /** Nur Motorsteuerungen: Motorblock im Biogas-Bild (1 bis 4). */
+  block?: number | null;
+  /** Nur Motorsteuerungen: Einheit des Motors im Erzeuger-Bild; `null`, solange das Bild sie nicht frisch nennt. */
+  einheit?: number | null;
 }
 
 export interface GeraetMeldetAntwort {
@@ -44,18 +48,33 @@ export interface GeraetMeldetSicht {
   gelesenAm: string | null;
 }
 
+/**
+ * Die Seite eines Motors zeigt nur die Meldungen ihrer Einheit; die Motorsteuerung spricht dort für sich.
+ * Meldungen, deren Motor das Biogas-Bild nicht frisch nennt, gehören zu keiner Motorseite.
+ */
+export interface MotorAnsicht {
+  einheit: number;
+}
+
 /** Fasst die Antworten der Komponenten einer Geräteseite zusammen; `null`, wenn die Box nichts davon liest. */
-export function geraetMeldetSicht(antworten: readonly GeraetMeldetAntwort[], jetzt: Date): GeraetMeldetSicht | null {
+export function geraetMeldetSicht(
+  antworten: readonly GeraetMeldetAntwort[],
+  jetzt: Date,
+  motor?: MotorAnsicht,
+): GeraetMeldetSicht | null {
   const gelesen = antworten.filter((a) => a.status !== 'nicht_gelesen');
   if (gelesen.length === 0) return null;
-  const aktuell = gelesen.flatMap((a) => a.aktuell);
-  const verlauf = gelesen.flatMap((a) => a.verlauf).sort((a, b) => b.von.localeCompare(a.von));
+  const meine = (z: GeraetMeldungZeile) => !motor || (z.block != null && z.einheit === motor.einheit);
+  const aktuell = gelesen.flatMap((a) => a.aktuell).filter(meine);
+  const verlauf = gelesen.flatMap((a) => a.verlauf).filter(meine).sort((a, b) => b.von.localeCompare(a.von));
+  const wer = motor ? 'Die Motorsteuerung' : 'Der Wechselrichter';
+  const werSelbst = motor ? 'Die Motorsteuerung selbst' : 'Der Wechselrichter selbst';
   const wartet = gelesen.filter((a) => a.status === 'wartet_auf_box').length;
   if (wartet === gelesen.length) {
     return {
       ton: 'wartet',
       status: 'Noch keine Meldungen',
-      satz: 'Die Box liest die Meldungen des Wechselrichters mit ihrem nächsten Update.',
+      satz: `Die Box liest die Meldungen ${motor ? 'der Motorsteuerung' : 'des Wechselrichters'} mit ihrem nächsten Update.`,
       aktuell: [],
       verlauf: [],
       gelesenAm: null,
@@ -72,7 +91,7 @@ export function geraetMeldetSicht(antworten: readonly GeraetMeldetAntwort[], jet
       status: stoerung ? 'Das Gerät meldet eine Störung' : 'Das Gerät meldet einen Hinweis',
       satz: unbekannt
         ? 'Nicht jedes Wort des Geräts war zuletzt lesbar; die Liste zeigt, was bekannt ist.'
-        : 'Der Wechselrichter meldet es selbst. Ursache und nächster Schritt stehen darunter.',
+        : `${wer} meldet es selbst. Ursache und nächster Schritt stehen darunter.`,
       aktuell,
       verlauf,
       gelesenAm,
@@ -83,8 +102,8 @@ export function geraetMeldetSicht(antworten: readonly GeraetMeldetAntwort[], jet
       ton: 'unbekannt',
       status: 'Stand unbekannt',
       satz: gelesenAm
-        ? `Der Wechselrichter hat sich zuletzt ${wann(gelesenAm, jetzt)} gemeldet. Ohne frische Meldung kann VoltPilot nicht sagen, dass alles in Ordnung ist.`
-        : 'Vom Wechselrichter liegt noch keine Meldung vor. Ohne sie kann VoltPilot nicht sagen, dass alles in Ordnung ist.',
+        ? `${wer} hat sich zuletzt ${wann(gelesenAm, jetzt)} gemeldet. Ohne frische Meldung kann VoltPilot nicht sagen, dass alles in Ordnung ist.`
+        : `${motor ? 'Von der Motorsteuerung' : 'Vom Wechselrichter'} liegt noch keine Meldung vor. Ohne sie kann VoltPilot nicht sagen, dass alles in Ordnung ist.`,
       aktuell,
       verlauf,
       gelesenAm,
@@ -93,7 +112,7 @@ export function geraetMeldetSicht(antworten: readonly GeraetMeldetAntwort[], jet
   return {
     ton: 'ok',
     status: 'Keine Störung gemeldet',
-    satz: 'Der Wechselrichter selbst sieht keinen Fehler.',
+    satz: `${werSelbst} sieht keinen Fehler.`,
     aktuell,
     verlauf,
     gelesenAm,

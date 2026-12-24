@@ -562,6 +562,75 @@
       "breite_bit": 32,
       "wortfolge": "big",
       "takt_s": 60
+    },
+    {
+      "punkt": "biogas.m[*].fehler1",
+      "familie": "easygen",
+      "katalog_familie": "voltpilot.biogas_bild_v1",
+      "wort": "fehler1",
+      "tabelle_wort": "fehler",
+      "art": "state",
+      "breite_bit": 16,
+      "wortfolge": "big",
+      "takt_s": 60,
+      "vorlage": true,
+      "hoechstens": 4,
+      "ruhewert": 0
+    },
+    {
+      "punkt": "biogas.m[*].fehler2",
+      "familie": "easygen",
+      "katalog_familie": "voltpilot.biogas_bild_v1",
+      "wort": "fehler2",
+      "tabelle_wort": "fehler",
+      "art": "state",
+      "breite_bit": 16,
+      "wortfolge": "big",
+      "takt_s": 60,
+      "vorlage": true,
+      "hoechstens": 4,
+      "ruhewert": 0
+    },
+    {
+      "punkt": "biogas.m[*].fehler3",
+      "familie": "easygen",
+      "katalog_familie": "voltpilot.biogas_bild_v1",
+      "wort": "fehler3",
+      "tabelle_wort": "fehler",
+      "art": "state",
+      "breite_bit": 16,
+      "wortfolge": "big",
+      "takt_s": 60,
+      "vorlage": true,
+      "hoechstens": 4,
+      "ruhewert": 0
+    },
+    {
+      "punkt": "biogas.m[*].fehler4",
+      "familie": "easygen",
+      "katalog_familie": "voltpilot.biogas_bild_v1",
+      "wort": "fehler4",
+      "tabelle_wort": "fehler",
+      "art": "state",
+      "breite_bit": 16,
+      "wortfolge": "big",
+      "takt_s": 60,
+      "vorlage": true,
+      "hoechstens": 4,
+      "ruhewert": 0
+    }
+  ],
+  "zuordnung": [
+    {
+      "punkt": "biogas.m[*].einheit",
+      "katalog_familie": "voltpilot.biogas_bild_v1",
+      "art": "state",
+      "breite_bit": 16,
+      "wortfolge": "big",
+      "takt_s": 300,
+      "vorlage": true,
+      "hoechstens": 4,
+      "zweck": "Einheit des Motors im Erzeuger-Bild (1 bis 10): sagt, zu welchem Motor der Seite ein Block der Motorwerte gehört"
     }
   ]
 }

@@ -1,4 +1,4 @@
-# Gerätestörungen: Stör- und Zustandswörter der Wechselrichter
+# Gerätestörungen: Stör- und Zustandswörter der Wechselrichter und Motorsteuerungen
 
 Status: v1, additiv.
 Kein bestehender Vertrag ändert sich.
@@ -67,3 +67,24 @@ Der Server legt Wörter nur für Geräte in den Plan, deren Familie die Box heut
 
 `dekodieren`: Register der Box, Rohwert und Wert, Codes (Go: `edge-app/core/internal/messwerte/geraete_stoerung_test.go`, Node: `measurement-stoerung.test.js`, Java: `GeraeteStoerungVektorenTest`).
 `klartext` und `aktiv`: was die Tabelle und die Wertung liefern (Java).
+
+## 9. Motorsteuerungen (easYgen)
+
+Das Biogas-Bild ([biogas-bild.md](biogas-bild.md) §7) liefert je Motorblock vier Fehlercodes `fehler1` bis `fehler4` (Takt 60 s, gedeckt durch `fehler_gueltig`).
+Der Vertrag führt sie als Vorlagenwörter `biogas.m[*].fehler1` bis `fehler4` (`vorlage`, `hoechstens` 4) der Familie `easygen`; alle vier teilen die Tabelle `easygen`/`fehler` (`tabelle_wort`).
+Code 0 heißt kein Fehler (`ruhewert`), ein fehlender oder ungültiger Wert ist unbekannt, nie 0.
+`zuordnung` nennt `biogas.m[*].einheit`: Sie ordnet die Meldung dem Motor der Seite zu (`block`, `einheit` der Meldung).
+Ohne frische Einheit bleibt die Meldung ohne Motor.
+Der Server legt Motorwörter nur für Blöcke in den Plan, die der Plan der Komponente schon enthält.
+
+**Quelle.** Woodward easYgen-3000 Package P1 (37225D, SW 1.10xx) und Package P2 (37416B, SW 1.12xx/1.13xx), Anhang „Alarm Messages“, Meldetext und ID.
+Aufgenommen ist nur eine ID, deren Text in beiden Handbüchern gleich lautet; [geraete-stoerung-easygen-quelle.json](geraete-stoerung-easygen-quelle.json) ist das Quellenblatt, ein Test bindet den Herstellertext der Tabelle daran.
+Titel, Ursache, Rat und Lage sind eine Übersetzung und Einschätzung von VoltPilot; der Rat weist nie an, am Motor oder an Sicherheitseinrichtungen zu arbeiten.
+Die Zustandsmeldungen der Ablaufsteuerung (132xx) sind keine Fehler und zeigen nur den Code.
+
+**Annahme.** Die vier Wörter tragen die easYgen-Meldungs-IDs der aktuell anliegenden Alarme; die SPS schreibt sie.
+Das stimmt mit der SPS-Seite (Teil biogas-sps) ab.
+
+**Nicht abgeglichen.** Die XT-Reihe (3400XT/3500XT) ist nicht geprüft; ihre IDs können abweichen.
+Das Biogas-Bild nennt den Reglertyp nicht, deshalb gilt `easygen` für alle Motorblöcke; eine zweite Reglerfamilie braucht eine Auswahl oder eine neue Nebenversion.
+Eine Box mit älterem Katalog liest die Wörter erst nach dem Update; die Freigabe der Boxen steht bei den Gerätestörungen allgemein aus.

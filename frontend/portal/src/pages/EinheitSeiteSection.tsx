@@ -13,6 +13,7 @@ import {
 import { api } from '../apiVoll';
 import { GeraetBrotkrume } from '../components/GeraetBrotkrume';
 import { GeraetBuehne } from '../components/GeraetBuehne';
+import { GeraetMeldetInhalt, useGeraetMeldet } from '../components/GeraetMeldet';
 import { GeraetRahmen, type BausteinInhalt, type MenueEintrag } from '../components/GeraetRahmen';
 import { MiniBarSpark, type MiniMark } from '../components/MiniChart';
 import { EinheitForm } from '../components/NetzVermarktungFormen';
@@ -134,6 +135,8 @@ export function EinheitSeiteSection({
     ? (devices ?? []).find((d) => d.id === treffer.steuerung.datenquelle?.box_id) ?? null
     : (devices ?? []).find((d) => d.externalRef === boxRef) ?? null;
   const boxName = lesendeBox ? lesendeBox.name?.trim() || lesendeBox.externalRef : null;
+  // Die Motorsteuerung meldet über die Komponente der Anlagensteuerung; die Karte zeigt nur die Meldungen dieser Einheit.
+  const geraetMeldet = useGeraetMeldet(lesendeBox?.id, [entityId], undefined, { einheit: teNr });
 
   const view = useMemo(
     () =>
@@ -359,7 +362,13 @@ export function EinheitSeiteSection({
           </>
         }
         veraltet={view.kopf.zustand.ton === 'warn'}
-        bausteine={{ buehne, steuerung: begrenzen, heute, aktivitaet }}
+        bausteine={{
+          buehne,
+          steuerung: begrenzen,
+          heute,
+          meldet: geraetMeldet ? { titel: 'Das Gerät meldet', inhalt: <GeraetMeldetInhalt sicht={geraetMeldet} /> } : null,
+          aktivitaet,
+        }}
         details={{
           kurz: [view.stand.unter, `über ${steuerungName}`].join(' · '),
           inhalt: <SeitenZeilen zeilen={view.details} />,

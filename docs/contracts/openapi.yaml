@@ -22178,7 +22178,7 @@ components:
       required: [entityId, familie, wort, wortAnzeige, code, lage, herkunft, von]
       properties:
         entityId: { type: string, format: uuid }
-        familie: { type: string, enum: [deye, sunspec, kostal, kaco, huawei] }
+        familie: { type: string, enum: [deye, sunspec, kostal, kaco, huawei, easygen] }
         wort: { type: string }
         wortAnzeige: { type: string }
         code: { type: integer }
@@ -22190,6 +22190,8 @@ components:
         herkunft: { type: string, description: Woher die Übersetzung stammt. }
         von: { type: string, format: date-time }
         bis: { type: [string, "null"], format: date-time, description: null solange die Meldung anliegt. }
+        block: { type: [integer, "null"], description: "Nur Motorsteuerungen: Nummer des Motorblocks im Biogas-Bild (1 bis 4)." }
+        einheit: { type: [integer, "null"], description: "Nur Motorsteuerungen: Einheit des Motors im Erzeuger-Bild (1 bis 10), null solange das Bild sie nicht frisch nennt." }
     SteuerlogikText:
       type: object
       required: [text]

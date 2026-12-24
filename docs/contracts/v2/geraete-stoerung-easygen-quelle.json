@@ -1,0 +1,836 @@
+{
+ "version": 1,
+ "beschreibung": "Quellenblatt der Familie easygen in tabelle.json: je Meldungs-ID der Meldungstext (Message text) und die Überschrift der Bedeutung aus der Alarmliste der Handbücher. Nur Angaben, die in 37225D und 37416B übereinstimmen.",
+ "handbuecher": [
+  {
+   "nummer": "37225D",
+   "titel": "easYgen-3000 Series (Package P1) - Genset Control, Operation",
+   "software": "1.10xx",
+   "abruf": "https://www.woodward.com/products/publication-asset/37225"
+  },
+  {
+   "nummer": "37416B",
+   "titel": "easYgen-3000 Series (Package P2) - Genset Control, Operation",
+   "software": "1.12xx und 1.13xx",
+   "abruf": "https://www.woodward.com/products/publication-asset/37416"
+  }
+ ],
+ "meldungen": [
+  {
+   "id": 1912,
+   "text": "Gen. overfrequency 1",
+   "bezeichnung": "Generator overfrequency, limit value 1"
+  },
+  {
+   "id": 1913,
+   "text": "Gen. overfrequency 2",
+   "bezeichnung": "Generator overfrequency, limit value 2"
+  },
+  {
+   "id": 1962,
+   "text": "Gen.underfrequency 1",
+   "bezeichnung": "Generator underfrequency, limit value 1"
+  },
+  {
+   "id": 1963,
+   "text": "Gen.underfrequency 2",
+   "bezeichnung": "Generator underfrequency, limit value 2"
+  },
+  {
+   "id": 2012,
+   "text": "Gen. overvoltage 1",
+   "bezeichnung": "Generator overvoltage, limit value 1"
+  },
+  {
+   "id": 2013,
+   "text": "Gen. overvoltage 2",
+   "bezeichnung": "Generator overvoltage, limit value 2"
+  },
+  {
+   "id": 2062,
+   "text": "Gen. undervoltage 1",
+   "bezeichnung": "Generator undervoltage, limit value 1"
+  },
+  {
+   "id": 2063,
+   "text": "Gen. undervoltage 2",
+   "bezeichnung": "Generator undervoltage, limit value 2"
+  },
+  {
+   "id": 2112,
+   "text": "Overspeed 1",
+   "bezeichnung": "Engine overspeed, limit value 1"
+  },
+  {
+   "id": 2113,
+   "text": "Overspeed 2",
+   "bezeichnung": "Engine overspeed, limit value 2"
+  },
+  {
+   "id": 2162,
+   "text": "Underspeed 1",
+   "bezeichnung": "Engine underspeed, limit value 1"
+  },
+  {
+   "id": 2163,
+   "text": "Underspeed 2",
+   "bezeichnung": "Engine underspeed, limit value 2"
+  },
+  {
+   "id": 2218,
+   "text": "Gen. overcurrent 1",
+   "bezeichnung": "Generator overcurrent, limit value 1"
+  },
+  {
+   "id": 2219,
+   "text": "Gen. overcurrent 2",
+   "bezeichnung": "Generator overcurrent, limit value 2"
+  },
+  {
+   "id": 2220,
+   "text": "Gen. overcurrent 3",
+   "bezeichnung": "Generator overcurrent, limit value 3"
+  },
+  {
+   "id": 2262,
+   "text": "Gen. rev/red. pwr.1",
+   "bezeichnung": "Generator reverse power, limit value 1 / Generator reduced power, limit value 1"
+  },
+  {
+   "id": 2263,
+   "text": "Gen. rev/red. pwr.2",
+   "bezeichnung": "Generator reverse power, limit value 2 / Generator reduced power, limit value 2"
+  },
+  {
+   "id": 2314,
+   "text": "Gen. overload IOP 1",
+   "bezeichnung": "Generator overload  IOP, limit value 1"
+  },
+  {
+   "id": 2315,
+   "text": "Gen. overload IOP 2",
+   "bezeichnung": "Generator overload IOP, limit value 2"
+  },
+  {
+   "id": 2337,
+   "text": "Gen. PF lagging 1",
+   "bezeichnung": "Generator overexcited, limit value 1"
+  },
+  {
+   "id": 2338,
+   "text": "Gen. PF lagging 2",
+   "bezeichnung": "Generator overexcited, limit value 2"
+  },
+  {
+   "id": 2362,
+   "text": "Gen. overload MOP 1",
+   "bezeichnung": "Generator overload MOP, limit value 1"
+  },
+  {
+   "id": 2363,
+   "text": "Gen. overload MOP 2",
+   "bezeichnung": "Generator overload MOP, limit value 2"
+  },
+  {
+   "id": 2387,
+   "text": "Gen. PF leading 1",
+   "bezeichnung": "Generator underexcited, limit value 1"
+  },
+  {
+   "id": 2388,
+   "text": "Gen. PF leading 2",
+   "bezeichnung": "Generator underexcited, limit value 2"
+  },
+  {
+   "id": 2412,
+   "text": "Unbalanced load 1",
+   "bezeichnung": "Generator unbalanced load, limit value 1"
+  },
+  {
+   "id": 2413,
+   "text": "Unbalanced load 2",
+   "bezeichnung": "Generator unbalanced load, limit value 2"
+  },
+  {
+   "id": 2457,
+   "text": "Speed/freq. mismatch",
+   "bezeichnung": "Difference in frequency/speed measurement alarm"
+  },
+  {
+   "id": 2504,
+   "text": "Eng. stop malfunct.",
+   "bezeichnung": "Stop alarm of the engine"
+  },
+  {
+   "id": 2560,
+   "text": "Maint. days exceeded",
+   "bezeichnung": "Maintenance days exceeded"
+  },
+  {
+   "id": 2561,
+   "text": "Maint. hrs exceeded",
+   "bezeichnung": "Maintenance hours exceeded"
+  },
+  {
+   "id": 2603,
+   "text": "GCB fail to close",
+   "bezeichnung": "GCB failed to close"
+  },
+  {
+   "id": 2604,
+   "text": "GCB fail to open",
+   "bezeichnung": "GCB failed to open"
+  },
+  {
+   "id": 2623,
+   "text": "MCB fail to close",
+   "bezeichnung": "MCB failed to close"
+  },
+  {
+   "id": 2624,
+   "text": "MCB fail to open",
+   "bezeichnung": "Failed MCB open"
+  },
+  {
+   "id": 2652,
+   "text": "Unintended stop",
+   "bezeichnung": "Unintended Stop"
+  },
+  {
+   "id": 2664,
+   "text": "Operat. range failed",
+   "bezeichnung": "Measured values not within operating range"
+  },
+  {
+   "id": 2862,
+   "text": "Mains overfreq. 1",
+   "bezeichnung": "Mains overfrequency, limit value 1"
+  },
+  {
+   "id": 2863,
+   "text": "Mains overfreq. 2",
+   "bezeichnung": "Mains overfrequency, limit value 2"
+  },
+  {
+   "id": 2912,
+   "text": "Mains underfreq. 1",
+   "bezeichnung": "Mains underfrequency, limit value 1"
+  },
+  {
+   "id": 2913,
+   "text": "Mains underfreq. 2",
+   "bezeichnung": "Mains underfrequency, limit value 2"
+  },
+  {
+   "id": 2924,
+   "text": "Gen act.pwr mismatch",
+   "bezeichnung": "Generator active power mismatch"
+  },
+  {
+   "id": 2934,
+   "text": "Mns act.pwr mismatch",
+   "bezeichnung": "Mains active power mismatch"
+  },
+  {
+   "id": 2944,
+   "text": "Ph.rotation mismatch",
+   "bezeichnung": "Generator/busbar/mains phase rotation different"
+  },
+  {
+   "id": 2962,
+   "text": "Mains overvoltage 1",
+   "bezeichnung": "Mains overvoltage, limit value 1"
+  },
+  {
+   "id": 2963,
+   "text": "Mains overvoltage 2",
+   "bezeichnung": "Mains overvoltage, limit value 2"
+  },
+  {
+   "id": 2985,
+   "text": "Mains PF lagging 1",
+   "bezeichnung": "Mains overexcited, limit value 1"
+  },
+  {
+   "id": 2986,
+   "text": "Mains PF lagging 2",
+   "bezeichnung": "Mains overexcited, limit value 2"
+  },
+  {
+   "id": 3012,
+   "text": "Mains undervoltage 1",
+   "bezeichnung": "Mains undervoltage, limit value 1"
+  },
+  {
+   "id": 3013,
+   "text": "Mains undervoltage 2",
+   "bezeichnung": "Mains undervoltage, limit value 2"
+  },
+  {
+   "id": 3035,
+   "text": "Mains PF leading 1",
+   "bezeichnung": "Mains underexcited, limit value 1"
+  },
+  {
+   "id": 3036,
+   "text": "Mains PF leading 2",
+   "bezeichnung": "Mains underexcited, limit value 2"
+  },
+  {
+   "id": 3057,
+   "text": "Mains phase shift",
+   "bezeichnung": "Mains phase shift"
+  },
+  {
+   "id": 3064,
+   "text": "GCB syn. timeout",
+   "bezeichnung": "GCB synchronization time exceeded"
+  },
+  {
+   "id": 3074,
+   "text": "MCB syn. timeout",
+   "bezeichnung": "MCB synchronization time exceeded"
+  },
+  {
+   "id": 3114,
+   "text": "Mains decoupling",
+   "bezeichnung": "Mains decoupling is initiated"
+  },
+  {
+   "id": 3124,
+   "text": "Gen unloading fault",
+   "bezeichnung": "Generator unloading mismatch"
+  },
+  {
+   "id": 3217,
+   "text": "Mains import power 1",
+   "bezeichnung": "Mains import power, limit value 1"
+  },
+  {
+   "id": 3218,
+   "text": "Mains import power 2",
+   "bezeichnung": "Mains import power, limit value 2"
+  },
+  {
+   "id": 3241,
+   "text": "Mains export power 1",
+   "bezeichnung": "Mains export power, limit value 1"
+  },
+  {
+   "id": 3242,
+   "text": "Mains export power 2",
+   "bezeichnung": "Mains export power, limit value 2"
+  },
+  {
+   "id": 3263,
+   "text": "Ground fault 1",
+   "bezeichnung": "Generator ground current, limit value 1"
+  },
+  {
+   "id": 3264,
+   "text": "Ground fault 2",
+   "bezeichnung": "Generator ground current, limit value 2"
+  },
+  {
+   "id": 3325,
+   "text": "Start fail",
+   "bezeichnung": "Failure of engine to start alarm"
+  },
+  {
+   "id": 3907,
+   "text": "Gen. volt. asymmetry",
+   "bezeichnung": "Voltage asymmetry"
+  },
+  {
+   "id": 3955,
+   "text": "Gen.ph.rot. mismatch",
+   "bezeichnung": "Generator rotating field mismatch"
+  },
+  {
+   "id": 3975,
+   "text": "Mns.ph.rot. mismatch",
+   "bezeichnung": "Mains rotating field mismatch"
+  },
+  {
+   "id": 4038,
+   "text": "Inv. time overcurr.",
+   "bezeichnung": "Generator inverse time-overcurrent"
+  },
+  {
+   "id": 4056,
+   "text": "Charge alt. low volt",
+   "bezeichnung": "Charging alternator voltage low"
+  },
+  {
+   "id": 4064,
+   "text": "Missing members",
+   "bezeichnung": "Missing load share members detected"
+  },
+  {
+   "id": 4073,
+   "text": "Parameter alignment",
+   "bezeichnung": "LDSS parameter mismatch detected"
+  },
+  {
+   "id": 10005,
+   "text": "Bat. undervoltage 1",
+   "bezeichnung": "Battery undervoltage, limit value 1"
+  },
+  {
+   "id": 10006,
+   "text": "Bat. undervoltage 2",
+   "bezeichnung": "Battery undervoltage, limit value 2"
+  },
+  {
+   "id": 10007,
+   "text": "Bat. overvoltage 1",
+   "bezeichnung": "Battery overvoltage, limit value 1"
+  },
+  {
+   "id": 10008,
+   "text": "Bat. overvoltage 2",
+   "bezeichnung": "Battery overvoltage, limit value 2"
+  },
+  {
+   "id": 10014,
+   "text": "Analog input 1, wire break",
+   "bezeichnung": null,
+   "tabelle": "Tabelle der Meldungs-IDs am Ende des Kapitels Alarm Messages"
+  },
+  {
+   "id": 10015,
+   "text": "Analog input 2, wire break",
+   "bezeichnung": null,
+   "tabelle": "Tabelle der Meldungs-IDs am Ende des Kapitels Alarm Messages"
+  },
+  {
+   "id": 10017,
+   "text": "CAN fault J1939",
+   "bezeichnung": "Interface alarm J1939"
+  },
+  {
+   "id": 10018,
+   "text": "Flexible limit 1",
+   "bezeichnung": null,
+   "tabelle": "Tabelle der Meldungs-IDs am Ende des Kapitels Alarm Messages"
+  },
+  {
+   "id": 10019,
+   "text": "Flexible limit 2",
+   "bezeichnung": null,
+   "tabelle": "Tabelle der Meldungs-IDs am Ende des Kapitels Alarm Messages"
+  },
+  {
+   "id": 10020,
+   "text": "Flexible limit 3",
+   "bezeichnung": null,
+   "tabelle": "Tabelle der Meldungs-IDs am Ende des Kapitels Alarm Messages"
+  },
+  {
+   "id": 10021,
+   "text": "Flexible limit 4",
+   "bezeichnung": null,
+   "tabelle": "Tabelle der Meldungs-IDs am Ende des Kapitels Alarm Messages"
+  },
+  {
+   "id": 10022,
+   "text": "Flexible limit 5",
+   "bezeichnung": null,
+   "tabelle": "Tabelle der Meldungs-IDs am Ende des Kapitels Alarm Messages"
+  },
+  {
+   "id": 10023,
+   "text": "Flexible limit 6",
+   "bezeichnung": null,
+   "tabelle": "Tabelle der Meldungs-IDs am Ende des Kapitels Alarm Messages"
+  },
+  {
+   "id": 10024,
+   "text": "Flexible limit 7",
+   "bezeichnung": null,
+   "tabelle": "Tabelle der Meldungs-IDs am Ende des Kapitels Alarm Messages"
+  },
+  {
+   "id": 10025,
+   "text": "Flexible limit 8",
+   "bezeichnung": null,
+   "tabelle": "Tabelle der Meldungs-IDs am Ende des Kapitels Alarm Messages"
+  },
+  {
+   "id": 10026,
+   "text": "Flexible limit 9",
+   "bezeichnung": null,
+   "tabelle": "Tabelle der Meldungs-IDs am Ende des Kapitels Alarm Messages"
+  },
+  {
+   "id": 10027,
+   "text": "Flexible limit 10",
+   "bezeichnung": null,
+   "tabelle": "Tabelle der Meldungs-IDs am Ende des Kapitels Alarm Messages"
+  },
+  {
+   "id": 10028,
+   "text": "Flexible limit 11",
+   "bezeichnung": null,
+   "tabelle": "Tabelle der Meldungs-IDs am Ende des Kapitels Alarm Messages"
+  },
+  {
+   "id": 10029,
+   "text": "Flexible limit 12",
+   "bezeichnung": null,
+   "tabelle": "Tabelle der Meldungs-IDs am Ende des Kapitels Alarm Messages"
+  },
+  {
+   "id": 10030,
+   "text": "Flexible limit 13",
+   "bezeichnung": null,
+   "tabelle": "Tabelle der Meldungs-IDs am Ende des Kapitels Alarm Messages"
+  },
+  {
+   "id": 10031,
+   "text": "Flexible limit 14",
+   "bezeichnung": null,
+   "tabelle": "Tabelle der Meldungs-IDs am Ende des Kapitels Alarm Messages"
+  },
+  {
+   "id": 10032,
+   "text": "Flexible limit 15",
+   "bezeichnung": null,
+   "tabelle": "Tabelle der Meldungs-IDs am Ende des Kapitels Alarm Messages"
+  },
+  {
+   "id": 10033,
+   "text": "Flexible limit 16",
+   "bezeichnung": null,
+   "tabelle": "Tabelle der Meldungs-IDs am Ende des Kapitels Alarm Messages"
+  },
+  {
+   "id": 10034,
+   "text": "Flexible limit 17",
+   "bezeichnung": null,
+   "tabelle": "Tabelle der Meldungs-IDs am Ende des Kapitels Alarm Messages"
+  },
+  {
+   "id": 10035,
+   "text": "Flexible limit 18",
+   "bezeichnung": null,
+   "tabelle": "Tabelle der Meldungs-IDs am Ende des Kapitels Alarm Messages"
+  },
+  {
+   "id": 10036,
+   "text": "Flexible limit 19",
+   "bezeichnung": null,
+   "tabelle": "Tabelle der Meldungs-IDs am Ende des Kapitels Alarm Messages"
+  },
+  {
+   "id": 10037,
+   "text": "Flexible limit 20",
+   "bezeichnung": null,
+   "tabelle": "Tabelle der Meldungs-IDs am Ende des Kapitels Alarm Messages"
+  },
+  {
+   "id": 10038,
+   "text": "Flexible limit 21",
+   "bezeichnung": null,
+   "tabelle": "Tabelle der Meldungs-IDs am Ende des Kapitels Alarm Messages"
+  },
+  {
+   "id": 10039,
+   "text": "Flexible limit 22",
+   "bezeichnung": null,
+   "tabelle": "Tabelle der Meldungs-IDs am Ende des Kapitels Alarm Messages"
+  },
+  {
+   "id": 10040,
+   "text": "Flexible limit 23",
+   "bezeichnung": null,
+   "tabelle": "Tabelle der Meldungs-IDs am Ende des Kapitels Alarm Messages"
+  },
+  {
+   "id": 10041,
+   "text": "Flexible limit 24",
+   "bezeichnung": null,
+   "tabelle": "Tabelle der Meldungs-IDs am Ende des Kapitels Alarm Messages"
+  },
+  {
+   "id": 10042,
+   "text": "Flexible limit 25",
+   "bezeichnung": null,
+   "tabelle": "Tabelle der Meldungs-IDs am Ende des Kapitels Alarm Messages"
+  },
+  {
+   "id": 10043,
+   "text": "Flexible limit 26",
+   "bezeichnung": null,
+   "tabelle": "Tabelle der Meldungs-IDs am Ende des Kapitels Alarm Messages"
+  },
+  {
+   "id": 10044,
+   "text": "Flexible limit 27",
+   "bezeichnung": null,
+   "tabelle": "Tabelle der Meldungs-IDs am Ende des Kapitels Alarm Messages"
+  },
+  {
+   "id": 10045,
+   "text": "Flexible limit 28",
+   "bezeichnung": null,
+   "tabelle": "Tabelle der Meldungs-IDs am Ende des Kapitels Alarm Messages"
+  },
+  {
+   "id": 10046,
+   "text": "Flexible limit 29",
+   "bezeichnung": null,
+   "tabelle": "Tabelle der Meldungs-IDs am Ende des Kapitels Alarm Messages"
+  },
+  {
+   "id": 10047,
+   "text": "Flexible limit 30",
+   "bezeichnung": null,
+   "tabelle": "Tabelle der Meldungs-IDs am Ende des Kapitels Alarm Messages"
+  },
+  {
+   "id": 10048,
+   "text": "Flexible limit 31",
+   "bezeichnung": null,
+   "tabelle": "Tabelle der Meldungs-IDs am Ende des Kapitels Alarm Messages"
+  },
+  {
+   "id": 10049,
+   "text": "Flexible limit 32",
+   "bezeichnung": null,
+   "tabelle": "Tabelle der Meldungs-IDs am Ende des Kapitels Alarm Messages"
+  },
+  {
+   "id": 10050,
+   "text": "Flexible limit 33",
+   "bezeichnung": null,
+   "tabelle": "Tabelle der Meldungs-IDs am Ende des Kapitels Alarm Messages"
+  },
+  {
+   "id": 10051,
+   "text": "Flexible limit 34",
+   "bezeichnung": null,
+   "tabelle": "Tabelle der Meldungs-IDs am Ende des Kapitels Alarm Messages"
+  },
+  {
+   "id": 10052,
+   "text": "Flexible limit 35",
+   "bezeichnung": null,
+   "tabelle": "Tabelle der Meldungs-IDs am Ende des Kapitels Alarm Messages"
+  },
+  {
+   "id": 10053,
+   "text": "Flexible limit 36",
+   "bezeichnung": null,
+   "tabelle": "Tabelle der Meldungs-IDs am Ende des Kapitels Alarm Messages"
+  },
+  {
+   "id": 10054,
+   "text": "Flexible limit 37",
+   "bezeichnung": null,
+   "tabelle": "Tabelle der Meldungs-IDs am Ende des Kapitels Alarm Messages"
+  },
+  {
+   "id": 10055,
+   "text": "Flexible limit 38",
+   "bezeichnung": null,
+   "tabelle": "Tabelle der Meldungs-IDs am Ende des Kapitels Alarm Messages"
+  },
+  {
+   "id": 10056,
+   "text": "Flexible limit 39",
+   "bezeichnung": null,
+   "tabelle": "Tabelle der Meldungs-IDs am Ende des Kapitels Alarm Messages"
+  },
+  {
+   "id": 10057,
+   "text": "Flexible limit 40",
+   "bezeichnung": null,
+   "tabelle": "Tabelle der Meldungs-IDs am Ende des Kapitels Alarm Messages"
+  },
+  {
+   "id": 10060,
+   "text": "Analog input 3, wire break",
+   "bezeichnung": null,
+   "tabelle": "Tabelle der Meldungs-IDs am Ende des Kapitels Alarm Messages"
+  },
+  {
+   "id": 10600,
+   "text": "Discrete input 1",
+   "bezeichnung": null,
+   "tabelle": "Tabelle der Meldungs-IDs am Ende des Kapitels Alarm Messages"
+  },
+  {
+   "id": 10601,
+   "text": "Discrete input 2",
+   "bezeichnung": null,
+   "tabelle": "Tabelle der Meldungs-IDs am Ende des Kapitels Alarm Messages"
+  },
+  {
+   "id": 10602,
+   "text": "Discrete input 3",
+   "bezeichnung": null,
+   "tabelle": "Tabelle der Meldungs-IDs am Ende des Kapitels Alarm Messages"
+  },
+  {
+   "id": 10603,
+   "text": "Discrete input 4",
+   "bezeichnung": null,
+   "tabelle": "Tabelle der Meldungs-IDs am Ende des Kapitels Alarm Messages"
+  },
+  {
+   "id": 10604,
+   "text": "Discrete input 5",
+   "bezeichnung": null,
+   "tabelle": "Tabelle der Meldungs-IDs am Ende des Kapitels Alarm Messages"
+  },
+  {
+   "id": 10605,
+   "text": "Discrete input 6",
+   "bezeichnung": null,
+   "tabelle": "Tabelle der Meldungs-IDs am Ende des Kapitels Alarm Messages"
+  },
+  {
+   "id": 10607,
+   "text": "Discrete input 7",
+   "bezeichnung": null,
+   "tabelle": "Tabelle der Meldungs-IDs am Ende des Kapitels Alarm Messages"
+  },
+  {
+   "id": 10608,
+   "text": "Discrete input 8",
+   "bezeichnung": null,
+   "tabelle": "Tabelle der Meldungs-IDs am Ende des Kapitels Alarm Messages"
+  },
+  {
+   "id": 10609,
+   "text": "Discrete input 9",
+   "bezeichnung": null,
+   "tabelle": "Tabelle der Meldungs-IDs am Ende des Kapitels Alarm Messages"
+  },
+  {
+   "id": 10610,
+   "text": "Discrete input 10",
+   "bezeichnung": null,
+   "tabelle": "Tabelle der Meldungs-IDs am Ende des Kapitels Alarm Messages"
+  },
+  {
+   "id": 10611,
+   "text": "Discrete input 11",
+   "bezeichnung": null,
+   "tabelle": "Tabelle der Meldungs-IDs am Ende des Kapitels Alarm Messages"
+  },
+  {
+   "id": 10612,
+   "text": "Discrete input 12",
+   "bezeichnung": null,
+   "tabelle": "Tabelle der Meldungs-IDs am Ende des Kapitels Alarm Messages"
+  },
+  {
+   "id": 15125,
+   "text": "Red stop lamp",
+   "bezeichnung": "Red stop lamp, J1939 interface"
+  },
+  {
+   "id": 15126,
+   "text": "Amber warning lamp",
+   "bezeichnung": "Amber warning lamp, J1939 interface"
+  },
+  {
+   "id": 16360,
+   "text": "External discrete input 1",
+   "bezeichnung": null,
+   "tabelle": "Tabelle der Meldungs-IDs am Ende des Kapitels Alarm Messages"
+  },
+  {
+   "id": 16361,
+   "text": "External discrete input 2",
+   "bezeichnung": null,
+   "tabelle": "Tabelle der Meldungs-IDs am Ende des Kapitels Alarm Messages"
+  },
+  {
+   "id": 16362,
+   "text": "External discrete input 3",
+   "bezeichnung": null,
+   "tabelle": "Tabelle der Meldungs-IDs am Ende des Kapitels Alarm Messages"
+  },
+  {
+   "id": 16364,
+   "text": "External discrete input 4",
+   "bezeichnung": null,
+   "tabelle": "Tabelle der Meldungs-IDs am Ende des Kapitels Alarm Messages"
+  },
+  {
+   "id": 16365,
+   "text": "External discrete input 5",
+   "bezeichnung": null,
+   "tabelle": "Tabelle der Meldungs-IDs am Ende des Kapitels Alarm Messages"
+  },
+  {
+   "id": 16366,
+   "text": "External discrete input 6",
+   "bezeichnung": null,
+   "tabelle": "Tabelle der Meldungs-IDs am Ende des Kapitels Alarm Messages"
+  },
+  {
+   "id": 16367,
+   "text": "External discrete input 7",
+   "bezeichnung": null,
+   "tabelle": "Tabelle der Meldungs-IDs am Ende des Kapitels Alarm Messages"
+  },
+  {
+   "id": 16368,
+   "text": "External discrete input 8",
+   "bezeichnung": null,
+   "tabelle": "Tabelle der Meldungs-IDs am Ende des Kapitels Alarm Messages"
+  },
+  {
+   "id": 16369,
+   "text": "External discrete input 9",
+   "bezeichnung": null,
+   "tabelle": "Tabelle der Meldungs-IDs am Ende des Kapitels Alarm Messages"
+  },
+  {
+   "id": 16370,
+   "text": "External discrete input 10",
+   "bezeichnung": null,
+   "tabelle": "Tabelle der Meldungs-IDs am Ende des Kapitels Alarm Messages"
+  },
+  {
+   "id": 16371,
+   "text": "External discrete input 11",
+   "bezeichnung": null,
+   "tabelle": "Tabelle der Meldungs-IDs am Ende des Kapitels Alarm Messages"
+  },
+  {
+   "id": 16372,
+   "text": "External discrete input 12",
+   "bezeichnung": null,
+   "tabelle": "Tabelle der Meldungs-IDs am Ende des Kapitels Alarm Messages"
+  },
+  {
+   "id": 16373,
+   "text": "External discrete input 13",
+   "bezeichnung": null,
+   "tabelle": "Tabelle der Meldungs-IDs am Ende des Kapitels Alarm Messages"
+  },
+  {
+   "id": 16374,
+   "text": "External discrete input 14",
+   "bezeichnung": null,
+   "tabelle": "Tabelle der Meldungs-IDs am Ende des Kapitels Alarm Messages"
+  },
+  {
+   "id": 16375,
+   "text": "External discrete input 15",
+   "bezeichnung": null,
+   "tabelle": "Tabelle der Meldungs-IDs am Ende des Kapitels Alarm Messages"
+  },
+  {
+   "id": 16376,
+   "text": "External discrete input 16",
+   "bezeichnung": null,
+   "tabelle": "Tabelle der Meldungs-IDs am Ende des Kapitels Alarm Messages"
+  }
+ ]
+}

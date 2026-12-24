@@ -36,7 +36,7 @@ class GeraeteStoerungTest(unittest.TestCase):
         self.assertEqual(CONTRACT["takt_s"], 60)
 
     def test_the_table_has_a_family_with_origin_for_every_word_and_no_word_the_contract_lacks(self) -> None:
-        vertrag = {(w["familie"], w["wort"]) for w in CONTRACT["woerter"]}
+        vertrag = {(w["familie"], w.get("tabelle_wort", w["wort"])) for w in CONTRACT["woerter"]}
         tabelle = {(f, name) for f, fam in TABLE["familien"].items() for name in fam["woerter"]}
         self.assertEqual(vertrag, tabelle)
         for f, fam in TABLE["familien"].items():
@@ -59,6 +59,16 @@ class GeraeteStoerungTest(unittest.TestCase):
             self.assertIn(quelle, familie["source_revision"])
         for punkt, adresse in (("alarm-1", 32008), ("alarm-2", 32009), ("alarm-3", 32010), ("device-status", 32089)):
             self.assertEqual(POINTS[f"huawei_sun2000_luna.{punkt}"]["address"]["registers"], [adresse])
+
+
+    def test_every_easygen_entry_is_a_message_of_the_manual_sheet_with_its_manual_text(self) -> None:
+        quelle = json.loads((REPO / "docs/contracts/v2/geraete-stoerung-easygen-quelle.json").read_text(encoding="utf-8"))
+        blatt = {m["id"]: m["text"] for m in quelle["meldungen"]}
+        codes = TABLE["familien"]["easygen"]["woerter"]["fehler"]["codes"]
+        self.assertEqual({int(c) for c in codes}, set(blatt))
+        for code, e in codes.items():
+            with self.subTest(code=code):
+                self.assertEqual(e["hersteller"], blatt[int(code)])
 
 
 if __name__ == "__main__":

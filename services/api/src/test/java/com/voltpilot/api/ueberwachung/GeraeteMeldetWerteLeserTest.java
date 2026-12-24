@@ -75,7 +75,7 @@ class GeraeteMeldetWerteLeserTest {
         Lesung l = lese();
         assertThat(l.bekannt()).isTrue();
         assertThat(l.zustandswort()).isEqualTo("stoerung");
-        assertThat(l.text()).isEqualTo("Wechselrichter zu heiß");
+        assertThat(l.text()).as("die Meldung des Wechselrichters bleibt bei ihrem festen Text").isNull();
     }
 
     @Test
@@ -132,6 +132,51 @@ class GeraeteMeldetWerteLeserTest {
         when(proben.komponenten(any(), anyCollection())).thenReturn(List.of(new Komponente(WR, BOX)));
         when(proben.neueste(any(), any(), anyCollection(), any())).thenReturn(List.of(
                 probe(JETZT.minusSeconds(60), evtvnd, "good", new BigDecimal("4294967295"), null)));
+        assertThat(lese().zustandswort()).isEqualTo("in_ordnung");
+    }
+
+    private static final String FEHLER_1 = "biogas.m[2].fehler1";
+    private static final String EINHEIT_2 = "biogas.m[2].einheit";
+
+    private void motor(Probe fehler, Probe einheit) {
+        when(auswahl.deviceScope(BOX)).thenReturn(new DeviceScope(TENANT, SITE, BOX));
+        when(auswahl.current(BOX)).thenReturn(List.of(zeile(FEHLER_1), zeile(EINHEIT_2)));
+        when(proben.komponenten(any(), anyCollection())).thenReturn(List.of(new Komponente(WR, BOX)));
+        when(proben.neueste(any(), any(), anyCollection())).thenAnswer(a -> {
+            java.util.Collection<String> punkte = a.getArgument(2);
+            return java.util.stream.Stream.of(fehler, einheit).filter(p -> punkte.contains(p.punkt())).toList();
+        });
+    }
+
+    @Test
+    void eineStoerungDerMotorsteuerungNenntMotorTitelUndRatUndFuehrtDenMotorAus() {
+        motor(probe(JETZT.minusSeconds(60), FEHLER_1, "good", BigDecimal.valueOf(2112), null),
+                probe(JETZT.minusSeconds(60), EINHEIT_2, "good", BigDecimal.valueOf(2), null));
+        Lesung l = lese();
+        assertThat(l.zustandswort()).isEqualTo("stoerung");
+        assertThat(l.text()).startsWith("Motor 2: Motordrehzahl zu hoch (Grenzwert 1). Betreiber oder Service des Motors"
+                + " informieren").contains("VoltPilot greift nicht ein");
+    }
+
+    @Test
+    void ohneBekannteEinheitNenntDieMeldungKeinenMotorUndEinFehlercodeNullIstInOrdnung() {
+        motor(probe(JETZT.minusSeconds(60), FEHLER_1, "good", BigDecimal.valueOf(3325), null),
+                probe(JETZT.minusSeconds(7200), EINHEIT_2, "good", BigDecimal.valueOf(2), null));
+        assertThat(lese().text()).startsWith("Motor startet nicht. ");
+
+        motor(probe(JETZT.minusSeconds(60), FEHLER_1, "good", BigDecimal.ZERO, null),
+                probe(JETZT.minusSeconds(60), EINHEIT_2, "good", BigDecimal.valueOf(2), null));
+        assertThat(lese().zustandswort()).as("Code 0 heißt kein Fehler").isEqualTo("in_ordnung");
+
+        motor(probe(JETZT.minusSeconds(60), FEHLER_1, "stale", BigDecimal.ZERO, null),
+                probe(JETZT.minusSeconds(60), EINHEIT_2, "good", BigDecimal.valueOf(2), null));
+        assertThat(lese().bekannt()).as("ein veralteter Fehlercode ist unbekannt, nie in Ordnung").isFalse();
+    }
+
+    @Test
+    void einUnbekannterCodeDerMotorsteuerungIstNurEinHinweisMitCodeUndLoestNichtAus() {
+        motor(probe(JETZT.minusSeconds(60), FEHLER_1, "good", BigDecimal.valueOf(4711), null),
+                probe(JETZT.minusSeconds(60), EINHEIT_2, "good", BigDecimal.valueOf(2), null));
         assertThat(lese().zustandswort()).isEqualTo("in_ordnung");
     }
 }

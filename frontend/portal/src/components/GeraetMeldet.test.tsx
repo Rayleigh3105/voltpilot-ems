@@ -154,3 +154,33 @@ describe('useGeraetMeldet', () => {
     expect(spy).toHaveBeenCalledWith('box-1', WR);
   });
 });
+
+/**
+ * Teil "bhkw-stoerungen": die Seite eines Motors zeigt nur die Meldungen ihrer Einheit, in der Sprache der
+ * Motorsteuerung. Zeilen ohne bekannte Einheit gehören zu keiner Motorseite.
+ */
+describe('geraetMeldetSicht an der Motorseite', () => {
+  const motor = (einheit: number | null, teil: Partial<GeraetMeldungZeile> = {}) =>
+    zeile({
+      familie: 'easygen', wort: 'fehler1', wortAnzeige: 'Fehlercode der Motorsteuerung', code: 2112,
+      titel: 'Motordrehzahl zu hoch (Grenzwert 1)', herstellertext: 'Overspeed 1', block: 1, einheit, bis: null, ...teil,
+    });
+
+  it('zeigt nur die Meldungen der eigenen Einheit und nennt die Motorsteuerung', () => {
+    const a = antwort({ status: 'meldet', aktuell: [motor(2), motor(3, { code: 3325, titel: 'Motor startet nicht' })] });
+    const sicht = geraetMeldetSicht([a], JETZT, { einheit: 2 });
+    expect(sicht?.aktuell.map((z) => z.code)).toEqual([2112]);
+    expect(sicht?.satz).toBe('Die Motorsteuerung meldet es selbst. Ursache und nächster Schritt stehen darunter.');
+  });
+
+  it('ordnet eine Meldung ohne frische Einheit keinem Motor zu und sagt dann „Keine Störung“ nur bei gutem Stand', () => {
+    const sicht = geraetMeldetSicht([antwort({ status: 'meldet', aktuell: [motor(null)] })], JETZT, { einheit: 2 });
+    expect(sicht?.aktuell).toEqual([]);
+    expect(sicht?.satz).toBe('Die Motorsteuerung selbst sieht keinen Fehler.');
+  });
+
+  it('der Wechselrichter-Wortlaut bleibt ohne Motoransicht', () => {
+    const sicht = geraetMeldetSicht([antwort({})], JETZT);
+    expect(sicht?.satz).toBe('Der Wechselrichter selbst sieht keinen Fehler.');
+  });
+});

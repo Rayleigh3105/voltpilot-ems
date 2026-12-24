@@ -115,12 +115,32 @@ public class GeraeteStoerungAbgleich {
     /** Eine Komponente, unter ihrem gesetzten Mandanten: die ergänzten Punkte. */
     public List<String> abgleichen(Kandidat k) {
         Set<String> katalogFamilien = MeasurementCatalogFamilies.expand(Set.of(k.familie()), catalog.families());
-        Set<String> modelle = auswahl.current(k.deviceId()).stream()
-                .filter(r -> k.entityId().equals(r.entityId()))
+        List<MeasurementSelectionRepository.Row> imPlan = auswahl.current(k.deviceId()).stream()
+                .filter(r -> k.entityId().equals(r.entityId())).toList();
+        Set<String> modelle = imPlan.stream()
                 .map(r -> SUNSPEC_MODELL.matcher(r.pointKey()))
                 .filter(Matcher::find).map(m -> m.group(1)).collect(Collectors.toSet());
+        // Wie bei SunSpec: nur Motoren, deren Block die Komponente schon liest (die Anzahl nennt der Kopf des Bilds).
         Map<String, Integer> punkte = new java.util.LinkedHashMap<>();
-        woerterFuer(katalogFamilien, modelle).forEach(w -> punkte.put(w.punkt(), w.taktS()));
+        GeraeteStoerungVertrag vertrag = GeraeteStoerungVertrag.vertrag();
+        for (Wort w : woerterFuer(katalogFamilien, modelle)) {
+            if (!w.vorlage()) {
+                punkte.put(w.punkt(), w.taktS());
+                continue;
+            }
+            String anfang = w.punkt().substring(0, w.punkt().indexOf("[*]") + 1);
+            Set<Integer> bloecke = imPlan.stream().map(MeasurementSelectionRepository.Row::pointKey)
+                    .filter(p -> p.startsWith(anfang)).map(GeraeteStoerungVertrag::block)
+                    .filter(java.util.Objects::nonNull).collect(Collectors.toCollection(java.util.TreeSet::new));
+            for (int block : bloecke) {
+                if (block >= 1 && block <= w.hoechstens()) {
+                    punkte.put(w.punktFuer(block), w.taktS());
+                    if (vertrag.zuordnung() != null && vertrag.zuordnung().katalogFamilie().equals(w.katalogFamilie())) {
+                        punkte.put(vertrag.zuordnung().punktFuer(block), vertrag.zuordnung().taktS());
+                    }
+                }
+            }
+        }
         if (punkte.isEmpty()) {
             return List.of();
         }

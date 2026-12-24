@@ -8,6 +8,7 @@ import {
   type GeraetMeldetAntwort,
   type GeraetMeldetSicht,
   type GeraetMeldungZeile,
+  type MotorAnsicht,
 } from '../geraetMeldet';
 import './GeraetMeldet.css';
 
@@ -16,11 +17,12 @@ import './GeraetMeldet.css';
  * Box keines der Wörter liest (dann steht auf der Seite keine Karte) - ein Fehler beim Laden zeigt ebenfalls keine
  * Karte, nie ein „in Ordnung“.
  */
-export function useGeraetMeldet(deviceId: string | null | undefined, entityIds: readonly string[], jetzt?: Date):
+export function useGeraetMeldet(deviceId: string | null | undefined, entityIds: readonly string[], jetzt?: Date, motor?: MotorAnsicht):
   GeraetMeldetSicht | null | undefined {
   const [sicht, setSicht] = useState<GeraetMeldetSicht | null | undefined>(undefined);
   // Haupt- und PV-Aspekt eines Hybrid-Wechselrichters teilen eine entityId: eine Abfrage je Komponente, nicht je Aspekt.
   const schluessel = [...new Set(entityIds)].join(',');
+  const motorEinheit = motor?.einheit ?? null;
   useEffect(() => {
     let aktiv = true;
     setSicht(undefined);
@@ -33,12 +35,12 @@ export function useGeraetMeldet(deviceId: string | null | undefined, entityIds: 
     ).then((antworten) => {
       if (!aktiv) return;
       const ok = antworten.filter((a): a is GeraetMeldetAntwort => a !== null);
-      setSicht(ok.length === 0 ? null : geraetMeldetSicht(ok, jetzt ?? new Date()));
+      setSicht(ok.length === 0 ? null : geraetMeldetSicht(ok, jetzt ?? new Date(), motorEinheit == null ? undefined : { einheit: motorEinheit }));
     });
     return () => {
       aktiv = false;
     };
-  }, [deviceId, schluessel, jetzt]);
+  }, [deviceId, schluessel, jetzt, motorEinheit]);
   return sicht;
 }
 

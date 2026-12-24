@@ -649,6 +649,1060 @@
      "codes": {}
     }
    }
+  },
+  "easygen": {
+   "herkunft": "Woodward easYgen-3000 Series, Handbücher Operation 37225D (Package P1, Software 1.10xx) und 37416B (Package P2, Software 1.12xx und 1.13xx), Anhang Alarm Messages 'Message text and ID': nur Meldungs-IDs, die in beiden Handbüchern mit gleichem Text stehen (Blatt docs/contracts/v2/geraete-stoerung-easygen-quelle.json). Der Herstellertext ist der Meldungstext der Steuerung. Titel, Ursache und Rat sind deutsche Erläuterungen von VoltPilot nach der Bedeutung im Handbuch; der Rat nennt keinen Eingriff in Motor oder Schutzeinrichtung. Die Lage ist eine Einordnung von VoltPilot, die Alarmklasse der Steuerung (Warnung oder Abschaltung) lesen wir nicht. Das Handbuch der Reihe XT (3400XT/3500XT) liegt nicht vor und ist nicht abgeglichen.",
+   "woerter": {
+    "fehler": {
+     "art": "zustand",
+     "anzeige": "Fehlercode der Motorsteuerung",
+     "codes": {
+      "1912": {
+       "hersteller": "Gen. overfrequency 1",
+       "titel": "Generatorfrequenz zu hoch (Grenzwert 1)",
+       "ursache": "Die Frequenz des Generators lag so lange über Grenzwert 1, wie die Steuerung einstellt, und ist nicht unter die Hysterese gefallen.",
+       "schritt": "Betreiber oder Service des Motors informieren und den Motor erst nach geklärter Ursache wieder starten. Die Schutzeinrichtungen der Anlage handeln selbst, VoltPilot greift nicht ein.",
+       "lage": "stoerung"
+      },
+      "1913": {
+       "hersteller": "Gen. overfrequency 2",
+       "titel": "Generatorfrequenz zu hoch (Grenzwert 2)",
+       "ursache": "Die Frequenz des Generators lag so lange über Grenzwert 2, wie die Steuerung einstellt, und ist nicht unter die Hysterese gefallen.",
+       "schritt": "Betreiber oder Service des Motors informieren und den Motor erst nach geklärter Ursache wieder starten. Die Schutzeinrichtungen der Anlage handeln selbst, VoltPilot greift nicht ein.",
+       "lage": "stoerung"
+      },
+      "1962": {
+       "hersteller": "Gen.underfrequency 1",
+       "titel": "Generatorfrequenz zu niedrig (Grenzwert 1)",
+       "ursache": "Die Frequenz des Generators lag so lange unter Grenzwert 1, wie die Steuerung einstellt, und ist nicht über die Hysterese gestiegen.",
+       "schritt": "Betreiber oder Service des Motors informieren und den Motor erst nach geklärter Ursache wieder starten. Die Schutzeinrichtungen der Anlage handeln selbst, VoltPilot greift nicht ein.",
+       "lage": "stoerung"
+      },
+      "1963": {
+       "hersteller": "Gen.underfrequency 2",
+       "titel": "Generatorfrequenz zu niedrig (Grenzwert 2)",
+       "ursache": "Die Frequenz des Generators lag so lange unter Grenzwert 2, wie die Steuerung einstellt, und ist nicht über die Hysterese gestiegen.",
+       "schritt": "Betreiber oder Service des Motors informieren und den Motor erst nach geklärter Ursache wieder starten. Die Schutzeinrichtungen der Anlage handeln selbst, VoltPilot greift nicht ein.",
+       "lage": "stoerung"
+      },
+      "2012": {
+       "hersteller": "Gen. overvoltage 1",
+       "titel": "Generatorspannung zu hoch (Grenzwert 1)",
+       "ursache": "Die Spannung des Generators lag so lange über Grenzwert 1, wie die Steuerung einstellt, und ist nicht unter die Hysterese gefallen.",
+       "schritt": "Betreiber oder Service des Motors informieren und den Motor erst nach geklärter Ursache wieder starten. Die Schutzeinrichtungen der Anlage handeln selbst, VoltPilot greift nicht ein.",
+       "lage": "stoerung"
+      },
+      "2013": {
+       "hersteller": "Gen. overvoltage 2",
+       "titel": "Generatorspannung zu hoch (Grenzwert 2)",
+       "ursache": "Die Spannung des Generators lag so lange über Grenzwert 2, wie die Steuerung einstellt, und ist nicht unter die Hysterese gefallen.",
+       "schritt": "Betreiber oder Service des Motors informieren und den Motor erst nach geklärter Ursache wieder starten. Die Schutzeinrichtungen der Anlage handeln selbst, VoltPilot greift nicht ein.",
+       "lage": "stoerung"
+      },
+      "2062": {
+       "hersteller": "Gen. undervoltage 1",
+       "titel": "Generatorspannung zu niedrig (Grenzwert 1)",
+       "ursache": "Die Spannung des Generators lag so lange unter Grenzwert 1, wie die Steuerung einstellt, und ist nicht über die Hysterese gestiegen.",
+       "schritt": "Betreiber oder Service des Motors informieren und den Motor erst nach geklärter Ursache wieder starten. Die Schutzeinrichtungen der Anlage handeln selbst, VoltPilot greift nicht ein.",
+       "lage": "stoerung"
+      },
+      "2063": {
+       "hersteller": "Gen. undervoltage 2",
+       "titel": "Generatorspannung zu niedrig (Grenzwert 2)",
+       "ursache": "Die Spannung des Generators lag so lange unter Grenzwert 2, wie die Steuerung einstellt, und ist nicht über die Hysterese gestiegen.",
+       "schritt": "Betreiber oder Service des Motors informieren und den Motor erst nach geklärter Ursache wieder starten. Die Schutzeinrichtungen der Anlage handeln selbst, VoltPilot greift nicht ein.",
+       "lage": "stoerung"
+      },
+      "2112": {
+       "hersteller": "Overspeed 1",
+       "titel": "Motordrehzahl zu hoch (Grenzwert 1)",
+       "ursache": "Die Drehzahl des Motors lag so lange über Grenzwert 1, wie die Steuerung einstellt, und ist nicht unter die Hysterese gefallen.",
+       "schritt": "Betreiber oder Service des Motors informieren und den Motor erst nach geklärter Ursache wieder starten. Die Schutzeinrichtungen der Anlage handeln selbst, VoltPilot greift nicht ein.",
+       "lage": "stoerung"
+      },
+      "2113": {
+       "hersteller": "Overspeed 2",
+       "titel": "Motordrehzahl zu hoch (Grenzwert 2)",
+       "ursache": "Die Drehzahl des Motors lag so lange über Grenzwert 2, wie die Steuerung einstellt, und ist nicht unter die Hysterese gefallen.",
+       "schritt": "Betreiber oder Service des Motors informieren und den Motor erst nach geklärter Ursache wieder starten. Die Schutzeinrichtungen der Anlage handeln selbst, VoltPilot greift nicht ein.",
+       "lage": "stoerung"
+      },
+      "2162": {
+       "hersteller": "Underspeed 1",
+       "titel": "Motordrehzahl zu niedrig (Grenzwert 1)",
+       "ursache": "Die Drehzahl des Motors lag unter Grenzwert 1 und ist nicht über die Hysterese gestiegen.",
+       "schritt": "Betreiber oder Service des Motors informieren und den Motor erst nach geklärter Ursache wieder starten. Die Schutzeinrichtungen der Anlage handeln selbst, VoltPilot greift nicht ein.",
+       "lage": "stoerung"
+      },
+      "2163": {
+       "hersteller": "Underspeed 2",
+       "titel": "Motordrehzahl zu niedrig (Grenzwert 2)",
+       "ursache": "Die Drehzahl des Motors lag unter Grenzwert 2 und ist nicht über die Hysterese gestiegen.",
+       "schritt": "Betreiber oder Service des Motors informieren und den Motor erst nach geklärter Ursache wieder starten. Die Schutzeinrichtungen der Anlage handeln selbst, VoltPilot greift nicht ein.",
+       "lage": "stoerung"
+      },
+      "2218": {
+       "hersteller": "Gen. overcurrent 1",
+       "titel": "Generatorstrom zu hoch (Grenzwert 1)",
+       "ursache": "Der Strom des Generators lag so lange über Grenzwert 1, wie die Steuerung einstellt, und ist nicht unter die Hysterese gefallen.",
+       "schritt": "Betreiber oder Service des Motors informieren und den Motor erst nach geklärter Ursache wieder starten. Die Schutzeinrichtungen der Anlage handeln selbst, VoltPilot greift nicht ein.",
+       "lage": "stoerung"
+      },
+      "2219": {
+       "hersteller": "Gen. overcurrent 2",
+       "titel": "Generatorstrom zu hoch (Grenzwert 2)",
+       "ursache": "Der Strom des Generators lag so lange über Grenzwert 2, wie die Steuerung einstellt, und ist nicht unter die Hysterese gefallen.",
+       "schritt": "Betreiber oder Service des Motors informieren und den Motor erst nach geklärter Ursache wieder starten. Die Schutzeinrichtungen der Anlage handeln selbst, VoltPilot greift nicht ein.",
+       "lage": "stoerung"
+      },
+      "2220": {
+       "hersteller": "Gen. overcurrent 3",
+       "titel": "Generatorstrom zu hoch (Grenzwert 3)",
+       "ursache": "Der Strom des Generators lag so lange über Grenzwert 3, wie die Steuerung einstellt, und ist nicht unter die Hysterese gefallen.",
+       "schritt": "Betreiber oder Service des Motors informieren und den Motor erst nach geklärter Ursache wieder starten. Die Schutzeinrichtungen der Anlage handeln selbst, VoltPilot greift nicht ein.",
+       "lage": "stoerung"
+      },
+      "2262": {
+       "hersteller": "Gen. rev/red. pwr.1",
+       "titel": "Rückleistung oder zu wenig Leistung am Generator (Grenzwert 1)",
+       "ursache": "Die Leistung des Generators hat Grenzwert 1 für Rückleistung oder verminderte Leistung so lange überschritten, wie die Steuerung einstellt.",
+       "schritt": "Betreiber oder Service des Motors informieren und den Motor erst nach geklärter Ursache wieder starten. Die Schutzeinrichtungen der Anlage handeln selbst, VoltPilot greift nicht ein.",
+       "lage": "stoerung"
+      },
+      "2263": {
+       "hersteller": "Gen. rev/red. pwr.2",
+       "titel": "Rückleistung oder zu wenig Leistung am Generator (Grenzwert 2)",
+       "ursache": "Die Leistung des Generators hat Grenzwert 2 für Rückleistung oder verminderte Leistung so lange überschritten, wie die Steuerung einstellt.",
+       "schritt": "Betreiber oder Service des Motors informieren und den Motor erst nach geklärter Ursache wieder starten. Die Schutzeinrichtungen der Anlage handeln selbst, VoltPilot greift nicht ein.",
+       "lage": "stoerung"
+      },
+      "2314": {
+       "hersteller": "Gen. overload IOP 1",
+       "titel": "Generator überlastet im Inselbetrieb (Grenzwert 1)",
+       "ursache": "Die Leistung des Generators lag bei offenem Netzschalter so lange über Grenzwert 1, wie die Steuerung einstellt.",
+       "schritt": "Betreiber oder Service des Motors informieren und den Motor erst nach geklärter Ursache wieder starten. Die Schutzeinrichtungen der Anlage handeln selbst, VoltPilot greift nicht ein.",
+       "lage": "stoerung"
+      },
+      "2315": {
+       "hersteller": "Gen. overload IOP 2",
+       "titel": "Generator überlastet im Inselbetrieb (Grenzwert 2)",
+       "ursache": "Die Leistung des Generators lag bei offenem Netzschalter so lange über Grenzwert 2, wie die Steuerung einstellt.",
+       "schritt": "Betreiber oder Service des Motors informieren und den Motor erst nach geklärter Ursache wieder starten. Die Schutzeinrichtungen der Anlage handeln selbst, VoltPilot greift nicht ein.",
+       "lage": "stoerung"
+      },
+      "2337": {
+       "hersteller": "Gen. PF lagging 1",
+       "titel": "Generator übererregt (Leistungsfaktor induktiv) (Grenzwert 1)",
+       "ursache": "Der Leistungsfaktor am Generator hat Grenzwert 1 zur induktiven Seite so lange überschritten, wie die Steuerung einstellt.",
+       "schritt": "Betreiber oder Service der Motorsteuerung informieren. Die Grenzwerte und ihre Wirkung stehen in der Einrichtung der Steuerung.",
+       "lage": "hinweis"
+      },
+      "2338": {
+       "hersteller": "Gen. PF lagging 2",
+       "titel": "Generator übererregt (Leistungsfaktor induktiv) (Grenzwert 2)",
+       "ursache": "Der Leistungsfaktor am Generator hat Grenzwert 2 zur induktiven Seite so lange überschritten, wie die Steuerung einstellt.",
+       "schritt": "Betreiber oder Service der Motorsteuerung informieren. Die Grenzwerte und ihre Wirkung stehen in der Einrichtung der Steuerung.",
+       "lage": "hinweis"
+      },
+      "2362": {
+       "hersteller": "Gen. overload MOP 1",
+       "titel": "Generator überlastet im Netzparallelbetrieb (Grenzwert 1)",
+       "ursache": "Die Leistung des Generators lag bei geschlossenem Generator- und Netzschalter so lange über Grenzwert 1, wie die Steuerung einstellt.",
+       "schritt": "Betreiber oder Service des Motors informieren und den Motor erst nach geklärter Ursache wieder starten. Die Schutzeinrichtungen der Anlage handeln selbst, VoltPilot greift nicht ein.",
+       "lage": "stoerung"
+      },
+      "2363": {
+       "hersteller": "Gen. overload MOP 2",
+       "titel": "Generator überlastet im Netzparallelbetrieb (Grenzwert 2)",
+       "ursache": "Die Leistung des Generators lag bei geschlossenem Generator- und Netzschalter so lange über Grenzwert 2, wie die Steuerung einstellt.",
+       "schritt": "Betreiber oder Service des Motors informieren und den Motor erst nach geklärter Ursache wieder starten. Die Schutzeinrichtungen der Anlage handeln selbst, VoltPilot greift nicht ein.",
+       "lage": "stoerung"
+      },
+      "2387": {
+       "hersteller": "Gen. PF leading 1",
+       "titel": "Generator untererregt (Leistungsfaktor kapazitiv) (Grenzwert 1)",
+       "ursache": "Der Leistungsfaktor am Generator ist so lange unter Grenzwert 1 zur kapazitiven Seite gefallen, wie die Steuerung einstellt.",
+       "schritt": "Betreiber oder Service der Motorsteuerung informieren. Die Grenzwerte und ihre Wirkung stehen in der Einrichtung der Steuerung.",
+       "lage": "hinweis"
+      },
+      "2388": {
+       "hersteller": "Gen. PF leading 2",
+       "titel": "Generator untererregt (Leistungsfaktor kapazitiv) (Grenzwert 2)",
+       "ursache": "Der Leistungsfaktor am Generator ist so lange unter Grenzwert 2 zur kapazitiven Seite gefallen, wie die Steuerung einstellt.",
+       "schritt": "Betreiber oder Service der Motorsteuerung informieren. Die Grenzwerte und ihre Wirkung stehen in der Einrichtung der Steuerung.",
+       "lage": "hinweis"
+      },
+      "2412": {
+       "hersteller": "Unbalanced load 1",
+       "titel": "Generator ungleich belastet (Grenzwert 1)",
+       "ursache": "Der Strom des Generators weicht zwischen den Phasen über Grenzwert 1 hinaus ab, so lange wie die Steuerung einstellt.",
+       "schritt": "Betreiber oder Service des Motors informieren und den Motor erst nach geklärter Ursache wieder starten. Die Schutzeinrichtungen der Anlage handeln selbst, VoltPilot greift nicht ein.",
+       "lage": "stoerung"
+      },
+      "2413": {
+       "hersteller": "Unbalanced load 2",
+       "titel": "Generator ungleich belastet (Grenzwert 2)",
+       "ursache": "Der Strom des Generators weicht zwischen den Phasen über Grenzwert 2 hinaus ab, so lange wie die Steuerung einstellt.",
+       "schritt": "Betreiber oder Service des Motors informieren und den Motor erst nach geklärter Ursache wieder starten. Die Schutzeinrichtungen der Anlage handeln selbst, VoltPilot greift nicht ein.",
+       "lage": "stoerung"
+      },
+      "2457": {
+       "hersteller": "Speed/freq. mismatch",
+       "titel": "Drehzahl und Frequenz passen nicht zusammen",
+       "ursache": "Die Drehzahl am Motor und die Frequenz am Generator weichen über den eingestellten Wert hinaus voneinander ab.",
+       "schritt": "Betreiber oder Service des Motors informieren und den Motor erst nach geklärter Ursache wieder starten. Die Schutzeinrichtungen der Anlage handeln selbst, VoltPilot greift nicht ein.",
+       "lage": "stoerung"
+      },
+      "2504": {
+       "hersteller": "Eng. stop malfunct.",
+       "titel": "Motor hat nach dem Stoppbefehl nicht angehalten",
+       "ursache": "Nach dem Stoppbefehl ist innerhalb der eingestellten Zeit noch Drehzahl erkannt worden.",
+       "schritt": "Betreiber oder Service des Motors informieren und den Motor erst nach geklärter Ursache wieder starten. Die Schutzeinrichtungen der Anlage handeln selbst, VoltPilot greift nicht ein.",
+       "lage": "stoerung"
+      },
+      "2560": {
+       "hersteller": "Maint. days exceeded",
+       "titel": "Wartung nach Tagen fällig",
+       "ursache": "Die Steuerung hat seit der letzten Wartung die eingestellte Zahl von Tagen gezählt, und die Meldung ist nicht quittiert.",
+       "schritt": "Wartung mit dem Servicepartner des Motors vereinbaren.",
+       "lage": "hinweis"
+      },
+      "2561": {
+       "hersteller": "Maint. hrs exceeded",
+       "titel": "Wartung nach Betriebsstunden fällig",
+       "ursache": "Der Motor hat seit der letzten Wartung die eingestellte Zahl von Betriebsstunden erreicht, und die Meldung ist nicht quittiert.",
+       "schritt": "Wartung mit dem Servicepartner des Motors vereinbaren.",
+       "lage": "hinweis"
+      },
+      "2603": {
+       "hersteller": "GCB fail to close",
+       "titel": "Generatorschalter schließt nicht",
+       "ursache": "Die Steuerung hat den Generatorschalter so oft zu schließen versucht, wie eingestellt, ohne Erfolg.",
+       "schritt": "Betreiber oder Service des Motors informieren und den Motor erst nach geklärter Ursache wieder starten. Die Schutzeinrichtungen der Anlage handeln selbst, VoltPilot greift nicht ein.",
+       "lage": "stoerung"
+      },
+      "2604": {
+       "hersteller": "GCB fail to open",
+       "titel": "Generatorschalter öffnet nicht",
+       "ursache": "Die Steuerung bekommt noch die Rückmeldung 'Generatorschalter geschlossen', obwohl die Zeit zum Öffnen abgelaufen ist.",
+       "schritt": "Betreiber oder Service des Motors informieren und den Motor erst nach geklärter Ursache wieder starten. Die Schutzeinrichtungen der Anlage handeln selbst, VoltPilot greift nicht ein.",
+       "lage": "stoerung"
+      },
+      "2623": {
+       "hersteller": "MCB fail to close",
+       "titel": "Netzschalter schließt nicht",
+       "ursache": "Die Steuerung hat den Netzschalter so oft zu schließen versucht, wie eingestellt, ohne Erfolg.",
+       "schritt": "Betreiber oder Service des Motors informieren und den Motor erst nach geklärter Ursache wieder starten. Die Schutzeinrichtungen der Anlage handeln selbst, VoltPilot greift nicht ein.",
+       "lage": "stoerung"
+      },
+      "2624": {
+       "hersteller": "MCB fail to open",
+       "titel": "Netzschalter öffnet nicht",
+       "ursache": "Die Steuerung bekommt noch die Rückmeldung 'Netzschalter geschlossen', obwohl die Zeit zum Öffnen abgelaufen ist.",
+       "schritt": "Betreiber oder Service des Motors informieren und den Motor erst nach geklärter Ursache wieder starten. Die Schutzeinrichtungen der Anlage handeln selbst, VoltPilot greift nicht ein.",
+       "lage": "stoerung"
+      },
+      "2652": {
+       "hersteller": "Unintended stop",
+       "titel": "Motor ist ungewollt stehen geblieben",
+       "ursache": "Die Steuerung erwartet einen laufenden Motor, hat aber einen plötzlichen Abfall der Zünddrehzahl erkannt.",
+       "schritt": "Betreiber oder Service des Motors informieren und den Motor erst nach geklärter Ursache wieder starten. Die Schutzeinrichtungen der Anlage handeln selbst, VoltPilot greift nicht ein.",
+       "lage": "stoerung"
+      },
+      "2664": {
+       "hersteller": "Operat. range failed",
+       "titel": "Messwerte außerhalb des Betriebsbereichs",
+       "ursache": "Nach dem Überschreiten der Zünddrehzahl liegen Werte von Generator oder Netz nicht im eingestellten Betriebsbereich. Im Leerlauf meldet die Steuerung das nicht.",
+       "schritt": "Betreiber oder Service des Motors informieren und den Motor erst nach geklärter Ursache wieder starten. Die Schutzeinrichtungen der Anlage handeln selbst, VoltPilot greift nicht ein.",
+       "lage": "stoerung"
+      },
+      "2862": {
+       "hersteller": "Mains overfreq. 1",
+       "titel": "Netzfrequenz zu hoch (Grenzwert 1)",
+       "ursache": "Die Netzfrequenz lag so lange über Grenzwert 1, wie die Steuerung einstellt. Grenzwert 2 löst außerdem die Netzentkopplung aus.",
+       "schritt": "Netzbetreiber-Seite und Netzschutz der Anlage prüfen lassen; die Motorsteuerung trennt das BHKW vom Netz, wenn der Netzschutz auslöst. Betreiber oder Service informieren.",
+       "lage": "stoerung"
+      },
+      "2863": {
+       "hersteller": "Mains overfreq. 2",
+       "titel": "Netzfrequenz zu hoch (Grenzwert 2)",
+       "ursache": "Die Netzfrequenz lag so lange über Grenzwert 2, wie die Steuerung einstellt. Grenzwert 2 löst außerdem die Netzentkopplung aus.",
+       "schritt": "Netzbetreiber-Seite und Netzschutz der Anlage prüfen lassen; die Motorsteuerung trennt das BHKW vom Netz, wenn der Netzschutz auslöst. Betreiber oder Service informieren.",
+       "lage": "stoerung"
+      },
+      "2912": {
+       "hersteller": "Mains underfreq. 1",
+       "titel": "Netzfrequenz zu niedrig (Grenzwert 1)",
+       "ursache": "Die Netzfrequenz lag so lange unter Grenzwert 1, wie die Steuerung einstellt. Grenzwert 2 löst außerdem die Netzentkopplung aus.",
+       "schritt": "Netzbetreiber-Seite und Netzschutz der Anlage prüfen lassen; die Motorsteuerung trennt das BHKW vom Netz, wenn der Netzschutz auslöst. Betreiber oder Service informieren.",
+       "lage": "stoerung"
+      },
+      "2913": {
+       "hersteller": "Mains underfreq. 2",
+       "titel": "Netzfrequenz zu niedrig (Grenzwert 2)",
+       "ursache": "Die Netzfrequenz lag so lange unter Grenzwert 2, wie die Steuerung einstellt. Grenzwert 2 löst außerdem die Netzentkopplung aus.",
+       "schritt": "Netzbetreiber-Seite und Netzschutz der Anlage prüfen lassen; die Motorsteuerung trennt das BHKW vom Netz, wenn der Netzschutz auslöst. Betreiber oder Service informieren.",
+       "lage": "stoerung"
+      },
+      "2924": {
+       "hersteller": "Gen act.pwr mismatch",
+       "titel": "Generatorleistung weicht vom Sollwert ab",
+       "ursache": "Die Leistung des Generators weicht so lange vom Leistungssollwert ab, wie die Steuerung einstellt.",
+       "schritt": "Betreiber oder Service der Motorsteuerung informieren. Die Grenzwerte und ihre Wirkung stehen in der Einrichtung der Steuerung.",
+       "lage": "hinweis"
+      },
+      "2934": {
+       "hersteller": "Mns act.pwr mismatch",
+       "titel": "Netzbezug oder Einspeisung weicht vom Sollwert ab",
+       "ursache": "Der Austausch mit dem Netz weicht so lange vom Sollwert ab, wie die Steuerung einstellt.",
+       "schritt": "Betreiber oder Service der Motorsteuerung informieren. Die Grenzwerte und ihre Wirkung stehen in der Einrichtung der Steuerung.",
+       "lage": "hinweis"
+      },
+      "2944": {
+       "hersteller": "Ph.rotation mismatch",
+       "titel": "Drehfeld von Generator, Sammelschiene und Netz passt nicht",
+       "ursache": "Generator, Sammelschiene und Netz haben unterschiedliche Drehfelder; das Schließen eines Schalters ist gesperrt.",
+       "schritt": "Betreiber oder Service des Motors informieren und den Motor erst nach geklärter Ursache wieder starten. Die Schutzeinrichtungen der Anlage handeln selbst, VoltPilot greift nicht ein.",
+       "lage": "stoerung"
+      },
+      "2962": {
+       "hersteller": "Mains overvoltage 1",
+       "titel": "Netzspannung zu hoch (Grenzwert 1)",
+       "ursache": "Die Netzspannung lag so lange über Grenzwert 1, wie die Steuerung einstellt. Grenzwert 2 löst außerdem die Netzentkopplung aus.",
+       "schritt": "Netzbetreiber-Seite und Netzschutz der Anlage prüfen lassen; die Motorsteuerung trennt das BHKW vom Netz, wenn der Netzschutz auslöst. Betreiber oder Service informieren.",
+       "lage": "stoerung"
+      },
+      "2963": {
+       "hersteller": "Mains overvoltage 2",
+       "titel": "Netzspannung zu hoch (Grenzwert 2)",
+       "ursache": "Die Netzspannung lag so lange über Grenzwert 2, wie die Steuerung einstellt. Grenzwert 2 löst außerdem die Netzentkopplung aus.",
+       "schritt": "Netzbetreiber-Seite und Netzschutz der Anlage prüfen lassen; die Motorsteuerung trennt das BHKW vom Netz, wenn der Netzschutz auslöst. Betreiber oder Service informieren.",
+       "lage": "stoerung"
+      },
+      "2985": {
+       "hersteller": "Mains PF lagging 1",
+       "titel": "Netz übererregt (Leistungsfaktor induktiv) (Grenzwert 1)",
+       "ursache": "Der Leistungsfaktor am Netzübergabepunkt hat Grenzwert 1 zur induktiven Seite so lange überschritten, wie die Steuerung einstellt.",
+       "schritt": "Betreiber oder Service der Motorsteuerung informieren. Die Grenzwerte und ihre Wirkung stehen in der Einrichtung der Steuerung.",
+       "lage": "hinweis"
+      },
+      "2986": {
+       "hersteller": "Mains PF lagging 2",
+       "titel": "Netz übererregt (Leistungsfaktor induktiv) (Grenzwert 2)",
+       "ursache": "Der Leistungsfaktor am Netzübergabepunkt hat Grenzwert 2 zur induktiven Seite so lange überschritten, wie die Steuerung einstellt.",
+       "schritt": "Betreiber oder Service der Motorsteuerung informieren. Die Grenzwerte und ihre Wirkung stehen in der Einrichtung der Steuerung.",
+       "lage": "hinweis"
+      },
+      "3012": {
+       "hersteller": "Mains undervoltage 1",
+       "titel": "Netzspannung zu niedrig (Grenzwert 1)",
+       "ursache": "Die Netzspannung lag so lange unter Grenzwert 1, wie die Steuerung einstellt. Grenzwert 2 löst außerdem die Netzentkopplung aus.",
+       "schritt": "Netzbetreiber-Seite und Netzschutz der Anlage prüfen lassen; die Motorsteuerung trennt das BHKW vom Netz, wenn der Netzschutz auslöst. Betreiber oder Service informieren.",
+       "lage": "stoerung"
+      },
+      "3013": {
+       "hersteller": "Mains undervoltage 2",
+       "titel": "Netzspannung zu niedrig (Grenzwert 2)",
+       "ursache": "Die Netzspannung lag so lange unter Grenzwert 2, wie die Steuerung einstellt. Grenzwert 2 löst außerdem die Netzentkopplung aus.",
+       "schritt": "Netzbetreiber-Seite und Netzschutz der Anlage prüfen lassen; die Motorsteuerung trennt das BHKW vom Netz, wenn der Netzschutz auslöst. Betreiber oder Service informieren.",
+       "lage": "stoerung"
+      },
+      "3035": {
+       "hersteller": "Mains PF leading 1",
+       "titel": "Netz untererregt (Leistungsfaktor kapazitiv) (Grenzwert 1)",
+       "ursache": "Der Leistungsfaktor am Netzübergabepunkt ist so lange unter Grenzwert 1 zur kapazitiven Seite gefallen, wie die Steuerung einstellt.",
+       "schritt": "Betreiber oder Service der Motorsteuerung informieren. Die Grenzwerte und ihre Wirkung stehen in der Einrichtung der Steuerung.",
+       "lage": "hinweis"
+      },
+      "3036": {
+       "hersteller": "Mains PF leading 2",
+       "titel": "Netz untererregt (Leistungsfaktor kapazitiv) (Grenzwert 2)",
+       "ursache": "Der Leistungsfaktor am Netzübergabepunkt ist so lange unter Grenzwert 2 zur kapazitiven Seite gefallen, wie die Steuerung einstellt.",
+       "schritt": "Betreiber oder Service der Motorsteuerung informieren. Die Grenzwerte und ihre Wirkung stehen in der Einrichtung der Steuerung.",
+       "lage": "hinweis"
+      },
+      "3057": {
+       "hersteller": "Mains phase shift",
+       "titel": "Netzphasensprung",
+       "ursache": "Am Netz ist ein Phasensprung über dem eingestellten Wert aufgetreten. Das löst die Netzentkopplung aus.",
+       "schritt": "Netzbetreiber-Seite und Netzschutz der Anlage prüfen lassen; die Motorsteuerung trennt das BHKW vom Netz, wenn der Netzschutz auslöst. Betreiber oder Service informieren.",
+       "lage": "stoerung"
+      },
+      "3064": {
+       "hersteller": "GCB syn. timeout",
+       "titel": "Synchronisierung des Generatorschalters zu langsam",
+       "ursache": "Die Steuerung hat den Generatorschalter nicht innerhalb der eingestellten Zeit synchronisiert.",
+       "schritt": "Betreiber oder Service des Motors informieren und den Motor erst nach geklärter Ursache wieder starten. Die Schutzeinrichtungen der Anlage handeln selbst, VoltPilot greift nicht ein.",
+       "lage": "stoerung"
+      },
+      "3074": {
+       "hersteller": "MCB syn. timeout",
+       "titel": "Synchronisierung des Netzschalters zu langsam",
+       "ursache": "Die Steuerung hat den Netzschalter nicht innerhalb der eingestellten Zeit synchronisiert.",
+       "schritt": "Betreiber oder Service des Motors informieren und den Motor erst nach geklärter Ursache wieder starten. Die Schutzeinrichtungen der Anlage handeln selbst, VoltPilot greift nicht ein.",
+       "lage": "stoerung"
+      },
+      "3114": {
+       "hersteller": "Mains decoupling",
+       "titel": "Netzentkopplung ausgelöst",
+       "ursache": "Mindestens eine Überwachung, die für die Netzentkopplung zählt, hat ausgelöst.",
+       "schritt": "Netzbetreiber-Seite und Netzschutz der Anlage prüfen lassen; die Motorsteuerung trennt das BHKW vom Netz, wenn der Netzschutz auslöst. Betreiber oder Service informieren.",
+       "lage": "stoerung"
+      },
+      "3124": {
+       "hersteller": "Gen unloading fault",
+       "titel": "Generator entlastet sich nicht",
+       "ursache": "Die Steuerung hat die Leistung des Generators nicht innerhalb der eingestellten Zeit unter die Entlastungsgrenze gebracht.",
+       "schritt": "Betreiber oder Service des Motors informieren und den Motor erst nach geklärter Ursache wieder starten. Die Schutzeinrichtungen der Anlage handeln selbst, VoltPilot greift nicht ein.",
+       "lage": "stoerung"
+      },
+      "3217": {
+       "hersteller": "Mains import power 1",
+       "titel": "Netzbezug außerhalb der Grenze (Grenzwert 1)",
+       "ursache": "Der Netzbezug hat Grenzwert 1 so lange über- oder unterschritten, wie die Steuerung einstellt.",
+       "schritt": "Betreiber oder Service der Motorsteuerung informieren. Die Grenzwerte und ihre Wirkung stehen in der Einrichtung der Steuerung.",
+       "lage": "hinweis"
+      },
+      "3218": {
+       "hersteller": "Mains import power 2",
+       "titel": "Netzbezug außerhalb der Grenze (Grenzwert 2)",
+       "ursache": "Der Netzbezug hat Grenzwert 2 so lange über- oder unterschritten, wie die Steuerung einstellt.",
+       "schritt": "Betreiber oder Service der Motorsteuerung informieren. Die Grenzwerte und ihre Wirkung stehen in der Einrichtung der Steuerung.",
+       "lage": "hinweis"
+      },
+      "3241": {
+       "hersteller": "Mains export power 1",
+       "titel": "Netzeinspeisung außerhalb der Grenze (Grenzwert 1)",
+       "ursache": "Die Netzeinspeisung hat Grenzwert 1 so lange über- oder unterschritten, wie die Steuerung einstellt.",
+       "schritt": "Betreiber oder Service der Motorsteuerung informieren. Die Grenzwerte und ihre Wirkung stehen in der Einrichtung der Steuerung.",
+       "lage": "hinweis"
+      },
+      "3242": {
+       "hersteller": "Mains export power 2",
+       "titel": "Netzeinspeisung außerhalb der Grenze (Grenzwert 2)",
+       "ursache": "Die Netzeinspeisung hat Grenzwert 2 so lange über- oder unterschritten, wie die Steuerung einstellt.",
+       "schritt": "Betreiber oder Service der Motorsteuerung informieren. Die Grenzwerte und ihre Wirkung stehen in der Einrichtung der Steuerung.",
+       "lage": "hinweis"
+      },
+      "3263": {
+       "hersteller": "Ground fault 1",
+       "titel": "Erdstrom am Generator zu hoch (Grenzwert 1)",
+       "ursache": "Der gemessene oder berechnete Erdstrom des Generators lag so lange über Grenzwert 1, wie die Steuerung einstellt.",
+       "schritt": "Betreiber oder Service des Motors informieren und den Motor erst nach geklärter Ursache wieder starten. Die Schutzeinrichtungen der Anlage handeln selbst, VoltPilot greift nicht ein.",
+       "lage": "stoerung"
+      },
+      "3264": {
+       "hersteller": "Ground fault 2",
+       "titel": "Erdstrom am Generator zu hoch (Grenzwert 2)",
+       "ursache": "Der gemessene oder berechnete Erdstrom des Generators lag so lange über Grenzwert 2, wie die Steuerung einstellt.",
+       "schritt": "Betreiber oder Service des Motors informieren und den Motor erst nach geklärter Ursache wieder starten. Die Schutzeinrichtungen der Anlage handeln selbst, VoltPilot greift nicht ein.",
+       "lage": "stoerung"
+      },
+      "3325": {
+       "hersteller": "Start fail",
+       "titel": "Motor startet nicht",
+       "ursache": "Der Motor ist nach der eingestellten Zahl von Startversuchen nicht angesprungen. Je nach Einstellung folgt kein weiterer Versuch, bis die Meldung quittiert ist.",
+       "schritt": "Betreiber oder Service des Motors informieren und den Motor erst nach geklärter Ursache wieder starten. Die Schutzeinrichtungen der Anlage handeln selbst, VoltPilot greift nicht ein.",
+       "lage": "stoerung"
+      },
+      "3907": {
+       "hersteller": "Gen. volt. asymmetry",
+       "titel": "Generatorspannung ungleich auf den Phasen",
+       "ursache": "Die Spannungen zwischen den Phasen des Generators weichen stärker voneinander ab als eingestellt.",
+       "schritt": "Betreiber oder Service des Motors informieren und den Motor erst nach geklärter Ursache wieder starten. Die Schutzeinrichtungen der Anlage handeln selbst, VoltPilot greift nicht ein.",
+       "lage": "stoerung"
+      },
+      "3955": {
+       "hersteller": "Gen.ph.rot. mismatch",
+       "titel": "Drehfeld des Generators falsch",
+       "ursache": "Das Drehfeld des Generators passt nicht zur eingestellten Richtung.",
+       "schritt": "Betreiber oder Service des Motors informieren und den Motor erst nach geklärter Ursache wieder starten. Die Schutzeinrichtungen der Anlage handeln selbst, VoltPilot greift nicht ein.",
+       "lage": "stoerung"
+      },
+      "3975": {
+       "hersteller": "Mns.ph.rot. mismatch",
+       "titel": "Drehfeld des Netzes falsch",
+       "ursache": "Das Drehfeld des Netzes passt nicht zur eingestellten Richtung.",
+       "schritt": "Netzbetreiber-Seite und Netzschutz der Anlage prüfen lassen; die Motorsteuerung trennt das BHKW vom Netz, wenn der Netzschutz auslöst. Betreiber oder Service informieren.",
+       "lage": "stoerung"
+      },
+      "4038": {
+       "hersteller": "Inv. time overcurr.",
+       "titel": "Generatorstrom zu hoch (Zeit nach Kennlinie)",
+       "ursache": "Die Stromüberwachung mit stromabhängiger Auslösezeit hat ausgelöst: je höher der Strom, desto schneller.",
+       "schritt": "Betreiber oder Service des Motors informieren und den Motor erst nach geklärter Ursache wieder starten. Die Schutzeinrichtungen der Anlage handeln selbst, VoltPilot greift nicht ein.",
+       "lage": "stoerung"
+      },
+      "4056": {
+       "hersteller": "Charge alt. low volt",
+       "titel": "Ladegenerator hat zu niedrige Spannung",
+       "ursache": "Die Spannung des Ladegenerators ist so lange unter die kritische Grenze gefallen, wie die Steuerung einstellt (9 V bei 12-V-Systemen, 20 V bei 24-V-Systemen).",
+       "schritt": "Betreiber oder Service der Motorsteuerung informieren. Die Grenzwerte und ihre Wirkung stehen in der Einrichtung der Steuerung.",
+       "lage": "stoerung"
+      },
+      "4064": {
+       "hersteller": "Missing members",
+       "titel": "Zu wenige Anlagen im Lastverbund",
+       "ursache": "Die Steuerung findet weniger Anlagen für die Lastverteilung, als eingestellt sind.",
+       "schritt": "Betreiber oder Service der Motorsteuerung informieren. Die Grenzwerte und ihre Wirkung stehen in der Einrichtung der Steuerung.",
+       "lage": "hinweis"
+      },
+      "4073": {
+       "hersteller": "Parameter alignment",
+       "titel": "Einstellungen im Lastverbund weichen ab",
+       "ursache": "Nicht alle Einstellungen des Lastverbunds sind bei allen Teilnehmern gleich.",
+       "schritt": "Betreiber oder Service der Motorsteuerung informieren. Die Grenzwerte und ihre Wirkung stehen in der Einrichtung der Steuerung.",
+       "lage": "hinweis"
+      },
+      "10005": {
+       "hersteller": "Bat. undervoltage 1",
+       "titel": "Batteriespannung der Steuerung zu niedrig (Grenzwert 1)",
+       "ursache": "Die Batteriespannung lag so lange unter Grenzwert 1, wie die Steuerung einstellt.",
+       "schritt": "Betreiber oder Service der Motorsteuerung informieren. Die Grenzwerte und ihre Wirkung stehen in der Einrichtung der Steuerung.",
+       "lage": "stoerung"
+      },
+      "10006": {
+       "hersteller": "Bat. undervoltage 2",
+       "titel": "Batteriespannung der Steuerung zu niedrig (Grenzwert 2)",
+       "ursache": "Die Batteriespannung lag so lange unter Grenzwert 2, wie die Steuerung einstellt.",
+       "schritt": "Betreiber oder Service der Motorsteuerung informieren. Die Grenzwerte und ihre Wirkung stehen in der Einrichtung der Steuerung.",
+       "lage": "stoerung"
+      },
+      "10007": {
+       "hersteller": "Bat. overvoltage 1",
+       "titel": "Batteriespannung der Steuerung zu hoch (Grenzwert 1)",
+       "ursache": "Die Batteriespannung lag so lange über Grenzwert 1, wie die Steuerung einstellt.",
+       "schritt": "Betreiber oder Service der Motorsteuerung informieren. Die Grenzwerte und ihre Wirkung stehen in der Einrichtung der Steuerung.",
+       "lage": "stoerung"
+      },
+      "10008": {
+       "hersteller": "Bat. overvoltage 2",
+       "titel": "Batteriespannung der Steuerung zu hoch (Grenzwert 2)",
+       "ursache": "Die Batteriespannung lag so lange über Grenzwert 2, wie die Steuerung einstellt.",
+       "schritt": "Betreiber oder Service der Motorsteuerung informieren. Die Grenzwerte und ihre Wirkung stehen in der Einrichtung der Steuerung.",
+       "lage": "stoerung"
+      },
+      "10014": {
+       "hersteller": "Analog input 1, wire break",
+       "titel": "Analogeingang 1: Drahtbruch",
+       "ursache": "Die Steuerung hat beim Messen des Analogeingangs einen Drahtbruch erkannt. Der Text darf in der Einrichtung frei vergeben sein.",
+       "schritt": "Fühler und Leitung prüfen lassen. Welche Überwachung daran hängt, legt die Einrichtung der Motorsteuerung fest; der Text darf dort frei vergeben sein. Betreiber oder Service fragen, was dieser Eingang überwacht.",
+       "lage": "stoerung"
+      },
+      "10015": {
+       "hersteller": "Analog input 2, wire break",
+       "titel": "Analogeingang 2: Drahtbruch",
+       "ursache": "Die Steuerung hat beim Messen des Analogeingangs einen Drahtbruch erkannt. Der Text darf in der Einrichtung frei vergeben sein.",
+       "schritt": "Fühler und Leitung prüfen lassen. Welche Überwachung daran hängt, legt die Einrichtung der Motorsteuerung fest; der Text darf dort frei vergeben sein. Betreiber oder Service fragen, was dieser Eingang überwacht.",
+       "lage": "stoerung"
+      },
+      "10017": {
+       "hersteller": "CAN fault J1939",
+       "titel": "Verbindung zum Motorsteuergerät (CAN J1939) unterbrochen",
+       "ursache": "Innerhalb der eingestellten Zeit kommen auf dem CAN-Bus zum Motorsteuergerät keine Daten an.",
+       "schritt": "Betreiber oder Service der Motorsteuerung informieren. Die Grenzwerte und ihre Wirkung stehen in der Einrichtung der Steuerung.",
+       "lage": "stoerung"
+      },
+      "10018": {
+       "hersteller": "Flexible limit 1",
+       "titel": "Frei einstellbare Grenze 1 hat angesprochen",
+       "ursache": "Der überwachte Wert hat die frei einstellbare Grenze so lange über- oder unterschritten, wie die Steuerung einstellt, und ist nicht über die Hysterese zurückgekehrt.",
+       "schritt": "Welche Überwachung daran hängt, legt die Einrichtung der Motorsteuerung fest; der Text darf dort frei vergeben sein. Betreiber oder Service fragen, was dieser Eingang überwacht.",
+       "lage": "stoerung"
+      },
+      "10019": {
+       "hersteller": "Flexible limit 2",
+       "titel": "Frei einstellbare Grenze 2 hat angesprochen",
+       "ursache": "Der überwachte Wert hat die frei einstellbare Grenze so lange über- oder unterschritten, wie die Steuerung einstellt, und ist nicht über die Hysterese zurückgekehrt.",
+       "schritt": "Welche Überwachung daran hängt, legt die Einrichtung der Motorsteuerung fest; der Text darf dort frei vergeben sein. Betreiber oder Service fragen, was dieser Eingang überwacht.",
+       "lage": "stoerung"
+      },
+      "10020": {
+       "hersteller": "Flexible limit 3",
+       "titel": "Frei einstellbare Grenze 3 hat angesprochen",
+       "ursache": "Der überwachte Wert hat die frei einstellbare Grenze so lange über- oder unterschritten, wie die Steuerung einstellt, und ist nicht über die Hysterese zurückgekehrt.",
+       "schritt": "Welche Überwachung daran hängt, legt die Einrichtung der Motorsteuerung fest; der Text darf dort frei vergeben sein. Betreiber oder Service fragen, was dieser Eingang überwacht.",
+       "lage": "stoerung"
+      },
+      "10021": {
+       "hersteller": "Flexible limit 4",
+       "titel": "Frei einstellbare Grenze 4 hat angesprochen",
+       "ursache": "Der überwachte Wert hat die frei einstellbare Grenze so lange über- oder unterschritten, wie die Steuerung einstellt, und ist nicht über die Hysterese zurückgekehrt.",
+       "schritt": "Welche Überwachung daran hängt, legt die Einrichtung der Motorsteuerung fest; der Text darf dort frei vergeben sein. Betreiber oder Service fragen, was dieser Eingang überwacht.",
+       "lage": "stoerung"
+      },
+      "10022": {
+       "hersteller": "Flexible limit 5",
+       "titel": "Frei einstellbare Grenze 5 hat angesprochen",
+       "ursache": "Der überwachte Wert hat die frei einstellbare Grenze so lange über- oder unterschritten, wie die Steuerung einstellt, und ist nicht über die Hysterese zurückgekehrt.",
+       "schritt": "Welche Überwachung daran hängt, legt die Einrichtung der Motorsteuerung fest; der Text darf dort frei vergeben sein. Betreiber oder Service fragen, was dieser Eingang überwacht.",
+       "lage": "stoerung"
+      },
+      "10023": {
+       "hersteller": "Flexible limit 6",
+       "titel": "Frei einstellbare Grenze 6 hat angesprochen",
+       "ursache": "Der überwachte Wert hat die frei einstellbare Grenze so lange über- oder unterschritten, wie die Steuerung einstellt, und ist nicht über die Hysterese zurückgekehrt.",
+       "schritt": "Welche Überwachung daran hängt, legt die Einrichtung der Motorsteuerung fest; der Text darf dort frei vergeben sein. Betreiber oder Service fragen, was dieser Eingang überwacht.",
+       "lage": "stoerung"
+      },
+      "10024": {
+       "hersteller": "Flexible limit 7",
+       "titel": "Frei einstellbare Grenze 7 hat angesprochen",
+       "ursache": "Der überwachte Wert hat die frei einstellbare Grenze so lange über- oder unterschritten, wie die Steuerung einstellt, und ist nicht über die Hysterese zurückgekehrt.",
+       "schritt": "Welche Überwachung daran hängt, legt die Einrichtung der Motorsteuerung fest; der Text darf dort frei vergeben sein. Betreiber oder Service fragen, was dieser Eingang überwacht.",
+       "lage": "stoerung"
+      },
+      "10025": {
+       "hersteller": "Flexible limit 8",
+       "titel": "Frei einstellbare Grenze 8 hat angesprochen",
+       "ursache": "Der überwachte Wert hat die frei einstellbare Grenze so lange über- oder unterschritten, wie die Steuerung einstellt, und ist nicht über die Hysterese zurückgekehrt.",
+       "schritt": "Welche Überwachung daran hängt, legt die Einrichtung der Motorsteuerung fest; der Text darf dort frei vergeben sein. Betreiber oder Service fragen, was dieser Eingang überwacht.",
+       "lage": "stoerung"
+      },
+      "10026": {
+       "hersteller": "Flexible limit 9",
+       "titel": "Frei einstellbare Grenze 9 hat angesprochen",
+       "ursache": "Der überwachte Wert hat die frei einstellbare Grenze so lange über- oder unterschritten, wie die Steuerung einstellt, und ist nicht über die Hysterese zurückgekehrt.",
+       "schritt": "Welche Überwachung daran hängt, legt die Einrichtung der Motorsteuerung fest; der Text darf dort frei vergeben sein. Betreiber oder Service fragen, was dieser Eingang überwacht.",
+       "lage": "stoerung"
+      },
+      "10027": {
+       "hersteller": "Flexible limit 10",
+       "titel": "Frei einstellbare Grenze 10 hat angesprochen",
+       "ursache": "Der überwachte Wert hat die frei einstellbare Grenze so lange über- oder unterschritten, wie die Steuerung einstellt, und ist nicht über die Hysterese zurückgekehrt.",
+       "schritt": "Welche Überwachung daran hängt, legt die Einrichtung der Motorsteuerung fest; der Text darf dort frei vergeben sein. Betreiber oder Service fragen, was dieser Eingang überwacht.",
+       "lage": "stoerung"
+      },
+      "10028": {
+       "hersteller": "Flexible limit 11",
+       "titel": "Frei einstellbare Grenze 11 hat angesprochen",
+       "ursache": "Der überwachte Wert hat die frei einstellbare Grenze so lange über- oder unterschritten, wie die Steuerung einstellt, und ist nicht über die Hysterese zurückgekehrt.",
+       "schritt": "Welche Überwachung daran hängt, legt die Einrichtung der Motorsteuerung fest; der Text darf dort frei vergeben sein. Betreiber oder Service fragen, was dieser Eingang überwacht.",
+       "lage": "stoerung"
+      },
+      "10029": {
+       "hersteller": "Flexible limit 12",
+       "titel": "Frei einstellbare Grenze 12 hat angesprochen",
+       "ursache": "Der überwachte Wert hat die frei einstellbare Grenze so lange über- oder unterschritten, wie die Steuerung einstellt, und ist nicht über die Hysterese zurückgekehrt.",
+       "schritt": "Welche Überwachung daran hängt, legt die Einrichtung der Motorsteuerung fest; der Text darf dort frei vergeben sein. Betreiber oder Service fragen, was dieser Eingang überwacht.",
+       "lage": "stoerung"
+      },
+      "10030": {
+       "hersteller": "Flexible limit 13",
+       "titel": "Frei einstellbare Grenze 13 hat angesprochen",
+       "ursache": "Der überwachte Wert hat die frei einstellbare Grenze so lange über- oder unterschritten, wie die Steuerung einstellt, und ist nicht über die Hysterese zurückgekehrt.",
+       "schritt": "Welche Überwachung daran hängt, legt die Einrichtung der Motorsteuerung fest; der Text darf dort frei vergeben sein. Betreiber oder Service fragen, was dieser Eingang überwacht.",
+       "lage": "stoerung"
+      },
+      "10031": {
+       "hersteller": "Flexible limit 14",
+       "titel": "Frei einstellbare Grenze 14 hat angesprochen",
+       "ursache": "Der überwachte Wert hat die frei einstellbare Grenze so lange über- oder unterschritten, wie die Steuerung einstellt, und ist nicht über die Hysterese zurückgekehrt.",
+       "schritt": "Welche Überwachung daran hängt, legt die Einrichtung der Motorsteuerung fest; der Text darf dort frei vergeben sein. Betreiber oder Service fragen, was dieser Eingang überwacht.",
+       "lage": "stoerung"
+      },
+      "10032": {
+       "hersteller": "Flexible limit 15",
+       "titel": "Frei einstellbare Grenze 15 hat angesprochen",
+       "ursache": "Der überwachte Wert hat die frei einstellbare Grenze so lange über- oder unterschritten, wie die Steuerung einstellt, und ist nicht über die Hysterese zurückgekehrt.",
+       "schritt": "Welche Überwachung daran hängt, legt die Einrichtung der Motorsteuerung fest; der Text darf dort frei vergeben sein. Betreiber oder Service fragen, was dieser Eingang überwacht.",
+       "lage": "stoerung"
+      },
+      "10033": {
+       "hersteller": "Flexible limit 16",
+       "titel": "Frei einstellbare Grenze 16 hat angesprochen",
+       "ursache": "Der überwachte Wert hat die frei einstellbare Grenze so lange über- oder unterschritten, wie die Steuerung einstellt, und ist nicht über die Hysterese zurückgekehrt.",
+       "schritt": "Welche Überwachung daran hängt, legt die Einrichtung der Motorsteuerung fest; der Text darf dort frei vergeben sein. Betreiber oder Service fragen, was dieser Eingang überwacht.",
+       "lage": "stoerung"
+      },
+      "10034": {
+       "hersteller": "Flexible limit 17",
+       "titel": "Frei einstellbare Grenze 17 hat angesprochen",
+       "ursache": "Der überwachte Wert hat die frei einstellbare Grenze so lange über- oder unterschritten, wie die Steuerung einstellt, und ist nicht über die Hysterese zurückgekehrt.",
+       "schritt": "Welche Überwachung daran hängt, legt die Einrichtung der Motorsteuerung fest; der Text darf dort frei vergeben sein. Betreiber oder Service fragen, was dieser Eingang überwacht.",
+       "lage": "stoerung"
+      },
+      "10035": {
+       "hersteller": "Flexible limit 18",
+       "titel": "Frei einstellbare Grenze 18 hat angesprochen",
+       "ursache": "Der überwachte Wert hat die frei einstellbare Grenze so lange über- oder unterschritten, wie die Steuerung einstellt, und ist nicht über die Hysterese zurückgekehrt.",
+       "schritt": "Welche Überwachung daran hängt, legt die Einrichtung der Motorsteuerung fest; der Text darf dort frei vergeben sein. Betreiber oder Service fragen, was dieser Eingang überwacht.",
+       "lage": "stoerung"
+      },
+      "10036": {
+       "hersteller": "Flexible limit 19",
+       "titel": "Frei einstellbare Grenze 19 hat angesprochen",
+       "ursache": "Der überwachte Wert hat die frei einstellbare Grenze so lange über- oder unterschritten, wie die Steuerung einstellt, und ist nicht über die Hysterese zurückgekehrt.",
+       "schritt": "Welche Überwachung daran hängt, legt die Einrichtung der Motorsteuerung fest; der Text darf dort frei vergeben sein. Betreiber oder Service fragen, was dieser Eingang überwacht.",
+       "lage": "stoerung"
+      },
+      "10037": {
+       "hersteller": "Flexible limit 20",
+       "titel": "Frei einstellbare Grenze 20 hat angesprochen",
+       "ursache": "Der überwachte Wert hat die frei einstellbare Grenze so lange über- oder unterschritten, wie die Steuerung einstellt, und ist nicht über die Hysterese zurückgekehrt.",
+       "schritt": "Welche Überwachung daran hängt, legt die Einrichtung der Motorsteuerung fest; der Text darf dort frei vergeben sein. Betreiber oder Service fragen, was dieser Eingang überwacht.",
+       "lage": "stoerung"
+      },
+      "10038": {
+       "hersteller": "Flexible limit 21",
+       "titel": "Frei einstellbare Grenze 21 hat angesprochen",
+       "ursache": "Der überwachte Wert hat die frei einstellbare Grenze so lange über- oder unterschritten, wie die Steuerung einstellt, und ist nicht über die Hysterese zurückgekehrt.",
+       "schritt": "Welche Überwachung daran hängt, legt die Einrichtung der Motorsteuerung fest; der Text darf dort frei vergeben sein. Betreiber oder Service fragen, was dieser Eingang überwacht.",
+       "lage": "stoerung"
+      },
+      "10039": {
+       "hersteller": "Flexible limit 22",
+       "titel": "Frei einstellbare Grenze 22 hat angesprochen",
+       "ursache": "Der überwachte Wert hat die frei einstellbare Grenze so lange über- oder unterschritten, wie die Steuerung einstellt, und ist nicht über die Hysterese zurückgekehrt.",
+       "schritt": "Welche Überwachung daran hängt, legt die Einrichtung der Motorsteuerung fest; der Text darf dort frei vergeben sein. Betreiber oder Service fragen, was dieser Eingang überwacht.",
+       "lage": "stoerung"
+      },
+      "10040": {
+       "hersteller": "Flexible limit 23",
+       "titel": "Frei einstellbare Grenze 23 hat angesprochen",
+       "ursache": "Der überwachte Wert hat die frei einstellbare Grenze so lange über- oder unterschritten, wie die Steuerung einstellt, und ist nicht über die Hysterese zurückgekehrt.",
+       "schritt": "Welche Überwachung daran hängt, legt die Einrichtung der Motorsteuerung fest; der Text darf dort frei vergeben sein. Betreiber oder Service fragen, was dieser Eingang überwacht.",
+       "lage": "stoerung"
+      },
+      "10041": {
+       "hersteller": "Flexible limit 24",
+       "titel": "Frei einstellbare Grenze 24 hat angesprochen",
+       "ursache": "Der überwachte Wert hat die frei einstellbare Grenze so lange über- oder unterschritten, wie die Steuerung einstellt, und ist nicht über die Hysterese zurückgekehrt.",
+       "schritt": "Welche Überwachung daran hängt, legt die Einrichtung der Motorsteuerung fest; der Text darf dort frei vergeben sein. Betreiber oder Service fragen, was dieser Eingang überwacht.",
+       "lage": "stoerung"
+      },
+      "10042": {
+       "hersteller": "Flexible limit 25",
+       "titel": "Frei einstellbare Grenze 25 hat angesprochen",
+       "ursache": "Der überwachte Wert hat die frei einstellbare Grenze so lange über- oder unterschritten, wie die Steuerung einstellt, und ist nicht über die Hysterese zurückgekehrt.",
+       "schritt": "Welche Überwachung daran hängt, legt die Einrichtung der Motorsteuerung fest; der Text darf dort frei vergeben sein. Betreiber oder Service fragen, was dieser Eingang überwacht.",
+       "lage": "stoerung"
+      },
+      "10043": {
+       "hersteller": "Flexible limit 26",
+       "titel": "Frei einstellbare Grenze 26 hat angesprochen",
+       "ursache": "Der überwachte Wert hat die frei einstellbare Grenze so lange über- oder unterschritten, wie die Steuerung einstellt, und ist nicht über die Hysterese zurückgekehrt.",
+       "schritt": "Welche Überwachung daran hängt, legt die Einrichtung der Motorsteuerung fest; der Text darf dort frei vergeben sein. Betreiber oder Service fragen, was dieser Eingang überwacht.",
+       "lage": "stoerung"
+      },
+      "10044": {
+       "hersteller": "Flexible limit 27",
+       "titel": "Frei einstellbare Grenze 27 hat angesprochen",
+       "ursache": "Der überwachte Wert hat die frei einstellbare Grenze so lange über- oder unterschritten, wie die Steuerung einstellt, und ist nicht über die Hysterese zurückgekehrt.",
+       "schritt": "Welche Überwachung daran hängt, legt die Einrichtung der Motorsteuerung fest; der Text darf dort frei vergeben sein. Betreiber oder Service fragen, was dieser Eingang überwacht.",
+       "lage": "stoerung"
+      },
+      "10045": {
+       "hersteller": "Flexible limit 28",
+       "titel": "Frei einstellbare Grenze 28 hat angesprochen",
+       "ursache": "Der überwachte Wert hat die frei einstellbare Grenze so lange über- oder unterschritten, wie die Steuerung einstellt, und ist nicht über die Hysterese zurückgekehrt.",
+       "schritt": "Welche Überwachung daran hängt, legt die Einrichtung der Motorsteuerung fest; der Text darf dort frei vergeben sein. Betreiber oder Service fragen, was dieser Eingang überwacht.",
+       "lage": "stoerung"
+      },
+      "10046": {
+       "hersteller": "Flexible limit 29",
+       "titel": "Frei einstellbare Grenze 29 hat angesprochen",
+       "ursache": "Der überwachte Wert hat die frei einstellbare Grenze so lange über- oder unterschritten, wie die Steuerung einstellt, und ist nicht über die Hysterese zurückgekehrt.",
+       "schritt": "Welche Überwachung daran hängt, legt die Einrichtung der Motorsteuerung fest; der Text darf dort frei vergeben sein. Betreiber oder Service fragen, was dieser Eingang überwacht.",
+       "lage": "stoerung"
+      },
+      "10047": {
+       "hersteller": "Flexible limit 30",
+       "titel": "Frei einstellbare Grenze 30 hat angesprochen",
+       "ursache": "Der überwachte Wert hat die frei einstellbare Grenze so lange über- oder unterschritten, wie die Steuerung einstellt, und ist nicht über die Hysterese zurückgekehrt.",
+       "schritt": "Welche Überwachung daran hängt, legt die Einrichtung der Motorsteuerung fest; der Text darf dort frei vergeben sein. Betreiber oder Service fragen, was dieser Eingang überwacht.",
+       "lage": "stoerung"
+      },
+      "10048": {
+       "hersteller": "Flexible limit 31",
+       "titel": "Frei einstellbare Grenze 31 hat angesprochen",
+       "ursache": "Der überwachte Wert hat die frei einstellbare Grenze so lange über- oder unterschritten, wie die Steuerung einstellt, und ist nicht über die Hysterese zurückgekehrt.",
+       "schritt": "Welche Überwachung daran hängt, legt die Einrichtung der Motorsteuerung fest; der Text darf dort frei vergeben sein. Betreiber oder Service fragen, was dieser Eingang überwacht.",
+       "lage": "stoerung"
+      },
+      "10049": {
+       "hersteller": "Flexible limit 32",
+       "titel": "Frei einstellbare Grenze 32 hat angesprochen",
+       "ursache": "Der überwachte Wert hat die frei einstellbare Grenze so lange über- oder unterschritten, wie die Steuerung einstellt, und ist nicht über die Hysterese zurückgekehrt.",
+       "schritt": "Welche Überwachung daran hängt, legt die Einrichtung der Motorsteuerung fest; der Text darf dort frei vergeben sein. Betreiber oder Service fragen, was dieser Eingang überwacht.",
+       "lage": "stoerung"
+      },
+      "10050": {
+       "hersteller": "Flexible limit 33",
+       "titel": "Frei einstellbare Grenze 33 hat angesprochen",
+       "ursache": "Der überwachte Wert hat die frei einstellbare Grenze so lange über- oder unterschritten, wie die Steuerung einstellt, und ist nicht über die Hysterese zurückgekehrt.",
+       "schritt": "Welche Überwachung daran hängt, legt die Einrichtung der Motorsteuerung fest; der Text darf dort frei vergeben sein. Betreiber oder Service fragen, was dieser Eingang überwacht.",
+       "lage": "stoerung"
+      },
+      "10051": {
+       "hersteller": "Flexible limit 34",
+       "titel": "Frei einstellbare Grenze 34 hat angesprochen",
+       "ursache": "Der überwachte Wert hat die frei einstellbare Grenze so lange über- oder unterschritten, wie die Steuerung einstellt, und ist nicht über die Hysterese zurückgekehrt.",
+       "schritt": "Welche Überwachung daran hängt, legt die Einrichtung der Motorsteuerung fest; der Text darf dort frei vergeben sein. Betreiber oder Service fragen, was dieser Eingang überwacht.",
+       "lage": "stoerung"
+      },
+      "10052": {
+       "hersteller": "Flexible limit 35",
+       "titel": "Frei einstellbare Grenze 35 hat angesprochen",
+       "ursache": "Der überwachte Wert hat die frei einstellbare Grenze so lange über- oder unterschritten, wie die Steuerung einstellt, und ist nicht über die Hysterese zurückgekehrt.",
+       "schritt": "Welche Überwachung daran hängt, legt die Einrichtung der Motorsteuerung fest; der Text darf dort frei vergeben sein. Betreiber oder Service fragen, was dieser Eingang überwacht.",
+       "lage": "stoerung"
+      },
+      "10053": {
+       "hersteller": "Flexible limit 36",
+       "titel": "Frei einstellbare Grenze 36 hat angesprochen",
+       "ursache": "Der überwachte Wert hat die frei einstellbare Grenze so lange über- oder unterschritten, wie die Steuerung einstellt, und ist nicht über die Hysterese zurückgekehrt.",
+       "schritt": "Welche Überwachung daran hängt, legt die Einrichtung der Motorsteuerung fest; der Text darf dort frei vergeben sein. Betreiber oder Service fragen, was dieser Eingang überwacht.",
+       "lage": "stoerung"
+      },
+      "10054": {
+       "hersteller": "Flexible limit 37",
+       "titel": "Frei einstellbare Grenze 37 hat angesprochen",
+       "ursache": "Der überwachte Wert hat die frei einstellbare Grenze so lange über- oder unterschritten, wie die Steuerung einstellt, und ist nicht über die Hysterese zurückgekehrt.",
+       "schritt": "Welche Überwachung daran hängt, legt die Einrichtung der Motorsteuerung fest; der Text darf dort frei vergeben sein. Betreiber oder Service fragen, was dieser Eingang überwacht.",
+       "lage": "stoerung"
+      },
+      "10055": {
+       "hersteller": "Flexible limit 38",
+       "titel": "Frei einstellbare Grenze 38 hat angesprochen",
+       "ursache": "Der überwachte Wert hat die frei einstellbare Grenze so lange über- oder unterschritten, wie die Steuerung einstellt, und ist nicht über die Hysterese zurückgekehrt.",
+       "schritt": "Welche Überwachung daran hängt, legt die Einrichtung der Motorsteuerung fest; der Text darf dort frei vergeben sein. Betreiber oder Service fragen, was dieser Eingang überwacht.",
+       "lage": "stoerung"
+      },
+      "10056": {
+       "hersteller": "Flexible limit 39",
+       "titel": "Frei einstellbare Grenze 39 hat angesprochen",
+       "ursache": "Der überwachte Wert hat die frei einstellbare Grenze so lange über- oder unterschritten, wie die Steuerung einstellt, und ist nicht über die Hysterese zurückgekehrt.",
+       "schritt": "Welche Überwachung daran hängt, legt die Einrichtung der Motorsteuerung fest; der Text darf dort frei vergeben sein. Betreiber oder Service fragen, was dieser Eingang überwacht.",
+       "lage": "stoerung"
+      },
+      "10057": {
+       "hersteller": "Flexible limit 40",
+       "titel": "Frei einstellbare Grenze 40 hat angesprochen",
+       "ursache": "Der überwachte Wert hat die frei einstellbare Grenze so lange über- oder unterschritten, wie die Steuerung einstellt, und ist nicht über die Hysterese zurückgekehrt.",
+       "schritt": "Welche Überwachung daran hängt, legt die Einrichtung der Motorsteuerung fest; der Text darf dort frei vergeben sein. Betreiber oder Service fragen, was dieser Eingang überwacht.",
+       "lage": "stoerung"
+      },
+      "10060": {
+       "hersteller": "Analog input 3, wire break",
+       "titel": "Analogeingang 3: Drahtbruch",
+       "ursache": "Die Steuerung hat beim Messen des Analogeingangs einen Drahtbruch erkannt. Der Text darf in der Einrichtung frei vergeben sein.",
+       "schritt": "Fühler und Leitung prüfen lassen. Welche Überwachung daran hängt, legt die Einrichtung der Motorsteuerung fest; der Text darf dort frei vergeben sein. Betreiber oder Service fragen, was dieser Eingang überwacht.",
+       "lage": "stoerung"
+      },
+      "10600": {
+       "hersteller": "Discrete input 1",
+       "titel": "Digitaleingang 1 hat angesprochen",
+       "ursache": "Der überwachte Digitaleingang war so lange bestromt oder stromlos (je nach Einrichtung), wie die Steuerung einstellt.",
+       "schritt": "Welche Überwachung daran hängt, legt die Einrichtung der Motorsteuerung fest; der Text darf dort frei vergeben sein. Betreiber oder Service fragen, was dieser Eingang überwacht.",
+       "lage": "stoerung"
+      },
+      "10601": {
+       "hersteller": "Discrete input 2",
+       "titel": "Digitaleingang 2 hat angesprochen",
+       "ursache": "Der überwachte Digitaleingang war so lange bestromt oder stromlos (je nach Einrichtung), wie die Steuerung einstellt.",
+       "schritt": "Welche Überwachung daran hängt, legt die Einrichtung der Motorsteuerung fest; der Text darf dort frei vergeben sein. Betreiber oder Service fragen, was dieser Eingang überwacht.",
+       "lage": "stoerung"
+      },
+      "10602": {
+       "hersteller": "Discrete input 3",
+       "titel": "Digitaleingang 3 hat angesprochen",
+       "ursache": "Der überwachte Digitaleingang war so lange bestromt oder stromlos (je nach Einrichtung), wie die Steuerung einstellt.",
+       "schritt": "Welche Überwachung daran hängt, legt die Einrichtung der Motorsteuerung fest; der Text darf dort frei vergeben sein. Betreiber oder Service fragen, was dieser Eingang überwacht.",
+       "lage": "stoerung"
+      },
+      "10603": {
+       "hersteller": "Discrete input 4",
+       "titel": "Digitaleingang 4 hat angesprochen",
+       "ursache": "Der überwachte Digitaleingang war so lange bestromt oder stromlos (je nach Einrichtung), wie die Steuerung einstellt.",
+       "schritt": "Welche Überwachung daran hängt, legt die Einrichtung der Motorsteuerung fest; der Text darf dort frei vergeben sein. Betreiber oder Service fragen, was dieser Eingang überwacht.",
+       "lage": "stoerung"
+      },
+      "10604": {
+       "hersteller": "Discrete input 5",
+       "titel": "Digitaleingang 5 hat angesprochen",
+       "ursache": "Der überwachte Digitaleingang war so lange bestromt oder stromlos (je nach Einrichtung), wie die Steuerung einstellt.",
+       "schritt": "Welche Überwachung daran hängt, legt die Einrichtung der Motorsteuerung fest; der Text darf dort frei vergeben sein. Betreiber oder Service fragen, was dieser Eingang überwacht.",
+       "lage": "stoerung"
+      },
+      "10605": {
+       "hersteller": "Discrete input 6",
+       "titel": "Digitaleingang 6 hat angesprochen",
+       "ursache": "Der überwachte Digitaleingang war so lange bestromt oder stromlos (je nach Einrichtung), wie die Steuerung einstellt.",
+       "schritt": "Welche Überwachung daran hängt, legt die Einrichtung der Motorsteuerung fest; der Text darf dort frei vergeben sein. Betreiber oder Service fragen, was dieser Eingang überwacht.",
+       "lage": "stoerung"
+      },
+      "10607": {
+       "hersteller": "Discrete input 7",
+       "titel": "Digitaleingang 7 hat angesprochen",
+       "ursache": "Der überwachte Digitaleingang war so lange bestromt oder stromlos (je nach Einrichtung), wie die Steuerung einstellt.",
+       "schritt": "Welche Überwachung daran hängt, legt die Einrichtung der Motorsteuerung fest; der Text darf dort frei vergeben sein. Betreiber oder Service fragen, was dieser Eingang überwacht.",
+       "lage": "stoerung"
+      },
+      "10608": {
+       "hersteller": "Discrete input 8",
+       "titel": "Digitaleingang 8 hat angesprochen",
+       "ursache": "Der überwachte Digitaleingang war so lange bestromt oder stromlos (je nach Einrichtung), wie die Steuerung einstellt.",
+       "schritt": "Welche Überwachung daran hängt, legt die Einrichtung der Motorsteuerung fest; der Text darf dort frei vergeben sein. Betreiber oder Service fragen, was dieser Eingang überwacht.",
+       "lage": "stoerung"
+      },
+      "10609": {
+       "hersteller": "Discrete input 9",
+       "titel": "Digitaleingang 9 hat angesprochen",
+       "ursache": "Der überwachte Digitaleingang war so lange bestromt oder stromlos (je nach Einrichtung), wie die Steuerung einstellt.",
+       "schritt": "Welche Überwachung daran hängt, legt die Einrichtung der Motorsteuerung fest; der Text darf dort frei vergeben sein. Betreiber oder Service fragen, was dieser Eingang überwacht.",
+       "lage": "stoerung"
+      },
+      "10610": {
+       "hersteller": "Discrete input 10",
+       "titel": "Digitaleingang 10 hat angesprochen",
+       "ursache": "Der überwachte Digitaleingang war so lange bestromt oder stromlos (je nach Einrichtung), wie die Steuerung einstellt.",
+       "schritt": "Welche Überwachung daran hängt, legt die Einrichtung der Motorsteuerung fest; der Text darf dort frei vergeben sein. Betreiber oder Service fragen, was dieser Eingang überwacht.",
+       "lage": "stoerung"
+      },
+      "10611": {
+       "hersteller": "Discrete input 11",
+       "titel": "Digitaleingang 11 hat angesprochen",
+       "ursache": "Der überwachte Digitaleingang war so lange bestromt oder stromlos (je nach Einrichtung), wie die Steuerung einstellt.",
+       "schritt": "Welche Überwachung daran hängt, legt die Einrichtung der Motorsteuerung fest; der Text darf dort frei vergeben sein. Betreiber oder Service fragen, was dieser Eingang überwacht.",
+       "lage": "stoerung"
+      },
+      "10612": {
+       "hersteller": "Discrete input 12",
+       "titel": "Digitaleingang 12 hat angesprochen",
+       "ursache": "Der überwachte Digitaleingang war so lange bestromt oder stromlos (je nach Einrichtung), wie die Steuerung einstellt.",
+       "schritt": "Welche Überwachung daran hängt, legt die Einrichtung der Motorsteuerung fest; der Text darf dort frei vergeben sein. Betreiber oder Service fragen, was dieser Eingang überwacht.",
+       "lage": "stoerung"
+      },
+      "15125": {
+       "hersteller": "Red stop lamp",
+       "titel": "Rote Stopplampe des Motorsteuergeräts",
+       "ursache": "Das Motorsteuergerät meldet über CAN J1939 das Bit 'Rote Stopplampe'. Was die Steuerung daraus macht (Warnung oder Abschaltung), legt ihre Einrichtung fest.",
+       "schritt": "Betreiber oder Service des Motors informieren und den Motor erst nach geklärter Ursache wieder starten. Die Schutzeinrichtungen der Anlage handeln selbst, VoltPilot greift nicht ein.",
+       "lage": "stoerung"
+      },
+      "15126": {
+       "hersteller": "Amber warning lamp",
+       "titel": "Gelbe Warnlampe des Motorsteuergeräts",
+       "ursache": "Das Motorsteuergerät meldet über CAN J1939 das Bit 'Gelbe Warnlampe'. Was die Steuerung daraus macht, legt ihre Einrichtung fest.",
+       "schritt": "Betreiber oder Service der Motorsteuerung informieren. Die Grenzwerte und ihre Wirkung stehen in der Einrichtung der Steuerung.",
+       "lage": "hinweis"
+      },
+      "16360": {
+       "hersteller": "External discrete input 1",
+       "titel": "Externer Digitaleingang 1 hat angesprochen",
+       "ursache": "Der überwachte externe Digitaleingang war so lange bestromt oder stromlos (je nach Einrichtung), wie die Steuerung einstellt.",
+       "schritt": "Welche Überwachung daran hängt, legt die Einrichtung der Motorsteuerung fest; der Text darf dort frei vergeben sein. Betreiber oder Service fragen, was dieser Eingang überwacht.",
+       "lage": "stoerung"
+      },
+      "16361": {
+       "hersteller": "External discrete input 2",
+       "titel": "Externer Digitaleingang 2 hat angesprochen",
+       "ursache": "Der überwachte externe Digitaleingang war so lange bestromt oder stromlos (je nach Einrichtung), wie die Steuerung einstellt.",
+       "schritt": "Welche Überwachung daran hängt, legt die Einrichtung der Motorsteuerung fest; der Text darf dort frei vergeben sein. Betreiber oder Service fragen, was dieser Eingang überwacht.",
+       "lage": "stoerung"
+      },
+      "16362": {
+       "hersteller": "External discrete input 3",
+       "titel": "Externer Digitaleingang 3 hat angesprochen",
+       "ursache": "Der überwachte externe Digitaleingang war so lange bestromt oder stromlos (je nach Einrichtung), wie die Steuerung einstellt.",
+       "schritt": "Welche Überwachung daran hängt, legt die Einrichtung der Motorsteuerung fest; der Text darf dort frei vergeben sein. Betreiber oder Service fragen, was dieser Eingang überwacht.",
+       "lage": "stoerung"
+      },
+      "16364": {
+       "hersteller": "External discrete input 4",
+       "titel": "Externer Digitaleingang 4 hat angesprochen",
+       "ursache": "Der überwachte externe Digitaleingang war so lange bestromt oder stromlos (je nach Einrichtung), wie die Steuerung einstellt.",
+       "schritt": "Welche Überwachung daran hängt, legt die Einrichtung der Motorsteuerung fest; der Text darf dort frei vergeben sein. Betreiber oder Service fragen, was dieser Eingang überwacht.",
+       "lage": "stoerung"
+      },
+      "16365": {
+       "hersteller": "External discrete input 5",
+       "titel": "Externer Digitaleingang 5 hat angesprochen",
+       "ursache": "Der überwachte externe Digitaleingang war so lange bestromt oder stromlos (je nach Einrichtung), wie die Steuerung einstellt.",
+       "schritt": "Welche Überwachung daran hängt, legt die Einrichtung der Motorsteuerung fest; der Text darf dort frei vergeben sein. Betreiber oder Service fragen, was dieser Eingang überwacht.",
+       "lage": "stoerung"
+      },
+      "16366": {
+       "hersteller": "External discrete input 6",
+       "titel": "Externer Digitaleingang 6 hat angesprochen",
+       "ursache": "Der überwachte externe Digitaleingang war so lange bestromt oder stromlos (je nach Einrichtung), wie die Steuerung einstellt.",
+       "schritt": "Welche Überwachung daran hängt, legt die Einrichtung der Motorsteuerung fest; der Text darf dort frei vergeben sein. Betreiber oder Service fragen, was dieser Eingang überwacht.",
+       "lage": "stoerung"
+      },
+      "16367": {
+       "hersteller": "External discrete input 7",
+       "titel": "Externer Digitaleingang 7 hat angesprochen",
+       "ursache": "Der überwachte externe Digitaleingang war so lange bestromt oder stromlos (je nach Einrichtung), wie die Steuerung einstellt.",
+       "schritt": "Welche Überwachung daran hängt, legt die Einrichtung der Motorsteuerung fest; der Text darf dort frei vergeben sein. Betreiber oder Service fragen, was dieser Eingang überwacht.",
+       "lage": "stoerung"
+      },
+      "16368": {
+       "hersteller": "External discrete input 8",
+       "titel": "Externer Digitaleingang 8 hat angesprochen",
+       "ursache": "Der überwachte externe Digitaleingang war so lange bestromt oder stromlos (je nach Einrichtung), wie die Steuerung einstellt.",
+       "schritt": "Welche Überwachung daran hängt, legt die Einrichtung der Motorsteuerung fest; der Text darf dort frei vergeben sein. Betreiber oder Service fragen, was dieser Eingang überwacht.",
+       "lage": "stoerung"
+      },
+      "16369": {
+       "hersteller": "External discrete input 9",
+       "titel": "Externer Digitaleingang 9 hat angesprochen",
+       "ursache": "Der überwachte externe Digitaleingang war so lange bestromt oder stromlos (je nach Einrichtung), wie die Steuerung einstellt.",
+       "schritt": "Welche Überwachung daran hängt, legt die Einrichtung der Motorsteuerung fest; der Text darf dort frei vergeben sein. Betreiber oder Service fragen, was dieser Eingang überwacht.",
+       "lage": "stoerung"
+      },
+      "16370": {
+       "hersteller": "External discrete input 10",
+       "titel": "Externer Digitaleingang 10 hat angesprochen",
+       "ursache": "Der überwachte externe Digitaleingang war so lange bestromt oder stromlos (je nach Einrichtung), wie die Steuerung einstellt.",
+       "schritt": "Welche Überwachung daran hängt, legt die Einrichtung der Motorsteuerung fest; der Text darf dort frei vergeben sein. Betreiber oder Service fragen, was dieser Eingang überwacht.",
+       "lage": "stoerung"
+      },
+      "16371": {
+       "hersteller": "External discrete input 11",
+       "titel": "Externer Digitaleingang 11 hat angesprochen",
+       "ursache": "Der überwachte externe Digitaleingang war so lange bestromt oder stromlos (je nach Einrichtung), wie die Steuerung einstellt.",
+       "schritt": "Welche Überwachung daran hängt, legt die Einrichtung der Motorsteuerung fest; der Text darf dort frei vergeben sein. Betreiber oder Service fragen, was dieser Eingang überwacht.",
+       "lage": "stoerung"
+      },
+      "16372": {
+       "hersteller": "External discrete input 12",
+       "titel": "Externer Digitaleingang 12 hat angesprochen",
+       "ursache": "Der überwachte externe Digitaleingang war so lange bestromt oder stromlos (je nach Einrichtung), wie die Steuerung einstellt.",
+       "schritt": "Welche Überwachung daran hängt, legt die Einrichtung der Motorsteuerung fest; der Text darf dort frei vergeben sein. Betreiber oder Service fragen, was dieser Eingang überwacht.",
+       "lage": "stoerung"
+      },
+      "16373": {
+       "hersteller": "External discrete input 13",
+       "titel": "Externer Digitaleingang 13 hat angesprochen",
+       "ursache": "Der überwachte externe Digitaleingang war so lange bestromt oder stromlos (je nach Einrichtung), wie die Steuerung einstellt.",
+       "schritt": "Welche Überwachung daran hängt, legt die Einrichtung der Motorsteuerung fest; der Text darf dort frei vergeben sein. Betreiber oder Service fragen, was dieser Eingang überwacht.",
+       "lage": "stoerung"
+      },
+      "16374": {
+       "hersteller": "External discrete input 14",
+       "titel": "Externer Digitaleingang 14 hat angesprochen",
+       "ursache": "Der überwachte externe Digitaleingang war so lange bestromt oder stromlos (je nach Einrichtung), wie die Steuerung einstellt.",
+       "schritt": "Welche Überwachung daran hängt, legt die Einrichtung der Motorsteuerung fest; der Text darf dort frei vergeben sein. Betreiber oder Service fragen, was dieser Eingang überwacht.",
+       "lage": "stoerung"
+      },
+      "16375": {
+       "hersteller": "External discrete input 15",
+       "titel": "Externer Digitaleingang 15 hat angesprochen",
+       "ursache": "Der überwachte externe Digitaleingang war so lange bestromt oder stromlos (je nach Einrichtung), wie die Steuerung einstellt.",
+       "schritt": "Welche Überwachung daran hängt, legt die Einrichtung der Motorsteuerung fest; der Text darf dort frei vergeben sein. Betreiber oder Service fragen, was dieser Eingang überwacht.",
+       "lage": "stoerung"
+      },
+      "16376": {
+       "hersteller": "External discrete input 16",
+       "titel": "Externer Digitaleingang 16 hat angesprochen",
+       "ursache": "Der überwachte externe Digitaleingang war so lange bestromt oder stromlos (je nach Einrichtung), wie die Steuerung einstellt.",
+       "schritt": "Welche Überwachung daran hängt, legt die Einrichtung der Motorsteuerung fest; der Text darf dort frei vergeben sein. Betreiber oder Service fragen, was dieser Eingang überwacht.",
+       "lage": "stoerung"
+      }
+     }
+    }
+   }
   }
  }
 }
