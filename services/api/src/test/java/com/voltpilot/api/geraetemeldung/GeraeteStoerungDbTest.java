@@ -167,7 +167,7 @@ class GeraeteStoerungDbTest {
         // Punkte im Takt von 5 s: je 12 Werte je Minute, elf davon sind 132 und liegen über der weichen Grenze.
         List<String> schnell = new ArrayList<>();
         try (InputStream in = getClass().getResourceAsStream("/measurementcatalog/measurement-point-catalog-"
-                + "2026.12.22.1.json")) {
+                + "2026.12.23.1.json")) {
             JsonNode punkte = new ObjectMapper().readTree(in).path("points");
             for (JsonNode p : punkte) {
                 if ("hybrid_3p".equals(p.path("family").asText()) && p.path("readable").asBoolean()
