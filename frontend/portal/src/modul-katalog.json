@@ -17,7 +17,7 @@
     "Ein Ende (`endet_am`) einer Buchung schließt den letzten Tag ein.",
     "",
     "`zuordnung.meldungen`: je Meldung ab Werk (Wertart im Werte-Katalog der Überwachung, die ihr Vorschlag sät) die Zuordnung.",
-    "`immer` sind die vier Meldungen der Basis: Box meldet sich nicht, Gerät liefert keine Daten, Wechselrichter liefert nichts und Gerät meldet Störung (die Wallbox-Störung zählt dazu).",
+    "`immer` sind die fünf Meldungen der Basis: Box meldet sich nicht, Gerät liefert keine Daten, Wechselrichter liefert nichts, Gerät meldet Störung und Motor steht, obwohl Gas da ist (die Wallbox-Störung zählt dazu).",
     "Jede andere Meldung ab Werk gehört zu dem Modul, dessen Funktion sie begleitet; ohne das Modul wird sie nicht gesät und ruht.",
     "Selbst angelegte Überwachungen (Grenzwert, Empfänger, Ruhezeiten) gehören zum Modul `alarme` (Rechte `ueberwachung.*`)."
   ],
@@ -363,7 +363,7 @@
       "direktvermarktung.anlage_folgt_nicht": "erzeuger-vermarktung",
       "direktvermarktung.zugang_laeuft_ab": "erzeuger-vermarktung",
       "direktvermarktung.zugang_laeuft_gleich_ab": "erzeuger-vermarktung",
-      "biogas.motor_steht": "erzeuger-vermarktung",
+      "biogas.motor_steht": "immer",
       "biogas.motor_steht_ohne_grund": "erzeuger-vermarktung",
       "biogas.gasspeicher_voll": "erzeuger-vermarktung",
       "biogas.gasspeicher_voll_motor_steht": "erzeuger-vermarktung",

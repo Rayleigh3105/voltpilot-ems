@@ -21,7 +21,7 @@ import org.springframework.stereotype.Repository;
  * Was ein Kunde heute wirklich nutzt und was davon ein Modul trägt (VOE-156, Teil umstellung). Alles aus den Daten,
  * nichts aus Angaben: ein Speicher unter Steuerung, eigene Überwachungen, Ladepunkte, laufende Direktvermarktung
  * und Erzeugersteuerung, Lastspitzen, Messstellen, aktive Regeln und Flows, laufende und scharfe Steuerlogik. Was die Basis des
- * Kunden trägt (Heizstab und Wallbox im Zuhause, die vier Meldungen der Basis, ab Werk gesäte Überwachungen), zählt nicht:
+ * Kunden trägt (Heizstab und Wallbox im Zuhause, die fünf Meldungen der Basis, ab Werk gesäte Überwachungen), zählt nicht:
  * das endet nie.
  *
  * <p>Die Regeln folgen dem Tor: {@code nach_ziel_regel} im Modul-Katalog, {@code SteuerlogikAuslieferung} und

@@ -103,10 +103,10 @@ class ModulKatalogTest {
     /**
      * VOE-167: jede Meldung, die die Aussaat ab Werk sät, hat eine Zuordnung. Die Erwartung kommt aus dem Werte-Katalog
      * (jeder Eintrag mit Vorschlag) und den zwei Preis- und Lastspitzen-Meldungen, die {@code UeberwachungsService}
-     * eigens sät; die vier der Basis und die Wallbox-Störung sind {@code immer}, jede andere hängt an einem Modul.
+     * eigens sät; die fünf der Basis und die Wallbox-Störung sind {@code immer}, jede andere hängt an einem Modul.
      */
     @Test
-    void jedeMeldungAbWerkHatEineZuordnungUndNurDieVierDerBasisSindImmer() throws IOException {
+    void jedeMeldungAbWerkHatEineZuordnungUndNurDieFuenfDerBasisSindImmer() throws IOException {
         Set<String> gesaet = new TreeSet<>(Set.of("anlage.preis.jetzt", "anlage.netz.lastspitze_laufend"));
         MAPPER.readTree(getClass().getResourceAsStream("/wertekatalog/katalog.json")).path("eintraege")
                 .forEach(e -> {
@@ -126,9 +126,20 @@ class ModulKatalogTest {
             }
         });
         assertThat(immer).as("Box meldet sich nicht, Gerät liefert keine Daten, Wallbox-Störung und seit VOE-291 "
-                        + "Wechselrichter liefert nichts, Gerät meldet Störung")
-                .containsExactly("box.erreichbar", "datenquelle.liefert_daten", "geraet.meldet_stoerung",
+                        + "Wechselrichter liefert nichts, Gerät meldet Störung und seit VOE-293 Motor steht")
+                .containsExactly("biogas.motor_steht", "box.erreichbar", "datenquelle.liefert_daten", "geraet.meldet_stoerung",
                         "ladepunkt.wallbox_meldet_sich_nicht", "pv.wechselrichter_liefert_nichts");
+    }
+
+    /** VOE-293: von den sechs Biogas-Meldungen gehört nur „Motor steht, obwohl Gas da ist“ zur Basis. */
+    @Test
+    void dieUebrigenBiogasMeldungenBleibenBeiErzeugerUndVermarktung() {
+        assertThat(katalog.meldungen()).containsEntry("biogas.motor_steht", "immer")
+                .containsEntry("biogas.motor_steht_ohne_grund", "erzeuger-vermarktung")
+                .containsEntry("biogas.gasspeicher_voll", "erzeuger-vermarktung")
+                .containsEntry("biogas.gasspeicher_voll_motor_steht", "erzeuger-vermarktung")
+                .containsEntry("biogas.gasspeicher_fast_leer", "erzeuger-vermarktung")
+                .containsEntry("biogas.sammelstoerung", "erzeuger-vermarktung");
     }
 
     @Test

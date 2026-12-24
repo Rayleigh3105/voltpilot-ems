@@ -30,7 +30,7 @@ const ausfall = suche.get('ausfall') === '1';
 const anfragen: unknown[] = [];
 // `paket=industrie`: der Kunde mit durchgesetzter Basis (VOE-156), dem die Seite die Alarme anbietet.
 if (suche.get('paket') === 'industrie') modulKunde('basis-industrie', ['alarme'], [], null);
-// `paket=basis`: der Kunde der Basis ohne gebuchtes Modul (VOE-291): „Das melden wir“ zeigt nur die vier Meldungen der Basis.
+// `paket=basis`: der Kunde der Basis ohne gebuchtes Modul (VOE-291): „Das melden wir“ zeigt nur die fünf Meldungen der Basis.
 else if (suche.get('paket') === 'basis') modulKunde(unternehmen ? 'basis-industrie' : 'basis-zuhause', [], [], null);
 else ohnePaket();
 (window as unknown as { __anfragen: unknown[] }).__anfragen = anfragen;
@@ -107,6 +107,9 @@ const PV_REGELN = [
   regel('r-wr', 'pv.wechselrichter_liefert_nichts', 'an-1', { schwere: 'dringend', bedingung: { art: 'zustand', dauer_s: 0, erholen_s: 600 } }),
   regel('r-stoerung', 'geraet.meldet_stoerung', 'an-1', { bedingung: { art: 'zustand', dauer_s: 900, erholen_s: 600 } }),
   regel('r-erwartung', 'pv.unter_erwartung', 'an-1', { bedingung: { art: 'zustand', dauer_s: 0, erholen_s: 3600 } }),
+  // VOE-293: von den Biogas-Meldungen läuft in der Basis nur „Motor steht“, die Sammelstörung gehört zu Erzeuger und Vermarktung.
+  regel('r-motor', 'biogas.motor_steht', 'an-1', { schwere: 'dringend', bedingung: { art: 'zustand', dauer_s: 0, erholen_s: 300 } }),
+  regel('r-sammel', 'biogas.sammelstoerung', 'an-1', { bedingung: { art: 'zustand', dauer_s: 0, erholen_s: 600 } }),
 ];
 
 const REGELN: UeberwachungsRegel[] = unternehmen

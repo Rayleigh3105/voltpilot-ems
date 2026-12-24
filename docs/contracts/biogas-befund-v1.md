@@ -73,7 +73,7 @@ Nur die dort genannten Werte schließen mit der Rückkehrgrenze der Tabelle und 
 
 ## Meldungen
 
-Die zehn Wertarten (Leserart `biogas_befund`) gehören nach der Regel des Modul-Katalogs zum Modul `erzeuger-vermarktung`.
+Die zehn Wertarten (Leserart `biogas_befund`) gehören nach der Regel des Modul-Katalogs zum Modul `erzeuger-vermarktung`; nur `biogas.motor_steht` („Motor steht, obwohl Gas da ist“) ist `immer` und läuft in beiden Basen ohne Buchung.
 Die Texte sagen, dass die Sicherheitseinrichtungen der Anlage selbst handeln; sie sagen nichts zu PLT-Schutz, SIL, Gaswarnanlage oder Pflicht-Alarmierung.
 Meldewege sind Mail und Push; Hinweise gehen nur als Push.
 Überdruck und Unterdruck sind Dringend, Fackel und Gas nicht in Ordnung Warnung.

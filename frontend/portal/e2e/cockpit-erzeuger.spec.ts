@@ -140,3 +140,30 @@ for (const breite of [390, 1440] as const) {
     expect(fehler).toEqual([]);
   });
 }
+
+// VOE-293, Teil basis-motor-steht: „Motor steht, obwohl Gas da ist“ gehört zur Basis. Ein Kunde ohne Erzeuger und
+// Vermarktung sieht die Kachel „Motoren“ mit dem Befund, aber weder Soll noch den Weg in die Steuerung.
+for (const [name, breite, hoehe] of [['handy', 390, 844], ['desktop', 1440, 1000]] as const) {
+  test(`Basis ohne Modul sieht „Motor steht“, aber nichts zur Steuerung (${name})`, async ({ page }) => {
+    await page.setViewportSize({ width: breite, height: hoehe });
+    const fehler: string[] = [];
+    page.on('pageerror', (e) => fehler.push(e.message));
+    await page.clock.setFixedTime(new Date('2026-09-10T10:00:00Z'));
+    await page.goto('/e2e/help.html?erzeuger=buettner&biogas=steht&paket=basis#/anlage/help-site');
+    const kachel = page.locator('[data-kachel="einheiten"]');
+    await expect(kachel.locator('.vp-k-befund')).toBeVisible();
+    expect(await text(page, '[data-kachel="einheiten"] .vp-k-marke')).toBe('Motor 1 steht, obwohl Gas da ist');
+    await expect(kachel.getByRole('button')).toHaveCount(0);
+    await expect(kachel).not.toContainText('Soll');
+    await expect(page.locator('[data-kachel="geregelt"]')).toHaveCount(0);
+    await expect(page.locator('.vp-steuer')).toHaveCount(0);
+    await expect(page.getByTestId('erzeuger-status-nb')).toHaveCount(0);
+    await expect(page.getByTestId('erzeuger-status-dv')).toHaveCount(0);
+    await expect(page.locator('body')).not.toContainText('Soll ');
+    await expect(kachel.locator('.vp-k-befund a')).toHaveAttribute('href', '#/meldungen');
+    expect(await ueberlauf(page)).toBe(0);
+    await kachel.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+    await page.screenshot({ path: `${process.env.BILD_ORDNER ?? 'test-results'}/basis-motor-steht-${name}.png` });
+    expect(fehler).toEqual([]);
+  });
+}

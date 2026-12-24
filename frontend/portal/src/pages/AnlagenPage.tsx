@@ -77,7 +77,9 @@ import { healthChecklist, type AnlageHealthFacts } from '../health';
 import { AnlageAnlegenDrawerLazy as AnlageAnlegenDrawer } from '../components/AnlageAnlegenDrawerLazy';
 import { anlageLeertext } from '../anlegeNurMessen';
 import { useAnlegeArt } from '../useAnlegeArt';
-import { AUFBAU_REITER, resolveAnlage } from '../ebenenNav';
+import { AUFBAU_REITER, darfSteuern, resolveAnlage } from '../ebenenNav';
+import { usePaket } from '../paketKontext';
+import type { ErzeugerLage } from '../erzeuger';
 import { fetchGate, readFace, rememberFace } from '../anlageFace';
 import { consumersApi } from '../consumers/consumersApi';
 import { ladeFlussKnoten, ladenKachel } from '../ladenKachel';
@@ -984,6 +986,11 @@ function AnlagenSubPage({
  * Wetter). All wording derivation is pure (fleet.ts / schedule.ts).
  */
 /** `/overview` samt dem Zeitpunkt des Aufrufs (für den Rollen-Abruf der Anlagen-Seite, `rollenAbrufRef`). */
+/** Die Einheiten ohne Soll und ohne Bereitschaft zur Vermarktung: beides gehört zur Steuerung. */
+function ohneSoll(lage: ErzeugerLage): ErzeugerLage {
+  return { ...lage, einheiten: lage.einheiten.map((e) => ({ ...e, sollKw: null, dvBereit: null, dvAktiv: null, gruende: [] })) };
+}
+
 function overviewHolen() {
   const gesendet = Date.now();
   return api.overview().then((o) => ({ o, gesendet }));
@@ -2052,6 +2059,9 @@ export function AnlageSeite({
     versteckt: verstecktFuer(betriebAus(blocks)),
   });
   const [anpassenModul, setAnpassenModul] = useState<AnpassenModul | null>(null);
+  // Wer Erzeuger nicht steuern darf (Basis ohne Erzeuger und Vermarktung), sieht die Befunde der Motoren, aber weder
+  // Soll noch den Weg zur Steuerung (VOE-293, Teil basis-motor-steht).
+  const erzeugerSteuern = darfSteuern(usePaket(), 'erzeuger');
   const layoutStart = useRef(layoutRoh.start);
   layoutStart.current = layoutRoh.start;
   const anpassenStarten = () => {
@@ -2274,7 +2284,7 @@ export function AnlageSeite({
   const erzLage = erzeugerJetzt && E
     ? E.erzeugerLage(erzeugerJetzt, now, erzeugerNachschub(lage, boxLiestSteuerung, moment))
     : null;
-  const erzStatus = erzLage && E ? E.erzeugerStatus(erzLage) : [];
+  const erzStatus = erzLage && E && erzeugerSteuern ? E.erzeugerStatus(erzLage) : [];
   const erzTagesbeginn = new Date(now);
   erzTagesbeginn.setHours(0, 0, 0, 0);
   const H = erzHandDa ? handModul : null;
@@ -2283,15 +2293,16 @@ export function AnlageSeite({
   const erzGeregelt = H ? H.handGeregelt(erzGeregeltOhneHand, erzHeute) : erzGeregeltOhneHand;
   const erzBoxRef = boxRefOf(devices, site.id);
   const erzBuehneOhneHand = erzeugerJetzt && erzLage && E
-    ? E.erzeugerBuehne(erzeugerJetzt, erzLage, buehneTag, now, (teNr) =>
+    ? E.erzeugerBuehne(erzeugerJetzt, erzeugerSteuern ? erzLage : ohneSoll(erzLage), buehneTag, now, (teNr) =>
         erzEntity && erzBoxRef ? geraetSeiteHash(site.id, erzBoxRef, einheitGeraetId(erzEntity, teNr)) : null)
     : null;
-  const erzBuehne = H && erzLage && erzBuehneOhneHand
+  const erzBuehneMitHand = H && erzLage && erzBuehneOhneHand
     ? H.handBuehne(erzBuehneOhneHand, erzLage, handGrenze, handVorgaben, buehneTag, now)
     : erzBuehneOhneHand;
+  const erzBuehne = erzBuehneMitHand && !erzeugerSteuern ? { ...erzBuehneMitHand, vorgaben: [] } : erzBuehneMitHand;
   // Die Kette gilt für Anlagen, die VoltPilot nur liest; eine Speicheranlage behält ihre Steuerzeile.
   const erzZeileOhneHand =
-    erzLage && E && !batteryLinked && controlStatus == null
+    erzLage && E && erzeugerSteuern && !batteryLinked && controlStatus == null
       ? { kette: E.erzeugerKette(erzLage, now), blatt: E.erzeugerBlatt(erzLage, now, erzGeregelt), programmstand: erzProgrammstand }
       : null;
   const erzZeile = H && erzLage && erzZeileOhneHand && erzGrenze && handGrenze && erzSteuerungId
@@ -2596,10 +2607,10 @@ export function AnlageSeite({
         return wertWidget(id);
       case 'einheiten':
         return erzLage && erzLage.einheiten.length > 0 ? (
-          <KachelSpaet art="einheiten" groesse={isPhone ? 'breit' : 'klein'} siteId={site.id} neuLaden={reloadKey} lage={erzLage} stand={E?.einheitenStand(erzLage, now)} onOpen={() => onOpenSub('steuerung')} />
+          <KachelSpaet art="einheiten" groesse={isPhone ? 'breit' : 'klein'} siteId={site.id} neuLaden={reloadKey} lage={erzeugerSteuern ? erzLage : ohneSoll(erzLage)} stand={E?.einheitenStand(erzLage, now)} onOpen={erzeugerSteuern ? () => onOpenSub('steuerung') : null} />
         ) : null;
       case 'geregelt':
-        return erzLage ? <KachelSpaet art="geregelt" ergaenzt={verlauf?.folgt} groesse={isPhone ? 'breit' : 'klein'} zeilen={erzGeregelt} onOpen={() => onOpenSub('messwerte')} /> : null;
+        return erzLage && erzeugerSteuern ? <KachelSpaet art="geregelt" ergaenzt={verlauf?.folgt} groesse={isPhone ? 'breit' : 'klein'} zeilen={erzGeregelt} onOpen={() => onOpenSub('messwerte')} /> : null;
       default:
         return null;
     }

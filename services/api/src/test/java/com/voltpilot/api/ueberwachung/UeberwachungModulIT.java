@@ -7,6 +7,7 @@ import static org.mockito.Mockito.when;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.voltpilot.api.TestDatenbank;
+import com.voltpilot.api.biogasbefund.BiogasBefundRepository;
 import com.voltpilot.api.geraetemeldung.GeraeteMeldungenRepository;
 import com.voltpilot.api.geraetemeldung.GeraeteMeldungenService;
 import com.voltpilot.api.modul.ModulBuchungRepository;
@@ -43,8 +44,8 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
 /**
- * VOE-167, Teil alarme: die Überwachung hängt am gebuchten Modul. Beide Basen bekommen genau die vier Meldungen
- * (Box meldet sich nicht, Gerät liefert keine Daten, Wechselrichter liefert nichts, Gerät meldet Störung); jede andere Meldung ab Werk gehört zu dem Modul ihrer Funktion,
+ * VOE-167, Teil alarme: die Überwachung hängt am gebuchten Modul. Beide Basen bekommen genau die fünf Meldungen
+ * (Box meldet sich nicht, Gerät liefert keine Daten, Wechselrichter liefert nichts, Gerät meldet Störung, Motor steht, obwohl Gas da ist); jede andere Meldung ab Werk gehört zu dem Modul ihrer Funktion,
  * und eine selbst angelegte Überwachung (Grenzwert, Empfänger, Ruhezeiten) braucht Alarme. Eine ruhende Regel bleibt
  * gespeichert und eingeschaltet und läuft nach der Buchung weiter. Echte Datenbank, echte Buchung; nur der Takt wird
  * von Hand gerufen.
@@ -135,6 +136,7 @@ class UeberwachungModulIT {
                 new GeraeteMeldungenService.Antwort("nicht_gelesen", null, List.of(), List.of()));
         dienst.geraeteMeldetLeser(new GeraeteMeldetWerteLeser(new GeraeteMeldungenRepository(app), ohneWoerter));
         dienst.pvBefundLeser(new PvBefundWerteLeser(new PvBefundRepository(app)));
+        dienst.biogasBefundLeser(new BiogasBefundWerteLeser(new BiogasBefundRepository(app)));
         return dienst;
     }
 
@@ -208,6 +210,39 @@ class UeberwachungModulIT {
         }
     }
 
+    private static void bhkwMotor(Kunde k) {
+        UUID controller = adminJdbc.queryForObject("INSERT INTO geraet (tenant_id, site_id, kennzeichen, "
+                + "einbau_kennzeichen, geraeteart, hersteller, typ, eingebaut_am) VALUES (?, ?, "
+                + "uems_geraet_kennzeichen(?), 'PFC200', 'controller', 'WAGO', 'PFC200 750-8212', "
+                + "date_trunc('minute', now()) - interval '2 days') RETURNING id", UUID.class, k.tenant(), k.anlage(),
+                k.tenant());
+        adminJdbc.update("INSERT INTO geraet_teil (tenant_id, geraet_id, teilart, te_nr, bezeichnung, eingebaut_am, "
+                + "einheit_art, nennleistung_kw) VALUES (?, ?, 'erzeugungseinheit', 1, 'BHKW 1', "
+                + "date_trunc('minute', now()) - interval '2 days', 'bhkw_motor', 400)", k.tenant(), controller);
+    }
+
+    /** VOE-293, Teil basis-motor-steht: nur diese eine Biogas-Meldung gehört zur Basis, die anderen fünf zum Modul. */
+    @Test
+    void motorStehtLaeuftInBeidenBasenOhneBuchungDieUebrigenBiogasMeldungenErstMitErzeugerUndVermarktung() {
+        for (String segment : List.of("B2C", "CI")) {
+            Kunde k = kunde(segment);
+            bhkwMotor(k);
+            TenantContext.set(k.tenant());
+            UeberwachungsService dienst = dienst();
+            dienst.lauf(Instant.now());
+            assertThat(abWerk("biogas.motor_steht")).as(segment + " ohne Buchung gesät").isEqualTo(1);
+            for (String w : List.of("biogas.motor_steht_ohne_grund", "biogas.gasspeicher_voll",
+                    "biogas.gasspeicher_voll_motor_steht", "biogas.gasspeicher_fast_leer", "biogas.sammelstoerung")) {
+                assertThat(abWerk(w)).as(w + " bleibt im Modul").isZero();
+            }
+
+            buchen(k, "erzeuger-vermarktung");
+            dienst.lauf(Instant.now());
+            assertThat(abWerk("biogas.motor_steht")).as("bleibt eine Regel").isEqualTo(1);
+            assertThat(abWerk("biogas.sammelstoerung")).as("mit dem Modul gesät").isEqualTo(1);
+        }
+    }
+
     @Test
     void dieUnterErwartungWirdErstMitAlarmeGesaet() {
         Kunde k = kunde("B2C");
@@ -226,7 +261,7 @@ class UeberwachungModulIT {
         Kunde k = kunde("CI");
         TenantContext.set(k.tenant());
         dienst().lauf(Instant.now());
-        assertThat(abWerk("box.erreichbar")).as("eine der vier Meldungen der Basis").isEqualTo(1);
+        assertThat(abWerk("box.erreichbar")).as("eine der fünf Meldungen der Basis").isEqualTo(1);
         assertThat(abWerk("anlage.preis.jetzt")).as("gehört zu Speicher-Fahrplan").isZero();
     }
 
@@ -258,7 +293,7 @@ class UeberwachungModulIT {
         assertThat(app.queryForObject("SELECT aktiv FROM ueberwachung WHERE id = ? AND geloescht_am IS NULL",
                 Boolean.class, eigene)).as("ruht, ist aber weder gelöscht noch ausgeschaltet").isTrue();
 
-        // Die vier Meldungen der Basis laufen unabhängig davon: nach den 15 Minuten der Regel ab Werk ist der Alarm da.
+        // Die fünf Meldungen der Basis laufen unabhängig davon: nach den 15 Minuten der Regel ab Werk ist der Alarm da.
         dienst.lauf(t0.plusSeconds(15 * 60 + 40));
         UUID abWerkRegel = app.queryForObject("SELECT id FROM ueberwachung WHERE herkunft = 'ab_werk' "
                 + "AND wertart = 'box.erreichbar'", UUID.class);

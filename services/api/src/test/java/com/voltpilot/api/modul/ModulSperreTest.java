@@ -95,6 +95,8 @@ class ModulSperreTest {
         assertThat(s.ueberwachungLaeuft(INDUSTRIE, "ab_werk", "pv.wechselrichter_liefert_nichts")).isTrue();
         assertThat(s.ueberwachungLaeuft(INDUSTRIE, "ab_werk", "geraet.meldet_stoerung")).isTrue();
         assertThat(s.ueberwachungLaeuft(INDUSTRIE, "ab_werk", "pv.unter_erwartung")).as("bleibt bei Alarme").isFalse();
+        assertThat(s.ueberwachungLaeuft(INDUSTRIE, "ab_werk", "biogas.motor_steht")).isTrue();
+        assertThat(s.ueberwachungLaeuft(INDUSTRIE, "ab_werk", "biogas.sammelstoerung")).as("bleibt im Modul").isFalse();
         assertThat(s.ueberwachungLaeuft(INDUSTRIE, "ab_werk", "anlage.preis.jetzt")).isFalse();
         assertThat(s.ueberwachungLaeuft(INDUSTRIE, "ab_werk", "ladepunkt.ziel_wird_knapp")).isFalse();
         assertThat(s.ueberwachungLaeuft(INDUSTRIE, "ab_werk", "anlage.netz.lastspitze_laufend")).isFalse();

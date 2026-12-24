@@ -1,19 +1,27 @@
 import { describe, expect, it } from 'vitest';
 import { MELDUNG_ZUORDNUNG, ueberwachungLaeuft, type Paket } from './modulKatalog';
 
-// Quelle: VOE-167 und VOE-291 - in beiden Basen laufen vier Meldungen (plus Wallbox-Störung) ohne Einrichtung, der Rest
+// Quelle: VOE-167, VOE-291 und VOE-293 - in beiden Basen laufen fünf Meldungen (plus Wallbox-Störung) ohne Einrichtung, der Rest
 // gehört zu Alarme oder zum Modul.
 const industrie = (...gebucht: string[]): Paket => ({ basis: 'basis-industrie', gebucht });
 const zuhause = (...gebucht: string[]): Paket => ({ basis: 'basis-zuhause', gebucht });
 
 describe('ueberwachungLaeuft', () => {
-  it('lässt die vier Meldungen der Basis in beiden Basen ohne Buchung laufen', () => {
+  it('lässt die fünf Meldungen der Basis in beiden Basen ohne Buchung laufen', () => {
     for (const paket of [industrie(), zuhause()]) {
       expect(ueberwachungLaeuft(paket, 'ab_werk', 'box.erreichbar')).toBe(true);
       expect(ueberwachungLaeuft(paket, 'ab_werk', 'datenquelle.liefert_daten')).toBe(true);
       expect(ueberwachungLaeuft(paket, 'ab_werk', 'ladepunkt.wallbox_meldet_sich_nicht')).toBe(true);
       expect(ueberwachungLaeuft(paket, 'ab_werk', 'pv.wechselrichter_liefert_nichts')).toBe(true);
       expect(ueberwachungLaeuft(paket, 'ab_werk', 'geraet.meldet_stoerung')).toBe(true);
+      expect(ueberwachungLaeuft(paket, 'ab_werk', 'biogas.motor_steht')).toBe(true);
+    }
+  });
+
+  it('lässt die übrigen Biogas-Meldungen bei Erzeuger und Vermarktung', () => {
+    for (const w of ['biogas.motor_steht_ohne_grund', 'biogas.gasspeicher_voll', 'biogas.gasspeicher_voll_motor_steht', 'biogas.gasspeicher_fast_leer', 'biogas.sammelstoerung']) {
+      expect(ueberwachungLaeuft(zuhause(), 'ab_werk', w), w).toBe(false);
+      expect(ueberwachungLaeuft(zuhause('erzeuger-vermarktung'), 'ab_werk', w), w).toBe(true);
     }
   });
 
@@ -39,10 +47,11 @@ describe('ueberwachungLaeuft', () => {
     expect(ueberwachungLaeuft(null, 'eigen', 'netz.bezug')).toBe(true);
   });
 
-  it('kennt genau fünf Wertarten als immer', () => {
+  it('kennt genau sechs Wertarten als immer', () => {
     expect(
       Object.entries(MELDUNG_ZUORDNUNG).filter(([, z]) => z === 'immer').map(([w]) => w).sort(),
     ).toEqual([
+      'biogas.motor_steht',
       'box.erreichbar',
       'datenquelle.liefert_daten',
       'geraet.meldet_stoerung',

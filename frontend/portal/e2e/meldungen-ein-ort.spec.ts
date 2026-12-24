@@ -64,7 +64,7 @@ for (const breite of [375, 1440] as const) {
       expect(fehler).toEqual([]);
     });
 
-    test(`Basis ohne Modul: Das melden wir nennt die vier Meldungen der Basis (${kunde}, ${breite}px)`, async ({ page }) => {
+    test(`Basis ohne Modul: Das melden wir nennt die fünf Meldungen der Basis (${kunde}, ${breite}px)`, async ({ page }) => {
       const fehler: string[] = [];
       page.on('console', (m) => { if (m.type() === 'error') fehler.push(m.text()); });
       page.on('pageerror', (e) => fehler.push(String(e)));
@@ -80,6 +80,8 @@ for (const breite of [375, 1440] as const) {
       await expect(zeilen.filter({ hasText: 'Wechselrichter liefert nichts' })).toHaveCount(1);
       await expect(zeilen.filter({ hasText: 'Gerät meldet Störung' })).toHaveCount(1);
       await expect(zeilen.filter({ hasText: 'unter der Erwartung' }), 'bleibt bei Alarme').toHaveCount(0);
+      await expect(zeilen.filter({ hasText: 'Motor steht, obwohl Gas da ist' })).toHaveCount(1);
+      await expect(zeilen.filter({ hasText: 'Sammelstörung' }), 'bleibt bei Erzeuger und Vermarktung').toHaveCount(0);
       expect(await ueberlauf(page)).toBe(0);
       expect(fehler).toEqual([]);
     });

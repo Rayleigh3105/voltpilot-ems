@@ -758,7 +758,7 @@ function DasMeldenWir({
   // Eine Meldung ab Werk aus einem nicht gebuchten Modul gibt es hier nicht; eine eigene Überwachung ohne Alarme
   // bleibt stehen, steht aber still und lässt sich erst mit Alarme wieder ändern.
   const sichtbareRegeln = regeln.filter((r) => laeuft(r) || r.herkunft !== 'ab_werk');
-  // Die Wallbox-Störung ist in der Basis ein Teil von „Gerät liefert keine Daten“, keine fünfte Meldung neben den vier der Basis.
+  // Die Wallbox-Störung ist in der Basis ein Teil von „Gerät liefert keine Daten“, keine sechste Meldung neben den fünf der Basis.
   const wallboxInDatenquelle = !alarmeDa && sichtbareRegeln.some((r) => r.herkunft === 'ab_werk' && r.wertart === 'datenquelle.liefert_daten');
   const gezeigt = wallboxInDatenquelle
     ? sichtbareRegeln.filter((r) => !(r.herkunft === 'ab_werk' && r.wertart === 'ladepunkt.wallbox_meldet_sich_nicht'))

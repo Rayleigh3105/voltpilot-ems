@@ -12,6 +12,7 @@ import { consumersApi } from '../src/consumers/consumersApi';
 import { keycloak } from '../src/auth';
 import { derive } from '../src/topology';
 import { zustellwegeFixture } from './zustellwege-fixture';
+import { modulKunde } from './modul-fixture';
 import {
   ENGELHARDT_LAGEN,
   ERZEUGER_FAELLE,
@@ -469,6 +470,8 @@ export function installHelpFixtures() {
       anlagenZahl: 2, gebaeudeZahl: 0, bereichZahl: 0, flaecheM2: null, flaecheQuelle: null }] }),
     createSite: async (input: object) => ({ ...site, ...input }), claimDevice: result(devices[0]),
   });
+  // `&paket=basis`: der Kunde der Basis ohne Erzeuger und Vermarktung (VOE-293, Teil basis-motor-steht).
+  if (params.get('paket') === 'basis') modulKunde('basis-industrie', ['erzeuger-vermarktung'], []);
   Object.assign(entitiesApi, { typeCatalog: result({ catalog_version: '1.0', types: definitions.map((d) => ({ type: d.entityType, label: d.typeLabel, category: d.category, controllable: d.control, composed: false, default_failsafe: 'release' })) }) });
   Object.assign(consumersApi, { options: result({ types: [], signals: [], intents: [], hasStorage: true, reportedSources: [] }), list: result([]), status: result([]), overrides: result([]), fulfillment: result([]) });
   const ausstattungAntwort = ausstattungArten.length > 0
