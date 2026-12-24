@@ -2613,10 +2613,10 @@ export function AnlageSeite({
         return wertWidget(id);
       case 'einheiten':
         return erzLage && erzLage.einheiten.length > 0 ? (
-          <KachelSpaet art="einheiten" groesse={isPhone ? 'breit' : 'klein'} siteId={site.id} neuLaden={reloadKey} lage={erzeugerSteuern ? erzLage : ohneSoll(erzLage)} befunde={biogas?.befunde ?? null} stand={E?.einheitenStand(erzLage, now)} onOpen={erzeugerSteuern ? () => onOpenSub('steuerung') : null} />
+          <KachelSpaet art="einheiten" groesse={isPhone ? 'breit' : 'klein'} lage={erzeugerSteuern ? erzLage : ohneSoll(erzLage)} befunde={biogas?.befunde ?? null} stand={E?.einheitenStand(erzLage, now)} onOpen={erzeugerSteuern ? () => onOpenSub('steuerung') : null} />
         ) : null;
       case 'gas':
-        return erzLage?.art === 'bhkw' ? <KachelSpaet art="gas" groesse={isPhone ? 'breit' : 'klein'} lage={biogas?.lage ?? null} onOpen={() => onOpenSub('steuerung')} /> : null;
+        return erzLage?.art === 'bhkw' ? <KachelSpaet art="gas" groesse={isPhone ? 'breit' : 'klein'} lage={biogas?.lage ?? null} onOpen={erzeugerSteuern ? () => onOpenSub('steuerung') : null} /> : null;
       case 'geregelt':
         return erzLage ? <KachelSpaet art="geregelt" ergaenzt={verlauf?.folgt} groesse={isPhone ? 'breit' : 'klein'} zeilen={erzGeregelt} onOpen={() => onOpenSub('messwerte')} /> : null;
       default:
