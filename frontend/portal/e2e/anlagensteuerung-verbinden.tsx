@@ -9,6 +9,7 @@ import { api, type Device, type NetzVermarktung, type UemsDatenquelle, type Uems
 import { anlagensteuerungApi } from '../src/anlagensteuerungApi';
 import type { ErzeugerKopf } from '../src/anlagensteuerungAssistent';
 import { AnlagensteuerungAssistent } from '../src/components/AnlagensteuerungAssistent';
+import { biogasLageApi, type BiogasLage, type BiogasWert } from '../src/biogasLageApi';
 import { ueberwachungApi } from '../src/ueberwachungApi';
 import '../designsystem/tokens/fonts.css';
 import '../designsystem/tokens/colors.css';
@@ -77,6 +78,21 @@ Object.assign(anlagensteuerungApi, {
   namen: async () => NV,
 });
 Object.assign(ueberwachungApi, { anlegen: async () => ({}) });
+
+// Schritt Biogas (VOE-293 Teil biogas-portal): nach dem Anlegen liest die Box das Biogas-Bild - nur beim BHKW-Fall.
+const w = (wert: number | null): BiogasWert => ({ wert, gemessenAm: wert == null ? null : new Date().toISOString(), aktuell: wert != null });
+const BILD: BiogasLage = {
+  geraetId: 'g-7', vorhanden: fall === 'bhkw', stand: fall === 'bhkw' ? 'aktuell' : 'keine_daten', gemessenAm: new Date().toISOString(), h2sGrenzePpm: null,
+  gas: fall === 'bhkw' ? { methan: w(52), co2: w(46), sauerstoff: w(0.4), schwefelwasserstoff: w(120), analyseAlterS: w(0), fackel: w(0),
+    fackelStunden: w(null), fackelStarts: w(null), gasBits: w(null), speicherdruck: w(null), gasspeicher: w(90) } : null,
+  behaelter: fall === 'bhkw' ? [
+    { nr: 1, art: 1, name: null, temperatur: w(41.8), sollTemperatur: w(null), fuellstand: w(82), volumen: w(2000), bits: w(null), ueblich: null },
+    { nr: 2, art: 2, name: null, temperatur: w(39.6), sollTemperatur: w(null), fuellstand: w(75), volumen: w(null), bits: w(null), ueblich: null },
+  ] : [],
+  antriebe: fall === 'bhkw' ? [{ nr: 1, art: 1, name: null, behaelter: 1, zustand: w(1), strom: w(null), laufzeitHeute: w(null) }] : [],
+  motoren: fall === 'bhkw' ? [{ nr: 1, einheit: 1, name: null, kuehlwasser: w(98), abgas: w(null), oeldruck: w(2.1), betriebsstunden: w(61240), starts: w(2), energie: w(null), wartung: w(null), fehler: [] }] : [],
+};
+Object.assign(biogasLageApi, { lage: async () => BILD, einrichten: async () => BILD });
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <AnlagensteuerungAssistent site={SITE} boxen={[BOX]} onClose={() => {}} onFertig={() => {}} herzschlagAbstandMs={300} />,

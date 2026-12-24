@@ -66,7 +66,7 @@ Warnung, `biogas.gasqualitaet`, wenn die Analyse (`analyse_gueltig`) nicht älte
 
 Ohne eingetragene Motorgrenze bewertet VoltPilot den Schwefelwasserstoff nicht; Methan und Sauerstoff bewertet er trotzdem.
 Die Dauer für Methan und Sauerstoff nennt der Plan nicht; zehn Minuten fangen das Rauschen eines Analysators ab.
-Das Eintragen der Grenze gehört zum Assistenten im Portal; bis dahin steht die Spalte leer.
+Die Grenze trägt der Schritt Biogas des Assistenten „Anlagensteuerung verbinden“ ein (`PUT /api/v1/geraete/{id}/anlagensteuerung/biogas`, Recht `geraet.einrichten`); ohne Eintrag steht die Spalte leer.
 Ist ein Wert unbekannt und keiner außerhalb, wird nicht bewertet; ein offener Befund bleibt dann.
 Die Spalte `gruende` nennt, welche Werte außerhalb stehen (`h2s`, `methan`, `sauerstoff`).
 Nur die dort genannten Werte schließen mit der Rückkehrgrenze der Tabelle und dem jüngsten Wert; jeder andere Wert wird weiter mit seiner Öffnungsgrenze und Dauer beurteilt, so dass ein Wert, der nie außerhalb stand, einen offenen Befund nicht hält und nicht als Grund erscheint.
@@ -92,3 +92,12 @@ Je Anlage, Art und Einheit gibt es höchstens einen offenen Befund.
 Die Zahlen zu Druck, Fackel und Gas (`druck_mbar`, `fackel_stunden`, `methan_pct`, `sauerstoff_pct`, `h2s_ppm`, `h2s_grenze_ppm`) sind `NULL`, wo die Art sie nicht trägt oder der Wert unbekannt ist - nie 0.
 `GET /api/v1/sites/{siteId}/biogas-befunde` liefert die aktuellen Befunde für die Kachel Motoren im Cockpit; eine fremde Anlage ist 404.
 Die Dienste werten nur die erste Anlagensteuerung mit einem BHKW-Motor aus.
+
+## Biogas-Lage für das Portal
+
+`GET /api/v1/sites/{siteId}/biogas` liefert die Werte des Biogas-Bilds für die Kacheln „Gas und Behälter“ und „Motoren“, den Abschnitt Biogas der Anlagensteuerung und die Motorwerte (`BiogasLageDienst`).
+Jeder Wert trägt `wert`, `gemessenAm` und `aktuell`; unbekannt ist `wert: null`, nie 0, und ein Wert älter als die Frische des Bilds (180 s) ist nicht `aktuell`.
+Der Gasspeicher in % gilt nur mit gültigem Bit 4 von `erzeuger.a.a_gueltig`.
+`ueblich` je Behälter ist ein Anzeigeband (5. bis 95. Perzentil der Temperatur der letzten 7 Tage, erst ab 1 Tag Messwerten); es ist keine Grenze und löst keine Meldung aus.
+Die Namen der Behälter, Antriebe und Motoren stehen in `geraet.biogas_namen`, die Motorgrenze in `geraet.biogas_h2s_grenze_ppm`; beides schreibt nur der `PUT` oben.
+Steht ein Motor, nennt der Meldungssatz die Ursache aus der offenen Störung der Motorsteuerung („Der Motor meldet „…“.“), sofern sie zur Einheit passt.

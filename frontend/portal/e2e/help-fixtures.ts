@@ -5,6 +5,7 @@ import { rechteSeed, sichtbareListe } from '../src/test/rollenFixtures';
  */
 import { ausstattungFaehigkeiten, type AusstattungArtId } from '../src/ausstattung';
 import { biogasBefundApi } from '../src/biogasBefundApi';
+import { biogasLageApi, type BiogasLage, type BiogasWert } from '../src/biogasLageApi';
 import { api, type ErzeugerJetzt, type Funktionen, type Unternehmen } from '../src/api';
 import { einheitPunkt, ERZEUGER_PUNKT } from '../src/erzeuger';
 import { entitiesApi } from '../src/entitiesApi';
@@ -274,6 +275,9 @@ export function installHelpFixtures() {
   // `&biogas=steht` (Cockpit-Kachel „Motoren“, `cockpit-erzeuger.spec.ts`): Motor 1 steht im Registerbild (Zustand
   // „bereit“, 0 kW bei 66 kW Soll) und der Biogas-Dienst meldet den Befund dazu - nur ein Zustand, den es gibt.
   const biogasBefund = params.get('biogas');
+  // Ohne Biogas-Fall meldet die Bühne weder Biogas-Bild noch Befund (kein Netz: ein ungesetzter Aufruf wäre ein Verbindungsfehler).
+  (biogasLageApi as unknown as Record<string, unknown>).lage = async () => ({ geraetId: null, vorhanden: false, stand: 'keine_daten', gemessenAm: null, h2sGrenzePpm: null, gas: null, behaelter: [], antriebe: [], motoren: [] } satisfies BiogasLage);
+  (biogasBefundApi as unknown as Record<string, unknown>).befunde = async () => ({ befunde: [] });
   if (erzFall === 'buettner' && biogasBefund === 'steht') {
     const seit = new Date(Date.now() - 40 * 60_000).toISOString();
     (biogasBefundApi as unknown as Record<string, unknown>).befunde = async () => ({
@@ -283,6 +287,21 @@ export function installHelpFixtures() {
           druckMbar: null, fackelStunden: null, methanPct: null, sauerstoffPct: null, h2sPpm: null, h2sGrenzePpm: null, gruende: null },
       ],
     });
+  }
+  // `&biogas=steht` zeigt auch „Gas und Behälter“ (VOE-293 Teil biogas-portal): Zahlen der Vorschau, Fermenter im üblichen Bereich.
+  if (erzFall === 'buettner' && biogasBefund === 'steht') {
+    const w = (wert: number | null, vorS = 30): BiogasWert => ({ wert, gemessenAm: wert == null ? null : new Date(Date.now() - vorS * 1000).toISOString(), aktuell: wert != null });
+    const lage: BiogasLage = {
+      geraetId: null, vorhanden: true, stand: 'aktuell', gemessenAm: new Date(Date.now() - 30_000).toISOString(), h2sGrenzePpm: 200,
+      gas: { methan: w(52, 540), co2: w(46), sauerstoff: w(0.4), schwefelwasserstoff: w(120), analyseAlterS: w(0, 540), fackel: w(0),
+        fackelStunden: w(null), fackelStarts: w(null), gasBits: w(null), speicherdruck: w(null), gasspeicher: w(62) },
+      behaelter: [
+        { nr: 1, art: 1, name: null, temperatur: w(41.8), sollTemperatur: w(null), fuellstand: w(82), volumen: w(2000), bits: w(null), ueblich: { von: 41.5, bis: 42.2 } },
+        { nr: 2, art: 2, name: null, temperatur: w(39.6), sollTemperatur: w(null), fuellstand: w(75), volumen: w(null), bits: w(null), ueblich: { von: 39.2, bis: 40 } },
+      ],
+      antriebe: [], motoren: [],
+    };
+    (biogasLageApi as unknown as Record<string, unknown>).lage = async () => lage;
   }
   // `&biogas=gas` / `&biogas=druck`: die Befunde aus dem Biogas-Bild (VOE-293 Teil biogas-befunde) auf der Kachel „Motoren“ -
   // Gas mit allen drei Werten außerhalb (der längste Satz) und Überdruck mit Druckwert (die Marke „Gefahr“).

@@ -20,6 +20,8 @@ import {
 import { keycloak } from '../src/auth';
 import { consumersApi } from '../src/consumers/consumersApi';
 import { erzeugerVorgabenApi } from '../src/erzeugerVorgabenApi';
+import { biogasLageApi, type BiogasLage, type BiogasWert } from '../src/biogasLageApi';
+import { biogasBefundApi, type BiogasBefund } from '../src/biogasBefundApi';
 import { anlagensteuerungGeraetId, einheitGeraetId } from '../src/geraetAdresse';
 import { anbindungApi } from '../src/geraetAnbindung';
 import { anlagensteuerungApi } from '../src/anlagensteuerungApi';
@@ -477,6 +479,48 @@ Object.assign(leistungBegrenzenApi, {
     return structuredClone(gesetzt);
   },
 });
+// `&biogas=1`: das Biogas-Bild der Anlage Engelhardt (Zahlen der Vorschau): Motor 1 steht, der Gasspeicher läuft voll.
+// Ohne `&biogas=1` meldet die Bühne kein Biogas-Bild (kein Netz: ein ungesetzter Aufruf wäre ein Verbindungsfehler).
+const keinBiogas: BiogasLage = { geraetId: null, vorhanden: false, stand: 'keine_daten', gemessenAm: null, h2sGrenzePpm: null, gas: null, behaelter: [], antriebe: [], motoren: [] };
+Object.assign(biogasLageApi, { lage: async () => keinBiogas });
+Object.assign(biogasBefundApi, { befunde: async () => ({ befunde: [] }) });
+if (frage.get('biogas') === '1') {
+  const w = (wert: number | null, vorS = 30): BiogasWert => ({ wert, gemessenAm: wert == null ? null : new Date(jetzt - vorS * 1000).toISOString(), aktuell: wert != null });
+  const lageBiogas = (): BiogasLage => ({
+    geraetId: F.s.geraet_id, vorhanden: true, stand: 'aktuell', gemessenAm: new Date(jetzt - 30_000).toISOString(), h2sGrenzePpm: 200,
+    gas: {
+      methan: w(52, 540), co2: w(46), sauerstoff: w(0.4), schwefelwasserstoff: w(120), analyseAlterS: w(0, 540), fackel: w(0),
+      fackelStunden: w(null), fackelStarts: w(null), gasBits: w(null), speicherdruck: w(null), gasspeicher: w(90),
+    },
+    behaelter: [
+      { nr: 1, art: 1, name: null, temperatur: w(41.8), sollTemperatur: w(42), fuellstand: w(82), volumen: w(2000), bits: w(null), ueblich: { von: 41.5, bis: 42.2 } },
+      { nr: 2, art: 2, name: null, temperatur: w(39.6), sollTemperatur: w(null), fuellstand: w(75), volumen: w(null), bits: w(null), ueblich: { von: 39.2, bis: 40 } },
+      { nr: 3, art: 3, name: 'Gärrestlager', temperatur: w(null), sollTemperatur: w(null), fuellstand: w(64), volumen: w(null), bits: w(null), ueblich: null },
+    ],
+    antriebe: [
+      { nr: 1, art: 1, name: 'Rührwerk Fermenter 1', behaelter: 1, zustand: w(1), strom: w(null), laufzeitHeute: w(370) },
+      { nr: 2, art: 1, name: 'Rührwerk Fermenter 2', behaelter: 1, zustand: w(2), strom: w(null), laufzeitHeute: w(null) },
+      { nr: 3, art: 2, name: 'Zentralpumpe', behaelter: null, zustand: w(0), strom: w(null), laufzeitHeute: w(null) },
+    ],
+    motoren: [{ nr: 1, einheit: 1, name: null, kuehlwasser: w(98), abgas: w(185), oeldruck: w(0), betriebsstunden: w(61240), starts: w(2), energie: w(null), wartung: w(312), fehler: [3325] }],
+  });
+  const seit = new Date(jetzt - 22 * 60_000).toISOString();
+  const befund = (art: BiogasBefund['art'], ueber: Partial<BiogasBefund>): BiogasBefund => ({
+    art, einheitName: null, seit, sollKw: null, fuellstandPct: null, vollInMin: null, motorSteht: false, verlustKwh: null,
+    druckMbar: null, fackelStunden: null, methanPct: null, sauerstoffPct: null, h2sPpm: null, h2sGrenzePpm: null, gruende: null, ...ueber,
+  });
+  Object.assign(biogasLageApi, {
+    lage: async () => lageBiogas(),
+    einrichten: async () => lageBiogas(),
+  });
+  Object.assign(biogasBefundApi, {
+    befunde: async () => ({ befunde: [
+      befund('motor_steht', { einheitName: 'Motor 1', sollKw: 400, fuellstandPct: 90, verlustKwh: 49 }),
+      befund('gasspeicher_voll', { fuellstandPct: 90, vollInMin: 40, motorSteht: true }),
+    ] }),
+  });
+}
+
 if (grenzeParam) {
   Object.assign(erzeugerVorgabenApi, {
     chronik: async () => ({ site_id: site.id, von: '', bis: '', verarbeitet_bis: null, luecken: [], vorgaben: grenzeVorgaben(grenzeLage ?? 'frei', new Date()) }),

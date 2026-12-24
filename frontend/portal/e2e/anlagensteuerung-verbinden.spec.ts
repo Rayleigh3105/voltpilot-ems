@@ -74,6 +74,16 @@ test('Anlagensteuerung verbinden: Kopf, Einheiten, Netz und Vermarktung, Alarme'
   await expect(dialog.getByText('Anlagensteuerung angelegt')).toBeVisible();
   await expect(dialog.getByText('✓ Fernsteuerung nicht bereit angelegt')).toBeVisible();
   await schritt(page, '5-angelegt', isMobile);
+
+  // Schritt Biogas (VOE-293 Teil biogas-portal): nach dem Anlegen, mit dem, was die Box im Bild gefunden hat.
+  const biogas = dialog.locator('[data-schritt="biogas"]');
+  await expect(biogas.getByRole('heading', { name: 'Im Bild gefunden' })).toBeVisible();
+  await expect(biogas.getByRole('list', { name: 'Im Bild gefunden' })).toContainText('Gasanalyse');
+  await expect(biogas.getByLabel('Behälter 1')).toBeVisible();
+  await expect(biogas.getByLabel('Schwefelwasserstoff höchstens (ppm)')).toBeVisible();
+  await expect(biogas).toContainText('Probewoche');
+  await biogas.getByLabel('Behälter 1').scrollIntoViewIfNeeded();
+  await schritt(page, '6-biogas', isMobile);
   expect(fehler).toEqual([]);
 });
 

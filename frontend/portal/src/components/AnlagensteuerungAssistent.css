@@ -138,7 +138,8 @@
   .vp-anst-aktionen > * { width: 100%; }
 }
 
-/* Schritt Biogas: was die Steuerung gesendet hat, als ruhige Chips. */
+/* Schritt Biogas: steht unter der Liste des Anlegens und braucht Luft nach oben; die Chips sind ruhig. */
+.vp-anst-schritt[data-schritt='biogas'] { margin-top: 20px; }
 .vp-anst-chips {
   display: flex;
   flex-wrap: wrap;
