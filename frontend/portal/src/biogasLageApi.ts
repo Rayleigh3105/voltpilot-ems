@@ -1,5 +1,5 @@
 /**
- * Die Biogas-Lage einer Anlage (`GET /sites/{id}/biogas`) und der Eintrag von Namen und Motorgrenze
+ * Die Biogas-Lage einer Anlage (`GET /sites/{id}/biogas`) und der Eintrag von Namen (Behälter, Antriebe) und Motorgrenze
  * (`PUT /geraete/{id}/anlagensteuerung/biogas`, Schritt Biogas im Assistenten). Eigenes Modul wie `biogasBefundApi.ts`;
  * Bühnen patchen dieses Objekt. Jeder Wert trägt sein Alter: `wert === null` heißt unbekannt (nie 0), `aktuell === false`
  * heißt, die Probe ist älter als die Frische des Biogas-Bilds.
@@ -58,6 +58,7 @@ export interface BiogasMotor {
   nr: number;
   /** Die Einheit (TE-Nummer) des Motors im Erzeuger-Bild. */
   einheit: number | null;
+  /** Der Name der Einheit `einheit` wie in ihrer Motorzeile; `null` nur, wenn das Bild keine Einheit nennt. */
   name: string | null;
   kuehlwasser: BiogasWert;
   abgas: BiogasWert;
@@ -83,10 +84,10 @@ export interface BiogasLage {
   motoren: BiogasMotor[];
 }
 
-/** Namen je Abschnitt (`b` Behälter, `a` Antriebe, `m` Motoren) und Nummer ab 1. */
+/** Namen je Abschnitt (`b` Behälter, `a` Antriebe) und Nummer ab 1; ein Motor heißt wie seine Einheit. */
 export interface BiogasEinrichten {
   h2sGrenzePpm: number | null;
-  namen: { b?: Record<string, string>; a?: Record<string, string>; m?: Record<string, string> };
+  namen: { b?: Record<string, string>; a?: Record<string, string> };
 }
 
 export const biogasLageApi = {

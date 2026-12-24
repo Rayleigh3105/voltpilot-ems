@@ -31,7 +31,7 @@ describe('BiogasSchritt', () => {
     fireEvent.change(screen.getByLabelText('Schwefelwasserstoff höchstens (ppm)'), { target: { value: '200' } });
     fireEvent.click(screen.getByRole('button', { name: 'Biogas speichern' }));
     await screen.findByText(/Die Angaben zu Biogas sind gespeichert/);
-    expect(einrichten).toHaveBeenCalledWith('g1', { h2sGrenzePpm: 200, namen: { b: { '1': 'Fermenter Nord' }, a: {}, m: {} } });
+    expect(einrichten).toHaveBeenCalledWith('g1', { h2sGrenzePpm: 200, namen: { b: { '1': 'Fermenter Nord' }, a: {} } });
   });
 
   it('lehnt eine unlesbare Grenze ab, ohne zu senden', async () => {
@@ -63,7 +63,7 @@ describe('BiogasSchritt', () => {
     fireEvent.change(screen.getByLabelText('Behälter 1'), { target: { value: 'Fermenter Nord' } });
     await waitFor(() => expect(verlassen.current).not.toBeNull());
     expect(await verlassen.current!()).toBe(true);
-    expect(einrichten).toHaveBeenCalledWith('g1', { h2sGrenzePpm: null, namen: { b: { '1': 'Fermenter Nord' }, a: {}, m: {} } });
+    expect(einrichten).toHaveBeenCalledWith('g1', { h2sGrenzePpm: null, namen: { b: { '1': 'Fermenter Nord' }, a: {} } });
     fireEvent.change(screen.getByLabelText('Schwefelwasserstoff höchstens (ppm)'), { target: { value: 'viel' } });
     await waitFor(() => expect(verlassen.current).not.toBeNull());
     expect(await verlassen.current!(), 'eine unlesbare Grenze hält den Dialog offen').toBe(false);

@@ -70,11 +70,16 @@ Object.assign(api, {
   anlagensteuerungen: async () => ({ einrichtung: { moeglich: true, grund: null, boxen: [{ device_id: BOX.id, faehig: true }] }, steuerungen: [] }),
   netzVermarktung: async () => NV,
 });
+// Die Bezeichnungen aus dem Schritt Einheiten: der Server nennt den Motor im Schritt Biogas danach.
+let angelegt: { te_nr: number; bezeichnung: string | null }[] = [];
 Object.assign(anlagensteuerungApi, {
-  anlegen: async (_site: string, body: { bezeichnung: string | null; einheiten: { te_nr: number; bezeichnung: string | null }[] }) => ({
-    geraet_id: 'g-7', kennzeichen: 'G-7', bezeichnung: body.bezeichnung, entity_id: 'e-7',
-    einheiten: body.einheiten.map((e) => ({ te_nr: e.te_nr, bezeichnung: e.bezeichnung })),
-  }),
+  anlegen: async (_site: string, body: { bezeichnung: string | null; einheiten: { te_nr: number; bezeichnung: string | null }[] }) => {
+    angelegt = body.einheiten;
+    return {
+      geraet_id: 'g-7', kennzeichen: 'G-7', bezeichnung: body.bezeichnung, entity_id: 'e-7',
+      einheiten: body.einheiten.map((e) => ({ te_nr: e.te_nr, bezeichnung: e.bezeichnung })),
+    };
+  },
   namen: async () => NV,
 });
 Object.assign(ueberwachungApi, { anlegen: async () => ({}) });
@@ -92,7 +97,11 @@ const BILD: BiogasLage = {
   antriebe: fall === 'bhkw' ? [{ nr: 1, art: 1, name: null, behaelter: 1, zustand: w(1), strom: w(null), laufzeitHeute: w(null) }] : [],
   motoren: fall === 'bhkw' ? [{ nr: 1, einheit: 1, name: null, kuehlwasser: w(98), abgas: w(null), oeldruck: w(2.1), betriebsstunden: w(61240), starts: w(2), energie: w(null), wartung: w(null), fehler: [] }] : [],
 };
-Object.assign(biogasLageApi, { lage: async () => BILD, einrichten: async () => BILD });
+const lageNachAnlegen = (): BiogasLage => ({
+  ...BILD,
+  motoren: BILD.motoren.map((m) => ({ ...m, name: angelegt.find((e) => e.te_nr === m.einheit)?.bezeichnung?.trim() || `Motor ${m.einheit}` })),
+});
+Object.assign(biogasLageApi, { lage: async () => lageNachAnlegen(), einrichten: async () => lageNachAnlegen() });
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <AnlagensteuerungAssistent site={SITE} boxen={[BOX]} onClose={() => {}} onFertig={() => {}} herzschlagAbstandMs={300} />,

@@ -58,6 +58,18 @@ for (const breite of BREITEN) {
     expect(fehler).toEqual([]);
   });
 
+  test(`Anlagensteuerung: der Abschnitt Biogas nennt den Motor wie seine Einheit und fragt keinen zweiten Namen (${breite} px)`, async ({ page }) => {
+    const fehler = await oeffne(page, breite, '/e2e/anlagensteuerung.html?fall=engelhardt&biogas=1&flaeche=geraet&einheitname=BHKW%20Nord');
+    const bio = page.getByTestId('biogas-abschnitt');
+    await expect(bio.getByRole('list', { name: 'Motoren' }).locator('li').first()).toContainText('BHKW Nord');
+    await bio.getByText('Namen und Grenze eintragen').click();
+    await expect(bio.getByRole('list', { name: 'Im Bild gefunden' })).toContainText('Motorwerte für BHKW Nord');
+    await expect(bio.getByRole('textbox', { name: /^Motor/ })).toHaveCount(0);
+    await expect(bio.getByText('Ein Motor heißt wie seine Einheit.', { exact: false })).toBeVisible();
+    expect(await querlauf(page)).toBe(0);
+    expect(fehler).toEqual([]);
+  });
+
   test(`Anlagensteuerung: Speichern im Abschnitt Biogas lässt die Seite stehen, die Bestätigung bleibt (${breite} px)`, async ({ page }) => {
     await oeffne(page, breite, '/e2e/anlagensteuerung.html?fall=engelhardt&biogas=1&flaeche=geraet&langsam=1');
     const bio = page.getByTestId('biogas-abschnitt');

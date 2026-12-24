@@ -6,7 +6,7 @@ import { einrichtenAnfrage, gefunden, h2sGrenzeAus, namenFelder } from '../bioga
 import './AnlagensteuerungAssistent.css';
 
 /**
- * Namen der Behälter, Rührwerke und Motoren und die Schwefelwasserstoff-Grenze des Motors: ein Formular für zwei
+ * Namen der Behälter und Rührwerke und die Schwefelwasserstoff-Grenze des Motors: ein Formular für zwei
  * Stellen - den Schritt Biogas des Assistenten (gleich nach dem Anlegen) und den Abschnitt Biogas der Anlagensteuerung
  * (jede bestehende Anlage). Beide schreiben über dieselbe Route; wer sie zeigt, prüft vorher das Recht `geraet.einrichten`.
  */
@@ -92,6 +92,9 @@ export function BiogasFormular({ lage, geraetId, beimVerlassen, beiGespeichert }
       <ul className="vp-anst-chips" aria-label="Im Bild gefunden">
         {gelesen.map((g) => <li key={g}>{g}</li>)}
       </ul>
+      {aktuell.motoren.length > 0 && (
+        <p className="vp-anst-hinweis">Ein Motor heißt wie seine Einheit. Umbenennen können Sie ihn auf seiner Seite unter „Bearbeiten“.</p>
+      )}
       {felder.length > 0 && (
         <>
           <h3>Namen</h3>

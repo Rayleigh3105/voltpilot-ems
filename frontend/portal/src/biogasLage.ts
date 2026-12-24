@@ -38,8 +38,12 @@ export function antriebName(a: Pick<BiogasAntrieb, 'nr' | 'art' | 'name'>): stri
   const art = a.art != null ? ANTRIEB_ART[a.art] : undefined;
   return art ? `${art} ${a.nr}` : `Antrieb ${a.nr}`;
 }
-export function motorName(m: Pick<BiogasMotor, 'nr' | 'name'>): string {
-  return m.name ?? `Motor ${m.nr}`;
+/**
+ * Ein Motor heißt wie seine Einheit (`einheitName`): den Namen liefert der Server aus der Bezeichnung der Einheit, die
+ * der Motorblock im Bild nennt. Ohne ihn zählt die TE-Nummer wie in der Motorzeile, nur ohne Einheit die Blocknummer.
+ */
+export function motorName(m: Pick<BiogasMotor, 'nr' | 'einheit' | 'name'>): string {
+  return m.name ?? `Motor ${m.einheit ?? m.nr}`;
 }
 
 export function istBekannt(w: BiogasWert | null | undefined): w is BiogasWert & { wert: number } {
@@ -242,9 +246,12 @@ export function gasZeilen(lage: BiogasLage, vollBefund: { vollInMin: number | nu
   ];
 }
 
-/** Eine Zeile mit Hinweis je Behälter, Antrieb und Motor im Schritt Biogas des Assistenten. */
+/**
+ * Eine Zeile mit Hinweis je Behälter und Antrieb im Schritt Biogas des Assistenten. Motoren haben hier kein Feld: ein
+ * Motor heißt wie seine Einheit, und die benennt der Installateur an einer Stelle (Schritt Einheiten, Seite des Motors).
+ */
 export interface NamenFeld {
-  abschnitt: 'b' | 'a' | 'm';
+  abschnitt: 'b' | 'a';
   nr: number;
   label: string;
   /** „Fermenter · 2.000 m³“ - woran der Installateur das Gerät erkennt. */
@@ -264,15 +271,12 @@ export function namenFelder(lage: BiogasLage): NamenFeld[] {
     const ort = a.behaelter != null ? `in Behälter ${a.behaelter}` : null;
     felder.push({ abschnitt: 'a', nr: a.nr, label: `Antrieb ${a.nr}`, hinweis: [art, ort].filter(Boolean).join(' · ') || null, start: a.name ?? '' });
   }
-  for (const m of lage.motoren) {
-    felder.push({ abschnitt: 'm', nr: m.nr, label: `Motor ${m.nr}`, hinweis: m.einheit != null ? `Einheit ${m.einheit}` : null, start: m.name ?? '' });
-  }
   return felder;
 }
 
 /** Der Körper der Anfrage: alle Felder, ein leeres löscht den Namen am Server. */
-export function einrichtenAnfrage(felder: readonly NamenFeld[], eingaben: Readonly<Record<string, string>>, h2s: number | null): { h2sGrenzePpm: number | null; namen: Record<'b' | 'a' | 'm', Record<string, string>> } {
-  const namen: Record<'b' | 'a' | 'm', Record<string, string>> = { b: {}, a: {}, m: {} };
+export function einrichtenAnfrage(felder: readonly NamenFeld[], eingaben: Readonly<Record<string, string>>, h2s: number | null): { h2sGrenzePpm: number | null; namen: Record<'b' | 'a', Record<string, string>> } {
+  const namen: Record<'b' | 'a', Record<string, string>> = { b: {}, a: {} };
   for (const f of felder) namen[f.abschnitt][String(f.nr)] = (eingaben[`${f.abschnitt}${f.nr}`] ?? f.start).trim();
   return { h2sGrenzePpm: h2s, namen };
 }

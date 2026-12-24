@@ -8,7 +8,7 @@ const ABSTAND_MS = 5000;
 
 /**
  * Schritt Biogas des Assistenten „Anlagensteuerung verbinden“ (VOE-293 Teil biogas-portal): was die Steuerung an
- * Biogas-Werten sendet, die Namen der Behälter, Rührwerke und Motoren und die Schwefelwasserstoff-Grenze des Motors.
+ * Biogas-Werten sendet, die Namen der Behälter und Rührwerke und die Schwefelwasserstoff-Grenze des Motors.
  * Er steht nach dem Anlegen, weil das Biogas-Bild erst gelesen wird, wenn die Steuerung angelegt ist; ein Name oder
  * eine Grenze, die hier fehlt, trägt der Installateur später im Abschnitt Biogas der Anlagensteuerung nach
  * (dasselbe Formular, `BiogasFormular`).

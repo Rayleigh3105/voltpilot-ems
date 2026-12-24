@@ -123,6 +123,9 @@ const F = grenzeParam
   : fall === 'engelhardt'
     ? { s: engelhardt(), w: engelhardtWerte(lage), nv: engelhardtNv(), entity: ENTITY_ENGELHARDT, name: 'Biogas Engelhardt' }
     : { s: buettner(), w: buettnerWerte(), nv: buettnerNv(), entity: ENTITY_BUETTNER, name: 'Büttner/Engelhard' };
+// `&einheitname=BHKW Nord`: die erste Einheit trägt eine Bezeichnung, wie nach „Bearbeiten“ auf der Seite des Motors.
+const einheitname = frage.get('einheitname');
+if (einheitname) F.s.einheiten[0] = { ...F.s.einheiten[0], bezeichnung: einheitname };
 // Die Werte altern nicht: die Bühne stellt ihre Lesungen auf „jetzt“.
 const jetzt = Date.now();
 const versatz = jetzt - Date.parse(JETZT);
@@ -514,7 +517,8 @@ if (frage.get('biogas') === '1') {
       { nr: 2, art: 1, name: 'Rührwerk Fermenter 2', behaelter: 1, zustand: w(2), strom: w(null), laufzeitHeute: w(null) },
       { nr: 3, art: 2, name: 'Zentralpumpe', behaelter: null, zustand: w(0), strom: w(null), laufzeitHeute: w(null) },
     ],
-    motoren: [{ nr: 1, einheit: 1, name: null, kuehlwasser: w(98), abgas: w(185), oeldruck: w(0), betriebsstunden: w(61240), starts: w(2), energie: w(null), wartung: w(312), fehler: [3325] }],
+    // Der Server nennt den Motor wie seine Einheit (Bezeichnung, sonst „Motor“ und TE-Nummer).
+    motoren: [{ nr: 1, einheit: 1, name: F.s.einheiten.find((e) => e.te_nr === 1)?.bezeichnung ?? 'Motor 1', kuehlwasser: w(98), abgas: w(185), oeldruck: w(0), betriebsstunden: w(61240), starts: w(2), energie: w(null), wartung: w(312), fehler: [3325] }],
   });
   const seit = new Date(jetzt - 22 * 60_000).toISOString();
   const befund = (art: BiogasBefund['art'], ueber: Partial<BiogasBefund>): BiogasBefund => ({
@@ -522,6 +526,7 @@ if (frage.get('biogas') === '1') {
     druckMbar: null, fackelStunden: null, methanPct: null, sauerstoffPct: null, h2sPpm: null, h2sGrenzePpm: null, gruende: null, ...ueber,
   });
   // Der Server hält, was gespeichert wurde: spätere Antworten der Lage tragen die gesendeten Namen und die Grenze.
+  // Motoren haben keinen eigenen Eintrag: ein Motor heißt wie seine Einheit.
   let gesendet: { h2sGrenzePpm: number | null; namen: Record<string, Record<string, string>> } | null = null;
   const lageGesetzt = (): BiogasLage => {
     const l = lageBiogas();
@@ -531,7 +536,6 @@ if (frage.get('biogas') === '1') {
       ...l, h2sGrenzePpm: gesendet.h2sGrenzePpm,
       behaelter: l.behaelter.map((b) => ({ ...b, name: name('b', b.nr, b.name) })),
       antriebe: l.antriebe.map((a) => ({ ...a, name: name('a', a.nr, a.name) })),
-      motoren: l.motoren.map((m) => ({ ...m, name: name('m', m.nr, m.name) })),
     };
   };
   Object.assign(biogasLageApi, {
@@ -543,8 +547,8 @@ if (frage.get('biogas') === '1') {
   });
   Object.assign(biogasBefundApi, {
     befunde: async () => ({ befunde: [
-      // Der Server nennt den Motor wie seine Zeile: ohne Bezeichnung „Motor 1“, nie nach dem Typ aus dem Bild.
-      befund('motor_steht', { einheitName: 'Motor 1', einheitNr: 1, sollKw: 80, fuellstandPct: 90, verlustKwh: 29 }),
+      // Der Server nennt den Motor wie seine Zeile: die Bezeichnung, ohne sie „Motor 1“, nie nach dem Typ aus dem Bild.
+      befund('motor_steht', { einheitName: F.s.einheiten[0].bezeichnung ?? 'Motor 1', einheitNr: 1, sollKw: 80, fuellstandPct: 90, verlustKwh: 29 }),
       befund('gasspeicher_voll', { fuellstandPct: 90, vollInMin: 40, motorSteht: true }),
     ] }),
   });

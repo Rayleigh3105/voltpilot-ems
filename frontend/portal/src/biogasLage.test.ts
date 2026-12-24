@@ -117,8 +117,13 @@ describe('Schritt Biogas des Assistenten', () => {
     const felder = namenFelder(lage());
     expect(felder[0]).toMatchObject({ abschnitt: 'b', nr: 1, label: 'Behälter 1', hinweis: 'Fermenter · 2.000\u00a0m³' });
     expect(einrichtenAnfrage(felder, { b1: ' Fermenter ', b2: '' }, 200)).toEqual({
-      h2sGrenzePpm: 200, namen: { b: { '1': 'Fermenter', '2': '' }, a: { '1': '' }, m: { '1': '' } },
+      h2sGrenzePpm: 200, namen: { b: { '1': 'Fermenter', '2': '' }, a: { '1': '' } },
     });
+  });
+  it('ein Motor hat genau einen Namen: kein Namensfeld, der Chip nennt ihn wie seine Einheit', () => {
+    const l = lage({ motoren: [{ ...lage().motoren[0], name: 'BHKW Nord' }] });
+    expect(namenFelder(l).map((f) => f.label)).toEqual(['Behälter 1', 'Behälter 2', 'Antrieb 1']);
+    expect(gefunden(l)).toContain('Motorwerte für BHKW Nord');
   });
 });
 

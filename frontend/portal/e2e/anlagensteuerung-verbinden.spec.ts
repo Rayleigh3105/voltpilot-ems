@@ -53,6 +53,7 @@ test('Anlagensteuerung verbinden: Kopf, Einheiten, Netz und Vermarktung, Alarme'
   await dialog.getByRole('button', { name: 'Weiter' }).click();
   await expect(dialog.getByRole('heading', { name: 'Einheiten aus dem Bild' })).toBeVisible();
   await expect(dialog.getByLabel('Typ (aus dem Bild)').first()).toHaveValue('MAN E0836LE');
+  await dialog.getByLabel('Name').first().fill('BHKW Nord');
   await schritt(page, '2-einheiten', isMobile);
 
   await dialog.getByRole('button', { name: 'Weiter' }).click();
@@ -79,6 +80,9 @@ test('Anlagensteuerung verbinden: Kopf, Einheiten, Netz und Vermarktung, Alarme'
   const biogas = dialog.locator('[data-schritt="biogas"]');
   await expect(biogas.getByRole('heading', { name: 'Im Bild gefunden' })).toBeVisible();
   await expect(biogas.getByRole('list', { name: 'Im Bild gefunden' })).toContainText('Gasanalyse');
+  // Ein Motor hat genau einen Namen: den aus dem Schritt Einheiten, kein zweites Feld dafür.
+  await expect(biogas.getByRole('list', { name: 'Im Bild gefunden' })).toContainText('Motorwerte für BHKW Nord');
+  await expect(biogas.getByRole('textbox', { name: /^Motor/ })).toHaveCount(0);
   await expect(biogas.getByLabel('Behälter 1')).toBeVisible();
   await expect(biogas.getByLabel('Schwefelwasserstoff höchstens (ppm)')).toBeVisible();
   await expect(biogas).toContainText('Probewoche');
