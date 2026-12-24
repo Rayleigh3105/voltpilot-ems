@@ -1,9 +1,10 @@
 // Package geraetsim is a stand-in for a self-built Modbus device with values
 // to read and write (Steuerlogik K3): a Modbus TCP server with holding and
 // input registers, coils and discrete inputs that ANSWERS writes (FC5, FC6,
-// FC16) and logs every one. Tests and cmd/vp-modbus-geraet-sim use it as an
-// air conditioner or a cold-room controller; Spiegel copies a written register
-// into its read-back register the way such a controller confirms a setpoint.
+// FC16) and logs every one. Tests use it as an air conditioner or a cold-room
+// controller; Spiegel copies a written register into its read-back register
+// the way such a controller confirms a setpoint. BiogasBild makes it the plant
+// controller of a biogas plant with the Biogas image from register 3000 on.
 //
 // Simulator evidence is no hardware acceptance: what only a real device shows
 // (a refused write that answers OK, a watchdog, its own clamp) belongs in the
@@ -15,6 +16,7 @@ import (
 	"io"
 	"net"
 	"sync"
+	"time"
 )
 
 // Schreiben is one write the device received.
@@ -37,7 +39,22 @@ type Geraet struct {
 	schreiben []Schreiben
 	lesen     int
 	conns     int
+
+	uhr    func() time.Time
+	biogas *biogasHerz
 }
+
+// biogasHerz is the heartbeat of the Biogas image: its value at ab.
+type biogasHerz struct {
+	ab   time.Time
+	wert uint16
+}
+
+// Biogas image (docs/contracts/v2/biogas-bild.md): heartbeat word and step.
+const (
+	BiogasHerzschlag = 3008
+	BiogasSchritt    = 500 * time.Millisecond
+)
 
 // Start listens on addr ("127.0.0.1:0" for a free port).
 func Start(addr string) (*Geraet, error) {
@@ -46,7 +63,7 @@ func Start(addr string) (*Geraet, error) {
 		return nil, err
 	}
 	g := &Geraet{ln: ln, holding: map[uint16]uint16{}, input: map[uint16]uint16{},
-		coils: map[uint16]bool{}, discrete: map[uint16]bool{}, spiegel: map[uint16]uint16{}}
+		coils: map[uint16]bool{}, discrete: map[uint16]bool{}, spiegel: map[uint16]uint16{}, uhr: time.Now}
 	go g.serve()
 	return g, nil
 }
@@ -68,6 +85,32 @@ func (g *Geraet) Coil(addr uint16, v bool) { g.mu.Lock(); g.coils[addr] = v; g.m
 
 // Discrete sets a discrete input.
 func (g *Geraet) Discrete(addr uint16, v bool) { g.mu.Lock(); g.discrete[addr] = v; g.mu.Unlock() }
+
+// Uhr replaces the clock the Biogas heartbeat counts by (time.Now).
+func (g *Geraet) Uhr(jetzt func() time.Time) { g.mu.Lock(); g.uhr = jetzt; g.mu.Unlock() }
+
+// BiogasBild puts a Biogas image into the input registers (address -> word,
+// 3000 on). Its heartbeat starts at the image's word 3008 and counts the way
+// the controller program does from library stand 2615 on (FB_VP_BiogasBild,
+// contract §11): +1 every 500 ms of the clock, however often it is read,
+// 65535 -> 0.
+func (g *Geraet) BiogasBild(woerter map[uint16]uint16) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	for a, v := range woerter {
+		g.input[a] = v
+	}
+	g.biogas = &biogasHerz{ab: g.uhr(), wert: woerter[BiogasHerzschlag]}
+}
+
+// eingang is an input register as read now.
+func (g *Geraet) eingang(a uint16) uint16 {
+	if a == BiogasHerzschlag && g.biogas != nil {
+		schritte := g.uhr().Sub(g.biogas.ab) / BiogasSchritt
+		return g.biogas.wert + uint16(int64(schritte)%65536)
+	}
+	return g.input[a]
+}
 
 // Spiegel makes a write to register von appear in register nach as well.
 func (g *Geraet) Spiegel(von, nach uint16) { g.mu.Lock(); g.spiegel[von] = nach; g.mu.Unlock() }
@@ -170,13 +213,13 @@ func (g *Geraet) antwort(pdu []byte) []byte {
 	case 3, 4:
 		count := binary.BigEndian.Uint16(pdu[3:])
 		g.lesen++
-		quelle := g.holding
-		if fc == 4 {
-			quelle = g.input
-		}
 		out := []byte{fc, byte(2 * count)}
 		for i := uint16(0); i < count; i++ {
-			out = binary.BigEndian.AppendUint16(out, quelle[addr+i])
+			v := g.holding[addr+i]
+			if fc == 4 {
+				v = g.eingang(addr + i)
+			}
+			out = binary.BigEndian.AppendUint16(out, v)
 		}
 		return out
 	case 5:
