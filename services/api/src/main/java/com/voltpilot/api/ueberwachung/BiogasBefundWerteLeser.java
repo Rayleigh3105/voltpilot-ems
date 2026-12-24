@@ -1,5 +1,6 @@
 package com.voltpilot.api.ueberwachung;
 
+import com.voltpilot.api.biogas.BiogasBild;
 import com.voltpilot.api.biogasbefund.BiogasBefundDienst;
 import com.voltpilot.api.erzeuger.AnlagensteuerungRepository;
 import com.voltpilot.api.biogasbefund.BiogasBefundRegel;
@@ -122,13 +123,16 @@ public class BiogasBefundWerteLeser implements WerteLeser {
 
     /**
      * Grundlage der Aussaat der Meldungen zu Behältern und Antrieben: nur Anlagen mit einem BHKW-Motor, deren
-     * Steuerung Behälter 1 beziehungsweise Antrieb 1 des Biogas-Bilds gesendet hat. Eine Anlage ohne Behälter bekäme
+     * Steuerung irgendeinen Behälter beziehungsweise Antrieb des Biogas-Bilds gesendet hat. Eine Anlage ohne Behälter bekäme
      * sonst eine Meldung, die nie etwas anderes als „unbekannt“ sagen kann.
      */
     List<UUID> anlagenMitBehaeltern(String feld) {
-        String punkt = feld.startsWith("antrieb") ? "biogas.a[1].art" : "biogas.b[1].art";
+        boolean antrieb = feld.startsWith("antrieb");
+        int max = antrieb ? BiogasBild.MAX_ANTRIEBE : BiogasBild.MAX_BEHAELTER;
         List<UUID> mitBhkw = repo.anlagenMitBhkw();
-        return repo.anlagenMitPunkt(punkt).stream().filter(mitBhkw::contains).toList();
+        return java.util.stream.IntStream.rangeClosed(1, max)
+                .mapToObj(n -> repo.anlagenMitPunkt("biogas." + (antrieb ? "a" : "b") + "[" + n + "].art"))
+                .flatMap(List::stream).distinct().filter(mitBhkw::contains).toList();
     }
 
     /** Die Probewoche: so lange ab der Aussaat geht eine Meldung ab Werk nur an die Person, die die Anlage eingerichtet hat. */
@@ -200,7 +204,7 @@ public class BiogasBefundWerteLeser implements WerteLeser {
         if (l == null || !BiogasBefundDienst.LAGE_AKTUELL.equals(l.zustand())) {
             return Lesung.unbekannt();
         }
-        String beleg = beleg(feld);
+        String beleg = beleg(bezug.id(), feld);
         if (beleg != null) {
             // Das Biogas-Bild ist ein eigener Bereich der Steuerung: ohne frischen Wert (Bild nicht gelesen, Gültig-Bit
             // 0) weiß VoltPilot nichts, und unbekannt ist kein „in Ordnung".
@@ -228,8 +232,9 @@ public class BiogasBefundWerteLeser implements WerteLeser {
     /** Ob die Messreihe, an der sich die Art misst, jünger als die Lernzeit ist (Temperatur, Stillstand). */
     private boolean lernt(UUID siteId, String feld, Instant jetzt) {
         String punkt = switch (feld) {
-            case FELD_BEHAELTER_ZU_WARM, FELD_BEHAELTER_ZU_KALT -> "biogas.b[1].temperatur";
-            case FELD_ANTRIEB_STEHT_LANG -> "biogas.a[1].zustand";
+            case FELD_BEHAELTER_ZU_WARM, FELD_BEHAELTER_ZU_KALT -> erster(siteId, "biogas.b[%d].temperatur",
+                    BiogasBild.MAX_BEHAELTER);
+            case FELD_ANTRIEB_STEHT_LANG -> erster(siteId, "biogas.a[%d].zustand", BiogasBild.MAX_ANTRIEBE);
             default -> null;
         };
         if (punkt == null) {
@@ -239,15 +244,37 @@ public class BiogasBefundWerteLeser implements WerteLeser {
         return erste == null || erste.isAfter(jetzt.minus(java.time.Duration.ofDays(BiogasBehaelterRegel.LERNEN_TAGE)));
     }
 
+    /**
+     * Der erste Behälter oder Antrieb, der diesen Punkt je gesendet hat; sonst Nummer 1. Sendet der erste Behälter
+     * keine Temperatur, stünde die Art sonst für immer auf „unbekannt“.
+     */
+    private String erster(UUID siteId, String muster, int max) {
+        for (int n = 1; n <= max; n++) {
+            String punkt = String.format(muster, n);
+            if (repo.ersteProbe(siteId, punkt) != null) {
+                return punkt;
+            }
+        }
+        return String.format(muster, 1);
+    }
+
     /** Der Punkt des Biogas-Bilds, ohne dessen frischen Wert die Art nicht „in Ordnung" sagen darf; {@code null} bei den Arten aus dem Erzeuger-Bild. */
+    private String beleg(UUID siteId, String feld) {
+        return switch (feld) {
+            case FELD_BEHAELTER_ZU_WARM, FELD_BEHAELTER_ZU_KALT -> erster(siteId, "biogas.b[%d].temperatur",
+                    BiogasBild.MAX_BEHAELTER);
+            case FELD_BEHAELTER_FAST_VOLL -> erster(siteId, "biogas.b[%d].fuellstand", BiogasBild.MAX_BEHAELTER);
+            case FELD_ANTRIEB_GESTOERT, FELD_ANTRIEB_STEHT_LANG -> erster(siteId, "biogas.a[%d].zustand",
+                    BiogasBild.MAX_ANTRIEBE);
+            default -> beleg(feld);
+        };
+    }
+
     static String beleg(String feld) {
         return switch (feld) {
             case FELD_UEBERDRUCK, FELD_UNTERDRUCK -> "biogas.gas.gas_bits";
             case FELD_FACKEL -> "biogas.gas.fackel";
             case FELD_GASQUALITAET -> "biogas.gas.methan";
-            case FELD_BEHAELTER_ZU_WARM, FELD_BEHAELTER_ZU_KALT -> "biogas.b[1].temperatur";
-            case FELD_BEHAELTER_FAST_VOLL -> "biogas.b[1].fuellstand";
-            case FELD_ANTRIEB_GESTOERT, FELD_ANTRIEB_STEHT_LANG -> "biogas.a[1].zustand";
             default -> null;
         };
     }

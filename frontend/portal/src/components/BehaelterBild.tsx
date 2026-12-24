@@ -3,11 +3,11 @@ import type { BiogasPunkt } from '../biogasLageApi';
 import './BehaelterBild.css';
 
 /** Der Behälter als Bild: die Füllung steht auf dem wahren Wert (nie aus der Null gewachsen); unbekannt = leere Hülle. */
-export function BehaelterBild({ fuellung }: { fuellung: number | null }) {
+export function BehaelterBild({ fuellung, ruehrwerk }: { fuellung: number | null; ruehrwerk: boolean }) {
   const h = 84;
   const y = fuellung == null ? h : h - (h * fuellung) / 100;
   return (
-    <svg className="vp-behaelter-bild" viewBox="0 0 96 112" role="img" aria-label={fuellung == null ? 'Füllstand unbekannt' : `Behälter zu ${fmtNum(fuellung, '%', 0)} gefüllt`}>
+    <svg className="vp-behaelter-bild" viewBox="0 0 132 112" role="img" aria-label={fuellung == null ? 'Füllstand unbekannt' : `Behälter zu ${fmtNum(fuellung, '%', 0)} gefüllt`}>
       <defs>
         <clipPath id="vp-behaelter-clip">
           <rect x="12" y="20" width="72" height={h} rx="8" />
@@ -16,6 +16,14 @@ export function BehaelterBild({ fuellung }: { fuellung: number | null }) {
       <rect className="huelle" x="12" y="20" width="72" height={h} rx="8" />
       {fuellung != null && <rect className="fuellung" x="12" y={20 + y} width="72" height={h - y} clipPath="url(#vp-behaelter-clip)" />}
       <path className="dach" d="M12 24 Q48 0 84 24" />
+      {fuellung != null && <line className="spiegel" x1="12" y1={20 + y} x2="84" y2={20 + y} />}
+      {ruehrwerk && (
+        <g className="ruehrwerk">
+          <line x1="48" y1="6" x2="48" y2="78" />
+          <line x1="38" y1="78" x2="58" y2="78" />
+        </g>
+      )}
+      {fuellung != null && <text className="prozent" x="90" y={24 + y}>{fmtNum(fuellung, '%', 0)}</text>}
     </svg>
   );
 }

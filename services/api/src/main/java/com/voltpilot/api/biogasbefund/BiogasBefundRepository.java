@@ -82,13 +82,44 @@ public class BiogasBefundRepository {
         return l.isEmpty() ? null : l.get(0);
     }
 
-    /** Wann dieser Punkt der Anlagensteuerung der Anlage zum ersten Mal einen guten Wert hatte; {@code null} = nie. */
+    /**
+     * Wann dieser Punkt der Anlagensteuerung der Anlage zum ersten Mal einen guten Wert hatte; {@code null} = nie.
+     * Die erste Probe ändert sich nicht mehr, wenn es sie gibt: sie wird gemerkt, denn die Überwachung fragt alle
+     * fünfzehn Sekunden.
+     */
     public Instant ersteProbe(UUID siteId, String pointKey) {
-        List<Instant> l = jdbc.query("SELECT min(d.time) FROM measurement_point m JOIN device_measurement_sample d "
+        String k = siteId + "/" + pointKey;
+        Instant gemerkt = erste.get(k);
+        if (gemerkt != null) {
+            return gemerkt;
+        }
+        List<Instant> l = jdbc.query("SELECT d.time FROM measurement_point m JOIN device_measurement_sample d "
                 + "ON d.tenant_id = m.tenant_id AND d.entity_id = m.id AND d.point_key = ? AND d.quality = 'good' "
                 + "AND d.role IS DISTINCT FROM 'spiegel' WHERE m.site_id = ? AND m.entity_type = '"
-                + AnlagensteuerungRepository.ENTITY_TYPE + "'",
-                (rs, n) -> rs.getTimestamp(1) == null ? null : rs.getTimestamp(1).toInstant(), pointKey, siteId);
+                + AnlagensteuerungRepository.ENTITY_TYPE + "' ORDER BY d.time LIMIT 1",
+                (rs, n) -> rs.getTimestamp(1).toInstant(), pointKey, siteId);
+        if (l.isEmpty()) {
+            return null;
+        }
+        erste.put(k, l.get(0));
+        return l.get(0);
+    }
+
+    private final java.util.Map<String, Instant> erste = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** Die erste gute Probe eines Punkts der Anlagensteuerung, gemerkt wie {@link #ersteProbe}; {@code null} = nie. */
+    private Instant ersteProbe(UUID tenantId, UUID entityId, String pointKey) {
+        String k = entityId + "/" + pointKey;
+        Instant gemerkt = erste.get(k);
+        if (gemerkt != null) {
+            return gemerkt;
+        }
+        List<Instant> l = jdbc.query("SELECT d.time FROM device_measurement_sample d WHERE d.tenant_id = ? "
+                + "AND d.entity_id = ? AND d.point_key = ? AND d.quality = 'good' AND d.role IS DISTINCT FROM 'spiegel' "
+                + "ORDER BY d.time LIMIT 1", (rs, n) -> rs.getTimestamp(1).toInstant(), tenantId, entityId, pointKey);
+        if (!l.isEmpty()) {
+            erste.put(k, l.get(0));
+        }
         return l.isEmpty() ? null : l.get(0);
     }
 
@@ -157,22 +188,21 @@ public class BiogasBefundRepository {
         if (keys.isEmpty()) {
             return out;
         }
-        jdbc.query("SELECT d.point_key, count(*) FILTER (WHERE d.time >= ? AND d.time < ?) AS n, "
-                + "percentile_cont(0.05) WITHIN GROUP (ORDER BY w.z) FILTER (WHERE d.time >= ? AND d.time < ?) AS lo, "
-                + "percentile_cont(0.95) WITHIN GROUP (ORDER BY w.z) FILTER (WHERE d.time >= ? AND d.time < ?) AS hi, "
-                + "min(d.time) AS erste FROM device_measurement_sample d "
+        jdbc.query("SELECT d.point_key, count(*) AS n, "
+                + "percentile_cont(0.05) WITHIN GROUP (ORDER BY w.z) AS lo, "
+                + "percentile_cont(0.95) WITHIN GROUP (ORDER BY w.z) AS hi FROM device_measurement_sample d "
                 + "CROSS JOIN LATERAL (SELECT coalesce(d.decoded_numeric, d.raw_numeric) AS z) w "
                 + "WHERE d.tenant_id = ? AND d.entity_id = ? AND d.point_key = ANY(?::text[]) "
-                + "AND d.quality = 'good' AND d.role IS DISTINCT FROM 'spiegel' AND w.z IS NOT NULL "
-                + "GROUP BY d.point_key",
+                + "AND d.time >= ? AND d.time < ? AND d.quality = 'good' AND d.role IS DISTINCT FROM 'spiegel' "
+                + "AND w.z IS NOT NULL GROUP BY d.point_key HAVING count(*) >= ?",
                 rs -> {
-                    if (rs.getLong("n") >= mindestens) {
-                        out.put(rs.getString("point_key"), new Gelernt(rs.getDouble("lo"), rs.getDouble("hi"),
-                                rs.getTimestamp("erste").toInstant()));
+                    String key = rs.getString("point_key");
+                    Instant erste = ersteProbe(tenantId, entityId, key);
+                    if (erste != null) {
+                        out.put(key, new Gelernt(rs.getDouble("lo"), rs.getDouble("hi"), erste));
                     }
                 },
-                Timestamp.from(von), Timestamp.from(bis), Timestamp.from(von), Timestamp.from(bis),
-                Timestamp.from(von), Timestamp.from(bis), tenantId, entityId, keys.toArray(String[]::new));
+                tenantId, entityId, keys.toArray(String[]::new), Timestamp.from(von), Timestamp.from(bis), mindestens);
         return out;
     }
 
@@ -186,18 +216,18 @@ public class BiogasBefundRepository {
             return out;
         }
         jdbc.query("SELECT d.point_key, count(*) AS n, "
-                + "regr_slope(w.z, extract(epoch FROM d.time) / 86400.0) AS steigung, "
-                + "(SELECT min(x.time) FROM device_measurement_sample x WHERE x.tenant_id = d.tenant_id "
-                + "AND x.entity_id = d.entity_id AND x.point_key = d.point_key) AS erste "
+                + "regr_slope(w.z, extract(epoch FROM d.time) / 86400.0) AS steigung "
                 + "FROM device_measurement_sample d "
                 + "CROSS JOIN LATERAL (SELECT coalesce(d.decoded_numeric, d.raw_numeric) AS z) w "
                 + "WHERE d.tenant_id = ? AND d.entity_id = ? AND d.point_key = ANY(?::text[]) AND d.time >= ? "
                 + "AND d.quality = 'good' AND d.role IS DISTINCT FROM 'spiegel' AND w.z IS NOT NULL "
-                + "GROUP BY d.point_key, d.tenant_id, d.entity_id HAVING count(*) >= ?",
+                + "GROUP BY d.point_key HAVING count(*) >= ?",
                 rs -> {
                     double s = rs.getDouble("steigung");
-                    if (!rs.wasNull()) {
-                        out.put(rs.getString("point_key"), new Anstieg(s, rs.getTimestamp("erste").toInstant()));
+                    String key = rs.getString("point_key");
+                    Instant erste = ersteProbe(tenantId, entityId, key);
+                    if (!rs.wasNull() && erste != null) {
+                        out.put(key, new Anstieg(s, erste));
                     }
                 },
                 tenantId, entityId, keys.toArray(String[]::new), Timestamp.from(von), mindestens);
@@ -223,15 +253,13 @@ public class BiogasBefundRepository {
                 + "AND d.role IS DISTINCT FROM 'spiegel' AND coalesce(d.decoded_numeric, d.raw_numeric) IS NOT NULL), "
                 + "m AS (SELECT point_key, time, z, (z IN (0, 2)) AS steht, "
                 + "count(*) FILTER (WHERE z NOT IN (0, 2)) OVER (PARTITION BY point_key ORDER BY time) AS lauf, "
-                + "(SELECT min(x.time) FROM device_measurement_sample x WHERE x.tenant_id = ? AND x.entity_id = ? "
-                + "AND x.point_key = s.point_key) AS erste, "
                 + "last_value(z) OVER (PARTITION BY point_key ORDER BY time ROWS BETWEEN UNBOUNDED PRECEDING "
                 + "AND UNBOUNDED FOLLOWING) AS letzter FROM s), "
-                + "inseln AS (SELECT point_key, lauf, min(time) AS ab, max(time) AS bis, min(erste) AS erste, "
-                + "min(letzter) AS letzter, (SELECT max(m2.lauf) FROM m m2 WHERE m2.point_key = m.point_key) AS lauf_max "
-                + "FROM m WHERE steht GROUP BY point_key, lauf) "
-                + "SELECT point_key, min(erste) AS erste, "
-                + "count(*) FILTER (WHERE lauf < lauf_max) AS abgeschlossen, "
+                + "n AS (SELECT point_key, time, steht, lauf, letzter, max(lauf) OVER (PARTITION BY point_key) AS lauf_max "
+                + "FROM m), "
+                + "inseln AS (SELECT point_key, lauf, min(time) AS ab, max(time) AS bis, min(letzter) AS letzter, "
+                + "min(lauf_max) AS lauf_max FROM n WHERE steht GROUP BY point_key, lauf) "
+                + "SELECT point_key, count(*) FILTER (WHERE lauf < lauf_max) AS abgeschlossen, "
                 + "max(extract(epoch FROM (bis - ab)) / 60 + 1) FILTER (WHERE lauf < lauf_max) AS laengste, "
                 + "min(ab) FILTER (WHERE lauf = lauf_max AND letzter IN (0, 2)) AS steht_seit "
                 + "FROM inseln GROUP BY point_key",
@@ -239,10 +267,14 @@ public class BiogasBefundRepository {
                     double l = rs.getDouble("laengste");
                     Integer laengste = rs.wasNull() ? null : (int) Math.round(l);
                     Timestamp seit = rs.getTimestamp("steht_seit");
-                    out.put(rs.getString("point_key"), new Stillstaende(rs.getTimestamp("erste").toInstant(),
-                            rs.getInt("abgeschlossen"), laengste, seit == null ? null : seit.toInstant()));
+                    String key = rs.getString("point_key");
+                    Instant erste = ersteProbe(tenantId, entityId, key);
+                    if (erste != null) {
+                        out.put(key, new Stillstaende(erste, rs.getInt("abgeschlossen"), laengste,
+                                seit == null ? null : seit.toInstant()));
+                    }
                 },
-                tenantId, entityId, keys.toArray(String[]::new), Timestamp.from(von), tenantId, entityId);
+                tenantId, entityId, keys.toArray(String[]::new), Timestamp.from(von));
         return out;
     }
 

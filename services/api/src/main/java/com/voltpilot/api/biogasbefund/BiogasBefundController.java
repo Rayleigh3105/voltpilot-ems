@@ -1,5 +1,7 @@
 package com.voltpilot.api.biogasbefund;
 
+import com.voltpilot.api.modul.ModulSperre;
+import com.voltpilot.api.tenant.TenantContext;
 import com.voltpilot.api.zugriff.Geltungsbereich;
 import java.time.Instant;
 import java.util.List;
@@ -37,16 +39,25 @@ public class BiogasBefundController {
 
     private final BiogasBefundRepository repo;
     private final Geltungsbereich geltungsbereich;
+    private final ModulSperre modulSperre;
 
-    public BiogasBefundController(BiogasBefundRepository repo, Geltungsbereich geltungsbereich) {
+    public BiogasBefundController(BiogasBefundRepository repo, Geltungsbereich geltungsbereich,
+            ModulSperre modulSperre) {
         this.repo = repo;
         this.geltungsbereich = geltungsbereich;
+        this.modulSperre = modulSperre;
     }
+
+    /** Was die Basis zeigt: nur „Motor steht“; alle anderen Befunde gehören zum Modul Erzeuger und Vermarktung. */
+    private static final java.util.Set<String> IN_DER_BASIS = java.util.Set.of(BiogasBefundRegel.ART_MOTOR_STEHT,
+            BiogasBefundRegel.ART_MOTOR_STEHT_OHNE_GRUND);
 
     @GetMapping("/biogas-befunde")
     public BiogasBefundeDto befunde(@PathVariable UUID siteId) {
         geltungsbereich.requireSite(siteId);
+        boolean modul = modulSperre.fehlendesModulLesen(TenantContext.get(), "erzeuger-vermarktung", false).isEmpty();
         List<BefundDto> l = repo.offene(siteId, Instant.now().minus(BiogasBefundDienst.VERALTET_NACH)).stream()
+                .filter(b -> modul || IN_DER_BASIS.contains(b.art()))
                 .map(b -> new BefundDto(b.art(), b.einheitName(), b.einheitNr(), b.seit(), b.sollKw(), b.fuellstandPct(),
                         b.vollInMin(), b.motorSteht(), b.verlustKwh(), b.zahlen().druckMbar(),
                         b.zahlen().fackelStunden(), b.zahlen().methanPct(), b.zahlen().sauerstoffPct(),

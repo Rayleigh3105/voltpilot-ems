@@ -42,12 +42,21 @@ function dauerText(min: number): string {
   return `${fmtNum(h, '', 1).trim()} ${h === 1 ? 'Stunde' : 'Stunden'}`;
 }
 
+/** Der Name, wenn der Befund keinen trägt: nach der Art des Befunds, nicht nach dem Feld, das zufällig gesetzt ist. */
+function fallbackName(b: BiogasBefund): string {
+  if (b.art === 'antrieb_gestoert' || b.art === 'antrieb_steht_lang') return b.einheitNr != null ? `Antrieb ${b.einheitNr}` : 'Ein Antrieb';
+  if (b.art === 'behaelter_zu_warm' || b.art === 'behaelter_zu_kalt' || b.art === 'behaelter_fast_voll') {
+    return b.einheitNr != null ? `Behälter ${b.einheitNr}` : 'Ein Behälter';
+  }
+  return 'Ein Motor';
+}
+
 export function biogasBefundZeile(befunde: readonly BiogasBefund[] | null | undefined): BiogasBefundZeile | null {
   const b = befunde && [...befunde].sort((x, y) => VORRANG[x.art] - VORRANG[y.art])[0];
   if (!b) return null;
   const seit = `Seit ${UHR.format(new Date(b.seit))} Uhr.`;
   const link = { text: 'Meldung ansehen', hash: '#/meldungen' };
-  const name = b.einheitName ?? (b.behaelterNr != null ? `Behälter ${b.behaelterNr}` : 'Ein Motor');
+  const name = b.einheitName ?? fallbackName(b);
   switch (b.art) {
     case 'motor_steht': {
       const verlust = b.verlustKwh == null ? '' : ` Bisher fehlen etwa ${fmtNum(b.verlustKwh, 'kWh', 0)} Strom.`;

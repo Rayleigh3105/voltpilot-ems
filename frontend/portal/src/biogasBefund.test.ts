@@ -116,6 +116,13 @@ describe('Behälter und Antriebe (VOE-293 Teil behaelter-antriebe)', () => {
   });
 });
 
+describe('Name eines Befunds ohne einheitName (Prüfbefund: der Rückfall nennt nach der Art)', () => {
+  it('ein Antrieb heißt nie Behälter, auch wenn sein Behälter gesetzt ist', () => {
+    const z = biogasBefundZeile([{ ...basis, art: 'antrieb_gestoert', einheitName: null, einheitNr: 2, behaelterNr: 1 }])!;
+    expect(z.marke.text).toBe('Antrieb 2 meldet eine Störung');
+  });
+});
+
 describe('biogasStatus (Statuskarte im Cockpit, Wunsch: „Dringend - Motor 1 steht seit 12:58.“ statt „Alles in Ordnung“)', () => {
   it('Motor steht: Dringend, Uhrzeit in Berlin, Link in die Meldungen', () => {
     expect(biogasStatus([{ ...basis, einheitName: 'Motor 1', seit: '2026-12-23T11:58:00Z' }])).toEqual({

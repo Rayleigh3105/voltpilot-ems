@@ -454,10 +454,17 @@ public class BiogasBefundDienst {
             // Die Probewoche: erst wenn die Messreihe sieben Tage alt ist, gibt es einen Bereich, an dem sich messen lässt.
             BiogasBehaelterRegel.Bereich bereich = lern == null || lern.erste().isAfter(lernEnde) ? null
                     : new BiogasBehaelterRegel.Bereich(lern.von(), lern.bis());
-            boolean warmOffen = repo.offener(siteId, BiogasBefundRegel.ART_BEHAELTER_ZU_WARM, n) != null;
-            boolean kaltOffen = repo.offener(siteId, BiogasBefundRegel.ART_BEHAELTER_ZU_KALT, n) != null;
+            BiogasBefundRepository.Befund warmOffen = repo.offener(siteId, BiogasBefundRegel.ART_BEHAELTER_ZU_WARM, n);
+            BiogasBefundRepository.Befund kaltOffen = repo.offener(siteId, BiogasBefundRegel.ART_BEHAELTER_ZU_KALT, n);
+            // Ein offener Befund wird an dem Bereich gemessen, mit dem er aufging: ein anhaltendes Abweichen füllt sonst
+            // nach rund zehn Stunden den gleitenden Bereich, und der Befund schlösse ohne Entwarnung des Behälters.
+            BiogasBefundRepository.Befund offenT = warmOffen != null ? warmOffen : kaltOffen;
+            if (offenT != null && offenT.zahlen() != null && offenT.zahlen().ueblichVonC() != null
+                    && offenT.zahlen().ueblichBisC() != null) {
+                bereich = new BiogasBehaelterRegel.Bereich(offenT.zahlen().ueblichVonC(), offenT.zahlen().ueblichBisC());
+            }
             BiogasBehaelterRegel.TemperaturUrteil t = BiogasBehaelterRegel.temperatur(true,
-                    b.reihe(tKey, BiogasBehaelterRegel.TEMPERATUR_MINUTEN), bereich, warmOffen, kaltOffen);
+                    b.reihe(tKey, BiogasBehaelterRegel.TEMPERATUR_MINUTEN), bereich, warmOffen != null, kaltOffen != null);
             log.debug("Biogas-Befund {} Behälter {}: temperatur grund={} warm={} kalt={}", siteId, n, t.grund(),
                     t.warm(), t.kalt());
             if (t.grund() == null) {
@@ -499,17 +506,33 @@ public class BiogasBefundDienst {
 
             BiogasBefundRepository.Stillstaende sl = g.stillstaende().get(zKey);
             Integer zustand = b.zahlI(zKey);
-            Integer aktuell = sl == null || sl.stehtSeit() == null ? null
-                    : (int) Duration.between(sl.stehtSeit(), jetzt).toMinutes();
+            Instant stehtSeit = sl == null ? null : frischerStillstand(sl.stehtSeit(), b, zKey);
+            Integer aktuell = stehtSeit == null ? null : (int) Duration.between(stehtSeit, jetzt).toMinutes();
             BiogasBehaelterRegel.StillstandUrteil u = BiogasBehaelterRegel.stehtLang(true,
                     new BiogasBehaelterRegel.Stillstand(zustand, aktuell, sl == null ? null : sl.laengsteMin(),
                             sl == null ? 0 : sl.abgeschlossen(), sl != null && !sl.erste().isAfter(lernEnde)));
             if (u.grund() == null) {
                 anwenden(mandant, siteId, BiogasBefundRegel.ART_ANTRIEB_STEHT_LANG, n, name, jetzt, u.stehtLang(),
-                        sl != null && sl.stehtSeit() != null ? sl.stehtSeit() : jetzt, null, null, null, false, false,
+                        stehtSeit != null ? stehtSeit : jetzt, null, null, null, false, false,
                         BiogasBefundRepository.Zahlen.antrieb(behaelterNr, u.minuten(), u.laengsteMin()));
             }
         }
+    }
+
+    /**
+     * Seit wann ein Antrieb steht. Der gemerkte Beginn aus {@code gelernt} ist bis zu fünf Minuten alt: lief der Antrieb
+     * danach noch einmal, zählt der Stillstand ab der Minute nach dem letzten Lauf der frischen Reihe.
+     */
+    private static Instant frischerStillstand(Instant gemerkt, Bild b, String key) {
+        List<Double> reihe = b.reihe(key, RUECKBLICK_BEHAELTER_MIN);
+        for (int i = reihe.size() - 1; i >= 0; i--) {
+            Double z = reihe.get(i);
+            if (z != null && z.intValue() != 0 && z.intValue() != 2) {
+                Instant frisch = b.minute.minus(reihe.size() - i - 1L, ChronoUnit.MINUTES);
+                return gemerkt == null || frisch.isAfter(gemerkt) ? frisch : gemerkt;
+            }
+        }
+        return gemerkt;
     }
 
     /** Die Werte, derentwegen der offene Befund steht; ohne Angabe (Zeile ohne {@code gruende}) gelten alle drei. */

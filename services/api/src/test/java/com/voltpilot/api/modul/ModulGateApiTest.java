@@ -188,6 +188,28 @@ class ModulGateApiTest {
         assertThat(code(get(s(industrie, "/biogas")), industrie)).isNotEqualTo("modul_nicht_gebucht");
     }
 
+    /** Plan-Antwort "Basis bekommt Motor steht, der Rest bleibt im Modul", auch für die Befundliste des Cockpits. */
+    @Test
+    void dieBefundlisteDerBasisNenntNurMotorSteht() throws Exception {
+        for (String art : List.of("motor_steht", "behaelter_zu_warm", "antrieb_gestoert", "gasqualitaet")) {
+            root.update("INSERT INTO biogas_befund (tenant_id, site_id, art, einheit_nr, seit, bewertet_am) "
+                    + "VALUES (?, ?, ?, 1, now(), now())", industrie.tenant(), industrie.site(), art);
+        }
+        assertThat(befundArten(industrie)).containsExactly("motor_steht");
+        buchen(industrie, "erzeuger-vermarktung", heute().minusDays(1), null);
+        assertThat(befundArten(industrie)).containsExactlyInAnyOrder("motor_steht", "behaelter_zu_warm",
+                "antrieb_gestoert", "gasqualitaet");
+    }
+
+    private List<String> befundArten(Kunde k) throws Exception {
+        MvcResult r = mvc.perform(get(s(k, "/biogas-befunde")).with(authentication(konto(k)))).andReturn();
+        String text = r.getResponse().getContentAsString(StandardCharsets.UTF_8);
+        assertThat(r.getResponse().getStatus()).as(text).isEqualTo(200);
+        List<String> arten = new java.util.ArrayList<>();
+        JSON.readTree(text).path("befunde").forEach(b -> arten.add(b.path("art").asText()));
+        return arten;
+    }
+
     @Test
     void industrieOhneBuchungSteuertAuchHeizstabUndWallboxNicht() throws Exception {
         assertGesperrt(post(s(industrie, "/consumers/" + industrie.heizstab() + "/override")), industrie,

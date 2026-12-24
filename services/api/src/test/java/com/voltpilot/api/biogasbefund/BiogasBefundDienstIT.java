@@ -738,6 +738,26 @@ class BiogasBefundDienstIT {
     }
 
     @Test
+    void behaelterZuWarm_bleibtOffenWennDieAbweichungMehrAlsZehnStundenAnhaelt() {
+        Stand st = bild(new Stand().motor(2, 3, 400_000).anlage(0, null), 44.0, 50, 1);
+        Welt w = welt(new Stand[] {st});
+        verlauf(w, "biogas.b[1].temperatur", JETZT.minus(8, ChronoUnit.DAYS), JETZT.minus(3, ChronoUnit.HOURS),
+                "41.5 + (x.min % 11) * 0.1");
+        lauf(w, JETZT);
+        assertThat(arten(w)).containsExactly("behaelter_zu_warm");
+
+        // Elf Stunden später: das Abweichen füllt über 5 % der sieben Tage vor den letzten zwei Stunden.
+        Instant spaeter = JETZT.plus(11, ChronoUnit.HOURS);
+        verlauf(w, "biogas.b[1].temperatur", JETZT.minus(3, ChronoUnit.HOURS).plusSeconds(60),
+                spaeter.minus(3, ChronoUnit.HOURS), "44.0");
+        lauf(w, spaeter);
+        assertThat(arten(w)).containsExactly("behaelter_zu_warm");
+        Map<String, Object> zeile = root.queryForMap("SELECT ueblich_von_c, ueblich_bis_c FROM biogas_befund "
+                + "WHERE site_id = ? AND art = 'behaelter_zu_warm'", w.site());
+        assertThat(((BigDecimal) zeile.get("ueblich_bis_c")).doubleValue()).isEqualTo(42.5);
+    }
+
+    @Test
     void behaelterZuKalt_unterDemBereichPlusSpielraum() {
         Stand st = bild(new Stand().motor(2, 3, 400_000).anlage(0, null), 40.0, 50, 1);
         Welt w = welt(new Stand[] {st});

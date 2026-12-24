@@ -142,6 +142,14 @@ class MeldungsTextVektorTest {
         }
     }
 
+    private static MeldungsText.Eingabe eingabe(JsonNode e, JsonNode gilt, boolean zahl, JsonNode bedingung,
+            Instant beginn, Instant ende, String satz) {
+        MeldungsText.Wert wert = zahl ? new MeldungsText.Wert(6.6, "ct/kWh", null, null)
+                : new MeldungsText.Wert(null, null, gilt.path("zustaende").get(0).asText(), satz);
+        return new MeldungsText.Eingabe(e.path("wertart").asText(), zahl ? gilt.path("herkunft").asText() : "eigen", null,
+                "warnung", "anlage", "Hof Lindenberg", bedingung, wert, beginn, ende);
+    }
+
     /** Jede feste Meldungsart: Titel mit Ort, Lage · Ursache · was tun, Push, Entwarnung mit Uhrzeit (§6.3/§6.4). */
     @Test
     void jedeMeldungsartHatTitelSaetzeUndEntwarnung() throws IOException {
@@ -157,14 +165,13 @@ class MeldungsTextVektorTest {
             arten++;
             JsonNode gilt = art.path("gilt_bei");
             boolean zahl = gilt.has("herkunft");
-            MeldungsText.Wert wert = zahl ? new MeldungsText.Wert(6.6, "ct/kWh", null, null)
-                    : new MeldungsText.Wert(null, null, gilt.path("zustaende").get(0).asText(),
-                            "Der Befund besteht seit 12:18 Uhr.");
             JsonNode bedingung = JSON.readTree(zahl ? "{\"art\":\"unter\",\"schwelle\":8.2,\"dauer_s\":300}"
                     : "{\"art\":\"zustand\",\"dauer_s\":900}");
-            MeldungsText.Eingabe eingabe = new MeldungsText.Eingabe(e.path("wertart").asText(),
-                    zahl ? gilt.path("herkunft").asText() : "eigen", null, "warnung", "anlage", "Hof Lindenberg",
-                    bedingung, wert, beginn, ende);
+            MeldungsText.Eingabe eingabe = eingabe(e, gilt, zahl, bedingung, beginn, ende, null);
+            if (!zahl && TEXTE.ausgeloest(eingabe, Instant.parse("2026-11-13T12:30:00Z")).saetze().size() < 3) {
+                // Nur eine Lage, die den Satz des Befunds braucht ({satz}), bekommt einen; alle anderen laufen ohne ihn.
+                eingabe = eingabe(e, gilt, zahl, bedingung, beginn, ende, "Der Befund besteht seit 12:18 Uhr.");
+            }
             String fall = e.path("wertart").asText();
             MeldungsText.Nachricht a = TEXTE.ausgeloest(eingabe, Instant.parse("2026-11-13T12:30:00Z"));
             assertThat(a.titel()).as(fall).isEqualTo("Hof Lindenberg: " + art.path("titel").asText());

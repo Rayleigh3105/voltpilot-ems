@@ -1,5 +1,7 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { antriebZeile, behaelterName, einrichtenAnfrage, gasKachel, gasZeilen, gefunden, h2sGrenzeAus, motorWerte, namenFelder, vollInText } from './biogasLage';
+import { antriebName, antriebZeile, behaelterName, einrichtenAnfrage, gasKachel, gasZeilen, gefunden, h2sGrenzeAus, motorWerte, namenFelder, vollInText } from './biogasLage';
 import { NBSP } from './format';
 import type { BiogasLage, BiogasWert } from './biogasLageApi';
 
@@ -155,5 +157,24 @@ describe('vollInText ab zwei Tagen (Behälter fast voll)', () => {
     expect(vollInText(20 * 1440)).toBe('20 Tagen');
     expect(vollInText(2 * 1440 - 1)).toBe('48,0\u00a0Stunden');
     expect(vollInText(40)).toBe('40 Minuten');
+  });
+});
+
+describe('Name eines Behälters und Antriebs: derselbe wie in Befunden und Meldungen (Prüfbefund: Regel ohne gemeinsame Fälle)', () => {
+  type Fall = {
+    name: string; einheit: 'behaelter' | 'antrieb'; nr: number; art: number | null; eingetragen: string | null;
+    alle_arten?: number[]; name_erwartet: string;
+  };
+  const vektoren: { faelle: Fall[] } = JSON.parse(
+    readFileSync(resolve(process.cwd(), '../../docs/contracts/v2/biogas-behaelter-antrieb-name-vectors.json'), 'utf8'),
+  );
+  it.each(vektoren.faelle.map((f) => [f.name, f] as const))('%s', (_name, f) => {
+    const name = f.eingetragen;
+    if (f.einheit === 'antrieb') {
+      expect(antriebName({ nr: f.nr, art: f.art, name })).toBe(f.name_erwartet);
+    } else {
+      const alle = (f.alle_arten ?? []).map((art) => ({ art }));
+      expect(behaelterName({ nr: f.nr, art: f.art, name }, alle)).toBe(f.name_erwartet);
+    }
   });
 });

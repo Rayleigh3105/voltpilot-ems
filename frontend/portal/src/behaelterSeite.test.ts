@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { behaelterSeite, antriebeSatz, laufzeitText } from './behaelterSeite';
+import { behaelterSeite, antriebeSatz, fuellstandTrendText, laufzeitText, tiefsterWertHeute } from './behaelterSeite';
 import { behaelterAdresseOf, behaelterGeraetId, einheitAdresseOf, anlagensteuerungIdOf } from './geraetAdresse';
 import type { BiogasBefund } from './biogasBefundApi';
 import type { BiogasLage, BiogasWert } from './biogasLageApi';
@@ -35,7 +35,7 @@ describe('behaelterSeite', () => {
     const v = behaelterSeite(lage(), [], 1, 'Anlagensteuerung', JETZT)!;
     expect(v.kopf.titel).toBe('Fermenter');
     expect(v.kopf.typ).toBe('Behälter · Fermenter · 2.000\u00a0m³');
-    expect(v.kopf.zustand).toEqual({ wort: 'in Ordnung', ton: 'ok', detail: null });
+    expect(v.kopf.zustand).toEqual({ wort: 'in Ordnung', ton: 'ok', detail: 'gerade eben' });
     expect(v.temperatur).toEqual({ zahl: '41,8', einheit: '°C' });
     expect(v.satz).toBe('Im üblichen Bereich - in den letzten 7 Tagen 41,5 bis 42,2\u00a0°C.');
     expect(v.zeilen).toEqual(['Füllstand 82\u00a0%', 'Soll 42,0\u00a0°C', 'Rührwerke: 1 läuft, 1 in der Pause']);
@@ -61,6 +61,34 @@ describe('behaelterSeite', () => {
     expect(v.satzTon).toBe('warn');
     expect(v.kopf.zustand).toEqual({ wort: 'Fermenter ist zu warm', ton: 'warn', detail: null });
     expect(v.befunde).toEqual([{ key: 'behaelter_zu_warm:1', seit: '11:40', titel: 'Fermenter ist zu warm', sub: 'Jetzt 44,1\u00a0°C, üblich 41,5 bis 42,2\u00a0°C.' }]);
+  });
+
+  it('Prüfbefund: Satz, Ton und Bereich kommen vom Befund; ohne Befund warnt ein Wert neben dem Anzeigebereich nicht', () => {
+    const l = lage();
+    l.behaelter[0].temperatur = w(42.4);
+    const ohne = behaelterSeite(l, [], 1, 'Anlagensteuerung', JETZT)!;
+    expect(ohne.satz).toBe('Über dem üblichen Bereich, noch ohne Befund - in den letzten 7 Tagen 41,5 bis 42,2\u00a0°C.');
+    expect(ohne.satzTon).toBe('off');
+    expect(ohne.kopf.zustand.wort).toBe('in Ordnung');
+    // Der Befund ging mit einem anderen Bereich auf (40,0 bis 42,0): Satz und Kurve messen an diesem.
+    const warm = befund('behaelter_zu_warm', { einheitName: 'Fermenter', einheitNr: 1, temperaturC: 42.4, ueblichVonC: 40, ueblichBisC: 42 });
+    const mit = behaelterSeite(l, [warm], 1, 'Anlagensteuerung', JETZT)!;
+    expect(mit.satz).toBe('Über dem üblichen Bereich - in den letzten 7 Tagen 40,0 bis 42,0\u00a0°C.');
+    expect(mit.satzTon).toBe('warn');
+    expect(mit.ueblich).toEqual({ von: 40, bis: 42 });
+  });
+
+  it('Prüfbefund: tiefster Wert heute und Trend des Füllstands aus der Tageskurve, nie erfunden', () => {
+    const h = {
+      nr: 1, von: '2026-12-22T23:00:00Z', bis: '2026-12-23T12:00:00Z',
+      temperatur: [{ zeit: '2026-12-23T04:00:00Z', wert: 41.9 }, { zeit: '2026-12-23T05:15:00Z', wert: 41.6 }, { zeit: '2026-12-23T08:00:00Z', wert: 42 }],
+      fuellstand: [{ zeit: '2026-12-22T23:00:00Z', wert: 81 }, { zeit: '2026-12-23T11:00:00Z', wert: 82 }],
+    };
+    expect(tiefsterWertHeute(h)).toBe('Tiefster Wert heute 41,6\u00a0°C um 06:15.');
+    expect(fuellstandTrendText(h)).toBe('steigt um etwa 2\u00a0% am Tag');
+    expect(fuellstandTrendText({ ...h, fuellstand: [{ zeit: '2026-12-23T09:00:00Z', wert: 81 }, { zeit: '2026-12-23T11:00:00Z', wert: 82 }] })).toBeNull();
+    expect(tiefsterWertHeute({ ...h, temperatur: [] })).toBeNull();
+    expect(tiefsterWertHeute(null)).toBeNull();
   });
 
   it('der Befund eines Antriebs im Behälter erscheint dort, der eines Antriebs in einem anderen nicht', () => {

@@ -525,7 +525,7 @@ if (frage.get('biogas') === '1') {
     art, einheitName: null, seit, sollKw: null, fuellstandPct: null, vollInMin: null, motorSteht: false, verlustKwh: null,
     druckMbar: null, fackelStunden: null, methanPct: null, sauerstoffPct: null, h2sPpm: null, h2sGrenzePpm: null, gruende: null, ...ueber,
   });
-  // Die Tageskurve des Fermenters: eine Temperatur um 41,8 °C seit Mitternacht (Berliner Zeit) in Viertelstunden, der Füllstand steigt von 81 auf 82 %.
+  // Die Tageskurve des Fermenters (mit warm=1 die letzten gut zwei Stunden bei 44,1 °C, wie der Befund sagt): eine Temperatur um 41,8 °C seit Mitternacht (Berliner Zeit) in Viertelstunden, der Füllstand steigt von 81 auf 82 %.
   Object.assign(biogasLageApi, {
     behaelterHeute: async (_s: string, nr: number) => {
       // Mitternacht in Berlin: Datum und Uhrzeit dort lesen, die Verschiebung zur UTC-Zeit abziehen.
@@ -534,7 +534,7 @@ if (frage.get('biogas') === '1') {
       const start = Math.floor((jetzt - seitMitternacht) / 900_000) * 900_000;
       const n = Math.max(1, Math.floor((jetzt - start) / 900_000));
       const punkte = (f: (i: number) => number) => Array.from({ length: n }, (_, i) => ({ zeit: new Date(start + i * 900_000).toISOString(), wert: f(i) }));
-      return { nr, von: new Date(start).toISOString(), bis: new Date(jetzt).toISOString(), temperatur: punkte((i) => 41.8 + Math.sin(i / 5) * 0.3), fuellstand: punkte((i) => 81 + Math.min(1, i / 40)) };
+      return { nr, von: new Date(start).toISOString(), bis: new Date(jetzt).toISOString(), temperatur: punkte((i) => (frage.get('warm') === '1' && i >= n - 9 ? 44.1 : 41.8 + Math.sin(i / 5) * 0.3)), fuellstand: punkte((i) => 81 + Math.min(1, i / 40)) };
     },
   });
   // Der Server hält, was gespeichert wurde: spätere Antworten der Lage tragen die gesendeten Namen und die Grenze.

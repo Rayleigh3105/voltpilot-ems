@@ -1,0 +1,30 @@
+{
+  "_comment": [
+    "Der Name eines Behälters oder Antriebs im Biogas-Bild, wie ihn die Behälterseite, der Abschnitt Biogas,",
+    "die Befunde und die Meldungen gleich nennen: der eingetragene Name (`geraet.biogas_namen`), sonst die Art.",
+    "Behälter: die Art (1 Fermenter, 2 Nachgärer, 3 Gärrestlager, 4 Faulturm), mit der Nummer dahinter, wenn",
+    "mehr als ein Behälter dieselbe Art hat; ohne bekannte Art „Behälter n“.",
+    "Antrieb: die Art (1 Rührwerk, 2 Pumpe, 3 Gasgebläse, 4 Eintrag) immer mit der Nummer; ohne bekannte Art „Antrieb n“.",
+    "`alle_arten` sind die `art`-Werte aller Behälter des Bildes in der Reihenfolge ihrer Nummern ab 1, der eigene an seiner Nummer.",
+    "Zwillinge, die diese Fälle lesen: Java services/api .../biogasbefund/BiogasEinheitNameVectorsTest",
+    "(BiogasBefundDienst.behaelterName und antriebName), Portal frontend/portal/src/biogasLage.test.ts",
+    "(behaelterName und antriebName). Jede Bestätigung eines Befunds schreibt den Namen neu."
+  ],
+  "schema_version": "1.0",
+  "faelle": [
+    { "name": "Eingetragener Name geht vor", "einheit": "behaelter", "nr": 1, "art": 1, "eingetragen": "Hauptfermenter", "alle_arten": [1, 2], "name_erwartet": "Hauptfermenter" },
+    { "name": "Leerer Name zählt nicht", "einheit": "behaelter", "nr": 1, "art": 1, "eingetragen": "  ", "alle_arten": [1, 2], "name_erwartet": "Fermenter" },
+    { "name": "Eine Art einmal: nur die Art", "einheit": "behaelter", "nr": 2, "art": 2, "eingetragen": null, "alle_arten": [1, 2], "name_erwartet": "Nachgärer" },
+    { "name": "Eine Art mehrfach: Art und Nummer", "einheit": "behaelter", "nr": 2, "art": 1, "eingetragen": null, "alle_arten": [1, 1, 3], "name_erwartet": "Fermenter 2" },
+    { "name": "Gärrestlager und Faulturm", "einheit": "behaelter", "nr": 3, "art": 3, "eingetragen": null, "alle_arten": [1, 2, 3], "name_erwartet": "Gärrestlager" },
+    { "name": "Faulturm", "einheit": "behaelter", "nr": 1, "art": 4, "eingetragen": null, "alle_arten": [4], "name_erwartet": "Faulturm" },
+    { "name": "Unbekannte Art: Behälter n", "einheit": "behaelter", "nr": 4, "art": 9, "eingetragen": null, "alle_arten": [1, 2, 3, 9], "name_erwartet": "Behälter 4" },
+    { "name": "Ohne Art: Behälter n", "einheit": "behaelter", "nr": 5, "art": null, "eingetragen": null, "alle_arten": [], "name_erwartet": "Behälter 5" },
+    { "name": "Antrieb mit eingetragenem Namen", "einheit": "antrieb", "nr": 1, "art": 1, "eingetragen": "Rührwerk Nord", "name_erwartet": "Rührwerk Nord" },
+    { "name": "Rührwerk mit Nummer", "einheit": "antrieb", "nr": 2, "art": 1, "eingetragen": null, "name_erwartet": "Rührwerk 2" },
+    { "name": "Pumpe mit Nummer", "einheit": "antrieb", "nr": 3, "art": 2, "eingetragen": null, "name_erwartet": "Pumpe 3" },
+    { "name": "Gasgebläse", "einheit": "antrieb", "nr": 1, "art": 3, "eingetragen": null, "name_erwartet": "Gasgebläse 1" },
+    { "name": "Eintrag", "einheit": "antrieb", "nr": 4, "art": 4, "eingetragen": null, "name_erwartet": "Eintrag 4" },
+    { "name": "Antrieb ohne bekannte Art", "einheit": "antrieb", "nr": 6, "art": null, "eingetragen": null, "name_erwartet": "Antrieb 6" }
+  ]
+}

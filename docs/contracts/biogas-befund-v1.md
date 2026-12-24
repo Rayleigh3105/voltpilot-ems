@@ -78,10 +78,11 @@ Der Maßstab ist der übliche Bereich des Behälters selbst: das 5. bis 95. Perz
 Außerhalb heißt: mehr als 0,5 K neben dem Bereich, 120 Minuten hintereinander, mindestens 100 Minuten mit Wert.
 Den Spielraum von 0,5 K nennt der Plan nicht; der Fühler löst 0,1 °C auf und ein geregelter Fermenter hält die Temperatur oft auf ein Zehntel genau, der Bereich wäre sonst eine Linie.
 Ein offener Befund bleibt, solange der jüngste Wert neben dem Bereich steht, und endet beim ersten Wert darin.
+Gemessen wird er an dem Bereich, mit dem er aufging: ein Abweichen, das zehn Stunden anhält, füllt sonst das obere Zwanzigstel des gleitenden Bereichs, und der Befund schlösse ohne Entwarnung des Behälters.
 
 In der Probewoche wird nur gelernt: ist die erste Probe der Temperatur jünger als 7 Tage oder gibt es weniger als 1440 Proben, ist der Bereich unbekannt, Grund `lernt`, und es wird nichts bewertet.
 Ein Wert ohne frische Probe (älter als `max(180 s, 2 Takte)`) ist unbekannt, nicht 0: Grund `daten`, ein offener Befund bleibt.
-Die Spalten `temperatur_c`, `ueblich_von_c` und `ueblich_bis_c` tragen den Wert und den Bereich zum Zeitpunkt der Bestätigung.
+Die Spalte `temperatur_c` trägt den Wert der letzten Bestätigung; `ueblich_von_c` und `ueblich_bis_c` tragen den Bereich vom Öffnen und ändern sich mit einer Bestätigung nicht.
 
 ## Rührwerk oder Pumpe gestört, steht länger als sonst
 
@@ -121,11 +122,12 @@ Die Zahlen zu Druck, Fackel, Gas, Temperatur und Antrieben (`druck_mbar`, `facke
 `GET /api/v1/sites/{siteId}/biogas-befunde` liefert die aktuellen Befunde (je Befund auch `einheitNr`, die TE-Nummer des Motors, bei Behältern und Antrieben ihre Nummer im Biogas-Bild, `null` bei Befunden der ganzen Anlage) für die Kachel Motoren im Cockpit; eine fremde Anlage ist 404.
 `einheit_name` (in der Route `einheitName`) nennt den Motor so wie seine Zeile im Portal: die Bezeichnung, sonst „Motor n“, nie den Typ aus dem Bild ([Regel und Fälle](v2/erzeuger-einheit-name-vectors.json)).
 Jede Bestätigung schreibt den Namen neu: ein umbenannter Motor heißt im offenen Befund und in der Meldung ab dem nächsten Lauf so wie in seiner Zeile.
+Bei Behältern und Antrieben ist `einheit_name` der eingetragene Name, sonst die Art (bei mehreren Behältern gleicher Art mit Nummer, ein Antrieb immer mit Nummer), sonst „Behälter n“ oder „Antrieb n“ ([Regel und Fälle](v2/biogas-behaelter-antrieb-name-vectors.json)); die Bestätigung schreibt auch diesen Namen neu.
 Die Dienste werten nur die erste Anlagensteuerung mit einem BHKW-Motor aus.
 
 ## Biogas-Lage für das Portal
 
-`GET /api/v1/sites/{siteId}/biogas` und `PUT /api/v1/geraete/{id}/anlagensteuerung/biogas` gehören zum Modul Erzeuger und Vermarktung (`@ModulLesen`, `@ModulSchreiben`; ohne das Modul 403 `modul_nicht_gebucht`); in der Basis liegt nur der Befund „Motor steht“ (`GET .../biogas-befunde`).
+`GET /api/v1/sites/{siteId}/biogas` und `PUT /api/v1/geraete/{id}/anlagensteuerung/biogas` gehören zum Modul Erzeuger und Vermarktung (`@ModulLesen`, `@ModulSchreiben`; ohne das Modul 403 `modul_nicht_gebucht`); in der Basis liegt nur der Befund „Motor steht“ (`GET .../biogas-befunde`, das ohne das Modul nur „Motor steht“ nennt).
 
 Namen und Grenze trägt das Portal an zwei Stellen ein, beide über dieselbe Route `PUT /api/v1/geraete/{id}/anlagensteuerung/biogas`: im Schritt Biogas des Assistenten und im Abschnitt Biogas der Anlagensteuerung (jede bestehende Anlage, nur mit dem Recht `geraet.einrichten`).
 

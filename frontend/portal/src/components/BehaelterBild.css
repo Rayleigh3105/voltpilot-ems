@@ -1,7 +1,7 @@
 .vp-behaelter-bild {
   display: block;
-  width: 96px;
-  height: 112px;
+  width: 168px;
+  height: 143px;
   flex: none;
 }
 .vp-behaelter-bild .huelle {
@@ -38,4 +38,18 @@
   align-items: center;
   gap: 16px;
   min-width: 0;
+}
+.vp-behaelter-bild .spiegel {
+  stroke: var(--vp-c-text-muted, #64748b);
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+}
+.vp-behaelter-bild .ruehrwerk line {
+  stroke: var(--vp-c-text-muted, #64748b);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+.vp-behaelter-bild .prozent {
+  fill: var(--vp-c-text-muted, #64748b);
+  font-size: 9px;
 }

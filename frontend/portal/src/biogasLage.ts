@@ -23,18 +23,18 @@ export interface BiogasZeile {
   fuellung?: number;
 }
 
-const BEHAELTER_ART: Record<number, string> = { 1: 'Fermenter', 2: 'Nachgärer', 3: 'Gärrestlager', 4: 'Faulturm' };
+export const BEHAELTER_ART: Record<number, string> = { 1: 'Fermenter', 2: 'Nachgärer', 3: 'Gärrestlager', 4: 'Faulturm' };
 const ANTRIEB_ART: Record<number, string> = { 1: 'Rührwerk', 2: 'Pumpe', 3: 'Gasgebläse', 4: 'Eintrag' };
 
 /** Der eingetragene Name, sonst Art und Nummer („Fermenter“, „Behälter 3“): VoltPilot erfindet keinen Namen. */
 export function behaelterName(b: Pick<BiogasBehaelter, 'nr' | 'art' | 'name'>, alle: readonly Pick<BiogasBehaelter, 'art'>[] = []): string {
-  if (b.name) return b.name;
+  if (b.name?.trim()) return b.name;
   const art = b.art != null ? BEHAELTER_ART[b.art] : undefined;
   if (!art) return `Behälter ${b.nr}`;
   return alle.filter((x) => x.art === b.art).length > 1 ? `${art} ${b.nr}` : art;
 }
 export function antriebName(a: Pick<BiogasAntrieb, 'nr' | 'art' | 'name'>): string {
-  if (a.name) return a.name;
+  if (a.name?.trim()) return a.name;
   const art = a.art != null ? ANTRIEB_ART[a.art] : undefined;
   return art ? `${art} ${a.nr}` : `Antrieb ${a.nr}`;
 }

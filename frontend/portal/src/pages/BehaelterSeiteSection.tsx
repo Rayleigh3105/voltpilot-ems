@@ -10,7 +10,7 @@ import { GeraetBuehne } from '../components/GeraetBuehne';
 import { GeraetRahmen, type BausteinInhalt } from '../components/GeraetRahmen';
 import { Recht } from '../components/Recht';
 import { EmptyState, TextSkeleton } from '../components/States';
-import { behaelterSeite, behaelterVon } from '../behaelterSeite';
+import { behaelterSeite, fuellstandTrendText, tiefsterWertHeute } from '../behaelterSeite';
 import { biogasLageApi, type BiogasBehaelterHeute } from '../biogasLageApi';
 import { anlagensteuerungGeraetId } from '../geraetAdresse';
 import { anlageRoute, geraetSeiteHash, hashForRoute } from '../nav';
@@ -107,16 +107,17 @@ export function BehaelterSeiteSection({ site, boxRef, entityId, nr }: { site: Si
     );
   }
 
-  const behaelter = behaelterVon(lage, nr)!;
   const steuerungHref = geraetSeiteHash(site.id, boxRef, anlagensteuerungGeraetId(steuerung.entity_id));
+  const trend = fuellstandTrendText(heute);
+  const zeilen = view.zeilen.map((z) => (trend && z.startsWith('Füllstand') && !z.includes('voll in') ? `${z} · ${trend}` : z));
   const buehne: BausteinInhalt = {
     inhalt: (
       <GeraetBuehne
         zahl={view.temperatur ? { zahl: view.temperatur.zahl, einheit: view.temperatur.einheit, wort: 'Temperatur', ton: null, key: 'temperatur' } : null}
         satz={view.satz}
         satzTon={view.satzTon}
-        zeilen={view.zeilen}
-        inhalt={<div className="vp-behaelter-buehne"><BehaelterBild fuellung={view.fuellung} /></div>}
+        zeilen={zeilen}
+        inhalt={<div className="vp-behaelter-buehne"><BehaelterBild fuellung={view.fuellung} ruehrwerk={view.ruehrwerk} /></div>}
       />
     ),
   };
@@ -126,7 +127,10 @@ export function BehaelterSeiteSection({ site, boxRef, entityId, nr }: { site: Si
         titel: 'Heute · Temperatur',
         inhalt: (
           <div className="vp-heute is-pv" data-testid="behaelter-heute">
-            <TemperaturKurve punkte={heute.temperatur} ueblich={behaelter.ueblich} von={heute.von} />
+            <TemperaturKurve punkte={heute.temperatur} ueblich={view.ueblich} von={heute.von} />
+            <p className="vp-heute-legende" data-testid="behaelter-legende">
+              {[view.ueblich ? 'Hellblau: der übliche Bereich der letzten 7 Tage.' : null, tiefsterWertHeute(heute)].filter(Boolean).join(' ')}
+            </p>
             <div className="vp-heute-achse" aria-hidden="true">
               <span className="is-anfang" style={{ left: '0%' }}>0 Uhr</span>
               <span style={{ left: '50%' }}>12 Uhr</span>

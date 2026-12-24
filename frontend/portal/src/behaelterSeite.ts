@@ -6,12 +6,11 @@
  */
 import type { BiogasBefund } from './biogasBefundApi';
 import { biogasBefundZeile } from './biogasBefund';
-import type { BiogasAntrieb, BiogasBehaelter, BiogasLage } from './biogasLageApi';
-import { altersText, antriebName, behaelterName, imUeblichen, istBekannt, UNBEKANNT, vollInText } from './biogasLage';
+import type { BiogasAntrieb, BiogasBehaelter, BiogasBehaelterHeute, BiogasLage } from './biogasLageApi';
+import { altersText, antriebName, BEHAELTER_ART, behaelterName, istBekannt, UNBEKANNT, vollInText } from './biogasLage';
 import { fmtNum, NBSP } from './format';
 import type { GeraetTon } from './geraetSeite';
 
-const BEHAELTER_ART: Record<number, string> = { 1: 'Fermenter', 2: 'Nachgärer', 3: 'Gärrestlager', 4: 'Faulturm' };
 
 /** Die Befunde, die zu einem Behälter gehören: seine eigenen und die seiner Antriebe. */
 const BEHAELTER_BEFUNDE: ReadonlySet<BiogasBefund['art']> = new Set(['behaelter_zu_warm', 'behaelter_zu_kalt', 'behaelter_fast_voll']);
@@ -38,8 +37,12 @@ export interface BehaelterSeiteView {
   temperatur: { zahl: string; einheit: string } | null;
   satz: string;
   satzTon: GeraetTon;
+  /** Der Bereich, an dem der Satz misst und den die Kurve zeigt: eine Quelle für beide. */
+  ueblich: { von: number; bis: number } | null;
   /** Füllstand 0 bis 100 für das Behälterbild; `null` = unbekannt. */
   fuellung: number | null;
+  /** Ob im Bild ein Rührwerk in diesem Behälter steht. */
+  ruehrwerk: boolean;
   zeilen: string[];
   antriebe: BehaelterZeile[];
   /** Die offenen Befunde dieses Behälters und seiner Antriebe, wichtigster zuerst. */
@@ -105,15 +108,44 @@ export function antriebeSatz(antriebe: readonly BiogasAntrieb[]): string | null 
   return `${wort}: ${teile.join(', ')}`;
 }
 
-function bereichSatz(b: BiogasBehaelter): { satz: string; ton: GeraetTon } {
-  if (!istBekannt(b.temperatur)) return { satz: 'Keine Temperatur gemeldet.', ton: 'off' };
-  if (!b.temperatur.aktuell) return { satz: 'Die Temperatur ist nicht aktuell.', ton: 'off' };
-  if (!b.ueblich) return { satz: 'Der übliche Bereich wird noch gelernt.', ton: 'off' };
-  const bereich = `${fmtNum(b.ueblich.von, '', 1)} bis ${fmtNum(b.ueblich.bis, '°C', 1)}`;
-  const ok = imUeblichen(b);
-  if (ok) return { satz: `Im üblichen Bereich - in den letzten 7 Tagen ${bereich}.`, ton: 'ok' };
-  const ueber = b.temperatur.wert > b.ueblich.bis;
-  return { satz: `${ueber ? 'Über' : 'Unter'} dem üblichen Bereich - in den letzten 7 Tagen ${bereich}.`, ton: 'warn' };
+/**
+ * Der Satz zur Temperatur. Steht ein Befund „zu warm“ oder „zu kalt“ offen, nennt er den Bereich, mit dem der Befund aufging
+ * (derselbe wie in der Meldung und in der Regel, samt ihrem Spielraum). Ohne Befund ist ein Wert neben dem Anzeigebereich nur
+ * gesagt, nicht gewarnt: die Regel wartet zwei Stunden und lässt 0,5 K Spielraum.
+ */
+function bereichSatz(b: BiogasBehaelter, offen: BiogasBefund | undefined): { satz: string; ton: GeraetTon; ueblich: { von: number; bis: number } | null } {
+  if (!istBekannt(b.temperatur)) return { satz: 'Keine Temperatur gemeldet.', ton: 'off', ueblich: null };
+  if (!b.temperatur.aktuell) return { satz: 'Die Temperatur ist nicht aktuell.', ton: 'off', ueblich: null };
+  const ueblich = offen?.ueblichVonC != null && offen.ueblichBisC != null ? { von: offen.ueblichVonC, bis: offen.ueblichBisC } : b.ueblich;
+  if (!ueblich) return { satz: 'Der übliche Bereich wird noch gelernt.', ton: 'off', ueblich: null };
+  const bereich = `${fmtNum(ueblich.von, '', 1)} bis ${fmtNum(ueblich.bis, '°C', 1)}`;
+  const wert = b.temperatur.wert;
+  if (wert >= ueblich.von && wert <= ueblich.bis) return { satz: `Im üblichen Bereich - in den letzten 7 Tagen ${bereich}.`, ton: 'ok', ueblich };
+  const wort = wert > ueblich.bis ? 'Über' : 'Unter';
+  return offen
+    ? { satz: `${wort} dem üblichen Bereich - in den letzten 7 Tagen ${bereich}.`, ton: 'warn', ueblich }
+    : { satz: `${wort} dem üblichen Bereich, noch ohne Befund - in den letzten 7 Tagen ${bereich}.`, ton: 'off', ueblich };
+}
+
+/** Der niedrigste Wert der Temperatur seit Mitternacht: „Tiefster Wert heute 41,6 °C um 06:15.“; `null` ohne Werte. */
+export function tiefsterWertHeute(h: BiogasBehaelterHeute | null): string | null {
+  if (!h || h.temperatur.length === 0) return null;
+  const t = h.temperatur.reduce((m, p) => (p.wert < m.wert ? p : m));
+  return `Tiefster Wert heute ${fmtNum(t.wert, '°C', 1)} um ${UHR.format(new Date(t.zeit))}.`;
+}
+
+/**
+ * „steigt um etwa 1 % am Tag“ aus dem Füllstand von heute: erster gegen letzten Wert, hochgerechnet auf 24 Stunden; erst ab
+ * sechs Stunden Messreihe und einem halben Prozentpunkt am Tag, sonst `null` (kein Satz statt eines erfundenen).
+ */
+export function fuellstandTrendText(h: BiogasBehaelterHeute | null): string | null {
+  const f = h?.fuellstand ?? [];
+  if (f.length < 2) return null;
+  const std = (Date.parse(f[f.length - 1].zeit) - Date.parse(f[0].zeit)) / 3600000;
+  if (std < 6) return null;
+  const proTag = ((f[f.length - 1].wert - f[0].wert) / std) * 24;
+  if (Math.abs(proTag) < 0.5) return null;
+  return `${proTag > 0 ? 'steigt' : 'sinkt'} um etwa ${fmtNum(Math.abs(Math.round(proTag)), '%', 0)} am Tag`;
 }
 
 /**
@@ -130,13 +162,14 @@ export function behaelterSeite(lage: BiogasLage | null, befunde: readonly Biogas
   const meine = befunde.filter((x) => x.einheitNr != null
     && ((BEHAELTER_BEFUNDE.has(x.art) && x.einheitNr === nr) || (ANTRIEB_BEFUNDE.has(x.art) && antriebe.some((a) => a.nr === x.einheitNr))));
   const wichtigster = biogasBefundZeile(meine);
-  const bereich = bereichSatz(b);
+  const offenT = meine.find((x) => x.art === 'behaelter_zu_warm' || x.art === 'behaelter_zu_kalt');
+  const bereich = bereichSatz(b, offenT);
 
   const zustand: BehaelterSeiteView['kopf']['zustand'] = wichtigster
     ? { wort: wichtigster.marke.text, ton: 'warn', detail: null }
     : lage.stand !== 'aktuell' || !istBekannt(b.temperatur) || !b.temperatur.aktuell
       ? { wort: 'Werte nicht aktuell', ton: 'off', detail: null }
-      : { wort: 'in Ordnung', ton: 'ok', detail: null };
+      : { wort: 'in Ordnung', ton: 'ok', detail: b.temperatur.gemessenAm ? altersText(Math.max(0, (jetzt - Date.parse(b.temperatur.gemessenAm)) / 1000)) : null };
 
   const zeilen: string[] = [];
   if (istBekannt(b.fuellstand)) {
@@ -158,6 +191,8 @@ export function behaelterSeite(lage: BiogasLage | null, befunde: readonly Biogas
     temperatur: istBekannt(b.temperatur) ? { zahl: fmtNum(b.temperatur.wert, '', 1), einheit: '°C' } : null,
     satz: bereich.satz,
     satzTon: bereich.ton,
+    ueblich: bereich.ueblich,
+    ruehrwerk: antriebe.some((a) => a.art === 1),
     fuellung: istBekannt(b.fuellstand) ? Math.min(100, Math.max(0, b.fuellstand.wert)) : null,
     zeilen,
     antriebe: antriebe.map((a) => antriebImBehaelterZeile(a, jetzt)),
