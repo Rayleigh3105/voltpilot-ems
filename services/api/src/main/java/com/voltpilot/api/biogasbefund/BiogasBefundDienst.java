@@ -5,6 +5,7 @@ import com.voltpilot.api.erzeuger.AnlagensteuerungRepository;
 import com.voltpilot.api.erzeuger.AnlagensteuerungRepository.Eimer;
 import com.voltpilot.api.erzeuger.AnlagensteuerungRepository.Jungster;
 import com.voltpilot.api.erzeuger.AnlagensteuerungRepository.Steuerung;
+import com.voltpilot.api.erzeuger.EinheitName;
 import com.voltpilot.api.erzeuger.ErzeugerRegisterbild;
 import com.voltpilot.api.lage.LageDienst;
 import com.voltpilot.api.tenant.TenantContext;
@@ -195,7 +196,7 @@ public class BiogasBefundDienst {
                 schliessen(siteId, BiogasBefundRegel.ART_MOTOR_STEHT_OHNE_GRUND, t.teNr(), jetzt);
                 continue;
             }
-            String name = name(t);
+            String name = EinheitName.von(t, null);
             // Kippt das Gassignal, bleibt der Befund der anderen Art unberührt: er altert zu „unbekannt" und hält.
             String art = u.gasDa() ? BiogasBefundRegel.ART_MOTOR_STEHT : BiogasBefundRegel.ART_MOTOR_STEHT_OHNE_GRUND;
             Instant seit = b.minute.minus(BiogasBefundRegel.STEHT_MINUTEN, ChronoUnit.MINUTES);
@@ -367,18 +368,9 @@ public class BiogasBefundDienst {
             repo.oeffnen(mandant, siteId, art, nr, name, seit, jetzt, sollKw, fuellstand, vollInMin, motorSteht,
                     verlust, zahlen);
         } else {
-            repo.bestaetigen(offen.id(), jetzt, sollKw, fuellstand, vollInMin, motorSteht, verlust, zahlen);
+            // Der Name geht mit jeder Bestätigung neu mit: ein umbenannter Motor heißt im offenen Befund ab dem
+            // nächsten Lauf so wie im Portal.
+            repo.bestaetigen(offen.id(), jetzt, name, sollKw, fuellstand, vollInMin, motorSteht, verlust, zahlen);
         }
-    }
-
-    /** Wie das Portal einen Motor nennt: seine Bezeichnung, sonst der Name aus dem Bild, sonst „Motor n". */
-    static String name(Teil t) {
-        if (t.bezeichnung() != null && !t.bezeichnung().isBlank()) {
-            return t.bezeichnung();
-        }
-        if (t.typBild() != null && !t.typBild().isBlank()) {
-            return t.typBild();
-        }
-        return "Motor " + t.teNr();
     }
 }

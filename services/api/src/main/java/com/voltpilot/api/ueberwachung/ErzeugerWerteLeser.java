@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.voltpilot.api.erzeuger.AnlagensteuerungRepository.Jungster;
 import com.voltpilot.api.erzeuger.AnlagensteuerungRepository.Steuerung;
 import com.voltpilot.api.erzeuger.AnlagensteuerungRepository;
+import com.voltpilot.api.erzeuger.EinheitName;
 import com.voltpilot.api.erzeuger.ErzeugerRegisterbild;
 import com.voltpilot.api.erzeuger.Koppelbild;
 import com.voltpilot.api.erzeuger.KoppelbildRepository;
@@ -116,7 +117,8 @@ public class ErzeugerWerteLeser implements WerteLeser {
                 return Lesung.unbekannt();
             }
             int teNr = Integer.parseInt(bezug.parameter());
-            return lesung(ErzeugerAlarme.fernsteuerung(bild(s, jetzt), teNr, einheitName(s, teNr)));
+            ErzeugerAlarme.Bild bild = bild(s, jetzt);
+            return lesung(ErzeugerAlarme.fernsteuerung(bild, teNr, einheitName(s, teNr, bild)));
         }
         if (!"anlage".equals(bezug.art())) {
             return Lesung.unbekannt();
@@ -228,19 +230,16 @@ public class ErzeugerWerteLeser implements WerteLeser {
                 .orElseGet(() -> Math.max(1, steuerungen.einheiten(geraetId).size()));
     }
 
-    /** Wie das Portal eine Einheit nennt: ihre Bezeichnung, sonst der Name aus dem Bild, sonst „Einheit n“. */
-    private String einheitName(Steuerung s, int teNr) {
+    /** Wie das Portal die Einheit nennt ({@link EinheitName}), mit der Art aus dem Bild, wo die Stammdaten keine tragen. */
+    private String einheitName(Steuerung s, int teNr, ErzeugerAlarme.Bild bild) {
+        ErzeugerAlarme.Wert art = bild.werte().get("erzeuger.te[" + teNr + "].t_art");
+        Integer tArt = art == null ? null : EinheitName.artAusBild(art.zahl(), art.qualitaet());
         for (Teil t : steuerungen.einheiten(s.geraetId())) {
             if (t.teNr() != null && t.teNr() == teNr) {
-                if (t.bezeichnung() != null && !t.bezeichnung().isBlank()) {
-                    return t.bezeichnung();
-                }
-                if (t.typBild() != null && !t.typBild().isBlank()) {
-                    return t.typBild();
-                }
+                return EinheitName.von(t, tArt);
             }
         }
-        return "Einheit " + teNr;
+        return EinheitName.von(null, null, tArt, teNr);
     }
 
     private static String steuerungName(Steuerung s) {

@@ -116,10 +116,15 @@ class BiogasBefundDienstIT {
         final Map<String, Long> alterS = new HashMap<>();
 
         Stand motor(int zustand, long tBits, double sollW) {
-            jetzt.put(TE + "t_zustand", (double) zustand);
-            jetzt.put(TE + "t_bits", (double) tBits);
-            jetzt.put(TE + "t_p_soll_w", sollW);
-            reihe.put(TE + "t_zustand", m -> (double) zustand);
+            return motor(1, zustand, tBits, sollW);
+        }
+
+        Stand motor(int te, int zustand, long tBits, double sollW) {
+            String p = "erzeuger.te[" + te + "].";
+            jetzt.put(p + "t_zustand", (double) zustand);
+            jetzt.put(p + "t_bits", (double) tBits);
+            jetzt.put(p + "t_p_soll_w", sollW);
+            reihe.put(p + "t_zustand", m -> (double) zustand);
             return this;
         }
 
@@ -148,6 +153,15 @@ class BiogasBefundDienstIT {
     /** Die Motorgrenze für Schwefelwasserstoff, die der Betreiber eingetragen hat; {@code null} = nicht eingetragen. */
     private Integer h2sGrenze;
 
+    /** Die eingebauten Motoren der Steuerung, je Lauf neu gelesen: ein Test kann sie zwischen zwei Läufen umbenennen. */
+    private List<Teil> motoren = List.of(motor(1, "BHKW 1"));
+
+    /** Ein BHKW-Motor, wie der Assistent ihn anlegt: der Typ steht im Bild, die Bezeichnung ist frei. */
+    private static Teil motor(int te, String bezeichnung) {
+        return new Teil(UUID.randomUUID(), UUID.randomUUID(), "einheit", te, bezeichnung, "MAN E0836LE", null, JETZT,
+                null, te, "bhkw_motor", BigDecimal.valueOf(400), null, "MAN E0836LE");
+    }
+
     private record Welt(UUID mandant, UUID site, BiogasBefundDienst dienst) {}
 
     private Welt welt(Stand[] stand) {
@@ -170,8 +184,7 @@ class BiogasBefundDienstIT {
         };
         when(steuerungen.steuerungen(s)).thenReturn(List.of(new Steuerung(geraet, s, "SPS", null, null, null, null,
                 JETZT, entity, null, null, null, null)));
-        when(steuerungen.einheiten(geraet)).thenReturn(List.of(new Teil(UUID.randomUUID(), geraet, "einheit", 1,
-                "BHKW 1", null, null, JETZT, null, 1, "bhkw_motor", BigDecimal.valueOf(400), null, null)));
+        when(steuerungen.einheiten(geraet)).thenAnswer(inv -> motoren);
         when(steuerungen.fassung(geraet)).thenReturn(Optional.of(new Fassung(UUID.randomUUID(), "erzeuger_v1", 3000,
                 3, "w", 1, "biogas", null, "[]", 60, null, JETZT)));
         when(steuerungen.juengste(any(), any(), any())).thenAnswer(inv -> {
@@ -270,6 +283,48 @@ class BiogasBefundDienstIT {
 
         assertThat(arten(w)).isEmpty();
         assertThat(lies(w, "biogas.motor_steht_ohne_grund", JETZT.plusSeconds(120)).zustandswort()).isEqualTo("ok");
+    }
+
+    /**
+     * Fehlerbehebung (Befund nannte den Motor nach dem Typ aus dem Bild): zwei Motoren gleichen Typs ohne
+     * Bezeichnung. Befund und Meldung nennen den stehenden so wie seine Motorzeile im Portal („Motor 2“), nicht nach
+     * dem Typ aus dem Bild, der beide gleich nennen würde.
+     */
+    @Test
+    void zweiMotorenGleichenTyps_befundUndMeldungNennenDenStehendenWieDieMotorzeile() {
+        motoren = List.of(motor(1, null), motor(2, null));
+        Welt w = welt(new Stand[] {new Stand().motor(1, 2, 3, 400_000).motor(2, 1, 3, 400_000).anlage(0, 62.0)});
+
+        lauf(w, JETZT);
+
+        assertThat(root.queryForList("SELECT einheit_nr, einheit_name FROM biogas_befund WHERE site_id = ? "
+                + "AND zustand = 'offen' AND art = 'motor_steht'", w.site()))
+                .containsExactly(Map.of("einheit_nr", 2, "einheit_name", "Motor 2"));
+        assertThat(lies(w, "biogas.motor_steht", JETZT).text())
+                .startsWith("Motor 2 steht seit 12:55 Uhr, obwohl Gas da ist (Gasspeicher 62 %).");
+    }
+
+    /**
+     * Fehlerbehebung (Befund nannte den Motor nach dem Typ aus dem Bild): ein offener Befund trägt nach dem nächsten
+     * Lauf den Namen, den das Portal dem Motor gerade gibt - auch einer, den der Dienst vor dieser Regel mit dem Typ
+     * aus dem Bild geöffnet hat, und nach einem Umbenennen.
+     */
+    @Test
+    void offenerBefund_traegtNachDemNaechstenLaufDenAktuellenNamen() {
+        motoren = List.of(motor(1, null));
+        Welt w = welt(new Stand[] {new Stand().motor(1, 3, 400_000).anlage(0, 62.0)});
+        lauf(w, JETZT);
+        // So stand der Befund in der Tabelle, solange der Dienst einen Motor ohne Bezeichnung nach seinem Typ nannte.
+        root.update("UPDATE biogas_befund SET einheit_name = 'MAN E0836LE' WHERE site_id = ?", w.site());
+
+        lauf(w, JETZT.plusSeconds(60));
+        assertThat(lies(w, "biogas.motor_steht", JETZT.plusSeconds(60)).text()).startsWith("Motor 1 steht seit 12:55 Uhr");
+
+        motoren = List.of(motor(1, "BHKW Nord"));
+        lauf(w, JETZT.plusSeconds(120));
+        assertThat(root.queryForObject("SELECT einheit_name FROM biogas_befund WHERE site_id = ? AND zustand = 'offen'",
+                String.class, w.site())).isEqualTo("BHKW Nord");
+        assertThat(lies(w, "biogas.motor_steht", JETZT.plusSeconds(120)).text()).startsWith("BHKW Nord steht seit 12:55 Uhr");
     }
 
     @Test

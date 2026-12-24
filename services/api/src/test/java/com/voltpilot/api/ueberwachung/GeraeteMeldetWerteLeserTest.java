@@ -8,6 +8,8 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.voltpilot.api.erzeuger.AnlagensteuerungRepository;
+import com.voltpilot.api.erzeuger.AnlagensteuerungRepository.Steuerung;
 import com.voltpilot.api.geraetemeldung.GeraeteMeldungenRepository;
 import com.voltpilot.api.geraetemeldung.GeraeteMeldungenRepository.Komponente;
 import com.voltpilot.api.geraetemeldung.GeraeteMeldungenRepository.Probe;
@@ -15,6 +17,7 @@ import com.voltpilot.api.geraetemeldung.GeraeteMeldungenService;
 import com.voltpilot.api.measurement.MeasurementSelectionRepository;
 import com.voltpilot.api.measurement.MeasurementSelectionRepository.DeviceScope;
 import com.voltpilot.api.measurement.MeasurementSelectionRepository.Row;
+import com.voltpilot.api.uems.GeraetRepository.Teil;
 import com.voltpilot.api.ueberwachung.WerteLeser.Bezug;
 import com.voltpilot.api.ueberwachung.WerteLeser.Lesung;
 import java.math.BigDecimal;
@@ -156,6 +159,22 @@ class GeraeteMeldetWerteLeserTest {
         assertThat(l.zustandswort()).isEqualTo("stoerung");
         assertThat(l.text()).startsWith("Motor 2: Motordrehzahl zu hoch (Grenzwert 1). Betreiber oder Service des Motors"
                 + " informieren").contains("VoltPilot greift nicht ein");
+    }
+
+    /** Ein Motor heißt in der Meldung wie in seiner Motorzeile im Portal: mit Bezeichnung nennt sie diese. */
+    @Test
+    void eineStoerungDerMotorsteuerungNenntDenMotorMitSeinerBezeichnung() {
+        UUID geraet = UUID.randomUUID();
+        AnlagensteuerungRepository steuerungen = mock(AnlagensteuerungRepository.class);
+        when(steuerungen.steuerungen(SITE)).thenReturn(List.of(new Steuerung(geraet, SITE, "SPS", null, null, null,
+                null, JETZT, WR, null, null, null, null)));
+        when(steuerungen.einheiten(geraet)).thenReturn(List.of(new Teil(UUID.randomUUID(), geraet, "einheit", 2,
+                "BHKW Nord", "MAN E0836LE", null, JETZT, null, 2, "bhkw_motor", BigDecimal.valueOf(250), null,
+                "MAN E0836LE")));
+        leser.setSteuerungen(steuerungen);
+        motor(probe(JETZT.minusSeconds(60), FEHLER_1, "good", BigDecimal.valueOf(2112), null),
+                probe(JETZT.minusSeconds(60), EINHEIT_2, "good", BigDecimal.valueOf(2), null));
+        assertThat(leseMotor().text()).startsWith("BHKW Nord: Motordrehzahl zu hoch (Grenzwert 1). ");
     }
 
     @Test

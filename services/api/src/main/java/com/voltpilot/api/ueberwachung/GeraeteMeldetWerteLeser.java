@@ -1,14 +1,21 @@
 package com.voltpilot.api.ueberwachung;
 
+import com.voltpilot.api.erzeuger.AnlagensteuerungRepository;
+import com.voltpilot.api.erzeuger.AnlagensteuerungRepository.Steuerung;
+import com.voltpilot.api.erzeuger.EinheitName;
 import com.voltpilot.api.geraetemeldung.GeraeteMeldungenRepository;
 import com.voltpilot.api.geraetemeldung.GeraeteMeldungenService;
 import com.voltpilot.api.geraetemeldung.GeraeteStoerungVertrag;
+import com.voltpilot.api.uems.GeraetRepository.Teil;
 import java.time.Instant;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.UUID;
 import java.util.stream.Collectors;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 /**
@@ -34,6 +41,14 @@ public class GeraeteMeldetWerteLeser implements WerteLeser {
         this.meldungen = meldungen;
     }
 
+    private AnlagensteuerungRepository steuerungen;
+
+    /** Mit den Steuerungen trägt die Meldung einer Motorsteuerung die Bezeichnung des Motors; ohne sie „Motor n“. */
+    @Autowired(required = false)
+    void setSteuerungen(AnlagensteuerungRepository steuerungen) {
+        this.steuerungen = steuerungen;
+    }
+
     /** Die Familien, zu denen der Vertrag Wörter kennt; dieselbe Menge liest der Leser und sät die Aussaat. */
     private static Set<String> familien() {
         Set<String> familien = GeraeteStoerungVertrag.vertrag().woerter().stream()
@@ -53,15 +68,45 @@ public class GeraeteMeldetWerteLeser implements WerteLeser {
 
     /**
      * Der Satz einer Störung für die Meldung. Ohne Eintrag der Tabelle stehen nur Wort und Code, nie ein geratener
-     * Text. Eine Motorsteuerung nennt ihren Motor, sobald dessen Einheit bekannt ist, und den Rat der Tabelle; die
-     * Meldungen der Wechselrichter bleiben beim Titel.
+     * Text. Eine Motorsteuerung nennt ihren Motor, sobald dessen Einheit bekannt ist, mit dem Namen aus
+     * {@code einheiten} (TE-Nummer → eingebaute Einheit), und den Rat der Tabelle; die Meldungen der Wechselrichter
+     * bleiben beim Titel.
      */
-    static String meldungsText(GeraeteMeldungenService.Zeile z) {
+    static String meldungsText(GeraeteMeldungenService.Zeile z, Map<Integer, Teil> einheiten) {
         String kopf = z.titel() != null ? z.titel() : z.wortAnzeige() + ", Code " + z.code();
         if (z.einheit() != null) {
-            kopf = "Motor " + z.einheit() + ": " + kopf;
+            kopf = motorName(einheiten.get(z.einheit()), z.einheit()) + ": " + kopf;
         }
         return z.block() == null || z.schritt() == null || z.schritt().isBlank() ? kopf : kopf + ". " + z.schritt();
+    }
+
+    /**
+     * Wie das Portal den Motor nennt ({@link EinheitName}). Die Motorsteuerung meldet für einen Motor: ohne Art in den
+     * Stammdaten oder ohne eingebaute Einheit heißt er „Motor n“.
+     */
+    private static String motorName(Teil t, int teNr) {
+        return t == null ? EinheitName.von(null, EinheitName.ART_MOTOR, null, teNr)
+                : EinheitName.von(t.bezeichnung(), t.einheitArt() != null ? t.einheitArt() : EinheitName.ART_MOTOR, null,
+                        teNr);
+    }
+
+    /** Die eingebauten Einheiten der Anlagensteuerung hinter einer Komponente, je TE-Nummer; leer ohne Steuerungen. */
+    private Map<Integer, Teil> einheiten(UUID siteId, UUID entityId) {
+        if (steuerungen == null) {
+            return Map.of();
+        }
+        for (Steuerung s : steuerungen.steuerungen(siteId)) {
+            if (entityId.equals(s.entityId())) {
+                Map<Integer, Teil> out = new HashMap<>();
+                for (Teil t : steuerungen.einheiten(s.geraetId())) {
+                    if (t.teNr() != null) {
+                        out.put(t.teNr(), t);
+                    }
+                }
+                return out;
+            }
+        }
+        return Map.of();
     }
 
     /** Das Feld der Motorsteuerungen; das Feld {@code stoerung} liest die Wechselrichter. */
@@ -95,9 +140,13 @@ public class GeraeteMeldetWerteLeser implements WerteLeser {
             if (a.gelesenAm() != null && (juengste == null || a.gelesenAm().isAfter(juengste))) {
                 juengste = a.gelesenAm();
             }
+            Map<Integer, Teil> einheiten = null;
             for (GeraeteMeldungenService.Zeile z : a.aktuell()) {
                 if ("stoerung".equals(z.lage())) {
-                    saetze.add(motor ? meldungsText(z)
+                    if (motor && einheiten == null) {
+                        einheiten = einheiten(bezug.id(), k.entityId());
+                    }
+                    saetze.add(motor ? meldungsText(z, einheiten)
                             : z.titel() != null ? z.titel() : z.wortAnzeige() + ", Code " + z.code());
                 }
             }

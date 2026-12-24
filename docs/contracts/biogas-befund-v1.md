@@ -91,6 +91,8 @@ Am achten Tag gelten die Rollen ab Werk; der Wechsel steht als `bis` und `ab` in
 Je Anlage, Art und Einheit gibt es höchstens einen offenen Befund.
 Die Zahlen zu Druck, Fackel und Gas (`druck_mbar`, `fackel_stunden`, `methan_pct`, `sauerstoff_pct`, `h2s_ppm`, `h2s_grenze_ppm`) sind `NULL`, wo die Art sie nicht trägt oder der Wert unbekannt ist - nie 0.
 `GET /api/v1/sites/{siteId}/biogas-befunde` liefert die aktuellen Befunde (je Befund auch `einheitNr`, die TE-Nummer des Motors, `null` bei Befunden der ganzen Anlage) für die Kachel Motoren im Cockpit; eine fremde Anlage ist 404.
+`einheit_name` (in der Route `einheitName`) nennt den Motor so wie seine Zeile im Portal: die Bezeichnung, sonst „Motor n“, nie den Typ aus dem Bild ([Regel und Fälle](v2/erzeuger-einheit-name-vectors.json)).
+Jede Bestätigung schreibt den Namen neu: ein umbenannter Motor heißt im offenen Befund und in der Meldung ab dem nächsten Lauf so wie in seiner Zeile.
 Die Dienste werten nur die erste Anlagensteuerung mit einem BHKW-Motor aus.
 
 ## Biogas-Lage für das Portal

@@ -1,0 +1,77 @@
+{
+  "_comment": [
+    "Der Name einer Erzeugungseinheit (Wechselrichter oder BHKW-Motor) einer Anlagensteuerung, wie ihn",
+    "die Einheitenzeilen des Portals, die Biogas-Befunde, die Kachel Motoren, die Statuskarte und die",
+    "Meldungen gleich nennen: die Bezeichnung, sonst die Art mit der TE-Nummer. Die Art kommt aus den",
+    "Stammdaten (`einheit_art`), ohne sie aus `t_art` im Erzeuger-Bild (1 Wechselrichter, 2 BHKW-Motor);",
+    "ein alter Wert zählt, ein ungültiger (`invalid`, `device_error`) nicht. Ohne Art heißt sie „Einheit n“.",
+    "Der Typ aus dem Bild (`typ_bild`) ist kein Name: zwei Motoren gleichen Typs hießen sonst gleich.",
+    "",
+    "Zwillinge, die diese Fälle lesen: Java services/api .../erzeuger/EinheitNameVectorsTest",
+    "(EinheitName.von mit EinheitName.artAusBild), Portal frontend/portal/src/anlagensteuerung.test.ts",
+    "(einheitName mit dem Wert von t_art in den Werten der Steuerung)."
+  ],
+  "schema_version": "1.0",
+  "faelle": [
+    {
+      "name": "Bezeichnung geht vor",
+      "einheit": { "te_nr": 1, "einheit_art": "bhkw_motor", "bezeichnung": "BHKW Nord", "typ_bild": "MAN E0836LE" },
+      "t_art": { "wert": 2, "qualitaet": "good", "zustand": "aktuell" },
+      "name_erwartet": "BHKW Nord"
+    },
+    {
+      "name": "Motor ohne Bezeichnung: Art und Nummer, nie der Typ aus dem Bild",
+      "einheit": { "te_nr": 1, "einheit_art": "bhkw_motor", "bezeichnung": null, "typ_bild": "MAN E0836LE" },
+      "t_art": { "wert": 2, "qualitaet": "good", "zustand": "aktuell" },
+      "name_erwartet": "Motor 1"
+    },
+    {
+      "name": "zweiter Motor gleichen Typs: eigene Nummer",
+      "einheit": { "te_nr": 2, "einheit_art": "bhkw_motor", "bezeichnung": null, "typ_bild": "MAN E0836LE" },
+      "t_art": { "wert": 2, "qualitaet": "good", "zustand": "aktuell" },
+      "name_erwartet": "Motor 2"
+    },
+    {
+      "name": "Wechselrichter ohne Bezeichnung",
+      "einheit": { "te_nr": 2, "einheit_art": "pv_wechselrichter", "bezeichnung": null, "typ_bild": "SMA STP 110-60" },
+      "t_art": null,
+      "name_erwartet": "Wechselrichter 2"
+    },
+    {
+      "name": "Art nur im Bild: BHKW-Motor",
+      "einheit": { "te_nr": 2, "einheit_art": null, "bezeichnung": null, "typ_bild": "KW Energie Smartblock 33" },
+      "t_art": { "wert": 2, "qualitaet": "good", "zustand": "aktuell" },
+      "name_erwartet": "Motor 2"
+    },
+    {
+      "name": "Art nur im Bild, Wert alt: zählt trotzdem",
+      "einheit": { "te_nr": 3, "einheit_art": null, "bezeichnung": null, "typ_bild": null },
+      "t_art": { "wert": 1, "qualitaet": "good", "zustand": "veraltet" },
+      "name_erwartet": "Wechselrichter 3"
+    },
+    {
+      "name": "Art im Bild ungültig: zählt nicht",
+      "einheit": { "te_nr": 2, "einheit_art": null, "bezeichnung": null, "typ_bild": "KW Energie Smartblock 33" },
+      "t_art": { "wert": 2, "qualitaet": "invalid", "zustand": "aktuell" },
+      "name_erwartet": "Einheit 2"
+    },
+    {
+      "name": "Stammdaten gehen vor dem Bild",
+      "einheit": { "te_nr": 1, "einheit_art": "pv_wechselrichter", "bezeichnung": null, "typ_bild": null },
+      "t_art": { "wert": 2, "qualitaet": "good", "zustand": "aktuell" },
+      "name_erwartet": "Wechselrichter 1"
+    },
+    {
+      "name": "Art unbekannt",
+      "einheit": { "te_nr": 4, "einheit_art": null, "bezeichnung": null, "typ_bild": "MAN E0836LE" },
+      "t_art": null,
+      "name_erwartet": "Einheit 4"
+    },
+    {
+      "name": "Wert von t_art außerhalb des Vokabulars",
+      "einheit": { "te_nr": 5, "einheit_art": null, "bezeichnung": null, "typ_bild": null },
+      "t_art": { "wert": 7, "qualitaet": "good", "zustand": "aktuell" },
+      "name_erwartet": "Einheit 5"
+    }
+  ]
+}

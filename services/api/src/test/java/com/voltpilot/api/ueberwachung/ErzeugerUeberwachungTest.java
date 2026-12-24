@@ -130,6 +130,12 @@ class ErzeugerUeberwachungTest {
                 T0.minusSeconds(86400), null, teNr, "bhkw_motor", BigDecimal.valueOf(500), null, null);
     }
 
+    /** Ein Motor, wie der Assistent ihn aus dem Bild anlegt: ohne Bezeichnung, mit dem Typ, den das Bild nennt. */
+    private static Teil einheitOhneBezeichnung(int teNr) {
+        return new Teil(UUID.randomUUID(), GERAET, Teil.ERZEUGUNGSEINHEIT, null, null, "MAN E0836LE", null,
+                T0.minusSeconds(86400), null, teNr, "bhkw_motor", BigDecimal.valueOf(500), null, "MAN E0836LE");
+    }
+
     private static JsonNode json(String text) {
         try {
             return JSON.readTree(text);
@@ -288,6 +294,29 @@ class ErzeugerUeberwachungTest {
                 any(), any(), notNull());
         assertThat(inhalt.getValue()).startsWith("Seit ")
                 .contains("Motor 2 ist nicht bereit für den Direktvermarkter. Grund: Wartung.");
+    }
+
+    /**
+     * Fehlerbehebung (Meldung nannte den Motor nach dem Typ aus dem Bild): zwei Motoren gleichen Typs ohne
+     * Bezeichnung. Die Meldung nennt den nicht bereiten so wie seine Motorzeile im Portal („Motor 2“), nicht nach dem
+     * Typ aus dem Bild, der beide gleich nennen würde.
+     */
+    @Test
+    void fernsteuerungNichtBereitNenntEinenMotorOhneBezeichnungWieDasPortal() {
+        when(steuerungen.einheiten(GERAET)).thenReturn(List.of(einheitOhneBezeichnung(1), einheitOhneBezeichnung(2)));
+        vorlage("erzeuger.fernsteuerung_nicht_bereit");
+        bild.put("erzeuger.dv.d_kanal", 1L);
+        bild.put("erzeuger.te[1].t_bits", 0b0111L);
+        bild.put("erzeuger.te[2].t_bits", 0b0011L | (1L << 7));
+
+        lauf(0);
+        lauf(300);
+
+        ArgumentCaptor<String> inhalt = ArgumentCaptor.forClass(String.class);
+        verify(ausgang).email(eq("alarm"), any(), any(), eq("ausgeloest"), anyInt(), anyString(), inhalt.capture(),
+                any(), any(), notNull());
+        assertThat(inhalt.getValue()).contains("Motor 2 ist nicht bereit für den Direktvermarkter. Grund: Wartung.")
+                .doesNotContain("MAN E0836LE");
     }
 
     @Test

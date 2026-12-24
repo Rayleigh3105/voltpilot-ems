@@ -260,6 +260,10 @@ liest, nicht alle 5 s. Kopf-Register 11 sagt, wo er beginnt (Vorgabe 140); die T
   `beschreibung_ab` + 32 + 16 · `te_anzahl` ≤ 65 536. Sonst gibt es keine Namen (`bereich_ungueltig`), das Bild bleibt
   lesbar (E19).
 - **Ein geänderter Name ändert nur die Anzeige.** Die Einheit bleibt dieselbe Nummer, ihre Messreihe läuft weiter.
+- **`t_typ_name` ist der Typ, nicht der Name der Einheit.** Portal, Befunde und Meldungen nennen eine Einheit gleich:
+  ihre Bezeichnung aus dem Portal, sonst Art und Nummer („Motor 2“, „Wechselrichter 1“, ohne bekannte Art
+  „Einheit 3“); zwei Motoren gleichen Typs heißen so nie gleich.
+  Regel und Fälle: [Vektoren](erzeuger-einheit-name-vectors.json).
 
 ## 7. Lesen: in dieser Reihenfolge
 

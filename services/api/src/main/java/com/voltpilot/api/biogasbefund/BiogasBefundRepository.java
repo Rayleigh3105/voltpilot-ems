@@ -180,18 +180,15 @@ public class BiogasBefundRepository {
                 z.sauerstoffPct(), z.h2sPpm(), z.h2sGrenzePpm(), z.gruende());
     }
 
-    public void bestaetigen(UUID id, Instant jetzt, Double sollKw, Double fuellstandPct, Integer vollInMin,
-            boolean motorSteht, Double verlustKwh) {
-        bestaetigen(id, jetzt, sollKw, fuellstandPct, vollInMin, motorSteht, verlustKwh, Zahlen.LEER);
-    }
-
-    public void bestaetigen(UUID id, Instant jetzt, Double sollKw, Double fuellstandPct, Integer vollInMin,
-            boolean motorSteht, Double verlustKwh, Zahlen z) {
-        jdbc.update("UPDATE biogas_befund SET bewertet_am = ?, soll_kw = ?, fuellstand_pct = ?, voll_in_min = ?, "
-                + "motor_steht = ?, verlust_kwh = ?, druck_mbar = ?, fackel_stunden = ?, methan_pct = ?, "
-                + "sauerstoff_pct = ?, h2s_ppm = ?, h2s_grenze_ppm = ?, gruende = ? WHERE id = ?",
-                Timestamp.from(jetzt), sollKw, fuellstandPct, vollInMin, motorSteht, verlustKwh, z.druckMbar(),
-                z.fackelStunden(), z.methanPct(), z.sauerstoffPct(), z.h2sPpm(), z.h2sGrenzePpm(), z.gruende(), id);
+    /** Bestätigt einen offenen Befund mit dem jüngsten Stand; {@code einheitName} ersetzt den gespeicherten Namen. */
+    public void bestaetigen(UUID id, Instant jetzt, String einheitName, Double sollKw, Double fuellstandPct,
+            Integer vollInMin, boolean motorSteht, Double verlustKwh, Zahlen z) {
+        jdbc.update("UPDATE biogas_befund SET bewertet_am = ?, einheit_name = ?, soll_kw = ?, fuellstand_pct = ?, "
+                + "voll_in_min = ?, motor_steht = ?, verlust_kwh = ?, druck_mbar = ?, fackel_stunden = ?, "
+                + "methan_pct = ?, sauerstoff_pct = ?, h2s_ppm = ?, h2s_grenze_ppm = ?, gruende = ? WHERE id = ?",
+                Timestamp.from(jetzt), einheitName, sollKw, fuellstandPct, vollInMin, motorSteht, verlustKwh,
+                z.druckMbar(), z.fackelStunden(), z.methanPct(), z.sauerstoffPct(), z.h2sPpm(), z.h2sGrenzePpm(),
+                z.gruende(), id);
     }
 
     public void schliessen(UUID id, Instant jetzt) {
