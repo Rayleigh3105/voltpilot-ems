@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.voltpilot.api.TestDatenbank;
+import com.voltpilot.api.measurement.MeasurementCatalog;
 import com.voltpilot.api.measurement.MeasurementSelectionService;
 import com.voltpilot.api.tenant.TenantContext;
 import java.io.InputStream;
@@ -65,6 +66,7 @@ class GeraeteStoerungDbTest {
     @Autowired GeraeteStoerungAbgleich abgleich;
     @Autowired GeraeteMeldungenService meldungen;
     @Autowired MeasurementSelectionService selections;
+    @Autowired MeasurementCatalog catalog;
     static JdbcTemplate root;
 
     @BeforeAll static void start() {
@@ -166,8 +168,9 @@ class GeraeteStoerungDbTest {
         Welt w = welt("Woerter Voll", "deye", "hybrid_3p");
         // Punkte im Takt von 5 s: je 12 Werte je Minute, elf davon sind 132 und liegen über der weichen Grenze.
         List<String> schnell = new ArrayList<>();
+        // Maven packt die Datei unter dem Inhaltsstand (measurement.catalog.version), nicht unter dem Laufzeitstand.
         try (InputStream in = getClass().getResourceAsStream("/measurementcatalog/measurement-point-catalog-"
-                + "2026.12.23.1.json")) {
+                + catalog.inhaltsstand() + ".json")) {
             JsonNode punkte = new ObjectMapper().readTree(in).path("points");
             for (JsonNode p : punkte) {
                 if ("hybrid_3p".equals(p.path("family").asText()) && p.path("readable").asBoolean()
