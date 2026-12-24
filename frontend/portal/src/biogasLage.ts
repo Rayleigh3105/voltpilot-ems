@@ -121,7 +121,7 @@ function behaelterBefund(befunde: readonly BiogasBefund[], nr: number): BiogasBe
   return befunde.find((x) => (x.art === 'behaelter_zu_warm' || x.art === 'behaelter_zu_kalt') && x.einheitNr === nr);
 }
 
-/** Der Bereich unter dem Wert: mit offenem Befund der, mit dem er aufging (wie `bereichSatz` der Behälterseite), sonst der Anzeigebereich. */
+/** Der Bereich unter dem Wert: mit offenem Befund der, an dem er gemessen wird: höchstens 7 Tage der vom Öffnen, danach der gleitende (wie `bereichSatz` der Behälterseite), sonst der Anzeigebereich. */
 function ueblichText(b: BiogasBehaelter, offen: BiogasBefund | undefined): string {
   if (offen?.ueblichVonC != null && offen.ueblichBisC != null) return bereichText(offen.ueblichVonC, offen.ueblichBisC);
   return b.ueblich ? bereichText(b.ueblich.von, b.ueblich.bis) : 'üblicher Bereich wird gelernt';

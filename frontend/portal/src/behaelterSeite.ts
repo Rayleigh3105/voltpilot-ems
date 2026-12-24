@@ -109,8 +109,8 @@ export function antriebeSatz(antriebe: readonly BiogasAntrieb[]): string | null 
 }
 
 /**
- * Der Satz zur Temperatur. Steht ein Befund „zu warm“ oder „zu kalt“ offen, nennt er den Bereich, mit dem der Befund aufging
- * (derselbe wie in der Meldung und in der Regel, samt ihrem Spielraum). Ohne Befund ist ein Wert neben dem Anzeigebereich nur
+ * Der Satz zur Temperatur. Steht ein Befund „zu warm“ oder „zu kalt“ offen, nennt er den Bereich, an dem der Befund gemessen wird (höchstens 7 Tage der vom Öffnen, danach der gleitende;
+ * derselbe wie in der Meldung und in der Regel, samt ihrem Spielraum). Ohne Befund ist ein Wert neben dem Anzeigebereich nur
  * gesagt, nicht gewarnt: die Regel wartet zwei Stunden und lässt 0,5 K Spielraum.
  */
 function bereichSatz(b: BiogasBehaelter, offen: BiogasBefund | undefined): { satz: string; ton: GeraetTon; ueblich: { von: number; bis: number } | null } {

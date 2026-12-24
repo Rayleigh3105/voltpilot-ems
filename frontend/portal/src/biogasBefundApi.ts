@@ -53,7 +53,7 @@ export interface BiogasBefund {
   behaelterNr?: number | null;
   /** Temperatur des Behälters in °C bei „zu warm/zu kalt“; `null` heißt unbekannt, nicht 0 °C. */
   temperaturC?: number | null;
-  /** Der übliche Bereich in °C, mit dem der Befund aufging (derselbe bis er endet). */
+  /** Der übliche Bereich in °C, an dem der Befund gemessen wird: höchstens 7 Tage der vom Öffnen, danach der gleitende Bereich. */
   ueblichVonC?: number | null;
   ueblichBisC?: number | null;
   /** Wie lange der Antrieb schon steht (Minuten, ab dem Stillstand, nicht ab dem Befund), und sein längster Stillstand der letzten 7 Tage bei „steht länger“. */
