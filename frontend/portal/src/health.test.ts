@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   healthBadge,
   healthChecklist,
+  type HealthItem,
   sameHealthFacts,
   zustandView,
   type HealthInput,
