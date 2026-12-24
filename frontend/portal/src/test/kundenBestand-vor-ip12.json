@@ -2250,6 +2250,13 @@
       "nachher": "295d76f4c48a4f800ee7ef335566b986126700c6e616ce8e9caaab963cb2bac9",
       "commit": "6ea5f9fcbf64f1b91972d0601219c5a94ced9bab",
       "grund": "Wallbox-Zustände (Glossar „Wallbox“, W-31: auf Haushaltsflächen „Wallbox“, nie „Ladesäule“): derselbe Entfernen-Knopf (Klasse, disabled, onClick, Icon, Recht ladepunkt.anbinden) trägt das aria-label „Wallbox „…“ entfernen“ statt „Ladesäule „…“ entfernen“."
+    },
+    {
+      "datei": "shell/HealthBadgeButton.tsx",
+      "vorher": "96e11808c69da0b4d056eb8dda8756464a78c7e1da0105041887f76488b91241",
+      "nachher": "95ad7a17f78cab4ddaad28343f22269d1fb3086f1a0549287cf5410f3782a4ca",
+      "commit": "8f3d90dc0a80a6ac0d7320b4740bc39911da349c",
+      "grund": "Hinweis im Telefon-Kopf höchstens zwei Zeilen: derselbe Knopf (Klassen, aria-label, aria-expanded, title, onClick, Punkt, Pfeil) fasst Zustandswort und Ursache in eine Hülle vp-healthbadge-text, damit sie als ein Text auf höchstens zwei Zeilen umbrechen; Wort, Ursache und Wirkung bleiben gleich."
     }
   ],
   "assistentZusammenfuehrung": {
