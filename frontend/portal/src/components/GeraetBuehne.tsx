@@ -159,7 +159,7 @@ export function GeraetBuehne({
 
   return (
     <div
-      className={`vp-buehne${grafik ? ` is-${grafik.art}` : ''}${inhalt ? ' is-inhalt' : ''}`}
+      className={`vp-buehne${grafik ? ` is-${grafik.art}` : ''}${inhalt ? ' is-inhalt' : ''}${!grafik && !inhalt ? ' ohne-grafik' : ''}`}
       data-testid="geraet-held"
     >
       {(zahl || satz) && (

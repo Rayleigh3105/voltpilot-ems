@@ -26,6 +26,12 @@
     'fuss';
 }
 
+.vp-buehne.ohne-grafik {
+  grid-template-areas:
+    'text'
+    'fuss';
+}
+
 .vp-buehne-text {
   grid-area: text;
   min-width: 0;
@@ -231,7 +237,7 @@
 /* --- Rechner: Grafik links, Text rechts ------------------------------------ */
 
 @container geraet-kern (min-width: 860px) {
-  .vp-buehne:not(.is-inhalt) {
+  .vp-buehne:not(.is-inhalt):not(.ohne-grafik) {
     grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
     grid-template-areas:
       'grafik text'
@@ -239,7 +245,7 @@
     align-items: center;
     column-gap: 20px;
   }
-  .vp-buehne:not(.is-inhalt) .vp-buehne-fuss {
+  .vp-buehne:not(.is-inhalt):not(.ohne-grafik) .vp-buehne-fuss {
     align-self: start;
   }
   .vp-buehne-zahl {
