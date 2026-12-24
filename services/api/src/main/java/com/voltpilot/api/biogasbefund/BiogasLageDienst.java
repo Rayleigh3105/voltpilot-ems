@@ -340,7 +340,7 @@ public class BiogasLageDienst {
         return namenAus(json, repo.biogasNamen(geraetId));
     }
 
-    /** Die eingetragenen Namen je Abschnitt (b, a, m) und Nummer ab 1; leer, wo nichts eingetragen ist. */
+    /** Die eingetragenen Namen je Abschnitt (b, a) und Nummer ab 1; leer, wo nichts eingetragen ist. */
     static Map<String, Map<String, String>> namenAus(ObjectMapper json, String roh) {
         if (roh == null) {
             return Map.of();
