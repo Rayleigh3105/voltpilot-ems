@@ -77,6 +77,32 @@ def test_acknowledgement_document_is_unavailable(ack_xml):
         parse_price_document(ack_xml, "DE-LU")
 
 
+def test_two_auctions_for_one_day_yield_only_the_sdac_prices(two_auctions_xml, caplog):
+    # Source: production request of 2026-12-26 - DE-LU's second auction (EXAA)
+    # must never be stored as the day-ahead price.
+    with caplog.at_level("WARNING", logger="voltpilot.market_data.entsoe"):
+        series = parse_price_document(two_auctions_xml, "DE-LU")
+
+    assert series.prices()[:5] == [174.31, 168.91, 169.71, 165.99, 157.83]
+    assert len(series) == 96
+    # 24 October has no SDAC prices yet: it stays empty, and the log says so.
+    assert series.end == datetime(2026, 10, 23, 22, 0, tzinfo=timezone.utc)
+    skipped = [r.context for r in caplog.records]
+    assert [(c["start"], c["sequence"]) for c in skipped] == [
+        ("2026-10-23T22:00:00+00:00", "2")
+    ]
+
+
+def test_day_with_only_the_other_auction_is_not_published_yet(two_auctions_xml):
+    # What a request for tomorrow returns while SDAC is late: the recorded
+    # document reduced to its last TimeSeries (24 October, sequence 2).
+    head = two_auctions_xml.partition("<TimeSeries>")[0]
+    tomorrow = two_auctions_xml.rpartition("<TimeSeries>")[2]
+
+    with pytest.raises(PriceSourceUnavailable, match="only auction sequence 2"):
+        parse_price_document(f"{head}<TimeSeries>{tomorrow}", "DE-LU")
+
+
 def test_invalid_xml_raises_price_source_error():
     with pytest.raises(PriceSourceError):
         parse_price_document("<not-valid", "DE-LU")

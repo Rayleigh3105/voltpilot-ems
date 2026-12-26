@@ -2,6 +2,8 @@
 
 Lädt Day-Ahead-Preise und ergänzende Marktwerte hinter Provider-Adaptern. Standard für Preise ist `energy-charts` ohne Token; ENTSO-E bleibt über `--source entsoe` mit `ENTSOE_SECURITY_TOKEN` verfügbar.
 
+Fällt `energy-charts` aus und ist `ENTSOE_SECURITY_TOKEN` gesetzt, holt derselbe Abruf die Preise sofort bei ENTSO-E (Protokoll: `price_source.fallback_used`); erst wenn beide ausfallen, folgen Wiederholungen und der gespeicherte Stand. `day_ahead_prices.source` nennt die Quelle, die geantwortet hat. Mit `--source entsoe` gibt es keinen Ersatz. Aus ENTSO-E zählt nur die SDAC-Auktion (Sequenz 1 oder ohne Angabe); ein Tag, für den nur eine andere Auktion vorliegt (DE-LU: EXAA, Sequenz 2), gilt als noch nicht veröffentlicht.
+
 ```mermaid
 flowchart LR
     Anbieter["energy-charts / ENTSO-E"] --> Adapter["Adapter, Retry, Abdeckungsprüfung"]

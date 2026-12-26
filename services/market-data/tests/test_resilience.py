@@ -13,6 +13,7 @@ import pytest
 from voltpilot_market_data.model import PricePoint, PriceSeries
 from voltpilot_market_data.resilience import (
     CircuitBreakerPolicy,
+    FallbackPriceSource,
     ResilientPriceSource,
     RetryPolicy,
 )
@@ -258,3 +259,14 @@ def test_cache_hit_across_utc_and_market_local_offset_representations():
 
     out = res.fetch_day_ahead_prices("DE-LU", market_local_start, market_local_end)
     assert out.prices() == [55.0]
+
+
+def test_rejected_fallback_token_does_not_end_the_retries_of_the_primary():
+    # Source: production request of 2026-12-26 - one broken source must not stop
+    # planning, so a dead ENTSO-E token may not cost energy-charts its retries.
+    clock = FakeClock()
+    primary = ScriptedSource([PriceSourceUnavailable("timeout"), _series("DE-LU", 61.0)])
+    fallback = ScriptedSource([PriceSourceError("rejected the security token (401)")])
+    res = _wrap(FallbackPriceSource(primary, fallback), clock)
+
+    assert res.fetch_day_ahead_prices("DE-LU", *WINDOW).prices() == [61.0]

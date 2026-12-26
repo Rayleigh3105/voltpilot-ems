@@ -44,6 +44,13 @@ DEFAULT_BASE_URL = "https://web-api.tp.entsoe.eu/api"
 _DOCUMENT_TYPE_PRICE = "A44"
 _ENTSOE_TIME_FORMAT = "%Y%m%d%H%M"
 
+# One A44 answer can carry several auctions for the same zone and day, told apart
+# only by this element. For DE-LU, 1 is SDAC (the reference price) and 2 is the
+# separate, earlier EXAA auction - so a day can exist as sequence 2 alone until
+# SDAC is published. Zones with a single auction may omit the element.
+_SEQUENCE_TAG = "classificationSequence_AttributeInstanceComponent.position"
+_SDAC_SEQUENCE = "1"
+
 # The securityToken rides in the URL query string, and requests/urllib3
 # transport errors embed the FULL request URL in their message ("Max retries
 # exceeded with url: /api?securityToken=...&documentType=..."). Strip any query
@@ -132,6 +139,10 @@ def _parse_interval(period: ET.Element) -> tuple[datetime, datetime]:
 def parse_price_document(xml_text: str, zone: str) -> PriceSeries:
     """Translate an ENTSO-E A44 ``Publication_MarketDocument`` into a series.
 
+    Only the SDAC auction is translated. A day that carries nothing but another
+    auction is logged and left out; if no day remains, the prices count as not
+    published yet (:class:`PriceSourceUnavailable`).
+
     Robust to ENTSO-E's quirk of omitting ``Point`` entries whose price repeats
     the previous slot: missing positions carry the last known price forward so
     the returned series is dense (one point per slot over the interval).
@@ -156,7 +167,15 @@ def parse_price_document(xml_text: str, zone: str) -> PriceSeries:
     if not time_series:
         raise PriceSourceUnavailable("ENTSO-E document contained no TimeSeries")
 
+    other_auctions: list[tuple[datetime, str]] = []
     for ts in time_series:
+        sequence = _text(_find(ts, _SEQUENCE_TAG)) or _SDAC_SEQUENCE
+        if sequence != _SDAC_SEQUENCE:
+            other_auctions += [
+                (_parse_interval(period)[0], sequence)
+                for period in _findall(ts, "Period")
+            ]
+            continue
         currency = _text(_find(ts, "currency_Unit.name")) or currency
         for period in _findall(ts, "Period"):
             res = _text(_find(period, "resolution"))
@@ -211,7 +230,22 @@ def parse_price_document(xml_text: str, zone: str) -> PriceSeries:
                     )
                 )
 
+    priced = {point.start for point in all_points}
+    for start, sequence in other_auctions:
+        if start not in priced:
+            logger.warning(
+                "entsoe.parse.no_sdac_prices",
+                extra={"context": {"zone": zone, "start": start.isoformat(),
+                                   "sequence": sequence}},
+            )
+
     if not all_points:
+        if other_auctions:
+            found = ", ".join(sorted({sequence for _, sequence in other_auctions}))
+            raise PriceSourceUnavailable(
+                f"ENTSO-E has only auction sequence {found} for {zone}, "
+                "no SDAC prices yet"
+            )
         raise PriceSourceUnavailable("ENTSO-E document yielded no price points")
 
     all_points.sort(key=lambda p: p.start)

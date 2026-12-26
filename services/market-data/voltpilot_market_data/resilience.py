@@ -192,3 +192,46 @@ class ResilientPriceSource(DayAheadPriceSource):
             return cached
         assert last_error is not None
         raise last_error
+
+
+class FallbackPriceSource(DayAheadPriceSource):
+    """Asks a second provider as soon as the first one fails.
+
+    Belongs INSIDE :class:`ResilientPriceSource`: there the second provider is
+    asked within the same attempt. Wrapped around it, the primary's three
+    timeouts and the stored last-good series would come first.
+    """
+
+    def __init__(
+        self, primary: DayAheadPriceSource, fallback: DayAheadPriceSource
+    ) -> None:
+        self._primary = primary
+        self._fallback = fallback
+
+    def fetch_day_ahead_prices(
+        self, zone: str, start: datetime, end: datetime
+    ) -> PriceSeries:
+        try:
+            return self._primary.fetch_day_ahead_prices(zone, start, end)
+        except PriceSourceError as exc:
+            primary_error = exc
+        try:
+            series = self._fallback.fetch_day_ahead_prices(zone, start, end)
+        except PriceSourceError as exc:
+            # Retrying helps as long as ONE of the two may recover: a rejected
+            # ENTSO-E token must not cost an unreachable primary its retries.
+            retryable = isinstance(primary_error, PriceSourceUnavailable) or isinstance(
+                exc, PriceSourceUnavailable
+            )
+            error = PriceSourceUnavailable if retryable else PriceSourceError
+            raise error(f"{primary_error}; fallback: {exc}") from exc
+        logger.warning(
+            "price_source.fallback_used",
+            extra={"context": {
+                "zone": zone,
+                "start": start.isoformat(),
+                "source": series.source,
+                "primary_error": str(primary_error),
+            }},
+        )
+        return series

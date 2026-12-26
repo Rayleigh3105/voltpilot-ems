@@ -1,12 +1,12 @@
 """Manual / cron / long-running entrypoint for the day-ahead price fetch.
 
 The default source is the **keyless** energy-charts.info API (Fraunhofer ISE), so
-real DE-LU day-ahead spot prices flow with no captain-provided secret. ENTSO-E
-stays available (``--source entsoe``, needs ``ENTSOE_SECURITY_TOKEN``) as an
-alternative / future primary. energy-charts / EPEX publish the next day's prices
-around 13:00 (market time), so the intended cadence is a daily refresh shortly
-after - or the ``serve`` loop, which refreshes today+tomorrow on startup and then
-periodically:
+real DE-LU day-ahead spot prices flow with no captain-provided secret. With
+``ENTSOE_SECURITY_TOKEN`` set, ENTSO-E steps in whenever energy-charts fails;
+``--source entsoe`` uses ENTSO-E alone. energy-charts / EPEX publish the next
+day's prices around 13:00 (market time), so the intended cadence is a daily
+refresh shortly after - or the ``serve`` loop, which refreshes today+tomorrow on
+startup and then periodically:
 
     python -m voltpilot_market_data fetch                          # tomorrow (energy-charts)
     python -m voltpilot_market_data fetch --zone DE-LU --day 2026-07-02
@@ -54,7 +54,10 @@ from voltpilot_market_data.refresh import (
     covered_slot_count,
     day_fully_covered,
 )
-from voltpilot_market_data.resilience import ResilientPriceSource
+from voltpilot_market_data.resilience import (
+    FallbackPriceSource,
+    ResilientPriceSource,
+)
 from voltpilot_market_data.runtime import ServeRuntime, serve_health
 from voltpilot_market_data.solar_generation import FallbackSolarGenerationSource
 from voltpilot_market_data.service import (
@@ -92,9 +95,14 @@ def _build_source(env: dict[str, str], source_name: str) -> ResilientPriceSource
     """Assemble the requested source behind the resilience wrapper.
 
     ``energy-charts`` (default) is keyless; ``entsoe`` needs a security token.
+    With a token set, ``energy-charts`` falls back to ENTSO-E when it fails.
     """
     if source_name == "energy-charts":
         delegate = EnergyChartsDayAheadPriceSource(EnergyChartsConfig.from_env(env))
+        if env.get("ENTSOE_SECURITY_TOKEN", "").strip():
+            delegate = FallbackPriceSource(
+                delegate, EntsoeDayAheadPriceSource(EntsoeConfig.from_env(env))
+            )
     elif source_name == "entsoe":
         delegate = EntsoeDayAheadPriceSource(EntsoeConfig.from_env(env))
     else:

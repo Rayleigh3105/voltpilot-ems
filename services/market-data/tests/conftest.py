@@ -47,6 +47,18 @@ def ack_xml() -> str:
     return load_fixture("entsoe_ack_no_data.xml")
 
 
+@pytest.fixture
+def two_auctions_xml() -> str:
+    """Real ENTSO-E answer for DE-LU, created on 2026-10-23, unchanged.
+
+    Posted publicly by its recipient (openHAB community, topic 170760). 23
+    October carries sequence 2 AND 1, 24 October only sequence 2 because SDAC was
+    late that day. Sequence 1 equals SMARD's official DE-LU price in 96 of 96
+    slots, sequence 2 in none.
+    """
+    return load_fixture("entsoe_de_lu_two_auctions.xml")
+
+
 @dataclass
 class FakeHttpClient:
     """Records the last request and replays a canned response or raises."""

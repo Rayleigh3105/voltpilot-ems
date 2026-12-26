@@ -761,7 +761,8 @@ services:
   # default source is
   # the KEYLESS energy-charts.info API (Fraunhofer ISE); set
   # MARKET_DATA_SOURCE=entsoe (plus ENTSOE_SECURITY_TOKEN) to fetch from the
-  # ENTSO-E Transparency Platform instead - see docs/deploy.md. Writes
+  # ENTSO-E Transparency Platform instead - see docs/deploy.md. With
+  # energy-charts, a set token makes ENTSO-E the automatic fallback. Writes
   # market-wide, non-RLS rows over the POSTGRES_* superuser connection.
   # ---------------------------------------------------------------------------
   market-data:
@@ -779,7 +780,8 @@ services:
       POSTGRES_DB: ${POSTGRES_DB:-voltpilot}
       POSTGRES_USER: ${POSTGRES_USER:-voltpilot}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
-      # energy-charts (keyless) by default; `entsoe` needs the token below.
+      # energy-charts (keyless) by default; the token below enables `entsoe`
+      # as source and as energy-charts' fallback.
       MARKET_DATA_SOURCE: ${MARKET_DATA_SOURCE:-energy-charts}
       MARKET_DATA_ZONE: ${MARKET_DATA_ZONE:-DE-LU}
       MARKET_DATA_REFRESH_SECONDS: ${MARKET_DATA_REFRESH_SECONDS:-21600}
