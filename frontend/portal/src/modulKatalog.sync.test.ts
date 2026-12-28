@@ -50,7 +50,7 @@ describe('modul-katalog sync', () => {
     expect(basisFuerSegment('CI')).toBe('basis-industrie');
     expect(basisFuerSegment('ZZ')).toBeNull();
     expect(buchbar('basis-industrie', []).map((m) => m.id)).toEqual([
-      'speicher-fahrplan', 'weitere-geraete-regeln', 'individuell', 'alarme',
+      'speicher-fahrplan', 'weitere-geraete-regeln', 'individuell', 'strings-anomalien', 'alarme',
       'messstellen-berichte', 'ladepark', 'erzeuger-vermarktung',
     ]);
     expect(buchbar('basis-industrie', ['messstellen-berichte']).map((m) => m.id)).toContain('energiemanagement');

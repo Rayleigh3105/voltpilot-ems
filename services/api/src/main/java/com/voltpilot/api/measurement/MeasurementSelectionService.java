@@ -361,6 +361,16 @@ public class MeasurementSelectionService {
     public static final String GERAETE_STOERUNG_AKTEUR = "system:geraete-stoerung";
 
     /**
+     * Die Messeingänge eines Wechselrichters (Strings und Anomalien): wie {@link #punkteErgaenzen}, aber auch für eine
+     * Komponente ohne jede Auswahlzeile, denn ein Wechselrichter bekommt beim Anlegen keine.
+     */
+    @Transactional
+    public Automatik eingaengeErgaenzen(UUID deviceId, UUID entityId, Map<String, Integer> taktJePunkt,
+            String akteur) {
+        return ergaenzen(deviceId, entityId, taktJePunkt, akteur, true);
+    }
+
+    /**
      * Ergänzt Punkte einer Komponente, die schon eine Auswahl hat: je Punkt, zu dem es noch keine Zeile gibt (eine Abwahl
      * von Hand bleibt stehen), mit dem Takt, den der Aufrufer je Punkt nennt (null: Standard des Katalogs). Anders als {@link #punktErgaenzen} hält sie die WEICHE Grenze
      * ein: ein Punkt, der den Plan auf 120 Werte je Minute oder darüber brächte, wird ausgelassen. Eine Komponente ohne
@@ -369,13 +379,18 @@ public class MeasurementSelectionService {
      */
     @Transactional
     public Automatik punkteErgaenzen(UUID deviceId, UUID entityId, Map<String, Integer> taktJePunkt, String akteur) {
+        return ergaenzen(deviceId, entityId, taktJePunkt, akteur, false);
+    }
+
+    private Automatik ergaenzen(UUID deviceId, UUID entityId, Map<String, Integer> taktJePunkt, String akteur,
+            boolean auchOhneAuswahl) {
         List<String> pointKeys = List.copyOf(taktJePunkt.keySet());
         DeviceScope scope = repository.lockDevice(deviceId);
         if (scope == null || entityId == null || !scope.siteId().equals(repository.entitySiteId(entityId))) {
             return Automatik.NICHTS;
         }
         List<Row> current = repository.current(deviceId);
-        if (current.stream().noneMatch(r -> entityId.equals(r.entityId()))) {
+        if (!auchOhneAuswahl && current.stream().noneMatch(r -> entityId.equals(r.entityId()))) {
             return Automatik.NICHTS;
         }
         List<MeasurementBudget.Candidate> candidates = candidates(current);

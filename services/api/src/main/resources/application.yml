@@ -358,6 +358,12 @@ voltpilot:
     enabled: ${VOLTPILOT_PV_BEFUND_ENABLED:true}
     interval-ms: ${VOLTPILOT_PV_BEFUND_INTERVAL_MS:300000}
     initial-delay-ms: ${VOLTPILOT_PV_BEFUND_INITIAL_DELAY_MS:90000}
+  # Strings und Anomalien (com.voltpilot.api.strings): je Kundenbereich der Industrie mit dem Modul alle 5 Minuten die
+  # Messeingaenge in den Messplan legen und bewerten. `enabled` ist der Not-Aus; Vorgabe AN, im Testlauf AUS.
+  strings:
+    enabled: ${VOLTPILOT_STRINGS_ENABLED:true}
+    interval-ms: ${VOLTPILOT_STRINGS_INTERVAL_MS:300000}
+    initial-delay-ms: ${VOLTPILOT_STRINGS_INITIAL_DELAY_MS:150000}
   # Der Biogas-Befund-Dienst (com.voltpilot.api.biogasbefund): je Anlage mit BHKW-Motor jede Minute, bewertet
   # "Motor steht", Gasspeicher voll / fast leer und Sammelstoerung aus dem Erzeuger-Registerbild und schreibt
   # biogas_befund. `enabled` ist der Not-Aus; Vorgabe AN, im Testlauf AUS (surefire).

@@ -112,7 +112,7 @@ class ModulMigrationTest {
         buchen(k, "alarme", "2026-01-01", "2026-06-30");
         // 30.06. 22:30 UTC ist in Berlin schon der 01.07.: die Alarme sind dort zu Ende.
         Clock uhr = Clock.fixed(Instant.parse("2026-06-30T22:30:00Z"), BERLIN);
-        ModulLage lage = new ModulLage(new ModulKatalog(new ObjectMapper()),
+        ModulLage lage = new ModulLage(ModulKatalogVarianten.unfertig("strings-anomalien"),
                 new ModulRepository(new JdbcTemplate(alsKunde(k))), new ModulProperties(false), uhr);
 
         ModulLage.Lage industrie = lage.fuer("CI");

@@ -191,6 +191,8 @@ import '../components/KomponenteAssistent.css';
 import '../components/DatenquelleAnlegen.css';
 import { AUFBAU_REITER, paketLandung } from '../ebenenNav';
 import { usePaket } from '../paketKontext';
+import { StringsAbschnitt } from '../components/StringsAbschnitt';
+import { useStringGeraet } from '../components/useStrings';
 import { BiogasAbschnitt } from '../components/BiogasAbschnitt';
 import { BiogasFormular } from '../components/BiogasFormular';
 import { einheitZeilen } from '../anlagensteuerung';
@@ -304,6 +306,8 @@ function GeraetSeiteKern({
   // abgeleitet, weil Teile unten in einer IIFE stehen (dort selbst kein Hook erlaubt).
   const rollen = useRollen();
   const ladenImPaket = !paketLandung('laden', usePaket());
+  // Ohne Steuerung im Paket führt „Alle“ nur auf eine Seite, die weiterleitet.
+  const befehleImPaket = !paketLandung('befehle', usePaket());
   // Die BOX dieser Adresse - der Schlüssel, unter dem jedes Journal dieses
   // Geräts liegt (geschrieben wird immer über sie). Früh abgeleitet, weil die
   // Abrufe sie brauchen.
@@ -1159,6 +1163,10 @@ function GeraetSeiteKern({
     istWechselrichter ? boxDevice?.id : null,
     istWechselrichter ? (view?.komponenten ?? []).map((c) => c.entityId) : [],
   );
+  const strings = useStringGeraet(
+    site.id,
+    istWechselrichter ? (view?.komponenten ?? []).map((c) => c.entityId) : [],
+  );
   const hinweis = useMemo(() => {
     const waechter = exportGuardView(curtailment, new Date(now));
     const befunde: (Befund | null)[] = [
@@ -1678,12 +1686,14 @@ function GeraetSeiteKern({
           <div data-testid="baustein-aktivitaet">
             <Block titel="Aktivität" icon="activity">
               <p className="vp-geraet-sec-sub">
-                <a href={verlaufEntity
-                  ? befehleHash(site.id, verlaufEntity)
-                  : befehleGeraetHash(site.id, geraetId ?? geraeteRef)}
-                >
-                  Alle <Icon name="chevron-right" size={14} />
-                </a>
+                {befehleImPaket && (
+                  <a href={verlaufEntity
+                    ? befehleHash(site.id, verlaufEntity)
+                    : befehleGeraetHash(site.id, geraetId ?? geraeteRef)}
+                  >
+                    Alle <Icon name="chevron-right" size={14} />
+                  </a>
+                )}
                 <InfoTip label={'Hinweise zu „Aktivität"'}>
                   <p>
                     {aufzeichnungSeit(history?.recordingSince ?? null)}
@@ -2029,6 +2039,7 @@ function GeraetSeiteKern({
               </button></Recht>
             ) : null}
             veraltet={kopfJetzt.ton === 'warn'}
+            unterKopf={strings ? <StringsAbschnitt geraet={strings} jetzt={now} /> : null}
             bausteine={{
               buehne,
               steuerung: steuerungBaustein,

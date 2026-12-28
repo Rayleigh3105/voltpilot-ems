@@ -132,6 +132,7 @@ import { DIREKTVERMARKTUNG } from '../glossarEinstieg';
 import { useTaktZustand } from '../gleicheAntwort';
 import { useTaktUhr } from '../useTaktUhr';
 import { CockpitMessstellenWeg } from '../components/CockpitMessstellenWeg';
+import { CockpitStringHinweise } from '../components/StringHinweisZeile';
 import type { AnlageSurface } from '../surface';
 import { bausteineOhneGeld, unterseiteOhneGeld } from '../anlageGeld';
 import { anlageDecision, hasBlock } from '../cockpit';
@@ -2248,6 +2249,7 @@ export function AnlageSeite({
       <>
         {node}
         <CockpitMessstellenWeg siteId={site.id} misst={misstHier} />
+        <CockpitStringHinweise siteId={site.id} />
       </>
     ) : node;
 
@@ -3199,7 +3201,10 @@ export function AnlageSeite({
               flussFuehrt ? GELD_ALS_ZEILE : undefined)}
           {/* Hat der Kunde die Bühne ausgeblendet, steht der Weg am Fuß des Stapels statt gar nicht. */}
           {!layout.resolved.order.includes('energiefluss') && (
-            <CockpitMessstellenWeg siteId={site.id} misst={misstHier} />
+            <>
+              <CockpitMessstellenWeg siteId={site.id} misst={misstHier} />
+              <CockpitStringHinweise siteId={site.id} />
+            </>
           )}
 
           {/* „Ausgeblendet (n)" bleibt erreichbar (§3.4) - ausblenden darf

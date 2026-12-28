@@ -15,6 +15,8 @@ import { useErwartungsSortierung, type Reihenfolge } from '../../useErwartungsSo
 import { RowMenu, type RowMenuItem } from '../RowMenu';
 import { Skeleton } from '../States';
 import { B, H, UNTEN, flaeche, pfad } from './kurveGeometrie';
+import { StringHinweisLink } from '../StringHinweisZeile';
+import { useStringHinweise } from '../useStrings';
 import './KundenUebersicht.css';
 
 /**
@@ -293,6 +295,7 @@ function Spark({ kurve, jetzt }: { kurve: readonly (number | null)[]; jetzt: num
 
 function AnlagenBlock({ anlagen, hrefFor }: { anlagen: readonly AnlagenKarte[]; hrefFor: (id: string) => string }) {
   const [reihenfolge, setReihenfolge] = useState<Reihenfolge>('standard');
+  const hinweise = useStringHinweise();
   const stand = useErwartungsSortierung(
     anlagen.map((a) => a.id),
     reihenfolge,
@@ -329,6 +332,11 @@ function AnlagenBlock({ anlagen, hrefFor }: { anlagen: readonly AnlagenKarte[]; 
                 {a.kurve && <Spark kurve={a.kurve} jetzt={a.jetzt} />}
               </span>
             </a>
+            {hinweise
+              .filter((h) => h.siteId === a.id)
+              .map((h) => (
+                <StringHinweisLink key={`${h.boxRef}-${h.geraetId}-${h.eingang}`} h={h} />
+              ))}
           </li>
         ))}
       </ul>

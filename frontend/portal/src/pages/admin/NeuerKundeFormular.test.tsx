@@ -7,6 +7,7 @@ vi.mock('../../admin/adminApi', () => ({
 }));
 
 const { NeuerKundeFormular } = await import('./NeuerKundeFormular');
+const { MODULE } = await import('../../modulKatalog');
 
 const NEU = { id: 't-neu', name: 'Werk A', segment: 'CI', plan: 'basic', betriebsart: null, betriebsartEffective: null, createdAt: '2027-01-12T09:00:00Z' };
 
@@ -54,9 +55,15 @@ describe('NeuerKundeFormular', () => {
   });
 
   it('lässt ein nicht fertiges Modul nicht wählen und sagt warum', () => {
-    formular();
-    expect(haken('Strings und Anomalien')).toBeDisabled();
-    expect(screen.getByText('Noch nicht fertig')).toBeInTheDocument();
+    const strings = MODULE.find((m) => m.id === 'strings-anomalien')!;
+    strings.fertig = false;
+    try {
+      formular();
+      expect(haken('Strings und Anomalien')).toBeDisabled();
+      expect(screen.getByText('Noch nicht fertig')).toBeInTheDocument();
+    } finally {
+      strings.fertig = true;
+    }
   });
 
   it('zählt unten mit: „Basis Industrie + 2 Module“ und schickt Basis und Module mit', async () => {

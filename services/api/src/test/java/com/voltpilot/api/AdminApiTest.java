@@ -4353,8 +4353,8 @@ class AdminApiTest {
                 new HttpEntity<>(Map.of("modul", "energiemanagement"), bearer(admin)), String.class).getStatusCode())
                 .as("doppelt buchen").isEqualTo(HttpStatus.CONFLICT);
         assertThat(rest.exchange(url("/api/v1/admin/tenants/" + id + "/module"), HttpMethod.POST,
-                new HttpEntity<>(Map.of("modul", "strings-anomalien"), bearer(admin)), String.class).getStatusCode())
-                .as("nicht fertig").isEqualTo(HttpStatus.CONFLICT);
+                new HttpEntity<>(Map.of("modul", "lastspitzen"), bearer(admin)), String.class).getStatusCode())
+                .as("der Speicher-Fahrplan fehlt").isEqualTo(HttpStatus.CONFLICT);
 
         String ende = java.time.LocalDate.now(java.time.ZoneId.of("Europe/Berlin")).plusDays(20).toString();
         ResponseEntity<Map<String, Object>> gekuendigt = rest.exchange(

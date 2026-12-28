@@ -278,6 +278,8 @@
 /* --- Ihre Anlagen --------------------------------------------------------- */
 .vp-ku-anlagen {
   display: grid;
+  /* Ohne die Spalte drückt die Sortierwahl am Telefon die Liste samt Zeilen über den Kartenrand. */
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--vp-c-space-2);
 }
 .vp-ku-liste {

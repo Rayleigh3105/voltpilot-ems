@@ -1,4 +1,5 @@
 import { AuthRedirectError, freshToken } from './auth';
+import type { StringGeraet, StringHinweis } from './stringAnsicht';
 import type { AusstattungArtId } from './ausstattung';
 import type { DirektvermarktungStatus } from './direktvermarktung';
 import type { BezugsbasisVergleichMonat } from './bezugsbasisVergleich';
@@ -11982,6 +11983,9 @@ export const api = {
 
   /** Tenant-wide fleet overview (the adaptive Übersicht's fleet mode). */
   overview: () => request<Overview>('/api/v1/overview'),
+  /** Strings und Anomalien: die Eingänge der Wechselrichter einer Anlage und die offenen Befunde. */
+  strings: (siteId: string) => request<{ geraete: StringGeraet[] }>(`/api/v1/sites/${siteId}/strings`),
+  stringBefunde: () => request<{ befunde: StringHinweis[] }>('/api/v1/strings/befunde'),
   /**
    * Das gemessene Geld EINER Anlage in EINEM Zeitraum (die Erlöse-Welt, P3).
    * Der mandantenweite `earnings` bleibt fürs Portfolio — diese Fläche zeigt

@@ -15,6 +15,11 @@ Der Test `catalog/measurement-points/tests/test_messeingaenge.py` bindet sie an 
 - Das Portal wählt die Punkte aus (Messauswahl); die Box liest nur gewählte Punkte.
   Wie viele Eingänge ein Gerät hat, sagen die Zählpunkte `anzahl` (Huawei: Zahl der Strings 30071, Tracker 30072) oder die Erkennung (SunSpec: Zahl der Module); das Portal wählt nie mehr Eingänge, als das Gerät nennt.
 
+- `wort` ist, wie das Portal den Eingang nennt: `String` nur, wo das Gerät je String misst (Huawei), sonst `Eingang`.
+- `ohne_anzahl_bis` gilt, wo weder `bis` noch ein Zählpunkt die Zahl nennen (KACO-Hybrid: zwei Eingänge).
+- Die API liest eine byte-gleiche Kopie (`services/api/src/main/resources/messeingaenge.json`, `StringVertragTest`).
+  Was aus den Werten folgt, steht in [`string-befund.md`](./string-befund.md).
+
 ## Leistung
 
 - `gemessen`: das Gerät liefert die Leistung des Eingangs (Deye, KOSTAL, SunSpec 160).

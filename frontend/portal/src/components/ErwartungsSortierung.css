@@ -6,6 +6,17 @@
   gap: var(--vp-c-space-2) var(--vp-c-space-3);
   margin-bottom: var(--vp-c-space-3);
 }
+/* Schmales Telefon: die zweite Beschriftung bricht um, statt über den Kartenrand zu ragen. */
+.vp-erwsort .vp-vr-seg {
+  max-width: 100%;
+}
+.vp-erwsort .vp-vr-seg > button {
+  min-width: 0;
+  white-space: normal;
+}
+.vp-erwsort .vp-vr-seg > button:first-child {
+  flex: none;
+}
 .vp-erwsort-hinweis {
   font-size: var(--vp-c-fs-12);
   color: var(--vp-text-gray);

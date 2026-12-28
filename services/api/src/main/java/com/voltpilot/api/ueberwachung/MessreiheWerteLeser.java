@@ -1,11 +1,13 @@
 package com.voltpilot.api.ueberwachung;
 
+import com.voltpilot.api.strings.StringWerte;
 import com.voltpilot.api.topology.TopologyRepository;
 import com.voltpilot.api.topology.TopologyRepository.ChannelKey;
 import com.voltpilot.api.topology.TopologyRepository.LiveValue;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 /**
@@ -26,9 +28,16 @@ public class MessreiheWerteLeser implements WerteLeser {
     private final TopologyRepository topologie;
     private final UeberwachungRepository repo;
 
+    private StringWerte strings;
+
     public MessreiheWerteLeser(TopologyRepository topologie, UeberwachungRepository repo) {
         this.topologie = topologie;
         this.repo = repo;
+    }
+
+    @Autowired(required = false)
+    void setStrings(StringWerte strings) {
+        this.strings = strings;
     }
 
     @Override
@@ -39,6 +48,12 @@ public class MessreiheWerteLeser implements WerteLeser {
         UUID anlageId = repo.anlageDerKomponente(bezug.id());
         if (anlageId == null) {
             return Lesung.unbekannt();
+        }
+        // Die Eingänge eines Wechselrichters liegen im Messplan, nicht in telemetry_v2.
+        Integer eingang = StringWerte.eingangDesKanals(bezug.parameter());
+        if (eingang != null && strings != null) {
+            var wert = strings.aktuell(bezug.id(), eingang, jetzt);
+            return wert == null ? Lesung.unbekannt() : Lesung.zahl(wert.getValue(), null, wert.getKey());
         }
         List<LiveValue> werte = topologie.liveValues(anlageId,
                 List.of(new ChannelKey(bezug.id().toString(), bezug.parameter())));

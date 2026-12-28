@@ -50,7 +50,7 @@ class ModulAnfrageTest {
     private static JdbcTemplate root;
     private static JdbcTemplate admin;
     private static PGSimpleDataSource adminDs;
-    private static final ModulKatalog KATALOG = new ModulKatalog(new ObjectMapper());
+    private static final ModulKatalog KATALOG = ModulKatalogVarianten.unfertig("strings-anomalien");
 
     /** Der Mailkanal, so wie der Dienst ihn sieht: er merkt sich, was ankäme, oder scheitert wie ein toter SMTP. */
     static final class MailKanal extends EmailVersandAdapter {

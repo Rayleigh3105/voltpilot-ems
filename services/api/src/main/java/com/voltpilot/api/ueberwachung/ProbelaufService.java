@@ -1,5 +1,7 @@
 package com.voltpilot.api.ueberwachung;
 
+import com.voltpilot.api.strings.StringRepository;
+import com.voltpilot.api.strings.StringWerte;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.voltpilot.api.web.dto.ProbelaufDto;
 import com.voltpilot.api.web.dto.UeberwachungDto;
@@ -31,9 +33,13 @@ public class ProbelaufService {
     private final UeberwachungRepository repo;
     private final ProbelaufRepository historie;
     private final Geltungsbereich geltungsbereich;
+    private final StringRepository stringRepo;
+    private final StringWerte strings;
 
     public ProbelaufService(WerteKatalog katalog, UeberwachungRepository repo, ProbelaufRepository historie,
-            Geltungsbereich geltungsbereich) {
+            Geltungsbereich geltungsbereich, StringRepository stringRepo, StringWerte strings) {
+        this.stringRepo = stringRepo;
+        this.strings = strings;
         this.katalog = katalog;
         this.repo = repo;
         this.historie = historie;
@@ -75,10 +81,23 @@ public class ProbelaufService {
             case "anlagenfluss" -> historie.anlagenfluss(bezug.id(), eintrag.leser().feld(), von, bis);
             case "messreihe" -> {
                 UUID anlageId = repo.anlageDerKomponente(bezug.id());
+                Integer eingang = StringWerte.eingangDesKanals(bezug.parameter());
+                if (eingang != null) {
+                    yield anlageId == null ? List.of() : eingangReihe(bezug.id(), eingang, von, bis);
+                }
                 yield anlageId == null ? List.of()
                         : historie.messreihe(anlageId, bezug.id().toString(), bezug.parameter(), von, bis);
             }
             default -> List.of();
         };
+    }
+
+    private List<ProbelaufSimulation.Punkt> eingangReihe(UUID entityId, int eingang, Instant von, Instant bis) {
+        StringRepository.Komponente k = stringRepo.eine(entityId);
+        return k == null ? List.of() : strings.leistungen(k, von, bis, 15).stream()
+                .filter(l -> l.kw().containsKey(eingang))
+                .map(l -> new ProbelaufSimulation.Punkt(l.beginn(),
+                        WerteLeser.Lesung.zahl(l.kw().get(eingang), "kW", l.beginn())))
+                .toList();
     }
 }

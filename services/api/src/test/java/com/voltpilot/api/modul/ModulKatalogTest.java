@@ -162,7 +162,8 @@ class ModulKatalogTest {
     @Test
     void buchbarIstNurFertigesFuerDieBasisMitErfuelltemBraucht() {
         // Industrie ohne Buchung: Energiemanagement braucht Messstellen, Lastspitzen braucht den Speicher-Fahrplan,
-        // Strings und Anomalien ist nicht fertig.
+        // Strings und Anomalien steht hier auf nicht fertig.
+        ModulKatalog katalog = ModulKatalogVarianten.unfertig("strings-anomalien");
         List<String> ohne = ids(katalog.buchbar(ModulKatalog.BASIS_INDUSTRIE, Set.of()));
         assertThat(ohne).containsExactly("speicher-fahrplan", "weitere-geraete-regeln", "individuell", "alarme",
                 "messstellen-berichte", "ladepark", "erzeuger-vermarktung");

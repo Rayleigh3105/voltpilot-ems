@@ -61,6 +61,7 @@ class ModulBuchungArchitekturTest {
 
     /** Läufer (Takt oder Start-Lauf), deren Weg die Buchung fragt - in sich oder in den Klassen, an die sie übergeben. */
     static final Map<String, List<String>> LAEUFER_MIT_BUCHUNG = Map.ofEntries(
+            entry("StringLaeufer", List.of("StringDienst")),
             entry("ModulRuecknahmeLaeufer", List.of("ModulRuecknahmeLaeufer")),
             entry("DeviceOverrideRenewalRunner", List.of("DeviceOverrideRenewalRunner")),
             entry("DirektvermarktungZustellungTakt", List.of("DirektvermarktungZustellung")),

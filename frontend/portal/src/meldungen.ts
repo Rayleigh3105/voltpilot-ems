@@ -215,6 +215,7 @@ export const MELDUNGSART_WORT: Record<string, string> = {
   'geraet.meldet_stoerung': 'Gerät meldet Störung',
   'geraet.motorsteuerung_meldet_stoerung': 'Motorsteuerung meldet Störung',
   'pv.unter_erwartung': 'PV-Einheit unter der Erwartung',
+  'pv.string_auffaellig': 'String liefert zu wenig',
   'biogas.motor_steht': 'Motor steht, obwohl Gas da ist',
   'biogas.motor_steht_ohne_grund': 'Motor steht ohne erkannten Grund',
   'biogas.gasspeicher_voll': 'Gasspeicher läuft voll',

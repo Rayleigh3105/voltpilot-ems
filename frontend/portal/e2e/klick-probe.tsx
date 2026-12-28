@@ -6,6 +6,7 @@ import { anliegenStummel } from './anliegen-fixture';
 import { installMeldungenFixtures } from './meldungen-fixture';
 import { installKlickDaten } from './klick-probe-daten';
 import { installIndustrieDaten } from './klick-probe-industrie';
+import { installStringWechselrichter } from './klick-probe-strings';
 import { api } from '../src/api';
 import { modulKunde } from './modul-fixture';
 import { MODULE, type BasisId } from '../src/modulKatalog';
@@ -37,6 +38,7 @@ if (industrie) {
   installKlickDaten();
   installMeldungenFixtures({ unternehmen: true, ausfall: false, anfragen: [], mitAnlagen: false });
   installIndustrieDaten();
+  if (gebucht.includes('strings-anomalien')) installStringWechselrichter();
 } else {
   installKlickDaten();
   const basis = 'basis-zuhause' satisfies BasisId;

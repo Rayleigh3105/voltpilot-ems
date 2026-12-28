@@ -107,7 +107,7 @@
         "basis-industrie"
       ],
       "braucht": [],
-      "fertig": false
+      "fertig": true
     },
     {
       "id": "alarme",
@@ -357,6 +357,7 @@
       "steuerlogik.stoerung": "individuell",
       "pv.wechselrichter_liefert_nichts": "immer",
       "pv.unter_erwartung": "alarme",
+      "pv.string_auffaellig": "alarme",
       "erzeuger.grenze_von_hand": "erzeuger-vermarktung",
       "direktvermarktung.verbindung_weg": "erzeuger-vermarktung",
       "direktvermarktung.partner_liest_nicht": "erzeuger-vermarktung",

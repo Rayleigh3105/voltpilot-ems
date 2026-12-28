@@ -34,6 +34,17 @@ const anfrage = (modul: string): ModulAnfrage => ({
   mailStatus: 'gesendet', mailFehler: null, entschiedenAm: null, entschiedenVon: null,
 });
 
+/** Seit alle Leistungen fertig sind, wird die Regel an einer auf „nicht fertig“ gestellten geprüft. */
+function unfertig(id: string, pruefe: () => void) {
+  const m = MODULE.find((x) => x.id === id)!;
+  m.fertig = false;
+  try {
+    pruefe();
+  } finally {
+    m.fertig = true;
+  }
+}
+
 describe('Angebot je Seite', () => {
   it('zeigt am Speicher „Ihr Speicher kann mehr“, solange der Fahrplan buchbar ist', () => {
     const a = angebotFuer('steuerung', industrie());
@@ -50,12 +61,11 @@ describe('Angebot je Seite', () => {
     expect(angebotFuer('steuerung', industrie({ buchbareModule: ['alarme'] }))).toBeNull();
   });
 
-  it('zeigt nie etwas, das noch nicht fertig ist: Strings und Anomalien bleiben still, auch wenn der Server sie nennt', () => {
-    expect(MODULE.find((m) => m.id === 'strings-anomalien')?.fertig).toBe(false);
+  it('zeigt nie etwas, das noch nicht fertig ist, auch wenn der Server es nennt', () => unfertig('strings-anomalien', () => {
     expect(angebotFuer('uebersicht', industrie({ buchbareModule: ['strings-anomalien'] }))).toBeNull();
     expect(angebotFuer('uebersicht', industrie({ buchbareModule: ['strings-anomalien', 'messstellen-berichte'] }))?.modul)
       .toBe('messstellen-berichte');
-  });
+  }));
 
   it('blendet ein ausgeblendetes Angebot aus, lässt ein angefragtes aber stehen und sagt „angefragt“', () => {
     expect(angebotFuer('steuerung', industrie({}, { ausgeblendet: ['speicher-fahrplan'] }))).toBeNull();
@@ -66,7 +76,7 @@ describe('Angebot je Seite', () => {
   it('hat je Seite höchstens ein Angebot und kennt zu jeder Leistung einer Seite einen Text', () => {
     for (const ids of Object.values(ANGEBOT_SEITEN)) for (const id of ids) expect(ANGEBOT_TEXT[id]).toBeDefined();
     const alle = industrie({ buchbareModule: ['messstellen-berichte', 'strings-anomalien', 'alarme', 'speicher-fahrplan'] });
-    expect(angebotFuer('uebersicht', alle)?.modul).toBe('messstellen-berichte');
+    expect(angebotFuer('uebersicht', alle)?.modul).toBe('strings-anomalien');
   });
 });
 
@@ -93,10 +103,10 @@ describe('Ihr Paket', () => {
     expect(z?.map((x) => x.id)).toContain('alarme');
   });
 
-  it('zeigt Nicht-Fertiges nicht, auch wenn der Server es als buchbar nennt', () => {
+  it('zeigt Nicht-Fertiges nicht, auch wenn der Server es als buchbar nennt', () => unfertig('strings-anomalien', () => {
     const z = paketZeilen(industrie({ buchbareModule: ['strings-anomalien'] }));
     expect(z?.map((x) => x.id)).toEqual(['basis-industrie']);
-  });
+  }));
 });
 
 describe('Datum und Wörter', () => {

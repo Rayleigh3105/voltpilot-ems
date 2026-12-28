@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 /**
@@ -41,16 +42,24 @@ public class ModulKatalog {
     private final Map<String, String> anwendungen = new LinkedHashMap<>();
     private final Map<String, String> meldungen = new LinkedHashMap<>();
 
+    /** Ausdrücklich genannt, weil es für die Tests einen zweiten Konstruktor gibt. */
+    @Autowired
     public ModulKatalog(ObjectMapper mapper) {
-        JsonNode raw;
-        try (InputStream in = getClass().getResourceAsStream("/modul/modul-katalog.json")) {
+        this(ausgeliefert(mapper));
+    }
+
+    private static JsonNode ausgeliefert(ObjectMapper mapper) {
+        try (InputStream in = ModulKatalog.class.getResourceAsStream("/modul/modul-katalog.json")) {
             if (in == null) {
                 throw new IllegalStateException("modul/modul-katalog.json missing from classpath");
             }
-            raw = mapper.readTree(in);
+            return mapper.readTree(in);
         } catch (IOException e) {
             throw new IllegalStateException("modul/modul-katalog.json unreadable", e);
         }
+    }
+
+    ModulKatalog(JsonNode raw) {
         raw.path("basen").fields().forEachRemaining(e -> basen.put(e.getKey(),
                 new Basis(e.getKey(), e.getValue().path("name").asText(), e.getValue().path("segment").asText())));
         for (JsonNode m : raw.path("module")) {

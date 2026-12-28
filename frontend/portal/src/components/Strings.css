@@ -1,0 +1,175 @@
+/* Strings und Anomalien: Geräteseite (Befund + zwei Karten) und die eine Zeile in Cockpit und Übersicht. */
+.vp-str {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  margin-bottom: 12px;
+}
+.vp-str-befund {
+  display: flex;
+  gap: 12px;
+  padding: 14px 16px;
+  border: 1px solid color-mix(in srgb, var(--vp-c-destructive) 30%, #fff);
+  border-radius: var(--vp-c-radius);
+  background: color-mix(in srgb, var(--vp-c-destructive) 7%, #fff);
+  color: var(--vp-c-fg);
+}
+.vp-str-befund > svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--vp-c-destructive);
+}
+.vp-str-befund > div {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.vp-str-befund strong {
+  font-size: var(--vp-c-fs-16);
+}
+.vp-str-befund span {
+  color: var(--vp-c-muted-fg);
+  font-size: var(--vp-c-fs-14);
+}
+.vp-str-karten {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: stretch;
+  gap: 12px;
+}
+.vp-str-karte {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--vp-border, #e2e8f0);
+  border-radius: 20px;
+  background: var(--vp-surface, #fff);
+  box-shadow: var(--vp-shadow-sm);
+}
+.vp-str-karte h2 {
+  margin: 0;
+  font-size: var(--vp-c-fs-16);
+}
+.vp-str-karte ul {
+  display: grid;
+  gap: 12px;
+  margin: 4px 0;
+  padding: 0;
+  /* Am Rechner ist die Karte so hoch wie der Verlauf daneben: die Balken verteilen sich darauf. */
+  flex: 1;
+  align-content: space-around;
+  list-style: none;
+}
+.vp-str-karte li {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr) 4.5em;
+  align-items: center;
+  gap: 12px;
+  font-size: var(--vp-c-fs-14);
+}
+.vp-str-name {
+  min-width: 4.8em;
+}
+.vp-str-spur {
+  height: 12px;
+  overflow: hidden;
+  border-radius: 6px;
+  background: var(--vp-neutral-soft);
+}
+.vp-str-spur > span {
+  display: block;
+  height: 100%;
+  border-radius: 6px;
+  background: var(--vp-solar);
+}
+.vp-str-karte li.is-auffaellig {
+  color: var(--vp-c-destructive);
+  font-weight: 600;
+}
+.vp-str-karte li.is-auffaellig .vp-str-spur > span {
+  background: var(--vp-c-destructive);
+}
+.vp-str-wert {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.vp-str-unter,
+.vp-str-fuss {
+  margin: 0;
+  color: var(--vp-c-muted-fg);
+  font-size: var(--vp-c-fs-13, 13px);
+}
+.vp-str-karte svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.vp-str-karte svg text {
+  fill: var(--vp-c-muted-fg);
+  font-size: 11px;
+}
+.vp-str-karte svg .vp-str-marke {
+  fill: var(--vp-c-destructive);
+  font-size: 12px;
+  font-weight: 600;
+}
+.vp-str-raster {
+  stroke: var(--vp-chart-grid);
+  stroke-width: 1;
+}
+.vp-str-linie {
+  fill: none;
+  stroke: var(--vp-c-destructive);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+.vp-str-punkt {
+  fill: var(--vp-c-destructive);
+}
+.vp-str-satz {
+  display: flex;
+  gap: 8px;
+  margin: 0 0 12px;
+  color: var(--vp-c-muted-fg);
+  font-size: var(--vp-c-fs-14);
+}
+.vp-str-satz > svg {
+  flex: none;
+  margin-top: 2px;
+}
+.vp-str-hinweis {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px 12px;
+  border-radius: var(--vp-c-radius-sm);
+  background: var(--vp-c-warn-bg);
+  color: var(--vp-c-warn-fg);
+  font-size: var(--vp-c-fs-14);
+  text-decoration: none;
+}
+.vp-str-hinweis > svg {
+  flex: none;
+}
+.vp-str-hinweis > span {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.vp-str-hinweis:hover > span,
+.vp-str-hinweis:focus-visible > span {
+  text-decoration: underline;
+}
+.vp-ku-liste > li > .vp-str-hinweis {
+  margin-bottom: var(--vp-c-space-3);
+}
+@container geraet-kern (min-width: 860px) {
+  .vp-str-karten:not(.is-allein) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

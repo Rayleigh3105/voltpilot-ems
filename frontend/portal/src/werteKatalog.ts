@@ -41,6 +41,7 @@ export type LeserArt =
   | 'direktvermarktung'
   | 'geraet_meldet'
   | 'pv_befund'
+  | 'string_befund'
   | 'biogas_befund';
 
 /** Geschlossenes Vokabular der Bedingungsarten (§6.4). `periode` und `aenderung` (Scheibe 4) gelten
@@ -628,6 +629,18 @@ export const WERTE_KATALOG: WerteKatalogEintrag[] = [
     zustaende: ['ok', 'unter_erwartung'],
     bedingungen: ['zustand'],
     vorschlag: { dauer_s: 0, erholen_s: 3600, schwere: 'warnung', ziel: ['unter_erwartung'] },
+  },
+  {
+    wertart: 'pv.string_auffaellig',
+    name: 'String liefert zu wenig',
+    satzname: 'der Wechselrichter',
+    bezug: 'anlage',
+    form: 'zustand',
+    leser: { art: 'string_befund', feld: 'string_auffaellig' },
+    recht: 'messwerte.ansehen',
+    zustaende: ['ok', 'auffaellig'],
+    bedingungen: ['zustand'],
+    vorschlag: { dauer_s: 0, erholen_s: 3600, schwere: 'warnung', ziel: ['auffaellig'] },
   },
   {
     wertart: 'biogas.motor_steht',

@@ -95,6 +95,12 @@ public class UeberwachungsService {
 
     /** PV-Befunde (VOE-280 Teil pv-befunde); optional wie der Steuerlogik-Leser. */
     private PvBefundWerteLeser pvBefundLeser;
+    private StringBefundWerteLeser stringBefundLeser;
+
+    @Autowired(required = false)
+    void stringBefundLeser(StringBefundWerteLeser stringBefundLeser) {
+        this.stringBefundLeser = stringBefundLeser;
+    }
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     void pvBefundLeser(PvBefundWerteLeser pvBefundLeser) {
@@ -184,6 +190,7 @@ public class UeberwachungsService {
             case "direktvermarktung" -> direktvermarktungLeser;
             case "geraet_meldet" -> geraeteMeldetLeser;
             case "pv_befund" -> pvBefundLeser;
+            case "string_befund" -> stringBefundLeser;
             case "biogas_befund" -> biogasBefundLeser;
             default -> null;
         };
@@ -442,6 +449,7 @@ public class UeberwachungsService {
                 case "behaelter_zu_warm", "behaelter_zu_kalt", "behaelter_fast_voll", "antrieb_gestoert",
                         "antrieb_steht_lang" ->
                         biogasBefundLeser == null ? List.of() : biogasBefundLeser.anlagenMitBehaeltern(eintrag.leser().feld());
+                case "string_auffaellig" -> stringBefundLeser == null ? List.of() : stringBefundLeser.anlagen();
                 case "verbindung", "partner_abfrage", "einspeisegrenze", "zugang_frist_30", "zugang_frist_7" ->
                         repo.anlagenMitDirektvermarktung();
                 default -> List.of();
@@ -615,6 +623,7 @@ public class UeberwachungsService {
             if (((leser == direktvermarktungLeser && direktvermarktungLeser != null)
                     || (leser == geraeteMeldetLeser && geraeteMeldetLeser != null)
                     || (leser == pvBefundLeser && pvBefundLeser != null)
+                    || (leser == stringBefundLeser && stringBefundLeser != null)
                     || (leser == biogasBefundLeser && biogasBefundLeser != null)) && !lesung.bekannt()) {
                 // "Unbekannt hält" (Konzept §5.7): eine stumme Box sagt nicht, dass der Partner wieder
                 // liest, die Anlage wieder folgt oder der Wechselrichter wieder liefert - ein ausgelöster Alarm

@@ -744,6 +744,28 @@ export const WERTART_TEXTE: Record<string, WertartTexte> = {
       entwarnung_dauer: 'Die Abweichung dauerte {dauer}.',
     },
   },
+  "pv.string_auffaellig": {
+    zustandsworte: {
+      ok: 'wie üblich',
+      auffaellig: 'auffällig',
+    },
+    meldung: {
+      gilt_bei: {
+        zustaende: ['auffaellig'],
+      },
+      titel: 'String liefert zu wenig',
+      lage: [
+        '{satz}',
+        'Ein String Ihrer Anlage liefert seit {beginn} weniger als die anderen.',
+      ],
+      ursache: 'Häufige Gründe sind Schatten, Schmutz, eine defekte Sicherung oder ein gelöster Stecker.',
+      was_tun: 'Öffnen Sie die Geräteseite und sehen Sie sich die letzten sieben Tage an. Bleibt der Wert niedrig, lassen Sie den String von Ihrem Fachbetrieb prüfen.',
+      push: 'Ein String liefert seit {beginn} zu wenig.',
+      entwarnung_titel: 'String liefert wieder wie üblich',
+      entwarnung: 'Seit {ende} liefert der String wieder wie üblich.',
+      entwarnung_dauer: 'Die Abweichung dauerte {dauer}.',
+    },
+  },
   "biogas.motor_steht": {
     zustandsworte: {
       ok: 'läuft',
