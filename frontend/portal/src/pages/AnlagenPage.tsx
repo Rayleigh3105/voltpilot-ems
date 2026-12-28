@@ -79,7 +79,7 @@ import { healthChecklist, type AnlageHealthFacts } from '../health';
 import { AnlageAnlegenDrawerLazy as AnlageAnlegenDrawer } from '../components/AnlageAnlegenDrawerLazy';
 import { anlageLeertext } from '../anlegeNurMessen';
 import { useAnlegeArt } from '../useAnlegeArt';
-import { AUFBAU_REITER, darfSteuern, resolveAnlage } from '../ebenenNav';
+import { AUFBAU_REITER, darfSteuern, paketLandung, resolveAnlage } from '../ebenenNav';
 import { usePaket } from '../paketKontext';
 import type { ErzeugerLage } from '../erzeuger';
 import { fetchGate, readFace, rememberFace } from '../anlageFace';
@@ -410,6 +410,7 @@ export interface AnlagenPageProps {
  */
 export function AnlagenPage(props: AnlagenPageProps) {
   const { sites, route, onNavigate, isAdmin = false, technischeSicht = false, kannTechnikSchalterSehen = false } = props;
+  const paket = usePaket();
   // Eine offene Anlage lädt ihre Verlaufsseiten im Leerlauf vor.
   useVerlaufVorladen(sites.length > 0 && resolveAnlage(sites, route.siteId) != null);
 
@@ -435,6 +436,7 @@ export function AnlagenPage(props: AnlagenPageProps) {
   // bottom bar with its Mehr sheet (`ebenenNav.ts`). The page head carries no
   // navigation of its own any more; the cockpit's drill-in links stay as
   // shortcuts. Routes are unchanged, so every bookmark keeps working.
+  // Eine Kachel, deren Fläche nicht im Paket liegt, führt gleich auf die Seite, die der Kunde hat - nicht auf den Hinweis "gehört nicht zu Ihrem Angebot".
   return route.sub ? (
     <AnlagenSubPage
       site={site}
@@ -449,14 +451,14 @@ export function AnlagenPage(props: AnlagenPageProps) {
       betriebsart={props.betriebsart ?? null}
       ladepunktAnzahl={props.ladepunktAnzahl ?? null}
       onBack={() => onNavigate(anlageRoute(site.id))}
-      onOpenSub={(sub) => onNavigate(anlageRoute(site.id, sub))}
+      onOpenSub={(sub) => onNavigate(anlageRoute(site.id, paketLandung(sub, paket)?.sub ?? sub))}
       onReload={props.onReload}
     />
   ) : (
     <AnlageSeite
       {...props}
       site={site}
-      onOpenSub={(sub) => onNavigate(anlageRoute(site.id, sub))}
+      onOpenSub={(sub) => onNavigate(anlageRoute(site.id, paketLandung(sub, paket)?.sub ?? sub))}
       onBackToList={
         sites.length > 1 ? () => onNavigate({ page: 'anlagen', siteId: null, sub: null }) : null
       }

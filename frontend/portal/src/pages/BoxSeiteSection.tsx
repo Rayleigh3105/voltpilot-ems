@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Card } from '../../designsystem/components/core/Card';
 import { Icon } from '../../designsystem/components/core/Icon';
+import { paketLandung } from '../ebenenNav';
+import { usePaket } from '../paketKontext';
 import { Modal } from '../../designsystem/components/shell/Modal';
 import {
   ApiError,
@@ -113,6 +115,7 @@ export function BoxSeiteSection({
   devicesFetchedAt?: number | null;
   onDeviceRemoved?: () => void;
 }) {
+  const befehleImPaket = !paketLandung('befehle', usePaket());
   const eigene = (devices ?? []).filter((d) => d.siteId === site.id);
   const boxDevice = boxRef
     ? eigene.find((d) => d.externalRef === boxRef)
@@ -623,11 +626,13 @@ export function BoxSeiteSection({
                 {genauigkeitsSatz(history?.accuracySeconds ?? 15)}
               </p>
               <BefehleVerlauf state={verlauf} max={3} />
-              <p className="vp-geraet-sec-sub">
-                <a href={hashForRoute(anlageRoute(site.id, 'befehle'))}>
-                  Alle Befehle ansehen <Icon name="chevron-right" size={14} />
-                </a>
-              </p>
+              {befehleImPaket && (
+                <p className="vp-geraet-sec-sub">
+                  <a href={hashForRoute(anlageRoute(site.id, 'befehle'))}>
+                    Alle Befehle ansehen <Icon name="chevron-right" size={14} />
+                  </a>
+                </p>
+              )}
               <h3 className="vp-box-zwischen">Schutz &amp; Grenzen der ganzen Anlage</h3>
               {view.grenzenLeer && <p className="vp-note">{view.grenzenLeer}</p>}
               <ZeilenListe zeilen={view.grenzen} />

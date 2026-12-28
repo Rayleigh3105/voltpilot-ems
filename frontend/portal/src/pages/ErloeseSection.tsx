@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, lazy, Suspense } from 'react';
+import { paketLandung } from '../ebenenNav';
+import { usePaket } from '../paketKontext';
 import { ladeCsv } from '../ladeCsv';
 import type { HistoryRange, Site } from '../api';
 import { isoDate, periodLabel } from '../periodNav';
@@ -139,6 +141,8 @@ export function ErloeseSection({
   /** ⚠ Reserviert und ohne Wirkung — der Reiter-Wechsel wohnt in `BereichTabs`. */
   onOpenWelt?: (welt: WeltId) => void;
 }) {
+  // Die Lastspitzen-Karte verweist nur dorthin, wo die Seite zum Angebot gehört.
+  const lastspitzenHref = paketLandung('lastspitzen', usePaket()) ? undefined : `#/anlage/${site.id}/lastspitzen`;
   const [init] = useState(() => parseVerlaufParams(window.location.hash));
   const [range, setRange] = useState<HistoryRange>(init.range);
   const [anchor, setAnchor] = useState<Date>(() =>
@@ -602,13 +606,13 @@ export function ErloeseSection({
                       <SoVerdientInhalt view={verdient} />
                     </VrKarte>
                   ) : (
-                    lastspitze && <LastspitzeKarte k={lastspitze} detailHref={`#/anlage/${site.id}/lastspitzen`} />
+                    lastspitze && <LastspitzeKarte k={lastspitze} detailHref={lastspitzenHref} />
                   )}
                 </div>
 
                 {verdient && lastspitze && (
                   <div className="vp-vr-row3">
-                    <LastspitzeKarte k={lastspitze} detailHref={`#/anlage/${site.id}/lastspitzen`} />
+                    <LastspitzeKarte k={lastspitze} detailHref={lastspitzenHref} />
                   </div>
                 )}
               </>

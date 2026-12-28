@@ -177,6 +177,7 @@ import '../designsystem/components/core/core.css';
 import '../designsystem/components/shell/shell.css';
 import '../src/index.css';
 import { modulKunde } from './modul-fixture';
+import { MODULE } from '../src/modulKatalog';
 
 /**
  * E2E-Bühne „Startansicht" (UEMS AP-01 IP-5): die ECHTE Schale mit dem ECHTEN
@@ -1285,18 +1286,18 @@ Object.assign(api, {
   entityStrategies: async () => ({}),
   // Der Einstieg mit nur einer Anlage kann deren Cockpit vor der E1-Weiche laden.
   // Die Standort-Bühne liefert diese Zusatzdaten nicht; auch dieser Pfad bleibt isoliert.
-  topology: nichtGestellt,
+  topology: gestellt('topology'),
   // Der Aufbau des Standorts: die Anlagen der Bühne verwaltet das Portal (wie eine neu angelegte Anlage) — so steht
   // „Gerät hinzufügen“ bereit wie in der App.
   siteComponents: async () => ({ componentAuthority: 'portal', components: [] }),
-  siteEarnings: nichtGestellt,
-  controlStatus: nichtGestellt,
-  siteSources: nichtGestellt,
-  weather: nichtGestellt,
-  schedule: nichtGestellt,
-  rollenWert: nichtGestellt,
-  usageProfile: nichtGestellt,
-  siteProfiles: nichtGestellt,
+  siteEarnings: gestellt('siteEarnings'),
+  controlStatus: gestellt('controlStatus'),
+  siteSources: gestellt('siteSources'),
+  weather: gestellt('weather'),
+  schedule: gestellt('schedule'),
+  rollenWert: gestellt('rollenWert'),
+  usageProfile: gestellt('usageProfile'),
+  siteProfiles: gestellt('siteProfiles'),
   // Review 1 zu PR #2067, Punkt 9: ohne diese zwei Antworten ging der echte, unverfälschte
   // `api.ts`-Aufruf ins Netz und scheiterte - die Anlage-Seite zeigte "konnten nicht geladen
   // werden" statt des ehrlichen Zustands "noch keine Angabe". Leer bzw. "ohne_angabe" passt zum
@@ -1313,11 +1314,11 @@ Object.assign(api, {
     return { budget: null, budgets: [], chargers: [{ deviceId: C1_IDS.boxHalle1, chargePointId: 'goe-300808', label: 'Garage links', priority: true,
       connected: false, ready: false, connectors: [], rejected: [], lastContactAt: '2026-11-08T08:45:00Z' }] } as never;
   },
-  siteFahrzeuge: nichtGestellt,
-  curtailmentStatus: nichtGestellt,
-  siteInterventions: nichtGestellt,
-  siteRuleEvents: nichtGestellt,
-  suggestionStates: nichtGestellt,
+  siteFahrzeuge: gestellt('siteFahrzeuge'),
+  curtailmentStatus: gestellt('curtailmentStatus'),
+  siteInterventions: gestellt('siteInterventions'),
+  siteRuleEvents: gestellt('siteRuleEvents'),
+  suggestionStates: gestellt('suggestionStates'),
 });
 Object.assign(consumersApi, {
   options: async () => ({ types: [], signals: [], intents: [], hasStorage: false, reportedSources: [] }),
@@ -1475,6 +1476,15 @@ const MELDUNGEN_BUEHNE: Array<{
 
 async function nichtGestellt(): Promise<never> {
   throw new Error('In der Bühne nicht gestellt.');
+}
+
+/**
+ * Die Anlagenseiten (Cockpit, Verlauf, Steuerung) liest diese Bühne nicht; der Klicktest (`klick-probe.tsx`) legt ihre
+ * Antworten vorher in `window.__anlagenStummel` ab, sonst bleibt „nicht gestellt“.
+ */
+function gestellt(name: string): () => Promise<never> {
+  const ersatz = (window as unknown as { __anlagenStummel?: Record<string, () => Promise<never>> }).__anlagenStummel;
+  return ersatz?.[name] ?? nichtGestellt;
 }
 
 /** IP-8: ein Standort ohne Anlage misst noch nicht und hat keine Teilnahme. */
@@ -1990,8 +2000,13 @@ function Vorschau() {
 }
 
 // Der Kunde mit nur seiner Basis sieht ruhige Angebote (VOE-156); Strings und Anomalien ist nicht fertig und bleibt still.
+// `&module=a,b` bucht Module (der Klicktest, `klick-probe.spec.ts`): buchbar ist dann, was der Katalog sonst noch anbietet.
 if (params.get('paket') === 'industrie') {
-  modulKunde('basis-industrie', ['strings-anomalien', 'messstellen-berichte', 'alarme', 'ladepark']);
+  const gebucht = (params.get('module') ?? '').split(',').filter(Boolean);
+  const buchbar = params.has('module')
+    ? MODULE.filter((m) => m.fertig && m.fuer.includes('basis-industrie') && !gebucht.includes(m.id)).map((m) => m.id)
+    : ['strings-anomalien', 'messstellen-berichte', 'alarme', 'ladepark'];
+  modulKunde('basis-industrie', buchbar, gebucht);
 }
 
 // Erwartungsquoten der Übersicht (`?quoten=1`): nur wenn die Adresse es nennt.

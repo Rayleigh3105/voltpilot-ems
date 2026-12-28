@@ -189,7 +189,8 @@ import './GeraetSeite.css';
 import '../components/KomponenteAssistent.css';
 // Ebenso die Stile der Datenquellen-Dialoge (`vp-dqa-*`), seit „Zuständige Box wechseln“ nachgeladen wird.
 import '../components/DatenquelleAnlegen.css';
-import { AUFBAU_REITER } from '../ebenenNav';
+import { AUFBAU_REITER, paketLandung } from '../ebenenNav';
+import { usePaket } from '../paketKontext';
 import { BiogasAbschnitt } from '../components/BiogasAbschnitt';
 import { BiogasFormular } from '../components/BiogasFormular';
 import { einheitZeilen } from '../anlagensteuerung';
@@ -302,6 +303,7 @@ function GeraetSeiteKern({
   // eine Unterstützung ist nie auf eine einzelne Anlage zugewiesen, nur auf ihren Standort. Früh
   // abgeleitet, weil Teile unten in einer IIFE stehen (dort selbst kein Hook erlaubt).
   const rollen = useRollen();
+  const ladenImPaket = !paketLandung('laden', usePaket());
   // Die BOX dieser Adresse - der Schlüssel, unter dem jedes Journal dieses
   // Geräts liegt (geschrieben wird immer über sie). Früh abgeleitet, weil die
   // Abrufe sie brauchen.
@@ -1301,7 +1303,7 @@ function GeraetSeiteKern({
           fallbackTitle={view.kopf.titel}
           backHref={komponentenHref}
           siteHref={anlageHref}
-          settingsHref={hashForRoute(anlageRoute(site.id, 'laden'))}
+          settingsHref={ladenImPaket ? hashForRoute(anlageRoute(site.id, 'laden')) : undefined}
           charger={wallbox}
           budget={wallbox ? budgetFuer(charging, wallbox) : charging?.budget ?? null}
           charging={charging}
