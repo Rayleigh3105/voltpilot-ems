@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page, type Request } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 
 /**
@@ -60,6 +60,39 @@ const BREITEN = [
  */
 const OFFEN: { regel: string; ziel: RegExp; warum: string }[] = [];
 
+/**
+ * Wartet, bis nichts mehr nachkommt. Viele Flächen laden als eigenes Stück nach,
+ * erst nachdem ihre Daten da sind, und nicht jede hat solange ein Skelett: ein
+ * Scan davor prüft sie gar nicht und ist trotzdem grün.
+ *
+ * Vor `page.goto` aufrufen, damit die Abrufe von Anfang an gezählt werden.
+ * `networkidle` genügt nicht: es meldet sich einmal je Dokument, auch in der
+ * Pause zwischen Anwendung und erstem nachgeladenen Stück.
+ */
+function fertigGeladen(page: Page): () => Promise<void> {
+  const offen = new Set<Request>();
+  page.on('request', (r) => offen.add(r));
+  page.on('requestfinished', (r) => offen.delete(r));
+  page.on('requestfailed', (r) => offen.delete(r));
+  return async () => {
+    let zuletzt = '';
+    await expect
+      .poll(
+        async () => {
+          const stand = await page.evaluate((laedt) => {
+            const platzhalter = document.querySelectorAll(laedt).length;
+            return platzhalter > 0 ? '' : document.body.innerHTML;
+          }, '[data-vp-loader], .vp-skeleton, .vp-lazy-page, .vp-k-platz[aria-hidden="true"]');
+          const ruhig = offen.size === 0 && stand !== '' && stand === zuletzt;
+          zuletzt = offen.size === 0 ? stand : '';
+          return ruhig;
+        },
+        { message: 'Die Seite lädt noch nach', intervals: [500], timeout: 60_000 },
+      )
+      .toBe(true);
+  };
+}
+
 const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 
 for (const seite of SEITEN) {
@@ -73,22 +106,16 @@ for (const seite of SEITEN) {
       // Standard-Budget (siehe `playwright.global-setup.ts`).
       test.setTimeout(120_000);
       await page.setViewportSize({ width: breite.width, height: breite.height });
+      // Geprüft wird das Endbild: mitten im Einblenden misst axe eine halb deckende
+      // Schrift (gesehen: die Geldzeile des Cockpits mit 3,85 : 1 statt 7,6 : 1).
+      await page.emulateMedia({ reducedMotion: 'reduce' });
       await page.clock.setFixedTime(new Date(seite.uhr ?? '2026-09-10T10:00:00Z'));
+      const fertig = fertigGeladen(page);
       await page.goto(`/e2e/${seite.seite ?? 'help'}.html${seite.query ? `?${seite.query}` : ''}${seite.hash ?? ''}`, {
         timeout: 90_000,
       });
       await page.locator('.vp-app, .vp-modal, main').first().waitFor({ timeout: 60_000 });
-      await expect(page.locator('[data-vp-loader], .vp-skeleton')).toHaveCount(0, { timeout: 30_000 });
-      // Einblendungen erst zu Ende laufen lassen: mitten im Übergang misst axe
-      // eine halb deckende Schrift (gesehen: Zeilen des Aufbaus mit 3,1 : 1).
-      await page.evaluate(() =>
-        Promise.all(
-          document
-            .getAnimations()
-            .filter((a) => a.effect?.getTiming().iterations !== Infinity)
-            .map((a) => a.finished.catch(() => undefined)),
-        ),
-      );
+      await fertig();
 
       const results = await new AxeBuilder({ page }).withTags(AXE_TAGS).analyze();
       const neu = results.violations

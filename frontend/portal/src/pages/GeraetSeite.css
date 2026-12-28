@@ -145,6 +145,21 @@
   font-size: 0.8rem;
 }
 
+/* „Alle ›" mit dem ⓘ daneben. Der Abstand ist die Reichweite der unsichtbaren
+   Trefferfläche des ⓘ (12 px, `.vp-infotip-btn::after`): enger stehend deckt sie
+   das Ende des Links ab, und ein Klick auf den Pfeil öffnet den Hinweis. */
+.vp-geraet-alle {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.vp-geraet-alle > a {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 24px;
+}
+
 /* --- Label/Wert-Zeilen --------------------------------------------------- */
 
 .vp-geraet-kv {

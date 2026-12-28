@@ -1675,7 +1675,7 @@ function GeraetSeiteKern({
         const aktivitaet = gesichtView.sektionen.includes('befehle') ? (
           <div data-testid="baustein-aktivitaet">
             <Block titel="Aktivität" icon="activity">
-              <p className="vp-geraet-sec-sub">
+              <p className="vp-geraet-sec-sub vp-geraet-alle">
                 <a href={verlaufEntity
                   ? befehleHash(site.id, verlaufEntity)
                   : befehleGeraetHash(site.id, geraetId ?? geraeteRef)}

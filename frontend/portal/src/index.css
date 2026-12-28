@@ -3217,8 +3217,8 @@ button.vp-cl-item.is-off .vp-cl-label {
     display: none;
   }
   /* §6.2 (Scheibe S3): „Hinzufügen" wird am Telefon ein runder Plus-Knopf - der
-     Text bleibt für Vorlesegeräte (`.vp-sr-only` wäre hier zu viel, der Linktext
-     selbst reicht als Name). */
+     Wort ist der Name des Links für Vorlesegeräte und wird darum nur optisch
+     verborgen (`.vp-anlage-add-label` unten), nie mit `display: none`. */
   .vp-page-head .actions > .vp-anlage-add-knopf {
     /* `.vp-page-head .actions > *` setzt `flex: 1` (oben, Spezifität 0-2-0) - eine einzelne
        Klasse (0-1-0) würde das nicht schlagen und die feste Breite ignorieren. */
@@ -3230,7 +3230,13 @@ button.vp-cl-item.is-off .vp-cl-label {
     justify-content: center;
   }
   .vp-anlage-add-label {
-    display: none;
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
   .vp-context {
     max-width: 150px;
