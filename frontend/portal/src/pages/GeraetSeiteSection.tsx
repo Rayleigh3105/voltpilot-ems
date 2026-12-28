@@ -1686,14 +1686,14 @@ function GeraetSeiteKern({
           <div data-testid="baustein-aktivitaet">
             <Block titel="Aktivität" icon="activity">
               <p className="vp-geraet-sec-sub">
-                {befehleImPaket && (
+                {befehleImPaket ? (
                   <a href={verlaufEntity
                     ? befehleHash(site.id, verlaufEntity)
                     : befehleGeraetHash(site.id, geraetId ?? geraeteRef)}
                   >
                     Alle <Icon name="chevron-right" size={14} />
                   </a>
-                )}
+                ) : <span>Letzte Einträge</span>}
                 <InfoTip label={'Hinweise zu „Aktivität"'}>
                   <p>
                     {aufzeichnungSeit(history?.recordingSince ?? null)}
