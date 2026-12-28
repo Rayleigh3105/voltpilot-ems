@@ -145,15 +145,17 @@
   font-size: 0.8rem;
 }
 
-/* „Alle ›" mit dem ⓘ daneben. Der Abstand ist die Reichweite der unsichtbaren
-   Trefferfläche des ⓘ (12 px, `.vp-infotip-btn::after`): enger stehend deckt sie
-   das Ende des Links ab, und ein Klick auf den Pfeil öffnet den Hinweis. */
-.vp-geraet-alle {
+/* Ein Link mit dem ⓘ daneben („Alle ›" der Aktivität). Der Abstand ist die
+   Reichweite der unsichtbaren Trefferfläche des ⓘ (12 px, `.vp-infotip-btn::after`):
+   enger stehend deckt sie das Ende des Links ab, und ein Klick auf den Pfeil öffnet
+   den Hinweis. Über `:has` statt einer eigenen Klasse, damit das Markup der
+   Geräteseite gleich bleibt (Bestandsaufnahme `src/test/bestandsschutz`). */
+.vp-geraet-sec-sub:has(> .vp-infotip) {
   display: flex;
   align-items: center;
   gap: 12px;
 }
-.vp-geraet-alle > a {
+.vp-geraet-sec-sub:has(> .vp-infotip) > a {
   display: inline-flex;
   align-items: center;
   gap: 2px;
