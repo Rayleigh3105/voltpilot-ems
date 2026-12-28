@@ -7,21 +7,21 @@ import { usePushEingerichtet } from './usePushEingerichtet';
 describe('usePushEingerichtet', () => {
   afterEach(() => vi.restoreAllMocks());
 
-  it('ist wahr, sobald der Server einen Schlüssel nennt', async () => {
-    vi.spyOn(benachrichtigungenApi, 'pushOeffentlicherSchluessel').mockResolvedValue('BEl62iUYgUivxIkv69yViEuiBIa40HI0');
+  it('ist wahr, sobald der Server Push anbietet', async () => {
+    vi.spyOn(benachrichtigungenApi, 'angebot').mockResolvedValue({ email: true, webpush: true, telegram: false, webhook: false });
     const { result } = renderHook(() => usePushEingerichtet());
     expect(result.current).toBeNull();
     await waitFor(() => expect(result.current).toBe(true));
   });
 
-  it('ist falsch ohne Schlüssel', async () => {
-    vi.spyOn(benachrichtigungenApi, 'pushOeffentlicherSchluessel').mockResolvedValue('');
+  it('ist falsch, wenn der Server Push nicht anbietet', async () => {
+    vi.spyOn(benachrichtigungenApi, 'angebot').mockResolvedValue({ email: true, webpush: false, telegram: false, webhook: false });
     const { result } = renderHook(() => usePushEingerichtet());
     await waitFor(() => expect(result.current).toBe(false));
   });
 
   it('ist falsch, wenn das Lesen scheitert', async () => {
-    vi.spyOn(benachrichtigungenApi, 'pushOeffentlicherSchluessel').mockRejectedValue(new Error('offline'));
+    vi.spyOn(benachrichtigungenApi, 'angebot').mockRejectedValue(new Error('offline'));
     const { result } = renderHook(() => usePushEingerichtet());
     await waitFor(() => expect(result.current).toBe(false));
   });

@@ -78,8 +78,8 @@ export function zustellwegeFixture({ fall = 'voll', ruhezeitAktiv = false }: { f
     if (pfad === '/api/v1/zustellwege/email/probe' && methode === 'POST') {
       return json({ erfolgreich: true, fehler: null });
     }
-    // Der Server hat Push eingerichtet; ohne diesen Schlüssel bietet das Portal Push nicht an.
-    if (pfad === '/api/v1/push/oeffentlicher-schluessel') return json({ schluessel: 'BEl62iUYgUivxIkv69yViEuiBIa40HI0DLLuxazjqAKVXTJtkTXH' });
+    // Der Server bietet alle Wege an; ohne `webpush` zeigt das Portal Push nicht.
+    if (pfad === '/api/v1/zustellwege/angebot') return json({ email: true, webpush: true, telegram: true, webhook: true });
     if (pfad === '/api/v1/zustellwege/push' && methode === 'GET') return json(pushAbos);
     if (pfad.endsWith('/name') && pfad.startsWith('/api/v1/zustellwege/push/') && methode === 'PUT') {
       const id = pfad.split('/').slice(-2, -1)[0];
