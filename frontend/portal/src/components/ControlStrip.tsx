@@ -17,6 +17,13 @@ import type { Programmstand } from '../programmstand';
 import type { SteuerSpalte } from '../kacheln';
 import type { AnlagenSub } from '../nav';
 import { tonAus } from './steuerTon';
+import { AnliegenKnopf } from './AnliegenKnopf';
+import { OHNE_LADESTAND_SATZ } from '../control';
+
+/** Die Steuerung ist für dieses Modell noch nicht freigegeben: VoltPilot kann sie einschalten, der Kunde meldet es an. */
+function wartetAufFreigabe(view: ControlStripView | null): boolean {
+  return view?.state === 'pending' && view.sentence !== OHNE_LADESTAND_SATZ;
+}
 
 /**
  * Das Blatt „Warum?“ ist ein eigenes, nachgeladenes Stück: die Zeile steht im Einstieg (das Cockpit
@@ -98,6 +105,7 @@ export function ControlStrip({
   isPhone = false,
   onOpenSub,
   erzeuger = null,
+  anliegenBezug = null,
 }: {
   view: ControlStripView | null;
   variant?: ControlStripVariant;
@@ -113,10 +121,12 @@ export function ControlStrip({
   onOpenSub?: (sub: AnlagenSub) => void;
   /** `zeile`: Erzeugeranlage - die Kette ersetzt Auftrag › Gerät › Wirkung. */
   erzeuger?: ErzeugerZeile | null;
+  /** Die Anlage, auf die sich „Interesse melden“ bei fehlender Freigabe bezieht; ohne sie kein Knopf. */
+  anliegenBezug?: string | null;
 }) {
   if (!view && !guard && !(variant === 'zeile' && erzeuger)) return null;
   if (variant === 'zeile') {
-    return <Steuerzeile view={view} guard={guard} spalten={spalten} isPhone={isPhone} onOpenSub={onOpenSub} erzeuger={erzeuger} />;
+    return <Steuerzeile view={view} guard={guard} spalten={spalten} isPhone={isPhone} onOpenSub={onOpenSub} erzeuger={erzeuger} anliegenBezug={anliegenBezug} />;
   }
   return (
     <section className="vp-section" aria-label="Steuerung">
@@ -126,6 +136,7 @@ export function ControlStrip({
           <div className="vp-control-strip">
             <span className={`vp-control-dot tone-${view.tone}`} aria-hidden="true" />
             <p className="vp-control-sentence">{view.sentence}</p>
+            {anliegenBezug && wartetAufFreigabe(view) && <AnliegenKnopf art="wechselrichter-steuern" bezug={anliegenBezug} />}
             {view.agoNote && <span className="vp-note vp-control-ago">{view.agoNote}</span>}
           </div>
         )}
@@ -180,6 +191,7 @@ function Steuerzeile({
   isPhone,
   onOpenSub,
   erzeuger,
+  anliegenBezug,
 }: {
   view: ControlStripView | null;
   guard: ExportGuardView | null;
@@ -187,6 +199,7 @@ function Steuerzeile({
   isPhone: boolean;
   onOpenSub?: (sub: AnlagenSub) => void;
   erzeuger: ErzeugerZeile | null;
+  anliegenBezug: string | null;
 }) {
   const [offen, setOffen] = useState(false);
   // Einmal geöffnet, bleibt das Blatt montiert - so schließt es mit seiner Bewegung statt zu verschwinden.
@@ -259,6 +272,7 @@ function Steuerzeile({
             grenze={grenze}
             onGrenzeAendern={() => { setOffen(false); setRegler(true); }}
             onWeiter={onOpenSub ? weiter : undefined}
+            anliegenBezug={wartetAufFreigabe(view) ? anliegenBezug : null}
           />
         </Suspense>
       )}

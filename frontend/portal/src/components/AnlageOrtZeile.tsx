@@ -5,6 +5,7 @@ import type { AnlageOrtErgebnis, AnlageOrtUmzugErgebnis, StandortAmStichtag, Sta
 import { UEMS_STANDORT } from '../glossar';
 import { mehrereStandorte, ortZeileText } from '../anlageOrtBerichtigen';
 import { AnlageOrtBlatt } from './AnlageOrtBlatt';
+import { AnliegenKnopf } from './AnliegenKnopf';
 import { LocationMap } from './LocationMap';
 import './AnlageOrtZeile.css';
 
@@ -68,7 +69,7 @@ export function AnlageOrtZeile({
             <b>{UEMS_STANDORT}</b>{' '}
             <span className="vp-einst-wert">{text}</span>
           </span>
-          <span />
+          <AnliegenKnopf art="anschrift-aendern" bezug={siteId} label="Änderung anfragen" />
         </div>
       ) : (
         <button

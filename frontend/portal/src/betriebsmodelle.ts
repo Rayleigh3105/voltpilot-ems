@@ -182,6 +182,9 @@ export function betriebsmodellKarten(
   const byKind = new Map(modes.map((m) => [String(m.kind), m] as const));
   return (profiles ?? [])
     .filter((p) => imRegal(p.id))
+    // Ein Modell, das nur VoltPilot einrichten kann, bietet der Kunde sich nicht selbst an: bleibt es ungenutzt,
+    // verschwindet die Karte, statt „Wir tragen ihn für Sie ein" ohne Weg dahin zu zeigen.
+    .filter((p) => p.active || !ampel(p).some((z) => !z.met && z.durchVoltpilot != null))
     .map((p) => {
       const zeilen = ampel(p);
       const fehlendeHardware = zeilen.filter((z) => !z.met && z.art === 'hardware')

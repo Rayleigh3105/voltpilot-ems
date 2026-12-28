@@ -10,6 +10,7 @@
  * die Bühne (E2E, gemockte Antworten) beweist trotzdem jeden Bildschirm.
  */
 import { useEffect, useState } from 'react';
+import { AnliegenKnopf } from '../components/AnliegenKnopf';
 import { Button } from '../../designsystem/components/core/Button';
 import { Card } from '../../designsystem/components/core/Card';
 import { Icon, type IconName } from '../../designsystem/components/core/Icon';
@@ -178,6 +179,9 @@ function EinrichtenModal({ site, status, onClose, onFertig }: {
   const schonGewaehlt = status.aktuell != null;
   const [schritt, setSchritt] = useState<Schritt>(schonGewaehlt ? 'vertragsfrage' : 'waehlen');
   const [partner, setPartner] = useState<string>(status.aktuell?.partner ?? status.katalog[0]?.partner ?? '');
+  // „Ein anderer“: der Wunsch wird als Anliegen gespeichert (VOE-165), nicht eingerichtet.
+  const [andere, setAndere] = useState(false);
+  const [andererName, setAndererName] = useState('');
   const [einVerstanden, setEinVerstanden] = useState(false);
   const [busy, setBusy] = useState(false);
   const [fehler, setFehler] = useState<string | null>(null);
@@ -246,9 +250,9 @@ function EinrichtenModal({ site, status, onClose, onFertig }: {
           <ul className="vp-dv-partnerliste">
             {status.katalog.map((p) => (
               <li key={p.partner}>
-                <label className={`vp-dv-partnerzeile${partner === p.partner ? ' is-gewaehlt' : ''}`}>
-                  <input type="radio" name="partner" checked={partner === p.partner}
-                    onChange={() => setPartner(p.partner)} />
+                <label className={`vp-dv-partnerzeile${!andere && partner === p.partner ? ' is-gewaehlt' : ''}`}>
+                  <input type="radio" name="partner" checked={!andere && partner === p.partner}
+                    onChange={() => { setAndere(false); setPartner(p.partner); }} />
                   <span className="vp-dv-partnerkuerzel" aria-hidden="true">{p.partner.slice(0, 2).toUpperCase()}</span>
                   <span className="vp-dv-partnertext">
                     <b>{p.name}</b>
@@ -258,23 +262,33 @@ function EinrichtenModal({ site, status, onClose, onFertig }: {
               </li>
             ))}
             <li>
-              <label className="vp-dv-partnerzeile is-weiterer">
-                <input type="radio" name="partner" checked={false} readOnly
-                  onClick={() => setFehler('Diesen Direktvermarkter richten wir noch nicht automatisch ein. '
-                      + 'Wir merken uns Ihren Wunsch.')} />
+              <label className={`vp-dv-partnerzeile is-weiterer${andere ? ' is-gewaehlt' : ''}`}>
+                <input type="radio" name="partner" checked={andere} onChange={() => setAndere(true)} />
                 <span className="vp-dv-partnerkuerzel is-weiterer" aria-hidden="true">+</span>
                 <span className="vp-dv-partnertext">
                   <b>Ein anderer</b>
                   <small>Sagen Sie uns, welcher.</small>
                 </span>
               </label>
+              {andere && (
+                <div className="vp-dv-andere">
+                  <label htmlFor="dv-anderer-name">Name des Direktvermarkters</label>
+                  <input id="dv-anderer-name" type="text" maxLength={200} value={andererName} autoComplete="off"
+                    onChange={(e) => setAndererName(e.target.value)} />
+                  <p className="vp-note">Diesen Direktvermarkter richten wir nicht automatisch ein. Wir melden uns bei Ihnen.</p>
+                  <AnliegenKnopf art="direktvermarkter" bezug={site.id} notiz={andererName.trim()}
+                    gesperrt={andererName.trim() === ''} />
+                </div>
+              )}
             </li>
             {status.katalog.length === 0 && <li className="vp-dv-hinweis">Noch kein Direktvermarkter hinterlegt.</li>}
           </ul>
           {fehler && <p className="vp-alert vp-alert-info">{fehler}</p>}
-          <Button onClick={() => void waehlen()} disabled={busy} fullWidth>
-            {busy ? 'Einen Moment …' : `Weiter mit ${gewaehlt?.partner ?? 'Direktvermarkter'}`}
-          </Button>
+          {!andere && (
+            <Button onClick={() => void waehlen()} disabled={busy} fullWidth>
+              {busy ? 'Einen Moment …' : `Weiter mit ${gewaehlt?.partner ?? 'Direktvermarkter'}`}
+            </Button>
+          )}
         </div>
       )}
       {schritt === 'vertragsfrage' && (

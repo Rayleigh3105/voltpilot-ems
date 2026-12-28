@@ -169,7 +169,7 @@ describe('betriebsmodellKarten', () => {
   it('ist NICHT möglich, sobald HARDWARE fehlt - eine Einstellung reicht dafür nicht', () => {
     const [hardware, einstellung] = betriebsmodellKarten([
       profile({
-        id: 'atypische-netznutzung',
+        id: 'lastspitzenkappung',
         requirements: [{ label: 'Leistungsmessung', met: false, art: 'hardware' }],
       }),
       profile({
@@ -231,24 +231,38 @@ describe('betriebsmodellZone', () => {
     const zone = betriebsmodellZone([
       gruppe('lastspitzenkappung', true),
       profile({
-        id: 'atypische-netznutzung',
+        id: 'marktvermarktung',
         active: true,
         requirements: [{ label: 'Leistungsmessung', met: false, art: 'hardware' }],
       }),
     ], MODES, null, NOW);
-    expect(zone.nichtMoeglich.map((k) => k.id)).toEqual(['atypische-netznutzung']);
+    expect(zone.nichtMoeglich.map((k) => k.id)).toEqual(['marktvermarktung']);
     expect(zone.altbestand).toHaveLength(2);
   });
 
   it('klappt weg, was diese Anlage nicht kann - und behält es im Blick', () => {
     const zone = betriebsmodellZone([
       profile({
-        id: 'atypische-netznutzung',
+        id: 'lastspitzenkappung',
         requirements: [{ label: 'Leistungsmessung', met: false, art: 'hardware' }],
       }),
     ], MODES, null, NOW);
     expect(zone.radio).toEqual([]);
-    expect(zone.nichtMoeglich.map((k) => k.id)).toEqual(['atypische-netznutzung']);
+    expect(zone.nichtMoeglich.map((k) => k.id)).toEqual(['lastspitzenkappung']);
+  });
+
+  it('⚠ ein Modell, das nur VoltPilot einrichten kann, bekommt keine Karte - außer es läuft schon', () => {
+    const nurVoltpilot = [{ label: 'Leistungspreis', met: false, art: 'einstellung' as const, behebung: { ziel: 'voltpilot' as const, label: 'Wir tragen ihn für Sie ein' } }];
+    const aus = betriebsmodellZone([profile({ id: 'lastspitzenkappung', requirements: nurVoltpilot })], MODES, null, NOW);
+    expect([...aus.radio, ...aus.eigene, ...aus.nichtMoeglich]).toEqual([]);
+    const an = betriebsmodellZone([profile({ id: 'lastspitzenkappung', active: true, requirements: nurVoltpilot })], MODES, null, NOW);
+    expect(an.aktiv?.id).toBe('lastspitzenkappung');
+  });
+
+  it('⚠ die atypische Netznutzung gibt es für Kunden nicht - auch nicht als laufende Karte', () => {
+    const zone = betriebsmodellZone([profile({ id: 'atypische-netznutzung', active: true })], MODES, null, NOW);
+    expect(zone.altbestand).toEqual([]);
+    expect([...zone.radio, ...zone.eigene, ...zone.nichtMoeglich]).toEqual([]);
   });
 
   it('ohne Antwort (älteres Backend) ist die Zone leer - nie erfunden', () => {
@@ -275,8 +289,8 @@ describe('Copy der Zone', () => {
     expect(nichtMoeglichTitel(2)).toBe('Nicht möglich auf dieser Anlage: 2 Betriebsmodelle');
     const [karte] = betriebsmodellZone([
       profile({
-        id: 'atypische-netznutzung',
-        label: 'Atypische Netznutzung',
+        id: 'lastspitzenkappung',
+        label: 'Lastspitzenkappung',
         requirements: [
           { label: 'Leistungsmessung', met: false, art: 'hardware' },
           { label: 'Speicher', met: false, art: 'hardware' },
@@ -284,7 +298,7 @@ describe('Copy der Zone', () => {
       }),
     ], MODES, null, NOW).nichtMoeglich;
     expect(nichtMoeglichGrund(karte))
-      .toBe('Atypische Netznutzung — dafür fehlt Leistungsmessung und Speicher.');
+      .toBe('Lastspitzenkappung — dafür fehlt Leistungsmessung und Speicher.');
   });
 
   it('⚠ der Altbestands-Satz FORDERT eine Wahl - er nimmt sie nicht vorweg', () => {

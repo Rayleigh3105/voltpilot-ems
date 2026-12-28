@@ -6,7 +6,6 @@ import { Modal } from '../../designsystem/components/shell/Modal';
 import { ApiError } from '../api';
 import { api } from '../apiVoll';
 import { entitiesApi } from '../entitiesApi';
-import { ADOPT_FORBIDDEN_MSG } from '../setupPath';
 import {
   berichtsBelegAus,
   type BerichtsBeleg,
@@ -168,7 +167,7 @@ export function gefahrMenueLabel(zustand: GefahrenzoneZustand | null | undefined
 /** 401/403/404 = die Kundenroute fehlt (älteres Backend) → ehrlicher Hinweis. */
 function fehlerText(e: unknown): string {
   const status = e instanceof ApiError ? e.status : 0;
-  if (status === 401 || status === 403) return ADOPT_FORBIDDEN_MSG;
+  if (status === 401 || status === 403) return 'Das Entfernen ist mit Ihrer Rolle nicht möglich. Wer Ihr Konto verwaltet, kann es für Sie tun.';
   return e instanceof ApiError && e.message
     ? e.message
     : 'Das ließ sich gerade nicht entfernen. Bitte versuchen Sie es erneut.';

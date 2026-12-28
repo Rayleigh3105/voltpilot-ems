@@ -28,6 +28,7 @@
  * React-Imports, kein Netzwerk.
  */
 import rawCatalog from './anwendungen/catalog.json';
+import { ANWENDUNG_ZUORDNUNG } from './modulKatalog';
 
 // ---------------------------------------------------------------------------
 // Vokabular
@@ -206,7 +207,8 @@ export const AUSSERHALB_REGAL: AnwendungDef[] = ANWENDUNGEN.filter(
  */
 export function imRegal(id: string | null | undefined): boolean {
   const def = anwendung(id);
-  return def != null && def.sichtbar && def.regal;
+  // Was der Katalog „nicht-angeboten" nennt, gibt es für Kunden nicht: keine Karte, die in einer Sackgasse endet.
+  return def != null && def.sichtbar && def.regal && ANWENDUNG_ZUORDNUNG[def.id] !== 'nicht-angeboten';
 }
 
 /** Die Anwendung mit dieser Id, oder null (ein neuerer Server, ältere Kopie). */

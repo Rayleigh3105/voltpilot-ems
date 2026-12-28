@@ -565,6 +565,14 @@ describe('anlageBereiche - Bereich 2 folgt der Ausstattung (Konzept Anlagenarten
   it('Haushalt ohne PV: „Prognose“ bleibt (Verbrauch), aber ohne Sonne', () => {
     expect(zweiter(mit(ohneSpeicher, ['wallbox', 'waermepumpe']))).toMatchObject({ key: 'prognose', icon: 'chart' });
   });
+  it('eine reine Messanlage (nur Verbrauch) hat keine Steuerung - ein Haushalt mit Wallbox oder BHKW behält sie', () => {
+    expect(keys(anlageBereiche(mit(ohneSpeicher, ['nur_verbrauch'])))).not.toContain('steuerung');
+    for (const arten of [['wallbox'], ['bhkw'], ['solar', 'batteriespeicher']] as AusstattungArtId[][]) {
+      expect(keys(anlageBereiche(mit(ohneSpeicher, arten)))).toContain('steuerung');
+    }
+    // Unbekannt heißt wie vorher.
+    expect(keys(anlageBereiche(mit(ohneSpeicher, null)))).toContain('steuerung');
+  });
   it('mit Speicher bleibt der Fahrplan - auch an einem BHKW', () => {
     expect(keys(anlageBereiche(mit(MARKT, ['bhkw', 'batteriespeicher'])))).toEqual(FUENF);
   });

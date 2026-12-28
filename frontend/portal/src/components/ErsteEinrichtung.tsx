@@ -11,6 +11,7 @@ import {
   pushUnterstuetzt,
 } from '../push';
 import { useIsPhone } from '../useIsPhone';
+import { usePushEingerichtet } from '../usePushEingerichtet';
 import './ErsteEinrichtung.css';
 
 /** Der Stand der ersten Einrichtung (Kunden-Alarmierung P3, KA-6 A): welche Wege es gibt. */
@@ -107,6 +108,7 @@ export function ErsteEinrichtung({
 
   const email = stand.email;
   const iosOhneApp = istIosOhneInstallierteApp();
+  const pushEingerichtet = usePushEingerichtet();
   const pushGeht = pushUnterstuetzt();
 
   return (
@@ -150,7 +152,7 @@ export function ErsteEinrichtung({
         </div>
       )}
 
-      {!abo && !iosOhneApp && pushGeht && (
+      {!abo && !iosOhneApp && pushGeht && pushEingerichtet === true && (
         <Button variant="primary" fullWidth disabled={busy} onClick={() => void einschalten()} data-testid="erste-einrichtung-push">
           Push auf {geraetWort} einschalten
         </Button>

@@ -9,8 +9,8 @@
  * Bausteine, die der Baukasten heute ausdrücken kann: Börsenpreis,
  * Sonnen-Überschuss (Einspeisung am Netzanschluss), Ladestand des Speichers,
  * Uhrzeit. Die übrigen des Konzepts (günstigste Stunden, Außentemperatur,
- * anderes Gerät, Auto angesteckt) stehen mit „kommt noch“ da und sind nicht
- * wählbar - ein Baustein, der nichts bewirken kann, wird nicht angeboten.
+ * anderes Gerät, Auto angesteckt) sind als `nichtGebaut` markiert und stehen in keiner Auswahl - ein
+ * Baustein, der nichts bewirken kann, wird nicht angeboten, auch nicht als graue Zeile.
  *
  * Rein und getestet (`regeln.test.ts`).
  */
@@ -58,6 +58,8 @@ export interface VarDef {
   def: number | [number, number];
   /** `null` = wählbar; sonst der Grund, warum nicht. */
   gesperrt: string | null;
+  /** Der Baustein ist noch nicht gebaut: er erscheint in keiner Auswahl, auch nicht gesperrt. */
+  nichtGebaut?: true;
 }
 
 export interface Bezug {
@@ -73,7 +75,7 @@ export interface Bezug {
   preisFeed: PriceBoxFeed | null;
 }
 
-const KOMMT = 'kommt noch';
+const NICHT_GEBAUT = 'nicht gebaut';
 
 /**
  * Warum der Preis-Baustein gesperrt ist (`null` = wählbar): der Grund der
@@ -90,7 +92,7 @@ export function preisGesperrt(feed: PriceBoxFeed | null): string | null {
     // die das noch nicht meldet.
     case 'edge_light':
     case 'edge_industrie': return 'Box braucht ein Update';
-    default: return KOMMT;
+    default: return 'zurzeit nicht verfügbar';
   }
 }
 
@@ -100,13 +102,13 @@ export function vars(b: Bezug): Record<VarId, VarDef> {
     // genau dort, wo die Box den Börsenpreis gespeist bekommt und Regeln
     // ausführen kann - sonst gesperrt, mit dem Grund im Klartext.
     preis: { kat: 'Preis', label: 'Börsenpreis', icon: 'euro', einheit: 'ct/kWh', ops: ['unter', 'ueber'], min: -5, max: 40, schritt: 0.5, def: 10, gesperrt: preisGesperrt(b.preisFeed) },
-    rang: { kat: 'Preis', label: 'Günstigste Stunden', icon: 'trend', einheit: 'Std', ops: ['unter'], min: 1, max: 8, schritt: 1, def: 3, gesperrt: KOMMT },
+    rang: { kat: 'Preis', label: 'Günstigste Stunden', icon: 'trend', einheit: 'Std', ops: ['unter'], min: 1, max: 8, schritt: 1, def: 3, gesperrt: NICHT_GEBAUT, nichtGebaut: true },
     sonne: { kat: 'Sonne', label: 'Sonnen-Überschuss', icon: 'sun', einheit: 'kW', ops: ['ueber', 'unter'], min: 0.5, max: 30, schritt: 0.5, def: 2, gesperrt: b.netzId ? null : 'kein Netzanschluss-Zähler' },
     soc: { kat: 'Speicher', label: 'Ladestand Speicher', icon: 'battery', einheit: '%', ops: ['unter', 'ueber'], min: 5, max: 100, schritt: 5, def: 90, gesperrt: b.speicherId ? null : 'kein Speicher' },
-    temp: { kat: 'Wetter', label: 'Außentemperatur', icon: 'thermo', einheit: '°C', ops: ['ueber', 'unter'], min: -10, max: 35, schritt: 1, def: 24, gesperrt: KOMMT },
+    temp: { kat: 'Wetter', label: 'Außentemperatur', icon: 'thermo', einheit: '°C', ops: ['ueber', 'unter'], min: -10, max: 35, schritt: 1, def: 24, gesperrt: NICHT_GEBAUT, nichtGebaut: true },
     zeit: { kat: 'Zeit', label: 'Uhrzeit', icon: 'clock', ops: ['zwischen'], def: [88, 24], gesperrt: null },
-    geraet: { kat: 'Geräte', label: 'Anderes Gerät', icon: 'link', ops: ['ueber'], def: 0, gesperrt: KOMMT },
-    auto: { kat: 'Geräte', label: 'Auto angesteckt', icon: 'car', ops: ['ueber'], def: 0, gesperrt: KOMMT },
+    geraet: { kat: 'Geräte', label: 'Anderes Gerät', icon: 'link', ops: ['ueber'], def: 0, gesperrt: NICHT_GEBAUT, nichtGebaut: true },
+    auto: { kat: 'Geräte', label: 'Auto angesteckt', icon: 'car', ops: ['ueber'], def: 0, gesperrt: NICHT_GEBAUT, nichtGebaut: true },
   };
 }
 
@@ -465,11 +467,12 @@ export interface RegelKarte {
 /** Der Preis-Hinweis einer Karte (siehe {@link RegelKarte.preisHinweis}). */
 function preisHinweisFuer(f: FlowSummary, guided: GuidedRule | null, bezug: Bezug): RegelKarte['preisHinweis'] {
   if (!guided || !guided.conditions.some((c) => c.kind === 'price')) return null;
-  if (!bezug.preisFeed?.aktiv) {
-    const grund = preisGesperrt(bezug.preisFeed);
+  // Solange die Zuleitung nicht geladen ist, weiß das Portal nichts - dann sagt die Karte auch nichts.
+  if (bezug.preisFeed == null) return null;
+  if (!bezug.preisFeed.aktiv) {
     return {
       art: 'zuleitung_fehlt',
-      text: `wird auf der Box noch nicht ausgeführt${grund && grund !== KOMMT ? ` - ${grund}` : ' - der Preis-Baustein kommt noch'}`,
+      text: `wird auf der Box noch nicht ausgeführt - ${preisGesperrt(bezug.preisFeed)}`,
     };
   }
   if (f.activeVersion != null && f.preisBausteinAktiv === false) {

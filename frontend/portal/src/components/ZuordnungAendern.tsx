@@ -14,6 +14,7 @@ import {
   type ComponentHealth,
   type PlantComponent,
 } from '../komponenten';
+import { AdoptKnopf } from './AnliegenKnopf';
 import { ADOPT_FORBIDDEN_MSG } from '../setupPath';
 
 /**
@@ -177,6 +178,7 @@ export function ZuordnungAendernDialog({
             {error}
           </div>
         )}
+        <AdoptKnopf fehler={error} bezug={siteId} />
       </div>
     </Modal>
   );
@@ -247,6 +249,7 @@ export function KomponenteLoeschenDialog({
             {error}
           </div>
         )}
+        <AdoptKnopf fehler={error} bezug={siteId} />
       </div>
     </Modal>
   );

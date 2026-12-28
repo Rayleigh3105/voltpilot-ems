@@ -38,7 +38,7 @@ import { buildGuidedFlow } from '../flows/guidedBuilder';
 import { replaceCurrentNavigation } from '../navigationBlocker';
 import { LIST_POLL_MS } from '../pollCadence';
 import { useIsPhone } from '../useIsPhone';
-import { useRollen } from '../rollen';
+import { showTechnicalLayer, useRollen } from '../rollen';
 import type { SteuerartWunsch } from '../steuerartDialog';
 import { Blatt } from './Blatt';
 import { LogikBlatt } from './LogikBlatt';
@@ -150,7 +150,13 @@ export function SteuerungSeite({ site, reiter, tabs, onOpenSub, devices, ausstat
     return out;
   }, [daten.editorEntities, bild.geraete]);
   const ziele = useMemo(() => regelZiele(bild.geraete.filter((g) => !g.ohneAuftrag || g.schreibbar), daten.editorEntities), [bild.geraete, daten.editorEntities]);
-  const karten = useMemo(() => regelKarten(daten.flows, bezug, namen), [daten.flows, bezug, namen]);
+  const alleKarten = useMemo(() => regelKarten(daten.flows, bezug, namen), [daten.flows, bezug, namen]);
+  // Eine Regel, die nur der freie Editor ausdrücken kann (kein geführter Satz), ändert der Kunde nicht: sie steht
+  // nur im Technik-Blick. Sie läuft weiter und zählt (`alleKarten`), nur die Liste führt keine Karte in die Sackgasse.
+  const karten = useMemo(
+    () => (showTechnicalLayer(site.id) ? alleKarten : alleKarten.filter((k) => k.satz != null)),
+    [alleKarten, site.id],
+  );
   // Ohne ein Gerät, das eine Regel schalten kann, und ohne bestehende Regel fällt der Reiter „Regeln“
   // weg (samt den Einstiegen „Auch wenn …“ und „Regel aus Vorlage“); erst wenn alles geladen ist.
   const mitRegeln = regelnReiterSichtbar({
@@ -429,7 +435,6 @@ export function SteuerungSeite({ site, reiter, tabs, onOpenSub, devices, ausstat
       setReoStart(id);
     },
     anlage: () => onOpenSub('modell'),
-    einstellungen: () => onOpenSub('technik'),
   };
 
   const reihenfolge = async (ids: string[]) => {
@@ -571,7 +576,7 @@ export function SteuerungSeite({ site, reiter, tabs, onOpenSub, devices, ausstat
   const zahlen: Record<string, number> = {
     steuerung: bild.geraete.filter((g) => g.an === true).length,
     laden: bild.ladepunkte.filter((g) => g.ladepunkt?.angesteckt).length,
-    regeln: karten.filter((x) => x.an).length,
+    regeln: alleKarten.filter((x) => x.an).length,
   };
 
   let inhalt: React.ReactNode;
@@ -647,7 +652,7 @@ export function SteuerungSeite({ site, reiter, tabs, onOpenSub, devices, ausstat
         steuerweg={(
           <SteuerwegAbschnitt
             siteId={site.id}
-            schluessel={karten.filter((k) => k.an).map((k) => `${k.flowId}:${k.version}`).join(',')}
+            schluessel={alleKarten.filter((k) => k.an).map((k) => `${k.flowId}:${k.version}`).join(',')}
           />
         )}
       />

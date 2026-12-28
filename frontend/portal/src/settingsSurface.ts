@@ -98,7 +98,7 @@ export function authorityOf(setting: ModeSettingDef): RowAuthority {
 }
 
 /** Die Notiz an einer ②-Zeile: was sie ist und wie man sie ändern lässt. */
-export const VOLTPILOT_ROW_NOTE = 'Von VoltPilot eingerichtet · Änderung? Sprechen Sie uns an.';
+export const VOLTPILOT_ROW_NOTE = 'Von VoltPilot eingerichtet und für Ihre Anlage hinterlegt.';
 
 /** Der Einleitungssatz über dem Schutz-Streifen (③) am Seitenfuß. */
 export const PROTECTION_SETTINGS_INTRO = 'Läuft immer mit, ganz ohne Einstellung:';
@@ -152,9 +152,11 @@ export interface VoltpilotSite {
  */
 export function hasVoltpilotValue(site: VoltpilotSite, id: ModeSettingId): boolean {
   switch (id) {
+    // Leistungspreis und Abrechnungsperiode kann der Kunde weder ändern noch hat die Zeile einen Weg dorthin:
+    // eine gesperrte Zeile ist eine Sackgasse, also steht sie nicht auf der Seite.
     case 'leistungspreis':
     case 'abrechnung-leistung':
-      return site.leistungspreisEurKw != null;
+      return false;
     case 'lastspitzen-reserve':
       return site.peakReserveSocPct != null;
     default:

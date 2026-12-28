@@ -92,6 +92,7 @@ public class AdminController {
     private final AdminAnfrageKennungen anfrageKennungen;
     private final AnfrageKennungen fingerabdrucke;
     private final ModulBuchungService module;
+    private final com.voltpilot.api.anliegen.AnliegenService anliegen;
 
     public AdminController(TenantRepository tenants, AdminSiteRepository sites,
             AdminProvisionedDeviceRepository provisionedDevices,
@@ -99,11 +100,12 @@ public class AdminController {
             BenutzerService benutzer,
             AdminBenutzerService adminBenutzer, KundenbereichLoeschService loeschService, ObjectMapper json,
             AdminAnfrageKennungen anfrageKennungen, AnfrageKennungen fingerabdrucke,
-            ModulBuchungService module) {
+            ModulBuchungService module, com.voltpilot.api.anliegen.AnliegenService anliegen) {
         this.tenants = tenants;
         this.sites = sites;
         this.provisionedDevices = provisionedDevices;
         this.enrollments = enrollments;
+        this.anliegen = anliegen;
         this.keycloak = keycloak;
         this.benutzer = benutzer;
         this.adminBenutzer = adminBenutzer;
@@ -171,6 +173,20 @@ public class AdminController {
     public ModulBuchungService.Stand modulAnfrageAblehnen(@PathVariable UUID tenantId, @PathVariable String modul,
             @AuthenticationPrincipal Jwt caller) {
         return module.ablehnen(tenantId, modul, ModulAkteur.name(caller));
+    }
+
+    // ---- Anliegen aus dem Portal (VOE-165) -------------------------------------------------
+
+    @GetMapping("/tenants/{tenantId}/anliegen")
+    public java.util.List<com.voltpilot.api.anliegen.AnliegenRepository.Anliegen> anliegenDesKunden(
+            @PathVariable UUID tenantId) {
+        return anliegen.liste(tenantId);
+    }
+
+    @PostMapping("/tenants/{tenantId}/anliegen/{anliegenId}/erledigen")
+    public java.util.List<com.voltpilot.api.anliegen.AnliegenRepository.Anliegen> anliegenErledigen(
+            @PathVariable UUID tenantId, @PathVariable UUID anliegenId, @AuthenticationPrincipal Jwt caller) {
+        return anliegen.erledigen(tenantId, anliegenId, ModulAkteur.name(caller));
     }
 
     public record ModulBuchenRequest(@jakarta.validation.constraints.NotBlank String modul) {

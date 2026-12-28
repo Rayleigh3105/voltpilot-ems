@@ -142,7 +142,6 @@ export const BETRIEBSMODELLE = [
   { id: 'speicher-fahrplan', label: 'Speicher-Fahrplan', text: 'Erzeugung und Verbrauch vorausschauend ausgleichen.' },
   { id: 'peak', label: 'Lastspitzenkappung', text: 'Lastspitzen innerhalb Ihrer Anschlussgrenze begrenzen.' },
   { id: 'arbitrage', label: 'Marktoptimierung', text: 'Günstige Stunden nutzen. Die Wahl schaltet noch nichts ein.' },
-  { id: 'atypisch', label: 'Atypische Netznutzung', text: 'Die vereinbarten Hochlastzeitfenster berücksichtigen.' },
 ] as const;
 
 export function hatSpeicher(entities: readonly SiteEntity[]): boolean {

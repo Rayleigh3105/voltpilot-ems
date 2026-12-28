@@ -1,3 +1,4 @@
+import { AnliegenKnopf } from './AnliegenKnopf';
 import type { ReactNode } from 'react';
 import { Icon } from '../../designsystem/components/core/Icon';
 import { Modal } from '../../designsystem/components/shell/Modal';
@@ -29,6 +30,7 @@ export function SteuerWarum({
   grenze = null,
   onGrenzeAendern,
   onWeiter,
+  anliegenBezug = null,
 }: {
   offen: boolean;
   isPhone: boolean;
@@ -44,6 +46,8 @@ export function SteuerWarum({
   grenze?: ErzeugerGrenze | null;
   onGrenzeAendern?: () => void;
   onWeiter?: (sub: AnlagenSub) => void;
+  /** Die Anlage, wenn die Steuerung noch auf VoltPilots Freigabe wartet: dann steht hier „Interesse melden“. */
+  anliegenBezug?: string | null;
 }) {
   return (
     <SteuerBlatt offen={offen} isPhone={isPhone} onClose={onClose}>
@@ -57,7 +61,7 @@ export function SteuerWarum({
           onWeiter={onWeiter}
         />
       ) : (
-        <SteuerDetails view={view} guard={guard} spalten={spalten} programmstand={programmstand} onWeiter={onWeiter} />
+        <SteuerDetails view={view} guard={guard} spalten={spalten} programmstand={programmstand} onWeiter={onWeiter} anliegenBezug={anliegenBezug} />
       )}
     </SteuerBlatt>
   );
@@ -190,12 +194,14 @@ function SteuerDetails({
   spalten,
   programmstand,
   onWeiter,
+  anliegenBezug = null,
 }: {
   view: ControlStripView | null;
   guard: ExportGuardView | null;
   spalten: SteuerSpalte[] | null;
   programmstand: Programmstand | null;
   onWeiter?: (sub: AnlagenSub) => void;
+  anliegenBezug?: string | null;
 }) {
   const programm = programmstandGrund(programmstand);
   const gruende: [string, string][] = [
@@ -233,6 +239,7 @@ function SteuerDetails({
           )}
         </ul>
       )}
+      {anliegenBezug && <AnliegenKnopf art="wechselrichter-steuern" bezug={anliegenBezug} />}
       {gruende.length > 0 && (
         <>
           <p className="vp-steuer-abschnitt">Warum</p>

@@ -126,7 +126,7 @@ import {
 } from '../eigeneAuswertung';
 import { EigenerBaustein } from '../components/EigeneAuswertung';
 import { useAnlageSurface } from '../useAnlageSurface';
-import { autarkieSatz } from '../ausstattungFlaechen';
+import { autarkieSatz, nurMessen } from '../ausstattungFlaechen';
 import { anzeige as direktvermarktungAnzeige, verbindungsbild as direktvermarktungBild, type DirektvermarktungStatus } from '../direktvermarktung';
 import { DIREKTVERMARKTUNG } from '../glossarEinstieg';
 import { useTaktZustand } from '../gleicheAntwort';
@@ -747,6 +747,12 @@ function AnlagenSubPage({
   const ladeEntschieden = betriebsart === 'betreiber' || betriebsart === 'endkunde' || ladepunktAnzahl != null;
   const ladevorgaengeUmleiten =
     sub === 'ladevorgaenge' && ladeEntschieden && ladeSicht(betriebsart, ladepunktAnzahl) === 'privatkunde';
+  // Ein Lesezeichen auf `prognosemodelle` (VoltPilot-interne Modellqualität) zeigt Kunden nichts: es landet auf der Prognose.
+  const prognosemodelleUmleiten = sub === 'prognosemodelle' && !technischeSicht;
+  useEffect(() => {
+    if (!prognosemodelleUmleiten) return;
+    window.location.replace(hashForRoute(anlageRoute(site.id, 'prognose')));
+  }, [prognosemodelleUmleiten, site.id]);
   useEffect(() => {
     if (!ladevorgaengeUmleiten) return;
     window.location.replace(hashForRoute(anlageRoute(site.id, 'laden')));
@@ -963,7 +969,14 @@ function AnlagenSubPage({
           />
         )}
         {sub === 'logik' && <LogikSection site={site} onOpenSub={onOpenSub} />}
-        {STEUERUNG_SUBS.has(sub) && (
+        {STEUERUNG_SUBS.has(sub) && nurMessen(surface?.ausstattung) && (
+          <p className="vp-muted" data-testid="nur-messen-hinweis">
+            Diese Anlage misst nur - es gibt hier nichts zu steuern. Ihren Verlauf finden Sie unter{' '}
+            <a href={hashForRoute(anlageRoute(site.id, 'messwerte'))}>Verlauf</a>; was sich zubuchen lässt, steht unter{' '}
+            <a href="#/einstellungen">Ihr Paket in den Einstellungen</a>.
+          </p>
+        )}
+        {STEUERUNG_SUBS.has(sub) && !nurMessen(surface?.ausstattung) && (
           <SteuerungSection
             site={site}
             ausstattung={surface?.ausstattung ?? null}
@@ -2739,6 +2752,7 @@ export function AnlageSeite({
                 isPhone={isPhone}
                 onOpenSub={erzZeile && !erzeugerSteuern ? undefined : onOpenSub}
                 erzeuger={erzZeile}
+                anliegenBezug={site.id}
               />
             ) : null
           }

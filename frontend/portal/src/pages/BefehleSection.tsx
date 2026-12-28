@@ -149,7 +149,7 @@ export function BefehleSection({
 
       {/* „Gerade jetzt" + „Grenzen & Wächter" - beide aus den BESTEHENDEN
           Ableitungen, damit hier keine zweite Wahrheit entsteht. */}
-      <ControlStrip view={live} guard={guard} />
+      <ControlStrip view={live} guard={guard} anliegenBezug={site.id} />
 
       <Card padding="lg" radius="lg">
         <div className="vp-befehle-head">

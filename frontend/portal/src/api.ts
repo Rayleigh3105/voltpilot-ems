@@ -9124,7 +9124,7 @@ async function requestUncoalesced<T>(path: string, init: RequestInit = {}): Prom
     // not exist (G6). The gate itself is untouched; only the copy is honest.
     let message =
       res.status === 403
-        ? 'Dafür ist Ihr Konto nicht freigeschaltet. VoltPilot richtet das für Sie ein.'
+        ? 'Dafür fehlt Ihrem Konto das Recht. Wer Ihr Konto verwaltet, kann es Ihnen geben.'
         : 'Der Server ist zurzeit nicht erreichbar. Bitte versuchen Sie es erneut.';
     let errorBody: unknown;
     try {

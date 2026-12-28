@@ -1,4 +1,5 @@
 import { Recht } from './Recht';
+import { AnliegenKnopf } from './AnliegenKnopf';
 import { useEffect, useId, useRef, useState } from 'react';
 import { Button } from '../../designsystem/components/core/Button';
 import { Modal } from '../../designsystem/components/shell/Modal';
@@ -131,9 +132,10 @@ export function AnlageOrtBlatt({
     return (
       <Modal open onClose={onClose} title={ORT_BLATT_TITEL} footer={<Button variant="ghost" onClick={onClose}>Schließen</Button>}>
         <p>
-          Für diesen Standort fehlt noch eine vollständige Adresse mit Punkt auf der Karte. Bitte wenden Sie sich an
-          den Support.
+          Für diesen Standort fehlt noch eine vollständige Adresse mit Punkt auf der Karte. Wir tragen
+          sie für Sie nach.
         </p>
+        <AnliegenKnopf art="anschrift-aendern" bezug={siteId} label="Anschrift anfragen" />
       </Modal>
     );
   }

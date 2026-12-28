@@ -18,6 +18,7 @@ import { usePaket } from '../paketKontext';
 import type { TarifArt } from '../api';
 import type { SteuerartWunsch } from '../steuerartDialog';
 import type { ErzeugungWorte } from '../erzeugungsart';
+import { AnliegenKnopf } from '../components/AnliegenKnopf';
 import { haptik } from '../haptik';
 import { preisRolle, type PreisRolle } from '../preisRolle';
 import {
@@ -963,6 +964,7 @@ function OffenZeilen({ bild, oeffne, onAnlage }: { bild: SeitenBild; oeffne: (b:
             <span className="d-name"><b>{g.name}</b></span>
             <span className="d-satz">{g.nichtSchreibbarGrund ?? 'Schalten ist für dieses Gerät noch nicht freigegeben.'}</span>
             <span className="d-satz">{g.typLabel}</span>
+            <AnliegenKnopf art="schalten-freigabe" bezug={g.id} />
             <button type="button" className="tbtn" onClick={() => onAnlage(g)}>
               In der Anlage ansehen
               <Ic n="chevR" s={16} />

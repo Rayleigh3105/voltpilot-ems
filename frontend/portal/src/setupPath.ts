@@ -326,7 +326,7 @@ export function adoptedBridge(input: {
 
 /** Die ehrliche Meldung, wenn das Backend die Übernahme (noch) nicht erlaubt. */
 export const ADOPT_FORBIDDEN_MSG =
-  'Dieses Gerät kann VoltPilot für Sie übernehmen - bitte sprechen Sie uns an. '
+  'Dieses Gerät kann VoltPilot für Sie übernehmen. Melden Sie es an, wir richten es ein. '
   + 'Ihre Anlage bleibt davon unberührt.';
 
 export const ADOPT_FAILED_MSG =

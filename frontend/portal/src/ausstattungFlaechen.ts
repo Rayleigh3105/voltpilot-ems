@@ -34,6 +34,15 @@ export function nurErzeugungOhnePrognose(a: AusstattungStand): boolean {
   return f != null && f.erzeugt && !f.speichert && f.prognosen.length === 0;
 }
 
+/**
+ * Die Anlage misst nur: kein Speicher, kein steuerbarer Verbraucher, kein Erzeuger ohne Sonne (BHKW). Dann gibt es in
+ * der Steuerung nichts zu schalten - der Bereich entfällt, statt leere Karten zu zeigen. Unbekannt: wie vorher.
+ */
+export function nurMessen(a: AusstattungStand): boolean {
+  const f = faehig(a);
+  return f != null && !f.speichert && !f.steuerbareVerbraucher && !f.erzeugtOhneSonne;
+}
+
 /** Das Zeichen des Bereichs „Prognose“: die Sonne nur, wo es Solar gibt (unbekannt: wie vorher). */
 export function prognoseSymbol(a: AusstattungStand): 'sun' | 'chart' {
   const f = faehig(a);

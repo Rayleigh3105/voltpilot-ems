@@ -861,10 +861,10 @@ describe('Steuerung · Steuern & Optimieren (UEMS)', () => {
     await screen.findByTestId('steuern-ruhe');
     const regel = await waitFor(() => document.getElementById('regel-f-1')!);
     // `REGEL` (oben) hat eine Preis-Bedingung und diese Testwelt KEINE
-    // Preis-Zuleitung (Festtarif): die Karte zeigt immer „kommt noch“, auch
+    // Preis-Zuleitung (Festtarif): die Karte zeigt immer „nicht aktiv“, auch
     // angehalten - das ist der fundamentalere Grund, unabhängig vom
     // Fortsetzen. Die `matt`-Klasse (SZ-2 A) bleibt trotzdem.
-    await waitFor(() => expect(regel).toHaveTextContent('kommt noch'));
+    await waitFor(() => expect(regel).toHaveTextContent('nicht aktiv'));
     expect(regel).toHaveTextContent('wird auf der Box noch nicht ausgeführt - kein zeitveränderlicher Tarif');
     expect(regel).toHaveClass('matt');
     unmount();

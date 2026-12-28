@@ -123,7 +123,7 @@ export function LastspitzenSection({ site }: { site: Site }) {
         <EmptyState
           icon="trending-up"
           title="Lastspitzenkappung ist für diese Anlage nicht aktiv"
-          description="Lastspitzenkappung lohnt sich für Gewerbe mit Leistungsmessung: Ihre Batterie kappt die Bezugsspitze Ihres Netzanschlusses und senkt so den Leistungspreis. Einrichtung durch VoltPilot – sprechen Sie uns an."
+          description="Lastspitzenkappung lohnt sich für Gewerbe mit Leistungsmessung: Ihre Batterie kappt die Bezugsspitze Ihres Netzanschlusses und senkt so den Leistungspreis. Ob es für Sie infrage kommt, steht unter Ihr Paket in den Einstellungen."
         />
       </Card>
     );

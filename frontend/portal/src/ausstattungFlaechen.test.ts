@@ -6,6 +6,7 @@ import {
   eigenerStrom,
   ersterGeraetSchritt,
   nurErzeugungOhnePrognose,
+  nurMessen,
   ohnePrognoseArten,
   ohnePrognoseSatz,
   portfolioErsteZahl,
@@ -137,5 +138,15 @@ describe('ausstattungFlaechen · Wind und Wasserkraft ehrlich ohne Prognose (AK-
   });
   it('BHKW mit Speicher erzeugt nicht „nur“: der Bereich bleibt', () => {
     expect(nurErzeugungOhnePrognose(stand(['bhkw', 'batteriespeicher']))).toBe(false);
+  });
+});
+
+describe('ausstattungFlaechen · nurMessen (Steuerung entfällt)', () => {
+  it('nur Verbrauch misst nur; Wallbox, Speicher, BHKW und Unbekannt nicht', () => {
+    expect(nurMessen(stand(['nur_verbrauch']))).toBe(true);
+    expect(nurMessen(stand(['solar']))).toBe(true);
+    for (const a of [OHNE_PV, ENGELHARDT, PV_HAUSHALT, UNBEKANNT, BESTAND_ABGELEITET, null, undefined]) {
+      expect(nurMessen(a)).toBe(false);
+    }
   });
 });

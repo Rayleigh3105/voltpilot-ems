@@ -1,0 +1,26 @@
+.vp-anliegen {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--vp-space-2, 8px);
+  margin-top: var(--vp-space-2, 8px);
+}
+
+.vp-anliegen-stand {
+  flex-wrap: nowrap;
+  align-items: flex-start;
+  gap: 6px;
+  margin: var(--vp-space-2, 8px) 0 0;
+  color: var(--vp-text-gray, #667);
+  font-size: 0.875rem;
+}
+
+.vp-anliegen-fehler {
+  color: var(--vp-danger-ink, #991b1b);
+  font-size: 0.875rem;
+}
+
+.vp-anliegen-stand > svg {
+  flex: none;
+  margin-top: 3px;
+}

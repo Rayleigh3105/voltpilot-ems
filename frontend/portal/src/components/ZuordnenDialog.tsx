@@ -11,6 +11,7 @@ import { entitiesApi } from '../entitiesApi';
 import { deviceName } from '../entityLabel';
 import type { ReconnectCandidate } from '../komponenten';
 import { suggestEntityType, type AdoptableSource } from '../rollen';
+import { AdoptKnopf, AnliegenKnopf } from './AnliegenKnopf';
 import { ADOPT_FORBIDDEN_MSG } from '../setupPath';
 import './ZuordnenDialog.css';
 
@@ -309,9 +310,12 @@ export function ZuordnenDialog({
             )}
           </>
         ) : mode === 'new' ? (
-          <p className="vp-note" style={{ margin: 0 }}>
-            Dieses Gerät kann VoltPilot für Sie einrichten — sprechen Sie uns an.
-          </p>
+          <>
+            <p className="vp-note" style={{ margin: 0 }}>
+              Dieses Gerät kann VoltPilot für Sie einrichten.
+            </p>
+            <AnliegenKnopf art="geraet-uebernehmen" bezug={siteId} label="Einrichtung anfragen" />
+          </>
         ) : null}
 
         {error && (
@@ -319,6 +323,7 @@ export function ZuordnenDialog({
             {error}
           </div>
         )}
+        <AdoptKnopf fehler={error} bezug={siteId} />
       </div>
     </Modal>
   );

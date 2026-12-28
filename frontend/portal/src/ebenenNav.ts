@@ -38,7 +38,7 @@
  * Routen bleiben (`nav.ts` LEGACY-Disziplin): jedes Lesezeichen gilt weiter.
  */
 import type { IconName } from '../designsystem/components/core/Icon';
-import { nurErzeugungOhnePrognose, prognoseSymbol } from './ausstattungFlaechen';
+import { nurErzeugungOhnePrognose, nurMessen, prognoseSymbol } from './ausstattungFlaechen';
 import type { Betriebsart, Funktionen, Kennzahl, StandortAmStichtag, TenantContext } from './api';
 import { NACH_ZIEL, type Paket } from './modulKatalog';
 import {
@@ -546,7 +546,7 @@ export function anlageBereiche(
   const steuerungTabs: BereichTab[] = [{ key: 'steuerung', label: 'Geräte', sub: 'steuerung' }];
   if (hatLade && fl.laden) steuerungTabs.push({ key: 'laden', label: 'Laden', sub: 'laden' });
   if (fl.regeln) steuerungTabs.push({ key: 'regeln', label: 'Regeln', sub: 'regeln' });
-  if (fl.steuerung) {
+  if (fl.steuerung && !nurMessen(surface?.ausstattung)) {
     out.push(
       bereich('steuerung', 'Steuerung', 'zap', 'steuerung', steuerungTabs, badge,
         badge == null ? null : (badgeTitel ?? null)),

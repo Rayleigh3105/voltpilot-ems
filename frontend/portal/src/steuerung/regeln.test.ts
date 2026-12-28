@@ -55,10 +55,12 @@ describe('Satzbaukasten', () => {
     const v = vars(bezug);
     // Ohne Preis-Zuleitung bleibt der Baustein gesperrt - wie jeder andere
     // Baustein, der nichts bewirken kann (vor dem Feed: N2, Weg B).
-    expect(v.preis.gesperrt).toBe('kommt noch');
+    expect(v.preis.gesperrt).toBe('zurzeit nicht verfügbar');
     expect(v.sonne.gesperrt).toBeNull();
     expect(v.soc.gesperrt).toBeNull();
-    expect(v.temp.gesperrt).toBe('kommt noch');
+    // Was es noch nicht gibt, steht in keiner Auswahl - auch nicht als graue Zeile „kommt noch“.
+    expect(Object.entries(v).filter(([, x]) => x.nichtGebaut).map(([k]) => k).sort()).toEqual(['auto', 'geraet', 'rang', 'temp']);
+    expect(Object.values(v).some((x) => x.gesperrt === 'kommt noch')).toBe(false);
     expect(vars({ netzId: null, speicherId: null, preisFeed: null }).sonne.gesperrt).toBe('kein Netzanschluss-Zähler');
   });
 

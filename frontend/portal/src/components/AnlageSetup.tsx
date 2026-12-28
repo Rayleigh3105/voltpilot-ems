@@ -12,6 +12,7 @@ import { kwpText, pvLage } from '../pvLage';
 import { aufbauHash } from '../nav';
 import { entitiesApi } from '../entitiesApi';
 import { adoptableSources } from '../rollen';
+import { AdoptKnopf } from './AnliegenKnopf';
 import {
   ADOPT_FAILED_MSG,
   ADOPT_FORBIDDEN_MSG,
@@ -381,6 +382,7 @@ function GuidedAdoptDrawer({
             {error}
           </div>
         )}
+        <AdoptKnopf fehler={error} bezug={siteId} />
       </div>
     </Modal>
   );

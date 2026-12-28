@@ -68,7 +68,6 @@ export interface Aktionen {
   zuReiter: (sub: 'steuerung' | 'laden' | 'regeln') => void;
   reihenfolgeAendern: (id: string) => void;
   anlage: (g: GeraetBild | null) => void;
-  einstellungen: () => void;
 }
 
 export interface BlattKontext {
@@ -932,8 +931,7 @@ export function SpeicherBlatt({ k }: { k: BlattKontext }) {
       {sp.reservePct != null && (
         <div className="blk">
           <h3>Reserve</h3>
-          <p>Unter {fPct(sp.reservePct)} gibt der Speicher nichts ab. Die Reserve stellen Sie in den Einstellungen der Anlage ein.</p>
-          <button type="button" className="lnk" onClick={() => { k.zu(); a.einstellungen(); }}>Zu den Einstellungen <Ic n="chevR" s={16} /></button>
+          <p>Unter {fPct(sp.reservePct)} gibt der Speicher nichts ab. Diese Grenze ergibt sich aus der Einrichtung Ihrer Anlage.</p>
         </div>
       )}
       {bild.rang.includes(SPEICHER) && (
@@ -1231,7 +1229,6 @@ export function SzeneBlatt({ k, id }: { k: BlattKontext; id: string }) {
         <h3>Wie lange?</h3>
         <div className="chips">
           <button type="button" aria-pressed="true">bis ich sie beende</button>
-          <button type="button" disabled title="Ende als Datum kommt noch">bis Datum … (kommt noch)</button>
         </div>
       </div>
       <div className="warum">

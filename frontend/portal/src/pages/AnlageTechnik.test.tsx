@@ -1122,18 +1122,12 @@ const peakSite: Partial<Site> = {
 };
 
 describe('Einstellungen · von VoltPilot eingerichtet (Schloss)', () => {
-  it('D4: die Vertragswerte sind für den KUNDEN sichtbar - mit Schloss, ohne Formular', async () => {
+  it('Leistungspreis und Abrechnungsperiode stehen nicht als gesperrte Zeilen da (VOE-165: kein Weg dorthin)', async () => {
     const { restore } = await renderEinstellungen(peakSite);
-    const lp = zeile('Leistungspreis');
-    expect(lp).toHaveTextContent('128,50');
-    expect(lp).toHaveTextContent('Von VoltPilot eingerichtet');
-    expect(zeile('Abrechnungsperiode')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Leistungspreis/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Abrechnungsperiode/ })).toBeNull();
     const reserve = zeile('Lastspitzen-Reserve');
     expect(document.getElementById('technik-speicher')?.contains(reserve)).toBe(true);
-
-    const b = await blatt('Leistungspreis');
-    expect(within(b).getByText(/Sprechen Sie uns an/)).toBeInTheDocument();
-    expect(within(b).queryByRole('button', { name: 'Speichern' })).toBeNull();
     restore();
   });
 

@@ -82,11 +82,8 @@ describe('E4/D4 · die Stufe-②-Werte werden SICHTBAR', () => {
     }
   });
 
-  it('zeigt sie einer Anlage, die sie WIRKLICH trägt', () => {
-    expect(voltpilotRows('geld', peakSite).map((d) => d.id)).toEqual([
-      'leistungspreis',
-      'abrechnung-leistung',
-    ]);
+  it('zeigt die Reserve einer Anlage, die sie trägt - Leistungspreis und Abrechnungsperiode nie (gesperrte Zeile)', () => {
+    expect(voltpilotRows('geld', peakSite)).toEqual([]);
     expect(voltpilotRows('speicher', peakSite).map((d) => d.id)).toEqual(['lastspitzen-reserve']);
   });
 
@@ -98,14 +95,9 @@ describe('E4/D4 · die Stufe-②-Werte werden SICHTBAR', () => {
     expect(hasVoltpilotValue(haus, 'lastspitzen-reserve')).toBe(false);
   });
 
-  it('die Abrechnungsperiode hängt am Leistungspreis, nicht an sich selbst', () => {
-    // Ohne Leistungspreis gibt es nichts abzurechnen; MIT ihm steht die Periode
-    // auch dann da, wenn das Feld selbst leer ist (der Wert liest sich „—").
-    const ohnePeriode = { leistungspreisEurKw: 128.5, abrechnungLeistung: null };
-    expect(hasVoltpilotValue(ohnePeriode, 'abrechnung-leistung')).toBe(true);
-    expect(hasVoltpilotValue({ abrechnungLeistung: 'monat' as const }, 'abrechnung-leistung')).toBe(
-      false,
-    );
+  it('Leistungspreis und Abrechnungsperiode haben nie eine Zeile - der Kunde kann sie nicht ändern', () => {
+    expect(hasVoltpilotValue(peakSite, 'leistungspreis')).toBe(false);
+    expect(hasVoltpilotValue(peakSite, 'abrechnung-leistung')).toBe(false);
   });
 
   it('ein ②-Wert ist NIE eine ①-Zeile — er trägt kein Bearbeiten-Formular', () => {

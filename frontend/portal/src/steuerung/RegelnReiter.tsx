@@ -204,7 +204,7 @@ function RegelKarteView({ k, bild, busy, oeffne, onSchalter, onUmwandeln }: {
   if (!k.an) pill = <span className="pill off"><i />aus</span>;
   // Die Box führt die Preis-Bedingung dieser Regel (noch) nicht aus - ehrlich
   // zeigen statt "wartet" zu versprechen, egal ob angehalten oder nicht.
-  else if (k.preisHinweis) pill = <span className="pill lock"><i />{k.preisHinweis.art === 'neu_einschalten' ? 'neu einschalten' : 'kommt noch'}</span>;
+  else if (k.preisHinweis) pill = <span className="pill lock"><i />{k.preisHinweis.art === 'neu_einschalten' ? 'neu einschalten' : 'nicht aktiv'}</span>;
   else if (ruht) pill = <span className="pill lock"><i />wirkt nicht</span>;
   else if (jetzt) pill = <span className="pill on"><i />greift gerade</span>;
   else pill = <span className="pill wait"><i />wartet</span>;
@@ -383,14 +383,14 @@ export function RegelBlatt(p: RegelBlattProps) {
     const c = d.wenn[i];
     const v = V[c.v];
     if (m[2] === 'v') {
-      const kats = [...new Set(Object.values(V).map((x) => x.kat))];
+      const kats = [...new Set(Object.values(V).filter((x) => !x.nichtGebaut).map((x) => x.kat))];
       picker = (
         <div className="pick">
           <b>Wenn …</b>
           <div className="vgrid">
             {kats.map((kat) => [
               <span className="vkat" key={`k-${kat}`}>{kat}</span>,
-              ...(Object.entries(V) as [VarId, (typeof V)[VarId]][]).filter(([, x]) => x.kat === kat).map(([key, x]) => (
+              ...(Object.entries(V) as [VarId, (typeof V)[VarId]][]).filter(([, x]) => x.kat === kat && !x.nichtGebaut).map(([key, x]) => (
                 <button
                   type="button"
                   className="vopt"
@@ -471,7 +471,6 @@ export function RegelBlatt(p: RegelBlattProps) {
             <button type="button" key={key} aria-pressed={d.dann.a === key} onClick={() => { setze({ dann: { ...d.dann, a: key } }); setFokus(null); }}>{l}</button>
           ))}
         </div>
-        <p className="leise">„Bleibt aus“ (nie wenn …) kommt noch; bis dahin sperren Sie ein Gerät mit „Aus“ am Gerät.</p>
       </div>
     );
   }
