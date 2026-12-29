@@ -8,6 +8,11 @@ on:
     branches: [main]
   workflow_dispatch:
 
+# Ohne diese Angabe bricht Forgejo bei jedem Push den vorigen, noch nicht beendeten
+# Lauf ab; bei belegtem Runner und mehreren Merges kaeme der Waechter nie zum Zug.
+concurrency:
+  cancel-in-progress: false
+
 jobs:
   waechter:
     name: Letzten Abgleich prüfen
