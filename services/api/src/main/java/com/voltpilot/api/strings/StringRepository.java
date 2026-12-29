@@ -132,31 +132,45 @@ public class StringRepository {
         return l.isEmpty() ? new Lage(null, null) : l.get(0);
     }
 
+    /** Die an der Komponente angegebene Nennleistung in kW, sonst {@code null}. */
+    public Double nennKw(Komponente k) {
+        List<BigDecimal> l = jdbc.queryForList("SELECT capacity_kwp FROM measurement_point WHERE id = ?",
+                BigDecimal.class, k.entityId());
+        Double v = l.isEmpty() ? null : dbl(l.get(0));
+        return v != null && v > 0 ? v : null;
+    }
+
     // ------------------------------------------------------------------------------------------------ Tage
 
     public List<StringRegel.Tag> tage(UUID entityId, LocalDate ab) {
-        return jdbc.query("SELECT tag, energie::text AS energie, max_kw, fenster FROM string_tag "
-                + "WHERE entity_id = ? AND tag >= ? ORDER BY tag",
+        return jdbc.query("SELECT tag, energie::text AS energie, strom::text AS strom, spannung::text AS spannung, "
+                + "max_kw, fenster FROM string_tag WHERE entity_id = ? AND tag >= ? ORDER BY tag",
                 (rs, i) -> new StringRegel.Tag(rs.getDate("tag").toLocalDate(), karte(rs.getString("energie")),
-                        rs.getInt("fenster"), rs.getBigDecimal("max_kw") == null ? 0
-                                : rs.getBigDecimal("max_kw").doubleValue()),
+                        karte(rs.getString("strom")), karte(rs.getString("spannung")), rs.getInt("fenster"),
+                        rs.getBigDecimal("max_kw") == null ? 0 : rs.getBigDecimal("max_kw").doubleValue()),
                 entityId, Date.valueOf(ab));
     }
 
+    /** Eine Zeile ohne Strom wird ergänzt; hat die Neurechnung keine Fenster mehr, bleibt ihre Energie stehen. */
     public void tagSpeichern(UUID tenantId, Komponente k, StringRegel.Tag t) {
-        jdbc.update("INSERT INTO string_tag (tenant_id, site_id, entity_id, tag, energie, max_kw, fenster) "
-                + "VALUES (?, ?, ?, ?, ?::jsonb, ?, ?) ON CONFLICT (entity_id, tag) DO NOTHING",
-                tenantId, k.siteId(), k.entityId(), Date.valueOf(t.datum()), json(t.energie()), t.maxKw(),
-                t.fenster());
+        jdbc.update("INSERT INTO string_tag (tenant_id, site_id, entity_id, tag, energie, strom, spannung, max_kw, "
+                + "fenster) VALUES (?, ?, ?, ?, ?::jsonb, ?::jsonb, ?::jsonb, ?, ?) "
+                + "ON CONFLICT (entity_id, tag) DO UPDATE SET strom = excluded.strom, spannung = excluded.spannung, "
+                + "energie = CASE WHEN excluded.fenster > 0 THEN excluded.energie ELSE string_tag.energie END, "
+                + "fenster = CASE WHEN excluded.fenster > 0 THEN excluded.fenster ELSE string_tag.fenster END, "
+                + "max_kw = greatest(string_tag.max_kw, excluded.max_kw) WHERE string_tag.strom IS NULL",
+                tenantId, k.siteId(), k.entityId(), Date.valueOf(t.datum()), json(t.energie()), json(t.strom()),
+                json(t.spannung()), t.maxKw(), t.fenster());
     }
 
     // ---------------------------------------------------------------------------------------------- Befunde
 
     public record Befund(UUID id, UUID siteId, UUID entityId, int eingang, String art, Instant seit,
-            Instant behobenAm, Instant bewertetAm, double defizitProzent, Map<Integer, Double> anteile) {}
+            Instant behobenAm, Instant bewertetAm, double defizitProzent, Map<Integer, Double> anteile,
+            Map<Integer, Double> basis) {}
 
     private static final String BEFUND = "SELECT id, site_id, entity_id, eingang, art, seit, behoben_am, "
-            + "bewertet_am, defizit_pct, anteile::text AS anteile FROM string_befund ";
+            + "bewertet_am, defizit_pct, anteile::text AS anteile, basis::text AS basis FROM string_befund ";
 
     private static Befund befund(ResultSet rs, int i) throws SQLException {
         Timestamp behoben = rs.getTimestamp("behoben_am");
@@ -164,7 +178,7 @@ public class StringRepository {
                 rs.getObject("entity_id", UUID.class), rs.getInt("eingang"), rs.getString("art"),
                 rs.getTimestamp("seit").toInstant(), behoben == null ? null : behoben.toInstant(),
                 rs.getTimestamp("bewertet_am").toInstant(), rs.getBigDecimal("defizit_pct").doubleValue(),
-                karte(rs.getString("anteile")));
+                karte(rs.getString("anteile")), karte(rs.getString("basis")));
     }
 
     /** Alle Befunde einer Komponente seit {@code ab}, auch behobene (ihre Tage lernen nicht mit). */
@@ -179,12 +193,12 @@ public class StringRepository {
     }
 
     public void oeffnen(UUID tenantId, Komponente k, int eingang, String art, Instant seit, Instant jetzt,
-            double defizitProzent, Map<Integer, Double> anteile) {
+            double defizitProzent, Map<Integer, Double> anteile, Map<Integer, Double> basis) {
         jdbc.update("INSERT INTO string_befund (tenant_id, site_id, entity_id, eingang, art, seit, bewertet_am, "
-                + "defizit_pct, anteile) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb) "
+                + "defizit_pct, anteile, basis) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?::jsonb) "
                 + "ON CONFLICT (entity_id, eingang) WHERE zustand = 'offen' DO NOTHING",
                 tenantId, k.siteId(), k.entityId(), eingang, art, Timestamp.from(seit), Timestamp.from(jetzt),
-                defizitProzent, json(anteile));
+                defizitProzent, json(anteile), basis == null ? null : json(basis));
     }
 
     public void bestaetigen(UUID id, Instant jetzt, double defizitProzent) {
@@ -210,6 +224,9 @@ public class StringRepository {
     }
 
     private static Map<Integer, Double> karte(String s) {
+        if (s == null) {
+            return null;
+        }
         try {
             return JSON.readValue(s, new TypeReference<TreeMap<Integer, Double>>() {});
         } catch (JsonProcessingException e) {

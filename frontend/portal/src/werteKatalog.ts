@@ -632,7 +632,7 @@ export const WERTE_KATALOG: WerteKatalogEintrag[] = [
   },
   {
     wertart: 'pv.string_auffaellig',
-    name: 'String liefert zu wenig',
+    name: 'String ohne Strom oder Spannung',
     satzname: 'der Wechselrichter',
     bezug: 'anlage',
     form: 'zustand',
@@ -641,6 +641,18 @@ export const WERTE_KATALOG: WerteKatalogEintrag[] = [
     zustaende: ['ok', 'auffaellig'],
     bedingungen: ['zustand'],
     vorschlag: { dauer_s: 0, erholen_s: 3600, schwere: 'warnung', ziel: ['auffaellig'] },
+  },
+  {
+    wertart: 'pv.string_hinweis',
+    name: 'String schwächer als üblich',
+    satzname: 'der Wechselrichter',
+    bezug: 'anlage',
+    form: 'zustand',
+    leser: { art: 'string_befund', feld: 'string_hinweis' },
+    recht: 'messwerte.ansehen',
+    zustaende: ['ok', 'auffaellig'],
+    bedingungen: ['zustand'],
+    vorschlag: { dauer_s: 0, erholen_s: 3600, schwere: 'hinweis', ziel: ['auffaellig'] },
   },
   {
     wertart: 'biogas.motor_steht',

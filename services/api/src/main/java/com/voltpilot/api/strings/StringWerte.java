@@ -36,8 +36,12 @@ public class StringWerte {
         return m.matches() ? Integer.parseInt(m.group(1)) : null;
     }
 
-    /** Ein Fenster: Beginn und kW je Eingang; ein Eingang ohne Wert fehlt. */
-    public record Leistung(Instant beginn, Map<Integer, Double> kw) {}
+    /** Ein Fenster: Beginn und je Eingang kW, Volt, Ampere; ein Eingang ohne Wert fehlt. */
+    public record Leistung(Instant beginn, Map<Integer, Double> kw, Map<Integer, Double> u, Map<Integer, Double> i) {
+        public StringRegel.Fenster fenster() {
+            return new StringRegel.Fenster(kw, u, i);
+        }
+    }
 
     /**
      * Die rohen Nummern der Eingänge, die die Komponente nennt. Wo die Familie einen Zählpunkt hat, gibt es vor dessen
@@ -86,8 +90,21 @@ public class StringWerte {
             punkte.put(f.punkt(f.strom(), n), n);
         }
         return repo.fenster(k, List.copyOf(punkte.keySet()), von, bis, minuten).stream()
-                .map(x -> new Leistung(x.beginn(), jeEingang(f, rohe, x.werte())))
+                .map(x -> new Leistung(x.beginn(), jeEingang(f, rohe, x.werte()),
+                        groesse(f, rohe, x.werte(), f.spannung()), groesse(f, rohe, x.werte(), f.strom())))
                 .filter(x -> !x.kw().isEmpty()).toList();
+    }
+
+    private static Map<Integer, Double> groesse(StringVertrag.Familie f, List<Integer> rohe,
+            Map<String, Double> werte, String muster) {
+        Map<Integer, Double> out = new TreeMap<>();
+        for (int n : rohe) {
+            Double w = werte.get(f.punkt(muster, n));
+            if (w != null) {
+                out.put(f.nummer(n), w);
+            }
+        }
+        return out;
     }
 
     private static Map<Integer, Double> jeEingang(StringVertrag.Familie f, List<Integer> rohe,

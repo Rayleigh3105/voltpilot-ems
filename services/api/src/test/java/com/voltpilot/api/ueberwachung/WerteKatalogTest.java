@@ -59,7 +59,7 @@ class WerteKatalogTest {
                         // PV-Befunde (Leserart pv_befund): gesät nur an Anlagen mit einer bestätigten PV-Einheit.
                         "pv.wechselrichter_liefert_nichts", "pv.unter_erwartung",
                         // Strings und Anomalien (Leserart string_befund): gesät an Anlagen mit einem Wechselrichter mit Eingängen.
-                        "pv.string_auffaellig",
+                        "pv.string_auffaellig", "pv.string_hinweis",
                         // Biogas-Befunde (Leserart biogas_befund): gesät nur an Anlagen mit einem BHKW-Motor.
                         "biogas.motor_steht", "biogas.motor_steht_ohne_grund", "biogas.gasspeicher_voll",
                         "biogas.gasspeicher_voll_motor_steht", "biogas.gasspeicher_fast_leer", "biogas.sammelstoerung",

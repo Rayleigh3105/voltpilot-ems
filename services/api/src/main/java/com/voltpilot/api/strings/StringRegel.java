@@ -8,14 +8,15 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
+import java.util.function.Function;
 
 /**
  * Die Regeln für „Strings und Anomalien“ (docs/contracts/v2/string-befund.md), ohne Datenbank und ohne Uhr; die
  * Vektoren in {@code string-befund-vectors.json} liest {@code StringRegelTest}.
  *
- * <p>Verglichen wird nie ein Eingang mit einem anderen, sondern mit seinem eigenen üblichen Anteil an der Summe: nur
- * so bleibt ein Ost-West-Dach still. Ein Fenster ist eine Zuordnung Eingang → mittlere Leistung in kW; ein Eingang
- * ohne Messwert fehlt darin und ist nie 0.
+ * <p>Ein Eingang wird gegen seinen eigenen gelernten Anteil bewertet, bei Leistung, Strom und Spannung: nur so
+ * bleiben ein Ost-West-Dach und verschieden lange Strings still. Sofort gilt nur, was ohne Lernen eindeutig ist (kein
+ * Strom, keine Spannung). Ein Wert, den ein Eingang nicht liefert, fehlt und ist nie 0.
  */
 public final class StringRegel {
 
@@ -29,57 +30,104 @@ public final class StringRegel {
     /** Darunter ist ein Eingang nicht belegt. */
     public static final double BELEGT_AB = 0.03;
     public static final int SCHWACH_TAGE = 3;
-    public static final double SCHWACH_UNTER = 0.8;
-    public static final double ERHOLT_AB = 0.9;
-    /** Tot: so viele Fenster in Folge unter {@link #TOT_UNTER} der erwarteten Leistung. */
-    public static final int TOT_FENSTER = 3;
-    public static final double TOT_UNTER = 0.02;
-    public static final double TOT_ERWARTET_MIN_KW = 0.1;
+    /** Strom: unter diesem Teil des Gelernten gilt er als niedrig, ab {@link #STROM_ERHOLT_AB} wieder als gut. */
+    public static final double STROM_UNTER = 0.8;
+    public static final double STROM_ERHOLT_AB = 0.9;
+    /** Spannung: mehr als 4 % unter dem Gelernten ist niedrig; darunter zählt auch „normale Spannung“ nicht mehr. */
+    public static final double SPANNUNG_UNTER = 0.96;
+    public static final double SPANNUNG_ERHOLT_AB = 0.98;
+    /** Sofort: so viele Fenster in Folge. */
+    public static final int SOFORT_FENSTER = 3;
+    /** Darunter fließt an einem Eingang kein Strom. */
+    public static final double OHNE_STROM_A = 0.1;
+    /** So viel Strom müssen die anderen führen, damit „kein Strom“ etwas sagt. */
+    public static final double ANDERE_AB_A = 1.0;
+    /** Unter diesem Teil der Spannung der anderen ist es keine Spannung mehr. */
+    public static final double KURZ_UNTER = 0.1;
+    public static final double ERWARTET_MIN_KW = 0.1;
     public static final double LEBT_AB = 0.2;
 
     private StringRegel() {
     }
 
-    /** Die Energie je Eingang (Summe der Fensterleistungen) über die Fenster eines Tages mit genug Sonne. */
-    public record Tag(LocalDate datum, Map<Integer, Double> energie, int fenster, double maxKw) {
+    /** Arten eines Befunds: {@link #OFFEN} und {@link #KURZ} sofort, {@link #STROM} und {@link #SPANNUNG} nach Tagen. */
+    public static final String OFFEN = "offen";
+    public static final String KURZ = "kurzschluss";
+    public static final String STROM = "strom";
+    public static final String SPANNUNG = "spannung";
+
+    public static boolean ausfall(String art) {
+        return OFFEN.equals(art) || KURZ.equals(art);
+    }
+
+    /** Ein Zeitfenster: kW, Volt und Ampere je Eingang; ein Eingang ohne Wert fehlt in der jeweiligen Zuordnung. */
+    public record Fenster(Map<Integer, Double> kw, Map<Integer, Double> u, Map<Integer, Double> i) {}
+
+    /**
+     * Die Summen je Eingang über die Fenster eines Tages mit genug Sonne: Leistung, Strom, Spannung. {@code strom} und
+     * {@code spannung} sind {@code null}, wo eine ältere Zeile sie noch nicht kennt.
+     */
+    public record Tag(LocalDate datum, Map<Integer, Double> energie, Map<Integer, Double> strom,
+            Map<Integer, Double> spannung, int fenster, double maxKw) {
         public boolean gueltig() {
             return fenster > 0;
         }
     }
 
-    /** Ein schwacher Eingang: wie viel weniger (0..1) und seit welchem Tag ununterbrochen. */
+    /** Ein auffälliger Eingang: wie viel weniger (0..1) und seit welchem Tag ununterbrochen. */
     public record Schwach(double defizit, LocalDate seit) {
     }
 
     /**
-     * Ein Tag aus seinen Fenstern. Ein Fenster zählt nur, wenn jeder an diesem Tag gemeldete Eingang darin einen Wert
-     * hat und die Summe für {@link #SONNE_ANTEIL} der höchsten Summe reicht.
+     * Ein Tag aus seinen Fenstern. Ein Fenster zählt nur, wenn jeder an diesem Tag gemeldete Eingang darin eine
+     * Leistung hat und die Summe für {@link #SONNE_ANTEIL} der Nennleistung reicht; ohne bekannte Nennleistung
+     * ({@code nennKw == null}) gilt die höchste gesehene Summe. Die Spannung zählt nur, wo alle Eingänge Strom führen:
+     * eine Leerlaufspannung sagt nichts über die Module. Ein Eingang ohne Strom in mindestens der Hälfte der Fenster
+     * bleibt aus dem Spannungsvergleich.
      */
-    public static Tag tag(LocalDate datum, List<Map<Integer, Double>> fenster, double bezugMaxKw, int fensterMinuten) {
+    public static Tag tag(LocalDate datum, List<Fenster> fenster, Double nennKw, double bezugMaxKw,
+            int fensterMinuten) {
         Set<Integer> eingaenge = new TreeSet<>();
         double max = 0;
-        for (Map<Integer, Double> f : fenster) {
-            eingaenge.addAll(f.keySet());
+        for (Fenster f : fenster) {
+            eingaenge.addAll(f.kw().keySet());
         }
-        for (Map<Integer, Double> f : fenster) {
-            if (f.keySet().containsAll(eingaenge)) {
-                max = Math.max(max, summe(f));
+        for (Fenster f : fenster) {
+            if (f.kw().keySet().containsAll(eingaenge)) {
+                max = Math.max(max, summe(f.kw()));
             }
         }
-        double schwelle = sonneAb(Math.max(bezugMaxKw, max));
+        double schwelle = sonneAb(nennKw != null ? nennKw : Math.max(bezugMaxKw, max));
+        List<Fenster> sonnig = fenster.stream()
+                .filter(f -> !f.kw().isEmpty() && f.kw().keySet().containsAll(eingaenge) && summe(f.kw()) >= schwelle)
+                .toList();
+        if (sonnig.size() * fensterMinuten < TAG_MIN_MINUTEN) {
+            return new Tag(datum, Map.of(), Map.of(), Map.of(), 0, max);
+        }
         Map<Integer, Double> energie = new TreeMap<>();
-        int zahl = 0;
-        for (Map<Integer, Double> f : fenster) {
-            if (f.isEmpty() || !f.keySet().containsAll(eingaenge) || summe(f) < schwelle) {
-                continue;
-            }
-            f.forEach((e, kw) -> energie.merge(e, Math.max(0, kw), Double::sum));
-            zahl++;
+        sonnig.forEach(f -> f.kw().forEach((e, kw) -> energie.merge(e, Math.max(0, kw), Double::sum)));
+        Map<Integer, Double> strom = summen(sonnig.stream().filter(f -> f.i().keySet().containsAll(eingaenge))
+                .map(Fenster::i).toList(), eingaenge, fensterMinuten);
+        Set<Integer> fuehrt = new TreeSet<>(eingaenge);
+        fuehrt.removeIf(e -> {
+            List<Double> a = sonnig.stream().map(f -> f.i().get(e)).filter(x -> x != null).toList();
+            return a.isEmpty() || a.stream().filter(x -> x < OHNE_STROM_A).count() * 2 >= a.size();
+        });
+        Map<Integer, Double> spannung = summen(sonnig.stream()
+                .filter(f -> f.u().keySet().containsAll(fuehrt)
+                        && fuehrt.stream().allMatch(e -> f.i().getOrDefault(e, 0.0) >= OHNE_STROM_A))
+                .map(Fenster::u).toList(), fuehrt, fensterMinuten);
+        return new Tag(datum, energie, strom, spannung, sonnig.size(), max);
+    }
+
+    private static Map<Integer, Double> summen(List<Map<Integer, Double>> fenster, Set<Integer> eingaenge,
+            int fensterMinuten) {
+        Map<Integer, Double> out = new TreeMap<>();
+        if (fenster.size() * fensterMinuten < TAG_MIN_MINUTEN) {
+            return out;
         }
-        if (zahl * fensterMinuten < TAG_MIN_MINUTEN) {
-            return new Tag(datum, Map.of(), 0, max);
-        }
-        return new Tag(datum, energie, zahl, max);
+        fenster.forEach(f -> eingaenge.forEach(e -> out.merge(e, Math.max(0, f.get(e)), Double::sum)));
+        return out;
     }
 
     /**
@@ -87,18 +135,25 @@ public final class StringRegel {
      * {@code mindestTage} Tage vorliegen.
      */
     public static Map<Integer, Double> anteile(List<Tag> lern, int mindestTage) {
-        List<Tag> gueltig = lern.stream().filter(Tag::gueltig).toList();
+        return anteile(lern, Tag::energie, mindestTage);
+    }
+
+    /** Wie {@link #anteile(List, int)}, für Strom oder Spannung. */
+    public static Map<Integer, Double> anteile(List<Tag> lern, Function<Tag, Map<Integer, Double>> groesse,
+            int mindestTage) {
+        List<Tag> gueltig = lern.stream()
+                .filter(t -> t.gueltig() && groesse.apply(t) != null && !groesse.apply(t).isEmpty()).toList();
         Map<Integer, Double> out = new TreeMap<>();
         if (gueltig.size() < Math.max(1, mindestTage)) {
             return out;
         }
         Map<Integer, List<Double>> je = new TreeMap<>();
         for (Tag t : gueltig) {
-            double s = summe(t.energie());
+            double s = summe(groesse.apply(t));
             if (s <= 0) {
                 continue;
             }
-            t.energie().forEach((e, kwh) -> je.computeIfAbsent(e, k -> new ArrayList<>()).add(kwh / s));
+            groesse.apply(t).forEach((e, kwh) -> je.computeIfAbsent(e, k -> new ArrayList<>()).add(kwh / s));
         }
         je.forEach((e, l) -> {
             double m = median(l);
@@ -137,68 +192,134 @@ public final class StringRegel {
     }
 
     /**
-     * Schwach ist ein Eingang, der an den letzten {@link #SCHWACH_TAGE} gültigen Tagen unter {@link #SCHWACH_UNTER}
-     * liegt. {@code tage} ist aufsteigend sortiert und darf länger sein; {@code seit} läuft so weit zurück, wie die
-     * Strecke reicht.
+     * Strom niedrig bei normaler Spannung: an den letzten {@link #SCHWACH_TAGE} Tagen mit Stromwerten unter
+     * {@link #STROM_UNTER} des eigenen Anteils, und die Spannung nachweislich nicht niedrig (sonst sagt der Strom nichts
+     * Eigenes). {@code ausgeschlossen} (Eingänge mit Ausfall) zählen im Vergleich nicht mit.
      */
-    public static Map<Integer, Schwach> schwach(List<Tag> tage, Map<Integer, Double> anteile) {
-        List<Tag> gueltig = tage.stream().filter(Tag::gueltig).toList();
+    public static Map<Integer, Schwach> stromNiedrig(List<Tag> tage, Map<Integer, Double> stromAnteile,
+            Map<Integer, Double> spannungAnteile, Set<Integer> ausgeschlossen) {
+        List<Tag> gueltig = tage.stream().filter(t -> t.gueltig() && t.strom() != null && !t.strom().isEmpty())
+                .toList();
+        return strecke(gueltig, stromAnteile.keySet(), t -> {
+            Map<Integer, Double> strom = verhaeltnisse(ohne(t.strom(), ausgeschlossen), stromAnteile);
+            Map<Integer, Double> spannung = verhaeltnisse(ohne(t.spannung(), ausgeschlossen), spannungAnteile);
+            Map<Integer, Double> out = new TreeMap<>();
+            strom.forEach((e, v) -> {
+                if (v < STROM_UNTER && spannung.getOrDefault(e, 0.0) >= SPANNUNG_UNTER) {
+                    out.put(e, 1 - v);
+                }
+            });
+            return out;
+        });
+    }
+
+    /**
+     * Spannung niedrig: an den letzten {@link #SCHWACH_TAGE} Tagen mit Spannungswerten mehr als 4 % unter dem eigenen
+     * gelernten Verhältnis zu den anderen. Ein kürzerer String hat sein eigenes Verhältnis und bleibt still.
+     */
+    public static Map<Integer, Schwach> spannungNiedrig(List<Tag> tage, Map<Integer, Double> spannungAnteile,
+            Set<Integer> ausgeschlossen) {
+        List<Tag> gueltig = tage.stream().filter(t -> t.gueltig() && t.spannung() != null && !t.spannung().isEmpty())
+                .toList();
+        return strecke(gueltig, spannungAnteile.keySet(), t -> {
+            Map<Integer, Double> out = new TreeMap<>();
+            verhaeltnisse(ohne(t.spannung(), ausgeschlossen), spannungAnteile).forEach((e, v) -> {
+                if (v < SPANNUNG_UNTER) {
+                    out.put(e, 1 - v);
+                }
+            });
+            return out;
+        });
+    }
+
+    /** {@code seit} läuft so weit zurück, wie die Strecke reicht; das Defizit ist der Median der letzten Tage. */
+    private static Map<Integer, Schwach> strecke(List<Tag> gueltig, Set<Integer> eingaenge,
+            Function<Tag, Map<Integer, Double>> defizite) {
         Map<Integer, Schwach> out = new TreeMap<>();
         if (gueltig.size() < SCHWACH_TAGE) {
             return out;
         }
-        List<Map<Integer, Double>> verh = gueltig.stream().map(t -> verhaeltnisse(t.energie(), anteile)).toList();
-        for (Integer e : anteile.keySet()) {
-            int i = verh.size() - 1;
-            while (i >= 0 && verh.get(i).containsKey(e) && verh.get(i).get(e) < SCHWACH_UNTER) {
+        List<Map<Integer, Double>> je = gueltig.stream().map(defizite).toList();
+        for (Integer e : eingaenge) {
+            int i = je.size() - 1;
+            while (i >= 0 && je.get(i).containsKey(e)) {
                 i--;
             }
-            int strecke = verh.size() - 1 - i;
-            if (strecke < SCHWACH_TAGE) {
+            if (je.size() - 1 - i < SCHWACH_TAGE) {
                 continue;
             }
-            List<Double> letzte = new ArrayList<>();
-            for (int k = verh.size() - SCHWACH_TAGE; k < verh.size(); k++) {
-                letzte.add(verh.get(k).get(e));
-            }
-            out.put(e, new Schwach(1 - median(letzte), gueltig.get(i + 1).datum()));
+            List<Double> letzte = je.subList(je.size() - SCHWACH_TAGE, je.size()).stream().map(m -> m.get(e)).toList();
+            out.put(e, new Schwach(median(letzte), gueltig.get(i + 1).datum()));
         }
+        return out;
+    }
+
+    public static Map<Integer, Double> ohne(Map<Integer, Double> werte, Set<Integer> ausgeschlossen) {
+        Map<Integer, Double> out = new TreeMap<>(werte == null ? Map.of() : werte);
+        out.keySet().removeAll(ausgeschlossen);
         return out;
     }
 
     /**
-     * Tote Eingänge in den letzten Fenstern: belegt, die anderen liefern bei genug Sonne, und der Eingang misst in
-     * jedem Fenster unter {@link #TOT_UNTER} dessen, was er nach seinem Anteil liefern müsste.
+     * Ausfälle in den letzten {@link #SOFORT_FENSTER} Fenstern: belegt, die anderen führen bei genug Sonne Strom, und
+     * der Eingang hat in jedem Fenster entweder keine Spannung ({@link #KURZ}) oder Spannung ohne Strom
+     * ({@link #OFFEN}). Eingänge mit Ausfall ({@code ausgefallen}) sind weder Vergleich noch neuer Fund.
      */
-    public static Set<Integer> tot(List<Map<Integer, Double>> fenster, Map<Integer, Double> anteile, double bezugMaxKw) {
-        Set<Integer> out = new TreeSet<>();
-        if (fenster.size() < TOT_FENSTER) {
+    public static Map<Integer, String> sofort(List<Fenster> fenster, Map<Integer, Double> anteile,
+            Set<Integer> ausgefallen, double bezugMaxKw) {
+        Map<Integer, String> out = new TreeMap<>();
+        if (fenster.size() < SOFORT_FENSTER) {
             return out;
         }
         for (Integer e : anteile.keySet()) {
-            boolean tot = true;
-            for (Map<Integer, Double> f : fenster.subList(fenster.size() - TOT_FENSTER, fenster.size())) {
-                Double erwartet = erwartet(f, anteile, e, bezugMaxKw);
-                Double ist = f.get(e);
-                if (erwartet == null || ist == null || ist > TOT_UNTER * erwartet) {
-                    tot = false;
-                    break;
-                }
+            if (ausgefallen.contains(e)) {
+                continue;
             }
-            if (tot) {
-                out.add(e);
+            Set<String> arten = new TreeSet<>();
+            for (Fenster f : fenster.subList(fenster.size() - SOFORT_FENSTER, fenster.size())) {
+                arten.add(art(f, anteile.keySet(), ausgefallen, e, bezugMaxKw));
+            }
+            if (arten.size() == 1 && !arten.contains("")) {
+                out.put(e, arten.iterator().next());
             }
         }
         return out;
     }
 
-    /** Liefert der Eingang in einem der letzten Fenster mit genug Sonne wieder? */
-    public static boolean lebtWieder(List<Map<Integer, Double>> fenster, Map<Integer, Double> anteile, int eingang,
+    /** Die Ausfallart eines Eingangs in einem Fenster; leer, wenn keine belegt ist. */
+    private static String art(Fenster f, Set<Integer> belegt, Set<Integer> ausgefallen, int eingang,
             double bezugMaxKw) {
-        for (Map<Integer, Double> f : fenster) {
-            Double erwartet = erwartet(f, anteile, eingang, bezugMaxKw);
-            Double ist = f.get(eingang);
-            if (erwartet != null && ist != null && ist >= LEBT_AB * erwartet) {
+        List<Double> spannungen = new ArrayList<>();
+        List<Double> stroeme = new ArrayList<>();
+        double summeKw = 0;
+        for (Integer a : belegt) {
+            if (a != eingang && !ausgefallen.contains(a) && f.u().containsKey(a) && f.i().containsKey(a)
+                    && f.kw().containsKey(a)) {
+                spannungen.add(f.u().get(a));
+                stroeme.add(f.i().get(a));
+                summeKw += f.kw().get(a);
+            }
+        }
+        Double u = f.u().get(eingang);
+        Double i = f.i().get(eingang);
+        if (u == null || i == null || spannungen.isEmpty() || summeKw < sonneAb(bezugMaxKw)
+                || median(stroeme) < ANDERE_AB_A || median(spannungen) <= 0) {
+            return "";
+        }
+        if (u < KURZ_UNTER * median(spannungen)) {
+            return KURZ;
+        }
+        return i < OHNE_STROM_A ? OFFEN : "";
+    }
+
+    /** Liefert der Eingang in einem der letzten Fenster mit genug Sonne wieder? */
+    public static boolean lebtWieder(List<Fenster> fenster, Map<Integer, Double> anteile, int eingang,
+            double bezugMaxKw) {
+        for (Fenster f : fenster) {
+            Double erwartet = erwartet(f.kw(), anteile, eingang, bezugMaxKw);
+            Double ist = f.kw().get(eingang);
+            if (erwartet != null && ist != null && ist >= LEBT_AB * erwartet
+                    && f.i().getOrDefault(eingang, 0.0) >= OHNE_STROM_A) {
                 return true;
             }
         }
@@ -222,7 +343,7 @@ public final class StringRegel {
             return null;
         }
         double erwartet = anteil * median(andere);
-        return erwartet >= TOT_ERWARTET_MIN_KW ? erwartet : null;
+        return erwartet >= ERWARTET_MIN_KW ? erwartet : null;
     }
 
     public static double sonneAb(double bezugMaxKw) {

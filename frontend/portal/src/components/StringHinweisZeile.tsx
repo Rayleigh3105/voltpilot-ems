@@ -1,14 +1,14 @@
 import { Icon } from '../../designsystem/components/core/Icon';
 import { geraetSeiteHash } from '../nav';
-import { befundSatz, type StringHinweis } from '../stringAnsicht';
+import { befundSatz, istAusfall, type StringHinweis } from '../stringAnsicht';
 import { useStringHinweise } from './useStrings';
 import './Strings.css';
 
 /** Cockpit und Übersicht nennen nur die Auffälligkeit, mit dem Weg zur Geräteseite. */
 export function StringHinweisLink({ h }: { h: StringHinweis }) {
   return (
-    <a className="vp-str-hinweis" href={geraetSeiteHash(h.siteId, h.boxRef, h.geraetId)} data-testid="strings-hinweis">
-      <Icon name="alert-triangle" size={16} />
+    <a className={`vp-str-hinweis${istAusfall(h.art) ? '' : ' is-hinweis'}`} href={geraetSeiteHash(h.siteId, h.boxRef, h.geraetId)} data-testid="strings-hinweis">
+      <Icon name={istAusfall(h.art) ? 'alert-triangle' : 'info'} size={16} />
       <span>
         {h.geraetName}: {befundSatz(h.wort, h)}
       </span>

@@ -1,35 +1,9 @@
-/* Strings und Anomalien: Geräteseite (Befund + zwei Karten) und die eine Zeile in Cockpit und Übersicht. */
+/* Strings und Anomalien: Geräteseite (Karte je Eingang, 7 Tage je Befund) und die eine Zeile in Cockpit und Übersicht. */
 .vp-str {
   display: grid;
   gap: 12px;
   min-width: 0;
   margin-bottom: 12px;
-}
-.vp-str-befund {
-  display: flex;
-  gap: 12px;
-  padding: 14px 16px;
-  border: 1px solid color-mix(in srgb, var(--vp-c-destructive) 30%, #fff);
-  border-radius: var(--vp-c-radius);
-  background: color-mix(in srgb, var(--vp-c-destructive) 7%, #fff);
-  color: var(--vp-c-fg);
-}
-.vp-str-befund > svg {
-  flex: none;
-  margin-top: 2px;
-  color: var(--vp-c-destructive);
-}
-.vp-str-befund > div {
-  display: grid;
-  gap: 2px;
-  min-width: 0;
-}
-.vp-str-befund strong {
-  font-size: var(--vp-c-fs-16);
-}
-.vp-str-befund span {
-  color: var(--vp-c-muted-fg);
-  font-size: var(--vp-c-fs-14);
 }
 .vp-str-karten {
   display: grid;
@@ -52,25 +26,51 @@
   margin: 0;
   font-size: var(--vp-c-fs-16);
 }
+.vp-str-kopf {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.vp-str-tage {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 44px;
+  margin: -12px 0;
+  padding: 0 0 0 4px;
+  white-space: nowrap;
+  border: 0;
+  background: none;
+  color: var(--vp-c-primary);
+  font: inherit;
+  font-size: var(--vp-c-fs-14);
+  font-weight: 600;
+  cursor: pointer;
+}
+/* Am Telefon steht je Zeile Name und Balken, die Werte darunter; breit stehen alle drei nebeneinander. */
+.vp-str-karte {
+  container: vp-str / inline-size;
+}
+.vp-str-spalten {
+  display: none;
+  color: var(--vp-c-muted-fg);
+  font-size: var(--vp-c-fs-13, 13px);
+}
 .vp-str-karte ul {
   display: grid;
   gap: 12px;
   margin: 4px 0;
   padding: 0;
-  /* Am Rechner ist die Karte so hoch wie der Verlauf daneben: die Balken verteilen sich darauf. */
-  flex: 1;
-  align-content: space-around;
   list-style: none;
 }
-.vp-str-karte li {
+.vp-str-karte ul li {
   display: grid;
-  grid-template-columns: max-content minmax(0, 1fr) 4.5em;
+  grid-template-columns: 4.8em minmax(0, 1fr);
   align-items: center;
-  gap: 12px;
+  column-gap: 12px;
+  row-gap: 4px;
   font-size: var(--vp-c-fs-14);
-}
-.vp-str-name {
-  min-width: 4.8em;
 }
 .vp-str-spur {
   height: 12px;
@@ -84,17 +84,91 @@
   border-radius: 6px;
   background: var(--vp-solar);
 }
-.vp-str-karte li.is-auffaellig {
-  color: var(--vp-c-destructive);
-  font-weight: 600;
-}
-.vp-str-karte li.is-auffaellig .vp-str-spur > span {
-  background: var(--vp-c-destructive);
-}
-.vp-str-wert {
-  text-align: right;
+.vp-str-werte {
+  grid-column: 2;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+}
+.vp-str-kw {
+  color: var(--vp-c-muted-fg);
+}
+/* Rot wird nur die Größe, um die es geht. Ein Ausfall färbt auch den Namen und schraffiert den Balken. */
+.vp-str-karte li.is-offen .vp-str-name,
+.vp-str-karte li.is-offen .vp-str-a,
+.vp-str-karte li.is-offen .vp-str-v,
+.vp-str-karte li.is-kurzschluss .vp-str-name,
+.vp-str-karte li.is-kurzschluss .vp-str-a,
+.vp-str-karte li.is-kurzschluss .vp-str-v,
+.vp-str-karte li.is-strom .vp-str-a,
+.vp-str-karte li.is-spannung .vp-str-v {
+  color: var(--vp-c-warn-fg);
+}
+.vp-str-karte li.is-offen .vp-str-spur,
+.vp-str-karte li.is-kurzschluss .vp-str-spur {
+  background: repeating-linear-gradient(
+    135deg,
+    var(--vp-c-warn-bg) 0 8px,
+    color-mix(in srgb, var(--vp-c-warn-fg) 28%, #fff) 8px 16px
+  );
+}
+.vp-str-karte li.is-offen .vp-str-spur > span,
+.vp-str-karte li.is-kurzschluss .vp-str-spur > span {
+  display: none;
+}
+@container vp-str (min-width: 520px) {
+  .vp-str-spalten {
+    display: flex;
+    justify-content: space-between;
+    padding-left: calc(4.8em + 12px);
+  }
+  .vp-str-karte ul li {
+    grid-template-columns: 4.8em minmax(0, 1fr) 15em;
+  }
+  .vp-str-werte {
+    grid-column: 3;
+    text-align: right;
+  }
+}
+.vp-str-ausfall,
+.vp-str-hinweisbox {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: var(--vp-c-radius);
+  font-size: var(--vp-c-fs-14);
+}
+.vp-str-ausfall {
+  display: grid;
+  gap: 2px;
+  background: var(--vp-c-warn-bg);
+  color: var(--vp-c-warn-fg);
+}
+.vp-str-ausfall summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 44px;
+  margin-bottom: -10px;
+  color: var(--vp-c-primary);
+  font-weight: 600;
+  cursor: pointer;
+  list-style: none;
+}
+.vp-str-ausfall summary::-webkit-details-marker {
+  display: none;
+}
+.vp-str-ausfall details[open] summary > svg {
+  transform: rotate(90deg);
+}
+.vp-str-ausfall ol {
+  display: grid;
+  gap: 6px;
+  margin: 8px 0 2px;
+  padding-left: 20px;
+  color: var(--vp-c-fg);
+}
+.vp-str-hinweisbox {
+  background: var(--vp-neutral-soft);
+  color: var(--vp-c-fg);
 }
 .vp-str-unter,
 .vp-str-fuss {
@@ -102,17 +176,17 @@
   color: var(--vp-c-muted-fg);
   font-size: var(--vp-c-fs-13, 13px);
 }
-.vp-str-karte svg {
+.vp-str-zeichnung {
   display: block;
   width: 100%;
   height: auto;
 }
-.vp-str-karte svg text {
+.vp-str-zeichnung text {
   fill: var(--vp-c-muted-fg);
   font-size: 11px;
 }
-.vp-str-karte svg .vp-str-marke {
-  fill: var(--vp-c-destructive);
+.vp-str-zeichnung .vp-str-marke {
+  fill: var(--vp-c-warn-fg);
   font-size: 12px;
   font-weight: 600;
 }
@@ -122,12 +196,12 @@
 }
 .vp-str-linie {
   fill: none;
-  stroke: var(--vp-c-destructive);
+  stroke: var(--vp-c-warn-fg);
   stroke-width: 2;
   stroke-linejoin: round;
 }
 .vp-str-punkt {
-  fill: var(--vp-c-destructive);
+  fill: var(--vp-c-warn-fg);
 }
 .vp-str-satz {
   display: flex;
@@ -167,6 +241,14 @@
 }
 .vp-ku-liste > li > .vp-str-hinweis {
   margin-bottom: var(--vp-c-space-3);
+}
+.vp-str-hinweis.is-hinweis {
+  background: var(--vp-neutral-soft);
+  color: var(--vp-c-fg);
+}
+.vp-kern-abzeichen.is-ausfall {
+  background: var(--vp-c-warn-bg);
+  color: var(--vp-c-warn-fg);
 }
 @container geraet-kern (min-width: 860px) {
   .vp-str-karten:not(.is-allein) {

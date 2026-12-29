@@ -753,14 +753,36 @@ export const WERTART_TEXTE: Record<string, WertartTexte> = {
       gilt_bei: {
         zustaende: ['auffaellig'],
       },
-      titel: 'String liefert zu wenig',
+      titel: 'String ist ausgefallen',
       lage: [
         '{satz}',
-        'Ein String Ihrer Anlage liefert seit {beginn} weniger als die anderen.',
+        'Ein String Ihrer Anlage liefert seit {beginn} nichts.',
       ],
-      ursache: 'Häufige Gründe sind Schatten, Schmutz, eine defekte Sicherung oder ein gelöster Stecker.',
+      ursache: 'Meist ist eine Sicherung defekt oder ein Stecker oder Trenner offen.',
+      was_tun: 'Lassen Sie den String von Ihrem Fachbetrieb prüfen. An Gleichstromleitungen nicht selbst arbeiten.',
+      push: 'Ein String ist seit {beginn} ausgefallen.',
+      entwarnung_titel: 'String liefert wieder',
+      entwarnung: 'Seit {ende} liefert der String wieder.',
+      entwarnung_dauer: 'Die Abweichung dauerte {dauer}.',
+    },
+  },
+  "pv.string_hinweis": {
+    zustandsworte: {
+      ok: 'wie üblich',
+      auffaellig: 'auffällig',
+    },
+    meldung: {
+      gilt_bei: {
+        zustaende: ['auffaellig'],
+      },
+      titel: 'String schwächer als üblich',
+      lage: [
+        '{satz}',
+        'Ein String Ihrer Anlage ist seit {beginn} schwächer als üblich.',
+      ],
+      ursache: 'Häufige Gründe sind Schatten, Schmutz oder ein überbrücktes Modul.',
       was_tun: 'Öffnen Sie die Geräteseite und sehen Sie sich die letzten sieben Tage an. Bleibt der Wert niedrig, lassen Sie den String von Ihrem Fachbetrieb prüfen.',
-      push: 'Ein String liefert seit {beginn} zu wenig.',
+      push: 'Ein String ist seit {beginn} schwächer als üblich.',
       entwarnung_titel: 'String liefert wieder wie üblich',
       entwarnung: 'Seit {ende} liefert der String wieder wie üblich.',
       entwarnung_dauer: 'Die Abweichung dauerte {dauer}.',

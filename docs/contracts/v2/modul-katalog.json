@@ -358,6 +358,7 @@
       "pv.wechselrichter_liefert_nichts": "immer",
       "pv.unter_erwartung": "alarme",
       "pv.string_auffaellig": "alarme",
+      "pv.string_hinweis": "alarme",
       "erzeuger.grenze_von_hand": "erzeuger-vermarktung",
       "direktvermarktung.verbindung_weg": "erzeuger-vermarktung",
       "direktvermarktung.partner_liest_nicht": "erzeuger-vermarktung",

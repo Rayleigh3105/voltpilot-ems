@@ -193,6 +193,7 @@ import { AUFBAU_REITER, paketLandung } from '../ebenenNav';
 import { usePaket } from '../paketKontext';
 import { StringsAbschnitt } from '../components/StringsAbschnitt';
 import { useStringGeraet } from '../components/useStrings';
+import { ausfallMarke } from '../stringAnsicht';
 import { BiogasAbschnitt } from '../components/BiogasAbschnitt';
 import { BiogasFormular } from '../components/BiogasFormular';
 import { einheitZeilen } from '../anlagensteuerung';
@@ -2013,6 +2014,11 @@ function GeraetSeiteKern({
               hinweis,
               abzeichen: (
                 <>
+                  {strings && ausfallMarke(strings) && (
+                    <span className="vp-kern-abzeichen is-ausfall" data-testid="strings-marke">
+                      <Icon name="alert-triangle" size={13} /> {ausfallMarke(strings)}
+                    </span>
+                  )}
                   {view.kopf.steuerAbzeichen && (
                     <span className="vp-kern-abzeichen is-steuert">
                       <Icon name="zap" size={13} /> {view.kopf.steuerAbzeichen}

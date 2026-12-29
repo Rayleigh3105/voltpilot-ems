@@ -3,6 +3,7 @@ package com.voltpilot.api.ueberwachung;
 import com.voltpilot.api.history.HistoryRange;
 import com.voltpilot.api.strings.StringAnsicht;
 import com.voltpilot.api.strings.StringDienst;
+import com.voltpilot.api.strings.StringRegel;
 import com.voltpilot.api.strings.StringRepository;
 import com.voltpilot.api.strings.StringVertrag;
 import com.voltpilot.api.tenant.TenantContext;
@@ -19,14 +20,15 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 /**
- * Der {@code string_befund}-Leser: macht die Befunde des {@link StringDienst} zur Wertart {@code pv.string_auffaellig}
- * der Überwachung, Bezug Anlage. Ein offener Befund gilt, bis der Dienst ihn auf einen Beleg schließt. {@code ok} heißt
+ * Der {@code string_befund}-Leser: macht die Befunde des {@link StringDienst} zu zwei Wertarten der Überwachung,
+ * Bezug Anlage: Ausfälle ({@code pv.string_auffaellig}, Warnung) und Hinweise ({@code pv.string_hinweis}). Ein offener Befund gilt, bis der Dienst ihn auf einen Beleg schließt. {@code ok} heißt
  * es nur, wenn jetzt Werte je Eingang ankommen; sonst ist der Wert UNBEKANNT und eine ausgelöste Meldung hält.
  */
 @Component
 public class StringBefundWerteLeser implements WerteLeser {
 
     public static final String FELD = "string_auffaellig";
+    public static final String FELD_HINWEIS = "string_hinweis";
     public static final String OK = "ok";
     public static final String AUFFAELLIG = "auffaellig";
 
@@ -59,7 +61,9 @@ public class StringBefundWerteLeser implements WerteLeser {
         if (!"anlage".equals(bezug.art()) || !dienst.aktiv(TenantContext.get())) {
             return Lesung.unbekannt();
         }
-        List<StringRepository.Befund> offene = repo.offene(bezug.id());
+        boolean ausfall = FELD.equals(eintrag.leser().feld());
+        List<StringRepository.Befund> offene = repo.offene(bezug.id()).stream()
+                .filter(b -> StringRegel.ausfall(b.art()) == ausfall).toList();
         List<StringRepository.Komponente> komponenten = repo.derAnlage(bezug.id());
         List<String> saetze = new ArrayList<>();
         Instant messzeit = null;
@@ -80,16 +84,22 @@ public class StringBefundWerteLeser implements WerteLeser {
 
     private String satz(StringRepository.Komponente k, StringRepository.Befund b) {
         String wort = StringVertrag.vertrag().familie(k.familie()).wort();
-        boolean tot = StringDienst.TOT.equals(b.art()) || b.defizitProzent() >= 98;
         String basis = basisUrl.replaceAll("/+$", "");
-        return k.name() + ": " + wort + " " + b.eingang()
-                + (tot ? " liefert nichts, während die anderen liefern"
-                        : " liefert " + Math.round(b.defizitProzent()) + " % weniger als die anderen")
-                + ", seit dem " + TAG.format(b.seit()) + " Häufige Gründe: "
-                + (tot ? "eine defekte Sicherung, ein gelöster Stecker oder ein ausgeschalteter Trenner"
-                        : "Schatten, Schmutz oder eine defekte Sicherung")
-                + ". Gerät ansehen: " + basis + "/#/anlage/" + k.siteId() + "/geraet/" + enc(k.boxRef()) + "/"
-                + enc(k.geraetId()) + ".";
+        String eingang = wort + " " + b.eingang();
+        long prozent = Math.round(b.defizitProzent());
+        String seit = ", seit dem " + TAG.format(b.seit()) + " ";
+        String lage = switch (b.art()) {
+            case StringRegel.OFFEN -> eingang + " hat Spannung, aber keinen Strom" + seit
+                    + "Meist ist eine Sicherung oder ein Stecker offen.";
+            case StringRegel.KURZ -> eingang + " hat keine Spannung, während die anderen liefern" + seit
+                    + "Meist ist eine Sicherung defekt oder es liegt ein Kurzschluss vor.";
+            case StringRegel.STROM -> eingang + " liefert " + prozent + " % weniger Strom als üblich, bei normaler "
+                    + "Spannung" + seit + "Meist liegt Schatten oder Schmutz auf den Modulen.";
+            default -> eingang + " hat " + prozent + " % weniger Spannung als im Vergleich mit den anderen üblich" + seit
+                    + "Das passt zu einem überbrückten Modul oder einer Bypass-Diode.";
+        };
+        return k.name() + ": " + lage + " Gerät ansehen: " + basis + "/#/anlage/" + k.siteId() + "/geraet/"
+                + enc(k.boxRef()) + "/" + enc(k.geraetId()) + ".";
     }
 
     private static String enc(String s) {

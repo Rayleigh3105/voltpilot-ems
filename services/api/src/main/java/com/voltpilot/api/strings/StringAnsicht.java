@@ -18,7 +18,8 @@ public class StringAnsicht {
     public static final String WARTET = "wartet";
     static final int VERLAUF_TAGE = 7;
 
-    public record Eingang(int nr, Double kw, boolean auffaellig) {}
+    /** {@code art} ist die des offenen Befunds am Eingang, sonst {@code null}. */
+    public record Eingang(int nr, Double kw, Double a, Double v, boolean auffaellig, String art) {}
 
     /** Ein Tag im Vergleich: Prozent des Werts, den die anderen erwarten lassen; {@code null} ohne genug Sonne. */
     public record VerlaufTag(LocalDate tag, Integer prozent) {}
@@ -56,7 +57,8 @@ public class StringAnsicht {
                 .filter(b -> b.behobenAm() == null).toList();
         List<StringWerte.Leistung> l = werte.leistungen(k, jetzt.minus(StringWerte.FRISCH), jetzt.plusSeconds(60), 1);
         StringWerte.Leistung letzte = l.isEmpty() ? null : l.get(l.size() - 1);
-        Map<Integer, Double> anteile = StringRegel.anteile(StringDienst.lerntage(tage, offen, heute), 1);
+        Map<Integer, Double> anteile = StringRegel
+                .anteile(StringDienst.lerntage(tage, offen, heute, StringDienst.STROM_ARTEN), 1);
 
         // Ein Eingang, der nie etwas geliefert hat, ist unbelegt und bekommt keinen leeren Balken.
         TreeSet<Integer> belegt = new TreeSet<>(anteile.keySet());
@@ -82,7 +84,10 @@ public class StringAnsicht {
             if (kw != null) {
                 summe = (summe == null ? 0 : summe) + kw;
             }
-            eingaenge.add(new Eingang(n, kw, offen.stream().anyMatch(b -> b.eingang() == n)));
+            String art = offen.stream().filter(b -> b.eingang() == n).map(StringRepository.Befund::art).findFirst()
+                    .orElse(null);
+            eingaenge.add(new Eingang(n, kw, letzte == null ? null : letzte.i().get(n),
+                    letzte == null ? null : letzte.u().get(n), art != null, art));
         }
         List<Befund> befunde = offen.isEmpty() ? List.of() : befunde(k, offen, tage, heute, jetzt);
         boolean lernt = tage.stream().filter(StringRegel.Tag::gueltig).count() < StringRegel.LERN_MIN_TAGE;
@@ -95,17 +100,31 @@ public class StringAnsicht {
         List<StringRegel.Tag> woche = new ArrayList<>(tage.stream()
                 .filter(t -> !t.datum().isBefore(heute.minusDays(VERLAUF_TAGE - 1L)) && t.datum().isBefore(heute))
                 .toList());
-        woche.add(dienst.tag(k, repo.lage(k.siteId()), heute, jetzt, StringDienst.bezug(tage)));
+        woche.add(dienst.tag(k, repo.lage(k.siteId()), heute, jetzt, dienst.nennKw(k), StringDienst.bezug(tage)));
         return offen.stream().map(b -> {
             List<VerlaufTag> verlauf = new ArrayList<>();
             for (LocalDate d = heute.minusDays(VERLAUF_TAGE - 1L); !d.isAfter(heute); d = d.plusDays(1)) {
                 LocalDate tag = d;
                 verlauf.add(new VerlaufTag(tag, woche.stream()
                         .filter(t -> t.datum().equals(tag) && t.gueltig()).findFirst()
-                        .map(t -> StringRegel.verhaeltnisse(t.energie(), b.anteile()).get(b.eingang()))
+                        .map(t -> verhaeltnis(t, b))
                         .map(x -> (int) Math.round(x * 100)).orElse(null)));
             }
             return new Befund(b.eingang(), b.art(), b.seit(), b.defizitProzent(), verlauf);
         }).toList();
+    }
+
+    /** Verglichen wird die Größe, um die es im Befund geht: Strom, Spannung oder bei einem Ausfall die Leistung. */
+    private static Double verhaeltnis(StringRegel.Tag t, StringRepository.Befund b) {
+        Map<Integer, Double> werte = switch (b.art()) {
+            case StringRegel.STROM -> t.strom();
+            case StringRegel.SPANNUNG -> t.spannung();
+            default -> t.energie();
+        };
+        if (werte == null) {
+            return null;
+        }
+        return StringRegel.verhaeltnisse(werte, StringRegel.ausfall(b.art()) ? b.anteile() : b.basis())
+                .get(b.eingang());
     }
 }

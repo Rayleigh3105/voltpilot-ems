@@ -18,6 +18,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.sql.Date;
 import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
@@ -170,12 +171,16 @@ class StringDienstIT {
         Welt w = welt("CI");
         reihe(w, ENDE, null);
         Instant jetzt = Instant.now();
-        // Die jüngste Messung: die Werte vom Ausfalltag, 12:00 Uhr.
-        stroeme(w, jetzt.minusSeconds(120), 4.03, 3.93, 4.13, 4.11, 3.86, 0.0);
+        // Die letzten drei 5-Minuten-Fenster: die Werte vom Ausfalltag, 12:00 Uhr.
+        Instant ende = jetzt.minusSeconds(jetzt.getEpochSecond() % 300);
+        for (long vor : new long[] {660, 360, 60}) {
+            stroeme(w, ende.minusSeconds(vor), 4.03, 3.93, 4.13, 4.11, 3.86, 0.0);
+        }
 
         im(w, () -> dienst.lauf(jetzt));
 
-        assertThat(befunde(w)).containsExactly("6 schwach " + verschoben(AUSFALL, ENDE) + " 100.0");
+        LocalDate seit = ende.minusSeconds(900).atZone(HistoryRange.ZONE).toLocalDate();
+        assertThat(befunde(w)).containsExactly("6 offen " + seit + " 100.0");
         JsonNode g = ruf(w, "/api/v1/sites/" + w.site() + "/strings").get("geraete").get(0);
         assertThat(g.get("name").asText()).isEqualTo("Wechselrichter Halle 1");
         assertThat(g.get("wort").asText()).isEqualTo("String");
@@ -183,7 +188,10 @@ class StringDienstIT {
         assertThat(g.get("eingaenge")).hasSize(6);
         assertThat(g.get("eingaenge").get(0).get("kw").asDouble()).isCloseTo(2.418,
                 org.assertj.core.data.Offset.offset(0.001));
+        assertThat(g.get("eingaenge").get(0).get("v").asDouble()).isEqualTo(600);
+        assertThat(g.get("eingaenge").get(0).get("a").asDouble()).isEqualTo(4.03);
         assertThat(g.get("eingaenge").get(5).get("auffaellig").asBoolean()).isTrue();
+        assertThat(g.get("eingaenge").get(5).get("art").asText()).isEqualTo("offen");
         JsonNode verlauf = g.get("befunde").get(0).get("verlauf");
         assertThat(verlauf).hasSize(7);
         assertThat(verlauf.get(5).get("prozent").asInt()).as("gestern lieferte er nichts").isZero();
@@ -214,7 +222,33 @@ class StringDienstIT {
 
         im(w, () -> dienst.lauf(jetzt));
 
-        assertThat(befunde(w)).containsExactly("6 tot " + verschoben(AUSFALL, AUSFALL) + " 100.0");
+        assertThat(befunde(w)).containsExactly("6 offen " + verschoben(AUSFALL, AUSFALL) + " 100.0");
+    }
+
+    @Test
+    void stromNiedrigWirdHinweisUndKeineWarnung() {
+        Welt w = welt("CI");
+        LocalDate letzter = LocalDate.parse("2020-08-31");
+        reiheMitSpannung(w, "strom_niedrig", letzter);
+        // Ein Tag aus der ersten Fassung: ohne Strom und Spannung, der Lauf ergänzt ihn.
+        LocalDate alt = verschoben(LocalDate.parse("2020-08-20"), letzter);
+        root.update("INSERT INTO string_tag (tenant_id, site_id, entity_id, tag, energie, max_kw, fenster) "
+                + "VALUES (?, ?, ?, ?, '{\"1\": 1}'::jsonb, 1, 1)", w.mandant(), w.site(), w.wr(), Date.valueOf(alt));
+        Instant jetzt = Instant.now();
+
+        im(w, () -> {
+            dienst.lauf(jetzt);
+            ueberwachung.lauf(jetzt);
+            ueberwachung.lauf(jetzt.plusSeconds(60));
+        });
+
+        // Eingang 5 ist der Wechselrichter 23 der Reihe: ab dem 28.08. ein Drittel weniger Strom.
+        assertThat(befunde(w)).containsExactly("5 strom " + verschoben(LocalDate.parse("2020-08-28"), letzter) + " 33.1");
+        assertThat(root.queryForObject("SELECT strom IS NOT NULL AND fenster > 1 FROM string_tag "
+                + "WHERE entity_id = ? AND tag = ?", Boolean.class, w.wr(), Date.valueOf(alt))).isTrue();
+        assertThat(root.queryForList("SELECT wertart FROM alarm WHERE tenant_id = ?", String.class, w.mandant()))
+                .contains("pv.string_hinweis").doesNotContain("pv.string_auffaellig");
+        assertThat(katalog.eintrag("pv.string_hinweis").vorschlag().schwere()).isEqualTo("hinweis");
     }
 
     @Test
@@ -267,6 +301,35 @@ class StringDienstIT {
                             for (int n = 1; n <= 6; n++) {
                                 zeilen.add(zeile(w, HUAWEI + ".pv" + n + "-voltage", m, 600));
                                 zeilen.add(zeile(w, HUAWEI + ".pv" + n + "-current", m, x.get(n).asDouble()));
+                            }
+                        }
+                    }
+                }
+            }
+        } catch (IOException e) {
+            throw new IllegalStateException(e);
+        }
+        root.batchUpdate(WERT, zeilen);
+        wert(w, HUAWEI + ".pv-string-count", Instant.now().minusSeconds(60), 6);
+    }
+
+    /** Sechs gemessene Eingänge mit Spannung als Strings 1 bis 6, der letzte Tag der Reihe ist gestern. */
+    private void reiheMitSpannung(Welt w, String name, LocalDate letzter) {
+        List<Object[]> zeilen = new ArrayList<>();
+        try {
+            for (JsonNode f : MAPPER.readTree(Files.readString(
+                    Path.of("../../docs/contracts/v2/string-spannung-vectors.json"))).get("faelle")) {
+                if (!name.equals(f.get("name").asText())) {
+                    continue;
+                }
+                for (JsonNode tag : f.get("tage")) {
+                    LocalDate d = verschoben(LocalDate.parse(tag.get("tag").asText()), letzter);
+                    for (JsonNode x : tag.get("fenster")) {
+                        for (int drittel = 0; drittel < 3; drittel++) {
+                            Instant m = zeit(d, LocalTime.parse(x.get(0).asText())).plusSeconds(300L * drittel);
+                            for (int n = 1; n <= 6; n++) {
+                                zeilen.add(zeile(w, HUAWEI + ".pv" + n + "-voltage", m, x.get(2 * n - 1).asDouble()));
+                                zeilen.add(zeile(w, HUAWEI + ".pv" + n + "-current", m, x.get(2 * n).asDouble()));
                             }
                         }
                     }
