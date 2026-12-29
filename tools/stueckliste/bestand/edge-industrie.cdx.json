@@ -1,0 +1,444 @@
+{
+ "bomFormat": "CycloneDX",
+ "specVersion": "1.6",
+ "version": 1,
+ "metadata": {
+  "component": {
+   "type": "firmware",
+   "name": "voltpilot-edge-industrie",
+   "version": "bestand-2026-12-29"
+  },
+  "properties": [
+   {
+    "name": "vp:linie",
+    "value": "edge-industrie"
+   }
+  ]
+ },
+ "components": [
+  {
+   "type": "library",
+   "name": "github.com/eclipse/paho.mqtt.golang",
+   "purl": "pkg:golang/github.com/eclipse/paho.mqtt.golang@v1.5.1",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "vp-edge-industrie-linux-arm"
+    }
+   ],
+   "version": "v1.5.1"
+  },
+  {
+   "type": "library",
+   "name": "github.com/go-playground/locales",
+   "purl": "pkg:golang/github.com/go-playground/locales@v0.12.1",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "vp-edge-industrie-linux-arm"
+    }
+   ],
+   "version": "v0.12.1"
+  },
+  {
+   "type": "library",
+   "name": "github.com/go-playground/universal-translator",
+   "purl": "pkg:golang/github.com/go-playground/universal-translator@v0.16.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "vp-edge-industrie-linux-arm"
+    }
+   ],
+   "version": "v0.16.0"
+  },
+  {
+   "type": "library",
+   "name": "github.com/gorilla/mux",
+   "purl": "pkg:golang/github.com/gorilla/mux@v1.8.1",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "vp-edge-industrie-linux-arm"
+    }
+   ],
+   "version": "v1.8.1"
+  },
+  {
+   "type": "library",
+   "name": "github.com/gorilla/websocket",
+   "purl": "pkg:golang/github.com/gorilla/websocket@v1.5.3",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "vp-edge-industrie-linux-arm"
+    }
+   ],
+   "version": "v1.5.3"
+  },
+  {
+   "type": "library",
+   "name": "github.com/leodido/go-urn",
+   "purl": "pkg:golang/github.com/leodido/go-urn@v1.1.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "vp-edge-industrie-linux-arm"
+    }
+   ],
+   "version": "v1.1.0"
+  },
+  {
+   "type": "library",
+   "name": "github.com/lorenzodonini/ocpp-go",
+   "purl": "pkg:golang/github.com/lorenzodonini/ocpp-go@v0.19.1-0.20250301194846-e61d3d8e9f4b",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "vp-edge-industrie-linux-arm"
+    }
+   ],
+   "version": "v0.19.1-0.20250301194846-e61d3d8e9f4b"
+  },
+  {
+   "type": "library",
+   "name": "github.com/mochi-mqtt/server/v2",
+   "purl": "pkg:golang/github.com/mochi-mqtt/server/v2@v2.7.9",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "vp-edge-industrie-linux-arm"
+    }
+   ],
+   "version": "v2.7.9"
+  },
+  {
+   "type": "library",
+   "name": "github.com/relvacode/iso8601",
+   "purl": "pkg:golang/github.com/relvacode/iso8601@v1.6.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "vp-edge-industrie-linux-arm"
+    }
+   ],
+   "version": "v1.6.0"
+  },
+  {
+   "type": "library",
+   "name": "github.com/rs/xid",
+   "purl": "pkg:golang/github.com/rs/xid@v1.4.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "vp-edge-industrie-linux-arm"
+    }
+   ],
+   "version": "v1.4.0"
+  },
+  {
+   "type": "library",
+   "name": "golang.org/x/net",
+   "purl": "pkg:golang/golang.org/x/net@v0.44.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "vp-edge-industrie-linux-arm"
+    }
+   ],
+   "version": "v0.44.0"
+  },
+  {
+   "type": "library",
+   "name": "golang.org/x/sync",
+   "purl": "pkg:golang/golang.org/x/sync@v0.17.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "vp-edge-industrie-linux-arm"
+    }
+   ],
+   "version": "v0.17.0"
+  },
+  {
+   "type": "library",
+   "name": "gopkg.in/go-playground/validator.v9",
+   "purl": "pkg:golang/gopkg.in/go-playground/validator.v9@v9.30.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "vp-edge-industrie-linux-arm"
+    }
+   ],
+   "version": "v9.30.0"
+  },
+  {
+   "type": "library",
+   "name": "gopkg.in/yaml.v3",
+   "purl": "pkg:golang/gopkg.in/yaml.v3@v3.0.1",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "vp-edge-industrie-linux-arm"
+    }
+   ],
+   "version": "v3.0.1"
+  },
+  {
+   "type": "library",
+   "name": "stdlib",
+   "purl": "pkg:golang/stdlib@1.24.13",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "vp-edge-industrie-linux-arm"
+    }
+   ],
+   "version": "1.24.13"
+  },
+  {
+   "type": "library",
+   "name": "github.com/google/btree",
+   "purl": "pkg:golang/github.com/google/btree@v1.1.2",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "vp-wartung-linux-arm"
+    }
+   ],
+   "version": "v1.1.2"
+  },
+  {
+   "type": "library",
+   "name": "golang.org/x/crypto",
+   "purl": "pkg:golang/golang.org/x/crypto@v0.48.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "vp-wartung-linux-arm"
+    }
+   ],
+   "version": "v0.48.0"
+  },
+  {
+   "type": "library",
+   "name": "golang.org/x/net",
+   "purl": "pkg:golang/golang.org/x/net@v0.49.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "vp-wartung-linux-arm"
+    }
+   ],
+   "version": "v0.49.0"
+  },
+  {
+   "type": "library",
+   "name": "golang.org/x/sys",
+   "purl": "pkg:golang/golang.org/x/sys@v0.41.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "vp-wartung-linux-arm"
+    }
+   ],
+   "version": "v0.41.0"
+  },
+  {
+   "type": "library",
+   "name": "golang.org/x/time",
+   "purl": "pkg:golang/golang.org/x/time@v0.7.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "vp-wartung-linux-arm"
+    }
+   ],
+   "version": "v0.7.0"
+  },
+  {
+   "type": "library",
+   "name": "golang.zx2c4.com/wireguard",
+   "purl": "pkg:golang/golang.zx2c4.com/wireguard@v0.0.0-20250521234502-f333402bd9cb",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "vp-wartung-linux-arm"
+    }
+   ],
+   "version": "v0.0.0-20250521234502-f333402bd9cb"
+  },
+  {
+   "type": "library",
+   "name": "gvisor.dev/gvisor",
+   "purl": "pkg:golang/gvisor.dev/gvisor@v0.0.0-20250503011706-39ed1f5ac29c",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "vp-wartung-linux-arm"
+    }
+   ],
+   "version": "v0.0.0-20250503011706-39ed1f5ac29c"
+  },
+  {
+   "type": "library",
+   "name": "stdlib",
+   "purl": "pkg:golang/stdlib@1.24.13",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "vp-wartung-linux-arm"
+    }
+   ],
+   "version": "1.24.13"
+  },
+  {
+   "type": "library",
+   "name": "busybox",
+   "purl": "pkg:generic/busybox@1.37.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "wago-firmware"
+    }
+   ],
+   "version": "1.37.0",
+   "cpe": "cpe:2.3:a:busybox:busybox:1.37.0:*:*:*:*:*:*:*"
+  },
+  {
+   "type": "library",
+   "name": "codesys-runtime",
+   "purl": "pkg:generic/codesys-runtime@3.5.21.2",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "wago-firmware"
+    }
+   ],
+   "version": "3.5.21.2",
+   "cpe": "cpe:2.3:a:codesys:runtime_toolkit:3.5.21.2:*:*:*:*:*:*:*"
+  },
+  {
+   "type": "library",
+   "name": "curl",
+   "purl": "pkg:generic/curl@8.10.1",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "wago-firmware"
+    }
+   ],
+   "version": "8.10.1",
+   "cpe": "cpe:2.3:a:haxx:curl:8.10.1:*:*:*:*:*:*:*"
+  },
+  {
+   "type": "library",
+   "name": "linux-kernel",
+   "purl": "pkg:generic/linux-kernel@6.6.49",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "wago-firmware"
+    }
+   ],
+   "version": "6.6.49"
+  },
+  {
+   "type": "library",
+   "name": "mosquitto",
+   "purl": "pkg:generic/mosquitto@2.0.21",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "wago-firmware"
+    }
+   ],
+   "version": "2.0.21",
+   "cpe": "cpe:2.3:a:eclipse:mosquitto:2.0.21:*:*:*:*:*:*:*"
+  },
+  {
+   "type": "library",
+   "name": "openssh",
+   "purl": "pkg:generic/openssh@9.9p1",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "wago-firmware"
+    }
+   ],
+   "version": "9.9p1",
+   "cpe": "cpe:2.3:a:openbsd:openssh:9.9:p1:*:*:*:*:*:*"
+  },
+  {
+   "type": "library",
+   "name": "openssl",
+   "purl": "pkg:generic/openssl@3.2.4",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "wago-firmware"
+    }
+   ],
+   "version": "3.2.4",
+   "cpe": "cpe:2.3:a:openssl:openssl:3.2.4:*:*:*:*:*:*:*"
+  },
+  {
+   "type": "library",
+   "name": "sqlite",
+   "purl": "pkg:generic/sqlite@3.50.4",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "wago-firmware"
+    }
+   ],
+   "version": "3.50.4",
+   "cpe": "cpe:2.3:a:sqlite:sqlite:3.50.4:*:*:*:*:*:*:*"
+  },
+  {
+   "type": "library",
+   "name": "sudo",
+   "purl": "pkg:generic/sudo@1.9.17p1",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "wago-firmware"
+    }
+   ],
+   "version": "1.9.17p1",
+   "cpe": "cpe:2.3:a:sudo_project:sudo:1.9.17:p1:*:*:*:*:*:*"
+  },
+  {
+   "type": "firmware",
+   "name": "wago-pfc200-firmware",
+   "purl": "pkg:generic/wago/pfc200-firmware@04.08.09%2830%29",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "wago-firmware"
+    }
+   ],
+   "version": "04.08.09(30)",
+   "cpe": "cpe:2.3:o:wago:pfc200_firmware:30:*:*:*:*:*:*:*",
+   "externalReferences": [
+    {
+     "type": "release-notes",
+     "url": "https://downloadcenter.wago.com/api/uploads/2026_04_30_Release_Notes_750_8x1x_1f44b204cd.pdf"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "zlib",
+   "purl": "pkg:generic/zlib@1.3.1",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "wago-firmware"
+    }
+   ],
+   "version": "1.3.1",
+   "cpe": "cpe:2.3:a:zlib:zlib:1.3.1:*:*:*:*:*:*:*"
+  }
+ ]
+}

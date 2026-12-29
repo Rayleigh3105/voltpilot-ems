@@ -1,0 +1,2100 @@
+{
+ "bomFormat": "CycloneDX",
+ "specVersion": "1.6",
+ "version": 1,
+ "metadata": {
+  "component": {
+   "type": "firmware",
+   "name": "voltpilot-edge-light",
+   "version": "bestand-2026-12-29"
+  },
+  "properties": [
+   {
+    "name": "vp:linie",
+    "value": "edge-light"
+   }
+  ]
+ },
+ "components": [
+  {
+   "type": "library",
+   "name": "apk-mbedtls",
+   "purl": "pkg:apk/openwrt/apk-mbedtls@3.0.5-r3?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-abbild"
+    }
+   ],
+   "version": "3.0.5-r3"
+  },
+  {
+   "type": "library",
+   "name": "attendedsysupgrade-common",
+   "purl": "pkg:apk/openwrt/attendedsysupgrade-common@10?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-abbild"
+    }
+   ],
+   "version": "10"
+  },
+  {
+   "type": "library",
+   "name": "base-files",
+   "purl": "pkg:apk/openwrt/base-files@1711~f5dae5ece4?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-abbild"
+    }
+   ],
+   "version": "1711~f5dae5ece4"
+  },
+  {
+   "type": "library",
+   "name": "busybox",
+   "purl": "pkg:apk/openwrt/busybox@1.37.0-r6?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-abbild"
+    }
+   ],
+   "version": "1.37.0-r6",
+   "cpe": "cpe:2.3:a:busybox:busybox:1.37.0:*:*:*:*:*:*:*"
+  },
+  {
+   "type": "library",
+   "name": "ca-bundle",
+   "purl": "pkg:apk/openwrt/ca-bundle@20260601-r1?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-abbild"
+    }
+   ],
+   "version": "20260601-r1"
+  },
+  {
+   "type": "library",
+   "name": "cgi-io",
+   "purl": "pkg:apk/openwrt/cgi-io@2026.06.28~7314451c-r1?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-abbild"
+    }
+   ],
+   "version": "2026.06.28~7314451c-r1"
+  },
+  {
+   "type": "library",
+   "name": "dnsmasq",
+   "purl": "pkg:apk/openwrt/dnsmasq@2.93-r1?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-abbild"
+    }
+   ],
+   "version": "2.93-r1",
+   "cpe": "cpe:2.3:a:thekelleys:dnsmasq:2.93:*:*:*:*:*:*:*"
+  },
+  {
+   "type": "library",
+   "name": "dropbear",
+   "purl": "pkg:apk/openwrt/dropbear@2025.89-r3?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-abbild"
+    }
+   ],
+   "version": "2025.89-r3",
+   "cpe": "cpe:2.3:a:dropbear_ssh_project:dropbear_ssh:2025.89:*:*:*:*:*:*:*"
+  },
+  {
+   "type": "library",
+   "name": "firewall4",
+   "purl": "pkg:apk/openwrt/firewall4@2025.03.17~b6e51575-r2?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-abbild"
+    }
+   ],
+   "version": "2025.03.17~b6e51575-r2"
+  },
+  {
+   "type": "library",
+   "name": "fstools",
+   "purl": "pkg:apk/openwrt/fstools@2026.05.23~16718b6e-r1?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-abbild"
+    }
+   ],
+   "version": "2026.05.23~16718b6e-r1"
+  },
+  {
+   "type": "library",
+   "name": "fwtool",
+   "purl": "pkg:apk/openwrt/fwtool@2025.10.03~04cd252e-r1?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-abbild"
+    }
+   ],
+   "version": "2025.10.03~04cd252e-r1"
+  },
+  {
+   "type": "library",
+   "name": "getrandom",
+   "purl": "pkg:apk/openwrt/getrandom@2025.10.30~6f78fa49-r1?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-abbild"
+    }
+   ],
+   "version": "2025.10.30~6f78fa49-r1"
+  },
+  {
+   "type": "library",
+   "name": "hostapd-common",
+   "purl": "pkg:apk/openwrt/hostapd-common@2025.08.26~ca266cc2-r1?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-abbild"
+    }
+   ],
+   "version": "2025.08.26~ca266cc2-r1"
+  },
+  {
+   "type": "library",
+   "name": "iw",
+   "purl": "pkg:apk/openwrt/iw@6.17-r1?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-abbild"
+    }
+   ],
+   "version": "6.17-r1"
+  },
+  {
+   "type": "library",
+   "name": "jansson4",
+   "purl": "pkg:apk/openwrt/jansson4@2.14.1-r1?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-abbild"
+    }
+   ],
+   "version": "2.14.1-r1"
+  },
+  {
+   "type": "library",
+   "name": "jshn",
+   "purl": "pkg:apk/openwrt/jshn@2026.06.19~7dd12784-r1?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-abbild"
+    }
+   ],
+   "version": "2026.06.19~7dd12784-r1"
+  },
+  {
+   "type": "library",
+   "name": "jsonfilter",
+   "purl": "pkg:apk/openwrt/jsonfilter@2026.03.16~b9034210-r1?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-abbild"
+    }
+   ],
+   "version": "2026.03.16~b9034210-r1"
+  },
+  {
+   "type": "library",
+   "name": "kmod-cfg80211",
+   "purl": "pkg:apk/openwrt/kmod-cfg80211@6.12.94.6.18.26-r1?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-abbild"
+    }
+   ],
+   "version": "6.12.94.6.18.26-r1"
+  },
+  {
+   "type": "library",
+   "name": "kmod-crypto-aead",
+   "purl": "pkg:apk/openwrt/kmod-crypto-aead@6.12.94-r1?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-abbild"
+    }
+   ],
+   "version": "6.12.94-r1"
+  },
+  {
+   "type": "library",
+   "name": "kmod-crypto-ccm",
+   "purl": "pkg:apk/openwrt/kmod-crypto-ccm@6.12.94-r1?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-abbild"
+    }
+   ],
+   "version": "6.12.94-r1"
+  },
+  {
+   "type": "library",
+   "name": "kmod-crypto-cmac",
+   "purl": "pkg:apk/openwrt/kmod-crypto-cmac@6.12.94-r1?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-abbild"
+    }
+   ],
+   "version": "6.12.94-r1"
+  },
+  {
+   "type": "library",
+   "name": "kmod-crypto-crc32c",
+   "purl": "pkg:apk/openwrt/kmod-crypto-crc32c@6.12.94-r1?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-abbild"
+    }
+   ],
+   "version": "6.12.94-r1"
+  },
+  {
+   "type": "library",
+   "name": "kmod-crypto-ctr",
+   "purl": "pkg:apk/openwrt/kmod-crypto-ctr@6.12.94-r1?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-abbild"
+    }
+   ],
+   "version": "6.12.94-r1"
+  },
+  {
+   "type": "library",
+   "name": "kmod-crypto-gcm",
+   "purl": "pkg:apk/openwrt/kmod-crypto-gcm@6.12.94-r1?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-abbild"
+    }
+   ],
+   "version": "6.12.94-r1"
+  },
+  {
+   "type": "library",
+   "name": "kmod-crypto-geniv",
+   "purl": "pkg:apk/openwrt/kmod-crypto-geniv@6.12.94-r1?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-abbild"
+    }
+   ],
+   "version": "6.12.94-r1"
+  },
+  {
+   "type": "library",
+   "name": "kmod-crypto-gf128",
+   "purl": "pkg:apk/openwrt/kmod-crypto-gf128@6.12.94-r1?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-abbild"
+    }
+   ],
+   "version": "6.12.94-r1"
+  },
+  {
+   "type": "library",
+   "name": "kmod-crypto-ghash",
+   "purl": "pkg:apk/openwrt/kmod-crypto-ghash@6.12.94-r1?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-abbild"
+    }
+   ],
+   "version": "6.12.94-r1"
+  },
+  {
+   "type": "library",
+   "name": "kmod-crypto-hash",
+   "purl": "pkg:apk/openwrt/kmod-crypto-hash@6.12.94-r1?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-abbild"
+    }
+   ],
+   "version": "6.12.94-r1"
+  },
+  {
+   "type": "library",
+   "name": "kmod-crypto-hmac",
+   "purl": "pkg:apk/openwrt/kmod-crypto-hmac@6.12.94-r1?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-abbild"
+    }
+   ],
+   "version": "6.12.94-r1"
+  },
+  {
+   "type": "library",
+   "name": "kmod-crypto-manager",
+   "purl": "pkg:apk/openwrt/kmod-crypto-manager@6.12.94-r1?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-abbild"
+    }
+   ],
+   "version": "6.12.94-r1"
+  },
+  {
+   "type": "library",
+   "name": "kmod-crypto-null",
+   "purl": "pkg:apk/openwrt/kmod-crypto-null@6.12.94-r1?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-abbild"
+    }
+   ],
+   "version": "6.12.94-r1"
+  },
+  {
+   "type": "library",
+   "name": "kmod-crypto-rng",
+   "purl": "pkg:apk/openwrt/kmod-crypto-rng@6.12.94-r1?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-abbild"
+    }
+   ],
+   "version": "6.12.94-r1"
+  },
+  {
+   "type": "library",
+   "name": "kmod-crypto-seqiv",
+   "purl": "pkg:apk/openwrt/kmod-crypto-seqiv@6.12.94-r1?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-abbild"
+    }
+   ],
+   "version": "6.12.94-r1"
+  },
+  {
+   "type": "library",
+   "name": "kmod-crypto-sha3",
+   "purl": "pkg:apk/openwrt/kmod-crypto-sha3@6.12.94-r1?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-abbild"
+    }
+   ],
+   "version": "6.12.94-r1"
+  },
+  {
+   "type": "library",
+   "name": "kmod-crypto-sha512",
+   "purl": "pkg:apk/openwrt/kmod-crypto-sha512@6.12.94-r1?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-abbild"
+    }
+   ],
+   "version": "6.12.94-r1"
+  },
+  {
+   "type": "library",
+   "name": "kmod-gpio-button-hotplug",
+   "purl": "pkg:apk/openwrt/kmod-gpio-button-hotplug@6.12.94-r5?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-abbild"
+    }
+   ],
+   "version": "6.12.94-r5"
+  },
+  {
+   "type": "library",
+   "name": "kmod-leds-gpio",
+   "purl": "pkg:apk/openwrt/kmod-leds-gpio@6.12.94-r1?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-abbild"
+    }
+   ],
+   "version": "6.12.94-r1"
+  },
+  {
+   "type": "library",
+   "name": "kmod-lib-crc-ccitt",
+   "purl": "pkg:apk/openwrt/kmod-lib-crc-ccitt@6.12.94-r1?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-abbild"
+    }
+   ],
+   "version": "6.12.94-r1"
+  },
+  {
+   "type": "library",
+   "name": "kmod-lib-crc32c",
+   "purl": "pkg:apk/openwrt/kmod-lib-crc32c@6.12.94-r1?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-abbild"
+    }
+   ],
+   "version": "6.12.94-r1"
+  },
+  {
+   "type": "library",
+   "name": "kmod-mac80211",
+   "purl": "pkg:apk/openwrt/kmod-mac80211@6.12.94.6.18.26-r1?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-abbild"
+    }
+   ],
+   "version": "6.12.94.6.18.26-r1"
+  },
+  {
+   "type": "library",
+   "name": "kmod-mt76-core",
+   "purl": "pkg:apk/openwrt/kmod-mt76-core@6.12.94.2026.03.19~39c960c3-r2?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-abbild"
+    }
+   ],
+   "version": "6.12.94.2026.03.19~39c960c3-r2"
+  },
+  {
+   "type": "library",
+   "name": "kmod-mt7603",
+   "purl": "pkg:apk/openwrt/kmod-mt7603@6.12.94.2026.03.19~39c960c3-r2?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-abbild"
+    }
+   ],
+   "version": "6.12.94.2026.03.19~39c960c3-r2"
+  },
+  {
+   "type": "library",
+   "name": "kmod-nf-conntrack",
+   "purl": "pkg:apk/openwrt/kmod-nf-conntrack@6.12.94-r1?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-abbild"
+    }
+   ],
+   "version": "6.12.94-r1"
+  },
+  {
+   "type": "library",
+   "name": "kmod-nf-conntrack6",
+   "purl": "pkg:apk/openwrt/kmod-nf-conntrack6@6.12.94-r1?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-abbild"
+    }
+   ],
+   "version": "6.12.94-r1"
+  },
+  {
+   "type": "library",
+   "name": "kmod-nf-flow",
+   "purl": "pkg:apk/openwrt/kmod-nf-flow@6.12.94-r1?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-abbild"
+    }
+   ],
+   "version": "6.12.94-r1"
+  },
+  {
+   "type": "library",
+   "name": "kmod-nf-log",
+   "purl": "pkg:apk/openwrt/kmod-nf-log@6.12.94-r1?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-abbild"
+    }
+   ],
+   "version": "6.12.94-r1"
+  },
+  {
+   "type": "library",
+   "name": "kmod-nf-log6",
+   "purl": "pkg:apk/openwrt/kmod-nf-log6@6.12.94-r1?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-abbild"
+    }
+   ],
+   "version": "6.12.94-r1"
+  },
+  {
+   "type": "library",
+   "name": "kmod-nf-nat",
+   "purl": "pkg:apk/openwrt/kmod-nf-nat@6.12.94-r1?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-abbild"
+    }
+   ],
+   "version": "6.12.94-r1"
+  },
+  {
+   "type": "library",
+   "name": "kmod-nf-reject",
+   "purl": "pkg:apk/openwrt/kmod-nf-reject@6.12.94-r1?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-abbild"
+    }
+   ],
+   "version": "6.12.94-r1"
+  },
+  {
+   "type": "library",
+   "name": "kmod-nf-reject6",
+   "purl": "pkg:apk/openwrt/kmod-nf-reject6@6.12.94-r1?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-abbild"
+    }
+   ],
+   "version": "6.12.94-r1"
+  },
+  {
+   "type": "library",
+   "name": "kmod-nfnetlink",
+   "purl": "pkg:apk/openwrt/kmod-nfnetlink@6.12.94-r1?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-abbild"
+    }
+   ],
+   "version": "6.12.94-r1"
+  },
+  {
+   "type": "library",
+   "name": "kmod-nft-core",
+   "purl": "pkg:apk/openwrt/kmod-nft-core@6.12.94-r1?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-abbild"
+    }
+   ],
+   "version": "6.12.94-r1"
+  },
+  {
+   "type": "library",
+   "name": "kmod-nft-fib",
+   "purl": "pkg:apk/openwrt/kmod-nft-fib@6.12.94-r1?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-abbild"
+    }
+   ],
+   "version": "6.12.94-r1"
+  },
+  {
+   "type": "library",
+   "name": "kmod-nft-nat",
+   "purl": "pkg:apk/openwrt/kmod-nft-nat@6.12.94-r1?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-abbild"
+    }
+   ],
+   "version": "6.12.94-r1"
+  },
+  {
+   "type": "library",
+   "name": "kmod-nft-offload",
+   "purl": "pkg:apk/openwrt/kmod-nft-offload@6.12.94-r1?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-abbild"
+    }
+   ],
+   "version": "6.12.94-r1"
+  },
+  {
+   "type": "library",
+   "name": "kmod-ppp",
+   "purl": "pkg:apk/openwrt/kmod-ppp@6.12.94-r1?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-abbild"
+    }
+   ],
+   "version": "6.12.94-r1"
+  },
+  {
+   "type": "library",
+   "name": "kmod-pppoe",
+   "purl": "pkg:apk/openwrt/kmod-pppoe@6.12.94-r1?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-abbild"
+    }
+   ],
+   "version": "6.12.94-r1"
+  },
+  {
+   "type": "library",
+   "name": "kmod-pppox",
+   "purl": "pkg:apk/openwrt/kmod-pppox@6.12.94-r1?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-abbild"
+    }
+   ],
+   "version": "6.12.94-r1"
+  },
+  {
+   "type": "library",
+   "name": "kmod-slhc",
+   "purl": "pkg:apk/openwrt/kmod-slhc@6.12.94-r1?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-abbild"
+    }
+   ],
+   "version": "6.12.94-r1"
+  },
+  {
+   "type": "library",
+   "name": "libblobmsg-json20260213",
+   "purl": "pkg:apk/openwrt/libblobmsg-json20260213@2026.06.19~7dd12784-r1?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-abbild"
+    }
+   ],
+   "version": "2026.06.19~7dd12784-r1"
+  },
+  {
+   "type": "library",
+   "name": "libc",
+   "purl": "pkg:apk/openwrt/libc@1.2.5-r5?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-abbild"
+    }
+   ],
+   "version": "1.2.5-r5"
+  },
+  {
+   "type": "library",
+   "name": "libgcc1",
+   "purl": "pkg:apk/openwrt/libgcc1@14.3.0-r5?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-abbild"
+    }
+   ],
+   "version": "14.3.0-r5"
+  },
+  {
+   "type": "library",
+   "name": "libiwinfo-data",
+   "purl": "pkg:apk/openwrt/libiwinfo-data@2026.01.14~f5dd57a8-r1?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-abbild"
+    }
+   ],
+   "version": "2026.01.14~f5dd57a8-r1"
+  },
+  {
+   "type": "library",
+   "name": "libiwinfo20230701",
+   "purl": "pkg:apk/openwrt/libiwinfo20230701@2026.01.14~f5dd57a8-r1?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-abbild"
+    }
+   ],
+   "version": "2026.01.14~f5dd57a8-r1"
+  },
+  {
+   "type": "library",
+   "name": "libjson-c5",
+   "purl": "pkg:apk/openwrt/libjson-c5@0.18-r1?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-abbild"
+    }
+   ],
+   "version": "0.18-r1"
+  },
+  {
+   "type": "library",
+   "name": "libjson-script20260213",
+   "purl": "pkg:apk/openwrt/libjson-script20260213@2026.06.19~7dd12784-r1?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-abbild"
+    }
+   ],
+   "version": "2026.06.19~7dd12784-r1"
+  },
+  {
+   "type": "library",
+   "name": "liblucihttp-ucode",
+   "purl": "pkg:apk/openwrt/liblucihttp-ucode@2023.03.15~9b5b683f-r1?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-abbild"
+    }
+   ],
+   "version": "2023.03.15~9b5b683f-r1"
+  },
+  {
+   "type": "library",
+   "name": "liblucihttp0",
+   "purl": "pkg:apk/openwrt/liblucihttp0@2023.03.15~9b5b683f-r1?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-abbild"
+    }
+   ],
+   "version": "2023.03.15~9b5b683f-r1"
+  },
+  {
+   "type": "library",
+   "name": "libmbedtls21",
+   "purl": "pkg:apk/openwrt/libmbedtls21@3.6.6-r2?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-abbild"
+    }
+   ],
+   "version": "3.6.6-r2"
+  },
+  {
+   "type": "library",
+   "name": "libmnl0",
+   "purl": "pkg:apk/openwrt/libmnl0@1.0.5-r1?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-abbild"
+    }
+   ],
+   "version": "1.0.5-r1"
+  },
+  {
+   "type": "library",
+   "name": "libnftnl11",
+   "purl": "pkg:apk/openwrt/libnftnl11@1.3.1-r1?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-abbild"
+    }
+   ],
+   "version": "1.3.1-r1"
+  },
+  {
+   "type": "library",
+   "name": "libnl-tiny1",
+   "purl": "pkg:apk/openwrt/libnl-tiny1@2025.12.02~40493a65-r1?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-abbild"
+    }
+   ],
+   "version": "2025.12.02~40493a65-r1"
+  },
+  {
+   "type": "library",
+   "name": "libubox20260213",
+   "purl": "pkg:apk/openwrt/libubox20260213@2026.06.19~7dd12784-r1?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-abbild"
+    }
+   ],
+   "version": "2026.06.19~7dd12784-r1"
+  },
+  {
+   "type": "library",
+   "name": "libubus20251202",
+   "purl": "pkg:apk/openwrt/libubus20251202@2026.06.28~24864e78-r2?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-abbild"
+    }
+   ],
+   "version": "2026.06.28~24864e78-r2"
+  },
+  {
+   "type": "library",
+   "name": "libuci20250120",
+   "purl": "pkg:apk/openwrt/libuci20250120@2025.12.02~66127cd7-r1?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-abbild"
+    }
+   ],
+   "version": "2025.12.02~66127cd7-r1"
+  },
+  {
+   "type": "library",
+   "name": "libuclient20201210",
+   "purl": "pkg:apk/openwrt/libuclient20201210@2026.06.07~daad21fa-r1?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-abbild"
+    }
+   ],
+   "version": "2026.06.07~daad21fa-r1"
+  },
+  {
+   "type": "library",
+   "name": "libucode20230711",
+   "purl": "pkg:apk/openwrt/libucode20230711@2026.01.16~85922056-r1?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-abbild"
+    }
+   ],
+   "version": "2026.01.16~85922056-r1"
+  },
+  {
+   "type": "library",
+   "name": "libudebug",
+   "purl": "pkg:apk/openwrt/libudebug@2026.01.16~875e1a7a?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-abbild"
+    }
+   ],
+   "version": "2026.01.16~875e1a7a"
+  },
+  {
+   "type": "library",
+   "name": "libustream-mbedtls20201210",
+   "purl": "pkg:apk/openwrt/libustream-mbedtls20201210@2026.03.01~99f1c0db-r1?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-abbild"
+    }
+   ],
+   "version": "2026.03.01~99f1c0db-r1"
+  },
+  {
+   "type": "library",
+   "name": "linux-kernel",
+   "purl": "pkg:generic/linux-kernel@6.12.94",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-abbild"
+    }
+   ],
+   "version": "6.12.94"
+  },
+  {
+   "type": "library",
+   "name": "logd",
+   "purl": "pkg:apk/openwrt/logd@2025.10.30~6f78fa49-r1?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-abbild"
+    }
+   ],
+   "version": "2025.10.30~6f78fa49-r1"
+  },
+  {
+   "type": "library",
+   "name": "luci",
+   "purl": "pkg:apk/openwrt/luci@26.180.75667~128a781?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-abbild"
+    }
+   ],
+   "version": "26.180.75667~128a781"
+  },
+  {
+   "type": "library",
+   "name": "luci-app-attendedsysupgrade",
+   "purl": "pkg:apk/openwrt/luci-app-attendedsysupgrade@26.180.75667~128a781?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-abbild"
+    }
+   ],
+   "version": "26.180.75667~128a781"
+  },
+  {
+   "type": "library",
+   "name": "luci-app-firewall",
+   "purl": "pkg:apk/openwrt/luci-app-firewall@26.180.75667~128a781?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-abbild"
+    }
+   ],
+   "version": "26.180.75667~128a781"
+  },
+  {
+   "type": "library",
+   "name": "luci-app-package-manager",
+   "purl": "pkg:apk/openwrt/luci-app-package-manager@26.180.75667~128a781?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-abbild"
+    }
+   ],
+   "version": "26.180.75667~128a781"
+  },
+  {
+   "type": "library",
+   "name": "luci-base",
+   "purl": "pkg:apk/openwrt/luci-base@26.180.75667~128a781?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-abbild"
+    }
+   ],
+   "version": "26.180.75667~128a781"
+  },
+  {
+   "type": "library",
+   "name": "luci-lib-uqr",
+   "purl": "pkg:apk/openwrt/luci-lib-uqr@26.180.75667~128a781?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-abbild"
+    }
+   ],
+   "version": "26.180.75667~128a781"
+  },
+  {
+   "type": "library",
+   "name": "luci-light",
+   "purl": "pkg:apk/openwrt/luci-light@26.180.75667~128a781?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-abbild"
+    }
+   ],
+   "version": "26.180.75667~128a781"
+  },
+  {
+   "type": "library",
+   "name": "luci-mod-admin-full",
+   "purl": "pkg:apk/openwrt/luci-mod-admin-full@26.180.75667~128a781?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-abbild"
+    }
+   ],
+   "version": "26.180.75667~128a781"
+  },
+  {
+   "type": "library",
+   "name": "luci-mod-network",
+   "purl": "pkg:apk/openwrt/luci-mod-network@26.180.75667~128a781?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-abbild"
+    }
+   ],
+   "version": "26.180.75667~128a781"
+  },
+  {
+   "type": "library",
+   "name": "luci-mod-status",
+   "purl": "pkg:apk/openwrt/luci-mod-status@26.180.75667~128a781?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-abbild"
+    }
+   ],
+   "version": "26.180.75667~128a781"
+  },
+  {
+   "type": "library",
+   "name": "luci-mod-system",
+   "purl": "pkg:apk/openwrt/luci-mod-system@26.180.75667~128a781?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-abbild"
+    }
+   ],
+   "version": "26.180.75667~128a781"
+  },
+  {
+   "type": "library",
+   "name": "luci-proto-ipv6",
+   "purl": "pkg:apk/openwrt/luci-proto-ipv6@26.180.75667~128a781?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-abbild"
+    }
+   ],
+   "version": "26.180.75667~128a781"
+  },
+  {
+   "type": "library",
+   "name": "luci-proto-ppp",
+   "purl": "pkg:apk/openwrt/luci-proto-ppp@26.180.75667~128a781?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-abbild"
+    }
+   ],
+   "version": "26.180.75667~128a781"
+  },
+  {
+   "type": "library",
+   "name": "luci-ssl",
+   "purl": "pkg:apk/openwrt/luci-ssl@26.180.75667~128a781?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-abbild"
+    }
+   ],
+   "version": "26.180.75667~128a781"
+  },
+  {
+   "type": "library",
+   "name": "luci-theme-bootstrap",
+   "purl": "pkg:apk/openwrt/luci-theme-bootstrap@26.180.75667~128a781?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-abbild"
+    }
+   ],
+   "version": "26.180.75667~128a781"
+  },
+  {
+   "type": "library",
+   "name": "mtd",
+   "purl": "pkg:apk/openwrt/mtd@27?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-abbild"
+    }
+   ],
+   "version": "27"
+  },
+  {
+   "type": "library",
+   "name": "netifd",
+   "purl": "pkg:apk/openwrt/netifd@2026.02.26~cbb83a18-r1?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-abbild"
+    }
+   ],
+   "version": "2026.02.26~cbb83a18-r1"
+  },
+  {
+   "type": "library",
+   "name": "nftables-json",
+   "purl": "pkg:apk/openwrt/nftables-json@1.1.6-r2?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-abbild"
+    }
+   ],
+   "version": "1.1.6-r2"
+  },
+  {
+   "type": "library",
+   "name": "odhcp6c",
+   "purl": "pkg:apk/openwrt/odhcp6c@2026.06.20~07d324ee-r1?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-abbild"
+    }
+   ],
+   "version": "2026.06.20~07d324ee-r1"
+  },
+  {
+   "type": "library",
+   "name": "odhcpd-ipv6only",
+   "purl": "pkg:apk/openwrt/odhcpd-ipv6only@2026.06.29~5d7be43f-r1?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-abbild"
+    }
+   ],
+   "version": "2026.06.29~5d7be43f-r1"
+  },
+  {
+   "type": "operating-system",
+   "name": "openwrt",
+   "purl": "pkg:generic/openwrt@25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-abbild"
+    }
+   ],
+   "version": "25.12.5"
+  },
+  {
+   "type": "library",
+   "name": "openwrt-keyring",
+   "purl": "pkg:apk/openwrt/openwrt-keyring@2025.12.10~f0670054-r1?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-abbild"
+    }
+   ],
+   "version": "2025.12.10~f0670054-r1"
+  },
+  {
+   "type": "library",
+   "name": "ppp",
+   "purl": "pkg:apk/openwrt/ppp@2.5.2-r3?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-abbild"
+    }
+   ],
+   "version": "2.5.2-r3"
+  },
+  {
+   "type": "library",
+   "name": "ppp-mod-pppoe",
+   "purl": "pkg:apk/openwrt/ppp-mod-pppoe@2.5.2-r3?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-abbild"
+    }
+   ],
+   "version": "2.5.2-r3"
+  },
+  {
+   "type": "library",
+   "name": "procd",
+   "purl": "pkg:apk/openwrt/procd@2026.03.13~58eb263d-r1?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-abbild"
+    }
+   ],
+   "version": "2026.03.13~58eb263d-r1"
+  },
+  {
+   "type": "library",
+   "name": "procd-seccomp",
+   "purl": "pkg:apk/openwrt/procd-seccomp@2026.03.13~58eb263d-r1?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-abbild"
+    }
+   ],
+   "version": "2026.03.13~58eb263d-r1"
+  },
+  {
+   "type": "library",
+   "name": "px5g-mbedtls",
+   "purl": "pkg:apk/openwrt/px5g-mbedtls@11?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-abbild"
+    }
+   ],
+   "version": "11"
+  },
+  {
+   "type": "library",
+   "name": "rpcd",
+   "purl": "pkg:apk/openwrt/rpcd@2026.06.04~28faf640-r1?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-abbild"
+    }
+   ],
+   "version": "2026.06.04~28faf640-r1"
+  },
+  {
+   "type": "library",
+   "name": "rpcd-mod-file",
+   "purl": "pkg:apk/openwrt/rpcd-mod-file@2026.06.04~28faf640-r1?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-abbild"
+    }
+   ],
+   "version": "2026.06.04~28faf640-r1"
+  },
+  {
+   "type": "library",
+   "name": "rpcd-mod-iwinfo",
+   "purl": "pkg:apk/openwrt/rpcd-mod-iwinfo@2026.06.04~28faf640-r1?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-abbild"
+    }
+   ],
+   "version": "2026.06.04~28faf640-r1"
+  },
+  {
+   "type": "library",
+   "name": "rpcd-mod-luci",
+   "purl": "pkg:apk/openwrt/rpcd-mod-luci@20240305-r1?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-abbild"
+    }
+   ],
+   "version": "20240305-r1"
+  },
+  {
+   "type": "library",
+   "name": "rpcd-mod-rpcsys",
+   "purl": "pkg:apk/openwrt/rpcd-mod-rpcsys@2026.06.04~28faf640-r1?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-abbild"
+    }
+   ],
+   "version": "2026.06.04~28faf640-r1"
+  },
+  {
+   "type": "library",
+   "name": "rpcd-mod-rrdns",
+   "purl": "pkg:apk/openwrt/rpcd-mod-rrdns@20170710?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-abbild"
+    }
+   ],
+   "version": "20170710"
+  },
+  {
+   "type": "library",
+   "name": "rpcd-mod-ucode",
+   "purl": "pkg:apk/openwrt/rpcd-mod-ucode@2026.06.04~28faf640-r1?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-abbild"
+    }
+   ],
+   "version": "2026.06.04~28faf640-r1"
+  },
+  {
+   "type": "library",
+   "name": "swconfig",
+   "purl": "pkg:apk/openwrt/swconfig@12?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-abbild"
+    }
+   ],
+   "version": "12"
+  },
+  {
+   "type": "library",
+   "name": "ubox",
+   "purl": "pkg:apk/openwrt/ubox@2025.10.30~6f78fa49-r1?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-abbild"
+    }
+   ],
+   "version": "2025.10.30~6f78fa49-r1"
+  },
+  {
+   "type": "library",
+   "name": "ubus",
+   "purl": "pkg:apk/openwrt/ubus@2026.06.28~24864e78-r2?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-abbild"
+    }
+   ],
+   "version": "2026.06.28~24864e78-r2"
+  },
+  {
+   "type": "library",
+   "name": "ubusd",
+   "purl": "pkg:apk/openwrt/ubusd@2026.06.28~24864e78-r2?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-abbild"
+    }
+   ],
+   "version": "2026.06.28~24864e78-r2"
+  },
+  {
+   "type": "library",
+   "name": "uci",
+   "purl": "pkg:apk/openwrt/uci@2025.12.02~66127cd7-r1?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-abbild"
+    }
+   ],
+   "version": "2025.12.02~66127cd7-r1"
+  },
+  {
+   "type": "library",
+   "name": "uclient-fetch",
+   "purl": "pkg:apk/openwrt/uclient-fetch@2026.06.07~daad21fa-r1?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-abbild"
+    }
+   ],
+   "version": "2026.06.07~daad21fa-r1"
+  },
+  {
+   "type": "library",
+   "name": "ucode",
+   "purl": "pkg:apk/openwrt/ucode@2026.01.16~85922056-r1?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-abbild"
+    }
+   ],
+   "version": "2026.01.16~85922056-r1"
+  },
+  {
+   "type": "library",
+   "name": "ucode-mod-digest",
+   "purl": "pkg:apk/openwrt/ucode-mod-digest@2026.01.16~85922056-r1?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-abbild"
+    }
+   ],
+   "version": "2026.01.16~85922056-r1"
+  },
+  {
+   "type": "library",
+   "name": "ucode-mod-fs",
+   "purl": "pkg:apk/openwrt/ucode-mod-fs@2026.01.16~85922056-r1?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-abbild"
+    }
+   ],
+   "version": "2026.01.16~85922056-r1"
+  },
+  {
+   "type": "library",
+   "name": "ucode-mod-html",
+   "purl": "pkg:apk/openwrt/ucode-mod-html@1?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-abbild"
+    }
+   ],
+   "version": "1"
+  },
+  {
+   "type": "library",
+   "name": "ucode-mod-log",
+   "purl": "pkg:apk/openwrt/ucode-mod-log@2026.01.16~85922056-r1?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-abbild"
+    }
+   ],
+   "version": "2026.01.16~85922056-r1"
+  },
+  {
+   "type": "library",
+   "name": "ucode-mod-math",
+   "purl": "pkg:apk/openwrt/ucode-mod-math@2026.01.16~85922056-r1?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-abbild"
+    }
+   ],
+   "version": "2026.01.16~85922056-r1"
+  },
+  {
+   "type": "library",
+   "name": "ucode-mod-nl80211",
+   "purl": "pkg:apk/openwrt/ucode-mod-nl80211@2026.01.16~85922056-r1?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-abbild"
+    }
+   ],
+   "version": "2026.01.16~85922056-r1"
+  },
+  {
+   "type": "library",
+   "name": "ucode-mod-rtnl",
+   "purl": "pkg:apk/openwrt/ucode-mod-rtnl@2026.01.16~85922056-r1?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-abbild"
+    }
+   ],
+   "version": "2026.01.16~85922056-r1"
+  },
+  {
+   "type": "library",
+   "name": "ucode-mod-ubus",
+   "purl": "pkg:apk/openwrt/ucode-mod-ubus@2026.01.16~85922056-r1?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-abbild"
+    }
+   ],
+   "version": "2026.01.16~85922056-r1"
+  },
+  {
+   "type": "library",
+   "name": "ucode-mod-uci",
+   "purl": "pkg:apk/openwrt/ucode-mod-uci@2026.01.16~85922056-r1?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-abbild"
+    }
+   ],
+   "version": "2026.01.16~85922056-r1"
+  },
+  {
+   "type": "library",
+   "name": "ucode-mod-uloop",
+   "purl": "pkg:apk/openwrt/ucode-mod-uloop@2026.01.16~85922056-r1?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-abbild"
+    }
+   ],
+   "version": "2026.01.16~85922056-r1"
+  },
+  {
+   "type": "library",
+   "name": "uhttpd",
+   "purl": "pkg:apk/openwrt/uhttpd@2026.06.16~7b1bec45-r1?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-abbild"
+    }
+   ],
+   "version": "2026.06.16~7b1bec45-r1"
+  },
+  {
+   "type": "library",
+   "name": "uhttpd-mod-ubus",
+   "purl": "pkg:apk/openwrt/uhttpd-mod-ubus@2026.06.16~7b1bec45-r1?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-abbild"
+    }
+   ],
+   "version": "2026.06.16~7b1bec45-r1"
+  },
+  {
+   "type": "library",
+   "name": "urandom-seed",
+   "purl": "pkg:apk/openwrt/urandom-seed@3?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-abbild"
+    }
+   ],
+   "version": "3"
+  },
+  {
+   "type": "library",
+   "name": "urngd",
+   "purl": "pkg:apk/openwrt/urngd@2025.10.03~f17e33d9-r1?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-abbild"
+    }
+   ],
+   "version": "2025.10.03~f17e33d9-r1"
+  },
+  {
+   "type": "library",
+   "name": "usign",
+   "purl": "pkg:apk/openwrt/usign@2025.10.03~c4c72b1b-r1?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-abbild"
+    }
+   ],
+   "version": "2025.10.03~c4c72b1b-r1"
+  },
+  {
+   "type": "library",
+   "name": "wifi-scripts",
+   "purl": "pkg:apk/openwrt/wifi-scripts@1.0-r1?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-abbild"
+    }
+   ],
+   "version": "1.0-r1"
+  },
+  {
+   "type": "library",
+   "name": "wireless-regdb",
+   "purl": "pkg:apk/openwrt/wireless-regdb@2026.05.30-r1?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-abbild"
+    }
+   ],
+   "version": "2026.05.30-r1"
+  },
+  {
+   "type": "library",
+   "name": "wpad-basic-mbedtls",
+   "purl": "pkg:apk/openwrt/wpad-basic-mbedtls@2025.08.26~ca266cc2-r1?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-abbild"
+    }
+   ],
+   "version": "2025.08.26~ca266cc2-r1"
+  },
+  {
+   "type": "library",
+   "name": "zlib",
+   "purl": "pkg:apk/openwrt/zlib@1.3.1-r1?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-abbild"
+    }
+   ],
+   "version": "1.3.1-r1"
+  },
+  {
+   "type": "library",
+   "name": "kmod-crypto-aead",
+   "purl": "pkg:apk/openwrt/kmod-crypto-aead@6.12.94-r1?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-paket-anhang"
+    }
+   ],
+   "version": "6.12.94-r1"
+  },
+  {
+   "type": "library",
+   "name": "kmod-crypto-chacha20poly1305",
+   "purl": "pkg:apk/openwrt/kmod-crypto-chacha20poly1305@6.12.94-r1?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-paket-anhang"
+    }
+   ],
+   "version": "6.12.94-r1"
+  },
+  {
+   "type": "library",
+   "name": "kmod-crypto-hash",
+   "purl": "pkg:apk/openwrt/kmod-crypto-hash@6.12.94-r1?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-paket-anhang"
+    }
+   ],
+   "version": "6.12.94-r1"
+  },
+  {
+   "type": "library",
+   "name": "kmod-crypto-lib-chacha20",
+   "purl": "pkg:apk/openwrt/kmod-crypto-lib-chacha20@6.12.94-r1?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-paket-anhang"
+    }
+   ],
+   "version": "6.12.94-r1"
+  },
+  {
+   "type": "library",
+   "name": "kmod-crypto-lib-poly1305",
+   "purl": "pkg:apk/openwrt/kmod-crypto-lib-poly1305@6.12.94-r1?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-paket-anhang"
+    }
+   ],
+   "version": "6.12.94-r1"
+  },
+  {
+   "type": "library",
+   "name": "kmod-crypto-manager",
+   "purl": "pkg:apk/openwrt/kmod-crypto-manager@6.12.94-r1?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-paket-anhang"
+    }
+   ],
+   "version": "6.12.94-r1"
+  },
+  {
+   "type": "library",
+   "name": "kmod-crypto-null",
+   "purl": "pkg:apk/openwrt/kmod-crypto-null@6.12.94-r1?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-paket-anhang"
+    }
+   ],
+   "version": "6.12.94-r1"
+  },
+  {
+   "type": "library",
+   "name": "kmod-ovpn-backports",
+   "purl": "pkg:apk/openwrt/kmod-ovpn-backports@6.12.94.7.0.0.2026032400-r2?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-paket-anhang"
+    }
+   ],
+   "version": "6.12.94.7.0.0.2026032400-r2"
+  },
+  {
+   "type": "library",
+   "name": "kmod-tun",
+   "purl": "pkg:apk/openwrt/kmod-tun@6.12.94-r1?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-paket-anhang"
+    }
+   ],
+   "version": "6.12.94-r1"
+  },
+  {
+   "type": "library",
+   "name": "kmod-udptunnel4",
+   "purl": "pkg:apk/openwrt/kmod-udptunnel4@6.12.94-r1?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-paket-anhang"
+    }
+   ],
+   "version": "6.12.94-r1"
+  },
+  {
+   "type": "library",
+   "name": "kmod-udptunnel6",
+   "purl": "pkg:apk/openwrt/kmod-udptunnel6@6.12.94-r1?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-paket-anhang"
+    }
+   ],
+   "version": "6.12.94-r1"
+  },
+  {
+   "type": "library",
+   "name": "libcap-ng",
+   "purl": "pkg:apk/openwrt/libcap-ng@0.8.4-r2?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-paket-anhang"
+    }
+   ],
+   "version": "0.8.4-r2"
+  },
+  {
+   "type": "library",
+   "name": "liblz4-1",
+   "purl": "pkg:apk/openwrt/liblz4-1@1.10.0-r1?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-paket-anhang"
+    }
+   ],
+   "version": "1.10.0-r1"
+  },
+  {
+   "type": "library",
+   "name": "libnl-core200",
+   "purl": "pkg:apk/openwrt/libnl-core200@3.12.0-r1?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-paket-anhang"
+    }
+   ],
+   "version": "3.12.0-r1"
+  },
+  {
+   "type": "library",
+   "name": "libnl-genl200",
+   "purl": "pkg:apk/openwrt/libnl-genl200@3.12.0-r1?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-paket-anhang"
+    }
+   ],
+   "version": "3.12.0-r1"
+  },
+  {
+   "type": "library",
+   "name": "libpthread",
+   "purl": "pkg:apk/openwrt/libpthread@1.2.5-r5?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-paket-anhang"
+    }
+   ],
+   "version": "1.2.5-r5"
+  },
+  {
+   "type": "library",
+   "name": "openvpn-mbedtls",
+   "purl": "pkg:apk/openwrt/openvpn-mbedtls@2.7.10-r1?distro=openwrt-25.12.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "openwrt-paket-anhang"
+    }
+   ],
+   "version": "2.7.10-r1",
+   "cpe": "cpe:2.3:a:openvpn:openvpn:2.7.10:*:*:*:*:*:*:*"
+  },
+  {
+   "type": "library",
+   "name": "github.com/eclipse/paho.mqtt.golang",
+   "purl": "pkg:golang/github.com/eclipse/paho.mqtt.golang@v1.5.1",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "vp-edge-light-linux-mipsle"
+    }
+   ],
+   "version": "v1.5.1"
+  },
+  {
+   "type": "library",
+   "name": "github.com/go-playground/locales",
+   "purl": "pkg:golang/github.com/go-playground/locales@v0.12.1",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "vp-edge-light-linux-mipsle"
+    }
+   ],
+   "version": "v0.12.1"
+  },
+  {
+   "type": "library",
+   "name": "github.com/go-playground/universal-translator",
+   "purl": "pkg:golang/github.com/go-playground/universal-translator@v0.16.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "vp-edge-light-linux-mipsle"
+    }
+   ],
+   "version": "v0.16.0"
+  },
+  {
+   "type": "library",
+   "name": "github.com/gorilla/mux",
+   "purl": "pkg:golang/github.com/gorilla/mux@v1.8.1",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "vp-edge-light-linux-mipsle"
+    }
+   ],
+   "version": "v1.8.1"
+  },
+  {
+   "type": "library",
+   "name": "github.com/gorilla/websocket",
+   "purl": "pkg:golang/github.com/gorilla/websocket@v1.5.3",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "vp-edge-light-linux-mipsle"
+    }
+   ],
+   "version": "v1.5.3"
+  },
+  {
+   "type": "library",
+   "name": "github.com/leodido/go-urn",
+   "purl": "pkg:golang/github.com/leodido/go-urn@v1.1.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "vp-edge-light-linux-mipsle"
+    }
+   ],
+   "version": "v1.1.0"
+  },
+  {
+   "type": "library",
+   "name": "github.com/lorenzodonini/ocpp-go",
+   "purl": "pkg:golang/github.com/lorenzodonini/ocpp-go@v0.19.1-0.20250301194846-e61d3d8e9f4b",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "vp-edge-light-linux-mipsle"
+    }
+   ],
+   "version": "v0.19.1-0.20250301194846-e61d3d8e9f4b"
+  },
+  {
+   "type": "library",
+   "name": "github.com/mochi-mqtt/server/v2",
+   "purl": "pkg:golang/github.com/mochi-mqtt/server/v2@v2.7.9",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "vp-edge-light-linux-mipsle"
+    }
+   ],
+   "version": "v2.7.9"
+  },
+  {
+   "type": "library",
+   "name": "github.com/relvacode/iso8601",
+   "purl": "pkg:golang/github.com/relvacode/iso8601@v1.6.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "vp-edge-light-linux-mipsle"
+    }
+   ],
+   "version": "v1.6.0"
+  },
+  {
+   "type": "library",
+   "name": "github.com/rs/xid",
+   "purl": "pkg:golang/github.com/rs/xid@v1.4.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "vp-edge-light-linux-mipsle"
+    }
+   ],
+   "version": "v1.4.0"
+  },
+  {
+   "type": "library",
+   "name": "golang.org/x/net",
+   "purl": "pkg:golang/golang.org/x/net@v0.44.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "vp-edge-light-linux-mipsle"
+    }
+   ],
+   "version": "v0.44.0"
+  },
+  {
+   "type": "library",
+   "name": "golang.org/x/sync",
+   "purl": "pkg:golang/golang.org/x/sync@v0.17.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "vp-edge-light-linux-mipsle"
+    }
+   ],
+   "version": "v0.17.0"
+  },
+  {
+   "type": "library",
+   "name": "gopkg.in/go-playground/validator.v9",
+   "purl": "pkg:golang/gopkg.in/go-playground/validator.v9@v9.30.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "vp-edge-light-linux-mipsle"
+    }
+   ],
+   "version": "v9.30.0"
+  },
+  {
+   "type": "library",
+   "name": "gopkg.in/yaml.v3",
+   "purl": "pkg:golang/gopkg.in/yaml.v3@v3.0.1",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "vp-edge-light-linux-mipsle"
+    }
+   ],
+   "version": "v3.0.1"
+  },
+  {
+   "type": "library",
+   "name": "stdlib",
+   "purl": "pkg:golang/stdlib@1.24.13",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "vp-edge-light-linux-mipsle"
+    }
+   ],
+   "version": "1.24.13"
+  }
+ ]
+}

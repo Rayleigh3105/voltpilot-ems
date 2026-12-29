@@ -1,0 +1,31 @@
+# Meldet, wenn der taegliche Abgleich seit 36 Stunden nicht gelungen ist. Er
+# haengt absichtlich NICHT am Zeitplan, sondern am Push auf main: ein Zeitplan,
+# der nicht startet, meldet sich nicht selbst. Kein anderer Workflow wartet auf ihn.
+name: Stückliste-Wächter
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  waechter:
+    name: Letzten Abgleich prüfen
+    runs-on: ubuntu-latest-mo
+    timeout-minutes: 10
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      # Die Tests des Werkzeugs laufen hier und nicht in einem Release-Workflow:
+      # sie sollen jede Aenderung auf main pruefen, aber nichts aufhalten.
+      - name: Tests
+        run: python3 -m unittest discover -s tools/stueckliste/tests
+
+      - name: Wächter
+        if: always()
+        run: python3 tools/stueckliste/abgleich.py waechter
+        env:
+          FORGEJO_USERNAME: ${{ secrets.FORGEJO_USERNAME }}
+          FORGEJO_PASSWORD: ${{ secrets.FORGEJO_PASSWORD }}
+          STUECKLISTE_EMPFAENGER: ${{ vars.STUECKLISTE_EMPFAENGER || 'mamotec' }}

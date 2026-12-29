@@ -34,6 +34,9 @@ Eine nicht meldepflichtige Lücke wird trotzdem behoben.
 Die Fristen beginnen mit der Kenntnis: wenn nach einer sofortigen ersten Prüfung hinreichend sicher ist, dass einer der beiden Fälle vorliegt.
 Die Prüfung darf nicht liegen bleiben, um die Frist später beginnen zu lassen.
 
+Bekannte Lücken in den Box-Fassungen meldet der [tägliche Abgleich](../tools/stueckliste/README.md) als Issue.
+Ein Treffer dort, auch ein als ausgenutzt markierter, ist für sich keine meldepflichtige Schwachstelle.
+
 ## Wer entscheidet und meldet
 
 | Rolle | Person | Aufgabe |

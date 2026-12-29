@@ -725,3 +725,32 @@ jobs:
           Anleitung: docs/ota-signing.md
           EOF
           fi
+
+  # Die Stueckliste der Docker-Box (tools/stueckliste) zu den eben gebauten
+  # Images, auch ohne Signatur. Nichts wartet auf diesen Job; schlaegt er fehl,
+  # meldet der taegliche Abgleich die Fassung ohne Stueckliste.
+  stueckliste:
+    name: Stückliste der Docker-Box
+    needs: [build, manifest]
+    # Nach manifest, damit nicht zwei Jobs gleichzeitig das Release anlegen.
+    if: always() && needs.build.result == 'success' && github.ref_type == 'tag'
+    runs-on: ubuntu-latest-mo
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Login to Forgejo Registry
+        uses: docker/login-action@v3
+        with:
+          registry: git.tecmaxx.de
+          username: ${{ secrets.FORGEJO_USERNAME }}
+          password: ${{ secrets.FORGEJO_PASSWORD }}
+
+      - name: Stückliste erzeugen und anhängen
+        run: bash tools/stueckliste/release.sh docker "$GITHUB_REF_NAME" git.tecmaxx.de/mamotec/voltpilot-ems "$GITHUB_SHA"
+        env:
+          VP_OTA_FORGEJO_TOKEN: ${{ secrets.VP_OTA_FORGEJO_TOKEN }}
+          FORGEJO_USERNAME: ${{ secrets.FORGEJO_USERNAME }}
+          FORGEJO_PASSWORD: ${{ secrets.FORGEJO_PASSWORD }}

@@ -1,0 +1,35 @@
+# Taeglicher Abgleich der Box-Stuecklisten mit bekannten und ausgenutzten
+# Luecken (tools/stueckliste/README.md). Er liest, legt Issues an und sonst
+# nichts: kein Release haengt an ihm, keine Box wird angefasst.
+name: Stückliste-Abgleich
+
+on:
+  schedule:
+    - cron: '40 5 * * *'
+  workflow_dispatch:
+
+jobs:
+  abgleich:
+    name: Stücklisten mit bekannten Lücken vergleichen
+    runs-on: ubuntu-latest-mo
+    timeout-minutes: 60
+    env:
+      FORGEJO_USERNAME: ${{ secrets.FORGEJO_USERNAME }}
+      FORGEJO_PASSWORD: ${{ secrets.FORGEJO_PASSWORD }}
+      STUECKLISTE_EMPFAENGER: ${{ vars.STUECKLISTE_EMPFAENGER || 'mamotec' }}
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Abgleich
+        run: AUSFALL_GRUND="$RUNNER_TEMP/ausfall.txt" python3 tools/stueckliste/abgleich.py lauf
+        env:
+          # Beide freiwillig: sie heben nur die Abrufgrenzen der Quellen an.
+          NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
+          STUECKLISTE_GH_TOKEN: ${{ secrets.STUECKLISTE_GH_TOKEN }}
+
+      - name: Ausfall melden
+        if: failure()
+        run: |
+          grund="$(cat "$RUNNER_TEMP/ausfall.txt" 2>/dev/null || echo 'Der Lauf ist abgebrochen; Einzelheiten stehen im Protokoll des Laufs.')"
+          python3 tools/stueckliste/abgleich.py ausfall "$grund"

@@ -337,6 +337,17 @@ jobs:
         run: |
           rm -f "${RUNNER_TEMP}/vp-ota-release.key" "${RUNNER_TEMP}/vp-ota-token" || true
 
+      # Die Stueckliste (tools/stueckliste) kommt erst, wenn alles veroeffentlicht
+      # ist, und haelt nichts auf; fehlt sie, meldet es der taegliche Abgleich.
+      - name: Stückliste
+        continue-on-error: true
+        timeout-minutes: 10
+        run: bash tools/stueckliste/release.sh edge-light "$GITHUB_REF_NAME" "$RUNNER_TEMP/fassung/vp-edge-light-linux-mipsle" "$RUNNER_TEMP/fassung/vp-edge-light-linux-arm64"
+        env:
+          VP_OTA_FORGEJO_TOKEN: ${{ secrets.VP_OTA_FORGEJO_TOKEN }}
+          FORGEJO_USERNAME: ${{ secrets.FORGEJO_USERNAME }}
+          FORGEJO_PASSWORD: ${{ secrets.FORGEJO_PASSWORD }}
+
       - name: Ergebnis
         run: |
           set -euo pipefail

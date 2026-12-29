@@ -1,0 +1,1538 @@
+{
+ "https://api.osv.dev/v1/querybatch": {
+  "results": [
+   {
+    "vulns": [
+     {
+      "id": "GO-2026-5024",
+      "modified": "2026-12-21T19:40:56.511238Z"
+     }
+    ]
+   }
+  ]
+ },
+ "https://api.osv.dev/v1/vulns/CVE-2024-1086": {
+  "affected": [],
+  "details": "A use-after-free vulnerability in the Linux kernel's netfilter: nf_tables component can be exploited to achieve local privilege escalation.\n\n\n\nThe nft_verdict_init() function allows positive values as",
+  "id": "CVE-2024-1086",
+  "summary": "Use-after-free in Linux kernel's netfilter: nf_tables component"
+ },
+ "https://api.osv.dev/v1/vulns/CVE-2024-50302": {
+  "affected": [
+   {
+    "package": {
+     "ecosystem": "Linux",
+     "name": "Kernel"
+    },
+    "ranges": [
+     {
+      "events": [
+       {
+        "introduced": "3.10.16"
+       },
+       {
+        "fixed": "3.11"
+       }
+      ],
+      "type": "ECOSYSTEM"
+     },
+     {
+      "events": [
+       {
+        "introduced": "3.11.5"
+       },
+       {
+        "fixed": "3.12"
+       }
+      ],
+      "type": "ECOSYSTEM"
+     },
+     {
+      "events": [
+       {
+        "introduced": "3.12.0"
+       },
+       {
+        "fixed": "4.19.324"
+       }
+      ],
+      "type": "ECOSYSTEM"
+     },
+     {
+      "events": [
+       {
+        "introduced": "4.20.0"
+       },
+       {
+        "fixed": "5.4.286"
+       }
+      ],
+      "type": "ECOSYSTEM"
+     },
+     {
+      "events": [
+       {
+        "introduced": "5.5.0"
+       },
+       {
+        "fixed": "5.10.230"
+       }
+      ],
+      "type": "ECOSYSTEM"
+     },
+     {
+      "events": [
+       {
+        "introduced": "5.11.0"
+       },
+       {
+        "fixed": "5.15.172"
+       }
+      ],
+      "type": "ECOSYSTEM"
+     },
+     {
+      "events": [
+       {
+        "introduced": "5.16.0"
+       },
+       {
+        "fixed": "6.1.117"
+       }
+      ],
+      "type": "ECOSYSTEM"
+     },
+     {
+      "events": [
+       {
+        "introduced": "6.2.0"
+       },
+       {
+        "fixed": "6.6.61"
+       }
+      ],
+      "type": "ECOSYSTEM"
+     },
+     {
+      "events": [
+       {
+        "introduced": "6.7.0"
+       },
+       {
+        "fixed": "6.11.8"
+       }
+      ],
+      "type": "ECOSYSTEM"
+     }
+    ]
+   }
+  ],
+  "aliases": [
+   "A-380395346",
+   "ASB-A-380395346"
+  ],
+  "details": "In the Linux kernel, the following vulnerability has been resolved:\n\nHID: core: zero-initialize the report buffer\n\nSince the report buffer is used by all kinds of drivers in various ways, let's\nzero-i",
+  "id": "CVE-2024-50302",
+  "summary": "HID: core: zero-initialize the report buffer"
+ },
+ "https://api.osv.dev/v1/vulns/CVE-2026-53362": {
+  "affected": [
+   {
+    "package": {
+     "ecosystem": "Linux",
+     "name": "Kernel"
+    },
+    "ranges": [
+     {
+      "events": [
+       {
+        "introduced": "6.0.0"
+       },
+       {
+        "fixed": "6.1.177"
+       }
+      ],
+      "type": "ECOSYSTEM"
+     },
+     {
+      "events": [
+       {
+        "introduced": "6.2.0"
+       },
+       {
+        "fixed": "6.6.144"
+       }
+      ],
+      "type": "ECOSYSTEM"
+     },
+     {
+      "events": [
+       {
+        "introduced": "6.7.0"
+       },
+       {
+        "fixed": "6.12.95"
+       }
+      ],
+      "type": "ECOSYSTEM"
+     },
+     {
+      "events": [
+       {
+        "introduced": "6.13.0"
+       },
+       {
+        "fixed": "6.18.38"
+       }
+      ],
+      "type": "ECOSYSTEM"
+     },
+     {
+      "events": [
+       {
+        "introduced": "6.19.0"
+       },
+       {
+        "fixed": "7.1.3"
+       }
+      ],
+      "type": "ECOSYSTEM"
+     }
+    ]
+   }
+  ],
+  "details": "In the Linux kernel, the following vulnerability has been resolved:\n\nipv6: account for fraggap on the paged allocation path\n\nIn __ip6_append_data(), when the paged-allocation branch is taken\n(MSG_MORE",
+  "id": "CVE-2026-53362",
+  "summary": "ipv6: account for fraggap on the paged allocation path"
+ },
+ "https://api.osv.dev/v1/vulns/GO-2026-5024": {
+  "affected": [
+   {
+    "package": {
+     "ecosystem": "Go",
+     "name": "golang.org/x/sys",
+     "purl": "pkg:golang/golang.org/x/sys"
+    },
+    "ranges": []
+   }
+  ],
+  "aliases": [
+   "CVE-2026-39824",
+   "GHSA-4vpj-hr3r-4gpg"
+  ],
+  "details": "NewNTUnicodeString does not check for string length overflow. When provided with a string that overflows the maximum size of a NTUnicodeString (a 16-bit number of bytes), it returns a truncated string",
+  "id": "GO-2026-5024",
+  "summary": "Invoking integer overflow in NewNTUnicodeString in golang.org/x/sys/windows"
+ },
+ "https://euvdservices.enisa.europa.eu/api/search?exploited=true&size=100&page=0": {
+  "items": [
+   {
+    "aliases": "CVE-2026-53362\nGHSA-3x6f-vm7x-cgm7\n",
+    "description": "In the Linux kernel, the following vulnerability has been resolved:\n\nipv6: account for fraggap on the paged allocation path\n\nIn __ip6_append_data(), when the paged-allocation branch is taken\n(MSG_MORE / NETIF_F_SG / large fraglen), alloclen and pagedlen are\ncomputed as\n\n\talloclen = fragheaderlen + transhdrlen;\n\tpagedlen = datalen - transhdrlen;\n\ndatalen already includes fraggap (datalen = length + fraggap). When\nfraggap is non-zero, this is not the first skb and transhdrlen is zero.\nThe fraggap bytes carried over from the previous skb are copied just past\nthe fragment headers in the new skb's linear area. The linear area is\ntherefore undersized by fraggap bytes while pagedlen is overstated by the\nsame amount, and the copy writes past skb->end into the trailing\nskb_shared_info.\n\nAn unprivileged user can trigger this via a UDPv6 socket using\nMSG_MORE together with MSG_SPLICE_PAGES.\n\nThe bad accounting was introduced by commit 773ba4fe9104 (\"ipv6:\navoid partial copy for zc\"). Before commit ce650a166335 (\"udp6: Fix\n__ip6_append_data()'s handling of MSG_SPLICE_PAGES\"), the negative\ncopy value caused -EINVAL to be returned. That later commit allowed\nMSG_SPLICE_PAGES to proceed in this case, making the corruption\ntriggerable.\n\nThe non-paged branch sets alloclen to fraglen, which already accounts\nfor fraggap because datalen does. Bring the paged branch in line by\nadding fraggap to alloclen and subtracting it from pagedlen.\n\nAfter this adjustment, copy no longer collapses to -fraggap on the\npaged path, so remove the stale comment describing that old arithmetic.\nSince a negative copy is no longer expected for a valid MSG_SPLICE_PAGES\ncase, remove the MSG_SPLICE_PAGES exception from the negative copy check.",
+    "enisaIdProduct": [
+     {
+      "id": "0314bc5a-8971-3095-aa11-25d969f5d7c9",
+      "product": {
+       "name": "Linux",
+       "vendor": {
+        "name": "Linux"
+       }
+      },
+      "product_version": "patch: 6.1.177"
+     },
+     {
+      "id": "1b9ad9d3-3c87-3b49-9876-e18d801a4935",
+      "product": {
+       "name": "Linux",
+       "vendor": {
+        "name": "Linux"
+       }
+      },
+      "product_version": "773ba4fe9104a64a54d1c00f0fb6ffb95def2b03 <736b380e28d0480c7bc3e022f1950f31fe53a7c5"
+     },
+     {
+      "id": "1faded7c-7f09-35e5-8fa5-45acca332f61",
+      "product": {
+       "name": "Linux",
+       "vendor": {
+        "name": "Linux"
+       }
+      },
+      "product_version": "6.0"
+     },
+     {
+      "id": "20830cda-f44e-3a31-b8c5-032b80cc85d8",
+      "product": {
+       "name": "Linux",
+       "vendor": {
+        "name": "Linux"
+       }
+      },
+      "product_version": "patch: 6.6.144"
+     },
+     {
+      "id": "278d090b-48e0-3038-a1c4-9fdf51cc0345",
+      "product": {
+       "name": "Linux",
+       "vendor": {
+        "name": "Linux"
+       }
+      },
+      "product_version": "773ba4fe9104a64a54d1c00f0fb6ffb95def2b03 <14200d435af9a9eeb444f529fc2f689a236b7962"
+     },
+     {
+      "id": "296a4fed-e000-3072-b944-062507272ea7",
+      "product": {
+       "name": "Linux",
+       "vendor": {
+        "name": "Linux"
+       }
+      },
+      "product_version": "773ba4fe9104a64a54d1c00f0fb6ffb95def2b03 <6374fb9edf72c67a118a2c214a0dddd04c921e0a"
+     },
+     {
+      "id": "48ac37c3-0ad5-3165-92ab-69c34273ac9f",
+      "product": {
+       "name": "Linux",
+       "vendor": {
+        "name": "Linux"
+       }
+      },
+      "product_version": "773ba4fe9104a64a54d1c00f0fb6ffb95def2b03 <65fb14cbebb0cd0eff903a22d33537ddc8b95769"
+     },
+     {
+      "id": "4aba408a-7c9f-3b2d-a50c-ddb75781c20e",
+      "product": {
+       "name": "Linux",
+       "vendor": {
+        "name": "Linux"
+       }
+      },
+      "product_version": "773ba4fe9104a64a54d1c00f0fb6ffb95def2b03 <46f201f8b4c39633a1fa3dc12459f506d470993d"
+     },
+     {
+      "id": "4d27b243-ce66-3eff-a046-dda1f3427827",
+      "product": {
+       "name": "Linux",
+       "vendor": {
+        "name": "Linux"
+       }
+      },
+      "product_version": "patch: 6.12.95"
+     },
+     {
+      "id": "6ec8e336-7cf7-3b46-bf8a-b3279d52ae2b",
+      "product": {
+       "name": "Linux",
+       "vendor": {
+        "name": "Linux"
+       }
+      },
+      "product_version": "patch: 6.18.38"
+     },
+     {
+      "id": "a5ee9f2d-5b27-3658-aaa0-b7d24946c607",
+      "product": {
+       "name": "Linux",
+       "vendor": {
+        "name": "Linux"
+       }
+      },
+      "product_version": "773ba4fe9104a64a54d1c00f0fb6ffb95def2b03 <e9eacf19281ea2498b36291b56c9606118c2d74e"
+     },
+     {
+      "id": "b940ab78-375b-3bfe-9eae-cb8d98a9b904",
+      "product": {
+       "name": "Linux",
+       "vendor": {
+        "name": "Linux"
+       }
+      },
+      "product_version": "patch: 7.2"
+     },
+     {
+      "id": "dd6c4e6d-278a-321a-8e26-638fc93594b4",
+      "product": {
+       "name": "Linux",
+       "vendor": {
+        "name": "Linux"
+       }
+      },
+      "product_version": "patch: 7.1.3"
+     },
+     {
+      "id": "fdc7b080-b624-3a6e-801d-9e7c50fd8b28",
+      "product": {
+       "name": "Linux",
+       "vendor": {
+        "name": "Linux"
+       }
+      },
+      "product_version": "patch: 0"
+     }
+    ],
+    "enisaIdVendor": [
+     {
+      "id": "271332ec-2c37-3a47-8869-8a866ca55ad1",
+      "vendor": {
+       "name": "Linux"
+      }
+     }
+    ],
+    "exploitedSince": "Aug 27, 2026, 12:00:00 AM",
+    "id": "EUVD-2026-41669"
+   },
+   {
+    "aliases": "CVE-2024-50302\nGHSA-9qwc-r24c-26j3\n",
+    "description": "In the Linux kernel, the following vulnerability has been resolved:\n\nHID: core: zero-initialize the report buffer\n\nSince the report buffer is used by all kinds of drivers in various ways, let's\nzero-initialize it during allocation to make sure that it can't be ever used\nto leak kernel memory via specially-crafted report.",
+    "enisaIdProduct": [
+     {
+      "id": "07de2c4d-3a0f-36b9-ac45-f6752eb967c6",
+      "product": {
+       "name": "Linux",
+       "vendor": {
+        "name": "Linux"
+       }
+      },
+      "product_version": "patch: 5.10.230"
+     },
+     {
+      "id": "07ea4c70-99c1-306a-9d12-f4caa5509486",
+      "product": {
+       "name": "Linux",
+       "vendor": {
+        "name": "Linux"
+       }
+      },
+      "product_version": "27ce405039bfe6d3f4143415c638f56a3df77dca <05ade5d4337867929e7ef664e7ac8e0c734f1aaf"
+     },
+     {
+      "id": "0cbeac27-03e8-3ac2-8817-07ae918470ff",
+      "product": {
+       "name": "Linux",
+       "vendor": {
+        "name": "Linux"
+       }
+      },
+      "product_version": "patch: 0"
+     },
+     {
+      "id": "21fc0ae3-5fa5-36c0-bbe6-162cc0c44abc",
+      "product": {
+       "name": "Linux",
+       "vendor": {
+        "name": "Linux"
+       }
+      },
+      "product_version": "b2b6cadad699d44a8a5b2a60f3d960e00d6fb3b7"
+     },
+     {
+      "id": "24298adf-98f4-3e81-a004-a55407bcdac5",
+      "product": {
+       "name": "Linux",
+       "vendor": {
+        "name": "Linux"
+       }
+      },
+      "product_version": "27ce405039bfe6d3f4143415c638f56a3df77dca <492015e6249fbcd42138b49de3c588d826dd9648"
+     },
+     {
+      "id": "3d2a6820-c152-3a30-afd8-6b9352007cc2",
+      "product": {
+       "name": "Linux",
+       "vendor": {
+        "name": "Linux"
+       }
+      },
+      "product_version": "patch: 5.4.286"
+     },
+     {
+      "id": "4216f623-9047-370a-b629-5f249723a2c3",
+      "product": {
+       "name": "Linux",
+       "vendor": {
+        "name": "Linux"
+       }
+      },
+      "product_version": "3.12"
+     },
+     {
+      "id": "5421d30f-0312-3193-9278-f1b1035e92e1",
+      "product": {
+       "name": "Linux",
+       "vendor": {
+        "name": "Linux"
+       }
+      },
+      "product_version": "3.11.5 <3.12"
+     },
+     {
+      "id": "5f801691-faea-3f32-85a1-8b9f83c9ddfd",
+      "product": {
+       "name": "Linux",
+       "vendor": {
+        "name": "Linux"
+       }
+      },
+      "product_version": "patch: 6.11.8"
+     },
+     {
+      "id": "7c285c9e-db95-3de2-84b0-aac1b4d451ec",
+      "product": {
+       "name": "Linux",
+       "vendor": {
+        "name": "Linux"
+       }
+      },
+      "product_version": "3.10.16 <3.11"
+     },
+     {
+      "id": "898542b4-efce-38cd-925d-e17fe3efb2a9",
+      "product": {
+       "name": "Linux",
+       "vendor": {
+        "name": "Linux"
+       }
+      },
+      "product_version": "patch: 6.6.61"
+     },
+     {
+      "id": "8e62cfeb-6341-3253-9304-941d064bcb55",
+      "product": {
+       "name": "Linux",
+       "vendor": {
+        "name": "Linux"
+       }
+      },
+      "product_version": "27ce405039bfe6d3f4143415c638f56a3df77dca <1884ab3d22536a5c14b17c78c2ce76d1734e8b0b"
+     },
+     {
+      "id": "9800bee6-3b64-3168-813a-097d2a0d4d61",
+      "product": {
+       "name": "Linux",
+       "vendor": {
+        "name": "Linux"
+       }
+      },
+      "product_version": "27ce405039bfe6d3f4143415c638f56a3df77dca <9d9f5c75c0c7f31766ec27d90f7a6ac673193191"
+     },
+     {
+      "id": "9e22cf01-ae19-3a4f-9e40-871f8e07c75d",
+      "product": {
+       "name": "Linux",
+       "vendor": {
+        "name": "Linux"
+       }
+      },
+      "product_version": "fe6c9b48ebc920ff21c10c50ab2729440c734254"
+     },
+     {
+      "id": "a170d75f-fd32-3394-8a06-2833eea4fc08",
+      "product": {
+       "name": "Linux",
+       "vendor": {
+        "name": "Linux"
+       }
+      },
+      "product_version": "patch: 6.12"
+     },
+     {
+      "id": "b39dd7c2-4030-33ed-8fc0-58d9b261883d",
+      "product": {
+       "name": "Linux",
+       "vendor": {
+        "name": "Linux"
+       }
+      },
+      "product_version": "27ce405039bfe6d3f4143415c638f56a3df77dca <177f25d1292c7e16e1199b39c85480f7f8815552"
+     },
+     {
+      "id": "bd668d2a-4554-3fc1-b00f-cfcf6be2247e",
+      "product": {
+       "name": "Linux",
+       "vendor": {
+        "name": "Linux"
+       }
+      },
+      "product_version": "patch: 5.15.172"
+     },
+     {
+      "id": "c76bb3b9-a4ed-3f95-ac3e-c36267037278",
+      "product": {
+       "name": "Linux",
+       "vendor": {
+        "name": "Linux"
+       }
+      },
+      "product_version": "27ce405039bfe6d3f4143415c638f56a3df77dca <d7dc68d82ab3fcfc3f65322465da3d7031d4ab46"
+     },
+     {
+      "id": "e26f29c3-f330-385b-8712-d17608fb0531",
+      "product": {
+       "name": "Linux",
+       "vendor": {
+        "name": "Linux"
+       }
+      },
+      "product_version": "patch: 6.1.117"
+     },
+     {
+      "id": "e64e71a7-8306-30f6-86f2-dcf9f1e6b7ff",
+      "product": {
+       "name": "Linux",
+       "vendor": {
+        "name": "Linux"
+       }
+      },
+      "product_version": "patch: 4.19.324"
+     },
+     {
+      "id": "ec469d19-8354-3a2c-9673-0194da3d0c51",
+      "product": {
+       "name": "Linux",
+       "vendor": {
+        "name": "Linux"
+       }
+      },
+      "product_version": "27ce405039bfe6d3f4143415c638f56a3df77dca <e7ea60184e1e88a3c9e437b3265cbb6439aa7e26"
+     },
+     {
+      "id": "ececeee7-138c-3d6d-88ac-4b399b4dd462",
+      "product": {
+       "name": "Linux",
+       "vendor": {
+        "name": "Linux"
+       }
+      },
+      "product_version": "27ce405039bfe6d3f4143415c638f56a3df77dca <3f9e88f2672c4635960570ee9741778d4135ecf5"
+     }
+    ],
+    "enisaIdVendor": [
+     {
+      "id": "ecf798a9-b86d-33a4-8582-f1df6c3ab880",
+      "vendor": {
+       "name": "Linux"
+      }
+     }
+    ],
+    "exploitedSince": "Mar 4, 2025, 12:00:00 AM",
+    "id": "EUVD-2024-44804"
+   },
+   {
+    "aliases": "GHSA-gfh2-2mj9-m2cx\nCVE-2024-1086\n",
+    "description": "A use-after-free vulnerability in the Linux kernel's netfilter: nf_tables component can be exploited to achieve local privilege escalation.\n\n\n\nThe nft_verdict_init() function allows positive values as drop error within the hook verdict, and hence the nf_hook_slow() function can cause a double free vulnerability when NF_DROP is issued with a drop error which resembles NF_ACCEPT.\n\n\n\nWe recommend upgrading past commit f342de4e2f33e0e39165d8639387aa6c19dff660.",
+    "enisaIdProduct": [
+     {
+      "id": "d7f32971-eade-38b3-889e-46234d8e6eb0",
+      "product": {
+       "name": "Kernel",
+       "vendor": {
+        "name": "Linux"
+       }
+      },
+      "product_version": "3.15 <6.8"
+     }
+    ],
+    "enisaIdVendor": [
+     {
+      "id": "29abcb95-fc8e-38ab-80da-ff468d229b4c",
+      "vendor": {
+       "name": "Linux"
+      }
+     }
+    ],
+    "exploitedSince": "May 30, 2024, 12:00:00 AM",
+    "id": "EUVD-2024-16861"
+   }
+  ],
+  "total": 3
+ },
+ "https://services.nvd.nist.gov/rest/json/cves/2.0?cveId=CVE-2024-1086": {
+  "vulnerabilities": [
+   {
+    "cve": {
+     "configurations": [
+      {
+       "nodes": [
+        {
+         "cpeMatch": [
+          {
+           "criteria": "cpe:2.3:o:netapp:h300s_firmware:-:*:*:*:*:*:*:*",
+           "matchCriteriaId": "6770B6C3-732E-4E22-BF1C-2D2FD610061C",
+           "vulnerable": true
+          }
+         ],
+         "negate": false,
+         "operator": "OR"
+        },
+        {
+         "cpeMatch": [
+          {
+           "criteria": "cpe:2.3:h:netapp:h300s:-:*:*:*:*:*:*:*",
+           "matchCriteriaId": "9F9C8C20-42EB-4AB5-BD97-212DEB070C43",
+           "vulnerable": false
+          }
+         ],
+         "negate": false,
+         "operator": "OR"
+        }
+       ],
+       "operator": "AND"
+      },
+      {
+       "nodes": [
+        {
+         "cpeMatch": [
+          {
+           "criteria": "cpe:2.3:o:netapp:h500s_firmware:-:*:*:*:*:*:*:*",
+           "matchCriteriaId": "7FFF7106-ED78-49BA-9EC5-B889E3685D53",
+           "vulnerable": true
+          }
+         ],
+         "negate": false,
+         "operator": "OR"
+        },
+        {
+         "cpeMatch": [
+          {
+           "criteria": "cpe:2.3:h:netapp:h500s:-:*:*:*:*:*:*:*",
+           "matchCriteriaId": "E63D8B0F-006E-4801-BF9D-1C001BBFB4F9",
+           "vulnerable": false
+          }
+         ],
+         "negate": false,
+         "operator": "OR"
+        }
+       ],
+       "operator": "AND"
+      },
+      {
+       "nodes": [
+        {
+         "cpeMatch": [
+          {
+           "criteria": "cpe:2.3:o:netapp:h700s_firmware:-:*:*:*:*:*:*:*",
+           "matchCriteriaId": "56409CEC-5A1E-4450-AA42-641E459CC2AF",
+           "vulnerable": true
+          }
+         ],
+         "negate": false,
+         "operator": "OR"
+        },
+        {
+         "cpeMatch": [
+          {
+           "criteria": "cpe:2.3:h:netapp:h700s:-:*:*:*:*:*:*:*",
+           "matchCriteriaId": "B06F4839-D16A-4A61-9BB5-55B13F41E47F",
+           "vulnerable": false
+          }
+         ],
+         "negate": false,
+         "operator": "OR"
+        }
+       ],
+       "operator": "AND"
+      },
+      {
+       "nodes": [
+        {
+         "cpeMatch": [
+          {
+           "criteria": "cpe:2.3:o:netapp:h410s_firmware:-:*:*:*:*:*:*:*",
+           "matchCriteriaId": "D0B4AD8A-F172-4558-AEC6-FF424BA2D912",
+           "vulnerable": true
+          }
+         ],
+         "negate": false,
+         "operator": "OR"
+        },
+        {
+         "cpeMatch": [
+          {
+           "criteria": "cpe:2.3:h:netapp:h410s:-:*:*:*:*:*:*:*",
+           "matchCriteriaId": "8497A4C9-8474-4A62-8331-3FE862ED4098",
+           "vulnerable": false
+          }
+         ],
+         "negate": false,
+         "operator": "OR"
+        }
+       ],
+       "operator": "AND"
+      },
+      {
+       "nodes": [
+        {
+         "cpeMatch": [
+          {
+           "criteria": "cpe:2.3:o:netapp:h410c_firmware:-:*:*:*:*:*:*:*",
+           "matchCriteriaId": "234DEFE0-5CE5-4B0A-96B8-5D227CB8ED31",
+           "vulnerable": true
+          }
+         ],
+         "negate": false,
+         "operator": "OR"
+        },
+        {
+         "cpeMatch": [
+          {
+           "criteria": "cpe:2.3:h:netapp:h410c:-:*:*:*:*:*:*:*",
+           "matchCriteriaId": "CDDF61B7-EC5C-467C-B710-B89F502CD04F",
+           "vulnerable": false
+          }
+         ],
+         "negate": false,
+         "operator": "OR"
+        }
+       ],
+       "operator": "AND"
+      },
+      {
+       "nodes": [
+        {
+         "cpeMatch": [
+          {
+           "criteria": "cpe:2.3:o:netapp:bootstrap_os:-:*:*:*:*:*:*:*",
+           "matchCriteriaId": "95BA156C-C977-4F0C-8DFB-3FAE9CC8C02D",
+           "vulnerable": true
+          }
+         ],
+         "negate": false,
+         "operator": "OR"
+        },
+        {
+         "cpeMatch": [
+          {
+           "criteria": "cpe:2.3:h:netapp:hci_compute_node:-:*:*:*:*:*:*:*",
+           "matchCriteriaId": "AD7447BC-F315-4298-A822-549942FC118B",
+           "vulnerable": false
+          }
+         ],
+         "negate": false,
+         "operator": "OR"
+        }
+       ],
+       "operator": "AND"
+      },
+      {
+       "nodes": [
+        {
+         "cpeMatch": [
+          {
+           "criteria": "cpe:2.3:o:linux:linux_kernel:*:*:*:*:*:*:*:*",
+           "matchCriteriaId": "9E23B69A-DC79-4ABD-A29D-0CFDFA41F671",
+           "versionEndExcluding": "5.15.149",
+           "versionStartIncluding": "3.15",
+           "vulnerable": true
+          },
+          {
+           "criteria": "cpe:2.3:o:linux:linux_kernel:*:*:*:*:*:*:*:*",
+           "matchCriteriaId": "6C314DAC-5C93-4D09-A1E8-B29BCFCEC928",
+           "versionEndExcluding": "6.1.76",
+           "versionStartIncluding": "6.1",
+           "vulnerable": true
+          },
+          {
+           "criteria": "cpe:2.3:o:linux:linux_kernel:*:*:*:*:*:*:*:*",
+           "matchCriteriaId": "87C718CB-AE3D-4B07-B4D9-BFF64183C468",
+           "versionEndExcluding": "6.6.15",
+           "versionStartIncluding": "6.2",
+           "vulnerable": true
+          },
+          {
+           "criteria": "cpe:2.3:o:linux:linux_kernel:*:*:*:*:*:*:*:*",
+           "matchCriteriaId": "58FD5308-148A-40D3-B36A-0CA6B434A8BF",
+           "versionEndExcluding": "6.7.3",
+           "versionStartIncluding": "6.7",
+           "vulnerable": true
+          },
+          {
+           "criteria": "cpe:2.3:o:linux:linux_kernel:6.8:rc1:*:*:*:*:*:*",
+           "matchCriteriaId": "B9F4EA73-0894-400F-A490-3A397AB7A517",
+           "vulnerable": true
+          }
+         ],
+         "negate": false,
+         "operator": "OR"
+        }
+       ]
+      },
+      {
+       "nodes": [
+        {
+         "cpeMatch": [
+          {
+           "criteria": "cpe:2.3:o:fedoraproject:fedora:39:*:*:*:*:*:*:*",
+           "matchCriteriaId": "B8EDB836-4E6A-4B71-B9B2-AA3E03E0F646",
+           "vulnerable": true
+          }
+         ],
+         "negate": false,
+         "operator": "OR"
+        }
+       ]
+      },
+      {
+       "nodes": [
+        {
+         "cpeMatch": [
+          {
+           "criteria": "cpe:2.3:o:redhat:enterprise_linux_desktop:7.0:*:*:*:*:*:*:*",
+           "matchCriteriaId": "33C068A4-3780-4EAB-A937-6082DF847564",
+           "vulnerable": true
+          },
+          {
+           "criteria": "cpe:2.3:o:redhat:enterprise_linux_for_ibm_z_systems:7.0_s390x:*:*:*:*:*:*:*",
+           "matchCriteriaId": "2148300C-ECBD-4ED5-A164-79629859DD43",
+           "vulnerable": true
+          },
+          {
+           "criteria": "cpe:2.3:o:redhat:enterprise_linux_for_power_big_endian:7.0_ppc64:*:*:*:*:*:*:*",
+           "matchCriteriaId": "8BCF87FD-9358-42A5-9917-25DF0180A5A6",
+           "vulnerable": true
+          },
+          {
+           "criteria": "cpe:2.3:o:redhat:enterprise_linux_for_power_little_endian:7.0_ppc64le:*:*:*:*:*:*:*",
+           "matchCriteriaId": "7A584AAA-A14F-4C64-8FED-675DC36F69A3",
+           "vulnerable": true
+          },
+          {
+           "criteria": "cpe:2.3:o:redhat:enterprise_linux_server:7.0:*:*:*:*:*:*:*",
+           "matchCriteriaId": "51EF4996-72F4-4FA4-814F-F5991E7A8318",
+           "vulnerable": true
+          },
+          {
+           "criteria": "cpe:2.3:o:redhat:enterprise_linux_workstation:7.0:*:*:*:*:*:*:*",
+           "matchCriteriaId": "825ECE2D-E232-46E0-A047-074B34DB1E97",
+           "vulnerable": true
+          }
+         ],
+         "negate": false,
+         "operator": "OR"
+        }
+       ]
+      },
+      {
+       "nodes": [
+        {
+         "cpeMatch": [
+          {
+           "criteria": "cpe:2.3:o:debian:debian_linux:10.0:*:*:*:*:*:*:*",
+           "matchCriteriaId": "07B237A9-69A3-4A9C-9DA0-4E06BD37AE73",
+           "vulnerable": true
+          }
+         ],
+         "negate": false,
+         "operator": "OR"
+        }
+       ]
+      },
+      {
+       "nodes": [
+        {
+         "cpeMatch": [
+          {
+           "criteria": "cpe:2.3:o:netapp:a250_firmware:-:*:*:*:*:*:*:*",
+           "matchCriteriaId": "1236B66D-EB11-4324-929F-E2B86683C3C7",
+           "vulnerable": true
+          }
+         ],
+         "negate": false,
+         "operator": "OR"
+        },
+        {
+         "cpeMatch": [
+          {
+           "criteria": "cpe:2.3:h:netapp:a250:-:*:*:*:*:*:*:*",
+           "matchCriteriaId": "281DFC67-46BB-4FC2-BE03-3C65C9311F65",
+           "vulnerable": false
+          }
+         ],
+         "negate": false,
+         "operator": "OR"
+        }
+       ],
+       "operator": "AND"
+      },
+      {
+       "nodes": [
+        {
+         "cpeMatch": [
+          {
+           "criteria": "cpe:2.3:o:netapp:500f_firmware:-:*:*:*:*:*:*:*",
+           "matchCriteriaId": "ECF32BB1-9A58-4821-AE49-5D5C8200631F",
+           "vulnerable": true
+          }
+         ],
+         "negate": false,
+         "operator": "OR"
+        },
+        {
+         "cpeMatch": [
+          {
+           "criteria": "cpe:2.3:h:netapp:500f:-:*:*:*:*:*:*:*",
+           "matchCriteriaId": "F21DE67F-CDFD-4D36-9967-633CD0240C6F",
+           "vulnerable": false
+          }
+         ],
+         "negate": false,
+         "operator": "OR"
+        }
+       ],
+       "operator": "AND"
+      },
+      {
+       "nodes": [
+        {
+         "cpeMatch": [
+          {
+           "criteria": "cpe:2.3:o:netapp:c250_firmware:-:*:*:*:*:*:*:*",
+           "matchCriteriaId": "F1AB1EC2-2560-494A-A51B-6F20CE318FEB",
+           "vulnerable": true
+          }
+         ],
+         "negate": false,
+         "operator": "OR"
+        },
+        {
+         "cpeMatch": [
+          {
+           "criteria": "cpe:2.3:h:netapp:c250:-:*:*:*:*:*:*:*",
+           "matchCriteriaId": "58DE2B52-4E49-4CD0-9310-00291B0352C7",
+           "vulnerable": false
+          }
+         ],
+         "negate": false,
+         "operator": "OR"
+        }
+       ],
+       "operator": "AND"
+      }
+     ],
+     "descriptions": [
+      {
+       "lang": "en",
+       "value": "A use-after-free vulnerability in the Linux kernel's netfilter: nf_tables component can be exploited to achieve local privilege escalation.\n\n\n\nThe nft_verdict_init() function allows positive values as"
+      }
+     ],
+     "id": "CVE-2024-1086",
+     "vulnStatus": "Analyzed"
+    }
+   }
+  ]
+ },
+ "https://services.nvd.nist.gov/rest/json/cves/2.0?cveId=CVE-2024-50302": {
+  "vulnerabilities": [
+   {
+    "cve": {
+     "configurations": [
+      {
+       "nodes": [
+        {
+         "cpeMatch": [
+          {
+           "criteria": "cpe:2.3:o:google:android:-:*:*:*:*:*:*:*",
+           "matchCriteriaId": "F8B9FEC8-73B6-43B8-B24E-1F7C20D91D26",
+           "vulnerable": true
+          }
+         ],
+         "negate": false,
+         "operator": "OR"
+        }
+       ]
+      },
+      {
+       "nodes": [
+        {
+         "cpeMatch": [
+          {
+           "criteria": "cpe:2.3:o:debian:debian_linux:11.0:*:*:*:*:*:*:*",
+           "matchCriteriaId": "FA6FEEC2-9F11-4643-8827-749718254FED",
+           "vulnerable": true
+          }
+         ],
+         "negate": false,
+         "operator": "OR"
+        }
+       ]
+      },
+      {
+       "nodes": [
+        {
+         "cpeMatch": [
+          {
+           "criteria": "cpe:2.3:o:siemens:simatic_s7-1500_tm_mfp_firmware:-:*:*:*:*:*:*:*",
+           "matchCriteriaId": "7F6C0262-1527-4F55-8BDE-973F59FE7E1B",
+           "vulnerable": true
+          }
+         ],
+         "negate": false,
+         "operator": "OR"
+        },
+        {
+         "cpeMatch": [
+          {
+           "criteria": "cpe:2.3:h:siemens:simatic_s7-1500_tm_mfp:-:*:*:*:*:*:*:*",
+           "matchCriteriaId": "754051AB-27D3-41CA-B2C8-79BAD48C8750",
+           "vulnerable": false
+          }
+         ],
+         "negate": false,
+         "operator": "OR"
+        }
+       ],
+       "operator": "AND"
+      },
+      {
+       "nodes": [
+        {
+         "cpeMatch": [
+          {
+           "criteria": "cpe:2.3:o:siemens:sinec_os:*:*:*:*:*:*:*:*",
+           "matchCriteriaId": "FA64F29A-AD82-4C61-BA69-AC9ABF9CFEF5",
+           "versionEndExcluding": "3.2",
+           "vulnerable": true
+          }
+         ],
+         "negate": false,
+         "operator": "OR"
+        },
+        {
+         "cpeMatch": [
+          {
+           "criteria": "cpe:2.3:h:siemens:ruggedcom_rst2428p:-:*:*:*:*:*:*:*",
+           "matchCriteriaId": "5162CF70-42A4-4CBD-BE7E-17526719138A",
+           "vulnerable": false
+          },
+          {
+           "criteria": "cpe:2.3:h:siemens:scalance_xc316-8:-:*:*:*:*:*:*:*",
+           "matchCriteriaId": "D5A0BBD2-432C-4C37-A371-EC11A00D52D8",
+           "vulnerable": false
+          },
+          {
+           "criteria": "cpe:2.3:h:siemens:scalance_xc319-4:-:*:*:*:*:*:*:*",
+           "matchCriteriaId": "7BBF5B37-DC44-42A1-A2D1-3D3BBE31BEEC",
+           "vulnerable": false
+          },
+          {
+           "criteria": "cpe:2.3:h:siemens:scalance_xc324-4:-:*:*:*:*:*:*:*",
+           "matchCriteriaId": "76572367-5EDD-438E-9682-25C243014840",
+           "vulnerable": false
+          },
+          {
+           "criteria": "cpe:2.3:h:siemens:scalance_xc324-4eec:-:*:*:*:*:*:*:*",
+           "matchCriteriaId": "D4C044CD-DA0B-4010-BABC-83C5FB9856D8",
+           "vulnerable": false
+          },
+          {
+           "criteria": "cpe:2.3:h:siemens:scalance_xc332:-:*:*:*:*:*:*:*",
+           "matchCriteriaId": "B320F7CF-B10C-45EB-9C90-929D1559F2BF",
+           "vulnerable": false
+          },
+          {
+           "criteria": "cpe:2.3:h:siemens:scalance_xc416-8:-:*:*:*:*:*:*:*",
+           "matchCriteriaId": "C6AE4732-7607-400A-A91E-6DF461D87960",
+           "vulnerable": false
+          },
+          {
+           "criteria": "cpe:2.3:h:siemens:scalance_xc419-4:-:*:*:*:*:*:*:*",
+           "matchCriteriaId": "0FCDCCBC-DAEF-4068-AEE7-05C94E681A32",
+           "vulnerable": false
+          },
+          {
+           "criteria": "cpe:2.3:h:siemens:scalance_xc424-4:-:*:*:*:*:*:*:*",
+           "matchCriteriaId": "5CEC02B5-FCB5-4A84-8525-6554924C2F92",
+           "vulnerable": false
+          },
+          {
+           "criteria": "cpe:2.3:h:siemens:scalance_xc432:-:*:*:*:*:*:*:*",
+           "matchCriteriaId": "26F3FFB6-C652-4A86-B335-99E135A1E46F",
+           "vulnerable": false
+          },
+          {
+           "criteria": "cpe:2.3:h:siemens:scalance_xch328:-:*:*:*:*:*:*:*",
+           "matchCriteriaId": "782C249B-9E3A-4434-85D6-1F69A038D829",
+           "vulnerable": false
+          },
+          {
+           "criteria": "cpe:2.3:h:siemens:scalance_xcm324:-:*:*:*:*:*:*:*",
+           "matchCriteriaId": "136D0CA3-725F-4D2F-9CC8-50900A6B34C8",
+           "vulnerable": false
+          },
+          {
+           "criteria": "cpe:2.3:h:siemens:scalance_xcm328:-:*:*:*:*:*:*:*",
+           "matchCriteriaId": "C2EC8600-BA60-4924-B884-AFAA2479148F",
+           "vulnerable": false
+          },
+          {
+           "criteria": "cpe:2.3:h:siemens:scalance_xcm332:-:*:*:*:*:*:*:*",
+           "matchCriteriaId": "05A09417-83A6-42AC-A89E-DEFDC942DA39",
+           "vulnerable": false
+          },
+          {
+           "criteria": "cpe:2.3:h:siemens:scalance_xr302-32:-:*:*:*:*:*:*:*",
+           "matchCriteriaId": "A9466814-A230-4AC9-AB45-0E239AC6D835",
+           "vulnerable": false
+          },
+          {
+           "criteria": "cpe:2.3:h:siemens:scalance_xr322-12:-:*:*:*:*:*:*:*",
+           "matchCriteriaId": "6D120370-64EE-4BA5-AE3D-0DC4BB981935",
+           "vulnerable": false
+          },
+          {
+           "criteria": "cpe:2.3:h:siemens:scalance_xr326-8:-:*:*:*:*:*:*:*",
+           "matchCriteriaId": "D6361663-6D4A-408D-B3CD-694988C95AB5",
+           "vulnerable": false
+          },
+          {
+           "criteria": "cpe:2.3:h:siemens:scalance_xr326-8eec:-:*:*:*:*:*:*:*",
+           "matchCriteriaId": "16FFF08F-677B-448A-82E1-E76707D9E6F1",
+           "vulnerable": false
+          },
+          {
+           "criteria": "cpe:2.3:h:siemens:scalance_xr502-32:-:*:*:*:*:*:*:*",
+           "matchCriteriaId": "3A037C08-0764-452D-A821-8948164C480A",
+           "vulnerable": false
+          },
+          {
+           "criteria": "cpe:2.3:h:siemens:scalance_xr522-12:-:*:*:*:*:*:*:*",
+           "matchCriteriaId": "467779F9-C715-402E-9A5B-80015424B129",
+           "vulnerable": false
+          },
+          {
+           "criteria": "cpe:2.3:h:siemens:scalance_xr524-8c:-:*:*:*:*:*:*:*",
+           "matchCriteriaId": "B0E6B7D8-3F9E-43D6-AEFE-DEE3993679C5",
+           "vulnerable": false
+          },
+          {
+           "criteria": "cpe:2.3:h:siemens:scalance_xr524-8wg:-:*:*:*:*:*:*:*",
+           "matchCriteriaId": "AE3879F0-02AB-4ABE-9753-BED7BA46965A",
+           "vulnerable": false
+          },
+          {
+           "criteria": "cpe:2.3:h:siemens:scalance_xr526-8:-:*:*:*:*:*:*:*",
+           "matchCriteriaId": "9ECC2EEE-B583-45E0-AEAC-B1225CEBAA30",
+           "vulnerable": false
+          },
+          {
+           "criteria": "cpe:2.3:h:siemens:scalance_xr526-8c:-:*:*:*:*:*:*:*",
+           "matchCriteriaId": "67661569-6233-4C74-9C72-88BD14B257FE",
+           "vulnerable": false
+          },
+          {
+           "criteria": "cpe:2.3:h:siemens:scalance_xr528-6m:-:*:*:*:*:*:*:*",
+           "matchCriteriaId": "3E048C4A-A414-4C87-A865-4D4218AE32EE",
+           "vulnerable": false
+          },
+          {
+           "criteria": "cpe:2.3:h:siemens:scalance_xr552-12m:-:*:*:*:*:*:*:*",
+           "matchCriteriaId": "4A806691-3F4B-46AA-9718-2F6BF0FD3D7A",
+           "vulnerable": false
+          },
+          {
+           "criteria": "cpe:2.3:h:siemens:scalance_xrh334:-:*:*:*:*:*:*:*",
+           "matchCriteriaId": "06FA1667-965A-4119-A519-F9119B5358DF",
+           "vulnerable": false
+          },
+          {
+           "criteria": "cpe:2.3:h:siemens:scalance_xrm334:-:*:*:*:*:*:*:*",
+           "matchCriteriaId": "C5FC3042-0224-45AE-B516-7934EF15DCC8",
+           "vulnerable": false
+          }
+         ],
+         "negate": false,
+         "operator": "OR"
+        }
+       ],
+       "operator": "AND"
+      },
+      {
+       "nodes": [
+        {
+         "cpeMatch": [
+          {
+           "criteria": "cpe:2.3:o:linux:linux_kernel:*:*:*:*:*:*:*:*",
+           "matchCriteriaId": "7D982986-F7AE-4B56-8E3E-D34CE2B7AF38",
+           "versionEndExcluding": "4.19.324",
+           "versionStartIncluding": "3.12",
+           "vulnerable": true
+          },
+          {
+           "criteria": "cpe:2.3:o:linux:linux_kernel:*:*:*:*:*:*:*:*",
+           "matchCriteriaId": "9952C897-8A61-4D4B-9D6D-7D063E9EA15E",
+           "versionEndExcluding": "5.4.286",
+           "versionStartIncluding": "4.20",
+           "vulnerable": true
+          },
+          {
+           "criteria": "cpe:2.3:o:linux:linux_kernel:*:*:*:*:*:*:*:*",
+           "matchCriteriaId": "BF5B32D0-72C9-41C3-A0BB-D4946153C134",
+           "versionEndExcluding": "5.10.230",
+           "versionStartIncluding": "5.5",
+           "vulnerable": true
+          },
+          {
+           "criteria": "cpe:2.3:o:linux:linux_kernel:*:*:*:*:*:*:*:*",
+           "matchCriteriaId": "88812664-4296-42AC-AE0F-ED71086C1BB1",
+           "versionEndExcluding": "5.15.172",
+           "versionStartIncluding": "5.11",
+           "vulnerable": true
+          },
+          {
+           "criteria": "cpe:2.3:o:linux:linux_kernel:*:*:*:*:*:*:*:*",
+           "matchCriteriaId": "0DD7F755-2F6B-4707-8973-78496AD5AA8E",
+           "versionEndExcluding": "6.1.117",
+           "versionStartIncluding": "5.16",
+           "vulnerable": true
+          },
+          {
+           "criteria": "cpe:2.3:o:linux:linux_kernel:*:*:*:*:*:*:*:*",
+           "matchCriteriaId": "630ED7EB-C97E-4435-B884-1E309E40D6F3",
+           "versionEndExcluding": "6.6.61",
+           "versionStartIncluding": "6.2",
+           "vulnerable": true
+          },
+          {
+           "criteria": "cpe:2.3:o:linux:linux_kernel:*:*:*:*:*:*:*:*",
+           "matchCriteriaId": "0BD000F7-3DAD-4DD3-8906-98EA1EC67E95",
+           "versionEndExcluding": "6.11.8",
+           "versionStartIncluding": "6.7",
+           "vulnerable": true
+          },
+          {
+           "criteria": "cpe:2.3:o:linux:linux_kernel:6.12:rc1:*:*:*:*:*:*",
+           "matchCriteriaId": "7F361E1D-580F-4A2D-A509-7615F73167A1",
+           "vulnerable": true
+          },
+          {
+           "criteria": "cpe:2.3:o:linux:linux_kernel:6.12:rc2:*:*:*:*:*:*",
+           "matchCriteriaId": "925478D0-3E3D-4E6F-ACD5-09F28D5DF82C",
+           "vulnerable": true
+          },
+          {
+           "criteria": "cpe:2.3:o:linux:linux_kernel:6.12:rc3:*:*:*:*:*:*",
+           "matchCriteriaId": "3C95E234-D335-4B6C-96BF-E2CEBD8654ED",
+           "vulnerable": true
+          },
+          {
+           "criteria": "cpe:2.3:o:linux:linux_kernel:6.12:rc4:*:*:*:*:*:*",
+           "matchCriteriaId": "E0F717D8-3014-4F84-8086-0124B2111379",
+           "vulnerable": true
+          },
+          {
+           "criteria": "cpe:2.3:o:linux:linux_kernel:6.12:rc5:*:*:*:*:*:*",
+           "matchCriteriaId": "24DBE6C7-2AAE-4818-AED2-E131F153D2FA",
+           "vulnerable": true
+          },
+          {
+           "criteria": "cpe:2.3:o:linux:linux_kernel:6.12:rc6:*:*:*:*:*:*",
+           "matchCriteriaId": "24B88717-53F5-42AA-9B72-14C707639E3F",
+           "vulnerable": true
+          }
+         ],
+         "negate": false,
+         "operator": "OR"
+        }
+       ]
+      }
+     ],
+     "descriptions": [
+      {
+       "lang": "en",
+       "value": "In the Linux kernel, the following vulnerability has been resolved:\n\nHID: core: zero-initialize the report buffer\n\nSince the report buffer is used by all kinds of drivers in various ways, let's\nzero-i"
+      }
+     ],
+     "id": "CVE-2024-50302",
+     "vulnStatus": "Analyzed"
+    }
+   }
+  ]
+ },
+ "nvd:cpe:2.3:a:codesys:runtime_toolkit": {
+  "resultsPerPage": 1,
+  "totalResults": 1,
+  "vulnerabilities": [
+   {
+    "cve": {
+     "configurations": [
+      {
+       "nodes": [
+        {
+         "cpeMatch": [
+          {
+           "criteria": "cpe:2.3:a:codesys:control_for_beaglebone_sl:*:*:*:*:*:*:*:*",
+           "matchCriteriaId": "AC30C449-D8D5-4789-875B-770BA22CB50A",
+           "versionEndExcluding": "4.19.0.0",
+           "versionStartIncluding": "4.5.0.0",
+           "vulnerable": true
+          },
+          {
+           "criteria": "cpe:2.3:a:codesys:control_for_empc-a\\/imx6_sl:*:*:*:*:*:*:*:*",
+           "matchCriteriaId": "A00DF2DC-04B9-498C-9AF0-1205A45A104C",
+           "versionEndIncluding": "4.19.0.0",
+           "versionStartIncluding": "4.5.0.0",
+           "vulnerable": true
+          },
+          {
+           "criteria": "cpe:2.3:a:codesys:control_for_iot2000_sl:*:*:*:*:*:*:*:*",
+           "matchCriteriaId": "C245753D-52F6-4B11-8724-8DC05C7149F7",
+           "versionEndExcluding": "4.19.0.0",
+           "versionStartIncluding": "4.5.0.0",
+           "vulnerable": true
+          },
+          {
+           "criteria": "cpe:2.3:a:codesys:control_for_linux_arm_sl:*:*:*:*:*:*:*:*",
+           "matchCriteriaId": "4B16CF88-9B70-4B28-92AB-F5CD49ADE513",
+           "versionEndExcluding": "4.19.0.0",
+           "versionStartIncluding": "4.5.0.0",
+           "vulnerable": true
+          },
+          {
+           "criteria": "cpe:2.3:a:codesys:control_for_linux_sl:*:*:*:*:*:*:*:*",
+           "matchCriteriaId": "9D4B874C-2402-4208-85B8-EBC03D092678",
+           "versionEndExcluding": "4.19.0.0",
+           "versionStartIncluding": "4.5.0.0",
+           "vulnerable": true
+          },
+          {
+           "criteria": "cpe:2.3:a:codesys:control_for_pfc100_sl:*:*:*:*:*:*:*:*",
+           "matchCriteriaId": "B0B3369D-A9E4-4362-8A2B-947C6B89C4A6",
+           "versionEndIncluding": "4.19.0.0",
+           "versionStartIncluding": "4.5.0.0",
+           "vulnerable": true
+          },
+          {
+           "criteria": "cpe:2.3:a:codesys:control_for_pfc200_sl:*:*:*:*:*:*:*:*",
+           "matchCriteriaId": "BA58388A-4084-47CB-8078-2B3405DA3D95",
+           "versionEndExcluding": "4.19.0.0",
+           "versionStartIncluding": "4.5.0.0",
+           "vulnerable": true
+          },
+          {
+           "criteria": "cpe:2.3:a:codesys:control_for_plcnext_sl:*:*:*:*:*:*:*:*",
+           "matchCriteriaId": "15F6992D-80C0-43FE-AFD3-241F1F44B078",
+           "versionEndExcluding": "4.19.0.0",
+           "versionStartIncluding": "4.5.0.0",
+           "vulnerable": true
+          },
+          {
+           "criteria": "cpe:2.3:a:codesys:control_for_raspberry_pi_sl:*:*:*:*:*:*:*:*",
+           "matchCriteriaId": "9F9F69C3-3C0A-4D08-94EE-C9FFD21FD89E",
+           "versionEndExcluding": "4.19.0.0",
+           "versionStartIncluding": "4.5.0.0",
+           "vulnerable": true
+          },
+          {
+           "criteria": "cpe:2.3:a:codesys:control_for_wago_touch_panels_600_sl:*:*:*:*:*:*:*:*",
+           "matchCriteriaId": "53BE2A4B-940C-499C-854F-CD8B99FD4EB5",
+           "versionEndIncluding": "4.19.0.0",
+           "versionStartIncluding": "4.5.0.0",
+           "vulnerable": true
+          },
+          {
+           "criteria": "cpe:2.3:a:codesys:control_rte_sl:*:*:*:*:*:*:*:*",
+           "matchCriteriaId": "E36769BE-B465-450C-B584-075E969CE608",
+           "versionEndExcluding": "3.5.21.40",
+           "versionStartIncluding": "3.5.18.0",
+           "vulnerable": true
+          },
+          {
+           "criteria": "cpe:2.3:a:codesys:control_rte_sl_\\(for_beckhoff_cx\\):*:*:*:*:*:*:*:*",
+           "matchCriteriaId": "D8CCA570-A3CE-46CF-BBD1-384DFBD8DA4C",
+           "versionEndExcluding": "3.5.21.40",
+           "versionStartIncluding": "3.5.18.0",
+           "vulnerable": true
+          },
+          {
+           "criteria": "cpe:2.3:a:codesys:control_win_sl:*:*:*:*:*:*:*:*",
+           "matchCriteriaId": "827EB8A7-01B0-4414-A20C-6B2FABF9E384",
+           "versionEndExcluding": "3.5.21.40",
+           "versionStartIncluding": "3.5.18.0",
+           "vulnerable": true
+          },
+          {
+           "criteria": "cpe:2.3:a:codesys:hmi_sl:*:*:*:*:*:*:*:*",
+           "matchCriteriaId": "897A1436-7A4E-4AF2-8A62-77DA592321F8",
+           "versionEndExcluding": "3.5.21.40",
+           "versionStartIncluding": "3.5.18.0",
+           "vulnerable": true
+          },
+          {
+           "criteria": "cpe:2.3:a:codesys:remote_target_visu:*:*:*:*:*:*:*:*",
+           "matchCriteriaId": "4E7C54E1-5F4B-4436-BEF7-F86EB783D1F1",
+           "versionEndExcluding": "3.5.21.40",
+           "versionStartIncluding": "3.5.18.0",
+           "vulnerable": true
+          },
+          {
+           "criteria": "cpe:2.3:a:codesys:runtime_toolkit:*:*:*:*:*:*:*:*",
+           "matchCriteriaId": "C5DC5E0B-5D9A-4A6D-8894-97EF707151EF",
+           "versionEndExcluding": "3.5.21.40",
+           "versionStartIncluding": "3.5.18.0",
+           "vulnerable": true
+          },
+          {
+           "criteria": "cpe:2.3:a:codesys:virtual_control_sl:*:*:*:*:*:*:*:*",
+           "matchCriteriaId": "492FCFE5-1A20-494D-A872-A5FAF463EE30",
+           "versionEndExcluding": "4.19.0.0",
+           "versionStartIncluding": "4.5.0.0",
+           "vulnerable": true
+          }
+         ],
+         "negate": false,
+         "operator": "OR"
+        }
+       ]
+      }
+     ],
+     "descriptions": [
+      {
+       "lang": "en",
+       "value": "An unauthenticated remote attacker may cause the visualisation server of the CODESYS Control runtime system to access a resource with a pointer of wrong type, potentially leading to a denial-of-servic"
+      }
+     ],
+     "id": "CVE-2025-41738",
+     "vulnStatus": "Analyzed"
+    }
+   }
+  ]
+ },
+ "openwrt": [
+  {
+   "cve_id": null,
+   "ghsa_id": "GHSA-788h-w5m4-j5xv",
+   "html_url": "https://github.com/openwrt/uhttpd/security/advisories/GHSA-788h-w5m4-j5xv",
+   "published_at": "2026-12-13T15:47:41Z",
+   "summary": "uhttpd: unauthenticated heap corruption in the ubus list method allows remote code execution as root",
+   "vulnerabilities": [
+    {
+     "package": {
+      "ecosystem": "openwrt",
+      "name": "uhttpd"
+     },
+     "patched_versions": "2026.11.05~93b05e0b",
+     "vulnerable_functions": [],
+     "vulnerable_version_range": "< 2026.11.05~93b05e0b"
+    }
+   ]
+  },
+  {
+   "cve_id": "CVE-2026-158925",
+   "ghsa_id": "GHSA-wvgh-cm54-q6f6",
+   "html_url": "https://github.com/openwrt/uhttpd/security/advisories/GHSA-wvgh-cm54-q6f6",
+   "published_at": "2026-08-03T08:25:50Z",
+   "summary": "uhttpd: leaked client refcount on /ubus/subscribe/ \u2014 permanent listener wedge",
+   "vulnerabilities": [
+    {
+     "package": {
+      "ecosystem": "other",
+      "name": "uhttpd"
+     },
+     "patched_versions": "https://github.com/openwrt/uhttpd/commit/3c48b9e17d2086f9756b97e5825c2ebdf3ed233a",
+     "vulnerable_functions": [],
+     "vulnerable_version_range": "see description"
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,10029 @@
+{
+ "bomFormat": "CycloneDX",
+ "specVersion": "1.6",
+ "version": 1,
+ "metadata": {
+  "component": {
+   "type": "firmware",
+   "name": "voltpilot-docker",
+   "version": "bestand-2026-12-29"
+  },
+  "properties": [
+   {
+    "name": "vp:linie",
+    "value": "docker"
+   }
+  ]
+ },
+ "components": [
+  {
+   "type": "operating-system",
+   "name": "alpine",
+   "purl": "pkg:generic/alpine@3.20.10",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "core"
+    }
+   ],
+   "version": "3.20.10"
+  },
+  {
+   "type": "library",
+   "name": "alpine-baselayout",
+   "purl": "pkg:apk/alpine/alpine-baselayout@3.6.5-r0?arch=aarch64&distro=alpine-3.20.10",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "core"
+    }
+   ],
+   "version": "3.6.5-r0"
+  },
+  {
+   "type": "library",
+   "name": "alpine-baselayout-data",
+   "purl": "pkg:apk/alpine/alpine-baselayout-data@3.6.5-r0?arch=aarch64&distro=alpine-3.20.10&upstream=alpine-baselayout",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "core"
+    }
+   ],
+   "version": "3.6.5-r0"
+  },
+  {
+   "type": "library",
+   "name": "alpine-keys",
+   "purl": "pkg:apk/alpine/alpine-keys@2.4-r1?arch=aarch64&distro=alpine-3.20.10",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "core"
+    }
+   ],
+   "version": "2.4-r1"
+  },
+  {
+   "type": "library",
+   "name": "apk-tools",
+   "purl": "pkg:apk/alpine/apk-tools@2.14.4-r1?arch=aarch64&distro=alpine-3.20.10",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "core"
+    }
+   ],
+   "version": "2.14.4-r1"
+  },
+  {
+   "type": "library",
+   "name": "busybox",
+   "purl": "pkg:apk/alpine/busybox@1.36.1-r31?arch=aarch64&distro=alpine-3.20.10",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "core"
+    }
+   ],
+   "version": "1.36.1-r31"
+  },
+  {
+   "type": "library",
+   "name": "busybox-binsh",
+   "purl": "pkg:apk/alpine/busybox-binsh@1.36.1-r31?arch=aarch64&distro=alpine-3.20.10&upstream=busybox",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "core"
+    }
+   ],
+   "version": "1.36.1-r31"
+  },
+  {
+   "type": "library",
+   "name": "ca-certificates",
+   "purl": "pkg:apk/alpine/ca-certificates@20261020-r0?arch=aarch64&distro=alpine-3.20.10",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "core"
+    }
+   ],
+   "version": "20261020-r0"
+  },
+  {
+   "type": "library",
+   "name": "ca-certificates-bundle",
+   "purl": "pkg:apk/alpine/ca-certificates-bundle@20260413-r0?arch=aarch64&distro=alpine-3.20.10&upstream=ca-certificates",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "core"
+    }
+   ],
+   "version": "20260413-r0"
+  },
+  {
+   "type": "library",
+   "name": "git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core",
+   "purl": "pkg:golang/git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "core"
+    }
+   ],
+   "version": "UNKNOWN"
+  },
+  {
+   "type": "library",
+   "name": "github.com/eclipse/paho.mqtt.golang",
+   "purl": "pkg:golang/github.com/eclipse/paho.mqtt.golang@v1.5.1",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "core"
+    }
+   ],
+   "version": "v1.5.1"
+  },
+  {
+   "type": "library",
+   "name": "github.com/go-playground/locales",
+   "purl": "pkg:golang/github.com/go-playground/locales@v0.12.1",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "core"
+    }
+   ],
+   "version": "v0.12.1"
+  },
+  {
+   "type": "library",
+   "name": "github.com/go-playground/universal-translator",
+   "purl": "pkg:golang/github.com/go-playground/universal-translator@v0.16.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "core"
+    }
+   ],
+   "version": "v0.16.0"
+  },
+  {
+   "type": "library",
+   "name": "github.com/gorilla/mux",
+   "purl": "pkg:golang/github.com/gorilla/mux@v1.8.1",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "core"
+    }
+   ],
+   "version": "v1.8.1"
+  },
+  {
+   "type": "library",
+   "name": "github.com/gorilla/websocket",
+   "purl": "pkg:golang/github.com/gorilla/websocket@v1.5.3",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "core"
+    }
+   ],
+   "version": "v1.5.3"
+  },
+  {
+   "type": "library",
+   "name": "github.com/leodido/go-urn",
+   "purl": "pkg:golang/github.com/leodido/go-urn@v1.1.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "core"
+    }
+   ],
+   "version": "v1.1.0"
+  },
+  {
+   "type": "library",
+   "name": "github.com/lorenzodonini/ocpp-go",
+   "purl": "pkg:golang/github.com/lorenzodonini/ocpp-go@v0.19.1-0.20250301194846-e61d3d8e9f4b",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "core"
+    }
+   ],
+   "version": "v0.19.1-0.20250301194846-e61d3d8e9f4b"
+  },
+  {
+   "type": "library",
+   "name": "github.com/mochi-mqtt/server/v2",
+   "purl": "pkg:golang/github.com/mochi-mqtt/server/v2@v2.7.9",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "core"
+    }
+   ],
+   "version": "v2.7.9"
+  },
+  {
+   "type": "library",
+   "name": "github.com/relvacode/iso8601",
+   "purl": "pkg:golang/github.com/relvacode/iso8601@v1.6.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "core"
+    }
+   ],
+   "version": "v1.6.0"
+  },
+  {
+   "type": "library",
+   "name": "github.com/rs/xid",
+   "purl": "pkg:golang/github.com/rs/xid@v1.4.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "core"
+    }
+   ],
+   "version": "v1.4.0"
+  },
+  {
+   "type": "library",
+   "name": "golang.org/x/net",
+   "purl": "pkg:golang/golang.org/x/net@v0.44.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "core"
+    }
+   ],
+   "version": "v0.44.0"
+  },
+  {
+   "type": "library",
+   "name": "golang.org/x/sync",
+   "purl": "pkg:golang/golang.org/x/sync@v0.17.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "core"
+    }
+   ],
+   "version": "v0.17.0"
+  },
+  {
+   "type": "library",
+   "name": "gopkg.in/go-playground/validator.v9",
+   "purl": "pkg:golang/gopkg.in/go-playground/validator.v9@v9.30.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "core"
+    }
+   ],
+   "version": "v9.30.0"
+  },
+  {
+   "type": "library",
+   "name": "gopkg.in/yaml.v3",
+   "purl": "pkg:golang/gopkg.in/yaml.v3@v3.0.1",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "core"
+    }
+   ],
+   "version": "v3.0.1"
+  },
+  {
+   "type": "library",
+   "name": "libcrypto3",
+   "purl": "pkg:apk/alpine/libcrypto3@3.3.7-r0?arch=aarch64&distro=alpine-3.20.10&upstream=openssl",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "core"
+    }
+   ],
+   "version": "3.3.7-r0"
+  },
+  {
+   "type": "library",
+   "name": "libssl3",
+   "purl": "pkg:apk/alpine/libssl3@3.3.7-r0?arch=aarch64&distro=alpine-3.20.10&upstream=openssl",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "core"
+    }
+   ],
+   "version": "3.3.7-r0"
+  },
+  {
+   "type": "library",
+   "name": "musl",
+   "purl": "pkg:apk/alpine/musl@1.2.5-r3?arch=aarch64&distro=alpine-3.20.10",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "core"
+    }
+   ],
+   "version": "1.2.5-r3"
+  },
+  {
+   "type": "library",
+   "name": "musl-utils",
+   "purl": "pkg:apk/alpine/musl-utils@1.2.5-r3?arch=aarch64&distro=alpine-3.20.10&upstream=musl",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "core"
+    }
+   ],
+   "version": "1.2.5-r3"
+  },
+  {
+   "type": "library",
+   "name": "scanelf",
+   "purl": "pkg:apk/alpine/scanelf@1.3.7-r2?arch=aarch64&distro=alpine-3.20.10&upstream=pax-utils",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "core"
+    }
+   ],
+   "version": "1.3.7-r2"
+  },
+  {
+   "type": "library",
+   "name": "ssl_client",
+   "purl": "pkg:apk/alpine/ssl_client@1.36.1-r31?arch=aarch64&distro=alpine-3.20.10&upstream=busybox",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "core"
+    }
+   ],
+   "version": "1.36.1-r31"
+  },
+  {
+   "type": "library",
+   "name": "stdlib",
+   "purl": "pkg:golang/stdlib@1.26.12",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "core"
+    }
+   ],
+   "version": "1.26.12"
+  },
+  {
+   "type": "library",
+   "name": "zlib",
+   "purl": "pkg:apk/alpine/zlib@1.3.2-r0?arch=aarch64&distro=alpine-3.20.10",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "core"
+    }
+   ],
+   "version": "1.3.2-r0"
+  },
+  {
+   "type": "library",
+   "name": "@babel/runtime",
+   "purl": "pkg:npm/%40babel/runtime@7.26.10",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "7.26.10"
+  },
+  {
+   "type": "library",
+   "name": "@babel/runtime",
+   "purl": "pkg:npm/%40babel/runtime@7.29.20",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "7.29.20"
+  },
+  {
+   "type": "library",
+   "name": "@isaacs/cliui",
+   "purl": "pkg:npm/%40isaacs/cliui@8.0.2",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "8.0.2"
+  },
+  {
+   "type": "library",
+   "name": "@isaacs/fs-minipass",
+   "purl": "pkg:npm/%40isaacs/fs-minipass@4.0.1",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "4.0.1"
+  },
+  {
+   "type": "library",
+   "name": "@isaacs/string-locale-compare",
+   "purl": "pkg:npm/%40isaacs/string-locale-compare@1.1.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "1.1.0"
+  },
+  {
+   "type": "library",
+   "name": "@node-red/editor-api",
+   "purl": "pkg:npm/%40node-red/editor-api@4.0.9",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "4.0.9"
+  },
+  {
+   "type": "library",
+   "name": "@node-red/editor-client",
+   "purl": "pkg:npm/%40node-red/editor-client@4.0.9",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "4.0.9"
+  },
+  {
+   "type": "library",
+   "name": "@node-red/nodes",
+   "purl": "pkg:npm/%40node-red/nodes@4.0.9",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "4.0.9"
+  },
+  {
+   "type": "library",
+   "name": "@node-red/registry",
+   "purl": "pkg:npm/%40node-red/registry@4.0.9",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "4.0.9"
+  },
+  {
+   "type": "library",
+   "name": "@node-red/runtime",
+   "purl": "pkg:npm/%40node-red/runtime@4.0.9",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "4.0.9"
+  },
+  {
+   "type": "library",
+   "name": "@node-red/util",
+   "purl": "pkg:npm/%40node-red/util@4.0.9",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "4.0.9"
+  },
+  {
+   "type": "library",
+   "name": "@node-rs/bcrypt",
+   "purl": "pkg:npm/%40node-rs/bcrypt@1.10.4",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "1.10.4"
+  },
+  {
+   "type": "library",
+   "name": "@node-rs/bcrypt-linux-arm64-musl",
+   "purl": "pkg:npm/%40node-rs/bcrypt-linux-arm64-musl@1.10.4",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "1.10.4"
+  },
+  {
+   "type": "library",
+   "name": "@npmcli/agent",
+   "purl": "pkg:npm/%40npmcli/agent@2.2.2",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "2.2.2"
+  },
+  {
+   "type": "library",
+   "name": "@npmcli/arborist",
+   "purl": "pkg:npm/%40npmcli/arborist@7.5.4",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "7.5.4"
+  },
+  {
+   "type": "library",
+   "name": "@npmcli/config",
+   "purl": "pkg:npm/%40npmcli/config@8.3.4",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "8.3.4"
+  },
+  {
+   "type": "library",
+   "name": "@npmcli/fs",
+   "purl": "pkg:npm/%40npmcli/fs@3.1.1",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "3.1.1"
+  },
+  {
+   "type": "library",
+   "name": "@npmcli/git",
+   "purl": "pkg:npm/%40npmcli/git@5.0.8",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "5.0.8"
+  },
+  {
+   "type": "library",
+   "name": "@npmcli/installed-package-contents",
+   "purl": "pkg:npm/%40npmcli/installed-package-contents@2.1.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "2.1.0"
+  },
+  {
+   "type": "library",
+   "name": "@npmcli/map-workspaces",
+   "purl": "pkg:npm/%40npmcli/map-workspaces@3.0.6",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "3.0.6"
+  },
+  {
+   "type": "library",
+   "name": "@npmcli/metavuln-calculator",
+   "purl": "pkg:npm/%40npmcli/metavuln-calculator@7.1.1",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "7.1.1"
+  },
+  {
+   "type": "library",
+   "name": "@npmcli/name-from-folder",
+   "purl": "pkg:npm/%40npmcli/name-from-folder@2.0.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "2.0.0"
+  },
+  {
+   "type": "library",
+   "name": "@npmcli/node-gyp",
+   "purl": "pkg:npm/%40npmcli/node-gyp@3.0.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "3.0.0"
+  },
+  {
+   "type": "library",
+   "name": "@npmcli/package-json",
+   "purl": "pkg:npm/%40npmcli/package-json@5.2.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "5.2.0"
+  },
+  {
+   "type": "library",
+   "name": "@npmcli/promise-spawn",
+   "purl": "pkg:npm/%40npmcli/promise-spawn@7.0.2",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "7.0.2"
+  },
+  {
+   "type": "library",
+   "name": "@npmcli/query",
+   "purl": "pkg:npm/%40npmcli/query@3.1.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "3.1.0"
+  },
+  {
+   "type": "library",
+   "name": "@npmcli/redact",
+   "purl": "pkg:npm/%40npmcli/redact@2.0.1",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "2.0.1"
+  },
+  {
+   "type": "library",
+   "name": "@npmcli/run-script",
+   "purl": "pkg:npm/%40npmcli/run-script@8.1.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "8.1.0"
+  },
+  {
+   "type": "library",
+   "name": "@openp4nr/modbus-serial",
+   "purl": "pkg:npm/%40openp4nr/modbus-serial@8.4.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "8.4.0"
+  },
+  {
+   "type": "library",
+   "name": "@pkgjs/parseargs",
+   "purl": "pkg:npm/%40pkgjs/parseargs@0.11.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "0.11.0"
+  },
+  {
+   "type": "library",
+   "name": "@serialport/binding-mock",
+   "purl": "pkg:npm/%40serialport/binding-mock@10.2.2",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "10.2.2"
+  },
+  {
+   "type": "library",
+   "name": "@serialport/bindings-cpp",
+   "purl": "pkg:npm/%40serialport/bindings-cpp@10.8.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "10.8.0"
+  },
+  {
+   "type": "library",
+   "name": "@serialport/bindings-cpp",
+   "purl": "pkg:npm/%40serialport/bindings-cpp@12.0.1",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "12.0.1"
+  },
+  {
+   "type": "library",
+   "name": "@serialport/bindings-interface",
+   "purl": "pkg:npm/%40serialport/bindings-interface@1.2.2",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "1.2.2"
+  },
+  {
+   "type": "library",
+   "name": "@serialport/list",
+   "purl": "pkg:npm/%40serialport/list@12.0.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "12.0.0"
+  },
+  {
+   "type": "library",
+   "name": "@serialport/parser-byte-length",
+   "purl": "pkg:npm/%40serialport/parser-byte-length@10.5.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "10.5.0"
+  },
+  {
+   "type": "library",
+   "name": "@serialport/parser-byte-length",
+   "purl": "pkg:npm/%40serialport/parser-byte-length@12.0.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "12.0.0"
+  },
+  {
+   "type": "library",
+   "name": "@serialport/parser-cctalk",
+   "purl": "pkg:npm/%40serialport/parser-cctalk@10.5.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "10.5.0"
+  },
+  {
+   "type": "library",
+   "name": "@serialport/parser-cctalk",
+   "purl": "pkg:npm/%40serialport/parser-cctalk@12.0.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "12.0.0"
+  },
+  {
+   "type": "library",
+   "name": "@serialport/parser-delimiter",
+   "purl": "pkg:npm/%40serialport/parser-delimiter@10.5.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "10.5.0"
+  },
+  {
+   "type": "library",
+   "name": "@serialport/parser-delimiter",
+   "purl": "pkg:npm/%40serialport/parser-delimiter@11.0.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "11.0.0"
+  },
+  {
+   "type": "library",
+   "name": "@serialport/parser-delimiter",
+   "purl": "pkg:npm/%40serialport/parser-delimiter@12.0.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "12.0.0"
+  },
+  {
+   "type": "library",
+   "name": "@serialport/parser-inter-byte-timeout",
+   "purl": "pkg:npm/%40serialport/parser-inter-byte-timeout@10.5.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "10.5.0"
+  },
+  {
+   "type": "library",
+   "name": "@serialport/parser-inter-byte-timeout",
+   "purl": "pkg:npm/%40serialport/parser-inter-byte-timeout@12.0.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "12.0.0"
+  },
+  {
+   "type": "library",
+   "name": "@serialport/parser-packet-length",
+   "purl": "pkg:npm/%40serialport/parser-packet-length@10.5.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "10.5.0"
+  },
+  {
+   "type": "library",
+   "name": "@serialport/parser-packet-length",
+   "purl": "pkg:npm/%40serialport/parser-packet-length@12.0.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "12.0.0"
+  },
+  {
+   "type": "library",
+   "name": "@serialport/parser-readline",
+   "purl": "pkg:npm/%40serialport/parser-readline@10.5.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "10.5.0"
+  },
+  {
+   "type": "library",
+   "name": "@serialport/parser-readline",
+   "purl": "pkg:npm/%40serialport/parser-readline@11.0.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "11.0.0"
+  },
+  {
+   "type": "library",
+   "name": "@serialport/parser-readline",
+   "purl": "pkg:npm/%40serialport/parser-readline@12.0.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "12.0.0"
+  },
+  {
+   "type": "library",
+   "name": "@serialport/parser-ready",
+   "purl": "pkg:npm/%40serialport/parser-ready@10.5.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "10.5.0"
+  },
+  {
+   "type": "library",
+   "name": "@serialport/parser-ready",
+   "purl": "pkg:npm/%40serialport/parser-ready@12.0.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "12.0.0"
+  },
+  {
+   "type": "library",
+   "name": "@serialport/parser-regex",
+   "purl": "pkg:npm/%40serialport/parser-regex@10.5.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "10.5.0"
+  },
+  {
+   "type": "library",
+   "name": "@serialport/parser-regex",
+   "purl": "pkg:npm/%40serialport/parser-regex@12.0.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "12.0.0"
+  },
+  {
+   "type": "library",
+   "name": "@serialport/parser-slip-encoder",
+   "purl": "pkg:npm/%40serialport/parser-slip-encoder@10.5.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "10.5.0"
+  },
+  {
+   "type": "library",
+   "name": "@serialport/parser-slip-encoder",
+   "purl": "pkg:npm/%40serialport/parser-slip-encoder@12.0.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "12.0.0"
+  },
+  {
+   "type": "library",
+   "name": "@serialport/parser-spacepacket",
+   "purl": "pkg:npm/%40serialport/parser-spacepacket@10.5.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "10.5.0"
+  },
+  {
+   "type": "library",
+   "name": "@serialport/parser-spacepacket",
+   "purl": "pkg:npm/%40serialport/parser-spacepacket@12.0.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "12.0.0"
+  },
+  {
+   "type": "library",
+   "name": "@serialport/stream",
+   "purl": "pkg:npm/%40serialport/stream@10.5.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "10.5.0"
+  },
+  {
+   "type": "library",
+   "name": "@serialport/stream",
+   "purl": "pkg:npm/%40serialport/stream@12.0.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "12.0.0"
+  },
+  {
+   "type": "library",
+   "name": "@sigstore/bundle",
+   "purl": "pkg:npm/%40sigstore/bundle@2.3.2",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "2.3.2"
+  },
+  {
+   "type": "library",
+   "name": "@sigstore/core",
+   "purl": "pkg:npm/%40sigstore/core@1.1.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "1.1.0"
+  },
+  {
+   "type": "library",
+   "name": "@sigstore/protobuf-specs",
+   "purl": "pkg:npm/%40sigstore/protobuf-specs@0.3.2",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "0.3.2"
+  },
+  {
+   "type": "library",
+   "name": "@sigstore/sign",
+   "purl": "pkg:npm/%40sigstore/sign@2.3.2",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "2.3.2"
+  },
+  {
+   "type": "library",
+   "name": "@sigstore/tuf",
+   "purl": "pkg:npm/%40sigstore/tuf@2.3.4",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "2.3.4"
+  },
+  {
+   "type": "library",
+   "name": "@sigstore/verify",
+   "purl": "pkg:npm/%40sigstore/verify@1.2.1",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "1.2.1"
+  },
+  {
+   "type": "library",
+   "name": "@sindresorhus/is",
+   "purl": "pkg:npm/%40sindresorhus/is@5.6.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "5.6.0"
+  },
+  {
+   "type": "library",
+   "name": "@szmarczak/http-timer",
+   "purl": "pkg:npm/%40szmarczak/http-timer@5.0.1",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "5.0.1"
+  },
+  {
+   "type": "library",
+   "name": "@tufjs/canonical-json",
+   "purl": "pkg:npm/%40tufjs/canonical-json@2.0.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "2.0.0"
+  },
+  {
+   "type": "library",
+   "name": "@tufjs/models",
+   "purl": "pkg:npm/%40tufjs/models@2.0.1",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "2.0.1"
+  },
+  {
+   "type": "library",
+   "name": "@types/http-cache-semantics",
+   "purl": "pkg:npm/%40types/http-cache-semantics@4.0.4",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "4.0.4"
+  },
+  {
+   "type": "library",
+   "name": "@types/node",
+   "purl": "pkg:npm/%40types/node@22.13.10",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "22.13.10"
+  },
+  {
+   "type": "library",
+   "name": "@types/node",
+   "purl": "pkg:npm/%40types/node@26.6.12",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "26.6.12"
+  },
+  {
+   "type": "library",
+   "name": "@types/readable-stream",
+   "purl": "pkg:npm/%40types/readable-stream@4.0.18",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "4.0.18"
+  },
+  {
+   "type": "library",
+   "name": "@types/readable-stream",
+   "purl": "pkg:npm/%40types/readable-stream@4.0.25",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "4.0.25"
+  },
+  {
+   "type": "library",
+   "name": "@types/ws",
+   "purl": "pkg:npm/%40types/ws@8.18.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "8.18.0"
+  },
+  {
+   "type": "library",
+   "name": "@types/ws",
+   "purl": "pkg:npm/%40types/ws@8.18.2",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "8.18.2"
+  },
+  {
+   "type": "library",
+   "name": "@voltpilot/node-red-vp-palette",
+   "purl": "pkg:npm/%40voltpilot/node-red-vp-palette@0.13.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "0.13.0"
+  },
+  {
+   "type": "library",
+   "name": "@xstate/fsm",
+   "purl": "pkg:npm/%40xstate/fsm@2.1.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "2.1.0"
+  },
+  {
+   "type": "library",
+   "name": "abbrev",
+   "purl": "pkg:npm/abbrev@1.1.1",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "1.1.1"
+  },
+  {
+   "type": "library",
+   "name": "abbrev",
+   "purl": "pkg:npm/abbrev@2.0.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "2.0.0"
+  },
+  {
+   "type": "library",
+   "name": "abort-controller",
+   "purl": "pkg:npm/abort-controller@3.0.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "3.0.0"
+  },
+  {
+   "type": "library",
+   "name": "accepts",
+   "purl": "pkg:npm/accepts@1.3.8",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "1.3.8"
+  },
+  {
+   "type": "library",
+   "name": "acorn",
+   "purl": "pkg:npm/acorn@8.12.1",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "8.12.1"
+  },
+  {
+   "type": "library",
+   "name": "acorn-walk",
+   "purl": "pkg:npm/acorn-walk@8.3.4",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "8.3.4"
+  },
+  {
+   "type": "library",
+   "name": "agent-base",
+   "purl": "pkg:npm/agent-base@6.0.2",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "6.0.2"
+  },
+  {
+   "type": "library",
+   "name": "agent-base",
+   "purl": "pkg:npm/agent-base@7.1.1",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "7.1.1"
+  },
+  {
+   "type": "library",
+   "name": "aggregate-error",
+   "purl": "pkg:npm/aggregate-error@3.1.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "3.1.0"
+  },
+  {
+   "type": "library",
+   "name": "ajv",
+   "purl": "pkg:npm/ajv@8.17.1",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "8.17.1"
+  },
+  {
+   "type": "operating-system",
+   "name": "alpine",
+   "purl": "pkg:generic/alpine@3.21.3",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "3.21.3"
+  },
+  {
+   "type": "library",
+   "name": "alpine-baselayout",
+   "purl": "pkg:apk/alpine/alpine-baselayout@3.6.8-r1?arch=aarch64&distro=alpine-3.21.3",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "3.6.8-r1"
+  },
+  {
+   "type": "library",
+   "name": "alpine-baselayout-data",
+   "purl": "pkg:apk/alpine/alpine-baselayout-data@3.6.8-r1?arch=aarch64&distro=alpine-3.21.3&upstream=alpine-baselayout",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "3.6.8-r1"
+  },
+  {
+   "type": "library",
+   "name": "alpine-keys",
+   "purl": "pkg:apk/alpine/alpine-keys@2.5-r0?arch=aarch64&distro=alpine-3.21.3",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "2.5-r0"
+  },
+  {
+   "type": "library",
+   "name": "alpine-release",
+   "purl": "pkg:apk/alpine/alpine-release@3.21.3-r0?arch=aarch64&distro=alpine-3.21.3&upstream=alpine-base",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "3.21.3-r0"
+  },
+  {
+   "type": "library",
+   "name": "ansi-colors",
+   "purl": "pkg:npm/ansi-colors@4.1.3",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "4.1.3"
+  },
+  {
+   "type": "library",
+   "name": "ansi-regex",
+   "purl": "pkg:npm/ansi-regex@5.0.1",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "5.0.1"
+  },
+  {
+   "type": "library",
+   "name": "ansi-regex",
+   "purl": "pkg:npm/ansi-regex@6.0.1",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "6.0.1"
+  },
+  {
+   "type": "library",
+   "name": "ansi-regex",
+   "purl": "pkg:npm/ansi-regex@6.1.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "6.1.0"
+  },
+  {
+   "type": "library",
+   "name": "ansi-styles",
+   "purl": "pkg:npm/ansi-styles@4.3.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "4.3.0"
+  },
+  {
+   "type": "library",
+   "name": "ansi-styles",
+   "purl": "pkg:npm/ansi-styles@6.2.1",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "6.2.1"
+  },
+  {
+   "type": "library",
+   "name": "apk-tools",
+   "purl": "pkg:apk/alpine/apk-tools@2.14.6-r3?arch=aarch64&distro=alpine-3.21.3",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "2.14.6-r3"
+  },
+  {
+   "type": "library",
+   "name": "append-field",
+   "purl": "pkg:npm/append-field@1.0.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "1.0.0"
+  },
+  {
+   "type": "library",
+   "name": "aproba",
+   "purl": "pkg:npm/aproba@2.0.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "2.0.0"
+  },
+  {
+   "type": "library",
+   "name": "archy",
+   "purl": "pkg:npm/archy@1.0.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "1.0.0"
+  },
+  {
+   "type": "library",
+   "name": "argparse",
+   "purl": "pkg:npm/argparse@2.0.1",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "2.0.1"
+  },
+  {
+   "type": "library",
+   "name": "array-flatten",
+   "purl": "pkg:npm/array-flatten@1.1.1",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "1.1.1"
+  },
+  {
+   "type": "library",
+   "name": "async-mutex",
+   "purl": "pkg:npm/async-mutex@0.5.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "0.5.0"
+  },
+  {
+   "type": "library",
+   "name": "asynckit",
+   "purl": "pkg:npm/asynckit@0.4.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "0.4.0"
+  },
+  {
+   "type": "library",
+   "name": "axios",
+   "purl": "pkg:npm/axios@1.8.3",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "1.8.3"
+  },
+  {
+   "type": "library",
+   "name": "balanced-match",
+   "purl": "pkg:npm/balanced-match@1.0.2",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "1.0.2"
+  },
+  {
+   "type": "library",
+   "name": "base-64",
+   "purl": "pkg:npm/base-64@1.0.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "1.0.0"
+  },
+  {
+   "type": "library",
+   "name": "base64-js",
+   "purl": "pkg:npm/base64-js@1.5.1",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "1.5.1"
+  },
+  {
+   "type": "library",
+   "name": "bash",
+   "purl": "pkg:apk/alpine/bash@5.2.37-r0?arch=aarch64&distro=alpine-3.21.3",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "5.2.37-r0"
+  },
+  {
+   "type": "library",
+   "name": "basic-auth",
+   "purl": "pkg:npm/basic-auth@2.0.1",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "2.0.1"
+  },
+  {
+   "type": "library",
+   "name": "bcryptjs",
+   "purl": "pkg:npm/bcryptjs@2.4.3",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "2.4.3"
+  },
+  {
+   "type": "library",
+   "name": "bin-links",
+   "purl": "pkg:npm/bin-links@4.0.4",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "4.0.4"
+  },
+  {
+   "type": "library",
+   "name": "binary-extensions",
+   "purl": "pkg:npm/binary-extensions@2.3.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "2.3.0"
+  },
+  {
+   "type": "library",
+   "name": "binutils",
+   "purl": "pkg:apk/alpine/binutils@2.43.1-r2?arch=aarch64&distro=alpine-3.21.3",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "2.43.1-r2"
+  },
+  {
+   "type": "library",
+   "name": "bl",
+   "purl": "pkg:npm/bl@6.1.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "6.1.0"
+  },
+  {
+   "type": "library",
+   "name": "bl",
+   "purl": "pkg:npm/bl@6.1.6",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "6.1.6"
+  },
+  {
+   "type": "library",
+   "name": "body-parser",
+   "purl": "pkg:npm/body-parser@1.20.3",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "1.20.3"
+  },
+  {
+   "type": "library",
+   "name": "boolbase",
+   "purl": "pkg:npm/boolbase@1.0.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "1.0.0"
+  },
+  {
+   "type": "library",
+   "name": "brace-expansion",
+   "purl": "pkg:npm/brace-expansion@2.0.1",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "2.0.1"
+  },
+  {
+   "type": "library",
+   "name": "broker-factory",
+   "purl": "pkg:npm/broker-factory@3.1.16",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "3.1.16"
+  },
+  {
+   "type": "library",
+   "name": "brotli-libs",
+   "purl": "pkg:apk/alpine/brotli-libs@1.1.0-r2?arch=aarch64&distro=alpine-3.21.3&upstream=brotli",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "1.1.0-r2"
+  },
+  {
+   "type": "library",
+   "name": "bson",
+   "purl": "pkg:npm/bson@6.9.1",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "6.9.1"
+  },
+  {
+   "type": "library",
+   "name": "buffer",
+   "purl": "pkg:npm/buffer@6.0.3",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "6.0.3"
+  },
+  {
+   "type": "library",
+   "name": "buffer-from",
+   "purl": "pkg:npm/buffer-from@1.1.2",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "1.1.2"
+  },
+  {
+   "type": "library",
+   "name": "build-base",
+   "purl": "pkg:apk/alpine/build-base@0.5-r3?arch=aarch64&distro=alpine-3.21.3",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "0.5-r3"
+  },
+  {
+   "type": "library",
+   "name": "busboy",
+   "purl": "pkg:npm/busboy@1.6.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "1.6.0"
+  },
+  {
+   "type": "library",
+   "name": "busybox",
+   "purl": "pkg:apk/alpine/busybox@1.37.0-r12?arch=aarch64&distro=alpine-3.21.3",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "1.37.0-r12"
+  },
+  {
+   "type": "library",
+   "name": "busybox-binsh",
+   "purl": "pkg:apk/alpine/busybox-binsh@1.37.0-r12?arch=aarch64&distro=alpine-3.21.3&upstream=busybox",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "1.37.0-r12"
+  },
+  {
+   "type": "library",
+   "name": "bytes",
+   "purl": "pkg:npm/bytes@3.1.2",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "3.1.2"
+  },
+  {
+   "type": "library",
+   "name": "c-ares",
+   "purl": "pkg:apk/alpine/c-ares@1.34.3-r0?arch=aarch64&distro=alpine-3.21.3",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "1.34.3-r0"
+  },
+  {
+   "type": "library",
+   "name": "ca-certificates",
+   "purl": "pkg:apk/alpine/ca-certificates@20241121-r1?arch=aarch64&distro=alpine-3.21.3",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "20241121-r1"
+  },
+  {
+   "type": "library",
+   "name": "ca-certificates-bundle",
+   "purl": "pkg:apk/alpine/ca-certificates-bundle@20241121-r1?arch=aarch64&distro=alpine-3.21.3&upstream=ca-certificates",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "20241121-r1"
+  },
+  {
+   "type": "library",
+   "name": "cacache",
+   "purl": "pkg:npm/cacache@18.0.3",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "18.0.3"
+  },
+  {
+   "type": "library",
+   "name": "cacheable-lookup",
+   "purl": "pkg:npm/cacheable-lookup@7.0.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "7.0.0"
+  },
+  {
+   "type": "library",
+   "name": "cacheable-request",
+   "purl": "pkg:npm/cacheable-request@10.2.14",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "10.2.14"
+  },
+  {
+   "type": "library",
+   "name": "call-bind-apply-helpers",
+   "purl": "pkg:npm/call-bind-apply-helpers@1.0.2",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "1.0.2"
+  },
+  {
+   "type": "library",
+   "name": "call-bound",
+   "purl": "pkg:npm/call-bound@1.0.4",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "1.0.4"
+  },
+  {
+   "type": "library",
+   "name": "chalk",
+   "purl": "pkg:npm/chalk@5.3.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "5.3.0"
+  },
+  {
+   "type": "library",
+   "name": "cheerio",
+   "purl": "pkg:npm/cheerio@1.0.0-rc.10",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "1.0.0-rc.10"
+  },
+  {
+   "type": "library",
+   "name": "cheerio-select",
+   "purl": "pkg:npm/cheerio-select@1.6.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "1.6.0"
+  },
+  {
+   "type": "library",
+   "name": "chownr",
+   "purl": "pkg:npm/chownr@2.0.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "2.0.0"
+  },
+  {
+   "type": "library",
+   "name": "chownr",
+   "purl": "pkg:npm/chownr@3.0.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "3.0.0"
+  },
+  {
+   "type": "library",
+   "name": "ci-info",
+   "purl": "pkg:npm/ci-info@4.0.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "4.0.0"
+  },
+  {
+   "type": "library",
+   "name": "cidr-regex",
+   "purl": "pkg:npm/cidr-regex@4.1.1",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "4.1.1"
+  },
+  {
+   "type": "library",
+   "name": "clean-stack",
+   "purl": "pkg:npm/clean-stack@2.2.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "2.2.0"
+  },
+  {
+   "type": "library",
+   "name": "cli-columns",
+   "purl": "pkg:npm/cli-columns@4.0.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "4.0.0"
+  },
+  {
+   "type": "library",
+   "name": "cli-table",
+   "purl": "pkg:npm/cli-table@0.3.11",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "0.3.11"
+  },
+  {
+   "type": "library",
+   "name": "clone",
+   "purl": "pkg:npm/clone@2.1.2",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "2.1.2"
+  },
+  {
+   "type": "library",
+   "name": "cmd-shim",
+   "purl": "pkg:npm/cmd-shim@6.0.3",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "6.0.3"
+  },
+  {
+   "type": "library",
+   "name": "color-convert",
+   "purl": "pkg:npm/color-convert@2.0.1",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "2.0.1"
+  },
+  {
+   "type": "library",
+   "name": "color-name",
+   "purl": "pkg:npm/color-name@1.1.4",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "1.1.4"
+  },
+  {
+   "type": "library",
+   "name": "colors",
+   "purl": "pkg:npm/colors@1.0.3",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "1.0.3"
+  },
+  {
+   "type": "library",
+   "name": "combined-stream",
+   "purl": "pkg:npm/combined-stream@1.0.8",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "1.0.8"
+  },
+  {
+   "type": "library",
+   "name": "commander",
+   "purl": "pkg:npm/commander@11.0.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "11.0.0"
+  },
+  {
+   "type": "library",
+   "name": "commist",
+   "purl": "pkg:npm/commist@3.2.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "3.2.0"
+  },
+  {
+   "type": "library",
+   "name": "common-ancestor-path",
+   "purl": "pkg:npm/common-ancestor-path@1.0.1",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "1.0.1"
+  },
+  {
+   "type": "library",
+   "name": "concat-stream",
+   "purl": "pkg:npm/concat-stream@1.6.2",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "1.6.2"
+  },
+  {
+   "type": "library",
+   "name": "concat-stream",
+   "purl": "pkg:npm/concat-stream@2.0.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "2.0.0"
+  },
+  {
+   "type": "library",
+   "name": "content-disposition",
+   "purl": "pkg:npm/content-disposition@0.5.4",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "0.5.4"
+  },
+  {
+   "type": "library",
+   "name": "content-type",
+   "purl": "pkg:npm/content-type@1.0.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "1.0.5"
+  },
+  {
+   "type": "library",
+   "name": "cookie",
+   "purl": "pkg:npm/cookie@0.7.1",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "0.7.1"
+  },
+  {
+   "type": "library",
+   "name": "cookie",
+   "purl": "pkg:npm/cookie@0.7.2",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "0.7.2"
+  },
+  {
+   "type": "library",
+   "name": "cookie-parser",
+   "purl": "pkg:npm/cookie-parser@1.4.7",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "1.4.7"
+  },
+  {
+   "type": "library",
+   "name": "cookie-signature",
+   "purl": "pkg:npm/cookie-signature@1.0.6",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "1.0.6"
+  },
+  {
+   "type": "library",
+   "name": "cookie-signature",
+   "purl": "pkg:npm/cookie-signature@1.0.7",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "1.0.7"
+  },
+  {
+   "type": "library",
+   "name": "core-util-is",
+   "purl": "pkg:npm/core-util-is@1.0.3",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "1.0.3"
+  },
+  {
+   "type": "library",
+   "name": "corepack",
+   "purl": "pkg:npm/corepack@0.31.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "0.31.0"
+  },
+  {
+   "type": "library",
+   "name": "cors",
+   "purl": "pkg:npm/cors@2.8.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "2.8.5"
+  },
+  {
+   "type": "library",
+   "name": "crc",
+   "purl": "pkg:npm/crc@3.4.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "3.4.0"
+  },
+  {
+   "type": "library",
+   "name": "cronosjs",
+   "purl": "pkg:npm/cronosjs@1.7.1",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "1.7.1"
+  },
+  {
+   "type": "library",
+   "name": "cross-spawn",
+   "purl": "pkg:npm/cross-spawn@7.0.3",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "7.0.3"
+  },
+  {
+   "type": "library",
+   "name": "cross-spawn",
+   "purl": "pkg:npm/cross-spawn@7.0.6",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "7.0.6"
+  },
+  {
+   "type": "library",
+   "name": "css-select",
+   "purl": "pkg:npm/css-select@4.3.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "4.3.0"
+  },
+  {
+   "type": "library",
+   "name": "css-what",
+   "purl": "pkg:npm/css-what@6.1.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "6.1.0"
+  },
+  {
+   "type": "library",
+   "name": "cssesc",
+   "purl": "pkg:npm/cssesc@3.0.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "3.0.0"
+  },
+  {
+   "type": "library",
+   "name": "curl",
+   "purl": "pkg:apk/alpine/curl@8.12.1-r1?arch=aarch64&distro=alpine-3.21.3",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "8.12.1-r1"
+  },
+  {
+   "type": "library",
+   "name": "debug",
+   "purl": "pkg:npm/debug@2.6.9",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "2.6.9"
+  },
+  {
+   "type": "library",
+   "name": "debug",
+   "purl": "pkg:npm/debug@3.2.7",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "3.2.7"
+  },
+  {
+   "type": "library",
+   "name": "debug",
+   "purl": "pkg:npm/debug@4.3.4",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "4.3.4"
+  },
+  {
+   "type": "library",
+   "name": "debug",
+   "purl": "pkg:npm/debug@4.3.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "4.3.5"
+  },
+  {
+   "type": "library",
+   "name": "debug",
+   "purl": "pkg:npm/debug@4.3.7",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "4.3.7"
+  },
+  {
+   "type": "library",
+   "name": "debug",
+   "purl": "pkg:npm/debug@4.4.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "4.4.0"
+  },
+  {
+   "type": "library",
+   "name": "debug",
+   "purl": "pkg:npm/debug@4.4.3",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "4.4.3"
+  },
+  {
+   "type": "library",
+   "name": "decompress-response",
+   "purl": "pkg:npm/decompress-response@6.0.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "6.0.0"
+  },
+  {
+   "type": "library",
+   "name": "defer-to-connect",
+   "purl": "pkg:npm/defer-to-connect@2.0.1",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "2.0.1"
+  },
+  {
+   "type": "library",
+   "name": "delayed-stream",
+   "purl": "pkg:npm/delayed-stream@1.0.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "1.0.0"
+  },
+  {
+   "type": "library",
+   "name": "denque",
+   "purl": "pkg:npm/denque@2.1.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "2.1.0"
+  },
+  {
+   "type": "library",
+   "name": "depd",
+   "purl": "pkg:npm/depd@2.0.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "2.0.0"
+  },
+  {
+   "type": "library",
+   "name": "destroy",
+   "purl": "pkg:npm/destroy@1.2.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "1.2.0"
+  },
+  {
+   "type": "library",
+   "name": "devtools",
+   "purl": "pkg:apk/alpine/devtools@20250317.182745?arch=noarch&distro=alpine-3.21.3",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "20250317.182745"
+  },
+  {
+   "type": "library",
+   "name": "diff",
+   "purl": "pkg:npm/diff@5.2.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "5.2.0"
+  },
+  {
+   "type": "library",
+   "name": "dom-serializer",
+   "purl": "pkg:npm/dom-serializer@1.4.1",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "1.4.1"
+  },
+  {
+   "type": "library",
+   "name": "domelementtype",
+   "purl": "pkg:npm/domelementtype@2.3.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "2.3.0"
+  },
+  {
+   "type": "library",
+   "name": "domhandler",
+   "purl": "pkg:npm/domhandler@4.3.1",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "4.3.1"
+  },
+  {
+   "type": "library",
+   "name": "domutils",
+   "purl": "pkg:npm/domutils@2.8.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "2.8.0"
+  },
+  {
+   "type": "library",
+   "name": "dunder-proto",
+   "purl": "pkg:npm/dunder-proto@1.0.1",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "1.0.1"
+  },
+  {
+   "type": "library",
+   "name": "eastasianwidth",
+   "purl": "pkg:npm/eastasianwidth@0.2.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "0.2.0"
+  },
+  {
+   "type": "library",
+   "name": "ee-first",
+   "purl": "pkg:npm/ee-first@1.1.1",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "1.1.1"
+  },
+  {
+   "type": "library",
+   "name": "emoji-regex",
+   "purl": "pkg:npm/emoji-regex@8.0.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "8.0.0"
+  },
+  {
+   "type": "library",
+   "name": "emoji-regex",
+   "purl": "pkg:npm/emoji-regex@9.2.2",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "9.2.2"
+  },
+  {
+   "type": "library",
+   "name": "encodeurl",
+   "purl": "pkg:npm/encodeurl@1.0.2",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "1.0.2"
+  },
+  {
+   "type": "library",
+   "name": "encodeurl",
+   "purl": "pkg:npm/encodeurl@2.0.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "2.0.0"
+  },
+  {
+   "type": "library",
+   "name": "encoding",
+   "purl": "pkg:npm/encoding@0.1.13",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "0.1.13"
+  },
+  {
+   "type": "library",
+   "name": "enquirer",
+   "purl": "pkg:npm/enquirer@2.4.1",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "2.4.1"
+  },
+  {
+   "type": "library",
+   "name": "entities",
+   "purl": "pkg:npm/entities@2.2.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "2.2.0"
+  },
+  {
+   "type": "library",
+   "name": "env-paths",
+   "purl": "pkg:npm/env-paths@2.2.1",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "2.2.1"
+  },
+  {
+   "type": "library",
+   "name": "err-code",
+   "purl": "pkg:npm/err-code@2.0.3",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "2.0.3"
+  },
+  {
+   "type": "library",
+   "name": "es-define-property",
+   "purl": "pkg:npm/es-define-property@1.0.1",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "1.0.1"
+  },
+  {
+   "type": "library",
+   "name": "es-errors",
+   "purl": "pkg:npm/es-errors@1.3.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "1.3.0"
+  },
+  {
+   "type": "library",
+   "name": "es-object-atoms",
+   "purl": "pkg:npm/es-object-atoms@1.1.1",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "1.1.1"
+  },
+  {
+   "type": "library",
+   "name": "escape-html",
+   "purl": "pkg:npm/escape-html@1.0.3",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "1.0.3"
+  },
+  {
+   "type": "library",
+   "name": "etag",
+   "purl": "pkg:npm/etag@1.8.1",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "1.8.1"
+  },
+  {
+   "type": "library",
+   "name": "eudev",
+   "purl": "pkg:apk/alpine/eudev@3.2.14-r5?arch=aarch64&distro=alpine-3.21.3",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "3.2.14-r5"
+  },
+  {
+   "type": "library",
+   "name": "event-target-shim",
+   "purl": "pkg:npm/event-target-shim@5.0.1",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "5.0.1"
+  },
+  {
+   "type": "library",
+   "name": "events",
+   "purl": "pkg:npm/events@3.3.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "3.3.0"
+  },
+  {
+   "type": "library",
+   "name": "exponential-backoff",
+   "purl": "pkg:npm/exponential-backoff@3.1.1",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "3.1.1"
+  },
+  {
+   "type": "library",
+   "name": "express",
+   "purl": "pkg:npm/express@4.21.2",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "4.21.2"
+  },
+  {
+   "type": "library",
+   "name": "express-session",
+   "purl": "pkg:npm/express-session@1.18.1",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "1.18.1"
+  },
+  {
+   "type": "library",
+   "name": "fast-deep-equal",
+   "purl": "pkg:npm/fast-deep-equal@3.1.3",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "3.1.3"
+  },
+  {
+   "type": "library",
+   "name": "fast-unique-numbers",
+   "purl": "pkg:npm/fast-unique-numbers@8.0.13",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "8.0.13"
+  },
+  {
+   "type": "library",
+   "name": "fast-unique-numbers",
+   "purl": "pkg:npm/fast-unique-numbers@9.0.27",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "9.0.27"
+  },
+  {
+   "type": "library",
+   "name": "fast-uri",
+   "purl": "pkg:npm/fast-uri@3.0.6",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "3.0.6"
+  },
+  {
+   "type": "library",
+   "name": "fastest-levenshtein",
+   "purl": "pkg:npm/fastest-levenshtein@1.0.16",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "1.0.16"
+  },
+  {
+   "type": "library",
+   "name": "file",
+   "purl": "pkg:apk/alpine/file@5.46-r2?arch=aarch64&distro=alpine-3.21.3",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "5.46-r2"
+  },
+  {
+   "type": "library",
+   "name": "finalhandler",
+   "purl": "pkg:npm/finalhandler@1.3.1",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "1.3.1"
+  },
+  {
+   "type": "library",
+   "name": "follow-redirects",
+   "purl": "pkg:npm/follow-redirects@1.15.9",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "1.15.9"
+  },
+  {
+   "type": "library",
+   "name": "foreground-child",
+   "purl": "pkg:npm/foreground-child@3.2.1",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "3.2.1"
+  },
+  {
+   "type": "library",
+   "name": "foreground-child",
+   "purl": "pkg:npm/foreground-child@3.3.1",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "3.3.1"
+  },
+  {
+   "type": "library",
+   "name": "form-data",
+   "purl": "pkg:npm/form-data@4.0.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "4.0.0"
+  },
+  {
+   "type": "library",
+   "name": "form-data-encoder",
+   "purl": "pkg:npm/form-data-encoder@2.1.4",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "2.1.4"
+  },
+  {
+   "type": "library",
+   "name": "fortify-headers",
+   "purl": "pkg:apk/alpine/fortify-headers@1.1-r5?arch=aarch64&distro=alpine-3.21.3",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "1.1-r5"
+  },
+  {
+   "type": "library",
+   "name": "forwarded",
+   "purl": "pkg:npm/forwarded@0.2.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "0.2.0"
+  },
+  {
+   "type": "library",
+   "name": "fresh",
+   "purl": "pkg:npm/fresh@0.5.2",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "0.5.2"
+  },
+  {
+   "type": "library",
+   "name": "fs-extra",
+   "purl": "pkg:npm/fs-extra@11.2.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "11.2.0"
+  },
+  {
+   "type": "library",
+   "name": "fs-minipass",
+   "purl": "pkg:npm/fs-minipass@2.1.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "2.1.0"
+  },
+  {
+   "type": "library",
+   "name": "fs-minipass",
+   "purl": "pkg:npm/fs-minipass@3.0.3",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "3.0.3"
+  },
+  {
+   "type": "library",
+   "name": "function-bind",
+   "purl": "pkg:npm/function-bind@1.1.2",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "1.1.2"
+  },
+  {
+   "type": "library",
+   "name": "g++",
+   "purl": "pkg:apk/alpine/g%2B%2B@14.2.0-r4?arch=aarch64&distro=alpine-3.21.3&upstream=gcc",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "14.2.0-r4"
+  },
+  {
+   "type": "library",
+   "name": "gcc",
+   "purl": "pkg:apk/alpine/gcc@14.2.0-r4?arch=aarch64&distro=alpine-3.21.3",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "14.2.0-r4"
+  },
+  {
+   "type": "library",
+   "name": "gdbm",
+   "purl": "pkg:apk/alpine/gdbm@1.24-r0?arch=aarch64&distro=alpine-3.21.3",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "1.24-r0"
+  },
+  {
+   "type": "library",
+   "name": "get-intrinsic",
+   "purl": "pkg:npm/get-intrinsic@1.3.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "1.3.0"
+  },
+  {
+   "type": "library",
+   "name": "get-proto",
+   "purl": "pkg:npm/get-proto@1.0.1",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "1.0.1"
+  },
+  {
+   "type": "library",
+   "name": "get-stream",
+   "purl": "pkg:npm/get-stream@6.0.1",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "6.0.1"
+  },
+  {
+   "type": "library",
+   "name": "git",
+   "purl": "pkg:apk/alpine/git@2.47.2-r0?arch=aarch64&distro=alpine-3.21.3",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "2.47.2-r0"
+  },
+  {
+   "type": "library",
+   "name": "git-init-template",
+   "purl": "pkg:apk/alpine/git-init-template@2.47.2-r0?arch=aarch64&distro=alpine-3.21.3&upstream=git",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "2.47.2-r0"
+  },
+  {
+   "type": "library",
+   "name": "github.com/s10l/deye-logger-at-cmd",
+   "purl": "pkg:golang/github.com/s10l/deye-logger-at-cmd@v0.0.0-20231229211216-2c09976a5d14",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "v0.0.0-20231229211216-2c09976a5d14"
+  },
+  {
+   "type": "library",
+   "name": "glob",
+   "purl": "pkg:npm/glob@10.4.2",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "10.4.2"
+  },
+  {
+   "type": "library",
+   "name": "glob",
+   "purl": "pkg:npm/glob@10.4.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "10.4.5"
+  },
+  {
+   "type": "library",
+   "name": "gmp",
+   "purl": "pkg:apk/alpine/gmp@6.3.0-r2?arch=aarch64&distro=alpine-3.21.3",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "6.3.0-r2"
+  },
+  {
+   "type": "library",
+   "name": "gopd",
+   "purl": "pkg:npm/gopd@1.2.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "1.2.0"
+  },
+  {
+   "type": "library",
+   "name": "got",
+   "purl": "pkg:npm/got@12.6.1",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "12.6.1"
+  },
+  {
+   "type": "library",
+   "name": "graceful-fs",
+   "purl": "pkg:npm/graceful-fs@4.2.11",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "4.2.11"
+  },
+  {
+   "type": "library",
+   "name": "has-symbols",
+   "purl": "pkg:npm/has-symbols@1.1.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "1.1.0"
+  },
+  {
+   "type": "library",
+   "name": "hash-sum",
+   "purl": "pkg:npm/hash-sum@2.0.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "2.0.0"
+  },
+  {
+   "type": "library",
+   "name": "hasown",
+   "purl": "pkg:npm/hasown@2.0.2",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "2.0.2"
+  },
+  {
+   "type": "library",
+   "name": "help-me",
+   "purl": "pkg:npm/help-me@5.0.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "5.0.0"
+  },
+  {
+   "type": "library",
+   "name": "hosted-git-info",
+   "purl": "pkg:npm/hosted-git-info@7.0.2",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "7.0.2"
+  },
+  {
+   "type": "library",
+   "name": "hpagent",
+   "purl": "pkg:npm/hpagent@1.2.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "1.2.0"
+  },
+  {
+   "type": "library",
+   "name": "htmlparser2",
+   "purl": "pkg:npm/htmlparser2@6.1.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "6.1.0"
+  },
+  {
+   "type": "library",
+   "name": "http-cache-semantics",
+   "purl": "pkg:npm/http-cache-semantics@4.1.1",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "4.1.1"
+  },
+  {
+   "type": "library",
+   "name": "http-errors",
+   "purl": "pkg:npm/http-errors@2.0.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "2.0.0"
+  },
+  {
+   "type": "library",
+   "name": "http-proxy-agent",
+   "purl": "pkg:npm/http-proxy-agent@7.0.2",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "7.0.2"
+  },
+  {
+   "type": "library",
+   "name": "http2-wrapper",
+   "purl": "pkg:npm/http2-wrapper@2.2.1",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "2.2.1"
+  },
+  {
+   "type": "library",
+   "name": "https-proxy-agent",
+   "purl": "pkg:npm/https-proxy-agent@5.0.1",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "5.0.1"
+  },
+  {
+   "type": "library",
+   "name": "https-proxy-agent",
+   "purl": "pkg:npm/https-proxy-agent@7.0.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "7.0.5"
+  },
+  {
+   "type": "library",
+   "name": "i18next",
+   "purl": "pkg:npm/i18next@21.10.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "21.10.0"
+  },
+  {
+   "type": "library",
+   "name": "iconv-lite",
+   "purl": "pkg:npm/iconv-lite@0.4.24",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "0.4.24"
+  },
+  {
+   "type": "library",
+   "name": "iconv-lite",
+   "purl": "pkg:npm/iconv-lite@0.6.3",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "0.6.3"
+  },
+  {
+   "type": "library",
+   "name": "ieee754",
+   "purl": "pkg:npm/ieee754@1.2.1",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "1.2.1"
+  },
+  {
+   "type": "library",
+   "name": "ignore-walk",
+   "purl": "pkg:npm/ignore-walk@6.0.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "6.0.5"
+  },
+  {
+   "type": "library",
+   "name": "imurmurhash",
+   "purl": "pkg:npm/imurmurhash@0.1.4",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "0.1.4"
+  },
+  {
+   "type": "library",
+   "name": "indent-string",
+   "purl": "pkg:npm/indent-string@4.0.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "4.0.0"
+  },
+  {
+   "type": "library",
+   "name": "inherits",
+   "purl": "pkg:npm/inherits@2.0.4",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "2.0.4"
+  },
+  {
+   "type": "library",
+   "name": "ini",
+   "purl": "pkg:npm/ini@4.1.3",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "4.1.3"
+  },
+  {
+   "type": "library",
+   "name": "init-package-json",
+   "purl": "pkg:npm/init-package-json@6.0.3",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "6.0.3"
+  },
+  {
+   "type": "library",
+   "name": "ip-address",
+   "purl": "pkg:npm/ip-address@10.7.8",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "10.7.8"
+  },
+  {
+   "type": "library",
+   "name": "ip-address",
+   "purl": "pkg:npm/ip-address@9.0.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "9.0.5"
+  },
+  {
+   "type": "library",
+   "name": "ip-regex",
+   "purl": "pkg:npm/ip-regex@5.0.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "5.0.0"
+  },
+  {
+   "type": "library",
+   "name": "ipaddr.js",
+   "purl": "pkg:npm/ipaddr.js@1.9.1",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "1.9.1"
+  },
+  {
+   "type": "library",
+   "name": "iputils",
+   "purl": "pkg:apk/alpine/iputils@20240905-r0?arch=aarch64&distro=alpine-3.21.3",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "20240905-r0"
+  },
+  {
+   "type": "library",
+   "name": "iputils-arping",
+   "purl": "pkg:apk/alpine/iputils-arping@20240905-r0?arch=aarch64&distro=alpine-3.21.3&upstream=iputils",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "20240905-r0"
+  },
+  {
+   "type": "library",
+   "name": "iputils-clockdiff",
+   "purl": "pkg:apk/alpine/iputils-clockdiff@20240905-r0?arch=aarch64&distro=alpine-3.21.3&upstream=iputils",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "20240905-r0"
+  },
+  {
+   "type": "library",
+   "name": "iputils-ping",
+   "purl": "pkg:apk/alpine/iputils-ping@20240905-r0?arch=aarch64&distro=alpine-3.21.3&upstream=iputils",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "20240905-r0"
+  },
+  {
+   "type": "library",
+   "name": "iputils-tracepath",
+   "purl": "pkg:apk/alpine/iputils-tracepath@20240905-r0?arch=aarch64&distro=alpine-3.21.3&upstream=iputils",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "20240905-r0"
+  },
+  {
+   "type": "library",
+   "name": "is-cidr",
+   "purl": "pkg:npm/is-cidr@5.1.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "5.1.0"
+  },
+  {
+   "type": "library",
+   "name": "is-fullwidth-code-point",
+   "purl": "pkg:npm/is-fullwidth-code-point@3.0.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "3.0.0"
+  },
+  {
+   "type": "library",
+   "name": "is-lambda",
+   "purl": "pkg:npm/is-lambda@1.0.1",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "1.0.1"
+  },
+  {
+   "type": "library",
+   "name": "is-utf8",
+   "purl": "pkg:npm/is-utf8@0.2.1",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "0.2.1"
+  },
+  {
+   "type": "library",
+   "name": "isarray",
+   "purl": "pkg:npm/isarray@1.0.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "1.0.0"
+  },
+  {
+   "type": "library",
+   "name": "isexe",
+   "purl": "pkg:npm/isexe@2.0.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "2.0.0"
+  },
+  {
+   "type": "library",
+   "name": "isexe",
+   "purl": "pkg:npm/isexe@3.1.1",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "3.1.1"
+  },
+  {
+   "type": "library",
+   "name": "isl26",
+   "purl": "pkg:apk/alpine/isl26@0.26-r1?arch=aarch64&distro=alpine-3.21.3",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "0.26-r1"
+  },
+  {
+   "type": "library",
+   "name": "jackspeak",
+   "purl": "pkg:npm/jackspeak@3.4.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "3.4.0"
+  },
+  {
+   "type": "library",
+   "name": "jackspeak",
+   "purl": "pkg:npm/jackspeak@3.4.3",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "3.4.3"
+  },
+  {
+   "type": "library",
+   "name": "jansson",
+   "purl": "pkg:apk/alpine/jansson@2.14-r4?arch=aarch64&distro=alpine-3.21.3",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "2.14-r4"
+  },
+  {
+   "type": "library",
+   "name": "js-sdsl",
+   "purl": "pkg:npm/js-sdsl@4.3.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "4.3.0"
+  },
+  {
+   "type": "library",
+   "name": "js-yaml",
+   "purl": "pkg:npm/js-yaml@4.1.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "4.1.0"
+  },
+  {
+   "type": "library",
+   "name": "jsbn",
+   "purl": "pkg:npm/jsbn@1.1.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "1.1.0"
+  },
+  {
+   "type": "library",
+   "name": "jsmodbus",
+   "purl": "pkg:npm/jsmodbus@4.0.10",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "4.0.10"
+  },
+  {
+   "type": "library",
+   "name": "json-buffer",
+   "purl": "pkg:npm/json-buffer@3.0.1",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "3.0.1"
+  },
+  {
+   "type": "library",
+   "name": "json-parse-even-better-errors",
+   "purl": "pkg:npm/json-parse-even-better-errors@3.0.2",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "3.0.2"
+  },
+  {
+   "type": "library",
+   "name": "json-schema-traverse",
+   "purl": "pkg:npm/json-schema-traverse@1.0.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "1.0.0"
+  },
+  {
+   "type": "library",
+   "name": "json-stringify-nice",
+   "purl": "pkg:npm/json-stringify-nice@1.1.4",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "1.1.4"
+  },
+  {
+   "type": "library",
+   "name": "json-stringify-safe",
+   "purl": "pkg:npm/json-stringify-safe@5.0.1",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "5.0.1"
+  },
+  {
+   "type": "library",
+   "name": "jsonata",
+   "purl": "pkg:npm/jsonata@2.0.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "2.0.5"
+  },
+  {
+   "type": "library",
+   "name": "jsonfile",
+   "purl": "pkg:npm/jsonfile@6.1.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "6.1.0"
+  },
+  {
+   "type": "library",
+   "name": "jsonparse",
+   "purl": "pkg:npm/jsonparse@1.3.1",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "1.3.1"
+  },
+  {
+   "type": "library",
+   "name": "just-diff",
+   "purl": "pkg:npm/just-diff@6.0.2",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "6.0.2"
+  },
+  {
+   "type": "library",
+   "name": "just-diff-apply",
+   "purl": "pkg:npm/just-diff-apply@5.5.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "5.5.0"
+  },
+  {
+   "type": "library",
+   "name": "keyv",
+   "purl": "pkg:npm/keyv@4.5.4",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "4.5.4"
+  },
+  {
+   "type": "library",
+   "name": "kmod-libs",
+   "purl": "pkg:apk/alpine/kmod-libs@33-r2?arch=aarch64&distro=alpine-3.21.3&upstream=kmod",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "33-r2"
+  },
+  {
+   "type": "library",
+   "name": "libatomic",
+   "purl": "pkg:apk/alpine/libatomic@14.2.0-r4?arch=aarch64&distro=alpine-3.21.3&upstream=gcc",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "14.2.0-r4"
+  },
+  {
+   "type": "library",
+   "name": "libblkid",
+   "purl": "pkg:apk/alpine/libblkid@2.40.4-r0?arch=aarch64&distro=alpine-3.21.3&upstream=util-linux",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "2.40.4-r0"
+  },
+  {
+   "type": "library",
+   "name": "libbz2",
+   "purl": "pkg:apk/alpine/libbz2@1.0.8-r6?arch=aarch64&distro=alpine-3.21.3&upstream=bzip2",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "1.0.8-r6"
+  },
+  {
+   "type": "library",
+   "name": "libcap2",
+   "purl": "pkg:apk/alpine/libcap2@2.71-r0?arch=aarch64&distro=alpine-3.21.3&upstream=libcap",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "2.71-r0"
+  },
+  {
+   "type": "library",
+   "name": "libcrypto3",
+   "purl": "pkg:apk/alpine/libcrypto3@3.3.3-r0?arch=aarch64&distro=alpine-3.21.3&upstream=openssl",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "3.3.3-r0"
+  },
+  {
+   "type": "library",
+   "name": "libcurl",
+   "purl": "pkg:apk/alpine/libcurl@8.12.1-r1?arch=aarch64&distro=alpine-3.21.3&upstream=curl",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "8.12.1-r1"
+  },
+  {
+   "type": "library",
+   "name": "libeconf",
+   "purl": "pkg:apk/alpine/libeconf@0.6.3-r0?arch=aarch64&distro=alpine-3.21.3",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "0.6.3-r0"
+  },
+  {
+   "type": "library",
+   "name": "libedit",
+   "purl": "pkg:apk/alpine/libedit@20240808.3.1-r0?arch=aarch64&distro=alpine-3.21.3",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "20240808.3.1-r0"
+  },
+  {
+   "type": "library",
+   "name": "libexpat",
+   "purl": "pkg:apk/alpine/libexpat@2.7.0-r0?arch=aarch64&distro=alpine-3.21.3&upstream=expat",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "2.7.0-r0"
+  },
+  {
+   "type": "library",
+   "name": "libffi",
+   "purl": "pkg:apk/alpine/libffi@3.4.7-r0?arch=aarch64&distro=alpine-3.21.3",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "3.4.7-r0"
+  },
+  {
+   "type": "library",
+   "name": "libgcc",
+   "purl": "pkg:apk/alpine/libgcc@14.2.0-r4?arch=aarch64&distro=alpine-3.21.3&upstream=gcc",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "14.2.0-r4"
+  },
+  {
+   "type": "library",
+   "name": "libgomp",
+   "purl": "pkg:apk/alpine/libgomp@14.2.0-r4?arch=aarch64&distro=alpine-3.21.3&upstream=gcc",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "14.2.0-r4"
+  },
+  {
+   "type": "library",
+   "name": "libidn2",
+   "purl": "pkg:apk/alpine/libidn2@2.3.7-r0?arch=aarch64&distro=alpine-3.21.3",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "2.3.7-r0"
+  },
+  {
+   "type": "library",
+   "name": "libmagic",
+   "purl": "pkg:apk/alpine/libmagic@5.46-r2?arch=aarch64&distro=alpine-3.21.3&upstream=file",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "5.46-r2"
+  },
+  {
+   "type": "library",
+   "name": "libncursesw",
+   "purl": "pkg:apk/alpine/libncursesw@6.5_p20241006-r3?arch=aarch64&distro=alpine-3.21.3&upstream=ncurses",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "6.5_p20241006-r3"
+  },
+  {
+   "type": "library",
+   "name": "libnpmaccess",
+   "purl": "pkg:npm/libnpmaccess@8.0.6",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "8.0.6"
+  },
+  {
+   "type": "library",
+   "name": "libnpmdiff",
+   "purl": "pkg:npm/libnpmdiff@6.1.4",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "6.1.4"
+  },
+  {
+   "type": "library",
+   "name": "libnpmexec",
+   "purl": "pkg:npm/libnpmexec@8.1.3",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "8.1.3"
+  },
+  {
+   "type": "library",
+   "name": "libnpmfund",
+   "purl": "pkg:npm/libnpmfund@5.0.12",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "5.0.12"
+  },
+  {
+   "type": "library",
+   "name": "libnpmhook",
+   "purl": "pkg:npm/libnpmhook@10.0.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "10.0.5"
+  },
+  {
+   "type": "library",
+   "name": "libnpmorg",
+   "purl": "pkg:npm/libnpmorg@6.0.6",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "6.0.6"
+  },
+  {
+   "type": "library",
+   "name": "libnpmpack",
+   "purl": "pkg:npm/libnpmpack@7.0.4",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "7.0.4"
+  },
+  {
+   "type": "library",
+   "name": "libnpmpublish",
+   "purl": "pkg:npm/libnpmpublish@9.0.9",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "9.0.9"
+  },
+  {
+   "type": "library",
+   "name": "libnpmsearch",
+   "purl": "pkg:npm/libnpmsearch@7.0.6",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "7.0.6"
+  },
+  {
+   "type": "library",
+   "name": "libnpmteam",
+   "purl": "pkg:npm/libnpmteam@6.0.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "6.0.5"
+  },
+  {
+   "type": "library",
+   "name": "libnpmversion",
+   "purl": "pkg:npm/libnpmversion@6.0.3",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "6.0.3"
+  },
+  {
+   "type": "library",
+   "name": "libpanelw",
+   "purl": "pkg:apk/alpine/libpanelw@6.5_p20241006-r3?arch=aarch64&distro=alpine-3.21.3&upstream=ncurses",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "6.5_p20241006-r3"
+  },
+  {
+   "type": "library",
+   "name": "libpsl",
+   "purl": "pkg:apk/alpine/libpsl@0.21.5-r3?arch=aarch64&distro=alpine-3.21.3",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "0.21.5-r3"
+  },
+  {
+   "type": "library",
+   "name": "libssl3",
+   "purl": "pkg:apk/alpine/libssl3@3.3.3-r0?arch=aarch64&distro=alpine-3.21.3&upstream=openssl",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "3.3.3-r0"
+  },
+  {
+   "type": "library",
+   "name": "libstdc++",
+   "purl": "pkg:apk/alpine/libstdc%2B%2B@14.2.0-r4?arch=aarch64&distro=alpine-3.21.3&upstream=gcc",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "14.2.0-r4"
+  },
+  {
+   "type": "library",
+   "name": "libstdc++-dev",
+   "purl": "pkg:apk/alpine/libstdc%2B%2B-dev@14.2.0-r4?arch=aarch64&distro=alpine-3.21.3&upstream=gcc",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "14.2.0-r4"
+  },
+  {
+   "type": "library",
+   "name": "libunistring",
+   "purl": "pkg:apk/alpine/libunistring@1.2-r0?arch=aarch64&distro=alpine-3.21.3",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "1.2-r0"
+  },
+  {
+   "type": "library",
+   "name": "line-by-line",
+   "purl": "pkg:npm/line-by-line@0.1.6",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "0.1.6"
+  },
+  {
+   "type": "library",
+   "name": "linux-headers",
+   "purl": "pkg:apk/alpine/linux-headers@6.6-r1?arch=aarch64&distro=alpine-3.21.3",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "6.6-r1"
+  },
+  {
+   "type": "library",
+   "name": "lodash.clonedeep",
+   "purl": "pkg:npm/lodash.clonedeep@4.5.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "4.5.0"
+  },
+  {
+   "type": "library",
+   "name": "lowercase-keys",
+   "purl": "pkg:npm/lowercase-keys@3.0.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "3.0.0"
+  },
+  {
+   "type": "library",
+   "name": "lru-cache",
+   "purl": "pkg:npm/lru-cache@10.2.2",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "10.2.2"
+  },
+  {
+   "type": "library",
+   "name": "lru-cache",
+   "purl": "pkg:npm/lru-cache@10.4.3",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "10.4.3"
+  },
+  {
+   "type": "library",
+   "name": "lru-cache",
+   "purl": "pkg:npm/lru-cache@4.1.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "4.1.5"
+  },
+  {
+   "type": "library",
+   "name": "make",
+   "purl": "pkg:apk/alpine/make@4.4.1-r2?arch=aarch64&distro=alpine-3.21.3",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "4.4.1-r2"
+  },
+  {
+   "type": "library",
+   "name": "make-fetch-happen",
+   "purl": "pkg:npm/make-fetch-happen@13.0.1",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "13.0.1"
+  },
+  {
+   "type": "library",
+   "name": "math-intrinsics",
+   "purl": "pkg:npm/math-intrinsics@1.1.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "1.1.0"
+  },
+  {
+   "type": "library",
+   "name": "media-typer",
+   "purl": "pkg:npm/media-typer@0.3.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "0.3.0"
+  },
+  {
+   "type": "library",
+   "name": "media-typer",
+   "purl": "pkg:npm/media-typer@1.1.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "1.1.0"
+  },
+  {
+   "type": "library",
+   "name": "memorystore",
+   "purl": "pkg:npm/memorystore@1.6.7",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "1.6.7"
+  },
+  {
+   "type": "library",
+   "name": "merge-descriptors",
+   "purl": "pkg:npm/merge-descriptors@1.0.3",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "1.0.3"
+  },
+  {
+   "type": "library",
+   "name": "methods",
+   "purl": "pkg:npm/methods@1.1.2",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "1.1.2"
+  },
+  {
+   "type": "library",
+   "name": "mime",
+   "purl": "pkg:npm/mime@1.6.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "1.6.0"
+  },
+  {
+   "type": "library",
+   "name": "mime",
+   "purl": "pkg:npm/mime@3.0.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "3.0.0"
+  },
+  {
+   "type": "library",
+   "name": "mime-db",
+   "purl": "pkg:npm/mime-db@1.52.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "1.52.0"
+  },
+  {
+   "type": "library",
+   "name": "mime-types",
+   "purl": "pkg:npm/mime-types@2.1.35",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "2.1.35"
+  },
+  {
+   "type": "library",
+   "name": "mimic-response",
+   "purl": "pkg:npm/mimic-response@3.1.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "3.1.0"
+  },
+  {
+   "type": "library",
+   "name": "mimic-response",
+   "purl": "pkg:npm/mimic-response@4.0.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "4.0.0"
+  },
+  {
+   "type": "library",
+   "name": "minimatch",
+   "purl": "pkg:npm/minimatch@9.0.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "9.0.5"
+  },
+  {
+   "type": "library",
+   "name": "minimist",
+   "purl": "pkg:npm/minimist@1.2.8",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "1.2.8"
+  },
+  {
+   "type": "library",
+   "name": "minipass",
+   "purl": "pkg:npm/minipass@3.3.6",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "3.3.6"
+  },
+  {
+   "type": "library",
+   "name": "minipass",
+   "purl": "pkg:npm/minipass@5.0.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "5.0.0"
+  },
+  {
+   "type": "library",
+   "name": "minipass",
+   "purl": "pkg:npm/minipass@7.1.2",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "7.1.2"
+  },
+  {
+   "type": "library",
+   "name": "minipass-collect",
+   "purl": "pkg:npm/minipass-collect@2.0.1",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "2.0.1"
+  },
+  {
+   "type": "library",
+   "name": "minipass-fetch",
+   "purl": "pkg:npm/minipass-fetch@3.0.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "3.0.5"
+  },
+  {
+   "type": "library",
+   "name": "minipass-flush",
+   "purl": "pkg:npm/minipass-flush@1.0.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "1.0.5"
+  },
+  {
+   "type": "library",
+   "name": "minipass-pipeline",
+   "purl": "pkg:npm/minipass-pipeline@1.2.4",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "1.2.4"
+  },
+  {
+   "type": "library",
+   "name": "minipass-sized",
+   "purl": "pkg:npm/minipass-sized@1.0.3",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "1.0.3"
+  },
+  {
+   "type": "library",
+   "name": "minizlib",
+   "purl": "pkg:npm/minizlib@2.1.2",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "2.1.2"
+  },
+  {
+   "type": "library",
+   "name": "minizlib",
+   "purl": "pkg:npm/minizlib@3.0.1",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "3.0.1"
+  },
+  {
+   "type": "library",
+   "name": "mkdirp",
+   "purl": "pkg:npm/mkdirp@0.5.6",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "0.5.6"
+  },
+  {
+   "type": "library",
+   "name": "mkdirp",
+   "purl": "pkg:npm/mkdirp@1.0.4",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "1.0.4"
+  },
+  {
+   "type": "library",
+   "name": "mkdirp",
+   "purl": "pkg:npm/mkdirp@3.0.1",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "3.0.1"
+  },
+  {
+   "type": "library",
+   "name": "moment",
+   "purl": "pkg:npm/moment@2.30.1",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "2.30.1"
+  },
+  {
+   "type": "library",
+   "name": "moment-timezone",
+   "purl": "pkg:npm/moment-timezone@0.5.46",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "0.5.46"
+  },
+  {
+   "type": "library",
+   "name": "mpc1",
+   "purl": "pkg:apk/alpine/mpc1@1.3.1-r1?arch=aarch64&distro=alpine-3.21.3",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "1.3.1-r1"
+  },
+  {
+   "type": "library",
+   "name": "mpdecimal",
+   "purl": "pkg:apk/alpine/mpdecimal@4.0.0-r0?arch=aarch64&distro=alpine-3.21.3",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "4.0.0-r0"
+  },
+  {
+   "type": "library",
+   "name": "mpfr4",
+   "purl": "pkg:apk/alpine/mpfr4@4.2.1-r0?arch=aarch64&distro=alpine-3.21.3",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "4.2.1-r0"
+  },
+  {
+   "type": "library",
+   "name": "mqtt",
+   "purl": "pkg:npm/mqtt@5.18.1",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "5.18.1"
+  },
+  {
+   "type": "library",
+   "name": "mqtt",
+   "purl": "pkg:npm/mqtt@5.7.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "5.7.0"
+  },
+  {
+   "type": "library",
+   "name": "mqtt-packet",
+   "purl": "pkg:npm/mqtt-packet@9.0.2",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "9.0.2"
+  },
+  {
+   "type": "library",
+   "name": "ms",
+   "purl": "pkg:npm/ms@2.0.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "2.0.0"
+  },
+  {
+   "type": "library",
+   "name": "ms",
+   "purl": "pkg:npm/ms@2.1.2",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "2.1.2"
+  },
+  {
+   "type": "library",
+   "name": "ms",
+   "purl": "pkg:npm/ms@2.1.3",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "2.1.3"
+  },
+  {
+   "type": "library",
+   "name": "multer",
+   "purl": "pkg:npm/multer@1.4.5-lts.1",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "1.4.5-lts.1"
+  },
+  {
+   "type": "library",
+   "name": "musl",
+   "purl": "pkg:apk/alpine/musl@1.2.5-r9?arch=aarch64&distro=alpine-3.21.3",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "1.2.5-r9"
+  },
+  {
+   "type": "library",
+   "name": "musl-dev",
+   "purl": "pkg:apk/alpine/musl-dev@1.2.5-r9?arch=aarch64&distro=alpine-3.21.3&upstream=musl",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "1.2.5-r9"
+  },
+  {
+   "type": "library",
+   "name": "musl-utils",
+   "purl": "pkg:apk/alpine/musl-utils@1.2.5-r9?arch=aarch64&distro=alpine-3.21.3&upstream=musl",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "1.2.5-r9"
+  },
+  {
+   "type": "library",
+   "name": "mustache",
+   "purl": "pkg:npm/mustache@4.2.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "4.2.0"
+  },
+  {
+   "type": "library",
+   "name": "mute-stream",
+   "purl": "pkg:npm/mute-stream@1.0.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "1.0.0"
+  },
+  {
+   "type": "library",
+   "name": "nano",
+   "purl": "pkg:apk/alpine/nano@8.2-r0?arch=aarch64&distro=alpine-3.21.3",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "8.2-r0"
+  },
+  {
+   "type": "library",
+   "name": "ncurses-terminfo-base",
+   "purl": "pkg:apk/alpine/ncurses-terminfo-base@6.5_p20241006-r3?arch=aarch64&distro=alpine-3.21.3&upstream=ncurses",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "6.5_p20241006-r3"
+  },
+  {
+   "type": "library",
+   "name": "negotiator",
+   "purl": "pkg:npm/negotiator@0.6.3",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "0.6.3"
+  },
+  {
+   "type": "library",
+   "name": "nghttp2-libs",
+   "purl": "pkg:apk/alpine/nghttp2-libs@1.64.0-r0?arch=aarch64&distro=alpine-3.21.3&upstream=nghttp2",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "1.64.0-r0"
+  },
+  {
+   "type": "library",
+   "name": "node",
+   "purl": "pkg:generic/node@20.19.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "20.19.0",
+   "cpe": "cpe:2.3:a:nodejs:node.js:20.19.0:*:*:*:*:*:*:*"
+  },
+  {
+   "type": "library",
+   "name": "node-addon-api",
+   "purl": "pkg:npm/node-addon-api@5.1.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "5.1.0"
+  },
+  {
+   "type": "library",
+   "name": "node-addon-api",
+   "purl": "pkg:npm/node-addon-api@7.0.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "7.0.0"
+  },
+  {
+   "type": "library",
+   "name": "node-gyp",
+   "purl": "pkg:npm/node-gyp@10.1.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "10.1.0"
+  },
+  {
+   "type": "library",
+   "name": "node-gyp-build",
+   "purl": "pkg:npm/node-gyp-build@4.6.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "4.6.0"
+  },
+  {
+   "type": "library",
+   "name": "node-red",
+   "purl": "pkg:npm/node-red@4.0.9",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "4.0.9"
+  },
+  {
+   "type": "library",
+   "name": "node-red-admin",
+   "purl": "pkg:npm/node-red-admin@4.0.1",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "4.0.1"
+  },
+  {
+   "type": "library",
+   "name": "node-red-contrib-modbus",
+   "purl": "pkg:npm/node-red-contrib-modbus@5.45.2",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "5.45.2"
+  },
+  {
+   "type": "library",
+   "name": "node-red-docker",
+   "purl": "pkg:npm/node-red-docker@4.0.9",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "4.0.9"
+  },
+  {
+   "type": "library",
+   "name": "node-watch",
+   "purl": "pkg:npm/node-watch@0.7.4",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "0.7.4"
+  },
+  {
+   "type": "library",
+   "name": "nopt",
+   "purl": "pkg:npm/nopt@5.0.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "5.0.0"
+  },
+  {
+   "type": "library",
+   "name": "nopt",
+   "purl": "pkg:npm/nopt@7.2.1",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "7.2.1"
+  },
+  {
+   "type": "library",
+   "name": "normalize-package-data",
+   "purl": "pkg:npm/normalize-package-data@6.0.2",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "6.0.2"
+  },
+  {
+   "type": "library",
+   "name": "normalize-url",
+   "purl": "pkg:npm/normalize-url@8.0.1",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "8.0.1"
+  },
+  {
+   "type": "library",
+   "name": "npm",
+   "purl": "pkg:npm/npm@10.8.2",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "10.8.2"
+  },
+  {
+   "type": "library",
+   "name": "npm-audit-report",
+   "purl": "pkg:npm/npm-audit-report@5.0.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "5.0.0"
+  },
+  {
+   "type": "library",
+   "name": "npm-bundled",
+   "purl": "pkg:npm/npm-bundled@3.0.1",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "3.0.1"
+  },
+  {
+   "type": "library",
+   "name": "npm-install-checks",
+   "purl": "pkg:npm/npm-install-checks@6.3.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "6.3.0"
+  },
+  {
+   "type": "library",
+   "name": "npm-normalize-package-bin",
+   "purl": "pkg:npm/npm-normalize-package-bin@3.0.1",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "3.0.1"
+  },
+  {
+   "type": "library",
+   "name": "npm-package-arg",
+   "purl": "pkg:npm/npm-package-arg@11.0.2",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "11.0.2"
+  },
+  {
+   "type": "library",
+   "name": "npm-packlist",
+   "purl": "pkg:npm/npm-packlist@8.0.2",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "8.0.2"
+  },
+  {
+   "type": "library",
+   "name": "npm-pick-manifest",
+   "purl": "pkg:npm/npm-pick-manifest@9.1.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "9.1.0"
+  },
+  {
+   "type": "library",
+   "name": "npm-profile",
+   "purl": "pkg:npm/npm-profile@10.0.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "10.0.0"
+  },
+  {
+   "type": "library",
+   "name": "npm-registry-fetch",
+   "purl": "pkg:npm/npm-registry-fetch@17.1.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "17.1.0"
+  },
+  {
+   "type": "library",
+   "name": "npm-user-validate",
+   "purl": "pkg:npm/npm-user-validate@2.0.1",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "2.0.1"
+  },
+  {
+   "type": "library",
+   "name": "nth-check",
+   "purl": "pkg:npm/nth-check@2.1.1",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "2.1.1"
+  },
+  {
+   "type": "library",
+   "name": "number-allocator",
+   "purl": "pkg:npm/number-allocator@1.0.14",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "1.0.14"
+  },
+  {
+   "type": "library",
+   "name": "oauth2orize",
+   "purl": "pkg:npm/oauth2orize@1.12.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "1.12.0"
+  },
+  {
+   "type": "library",
+   "name": "object-assign",
+   "purl": "pkg:npm/object-assign@4.1.1",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "4.1.1"
+  },
+  {
+   "type": "library",
+   "name": "object-inspect",
+   "purl": "pkg:npm/object-inspect@1.13.4",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "1.13.4"
+  },
+  {
+   "type": "library",
+   "name": "on-finished",
+   "purl": "pkg:npm/on-finished@2.4.1",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "2.4.1"
+  },
+  {
+   "type": "library",
+   "name": "on-headers",
+   "purl": "pkg:npm/on-headers@1.0.2",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "1.0.2"
+  },
+  {
+   "type": "library",
+   "name": "openssh-client-common",
+   "purl": "pkg:apk/alpine/openssh-client-common@9.9_p2-r0?arch=aarch64&distro=alpine-3.21.3&upstream=openssh",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "9.9_p2-r0"
+  },
+  {
+   "type": "library",
+   "name": "openssh-client-default",
+   "purl": "pkg:apk/alpine/openssh-client-default@9.9_p2-r0?arch=aarch64&distro=alpine-3.21.3&upstream=openssh",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "9.9_p2-r0"
+  },
+  {
+   "type": "library",
+   "name": "openssh-keygen",
+   "purl": "pkg:apk/alpine/openssh-keygen@9.9_p2-r0?arch=aarch64&distro=alpine-3.21.3&upstream=openssh",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "9.9_p2-r0"
+  },
+  {
+   "type": "library",
+   "name": "openssl",
+   "purl": "pkg:apk/alpine/openssl@3.3.3-r0?arch=aarch64&distro=alpine-3.21.3",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "3.3.3-r0"
+  },
+  {
+   "type": "library",
+   "name": "p-cancelable",
+   "purl": "pkg:npm/p-cancelable@3.0.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "3.0.0"
+  },
+  {
+   "type": "library",
+   "name": "p-map",
+   "purl": "pkg:npm/p-map@4.0.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "4.0.0"
+  },
+  {
+   "type": "library",
+   "name": "package-json-from-dist",
+   "purl": "pkg:npm/package-json-from-dist@1.0.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "1.0.0"
+  },
+  {
+   "type": "library",
+   "name": "package-json-from-dist",
+   "purl": "pkg:npm/package-json-from-dist@1.0.1",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "1.0.1"
+  },
+  {
+   "type": "library",
+   "name": "pacote",
+   "purl": "pkg:npm/pacote@18.0.6",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "18.0.6"
+  },
+  {
+   "type": "library",
+   "name": "parse-conflict-json",
+   "purl": "pkg:npm/parse-conflict-json@3.0.1",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "3.0.1"
+  },
+  {
+   "type": "library",
+   "name": "parse5",
+   "purl": "pkg:npm/parse5@6.0.1",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "6.0.1"
+  },
+  {
+   "type": "library",
+   "name": "parse5-htmlparser2-tree-adapter",
+   "purl": "pkg:npm/parse5-htmlparser2-tree-adapter@6.0.1",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "6.0.1"
+  },
+  {
+   "type": "library",
+   "name": "parseurl",
+   "purl": "pkg:npm/parseurl@1.3.3",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "1.3.3"
+  },
+  {
+   "type": "library",
+   "name": "passport",
+   "purl": "pkg:npm/passport@0.7.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "0.7.0"
+  },
+  {
+   "type": "library",
+   "name": "passport-http-bearer",
+   "purl": "pkg:npm/passport-http-bearer@1.0.1",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "1.0.1"
+  },
+  {
+   "type": "library",
+   "name": "passport-oauth2-client-password",
+   "purl": "pkg:npm/passport-oauth2-client-password@0.1.2",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "0.1.2"
+  },
+  {
+   "type": "library",
+   "name": "passport-strategy",
+   "purl": "pkg:npm/passport-strategy@1.0.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "1.0.0"
+  },
+  {
+   "type": "library",
+   "name": "patch",
+   "purl": "pkg:apk/alpine/patch@2.7.6-r10?arch=aarch64&distro=alpine-3.21.3",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "2.7.6-r10"
+  },
+  {
+   "type": "library",
+   "name": "path-key",
+   "purl": "pkg:npm/path-key@3.1.1",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "3.1.1"
+  },
+  {
+   "type": "library",
+   "name": "path-scurry",
+   "purl": "pkg:npm/path-scurry@1.11.1",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "1.11.1"
+  },
+  {
+   "type": "library",
+   "name": "path-to-regexp",
+   "purl": "pkg:npm/path-to-regexp@0.1.12",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "0.1.12"
+  },
+  {
+   "type": "library",
+   "name": "pause",
+   "purl": "pkg:npm/pause@0.0.1",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "0.0.1"
+  },
+  {
+   "type": "library",
+   "name": "pcre2",
+   "purl": "pkg:apk/alpine/pcre2@10.43-r0?arch=aarch64&distro=alpine-3.21.3",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "10.43-r0"
+  },
+  {
+   "type": "library",
+   "name": "postcss-selector-parser",
+   "purl": "pkg:npm/postcss-selector-parser@6.1.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "6.1.0"
+  },
+  {
+   "type": "library",
+   "name": "proc-log",
+   "purl": "pkg:npm/proc-log@3.0.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "3.0.0"
+  },
+  {
+   "type": "library",
+   "name": "proc-log",
+   "purl": "pkg:npm/proc-log@4.2.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "4.2.0"
+  },
+  {
+   "type": "library",
+   "name": "process",
+   "purl": "pkg:npm/process@0.11.10",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "0.11.10"
+  },
+  {
+   "type": "library",
+   "name": "process-nextick-args",
+   "purl": "pkg:npm/process-nextick-args@2.0.1",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "2.0.1"
+  },
+  {
+   "type": "library",
+   "name": "proggy",
+   "purl": "pkg:npm/proggy@2.0.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "2.0.0"
+  },
+  {
+   "type": "library",
+   "name": "promise-all-reject-late",
+   "purl": "pkg:npm/promise-all-reject-late@1.0.1",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "1.0.1"
+  },
+  {
+   "type": "library",
+   "name": "promise-call-limit",
+   "purl": "pkg:npm/promise-call-limit@3.0.1",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "3.0.1"
+  },
+  {
+   "type": "library",
+   "name": "promise-inflight",
+   "purl": "pkg:npm/promise-inflight@1.0.1",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "1.0.1"
+  },
+  {
+   "type": "library",
+   "name": "promise-retry",
+   "purl": "pkg:npm/promise-retry@2.0.1",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "2.0.1"
+  },
+  {
+   "type": "library",
+   "name": "promzard",
+   "purl": "pkg:npm/promzard@1.0.2",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "1.0.2"
+  },
+  {
+   "type": "library",
+   "name": "proxy-addr",
+   "purl": "pkg:npm/proxy-addr@2.0.7",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "2.0.7"
+  },
+  {
+   "type": "library",
+   "name": "proxy-from-env",
+   "purl": "pkg:npm/proxy-from-env@1.1.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "1.1.0"
+  },
+  {
+   "type": "library",
+   "name": "pseudomap",
+   "purl": "pkg:npm/pseudomap@1.0.2",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "1.0.2"
+  },
+  {
+   "type": "library",
+   "name": "pyc",
+   "purl": "pkg:apk/alpine/pyc@3.12.9-r0?arch=aarch64&distro=alpine-3.21.3&upstream=python3",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "3.12.9-r0"
+  },
+  {
+   "type": "library",
+   "name": "python3",
+   "purl": "pkg:apk/alpine/python3@3.12.9-r0?arch=aarch64&distro=alpine-3.21.3",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "3.12.9-r0"
+  },
+  {
+   "type": "library",
+   "name": "python3-pyc",
+   "purl": "pkg:apk/alpine/python3-pyc@3.12.9-r0?arch=aarch64&distro=alpine-3.21.3&upstream=python3",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "3.12.9-r0"
+  },
+  {
+   "type": "library",
+   "name": "python3-pycache-pyc0",
+   "purl": "pkg:apk/alpine/python3-pycache-pyc0@3.12.9-r0?arch=aarch64&distro=alpine-3.21.3&upstream=python3",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "3.12.9-r0"
+  },
+  {
+   "type": "library",
+   "name": "qrcode-terminal",
+   "purl": "pkg:npm/qrcode-terminal@0.12.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "0.12.0"
+  },
+  {
+   "type": "library",
+   "name": "qs",
+   "purl": "pkg:npm/qs@6.13.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "6.13.0"
+  },
+  {
+   "type": "library",
+   "name": "quick-lru",
+   "purl": "pkg:npm/quick-lru@5.1.1",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "5.1.1"
+  },
+  {
+   "type": "library",
+   "name": "random-bytes",
+   "purl": "pkg:npm/random-bytes@1.0.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "1.0.0"
+  },
+  {
+   "type": "library",
+   "name": "range-parser",
+   "purl": "pkg:npm/range-parser@1.2.1",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "1.2.1"
+  },
+  {
+   "type": "library",
+   "name": "raw-body",
+   "purl": "pkg:npm/raw-body@2.5.2",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "2.5.2"
+  },
+  {
+   "type": "library",
+   "name": "raw-body",
+   "purl": "pkg:npm/raw-body@3.0.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "3.0.0"
+  },
+  {
+   "type": "library",
+   "name": "read",
+   "purl": "pkg:npm/read@3.0.1",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "3.0.1"
+  },
+  {
+   "type": "library",
+   "name": "read-cmd-shim",
+   "purl": "pkg:npm/read-cmd-shim@4.0.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "4.0.0"
+  },
+  {
+   "type": "library",
+   "name": "read-package-json-fast",
+   "purl": "pkg:npm/read-package-json-fast@3.0.2",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "3.0.2"
+  },
+  {
+   "type": "library",
+   "name": "readable-stream",
+   "purl": "pkg:npm/readable-stream@2.3.8",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "2.3.8"
+  },
+  {
+   "type": "library",
+   "name": "readable-stream",
+   "purl": "pkg:npm/readable-stream@3.6.2",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "3.6.2"
+  },
+  {
+   "type": "library",
+   "name": "readable-stream",
+   "purl": "pkg:npm/readable-stream@4.7.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "4.7.0"
+  },
+  {
+   "type": "library",
+   "name": "readable-stream",
+   "purl": "pkg:npm/readable-stream@4.8.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "4.8.0"
+  },
+  {
+   "type": "library",
+   "name": "readline",
+   "purl": "pkg:apk/alpine/readline@8.2.13-r0?arch=aarch64&distro=alpine-3.21.3",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "8.2.13-r0"
+  },
+  {
+   "type": "library",
+   "name": "regenerator-runtime",
+   "purl": "pkg:npm/regenerator-runtime@0.14.1",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "0.14.1"
+  },
+  {
+   "type": "library",
+   "name": "reinterval",
+   "purl": "pkg:npm/reinterval@1.1.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "1.1.0"
+  },
+  {
+   "type": "library",
+   "name": "require-from-string",
+   "purl": "pkg:npm/require-from-string@2.0.2",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "2.0.2"
+  },
+  {
+   "type": "library",
+   "name": "resolve-alpn",
+   "purl": "pkg:npm/resolve-alpn@1.2.1",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "1.2.1"
+  },
+  {
+   "type": "library",
+   "name": "responselike",
+   "purl": "pkg:npm/responselike@3.0.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "3.0.0"
+  },
+  {
+   "type": "library",
+   "name": "retry",
+   "purl": "pkg:npm/retry@0.12.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "0.12.0"
+  },
+  {
+   "type": "library",
+   "name": "rfdc",
+   "purl": "pkg:npm/rfdc@1.4.1",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "1.4.1"
+  },
+  {
+   "type": "library",
+   "name": "rimraf",
+   "purl": "pkg:npm/rimraf@5.0.10",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "5.0.10"
+  },
+  {
+   "type": "library",
+   "name": "safe-buffer",
+   "purl": "pkg:npm/safe-buffer@5.1.2",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "5.1.2"
+  },
+  {
+   "type": "library",
+   "name": "safe-buffer",
+   "purl": "pkg:npm/safe-buffer@5.2.1",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "5.2.1"
+  },
+  {
+   "type": "library",
+   "name": "safer-buffer",
+   "purl": "pkg:npm/safer-buffer@2.1.2",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "2.1.2"
+  },
+  {
+   "type": "library",
+   "name": "sax",
+   "purl": "pkg:npm/sax@1.4.1",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "1.4.1"
+  },
+  {
+   "type": "library",
+   "name": "scanelf",
+   "purl": "pkg:apk/alpine/scanelf@1.3.8-r1?arch=aarch64&distro=alpine-3.21.3&upstream=pax-utils",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "1.3.8-r1"
+  },
+  {
+   "type": "library",
+   "name": "semver",
+   "purl": "pkg:npm/semver@7.6.2",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "7.6.2"
+  },
+  {
+   "type": "library",
+   "name": "semver",
+   "purl": "pkg:npm/semver@7.6.3",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "7.6.3"
+  },
+  {
+   "type": "library",
+   "name": "send",
+   "purl": "pkg:npm/send@0.19.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "0.19.0"
+  },
+  {
+   "type": "library",
+   "name": "serialport",
+   "purl": "pkg:npm/serialport@10.5.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "10.5.0"
+  },
+  {
+   "type": "library",
+   "name": "serialport",
+   "purl": "pkg:npm/serialport@12.0.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "12.0.0"
+  },
+  {
+   "type": "library",
+   "name": "serve-static",
+   "purl": "pkg:npm/serve-static@1.16.2",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "1.16.2"
+  },
+  {
+   "type": "library",
+   "name": "setprototypeof",
+   "purl": "pkg:npm/setprototypeof@1.2.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "1.2.0"
+  },
+  {
+   "type": "library",
+   "name": "shebang-command",
+   "purl": "pkg:npm/shebang-command@2.0.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "2.0.0"
+  },
+  {
+   "type": "library",
+   "name": "shebang-regex",
+   "purl": "pkg:npm/shebang-regex@3.0.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "3.0.0"
+  },
+  {
+   "type": "library",
+   "name": "side-channel",
+   "purl": "pkg:npm/side-channel@1.1.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "1.1.0"
+  },
+  {
+   "type": "library",
+   "name": "side-channel-list",
+   "purl": "pkg:npm/side-channel-list@1.0.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "1.0.0"
+  },
+  {
+   "type": "library",
+   "name": "side-channel-map",
+   "purl": "pkg:npm/side-channel-map@1.0.1",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "1.0.1"
+  },
+  {
+   "type": "library",
+   "name": "side-channel-weakmap",
+   "purl": "pkg:npm/side-channel-weakmap@1.0.2",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "1.0.2"
+  },
+  {
+   "type": "library",
+   "name": "signal-exit",
+   "purl": "pkg:npm/signal-exit@4.1.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "4.1.0"
+  },
+  {
+   "type": "library",
+   "name": "sigstore",
+   "purl": "pkg:npm/sigstore@2.3.1",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "2.3.1"
+  },
+  {
+   "type": "library",
+   "name": "smart-buffer",
+   "purl": "pkg:npm/smart-buffer@4.2.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "4.2.0"
+  },
+  {
+   "type": "library",
+   "name": "socks",
+   "purl": "pkg:npm/socks@2.8.11",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "2.8.11"
+  },
+  {
+   "type": "library",
+   "name": "socks",
+   "purl": "pkg:npm/socks@2.8.3",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "2.8.3"
+  },
+  {
+   "type": "library",
+   "name": "socks-proxy-agent",
+   "purl": "pkg:npm/socks-proxy-agent@8.0.4",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "8.0.4"
+  },
+  {
+   "type": "library",
+   "name": "source-map",
+   "purl": "pkg:npm/source-map@0.6.1",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "0.6.1"
+  },
+  {
+   "type": "library",
+   "name": "source-map-support",
+   "purl": "pkg:npm/source-map-support@0.5.21",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "0.5.21"
+  },
+  {
+   "type": "library",
+   "name": "spdx-correct",
+   "purl": "pkg:npm/spdx-correct@3.2.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "3.2.0"
+  },
+  {
+   "type": "library",
+   "name": "spdx-exceptions",
+   "purl": "pkg:npm/spdx-exceptions@2.5.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "2.5.0"
+  },
+  {
+   "type": "library",
+   "name": "spdx-expression-parse",
+   "purl": "pkg:npm/spdx-expression-parse@3.0.1",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "3.0.1"
+  },
+  {
+   "type": "library",
+   "name": "spdx-expression-parse",
+   "purl": "pkg:npm/spdx-expression-parse@4.0.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "4.0.0"
+  },
+  {
+   "type": "library",
+   "name": "spdx-license-ids",
+   "purl": "pkg:npm/spdx-license-ids@3.0.18",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "3.0.18"
+  },
+  {
+   "type": "library",
+   "name": "split2",
+   "purl": "pkg:npm/split2@4.2.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "4.2.0"
+  },
+  {
+   "type": "library",
+   "name": "sprintf-js",
+   "purl": "pkg:npm/sprintf-js@1.1.3",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "1.1.3"
+  },
+  {
+   "type": "library",
+   "name": "sqlite-libs",
+   "purl": "pkg:apk/alpine/sqlite-libs@3.48.0-r0?arch=aarch64&distro=alpine-3.21.3&upstream=sqlite",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "3.48.0-r0"
+  },
+  {
+   "type": "library",
+   "name": "ssl_client",
+   "purl": "pkg:apk/alpine/ssl_client@1.37.0-r12?arch=aarch64&distro=alpine-3.21.3&upstream=busybox",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "1.37.0-r12"
+  },
+  {
+   "type": "library",
+   "name": "ssri",
+   "purl": "pkg:npm/ssri@10.0.6",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "10.0.6"
+  },
+  {
+   "type": "library",
+   "name": "statuses",
+   "purl": "pkg:npm/statuses@2.0.1",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "2.0.1"
+  },
+  {
+   "type": "library",
+   "name": "stdlib",
+   "purl": "pkg:golang/stdlib@1.22.12",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "1.22.12"
+  },
+  {
+   "type": "library",
+   "name": "streamsearch",
+   "purl": "pkg:npm/streamsearch@1.1.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "1.1.0"
+  },
+  {
+   "type": "library",
+   "name": "string-width",
+   "purl": "pkg:npm/string-width@4.2.3",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "4.2.3"
+  },
+  {
+   "type": "library",
+   "name": "string-width",
+   "purl": "pkg:npm/string-width@5.1.2",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "5.1.2"
+  },
+  {
+   "type": "library",
+   "name": "string_decoder",
+   "purl": "pkg:npm/string_decoder@1.1.1",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "1.1.1"
+  },
+  {
+   "type": "library",
+   "name": "string_decoder",
+   "purl": "pkg:npm/string_decoder@1.3.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "1.3.0"
+  },
+  {
+   "type": "library",
+   "name": "string_decoder",
+   "purl": "pkg:npm/string_decoder@1.4.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "1.4.0"
+  },
+  {
+   "type": "library",
+   "name": "strip-ansi",
+   "purl": "pkg:npm/strip-ansi@6.0.1",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "6.0.1"
+  },
+  {
+   "type": "library",
+   "name": "strip-ansi",
+   "purl": "pkg:npm/strip-ansi@7.1.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "7.1.0"
+  },
+  {
+   "type": "library",
+   "name": "su-exec",
+   "purl": "pkg:apk/alpine/su-exec@0.2-r3?arch=aarch64&distro=alpine-3.21.3",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "0.2-r3"
+  },
+  {
+   "type": "library",
+   "name": "supports-color",
+   "purl": "pkg:npm/supports-color@9.4.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "9.4.0"
+  },
+  {
+   "type": "library",
+   "name": "tar",
+   "purl": "pkg:npm/tar@6.2.1",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "6.2.1"
+  },
+  {
+   "type": "library",
+   "name": "tar",
+   "purl": "pkg:npm/tar@7.4.3",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "7.4.3"
+  },
+  {
+   "type": "library",
+   "name": "text-encoding",
+   "purl": "pkg:npm/text-encoding@0.7.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "0.7.0"
+  },
+  {
+   "type": "library",
+   "name": "text-table",
+   "purl": "pkg:npm/text-table@0.2.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "0.2.0"
+  },
+  {
+   "type": "library",
+   "name": "tiny-relative-date",
+   "purl": "pkg:npm/tiny-relative-date@1.3.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "1.3.0"
+  },
+  {
+   "type": "library",
+   "name": "tldts",
+   "purl": "pkg:npm/tldts@6.1.84",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "6.1.84"
+  },
+  {
+   "type": "library",
+   "name": "tldts-core",
+   "purl": "pkg:npm/tldts-core@6.1.84",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "6.1.84"
+  },
+  {
+   "type": "library",
+   "name": "toidentifier",
+   "purl": "pkg:npm/toidentifier@1.0.1",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "1.0.1"
+  },
+  {
+   "type": "library",
+   "name": "tough-cookie",
+   "purl": "pkg:npm/tough-cookie@5.1.2",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "5.1.2"
+  },
+  {
+   "type": "library",
+   "name": "treeverse",
+   "purl": "pkg:npm/treeverse@3.0.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "3.0.0"
+  },
+  {
+   "type": "library",
+   "name": "tslib",
+   "purl": "pkg:npm/tslib@2.8.1",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "2.8.1"
+  },
+  {
+   "type": "library",
+   "name": "tslib",
+   "purl": "pkg:npm/tslib@2.9.1",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "2.9.1"
+  },
+  {
+   "type": "library",
+   "name": "tuf-js",
+   "purl": "pkg:npm/tuf-js@2.2.1",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "2.2.1"
+  },
+  {
+   "type": "library",
+   "name": "type-is",
+   "purl": "pkg:npm/type-is@1.6.18",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "1.6.18"
+  },
+  {
+   "type": "library",
+   "name": "typedarray",
+   "purl": "pkg:npm/typedarray@0.0.6",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "0.0.6"
+  },
+  {
+   "type": "library",
+   "name": "tzdata",
+   "purl": "pkg:apk/alpine/tzdata@2025a-r0?arch=aarch64&distro=alpine-3.21.3",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "2025a-r0"
+  },
+  {
+   "type": "library",
+   "name": "udev-init-scripts",
+   "purl": "pkg:apk/alpine/udev-init-scripts@35-r1?arch=aarch64&distro=alpine-3.21.3",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "35-r1"
+  },
+  {
+   "type": "library",
+   "name": "uglify-js",
+   "purl": "pkg:npm/uglify-js@3.17.4",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "3.17.4"
+  },
+  {
+   "type": "library",
+   "name": "uid-safe",
+   "purl": "pkg:npm/uid-safe@2.1.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "2.1.5"
+  },
+  {
+   "type": "library",
+   "name": "uid2",
+   "purl": "pkg:npm/uid2@0.0.4",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "0.0.4"
+  },
+  {
+   "type": "library",
+   "name": "underscore",
+   "purl": "pkg:npm/underscore@1.13.9",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "1.13.9"
+  },
+  {
+   "type": "library",
+   "name": "undici-types",
+   "purl": "pkg:npm/undici-types@6.20.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "6.20.0"
+  },
+  {
+   "type": "library",
+   "name": "undici-types",
+   "purl": "pkg:npm/undici-types@8.9.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "8.9.0"
+  },
+  {
+   "type": "library",
+   "name": "unique-filename",
+   "purl": "pkg:npm/unique-filename@3.0.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "3.0.0"
+  },
+  {
+   "type": "library",
+   "name": "unique-slug",
+   "purl": "pkg:npm/unique-slug@4.0.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "4.0.0"
+  },
+  {
+   "type": "library",
+   "name": "universalify",
+   "purl": "pkg:npm/universalify@2.0.1",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "2.0.1"
+  },
+  {
+   "type": "library",
+   "name": "unpipe",
+   "purl": "pkg:npm/unpipe@1.0.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "1.0.0"
+  },
+  {
+   "type": "library",
+   "name": "util-deprecate",
+   "purl": "pkg:npm/util-deprecate@1.0.2",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "1.0.2"
+  },
+  {
+   "type": "library",
+   "name": "utils-merge",
+   "purl": "pkg:npm/utils-merge@1.0.1",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "1.0.1"
+  },
+  {
+   "type": "library",
+   "name": "uuid",
+   "purl": "pkg:npm/uuid@9.0.1",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "9.0.1"
+  },
+  {
+   "type": "library",
+   "name": "validate-npm-package-license",
+   "purl": "pkg:npm/validate-npm-package-license@3.0.4",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "3.0.4"
+  },
+  {
+   "type": "library",
+   "name": "validate-npm-package-name",
+   "purl": "pkg:npm/validate-npm-package-name@5.0.1",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "5.0.1"
+  },
+  {
+   "type": "library",
+   "name": "vary",
+   "purl": "pkg:npm/vary@1.1.2",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "1.1.2"
+  },
+  {
+   "type": "library",
+   "name": "voltpilot-edge-app-nodered",
+   "purl": "pkg:npm/voltpilot-edge-app-nodered@0.1.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "0.1.0"
+  },
+  {
+   "type": "library",
+   "name": "voltpilot-edge-deye-decode",
+   "purl": "pkg:npm/voltpilot-edge-deye-decode@0.1.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "0.1.0"
+  },
+  {
+   "type": "library",
+   "name": "walk-up-path",
+   "purl": "pkg:npm/walk-up-path@3.0.1",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "3.0.1"
+  },
+  {
+   "type": "library",
+   "name": "which",
+   "purl": "pkg:npm/which@2.0.2",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "2.0.2"
+  },
+  {
+   "type": "library",
+   "name": "which",
+   "purl": "pkg:npm/which@4.0.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "4.0.0"
+  },
+  {
+   "type": "library",
+   "name": "worker-factory",
+   "purl": "pkg:npm/worker-factory@7.0.51",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "7.0.51"
+  },
+  {
+   "type": "library",
+   "name": "worker-timers",
+   "purl": "pkg:npm/worker-timers@7.1.8",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "7.1.8"
+  },
+  {
+   "type": "library",
+   "name": "worker-timers",
+   "purl": "pkg:npm/worker-timers@8.0.36",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "8.0.36"
+  },
+  {
+   "type": "library",
+   "name": "worker-timers-broker",
+   "purl": "pkg:npm/worker-timers-broker@6.1.8",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "6.1.8"
+  },
+  {
+   "type": "library",
+   "name": "worker-timers-broker",
+   "purl": "pkg:npm/worker-timers-broker@8.0.19",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "8.0.19"
+  },
+  {
+   "type": "library",
+   "name": "worker-timers-worker",
+   "purl": "pkg:npm/worker-timers-worker@7.0.71",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "7.0.71"
+  },
+  {
+   "type": "library",
+   "name": "worker-timers-worker",
+   "purl": "pkg:npm/worker-timers-worker@9.0.16",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "9.0.16"
+  },
+  {
+   "type": "library",
+   "name": "wrap-ansi",
+   "purl": "pkg:npm/wrap-ansi@7.0.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "7.0.0"
+  },
+  {
+   "type": "library",
+   "name": "wrap-ansi",
+   "purl": "pkg:npm/wrap-ansi@8.1.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "8.1.0"
+  },
+  {
+   "type": "library",
+   "name": "write-file-atomic",
+   "purl": "pkg:npm/write-file-atomic@5.0.1",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "5.0.1"
+  },
+  {
+   "type": "library",
+   "name": "ws",
+   "purl": "pkg:npm/ws@7.5.10",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "7.5.10"
+  },
+  {
+   "type": "library",
+   "name": "ws",
+   "purl": "pkg:npm/ws@8.18.1",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "8.18.1"
+  },
+  {
+   "type": "library",
+   "name": "ws",
+   "purl": "pkg:npm/ws@8.23.4",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "8.23.4"
+  },
+  {
+   "type": "library",
+   "name": "xml2js",
+   "purl": "pkg:npm/xml2js@0.6.2",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "0.6.2"
+  },
+  {
+   "type": "library",
+   "name": "xmlbuilder",
+   "purl": "pkg:npm/xmlbuilder@11.0.1",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "11.0.1"
+  },
+  {
+   "type": "library",
+   "name": "xtend",
+   "purl": "pkg:npm/xtend@4.0.2",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "4.0.2"
+  },
+  {
+   "type": "library",
+   "name": "xz-libs",
+   "purl": "pkg:apk/alpine/xz-libs@5.6.3-r0?arch=aarch64&distro=alpine-3.21.3&upstream=xz",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "5.6.3-r0"
+  },
+  {
+   "type": "library",
+   "name": "yallist",
+   "purl": "pkg:npm/yallist@2.1.2",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "2.1.2"
+  },
+  {
+   "type": "library",
+   "name": "yallist",
+   "purl": "pkg:npm/yallist@4.0.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "4.0.0"
+  },
+  {
+   "type": "library",
+   "name": "yallist",
+   "purl": "pkg:npm/yallist@5.0.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "5.0.0"
+  },
+  {
+   "type": "library",
+   "name": "yarn",
+   "purl": "pkg:npm/yarn@1.22.22",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "1.22.22"
+  },
+  {
+   "type": "library",
+   "name": "zlib",
+   "purl": "pkg:apk/alpine/zlib@1.3.1-r2?arch=aarch64&distro=alpine-3.21.3",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "1.3.1-r2"
+  },
+  {
+   "type": "library",
+   "name": "zstd-libs",
+   "purl": "pkg:apk/alpine/zstd-libs@1.5.6-r2?arch=aarch64&distro=alpine-3.21.3&upstream=zstd",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "nodered"
+    }
+   ],
+   "version": "1.5.6-r2"
+  },
+  {
+   "type": "operating-system",
+   "name": "alpine",
+   "purl": "pkg:generic/alpine@3.20.10",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "3.20.10"
+  },
+  {
+   "type": "library",
+   "name": "alpine-baselayout",
+   "purl": "pkg:apk/alpine/alpine-baselayout@3.6.5-r0?arch=aarch64&distro=alpine-3.20.10",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "3.6.5-r0"
+  },
+  {
+   "type": "library",
+   "name": "alpine-baselayout-data",
+   "purl": "pkg:apk/alpine/alpine-baselayout-data@3.6.5-r0?arch=aarch64&distro=alpine-3.20.10&upstream=alpine-baselayout",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "3.6.5-r0"
+  },
+  {
+   "type": "library",
+   "name": "alpine-keys",
+   "purl": "pkg:apk/alpine/alpine-keys@2.4-r1?arch=aarch64&distro=alpine-3.20.10",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "2.4-r1"
+  },
+  {
+   "type": "library",
+   "name": "apk-tools",
+   "purl": "pkg:apk/alpine/apk-tools@2.14.4-r1?arch=aarch64&distro=alpine-3.20.10",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "2.14.4-r1"
+  },
+  {
+   "type": "library",
+   "name": "busybox",
+   "purl": "pkg:apk/alpine/busybox@1.36.1-r31?arch=aarch64&distro=alpine-3.20.10",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "1.36.1-r31"
+  },
+  {
+   "type": "library",
+   "name": "busybox-binsh",
+   "purl": "pkg:apk/alpine/busybox-binsh@1.36.1-r31?arch=aarch64&distro=alpine-3.20.10&upstream=busybox",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "1.36.1-r31"
+  },
+  {
+   "type": "library",
+   "name": "ca-certificates",
+   "purl": "pkg:apk/alpine/ca-certificates@20261020-r0?arch=aarch64&distro=alpine-3.20.10",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "20261020-r0"
+  },
+  {
+   "type": "library",
+   "name": "ca-certificates-bundle",
+   "purl": "pkg:apk/alpine/ca-certificates-bundle@20260413-r0?arch=aarch64&distro=alpine-3.20.10&upstream=ca-certificates",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "20260413-r0"
+  },
+  {
+   "type": "library",
+   "name": "dario.cat/mergo",
+   "purl": "pkg:golang/dario.cat/mergo@v1.0.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v1.0.0"
+  },
+  {
+   "type": "library",
+   "name": "docker-cli",
+   "purl": "pkg:apk/alpine/docker-cli@26.1.5-r0?arch=aarch64&distro=alpine-3.20.10&upstream=docker",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "26.1.5-r0"
+  },
+  {
+   "type": "library",
+   "name": "docker-cli-compose",
+   "purl": "pkg:apk/alpine/docker-cli-compose@2.27.0-r3?arch=aarch64&distro=alpine-3.20.10",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "2.27.0-r3"
+  },
+  {
+   "type": "library",
+   "name": "git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core",
+   "purl": "pkg:golang/git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "UNKNOWN"
+  },
+  {
+   "type": "library",
+   "name": "github.com/AlecAivazis/survey/v2",
+   "purl": "pkg:golang/github.com/AlecAivazis/survey/v2@v2.3.7",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v2.3.7"
+  },
+  {
+   "type": "library",
+   "name": "github.com/Masterminds/semver/v3",
+   "purl": "pkg:golang/github.com/Masterminds/semver/v3@v3.2.1",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v3.2.1"
+  },
+  {
+   "type": "library",
+   "name": "github.com/acarl005/stripansi",
+   "purl": "pkg:golang/github.com/acarl005/stripansi@v0.0.0-20180116102854-5a71ef0e047d",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v0.0.0-20180116102854-5a71ef0e047d"
+  },
+  {
+   "type": "library",
+   "name": "github.com/aws/aws-sdk-go-v2",
+   "purl": "pkg:golang/github.com/aws/aws-sdk-go-v2@v1.24.1",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v1.24.1"
+  },
+  {
+   "type": "library",
+   "name": "github.com/aws/aws-sdk-go-v2/config",
+   "purl": "pkg:golang/github.com/aws/aws-sdk-go-v2/config@v1.26.6",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v1.26.6"
+  },
+  {
+   "type": "library",
+   "name": "github.com/aws/aws-sdk-go-v2/credentials",
+   "purl": "pkg:golang/github.com/aws/aws-sdk-go-v2/credentials@v1.16.16",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v1.16.16"
+  },
+  {
+   "type": "library",
+   "name": "github.com/aws/aws-sdk-go-v2/feature/ec2/imds",
+   "purl": "pkg:golang/github.com/aws/aws-sdk-go-v2/feature/ec2/imds@v1.14.11",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v1.14.11"
+  },
+  {
+   "type": "library",
+   "name": "github.com/aws/aws-sdk-go-v2/internal/configsources",
+   "purl": "pkg:golang/github.com/aws/aws-sdk-go-v2/internal/configsources@v1.2.10",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v1.2.10"
+  },
+  {
+   "type": "library",
+   "name": "github.com/aws/aws-sdk-go-v2/internal/endpoints/v2",
+   "purl": "pkg:golang/github.com/aws/aws-sdk-go-v2/internal/endpoints/v2@v2.5.10",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v2.5.10"
+  },
+  {
+   "type": "library",
+   "name": "github.com/aws/aws-sdk-go-v2/internal/ini",
+   "purl": "pkg:golang/github.com/aws/aws-sdk-go-v2/internal/ini@v1.7.3",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v1.7.3"
+  },
+  {
+   "type": "library",
+   "name": "github.com/aws/aws-sdk-go-v2/service/internal/accept-encoding",
+   "purl": "pkg:golang/github.com/aws/aws-sdk-go-v2/service/internal/accept-encoding@v1.10.4",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v1.10.4"
+  },
+  {
+   "type": "library",
+   "name": "github.com/aws/aws-sdk-go-v2/service/internal/presigned-url",
+   "purl": "pkg:golang/github.com/aws/aws-sdk-go-v2/service/internal/presigned-url@v1.10.10",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v1.10.10"
+  },
+  {
+   "type": "library",
+   "name": "github.com/aws/aws-sdk-go-v2/service/sso",
+   "purl": "pkg:golang/github.com/aws/aws-sdk-go-v2/service/sso@v1.18.7",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v1.18.7"
+  },
+  {
+   "type": "library",
+   "name": "github.com/aws/aws-sdk-go-v2/service/ssooidc",
+   "purl": "pkg:golang/github.com/aws/aws-sdk-go-v2/service/ssooidc@v1.21.7",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v1.21.7"
+  },
+  {
+   "type": "library",
+   "name": "github.com/aws/aws-sdk-go-v2/service/sts",
+   "purl": "pkg:golang/github.com/aws/aws-sdk-go-v2/service/sts@v1.26.7",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v1.26.7"
+  },
+  {
+   "type": "library",
+   "name": "github.com/aws/smithy-go",
+   "purl": "pkg:golang/github.com/aws/smithy-go@v1.19.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v1.19.0"
+  },
+  {
+   "type": "library",
+   "name": "github.com/beorn7/perks",
+   "purl": "pkg:golang/github.com/beorn7/perks@v1.0.1",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v1.0.1"
+  },
+  {
+   "type": "library",
+   "name": "github.com/buger/goterm",
+   "purl": "pkg:golang/github.com/buger/goterm@v1.0.4",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v1.0.4"
+  },
+  {
+   "type": "library",
+   "name": "github.com/cenkalti/backoff/v4",
+   "purl": "pkg:golang/github.com/cenkalti/backoff/v4@v4.2.1",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v4.2.1"
+  },
+  {
+   "type": "library",
+   "name": "github.com/cespare/xxhash/v2",
+   "purl": "pkg:golang/github.com/cespare/xxhash/v2@v2.2.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v2.2.0"
+  },
+  {
+   "type": "library",
+   "name": "github.com/compose-spec/compose-go/v2",
+   "purl": "pkg:golang/github.com/compose-spec/compose-go/v2@v2.1.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v2.1.0"
+  },
+  {
+   "type": "library",
+   "name": "github.com/containerd/console",
+   "purl": "pkg:golang/github.com/containerd/console@v1.0.4",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v1.0.4"
+  },
+  {
+   "type": "library",
+   "name": "github.com/containerd/containerd",
+   "purl": "pkg:golang/github.com/containerd/containerd@v1.7.15",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v1.7.15"
+  },
+  {
+   "type": "library",
+   "name": "github.com/containerd/continuity",
+   "purl": "pkg:golang/github.com/containerd/continuity@v0.4.3",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v0.4.3"
+  },
+  {
+   "type": "library",
+   "name": "github.com/containerd/log",
+   "purl": "pkg:golang/github.com/containerd/log@v0.1.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v0.1.0"
+  },
+  {
+   "type": "library",
+   "name": "github.com/containerd/ttrpc",
+   "purl": "pkg:golang/github.com/containerd/ttrpc@v1.2.3",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v1.2.3"
+  },
+  {
+   "type": "library",
+   "name": "github.com/containerd/typeurl/v2",
+   "purl": "pkg:golang/github.com/containerd/typeurl/v2@v2.1.1",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v2.1.1"
+  },
+  {
+   "type": "library",
+   "name": "github.com/davecgh/go-spew",
+   "purl": "pkg:golang/github.com/davecgh/go-spew@v1.1.1",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v1.1.1"
+  },
+  {
+   "type": "library",
+   "name": "github.com/distribution/reference",
+   "purl": "pkg:golang/github.com/distribution/reference@v0.6.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v0.6.0"
+  },
+  {
+   "type": "library",
+   "name": "github.com/docker/buildx",
+   "purl": "pkg:golang/github.com/docker/buildx@v0.14.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v0.14.0"
+  },
+  {
+   "type": "library",
+   "name": "github.com/docker/cli",
+   "purl": "pkg:golang/github.com/docker/cli@v26.1.0%2Bincompatible",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v26.1.0+incompatible"
+  },
+  {
+   "type": "library",
+   "name": "github.com/docker/cli/cmd/docker",
+   "purl": "pkg:golang/github.com/docker/cli/cmd/docker",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "UNKNOWN"
+  },
+  {
+   "type": "library",
+   "name": "github.com/docker/compose/v2",
+   "purl": "pkg:golang/github.com/docker/compose/v2",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "UNKNOWN"
+  },
+  {
+   "type": "library",
+   "name": "github.com/docker/distribution",
+   "purl": "pkg:golang/github.com/docker/distribution@v2.8.3%2Bincompatible",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v2.8.3+incompatible"
+  },
+  {
+   "type": "library",
+   "name": "github.com/docker/docker",
+   "purl": "pkg:golang/github.com/docker/docker@v26.1.0%2Bincompatible",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v26.1.0+incompatible"
+  },
+  {
+   "type": "library",
+   "name": "github.com/docker/docker-credential-helpers",
+   "purl": "pkg:golang/github.com/docker/docker-credential-helpers@v0.8.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v0.8.0"
+  },
+  {
+   "type": "library",
+   "name": "github.com/docker/go",
+   "purl": "pkg:golang/github.com/docker/go@v1.5.1-1.0.20160303222718-d30aec9fd63c",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v1.5.1-1.0.20160303222718-d30aec9fd63c"
+  },
+  {
+   "type": "library",
+   "name": "github.com/docker/go-connections",
+   "purl": "pkg:golang/github.com/docker/go-connections@v0.5.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v0.5.0"
+  },
+  {
+   "type": "library",
+   "name": "github.com/docker/go-metrics",
+   "purl": "pkg:golang/github.com/docker/go-metrics@v0.0.1",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v0.0.1"
+  },
+  {
+   "type": "library",
+   "name": "github.com/docker/go-units",
+   "purl": "pkg:golang/github.com/docker/go-units@v0.5.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v0.5.0"
+  },
+  {
+   "type": "library",
+   "name": "github.com/eiannone/keyboard",
+   "purl": "pkg:golang/github.com/eiannone/keyboard@v0.0.0-20220611211555-0d226195f203",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v0.0.0-20220611211555-0d226195f203"
+  },
+  {
+   "type": "library",
+   "name": "github.com/emicklei/go-restful/v3",
+   "purl": "pkg:golang/github.com/emicklei/go-restful/v3@v3.11.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v3.11.0"
+  },
+  {
+   "type": "library",
+   "name": "github.com/felixge/httpsnoop",
+   "purl": "pkg:golang/github.com/felixge/httpsnoop@v1.0.4",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v1.0.4"
+  },
+  {
+   "type": "library",
+   "name": "github.com/fvbommel/sortorder",
+   "purl": "pkg:golang/github.com/fvbommel/sortorder@v1.0.2",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v1.0.2"
+  },
+  {
+   "type": "library",
+   "name": "github.com/go-logr/logr",
+   "purl": "pkg:golang/github.com/go-logr/logr@v1.3.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v1.3.0"
+  },
+  {
+   "type": "library",
+   "name": "github.com/go-logr/stdr",
+   "purl": "pkg:golang/github.com/go-logr/stdr@v1.2.2",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v1.2.2"
+  },
+  {
+   "type": "library",
+   "name": "github.com/go-openapi/jsonpointer",
+   "purl": "pkg:golang/github.com/go-openapi/jsonpointer@v0.19.6",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v0.19.6"
+  },
+  {
+   "type": "library",
+   "name": "github.com/go-openapi/jsonreference",
+   "purl": "pkg:golang/github.com/go-openapi/jsonreference@v0.20.2",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v0.20.2"
+  },
+  {
+   "type": "library",
+   "name": "github.com/go-openapi/swag",
+   "purl": "pkg:golang/github.com/go-openapi/swag@v0.22.3",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v0.22.3"
+  },
+  {
+   "type": "library",
+   "name": "github.com/gofrs/flock",
+   "purl": "pkg:golang/github.com/gofrs/flock@v0.8.1",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v0.8.1"
+  },
+  {
+   "type": "library",
+   "name": "github.com/gogo/googleapis",
+   "purl": "pkg:golang/github.com/gogo/googleapis@v1.4.1",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v1.4.1"
+  },
+  {
+   "type": "library",
+   "name": "github.com/gogo/protobuf",
+   "purl": "pkg:golang/github.com/gogo/protobuf@v1.3.2",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v1.3.2"
+  },
+  {
+   "type": "library",
+   "name": "github.com/golang/protobuf",
+   "purl": "pkg:golang/github.com/golang/protobuf@v1.5.4",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v1.5.4"
+  },
+  {
+   "type": "library",
+   "name": "github.com/google/gnostic-models",
+   "purl": "pkg:golang/github.com/google/gnostic-models@v0.6.8",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v0.6.8"
+  },
+  {
+   "type": "library",
+   "name": "github.com/google/go-cmp",
+   "purl": "pkg:golang/github.com/google/go-cmp@v0.6.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v0.6.0"
+  },
+  {
+   "type": "library",
+   "name": "github.com/google/gofuzz",
+   "purl": "pkg:golang/github.com/google/gofuzz@v1.2.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v1.2.0"
+  },
+  {
+   "type": "library",
+   "name": "github.com/google/shlex",
+   "purl": "pkg:golang/github.com/google/shlex@v0.0.0-20191202100458-e7afc7fbc510",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v0.0.0-20191202100458-e7afc7fbc510"
+  },
+  {
+   "type": "library",
+   "name": "github.com/google/uuid",
+   "purl": "pkg:golang/github.com/google/uuid@v1.6.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v1.6.0"
+  },
+  {
+   "type": "library",
+   "name": "github.com/gorilla/mux",
+   "purl": "pkg:golang/github.com/gorilla/mux@v1.8.1",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v1.8.1"
+  },
+  {
+   "type": "library",
+   "name": "github.com/gorilla/websocket",
+   "purl": "pkg:golang/github.com/gorilla/websocket@v1.5.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v1.5.0"
+  },
+  {
+   "type": "library",
+   "name": "github.com/grpc-ecosystem/go-grpc-middleware",
+   "purl": "pkg:golang/github.com/grpc-ecosystem/go-grpc-middleware@v1.3.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v1.3.0"
+  },
+  {
+   "type": "library",
+   "name": "github.com/grpc-ecosystem/grpc-gateway/v2",
+   "purl": "pkg:golang/github.com/grpc-ecosystem/grpc-gateway/v2@v2.16.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v2.16.0"
+  },
+  {
+   "type": "library",
+   "name": "github.com/hashicorp/errwrap",
+   "purl": "pkg:golang/github.com/hashicorp/errwrap@v1.1.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v1.1.0"
+  },
+  {
+   "type": "library",
+   "name": "github.com/hashicorp/go-cleanhttp",
+   "purl": "pkg:golang/github.com/hashicorp/go-cleanhttp@v0.5.2",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v0.5.2"
+  },
+  {
+   "type": "library",
+   "name": "github.com/hashicorp/go-multierror",
+   "purl": "pkg:golang/github.com/hashicorp/go-multierror@v1.1.1",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v1.1.1"
+  },
+  {
+   "type": "library",
+   "name": "github.com/hashicorp/go-version",
+   "purl": "pkg:golang/github.com/hashicorp/go-version@v1.6.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v1.6.0"
+  },
+  {
+   "type": "library",
+   "name": "github.com/imdario/mergo",
+   "purl": "pkg:golang/github.com/imdario/mergo@v0.3.16",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v0.3.16"
+  },
+  {
+   "type": "library",
+   "name": "github.com/in-toto/in-toto-golang",
+   "purl": "pkg:golang/github.com/in-toto/in-toto-golang@v0.5.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v0.5.0"
+  },
+  {
+   "type": "library",
+   "name": "github.com/jonboulle/clockwork",
+   "purl": "pkg:golang/github.com/jonboulle/clockwork@v0.4.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v0.4.0"
+  },
+  {
+   "type": "library",
+   "name": "github.com/josharian/intern",
+   "purl": "pkg:golang/github.com/josharian/intern@v1.0.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v1.0.0"
+  },
+  {
+   "type": "library",
+   "name": "github.com/json-iterator/go",
+   "purl": "pkg:golang/github.com/json-iterator/go@v1.1.12",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v1.1.12"
+  },
+  {
+   "type": "library",
+   "name": "github.com/kballard/go-shellquote",
+   "purl": "pkg:golang/github.com/kballard/go-shellquote@v0.0.0-20180428030007-95032a82bc51",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v0.0.0-20180428030007-95032a82bc51"
+  },
+  {
+   "type": "library",
+   "name": "github.com/klauspost/compress",
+   "purl": "pkg:golang/github.com/klauspost/compress@v1.17.4",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v1.17.4"
+  },
+  {
+   "type": "library",
+   "name": "github.com/mailru/easyjson",
+   "purl": "pkg:golang/github.com/mailru/easyjson@v0.7.7",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v0.7.7"
+  },
+  {
+   "type": "library",
+   "name": "github.com/mattn/go-colorable",
+   "purl": "pkg:golang/github.com/mattn/go-colorable@v0.1.13",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v0.1.13"
+  },
+  {
+   "type": "library",
+   "name": "github.com/mattn/go-isatty",
+   "purl": "pkg:golang/github.com/mattn/go-isatty@v0.0.17",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v0.0.17"
+  },
+  {
+   "type": "library",
+   "name": "github.com/mattn/go-runewidth",
+   "purl": "pkg:golang/github.com/mattn/go-runewidth@v0.0.15",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v0.0.15"
+  },
+  {
+   "type": "library",
+   "name": "github.com/mattn/go-shellwords",
+   "purl": "pkg:golang/github.com/mattn/go-shellwords@v1.0.12",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v1.0.12"
+  },
+  {
+   "type": "library",
+   "name": "github.com/matttproud/golang_protobuf_extensions",
+   "purl": "pkg:golang/github.com/matttproud/golang_protobuf_extensions@v1.0.4",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v1.0.4"
+  },
+  {
+   "type": "library",
+   "name": "github.com/mgutz/ansi",
+   "purl": "pkg:golang/github.com/mgutz/ansi@v0.0.0-20170206155736-9520e82c474b",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v0.0.0-20170206155736-9520e82c474b"
+  },
+  {
+   "type": "library",
+   "name": "github.com/mitchellh/copystructure",
+   "purl": "pkg:golang/github.com/mitchellh/copystructure@v1.2.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v1.2.0"
+  },
+  {
+   "type": "library",
+   "name": "github.com/mitchellh/mapstructure",
+   "purl": "pkg:golang/github.com/mitchellh/mapstructure@v1.5.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v1.5.0"
+  },
+  {
+   "type": "library",
+   "name": "github.com/mitchellh/reflectwalk",
+   "purl": "pkg:golang/github.com/mitchellh/reflectwalk@v1.0.2",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v1.0.2"
+  },
+  {
+   "type": "library",
+   "name": "github.com/moby/buildkit",
+   "purl": "pkg:golang/github.com/moby/buildkit@v0.13.1",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v0.13.1"
+  },
+  {
+   "type": "library",
+   "name": "github.com/moby/docker-image-spec",
+   "purl": "pkg:golang/github.com/moby/docker-image-spec@v1.3.1",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v1.3.1"
+  },
+  {
+   "type": "library",
+   "name": "github.com/moby/locker",
+   "purl": "pkg:golang/github.com/moby/locker@v1.0.1",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v1.0.1"
+  },
+  {
+   "type": "library",
+   "name": "github.com/moby/patternmatcher",
+   "purl": "pkg:golang/github.com/moby/patternmatcher@v0.6.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v0.6.0"
+  },
+  {
+   "type": "library",
+   "name": "github.com/moby/spdystream",
+   "purl": "pkg:golang/github.com/moby/spdystream@v0.2.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v0.2.0"
+  },
+  {
+   "type": "library",
+   "name": "github.com/moby/sys/mountinfo",
+   "purl": "pkg:golang/github.com/moby/sys/mountinfo@v0.7.1",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v0.7.1"
+  },
+  {
+   "type": "library",
+   "name": "github.com/moby/sys/sequential",
+   "purl": "pkg:golang/github.com/moby/sys/sequential@v0.5.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v0.5.0"
+  },
+  {
+   "type": "library",
+   "name": "github.com/moby/sys/signal",
+   "purl": "pkg:golang/github.com/moby/sys/signal@v0.7.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v0.7.0"
+  },
+  {
+   "type": "library",
+   "name": "github.com/moby/sys/symlink",
+   "purl": "pkg:golang/github.com/moby/sys/symlink@v0.2.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v0.2.0"
+  },
+  {
+   "type": "library",
+   "name": "github.com/moby/sys/user",
+   "purl": "pkg:golang/github.com/moby/sys/user@v0.1.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v0.1.0"
+  },
+  {
+   "type": "library",
+   "name": "github.com/moby/term",
+   "purl": "pkg:golang/github.com/moby/term@v0.5.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v0.5.0"
+  },
+  {
+   "type": "library",
+   "name": "github.com/modern-go/concurrent",
+   "purl": "pkg:golang/github.com/modern-go/concurrent@v0.0.0-20180306012644-bacd9c7ef1dd",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v0.0.0-20180306012644-bacd9c7ef1dd"
+  },
+  {
+   "type": "library",
+   "name": "github.com/modern-go/reflect2",
+   "purl": "pkg:golang/github.com/modern-go/reflect2@v1.0.2",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v1.0.2"
+  },
+  {
+   "type": "library",
+   "name": "github.com/morikuni/aec",
+   "purl": "pkg:golang/github.com/morikuni/aec@v1.0.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v1.0.0"
+  },
+  {
+   "type": "library",
+   "name": "github.com/munnerz/goautoneg",
+   "purl": "pkg:golang/github.com/munnerz/goautoneg@v0.0.0-20191010083416-a7dc8b61c822",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v0.0.0-20191010083416-a7dc8b61c822"
+  },
+  {
+   "type": "library",
+   "name": "github.com/mxk/go-flowrate",
+   "purl": "pkg:golang/github.com/mxk/go-flowrate@v0.0.0-20140419014527-cca7078d478f",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v0.0.0-20140419014527-cca7078d478f"
+  },
+  {
+   "type": "library",
+   "name": "github.com/opencontainers/go-digest",
+   "purl": "pkg:golang/github.com/opencontainers/go-digest@v1.0.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v1.0.0"
+  },
+  {
+   "type": "library",
+   "name": "github.com/opencontainers/image-spec",
+   "purl": "pkg:golang/github.com/opencontainers/image-spec@v1.1.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v1.1.0"
+  },
+  {
+   "type": "library",
+   "name": "github.com/pelletier/go-toml",
+   "purl": "pkg:golang/github.com/pelletier/go-toml@v1.9.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v1.9.5"
+  },
+  {
+   "type": "library",
+   "name": "github.com/pkg/errors",
+   "purl": "pkg:golang/github.com/pkg/errors@v0.9.1",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v0.9.1"
+  },
+  {
+   "type": "library",
+   "name": "github.com/pmezard/go-difflib",
+   "purl": "pkg:golang/github.com/pmezard/go-difflib@v1.0.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v1.0.0"
+  },
+  {
+   "type": "library",
+   "name": "github.com/prometheus/client_golang",
+   "purl": "pkg:golang/github.com/prometheus/client_golang@v1.17.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v1.17.0"
+  },
+  {
+   "type": "library",
+   "name": "github.com/prometheus/client_model",
+   "purl": "pkg:golang/github.com/prometheus/client_model@v0.5.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v0.5.0"
+  },
+  {
+   "type": "library",
+   "name": "github.com/prometheus/common",
+   "purl": "pkg:golang/github.com/prometheus/common@v0.44.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v0.44.0"
+  },
+  {
+   "type": "library",
+   "name": "github.com/prometheus/procfs",
+   "purl": "pkg:golang/github.com/prometheus/procfs@v0.12.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v0.12.0"
+  },
+  {
+   "type": "library",
+   "name": "github.com/r3labs/sse",
+   "purl": "pkg:golang/github.com/r3labs/sse@v0.0.0-20210224172625-26fe804710bc",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v0.0.0-20210224172625-26fe804710bc"
+  },
+  {
+   "type": "library",
+   "name": "github.com/rivo/uniseg",
+   "purl": "pkg:golang/github.com/rivo/uniseg@v0.2.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v0.2.0"
+  },
+  {
+   "type": "library",
+   "name": "github.com/secure-systems-lab/go-securesystemslib",
+   "purl": "pkg:golang/github.com/secure-systems-lab/go-securesystemslib@v0.4.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v0.4.0"
+  },
+  {
+   "type": "library",
+   "name": "github.com/serialx/hashring",
+   "purl": "pkg:golang/github.com/serialx/hashring@v0.0.0-20200727003509-22c0c7ab6b1b",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v0.0.0-20200727003509-22c0c7ab6b1b"
+  },
+  {
+   "type": "library",
+   "name": "github.com/shibumi/go-pathspec",
+   "purl": "pkg:golang/github.com/shibumi/go-pathspec@v1.3.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v1.3.0"
+  },
+  {
+   "type": "library",
+   "name": "github.com/sirupsen/logrus",
+   "purl": "pkg:golang/github.com/sirupsen/logrus@v1.9.3",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v1.9.3"
+  },
+  {
+   "type": "library",
+   "name": "github.com/skratchdot/open-golang",
+   "purl": "pkg:golang/github.com/skratchdot/open-golang@v0.0.0-20200116055534-eef842397966",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v0.0.0-20200116055534-eef842397966"
+  },
+  {
+   "type": "library",
+   "name": "github.com/spf13/cobra",
+   "purl": "pkg:golang/github.com/spf13/cobra@v1.8.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v1.8.0"
+  },
+  {
+   "type": "library",
+   "name": "github.com/spf13/pflag",
+   "purl": "pkg:golang/github.com/spf13/pflag@v1.0.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v1.0.5"
+  },
+  {
+   "type": "library",
+   "name": "github.com/stretchr/testify",
+   "purl": "pkg:golang/github.com/stretchr/testify@v1.9.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v1.9.0"
+  },
+  {
+   "type": "library",
+   "name": "github.com/theupdateframework/notary",
+   "purl": "pkg:golang/github.com/theupdateframework/notary@v0.7.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v0.7.0"
+  },
+  {
+   "type": "library",
+   "name": "github.com/tilt-dev/fsnotify",
+   "purl": "pkg:golang/github.com/tilt-dev/fsnotify@v1.4.8-0.20220602155310-fff9c274a375",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v1.4.8-0.20220602155310-fff9c274a375"
+  },
+  {
+   "type": "library",
+   "name": "github.com/tonistiigi/fsutil",
+   "purl": "pkg:golang/github.com/tonistiigi/fsutil@v0.0.0-20240301111122-7525a1af2bb5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v0.0.0-20240301111122-7525a1af2bb5"
+  },
+  {
+   "type": "library",
+   "name": "github.com/tonistiigi/units",
+   "purl": "pkg:golang/github.com/tonistiigi/units@v0.0.0-20180711220420-6950e57a87ea",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v0.0.0-20180711220420-6950e57a87ea"
+  },
+  {
+   "type": "library",
+   "name": "github.com/tonistiigi/vt100",
+   "purl": "pkg:golang/github.com/tonistiigi/vt100@v0.0.0-20230623042737-f9a4f7ef6531",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v0.0.0-20230623042737-f9a4f7ef6531"
+  },
+  {
+   "type": "library",
+   "name": "github.com/xeipuuv/gojsonpointer",
+   "purl": "pkg:golang/github.com/xeipuuv/gojsonpointer@v0.0.0-20190905194746-02993c407bfb",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v0.0.0-20190905194746-02993c407bfb"
+  },
+  {
+   "type": "library",
+   "name": "github.com/xeipuuv/gojsonreference",
+   "purl": "pkg:golang/github.com/xeipuuv/gojsonreference@v0.0.0-20180127040603-bd5ef7bd5415",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v0.0.0-20180127040603-bd5ef7bd5415"
+  },
+  {
+   "type": "library",
+   "name": "github.com/xeipuuv/gojsonschema",
+   "purl": "pkg:golang/github.com/xeipuuv/gojsonschema@v1.2.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v1.2.0"
+  },
+  {
+   "type": "library",
+   "name": "go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc",
+   "purl": "pkg:golang/go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc@v0.46.1",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v0.46.1"
+  },
+  {
+   "type": "library",
+   "name": "go.opentelemetry.io/contrib/instrumentation/net/http/httptrace/otelhttptrace",
+   "purl": "pkg:golang/go.opentelemetry.io/contrib/instrumentation/net/http/httptrace/otelhttptrace@v0.46.1",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v0.46.1"
+  },
+  {
+   "type": "library",
+   "name": "go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp",
+   "purl": "pkg:golang/go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp@v0.46.1",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v0.46.1"
+  },
+  {
+   "type": "library",
+   "name": "go.opentelemetry.io/otel",
+   "purl": "pkg:golang/go.opentelemetry.io/otel@v1.21.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v1.21.0"
+  },
+  {
+   "type": "library",
+   "name": "go.opentelemetry.io/otel/exporters/otlp/otlpmetric",
+   "purl": "pkg:golang/go.opentelemetry.io/otel/exporters/otlp/otlpmetric@v0.42.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v0.42.0"
+  },
+  {
+   "type": "library",
+   "name": "go.opentelemetry.io/otel/exporters/otlp/otlpmetric/otlpmetricgrpc",
+   "purl": "pkg:golang/go.opentelemetry.io/otel/exporters/otlp/otlpmetric/otlpmetricgrpc@v0.42.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v0.42.0"
+  },
+  {
+   "type": "library",
+   "name": "go.opentelemetry.io/otel/exporters/otlp/otlpmetric/otlpmetrichttp",
+   "purl": "pkg:golang/go.opentelemetry.io/otel/exporters/otlp/otlpmetric/otlpmetrichttp@v0.42.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v0.42.0"
+  },
+  {
+   "type": "library",
+   "name": "go.opentelemetry.io/otel/exporters/otlp/otlptrace",
+   "purl": "pkg:golang/go.opentelemetry.io/otel/exporters/otlp/otlptrace@v1.21.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v1.21.0"
+  },
+  {
+   "type": "library",
+   "name": "go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc",
+   "purl": "pkg:golang/go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc@v1.21.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v1.21.0"
+  },
+  {
+   "type": "library",
+   "name": "go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp",
+   "purl": "pkg:golang/go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp@v1.21.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v1.21.0"
+  },
+  {
+   "type": "library",
+   "name": "go.opentelemetry.io/otel/exporters/prometheus",
+   "purl": "pkg:golang/go.opentelemetry.io/otel/exporters/prometheus@v0.42.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v0.42.0"
+  },
+  {
+   "type": "library",
+   "name": "go.opentelemetry.io/otel/metric",
+   "purl": "pkg:golang/go.opentelemetry.io/otel/metric@v1.21.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v1.21.0"
+  },
+  {
+   "type": "library",
+   "name": "go.opentelemetry.io/otel/sdk",
+   "purl": "pkg:golang/go.opentelemetry.io/otel/sdk@v1.21.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v1.21.0"
+  },
+  {
+   "type": "library",
+   "name": "go.opentelemetry.io/otel/sdk/metric",
+   "purl": "pkg:golang/go.opentelemetry.io/otel/sdk/metric@v1.21.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v1.21.0"
+  },
+  {
+   "type": "library",
+   "name": "go.opentelemetry.io/otel/trace",
+   "purl": "pkg:golang/go.opentelemetry.io/otel/trace@v1.21.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v1.21.0"
+  },
+  {
+   "type": "library",
+   "name": "go.opentelemetry.io/proto/otlp",
+   "purl": "pkg:golang/go.opentelemetry.io/proto/otlp@v1.0.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v1.0.0"
+  },
+  {
+   "type": "library",
+   "name": "go.uber.org/mock",
+   "purl": "pkg:golang/go.uber.org/mock@v0.4.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v0.4.0"
+  },
+  {
+   "type": "library",
+   "name": "golang.org/x/crypto",
+   "purl": "pkg:golang/golang.org/x/crypto@v0.21.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v0.21.0"
+  },
+  {
+   "type": "library",
+   "name": "golang.org/x/exp",
+   "purl": "pkg:golang/golang.org/x/exp@v0.0.0-20240112132812-db7319d0e0e3",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v0.0.0-20240112132812-db7319d0e0e3"
+  },
+  {
+   "type": "library",
+   "name": "golang.org/x/net",
+   "purl": "pkg:golang/golang.org/x/net@v0.23.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v0.23.0"
+  },
+  {
+   "type": "library",
+   "name": "golang.org/x/oauth2",
+   "purl": "pkg:golang/golang.org/x/oauth2@v0.11.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v0.11.0"
+  },
+  {
+   "type": "library",
+   "name": "golang.org/x/sync",
+   "purl": "pkg:golang/golang.org/x/sync@v0.7.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v0.7.0"
+  },
+  {
+   "type": "library",
+   "name": "golang.org/x/sys",
+   "purl": "pkg:golang/golang.org/x/sys@v0.19.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v0.19.0"
+  },
+  {
+   "type": "library",
+   "name": "golang.org/x/term",
+   "purl": "pkg:golang/golang.org/x/term@v0.18.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v0.18.0"
+  },
+  {
+   "type": "library",
+   "name": "golang.org/x/text",
+   "purl": "pkg:golang/golang.org/x/text@v0.14.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v0.14.0"
+  },
+  {
+   "type": "library",
+   "name": "golang.org/x/time",
+   "purl": "pkg:golang/golang.org/x/time@v0.3.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v0.3.0"
+  },
+  {
+   "type": "library",
+   "name": "google.golang.org/genproto",
+   "purl": "pkg:golang/google.golang.org/genproto@v0.0.0-20231016165738-49dd2c1f3d0b",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v0.0.0-20231016165738-49dd2c1f3d0b"
+  },
+  {
+   "type": "library",
+   "name": "google.golang.org/genproto/googleapis/api",
+   "purl": "pkg:golang/google.golang.org/genproto/googleapis/api@v0.0.0-20231016165738-49dd2c1f3d0b",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v0.0.0-20231016165738-49dd2c1f3d0b"
+  },
+  {
+   "type": "library",
+   "name": "google.golang.org/genproto/googleapis/rpc",
+   "purl": "pkg:golang/google.golang.org/genproto/googleapis/rpc@v0.0.0-20231016165738-49dd2c1f3d0b",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v0.0.0-20231016165738-49dd2c1f3d0b"
+  },
+  {
+   "type": "library",
+   "name": "google.golang.org/grpc",
+   "purl": "pkg:golang/google.golang.org/grpc@v1.59.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v1.59.0"
+  },
+  {
+   "type": "library",
+   "name": "google.golang.org/protobuf",
+   "purl": "pkg:golang/google.golang.org/protobuf@v1.33.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v1.33.0"
+  },
+  {
+   "type": "library",
+   "name": "gopkg.in/cenkalti/backoff.v1",
+   "purl": "pkg:golang/gopkg.in/cenkalti/backoff.v1@v1.1.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v1.1.0"
+  },
+  {
+   "type": "library",
+   "name": "gopkg.in/inf.v0",
+   "purl": "pkg:golang/gopkg.in/inf.v0@v0.9.1",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v0.9.1"
+  },
+  {
+   "type": "library",
+   "name": "gopkg.in/yaml.v2",
+   "purl": "pkg:golang/gopkg.in/yaml.v2@v2.4.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v2.4.0"
+  },
+  {
+   "type": "library",
+   "name": "gopkg.in/yaml.v3",
+   "purl": "pkg:golang/gopkg.in/yaml.v3@v3.0.1",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v3.0.1"
+  },
+  {
+   "type": "library",
+   "name": "k8s.io/api",
+   "purl": "pkg:golang/k8s.io/api@v0.29.2",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v0.29.2"
+  },
+  {
+   "type": "library",
+   "name": "k8s.io/apimachinery",
+   "purl": "pkg:golang/k8s.io/apimachinery@v0.29.2",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v0.29.2"
+  },
+  {
+   "type": "library",
+   "name": "k8s.io/apiserver",
+   "purl": "pkg:golang/k8s.io/apiserver@v0.29.2",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v0.29.2"
+  },
+  {
+   "type": "library",
+   "name": "k8s.io/client-go",
+   "purl": "pkg:golang/k8s.io/client-go@v0.29.2",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v0.29.2"
+  },
+  {
+   "type": "library",
+   "name": "k8s.io/klog/v2",
+   "purl": "pkg:golang/k8s.io/klog/v2@v2.110.1",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v2.110.1"
+  },
+  {
+   "type": "library",
+   "name": "k8s.io/kube-openapi",
+   "purl": "pkg:golang/k8s.io/kube-openapi@v0.0.0-20231010175941-2dd684a91f00",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v0.0.0-20231010175941-2dd684a91f00"
+  },
+  {
+   "type": "library",
+   "name": "k8s.io/utils",
+   "purl": "pkg:golang/k8s.io/utils@v0.0.0-20230726121419-3b25d923346b",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v0.0.0-20230726121419-3b25d923346b"
+  },
+  {
+   "type": "library",
+   "name": "libcrypto3",
+   "purl": "pkg:apk/alpine/libcrypto3@3.3.7-r0?arch=aarch64&distro=alpine-3.20.10&upstream=openssl",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "3.3.7-r0"
+  },
+  {
+   "type": "library",
+   "name": "libssl3",
+   "purl": "pkg:apk/alpine/libssl3@3.3.7-r0?arch=aarch64&distro=alpine-3.20.10&upstream=openssl",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "3.3.7-r0"
+  },
+  {
+   "type": "library",
+   "name": "musl",
+   "purl": "pkg:apk/alpine/musl@1.2.5-r3?arch=aarch64&distro=alpine-3.20.10",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "1.2.5-r3"
+  },
+  {
+   "type": "library",
+   "name": "musl-utils",
+   "purl": "pkg:apk/alpine/musl-utils@1.2.5-r3?arch=aarch64&distro=alpine-3.20.10&upstream=musl",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "1.2.5-r3"
+  },
+  {
+   "type": "library",
+   "name": "scanelf",
+   "purl": "pkg:apk/alpine/scanelf@1.3.7-r2?arch=aarch64&distro=alpine-3.20.10&upstream=pax-utils",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "1.3.7-r2"
+  },
+  {
+   "type": "library",
+   "name": "sigs.k8s.io/json",
+   "purl": "pkg:golang/sigs.k8s.io/json@v0.0.0-20221116044647-bc3834ca7abd",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v0.0.0-20221116044647-bc3834ca7abd"
+  },
+  {
+   "type": "library",
+   "name": "sigs.k8s.io/structured-merge-diff/v4",
+   "purl": "pkg:golang/sigs.k8s.io/structured-merge-diff/v4@v4.4.1",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v4.4.1"
+  },
+  {
+   "type": "library",
+   "name": "sigs.k8s.io/yaml",
+   "purl": "pkg:golang/sigs.k8s.io/yaml@v1.3.0",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v1.3.0"
+  },
+  {
+   "type": "library",
+   "name": "ssl_client",
+   "purl": "pkg:apk/alpine/ssl_client@1.36.1-r31?arch=aarch64&distro=alpine-3.20.10&upstream=busybox",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "1.36.1-r31"
+  },
+  {
+   "type": "library",
+   "name": "stdlib",
+   "purl": "pkg:golang/stdlib@1.22.5",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "1.22.5"
+  },
+  {
+   "type": "library",
+   "name": "stdlib",
+   "purl": "pkg:golang/stdlib@1.26.12",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "1.26.12"
+  },
+  {
+   "type": "library",
+   "name": "tags.cncf.io/container-device-interface",
+   "purl": "pkg:golang/tags.cncf.io/container-device-interface@v0.6.2",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "v0.6.2"
+  },
+  {
+   "type": "library",
+   "name": "zlib",
+   "purl": "pkg:apk/alpine/zlib@1.3.2-r0?arch=aarch64&distro=alpine-3.20.10",
+   "properties": [
+    {
+     "name": "vp:teil",
+     "value": "updater"
+    }
+   ],
+   "version": "1.3.2-r0"
+  }
+ ]
+}
