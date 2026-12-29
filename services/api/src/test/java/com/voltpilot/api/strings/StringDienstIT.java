@@ -173,9 +173,7 @@ class StringDienstIT {
         Instant jetzt = Instant.now();
         // Die letzten drei 5-Minuten-Fenster: die Werte vom Ausfalltag, 12:00 Uhr.
         Instant ende = jetzt.minusSeconds(jetzt.getEpochSecond() % 300);
-        for (long vor : new long[] {660, 360, 60}) {
-            stroeme(w, ende.minusSeconds(vor), 4.03, 3.93, 4.13, 4.11, 3.86, 0.0);
-        }
+        letzteFenster(w, ende, 4.03, 3.93, 4.13, 4.11, 3.86, 0.0);
 
         im(w, () -> dienst.lauf(jetzt));
 
@@ -243,12 +241,129 @@ class StringDienstIT {
         });
 
         // Eingang 5 ist der Wechselrichter 23 der Reihe: ab dem 28.08. ein Drittel weniger Strom.
-        assertThat(befunde(w)).containsExactly("5 strom " + verschoben(LocalDate.parse("2020-08-28"), letzter) + " 33.1");
+        assertThat(befunde(w)).containsExactly("5 strom " + verschoben(LocalDate.parse("2020-08-28"), letzter) + " 33.8");
         assertThat(root.queryForObject("SELECT strom IS NOT NULL AND fenster > 1 FROM string_tag "
                 + "WHERE entity_id = ? AND tag = ?", Boolean.class, w.wr(), Date.valueOf(alt))).isTrue();
         assertThat(root.queryForList("SELECT wertart FROM alarm WHERE tenant_id = ?", String.class, w.mandant()))
                 .contains("pv.string_hinweis").doesNotContain("pv.string_auffaellig");
         assertThat(katalog.eintrag("pv.string_hinweis").vorschlag().schwere()).isEqualTo("hinweis");
+    }
+
+    /** Befund der Prüfung: die Fälle „Nie bewerten“ des Plans bis in den Dienst hinein. */
+    @Test
+    void beiAbregelungNachtFrostUndAmMaximumWirdKeinAusfallGemeldet() {
+        Instant jetzt = Instant.now();
+        Instant ende = jetzt.minusSeconds(jetzt.getEpochSecond() % 300);
+        double utc = (ende.getEpochSecond() % 86_400) / 3600.0;
+
+        Welt abgeregelt = gelernteWelt(jetzt);
+        root.update("INSERT INTO schedule (time, tenant_id, site_id, plan_id, generated_at, battery_kw, curtail_kw) "
+                + "VALUES (?, ?, ?, ?, ?, 0, 4.0)", Timestamp.from(ende.minusSeconds(900)), abgeregelt.mandant(),
+                abgeregelt.site(), UUID.randomUUID(), Timestamp.from(jetzt));
+        Welt nacht = gelernteWelt(jetzt);
+        lage(nacht, -utc * 15);
+        Welt frost = gelernteWelt(jetzt);
+        wetter(frost, ende.truncatedTo(ChronoUnit.HOURS).minusSeconds(7200), -2);
+        Welt maximum = gelernteWelt(jetzt);
+        Welt mittag = gelernteWelt(jetzt);
+        lage(mittag, (12 - utc) * 15);
+
+        for (Welt w : List.of(abgeregelt, nacht, frost, mittag)) {
+            letzteFenster(w, ende, 4.03, 3.93, 4.13, 4.11, 3.86, 0.0);
+        }
+        // Zusammen 54 kW: mehr als je zuvor (höchstens 53 kW), der Wechselrichter läuft an seinem Höchstwert.
+        letzteFenster(maximum, ende, 18.0, 18.0, 18.0, 18.0, 18.0, 0.0);
+        for (Welt w : List.of(abgeregelt, nacht, frost, maximum, mittag)) {
+            im(w, () -> dienst.lauf(jetzt));
+        }
+
+        assertThat(befunde(abgeregelt)).as("geplante Abregelung").isEmpty();
+        assertThat(befunde(nacht)).as("Sonne unter 10 Grad").isEmpty();
+        assertThat(befunde(frost)).as("Frost").isEmpty();
+        assertThat(befunde(maximum)).as("am Maximum").isEmpty();
+        assertThat(befunde(mittag)).as("Gegenprobe: bei hoher Sonne").hasSize(1);
+    }
+
+    @Test
+    void dieNennleistungDerPvEinheitGehtVorDerAngabeAnDerKomponente() {
+        Instant jetzt = Instant.now();
+        Instant ende = jetzt.minusSeconds(jetzt.getEpochSecond() % 300);
+        Welt w = gelernteWelt(jetzt);
+        // 200 kWp an der Komponente: die rund 12 kW der Eingänge sind dann zu wenig Sonne.
+        root.update("UPDATE measurement_point SET capacity_kwp = 200 WHERE id = ?", w.wr());
+        letzteFenster(w, ende, 4.03, 3.93, 4.13, 4.11, 3.86, 0.0);
+        im(w, () -> dienst.lauf(jetzt));
+        assertThat(befunde(w)).isEmpty();
+
+        UUID einheit = root.queryForObject("INSERT INTO register_einheit (tenant_id, site_id, art, bezeichnung, "
+                + "inbetriebnahme, leistung_kwp, bestaetigt_am) VALUES (?, ?, 'pv', 'Halle 1', '2020-01-01', 30, "
+                + "now()) RETURNING id", UUID.class, w.mandant(), w.site());
+        root.update("INSERT INTO einheit_geraet (tenant_id, einheit_id, measurement_point_id) VALUES (?, ?, ?)",
+                w.mandant(), einheit, w.wr());
+        im(w, () -> dienst.lauf(jetzt));
+
+        assertThat(befunde(w)).hasSize(1);
+    }
+
+    @Test
+    void einBehobenerAusfallMeldetNichtsNeues() {
+        Instant jetzt = Instant.now();
+        Instant ende = jetzt.minusSeconds(jetzt.getEpochSecond() % 300);
+        Welt w = gelernteWelt(jetzt);
+        letzteFenster(w, ende, 4.03, 3.93, 4.13, 4.11, 3.86, 0.0);
+        im(w, () -> {
+            dienst.lauf(jetzt);
+            ueberwachung.lauf(jetzt);
+            ueberwachung.lauf(jetzt.plusSeconds(60));
+        });
+
+        // 15 Minuten später liefert er wieder, eine Stunde danach noch immer.
+        for (long nach : new long[] {900, 4800}) {
+            letzteFenster(w, ende.plusSeconds(nach), 4.03, 3.93, 4.13, 4.11, 3.86, 3.99);
+            im(w, () -> {
+                dienst.lauf(jetzt.plusSeconds(nach));
+                ueberwachung.lauf(jetzt.plusSeconds(nach));
+                ueberwachung.lauf(jetzt.plusSeconds(nach + 60));
+            });
+        }
+
+        assertThat(befunde(w)).isEmpty();
+        assertThat(root.queryForList("SELECT zustand FROM alarm WHERE tenant_id = ? AND wertart = "
+                + "'pv.string_auffaellig'", String.class, w.mandant())).containsExactly("erledigt");
+    }
+
+    @Test
+    void tageNachFrostZaehlenAuchFuerHinweiseNicht() {
+        Welt w = welt("CI");
+        LocalDate letzter = LocalDate.parse("2020-08-31");
+        reiheMitSpannung(w, "strom_niedrig", letzter);
+        for (int vor = 0; vor < 4; vor++) {
+            LocalDate d = verschoben(letzter.minusDays(vor), letzter);
+            wetter(w, zeit(d, LocalTime.MIDNIGHT), -1);
+            wetter(w, zeit(d, LocalTime.NOON), -1);
+        }
+
+        im(w, () -> dienst.lauf(Instant.now()));
+
+        assertThat(befunde(w)).isEmpty();
+    }
+
+    /** Befund der Prüfung: ein über Monate toter String darf die Hinweise der anderen nicht abschalten. */
+    @Test
+    void nachLangemAusfallLernenDieAnderenAusDemAmAusfallFestgehaltenen() {
+        Welt w = welt("CI");
+        LocalDate letzter = LocalDate.parse("2020-08-31");
+        reiheMitSpannung(w, "strom_niedrig", letzter);
+        String gleich = "{\"1\":0.2,\"2\":0.2,\"3\":0.2,\"4\":0.2,\"5\":0.2,\"6\":0.2}";
+        // Eingang 6 ist seit 100 Tagen offen: kein Tag ist frei zum Lernen.
+        root.update("INSERT INTO string_befund (tenant_id, site_id, entity_id, eingang, art, seit, bewertet_am, "
+                + "defizit_pct, anteile, strom_anteile, spannung_anteile) VALUES (?, ?, ?, 6, 'offen', ?, now(), 100, "
+                + "?::jsonb, ?::jsonb, ?::jsonb)", w.mandant(), w.site(), w.wr(),
+                Timestamp.from(Instant.now().minus(Duration.ofDays(100))), gleich, gleich, gleich);
+
+        im(w, () -> dienst.lauf(Instant.now()));
+
+        assertThat(befunde(w)).anyMatch(b -> b.startsWith("5 strom "));
     }
 
     @Test
@@ -273,6 +388,31 @@ class StringDienstIT {
                 + "family, edge_source_id) VALUES (?, ?, ?, 'pv-generation', 'Wechselrichter Halle 1', ?, 'wr1') "
                 + "RETURNING id", UUID.class, t, s, box, HUAWEI);
         return new Welt(t, s, box, wr);
+    }
+
+    /** Ein Industriekunde, dessen Eingänge bis gestern gelernt sind; die letzten Minuten fehlen noch. */
+    private Welt gelernteWelt(Instant jetzt) {
+        Welt w = welt("CI");
+        reihe(w, ENDE, null);
+        im(w, () -> dienst.lauf(jetzt));
+        return w;
+    }
+
+    /** Die letzten drei 5-Minuten-Fenster vor {@code ende}. */
+    private void letzteFenster(Welt w, Instant ende, double... ampere) {
+        for (long vor : new long[] {660, 360, 60}) {
+            stroeme(w, ende.minusSeconds(vor), ampere);
+        }
+    }
+
+    private void lage(Welt w, double laenge) {
+        root.update("UPDATE site SET latitude = 0, longitude = ? WHERE id = ?",
+                ((laenge % 360) + 540) % 360 - 180, w.site());
+    }
+
+    private void wetter(Welt w, Instant stunde, double grad) {
+        root.update("INSERT INTO weather_forecast (time, tenant_id, site_id, run_at, temperature_c) "
+                + "VALUES (?, ?, ?, now(), ?)", Timestamp.from(stunde), w.mandant(), w.site(), grad);
     }
 
     /** Die Reihenfolge der sechs Eingänge: die Strings 05 bis 08, 11 und 12 des Sammelkastens. */

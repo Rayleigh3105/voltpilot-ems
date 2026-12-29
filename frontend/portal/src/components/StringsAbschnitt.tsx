@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Icon } from '../../designsystem/components/core/Icon';
 import {
   ampereText,
@@ -23,6 +23,16 @@ import './Strings.css';
 /** Die Eingänge eines Wechselrichters auf seiner Geräteseite: Strom, Spannung, Leistung und darunter die Befunde. */
 export function StringsAbschnitt({ geraet, jetzt }: { geraet: StringGeraet; jetzt: number }) {
   const [verlaufOffen, setVerlaufOffen] = useState(false);
+  const verlaeufe = useRef<HTMLDivElement>(null);
+  // Die Verläufe liegen unter der ganzen Karte, am Telefon wie am Rechner außerhalb der Sicht.
+  useEffect(() => {
+    if (!verlaufOffen) return;
+    verlaeufe.current?.focus({ preventScroll: true });
+    verlaeufe.current?.scrollIntoView?.({
+      block: 'start',
+      behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+    });
+  }, [verlaufOffen]);
   if (geraet.stand !== 'eingaenge') {
     return (
       <p className="vp-str-satz" data-testid="strings-satz">
@@ -98,7 +108,13 @@ export function StringsAbschnitt({ geraet, jetzt }: { geraet: StringGeraet; jetz
         {geraet.lernt && <p className="vp-str-fuss">{lerntSatz(geraet.wort)}</p>}
       </section>
       {verlaufOffen && (
-        <div className={`vp-str-karten${geraet.befunde.length > 1 ? '' : ' is-allein'}`}>
+        <div
+          ref={verlaeufe}
+          className={`vp-str-karten${geraet.befunde.length > 1 ? '' : ' is-allein'}`}
+          role="group"
+          aria-label="Die letzten 7 Tage"
+          tabIndex={-1}
+        >
           {geraet.befunde.map((b) => (
             <Verlauf key={b.eingang} wort={geraet.wort} befund={b} />
           ))}

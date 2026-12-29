@@ -19,15 +19,19 @@ Die Regeln rechnet `StringRegel` (API), geprüft von `StringRegelTest` gegen [`s
   Ist keine bekannt, gilt die höchste gesehene Summe.
 - Kennt die Anlage ihre Lage, steht die Sonne dabei mindestens 10° hoch.
 - Viertelstunden mit geplanter Abregelung zählen nicht.
+- Die 12 Stunden nach Frost (bis 0,5 °C) zählen nicht: auf den Modulen kann Schnee liegen.
+- Fenster am Maximum zählen nicht: ab 97 % der höchsten je gesehenen Summe begrenzt der Wechselrichter selbst.
 - Ein Tag zählt ab 60 Minuten solcher Fenster.
 - Die Spannung eines Tages zählt nur aus Fenstern, in denen alle stromführenden Eingänge Strom führen: eine Leerlaufspannung sagt nichts über die Module.
 
 ## Gelernt
 
-Der übliche Anteil eines Eingangs ist, getrennt für Leistung, Strom und Spannung, der Median seiner Tagesanteile über die letzten 14 gültigen Tage vor dem Bewertungsfenster.
+Der übliche Anteil eines Eingangs ist sein Verhältnis zum Median der anderen am selben Tag, getrennt für Leistung, Strom und Spannung, gelernt über die letzten 14 gültigen Tage vor dem Bewertungsfenster.
+Gerechnet wird abwechselnd ein Tagesfaktor (Median über die Eingänge) und ein Eingangsanteil (Median über die Tage).
+So springt kein Anteil, wenn ein String dazukommt, repariert wird oder einen Tag fehlt.
 Tage mit einem offenen Befund derselben Größe zählen nicht mit.
-Hinweise brauchen mindestens 7 Lerntage.
-Ein Eingang unter 3 % Anteil gilt als unbelegt.
+Hinweise brauchen je Eingang mindestens 7 Lerntage, an denen auch ein anderer Eingang lieferte.
+Ein Eingang unter 3 % der Tagessumme gilt an diesem Tag als unbelegt.
 
 ## Befunde
 
@@ -40,10 +44,11 @@ Ein Eingang unter 3 % Anteil gilt als unbelegt.
 | `strom` | an 3 gültigen Tagen in Folge Stromanteil unter 80 % bei normaler Spannung | ein gültiger Tag ab 90 % | `pv.string_hinweis`, Hinweis |
 | `spannung` | an 3 gültigen Tagen in Folge Spannung mehr als 4 % unter dem gelernten Verhältnis | ein gültiger Tag ab 98 % | `pv.string_hinweis`, Hinweis |
 
-- Ausfälle brauchen genug Sonne, aber nur einen Lerntag; bei Frost (bis 0,5 °C) oder Abregelung öffnet keiner.
+- Ausfälle brauchen genug Sonne, aber nur einen Lerntag; nach Frost, bei Abregelung oder am Maximum öffnet keiner.
 - Ein Ausfall ersetzt einen offenen Hinweis am selben Eingang.
-- Beim Öffnen werden die gelernten Anteile im Befund festgehalten.
+- Beim Öffnen werden die gelernten Anteile von Leistung, Strom und Spannung im Befund festgehalten.
   Ein Hinweis wird gegen die festgehaltene Größe bewertet, solange er offen ist.
+  Hält ein Befund so lange an, dass kein freier Lerntag bleibt, gilt für die übrigen Eingänge das Festgehaltene.
 - Ohne neue Werte bleibt ein Befund offen: eine Lücke ist keine Entwarnung.
 
 ## Wo es erscheint

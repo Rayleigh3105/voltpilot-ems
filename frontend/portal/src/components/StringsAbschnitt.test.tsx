@@ -50,6 +50,7 @@ describe('Strings auf der Geräteseite', () => {
     render(<StringsAbschnitt geraet={geraet()} jetzt={JETZT} />);
     expect(screen.queryByTestId('strings-verlauf')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: '7 Tage' }));
+    expect(screen.getByRole('group', { name: 'Die letzten 7 Tage' })).toHaveFocus();
     expect(screen.getByRole('img', { name: /String 3 in den letzten 7 Tagen: .*Sa ohne Vergleich/ })).toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'String 5 in den letzten 7 Tagen' }))
       .toHaveTextContent('Spannung in Prozent dessen, was nach den anderen üblich wäre');

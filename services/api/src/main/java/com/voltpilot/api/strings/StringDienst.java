@@ -4,6 +4,7 @@ import com.voltpilot.api.anlagencheck.AnlagenCheckRepository;
 import com.voltpilot.api.anlagencheck.SonnenStand;
 import com.voltpilot.api.history.HistoryRange;
 import com.voltpilot.api.modul.ModulSperre;
+import com.voltpilot.api.pvbefund.PvBefundRegel;
 import com.voltpilot.api.pvbefund.PvBefundRepository;
 import com.voltpilot.api.repo.HistoryRepository;
 import com.voltpilot.api.tenant.TenantContext;
@@ -37,6 +38,7 @@ public class StringDienst {
     static final int NACHRECHNEN_TAGE = 30;
     /** So weit zurück dürfen die Lerntage liegen (Winter, Befundtage zählen nicht mit). */
     static final int LERN_SUCHE_TAGE = 60;
+    private static final Duration NACH_FROST = Duration.ofHours(12);
 
     private static final Logger log = LoggerFactory.getLogger(StringDienst.class);
 
@@ -145,20 +147,28 @@ public class StringDienst {
         }
     }
 
-    /** Ein Tag aus den Messwerten bis {@code bis}: nur bei Sonne über 10° und ohne geplante Abregelung. */
+    /**
+     * Ein Tag aus den Messwerten bis {@code bis}: nur bei Sonne über 10°, ohne geplante Abregelung und nicht in den 12
+     * Stunden nach Frost (Schnee auf den Modulen; der Wetterdienst liefert keinen Schnee).
+     */
     StringRegel.Tag tag(StringRepository.Komponente k, StringRepository.Lage lage, LocalDate d, Instant bis,
             Double nennKw, double bezugMaxKw) {
         Instant von = beginn(d);
         Set<Instant> abgeregelt = history.curtailSlots(k.siteId(), von, bis).stream().map(HistoryRepository.ValueSlot::slot)
                 .collect(java.util.stream.Collectors.toSet());
+        List<Instant> frost = wetter.frostStunden(k.siteId(), von.minus(NACH_FROST), bis);
         List<StringRegel.Fenster> fenster = new ArrayList<>();
         for (StringWerte.Leistung l : werte.leistungen(k, von, bis, FENSTER_MIN)) {
             Instant viertel = l.beginn().minusSeconds(l.beginn().getEpochSecond() % 900);
-            if (sonneHoch(lage, l.beginn()) && !abgeregelt.contains(viertel)) {
+            if (sonneHoch(lage, l.beginn()) && !abgeregelt.contains(viertel) && !nachFrost(frost, l.beginn())) {
                 fenster.add(l.fenster());
             }
         }
         return StringRegel.tag(d, fenster, nennKw, bezugMaxKw, FENSTER_MIN);
+    }
+
+    private static boolean nachFrost(List<Instant> frost, Instant t) {
+        return frost.stream().anyMatch(f -> !f.isAfter(t) && f.isAfter(t.minus(NACH_FROST)));
     }
 
     private static boolean sonneHoch(StringRepository.Lage lage, Instant t) {
@@ -213,13 +223,14 @@ public class StringDienst {
                 .findFirst().orElse(a);
     }
 
-    /** Wie {@link #anteile}, für Strom und Spannung; die Rückfallebene ist die {@code basis} eines Befunds der Art. */
+    /** Wie {@link #anteile}, für Strom und Spannung; die Rückfallebene ist, was ein offener Befund festgehalten hat. */
     private static Map<Integer, Double> basis(List<StringRegel.Tag> lern,
             Function<StringRegel.Tag, Map<Integer, Double>> groesse, int mindestTage,
-            List<StringRepository.Befund> befunde, String art) {
+            List<StringRepository.Befund> befunde,
+            Function<StringRepository.Befund, Map<Integer, Double>> festgehalten) {
         Map<Integer, Double> a = StringRegel.anteile(lern, groesse, mindestTage);
-        return !a.isEmpty() ? a : befunde.stream().filter(b -> b.behobenAm() == null && art.equals(b.art()))
-                .map(StringRepository.Befund::basis).findFirst().orElse(a);
+        return !a.isEmpty() ? a : befunde.stream().filter(b -> b.behobenAm() == null).map(festgehalten)
+                .filter(x -> x != null && !x.isEmpty()).findFirst().orElse(a);
     }
 
     private void hinweise(UUID mandant, StringRepository.Komponente k, List<StringRegel.Tag> tage,
@@ -237,7 +248,7 @@ public class StringDienst {
             boolean strom = StringRegel.STROM.equals(b.art());
             Double v = StringRegel
                     .verhaeltnisse(StringRegel.ohne(strom ? letzter.strom() : letzter.spannung(), ausgefallen),
-                            b.basis())
+                            strom ? b.stromAnteile() : b.spannungAnteile())
                     .get(b.eingang());
             if (v == null) {
                 continue;
@@ -253,26 +264,27 @@ public class StringDienst {
         }
         LocalDate ab = gueltig.get(gueltig.size() - StringRegel.SCHWACH_TAGE).datum();
         Map<Integer, Double> strom = basis(lerntage(tage, befunde, ab, STROM_ARTEN), StringRegel.Tag::strom,
-                StringRegel.LERN_MIN_TAGE, befunde, StringRegel.STROM);
+                StringRegel.LERN_MIN_TAGE, befunde, StringRepository.Befund::stromAnteile);
         Map<Integer, Double> spannung = basis(lerntage(tage, befunde, ab, SPANNUNG_ARTEN), StringRegel.Tag::spannung,
-                StringRegel.LERN_MIN_TAGE, befunde, StringRegel.SPANNUNG);
+                StringRegel.LERN_MIN_TAGE, befunde, StringRepository.Befund::spannungAnteile);
         Map<Integer, Double> anteile = anteile(lerntage(tage, befunde, ab, STROM_ARTEN), StringRegel.LERN_MIN_TAGE,
                 befunde);
         StringRegel.stromNiedrig(gueltig, strom, spannung, ausgefallen)
                 .forEach((eingang, s) -> oeffnenHinweis(mandant, k, befunde, eingang, StringRegel.STROM, s, anteile,
-                        strom, jetzt));
+                        strom, spannung, jetzt));
         StringRegel.spannungNiedrig(gueltig, spannung, ausgefallen)
                 .forEach((eingang, s) -> oeffnenHinweis(mandant, k, befunde, eingang, StringRegel.SPANNUNG, s, anteile,
-                        spannung, jetzt));
+                        strom, spannung, jetzt));
     }
 
     private void oeffnenHinweis(UUID mandant, StringRepository.Komponente k, List<StringRepository.Befund> befunde,
-            int eingang, String art, StringRegel.Schwach s, Map<Integer, Double> anteile, Map<Integer, Double> basis,
-            Instant jetzt) {
+            int eingang, String art, StringRegel.Schwach s, Map<Integer, Double> anteile, Map<Integer, Double> strom,
+            Map<Integer, Double> spannung, Instant jetzt) {
         if (anteile.isEmpty() || befunde.stream().anyMatch(b -> b.eingang() == eingang && b.behobenAm() == null)) {
             return;
         }
-        repo.oeffnen(mandant, k, eingang, art, beginn(s.seit()), jetzt, prozent(s.defizit()), anteile, basis);
+        repo.oeffnen(mandant, k, eingang, art, beginn(s.seit()), jetzt, prozent(s.defizit()), anteile, strom,
+                spannung);
     }
 
     private void ausfaelle(UUID mandant, StringRepository.Komponente k, List<StringRegel.Tag> tage,
@@ -297,14 +309,21 @@ public class StringDienst {
         }
         // Sofort: ein Tag Vorlauf genügt, um zu wissen, dass am Eingang Module hängen.
         Map<Integer, Double> anteile = anteile(lerntage(tage, befunde, heute.plusDays(1), STROM_ARTEN), 1, befunde);
-        if (anteile.isEmpty() || abgeregelt(k, ende) || frost(k, jetzt)) {
+        double hoechste = bezug(tage);
+        if (anteile.isEmpty() || abgeregelt(k, ende) || frost(k, jetzt)
+                || fenster.stream().anyMatch(f -> StringRegel.amMaximum(f.kw(), hoechste))) {
             return;
         }
+        // Am Ausfall festgehalten: hält er so lange an, dass kein freier Lerntag bleibt, lernen die anderen daraus.
+        Map<Integer, Double> strom = basis(lerntage(tage, befunde, heute.plusDays(1), STROM_ARTEN),
+                StringRegel.Tag::strom, 1, befunde, StringRepository.Befund::stromAnteile);
+        Map<Integer, Double> spannung = basis(lerntage(tage, befunde, heute.plusDays(1), SPANNUNG_ARTEN),
+                StringRegel.Tag::spannung, 1, befunde, StringRepository.Befund::spannungAnteile);
         StringRegel.sofort(fenster, anteile, ausgefallen(befunde), bezug).forEach((eingang, art) -> {
             // Ein Ausfall ersetzt den Hinweis am selben Eingang.
             befunde.stream().filter(b -> b.eingang() == eingang && b.behobenAm() == null).findFirst()
                     .ifPresent(b -> repo.schliessen(b.id(), jetzt));
-            repo.oeffnen(mandant, k, eingang, art, l.get(0).beginn(), jetzt, 100, anteile, null);
+            repo.oeffnen(mandant, k, eingang, art, l.get(0).beginn(), jetzt, 100, anteile, strom, spannung);
         });
     }
 
@@ -314,7 +333,7 @@ public class StringDienst {
 
     private boolean frost(StringRepository.Komponente k, Instant jetzt) {
         Double t = wetter.wetter(k.siteId(), jetzt).minTemperaturC();
-        return t != null && t <= 0.5;
+        return t != null && t <= PvBefundRegel.SCHNEE_BIS_GRAD_C;
     }
 
     static double prozent(double anteil) {

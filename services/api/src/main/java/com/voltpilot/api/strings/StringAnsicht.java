@@ -124,7 +124,11 @@ public class StringAnsicht {
         if (werte == null) {
             return null;
         }
-        return StringRegel.verhaeltnisse(werte, StringRegel.ausfall(b.art()) ? b.anteile() : b.basis())
-                .get(b.eingang());
+        Map<Integer, Double> gelernt = switch (b.art()) {
+            case StringRegel.STROM -> b.stromAnteile();
+            case StringRegel.SPANNUNG -> b.spannungAnteile();
+            default -> b.anteile();
+        };
+        return gelernt == null ? null : StringRegel.verhaeltnisse(werte, gelernt).get(b.eingang());
     }
 }

@@ -1,5 +1,6 @@
 package com.voltpilot.api.strings;
 
+import com.voltpilot.api.pvbefund.PvBefundRegel;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -20,7 +21,10 @@ import java.util.function.Function;
  */
 public final class StringRegel {
 
-    /** Genug Sonne: die Summe aller Eingänge erreicht diesen Teil der höchsten Summe des Lernzeitraums. */
+    /**
+     * Genug Sonne: die Summe aller Eingänge erreicht diesen Teil der Nennleistung; ohne bekannte Nennleistung der
+     * höchsten gesehenen Summe.
+     */
     public static final double SONNE_ANTEIL = 0.2;
     public static final double SONNE_MIN_KW = 0.5;
     /** Ein Tag zählt erst mit so viel Zeit bei genug Sonne. */
@@ -46,6 +50,8 @@ public final class StringRegel {
     public static final double KURZ_UNTER = 0.1;
     public static final double ERWARTET_MIN_KW = 0.1;
     public static final double LEBT_AB = 0.2;
+    /** So oft werden Tagesfaktor und Eingangsanteil gegeneinander nachgerechnet, bis beide stehen. */
+    private static final int ANTEIL_RUNDEN = 20;
 
     private StringRegel() {
     }
@@ -81,7 +87,8 @@ public final class StringRegel {
     /**
      * Ein Tag aus seinen Fenstern. Ein Fenster zählt nur, wenn jeder an diesem Tag gemeldete Eingang darin eine
      * Leistung hat und die Summe für {@link #SONNE_ANTEIL} der Nennleistung reicht; ohne bekannte Nennleistung
-     * ({@code nennKw == null}) gilt die höchste gesehene Summe. Die Spannung zählt nur, wo alle Eingänge Strom führen:
+     * ({@code nennKw == null}) gilt die höchste gesehene Summe. Fenster am {@link #amMaximum Maximum} zählen nicht. Die
+     * Spannung zählt nur, wo alle Eingänge Strom führen:
      * eine Leerlaufspannung sagt nichts über die Module. Ein Eingang ohne Strom in mindestens der Hälfte der Fenster
      * bleibt aus dem Spannungsvergleich.
      */
@@ -97,9 +104,11 @@ public final class StringRegel {
                 max = Math.max(max, summe(f.kw()));
             }
         }
-        double schwelle = sonneAb(nennKw != null ? nennKw : Math.max(bezugMaxKw, max));
+        double hoechste = Math.max(bezugMaxKw, max);
+        double schwelle = sonneAb(nennKw != null ? nennKw : hoechste);
         List<Fenster> sonnig = fenster.stream()
-                .filter(f -> !f.kw().isEmpty() && f.kw().keySet().containsAll(eingaenge) && summe(f.kw()) >= schwelle)
+                .filter(f -> !f.kw().isEmpty() && f.kw().keySet().containsAll(eingaenge) && summe(f.kw()) >= schwelle
+                        && !amMaximum(f.kw(), hoechste))
                 .toList();
         if (sonnig.size() * fensterMinuten < TAG_MIN_MINUTEN) {
             return new Tag(datum, Map.of(), Map.of(), Map.of(), 0, max);
@@ -131,37 +140,71 @@ public final class StringRegel {
     }
 
     /**
-     * Der übliche Anteil je belegtem Eingang: der Median der Tagesanteile. Leer, solange weniger als
-     * {@code mindestTage} Tage vorliegen.
+     * Nahe an der höchsten je gesehenen Summe begrenzt der Wechselrichter selbst; dann verschieben sich Strom und
+     * Spannung der Eingänge ungleich.
+     */
+    public static boolean amMaximum(Map<Integer, Double> kw, double hoechsteKw) {
+        return hoechsteKw > 0 && summe(kw) >= PvBefundRegel.MAXIMUM_ANTEIL * hoechsteKw;
+    }
+
+    /**
+     * Der übliche Anteil je belegtem Eingang, gelernt am Verhältnis zum Median der anderen am selben Tag. Ein Eingang
+     * ohne {@code mindestTage} solcher Tage fehlt.
      */
     public static Map<Integer, Double> anteile(List<Tag> lern, int mindestTage) {
         return anteile(lern, Tag::energie, mindestTage);
     }
 
-    /** Wie {@link #anteile(List, int)}, für Strom oder Spannung. */
+    /**
+     * Wie {@link #anteile(List, int)}, für Strom oder Spannung. Ein Anteil an der Tagessumme ginge nicht: er springt,
+     * sobald ein Eingang dazukommt oder wegfällt. Deshalb wechseln sich Tagesfaktor (Median über die Eingänge) und
+     * Eingangsanteil (Median über die Tage) ab; das hängt nicht davon ab, welche Eingänge an welchem Tag liefen.
+     */
     public static Map<Integer, Double> anteile(List<Tag> lern, Function<Tag, Map<Integer, Double>> groesse,
             int mindestTage) {
-        List<Tag> gueltig = lern.stream()
-                .filter(t -> t.gueltig() && groesse.apply(t) != null && !groesse.apply(t).isEmpty()).toList();
-        Map<Integer, Double> out = new TreeMap<>();
-        if (gueltig.size() < Math.max(1, mindestTage)) {
-            return out;
-        }
-        Map<Integer, List<Double>> je = new TreeMap<>();
-        for (Tag t : gueltig) {
-            double s = summe(groesse.apply(t));
-            if (s <= 0) {
+        List<Map<Integer, Double>> tage = new ArrayList<>();
+        Map<Integer, Integer> anzahl = new TreeMap<>();
+        for (Tag t : lern) {
+            Map<Integer, Double> werte = t.gueltig() ? groesse.apply(t) : null;
+            if (werte == null) {
                 continue;
             }
-            groesse.apply(t).forEach((e, kwh) -> je.computeIfAbsent(e, k -> new ArrayList<>()).add(kwh / s));
-        }
-        je.forEach((e, l) -> {
-            double m = median(l);
-            if (m >= BELEGT_AB) {
-                out.put(e, m);
+            double s = summe(werte);
+            Map<Integer, Double> belegt = new TreeMap<>();
+            werte.forEach((e, w) -> {
+                if (w > 0 && w >= BELEGT_AB * s) {
+                    belegt.put(e, w);
+                }
+            });
+            // Ein Eingang allein sagt nichts über sein Verhältnis zu den anderen.
+            if (belegt.size() < 2) {
+                continue;
             }
-        });
-        return out;
+            tage.add(belegt);
+            belegt.keySet().forEach(e -> anzahl.merge(e, 1, Integer::sum));
+        }
+        Map<Integer, Double> je = new TreeMap<>();
+        anzahl.keySet().forEach(e -> je.put(e, 1.0));
+        for (int runde = 0; runde < ANTEIL_RUNDEN; runde++) {
+            List<Double> faktoren = tage.stream()
+                    .map(t -> median(t.entrySet().stream().map(x -> x.getValue() / je.get(x.getKey())).toList()))
+                    .toList();
+            for (var x : je.entrySet()) {
+                List<Double> l = new ArrayList<>();
+                for (int i = 0; i < tage.size(); i++) {
+                    Double w = tage.get(i).get(x.getKey());
+                    if (w != null) {
+                        l.add(w / faktoren.get(i));
+                    }
+                }
+                x.setValue(median(l));
+            }
+        }
+        je.keySet().removeIf(e -> anzahl.get(e) < Math.max(1, mindestTage));
+        double s = summe(je);
+        je.replaceAll((e, a) -> a / s);
+        je.values().removeIf(a -> a < BELEGT_AB);
+        return je;
     }
 
     /**

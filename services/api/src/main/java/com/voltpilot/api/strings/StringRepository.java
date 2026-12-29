@@ -167,10 +167,11 @@ public class StringRepository {
 
     public record Befund(UUID id, UUID siteId, UUID entityId, int eingang, String art, Instant seit,
             Instant behobenAm, Instant bewertetAm, double defizitProzent, Map<Integer, Double> anteile,
-            Map<Integer, Double> basis) {}
+            Map<Integer, Double> stromAnteile, Map<Integer, Double> spannungAnteile) {}
 
     private static final String BEFUND = "SELECT id, site_id, entity_id, eingang, art, seit, behoben_am, "
-            + "bewertet_am, defizit_pct, anteile::text AS anteile, basis::text AS basis FROM string_befund ";
+            + "bewertet_am, defizit_pct, anteile::text AS anteile, "
+            + "strom_anteile::text AS strom_anteile, spannung_anteile::text AS spannung_anteile FROM string_befund ";
 
     private static Befund befund(ResultSet rs, int i) throws SQLException {
         Timestamp behoben = rs.getTimestamp("behoben_am");
@@ -178,7 +179,8 @@ public class StringRepository {
                 rs.getObject("entity_id", UUID.class), rs.getInt("eingang"), rs.getString("art"),
                 rs.getTimestamp("seit").toInstant(), behoben == null ? null : behoben.toInstant(),
                 rs.getTimestamp("bewertet_am").toInstant(), rs.getBigDecimal("defizit_pct").doubleValue(),
-                karte(rs.getString("anteile")), karte(rs.getString("basis")));
+                karte(rs.getString("anteile")), karte(rs.getString("strom_anteile")),
+                karte(rs.getString("spannung_anteile")));
     }
 
     /** Alle Befunde einer Komponente seit {@code ab}, auch behobene (ihre Tage lernen nicht mit). */
@@ -193,12 +195,14 @@ public class StringRepository {
     }
 
     public void oeffnen(UUID tenantId, Komponente k, int eingang, String art, Instant seit, Instant jetzt,
-            double defizitProzent, Map<Integer, Double> anteile, Map<Integer, Double> basis) {
+            double defizitProzent, Map<Integer, Double> anteile, Map<Integer, Double> strom,
+            Map<Integer, Double> spannung) {
         jdbc.update("INSERT INTO string_befund (tenant_id, site_id, entity_id, eingang, art, seit, bewertet_am, "
-                + "defizit_pct, anteile, basis) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?::jsonb) "
+                + "defizit_pct, anteile, strom_anteile, spannung_anteile) "
+                + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?::jsonb, ?::jsonb) "
                 + "ON CONFLICT (entity_id, eingang) WHERE zustand = 'offen' DO NOTHING",
                 tenantId, k.siteId(), k.entityId(), eingang, art, Timestamp.from(seit), Timestamp.from(jetzt),
-                defizitProzent, json(anteile), basis == null ? null : json(basis));
+                defizitProzent, json(anteile), json(strom), json(spannung));
     }
 
     public void bestaetigen(UUID id, Instant jetzt, double defizitProzent) {

@@ -6,6 +6,8 @@
   margin-bottom: 12px;
 }
 .vp-str-karten {
+  /* Beim Hinscrollen bleibt der Anfang unter dem stehenden Seitenkopf sichtbar. */
+  scroll-margin-top: 96px;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   align-items: stretch;

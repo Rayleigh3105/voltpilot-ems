@@ -284,4 +284,37 @@ class StringRegelTest {
                 .containsExactly(entry("2021-03-05", List.of("spannung 7 2021-03-03")));
         assertThat(ersterAusfall(gekuerzt, nenn)).containsOnlyKeys(7);
     }
+
+    /** Befund der Prüfung: ein zweiter String, der erst später Strom führt, darf den ersten nicht „weniger“ machen. */
+    @Test
+    void einDazugekommenerStringMachtDenAltenNichtAuffaellig() {
+        // Die gemessenen Eingänge 1 und 2; die ersten 13 Sonnentage hängt an Eingang 2 noch nichts.
+        List<Reihe> reihen = new ArrayList<>();
+        for (Reihe r : reihenMitSpannung("spannung_niedrig", Map.of())) {
+            boolean davor = reihen.size() < 13;
+            Map<String, StringRegel.Fenster> fenster = new LinkedHashMap<>();
+            r.fenster().forEach((uhr, f) -> {
+                Map<Integer, Double> kw = new TreeMap<>(f.kw());
+                Map<Integer, Double> u = new TreeMap<>(f.u());
+                Map<Integer, Double> i = new TreeMap<>(f.i());
+                List.of(kw, u, i).forEach(m -> {
+                    m.keySet().retainAll(Set.of(1, 2));
+                    if (davor && m.containsKey(2)) {
+                        m.put(2, 0.0);
+                    }
+                });
+                fenster.put(uhr, new StringRegel.Fenster(kw, u, i));
+            });
+            reihen.add(new Reihe(r.datum(), fenster));
+        }
+        double nenn = nennKw("spannung_niedrig") / 3;
+        List<StringRegel.Tag> tage = tage(reihen, nenn);
+        assertThat(tage.subList(13, 20)).allMatch(StringRegel.Tag::gueltig);
+
+        // Sechs gemeinsame Tage reichen nicht, ab dem siebten ist das Verhältnis der beiden gelernt.
+        assertThat(spannungGelernt(tage.subList(0, 19))).isEmpty();
+        Map<Integer, Double> anteile = spannungGelernt(tage.subList(0, 20));
+        assertThat(anteile.get(2) / anteile.get(1)).isCloseTo(1.0, org.assertj.core.data.Offset.offset(0.04));
+        assertThat(hinweise(reihen, nenn)).isEmpty();
+    }
 }

@@ -100,6 +100,16 @@ public class PvBefundRepository {
         return new Wetter(ghi.isEmpty() ? null : ghi.get(0), temp.isEmpty() ? null : temp.get(0));
     }
 
+    /** Die Stunden mit Frost ({@link PvBefundRegel#SCHNEE_BIS_GRAD_C}), je Stunde nach dem jüngsten Lauf. */
+    public List<Instant> frostStunden(UUID siteId, Instant von, Instant bis) {
+        return jdbc.query("SELECT x.time FROM (SELECT DISTINCT ON (w.time) w.time, w.temperature_c "
+                + "FROM weather_forecast w JOIN site s ON s.id = w.site_id "
+                + "WHERE w.site_id = ? AND w.time > ? AND w.time <= ? AND w.temperature_c IS NOT NULL "
+                + "ORDER BY w.time, w.run_at DESC) x WHERE x.temperature_c <= ?",
+                (rs, i) -> rs.getTimestamp("time").toInstant(), siteId, Timestamp.from(von), Timestamp.from(bis),
+                PvBefundRegel.SCHNEE_BIS_GRAD_C);
+    }
+
     /** Die Referenz der Box, wenn die Anlage genau eine eingebaute hat - sonst {@code null}. */
     public String einzigeBoxRef(UUID siteId) {
         List<String> refs = jdbc.queryForList("SELECT external_ref FROM device WHERE site_id = ? "
