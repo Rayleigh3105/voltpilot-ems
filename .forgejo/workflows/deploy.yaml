@@ -31,7 +31,9 @@ jobs:
     runs-on: ubuntu-latest-mo
     # Hard ceiling so a wedged suite can never block the single runner for
     # hours (job 2587 sat >2.5 h on a livelocked test before this existed).
-    timeout-minutes: 45
+    # The api gate runs about 90 minutes of classes (tools/tests/api-gate.sh),
+    # so its entry carries a higher ceiling below the runner's 3-hour cap.
+    timeout-minutes: ${{ matrix.timeout-minutes || 45 }}
 
     strategy:
       fail-fast: true
@@ -40,6 +42,7 @@ jobs:
           - name: api
             type: jvm
             path: services/api
+            timeout-minutes: 170
           - name: ingest
             type: jvm
             path: services/ingest
@@ -106,9 +109,15 @@ jobs:
           cache: maven
 
       - name: Maven test
-        if: matrix.type == 'jvm'
+        if: matrix.type == 'jvm' && matrix.name != 'api'
         working-directory: ${{ matrix.path }}
         run: ./mvnw -B test
+
+      # Die api-Tests vor einem Release: Auswahl in tools/tests/api-gate.sh.
+      # Der Rest der api-Suite laeuft nachts (nightly-tests.yaml).
+      - name: Maven test (api gate)
+        if: matrix.name == 'api'
+        run: bash tools/tests/api-gate.sh
 
       # ---- Python services -------------------------------------------------
       - name: Set up Python
