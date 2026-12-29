@@ -1,13 +1,17 @@
 package layer1
 
 import (
+	"context"
 	"encoding/json"
 	"math"
+	"net"
 	"strings"
 	"testing"
 	"time"
 
+	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/localbus"
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/measurements"
+	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/messwerte"
 )
 
 // Messeingänge (MPP-Tracker): Spannung, Strom und Leistung je Eingang kommen über den Messweg der
@@ -15,24 +19,48 @@ import (
 // dem Kern, den Edge Light und Edge Industrie gemeinsam tragen; die Docker-Box hat denselben Leseweg
 // in Node-RED und beweist ihn mit den gemeinsamen Vektoren (measurement-driver-vectors.json).
 
-// proben sammelt die Messwerte je Punktschlüssel, bis `n` verschiedene da sind oder die Frist abläuft.
-func (l *busLog) proben(n int, frist time.Duration) map[string]map[string]any {
+// gelesen sind die Messwerte, die bis jetzt auf dem Bus stehen, je Punktschlüssel.
+func (l *busLog) gelesen() map[string]map[string]any {
+	l.mu.Lock()
+	defer l.mu.Unlock()
 	got := map[string]map[string]any{}
-	deadline := time.Now().Add(frist)
-	for len(got) < n && time.Now().Before(deadline) {
-		l.mu.Lock()
-		for _, raw := range l.msgs[measurements.LocalSamplesTopic] {
-			var b batch
-			_ = json.Unmarshal(raw, &b)
-			for _, s := range b.Samples {
-				got[s["point_key"].(string)] = s
-			}
+	for _, raw := range l.msgs[measurements.LocalSamplesTopic] {
+		var b batch
+		_ = json.Unmarshal(raw, &b)
+		for _, s := range b.Samples {
+			got[s["point_key"].(string)] = s
 		}
-		l.mu.Unlock()
-		time.Sleep(20 * time.Millisecond)
 	}
 	return got
 }
+
+// proben sammelt die Messwerte je Punktschlüssel, bis `n` verschiedene da sind oder die Frist abläuft.
+func (l *busLog) proben(n int, frist time.Duration) map[string]map[string]any {
+	deadline := time.Now().Add(frist)
+	for {
+		got := l.gelesen()
+		if len(got) >= n || !time.Now().Before(deadline) {
+			return got
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+}
+
+// ohneFrist verbindet ohne Zeitgrenze. Die Frist des Messwegs (3 s je Anfrage) erkennt ein stummes
+// Gerät; der Simulator antwortet immer, und ein ausgelasteter Rechner soll nicht als stumm gelten.
+type ohneFrist struct{}
+
+func (ohneFrist) DialContext(_ context.Context, network, addr string) (net.Conn, error) {
+	c, err := net.Dial(network, addr)
+	if err != nil {
+		return nil, err
+	}
+	return fristlos{c}, nil
+}
+
+type fristlos struct{ net.Conn }
+
+func (fristlos) SetDeadline(time.Time) error { return nil }
 
 func nahe(a any, want float64) bool {
 	f, ok := a.(float64)
@@ -90,17 +118,33 @@ func TestHuaweiStringsReachTheMeasurementPathAfterTheConnectPause(t *testing.T) 
 }
 
 // Ein Block, den das Gerät mit einer Ausnahme beantwortet, liefert keinen Wert: unbekannt, nie 0.
+// Der Test stößt den einen Lesedurchgang selbst an, statt eine Zeit lang auf den Takt zu warten: Was
+// danach nicht auf dem Bus steht, wurde nicht gemeldet, wie langsam der Rechner auch ist.
 func TestHuaweiStringsWithoutAnswerAreUnknownNeverZero(t *testing.T) {
 	sim := startHuaweiSim(t, huaweiStrings())
 	sim.refuse[32016] = true
-	r := newRig(t, Options{Poll: time.Hour, FirstPoll: time.Hour, HuaweiConnectPause: -1})
-	l := r.listen(measurements.LocalStatusTopic, measurements.LocalSamplesTopic)
-	r.selectHuawei(sim, nil)
-	r.messplan(8,
+	l := &busLog{msgs: map[string][][]byte{}}
+	rt := New(l, Options{HuaweiConnectPause: -1, LaneWait: time.Hour, Dialer: ohneFrist{}})
+	// Stehende Uhr für das Anfragebudget: Sonst zählt eine langsame Antwort als belegte Buszeit, und
+	// der zweite Block wird gar nicht erst gefragt.
+	rt.mw.lz = messwerte.NeueLaufzeit(messwerteIO{rt}, nil, func() int64 { return 0 })
+	host, port := sim.addr()
+	auswahl, _ := json.Marshal(huaweiSel(host, port, nil))
+	rt.onInverterConfig(localbus.TopicInverterConfig, auswahl)
+	rt.onMessplan(measurements.LocalConfigTopic, messplanDoc(8,
 		map[string]any{"point_key": "huawei_sun2000_luna.pv-string-count", "cadence_s": 3600},
 		map[string]any{"point_key": "huawei_sun2000_luna.pv1-voltage", "cadence_s": 60},
-	)
-	got := l.proben(2, 2*time.Second)
+	))
+	rt.messwerteAnwenden(t.Context())
+	rt.mw.lz.Tick(t.Context())
+
+	sim.mu.Lock()
+	anfragen := len(sim.units)
+	sim.mu.Unlock()
+	if anfragen != 2 {
+		t.Fatalf("%d Anfragen am Gerät, erwartet 2: die Zahl der Strings und der abgewiesene Block", anfragen)
+	}
+	got := l.gelesen()
 	if s := got["huawei_sun2000_luna.pv1-voltage"]; s != nil {
 		t.Fatalf("Spannung trotz abgewiesenem Block: %v", s)
 	}

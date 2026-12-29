@@ -62,12 +62,27 @@ func (l *busLog) count(topic string) int {
 	return len(l.msgs[topic])
 }
 
-// messplan publishes a plan for the box's catalog version.
-func (r *rig) messplan(revision int64, selections ...map[string]any) {
-	r.t.Helper()
+// Subscribe and Publish make a busLog the Bus of a Runtime that a test drives
+// itself: it keeps what Layer 1 publishes and delivers nothing.
+func (l *busLog) Subscribe(string, func(string, []byte)) error { return nil }
+
+func (l *busLog) Publish(topic string, payload []byte, _ bool) error {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.msgs[topic] = append(l.msgs[topic], append([]byte(nil), payload...))
+	return nil
+}
+
+// messplanDoc is a plan for the box's catalog version.
+func messplanDoc(revision int64, selections ...map[string]any) []byte {
 	raw, _ := json.Marshal(map[string]any{"schema_version": "2.0", "revision": revision,
 		"catalog_version": messwerte.KatalogVersion(), "selections": selections})
-	if err := r.bus.Publish(measurements.LocalConfigTopic, raw, true); err != nil {
+	return raw
+}
+
+func (r *rig) messplan(revision int64, selections ...map[string]any) {
+	r.t.Helper()
+	if err := r.bus.Publish(measurements.LocalConfigTopic, messplanDoc(revision, selections...), true); err != nil {
 		r.t.Fatal(err)
 	}
 }

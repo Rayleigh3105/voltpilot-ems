@@ -7,7 +7,34 @@ const cfg=(selections)=>({revision:3,catalog_version:catalogDocument.catalog_ver
 test('all complete driver families are packaged',()=>{const f=new Set(catalogDocument.points.map(p=>p.family));for(const x of ['string','hybrid_1p','hybrid_3p','micro','fronius_solar_api','kaco_http','kaco_http_hybrid','kostal_plenticore','sunspec.model_160','goe.api_v2','shelly.gen1','shelly.gen2plus','ocpp.1_6','wago.pm494','wago.pm495','voltpilot.erzeuger_registerbild_v1'])assert.ok(f.has(x));assert.equal(catalogDocument.points.length,2526)});
 test('contiguous Deye points share one request',()=>{const p=buildPlan(cfg([{point_key:'deye.hybrid_1p.battery.battery-temperature',cadence_s:60},{point_key:'deye.hybrid_1p.battery.battery-voltage',cadence_s:60},{point_key:'deye.hybrid_1p.battery.battery',cadence_s:60}]));assert.equal(p.applied,true);assert.equal(p.blocks.length,1);assert.equal(p.blocks[0].start,182);assert.equal(p.blocks[0].count,3);assert.equal(p.metrics.requestsPerMinute,1)});
 test('D5 sample request and duty budgets hard-reject atomically',()=>{const many=catalogDocument.points.filter(p=>p.address&&p.source_kind==='modbus_holding'&&p.min_cadence_s<=5).slice(0,80).map(p=>({point_key:p.point_key,cadence_s:5}));const p=buildPlan(cfg(many));assert.equal(p.applied,false);assert.equal(p.accepted.length,0);assert.ok(p.rejected.some(r=>r.reason.startsWith('budget_')))});
-test('full concrete catalog load stays bounded and fails closed on D5', { timeout: 2000 },()=>{const selections=catalogDocument.points.filter(p=>!p.point_key.includes('*')).map(p=>({point_key:p.point_key,cadence_s:Math.max(60,p.min_cadence_s||1)}));const started=Date.now();const p=buildPlan(cfg(selections),{discovery:{models:{}}});assert.equal(p.applied,false);assert.ok(p.rejected.some(r=>r.reason.startsWith('budget_')));assert.ok(Date.now()-started<1500)});
+/**
+ * Runs fn and counts how often it reads a field of a catalog point. The count is the same on an idle
+ * and on a starved machine. Passing the limit ends fn, so an endless loop over the points fails too.
+ */
+function countCatalogReads(limit,fn){
+  const points=catalogDocument.points;const fields=points.map((point)=>Object.getOwnPropertyDescriptors(point));
+  let reads=0;
+  for(const point of points) for(const [key,value] of Object.entries(point)){
+    Object.defineProperty(point,key,{configurable:true,enumerable:true,get(){
+      if(++reads>limit) throw new Error(`more than ${limit} reads of the catalog`);
+      return value;
+    }});
+  }
+  try{const result=fn();return {result,reads};}
+  finally{points.forEach((point,i)=>Object.defineProperties(point,fields[i]));}
+}
+test('full concrete catalog load stays bounded and fails closed on D5',()=>{
+  const selections=catalogDocument.points.filter(p=>!p.point_key.includes('*'))
+    .map(p=>({point_key:p.point_key,cadence_s:Math.max(60,p.min_cadence_s||1)}));
+  // Half a pass over the catalog per selected point. The plan needs about a quarter, for the points
+  // that look up a decoder prerequisite; searching the catalog for every point, or comparing every
+  // point with every other, goes over.
+  const limit=selections.length*catalogDocument.points.length/2;
+  const {result:p,reads}=countCatalogReads(limit,()=>buildPlan(cfg(selections),{discovery:{models:{}}}));
+  assert.ok(reads>=selections.length,`only ${reads} reads: the planner no longer reads the counted points`);
+  assert.equal(p.applied,false);
+  assert.ok(p.rejected.some(r=>r.reason.startsWith('budget_')));
+});
 test('D5 soft warning does not reject an otherwise safe grouped plan',()=>{const points=catalogDocument.points.filter(p=>p.address&&p.min_cadence_s<=60&&(p.family==='hybrid_3p'||p.family==='hybrid_1p')).slice(0,121);const p=buildPlan(cfg(points.map(p=>({point_key:p.point_key,cadence_s:60}))));assert.equal(p.applied,true);assert.equal(p.metrics.samplesPerMinute,121);assert.equal(p.metrics.warning,'budget_warning_samples')});
 test('control queue always precedes poll work',()=>{const s=new Scheduler();s.enqueuePoll('poll');s.enqueueControl('control');assert.equal(s.next(),'control');assert.equal(s.next(),'poll')});
 test('SunSpec 160 modules use discovered base and live N',()=>{const d={models:{160:{base:41000,moduleCount:2}}};const p=resolvePoint('sunspec.model_160.module[1].dcw',d);assert.equal(p.address.offset_words,41);assert.equal(resolvePoint('sunspec.model_160.module[2].dcw',d),null)});
