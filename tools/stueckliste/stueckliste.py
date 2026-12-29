@@ -97,7 +97,7 @@ def openwrt_abbild(fassung, abruf, cpes):
     manifest = abruf(basis + name)
     summen = abruf(basis + "sha256sums").decode()
     soll = next((z.split()[0] for z in summen.splitlines() if z.endswith(name)), None)
-    if soll and soll != hashlib.sha256(manifest).hexdigest():
+    if soll != hashlib.sha256(manifest).hexdigest():
         raise SystemExit(f"{name}: Pruefsumme passt nicht zu {basis}sha256sums")
     teile = [teil("openwrt", fassung, f"pkg:generic/openwrt@{fassung}", "openwrt-abbild", typ="operating-system")]
     for zeile in manifest.decode().splitlines():
