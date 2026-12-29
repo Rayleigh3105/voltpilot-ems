@@ -111,6 +111,10 @@ class RechtRoutenArchitekturTest {
                 + "Kundenbereich kommen aus dem Token.";
         m.put("ModulAnfrageController#interesse", interesse);
         m.put("ModulAnfrageController#ausblenden", interesse);
+        m.put("AnliegenController#melden",
+                "Anliegen melden: jede Person des Kunden darf VoltPilot sagen, was sie braucht - an Anlage, "
+                        + "Gerät oder Paket ändert sich nichts, darüber entscheidet allein VoltPilot; Person und "
+                        + "Kundenbereich kommen aus dem Token.");
         String probeSenden = "Einstellungen Scheibe 2 (Konzept-Entscheid 10A, §4.12): \"Probe senden\" schreibt "
                 + "keinen fremden Zustand - entweder nichts (eine Testnachricht an den eigenen, schon "
                 + "eingerichteten Weg) oder einen ephemeren, nie gespeicherten Testversand VOR dem Anlegen; "

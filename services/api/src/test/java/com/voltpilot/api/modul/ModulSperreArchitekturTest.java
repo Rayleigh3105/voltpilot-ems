@@ -56,6 +56,8 @@ class ModulSperreArchitekturTest {
                 "Erwartungsquote je Anlage für die Übersicht, gleiche Quelle wie der Anlagen-Check (Überwachen der Basis)");
         m.put("AnlagensteuerungController",
                 "Werte und Stammdaten Netz und Vermarktung: die Anzeige der Vorgaben ist nie am Paket");
+        m.put("AnliegenController",
+                "die eigenen offenen Anliegen; melden geht auch in der Basis, und ohne diesen Stand böte der Knopf schon Gemeldetes erneut an");
         m.put("AuffaelligkeitenController",
                 "die Auffälligkeiten aller Anlagen, darunter die fünf Meldungen der Basis");
         m.put("BenutzerController",
