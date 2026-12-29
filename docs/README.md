@@ -10,6 +10,7 @@ Starten Sie mit der Frage, die Sie beantworten möchten. Jede Erklärung hat ein
 | Geräte verbinden | [Enrollment](connect-a-device.md), [MQTT-Sicherheit](security-mqtt.md) |
 | Box betreiben | [Edge-App](../edge-app/README.md), [Installation](../edge-app/DEPLOY.md), [Laufzeitregeln](edge-runtime.md), [Fernwartung](fernwartung.md), [Werkstatt](werkstatt.md) |
 | Updates | [Edge-Updates bedienen](ota-autonomie.md), [Signaturkette und Schlüssel](ota-signing.md) |
+| Sicherheitsvorfall | [Meldepflicht nach dem Cyber Resilience Act (Art. 14)](cra-meldepflicht.md): Auslöser, Fristen, Protokolle sichern, Vorlagen |
 | Energie planen | [Optimierung](../services/optimization/README.md), [Prognose und Modellwahl](forecasting.md) |
 | Verbraucher | [Funktionsmodell](verbrauchssteuerung.md), [Betrieb und Fehlerdiagnose](verbrauchssteuerung-betrieb.md) |
 | Schnittstellen | [Vertragsübersicht](contracts/README.md), [v2-Verträge](contracts/v2/README.md), [v1/v2-Umstellung](migration-v1-to-v2.md) |
