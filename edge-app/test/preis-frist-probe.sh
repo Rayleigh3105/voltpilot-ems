@@ -25,7 +25,7 @@
 #       hält trotzdem - der Kern startet sie selbst (flex_deadline_fallback),
 #       unter allen Schutzgrenzen.
 #
-# Braucht Go >= 1.24, python3 und den Optimierer samt Solver (OPT_PYTHON).
+# Braucht Go laut go.mod, python3 und den Optimierer samt Solver (OPT_PYTHON).
 set -euo pipefail
 
 BOX_ART="${1:-}"

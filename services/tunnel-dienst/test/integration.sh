@@ -25,11 +25,12 @@ set -eu
 
 HIER="$(cd "$(dirname "$0")" && pwd -P)"
 MODUL="$(cd "$HIER/.." && pwd -P)"
+GO_BILD="golang:$(awk '$1 == "go" { print $2; exit }' "$MODUL/go.mod")"
 P="vptd-$$"
 NETZ="${VPTD_NETZ:-172.30.99}"
 BASIS="${VPTD_BASIS:-alpine}"
 case "$BASIS" in
-  alpine) BILD="vptd-probe:alpine3.20" ;;
+  alpine) BILD="vptd-probe:alpine3.25" ;;
   debian) BILD="vptd-probe:bookworm"; DEBIAN="debian:bookworm-slim" ;;
   trixie) BILD="vptd-probe:trixie"; DEBIAN="debian:trixie-slim" ;;
   *) echo "VPTD_BASIS: alpine, debian oder trixie" >&2; exit 2 ;;
@@ -115,13 +116,13 @@ fenster() { echo "{\"id\":\"$1\",\"boxId\":\"$2\",\"technikerId\":\"t1\",\"begin
 
 schritt "Bauen"
 docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -e GOCACHE=/tmp/gocache -e CGO_ENABLED=0 -e GOFLAGS=-buildvcs=false \
-  -v "$MODUL":/src:ro -v "$BIN":/out -w /src golang:1.24 \
+  -v "$MODUL":/src:ro -v "$BIN":/out -w /src "$GO_BILD" \
   sh -c 'go build -ldflags "-X main.version=probe-1a2b3c" -o /out/vp-tunnel-dienst ./cmd/vp-tunnel-dienst &&
     go build -o /out/attrappe ./test/attrappe && go build -o /out/sshzeile ./test/sshzeile'
 if ! docker image inspect "$BILD" >/dev/null 2>&1; then
   # shellcheck disable=SC2086
   if [ "$BASIS" = alpine ]; then
-    docker run --name "$P-bau" $DNS alpine:3.20 apk add --no-cache wireguard-tools-wg iproute2 nftables socat setpriv >/dev/null
+    docker run --name "$P-bau" $DNS alpine:3.25 apk add --no-cache wireguard-tools-wg iproute2 nftables socat setpriv >/dev/null
   else
     docker run --name "$P-bau" $DNS "$DEBIAN" sh -c 'apt-get -qq update && DEBIAN_FRONTEND=noninteractive \
       apt-get -qq install -y --no-install-recommends wireguard-tools nftables iproute2 socat iputils-ping procps util-linux' >/dev/null

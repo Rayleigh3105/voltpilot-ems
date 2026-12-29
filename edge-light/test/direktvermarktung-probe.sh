@@ -62,6 +62,7 @@ set -eu
 HIER="$(cd "$(dirname "$0")" && pwd -P)"
 REPO="$(cd "$HIER/../.." && pwd -P)"
 CORE="$REPO/edge-app/core"
+GO_BILD="golang:$(awk '$1 == "go" { print $2; exit }' "$CORE/go.mod")"
 P="vpdv-$$"
 NETZ="${VPDV_NETZ:-172.31}"
 WAN="$NETZ.95"
@@ -142,7 +143,7 @@ mkdir -p "$ARBEIT/bin" "$ARBEIT/pki"
 chmod 755 "$ARBEIT/bin"
 docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -e GOCACHE=/tmp/gocache -e CGO_ENABLED=0 \
   -e GOFLAGS=-buildvcs=false -e GOOS=linux -e GOARCH=amd64 \
-  -v "$CORE":/src:ro -v "$ARBEIT/bin":/out -w /src golang:1.24 \
+  -v "$CORE":/src:ro -v "$ARBEIT/bin":/out -w /src "$GO_BILD" \
   sh -c 'go build -o /out/vp-edge-light ./cmd/vp-edge-light && go build -o /out/vp-luox-sim ./cmd/vp-luox-sim && go build -o /out/vp-mqtt-pub ./cmd/vp-mqtt-pub'
 if ! docker image inspect "$BOX_BILD" >/dev/null 2>&1; then
   docker run --name "$P-bau" $DNS "$BOX_BASIS" sh -c 'mkdir -p /var/lock /var/run && apk update >/dev/null 2>&1; apk add openvpn-mbedtls >/dev/null' >/dev/null

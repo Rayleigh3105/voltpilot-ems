@@ -78,6 +78,7 @@ set -eu
 HIER="$(cd "$(dirname "$0")" && pwd -P)"
 REPO="$(cd "$HIER/../.." && pwd -P)"
 DIENST="$REPO/services/tunnel-dienst"
+GO_BILD="golang:$(awk '$1 == "go" { print $2; exit }' "$DIENST/go.mod")"
 P="vpwa-$$"
 NETZ="${VPWA_NETZ:-172.30}"
 WAN="$NETZ.97"
@@ -325,7 +326,7 @@ schritt "Bauen: Tunnel-Dienst aus diesem Repo, Abbilder"
 mkdir -p "$ARBEIT/bin" "$ARBEIT/alt/files/usr/libexec/vp-edge-light" "$ARBEIT/vor"
 chmod 755 "$ARBEIT/bin"
 docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -e GOCACHE=/tmp/gocache -e CGO_ENABLED=0 -e GOFLAGS=-buildvcs=false \
-  -v "$DIENST":/src:ro -v "$ARBEIT/bin":/out -w /src golang:1.24 \
+  -v "$DIENST":/src:ro -v "$ARBEIT/bin":/out -w /src "$GO_BILD" \
   sh -c 'go build -ldflags "-X main.version=probe-anmeldung" -o /out/vp-tunnel-dienst ./cmd/vp-tunnel-dienst && go build -o /out/attrappe ./test/attrappe'
 if ! docker image inspect "$BOX_BILD" >/dev/null 2>&1; then
   # OpenWrt mit wireguard-tools aus dem Paketarchiv (Kernel-WireGuard liefert der Host).
@@ -336,7 +337,7 @@ fi
 # Ein Takt der Selbstheilung des Programms (Schritt 13), fuer die Architektur der Box.
 docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -e GOCACHE=/tmp/gocache -e CGO_ENABLED=0 -e GOFLAGS=-buildvcs=false \
   -e GOOS=linux -e GOARCH="$(docker image inspect "$BOX_BILD" --format '{{.Architecture}}')" \
-  -v "$REPO/edge-app/core":/src:ro -v "$ARBEIT/bin":/out -w /src golang:1.24 go build -o /out/tunnelheilung-probe ./cmd/tunnelheilung-probe
+  -v "$REPO/edge-app/core":/src:ro -v "$ARBEIT/bin":/out -w /src "golang:$(awk '$1 == "go" { print $2; exit }' "$REPO/edge-app/core/go.mod")" go build -o /out/tunnelheilung-probe ./cmd/tunnelheilung-probe
 if ! docker image inspect "$TECH_BILD" >/dev/null 2>&1; then
   docker run --name "$P-bau" $DNS debian:trixie-slim sh -c 'apt-get -qq update && DEBIAN_FRONTEND=noninteractive \
     apt-get -qq install -y --no-install-recommends wireguard-tools nftables iproute2 socat iputils-ping procps util-linux openssh-client' >/dev/null

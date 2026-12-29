@@ -17,7 +17,7 @@ Die VoltPilot-Box als **ein einziges Programm** – ohne Docker, ohne Node-RED. 
 
 ## Bauen und prüfen
 
-Benötigt Go ≥ 1.24 **oder** Docker (die Skripte wählen selbst).
+Benötigt Go in der Fassung aus `edge-app/core/go.mod` (ein älteres Go lädt sie selbst nach) **oder** Docker (die Skripte wählen selbst).
 
 ```bash
 edge-light/scripts/test.sh          # Vektoren, Go-Tests (mit Race-Detector), MIPS-Build, ARMv7-Build, Loader-Abgleich Edge Industrie, Tunnel-Programm vp-wartung, Prüfregel der Schlüsselausgabe

@@ -27,13 +27,13 @@
 #
 # Die "Cloud" ist der eigene lokale Bus der Box (VP_DEV_CLOUD_URL) wie in
 # steuerlogik-probe.sh. Dauer etwa zehn Minuten (die Logik wartet zweimal ihre
-# zwei Minuten ab). Braucht Go >= 1.24 und python3 mit paho-mqtt.
+# zwei Minuten ab). Braucht Go laut go.mod und python3 mit paho-mqtt.
 #
 #   edge-light/test/steuerlogik-scharf-probe.sh
 # shellcheck source=edge-light/scripts/lib.sh
 source "$(dirname "$0")/../scripts/lib.sh"
 
-have_local_go || { echo "FEHLER: Go >= 1.24 fehlt (die Probe startet die Programme auf diesem Rechner)" >&2; exit 1; }
+have_local_go || { echo "FEHLER: Go $GO_FASSUNG fehlt (die Probe startet die Programme auf diesem Rechner)" >&2; exit 1; }
 python3 -c 'import paho.mqtt.client' 2>/dev/null || { echo "FEHLER: python3 mit paho-mqtt fehlt (liest den Herzschlag)" >&2; exit 1; }
 
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/vp-steuerlogik-scharf-probe.XXXXXX")"

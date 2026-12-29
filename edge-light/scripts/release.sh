@@ -36,7 +36,7 @@ AUS="${2:-}"
   exit 2
 }
 [ -n "$AUS" ] || { echo "FEHLER: Ausgabeverzeichnis fehlt" >&2; exit 2; }
-have_local_go || { echo "FEHLER: release.sh braucht Go >= 1.24 auf dem Rechner" >&2; exit 2; }
+have_local_go || { echo "FEHLER: release.sh braucht Go $GO_FASSUNG auf dem Rechner" >&2; exit 2; }
 command -v python3 >/dev/null 2>&1 || { echo "FEHLER: python3 fehlt" >&2; exit 2; }
 mkdir -p "$AUS"
 AUS="$(cd "$AUS" && pwd -P)"

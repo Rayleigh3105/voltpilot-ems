@@ -2,8 +2,8 @@
 # Gemeinsame Helfer der Edge-Light-Skripte. Nur per `source` einbinden.
 #
 # go_run fuehrt ein Go-Kommando im Modul edge-app/core aus - mit lokalem Go,
-# wenn es da ist (Go >= 1.24, wie edge-app/core/go.mod), sonst im offiziellen
-# golang-Container. Der Container laeuft mit der eigenen uid, damit nie
+# wenn es die Fassung aus go.mod liefern kann, sonst im offiziellen
+# golang-Container dieser Fassung. Der Container laeuft mit der eigenen uid, damit nie
 # root-eigene Dateien im Repo entstehen, und teilt sich einen Cache-Volume.
 # VP_GO_DIR nennt ein anderes Modul unter dem Repo (edge-industrie/wartung,
 # das Tunnel-Programm von Edge Industrie).
@@ -13,20 +13,15 @@ set -euo pipefail
 LIGHT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 REPO_ROOT="$(cd "$LIGHT_DIR/.." && pwd -P)"
 CORE_DIR="$REPO_ROOT/edge-app/core"
-GO_IMAGE="${VP_LIGHT_GO_IMAGE:-golang:1.24}"
+GO_FASSUNG="$(awk '$1 == "go" { print $2; exit }' "$CORE_DIR/go.mod")"
+GO_IMAGE="${VP_LIGHT_GO_IMAGE:-golang:$GO_FASSUNG}"
 GO_CACHE_VOLUME="${VP_LIGHT_GO_CACHE:-vp-light-gocache}"
 WARTUNG_DIR="$REPO_ROOT/edge-industrie/wartung"
 
+# Die Fassung prueft Go selbst: ein aelteres Go laedt die aus go.mod nach und
+# scheitert im Modul, wenn es das nicht darf (GOTOOLCHAIN=local, kein Netz).
 have_local_go() {
-  command -v go >/dev/null 2>&1 || return 1
-  # go1.24.x oder neuer
-  local v
-  v="$(go env GOVERSION 2>/dev/null | sed 's/^go//')"
-  [ -n "$v" ] || return 1
-  local major minor
-  major="${v%%.*}"
-  minor="$(echo "$v" | cut -d. -f2)"
-  [ "$major" -gt 1 ] || { [ "$major" -eq 1 ] && [ "$minor" -ge 24 ]; }
+  command -v go >/dev/null 2>&1 && (cd "$CORE_DIR" && go list -m) >/dev/null 2>&1
 }
 
 # go_run <env-zuweisungen...> -- <go-argumente...>
@@ -43,7 +38,7 @@ go_run() {
     return
   fi
   command -v docker >/dev/null 2>&1 || {
-    echo "FEHLER: weder Go >= 1.24 noch Docker gefunden" >&2
+    echo "FEHLER: weder Go $GO_FASSUNG noch Docker gefunden" >&2
     return 1
   }
   docker volume inspect "$GO_CACHE_VOLUME" >/dev/null 2>&1 || {

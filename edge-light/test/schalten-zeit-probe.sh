@@ -55,7 +55,7 @@ waitfor() { # <sekunden> <beschreibung> <befehl...>
 port() { python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1])'; }
 
 echo "--- baue vp-shelly-sim und Bus-Werkzeug$( [ -z "${VP_LIGHT_BIN:-}" ] && echo " und vp-edge-light") (fuer diesen Rechner)"
-have_local_go || { echo "FEHLER: Go >= 1.24 fehlt" >&2; exit 1; }
+have_local_go || { echo "FEHLER: Go $GO_FASSUNG fehlt" >&2; exit 1; }
 for c in vp-shelly-sim vp-mqtt-pub; do
   go_run CGO_ENABLED=0 -- build -o "$WORK/$c" "./cmd/$c"
 done

@@ -22,7 +22,7 @@ Ausgelagert aus `AGENTS.md` am 05.09.2026 (Abschnitt Nr. 43).
 (cd edge/sim && npm install && node -e "require('./sunspec-sim.js')" & sleep 2; kill %1)
 
 # Edge-App (customer-side edge; see its AGENTS.md section)
-(cd edge-app/core && go test ./...)                          # Go 1.24+; incl. in-process mTLS integration test
+(cd edge-app/core && go test ./...)                          # Go laut go.mod; incl. in-process mTLS integration test
 (cd edge-app/nodered/vp-palette && npm install && npm test)  # vp-palette node tests
 edge-app/test/e2e-compose.sh                                 # isolated compose e2e (Docker; own project/ports)
 edge-app/test/e2e-ocpp.sh                                    # OCPP-Lastmanagement-/Daten-/Command-Rig (L1-L12; Docker-FREI, nur Go + curl)

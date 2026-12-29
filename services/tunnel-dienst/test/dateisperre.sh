@@ -18,6 +18,7 @@ set -eu
 
 HIER="$(cd "$(dirname "$0")" && pwd -P)"
 MODUL="$(cd "$HIER/.." && pwd -P)"
+GO_BILD="golang:$(awk '$1 == "go" { print $2; exit }' "$MODUL/go.mod")"
 DNS="${VPTD_DOCKER_DNS:+--dns $VPTD_DOCKER_DNS}"
 W="$(mktemp -d)"
 chmod 755 "$W"
@@ -25,7 +26,7 @@ trap 'rm -rf "$W"' EXIT INT TERM
 
 echo "== Bauen (ohne cgo, wie für die VM)"
 docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -e GOCACHE=/tmp/gocache -e CGO_ENABLED=0 -e GOFLAGS=-buildvcs=false \
-  -v "$MODUL":/src:ro -v "$W":/out -w /src golang:1.24 \
+  -v "$MODUL":/src:ro -v "$W":/out -w /src "$GO_BILD" \
   sh -c 'go build -o /out/vp-tunnel-dienst ./cmd/vp-tunnel-dienst && go build -o /out/schalterprobe ./test/schalterprobe'
 
 cat > "$W/init" <<'EOF'

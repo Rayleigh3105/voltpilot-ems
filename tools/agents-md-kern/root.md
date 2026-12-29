@@ -26,7 +26,7 @@ die Box, die ihn unter ihren eigenen Wächtern ausführt. Status je Dienst: dess
 | Python-Dienste | setuptools + pyproject, pytest | Python >= 3.10 |
 | Solver | Pyomo + HiGHS (`highspy`) | pyomo >= 6.7 |
 | Frontend | React + Vite + TypeScript | React 18, Vite 5 |
-| Edge | Go (Core) + Node-RED (Layer 1) | Go 1.24, node-red 4.0 |
+| Edge | Go (Core) + Node-RED (Layer 1) | Go 1.27, node-red 5.0 |
 | Zeitreihen + Stammdaten | TimescaleDB (EINE Postgres-Instanz) | timescale/timescaledb 2.17.2-pg16 |
 | MQTT-Broker | EMQX | 5.8.3 |
 | Event-Log | Redpanda (Kafka-API) | v24.2.7 |

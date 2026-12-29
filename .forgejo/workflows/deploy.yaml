@@ -237,7 +237,7 @@ jobs:
         if: matrix.name == 'ota-release'
         uses: actions/setup-go@v5
         with:
-          go-version: '1.24'
+          go-version-file: edge-app/core/go.mod
           cache: false
 
       - name: OTA release self-checks

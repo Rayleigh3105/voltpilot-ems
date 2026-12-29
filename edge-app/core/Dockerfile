@@ -2,7 +2,7 @@
 # VoltPilot Edge-App Layer 2: the Go core agent. One static binary; the same
 # image runs on arm64 (Pi) and amd64:
 #   docker buildx build --platform linux/amd64,linux/arm64 -t <tag> .
-FROM --platform=$BUILDPLATFORM golang:1.26-alpine AS build
+FROM --platform=$BUILDPLATFORM golang:1.27-alpine AS build
 ARG TARGETOS TARGETARCH
 WORKDIR /src
 COPY go.mod go.sum ./
@@ -15,7 +15,7 @@ RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH \
       -ldflags "-s -w -X git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/agent.Version=$VERSION" \
       -o /out/vp-edge-core ./cmd/vp-edge-core
 
-FROM alpine:3.20
+FROM alpine:3.25
 # ca-certificates: the enrollment endpoint is public HTTPS.
 RUN apk add --no-cache ca-certificates && \
     addgroup -S voltpilot && adduser -S -G voltpilot voltpilot && \

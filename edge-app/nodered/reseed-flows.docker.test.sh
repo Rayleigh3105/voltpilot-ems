@@ -33,7 +33,7 @@ echo "== reseed-flows.docker.test.sh (real-image @vp-flow coexistence) =="
 command -v docker >/dev/null 2>&1 || skip "docker not installed"
 docker info >/dev/null 2>&1 || skip "docker daemon not reachable"
 
-BASE="nodered/node-red:4.0"
+BASE="nodered/node-red:5.0"
 TAG="vp-reseed-flows-test:$$"
 VOL="vp-reseed-flows-vol-$$"
 BUILD_CTX="$(mktemp -d)"

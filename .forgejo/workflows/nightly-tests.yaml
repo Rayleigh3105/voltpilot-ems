@@ -137,7 +137,7 @@ jobs:
           cache: maven
 
       # MeasurementEdgeProvenanceTest startet den echten Go-Zwilling aus
-      # edge-app/core (go.mod: go 1.24.0) als Unterprozess - ohne das Werkzeug
+      # edge-app/core als Unterprozess - ohne das Werkzeug
       # auf dem Runner scheitert der Prozessstart selbst (nicht der Test:
       # "Cannot run program go ... No such file or directory"), seit der
       # naechtliche Lauf zum ersten Mal wirklich `mvn test` fuer ingest
@@ -147,7 +147,7 @@ jobs:
         if: matrix.name == 'ingest'
         uses: actions/setup-go@v5
         with:
-          go-version: '1.24'
+          go-version-file: edge-app/core/go.mod
           cache: false
 
       - name: Maven test

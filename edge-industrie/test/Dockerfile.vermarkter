@@ -8,7 +8,7 @@
 # kopiert die Probe zur Laufzeit hinein (docker cp), damit genau der Stand des
 # Arbeitsverzeichnisses geprueft wird. Nur fuer Entwicklung und Test - nie
 # Teil einer Kundeninstallation.
-FROM --platform=$BUILDPLATFORM golang:1.26-alpine AS build
+FROM --platform=$BUILDPLATFORM golang:1.27-alpine AS build
 ARG TARGETOS TARGETARCH
 WORKDIR /src
 COPY go.mod go.sum ./
@@ -20,7 +20,9 @@ RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH \
 RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH \
     go build -trimpath -ldflags "-s -w" -o /out/vp-luox-sim ./cmd/vp-luox-sim
 
-FROM alpine:3.20
+# Nicht neuer als 3.23: ab 3.24 baut Alpine OpenVPN ohne iproute2, die Probe
+# braucht aber genau so einen Build (Schritt "Falsche Stufe scheitert sichtbar").
+FROM alpine:3.23
 RUN apk add --no-cache openvpn iptables socat && \
     addgroup -S voltpilot && adduser -S -G voltpilot voltpilot
 COPY --from=build /out/vp-direktvermarkter-server /usr/local/bin/vp-direktvermarkter-server

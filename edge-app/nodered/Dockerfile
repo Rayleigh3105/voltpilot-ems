@@ -11,7 +11,7 @@
 # to $BUILDPLATFORM and cross-compiles (GOOS/GOARCH from $TARGETARCH), so an
 # arm64 (Pi) image builds on the amd64 runner WITHOUT emulation - the CLI is
 # pure Go with CGO disabled. Pin DEYE_REF for reproducible builds.
-FROM --platform=$BUILDPLATFORM golang:1.22-bookworm AS deye-build
+FROM --platform=$BUILDPLATFORM golang:1.27-bookworm AS deye-build
 ARG TARGETOS TARGETARCH
 # Pinned to a commit for reproducible builds; override to a branch/tag/SHA.
 ARG DEYE_REF=2c09976a5d1480432170376c539dec758bd02d00
@@ -23,7 +23,7 @@ RUN git clone --filter=blob:none \
  && CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} go build -trimpath -o /out/deye .
 
 # --- stage 2: the Node-RED image ---------------------------------------------
-FROM nodered/node-red:4.0
+FROM nodered/node-red:5.0
 
 # Build version stamp (--build-arg VERSION, the short commit SHA from the
 # edge-images workflow). Unlike the core binary this image has no runtime

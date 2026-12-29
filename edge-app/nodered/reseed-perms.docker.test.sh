@@ -44,7 +44,7 @@ echo "== reseed-perms.docker.test.sh (real root-owned-volume reproduction) =="
 command -v docker >/dev/null 2>&1 || skip "docker not installed"
 docker info >/dev/null 2>&1 || skip "docker daemon not reachable"
 
-BASE="nodered/node-red:4.0"
+BASE="nodered/node-red:5.0"
 TAG="vp-reseed-perms-test:$$"
 VOL="vp-reseed-perms-vol-$$"
 BUILD_CTX="$(mktemp -d)"

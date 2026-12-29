@@ -203,4 +203,4 @@ edge-light/test/qemu-smoke.sh         # MIPS-Programm unter Emulation
                                       # sonst fehlen die Vertragsdateien unter docs/contracts
 ```
 
-Ohne lokales Go nutzen die Skripte den Container `golang:1.24` und das Docker-Volume `vp-light-gocache` als Cache.
+Ohne lokales Go nutzen die Skripte den Container `golang` in der Fassung aus `edge-app/core/go.mod` und das Docker-Volume `vp-light-gocache` als Cache.

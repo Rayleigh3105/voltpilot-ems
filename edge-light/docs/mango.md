@@ -472,7 +472,7 @@ Zwei Lücken für den Pilot, beide am Gerät gefunden:
 
 | Messung | Ergebnis |
 |---|---|
-| Programmgröße `linux/mipsle`, softfloat, ohne Symbole | 13,8 MB (arm64: 12,4 MB); 07.10.2026 nach dem Merge von `main`: 13,9 MiB (14 614 743 B), gzip -9 4 679 121 B; 26.10.2026 (`edge-light-gfdaa013fc`): 14,6 MiB (15 270 103 B), gzip -9 4 851 221 B, also rund 168 KiB weniger freier Flash als am 07.10.; 10.11.2026: 16,1 MiB (16 842 945 B), gzip -9 5 424 041 B - rund 64 % davon Go-Laufzeit und Standardbibliothek (crypto/TLS/HTTP), der Rest eigene Pakete und Bibliotheken echter Box-Funktionen (OCPP samt Validator, lokaler Bus mochi-mqtt, Treiber); keine Fremd-Box-Pfade im Build, nichts gefahrlos per Build-Tag zu streichen |
+| Programmgröße `linux/mipsle`, softfloat, ohne Symbole | 13,8 MB (arm64: 12,4 MB); 07.10.2026 nach dem Merge von `main`: 13,9 MiB (14 614 743 B), gzip -9 4 679 121 B; 26.10.2026 (`edge-light-gfdaa013fc`): 14,6 MiB (15 270 103 B), gzip -9 4 851 221 B, also rund 168 KiB weniger freier Flash als am 07.10.; 10.11.2026: 16,1 MiB (16 842 945 B), gzip -9 5 424 041 B - rund 64 % davon Go-Laufzeit und Standardbibliothek (crypto/TLS/HTTP), der Rest eigene Pakete und Bibliotheken echter Box-Funktionen (OCPP samt Validator, lokaler Bus mochi-mqtt, Treiber); keine Fremd-Box-Pfade im Build, nichts gefahrlos per Build-Tag zu streichen; 29.12.2026 mit Go 1.27.5: 20,1 MiB (21 037 247 B), gzip -9 6 841 927 B (derselbe Stand mit Go 1.24.13: 20 119 767 B, gzip -9 6 368 403 B) |
 | … komprimiert | gzip -9: 4,4 MB · xz -9e: 3,0 MB |
 | Start unter MIPS-Emulation | Web-App, lokaler Bus, OCPP-Server, Schlüsselerzeugung laufen; kein Absturz |
 | Arbeitsspeicher des Cores (amd64, Simulator) | ca. 10 MB; Node-RED (entfällt) belegte 80–105 MB |

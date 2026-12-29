@@ -17,13 +17,13 @@
 #
 # Die "Cloud" ist der eigene lokale Bus der Box (VP_DEV_CLOUD_URL, wie L14 in
 # edge-app/test/e2e-ocpp.sh): Registry, Fahrplan und Flow-Satz kommen als
-# echte Downlinks. Braucht Go >= 1.24, node und python3. Laufzeit ca. 2 min.
+# echte Downlinks. Braucht Go laut go.mod, node und python3. Laufzeit ca. 2 min.
 #
 #   edge-light/test/verbraucherregel-probe.sh
 # shellcheck source=edge-light/scripts/lib.sh
 source "$(dirname "$0")/../scripts/lib.sh"
 
-have_local_go || { echo "FEHLER: Go >= 1.24 fehlt (die Probe startet die Programme auf diesem Rechner)" >&2; exit 1; }
+have_local_go || { echo "FEHLER: Go $GO_FASSUNG fehlt (die Probe startet die Programme auf diesem Rechner)" >&2; exit 1; }
 command -v node >/dev/null 2>&1 || { echo "FEHLER: node fehlt (flowc kompiliert die Regel)" >&2; exit 1; }
 
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/vp-verbraucherregel-probe.XXXXXX")"

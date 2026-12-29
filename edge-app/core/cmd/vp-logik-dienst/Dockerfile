@@ -3,7 +3,7 @@
 # It lives in the core module because it reads the language with the box's own
 # internal packages (logik, logik/textform) - context is edge-app/core:
 #   docker build -f cmd/vp-logik-dienst/Dockerfile -t <tag> edge-app/core
-FROM --platform=$BUILDPLATFORM golang:1.26-alpine AS build
+FROM --platform=$BUILDPLATFORM golang:1.27-alpine AS build
 ARG TARGETOS TARGETARCH
 WORKDIR /src
 COPY go.mod go.sum ./
@@ -13,7 +13,7 @@ COPY internal ./internal
 RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH \
     go build -trimpath -ldflags "-s -w" -o /out/vp-logik-dienst ./cmd/vp-logik-dienst
 
-FROM alpine:3.20
+FROM alpine:3.25
 RUN addgroup -S voltpilot && adduser -S -G voltpilot voltpilot
 COPY --from=build /out/vp-logik-dienst /usr/local/bin/vp-logik-dienst
 USER voltpilot

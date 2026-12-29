@@ -28,13 +28,13 @@
 #
 # Die "Cloud" ist der eigene lokale Bus der Box (VP_DEV_CLOUD_URL) wie in
 # regel-kern-probe.sh. Dauer je Box-Art etwa sechs Minuten. Braucht
-# Go >= 1.24, node und python3 mit paho-mqtt.
+# Go laut go.mod, node und python3 mit paho-mqtt.
 #
 #   edge-light/test/steuerart-kern-probe.sh [docker|light]   (ohne Angabe: beide)
 # shellcheck source=edge-light/scripts/lib.sh
 source "$(dirname "$0")/../scripts/lib.sh"
 
-have_local_go || { echo "FEHLER: Go >= 1.24 fehlt (die Probe startet die Programme auf diesem Rechner)" >&2; exit 1; }
+have_local_go || { echo "FEHLER: Go $GO_FASSUNG fehlt (die Probe startet die Programme auf diesem Rechner)" >&2; exit 1; }
 command -v node >/dev/null || { echo "FEHLER: node fehlt (flowc kompiliert die Verbraucherregel)" >&2; exit 1; }
 python3 -c 'import paho.mqtt.client' 2>/dev/null || { echo "FEHLER: python3 mit paho-mqtt fehlt (Herzschlag und Messwerte)" >&2; exit 1; }
 

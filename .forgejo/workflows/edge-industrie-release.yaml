@@ -109,12 +109,12 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@v5
         with:
-          go-version: '1.24'
+          go-version-file: edge-app/core/go.mod
           cache: false
       - name: Set up Node
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '24'
       - name: Name pruefen
         run: |
           set -euo pipefail
@@ -139,7 +139,7 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@v5
         with:
-          go-version: '1.24'
+          go-version-file: edge-app/core/go.mod
           cache: false
       - name: Bauen
         run: bash edge-industrie/scripts/release.sh "$GITHUB_REF_NAME" "$RUNNER_TEMP/fassung"

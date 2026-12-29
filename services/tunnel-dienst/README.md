@@ -106,8 +106,9 @@ Geprüft: Debian 13 auf einer echten VM unter systemd (Kernel 6.12, nftables 1.1
    ```bash
    # in der Repo-Wurzel
    V="$(git rev-parse --short=12 HEAD)"
+   GO="$(awk '$1 == "go" { print $2; exit }' services/tunnel-dienst/go.mod)"
    docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -e GOCACHE=/tmp/gocache -e GOFLAGS=-buildvcs=false \
-     -v "$PWD":/repo -w /repo/services/tunnel-dienst golang:1.24 sh -c \
+     -v "$PWD":/repo -w /repo/services/tunnel-dienst "golang:$GO" sh -c \
      "go vet ./... && go test -race ./... && CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags '-X main.version=$V' -o vp-tunnel-dienst ./cmd/vp-tunnel-dienst"
    scp services/tunnel-dienst/vp-tunnel-dienst root@<vm>:/root/
    # auf der VM:
@@ -418,7 +419,7 @@ Der Soll-Stand wächst additiv, die Version bleibt 1. Im Betrieb überliest der 
 test/vertraeglichkeit.sh <commit>    # der Stand aus `vp-tunnel-dienst version`
 ```
 
-Die Probe packt den Dienst von diesem Commit aus, gibt ihm den Vertragsvektor des Arbeitsverzeichnisses als Antwort der API und vergleicht Peers, Fenster und Plan mit demselben Vektor ohne die Felder, die der alte Stand nicht kennt; dazu den Zwischenstand auf der Platte und den Wiederanlauf ohne API. Sie braucht nur Docker (`golang:1.24`), kein WireGuard und keine Rechte. Belegt am 09.10.2026 für den Stand `db32a784ce55` und das Feld `sshPublicKey` am Techniker-Peer.
+Die Probe packt den Dienst von diesem Commit aus, gibt ihm den Vertragsvektor des Arbeitsverzeichnisses als Antwort der API und vergleicht Peers, Fenster und Plan mit demselben Vektor ohne die Felder, die der alte Stand nicht kennt; dazu den Zwischenstand auf der Platte und den Wiederanlauf ohne API. Sie braucht nur Docker, kein WireGuard und keine Rechte. Belegt am 09.10.2026 für den Stand `db32a784ce55` und das Feld `sshPublicKey` am Techniker-Peer.
 
 Dieses Feld prüft der Dienst seit der [Schlüsselausgabe](#schlüsselausgabe) selbst (`soll.PruefeSSHSchluessel`) und reicht es nur weiter, wenn es besteht. Der Stand mit Schlüsselausgabe liest den heutigen Vektor ebenfalls: `test/vertraeglichkeit.sh HEAD`.
 

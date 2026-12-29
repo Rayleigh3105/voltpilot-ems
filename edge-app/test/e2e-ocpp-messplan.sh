@@ -19,7 +19,7 @@
 #       zurueck und quittiert die Revision mit dem OCPP-Punkt als angenommen.
 #   M4  Ein Fahrzeug laedt: Messwerte des OCPP-Punkts erreichen die Cloud.
 #
-# Braucht Go >= 1.24, curl, jq und python3 mit paho-mqtt.
+# Braucht Go laut go.mod, curl, jq und python3 mit paho-mqtt.
 #
 #   edge-app/test/e2e-ocpp-messplan.sh                       # beide Programme
 #   edge-app/test/e2e-ocpp-messplan.sh vp-edge-industrie     # nur eines

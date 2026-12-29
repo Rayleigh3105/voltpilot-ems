@@ -72,7 +72,7 @@ tunnel() { "$SKRIPT" root@box "$@"; }
 
 schritt "Aufbau: OpenWrt mit procd, wireguard-tools aus dem Paketarchiv"
 # shellcheck disable=SC2086 # DNS bewusst als Wortliste
-docker run --rm $DNS --user "$(id -u):$(id -g)" -v "$ARBEIT":/out alpine:3.20 sh -c '
+docker run --rm $DNS --user "$(id -u):$(id -g)" -v "$ARBEIT":/out alpine:3.25 sh -c '
   B=https://downloads.openwrt.org/releases/24.10.4/packages/x86_64/base
   cd /out && wget -q "$B/Packages.gz" -O p.gz && gunzip -f p.gz
   F=$(awk "/^Package: wireguard-tools\$/{p=1} p&&/^Filename:/{print \$2; exit}" p)

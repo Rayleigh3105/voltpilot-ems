@@ -30,13 +30,13 @@
 #
 # Die "Cloud" ist der eigene lokale Bus der Box (VP_DEV_CLOUD_URL) wie in
 # steuerlogik-scharf-probe.sh. Dauer je Box-Art etwa drei Minuten. Braucht
-# Go >= 1.24, node und python3 mit paho-mqtt.
+# Go laut go.mod, node und python3 mit paho-mqtt.
 #
 #   edge-light/test/regel-kern-probe.sh [docker|light|industrie]   (ohne Angabe: alle drei; Edge Industrie ist dasselbe Programm wie Edge Light)
 # shellcheck source=edge-light/scripts/lib.sh
 source "$(dirname "$0")/../scripts/lib.sh"
 
-have_local_go || { echo "FEHLER: Go >= 1.24 fehlt (die Probe startet die Programme auf diesem Rechner)" >&2; exit 1; }
+have_local_go || { echo "FEHLER: Go $GO_FASSUNG fehlt (die Probe startet die Programme auf diesem Rechner)" >&2; exit 1; }
 command -v node >/dev/null || { echo "FEHLER: node fehlt (flowc kompiliert das Node-RED-Artefakt)" >&2; exit 1; }
 python3 -c 'import paho.mqtt.client' 2>/dev/null || { echo "FEHLER: python3 mit paho-mqtt fehlt (liest den Herzschlag)" >&2; exit 1; }
 
