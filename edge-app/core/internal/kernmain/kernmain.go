@@ -81,9 +81,7 @@ func startLayer1(name, boxArt string) func(ctx context.Context, cfg config.Confi
 		done := make(chan struct{})
 		go func() {
 			defer close(done)
-			if err := rt.Run(l1ctx); err != nil {
-				slog.Error("layer1 stopped", "err", err)
-			}
+			rt.Run(l1ctx)
 		}()
 		return func() {
 			cancel()

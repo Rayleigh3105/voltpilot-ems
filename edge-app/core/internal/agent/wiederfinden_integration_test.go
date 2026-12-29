@@ -169,7 +169,7 @@ func startEdgeLightBoxWithLayer1(t *testing.T, dialer golayer1.Options) *Agent {
 	}
 	t.Cleanup(func() { bus.Close() })
 	rt := golayer1.New(bus, dialer)
-	go func() { _ = rt.Run(ctx) }()
+	go rt.Run(ctx)
 	<-rt.Ready()
 	return a
 }

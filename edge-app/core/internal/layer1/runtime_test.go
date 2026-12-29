@@ -68,7 +68,7 @@ func newRig(t *testing.T, opts Options) *rig {
 		t.Fatal(err)
 	}
 	// The broker of the rig always answers: only the load of the computer can
-	// use up the client's limit, and Run would end on it.
+	// use up the client's limit, and a measurement sent then would be missing.
 	client.bestaetigung = time.Hour
 	if opts.FirstPoll == 0 {
 		opts.FirstPoll = 50 * time.Millisecond
@@ -91,13 +91,8 @@ func newRig(t *testing.T, opts Options) *rig {
 		_ = sim.Close()
 		_ = bus.Close()
 	})
-	ende := make(chan error, 1)
-	go func() { ende <- r.rt.Run(ctx) }()
-	select {
-	case <-r.rt.Ready():
-	case err := <-ende:
-		t.Fatalf("Layer 1 endete, bevor es bereit war: %v", err)
-	}
+	go r.rt.Run(ctx)
+	<-r.rt.Ready()
 	return r
 }
 
@@ -349,7 +344,7 @@ func runImSpeicher(t *testing.T, netz *simnetz.Speicher, o Options) (*Runtime, *
 	l := newBusLog()
 	o.Dialer = netz
 	rt := New(l, o)
-	go func() { _ = rt.Run(t.Context()) }()
+	go rt.Run(t.Context())
 	<-rt.Ready()
 	t.Cleanup(func() {
 		_ = netz.Close()

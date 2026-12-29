@@ -235,61 +235,75 @@ func New(bus Bus, opts Options) *Runtime {
 	return r
 }
 
-// Run subscribes the bus topics and polls until ctx ends.
-func (r *Runtime) Run(ctx context.Context) error {
-	if err := r.bus.Subscribe(localbus.TopicInverterConfig, r.onInverterConfig); err != nil {
-		return err
+// aboPause is the wait before Layer 1 asks the bus again for a subscription it
+// did not confirm.
+const aboPause = time.Second
+
+// abonnement is one bus topic Layer 1 listens to.
+type abonnement struct {
+	topic string
+	fn    func(topic string, payload []byte)
+}
+
+// abonnements lists the topics of Layer 1 in the order they are subscribed.
+func (r *Runtime) abonnements(ctx context.Context) []abonnement {
+	// A request is answered in its own goroutine: bus handlers must not block.
+	anfrage := func(fn func(ctx context.Context, payload []byte)) func(string, []byte) {
+		return func(_ string, p []byte) { go fn(ctx, p) }
 	}
-	if err := r.bus.Subscribe(localbus.TopicTestReadRequest, func(_ string, p []byte) {
-		go r.onTestRead(ctx, p)
-	}); err != nil {
-		return err
+	return []abonnement{
+		{localbus.TopicInverterConfig, r.onInverterConfig},
+		{localbus.TopicTestReadRequest, anfrage(r.onTestRead)},
+		{TopicSourcesConfig, r.onSourcesConfig},
+		// The binding before the plan: the retained registry and source list
+		// arrive first, so a retained plan is judged with them at once.
+		{TopicEntityConfig, r.onEntityConfig},
+		{TopicEntityCommand, r.onEntityCommand},
+		{measurements.LocalConfigTopic, r.onMessplan},
+		{localbus.TopicProbeRequest, anfrage(r.onProbe)},
+		{localbus.TopicRegisterWriteRequest, anfrage(r.onRegisterWrite)},
+		{localbus.TopicSwitchRequest, anfrage(r.onSwitchTest)},
+		{localbus.TopicInstallerWriteRequest, anfrage(r.onInstallerWrite)},
+		{localbus.TopicRegistersWant, r.onRegistersWant},
+		{localbus.TopicSetpoint, r.onSetpoint},
+		{measurements.LocalOcppConfigResultTopic, r.onOcppErgebnis},
+		{topicOcppMeterValues, r.onOcppMeterValues},
 	}
-	if err := r.bus.Subscribe(TopicSourcesConfig, r.onSourcesConfig); err != nil {
-		return err
+}
+
+// abonniere subscribes one topic and keeps trying until the bus confirms it;
+// false = ctx ended first. A box that is slow to start answers later than one
+// attempt waits, and nothing outside restarts Layer 1: giving up here would
+// leave the box without measurements and control until its next restart. A
+// repeated subscribe delivers the retained message again, as every reconnect
+// does.
+func (r *Runtime) abonniere(ctx context.Context, a abonnement) bool {
+	for versuch := 1; ctx.Err() == nil; versuch++ {
+		err := r.bus.Subscribe(a.topic, a.fn)
+		if err == nil {
+			if versuch > 1 {
+				r.log.Info("Abonnement am lokalen Bus steht", "topic", a.topic, "versuche", versuch)
+			}
+			return true
+		}
+		if versuch == 1 {
+			r.log.Warn("Abonnement am lokalen Bus nicht bestaetigt - Layer 1 versucht es weiter", "topic", a.topic, "err", err)
+		}
+		select {
+		case <-ctx.Done():
+		case <-time.After(aboPause):
+		}
 	}
-	// The binding before the plan: the retained registry and source list
-	// arrive first, so a retained plan is judged with them at once.
-	if err := r.bus.Subscribe(TopicEntityConfig, r.onEntityConfig); err != nil {
-		return err
-	}
-	if err := r.bus.Subscribe(TopicEntityCommand, r.onEntityCommand); err != nil {
-		return err
-	}
-	if err := r.bus.Subscribe(measurements.LocalConfigTopic, r.onMessplan); err != nil {
-		return err
-	}
-	if err := r.bus.Subscribe(localbus.TopicProbeRequest, func(_ string, p []byte) {
-		go r.onProbe(ctx, p)
-	}); err != nil {
-		return err
-	}
-	if err := r.bus.Subscribe(localbus.TopicRegisterWriteRequest, func(_ string, p []byte) {
-		go r.onRegisterWrite(ctx, p)
-	}); err != nil {
-		return err
-	}
-	if err := r.bus.Subscribe(localbus.TopicSwitchRequest, func(_ string, p []byte) {
-		go r.onSwitchTest(ctx, p)
-	}); err != nil {
-		return err
-	}
-	if err := r.bus.Subscribe(localbus.TopicInstallerWriteRequest, func(_ string, p []byte) {
-		go r.onInstallerWrite(ctx, p)
-	}); err != nil {
-		return err
-	}
-	if err := r.bus.Subscribe(localbus.TopicRegistersWant, r.onRegistersWant); err != nil {
-		return err
-	}
-	if err := r.bus.Subscribe(localbus.TopicSetpoint, r.onSetpoint); err != nil {
-		return err
-	}
-	if err := r.bus.Subscribe(measurements.LocalOcppConfigResultTopic, r.onOcppErgebnis); err != nil {
-		return err
-	}
-	if err := r.bus.Subscribe(topicOcppMeterValues, r.onOcppMeterValues); err != nil {
-		return err
+	return false
+}
+
+// Run subscribes the bus topics and polls until ctx ends. It reads no device
+// before every subscription is confirmed (Ready).
+func (r *Runtime) Run(ctx context.Context) {
+	for _, a := range r.abonnements(ctx) {
+		if !r.abonniere(ctx, a) {
+			return
+		}
 	}
 	close(r.ready)
 	go r.runSources(ctx)
@@ -307,7 +321,7 @@ func (r *Runtime) Run(ctx context.Context) error {
 	for {
 		select {
 		case <-ctx.Done():
-			return nil
+			return
 		case <-timer.C:
 		case <-r.pollKick:
 			if !timer.Stop() {

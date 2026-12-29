@@ -138,7 +138,7 @@ func (s *steuerwegLauf) run(ctx context.Context) (bool, error) {
 		ConnectTimeout: 8 * time.Second, ReadTimeout: 8 * time.Second, HuaweiConnectPause: s.v.pause})
 	rctx, stop := context.WithCancel(context.Background())
 	defer stop()
-	go func() { _ = rt.Run(rctx) }()
+	go rt.Run(rctx)
 	<-rt.Ready()
 	host, port, _ := net.SplitHostPort(s.v.ziel)
 	p, _ := strconv.Atoi(port)

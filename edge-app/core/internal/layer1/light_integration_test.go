@@ -84,7 +84,7 @@ func startLightBox(t *testing.T, opts layer1.Options, anpassen ...func(*config.C
 	}
 	t.Cleanup(func() { bus.Close() })
 	rt := layer1.New(bus, opts)
-	go func() { _ = rt.Run(ctx) }()
+	go rt.Run(ctx)
 	<-rt.Ready()
 	return a
 }
