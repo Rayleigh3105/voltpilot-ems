@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"log/slog"
+	"net"
 	"net/http"
 	"strconv"
 	"sync"
@@ -82,9 +83,22 @@ type Options struct {
 	// vp-vermarkter reads. "" = no partner interface (Edge Light runs its
 	// own, zone-bound path; Stufe 2 of the concept).
 	VermarkterPfad string
-	Dialer         solarmanv5.Dialer
-	Now            func() time.Time
-	Logger         *slog.Logger
+	// Dialer opens every connection to a device, HTTP included (net.Dialer when
+	// nil).
+	Dialer solarmanv5.Dialer
+	// Listen opens the listener of the partner interface (net.Listen when nil).
+	Listen func(network, address string) (net.Listener, error)
+	Now    func() time.Time
+	Logger *slog.Logger
+}
+
+// dialer is Dialer or the box's own, which gives up after timeout (0: when the
+// kernel does).
+func (o Options) dialer(timeout time.Duration) solarmanv5.Dialer {
+	if o.Dialer != nil {
+		return o.Dialer
+	}
+	return &net.Dialer{Timeout: timeout}
 }
 
 // Runtime is the Go Layer 1.
@@ -223,8 +237,8 @@ func New(bus Bus, opts Options) *Runtime {
 	}
 	r := &Runtime{bus: bus, opts: opts, log: opts.Logger, lanes: newLanes(),
 		pollKick: make(chan struct{}, 1), ready: make(chan struct{}),
-		http: newHTTPClient(opts.HTTPTimeout), srcTrace: map[string]traceState{},
-		mw: newMesswerteZustand(), exportLimitAt: map[string]time.Time{},
+		http: newHTTPClient(opts.dialer(opts.HTTPTimeout), opts.HTTPTimeout), srcTrace: map[string]traceState{},
+		mw: newMesswerteZustand(opts.dialer(0)), exportLimitAt: map[string]time.Time{},
 		erzEnt: map[string]erzeugerbild.BindungsEntitaet{}, erzQuellen: map[string]erzeugerbild.BindungsQuelle{},
 		koppel: map[string]*koppelbild.Steuerung{}, koppelDQ: map[string]string{},
 		koppelCaps: map[string][]koppelbild.Faehigkeit{}, koppelBefehl: map[string]koppelBefehl{},

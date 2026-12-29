@@ -5,10 +5,14 @@ package simnetz
 
 import (
 	"context"
+	"fmt"
+	"io"
 	"net"
+	"os"
+	"strconv"
 	"sync"
-	"sync/atomic"
 	"syscall"
+	"time"
 )
 
 // EinClient serves the connections of ln one at a time until ln is closed, the
@@ -54,7 +58,7 @@ func EinClient(ln net.Listener, bediene func(net.Conn), abgewiesen func()) {
 // by which goroutine happened to run first.
 func beendet(c net.Conn) bool {
 	if s, ok := c.(*speicherConn); ok {
-		return s.gegenseiteZu.Load()
+		return s.ein.beendet()
 	}
 	sc, ok := c.(syscall.Conn)
 	if !ok {
@@ -81,72 +85,237 @@ func beendet(c net.Conn) bool {
 	return closed
 }
 
-// Speicher is a network in memory: the Listener of ONE simulator and the Dialer
-// of the box under test in one. Inside a synctest bubble a socket keeps the
-// clock from moving, because a read from the kernel does not count as waiting;
-// a connection of Speicher does count, so pauses, polls and timeouts run on
-// the bubble's clock, exactly and whatever the load of the computer.
+// Speicher is a network in memory: simulators and the local bus listen on it,
+// the box under test dials through it. Inside a synctest bubble a socket keeps
+// the clock from moving, because a read from the kernel does not count as
+// waiting; a connection of Speicher does count, so pauses, polls and timeouts
+// run on the bubble's clock, exactly and whatever the load of the computer.
 type Speicher struct {
-	annahme chan net.Conn
-	zu      chan struct{}
-	einmal  sync.Once
+	mu    sync.Mutex
+	port  int
+	offen map[string]*speicherListener
 }
 
-// NeuerSpeicher must be called inside the bubble that uses it.
+// NeuerSpeicher is an empty network. It belongs to the bubble that creates it.
 func NeuerSpeicher() *Speicher {
-	return &Speicher{annahme: make(chan net.Conn), zu: make(chan struct{})}
+	return &Speicher{port: 20000, offen: map[string]*speicherListener{}}
 }
 
-// DialContext connects to the simulator, whatever the address.
-func (s *Speicher) DialContext(ctx context.Context, network, addr string) (net.Conn, error) {
-	box, geraet := net.Pipe()
-	b, g := &speicherConn{Conn: box}, &speicherConn{Conn: geraet}
-	b.gegenseite, g.gegenseite = g, b
-	var err error
-	select {
-	case s.annahme <- g:
-		return b, nil
-	case <-s.zu:
-		err = syscall.ECONNREFUSED
-	case <-ctx.Done():
-		err = ctx.Err()
+// Listen is net.Listen on this network; port 0 picks a free one.
+func (s *Speicher) Listen(network, addr string) (net.Listener, error) {
+	a, err := net.ResolveTCPAddr(network, addr)
+	if err != nil {
+		return nil, err
 	}
-	return nil, &net.OpError{Op: "dial", Net: network, Addr: speicherAddr(addr), Err: err}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if a.Port == 0 {
+		a.Port = s.freierPort()
+	}
+	if s.offen[a.String()] != nil {
+		return nil, &net.OpError{Op: "listen", Net: network, Addr: a, Err: syscall.EADDRINUSE}
+	}
+	l := &speicherListener{netz: s, addr: a, neu: sync.NewCond(&s.mu)}
+	s.offen[a.String()] = l
+	return l, nil
 }
 
-// Accept implements net.Listener.
-func (s *Speicher) Accept() (net.Conn, error) {
-	select {
-	case c := <-s.annahme:
-		return c, nil
-	case <-s.zu:
+// FreieAdresse is an address on 127.0.0.1 nobody listens on.
+func (s *Speicher) FreieAdresse() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return net.JoinHostPort("127.0.0.1", strconv.Itoa(s.freierPort()))
+}
+
+// freierPort gives out every port once; the caller holds mu.
+func (s *Speicher) freierPort() int {
+	s.port++
+	return s.port
+}
+
+// DialContext connects to whoever listens on addr. Like a kernel it completes
+// the connect before the listener accepts it.
+func (s *Speicher) DialContext(ctx context.Context, network, addr string) (net.Conn, error) {
+	c, err := s.verbinde(ctx, addr)
+	if err != nil {
+		return nil, &net.OpError{Op: "dial", Net: network, Err: fmt.Errorf("%s: %w", addr, err)}
+	}
+	return c, nil
+}
+
+func (s *Speicher) verbinde(ctx context.Context, addr string) (net.Conn, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	l := s.offen[addr]
+	if l == nil {
+		return nil, syscall.ECONNREFUSED
+	}
+	hin, her := neueLeitung(), neueLeitung()
+	client := &net.TCPAddr{IP: net.IPv4(127, 0, 0, 1), Port: s.freierPort()}
+	l.wartend = append(l.wartend, &speicherConn{ein: hin, aus: her, lokal: l.addr, fern: client})
+	l.neu.Signal()
+	return &speicherConn{ein: her, aus: hin, lokal: client, fern: l.addr}, nil
+}
+
+// speicherListener shares the mutex of its network.
+type speicherListener struct {
+	netz    *Speicher
+	addr    *net.TCPAddr
+	neu     *sync.Cond
+	wartend []net.Conn // connected, not accepted yet
+	zu      bool
+}
+
+func (l *speicherListener) Accept() (net.Conn, error) {
+	l.netz.mu.Lock()
+	defer l.netz.mu.Unlock()
+	for len(l.wartend) == 0 && !l.zu {
+		l.neu.Wait()
+	}
+	if l.zu {
 		return nil, net.ErrClosed
 	}
+	c := l.wartend[0]
+	l.wartend = l.wartend[1:]
+	return c, nil
 }
 
-// Close implements net.Listener.
-func (s *Speicher) Close() error {
-	s.einmal.Do(func() { close(s.zu) })
+// Close refuses the connects from now on and ends those not accepted yet.
+func (l *speicherListener) Close() error {
+	l.netz.mu.Lock()
+	defer l.netz.mu.Unlock()
+	if l.zu {
+		return net.ErrClosed
+	}
+	l.zu = true
+	delete(l.netz.offen, l.addr.String())
+	for _, c := range l.wartend {
+		_ = c.Close()
+	}
+	l.neu.Broadcast()
 	return nil
 }
 
-// Addr implements net.Listener.
-func (s *Speicher) Addr() net.Addr { return speicherAddr("127.0.0.1:1") }
+func (l *speicherListener) Addr() net.Addr { return l.addr }
 
-type speicherAddr string
-
-func (speicherAddr) Network() string  { return "speicher" }
-func (a speicherAddr) String() string { return string(a) }
-
-// speicherConn is one end of a connection that knows whether the other end was
-// closed (beendet).
+// speicherConn is one end of a connection.
 type speicherConn struct {
-	net.Conn
-	gegenseite   *speicherConn
-	gegenseiteZu atomic.Bool
+	ein, aus    *leitung
+	lokal, fern *net.TCPAddr
 }
 
+func (c *speicherConn) Read(p []byte) (int, error)  { return c.ein.lies(p) }
+func (c *speicherConn) Write(p []byte) (int, error) { return c.aus.schreib(p) }
+func (c *speicherConn) LocalAddr() net.Addr         { return c.lokal }
+func (c *speicherConn) RemoteAddr() net.Addr        { return c.fern }
+
 func (c *speicherConn) Close() error {
-	c.gegenseite.gegenseiteZu.Store(true)
-	return c.Conn.Close()
+	c.aus.beende(func(l *leitung) { l.ende = true })
+	c.ein.beende(func(l *leitung) { l.zu = true })
+	return nil
+}
+
+func (c *speicherConn) SetDeadline(t time.Time) error     { return c.SetReadDeadline(t) }
+func (c *speicherConn) SetReadDeadline(t time.Time) error { c.ein.setzeFrist(t); return nil }
+
+// SetWriteDeadline has nothing to bound: a write never waits (leitung).
+func (c *speicherConn) SetWriteDeadline(time.Time) error { return nil }
+
+// leitung is one direction of a connection. It holds what the reader has not
+// fetched yet, without a limit: with a pipe that hands over byte by byte, an
+// MQTT client and its broker writing to each other at once would block forever.
+type leitung struct {
+	mu         sync.Mutex
+	neu        *sync.Cond
+	daten      []byte
+	ende       bool // the writing end is closed
+	zu         bool // the reading end is closed
+	frist      *time.Timer
+	abgelaufen bool
+}
+
+func neueLeitung() *leitung {
+	l := &leitung{}
+	l.neu = sync.NewCond(&l.mu)
+	return l
+}
+
+func (l *leitung) lies(p []byte) (int, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	for {
+		switch {
+		case l.zu:
+			return 0, net.ErrClosed
+		case l.abgelaufen:
+			return 0, os.ErrDeadlineExceeded
+		case len(l.daten) > 0:
+			n := copy(p, l.daten)
+			l.daten = l.daten[n:]
+			return n, nil
+		case l.ende:
+			return 0, io.EOF
+		}
+		l.neu.Wait()
+	}
+}
+
+func (l *leitung) schreib(p []byte) (int, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	switch {
+	case l.ende:
+		return 0, net.ErrClosed
+	case l.zu:
+		return 0, syscall.EPIPE
+	}
+	l.daten = append(l.daten, p...)
+	l.neu.Broadcast()
+	return len(p), nil
+}
+
+func (l *leitung) beende(wie func(*leitung)) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	wie(l)
+	l.neu.Broadcast()
+}
+
+// beendet reports whether nothing is left to read, now and later.
+func (l *leitung) beendet() bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.zu || l.ende && len(l.daten) == 0
+}
+
+func (l *leitung) setzeFrist(t time.Time) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.frist != nil {
+		l.frist.Stop()
+		l.frist = nil
+	}
+	l.abgelaufen = false
+	if t.IsZero() {
+		return
+	}
+	if !t.After(time.Now()) {
+		l.abgelaufen = true
+		l.neu.Broadcast()
+		return
+	}
+	var frist *time.Timer
+	frist = time.AfterFunc(time.Until(t), func() {
+		l.mu.Lock()
+		defer l.mu.Unlock()
+		// A timer Stop came too late for belongs to an earlier deadline.
+		if l.frist == frist {
+			l.abgelaufen = true
+			l.neu.Broadcast()
+		}
+	})
+	l.frist = frist
 }

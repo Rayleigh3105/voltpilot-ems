@@ -10,9 +10,11 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/localbus"
+	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/simnetz"
 )
 
 // pikoSim is a classic KOSTAL PIKO's `/api/dxs.json`: it answers every
@@ -29,14 +31,14 @@ type pikoSim struct {
 	srv       *httptest.Server
 }
 
-func startPikoSim(t *testing.T) *pikoSim {
+func startPikoSim(t *testing.T, netz *simnetz.Speicher) *pikoSim {
 	t.Helper()
 	p := &pikoSim{values: map[int]any{
 		67109120: 1234.5, // AC power
 		16780544: "PIKO 20", 16777728: "12345678", 16779267: "06.53", 16779265: "06.17",
 		16780032: 3.0, // Einspeisen (MPP)
 	}}
-	p.srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	p.srv = StartHTTPForTest(t, netz, func(w http.ResponseWriter, r *http.Request) {
 		p.mu.Lock()
 		silent, status, values := p.silent, p.status, p.values
 		umgekehrt := p.umgekehrt
@@ -74,8 +76,7 @@ func startPikoSim(t *testing.T) *pikoSim {
 		})
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = w.Write(body)
-	}))
-	t.Cleanup(p.srv.Close)
+	})
 	return p
 }
 
@@ -94,68 +95,77 @@ func fastKostalDxs() Options {
 }
 
 func TestKostalDxsSelectionDrivesTheReadOntoTheBus(t *testing.T) {
-	p := startPikoSim(t)
-	r := newRig(t, fastKostalDxs())
-	host, port := p.hostPort()
-	raw, _ := json.Marshal(pikoDxsSel(host, port))
-	if err := r.bus.Publish(localbus.TopicInverterConfig, raw, true); err != nil {
-		t.Fatal(err)
-	}
-	msg := decodeJSON(t, r.wait(localbus.TopicTelemetry, 1, 5*time.Second)[0])
-	if msg["pv_power_kw"] != 1.235 || len(msg) != 2 {
-		t.Fatalf("PIKO-Messwert (Web-API): nur pv_power_kw + ts: %v", msg)
-	}
+	synctest.Test(t, func(t *testing.T) {
+		netz := simnetz.NeuerSpeicher()
+		p := startPikoSim(t, netz)
+		r := newRig(t, netz, fastKostalDxs())
+		host, port := p.hostPort()
+		raw, _ := json.Marshal(pikoDxsSel(host, port))
+		if err := r.bus.Publish(localbus.TopicInverterConfig, raw, true); err != nil {
+			t.Fatal(err)
+		}
+		msg := decodeJSON(t, r.wait(localbus.TopicTelemetry, 1, 5*time.Second)[0])
+		if msg["pv_power_kw"] != 1.235 || len(msg) != 2 {
+			t.Fatalf("PIKO-Messwert (Web-API): nur pv_power_kw + ts: %v", msg)
+		}
+	})
 }
 
 func TestKostalDxsNightOrDeadWebserverPublishesNothing(t *testing.T) {
-	p := startPikoSim(t)
-	p.mu.Lock()
-	delete(p.values, 67109120) // night: no AC id in the response
-	p.mu.Unlock()
-	r := newRig(t, fastKostalDxs())
-	host, port := p.hostPort()
-	raw, _ := json.Marshal(pikoDxsSel(host, port))
-	if err := r.bus.Publish(localbus.TopicInverterConfig, raw, true); err != nil {
-		t.Fatal(err)
-	}
-	time.Sleep(900 * time.Millisecond)
-	if r.count(localbus.TopicTelemetry) != 0 {
-		t.Fatal("ohne AC-Leistung darf nichts erscheinen (abwesend, nie 0)")
-	}
+	synctest.Test(t, func(t *testing.T) {
+		netz := simnetz.NeuerSpeicher()
+		p := startPikoSim(t, netz)
+		p.mu.Lock()
+		delete(p.values, 67109120) // night: no AC id in the response
+		p.mu.Unlock()
+		r := newRig(t, netz, fastKostalDxs())
+		host, port := p.hostPort()
+		raw, _ := json.Marshal(pikoDxsSel(host, port))
+		if err := r.bus.Publish(localbus.TopicInverterConfig, raw, true); err != nil {
+			t.Fatal(err)
+		}
+		time.Sleep(900 * time.Millisecond)
+		if r.count(localbus.TopicTelemetry) != 0 {
+			t.Fatal("ohne AC-Leistung darf nichts erscheinen (abwesend, nie 0)")
+		}
+	})
 }
 
 func TestKostalDxsConnectionTestClassifiesHonestly(t *testing.T) {
-	p := startPikoSim(t)
-	r := newRig(t, fastKostalDxs())
-	host, port := p.hostPort()
+	synctest.Test(t, func(t *testing.T) {
+		netz := simnetz.NeuerSpeicher()
+		p := startPikoSim(t, netz)
+		r := newRig(t, netz, fastKostalDxs())
+		host, port := p.hostPort()
 
-	ok := testRead(t, r, "ok", pikoDxsSel(host, port))
-	if rd, _ := ok["reading"].(map[string]any); ok["ok"] != true || rd["pv_kw"] != 1.235 || len(rd) != 1 {
-		t.Fatalf("gesunder PIKO: %v", ok)
-	}
-	if msg, _ := ok["message"].(string); !strings.Contains(msg, "PIKO 20") || !strings.Contains(msg, "06.53") {
-		t.Errorf("Typ/UI-Fassung muessen in der Meldung stehen: %v", ok)
-	}
+		ok := testRead(t, r, "ok", pikoDxsSel(host, port))
+		if rd, _ := ok["reading"].(map[string]any); ok["ok"] != true || rd["pv_kw"] != 1.235 || len(rd) != 1 {
+			t.Fatalf("gesunder PIKO: %v", ok)
+		}
+		if msg, _ := ok["message"].(string); !strings.Contains(msg, "PIKO 20") || !strings.Contains(msg, "06.53") {
+			t.Errorf("Typ/UI-Fassung muessen in der Meldung stehen: %v", ok)
+		}
 
-	p.mu.Lock()
-	p.status = 404
-	p.mu.Unlock()
-	if res := testRead(t, r, "404", pikoDxsSel(host, port)); res["error_code"] != "invalid_response" {
-		t.Errorf("HTTP 404 (UI < 06, nur index.fhtml): %v", res)
-	}
-	p.mu.Lock()
-	p.status = 0
-	p.silent = true
-	p.mu.Unlock()
-	if res := testRead(t, r, "silent", pikoDxsSel(host, port)); res["error_code"] != "no_answer" {
-		t.Errorf("stiller Webserver (Zeitgrenze ueberschritten): %v", res)
-	}
-	dead := freeAddr(t)
-	dh, dp, _ := net.SplitHostPort(dead)
-	if res := testRead(t, r, "dead", pikoDxsSel(dh, dp)); res["error_code"] != "unreachable" {
-		t.Errorf("Webserver nicht erreichbar: %v", res)
-	}
-	if res := testRead(t, r, "noip", pikoDxsSel("", 80)); res["error_code"] != "invalid_request" || res["message"] != "keine IP-Adresse" {
-		t.Errorf("ohne IP: %v", res)
-	}
+		p.mu.Lock()
+		p.status = 404
+		p.mu.Unlock()
+		if res := testRead(t, r, "404", pikoDxsSel(host, port)); res["error_code"] != "invalid_response" {
+			t.Errorf("HTTP 404 (UI < 06, nur index.fhtml): %v", res)
+		}
+		p.mu.Lock()
+		p.status = 0
+		p.silent = true
+		p.mu.Unlock()
+		if res := testRead(t, r, "silent", pikoDxsSel(host, port)); res["error_code"] != "no_answer" {
+			t.Errorf("stiller Webserver (Zeitgrenze ueberschritten): %v", res)
+		}
+		dead := netz.FreieAdresse()
+		dh, dp, _ := net.SplitHostPort(dead)
+		if res := testRead(t, r, "dead", pikoDxsSel(dh, dp)); res["error_code"] != "unreachable" {
+			t.Errorf("Webserver nicht erreichbar: %v", res)
+		}
+		if res := testRead(t, r, "noip", pikoDxsSel("", 80)); res["error_code"] != "invalid_request" || res["message"] != "keine IP-Adresse" {
+			t.Errorf("ohne IP: %v", res)
+		}
+	})
 }

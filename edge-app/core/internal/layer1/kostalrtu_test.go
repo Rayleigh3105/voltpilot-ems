@@ -7,9 +7,11 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/localbus"
+	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/simnetz"
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/solarmanv5"
 )
 
@@ -26,9 +28,9 @@ type gatewaySim struct {
 	requests int
 }
 
-func startGatewaySim(t *testing.T, unitID byte, regs map[int]uint16) *gatewaySim {
+func startGatewaySim(t *testing.T, netz *simnetz.Speicher, unitID byte, regs map[int]uint16) *gatewaySim {
 	t.Helper()
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	ln, err := netz.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -93,73 +95,82 @@ func fastKostalRtu() Options {
 }
 
 func TestKostalPikoRtuSelectionDrivesTheReadOntoTheBus(t *testing.T) {
-	g := startGatewaySim(t, 1, map[int]uint16{30030: 1234}) // register label 30031 -> address 30030
-	r := newRig(t, fastKostalRtu())
-	host, port := g.hostPort()
-	raw, _ := json.Marshal(pikoRtuSel(host, port, 1, ""))
-	if err := r.bus.Publish(localbus.TopicInverterConfig, raw, true); err != nil {
-		t.Fatal(err)
-	}
-	msg := decodeJSON(t, r.wait(localbus.TopicTelemetry, 1, 5*time.Second)[0])
-	if msg["pv_power_kw"] != 1.234 || len(msg) != 2 {
-		t.Fatalf("PIKO-Messwert (Modbus RTU): nur pv_power_kw + ts: %v", msg)
-	}
+	synctest.Test(t, func(t *testing.T) {
+		netz := simnetz.NeuerSpeicher()
+		g := startGatewaySim(t, netz, 1, map[int]uint16{30030: 1234}) // register label 30031 -> address 30030
+		r := newRig(t, netz, fastKostalRtu())
+		host, port := g.hostPort()
+		raw, _ := json.Marshal(pikoRtuSel(host, port, 1, ""))
+		if err := r.bus.Publish(localbus.TopicInverterConfig, raw, true); err != nil {
+			t.Fatal(err)
+		}
+		msg := decodeJSON(t, r.wait(localbus.TopicTelemetry, 1, 5*time.Second)[0])
+		if msg["pv_power_kw"] != 1.234 || len(msg) != 2 {
+			t.Fatalf("PIKO-Messwert (Modbus RTU): nur pv_power_kw + ts: %v", msg)
+		}
+	})
 }
 
 func TestKostalPikoRtuWrongUnitIDPublishesNothing(t *testing.T) {
-	g := startGatewaySim(t, 7, map[int]uint16{30030: 1234})
-	r := newRig(t, fastKostalRtu())
-	host, port := g.hostPort()
-	raw, _ := json.Marshal(pikoRtuSel(host, port, 1, "")) // configured 1, device sits at 7
-	if err := r.bus.Publish(localbus.TopicInverterConfig, raw, true); err != nil {
-		t.Fatal(err)
-	}
-	time.Sleep(900 * time.Millisecond)
-	if r.count(localbus.TopicTelemetry) != 0 {
-		t.Fatal("falsche Geraeteadresse darf nichts veroeffentlichen")
-	}
+	synctest.Test(t, func(t *testing.T) {
+		netz := simnetz.NeuerSpeicher()
+		g := startGatewaySim(t, netz, 7, map[int]uint16{30030: 1234})
+		r := newRig(t, netz, fastKostalRtu())
+		host, port := g.hostPort()
+		raw, _ := json.Marshal(pikoRtuSel(host, port, 1, "")) // configured 1, device sits at 7
+		if err := r.bus.Publish(localbus.TopicInverterConfig, raw, true); err != nil {
+			t.Fatal(err)
+		}
+		time.Sleep(900 * time.Millisecond)
+		if r.count(localbus.TopicTelemetry) != 0 {
+			t.Fatal("falsche Geraeteadresse darf nichts veroeffentlichen")
+		}
+	})
 }
 
 func TestKostalPikoRtuConnectionTestClassifiesHonestlyAndCrossChecks(t *testing.T) {
-	g := startGatewaySim(t, 1, map[int]uint16{
-		30030: 1234, // AC total power (label 30031)
-		30043: 20000,
+	synctest.Test(t, func(t *testing.T) {
+		netz := simnetz.NeuerSpeicher()
+		g := startGatewaySim(t, netz, 1, map[int]uint16{
+			30030: 1234, // AC total power (label 30031)
+			30043: 20000,
+		})
+		r := newRig(t, netz, fastKostalRtu())
+		host, port := g.hostPort()
+
+		// Without a cross-check IP: a plain, honest "no cross-check" note.
+		ok := testRead(t, r, "ok", pikoRtuSel(host, port, 1, ""))
+		if rd, _ := ok["reading"].(map[string]any); ok["ok"] != true || rd["pv_kw"] != 1.234 {
+			t.Fatalf("gesunder PIKO ueber RTU: %v", ok)
+		}
+		if msg, _ := ok["message"].(string); !strings.Contains(msg, "1.234 kW") || !strings.Contains(msg, "keine Gegenprobe") {
+			t.Errorf("ohne Gegenprobe-IP muss das ehrlich benannt werden: %v", ok)
+		}
+
+		// With a cross-check IP set but unreachable on the fixed Web-API port 80
+		// (a real PIKO's dxs.json is always port 80, no port field on this
+		// optional cross-check address - cross_check_ip only): an honest note,
+		// never a failed test (the RTU read already succeeded on its own).
+		unreachable := netz.FreieAdresse()
+		uh, _, _ := net.SplitHostPort(unreachable)
+		cross := testRead(t, r, "cross", pikoRtuSel(host, port, 1, uh))
+		if msg, _ := cross["message"].(string); cross["ok"] != true || !strings.Contains(msg, "nicht erreichbar") {
+			t.Errorf("unerreichbare Gegenprobe darf den Test nicht scheitern lassen, nur ehrlich benennen: %v", cross)
+		}
+
+		if res := testRead(t, r, "wrongunit", pikoRtuSel(host, port, 9, "")); res["error_code"] != "invalid_response" && res["error_code"] != "no_answer" {
+			t.Errorf("falsche Geraeteadresse: %v", res)
+		}
+		if res := testRead(t, r, "range", pikoRtuSel(host, port, 999, "")); res["error_code"] != "invalid_request" {
+			t.Errorf("Geraeteadresse ausserhalb 1-247: %v", res)
+		}
+		dead := netz.FreieAdresse()
+		dh, dp, _ := net.SplitHostPort(dead)
+		if res := testRead(t, r, "dead", pikoRtuSel(dh, dp, 1, "")); res["error_code"] != "unreachable" {
+			t.Errorf("Wandler nicht erreichbar: %v", res)
+		}
+		if res := testRead(t, r, "noip", pikoRtuSel("", 8899, 1, "")); res["error_code"] != "invalid_request" || res["message"] != "keine IP-Adresse" {
+			t.Errorf("ohne IP: %v", res)
+		}
 	})
-	r := newRig(t, fastKostalRtu())
-	host, port := g.hostPort()
-
-	// Without a cross-check IP: a plain, honest "no cross-check" note.
-	ok := testRead(t, r, "ok", pikoRtuSel(host, port, 1, ""))
-	if rd, _ := ok["reading"].(map[string]any); ok["ok"] != true || rd["pv_kw"] != 1.234 {
-		t.Fatalf("gesunder PIKO ueber RTU: %v", ok)
-	}
-	if msg, _ := ok["message"].(string); !strings.Contains(msg, "1.234 kW") || !strings.Contains(msg, "keine Gegenprobe") {
-		t.Errorf("ohne Gegenprobe-IP muss das ehrlich benannt werden: %v", ok)
-	}
-
-	// With a cross-check IP set but unreachable on the fixed Web-API port 80
-	// (a real PIKO's dxs.json is always port 80, no port field on this
-	// optional cross-check address - cross_check_ip only): an honest note,
-	// never a failed test (the RTU read already succeeded on its own).
-	unreachable := freeAddr(t)
-	uh, _, _ := net.SplitHostPort(unreachable)
-	cross := testRead(t, r, "cross", pikoRtuSel(host, port, 1, uh))
-	if msg, _ := cross["message"].(string); cross["ok"] != true || !strings.Contains(msg, "nicht erreichbar") {
-		t.Errorf("unerreichbare Gegenprobe darf den Test nicht scheitern lassen, nur ehrlich benennen: %v", cross)
-	}
-
-	if res := testRead(t, r, "wrongunit", pikoRtuSel(host, port, 9, "")); res["error_code"] != "invalid_response" && res["error_code"] != "no_answer" {
-		t.Errorf("falsche Geraeteadresse: %v", res)
-	}
-	if res := testRead(t, r, "range", pikoRtuSel(host, port, 999, "")); res["error_code"] != "invalid_request" {
-		t.Errorf("Geraeteadresse ausserhalb 1-247: %v", res)
-	}
-	dead := freeAddr(t)
-	dh, dp, _ := net.SplitHostPort(dead)
-	if res := testRead(t, r, "dead", pikoRtuSel(dh, dp, 1, "")); res["error_code"] != "unreachable" {
-		t.Errorf("Wandler nicht erreichbar: %v", res)
-	}
-	if res := testRead(t, r, "noip", pikoRtuSel("", 8899, 1, "")); res["error_code"] != "invalid_request" || res["message"] != "keine IP-Adresse" {
-		t.Errorf("ohne IP: %v", res)
-	}
 }

@@ -16,6 +16,7 @@ import (
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/huaweidecode"
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/kacoserial"
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/kostaldxs"
+	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/solarmanv5"
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/sources"
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/testconn"
 )
@@ -43,13 +44,13 @@ var (
 // newHTTPClient is the read-only client for LAN devices: no proxy from the
 // environment, no keep-alive (the go-e's ESP32 has few sockets; one short
 // request every 5 s needs none).
-func newHTTPClient(timeout time.Duration) *http.Client {
+func newHTTPClient(d solarmanv5.Dialer, timeout time.Duration) *http.Client {
 	return &http.Client{
 		Timeout: timeout,
 		Transport: &http.Transport{
 			Proxy:             nil,
 			DisableKeepAlives: true,
-			DialContext:       (&net.Dialer{Timeout: timeout}).DialContext,
+			DialContext:       d.DialContext,
 		},
 	}
 }

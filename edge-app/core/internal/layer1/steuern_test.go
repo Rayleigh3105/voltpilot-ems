@@ -8,9 +8,11 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/localbus"
+	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/simnetz"
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/solarmanv5/v5sim"
 )
 
@@ -76,10 +78,10 @@ func readbackUntil(t *testing.T, r *rig, l *busLog, over map[string]any, ok func
 	return nil
 }
 
-func steuerRig(t *testing.T) (*rig, *busLog, string) {
+func steuerRig(t *testing.T, netz *simnetz.Speicher) (*rig, *busLog, string) {
 	t.Helper()
 	ablage := filepath.Join(t.TempDir(), "steuern.json")
-	r := newRig(t, Options{SteuerAblage: ablage, Poll: time.Hour})
+	r := newRig(t, netz, Options{SteuerAblage: ablage, Poll: time.Hour})
 	return r, r.listen(localbus.TopicControlReadback), ablage
 }
 
@@ -98,22 +100,25 @@ func pruefstand(t *testing.T) {
 // the table for its own duration to keep proving the general mechanism: no
 // entry, no write frame - regardless of which family it is.
 func TestSteuernOhneFreigabeSchreibtNichts(t *testing.T) {
-	alt := freigaben
-	freigaben = nil
-	t.Cleanup(func() { freigaben = alt })
-	r, l, _ := steuerRig(t)
-	remoteDeye(r.sim)
-	r.selectSteuerDeye()
-	m := readbackUntil(t, r, l, nil, func(m map[string]any) bool { return m["blocked"] == true })
-	if reason, _ := m["reason"].(string); !strings.Contains(reason, "Edge Light") || !strings.Contains(reason, "Prüfstand") {
-		t.Fatalf("Grund: %v", m)
-	}
-	if m["control_path"] != "remote" || m["certified"] != false {
-		t.Fatalf("Rueckmeldung: %v", m)
-	}
-	if w := r.sim.Writes(); len(w) != 0 {
-		t.Fatalf("ohne Freigabe geschrieben: %+v", w)
-	}
+	synctest.Test(t, func(t *testing.T) {
+		netz := simnetz.NeuerSpeicher()
+		alt := freigaben
+		freigaben = nil
+		t.Cleanup(func() { freigaben = alt })
+		r, l, _ := steuerRig(t, netz)
+		remoteDeye(r.sim)
+		r.selectSteuerDeye()
+		m := readbackUntil(t, r, l, nil, func(m map[string]any) bool { return m["blocked"] == true })
+		if reason, _ := m["reason"].(string); !strings.Contains(reason, "Edge Light") || !strings.Contains(reason, "Prüfstand") {
+			t.Fatalf("Grund: %v", m)
+		}
+		if m["control_path"] != "remote" || m["certified"] != false {
+			t.Fatalf("Rueckmeldung: %v", m)
+		}
+		if w := r.sim.Writes(); len(w) != 0 {
+			t.Fatalf("ohne Freigabe geschrieben: %+v", w)
+		}
+	})
 }
 
 // hybrid_3p (remote) is released in freigaben without a bench build: the
@@ -122,22 +127,25 @@ func TestSteuernOhneFreigabeSchreibtNichts(t *testing.T) {
 // device back - the Edge Light release ANDs with the other gates, it does
 // not replace them.
 func TestSteuernHybrid3pFreigegebenSchreibtOhnePruefstand(t *testing.T) {
-	r, l, _ := steuerRig(t)
-	remoteDeye(r.sim)
-	r.selectSteuerDeye()
-	m := readbackUntil(t, r, l, nil, func(m map[string]any) bool { return m["all_match"] == true })
-	if m["control_path"] != "remote" || m["wrote"] != true || m["certified"] != true {
-		t.Fatalf("Rueckmeldung: %v", m)
-	}
-	if w := r.sim.Writes(); len(w) == 0 {
-		t.Fatalf("mit Freigabe nicht geschrieben")
-	}
-	readbackUntil(t, r, l, map[string]any{"control_enabled": false}, func(m map[string]any) bool {
-		return m["mode"] == "release" && m["all_match"] == true
+	synctest.Test(t, func(t *testing.T) {
+		netz := simnetz.NeuerSpeicher()
+		r, l, _ := steuerRig(t, netz)
+		remoteDeye(r.sim)
+		r.selectSteuerDeye()
+		m := readbackUntil(t, r, l, nil, func(m map[string]any) bool { return m["all_match"] == true })
+		if m["control_path"] != "remote" || m["wrote"] != true || m["certified"] != true {
+			t.Fatalf("Rueckmeldung: %v", m)
+		}
+		if w := r.sim.Writes(); len(w) == 0 {
+			t.Fatalf("mit Freigabe nicht geschrieben")
+		}
+		readbackUntil(t, r, l, map[string]any{"control_enabled": false}, func(m map[string]any) bool {
+			return m["mode"] == "release" && m["all_match"] == true
+		})
+		if v := r.sim.Reg(0x044c); v != 0 {
+			t.Fatalf("1100 nach der Rueckgabe = %d", v)
+		}
 	})
-	if v := r.sim.Reg(0x044c); v != 0 {
-		t.Fatalf("1100 nach der Rueckgabe = %d", v)
-	}
 }
 
 // hybrid_1p (remote) carries its own ToU register map but the same PR-978
@@ -145,100 +153,105 @@ func TestSteuernHybrid3pFreigegebenSchreibtOhnePruefstand(t *testing.T) {
 // build since 20.11.2026 on the same grounds (PR #1965's shared vectors
 // cover both families).
 func TestSteuernHybrid1pFreigegebenSchreibtOhnePruefstand(t *testing.T) {
-	r, l, _ := steuerRig(t)
-	remoteDeye(r.sim)
-	r.selectSteuerDeyeFamilie("hybrid_1p")
-	m := readbackUntil(t, r, l, nil, func(m map[string]any) bool { return m["all_match"] == true })
-	if m["control_path"] != "remote" || m["wrote"] != true || m["certified"] != true {
-		t.Fatalf("Rueckmeldung: %v", m)
-	}
-	if w := r.sim.Writes(); len(w) == 0 {
-		t.Fatalf("mit Freigabe nicht geschrieben")
-	}
-	readbackUntil(t, r, l, map[string]any{"control_enabled": false}, func(m map[string]any) bool {
-		return m["mode"] == "release" && m["all_match"] == true
+	synctest.Test(t, func(t *testing.T) {
+		netz := simnetz.NeuerSpeicher()
+		r, l, _ := steuerRig(t, netz)
+		remoteDeye(r.sim)
+		r.selectSteuerDeyeFamilie("hybrid_1p")
+		m := readbackUntil(t, r, l, nil, func(m map[string]any) bool { return m["all_match"] == true })
+		if m["control_path"] != "remote" || m["wrote"] != true || m["certified"] != true {
+			t.Fatalf("Rueckmeldung: %v", m)
+		}
+		if w := r.sim.Writes(); len(w) == 0 {
+			t.Fatalf("mit Freigabe nicht geschrieben")
+		}
+		readbackUntil(t, r, l, map[string]any{"control_enabled": false}, func(m map[string]any) bool {
+			return m["mode"] == "release" && m["all_match"] == true
+		})
+		if v := r.sim.Reg(0x044c); v != 0 {
+			t.Fatalf("1100 nach der Rueckgabe = %d", v)
+		}
 	})
-	if v := r.sim.Reg(0x044c); v != 0 {
-		t.Fatalf("1100 nach der Rueckgabe = %d", v)
-	}
 }
 
 // The bench build drives the remote block in the load-bearing order -
 // watchdog first, enable last - reads it back, and a kill-off hands the
 // device back with 1100 <- 0.
 func TestSteuernPruefstandFernsteuerungUndRueckgabe(t *testing.T) {
-	pruefstand(t)
-	r, l, _ := steuerRig(t)
-	remoteDeye(r.sim)
-	r.selectSteuerDeye()
-	m := readbackUntil(t, r, l, nil, func(m map[string]any) bool { return m["all_match"] == true })
-	if m["control_path"] != "remote" || m["wrote"] != true || m["certified"] != true {
-		t.Fatalf("Rueckmeldung: %v", m)
-	}
-	var order []uint16
-	for _, w := range r.sim.Writes() {
-		if w.Fn != 0x10 || len(w.Values) != 1 {
-			t.Fatalf("Schreibrahmen %+v (erwartet FC16 mit einem Wort)", w)
+	synctest.Test(t, func(t *testing.T) {
+		netz := simnetz.NeuerSpeicher()
+		pruefstand(t)
+		r, l, _ := steuerRig(t, netz)
+		remoteDeye(r.sim)
+		r.selectSteuerDeye()
+		m := readbackUntil(t, r, l, nil, func(m map[string]any) bool { return m["all_match"] == true })
+		if m["control_path"] != "remote" || m["wrote"] != true || m["certified"] != true {
+			t.Fatalf("Rueckmeldung: %v", m)
 		}
-		order = append(order, w.Start)
-	}
-	if len(order) < 5 || order[0] != 0x044d || order[len(order)-1] != 0x044c {
-		t.Fatalf("Reihenfolge %x: Totmann zuerst, Fernsteuerung zuletzt", order)
-	}
-	// -1.5 kW discharge on 30 kW: +50 units in 1109 (Deye + = discharge).
-	if v := r.sim.Reg(0x0455); v != 50 {
-		t.Fatalf("1109 = %d, erwartet 50", v)
-	}
-	readbackUntil(t, r, l, map[string]any{"control_enabled": false}, func(m map[string]any) bool {
-		return m["mode"] == "release" && m["all_match"] == true
+		var order []uint16
+		for _, w := range r.sim.Writes() {
+			if w.Fn != 0x10 || len(w.Values) != 1 {
+				t.Fatalf("Schreibrahmen %+v (erwartet FC16 mit einem Wort)", w)
+			}
+			order = append(order, w.Start)
+		}
+		if len(order) < 5 || order[0] != 0x044d || order[len(order)-1] != 0x044c {
+			t.Fatalf("Reihenfolge %x: Totmann zuerst, Fernsteuerung zuletzt", order)
+		}
+		// -1.5 kW discharge on 30 kW: +50 units in 1109 (Deye + = discharge).
+		if v := r.sim.Reg(0x0455); v != 50 {
+			t.Fatalf("1109 = %d, erwartet 50", v)
+		}
+		readbackUntil(t, r, l, map[string]any{"control_enabled": false}, func(m map[string]any) bool {
+			return m["mode"] == "release" && m["all_match"] == true
+		})
+		if v := r.sim.Reg(0x044c); v != 0 {
+			t.Fatalf("1100 nach der Rueckgabe = %d", v)
+		}
 	})
-	if v := r.sim.Reg(0x044c); v != 0 {
-		t.Fatalf("1100 nach der Rueckgabe = %d", v)
-	}
 }
 
 // A snapshot left in the durable store means a ToU session never handed
 // back: at start the installer's values are restored and the snapshot cleared.
 func TestSteuernAbsturzWiederherstellung(t *testing.T) {
-	dir := t.TempDir()
-	ablage := filepath.Join(dir, "steuern.json")
-	sim, err := v5sim.Start("127.0.0.1:0", testSerial)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer sim.Close()
-	_, port, _ := net.SplitHostPort(sim.Addr())
-	p, _ := strconv.Atoi(port)
-	sim.Set(map[uint16]uint16{0x008d: 0, 0x0092: 0x00ff})
-	raw, _ := json.Marshal(map[string]any{"snapshot": map[string]any{"family": "hybrid_3p",
-		"connection": map[string]any{"ip": "127.0.0.1", "port": p, "serial": testSerial, "mb_slave_id": 1, "control_write_fc": 16},
-		"regs":       map[string]any{"141": 1, "146": 0}}})
-	if err := os.WriteFile(ablage, raw, 0o600); err != nil {
-		t.Fatal(err)
-	}
-	r := newRig(t, Options{SteuerAblage: ablage, Poll: time.Hour})
-	_ = r
-	deadline := time.Now().Add(5 * time.Second)
-	for time.Now().Before(deadline) {
-		if b, _ := os.ReadFile(ablage); strings.Contains(string(b), `"snapshot":null`) {
-			break
+	synctest.Test(t, func(t *testing.T) {
+		netz := simnetz.NeuerSpeicher()
+		dir := t.TempDir()
+		ablage := filepath.Join(dir, "steuern.json")
+		sim := StartDeyeForTest(t, netz)
+		_, port, _ := net.SplitHostPort(sim.Addr())
+		p, _ := strconv.Atoi(port)
+		sim.Set(map[uint16]uint16{0x008d: 0, 0x0092: 0x00ff})
+		raw, _ := json.Marshal(map[string]any{"snapshot": map[string]any{"family": "hybrid_3p",
+			"connection": map[string]any{"ip": "127.0.0.1", "port": p, "serial": testSerial, "mb_slave_id": 1, "control_write_fc": 16},
+			"regs":       map[string]any{"141": 1, "146": 0}}})
+		if err := os.WriteFile(ablage, raw, 0o600); err != nil {
+			t.Fatal(err)
 		}
-		time.Sleep(20 * time.Millisecond)
-	}
-	if sim.Reg(0x008d) != 1 || sim.Reg(0x0092) != 0 {
-		t.Fatalf("nicht wiederhergestellt: 0x8d=%d 0x92=%d", sim.Reg(0x008d), sim.Reg(0x0092))
-	}
-	if b, _ := os.ReadFile(ablage); !strings.Contains(string(b), `"snapshot":null`) {
-		t.Fatalf("Snapshot nicht geloescht: %s", b)
-	}
+		r := newRig(t, netz, Options{SteuerAblage: ablage, Poll: time.Hour})
+		_ = r
+		deadline := time.Now().Add(5 * time.Second)
+		for time.Now().Before(deadline) {
+			if b, _ := os.ReadFile(ablage); strings.Contains(string(b), `"snapshot":null`) {
+				break
+			}
+			time.Sleep(20 * time.Millisecond)
+		}
+		if sim.Reg(0x008d) != 1 || sim.Reg(0x0092) != 0 {
+			t.Fatalf("nicht wiederhergestellt: 0x8d=%d 0x92=%d", sim.Reg(0x008d), sim.Reg(0x0092))
+		}
+		if b, _ := os.ReadFile(ablage); !strings.Contains(string(b), `"snapshot":null`) {
+			t.Fatalf("Snapshot nicht geloescht: %s", b)
+		}
+	})
 }
 
 // The generic SunSpec / Modbus write against the simulator profile's compact
 // block (40 setpoint, 41 enable, 42 PV limit) on the one-client write device.
-func modbusSteuerRig(t *testing.T) (*rig, *busLog, *schreibGeraet) {
+func modbusSteuerRig(t *testing.T, netz *simnetz.Speicher) (*rig, *busLog, *schreibGeraet) {
 	t.Helper()
-	g := startSchreibGeraet(t)
-	r := newRig(t, Options{Poll: time.Hour})
+	g := startSchreibGeraet(t, netz)
+	r := newRig(t, netz, Options{Poll: time.Hour})
 	raw, _ := json.Marshal(map[string]any{"schema_version": "1.0", "brand": "generic_modbus", "model": "sunspec-sim",
 		"family": "sunspec", "communication": "modbus_tcp", "control_tier": 1,
 		"connection": map[string]any{"ip": "127.0.0.1", "port": g.port(), "unit_id": 1}})
@@ -251,35 +264,41 @@ func modbusSteuerRig(t *testing.T) (*rig, *busLog, *schreibGeraet) {
 // Fleet-certified as the simulator profile is, Edge Light without its release
 // only reads the block back (certified false) and writes nothing.
 func TestSteuernModbusOhneFreigabeLiestNur(t *testing.T) {
-	r, l, g := modbusSteuerRig(t)
-	m := readbackUntil(t, r, l, map[string]any{"device_certified": false, "battery_setpoint_kw": 2.5},
-		func(m map[string]any) bool { return m["certified"] == false })
-	if regs, _ := m["registers"].([]any); len(regs) != 3 {
-		t.Fatalf("Rueckmeldung: %v", m)
-	}
-	if w := g.geschrieben(); len(w) != 0 {
-		t.Fatalf("ohne Freigabe geschrieben: %v", w)
-	}
+	synctest.Test(t, func(t *testing.T) {
+		netz := simnetz.NeuerSpeicher()
+		r, l, g := modbusSteuerRig(t, netz)
+		m := readbackUntil(t, r, l, map[string]any{"device_certified": false, "battery_setpoint_kw": 2.5},
+			func(m map[string]any) bool { return m["certified"] == false })
+		if regs, _ := m["registers"].([]any); len(regs) != 3 {
+			t.Fatalf("Rueckmeldung: %v", m)
+		}
+		if w := g.geschrieben(); len(w) != 0 {
+			t.Fatalf("ohne Freigabe geschrieben: %v", w)
+		}
+	})
 }
 
 // The bench build writes setpoint, enable and PV limit with FC6, reads them
 // back held, and a kill-off hands the device back (enable 0, limit cleared).
 func TestSteuernModbusPruefstand(t *testing.T) {
-	pruefstand(t)
-	r, l, g := modbusSteuerRig(t)
-	readbackUntil(t, r, l, map[string]any{"device_certified": false, "battery_setpoint_kw": 2.5, "pv_limit_kw": 3},
-		func(m map[string]any) bool { return m["all_match"] == true && m["certified"] == true })
-	if g.reg(40) != 250 || g.reg(41) != 1 || g.reg(42) != 300 {
-		t.Fatalf("Register 40/41/42 = %d/%d/%d", g.reg(40), g.reg(41), g.reg(42))
-	}
-	for _, fc := range g.geschrieben() {
-		if fc != 6 {
-			t.Fatalf("Schreibrahmen %v (erwartet FC6)", g.geschrieben())
+	synctest.Test(t, func(t *testing.T) {
+		netz := simnetz.NeuerSpeicher()
+		pruefstand(t)
+		r, l, g := modbusSteuerRig(t, netz)
+		readbackUntil(t, r, l, map[string]any{"device_certified": false, "battery_setpoint_kw": 2.5, "pv_limit_kw": 3},
+			func(m map[string]any) bool { return m["all_match"] == true && m["certified"] == true })
+		if g.reg(40) != 250 || g.reg(41) != 1 || g.reg(42) != 300 {
+			t.Fatalf("Register 40/41/42 = %d/%d/%d", g.reg(40), g.reg(41), g.reg(42))
 		}
-	}
-	readbackUntil(t, r, l, map[string]any{"device_certified": false, "control_enabled": false},
-		func(m map[string]any) bool { return m["mode"] == "release" && m["all_match"] == true })
-	if g.reg(41) != 0 || g.reg(42) != 0xffff {
-		t.Fatalf("nach der Rueckgabe: Freigabe %d, PV-Grenze %d", g.reg(41), g.reg(42))
-	}
+		for _, fc := range g.geschrieben() {
+			if fc != 6 {
+				t.Fatalf("Schreibrahmen %v (erwartet FC6)", g.geschrieben())
+			}
+		}
+		readbackUntil(t, r, l, map[string]any{"device_certified": false, "control_enabled": false},
+			func(m map[string]any) bool { return m["mode"] == "release" && m["all_match"] == true })
+		if g.reg(41) != 0 || g.reg(42) != 0xffff {
+			t.Fatalf("nach der Rueckgabe: Freigabe %d, PV-Grenze %d", g.reg(41), g.reg(42))
+		}
+	})
 }

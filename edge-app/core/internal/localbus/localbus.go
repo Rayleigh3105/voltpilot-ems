@@ -186,6 +186,7 @@ package localbus
 
 import (
 	"log/slog"
+	"net"
 
 	mqtt "github.com/mochi-mqtt/server/v2"
 	"github.com/mochi-mqtt/server/v2/hooks/auth"
@@ -272,7 +273,7 @@ const (
 // Bus wraps the embedded broker.
 type Bus struct {
 	server *mqtt.Server
-	tcp    *listeners.TCP
+	ln     listeners.Listener
 }
 
 // Addr returns the listener's actual bound address - the OS-assigned port
@@ -282,10 +283,10 @@ type Bus struct {
 // itself to "reserve" a free port and then handing that address to Start:
 // another process can grab the just-closed port first.
 func (b *Bus) Addr() string {
-	return b.tcp.Address()
+	return b.ln.Address()
 }
 
-// listenerID names the single TCP listener the bus runs on. Close() needs it
+// listenerID names the single listener the bus runs on. Close() needs it
 // by name to shut the listener down BEFORE the library walks the client map -
 // see the comment there.
 const listenerID = "local-bus"
@@ -294,6 +295,15 @@ const listenerID = "local-bus"
 // The bus is a LAN-local trust zone (the compose network / the device
 // itself); it deliberately runs open like the dev EMQX listener.
 func Start(addr string, logger *slog.Logger) (*Bus, error) {
+	return start(listeners.NewTCP(listeners.Config{ID: listenerID, Address: addr}), logger)
+}
+
+// StartOn brings the broker up on ln, e.g. a network in memory (simnetz.Speicher).
+func StartOn(ln net.Listener, logger *slog.Logger) (*Bus, error) {
+	return start(listeners.NewNet(listenerID, ln), logger)
+}
+
+func start(ln listeners.Listener, logger *slog.Logger) (*Bus, error) {
 	server := mqtt.New(&mqtt.Options{InlineClient: true})
 	if logger != nil {
 		server.Log = logger
@@ -301,8 +311,7 @@ func Start(addr string, logger *slog.Logger) (*Bus, error) {
 	if err := server.AddHook(new(auth.AllowHook), nil); err != nil {
 		return nil, err
 	}
-	tcp := listeners.NewTCP(listeners.Config{ID: listenerID, Address: addr})
-	if err := server.AddListener(tcp); err != nil {
+	if err := server.AddListener(ln); err != nil {
 		return nil, err
 	}
 	go func() {
@@ -310,7 +319,7 @@ func Start(addr string, logger *slog.Logger) (*Bus, error) {
 			slog.Error("local bus stopped", "err", err)
 		}
 	}()
-	return &Bus{server: server, tcp: tcp}, nil
+	return &Bus{server: server, ln: ln}, nil
 }
 
 // Subscribe registers an inline handler for a local topic.
@@ -341,7 +350,7 @@ func (b *Bus) Publish(topic string, payload []byte, retain bool) error {
 // We cannot reach into the library, so we take the deadlocking call site out
 // of the picture instead of trying to dodge its race: shut the listener down
 // OURSELVES first, disconnecting its clients through a walk that never locks
-// recursively (`Clients.GetAll` copies under one RLock). `TCP.Close` guards
+// recursively (`Clients.GetAll` copies under one RLock). The listener guards
 // its client walk with `CompareAndSwapUint32(&l.end, 0, 1)`, so the library's
 // own Close() - which runs right after - finds the listener already ended and
 // SKIPS `GetByListener` entirely. It still waits for the client goroutines

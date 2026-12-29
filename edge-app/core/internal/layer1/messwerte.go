@@ -73,10 +73,11 @@ type messwerteZustand struct {
 	seq     uint16
 }
 
-func newMesswerteZustand() messwerteZustand {
+func newMesswerteZustand(d solarmanv5.Dialer) messwerteZustand {
 	return messwerteZustand{quellen: map[string]messwerte.Geraet{}, disc: map[string]*messwerte.Discovery{},
 		discSig: map[string]string{}, kick: make(chan struct{}, 1),
 		http: &http.Client{Timeout: messwerteHTTPTimeout, Transport: &http.Transport{
+			DialContext: d.DialContext,
 			// rejectUnauthorized:false like the palette: a device's self-signed
 			// certificate (GEN24) is the norm in a customer LAN.
 			TLSClientConfig: &tls.Config{InsecureSkipVerify: true}, //nolint:gosec

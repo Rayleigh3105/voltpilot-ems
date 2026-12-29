@@ -142,6 +142,9 @@ func (r *Runtime) vermarkterAbgleich() {
 		z.server = direktvermarkter.NewServer(profil, vermarkterWerteFrist, func(e direktvermarkter.Event) {
 			r.log.Info("Direktvermarkter: Ereignis", "partner", partner, "art", e.Kind)
 		})
+		if r.opts.Listen != nil {
+			z.server.Listen = r.opts.Listen
+		}
 		r.verm = z
 		r.log.Info("Direktvermarkter: Partner eingerichtet", "partner", partner,
 			"lebenszeichen_frist", frist.String())

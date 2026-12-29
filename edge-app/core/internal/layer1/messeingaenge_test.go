@@ -1,10 +1,8 @@
 package layer1
 
 import (
-	"context"
 	"encoding/json"
 	"math"
-	"net"
 	"strings"
 	"testing"
 	"testing/synctest"
@@ -12,7 +10,6 @@ import (
 
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/localbus"
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/measurements"
-	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/messwerte"
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/simnetz"
 )
 
@@ -34,34 +31,13 @@ func (l *busLog) gelesen() map[string]map[string]any {
 	return got
 }
 
-// ohneFrist verbindet ohne Zeitgrenze. Die Frist des Messwegs (3 s je Anfrage) erkennt ein stummes
-// Gerät; der Simulator antwortet immer, und ein ausgelasteter Rechner soll nicht als stumm gelten.
-type ohneFrist struct{}
-
-func (ohneFrist) DialContext(_ context.Context, network, addr string) (net.Conn, error) {
-	c, err := net.Dial(network, addr)
-	if err != nil {
-		return nil, err
-	}
-	return fristlos{c}, nil
-}
-
-type fristlos struct{ net.Conn }
-
-func (fristlos) SetDeadline(time.Time) error { return nil }
-
 // lesedurchgang bewertet den Messplan für die Auswahl und stößt genau einen Lesedurchgang selbst an.
-// Danach steht auf dem Bus, was gemeldet wurde, wie langsam der Rechner auch ist: Kein Takt, keine
-// Frist und keine zweite Abfrage neben dem Messweg.
-func lesedurchgang(t *testing.T, o Options, auswahl map[string]any, messplan []byte) *busLog {
+// Danach steht auf dem Bus, was gemeldet wurde: kein Takt und keine zweite Abfrage neben dem Messweg.
+func lesedurchgang(t *testing.T, netz *simnetz.Speicher, o Options, auswahl map[string]any, messplan []byte) *busLog {
 	t.Helper()
 	l := newBusLog()
-	o.LaneWait, o.Dialer = time.Hour, ohneFrist{}
+	o.Dialer = netz
 	rt := New(l, o)
-	rt.mw.http.Timeout = 0
-	// Stehende Uhr für das Anfragebudget: Sonst zählt eine langsame Antwort als belegte Buszeit, und
-	// der nächste Block wird gar nicht erst gefragt.
-	rt.mw.lz = messwerte.NeueLaufzeit(messwerteIO{rt}, nil, func() int64 { return 0 })
 	raw, _ := json.Marshal(auswahl)
 	rt.onInverterConfig(localbus.TopicInverterConfig, raw)
 	rt.onMessplan(measurements.LocalConfigTopic, messplan)
@@ -96,10 +72,11 @@ func huaweiStrings() map[uint16]uint16 {
 func TestHuaweiStringsReachTheMeasurementPathAfterTheConnectPause(t *testing.T) {
 	lies := func(t *testing.T, o Options) (*huaweiSim, *busLog) {
 		netz := simnetz.NeuerSpeicher()
-		sim := startHuaweiSimOn(netz, huaweiStrings())
+		sim := startHuaweiSim(t, netz, huaweiStrings())
 		sim.deaf = 700 * time.Millisecond
 		rt, l := runImSpeicher(t, netz, o)
-		raw, _ := json.Marshal(huaweiSel("127.0.0.1", 502, nil))
+		host, port := sim.addr()
+		raw, _ := json.Marshal(huaweiSel(host, port, nil))
 		rt.onInverterConfig(localbus.TopicInverterConfig, raw)
 		rt.onMessplan(measurements.LocalConfigTopic, messplanDoc(7,
 			map[string]any{"point_key": "huawei_sun2000_luna.pv-string-count", "cadence_s": 3600},
@@ -146,61 +123,67 @@ func TestHuaweiStringsReachTheMeasurementPathAfterTheConnectPause(t *testing.T) 
 
 // Ein Block, den das Gerät mit einer Ausnahme beantwortet, liefert keinen Wert: unbekannt, nie 0.
 func TestHuaweiStringsWithoutAnswerAreUnknownNeverZero(t *testing.T) {
-	sim := startHuaweiSim(t, huaweiStrings())
-	sim.refuse[32016] = true
-	host, port := sim.addr()
-	l := lesedurchgang(t, Options{HuaweiConnectPause: -1}, huaweiSel(host, port, nil), messplanDoc(8,
-		map[string]any{"point_key": "huawei_sun2000_luna.pv-string-count", "cadence_s": 3600},
-		map[string]any{"point_key": "huawei_sun2000_luna.pv1-voltage", "cadence_s": 60},
-	))
+	synctest.Test(t, func(t *testing.T) {
+		netz := simnetz.NeuerSpeicher()
+		sim := startHuaweiSim(t, netz, huaweiStrings())
+		sim.refuse[32016] = true
+		host, port := sim.addr()
+		l := lesedurchgang(t, netz, Options{HuaweiConnectPause: -1}, huaweiSel(host, port, nil), messplanDoc(8,
+			map[string]any{"point_key": "huawei_sun2000_luna.pv-string-count", "cadence_s": 3600},
+			map[string]any{"point_key": "huawei_sun2000_luna.pv1-voltage", "cadence_s": 60},
+		))
 
-	sim.mu.Lock()
-	anfragen := len(sim.units)
-	sim.mu.Unlock()
-	if anfragen != 2 {
-		t.Fatalf("%d Anfragen am Gerät, erwartet 2: die Zahl der Strings und der abgewiesene Block", anfragen)
-	}
-	got := l.gelesen()
-	if s := got["huawei_sun2000_luna.pv1-voltage"]; s != nil {
-		t.Fatalf("Spannung trotz abgewiesenem Block: %v", s)
-	}
-	if s := got["huawei_sun2000_luna.pv-string-count"]; s == nil || !nahe(s["decoded"], 4) {
-		t.Fatalf("der Rest wird weiter gelesen: %v", s)
-	}
+		sim.mu.Lock()
+		anfragen := len(sim.units)
+		sim.mu.Unlock()
+		if anfragen != 2 {
+			t.Fatalf("%d Anfragen am Gerät, erwartet 2: die Zahl der Strings und der abgewiesene Block", anfragen)
+		}
+		got := l.gelesen()
+		if s := got["huawei_sun2000_luna.pv1-voltage"]; s != nil {
+			t.Fatalf("Spannung trotz abgewiesenem Block: %v", s)
+		}
+		if s := got["huawei_sun2000_luna.pv-string-count"]; s == nil || !nahe(s["decoded"], 4) {
+			t.Fatalf("der Rest wird weiter gelesen: %v", s)
+		}
+	})
 }
 
 // KOSTAL PIKO: ein dxs-Aufruf holt alle neun Werte; die Zuordnung läuft über die dxsId, nie über die
 // Stelle in der Antwort, und ein fehlender Eintrag (DC3 nachts) ist unbekannt, nie 0.
 func TestKostalDxsInputsAreReadByIdNotByPosition(t *testing.T) {
-	p := startPikoSim(t)
-	p.mu.Lock()
-	p.umgekehrt = true
-	p.values[33555202], p.values[33555201], p.values[33555203] = 612.5, 7.25, 4440.0 // DC1 V, A, W
-	p.values[33555458], p.values[33555457], p.values[33555459] = 598.0, 6.5, 3887.0  // DC2
-	p.mu.Unlock()
-	host, port := p.hostPort()
-	l := lesedurchgang(t, Options{}, pikoDxsSel(host, port), messplanDoc(9,
-		map[string]any{"point_key": "kostal_piko.pv1-voltage", "cadence_s": 60},
-		map[string]any{"point_key": "kostal_piko.pv1-current", "cadence_s": 60},
-		map[string]any{"point_key": "kostal_piko.pv1-power", "cadence_s": 60},
-		map[string]any{"point_key": "kostal_piko.pv2-voltage", "cadence_s": 60},
-		map[string]any{"point_key": "kostal_piko.pv3-voltage", "cadence_s": 60},
-	))
-	got := l.gelesen()
-	for key, want := range map[string]float64{
-		"kostal_piko.pv1-voltage": 612.5, "kostal_piko.pv1-current": 7.25, "kostal_piko.pv1-power": 4440,
-		"kostal_piko.pv2-voltage": 598,
-	} {
-		if s := got[key]; s == nil || !nahe(s["decoded"], want) {
-			t.Errorf("%s: %v, want %v", key, s, want)
+	synctest.Test(t, func(t *testing.T) {
+		netz := simnetz.NeuerSpeicher()
+		p := startPikoSim(t, netz)
+		p.mu.Lock()
+		p.umgekehrt = true
+		p.values[33555202], p.values[33555201], p.values[33555203] = 612.5, 7.25, 4440.0 // DC1 V, A, W
+		p.values[33555458], p.values[33555457], p.values[33555459] = 598.0, 6.5, 3887.0  // DC2
+		p.mu.Unlock()
+		host, port := p.hostPort()
+		l := lesedurchgang(t, netz, Options{}, pikoDxsSel(host, port), messplanDoc(9,
+			map[string]any{"point_key": "kostal_piko.pv1-voltage", "cadence_s": 60},
+			map[string]any{"point_key": "kostal_piko.pv1-current", "cadence_s": 60},
+			map[string]any{"point_key": "kostal_piko.pv1-power", "cadence_s": 60},
+			map[string]any{"point_key": "kostal_piko.pv2-voltage", "cadence_s": 60},
+			map[string]any{"point_key": "kostal_piko.pv3-voltage", "cadence_s": 60},
+		))
+		got := l.gelesen()
+		for key, want := range map[string]float64{
+			"kostal_piko.pv1-voltage": 612.5, "kostal_piko.pv1-current": 7.25, "kostal_piko.pv1-power": 4440,
+			"kostal_piko.pv2-voltage": 598,
+		} {
+			if s := got[key]; s == nil || !nahe(s["decoded"], want) {
+				t.Errorf("%s: %v, want %v", key, s, want)
+			}
 		}
-	}
-	if s := got["kostal_piko.pv3-voltage"]; s != nil {
-		t.Errorf("DC3 ohne Eintrag in der Antwort wird nicht erfunden: %v", s)
-	}
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	if len(p.anfragen) != 1 || strings.Count(p.anfragen[0], "dxsEntries=") != 9 {
-		t.Errorf("ein Aufruf holt alle 9 Eingangswerte: %q", p.anfragen)
-	}
+		if s := got["kostal_piko.pv3-voltage"]; s != nil {
+			t.Errorf("DC3 ohne Eintrag in der Antwort wird nicht erfunden: %v", s)
+		}
+		p.mu.Lock()
+		defer p.mu.Unlock()
+		if len(p.anfragen) != 1 || strings.Count(p.anfragen[0], "dxsEntries=") != 9 {
+			t.Errorf("ein Aufruf holt alle 9 Eingangswerte: %q", p.anfragen)
+		}
+	})
 }

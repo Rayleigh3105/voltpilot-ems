@@ -8,10 +8,12 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/inverter"
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/localbus"
+	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/simnetz"
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/sources"
 )
 
@@ -27,10 +29,10 @@ type fakeGoe struct {
 	query  string
 }
 
-func newFakeGoe(t *testing.T) *fakeGoe {
+func newFakeGoe(t *testing.T, netz *simnetz.Speicher) *fakeGoe {
 	t.Helper()
 	g := &fakeGoe{status: 200, body: goeCharging}
-	g.srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+	g.srv = StartHTTPForTest(t, netz, func(w http.ResponseWriter, req *http.Request) {
 		g.mu.Lock()
 		status, body, delay := g.status, g.body, g.delay
 		g.hits++
@@ -41,8 +43,7 @@ func newFakeGoe(t *testing.T) *fakeGoe {
 		}
 		w.WriteHeader(status)
 		_, _ = w.Write([]byte(body))
-	}))
-	t.Cleanup(g.srv.Close)
+	})
 	return g
 }
 
@@ -143,85 +144,91 @@ func TestSourcesConfigIsPlannedLikeTheFlow(t *testing.T) {
 }
 
 func TestAGoeSourceIsReadOntoItsTopic(t *testing.T) {
-	g := newFakeGoe(t)
-	r := newRig(t, Options{Poll: time.Hour, FirstPoll: time.Hour, SourcesFirstPoll: 50 * time.Millisecond, SourcesPoll: 100 * time.Millisecond})
-	r.collectSources()
-	host, port := g.hostPort()
-	if err := r.bus.Publish(sources.TopicConfig, sourcesConfig(goeSource("src-goe", "consumer", host, port)), true); err != nil {
-		t.Fatal(err)
-	}
-	topic := sources.TopicPrefix + "src-goe/telemetry"
-	msg := decodeJSON(t, r.wait(topic, 1, 5*time.Second)[0])
-	if msg["load_kw"] != 11.04 || len(msg) != 2 {
-		t.Fatalf("Verbraucher-Messwert: %v", msg)
-	}
-	if ts, _ := msg["ts"].(string); len(ts) != len("2006-01-02T15:04:05.000Z") || !strings.HasSuffix(ts, "Z") {
-		t.Errorf("ts wie Date.toISOString(): %v", msg["ts"])
-	}
-	g.mu.Lock()
-	q := g.query
-	g.mu.Unlock()
-	if q != "/api/status?filter=nrg,car,alw,amp,wh" {
-		t.Errorf("Anfrage: %s", q)
-	}
+	synctest.Test(t, func(t *testing.T) {
+		netz := simnetz.NeuerSpeicher()
+		g := newFakeGoe(t, netz)
+		r := newRig(t, netz, Options{Poll: time.Hour, FirstPoll: time.Hour, SourcesFirstPoll: 50 * time.Millisecond, SourcesPoll: 100 * time.Millisecond})
+		r.collectSources()
+		host, port := g.hostPort()
+		if err := r.bus.Publish(sources.TopicConfig, sourcesConfig(goeSource("src-goe", "consumer", host, port)), true); err != nil {
+			t.Fatal(err)
+		}
+		topic := sources.TopicPrefix + "src-goe/telemetry"
+		msg := decodeJSON(t, r.wait(topic, 1, 5*time.Second)[0])
+		if msg["load_kw"] != 11.04 || len(msg) != 2 {
+			t.Fatalf("Verbraucher-Messwert: %v", msg)
+		}
+		if ts, _ := msg["ts"].(string); len(ts) != len("2006-01-02T15:04:05.000Z") || !strings.HasSuffix(ts, "Z") {
+			t.Errorf("ts wie Date.toISOString(): %v", msg["ts"])
+		}
+		g.mu.Lock()
+		q := g.query
+		g.mu.Unlock()
+		if q != "/api/status?filter=nrg,car,alw,amp,wh" {
+			t.Errorf("Anfrage: %s", q)
+		}
 
-	// A real 0 (no car / not charging) is a REAL value and is published.
-	g.set(200, goeIdleZero)
-	n := r.count(topic)
-	got := decodeJSON(t, r.wait(topic, n+2, 5*time.Second)[n+1])
-	if v, ok := got["load_kw"]; !ok || v != 0.0 {
-		t.Fatalf("echte 0 muss veroeffentlicht werden: %v", got)
-	}
-	if r.count(localbus.TopicTelemetry) != 0 || r.count(localbus.TopicStatus) != 0 {
-		t.Fatal("eine Energiequelle schreibt weder edge/telemetry noch edge/status")
-	}
+		// A real 0 (no car / not charging) is a REAL value and is published.
+		g.set(200, goeIdleZero)
+		n := r.count(topic)
+		got := decodeJSON(t, r.wait(topic, n+2, 5*time.Second)[n+1])
+		if v, ok := got["load_kw"]; !ok || v != 0.0 {
+			t.Fatalf("echte 0 muss veroeffentlicht werden: %v", got)
+		}
+		if r.count(localbus.TopicTelemetry) != 0 || r.count(localbus.TopicStatus) != 0 {
+			t.Fatal("eine Energiequelle schreibt weder edge/telemetry noch edge/status")
+		}
+	})
 }
 
 func TestAGoeWithoutAValuePublishesNothing(t *testing.T) {
-	g := newFakeGoe(t)
-	r := newRig(t, Options{Poll: time.Hour, FirstPoll: time.Hour, SourcesFirstPoll: 20 * time.Millisecond, SourcesPoll: 50 * time.Millisecond,
-		HTTPTimeout: 300 * time.Millisecond})
-	r.collectSources()
-	host, port := g.hostPort()
-	dead := freeAddr(t)
-	deadHost, deadPort, _ := net.SplitHostPort(dead)
-	if err := r.bus.Publish(sources.TopicConfig, sourcesConfig(
-		goeSource("src-goe", "consumer", host, port),
-		goeSource("src-tot", "consumer", deadHost, deadPort),
-		goeSource("src-pv", "pv-generation", host, port), // a go-e measures no PV: never published
-	), true); err != nil {
-		t.Fatal(err)
-	}
-	for _, body := range []struct {
-		status int
-		body   string
-	}{{200, `{"car":2,"alw":true}`}, {404, `{"error":"x"}`}, {200, `<h1>kaputt</h1>`}, {200, `[1,2]`},
-		{200, `{"car":2,"nrg":[0,0,0,0,0,0,0,0,0,0,0,null,0,0,0,0]}`}} {
-		g.set(body.status, body.body)
-		g.mu.Lock()
-		before := g.hits
-		g.mu.Unlock()
-		deadline := time.Now().Add(3 * time.Second)
-		for {
+	synctest.Test(t, func(t *testing.T) {
+		netz := simnetz.NeuerSpeicher()
+		g := newFakeGoe(t, netz)
+		r := newRig(t, netz, Options{Poll: time.Hour, FirstPoll: time.Hour, SourcesFirstPoll: 20 * time.Millisecond, SourcesPoll: 50 * time.Millisecond,
+			HTTPTimeout: 300 * time.Millisecond})
+		r.collectSources()
+		host, port := g.hostPort()
+		dead := netz.FreieAdresse()
+		deadHost, deadPort, _ := net.SplitHostPort(dead)
+		if err := r.bus.Publish(sources.TopicConfig, sourcesConfig(
+			goeSource("src-goe", "consumer", host, port),
+			goeSource("src-tot", "consumer", deadHost, deadPort),
+			goeSource("src-pv", "pv-generation", host, port), // a go-e measures no PV: never published
+		), true); err != nil {
+			t.Fatal(err)
+		}
+		for _, body := range []struct {
+			status int
+			body   string
+		}{{200, `{"car":2,"alw":true}`}, {404, `{"error":"x"}`}, {200, `<h1>kaputt</h1>`}, {200, `[1,2]`},
+			{200, `{"car":2,"nrg":[0,0,0,0,0,0,0,0,0,0,0,null,0,0,0,0]}`}} {
+			g.set(body.status, body.body)
 			g.mu.Lock()
-			h := g.hits
+			before := g.hits
 			g.mu.Unlock()
-			if h >= before+4 { // both sources read twice with this answer
-				break
+			deadline := time.Now().Add(3 * time.Second)
+			for {
+				g.mu.Lock()
+				h := g.hits
+				g.mu.Unlock()
+				if h >= before+4 { // both sources read twice with this answer
+					break
+				}
+				if time.Now().After(deadline) {
+					t.Fatalf("go-e wurde nicht gelesen (%d Abrufe)", h)
+				}
+				time.Sleep(10 * time.Millisecond)
 			}
-			if time.Now().After(deadline) {
-				t.Fatalf("go-e wurde nicht gelesen (%d Abrufe)", h)
+		}
+		r.mu.Lock()
+		defer r.mu.Unlock()
+		for topic, msgs := range r.msgs {
+			if strings.HasPrefix(topic, sources.TopicPrefix) {
+				t.Fatalf("ohne Ladewert darf nichts erscheinen, %s: %s", topic, msgs[0])
 			}
-			time.Sleep(10 * time.Millisecond)
 		}
-	}
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	for topic, msgs := range r.msgs {
-		if strings.HasPrefix(topic, sources.TopicPrefix) {
-			t.Fatalf("ohne Ladewert darf nichts erscheinen, %s: %s", topic, msgs[0])
-		}
-	}
+	})
 }
 
 func goeSel(host string, port any) map[string]any {
@@ -230,65 +237,68 @@ func goeSel(host string, port any) map[string]any {
 }
 
 func TestGoeConnectionTestClassifiesLikeTestReadJS(t *testing.T) {
-	g := newFakeGoe(t)
-	r := newRig(t, Options{Poll: time.Hour, FirstPoll: time.Hour, SourcesFirstPoll: time.Hour, HTTPTimeout: 300 * time.Millisecond})
-	host, port := g.hostPort()
+	synctest.Test(t, func(t *testing.T) {
+		netz := simnetz.NeuerSpeicher()
+		g := newFakeGoe(t, netz)
+		r := newRig(t, netz, Options{Poll: time.Hour, FirstPoll: time.Hour, SourcesFirstPoll: time.Hour, HTTPTimeout: 300 * time.Millisecond})
+		host, port := g.hostPort()
 
-	ok := testRead(t, r, "ok", goeSel(host, port))
-	if ok["ok"] != true {
-		t.Fatalf("gesunde go-e: %v", ok)
-	}
-	if rd, _ := ok["reading"].(map[string]any); len(rd) != 1 || rd["load_kw"] != 11.04 {
-		t.Errorf("Messwert im Test: %v", ok["reading"])
-	}
-	if _, has := ok["finding"]; has {
-		t.Error("eine go-e liefert nie einen Befund")
-	}
-
-	// A grid meter shows only Netzbezug - a go-e has none: ok, but empty.
-	grid := testRead(t, r, "grid", func() map[string]any { s := goeSel(host, port); s["role"] = "grid-meter"; return s }())
-	if grid["ok"] != true || len(grid["reading"].(map[string]any)) != 0 {
-		t.Errorf("Rolle Netz-Zaehler: %v", grid)
-	}
-
-	for name, c := range map[string]struct {
-		status int
-		body   string
-	}{
-		"HTTP 404":       {404, `{}`},
-		"kein JSON":      {200, `<h1>Not Found</h1>`},
-		"kein Ladewert":  {200, `{"car":2}`},
-		"kein Objekt":    {200, `[{"car":2}]`},
-		"nrg[11] Text":   {200, `{"car":2,"nrg":[0,0,0,0,0,0,0,0,0,0,0,"11040",0,0,0,0]}`},
-		"HTTP 500 leer":  {500, ``},
-		"leere Antwort":  {200, ``},
-		"zu kurzes nrg":  {200, `{"nrg":[1,2,3]}`},
-		"Wahrheitswert":  {200, `true`},
-		"nur Leerzeilen": {200, "\n\n"},
-	} {
-		g.set(c.status, c.body)
-		if res := testRead(t, r, "bad-"+name, goeSel(host, port)); res["ok"] != false || res["error_code"] != "invalid_response" {
-			t.Errorf("%s: %v", name, res)
+		ok := testRead(t, r, "ok", goeSel(host, port))
+		if ok["ok"] != true {
+			t.Fatalf("gesunde go-e: %v", ok)
 		}
-	}
+		if rd, _ := ok["reading"].(map[string]any); len(rd) != 1 || rd["load_kw"] != 11.04 {
+			t.Errorf("Messwert im Test: %v", ok["reading"])
+		}
+		if _, has := ok["finding"]; has {
+			t.Error("eine go-e liefert nie einen Befund")
+		}
 
-	dead := freeAddr(t)
-	dh, dp, _ := net.SplitHostPort(dead)
-	if res := testRead(t, r, "dead", goeSel(dh, dp)); res["error_code"] != "unreachable" {
-		t.Errorf("geschlossener Port: %v", res)
-	}
+		// A grid meter shows only Netzbezug - a go-e has none: ok, but empty.
+		grid := testRead(t, r, "grid", func() map[string]any { s := goeSel(host, port); s["role"] = "grid-meter"; return s }())
+		if grid["ok"] != true || len(grid["reading"].(map[string]any)) != 0 {
+			t.Errorf("Rolle Netz-Zaehler: %v", grid)
+		}
 
-	g.set(200, goeCharging)
-	g.mu.Lock()
-	g.delay = time.Second
-	g.mu.Unlock()
-	if res := testRead(t, r, "slow", goeSel(host, port)); res["error_code"] != "no_answer" {
-		t.Errorf("Zeitueberschreitung: %v", res)
-	}
+		for name, c := range map[string]struct {
+			status int
+			body   string
+		}{
+			"HTTP 404":       {404, `{}`},
+			"kein JSON":      {200, `<h1>Not Found</h1>`},
+			"kein Ladewert":  {200, `{"car":2}`},
+			"kein Objekt":    {200, `[{"car":2}]`},
+			"nrg[11] Text":   {200, `{"car":2,"nrg":[0,0,0,0,0,0,0,0,0,0,0,"11040",0,0,0,0]}`},
+			"HTTP 500 leer":  {500, ``},
+			"leere Antwort":  {200, ``},
+			"zu kurzes nrg":  {200, `{"nrg":[1,2,3]}`},
+			"Wahrheitswert":  {200, `true`},
+			"nur Leerzeilen": {200, "\n\n"},
+		} {
+			g.set(c.status, c.body)
+			if res := testRead(t, r, "bad-"+name, goeSel(host, port)); res["ok"] != false || res["error_code"] != "invalid_response" {
+				t.Errorf("%s: %v", name, res)
+			}
+		}
 
-	if res := testRead(t, r, "noip", goeSel("  ", 80)); res["error_code"] != "invalid_request" || res["message"] != "keine IP-Adresse" {
-		t.Errorf("ohne IP: %v", res)
-	}
+		dead := netz.FreieAdresse()
+		dh, dp, _ := net.SplitHostPort(dead)
+		if res := testRead(t, r, "dead", goeSel(dh, dp)); res["error_code"] != "unreachable" {
+			t.Errorf("geschlossener Port: %v", res)
+		}
+
+		g.set(200, goeCharging)
+		g.mu.Lock()
+		g.delay = time.Second
+		g.mu.Unlock()
+		if res := testRead(t, r, "slow", goeSel(host, port)); res["error_code"] != "no_answer" {
+			t.Errorf("Zeitueberschreitung: %v", res)
+		}
+
+		if res := testRead(t, r, "noip", goeSel("  ", 80)); res["error_code"] != "invalid_request" || res["message"] != "keine IP-Adresse" {
+			t.Errorf("ohne IP: %v", res)
+		}
+	})
 }
 
 // ReadsAsSource is what the core reports to the portal before it applies a

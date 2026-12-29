@@ -11,10 +11,12 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/layer1"
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/measurements"
+	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/simnetz"
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/sources"
 )
 
@@ -75,9 +77,9 @@ type biogasStandIn struct {
 	maxCount int
 }
 
-func starteBiogas(t *testing.T, w map[int]uint16) *biogasStandIn {
+func starteBiogas(t *testing.T, netz *simnetz.Speicher, w map[int]uint16) *biogasStandIn {
 	t.Helper()
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	ln, err := netz.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -158,116 +160,119 @@ func TestBoxReadsTheBiogasImageReadOnlyOnEdgeLightAndEdgeIndustrie(t *testing.T)
 	}
 	for name, optionen := range boxen {
 		t.Run(name, func(t *testing.T) {
-			steuerung := starteBiogas(t, biogasBild(t, "B2"))
-			a := startLightBox(t, optionen(t))
-			bus, err := layer1.DialMQTT(a.Cfg.LocalMQTTAddr, "biogas-beobachter")
-			if err != nil {
-				t.Fatal(err)
-			}
-			t.Cleanup(bus.Close)
-			beob := &busBeobachter{}
-			for _, topic := range []string{measurements.LocalStatusTopic, measurements.LocalSamplesTopic, "edge/events", "edge/data-sources/poll"} {
-				if err := bus.Subscribe(topic, func(topic string, p []byte) {
-					beob.mu.Lock()
-					beob.msgs = append(beob.msgs, struct {
-						topic   string
-						payload []byte
-					}{topic, append([]byte(nil), p...)})
-					beob.mu.Unlock()
-				}); err != nil {
+			synctest.Test(t, func(t *testing.T) {
+				netz := simnetz.NeuerSpeicher()
+				steuerung := starteBiogas(t, netz, biogasBild(t, "B2"))
+				startLightBox(t, netz, optionen(t))
+				bus, err := layer1.DialMQTTForTest(netz, "biogas-beobachter")
+				if err != nil {
 					t.Fatal(err)
 				}
-			}
-			publish := func(topic string, v any) {
-				raw, _ := json.Marshal(v)
-				if err := bus.Publish(topic, raw, true); err != nil {
-					t.Fatal(err)
-				}
-			}
-			publish("edge/entities/"+erzSteuerung+"/config", map[string]any{"entity_id": erzSteuerung,
-				"entity_type": "anlagensteuerung", "edge_source_id": erzPin,
-				"driver": map[string]any{"communication": "modbus_tcp", "data_source_id": erzDatenquelle}})
-			publish(sources.TopicConfig, map[string]any{"schema_version": sources.SchemaVersion, "sources": []any{
-				map[string]any{"id": erzPin, "role": sources.RolePlantController, "communication": "modbus_tcp",
-					"family":     sources.FamilyErzeugerRegisterbild,
-					"connection": map[string]any{"ip": "127.0.0.1", "port": steuerung.port, "unit_id": 1}}}})
-			var auswahl []map[string]any
-			for _, key := range []string{"biogas.gas.methan", "biogas.gas.fackel_stunden", "biogas.b[*].temperatur",
-				"biogas.b[4].soll_temperatur", "biogas.m[2].fehler1", "biogas.m[3].abgas", "biogas.a[6].strom"} {
-				auswahl = append(auswahl, map[string]any{"point_key": key, "cadence_s": 60, "entity_id": erzSteuerung})
-			}
-			publish(measurements.LocalConfigTopic, map[string]any{"schema_version": "2.0", "revision": 5,
-				"catalog_version": "2026.12.23.1", "selections": auswahl})
-
-			waitFor(t, 10*time.Second, "Biogas-Samples", func() bool { return len(beob.alle(measurements.LocalSamplesTopic)) > 0 })
-			var stapel struct {
-				Samples []struct {
-					PointKey string   `json:"point_key"`
-					Decoded  *float64 `json:"decoded"`
-					Quality  string   `json:"quality"`
-					EntityID string   `json:"entity_id"`
-				} `json:"samples"`
-			}
-			if err := json.Unmarshal(beob.alle(measurements.LocalSamplesTopic)[0], &stapel); err != nil {
-				t.Fatal(err)
-			}
-			werte := map[string]float64{}
-			for _, s := range stapel.Samples {
-				if s.EntityID != erzSteuerung || s.Quality != "good" || s.Decoded == nil {
-					t.Errorf("Sample %+v", s)
-					continue
-				}
-				werte[s.PointKey] = *s.Decoded
-			}
-			// Methan 534 * 0.1, Fackelstunden 1873 * 0.1, Behälter 42.1/41.8/39.5/12.0,
-			// Motor-2-Fehler 3012; Behälter 4 hat keine Soll-Temperatur und Antrieb 6
-			// keine Strommessung (Gültig-Bit 0): beide ohne Sample, nie 0.
-			want := map[string]float64{"biogas.gas.methan": 53.4, "biogas.gas.fackel_stunden": 187.3,
-				"biogas.b[1].temperatur": 42.1, "biogas.b[2].temperatur": 41.8, "biogas.b[3].temperatur": 39.5,
-				"biogas.b[4].temperatur": 12, "biogas.m[2].fehler1": 3012}
-			if fmt.Sprint(werte) != fmt.Sprint(want) {
-				t.Errorf("Werte %v, erwartet %v", werte, want)
-			}
-
-			var status measurements.LocalStatus
-			waitFor(t, 10*time.Second, "Status mit Biogas-Punkten", func() bool {
-				alle := beob.alle(measurements.LocalStatusTopic)
-				if len(alle) == 0 {
-					return false
-				}
-				status = measurements.LocalStatus{}
-				_ = json.Unmarshal(alle[len(alle)-1], &status)
-				return strings.Contains(strings.Join(status.Accepted, ","), "biogas.")
-			})
-			angenommen := append([]string(nil), status.Accepted...)
-			sort.Strings(angenommen)
-			if strings.Join(angenommen, ",") != "biogas.a[6].strom,biogas.b[*].temperatur,biogas.b[4].soll_temperatur,biogas.gas.fackel_stunden,biogas.gas.methan,biogas.m[2].fehler1,biogas.m[3].abgas" {
-				t.Errorf("angenommen: %v", status.Accepted)
-			}
-
-			waitFor(t, 5*time.Second, "Lese-Beleg", func() bool {
-				for _, raw := range beob.alle("edge/data-sources/poll") {
-					if strings.Contains(string(raw), `"id":"`+erzDatenquelle+`"`) {
-						return true
+				t.Cleanup(bus.Close)
+				beob := &busBeobachter{}
+				for _, topic := range []string{measurements.LocalStatusTopic, measurements.LocalSamplesTopic, "edge/events", "edge/data-sources/poll"} {
+					if err := bus.Subscribe(topic, func(topic string, p []byte) {
+						beob.mu.Lock()
+						beob.msgs = append(beob.msgs, struct {
+							topic   string
+							payload []byte
+						}{topic, append([]byte(nil), p...)})
+						beob.mu.Unlock()
+					}); err != nil {
+						t.Fatal(err)
 					}
 				}
-				return false
-			})
-
-			// Nur lesend: Funktionscode 4, nie mehr als 125 Wörter, ab 3000.
-			steuerung.mu.Lock()
-			defer steuerung.mu.Unlock()
-			if len(steuerung.andere) != 0 {
-				t.Errorf("Schreib- oder fremde Funktionscodes: %v", steuerung.andere)
-			}
-			if steuerung.maxCount > 125 || len(steuerung.reads) == 0 {
-				t.Errorf("Lesungen %v, größte Anfrage %d Wörter", steuerung.reads, steuerung.maxCount)
-			}
-			for _, r := range steuerung.reads {
-				if !strings.HasPrefix(r, "30") && !strings.HasPrefix(r, "31") {
-					t.Errorf("Lesung außerhalb des Bilds: %s", r)
+				publish := func(topic string, v any) {
+					raw, _ := json.Marshal(v)
+					if err := bus.Publish(topic, raw, true); err != nil {
+						t.Fatal(err)
+					}
 				}
-			}
+				publish("edge/entities/"+erzSteuerung+"/config", map[string]any{"entity_id": erzSteuerung,
+					"entity_type": "anlagensteuerung", "edge_source_id": erzPin,
+					"driver": map[string]any{"communication": "modbus_tcp", "data_source_id": erzDatenquelle}})
+				publish(sources.TopicConfig, map[string]any{"schema_version": sources.SchemaVersion, "sources": []any{
+					map[string]any{"id": erzPin, "role": sources.RolePlantController, "communication": "modbus_tcp",
+						"family":     sources.FamilyErzeugerRegisterbild,
+						"connection": map[string]any{"ip": "127.0.0.1", "port": steuerung.port, "unit_id": 1}}}})
+				var auswahl []map[string]any
+				for _, key := range []string{"biogas.gas.methan", "biogas.gas.fackel_stunden", "biogas.b[*].temperatur",
+					"biogas.b[4].soll_temperatur", "biogas.m[2].fehler1", "biogas.m[3].abgas", "biogas.a[6].strom"} {
+					auswahl = append(auswahl, map[string]any{"point_key": key, "cadence_s": 60, "entity_id": erzSteuerung})
+				}
+				publish(measurements.LocalConfigTopic, map[string]any{"schema_version": "2.0", "revision": 5,
+					"catalog_version": "2026.12.23.1", "selections": auswahl})
+
+				waitFor(t, 10*time.Second, "Biogas-Samples", func() bool { return len(beob.alle(measurements.LocalSamplesTopic)) > 0 })
+				var stapel struct {
+					Samples []struct {
+						PointKey string   `json:"point_key"`
+						Decoded  *float64 `json:"decoded"`
+						Quality  string   `json:"quality"`
+						EntityID string   `json:"entity_id"`
+					} `json:"samples"`
+				}
+				if err := json.Unmarshal(beob.alle(measurements.LocalSamplesTopic)[0], &stapel); err != nil {
+					t.Fatal(err)
+				}
+				werte := map[string]float64{}
+				for _, s := range stapel.Samples {
+					if s.EntityID != erzSteuerung || s.Quality != "good" || s.Decoded == nil {
+						t.Errorf("Sample %+v", s)
+						continue
+					}
+					werte[s.PointKey] = *s.Decoded
+				}
+				// Methan 534 * 0.1, Fackelstunden 1873 * 0.1, Behälter 42.1/41.8/39.5/12.0,
+				// Motor-2-Fehler 3012; Behälter 4 hat keine Soll-Temperatur und Antrieb 6
+				// keine Strommessung (Gültig-Bit 0): beide ohne Sample, nie 0.
+				want := map[string]float64{"biogas.gas.methan": 53.4, "biogas.gas.fackel_stunden": 187.3,
+					"biogas.b[1].temperatur": 42.1, "biogas.b[2].temperatur": 41.8, "biogas.b[3].temperatur": 39.5,
+					"biogas.b[4].temperatur": 12, "biogas.m[2].fehler1": 3012}
+				if fmt.Sprint(werte) != fmt.Sprint(want) {
+					t.Errorf("Werte %v, erwartet %v", werte, want)
+				}
+
+				var status measurements.LocalStatus
+				waitFor(t, 10*time.Second, "Status mit Biogas-Punkten", func() bool {
+					alle := beob.alle(measurements.LocalStatusTopic)
+					if len(alle) == 0 {
+						return false
+					}
+					status = measurements.LocalStatus{}
+					_ = json.Unmarshal(alle[len(alle)-1], &status)
+					return strings.Contains(strings.Join(status.Accepted, ","), "biogas.")
+				})
+				angenommen := append([]string(nil), status.Accepted...)
+				sort.Strings(angenommen)
+				if strings.Join(angenommen, ",") != "biogas.a[6].strom,biogas.b[*].temperatur,biogas.b[4].soll_temperatur,biogas.gas.fackel_stunden,biogas.gas.methan,biogas.m[2].fehler1,biogas.m[3].abgas" {
+					t.Errorf("angenommen: %v", status.Accepted)
+				}
+
+				waitFor(t, 5*time.Second, "Lese-Beleg", func() bool {
+					for _, raw := range beob.alle("edge/data-sources/poll") {
+						if strings.Contains(string(raw), `"id":"`+erzDatenquelle+`"`) {
+							return true
+						}
+					}
+					return false
+				})
+
+				// Nur lesend: Funktionscode 4, nie mehr als 125 Wörter, ab 3000.
+				steuerung.mu.Lock()
+				defer steuerung.mu.Unlock()
+				if len(steuerung.andere) != 0 {
+					t.Errorf("Schreib- oder fremde Funktionscodes: %v", steuerung.andere)
+				}
+				if steuerung.maxCount > 125 || len(steuerung.reads) == 0 {
+					t.Errorf("Lesungen %v, größte Anfrage %d Wörter", steuerung.reads, steuerung.maxCount)
+				}
+				for _, r := range steuerung.reads {
+					if !strings.HasPrefix(r, "30") && !strings.HasPrefix(r, "31") {
+						t.Errorf("Lesung außerhalb des Bilds: %s", r)
+					}
+				}
+			})
 		})
 	}
 }

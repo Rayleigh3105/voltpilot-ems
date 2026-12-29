@@ -83,6 +83,9 @@ type Agent struct {
 	Cfg              config.Config
 	State            *state.Store
 	Bus              *localbus.Bus
+	// Listen, when set before Start, opens the listener of the local bus in
+	// place of net.Listen, e.g. on a network in memory (simnetz.Speicher).
+	Listen func(network, address string) (net.Listener, error)
 
 	// koppelStand is Layer 1's retained Koppelbild status (Edge Light, PFC200
 	// Stufe 4), carried as the heartbeat block koppel - display only.
@@ -1141,6 +1144,17 @@ func New(cfg config.Config) (*Agent, error) {
 	return a, nil
 }
 
+func (a *Agent) startBus(logger *slog.Logger) (*localbus.Bus, error) {
+	if a.Listen == nil {
+		return localbus.Start(a.Cfg.LocalMQTTAddr, logger)
+	}
+	ln, err := a.Listen("tcp", a.Cfg.LocalMQTTAddr)
+	if err != nil {
+		return nil, err
+	}
+	return localbus.StartOn(ln, logger)
+}
+
 // Start brings up the local bus, the setpoint loop, enrollment and the cloud
 // link. It returns once the local side is up; enrollment/cloud run in the
 // background (claiming may happen days later).
@@ -1148,7 +1162,7 @@ func (a *Agent) Start(ctx context.Context) error {
 	ctx, a.cancel = context.WithCancel(ctx)
 	a.ctx = ctx
 
-	bus, err := localbus.Start(a.Cfg.LocalMQTTAddr, slog.Default().WithGroup("localbus"))
+	bus, err := a.startBus(slog.Default().WithGroup("localbus"))
 	if err != nil {
 		return fmt.Errorf("local bus: %w", err)
 	}

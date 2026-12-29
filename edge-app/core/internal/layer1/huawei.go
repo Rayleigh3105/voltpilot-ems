@@ -53,13 +53,9 @@ type huaweiRead struct {
 	Attempts int
 }
 
-// dialTCP is the box's plain TCP dialer, the test's injected one when set.
+// dialTCP is Options.Dialer as modbustcp.Dial takes it.
 func (r *Runtime) dialTCP(ctx context.Context, addr string) (net.Conn, error) {
-	if r.opts.Dialer != nil {
-		return r.opts.Dialer.DialContext(ctx, "tcp", addr)
-	}
-	var d net.Dialer
-	return d.DialContext(ctx, "tcp", addr)
+	return r.opts.dialer(0).DialContext(ctx, "tcp", addr)
 }
 
 // readHuawei runs one session. err != nil is a TRANSPORT failure (dial, timeout,

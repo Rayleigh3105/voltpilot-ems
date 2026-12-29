@@ -18,7 +18,11 @@ import (
 const testSerial = 2985159064
 
 // rig is a real local bus (the core's embedded broker), a real MQTT client
-// for Layer 1 and a simulated Solarman logger - everything but the core.
+// for Layer 1 and a simulated Solarman logger - everything but the core. Bus
+// and devices sit on a network in memory, and every test runs in a synctest
+// bubble: the clock moves only while nothing is left to do. The limits of the
+// box (400 ms for an answer) and the time a test gives it are then the same on
+// every computer, however busy it is.
 type rig struct {
 	t    *testing.T
 	bus  *localbus.Bus
@@ -30,28 +34,29 @@ type rig struct {
 	msgs map[string][][]byte
 }
 
-func freeAddr(t *testing.T) string {
+// startBus is the core's broker on netz.
+func startBus(t *testing.T, netz *simnetz.Speicher) *localbus.Bus {
 	t.Helper()
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	ln, err := netz.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
 	}
-	addr := ln.Addr().String()
-	_ = ln.Close()
-	return addr
+	bus, err := localbus.StartOn(ln, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = bus.Close() })
+	return bus
 }
 
-func newRig(t *testing.T, opts Options) *rig {
+// ausklingen gives a read still under way its timeout: the bubble's clock
+// stops with the test.
+func ausklingen() { time.Sleep(time.Minute) }
+
+func newRig(t *testing.T, netz *simnetz.Speicher, opts Options) *rig {
 	t.Helper()
-	bus, err := localbus.Start("127.0.0.1:0", nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	addr := bus.Addr()
-	sim, err := v5sim.Start("127.0.0.1:0", testSerial)
-	if err != nil {
-		t.Fatal(err)
-	}
+	bus := startBus(t, netz)
+	sim := StartDeyeForTest(t, netz)
 	r := &rig{t: t, bus: bus, sim: sim, msgs: map[string][][]byte{}}
 	for i, topic := range []string{localbus.TopicTelemetry, localbus.TopicStatus, localbus.TopicTestReadResult} {
 		topic := topic
@@ -63,13 +68,11 @@ func newRig(t *testing.T, opts Options) *rig {
 			t.Fatal(err)
 		}
 	}
-	client, err := DialMQTT(addr, "vp-layer1-test")
+	client, err := dialMQTT(bus.Addr(), "vp-layer1-test", netz)
 	if err != nil {
 		t.Fatal(err)
 	}
-	// The broker of the rig always answers: only the load of the computer can
-	// use up the client's limit, and a measurement sent then would be missing.
-	client.bestaetigung = time.Hour
+	opts.Dialer = netz
 	if opts.FirstPoll == 0 {
 		opts.FirstPoll = 50 * time.Millisecond
 	}
@@ -88,8 +91,7 @@ func newRig(t *testing.T, opts Options) *rig {
 	t.Cleanup(func() {
 		cancel()
 		client.Close()
-		_ = sim.Close()
-		_ = bus.Close()
+		ausklingen()
 	})
 	go r.rt.Run(ctx)
 	<-r.rt.Ready()
@@ -154,108 +156,123 @@ func decodeJSON(t *testing.T, raw []byte) map[string]any {
 }
 
 func TestTheRetainedSelectionDrivesTheDeyeReadOntoTheBus(t *testing.T) {
-	r := newRig(t, Options{})
-	liveLV(r.sim)
-	r.selectDeye("hybrid_3p", nil)
+	synctest.Test(t, func(t *testing.T) {
+		netz := simnetz.NeuerSpeicher()
+		r := newRig(t, netz, Options{})
+		liveLV(r.sim)
+		r.selectDeye("hybrid_3p", nil)
 
-	msg := decodeJSON(t, r.wait(localbus.TopicTelemetry, 1, 5*time.Second)[0])
-	want := map[string]float64{"pv_power_kw": 2.2, "load_kw": 1.8, "power_kw": -2.3, "soc_pct": 57, "battery_power_kw": -1.5}
-	for k, v := range want {
-		if got, ok := msg[k].(float64); !ok || got != v {
-			t.Errorf("%s = %v, want %v (Nachricht %v)", k, msg[k], v, msg)
+		msg := decodeJSON(t, r.wait(localbus.TopicTelemetry, 1, 5*time.Second)[0])
+		want := map[string]float64{"pv_power_kw": 2.2, "load_kw": 1.8, "power_kw": -2.3, "soc_pct": 57, "battery_power_kw": -1.5}
+		for k, v := range want {
+			if got, ok := msg[k].(float64); !ok || got != v {
+				t.Errorf("%s = %v, want %v (Nachricht %v)", k, msg[k], v, msg)
+			}
 		}
-	}
-	if ts, _ := msg["ts"].(string); len(ts) != len("2026-10-03T09:07:43.108Z") {
-		t.Errorf("ts muss toISOString-Form haben, got %q", ts)
-	}
-	status := decodeJSON(t, r.wait(localbus.TopicStatus, 1, time.Second)[0])
-	if status["inverter_link"] != "up" {
-		t.Errorf("Status nach erster Messung = %v, want up", status)
-	}
+		if ts, _ := msg["ts"].(string); len(ts) != len("2026-10-03T09:07:43.108Z") {
+			t.Errorf("ts muss toISOString-Form haben, got %q", ts)
+		}
+		status := decodeJSON(t, r.wait(localbus.TopicStatus, 1, time.Second)[0])
+		if status["inverter_link"] != "up" {
+			t.Errorf("Status nach erster Messung = %v, want up", status)
+		}
+	})
 }
 
 func TestASilentLoggerTurnsTheLinkDownOnceAndPublishesNoValue(t *testing.T) {
-	r := newRig(t, Options{LinkTimeout: 400 * time.Millisecond})
-	liveLV(r.sim)
-	r.selectDeye("hybrid_3p", nil)
-	r.wait(localbus.TopicTelemetry, 1, 5*time.Second)
+	synctest.Test(t, func(t *testing.T) {
+		netz := simnetz.NeuerSpeicher()
+		r := newRig(t, netz, Options{LinkTimeout: 400 * time.Millisecond})
+		liveLV(r.sim)
+		r.selectDeye("hybrid_3p", nil)
+		r.wait(localbus.TopicTelemetry, 1, 5*time.Second)
 
-	r.sim.SetSilent(true)
-	before := r.count(localbus.TopicTelemetry)
-	deadline := time.Now().Add(5 * time.Second)
-	var down bool
-	for time.Now().Before(deadline) && !down {
+		r.sim.SetSilent(true)
+		before := r.count(localbus.TopicTelemetry)
+		deadline := time.Now().Add(5 * time.Second)
+		var down bool
+		for time.Now().Before(deadline) && !down {
+			r.mu.Lock()
+			for _, raw := range r.msgs[localbus.TopicStatus] {
+				if decodeJSON(t, raw)["inverter_link"] == "down" {
+					down = true
+				}
+			}
+			r.mu.Unlock()
+			time.Sleep(20 * time.Millisecond)
+		}
+		if !down {
+			t.Fatal("ein stummer Logger muss nach der Frist inverter_link=down melden")
+		}
+		time.Sleep(600 * time.Millisecond)
+		// At most one in-flight read could still land; never a stream of values.
+		if extra := r.count(localbus.TopicTelemetry) - before; extra > 1 {
+			t.Errorf("stummer Logger lieferte %d Messwerte", extra)
+		}
+		downs := 0
 		r.mu.Lock()
 		for _, raw := range r.msgs[localbus.TopicStatus] {
 			if decodeJSON(t, raw)["inverter_link"] == "down" {
-				down = true
+				downs++
 			}
 		}
 		r.mu.Unlock()
-		time.Sleep(20 * time.Millisecond)
-	}
-	if !down {
-		t.Fatal("ein stummer Logger muss nach der Frist inverter_link=down melden")
-	}
-	time.Sleep(600 * time.Millisecond)
-	// At most one in-flight read could still land; never a stream of values.
-	if extra := r.count(localbus.TopicTelemetry) - before; extra > 1 {
-		t.Errorf("stummer Logger lieferte %d Messwerte", extra)
-	}
-	downs := 0
-	r.mu.Lock()
-	for _, raw := range r.msgs[localbus.TopicStatus] {
-		if decodeJSON(t, raw)["inverter_link"] == "down" {
-			downs++
+		if downs != 1 {
+			t.Errorf("down genau einmal melden, got %d", downs)
 		}
-	}
-	r.mu.Unlock()
-	if downs != 1 {
-		t.Errorf("down genau einmal melden, got %d", downs)
-	}
+	})
 }
 
 func TestAnImplausibleSocPublishesNothing(t *testing.T) {
-	r := newRig(t, Options{})
-	liveLV(r.sim)
-	r.sim.Set(map[uint16]uint16{0x024c: 0}) // BMS meldet nichts, Block lebt
-	r.selectDeye("hybrid_3p", nil)
-	time.Sleep(800 * time.Millisecond)
-	if n := r.count(localbus.TopicTelemetry); n != 0 {
-		t.Fatalf("ohne Opt-in darf ein fehlender SoC keine Lesung durchlassen, got %d", n)
-	}
-	if r.sim.Requests() == 0 {
-		t.Fatal("der Logger wurde gar nicht gefragt - der Test beweist nichts")
-	}
+	synctest.Test(t, func(t *testing.T) {
+		netz := simnetz.NeuerSpeicher()
+		r := newRig(t, netz, Options{})
+		liveLV(r.sim)
+		r.sim.Set(map[uint16]uint16{0x024c: 0}) // BMS meldet nichts, Block lebt
+		r.selectDeye("hybrid_3p", nil)
+		time.Sleep(800 * time.Millisecond)
+		if n := r.count(localbus.TopicTelemetry); n != 0 {
+			t.Fatalf("ohne Opt-in darf ein fehlender SoC keine Lesung durchlassen, got %d", n)
+		}
+		if r.sim.Requests() == 0 {
+			t.Fatal("der Logger wurde gar nicht gefragt - der Test beweist nichts")
+		}
+	})
 }
 
 func TestTheMissingSocOptInKeepsTheReadingWithoutAFabricatedSoc(t *testing.T) {
-	r := newRig(t, Options{})
-	liveLV(r.sim)
-	r.sim.Set(map[uint16]uint16{0x024c: 0})
-	r.selectDeye("hybrid_3p", map[string]any{
-		"allow_missing_soc": true,
-		"soc_from_voltage":  map[string]any{"v_empty": 46, "v_full": 54},
+	synctest.Test(t, func(t *testing.T) {
+		netz := simnetz.NeuerSpeicher()
+		r := newRig(t, netz, Options{})
+		liveLV(r.sim)
+		r.sim.Set(map[uint16]uint16{0x024c: 0})
+		r.selectDeye("hybrid_3p", map[string]any{
+			"allow_missing_soc": true,
+			"soc_from_voltage":  map[string]any{"v_empty": 46, "v_full": 54},
+		})
+		msg := decodeJSON(t, r.wait(localbus.TopicTelemetry, 1, 5*time.Second)[0])
+		if msg["soc_source"] != "voltage" || msg["soc_pct"] != 78.8 {
+			t.Fatalf("Schaetzung aus der Spannung erwartet (78,8 %%, voltage), got %v", msg)
+		}
 	})
-	msg := decodeJSON(t, r.wait(localbus.TopicTelemetry, 1, 5*time.Second)[0])
-	if msg["soc_source"] != "voltage" || msg["soc_pct"] != 78.8 {
-		t.Fatalf("Schaetzung aus der Spannung erwartet (78,8 %%, voltage), got %v", msg)
-	}
 }
 
 func TestAnUnportedTransportStaysIdleInsteadOfGuessing(t *testing.T) {
-	r := newRig(t, Options{})
-	raw, _ := json.Marshal(map[string]any{
-		"brand": "fronius", "model": "x", "family": "fronius_solar_api", "communication": "fronius_solar_api",
-		"connection": map[string]any{"ip": "127.0.0.1"},
+	synctest.Test(t, func(t *testing.T) {
+		netz := simnetz.NeuerSpeicher()
+		r := newRig(t, netz, Options{})
+		raw, _ := json.Marshal(map[string]any{
+			"brand": "fronius", "model": "x", "family": "fronius_solar_api", "communication": "fronius_solar_api",
+			"connection": map[string]any{"ip": "127.0.0.1"},
+		})
+		if err := r.bus.Publish(localbus.TopicInverterConfig, raw, true); err != nil {
+			t.Fatal(err)
+		}
+		time.Sleep(500 * time.Millisecond)
+		if r.count(localbus.TopicTelemetry) != 0 || r.count(localbus.TopicStatus) != 0 {
+			t.Fatal("eine nicht portierte Anbindung darf nichts veroeffentlichen")
+		}
 	})
-	if err := r.bus.Publish(localbus.TopicInverterConfig, raw, true); err != nil {
-		t.Fatal(err)
-	}
-	time.Sleep(500 * time.Millisecond)
-	if r.count(localbus.TopicTelemetry) != 0 || r.count(localbus.TopicStatus) != 0 {
-		t.Fatal("eine nicht portierte Anbindung darf nichts veroeffentlichen")
-	}
 }
 
 func testRead(t *testing.T, r *rig, id string, sel map[string]any) map[string]any {
@@ -286,59 +303,62 @@ func deyeSel(r *rig, conn map[string]any) map[string]any {
 }
 
 func TestConnectionTestClassifiesLikeTestReadJS(t *testing.T) {
-	r := newRig(t, Options{Poll: time.Hour, FirstPoll: time.Hour})
-	liveLV(r.sim)
+	synctest.Test(t, func(t *testing.T) {
+		netz := simnetz.NeuerSpeicher()
+		r := newRig(t, netz, Options{Poll: time.Hour, FirstPoll: time.Hour})
+		liveLV(r.sim)
 
-	ok := testRead(t, r, "ok", deyeSel(r, nil))
-	if ok["ok"] != true {
-		t.Fatalf("gesunder Logger: %v", ok)
-	}
-	reading, _ := ok["reading"].(map[string]any)
-	if reading["pv_kw"] != 2.2 || reading["grid_kw"] != -2.3 || reading["soc_pct"] != 57.0 {
-		t.Errorf("Messwerte im Test: %v", reading)
-	}
+		ok := testRead(t, r, "ok", deyeSel(r, nil))
+		if ok["ok"] != true {
+			t.Fatalf("gesunder Logger: %v", ok)
+		}
+		reading, _ := ok["reading"].(map[string]any)
+		if reading["pv_kw"] != 2.2 || reading["grid_kw"] != -2.3 || reading["soc_pct"] != 57.0 {
+			t.Errorf("Messwerte im Test: %v", reading)
+		}
 
-	grid := testRead(t, r, "grid", func() map[string]any { s := deyeSel(r, nil); s["role"] = "grid-meter"; return s }())
-	if gr, _ := grid["reading"].(map[string]any); len(gr) != 1 || gr["grid_kw"] != -2.3 {
-		t.Errorf("Netz-Zaehler zeigt nur Netzbezug: %v", grid["reading"])
-	}
+		grid := testRead(t, r, "grid", func() map[string]any { s := deyeSel(r, nil); s["role"] = "grid-meter"; return s }())
+		if gr, _ := grid["reading"].(map[string]any); len(gr) != 1 || gr["grid_kw"] != -2.3 {
+			t.Errorf("Netz-Zaehler zeigt nur Netzbezug: %v", grid["reading"])
+		}
 
-	r.sim.Set(map[uint16]uint16{0x024c: 0})
-	imp := testRead(t, r, "missing", deyeSel(r, map[string]any{"allow_missing_soc": true}))
-	finding, _ := imp["finding"].(map[string]any)
-	if imp["error_code"] != "implausible" || finding["rule"] != "missing" || imp["reading"] == nil {
-		t.Errorf("fehlender SoC: Test sagt die Wahrheit trotz Opt-in, mit Messwerten + Befund, got %v", imp)
-	}
-	r.sim.Set(map[uint16]uint16{0x024c: 57})
+		r.sim.Set(map[uint16]uint16{0x024c: 0})
+		imp := testRead(t, r, "missing", deyeSel(r, map[string]any{"allow_missing_soc": true}))
+		finding, _ := imp["finding"].(map[string]any)
+		if imp["error_code"] != "implausible" || finding["rule"] != "missing" || imp["reading"] == nil {
+			t.Errorf("fehlender SoC: Test sagt die Wahrheit trotz Opt-in, mit Messwerten + Befund, got %v", imp)
+		}
+		r.sim.Set(map[uint16]uint16{0x024c: 57})
 
-	r.sim.SetSilent(true)
-	if res := testRead(t, r, "silent", deyeSel(r, nil)); res["error_code"] != "no_answer" {
-		t.Errorf("stummer Logger = no_answer, got %v", res)
-	}
-	r.sim.SetSilent(false)
+		r.sim.SetSilent(true)
+		if res := testRead(t, r, "silent", deyeSel(r, nil)); res["error_code"] != "no_answer" {
+			t.Errorf("stummer Logger = no_answer, got %v", res)
+		}
+		r.sim.SetSilent(false)
 
-	if res := testRead(t, r, "unreach", deyeSel(r, map[string]any{"port": freeAddrPort(t)})); res["error_code"] != "unreachable" {
-		t.Errorf("geschlossener Port = unreachable, got %v", res)
-	}
+		if res := testRead(t, r, "unreach", deyeSel(r, map[string]any{"port": freierPort(netz)})); res["error_code"] != "unreachable" {
+			t.Errorf("geschlossener Port = unreachable, got %v", res)
+		}
 
-	if res := testRead(t, r, "noserial", deyeSel(r, map[string]any{"serial": ""})); res["error_code"] != "invalid_request" || res["message"] != "Datenlogger-Seriennummer fehlt" {
-		t.Errorf("fehlende Seriennummer = invalid_request mit Router-Satz, got %v", res)
-	}
+		if res := testRead(t, r, "noserial", deyeSel(r, map[string]any{"serial": ""})); res["error_code"] != "invalid_request" || res["message"] != "Datenlogger-Seriennummer fehlt" {
+			t.Errorf("fehlende Seriennummer = invalid_request mit Router-Satz, got %v", res)
+		}
 
-	other := map[string]any{"brand": "x", "model": "x", "family": "f", "communication": "zauberei", "connection": map[string]any{"ip": "1.2.3.4"}}
-	if res := testRead(t, r, "unported", other); res["error_code"] != "invalid_request" || res["message"] == nil {
-		t.Errorf("unbekannte Anbindung = benanntes invalid_request statt Timeout, got %v", res)
-	}
+		other := map[string]any{"brand": "x", "model": "x", "family": "f", "communication": "zauberei", "connection": map[string]any{"ip": "1.2.3.4"}}
+		if res := testRead(t, r, "unported", other); res["error_code"] != "invalid_request" || res["message"] == nil {
+			t.Errorf("unbekannte Anbindung = benanntes invalid_request statt Timeout, got %v", res)
+		}
+	})
 }
 
-func freeAddrPort(t *testing.T) string {
-	_, port, _ := net.SplitHostPort(freeAddr(t))
+// freierPort is a port on 127.0.0.1 nobody listens on.
+func freierPort(netz *simnetz.Speicher) string {
+	_, port, _ := net.SplitHostPort(netz.FreieAdresse())
 	return port
 }
 
-// runImSpeicher runs Layer 1 inside a synctest bubble: the devices are reached
-// over netz, the bus is a busLog. Pauses, polls and timeouts keep the box's own
-// values and cost no real time.
+// runImSpeicher runs Layer 1 with the box's own pauses, polls and timeouts; the
+// bus is a busLog.
 func runImSpeicher(t *testing.T, netz *simnetz.Speicher, o Options) (*Runtime, *busLog) {
 	t.Helper()
 	l := newBusLog()
@@ -346,12 +366,7 @@ func runImSpeicher(t *testing.T, netz *simnetz.Speicher, o Options) (*Runtime, *
 	rt := New(l, o)
 	go rt.Run(t.Context())
 	<-rt.Ready()
-	t.Cleanup(func() {
-		_ = netz.Close()
-		// The bubble's clock stops with the test: a read still under way would
-		// never reach its timeout.
-		time.Sleep(time.Minute)
-	})
+	t.Cleanup(ausklingen)
 	return rt, l
 }
 
@@ -361,13 +376,14 @@ func runImSpeicher(t *testing.T, netz *simnetz.Speicher, o Options) (*Runtime, *
 func TestPollAndConnectionTestNeverOpenTwoSocketsToOneLogger(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		netz := simnetz.NeuerSpeicher()
-		sim := v5sim.StartOn(netz, testSerial)
+		sim := StartDeyeForTest(t, netz)
 		liveLV(sim)
 		// No multiple of 130 ms meets the first polls (5, 10, 15 s): a poll never
 		// falls due in the instant between two connection tests.
 		sim.SetDelay(130 * time.Millisecond)
+		_, port, _ := net.SplitHostPort(sim.Addr())
 		auswahl := map[string]any{"brand": "deye", "model": "m", "family": "hybrid_3p", "communication": "solarman_v5",
-			"connection": map[string]any{"ip": "127.0.0.1", "port": 8899, "serial": testSerial}}
+			"connection": map[string]any{"ip": "127.0.0.1", "port": port, "serial": testSerial}}
 		rt, l := runImSpeicher(t, netz, Options{})
 		raw, _ := json.Marshal(auswahl)
 		rt.onInverterConfig(localbus.TopicInverterConfig, raw)
@@ -411,7 +427,7 @@ func TestPollAndConnectionTestNeverOpenTwoSocketsToOneLogger(t *testing.T) {
 
 		// What the count is worth: a session past the lane, beside a poll, is refused.
 		imPoll()
-		daneben, err := solarmanv5.Dial(t.Context(), netz, "127.0.0.1:8899", testSerial, 1, time.Second, time.Second)
+		daneben, err := solarmanv5.Dial(t.Context(), netz, sim.Addr(), testSerial, 1, time.Second, time.Second)
 		if err != nil {
 			t.Fatal(err)
 		}

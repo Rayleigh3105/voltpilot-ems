@@ -8,6 +8,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/config"
@@ -15,6 +16,7 @@ import (
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/inverter"
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/layer1"
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/localbus"
+	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/simnetz"
 )
 
 // huaweiFeldgeraet is the field SUN2000-3KTL-M1 + LUNA2000 behind its dongle
@@ -32,7 +34,7 @@ func (g *huaweiFeldgeraet) u32(a uint16) int {
 	return int(uint32(g.regs[a])<<16 | uint32(g.regs[a+1]))
 }
 
-func startHuaweiFeldgeraet(t *testing.T) (*huaweiFeldgeraet, string, int) {
+func startHuaweiFeldgeraet(t *testing.T, netz *simnetz.Speicher) (*huaweiFeldgeraet, string, int) {
 	t.Helper()
 	g := &huaweiFeldgeraet{regs: map[uint16]uint16{37760: 450, 37762: 2, 47086: 2, 47076: 7000, 47078: 3300}}
 	put := func(a uint16, v int32) { g.regs[a], g.regs[a+1] = uint16(uint32(v)>>16), uint16(uint32(v)) }
@@ -40,7 +42,7 @@ func startHuaweiFeldgeraet(t *testing.T) (*huaweiFeldgeraet, string, int) {
 	put(32080, 3215)
 	put(37113, -8000)
 	put(37765, -3215)
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	ln, err := netz.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -123,71 +125,74 @@ func TestHuaweiSteuerwegUeberDenKernJeBoxArt(t *testing.T) {
 				name = boxArt + "/not_aus"
 			}
 			t.Run(name, func(t *testing.T) {
-				g, host, port := startHuaweiFeldgeraet(t)
-				a := startLightBox(t, layer1.Options{FirstPoll: 50 * time.Millisecond, Poll: 300 * time.Millisecond,
-					HuaweiConnectPause: 20 * time.Millisecond}, func(c *config.Config) {
-					c.BoxArt = boxArt
-					c.ControlEnabled = an
-					c.ControlCertifiedFamilies = []string{inverter.FamHuaweiSun2000Luna}
-					c.SetpointIntervalSeconds = 1
-				})
-				bus, err := layer1.DialMQTT(a.Cfg.LocalMQTTAddr, "huawei-zuschauer")
-				if err != nil {
-					t.Fatal(err)
-				}
-				t.Cleanup(bus.Close)
-				var mu sync.Mutex
-				var rueck []map[string]any
-				_ = bus.Subscribe(localbus.TopicControlReadback, func(_ string, p []byte) {
-					var m map[string]any
-					_ = json.Unmarshal(p, &m)
-					mu.Lock()
-					rueck = append(rueck, m)
-					mu.Unlock()
-				})
-				if _, err := a.SetInverter(inverter.SelectionRequest{Brand: inverter.BrandHuawei, Model: "sun2000-m1",
-					Connection: inverter.Connection{IP: host, Port: port, UnitID: 1}}); err != nil {
-					t.Fatalf("Huawei-Auswahl: %v", err)
-				}
-				var treffer map[string]any
-				waitFor(t, 20*time.Second, "Rückmeldung des Huawei-Steuerwegs", func() bool {
-					mu.Lock()
-					defer mu.Unlock()
-					for _, m := range rueck {
-						if m["control_path"] != "huawei_fenster" {
-							continue
+				synctest.Test(t, func(t *testing.T) {
+					netz := simnetz.NeuerSpeicher()
+					g, host, port := startHuaweiFeldgeraet(t, netz)
+					a := startLightBox(t, netz, layer1.Options{FirstPoll: 50 * time.Millisecond, Poll: 300 * time.Millisecond,
+						HuaweiConnectPause: 20 * time.Millisecond}, func(c *config.Config) {
+						c.BoxArt = boxArt
+						c.ControlEnabled = an
+						c.ControlCertifiedFamilies = []string{inverter.FamHuaweiSun2000Luna}
+						c.SetpointIntervalSeconds = 1
+					})
+					bus, err := layer1.DialMQTTForTest(netz, "huawei-zuschauer")
+					if err != nil {
+						t.Fatal(err)
+					}
+					t.Cleanup(bus.Close)
+					var mu sync.Mutex
+					var rueck []map[string]any
+					_ = bus.Subscribe(localbus.TopicControlReadback, func(_ string, p []byte) {
+						var m map[string]any
+						_ = json.Unmarshal(p, &m)
+						mu.Lock()
+						rueck = append(rueck, m)
+						mu.Unlock()
+					})
+					if _, err := a.SetInverter(inverter.SelectionRequest{Brand: inverter.BrandHuawei, Model: "sun2000-m1",
+						Connection: inverter.Connection{IP: host, Port: port, UnitID: 1}}); err != nil {
+						t.Fatalf("Huawei-Auswahl: %v", err)
+					}
+					var treffer map[string]any
+					waitFor(t, 20*time.Second, "Rückmeldung des Huawei-Steuerwegs", func() bool {
+						mu.Lock()
+						defer mu.Unlock()
+						for _, m := range rueck {
+							if m["control_path"] != "huawei_fenster" {
+								continue
+							}
+							if an && m["verify"] == "held" && m["mode"] == "normal" {
+								treffer = m
+								return true
+							}
+							if !an && m["blocked"] == true {
+								treffer = m
+								return true
+							}
 						}
-						if an && m["verify"] == "held" && m["mode"] == "normal" {
-							treffer = m
-							return true
+						return false
+					})
+					g.mu.Lock()
+					writes := append([]uint16(nil), g.writes...)
+					g.mu.Unlock()
+					if !an {
+						if !strings.Contains(treffer["reason"].(string), "Not-Aus") || len(writes) != 0 {
+							t.Fatalf("Not-Aus: %v, geschrieben %v", treffer, writes)
 						}
-						if !an && m["blocked"] == true {
-							treffer = m
-							return true
+						return
+					}
+					if treffer["certified"] != true {
+						t.Fatalf("Steuerung an: %v", treffer)
+					}
+					for _, w := range writes {
+						if w != 47077 {
+							t.Fatalf("nur die Entladegrenze (Option C): %v", writes)
 						}
 					}
-					return false
+					if g.u32(47075) != 7000 || g.u32(47077) != 3300 {
+						t.Fatalf("E_decken: 47075=%d 47077=%d", g.u32(47075), g.u32(47077))
+					}
 				})
-				g.mu.Lock()
-				writes := append([]uint16(nil), g.writes...)
-				g.mu.Unlock()
-				if !an {
-					if !strings.Contains(treffer["reason"].(string), "Not-Aus") || len(writes) != 0 {
-						t.Fatalf("Not-Aus: %v, geschrieben %v", treffer, writes)
-					}
-					return
-				}
-				if treffer["certified"] != true {
-					t.Fatalf("Steuerung an: %v", treffer)
-				}
-				for _, w := range writes {
-					if w != 47077 {
-						t.Fatalf("nur die Entladegrenze (Option C): %v", writes)
-					}
-				}
-				if g.u32(47075) != 7000 || g.u32(47077) != 3300 {
-					t.Fatalf("E_decken: 47075=%d 47077=%d", g.u32(47075), g.u32(47077))
-				}
 			})
 		}
 	}

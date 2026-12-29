@@ -17,12 +17,17 @@
 package layer1
 
 import (
+	"context"
 	"fmt"
+	"net"
+	"net/url"
 	"strings"
 	"sync"
 	"time"
 
 	pahomqtt "github.com/eclipse/paho.mqtt.golang"
+
+	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/solarmanv5"
 )
 
 // Bus is the local-bus contract Layer 1 relies on.
@@ -34,12 +39,13 @@ type Bus interface {
 	Publish(topic string, payload []byte, retain bool) error
 }
 
+// bestaetigung bounds the wait for the broker's answer to one subscribe or
+// publish.
+const bestaetigung = 5 * time.Second
+
 // MQTTBus is Bus over the core's embedded broker (VP_LOCAL_MQTT_ADDR).
 type MQTTBus struct {
 	c pahomqtt.Client
-	// bestaetigung bounds the wait for the broker's answer to one subscribe or
-	// publish.
-	bestaetigung time.Duration
 
 	mu   sync.Mutex
 	subs map[string]func(topic string, payload []byte)
@@ -49,10 +55,15 @@ type MQTTBus struct {
 // loopback interface). The connection retries until the broker is up, so the
 // light binary may start Layer 1 right after the core without a race.
 func DialMQTT(addr, clientID string) (*MQTTBus, error) {
+	return dialMQTT(addr, clientID, nil)
+}
+
+// dialMQTT reaches the broker over d (net.Dialer when nil).
+func dialMQTT(addr, clientID string, d solarmanv5.Dialer) (*MQTTBus, error) {
 	if strings.HasPrefix(addr, ":") {
 		addr = "127.0.0.1" + addr
 	}
-	b := &MQTTBus{bestaetigung: 5 * time.Second, subs: map[string]func(string, []byte){}}
+	b := &MQTTBus{subs: map[string]func(string, []byte){}}
 	opts := pahomqtt.NewClientOptions().
 		AddBroker("tcp://" + addr).
 		SetClientID(clientID).
@@ -69,6 +80,13 @@ func DialMQTT(addr, clientID string) (*MQTTBus, error) {
 		// do not block (the Bus contract), so in-order dispatch is safe.
 		SetOrderMatters(true).
 		SetKeepAlive(30 * time.Second)
+	if d != nil {
+		opts.SetCustomOpenConnectionFn(func(u *url.URL, o pahomqtt.ClientOptions) (net.Conn, error) {
+			ctx, cancel := context.WithTimeout(context.Background(), o.ConnectTimeout)
+			defer cancel()
+			return d.DialContext(ctx, "tcp", u.Host)
+		})
+	}
 	// Re-subscribe on EVERY (re)connect: a clean session forgets subscriptions,
 	// and the retained config must reach us again after a broker restart.
 	opts.SetOnConnectHandler(func(c pahomqtt.Client) {
@@ -98,7 +116,7 @@ func (b *MQTTBus) subscribeNow(c pahomqtt.Client, topic string, fn func(string, 
 	tok := c.Subscribe(topic, 1, func(_ pahomqtt.Client, m pahomqtt.Message) {
 		fn(m.Topic(), m.Payload())
 	})
-	if !tok.WaitTimeout(b.bestaetigung) {
+	if !tok.WaitTimeout(bestaetigung) {
 		return fmt.Errorf("lokaler Bus: Abonnement %s unbestaetigt", topic)
 	}
 	return tok.Error()
@@ -119,7 +137,7 @@ func (b *MQTTBus) Subscribe(topic string, fn func(topic string, payload []byte))
 // Publish implements Bus.
 func (b *MQTTBus) Publish(topic string, payload []byte, retain bool) error {
 	tok := b.c.Publish(topic, 1, retain, payload)
-	if !tok.WaitTimeout(b.bestaetigung) {
+	if !tok.WaitTimeout(bestaetigung) {
 		return fmt.Errorf("lokaler Bus: Zeitueberschreitung beim Senden auf %s", topic)
 	}
 	return tok.Error()

@@ -94,6 +94,10 @@ const (
 // that is Stage 2 (Mango) and Stage 4 (PFC200) of the concept. This package
 // is self-contained and independently testable on purpose.
 type Server struct {
+	// Listen opens the listener in Start: net.Listen, or a network in memory
+	// (simnetz.Speicher).
+	Listen func(network, address string) (net.Listener, error)
+
 	profile Profile
 
 	mu           sync.Mutex
@@ -127,6 +131,7 @@ type Server struct {
 // Update"): a fresh Server always does this, by construction.
 func NewServer(p Profile, staleAfter time.Duration, onEvent func(Event)) *Server {
 	s := &Server{
+		Listen:     net.Listen,
 		profile:    p,
 		values:     map[string]float64{},
 		staleAfter: staleAfter,
@@ -361,7 +366,7 @@ func (s *Server) Start(addr string) error {
 	if s.ln != nil {
 		return nil
 	}
-	ln, err := net.Listen("tcp", addr)
+	ln, err := s.Listen("tcp", addr)
 	if err != nil {
 		s.lnErr = err.Error()
 		return err

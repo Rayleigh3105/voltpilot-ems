@@ -5,7 +5,6 @@ import (
 	"crypto/tls"
 	"errors"
 	"io"
-	"net"
 	"net/http"
 	"strings"
 	"time"
@@ -177,7 +176,7 @@ func (r *Runtime) insecureHTTP() *http.Client {
 			Transport: &http.Transport{
 				Proxy:             nil,
 				DisableKeepAlives: true,
-				DialContext:       (&net.Dialer{Timeout: timeout}).DialContext,
+				DialContext:       r.opts.dialer(timeout).DialContext,
 				// The operator's explicit choice for a LAN device with a
 				// self-signed certificate; never set without insecure_tls.
 				TLSClientConfig: &tls.Config{InsecureSkipVerify: true}, //nolint:gosec
