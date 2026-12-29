@@ -359,7 +359,11 @@ sleep 12
 
 # ── 8: Neustart der Box (PS-D7) ──────────────────────────────────────────────
 schritt "8. PS-D7: Neustart bei aktiver Vorgabe -> Ruhewert; der Tunnel startet mit dem System"
-warte 60 lage_ist vorgabe_aktiv || true
+warte 60 lage_ist vorgabe_aktiv || falsch "keine aktive Vorgabe vor dem Neustart, der Schritt belegt nichts: $(dv)"
+# Der Partner schweigt, bis das Register gelesen ist: Er schreibt bei jeder
+# Abfrage seine Vorgabe, und die ueberdeckte, was die Box aus dem Gedaechtnis
+# machte.
+lx 'pkill -f vp-luox-si[m]' || true
 docker restart "$P-box" >/dev/null
 warte 60 bx 'ubus call network.interface.lan status' || true
 # Erst der Beweis, dass das SYSTEM den Tunnel bringt - das Programm laeuft noch nicht.
@@ -368,11 +372,12 @@ warte 90 sh -c "docker exec $P-box pgrep -x openvpn >/dev/null" \
 bx 'pgrep -f "/opt/vp/vp-edge-ligh[t]" >/dev/null' && falsch "Programm lief schon vor programm_an (Probe-Annahme verletzt)" || true
 programm_an && speiser_an
 warte 60 bx 'ip -4 addr show dev vp_vermarkter | grep -q inet' || true
-TUN="$(tunnel_adresse)"
-docker exec -d "$P-luox" sh -c "pkill -f vp-luox-si[m]; sleep 1; exec /opt/vp/vp-luox-sim -server $TUN:502 -interval 5s -http 127.0.0.1:8081 >> /tmp/sim.log 2>&1"
-warte 90 lx 'curl -s --max-time 2 http://127.0.0.1:8081/status | grep -q nvp_einspeisung_w' || true
 dv_hat '"vorgabe_pct":100' && ok "nach dem Neustart: Ruhewert 100, keine fortgesetzte Vorgabe" || falsch "vorgabe_pct nach Neustart: $(dv)"
 dv | grep -q '"grenze_kw"' && falsch "Grenze ueberlebt den Neustart" || ok "keine Grenze aus dem Gedaechtnis"
+TUN="$(tunnel_adresse)"
+docker exec -d "$P-luox" sh -c "exec /opt/vp/vp-luox-sim -server $TUN:502 -interval 5s -http 127.0.0.1:8081 >> /tmp/sim.log 2>&1"
+warte 90 lx 'curl -s --max-time 2 http://127.0.0.1:8081/status | grep -q nvp_einspeisung_w' \
+  && ok "der Partner liest nach dem Neustart wieder" || falsch "der Partner liest nach dem Neustart nicht: $(sim_status)"
 
 # ── 9: RAM-Haelfte von PS-D2 ─────────────────────────────────────────────────
 schritt "9. PS-D2 (RAM, hier $(docker version --format '{{.Server.Arch}}') unter Docker - Mango-Zahlen in edge-light/docs/direktvermarktung.md)"
