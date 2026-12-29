@@ -154,6 +154,12 @@ class SiteScopeArchitekturTest {
             // beide Routen (consumer-options, io-modules/{id}/zustand) rufen vorher requireSite.
             new Erlaubt("consumers/ConsumerRepository.java", "telemetry_v2", 2, Grund.ANLAGE_GEPRUEFT,
                     "web/SiteConsumerController.java", "geltungsbereich.requireSite(siteId);"),
+            // Biogas-Lage, ueblich(): der übliche Temperaturbereich je Behälter. Die Route prüft vorher die Anlage; die
+            // entity_id - auch im Schlüssel des Fünf-Minuten-Speichers - kommt nur aus steuerungen(siteId). Das
+            // Einrichten liest danach die Lage der Anlage, deren Steuerung es über measurement_point gefunden hat.
+            new Erlaubt("biogasbefund/BiogasBefundRepository.java", "device_measurement_sample", 1,
+                    Grund.ANLAGE_GEPRUEFT, "biogasbefund/BiogasLageController.java",
+                    "geltungsbereich.requireSite(siteId);\n        return dienst.lage(siteId);"),
 
             // --- über Gerät oder Messkomponente, die selbst site_scope tragen
             // last_seen EINER Box: eine Hilfe lastSeen(alias) für alle vier Lesewege (main da0b6129f), v1- und
@@ -202,6 +208,14 @@ class SiteScopeArchitekturTest {
             new Erlaubt("erzeuger/AnlagensteuerungRepository.java", "device_measurement_sample", 1,
                     Grund.ANLAGE_GEPRUEFT, "erzeuger/ErzeugerJetztService.java",
                     "List<Steuerung> steuerungen = repo.steuerungen(siteId);"),
+            // Biogas-Meldungen, letzterWert() und anlagenMitPunkt(): beide beginnen bei measurement_point und nehmen die
+            // Messwerte nur über dessen id; letzterWert() grenzt dazu auf die Anlage der Regel ein.
+            new Erlaubt("biogasbefund/BiogasBefundRepository.java", "device_measurement_sample", 1,
+                    Grund.UEBER_MESSKOMPONENTE, "biogasbefund/BiogasBefundRepository.java",
+                    "SELECT l.time, l.zahl FROM measurement_point m"),
+            new Erlaubt("biogasbefund/BiogasBefundRepository.java", "device_measurement_sample", 1,
+                    Grund.UEBER_MESSKOMPONENTE, "biogasbefund/BiogasBefundRepository.java",
+                    "SELECT DISTINCT m.site_id FROM measurement_point m"),
 
             // --- liest je Anlage, zeigt nur sichtbare (Teilansicht der Summen: IP-10)
             new Erlaubt("repo/OverviewRepository.java", "telemetry_rollup_15m", 1, Grund.ZEIGT_NUR_SICHTBARE,
@@ -229,6 +243,15 @@ class SiteScopeArchitekturTest {
             // UEMS EZ-7: der Vorgaben-Läufer liest die Werte je Anlagensteuerung unter dem Mandanten des Takts.
             new Erlaubt("erzeuger/VorgabenLaufRepository.java", "device_measurement_sample", 3, Grund.OHNE_ANFRAGE,
                     "erzeuger/VorgabenLaeufer.java", "@Scheduled"),
+            // Biogas-Befunde: gelernt(), anstieg(), stillstaende() und ihre ersteProbe(tenant, entity) ruft nur der
+            // Minutentakt, mit der Komponente aus steuerungen(siteId) unter dem Mandanten des Takts.
+            new Erlaubt("biogasbefund/BiogasBefundRepository.java", "device_measurement_sample", 4,
+                    Grund.OHNE_ANFRAGE, "biogasbefund/BiogasBefundLaeufer.java", "@Scheduled"),
+            // ersteProbe(site) liest über measurement_point, merkt sich die Zeit aber im Speicher: ein gemerkter Wert
+            // geht an der Policy vorbei. Dicht ist sie nur, weil allein der Takt der Überwachung sie ruft - eine
+            // Route, die sie braucht, muss vorher requireSite rufen und hier unter ANLAGE_GEPRUEFT stehen.
+            new Erlaubt("biogasbefund/BiogasBefundRepository.java", "device_measurement_sample", 1,
+                    Grund.OHNE_ANFRAGE, "ueberwachung/UeberwachungsLaeufer.java", "@Scheduled"),
             new Erlaubt("repo/FleetMetricsRepository.java", "telemetry", 1, Grund.OHNE_ANFRAGE,
                     "metrics/FleetMetricsCollector.java", "@Scheduled"),
             // L1-Plattform-Dienste (#1758): newestTelemetryAt() liefert nur einen Zeitstempel,
