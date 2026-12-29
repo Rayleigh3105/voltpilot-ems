@@ -405,6 +405,31 @@ class StringDienstIT {
                 .extracting(JsonNode::asInt).containsExactly(1);
     }
 
+    /** Unbekannt ist keine Null: ein fehlender Spannungswert darf keinen Ausfall melden, gemessene 0 V schon. */
+    @Test
+    void ohneSpannungswertGibtEsKeinenBefundMitNullVoltDenKurzschluss() {
+        Instant jetzt = Instant.now();
+        Instant ende = jetzt.minusSeconds(jetzt.getEpochSecond() % 300);
+        Welt w = gelernteWelt(jetzt);
+        double[] ampere = {4.03, 3.93, 4.13, 4.11, 3.86};
+        letzteFenster(w, ende, ampere);
+        for (long vor : new long[] {660, 360, 60}) {
+            wert(w, HUAWEI + ".pv6-current", ende.minusSeconds(vor), 0);
+        }
+
+        im(w, () -> dienst.lauf(jetzt));
+
+        assertThat(befunde(w)).isEmpty();
+
+        for (long vor : new long[] {660, 360, 60}) {
+            wert(w, HUAWEI + ".pv6-voltage", ende.minusSeconds(vor), 0);
+        }
+        im(w, () -> dienst.lauf(jetzt));
+
+        LocalDate seit = ende.minusSeconds(900).atZone(HistoryRange.ZONE).toLocalDate();
+        assertThat(befunde(w)).containsExactly("6 kurzschluss " + seit + " 100.0");
+    }
+
     @Test
     void fremdeAnlageIstNichtLesbar() throws Exception {
         Welt a = welt("CI");
