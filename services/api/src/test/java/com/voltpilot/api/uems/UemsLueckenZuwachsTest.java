@@ -81,7 +81,13 @@ class UemsLueckenZuwachsTest {
 
     private static final List<String> BESTAND = List.of("device_measurement_event", "measurement_point",
             "device_measurement_selection", "device", "site", "unternehmen", "standort", "tenant");
-    private static final List<String> AUSNAHMEN = List.of("messreihe_%", "device_measurement_sample");
+    /**
+     * Die Tabellen, die dieses Paket bearbeitet, die Rohtabelle, in die der Test selbst Werte legt, und
+     * {@code modul_umstellung}: {@code V20261223100000} legt den einen, ausgeschalteten Schalter der Umstellung auf
+     * Pakete MIT seiner Zeile an; das ist neuer Inhalt einer späteren Migration, kein Bestand.
+     */
+    private static final List<String> AUSNAHMEN =
+            List.of("messreihe_%", "device_measurement_sample", "modul_umstellung");
 
     private static final String LUECKE_F8 = "Lücke 14:00–17:31: Zuwachs 337,6 kWh gemessen, nicht auf Viertelstunden verteilbar";
     private static final String LUECKE_F20 = "Lücke 23:00–01:00: Zuwachs 192,0 kWh gemessen, nicht auf Viertelstunden verteilbar";

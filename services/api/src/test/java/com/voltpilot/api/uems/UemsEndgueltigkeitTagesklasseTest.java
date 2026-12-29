@@ -107,8 +107,11 @@ class UemsEndgueltigkeitTagesklasseTest {
      * Die Tabellen, die dieses Paket bearbeitet, und die Rohtabelle — nicht Teil des
      * Bestands-Fingerabdrucks. Die Rohtabelle wächst in diesem Test selbst; dass keine BESTEHENDE
      * Rohzeile sich ändert, prüft {@link #rohwerteFinger()} eigens.
+     * {@code V20261223100000} legt den einen, ausgeschalteten Schalter der Umstellung auf Pakete MIT seiner Zeile an;
+     * das ist neuer Inhalt einer späteren Migration, kein Bestand.
      */
-    private static final List<String> AUSNAHMEN = List.of("messreihe_%", "device_measurement_sample");
+    private static final List<String> AUSNAHMEN =
+            List.of("messreihe_%", "device_measurement_sample", "modul_umstellung");
 
     @Container
     static final TestDatenbank POSTGRES = new TestDatenbank();

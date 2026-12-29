@@ -107,12 +107,13 @@ class UemsViertelstundeMengeTest {
     /**
      * Nicht Teil des Bestands-Fingerabdrucks: die Tabellen, die dieses Paket bearbeitet, und die
      * Laufzustände späterer Läufe — {@code V20260912190000} (AP-07 IP-13, Tagesklasse) und
-     * {@code V20260913130500} (AP-07 IP-9, Lücken-Melder) legen sie MIT ihrer Startzeile an; das ist
+     * {@code V20260913130500} (AP-07 IP-9, Lücken-Melder) legen sie MIT ihrer Startzeile an, ebenso
+     * {@code V20261223100000} den einen, ausgeschalteten Schalter der Umstellung auf Pakete; das ist
      * neuer Inhalt einer späteren Migration, kein Bestand. Alle anderen später angelegten Tabellen
      * misst {@link Bestandsschutz} mit: sie müssen leer bleiben.
      */
     private static final List<String> AUSNAHMEN =
-            List.of("messreihe_viertelstunde%", "messreihe_tag_lauf", "messreihe_luecke_lauf");
+            List.of("messreihe_viertelstunde%", "messreihe_tag_lauf", "messreihe_luecke_lauf", "modul_umstellung");
 
     @Container
     static final TestDatenbank POSTGRES = new TestDatenbank();

@@ -80,8 +80,13 @@ class UemsQuelleAnteilTest {
     private static final Instant BIS = Instant.parse("2026-10-20T10:15:00Z");
     private static final Instant JETZT = Instant.parse("2026-10-20T12:00:00Z");
 
-    /** Die Tabellen, in die dieser Test NACH der Migration schreibt — ihr Bestand wird eigens geprüft. */
-    private static final List<String> AUSNAHMEN = List.of("messreihe_%", "messstelle_quelle", "quelle_einstellung");
+    /**
+     * Die Tabellen, in die dieser Test NACH der Migration schreibt; ihr Bestand wird eigens geprüft.
+     * {@code V20261223100000} legt den einen, ausgeschalteten Schalter der Umstellung auf Pakete MIT seiner Zeile an;
+     * das ist neuer Inhalt einer späteren Migration, kein Bestand.
+     */
+    private static final List<String> AUSNAHMEN =
+            List.of("messreihe_%", "messstelle_quelle", "quelle_einstellung", "modul_umstellung");
 
     @Container
     static final TestDatenbank POSTGRES = new TestDatenbank();

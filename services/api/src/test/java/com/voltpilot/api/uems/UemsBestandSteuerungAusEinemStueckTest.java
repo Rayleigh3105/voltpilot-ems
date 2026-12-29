@@ -92,13 +92,15 @@ class UemsBestandSteuerungAusEinemStueckTest {
     static final ObjectMapper JSON = new ObjectMapper().findAndRegisterModules();
     static JdbcTemplate root;
     static Map<String, String> before;
+    static String allowlistBefore;
     // Explicitly authorised UEMS state and processing cursors; no steering table is exempted.
     // component_template is the global built-in catalogue, populated by both main and UEMS startup,
     // not a customer control row. The seeded plant has no template_ref; its actual registry bytes
-    // and the complete measurement_point table remain in the comparison.
+    // and the complete measurement_point table remain in the comparison. modul_umstellung is the one
+    // platform-wide switch row of the module rollout, created switched off by V20261223100000.
     static final List<String> UEMS_STATE = List.of("funktion", "funktion_teilnahme", "benutzer", "zugriff",
             "zugriff_bestand", "zugriff_protokoll", "messreihe_viertelstunde_lauf", "messreihe_tag_lauf",
-            "messreihe_luecke_lauf", "component_template");
+            "messreihe_luecke_lauf", "component_template", "modul_umstellung");
 
     @Container static final PostgreSQLContainer<?> POSTGRES = postgres();
 
@@ -149,6 +151,7 @@ class UemsBestandSteuerungAusEinemStueckTest {
         seedContracts();
         if (!CAPTURE) {
             before = fingerprint();
+            allowlistBefore = allowlistOhneFruehereKennungen();
             var rest = flyway().outOfOrder(true).load();
             assertThat(rest.info().pending()).as("UEMS migrations really remain after main").isNotEmpty();
             rest.migrate();
@@ -424,8 +427,16 @@ class UemsBestandSteuerungAusEinemStueckTest {
         assertThat(startNeu).as("neue Sender seit main senden beim Start nichts, verbinden nur (main 5fb9ab912)")
                 .containsOnlyKeys(NEU_SEIT_MAIN).allSatisfy((name, n) -> assertThat(n).as(name).isOne());
         assertPublishersSilent("NW-2 nichts wird geschaltet; alle 12 MQTT-Publisher");
-        assertThat((List<?>) ReflectionTestUtils.invokeMethod(Class.forName("com.voltpilot.api.uems.Bestandsschutz"),
-                "abweichungen", before, fingerprint())).as("main → UEMS: alle Bestandstabellen; Bestandsschutz").isEmpty();
+        // V20261222110000 gibt jeder eingetragenen Wallbox die neue Spalte frueher_kennungen mit der Vorgabe "keine";
+        // sonst bleibt jede Zeile der Allowlist gleich.
+        assertThat(ReflectionTestUtils.<List<String>>invokeMethod(Class.forName("com.voltpilot.api.uems.Bestandsschutz"),
+                "abweichungen", before, fingerprint())).as("main → UEMS: alle Bestandstabellen; Bestandsschutz")
+                .containsExactly("site_charge_point_allowlist: bestehender Inhalt geändert");
+        assertThat(allowlistOhneFruehereKennungen()).as("die Allowlist ohne die neue Spalte").isEqualTo(allowlistBefore);
+        assertThat(root.queryForObject("SELECT count(*) FROM site_charge_point_allowlist"
+                + " WHERE cardinality(frueher_kennungen) > 0", Integer.class)).as("keine frühere Kennung").isZero();
+        assertThat(root.queryForObject("SELECT count(*) FROM modul_umstellung WHERE durchsetzung OR boxen_neu_senden",
+                Integer.class)).as("die Umstellung auf Pakete bleibt aus").isZero();
         assertThat(root.queryForObject("SELECT count(*) FROM funktion_teilnahme WHERE site_id=? AND zustand='aktiv' AND uebernommen", Integer.class, SITE)).isEqualTo(1);
         assertThat(root.queryForObject("SELECT count(*) FROM funktion WHERE funktion='messen'", Integer.class)).isZero();
         assertThat(root.queryForObject("SELECT count(*) FROM data_source", Integer.class)).isZero();
@@ -793,5 +804,11 @@ class UemsBestandSteuerungAusEinemStueckTest {
         return (Map<String, String>) ReflectionTestUtils.invokeMethod(Class.forName("com.voltpilot.api.uems.Bestandsschutz"),
                 "fingerabdruck", root, UEMS_STATE);
     }
+
+    private static String allowlistOhneFruehereKennungen() throws Exception {
+        return ReflectionTestUtils.invokeMethod(Class.forName("com.voltpilot.api.uems.Bestandsschutz"),
+                "inhaltOhne", root, "site_charge_point_allowlist", new String[] {"frueher_kennungen"});
+    }
+
     private static UUID id(int n) { return UUID.fromString("14000000-0000-0000-0000-" + "%012d".formatted(n)); }
 }

@@ -97,6 +97,13 @@ class UemsEnergiemanagementBestandsschutzTest {
     private static final Set<String> GEWEITETE_VOKABULARE = Set.of("verbesserung_vokabular", "zugriff_rolle",
             "bericht_vokabular", "bericht_vorlage");
 
+    /**
+     * Nicht im Vergleich über den Rollout: {@code V20261223100000} legt den einen, ausgeschalteten Schalter der
+     * Umstellung auf Pakete MIT seiner Zeile an; das ist neuer Inhalt einer späteren Migration, kein Bestand. Alle
+     * anderen später angelegten Tabellen misst {@link Bestandsschutz} mit: sie müssen leer bleiben.
+     */
+    private static final List<String> AUSNAHMEN = List.of("modul_umstellung");
+
     @Container
     static final TestDatenbank POSTGRES = new TestDatenbank();
 
@@ -118,20 +125,20 @@ class UemsEnergiemanagementBestandsschutzTest {
         assertThat(tabelleDa("energiemanagement_dokument")).as("der Bestand entsteht vor AP-19").isFalse();
         bestand();
         jobsAus();
-        vorher = Bestandsschutz.fingerabdruck(root, List.of());
+        vorher = Bestandsschutz.fingerabdruck(root, AUSNAHMEN);
         massnahmenVorher = Bestandsschutz.inhalt(root, "massnahme", null);
         vokabulareVorher = vokabulare();
         checksVorher = checks();
 
         flyway().target(LETZTE_AP19).load().migrate();
         jobsAus();
-        bisAp19 = Bestandsschutz.fingerabdruck(root, List.of());
+        bisAp19 = Bestandsschutz.fingerabdruck(root, AUSNAHMEN);
         vokabulareBisAp19 = vokabulare();
         checksBisAp19 = checks();
 
         flyway().load().migrate();
         jobsAus();
-        nachher = Bestandsschutz.fingerabdruck(root, List.of());
+        nachher = Bestandsschutz.fingerabdruck(root, AUSNAHMEN);
         checksNachher = checks();
     }
 

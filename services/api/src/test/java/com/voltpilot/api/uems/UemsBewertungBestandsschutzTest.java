@@ -80,6 +80,13 @@ class UemsBewertungBestandsschutzTest {
             "energieeinsatz_kennzeichen_seq", "geraet_aenderung", "messbedarf", "messbedarf_aenderung",
             "messbedarf_kennzeichen_seq", "vergleich_toleranz");
 
+    /**
+     * Nicht im Vergleich mit dem Rollout: {@code V20261223100000} legt den einen, ausgeschalteten Schalter der
+     * Umstellung auf Pakete MIT seiner Zeile an; das ist neuer Inhalt einer späteren Migration, kein Bestand. Alle
+     * anderen später angelegten Tabellen misst {@link Bestandsschutz} mit: sie müssen leer bleiben.
+     */
+    private static final List<String> AUSNAHMEN = List.of("modul_umstellung");
+
     @Container
     static final TestDatenbank POSTGRES = new TestDatenbank();
 
@@ -95,11 +102,11 @@ class UemsBewertungBestandsschutzTest {
         root = new JdbcTemplate(ds(POSTGRES.getUsername(), POSTGRES.getPassword()));
         flyway().target(letzteFassungVor(ERSTE_AP16)).load().migrate();
         bestand();
-        vorher = Bestandsschutz.fingerabdruck(root, List.of());
+        vorher = Bestandsschutz.fingerabdruck(root, AUSNAHMEN);
         berichtVorher = Bestandsschutz.inhalt(root, "bericht", null);
 
         flyway().load().migrate();
-        nachher = Bestandsschutz.fingerabdruck(root, List.of());
+        nachher = Bestandsschutz.fingerabdruck(root, AUSNAHMEN);
     }
 
     // ============================================================ der Rollout
@@ -157,7 +164,7 @@ class UemsBewertungBestandsschutzTest {
         assertThat(root.queryForObject("SELECT count(*) FROM bericht_struktur_gelesen WHERE protokoll = "
                 + "'messstelle_aenderung' AND eintrag_id = ?", Integer.class, prozessZuordnung))
                 .as("die rückwirkende Prozess-Zuordnung bleibt ohne Bewertung ungelesen").isZero();
-        Map<String, String> nachLauf = Bestandsschutz.fingerabdruck(root, List.of());
+        Map<String, String> nachLauf = Bestandsschutz.fingerabdruck(root, AUSNAHMEN);
         assertThat(Bestandsschutz.abweichungen(nachher, nachLauf)).containsExactly(
                 "bericht_struktur_gelesen: bestehender Inhalt geändert");
 
@@ -167,7 +174,7 @@ class UemsBewertungBestandsschutzTest {
         StrukturAenderungLaeufer.Lauf aus = laeufer.lauf(Instant.parse("2026-11-20T09:15:00Z"));
         assertThat(aus.gescheitert()).isEmpty();
         assertThat(aus.gelesen()).as("Flag aus").isZero();
-        assertThat(Bestandsschutz.abweichungen(nachLauf, Bestandsschutz.fingerabdruck(root, List.of())))
+        assertThat(Bestandsschutz.abweichungen(nachLauf, Bestandsschutz.fingerabdruck(root, AUSNAHMEN)))
                 .as("weder der zweite Takt noch das Flag schreiben etwas").isEmpty();
     }
 

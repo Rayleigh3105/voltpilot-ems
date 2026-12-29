@@ -18,6 +18,12 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 
 @Testcontainers(disabledWithoutDocker=true)
 class WagoKartenfassungMigrationTest {
+    /**
+     * Kein Bestand: {@code V20261223100000} legt den einen, ausgeschalteten Schalter der Umstellung auf Pakete MIT
+     * seiner Zeile an. Jede andere später angelegte Tabelle misst {@link Bestandsschutz} mit: sie muss leer bleiben.
+     */
+    private static final List<String> AUSNAHMEN = List.of("modul_umstellung");
+
     @Container static final TestDatenbank DB = new TestDatenbank();
 
     @Test
@@ -28,9 +34,9 @@ class WagoKartenfassungMigrationTest {
         UUID site = root.queryForObject("INSERT INTO site(tenant_id,name) VALUES (?,'WAGO') RETURNING id",UUID.class,tenant);
         UUID entity = root.queryForObject("INSERT INTO measurement_point(tenant_id,site_id,role,entity_type) "
                 + "VALUES (?,?,'modbus-generic','modbus-generic') RETURNING id",UUID.class,tenant,site);
-        var before = Bestandsschutz.fingerabdruck(root,List.of());
+        var before = Bestandsschutz.fingerabdruck(root,AUSNAHMEN);
         flyway().load().migrate();
-        assertThat(Bestandsschutz.abweichungen(before,Bestandsschutz.fingerabdruck(root,List.of()))).isEmpty();
+        assertThat(Bestandsschutz.abweichungen(before,Bestandsschutz.fingerabdruck(root,AUSNAHMEN))).isEmpty();
         assertThat(root.queryForObject("SELECT slot FROM measurement_point WHERE id=?",Integer.class,entity)).isNull();
         assertThat(root.queryForList("SELECT relforcerowsecurity FROM pg_class WHERE relname IN "
                 + "('measurement_point','component_definition','geraet')",Boolean.class)).containsOnly(true);

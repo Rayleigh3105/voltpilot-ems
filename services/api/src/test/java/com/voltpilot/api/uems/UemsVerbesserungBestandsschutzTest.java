@@ -91,6 +91,13 @@ class UemsVerbesserungBestandsschutzTest {
             "energieziel", "energieziel_aenderung", "massnahme", "massnahme_aenderung", "massnahme_bewertung",
             "verbesserung_kennung_seq", "vorgang_anstoss");
 
+    /**
+     * Nicht im Vergleich über den Rollout: {@code V20261223100000} legt den einen, ausgeschalteten Schalter der
+     * Umstellung auf Pakete MIT seiner Zeile an; das ist neuer Inhalt einer späteren Migration, kein Bestand. Alle
+     * anderen später angelegten Tabellen misst {@link Bestandsschutz} mit: sie müssen leer bleiben.
+     */
+    private static final List<String> AUSNAHMEN = List.of("modul_umstellung");
+
     @Container
     static final TestDatenbank POSTGRES = new TestDatenbank();
 
@@ -111,17 +118,17 @@ class UemsVerbesserungBestandsschutzTest {
         assertThat(tabelleDa("energieziel")).as("der Bestand entsteht vor AP-18").isFalse();
         bestand();
         jobsAus();
-        vorher = Bestandsschutz.fingerabdruck(root, List.of());
+        vorher = Bestandsschutz.fingerabdruck(root, AUSNAHMEN);
         vokabulareVorher = vokabulare();
 
         flyway().target(LETZTE_AP18).load().migrate();
         jobsAus();
-        bisAp18 = Bestandsschutz.fingerabdruck(root, List.of());
+        bisAp18 = Bestandsschutz.fingerabdruck(root, AUSNAHMEN);
         vokabulareBisAp18 = vokabulare();
 
         flyway().load().migrate();
         jobsAus();
-        nachher = Bestandsschutz.fingerabdruck(root, List.of());
+        nachher = Bestandsschutz.fingerabdruck(root, AUSNAHMEN);
     }
 
     // ============================================================ der Rollout

@@ -63,9 +63,13 @@ class UemsLueckenMelderTest {
     private static final UUID KB = UUID.fromString("4e0e0000-0000-0000-0000-000000000009");
     private static final UUID FREMD = UUID.fromString("4e0e0000-0000-0000-0000-00000000000a");
 
-    /** Die Tabellen, die dieses Paket beschreibt, und die, in die der Test selbst Werte legt. */
+    /**
+     * Die Tabellen, die dieses Paket beschreibt, und die, in die der Test selbst Werte legt.
+     * {@code V20261223100000} legt den einen, ausgeschalteten Schalter der Umstellung auf Pakete MIT seiner Zeile an;
+     * das ist neuer Inhalt einer späteren Migration, kein Bestand.
+     */
     private static final List<String> AUSNAHMEN =
-            List.of("messreihe_%", "device_measurement_sample", "telemetry");
+            List.of("messreihe_%", "device_measurement_sample", "telemetry", "modul_umstellung");
 
     // --- A3 (03.11.2026, UTC) --------------------------------------------------------------
     private static final Instant A3_BEGINN = Instant.parse("2026-11-03T12:00:00Z");

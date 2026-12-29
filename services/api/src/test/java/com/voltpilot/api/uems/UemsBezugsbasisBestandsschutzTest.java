@@ -88,6 +88,13 @@ class UemsBezugsbasisBestandsschutzTest {
             "bezugsbasis_anstoss", "bezugsbasis_faktor", "bezugsbasis_fassung", "bezugsbasis_kennzeichen_seq",
             "bezugsbasis_struktur_gelesen", "bezugsbasis_variable", "bezugsgroesse_wetterbezug");
 
+    /**
+     * Nicht im Vergleich über den Rollout: {@code V20261223100000} legt den einen, ausgeschalteten Schalter der
+     * Umstellung auf Pakete MIT seiner Zeile an; das ist neuer Inhalt einer späteren Migration, kein Bestand. Alle
+     * anderen später angelegten Tabellen misst {@link Bestandsschutz} mit: sie müssen leer bleiben.
+     */
+    private static final List<String> AUSNAHMEN = List.of("modul_umstellung");
+
     @Container
     static final TestDatenbank POSTGRES = new TestDatenbank();
 
@@ -107,17 +114,17 @@ class UemsBezugsbasisBestandsschutzTest {
         assertThat(tabelleDa("bezugsbasis")).as("der Bestand entsteht vor AP-17").isFalse();
         bestand();
         jobsAus();
-        vorher = Bestandsschutz.fingerabdruck(root, List.of());
+        vorher = Bestandsschutz.fingerabdruck(root, AUSNAHMEN);
         woerterVorher = woerter();
 
         flyway().target(LETZTE_AP17).load().migrate();
         jobsAus();
-        bisAp17 = Bestandsschutz.fingerabdruck(root, List.of());
+        bisAp17 = Bestandsschutz.fingerabdruck(root, AUSNAHMEN);
         woerterBisAp17 = woerter();
 
         flyway().load().migrate();
         jobsAus();
-        nachher = Bestandsschutz.fingerabdruck(root, List.of());
+        nachher = Bestandsschutz.fingerabdruck(root, AUSNAHMEN);
     }
 
     // ============================================================ der Rollout
