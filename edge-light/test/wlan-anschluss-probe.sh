@@ -1,11 +1,11 @@
 #!/bin/sh
 # Probe fuer edge-light/openwrt/files/usr/libexec/vp-edge-light/wlan-anschluss.sh
-# gegen ein ECHTES OpenWrt 25.12.5 mit simuliertem Funk - ohne Mango, ohne
+# gegen ein ECHTES OpenWrt 25.12.7 mit simuliertem Funk - ohne Mango, ohne
 # Docker, ohne Root auf dem Rechner. Das Labor liegt unter test/wlan-labor/:
 # OpenWrt x86/generic im Emulator v86 (Node), mac80211_hwsim mit drei
 # Funkmodulen in Netz-Namensraeumen (Kundenrouter WPA2, Nachbar WPA3, Box), ein
 # Kabelgeraet per veth an der LAN-Buchse der Box. hostapd, wpa_supplicant,
-# netifd, fw4, dnsmasq und relayd sind die Programme aus 25.12.5.
+# netifd, fw4, dnsmasq und relayd sind die Programme aus 25.12.7.
 #
 # Jeder Lauf startet ein frisches OpenWrt und prueft einen Befehl mit festen
 # Erwartungen (Zeilen "PRUEF ok|FEHLER" im Protokoll):

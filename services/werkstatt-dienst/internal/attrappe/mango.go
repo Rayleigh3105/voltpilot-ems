@@ -2,6 +2,8 @@ package attrappe
 
 import (
 	"bufio"
+	"crypto/ecdsa"
+	"crypto/elliptic"
 	"crypto/rand"
 	"crypto/rsa"
 	"crypto/sha256"
@@ -82,13 +84,17 @@ type Mango struct {
 	passwort     string
 	hostWerk     ssh.Signer
 	hostOW       ssh.Signer
+	hostOWEC     ssh.Signer // 25.12.7 zeigt neben RSA auch ECDSA
 	dateien      map[string][]byte
 	gateway      string
 	dns          []string
 	lan          string
 	land         string // wireless.radio0.country, S1
 	relayd       bool   // Paket relayd auf der Box, S1
-	pakete       bool   // Paket-Anhang installiert (Stufe 5, vp-attrappe pakete)
+	// WebBleibtAn: ein install.sh, das die Weboberfläche nicht abschaltet.
+	WebBleibtAn  bool
+	webAus       bool
+	pakete       bool // Paket-Anhang installiert (Stufe 5, vp-attrappe pakete)
 	edge, laeuft bool
 	tunnel       string
 	befehle      []string
@@ -101,7 +107,7 @@ type Mango struct {
 // frischem OpenWrt unter 192.168.1.1.
 func NeueMango(t testing.TB, ow bool) *Mango {
 	t.Helper()
-	m := &Mango{MAC: "94:83:c4:12:34:56", Board: "glinet,gl-mt300n-v2", GL: "4.3.30", OpenWrt: "25.12.5",
+	m := &Mango{MAC: "94:83:c4:12:34:56", Board: "glinet,gl-mt300n-v2", GL: "4.3.30", OpenWrt: "25.12.7",
 		Ref: "edge-k7m2xq3", Version: "edge-light-2026.11.1", WgPub: "c2Vydm9wdWJ2b3JiaWxkZXJ3aXJlZ3VhcmRrZXk0NDE=",
 		Neustartdauer: 150 * time.Millisecond, phase: "werk", adresse: "192.168.8.1",
 		dateien: map[string][]byte{}, conns: map[*ssh.ServerConn]bool{}}
@@ -110,6 +116,7 @@ func NeueMango(t testing.TB, ow bool) *Mango {
 	}
 	m.hostWerk = rsaSchluessel(t)
 	m.hostOW = rsaSchluessel(t)
+	m.hostOWEC = ecdsaSchluessel(t)
 	var err error
 	if m.sshLn, err = net.Listen("tcp", "127.0.0.1:0"); err != nil {
 		t.Fatal(err)
@@ -219,6 +226,18 @@ func (m *Mango) WebAufrufe() []string {
 func (m *Mango) WerkPasswort() string { m.mu.Lock(); defer m.mu.Unlock(); return m.werkPasswort }
 
 // Dropbear der Mango kennt nur RSA.
+func ecdsaSchluessel(t testing.TB) ssh.Signer {
+	k, err := ecdsa.GenerateKey(elliptic.P384(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, err := ssh.NewSignerFromKey(k)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return s
+}
+
 func rsaSchluessel(t testing.TB) ssh.Signer {
 	k, err := rsa.GenerateKey(rand.Reader, 2048)
 	if err != nil {
@@ -296,9 +315,9 @@ func (m *Mango) annehmen() {
 			return
 		}
 		m.mu.Lock()
-		host := m.hostWerk
+		host, ec := m.hostWerk, ssh.Signer(nil)
 		if m.phase == "openwrt" {
-			host = m.hostOW
+			host, ec = m.hostOW, m.hostOWEC
 		}
 		m.mu.Unlock()
 		cfg := &ssh.ServerConfig{PasswordCallback: func(cm ssh.ConnMetadata, pw []byte) (*ssh.Permissions, error) {
@@ -314,6 +333,9 @@ func (m *Mango) annehmen() {
 			return nil, fmt.Errorf("abgewiesen")
 		}}
 		cfg.AddHostKey(host)
+		if ec != nil {
+			cfg.AddHostKey(ec)
+		}
 		go m.verbindung(c, cfg)
 	}
 }
@@ -524,6 +546,7 @@ func (m *Mango) exec(ch ssh.Channel, b string) (code int, abreissen bool) {
 	case b == "cat /etc/dropbear/authorized_keys":
 		aus("%s", m.Datei("/etc/dropbear/authorized_keys"))
 	case b == "vp-attrappe install":
+		m.webAus = !m.WebBleibtAn
 		_, _ = io.Copy(io.Discard, ch)
 		m.mu.Lock()
 		m.edge = true
@@ -624,7 +647,11 @@ func (m *Mango) exec(ch ssh.Channel, b string) (code int, abreissen bool) {
 		aus("land=%s\nrelayd=%s\n", land, relayd)
 	case strings.Contains(b, "/etc/vp-edge-light/ref"):
 		m.mu.Lock()
-		aus("ref=%s\nlan=%s\nstart=S60vp-wartung S95vp-edge-light \n", m.Ref, m.lan)
+		web := "uhttpd=an\nweb=0.0.0.0:443 0.0.0.0:80 \n" // wie ab Werk
+		if m.webAus {
+			web = "uhttpd=0\nweb=\n"
+		}
+		aus("ref=%s\nlan=%s\nstart=S60vp-wartung S95vp-edge-light \n"+web, m.Ref, m.lan)
 		m.mu.Unlock()
 	default:
 		fmt.Fprintln(ch.Stderr(), "Attrappe kennt den Befehl nicht:", b)
@@ -681,7 +708,7 @@ func (m *Mango) Zuruecksetzen(t testing.TB) {
 	m.dateien = map[string][]byte{}
 	if m.phase == "openwrt" {
 		m.adresse = "192.168.1.1"
-		m.hostOW = rsaSchluessel(t)
+		m.hostOW, m.hostOWEC = rsaSchluessel(t), ecdsaSchluessel(t)
 	} else {
 		m.adresse = "192.168.8.1"
 	}

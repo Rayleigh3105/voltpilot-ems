@@ -42,6 +42,11 @@
       "text": "Neustart-Probe: Tunnel wieder oben, dieselbe Referenz, ein dauerhafter Schlüssel"
     },
     {
+      "id": "weboberflaeche_aus",
+      "regel": "Werkstatt-Regel: die OpenWrt-Weboberfläche ist aus (edge-light/docs/mango.md)",
+      "text": "Weboberfläche aus: uhttpd abgeschaltet, nach dem Neustart lauscht nichts auf Port 80 und 443"
+    },
+    {
       "id": "update_bereit",
       "regel": "Entscheid 5c, Konzept vp-edge-light-update K5",
       "text": "Update-bereit: signierte Fassung als bestätigter Stand, Vertrauens-Set geprüft, Box-Art Edge Light"

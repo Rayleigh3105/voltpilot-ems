@@ -16,6 +16,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"path/filepath"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -29,6 +30,7 @@ import (
 // apkAttrappe spielt das apk des Geraets nach.
 type apkAttrappe struct {
 	arch        string
+	openwrt     string
 	installiert []string // "<name>-<fassung>"-Zeilenanfaenge
 	addFehler   error
 	adds        [][]string
@@ -36,6 +38,8 @@ type apkAttrappe struct {
 }
 
 func (a *apkAttrappe) Arch(context.Context) (string, error) { return a.arch, nil }
+
+func (a *apkAttrappe) OpenWrt() (string, error) { return a.openwrt, nil }
 
 func (a *apkAttrappe) Installierte(context.Context) (string, error) {
 	var b strings.Builder
@@ -72,14 +76,14 @@ func paketeBundle(t *testing.T, arch string) []byte {
 	ovpn := []byte("openvpn apk attrappe")
 	kmod := []byte("kmod-tun apk attrappe")
 	s := func(b []byte) string { h := sha256.Sum256(b); return hex.EncodeToString(h[:]) }
-	inhalt := "openwrt 25.12.5\narch " + arch + "\n" +
-		s(ovpn) + "  openvpn-mbedtls-2.7.8-r1.apk\n" +
-		s(kmod) + "  kmod-tun-6.12.94-r1.apk\n"
+	inhalt := "openwrt 25.12.7\narch " + arch + "\n" +
+		s(ovpn) + "  openvpn-mbedtls-2.7.10-r1.apk\n" +
+		s(kmod) + "  kmod-tun-6.12.122-r1.apk\n"
 	var buf bytes.Buffer
 	gz := gzip.NewWriter(&buf)
 	tw := tar.NewWriter(gz)
 	for name, daten := range map[string][]byte{"pakete/INHALT": []byte(inhalt),
-		"pakete/openvpn-mbedtls-2.7.8-r1.apk": ovpn, "pakete/kmod-tun-6.12.94-r1.apk": kmod} {
+		"pakete/openvpn-mbedtls-2.7.10-r1.apk": ovpn, "pakete/kmod-tun-6.12.122-r1.apk": kmod} {
 		if err := tw.WriteHeader(&tar.Header{Name: name, Mode: 0o644, Size: int64(len(daten)), Typeflag: tar.TypeReg}); err != nil {
 			t.Fatal(err)
 		}
@@ -103,7 +107,7 @@ type paketeBox struct {
 
 func newPaketeBox(t *testing.T, arch string) *paketeBox {
 	t.Helper()
-	b := &paketeBox{lightBox: newLightBox(t), apk: &apkAttrappe{arch: "mipsel_24kc"}}
+	b := &paketeBox{lightBox: newLightBox(t), apk: &apkAttrappe{arch: "mipsel_24kc", openwrt: "25.12.7"}}
 	b.bundle = paketeBundle(t, arch)
 	sum := sha256.Sum256(b.bundle)
 	sha := hex.EncodeToString(sum[:])
@@ -156,14 +160,78 @@ func (b *paketeBox) pflegeLaeuft(t *testing.T) {
 	}
 }
 
+// laeuft ist der Stand direkt nach einem Anstoss: paketePflegeAnstossen setzt
+// busy noch im Aufrufer.
+func (b *paketeBox) laeuft() bool {
+	b.a.paketePflege.mu.Lock()
+	defer b.a.paketePflege.mu.Unlock()
+	return b.a.paketePflege.busy
+}
+
+// Absicht: Ein Anhang passt nur zur OpenWrt-Fassung, fuer die er gepinnt ist
+// (Box mit 25.12.5, Anhang fuer 25.12.7: nichts installieren, nichts entfernen).
+func TestPaketePflegeAndereOpenWrtFassungInstalliertNichts(t *testing.T) {
+	b := newPaketeBox(t, "mipsel_24kc")
+	b.apk.openwrt = "25.12.5"
+	b.pflegeLaeuft(t)
+	if len(b.apk.adds) != 0 || len(b.apk.dels) != 0 {
+		t.Fatalf("adds %v, dels %v", b.apk.adds, b.apk.dels)
+	}
+	b.a.otaCheckOnce()
+	if b.laeuft() || b.a.paketePflege.erledigt != b.manifest.Release {
+		t.Fatalf("wird je Takt wiederholt (erledigt %q)", b.a.paketePflege.erledigt)
+	}
+}
+
+// Absicht: Die Ruecknahme entfernt nie ein Paket, das vorher in einer anderen
+// Fassung da war.
+func TestPaketePflegeRuecknahmeBehaeltVorherVorhandenes(t *testing.T) {
+	b := newPaketeBox(t, "mipsel_24kc")
+	b.apk.installiert = []string{"openvpn-mbedtls-2.7.8-r1"}
+	b.apk.addFehler = errors.New("apk: kein Platz")
+	b.pflegeLaeuft(t)
+	if len(b.apk.dels) != 1 || strings.Join(b.apk.dels[0], " ") != "kmod-tun" {
+		t.Fatalf("Ruecknahme: %v", b.apk.dels)
+	}
+}
+
+// Absicht: Edge Industrie bringt OpenVPN in der Firmware mit; dort laedt und
+// installiert die Pflege nichts.
+func TestPaketePflegeEdgeIndustrieTutNichts(t *testing.T) {
+	b := newPaketeBox(t, "mipsel_24kc")
+	b.a.Cfg.BoxArt = geraetesuche.BoxArtEdgeIndustrie
+	b.a.paketePflegeAnstossen(b.manifest.Release)
+	if b.laeuft() || b.abrufe.Load() != 0 || len(b.apk.adds) != 0 {
+		t.Fatalf("Edge Industrie pflegt Pakete: abrufe %d, adds %v", b.abrufe.Load(), b.apk.adds)
+	}
+}
+
+// Die Datei, wie OpenWrt 25.12.7 sie schreibt; ohne Wert ist die Fassung
+// unbekannt, nicht leer.
+func TestOpenwrtReleaseLiestDieFassungDesAbbilds(t *testing.T) {
+	pfad := filepath.Join(t.TempDir(), "openwrt_release")
+	for datei, soll := range map[string]string{
+		"DISTRIB_ID='OpenWrt'\nDISTRIB_RELEASE='25.12.7'\nDISTRIB_REVISION='r33553-be3d18fc70'\n": "25.12.7",
+		"DISTRIB_ID='OpenWrt'\n": "",
+	} {
+		if err := os.WriteFile(pfad, []byte(datei), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		ist, err := openwrtRelease(pfad)
+		if ist != soll || (err == nil) != (soll != "") {
+			t.Errorf("%q: %q, %v", datei, ist, err)
+		}
+	}
+}
+
 func TestPaketePflegeInstalliertAusDemGepruefteAnhang(t *testing.T) {
 	b := newPaketeBox(t, "mipsel_24kc")
 	b.pflegeLaeuft(t)
 	if len(b.apk.adds) != 1 || len(b.apk.adds[0]) != 2 {
 		t.Fatalf("apk add: %v", b.apk.adds)
 	}
-	if !paketInstalliert(mussInstallierte(t, b.apk), otapakete.Eintrag{Datei: "openvpn-mbedtls-2.7.8-r1.apk"}) ||
-		!paketInstalliert(mussInstallierte(t, b.apk), otapakete.Eintrag{Datei: "kmod-tun-6.12.94-r1.apk"}) {
+	if !paketInstalliert(mussInstallierte(t, b.apk), otapakete.Eintrag{Datei: "openvpn-mbedtls-2.7.10-r1.apk"}) ||
+		!paketInstalliert(mussInstallierte(t, b.apk), otapakete.Eintrag{Datei: "kmod-tun-6.12.122-r1.apk"}) {
 		t.Fatalf("installiert: %v", b.apk.installiert)
 	}
 	if b.a.paketePflege.erledigt != b.manifest.Release {
@@ -171,7 +239,9 @@ func TestPaketePflegeInstalliertAusDemGepruefteAnhang(t *testing.T) {
 	}
 	// Der naechste Takt laedt und installiert nicht erneut.
 	b.a.otaCheckOnce()
-	time.Sleep(20 * time.Millisecond)
+	if b.laeuft() {
+		t.Fatal("die erledigte Fassung stoesst die Pflege erneut an")
+	}
 	if b.abrufe.Load() != 1 || len(b.apk.adds) != 1 {
 		t.Fatalf("erneut geladen/installiert: %d/%d", b.abrufe.Load(), len(b.apk.adds))
 	}
@@ -183,7 +253,7 @@ func TestPaketePflegeInstalliertAusDemGepruefteAnhang(t *testing.T) {
 
 func TestPaketePflegeTutNichtsWennAllesDa(t *testing.T) {
 	b := newPaketeBox(t, "mipsel_24kc")
-	b.apk.installiert = []string{"openvpn-mbedtls-2.7.8-r1", "kmod-tun-6.12.94-r1"}
+	b.apk.installiert = []string{"openvpn-mbedtls-2.7.10-r1", "kmod-tun-6.12.122-r1"}
 	b.pflegeLaeuft(t)
 	if len(b.apk.adds) != 0 || b.a.paketePflege.erledigt != b.manifest.Release {
 		t.Fatalf("adds %v, erledigt %q", b.apk.adds, b.a.paketePflege.erledigt)

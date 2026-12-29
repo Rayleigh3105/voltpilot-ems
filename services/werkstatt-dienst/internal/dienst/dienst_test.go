@@ -31,7 +31,7 @@ import (
 
 const freigabeJSON = `{"schema":"vp-werkstatt-freigabe.v1","kennung":"2026-11-mango-1","box_art":"mango","erteilt_von":"Betreiber",
 "erteilt_am":"2026-11-02T08:00:00Z","gueltig_bis":"2026-11-30T23:00:00Z","obergrenze":20,
-"openwrt":{"fassung":"25.12.5","datei":"openwrt-25.12.5-ramips-mt76x8-glinet_gl-mt300n-v2-squashfs-sysupgrade.bin","sha256":"1111111111111111111111111111111111111111111111111111111111111111","quelle":"https://downloads.openwrt.org/releases/25.12.5/targets/ramips/mt76x8/"},
+"openwrt":{"fassung":"25.12.7","datei":"openwrt-25.12.7-ramips-mt76x8-glinet_gl-mt300n-v2-squashfs-sysupgrade.bin","sha256":"1111111111111111111111111111111111111111111111111111111111111111","quelle":"https://downloads.openwrt.org/releases/25.12.7/targets/ramips/mt76x8/"},
 "edge_light":{"fassung":"edge-light-2026.11.1","quelle":"https://git.tecmaxx.de/x/","programm_sha256":"2222222222222222222222222222222222222222222222222222222222222222","skripte_sha256":"3333333333333333333333333333333333333333333333333333333333333333"}}`
 
 type aufbau struct {
@@ -201,7 +201,7 @@ func TestLaufAmAnschluss(t *testing.T) {
 	// Die Freigabe nennt Dateien, die es nicht gibt: Der Lauf beginnt, erkennt
 	// die Mango und hält bei den Fassungen an - ohne sie anzufassen.
 	ohneNetz := strings.ReplaceAll(freigabeJSON, "https://git.tecmaxx.de/x/", "https://127.0.0.1:1/")
-	ohneNetz = strings.ReplaceAll(ohneNetz, "https://downloads.openwrt.org/releases/25.12.5/targets/ramips/mt76x8/", "https://127.0.0.1:1/")
+	ohneNetz = strings.ReplaceAll(ohneNetz, "https://downloads.openwrt.org/releases/25.12.7/targets/ramips/mt76x8/", "https://127.0.0.1:1/")
 	if strings.Contains(ohneNetz, "https://downloads") || strings.Contains(ohneNetz, "tecmaxx") {
 		t.Fatal("der Test darf nicht ins Internet")
 	}
@@ -230,7 +230,7 @@ func TestLaufAmAnschluss(t *testing.T) {
 		}
 	}
 	es, _ := ablage.Lies(d.Ansicht().Lauf.Kennung)
-	if es[0].Angaben["einstieg"] != "werk" || es[0].Angaben["freigabe"] != "2026-11-mango-1" || !strings.Contains(es[0].Angaben["openwrt"], "25.12.5") {
+	if es[0].Angaben["einstieg"] != "werk" || es[0].Angaben["freigabe"] != "2026-11-mango-1" || !strings.Contains(es[0].Angaben["openwrt"], "25.12.7") {
 		t.Fatalf("erster Eintrag %+v", es[0])
 	}
 	// gleich wieder: gesperrt, bis abgezogen (der Lauf räumt gerade noch auf)

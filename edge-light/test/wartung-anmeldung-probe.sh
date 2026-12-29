@@ -1,7 +1,7 @@
 #!/bin/sh
 # Probe der Anmeldung im Wartungstunnel (Fenster-Schluessel, docs/fernwartung.md):
 # ECHTE SSH-Anmeldung durch einen ECHTEN WireGuard-Tunnel an einem OpenWrt 25.12
-# (procd, netifd, fw4, cron, Dropbear 2025.89 wie auf der Mango), gegen den
+# (procd, netifd, fw4, cron, Dropbear 2026.95 wie auf der Mango), gegen den
 # Tunnel-Dienst aus diesem Repo. Ohne Mango, ohne Wartungs-VM, ohne Root auf dem
 # Rechner - alles in Docker-Containern, alle Schluessel sind Wegwerf-Schluessel.
 #
@@ -83,8 +83,8 @@ P="vpwa-$$"
 NETZ="${VPWA_NETZ:-172.30}"
 WAN="$NETZ.97"
 LAN="$NETZ.98"
-BOX_BASIS="openwrt/rootfs:x86-64-25.12.5"
-BOX_BILD="vpwa-probe:openwrt-25.12.5"
+BOX_BASIS="openwrt/rootfs:x86-64-25.12.7"
+BOX_BILD="vpwa-probe:openwrt-25.12.7"
 TECH_BILD="vpwa-probe:trixie"
 ALT_STAND=20b548df2641d4abbbeecda59039b8d8567a979a # main vor den Fenster-Schluesseln der Box
 VOR_STAND=a9e9872e99c71efb704910d766b6bc4f767cb8cb # main mit Fenster-Schluesseln, vor dem Beenden der Sitzungen
@@ -389,7 +389,7 @@ warte 40 bx 'ubus call network.interface.lan status' || true
 box_netz || true
 warte 20 bx "ip -4 addr | grep -q '$LAN.11/'" && warte 20 bx "ip -4 addr | grep -q '$WAN.11/'" && ok "Box hat WAN $WAN.11 und LAN $LAN.11" || falsch "Box hat WAN und LAN"
 bx "mkdir -p /etc/vp-edge-light && echo $REF > /etc/vp-edge-light/ref"
-bx 'grep -q "DISTRIB_RELEASE=.25\.12" /etc/openwrt_release && dropbear -V 2>&1 | grep -q "v2025\.89"' && ok "OpenWrt 25.12 mit Dropbear 2025.89" || falsch "OpenWrt 25.12 mit Dropbear 2025.89"
+bx 'grep -q "DISTRIB_RELEASE=.25\.12" /etc/openwrt_release && dropbear -V 2>&1 | grep -q "v2026\.95"' && ok "OpenWrt 25.12 mit Dropbear 2026.95" || falsch "OpenWrt 25.12 mit Dropbear 2026.95"
 bx 'command -v uclient-fetch >/dev/null && ! command -v wget-ssl >/dev/null' && ok "Abholen mit uclient-fetch, wie auf der Mango" || falsch "uclient-fetch vorhanden"
 
 PUB_SERVER="$(x server cat /p)"; PUB_T1="$(x tech1 cat /p)"; PUB_T2="$(x tech2 cat /p)"

@@ -100,7 +100,7 @@ func werkbankMit(t *testing.T, m *attrappe.Mango, p mango.Portal) *werkbankAufba
 	ablage, _ := protokoll.NeueAblage(t.TempDir())
 	frei := filepath.Join(t.TempDir(), "freigabe.json")
 	ohneNetz := strings.ReplaceAll(freigabeJSON, "https://git.tecmaxx.de/x/", "https://127.0.0.1:1/")
-	ohneNetz = strings.ReplaceAll(ohneNetz, "https://downloads.openwrt.org/releases/25.12.5/targets/ramips/mt76x8/", "https://127.0.0.1:1/")
+	ohneNetz = strings.ReplaceAll(ohneNetz, "https://downloads.openwrt.org/releases/25.12.7/targets/ramips/mt76x8/", "https://127.0.0.1:1/")
 	_ = os.WriteFile(frei, []byte(ohneNetz), 0o644)
 	id, _ := age.GenerateX25519Identity()
 	arbeit, _ := os.MkdirTemp("/tmp", "vpw-")

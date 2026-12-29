@@ -38,7 +38,7 @@ set -eu
 HIER="$(cd "$(dirname "$0")" && pwd -P)"
 LOADER="${VPBS_LOADER:-$HIER/../openwrt/files/usr/libexec/vp-edge-light/boot.sh}"
 KONFIG="$HIER/../openwrt/files/etc/config/vp-edge-light"
-BILD="${VPBS_BILD:-openwrt/rootfs:x86-64-25.12.5}"
+BILD="${VPBS_BILD:-openwrt/rootfs:x86-64-25.12.7}"
 C="vpbs-$$"
 OK=0
 FEHLER=0

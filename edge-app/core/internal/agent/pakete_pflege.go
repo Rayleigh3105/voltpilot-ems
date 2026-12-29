@@ -23,8 +23,10 @@ package agent
 // Nur Edge Light auf OpenWrt: Edge Industrie bringt sein OpenVPN in der
 // Firmware mit, und ein Geraet mit anderer apk-Architektur als der des
 // Anhangs (INHALT "arch", z. B. die amd64-Probe) installiert nichts statt
-// Falsches. Die Werkstatt installiert denselben Anhang ueber install.sh
-// (VP_PAKETE); diese Pflege holt Feldboxen nach (PS-D10) und heilt eine Box,
+// Falsches. Dasselbe gilt fuer eine andere OpenWrt-Fassung (INHALT "openwrt"):
+// die Kernel-Module des Anhangs passen nur zum Kern ihres Abbilds. Die
+// Werkstatt installiert denselben Anhang ueber install.sh (VP_PAKETE); diese
+// Pflege holt Feldboxen nach (PS-D10) und heilt eine Box,
 // auf der die Zustellung vor den Paketen ankam ("openvpn fehlt" im
 // vp-vermarkter-Log verschwindet mit dem naechsten Takt des Verwalters).
 
@@ -59,10 +61,15 @@ const (
 	paketePflegeTimeout = 10 * time.Minute
 )
 
-// apkWerkzeug sind die vier apk-Handgriffe der Pflege - als Naht, damit Tests
+// openwrtReleaseDatei nennt die Fassung des laufenden Abbilds.
+const openwrtReleaseDatei = "/etc/openwrt_release"
+
+// apkWerkzeug sind die Handgriffe der Pflege am Geraet - als Naht, damit Tests
 // ohne OpenWrt laufen.
 type apkWerkzeug interface {
 	Arch(ctx context.Context) (string, error)
+	// OpenWrt nennt die Fassung des Abbilds (DISTRIB_RELEASE).
+	OpenWrt() (string, error)
 	// Installierte nennt die installierten Pakete (apk list --installed),
 	// eine Zeile je Paket, beginnend mit "<name>-<fassung> ".
 	Installierte(ctx context.Context) (string, error)
@@ -97,6 +104,25 @@ func (echtesApk) lauf(ctx context.Context, args ...string) (string, error) {
 func (a echtesApk) Arch(ctx context.Context) (string, error) {
 	out, err := a.lauf(ctx, "--print-arch")
 	return strings.TrimSpace(out), err
+}
+
+func (echtesApk) OpenWrt() (string, error) { return openwrtRelease(openwrtReleaseDatei) }
+
+// openwrtRelease liest DISTRIB_RELEASE='<fassung>'. Ohne lesbaren Wert ist die
+// Fassung unbekannt und damit ein Fehler, nie "passt".
+func openwrtRelease(pfad string) (string, error) {
+	roh, err := os.ReadFile(pfad)
+	if err != nil {
+		return "", err
+	}
+	for _, zeile := range strings.Split(string(roh), "\n") {
+		if wert, ok := strings.CutPrefix(zeile, "DISTRIB_RELEASE="); ok {
+			if f := strings.Trim(strings.TrimSpace(wert), `'"`); f != "" {
+				return f, nil
+			}
+		}
+	}
+	return "", fmt.Errorf("%s nennt kein DISTRIB_RELEASE", pfad)
 }
 
 func (a echtesApk) Installierte(ctx context.Context) (string, error) {
@@ -210,6 +236,16 @@ func (a *Agent) paketePflegeEinmal(release string) error {
 			"anhang_arch", inhalt.Arch, "geraet_arch", arch)
 		return nil
 	}
+	fassung, err := apk.OpenWrt()
+	if err != nil {
+		return err
+	}
+	if fassung != inhalt.OpenWrt {
+		// erledigt haelt die Meldung bei einmal je Fassung und Programmstart.
+		slog.Warn("Pakete-Pflege: der Anhang gehoert zu einer anderen OpenWrt-Fassung - nichts installiert",
+			"anhang_openwrt", inhalt.OpenWrt, "geraet_openwrt", fassung)
+		return nil
+	}
 	installierte, err := apk.Installierte(ctx)
 	if err != nil {
 		return err
@@ -243,15 +279,20 @@ func (a *Agent) paketePflegeEinmal(release string) error {
 		dateien = append(dateien, filepath.Join(dir, e.Datei))
 	}
 	if err := apk.Add(ctx, dateien); err != nil {
-		// Ruecknahme auf den vorherigen Stand: was eben noch fehlte und nun
-		// (halb) da ist, kommt wieder weg. apk installiert zwar in einer
-		// Transaktion; der Gurt kostet nichts.
-		namen := make([]string, 0, len(fehlend))
+		// Ruecknahme auf den vorherigen Stand, auch wenn apk in einer
+		// Transaktion installiert. apk del kennt nur Namen: ein Paket, das
+		// vorher in einer anderen Fassung da war, bleibt deshalb stehen - sonst
+		// verloere die Box, was sie schon hatte (bis zum WireGuard des Tunnels).
+		var namen []string
 		for _, e := range fehlend {
-			namen = append(namen, e.Name())
+			if !paketVorhanden(installierte, e.Name()) {
+				namen = append(namen, e.Name())
+			}
 		}
-		if delErr := apk.Del(ctx, namen); delErr != nil {
-			slog.Warn("Pakete-Pflege: Ruecknahme nach Fehlschlag unvollstaendig", "err", delErr)
+		if len(namen) > 0 {
+			if delErr := apk.Del(ctx, namen); delErr != nil {
+				slog.Warn("Pakete-Pflege: Ruecknahme nach Fehlschlag unvollstaendig", "err", delErr)
+			}
 		}
 		return err
 	}
@@ -325,6 +366,18 @@ func (a *Agent) paketePflegeVerifiziere(env *otatarget.Envelope, release string)
 func paketInstalliert(installierte string, e otapakete.Eintrag) bool {
 	for _, zeile := range strings.Split(installierte, "\n") {
 		if strings.HasPrefix(zeile, e.Paket()+" ") {
+			return true
+		}
+	}
+	return false
+}
+
+// paketVorhanden sagt, ob ein Paket dieses Namens in irgendeiner Fassung
+// installiert ist.
+func paketVorhanden(installierte, name string) bool {
+	for _, zeile := range strings.Split(installierte, "\n") {
+		paket, _, ok := strings.Cut(zeile, " ")
+		if ok && (otapakete.Eintrag{Datei: paket}).Name() == name {
 			return true
 		}
 	}

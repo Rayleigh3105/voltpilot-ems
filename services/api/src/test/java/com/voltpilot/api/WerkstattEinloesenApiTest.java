@@ -509,7 +509,7 @@ class WerkstattEinloesenApiTest {
         JsonNode erste = reg.get("abnahmen").get(0);
         assertThat(erste.get("quelle").asText()).isEqualTo("dienst");
         assertThat(erste.get("belege").get("anmeldeprobe").asText()).isEqualTo(belege().get("anmeldeprobe"));
-        assertThat(erste.get("belege").size()).isEqualTo(11);
+        assertThat(erste.get("belege").size()).isEqualTo(12);
         assertThat(erste.get("dienstFassungVorEinrichtungWlan").asBoolean()).isFalse();
         assertThat(erste.get("passwortAge").asText()).isEqualTo(ageText());
         assertThat(erste.get("probe").get("fensterId").asText()).isEqualTo(fensterId);
@@ -536,7 +536,7 @@ class WerkstattEinloesenApiTest {
     private static Map<String, String> belege() {
         Map<String, String> b = new java.util.LinkedHashMap<>();
         for (String p : List.of("root_passwort", "notfall_schluessel", "tunnel_status", "anmeldeprobe",
-                "host_schluessel", "fenster_zu", "lan_netz", "neustart", "update_bereit", "einrichtung_wlan_bereit",
+                "host_schluessel", "fenster_zu", "lan_netz", "neustart", "weboberflaeche_aus", "update_bereit", "einrichtung_wlan_bereit",
                 "direktvermarktung_bereit")) {
             b.put(p, "Schritt " + p + ": belegt im Test");
         }

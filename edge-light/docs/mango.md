@@ -8,7 +8,7 @@
 | RAM | 128 MB DDR2 |
 | Flash | 16 MB NOR |
 | Netz | 1× WAN, 1× LAN (10/100 Mbit), WLAN 2,4 GHz |
-| System | Original-OpenWrt (gemessen: 25.12.5, Paketverwaltung `apk`) |
+| System | Original-OpenWrt (neue Boxen: 25.12.7; gemessen am Gerät: 25.12.5; Paketverwaltung `apk`) |
 | Gehäuse | Für die nackte Platine gibt es ein 3D-gedrucktes Gehäuse mit VoltPilot-Logo (liegend, an der Wand, Clip für die Hutschiene als Zubehör): [Modell, Druckdateien, Druck- und Montageanleitung](../gehaeuse/glinet-gl-mt300n-v2/README.md); dort steht auch das [Maßmodell der Platine](../gehaeuse/glinet-gl-mt300n-v2/docs/massmodell.md) |
 
 ## Gemessen am Gerät (Original-OpenWrt 25.12.5, 03.10.2026)
@@ -132,6 +132,18 @@ Beide Tunnel können nebeneinander laufen: Die Zone `service` umfasst alle Tunne
 | 6 | **Fenster schließen** und den Versuch wiederholen | die Sitzung endet, der neue Versuch endet mit `Connection timed out`; im Portal steht kein offenes Fenster mehr; auf der Box nennt `logread -e vp-wartung \| grep 'Sitzung beendet'` die Sitzung von eben |
 
 Scheitert Schritt 4, sagt das Portal am Fenster, woran: „Box nicht verbunden“ (Tunnel, Schritt 3), „Schlüssel noch nicht abgeholt“ (Abholer oder Schlüsselausgabe des Servers), „Kein SSH-Schlüssel am Zugang“ (im Portal hinterlegen) oder „Stand unbekannt“ (der Tunnel-Dienst meldet nicht). Die Box bleibt in der Werkstatt, bis die Probe gelingt.
+
+Dazu ist die **OpenWrt-Weboberfläche aus** ([unten](#weboberfläche-aus)): `netstat -ltn` auf der Box nennt nach einem Neustart weder Port 80 noch 443.
+
+#### Weboberfläche aus
+
+Ab Werk startet OpenWrt `uhttpd` (LuCI) auf allen Adressen an 80 und 443. Edge Light nutzt sie nicht; jede Lücke darin wäre aus dem Netz an der LAN-Buchse erreichbar. `install.sh` schaltet sie bei jeder Einrichtung ab, je Box von Hand geht es mit:
+
+```sh
+edge-light/openwrt/weboberflaeche-aus.sh root@<box>   # durch den Tunnel: VP_SSH_PORT=2222 VP_SSH_KEY=<datei>
+```
+
+Das Skript zeigt den Stand vorher, setzt `uhttpd.main.enabled=0`, stoppt und deaktiviert den Dienst, belegt den Stand nachher und nennt den Rückweg. Erst `enabled=0` hält: `stop` und `disable` allein hebt jedes spätere `start` auf, und ein Systemupdate mit Einstellungen bringt den Startverweis zurück. `rpcd` bleibt an (die WLAN-Skripte fragen `ubus call iwinfo`). Probe: `edge-light/test/weboberflaeche-probe.sh`.
 
 #### Dauerhafte Schlüssel: ein Notfall-Schlüssel
 

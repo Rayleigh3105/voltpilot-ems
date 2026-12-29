@@ -34,9 +34,9 @@ const SHA = 'a3f1c09b7e2d4f6a8b0c1d2e3f405162738495a6b7c8d9e0f1a2b3c4d5e6f708';
 const szenario = new URLSearchParams(window.location.search).get('lauf') ?? 'laeuft';
 
 /** OpenWrt steht fest im Code der API (WerkstattOpenWrt); Edge Light ist die neueste signierte Fassung. */
-const OPENWRT = { fassung: '25.12.5', datei: 'openwrt-25.12.5-ramips-mt76x8-glinet_gl-mt300n-v2-squashfs-sysupgrade.bin',
+const OPENWRT = { fassung: '25.12.7', datei: 'openwrt-25.12.7-ramips-mt76x8-glinet_gl-mt300n-v2-squashfs-sysupgrade.bin',
   sha256: '056235c21f55288544ca459bc0a61023d084ce788ca5508d49c235dc66a7686c',
-  quelle: 'https://downloads.openwrt.org/releases/25.12.5/targets/ramips/mt76x8/' };
+  quelle: 'https://downloads.openwrt.org/releases/25.12.7/targets/ramips/mt76x8/' };
 const QUELLE = 'https://git.tecmaxx.de/mamotec/voltpilot-ems/releases/download/';
 const edge = (fassung: string) => ({ fassung, quelle: `${QUELLE}${fassung}/`, programmSha256: SHA, skripteSha256: SHA.split('').reverse().join('') });
 const heuteLaufend = szenario !== 'ohne';
@@ -104,7 +104,7 @@ const VORHER_WERK = { system: 'GL-Firmware 4.3.17', edge_light: 'kein VoltPilot'
 const RESET = 'Den Reset-Knopf der Mango mit einem Stift 10 Sekunden gedrückt halten, bis die Leuchte schnell blinkt. Dann loslassen.';
 const KURZ_AB = 'Das orange Kabel kurz abziehen und wieder einstecken.';
 /** Wie mango.Startlader im Werkstatt-Dienst. */
-const STARTLADER = 'Startlader (Handgriff M4): Das orange Kabel aus der LAN-Buchse der Mango ziehen und dort den Rechner per Kabel anstecken; am Rechner 192.168.1.2/24 einstellen. Mango vom Strom, Reset-Knopf halten und Strom stecken, loslassen, wenn die Leuchte fünfmal geblinkt hat; http://192.168.1.1 öffnen und openwrt-25.12.5-ramips-mt76x8-glinet_gl-mt300n-v2-squashfs-sysupgrade.bin hochladen. Danach das orange Kabel wieder in die LAN-Buchse: Die Mango meldet sich mit frischem OpenWrt, und der Dienst macht weiter.';
+const STARTLADER = 'Startlader (Handgriff M4): Das orange Kabel aus der LAN-Buchse der Mango ziehen und dort den Rechner per Kabel anstecken; am Rechner 192.168.1.2/24 einstellen. Mango vom Strom, Reset-Knopf halten und Strom stecken, loslassen, wenn die Leuchte fünfmal geblinkt hat; http://192.168.1.1 öffnen und openwrt-25.12.7-ramips-mt76x8-glinet_gl-mt300n-v2-squashfs-sysupgrade.bin hochladen. Danach das orange Kabel wieder in die LAN-Buchse: Die Mango meldet sich mit frischem OpenWrt, und der Dienst macht weiter.';
 const ZUR_SEITE = 'Zur Seite legen, Zettel „Problem“ drauf. Der Grund bleibt hier für die Technik stehen.';
 const LOESUNG: Record<string, Loesung> = {
   gl_passwort: { titel: 'Diese Mango hat schon jemand eingerichtet.', selbst: true, zur_seite: false,
@@ -230,6 +230,7 @@ const register: WerkstattBox[] = [
         fenster_zu: 'Schritt probe: nach dem Schließen Connection timed out',
         lan_netz: 'Schritt lan: 10.213.0.1/24',
         neustart: 'Schritt neustart: frischer Handshake, dieselbe Referenz',
+        weboberflaeche_aus: 'Schritt neustart: uhttpd abgeschaltet, auf 80 und 443 lauscht nichts',
       } }],
   }),
   registerBox('edge-p3n8rv4', 'edge-light', { geaendertAm: iso(-17.5 * 3_600_000) }),

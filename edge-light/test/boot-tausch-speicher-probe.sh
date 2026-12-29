@@ -37,7 +37,7 @@ set -eu
 HIER="$(cd "$(dirname "$0")" && pwd -P)"
 LOADER="${VPTS_LOADER:-$HIER/../openwrt/files/usr/libexec/vp-edge-light/boot.sh}"
 KONFIG="$HIER/../openwrt/files/etc/config/vp-edge-light"
-BILD="${VPTS_BILD:-openwrt/rootfs:x86-64-25.12.5}"
+BILD="${VPTS_BILD:-openwrt/rootfs:x86-64-25.12.7}"
 ALT=edge-light-2026.11.9
 NEU=edge-light-2026.11.10
 LD=/usr/share/vp-edge-light

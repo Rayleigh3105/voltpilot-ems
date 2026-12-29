@@ -12,8 +12,8 @@ const lauf = vektor.lauf as LaufStand;
 const T = Date.parse(vektor.zeit);
 
 describe('Lauf-Seite aus der Ansicht des Dienstes', () => {
-  it('elf Prüfungen aus dem Vektor der Prüfungen, nicht zehn', () => {
-    expect(PRUEFUNGEN_WORT).toBe('elf');
+  it('zwölf Prüfungen aus dem Vektor der Prüfungen, nicht zehn', () => {
+    expect(PRUEFUNGEN_WORT).toBe('zwölf');
   });
 
   it('Schritte mit Belegzeile und Dauer; ohne Belege (älterer Dienst) bleibt die Zeile leer statt erfunden', () => {

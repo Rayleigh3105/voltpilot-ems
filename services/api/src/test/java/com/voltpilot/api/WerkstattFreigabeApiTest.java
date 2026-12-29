@@ -157,10 +157,10 @@ class WerkstattFreigabeApiTest {
         ZonedDateTime morgen = LocalDate.ofInstant(erteilt, BERLIN).plusDays(1).atStartOfDay(BERLIN);
         assertThat(Instant.parse(d.get("gueltig_bis").asText())).isEqualTo(morgen.plusHours(1).toInstant());
         assertThat(d.get("obergrenze").asInt()).isEqualTo(40);
-        assertThat(d.get("openwrt").get("fassung").asText()).isEqualTo("25.12.5");
+        assertThat(d.get("openwrt").get("fassung").asText()).isEqualTo("25.12.7");
         assertThat(d.get("openwrt").get("datei").asText()).isEqualTo(WerkstattOpenWrt.MANGO.datei());
         assertThat(d.get("openwrt").get("sha256").asText())
-                .isEqualTo("056235c21f55288544ca459bc0a61023d084ce788ca5508d49c235dc66a7686c");
+                .isEqualTo("473afd30bd9dd0cc78f6633a3b9dd9740c5f7ff239fffa198e93cb8c882f2b8c");
         assertThat(d.get("edge_light").get("fassung").asText()).isEqualTo("edge-light-2026.11.1");
         assertThat(d.get("edge_light").get("quelle").asText())
                 .isEqualTo("https://git.tecmaxx.de/mamotec/voltpilot-ems/releases/download/edge-light-2026.11.1/");

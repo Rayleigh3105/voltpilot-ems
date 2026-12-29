@@ -56,7 +56,7 @@ eine Freigabe, beginnt ihr Lauf von selbst. Jeder Schritt endet mit einem Beleg;
 | `neustart` | Neustart-Probe unter der neuen Adresse | derselbe Host-Schlüssel, dieselbe Referenz, Startdienste, ein dauerhafter Schlüssel, frischer Handshake |
 | `probe` | mit Techniker-Zugang: der Dienst meldet sich durch den Tunnel an (WireGuard im Prozess), liest den Host-Schlüssel, schließt das Probe-Fenster, der neue Versuch endet mit „Connection timed out“; sonst **wartet auf dich**: Probe im Fenster im Portal (Werkstatt-Regel 4–6), dann `eingabe probe erledigt` | Host-Schlüssel durch den Tunnel und im LAN, Box-Log zu Anmeldung und Ende, der abgewiesene Versuch (bzw. deine Bestätigung) |
 | `internet_weg` | Werkstatt-Internet wieder aus der Netz-Einstellung | kein Gateway, kein DNS über die Brücke |
-| `uebergabe` | Belege für die Abnahme, je Prüfung der Werkstatt-Regel; mit API schließt der Dienst vorher das Probe-Fenster der Einlösung und schreibt die Abnahme selbst (`quelle: dienst`, Passwort nur verschlüsselt); mit Gehäuse-Bau bestellt er danach die Druckdatei, ohne auf sie zu warten | Host-Schlüssel, Fassung, Tunnel-Adresse, LAN-Netz, die zehn Prüfungen, mit API die Kennung der Abnahme, die Bestellung des Gehäuses |
+| `uebergabe` | Belege für die Abnahme, je Prüfung der Werkstatt-Regel; mit API schließt der Dienst vorher das Probe-Fenster der Einlösung und schreibt die Abnahme selbst (`quelle: dienst`, Passwort nur verschlüsselt); mit Gehäuse-Bau bestellt er danach die Druckdatei, ohne auf sie zu warten | Host-Schlüssel, Fassung, Tunnel-Adresse, LAN-Netz, die zwölf Prüfungen, mit API die Kennung der Abnahme, die Bestellung des Gehäuses |
 
 Bei dir bleiben in V1a: die Tunnel-Adresse aus dem Portal eintragen, die Probe im Fenster der Fernwartung (der
 Lauf wartet darauf, bevor er den Weg über die Brücke entfernt: ohne ihn steht der Tunnel in der Werkstatt nicht
@@ -255,7 +255,7 @@ test/gehaeuse-bild-probe.sh             # Bau-Image (amd64): ein Auftrag wie der
 Die Go-Tests sprechen nur mit Attrappen im Prozess (`internal/attrappe`: SSH-Server, die sich wie die Brücke und
 wie eine Mango ab Werk bis zur Neustart-Probe verhalten, ab Werk mit der Web-Schnittstelle der GL-Firmware nach dem
 Befund PS-1, dazu Attrappen der beiden Skripte). Die Box-Probe fährt
-einen ganzen Lauf ab frischem OpenWrt gegen ein echtes OpenWrt 25.12.5 (x86-64) mit den echten Skripten und einem
+einen ganzen Lauf ab frischem OpenWrt gegen ein echtes OpenWrt 25.12.7 (x86-64) mit den echten Skripten und einem
 echten Wartungsserver (`vp-tunnel-dienst`). Ihre Box spricht in jeder Betriebsart nur mit der Portal-Attrappe und bekommt `portal.voltpilot.de` als `127.0.0.1` in die hosts-Datei (ein dnsmasq-Eintrag in der Box wirkt im Container nicht); die GL-Werksfirmware, `sysupgrade` und das Funkmodul (kein Land DE, Schritt `einrichtung_wlan`) gibt es nur in der Attrappe bzw. an der echten Mango. Die Brücken-Probe braucht Docker mit `--privileged` (Netz-Namensräume im Container) und baut ein
 Debian-trixie-Bild; beide Proben räumen ihre Bilder wieder weg. Am echten Gerät ersetzen sie nichts: Prüfsteine
 PS-1 bis PS-14 im [Runbook](docs/runbook.md#prüfsteine-am-echten-gerät).

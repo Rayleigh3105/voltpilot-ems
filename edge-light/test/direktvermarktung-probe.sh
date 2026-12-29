@@ -1,7 +1,7 @@
 #!/bin/sh
 # Probe der Direktvermarktung Stufe 2 (vp-direktvermarktung-konzept d2,
 # Abschnitte 5.4, 5.6 und 8): das ECHTE vp-edge-light auf einem OpenWrt
-# 25.12.5 (procd, fw4, apk - wie die Mango), ein ECHTER OpenVPN-Tunnel zu
+# 25.12.7 (procd, fw4, apk - wie die Mango), ein ECHTER OpenVPN-Tunnel zu
 # einem Labor-Server, der gestellte luox (vp-luox-sim) aus diesem Repo. Ohne
 # Mango, ohne luox, ohne Root auf dem Rechner - alles in Docker-Containern,
 # alle Schluessel sind Wegwerf-Schluessel, nichts verlaesst die Docker-Netze
@@ -67,8 +67,8 @@ P="vpdv-$$"
 NETZ="${VPDV_NETZ:-172.31}"
 WAN="$NETZ.95"
 LAN="$NETZ.96"
-BOX_BASIS="openwrt/rootfs:x86-64-25.12.5"
-BOX_BILD="vpdv-probe:openwrt-25.12.5-openvpn"
+BOX_BASIS="openwrt/rootfs:x86-64-25.12.7"
+BOX_BILD="vpdv-probe:openwrt-25.12.7-openvpn"
 LUOX_BILD="vpdv-probe:trixie-openvpn"
 DNS="${VPTD_DOCKER_DNS:+--dns $VPTD_DOCKER_DNS}"
 FRIST="${VPDV_LEBENSZEICHEN:-90}"

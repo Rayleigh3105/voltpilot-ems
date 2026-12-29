@@ -14,17 +14,18 @@ import com.voltpilot.api.werkstatt.FreigabeRepository.Abbild;
  * {@code WerkstattOpenWrtTest}. Ab der nächsten Box gilt die neue Fassung; ein
  * laufender Lauf bleibt bei seiner.
  *
- * <p>25.12.5: Prüfsumme am 16.11.2026 aus
- * https://downloads.openwrt.org/releases/25.12.5/targets/ramips/mt76x8/sha256sums
- * gelesen und gegengeprüft.
+ * <p>25.12.7: Prüfsumme am 29.12.2026 aus
+ * https://downloads.openwrt.org/releases/25.12.7/targets/ramips/mt76x8/sha256sums
+ * gelesen, gegen die geladene Datei nachgerechnet und die GPG-Signatur der
+ * sha256sums geprüft.
  */
 public final class WerkstattOpenWrt {
 
     public static final Abbild MANGO = new Abbild(
-            "25.12.5",
-            "openwrt-25.12.5-ramips-mt76x8-glinet_gl-mt300n-v2-squashfs-sysupgrade.bin",
-            "056235c21f55288544ca459bc0a61023d084ce788ca5508d49c235dc66a7686c",
-            "https://downloads.openwrt.org/releases/25.12.5/targets/ramips/mt76x8/");
+            "25.12.7",
+            "openwrt-25.12.7-ramips-mt76x8-glinet_gl-mt300n-v2-squashfs-sysupgrade.bin",
+            "473afd30bd9dd0cc78f6633a3b9dd9740c5f7ff239fffa198e93cb8c882f2b8c",
+            "https://downloads.openwrt.org/releases/25.12.7/targets/ramips/mt76x8/");
 
     private WerkstattOpenWrt() {
     }

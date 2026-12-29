@@ -22,6 +22,7 @@ public final class WerkstattPruefungen {
             "fenster_zu",
             "lan_netz",
             "neustart",
+            "weboberflaeche_aus",
             "update_bereit",
             "einrichtung_wlan_bereit",
             "direktvermarktung_bereit");
@@ -78,7 +79,7 @@ public final class WerkstattPruefungen {
      * läuft auf einem eigenen Rechner in der Werkstatt und wird dort von Hand
      * aktualisiert, nicht automatisch wie die API. Bis zu diesem Zeitpunkt
      * nimmt die Abnahme eines Dienstes an, dem nur dieser eine Beleg fehlt
-     * (alle anderen neun bleiben Pflicht), und kennzeichnet sie sichtbar als
+     * (alle anderen bleiben Pflicht), und kennzeichnet sie sichtbar als
      * "Dienst-Fassung vor Einrichtungs-WLAN". Danach gilt wieder die volle
      * Pflicht aus {@link #ALLE}.
      */

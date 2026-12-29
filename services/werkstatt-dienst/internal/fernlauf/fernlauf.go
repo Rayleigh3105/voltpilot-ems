@@ -585,11 +585,15 @@ func (l *laufZustand) verbinde(ctx context.Context, s wartung.Server, b *protoko
 		}
 		l.weg = w
 	}
+	var arten []box.Option
+	if !IstIndustrie(l.a.Ziel.Fassung) {
+		arten = []box.Option{box.AlsMango}
+	}
 	beginn := time.Now()
 	ende := beginn.Add(l.k.Zeiten.Anmelden)
 	var letzter error
 	for n := 1; ; n++ {
-		v, err := box.VerbindeMitSchluessel(ctx, l.weg, l.ziel, l.k.SSH, box.GenauDieser(l.a.HostSchluessel), l.k.Zeiten.Versuch)
+		v, err := box.VerbindeMitSchluessel(ctx, l.weg, l.ziel, l.k.SSH, box.GenauDieser(l.a.HostSchluessel), l.k.Zeiten.Versuch, arten...)
 		if err == nil {
 			l.setzeVerbindung(v)
 			if b != nil {

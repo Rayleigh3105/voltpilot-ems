@@ -126,6 +126,40 @@ func verbinde(basis, name string) string {
 	return basis + url.PathEscape(name)
 }
 
+// PaketeOpenWrt liest aus dem (schon gegen seine Prüfsumme geprüften)
+// Paket-Anhang, für welche OpenWrt-Fassung er gebaut ist (pakete/INHALT).
+func PaketeOpenWrt(pfad string) (string, error) {
+	f, err := os.Open(pfad)
+	if err != nil {
+		return "", err
+	}
+	defer f.Close()
+	gz, err := gzip.NewReader(f)
+	if err != nil {
+		return "", fmt.Errorf("%s ist kein gzip: %w", PaketeDatei, err)
+	}
+	tr := tar.NewReader(gz)
+	for {
+		h, err := tr.Next()
+		if err != nil {
+			return "", fmt.Errorf("%s ohne lesbare pakete/INHALT: %w", PaketeDatei, err)
+		}
+		if h.Name != "pakete/INHALT" {
+			continue
+		}
+		roh, err := io.ReadAll(io.LimitReader(tr, 64<<10))
+		if err != nil {
+			return "", err
+		}
+		for _, zeile := range strings.Split(string(roh), "\n") {
+			if wert, ok := strings.CutPrefix(zeile, "openwrt "); ok {
+				return strings.TrimSpace(wert), nil
+			}
+		}
+		return "", fmt.Errorf("%s nennt in INHALT keine OpenWrt-Fassung", PaketeDatei)
+	}
+}
+
 // Ablage ist der Zwischenspeicher.
 type Ablage struct {
 	Dir       string

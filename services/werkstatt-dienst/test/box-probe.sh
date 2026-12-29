@@ -1,6 +1,6 @@
 #!/bin/sh
 # Probe eines ganzen Laufs ab frischem OpenWrt (V1a, P5) in Containern:
-# ECHTES OpenWrt 25.12.5 (procd, netifd, Dropbear, busybox passwd) als Box,
+# ECHTES OpenWrt 25.12.7 (procd, netifd, Dropbear, busybox passwd) als Box,
 # ECHTE Werkbank-Brücke (einrichten.sh, nftables, OpenSSH), ECHTER
 # Wartungsserver (vp-tunnel-dienst mit Schlüsselausgabe, API-Attrappe), ECHTE
 # Skripte des Release-Stands (install.sh, service-tunnel.sh aus diesem Repo) und
@@ -48,7 +48,7 @@ DIENST=$(cd "$HIER/.." && pwd)
 REPO=$(cd "$DIENST/../.." && pwd)
 P=vpwb-$$
 BILD_DEB=vpwb-probe:trixie
-BILD_BOX=vpwb-probe:openwrt-25.12.5
+BILD_BOX=vpwb-probe:openwrt-25.12.7
 BILD_DIENST=vpwb-probe:dienst
 FASSUNG=edge-light-2026.11.1
 TUNNEL=10.10.16.5
@@ -135,7 +135,7 @@ python3 "$REPO/edge-light/scripts/skripte-paket.py" "$TMP/edge-light-openwrt.tar
 PAKQ="$TMP/pakete-quelle"
 mkdir -p "$PAKQ"
 docker rm -f "$P-pakete" >/dev/null 2>&1 || true
-docker create --name "$P-pakete" openwrt/rootfs:x86-64-25.12.5 sh -c \
+docker create --name "$P-pakete" openwrt/rootfs:x86-64-25.12.7 sh -c \
   'mkdir -p /var/lock /aus && apk update >/dev/null 2>&1 && cd /aus && apk fetch --recursive openvpn-mbedtls kmod-tun >/dev/null && apk --print-arch > /aus/ARCH' >/dev/null
 docker start -a "$P-pakete" >/dev/null 2>&1
 docker cp "$P-pakete:/aus/." "$PAKQ" >/dev/null
@@ -153,7 +153,7 @@ for n in sorted(os.listdir(q)):
         daten = f.read()
     pins.append({"datei": n, "sha256": hashlib.sha256(daten).hexdigest(),
                  "groesse": len(daten), "quelle": "https://probe.invalid/" + n})
-print(json.dumps({"openwrt": "25.12.5", "arch": arch, "pakete": pins}))
+print(json.dumps({"openwrt": "25.12.7", "arch": arch, "pakete": pins}))
 PYEOF
 VP_PAKETE_QUELLE_DIR="$PAKQ" python3 "$REPO/edge-light/scripts/pakete-paket.py" \
   "$TMP/edge-light-pakete.tar.gz" "$TMP/pakete-pins.json" >/dev/null
@@ -266,7 +266,7 @@ cat >"$TMP/freigabe/freigabe.json" <<EOF
 {"schema":"vp-werkstatt-freigabe.v1","kennung":"probe-1","box_art":"mango","erteilt_von":"Probe",
  "erteilt_am":"$(date -u -v-1H +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || date -u -d '-1 hour' +%Y-%m-%dT%H:%M:%SZ)",
  "gueltig_bis":"$(date -u -v+1d +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || date -u -d '+1 day' +%Y-%m-%dT%H:%M:%SZ)","obergrenze":3,
- "openwrt":{"fassung":"25.12.5","datei":"openwrt-25.12.5-x86-64-generic-squashfs-sysupgrade.bin","sha256":"$(printf '%064d' 0)","quelle":"https://downloads.openwrt.org/releases/25.12.5/targets/x86/64/"},
+ "openwrt":{"fassung":"25.12.7","datei":"openwrt-25.12.7-x86-64-generic-squashfs-sysupgrade.bin","sha256":"$(printf '%064d' 0)","quelle":"https://downloads.openwrt.org/releases/25.12.7/targets/x86/64/"},
  "edge_light":{"fassung":"$FASSUNG","quelle":"https://probe.invalid/edge/","programm_sha256":"$PROG_SHA","skripte_sha256":"$SKR_SHA"}}
 EOF
 
@@ -280,7 +280,7 @@ RUN apt-get update \
  && rm -rf /var/lib/apt/lists/*
 EOF
 if ! docker image inspect "$BILD_BOX" >/dev/null 2>&1; then
-  docker run --name "$P-bau" openwrt/rootfs:x86-64-25.12.5 sh -c 'mkdir -p /var/lock /var/run && apk update >/dev/null 2>&1; apk add wireguard-tools >/dev/null' >/dev/null
+  docker run --name "$P-bau" openwrt/rootfs:x86-64-25.12.7 sh -c 'mkdir -p /var/lock /var/run && apk update >/dev/null 2>&1; apk add wireguard-tools >/dev/null' >/dev/null
   docker commit "$P-bau" "$BILD_BOX" >/dev/null
   docker rm "$P-bau" >/dev/null
 fi
@@ -411,8 +411,8 @@ box_mango
 # Die Box spricht mit der Portal-Attrappe statt mit dem Portal (install.sh legt die Datei nur an, wenn sie fehlt).
 sed "s#option portal_url .*#option portal_url '$ATTRAPPE_URL'#" "$REPO/edge-light/openwrt/files/etc/config/vp-edge-light" >"$TMP/vp-edge-light.uci"
 docker cp "$TMP/vp-edge-light.uci" "$P-box:/etc/config/vp-edge-light"
-x box sh -c '. /etc/openwrt_release; [ "$DISTRIB_RELEASE" = 25.12.5 ] && [ -z "$(sed -n "s/^root:\([^:]*\):.*/\1/p" /etc/shadow)" ]' &&
-  ok "Box: frisches OpenWrt 25.12.5, root ohne Passwort" || nein "Box nicht im Ausgangszustand"
+x box sh -c '. /etc/openwrt_release; [ "$DISTRIB_RELEASE" = 25.12.7 ] && [ -z "$(sed -n "s/^root:\([^:]*\):.*/\1/p" /etc/shadow)" ]' &&
+  ok "Box: frisches OpenWrt 25.12.7, root ohne Passwort" || nein "Box nicht im Ausgangszustand"
 
 # Werkstatt-Dienst wie im Pod (Benutzer 10001, nur lesbar, ohne Capabilities)
 # GERAET_PORTAL_URL ausdrücklich: seine Vorgabe ist das echte Portal.

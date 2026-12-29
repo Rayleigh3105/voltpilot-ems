@@ -12,7 +12,7 @@
 # TestPruefregelFaelle gegen dieselbe Datei.
 #
 #   edge-light/scripts/pruefregel-abgleich.sh
-#   VP_PRUEF_BILD=openwrt/rootfs:x86-64-25.12.5 edge-light/scripts/pruefregel-abgleich.sh   # mit Shell und awk der Mango
+#   VP_PRUEF_BILD=openwrt/rootfs:x86-64-25.12.7 edge-light/scripts/pruefregel-abgleich.sh   # mit Shell und awk der Mango
 set -euo pipefail
 
 LIGHT_DIR="$(cd "$(dirname "$0")/.." && pwd -P)"
@@ -62,7 +62,7 @@ PY
 
 # Der Durchgang selbst, als eigenes Skript: so laeuft er wahlweise mit der
 # Shell und dem awk dieses Rechners oder im Container mit denen der Box
-# (VP_PRUEF_BILD, etwa openwrt/rootfs:x86-64-25.12.5 fuer das BusyBox-awk der Mango).
+# (VP_PRUEF_BILD, etwa openwrt/rootfs:x86-64-25.12.7 fuer das BusyBox-awk der Mango).
 {
   echo "$grenzen"
   echo "laufzeit() { echo $JETZT; }"

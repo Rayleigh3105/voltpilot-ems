@@ -43,7 +43,7 @@ set -eu
 HIER="$(cd "$(dirname "$0")" && pwd -P)"
 LOADER="${VPBU_LOADER:-$HIER/../openwrt/files/usr/libexec/vp-edge-light/boot.sh}"
 KONFIG="$HIER/../openwrt/files/etc/config/vp-edge-light"
-BILD="${VPBU_BILD:-openwrt/rootfs:x86-64-25.12.5}"
+BILD="${VPBU_BILD:-openwrt/rootfs:x86-64-25.12.7}"
 C="vpbu-$$"
 OK=0
 FEHLER=0

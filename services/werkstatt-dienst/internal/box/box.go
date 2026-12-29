@@ -43,6 +43,21 @@ func GenauDieser(fingerabdruck string) HostRegel {
 	}
 }
 
+// MangoHostArten: die Host-Schlüssel-Arten einer Mango, RSA zuerst. Ein
+// frisches OpenWrt 25.12.7 zeigt daneben ECDSA, und das wählt der Client
+// sonst - ein anderer Fingerabdruck als der unter 25.12.5 festgehaltene. Die
+// übrigen Arten bleiben, falls eine Box keinen RSA-Schlüssel hat.
+var MangoHostArten = []string{
+	ssh.KeyAlgoRSASHA512, ssh.KeyAlgoRSASHA256, ssh.KeyAlgoRSA,
+	ssh.KeyAlgoED25519, ssh.KeyAlgoECDSA256, ssh.KeyAlgoECDSA384, ssh.KeyAlgoECDSA521,
+}
+
+// Option stellt die SSH-Verbindung eines Aufrufs ein.
+type Option func(*ssh.ClientConfig)
+
+// AlsMango handelt den Host-Schlüssel nach MangoHostArten aus.
+func AlsMango(c *ssh.ClientConfig) { c.HostKeyAlgorithms = MangoHostArten }
+
 // Verbindung ist eine SSH-Verbindung zur Box.
 type Verbindung struct {
 	Ziel netip.AddrPort
@@ -63,25 +78,25 @@ type Abgewiesen struct {
 func (a Abgewiesen) Error() string { return fmt.Sprintf("%s nimmt die Anmeldung nicht an", a.Ziel) }
 
 // Verbinde meldet sich als root an. pw leer: ohne Passwort.
-func Verbinde(ctx context.Context, weg Weg, ziel netip.AddrPort, pw geheim.Geheim, regel HostRegel, zeit time.Duration) (*Verbindung, error) {
-	return VerbindeMit(ctx, weg, ziel, []ssh.AuthMethod{ssh.Password(pw.Offenbaren())}, regel, zeit)
+func Verbinde(ctx context.Context, weg Weg, ziel netip.AddrPort, pw geheim.Geheim, regel HostRegel, zeit time.Duration, opt ...Option) (*Verbindung, error) {
+	return VerbindeMit(ctx, weg, ziel, []ssh.AuthMethod{ssh.Password(pw.Offenbaren())}, regel, zeit, opt...)
 }
 
 // VerbindeMitSchluessel meldet sich als root mit einem SSH-Schlüssel an (der
 // Techniker-Zugang des Dienstes im Wartungstunnel, Fernlauf).
-func VerbindeMitSchluessel(ctx context.Context, weg Weg, ziel netip.AddrPort, schluessel ssh.Signer, regel HostRegel, zeit time.Duration) (*Verbindung, error) {
-	return VerbindeMit(ctx, weg, ziel, []ssh.AuthMethod{ssh.PublicKeys(schluessel)}, regel, zeit)
+func VerbindeMitSchluessel(ctx context.Context, weg Weg, ziel netip.AddrPort, schluessel ssh.Signer, regel HostRegel, zeit time.Duration, opt ...Option) (*Verbindung, error) {
+	return VerbindeMit(ctx, weg, ziel, []ssh.AuthMethod{ssh.PublicKeys(schluessel)}, regel, zeit, opt...)
 }
 
 // VerbindeMit meldet sich als root mit den angegebenen Verfahren an.
-func VerbindeMit(ctx context.Context, weg Weg, ziel netip.AddrPort, auth []ssh.AuthMethod, regel HostRegel, zeit time.Duration) (*Verbindung, error) {
-	return VerbindeAls(ctx, weg, ziel, "root", auth, regel, zeit)
+func VerbindeMit(ctx context.Context, weg Weg, ziel netip.AddrPort, auth []ssh.AuthMethod, regel HostRegel, zeit time.Duration, opt ...Option) (*Verbindung, error) {
+	return VerbindeAls(ctx, weg, ziel, "root", auth, regel, zeit, opt...)
 }
 
 // VerbindeAls meldet sich als der genannte Benutzer an. Der Dienst arbeitet
 // immer als root; ein anderer Benutzer dient nur dem Beleg, dass dessen
 // Werkspasswort nicht mehr gilt (PFC200: admin, user).
-func VerbindeAls(ctx context.Context, weg Weg, ziel netip.AddrPort, benutzer string, auth []ssh.AuthMethod, regel HostRegel, zeit time.Duration) (*Verbindung, error) {
+func VerbindeAls(ctx context.Context, weg Weg, ziel netip.AddrPort, benutzer string, auth []ssh.AuthMethod, regel HostRegel, zeit time.Duration, opt ...Option) (*Verbindung, error) {
 	if zeit <= 0 {
 		zeit = 20 * time.Second
 	}
@@ -103,6 +118,9 @@ func VerbindeAls(ctx context.Context, weg Weg, ziel netip.AddrPort, benutzer str
 			return nil
 		},
 		Timeout: zeit,
+	}
+	for _, o := range opt {
+		o(cfg)
 	}
 	if dl, ok := ctx.Deadline(); ok {
 		_ = conn.SetDeadline(dl)

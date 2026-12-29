@@ -1,4 +1,4 @@
-// Startet OpenWrt 25.12.5 (x86/generic) im Emulator v86 und arbeitet eine
+// Startet OpenWrt 25.12.7 (x86/generic) im Emulator v86 und arbeitet eine
 // Befehlsliste an der seriellen Konsole ab.
 //
 //   node boot.mjs <zwischenspeicher> <befehle.txt> <protokoll.txt> [hdb.tar]
@@ -32,9 +32,9 @@ const optionen = {
   wasm_path: path.join(cache, "node", "node_modules", "v86", "build", "v86.wasm"),
   bios: { buffer: lade(path.join(dl, "seabios.bin")) },
   vga_bios: { buffer: lade(path.join(dl, "vgabios.bin")) },
-  bzimage: { buffer: lade(path.join(dl, "openwrt-25.12.5-x86-generic-generic-kernel.bin")) },
+  bzimage: { buffer: lade(path.join(dl, "openwrt-25.12.7-x86-generic-generic-kernel.bin")) },
   cmdline: "console=ttyS0,115200n8 root=/dev/sda rootfstype=ext4 rootwait noinitrd",
-  hda: { buffer: lade(path.join(dl, "openwrt-25.12.5-x86-generic-generic-ext4-rootfs.img")) },
+  hda: { buffer: lade(path.join(dl, "openwrt-25.12.7-x86-generic-generic-ext4-rootfs.img")) },
   memory_size: 512 * 1024 * 1024,
   vga_memory_size: 2 * 1024 * 1024,
   autostart: true,

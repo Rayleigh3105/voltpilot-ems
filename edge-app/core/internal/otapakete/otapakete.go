@@ -23,7 +23,7 @@ import (
 	"strings"
 )
 
-// MaxAnhang begrenzt den entpackten Anhang (die 7 Pakete von 25.12.5 messen
+// MaxAnhang begrenzt den entpackten Anhang (die 13 Pakete von 25.12.7 messen
 // zusammen ~0,4 MB; die Grenze laesst Luft fuer gehobene Pins).
 const MaxAnhang = 16 << 20
 

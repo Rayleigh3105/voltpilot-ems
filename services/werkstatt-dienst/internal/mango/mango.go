@@ -334,7 +334,7 @@ func (l *Lauf) verbinde(ctx context.Context, ziel netip.AddrPort, pw geheim.Gehe
 	}
 	ende := time.Now().Add(frist)
 	for {
-		v, err := box.Verbinde(ctx, l.k.Werkbank, ziel, pw, regel, l.k.Zeiten.Verbinden)
+		v, err := box.Verbinde(ctx, l.k.Werkbank, ziel, pw, regel, l.k.Zeiten.Verbinden, box.AlsMango)
 		if err == nil {
 			return v, nil
 		}

@@ -338,6 +338,16 @@ func (l *Lauf) manifestHolen(ctx context.Context, b protokoll.Beleg) (protokoll.
 		if erg.Geladen {
 			herkunft = "geladen von der Quelle der Fassung"
 		}
+		// Vor dem Aufspielen: die Freigabe (deployte API) und der Anhang (Release)
+		// koennen auseinanderlaufen, und apk add scheiterte dann am Kernel.
+		openwrt, err := fassungen.PaketeOpenWrt(erg.Pfad)
+		if err != nil {
+			return b, err
+		}
+		if openwrt != l.freigabe.OpenWrt.Fassung {
+			return b, fmt.Errorf("Der Paket-Anhang der Fassung %s gehört zu OpenWrt %s, die Freigabe spielt %s auf: Release und Freigabe passen nicht zusammen",
+				l.freigabe.EdgeLight.Fassung, openwrt, l.freigabe.OpenWrt.Fassung)
+		}
 		l.pfadPakete = erg.Pfad
 		b = b.Mit(fassungen.PaketeDatei, fmt.Sprintf("sha256 %s, %d Bytes, %s (Pruefsumme aus dem signierten Manifest)",
 			st.PaketeSha256, erg.Groesse, herkunft))
@@ -369,7 +379,7 @@ func (l *Lauf) openwrtAufspielen(ctx context.Context, _ *lauf.Kontext) (protokol
 			v.Schliesse()
 			return b, err
 		}
-	} else if v, err = box.Verbinde(ctx, l.k.Werkbank, netip.AddrPortFrom(WerksAdresse, 22), geheim.Geheim{}, nil, l.k.Zeiten.Verbinden); err != nil {
+	} else if v, err = box.Verbinde(ctx, l.k.Werkbank, netip.AddrPortFrom(WerksAdresse, 22), geheim.Geheim{}, nil, l.k.Zeiten.Verbinden, box.AlsMango); err != nil {
 		return nil, err
 	}
 	defer v.Schliesse()
@@ -465,7 +475,7 @@ func (l *Lauf) wiedererkennen(ctx context.Context, _ *lauf.Kontext) (protokoll.B
 			return fmt.Errorf("Gerät unter %s statt 192.168.1.1", e.Adresse)
 		}
 		// Dropbear kommt etwas nach dem Netz.
-		probe, err := box.Verbinde(ctx, l.k.Werkbank, netip.AddrPortFrom(OpenWrtAdresse, 22), geheim.Geheim{}, nil, l.k.Zeiten.Verbinden)
+		probe, err := box.Verbinde(ctx, l.k.Werkbank, netip.AddrPortFrom(OpenWrtAdresse, 22), geheim.Geheim{}, nil, l.k.Zeiten.Verbinden, box.AlsMango)
 		if err != nil {
 			var ab box.Abgewiesen
 			if errors.As(err, &ab) {
@@ -553,7 +563,7 @@ func (l *Lauf) passwortSetzen(ctx context.Context, _ *lauf.Kontext) (protokoll.B
 		return nil, err
 	}
 	b := protokoll.Beleg{}.Mit("passwd", zeilenMit(erg.Text(), "passw"))
-	if _, err := box.Verbinde(ctx, l.k.Werkbank, l.ziel, geheim.Geheim{}, box.GenauDieser(l.host), l.k.Zeiten.Verbinden); err == nil {
+	if _, err := box.Verbinde(ctx, l.k.Werkbank, l.ziel, geheim.Geheim{}, box.GenauDieser(l.host), l.k.Zeiten.Verbinden, box.AlsMango); err == nil {
 		l.pw = pw
 		return b, errors.New("die Box nimmt die Anmeldung ohne Passwort weiter an")
 	} else if !errors.As(err, new(box.Abgewiesen)) {
@@ -1267,7 +1277,9 @@ func (l *Lauf) neustartProbe(ctx context.Context, _ *lauf.Kontext) (protokoll.Be
 	b := protokoll.Beleg{}.Mit("dauer_bis_antwort", time.Since(beginn).Round(time.Second).String()).Mit("host_schluessel", l.hostArt+" "+l.v.HostFingerabdruck()+" (derselbe wie nach OpenWrt)")
 	w, _, err := l.v.Werte(ctx, `echo "ref=$(cat /etc/vp-edge-light/ref 2>/dev/null)"
 echo "lan=$(uci -q get network.lan.ipaddr)"
-echo "start=$(ls /etc/rc.d 2>/dev/null | grep vp- | tr '\n' ' ')"`)
+echo "start=$(ls /etc/rc.d 2>/dev/null | grep vp- | tr '\n' ' ')"
+if [ -x /etc/init.d/uhttpd ]; then e="$(uci -q get uhttpd.main.enabled)"; echo "uhttpd=${e:-an}"; else echo uhttpd=fehlt; fi
+if l="$(netstat -ltn 2>/dev/null)" && echo "$l" | grep -qE ':(22|2222) '; then echo "web=$(echo "$l" | awk '$4 ~ /:(80|443)$/ {print $4}' | tr '\n' ' ')"; else echo web=unbekannt; fi`)
 	if err != nil {
 		return b, err
 	}
@@ -1280,6 +1292,17 @@ echo "start=$(ls /etc/rc.d 2>/dev/null | grep vp- | tr '\n' ' ')"`)
 	case !strings.Contains(w["start"], "vp-edge-light"):
 		return b, errors.New("vp-edge-light startet nicht mit der Box")
 	}
+	// Erst nach dem Neustart gemessen: nur dann ist die Sperre gegen den
+	// Startverweis belegt. Ein Wert fehlt nur, wenn nichts lauscht.
+	if (w["uhttpd"] != "0" && w["uhttpd"] != "fehlt") || w["web"] != "" {
+		lauscht := w["web"]
+		if lauscht == "" {
+			lauscht = "nichts"
+		}
+		return b, fmt.Errorf("Weboberfläche nach dem Neustart nicht aus: uhttpd %q, auf 80/443: %s", w["uhttpd"], lauscht)
+	}
+	b = b.Mit("weboberflaeche", "uhttpd "+w["uhttpd"]+", nichts auf 80/443")
+	l.belege["weboberflaeche_aus"] = "Schritt neustart: uhttpd abgeschaltet, nichts lauscht auf 80 und 443"
 	n, fp, err := l.dauerhafteSchluessel(ctx)
 	b = b.Mit("dauerhafte_schluessel", fmt.Sprintf("%d (%s)", n, fp))
 	if err != nil {
@@ -1472,7 +1495,7 @@ echo "weg=$(ip -4 route show default | head -n1)"`)
 // Pruefungen der Werkstatt-Regel (docs/contracts/werkstatt-pruefungen.json) in
 // ihrer Reihenfolge; anmeldeprobe und fenster_zu bleiben in V1a Handgriffe im
 // Portal, bestätigt im Schritt probe.
-var Pruefungen = []string{"root_passwort", "notfall_schluessel", "tunnel_status", "anmeldeprobe", "host_schluessel", "fenster_zu", "lan_netz", "neustart", "update_bereit", "einrichtung_wlan_bereit", "direktvermarktung_bereit"}
+var Pruefungen = []string{"root_passwort", "notfall_schluessel", "tunnel_status", "anmeldeprobe", "host_schluessel", "fenster_zu", "lan_netz", "neustart", "weboberflaeche_aus", "update_bereit", "einrichtung_wlan_bereit", "direktvermarktung_bereit"}
 
 func (l *Lauf) uebergabe(ctx context.Context, k *lauf.Kontext) (protokoll.Beleg, error) {
 	b := protokoll.Beleg{}.

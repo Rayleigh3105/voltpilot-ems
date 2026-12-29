@@ -57,13 +57,15 @@ type aufbau struct {
 	ohneManifest bool
 	// ohnePakete: das Manifest nennt keinen Paket-Anhang (vor Stufe 5).
 	ohnePakete bool
+	// paketeOpenWrt: fuer welche OpenWrt-Fassung der Anhang gebaut ist.
+	paketeOpenWrt string
 }
 
 func summe(b []byte) string { s := sha256.Sum256(b); return hex.EncodeToString(s[:]) }
 
 func neu(t *testing.T, abOpenWrt bool, einstellungen ...func(*aufbau)) *aufbau {
 	t.Helper()
-	a := &aufbau{log: &bytes.Buffer{}}
+	a := &aufbau{log: &bytes.Buffer{}, paketeOpenWrt: "25.12.7"}
 	for _, e := range einstellungen {
 		e(a)
 	}
@@ -98,7 +100,7 @@ func neu(t *testing.T, abOpenWrt bool, einstellungen ...func(*aufbau)) *aufbau {
 	_, _ = rand.Read(a.abbild)
 	programm := []byte("\x7fELF vp-edge-light attrappe")
 	skripte := attrappe.SkripteTarGz(t)
-	pakete := attrappe.PaketeTarGz(t)
+	pakete := attrappe.PaketeTarGz(t, a.paketeOpenWrt)
 	manifest, _ := attrappe.ManifestMitPakete("edge-light-2026.11.1", 77, summe(programm), summe(pakete), len(pakete))
 	if a.ohnePakete {
 		manifest, _ = attrappe.Manifest("edge-light-2026.11.1", 77, summe(programm))
@@ -122,7 +124,7 @@ func neu(t *testing.T, abOpenWrt bool, einstellungen ...func(*aufbau)) *aufbau {
 			} else {
 				_, _ = w.Write(manifest)
 			}
-		case "/openwrt/openwrt-25.12.5-ramips-mt76x8-glinet_gl-mt300n-v2-squashfs-sysupgrade.bin":
+		case "/openwrt/openwrt-25.12.7-ramips-mt76x8-glinet_gl-mt300n-v2-squashfs-sysupgrade.bin":
 			_, _ = w.Write(a.abbild)
 		case "/edge/vp-edge-light-linux-mipsle":
 			_, _ = w.Write(programm)
@@ -137,7 +139,7 @@ func neu(t *testing.T, abOpenWrt bool, einstellungen ...func(*aufbau)) *aufbau {
 	t.Cleanup(srv.Close)
 	a.f = freigabe.Freigabe{Schema: freigabe.Schema, Kennung: "2026-11-mango-1", BoxArt: freigabe.Mango, ErteiltVon: "Test",
 		ErteiltAm: time.Now().Add(-time.Hour), GueltigBis: time.Now().Add(24 * time.Hour), Obergrenze: 5,
-		OpenWrt:   freigabe.Abbild{Fassung: "25.12.5", Datei: "openwrt-25.12.5-ramips-mt76x8-glinet_gl-mt300n-v2-squashfs-sysupgrade.bin", Sha256: summe(a.abbild), Quelle: srv.URL + "/openwrt/"},
+		OpenWrt:   freigabe.Abbild{Fassung: "25.12.7", Datei: "openwrt-25.12.7-ramips-mt76x8-glinet_gl-mt300n-v2-squashfs-sysupgrade.bin", Sha256: summe(a.abbild), Quelle: srv.URL + "/openwrt/"},
 		EdgeLight: freigabe.Programm{Fassung: "edge-light-2026.11.1", Quelle: srv.URL + "/edge/", ProgrammSha256: summe(programm), SkripteSha256: summe(skripte)},
 	}
 	a.id, _ = age.GenerateX25519Identity()
@@ -470,10 +472,12 @@ func TestAbbruchregeln(t *testing.T) {
 		{"zwei Geräte", mango.AbWerk, func(a *aufbau) { a.m.Zweite = true }, "erkennen", "mehrere Geräte", true, "zwei_geraete"},
 		{"Abbild abgelehnt", mango.AbWerk, func(a *aufbau) { a.m.SysupgradeTestScheitert = true }, "openwrt", "nimmt das Abbild nicht an", true, "abbild_abgelehnt"},
 		{"Prüfsumme auf der Box", mango.AbWerk, func(a *aufbau) { a.m.AbbildVerfaelschen = true }, "openwrt", "Prüfsumme auf der Box", false, "uebertragung"},
-		{"falsche OpenWrt-Fassung", mango.AbWerk, func(a *aufbau) { a.m.OpenWrt = "24.10.4" }, "wiedererkennen", "statt 25.12.5", true, "openwrt_fassung"},
+		{"falsche OpenWrt-Fassung", mango.AbWerk, func(a *aufbau) { a.m.OpenWrt = "24.10.4" }, "wiedererkennen", "statt 25.12.7", true, "openwrt_fassung"},
 		{"Freigabe-Prüfsumme", mango.AbWerk, func(a *aufbau) { a.f.OpenWrt.Sha256 = strings.Repeat("0", 64) }, "fassungen", "nicht benutzt", false, "fassung_nicht_bereit"},
 		{"falsche Programm-Fassung", mango.AbOpenWrt, func(a *aufbau) { a.m.Version = "edge-light-gabc1234" }, "programm", "die Freigabe nennt", false, "schritt_gescheitert"},
 		{"Referenz ohne Prüfzeichen", mango.AbOpenWrt, func(a *aufbau) { a.m.Ref = "edge-k7m2xqz" }, "programm", "Prüfzeichen", false, "schritt_gescheitert"},
+		// Absicht: Keine Box wird mit offener Weboberfläche abgenommen.
+		{"Weboberfläche bleibt an", mango.AbOpenWrt, func(a *aufbau) { a.m.WebBleibtAn = true }, "neustart", "Weboberfläche nach dem Neustart nicht aus", false, "schritt_gescheitert"},
 		{"relayd nicht verfügbar", mango.AbOpenWrt, func(a *aufbau) { a.m.RelaydNichtVerfuegbar = true }, "einrichtung_wlan", "relayd", false, "schritt_gescheitert"},
 	}
 	for _, f := range faelle {
@@ -490,6 +494,22 @@ func TestAbbruchregeln(t *testing.T) {
 				t.Fatalf("Box angefasst trotz falscher Datei: %v %v", a.m.Befehle(), a.m.WebAufrufe())
 			}
 		})
+	}
+}
+
+// Absicht: API (OpenWrt der Freigabe) und Release (Paket-Anhang) kommen getrennt
+// an; passen sie nicht zusammen, hält die Werkstatt an, bevor die Mango
+// angefasst wird.
+func TestAnhangFuerAnderesOpenWrtHaeltVorDemAufspielen(t *testing.T) {
+	a := neu(t, false, func(a *aufbau) { a.paketeOpenWrt = "25.12.5" })
+	l, z := a.fahre(t, mango.AbWerk)
+	s := l.Stand()
+	if z != lauf.Angehalten || s.Schritt != "fassungen" || s.Fall != "fassung_nicht_bereit" ||
+		!strings.Contains(s.Grund, "gehört zu OpenWrt 25.12.5, die Freigabe spielt 25.12.7 auf") {
+		t.Fatalf("Zustand %s, Stand %+v", z, s)
+	}
+	if len(a.m.Befehle()) > 1 || strings.Contains(strings.Join(a.m.WebAufrufe(), " "), "ui.init") {
+		t.Fatalf("Box angefasst: %v %v", a.m.Befehle(), a.m.WebAufrufe())
 	}
 }
 

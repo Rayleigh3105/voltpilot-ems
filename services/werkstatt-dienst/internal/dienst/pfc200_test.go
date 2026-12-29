@@ -63,7 +63,7 @@ func beideGeraete(t *testing.T) (*dienst.Dienst, *attrappe.Bruecke, *protokoll.A
 	ablage, _ := protokoll.NeueAblage(t.TempDir())
 	dir := t.TempDir()
 	ohneNetz := strings.ReplaceAll(freigabeJSON, "https://git.tecmaxx.de/x/", "https://127.0.0.1:1/")
-	ohneNetz = strings.ReplaceAll(ohneNetz, "https://downloads.openwrt.org/releases/25.12.5/targets/ramips/mt76x8/", "https://127.0.0.1:1/")
+	ohneNetz = strings.ReplaceAll(ohneNetz, "https://downloads.openwrt.org/releases/25.12.7/targets/ramips/mt76x8/", "https://127.0.0.1:1/")
 	_ = os.WriteFile(filepath.Join(dir, "mango.json"), []byte(ohneNetz), 0o644)
 	_ = os.WriteFile(filepath.Join(dir, "pfc200.json"), []byte(freigabePFC), 0o644)
 	id, _ := age.GenerateX25519Identity()

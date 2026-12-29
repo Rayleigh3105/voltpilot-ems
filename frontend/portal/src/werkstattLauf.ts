@@ -40,7 +40,7 @@ import {
   type PfcBild,
 } from './werkstattPfc200';
 
-/** „zehn“: so viele Prüfungen hat die Abnahme (Vektor werkstatt-pruefungen.json, Zwilling `PRUEFUNGEN`). */
+/** „zwölf“: so viele Prüfungen hat die Abnahme (Vektor werkstatt-pruefungen.json, Zwilling `PRUEFUNGEN`). */
 export const PRUEFUNGEN_WORT = zahlwort(PRUEFUNGEN.length);
 
 // ── Schritte ───────────────────────────────────────────────────────────────

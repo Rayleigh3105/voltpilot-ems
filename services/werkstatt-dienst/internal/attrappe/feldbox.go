@@ -5,8 +5,6 @@ import (
 	"bytes"
 	"compress/gzip"
 	"context"
-	"crypto/ed25519"
-	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
@@ -47,6 +45,7 @@ type FeldBox struct {
 
 	mu       sync.Mutex
 	host     ssh.Signer
+	hostEC   ssh.Signer // nach einem Update auf 25.12.7 daneben
 	erlaubt  ssh.PublicKey
 	versuche int
 	dateien  map[string][]byte // ohne „/“ vorne; ein Verzeichnis ist implizit
@@ -64,12 +63,8 @@ type FeldBox struct {
 // erlaubt die Anmeldung mit techniker.
 func NeueFeldBox(t testing.TB, ref, fassung string, seq int64, techniker ssh.PublicKey) *FeldBox {
 	t.Helper()
-	_, priv, _ := ed25519.GenerateKey(rand.Reader)
-	host, err := ssh.NewSignerFromKey(priv)
-	if err != nil {
-		t.Fatal(err)
-	}
-	b := &FeldBox{Ref: ref, Adresse: netip.MustParseAddr("10.10.16.5"), Fassungen: map[string]string{}, host: host, erlaubt: techniker,
+	host := rsaSchluessel(t) // ihn hielt die Werkstatt fest (25.12.5)
+	b := &FeldBox{Ref: ref, Adresse: netip.MustParseAddr("10.10.16.5"), Fassungen: map[string]string{}, host: host, hostEC: ecdsaSchluessel(t), erlaubt: techniker,
 		version: fassung, seq: seq, neustart: time.Now(), verweise: map[string]string{}}
 	alt := []byte("programm " + fassung)
 	b.Fassungen[summeVon(alt)] = fassung
@@ -90,6 +85,7 @@ func NeueFeldBox(t testing.TB, ref, fassung string, seq int64, techniker ssh.Pub
 		"usr/share/vp-edge-light/vp-edge-light-linux-mipsle.sha256": []byte(summeVon(alt) + "\n"),
 		"etc/rc.d/S95vp-edge-light":                                 []byte("->init"),
 	}
+	var err error
 	if b.ln, err = net.Listen("tcp", "127.0.0.1:0"); err != nil {
 		t.Fatal(err)
 	}
@@ -172,6 +168,7 @@ func (b *FeldBox) annehmen() {
 			return nil, nil
 		}}
 		cfg.AddHostKey(b.host)
+		cfg.AddHostKey(b.hostEC)
 		go b.verbindung(c, cfg)
 	}
 }

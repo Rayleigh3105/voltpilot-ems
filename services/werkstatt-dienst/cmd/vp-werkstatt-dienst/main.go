@@ -33,6 +33,7 @@ import (
 
 	"git.tecmaxx.de/mamotec/voltpilot-ems/services/werkstatt-dienst/internal/anzeige"
 	"git.tecmaxx.de/mamotec/voltpilot-ems/services/werkstatt-dienst/internal/apikonto"
+	"git.tecmaxx.de/mamotec/voltpilot-ems/services/werkstatt-dienst/internal/box"
 	"git.tecmaxx.de/mamotec/voltpilot-ems/services/werkstatt-dienst/internal/dienst"
 	"git.tecmaxx.de/mamotec/voltpilot-ems/services/werkstatt-dienst/internal/durchreiche"
 	"git.tecmaxx.de/mamotec/voltpilot-ems/services/werkstatt-dienst/internal/fassungen"
@@ -252,9 +253,14 @@ func dienstLaufen(log *slog.Logger) error {
 	if c, ok := ptl.(portal.Client); ok {
 		melder = c
 	}
+	// Zwei Proben: nur die der Mango handelt den RSA-Host-Schlüssel zuerst aus.
 	var probe mango.Probe
+	var pfcProbe pfc200.Probe
 	if ptl != nil && k.TechnikerSSH != nil {
-		probe = wartung.Probe{Zugang: wartung.Zugang{Privat: k.TechnikerWG, Adresse: k.TechnikerAdresse}, SSH: k.TechnikerSSH}
+		p := wartung.Probe{Zugang: wartung.Zugang{Privat: k.TechnikerWG, Adresse: k.TechnikerAdresse}, SSH: k.TechnikerSSH}
+		pfcProbe = p
+		p.HostArten = box.MangoHostArten
+		probe = p
 	}
 	var hochlader gehaeuse.Hochlader
 	if c, ok := ptl.(portal.Client); ok {
@@ -313,8 +319,8 @@ func dienstLaufen(log *slog.Logger) error {
 		if c, ok := ptl.(portal.Client); ok {
 			pk.Portal = c
 		}
-		if probe != nil {
-			pk.Probe = probe
+		if pfcProbe != nil {
+			pk.Probe = pfcProbe
 		}
 		log.Info("PFC200 eingeschaltet", "adresse", pfc200.FesteAdresse.String(), "anlagennetz", k.LanNetz.String())
 	}

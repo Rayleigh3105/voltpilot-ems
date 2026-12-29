@@ -169,6 +169,7 @@ export const PRUEFUNGEN = [
   { id: 'fenster_zu', text: 'Fenster geschlossen, der neue Versuch endet mit Connection timed out' },
   { id: 'lan_netz', text: 'LAN der Box auf ein unübliches Netz gestellt' },
   { id: 'neustart', text: 'Neustart-Probe: Tunnel wieder oben, dieselbe Referenz, ein dauerhafter Schlüssel' },
+  { id: 'weboberflaeche_aus', text: 'Weboberfläche aus: uhttpd abgeschaltet, nach dem Neustart lauscht nichts auf Port 80 und 443' },
   {
     id: 'update_bereit',
     text: 'Update-bereit: signierte Fassung als bestätigter Stand, Vertrauens-Set geprüft, Box-Art Edge Light',

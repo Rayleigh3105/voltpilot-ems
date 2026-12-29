@@ -37,7 +37,7 @@ set -eu
 HIER="$(cd "$(dirname "$0")" && pwd -P)"
 SKRIPT="${VPIP_SKRIPT:-$HIER/../openwrt/install.sh}"
 BIN="$(dirname "$SKRIPT")/../dist/vp-edge-light-linux-amd64"
-BILD="${VPIP_BILD:-openwrt/rootfs:x86-64-25.12.5}"
+BILD="${VPIP_BILD:-openwrt/rootfs:x86-64-25.12.7}"
 C="vpip-$$"
 ARBEIT="$(mktemp -d)"
 OK=0
@@ -204,6 +204,11 @@ assert t.get("trust_set_key_ids") and not t.get("trust_set_error"), t
 if sys.argv[2]:
     assert u.get("current_seq") == int(sys.argv[2]), u
 PY
+
+# Das Skript selbst prueft weboberflaeche-probe.sh; hier nur, dass install.sh es ruft.
+pruefe "Weboberflaeche: install.sh hat uhttpd abgeschaltet" \
+  '[ "$(uci -q get uhttpd.main.enabled)" = 0 ] && ! netstat -ltn | grep -qE ":(80|443) "'
+grep -q 'Weboberflaeche aus' "$ARBEIT/install.1" && ok "install.sh nennt den Stand der Weboberflaeche" || falsch "install.sh nennt den Stand der Weboberflaeche"
 
 schritt "4. Zweiter Aufruf ohne VP_SSH_KEY"
 VOR="$(zeilen "$ARBEIT/ssh-i.log")"

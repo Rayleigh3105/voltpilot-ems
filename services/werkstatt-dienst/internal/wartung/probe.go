@@ -19,6 +19,9 @@ type Probe struct {
 	SSH     ssh.Signer
 	Takt    time.Duration // Abstand der Versuche
 	Versuch time.Duration // Frist je TCP-Aufbau und Anmeldung
+	// HostArten: Reihenfolge der Host-Schlüssel-Arten; nil = die des
+	// SSH-Pakets. Die Mango verlangt box.MangoHostArten, der PFC200 nicht.
+	HostArten []string
 	// Oeffne baut den Tunnel; nil = Oeffne dieses Pakets (Tests setzen eine Attrappe).
 	Oeffne func(Zugang, Server) (Weg, error)
 }
@@ -101,7 +104,8 @@ func (p Probe) einmal(ctx context.Context, w Weg, box netip.AddrPort, frist time
 			host = ssh.FingerprintSHA256(k)
 			return nil
 		},
-		Timeout: frist,
+		Timeout:           frist,
+		HostKeyAlgorithms: p.HostArten,
 	}
 	sc, chans, reqs, err := ssh.NewClientConn(c, box.String(), cfg)
 	if err != nil {

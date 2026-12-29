@@ -47,6 +47,9 @@
 # Firewall neu. Der OCPP-Server der Box nimmt nur eingetragene Kennungen an.
 # Nichts sonst wird geoeffnet: 8484 (Web-App) und 1883 (lokaler Bus) bleiben,
 # wie sie sind. Am Gerät gefunden am 03.10.2026 (edge-light/docs/mango.md).
+#
+# Weboberflaeche: Das Skript schaltet uhttpd/LuCI ab (weboberflaeche-aus.sh,
+# dort auch der Rueckweg).
 set -eu
 
 TARGET="${1:?Ziel fehlt, z. B. root@192.168.1.1}"
@@ -277,6 +280,16 @@ if [ -n "${VP_PAKETE:-}" ]; then
     echo "FEHLER: $VP_PAKETE hat nicht die Pruefsumme aus dem signierten Manifest ($PSUM) - nichts installiert" >&2
     exit 1
   fi
+  # Die Kernel-Module des Anhangs passen nur zum Kernel GENAU einer
+  # OpenWrt-Fassung; auf jeder anderen scheitert apk. Dann bleibt alles, wie
+  # es ist (dieselbe Regel wie die Paket-Pflege im Programm).
+  POW="$(tar -xzOf "$VP_PAKETE" pakete/INHALT | sed -n 's/^openwrt //p')"
+  # shellcheck disable=SC2016 # laeuft auf der Box
+  BOW="$(box_ssh "$TARGET" '. /etc/openwrt_release 2>/dev/null; echo "${DISTRIB_RELEASE:-}"')"
+fi
+if [ -n "${VP_PAKETE:-}" ] && [ "$POW" != "$BOW" ]; then
+  echo "--- Direktvermarktung: KEINE Pakete installiert - der Anhang gehoert zu OpenWrt ${POW:-unbekannt}, die Box hat ${BOW:-unbekannt}"
+elif [ -n "${VP_PAKETE:-}" ]; then
   echo "--- Direktvermarktung: Pakete aus dem geprueften Anhang installieren"
   # shellcheck disable=SC2029
   box_ssh "$TARGET" "rm -rf /tmp/vp-pakete && mkdir -p /tmp/vp-pakete && cat > /tmp/vp-pakete/pakete.tar.gz" <"$VP_PAKETE"
@@ -329,6 +342,9 @@ cat /tmp/crontab.vp > /etc/crontabs/root && rm -f /tmp/crontab.vp
 [ -n \"\$(uci -q get 'system.@system[0].cronloglevel' || true)\" ] || { uci set 'system.@system[0].cronloglevel=9'; uci commit system; }
 /etc/init.d/cron enable
 /etc/init.d/cron restart"
+
+echo "--- OpenWrt-Weboberflaeche"
+VP_SSH_KEY="${VP_SSH_KEY:-}" sh "$HERE/weboberflaeche-aus.sh" "$TARGET"
 
 echo "--- fertig. Starten:  ssh $TARGET /etc/init.d/vp-edge-light restart"
 echo "    Protokoll:         ssh $TARGET logread -f -e vp-edge-light"

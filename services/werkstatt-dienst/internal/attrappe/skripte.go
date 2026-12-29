@@ -137,19 +137,20 @@ func manifestMit(fassung string, seq int64, programmSha, zusatz string) (manifes
 }
 
 // PaketeTarGz baut einen Paket-Anhang wie edge-light-pakete.tar.gz
-// (pakete-paket.py): INHALT plus eine kleine Attrappen-Paketdatei.
-func PaketeTarGz(t testing.TB) []byte {
+// (pakete-paket.py) fuer die OpenWrt-Fassung openwrt: INHALT plus eine kleine
+// Attrappen-Paketdatei.
+func PaketeTarGz(t testing.TB, openwrt string) []byte {
 	t.Helper()
 	apk := []byte("attrappe openvpn-mbedtls")
 	sum := sha256.Sum256(apk)
-	inhalt := "openwrt 25.12.5\narch mipsel_24kc\n" + hex.EncodeToString(sum[:]) + "  openvpn-mbedtls-2.7.8-r1.apk\n"
+	inhalt := "openwrt " + openwrt + "\narch mipsel_24kc\n" + hex.EncodeToString(sum[:]) + "  openvpn-mbedtls-2.7.10-r1.apk\n"
 	var buf bytes.Buffer
 	gz := gzip.NewWriter(&buf)
 	tw := tar.NewWriter(gz)
 	for _, f := range []struct {
 		name   string
 		inhalt []byte
-	}{{"pakete/INHALT", []byte(inhalt)}, {"pakete/openvpn-mbedtls-2.7.8-r1.apk", apk}} {
+	}{{"pakete/INHALT", []byte(inhalt)}, {"pakete/openvpn-mbedtls-2.7.10-r1.apk", apk}} {
 		if err := tw.WriteHeader(&tar.Header{Name: f.name, Mode: 0o644, Size: int64(len(f.inhalt)), Typeflag: tar.TypeReg}); err != nil {
 			t.Fatal(err)
 		}

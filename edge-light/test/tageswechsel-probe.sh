@@ -16,7 +16,7 @@
 #
 # Je Box-Art laufen die Tests dazu als Programme der echten Bauart in der
 # Umgebung der Box, fremde Bauarten unter qemu-user:
-#   light      mipsle, GOMIPS=softfloat (Mango) in OpenWrt 25.12.5 (die Fassung
+#   light      mipsle, GOMIPS=softfloat (Mango) in OpenWrt 25.12.7 (die Fassung
 #              des Mango-Abbilds, hier das x86-64-Rootfs, gestartet mit procd)
 #   industrie  ARMv7, GOARM=7 (WAGO PFC200) in busybox:1.34.1-glibc (das Bild
 #              von edge-industrie/test/install-probe.sh, in der Bauart dieses
@@ -57,7 +57,7 @@ have_local_go || { echo "FEHLER: Go $GO_FASSUNG fehlt (die Probe baut die Progra
 command -v docker >/dev/null 2>&1 || { echo "FEHLER: Docker fehlt" >&2; exit 1; }
 
 ARTEN="${1:-light industrie docker}"
-OPENWRT_BILD="${VP_TW_OPENWRT_BILD:-openwrt/rootfs:x86-64-25.12.5}"
+OPENWRT_BILD="${VP_TW_OPENWRT_BILD:-openwrt/rootfs:x86-64-25.12.7}"
 BUSYBOX_BILD="${VP_TW_BUSYBOX_BILD:-busybox:1.34.1-glibc}"
 ALPINE_BILD="${VP_TW_ALPINE_BILD:-alpine:3.25}"
 # Die Bilder laufen in der Bauart dieses Rechners; fremde Bauarten nur unter

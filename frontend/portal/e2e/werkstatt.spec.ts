@@ -63,7 +63,7 @@ for (const breite of [1440, 390, 375]) {
     await expect(page.getByTestId('ws-versand-oben')).toContainText('Nicht versenden: Stufe 1');
     await expect(page.getByTestId('ws-werkstatt')).toHaveAttribute('data-zustand', 'laeuft');
     await expect(page.getByTestId('ws-werkstatt')).toContainText('Werkstatt nimmt die neueste Fassung');
-    await expect(page.getByTestId('ws-werkstatt-zeile')).toHaveText('Edge Light 2026.11.3 · OpenWrt 25.12.5 · heute 2 von 40 Boxen');
+    await expect(page.getByTestId('ws-werkstatt-zeile')).toHaveText('Edge Light 2026.11.3 · OpenWrt 25.12.7 · heute 2 von 40 Boxen');
     await expect(page.getByTestId('ws-anhalten')).toBeVisible();
     await expect(page.getByText('Werkstatt freigeben')).toHaveCount(0);
     await expect(page.getByTestId('ws-bruecke')).toContainText('bereit · Kabel am Werkstatt-Anschluss');
@@ -121,7 +121,7 @@ for (const breite of [1440, 390, 375]) {
       await page.screenshot({ path: `${process.env.WEG_BILDER}/werkstatt-beim-kunden-${breite}.png`, animations: 'disabled' });
       if (breite <= 720) await detail.locator('details > summary').filter({ hasText: 'Einrichtung' }).first().click();
     }
-    await expect(detail.getByTestId('ws-zeile-openwrt')).toHaveText('25.12.5');
+    await expect(detail.getByTestId('ws-zeile-openwrt')).toHaveText('25.12.7');
     await expect(detail.getByTestId('ws-zeile-freigabe')).toHaveText('2026-11-mango-1 · Regel, Release 12');
     await expect(detail.getByTestId('ws-zeile-pruefsummen')).toContainText('OpenWrt 056235c21f55…');
     await expect(detail.getByTestId('ws-zeile-tunnel')).toHaveText('10.10.16.9');
@@ -168,7 +168,7 @@ for (const breite of [1440, 390, 375]) {
       await expect(page.getByTestId('wsb-software')).toContainText('vorher: GL-Firmware 4.3.17');
       await expect(page.getByTestId('wsb-software-zeile')).toBeHidden();
     } else {
-      await expect(page.getByTestId('wsb-software-zeile')).toContainText(/Kommt drauf:\s*OpenWrt 25\.12\.5\s*Edge Light 2026\.11\.1/);
+      await expect(page.getByTestId('wsb-software-zeile')).toContainText(/Kommt drauf:\s*OpenWrt 25\.12\.7\s*Edge Light 2026\.11\.1/);
       await expect(page.getByTestId('wsb-software')).toBeHidden();
     }
     await expect(page.getByRole('button', { name: /Weiter/ })).toHaveCount(0);
@@ -193,7 +193,7 @@ for (const breite of [1440, 390, 375]) {
     } },
     { lauf: 'startlader', art: 'fall', name: 'm4-alter-dienst', pruefe: async (page) => {
       await expect(page.getByTestId('wsb-bild')).toHaveAttribute('data-bild', 'startlader');
-      await expect(page.getByTestId('wsb-knopf-abbild')).toContainText('OpenWrt-Abbild 25.12.5 herunterladen');
+      await expect(page.getByTestId('wsb-knopf-abbild')).toContainText('OpenWrt-Abbild 25.12.7 herunterladen');
     } },
     { lauf: 'ssh_zu', art: 'fall', name: 'fall-ssh-zu', pruefe: async (page) => {
       // Bild, Schritte und „Details für Technik“ sagen dasselbe: Rechner in die LAN-Buchse statt des orangen Kabels, danach zurück.
