@@ -38,4 +38,7 @@ module.exports = {
   editorTheme: {
     projects: { enabled: false },
   },
+  // Unset, the editor asks on first open whether it may send usage data to the
+  // Node-RED project in return for update notices. The Dockerfile pins the version.
+  telemetry: { enabled: false },
 };

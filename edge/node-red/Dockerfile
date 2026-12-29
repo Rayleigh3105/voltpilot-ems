@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 # Node-RED edge (thin by design). Multi-arch base (ARM+x86).
-FROM nodered/node-red:4.0
+FROM nodered/node-red:5.0
 
 # Modbus/SunSpec nodes for the acquisition + guard-write flows. Declared in
 # package.json and installed into the Node-RED user dir (/data).
