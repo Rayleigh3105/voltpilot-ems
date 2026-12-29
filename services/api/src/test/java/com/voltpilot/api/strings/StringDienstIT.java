@@ -249,7 +249,7 @@ class StringDienstIT {
         assertThat(katalog.eintrag("pv.string_hinweis").vorschlag().schwere()).isEqualTo("hinweis");
     }
 
-    /** Befund der Prüfung: die Fälle „Nie bewerten“ des Plans bis in den Dienst hinein. */
+    /** Abregelung, Nacht, Frost und das Maximum des Wechselrichters ergeben nie einen Befund. */
     @Test
     void beiAbregelungNachtFrostUndAmMaximumWirdKeinAusfallGemeldet() {
         Instant jetzt = Instant.now();
@@ -348,7 +348,7 @@ class StringDienstIT {
         assertThat(befunde(w)).isEmpty();
     }
 
-    /** Befund der Prüfung: ein über Monate toter String darf die Hinweise der anderen nicht abschalten. */
+    /** Ein über Monate toter String darf die Hinweise der anderen nicht abschalten. */
     @Test
     void nachLangemAusfallLernenDieAnderenAusDemAmAusfallFestgehaltenen() {
         Welt w = welt("CI");
@@ -364,6 +364,45 @@ class StringDienstIT {
         im(w, () -> dienst.lauf(Instant.now()));
 
         assertThat(befunde(w)).anyMatch(b -> b.startsWith("5 strom "));
+    }
+
+    @Test
+    void einAusfallInDenErstenTagenHaeltKeineAnteileFuerHinweiseFest() {
+        Instant jetzt = Instant.now();
+        Instant ende = jetzt.minusSeconds(jetzt.getEpochSecond() % 300);
+        Welt w = welt("CI");
+        // Die vier Tage vor dem Ausfall: weniger als die sieben, ab denen ein Anteil gelernt ist.
+        reihe(w, AUSFALL.minusDays(2), null);
+        root.update("DELETE FROM device_measurement_sample WHERE entity_id = ? AND time < ?", w.wr(),
+                Timestamp.from(zeit(verschoben(AUSFALL.minusDays(5), AUSFALL), LocalTime.MIDNIGHT)));
+        im(w, () -> dienst.lauf(jetzt));
+        letzteFenster(w, ende, 4.03, 3.93, 4.13, 4.11, 3.86, 0.0);
+
+        im(w, () -> dienst.lauf(jetzt));
+
+        assertThat(befunde(w)).hasSize(1);
+        assertThat(root.queryForObject("SELECT strom_anteile::text || spannung_anteile::text FROM string_befund "
+                + "WHERE entity_id = ?", String.class, w.wr())).isEqualTo("{}{}");
+    }
+
+    @Test
+    void einEinzigerAngeschlossenerEingangBleibtOhneFrischeWerteSichtbar() throws Exception {
+        Welt w = welt("CI");
+        reihe(w, ENDE, null);
+        // Nur an Eingang 1 hängen Module; die anderen melden immer 0 A.
+        root.update("UPDATE device_measurement_sample SET raw_numeric = 0, decoded_numeric = 0 WHERE entity_id = ? "
+                + "AND point_key ~ 'pv[2-6]-current$'", w.wr());
+        im(w, () -> dienst.lauf(Instant.now()));
+        String pfad = "/api/v1/sites/" + w.site() + "/strings";
+
+        assertThat(ruf(w, pfad).get("geraete").get(0).get("eingaenge").findValues("nr"))
+                .extracting(JsonNode::asInt).containsExactly(1);
+
+        // Nachts: frische Werte, alle 0.
+        stroeme(w, Instant.now().minusSeconds(60), 0, 0, 0, 0, 0, 0);
+
+        assertThat(ruf(w, pfad).get("geraete").get(0).get("eingaenge").findValues("nr"))
+                .extracting(JsonNode::asInt).containsExactly(1);
     }
 
     @Test

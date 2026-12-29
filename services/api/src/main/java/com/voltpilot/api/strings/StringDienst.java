@@ -316,9 +316,9 @@ public class StringDienst {
         }
         // Am Ausfall festgehalten: hält er so lange an, dass kein freier Lerntag bleibt, lernen die anderen daraus.
         Map<Integer, Double> strom = basis(lerntage(tage, befunde, heute.plusDays(1), STROM_ARTEN),
-                StringRegel.Tag::strom, 1, befunde, StringRepository.Befund::stromAnteile);
+                StringRegel.Tag::strom, StringRegel.LERN_MIN_TAGE, befunde, StringRepository.Befund::stromAnteile);
         Map<Integer, Double> spannung = basis(lerntage(tage, befunde, heute.plusDays(1), SPANNUNG_ARTEN),
-                StringRegel.Tag::spannung, 1, befunde, StringRepository.Befund::spannungAnteile);
+                StringRegel.Tag::spannung, StringRegel.LERN_MIN_TAGE, befunde, StringRepository.Befund::spannungAnteile);
         StringRegel.sofort(fenster, anteile, ausgefallen(befunde), bezug).forEach((eingang, art) -> {
             // Ein Ausfall ersetzt den Hinweis am selben Eingang.
             befunde.stream().filter(b -> b.eingang() == eingang && b.behobenAm() == null).findFirst()

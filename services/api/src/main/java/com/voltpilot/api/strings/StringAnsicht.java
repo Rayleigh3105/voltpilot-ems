@@ -57,11 +57,9 @@ public class StringAnsicht {
                 .filter(b -> b.behobenAm() == null).toList();
         List<StringWerte.Leistung> l = werte.leistungen(k, jetzt.minus(StringWerte.FRISCH), jetzt.plusSeconds(60), 1);
         StringWerte.Leistung letzte = l.isEmpty() ? null : l.get(l.size() - 1);
-        Map<Integer, Double> anteile = StringRegel
-                .anteile(StringDienst.lerntage(tage, offen, heute, StringDienst.STROM_ARTEN), 1);
-
         // Ein Eingang, der nie etwas geliefert hat, ist unbelegt und bekommt keinen leeren Balken.
-        TreeSet<Integer> belegt = new TreeSet<>(anteile.keySet());
+        TreeSet<Integer> belegt = new TreeSet<>(
+                StringRegel.belegt(StringDienst.lerntage(tage, offen, heute, StringDienst.STROM_ARTEN)));
         offen.forEach(b -> belegt.add(b.eingang()));
         if (letzte != null) {
             letzte.kw().forEach((n, kw) -> {

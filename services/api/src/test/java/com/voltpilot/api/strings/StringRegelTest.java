@@ -285,7 +285,7 @@ class StringRegelTest {
         assertThat(ersterAusfall(gekuerzt, nenn)).containsOnlyKeys(7);
     }
 
-    /** Befund der Prüfung: ein zweiter String, der erst später Strom führt, darf den ersten nicht „weniger“ machen. */
+    /** Ein zweiter String, der erst später Strom führt, darf den ersten nicht „weniger“ machen. */
     @Test
     void einDazugekommenerStringMachtDenAltenNichtAuffaellig() {
         // Die gemessenen Eingänge 1 und 2; die ersten 13 Sonnentage hängt an Eingang 2 noch nichts.

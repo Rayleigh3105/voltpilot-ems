@@ -140,7 +140,23 @@ public final class StringRegel {
     }
 
     /**
-     * Nahe an der höchsten je gesehenen Summe begrenzt der Wechselrichter selbst; dann verschieben sich Strom und
+     * Die belegten Eingänge: im Median der Tage mindestens {@link #BELEGT_AB} der Tagessumme. Auch ein einziger Eingang
+     * zählt, anders als bei den {@link #anteile Anteilen}, die einen Vergleich brauchen.
+     */
+    public static Set<Integer> belegt(List<Tag> tage) {
+        Map<Integer, List<Double>> je = new TreeMap<>();
+        for (Tag t : tage) {
+            double s = t.gueltig() ? summe(t.energie()) : 0;
+            if (s > 0) {
+                t.energie().forEach((e, kwh) -> je.computeIfAbsent(e, k -> new ArrayList<>()).add(kwh / s));
+            }
+        }
+        je.values().removeIf(l -> median(l) < BELEGT_AB);
+        return je.keySet();
+    }
+
+    /**
+     * Nahe an der höchsten Summe der letzten Wochen begrenzt der Wechselrichter selbst; dann verschieben sich Strom und
      * Spannung der Eingänge ungleich.
      */
     public static boolean amMaximum(Map<Integer, Double> kw, double hoechsteKw) {

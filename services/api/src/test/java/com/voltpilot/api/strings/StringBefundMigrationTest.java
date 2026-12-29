@@ -16,7 +16,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 
 /**
  * Strom und Spannung getrennt auf einer Datenbank, die schon Befunde der ersten Fassung trägt: ein toter
- * Eingang bleibt offen als „kein Strom“, ein alter Hinweis ohne gelernte Stromanteile endet. Befund der Prüfung: seine
+ * Eingang bleibt offen als „kein Strom“, ein alter Hinweis ohne gelernte Stromanteile endet; seine
  * Meldung endet dabei still, sie meldet nie „liefert wieder“.
  */
 @Testcontainers(disabledWithoutDocker = true)

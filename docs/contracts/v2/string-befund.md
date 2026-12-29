@@ -20,7 +20,7 @@ Die Regeln rechnet `StringRegel` (API), geprüft von `StringRegelTest` gegen [`s
 - Kennt die Anlage ihre Lage, steht die Sonne dabei mindestens 10° hoch.
 - Viertelstunden mit geplanter Abregelung zählen nicht.
 - Die 12 Stunden nach Frost (bis 0,5 °C) zählen nicht: auf den Modulen kann Schnee liegen.
-- Fenster am Maximum zählen nicht: ab 97 % der höchsten je gesehenen Summe begrenzt der Wechselrichter selbst.
+- Fenster am Maximum zählen nicht: ab 97 % der höchsten Summe der letzten Wochen begrenzt der Wechselrichter selbst.
 - Ein Tag zählt ab 60 Minuten solcher Fenster.
 - Die Spannung eines Tages zählt nur aus Fenstern, in denen alle stromführenden Eingänge Strom führen: eine Leerlaufspannung sagt nichts über die Module.
 
