@@ -76,7 +76,8 @@ assert inp["env"][FREIGABE] == "${{ vars.%s }}" % FREIGABE, inp["env"]
 assert '[ "${%s:-}" = "true" ]' % FREIGABE in inp["run"]
 ohne_kommentar = "\n".join(l for l in text.splitlines() if not l.lstrip().startswith("#"))
 assert ("EDGE_INDUSTRIE_SIGNIEREN" if LIGHT else "EDGE_LIGHT_SIGNIEREN") not in ohne_kommentar, "die Freigabe der anderen Linie"
-for name in ("Manifest erzeugen", "Signieren + gegen die eingebackene Wurzel pruefen", "Manifest anhaengen + ins Register eintragen", "Programme ins Portal laden"):
+PORTAL = "Programme und Paket-Anhang ins Portal laden" if LIGHT else "Programme ins Portal laden"
+for name in ("Manifest erzeugen", "Signieren + gegen die eingebackene Wurzel pruefen", "Manifest anhaengen + ins Register eintragen", PORTAL):
     assert steps[name]["if"] == "steps.inputs.outputs.ready == 'true'", (name, steps[name].get("if"))
 man = steps["Manifest erzeugen"]["run"]
 for arch in ARCHS:
@@ -97,8 +98,8 @@ assert "ota_sign " in steps["Signieren + gegen die eingebackene Wurzel pruefen"]
 assert "ota_publish " in steps["Manifest anhaengen + ins Register eintragen"]["run"]
 # K2: die Programme ins Portal NACH dem Register (das Portal prueft gegen das Manifest dort)
 names = [s.get("name") for s in jobs["release"]["steps"]]
-assert names.index("Programme ins Portal laden") > names.index("Manifest anhaengen + ins Register eintragen")
-up = steps["Programme ins Portal laden"]["run"]
+assert names.index(PORTAL) > names.index("Manifest anhaengen + ins Register eintragen")
+up = steps[PORTAL]["run"]
 if LIGHT:
     assert "ota_light_upload" in up and "for arch in mipsle arm64;" in up and 'vp-edge-light-linux-$arch.gz' in up, up
 else:
@@ -114,8 +115,7 @@ anh = m.group(1).split()
 for f in anh:
     assert f in rel, f
 erwartet = {f"{PROG}-linux-{a}" for a in ARCHS} | {f"{PROG}-linux-{a}.gz" for a in ARCHS} | {"sha256sums", SKRIPTE}
-if not LIGHT:
-    erwartet.add(WARTUNG)
+erwartet.add("edge-light-pakete.tar.gz" if LIGHT else WARTUNG)
 assert set(anh) == erwartet and len(anh) == len(erwartet), anh
 # Das Tunnel-Programm geht nie ins Portal und nie unter die Bestandteile des
 # Updates: ein unbekannter Bestandteil liesse Boxen das ganze Release zurueckstellen.
