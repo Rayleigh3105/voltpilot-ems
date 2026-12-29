@@ -109,8 +109,8 @@ start_on_v1() {
   stack_up
   # Die Registry ist frisch (sie stirbt mit jedem Abraeumen) - die
   # Stellvertreter muessen wieder hinein, bevor der Sidecar sie holen kann.
-  push_components v1
-  push_components v2
+  { push_components v1 && push_components v2; } \
+    || bad "die Stellvertreter liegen nicht in der Registry"
   # Der Kern-Stellvertreter meldet ab jetzt seinen Zustand - aufgefrischt bei
   # jedem Warteschritt, nicht aus einem Hintergrundprozess.
   set_signal "$@"
@@ -173,9 +173,8 @@ EOF
 
   # 2. Jetzt der harte Fall: das Rueckfall-Image UND sein Halter sind weg
   #    (jemand hat mit Gewalt aufgeraeumt). Nur das Archiv bleibt.
-  # NUR ueber NAMEN entfernen, nie ueber die Image-Kennung: dieselbe Kennung
-  # traegt auch die `:v1`-Tags, die die uebrigen Faelle brauchen. Der Sidecar
-  # kennt ohnehin nur diese beiden Referenzen - genau sie werden ihm genommen.
+  # Der Sidecar kennt nur diese beiden Referenzen - genau sie werden ihm
+  # genommen.
   docker rm -f vp-edge-lkg-core vp-edge-lkg-nodered >/dev/null 2>&1 || true
   docker rmi -f vp-edge-lkg-core:lkg vp-edge-lkg-nodered:lkg >/dev/null 2>&1 || true
   docker rmi -f "$CORE_V1" "$NR_V1" >/dev/null 2>&1 || true
@@ -199,9 +198,9 @@ EOF
   else
     bad "erwartet v1 aus dem Archiv, laeuft core=${c} nodered=${n}"
   fi
-  # Den Digest fuer die naechsten Faelle wieder verfuegbar machen.
-  docker pull -q "$CORE_V1" >/dev/null 2>&1 || true
-  docker pull -q "$NR_V1" >/dev/null 2>&1 || true
+  # Digest UND Tag fuer die naechsten Faelle wieder verfuegbar machen: der
+  # containerd-Speicher (Docker 29) nimmt beim Entfernen des Digests das Tag mit.
+  restore_component v1
 }
 
 # Die Registry ist weg: verschieben, nichts stoppen.
@@ -342,7 +341,10 @@ scenario_image_cleanup() {
   start_on_v1
   # build statt push: der Stellvertreter wird hier NEU erzeugt, falls ihn etwas
   # weggeraeumt hat. Der Bau ist deterministisch, der Digest bleibt derselbe.
-  build_components v3
+  build_components v3 || bad "v3 liegt nicht in der Registry"
+  # Das fremde Abbild, das der Updater liegen lassen muss. Ausdruecklich geholt,
+  # weil BuildKit die Basis eines Baus nicht als Image ablegt.
+  docker pull -q alpine:3.25 >/dev/null || bad "alpine:3.25 ist nicht ladbar"
 
   # --- Runde 1: v1 -> v2. Danach ist v1 der EINE aufgehobene Vorgaenger. ----
   assign edge-2026.08.0 12 "$CORE_V2" "$NR_V2"

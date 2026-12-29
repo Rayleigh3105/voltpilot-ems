@@ -101,6 +101,9 @@ EOF
 # zuruecknehmen), nicht das Verhalten der echten Edge-Software. Ein halbes
 # Gigabyte Node-RED je Fall waere reine Wartezeit - und die echten Images
 # tragen ohnehin keine der hier injizierten Fehler.
+#
+# Ohne Provenance-Anhang: er traegt die Bauzeit, und ein zweiter Bau derselben
+# Fassung ergaebe einen anderen Digest als den in `prepare` gemerkten.
 build_components() {
   local v="$1"
   local dir="${WORK}/comp-${v}"
@@ -114,7 +117,7 @@ EOF
   local ref
   for comp in core nodered; do
     ref="${REG}/soak/${comp}:${v}"
-    docker build -q -t "$ref" "$dir" >/dev/null
+    docker build -q --provenance=false -t "$ref" "$dir" >/dev/null || return 1
   done
   push_components "$v"
 }
@@ -128,14 +131,14 @@ EOF
 push_components() {
   local v="$1" comp
   for comp in core nodered; do
-    docker push -q "${REG}/soak/${comp}:${v}" >/dev/null
+    docker push -q "${REG}/soak/${comp}:${v}" >/dev/null || return 1
   done
 }
 
 # restore_component holt eine Fassung zurueck, die ein Fall entfernt hat.
 #
-# Noetig fuer den Aufraeum-Fall: er ENTFERNT die Abbilder eines ueberholten
-# Standes (genau das ist seine Aussage), und der naechste Fall braucht sie
+# Noetig nach `prune` und `image_cleanup`: dort verschwinden die Abbilder eines
+# Standes (genau das ist ihre Aussage), und der naechste Fall braucht sie
 # wieder lokal - samt Tag, denn `push_components` schiebt ueber den Tag.
 restore_component() {
   local v="$1" comp
