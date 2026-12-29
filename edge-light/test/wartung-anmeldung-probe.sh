@@ -1189,6 +1189,9 @@ soll "$SSH_T1" ""
 einrichten werkstatt "root@$LAN.11" >"$ARBEIT/einrichten.13" 2>&1 && ok "Tunnel nach dem Abbauen mit neuem Schluessel wieder eingerichtet" || falsch "Tunnel wieder eingerichtet"
 docker cp "$ARBEIT/bin/tunnelheilung-probe" "$P-box:/usr/bin/tunnelheilung-probe" >/dev/null
 TH_LOG=/tmp/tunnelheilung.log
+# Eine offene Anfrage haelt der Abholer bis zu WARTE + 15 s = 255 s: erst danach
+# meldet er einen verbogenen Weg, und erst so spaet kommt eine neue Antwort.
+ABHOLER_S=300
 takt() { bx "tunnelheilung-probe /tmp/tunnelheilung.json 2>>$TH_LOG"; }
 antwort_frisch() { [ "$(bx 'echo $(( $(cut -d. -f1 /proc/uptime) - $(cat /tmp/vp-wartung/zuletzt 2>/dev/null || echo 0) ))')" -lt 90 ]; }
 weg_tunnel() { bx 'ip -4 route get 10.10.32.1' | grep -q ' dev wg_wartung '; }
@@ -1198,7 +1201,7 @@ handshake_frisch() { bx 'h=$(wg show wg_wartung latest-handshakes | cut -f2); [ 
 # selbst (Handshake, Keepalive) laeuft weiter.
 verbiegen() {
   bx 'ip route del 10.10.32.0/24 dev wg_wartung'
-  warte 90 abholer_unten || falsch "der Abholer meldet \"Tunnel unten\""
+  warte $ABHOLER_S abholer_unten || falsch "der Abholer meldet \"Tunnel unten\""
   bx 'echo $(( $(cut -d. -f1 /proc/uptime) - 1200 )) > /tmp/vp-wartung/zuletzt'
 }
 # drei Takte ueber gut 2 min
@@ -1224,7 +1227,7 @@ for z in '"teil":"ip rule"' '"teil":"ip route get 10.10.32.1","zeile":"10.10.32.
   case "$TL" in *"$z"*) ok "Protokoll: $z" ;; *) falsch "Protokoll: $z" ;; esac
 done
 case "$TL" in *"$PUB_BOX"* | *"$PUB_SERVER"* | *"public key"* | *"private key"*) falsch "das Protokoll nennt keinen Schluessel" ;; *) ok "das Protokoll nennt keinen Schluessel" ;; esac
-warte 90 antwort_frisch && ok "der Abholer bekommt wieder Antworten" || falsch "der Abholer bekommt wieder Antworten"
+warte $ABHOLER_S antwort_frisch && ok "der Abholer bekommt wieder Antworten" || falsch "der Abholer bekommt wieder Antworten"
 [ "$(takt)" = gesund ] && bx "grep -q 'wieder gueltige Antworten' $TH_LOG" && ok "Takt danach: gesund, im Protokoll" || falsch "Takt danach: gesund"
 soll "$SSH_T1" "$(fenster f13 "$ID_T1" 600)"
 warte 30 box_hat "$ID_T1" && warte 20 lauscht 10.10.16.2:2222 || falsch "Fenster offen, Schluessel auf der Box"
