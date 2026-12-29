@@ -4,15 +4,20 @@
 # braucht GNU gzip (gzip -n), das Busybox nicht kennt.
 # Läuft als Benutzer 10001 mit schreibgeschütztem Dateisystem (PodSecurity
 # restricted); schreibbar sind nur die Daten (PVC) und /tmp (emptyDir).
-FROM --platform=$BUILDPLATFORM golang:1.26-alpine AS bau
+FROM --platform=$BUILDPLATFORM golang:1.27-alpine AS bau
 ARG TARGETOS=linux
 ARG TARGETARCH
 ARG FASSUNG=entwicklung
 WORKDIR /src
 COPY go.mod go.sum ./
-RUN go mod download
+# Gebaut wird mit genau der Go-Fassung aus go.mod, mit der auch der Test-Job
+# läuft. Das golang-Bild steht auf seiner eigenen (GOTOOLCHAIN=local) und wäre
+# nach dem nächsten Patch-Stand eine andere; weicht es ab, lädt Go die aus go.mod.
+RUN export GOTOOLCHAIN="go$(awk '$1 == "go" { print $2; exit }' go.mod)" \
+ && go mod download
 COPY . .
-RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH \
+RUN export GOTOOLCHAIN="go$(awk '$1 == "go" { print $2; exit }' go.mod)" \
+ && CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH \
     go build -trimpath -ldflags "-s -w -X main.fassung=${FASSUNG}" -o /out/vp-werkstatt-dienst ./cmd/vp-werkstatt-dienst
 
 FROM alpine:3.22

@@ -30,7 +30,7 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@v5
         with:
-          go-version: '1.24'
+          go-version-file: services/werkstatt-dienst/go.mod
           cache: false
       - name: gofmt
         run: |
@@ -68,7 +68,7 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@v5
         with:
-          go-version: '1.24'
+          go-version-file: services/werkstatt-dienst/go.mod
           cache: false
       - name: Brücke im Container
         run: |

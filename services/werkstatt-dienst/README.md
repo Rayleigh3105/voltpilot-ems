@@ -244,7 +244,7 @@ Wie [docs/k8s-readiness.md](../../docs/k8s-readiness.md):
 
 ```sh
 cd services/werkstatt-dienst
-go vet ./... && go test -race ./...     # Go 1.24; ohne Docker, ohne Netz
+go vet ./... && go test -race ./...     # Go laut go.mod; ohne Docker, ohne Netz
 test/bruecke-probe.sh                   # Brücke im Container: einrichten.sh, nftables, OpenSSH, echtes Programm
 test/dienst-container-probe.sh          # Dienst-Bild unter PodSecurity restricted; VP_PROBE_BILD=<bild:commit> prüft ein geschobenes Bild
 test/box-probe.sh                       # ganzer Lauf ab frischem OpenWrt: echtes OpenWrt, Brücke, Wartungsserver, Skripte
