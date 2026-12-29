@@ -28,6 +28,10 @@ Unabhängig vom releasegebundenen Testjob in **Build & Deploy** läuft nachts au
 Er beginnt um 21:00 UTC und läuft auf demselben Runner wie die Deploys: erst die kurzen Suiten, dann die api-Tests in acht nacheinander folgenden Teilen.
 Ein Deploy, der währenddessen angestoßen wird, wartet höchstens auf die kurzen Suiten (rund 35 min) oder auf den gerade laufenden api-Teil, nicht auf die ganze Nacht.
 
+Der **OTA-Prüfstand** (`.forgejo/workflows/edge-ota-soak.yaml`) hat einen eigenen Zeitplan um 20:15 UTC und fährt die [OTA-Fehlermatrix](../edge-app/test/ota-soak/README.md) gegen `main`.
+Er läuft auch, wenn der Nachtlauf abgeschaltet ist, und lässt sich von Hand starten.
+Ein roter Lauf hängt sein Log an die Issue „CI: automatische Fehlermeldungen" an.
+
 ## CI-Zugangsdaten
 
 | Secret | Zweck |

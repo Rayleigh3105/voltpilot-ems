@@ -1,0 +1,42 @@
+name: OTA-Prüfstand
+
+# Fährt die OTA-Fehlerinjektions-Matrix (edge-app/test/ota-soak) jeden Abend
+# gegen main. Er baut kein Release, pusht nichts und erreicht keine Box.
+#
+# Eigene Datei statt einer Zeile in nightly-tests.yaml: Forgejo schaltet
+# Workflows je Datei ab, und der Nachtlauf darf aus sein, ohne dass der
+# Prüfstand still mit ausfällt.
+#
+# Der Runner muss privilegierte Container starten können (wie für die
+# Container-Proben in werkstatt-dienst.yaml): der Prüfstand bringt seinen
+# eigenen Docker-Daemon mit.
+#
+# Secrets: FORGEJO_USERNAME/FORGEJO_PASSWORD, nur für den Schritt
+# "CI-Fehlerbericht".
+
+on:
+  schedule:
+    # 20:15 UTC: vor dem Nachtlauf (21:00 UTC), der den einzigen Runner bis zum
+    # Morgen belegt.
+    - cron: '15 20 * * *'
+  workflow_dispatch:
+
+jobs:
+  matrix:
+    name: OTA-Fehlerfälle
+    runs-on: ubuntu-latest-mo
+    timeout-minutes: 75
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+      # Schrittgrenze unter der Jobgrenze, damit auch ein hängender Lauf noch
+      # berichtet und seinen Container wegräumt (tools/ci/mit-zeitgrenze.sh).
+      - name: Fehlerfälle gegen den echten Updater
+        run: bash tools/ci/mit-zeitgrenze.sh 60 /tmp/ci-ota-soak.log bash edge-app/test/ota-soak/run.sh
+      - name: CI-Fehlerbericht
+        if: failure()
+        run: |
+          "$GITHUB_WORKSPACE/tools/ci/report-failure.sh" "OTA-Prüfstand" /tmp/ci-ota-soak.log
+        env:
+          FORGEJO_USERNAME: ${{ secrets.FORGEJO_USERNAME }}
+          FORGEJO_PASSWORD: ${{ secrets.FORGEJO_PASSWORD }}
