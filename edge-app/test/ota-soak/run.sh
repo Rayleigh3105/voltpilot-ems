@@ -75,8 +75,8 @@ prepare() {
 
   step "Registry + Stellvertreter-Images"
   write_compose
-  set_env VP_EDGE_CORE_IMAGE "alpine:3.20"
-  set_env VP_EDGE_NODERED_IMAGE "alpine:3.20"
+  set_env VP_EDGE_CORE_IMAGE "alpine:3.25"
+  set_env VP_EDGE_NODERED_IMAGE "alpine:3.25"
   docker compose -p "$PROJECT" --project-directory "$DEPLOY" \
     -f "${DEPLOY}/docker-compose.yml" up -d registry >/dev/null 2>&1
   local i=0
@@ -156,7 +156,7 @@ scenario_prune() {
   #    Rechner garantiert nichts Fremdes verschwindet.
   docker rm -f vp-soak-prune-probe >/dev/null 2>&1 || true
   docker build -q -t vp-soak-prune-probe:1 - >/dev/null <<'EOF'
-FROM alpine:3.20
+FROM alpine:3.25
 LABEL vp-soak-probe=1
 EOF
   docker create --name vp-soak-prune-probe vp-soak-prune-probe:1 >/dev/null
@@ -404,8 +404,8 @@ scenario_image_cleanup() {
   [ "$rollback" -eq 1 ] && ok "Rueckfall-Tag, gestoppter Halter und Archiv sind unangetastet"
 
   # 3. Es wurde nur in den EIGENEN Repositories geraeumt.
-  if docker image inspect alpine:3.20 >/dev/null 2>&1; then
-    ok "ein fremdes Abbild (alpine:3.20) wurde nicht angefasst"
+  if docker image inspect alpine:3.25 >/dev/null 2>&1; then
+    ok "ein fremdes Abbild (alpine:3.25) wurde nicht angefasst"
   else
     bad "es wurde ausserhalb der eigenen Repositories aufgeraeumt"
   fi

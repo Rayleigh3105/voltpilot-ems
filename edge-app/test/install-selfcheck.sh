@@ -39,8 +39,11 @@ echo "== install.sh self-check =="
 COMPOSE="$(bash "$INSTALL" --print-compose)"
 [ -n "$COMPOSE" ] || fail "--print-compose produced no output"
 
-grep_has()  { printf '%s\n' "$COMPOSE" | grep -qF -- "$1" || fail "generated compose is missing: $1"; }
-grep_none() { printf '%s\n' "$COMPOSE" | grep -qiF -- "$1" && fail "generated compose must NOT contain: $1"; return 0; }
+# Ohne Pipe: mit pipefail wird sonst aus einem Treffer ein Fehlschlag, wenn
+# grep -q vor dem Ende des Textes aufhoert zu lesen (SIGPIPE) - grep_none
+# uebersaehe damit eine verbotene Zeile.
+grep_has()  { grep -qF -- "$1" <<<"$COMPOSE" || fail "generated compose is missing: $1"; }
+grep_none() { grep -qiF -- "$1" <<<"$COMPOSE" && fail "generated compose must NOT contain: $1"; return 0; }
 
 grep_has '@voltpilot-edge-install'
 grep_has 'name: voltpilot-edge'
@@ -59,7 +62,7 @@ grep_none 'context:'
 grep_none 'edge-sim'
 # "sim" as a standalone token (the profile / service) must be absent; the
 # substring in "Simulator" comments does not appear (there are none).
-if printf '%s\n' "$COMPOSE" | grep -qiE '(^|[^a-z])sim([^a-z]|$)'; then
+if grep -qiE '(^|[^a-z])sim([^a-z]|$)' <<<"$COMPOSE"; then
   fail "generated compose references the simulator"
 fi
 # A device compose carries NO profile at all any more: the apply sidecar is a
@@ -67,7 +70,7 @@ fi
 # profile was one of the two gates that kept an installed box from updating
 # itself - and the ban on OTHER profiles (the simulator) is preserved by this
 # stricter form.
-if printf '%s\n' "$COMPOSE" | grep -qE '^[[:space:]]*profiles:'; then
+if grep -qE '^[[:space:]]*profiles:' <<<"$COMPOSE"; then
   fail "generated compose must carry NO profile - the updater is a normal service"
 fi
 # shellcheck disable=SC2016
@@ -265,7 +268,7 @@ if docker info >/dev/null 2>&1 && command -v python3 >/dev/null 2>&1; then
   sleep 1
 
   cat > "$tdir/Dockerfile" <<'EOF'
-FROM alpine:3.20
+FROM alpine:3.25
 RUN addgroup -S voltpilot && adduser -S -G voltpilot voltpilot \
     && mkdir -p /data && chown voltpilot:voltpilot /data
 USER voltpilot

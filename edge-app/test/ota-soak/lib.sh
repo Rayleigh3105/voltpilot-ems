@@ -106,7 +106,7 @@ build_components() {
   local dir="${WORK}/comp-${v}"
   rm -rf "$dir"; mkdir -p "$dir"
   cat > "${dir}/Dockerfile" <<EOF
-FROM alpine:3.20
+FROM alpine:3.25
 LABEL vp-soak=1
 RUN echo "${v}" > /vp-version
 CMD ["sh","-c","while :; do sleep 3600; done"]
@@ -306,7 +306,7 @@ assign() { # assign <release> <seq> <core-digest> <nodered-digest> [--urgent]
   cp "${OUT}/trust-set.json" "${OUT}/trust-set.json.sig" "${DATA}/ota/"
   python3 - "$rel" "$seq" "${OUT}/release.json" "${OUT}/release.json.sig" \
            "${DATA}/ota/target.json" <<'PY'
-import base64, json, sys
+import base64, datetime, json, sys
 rel, seq, mpath, spath, out = sys.argv[1:6]
 env = {
   "schema_version": "1.0", "type": "update_target",
@@ -314,6 +314,9 @@ env = {
   "site_id": "00000000-0000-0000-0000-000000000002",
   "device_id": "00000000-0000-0000-0000-000000000003",
   "release": rel, "release_seq": int(seq), "channel": "canary",
+  # Am Stempel haengt der Halt nach einer Ruecknahme (otaapply.FailedRelease):
+  # ohne ihn tauscht der Sidecar dasselbe Release sofort wieder.
+  "assigned_at": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
   "manifest_b64": base64.b64encode(open(mpath, "rb").read()).decode(),
   "signature_b64": base64.b64encode(open(spath, "rb").read()).decode(),
 }
@@ -420,7 +423,9 @@ assert_state() { # assert_state <state> [beschreibung]
 # der Datei (beide melden `rolled_back`, mit verschiedenen Gruenden). Das Log
 # ist der durable Beleg.
 assert_log_mentions() {
-  if dc logs --no-color updater 2>&1 | grep -qF -- "$1"; then
+  # Kein `grep -q`: es hoert beim ersten Treffer auf zu lesen, `dc logs` bekommt
+  # SIGPIPE und pipefail macht aus dem Treffer ein "nicht belegt".
+  if dc logs --no-color updater 2>&1 | grep -F -- "$1" >/dev/null; then
     ok "das Log belegt '${1}'"
   else
     bad "das Log belegt '${1}' nicht"

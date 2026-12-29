@@ -21,7 +21,7 @@
 #   industrie  ARMv7, GOARM=7 (WAGO PFC200) in busybox:1.34.1-glibc (das Bild
 #              von edge-industrie/test/install-probe.sh, in der Bauart dieses
 #              Rechners)
-#   docker     die Bauart dieses Rechners in alpine:3.20 (Basis von
+#   docker     die Bauart dieses Rechners in alpine:3.25 (Basis von
 #              edge-app/core/Dockerfile)
 #
 # Je Box-Art:
@@ -46,20 +46,20 @@
 # Wechselrichters. Den Node-RED-Zwilling der Docker-Box belegen
 # steuerplan-vectors.gen.js (erzeugt unter TZ=UTC) und deye-tou-budget.test.js.
 #
-# Braucht Go >= 1.24 und Docker (debian:bookworm-slim liefert qemu-user-static).
+# Braucht Go laut go.mod und Docker (debian:bookworm-slim liefert qemu-user-static).
 # Laufzeit etwa vier Minuten, meist der Bau.
 #
 #   edge-light/test/tageswechsel-probe.sh [light|industrie|docker]   (ohne Angabe: alle)
 # shellcheck source=edge-light/scripts/lib.sh
 source "$(dirname "$0")/../scripts/lib.sh"
 
-have_local_go || { echo "FEHLER: Go >= 1.24 fehlt (die Probe baut die Programme auf diesem Rechner)" >&2; exit 1; }
+have_local_go || { echo "FEHLER: Go $GO_FASSUNG fehlt (die Probe baut die Programme auf diesem Rechner)" >&2; exit 1; }
 command -v docker >/dev/null 2>&1 || { echo "FEHLER: Docker fehlt" >&2; exit 1; }
 
 ARTEN="${1:-light industrie docker}"
 OPENWRT_BILD="${VP_TW_OPENWRT_BILD:-openwrt/rootfs:x86-64-25.12.5}"
 BUSYBOX_BILD="${VP_TW_BUSYBOX_BILD:-busybox:1.34.1-glibc}"
-ALPINE_BILD="${VP_TW_ALPINE_BILD:-alpine:3.20}"
+ALPINE_BILD="${VP_TW_ALPINE_BILD:-alpine:3.25}"
 # Die Bilder laufen in der Bauart dieses Rechners; fremde Bauarten nur unter
 # qemu-user (ein Tag wie busybox:1.34.1-glibc kann lokal auf linux/arm/v7 stehen).
 PLATTFORM="linux/$(go env GOHOSTARCH)"
@@ -160,9 +160,11 @@ tageswechsel() {
   local zeile name text
   for zeile in "${ERWARTET[@]}"; do
     IFS='|' read -r paket name text <<<"$zeile"
-    if printf '%s\n' "${ausgabe[$paket]}" | grep -qF -- "--- PASS: $name "; then
+    # Ohne Pipe: mit pipefail wird sonst aus einem Treffer ein "lief nicht",
+    # wenn grep -q vor dem Ende der Ausgabe aufhoert zu lesen (SIGPIPE).
+    if grep -qF -- "--- PASS: $name " <<<"${ausgabe[$paket]}"; then
       ok "2 $text"
-    elif printf '%s\n' "${ausgabe[$paket]}" | grep -qF -- "--- FAIL: $name "; then
+    elif grep -qF -- "--- FAIL: $name " <<<"${ausgabe[$paket]}"; then
       falsch "2 $text: $name scheitert:"
       # Mit -test.v stehen die Meldungen eines Tests zwischen seiner RUN-Zeile
       # und der nächsten RUN- oder Ergebniszeile.
