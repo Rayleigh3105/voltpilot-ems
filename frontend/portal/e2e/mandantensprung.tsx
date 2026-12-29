@@ -2,6 +2,7 @@ import ReactDOM from 'react-dom/client';
 import App from '../src/App';
 import { keycloak } from '../src/auth';
 import { rechteSeed, SPRUNG_FALL } from '../src/test/rollenFixtures';
+import { umstellungNurBasis } from '../src/test/umstellungFixtures';
 import '../designsystem/tokens/fonts.css';
 import '../designsystem/tokens/colors.css';
 import '../designsystem/tokens/typography.css';
@@ -77,6 +78,7 @@ window.fetch = async (input, init) => {
   const gewaehlt = umschalterOffen ? MANDANTEN.find((m) => m.id === kopf) : undefined;
   if (pfad === '/api/v1/me') return json(200, gewaehlt ? amUmschalter(gewaehlt) : NUR_KONTO);
   if (pfad === '/api/v1/admin/tenants') return json(200, MANDANTEN);
+  if (pfad === '/api/v1/admin/modul-umstellung') return json(200, umstellungNurBasis(MANDANTEN));
   if (pfad === '/api/v1/admin/fleet') return json(200, FLOTTE);
   const teil = /^\/api\/v1\/admin\/tenants\/([^/]+)\/(users|sites)$/.exec(pfad);
   if (teil) return json(200, (teil[2] === 'users' ? BENUTZER : ANLAGEN)[teil[1]] ?? []);

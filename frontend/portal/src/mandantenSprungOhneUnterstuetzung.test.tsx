@@ -17,6 +17,7 @@ vi.mock('./auth', async (importOriginal) => ({
 }));
 
 import App from './App';
+import { umstellungNurBasis } from './test/umstellungFixtures';
 
 const mandant = (id: string, name: string) => ({ id, name, segment: 'CI', plan: 'mvp',
   betriebsart: null, betriebsartEffective: 'betreiber', createdAt: '2026-01-01T00:00:00Z' });
@@ -67,6 +68,7 @@ function server(input: RequestInfo | URL, init?: RequestInit): Promise<Response>
   const angenommen = umschalterOffen && gewaehlt;
   if (pfad === '/api/v1/me') return Promise.resolve(antwort(200, angenommen ? amUmschalter(gewaehlt) : NUR_KONTO));
   if (pfad === '/api/v1/admin/tenants') return Promise.resolve(antwort(200, [MIT_STANDORT, OHNE_STANDORT]));
+  if (pfad === '/api/v1/admin/modul-umstellung') return Promise.resolve(antwort(200, umstellungNurBasis([MIT_STANDORT, OHNE_STANDORT])));
   if (pfad.startsWith('/api/v1/admin/')) return Promise.resolve(antwort(200, []));
   // Kundenroute: ohne Kopf leer wie bisher; mit Kopf am offenen Umschalter die Daten des Mandanten, sonst 404.
   if (!kundenbereich) return Promise.resolve(antwort(200, []));
