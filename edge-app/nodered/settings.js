@@ -97,4 +97,9 @@ module.exports = {
     header: { title: "VoltPilot Edge - I/O-Flows (Service-Zugang)" },
     tours: false,
   },
+
+  // Unset, the Node-RED 5 editor asks on first open whether it may send usage
+  // data to the Node-RED project in return for update notices. Boxes get their
+  // Node-RED version from our image, so those notices would be of no use.
+  telemetry: { enabled: false },
 };

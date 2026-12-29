@@ -62,3 +62,10 @@ test("a real non-default password is hashed and accepted", (t) => {
   const settings = loadSettings({ VP_NODERED_PASSWORD: "ein-eigenes-passwort" });
   assert.match(settings.adminAuth.users[0].password, /^\$2[aby]\$/);
 });
+
+// Intent: the box's editor must not ask whether it may send usage data to the
+// Node-RED project. Node-RED 5 asks as long as nothing is set here.
+test("usage data for the Node-RED project is switched off, not left open", () => {
+  const settings = loadSettings({ VP_NODERED_PASSWORD_HASH: "$2a$08$unused" });
+  assert.strictEqual(settings.telemetry?.enabled, false);
+});
