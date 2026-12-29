@@ -7,12 +7,10 @@
 set -euo pipefail
 
 # --- Rahmen ---------------------------------------------------------------
-# Ein EIGENES Compose-Projekt, eigene hohe Ports, eigene Volumes: die Matrix
-# darf niemals einen echten Edge-Stack anfassen. Zusammen mit der Regel „immer
-# nur EIN Stapel gleichzeitig" (run.sh raeumt nach JEDEM Fall ab) bleibt der
-# Rechner benutzbar.
+# Alles ab hier laeuft im Wegwerf-Container mit eigenem Docker-Daemon
+# (container.sh): Namen, Ports und Images gehoeren allein der Matrix.
 PROJECT="vp-ota-soak"
-REG_PORT="${VP_SOAK_REG_PORT:-5999}"
+REG_PORT="5999"
 REG="127.0.0.1:${REG_PORT}"
 
 SOAK_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
@@ -24,7 +22,10 @@ DEPLOY="${WORK}/deploy"
 KEYS="${WORK}/keys"
 OUT="${WORK}/out"
 
-C_G=$'\033[32m'; C_R=$'\033[31m'; C_Y=$'\033[33m'; C_B=$'\033[36m'; C_0=$'\033[0m'
+C_G=""; C_R=""; C_Y=""; C_B=""; C_0=""
+if [ -t 1 ]; then
+  C_G=$'\033[32m'; C_R=$'\033[31m'; C_Y=$'\033[33m'; C_B=$'\033[36m'; C_0=$'\033[0m'
+fi
 say()  { printf '%s\n' "$*"; }
 step() { printf '\n%s>> %s%s\n' "$C_B" "$*" "$C_0"; }
 ok()   { printf '   %sPASS%s  %s\n' "$C_G" "$C_0" "$*"; }
@@ -40,7 +41,6 @@ dc() { docker compose -p "$PROJECT" --project-directory "$DEPLOY" -f "${DEPLOY}/
 require_docker() {
   command -v docker >/dev/null 2>&1 || { say "docker fehlt - die Matrix braucht ihn."; exit 2; }
   docker info >/dev/null 2>&1 || { say "der docker-Daemon antwortet nicht."; exit 2; }
-  docker compose version >/dev/null 2>&1 || { say "docker compose v2 fehlt."; exit 2; }
 }
 
 # check_disk warnt frueh: die Matrix zieht Images und legt Archive an.
@@ -61,10 +61,10 @@ check_disk() {
 # Image.
 ceremony() {
   mkdir -p "$KEYS" "$OUT"
-  "${OUT}/vp-ota" keygen --role root --id root-soak --out "$KEYS" >/dev/null
-  "${OUT}/vp-ota" keygen --role release --id rel-soak --out "$KEYS" >/dev/null
-  "${OUT}/vp-ota" trust-set --key "${KEYS}/rel-soak.pub" --out "${OUT}/trust-set.json" >/dev/null
-  "${OUT}/vp-ota" sign --domain trust-set --in "${OUT}/trust-set.json" \
+  vp-ota keygen --role root --id root-soak --out "$KEYS" >/dev/null
+  vp-ota keygen --role release --id rel-soak --out "$KEYS" >/dev/null
+  vp-ota trust-set --key "${KEYS}/rel-soak.pub" --out "${OUT}/trust-set.json" >/dev/null
+  vp-ota sign --domain trust-set --in "${OUT}/trust-set.json" \
     --key "${KEYS}/root-soak.key" --out "${OUT}/trust-set.json.sig" >/dev/null
 }
 
@@ -122,8 +122,7 @@ EOF
 # push_components legt die Stellvertreter (erneut) in die Registry.
 #
 # Noetig VOR JEDEM Fall: die Registry gehoert zum Wegwerf-Stapel und wird beim
-# Abraeumen mitsamt ihren Daten entfernt - genau so, wie der Rechner nach der
-# Matrix nichts von ihr behalten soll. Ein erneuter Push derselben lokalen
+# Abraeumen mitsamt ihren Daten entfernt. Ein erneuter Push derselben lokalen
 # Images ergibt DENSELBEN Digest, die einmal ermittelten Referenzen bleiben
 # also gueltig.
 push_components() {
@@ -148,11 +147,8 @@ restore_component() {
 }
 
 digest_of() { # digest_of <component> <version> -> repo@sha256:...
-  local ref="${REG}/soak/$1:$2" d
-  d="$(docker buildx imagetools inspect --format '{{.Manifest.Digest}}' "$ref" 2>/dev/null || true)"
-  if ! printf '%s' "$d" | grep -Eq '^sha256:[0-9a-f]{64}$'; then
-    d="sha256:$(docker buildx imagetools inspect --raw "$ref" | shasum -a 256 | cut -d' ' -f1)"
-  fi
+  local d
+  d="$(docker buildx imagetools inspect --format '{{.Manifest.Digest}}' "${REG}/soak/$1:$2")" || return 1
   printf '%s/soak/%s@%s' "$REG" "$1" "$d"
 }
 
@@ -272,8 +268,8 @@ SIGNAL_ARGS=""
 set_signal() { SIGNAL_ARGS="$*"; core_signal_now; }
 # shellcheck disable=SC2086  # bewusst ungequotet: leer = keine Argumente
 core_signal_now() {
-  # __frozen__ ist die Uhr-Sprung-Injektion: der Kern meldet sich ab jetzt
-  # NICHT mehr, und genau das muss den Tausch verhindern.
+  # __frozen__: der Kern meldet sich nicht mehr, sein letzter Zustand bleibt
+  # stehen (Fall clock_skew).
   [ "$SIGNAL_ARGS" = "__frozen__" ] && return 0
   core_signal $SIGNAL_ARGS
 }
@@ -286,20 +282,15 @@ settle() {
 
 # --- Das Release -----------------------------------------------------------
 
-assign() { # assign <release> <seq> <core-digest> <nodered-digest> [--urgent]
+assign() { # assign <release> <seq> <core-digest> <nodered-digest> [option fuer `vp-ota manifest` ...]
   local rel="$1" seq="$2"
   local cd="$3" nd="$4"
   shift 4
-  # KEIN Array fuer das optionale Flag: bash 3.2 (die Vorgabe auf macOS)
-  # bricht unter `set -u` beim Expandieren eines LEEREN Arrays ab.
-  local urgent=""
-  [ "${1:-}" = "--urgent" ] && urgent="--urgent"
-  # shellcheck disable=SC2086  # bewusst ungequotet: leer = kein Argument
-  "${OUT}/vp-ota" manifest --release "$rel" --seq "$seq" --commit 3bf8c038a1b2 \
+  vp-ota manifest --release "$rel" --seq "$seq" --commit 3bf8c038a1b2 \
     --artifact "core=${cd}" --artifact "nodered=${nd}" \
-    --state-schema 3 --key-id rel-soak $urgent \
+    --state-schema 3 --key-id rel-soak "$@" \
     --out "${OUT}/release.json" >/dev/null
-  "${OUT}/vp-ota" sign --domain release --in "${OUT}/release.json" \
+  vp-ota sign --domain release --in "${OUT}/release.json" \
     --key "${KEYS}/rel-soak.key" --out "${OUT}/release.json.sig" >/dev/null
 
   mkdir -p "${DATA}/ota"
@@ -473,37 +464,28 @@ stack_up() {
 }
 
 # keep_evidence sichert bei einem Fehlschlag den Protokollstand UND das Log des
-# Sidecars, BEVOR abgeraeumt wird. Ohne das ist ein Fehlschlag nicht
-# nachvollziehbar - und genau diese Nachvollziehbarkeit braucht der Betreiber,
-# wenn die Matrix spaeter auf echter Hardware laeuft.
-keep_evidence() {
-  local dest="${SOAK_DIR}/last-failure"
-  rm -rf "$dest"; mkdir -p "$dest"
+# Sidecars, BEVOR abgeraeumt wird. Beides steht zusaetzlich in der Ausgabe: aus
+# einem CI-Lauf kommt nur sie heraus.
+keep_evidence() { # keep_evidence <fall>
+  local dest="${SOAK_DIR}/last-failure/$1"
+  mkdir -p "$dest"
   cp -R "${DATA}/ota" "$dest/" 2>/dev/null || true
   dc logs --no-color --tail 200 updater > "${dest}/updater.log" 2>&1 || true
   cp "${DEPLOY}/.env" "${dest}/env" 2>/dev/null || true
-  warn "Belege des Fehlschlags liegen unter ${dest}"
+  note "Zustand des Updaters:"
+  cat "${DATA}/ota/updater-state.json" 2>/dev/null || true
+  note "Letzte Zeilen seines Logs:"
+  tail -n 40 "${dest}/updater.log"
 }
 
-# stack_down raeumt ALLES ab: Container, Netz, Volumes, Arbeitsdateien.
-# Wird nach JEDEM Fall aufgerufen - „immer nur EIN Stapel gleichzeitig".
+# stack_down raeumt den Stapel ab: Container, Netz, Volumes, Zustand. Wird nach
+# JEDEM Fall aufgerufen - „immer nur EIN Stapel gleichzeitig". Images bleiben,
+# der naechste Fall braucht sie; am Ende geht der ganze Daemon weg.
 stack_down() {
   SIGNAL_ARGS=""
-  docker compose -p "$PROJECT" --project-directory "$DEPLOY" \
-    -f "${DEPLOY}/docker-compose.yml" down -v --remove-orphans >/dev/null 2>&1 || true
-  docker rm -f "$(docker ps -aq --filter "name=vp-edge-lkg-" 2>/dev/null)" >/dev/null 2>&1 || true
+  dc down -v -t 1 --remove-orphans >/dev/null 2>&1 || true
+  # Die gestoppten Rueckfall-Halter gehoeren zu keinem Compose-Projekt.
+  docker ps -aq --filter "name=vp-edge-lkg-" | xargs -r docker rm -f >/dev/null
   rm -rf "$DATA"
   rm -f "${DEPLOY}/.env"
-}
-
-# purge_all raeumt am Ende auch die Images der Matrix weg (nur die EIGENEN -
-# ein `docker system prune -a` auf einem fremden Rechner waere unverzeihlich).
-purge_all() {
-  stack_down
-  docker rm -f "$(docker ps -aq --filter "label=vp-soak=1" 2>/dev/null)" >/dev/null 2>&1 || true
-  docker images --format '{{.Repository}}:{{.Tag}}' 2>/dev/null \
-    | grep -E "^(${REG}/soak/|${PROJECT}-updater)" \
-    | xargs -r docker rmi -f >/dev/null 2>&1 || true
-  docker images -q --filter "label=vp-soak=1" 2>/dev/null | xargs -r docker rmi -f >/dev/null 2>&1 || true
-  rm -rf "$WORK"
 }

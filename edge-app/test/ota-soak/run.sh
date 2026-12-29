@@ -14,13 +14,10 @@
 #   **entweder der alte Stapel laeuft, oder der neue ist bestaetigt -
 #     nie eine tote Box.**
 #
-# SICHERHEIT DES RECHNERS, an dem das laeuft:
-#   * eigenes Compose-Projekt (vp-ota-soak), eigene hohe Ports, eigene Volumes;
-#   * immer nur EIN Stapel gleichzeitig - nach JEDEM Fall wird abgeraeumt;
-#   * es wird NIE ein `docker system prune` ausgefuehrt. Der prune-Fall raeumt
-#     ausschliesslich die EIGENEN Images weg (das ist genau das, was prune -a
-#     mit ihnen taete) und beweist die Ueberlebensregel zusaetzlich mit einem
-#     LABEL-GEFILTERTEN echten `docker image prune -a`.
+# SICHERHEIT DES RECHNERS, an dem das laeuft: die Matrix faehrt in einem
+# Wegwerf-Container mit eigenem Docker-Daemon (container.sh). Der Rechner muss
+# nur diesen einen Container starten koennen (`--privileged`); seine eigenen
+# Container, Images und Ports bleiben unberuehrt.
 #
 # Die Ausfuehrung auf echter Hardware (Pilsting) ist AUSDRUECKLICH nicht Teil
 # dieses Skripts - Betreiber-Ablauf: docs/ota-autonomie.md.
@@ -28,6 +25,8 @@ set -euo pipefail
 cd "$(dirname "$0")"
 # shellcheck source=lib.sh
 . ./lib.sh
+# shellcheck source=container.sh
+[ -n "${VP_SOAK_INNEN:-}" ] || . ./container.sh
 
 SCENARIOS=(happy selftest_fail prune registry_outage wedged_pull
            mid_flip_reboot clock_skew broker_outage disk_full image_cleanup)
@@ -38,7 +37,7 @@ OTA-Fehlerinjektions-Matrix (Stufe 3)
 
   ./run.sh [fall ...]      alle bzw. die genannten Faelle
   ./run.sh --list          die Liste der Faelle
-  ./run.sh --keep          nach dem Lauf nicht aufraeumen (Diagnose)
+  ./run.sh --keep [fall]   den Stapel des letzten Falls stehen lassen (Diagnose)
 
 Faelle: ${SCENARIOS[*]}
 EOF
@@ -51,21 +50,24 @@ for a in "$@"; do
     --list) printf '%s\n' "${SCENARIOS[@]}"; exit 0 ;;
     --keep) KEEP=1 ;;
     -h|--help) usage; exit 0 ;;
-    *) WANTED+=("$a") ;;
+    *)
+      case " ${SCENARIOS[*]} " in
+        *" $a "*) WANTED+=("$a") ;;
+        *) say "Unbekannter Fall: $a"; exit 2 ;;
+      esac ;;
   esac
 done
+[ -n "${VP_SOAK_INNEN:-}" ] || im_container_fahren "$@"
 [ ${#WANTED[@]} -eq 0 ] && WANTED=("${SCENARIOS[@]}")
 
 # =========================================================================
 # Vorbereitung - EINMAL fuer den ganzen Lauf.
 # =========================================================================
 prepare() {
-  require_docker
   check_disk
   rm -rf "$WORK"; mkdir -p "$WORK" "$OUT" "$DEPLOY" "$DATA"
 
-  step "Werkzeug + Wegwerf-Signaturkette"
-  ( cd "$CORE_DIR" && go build -o "${OUT}/vp-ota" ./cmd/vp-ota )
+  step "Wegwerf-Signaturkette"
   ceremony
   note "Wurzel + Release-Schluessel + root-signiertes Trust-Set erzeugt (Wegwerf)."
 
@@ -152,8 +154,8 @@ scenario_prune() {
   assign edge-2026.08.0 12 "$CORE_V2" "$NR_V2"
   wait_for_pending self_test 90 || { bad "die Selbsttest-Phase wurde nicht erreicht"; assert_alive; return; }
 
-  # 1. Die Ueberlebensregel real belegen - LABEL-gefiltert, damit auf diesem
-  #    Rechner garantiert nichts Fremdes verschwindet.
+  # 1. Die Ueberlebensregel real belegen - LABEL-gefiltert, sonst verschwaenden
+  #    auch Images, die die uebrigen Faelle brauchen.
   docker rm -f vp-soak-prune-probe >/dev/null 2>&1 || true
   docker build -q -t vp-soak-prune-probe:1 - >/dev/null <<'EOF'
 FROM alpine:3.25
@@ -273,13 +275,18 @@ scenario_mid_flip_reboot() {
   SOAK_RUNNING_VERSION=""
 }
 
-# Uhr-Sprung: `valid_until` ist ADVISORY und darf nie ablehnen; ein alter
-# Kern-Zustand dagegen MUSS den Tausch verhindern.
+# Uhr-Sprung: weder ein uralter Kern-Zustand noch ein abgelaufenes
+# `valid_until` haelt einen Tausch auf.
+#
+# Der Zustand des Geraets ist seit dem 26.08.2026 kein Tor mehr
+# (otaapply/decide.go), auch nicht das Schweigen des Kerns; `valid_until` ist
+# ADVISORY. Vor einem kaputten Stand schuetzen Selbsttest und Ruecknahme
+# (`selftest_fail`).
 scenario_clock_skew() {
   start_on_v1
-  assign edge-2026.08.0 12 "$CORE_V2" "$NR_V2"
-  # a) Der Kern-Zustand ist uralt (die Uhr sprang nach vorn): Blindflug
-  #    verhindern. Der Zustand wird ab jetzt NICHT mehr aufgefrischt.
+  # a) Der Kern-Zustand ist uralt und wird nicht mehr aufgefrischt, also bleibt
+  #    auch der durable Bericht aus. Er liegt so da, BEVOR die Zuweisung kommt:
+  #    sonst entschiede der Updater noch am frischen Stempel.
   SIGNAL_ARGS="__frozen__"
   python3 - "${DATA}/ota/core-signal.json" <<'PY'
 import json, sys
@@ -288,44 +295,26 @@ d = json.load(open(p))
 d["updated_at"] = "2020-01-01T00:00:00.000000000Z"
 json.dump(d, open(p, "w"))
 PY
-  wait_for_state deferred 60 || true
-  assert_state deferred "bei uraltem Kern-Zustand"
-  assert_reason_mentions "meldet seinen Zustand nicht"
-  if [ -f "${DATA}/ota/pending-confirm.json" ]; then
-    bad "im Blindflug darf kein Vorgang entstehen"
-  else
-    ok "kein Vorgang im Blindflug"
-  fi
-  assert_alive v1
-
-  # b) Zeitstempel wieder frisch, dafuer ein laengst abgelaufenes
-  #    `valid_until`: es ist ADVISORY, der Tausch muss trotzdem laufen.
+  assign edge-2026.08.0 12 "$CORE_V2" "$NR_V2"
+  wait_for_pending self_test 90 || { bad "ein uralter Kern-Zustand hat den Tausch VERHINDERT ($(updater_state): $(updater_reason))"; assert_alive; return; }
+  ok "ein uralter Kern-Zustand haelt den Tausch nicht auf"
+  # Ab hier meldet sich der NEUE Kern, mit seiner Fassung und richtiger Uhr.
+  SOAK_RUNNING_VERSION="edge-2026.08.0"
   set_signal
-  "${OUT}/vp-ota" manifest --release edge-2026.08.1 --seq 13 --commit 3bf8c038a1b2 \
-    --artifact "core=${CORE_V2}" --artifact "nodered=${NR_V2}" \
-    --state-schema 3 --key-id rel-soak --valid-until 2021-01-01T00:00:00Z \
-    --out "${OUT}/release.json" >/dev/null
-  "${OUT}/vp-ota" sign --domain release --in "${OUT}/release.json" \
-    --key "${KEYS}/rel-soak.key" --out "${OUT}/release.json.sig" >/dev/null
-  python3 - edge-2026.08.1 13 "${OUT}/release.json" "${OUT}/release.json.sig" \
-           "${DATA}/ota/target.json" <<'PY'
-import base64, json, os, sys
-rel, seq, mpath, spath, out = sys.argv[1:6]
-env = {"schema_version": "1.0", "type": "update_target",
-  "tenant_id": "00000000-0000-0000-0000-000000000001",
-  "site_id": "00000000-0000-0000-0000-000000000002",
-  "device_id": "00000000-0000-0000-0000-000000000003",
-  "release": rel, "release_seq": int(seq), "channel": "canary",
-  "manifest_b64": base64.b64encode(open(mpath, "rb").read()).decode(),
-  "signature_b64": base64.b64encode(open(spath, "rb").read()).decode()}
-open(out + ".tmp", "w").write(json.dumps(env)); os.replace(out + ".tmp", out)
-PY
+  core_selftest true
+  wait_for_state succeeded 90 || bad "nicht bestaetigt ($(updater_state): $(updater_reason))"
+  assert_alive v2
+
+  # b) Ein laengst abgelaufenes `valid_until`. Das Release traegt die
+  #    v1-Images: so wird wirklich getauscht, und es bleibt bei zwei Staenden,
+  #    der Updater raeumt also nichts weg, was der naechste Fall braucht.
+  assign edge-2026.08.1 13 "$CORE_V1" "$NR_V1" --valid-until 2021-01-01T00:00:00Z
   wait_for_pending self_test 120 || { bad "ein abgelaufenes valid_until hat den Tausch VERHINDERT - es ist advisory"; assert_alive; return; }
   ok "abgelaufenes valid_until ist advisory und hat nicht abgelehnt"
   SOAK_RUNNING_VERSION="edge-2026.08.1"
   core_selftest true
   wait_for_state succeeded 90 || bad "nicht bestaetigt ($(updater_state))"
-  assert_alive v2
+  assert_alive v1
   SOAK_RUNNING_VERSION=""
 }
 
@@ -434,16 +423,16 @@ scenario_disk_full() {
 prepare
 
 FAILED=()
-for name in "${WANTED[@]}"; do
-  if ! declare -F "scenario_${name}" >/dev/null; then
-    say "Unbekannter Fall: ${name}"; exit 2
-  fi
+for i in "${!WANTED[@]}"; do
+  name="${WANTED[$i]}"
   step "Fall: ${name}"
   SCENARIO_FAILED=0
+  SOAK_RUNNING_VERSION=""
   "scenario_${name}" || SCENARIO_FAILED=1
-  [ "$SCENARIO_FAILED" -eq 0 ] || keep_evidence
+  [ "$SCENARIO_FAILED" -eq 0 ] || keep_evidence "$name"
   # IMMER abraeumen - auch nach einem Fehlschlag. Nie zwei Stapel gleichzeitig.
-  stack_down
+  # Nur --keep laesst den letzten stehen.
+  if [ "$KEEP" -eq 0 ] || [ "$((i + 1))" -lt "${#WANTED[@]}" ]; then stack_down; fi
   if [ "$SCENARIO_FAILED" -eq 0 ]; then
     printf '   %s== %s bestanden ==%s\n' "$C_G" "$name" "$C_0"
   else
@@ -451,14 +440,6 @@ for name in "${WANTED[@]}"; do
     FAILED+=("$name")
   fi
 done
-
-if [ "$KEEP" -eq 0 ]; then
-  step "Aufraeumen"
-  purge_all
-  note "Container, Images und Arbeitsdateien der Matrix entfernt."
-else
-  warn "--keep: der Arbeitsstand bleibt unter ${WORK}"
-fi
 
 printf '\n'
 if [ ${#FAILED[@]} -eq 0 ]; then
