@@ -6,6 +6,7 @@ package otaupdater
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"path/filepath"
 	"strconv"
@@ -120,10 +121,39 @@ func (d *docker) holdImage(ctx context.Context, name, image string) error {
 // Fehler, denn ein Rueckfall muss ohne Registry funktionieren (die Registry
 // kann genau der Grund sein, aus dem gerade etwas schiefgeht).
 func (d *docker) composeUp(ctx context.Context, service string) error {
+	leftover := d.removeHalfCreated(ctx, service)
 	args := append(append([]string{}, d.composeArgs...),
 		"up", "-d", "--pull", "never", "--no-deps", service)
-	_, err := d.run.Run(ctx, "docker", args...)
-	return err
+	if _, err := d.run.Run(ctx, "docker", args...); err != nil {
+		return errors.Join(err, leftover)
+	}
+	return nil
+}
+
+// removeHalfCreated raeumt weg, was ein abgebrochener Tausch von `service`
+// hinterlaesst: den neuen Container, angelegt, aber nie gestartet.
+//
+// compose legt ihn an, BEVOR es den alten stoppt, und kommt mit dem Rest nicht
+// zurecht (gemessen, auch in ota-soak `mid_flip_reboot`): 5.8 entfernt den
+// LAUFENDEN Container, startet den neuen nicht und meldet Erfolg; 2.27 bricht
+// das naechste `up` je nach Zeitpunkt ab. Beides kann die Box ohne den Dienst
+// lassen.
+//
+// `rm` ohne -f: ein Container, der inzwischen laeuft, bleibt stehen. Der
+// Rueckfall-Halter ist nicht betroffen, er gehoert zu keinem compose-Dienst.
+func (d *docker) removeHalfCreated(ctx context.Context, service string) error {
+	args := append(append([]string{}, d.composeArgs...),
+		"ps", "-a", "--status", "created", "-q", service)
+	out, err := d.run.Run(ctx, "docker", args...)
+	if err != nil {
+		return err
+	}
+	for _, id := range strings.Fields(out) {
+		if _, err := d.run.Run(ctx, "docker", "rm", id); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // containerID liefert die Container-Kennung eines Dienstes ("" = keiner).

@@ -61,7 +61,10 @@ type fakeDocker struct {
 	clock          int
 	containerClock int
 	containers     map[string]*fakeContainer
-	tars           map[string]bool
+	// halfCreated: Dienst -> Kennung des Containers, den ein abgebrochenes `up`
+	// angelegt, aber nie gestartet hat.
+	halfCreated map[string]string
+	tars        map[string]bool
 	// envPath ist die .env, die der Motor pinnt (der Stellvertreter liest sie,
 	// damit ein `up -d` dasselbe Image nimmt, das compose naehme).
 	envPath string
@@ -75,7 +78,7 @@ func newFakeDocker(t *testing.T) *fakeDocker {
 	f := &fakeDocker{
 		t: t, images: map[string]bool{}, digests: map[string]string{},
 		ids: map[string]string{}, created: map[string]int{}, holders: map[string]string{},
-		containers: map[string]*fakeContainer{}, tars: map[string]bool{},
+		containers: map[string]*fakeContainer{}, halfCreated: map[string]string{}, tars: map[string]bool{},
 		failOn: map[string]string{}, pulledWrongDigest: map[string]bool{},
 	}
 	// Der laufende Stand vor dem Update.
@@ -194,6 +197,11 @@ func (f *fakeDocker) Run(_ context.Context, name string, args ...string) (string
 
 	case args[0] == "rm":
 		delete(f.holders, args[len(args)-1])
+		for svc, id := range f.halfCreated {
+			if id == args[len(args)-1] {
+				delete(f.halfCreated, svc)
+			}
+		}
 		return "", nil
 
 	case args[0] == "create":
@@ -344,6 +352,9 @@ func (f *fakeDocker) compose(args []string) (string, error) {
 	switch rest[0] {
 	case "ps":
 		svc := rest[len(rest)-1]
+		if strings.Contains(strings.Join(rest, " "), "--status created") {
+			return f.halfCreated[svc], nil
+		}
 		c, ok := f.containers[svc]
 		if !ok {
 			return "", nil
@@ -351,6 +362,12 @@ func (f *fakeDocker) compose(args []string) (string, error) {
 		return c.id + "\n", nil
 	case "up":
 		svc := rest[len(rest)-1]
+		if f.halfCreated[svc] != "" {
+			// So gemessen mit compose 5.8.1: der laufende Container ist weg, der
+			// angelegte startet nicht, und der Aufruf meldet Erfolg.
+			delete(f.containers, svc)
+			return "", nil
+		}
 		// `up -d` ist Stoppen-dann-Starten: der Container wird NEU angelegt,
 		// sein Neustart-Zaehler beginnt bei 0 (deshalb ist der absolute Wert
 		// des neuen Containers die Zahl der Neustarts SEIT dem Tausch).
@@ -969,6 +986,35 @@ func TestARestartMidSwapResumesTheRunInsteadOfStartingOver(t *testing.T) {
 	}
 	if r.fd.ran("pull") != 2 {
 		t.Fatalf("es darf kein zweiter Vorgang beginnen: %v", r.fd.log)
+	}
+}
+
+// Bricht der Sidecar ab, waehrend compose den alten Kern stoppt, liegt der neue
+// Container angelegt, aber nie gestartet da. Der fortgesetzte Vorgang muss den
+// neuen Stand trotzdem in Betrieb nehmen (ota-soak, Fall `mid_flip_reboot`).
+func TestAHalfCreatedContainerDoesNotLeaveTheBoxWithoutTheService(t *testing.T) {
+	r := newRig(t)
+	r.assign(nil)
+	r.tick()
+	target := r.pending().Target["core"]
+	r.now = r.now.Add(3 * time.Second)
+	r.signalCore(func(s *otaapply.CoreSignal) {
+		s.AckToken = r.pending().Token
+		s.ApplyingAckedAt = r.now.Format(otaapply.TimeFormat)
+	})
+	r.fd.halfCreated["core"] = "halb-core"
+
+	// Die Uhr des Pruefstands steht: ohne laufenden Kern endet das Warten nur
+	// ueber den Kontext.
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	if err := r.e.Tick(ctx); err != nil {
+		t.Fatal(err)
+	}
+
+	c := r.fd.containers["core"]
+	if c == nil || !c.running || c.imageRef != target {
+		t.Fatalf("der Kern laeuft nicht auf dem neuen Stand: %+v\n%v", c, r.fd.log)
 	}
 }
 

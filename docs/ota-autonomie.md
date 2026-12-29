@@ -64,6 +64,7 @@ curl -fsS http://127.0.0.1:8484/api/ota/target
 ## Wiederaufnahme und Rückfall
 
 Der Updater schreibt einen dauerhaften Fortschrittszustand vor dem Tausch. Neustarts müssen denselben Vorgang fortsetzen. Images werden vor dem Stoppen geladen; Rückfallbelege umfassen lokale Images/Container und Datensicherung. Eine Rücknahme darf nicht von erreichbarer Registry abhängen.
+Vor jedem `up` entfernt der Updater einen Container, den ein abgebrochener Tausch angelegt, aber nie gestartet hat: sonst entfernt Compose 5.8 den laufenden Container, ohne den neuen zu starten, und Compose 2.27 bricht je nach Zeitpunkt ab.
 
 Die Prüfung des neuen Stands wartet auf die nötigen Komponententausche und vergleicht die tatsächlichen Build-Stempel. Der Anti-Rollback-Boden darf die bereits bestätigte, unveränderte Zuweisung nicht erneut blockieren.
 
