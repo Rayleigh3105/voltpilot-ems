@@ -37,6 +37,9 @@ type Bus interface {
 // MQTTBus is Bus over the core's embedded broker (VP_LOCAL_MQTT_ADDR).
 type MQTTBus struct {
 	c pahomqtt.Client
+	// bestaetigung bounds the wait for the broker's answer to one subscribe or
+	// publish.
+	bestaetigung time.Duration
 
 	mu   sync.Mutex
 	subs map[string]func(topic string, payload []byte)
@@ -49,7 +52,7 @@ func DialMQTT(addr, clientID string) (*MQTTBus, error) {
 	if strings.HasPrefix(addr, ":") {
 		addr = "127.0.0.1" + addr
 	}
-	b := &MQTTBus{subs: map[string]func(string, []byte){}}
+	b := &MQTTBus{bestaetigung: 5 * time.Second, subs: map[string]func(string, []byte){}}
 	opts := pahomqtt.NewClientOptions().
 		AddBroker("tcp://" + addr).
 		SetClientID(clientID).
@@ -95,7 +98,7 @@ func (b *MQTTBus) subscribeNow(c pahomqtt.Client, topic string, fn func(string, 
 	tok := c.Subscribe(topic, 1, func(_ pahomqtt.Client, m pahomqtt.Message) {
 		fn(m.Topic(), m.Payload())
 	})
-	if !tok.WaitTimeout(5 * time.Second) {
+	if !tok.WaitTimeout(b.bestaetigung) {
 		return fmt.Errorf("lokaler Bus: Abonnement %s unbestaetigt", topic)
 	}
 	return tok.Error()
@@ -116,7 +119,7 @@ func (b *MQTTBus) Subscribe(topic string, fn func(topic string, payload []byte))
 // Publish implements Bus.
 func (b *MQTTBus) Publish(topic string, payload []byte, retain bool) error {
 	tok := b.c.Publish(topic, 1, retain, payload)
-	if !tok.WaitTimeout(5 * time.Second) {
+	if !tok.WaitTimeout(b.bestaetigung) {
 		return fmt.Errorf("lokaler Bus: Zeitueberschreitung beim Senden auf %s", topic)
 	}
 	return tok.Error()

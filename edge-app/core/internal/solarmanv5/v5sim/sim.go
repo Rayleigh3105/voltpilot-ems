@@ -15,7 +15,9 @@ import (
 	"log/slog"
 	"net"
 	"sync"
+	"time"
 
+	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/simnetz"
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/solarmanv5"
 )
 
@@ -28,7 +30,8 @@ type Sim struct {
 	regs      map[uint16]uint16
 	silent    bool            // swallow requests (no reply) - the no_answer case
 	refuse    map[uint16]byte // start register -> Modbus exception code
-	busy      bool            // a client is connected
+	busy      bool            // a client is being served
+	delay     time.Duration   // the logger's time per answer
 	requests  int             // requests answered or swallowed
 	extraConn int             // connections refused because one was open
 	writes    []Write         // write frames received (fn 0x06 / 0x10)
@@ -42,9 +45,18 @@ func Start(addr string, serial uint32) (*Sim, error) {
 	if err != nil {
 		return nil, err
 	}
+	return StartOn(ln, serial), nil
+}
+
+// StartOn serves on ln, e.g. a network in memory (simnetz.Speicher).
+func StartOn(ln net.Listener, serial uint32) *Sim {
 	s := &Sim{ln: ln, serial: serial, regs: map[uint16]uint16{}, refuse: map[uint16]byte{}}
-	go s.serve()
-	return s, nil
+	go simnetz.EinClient(ln, s.client, func() {
+		s.mu.Lock()
+		s.extraConn++
+		s.mu.Unlock()
+	})
+	return s
 }
 
 // Addr is the listening address.
@@ -97,31 +109,30 @@ func (s *Sim) RefusedConnections() int {
 	return s.extraConn
 }
 
-func (s *Sim) serve() {
-	for {
-		c, err := s.ln.Accept()
-		if err != nil {
-			return
-		}
-		s.mu.Lock()
-		if s.busy {
-			s.extraConn++
-			s.mu.Unlock()
-			_ = c.Close()
-			continue
-		}
-		s.busy = true
-		s.mu.Unlock()
-		go func() {
-			defer func() {
-				_ = c.Close()
-				s.mu.Lock()
-				s.busy = false
-				s.mu.Unlock()
-			}()
-			s.handle(c)
-		}()
-	}
+// Busy reports whether a client is being served right now.
+func (s *Sim) Busy() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.busy
+}
+
+// SetDelay sets the time the logger takes for each answer.
+func (s *Sim) SetDelay(d time.Duration) {
+	s.mu.Lock()
+	s.delay = d
+	s.mu.Unlock()
+}
+
+func (s *Sim) setBusy(on bool) {
+	s.mu.Lock()
+	s.busy = on
+	s.mu.Unlock()
+}
+
+func (s *Sim) client(c net.Conn) {
+	s.setBusy(true)
+	defer s.setBusy(false)
+	s.handle(c)
 }
 
 func (s *Sim) handle(c net.Conn) {
@@ -148,6 +159,10 @@ func (s *Sim) handle(c net.Conn) {
 				continue
 			}
 			if reply != nil {
+				s.mu.Lock()
+				delay := s.delay
+				s.mu.Unlock()
+				time.Sleep(delay)
 				if _, werr := c.Write(reply); werr != nil {
 					return
 				}

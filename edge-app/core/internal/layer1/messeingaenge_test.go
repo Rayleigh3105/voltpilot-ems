@@ -7,11 +7,13 @@ import (
 	"net"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/localbus"
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/measurements"
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/messwerte"
+	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/simnetz"
 )
 
 // Messeingänge (MPP-Tracker): Spannung, Strom und Leistung je Eingang kommen über den Messweg der
@@ -21,10 +23,8 @@ import (
 
 // gelesen sind die Messwerte, die bis jetzt auf dem Bus stehen, je Punktschlüssel.
 func (l *busLog) gelesen() map[string]map[string]any {
-	l.mu.Lock()
-	defer l.mu.Unlock()
 	got := map[string]map[string]any{}
-	for _, raw := range l.msgs[measurements.LocalSamplesTopic] {
+	for _, raw := range l.alle(measurements.LocalSamplesTopic) {
 		var b batch
 		_ = json.Unmarshal(raw, &b)
 		for _, s := range b.Samples {
@@ -32,18 +32,6 @@ func (l *busLog) gelesen() map[string]map[string]any {
 		}
 	}
 	return got
-}
-
-// proben sammelt die Messwerte je Punktschlüssel, bis `n` verschiedene da sind oder die Frist abläuft.
-func (l *busLog) proben(n int, frist time.Duration) map[string]map[string]any {
-	deadline := time.Now().Add(frist)
-	for {
-		got := l.gelesen()
-		if len(got) >= n || !time.Now().Before(deadline) {
-			return got
-		}
-		time.Sleep(20 * time.Millisecond)
-	}
 }
 
 // ohneFrist verbindet ohne Zeitgrenze. Die Frist des Messwegs (3 s je Anfrage) erkennt ein stummes
@@ -61,6 +49,26 @@ func (ohneFrist) DialContext(_ context.Context, network, addr string) (net.Conn,
 type fristlos struct{ net.Conn }
 
 func (fristlos) SetDeadline(time.Time) error { return nil }
+
+// lesedurchgang bewertet den Messplan für die Auswahl und stößt genau einen Lesedurchgang selbst an.
+// Danach steht auf dem Bus, was gemeldet wurde, wie langsam der Rechner auch ist: Kein Takt, keine
+// Frist und keine zweite Abfrage neben dem Messweg.
+func lesedurchgang(t *testing.T, o Options, auswahl map[string]any, messplan []byte) *busLog {
+	t.Helper()
+	l := newBusLog()
+	o.LaneWait, o.Dialer = time.Hour, ohneFrist{}
+	rt := New(l, o)
+	rt.mw.http.Timeout = 0
+	// Stehende Uhr für das Anfragebudget: Sonst zählt eine langsame Antwort als belegte Buszeit, und
+	// der nächste Block wird gar nicht erst gefragt.
+	rt.mw.lz = messwerte.NeueLaufzeit(messwerteIO{rt}, nil, func() int64 { return 0 })
+	raw, _ := json.Marshal(auswahl)
+	rt.onInverterConfig(localbus.TopicInverterConfig, raw)
+	rt.onMessplan(measurements.LocalConfigTopic, messplan)
+	rt.messwerteAnwenden(t.Context())
+	rt.mw.lz.Tick(t.Context())
+	return l
+}
 
 func nahe(a any, want float64) bool {
 	f, ok := a.(float64)
@@ -81,62 +89,70 @@ func huaweiStrings() map[uint16]uint16 {
 	return m
 }
 
-// Der Messweg wartet nach dem Verbinden wie der Telemetrie-Takt: der Dongle bleibt in den ersten
-// 0,3 s taub (Feld, 25.11.2026). Ohne die Wartezeit käme kein Wert an.
+// Der Messweg wartet nach dem Verbinden wie der Telemetrie-Takt: Der Dongle antwortet erst ab 0,7 s
+// verlässlich (Messbericht 2026-11, Wartezeit nach dem Verbinden). Beide laufen hier mit den Vorgaben
+// der Box, auf der Uhr von synctest und einem Netz im Speicher: Wartezeit, Takt und taube Zeit sind
+// auf jedem Rechner gleich lang.
 func TestHuaweiStringsReachTheMeasurementPathAfterTheConnectPause(t *testing.T) {
-	sim := startHuaweiSim(t, huaweiStrings())
-	sim.deaf = 300 * time.Millisecond
-	r := newRig(t, Options{Poll: time.Hour, FirstPoll: time.Hour, HuaweiConnectPause: 400 * time.Millisecond,
-		ConnectTimeout: 400 * time.Millisecond, ReadTimeout: 300 * time.Millisecond})
-	l := r.listen(measurements.LocalStatusTopic, measurements.LocalSamplesTopic)
-	r.selectHuawei(sim, nil)
-	r.messplan(7,
-		map[string]any{"point_key": "huawei_sun2000_luna.pv-string-count", "cadence_s": 3600},
-		map[string]any{"point_key": "huawei_sun2000_luna.mppt-count", "cadence_s": 3600},
-		map[string]any{"point_key": "huawei_sun2000_luna.pv1-voltage", "cadence_s": 60},
-		map[string]any{"point_key": "huawei_sun2000_luna.pv1-current", "cadence_s": 60},
-		map[string]any{"point_key": "huawei_sun2000_luna.pv3-voltage", "cadence_s": 60},
-		map[string]any{"point_key": "huawei_sun2000_luna.pv4-voltage", "cadence_s": 60},
-	)
-	got := l.proben(6, 5*time.Second)
-	if n := sim.unheard.Load(); n != 0 {
-		t.Fatalf("%d Anfragen in der tauben Zeit des Dongles", n)
+	lies := func(t *testing.T, o Options) (*huaweiSim, *busLog) {
+		netz := simnetz.NeuerSpeicher()
+		sim := startHuaweiSimOn(netz, huaweiStrings())
+		sim.deaf = 700 * time.Millisecond
+		rt, l := runImSpeicher(t, netz, o)
+		raw, _ := json.Marshal(huaweiSel("127.0.0.1", 502, nil))
+		rt.onInverterConfig(localbus.TopicInverterConfig, raw)
+		rt.onMessplan(measurements.LocalConfigTopic, messplanDoc(7,
+			map[string]any{"point_key": "huawei_sun2000_luna.pv-string-count", "cadence_s": 3600},
+			map[string]any{"point_key": "huawei_sun2000_luna.mppt-count", "cadence_s": 3600},
+			map[string]any{"point_key": "huawei_sun2000_luna.pv1-voltage", "cadence_s": 60},
+			map[string]any{"point_key": "huawei_sun2000_luna.pv1-current", "cadence_s": 60},
+			map[string]any{"point_key": "huawei_sun2000_luna.pv3-voltage", "cadence_s": 60},
+			map[string]any{"point_key": "huawei_sun2000_luna.pv4-voltage", "cadence_s": 60},
+		))
+		time.Sleep(3 * DefaultPoll)
+		return sim, l
 	}
-	// Ein Dongle bedient einen Client: der Messweg liest in der Spur des Telemetrie-Takts, nie daneben.
-	if n := sim.refused.Load(); n != 0 {
-		t.Fatalf("%d zweite Verbindungen neben dem Poll", n)
-	}
-	for key, want := range map[string]float64{
-		"huawei_sun2000_luna.pv-string-count": 4, "huawei_sun2000_luna.mppt-count": 2,
-		"huawei_sun2000_luna.pv1-voltage": 620.5, "huawei_sun2000_luna.pv1-current": 8.42,
-		"huawei_sun2000_luna.pv3-voltage": 587.1, "huawei_sun2000_luna.pv4-voltage": -0.1,
-	} {
-		if s := got[key]; s == nil || !nahe(s["decoded"], want) || s["quality"] != "good" {
-			t.Errorf("%s: %v, want %v", key, s, want)
+	synctest.Test(t, func(t *testing.T) {
+		sim, l := lies(t, Options{})
+		if n := sim.unheard.Load(); n != 0 {
+			t.Fatalf("%d Anfragen in der tauben Zeit des Dongles", n)
 		}
-	}
+		// Ein Dongle bedient einen Client: der Messweg liest in der Spur des Telemetrie-Takts, nie daneben.
+		if n := l.count(localbus.TopicTelemetry); n < 2 {
+			t.Fatalf("%d Telemetrie-Lesungen neben dem Messweg, der Test beweist nichts über die Spur", n)
+		}
+		if n := sim.refused.Load(); n != 0 {
+			t.Fatalf("%d zweite Verbindungen neben dem Poll", n)
+		}
+		got := l.gelesen()
+		for key, want := range map[string]float64{
+			"huawei_sun2000_luna.pv-string-count": 4, "huawei_sun2000_luna.mppt-count": 2,
+			"huawei_sun2000_luna.pv1-voltage": 620.5, "huawei_sun2000_luna.pv1-current": 8.42,
+			"huawei_sun2000_luna.pv3-voltage": 587.1, "huawei_sun2000_luna.pv4-voltage": -0.1,
+		} {
+			if s := got[key]; s == nil || !nahe(s["decoded"], want) || s["quality"] != "good" {
+				t.Errorf("%s: %v, want %v", key, s, want)
+			}
+		}
+	})
+	// Ohne die Wartezeit kommt kein Wert an.
+	synctest.Test(t, func(t *testing.T) {
+		sim, l := lies(t, Options{HuaweiConnectPause: -1})
+		if got := l.gelesen(); len(got) != 0 || sim.unheard.Load() == 0 {
+			t.Fatalf("sofort gefragt bleibt der Dongle stumm: %d Anfragen in der tauben Zeit, Werte %v", sim.unheard.Load(), got)
+		}
+	})
 }
 
 // Ein Block, den das Gerät mit einer Ausnahme beantwortet, liefert keinen Wert: unbekannt, nie 0.
-// Der Test stößt den einen Lesedurchgang selbst an, statt eine Zeit lang auf den Takt zu warten: Was
-// danach nicht auf dem Bus steht, wurde nicht gemeldet, wie langsam der Rechner auch ist.
 func TestHuaweiStringsWithoutAnswerAreUnknownNeverZero(t *testing.T) {
 	sim := startHuaweiSim(t, huaweiStrings())
 	sim.refuse[32016] = true
-	l := &busLog{msgs: map[string][][]byte{}}
-	rt := New(l, Options{HuaweiConnectPause: -1, LaneWait: time.Hour, Dialer: ohneFrist{}})
-	// Stehende Uhr für das Anfragebudget: Sonst zählt eine langsame Antwort als belegte Buszeit, und
-	// der zweite Block wird gar nicht erst gefragt.
-	rt.mw.lz = messwerte.NeueLaufzeit(messwerteIO{rt}, nil, func() int64 { return 0 })
 	host, port := sim.addr()
-	auswahl, _ := json.Marshal(huaweiSel(host, port, nil))
-	rt.onInverterConfig(localbus.TopicInverterConfig, auswahl)
-	rt.onMessplan(measurements.LocalConfigTopic, messplanDoc(8,
+	l := lesedurchgang(t, Options{HuaweiConnectPause: -1}, huaweiSel(host, port, nil), messplanDoc(8,
 		map[string]any{"point_key": "huawei_sun2000_luna.pv-string-count", "cadence_s": 3600},
 		map[string]any{"point_key": "huawei_sun2000_luna.pv1-voltage", "cadence_s": 60},
 	))
-	rt.messwerteAnwenden(t.Context())
-	rt.mw.lz.Tick(t.Context())
 
 	sim.mu.Lock()
 	anfragen := len(sim.units)
@@ -162,21 +178,15 @@ func TestKostalDxsInputsAreReadByIdNotByPosition(t *testing.T) {
 	p.values[33555202], p.values[33555201], p.values[33555203] = 612.5, 7.25, 4440.0 // DC1 V, A, W
 	p.values[33555458], p.values[33555457], p.values[33555459] = 598.0, 6.5, 3887.0  // DC2
 	p.mu.Unlock()
-	r := newRig(t, fastKostalDxs())
-	l := r.listen(measurements.LocalStatusTopic, measurements.LocalSamplesTopic)
 	host, port := p.hostPort()
-	raw, _ := json.Marshal(pikoDxsSel(host, port))
-	if err := r.bus.Publish("edge/inverter/config", raw, true); err != nil {
-		t.Fatal(err)
-	}
-	r.messplan(9,
+	l := lesedurchgang(t, Options{}, pikoDxsSel(host, port), messplanDoc(9,
 		map[string]any{"point_key": "kostal_piko.pv1-voltage", "cadence_s": 60},
 		map[string]any{"point_key": "kostal_piko.pv1-current", "cadence_s": 60},
 		map[string]any{"point_key": "kostal_piko.pv1-power", "cadence_s": 60},
 		map[string]any{"point_key": "kostal_piko.pv2-voltage", "cadence_s": 60},
 		map[string]any{"point_key": "kostal_piko.pv3-voltage", "cadence_s": 60},
-	)
-	got := l.proben(4, 5*time.Second)
+	))
+	got := l.gelesen()
 	for key, want := range map[string]float64{
 		"kostal_piko.pv1-voltage": 612.5, "kostal_piko.pv1-current": 7.25, "kostal_piko.pv1-power": 4440,
 		"kostal_piko.pv2-voltage": 598,
@@ -190,13 +200,7 @@ func TestKostalDxsInputsAreReadByIdNotByPosition(t *testing.T) {
 	}
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	var messAufruf string
-	for _, q := range p.anfragen {
-		if strings.Contains(q, "33555202") {
-			messAufruf = q
-		}
-	}
-	if n := strings.Count(messAufruf, "dxsEntries="); n != 9 {
-		t.Errorf("ein Aufruf holt alle 9 Eingangswerte, nicht %d: %q", n, messAufruf)
+	if len(p.anfragen) != 1 || strings.Count(p.anfragen[0], "dxsEntries=") != 9 {
+		t.Errorf("ein Aufruf holt alle 9 Eingangswerte: %q", p.anfragen)
 	}
 }

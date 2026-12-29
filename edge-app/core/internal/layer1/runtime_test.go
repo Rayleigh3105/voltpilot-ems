@@ -6,9 +6,12 @@ import (
 	"net"
 	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/localbus"
+	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/simnetz"
+	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/solarmanv5"
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/solarmanv5/v5sim"
 )
 
@@ -64,6 +67,9 @@ func newRig(t *testing.T, opts Options) *rig {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// The broker of the rig always answers: only the load of the computer can
+	// use up the client's limit, and Run would end on it.
+	client.bestaetigung = time.Hour
 	if opts.FirstPoll == 0 {
 		opts.FirstPoll = 50 * time.Millisecond
 	}
@@ -79,18 +85,19 @@ func newRig(t *testing.T, opts Options) *rig {
 	r.rt = New(client, opts)
 	ctx, cancel := context.WithCancel(context.Background())
 	r.stop = cancel
-	go func() { _ = r.rt.Run(ctx) }()
-	select {
-	case <-r.rt.Ready():
-	case <-time.After(5 * time.Second):
-		t.Fatal("Layer 1 wurde nicht bereit")
-	}
 	t.Cleanup(func() {
 		cancel()
 		client.Close()
 		_ = sim.Close()
 		_ = bus.Close()
 	})
+	ende := make(chan error, 1)
+	go func() { ende <- r.rt.Run(ctx) }()
+	select {
+	case <-r.rt.Ready():
+	case err := <-ende:
+		t.Fatalf("Layer 1 endete, bevor es bereit war: %v", err)
+	}
 	return r
 }
 
@@ -334,17 +341,88 @@ func freeAddrPort(t *testing.T) string {
 	return port
 }
 
+// runImSpeicher runs Layer 1 inside a synctest bubble: the devices are reached
+// over netz, the bus is a busLog. Pauses, polls and timeouts keep the box's own
+// values and cost no real time.
+func runImSpeicher(t *testing.T, netz *simnetz.Speicher, o Options) (*Runtime, *busLog) {
+	t.Helper()
+	l := newBusLog()
+	o.Dialer = netz
+	rt := New(l, o)
+	go func() { _ = rt.Run(t.Context()) }()
+	<-rt.Ready()
+	t.Cleanup(func() {
+		_ = netz.Close()
+		// The bubble's clock stops with the test: a read still under way would
+		// never reach its timeout.
+		time.Sleep(time.Minute)
+	})
+	return rt, l
+}
+
+// The logger serves one client. The test runs on synctest's clock and a network
+// in memory: the logger takes its time for every answer, so each connection
+// test starts while a poll is talking to it, on every computer.
 func TestPollAndConnectionTestNeverOpenTwoSocketsToOneLogger(t *testing.T) {
-	r := newRig(t, Options{Poll: 30 * time.Millisecond, FirstPoll: 10 * time.Millisecond})
-	liveLV(r.sim)
-	r.selectDeye("hybrid_3p", nil)
-	r.wait(localbus.TopicTelemetry, 1, 5*time.Second)
-	for i := 0; i < 8; i++ {
-		if res := testRead(t, r, "conc-"+string(rune('a'+i)), deyeSel(r, nil)); res["ok"] != true {
-			t.Fatalf("Test %d waehrend laufender Polls: %v", i, res)
+	synctest.Test(t, func(t *testing.T) {
+		netz := simnetz.NeuerSpeicher()
+		sim := v5sim.StartOn(netz, testSerial)
+		liveLV(sim)
+		// No multiple of 130 ms meets the first polls (5, 10, 15 s): a poll never
+		// falls due in the instant between two connection tests.
+		sim.SetDelay(130 * time.Millisecond)
+		auswahl := map[string]any{"brand": "deye", "model": "m", "family": "hybrid_3p", "communication": "solarman_v5",
+			"connection": map[string]any{"ip": "127.0.0.1", "port": 8899, "serial": testSerial}}
+		rt, l := runImSpeicher(t, netz, Options{})
+		raw, _ := json.Marshal(auswahl)
+		rt.onInverterConfig(localbus.TopicInverterConfig, raw)
+
+		imPoll := func() {
+			// Wait lets the logger notice the end of the session before.
+			for synctest.Wait(); !sim.Busy(); synctest.Wait() {
+				time.Sleep(10 * time.Millisecond)
+			}
 		}
-	}
-	if n := r.sim.RefusedConnections(); n != 0 {
-		t.Fatalf("%d Verbindungen abgewiesen: Poll und Test haben den Ein-Client-Logger gleichzeitig belegt", n)
-	}
+		verbindungstest := func(id string) {
+			t.Helper()
+			auswahl["request_id"] = id
+			raw, _ := json.Marshal(auswahl)
+			rt.onTestRead(t.Context(), raw)
+			antworten := l.alle(localbus.TopicTestReadResult)
+			if res := decodeJSON(t, antworten[len(antworten)-1]); res["request_id"] != id || res["ok"] != true {
+				t.Fatalf("Test %s neben laufenden Polls: %v", id, res)
+			}
+		}
+		for i := range 8 {
+			imPoll()
+			vorher := l.count(localbus.TopicTelemetry)
+			verbindungstest("im-poll-" + itoa(i))
+			if n := l.count(localbus.TopicTelemetry) - vorher; n != 1 {
+				t.Fatalf("Test %d wartet, bis der laufende Poll fertig ist: %d Messwerte in dieser Zeit, want 1", i, n)
+			}
+		}
+		// The other way round: polls fall due while connection tests hold the
+		// logger, one right after the other, and are left out.
+		vorher := l.count(localbus.TopicTelemetry)
+		for start := time.Now(); time.Since(start) < 3*DefaultPoll; {
+			verbindungstest("statt-poll")
+		}
+		if n := l.count(localbus.TopicTelemetry) - vorher; n != 0 {
+			t.Fatalf("%d Polls neben laufenden Verbindungstests, want 0", n)
+		}
+		if n := sim.RefusedConnections(); n != 0 {
+			t.Fatalf("%d Verbindungen abgewiesen: Poll und Test haben den Ein-Client-Logger gleichzeitig belegt", n)
+		}
+
+		// What the count is worth: a session past the lane, beside a poll, is refused.
+		imPoll()
+		daneben, err := solarmanv5.Dial(t.Context(), netz, "127.0.0.1:8899", testSerial, 1, time.Second, time.Second)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer daneben.Close()
+		if _, err := daneben.ReadHolding(t.Context(), 0, 1); err == nil || sim.RefusedConnections() != 1 {
+			t.Fatalf("eine Verbindung neben dem Poll muss der Logger abweisen: Fehler %v, %d abgewiesen", err, sim.RefusedConnections())
+		}
+	})
 }

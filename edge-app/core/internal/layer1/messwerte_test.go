@@ -25,8 +25,10 @@ type busLog struct {
 	msgs map[string][][]byte
 }
 
+func newBusLog() *busLog { return &busLog{msgs: map[string][][]byte{}} }
+
 func (r *rig) listen(topics ...string) *busLog {
-	l := &busLog{msgs: map[string][][]byte{}}
+	l := newBusLog()
 	for i, topic := range topics {
 		topic := topic
 		if err := r.bus.Subscribe(topic, 950+i, func(_ string, p []byte) {
@@ -56,11 +58,13 @@ func (l *busLog) wait(t *testing.T, topic string, n int, within time.Duration) [
 	return nil
 }
 
-func (l *busLog) count(topic string) int {
+func (l *busLog) alle(topic string) [][]byte {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	return len(l.msgs[topic])
+	return append([][]byte(nil), l.msgs[topic]...)
 }
+
+func (l *busLog) count(topic string) int { return len(l.alle(topic)) }
 
 // Subscribe and Publish make a busLog the Bus of a Runtime that a test drives
 // itself: it keeps what Layer 1 publishes and delivers nothing.
