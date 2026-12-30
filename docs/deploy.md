@@ -32,6 +32,31 @@ Der **OTA-Prüfstand** (`.forgejo/workflows/edge-ota-soak.yaml`) hat einen eigen
 Er läuft auch, wenn der Nachtlauf abgeschaltet ist, und lässt sich von Hand starten.
 Ein roter Lauf hängt sein Log an die Issue „CI: automatische Fehlermeldungen" an.
 
+## Zeitpläne
+
+| Workflow | Beginn (UTC) |
+|---|---|
+| [Stückliste-Abgleich](../.forgejo/workflows/stueckliste-abgleich.yaml) | 05:40 |
+| [OTA-Prüfstand](../.forgejo/workflows/edge-ota-soak.yaml) | 20:15 |
+| [Nightly test gate](../.forgejo/workflows/nightly-tests.yaml) | 21:00, zurzeit in Forgejo abgeschaltet |
+
+Forgejo startet nach Zeitplan nicht die Datei auf `main`, sondern die Fassung, die es bei einem Push auf `main` eingetragen hat.
+Forgejo 13.0.4 trägt nur ein, wenn `git name-rev` für den neuen Commit `main` nennt.
+Zeigt ein zweiter Zweig auf denselben Commit, nennt git den alphabetisch ersten Namen.
+Das ist der Normalfall, wenn `main` auf die Spitze eines Zweigs vorgespult wird: Bei `inf/…` trägt Forgejo nichts ein, und es gibt keine Meldung.
+
+Darum gilt für jede Änderung an einer Workflow-Datei mit `schedule:`, auch wenn sich nur ein Schritt ändert:
+
+1. Der Zweig heißt so, dass er alphabetisch nach `main` steht: `zeitplaene-<thema>`.
+Bei einem Squash oder Merge-Commit ist der Name gleichgültig, weil `main` dann einen eigenen Commit bekommt.
+2. Der Checkout holt nach Zeitplan ausdrücklich `main`, sonst prüft der Lauf dauerhaft den Commit vom Tag der Eintragung.
+Die Zeile dafür steht in jeder der drei Dateien.
+3. Nach dem Merge in der Laufliste nachsehen, ob der nächste Lauf kurz nach seiner Zeit von selbst dasteht.
+Forgejo zeigt eingetragene Zeitpläne nirgends an.
+
+Ein in Forgejo abgeschalteter Workflow bleibt beim Eintragen aus.
+Der Schalter hängt am Dateinamen: Eine umbenannte Datei startet wieder.
+
 ## CI-Zugangsdaten
 
 | Secret | Zweck |

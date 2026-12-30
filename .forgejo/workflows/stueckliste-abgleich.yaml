@@ -3,6 +3,8 @@
 # nichts: kein Release haengt an ihm, keine Box wird angefasst.
 name: Stückliste-Abgleich
 
+# Aenderungen an dieser Datei brauchen einen Zweignamen nach docs/deploy.md,
+# Abschnitt "Zeitpläne"; sonst startet der Zeitplan weiter den alten Inhalt.
 on:
   schedule:
     - cron: '40 5 * * *'
@@ -20,6 +22,10 @@ jobs:
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4
+        with:
+          # Nach Zeitplan nennt Forgejo den Commit vom Tag der Eintragung.
+          # Leer heisst: der Zweig, auf dem der Lauf von Hand gestartet wurde.
+          ref: ${{ github.event_name == 'schedule' && 'main' || '' }}
 
       - name: Abgleich
         run: AUSFALL_GRUND="$RUNNER_TEMP/ausfall.txt" python3 tools/stueckliste/abgleich.py lauf

@@ -162,9 +162,13 @@ if [ -z "$issue" ]; then
 	issue="$(report_failure_create_issue "$api" "$auth" "$titel")"
 fi
 
+# GITHUB_SHA ist nach Zeitplan der Commit vom Tag der Eintragung, geprueft wird
+# aber der ausgecheckte Stand (docs/deploy.md, Abschnitt "Zeitpläne").
+commit="$(git -C "${GITHUB_WORKSPACE:-/nicht/gesetzt}" rev-parse HEAD 2>/dev/null || true)"
+
 {
 	printf '### %s rot\n\n' "$job"
-	printf -- '- Commit: %s\n' "${GITHUB_SHA:-unbekannt}"
+	printf -- '- Commit: %s\n' "${commit:-${GITHUB_SHA:-unbekannt}}"
 	printf -- '- Lauf: %s #%s\n' "${GITHUB_WORKFLOW:-unbekannt}" "${GITHUB_RUN_NUMBER:-?}"
 	printf '\n'
 	for log in "$@"; do

@@ -14,6 +14,8 @@ name: OTA-Prüfstand
 # Secrets: FORGEJO_USERNAME/FORGEJO_PASSWORD, nur für den Schritt
 # "CI-Fehlerbericht".
 
+# Änderungen an dieser Datei brauchen einen Zweignamen nach docs/deploy.md,
+# Abschnitt "Zeitpläne"; sonst startet der Zeitplan weiter den alten Inhalt.
 on:
   schedule:
     # 20:15 UTC: vor dem Nachtlauf (21:00 UTC), der den einzigen Runner bis zum
@@ -29,6 +31,10 @@ jobs:
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4
+        with:
+          # Nach Zeitplan nennt Forgejo den Commit vom Tag der Eintragung.
+          # Leer heißt: der Zweig, auf dem der Lauf von Hand gestartet wurde.
+          ref: ${{ github.event_name == 'schedule' && 'main' || '' }}
       # Schrittgrenze unter der Jobgrenze, damit auch ein hängender Lauf noch
       # berichtet und seinen Container wegräumt (tools/ci/mit-zeitgrenze.sh).
       - name: Fehlerfälle gegen den echten Updater
