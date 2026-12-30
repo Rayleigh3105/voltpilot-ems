@@ -72,6 +72,7 @@ echo
 echo "== erster Bericht legt die Issue an =="
 out="$(FORGEJO_USERNAME=vp FORGEJO_PASSWORD=vp \
 	GITHUB_SERVER_URL="http://127.0.0.1:$PORT" GITHUB_REPOSITORY="$REPO" \
+	GITHUB_WORKSPACE="$TMP/ohne-checkout" \
 	GITHUB_SHA=abc123 GITHUB_WORKFLOW=Werkstatt-Dienst GITHUB_RUN_NUMBER=7 \
 	"$HERE/report-failure.sh" "Test (Go, Skripte)" "$TMP/klein.log" "$TMP/gross.log")"
 eq "meldet die angelegte Issue #1" "report-failure.sh: Bericht an Issue #1 angehaengt (http://127.0.0.1:$PORT/api/v1/repos/$REPO)" "$out"
@@ -93,20 +94,26 @@ case "$body" in
 *) ok "Zeile 50 ist abgeschnitten (nur die letzten 200 von 250 Zeilen)" ;;
 esac
 case "$body" in
-*abc123*) ok "nennt den Commit" ;;
-*) bad "nennt den Commit" "abc123 im Bericht" "$body" ;;
+*abc123*) ok "nennt ohne Checkout den Commit des Laufs" ;;
+*) bad "nennt ohne Checkout den Commit des Laufs" "abc123 im Bericht" "$body" ;;
 esac
 
 echo
 echo "== zweiter Bericht findet dieselbe Issue wieder, legt keine zweite an =="
+git init -q "$TMP/checkout"
+git -C "$TMP/checkout" -c user.name=test -c user.email=test@example.invalid commit -q --allow-empty -m stand
+geprueft="$(git -C "$TMP/checkout" rev-parse HEAD)"
 out2="$(FORGEJO_USERNAME=vp FORGEJO_PASSWORD=vp \
 	GITHUB_SERVER_URL="http://127.0.0.1:$PORT" GITHUB_REPOSITORY="$REPO" \
+	GITHUB_WORKSPACE="$TMP/checkout" \
 	GITHUB_SHA=def456 GITHUB_WORKFLOW=Werkstatt-Dienst GITHUB_RUN_NUMBER=8 \
 	"$HERE/report-failure.sh" "Test (Go, Skripte)" "$TMP/klein.log")"
 eq "haengt wieder an Issue #1, keine #2" "report-failure.sh: Bericht an Issue #1 angehaengt (http://127.0.0.1:$PORT/api/v1/repos/$REPO)" "$out2"
 
 kommentare2="$(curl -fsS -H "$AUTH" "http://127.0.0.1:$PORT/api/v1/repos/$REPO/issues/1/comments")"
 eq "jetzt zwei Kommentare auf derselben Issue" "2" "$(printf '%s' "$kommentare2" | python3 -c 'import json,sys; print(len(json.load(sys.stdin)))')"
+eq "nennt den ausgecheckten Stand, nicht den Commit des Laufs" "- Commit: $geprueft" \
+	"$(printf '%s' "$kommentare2" | python3 -c 'import json,sys; print(json.load(sys.stdin)[1])' | grep '^- Commit: ')"
 
 echo
 echo "== fehlende Log-Dateien werden stillschweigend ausgelassen =="
