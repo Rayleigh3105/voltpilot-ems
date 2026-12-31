@@ -235,10 +235,11 @@ class UemsMassnahmeMigrationTest {
         app.update("UPDATE massnahme SET titel = 'Werkzeugheizungen in Betriebspausen abschalten (Maschinen 3–6)', "
                 + "termin = DATE '2028-02-15', verantwortlich_sub = 'JW', verantwortlich_name = 'Jonas Wendlinger' "
                 + "WHERE id = ?", m);
-        // `umgesetzt_am` in der Zukunft: nach dem Tag der Meldung bzw. — ohne Meldezeit — nach dem Tag der Datenbank.
+        // `umgesetzt_am` in der Zukunft: nach dem Tag der Meldung bzw. — ohne Meldezeit — nach heute in Berlin.
         checkFehler("massnahme_umgesetzt_nicht_in_der_zukunft", () -> umsetzen(m, "2028-01-23", AM_22_01_2028));
         checkFehler("massnahme_umgesetzt_nicht_in_der_zukunft", () -> app.update("UPDATE massnahme SET zustand = "
-                + "'umgesetzt', umgesetzt_am = current_date + 1, umgesetzt_begruendung = ? WHERE id = ?", BEGRUENDUNG, m));
+                + "'umgesetzt', umgesetzt_am = (now() AT TIME ZONE 'Europe/Berlin')::date + 1, "
+                + "umgesetzt_begruendung = ? WHERE id = ?", BEGRUENDUNG, m));
         checkFehler("massnahme_umgesetzt_chk", () -> app.update("UPDATE massnahme SET zustand = 'umgesetzt', "
                 + "umgesetzt_am = DATE '2028-01-22', umgesetzt_begruendung = 'kurz', umgesetzt_gemeldet_am = ? WHERE id = ?",
                 AM_22_01_2028, m));

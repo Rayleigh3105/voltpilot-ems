@@ -16,6 +16,7 @@ from uuid import uuid4
 
 import pytest
 
+from voltpilot_forecast import kundenbereich
 from voltpilot_forecast.kundenbereich import NICHT_BEENDET
 from voltpilot_optimization import inputs, verbund
 from voltpilot_optimization.domain import BatteryParams, PlanSlot, SchedulePlan
@@ -127,6 +128,7 @@ def test_the_battery_site_list_filters_ended_areas(fake_db, monkeypatch):
     monkeypatch.setattr(inputs, "load_wechselrichter_untergrenzen", lambda *a, **k: {})
     monkeypatch.setattr(inputs, "load_pv_einheiten", lambda *a, **k: {})
     monkeypatch.setattr(verbund, "load_verbund", lambda *a, **k: {})
+    monkeypatch.setattr(kundenbereich, "durchsetzung_in_db", lambda dsn: False)
     assert inputs.load_battery_sites("dsn") == []
     (sql,) = conn.statements
     assert "JOIN tenant t ON t.id = s.tenant_id" in sql

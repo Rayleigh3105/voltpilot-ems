@@ -25,6 +25,7 @@ import org.springframework.kafka.core.KafkaAdmin;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.kafka.support.KafkaHeaders;
 import org.springframework.messaging.support.MessageBuilder;
+import org.testcontainers.DockerClientFactory;
 import org.testcontainers.containers.Container.ExecResult;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.wait.strategy.Wait;
@@ -140,7 +141,7 @@ class RedpandaAnmeldungTest {
     /** Der ganze Dienst, nur ohne MQTT: die Nachricht kommt im Test von Hand herein. */
     private static ConfigurableApplicationContext ingest(int port, Map<String, String> umgebung) {
         List<String> werte = new ArrayList<>(List.of("--server.port=0", "--voltpilot.provisioning.enabled=false",
-                "--spring.integration.endpoint.no-auto-startup=*", "--REDPANDA_BOOTSTRAP_SERVERS=localhost:" + port));
+                "--spring.integration.endpoint.no-auto-startup=*", "--REDPANDA_BOOTSTRAP_SERVERS=" + host() + ":" + port));
         umgebung.forEach((name, wert) -> werte.add("--" + name + "=" + wert));
         return new SpringApplicationBuilder(IngestApplication.class).run(werte.toArray(String[]::new));
     }
@@ -149,7 +150,7 @@ class RedpandaAnmeldungTest {
         return new ApplicationContextRunner()
                 .withInitializer(new ConfigDataApplicationContextInitializer())
                 .withConfiguration(AutoConfigurations.of(KafkaAutoConfiguration.class))
-                .withPropertyValues("REDPANDA_BOOTSTRAP_SERVERS=localhost:" + port)
+                .withPropertyValues("REDPANDA_BOOTSTRAP_SERVERS=" + host() + ":" + port)
                 .withPropertyValues(umgebung.entrySet().stream()
                         .map(e -> e.getKey() + "=" + e.getValue()).toArray(String[]::new));
     }
@@ -165,7 +166,7 @@ class RedpandaAnmeldungTest {
                 .withCommand("redpanda", "start", "--smp=1", "--memory=1G", "--reserve-memory=0M",
                         "--overprovisioned", "--node-id=0", "--check=false",
                         "--kafka-addr=INTERNAL://0.0.0.0:29092,EXTERNAL://0.0.0.0:29093",
-                        "--advertise-kafka-addr=INTERNAL://localhost:29092,EXTERNAL://localhost:" + aussen)
+                        "--advertise-kafka-addr=INTERNAL://localhost:29092,EXTERNAL://" + host() + ":" + aussen)
                 .withCopyFileToContainer(MountableFile.forHostPath(
                         Path.of("../../infra/prod/redpanda/init.sh").toAbsolutePath()), "/redpanda-init.sh")
                 .waitingFor(Wait.forLogMessage(".*Successfully started Redpanda!.*", 1));
@@ -192,6 +193,14 @@ class RedpandaAnmeldungTest {
         ExecResult lauf = redpanda.execInContainer("bash", "-c", "rpk " + befehl + anmeldung);
         assertThat(lauf.getExitCode()).as(lauf.getStderr()).isZero();
         return lauf.getStdout();
+    }
+
+    /**
+     * Wo Testcontainers den veröffentlichten Port erreicht. Läuft der Test selbst in einem Container
+     * (Job auf dem Runner), ist das der Docker-Host und nicht localhost.
+     */
+    private static String host() {
+        return DockerClientFactory.instance().dockerHostIpAddress();
     }
 
     private static int freierPort() throws IOException {

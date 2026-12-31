@@ -34,6 +34,8 @@
 # Aufruf: test/bundle-smoke.sh        (aus `frontend/portal/`)
 #         LIMIT_KB=240 test/bundle-smoke.sh   (einmalig, nur mit Begründung im PR)
 set -euo pipefail
+# Ohne die Falle endet `set -e` bei einem gescheiterten Befehl ohne ein Wort.
+trap 'echo "FAIL: Zeile $LINENO: $BASH_COMMAND"' ERR
 
 cd "$(dirname "$0")/.."
 
@@ -213,12 +215,14 @@ trap 'rm -rf "$OUT"' EXIT
 
 echo "== 1/6 · Bündel bauen =="
 rm -rf "$OUT"
-npx vite build --sourcemap --outDir "$OUT" --emptyOutDir >/tmp/vp-bundle-build.log 2>&1 || {
+# Ohne Farbe: die Prüfungen 2 und 4 lesen die Größen aus der Ausgabe. Der Runner setzt `CI`,
+# dann färbt Vite auch in eine Datei, und die Steuerzeichen trennen Pfad und Zahl.
+env -u FORCE_COLOR NO_COLOR=1 npx vite build --sourcemap --outDir "$OUT" --emptyOutDir >/tmp/vp-bundle-build.log 2>&1 || {
   echo "FAIL: vite build ist gescheitert"; tail -30 /tmp/vp-bundle-build.log; exit 1;
 }
 echo "ok"
 
-entry=$(ls "$OUT"/assets/index-*.js 2>/dev/null | head -1)
+entry=$(ls "$OUT"/assets/index-*.js 2>/dev/null | head -1) || true
 [ -n "$entry" ] || { echo "FAIL: kein Einstiegs-Chunk $OUT/assets/index-*.js"; exit 1; }
 
 echo "== 2/6 · Einstiegs-Chunk unter $LIMIT_KB kB gz =="
@@ -227,7 +231,7 @@ echo "== 2/6 · Einstiegs-Chunk unter $LIMIT_KB kB gz =="
 # dasselbe Artefakt) — nähme der Wächter seine eigene Zahl, stünde im PR eine
 # andere als in der Build-Ausgabe, und die Grenze bezöge sich auf nichts, was
 # ein Mensch sieht.
-line=$(grep -E "assets/$(basename "$entry")" /tmp/vp-bundle-build.log | tail -1)
+line=$(grep -E "assets/$(basename "$entry")" /tmp/vp-bundle-build.log | tail -1) || true
 gz_kb=$(printf '%s' "$line" | sed -nE 's/.*gzip:[[:space:]]*([0-9.,]+) kB.*/\1/p' | tr -d ',')
 [ -n "$gz_kb" ] || { echo "FAIL: konnte die gz-Größe nicht aus der Build-Ausgabe lesen"; echo "$line"; exit 1; }
 echo "   $(basename "$entry"): ${gz_kb} kB gz (Grenze ${LIMIT_KB} kB)"
@@ -272,7 +276,7 @@ echo "== 4/6 · Chart-Bündel unter 225 kB gz =="
 # Token-Theme-System und die Achsen-Überlappungsprüfung, beide ab v6 immer
 # mitgebaut), nicht in dieser Datei. Grenze mit knappem Kopfraum auf 225.
 # Ein erneuter Vollimport muss am ausgelieferten Artefakt auffallen.
-chart_line=$(grep -E 'assets/useEChart-[^ ]+\.js[[:space:]]' /tmp/vp-bundle-build.log | tail -1)
+chart_line=$(grep -E 'assets/useEChart-[^ ]+\.js[[:space:]]' /tmp/vp-bundle-build.log | tail -1) || true
 chart_gz_kb=$(printf '%s' "$chart_line" | sed -nE 's/.*gzip:[[:space:]]*([0-9.,]+) kB.*/\1/p' | tr -d ',')
 [ -n "$chart_gz_kb" ] || { echo "FAIL: Chart-Bündel fehlt in der Build-Ausgabe"; exit 1; }
 awk -v g="$chart_gz_kb" 'BEGIN{ exit !(g <= 225) }' || {

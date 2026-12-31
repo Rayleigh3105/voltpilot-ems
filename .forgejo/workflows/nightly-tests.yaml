@@ -159,13 +159,8 @@ jobs:
           java-version: "21"
           cache: maven
 
-      # MeasurementEdgeProvenanceTest startet den echten Go-Zwilling aus
-      # edge-app/core als Unterprozess - ohne das Werkzeug
-      # auf dem Runner scheitert der Prozessstart selbst (nicht der Test:
-      # "Cannot run program go ... No such file or directory"), seit der
-      # naechtliche Lauf zum ersten Mal wirklich `mvn test` fuer ingest
-      # ausfuehrt (vorher lief hier nie ein Go-Setup, deploy.yaml bringt es
-      # nur fuer sein eigenes ota-release-Werkzeug mit).
+      # MeasurementEdgeProvenanceTest startet den Go-Zwilling aus edge-app/core
+      # als Unterprozess.
       - name: Set up Go
         if: matrix.name == 'ingest'
         uses: actions/setup-go@v5

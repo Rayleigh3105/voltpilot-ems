@@ -108,6 +108,15 @@ jobs:
           java-version: "21"
           cache: maven
 
+      # MeasurementEdgeProvenanceTest startet den Go-Zwilling aus edge-app/core
+      # als Unterprozess.
+      - name: Set up Go
+        if: matrix.name == 'ingest'
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: edge-app/core/go.mod
+          cache: false
+
       - name: Maven test
         if: matrix.type == 'jvm' && matrix.name != 'api'
         working-directory: ${{ matrix.path }}

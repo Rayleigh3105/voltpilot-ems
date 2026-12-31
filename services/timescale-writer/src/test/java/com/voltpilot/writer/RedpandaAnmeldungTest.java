@@ -45,6 +45,7 @@ import org.springframework.kafka.event.KafkaEvent;
 import org.springframework.kafka.listener.MessageListenerContainer;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.testcontainers.DockerClientFactory;
 import org.testcontainers.containers.Container.ExecResult;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.PostgreSQLContainer;
@@ -109,7 +110,7 @@ class RedpandaAnmeldungTest {
 
     @DynamicPropertySource
     static void wire(DynamicPropertyRegistry registry) {
-        registry.add("REDPANDA_BOOTSTRAP_SERVERS", () -> "localhost:" + AUSSEN);
+        registry.add("REDPANDA_BOOTSTRAP_SERVERS", () -> host() + ":" + AUSSEN);
         registry.add("REDPANDA_SECURITY_PROTOCOL", () -> "SASL_PLAINTEXT");
         registry.add("REDPANDA_SASL_USERNAME", () -> "writer");
         registry.add("REDPANDA_SASL_PASSWORD", () -> SCHREIBER);
@@ -237,7 +238,7 @@ class RedpandaAnmeldungTest {
     /** Der ganze Dienst an einem eigenen Redpanda; {@code abgewiesen} sammelt die Verbraucher, die es abweist. */
     private static ConfigurableApplicationContext writer(int aussen, Set<String> abgewiesen, String... weitere) {
         List<String> werte = new ArrayList<>(List.of("--server.port=0",
-                "--REDPANDA_BOOTSTRAP_SERVERS=localhost:" + aussen, "--REDPANDA_SECURITY_PROTOCOL=SASL_PLAINTEXT",
+                "--REDPANDA_BOOTSTRAP_SERVERS=" + host() + ":" + aussen, "--REDPANDA_SECURITY_PROTOCOL=SASL_PLAINTEXT",
                 "--REDPANDA_SASL_USERNAME=writer", "--REDPANDA_SASL_PASSWORD=" + SCHREIBER,
                 "--spring.datasource.url=" + POSTGRES.getJdbcUrl(), "--spring.datasource.username=voltpilot_app",
                 "--spring.datasource.password=" + APP_PW));
@@ -262,7 +263,7 @@ class RedpandaAnmeldungTest {
     }
 
     private static Map<String, Object> konto(int aussen, String name, String kennwort) {
-        return Map.of("bootstrap.servers", "localhost:" + aussen, "security.protocol", "SASL_PLAINTEXT",
+        return Map.of("bootstrap.servers", host() + ":" + aussen, "security.protocol", "SASL_PLAINTEXT",
                 "sasl.mechanism", "SCRAM-SHA-256", "sasl.jaas.config",
                 "org.apache.kafka.common.security.scram.ScramLoginModule required username=\"" + name
                         + "\" password=\"" + kennwort + "\";");
@@ -287,12 +288,20 @@ class RedpandaAnmeldungTest {
                 .withCommand("redpanda", "start", "--smp=1", "--memory=1G", "--reserve-memory=0M",
                         "--overprovisioned", "--node-id=0", "--check=false",
                         "--kafka-addr=INTERNAL://0.0.0.0:29092,EXTERNAL://0.0.0.0:29093",
-                        "--advertise-kafka-addr=INTERNAL://localhost:29092,EXTERNAL://localhost:" + aussen)
+                        "--advertise-kafka-addr=INTERNAL://localhost:29092,EXTERNAL://" + host() + ":" + aussen)
                 .withCopyFileToContainer(MountableFile.forHostPath(
                         Path.of("../../infra/prod/redpanda/init.sh").toAbsolutePath()), "/redpanda-init.sh")
                 .waitingFor(Wait.forLogMessage(".*Successfully started Redpanda!.*", 1));
         c.setPortBindings(List.of(aussen + ":29093"));
         return c;
+    }
+
+    /**
+     * Wo Testcontainers den veröffentlichten Port erreicht. Läuft der Test selbst in einem Container
+     * (Job auf dem Runner), ist das der Docker-Host und nicht localhost.
+     */
+    private static String host() {
+        return DockerClientFactory.instance().dockerHostIpAddress();
     }
 
     private static int freierPort() {

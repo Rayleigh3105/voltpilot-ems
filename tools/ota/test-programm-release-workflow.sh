@@ -181,23 +181,24 @@ for s in wf["jobs"]["release"]["steps"]:
 PY
 mkdir -p "$TMP/ws/edge-app/core" "$TMP/runner"
 printf '3\n' >"$TMP/ws/edge-app/core/otastate.schema"
-(cd "$TMP/ws" && git tag -a -m "min-from-seq=7" "${PRAEFIX}$ym.7" 2>/dev/null) || true
+# Ein annotierter Tag braucht einen Taeger; auf dem Runner ist keiner eingerichtet.
+(cd "$TMP/ws" && GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t git tag -a -m "min-from-seq=7" "${PRAEFIX}$ym.7")
 eingabe() { # <ausgabe> <env...>
   local aus="$1"
   shift
   (cd "$TMP/ws" && env -i PATH="$PATH" HOME="$TMP" GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null \
-    GITHUB_OUTPUT="$aus" GITHUB_REF_NAME="${PRAEFIX}$ym.7" RUNNER_TEMP="$TMP/runner" "$@" bash "$TMP/inputs.sh") >/dev/null 2>&1
+    GITHUB_OUTPUT="$aus" GITHUB_REF_NAME="${PRAEFIX}$ym.7" RUNNER_TEMP="$TMP/runner" "$@" bash "$TMP/inputs.sh") >"$aus.log" 2>&1
 }
 geheim=(VP_OTA_RELEASE_KEY='{"key_id":"rel-test"}' VP_OTA_PUBLISHER_CLIENT_SECRET=geheim VP_OTA_PORTAL=http://127.0.0.1:9)
 if eingabe "$TMP/e1" "${geheim[@]}" && grep -qx "ready=false" "$TMP/e1" && [ ! -e "$TMP/runner/vp-ota-release.key" ]; then
   ok "Geheimnisse ohne $FREIGABE: ready=false, kein Schluessel auf dem Runner"
 else
-  bad "Geheimnisse ohne Freigabe"
+  bad "Geheimnisse ohne Freigabe: $(cat "$TMP/e1" "$TMP/e1.log" 2>/dev/null)"
 fi
 if eingabe "$TMP/e2" "$FREIGABE=true" && grep -qx "ready=false" "$TMP/e2" && grep -qx "min_from=7" "$TMP/e2" && grep -qx "state_schema=3" "$TMP/e2"; then
   ok "Freigabe ohne Geheimnisse: ready=false, Eingaben trotzdem gelesen (min-from-seq aus der Annotation)"
 else
-  bad "Freigabe ohne Geheimnisse: $(cat "$TMP/e2" 2>/dev/null)"
+  bad "Freigabe ohne Geheimnisse: $(cat "$TMP/e2" "$TMP/e2.log" 2>/dev/null)"
 fi
 if [ "$LINIE" = industrie ] && eingabe "$TMP/e4" EDGE_LIGHT_SIGNIEREN=true "${geheim[@]}" && grep -qx "ready=false" "$TMP/e4"; then
   ok "die Freigabe von Edge Light schaltet Edge Industrie nicht frei"
@@ -207,7 +208,7 @@ fi
 if eingabe "$TMP/e3" "$FREIGABE=true" "${geheim[@]}"; then
   bad "mit Freigabe und Geheimnissen lief der Schritt ohne Portal durch"
 else
-  [ -e "$TMP/runner/vp-ota-release.key" ] && ok "mit Freigabe und Geheimnissen geht es zum Register (hier: kein Portal -> Abbruch)" || bad "Schluesseldatei nicht angelegt"
+  [ -e "$TMP/runner/vp-ota-release.key" ] && ok "mit Freigabe und Geheimnissen geht es zum Register (hier: kein Portal -> Abbruch)" || bad "Schluesseldatei nicht angelegt: $(cat "$TMP/e3.log" 2>/dev/null)"
 fi
 
 echo
