@@ -260,6 +260,26 @@ public class OptimizerDiagnosticsRepository {
      * Monatsmarktwert Solar for the Berlin months in {@code [from, to]}
      * (inclusive month keys). Market-wide data, no tenant.
      */
+    /**
+     * Zuschlag des zeitabhängigen Netzentgelts (ct/kWh inkl. USt) je Viertelstunde von {@code first} bis
+     * {@code last}; nur Viertelstunden, in deren Preisfassung Modul 3 gewählt ist.
+     */
+    public Map<Instant, Double> netzentgeltAufschlaege(UUID siteId, Instant first, Instant last) {
+        Map<Instant, Double> out = new HashMap<>();
+        jdbc.query(
+                "SELECT g.slot, netz_modul3_aufschlag_ct(pf.modul3_netzbetreiber_id, pf.modul3_eigen,"
+                        + " COALESCE(pf.ust_pct, 19), g.slot) AS ct "
+                        + "FROM generate_series(time_bucket('15 minutes', ?::timestamptz), ?::timestamptz,"
+                        + " interval '15 minutes') AS g(slot) "
+                        + "JOIN anlage_preiszeitraum pf ON pf.site_id = ? AND g.slot >= pf.von AND g.slot < pf.bis "
+                        + "WHERE pf.modul3",
+                rs -> {
+                    out.put(rs.getTimestamp("slot").toInstant(), rs.getDouble("ct"));
+                },
+                Timestamp.from(first), Timestamp.from(last), siteId);
+        return out;
+    }
+
     public Map<LocalDate, MarketValue> marketValues(LocalDate fromMonth, LocalDate toMonth) {
         Map<LocalDate, MarketValue> result = new HashMap<>();
         jdbc.query(

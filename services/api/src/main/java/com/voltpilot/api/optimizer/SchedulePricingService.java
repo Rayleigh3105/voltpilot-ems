@@ -58,7 +58,7 @@ public class SchedulePricingService {
         for (ScheduleSlotDto slot : slots) {
             Double spot = slot.priceEurMwh() == null ? null : slot.priceEurMwh().doubleValue();
             priced.add(slot.withPrices(
-                    ct(economics.importPriceCtKwh(spot)),
+                    ct(economics.importPriceCtKwh(spot, slot.start())),
                     ct(economics.exportValueCtKwh(pvUnits, spot, slot.start())),
                     source));
         }

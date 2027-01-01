@@ -136,12 +136,16 @@ public class OptimizerDiagnosticsService {
         SlotEconomics economics = new SlotEconomics(siteEconomics(site), eegRates, marketValues,
                 properties.defaultSupplyComponents());
         List<SlotEconomics.UnitPv> pvUnits = pvUnitsFor(site.siteId());
+        if (!rows.isEmpty()) {
+            economics = economics.mitNetzentgelt(repo.netzentgeltAufschlaege(
+                    site.siteId(), rows.get(0).time(), rows.get(rows.size() - 1).time()));
+        }
 
         List<Double> importCt = new ArrayList<>(rows.size());
         List<Double> exportCt = new ArrayList<>(rows.size());
         for (SlotRow row : rows) {
             Double spot = toDouble(row.priceEurMwh());
-            importCt.add(economics.importPriceCtKwh(spot));
+            importCt.add(economics.importPriceCtKwh(spot, row.time()));
             exportCt.add(economics.exportValueCtKwh(pvUnits, spot, row.time()));
         }
         List<Double> approxStoredCt = economics.storedEnergyValuesCtKwh(importCt, exportCt);
@@ -358,7 +362,8 @@ public class OptimizerDiagnosticsService {
             return null;
         }
         return new SlotEconomics(siteEconomics(site), eegRates,
-                marketValuesFor(site, first, last), properties.defaultSupplyComponents());
+                marketValuesFor(site, first, last), properties.defaultSupplyComponents())
+                .mitNetzentgelt(repo.netzentgeltAufschlaege(siteId, first, last));
     }
 
     private static Double toDouble(BigDecimal v) {

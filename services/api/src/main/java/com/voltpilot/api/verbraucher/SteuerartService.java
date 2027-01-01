@@ -161,7 +161,9 @@ public class SteuerartService {
                 profil == null ? null : profil.confirmationChannel(),
                 site == null ? null : site.tarifArt(), hatPv, preisVorgabe,
                 speicher.vorhanden(), speicher.kapazitaetKwh(),
-                boxOhneVerbraucherregeln(row));
+                boxOhneVerbraucherregeln(row),
+                // Bei festem Tarif gibt es eine Preisgrenze nur, wenn das Netzentgelt günstigere Zeiten hat.
+                site != null && "fest".equals(site.tarifArt()) && preisVorgabe != null);
     }
 
     /** Die Faehigkeit der Box, die reaktive Verbraucherregel auszufuehren (edge-supports.md). */

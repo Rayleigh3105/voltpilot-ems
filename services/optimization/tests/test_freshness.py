@@ -272,6 +272,10 @@ class _SitesCursor:
             # AP-15 Folgepunkt (load_fuehrende_boxen): keine Mehr-Box-Anlage.
             self._rows = []
             return
+        if "FROM anlage_preiszeitraum" in sql:
+            # load_modul3: keine Anlage mit Netzentgelt nach Uhrzeit.
+            self._rows = []
+            return
         if "FROM register_einheit" in sql:
             # S4 (load_pv_einheiten): keine bestaetigten Einheiten - jede
             # Anlage bleibt bei den Legacy-Feldern (byte-identisch).

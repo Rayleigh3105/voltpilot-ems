@@ -58,23 +58,25 @@ public class PriceWindowSource implements ConsumerPolicyCompiler.WindowSource {
         List<ConsumerPolicyCompiler.Window> out = new ArrayList<>();
         Instant openFrom = null;
         Instant openTo = null;
-        for (PricePointDto p : points) {
-            // Halboffen [ts, end): ein Slot, der genau bei from endet, liegt schon davor.
-            if (!p.end().isAfter(from) || !p.ts().isBefore(to)) {
-                continue;
-            }
-            Double ct = ctFor(signal, economics, p.priceEurMwh().doubleValue());
-            boolean holds = ct != null && compare(op, ct, value);
-            if (holds) {
-                Instant slotFrom = p.ts().isBefore(from) ? from : p.ts();
-                if (openTo != null && openTo.equals(slotFrom)) {
-                    openTo = p.end();
-                } else {
-                    if (openFrom != null) {
-                        out.add(new ConsumerPolicyCompiler.Window(openFrom, openTo));
+        for (PricePointDto point : points) {
+            for (PricePointDto p : viertelstunden(point)) {
+                // Halboffen [ts, end): ein Slot, der genau bei from endet, liegt schon davor.
+                if (!p.end().isAfter(from) || !p.ts().isBefore(to)) {
+                    continue;
+                }
+                Double ct = ctFor(signal, economics, p.ts(), p.priceEurMwh().doubleValue());
+                boolean holds = ct != null && compare(op, ct, value);
+                if (holds) {
+                    Instant slotFrom = p.ts().isBefore(from) ? from : p.ts();
+                    if (openTo != null && openTo.equals(slotFrom)) {
+                        openTo = p.end();
+                    } else {
+                        if (openFrom != null) {
+                            out.add(new ConsumerPolicyCompiler.Window(openFrom, openTo));
+                        }
+                        openFrom = slotFrom;
+                        openTo = p.end();
                     }
-                    openFrom = slotFrom;
-                    openTo = p.end();
                 }
             }
         }
@@ -84,9 +86,19 @@ public class PriceWindowSource implements ConsumerPolicyCompiler.WindowSource {
         return out;
     }
 
-    private Double ctFor(String signal, SlotEconomics economics, double spotEurMwh) {
+    /** Ein Stundenpreis in Viertelstunden: das Netzentgelt nach Uhrzeit wechselt auch innerhalb der Stunde. */
+    private static List<PricePointDto> viertelstunden(PricePointDto p) {
+        List<PricePointDto> out = new ArrayList<>(4);
+        for (Instant start = p.ts(); start.isBefore(p.end()); start = start.plus(Duration.ofMinutes(15))) {
+            Instant end = start.plus(Duration.ofMinutes(15));
+            out.add(new PricePointDto(start, end.isAfter(p.end()) ? p.end() : end, p.priceEurMwh()));
+        }
+        return out;
+    }
+
+    private Double ctFor(String signal, SlotEconomics economics, Instant slotStart, double spotEurMwh) {
         if ("market.import_price_ct_kwh".equals(signal)) {
-            return economics == null ? null : economics.importPriceCtKwh(spotEurMwh);
+            return economics == null ? null : economics.importPriceCtKwh(spotEurMwh, slotStart);
         }
         return spotEurMwh / 10.0; // spot ct/kWh
     }

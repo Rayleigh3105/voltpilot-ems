@@ -82,14 +82,14 @@ class EarningsAggregatPreiseJeZeileGleichheitTest {
     /** Die alte Abfrage von {@code aggregate(from, to, site)}; Bindungen: from, to, from, to [, site]. */
     private static String altesAggregat(OptimizerProperties optimizer, boolean jeAnlage) {
         String importPriceEurKwh = "(" + SlotEconomics.importPriceCtSql(
-                "p.price_eur_mwh", optimizer.defaultSupplyComponents()) + " / 100.0)";
+                "p.price_eur_mwh", "r.bucket", optimizer.defaultSupplyComponents()) + " / 100.0)";
         String exportValueEurKwh = "(" + SlotEconomics.exportValueCtSql(
                 "p.price_eur_mwh", "r.bucket", EegRates.fromJson(optimizer.eegRatesJson()))
                 + " / 100.0)";
         String einspeiseErloesEur = "(r.grid_export_kwh * " + exportValueEurKwh + ")";
         String stromkostenEur = "(r.grid_import_kwh * " + importPriceEurKwh + ")";
         String eigenverbrauchsWertEur = "(" + SELBSTVERBRAUCH_KWH + " * "
-                + SlotEconomics.importPriceCtSql("p.price_eur_mwh", optimizer.defaultSupplyComponents())
+                + SlotEconomics.importPriceCtSql("p.price_eur_mwh", "r.bucket", optimizer.defaultSupplyComponents())
                 + " / 100.0)";
         String baselineEur = "(GREATEST(r.load_kwh - r.pv_kwh, 0) * " + importPriceEurKwh
                 + " - GREATEST(r.pv_kwh - r.load_kwh, 0) * " + exportValueEurKwh + ")";

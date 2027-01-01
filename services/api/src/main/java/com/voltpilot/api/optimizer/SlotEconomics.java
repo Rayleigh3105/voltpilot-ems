@@ -136,6 +136,8 @@ public final class SlotEconomics {
     private final EegRates eegRates;
     private final Map<LocalDate, MarketValue> marketValuesByMonth;
     private final boolean defaultSupplyComponents;
+    /** Zuschlag des zeitabhängigen Netzentgelts (ct/kWh inkl. USt) je Viertelstundenbeginn; ohne Wahl leer. */
+    private Map<Instant, Double> netzentgeltAufschlagCt = Map.of();
 
     public SlotEconomics(SiteEconomics site, EegRates eegRates,
             Map<LocalDate, MarketValue> marketValuesByMonth) {
@@ -187,6 +189,28 @@ public final class SlotEconomics {
             return structuredImportCtKwh(DEFAULT_SUPPLY_PRICE, spotEurMwh);
         }
         return spotCt(spotEurMwh);
+    }
+
+    /**
+     * Dieselbe Rechnung mit dem zeitabhängigen Netzentgelt (§ 14a Modul 3) der Anlage. Die Werte kommen aus der
+     * Datenbankfunktion, die auch {@link #importPriceCtSql} rechnet: eine zweite Java-Fassung gäbe es sonst nur, um
+     * davon abweichen zu können.
+     */
+    public SlotEconomics mitNetzentgelt(Map<Instant, Double> aufschlagCtJeViertelstunde) {
+        SlotEconomics copy = new SlotEconomics(site, eegRates, marketValuesByMonth, defaultSupplyComponents);
+        copy.netzentgeltAufschlagCt = aufschlagCtJeViertelstunde;
+        return copy;
+    }
+
+    /** Bezugspreis der Viertelstunde, in der {@code slotStart} liegt, samt ihrer Netzentgelt-Stufe. */
+    public Double importPriceCtKwh(Double spotEurMwh, Instant slotStart) {
+        Double tarif = importPriceCtKwh(spotEurMwh);
+        if (tarif == null) {
+            return null;
+        }
+        long second = slotStart.getEpochSecond();
+        return tarif + netzentgeltAufschlagCt.getOrDefault(
+                Instant.ofEpochSecond(second - Math.floorMod(second, 900L)), 0.0);
     }
 
     /**
@@ -300,6 +324,7 @@ public final class SlotEconomics {
      * The SQL twin of {@link #importPriceCtKwh(Double)}: a ct/kWh expression
      * over a query that joins the slot's Preisfassung as {@code pf}
      * ({@link #preisFassungJoinSql}: tariff and Preisblatt valid at the slot);
+     * {@code slotStartExpr} is the slot's start (timestamptz, never NULL),
      * {@code spotEurMwhExpr} is the slot's day-ahead price expression in
      * EUR/MWh (NULL propagates to NULL, exactly like the Java twin - except
      * the flat {@code fest} tariff, which needs no spot). The
@@ -309,7 +334,8 @@ public final class SlotEconomics {
      * {@link #DEFAULT_SUPPLY_PRICE} - flag semantics are identical for the
      * solver, the diagnostics and the earnings/history aggregates.
      */
-    public static String importPriceCtSql(String spotEurMwhExpr, boolean defaultSupplyComponents) {
+    public static String importPriceCtSql(String spotEurMwhExpr, String slotStartExpr,
+            boolean defaultSupplyComponents) {
         String spotCt = "(" + spotEurMwhExpr + " / 10.0)";
         StringBuilder sql = new StringBuilder("(CASE")
                 .append(" WHEN pf.tarif_art = 'fest' AND pf.tarif_param_ct_kwh IS NOT NULL")
@@ -325,7 +351,11 @@ public final class SlotEconomics {
                     .append(DEFAULT_SUPPLY_PRICE.componentsCtKwh()).append(") * ")
                     .append(1.0 + DEFAULT_SUPPLY_PRICE.ustPct() / 100.0);
         }
-        return sql.append(" ELSE ").append(spotCt).append(" END)").toString();
+        sql.append(" ELSE ").append(spotCt).append(" END");
+        // Das Netzentgelt nach Uhrzeit kommt auf jeden Tarif obendrauf, auch auf den festen.
+        sql.append(" + CASE WHEN pf.modul3 THEN netz_modul3_aufschlag_ct(pf.modul3_netzbetreiber_id,")
+                .append(" pf.modul3_eigen, COALESCE(pf.ust_pct, 19), ").append(slotStartExpr).append(") ELSE 0 END)");
+        return sql.toString();
     }
 
     /**

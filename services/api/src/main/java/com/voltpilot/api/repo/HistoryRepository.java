@@ -73,7 +73,7 @@ public class HistoryRepository {
     public HistoryRepository(JdbcTemplate jdbc, OptimizerProperties optimizer) {
         this.jdbc = jdbc;
         this.costEur = "(b.grid_import_kwh * " + SlotEconomics.importPriceCtSql(
-                "p.price_eur_mwh", optimizer.defaultSupplyComponents()) + " / 100.0)";
+                "p.price_eur_mwh", "b.bucket", optimizer.defaultSupplyComponents()) + " / 100.0)";
         this.tarifPricedExpr = SlotEconomics.tarifPricedSql(optimizer.defaultSupplyComponents());
     }
 

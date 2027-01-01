@@ -6435,10 +6435,11 @@ class PortalApiTest {
                 + com.voltpilot.api.repo.EarningsRepository.eigenverbrauchsWertEurSql(flag)
                 + " AS eur FROM (VALUES (?::text, ?::numeric,"
                 + " ?::numeric, ?::numeric, ?::numeric, ?::numeric, ?::numeric,"
-                + " ?::numeric)) AS pf(tarif_art, tarif_param_ct_kwh, netzentgelt_arbeitspreis_ct, stromsteuer_ct,"
-                + " konzessionsabgabe_ct, umlagen_ct, vertriebsaufschlag_ct, ust_pct)"
+                + " ?::numeric, FALSE, NULL::uuid, NULL::jsonb)) AS pf(tarif_art, tarif_param_ct_kwh,"
+                + " netzentgelt_arbeitspreis_ct, stromsteuer_ct, konzessionsabgabe_ct, umlagen_ct,"
+                + " vertriebsaufschlag_ct, ust_pct, modul3, modul3_netzbetreiber_id, modul3_eigen)"
                 + " CROSS JOIN (VALUES (?::numeric)) AS p(price_eur_mwh)"
-                + " CROSS JOIN (VALUES (?::numeric, ?::numeric)) AS r(load_kwh, grid_import_kwh)";
+                + " CROSS JOIN (VALUES (?::numeric, ?::numeric, now())) AS r(load_kwh, grid_import_kwh, bucket)";
         try (Connection c = DriverManager.getConnection(
                 POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword());
                 java.sql.PreparedStatement ps = c.prepareStatement(sql)) {
@@ -6467,11 +6468,12 @@ class PortalApiTest {
     private static Double evalImportPriceSql(boolean flag, String tarifArt, Double param,
             com.voltpilot.api.optimizer.SlotEconomics.SupplyPrice sheet, Double spot) {
         String sql = "SELECT "
-                + com.voltpilot.api.optimizer.SlotEconomics.importPriceCtSql("p.price_eur_mwh", flag)
+                + com.voltpilot.api.optimizer.SlotEconomics.importPriceCtSql("p.price_eur_mwh", "now()", flag)
                 + " AS ct FROM (VALUES (?::text, ?::numeric,"
                 + " ?::numeric, ?::numeric, ?::numeric, ?::numeric, ?::numeric,"
-                + " ?::numeric)) AS pf(tarif_art, tarif_param_ct_kwh, netzentgelt_arbeitspreis_ct, stromsteuer_ct,"
-                + " konzessionsabgabe_ct, umlagen_ct, vertriebsaufschlag_ct, ust_pct)"
+                + " ?::numeric, FALSE, NULL::uuid, NULL::jsonb)) AS pf(tarif_art, tarif_param_ct_kwh,"
+                + " netzentgelt_arbeitspreis_ct, stromsteuer_ct, konzessionsabgabe_ct, umlagen_ct,"
+                + " vertriebsaufschlag_ct, ust_pct, modul3, modul3_netzbetreiber_id, modul3_eigen)"
                 + " CROSS JOIN (VALUES (?::numeric)) AS p(price_eur_mwh)";
         try (Connection c = DriverManager.getConnection(
                 POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword());

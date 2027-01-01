@@ -21913,6 +21913,57 @@ paths:
         '404': { description: Nicht sichtbar oder nicht vorhanden }
         '409': { description: Bereits entschieden oder gleichzeitig geändert }
         '422': { description: Methode, Zeitraum, Begründung oder Beleg passen nicht }
+  /api/v1/sites/{siteId}/netzentgelt-modul3:
+    get:
+      tags: [sites]
+      summary: "Netzentgelt nach Uhrzeit (§ 14a Modul 3): Wahl der Anlage und Stufen ihres Netzbetreibers"
+      parameters:
+        - { name: siteId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/NetzentgeltModul3' }
+        '404':
+          description: "Anlage nicht gefunden"
+    put:
+      tags: [sites]
+      summary: "Netzentgelt nach Uhrzeit wählen oder abwählen, ab einem Tag (Recht anlage.verwalten)"
+      description: >
+        Der Preis jeder Viertelstunde wird zum heutigen Preis + (Stufe - normale Stufe) x (1 + USt), bei festem,
+        dynamischem und ohne Tarif; Fahrplan und Erlöse rechnen gleich. `gueltigAb` fehlt = heute, ein Tag (auch
+        künftig) oder `beginn`; die Zeit davor bleibt. Ohne `eigen` gelten die Werte des Netzbetreibers der Anlage
+        (`/netzbetreiber`). Nicht für Anlagen mit Leistungsmessung, auch nicht mit einer erst künftig beginnenden.
+        Eine geplante Wahl (`geplant`) nimmt man mit ihrem Tag als `gueltigAb` zurück.
+      parameters:
+        - { name: siteId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [gewaehlt]
+              properties:
+                gewaehlt: { type: boolean }
+                eigen:
+                  oneOf:
+                    - { $ref: '#/components/schemas/NetzentgeltModul3Eigen' }
+                    - { type: "null" }
+                gueltigAb: { type: [string, "null"], description: "JJJJ-MM-TT oder beginn" }
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/NetzentgeltModul3' }
+        '400':
+          description: "unlesbare oder unstimmige Angaben"
+        '404':
+          description: "Anlage nicht gefunden"
+        '422':
+          description: "Leistungsmessung, kein Netzbetreiber gewählt oder keine Preise für ihn"
   /api/v1/netzbetreiber:
     get:
       tags: [hochlastzeiten]
@@ -22445,6 +22496,54 @@ components:
         application/json:
           schema: { $ref: "#/components/schemas/EinstellungFehler" }
   schemas:
+    NetzentgeltModul3Eigen:
+      type: object
+      description: "Von Hand vom Preisblatt; ct/kWh netto, Fenster im 15-Minuten-Raster, mehrere mit | getrennt."
+      required: [htCt, stCt, ntCt, htFenster, ntFenster, quartale]
+      properties:
+        htCt: { type: number }
+        stCt: { type: number }
+        ntCt: { type: number }
+        htFenster: { type: string, example: "17:00-21:00" }
+        ntFenster: { type: string, example: "00:00-06:00|23:00-24:00" }
+        quartale: { type: array, items: { type: integer, minimum: 1, maximum: 4 } }
+    NetzentgeltModul3:
+      type: object
+      properties:
+        gewaehlt: { type: boolean }
+        eigen:
+          oneOf:
+            - { $ref: '#/components/schemas/NetzentgeltModul3Eigen' }
+            - { type: "null" }
+        netzbetreiberId: { type: [string, "null"], format: uuid }
+        netzbetreiber: { type: [string, "null"] }
+        moeglich: { type: boolean, description: "false mit Leistungsmessung" }
+        quartale:
+          type: array
+          items:
+            type: object
+            properties:
+              jahr: { type: integer }
+              quartal: { type: integer }
+              aktiv: { type: boolean, description: "false: ausgesetzt, es gilt die normale Stufe" }
+              htCt: { type: number }
+              stCt: { type: number }
+              ntCt: { type: number }
+              htFenster: { type: string }
+              ntFenster: { type: string }
+              status: { type: string, enum: [vorlaeufig, endgueltig] }
+              stand: { type: string }
+              preisblattUrl: { type: [string, "null"] }
+        ersatzJahr: { type: [integer, "null"], description: "älteres Jahr, das weiter gilt" }
+        vorlaeufig: { type: boolean }
+        quelle: { type: string, description: "Herkunft der Werte (CC BY 4.0)" }
+        geplant:
+          type: array
+          items:
+            type: object
+            properties:
+              gueltigAb: { type: string, format: date }
+              gewaehlt: { type: boolean }
     Netzebene:
       type: string
       enum: [hoes, hoes_hs, hs, hs_ms, ms, ms_ns, ns]

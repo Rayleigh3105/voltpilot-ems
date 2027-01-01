@@ -108,7 +108,7 @@ public class OcppTransactionEconomicsService {
             }
             if (econ != null) {
                 Double spot = spotBySlot.get(bucket);
-                Double importCt = econ.importPriceCtKwh(spot);
+                Double importCt = econ.importPriceCtKwh(spot, bucket);
                 Double exportCt = econ.exportValueCtKwh(spot, bucket);
                 if (importCt != null) {
                     importCtSum += importCt;

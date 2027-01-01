@@ -86,6 +86,7 @@ class ModulBuchungArchitekturTest {
             entry("DbHealthMetricsCollector", "liest nur: Kennzahlen des Betriebs"),
             entry("DbStorageMetricsCollector", "liest nur: Kennzahlen des Betriebs"),
             entry("FleetMetricsCollector", "liest nur: Kennzahlen des Betriebs"),
+            entry("Modul3Metrik", "liest nur: Kennzahlen des Betriebs"),
             entry("GemeinsameSteuerungMetrikSammler", "liest nur: Kennzahlen des Betriebs"),
             entry("UemsMetricsCollector", "liest nur: Kennzahlen des Betriebs"),
             entry("VerbundBilanzMetrik", "liest nur: Kennzahlen des Betriebs"),

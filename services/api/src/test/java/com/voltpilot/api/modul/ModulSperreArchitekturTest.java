@@ -191,6 +191,8 @@ class ModulSperreArchitekturTest {
                 "OCPP-Einstellungen der Wallbox (Basis Zuhause); Ändern fragt das Recht nach Ziel");
         m.put("SiteOcppController",
                 "Ladevorgänge, Zählerwerte und Protokoll der Ladepunkte: Überwachen und Verlauf");
+        m.put("Modul3Controller",
+                "das zeitabhängige Netzentgelt ist ein Bestandteil der Preisfassung, Stammdaten der Anlage");
         m.put("SitePreisfassungController",
                 "die Preisfassungen als Stammdaten der Anlage");
         m.put("SiteProfileController",

@@ -116,7 +116,7 @@ public class PreisfassungZustellungLaeufer {
      * Zieht EINE Anlage nach, wenn die jetzt wirksame Fassung von {@code site}/{@code site_supply_price} abweicht.
      * {@code true}, wenn etwas geschrieben wurde. Muss unter einem aktiven {@link TenantContext} laufen.
      *
-     * <p>Die drei Teile (Tarif, Einspeisevergütung, Preisblatt) schreibt sie als DREI eigene Anweisungen, nicht in
+     * <p>Die vier Teile (Tarif, Einspeisevergütung, Netzentgelt nach Uhrzeit, Preisblatt) schreibt sie als eigene Anweisungen, nicht in
      * einer Transaktion: ein Selbstaufruf aus {@link #lauf()} innerhalb derselben Klasse würde Springs Proxy ohnehin
      * umgehen ({@code @Transactional} griffe hier nicht), und die zustandslose Vergleichs-Konvergenz (wie bei
      * {@code LadeparkGrenzeLaeufer}) macht das unschädlich - ein Abbruch mittendrin holt der nächste Takt nach.
@@ -139,6 +139,14 @@ public class PreisfassungZustellungLaeufer {
         if (g != null && (!gleich(jetzt.einspeiseverguetungCtKwh(), g.angegebenCtKwh())
                 || !Objects.equals(jetzt.inbetriebnahmeAbSolarspitzengesetz(), g.inbetriebnahmeAbSolarspitzengesetz()))) {
             verguetung.setAngegeben(siteId, jetzt.einspeiseverguetungCtKwh(), jetzt.inbetriebnahmeAbSolarspitzengesetz());
+            geaendert = true;
+        }
+
+        // Nach den übrigen Teilen: der Trigger zeichnet die Wahl mit dem Netzbetreiber von heute auf.
+        if (jdbc.update("UPDATE site SET netzentgelt_modul3 = ?, netzentgelt_modul3_eigen = ?::jsonb"
+                + " WHERE id = ? AND (netzentgelt_modul3 IS DISTINCT FROM ?"
+                + " OR netzentgelt_modul3_eigen IS DISTINCT FROM ?::jsonb)",
+                jetzt.modul3(), jetzt.modul3Eigen(), siteId, jetzt.modul3(), jetzt.modul3Eigen()) > 0) {
             geaendert = true;
         }
 
@@ -179,14 +187,16 @@ public class PreisfassungZustellungLaeufer {
             String tarifArt, BigDecimal tarifParamCtKwh, boolean preisblatt,
             BigDecimal netzentgeltArbeitspreisCt, BigDecimal stromsteuerCt, BigDecimal konzessionsabgabeCt,
             BigDecimal umlagenCt, BigDecimal vertriebsaufschlagCt, BigDecimal ustPct, LocalDate komponentenStand,
-            BigDecimal einspeiseverguetungCtKwh, Boolean inbetriebnahmeAbSolarspitzengesetz) {
+            BigDecimal einspeiseverguetungCtKwh, Boolean inbetriebnahmeAbSolarspitzengesetz,
+            boolean modul3, String modul3Eigen) {
     }
 
     private JetzigeFassung jetzigeFassung(UUID siteId) {
         List<JetzigeFassung> rows = jdbc.query(
                 "SELECT tarif_art, tarif_param_ct_kwh, preisblatt, netzentgelt_arbeitspreis_ct, stromsteuer_ct,"
                         + " konzessionsabgabe_ct, umlagen_ct, vertriebsaufschlag_ct, ust_pct, komponenten_stand,"
-                        + " einspeiseverguetung_ct_kwh, inbetriebnahme_ab_solarspitzengesetz"
+                        + " einspeiseverguetung_ct_kwh, inbetriebnahme_ab_solarspitzengesetz,"
+                        + " modul3, modul3_eigen::text AS modul3_eigen"
                         + " FROM anlage_preiszeitraum WHERE site_id = ? AND von <= now() AND bis > now()",
                 (rs, i) -> new JetzigeFassung(
                         rs.getString("tarif_art"), rs.getBigDecimal("tarif_param_ct_kwh"), rs.getBoolean("preisblatt"),
@@ -195,7 +205,8 @@ public class PreisfassungZustellungLaeufer {
                         rs.getBigDecimal("vertriebsaufschlag_ct"), rs.getBigDecimal("ust_pct"),
                         rs.getObject("komponenten_stand", LocalDate.class),
                         rs.getBigDecimal("einspeiseverguetung_ct_kwh"),
-                        rs.getObject("inbetriebnahme_ab_solarspitzengesetz", Boolean.class)),
+                        rs.getObject("inbetriebnahme_ab_solarspitzengesetz", Boolean.class),
+                        rs.getBoolean("modul3"), rs.getString("modul3_eigen")),
                 siteId);
         return rows.isEmpty() ? null : rows.get(0);
     }

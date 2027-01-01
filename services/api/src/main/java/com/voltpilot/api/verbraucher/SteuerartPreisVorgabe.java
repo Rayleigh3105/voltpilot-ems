@@ -49,7 +49,7 @@ public class SteuerartPreisVorgabe {
 
     public SteuerartPreisVorgabe(JdbcTemplate jdbc, OptimizerProperties optimizer) {
         this.jdbc = jdbc;
-        this.importPriceCt = SlotEconomics.importPriceCtSql("p.price_eur_mwh",
+        this.importPriceCt = SlotEconomics.importPriceCtSql("p.price_eur_mwh", "p.ts",
                 optimizer.defaultSupplyComponents());
     }
 
@@ -66,6 +66,9 @@ public class SteuerartPreisVorgabe {
     public BigDecimal fuerAnlage(UUID siteId, Instant jetzt) {
         Instant von = jetzt.minus(RUECKSCHAU);
         try {
+            if (fest(siteId)) {
+                return zwischenDenStufen(siteId, jetzt);
+            }
             BigDecimal q = jdbc.queryForObject(
                     "SELECT percentile_cont(?) WITHIN GROUP (ORDER BY " + importPriceCt + ") "
                             + "FROM site s "
@@ -89,6 +92,32 @@ public class SteuerartPreisVorgabe {
             log.warn("Preis-Vorgabe der Anlage {} nicht berechenbar: {}", siteId, e.toString());
             return null;
         }
+    }
+
+    private boolean fest(UUID siteId) {
+        return !jdbc.queryForList("SELECT 1 FROM site s " + SlotEconomics.heutigePreisFassungJoinSql("s.id")
+                + "WHERE s.id = ? AND pf.tarif_art = 'fest' AND pf.tarif_param_ct_kwh IS NOT NULL", siteId)
+                .isEmpty();
+    }
+
+    /**
+     * Beim festen Tarif liegt die Grenze mitten zwischen günstiger und normaler Netzentgelt-Stufe - ein Quartil
+     * der Preise träfe bei nur drei Werten eine der Stufen selbst. {@code null} ohne günstigere Stufe in den
+     * nächsten sieben Tagen. Nicht auf halbe Cent gerundet: bei kleinem Abstand fiele die Grenze auf eine Stufe.
+     */
+    private BigDecimal zwischenDenStufen(UUID siteId, Instant jetzt) {
+        return jdbc.queryForList(
+                "SELECT CASE WHEN t.tief < 0 THEN round(t.tarif + t.tief / 2, 2) END FROM ("
+                        + "SELECT pf.tarif_param_ct_kwh AS tarif, min(netz_modul3_aufschlag_ct("
+                        + "pf.modul3_netzbetreiber_id, pf.modul3_eigen, COALESCE(pf.ust_pct, 19), g.slot)) AS tief "
+                        + "FROM generate_series(time_bucket('15 minutes', ?::timestamptz), ?::timestamptz,"
+                        + " interval '15 minutes') AS g(slot) "
+                        + "JOIN anlage_preiszeitraum pf ON pf.site_id = ? AND g.slot >= pf.von AND g.slot < pf.bis "
+                        + "WHERE pf.modul3 AND pf.tarif_art = 'fest' "
+                        + "GROUP BY pf.tarif_param_ct_kwh ORDER BY min(g.slot) LIMIT 1) t",
+                BigDecimal.class, java.sql.Timestamp.from(jetzt),
+                java.sql.Timestamp.from(jetzt.plus(RUECKSCHAU)), siteId)
+                .stream().filter(java.util.Objects::nonNull).findFirst().orElse(null);
     }
 
     /** Auf 0,5 ct kaufmaennisch, nie unter 0 - und {@code null} bleibt {@code null}. */

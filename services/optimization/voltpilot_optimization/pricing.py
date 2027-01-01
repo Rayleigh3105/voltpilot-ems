@@ -62,6 +62,7 @@ from voltpilot_optimization.config import (
     default_supply_components_enabled,
     eeg_rate_schedule,
 )
+from voltpilot_optimization.netzentgelt_modul3 import Abschnitt, aufschlag_ct_kwh
 
 logger = logging.getLogger("voltpilot.optimization.pricing")
 
@@ -210,6 +211,8 @@ class SiteTariff:
     inbetriebnahme_ab_solarspitzengesetz: bool | None = None
     supply_price: SupplyPriceComponents | None = None
     pv_einheiten: tuple[PvEinheit, ...] = ()
+    #: Die Zeiträume mit gewähltem § 14a-Modul 3 (leer = keine Wahl, jeder Preis wie ohne).
+    modul3: tuple[Abschnitt, ...] = ()
 
 
 def structured_import_prices(
@@ -225,6 +228,26 @@ def structured_import_prices(
 
 
 def import_prices(
+    tariff: SiteTariff,
+    spot_eur_mwh: list[float],
+    site_id=None,
+    slot_starts: list[datetime] | None = None,
+) -> list[float]:
+    """The supply tariff's price of :func:`_tarif_preise`, plus the
+    § 14a Modul 3 surcharge of each slot where the site chose it (needs
+    ``slot_starts``)."""
+    preise = _tarif_preise(tariff, spot_eur_mwh, site_id)
+    if not tariff.modul3:
+        return preise
+    if slot_starts is None:
+        raise ValueError("Modul 3 braucht die Startzeiten der Viertelstunden")
+    return [
+        p + aufschlag_ct_kwh(tariff.modul3, start) * CT_PER_KWH_TO_EUR_PER_MWH
+        for p, start in zip(preise, slot_starts, strict=True)
+    ]
+
+
+def _tarif_preise(
     tariff: SiteTariff, spot_eur_mwh: list[float], site_id=None
 ) -> list[float]:
     """The per-slot cost of one imported kWh under the site's supply tariff

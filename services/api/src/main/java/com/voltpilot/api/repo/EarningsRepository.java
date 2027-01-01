@@ -271,7 +271,7 @@ public class EarningsRepository {
      */
     public static String eigenverbrauchsWertEurSql(boolean defaultSupplyComponents) {
         return "(" + SELBSTVERBRAUCH_KWH + " * "
-                + SlotEconomics.importPriceCtSql("p.price_eur_mwh", defaultSupplyComponents)
+                + SlotEconomics.importPriceCtSql("p.price_eur_mwh", "r.bucket", defaultSupplyComponents)
                 + " / 100.0)";
     }
 
@@ -497,7 +497,8 @@ public class EarningsRepository {
 
     public EarningsRepository(JdbcTemplate jdbc, OptimizerProperties optimizer) {
         this.jdbc = jdbc;
-        String importCt = SlotEconomics.importPriceCtSql("p.price_eur_mwh", optimizer.defaultSupplyComponents());
+        String importCt = SlotEconomics.importPriceCtSql("p.price_eur_mwh", "r.bucket",
+                optimizer.defaultSupplyComponents());
         EegRates eegRates = EegRates.fromJson(optimizer.eegRatesJson());
         String exportCt = SlotEconomics.exportValueCtSql("p.price_eur_mwh", "r.bucket", eegRates);
         // H3: dieselbe Komposition mit den Anlagen-Teilen aus der Zeile je Anlage (ANLAGE_CTE).

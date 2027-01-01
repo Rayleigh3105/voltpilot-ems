@@ -77,7 +77,7 @@ class EarningsStammdatenJeAnlageGleichheitTest {
                     + " AND b.max_discharge_kw IS NOT NULL ";
 
     private static String importPriceEurKwh(OptimizerProperties o) {
-        return "(" + SlotEconomics.importPriceCtSql("p.price_eur_mwh", o.defaultSupplyComponents()) + " / 100.0)";
+        return "(" + SlotEconomics.importPriceCtSql("p.price_eur_mwh", "r.bucket", o.defaultSupplyComponents()) + " / 100.0)";
     }
 
     private static String exportValueEurKwh(OptimizerProperties o) {
@@ -136,7 +136,7 @@ class EarningsStammdatenJeAnlageGleichheitTest {
         String einspeiseErloesEur = "(r.grid_export_kwh * " + exportValueEurKwh(o) + ")";
         String stromkostenEur = "(r.grid_import_kwh * " + importPriceEurKwh(o) + ")";
         String eigenverbrauchsWertEur = "(" + SELBSTVERBRAUCH_KWH + " * "
-                + SlotEconomics.importPriceCtSql("p.price_eur_mwh", o.defaultSupplyComponents()) + " / 100.0)";
+                + SlotEconomics.importPriceCtSql("p.price_eur_mwh", "r.bucket", o.defaultSupplyComponents()) + " / 100.0)";
         return "WITH " + PRICE_SLOT_CTE
                 + "SELECT r.site_id, " + start + " AS bucket_start,"
                 + " sum(" + einspeiseErloesEur + ") FILTER (WHERE " + PRICED + ") AS einspeise_erloes_eur,"

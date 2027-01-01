@@ -93,6 +93,7 @@ from voltpilot_optimization.load_nowcast import (
     ewma_residual,
 )
 from voltpilot_optimization.pv_nowcast import apply_pv_nowcast, window_mean
+from voltpilot_optimization.netzentgelt_modul3 import load_modul3
 from voltpilot_optimization.pricing import (
     PvEinheit,
     SiteTariff,
@@ -594,6 +595,7 @@ def load_battery_sites(
     # blend; a site absent here (or with an incomplete unit) keeps planning
     # on the legacy asset aggregate below, byte-identically.
     pv_einheiten = load_pv_einheiten(dsn, site_id)
+    filter_site_id = site_id  # die Zeilenschleife unten belegt ``site_id`` neu
     sites: list[BatterySite] = []
     with psycopg.connect(dsn) as conn, conn.cursor() as cur:
         cur.execute(
@@ -631,7 +633,10 @@ def load_battery_sites(
             ).format(**_anlagen_sql(ohne_speicher)),
             {"site_id": str(site_id) if site_id is not None else None},
         )
-        for row in cur.fetchall():
+        rows = cur.fetchall()
+        # Ohne Anlage nichts zu fragen; die Wahl gilt je Anlage und Zeitraum (Preisfassungen).
+        modul3 = load_modul3(dsn, filter_site_id) if rows else {}
+        for row in rows:
             (
                 tenant_id, site_id, device_id, zone, cap, chg, dis, eff,
                 netzladen, lat, lon, wear_ct,
@@ -739,6 +744,7 @@ def load_battery_sites(
                         # (empty tuple = legacy single-plant fields above,
                         # byte-identically - report §5.2).
                         pv_einheiten=tuple(pv_einheiten.get(site_id, [])),
+                        modul3=modul3.get(site_id, ()),
                         # No site_supply_price row = None = the legacy import
                         # model, byte-identically (report §3.1 rollout rule).
                         supply_price=(
@@ -1286,7 +1292,9 @@ def gather_inputs(
         market_values = _load_market_values(
             dsn, sorted({berlin_month(s) for s in slot_starts})
         )
-    import_series = import_prices(site.tariff, spot, site_id=site.site_id)
+    import_series = import_prices(
+        site.tariff, spot, site_id=site.site_id, slot_starts=slot_starts
+    )
     export_series = export_values(
         site.tariff,
         site.netzladen_erlaubt,

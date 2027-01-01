@@ -173,7 +173,18 @@ public final class SteuerartSatz {
              * im Core (Heizstab-Regler, Ladepunkt-Bahn). false = Docker-Box,
              * meldende Edge Light ODER unbekannt - unbekannt sperrt nie still.
              */
-            boolean boxOhneVerbraucherregeln) {
+            boolean boxOhneVerbraucherregeln,
+            /* Fester Tarif mit Netzentgelt nach Uhrzeit (§ 14a Modul 3): es gibt günstigere Viertelstunden. */
+            boolean netzentgeltGuenstig) {
+
+        /** Der Kontext ohne zeitabhängiges Netzentgelt. */
+        public Kontext(String entityType, BigDecimal ratedPowerKw, BigDecimal minPowerKw,
+                String confirmationChannel, String tarifArt, boolean hatPv,
+                BigDecimal preisgrenzeVorgabeCtKwh, boolean hatSpeicher, BigDecimal speicherKapazitaetKwh,
+                boolean boxOhneVerbraucherregeln) {
+            this(entityType, ratedPowerKw, minPowerKw, confirmationChannel, tarifArt, hatPv,
+                    preisgrenzeVorgabeCtKwh, hatSpeicher, speicherKapazitaetKwh, boxOhneVerbraucherregeln, false);
+        }
 
         /** Der Kontext ohne die Box-Art (jeder Aufrufer vor 04.11.2026). */
         public Kontext(String entityType, BigDecimal ratedPowerKw, BigDecimal minPowerKw,
@@ -372,7 +383,7 @@ public final class SteuerartSatz {
         }
         if (guenstig) {
             String tarif = k.tarifArt() == null ? "" : k.tarifArt();
-            if ("dynamisch".equals(tarif)) {
+            if ("dynamisch".equals(tarif) || ("fest".equals(tarif) && k.netzentgeltGuenstig())) {
                 return null;
             }
             return "fest".equals(tarif) ? GRUND_TARIF_FEST : GRUND_TARIF_UNBEKANNT;

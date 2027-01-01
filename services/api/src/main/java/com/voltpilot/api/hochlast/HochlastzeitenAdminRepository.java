@@ -25,8 +25,14 @@ public class HochlastzeitenAdminRepository {
         this.json = json;
     }
 
+    /**
+     * Ohne die nur aus der Par14a-Database übernommenen Netzbetreiber ({@code created_by = 'par14a'}), solange sie
+     * weder eine Anlage noch eine Veröffentlichung haben: rund 750 leere Zeilen verdeckten die eigene Pflege.
+     */
     public List<HochlastzeitenDto.Netzbetreiber> netzbetreiber() {
-        return jdbc.query("SELECT id, name FROM netz_betreiber ORDER BY lower(name)",
+        return jdbc.query("SELECT id, name FROM netz_betreiber g WHERE g.created_by <> 'par14a' "
+                + "OR EXISTS (SELECT 1 FROM netz_hochlastzeit h WHERE h.netz_betreiber_id = g.id) "
+                + "OR EXISTS (SELECT 1 FROM site s WHERE s.netzbetreiber_id = g.id) ORDER BY lower(name)",
                 (rs, n) -> new HochlastzeitenDto.Netzbetreiber(rs.getObject("id", UUID.class), rs.getString("name")));
     }
 
@@ -62,7 +68,9 @@ public class HochlastzeitenAdminRepository {
     /** @return leer, wenn es den Namen schon gibt */
     public List<UUID> anlegen(String name, String wer) {
         return jdbc.query("INSERT INTO netz_betreiber (name, created_by) VALUES (?, ?) "
-                + "ON CONFLICT (lower(name)) DO NOTHING RETURNING id", (rs, n) -> rs.getObject("id", UUID.class), name,
+                // Einen nur übernommenen Netzbetreiber anzulegen holt ihn in die Pflege.
+                + "ON CONFLICT (lower(name)) DO UPDATE SET created_by = EXCLUDED.created_by "
+                + "WHERE netz_betreiber.created_by = 'par14a' RETURNING id", (rs, n) -> rs.getObject("id", UUID.class), name,
                 wer);
     }
 

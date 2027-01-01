@@ -36,6 +36,7 @@ from voltpilot_market_data.market_value_persistence import (
     TimescaleMarketValueRepository,
 )
 from voltpilot_market_data.market_value_service import refresh_market_values
+from voltpilot_market_data.netzentgelt_modul3 import aktualisieren as netzentgelte_aktualisieren
 from voltpilot_market_data.netztransparenz import (
     NetztransparenzConfig,
     NetztransparenzMarketValueSource,
@@ -215,6 +216,17 @@ def _build_parser() -> argparse.ArgumentParser:
     market_values.add_argument(
         "--log-level", default="INFO", help="logging level (default INFO)"
     )
+    netzentgelte = sub.add_parser(
+        "netzentgelte",
+        help="refresh the time-variable grid fees (§14a Modul 3) of this and next year "
+        "from the Par14a-Database (CC BY 4.0) - one-shot",
+    )
+    netzentgelte.add_argument(
+        "--persist", action="store_true", help="write into netz_betreiber / netz_modul3"
+    )
+    netzentgelte.add_argument(
+        "--log-level", default="INFO", help="logging level (default INFO)"
+    )
     return parser
 
 
@@ -275,6 +287,10 @@ def _refresh_market_values_once(env: dict[str, str], persist: bool) -> str:
         f"{result.published_rows} published rows, "
         f"{result.provisional_rows} provisional rows ({provisional})"
     )
+
+
+def _refresh_grid_fees_once(env: dict[str, str], persist: bool) -> str:
+    return netzentgelte_aktualisieren(env, _today_utc().year, _dsn_from_env(env) if persist else None)
 
 
 def _solar_generation_source(env: dict[str, str]) -> FallbackSolarGenerationSource:
@@ -345,6 +361,10 @@ def main(argv: list[str] | None = None) -> int:
         print(_refresh_market_values_once(env, args.persist))
         return 0
 
+    if args.command == "netzentgelte":
+        print(_refresh_grid_fees_once(env, args.persist))
+        return 0
+
     if args.command == "serve":
         source = _build_source(env, args.source)
         repository = _repository_for(env, args.persist)
@@ -371,6 +391,7 @@ def main(argv: list[str] | None = None) -> int:
             }},
         )
         cycle = 0
+        grid_fees_day: date | None = None
         while not runtime.stopping:
             today = _today_utc()
             tomorrow = today + timedelta(days=1)
@@ -401,6 +422,16 @@ def main(argv: list[str] | None = None) -> int:
                 except Exception as exc:  # keep the loop alive
                     logging.getLogger("voltpilot.market_data").warning(
                         "serve.market_values_failed",
+                        extra={"context": {"error": str(exc)}},
+                    )
+            # Once a day is enough: price sheets change a few times a year.
+            if args.persist and env.get("PAR14A_ENABLED", "true").lower() != "false" and grid_fees_day != today:
+                try:
+                    print(_refresh_grid_fees_once(env, True))
+                    grid_fees_day = today
+                except Exception as exc:  # keep the loop alive; the stored values stay
+                    logging.getLogger("voltpilot.market_data").warning(
+                        "serve.grid_fees_failed",
                         extra={"context": {"error": str(exc)}},
                     )
             # A cycle counts as failed only when NEITHER day could be fetched

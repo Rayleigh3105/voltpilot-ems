@@ -1,0 +1,41 @@
+-- Echter Auszug aus par14a_2027.sqlite (Release daten-2027): N-ERGIE, Bayernwerk, ein Fenster über Mitternacht.
+-- Par14a-Database (the78mole), CC BY 4.0, https://github.com/the78mole/Par14a-Database
+-- Geändert: nur die gelesenen Spalten und drei Netzbetreiber.
+CREATE TABLE meta (schluessel TEXT PRIMARY KEY, wert TEXT NOT NULL);
+CREATE TABLE vnb (vnb_id TEXT PRIMARY KEY, name TEXT NOT NULL);
+CREATE TABLE preisblatt (vnb_id TEXT, jahr INTEGER, status TEXT, preisblatt_url TEXT, m3_ht_ct_kwh REAL, m3_st_ct_kwh REAL, m3_nt_ct_kwh REAL, m3_quartale_aktiv TEXT);
+CREATE TABLE m3_zeitfenster (vnb_id TEXT, jahr INTEGER, quartal INTEGER, stufe TEXT, von TEXT, bis TEXT);
+INSERT INTO meta VALUES ('jahr', '2027');
+INSERT INTO meta VALUES ('version', '2026-12-29+ba77298');
+INSERT INTO vnb VALUES ('479', 'N-ERGIE Netz GmbH');
+INSERT INTO preisblatt VALUES ('479', 2027, 'vorlaeufig', 'https://www.n-ergie-netz.de/public/remotemedien/media/nng/produkte_und_dienstleistungen_2/netzentgelte_1/netzentgelte_strom/ne_strom_2027_vorl/N_Preisblatt6a_steuerbare_Verbrauchseinrichtung_ab2024_vorl_2027.pdf', 10.78, 5.39, 2.06, '1,2,3,4');
+INSERT INTO m3_zeitfenster VALUES ('479', 2027, 1, 'HT', '17:00', '21:00');
+INSERT INTO m3_zeitfenster VALUES ('479', 2027, 1, 'NT', '00:00', '06:00');
+INSERT INTO m3_zeitfenster VALUES ('479', 2027, 1, 'NT', '11:00', '15:00');
+INSERT INTO m3_zeitfenster VALUES ('479', 2027, 1, 'NT', '23:00', '24:00');
+INSERT INTO m3_zeitfenster VALUES ('479', 2027, 2, 'HT', '17:00', '21:00');
+INSERT INTO m3_zeitfenster VALUES ('479', 2027, 2, 'NT', '00:00', '06:00');
+INSERT INTO m3_zeitfenster VALUES ('479', 2027, 2, 'NT', '11:00', '15:00');
+INSERT INTO m3_zeitfenster VALUES ('479', 2027, 2, 'NT', '23:00', '24:00');
+INSERT INTO m3_zeitfenster VALUES ('479', 2027, 3, 'HT', '17:00', '21:00');
+INSERT INTO m3_zeitfenster VALUES ('479', 2027, 3, 'NT', '00:00', '06:00');
+INSERT INTO m3_zeitfenster VALUES ('479', 2027, 3, 'NT', '11:00', '15:00');
+INSERT INTO m3_zeitfenster VALUES ('479', 2027, 3, 'NT', '23:00', '24:00');
+INSERT INTO m3_zeitfenster VALUES ('479', 2027, 4, 'HT', '17:00', '21:00');
+INSERT INTO m3_zeitfenster VALUES ('479', 2027, 4, 'NT', '00:00', '06:00');
+INSERT INTO m3_zeitfenster VALUES ('479', 2027, 4, 'NT', '11:00', '15:00');
+INSERT INTO m3_zeitfenster VALUES ('479', 2027, 4, 'NT', '23:00', '24:00');
+INSERT INTO vnb VALUES ('1068', 'Bayernwerk Netz GmbH');
+INSERT INTO preisblatt VALUES ('1068', 2027, 'vorlaeufig', 'https://www.bayernwerk-netz.de/content/dam/revu-global/bayernwerk-netz/files/netz/netzzugang/netzentgeltestrom/bayernwerk-preisblatt-netzentgelte-2027-vorlauefig.pdf', 8.74, 5.51, 0.55, '2,3');
+INSERT INTO m3_zeitfenster VALUES ('1068', 2027, 2, 'HT', '18:00', '21:00');
+INSERT INTO m3_zeitfenster VALUES ('1068', 2027, 2, 'NT', '10:00', '15:00');
+INSERT INTO m3_zeitfenster VALUES ('1068', 2027, 3, 'HT', '18:00', '21:00');
+INSERT INTO m3_zeitfenster VALUES ('1068', 2027, 3, 'NT', '10:00', '15:00');
+INSERT INTO vnb VALUES ('772', 'Stadtwerke Ludwigsfelde GmbH');
+INSERT INTO preisblatt VALUES ('772', 2027, 'vorlaeufig', 'https://www.enwg-veroeffentlichungen.de/ludwigsfelde2/Netze/Stromnetz/Netzzugang-Entgelte/Preisblatt-voraussichtliche-NNE-Strom-2027.pdf', 7.93, 6.12, 1.58, '1,4');
+INSERT INTO m3_zeitfenster VALUES ('772', 2027, 1, 'HT', '08:30', '15:15');
+INSERT INTO m3_zeitfenster VALUES ('772', 2027, 1, 'HT', '17:15', '21:15');
+INSERT INTO m3_zeitfenster VALUES ('772', 2027, 1, 'NT', '23:00', '06:45');
+INSERT INTO m3_zeitfenster VALUES ('772', 2027, 4, 'HT', '08:30', '15:15');
+INSERT INTO m3_zeitfenster VALUES ('772', 2027, 4, 'HT', '17:15', '21:15');
+INSERT INTO m3_zeitfenster VALUES ('772', 2027, 4, 'NT', '23:00', '06:45');
