@@ -4,7 +4,7 @@ import { welt } from '../welten';
 import { registriereWerte } from './werte';
 
 // Absicht (Bauplan der Demo: Wind ohne Eurobetrag): wie der Server nennt die Demo eine Anlage ohne Solar in den
-// Erlösen, ohne Betrag. Behobener Fehler: das Cockpit des Windparks zeigte sonst den Betrag der zuvor offenen Anlage.
+// Erlösen, ohne Betrag. Ohne diese Antwort zeigte das Cockpit des Windparks den Betrag der zuvor offenen Anlage.
 const urspruenglich = window.fetch;
 beforeAll(() => {
   installiereNetz();

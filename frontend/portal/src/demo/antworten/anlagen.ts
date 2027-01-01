@@ -7,7 +7,7 @@ import { ausstattungFaehigkeiten } from '../../ausstattung';
 import { derive } from '../../topology';
 import { get } from '../netz';
 import {
-  AUFSCHLAG_CT, bisJetzt, erzeugungKw, erzeugungKwh, hatGeld, lage as werte, summe, tagesSumme, verbrauchGemessen, type Anlage,
+  AUFSCHLAG_CT, SPITZEN_RESERVE_PCT, bisJetzt, erzeugungKw, erzeugungKwh, hatGeld, lage as werte, summe, tagesSumme, verbrauchGemessen, type Anlage,
 } from '../modell';
 import { LESER_RECHTE, VERWALTER_RECHTE } from '../rechte';
 import { standorte as demoStandorte, type DemoStandort, type Welt } from '../welten';
@@ -29,7 +29,7 @@ export function site(a: Anlage): Site {
     tarifArt: 'dynamisch', tarifParamCtKwh: AUFSCHLAG_CT, netzladenErlaubt: a.zielKw != null,
     maxFeedInKw: a.pvKwp ? Math.round(a.pvKwp * 0.7) : a.bhkwKw || a.windKw || null,
     leistungspreisEurKw: a.zielKw ? 96 : null, abrechnungLeistung: a.zielKw ? 'jahr' : null,
-    peakReserveSocPct: a.zielKw ? 30 : null, inbetriebnahme: '2025-05-14',
+    peakReserveSocPct: a.zielKw ? SPITZEN_RESERVE_PCT : null, inbetriebnahme: '2025-05-14',
   };
 }
 

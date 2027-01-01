@@ -125,7 +125,7 @@ function plan(a: Anlage, tag: string): SchedulePlan | undefined {
         start: viertelStart(tag, i), batteryKw: w.battKw, gridKw: w.gridKw, socPct: w.socPct, priceEurMwh: w.preisEurMwh,
         costEur: cent(kosten(w.gridKw)), baselineCostEur: cent(kosten(ohne)), curtailKw: 0, pvKw: w.pvKw, loadKw: w.loadKw,
         measuredLoadKw: vorbei ? w.loadKw : null, measuredPvKw: vorbei ? w.pvKw : null,
-        slotRole: w.battKw > 0.05 ? (w.gridKw > 0.05 ? 'guenstig_laden' : 'pv_speichern') : w.battKw < -0.05 ? (a.zielKw ? 'spitze_kappen' : 'eigenverbrauch') : 'warten',
+        slotRole: w.battKw > 0.05 ? (w.gridKw > 0.05 ? 'guenstig_laden' : 'pv_speichern') : w.battKw < -0.05 ? (a.zielKw && ohne > a.zielKw * 0.9 ? 'spitze_kappen' : 'eigenverbrauch') : 'warten',
         slotFlags: [], storedValueCtKwh: 14.2, gridValueCtKwh: bezugCt, peakPressureEurKw: null,
         importPriceCtKwh: bezugCt, exportValueCtKwh: VERGUETUNG_EUR * 100, importPriceSource: 'boerse',
       };
@@ -137,8 +137,7 @@ function spitze(a: Anlage): PeakShaving | null {
   if (!a.zielKw) return null;
   let peak = 0;
   let ohne = 0;
-  // Die letzten 45 Tage reichen für die Jahresspitze und halten die Rechnung klein.
-  for (const t of Array.from({ length: 45 }, (_, i) => plusTage(heute(), i - 44))) {
+  for (const t of tageVon('year', heute()).filter((t) => t <= heute())) {
     for (const w of tagesgang(a, t).slice(0, gemessen(a, t))) {
       peak = Math.max(peak, w.gridKw);
       ohne = Math.max(ohne, w.gridKw - w.battKw);

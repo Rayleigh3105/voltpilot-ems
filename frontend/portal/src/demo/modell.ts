@@ -111,6 +111,9 @@ function ladepark(a: Anlage, stunde: number): number {
   return 0;
 }
 
+/** Der Ladestand, den ein Betrieb für die Lastspitze zurückhält. */
+export const SPITZEN_RESERVE_PCT = 30;
+
 /** Was ein Besucher am Ladepunkt gewählt hat; neu laden setzt es zurück. */
 export const ladeWahl = new Map<string, 'voll' | 'pause'>();
 
@@ -172,8 +175,10 @@ function rechne(a: Anlage, tag: string, anfang: number): { werte: Wert[]; ende: 
       // Im Winter reicht die Sonne nicht: weit unter dem Ziel lädt der Betrieb günstig aus dem Netz nach, sonst wäre
       // der Speicher zur Mittagsspitze leer und das Ziel nicht gehalten.
       else if (a.zielKw != null && -rest < a.zielKw * 0.7 && guenstig(stunde)) batt = Math.min(a.zielKw * 0.7 + rest, a.akkuKw, frei);
-      // Nachts bleibt für die Spitze am Morgen Reserve: der Betrieb entlädt nur zur Kappung.
       else if (a.zielKw == null) batt = -Math.min(-rest, a.akkuKw, voll);
+      // Was über der Reserve für die Lastspitze liegt, nutzt der Betrieb in den teuren Abendstunden; sonst stünde der
+      // Speicher im Sommer still, weil die Sonne die Last schon unter dem Ziel hält.
+      else if (stunde >= 17 && stunde < 22 && soc > SPITZEN_RESERVE_PCT) batt = -Math.min(-rest, a.akkuKw, ((soc - SPITZEN_RESERVE_PCT) / 100) * a.akkuKwh * 4);
       soc = Math.max(10, Math.min(95, soc + (batt * 25 * (batt > 0 ? 0.95 : 1.04)) / a.akkuKwh));
     }
     // Zuhause gilt „Nur Sonne“, der Speicher zuerst: das Auto bekommt, was danach übrig ist, und sonst nichts.
@@ -200,30 +205,23 @@ export function lage(a: Anlage): Wert {
   const ladenKw = wahl ? (wahl === 'voll' ? a.wallboxKw : 0) : artKw(a, w);
   if (ladenKw == null) return w;
   const mehr = ladenKw - w.ladenKw;
-  return { ...w, ladenKw, loadKw: runde(w.loadKw + mehr), gridKw: runde(w.gridKw + mehr) };
+  // Wie die Box kappt der Speicher, was durch das Laden über den gehaltenen Wert ginge.
+  const ueber = a.zielKw != null && (w.socPct ?? 0) > 10 ? Math.max(0, w.gridKw + mehr - a.zielKw * 0.9) : 0;
+  const battKw = Math.max(w.battKw - ueber, -a.akkuKw);
+  return { ...w, ladenKw, loadKw: runde(w.loadKw + mehr), battKw: runde(battKw), gridKw: runde(w.gridKw + mehr + battKw - w.battKw) };
 }
 /** Was die gewählte Steuerart jetzt zieht, nach dem Satz, mit dem das Portal sie beschreibt; `null` = wie im Tagesgang. */
 function artKw(a: Anlage, w: Wert): number | null {
   const art = ladeArt.get(a.id);
   switch (art?.quelle) {
-    case 'sofort':
-      return a.wallboxKw;
     case 'ueberschuss': {
       const uebrig = w.pvKw + w.genKw - (w.loadKw - w.ladenKw) - Math.max(0, w.battKw);
       const boden = art.ueberschussModus === 'mindestleistung' ? art.mindestleistungKw ?? MIN_LADEN_KW : 0;
-      const sonne = uebrig >= Math.max(MIN_LADEN_KW, art.schwelleKw ?? 0) ? uebrig : 0;
+      const sonne = uebrig >= MIN_LADEN_KW ? uebrig : 0;
       return runde(Math.min(Math.max(sonne, boden), a.wallboxKw));
     }
     case 'guenstig':
       return w.preisEurMwh / 10 + AUFSCHLAG_CT < (art.preisgrenzeCtKwh ?? PREISGRENZE_CT) ? a.wallboxKw : 0;
-    case 'feste_zeiten': {
-      if (!art.fenster) return null;
-      const { tage, von, bis } = art.fenster;
-      const wochenende = [0, 6].includes(new Date(`${heute()}T12:00:00Z`).getUTCDay());
-      const uhr = new Intl.DateTimeFormat('de-DE', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Berlin' }).format(Date.now());
-      const drin = von <= bis ? uhr >= von && uhr < bis : uhr >= von || uhr < bis;
-      return drin && (tage === 'weekdays' ? !wochenende : tage === 'weekend' ? wochenende : true) ? a.wallboxKw : 0;
-    }
     default:
       return null;
   }

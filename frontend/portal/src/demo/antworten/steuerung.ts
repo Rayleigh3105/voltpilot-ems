@@ -47,7 +47,7 @@ function verbraucher(a: Anlage): SiteVerbraucher {
       chargePointId: `${a.id}-lp1`, steuerart: art, regeln: 0, aktiv: laedt,
       optionen: {
         schreibbar: true,
-        quellen: ['sofort', 'ueberschuss', 'guenstig', 'feste_zeiten'].map((id) => ({ id, gesperrt: false })),
+        quellen: ['sofort', 'ueberschuss', 'guenstig'].map((id) => ({ id, gesperrt: false })),
         ziele: [], vorgaben: { preisgrenzeCtKwh: PREISGRENZE_CT, mindestlaufzeitMinuten: 10, sperrzeitMinuten: 5 },
       },
     }] : [],
