@@ -102,6 +102,7 @@
 }
 .vp-hlz-leise a {
   color: inherit;
+  text-decoration: underline;
 }
 .vp-hlz-rechnung {
   display: grid;
