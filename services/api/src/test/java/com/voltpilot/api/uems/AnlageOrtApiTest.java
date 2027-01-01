@@ -415,7 +415,6 @@ class AnlageOrtApiTest {
         root.update("INSERT INTO netz_betreiber (id, name, created_by) VALUES (?, ?, 'test')",
                 betreiber, "Netze Ahrenberg " + betreiber);
 
-        // Dieselben Schreibwege wie die Wahl im Portal: sie setzen die Spalten an site, die Trigger zeichnen auf.
         root.update("UPDATE site SET netzbetreiber_id = ? WHERE id = ?::uuid", betreiber, anlage);
         root.update("UPDATE site SET netzentgelt_modul3 = TRUE WHERE id = ?::uuid", anlage);
         assertThat(root.queryForObject("SELECT modul3 FROM anlage_preiszeitraum WHERE site_id = ?::uuid "
