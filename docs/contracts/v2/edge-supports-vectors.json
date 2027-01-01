@@ -151,14 +151,14 @@
     },
     {
       "name": "biogas_bild",
-      "meaning": "Die Box liest das VoltPilot-Biogas-Bild v1 einer Anlagensteuerung (biogas-bild.md): Gas, Behälter, Antriebe und Motorwerte mit Funktionscode 4 ab Register 3000, einmal je Minute, nur lesend, und sendet die Werte als Messwerte der Katalogfamilie voltpilot.biogas_bild_v1 (Laufzeitstand 2026.12.23.1); erst damit nimmt der Server sie an. Die Docker-Box hat den Leser nicht und lehnt solche Punkte mit driver_unavailable ab; die Cloud fragt das Wort noch nirgends ab.",
+      "meaning": "Die Box liest das VoltPilot-Biogas-Bild v1 einer Anlagensteuerung (biogas-bild.md): Gas, Behälter, Antriebe und Motorwerte mit Funktionscode 4 ab Register 3000, einmal je Minute, nur lesend, und sendet die Werte als Messwerte der Katalogfamilie voltpilot.biogas_bild_v1 (ab Laufzeitstand 2026.12.23.1); erst damit nimmt der Server sie an. Die Docker-Box hat den Leser nicht und lehnt solche Punkte mit driver_unavailable ab; die Cloud fragt das Wort noch nirgends ab.",
       "advertised": true,
       "box_arten": ["edge_light", "edge_industrie"],
       "evidence": "edge-app/core/internal/layer1/biogas_test.go"
     },
     {
       "name": "wind_bild",
-      "meaning": "Die Box liest das VoltPilot-Wind-Bild v1 einer Anlagensteuerung (wind-bild.md): Park und bis zu 20 Windräder mit Funktionscode 4 ab Register 4000, einmal je Minute, nur lesend, und sendet die Werte als Messwerte der Katalogfamilie voltpilot.wind_bild_v1. Die Cloud sendet wind-Punkte und ein Erzeuger-Registerbild mit anlagenart wind nur an eine Box mit diesem Wort. Die Docker-Box hat den Leser nicht.",
+      "meaning": "Die Box liest das VoltPilot-Wind-Bild v1 einer Anlagensteuerung (wind-bild.md): Park und bis zu 20 Windräder mit Funktionscode 4 ab Register 4000, einmal je Minute, nur lesend, und sendet die Werte als Messwerte der Katalogfamilie voltpilot.wind_bild_v1 (ab Laufzeitstand 2027.01.01.1). Die Cloud sendet wind-Punkte und ein Erzeuger-Registerbild mit anlagenart wind nur an eine Box mit diesem Wort. Die Docker-Box hat den Leser nicht.",
       "advertised": true,
       "box_arten": ["edge_light", "edge_industrie"],
       "evidence": "edge-app/core/internal/layer1/windbild_test.go"

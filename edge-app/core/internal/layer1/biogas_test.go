@@ -199,7 +199,7 @@ func boxMitBild(t *testing.T, netz *simnetz.Speicher, optionen layer1.Options, p
 			"family":     sources.FamilyErzeugerRegisterbild,
 			"connection": map[string]any{"ip": "127.0.0.1", "port": port, "unit_id": 1}}}})
 	publish(measurements.LocalConfigTopic, map[string]any{"schema_version": "2.0", "revision": 5,
-		"catalog_version": "2026.12.23.1", "selections": auswahl})
+		"catalog_version": "2027.01.01.1", "selections": auswahl})
 	return beob
 }
 

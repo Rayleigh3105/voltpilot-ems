@@ -1,6 +1,6 @@
 {
- "catalog_version": "2026.12.23.1",
- "runtime_catalog_version": "2026.12.23.1",
+ "catalog_version": "2027.01.01.1",
+ "runtime_catalog_version": "2027.01.01.1",
  "deye_lock_sha256": "30d4ff814fbb0e17a2322370b6763666ce5181b6468700ab1dab3b879d737b02",
  "deye_direct_register_points": {
   "hybrid_1p": 193,
@@ -45,12 +45,13 @@
   "sunspec.model_213": 64,
   "voltpilot.biogas_bild_v1": 35,
   "voltpilot.erzeuger_registerbild_v1": 33,
+  "voltpilot.wind_bild_v1": 13,
   "wago.pm494": 27,
   "wago.pm495": 27
  },
  "goe_german_source_rows": 174,
  "goe_keys_with_german_label": 177,
- "manifest_sha256": "6bc6257f8867e9ecbe299e805f3ce3ebda5022aa7bfdfbb7594ee9392e52018a",
+ "manifest_sha256": "e9f8b878260e86913837b4f9dd0abd558534f3a1384a4bf842e7e059df3a3222",
  "shelly_raw_manifest_sha256": "3a68c3d0bedc74b7fc1dfdd9659743df241f45350abe1c7dbd5e8d8962a74d44",
  "source_versions": {
   "deye.string": "ac1d88b83268beeb0511b8a1b7fc8e17deddc044",
@@ -64,8 +65,9 @@
   "builtin.inverter.runtime": "voltpilot-runtime-2026-12-22-r6",
   "cloud.manufacturer_accuracy": "wago-public-sources-retrieved-2026-09-23",
   "wago.registerbild_v1": "voltpilot-wago-registerbild-v1.0-2026-09-16",
-  "voltpilot.erzeuger_registerbild_v1": "voltpilot-erzeuger-registerbild-v1.0-schlank-2026-12-18",
-  "voltpilot.biogas_bild_v1": "voltpilot-biogas-bild-v1.0-2026-12-23"
+  "voltpilot.erzeuger_registerbild_v1": "voltpilot-erzeuger-registerbild-v1.1-2027-01-01",
+  "voltpilot.biogas_bild_v1": "voltpilot-biogas-bild-v1.0-2026-12-23",
+  "voltpilot.wind_bild_v1": "voltpilot-wind-bild-v1.0-2027-01-01"
  },
  "template_counts": {
   "kaco_http_hybrid": 2,
@@ -75,19 +77,20 @@
   "sunspec.model_160": 10,
   "voltpilot.biogas_bild_v1": 25,
   "voltpilot.erzeuger_registerbild_v1": 7,
+  "voltpilot.wind_bild_v1": 7,
   "wago.pm494": 27,
   "wago.pm495": 27
  },
- "total_points": 2535,
+ "total_points": 2548,
  "quantity_counts": {
-  "active_energy": 159,
-  "active_power": 203,
+  "active_energy": 161,
+  "active_power": 207,
   "apparent_energy": 49,
   "apparent_power": 39,
   "current": 188,
   "energy_capacity": 4,
   "frequency": 36,
-  "null": 1188,
+  "null": 1195,
   "power_factor": 41,
   "reactive_energy": 104,
   "reactive_power": 42,
@@ -100,12 +103,12 @@
   "charge_discharge": 5,
   "discharge": 4,
   "export": 121,
-  "generation": 63,
+  "generation": 67,
   "import": 140,
   "import_export": 50,
   "none": 608,
-  "null": 1540
+  "null": 1549
  },
- "energy_points": 316,
+ "energy_points": 318,
  "energy_points_without_direction": 15
 }

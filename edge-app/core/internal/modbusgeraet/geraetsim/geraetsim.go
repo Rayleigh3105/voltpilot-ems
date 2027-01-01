@@ -4,7 +4,8 @@
 // FC16) and logs every one. Tests use it as an air conditioner or a cold-room
 // controller; Spiegel copies a written register into its read-back register
 // the way such a controller confirms a setpoint. BiogasBild makes it the plant
-// controller of a biogas plant with the Biogas image from register 3000 on.
+// controller of a biogas plant with the Biogas image from register 3000 on,
+// WindBild that of a wind park with the Wind image from register 4000 on.
 //
 // Simulator evidence is no hardware acceptance: what only a real device shows
 // (a refused write that answers OK, a watchdog, its own clamp) belongs in the
@@ -40,20 +41,21 @@ type Geraet struct {
 	lesen     int
 	conns     int
 
-	uhr    func() time.Time
-	biogas *biogasHerz
+	uhr  func() time.Time
+	herz map[uint16]bildHerz // heartbeat register -> its count
 }
 
-// biogasHerz is the heartbeat of the Biogas image: its value at ab.
-type biogasHerz struct {
+// bildHerz is the heartbeat of an image: its value at ab.
+type bildHerz struct {
 	ab   time.Time
 	wert uint16
 }
 
-// Biogas image (docs/contracts/v2/biogas-bild.md): heartbeat word and step.
+// Heartbeat words of the images (biogas-bild.md §11, wind-bild.md §10) and their common step.
 const (
 	BiogasHerzschlag = 3008
-	BiogasSchritt    = 500 * time.Millisecond
+	WindHerzschlag   = 4008
+	HerzSchritt      = 500 * time.Millisecond
 )
 
 // Start listens on addr ("127.0.0.1:0" for a free port).
@@ -63,7 +65,7 @@ func Start(addr string) (*Geraet, error) {
 		return nil, err
 	}
 	g := &Geraet{ln: ln, holding: map[uint16]uint16{}, input: map[uint16]uint16{},
-		coils: map[uint16]bool{}, discrete: map[uint16]bool{}, spiegel: map[uint16]uint16{}, uhr: time.Now}
+		coils: map[uint16]bool{}, discrete: map[uint16]bool{}, spiegel: map[uint16]uint16{}, uhr: time.Now, herz: map[uint16]bildHerz{}}
 	go g.serve()
 	return g, nil
 }
@@ -86,7 +88,7 @@ func (g *Geraet) Coil(addr uint16, v bool) { g.mu.Lock(); g.coils[addr] = v; g.m
 // Discrete sets a discrete input.
 func (g *Geraet) Discrete(addr uint16, v bool) { g.mu.Lock(); g.discrete[addr] = v; g.mu.Unlock() }
 
-// Uhr replaces the clock the Biogas heartbeat counts by (time.Now).
+// Uhr replaces the clock the image heartbeats count by (time.Now).
 func (g *Geraet) Uhr(jetzt func() time.Time) { g.mu.Lock(); g.uhr = jetzt; g.mu.Unlock() }
 
 // BiogasBild puts a Biogas image into the input registers (address -> word,
@@ -94,20 +96,26 @@ func (g *Geraet) Uhr(jetzt func() time.Time) { g.mu.Lock(); g.uhr = jetzt; g.mu.
 // the controller program does from library stand 2615 on (FB_VP_BiogasBild,
 // contract §11): +1 every 500 ms of the clock, however often it is read,
 // 65535 -> 0.
-func (g *Geraet) BiogasBild(woerter map[uint16]uint16) {
+func (g *Geraet) BiogasBild(woerter map[uint16]uint16) { g.bild(BiogasHerzschlag, woerter) }
+
+// WindBild puts a Wind image into the input registers (address -> word, 4000
+// on); its heartbeat at word 4008 counts like the Biogas one (wind-bild.md §10).
+func (g *Geraet) WindBild(woerter map[uint16]uint16) { g.bild(WindHerzschlag, woerter) }
+
+func (g *Geraet) bild(herz uint16, woerter map[uint16]uint16) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	for a, v := range woerter {
 		g.input[a] = v
 	}
-	g.biogas = &biogasHerz{ab: g.uhr(), wert: woerter[BiogasHerzschlag]}
+	g.herz[herz] = bildHerz{ab: g.uhr(), wert: woerter[herz]}
 }
 
 // eingang is an input register as read now.
 func (g *Geraet) eingang(a uint16) uint16 {
-	if a == BiogasHerzschlag && g.biogas != nil {
-		schritte := g.uhr().Sub(g.biogas.ab) / BiogasSchritt
-		return g.biogas.wert + uint16(int64(schritte)%65536)
+	if h, ok := g.herz[a]; ok {
+		schritte := g.uhr().Sub(h.ab) / HerzSchritt
+		return h.wert + uint16(int64(schritte)%65536)
 	}
 	return g.input[a]
 }
@@ -134,6 +142,13 @@ func (g *Geraet) Geschrieben() []Schreiben {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	return append([]Schreiben(nil), g.schreiben...)
+}
+
+// Lesungen counts the answered read requests.
+func (g *Geraet) Lesungen() int {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	return g.lesen
 }
 
 // Verbindungen counts accepted connections (the one-socket rule).

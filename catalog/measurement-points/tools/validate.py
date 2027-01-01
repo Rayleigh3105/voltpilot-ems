@@ -55,6 +55,7 @@ REQUIRED_POINT_FIELDS = {
 SOURCE_KINDS = {
     "modbus_holding", "modbus_input", "sunspec_model", "http_api_key", "rest_json", "rpc_json",
     "ocpp_sampled_value", "wago_registerbild", "erzeuger_registerbild", "biogas_bild",
+    "wind_bild",
 }
 MODBUS_SOURCE_KINDS = {"modbus_holding", "modbus_input"}
 AGGREGATIONS = {"gauge", "counter", "state", "event", "bitfield", "text", "none"}
@@ -71,6 +72,11 @@ ERZEUGER_VORLAGE = f"{ERZEUGER_FEST - ERZEUGER_BLOCK}+index*{ERZEUGER_BLOCK}+"
 # VoltPilot-Biogas-Bild v1 (docs/contracts/v2/biogas-bild.md §2): Bereich ab 3000, Wortfolge fest; Gas in den
 # Wörtern 10 … 29, Blöcke je Behälter (8 Wörter), Antrieb (6) und Motor (16) mit index ab 1.
 BIOGAS_BASIS = 3000
+# VoltPilot-Wind-Bild v1 (docs/contracts/v2/wind-bild.md §2): Bereich ab 4000; Park in den Wörtern 10 … 29,
+# je Windrad ein Block von 16 Wörtern ab Wort 30.
+WIND_BASIS = 4000
+WIND_PARK = (10, 30)
+WIND_BLOCK = (30, 16)
 BIOGAS_GAS = (10, 30)
 BIOGAS_BLOECKE = {"b": (30, 8), "a": (94, 6), "m": (190, 16)}
 # Herkunft je Zahl (UEMS AP-05 IP-4): eine Handbuch-Angabe am Punkt einer WAGO-Karte muss DEREN Artikel nennen.
@@ -125,7 +131,7 @@ def validate_manifest(errors: ValidationErrors) -> dict[str, Any]:
         source_id = source.get("id")
         ids.append(source_id)
         errors.check(isinstance(source_id, str) and bool(source_id), f"{prefix} has no id")
-        errors.check(source.get("adapter") in {"deye", "sunspec", "goe", "shelly", "ocpp", "builtin_inverter", "wago", "erzeuger", "biogas", "accuracy"}, f"{prefix} has an unsupported adapter")
+        errors.check(source.get("adapter") in {"deye", "sunspec", "goe", "shelly", "ocpp", "builtin_inverter", "wago", "erzeuger", "biogas", "wind", "accuracy"}, f"{prefix} has an unsupported adapter")
         errors.check(bool(source.get("source_commit") or source.get("source_revision")), f"{prefix} has neither commit nor revision")
         if source.get("adapter") == "sunspec":
             errors.check(len(source.get("models", [])) == 19, "SunSpec manifest must pin 19 models")
@@ -151,7 +157,7 @@ def validate_address(errors: ValidationErrors, point: dict[str, Any], prefix: st
     source_kind = point.get("source_kind")
     if address is None:
         errors.check(source_kind not in {"sunspec_model"}, f"{prefix}: SunSpec address may not be null")
-        errors.check(source_kind not in {"wago_registerbild", "erzeuger_registerbild", "biogas_bild"},
+        errors.check(source_kind not in {"wago_registerbild", "erzeuger_registerbild", "biogas_bild", "wind_bild"},
                      f"{prefix}: Registerbild address may not be null")
         return
     errors.check(isinstance(address, dict), f"{prefix}: address must be an object or null")
@@ -230,8 +236,42 @@ def validate_address(errors: ValidationErrors, point: dict[str, Any], prefix: st
             errors.check(point.get("width_bits") == width_words * 16, f"{prefix}: Registerbild width_bits mismatch")
     elif source_kind == "biogas_bild":
         validate_biogas_address(errors, point, address, prefix)
+    elif source_kind == "wind_bild":
+        validate_wind_address(errors, point, address, prefix)
     else:
         errors.check(False, f"{prefix}: {source_kind} may not have a register address")
+
+
+def validate_wind_address(errors: ValidationErrors, point: dict[str, Any], address: dict[str, Any],
+                          prefix: str) -> None:
+    """Wind-Bild v1: fester Bereich ab 4000, Park fest, je Windrad eine Vorlage mit index ab 1."""
+    offset = address.get("offset_words")
+    width_words = address.get("width_words")
+    errors.check(address.get("kind") == "registerbild_relative", f"{prefix}: wrong Registerbild address kind")
+    errors.check(address.get("base") == WIND_BASIS, f"{prefix}: the Wind image starts at {WIND_BASIS} by contract")
+    errors.check(point.get("endian") == "big", f"{prefix}: the Wind image sends the high word first (endian big)")
+    errors.check(isinstance(width_words, int) and width_words > 0, f"{prefix}: invalid Registerbild width")
+    if isinstance(width_words, int):
+        errors.check(point.get("width_bits") == width_words * 16, f"{prefix}: Registerbild width_bits mismatch")
+    abschnitt = re.fullmatch(r"wind\.(park|rad\[\*\])\.[a-z0-9_]+", str(point.get("point_key")))
+    errors.check(abschnitt is not None, f"{prefix}: a Wind key is wind.park.<feld> or wind.rad[*].<feld>")
+    if abschnitt is None:
+        return
+    rad = abschnitt.group(1) != "park"
+    errors.check(point.get("dynamic") is rad, f"{prefix}: exactly the turbine points are templates")
+    if not rad:
+        errors.check(isinstance(offset, int) and not isinstance(offset, bool), f"{prefix}: a park field has a fixed offset")
+        if isinstance(offset, int) and isinstance(width_words, int):
+            errors.check(WIND_PARK[0] <= offset and offset + width_words <= WIND_PARK[1],
+                         f"{prefix}: park field leaves the park section")
+        return
+    start, laenge = WIND_BLOCK
+    vorlage = f"{start - laenge}+index*{laenge}+"
+    feld = offset[len(vorlage):] if isinstance(offset, str) and offset.startswith(vorlage) else None
+    errors.check(feld is not None and feld.isdigit() and bool(DYNAMIC_OFFSET_RE.fullmatch(offset)),
+                 f"{prefix}: a block offset must be {vorlage}<offset in the block>")
+    if feld is not None and feld.isdigit() and isinstance(width_words, int):
+        errors.check(int(feld) + width_words <= laenge, f"{prefix}: field leaves the block")
 
 
 def validate_biogas_address(errors: ValidationErrors, point: dict[str, Any], address: dict[str, Any],

@@ -887,6 +887,59 @@ BIOGAS_TYP = {"U16": ("uint16", 0, 2**16 - 1), "S16": ("int16", -(2**15), 2**15 
               "U32": ("uint32", 0, 2**32 - 1), "S32": ("int32", -(2**31), 2**31 - 1)}
 
 
+def generate_wind(source: dict[str, Any]) -> Iterable[dict[str, Any]]:
+    """Punkte am VoltPilot-Wind-Bild v1 (docs/contracts/v2/wind-bild.md §2 bis §5, §11).
+
+    Der Vertrag legt Registerbereich und Wortfolge fest (`base` 4000, `endian` big). Der Park liegt fest bei
+    10 + Versatz; je Windrad eine Vorlage `wind.rad[*].<feld>` mit index ab 1, also Offset
+    (Start − Basis − Block) + index · Block + Versatz. Unbekannt ist das Typ-Maximum; die Box liest einmal je
+    Minute, darum keine Kadenz darunter.
+    """
+    document = read_json(source_file(source))
+    bild = document["registerbild"]
+    basis = bild["basis"]
+    for feld in document["felder"]:
+        abschnitt = bild["abschnitte"][feld["abschnitt"]]
+        template = "block" in abschnitt
+        if template:
+            offset: int | str = f"{abschnitt['start'] - basis - abschnitt['block']}+index*{abschnitt['block']}+{feld['versatz']}"
+            schluessel = f"wind.{feld['abschnitt']}[*].{feld['feld']}"
+        else:
+            offset = abschnitt["start"] - basis + feld["versatz"]
+            schluessel = f"wind.{feld['abschnitt']}.{feld['feld']}"
+        art = feld["art"]
+        value_type, lo, hi = BIOGAS_TYP[feld["typ"]]
+        yield base_point(
+            family=document["family"],
+            point_key=schluessel,
+            source_kind="wind_bild",
+            address={"base": basis, "kind": "registerbild_relative", "offset_words": offset,
+                     "width_words": feld["woerter"]},
+            selector=f"registerbild:wind-v{bild['hauptversion']}/"
+                     f"{feld['abschnitt']}{'[*]' if template else ''}+{feld['versatz']}",
+            width_bits=feld["woerter"] * 16,
+            value_type=value_type,
+            signed=feld["typ"].startswith("S"),
+            endian="big",
+            scale={"kind": "none"} if feld["skala"] == 1 else {"kind": "factor", "value": feld["skala"]},
+            unit=feld["einheit"],
+            group=feld["group"],
+            label_de=feld["label_de"],
+            label_source=feld["feld"],
+            semantic_status="known",
+            aggregation_kind=art,
+            default_cadence_s=feld["kadenz_s"],
+            min_cadence_s=bild["lesetakt_s"],
+            long_term_cadence_s=long_term_cadence(feld["einheit"], art, f"{feld['group']} {feld['feld']}"),
+            poll_group=document["poll_group"],
+            source=source,
+            range={"invalid": hi, "max": hi - 1, "min": lo},
+            dynamic=template,
+            point_key_template=template,
+            readable=True,
+        )
+
+
 def generate_biogas(source: dict[str, Any]) -> Iterable[dict[str, Any]]:
     """Punkte am VoltPilot-Biogas-Bild v1 (docs/contracts/v2/biogas-bild.md §2 bis §7, §15).
 
@@ -953,6 +1006,7 @@ ADAPTERS = {
     "ocpp": generate_ocpp,
     "shelly": generate_shelly,
     "sunspec": generate_sunspec,
+    "wind": generate_wind,
     "wago": generate_wago,
 }
 

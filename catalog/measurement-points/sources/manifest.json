@@ -150,8 +150,8 @@
       "family": "voltpilot.erzeuger_registerbild_v1",
       "id": "voltpilot.erzeuger_registerbild_v1",
       "path": "sources/voltpilot/erzeuger-registerbild-v1.json",
-      "source_revision": "voltpilot-erzeuger-registerbild-v1.0-schlank-2026-12-18",
-      "source_sha256": "4892f46a852ed1f1c9b1ea2869c9611dcc0461b854858268fcc81ba99e5a5163",
+      "source_revision": "voltpilot-erzeuger-registerbild-v1.1-2027-01-01",
+      "source_sha256": "29b836d9b89c66ffcdeecdd534f7dd2a01f275c7122eebbe2197d8800482e975",
       "source_url": "https://codeberg.org/voltpilot/voltpilot-ems"
     },
     {
@@ -161,6 +161,15 @@
       "path": "sources/voltpilot/biogas-bild-v1.json",
       "source_revision": "voltpilot-biogas-bild-v1.0-2026-12-23",
       "source_sha256": "69f5178b5d3fbef8b27aac6d332eeeee107f48bce1c15a69a83785c6ac5ec43d",
+      "source_url": "https://codeberg.org/voltpilot/voltpilot-ems"
+    },
+    {
+      "adapter": "wind",
+      "family": "voltpilot.wind_bild_v1",
+      "id": "voltpilot.wind_bild_v1",
+      "path": "sources/voltpilot/wind-bild-v1.json",
+      "source_revision": "voltpilot-wind-bild-v1.0-2027-01-01",
+      "source_sha256": "6b2382867659580bef6fe126cf24b62228f2032c0cf22534f565df97e506c79f",
       "source_url": "https://codeberg.org/voltpilot/voltpilot-ems"
     }
   ]

@@ -162,6 +162,7 @@ DEYE = r"(hybrid_1p|hybrid_3p|micro|string)"
 SHELLY_ENERGY = r"shelly\.gen2plus\.(cover|light_rgb_rgbw|pm1|switch)\[\*\]"
 WAGO = r"wago\.pm49[45]"
 ERZEUGER = r"voltpilot\.erzeuger_registerbild_v1"
+WIND = r"voltpilot\.wind_bild_v1"
 
 # (Familie, Punktschlüssel, Größe oder None = aus der Einheit, Richtung, Beleg).
 # Beide Muster sind reguläre Ausdrücke über den GANZEN Wert; die erste passende Regel gewinnt.
@@ -354,6 +355,13 @@ RULES: tuple[tuple[str, str, str | None, str | None, str], ...] = (
      "active_power", None,
      "Registerbild Erzeuger v1: installierte/Nennleistung, Sollwert des Direktvermarkters, wirksame Grenze, "
      "Sollwert der Einheit — eine Grenze, kein Fluss"),
+    # --- VoltPilot-Wind-Bild v1: die Abgabe ist Erzeugung (wind-bild.md §4); die mögliche Leistung ist kein Fluss.
+    (WIND, r"wind\.(park|rad\[\*\])\.leistung", "active_power", "generation",
+     "Wind-Bild v1 §4 „Abgabe in Watt; negativ heißt Bezug (Eigenverbrauch bei Stillstand)“"),
+    (WIND, r"wind\.(park|rad\[\*\])\.moegliche_leistung", "active_power", None,
+     "Wind-Bild v1 §4 „was ohne Begrenzung abgegeben werden könnte“ — kein Fluss"),
+    (WIND, r"wind\.(park|rad\[\*\])\.energie", "active_energy", "generation",
+     "Wind-Bild v1 §4/§5 Energiezähler in kWh, in Schritten von 10 kWh"),
 )
 
 _COMPILED = tuple(

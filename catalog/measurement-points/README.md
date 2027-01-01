@@ -12,7 +12,7 @@ flowchart LR
 ```
 
 Das aktuelle, kanonische Artefakt ist
-[`dist/measurement-point-catalog-2026.12.23.1.json`](dist/measurement-point-catalog-2026.12.23.1.json).
+[`dist/measurement-point-catalog-2027.01.01.1.json`](dist/measurement-point-catalog-2027.01.01.1.json).
 Es wird ohne Netz- oder Gerätezugriff ausschließlich aus den unter `sources/`
 eingecheckten Snapshots erzeugt. `sources/manifest.json` pinnt Commit bzw.
 Dokumentationsstand und SHA-256. Das Artefakt enthält keinen Erzeugungszeitstempel;
@@ -232,6 +232,17 @@ Felder, Offsets, Typen, Einheiten, Skalen und Takt-Vorschläge sind eine Kopie d
 - Den Leser hat nur der Go-Kern von Edge Light und Edge Industrie (`internal/biogasbild`, Fähigkeit `biogas_bild`); die Palette der Docker-Box lehnt die Punkte mit `driver_unavailable` ab, statt sie als HTTP-Abfrage an die Anlagensteuerung zu schicken.
 - `biogas.m[*].energie` (kWh) trägt keine Richtung: der Vertrag §7 nennt weder Erzeugung noch Bezug (`ENERGY_WITHOUT_DIRECTION`).
 
+## Wind-Bild
+
+`sources/voltpilot/wind-bild-v1.json` ist die Normalform des VoltPilot-Wind-Bilds v1 ([Vertrag](../../docs/contracts/v2/wind-bild.md), Vektoren `wind-bild-vectors.json`): Familie `voltpilot.wind_bild_v1`, Quellenart `wind_bild`, Adresse `registerbild_relative` mit `base: 4000` und `endian: big`.
+Felder, Offsets, Typen, Einheiten, Skalen und Takt-Vorschläge sind eine Kopie der Vektoren; `WindQuelleTest` hält die Quelle Feld für Feld gegen sie.
+
+- **Park** mit festem Offset: `wind.park.<feld>` in den Wörtern 10 … 29 (Register 4010 … 4029).
+- **Je Windrad** eine Vorlage `wind.rad[*].<feld>`, konkret `wind.rad[3].zustand`; index zählt ab 1, Offset `14+index*16+<feld>` (ab 4030, bis zu 20).
+- **Ungültig = Typ-Maximum**; die Box liest das Bild einmal je Minute, darum ist `min_cadence_s` überall 60.
+- Den Kopf (Register 4000 … 4009) prüft die Box selbst; er ist kein Messpunkt.
+- Den Leser hat nur der Go-Kern (`internal/windbild`, Fähigkeit `wind_bild`).
+
 ## Zähler ohne Anzeige-Einheit
 
 `unit` nennt die Einheit des **dekodierten** Werts (nach `scale`); gerechnet und gespeichert wird
@@ -331,6 +342,11 @@ und zeigt deshalb den Laufzeitstand (`MeasurementCatalog.version()`).
   Die Box-Sicht der bestehenden Familien bleibt gleich (Metadaten `V20261223153000__measurement_catalog_metadata_runtime_2026_12_23_1.sql`).
   Lesen kann die Punkte nur der Go-Kern von Edge Light und Edge Industrie; die Palette der Docker-Box lehnt sie ab.
   Eine Box mit älterer Palette oder älterem Go-Kern lehnt einen Plan mit diesem Stand ab, bis sie das Release trägt.
+  Danach **2027.01.01.1** (Inhalts- und Laufzeitstand): das Wind-Bild (`voltpilot.wind_bild_v1`, 13 Punkte, davon 7 Vorlagen; Abschnitt „Wind-Bild“).
+  Das Erzeuger-Bild kennt dazu die Anlagenart `wind` und die Art `windrad` (Vertrag 1.1).
+  Die Box-Sicht der bestehenden Familien bleibt gleich (Metadaten `V20270101190000__measurement_catalog_metadata_runtime_2027_01_01_1.sql`).
+  Lesen kann die Punkte nur der Go-Kern von Edge Light und Edge Industrie; die Palette der Docker-Box lehnt sie ab.
+  Eine Box mit älterem Stand lehnt einen Plan mit diesem Stand ab und behält ihren bisherigen Messplan, bis sie das Release trägt.
 
 ### Familien noch nicht an der Box
 
@@ -411,6 +427,8 @@ unter `API_KEYS_FIRMWARE/`.
   Punkte und 7 Vorlagen je Einheit — noch an keiner Box.
 - Biogas: VoltPilot-Biogas-Bild v1 (Vertrag `docs/contracts/v2/biogas-bild.md`, Fassung 1.0), 10 Gas-Punkte und
   25 Vorlagen je Behälter, Antrieb und Motor; lesen kann es nur der Go-Kern.
+- Wind: VoltPilot-Wind-Bild v1 (Vertrag `docs/contracts/v2/wind-bild.md`, Fassung 1.0), 6 Park-Punkte und 7 Vorlagen
+  je Windrad; lesen kann es nur der Go-Kern.
 - KACO seriell (`kaco_serial`): KACO Standard Protocol series "00" (APL_RS485protocol_KACO
   §2.1/2.2.1/2.3), g4bri3lDev/kaco-rs485 `protocol.py` gegen echte Powador 6400xi/8000xi-Aufzeichnungen
   verifiziert, 9 Punkte — noch an keiner Box.

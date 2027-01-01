@@ -4,7 +4,7 @@ const {buildPlan,Scheduler,compatibleOcpp}=require('./measurement-planner');
 const {catalogDocument,resolvePoint,decodeRegisters,decodeDerived,decodeJSON,decodeJSONSamples,decodeOcppSampledValue}=require('./measurement-driver');
 
 const cfg=(selections)=>({revision:3,catalog_version:catalogDocument.catalog_version,selections});
-test('all complete driver families are packaged',()=>{const f=new Set(catalogDocument.points.map(p=>p.family));for(const x of ['string','hybrid_1p','hybrid_3p','micro','fronius_solar_api','kaco_http','kaco_http_hybrid','kostal_plenticore','sunspec.model_160','goe.api_v2','shelly.gen1','shelly.gen2plus','ocpp.1_6','wago.pm494','wago.pm495','voltpilot.erzeuger_registerbild_v1'])assert.ok(f.has(x));assert.equal(catalogDocument.points.length,2526)});
+test('all complete driver families are packaged',()=>{const f=new Set(catalogDocument.points.map(p=>p.family));for(const x of ['string','hybrid_1p','hybrid_3p','micro','fronius_solar_api','kaco_http','kaco_http_hybrid','kostal_plenticore','sunspec.model_160','goe.api_v2','shelly.gen1','shelly.gen2plus','ocpp.1_6','wago.pm494','wago.pm495','voltpilot.erzeuger_registerbild_v1'])assert.ok(f.has(x));assert.equal(catalogDocument.points.length,2539)});
 test('contiguous Deye points share one request',()=>{const p=buildPlan(cfg([{point_key:'deye.hybrid_1p.battery.battery-temperature',cadence_s:60},{point_key:'deye.hybrid_1p.battery.battery-voltage',cadence_s:60},{point_key:'deye.hybrid_1p.battery.battery',cadence_s:60}]));assert.equal(p.applied,true);assert.equal(p.blocks.length,1);assert.equal(p.blocks[0].start,182);assert.equal(p.blocks[0].count,3);assert.equal(p.metrics.requestsPerMinute,1)});
 test('D5 sample request and duty budgets hard-reject atomically',()=>{const many=catalogDocument.points.filter(p=>p.address&&p.source_kind==='modbus_holding'&&p.min_cadence_s<=5).slice(0,80).map(p=>({point_key:p.point_key,cadence_s:5}));const p=buildPlan(cfg(many));assert.equal(p.applied,false);assert.equal(p.accepted.length,0);assert.ok(p.rejected.some(r=>r.reason.startsWith('budget_')))});
 /**
@@ -60,6 +60,22 @@ test('Biogas image points are refused on the Docker box instead of being request
   assert.deepEqual(plan.rejected,[
     {point_key:'biogas.gas.methan',reason:'driver_unavailable'},
     {point_key:'biogas.b[1].temperatur',reason:'driver_unavailable'},
+  ]);
+  assert.deepEqual(plan.httpGroups,[]);
+  assert.deepEqual(plan.blocks.map((block)=>block.start),[182]);
+});
+
+test('Wind image points are refused on the Docker box instead of being requested over HTTP',()=>{
+  // Auftrag „Wind im Vertrag“: die ältere Docker-Box hat keinen Leser (wind-bild.md §11) und lehnt benannt ab.
+  const plan=buildPlan(cfg([
+    {point_key:'wind.park.leistung',cadence_s:60},
+    {point_key:'wind.rad[3].zustand',cadence_s:60},
+    {point_key:'deye.hybrid_1p.battery.battery-temperature',cadence_s:60},
+  ]));
+  assert.deepEqual(plan.accepted,['deye.hybrid_1p.battery.battery-temperature']);
+  assert.deepEqual(plan.rejected,[
+    {point_key:'wind.park.leistung',reason:'driver_unavailable'},
+    {point_key:'wind.rad[3].zustand',reason:'driver_unavailable'},
   ]);
   assert.deepEqual(plan.httpGroups,[]);
   assert.deepEqual(plan.blocks.map((block)=>block.start),[182]);

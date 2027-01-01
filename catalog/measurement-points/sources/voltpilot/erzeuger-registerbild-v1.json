@@ -101,6 +101,11 @@
           "wert": 3,
           "wort": "gemischt",
           "text": "gemischt"
+        },
+        {
+          "wert": 4,
+          "wort": "wind",
+          "text": "Wind"
         }
       ]
     },
@@ -896,6 +901,11 @@
           "wert": 2,
           "wort": "bhkw_motor",
           "text": "BHKW-Motor"
+        },
+        {
+          "wert": 3,
+          "wort": "windrad",
+          "text": "Windrad"
         }
       ]
     },

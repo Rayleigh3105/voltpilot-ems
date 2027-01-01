@@ -20,6 +20,7 @@ TOOLS = ROOT / "tools"
 sys.path.insert(0, str(TOOLS))
 
 import cataloglib  # noqa: E402
+import package_edge_runtime  # noqa: E402
 from cataloglib import canonical_json_bytes, runtime_projection  # noqa: E402
 from generate import build_catalog, generate_builtin_inverter, generate_deye_points, load_deye_document  # noqa: E402
 from jsonschema_validator import SchemaValidationError, validate_json_schema  # noqa: E402
@@ -812,11 +813,11 @@ class WagoQuelleTest(unittest.TestCase):
         # der generische Mess-Runtime-Adapter fehlt noch - siehe NOCH_NICHT_AN_DER_BOX.
         self.assertEqual({name for name, an in families.items() if not an}, {"kaco_serial"})
         self.assertEqual(set(cataloglib.NOCH_NICHT_AN_DER_BOX), {"kaco_serial"})
-        self.assertEqual(self.catalog["runtime_catalog_version"], "2026.12.23.1")
-        karten = [p for p in runtime_projection(self.catalog, "2026.12.23.1") if p["family"].startswith("wago.")]
+        self.assertEqual(self.catalog["runtime_catalog_version"], "2027.01.01.1")
+        karten = [p for p in runtime_projection(self.catalog, "2027.01.01.1") if p["family"].startswith("wago.")]
         self.assertEqual(len(karten), 54)
         palette = json.loads((REPO / "edge-app" / "nodered" / "measurements" / "catalog.json").read_bytes())
-        self.assertEqual(palette["catalog_version"], "2026.12.23.1")
+        self.assertEqual(palette["catalog_version"], "2027.01.01.1")
         im_katalog = {p["point_key"]: p for p in palette["points"] if p["family"] in self.KARTEN}
         self.assertEqual(set(im_katalog), {p["point_key"] for p in karten})
         # `range` reist als Box-Feld mit: der Leser aus IP-6 macht aus dem UNGÜLTIG-Wert keinen Messwert.
@@ -825,9 +826,9 @@ class WagoQuelleTest(unittest.TestCase):
         # Die Box-Sicht OHNE die Karten ist die des vorigen Laufzeitstands 2026.09.23.2 — nur der Stand ist neu.
         vorher = json.loads((ROOT / "dist" / "measurement-point-catalog-2026.09.23.2.json").read_text(encoding="utf-8"))
         # Seit 2026.12.18.1 kommen auch die Eingangs-Punkte (MPP-Tracker) von Huawei und KOSTAL dazu, seit
-        # 2026.12.23.1 das Biogas-Bild.
+        # 2026.12.23.1 das Biogas-Bild, seit 2027.01.01.1 das Wind-Bild.
         spaeter = set(self.KARTEN) | {"voltpilot.erzeuger_registerbild_v1", "huawei_sun2000_luna", "kostal_piko",
-                                      "voltpilot.biogas_bild_v1"}
+                                      "voltpilot.biogas_bild_v1", "voltpilot.wind_bild_v1"}
         ohne_karten = [p for p in runtime_projection(self.catalog, "2026.09.23.2") if p["family"] not in spaeter]
         self.assertEqual(ohne_karten, [p for p in runtime_projection(vorher, "2026.09.23.2")
                                        if p["family"] not in spaeter])
@@ -1044,7 +1045,7 @@ class BiogasQuelleTest(unittest.TestCase):
     """Quelle `biogas` — das VoltPilot-Biogas-Bild v1 (docs/contracts/v2/biogas-bild.md) als Katalogfamilie.
 
     Die Quelle ist eine Kopie der Vertrags-Vektoren; ihre Punkte liegen, wo der Vertrag sie nennt, und gehen mit dem
-    Laufzeitstand 2026.12.23.1 an die Box, damit der Server ihre Werte annimmt.
+    Laufzeitstand (seit 2026.12.23.1) an die Box, damit der Server ihre Werte annimmt.
     """
 
     FAMILIE = "voltpilot.biogas_bild_v1"
@@ -1132,8 +1133,7 @@ class BiogasQuelleTest(unittest.TestCase):
         palette = json.loads((REPO / "edge-app" / "nodered" / "measurements" / "catalog.json").read_bytes())
         self.assertEqual({p["point_key"] for p in palette["points"] if p["family"] == self.FAMILIE}, an_der_box)
         # Der Writer nimmt einen Wert nur an, wenn die Metadaten seines Laufzeitstands den Punkt kennen.
-        sql = (REPO / "services" / "api" / "src" / "main" / "resources" / "db" / "migration" /
-               "V20261223153000__measurement_catalog_metadata_runtime_2026_12_23_1.sql").read_text(encoding="utf-8")
+        sql = package_edge_runtime.sql_path().read_text(encoding="utf-8")
         im_sql = set(re.findall(rf"\('{re.escape(runtime)}','(biogas\.[^']+)'", sql))
         self.assertEqual(im_sql, an_der_box)
 
@@ -1159,6 +1159,58 @@ class BiogasQuelleTest(unittest.TestCase):
             points["biogas.gas.fackel_stunden"]["endian"] = "little"
         self.assertIn("biogas.gas.fackel_stunden: the Biogas image sends the high word first (endian big)",
                       self.mutated_error(wortfolge))
+
+
+class WindQuelleTest(unittest.TestCase):
+    """Quelle `wind` - das VoltPilot-Wind-Bild v1 (docs/contracts/v2/wind-bild.md) als Katalogfamilie.
+
+    Auftrag „Wind im Vertrag“ (VOE-508 Teil 1): die Quelle ist eine Kopie der Vertragsvektoren, und der Server
+    nimmt die Werte ihrer Punkte nur an, wenn sie mit dem Laufzeitstand an die Box gehen.
+    """
+
+    FAMILIE = "voltpilot.wind_bild_v1"
+    VERTRAGSFELDER = ("abschnitt", "feld", "versatz", "typ", "woerter", "art", "einheit", "skala", "kadenz_s")
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.catalog = json.loads(ARTIFACT.read_text(encoding="utf-8"))
+        cls.quelle = json.loads((ROOT / "sources" / "voltpilot" / "wind-bild-v1.json").read_text(encoding="utf-8"))
+        cls.vektoren = json.loads((REPO / "docs" / "contracts" / "v2" / "wind-bild-vectors.json")
+                                  .read_text(encoding="utf-8"))
+        cls.by_key = {point["point_key"]: point for point in cls.catalog["points"] if point["family"] == cls.FAMILIE}
+        cls.felder = {f["punkt"]: f for f in cls.vektoren["felder"]}
+
+    def test_quelle_ist_die_kopie_der_vertragsvektoren(self) -> None:
+        self.assertEqual([{k: f[k] for k in self.VERTRAGSFELDER} for f in self.quelle["felder"]],
+                         [{k: f[k] for k in self.VERTRAGSFELDER} for f in self.vektoren["felder"]])
+        vertrag = self.vektoren["registerbild"]
+        self.assertEqual({k: self.quelle["registerbild"][k] for k in ("hauptversion", "funktionscode", "basis")},
+                         {k: vertrag[k] for k in ("hauptversion", "funktionscode", "basis")})
+
+    def test_punkte_liegen_wo_der_vertrag_sie_nennt(self) -> None:
+        self.assertEqual(set(self.by_key), set(self.felder))
+        typen = {t["typ"]: t for t in self.vektoren["typen"]}
+        rad = self.vektoren["abschnitte"][2]
+        for key, point in self.by_key.items():
+            feld = self.felder[key]
+            with self.subTest(point=key):
+                self.assertEqual((point["source_kind"], point["endian"], point["range"]["invalid"]),
+                                 ("wind_bild", "big", typen[feld["typ"]]["ungueltig"]))
+                offset = point["address"]["offset_words"]
+                if feld["abschnitt"] == "park":
+                    self.assertEqual(point["address"]["base"] + offset, 4010 + feld["versatz"])
+                    continue
+                vor, schritt, versatz = re.fullmatch(r"(\d+)\+index\*(\d+)\+(\d+)", offset).groups()
+                for index in (1, rad["hoechstens"]):
+                    self.assertEqual(point["address"]["base"] + int(vor) + index * int(schritt) + int(versatz),
+                                     rad["start"] + (index - 1) * rad["block"] + feld["versatz"])
+
+    def test_die_familie_geht_mit_dem_laufzeitstand_an_die_box_und_an_den_server(self) -> None:
+        runtime = self.catalog["runtime_catalog_version"]
+        an_der_box = {p["point_key"] for p in runtime_projection(self.catalog, runtime) if p["family"] == self.FAMILIE}
+        self.assertEqual(an_der_box, set(self.felder))
+        sql = package_edge_runtime.sql_path().read_text(encoding="utf-8")
+        self.assertEqual(set(re.findall(rf"\('{re.escape(runtime)}','(wind\.[^']+)'", sql)), an_der_box)
 
 
 if __name__ == "__main__":

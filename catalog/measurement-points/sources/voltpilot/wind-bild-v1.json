@@ -1,0 +1,47 @@
+{
+ "schema_version": "1.0",
+ "_comment": [
+  "VoltPilot-Wind-Bild v1 (docs/contracts/v2/wind-bild.md): Normalform fuer den Messpunkt-Katalog.",
+  "Registerbereich, Funktionscode und Wortfolge legt der Vertrag fest, nicht die Anlage: Basis 4000,",
+  "FC4, hoeherwertiges Wort zuerst. Der Park hat feste Offsets (10 + Versatz), je Windrad steht eine",
+  "Vorlage mit index ab 1 (wind.rad[1] liegt ab 4030). Unbekannt ist das Typ-Maximum. Die Felder",
+  "(abschnitt bis kadenz_s) sind eine gepruefte Kopie der Vertragsvektoren wind-bild-vectors.json",
+  "(Test WindQuelleTest); group und label_de sind Katalog-Wissen. Zustaende, Gruende und Bits stehen",
+  "nur im Vertrag."
+ ],
+ "family": "voltpilot.wind_bild_v1",
+ "registerbild": {
+  "hauptversion": 1,
+  "nebenversion": 0,
+  "funktionscode": 4,
+  "basis": 4000,
+  "abschnitte": {
+   "park": {
+    "start": 4010,
+    "woerter": 20
+   },
+   "rad": {
+    "start": 4030,
+    "block": 16,
+    "hoechstens": 20
+   }
+  },
+  "lesetakt_s": 60
+ },
+ "poll_group": "wind:bild",
+ "felder": [
+  {"abschnitt": "park", "feld": "leistung", "versatz": 0, "typ": "S32", "woerter": 2, "art": "gauge", "einheit": "W", "skala": 1, "kadenz_s": 60, "group": "Windpark", "label_de": "Leistung des Windparks"},
+  {"abschnitt": "park", "feld": "moegliche_leistung", "versatz": 2, "typ": "U32", "woerter": 2, "art": "gauge", "einheit": "W", "skala": 1, "kadenz_s": 60, "group": "Windpark", "label_de": "Mögliche Leistung des Windparks beim aktuellen Wind"},
+  {"abschnitt": "park", "feld": "wind", "versatz": 4, "typ": "U16", "woerter": 1, "art": "gauge", "einheit": "m/s", "skala": 0.1, "kadenz_s": 60, "group": "Windpark", "label_de": "Windgeschwindigkeit am Park"},
+  {"abschnitt": "park", "feld": "vorgabe_netzbetreiber", "versatz": 5, "typ": "U16", "woerter": 1, "art": "gauge", "einheit": "%", "skala": 0.1, "kadenz_s": 60, "group": "Windpark", "label_de": "Wirksame Vorgabe des Netzbetreibers (Rückmeldung des Reglers)"},
+  {"abschnitt": "park", "feld": "vorgabe_direktvermarkter", "versatz": 6, "typ": "U16", "woerter": 1, "art": "gauge", "einheit": "%", "skala": 0.1, "kadenz_s": 60, "group": "Windpark", "label_de": "Wirksame Vorgabe des Direktvermarkters (Rückmeldung des Reglers)"},
+  {"abschnitt": "park", "feld": "energie", "versatz": 8, "typ": "U32", "woerter": 2, "art": "counter", "einheit": "kWh", "skala": 10, "kadenz_s": 300, "group": "Windpark", "label_de": "Energiezähler des Windparks"},
+  {"abschnitt": "rad", "feld": "leistung", "versatz": 0, "typ": "S32", "woerter": 2, "art": "gauge", "einheit": "W", "skala": 1, "kadenz_s": 60, "group": "Windrad", "label_de": "Leistung des Windrads"},
+  {"abschnitt": "rad", "feld": "moegliche_leistung", "versatz": 2, "typ": "U32", "woerter": 2, "art": "gauge", "einheit": "W", "skala": 1, "kadenz_s": 60, "group": "Windrad", "label_de": "Mögliche Leistung des Windrads beim aktuellen Wind"},
+  {"abschnitt": "rad", "feld": "wind", "versatz": 4, "typ": "U16", "woerter": 1, "art": "gauge", "einheit": "m/s", "skala": 0.1, "kadenz_s": 60, "group": "Windrad", "label_de": "Windgeschwindigkeit am Windrad"},
+  {"abschnitt": "rad", "feld": "zustand", "versatz": 5, "typ": "U16", "woerter": 1, "art": "state", "einheit": null, "skala": 1, "kadenz_s": 60, "group": "Windrad", "label_de": "Zustand des Windrads"},
+  {"abschnitt": "rad", "feld": "stoerung", "versatz": 6, "typ": "U32", "woerter": 2, "art": "state", "einheit": null, "skala": 1, "kadenz_s": 60, "group": "Windrad", "label_de": "Störungsnummer des Windrads (0 = keine)"},
+  {"abschnitt": "rad", "feld": "energie", "versatz": 8, "typ": "U32", "woerter": 2, "art": "counter", "einheit": "kWh", "skala": 10, "kadenz_s": 300, "group": "Windrad", "label_de": "Energiezähler des Windrads"},
+  {"abschnitt": "rad", "feld": "grund", "versatz": 10, "typ": "U16", "woerter": 1, "art": "state", "einheit": null, "skala": 1, "kadenz_s": 300, "group": "Windrad", "label_de": "Grund für Halt oder Begrenzung"}
+ ]
+}

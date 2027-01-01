@@ -329,9 +329,9 @@ test('Gueltigkeitsbits (Lesart 5): Bit 0 heisst unbekannt, nie 0 - und ein ungue
 test('Aufzaehlung ausserhalb des Vokabulars ist kein Wert - der Rohwert reist mit (Lesart 6)', () => {
   const g = bild.liesErzeugerbild(bilder.gore({ anlage: Object.assign({}, { a_gueltig: 9, n_bits: 7,
     s_bits: 3, anlage_zustand: 9, n_kanal: 4, d_kanal: 4, quelle_p: 7 }) ,
-  einheiten: [{ t_zustand: 7, t_bits: 3, t_art: 3, t_nenn_kw: 1 }] }));
+  einheiten: [{ t_zustand: 7, t_bits: 3, t_art: 4, t_nenn_kw: 1 }] }));
   for (const [p, roh] of [['erzeuger.a.anlage_zustand', 9], ['erzeuger.nb.n_kanal', 4], ['erzeuger.dv.d_kanal', 4],
-    ['erzeuger.wirkung.quelle_p', 7], ['erzeuger.te[1].t_zustand', 7], ['erzeuger.te[1].t_art', 3]]) {
+    ['erzeuger.wirkung.quelle_p', 7], ['erzeuger.te[1].t_zustand', 7], ['erzeuger.te[1].t_art', 4]]) {
     assert.deepStrictEqual([wertVon(g, p).wert, wertVon(g, p).roh, wertVon(g, p).grund],
       [null, roh, 'fremd'], p);
   }

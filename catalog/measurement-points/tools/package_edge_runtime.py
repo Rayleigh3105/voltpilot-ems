@@ -49,6 +49,8 @@ SQL_BY_RUNTIME_VERSION = {
     "2026.12.22.1": "V20261222120000__measurement_catalog_metadata_runtime_2026_12_22_1.sql",
     # Biogas-Bild v1: Gas, Behälter, Antriebe und Motoren an der Anlagensteuerung, nur lesend (Go-Kern).
     "2026.12.23.1": "V20261223153000__measurement_catalog_metadata_runtime_2026_12_23_1.sql",
+    # Wind-Bild v1: Park und Windräder an der Anlagensteuerung, nur lesend (Go-Kern).
+    "2027.01.01.1": "V20270101190000__measurement_catalog_metadata_runtime_2027_01_01_1.sql",
 }
 
 

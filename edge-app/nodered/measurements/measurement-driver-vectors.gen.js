@@ -114,9 +114,9 @@ const zufall = rng(19112026);
 for (const p of catalog.points) {
   if (!p.address || !['modbus_holding', 'sunspec_relative', 'registerbild_relative'].includes(p.address.kind)) continue;
   if (!Number.isInteger(p.address.width_words) || p.address.width_words < 1) continue;
-  // The Biogas image is decoded by the Go core's own reader (internal/biogasbild) and refused by
-  // the planner here: it is no decode path of this driver.
-  if (p.source_kind === 'biogas_bild') continue;
+  // The Biogas and Wind images are decoded by the Go core's own readers (internal/biogasbild,
+  // internal/windbild) and refused by the planner here: they are no decode path of this driver.
+  if (p.source_kind === 'biogas_bild' || p.source_kind === 'wind_bild') continue;
   const sig = signatur(p);
   if (gesehen.has(sig)) continue;
   gesehen.add(sig);

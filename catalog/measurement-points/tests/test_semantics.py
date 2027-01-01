@@ -106,9 +106,10 @@ class SemanticsTest(unittest.TestCase):
         # Seit dem Inhaltsstand 2026.10.26.1: der eine Tagesertrags-Zähler der dritten KACO-Plattform
         # (`kaco_serial`, seriell) spricht Wh direkt (noch an keiner Box). Seit dem Laufzeitstand 2026.12.23.1
         # das Biogas-Bild: zwei Start-Zähler ohne Einheit, drei Betriebszeiten (2 in h, 1 in min), eine Energie in kWh.
+        # Seit dem Laufzeitstand 2027.01.01.1 das Wind-Bild: zwei Energiezähler (Park, Windrad) in kWh.
         self.assertEqual((einheiten[None], einheiten["VAh"], einheiten["kWh"], einheiten["Wh"], einheiten["Wmin"],
                           einheiten["h"], einheiten["min"]),
-                         (39, 25, 62, 56, 1, 2, 1))
+                         (39, 25, 64, 56, 1, 2, 1))
         self.assertFalse([unit for unit in einheiten if unit and unit[0].isdigit()], "a factor belongs to scale")
         # Scheinarbeit ist nie als Wirkarbeit getarnt; Wmin ist Wirkarbeit.
         self.assertEqual(anzeige["VAh"], "kVAh")
