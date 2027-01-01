@@ -1,7 +1,7 @@
 # Speicher-Rechner-Anfragen nach 6 Monaten löschen
 
-Noch nicht eingeschaltet.
-Der Datenschutz-Abschnitt aus [entwuerfe.md](entwuerfe.md) darf die Löschfrist erst zusammen mit dieser Aktion veröffentlichen.
+Eingeschaltet.
+Der Datenschutz-Abschnitt in [texte.md](texte.md) nennt diese Löschfrist: Wird die Aktion abgeschaltet, muss auch der Satz dort weg.
 
 ## Geplante Aktion in Odoo
 
@@ -39,7 +39,7 @@ if weg:
 - Wird ein Rechner-Lead mit einem anderen Lead zusammengeführt, geht der zusammengeführte mit.
 - Nicht erfasst: die Benachrichtigungs-E-Mails im Vertriebspostfach, von Hand angelegte Kontakte und Datensicherungen.
 
-## Einschalten
+## Neu anlegen
 
 1. Aktion wie oben anlegen.
 2. Einmal sofort laufen lassen und prüfen, dass sie ohne Fehler lief und aktiv blieb.

@@ -1,12 +1,12 @@
-# Entwürfe für die Website
+# Texte außerhalb der Seite
 
-Alle Änderungen gelten erst, wenn die Seite `/speicher-rechner` veröffentlicht wird, vorher führen die Links ins Leere.
+Was zur Seite `/speicher-rechner` an bestehenden Ansichten der Website geändert ist.
 Vor jedem Schreiben die betroffene Ansicht sichern.
-Keine Rechtsberatung: den Datenschutz-Abschnitt vor dem Veröffentlichen prüfen lassen.
+Der Datenschutz-Abschnitt ist nicht rechtlich geprüft.
 
 ## Datenschutzseite `/datenschutz`
 
-Neuer Abschnitt nach „Kontaktformular“, mit der Sprungmarke `speicher-rechner`.
+Abschnitt nach „Kontaktformular“, mit der Sprungmarke `speicher-rechner`.
 
 ### Speicher-Rechner
 
@@ -31,8 +31,7 @@ Zum Schutz vor automatisierten Eingaben nutzen wir auch hier Google reCAPTCHA (s
 
 ## Menü „Lösungen“
 
-Eintrag „Speicher-Rechner“ direkt neben „EEG-Pflichten-Rechner“, Ziel `/speicher-rechner`, am Rechner und am Handy.
-Steht der EEG-Pflichten-Rechner dann noch in keinem Menü, kommt der Speicher-Rechner unter „Erzeuger“ dorthin, wo beide stehen sollen.
+Eintrag „Speicher-Rechner“ unter „Erzeuger“ direkt nach „EEG-Pflichten-Rechner“, Ziel `/speicher-rechner`.
 
 ## Hinweise auf den Lösungsseiten
 
@@ -40,22 +39,22 @@ Je ein kurzer Block vor den häufigen Fragen, Knopf „Speichergröße berechnen
 
 | Seite | Überschrift | Text |
 |---|---|---|
-| `/loesungen/peak-shaving` | Wie groß muss der Speicher sein? | Der Speicher-Rechner spielt ein ganzes Jahr mit Ihrem Lastgang durch und zeigt, welche Größe Ihre Spitzen bezahlt. |
+| `/loesungen/peak-shaving` | Wie groß muss der Speicher sein? | Der Speicher-Rechner spielt ein ganzes Jahr mit Ihrem Lastgang durch und zeigt, welche Größe sich durch gekappte Spitzen bezahlt macht. |
 | `/loesungen/dynamische-strompreise` | Lohnt sich ein Speicher mit Ihrem Tarif? | Der Speicher-Rechner rechnet mit echten Börsenpreisen eines Jahres und zeigt Größe für Größe, was bleibt. |
 | `/loesungen/energiemanagement-privat` | Wie groß soll Ihr Speicher sein? | Mit wenigen Angaben, auf Wunsch mit Ihren Messwerten: Der Speicher-Rechner zeigt, welche Größe sich lohnt, und auch, wenn keine sich lohnt. |
 | `/loesungen/energiemanagement-gewerbe` | Welcher Speicher passt zum Betrieb? | Mit Ihrem Lastgang rechnet der Speicher-Rechner Eigenverbrauch, Lastspitzen und günstiges Laden in einem gemeinsamen Jahreslauf. |
 
 ## Blogbeitrag „Gewerbespeicher 2026“
 
-Die Angabe „5–7 J. Amortisation im Gewerbe“ und die Beispielrechnung mit 5,5 Jahren passen nicht zum Rechner.
+Kennzahl und Beispielrechnung folgen dem Rechner.
 Sein Beispielbetrieb (389.000 kWh im Jahr, 100 kWp, Börsenpreis, Region Mitte) kommt auf 50 kWh und 7,6 Jahre, mit anderen Annahmen auf keinen lohnenden Speicher.
-Die Erlöse aus „Stromhandel“ in der Beispielrechnung bietet VoltPilot heute nicht an.
+Der übrige Beitrag nennt weiter Erlöse aus Stromhandel und Regelenergie, die VoltPilot heute nicht anbietet.
 
-Neue Kennzahl statt „5–7 J. Amortisation im Gewerbe“:
+Kennzahl:
 
 > **7,6 J.** Amortisation in unserem Beispielbetrieb
 
-Neuer Kasten statt „Beispielrechnung: 200 kWh Gewerbespeicher“:
+Kasten:
 
 > **Beispielrechnung: Industriebetrieb mit 100 kWp**
 > Empfohlene Größe 50 kWh. Ersparnis rund 2.770 € im Jahr nach Wartung, vor allem durch gekappte Lastspitzen (höchste Leistung 101 statt 114 kW). Bezahlt nach 7,6 Jahren.

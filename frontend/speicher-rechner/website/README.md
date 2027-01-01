@@ -32,4 +32,6 @@ Bericht und Anfrage kommen als Lead in Odoo an (`/website/form/crm.lead`, wie da
 Der Lead trägt „Herkunft: Speicher-Rechner“, Größe, Angaben, bei Anfragen den Wechselrichter, das PDF und nur mit Häkchen die Messdateien.
 Vor dem Kauf wird die Größe mit dem Planer aus `services/optimization` nachgerechnet.
 Leads ohne Auftrag sind nach 6 Monaten samt Anhängen zu löschen.
-Die geplante Aktion dafür steht in [loeschregel.md](loeschregel.md) und ist noch nicht eingeschaltet; ohne sie darf die Löschfrist nicht veröffentlicht werden.
+Das erledigt die geplante Aktion aus [loeschregel.md](loeschregel.md); der Datenschutz-Abschnitt nennt die Frist nur, solange sie läuft.
+Die automatische Firmensuche zu E-Mail-Adressen in Odoo muss auf Abruf stehen, damit keine Adresse an einen weiteren Dienst geht.
+Das Zählskript der Website (`voltpilot.messung_layout`) zählt Anfragen dieser Seite als `anfrage_speicher_rechner`.
