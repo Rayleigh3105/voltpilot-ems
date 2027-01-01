@@ -67,6 +67,15 @@ function jetzt(a: Anlage): ErzeugerJetzt {
   const setze = (key: string, wert: number | null) => {
     werte[key] = { wert, gelesenAm: gelesen, qualitaet: wert == null ? 'invalid' : 'good' };
   };
+  const ab = viertelStart(heute(), 0);
+  /** Der Tag einer Vorgabe des Netzbetreibers als Zustandswechsel: die Tagesleiste liest ihn daraus. */
+  const wechsel = (frei: number, begrenzt: number) => [
+    { ab, wert: frei },
+    ...begrenzungen(a, heute()).flatMap((b) => [
+      { ab: new Date(b.beginn).toISOString(), wert: begrenzt },
+      ...(b.laeuft ? [] : [{ ab: new Date(b.ende).toISOString(), wert: frei }]),
+    ]),
+  ];
   const P = ERZEUGER_PUNKT;
   setze(P.anlagenart, 2);
   setze(P.teAnzahl, 2);
@@ -81,11 +90,14 @@ function jetzt(a: Anlage): ErzeugerJetzt {
   setze(P.nbKanal, 2);
   setze(P.nbBits, prozent < 100 ? 0b111 : 0b011);
   setze(P.nbProzent, prozent);
-  setze(P.nbSeitS, 2700);
+  const nbWechsel = wechsel(0b011, 0b111);
+  // „seit“ rechnet das Portal von der Lesung aus zurück.
+  const seitS = (beginn: string) => Math.max(0, Math.round((Date.parse(gelesen) - Date.parse(beginn)) / 1000));
+  setze(P.nbSeitS, seitS(nbWechsel[nbWechsel.length - 1].ab));
   setze(P.dvKanal, 1);
   setze(P.dvBits, 0b11011);
   setze(P.dvSollW, Math.round(a.bhkwKw * ABRUF_ANTEIL * 1000));
-  setze(P.dvSeitS, 9000);
+  setze(P.dvSeitS, seitS(ab));
   setze(P.quelleP, prozent < 100 ? 1 : 2);
   setze(P.sBits, 0b11);
   setze(P.pGrenzeW, Math.round((a.bhkwKw * Math.min(prozent / 100, ABRUF_ANTEIL)) * 1000));
@@ -99,22 +111,13 @@ function jetzt(a: Anlage): ErzeugerJetzt {
     setze(einheitPunkt(n, 'zustand'), prozent < 100 ? 3 : 2);
     setze(einheitPunkt(n, 'bits'), 0b1111);
   });
-  const ab = viertelStart(heute(), 0);
-  /** Der Tag einer Vorgabe des Netzbetreibers als Zustandswechsel: die Tagesleiste liest ihn daraus. */
-  const wechsel = (frei: number, begrenzt: number) => [
-    { ab, wert: frei },
-    ...begrenzungen(a, heute()).flatMap((b) => [
-      { ab: new Date(b.beginn).toISOString(), wert: begrenzt },
-      ...(b.laeuft ? [] : [{ ab: new Date(b.ende).toISOString(), wert: frei }]),
-    ]),
-  ];
   return {
     steuerung: { geraetId: boxId(a), name: 'Anlagensteuerung' },
     netzbetreiber: NETZBETREIBER,
     direktvermarkter: VERMARKTER,
     einheiten: motoren(a).map((nennKw, i) => ({ teNr: i + 1, art: 'bhkw', typName: null, nennKw, bezeichnung: `Motor ${i + 1}` })),
     werte,
-    wechselHeute: { [P.nbBits]: wechsel(0b011, 0b111), [P.dvBits]: [{ ab, wert: 0b11011 }], [P.quelleP]: wechsel(2, 1) },
+    wechselHeute: { [P.nbBits]: nbWechsel, [P.dvBits]: [{ ab, wert: 0b11011 }], [P.quelleP]: wechsel(2, 1) },
   };
 }
 
