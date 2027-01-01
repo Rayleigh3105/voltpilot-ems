@@ -13,6 +13,12 @@
   gap: var(--vp-space-4);
   min-width: 0;
 }
+/* :where haelt die Regel so schwach wie eine Klasse: die Abstaende der Zeilen darunter (.vp-gs-zeile-satz) gewinnen. */
+.vp-gs :where(p) {
+  margin: 0;
+  line-height: var(--vp-c-lh-text);
+  overflow-wrap: anywhere;
+}
 .vp-gs h3 {
   margin: 0;
   font-family: var(--vp-font-heading);

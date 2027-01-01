@@ -358,6 +358,12 @@ type Transport struct {
 	// per template, so a way the portal must offer needs its own row. Today
 	// only the Deye over its stick's Modbus TCP.
 	EigeneVorlage bool `json:"-"`
+	// ReadOnly: nothing is written over this way, whatever the brand's control
+	// tier says.
+	ReadOnly bool `json:"-"`
+	// Verdeckt: no model lists this way, so no form offers it; a stored
+	// request that names it still resolves.
+	Verdeckt bool `json:"-"`
 }
 
 // ValidationError carries a customer-facing German message; the web layer maps
@@ -1341,6 +1347,27 @@ func huaweiModels() []Model {
 // NICHT noetig - und VoltPilot verlangt ihn auch nicht (die Steuerung bleibt
 // gesperrt, siehe CONTROL-BENCH.md).
 
+// sunspecFields is the brand-neutral SunSpec connection form.
+func sunspecFields() []Field {
+	return []Field{
+		{Key: "ip", Label: "IP-Adresse des Wechselrichters", Type: "text", Required: true,
+			Help: "Die IP des Wechselrichters im lokalen Netz."},
+		{Key: "port", Label: "Port", Type: "number", Default: defaultSunSpecTCPPort,
+			Help: "Modbus-TCP-Port, üblicherweise 502."},
+		{Key: "unit_id", Label: "Modbus-Unit-ID", Type: "number", Default: 1,
+			Help: "Die Modbus-Adresse des Geräts, meist 1."},
+		{Key: "model_type", Label: "SunSpec-Modelltyp", Type: "select", Default: "auto",
+			Help: "Wird normalerweise automatisch erkannt. Nur ändern, wenn das nicht greift.",
+			Options: []Opt{
+				{Value: "auto", Label: "Automatisch (empfohlen)"},
+				{Value: "float", Label: "Float (111/112/113)"},
+				{Value: "int_sf", Label: "Integer + Skalierung (101/102/103)"},
+			}},
+		{Key: "invert_grid_sign", Label: "Netz-Vorzeichen invertieren", Type: "checkbox",
+			Help: "Nur setzen, wenn Netzbezug und Einspeisung vertauscht angezeigt werden."},
+	}
+}
+
 // kacoSunspecFields beschreibt die SunSpec-Modbus-TCP-Verbindung der
 // KACO-eigenen Linie. Gleiche Form wie bei Fronius (der Walker ist derselbe),
 // aber mit KACOs eigenen Hinweisen: Aktivierungs-Menue, die Unit-ID-Konvention
@@ -1691,25 +1718,40 @@ func DefaultCatalog() Catalog {
 				// jetzt der ehrliche Auffang-Eintrag ihres Typs; die Kennung bleibt,
 				// weil Bestandsanlagen sie tragen.
 				DeviceType: DeviceTypeInverter,
-				Note:       "Für jeden Wechselrichter mit SunSpec-/Modbus-TCP-Schnittstelle, dessen Hersteller hier nicht steht.",
+				Note:       "Für jeden Wechselrichter, der SunSpec über Modbus TCP spricht und dessen Hersteller hier nicht steht.",
 				Models: []Model{
 					// ⚠ Modell- und Familien-Bezeichnung sind bewusst VERSCHIEDEN: sie
 					// hiessen beide „SunSpec (Standard)" und standen damit zweimal
 					// gleich im Baum (der Duplikat-Befund des Konzepts). Die Kennung
 					// `sunspec` bleibt - sie ist persistiert.
-					{ID: FamSunSpec, Label: "SunSpec-kompatibler Wechselrichter", Family: FamSunSpec,
-						Note: "Für jeden Wechselrichter mit SunSpec-Registermodell"},
+					// No Family of its own: it follows the way (sunspec_live on the
+					// reader, "sunspec" on the hidden register image).
+					{ID: FamSunSpec, Label: "SunSpec-kompatibler Wechselrichter",
+						Transports: []string{CommSunSpecTCP},
+						Note:       "Ohne Speicher. Modbus TCP muss am Gerät eingeschaltet sein."},
 				},
 				Families: []Family{
-					{ID: FamSunSpec, Label: "SunSpec-Registermodell", Note: "SunSpec-konformes Modbus-Registermodell"},
+					{ID: FamSunSpecLive, Label: "SunSpec über Modbus",
+						Note: "Dynamische SunSpec-Modellerkennung über Modbus TCP"},
+					{ID: FamSunSpec, Label: "Feste Testregister", Note: "Neun feste Register des Testgeräts"},
 				},
 				Transports: []Transport{{
+					Communication: CommSunSpecTCP,
+					Label:         "SunSpec Modbus TCP (TCP 502)",
+					Family:        FamSunSpecLive,
+					Fields:        sunspecFields(),
+					ReadOnly:      true,
+				}, {
+					// The test device's fixed register image (modbusprofil). The
+					// battery control proven against it stays on this way.
 					Communication: CommModbusTCP,
 					Label:         "Modbus TCP (TCP 502)",
+					Family:        FamSunSpec,
 					Fields:        modbusFields(),
+					Verdeckt:      true,
 				}},
-				// Tier 1: SunSpec Model 124 / Immediate Controls. The generic SunSpec
-				// family is the ONE certified control path (proven against edge/sim).
+				// Tier 1: SunSpec Model 124 / Immediate Controls, on the test
+				// device's way only (proven against edge/sim).
 				ControlTier: ControlTierSunSpec,
 			},
 			{
@@ -2002,6 +2044,9 @@ func (b Brand) resolveTransport(m Model, want string) (Transport, error) {
 	}
 	pick := allowed[0]
 	if want = strings.TrimSpace(want); want != "" {
+		if t, ok := b.transport(want); ok && t.Verdeckt {
+			return t, nil
+		}
 		found := false
 		for _, c := range allowed {
 			if c == want {
@@ -2389,6 +2434,9 @@ func (c Catalog) Normalize(req SelectionRequest, now time.Time) (Selection, erro
 	}
 	if registerFamily == "" {
 		return Selection{}, invalid("Für %s ist kein Registerprofil hinterlegt.", b.Label)
+	}
+	if transport.ReadOnly {
+		controlTier = ControlTierReadOnly
 	}
 
 	conn := req.Connection
@@ -2877,6 +2925,9 @@ func (c Catalog) Backfill(sel Selection) (out Selection, changed bool, resolved 
 	wantTier := b.ControlTier
 	if hasModel {
 		wantTier = b.ControlTierOf(mod)
+	}
+	if t, ok := b.transport(sel.Communication); ok && t.ReadOnly {
+		wantTier = ControlTierReadOnly
 	}
 	if out.ControlTier != wantTier {
 		out.ControlTier = wantTier

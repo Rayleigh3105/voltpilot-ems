@@ -279,6 +279,20 @@ func init() {
 	}
 }
 
+// inverterMarken are the MAC blocks (OUI) of inverter makers whose Modbus TCP
+// is off from the factory (IEEE register; only the whole 24-bit blocks).
+var inverterMarken = map[[3]byte]string{
+	{0x00, 0x15, 0xBB}: "sma", {0x00, 0x40, 0xAD}: "sma",
+	{0x00, 0x27, 0x02}: "solaredge", {0x84, 0xD6, 0xC5}: "solaredge",
+}
+
+func inverterMarke(mac net.HardwareAddr) string {
+	if len(mac) != 6 {
+		return ""
+	}
+	return inverterMarken[[3]byte{mac[0], mac[1], mac[2]}]
+}
+
 // Funkmodul names the maker of a MAC's radio module ("" = not in the list or
 // a randomised address).
 func Funkmodul(mac net.HardwareAddr) string {

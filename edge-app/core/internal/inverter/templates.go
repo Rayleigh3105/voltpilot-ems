@@ -287,6 +287,10 @@ func builtinTemplate(b Brand, m Model, transport Transport, ref string) Template
 		v := m.RatedKw
 		rated = &v
 	}
+	tier := b.ControlTierOf(m)
+	if transport.ReadOnly {
+		tier = ControlTierReadOnly
+	}
 	superseded := ""
 	if b.Hidden && b.SupersededBy != "" {
 		superseded = BuiltinTemplateRef(b.SupersededBy, m.ID)
@@ -311,7 +315,7 @@ func builtinTemplate(b Brand, m Model, transport Transport, ref string) Template
 		Channels:            nil,
 		Writes:              nil,
 		RatedKw:             rated,
-		ControlTier:         b.ControlTierOf(m),
+		ControlTier:         tier,
 		CertificationStatus: TemplateCertBuiltin,
 		Note:                note,
 	}

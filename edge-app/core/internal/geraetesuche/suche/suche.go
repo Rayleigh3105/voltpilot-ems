@@ -124,6 +124,7 @@ type hinweise struct {
 	ssdp      string          // LOCATION of an SSDP answer
 	speedwire uint32          // SMA energy meter serial (0 = none)
 	funkmodul string          // vendor of the radio module (vendor list)
+	marke     string          // inverter maker of the network card (inverterMarke)
 }
 
 // Ausgang is what a search found. Zustand and Grund are the caller's: the
@@ -443,6 +444,7 @@ func (l *Lauf) nachbarnFinden(ctx context.Context) []*geraet {
 				}
 				g := neu(n.IP)
 				g.alive, g.mac = true, n.MAC
+				g.hinweis.marke = inverterMarke(n.MAC)
 				if l.erkenner["funkmodul"] {
 					g.hinweis.funkmodul = Funkmodul(n.MAC)
 				}
@@ -628,7 +630,7 @@ func (l *Lauf) parallel(ctx context.Context, ziele []*geraet, f func(*geraet)) {
 func (l *Lauf) geraeteErkennen(ctx context.Context, ziele []*geraet) weitereZahl {
 	var kandidaten []*geraet
 	for _, g := range ziele {
-		if len(g.offen) > 0 || g.hinweis.ssdp != "" || g.hinweis.speedwire != 0 || g.hinweis.mdns["goe"] {
+		if len(g.offen) > 0 || g.hinweis.ssdp != "" || g.hinweis.speedwire != 0 || g.hinweis.mdns["goe"] || g.hinweis.marke != "" {
 			kandidaten = append(kandidaten, g)
 		}
 	}

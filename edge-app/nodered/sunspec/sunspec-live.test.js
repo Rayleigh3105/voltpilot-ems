@@ -194,7 +194,13 @@ test('decodeInverter honours a modelType override hint', () => {
 // value does NOT move with the battery, the one-sided clamp is gone, and an
 // unreadable DCW publishes NOTHING (never a fabricated AC number).
 
-const storageBody = () => new Array(D.M124.LENGTH).fill(0);
+// 64 % state of charge, the points the reader does not use "not implemented".
+const storageBody = () => {
+  const body = new Array(D.M124.LENGTH).fill(0xffff);
+  body[L.STORAGE.ChaState] = 6400;
+  body[L.STORAGE.ChaState_SF] = 0xfffe;
+  return body;
+};
 
 // A hybrid (Symo GEN24 + storage): Common + inverter(113) + Storage(124).
 function hybridImage({ w, dcw }) {
@@ -238,7 +244,7 @@ test('hybrid: unreadable DCW publishes NOTHING rather than the AC number', () =>
   const { disc, readBlock } = discoverImage(hybridImage({ w: 22000, dcw: NaN }));
   assert.strictEqual(L.decodeInverter({ discovery: disc, readBlock }), null);
   const out = L.decodeMeasurements({ discovery: disc, readBlock });
-  assert.strictEqual(out, null, 'no reading at all - never a fabricated PV from AC W');
+  assert.deepStrictEqual(out.reading, { soc_pct: 64 }, 'no PV at all - never a fabricated one from AC W');
 });
 
 test('hybrid (int+SF 103): DCW is scaled by DCW_SF; the sentinel means unreadable', () => {

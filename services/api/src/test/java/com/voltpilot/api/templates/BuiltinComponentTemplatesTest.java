@@ -194,6 +194,15 @@ class BuiltinComponentTemplatesTest {
         assertThat(generic.modelLabel()).isNotEqualTo(generic.familyLabel());
     }
 
+    /** Ziel: der Eintrag „SunSpec-kompatibel“ liest wirklich SunSpec und schreibt nichts. */
+    @Test
+    void theGenericEntryReadsSunSpecAndWritesNothing() {
+        BuiltinTemplate generic = find("builtin:generic_modbus:sunspec");
+        assertThat(generic.communication()).isEqualTo("sunspec_tcp");
+        assertThat(generic.family()).isEqualTo("sunspec_live");
+        assertThat(generic.controlTier()).isZero();
+    }
+
     /** Die Decode-Profil-Referenz ist die Brücke zum Code, der die Vorlage ausführt. */
     @Test
     void theDecodeProfileAndTransportFieldsComeFromTheCatalogVerbatim() {

@@ -10,9 +10,10 @@
 // and reads every model body in FC3 chunks of at most 125 registers - exactly
 // the requests of the JS reader (the shared vectors pin the sequence). The
 // decode then works on the collected image: the inverter model (int+SF
-// 101/102/103 or float 111/112/113, the first in the list) gives the PV, a float
-// meter model (211/212/213) the signed grid power. Field ADDRESSES are the
-// discovered model body + the fixed SunSpec offset, never an absolute table.
+// 101/102/103 or float 111/112/113, the first in the list) gives the PV, a meter
+// model (int+SF 201-204 or float 211/212/213) the signed grid power and storage
+// model 124 the state of charge. Field ADDRESSES are the discovered model body +
+// the fixed SunSpec offset, never an absolute table.
 //
 // READ-ONLY: FC3 only, never a write. Every channel is optional - a value is
 // present only when it was read and is finite; on a hybrid (model 124 present)
@@ -45,7 +46,8 @@ const (
 	MaxSpan       = 8192 // registers; the discovery's upper bound for the list
 	MaxBodyChunk  = 125  // FC3 maximum per request
 
-	int16NotImplemented = -32768
+	int16NotImplemented  = -32768
+	uint16NotImplemented = 0xffff
 )
 
 // CommonBases are the SunSpec base addresses in probe order.
@@ -56,16 +58,19 @@ var (
 	InverterIntSF = map[int]string{101: "single", 102: "split", 103: "three"}
 	InverterFloat = map[int]string{111: "single", 112: "split", 113: "three"}
 	MeterFloat    = map[int]string{211: "single", 212: "split", 213: "three"}
+	MeterIntSF    = map[int]string{201: "single", 202: "split", 203: "wye", 204: "delta"}
 )
 
 const modelStorage = 124
 
 // Body-relative offsets of the inverter models (sunspec-live.js INV_INT /
-// INV_FLOAT) and of the float meter (MET_FLOAT).
+// INV_FLOAT), the meters (MET_FLOAT / MET_INT) and storage (STORAGE).
 var (
 	invInt   = struct{ W, WSF, Hz, HzSF, DCW, DCWSF, St, Evt1 int }{12, 13, 14, 15, 29, 30, 36, 38}
 	invFloat = struct{ W, Hz, DCW, St, Evt1 int }{20, 22, 36, 46, 48}
 	metFloat = struct{ W int }{26}
+	metInt   = struct{ W, WSF int }{16, 20}
+	storage  = struct{ ChaState, ChaStateSF int }{6, 20}
 )
 
 // InvState is the SunSpec operating-state enum (St of the 10X/11X models).
@@ -338,7 +343,7 @@ type Meta struct {
 
 // Result is decodeMeasurements' {reading, meta}.
 type Result struct {
-	Reading map[string]float64 // pv_power_kw and/or power_kw
+	Reading map[string]float64 // pv_power_kw, power_kw and/or soc_pct
 	Meta    Meta
 }
 
@@ -372,8 +377,14 @@ func DecodeInverter(d Discovery, img Image, modelType string) *InverterReading {
 	var st int
 	var ev uint32
 	if typ == "int_sf" {
-		w = float64(s16(regs[invInt.W])) * pow10(s16(regs[invInt.WSF]))
-		hz = float64(s16(regs[invInt.Hz])) * pow10(s16(regs[invInt.HzSF]))
+		var ok bool
+		if w, ok = scaledInt16(regs[invInt.W], regs[invInt.WSF]); !ok {
+			return nil
+		}
+		// Hz is a uint16 in models 101-103.
+		if hz, ok = scaledInt16(regs[invInt.Hz], regs[invInt.HzSF]); !ok || regs[invInt.Hz] == uint16NotImplemented {
+			hz = math.NaN()
+		}
 		st = int(regs[invInt.St])
 		ev = u32(regs[invInt.Evt1], regs[invInt.Evt1+1])
 	} else {
@@ -409,12 +420,7 @@ func dcWatts(regs []uint16, typ string) (float64, bool) {
 		if len(regs) <= invInt.DCWSF {
 			return 0, false
 		}
-		raw, sf := s16(regs[invInt.DCW]), s16(regs[invInt.DCWSF])
-		if raw == int16NotImplemented || sf == int16NotImplemented {
-			return 0, false
-		}
-		v := float64(raw) * pow10(sf)
-		return v, finite(v)
+		return scaledInt16(regs[invInt.DCW], regs[invInt.DCWSF])
 	}
 	if len(regs) <= invFloat.DCW+1 {
 		return 0, false
@@ -423,17 +429,22 @@ func dcWatts(regs []uint16, typ string) (float64, bool) {
 	return v, finite(v)
 }
 
-// DecodeMeter decodes the first float meter model (211/212/213): the signed
-// grid power, with the device's sign unless invertGridSign.
+// DecodeMeter decodes the first meter model (int+SF 201-204 or float
+// 211/212/213): the grid power, import positive, flipped by invertGridSign.
 func DecodeMeter(d Discovery, img Image, invertGridSign bool) (float64, bool) {
 	if !d.OK {
 		return 0, false
 	}
 	for _, m := range d.Models {
-		if _, ok := MeterFloat[m.ID]; !ok {
+		_, isFloat := MeterFloat[m.ID]
+		_, isInt := MeterIntSF[m.ID]
+		if !isFloat && !isInt {
 			continue
 		}
 		need := metFloat.W + 2
+		if isInt {
+			need = metInt.WSF + 1
+		}
 		if m.Len > need {
 			need = m.Len
 		}
@@ -441,17 +452,51 @@ func DecodeMeter(d Discovery, img Image, invertGridSign bool) (float64, bool) {
 		if regs == nil {
 			return 0, false
 		}
-		w := f32(regs[metFloat.W], regs[metFloat.W+1])
-		if !finite(w) {
+		var w float64
+		if isInt {
+			var ok bool
+			if w, ok = scaledInt16(regs[metInt.W], regs[metInt.WSF]); !ok {
+				return 0, false
+			}
+		} else if w = f32(regs[metFloat.W], regs[metFloat.W+1]); !finite(w) {
 			return 0, false
 		}
 		sign := 1.0
-		if invertGridSign {
+		// SolarEdge meters count export as positive. The maker's note only
+		// refers to IEEE 1459; the direction rests on what other energy
+		// managers apply (unmeasured by us). The user's switch flips on top.
+		if strings.HasPrefix(DecodeCommon(d, img).Hersteller, "SolarEdge") {
 			sign = -1
+		}
+		if invertGridSign {
+			sign = -sign
 		}
 		return round3(sign * w / 1000), true
 	}
 	return 0, false
+}
+
+// DecodeStorage is decodeStorage: the state of charge of storage model 124.
+// No model, a short body, a value the device does not implement or one outside
+// 0..100 gives nothing - never a 0 the device did not report.
+func DecodeStorage(d Discovery, img Image) (float64, bool) {
+	if !d.OK {
+		return 0, false
+	}
+	m, ok := d.byID[modelStorage]
+	if !ok || m.Len <= storage.ChaStateSF {
+		return 0, false
+	}
+	regs := img.words(m.BodyAddr, storage.ChaStateSF+1)
+	if regs == nil {
+		return 0, false
+	}
+	raw, sf := regs[storage.ChaState], s16(regs[storage.ChaStateSF])
+	if raw == uint16NotImplemented || sf == int16NotImplemented {
+		return 0, false
+	}
+	soc := round1(float64(raw) * pow10(sf))
+	return soc, soc >= 0 && soc <= 100
 }
 
 // DecodeMeasurements is decodeMeasurements: nil when nothing was decodable.
@@ -470,6 +515,9 @@ func DecodeMeasurements(d Discovery, img Image, t Target) *Result {
 	if p, ok := DecodeMeter(d, img, t.InvertGridSign); ok {
 		res.Reading["power_kw"] = p
 		res.Meta.Meter = true
+	}
+	if soc, ok := DecodeStorage(d, img); ok {
+		res.Reading["soc_pct"] = soc
 	}
 	if len(res.Reading) == 0 {
 		return nil
@@ -566,6 +614,16 @@ func u32(hi, lo uint16) uint32 { return uint32(hi)<<16 | uint32(lo) }
 func f32(hi, lo uint16) float64 { return float64(math.Float32frombits(u32(hi, lo))) }
 
 func finite(x float64) bool { return !math.IsNaN(x) && !math.IsInf(x, 0) }
+
+// scaledInt16 is an int16 value times its scale factor, false when either is
+// not implemented. SMA answers with the sentinel while it sleeps at night.
+func scaledInt16(raw, sf uint16) (float64, bool) {
+	if s16(raw) == int16NotImplemented || s16(sf) == int16NotImplemented {
+		return 0, false
+	}
+	v := float64(s16(raw)) * pow10(s16(sf))
+	return v, finite(v)
+}
 
 // pow10 is Math.pow(10, sf) for a sunssf (-32768..32767).
 func pow10(sf int) float64 { return math.Pow(10, float64(sf)) }

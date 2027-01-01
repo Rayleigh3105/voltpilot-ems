@@ -128,7 +128,7 @@ export function fortschritt(s: Geraetesuche): SuchFortschritt {
 
 const HERSTELLER: Record<string, string> = {
   deye: 'Deye', shelly: 'Shelly', 'go-e': 'go-e', goe: 'go-e', avm: 'AVM', fronius: 'Fronius', kaco: 'KACO',
-  aiswei: 'AISWEI', kostal: 'KOSTAL', huawei: 'Huawei', sma: 'SMA', victron: 'Victron', opendtu: 'OpenDTU',
+  aiswei: 'AISWEI', kostal: 'KOSTAL', huawei: 'Huawei', sma: 'SMA', solaredge: 'SolarEdge', victron: 'Victron', opendtu: 'OpenDTU',
   ahoy: 'AhoyDTU', ebyte: 'eByte', wago: 'WAGO', 'tp-link': 'TP-Link', tplink: 'TP-Link', solarman: 'Solarman',
 };
 
@@ -223,6 +223,9 @@ const MERKMAL_SATZ: Record<string, string> = {
   deye_logger_pcs_local_web: 'Die Weboberfläche nennt in utils.js ihren Schlüssel PCS_LOCAL_WEB.',
   solarman_port_zu: 'Port 8899 (Solarman V5) ist nicht offen.',
   modbus_port_zu: 'Port 502 (Modbus TCP) ist nicht offen.',
+  netzkarte_sma: 'Die Netzwerkkarte ist von SMA (Herstellerliste der MAC-Adressen).',
+  netzkarte_solaredge: 'Die Netzwerkkarte ist von SolarEdge (Herstellerliste der MAC-Adressen).',
+  modbus_ports_zu: 'Die Ports 502 und 1502 (Modbus TCP) sind nicht offen.',
   funkmodul_mxchip: 'Das WLAN-Modul ist von MXCHIP (Herstellerliste der MAC-Adressen).',
 };
 
@@ -287,6 +290,14 @@ export const WALLBOX_OCPP_HINWEIS =
   'Eine Wallbox binden Sie über „Gerät hinzufügen“ → „Wallbox“ nach ihrer Marke an: Tragen Sie die dort angezeigte '
   + 'Adresse in der Wallbox als OCPP-Server ein.';
 
+/** Wo SMA und SolarEdge ihr ab Werk ausgeschaltetes Modbus TCP einschalten (Unterlagen der Hersteller). */
+export const MODBUS_EINSCHALTEN: Record<string, string> = {
+  sma: 'Ist es Ihr Wechselrichter, schalten Sie Modbus TCP in seiner Weboberfläche im Installationsassistenten unter '
+    + '„Netzwerkkonfiguration“ › „Modbus“ ein.',
+  solaredge: 'Ist es Ihr Wechselrichter, schalten Sie Modbus TCP in SetApp unter „Site Communication“ › „Modbus TCP“ ein '
+    + '(am Gerätedisplay: „Communication“ › „LAN Conf“).',
+};
+
 /** „Deye-Logger ohne lokalen Zugang": ein Deye-Logger-Stick, dessen Modbus TCP aus ist (Feld 25.11.2026, DYDA_WiBLE). */
 export const DEYE_LOGGER_OHNE_ZUGANG = 'Deye-Logger ohne lokalen Zugang';
 
@@ -329,6 +340,8 @@ export function fundHinweis(f: GeraetesucheFund): string | null {
     return DEYE_MODBUS_TCP_HINWEIS;
   }
   if (f.hindernis === 'lokale_api_aus') {
+    const wo = f.hersteller ? MODBUS_EINSCHALTEN[f.hersteller] : undefined;
+    if (wo) return wo;
     return 'Die lokale Schnittstelle ist aus. Schalten Sie in der go-e-App „HTTP API v2“ ein und suchen Sie erneut.';
   }
   if (f.anbindung === 'nicht_mit_dieser_box') return 'Diese Box liest es noch nicht; andere VoltPilot-Boxen schon.';

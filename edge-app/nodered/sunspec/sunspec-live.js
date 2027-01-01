@@ -6,8 +6,8 @@
  * sibling sunspec/model-discovery.js walks the dynamic model linked list and
  * resolves the CONTROL-side addresses (Nameplate 120 / Immediate Controls 123 /
  * Storage 124), but decodes ZERO measurements. This module adds the measurement
- * DECODE (inverter models 111/112/113 float + 101/102/103 int+SF, and a minimal
- * meter 211/212/213 decode) and the socket-driven READER that fetches the model
+ * DECODE (inverter models 111/112/113 float + 101/102/103 int+SF, meter models
+ * 201-204 int+SF + 211/212/213 float, the state of charge of model 124) and the socket-driven READER that fetches the model
  * image and produces the flat edge/telemetry reading.
  *
  * It is the SunSpec analogue of deye/deye-decode.js (+ deye/solarman-v5.js): the
@@ -94,9 +94,21 @@ const INV_INT = {
   Evt1: 38, // bitfield32
 };
 
-// SunSpec "not implemented" sentinel for a signed 16-bit value (int16 / sunssf).
-// A float field signals not-implemented as NaN, which isFinite() already catches.
+// SunSpec "not implemented" sentinels: int16/sunssf 0x8000, uint16 0xFFFF. A
+// float field signals not-implemented as NaN, which isFinite() already catches.
+// SMA answers with the sentinel while it sleeps at night, so reading it as a
+// number would publish a power nobody measured.
 const INT16_NOT_IMPLEMENTED = -32768;
+const UINT16_NOT_IMPLEMENTED = 0xffff;
+
+// int16 value times its scale factor, or null when either is not implemented.
+function scaledInt16(raw, sfRaw) {
+  const v = s16(raw);
+  const sf = s16(sfRaw);
+  if (v === INT16_NOT_IMPLEMENTED || sf === INT16_NOT_IMPLEMENTED) return null;
+  const out = v * Math.pow(10, sf);
+  return isFinite(out) ? out : null;
+}
 
 // Inverter operating-state enum (SunSpec St, models 10X/11X). St=4 MPPT =
 // producing; St=5 THROTTLED is the tell-tale that a curtailment (or the device's
@@ -116,16 +128,26 @@ const INV_STATE = {
 const INVERTER_FLOAT = { 111: 'single', 112: 'split', 113: 'three' };
 const INVERTER_INT_SF = { 101: 'single', 102: 'split', 103: 'three' };
 
-// Meter measurement models (Fronius Smart Meter etc.). Kept MINIMAL + OPTIONAL:
-// the captain's Eco site has NO meter, so this is scaffolding for a later
-// increment (a Netz measurement point) and its exact W offset is NOT bench-
-// verified here. Canonical meter model 211/212/213 (FLOAT, model_213.json) places
-// the total real power W at model-start offset 28 -> body-relative 26. VERIFY on
-// device before wiring a meter live (report §2.3 flags a documented-table
-// disagreement on this exact register). Only total power W is decoded.
+// Meter measurement models (total real power W only). Float 211/212/213
+// (model_213.json): W at model-start offset 28 -> body-relative 26. Int+SF
+// 201-204 (model_201.json ... model_204.json, one layout): W at model-start 18
+// and W_SF at 22 -> body-relative 16 and 20. Not yet confirmed on a real meter.
 const METER_FLOAT = { 211: 'single', 212: 'split', 213: 'three' };
+const METER_INT_SF = { 201: 'single', 202: 'split', 203: 'wye', 204: 'delta' };
 const MET_FLOAT = {
-  W: 26, // float32 - total real power (grid), body-relative. VERIFY on device.
+  W: 26, // float32 - total real power (grid), body-relative
+};
+const MET_INT = {
+  W: 16, // int16 - total real power (grid), scaled by W_SF
+  W_SF: 20, // sunssf
+};
+
+// Storage model 124 (model_124.json): ChaState at model-start offset 8 and
+// ChaState_SF at 22 -> body-relative 6 and 20.
+const MODEL_STORAGE = 124;
+const STORAGE = {
+  ChaState: 6, // uint16 - state of charge in percent, scaled by ChaState_SF
+  ChaState_SF: 20, // sunssf
 };
 
 // --- pure decoders -----------------------------------------------------------
@@ -135,7 +157,7 @@ const MET_FLOAT = {
  * int+SF 101/102/103) that discovery classified, using DISCOVERED addresses.
  * Returns { pv_power_kw, pvSource, hybrid, w_kw, hz, st, stLabel, evt1 } or null
  * (idle-safe) when discovery has no inverter model or the body cannot be read /
- * W is not finite.
+ * W is not finite or not implemented.
  *
  * PV SOURCE DEPENDS ON WHETHER THE DEVICE HAS A BATTERY (report
  * data/vp-pv-battery-bug §7 item 1):
@@ -176,22 +198,15 @@ function decodeInverter(args) {
   const regs = safeRead(readBlock, m.bodyAddr, need);
   if (!regs) return null;
 
-  let wWatts;
-  if (type === 'int_sf') {
-    const raw = s16(regs[off.W]);
-    const sf = s16(regs[off.W_SF]);
-    wWatts = raw * Math.pow(10, sf);
-  } else {
-    wWatts = f32(regs[off.W], regs[off.W + 1]);
-  }
-  if (!isFinite(wWatts)) return null;
+  const wWatts = type === 'int_sf' ? scaledInt16(regs[off.W], regs[off.W_SF]) : f32(regs[off.W], regs[off.W + 1]);
+  if (wWatts === null || !isFinite(wWatts)) return null;
 
   let hz = null;
   if (type === 'int_sf') {
-    const raw = s16(regs[off.Hz]);
-    const sf = s16(regs[off.Hz_SF]);
-    const v = raw * Math.pow(10, sf);
-    if (isFinite(v)) hz = round1(v);
+    // Hz is a uint16 in models 101-103.
+    const raw = regs[off.Hz] & 0xffff;
+    const v = raw === UINT16_NOT_IMPLEMENTED ? null : scaledInt16(raw, regs[off.Hz_SF]);
+    if (v !== null) hz = round1(v);
   } else {
     const v = f32(regs[off.Hz], regs[off.Hz + 1]);
     if (isFinite(v)) hz = round1(v);
@@ -233,11 +248,7 @@ function decodeInverter(args) {
 function readDcWatts(regs, off, type) {
   if (type === 'int_sf') {
     if (regs.length <= off.DCW_SF) return null;
-    const raw = s16(regs[off.DCW]);
-    const sf = s16(regs[off.DCW_SF]);
-    if (raw === INT16_NOT_IMPLEMENTED || sf === INT16_NOT_IMPLEMENTED) return null;
-    const v = raw * Math.pow(10, sf);
-    return isFinite(v) ? v : null;
+    return scaledInt16(regs[off.DCW], regs[off.DCW_SF]);
   }
   if (regs.length <= off.DCW + 1) return null;
   const v = f32(regs[off.DCW], regs[off.DCW + 1]);
@@ -245,13 +256,11 @@ function readDcWatts(regs, off, type) {
 }
 
 /**
- * decodeMeter - MINIMAL, OPTIONAL decode of a meter measurement model (float
- * 211/212/213): total real power W -> the grid channel `power_kw`. Returns
- * { power_kw } or null (idle-safe) when no meter model / unreadable. The sign is
- * firmware-dependent: SunSpec meter W vs VoltPilot's +import/-export must be
- * VERIFIED on device; `invertGridSign` is the escape hatch. Scaffolding for a
- * later increment - the captain's Eco site has no meter, so this is NOT wired
- * live and NOT bench-verified.
+ * decodeMeter - the first meter measurement model in the list (int+SF 201-204 or
+ * float 211/212/213): total real power W -> the grid channel `power_kw`.
+ * Returns { power_kw } or null (idle-safe) when no meter model, unreadable or
+ * not implemented. VoltPilot's convention is +import/-export; a meter that
+ * counts the other way round is turned with `invertGridSign`.
  *
  *   { discovery, readBlock, invertGridSign? }
  */
@@ -260,15 +269,50 @@ function decodeMeter(args) {
   const discovery = args.discovery;
   const readBlock = args.readBlock;
   if (!discovery || !discovery.ok || !Array.isArray(discovery.models)) return null;
-  const m = discovery.models.find((x) => METER_FLOAT[x.id]);
+  const m = discovery.models.find((x) => METER_FLOAT[x.id] || METER_INT_SF[x.id]);
   if (!m || typeof m.bodyAddr !== 'number') return null;
-  const need = Math.max(MET_FLOAT.W + 2, typeof m.len === 'number' ? m.len : 0);
+  const isInt = !!METER_INT_SF[m.id];
+  const last = isInt ? MET_INT.W_SF + 1 : MET_FLOAT.W + 2;
+  const need = Math.max(last, typeof m.len === 'number' ? m.len : 0);
   const regs = safeRead(readBlock, m.bodyAddr, need);
   if (!regs) return null;
-  const wWatts = f32(regs[MET_FLOAT.W], regs[MET_FLOAT.W + 1]);
-  if (!isFinite(wWatts)) return null;
-  const sign = args.invertGridSign ? -1 : 1;
+  const wWatts = isInt ? scaledInt16(regs[MET_INT.W], regs[MET_INT.W_SF]) : f32(regs[MET_FLOAT.W], regs[MET_FLOAT.W + 1]);
+  if (wWatts === null || !isFinite(wWatts)) return null;
+  // SolarEdge meters count export as positive. The maker's note only refers to
+  // IEEE 1459; the direction rests on what other energy managers apply
+  // (unmeasured by us). The user's switch flips on top.
+  const vendorSign = isSolarEdge(discovery, readBlock) ? -1 : 1;
+  const sign = args.invertGridSign ? -vendorSign : vendorSign;
   return { power_kw: round3((sign * wWatts) / 1000) };
+}
+
+function isSolarEdge(discovery, readBlock) {
+  const common = discovery.models.find((x) => x.id === 1);
+  if (!common || typeof common.bodyAddr !== 'number' || !(common.len >= 64)) return false;
+  const words = safeRead(readBlock, common.bodyAddr, 16);
+  if (!words) return false;
+  return words.map((w) => String.fromCharCode((w >> 8) & 0xff, w & 0xff)).join('').startsWith('SolarEdge');
+}
+
+/**
+ * decodeStorage - the state of charge of storage model 124 -> { soc_pct } or
+ * null: no model 124, a short body, a value the device does not implement or
+ * one outside 0..100. Never a 0 the device did not report.
+ */
+function decodeStorage(args) {
+  args = args || {};
+  const discovery = args.discovery;
+  const readBlock = args.readBlock;
+  if (!discovery || !discovery.ok || !Array.isArray(discovery.models)) return null;
+  const m = discovery.models.find((x) => x.id === MODEL_STORAGE);
+  if (!m || typeof m.bodyAddr !== 'number' || !(m.len > STORAGE.ChaState_SF)) return null;
+  const regs = safeRead(readBlock, m.bodyAddr, STORAGE.ChaState_SF + 1);
+  if (!regs) return null;
+  const raw = regs[STORAGE.ChaState] & 0xffff;
+  const sf = s16(regs[STORAGE.ChaState_SF]);
+  if (raw === UINT16_NOT_IMPLEMENTED || sf === INT16_NOT_IMPLEMENTED) return null;
+  const soc = round1(raw * Math.pow(10, sf));
+  return soc >= 0 && soc <= 100 ? { soc_pct: soc } : null;
 }
 
 /**
@@ -290,6 +334,7 @@ function decodeMeasurements(args) {
 
   const inv = decodeInverter({ discovery, readBlock, modelType: args.modelType });
   const meter = decodeMeter({ discovery, readBlock, invertGridSign: args.invertGridSign });
+  const storage = decodeStorage({ discovery, readBlock });
 
   const reading = {};
   const meta = { base: discovery.base };
@@ -309,6 +354,7 @@ function decodeMeasurements(args) {
     reading.power_kw = meter.power_kw;
     meta.meter = true;
   }
+  if (storage) reading.soc_pct = storage.soc_pct;
   if (Object.keys(reading).length === 0) return null;
   return { reading, meta };
 }
@@ -535,9 +581,13 @@ module.exports = {
   INVERTER_FLOAT,
   INVERTER_INT_SF,
   METER_FLOAT,
+  METER_INT_SF,
   MET_FLOAT,
+  MET_INT,
+  STORAGE,
   decodeInverter,
   decodeMeter,
+  decodeStorage,
   decodeMeasurements,
   makeSunspecReader,
   _helpers: { s16, u32, f32, round3, round1 },

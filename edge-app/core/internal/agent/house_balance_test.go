@@ -361,6 +361,25 @@ func TestBatterylessPrimaryBalancesWithZeroBattery(t *testing.T) {
 	})
 }
 
+// TestStateOfChargeEndsTheBatterylessAssumption: a SunSpec inverter with a
+// battery behind it (a BYD on a Fronius, storage model 124) reports the state
+// of charge but no battery power. Counting 0 for the battery would put its
+// charging into the house, so the house stays unmeasured and the battery line
+// a gap (task goal: the state of charge is shown, a missing value is never 0).
+func TestStateOfChargeEndsTheBatterylessAssumption(t *testing.T) {
+	a := newGateTestAgent(t)
+	selectPrimary(t, a, inverter.BrandFronius, "fronius-eco-27-3-s")
+	a.onLocalTelemetry(localbus.TopicTelemetry, []byte(`{"pv_power_kw": 6.9, "power_kw": -1.5, "soc_pct": 83.5}`))
+	snap := a.State.Get()
+	if snap.SocPct != 83.5 {
+		t.Fatalf("SoC = %v, want 83.5", snap.SocPct)
+	}
+	last, ok := a.hist.Latest()
+	if !ok || last.LoadKw != nil || last.BattKw != nil {
+		t.Fatalf("house %v / battery %v, want both absent", last.LoadKw, last.BattKw)
+	}
+}
+
 // TestStringInverterWithoutGridStaysHonestlyAbsent: a generation-only primary
 // with NO grid reading and NO meter has no house to show - the standard never
 // fabricates one, and there is no raw load to pass through either.

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/netip"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -93,6 +94,9 @@ func (l *Lauf) erkenne(ctx context.Context, g *geraet) bool {
 			Merkmale:   []string{"mdns_goe"},
 			Verbindung: geraetesuche.Verbindung{Communication: "goe_http_api", IP: g.ip.String(), Port: 80}})
 	}
+	if f, ok := l.modbusAus(g); ok {
+		return l.melde(f)
+	}
 	if l.erkenner["netztechnik"] {
 		if f, ok := l.netztechnik(ctx, g); ok {
 			return l.melde(f)
@@ -104,6 +108,30 @@ func (l *Lauf) erkenne(ctx context.Context, g *geraet) bool {
 			Verbindung: geraetesuche.Verbindung{Communication: "modbus_tcp", IP: g.ip.String(), Port: modbusPort}})
 	}
 	return false
+}
+
+// modbusAus is an SMA or SolarEdge device on which neither Modbus port is
+// open. The network card names the maker, never the kind of device (an SMA
+// Home Manager carries the same block): hence only wahrscheinlich, and never
+// to be adopted while it carries the hindernis.
+func (l *Lauf) modbusAus(g *geraet) (geraetesuche.Fund, bool) {
+	marke := g.hinweis.marke
+	if marke == "" || g.offen[502] || g.offen[1502] ||
+		!slices.Contains(l.geprueft, 502) || !slices.Contains(l.geprueft, 1502) {
+		return geraetesuche.Fund{}, false
+	}
+	// SolarEdge has no recogniser of its own: it is a SunSpec device.
+	erk, port, comm := "sma", 502, ""
+	if marke == "solaredge" {
+		erk, port, comm = "sunspec", 1502, "sunspec_tcp"
+	}
+	if !l.erkenner[erk] {
+		return geraetesuche.Fund{}, false
+	}
+	return geraetesuche.Fund{Schluessel: erk + ":" + adresse(g, port), Erkenner: erk, Art: "wechselrichter",
+		Hersteller: marke, Erkennung: geraetesuche.ErkennungWahrscheinlich, Hindernis: "lokale_api_aus",
+		Merkmale:   []string{"netzkarte_" + marke, "modbus_ports_zu"},
+		Verbindung: geraetesuche.Verbindung{Communication: comm, IP: g.ip.String(), Port: port}}, true
 }
 
 func adresse(g *geraet, port int) string { return g.ip.String() + ":" + strconv.Itoa(port) }

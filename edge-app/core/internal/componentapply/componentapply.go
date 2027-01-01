@@ -425,8 +425,11 @@ func DeriveWith(reg entities.Registry, cat inverter.Catalog, current []sources.S
 		// The Deye over its stick's Modbus TCP is not the model's default way:
 		// the cloud names it in the driver's communication (a template of its
 		// own) - the box takes it as the chosen way, never the default.
-		if d.Communication == inverter.CommDeyeModbusTCP && strings.TrimSpace(conn.Transport) == "" {
-			conn.Transport = inverter.CommDeyeModbusTCP
+		// The same goes for the generic entry's hidden register-image way.
+		if (d.Communication == inverter.CommDeyeModbusTCP ||
+			d.Brand == inverter.BrandGenericModbus && d.Communication == inverter.CommModbusTCP) &&
+			strings.TrimSpace(conn.Transport) == "" {
+			conn.Transport = d.Communication
 		}
 
 		if role == RoleInverter {

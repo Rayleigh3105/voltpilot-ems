@@ -149,7 +149,7 @@ export function GemeinsameSteuerungKarte({
   };
 
   return (
-    <div className="vp-gs" data-testid="gemeinsame-steuerung">
+    <div className="vp-gsk" data-testid="gemeinsame-steuerung">
       {l === 'nicht_eingerichtet' ? (
         <p className="vp-gs-text">{flaechenSatz('nicht_eingerichtet', { boxen: String(siteDevices.length) })}</p>
       ) : (

@@ -1,6 +1,6 @@
 /* UEMS AP-15 IP-23 — Karte „Gemeinsame Steuerung“ und die Einrichten-Folge. Tokens wie ZaehlerwechselDialog. */
-.vp-gs, .vp-gs-folge { display: grid; gap: var(--vp-c-space-3); min-width: 0; color: var(--vp-c-fg); font-family: var(--vp-c-font); }
-.vp-gs p, .vp-gs-folge p { margin: 0; line-height: var(--vp-c-lh-text); overflow-wrap: anywhere; }
+.vp-gsk, .vp-gs-folge { display: grid; gap: var(--vp-c-space-3); min-width: 0; color: var(--vp-c-fg); font-family: var(--vp-c-font); }
+.vp-gsk p, .vp-gs-folge p { margin: 0; line-height: var(--vp-c-lh-text); overflow-wrap: anywhere; }
 .vp-gsk-zeile { font-weight: var(--vp-c-fw-600); }
 .vp-gs-boxen { display: grid; gap: var(--vp-c-space-2); margin: 0; padding: 0; list-style: none; }
 .vp-gs-boxen li { display: grid; gap: var(--vp-c-space-1); padding: var(--vp-c-space-3); border: 1px solid var(--vp-border); border-radius: var(--vp-c-radius); min-width: 0; overflow-wrap: anywhere; }

@@ -116,6 +116,24 @@ function float21x(w) {
   return b;
 }
 
+// Meter model 201-204 (int + SF): 105 Woerter, W bei 16, W_SF bei 20
+// (model_203.json); nicht genannte Punkte melden "nicht vorhanden".
+function int20x(w, sf) {
+  const b = new Array(105).fill(0x8000);
+  b[16] = w & 0xffff;
+  b[20] = sf & 0xffff;
+  return b;
+}
+
+// Storage model 124: 24 Woerter, ChaState bei 6, ChaState_SF bei 20
+// (model_124.json).
+function storage124(chaState, sf) {
+  const b = new Array(24).fill(0xffff);
+  b[6] = chaState & 0xffff;
+  b[20] = sf & 0xffff;
+  return b;
+}
+
 // --- Echte Rohlesungen (Schramm, 06.11.2026, anonymisierte Seriennummer) -----
 
 const SCHRAMM = [
@@ -149,6 +167,11 @@ const INT_OK = { A: 700, AphA: 233, AphB: 233, AphC: 234, A_SF: -2, PhVphA: 2310
   W: 4520, W_SF: 0, Hz: 5001, Hz_SF: -2, VA: 4600, VA_SF: 0, WH: 1234567, DCA: 1100, DCV: 4200, DCW: 4610, DCW_SF: 0, St: 4, Evt1: 0 };
 const KACO_COMMON = common('KACO new energy', 'blueplanet 10.0 TL3', '100TL', 'V4.10', 'TEST0000000010');
 const FRONIUS_COMMON = common('Fronius', 'Fronius Eco 27.0-3-S', '', '1.30.4-1', '00000000');
+
+// Nach den Herstellerunterlagen gebaut, nicht an echten Geraeten gelesen.
+const SMA_COMMON = common('SMA', 'STP 10.0-3AV-40', '', '4.01.15.R', '3000000000');
+const SE_COMMON = common('SolarEdge', 'SE10K', '', '0004.0020', '7E000000');
+const SE_METER_COMMON = common('WattNode', 'WND-3Y-400-MB', 'Export+Import', '31', '4100000');
 
 const cases = [
   ...SCHRAMM.map((s) => ({ name: s.name, registers: schramm(s), target: { unitId: 1 } })),
@@ -210,7 +233,7 @@ const cases = [
     registers: device(40000, [
       { id: 1, body: KACO_COMMON },
       { id: 103, body: int10x({ ...INT_OK, W: -2500, DCW: 3200 }) },
-      { id: 124, body: new Array(24).fill(0) },
+      { id: 124, body: storage124(6400, -2) },
     ]),
     target: {},
   },
@@ -219,7 +242,7 @@ const cases = [
     registers: device(40000, [
       { id: 1, body: KACO_COMMON },
       { id: 103, body: int10x({ ...INT_OK, DCW: 0x8000 }) },
-      { id: 124, body: new Array(24).fill(0) },
+      { id: 124, body: storage124(6400, -2) },
       { id: 213, body: float21x(-1830.5) },
     ]),
     target: {},
@@ -263,7 +286,7 @@ const cases = [
     target: {},
   },
   {
-    name: 'W_SF nicht implementiert (0x8000): JS rechnet 10^-32768 = 0, also 0 W',
+    name: 'W_SF nicht implementiert (0x8000): kein Messwert statt 0 W',
     registers: device(40000, [{ id: 1, body: KACO_COMMON }, { id: 103, body: int10x({ ...INT_OK, W_SF: 0x8000 }) }]),
     target: {},
   },
@@ -318,6 +341,84 @@ const cases = [
       { id: 113, body: float11x({ W: 1000, Hz: 50, St: 4 }) },
       { id: 103, body: int10x(INT_OK) },
     ]),
+    target: {},
+  },
+  {
+    name: 'SMA Sunny Tripower am Tag (Unit 126, int+SF 103), 6,42 kW',
+    registers: device(40000, [{ id: 1, body: SMA_COMMON }, { id: 103, body: int10x({ ...INT_OK, W: 6420 }) }]),
+    target: { unitId: 126 },
+  },
+  {
+    name: 'SMA nachts: W und Hz "nicht vorhanden" (0x8000/0xFFFF) - kein PV-Wert',
+    registers: device(40000, [{ id: 1, body: SMA_COMMON }, { id: 103, body: int10x({ ...INT_OK, W: 0x8000, Hz: 0xffff, St: 2 }) }]),
+    target: { unitId: 126 },
+  },
+  {
+    name: 'Hz "nicht vorhanden" bei gueltigem W: Messwert bleibt, Frequenz fehlt',
+    registers: device(40000, [{ id: 1, body: SMA_COMMON }, { id: 103, body: int10x({ ...INT_OK, Hz: 0xffff }) }]),
+    target: { unitId: 126 },
+  },
+  {
+    name: 'SolarEdge mit Zaehler 203 hinter eigenem Common-Block: Einspeisung positiv gezaehlt, gedreht',
+    registers: device(40000, [
+      { id: 1, body: SE_COMMON },
+      { id: 103, body: int10x({ ...INT_OK, W: 7350 }) },
+      { id: 1, body: SE_METER_COMMON },
+      { id: 203, body: int20x(4120, 0) },
+    ]),
+  },
+  {
+    name: 'SolarEdge, Vorzeichen zusaetzlich vom Nutzer umgekehrt',
+    registers: device(40000, [{ id: 1, body: SE_COMMON }, { id: 203, body: int20x(4120, 0) }]),
+    target: { invertGridSign: true },
+  },
+  {
+    name: 'Zaehler 201 mit W_SF 1, Bezug 12,3 kW',
+    registers: device(40000, [{ id: 1, body: SE_METER_COMMON }, { id: 201, body: int20x(1230, 1) }]),
+    target: {},
+  },
+  {
+    name: 'Zaehler 204 mit W_SF -1, Einspeisung',
+    registers: device(40000, [{ id: 1, body: SE_METER_COMMON }, { id: 204, body: int20x(-25000, -1) }]),
+    target: {},
+  },
+  {
+    name: 'Zaehler 202 ohne W (0x8000): kein Netzwert, PV bleibt',
+    registers: device(40000, [{ id: 1, body: SE_COMMON }, { id: 103, body: int10x(INT_OK) }, { id: 202, body: int20x(0x8000, 0) }]),
+    target: {},
+  },
+  {
+    name: 'Fronius GEN24 mit BYD: Ladestand 83,5 % aus Modell 124',
+    registers: device(40000, [
+      { id: 1, body: common('Fronius', 'Symo GEN24 10.0 Plus', '', '1.34.6-1', '00000000') },
+      { id: 113, body: float11x({ W: 5200, Hz: 50, DCW: 6900, St: 4 }) },
+      { id: 124, body: storage124(8350, -2) },
+    ]),
+    target: {},
+  },
+  {
+    name: 'Modell 124 mit leerer Batterie: gemeldete 0 % bleibt 0',
+    registers: device(40000, [{ id: 1, body: FRONIUS_COMMON }, { id: 113, body: float11x({ W: 0, Hz: 50, DCW: 0, St: 2 }) }, { id: 124, body: storage124(0, -2) }]),
+    target: {},
+  },
+  {
+    name: 'Modell 124 ohne Ladestand (ChaState 0xFFFF): kein soc_pct',
+    registers: device(40000, [{ id: 1, body: FRONIUS_COMMON }, { id: 113, body: float11x({ W: 900, Hz: 50, DCW: 950, St: 4 }) }, { id: 124, body: storage124(0xffff, -2) }]),
+    target: {},
+  },
+  {
+    name: 'Modell 124 ohne Skalierung (ChaState_SF 0x8000): kein soc_pct',
+    registers: device(40000, [{ id: 1, body: FRONIUS_COMMON }, { id: 113, body: float11x({ W: 900, Hz: 50, DCW: 950, St: 4 }) }, { id: 124, body: storage124(55, 0x8000) }]),
+    target: {},
+  },
+  {
+    name: 'Modell 124 mit Ladestand ueber 100 %: kein soc_pct',
+    registers: device(40000, [{ id: 1, body: FRONIUS_COMMON }, { id: 113, body: float11x({ W: 900, Hz: 50, DCW: 950, St: 4 }) }, { id: 124, body: storage124(10100, -2) }]),
+    target: {},
+  },
+  {
+    name: 'Zu kurzes 124 (Laenge 20): kein soc_pct aus dem naechsten Kopf',
+    registers: device(40000, [{ id: 1, body: FRONIUS_COMMON }, { id: 113, body: float11x({ W: 900, Hz: 50, DCW: 950, St: 4 }) }, { id: 124, body: storage124(55, 0).slice(0, 20) }]),
     target: {},
   },
 ];
@@ -396,9 +497,12 @@ async function build() {
       inverter_int_sf: L.INVERTER_INT_SF,
       inverter_float: L.INVERTER_FLOAT,
       meter_float: L.METER_FLOAT,
+      meter_int_sf: L.METER_INT_SF,
       inv_int: L.INV_INT,
       inv_float: L.INV_FLOAT,
       met_float: L.MET_FLOAT,
+      met_int: L.MET_INT,
+      storage: L.STORAGE,
       inv_state: L.INV_STATE,
     },
     cases: [],

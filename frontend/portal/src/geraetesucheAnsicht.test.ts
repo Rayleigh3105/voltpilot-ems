@@ -135,6 +135,22 @@ describe('Gerätesuche · ein Fund in Worten', () => {
   });
 });
 
+// Ziel: bei ausgeschaltetem Modbus steht am Fund in einem Satz, wo SMA bzw. SolarEdge es einschalten.
+describe('Gerätesuche · SMA und SolarEdge mit ausgeschaltetem Modbus', () => {
+  const aus = (hersteller: string): GeraetesucheFund => fund({
+    art: 'wechselrichter', hersteller, erkennung: 'wahrscheinlich', hindernis: 'lokale_api_aus',
+    anbindung: hersteller === 'sma' ? 'kein_leseweg' : 'uebernehmen',
+    merkmale: [`netzkarte_${hersteller}`, 'modbus_ports_zu'],
+  });
+
+  it.each([['sma', 'SMA', '„Netzwerkkonfiguration“'], ['solaredge', 'SolarEdge', '„Site Communication“']])('%s', (hersteller, name, ort) => {
+    expect(fundTitel(aus(hersteller))).toBe(`${name} Wechselrichter`);
+    expect(fundHinweis(aus(hersteller))).toContain(ort);
+    expect(fundAktion(aus(hersteller), 'braucht_hilfe', true)).toEqual({ art: 'keine' });
+    for (const m of aus(hersteller).merkmale) expect(merkmalText(m).roh).toBe(false);
+  });
+});
+
 describe('Gerätesuche · Deye-Logger ohne Solarman V5 (Feld 25.11.2026)', () => {
   const stick = (over: Partial<GeraetesucheFund>): GeraetesucheFund => fund({
     schluessel: 'deye_logger:192.168.178.62:502', erkenner: 'deye_logger', art: 'wechselrichter', hersteller: 'deye',

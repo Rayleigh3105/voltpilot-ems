@@ -11003,17 +11003,17 @@
       "model": "sunspec",
       "model_label": "SunSpec-kompatibler Wechselrichter",
       "device_type": "inverter",
-      "family": "sunspec",
-      "family_label": "SunSpec-Registermodell",
-      "communication": "modbus_tcp",
-      "communication_label": "Modbus TCP (TCP 502)",
+      "family": "sunspec_live",
+      "family_label": "SunSpec über Modbus",
+      "communication": "sunspec_tcp",
+      "communication_label": "SunSpec Modbus TCP (TCP 502)",
       "transport_schema": [
         {
           "key": "ip",
           "label": "IP-Adresse des Wechselrichters",
           "type": "text",
           "required": true,
-          "help": "Die IP des Wechselrichters bzw. Modbus-TCP-Gateways im lokalen Netz."
+          "help": "Die IP des Wechselrichters im lokalen Netz."
         },
         {
           "key": "port",
@@ -11028,14 +11028,41 @@
           "type": "number",
           "default": 1,
           "help": "Die Modbus-Adresse des Geräts, meist 1."
+        },
+        {
+          "key": "model_type",
+          "label": "SunSpec-Modelltyp",
+          "type": "select",
+          "default": "auto",
+          "help": "Wird normalerweise automatisch erkannt. Nur ändern, wenn das nicht greift.",
+          "options": [
+            {
+              "value": "auto",
+              "label": "Automatisch (empfohlen)"
+            },
+            {
+              "value": "float",
+              "label": "Float (111/112/113)"
+            },
+            {
+              "value": "int_sf",
+              "label": "Integer + Skalierung (101/102/103)"
+            }
+          ]
+        },
+        {
+          "key": "invert_grid_sign",
+          "label": "Netz-Vorzeichen invertieren",
+          "type": "checkbox",
+          "help": "Nur setzen, wenn Netzbezug und Einspeisung vertauscht angezeigt werden."
         }
       ],
       "channels": null,
       "writes": null,
       "rated_kw": null,
-      "control_tier": 1,
+      "control_tier": 0,
       "certification_status": "builtin",
-      "note": "Für jeden Wechselrichter mit SunSpec-Registermodell Für jeden Wechselrichter mit SunSpec-/Modbus-TCP-Schnittstelle, dessen Hersteller hier nicht steht."
+      "note": "Ohne Speicher. Modbus TCP muss am Gerät eingeschaltet sein. Für jeden Wechselrichter, der SunSpec über Modbus TCP spricht und dessen Hersteller hier nicht steht."
     },
     {
       "template_ref": "builtin:fronius:fronius_solar_api",

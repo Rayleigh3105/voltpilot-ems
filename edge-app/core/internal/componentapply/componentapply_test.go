@@ -711,3 +711,17 @@ func TestAShellyOutputSetWithADoubleOutputIsRefused(t *testing.T) {
 		t.Fatalf("err = %v", err)
 	}
 }
+
+// Ziel: eine bestehende Komponente bleibt beim festen Registerbild, auch seit
+// der Katalog-Eintrag "SunSpec-kompatibel" neu auf den echten Leser führt.
+func TestAComponentStoredWithModbusTCPKeepsTheRegisterImage(t *testing.T) {
+	plan, err := Derive(portal(ent("5f0d2c9e-0000-0000-0000-000000000001", entities.TypeBatteryHybrid,
+		`{"brand":"generic_modbus","model":"sunspec","communication":"modbus_tcp",
+		  "connection":{"ip":"192.168.210.55","port":502,"unit_id":1}}`)), cat(), nil, now)
+	if err != nil || plan.Inverter == nil {
+		t.Fatalf("Derive: %v, %+v", err, plan)
+	}
+	if plan.Inverter.Communication != inverter.CommModbusTCP || plan.Inverter.Family != "sunspec" {
+		t.Fatalf("Weg %q, Familie %q", plan.Inverter.Communication, plan.Inverter.Family)
+	}
+}

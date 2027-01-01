@@ -133,7 +133,7 @@ vollständig) und die **neuen** `funde[]` seit dem vorigen Stand. Der Stand ist 
 | `erkennung` | `sicher` (Selbstauskunft: Register, `/shelly`, `/api/status`), `wahrscheinlich` (Merkmale ohne Selbstauskunft; Übernehmen nur mit Bestätigung), `unbekannt` (nur erreichbar) |
 | `anbindung` | was diese Box-Art damit kann: `uebernehmen`, `selbst_beschreiben` (genau bei `unbekannt`), `nicht_mit_dieser_box` (die andere Box-Art liest es schon), `kein_leseweg` (keine Box-Art liest es), `nur_anzeige` (genau bei Netz-Technik) |
 | `verbindung` | in den Schlüsseln der Vorlagen (`communication`, `ip`, `port`, `serial`, `unit_id`). `communication` ist die des Katalog-Paars und Pflicht bei `uebernehmen`/`selbst_beschreiben`; `solarman_v5` braucht `serial` (Logger) |
-| `hindernis` | `geschuetzt` (Anmeldung verlangt), `lokale_api_aus` (go-e ohne lokale API v2; Deye-Logger mit ausgeschaltetem Modbus TCP) |
+| `hindernis` | `geschuetzt` (Anmeldung verlangt), `lokale_api_aus` (go-e ohne lokale API v2; Deye-Logger mit ausgeschaltetem Modbus TCP; SMA oder SolarEdge, erkannt an der Netzwerkkarte, mit geschlossenem Port 502 und 1502 - SMA als `sma`, SolarEdge als `sunspec`) |
 | `merkmale` | 1 bis 8 Wörter, woran erkannt („Woran erkannt?“) |
 
 Die Box meldet die Wallbox (`goe`/`wallbox`) wie im Katalog als `uebernehmen`. Die Cloud gibt sie dem Portal als `kein_leseweg` weiter (`GeraetesucheDienst.fuerPortal`, auch in den Zählern des Protokolls): Die HTTP-Schnittstelle ist nur lesend, die Box kann dem Gerät keine Rolle zuordnen, und der Anlege-Weg lehnt die Vorlage als Verbraucher mit 422 ab. Das Portal nennt statt eines Knopfs den Weg über die Wallbox nach Marke (OCPP 1.6). Der Vertrag mit der Box ändert sich nicht.

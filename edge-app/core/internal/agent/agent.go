@@ -268,6 +268,10 @@ type Agent struct {
 
 	invMu sync.Mutex
 	inv   *inverter.Selection // the customer's inverter choice; nil until set
+	// invStorage is the selection whose own reading carried a state of charge
+	// (SunSpec model 124 behind a family that is otherwise batteryless). It
+	// names the selection, so choosing another inverter starts over.
+	invStorage *inverter.Selection
 
 	// OTA Stufe 3 „Autonom" (agent/ota_autonomy.go): der Kern tauscht nichts,
 	// er BEZEUGT. otaAcked*/otaAckFailed*
@@ -1898,6 +1902,11 @@ func (a *Agent) onLocalTelemetry(_ string, payload []byte) {
 	primary := make(map[string]float64, len(measurements))
 	for k, v := range measurements {
 		primary[k] = v
+	}
+	if _, ok := primary["soc_pct"]; ok {
+		a.invMu.Lock()
+		a.invStorage = a.inv
+		a.invMu.Unlock()
 	}
 	// The measured battery power stays OUT of the measurements map: it feeds
 	// the house-load balance below and the LOCAL history ring's battery line
@@ -5283,11 +5292,11 @@ const negLoadProofKw = 1.0
 
 // primaryBatteryless reports whether the configured primary inverter PROVABLY
 // has no battery (see inverter.FamilyBatteryless). No selection = unknown,
-// never assumed batteryless.
+// never assumed batteryless, and one that reported a state of charge has one.
 func (a *Agent) primaryBatteryless() bool {
 	a.invMu.Lock()
 	defer a.invMu.Unlock()
-	return a.inv != nil && inverter.FamilyBatteryless(a.inv.Family)
+	return a.inv != nil && a.inv != a.invStorage && inverter.FamilyBatteryless(a.inv.Family)
 }
 
 // primaryProvableBattery reports whether the configured primary inverter
