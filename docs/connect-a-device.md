@@ -35,6 +35,36 @@ sequenceDiagram
 
 Bis zum Claim bleibt die Zertifikatsabfrage pending. Die API bestimmt Zertifikatsidentität aus dem registrierten Gerät, nicht aus frei gewählten CSR-Subject-Feldern. Zulässige Schlüssel und Rückgaben stehen in [OpenAPI](contracts/openapi.yaml) und `EnrollmentApiTest`.
 
+### Die erste Anfrage bleibt
+
+Die Zertifikatsanfrage braucht kein Konto.
+Deshalb gilt je Kennung die erste Anfrage, auch schon bevor ein Zertifikat ausgestellt ist:
+
+| Neue Anfrage zur selben Kennung | Antwort |
+|---|---|
+| derselbe Schlüssel (Neustart der Box) | `202`, Anfrage und Fassung werden erneuert |
+| anderer Schlüssel | `409`, `code=anfrage_liegt_vor`; die erste Anfrage bleibt |
+| anderer Schlüssel, Wechsel mit dem bisherigen unterschrieben | `202`, der neue Schlüssel gilt |
+| Schlüssel von der Werkstatt festgehalten (D2, [Vertrag](contracts/werkstatt-einloesen-v1.md)) | nur er: er ersetzt jede wartende Anfrage, jeder andere bekommt `409` `schluessel_festgehalten` |
+| Zertifikat schon ausgestellt | `409`, der Schlüssel steht fest |
+
+Für den unterschriebenen Wechsel trägt die Anfrage `previousKeySignature`: Base64 der Signatur des bisherigen Schlüssels (SHA-256 mit ECDSA bzw. RSA) über `voltpilot-csr-wechsel-v1`, Zeilenumbruch, Kennung in der Schreibweise der `202`-Antwort (`ref`), Zeilenumbruch, `csrPem` Byte für Byte wie gesendet.
+Die Box-Programme senden das Feld nicht.
+
+### Box vor dem Anschluss neu aufgesetzt
+
+Eine Box, die ihr Datenverzeichnis verloren hat (neu installiert, Werksreset), fragt mit einem neuen Schlüssel an und wird abgewiesen.
+**Die Kennung freigeben, bevor die Box beim Kunden verbunden wird:**
+
+1. Portal als Plattform-Administration → Geräte → „Nicht bei Kunden“ → im Menü der Kennung „Box löschen“ (`DELETE /api/v1/admin/enrollments/pending/{ref}`). Gelöscht wird nur die wartende Anfrage; ein Werkstatt-Eintrag und ein festgehaltener Schlüssel bleiben.
+2. Die Box neu starten. Nach einem `409` fragt sie nur noch nach dem Zertifikat und schickt ihre Anfrage erst beim nächsten Start wieder.
+3. Erst dann die Box im Portal verbinden.
+
+Ist die Kennung schon bei einem Kunden verbunden, aber noch ohne Zertifikat, die Box dort zuerst lösen.
+Ist das Zertifikat schon ausgestellt, gibt es keine Freigabe; verbindet man eine neu aufgesetzte Box ohne Freigabe, stellt die Plattform das Zertifikat für den alten Schlüssel aus und die Box meldet `schluessel_konflikt`.
+Eine in der Werkstatt neu eingelöste Box (Code für einen Tausch) braucht keine Freigabe: die Einlösung ersetzt die wartende Anfrage selbst.
+Wer die Kennung nicht selbst aufgesetzt hat und trotzdem ein `409` im Log sieht, gibt sie ebenso frei: dann kam eine fremde Anfrage zuerst.
+
 Die Box benötigt ausgehendes HTTPS und MQTT-mTLS `8883`. Ihre lokalen Web-/OCPP-Ports gehören ins Kundennetz; für Enrollment ist keine öffentliche Weiterleitung zur Box nötig.
 
 ## Diagnose
@@ -43,6 +73,7 @@ Die Box benötigt ausgehendes HTTPS und MQTT-mTLS `8883`. Ihre lokalen Web-/OCPP
 |---|---|
 | ID nicht bekannt | Sticker-Registry oder Prüfziffer prüfen |
 | Zertifikat bleibt aus | Claim, Referenznormalisierung und Portal-URL prüfen |
+| Box-Log „certificate already issued“, aber nichts ausgestellt | Es liegt eine Anfrage mit anderem Schlüssel vor ([Freigabe](#box-vor-dem-anschluss-neu-aufgesetzt)); das API-Log nennt `Enrollment CSR for ref … refused` |
 | Zertifikat vorhanden, MQTT scheitert | Broker-DNS/Port, CA, Zertifikatsidentität und ACL-Reload prüfen |
 | Verbunden, keine Daten | Lokale Quelle, Protokoll, Gerätezuordnung und Ingest-/Writer-Pfad prüfen |
 

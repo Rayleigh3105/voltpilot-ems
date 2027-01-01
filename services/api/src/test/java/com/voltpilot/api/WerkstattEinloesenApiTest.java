@@ -194,10 +194,10 @@ class WerkstattEinloesenApiTest {
         WerkstattTestFassung.anlegen(adminJdbc, FASSUNG, 900_001);
 
         Box box = Box.neu(BOX);
-        // Die Box schickt beim ersten Start ihre Zertifikatsanfrage; eine fremde kommt dazwischen.
-        assertThat(postCsr(BOX, box.csr()).getStatusCode()).isEqualTo(HttpStatus.ACCEPTED);
+        // Eine fremde Zertifikatsanfrage kommt der Box zuvor: ihre eigene prallt beim ersten Start ab.
         KeyPair fremd = TestPki.ecKeyPair("secp256r1");
         assertThat(postCsr(BOX, TestPki.csrPem(fremd, "CN=" + BOX)).getStatusCode()).isEqualTo(HttpStatus.ACCEPTED);
+        assertThat(postCsr(BOX, box.csr()).getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
 
         // Ungültige Kennungen bekommen keinen Code.
         assertThat(send(HttpMethod.POST, DIENST + "/codes", dienst, Map.of("edgeRef", "edge-k7m2xqz"))
@@ -260,6 +260,9 @@ class WerkstattEinloesenApiTest {
         assertThat(e.get("geraeteSchluessel").get("sha256").asText())
                 .isEqualTo(EinloesenVertrag.sha256Hex(box.key().getPublic().getEncoded()));
         String fensterId = e.get("probe").get("fensterId").asText();
+        // D2: Die Einlösung hat die fremde Anfrage durch die der Box ersetzt.
+        assertThat(adminJdbc.queryForObject("SELECT csr_pem FROM device_enrollment WHERE external_ref = ?",
+                String.class, BOX)).isEqualTo(box.csr());
 
         // Ein zweites Einlösen: 409.
         assertThat(einloesen(box, code, FASSUNG, box.key()).getStatusCode()).isEqualTo(HttpStatus.CONFLICT);

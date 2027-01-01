@@ -3,6 +3,7 @@ package com.voltpilot.api.enrollment;
 import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Predicate;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
@@ -29,12 +30,47 @@ public class EnrollmentRepository {
         }
     }
 
+    /** Ausgang einer Zertifikatsanfrage ohne Konto. */
+    public enum Annahme { GESPEICHERT, ZERTIFIKAT_AUSGESTELLT, SCHON_ANGEFRAGT }
+
     /**
-     * Stores/replaces the pending CSR for a ref. Returns {@code false} when a
-     * certificate was already issued for the ref - the CSR (and so the key) is
-     * then fixed; re-keying goes through revoke + re-enroll (see the controller).
+     * Nimmt eine Zertifikatsanfrage ohne Konto an: Die erste zur Kennung bleibt. Eine wartende Zeile wird nur
+     * überschrieben, wenn {@code darfErsetzen} die neue Anfrage gegen die gespeicherte (PEM) gelten lässt.
+     * Geschrieben wird nur über genau die geprüfte Zeile; hat sie sich inzwischen geändert, wird neu geprüft,
+     * damit von zwei gleichzeitigen ersten Anfragen nicht die spätere gewinnt.
      */
-    public boolean upsertCsr(String externalRef, String csrPem, String deviceInfo) {
+    public Annahme anfrageAnnehmen(String externalRef, String csrPem, String deviceInfo,
+            Predicate<String> darfErsetzen) {
+        while (true) {
+            if (jdbc.update("INSERT INTO device_enrollment (external_ref, csr_pem, device_info) "
+                    + "VALUES (?, ?, ?) ON CONFLICT (external_ref) DO NOTHING",
+                    externalRef, csrPem, deviceInfo) > 0) {
+                return Annahme.GESPEICHERT;
+            }
+            Optional<Enrollment> gespeichert = find(externalRef);
+            if (gespeichert.isEmpty()) {
+                continue; // eben freigegeben
+            }
+            if (gespeichert.get().issued()) {
+                return Annahme.ZERTIFIKAT_AUSGESTELLT;
+            }
+            if (!darfErsetzen.test(gespeichert.get().csrPem())) {
+                return Annahme.SCHON_ANGEFRAGT;
+            }
+            if (jdbc.update("UPDATE device_enrollment SET csr_pem = ?, device_info = ?, csr_updated_at = now() "
+                    + "WHERE external_ref = ? AND cert_pem IS NULL AND csr_pem = ?",
+                    csrPem, deviceInfo, externalRef, gespeichert.get().csrPem()) > 0) {
+                return Annahme.GESPEICHERT;
+            }
+        }
+    }
+
+    /**
+     * Die Anfrage der Box, deren Schlüssel die Werkstatt festgehalten hat (D2): Sie ersetzt jede wartende.
+     * Returns {@code false} when a certificate was already issued for the ref - the CSR (and so the key) is
+     * then fixed.
+     */
+    public boolean festgehalteneAnfrageSpeichern(String externalRef, String csrPem, String deviceInfo) {
         return jdbc.update(
                 "INSERT INTO device_enrollment (external_ref, csr_pem, device_info) "
                         + "VALUES (?, ?, ?) "

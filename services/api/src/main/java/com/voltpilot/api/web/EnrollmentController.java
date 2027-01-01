@@ -2,6 +2,7 @@ package com.voltpilot.api.web;
 
 import com.voltpilot.api.enrollment.Csrs;
 import com.voltpilot.api.enrollment.EnrollmentRepository;
+import com.voltpilot.api.enrollment.EnrollmentRepository.Annahme;
 import com.voltpilot.api.enrollment.EnrollmentService;
 import com.voltpilot.api.enrollment.InvalidCsrException;
 import com.voltpilot.api.werkstatt.EinloesungRepository;
@@ -36,8 +37,10 @@ import org.springframework.web.server.ResponseStatusException;
  *
  * <ol>
  *   <li>{@code POST /api/v1/enrollment/{ref}/csr} - upload the device-generated
- *       CSR (the private key never leaves the device). Idempotent per ref:
- *       re-POSTing replaces the pending CSR until a certificate is issued.</li>
+ *       CSR (the private key never leaves the device). The first request for a
+ *       ref stays: the same key may send again, another key gets 409 unless
+ *       the previous key signed the change or the platform administration
+ *       released the ref. A key pinned by the workshop (D2) overrides all.</li>
  *   <li>{@code GET /api/v1/enrollment/{ref}/certificate} - poll for the
  *       certificate. 404 (body {@code status=pending}) until the customer
  *       claims the ref in the portal; then the CA-signed client certificate,
@@ -64,6 +67,8 @@ public class EnrollmentController {
             "status", "pending",
             "message", "Noch kein Zertifikat verfügbar. Bitte beanspruchen Sie die "
                     + "Geräte-Referenz im Portal und fragen Sie danach erneut an.");
+
+    private static final String SCHON_ANGEFRAGT = "anfrage_liegt_vor";
 
     private final EnrollmentService enrollment;
     private final EnrollmentRepository enrollments;
@@ -109,13 +114,33 @@ public class EnrollmentController {
                     "Diese Geräte-Referenz ist uns nicht bekannt. Bitte prüfen Sie die "
                             + "Referenz auf dem Geräte-Aufkleber.");
         }
-        if (!enrollments.upsertCsr(canonicalRef, request.csrPem(), request.deviceInfo())) {
+        Annahme annahme;
+        if (fest.isPresent()) {
+            // Die Anfrage trägt den festgehaltenen Schlüssel (oben geprüft): sie geht jeder wartenden vor.
+            annahme = enrollments.festgehalteneAnfrageSpeichern(canonicalRef, request.csrPem(), request.deviceInfo())
+                    ? Annahme.GESPEICHERT : Annahme.ZERTIFIKAT_AUSGESTELLT;
+        } else {
+            String schluessel = Csrs.schluesselSpki(csr);
+            annahme = enrollments.anfrageAnnehmen(canonicalRef, request.csrPem(), request.deviceInfo(),
+                    bisher -> schluessel.equals(Csrs.schluesselSpki(Csrs.parseAndValidate(bisher)))
+                            || Csrs.wechselUnterschrieben(bisher, canonicalRef, request.csrPem(),
+                                    request.previousKeySignature()));
+        }
+        if (annahme == Annahme.ZERTIFIKAT_AUSGESTELLT) {
             // A certificate exists for this ref - the enrolled key is fixed.
             // Re-keying (device re-flashed, key lost) goes through the operator:
             // revoke via tools/pki/voltpilot-ca.sh, unclaim + re-claim in the portal.
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                     "Für diese Geräte-Referenz wurde bereits ein Zertifikat ausgestellt. "
                             + "Für einen neuen Schlüssel wenden Sie sich an den Support.");
+        }
+        if (annahme == Annahme.SCHON_ANGEFRAGT) {
+            log.warn("Enrollment CSR for ref '{}' refused: a request with another key is waiting", canonicalRef);
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("status", "error",
+                    "code", SCHON_ANGEFRAGT,
+                    "message", "Für diese Geräte-Referenz liegt schon eine Anfrage mit einem anderen Schlüssel vor. "
+                            + "Wurde die Box neu aufgesetzt, gibt die Plattform-Administration die Kennung frei; "
+                            + "danach die Box neu starten."));
         }
         log.info("Stored enrollment CSR for ref '{}'", canonicalRef);
         return ResponseEntity.accepted().body(Map.of("status", "pending", "ref", canonicalRef));

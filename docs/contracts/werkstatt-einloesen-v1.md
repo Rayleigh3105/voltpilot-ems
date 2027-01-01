@@ -89,7 +89,7 @@ Signiert wird mit dem Geräteschlüssel, der auch die Zertifikatsanfrage trägt.
 - Ausgestellt (und ausgeliefert) wird nur ein Zertifikat für eine Anfrage mit diesem Schlüssel.
 - Die Zertifikatsanfrage aus der Einlösung ersetzt eine fremde, die vorher gespeichert wurde.
 - Ein anderer Schlüssel ersetzt den festgehaltenen nur mit einem Code, den der Dienst ausdrücklich als Tausch geholt hat (`{"edgeRef": …, "tausch": true}`), und nur, solange die Box ungekoppelt ist.
-- Boxen ohne Festhaltung verhalten sich wie bisher.
+- Boxen ohne Festhaltung: die erste wartende Anfrage bleibt ([Regeln](../connect-a-device.md#die-erste-anfrage-bleibt)).
 - Auf dem CSR-Weg prüft die API außerdem das Prüfzeichen einer erzeugten Kennung (422 bei falschem); Sticker-Kennungen (`VP-`) gehen weiter über das Register.
 
 ## Vektoren

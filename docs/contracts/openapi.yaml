@@ -455,11 +455,14 @@ paths:
         of possession), with an RSA >= 2048 or EC P-256/P-384 key; the subject
         it requests is irrelevant - issuance overrides it with the
         claim-derived identity. Sticker refs (VP-) must exist in the
-        provisioned-device registry (422 otherwise). Idempotent per ref:
-        re-POSTing replaces the pending CSR until a certificate is issued;
-        afterwards the enrolled key is fixed (409) and re-keying goes through
-        the operator (revoke + unclaim/re-claim). Implemented in services/api
-        (EnrollmentController).
+        provisioned-device registry (422 otherwise). The first request per ref
+        stays: re-POSTing with the same key renews it (202); another key gets
+        409 (code=anfrage_liegt_vor) unless previousKeySignature proves the
+        previous key, or the platform administration deleted the waiting
+        request (DELETE /api/v1/admin/enrollments/pending/{externalRef}). A key
+        pinned by the workshop replaces any waiting request. Once a
+        certificate is issued the enrolled key is fixed (409). Implemented in
+        services/api (EnrollmentController).
       security: []
       parameters:
         - name: ref
@@ -479,7 +482,7 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/EnrollmentPending" }
         "400": { description: Invalid reference, or the CSR is unparsable / badly signed / off key policy. }
-        "409": { description: "A certificate was already issued for this reference (the enrolled key is fixed), or the workshop pinned another device key (body code=schluessel_festgehalten, D2, docs/contracts/werkstatt-einloesen-v1.md)." }
+        "409": { description: "A certificate was already issued for this reference (the enrolled key is fixed), a request with another key is waiting (body code=anfrage_liegt_vor), or the workshop pinned another device key (body code=schluessel_festgehalten, D2, docs/contracts/werkstatt-einloesen-v1.md)." }
         "422": { description: Unknown sticker Geräte-ID (not in the provisioned-device registry), or a generated edge- reference with a wrong check character. }
         "429": { description: Rate limit (per client address + global sliding window). Back off >= 5 min. }
   /api/v1/enrollment/{ref}/certificate:
@@ -27649,6 +27652,13 @@ components:
           type: string
           maxLength: 500
           description: Optional free-form device metadata (model, firmware) for support.
+        previousKeySignature:
+          type: string
+          maxLength: 2048
+          description: >
+            Only to replace a waiting request by one with another key: Base64
+            signature of the previous key (SHA-256 with ECDSA or RSA) over
+            "voltpilot-csr-wechsel-v1", newline, canonical ref, newline, csrPem.
     EnrollmentPending:
       type: object
       properties:

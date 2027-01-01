@@ -232,7 +232,8 @@ public class EinloesungService {
             return repo.einloesungen(a.edgeRef()).get(0);
         });
         // Die Zertifikatsanfrage der Box gilt ab jetzt (eine fremde davor ist damit ersetzt).
-        if (!enrollments.upsertCsr(a.edgeRef(), a.csrPem(), "werkstatt-einloesung " + f.kennung())) {
+        if (!enrollments.festgehalteneAnfrageSpeichern(a.edgeRef(), a.csrPem(),
+                "werkstatt-einloesung " + f.kennung())) {
             log.warn("Werkstatt: Für {} lag schon ein Zertifikat vor; die Zertifikatsanfrage blieb, wie sie war",
                     a.edgeRef());
         }

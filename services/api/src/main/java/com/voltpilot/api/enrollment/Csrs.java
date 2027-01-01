@@ -2,9 +2,14 @@ package com.voltpilot.api.enrollment;
 
 import java.io.IOException;
 import java.io.StringReader;
+import java.nio.charset.StandardCharsets;
+import java.security.GeneralSecurityException;
 import java.security.PublicKey;
+import java.security.Signature;
+import java.security.SignatureException;
 import java.security.interfaces.ECPublicKey;
 import java.security.interfaces.RSAPublicKey;
+import java.util.Base64;
 import org.bouncycastle.jce.provider.BouncyCastleProvider;
 import org.bouncycastle.openssl.PEMParser;
 import org.bouncycastle.operator.jcajce.JcaContentVerifierProviderBuilder;
@@ -56,7 +61,32 @@ public final class Csrs {
      * Schlüssel immer dieselben Bytes ergibt, egal wie die Box ihn schrieb.
      */
     public static String schluesselSpki(PKCS10CertificationRequest csr) {
-        return java.util.Base64.getEncoder().encodeToString(publicKeyOf(csr).getEncoded());
+        return Base64.getEncoder().encodeToString(publicKeyOf(csr).getEncoded());
+    }
+
+    /**
+     * Ob {@code signaturBase64} den Wechsel zur neuen Anfrage mit dem Schlüssel der bisherigen unterschreibt
+     * (SHA-256 mit ECDSA bzw. RSA). Unterschrieben ist {@code "voltpilot-csr-wechsel-v1\n" + ref + "\n" +
+     * csrPem}: mit der Referenz, damit dieselbe Unterschrift bei keiner anderen Kennung gilt.
+     */
+    public static boolean wechselUnterschrieben(String bisherigeCsrPem, String ref, String csrPem,
+            String signaturBase64) {
+        if (signaturBase64 == null) {
+            return false;
+        }
+        PublicKey bisher = publicKeyOf(parse(bisherigeCsrPem));
+        try {
+            Signature pruefung = Signature.getInstance(
+                    bisher instanceof RSAPublicKey ? "SHA256withRSA" : "SHA256withECDSA");
+            pruefung.initVerify(bisher);
+            pruefung.update(("voltpilot-csr-wechsel-v1\n" + ref + "\n" + csrPem)
+                    .getBytes(StandardCharsets.UTF_8));
+            return pruefung.verify(Base64.getDecoder().decode(signaturBase64));
+        } catch (IllegalArgumentException | SignatureException e) {
+            return false; // kein Base64 bzw. keine Signatur dieser Form
+        } catch (GeneralSecurityException e) {
+            throw new IllegalStateException("Signaturprüfung nicht möglich", e);
+        }
     }
 
     private static PKCS10CertificationRequest parse(String csrPem) {

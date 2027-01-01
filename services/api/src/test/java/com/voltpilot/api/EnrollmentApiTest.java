@@ -9,7 +9,10 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.KeyPair;
+import java.security.PublicKey;
+import java.security.Signature;
 import java.security.cert.X509Certificate;
+import java.util.Base64;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -51,8 +54,10 @@ import org.testcontainers.junit.jupiter.Testcontainers;
  *       poll goes back to pending.</li>
  *   <li><b>Gates and guards.</b> Unknown sticker refs are refused (422, like
  *       the claim endpoint); pending and unknown refs answer identically (no
- *       enumeration); garbage/weak-key CSRs are refused; re-POSTing replaces a
- *       not-yet-issued CSR; the rate limiter trips per client address.</li>
+ *       enumeration); garbage/weak-key CSRs are refused; the first waiting
+ *       request stays unless the same or the previous key, or the platform
+ *       administration, says otherwise; the rate limiter trips per client
+ *       address.</li>
  * </ol>
  *
  * <p>Auto-skips where Docker is unavailable ({@code disabledWithoutDocker}).
@@ -135,7 +140,7 @@ class EnrollmentApiTest {
         // X-Forwarded-For address (trusted-proxies=1 makes the limiter honor
         // it); every OTHER test here calls from plain 127.0.0.1 and must stay
         // within this cap in total - keep headroom in mind when adding tests.
-        registry.add("voltpilot.enrollment.rate-limit.per-client-max", () -> "40");
+        registry.add("voltpilot.enrollment.rate-limit.per-client-max", () -> "80");
         registry.add("voltpilot.enrollment.rate-limit.trusted-proxies", () -> "1");
     }
 
@@ -440,35 +445,72 @@ class EnrollmentApiTest {
                 .isEqualTo(getCertificate("enroll-never-seen-2").getBody());
     }
 
+    /** Audit finding BOX-1/AUTH-6: without an account nobody may swap the key a waiting reference stands for. */
     @Test
-    void rePostingReplacesThePendingCsrUntilIssued() throws Exception {
+    void theFirstRequestStaysUntilIssued() throws Exception {
         provisionSticker("VP-ENROLL-0002");
-        // First key is lost (device re-flashed before onboarding finished)...
-        String first = TestPki.csrPem(TestPki.rsaKeyPair(2048), "CN=dev");
-        assertThat(postCsr("VP-ENROLL-0002", first, null).getStatusCode())
+        KeyPair boxKey = TestPki.ecKeyPair("secp256r1");
+        assertThat(postCsr("VP-ENROLL-0002", TestPki.csrPem(boxKey, "CN=dev"), null).getStatusCode())
                 .isEqualTo(HttpStatus.ACCEPTED);
-        // ...the device enrolls again with a fresh key - idempotent replace.
-        KeyPair secondKey = TestPki.rsaKeyPair(2048);
-        assertThat(postCsr("VP-ENROLL-0002", TestPki.csrPem(secondKey, "CN=dev"), null)
+
+        ResponseEntity<Map<String, Object>> foreign = postCsr("VP-ENROLL-0002",
+                TestPki.csrPem(TestPki.ecKeyPair("secp256r1"), "CN=dev"), "foreign");
+        assertThat(foreign.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        assertThat(foreign.getBody()).containsEntry("code", "anfrage_liegt_vor");
+
+        // A box restart sends a fresh request (new signature bytes) with the same key.
+        assertThat(postCsr("VP-ENROLL-0002", TestPki.csrPem(boxKey, "CN=dev"), "restarted").getStatusCode())
+                .isEqualTo(HttpStatus.ACCEPTED);
+        assertThat(wartendeZeile("VP-ENROLL-0002")).containsEntry("deviceInfo", "restarted");
+
+        claimDevice(token("demo", "demo"), "VP-ENROLL-0002");
+        assertThat(certifiedKey("VP-ENROLL-0002")).isEqualTo(boxKey.getPublic());
+
+        // Once issued, another key is refused as before.
+        assertThat(postCsr("VP-ENROLL-0002", TestPki.csrPem(TestPki.ecKeyPair("secp256r1"), "CN=dev"), null)
+                .getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+    }
+
+    /** Audit finding BOX-1/AUTH-6: a change signed with the previous key comes from its holder. */
+    @Test
+    void aChangeSignedWithThePreviousKeyReplacesTheRequest() throws Exception {
+        provisionSticker("VP-ENROLL-0003");
+        KeyPair first = TestPki.ecKeyPair("secp256r1");
+        assertThat(postCsr("VP-ENROLL-0003", TestPki.csrPem(first, "CN=dev"), null).getStatusCode())
+                .isEqualTo(HttpStatus.ACCEPTED);
+        KeyPair next = TestPki.rsaKeyPair(2048);
+        String csr = TestPki.csrPem(next, "CN=dev");
+
+        assertThat(postSignedCsr("VP-ENROLL-0003", csr, signature(next, "VP-ENROLL-0003", csr)))
+                .as("signed by the new key itself").isEqualTo(HttpStatus.CONFLICT);
+        assertThat(postSignedCsr("VP-ENROLL-0003", csr, signature(first, "VP-ENROLL-0004", csr)))
+                .as("signed for another reference").isEqualTo(HttpStatus.CONFLICT);
+        assertThat(postSignedCsr("VP-ENROLL-0003", csr, "not base64!")).isEqualTo(HttpStatus.CONFLICT);
+        assertThat(postSignedCsr("vp-enroll-0003", csr, signature(first, "VP-ENROLL-0003", csr)))
+                .as("signed by the previous key over the canonical ref").isEqualTo(HttpStatus.ACCEPTED);
+
+        claimDevice(token("demo", "demo"), "VP-ENROLL-0003");
+        assertThat(certifiedKey("VP-ENROLL-0003")).isEqualTo(next.getPublic());
+    }
+
+    /** Audit finding BOX-1/AUTH-6: a box set up anew before connecting is released by the platform. */
+    @Test
+    void thePlatformReleasesTheReferenceOfABoxThatWasSetUpAnew() throws Exception {
+        provisionSticker("VP-ENROLL-0005");
+        assertThat(postCsr("VP-ENROLL-0005", TestPki.csrPem(TestPki.ecKeyPair("secp256r1"), "CN=dev"), null)
                 .getStatusCode()).isEqualTo(HttpStatus.ACCEPTED);
+        KeyPair anew = TestPki.ecKeyPair("secp256r1");
+        assertThat(postCsr("VP-ENROLL-0005", TestPki.csrPem(anew, "CN=dev"), null).getStatusCode())
+                .isEqualTo(HttpStatus.CONFLICT);
 
-        // Claim -> the certificate certifies the SECOND key.
-        ResponseEntity<Map<String, Object>> claimed = rest.exchange(
-                url("/api/v1/devices/claim"), HttpMethod.POST,
-                new HttpEntity<>(Map.of("siteId", BERLIN_SITE, "externalRef", "VP-ENROLL-0002"),
-                        bearer(token("demo", "demo"))),
-                new ParameterizedTypeReference<>() {});
-        assertThat(claimed.getStatusCode()).isEqualTo(HttpStatus.CREATED);
-        ResponseEntity<Map<String, Object>> issued = getCertificate("VP-ENROLL-0002");
-        assertThat(issued.getStatusCode()).isEqualTo(HttpStatus.OK);
-        X509Certificate cert = TestPki.parseCertificate(
-                (String) issued.getBody().get("deviceCertPem"));
-        assertThat(cert.getPublicKey()).isEqualTo(secondKey.getPublic());
+        assertThat(rest.exchange(url("/api/v1/admin/enrollments/pending/VP-ENROLL-0005"), HttpMethod.DELETE,
+                new HttpEntity<>(bearer(token("admin", "admin"))), Void.class).getStatusCode())
+                .isEqualTo(HttpStatus.NO_CONTENT);
+        assertThat(postCsr("VP-ENROLL-0005", TestPki.csrPem(anew, "CN=dev"), null).getStatusCode())
+                .isEqualTo(HttpStatus.ACCEPTED);
 
-        // Once issued, a re-POST is refused - the enrolled key is fixed
-        // (re-keying goes through revoke + unclaim/re-claim).
-        assertThat(postCsr("VP-ENROLL-0002", TestPki.csrPem(TestPki.rsaKeyPair(2048), "CN=dev"),
-                null).getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        claimDevice(token("demo", "demo"), "VP-ENROLL-0005");
+        assertThat(certifiedKey("VP-ENROLL-0005")).isEqualTo(anew.getPublic());
     }
 
     @Test
@@ -476,7 +518,7 @@ class EnrollmentApiTest {
         // A hammering client (synthetic address via the trusted-proxy header)
         // burns through its budget...
         HttpStatus last = null;
-        for (int i = 0; i < 41; i++) {
+        for (int i = 0; i < 81; i++) {
             last = (HttpStatus) getCertificate("enroll-rate-probe", "198.51.100.66").getStatusCode();
         }
         assertThat(last).isEqualTo(HttpStatus.TOO_MANY_REQUESTS);
@@ -567,6 +609,29 @@ class EnrollmentApiTest {
                 ? Map.of("csrPem", csrPem) : Map.of("csrPem", csrPem, "deviceInfo", info);
         return rest.exchange(url("/api/v1/enrollment/" + ref + "/csr"), HttpMethod.POST,
                 new HttpEntity<>(body, headers), new ParameterizedTypeReference<>() {});
+    }
+
+    private HttpStatus postSignedCsr(String ref, String csrPem, String signature) {
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_JSON);
+        return (HttpStatus) rest.exchange(url("/api/v1/enrollment/" + ref + "/csr"), HttpMethod.POST,
+                new HttpEntity<>(Map.of("csrPem", csrPem, "previousKeySignature", signature), headers),
+                new ParameterizedTypeReference<Map<String, Object>>() {}).getStatusCode();
+    }
+
+    /** The signed text as docs/connect-a-device.md states it. */
+    private static String signature(KeyPair key, String ref, String csrPem) throws Exception {
+        Signature signer = Signature.getInstance(
+                "EC".equals(key.getPrivate().getAlgorithm()) ? "SHA256withECDSA" : "SHA256withRSA");
+        signer.initSign(key.getPrivate());
+        signer.update(("voltpilot-csr-wechsel-v1\n" + ref + "\n" + csrPem).getBytes(StandardCharsets.UTF_8));
+        return Base64.getEncoder().encodeToString(signer.sign());
+    }
+
+    private PublicKey certifiedKey(String ref) throws Exception {
+        ResponseEntity<Map<String, Object>> issued = getCertificate(ref);
+        assertThat(issued.getStatusCode()).isEqualTo(HttpStatus.OK);
+        return TestPki.parseCertificate((String) issued.getBody().get("deviceCertPem")).getPublicKey();
     }
 
     private ResponseEntity<Map<String, Object>> getCertificate(String ref) {
