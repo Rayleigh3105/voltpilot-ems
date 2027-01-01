@@ -179,11 +179,15 @@ public class VersandRepository implements BenachrichtigungAusgang {
                 + "WHERE id = ?", Timestamp.from(jetzt), id);
     }
 
-    /** Fehlgeschlagen: bleibt {@code wartet} bis zur Obergrenze, dann endgültig {@code fehlgeschlagen}. */
+    /**
+     * Fehlgeschlagen: bleibt {@code wartet} bis zur Obergrenze, dann endgültig {@code fehlgeschlagen}. Eine schon
+     * abgeschlossene Zeile bleibt, wie sie ist - scheitert nach dem Senden noch etwas, ginge sie sonst ein zweites Mal
+     * hinaus.
+     */
     public void fehlgeschlagen(UUID id, String fehler, Instant naechsterVersuch, int hoechstversuche) {
         admin.update("UPDATE benachrichtigung SET versuche = versuche + 1, fehler = ?, "
                         + "naechster_versuch = ?, zustand = CASE WHEN versuche + 1 >= ? THEN 'fehlgeschlagen' "
-                        + "ELSE 'wartet' END WHERE id = ?",
+                        + "ELSE 'wartet' END WHERE id = ? AND zustand = 'wartet'",
                 fehler, Timestamp.from(naechsterVersuch), hoechstversuche, id);
     }
 

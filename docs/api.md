@@ -153,4 +153,10 @@ Gezielte Belege: `PortalApiTest`, `RegistrationApiTest`, `AdminApiTest`, `Enroll
 Ein Push-Abo nimmt nur https-Endpunkte bekannter Push-Dienste an (Google, Mozilla, Apple, Windows), sonst antwortet das Anlegen mit 400.
 Die Liste steht in `versand/webpush/PushZielPruefung.java`; sie gilt vor jedem Versand erneut, also auch für früher gespeicherte Abos.
 Ein neuer Dienst oder Host muss dort ergänzt werden, sonst bekommen seine Geräte keine Meldungen.
+Unbrauchbare Schlüssel (`p256dh`, `auth`) lehnt das Anlegen ebenfalls mit 400 ab; `versand/webpush/PushSchluessel.java` prüft sie auch vor jedem Versand.
 Die Push-Probe antwortet nur mit den Codes `push_ziel_nicht_erlaubt`, `push_abo_abgelaufen`, `push_abgelehnt` und `push_nicht_erreichbar`; Einzelheiten stehen im Log der API.
+`push_abo_abgelaufen` steht auch für unbrauchbare Schlüssel: in beiden Fällen hilft, Push auf dem Gerät neu einzuschalten.
+
+Ein Versand-Takt trägt die Meldungen aller Kundenbereiche.
+Ein Fehler trifft darum nur das eine Gerät oder Ziel, sonst höchstens die eine Meldung, und zählt dort als Versuch (höchstens drei).
+Nur wenn sich ein Ergebnis nicht mehr verbuchen lässt, endet der Takt; die übrigen Meldungen folgen nach zwei Minuten (`VersandRepository.PACHT`).

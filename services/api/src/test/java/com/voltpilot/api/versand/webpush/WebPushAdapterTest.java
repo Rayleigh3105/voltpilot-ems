@@ -69,6 +69,26 @@ class WebPushAdapterTest {
         }
     }
 
+    /**
+     * Audit-Fund: auch schon gespeicherte unbrauchbare Schlüssel enden als Fehlschlag dieses Abos. Als abgelaufen gilt
+     * es nicht: das schaltete denselben Endpunkt auch in fremden Kundenbereichen ab.
+     */
+    @Test
+    void unbrauchbareSchluesselSindEinFehlschlagDiesesAbos() throws Exception {
+        WebPushAdapter adapter = adapter(Duration.ofSeconds(5));
+        String endpoint = abo("/push").endpoint();
+
+        for (WebPushAdapter.Abo abo : new WebPushAdapter.Abo[] {
+            new WebPushAdapter.Abo(endpoint, "%%%", gueltigerAuth()),
+            new WebPushAdapter.Abo(endpoint, gueltigerP256dh(), "%%%")}) {
+            assertThatThrownBy(() -> adapter.senden(abo, "{}"))
+                    .isInstanceOfSatisfying(WebPushException.class, e -> {
+                        assertThat(e.code()).isEqualTo("push_abo_abgelaufen");
+                        assertThat(e.abgelaufen()).isFalse();
+                    });
+        }
+    }
+
     /** Audit-Fund 3 (VOE-487): eine Weiterleitung führte sonst an der Liste vorbei. */
     @Test
     void einerWeiterleitungFolgtDerVersandNicht() throws Exception {

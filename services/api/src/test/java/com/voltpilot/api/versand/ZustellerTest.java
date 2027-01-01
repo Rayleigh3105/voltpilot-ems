@@ -128,6 +128,27 @@ class ZustellerTest {
         verify(email, never()).senden(any(), any(), any());
     }
 
+    /** Audit-Fund: eine Meldung, deren Prüfung scheitert, hält die übrigen desselben Takts nicht auf. */
+    @Test
+    void einFehlerInDerSichtPruefungTrifftNurDieseMeldung() {
+        UUID kaputt = UUID.randomUUID();
+        VersandRepository.Zeile z1 = zeile("alarm", kaputt, "warnung@example.test");
+        VersandRepository.Zeile z2 = zeile("alarm", UUID.randomUUID(), "warnung@example.test");
+        when(ausgang.faellig(any(), anyInt())).thenReturn(List.of(z1, z2));
+        zusteller.setSicht((alarmId, sub, jetzt) -> {
+            if (kaputt.equals(alarmId)) {
+                throw new IllegalStateException("Sicht nicht bestimmbar");
+            }
+            return true;
+        });
+
+        assertThat(zusteller.lauf(Instant.now())).isEqualTo(1);
+
+        verify(ausgang).gesendet(eq(z2.id()), any());
+        verify(ausgang).fehlgeschlagen(eq(z1.id()), anyString(), any(), eq(Zusteller.HOECHSTVERSUCHE));
+        verify(ausgang, never()).gesendet(eq(z1.id()), any());
+    }
+
     @Test
     void alarmInRuhezeitWirdVerschobenStattSofortGesendet() {
         UUID alarmId = UUID.randomUUID();

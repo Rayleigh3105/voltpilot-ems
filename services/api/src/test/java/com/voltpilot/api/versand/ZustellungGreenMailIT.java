@@ -51,6 +51,8 @@ class ZustellungGreenMailIT {
     private static VersandRepository ausgang;
     private static ZustellwegRepository zustellwege;
     private static Zusteller zusteller;
+    /** Ihre Nachwirkung nach dem Senden scheitert an der Anmeldung; senden und verbuchen kann sie. */
+    private static Zusteller zustellerOhneNachwirkung;
     private static GreenMail greenMail;
     private static UUID tenant;
 
@@ -88,6 +90,8 @@ class ZustellungGreenMailIT {
         WebhookVersandAdapter webhook = new WebhookVersandAdapter();
         TelegramAdapter telegram = (chatId, text) -> { };
         zusteller = new Zusteller(ausgang, zustellwege, adapter, push, webhook, telegram, appJdbc);
+        zustellerOhneNachwirkung = new Zusteller(ausgang, zustellwege, adapter, push, webhook, telegram,
+                new JdbcTemplate(ds("unbekannte_rolle", APP_PW)));
 
         tenant = root.queryForObject("INSERT INTO tenant (name) VALUES ('GreenMail-Test') RETURNING id", UUID.class);
     }
@@ -149,6 +153,23 @@ class ZustellungGreenMailIT {
         assertThat(nachrichten).hasSize(1);
         assertThat(nachrichten[0].getAllRecipients()[0].toString()).isEqualTo("ines@example.test");
         assertThat((String) nachrichten[0].getContent()).contains("Installateur hat Zugriff");
+    }
+
+    /** Ein Fehler zählt als Versuch und führt zur Wiederholung - nach dem Senden hieße das: dieselbe Mail zweimal. */
+    @Test
+    void einFehlerNachDemSendenVerschicktDieMailNichtNocheinmal() {
+        TenantContext.set(tenant);
+        zustellwege.anlegenOderErneuern("sub-nach", "nach@example.test", "token-nach",
+                Instant.now().plusSeconds(3600));
+        zustellwege.bestaetigen("token-nach", Instant.now());
+        ausgang.email("unterstuetzung_hinweis", UUID.randomUUID(), "sub-nach", "gewaehrt", "VoltPilot-Hinweis",
+                "Installateur hat Zugriff auf Werk Ahrenberg.");
+        TenantContext.clear();
+
+        zustellerOhneNachwirkung.lauf(Instant.now());
+        zustellerOhneNachwirkung.lauf(Instant.now().plusSeconds(600));
+
+        assertThat(greenMail.getReceivedMessages()).hasSize(1);
     }
 
     @Test

@@ -8,12 +8,25 @@ package com.voltpilot.api.versand.webpush;
  */
 public class WebPushException extends RuntimeException {
 
+    private static final String ABO_ABGELAUFEN = "push_abo_abgelaufen";
+
     private final int status;
-    private boolean zielUnerlaubt;
+    private String festerCode;
 
     static WebPushException zielNichtErlaubt(String grund) {
         WebPushException e = new WebPushException(0, "Push-Ziel nicht erlaubt: " + grund);
-        e.zielUnerlaubt = true;
+        e.festerCode = "push_ziel_nicht_erlaubt";
+        return e;
+    }
+
+    /**
+     * Für das Konto gilt dasselbe wie bei einem abgelaufenen Abo: Push auf dem Gerät neu einschalten.
+     * {@link #abgelaufen()} bleibt trotzdem {@code false}: der Zusteller schaltet ein abgelaufenes Abo über seinen
+     * Endpunkt in ALLEN Kundenbereichen ab, und der Endpunkt hier kann einem fremden Gerät gehören.
+     */
+    static WebPushException schluesselUnbrauchbar(String grund) {
+        WebPushException e = new WebPushException(0, "Push-Schlüssel unbrauchbar: " + grund);
+        e.festerCode = ABO_ABGELAUFEN;
         return e;
     }
 
@@ -33,11 +46,11 @@ public class WebPushException extends RuntimeException {
 
     /** Fester Code für die Antwort ans Konto - das Portal übersetzt ihn, er verrät nichts über das Ziel. */
     public String code() {
-        if (zielUnerlaubt) {
-            return "push_ziel_nicht_erlaubt";
+        if (festerCode != null) {
+            return festerCode;
         }
         if (abgelaufen()) {
-            return "push_abo_abgelaufen";
+            return ABO_ABGELAUFEN;
         }
         return status == 0 ? "push_nicht_erreichbar" : "push_abgelehnt";
     }

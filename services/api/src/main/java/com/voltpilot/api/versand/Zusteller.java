@@ -36,6 +36,11 @@ import org.springframework.stereotype.Service;
  * Für {@code quelle = "unterstuetzung_hinweis"} (Scheibe 0) und die Tages-Zusammenfassung
  * ({@code quelle = "zusammenfassung"}, Scheibe 3) gilt beides nicht - keine Sicht-/Ruhezeit-Prüfung
  * nötig.
+ *
+ * <p>Ein Takt trägt die Meldungen ALLER Kundenbereiche, und Ziele wie Schlüssel stammen aus den Konten.
+ * Darum trifft jeder Fehler nur das eine Gerät oder Ziel, sonst höchstens die eine Zeile, und zählt dort
+ * als Versuch. Den Takt beendet nur ein Fehler beim Verbuchen: dann fehlt die Datenbank, und jede weitere
+ * Nachricht ginge ohne Nachweis hinaus und nach Ablauf der Pacht noch einmal.
  */
 @Service
 public class Zusteller {
@@ -190,21 +195,46 @@ public class Zusteller {
     }
 
     private boolean sende(VersandRepository.Zeile zeile, Instant jetzt) {
-        if (vorpruefung(zeile, jetzt) != Vorpruefung.SENDEN) {
+        return freigegeben(zeile, jetzt) && sendeUeberWeg(zeile, jetzt);
+    }
+
+    private boolean freigegeben(VersandRepository.Zeile zeile, Instant jetzt) {
+        try {
+            return vorpruefung(zeile, jetzt) == Vorpruefung.SENDEN;
+        } catch (RuntimeException e) {
+            fehlschlagVerbuchen(zeile, unerwartet(zeile, e), jetzt);
             return false;
         }
-        return sendeUeberWeg(zeile, jetzt);
+    }
+
+    private void fehlschlagVerbuchen(VersandRepository.Zeile zeile, String fehler, Instant jetzt) {
+        ausgang.fehlgeschlagen(zeile.id(), fehler, jetzt.plus(WARTEZEIT_NACH_FEHLER), HOECHSTVERSUCHE);
+    }
+
+    /**
+     * Protokolliert einen Fehler, den kein Adapter vorgesehen hat, und liefert den Text für die Zeile. Der nennt nur
+     * die Art: eine fremde Meldung kann Zeichen enthalten, die Postgres ablehnt (0x00), und dann scheiterte auch das
+     * Verbuchen.
+     */
+    private static String unerwartet(VersandRepository.Zeile zeile, RuntimeException e) {
+        log.warn("Versand: unerwarteter Fehler bei Meldung {} über {}", zeile.id(), zeile.weg(), e);
+        return "Unerwarteter Fehler: " + e.getClass().getSimpleName();
     }
 
     /** Dispatch über den Weg (Alerting Scheibe 0/3/6) - jeder Weg prüft seine Sicht/Ruhezeit vorher,
      * siehe {@link #vorpruefung}. */
     private boolean sendeUeberWeg(VersandRepository.Zeile zeile, Instant jetzt) {
-        return switch (zeile.weg()) {
-            case "webpush" -> sendePush(zeile, jetzt);
-            case "webhook" -> sendeWebhook(zeile, jetzt);
-            case "telegram" -> sendeTelegram(zeile, jetzt);
-            default -> sendeEmail(zeile, jetzt);
-        };
+        try {
+            return switch (zeile.weg()) {
+                case "webpush" -> sendePush(zeile, jetzt);
+                case "webhook" -> sendeWebhook(zeile, jetzt);
+                case "telegram" -> sendeTelegram(zeile, jetzt);
+                default -> sendeEmail(zeile, jetzt);
+            };
+        } catch (RuntimeException e) {
+            fehlschlagVerbuchen(zeile, unerwartet(zeile, e), jetzt);
+            return false;
+        }
     }
 
     /**
@@ -218,7 +248,7 @@ public class Zusteller {
     private int sendeBuendel(List<VersandRepository.Zeile> gruppe, Instant jetzt) {
         List<VersandRepository.Zeile> sendbar = new ArrayList<>();
         for (VersandRepository.Zeile zeile : gruppe) {
-            if (vorpruefung(zeile, jetzt) == Vorpruefung.SENDEN) {
+            if (freigegeben(zeile, jetzt)) {
                 sendbar.add(zeile);
             }
         }
@@ -282,7 +312,7 @@ public class Zusteller {
         } catch (MailException e) {
             log.warn("Versand: E-Mail an Meldung {} fehlgeschlagen (Versuch {}): {}", zeile.id(),
                     zeile.versuche() + 1, e.toString());
-            ausgang.fehlgeschlagen(zeile.id(), e.getMessage(), jetzt.plus(WARTEZEIT_NACH_FEHLER), HOECHSTVERSUCHE);
+            fehlschlagVerbuchen(zeile, e.getMessage(), jetzt);
             return false;
         }
         ausgang.gesendet(zeile.id(), jetzt);
@@ -328,8 +358,8 @@ public class Zusteller {
         for (WebPushAdapter.Abo abo : abos) {
             try {
                 push.senden(abo, payload);
-                zustellwege.pushAboErfolgVermerken(abo.endpoint(), jetzt);
                 mindestensEinErfolg = true;
+                zustellwege.pushAboErfolgVermerken(abo.endpoint(), jetzt);
             } catch (WebPushException e) {
                 if (e.abgelaufen()) {
                     zustellwege.pushAboAlsAbgelaufenMarkieren(abo.endpoint(), jetzt);
@@ -338,11 +368,12 @@ public class Zusteller {
                             e.getMessage());
                 }
                 letzterFehler = e.getMessage();
+            } catch (RuntimeException e) {
+                letzterFehler = unerwartet(zeile, e);
             }
         }
         if (!mindestensEinErfolg) {
-            ausgang.fehlgeschlagen(zeile.id(), letzterFehler == null ? "keine Geräte erreichbar" : letzterFehler,
-                    jetzt.plus(WARTEZEIT_NACH_FEHLER), HOECHSTVERSUCHE);
+            fehlschlagVerbuchen(zeile, letzterFehler == null ? "keine Geräte erreichbar" : letzterFehler, jetzt);
             return false;
         }
         ausgang.gesendet(zeile.id(), jetzt);
@@ -378,8 +409,8 @@ public class Zusteller {
         for (ZustellwegRepository.WebhookZiel ziel : ziele) {
             try {
                 webhook.senden(ziel.url(), ziel.geheimnis(), payload);
-                zustellwege.webhookZielErfolgVermerken(ziel.id(), jetzt);
                 mindestensEinErfolg = true;
+                zustellwege.webhookZielErfolgVermerken(ziel.id(), jetzt);
             } catch (WebhookException e) {
                 if (e.abgelaufen()) {
                     zustellwege.webhookZielAlsAbgelaufenMarkieren(ziel.id(), jetzt);
@@ -388,11 +419,12 @@ public class Zusteller {
                             e.getMessage());
                 }
                 letzterFehler = e.getMessage();
+            } catch (RuntimeException e) {
+                letzterFehler = unerwartet(zeile, e);
             }
         }
         if (!mindestensEinErfolg) {
-            ausgang.fehlgeschlagen(zeile.id(), letzterFehler == null ? "keine Ziele erreichbar" : letzterFehler,
-                    jetzt.plus(WARTEZEIT_NACH_FEHLER), HOECHSTVERSUCHE);
+            fehlschlagVerbuchen(zeile, letzterFehler == null ? "keine Ziele erreichbar" : letzterFehler, jetzt);
             return false;
         }
         ausgang.gesendet(zeile.id(), jetzt);
@@ -424,8 +456,8 @@ public class Zusteller {
         for (ZustellwegRepository.TelegramZiel ziel : ziele) {
             try {
                 telegram.senden(ziel.chatId(), text);
-                zustellwege.telegramZielErfolgVermerken(ziel.id(), jetzt);
                 mindestensEinErfolg = true;
+                zustellwege.telegramZielErfolgVermerken(ziel.id(), jetzt);
             } catch (TelegramException e) {
                 if (e.abgelaufen()) {
                     zustellwege.telegramZielAlsAbgelaufenMarkieren(ziel.id(), jetzt);
@@ -434,11 +466,12 @@ public class Zusteller {
                             e.getMessage());
                 }
                 letzterFehler = e.getMessage();
+            } catch (RuntimeException e) {
+                letzterFehler = unerwartet(zeile, e);
             }
         }
         if (!mindestensEinErfolg) {
-            ausgang.fehlgeschlagen(zeile.id(), letzterFehler == null ? "keine Verbindung erreichbar" : letzterFehler,
-                    jetzt.plus(WARTEZEIT_NACH_FEHLER), HOECHSTVERSUCHE);
+            fehlschlagVerbuchen(zeile, letzterFehler == null ? "keine Verbindung erreichbar" : letzterFehler, jetzt);
             return false;
         }
         ausgang.gesendet(zeile.id(), jetzt);

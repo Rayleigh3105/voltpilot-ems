@@ -38,6 +38,11 @@ import org.springframework.web.server.ResponseStatusException;
  */
 class ZustellwegServiceScheibe2Test {
 
+    /** Gültiges Schlüsselpaar aus RFC 8291, Abschnitt 5. */
+    private static final String RFC_P256DH =
+            "BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4";
+    private static final String RFC_AUTH = "BTBZMqHH6r4Tts7J_aSIgg";
+
     private final ZustellwegRepository repo = mock(ZustellwegRepository.class);
     private final VersandRepository ausgang = mock(VersandRepository.class);
     private final TelegramAdapter telegram = mock(TelegramAdapter.class);
@@ -116,7 +121,18 @@ class ZustellwegServiceScheibe2Test {
     @ValueSource(strings = {"http://fcm.googleapis.com/fcm/send/x", "https://127.0.0.1/x", "https://10.0.0.5/x",
             "https://keycloak/admin"})
     void einUnerlaubtesPushZielErgibt400UndWirdNichtGespeichert(String endpoint) {
-        assertThatThrownBy(() -> dienst.pushAbonnieren("sub", endpoint, "p", "a", "Gerät", "UA"))
+        assertThatThrownBy(() -> dienst.pushAbonnieren("sub", endpoint, RFC_P256DH, RFC_AUTH, "Gerät", "UA"))
+                .isInstanceOfSatisfying(ResponseStatusException.class,
+                        e -> assertThat(e.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST));
+        verifyNoInteractions(repo);
+    }
+
+    /** Audit-Fund: unbrauchbare Schlüssel ergeben 400. Die einzelnen Formen prüft {@code PushSchluesselTest}. */
+    @ParameterizedTest
+    @CsvSource({"%%%, " + RFC_AUTH, RFC_P256DH + ", %%%"})
+    void einUnbrauchbarerPushSchluesselErgibt400UndWirdNichtGespeichert(String p256dh, String auth) {
+        assertThatThrownBy(() -> dienst.pushAbonnieren("sub", "https://fcm.googleapis.com/fcm/send/x", p256dh, auth,
+                "Gerät", "UA"))
                 .isInstanceOfSatisfying(ResponseStatusException.class,
                         e -> assertThat(e.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST));
         verifyNoInteractions(repo);

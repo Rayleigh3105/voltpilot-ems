@@ -12,7 +12,13 @@ import com.voltpilot.api.versand.Zusteller;
 import com.voltpilot.api.versand.ZustellwegRepository;
 import com.voltpilot.api.versand.telegram.TelegramAdapter;
 import com.voltpilot.api.versand.webpush.WebPushAdapter;
+import java.io.IOException;
+import java.io.OutputStream;
+import java.io.UncheckedIOException;
+import java.net.InetAddress;
 import java.net.InetSocketAddress;
+import java.net.ServerSocket;
+import java.net.Socket;
 import java.nio.charset.StandardCharsets;
 import java.security.InvalidKeyException;
 import java.security.NoSuchAlgorithmException;
@@ -115,14 +121,7 @@ class WebhookZustellungIT {
                 TenantContext.clear();
             }
 
-            EmailVersandAdapter email = new EmailVersandAdapter(
-                    new org.springframework.mail.javamail.JavaMailSenderImpl(), "meldungen@voltpilot.de");
-            WebPushAdapter push = new WebPushAdapter(platzhalter(65), platzhalterPrivatschluessel(),
-                    "mailto:test@voltpilot.de");
-            WebhookVersandAdapter webhook = new WebhookVersandAdapter(url -> java.net.URI.create(url));
-            TelegramAdapter telegram = (chatId, text) -> { };
-            Zusteller zusteller = new Zusteller(ausgang, zustellwege, email, push, webhook, telegram, app);
-            int gesendet = zusteller.lauf(Instant.now());
+            int gesendet = zusteller().lauf(Instant.now());
 
             assertThat(gesendet).isEqualTo(1);
             assertThat(koerperAus.get()).contains("Warnung: Netzbezug").contains("über 120 kW");
@@ -140,6 +139,87 @@ class WebhookZustellungIT {
         } finally {
             server.stop(0);
         }
+    }
+
+    /**
+     * Audit-Fund: ein Fehler bei einem Zustellweg trifft nur diesen Weg. Zwei Ziele, die ein Konto selbst eintragen
+     * kann: einen Port, den es nicht gibt, lehnt der HTTP-Client mit einer ungeprüften Ausnahme ab; eine Antwort mit
+     * 0x00 landet in der Fehlermeldung, die Postgres dann nicht speichert.
+     */
+    @Test
+    void einFehlerhafterTeamKanalHaeltKeineAndereMeldungAuf() throws Exception {
+        HttpServer server = HttpServer.create(new InetSocketAddress("localhost", 0), 0);
+        server.createContext("/", ex -> {
+            ex.sendResponseHeaders(204, -1);
+            ex.close();
+        });
+        server.start();
+        try (ServerSocket kaputteAntwort = new ServerSocket(0, 1, InetAddress.getLoopbackAddress())) {
+            Thread.ofVirtual().start(() -> mitNullByteAntworten(kaputteAntwort));
+            String gut = "http://localhost:" + server.getAddress().getPort();
+            UUID kaputt = tenant("Kaputte Team-Kanaele");
+            ziel(kaputt, "sub-antwort", "http://127.0.0.1:" + kaputteAntwort.getLocalPort() + "/x");
+            ziel(kaputt, "sub-port", "http://localhost:99999/x");
+            ziel(kaputt, "sub-gemischt", "http://localhost:99999/x");
+            ziel(kaputt, "sub-gemischt", gut + "/teams");
+            UUID andere = tenant("Anderer Kundenbereich Webhook");
+            ziel(andere, "sub-ines", gut + "/ines");
+            UUID anAntwort = meldung(kaputt, "sub-antwort");
+            UUID anPort = meldung(kaputt, "sub-port");
+            UUID anGemischt = meldung(kaputt, "sub-gemischt");
+            UUID anInes = meldung(andere, "sub-ines");
+
+            int gesendet = zusteller().lauf(Instant.now());
+
+            assertThat(gesendet).isEqualTo(2);
+            assertThat(stand(anInes)).isEqualTo("gesendet/1");
+            assertThat(stand(anGemischt)).isEqualTo("gesendet/1");
+            assertThat(stand(anPort)).isEqualTo("wartet/1/Unerwarteter Fehler: IllegalArgumentException");
+            assertThat(stand(anAntwort)).isEqualTo("wartet/1/Unerwarteter Fehler: DataIntegrityViolationException");
+        } finally {
+            server.stop(0);
+        }
+    }
+
+    /** Hält die Verbindung offen, bis der Client sie schließt: ein Abbruch davor verwürfe die Antwort. */
+    private static void mitNullByteAntworten(ServerSocket server) {
+        try (Socket verbindung = server.accept()) {
+            verbindung.getOutputStream().write("\0\r\n\r\n".getBytes(StandardCharsets.US_ASCII));
+            verbindung.getInputStream().transferTo(OutputStream.nullOutputStream());
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    private static void ziel(UUID tenant, String sub, String url) {
+        adminJdbc.update("INSERT INTO webhook_ziel (tenant_id, benutzer_sub, url, geheimnis, name) "
+                + "VALUES (?, ?, ?, 'geheimnis', 'Team-Kanal')", tenant, sub, url);
+    }
+
+    private static UUID meldung(UUID tenant, String sub) {
+        UUID alarmId = UUID.randomUUID();
+        TenantContext.set(tenant);
+        try {
+            ausgang.webhook("alarm", alarmId, sub, "ausgeloest", "Warnung: Netzbezug", "über 120 kW", "warnung");
+        } finally {
+            TenantContext.clear();
+        }
+        return alarmId;
+    }
+
+    private static String stand(UUID alarmId) {
+        return adminJdbc.queryForObject("SELECT concat_ws('/', zustand, versuche, fehler) FROM benachrichtigung "
+                + "WHERE quelle_id = ?", String.class, alarmId);
+    }
+
+    private static Zusteller zusteller() {
+        EmailVersandAdapter email = new EmailVersandAdapter(
+                new org.springframework.mail.javamail.JavaMailSenderImpl(), "meldungen@voltpilot.de");
+        WebPushAdapter push = new WebPushAdapter(platzhalter(65), platzhalterPrivatschluessel(),
+                "mailto:test@voltpilot.de");
+        WebhookVersandAdapter webhook = new WebhookVersandAdapter(url -> java.net.URI.create(url));
+        TelegramAdapter telegram = (chatId, text) -> { };
+        return new Zusteller(ausgang, zustellwege, email, push, webhook, telegram, app);
     }
 
     private static String hmac(String geheimnis, String koerper) {

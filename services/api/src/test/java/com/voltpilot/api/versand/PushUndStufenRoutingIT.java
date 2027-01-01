@@ -231,16 +231,7 @@ class PushUndStufenRoutingIT {
                 TenantContext.clear();
             }
 
-            WebPushAdapter push = new WebPushAdapter(platzhalter(65), platzhalterPrivatschluessel(),
-                    "mailto:test@voltpilot.de", Duration.ofSeconds(5),
-                    endpoint -> endpoint.startsWith(basis + "/") ? URI.create(endpoint)
-                            : PushZielPruefung.pruefen(endpoint));
-            EmailVersandAdapter email = new EmailVersandAdapter(
-                    new org.springframework.mail.javamail.JavaMailSenderImpl(), "meldungen@voltpilot.de");
-            WebhookVersandAdapter webhook = new WebhookVersandAdapter();
-            TelegramAdapter telegram = (chatId, text) -> { };
-            Zusteller zusteller = new Zusteller(ausgang, zustellwege, email, push, webhook, telegram, app);
-            int gesendet = zusteller.lauf(Instant.now());
+            int gesendet = zusteller(basis).lauf(Instant.now());
 
             assertThat(gesendet).isEqualTo(1);
             assertThat(treffer.get()).isEqualTo(1);
@@ -255,6 +246,79 @@ class PushUndStufenRoutingIT {
         } finally {
             server.stop(0);
         }
+    }
+
+    /**
+     * Audit-Fund: ein Konto mit unbrauchbaren Push-Schlüsseln hielt den Versand für alle Kundenbereiche an. Die
+     * Zeilen stehen direkt in der Datenbank, wie sie vor der Prüfung beim Anlegen gespeichert werden konnten.
+     */
+    @Test
+    void unbrauchbareSchluesselEinesKontosHaltenKeineAndereMeldungAuf() throws Exception {
+        AtomicInteger treffer = new AtomicInteger(0);
+        HttpServer server = HttpServer.create(new InetSocketAddress("localhost", 0), 0);
+        server.createContext("/", ex -> {
+            treffer.incrementAndGet();
+            ex.sendResponseHeaders(201, -1);
+            ex.close();
+        });
+        server.start();
+        try {
+            String basis = "http://localhost:" + server.getAddress().getPort();
+            UUID kaputt = tenant("Kaputte Push-Schluessel");
+            abo(kaputt, "sub-kaputt", basis + "/p256dh-kein-base64", "%%%", gueltigerAuth());
+            abo(kaputt, "sub-kaputt", basis + "/p256dh-kein-kurvenpunkt", platzhalter(65), gueltigerAuth());
+            abo(kaputt, "sub-kaputt", basis + "/auth-kein-base64", gueltigerP256dh(), "%%%");
+            abo(kaputt, "sub-gemischt", basis + "/kaputtes-geraet", "%%%", gueltigerAuth());
+            abo(kaputt, "sub-gemischt", basis + "/gutes-geraet", gueltigerP256dh(), gueltigerAuth());
+            UUID andere = tenant("Anderer Kundenbereich");
+            abo(andere, "sub-ines", basis + "/ines", gueltigerP256dh(), gueltigerAuth());
+            UUID anKaputt = pushMeldung(kaputt, "sub-kaputt");
+            UUID anGemischt = pushMeldung(kaputt, "sub-gemischt");
+            UUID anInes = pushMeldung(andere, "sub-ines");
+
+            int gesendet = zusteller(basis).lauf(Instant.now());
+
+            assertThat(gesendet).isEqualTo(2);
+            assertThat(treffer.get()).isEqualTo(2);
+            assertThat(zustandUndVersuche(anInes)).isEqualTo("gesendet/1");
+            assertThat(zustandUndVersuche(anGemischt)).isEqualTo("gesendet/1");
+            assertThat(zustandUndVersuche(anKaputt)).isEqualTo("wartet/1");
+        } finally {
+            server.stop(0);
+        }
+    }
+
+    private static void abo(UUID tenant, String sub, String endpoint, String p256dh, String auth) {
+        adminJdbc.update("INSERT INTO push_abo (tenant_id, benutzer_sub, endpoint, p256dh, auth, geraet) "
+                + "VALUES (?, ?, ?, ?, ?, 'Handy')", tenant, sub, endpoint, p256dh, auth);
+    }
+
+    private static UUID pushMeldung(UUID tenant, String sub) {
+        UUID alarmId = UUID.randomUUID();
+        TenantContext.set(tenant);
+        try {
+            ausgang.webpush("alarm", alarmId, sub, "ausgeloest", "Warnung: Netzbezug", "über 120 kW", "warnung");
+        } finally {
+            TenantContext.clear();
+        }
+        return alarmId;
+    }
+
+    private static String zustandUndVersuche(UUID alarmId) {
+        return adminJdbc.queryForObject("SELECT zustand || '/' || versuche FROM benachrichtigung WHERE quelle_id = ?",
+                String.class, alarmId);
+    }
+
+    /** Der echte Push-Adapter; neben den bekannten Push-Diensten ist nur der lokale Fänger erlaubt. */
+    private static Zusteller zusteller(String basis) {
+        WebPushAdapter push = new WebPushAdapter(platzhalter(65), platzhalterPrivatschluessel(),
+                "mailto:test@voltpilot.de", Duration.ofSeconds(5),
+                endpoint -> endpoint.startsWith(basis + "/") ? URI.create(endpoint)
+                        : PushZielPruefung.pruefen(endpoint));
+        EmailVersandAdapter email = new EmailVersandAdapter(
+                new org.springframework.mail.javamail.JavaMailSenderImpl(), "meldungen@voltpilot.de");
+        TelegramAdapter telegram = (chatId, text) -> { };
+        return new Zusteller(ausgang, zustellwege, email, push, new WebhookVersandAdapter(), telegram, app);
     }
 
     /**

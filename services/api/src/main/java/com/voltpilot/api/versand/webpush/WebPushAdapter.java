@@ -19,8 +19,8 @@ import org.bouncycastle.crypto.params.ECPrivateKeyParameters;
  * EINE {@code senden}-Methode, die eine Laufzeitausnahme wirft, die der {@code Zusteller} als
  * Fehlschlag verbucht.
  *
- * <p>Der Endpunkt kommt aus dem Konto: vor jedem Versand gilt {@link PushZielPruefung}, und der Client
- * folgt keiner Weiterleitung, die an ihr vorbeiführte.
+ * <p>Endpunkt und Schlüssel kommen aus dem Konto: vor jedem Versand gelten {@link PushZielPruefung} und
+ * {@link PushSchluessel}, und der Client folgt keiner Weiterleitung, die an der Zielprüfung vorbeiführte.
  *
  * <p>Ein leerer VAPID-Schlüssel führt NICHT zu einem abweichenden Bean - wie beim SMTP-Adapter
  * (VersandConfig) - sondern zu einem ehrlichen Fehler beim ersten tatsächlichen Versand.
@@ -69,7 +69,10 @@ public class WebPushAdapter {
                 .build();
     }
 
-    /** @throws WebPushException wenn das Ziel unerlaubt ist oder der Push-Dienst nicht mit 2xx antwortet. */
+    /**
+     * @throws WebPushException wenn das Ziel unerlaubt ist, die Schlüssel unbrauchbar sind oder der Push-Dienst nicht
+     *     mit 2xx antwortet.
+     */
     public void senden(Abo abo, String payloadJson) {
         URI endpoint;
         try {
@@ -77,9 +80,13 @@ public class WebPushAdapter {
         } catch (PushZielPruefung.UnerlaubtesZielException e) {
             throw WebPushException.zielNichtErlaubt(e.getMessage());
         }
-        byte[] uaOeffentlich = Base64Url.decode(abo.p256dh());
-        byte[] authGeheimnis = Base64Url.decode(abo.auth());
-        byte[] koerper = WebPushEncryption.verschluesseln(uaOeffentlich, authGeheimnis,
+        PushSchluessel schluessel;
+        try {
+            schluessel = PushSchluessel.lesen(abo.p256dh(), abo.auth());
+        } catch (PushSchluessel.UnbrauchbarException e) {
+            throw WebPushException.schluesselUnbrauchbar(e.getMessage());
+        }
+        byte[] koerper = WebPushEncryption.verschluesseln(schluessel.p256dh(), schluessel.auth(),
                 payloadJson.getBytes(StandardCharsets.UTF_8), zufall);
 
         int port = endpoint.getPort();
