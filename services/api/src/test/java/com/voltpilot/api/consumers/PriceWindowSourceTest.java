@@ -133,6 +133,21 @@ class PriceWindowSourceTest {
                 .containsExactly(new Window(t(0), t(30)));
     }
 
+    /** Auftrag VOE-635: die Netzentgelt-Stufe gilt je Viertelstunde, auch wenn der Börsenpreis je Stunde vorliegt. */
+    @Test
+    void dasNetzentgeltNachUhrzeitGiltInnerhalbEinesStundenpreisesJeViertelstunde() {
+        // 10 ct Spot + 18 ct Aufschlag = 28 ct; nur 10:15 trägt zusätzlich 6,4141 ct.
+        SlotEconomics modul3 = new SlotEconomics(new SiteEconomics("eigenverbrauch", false, "dynamisch", 18.0,
+                null, null, null, null, null, 0.92, 4.0, null), EegRates.defaults(), Map.of())
+                .mitNetzentgelt(Map.of(t(15), 6.4141));
+        when(diagnostics.economicsFor(SITE, T0, t(60))).thenReturn(modul3);
+        preise(List.of(stunde(T0, 100)));
+        assertThat(source.windows(SITE, "market.import_price_ct_kwh", "gt", 30, T0, t(60)))
+                .containsExactly(new Window(t(15), t(30)));
+        assertThat(source.windows(SITE, "market.import_price_ct_kwh", "lt", 30, T0, t(60)))
+                .containsExactly(new Window(t(0), t(15)), new Window(t(30), t(60)));
+    }
+
     @Test
     void ohneBezugspreisRegelOhnePreiseOderOhneAnlageGibtEsKeinFenster() {
         preise(viertelstunden(T0, 10, 10));

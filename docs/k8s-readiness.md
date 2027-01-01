@@ -82,6 +82,7 @@ API: `GET /metrics`, intern ohne Token. Frontend-nginx veröffentlicht diesen in
 | `voltpilot_site_telemetry_state` | `site`, `tenant`, `state` | 1 für den aktiven Zustand: `known` \| `never` |
 | `voltpilot_priced_slots_ahead` | `zone` | Lückenlos bepreiste Viertelstunden ab jetzt (Deckel 96). Der Optimierer braucht 16. |
 | `voltpilot_sites` | – | Anzahl Anlagen (Nenner für Quoten) |
+| `voltpilot_netzentgelt_modul3_anlagen_ohne_jahr` | – | Anlagen mit Netzentgelt nach Uhrzeit, deren Netzbetreiber-Preisjahr fehlt (ab November auch das Folgejahr) |
 | `voltpilot_site_plan_lookback_seconds` | – | Das Nachschaufenster (604800), damit eine Regel es nicht hart kodiert |
 | `voltpilot_metrics_collect_age_seconds` | – | Sekunden seit dem letzten ERFOLGREICHEN Sammel-Lauf |
 | `voltpilot_metrics_collect_duration_seconds` | – | Dauer des letzten Sammel-Laufs |

@@ -44,7 +44,7 @@ Edge-Release, keine Migration, kein neues Datenformat.**
   zu glauben wäre keine Prüfung, und zwei Ableitungen könnten auseinanderlaufen.
   Eine gesperrte Wahl ist SICHTBAR und trägt IMMER ihren Grund.
 - **⚠ „Ohne Tarif" ist NICHT „fester Tarif".** §3.1 sperrt „Günstige Stunden"
-  bei `tarif_art != dynamisch`; der GRUND ist aber verschieden — `fest` heisst
+  bei `tarif_art != dynamisch` (Ausnahme: fester Preis mit gewähltem [Netzentgelt nach Uhrzeit](netzentgelt-nach-uhrzeit-modul3.md)); der GRUND ist aber verschieden — `fest` heisst
   „Ihr Stromtarif hat keine stündlichen Preise", `ohne` heisst „noch nicht
   hinterlegt" und nennt den Weg (Vergütung & Tarif). Eine Aussage über einen
   Vertrag, den uns niemand genannt hat, wäre erfunden.

@@ -21935,7 +21935,7 @@ paths:
         dynamischem und ohne Tarif; Fahrplan und Erlöse rechnen gleich. `gueltigAb` fehlt = heute, ein Tag (auch
         künftig) oder `beginn`; die Zeit davor bleibt. Ohne `eigen` gelten die Werte des Netzbetreibers der Anlage
         (`/netzbetreiber`). Nicht für Anlagen mit Leistungsmessung, auch nicht mit einer erst künftig beginnenden.
-        Eine geplante Wahl (`geplant`) nimmt man mit ihrem Tag als `gueltigAb` zurück.
+        Eine Wahl ersetzt die des Tages und jede spätere (`geplant`).
       parameters:
         - { name: siteId, in: path, required: true, schema: { type: string, format: uuid } }
       requestBody:

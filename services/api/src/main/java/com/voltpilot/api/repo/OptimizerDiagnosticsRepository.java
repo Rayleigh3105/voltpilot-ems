@@ -257,10 +257,6 @@ public class OptimizerDiagnosticsRepository {
     }
 
     /**
-     * Monatsmarktwert Solar for the Berlin months in {@code [from, to]}
-     * (inclusive month keys). Market-wide data, no tenant.
-     */
-    /**
      * Zuschlag des zeitabhängigen Netzentgelts (ct/kWh inkl. USt) je Viertelstunde von {@code first} bis
      * {@code last}; nur Viertelstunden, in deren Preisfassung Modul 3 gewählt ist.
      */
@@ -280,6 +276,10 @@ public class OptimizerDiagnosticsRepository {
         return out;
     }
 
+    /**
+     * Monatsmarktwert Solar for the Berlin months in {@code [from, to]}
+     * (inclusive month keys). Market-wide data, no tenant.
+     */
     public Map<LocalDate, MarketValue> marketValues(LocalDate fromMonth, LocalDate toMonth) {
         Map<LocalDate, MarketValue> result = new HashMap<>();
         jdbc.query(

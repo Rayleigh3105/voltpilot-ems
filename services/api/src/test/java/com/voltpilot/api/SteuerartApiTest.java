@@ -277,6 +277,44 @@ class SteuerartApiTest {
     }
 
     /**
+     * Auftrag VOE-635: „Günstig“ geht mit festem Preis nur, wenn das Netzentgelt nach Uhrzeit gewählt ist - ohne
+     * Wahl ändert sich nichts, auch bei einem festen Tarif ohne hinterlegten Preis.
+     */
+    @Test
+    void guenstigGehtBeiFestemPreisErstMitNetzentgeltNachUhrzeit() throws Exception {
+        String customer = token("demo", "demo");
+        UUID site = createSite(customer, "Steuerart Festpreis");
+        try {
+            claim(customer, site, "m3-steuerart-01");
+            UUID last = createConsumer(customer, site, "generic-load", "Schaltlast", 2.0);
+            // Börsenpreise der letzten Tage: aus ihnen entstünde eine Grenze, die dieser Vertrag nicht kennt.
+            exec("INSERT INTO day_ahead_prices (ts, bidding_zone, resolution, price_eur_mwh, currency, source) "
+                    + "SELECT date_trunc('hour', now()) - (h || ' hours')::interval, s.bidding_zone, 'PT60M', "
+                    + "40 + h, 'EUR', 'test' FROM generate_series(1, 48) h, site s WHERE s.id = '" + site + "' "
+                    + "ON CONFLICT DO NOTHING");
+            festpreis(customer, site, null);
+            Map<String, Object> guenstig = Map.of("quelle", "guenstig", "preisgrenzeCtKwh", 30);
+
+            ResponseEntity<String> ohne = putRaw(pfad(site, last), customer, guenstig);
+            assertThat(ohne.getStatusCode()).as("%s", ohne.getBody()).isEqualTo(HttpStatus.BAD_REQUEST);
+            assertThat(nachricht(ohne)).contains("keine stündlichen Preise");
+
+            festpreis(customer, site, 32);
+            ResponseEntity<String> wahl = rest.exchange(url("/api/v1/sites/" + site + "/netzentgelt-modul3"),
+                    HttpMethod.PUT, new HttpEntity<>(Map.of("gewaehlt", true, "eigen", Map.of("htCt", 10, "stCt", 6,
+                            "ntCt", 2, "htFenster", "16:00-20:00", "ntFenster", "22:00-05:00", "quartale",
+                            java.util.List.of(1, 2, 3, 4))), bearer(customer)), String.class);
+            assertThat(wahl.getStatusCode()).as("%s", wahl.getBody()).isEqualTo(HttpStatus.OK);
+
+            JsonNode gesetzt = put(pfad(site, last), customer, guenstig);
+            assertThat(gesetzt.path("aktiv").asBoolean()).as("%s", gesetzt).isTrue();
+            assertThat(gesetzt.path("steuerart").path("quelle").asText()).isEqualTo("guenstig");
+        } finally {
+            deleteSite(site);
+        }
+    }
+
+    /**
      * P5: die Steuerart einer OCPP-Säule wird geschrieben - über ZWEI Wege,
      * EINEN Schreibpfad. Die QUELLE landet in der Quellen-Bahn der Box
      * (`charge_points[].source`), das ZIEL in der Policy.
@@ -742,6 +780,16 @@ class SteuerartApiTest {
             throw new IllegalStateException(e);
         }
         return id;
+    }
+
+    private void festpreis(String token, UUID site, Integer ct) {
+        Map<String, Object> body = new HashMap<>();
+        body.put("name", "Steuerart Festpreis");
+        body.put("tarifArt", "fest");
+        body.put("tarifParamCtKwh", ct);
+        ResponseEntity<String> res = rest.exchange(url("/api/v1/sites/" + site), HttpMethod.PUT,
+                new HttpEntity<>(body, bearer(token)), String.class);
+        assertThat(res.getStatusCode()).as("PUT site -> %s", res.getBody()).isEqualTo(HttpStatus.OK);
     }
 
     private void tarifDynamisch(String token, UUID site) {

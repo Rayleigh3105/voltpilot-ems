@@ -18,6 +18,12 @@ public record Modul3Eigen(BigDecimal htCt, BigDecimal stCt, BigDecimal ntCt, Str
             Pattern.compile("([01]\\d|2[0-3]):(00|15|30|45)-(?:([01]\\d|2[0-3]):(00|15|30|45)|(24):(00))");
     private static final BigDecimal HOECHSTENS = new BigDecimal("999.999");
 
+    public Modul3Eigen {
+        // Ein leeres Fenster steht als "" in der Fassung: die Rechnung je Viertelstunde liest kein Leerzeichen.
+        htFenster = htFenster != null && htFenster.isBlank() ? "" : htFenster;
+        ntFenster = ntFenster != null && ntFenster.isBlank() ? "" : ntFenster;
+    }
+
     /** Der Grund, warum die Angaben nicht stimmen können, oder {@code null}. */
     public String fehler() {
         if (htCt == null || stCt == null || ntCt == null) {
@@ -48,6 +54,9 @@ public record Modul3Eigen(BigDecimal htCt, BigDecimal stCt, BigDecimal ntCt, Str
                 }
             }
         }
+        if (htFenster.isEmpty() && ntFenster.isEmpty()) {
+            return "Bitte geben Sie mindestens ein Zeitfenster für den teuren oder günstigen Preis an.";
+        }
         return null;
     }
 
@@ -57,7 +66,7 @@ public record Modul3Eigen(BigDecimal htCt, BigDecimal stCt, BigDecimal ntCt, Str
             return null;
         }
         List<int[]> out = new ArrayList<>();
-        if (fenster.isBlank()) {
+        if (fenster.isEmpty()) {
             return out;
         }
         for (String teil : fenster.split("\\|", -1)) {

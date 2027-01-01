@@ -579,6 +579,9 @@ services:
       # tomorrow's prices land (bounded at midnight), then back to baseline.
       MARKET_DATA_FAST_REFRESH_SECONDS: ${MARKET_DATA_FAST_REFRESH_SECONDS:-900}
       MARKET_DATA_PUBLICATION_HOUR: ${MARKET_DATA_PUBLICATION_HOUR:-12.75}
+      # § 14a Modul 3 (Par14a-Database); services/market-data/README.md
+      PAR14A_ENABLED: ${PAR14A_ENABLED:-true}
+      PAR14A_BASE_URL: ${PAR14A_BASE_URL:-}
 
   # Weather forecast (hourly, coming days) from Open-Meteo (EU-hosted, no API
   # key). Reads sites' lat/lon, fetches per site, upserts into weather_forecast.

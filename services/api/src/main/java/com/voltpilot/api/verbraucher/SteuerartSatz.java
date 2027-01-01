@@ -52,7 +52,7 @@ public final class SteuerartSatz {
      */
     public static final String GRUND_BOX_OHNE_REGELN =
             "Ihre VoltPilot-Box führt Regeln nach dem Solar-Überschuss erst nach einem Update aus.";
-    /** Der Tarif ist FLACH - es gibt gar keine guenstigen Stunden. */
+    /** Der Tarif ist FLACH und kein Netzentgelt nach Uhrzeit gewählt - es gibt keine guenstigen Stunden. */
     public static final String GRUND_TARIF_FEST =
             "Ihr Stromtarif hat keine stündlichen Preise.";
     /**
@@ -154,9 +154,9 @@ public final class SteuerartSatz {
      * @param confirmationChannel der D3-Nachweiskanal ({@code power_kw} misst)
      * @param tarifArt         {@code dynamisch|fest|ohne} der Anlage
      * @param hatPv            hat die Anlage eine Erzeugung?
-     * @param preisgrenzeVorgabeCtKwh die aus den letzten 7 Tagen abgeleitete
-     *                         Preisgrenze (E7); {@code null} = es gibt keine
-     *                         belastbare, dann bleibt das Feld leer
+     * @param preisgrenzeVorgabeCtKwh die Vorgabe der {@link SteuerartPreisVorgabe}
+     *                         (E7); {@code null} = es gibt keine belastbare, dann
+     *                         bleibt das Feld leer
      */
     public record Kontext(String entityType, BigDecimal ratedPowerKw, BigDecimal minPowerKw,
             String confirmationChannel, String tarifArt, boolean hatPv,

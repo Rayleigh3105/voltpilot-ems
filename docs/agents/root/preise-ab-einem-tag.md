@@ -5,14 +5,15 @@ Bau-Voraussetzung von Standort-Konzept E1 = B (ein Umzug bleibt dieselbe Anlage 
 
 ## Modell
 
-- `anlage_preisfassung` hält je Anlage Fassungen aller drei Preisteile: Tarif (`tarif_art`, `tarif_param_ct_kwh`), Preisblatt (`preisblatt` = es gab eine `site_supply_price`-Zeile, dazu ihre Spalten) und angegebene Einspeisevergütung (`einspeiseverguetung_ct_kwh`, `inbetriebnahme_ab_solarspitzengesetz`).
+- `anlage_preisfassung` hält je Anlage Fassungen aller Preisteile (drei hier, dazu das [Netzentgelt nach Uhrzeit](netzentgelt-nach-uhrzeit-modul3.md)): Tarif (`tarif_art`, `tarif_param_ct_kwh`), Preisblatt (`preisblatt` = es gab eine `site_supply_price`-Zeile, dazu ihre Spalten) und angegebene Einspeisevergütung (`einspeiseverguetung_ct_kwh`, `inbetriebnahme_ab_solarspitzengesetz`).
 - Zeitform wie das Grenzblatt: `gueltig_ab` ist ein Tag in Europe/Berlin, eine Fassung endet am Vortag der nächsten, `gueltig_ab` NULL ist die Gründungsfassung „von Anfang an“, ersetzt wird über `aufgehoben_am`, nie durch Überschreiben.
 - Die Sicht `anlage_preiszeitraum` (security_invoker) liefert die wirksamen Fassungen als halboffene Zeiträume `[von, bis)` in timestamptz.
-- `site` und `site_supply_price` bleiben die HEUTIGE Fassung; Optimierer, Box-Preis (`PreisZuleitung`), Einstellungen und Diagnose lesen weiter dort.
+- `site` und `site_supply_price` bleiben die HEUTIGE Fassung; Box-Preis (`PreisZuleitung`), Einstellungen und Optimierer lesen Tarif und Preisblatt dort.
+  Das Netzentgelt nach Uhrzeit lesen Optimierer und Diagnose dagegen je Viertelstunde aus `anlage_preiszeitraum`.
 
 ## Schreiben
 
-- Die Fassungen schreibt nur die Datenbank: `anlage_preisfassung_gruenden` (neue Anlage), `anlage_preisfassung_site_aufzeichnen` (geänderte Preisspalten an `site`) und `anlage_preisfassung_preisblatt_aufzeichnen` (`site_supply_price`).
+- Die Fassungen schreibt nur die Datenbank: `anlage_preisfassung_gruenden` (neue Anlage), `anlage_preisfassung_site_aufzeichnen` (geänderte Preisspalten an `site`), `anlage_preisfassung_preisblatt_aufzeichnen` (`site_supply_price`) und für Modul 3 `anlage_preisfassung_modul3_aufzeichnen` samt `anlage_preisfassung_modul3_setzen`.
 - Ein unveränderter Wert zeichnet nichts auf; der Voll-PUT der Anlage mit gleichem Tarif erzeugt also keine Fassung.
 - Der Tag kommt transaktionslokal aus `set_config('app.preis_gueltig_ab', '<JJJJ-MM-TT>' | 'beginn', true)`; ohne Angabe gilt heute, ein künftiger Tag ist 22023.
 - Eine Änderung ab Tag T ersetzt den geänderten Teil in der Fassung, die an T gilt, und in jeder späteren; die anderen Teile bleiben je Tag, wie sie waren.

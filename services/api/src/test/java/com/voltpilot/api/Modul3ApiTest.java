@@ -247,6 +247,48 @@ class Modul3ApiTest {
         exec("DELETE FROM unternehmen WHERE name = 'Modul3 GmbH'");
     }
 
+    /** Auftrag VOE-635: die Wahl gilt ab ihrem Tag - auch eine rückdatierte Abwahl wirkt auf alles danach. */
+    @Test
+    @SuppressWarnings("unchecked")
+    void eineRueckdatierteAbwahlGiltAuchFuerSpaetereFassungen() {
+        String demo = token("demo", "demo");
+        LocalDate heute = LocalDate.now(BERLIN);
+        String site = createSite(demo, "Modul 3 Abwahl", "32");
+        assertThat(setzen(demo, site, true, EIGEN, heute.minusDays(4).toString()).getStatusCode())
+                .isEqualTo(HttpStatus.OK);
+
+        // Von Anfang an war die Anlage ohne Modul 3 - genau das bestätigt die Abwahl.
+        assertThat(setzen(demo, site, false, null, "beginn").getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(gelesen(demo, site)).containsEntry("gewaehlt", false);
+        assertThat(mitWahl(site)).isZero();
+        new PreisfassungZustellungLaeufer(adminJdbc, jdbc, siteRepo, supplyPriceRepo, verguetungRepo).lauf();
+        assertThat(gelesen(demo, site)).containsEntry("gewaehlt", false);
+    }
+
+    /** Auftrag VOE-635: nicht mit Leistungsmessung - ein Wechsel des Netzbetreibers hebt das geplante Ende nicht auf. */
+    @Test
+    @SuppressWarnings("unchecked")
+    void einWechselDesNetzbetreibersBehaeltDieGeplanteAbwahl() {
+        String demo = token("demo", "demo");
+        LocalDate heute = LocalDate.now(BERLIN);
+        String site = createSite(demo, "Modul 3 Wechsel", "32");
+        UUID alt = nergie("Modul3 Netz Alt", heute.getYear());
+        UUID neu = nergie("Modul3 Netz Neu", heute.getYear());
+        exec("UPDATE site SET netzbetreiber_id = '" + alt + "' WHERE id = '" + site + "'");
+        assertThat(setzen(demo, site, true, null, null).getStatusCode()).isEqualTo(HttpStatus.OK);
+        // Wie das Ende zu einer künftig beginnenden Leistungsmessung.
+        assertThat(setzen(demo, site, false, null, heute.plusDays(5).toString()).getStatusCode())
+                .isEqualTo(HttpStatus.OK);
+
+        exec("UPDATE site SET netzbetreiber_id = '" + neu + "' WHERE id = '" + site + "'");
+
+        assertThat((List<Map<String, Object>>) gelesen(demo, site).get("geplant"))
+                .containsExactly(Map.of("gueltigAb", heute.plusDays(5).toString(), "gewaehlt", false));
+        assertThat(zahl("SELECT count(*) FROM anlage_preiszeitraum WHERE site_id = '" + site
+                + "' AND modul3 AND von <= now() AND bis > now() AND modul3_netzbetreiber_id = '" + neu + "'"))
+                .isEqualTo(1);
+    }
+
     @Test
     void unstimmigeAngabenVomPreisblattWerdenAbgelehnt() {
         String demo = token("demo", "demo");
@@ -255,6 +297,19 @@ class Modul3ApiTest {
         Map<String, Object> verkehrt = Map.of("htCt", 2, "stCt", 6, "ntCt", 10, "htFenster", "16:00-20:00",
                 "ntFenster", "22:00-05:00", "quartale", List.of(1));
         assertThat(setzen(demo, site, true, verkehrt, null).getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        for (String leer : new String[] {"", "   "}) {
+            Map<String, Object> ohneFenster = Map.of("htCt", 10, "stCt", 6, "ntCt", 2, "htFenster", leer,
+                    "ntFenster", leer, "quartale", List.of(1));
+            assertThat(setzen(demo, site, true, ohneFenster, null).getStatusCode())
+                    .isEqualTo(HttpStatus.BAD_REQUEST);
+        }
+        // Ein einzelnes Fenster aus Leerzeichen ist ein leeres: die Werte danach bleiben rechenbar.
+        Map<String, Object> nurTeuer = Map.of("htCt", 10, "stCt", 6, "ntCt", 2, "htFenster", "16:00-20:00",
+                "ntFenster", "   ", "quartale", List.of(1, 2, 3, 4));
+        String rechenbar = createSite(demo, "Modul 3 ein Fenster", "32");
+        assertThat(setzen(demo, rechenbar, true, nurTeuer, null).getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(zahl("SELECT count(*) FROM anlage_preiszeitraum WHERE site_id = '" + rechenbar
+                + "' AND modul3 AND modul3_eigen->>'ntFenster' = ''")).isPositive();
         // Ohne Netzbetreiber und ohne eigene Preise gibt es nichts zu rechnen.
         assertThat(setzen(demo, site, true, null, null).getStatusCode()).isEqualTo(HttpStatus.UNPROCESSABLE_CONTENT);
         assertThat(gelesen(demo, site)).containsEntry("gewaehlt", false);
@@ -276,6 +331,22 @@ class Modul3ApiTest {
     }
 
     // ------------------------------------------------------------------ helpers
+
+    private static final Map<String, Object> EIGEN = Map.of("htCt", 10, "stCt", 6, "ntCt", 2, "htFenster",
+            "16:00-20:00", "ntFenster", "22:00-05:00", "quartale", List.of(1, 2, 3, 4));
+
+    private static long mitWahl(String site) {
+        return zahl("SELECT count(*) FROM anlage_preiszeitraum WHERE site_id = '" + site + "' AND modul3");
+    }
+
+    private static long zahl(String sql) {
+        try (Connection c = superuser(); Statement st = c.createStatement(); ResultSet rs = st.executeQuery(sql)) {
+            rs.next();
+            return rs.getLong(1);
+        } catch (java.sql.SQLException e) {
+            throw new IllegalStateException(sql, e);
+        }
+    }
 
     private BigDecimal grenze(String site) {
         try {

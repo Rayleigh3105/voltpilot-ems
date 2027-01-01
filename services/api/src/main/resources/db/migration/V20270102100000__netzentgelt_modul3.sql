@@ -80,8 +80,9 @@ WINDOW w AS (PARTITION BY f.site_id ORDER BY f.gueltig_ab NULLS FIRST);
 -- -----------------------------------------------------------------------------
 -- Die Wahl ab einem Tag (auch nach heute, NULL = von Anfang an), dieselbe Fortschreibung wie
 -- anlage_preisfassung_setzen: die Fassung, die am Tag gilt, und jede spätere bekommen die Wahl; die anderen Teile
--- bleiben je Tag. Gilt sie am Tag schon so, passiert nichts - sonst überschriebe die Zustellung einer fälligen Fassung
--- (PreisfassungZustellungLaeufer) eine noch spätere Wahl.
+-- bleiben je Tag. p_modul3 NULL = nur der Netzbetreiber wechselt: Wahl und eigene Preise jeder Fassung bleiben, und
+-- Fassungen ohne Modul 3 bleiben unberührt - sonst verlöre ein Wechsel eine geplante Abwahl oder das Ende zur
+-- künftigen Leistungsmessung.
 -- -----------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION anlage_preisfassung_modul3_setzen(
     p_site UUID, p_ab DATE, p_modul3 BOOLEAN, p_netzbetreiber UUID, p_eigen JSONB
@@ -103,10 +104,6 @@ BEGIN
     IF NOT FOUND THEN
         RAISE EXCEPTION 'Anlage % hat keine Preisfassung', p_site USING ERRCODE = 'invalid_parameter_value';
     END IF;
-    IF basis.modul3 = p_modul3 AND basis.modul3_netzbetreiber_id IS NOT DISTINCT FROM p_netzbetreiber
-            AND basis.modul3_eigen IS NOT DISTINCT FROM p_eigen THEN
-        RETURN;
-    END IF;
 
     FOR f IN SELECT * FROM anlage_preisfassung
               WHERE site_id = p_site AND aufgehoben_am IS NULL
@@ -116,35 +113,55 @@ BEGIN
         IF COALESCE(f.gueltig_ab, '-infinity'::date) = ab_k THEN
             am_tag := TRUE;
         END IF;
+        CONTINUE WHEN p_modul3 IS NULL
+            AND (NOT f.modul3 OR f.modul3_netzbetreiber_id IS NOT DISTINCT FROM p_netzbetreiber);
         UPDATE anlage_preisfassung SET aufgehoben_am = clock_timestamp() WHERE id = f.id;
         f.id := gen_random_uuid();
         f.aufgehoben_am := NULL;
         f.created_at := now();
-        f.modul3 := p_modul3;
         f.modul3_netzbetreiber_id := p_netzbetreiber;
-        f.modul3_eigen := p_eigen;
+        IF p_modul3 IS NOT NULL THEN
+            f.modul3 := p_modul3;
+            f.modul3_eigen := p_eigen;
+        END IF;
         INSERT INTO anlage_preisfassung SELECT f.*;
     END LOOP;
 
-    IF NOT am_tag THEN
+    IF NOT am_tag AND (p_modul3 IS NOT NULL
+            OR (basis.modul3 AND basis.modul3_netzbetreiber_id IS DISTINCT FROM p_netzbetreiber)) THEN
         basis.id := gen_random_uuid();
         basis.gueltig_ab := p_ab;
         basis.aufgehoben_am := NULL;
         basis.created_at := now();
-        basis.modul3 := p_modul3;
         basis.modul3_netzbetreiber_id := p_netzbetreiber;
-        basis.modul3_eigen := p_eigen;
+        IF p_modul3 IS NOT NULL THEN
+            basis.modul3 := p_modul3;
+            basis.modul3_eigen := p_eigen;
+        END IF;
         INSERT INTO anlage_preisfassung SELECT basis.*;
     END IF;
 END $$;
 
+-- Schreibt site nur nach, was am Tag noch nicht gilt: die Zustellung einer fälligen Fassung
+-- (PreisfassungZustellungLaeufer) und das Nachziehen der heutigen Wahl überschreiben so keine spätere.
 CREATE OR REPLACE FUNCTION anlage_preisfassung_modul3_aufzeichnen() RETURNS trigger
     LANGUAGE plpgsql AS $$
+DECLARE
+    tag DATE := anlage_preisfassung_ab();
 BEGIN
-    IF NEW.netzentgelt_modul3 IS DISTINCT FROM OLD.netzentgelt_modul3
-            OR NEW.netzentgelt_modul3_eigen IS DISTINCT FROM OLD.netzentgelt_modul3_eigen
-            OR (NEW.netzentgelt_modul3 AND NEW.netzbetreiber_id IS DISTINCT FROM OLD.netzbetreiber_id) THEN
-        PERFORM anlage_preisfassung_modul3_setzen(NEW.id, anlage_preisfassung_ab(), NEW.netzentgelt_modul3,
+    IF NEW.netzbetreiber_id IS DISTINCT FROM OLD.netzbetreiber_id THEN
+        PERFORM anlage_preisfassung_modul3_setzen(NEW.id, tag, NULL, NEW.netzbetreiber_id, NULL);
+    END IF;
+    IF (NEW.netzentgelt_modul3 IS DISTINCT FROM OLD.netzentgelt_modul3
+            OR NEW.netzentgelt_modul3_eigen IS DISTINCT FROM OLD.netzentgelt_modul3_eigen)
+            AND NOT EXISTS (
+                SELECT 1 FROM anlage_preiszeitraum z
+                 WHERE z.site_id = NEW.id
+                   AND z.von <= COALESCE(tag::timestamp AT TIME ZONE 'Europe/Berlin', '-infinity'::timestamptz)
+                   AND z.bis > COALESCE(tag::timestamp AT TIME ZONE 'Europe/Berlin', '-infinity'::timestamptz)
+                   AND z.modul3 = NEW.netzentgelt_modul3
+                   AND z.modul3_eigen IS NOT DISTINCT FROM NEW.netzentgelt_modul3_eigen) THEN
+        PERFORM anlage_preisfassung_modul3_setzen(NEW.id, tag, NEW.netzentgelt_modul3,
                 CASE WHEN NEW.netzentgelt_modul3 THEN NEW.netzbetreiber_id END, NEW.netzentgelt_modul3_eigen);
     END IF;
     RETURN NULL;
@@ -187,15 +204,12 @@ BEGIN
          WHERE id = p_site AND netzentgelt_modul3;
         PERFORM set_config('app.preis_gueltig_ab', COALESCE(vorher, ''), true);
     END IF;
-    -- Je Beginn einzeln: anlage_preisfassung_modul3_setzen tut nichts, wenn der Tag selbst schon ohne ist, auch wenn
-    -- eine spätere Fassung die Wahl noch trägt.
-    FOR beginn IN
-        SELECT greatest(COALESCE(gueltig_ab, ab), ab) FROM anlage_preiszeitraum
-         WHERE site_id = p_site AND modul3 AND bis > ab::timestamp AT TIME ZONE 'Europe/Berlin'
-         ORDER BY von
-    LOOP
+    SELECT greatest(COALESCE(min(COALESCE(gueltig_ab, ab)), ab), ab) INTO beginn FROM anlage_preiszeitraum
+     WHERE site_id = p_site AND modul3 AND bis > ab::timestamp AT TIME ZONE 'Europe/Berlin'
+    HAVING count(*) > 0;
+    IF FOUND THEN
         PERFORM anlage_preisfassung_modul3_setzen(p_site, beginn, FALSE, NULL, NULL);
-    END LOOP;
+    END IF;
 END $$;
 
 CREATE OR REPLACE FUNCTION anlage_modul3_messung_pruefen() RETURNS trigger LANGUAGE plpgsql AS $$
@@ -225,7 +239,7 @@ CREATE TRIGGER anlage_modul3_leistungspreis AFTER UPDATE OF leistungspreis_eur_k
 -- docs/contracts/netzentgelt-modul3-vectors.json. Ergebnis: (Stufe - normale Stufe) x (1 + USt) in ct/kWh.
 -- -----------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION netz_modul3_im_fenster(p_fenster TEXT, p_minute INTEGER) RETURNS BOOLEAN
-    LANGUAGE sql IMMUTABLE AS $$
+    LANGUAGE sql IMMUTABLE PARALLEL SAFE AS $$
     SELECT EXISTS (
         SELECT 1
           FROM unnest(string_to_array(p_fenster, '|')) AS w,
@@ -239,7 +253,7 @@ $$;
 
 CREATE OR REPLACE FUNCTION netz_modul3_aufschlag_ct(
     p_netzbetreiber UUID, p_eigen JSONB, p_ust_pct NUMERIC, p_slot TIMESTAMPTZ
-) RETURNS NUMERIC LANGUAGE sql STABLE AS $$
+) RETURNS NUMERIC LANGUAGE sql STABLE PARALLEL SAFE AS $$
     WITH t AS (
         SELECT extract(year FROM l)::int AS jahr, extract(quarter FROM l)::int AS quartal,
                extract(hour FROM l)::int * 60 + extract(minute FROM l)::int AS minute

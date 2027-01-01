@@ -56,8 +56,9 @@ public class SteuerartPreisVorgabe {
     /**
      * Die Preisgrenze, unter der die letzten sieben Tage im billigsten Viertel
      * lagen - auf 0,5 ct gerundet, damit sie wie eine gewaehlte Zahl aussieht.
-     * {@code null}, wenn diese Anlage keine Zone, keinen Preis oder keinen
-     * dynamischen Tarif hat.
+     * {@code null}, wenn diese Anlage keine Zone oder keinen Preis hat. Beim festen
+     * Tarif gilt statt dessen {@link #zwischenDenStufen}: eine Grenze gibt es nur mit
+     * Netzentgelt nach Uhrzeit und hinterlegtem Preis.
      *
      * <p>Die Aufloesungen werden NICHT gemischt: liegen Viertelstunden-Preise
      * im Fenster, zaehlen nur sie - sonst waeren Stunden, die in beiden Formen
@@ -96,7 +97,7 @@ public class SteuerartPreisVorgabe {
 
     private boolean fest(UUID siteId) {
         return !jdbc.queryForList("SELECT 1 FROM site s " + SlotEconomics.heutigePreisFassungJoinSql("s.id")
-                + "WHERE s.id = ? AND pf.tarif_art = 'fest' AND pf.tarif_param_ct_kwh IS NOT NULL", siteId)
+                + "WHERE s.id = ? AND pf.tarif_art = 'fest'", siteId)
                 .isEmpty();
     }
 

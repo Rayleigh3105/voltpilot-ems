@@ -142,7 +142,7 @@ public class PreisfassungZustellungLaeufer {
             geaendert = true;
         }
 
-        // Nach den übrigen Teilen: der Trigger zeichnet die Wahl mit dem Netzbetreiber von heute auf.
+        // Nach dem Tarif: der Trigger zeichnet nur auf, was heute noch nicht gilt.
         if (jdbc.update("UPDATE site SET netzentgelt_modul3 = ?, netzentgelt_modul3_eigen = ?::jsonb"
                 + " WHERE id = ? AND (netzentgelt_modul3 IS DISTINCT FROM ?"
                 + " OR netzentgelt_modul3_eigen IS DISTINCT FROM ?::jsonb)",
