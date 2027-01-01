@@ -614,7 +614,7 @@
     "leer_gruende": {"art": "festlegung", "wert": ["gueltigkeit", "ungueltig", "fremd"], "fundstelle": "erzeuger-registerbild.md §7"},
     "herzschlag": {
       "steht_ab_lesung": {"art": "festlegung", "wert": 3, "fundstelle": "register-vorlage-schlank.json herzschlag: steht er dreimal still"},
-      "schrittgrenze": {"art": "repo", "wert": "schrittgrenze = 120", "fundstelle": "edge-app/nodered/measurements/wago-registerbild.js:307"},
+      "schrittgrenze": {"art": "repo", "wert": "schrittgrenze = 120", "fundstelle": "edge-app/nodered/measurements/wago-registerbild.js"},
       "urteile": {
         "art": "festlegung",
         "wert": ["laeuft", "steht", "ueberlauf", "rueckwaerts"],

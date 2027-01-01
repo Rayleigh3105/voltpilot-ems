@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { repoWert } from './test/repoFundstelle';
@@ -320,7 +320,7 @@ describe('VoltPilot-Registerbild Erzeuger v1: Schema und Aufbau', () => {
     }
   });
 
-  it('jede Repo-Angabe steht so in ihrer Datei, am JSON-Zeiger oder in der Zeile', () => {
+  it('jede Repo-Angabe steht so in ihrer Datei: am JSON-Zeiger oder genau einmal im Code', () => {
     const repo = angaben(vektoren).filter(([, a]) => a.art === 'repo');
     expect(repo.length).toBeGreaterThanOrEqual(2);
     for (const [pfad, a] of repo) {
@@ -328,9 +328,8 @@ describe('VoltPilot-Registerbild Erzeuger v1: Schema und Aufbau', () => {
         expect(repoWert(a.fundstelle), pfad).toBe(a.wert);
         continue;
       }
-      const [datei, zeile] = a.fundstelle.split(':');
-      expect(existsSync(resolve(ROOT, datei)), pfad).toBe(true);
-      expect(readFileSync(resolve(ROOT, datei), 'utf8').split('\n')[Number(zeile) - 1], pfad).toContain(String(a.wert));
+      const code = readFileSync(resolve(ROOT, a.fundstelle), 'utf8');
+      expect(code.split(a.wert), pfad).toHaveLength(2);
     }
   });
 });
