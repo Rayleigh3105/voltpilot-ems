@@ -357,12 +357,14 @@ if docker compose version >/dev/null 2>&1; then
     (cd core && go run ./cmd/vp-ota sign --key "$tmp_root/release/root-test.key" --domain trust-set \
        --in "$tmp_root/box-ota/trust-set.json" >/dev/null) || fail "could not sign the box's trust set"
     before="$(sha "$d/docker-compose.yml") $(sha "$d/.env")"
-    run_update "$d" --release "$tmp_root/release" && fail "--release trusted a set other than the box's own"
+    mkdir -p "$tmp_root/tmpd"
+    TMPDIR="$tmp_root/tmpd" run_update "$d" --release "$tmp_root/release" && fail "--release trusted a set other than the box's own"
     [ "$before" = "$(sha "$d/docker-compose.yml") $(sha "$d/.env")" ] || fail "refused --release wrote something"
     box_scripts "$d" "$tmp_root/release"
     cp "$tmp_root/release/trust-set.json" "$tmp_root/release/trust-set.json.sig" "$tmp_root/box-ota/"
     : > "$tmp_root/curl.log"
-    run_update "$d" --release "$tmp_root/release" || { cat "$d.log" >&2; fail "--release failed"; }
+    TMPDIR="$tmp_root/tmpd" run_update "$d" --release "$tmp_root/release" || { cat "$d.log" >&2; fail "--release failed"; }
+    [ -z "$(ls -A "$tmp_root/tmpd")" ] || fail "--release left temporary files behind: $(ls -A "$tmp_root/tmpd")"
     [ "$(cd "$d" && docker compose config --images | sort)" = "$want" ] || fail "--release did not pin the signed digests"
     grep -q 'trust-set' "$tmp_root/curl.log" && fail "update.sh requested a trust-set over the network"
     pass "--release: verified against the box's own trust-set, none requested; three digest pins"
@@ -393,17 +395,22 @@ if docker compose version >/dev/null 2>&1; then
     target "{\"core\":\"$BOX_DIGEST_CORE\",\"nodered\":\"$BOX_DIGEST_NODERED\",\"updater\":\"$BOX_DIGEST_UPDATER\"}"
     before="$(sha "$d/docker-compose.yml") $(sha "$d/.env")"
     state() { printf '{\n  "state": "%s",\n  "release": "edge-2026.12.1"\n}\n' "$1" > "$tmp_root/box-ota/updater-state.json"; }
-    for st in rolled_back downloading applying; do
+    for st in rolled_back downloading applying self_test; do
       state "$st"
       untouched "updater state $st"
     done
     grep -q 'wendet gerade' "$d.log" || fail "the refusal must say that the updater is applying"
     state rolled_back
     run_update "$d" --release "$tmp_root/release" || { cat "$d.log" >&2; fail "--release must override a rollback"; }
+    # A stopped updater leaves its last state behind and must not block.
+    : > "$tmp_root/updater-stopped"
+    state applying
+    run_update "$d" || { cat "$d.log" >&2; fail "a stopped updater must not block the update"; }
+    rm -f "$tmp_root/updater-stopped"
     state succeeded
     run_update "$d" || { cat "$d.log" >&2; fail "a finished updater must not block the update"; }
     rm -f "$tmp_root/box-ota/updater-state.json"
-    pass "rolled back or applying: plain update changes nothing; --release overrides"
+    pass "rolled back or in progress: plain update changes nothing; a stopped updater and --release pass"
   else
     note "go / openssl unavailable - skipping the --release proof"
   fi

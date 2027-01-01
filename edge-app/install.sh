@@ -496,6 +496,7 @@ check_release_dir() {
   [ -d "$dir" ] || die "Kein Release-Verzeichnis: ${dir}"
   tmp="$(mktemp -d)"
   release_trust_set "$tmp" "$dir" && load_release "$dir" "$tmp" || rc=1
+  rm -rf "$tmp"
   [ "$rc" -eq 0 ] || die "Das Release ist nicht geprüft - es wurde nichts verändert."
   ok "Release ${RELEASE_NAME} (Stand ${RELEASE_SEQ}) geprüft: Signatur und Vertrauens-Set gültig."
 }
@@ -1391,8 +1392,10 @@ show_reference_and_verify() {
   echo
   info "${C_BOLD}Verifizierung:${C_RESET}"
   local containers_ok=1
-  if dc ps --status running --services 2>/dev/null | grep -qx core \
-     && dc ps --status running --services 2>/dev/null | grep -qx nodered; then
+  # Kein Rohr: unter pipefail bräche ein früher Treffer von grep -q es ab.
+  local running
+  running="$(dc ps --status running --services 2>/dev/null || true)"
+  if grep -qx core <<<"$running" && grep -qx nodered <<<"$running"; then
     ok "Beide Container laufen (core + nodered)."
   else
     err "Nicht beide Container laufen."

@@ -657,8 +657,12 @@ resolve_release() {
   state="$(json_field "$state_json" state)"
   state_release="$(json_field "$state_json" release)"
   case "$state" in
-    downloading|applying)
-      die "Der Aktualisierer der Box wendet gerade ${state_release:-ein Release} an - es wurde nichts verändert. Nach seinem Abschluss erneut ausführen." ;;
+    downloading|applying|self_test)
+      # Ein gestoppter Aktualisierer lässt seinen letzten Stand stehen und kann
+      # diesem Lauf nicht in die Quere kommen.
+      if grep -qx updater <<<"$(dcu ps --status running --services 2>/dev/null)"; then
+        die "Der Aktualisierer der Box wendet gerade ${state_release:-ein Release} an - es wurde nichts verändert. Nach seinem Abschluss erneut ausführen."
+      fi ;;
   esac
 
   local json=""
@@ -879,8 +883,10 @@ verify_update() {
   uptime="$(json_field "$json" uptime_seconds)"
   ok "Webansicht erreichbar (/health, Uptime ${uptime:-?} s)."
 
-  if dcu ps --status running --services 2>/dev/null | grep -qx core \
-     && dcu ps --status running --services 2>/dev/null | grep -qx nodered; then
+  # Kein Rohr: unter pipefail bräche ein früher Treffer von grep -q es ab.
+  local running
+  running="$(dcu ps --status running --services 2>/dev/null || true)"
+  if grep -qx core <<<"$running" && grep -qx nodered <<<"$running"; then
     ok "Beide Container laufen (core + nodered)."
   else
     err "Nicht beide Container laufen."

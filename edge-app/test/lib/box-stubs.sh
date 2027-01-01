@@ -6,6 +6,8 @@
 #                   compose (so pins really resolve), everything that would pull
 #                   or start something is only recorded in <dir>/docker.log.
 #                   `compose cp core:/data/ota/<file>` copies from <dir>/box-ota.
+#                   The updater counts as running unless <dir>/updater-stopped
+#                   exists.
 #                   curl records each URL in <dir>/curl.log and answers /health
 #                   and, if <dir>/target.json exists, /api/ota/target; every
 #                   other URL fails.
@@ -27,7 +29,9 @@ case " \$* " in
     cp "\$src" "\$dst" 2>/dev/null || exit 1 ;;
   *" config "*) unset DOCKER_CONFIG; exec "$real" "\$@" ;;
   *" version "*|" --version "*) echo "Docker version stand-in" ;;
-  *" ps --status running --services "*) printf 'core\nnodered\n' ;;
+  *" ps --status running --services "*)
+    printf 'core\nnodered\n'
+    [ -f "$dir/updater-stopped" ] || echo updater ;;
 esac
 STUB
   cat > "$dir/bin/curl" <<STUB

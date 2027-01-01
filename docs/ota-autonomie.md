@@ -89,7 +89,7 @@ Eine Box, die noch `:latest` folgt, läuft unverändert weiter und behält ihren
 4. Dort `./update.sh` ausführen.
 
 Ohne geprüfte Zuweisung ändert `update.sh` nichts.
-Auch während der Updater tauscht oder nachdem er das zugewiesene Release zurückgenommen hat, ändert es nichts.
+Auch während der laufende Updater tauscht oder prüft oder nachdem er das zugewiesene Release zurückgenommen hat, ändert es nichts.
 
 ## Weitere Informationen
 
