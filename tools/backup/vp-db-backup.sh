@@ -28,6 +28,10 @@
 #      docs/backup-restore.md), danach pg_archivecleanup auf das WAL-Archiv
 #      bis zum Start-Segment des aeltesten BEHALTENEN Basis-Backups.
 #
+# Rechte: Ordner 0700, Dateien 0600, Besitzer ist der Postgres-Benutzer im
+# Container - die Sicherung enthaelt Kundendaten und Logins. Jeder Lauf zieht
+# auch vorhandene Ordner und Dateien darauf nach.
+#
 # Die kontinuierliche Haelfte (WAL-Archivierung nach /backup/wal) macht nicht
 # dieses Skript, sondern der Server selbst - infra/prod/backup/enabled.yml +
 # archive-wal.sh. Ohne sie verweigert dieses Skript den Lauf (ein Backup-System,
@@ -206,10 +210,19 @@ if [ "$ARCHIVE_MODE" != "on" ]; then
   fi
 fi
 
-# Zielverzeichnisse sicherstellen (als root im Container - funktioniert auch,
-# wenn der Host-Mount root:root gehoert; ab dann besitzt postgres alles).
-docker exec -u root "$DB_CONTAINER" install -d -o postgres -g postgres \
-  /backup/base /backup/wal /backup/keycloak
+# Zielverzeichnisse sicherstellen und Vorhandenes nachziehen (als root im
+# Container - funktioniert auch, wenn der Host-Mount root:root gehoert). Der
+# Besitzer muss mit: eine 0600-Datei eines anderen Benutzers koennte die
+# Wiederherstellung nicht lesen. .*.part sind die halben Segmente von
+# archive-wal.sh; sie verschwinden waehrend des Laufs durch Umbenennen.
+docker exec -u root "$DB_CONTAINER" sh -c '
+  set -e
+  install -d -m 0700 -o postgres -g postgres /backup /backup/base /backup/wal /backup/keycloak
+  set -- /backup/base /backup/wal /backup/keycloak
+  find "$@" ! -name ".*.part" ! -user postgres -exec chown postgres:postgres {} +
+  find "$@" -type d ! -perm 700 -exec chmod 700 {} +
+  find "$@" -type f ! -name ".*.part" ! -perm 600 -exec chmod 600 {} +' \
+  || die "Rechte der Sicherungsordner liessen sich nicht setzen (Ordner 0700, Dateien 0600, Besitzer postgres)"
 
 STAMP=$(date -u +%Y%m%dT%H%M%SZ)
 PART="/backup/base/$STAMP.part"
@@ -252,7 +265,7 @@ if [ "$SKIP_KEYCLOAK" -eq 0 ]; then
   KC_FINAL="/backup/keycloak/$STAMP.dump"
   log "pg_dump keycloak-db ($KC_CONTAINER) -> $KC_FINAL"
   docker exec "$KC_CONTAINER" pg_dump -U "$KCU" -Fc "$KCDB" \
-    | docker exec -i -u postgres "$DB_CONTAINER" sh -c "cat > '$KC_PART'" \
+    | docker exec -i -u postgres "$DB_CONTAINER" sh -c "umask 077; cat > '$KC_PART'" \
     || die "keycloak-db-Dump fehlgeschlagen"
   docker exec "$DB_CONTAINER" test -s "$KC_PART" || die "keycloak-db-Dump ist leer"
   docker exec -u postgres "$DB_CONTAINER" mv "$KC_PART" "$KC_FINAL"

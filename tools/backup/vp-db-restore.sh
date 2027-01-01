@@ -95,6 +95,15 @@ if [ "$FROM" = "latest" ]; then
   [ -n "$FROM" ] || die "kein abgeschlossenes Basis-Backup unter base/ gefunden"
 fi
 brun "test -s '/backup/base/$FROM/base.tar.gz'" || die "base/$FROM/base.tar.gz fehlt oder ist leer"
+# Die Sicherung ist 0700/0600. Gehoert eine Kopie nicht uid 70, liest Postgres
+# sie nicht - und ein unlesbares WAL-Segment saehe in der Recovery aus wie das
+# Ende des Archivs: der Stand waere still zu alt.
+brun "su-exec postgres sh -c '
+  for f in /backup/base/$FROM/*; do [ -r \"\$f\" ] || exit 1; done
+  [ -d /backup/wal ] || exit 0
+  [ -r /backup/wal ] && [ -x /backup/wal ] || exit 1
+  for f in /backup/wal/*.gz; do [ ! -e \"\$f\" ] || [ -r \"\$f\" ] || exit 1; done'" \
+  || die "der Postgres-Benutzer (uid 70) kann die Sicherung nicht lesen - Besitzer setzen: chown -R 70:70 <Sicherungsordner> (docs/backup-restore.md)"
 log "Basis-Backup: $FROM"
 [ -n "$TARGET_TIME" ] && log "Point-in-Time-Ziel: $TARGET_TIME"
 

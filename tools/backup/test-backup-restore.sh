@@ -19,7 +19,9 @@
 #   Phase B (mit Docker):
 #     seed (Hypertable + komprimierte Chunks wie forecast + Kompressions-Job)
 #       -> vp-db-backup.sh (Basis-Backup + keycloak-Dump), waehrend Checkpoints
-#          laufend WAL abraeumen; Restore davon allein, ohne WAL-Archiv
+#          laufend WAL abraeumen; danach Ordner 0700, Dateien 0600, auch die
+#          vorher offen angelegten; Restore davon allein, ohne WAL-Archiv,
+#          und Abbruch, wenn Postgres das WAL-Archiv nicht lesen darf
 #       -> weitere Schreibvorgaenge (leben NUR im WAL-Archiv) + PITR-Anker
 #       -> Container UND Datenvolume ZERSTOEREN (Totalverlust)
 #       -> vp-db-restore.sh in ein frisches Volume (bis Archiv-Ende), nennt die
@@ -59,7 +61,7 @@ TMP=$(mktemp -d)
 
 cleanup() {
   docker rm -f "$P-db" "$P-kc" "$P-verify" "$P-pitr" >/dev/null 2>&1 || true
-  docker volume rm -f "$P-backup" "$P-data" "$P-rest0" "$P-rest1" "$P-rest2" "$P-solo" >/dev/null 2>&1 || true
+  docker volume rm -f "$P-backup" "$P-data" "$P-rest0" "$P-rest1" "$P-rest2" "$P-solo" "$P-rest-zu" >/dev/null 2>&1 || true
   docker network rm "$P-net" >/dev/null 2>&1 || true
   docker rmi "$P-img" >/dev/null 2>&1 || true
   rm -rf "$TMP"
@@ -185,7 +187,23 @@ if ! wait_ready "$P-db"; then
   fail "Primaer-DB wird nicht bereit"; docker logs "$P-db" 2>&1 | tail -20
   echo "TEST FAILED"; exit 1
 fi
-docker exec -u root "$P-db" install -d -o postgres -g postgres /backup/base /backup/wal /backup/keycloak
+# Bestand mit offenen Rechten (INFRA-2): Ordner 0755, ein Dump 0644 und eine
+# Datei, die root gehoert. Lauf 1 muss ihn nachziehen.
+docker exec -u root "$P-db" sh -c 'install -d -m 0755 -o postgres -g postgres /backup /backup/base /backup/wal /backup/keycloak \
+  && umask 022 && : > /backup/keycloak/20200101T000000Z.dump && chown postgres:postgres /backup/keycloak/20200101T000000Z.dump \
+  && : > /backup/keycloak/von-root'
+
+# rechte_ok CONTAINER TEXT: alles unter /backup 0700/0600 und im Besitz von postgres?
+rechte_ok() {
+  local offen
+  if ! offen=$(docker exec "$1" sh -c 'find /backup \( ! -user postgres -o -type d ! -perm 700 -o -type f ! -perm 600 \) -exec stat -c "%a %U %n" {} +'); then
+    fail "$2: Rechte nicht lesbar"
+  elif [ -n "$offen" ]; then
+    fail "$2:"; printf '%s\n' "$offen" | sed 's/^/        /'
+  else
+    pass "$2"
+  fi
+}
 
 pq() { docker exec "$P-db" psql -U voltpilot -d voltpilot -Atc "$1"; }
 
@@ -261,6 +279,8 @@ else
   fail "keycloak-Dump fehlt oder kein pg_dump-Custom-Format"
 fi
 
+rechte_ok "$P-db" "nach Lauf 1: Ordner 0700, Dateien 0600, Besitzer postgres (auch der Bestand)"
+
 # Ohne WAL-Archiv: das Basis-Backup allein muss reichen (Ad-hoc-Sicherung,
 # verlorenes Archiv). Das WAL dafuer liegt nur in pg_wal.tar.gz.
 docker run --rm -v "$P-backup:/von:ro" -v "$P-solo:/nach" --entrypoint sh "$IMG" \
@@ -269,6 +289,17 @@ if bash tools/backup/vp-db-restore.sh --backup "$P-solo" --dest-volume "$P-rest0
   pass "vp-db-restore.sh: Basis-Backup allein, ohne WAL-Archiv"
 else
   fail "vp-db-restore.sh ohne WAL-Archiv:"; sed 's/^/        /' "$TMP/restore-solo.out"
+fi
+
+# Eine Kopie, deren WAL-Archiv einem anderen Benutzer gehoert.
+docker run --rm -v "$P-solo:/s" --entrypoint sh "$IMG" \
+  -c ': > /s/wal/000000010000000000000001.gz && chmod 600 /s/wal/000000010000000000000001.gz'
+if bash tools/backup/vp-db-restore.sh --backup "$P-solo" --dest-volume "$P-rest-zu" --yes >"$TMP/restore-zu.out" 2>&1; then
+  fail "Restore mit unlesbarem WAL-Archiv haette verweigert werden muessen"
+elif grep -q 'kann die Sicherung nicht lesen' "$TMP/restore-zu.out"; then
+  pass "Restore mit unlesbarem WAL-Archiv wird verweigert"
+else
+  fail "Restore mit unlesbarem WAL-Archiv scheitert aus anderem Grund:"; sed 's/^/        /' "$TMP/restore-zu.out"
 fi
 
 # --- Nach dem Backup: Schreibvorgaenge, die NUR im WAL-Archiv leben ----------
@@ -460,6 +491,8 @@ if [ -n "$B1_MARKER" ] && docker exec "$P-verify" test -f "/backup/wal/$B1_MARKE
 else
   pass "WAL-Aufraeumen: alter Backup-Marker $B1_MARKER ist weg"
 fi
+
+rechte_ok "$P-verify" "nach Restore und Lauf 2: neue Backups und WAL ebenfalls 0700/0600"
 
 # --- Alterscheck -------------------------------------------------------------
 if bash tools/backup/vp-db-backup-check.sh --container "$P-verify" >"$TMP/check-ok.out" 2>&1; then

@@ -25,6 +25,8 @@
 # busybox-sh-kompatibel (Alpine-Image); keine Bashismen.
 # =============================================================================
 set -eu
+# Segmente und ein hier angelegtes Verzeichnis nur fuer den Postgres-Benutzer.
+umask 077
 
 src="$1"
 name="$2"
@@ -33,7 +35,7 @@ dest="$dir/$name.gz"
 tmp="$dir/.$name.part"
 
 # Verzeichnis defensiv anlegen (greift nur, wenn /backup selbst schreibbar ist;
-# die Erst-Einrichtung per `install -d -o 70 -g 70` steht in enabled.yml).
+# die Erst-Einrichtung per `install -d -m 0700 -o 70 -g 70` steht in enabled.yml).
 [ -d "$dir" ] || mkdir -p "$dir"
 
 if [ -f "$dest" ]; then

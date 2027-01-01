@@ -26,7 +26,9 @@
 # ⚠ VOR dem Aktivieren MUESSEN die Zielverzeichnisse existieren und dem
 # Container-Postgres (uid 70) gehoeren - sonst schlaegt archive_command fehl
 # und pg_wal waechst, bis die Platte voll ist:
-#   sudo install -d -o 70 -g 70 ${DB_BACKUP_DIR}/{base,wal,keycloak}
+#   sudo install -d -m 0700 -o 70 -g 70 ${DB_BACKUP_DIR} ${DB_BACKUP_DIR}/{base,wal,keycloak}
+# Ordner 0700, Dateien 0600: tools/backup/vp-db-backup.sh haelt das bei jedem
+# Lauf ein, auch fuer Vorhandenes.
 # Danach wird nur timescaledb einmal neu erstellt (kurzer DB-Neustart); den
 # Befehl nennt docs/backup-restore.md "Nur timescaledb neu erstellen", weil die
 # gueltige Compose-Datei je Maschine verschieden heisst. Der Alterscheck

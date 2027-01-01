@@ -74,6 +74,21 @@ Wächst die Datenbank oder das WAL, die Belegung neu messen: `du -sh /srv/backup
 
 Andere Werte: `vp-db-backup.sh --keep-daily N --keep-weekly M --weekly-dow D` (im Timer-Unit ergänzen).
 
+## Rechte der Sicherung
+
+Die Sicherung enthält alle Kundendaten und den Keycloak-Dump mit den Logins.
+Ordner haben 0700, Dateien 0600, Besitzer ist uid 70 (der Postgres-Benutzer im Container).
+`vp-db-backup.sh` und `archive-wal.sh` legen so an, und jeder Lauf von `vp-db-backup.sh` zieht vorhandene Ordner und Dateien nach.
+
+Auf der VM zeigt dieser Befehl (als root, nur lesend) alles, was davon abweicht; keine Ausgabe heißt, dass die Rechte stimmen:
+
+```bash
+find /srv/backup/voltpilot-db \( -type d ! -perm 700 -o -type f ! -perm 600 \) -exec stat -c '%a %u %n' {} +
+```
+
+War ein Dump unter `keycloak/` für andere lesbar, prüfen, wer außer root den Speicher lesen konnte: Konten auf dem Speicher-Server, auf dem Proxmox-Rechner und auf der VM, dazu jeder Rechner, dem `/etc/exports` die Freigabe gibt.
+Konnte das jemand, dem die Logins nicht zustehen, gelten die Passwort-Hashes und Client-Secrets aus dem Dump als bekannt: Client-Secrets in Keycloak neu erzeugen und bei den Diensten eintragen, die Realm-Schlüssel rotieren, alle Sitzungen beenden und die Benutzer neue Passwörter setzen lassen.
+
 ## Einrichtung auf der VM (einmalig)
 
 **Dienstnamen und Compose-Datei:** Auf der Prod-VM (192.168.178.128) laufen neben dem Compose-Projekt noch stillgelegte Alt-Container.
@@ -102,7 +117,7 @@ Auf dem Server mit dem Speicher (`<ORDNER>` = neuer, leerer Ordner auf einem Dat
 
 ```bash
 apt-get install -y nfs-kernel-server
-install -d -m 0755 <ORDNER>
+install -d -m 0700 <ORDNER>
 echo '<ORDNER> 192.168.178.17(rw,sync,no_subtree_check,no_root_squash)' >> /etc/exports
 exportfs -ra
 ```
@@ -178,7 +193,7 @@ Neue Stände kommen nur über das Archiv aus diesem Schritt.
 **3. Verzeichnisse anlegen** (uid 70 = der Postgres-Benutzer im Alpine-Container):
 
 ```bash
-install -d -o 70 -g 70 /srv/backup/voltpilot-db /srv/backup/voltpilot-db/base /srv/backup/voltpilot-db/wal /srv/backup/voltpilot-db/keycloak
+install -d -m 0700 -o 70 -g 70 /srv/backup/voltpilot-db /srv/backup/voltpilot-db/base /srv/backup/voltpilot-db/wal /srv/backup/voltpilot-db/keycloak
 findmnt -T /srv/backup/voltpilot-db
 ```
 
@@ -369,7 +384,7 @@ Ist der Stand der richtige, weiter wie Fall A ab Schritt 1 (mit denselben `--fro
 Voraussetzung: `DB_BACKUP_DIR` liegt auf einer Platte, die den VM-Verlust überlebt, oder wird zusätzlich außer Haus kopiert (siehe Grenzen).
 
 1. Neue VM nach `docs/deploy.md` "Erstes Deployment" aufsetzen (git clone, `.env` aus der Passwort-Ablage, MQTT-Zertifikate aus deren Sicherung), aber **noch nichts** starten (kein `up -d`).
-2. Backup-Platte/Kopie einhängen (z. B. wieder als `/srv/backup/voltpilot-db`).
+2. Backup-Platte/Kopie einhängen (z. B. wieder als `/srv/backup/voltpilot-db`). Gehört eine Kopie nicht uid 70, zuerst `chown -R 70:70 /srv/backup/voltpilot-db`; sonst verweigert `vp-db-restore.sh` den Lauf.
 3. `docker compose version` prüfen (mindestens 5.0.0, siehe Einrichtung). In derselben Shell `export COMPOSE_FILE=docker-compose.prod.yml` (eine neu aus dem Repo aufgesetzte VM hat die Produktionsdatei unter diesem Namen; sie gilt für alle weiteren Befehle, auch aus Fall A und dem nächsten Abschnitt), `docker compose up --no-start timescaledb`, dann Fall A ab Schritt 4.
 4. keycloak-db wiederherstellen (nächster Abschnitt), dann die Datendienste mit Namen starten, die auf der alten VM liefen (`up -d <Dienst> ...`; nie ohne Namen und nie `keycloak`, der läuft im Cluster).
 
