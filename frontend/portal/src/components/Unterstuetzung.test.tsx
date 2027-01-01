@@ -5,6 +5,7 @@ import { UnterstuetzungBanner } from './UnterstuetzungBanner';
 import { UnterstuetzungKarte } from './UnterstuetzungKarte';
 import { bannerTexte, hoechstesEnde, pruefeUnterstuetzung, unterstuetzungApi } from '../unterstuetzung';
 import { setSelbstauskunft, RechteStandort } from '../rollen';
+import { ApiError } from '../api';
 import { rechteSeed, STANDORT_IDS } from '../test/rollenFixtures';
 import { anfrageFixture, notfallFixture, unterstuetzungFixture } from '../test/unterstuetzungFixtures';
 vi.mock('../unterstuetzung', async original => ({ ...await original<typeof import('../unterstuetzung')>(), unterstuetzungApi: {
@@ -90,4 +91,16 @@ it('Wartende Einladung: kein Zugriff, erneut senden oder zurückziehen, nicht ve
   expect(unterstuetzungApi.erneutEinladen).toHaveBeenCalledWith(unterstuetzungFixture().id);
   fireEvent.click(within(screen.getByRole('heading', { name: 'thomas@elektro-brunner.example' }).closest('article')!).getByRole('button', { name: 'Zurückziehen' }));
   expect(screen.getByRole('dialog', { name: 'Einladung zurückziehen?' })).toHaveTextContent('bekommt keinen Zugriff');
+});
+// VOE-490: eine Absage des Servers steht am Ende des langen Formulars, außerhalb des sichtbaren Dialogteils.
+it('Einladung abgelehnt: der Satz wird in den sichtbaren Bereich geholt', async () => {
+  const geholt: Element[] = []; Element.prototype.scrollIntoView = function () { geholt.push(this); };
+  vi.mocked(unterstuetzungApi.gewaehren).mockRejectedValue(new ApiError(502, 'abgelehnt', { code: 'einladung_nicht_gesendet', message: 'Die Einladung konnte nicht verschickt werden.' }));
+  const me = rechteSeed().me; vi.mocked(unterstuetzungApi.standorte).mockResolvedValue([me.standorte[0]]);
+  render(<UnterstuetzungDialog onClose={() => {}} onSaved={() => {}} />);
+  fireEvent.change(screen.getByLabelText('E-Mail-Adresse des Installateurs'), { target: { value: 'thomas@elektro-brunner.example' } });
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Unterstützung gewähren', exact: true })).toBeEnabled());
+  fireEvent.click(screen.getByRole('button', { name: 'Unterstützung gewähren', exact: true }));
+  const satz = await screen.findByRole('alert');
+  await waitFor(() => expect(geholt).toContain(satz));
 });

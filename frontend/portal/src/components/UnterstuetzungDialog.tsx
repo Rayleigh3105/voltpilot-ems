@@ -33,6 +33,7 @@ export function UnterstuetzungDialog({ onClose, onSaved, anfrage, verlaengern }:
   const form = useRef<HTMLFormElement>(null);
   const orteRef = useRef<HTMLDivElement>(null);
   const datumRef = useRef<HTMLDivElement>(null);
+  const meldungRef = useRef<HTMLParagraphElement>(null);
   const trigger = useRef(document.activeElement as HTMLElement | null);
   useEffect(() => {
     let aktiv = true; setOrteLaden(true);
@@ -42,6 +43,9 @@ export function UnterstuetzungDialog({ onClose, onSaved, anfrage, verlaengern }:
     }).catch(() => { if (aktiv) { setOrteLaden(false); setFehler('Die Standorte konnten nicht geladen werden. Schließen Sie den Dialog und versuchen Sie es erneut.'); } });
     return () => { aktiv = false; };
   }, [rechte.selbst?.kundenbereich?.id]);
+  // Die Absage des Servers steht am Ende des Formulars; ohne das wirkt der Klick wie folgenlos. An `busy`, nicht
+  // an `fehler`: eine Pflichtfeld-Meldung soll beim fokussierten Feld bleiben.
+  useEffect(() => { if (!busy) meldungRef.current?.scrollIntoView?.({ block: 'nearest' }); }, [busy]);
   const schliessen = () => { if (!busy) { onClose(); requestAnimationFrame(() => trigger.current?.focus()); } };
   const titel = verlaengern ? 'Unterstützung verlängern' : anfrage ? 'Anfrage bestätigen oder ändern' : 'Unterstützung gewähren';
   async function speichern() {
@@ -79,7 +83,7 @@ export function UnterstuetzungDialog({ onClose, onSaved, anfrage, verlaengern }:
         {!verlaengern && <Input label="Grund (optional)" value={grund} onChange={e => setGrund(e.target.value)} />}
         <UnterstuetzungFolgen />
       </>}
-      {fehler && <p role="alert">{fehler}</p>}
+      {fehler && <p ref={meldungRef} role="alert">{fehler}</p>}
     </form>}
   </Modal>;
 }
