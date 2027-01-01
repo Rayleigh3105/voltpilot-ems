@@ -98,31 +98,37 @@ func volleAuswahl() []erzeugerbild.Auswahl {
 var t0 = time.Date(2027, 1, 1, 12, 0, 0, 0, time.UTC)
 
 func TestZwanzigWindraederBleibenUnter120WertenJeMinute(t *testing.T) {
-	var l Laufzeit
-	st := l.Plane(Konfig{Revision: 1, CatalogVersion: "x", Auswahl: volleAuswahl()}, bindung())
-	if len(st.Rejected) != 0 || len(st.Accepted) != len(Felder) {
-		t.Fatalf("Vollausbau abgelehnt: %+v", st.Rejected)
-	}
-	s := neueSteuerung(t, "W2")
-	geliefert := map[string]bool{}
-	for i := 0; i < 60; i++ {
-		for _, st := range stapel(&l, s, t0.Add(time.Duration(i)*time.Minute)) {
-			if len(st.Samples) >= 120 {
-				t.Fatalf("Minute %d: %d Werte, erlaubt unter 120", i, len(st.Samples))
+	// The box reads on a one-second ticker, so two reads are never exactly a
+	// minute apart: the order must hold for a late clock as for an exact one.
+	for _, abstand := range []time.Duration{time.Minute, time.Minute + 3*time.Millisecond, time.Minute + time.Second} {
+		t.Run(abstand.String(), func(t *testing.T) {
+			var l Laufzeit
+			st := l.Plane(Konfig{Revision: 1, CatalogVersion: "x", Auswahl: volleAuswahl()}, bindung())
+			if len(st.Rejected) != 0 || len(st.Accepted) != len(Felder) {
+				t.Fatalf("Vollausbau abgelehnt: %+v", st.Rejected)
 			}
-			// All five-minute values start together, so the first round of them
-			// does not fit; after that the writer must not get a data gap.
-			if i > 6 && st.Gap {
-				t.Errorf("Minute %d: Datenlücke, %d Werte verdrängt", i, st.DroppedSamples)
+			s := neueSteuerung(t, "W2")
+			geliefert := map[string]bool{}
+			for i := 0; i < 60; i++ {
+				for _, st := range stapel(&l, s, t0.Add(time.Duration(i)*abstand)) {
+					if len(st.Samples) >= 120 {
+						t.Fatalf("Lesung %d: %d Werte, erlaubt unter 120", i, len(st.Samples))
+					}
+					// All five-minute values start together, so the first round of them
+					// does not fit; after that the writer must not get a data gap.
+					if i > 6 && st.Gap {
+						t.Errorf("Lesung %d: Datenlücke, %d Werte verdrängt", i, st.DroppedSamples)
+					}
+					for _, p := range st.Samples {
+						geliefert[p.PointKey] = true
+					}
+				}
 			}
-			for _, p := range st.Samples {
-				geliefert[p.PointKey] = true
+			// 6 park points and 7 for each of 20 turbines, none starved.
+			if len(geliefert) != 6+7*20 {
+				t.Errorf("%d Punkte geliefert, erwartet 146", len(geliefert))
 			}
-		}
-	}
-	// 6 park points and 7 for each of 20 turbines, none starved.
-	if len(geliefert) != 6+7*20 {
-		t.Errorf("%d Punkte geliefert, erwartet 146", len(geliefert))
+		})
 	}
 }
 

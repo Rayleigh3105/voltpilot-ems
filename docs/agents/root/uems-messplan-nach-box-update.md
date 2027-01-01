@@ -11,7 +11,8 @@ Box-Update ihren Messplan.
 3. Der Planer verlangt exakte Gleichheit des Stands (`measurement-planner.js`, `buildPlan`) und lehnt
    alles mit `unsupported_catalog` ab. Der vorherige Plan lag nur im RAM: keine Messung.
 4. Die Ablehnung ist eine gültige Quittung derselben Revision. `edge_ack` besteht, nichts ist offen.
-   Der Revisions-Anstoß (PR 1128) greift nur bei einem geteilten Punkt.
+   Der Revisions-Anstoß (PR 1128) greift nur bei einem Wechsel eines Fähigkeitsworts: beim geteilten
+   Punkt oder bei [`wind_bild`](wind-bild-box.md), nicht bei einem neuen Katalogstand.
 
 ## Regel (MessplanNachBoxUpdateApiTest)
 

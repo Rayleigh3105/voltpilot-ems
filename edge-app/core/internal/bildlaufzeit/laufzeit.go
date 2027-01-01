@@ -399,27 +399,24 @@ func (l *Laufzeit[Z, B]) Beende(r *Runde[Z], antworten []ZielAntwort) Ergebnis {
 				s := erzeugerbild.Sample{PointKey: w.Punkt, Raw: json.Number(strconv.FormatInt(*w.Roh, 10)),
 					Quality: qualitaet, EntityID: g.entityID}
 				s.Decoded = skaliert(*w.Roh, w.Skala)
-				// A value never sent has been due since before everything else.
-				var faellig time.Time
-				if !zuletzt.IsZero() {
-					faellig = zuletzt.Add(g.cadence)
-				}
-				kandidaten = append(kandidaten, kandidat{sample: s, ziel: ziel, key: key, faellig: faellig,
-					takt: g.cadence, roh: *w.Roh, geaendert: geaendert})
+				kandidaten = append(kandidaten, kandidat{sample: s, ziel: ziel, key: key,
+					verpasst: verpassteLesungen(zuletzt, g.cadence, r.jetzt),
+					takt:     g.cadence, roh: *w.Roh, geaendert: geaendert})
 			}
 		}
 	}
-	// A changed state goes first, then what is longest past its own cadence,
-	// the faster value on a tie: one the minute had no room for stays due and
-	// is ahead next time, and the five-minute values drift apart instead of
-	// falling due together for ever.
+	// A changed state goes first, then what has missed the most reads past its
+	// own cadence, the faster value on a tie: one the minute had no room for
+	// stays due and is ahead next time, and the five-minute values drift apart
+	// instead of falling due together for ever. Whole reads, not instants: the
+	// reads are never exactly a minute apart, so due times do not tie.
 	sort.SliceStable(kandidaten, func(i, j int) bool {
 		a, b := kandidaten[i], kandidaten[j]
 		if a.geaendert != b.geaendert {
 			return a.geaendert
 		}
-		if !a.faellig.Equal(b.faellig) {
-			return a.faellig.Before(b.faellig)
+		if a.verpasst != b.verpasst {
+			return a.verpasst > b.verpasst
 		}
 		return a.takt < b.takt
 	})
@@ -440,7 +437,7 @@ type kandidat struct {
 	sample    erzeugerbild.Sample
 	ziel      erzeugerbild.Ziel
 	key       string
-	faellig   time.Time
+	verpasst  int
 	takt      time.Duration
 	roh       int64
 	geaendert bool
@@ -455,6 +452,15 @@ func (g geplant) trifft(w Wert) bool {
 func (l *Laufzeit[Z, B]) faelligWert(key string, g geplant, jetzt time.Time) (zuletzt time.Time, faellig bool) {
 	t, da := l.letzte[key]
 	return t, !da || jetzt.Sub(t) >= g.cadence-cadenceToleranz
+}
+
+// verpassteLesungen counts the whole reads a value is past its cadence; a value
+// never sent (zero time) has been due since before everything else.
+func verpassteLesungen(zuletzt time.Time, cadence time.Duration, jetzt time.Time) int {
+	if zuletzt.IsZero() {
+		return math.MaxInt
+	}
+	return int((jetzt.Sub(zuletzt) - cadence + cadenceToleranz) / (LesetaktS * time.Second))
 }
 
 func (l *Laufzeit[Z, B]) vergissZiel(ziel string) {

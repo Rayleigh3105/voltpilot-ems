@@ -122,6 +122,8 @@ Geräteseite nicht stillsteht; ein stehender Wert sähe aus wie ein aktueller.
   nur mit geteiltem Punkt EIN `selection_requested` (Akteur `system:plan-je-komponente`) an der
   ersten aktiven Zeile, Revision + 1, keine Auswahlzeile geändert; der Reconciler liefert aus.
   Ein Fehler dort nimmt der Box nie ihre Fähigkeiten, der Anstoß ist dann verloren (kein Schaden).
+  Derselbe Anstoß läuft auch bei gewonnenem oder verlorenem `wind_bild`
+  (Akteur `system:plan-wind`, [Wind-Bild](wind-bild-box.md)).
 - Summen-Wächter (`GeteiltesRegister`): benennt, nie blockieren (Muster `KostenstelleDoppelzaehlung`) —
   die Cloud kann „dasselbe Gerät“ nicht von „zwei Geräte hinter demselben Katalogpunkt“ trennen.
   Bilanz: `abschnitte[].geteilte_register` (fehlt ohne Fund), je Rolle zwei Messstellen, deren

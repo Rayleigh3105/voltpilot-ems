@@ -7,4 +7,5 @@ Vertrag, Vektoren, Go-Leser (`edge-app/core/internal/windbild`, `layer1/bilder.g
 - Neustarts meldet nur das Erzeuger-Bild derselben Steuerung; das Wind-Bild meldet `frozen_source` und `stale`.
 - Unbekannt liefert kein Sample, nie 0.
 - Wind geht nur an eine Box mit dem Fähigkeitswort `wind_bild` (`MeasurementConfigPublisher`); die Docker-Box meldet es nicht.
+- Gewinnt oder verliert eine Box das Wort, legt `MessplanRevisionsAnstoss` für einen Plan mit Wind-Punkten oder Wind-Bild eine neue Revision an (`selection_requested`, Akteur `system:plan-wind`; mit geteiltem Punkt beim Formwechsel `system:plan-je-komponente`). Beleg: `MessplanRevisionsAnstossTest`, `WindPlanNeuTest`.
 - Beleg für beide Box-Arten: `layer1/windbild_test.go`.
