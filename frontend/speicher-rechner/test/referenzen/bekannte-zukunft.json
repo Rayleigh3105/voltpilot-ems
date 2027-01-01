@@ -1,0 +1,58 @@
+[
+ {
+  "fall": "haus",
+  "kwh": 7,
+  "tag": 7,
+  "loeserEur": 4.896,
+  "emsEur": 4.896
+ },
+ {
+  "fall": "haus",
+  "kwh": 7,
+  "tag": 98,
+  "loeserEur": 8.378,
+  "emsEur": 8.375
+ },
+ {
+  "fall": "haus",
+  "kwh": 7,
+  "tag": 189,
+  "loeserEur": 5.323,
+  "emsEur": 5.315
+ },
+ {
+  "fall": "haus",
+  "kwh": 7,
+  "tag": 280,
+  "loeserEur": 8.836,
+  "emsEur": 8.832
+ },
+ {
+  "fall": "betrieb",
+  "kwh": 40,
+  "tag": 7,
+  "loeserEur": 11.315,
+  "emsEur": 11.023
+ },
+ {
+  "fall": "betrieb",
+  "kwh": 40,
+  "tag": 98,
+  "loeserEur": 34.461,
+  "emsEur": 34.15
+ },
+ {
+  "fall": "betrieb",
+  "kwh": 40,
+  "tag": 189,
+  "loeserEur": 18.854,
+  "emsEur": 18.668
+ },
+ {
+  "fall": "betrieb",
+  "kwh": 40,
+  "tag": 280,
+  "loeserEur": 36.179,
+  "emsEur": 35.928
+ }
+]

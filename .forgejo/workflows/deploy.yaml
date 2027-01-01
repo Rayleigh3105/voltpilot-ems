@@ -72,6 +72,9 @@ jobs:
           - name: frontend
             type: frontend
             path: frontend/portal
+          - name: speicher-rechner
+            type: rechner
+            path: frontend/speicher-rechner
           # Versionierter Messpunktkatalog: komplett offline aus vendorten,
           # checksum-gepinnten Hersteller-Snapshots erzeugen und validieren.
           - name: measurement-point-catalog
@@ -168,7 +171,7 @@ jobs:
 
       # ---- Frontend (tsc type-check + Vite build) --------------------------
       - name: Set up Node
-        if: matrix.type == 'frontend'
+        if: matrix.type == 'frontend' || matrix.type == 'rechner'
         uses: actions/setup-node@v4
         with:
           node-version: "22"
@@ -221,6 +224,16 @@ jobs:
         if: matrix.type == 'frontend'
         working-directory: ${{ matrix.path }}
         run: npm run test:layout
+
+      # ---- Speicher-Rechner ------------------------------------------------
+      - name: Speicher-Rechner (typecheck, tests, bundle)
+        if: matrix.type == 'rechner'
+        working-directory: ${{ matrix.path }}
+        run: |
+          npm ci
+          npm run typecheck
+          npm test
+          npm run build
 
       # ---- Repo-Werkzeuge (Shell) -----------------------------------------
       # PyYAML, weil test-gitops-bump-workflow.sh den echten `run:`-Text des

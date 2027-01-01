@@ -1,0 +1,61 @@
+{
+ "haus": [
+  {
+   "kwh": 5,
+   "vorteilEur": 302.68,
+   "spitzenAnteil": 0.0
+  },
+  {
+   "kwh": 6,
+   "vorteilEur": 337.08,
+   "spitzenAnteil": 0.0
+  },
+  {
+   "kwh": 7,
+   "vorteilEur": 365.37,
+   "spitzenAnteil": 0.0
+  },
+  {
+   "kwh": 8,
+   "vorteilEur": 386.49,
+   "spitzenAnteil": 0.0
+  },
+  {
+   "kwh": 9,
+   "vorteilEur": 402.25,
+   "spitzenAnteil": 0.0
+  },
+  {
+   "kwh": 10,
+   "vorteilEur": 414.69,
+   "spitzenAnteil": 0.0
+  }
+ ],
+ "betrieb": [
+  {
+   "kwh": 20,
+   "vorteilEur": 1688.39,
+   "spitzenAnteil": 0.5
+  },
+  {
+   "kwh": 30,
+   "vorteilEur": 2112.56,
+   "spitzenAnteil": 0.5
+  },
+  {
+   "kwh": 40,
+   "vorteilEur": 2500.45,
+   "spitzenAnteil": 0.5
+  },
+  {
+   "kwh": 50,
+   "vorteilEur": 2875.36,
+   "spitzenAnteil": 0.5
+  },
+  {
+   "kwh": 60,
+   "vorteilEur": 3238.67,
+   "spitzenAnteil": 0.5
+  }
+ ]
+}

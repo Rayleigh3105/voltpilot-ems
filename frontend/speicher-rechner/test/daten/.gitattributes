@@ -1,0 +1,2 @@
+# die Prüfung liest die Datei mit den Zeilenenden eines Windows-Exports
+*.csv -text
