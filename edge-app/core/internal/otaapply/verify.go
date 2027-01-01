@@ -108,7 +108,7 @@ func LoadTarget(dataDir string) (*otatarget.Envelope, error) {
 // der sich mitten in einer Orchestrierung selbst ersetzt, verliert genau den
 // Zustand, mit dem er den Vorgang zu Ende fahren muesste. Der Sidecar wird
 // deshalb selten und BEAUFSICHTIGT ueber den bestehenden Weg aktualisiert
-// (`update.sh` bzw. ein `docker compose up -d updater` von Hand). Das ist
+// (`update.sh` setzt seinen Digest-Pin und startet ihn neu). Das ist
 // ausgesprochen, nicht versteckt - und hier eine Sperre, nicht nur ein Satz.
 const UpdaterComponent = "updater"
 

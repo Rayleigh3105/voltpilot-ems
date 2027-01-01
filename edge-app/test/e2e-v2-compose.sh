@@ -241,8 +241,8 @@ HASH="$(cat "$WORK/artifact-hash.txt")"
 # on hosts whose buildx is too old for compose-delegated builds; the v2
 # overlay pins pull_policy:never so `up -d` uses exactly these local images.
 echo "--- build images (plain docker build)"
-docker build -t git.tecmaxx.de/mamotec/voltpilot-ems/edge-app-core:latest core >/dev/null
-docker build -t git.tecmaxx.de/mamotec/voltpilot-ems/edge-app-nodered:latest nodered >/dev/null
+docker build -t voltpilot.invalid/edge-app-core:local core >/dev/null
+docker build -t voltpilot.invalid/edge-app-nodered:local nodered >/dev/null
 docker build -t git.tecmaxx.de/mamotec/voltpilot-ems/edge-app-sim:latest ../edge/sim >/dev/null
 # Der Stand-in-Broker traegt seine Konfiguration seit 26.08.2026 EINGEBACKEN
 # (test/Dockerfile.broker) - ein Bind-Mount aus dem Workspace funktioniert auf

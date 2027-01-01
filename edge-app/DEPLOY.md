@@ -8,9 +8,14 @@ In einem eigenen Installationsverzeichnis auf der Box:
 
 ```bash
 curl -fsSLO https://git.tecmaxx.de/mamotec/voltpilot-ems/raw/branch/main/edge-app/install.sh
-chmod +x install.sh
-./install.sh
+curl -fsSLO https://git.tecmaxx.de/mamotec/voltpilot-ems/raw/branch/main/edge-app/update.sh
+chmod +x install.sh update.sh
+./install.sh --release ./release
 ```
+
+`./release` enthält `release.json` und `release.json.sig` der gewünschten Fassung, von ihrer Release-Seite im Repo heruntergeladen.
+Der Installer prüft die Signaturkette (dafür braucht die Box `python3` und OpenSSL ab 3.0) und trägt die drei Images nur per Digest ein.
+Ohne geprüftes Release schreibt er nichts.
 
 Das Skript erzeugt `docker-compose.yml` und `.env`, prüft Voraussetzungen und startet Core, Node-RED und Updater. Die tatsächlichen Cloud-Adressen kommen aus der Einrichtung; die Vorgabe ist `https://portal.voltpilot.de`.
 

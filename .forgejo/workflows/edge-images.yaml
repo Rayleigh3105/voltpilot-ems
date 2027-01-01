@@ -95,7 +95,7 @@ on:
       # ⚠ LOAD-BEARING (Plan Edge Light Stufe 2, A4): `edge-*` passt auch auf
       # die eigene Release-Linie `edge-light-JJJJ.MM.N` (Entscheid E7). Ein
       # solcher Tag startete sonst DIESEN Docker-Lauf, und der schiebt schon im
-      # Bau-Schritt `:latest` - vor jedem Manifest. Die Verneinung muss NACH
+      # Bau-Schritt Box-Images - vor jedem Manifest. Die Verneinung muss NACH
       # dem Muster stehen (die letzte passende Regel gewinnt). Der Job `test`
       # prueft dasselbe noch einmal, falls ein Runner die Verneinung nicht
       # auswertet.
@@ -331,8 +331,7 @@ jobs:
       - name: Edge compose system rig
         run: bash edge-app/test/e2e-compose.sh
 
-  # Build + push each edge-app image in parallel. Tags: :latest and
-  # :${{ github.sha }}, mirroring the deploy.yaml build-push pattern.
+  # Build + push each edge-app image in parallel. Tag: :${{ github.sha }} only.
   build:
     name: Build & Push ${{ matrix.component }}
     needs: test
@@ -404,12 +403,14 @@ jobs:
             VERSION=${{ steps.version.outputs.version }}
           cache-from: type=registry,ref=git.tecmaxx.de/mamotec/voltpilot-ems/${{ matrix.component }}:buildcache
           cache-to: type=registry,ref=git.tecmaxx.de/mamotec/voltpilot-ems/${{ matrix.component }}:buildcache,mode=max
+          # Box-Images bekommen nie `:latest`: eine Box laedt nur per Digest aus
+          # dem signierten Manifest, und ein beweglicher Tag waere ein Weg an
+          # der Signatur vorbei.
           tags: |
-            git.tecmaxx.de/mamotec/voltpilot-ems/${{ matrix.component }}:latest
             git.tecmaxx.de/mamotec/voltpilot-ems/${{ matrix.component }}:${{ github.sha }}
 
   # Erzeugt das UNSIGNIERTE release.json fuer einen Tag-Lauf. Laeuft NUR bei
-  # einem Tag und nur, wenn beide Images wirklich gebaut wurden.
+  # einem Tag und nur, wenn alle Images wirklich gebaut wurden.
   #
   # Die Digests werden bewusst NICHT aus dem Build-Job durchgereicht, sondern
   # aus der REGISTRY zurueckgelesen: die Registry ist die Wahrheit darueber,
@@ -417,11 +418,11 @@ jobs:
   # Artefakt-Verdrahtung ueber eine Matrix hinweg. Gepinnt wird der Digest der
   # MANIFEST-LISTE (multi-arch), also genau das, was ein Geraet zieht.
   #
-  # ⚠ Der `edge-app-updater` steht mit ABSICHT NICHT im Manifest. Ein Release
-  # beschreibt, was der Sidecar ANWENDET - und er wendet sich nie selbst an
-  # (otaapply.UpdaterComponent laesst ihn aus der Artefakt-Liste heraus, laut
-  # protokolliert). Seine eigenen Aktualisierungen sind selten, beaufsichtigt
-  # und out-of-band: `docker compose up -d updater`.
+  # ⚠ Der `edge-app-updater` steht im Manifest, damit auch er nur mit
+  # signiertem Digest auf eine Box kommt (er haelt den Docker-Socket). Der
+  # Sidecar wendet sich trotzdem nie selbst an (otaapply.UpdaterComponent laesst
+  # ihn aus der Artefakt-Liste heraus): seinen Pin setzen nur install.sh und
+  # update.sh, beaufsichtigt.
   manifest:
     name: Release signieren + veroeffentlichen
     needs: build
@@ -478,6 +479,7 @@ jobs:
           {
             echo "core=$base/edge-app-core@$(resolve "$base/edge-app-core:${GITHUB_SHA}")"
             echo "nodered=$base/edge-app-nodered@$(resolve "$base/edge-app-nodered:${GITHUB_SHA}")"
+            echo "updater=$base/edge-app-updater@$(resolve "$base/edge-app-updater:${GITHUB_SHA}")"
           } >> "$GITHUB_OUTPUT"
 
       # Alles, was das Manifest braucht - an EINER Stelle, damit der signierte
@@ -596,6 +598,7 @@ jobs:
             --commit "${GITHUB_SHA::12}" \
             --artifact "core=${{ steps.digests.outputs.core }}" \
             --artifact "nodered=${{ steps.digests.outputs.nodered }}" \
+            --artifact "updater=${{ steps.digests.outputs.updater }}" \
             --min-from-seq "${MIN_FROM}" \
             --state-schema "${STATE_SCHEMA}" \
             --key-id "${SIGNING_KEY_ID}" \

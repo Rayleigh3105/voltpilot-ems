@@ -20,7 +20,7 @@
 // Orchestrierung selbst ersetzt, verliert genau den Zustand, mit dem er den
 // Vorgang zu Ende fahren muesste. Der Sidecar wird deshalb selten und
 // beaufsichtigt ueber den bestehenden Weg aktualisiert
-// (`update.sh` -> `docker compose up -d updater`). Aus der Absicht wird eine
+// (`update.sh` setzt seinen Digest-Pin und startet ihn neu). Aus der Absicht wird eine
 // Sperre in [otaapply.TargetRefs], die den eigenen Anteil eines Releases
 // auslaesst - siehe [otaapply.UpdaterComponent].
 package main

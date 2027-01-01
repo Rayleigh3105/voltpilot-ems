@@ -68,7 +68,25 @@ Vor jedem `up` entfernt der Updater einen Container, den ein abgebrochener Tausc
 
 Die Prüfung des neuen Stands wartet auf die nötigen Komponententausche und vergleicht die tatsächlichen Build-Stempel. Der Anti-Rollback-Boden darf die bereits bestätigte, unveränderte Zuweisung nicht erneut blockieren.
 
-Für einen gezielten manuellen Wiederherstellungsweg `update.sh --help` und die geprüfte lokale Zuweisung verwenden; das Skript bietet `--from-target`. Kein geratenes Image-Tag aus einer Zwischenablage übernehmen.
+Für einen gezielten manuellen Wiederherstellungsweg `update.sh --help` verwenden: ohne Option wendet es die lokal geprüfte Zuweisung an, `--release <verzeichnis>` ein signiertes Release, `--core-image`/`--nodered-image` nur Digest-Verweise.
+Image-Tags nimmt weder der Installer noch das Update an.
+
+## Woher die Images kommen
+
+Das signierte Manifest nennt Core, Node-RED und Updater je mit Digest.
+Der Updater wendet sich nie selbst an; seinen Digest setzen nur `install.sh` und `update.sh` auf der Box.
+CI vergibt für Box-Images kein `:latest`.
+
+## Bestehende Box auf Digests umstellen
+
+Eine Box, die noch `:latest` folgt, läuft unverändert weiter und behält ihren Updater, bis sie umgestellt ist.
+Auf der Box, vor Ort oder über ihren Fernzugang, im Installationsverzeichnis:
+
+1. Im Portal der Box ein Release zuweisen, das nach dieser Umstellung veröffentlicht wurde (nur ein solches nennt den Updater).
+2. `install.sh` und `update.sh` neu laden, immer beide zusammen ([Installer](../edge-app/DEPLOY.md#einrichten)); ein Repo-Klon holt sie mit `git pull --ff-only`.
+3. `./update.sh` ausführen.
+
+Ohne geprüfte Zuweisung ändert `update.sh` nichts.
 
 ## Weitere Informationen
 

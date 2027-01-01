@@ -15,7 +15,7 @@
 # repo-based `docker compose up -d`. If the repo compose's real-mode
 # image refs / env / volumes change, update generate_compose() below to match.
 #
-# Safe to re-run: it reconfigures / pulls the latest images / brings the stack
+# Safe to re-run: it reconfigures / pulls the pinned images / brings the stack
 # back up with `up -d`. It NEVER destroys the device's data volumes
 # (vp-edge-data / vp-nodered-data) or its established identity, and it never
 # silently clobbers a hand-edited docker-compose.yml.
@@ -31,16 +31,17 @@ set -euo pipefail
 readonly REGISTRY="git.tecmaxx.de"
 readonly PORTAL_URL="https://portal.voltpilot.de"
 
-# Registry image repositories for the generated compose (real mode only, no
-# build). Keep in lockstep with edge-app/docker-compose.yml's real-mode
-# services. The concrete VERSION is a runtime lever, not baked in here:
-# VP_EDGE_IMAGE_TAG pins both images to one tag (default 'latest' = today's
-# behaviour), VP_EDGE_CORE_IMAGE / VP_EDGE_NODERED_IMAGE override the full ref
-# (that is how a digest pin - the clean per-device rollback - is expressed).
-readonly CORE_REPO="git.tecmaxx.de/mamotec/voltpilot-ems/edge-app-core"
-readonly NODERED_REPO="git.tecmaxx.de/mamotec/voltpilot-ems/edge-app-nodered"
-readonly UPDATER_REPO="git.tecmaxx.de/mamotec/voltpilot-ems/edge-app-updater"
-readonly DEF_VP_EDGE_IMAGE_TAG="latest"
+# core, nodered und updater laufen nur per Digest-Verweis (VP_EDGE_*_IMAGE) aus
+# einem signierten Release (verify_release) - nie per Tag.
+#
+# Compose default of an unpinned box. `.invalid` never resolves (RFC 2606), so a
+# missing pin fails the pull instead of fetching whatever a registry tag holds;
+# a repo checkout still builds and tags these names locally.
+readonly UNPINNED_PREFIX="voltpilot.invalid/edge-app"
+# The baked trust anchor, identical to core/internal/otaverify/rootkeys.json
+# (test/install-selfcheck.sh compares both). Assigned unconditionally so that the
+# environment cannot replace it.
+OTA_ROOT_KEYS='{"root-2026-a":"2tVnqoOYrpcfVvaHl2MpVOP86xi+YqVVH+WvCiNC+K4="}'
 # Marker on the first line of a compose file WE generated, so a re-run can tell
 # our file apart from a hand-edited one and never clobbers a foreign file.
 readonly COMPOSE_MARKER="# @voltpilot-edge-install: generated docker-compose.yml (do not hand-edit; re-run install.sh --reconfigure)"
@@ -66,6 +67,8 @@ readonly DEV_HATCHES="VP_DEV_TENANT_ID VP_DEV_SITE_ID VP_DEV_DEVICE_ID VP_DEV_CL
 
 # Runtime flags.
 NON_INTERACTIVE=0
+RELEASE_DIR=""
+RELEASE_NAME=""; RELEASE_SEQ=""; RELEASE_CORE=""; RELEASE_NODERED=""; RELEASE_UPDATER=""
 FORCE_RECONFIGURE=0
 FORCE_COMPOSE=0
 SKIP_PULL=0
@@ -135,6 +138,11 @@ ${C_BOLD}Optionen:${C_RESET}
                        bisherigen Handpfad. Eine LAUFENDE Box holt sich nie von
                        selbst eines; dies ist eine ausdrückliche Handlung des
                        Betreibers an genau dieser Box.
+      --release <dir>  Verzeichnis mit release.json und release.json.sig eines
+                       Docker-Releases (Anhänge der Release-Seite). Bei der
+                       Erstinstallation Pflicht. Die Signaturkette wird vor
+                       jedem Schreiben geprüft; das Vertrauens-Set kommt aus dem
+                       Portal, sonst aus demselben Verzeichnis.
       --skip-pull      'docker compose pull' überspringen (nur 'up -d').
       --dry-run        Nur prüfen: Voraussetzungen + 'docker compose config'
                        gegen die erzeugte Compose-Datei (temporär). Kein Login,
@@ -146,12 +154,11 @@ ${C_BOLD}Umgebungsvariablen${C_RESET} (für --non-interactive; überschreiben di
   VP_BUFFER_HOURS VP_WEB_PORT VP_LAN_HOST VP_NODERED_PORT VP_BUS_PORT
   VP_NODERED_USER VP_NODERED_PASSWORD
 
-${C_BOLD}Image-Version${C_RESET} (Rollback-Hebel, optional; ungesetzt = 'latest' wie bisher):
-  VP_EDGE_IMAGE_TAG      beide Images auf EINEN Tag festnageln
-  VP_EDGE_CORE_IMAGE     vollständige Referenz für core (z. B. Digest-Pin)
-  VP_EDGE_NODERED_IMAGE  vollständige Referenz für nodered
-Bequemer gesetzt/gelöst per ./update.sh --tag <tag> / --core-image <ref> / --latest.
-Bestehende Werte in der .env bleiben auch bei --reconfigure erhalten.
+${C_BOLD}Image-Version${C_RESET}:
+  Images kommen ausschließlich per Digest aus einem signierten Release
+  (--release). Ohne geprüftes Release schreibt der Installer nichts; ein
+  erneuter Lauf behält die vorhandenen Digest-Pins der .env. Bestehende Boxen
+  stellt ./update.sh um und hält sie aktuell.
 
 Die Entwicklungs-Schalter VP_DEV_* werden vom Installer NIE gesetzt.
 EOF
@@ -169,6 +176,9 @@ parse_args() {
       --force-compose) FORCE_COMPOSE=1 ;;
       --print-compose) PRINT_COMPOSE=1 ;;
       --refresh-trust) REFRESH_TRUST=1 ;;
+      --release)
+        case "${2-}" in ""|-*) err "Option --release benötigt ein Verzeichnis."; exit 2 ;; esac
+        RELEASE_DIR="$2"; shift ;;
       --skip-pull) SKIP_PULL=1 ;;
       --dry-run) DRY_RUN=1 ;;
       *) err "Unbekannte Option: $1"; echo; usage; exit 2 ;;
@@ -355,6 +365,226 @@ check_registry_login() {
 }
 
 # =========================================================================
+# Signiertes Release: die EINZIGE Quelle für Image-Referenzen.
+# =========================================================================
+#
+# Vor dem ersten Start gibt es keinen Core, der prüfen könnte - deshalb prüft
+# das Skript dieselbe Kette selbst (core/internal/otaverify): gebackene Wurzel
+# -> Trust-Set -> release.json. test/install-selfcheck.sh hält beide Prüfer
+# gegen denselben Signierer (vp-ota).
+
+# verify_release <dir> <trust-set-dir>
+# Ausgabe: fünf Zeilen (release, release_seq, core, nodered, updater).
+verify_release() {
+  local dir="$1" trust="$2"
+  command -v python3 >/dev/null 2>&1 || { err "python3 fehlt - die Signatur kann nicht geprüft werden."; return 1; }
+  command -v openssl >/dev/null 2>&1 || { err "openssl fehlt - die Signatur kann nicht geprüft werden."; return 1; }
+  python3 -I - "$dir" "$trust" "$OTA_ROOT_KEYS" <<'PY_VERIFY'
+import base64, datetime, json, os, re, subprocess, sys, tempfile
+
+def fail(msg):
+    sys.stderr.write("    Release abgelehnt: %s\n" % msg)
+    sys.exit(1)
+
+def read(path):
+    try:
+        with open(path, "rb") as f:
+            return f.read()
+    except OSError:
+        fail("%s fehlt oder ist nicht lesbar." % path)
+
+def expired(value):
+    at = datetime.datetime.fromisoformat(value.replace("Z", "+00:00"))
+    return datetime.datetime.now(datetime.timezone.utc) > at
+
+def signed(directory, name, domain, context, keys, work):
+    doc = read(os.path.join(directory, name))
+    sig = json.loads(read(os.path.join(directory, name + ".sig")))
+    if sig.get("alg") != "ed25519" or sig.get("domain") != domain:
+        fail("%s.sig ist keine ed25519-Signatur für '%s'." % (name, domain))
+    public = keys.get(sig.get("key_id"))
+    if public is None:
+        fail("Schlüssel '%s' steht nicht im Vertrauens-Set." % sig.get("key_id"))
+    # SubjectPublicKeyInfo-Vorspann eines rohen Ed25519-Schlüssels (RFC 8410).
+    der = bytes.fromhex("302a300506032b6570032100") + base64.b64decode(public)
+    paths = {}
+    for label, data in (("key", der), ("msg", context + doc),
+                        ("sig", base64.b64decode(sig.get("signature", "")))):
+        paths[label] = os.path.join(work, label)
+        with open(paths[label], "wb") as f:
+            f.write(data)
+    run = subprocess.run(
+        ["openssl", "pkeyutl", "-verify", "-pubin", "-inkey", paths["key"], "-keyform", "DER",
+         "-rawin", "-in", paths["msg"], "-sigfile", paths["sig"]],
+        capture_output=True)
+    if run.returncode != 0:
+        fail("Signatur von %s ist ungültig (oder openssl ist älter als 3.0)." % name)
+    return json.loads(doc), sig["key_id"]
+
+def main(release_dir, trust_dir, roots):
+    with tempfile.TemporaryDirectory() as work:
+        trust, _ = signed(trust_dir, "trust-set.json", "trust-set",
+                          b"voltpilot-ota-trust-set-v1\n", json.loads(roots), work)
+        keys = {k["key_id"]: k["public_key"] for k in trust["keys"]
+                if k.get("alg") == "ed25519" and not (k.get("not_after") and expired(k["not_after"]))}
+        manifest, key_id = signed(release_dir, "release.json", "release",
+                                  b"voltpilot-ota-release-v1\n", keys, work)
+    if str(manifest.get("schema_version", "")).split(".")[0] != "1":
+        fail("unbekannte Manifest-Version.")
+    if manifest.get("signing_key_id") != key_id:
+        fail("Manifest und Signatur nennen verschiedene Schlüssel.")
+    if "compose" not in manifest.get("compat", {}).get("backends", []):
+        fail("das ist kein Release für die Docker-Box.")
+    if manifest.get("valid_until") and expired(manifest["valid_until"]):
+        fail("das Release ist seit %s abgelaufen." % manifest["valid_until"])
+    release = manifest.get("release", "")
+    if not re.fullmatch(r"edge-\d{4}\.\d{2}\.\d+", release):
+        fail("unerwarteter Release-Name.")
+    refs = []
+    for name in ("core", "nodered", "updater"):
+        found = [a for a in manifest.get("artifacts", []) if a.get("name") == name]
+        if len(found) != 1 or found[0].get("type") != "oci-image" or not re.fullmatch(
+                r"[A-Za-z0-9][A-Za-z0-9._:/-]*@sha256:[0-9a-f]{64}", found[0].get("ref", "")):
+            fail("%s nennt kein Image '%s' mit Digest." % (release, name))
+        refs.append(found[0]["ref"])
+    print("\n".join([release, str(int(manifest["release_seq"]))] + refs))
+
+try:
+    main(*sys.argv[1:])
+except (ValueError, KeyError, TypeError, AttributeError) as e:
+    fail("unlesbare Datei (%s)." % e)
+PY_VERIFY
+}
+
+# load_release <dir> <trust-set-dir>: prüft und setzt RELEASE_NAME, RELEASE_SEQ,
+# RELEASE_CORE, RELEASE_NODERED, RELEASE_UPDATER. Bei Ablehnung bleibt alles leer.
+load_release() {
+  local out
+  RELEASE_NAME=""; RELEASE_SEQ=""; RELEASE_CORE=""; RELEASE_NODERED=""; RELEASE_UPDATER=""
+  out="$(verify_release "$1" "$2")" || return 1
+  { read -r RELEASE_NAME; read -r RELEASE_SEQ; read -r RELEASE_CORE
+    read -r RELEASE_NODERED; read -r RELEASE_UPDATER; } <<<"$out"
+}
+
+# check_release_dir <dir>: das Vertrauens-Set kommt bevorzugt aus dem Portal (es
+# trägt einen Widerruf), sonst aus dem Release-Verzeichnis; beide gelten nur mit
+# gültiger Wurzel-Signatur.
+check_release_dir() {
+  local dir="$1" tmp rc=0
+  [ -d "$dir" ] || die "Kein Release-Verzeichnis: ${dir}"
+  tmp="$(mktemp -d)"
+  if command -v curl >/dev/null 2>&1 \
+     && VP_PORTAL_BASE_URL="${VP_PORTAL_BASE_URL:-$(env_get VP_PORTAL_BASE_URL "$ENV_FILE")}" fetch_trust_set "$tmp"; then
+    load_release "$dir" "$tmp" || rc=1
+  else
+    warn "Vertrauens-Set nicht aus dem Portal lesbar - es gilt das aus ${dir}."
+    load_release "$dir" "$dir" || rc=1
+  fi
+  rm -rf "$tmp"
+  [ "$rc" -eq 0 ] || die "Das Release ist nicht geprüft - es wurde nichts verändert."
+  ok "Release ${RELEASE_NAME} (Stand ${RELEASE_SEQ}) geprüft: Signatur und Vertrauens-Set gültig."
+}
+
+is_digest_ref() {
+  local re='^[A-Za-z0-9][A-Za-z0-9._:/-]*@sha256:[0-9a-f]{64}$'
+  [[ "$1" =~ $re ]]
+}
+
+# current_pin <KEY>: der Digest-Pin aus der .env, sonst leer (ein Tag ist keiner).
+current_pin() {
+  local value; value="$(env_get "$1" "$ENV_FILE")"
+  if is_digest_ref "$value"; then printf '%s' "$value"; fi
+}
+
+# Replace exactly ONE VP_EDGE_* image key in the .env, byte-preserving every
+# other line (secrets included - they are never read, matched or echoed).
+# An empty value REMOVES the key. Atomic (tmp + mv), mode 600.
+env_set_pin() {
+  local key="$1" value="${2-}" tmp
+  case "$key" in
+    VP_EDGE_CORE_IMAGE|VP_EDGE_NODERED_IMAGE|VP_EDGE_UPDATER_IMAGE)
+      [ -z "$value" ] || is_digest_ref "$value" \
+        || die "interner Fehler: ${key} nimmt nur einen Digest-Verweis." ;;
+    # Früherer Tag-Hebel: nur noch entfernbar.
+    VP_EDGE_IMAGE_TAG) [ -z "$value" ] || die "interner Fehler: Tags werden nicht mehr geschrieben." ;;
+    *) die "interner Fehler: env_set_pin akzeptiert nur VP_EDGE_*-Image-Schlüssel (bekam '${key}')." ;;
+  esac
+  tmp="$(mktemp "${TARGET_DIR}/.env.XXXXXX")"
+  chmod 600 "$tmp"
+  if [ -f "$ENV_FILE" ]; then
+    # awk (not grep -v) so an .env that consists only of this key is not
+    # mistaken for an error, and so the exit status is always 0.
+    if ! awk -v pat="^[[:space:]]*${key}=" '$0 ~ pat { next } { print }' "$ENV_FILE" > "$tmp"; then
+      rm -f "$tmp"
+      die "Die .env konnte nicht gelesen werden - es wurde nichts verändert."
+    fi
+  else
+    printf '%s\n' "# VoltPilot Edge-App - nur Image-Pins." > "$tmp"
+  fi
+  if [ -n "$value" ]; then
+    printf '%s=%s\n' "$key" "$value" >> "$tmp"
+  fi
+  mv "$tmp" "$ENV_FILE"
+  chmod 600 "$ENV_FILE"
+}
+
+# pin_images <core> <nodered> <updater>: Pins in die .env und in die Umgebung
+# dieses Laufs (eine Shell-Variable würde die .env sonst überstimmen).
+pin_images() {
+  env_set_pin VP_EDGE_CORE_IMAGE "$1"
+  env_set_pin VP_EDGE_NODERED_IMAGE "$2"
+  env_set_pin VP_EDGE_UPDATER_IMAGE "$3"
+  env_set_pin VP_EDGE_IMAGE_TAG ""
+  export VP_EDGE_CORE_IMAGE="$1" VP_EDGE_NODERED_IMAGE="$2" VP_EDGE_UPDATER_IMAGE="$3"
+}
+
+# assert_pins_used <compose-wrapper>: eine handbearbeitete Compose-Datei kann die
+# .env-Pins übergehen - dann darf nichts gezogen oder gestartet werden.
+assert_pins_used() {
+  local images ref
+  images="$("$1" config --images 2>/dev/null || true)"
+  for ref in "$VP_EDGE_CORE_IMAGE" "$VP_EDGE_NODERED_IMAGE" "$VP_EDGE_UPDATER_IMAGE"; do
+    # Kein Rohr: unter pipefail bräche ein früher Treffer von grep -q es ab.
+    grep -qxF "$ref" <<<"$images" && continue
+    err "Die docker-compose.yml verwendet den Digest-Pin nicht: ${ref}"
+    info "Vorlage übernehmen: dasselbe Skript mit --force-compose erneut ausführen."
+    die "Es wurde nichts gezogen und nichts gestartet."
+  done
+}
+
+# Vor jedem Schreiben: woher kommen die drei Images dieses Laufs?
+resolve_install_pins() {
+  step "2b/8 Geprüftes Release bestimmen"
+  if [ -n "$RELEASE_DIR" ]; then
+    check_release_dir "$RELEASE_DIR"
+    return
+  fi
+  RELEASE_CORE="$(current_pin VP_EDGE_CORE_IMAGE)"
+  RELEASE_NODERED="$(current_pin VP_EDGE_NODERED_IMAGE)"
+  RELEASE_UPDATER="$(current_pin VP_EDGE_UPDATER_IMAGE)"
+  if [ -n "$RELEASE_CORE" ] && [ -n "$RELEASE_NODERED" ] && [ -n "$RELEASE_UPDATER" ]; then
+    ok "Die Digest-Pins der .env bleiben (neue Fassung: --release oder ./update.sh)."
+    return
+  fi
+  RELEASE_CORE=""; RELEASE_NODERED=""; RELEASE_UPDATER=""
+  if [ "$DRY_RUN" -eq 1 ]; then
+    warn "Dry-Run ohne --release: ein echter Lauf würde hier abbrechen."
+    return
+  fi
+  err "Ohne geprüftes Release wird nichts installiert."
+  info "Von der Release-Seite release.json und release.json.sig der gewünschten"
+  info "Fassung in ein Verzeichnis laden, dann: ${C_CYAN}./install.sh --release <verzeichnis>${C_RESET}"
+  info "Eine schon laufende Box stellt ${C_CYAN}./update.sh${C_RESET} um."
+  die "Kein Release angegeben - es wurde nichts verändert."
+}
+
+apply_install_pins() {
+  [ "$DRY_RUN" -eq 0 ] || return 0
+  pin_images "$RELEASE_CORE" "$RELEASE_NODERED" "$RELEASE_UPDATER"
+  ok "Images per Digest in der .env festgehalten."
+}
+
+# =========================================================================
 # STEP 3 - Generate docker-compose.yml (images only, REAL mode).
 # =========================================================================
 
@@ -378,20 +608,17 @@ ${COMPOSE_MARKER}
 #
 # Die Datenvolumes (vp-edge-data / vp-nodered-data) bleiben dabei unberührt.
 #
-# Image-Version (Rollback-Hebel, alles optional - ungesetzt = :latest wie
-# bisher). In der .env setzen oder per ./update.sh:
-#   VP_EDGE_IMAGE_TAG      beide Images auf EINEN Tag festnageln (z. B. ein
-#                          Commit-SHA)             -> ./update.sh --tag <tag>
-#   VP_EDGE_CORE_IMAGE     vollständige Referenz für core, z. B. ein
-#                          Digest-Pin repo@sha256:...
-#                                                  -> ./update.sh --core-image <ref>
-#   VP_EDGE_NODERED_IMAGE  dito für nodered        -> ./update.sh --nodered-image <ref>
+# Image-Version: jedes Image ist per Digest festgenagelt (repo@sha256:...). Die
+# drei Schlüssel VP_EDGE_CORE_IMAGE / VP_EDGE_NODERED_IMAGE /
+# VP_EDGE_UPDATER_IMAGE in der .env schreiben nur install.sh und update.sh aus
+# einem signierten Release (und der Aktualisierer für core + nodered). Ohne sie
+# startet nichts.
 
 name: voltpilot-edge
 
 services:
   core:
-    image: \${VP_EDGE_CORE_IMAGE:-${CORE_REPO}:\${VP_EDGE_IMAGE_TAG:-latest}}
+    image: \${VP_EDGE_CORE_IMAGE:-${UNPINNED_PREFIX}-core:local}
     pull_policy: always
     restart: unless-stopped
     environment:
@@ -464,7 +691,7 @@ services:
       - "\${VP_OCPP_PORT:-8887}:8887"
 
   nodered:
-    image: \${VP_EDGE_NODERED_IMAGE:-${NODERED_REPO}:\${VP_EDGE_IMAGE_TAG:-latest}}
+    image: \${VP_EDGE_NODERED_IMAGE:-${UNPINNED_PREFIX}-nodered:local}
     pull_policy: always
     restart: unless-stopped
     depends_on:
@@ -491,7 +718,7 @@ services:
   # Er besitzt den Docker-Socket und hat deshalb BEWUSST kein Netz und keinen
   # Host-Port. Betreiber-Anleitung: docs/ota-autonomie.md
   updater:
-    image: \${VP_EDGE_UPDATER_IMAGE:-${UPDATER_REPO}:\${VP_EDGE_IMAGE_TAG:-latest}}
+    image: \${VP_EDGE_UPDATER_IMAGE:-${UNPINNED_PREFIX}-updater:local}
     pull_policy: always
     restart: unless-stopped
     network_mode: none
@@ -636,7 +863,6 @@ configure_env() {
   local IN_SMIN="${VP_SOC_MIN_PCT:-}" IN_SMAX="${VP_SOC_MAX_PCT:-}" IN_BUF="${VP_BUFFER_HOURS:-}"
   local IN_WEB="${VP_WEB_PORT:-}" IN_LAN="${VP_LAN_HOST:-}" IN_NRP="${VP_NODERED_PORT:-}" IN_BUS="${VP_BUS_PORT:-}"
   local IN_NRU="${VP_NODERED_USER:-}"
-  local IN_ITAG="${VP_EDGE_IMAGE_TAG:-}" IN_CIMG="${VP_EDGE_CORE_IMAGE:-}" IN_NIMG="${VP_EDGE_NODERED_IMAGE:-}"
 
   # seed VAR ENV_SNAPSHOT DEFAULT - resolves the effective value per mode.
   seed() {
@@ -662,12 +888,6 @@ configure_env() {
   seed VP_NODERED_PORT     "$IN_NRP"    "$DEF_VP_NODERED_PORT"
   seed VP_BUS_PORT         "$IN_BUS"    "$DEF_VP_BUS_PORT"
   seed VP_NODERED_USER     "$IN_NRU"    "$DEF_VP_NODERED_USER"
-  # Image-Pin: NIE abgefragt (Ops-Hebel, keine Kundeneinstellung), aber immer
-  # aus einer bestehenden .env übernommen - ein per update.sh gesetzter Pin
-  # darf durch --reconfigure nicht stillschweigend verloren gehen.
-  seed VP_EDGE_IMAGE_TAG     "$IN_ITAG" "$DEF_VP_EDGE_IMAGE_TAG"
-  seed VP_EDGE_CORE_IMAGE    "$IN_CIMG" ""
-  seed VP_EDGE_NODERED_IMAGE "$IN_NIMG" ""
   local existing_pw; existing_pw="$(env_get VP_NODERED_PASSWORD "$envfile")"
 
   if [ "$NON_INTERACTIVE" -eq 0 ]; then
@@ -756,13 +976,6 @@ configure_env() {
     echo "# Node-RED-Editor-Zugang (Service-Zugang; pro Installation gesetzt)."
     echo "VP_NODERED_USER=${VP_NODERED_USER}"
     echo "VP_NODERED_PASSWORD=${VP_NODERED_PASSWORD}"
-    echo
-    echo "# Image-Version (Rollback-Hebel). 'latest' = wie bisher; ein Tag oder"
-    echo "# ein Digest-Pin friert das Gerät auf einen geprüften Stand ein."
-    echo "# Setzen per: ./update.sh --tag <tag> | --core-image <ref> | --latest"
-    echo "VP_EDGE_IMAGE_TAG=${VP_EDGE_IMAGE_TAG}"
-    if [ -n "$VP_EDGE_CORE_IMAGE" ]; then echo "VP_EDGE_CORE_IMAGE=${VP_EDGE_CORE_IMAGE}"; fi
-    if [ -n "$VP_EDGE_NODERED_IMAGE" ]; then echo "VP_EDGE_NODERED_IMAGE=${VP_EDGE_NODERED_IMAGE}"; fi
     echo
     echo "# VP_DEV_* bleiben bewusst UNGESETZT (nur Entwicklung/E2E, nie auf echten Geräten)."
   } > "$tmp"
@@ -1318,9 +1531,12 @@ main() {
 
   check_prerequisites
   check_registry_login
+  resolve_install_pins
   generate_compose_step
   configure_env
+  apply_install_pins
   compose_validate
+  if [ "$DRY_RUN" -eq 0 ]; then assert_pins_used dc; fi
   pull_and_up
   install_trust_set
   install_registry_auth

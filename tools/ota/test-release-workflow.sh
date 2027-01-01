@@ -433,6 +433,59 @@ has "$TMP/wire.txt" 'ota_sign ' \
 has "$TMP/wire.txt" 'ota_publish ' "der Veroeffentlichungs-Schritt ruft ota_publish"
 
 echo
+echo "== Box-Images: nur der Commit-Tag, drei Digests im Manifest =="
+# Intent: eine Docker-Box laedt core, nodered und updater nur per Digest aus dem
+# signierten Manifest; CI vergibt fuer Box-Images kein :latest.
+python3 - "$WORKFLOW" "$TMP" <<'PY'
+import sys, yaml
+jobs = yaml.safe_load(open(sys.argv[1]))["jobs"]
+build = jobs["build"]
+components = sorted(m["component"] for m in build["strategy"]["matrix"]["include"])
+push = next(s for s in build["steps"] if s.get("uses", "").startswith("docker/build-push-action"))
+open(sys.argv[2] + "/box-components", "w").write(" ".join(components) + "\n")
+open(sys.argv[2] + "/box-tags", "w").write(push["with"]["tags"])
+steps = {s.get("name"): s.get("run") for s in jobs["manifest"]["steps"]}
+open(sys.argv[2] + "/digests.sh", "w").write(steps["Digests der gepushten Images auflesen"])
+open(sys.argv[2] + "/manifest.sh", "w").write(steps["Manifest erzeugen"])
+PY
+eq "gebaut werden die drei Box-Images" "edge-app-core edge-app-nodered edge-app-updater" "$(cat "$TMP/box-components")"
+# shellcheck disable=SC2016  # literaler Workflow-Ausdruck
+eq "der Bau vergibt nur den Commit-Tag" \
+	'git.tecmaxx.de/mamotec/voltpilot-ems/${{ matrix.component }}:${{ github.sha }}' "$(cat "$TMP/box-tags")"
+
+mkdir -p "$TMP/boxbin"
+# Der Digest haengt am Namen: eine vertauschte Zuordnung faellt damit auf.
+cat >"$TMP/boxbin/docker" <<'STUB'
+#!/usr/bin/env bash
+ref="${!#}"
+case "$ref" in *edge-app-core:*) n=1 ;; *edge-app-nodered:*) n=2 ;; *edge-app-updater:*) n=3 ;; *) exit 1 ;; esac
+printf 'sha256:'; printf "$n%.0s" $(seq 64); echo
+STUB
+cat >"$TMP/boxbin/go" <<'STUB'
+#!/usr/bin/env bash
+while [ $# -gt 0 ]; do [ "$1" != --artifact ] || echo "$2"; shift; done
+STUB
+chmod +x "$TMP/boxbin/docker" "$TMP/boxbin/go"
+: >"$TMP/digests.out"
+PATH="$TMP/boxbin:$PATH" GITHUB_SHA=0123456789abcdef GITHUB_OUTPUT="$TMP/digests.out" bash "$TMP/digests.sh"
+# Was der Runner aus den Step-Outputs einsetzt.
+python3 - "$TMP" <<'PY'
+import re, sys
+out = dict(l.split("=", 1) for l in open(sys.argv[1] + "/digests.out").read().split())
+body = open(sys.argv[1] + "/manifest.sh").read()
+body = re.sub(r"\$\{\{ steps\.digests\.outputs\.(\w+) \}\}", lambda m: out.get(m.group(1), ""), body)
+open(sys.argv[1] + "/manifest-run.sh", "w").write(body)
+PY
+got="$(PATH="$TMP/boxbin:$PATH" GITHUB_SHA=0123456789abcdef GITHUB_REF_NAME=edge-2026.08.1 GITHUB_WORKSPACE="$TMP" \
+	NOTES="" URGENT=false DOWNGRADE=false SEQ=1 MIN_FROM=0 STATE_SCHEMA=1 SIGNING_KEY_ID=rel-test \
+	bash "$TMP/manifest-run.sh")"
+base=git.tecmaxx.de/mamotec/voltpilot-ems
+want="$(for p in core:1 nodered:2 updater:3; do
+	printf '%s=%s/edge-app-%s@sha256:' "${p%:*}" "$base" "${p%:*}"; printf "${p#*:}%.0s" $(seq 64); echo
+done)"
+eq "das Manifest nennt core, nodered UND updater per Digest" "$want" "$got"
+
+echo
 echo "== der manuelle Weg: aus einem Klick wird ein Tag =="
 
 # Die Verdrahtung zuerst - sie ist der Teil, den man in keinem Selbsttest
@@ -458,7 +511,7 @@ assert tag.get("if") == "github.event_name == 'workflow_dispatch'", tag.get("if"
 # Edge Light ist eine EIGENE Release-Linie mit eigenem Lauf (Entscheid E7,
 # Plan Edge Light Stufe 2 A4). `edge-*` passt auch auf `edge-light-*`; ohne die
 # Verneinung startete ein solcher Tag diesen Docker-Lauf, der schon im Bau
-# `:latest` schiebt. Die Reihenfolge ist tragend: die LETZTE passende Regel
+# Box-Images schiebt. Die Reihenfolge ist tragend: die LETZTE passende Regel
 # gewinnt (GitHub-/Forgejo-Semantik), also muss die Verneinung danach stehen.
 tags = trig["push"]["tags"]
 assert tags == ["edge-*", "!edge-light-*", "!edge-industrie-*"], tags

@@ -8,8 +8,10 @@ Ausgelagert aus `edge-app/AGENTS.md` am 05.09.2026 (Abschnitt Nr. 49).
 GEWOEHNLICHER Dienst ohne Compose-Profil, also braucht es dafuer keine
 Sonderbehandlung mehr. `update.sh` bringt ihn aus demselben Grund auf einer
 BESTANDSBOX mit: `up -d --remove-orphans` startet ihn wie jeden anderen
-Dienst. **Das ist der EINE Handgriff je Bestandsbox** (`cd <deploy-dir> &&
-./update.sh`), danach nie wieder.
+Dienst. Danach aktualisieren sich Core und
+Node-RED von selbst; der Aktualisierer selbst wechselt nur mit einem erneuten
+`./update.sh` auf der Box (sein Digest steht im signierten Manifest, er wendet
+sich nie selbst an).
 
 Der frueher noetige GERAETE-Schalter (`ota/autonomy.json`,
 `VP_OTA_AUTONOMOUS`) und sein `:8484`-Knopf sind ERSATZLOS entfallen: es gibt

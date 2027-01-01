@@ -47,12 +47,12 @@ grep_none() { grep -qiF -- "$1" <<<"$COMPOSE" && fail "generated compose must NO
 
 grep_has '@voltpilot-edge-install'
 grep_has 'name: voltpilot-edge'
-# Image refs are version-LEVERED (default :latest = the pre-pin behaviour;
-# VP_EDGE_IMAGE_TAG pins a tag, VP_EDGE_*_IMAGE a full ref / digest).
+# Image refs come from the .env pins only; the default is a name no registry
+# serves (the behaviour is proven in 2a and 2d).
 # shellcheck disable=SC2016  # literal compose interpolation syntax, deliberately not expanded
-grep_has 'image: ${VP_EDGE_CORE_IMAGE:-git.tecmaxx.de/mamotec/voltpilot-ems/edge-app-core:${VP_EDGE_IMAGE_TAG:-latest}}'
+grep_has 'image: ${VP_EDGE_CORE_IMAGE:-voltpilot.invalid/edge-app-core:local}'
 # shellcheck disable=SC2016
-grep_has 'image: ${VP_EDGE_NODERED_IMAGE:-git.tecmaxx.de/mamotec/voltpilot-ems/edge-app-nodered:${VP_EDGE_IMAGE_TAG:-latest}}'
+grep_has 'image: ${VP_EDGE_NODERED_IMAGE:-voltpilot.invalid/edge-app-nodered:local}'
 grep_has 'pull_policy: always'
 grep_has 'vp-edge-data'
 grep_has 'vp-nodered-data'
@@ -74,7 +74,7 @@ if grep -qE '^[[:space:]]*profiles:' <<<"$COMPOSE"; then
   fail "generated compose must carry NO profile - the updater is a normal service"
 fi
 # shellcheck disable=SC2016
-grep_has 'image: ${VP_EDGE_UPDATER_IMAGE:-git.tecmaxx.de/mamotec/voltpilot-ems/edge-app-updater:${VP_EDGE_IMAGE_TAG:-latest}}'
+grep_has 'image: ${VP_EDGE_UPDATER_IMAGE:-voltpilot.invalid/edge-app-updater:local}'
 # The sidecar's two structural safety properties, pinned in the file itself:
 # it owns the docker socket, so it must have NO network of its own.
 grep_has '/var/run/docker.sock:/var/run/docker.sock'
@@ -173,32 +173,94 @@ if docker compose version >/dev/null 2>&1; then
     fail "the OTA sidecar drifted between the repo compose and the generated one"
   fi
 
-  # Image-version lever: unset = today's :latest (no behaviour change);
-  # VP_EDGE_IMAGE_TAG pins both, VP_EDGE_*_IMAGE overrides a full ref/digest.
+  # Without pins nothing resolves to a registry; a pin is taken verbatim.
   emptyd="$(mktemp -d)"
   images() { # images <env assignments...>
     printf '%s\n' "$COMPOSE" | env -i PATH="$PATH" HOME="${HOME:-/tmp}" "$@" \
       docker compose --project-directory "$emptyd" -f - config --images 2>/dev/null | sort
   }
   def="$(images)"
-  printf '%s\n' "$def" | grep -qx 'git.tecmaxx.de/mamotec/voltpilot-ems/edge-app-core:latest' \
-    || fail "default (no VP_EDGE_*) must resolve core to :latest, got: $def"
-  printf '%s\n' "$def" | grep -qx 'git.tecmaxx.de/mamotec/voltpilot-ems/edge-app-nodered:latest' \
-    || fail "default (no VP_EDGE_*) must resolve nodered to :latest, got: $def"
-  tagged="$(images VP_EDGE_IMAGE_TAG=deadbeef)"
-  printf '%s\n' "$tagged" | grep -qx 'git.tecmaxx.de/mamotec/voltpilot-ems/edge-app-core:deadbeef' \
-    || fail "VP_EDGE_IMAGE_TAG must pin the core image, got: $tagged"
-  printf '%s\n' "$tagged" | grep -qx 'git.tecmaxx.de/mamotec/voltpilot-ems/edge-app-nodered:deadbeef' \
-    || fail "VP_EDGE_IMAGE_TAG must pin the nodered image, got: $tagged"
+  [ "$def" = "$(printf 'voltpilot.invalid/edge-app-%s:local\n' core nodered updater)" ] \
+    || fail "an unpinned box must resolve to unservable local names only, got: $def"
+  # VP_EDGE_IMAGE_TAG is still in the .env of older boxes and must do nothing.
+  [ "$(images VP_EDGE_IMAGE_TAG=latest)" = "$def" ] || fail "a tag lever still reaches the images"
   pinned="$(images VP_EDGE_CORE_IMAGE=example.test/core@sha256:abc)"
   printf '%s\n' "$pinned" | grep -qx 'example.test/core@sha256:abc' \
-    || fail "VP_EDGE_CORE_IMAGE must override the full core ref, got: $pinned"
-  printf '%s\n' "$pinned" | grep -qx 'git.tecmaxx.de/mamotec/voltpilot-ems/edge-app-nodered:latest' \
-    || fail "a core-only pin must leave nodered on its default, got: $pinned"
+    || fail "VP_EDGE_CORE_IMAGE must be used verbatim, got: $pinned"
   rmdir "$emptyd" 2>/dev/null || true
-  pass "image lever: unset -> :latest; VP_EDGE_IMAGE_TAG pins both; VP_EDGE_CORE_IMAGE pins a digest"
+  pass "images: unpinned -> unservable local names; a tag lever does nothing; a digest pin is used"
 else
   note "docker compose (v2) unavailable - skipping config validity + equivalence check"
+fi
+
+# --- 2d. Nothing is written without a verified release. --------------------
+# Intent: install.sh puts only digest references from a signed release on a box,
+# and writes no tag reference when it has no verified release.
+python3 -I - <<'PY' || fail "the trust anchor in install.sh differs from core/internal/otaverify/rootkeys.json"
+import json, re, sys
+baked = json.loads(re.search(r"^OTA_ROOT_KEYS='(.*)'$", open("install.sh").read(), re.M).group(1))
+keys = json.load(open("core/internal/otaverify/rootkeys.json"))["keys"]
+sys.exit(0 if baked == {k["key_id"]: k["public_key"] for k in keys} else 1)
+PY
+pass "trust anchor == rootkeys.json"
+
+if command -v go >/dev/null 2>&1 && command -v openssl >/dev/null 2>&1 \
+   && docker compose version >/dev/null 2>&1; then
+  # shellcheck source=test/lib/box-stubs.sh
+  . test/lib/box-stubs.sh
+  rdir="$(mktemp -d)"
+  box_release "$rdir/good" || fail "could not sign the test release"
+  box_stubs "$rdir"
+
+  # install <name> <args...>: a fresh directory, the real script.
+  install_in() {
+    local name="$1"; shift
+    box_scripts "$rdir/$name" "$rdir/good"
+    (cd "$rdir/$name" && env PATH="$rdir/bin:$PATH" DOCKER_CONFIG="$rdir/docker-config" \
+       VP_NODERED_PASSWORD=selfcheck-passwort bash install.sh --non-interactive "$@") \
+       > "$rdir/$name.log" 2>&1
+  }
+  refused() { # refused <name> <why> <args...>
+    local name="$1" why="$2"; shift 2
+    : > "$rdir/docker.log"
+    install_in "$name" "$@" && fail "$why: install.sh must refuse"
+    [ ! -e "$rdir/$name/docker-compose.yml" ] && [ ! -e "$rdir/$name/.env" ] \
+      || fail "$why: install.sh wrote compose or .env"
+    grep -qE '(^| )(pull|up)( |$)' "$rdir/docker.log" && fail "$why: install.sh pulled or started"
+    return 0
+  }
+
+  refused norelease "no release"
+  cp -r "$rdir/good" "$rdir/tampered"
+  sed -i.bak "s/$(printf '1%.0s' $(seq 64))/$(printf '9%.0s' $(seq 64))/" "$rdir/tampered/release.json"
+  refused tamperedrun "altered manifest" --release "$rdir/tampered"
+  box_release "$rdir/foreign" || fail "could not sign the foreign release"
+  refused foreignrun "release signed under another root" --release "$rdir/foreign"
+  box_release "$rdir/noupdater" "core=$BOX_DIGEST_CORE" "nodered=$BOX_DIGEST_NODERED" \
+    || fail "could not sign the release without updater"
+  box_scripts "$rdir/noupdaterrun" "$rdir/noupdater"
+  (cd "$rdir/noupdaterrun" && env PATH="$rdir/bin:$PATH" DOCKER_CONFIG="$rdir/docker-config" \
+     VP_NODERED_PASSWORD=selfcheck-passwort bash install.sh --non-interactive --release "$rdir/noupdater") \
+     > "$rdir/noupdaterrun.log" 2>&1 && fail "a release without updater digest must be refused"
+  grep -q "kein Image 'updater'" "$rdir/noupdaterrun.log" || fail "the refusal must name the missing updater"
+  [ ! -e "$rdir/noupdaterrun/.env" ] || fail "release without updater: .env written"
+  pass "refused without writing: no release, altered manifest, foreign root, release without updater"
+
+  install_in signed --release "$rdir/good" || { cat "$rdir/signed.log" >&2; fail "a signed release must install"; }
+  got="$(cd "$rdir/signed" && docker compose config --images | sort)"
+  want="$(printf '%s\n' "$BOX_DIGEST_CORE" "$BOX_DIGEST_NODERED" "$BOX_DIGEST_UPDATER" | sort)"
+  [ "$got" = "$want" ] || fail "installed images are not the signed digests: $got"
+  grep -q '^VP_EDGE_IMAGE_TAG=' "$rdir/signed/.env" && fail "a tag lever was written"
+  # A re-run without --release keeps the pins.
+  (cd "$rdir/signed" && env PATH="$rdir/bin:$PATH" DOCKER_CONFIG="$rdir/docker-config" \
+     VP_NODERED_PASSWORD=selfcheck-passwort bash install.sh --non-interactive --reconfigure) \
+     > "$rdir/rerun.log" 2>&1 || { cat "$rdir/rerun.log" >&2; fail "re-run on a pinned box failed"; }
+  [ "$(cd "$rdir/signed" && docker compose config --images | sort)" = "$want" ] \
+    || fail "a re-run lost the digest pins"
+  pass "signed release -> all three images by digest, no tag; a re-run keeps them"
+  rm -rf "$rdir"
+else
+  note "go / openssl / docker compose unavailable - skipping the signed-release proof"
 fi
 
 # --- 2b. Trust-set provisioning: structure (docker-free). ------------------

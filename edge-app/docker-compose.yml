@@ -21,11 +21,11 @@
 # an unconfigured device generates a persistent reference and shows it in the
 # local web app.
 #
-# Image version (rollback lever, all optional - unset = today's :latest):
-#   VP_EDGE_IMAGE_TAG      pin BOTH images to one tag (e.g. a commit SHA)
-#   VP_EDGE_CORE_IMAGE     full ref override for core    (digest pin: repo@sha256:...)
-#   VP_EDGE_NODERED_IMAGE  full ref override for nodered (digest pin: repo@sha256:...)
-# Set them in the .env (or via `./update.sh --tag <tag>` / `--core-image <ref>`).
+# Image version: a device runs the three images from digest references only
+# (VP_EDGE_CORE_IMAGE / VP_EDGE_NODERED_IMAGE / VP_EDGE_UPDATER_IMAGE in .env),
+# written by ./install.sh and ./update.sh from a signed release. Unset, the
+# services resolve to a local name that no registry serves: a checkout builds it
+# with `docker compose up -d --build`, a device without pins pulls nothing.
 
 name: voltpilot-edge
 
@@ -33,7 +33,7 @@ services:
   core:
     build:
       context: ./core
-    image: ${VP_EDGE_CORE_IMAGE:-git.tecmaxx.de/mamotec/voltpilot-ems/edge-app-core:${VP_EDGE_IMAGE_TAG:-latest}}
+    image: ${VP_EDGE_CORE_IMAGE:-voltpilot.invalid/edge-app-core:local}
     pull_policy: always
     restart: unless-stopped
     environment:
@@ -119,7 +119,7 @@ services:
   nodered:
     build:
       context: ./nodered
-    image: ${VP_EDGE_NODERED_IMAGE:-git.tecmaxx.de/mamotec/voltpilot-ems/edge-app-nodered:${VP_EDGE_IMAGE_TAG:-latest}}
+    image: ${VP_EDGE_NODERED_IMAGE:-voltpilot.invalid/edge-app-nodered:local}
     pull_policy: always
     restart: unless-stopped
     depends_on:
@@ -151,7 +151,7 @@ services:
     build:
       context: ./core
       dockerfile: Dockerfile.updater
-    image: ${VP_EDGE_UPDATER_IMAGE:-git.tecmaxx.de/mamotec/voltpilot-ems/edge-app-updater:${VP_EDGE_IMAGE_TAG:-latest}}
+    image: ${VP_EDGE_UPDATER_IMAGE:-voltpilot.invalid/edge-app-updater:local}
     pull_policy: always
     restart: unless-stopped
     network_mode: none

@@ -82,19 +82,9 @@ fi
 if grep -qE '>+ *"?\$(ENV_FILE|envfile)' "$UPDATE"; then
   fail "update.sh must never redirect into the .env"
 fi
-# The ONLY .env write is env_set_pin's atomic replace: exactly one `mv` onto
-# $ENV_FILE, inside that function, and it accepts only the three VP_EDGE_*
-# image keys (guarded by its own case statement).
-# shellcheck disable=SC2016
-env_mv_count="$(grep -cE '^[[:space:]]*mv "\$tmp" "\$ENV_FILE"' "$UPDATE" || true)"
-[ "$env_mv_count" = "1" ] || fail "expected exactly one .env write site (env_set_pin), found ${env_mv_count}"
-grep -q 'VP_EDGE_IMAGE_TAG|VP_EDGE_CORE_IMAGE|VP_EDGE_NODERED_IMAGE) : ;;' "$UPDATE" \
-  || fail "env_set_pin must whitelist ONLY the VP_EDGE_* image keys"
-grep -q 'PIN_REQUESTED" -eq 1 \] || return 0' "$UPDATE" \
-  || fail "apply_image_pin must return immediately unless a pin flag was given"
 grep -q -- '--remove-orphans' "$UPDATE" || fail "update.sh must use 'up -d --remove-orphans'"
 grep -q 'ff-only' "$UPDATE" || fail "update.sh must use 'git pull --ff-only' for repo clones"
-pass "structural safety: no compose down / volume rm / VP_DEV_; single opt-in .env pin writer; --remove-orphans + ff-only present"
+pass "structural safety: no compose down / volume rm / VP_DEV_; no .env redirect; --remove-orphans + ff-only present"
 
 # --- 4. Behavioral checks (docker-free: --dry-run degrades without docker).
 tmp_root="$(mktemp -d)"
@@ -165,70 +155,60 @@ fi
 printf '%s\n' "$out" | grep -q "install.sh" || fail "missing-install.sh error must name install.sh"
 pass "missing install.sh -> clear, actionable failure"
 
-# --- 4g. Image pin (R3): documented, validated, opt-in, surgical. ---------
+# --- 4g. Manual rollback: documented, digest only, surgical. --------------
 HELP="$(bash "$UPDATE" --help)"
-for opt in --tag --core-image --nodered-image --latest; do
+for opt in --release --core-image --nodered-image; do
   printf '%s\n' "$HELP" | grep -q -- "$opt" || fail "--help must document ${opt}"
 done
-pass "--help documents --tag / --core-image / --nodered-image / --latest"
+pass "--help documents --release / --core-image / --nodered-image"
 
 # Bad values are refused BEFORE anything is touched (exit 2, no side effects).
 d="$tmp_root/pinargs"; mkdir -p "$d"; cp "$INSTALL" "$UPDATE" "$d/"
 bash "$INSTALL" --print-compose > "$d/docker-compose.yml"
 printf 'VP_NODERED_PASSWORD=geheim\n' > "$d/.env"; chmod 600 "$d/.env"
 e1="$(sha "$d/.env")"
-(cd "$d" && bash update.sh --tag 'bad tag' >/dev/null 2>&1) && fail "an invalid tag must be refused"
+refused_arg() {
+  local rc=0
+  (cd "$d" && bash update.sh "$@" >/dev/null 2>&1) || rc=$?
+  [ "$rc" -eq 2 ] || fail "update.sh $* must be refused as a bad argument (exit $rc)"
+}
+refused_arg --tag v1
+refused_arg --latest
 # shellcheck disable=SC2016
-(cd "$d" && bash update.sh --core-image 'foo$(id)' >/dev/null 2>&1) && fail "an invalid image ref must be refused"
-(cd "$d" && bash update.sh --tag >/dev/null 2>&1) && fail "--tag without a value must be refused"
-(cd "$d" && bash update.sh --latest --tag v1 >/dev/null 2>&1) && fail "--latest must exclude --tag"
-[ "$e1" = "$(sha "$d/.env")" ] || fail "a refused pin argument modified the .env"
-pass "invalid pin values refused (exit != 0), .env untouched"
-
-# A dry-run pin announces but writes nothing.
-out="$(cd "$d" && bash update.sh --dry-run --non-interactive --tag v9 2>&1)" || fail "dry-run pin must succeed"
-printf '%s\n' "$out" | grep -q "WÜRDE festgelegt" || fail "dry-run pin not announced"
-[ "$e1" = "$(sha "$d/.env")" ] || fail "dry-run pin wrote the .env"
-pass "--tag in --dry-run: announced, .env untouched"
+refused_arg --core-image 'foo$(id)'
+refused_arg --core-image 'reg.example/core:latest'
+refused_arg --nodered-image 'reg.example/nodered:v1'
+refused_arg --core-image
+[ "$e1" = "$(sha "$d/.env")" ] || fail "a refused argument modified the .env"
+pass "tags and invalid references are refused, .env untouched"
 
 # env_set_pin is surgical: only its own key changes, everything else survives
 # byte for byte (secrets included), mode stays 600.
 d="$tmp_root/pinwrite"; mkdir -p "$d"; cp "$INSTALL" "$UPDATE" "$d/"
 bash "$INSTALL" --print-compose > "$d/docker-compose.yml"
-printf '# kopf\nVP_WEB_PORT=8484\nVP_NODERED_PASSWORD=streng-geheim\n' > "$d/.env"; chmod 600 "$d/.env"
-(cd "$d" && bash -c '. ./update.sh
-  env_set_pin VP_EDGE_IMAGE_TAG "abc123"
-  env_set_pin VP_EDGE_CORE_IMAGE "reg.example/core@sha256:deadbeef"
-  env_set_pin VP_EDGE_IMAGE_TAG "def456"') || fail "env_set_pin failed"
-grep -qx '# kopf' "$d/.env" || fail "env_set_pin dropped a comment line"
-grep -qx 'VP_WEB_PORT=8484' "$d/.env" || fail "env_set_pin dropped an unrelated key"
-grep -qx 'VP_NODERED_PASSWORD=streng-geheim' "$d/.env" || fail "env_set_pin dropped the secret"
-grep -qx 'VP_EDGE_IMAGE_TAG=def456' "$d/.env" || fail "env_set_pin did not replace its own key"
-[ "$(grep -c '^VP_EDGE_IMAGE_TAG=' "$d/.env")" = "1" ] || fail "env_set_pin duplicated its key instead of replacing it"
-grep -qx 'VP_EDGE_CORE_IMAGE=reg.example/core@sha256:deadbeef' "$d/.env" || fail "digest pin not written"
+printf '# kopf\nVP_WEB_PORT=8484\nVP_NODERED_PASSWORD=streng-geheim\nVP_EDGE_IMAGE_TAG=latest\n' > "$d/.env"; chmod 600 "$d/.env"
+one="reg.example/core@sha256:$(printf '1%.0s' $(seq 64))"
+two="reg.example/core@sha256:$(printf '2%.0s' $(seq 64))"
+(cd "$d" && bash -c ". ./update.sh
+  env_set_pin VP_EDGE_CORE_IMAGE '$one'
+  env_set_pin VP_EDGE_CORE_IMAGE '$two'
+  env_set_pin VP_EDGE_IMAGE_TAG ''") || fail "env_set_pin failed"
+[ "$(cat "$d/.env")" = "$(printf '# kopf\nVP_WEB_PORT=8484\nVP_NODERED_PASSWORD=streng-geheim\nVP_EDGE_CORE_IMAGE=%s' "$two")" ] \
+  || fail "env_set_pin must replace only its own key and keep every other line"
 # shellcheck disable=SC2012  # fixed, known filename - ls is fine and portable here
 case "$(ls -l "$d/.env" | cut -c1-10)" in -rw-------) : ;; *) fail ".env lost its 600 permissions" ;; esac
-# Releasing removes the key again.
-(cd "$d" && bash -c '. ./update.sh; env_set_pin VP_EDGE_CORE_IMAGE ""') || fail "env_set_pin release failed"
-grep -q 'VP_EDGE_CORE_IMAGE' "$d/.env" && fail "released pin key still present"
-grep -qx 'VP_NODERED_PASSWORD=streng-geheim' "$d/.env" || fail "release dropped the secret"
-pass "env_set_pin: replaces only its key, keeps every other line + mode 600, release removes it"
+e1="$(sha "$d/.env")"
+for bad in "VP_EDGE_CORE_IMAGE reg.example/core:latest" "VP_EDGE_IMAGE_TAG latest" "VP_NODERED_PASSWORD x"; do
+  (cd "$d" && bash -c ". ./update.sh; env_set_pin $bad" >/dev/null 2>&1) && fail "env_set_pin accepted: $bad"
+done
+[ "$e1" = "$(sha "$d/.env")" ] || fail "a refused env_set_pin modified the .env"
+pass "env_set_pin: digest references only, its own key only, mode 600"
 
-# --- 4b. --from-target (OTA Stufe 2): the assignment comes from the DEVICE. ---
+# --- 4b. The assignment comes from the DEVICE and is the default. ----------
 #
-# The property under test is the safety one: the digests that end up in a pin
-# come from the box's own VERIFIED assignment, and a non-ok verdict applies
-# NOTHING. The whole path is exercised offline against a canned /api/ota/target
-# body - no docker, no core, no network.
-bash "$UPDATE" --help 2>&1 | grep -q -- '--from-target' \
-  || fail "--help does not document --from-target"
-if bash "$UPDATE" --from-target --tag abc >/dev/null 2>&1; then
-  fail "--from-target must exclude --tag (two sources for one question)"
-fi
-if bash "$UPDATE" --from-target --latest >/dev/null 2>&1; then
-  fail "--from-target must exclude --latest"
-fi
-
+# The digests that end up in a pin come from the box's own VERIFIED assignment,
+# and a non-ok verdict applies NOTHING. Offline against a canned
+# /api/ota/target body - no docker, no core, no network.
 d="$tmp_root/fromtarget"; mkdir -p "$d"; cp "$INSTALL" "$UPDATE" "$d/"
 ok_json='{"has_target":true,"verdict":"ok","release":"edge-2026.08.0","release_seq":12,"running":false,"images":{"core":"reg.example/edge-app-core@sha256:aaaa","nodered":"reg.example/edge-app-nodered@sha256:bbbb"}}'
 got="$(cd "$d" && bash -c ". ./update.sh; target_image_ref '$ok_json' core")"
@@ -250,14 +230,14 @@ echo '{"has_target":true,"verdict":"rejected","reason":"Kette gebrochen","releas
 STUB
 chmod +x "$d/bin/curl"
 out="$(cd "$d" && PATH="$d/bin:$PATH" bash -c '. ./update.sh
-  FROM_TARGET=1; ACTIVE_WEB_PORT=8484
-  resolve_target_pin
+  ACTIVE_WEB_PORT=8484
+  resolve_release
   echo "PIN=${PIN_CORE_IMAGE:-none}"' 2>&1 || true)"
 printf '%s\n' "$out" | grep -q 'nicht anwendbar' \
   || fail "a rejected assignment must be refused loudly: $out"
 printf '%s\n' "$out" | grep -q 'PIN=' \
   && fail "a rejected assignment must abort BEFORE anything is pinned"
-pass "--from-target: digests come from the device's verified assignment; a non-ok verdict applies nothing"
+pass "assignment: digests come from the device's verified target; a non-ok verdict applies nothing"
 
 # --- 4c. A MISSING trust-set: name the fix, download NOTHING. -------------
 #
@@ -279,8 +259,8 @@ echo '{"has_target":true,"verdict":"rejected","reason":"Das Vertrauens-Set oder 
 STUB
 chmod +x "$d/bin/curl"
 out="$(cd "$d" && PATH="$d/bin:$PATH" bash -c '. ./update.sh
-  FROM_TARGET=1; ACTIVE_WEB_PORT=8484
-  resolve_target_pin
+  ACTIVE_WEB_PORT=8484
+  resolve_release
   echo "PIN=${PIN_CORE_IMAGE:-none}"' 2>&1 || true)"
 printf '%s\n' "$out" | grep -q -- '--refresh-trust' \
   || fail "a missing trust-set must name the automated fix: $out"
@@ -295,6 +275,93 @@ fi
 grep -q '/api/v1/edge/trust-set' "$UPDATE" \
   && fail "update.sh must not know the trust-set route at all"
 pass "missing trust-set: fix named (automated + manual), nothing downloaded, nothing pinned"
+
+# --- 4d. A whole update, against stand-ins: assigned release or nothing. --
+# Intent: update.sh takes the assigned release by itself and writes only digest
+# references; a box without verified release stays exactly as it was.
+if docker compose version >/dev/null 2>&1; then
+  # shellcheck source=test/lib/box-stubs.sh
+  . test/lib/box-stubs.sh
+  old_box() { # old_box <dir>: installer compose and .env as they were on :latest
+    mkdir -p "$1"; cp "$INSTALL" "$UPDATE" "$1/"
+    { printf '%s\n' '# @voltpilot-edge-install: generated docker-compose.yml' 'name: voltpilot-edge' 'services:'
+      for svc in core nodered updater; do
+        printf '  %s:\n    image: ${VP_EDGE_%s_IMAGE:-reg.example/edge-app-%s:${VP_EDGE_IMAGE_TAG:-latest}}\n' \
+          "$svc" "${svc^^}" "$svc"
+      done; } > "$1/docker-compose.yml"
+    printf 'VP_NODERED_PASSWORD=geheim\nVP_LAN_HOST=192.168.0.2:8484\nVP_EDGE_IMAGE_TAG=latest\n' > "$1/.env"
+  }
+  run_update() { # run_update <dir> <args...>
+    local dir="$1"; shift
+    (cd "$dir" && env PATH="$tmp_root/bin:$PATH" DOCKER_CONFIG="$tmp_root/docker-config" \
+       bash update.sh --non-interactive "$@") > "$dir.log" 2>&1
+  }
+  box_stubs "$tmp_root"
+  target() { # target <images-json>
+    printf '{"has_target":true,"verdict":"ok","release":"edge-2026.12.1","release_seq":7,"images":%s}\n' "$1" \
+      > "$tmp_root/target.json"
+  }
+  untouched() { # untouched <why>
+    : > "$tmp_root/docker.log"
+    run_update "$d" && fail "$1: update.sh must stop"
+    [ "$before" = "$(sha "$d/docker-compose.yml") $(sha "$d/.env")" ] || fail "$1: compose or .env changed"
+    grep -qE '(^| )(pull|up)( |$)' "$tmp_root/docker.log" && fail "$1: something was pulled or started"
+    return 0
+  }
+
+  d="$tmp_root/unassigned"; old_box "$d"
+  before="$(sha "$d/docker-compose.yml") $(sha "$d/.env")"
+  rm -f "$tmp_root/target.json"
+  untouched "no assignment"
+  target "{\"core\":\"$BOX_DIGEST_CORE\",\"nodered\":\"$BOX_DIGEST_NODERED\"}"
+  untouched "assignment without updater digest on an unpinned box"
+  pass "a :latest box without verified assignment stays exactly as it was"
+
+  d="$tmp_root/assigned"; old_box "$d"
+  target "{\"core\":\"$BOX_DIGEST_CORE\",\"nodered\":\"$BOX_DIGEST_NODERED\",\"updater\":\"$BOX_DIGEST_UPDATER\"}"
+  run_update "$d" || { cat "$d.log" >&2; fail "update to the assigned release failed"; }
+  got="$(cd "$d" && docker compose config --images | sort)"
+  want="$(printf '%s\n' "$BOX_DIGEST_CORE" "$BOX_DIGEST_NODERED" "$BOX_DIGEST_UPDATER" | sort)"
+  [ "$got" = "$want" ] || fail "update did not pin the assigned digests: $got"
+  grep -q '^VP_EDGE_IMAGE_TAG=' "$d/.env" && fail "the old tag lever is still in the .env"
+  grep -qx 'VP_NODERED_PASSWORD=geheim' "$d/.env" || fail "update dropped the secret"
+  pass "plain ./update.sh takes the assigned release: three digest pins, no tag"
+
+  # Afterwards: no assignment keeps the pins, and an older release without an
+  # updater digest keeps the updater pin.
+  rm -f "$tmp_root/target.json"
+  run_update "$d" || { cat "$d.log" >&2; fail "a pinned box without assignment must still update"; }
+  [ "$(cd "$d" && docker compose config --images | sort)" = "$want" ] || fail "pins lost without assignment"
+  newer="${BOX_DIGEST_CORE%@*}@sha256:$(printf '4%.0s' $(seq 64))"
+  target "{\"core\":\"$newer\",\"nodered\":\"$BOX_DIGEST_NODERED\"}"
+  run_update "$d" || { cat "$d.log" >&2; fail "older release on a pinned box failed"; }
+  grep -qx "VP_EDGE_CORE_IMAGE=$newer" "$d/.env" || fail "a release without updater digest was not applied to core"
+  grep -qx "VP_EDGE_UPDATER_IMAGE=$BOX_DIGEST_UPDATER" "$d/.env" || fail "updater pin lost"
+  pass "pinned box: keeps its pins without assignment and the updater pin for older releases"
+
+  # A hand-edited compose that ignores the pins starts nothing.
+  d="$tmp_root/handmade"; old_box "$d"
+  printf 'services:\n  core:\n    image: reg.example/custom:1\n' > "$d/docker-compose.yml"
+  target "{\"core\":\"$BOX_DIGEST_CORE\",\"nodered\":\"$BOX_DIGEST_NODERED\",\"updater\":\"$BOX_DIGEST_UPDATER\"}"
+  : > "$tmp_root/docker.log"
+  run_update "$d" && fail "a compose that ignores the pins must stop the update"
+  grep -qE '(^| )(pull|up)( |$)' "$tmp_root/docker.log" && fail "hand-edited compose was started"
+  pass "a compose that ignores the digest pins -> nothing pulled or started"
+
+  # A signed release directory works without any assignment.
+  if command -v go >/dev/null 2>&1 && command -v openssl >/dev/null 2>&1; then
+    rm -f "$tmp_root/target.json"
+    box_release "$tmp_root/release" || fail "could not sign the test release"
+    d="$tmp_root/byrelease"; old_box "$d"; box_scripts "$d" "$tmp_root/release"
+    run_update "$d" --release "$tmp_root/release" || { cat "$d.log" >&2; fail "--release failed"; }
+    [ "$(cd "$d" && docker compose config --images | sort)" = "$want" ] || fail "--release did not pin the signed digests"
+    pass "--release: a signed release pins all three digests"
+  else
+    note "go / openssl unavailable - skipping the --release proof"
+  fi
+else
+  note "docker compose (v2) unavailable - skipping the whole-update proof"
+fi
 
 # --- 5. docker compose validity of the merged templates (docker-gated). ---
 if docker compose version >/dev/null 2>&1; then

@@ -15,7 +15,7 @@
 #          present/in use, refreshes docker-compose.hostnet.yml;
 #        - repo model: offers `git pull --ff-only` (never force/stash/reset);
 #        - a hand-edited compose is NEVER overwritten without --force-compose,
-#   4. pulls the current registry images and runs `up -d --remove-orphans`
+#   4. pulls the pinned images and runs `up -d --remove-orphans`
 #      (the Node-RED template auto-reseed applies flow updates on start - no
 #      volume wipe, ever),
 #   5. verifies via the core's local /health endpoint and prints PASS/FAIL
@@ -23,19 +23,16 @@
 #      prints the RESOLVED image digests so the operator can record them as
 #      the rollback target of the next update.
 #
-# Image version / rollback: by default the device tracks `:latest` exactly as
-# before. `--tag <tag>` pins BOTH images to one tag, `--core-image <ref>` /
-# `--nodered-image <ref>` pin a full ref (that is how a digest pin is
-# expressed), `--latest` releases the pin. A pin is persisted so it also
-# survives a later plain `docker compose up -d`.
+# Image version: core, nodered and updater run from digest references only,
+# taken from the release the portal assigned (verified by the device itself) or
+# from a signed release directory (`--release`). `--core-image` /
+# `--nodered-image` roll back to a digest. Without a verified release a box that
+# has no digest pins yet is left untouched.
 #
 # Hard safety rules: never `down -v`, never touches the data volumes
 # (vp-edge-data / vp-nodered-data) or the device identity, never sets the
-# VP_DEV_* dev hatches, never echoes secrets. The .env is NEVER rewritten -
-# with exactly ONE narrow, opt-in exception: `--tag`/`--core-image`/
-# `--nodered-image`/`--latest` replace the corresponding VP_EDGE_* image key
-# (and only that key) in place, byte-preserving every other line, mode 600.
-# Without one of those flags not a single byte of the .env is touched.
+# VP_DEV_* dev hatches, never echoes secrets. In the .env only the VP_EDGE_*
+# image keys are written, byte-preserving every other line, mode 600.
 #
 # Usage: ./update.sh [--help]   (run it in the deploy directory)
 #
@@ -67,6 +64,12 @@ readonly INSTALL_SH
 # shellcheck source=install.sh
 # shellcheck disable=SC1091
 . "$INSTALL_SH"
+# Ein älteres install.sh neben einem neuen update.sh kennt die Release-Prüfung
+# nicht - dann abbrechen, bevor irgendetwas geschrieben wird.
+if ! declare -F verify_release >/dev/null; then
+  echo "FEHLER: ${INSTALL_SH} ist älter als update.sh - beide zusammen neu laden." >&2
+  exit 1
+fi
 
 COMPOSE_FILE="${TARGET_DIR}/docker-compose.yml"
 ENV_FILE="${TARGET_DIR}/.env"
@@ -89,16 +92,14 @@ COMPOSE_ARGS=()
 VERIFY_RESULT="unbekannt"
 FINAL_PAIRING=""
 FINAL_CLOUD=""
-# Image pin request (empty = untouched; PIN_REQUESTED gates every .env write).
-PIN_REQUESTED=0
-PIN_TAG=""
+# Die Images dieses Laufs (leer = keine, etwa im Dry-Run ohne Zuweisung).
 PIN_CORE_IMAGE=""
 PIN_NODERED_IMAGE=""
-# --from-target (OTA Stufe 2): das vom Portal ZUGEWIESENE Release anwenden.
-FROM_TARGET=0
+PIN_UPDATER_IMAGE=""
+RELEASE_DIR=""
+# Release, das dieser Lauf anwendet und nach Erfolg ans Gerät meldet.
 TARGET_RELEASE=""
 TARGET_RELEASE_SEQ=""
-PIN_RELEASE=0
 
 # Abort wording for the updater (overrides install.sh's installer wording).
 die() { err "$*"; printf '\n%sUpdate abgebrochen.%s\n' "${C_RED}" "${C_RESET}" >&2; exit 1; }
@@ -107,11 +108,17 @@ usage() {
   cat <<EOF
 ${C_BOLD}VoltPilot Edge-App - sicheres Ein-Befehl-Update${C_RESET}
 
-Aktualisiert ein LAUFENDES Edge-Gerät im aktuellen Verzeichnis: bringt die
-docker-compose.yml (und ggf. docker-compose.hostnet.yml) auf den aktuellen
-Stand, zieht die neuesten Registry-Images und startet die Container neu
-('up -d --remove-orphans'). Die Node-RED-Flow-Vorlagen aktualisieren sich
-beim Start automatisch aus dem Image - KEIN Volume wird gelöscht.
+Aktualisiert ein LAUFENDES Edge-Gerät im aktuellen Verzeichnis auf das ihm im
+Portal ZUGEWIESENE Release: bringt die docker-compose.yml (und ggf.
+docker-compose.hostnet.yml) auf den aktuellen Stand, zieht core, nodered und
+updater per Digest und startet die Container neu ('up -d --remove-orphans').
+Die Node-RED-Flow-Vorlagen aktualisieren sich beim Start automatisch aus dem
+Image - KEIN Volume wird gelöscht.
+
+Die Digests kommen aus /api/ota/target - und ausschließlich dann, wenn das
+GERÄT die Signaturkette selbst geprüft hat (eingebackene Vertrauenswurzel).
+Ohne geprüfte Zuweisung bleiben vorhandene Digest-Pins stehen; eine Box ohne
+Pins (Stand ':latest') wird dann nicht angefasst.
 
 Unterstützt beide Deploy-Modelle:
   - vom Installer erzeugte docker-compose.yml (Marker in der ersten Zeile):
@@ -122,14 +129,13 @@ Unterstützt beide Deploy-Modelle:
 Sicherheitsregeln (fest verdrahtet): niemals 'down -v', die Datenvolumes
 (vp-edge-data / vp-nodered-data) und die Geräteidentität bleiben unberührt,
 die VP_DEV_*-Schalter werden nie gesetzt, eine handbearbeitete Compose-Datei
-wird nie ohne --force-compose überschrieben. Die .env wird NIE verändert -
-mit genau EINER Ausnahme: die Image-Pin-Optionen unten ersetzen exakt den
-zugehörigen VP_EDGE_*-Schlüssel (jede andere Zeile bleibt Byte für Byte
+wird nie ohne --force-compose überschrieben. In der .env werden nur die
+VP_EDGE_*-Image-Schlüssel geändert (jede andere Zeile bleibt Byte für Byte
 erhalten, Rechte 600, kein Geheimnis wird gelesen oder ausgegeben).
 
 ${C_BOLD}Aufruf:${C_RESET}
   ./update.sh [Optionen]        (im Deploy-Verzeichnis ausführen)
-  ./update.sh --tag <tag>       (auf eine bestimmte Version aktualisieren)
+  ./update.sh --release <dir>   (ein bestimmtes signiertes Release anwenden)
   ./update.sh --core-image <ref> --nodered-image <ref>   (Rollback per Digest)
 
 ${C_BOLD}Optionen:${C_RESET}
@@ -153,31 +159,14 @@ ${C_BOLD}Optionen:${C_RESET}
       --dry-run        Nur zeigen, was sich ändern würde: kein Schreiben,
                        kein Pull, kein Start. Funktioniert auch ohne Docker.
 
-${C_BOLD}Image-Version / Rollback${C_RESET} (ohne diese Optionen bleibt alles wie bisher:
-das Gerät folgt ':latest'):
-      --tag <tag>      BEIDE Images auf diesen Tag festnageln (z. B. den
-                       Commit-SHA eines geprüften Stands) und darauf
-                       aktualisieren. Wird in der .env als
-                       VP_EDGE_IMAGE_TAG hinterlegt, gilt also auch für ein
-                       späteres 'docker compose up -d'.
+${C_BOLD}Andere Fassung als die zugewiesene${C_RESET}:
+      --release <dir>  Verzeichnis mit release.json und release.json.sig. Die
+                       Signaturkette wird vor jedem Schreiben geprüft.
       --core-image <ref>
       --nodered-image <ref>
-                       Vollständige Image-Referenz festnageln - so wird ein
-                       DIGEST-Pin gesetzt, der saubere Rollback:
-                         --core-image git.tecmaxx.de/.../edge-app-core@sha256:<digest>
-                       (Digests der laufenden Stände zeigt jedes Update am
-                       Ende an; VP_EDGE_CORE_IMAGE / VP_EDGE_NODERED_IMAGE).
-      --latest         Alle Pins lösen: zurück auf ':latest' (Standard).
-
-${C_BOLD}Portal-Zuweisung anwenden${C_RESET} (OTA Stufe 2 - Verteilen):
-      --from-target    Genau das Release anwenden, das das Portal DIESEM Gerät
-                       zugewiesen hat. Die Artefakt-Digests kommen aus
-                       /api/ota/target - und ausschließlich dann, wenn das
-                       GERÄT die Signaturkette selbst geprüft hat (eingebackene
-                       Vertrauenswurzel). Ist die Kette nicht geprüft oder gibt
-                       es keine Zuweisung, bricht der Lauf ab, statt irgendetwas
-                       anzuwenden. Nach erfolgreicher Prüfung meldet das Gerät
-                       den angewandten Stand ans Portal zurück.
+                       Rollback auf einen zuvor angezeigten Stand. Nur
+                       Digest-Verweise (repo@sha256:...), nie ein Tag.
+      --from-target    Ohne Wirkung - die Zuweisung ist die Vorgabe.
 EOF
 }
 
@@ -186,29 +175,6 @@ EOF
 require_value() {
   case "${2-}" in
     ""|-*) err "Option ${1} benötigt einen Wert."; echo; usage; exit 2 ;;
-  esac
-}
-
-# Docker tag charset (docker's own rule). Rejects anything that could break an
-# .env line (space, quote, $, newline) by construction.
-valid_tag() {
-  case "$1" in
-    *[!A-Za-z0-9._-]*|"") return 1 ;;
-    [.-]*) return 1 ;;
-  esac
-  [ "${#1}" -le 128 ]
-}
-
-# Full image reference: registry/repo:tag or registry/repo@sha256:<digest>.
-# Deliberately a strict charset - no shell/env metacharacters can get through.
-valid_image_ref() {
-  case "$1" in
-    *[!A-Za-z0-9._:/@-]*|"") return 1 ;;
-    [!A-Za-z0-9]*) return 1 ;;
-  esac
-  case "$1" in
-    *:*|*@*) return 0 ;;
-    *) return 1 ;;   # an unversioned ref would silently mean :latest again
   esac
 }
 
@@ -223,33 +189,28 @@ parse_args() {
       --print-compose) PRINT_COMPOSE=1 ;;
       --print-hostnet) PRINT_HOSTNET=1 ;;
       --dry-run) DRY_RUN=1 ;;
-      --tag)
-        require_value --tag "${2-}"; PIN_TAG="$2"; shift
-        if ! valid_tag "$PIN_TAG"; then err "Ungültiger Image-Tag: ${PIN_TAG}"; exit 2; fi
-        PIN_REQUESTED=1 ;;
+      --release)
+        require_value --release "${2-}"; RELEASE_DIR="$2"; shift ;;
       --core-image)
         require_value --core-image "${2-}"; PIN_CORE_IMAGE="$2"; shift
-        if ! valid_image_ref "$PIN_CORE_IMAGE"; then err "Ungültige Image-Referenz: ${PIN_CORE_IMAGE}"; exit 2; fi
-        PIN_REQUESTED=1 ;;
+        require_digest_ref "$PIN_CORE_IMAGE" ;;
       --nodered-image)
         require_value --nodered-image "${2-}"; PIN_NODERED_IMAGE="$2"; shift
-        if ! valid_image_ref "$PIN_NODERED_IMAGE"; then err "Ungültige Image-Referenz: ${PIN_NODERED_IMAGE}"; exit 2; fi
-        PIN_REQUESTED=1 ;;
-      --latest) PIN_RELEASE=1; PIN_REQUESTED=1 ;;
-      --from-target) FROM_TARGET=1; PIN_REQUESTED=1 ;;
+        require_digest_ref "$PIN_NODERED_IMAGE" ;;
+      --from-target) : ;;
       *) err "Unbekannte Option: $1"; echo; usage; exit 2 ;;
     esac
     shift
   done
-  if [ "$PIN_RELEASE" -eq 1 ] && { [ -n "$PIN_TAG" ] || [ -n "$PIN_CORE_IMAGE" ] || [ -n "$PIN_NODERED_IMAGE" ]; }; then
-    err "--latest schließt --tag / --core-image / --nodered-image aus."
+  if [ -n "$RELEASE_DIR" ] && [ -n "${PIN_CORE_IMAGE}${PIN_NODERED_IMAGE}" ]; then
+    err "--release schließt --core-image / --nodered-image aus."
     exit 2
   fi
-  if [ "$FROM_TARGET" -eq 1 ] && { [ "$PIN_RELEASE" -eq 1 ] || [ -n "$PIN_TAG" ] \
-       || [ -n "$PIN_CORE_IMAGE" ] || [ -n "$PIN_NODERED_IMAGE" ]; }; then
-    # Zwei Quellen fuer dieselbe Frage waeren genau die Mehrdeutigkeit, gegen
-    # die die Zuweisung gebaut ist: welches Release soll denn nun laufen?
-    err "--from-target schließt --latest / --tag / --core-image / --nodered-image aus."
+}
+
+require_digest_ref() {
+  if ! is_digest_ref "$1"; then
+    err "Ungültige Image-Referenz (nur repo@sha256:<64 Zeichen>): $1"
     exit 2
   fi
 }
@@ -331,97 +292,20 @@ write_hostnet_file() {
 }
 
 # =========================================================================
-# Image pin (.env): the ONLY place update.sh ever writes the .env, reached
-# ONLY via --tag / --core-image / --nodered-image / --latest.
+# Image-Pins: update.sh ändert an der .env ausschließlich die VP_EDGE_*-Schlüssel
+# (env_set_pin in install.sh).
 # =========================================================================
-
-# Replace exactly ONE VP_EDGE_* image key in the .env, byte-preserving every
-# other line (secrets included - they are never read, matched or echoed).
-# An empty value REMOVES the key. Atomic (tmp + mv), mode 600.
-env_set_pin() {
-  local key="$1" value="${2-}" tmp
-  case "$key" in
-    VP_EDGE_IMAGE_TAG|VP_EDGE_CORE_IMAGE|VP_EDGE_NODERED_IMAGE) : ;;
-    *) die "interner Fehler: env_set_pin akzeptiert nur VP_EDGE_*-Image-Schlüssel (bekam '${key}')." ;;
-  esac
-  tmp="$(mktemp "${TARGET_DIR}/.env.XXXXXX")"
-  chmod 600 "$tmp"
-  if [ -f "$ENV_FILE" ]; then
-    # awk (not grep -v) so an .env that consists only of this key is not
-    # mistaken for an error, and so the exit status is always 0.
-    if ! awk -v pat="^[[:space:]]*${key}=" '$0 ~ pat { next } { print }' "$ENV_FILE" > "$tmp"; then
-      rm -f "$tmp"
-      die "Die .env konnte nicht gelesen werden - es wurde nichts verändert."
-    fi
-  else
-    printf '%s\n' "# VoltPilot Edge-App - von update.sh angelegt (nur Image-Pin)." > "$tmp"
-  fi
-  if [ -n "$value" ]; then
-    printf '%s=%s\n' "$key" "$value" >> "$tmp"
-  fi
-  mv "$tmp" "$ENV_FILE"
-  chmod 600 "$ENV_FILE"
-}
-
-# Apply the requested pin: export it for THIS run's compose calls and persist
-# it in the .env so a later plain `docker compose up -d` keeps the same
-# version. No pin requested -> returns immediately, .env untouched.
 apply_image_pin() {
-  [ "$PIN_REQUESTED" -eq 1 ] || return 0
-
-  local what=""
-  if [ "$PIN_RELEASE" -eq 1 ]; then
-    what="Pins gelöst -> :latest"
-  else
-    if [ -n "$PIN_TAG" ]; then what="Tag ${PIN_TAG}"; fi
-    if [ -n "$PIN_CORE_IMAGE" ]; then what="${what:+${what}, }core=${PIN_CORE_IMAGE}"; fi
-    if [ -n "$PIN_NODERED_IMAGE" ]; then what="${what:+${what}, }nodered=${PIN_NODERED_IMAGE}"; fi
-  fi
-
+  [ -n "$PIN_CORE_IMAGE" ] || return 0
   if [ "$DRY_RUN" -eq 1 ]; then
-    warn "Dry-Run: Image-Version WÜRDE festgelegt (${what}); die .env bleibt unverändert."
-    return
-  fi
-
-  if [ "$PIN_RELEASE" -eq 1 ]; then
-    env_set_pin VP_EDGE_IMAGE_TAG "latest"
-    env_set_pin VP_EDGE_CORE_IMAGE ""
-    env_set_pin VP_EDGE_NODERED_IMAGE ""
-    unset VP_EDGE_CORE_IMAGE VP_EDGE_NODERED_IMAGE
-    export VP_EDGE_IMAGE_TAG="latest"
+    warn "Dry-Run: diese Images WÜRDEN festgehalten; die .env bleibt unverändert:"
   else
-    if [ -n "$PIN_TAG" ]; then
-      env_set_pin VP_EDGE_IMAGE_TAG "$PIN_TAG"
-      export VP_EDGE_IMAGE_TAG="$PIN_TAG"
-      # A tag pin must not be silently outranked by a stale full-ref pin.
-      local old_core old_nodered
-      old_core="$(env_get VP_EDGE_CORE_IMAGE "$ENV_FILE")"
-      old_nodered="$(env_get VP_EDGE_NODERED_IMAGE "$ENV_FILE")"
-      if [ -n "$old_core" ] && [ -z "$PIN_CORE_IMAGE" ]; then
-        env_set_pin VP_EDGE_CORE_IMAGE ""; unset VP_EDGE_CORE_IMAGE
-        info "Bisheriger core-Image-Pin (${old_core}) wurde durch --tag ersetzt."
-      fi
-      if [ -n "$old_nodered" ] && [ -z "$PIN_NODERED_IMAGE" ]; then
-        env_set_pin VP_EDGE_NODERED_IMAGE ""; unset VP_EDGE_NODERED_IMAGE
-        info "Bisheriger nodered-Image-Pin (${old_nodered}) wurde durch --tag ersetzt."
-      fi
-    fi
-    if [ -n "$PIN_CORE_IMAGE" ]; then
-      env_set_pin VP_EDGE_CORE_IMAGE "$PIN_CORE_IMAGE"
-      export VP_EDGE_CORE_IMAGE="$PIN_CORE_IMAGE"
-    fi
-    if [ -n "$PIN_NODERED_IMAGE" ]; then
-      env_set_pin VP_EDGE_NODERED_IMAGE "$PIN_NODERED_IMAGE"
-      export VP_EDGE_NODERED_IMAGE="$PIN_NODERED_IMAGE"
-    fi
+    pin_images "$PIN_CORE_IMAGE" "$PIN_NODERED_IMAGE" "$PIN_UPDATER_IMAGE"
+    ok "Images per Digest in der .env festgehalten - sonst wurde dort nichts verändert."
   fi
-  ok "Image-Version festgelegt (${what}); in der .env hinterlegt - sonst wurde dort nichts verändert."
-  if [ -n "$PIN_CORE_IMAGE" ] && [ -z "$PIN_NODERED_IMAGE" ]; then
-    warn "Nur das core-Image ist gepinnt - für einen vollständigen Rollback auch --nodered-image setzen."
-  fi
-  if [ -n "$PIN_NODERED_IMAGE" ] && [ -z "$PIN_CORE_IMAGE" ]; then
-    warn "Nur das nodered-Image ist gepinnt - für einen vollständigen Rollback auch --core-image setzen."
-  fi
+  info "  core:    ${PIN_CORE_IMAGE}"
+  info "  nodered: ${PIN_NODERED_IMAGE}"
+  info "  updater: ${PIN_UPDATER_IMAGE}"
 }
 
 # =========================================================================
@@ -514,9 +398,9 @@ detect_deployment() {
     warn "Die docker-compose.yml stammt weder vom Installer noch aus einem Git-Klon (evtl. handbearbeitet)."
   fi
 
-  # .env: NEVER rewritten by the updater - secrets stay exactly as they are.
+  # .env: der Updater ändert darin nur die Image-Pins, nie ein Geheimnis.
   if [ -f "$ENV_FILE" ]; then
-    ok ".env vorhanden - bleibt unverändert (Geheimnisse werden nie angefasst)."
+    ok ".env vorhanden - nur die Image-Pins werden geändert (Geheimnisse werden nie angefasst)."
     if [ "$DRY_RUN" -eq 0 ]; then
       chmod 600 "$ENV_FILE" 2>/dev/null || true
     fi
@@ -653,16 +537,14 @@ refresh_hostnet_file() {
 }
 
 # =========================================================================
-# --from-target: die Zuweisung des Portals anwenden (OTA Stufe 2)
+# Welche Images? Vorgabe: die Zuweisung des Portals.
 # =========================================================================
 #
-# DIE Sicherheits-Eigenschaft dieses Modus: die Digests kommen vom GERÄT,
+# DIE Sicherheits-Eigenschaft: die Digests der Zuweisung kommen vom GERÄT,
 # nicht aus dem Aufruf und nicht aus der Cloud-Antwort. Das Gerät hat das
 # signierte Manifest gegen seine EINGEBACKENE Vertrauenswurzel geprüft und
 # gibt die Artefakt-Referenzen erst danach heraus (GET /api/ota/target liefert
-# `images` nur bei verdict=ok). Ein beaufsichtigter Lauf kann damit nie etwas
-# anwenden, das diese Box nicht selbst verifiziert hat - und der Mensch am
-# Gerät muss keinen Digest mehr abtippen.
+# `images` nur bei verdict=ok).
 
 # Ein verschachteltes JSON-Feld ("images": { "core": "..." }) lesen. Absichtlich
 # ohne jq (auf einer Box nicht vorausgesetzt) und absichtlich eng: gesucht wird
@@ -676,85 +558,110 @@ target_image_ref() {
     | head -n1
 }
 
-resolve_target_pin() {
-  [ "$FROM_TARGET" -eq 1 ] || return 0
-  step "2b/5 Zugewiesenes Release vom Gerät lesen (--from-target)"
-
-  if ! command -v curl >/dev/null 2>&1; then
-    die "--from-target benötigt curl (die Zuweisung wird über /api/ota/target gelesen)."
+# Nichts Geprüftes anzuwenden: mit vollständigen Digest-Pins läuft das Update
+# ohne Versionswechsel weiter, sonst wird die Box nicht angefasst.
+without_release() {
+  local cur_core cur_nodered cur_updater
+  cur_core="$(current_pin VP_EDGE_CORE_IMAGE)"
+  cur_nodered="$(current_pin VP_EDGE_NODERED_IMAGE)"
+  cur_updater="$(current_pin VP_EDGE_UPDATER_IMAGE)"
+  warn "$1"
+  if [ -n "$cur_core" ] && [ -n "$cur_nodered" ] && [ -n "$cur_updater" ]; then
+    info "Die vorhandenen Digest-Pins bleiben - kein Versionswechsel."
+    PIN_CORE_IMAGE="$cur_core"; PIN_NODERED_IMAGE="$cur_nodered"; PIN_UPDATER_IMAGE="$cur_updater"
+    return 0
   fi
-  local json
-  json="$(curl -fsS --max-time 5 "http://127.0.0.1:${ACTIVE_WEB_PORT}/api/ota/target" 2>/dev/null || true)"
+  if [ "$DRY_RUN" -eq 1 ]; then
+    warn "Dry-Run: ein echter Lauf würde hier abbrechen."
+    return 0
+  fi
+  info "Im Portal unter Plattform → Edge-Updates ein Release zuweisen und erneut ausführen,"
+  info "oder ein signiertes Release angeben: ${C_CYAN}./update.sh --release <verzeichnis>${C_RESET}"
+  die "Kein geprüftes Release - es wurde nichts verändert."
+}
+
+# Warum das Gerät eine Zuweisung nicht freigibt, samt dem Weg zum Vertrauens-Set.
+explain_refused_target() {
+  local reason="$1"
+  [ -n "$reason" ] && info "Grund: ${reason}"
+  # ⚠ Hier wird NICHTS heruntergeladen, und das ist Absicht: eine LAUFENDE
+  # Box holt sich nie ein Trust-Set über das Netz - das wäre der
+  # Widerrufs-Anker über genau den Kanal, den er widerruft. update.sh darf
+  # den Mangel ERKENNEN und den Weg NENNEN, mehr nicht.
+  case "$reason" in
+    *Vertrauens-Set*|*Vertrauensanker*)
+      echo
+      info "${C_BOLD}Dieser Box fehlt der Vertrauens-Anker.${C_RESET} Nachlegen (einmalig, je Box):"
+      info "  ${C_CYAN}./install.sh --refresh-trust${C_RESET}"
+      info "  (holt das aktuelle root-signierte Set aus dem Portal und legt es ab)"
+      info "Von Hand, falls install.sh hier nicht liegt - die zwei Dateien aus"
+      info "edge-app/ota/ des Repos auf die Box kopieren und dann:"
+      info "  ${C_CYAN}docker compose cp trust-set.json core:/data/ota/trust-set.json${C_RESET}"
+      info "  ${C_CYAN}docker compose cp trust-set.json.sig core:/data/ota/trust-set.json.sig${C_RESET}"
+      info "Danach prüft das Gerät spätestens nach 30 s erneut. Hintergrund: docs/ota-signing.md §6."
+      ;;
+  esac
+}
+
+resolve_release() {
+  step "2b/5 Geprüftes Release bestimmen"
+
+  if [ -n "$RELEASE_DIR" ]; then
+    check_release_dir "$RELEASE_DIR"
+    PIN_CORE_IMAGE="$RELEASE_CORE"; PIN_NODERED_IMAGE="$RELEASE_NODERED"; PIN_UPDATER_IMAGE="$RELEASE_UPDATER"
+    TARGET_RELEASE="$RELEASE_NAME"; TARGET_RELEASE_SEQ="$RELEASE_SEQ"
+    return 0
+  fi
+
+  if [ -n "${PIN_CORE_IMAGE}${PIN_NODERED_IMAGE}" ]; then
+    PIN_CORE_IMAGE="${PIN_CORE_IMAGE:-$(current_pin VP_EDGE_CORE_IMAGE)}"
+    PIN_NODERED_IMAGE="${PIN_NODERED_IMAGE:-$(current_pin VP_EDGE_NODERED_IMAGE)}"
+    PIN_UPDATER_IMAGE="$(current_pin VP_EDGE_UPDATER_IMAGE)"
+    if [ -z "$PIN_CORE_IMAGE" ] || [ -z "$PIN_NODERED_IMAGE" ] || [ -z "$PIN_UPDATER_IMAGE" ]; then
+      die "Ein Rollback braucht Digest-Pins für core, nodered und updater - erst ./update.sh mit einem Release ausführen."
+    fi
+    return 0
+  fi
+
+  local json=""
+  if command -v curl >/dev/null 2>&1; then
+    json="$(curl -fsS --max-time 5 "http://127.0.0.1:${ACTIVE_WEB_PORT}/api/ota/target" 2>/dev/null || true)"
+  fi
   if [ -z "$json" ]; then
-    err "Das Gerät antwortet nicht auf /api/ota/target (Port ${ACTIVE_WEB_PORT})."
-    info "Läuft der Core? ${C_CYAN}docker compose ps${C_RESET}"
-    info "Ein älterer Core kennt diesen Endpunkt noch nicht - dann per Digest aktualisieren:"
-    info "  ${C_CYAN}./update.sh --core-image <ref@sha256:...> --nodered-image <ref@sha256:...>${C_RESET}"
-    die "Keine Zuweisung lesbar."
+    without_release "Das Gerät antwortet nicht auf /api/ota/target (Port ${ACTIVE_WEB_PORT}) - läuft der Core?"
+    return 0
   fi
-
-  local has verdict reason release seq core nodered
-  has="$(json_field "$json" has_target)"
+  if [ "$(json_field "$json" has_target)" != "true" ]; then
+    without_release "Diesem Gerät ist im Portal kein Release zugewiesen."
+    return 0
+  fi
+  local verdict release core nodered updater
   verdict="$(json_field "$json" verdict)"
-  reason="$(json_field "$json" reason)"
   release="$(json_field "$json" release)"
-  seq="$(json_field "$json" release_seq)"
-
-  if [ "$has" != "true" ]; then
-    err "Diesem Gerät ist im Portal kein Release zugewiesen."
-    info "Im Portal unter Plattform → Edge-Updates ein Ziel setzen und erneut ausführen."
-    die "Keine Zuweisung vorhanden."
-  fi
   if [ "$verdict" != "ok" ]; then
-    # Ein nicht geprüftes Release wird NICHT angewandt - egal wie es heißt.
-    err "Das zugewiesene Release ist auf diesem Gerät nicht anwendbar (${verdict:-unbekannt})."
-    [ -n "$reason" ] && info "Grund: ${reason}"
-    # Der häufigste Grund auf einer BESTEHENDEN Box: das root-signierte
-    # Vertrauens-Set liegt gar nicht erst unter /data/ota (genau daran ist der
-    # erste Live-Rollout gescheitert). Seit der Einrichtungs-Automatik bringt
-    # install.sh es mit; eine ältere Box hat es schlicht nie bekommen.
-    #
-    # ⚠ Hier wird NICHTS heruntergeladen, und das ist Absicht: eine LAUFENDE
-    # Box holt sich nie ein Trust-Set über das Netz - das wäre der
-    # Widerrufs-Anker über genau den Kanal, den er widerruft. update.sh darf
-    # den Mangel ERKENNEN und den Weg NENNEN, mehr nicht. Das Nachlegen ist
-    # eine ausdrückliche Handlung eines Betreibers an dieser Box.
-    case "$reason" in
-      *Vertrauens-Set*|*Vertrauensanker*)
-        echo
-        info "${C_BOLD}Dieser Box fehlt der Vertrauens-Anker.${C_RESET} Nachlegen (einmalig, je Box):"
-        info "  ${C_CYAN}./install.sh --refresh-trust${C_RESET}"
-        info "  (holt das aktuelle root-signierte Set aus dem Portal und legt es ab)"
-        info "Von Hand, falls install.sh hier nicht liegt - die zwei Dateien aus"
-        info "edge-app/ota/ des Repos auf die Box kopieren und dann:"
-        info "  ${C_CYAN}docker compose cp trust-set.json core:/data/ota/trust-set.json${C_RESET}"
-        info "  ${C_CYAN}docker compose cp trust-set.json.sig core:/data/ota/trust-set.json.sig${C_RESET}"
-        info "Danach prüft das Gerät spätestens nach 30 s erneut. Hintergrund: docs/ota-signing.md §6."
-        ;;
-    esac
-    die "Signaturkette bzw. Politik nicht erfüllt - es wurde nichts angewandt."
+    explain_refused_target "$(json_field "$json" reason)"
+    without_release "Das zugewiesene Release ist auf diesem Gerät nicht anwendbar (${verdict:-unbekannt})."
+    return 0
   fi
 
   core="$(target_image_ref "$json" core)"
   nodered="$(target_image_ref "$json" nodered)"
-  if [ -z "$core" ] || [ -z "$nodered" ]; then
-    err "Die geprüfte Zuweisung nennt nicht beide Artefakte (core/nodered)."
-    die "Unvollständiges Release - es wurde nichts angewandt."
+  updater="$(target_image_ref "$json" updater)"
+  # Releases von vor der Aufnahme des Aktualisierers nennen keinen: dann bleibt
+  # sein vorhandener Pin, nie ein Tag.
+  [ -n "$updater" ] || updater="$(current_pin VP_EDGE_UPDATER_IMAGE)"
+  if [ -z "$updater" ]; then
+    without_release "Das zugewiesene Release ${release} nennt keinen Aktualisierer - bitte ein neueres zuweisen."
+    return 0
   fi
-  # Dieselbe strenge Prüfung wie bei --core-image: was hier durchkommt, geht in
-  # die .env und in eine docker-Kommandozeile.
-  if ! valid_image_ref "$core"; then die "Ungültige core-Referenz in der Zuweisung: ${core}"; fi
-  if ! valid_image_ref "$nodered"; then die "Ungültige nodered-Referenz in der Zuweisung: ${nodered}"; fi
-  case "$core" in *@sha256:*) ;; *) die "Die core-Referenz ist kein Digest-Pin: ${core}" ;; esac
-  case "$nodered" in *@sha256:*) ;; *) die "Die nodered-Referenz ist kein Digest-Pin: ${nodered}" ;; esac
+  if ! is_digest_ref "$core" || ! is_digest_ref "$nodered" || ! is_digest_ref "$updater"; then
+    die "Die Zuweisung nennt nicht für jedes Image einen Digest - es wurde nichts angewandt."
+  fi
 
-  PIN_CORE_IMAGE="$core"
-  PIN_NODERED_IMAGE="$nodered"
+  PIN_CORE_IMAGE="$core"; PIN_NODERED_IMAGE="$nodered"; PIN_UPDATER_IMAGE="$updater"
   TARGET_RELEASE="$release"
-  TARGET_RELEASE_SEQ="$seq"
-  ok "Zuweisung geprüft: ${release} (Stand ${seq:-?}) - vom Gerät selbst verifiziert."
-  info "  core:    ${core}"
-  info "  nodered: ${nodered}"
+  TARGET_RELEASE_SEQ="$(json_field "$json" release_seq)"
+  ok "Zuweisung geprüft: ${release} (Stand ${TARGET_RELEASE_SEQ:-?}) - vom Gerät selbst verifiziert."
 }
 
 # Nach einem erfolgreichen Lauf meldet das GERÄT den angewandten Stand zurück.
@@ -762,7 +669,6 @@ resolve_target_pin() {
 # Release gegen seine eigene Build-Stempelung) und hebt den Anti-Rollback-Boden
 # nur je an - deshalb ist er ungefährlich und deshalb ist er ehrlich.
 report_applied_target() {
-  [ "$FROM_TARGET" -eq 1 ] || return 0
   [ "$DRY_RUN" -eq 0 ] || return 0
   [ -n "$TARGET_RELEASE" ] || return 0
   case "$VERIFY_RESULT" in FAIL*) return 0 ;; esac
@@ -807,6 +713,7 @@ refresh_compose() {
   esac
   refresh_hostnet_file
   validate_compose_config
+  if [ "$DRY_RUN" -eq 0 ] && [ -n "$PIN_CORE_IMAGE" ]; then assert_pins_used dcu; fi
 }
 
 # =========================================================================
@@ -889,9 +796,8 @@ rollback_hints() {
   fi
   info "  Defektes Image - auf den zuvor notierten Stand zurückrollen:"
   info "    ${C_CYAN}./update.sh --core-image <ref@sha256:...> --nodered-image <ref@sha256:...>${C_RESET}"
-  info "    oder auf einen bekannten Tag: ${C_CYAN}./update.sh --tag <tag>${C_RESET}"
-  info "    ('docker images --digests' zeigt die lokal vorhandenen Stände;"
-  info "     ./update.sh --latest löst den Pin wieder) - oder VoltPilot kontaktieren."
+  info "    ('docker images --digests' zeigt die lokal vorhandenen Stände)"
+  info "    oder ein älteres signiertes Release: ${C_CYAN}./update.sh --release <verzeichnis>${C_RESET}"
   info "  Die Datenvolumes (vp-edge-data / vp-nodered-data) sind unberührt - NIEMALS 'down -v' ausführen."
 }
 
@@ -1005,15 +911,11 @@ print_update_summary() {
   printf '%s VoltPilot Edge-App - Update-Zusammenfassung%s\n' "${C_BOLD}" "${C_RESET}"
   printf '%s────────────────────────────────────────────────────────%s\n' "${C_BOLD}" "${C_RESET}"
   info "Deploy-Modell:     ${MODEL}$( [ "$HOSTNET_ACTIVE" -eq 1 ] && printf ' (+ Host-Netz-Override)' )"
-  local pin_tag pin_core pin_nodered
-  pin_tag="$(env_get VP_EDGE_IMAGE_TAG "$ENV_FILE")"
-  pin_core="$(env_get VP_EDGE_CORE_IMAGE "$ENV_FILE")"
-  pin_nodered="$(env_get VP_EDGE_NODERED_IMAGE "$ENV_FILE")"
-  if [ -n "$pin_core" ] || [ -n "$pin_nodered" ]; then
-    info "Image-Version:     gepinnt (core=${pin_core:-<Tag>}, nodered=${pin_nodered:-<Tag>})"
-  else
-    info "Image-Version:     ${pin_tag:-latest}"
-  fi
+  local key pin
+  for key in CORE NODERED UPDATER; do
+    pin="$(env_get "VP_EDGE_${key}_IMAGE" "$ENV_FILE")"
+    info "Image ${key,,}: ${pin:-nicht festgenagelt}"
+  done
   if [ "$DRY_RUN" -eq 1 ]; then
     info "Dry-Run abgeschlossen: nichts geschrieben, nichts gezogen, nichts gestartet."
     return
@@ -1054,7 +956,7 @@ update_main() {
 
   update_prerequisites
   detect_deployment
-  resolve_target_pin
+  resolve_release
   refresh_compose
   update_containers
   # Selbstheilend: der Registry-Zugang des Aktualisierers wird bei JEDEM Update
