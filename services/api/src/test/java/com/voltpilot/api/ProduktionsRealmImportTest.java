@@ -77,7 +77,7 @@ class ProduktionsRealmImportTest {
               n=$(( $(cat "$ZAEHLER" 2> /dev/null || echo 0) + 1 )); echo "$n" > "$ZAEHLER"
               if (( n > ABBRUCH_NACH )); then echo "Probe: Abbruch beim $n. create" >&2; exit 1; fi
             fi
-            exec /opt/keycloak/bin/kcadm.sh "$@"
+            exec /opt/keycloak/kcadm-mit-grenze.sh "$@"
             """;
 
     @Container
@@ -90,6 +90,8 @@ class ProduktionsRealmImportTest {
                     .withCopyFileToContainer(MountableFile.forHostPath(ADMIN_API_SKRIPT, 0755),
                             "/opt/keycloak/live-realm-admin-api.sh")
                     .withCopyToContainer(Transferable.of(KCADM_MIT_ABBRUCH, 0755), "/opt/keycloak/kcadm-mit-abbruch.sh")
+                    .withCopyToContainer(Transferable.of(KcadmImContainer.SKRIPT_MIT_GRENZE, 0755),
+                            KcadmImContainer.MIT_GRENZE)
                     .withEnv("KC_BOOTSTRAP_ADMIN_USERNAME", KC_ADMIN)
                     .withEnv("KC_BOOTSTRAP_ADMIN_PASSWORD", KC_ADMIN_PASSWORT)
                     .withEnv("VP_PUBLIC_ORIGIN", ORIGIN)
@@ -820,9 +822,7 @@ class ProduktionsRealmImportTest {
 
     /** Meldet kcadm im Container an (wie Schritt „Anmelden“ des Blatts) und fährt danach den Befehl. */
     private org.testcontainers.containers.Container.ExecResult angemeldet(String befehl) throws Exception {
-        return KEYCLOAK.execInContainer("bash", "-c", "export HOME=/tmp && /opt/keycloak/bin/kcadm.sh config "
-                + "credentials --server http://localhost:8080 --realm master --user " + KC_ADMIN + " --password "
-                + KC_ADMIN_PASSWORT + " && " + befehl);
+        return KcadmImContainer.angemeldet(KEYCLOAK, KC_ADMIN, KC_ADMIN_PASSWORT, befehl);
     }
 
     /**
