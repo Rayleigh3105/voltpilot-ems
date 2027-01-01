@@ -200,11 +200,14 @@ class UnterstuetzungApiTest {
         assertThat(gewaehrt.get("art").asText()).isEqualTo("installateur");
         assertThat(gewaehrt.get("zustand").asText()).isEqualTo("aktiv");
         assertThat(gewaehrt.get("banner").asText())
-                .isEqualTo("Thomas Brunner (Installateur) hat Zugriff auf Werk Ahrenberg bis "
-                        + deutsch(bis) + " — Einrichten und Bedienen");
+                .isEqualTo("Thomas Brunner ist als Installateur eingeladen für Werk Ahrenberg bis " + deutsch(bis)
+                        + ", Einrichten und Bedienen. Der Zugriff gilt erst, wenn die Einladung angenommen ist.");
 
         JsonNode liste = json(ruf(get("/api/v1/unterstuetzung"), konto(JONAS, DEMO), 200));
         JsonNode inDerListe = eintrag(liste, griff);
+        assertThat(inDerListe.get("banner").asText())
+                .isEqualTo("Thomas Brunner (Installateur) hat Zugriff auf Werk Ahrenberg bis "
+                        + deutsch(bis) + " — Einrichten und Bedienen");
         assertThat(inDerListe.get("einladung").isNull()).as("angenommen: kein Wartezustand mehr").isTrue();
         assertThat(protokoll(griff)).containsExactly("zuweisen");
 
@@ -311,9 +314,17 @@ class UnterstuetzungApiTest {
         assertThat(json(ruf(get("/api/v1/me"), unbestaetigt, 200)).get("kundenbereiche").isEmpty()).isTrue();
         // Und niemand im Kundenbereich liest im Banner, sie habe Zugriff.
         assertThat(json(ruf(get("/api/v1/me"), konto(PETER_LESER, DEMO), 200)).toString()).doesNotContain(email);
+        String wartesatz = email + " ist als Installateur eingeladen für Werk Ahrenberg bis "
+                + deutsch(heute().plusDays(10))
+                + ", Ansehen. Der Zugriff gilt erst, wenn die Einladung angenommen ist.";
+        assertThat(erste.get("banner").asText()).isEqualTo(wartesatz);
         assertThat(hinweisText(json(ruf(get("/api/v1/unterstuetzung/hinweise"), konto(JONAS, DEMO), 200)),
-                "gewaehrt", UUID.fromString(erste.get("id").asText())))
-                .endsWith("Der Zugriff gilt erst, wenn die Einladung angenommen ist.");
+                "gewaehrt", UUID.fromString(erste.get("id").asText()))).isEqualTo(wartesatz);
+        // Erinnerung und Verlängerung behaupten ebenso wenig einen Zugriff.
+        new AblaufLaeufer(adminJdbc, dienst).lauf(Instant.now().plus(Duration.ofDays(5)));
+        assertThat(hinweisText(json(ruf(get("/api/v1/unterstuetzung/hinweise"), konto(JONAS, DEMO), 200)),
+                "erinnerung", UUID.fromString(erste.get("id").asText())))
+                .startsWith(wartesatz).contains("Die Unterstützung endet in").doesNotContain("hat Zugriff");
 
         // Erneut senden, solange sie wartet; nach der Annahme nicht mehr.
         String einladung = "/api/v1/unterstuetzung/" + erste.get("id").asText() + "/einladung";
@@ -326,8 +337,24 @@ class UnterstuetzungApiTest {
 
         // Angenommen: dieselben Gewährungen tragen jetzt.
         assertThat(json(ruf(get("/api/v1/me"), konto(PETER_LESER, DEMO), 200)).toString())
-                .as("der Hinweis steht schon vor der ersten Anmeldung des Installateurs").contains(email);
+                .as("kein Banner vor dem ersten Besuch - /me fragt den Anmeldedienst nicht").doesNotContain(email);
         assertThat(ruf(get("/api/v1/sites"), partner(sub), 200, KUNDENBEREICH, DEMO.toString())).isNotNull();
+        ruf(get("/api/v1/me"), partner(sub), 200, KUNDENBEREICH, DEMO.toString());
+        assertThat(json(ruf(get("/api/v1/me"), konto(PETER_LESER, DEMO), 200)).toString()).contains(email);
+
+        // Wird das Konto wieder unbestätigt, wartet auch der schon aktive Spiegel erneut.
+        stand(sub, false);
+        ruf(delete("/api/v1/unterstuetzung/" + zweite.get("id").asText(), Map.of()), konto(JONAS, DEMO), 204);
+        zweite = json(ruf(post("/api/v1/unterstuetzung", zweiterAntrag), konto(JONAS, DEMO), 201));
+        assertThat(zweite.get("einladung").isNull()).isFalse();
+        assertThat(json(ruf(get("/api/v1/me"), konto(PETER_LESER, DEMO), 200)).toString()).doesNotContain(email);
+        ruf(post("/api/v1/unterstuetzung/" + zweite.get("id").asText() + "/einladung", null), konto(JONAS, DEMO), 200);
+        JsonNode verlaengert = json(ruf(put("/api/v1/unterstuetzung/" + zweite.get("id").asText(),
+                Map.of("gueltig_bis", heute().plusDays(20).toString())), konto(JONAS, DEMO), 200));
+        assertThat(hinweisText(json(ruf(get("/api/v1/unterstuetzung/hinweise"), konto(JONAS, DEMO), 200)),
+                "gewaehrt", UUID.fromString(verlaengert.get("id").asText())))
+                .contains("ist als Installateur eingeladen").doesNotContain("hat Zugriff");
+        zweite = verlaengert;
         ruf(delete("/api/v1/unterstuetzung/" + erste.get("id").asText(), Map.of()), konto(JONAS, DEMO), 204);
         ruf(delete("/api/v1/unterstuetzung/" + zweite.get("id").asText(), Map.of()), konto(JONAS, DEMO), 204);
     }

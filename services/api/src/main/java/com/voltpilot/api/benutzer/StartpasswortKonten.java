@@ -31,7 +31,8 @@ public class StartpasswortKonten {
         return passwort;
     }
 
-    private void kompensation(String sub) {
+    /** Ein in dieser Transaktion angelegtes Konto verschwindet wieder, wenn sie scheitert. */
+    public void kompensation(String sub) {
         if (!TransactionSynchronizationManager.isSynchronizationActive()) return;
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
             @Override public void afterCompletion(int status) {

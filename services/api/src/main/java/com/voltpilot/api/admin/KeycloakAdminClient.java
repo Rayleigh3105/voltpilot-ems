@@ -255,6 +255,15 @@ public class KeycloakAdminClient {
         attribute.put(EINLADUNG_GESENDET, List.of(gesendetAm.toString()));
         u.put("attributes", attribute);
         u.put("emailVerified", false);
+        // Keycloak bestätigt die Adresse schon mit der ersten Seite des Links und merkt sich dessen
+        // Aktionen nicht am Konto. Erst diese Pflichtaktion hält eine abgebrochene Annahme offen; sie
+        // fällt, sobald das Passwort gesetzt ist.
+        java.util.Set<Object> pflicht = new java.util.LinkedHashSet<>();
+        if (u.get("requiredActions") instanceof List<?> bisher) {
+            pflicht.addAll(bisher);
+        }
+        pflicht.add("UPDATE_PASSWORD");
+        u.put("requiredActions", pflicht);
         try {
             admin().put().uri("/admin/realms/{realm}/users/{id}", props.getRealm(), userId)
                     .contentType(MediaType.APPLICATION_JSON)

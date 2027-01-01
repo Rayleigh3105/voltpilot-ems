@@ -4,6 +4,7 @@ import com.voltpilot.api.admin.KeycloakAdminClient;
 import com.voltpilot.api.admin.KeycloakAdminClient.KeycloakAdminException;
 import com.voltpilot.api.admin.KeycloakAdminClient.KeycloakUser;
 import com.voltpilot.api.admin.KeycloakAdminClient.PartnerStand;
+import com.voltpilot.api.benutzer.StartpasswortKonten;
 import com.voltpilot.api.unterstuetzung.UnterstuetzungAbgelehnt.Ablehnung;
 import java.time.Duration;
 import java.time.Instant;
@@ -13,8 +14,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.support.TransactionSynchronization;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /**
  * Der Weg eines Installateurs zu seinem Konto (AP-03 E7): eine Einladung an die eigene Adresse, die er
@@ -35,12 +34,14 @@ public class InstallateurEinladung {
     private static final Logger log = LoggerFactory.getLogger(InstallateurEinladung.class);
 
     private final KeycloakAdminClient keycloak;
+    private final StartpasswortKonten konten;
     private final String portal;
 
     /** {@code portal}: die öffentliche Adresse(n) des Portals, die erste ist der Rückweg aus der Einladung. */
-    public InstallateurEinladung(KeycloakAdminClient keycloak,
+    public InstallateurEinladung(KeycloakAdminClient keycloak, StartpasswortKonten konten,
             @Value("${voltpilot.portal.url:}") String portal) {
         this.keycloak = keycloak;
+        this.konten = konten;
         String erste = portal.split(",")[0].trim();
         this.portal = erste.isEmpty() ? null : erste.replaceAll("/+$", "") + "/";
     }
@@ -64,7 +65,7 @@ public class InstallateurEinladung {
                 return new Installateur(u.id(), anzeige(u, adresse), u.email(), stand.bestaetigt());
             }
             KeycloakUser neu = keycloak.createInvitedPartner(adresse);
-            beiAbbruchLoeschen(neu.id());
+            konten.kompensation(neu.id());
             return new Installateur(neu.id(), anzeige(neu, adresse), adresse, false);
         } catch (KeycloakAdminException e) {
             if (e.status() == 409) {
@@ -100,7 +101,7 @@ public class InstallateurEinladung {
      * Die offene Einladung eines Kontos, sonst leer. Ist Keycloak nicht lesbar, gilt sie als offen ohne
      * Datum: lieber „wartet“ zeigen als einen Zugang behaupten, den niemand geprüft hat.
      */
-    public Optional<UnterstuetzungService.Einladung> offen(String sub) {
+    Optional<UnterstuetzungService.Einladung> offen(String sub) {
         try {
             PartnerStand stand = keycloak.partnerStand(sub);
             if (stand.angenommen()) {
@@ -112,24 +113,6 @@ public class InstallateurEinladung {
             log.warn("UEMS-Unterstützung: Stand der Einladung von {} nicht lesbar: {}", sub, e.toString());
             return Optional.of(new UnterstuetzungService.Einladung(null, null));
         }
-    }
-
-    private void beiAbbruchLoeschen(String sub) {
-        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
-            return;
-        }
-        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-            @Override
-            public void afterCompletion(int status) {
-                if (status != STATUS_COMMITTED) {
-                    try {
-                        keycloak.deleteUser(sub);
-                    } catch (RuntimeException ex) {
-                        log.warn("Konto {} nach abgebrochener Einladung nicht entfernt", sub);
-                    }
-                }
-            }
-        });
     }
 
     private static String anzeige(KeycloakUser u, String fallback) {

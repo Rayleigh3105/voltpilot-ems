@@ -25,6 +25,9 @@ for (const breite of [375, 1440]) {
     await expect(wartend).toContainText('noch kein Zugriff');
     await expect(wartend).toContainText('Einladung gesendet am 20.10.2026, Link gültig bis 27.10.2026');
     await expect(wartend.getByRole('button', { name: 'Verlängern' })).toHaveCount(0);
+    const hinweis = karte.getByRole('article').filter({ hasText: 'ist als Installateur eingeladen' });
+    await expect(hinweis).toContainText('Der Zugriff gilt erst, wenn die Einladung angenommen ist.');
+    await expect(hinweis).not.toContainText('hat Zugriff');
     await wartend.scrollIntoViewIfNeeded(); await foto('Wartend');
     await wartend.getByRole('button', { name: 'Einladung erneut senden' }).click();
     await expect(karte.getByRole('status')).toHaveText('Einladung erneut an thomas.brunner@elektro-brunner.example gesendet.');

@@ -1,6 +1,5 @@
 package com.voltpilot.api.zugriff;
 
-import com.voltpilot.api.unterstuetzung.InstallateurEinladung;
 import com.voltpilot.api.kundenbereich.KundenbereichEndeFilter;
 import com.voltpilot.api.kundenbereich.KundenbereichEndeRepository;
 import com.voltpilot.api.uems.ProtokollAkteur;
@@ -74,15 +73,13 @@ public class Selbstauskunft {
     private final ZugriffKontextLader lader;
     private final Geltungsbereich geltungsbereich;
     private final ObjectProvider<KundenbereichEndeRepository> ende;
-    private final InstallateurEinladung einladung;
 
     public Selbstauskunft(ZugriffRepository zugriffe, ZugriffKontextLader lader, Geltungsbereich geltungsbereich,
-            ObjectProvider<KundenbereichEndeRepository> ende, InstallateurEinladung einladung) {
+            ObjectProvider<KundenbereichEndeRepository> ende) {
         this.zugriffe = zugriffe;
         this.lader = lader;
         this.geltungsbereich = geltungsbereich;
         this.ende = ende;
-        this.einladung = einladung;
     }
 
     /**
@@ -100,15 +97,6 @@ public class Selbstauskunft {
             return new SelbstauskunftDto.Beendet(e.beendetAmTag().toString(), liest,
                     liest ? e.textKundenadministrator() : e.textNurKundenadministrator());
         }).orElse(null);
-    }
-
-    /**
-     * Der Spiegel steht bis zur ersten Anmeldung in diesem Kundenbereich auf „angelegt“ - ob jemand schon
-     * angenommen und damit Zugriff hat, weiß darum nur der Anmeldedienst.
-     */
-    private boolean wartet(String sub) {
-        return zugriffe.spiegel(sub).map(BenutzerSpiegel::zustand).orElse(null) == KontoZustand.ANGELEGT
-                && einladung.offen(sub).isPresent();
     }
 
     @Transactional
@@ -162,9 +150,11 @@ public class Selbstauskunft {
                         jetzt, zone, true)
                 : List.of();
         List<SelbstauskunftDto.Unterstuetzung> gewaehrte = z.zugang() == Zugang.KONTO
-                // Wer seine Einladung noch nicht angenommen hat, hat keinen Zugriff: kein Banner.
+                // „angelegt“ heißt: noch nie hier gewesen, womöglich noch nicht angenommen. Kein Banner, und
+                // bewusst ohne Nachfrage beim Anmeldedienst: /me darf nicht an ihm hängen.
                 ? unterstuetzungen(zugriffe.wirksamImKundenbereich(Rolle.UNTERSTUETZER, jetzt).stream()
-                        .filter(m -> !wartet(m.zeile().benutzerSub()))
+                        .filter(m -> zugriffe.spiegel(m.zeile().benutzerSub()).map(BenutzerSpiegel::zustand)
+                                .orElse(null) != KontoZustand.ANGELEGT)
                         .toList(), k, sichtbar, jetzt, zone, false)
                 : List.of();
 

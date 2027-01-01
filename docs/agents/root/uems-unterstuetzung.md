@@ -58,6 +58,11 @@ Migration `V20260916070000`. Beweis: `UnterstuetzungApiTest` (A4, A5, A14, Sprun
 - **Vorher gibt eine Gewährung kein Recht:** ohne Passwort keine Anmeldung, und `ZugriffKontextLader` wie
   `EigeneKundenbereiche` weisen ein Partner-Token ohne `email_verified` ab. Der Spiegel steht bis dahin auf
   `angelegt`; die Liste nennt dann `einladung`, und `POST …/{id}/einladung` verschickt erneut.
+- **Die Annahme ist erst mit gesetztem Passwort fertig:** Keycloak bestätigt die Adresse schon mit der ersten Seite des
+  Links, darum trägt das Konto zusätzlich die Pflichtaktion `UPDATE_PASSWORD`.
+- **Bis zum ersten Besuch kein Banner und kein Keycloak in `/me`:** die Selbstauskunft verlässt sich allein auf
+  `angelegt`. Eine neue Einladung setzt auch einen schon aktiven Spiegel darauf zurück. Hinweis, Erinnerung,
+  Verlängerung und das Listenfeld `banner` sagen für eine wartende Gewährung nur, dass eingeladen ist.
 - **Erst senden, dann vermerken, beides zuletzt:** scheitert der Versand, ist nichts gewährt (502
   `einladung_nicht_gesendet`), ein neu angelegtes Konto wird gelöscht und ein bestehendes behält sein Passwort.
 - ⚠ **Ist Keycloak nicht erreichbar, wird NICHTS gewährt** (502 `konto_nicht_erreichbar`) — sonst entstünde für

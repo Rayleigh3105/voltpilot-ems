@@ -79,7 +79,9 @@ public class UnterstuetzungService {
      */
     static final String ANFRAGE_SATZ = "VoltPilot-Support bittet um Zugriff auf {standorte} bis {ende} — {umfang}.";
     static final String ERINNERUNG_SATZ = "{banner} — sie endet in {tage} Tagen.";
-    static final String WARTET_SATZ = "Der Zugriff gilt erst, wenn die Einladung angenommen ist.";
+    /** Anstelle des Banners, solange die Einladung offen ist: bis dahin hat niemand Zugriff. */
+    static final String WARTET_SATZ = "{name} ist als Installateur eingeladen für {standorte} bis {ende}, "
+            + "{umfang}. Der Zugriff gilt erst, wenn die Einladung angenommen ist.";
 
     private final ZugriffRepository zugriffe;
     private final UnterstuetzungRepository unterstuetzungen;
@@ -171,8 +173,10 @@ public class UnterstuetzungService {
         Empfaenger e = art == Art.INSTALLATEUR ? installateur(g.email()) : voltpilotKonto(anfrage);
         zugriffe.benutzerSpiegeln(new BenutzerSpiegel(e.sub(), konto, e.name(), e.email(),
                 e.einladen() ? KontoZustand.ANGELEGT : KontoZustand.AKTIV));
-        // Ein Spiegel aus einer früheren, offenen Einladung: das Konto ist inzwischen bestätigt.
-        if (konto == Konto.PARTNER && !e.einladen()
+        // benutzerSpiegeln ändert keine bestehende Zeile, ihr Zustand folgt darum hier dem Konto.
+        if (e.einladen()) {
+            zugriffe.wiederAngelegt(e.sub());
+        } else if (konto == Konto.PARTNER
                 && zugriffe.spiegel(e.sub()).map(BenutzerSpiegel::zustand).orElse(null) == KontoZustand.ANGELEGT) {
             zugriffe.kontoZustandSetzen(e.sub(), KontoZustand.AKTIV);
         }
@@ -182,8 +186,9 @@ public class UnterstuetzungService {
         if (anfrage != null && !unterstuetzungen.entscheiden(anfrage.id(), jetzt, akteur.sub(), griff)) {
             throw UnterstuetzungAbgelehnt.von(Ablehnung.ANFRAGE_ENTSCHIEDEN);
         }
-        String satz = banner(welt, e.name(), art, urteil.umfang(), standorte, ab, bis, grund, jetzt);
-        hinweisen(Anlass.GEWAEHRT, welt, griff, null, e.einladen() ? satz + " " + WARTET_SATZ : satz);
+        hinweisen(Anlass.GEWAEHRT, welt, griff, null, e.einladen()
+                ? wartetSatz(welt, e.name(), urteil.umfang(), standorte, bis)
+                : banner(welt, e.name(), art, urteil.umfang(), standorte, ab, bis, grund, jetzt));
         if (e.einladen()) {
             // Zuletzt: scheitert die Mail, rollt alles zurück, und keine Mail geht für etwas hinaus, das
             // eine spätere Prüfung noch abgelehnt hätte.
@@ -240,6 +245,7 @@ public class UnterstuetzungService {
         if (!urteil.gueltig()) {
             throw UnterstuetzungAbgelehnt.ausGrund(urteil.grund(), urteil.text());
         }
+        boolean wartet = wartend(erste, jetzt) != null;
         String grund = "verlängert bis " + RechteAbleitung.datum(neuEndetAm.minusMillis(1), welt.zone());
         for (Zeile z : alt) {
             zugriffe.beenden(z.id(), jetzt, akteur, grund, RechteAbleitung.AenderungsArt.VERLAENGERN.code());
@@ -247,8 +253,9 @@ public class UnterstuetzungService {
         Empfaenger e = new Empfaenger(erste.benutzerSub(), zugriffe.anzeigename(erste.benutzerSub()), null, false);
         UUID griffNeu = eintragen(standorte, e, erste.art(), erste.umfang(), jetzt, neuesEnde, neuEndetAm,
                 welt.zone(), akteur, grund);
-        hinweisen(Anlass.GEWAEHRT, welt, griffNeu, null, banner(welt, e.name(), erste.art(), erste.umfang(),
-                standorte, jetzt, neuesEnde, null, jetzt));
+        hinweisen(Anlass.GEWAEHRT, welt, griffNeu, null, wartet
+                ? wartetSatz(welt, e.name(), erste.umfang(), standorte, neuesEnde)
+                : banner(welt, e.name(), erste.art(), erste.umfang(), standorte, jetzt, neuesEnde, null, jetzt));
         return griffNeu;
     }
 
@@ -381,10 +388,13 @@ public class UnterstuetzungService {
             String name = zugriffe.anzeigename(erste.benutzerSub());
             List<UUID> standorte = gruppe.stream().map(Zeile::standortId).toList();
             long tage = Math.max(1, Duration.between(jetzt, erste.endetAm()).toDays());
-            String satz = ERINNERUNG_SATZ
-                    .replace("{banner}", banner(welt, name, erste.art(), erste.umfang(), standorte,
-                            erste.gueltigAb(), erste.gueltigBis(), null, jetzt))
-                    .replace("{tage}", String.valueOf(tage));
+            String satz = wartend(erste, jetzt) != null
+                    ? wartetSatz(welt, name, erste.umfang(), standorte, erste.gueltigBis())
+                            + " Die Unterstützung endet in " + tage + " Tagen."
+                    : ERINNERUNG_SATZ
+                            .replace("{banner}", banner(welt, name, erste.art(), erste.umfang(), standorte,
+                                    erste.gueltigAb(), erste.gueltigBis(), null, jetzt))
+                            .replace("{tage}", String.valueOf(tage));
             if (hinweisen(Anlass.ERINNERUNG, welt, erste.id(), null, satz)) {
                 erinnert++;
             }
@@ -417,9 +427,12 @@ public class UnterstuetzungService {
             String grund = zugriffe.grundDerZuweisung(z.id());
             UnterstuetzungErgebnis e = ergebnis(welt, name, z.art(), z.umfang(), standorte, z.gueltigAb(),
                     z.gueltigBis(), z.beendetAm(), z.beendetVon(), grund, jetzt);
+            Einladung offen = wartend(z, jetzt);
+            String banner = offen == null ? e.bannerKunde()
+                    : wartetSatz(welt, name, z.umfang(), standorte, z.gueltigBis());
             aus.add(new Sicht(z.id(), z.art(), z.umfang(), standorte, welt.kennzeichen(standorte),
                     new Person(z.benutzerSub(), name), z.gueltigAb(), z.gueltigBis(), e.endet(),
-                    e.zustand().code(), e.erinnerung(), grund, e.bannerKunde(), e.text(), wartend(z, jetzt)));
+                    e.zustand().code(), e.erinnerung(), grund, banner, e.text(), offen));
         }
         return aus;
     }
@@ -587,6 +600,14 @@ public class UnterstuetzungService {
     /** Der Notfall-Zugriff trägt keinen Tag, sondern seinen Zeitpunkt (24 h ab Beginn). */
     private static String notfallEnde(Instant ab, Art art) {
         return art == Art.NOTFALL ? ab.plus(RechteAbleitung.NOTFALL).toString() : null;
+    }
+
+    private static String wartetSatz(Welt welt, String name, Umfang umfang, List<UUID> standorte, LocalDate bis) {
+        return WARTET_SATZ
+                .replace("{name}", name)
+                .replace("{standorte}", welt.namen(standorte))
+                .replace("{ende}", RechteAbleitung.datum(endeAm(bis, welt.zone()).minusMillis(1), welt.zone()))
+                .replace("{umfang}", umfang.kundenwort());
     }
 
     private String banner(Welt welt, String name, Art art, Umfang umfang, List<UUID> standorte, Instant ab,

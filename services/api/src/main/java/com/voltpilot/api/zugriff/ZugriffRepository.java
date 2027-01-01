@@ -111,6 +111,12 @@ public class ZugriffRepository {
         }
     }
 
+    /** Eine neue Einladung: die erste Anmeldung steht wieder aus ({@code benutzer_angelegt_chk}). */
+    public void wiederAngelegt(String sub) {
+        jdbc.update("UPDATE benutzer SET zustand = 'angelegt', angenommen_am = NULL "
+                + "WHERE tenant_id = ? AND sub = ? AND zustand = 'aktiv'", kundenbereich(), sub);
+    }
+
     public void kontoProtokoll(String aktion, String sub, String name, ProtokollAkteur akteur) {
         kontoProtokoll(aktion, sub, name, akteur, null);
     }

@@ -9,6 +9,7 @@ import com.icegreen.greenmail.util.GreenMail;
 import com.icegreen.greenmail.util.ServerSetup;
 import com.voltpilot.api.admin.KeycloakAdminClient;
 import com.voltpilot.api.admin.KeycloakAdminProperties;
+import com.voltpilot.api.benutzer.StartpasswortKonten;
 import com.voltpilot.api.unterstuetzung.UnterstuetzungAbgelehnt.Ablehnung;
 import jakarta.mail.internet.MimeMessage;
 import jakarta.mail.internet.MimeMultipart;
@@ -93,7 +94,7 @@ class EinladungKeycloakTest {
         p.setBaseUrl(basis());
         p.setClientSecret(API_SECRET);
         client = new KeycloakAdminClient(p);
-        einladung = new InstallateurEinladung(client, ORIGIN);
+        einladung = new InstallateurEinladung(client, new StartpasswortKonten(client), ORIGIN);
         mailserver(smtp);
     }
 
@@ -128,6 +129,30 @@ class EinladungKeycloakTest {
         assertThat(claims.path("realm_access").path("roles").toString()).contains("\"partner\"");
         assertThat(einladung.konto(adresse).bestaetigt()).isTrue();
         assertThat(einladung.offen(neu.sub())).isEmpty();
+    }
+
+    /**
+     * VOE-490, Konzept „erst bestätigte Adresse und keine offene Aktion“: wer nach der ersten Seite des Links
+     * aufhört, hat nicht angenommen und kann erneut eingeladen werden.
+     */
+    @Test
+    void eineAbgebrocheneAnnahmeBleibtOffen() throws Exception {
+        String adresse = "abgebrochen@einladung.example";
+        var neu = einladung.konto(adresse);
+        einladung.senden(neu.sub(), neu.email(), Instant.now(), null);
+
+        passwortSeite(letzteMail(adresse));
+
+        assertThat(client.partnerStand(neu.sub()).angenommen()).isFalse();
+        assertThat(einladung.konto(adresse).bestaetigt()).isFalse();
+        assertThat(einladung.offen(neu.sub())).isPresent();
+
+        einladung.senden(neu.sub(), neu.email(), Instant.now(), null);
+        cookies.clear();
+        annehmen(letzteMail(adresse), "Zweiter-Anlauf-Passwort-2026");
+
+        anmelden(adresse, "Zweiter-Anlauf-Passwort-2026");
+        assertThat(einladung.konto(adresse).bestaetigt()).isTrue();
     }
 
     @Test
@@ -208,6 +233,11 @@ class EinladungKeycloakTest {
 
     /** Der Weg des Installateurs: Link, „weiter“, Passwort zweimal. */
     private void annehmen(MimeMessage mail, String passwort) throws Exception {
+        oeffnen(passwortSeite(mail), Map.of("password-new", passwort, "password-confirm", passwort));
+    }
+
+    /** Link und „weiter“; zurück kommt die Adresse des Passwortformulars. */
+    private String passwortSeite(MimeMessage mail) throws Exception {
         Matcher link = Pattern.compile("href=\"([^\"]+action-token[^\"]+)\"").matcher(text(mail));
         assertThat(link.find()).as("Link in der Mail").isTrue();
         String seite = oeffnen(entschluesselt(link.group(1)), null);
@@ -215,7 +245,7 @@ class EinladungKeycloakTest {
         if (weiter.find()) seite = oeffnen(entschluesselt(weiter.group(1)), null);
         Matcher formular = Pattern.compile("action=\"([^\"]+required-action[^\"]+)\"").matcher(seite);
         assertThat(formular.find()).as("Passwortformular: " + seite).isTrue();
-        oeffnen(entschluesselt(formular.group(1)), Map.of("password-new", passwort, "password-confirm", passwort));
+        return entschluesselt(formular.group(1));
     }
 
     private static String entschluesselt(String html) {
