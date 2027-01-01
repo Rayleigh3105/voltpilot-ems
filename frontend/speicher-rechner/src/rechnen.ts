@@ -7,7 +7,7 @@ import { energieKwh } from "./reihen";
 import { spitzenzielKw } from "./spitze";
 import {
   SLOTS,
-  type Aufgaben, type Ergebnis, type Fall, type Gegenprobe, type Groessenergebnis,
+  type Aufgaben, type Einzelheiten, type Ergebnis, type Fall, type Gegenprobe, type Groessenergebnis,
   type Herkunft, type Jahreslauf, type Reihe,
 } from "./typen";
 import { anschaffungEur, barwertfaktor, netzentgeltAst } from "./wirtschaft";
@@ -287,6 +287,7 @@ export function* rechneSchrittweise(
       id,
       gewinnEur: werte.find((x) => x.kwh === beste.kwh)!.gewinnEur,
       besteKwh: lohnendeGroesse(werte),
+      gewinne: werte.map(({ kwh, gewinnEur }) => ({ kwh, gewinnEur })),
     });
   };
   probe("speicher-teurer", groessen.map((g) => {
@@ -360,6 +361,21 @@ export function herkunft(b: Basis, g: Groessenergebnis): Herkunft {
     return { aufgabe, eur };
   });
   return { anteile, einzelnAddiertEur: einzeln };
+}
+
+/** Herkunft und Viertelstunden-Verlauf zu einer Größe, die `rechne` schon bewertet hat. */
+export function einzelheiten(fall: Fall, groesse: Groessenergebnis): Einzelheiten {
+  const b = basis(fall);
+  const aufgaben = wirksameAufgaben(fall);
+  const mit = speicherlauf(b, groesse.kwh, aufgaben, [groesse.spitzenreserveAnteil], true);
+  const ohne = ohneSpeicher(b.markt, fall.einspeisegrenzeKw ?? Infinity, true);
+  return {
+    kwh: groesse.kwh,
+    herkunft: herkunft(b, groesse),
+    netzKw: mit.fluss.netzKw!,
+    netzOhneKw: ohne.netzKw!,
+    standKwh: mit.fluss.standKwh!,
+  };
 }
 
 export function rechne(fall: Fall): Ergebnis {

@@ -3,13 +3,13 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Rechenkern des VoltPilot-Speicher-Rechners",
+  "description": "VoltPilot-Speicher-Rechner für die Website",
   "scripts": {
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "daten": "vite-node daten/erzeuge.ts",
     "probe:stand": "node test/stand-probe.mjs",
-    "build": "vite build && vite build --mode worker",
+    "build": "vite build",
     "probe:browser": "npm run build && node test/browser-probe.mjs"
   },
   "devDependencies": {

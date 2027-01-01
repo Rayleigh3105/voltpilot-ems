@@ -6,7 +6,7 @@
 import { liesLastgang } from "./datei/lastgang";
 import { LeseFehler } from "./datei/tabelle";
 import type { Antwort, Auftrag } from "./protokoll";
-import { rechneSchrittweise } from "./rechnen";
+import { einzelheiten, rechneSchrittweise } from "./rechnen";
 
 const selbst = self as unknown as DedicatedWorkerGlobalScope;
 const sende = (a: Antwort) => selbst.postMessage(a);
@@ -16,6 +16,10 @@ async function bearbeite(a: Auftrag) {
   try {
     if (a.typ === "datei") {
       sende({ typ: "lastgang", id: a.id, lastgang: await liesLastgang(a.bytes, a.optionen) });
+      return;
+    }
+    if (a.typ === "einzelheiten") {
+      sende({ typ: "einzelheiten", id: a.id, einzelheiten: einzelheiten(a.fall, a.groesse) });
       return;
     }
     neueste = a.id;

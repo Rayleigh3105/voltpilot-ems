@@ -137,6 +137,19 @@ export interface Gegenprobe {
   gewinnEur: number;
   /** dann empfohlene Größe; null, wenn keine Gewinn bringt */
   besteKwh: number | null;
+  /** Gewinn jeder gerechneten Größe unter der geänderten Annahme */
+  gewinne: { kwh: number; gewinnEur: number }[];
+}
+
+/** Was zu einer angesehenen Größe erst auf Nachfrage gerechnet wird. */
+export interface Einzelheiten {
+  kwh: number;
+  herkunft: Herkunft;
+  /** Bezug (+) oder Einspeisung (-) am Netzanschluss je Viertelstunde, kW */
+  netzKw: Float32Array;
+  netzOhneKw: Float32Array;
+  /** Speicherinhalt am Ende der Viertelstunde */
+  standKwh: Float32Array;
 }
 
 export interface Anteil {

@@ -1,18 +1,40 @@
-# Speicher-Rechner: Rechenkern
+# Speicher-Rechner
 
 Rechnet für einen Haushalt oder Betrieb, welche Speichergröße sich lohnt.
-Der Kern ist TypeScript ohne fremde Laufzeitbibliotheken und läuft im Web Worker.
+TypeScript ohne fremde Laufzeitbibliotheken; gerechnet wird im Web Worker, auf dem Gerät des Besuchers.
 
-## Benutzen
+## Einbauen
 
-```ts
-import { verbinde } from "./dist/speicher-rechner.js";
+`npm run build` legt in `dist/` genau zwei Dateien ab: `speicher-rechner.js` und `speicher-rechner-daten.bin`.
+Die Seite braucht dazu nur:
 
-const rechner = verbinde(new Worker("./dist/speicher-rechner-worker.js", { type: "module" }));
-const lastgang = await rechner.lies(bytes); // CSV oder .xlsx
-const ergebnis = await rechner.rechne(fall, (anteil, groessen) => {});
+```html
+<div id="speicher-rechner" data-daten="/pfad/speicher-rechner-daten.bin"></div>
+<script src="/pfad/speicher-rechner.js" defer></script>
 ```
 
+Ohne `data-daten` wird die Datendatei neben dem Skript gesucht.
+Der Rechner zeichnet in ein eigenes Shadow DOM; Kopf, Navigation und Fuß stellt die Website.
+Worker, Stil und die Schriften aus `../portal/designsystem/assets/fonts` (SIL OFL, Lizenztexte dort) stecken im Skript.
+Eine Content-Security-Policy muss deshalb `worker-src blob:` und `font-src data:` erlauben.
+
+Von selbst verlässt keine Eingabe den Browser.
+Bericht und Anfrage gehen über die Website, die dafür `window.VoltPilotSpeicherRechner` setzt:
+
+```js
+window.VoltPilotSpeicherRechner = {
+  sende: async (anfrage) => {}, // Form in src/ui/anfrage.ts; ein abgelehntes Versprechen zeigt eine Fehlermeldung
+  datenschutzUrl: "/datenschutz",
+};
+```
+
+Ohne `sende` bietet die Seite weder Bericht noch Anfrage an und sagt das.
+Spamschutz gehört in `sende`, damit er erst beim Absenden lädt.
+Die 15-Minuten-Werte als CSV gibt es ohne Angaben.
+
+## Aufbau
+
+`src/ui/` ist die Oberfläche (`seite.ts` der Einstieg), der Rest von `src/` der Rechenkern.
 `Fall` und `Ergebnis` stehen in `src/typen.ts`.
 Alle Reihen haben 35.040 Viertelstunden, Leistung in kW und Börsenpreise in €/MWh.
 `packe` und `entpacke` sind das Dateiformat für Reihen.
@@ -47,7 +69,7 @@ npm ci
 npm run typecheck
 npm test
 npm run probe:stand     # Datendatei nicht älter als ein Jahr
-npm run probe:browser   # gebauter Worker in Chromium (einmalig: npx playwright install chromium)
+npm run probe:browser   # gebaute Seite in Chromium (einmalig: npx playwright install chromium)
 ```
 
 Die Vergleichswerte in `test/referenzen/` schreibt `pruefung/referenz.py` (Python 3.11, numpy, scipy, highspy und die Abhängigkeiten von `services/optimization`).

@@ -25,7 +25,7 @@ function angebot(art: "haushalt" | "gewerbe"): Speicherangebot {
 /** 4.500 kWh, 10 kWp Süd, fester Preis. */
 export function haushalt(region = "mitte"): Fall {
   return {
-    last: aufJahresverbrauch(reihen["haushalt-abends"], 4500),
+    last: aufJahresverbrauch(reihen["haushalt-tags"], 4500),
     solar: mische([[reihen[`solar-${region}-s`], 10]]),
     boerse,
     bezugspreis: { art: "fest", eurJeKwh: strompreis.haushaltFest.wert },

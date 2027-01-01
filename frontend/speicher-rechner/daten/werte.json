@@ -112,7 +112,7 @@
     "geprueft": "2027-01-01",
     "stand": "2027-01-01",
     "recht": "annahme",
-    "quelle": { "titel": "Annahmen VoltPilot; Wirkungsgrad 90 %, 15 Jahre, 4 % Zins und 1 % Wartung wie im Rechenbeispiel der Landwirtschaftskammer Niedersachsen", "url": "https://www.lwk-niedersachsen.de/lwk/news/36097_Batteriespeicher_Mit_Akkus_den_Eigenverbrauch_gezielt_steigern" },
+    "quelle": { "titel": "Annahmen VoltPilot, angelehnt an das Rechenbeispiel der Landwirtschaftskammer Niedersachsen (90 % Wirkungsgrad, 15 Jahre, 4 % Zins, 1 % Wartung); die hier gerechneten Werte stehen im Rechenweg", "url": "https://www.lwk-niedersachsen.de/lwk/news/36097_Batteriespeicher_Mit_Akkus_den_Eigenverbrauch_gezielt_steigern" },
     "haushalt": { "wirkungsgrad": 0.9, "mittlereKapazitaet": 0.85, "leistungJeKwh": 0.5, "verschleissEurJeKwh": 0.02, "eigenverbrauchW": 10, "eigenverbrauchEurJeKwh": 0.33, "wartungAnteil": 0, "zins": 0.03, "jahre": 15 },
     "gewerbe": { "wirkungsgrad": 0.88, "mittlereKapazitaet": 0.92, "leistungJeKwh": 0.5, "verschleissEurJeKwh": 0.02, "eigenverbrauchW": 60, "eigenverbrauchEurJeKwh": 0.2, "wartungAnteil": 0.01, "zins": 0.04, "jahre": 15 }
   }

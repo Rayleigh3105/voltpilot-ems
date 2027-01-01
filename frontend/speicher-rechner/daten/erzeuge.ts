@@ -166,8 +166,8 @@ const OPSD = "https://data.open-power-system-data.org/household_data/2020-04-15/
  * (Handwerk, Solaranlage ohne Einspeisezähler) und public1/public2 (Schulen, höchstens ein halbes Jahr).
  */
 const LASTGAENGE = [
-  { id: "haushalt-abends", name: "Haushalt, morgens und abends", gruppe: "haushalt", gebaeude: "residential2", jahr: 2016 },
-  { id: "haushalt-tags", name: "Haushalt, auch tagsüber", gruppe: "haushalt", gebaeude: "residential5", jahr: 2016 },
+  { id: "haushalt-tags", name: "Haushalt, auch tagsüber", gruppe: "haushalt", gebaeude: "residential2", jahr: 2016 },
+  { id: "haushalt-abends", name: "Haushalt, morgens und abends", gruppe: "haushalt", gebaeude: "residential5", jahr: 2016 },
   { id: "waermepumpe", name: "Wärmepumpe", gruppe: "zusatz", gebaeude: "residential4", jahr: 2016, spalte: "heat_pump" },
   { id: "eauto", name: "E-Auto", gruppe: "zusatz", gebaeude: "residential4", jahr: 2016, spalte: "ev" },
   { id: "lager", name: "Lagerhalle", gruppe: "branche", gebaeude: "industrial1", jahr: 2016 },

@@ -35,6 +35,21 @@ describe("Datendatei", () => {
   });
 });
 
+// Anforderung: „Auch tagsüber“ und „Morgens und abends“ meinen den Verlauf, den sie nennen
+describe("Haushaltsprofile", () => {
+  it("auch tagsüber verbraucht zwischen 9 und 16 Uhr mehr als morgens und abends", () => {
+    const mittags = (r: Float32Array) => {
+      let teil = 0, alles = 0;
+      for (let i = 0; i < r.length; i++) {
+        alles += r[i];
+        if (i % 96 >= 36 && i % 96 < 64) teil += r[i];
+      }
+      return teil / alles;
+    };
+    expect(mittags(reihen["haushalt-tags"])).toBeGreaterThan(mittags(reihen["haushalt-abends"]));
+  });
+});
+
 // Anforderung: der Rechenkern rechnet die Beispiele des Konzepts (Haushalt 7 kWh, Betrieb 30 kWh)
 // aus der Datendatei nach, oder die Abweichung ist erklärt (daten/README.md)
 describe("Beispiele des Konzepts", () => {

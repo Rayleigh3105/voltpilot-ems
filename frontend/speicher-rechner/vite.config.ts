@@ -1,14 +1,19 @@
-import { defineConfig } from "vite";
+import { copyFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { defineConfig, type Plugin } from "vite";
 
-// Odoo liefert Skripte als Anhang aus, Nachlade-Stücke hätten dort keinen Pfad. Zwei Einstiege in
-// einem Bau teilten sich ein drittes Stück, darum baut jeder Einstieg für sich.
-export default defineConfig(({ mode }) => {
-  const name = mode === "worker" ? "speicher-rechner-worker" : "speicher-rechner";
-  return {
-    build: {
-      lib: { entry: mode === "worker" ? "src/worker.ts" : "src/index.ts", formats: ["es"], fileName: () => `${name}.js` },
-      emptyOutDir: mode !== "worker",
-    },
-    test: { include: ["test/**/*.test.ts"], testTimeout: 120_000 },
-  };
+// Die Website bekommt genau zwei Dateien: Odoo liefert sie als Anhänge aus, Nachlade-Stücke
+// hätten dort keinen Pfad. Worker, Stil und Schriften stecken deshalb im Skript.
+const datendatei = (): Plugin => ({
+  name: "datendatei",
+  apply: "build",
+  writeBundle: ({ dir }) => copyFileSync("daten/speicher-rechner-daten.bin", resolve(dir!, "speicher-rechner-daten.bin")),
+});
+
+export default defineConfig({
+  plugins: [datendatei()],
+  build: {
+    lib: { entry: "src/ui/seite.ts", formats: ["iife"], name: "VoltPilotRechnerSkript", fileName: () => "speicher-rechner.js" },
+  },
+  test: { include: ["test/**/*.test.ts"], testTimeout: 120_000 },
 });

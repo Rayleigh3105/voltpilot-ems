@@ -39,4 +39,4 @@ Gerechnet mit Region Mitte, Speichergröße nach der 2-%-Regel.
   Mit allen neuen Werten und der Solarreihe des Konzepts bleiben es 30 kWh; die Abweichung kommt also allein aus der Solarreihe.
   Diese ist neu aus dem Wetter 2025 (zu den Börsenpreisen 2025 passend, mit sonnigem Frühjahr) und bringt in Würzburg 973 statt der angenommenen 900 kWh je kWp.
   Der Betrieb speist damit mehr Überschuss ein, den ein größerer Speicher aufnehmen kann.
-  Je Region kommen 30 kWh (Nord, Ost), 40 kWh (Süd) oder 50 kWh (West, Mitte) heraus; der Gewinn der Größen dazwischen unterscheidet sich in Mitte um bis zu 11 %, sonst um wenige Prozent.
+  Je Region kommen 30 kWh (Nord, Ost), 40 kWh (Süd, West) oder 50 kWh (Mitte) heraus; der Gewinn der Größen dazwischen unterscheidet sich in Mitte um bis zu 11 %, sonst um wenige Prozent.
