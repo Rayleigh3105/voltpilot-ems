@@ -1872,7 +1872,8 @@ class WriterPipeTest {
                 + "\"site_id\":\"" + SITE + "\","
                 + "\"device_id\":\"" + device + "\","
                 + "\"observed_at\":\"" + observedAt + "\","
-                + "\"ingested_at\":\"2026-07-02T13:00:00.000Z\","
+                // Eingegangen kurz nach der Messung: ein Wert aus der Zukunft des Eingangs fiele an der Messzeit-Grenze.
+                + "\"ingested_at\":\"" + Instant.parse(observedAt).plusSeconds(5) + "\","
                 + "\"source_topic\":\"ems/" + tenant + "/" + SITE + "/" + device + "/telemetry\","
                 + "\"measurements\":{\"power_kw\":1.0}"
                 + "}";

@@ -84,4 +84,14 @@ Sein Messwert `voltpilot_ueberwachung_rueckstand_s` (Sekunden seit dem letzten e
 | [`infra/monitoring/api/prometheusrule-ueberwachung.yaml`](infra/monitoring/api/prometheusrule-ueberwachung.yaml) | neue Datei, in die Kustomization des Monitoring-Ordners aufnehmen |
 | [`hack/alert-tests/ueberwachung_test.yaml`](hack/alert-tests/ueberwachung_test.yaml) | neue Datei, Paar in `run.sh` ergänzen (Kopf der Testdatei) |
 
-`./pruefe.sh` beweist beide Vorschläge mit promtool. Eingespielt wird nur auf das Wort des Captains über gitops; dieses Repo ändert nichts an der Produktion.
+## Dritter Vorschlag: `VoltPilotTelemetrieAbschnitte` (Messwerte mit unmöglicher Zeit)
+
+Die api meldet `voltpilot_db_hypertable_chunks{table}`.
+Die Regel warnt, wenn `telemetry` innerhalb eines Tages mehr als zwei Abschnitte dazubekommt; normal ist einer je Woche.
+
+| Datei | Ziel in gitops |
+|---|---|
+| [`infra/monitoring/api/prometheusrule-abschnitte.yaml`](infra/monitoring/api/prometheusrule-abschnitte.yaml) | neue Datei, in die Kustomization des Monitoring-Ordners aufnehmen |
+| [`hack/alert-tests/abschnitte_test.yaml`](hack/alert-tests/abschnitte_test.yaml) | neue Datei, Paar in `run.sh` ergänzen |
+
+`./pruefe.sh` beweist alle drei Vorschläge mit promtool. Eingespielt wird nur auf das Wort des Captains über gitops; dieses Repo ändert nichts an der Produktion.

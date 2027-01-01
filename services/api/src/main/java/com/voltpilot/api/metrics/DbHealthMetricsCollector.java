@@ -1,5 +1,6 @@
 package com.voltpilot.api.metrics;
 
+import com.voltpilot.api.metrics.DbHealthMetrics.HypertableChunks;
 import com.voltpilot.api.metrics.DbHealthMetrics.HypertableSize;
 import com.voltpilot.api.metrics.DbHealthMetrics.JobStat;
 import com.voltpilot.api.metrics.DbHealthMetrics.OptimizerCycle;
@@ -51,6 +52,13 @@ public class DbHealthMetricsCollector {
      * Total (Prometheus-Konvention, verhindert Doppelzaehlung).
      */
     public static final String DB_TOTAL_BYTES = "voltpilot_db_total_bytes";
+
+    /**
+     * Zahl der Abschnitte je Hypertable, je Takt gelesen. Die Alarm-Regel auf {@code telemetry}
+     * (Vorschlag unter {@code docs/bewertung/vorschlaege/gitops}) warnt, wenn mehr Abschnitte
+     * dazukommen als die Zeit allein anlegt.
+     */
+    public static final String HYPERTABLE_CHUNKS = "voltpilot_db_hypertable_chunks";
 
     /** 1 wenn der letzte Lauf eines Timescale-Jobs {@code Failed} war, sonst 0. */
     public static final String JOB_LAST_RUN_FAILED = "voltpilot_db_job_last_run_failed";
@@ -104,6 +112,7 @@ public class DbHealthMetricsCollector {
     private volatile Instant sizesReadAt;
 
     private final MultiGauge dbBytes;
+    private final MultiGauge dbChunks;
     private final MultiGauge jobFailed;
     private final MultiGauge jobTotalFailures;
     private final MultiGauge jobLastSuccess;
@@ -147,6 +156,9 @@ public class DbHealthMetricsCollector {
         this.dbBytes = MultiGauge.builder(DB_TOTAL_BYTES)
                 .description("Groesse je Hypertable in Bytes; die DB-Summe ist"
                         + " sum(voltpilot_db_total_bytes) (E3-Schwelle 0,5 TB)")
+                .register(registry);
+        this.dbChunks = MultiGauge.builder(HYPERTABLE_CHUNKS)
+                .description("Zahl der Abschnitte (Chunks) je Hypertable")
                 .register(registry);
         this.jobFailed = MultiGauge.builder(JOB_LAST_RUN_FAILED)
                 .description("1 wenn der letzte Lauf eines Timescale-Jobs Failed war, sonst 0;"
@@ -218,6 +230,7 @@ public class DbHealthMetricsCollector {
         // Erst lesen, dann veroeffentlichen: scheitert eine der Abfragen, bleibt
         // der ganze letzte Stand stehen (und die Groessen gelten als nicht gelesen).
         List<HypertableSize> sizes = sizesDue(now) ? repo.hypertableSizes() : null;
+        List<HypertableChunks> chunks = repo.hypertableChunks();
         List<JobStat> jobs = repo.jobStats();
         OptimizerCycle latestCycle = repo.latestOptimizerCycle();
 
@@ -229,6 +242,12 @@ public class DbHealthMetricsCollector {
             dbBytes.register(byteRows, true);
             this.sizesReadAt = now;
         }
+
+        List<MultiGauge.Row<?>> chunkRows = new ArrayList<>(chunks.size());
+        for (HypertableChunks c : chunks) {
+            chunkRows.add(MultiGauge.Row.of(Tags.of("table", c.table()), c.chunks()));
+        }
+        dbChunks.register(chunkRows, true);
 
         List<MultiGauge.Row<?>> failedRows = new ArrayList<>();
         List<MultiGauge.Row<?>> totalRows = new ArrayList<>();

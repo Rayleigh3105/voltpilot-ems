@@ -216,6 +216,7 @@ API, Writer und Ingest liefern interne `/metrics`-Endpunkte auf 8090, 8092 bzw. 
 | `voltpilot_db_total_bytes{table}` | Größe je Hypertable; höchstens 15 min alt |
 | `voltpilot_db_table_bytes{class,tenant}` | Täglich gecachter physischer Anteil der AP-07-Speicherklasse je interner Mandantenkennung |
 | `voltpilot_db_table_plan_fraction{class,tenant}`, `…_warning` | Anteil am 100-Messstellen-Plan; Warnung `1` ab einschließlich 70 % |
+| `voltpilot_db_hypertable_chunks{table}` | Zahl der Abschnitte (Chunks) je Hypertable, je Takt. `telemetry` wächst um 1 je Woche; Regel `VoltPilotTelemetrieAbschnitte` ([Vorschlag für gitops](bewertung/vorschlaege/gitops/README.md)) warnt bei mehr als 2 neuen an einem Tag |
 | `voltpilot_db_job_last_run_failed`, `voltpilot_db_job_total_failures` | Status/Fehlerzahl der Timescale-Jobs; `policy_telemetry` wird ausgeblendet |
 | `voltpilot_db_job_last_successful_finish_timestamp_seconds{job_id,proc}` | Unix-Sekunden des letzten erfolgreichen Laufendes je Timescale-Job (`job_stats.last_successful_finish`); ein Job ohne Erfolg hat keine Zeile, nie `0`. Alter: `time() - …` (Regeln `DatenbankJobOhneErfolg`, `DatenbankJobErfolgKennzahlFehlt`) |
 | `voltpilot_optimizer_cycle_seconds`, `…_sites_planned`, `…_sites_skipped`, `…_age_seconds` | Persistierter Optimierer-Zyklus; ohne Lauf `NaN` |
@@ -226,7 +227,7 @@ API, Writer und Ingest liefern interne `/metrics`-Endpunkte auf 8090, 8092 bzw. 
 | `voltpilot_writer_gescheiterte_versuche_total{strom,klasse}` | Gescheiterte Schreibversuche; `klasse` = `voruebergehend` \| `umgebung` \| `datensatz` \| `unbekannt` |
 | `voltpilot_writer_abgelegt_total{strom,ziel}` | Nicht geschriebene Datensätze, abgelegt in `<Thema>.dlt` (`ablage`) oder nur im Log (`log`) |
 | `voltpilot_ingest_angenommen_total{strom}`, `…_weitergereicht_total{strom}` | Umschläge, die die Datenannahme aufgenommen bzw. an Redpanda übergeben hat |
-| `voltpilot_ingest_verworfen_total{strom,grund}` | Umschläge, die ihr Nutzlast-Topic nicht erreicht haben; `grund` = `ungueltig` \| `identitaet` \| `serialisierung` \| `kundenbereich_beendet` \| `nicht_sendbar` |
+| `voltpilot_ingest_verworfen_total{strom,grund}` | Umschläge, die ihr Nutzlast-Topic nicht erreicht haben; `grund` = `ungueltig` \| `identitaet` \| `serialisierung` \| `kundenbereich_beendet` \| `nicht_sendbar` \| `messzeit` (v1) |
 | `voltpilot_ingest_letzter_schreibzug_age_seconds{strom}` | Sekunden seit dem letzten von Redpanda bestätigten Schreibzug; ohne Schreibzug `NaN` |
 | `voltpilot_writer_verworfen_total{strom,grund}` | Vom Writer nicht geschriebene Eingangsumschläge; geschlossene Eingänge und Gründe, ab Start als `0` vorhanden |
 | `voltpilot_writer_verworfene_samples_total{grund}` | Bekannte Sample-Zahl verworfener `measurements`-Umschläge; ab Start als `0` vorhanden |

@@ -58,6 +58,13 @@ public class TelemetryRawConsumer {
             return;
         }
 
+        if (!Messzeitregel.plausibel(event.observed_at(), event.ingested_at())) {
+            log.warn("Skipping telemetry.raw record with implausible time {} (device={})",
+                    event.observed_at(), event.device_id());
+            verworfen.umschlag("telemetry", WriterVerwerfMetriken.MESSZEIT);
+            return;
+        }
+
         boolean inserted = repository.insert(event);
         // MIG-B1: mirror the sample onto the site's COMPOSED v2 entities, so a
         // migrated plant renders real values before any edge speaks v2. A failure

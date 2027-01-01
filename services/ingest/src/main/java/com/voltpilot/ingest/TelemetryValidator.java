@@ -22,6 +22,9 @@ import org.springframework.stereotype.Component;
  *   <li>the topic {@code ems/{tenant}/{site}/{device}/telemetry} identities
  *       match the payload identities (a device may not publish under another's
  *       topic).</li>
+ *   <li>{@code ts} passes the measurement-time rule ({@link Messzeitregel}, E13),
+ *       the same one the v2 strands apply: every accepted time can create a
+ *       chunk of {@code telemetry}.</li>
  * </ul>
  */
 @Component
@@ -31,8 +34,11 @@ public class TelemetryValidator {
 
     private final ObjectMapper mapper;
 
-    public TelemetryValidator(ObjectMapper mapper) {
+    private final Messzeitregel messzeit;
+
+    public TelemetryValidator(ObjectMapper mapper, Messzeitregel messzeit) {
         this.mapper = mapper;
+        this.messzeit = messzeit;
     }
 
     /**
@@ -75,6 +81,10 @@ public class TelemetryValidator {
                     "topic identity " + topicIds + " does not match payload "
                             + tenantId + "/" + siteId + "/" + deviceId);
         }
+
+        messzeit.pruefe(observedAt, now).ifPresent(a -> {
+            throw new MesszeitAbgewiesen("ts " + observedAt + ": " + a.art().code() + " by " + a.sekunden() + " s");
+        });
 
         return new TelemetryRawEvent(
                 TelemetryRawEvent.SCHEMA_VERSION,

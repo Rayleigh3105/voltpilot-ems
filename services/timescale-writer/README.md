@@ -14,6 +14,10 @@ Java 21; Befehle in diesem Verzeichnis:
 
 Standardport: `8092`. Health: `/health`; Kubernetes: `/health/liveness` und `/health/readiness`. Testcontainers-Fälle benötigen Docker.
 
+## Messzeit-Grenze
+
+`telemetry` und `telemetry_v2` nehmen nur Zeiten von 90 Tagen vor bis 300 Sekunden nach der Eingangszeit des Ereignisses an, genau die Grenzen der Datenannahme (`Messzeitregel`). Bezug ist die Eingangszeit, damit ein Rückstand im Log nichts verwirft. Ein Umschlag mit einer Zeit außerhalb zählt einmal als `voltpilot_writer_verworfen_total{grund="messzeit"}`; bei v2 fallen nur die betroffenen Entitäten weg.
+
 ## Wenn ein Datensatz nicht geschrieben werden kann
 
 `WriterFehlerbehandlung` gilt für alle vier Verbraucher, `Fehlerklasse` entscheidet am SQLSTATE:

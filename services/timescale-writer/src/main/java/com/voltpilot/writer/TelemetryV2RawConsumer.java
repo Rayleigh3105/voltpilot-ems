@@ -1,7 +1,11 @@
 package com.voltpilot.writer;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import java.time.Instant;
+import java.util.Iterator;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.kafka.annotation.KafkaListener;
@@ -50,9 +54,40 @@ public class TelemetryV2RawConsumer {
             verworfen.umschlag("telemetry_v2", WriterVerwerfMetriken.PFLICHTFELD);
             return;
         }
+        if (!zeitenPlausibel(event)) {
+            log.warn("Skipping values with implausible time in telemetry-v2.raw record (device={})",
+                    event.device_id());
+            verworfen.umschlag("telemetry_v2", WriterVerwerfMetriken.MESSZEIT);
+        }
+        if (event.entities().isEmpty()) {
+            return;
+        }
         int rows = repository.insert(event);
         if (log.isDebugEnabled()) {
             log.debug("telemetry-v2.raw event {} -> {} rows", event.event_id(), rows);
         }
+    }
+
+    /**
+     * Removes what the measurement-time rule refuses, like the ingest: everything on an
+     * implausible envelope time, else each entity by its own {@code ts}.
+     *
+     * @return {@code false} if anything was removed
+     */
+    private static boolean zeitenPlausibel(TelemetryV2RawEvent event) {
+        ObjectNode entities = (ObjectNode) event.entities();
+        if (!Messzeitregel.plausibel(event.observed_at(), event.ingested_at())) {
+            entities.removeAll();
+            return false;
+        }
+        boolean alle = true;
+        for (Iterator<JsonNode> it = entities.elements(); it.hasNext();) {
+            Instant ts = TelemetryV2WriteRepository.entityTs(it.next());
+            if (ts != null && !Messzeitregel.plausibel(ts, event.ingested_at())) {
+                it.remove();
+                alle = false;
+            }
+        }
+        return alle;
     }
 }

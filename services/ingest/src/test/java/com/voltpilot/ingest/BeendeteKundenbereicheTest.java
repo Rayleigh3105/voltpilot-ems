@@ -72,7 +72,7 @@ class BeendeteKundenbereicheTest {
     void jederStromVerwirftDenBeendetenBereichMitZaehlungUndOhneSendung() {
         KafkaTemplate<String, String> kafka = kafka();
 
-        TelemetryIngestHandler v1 = new TelemetryIngestHandler(new TelemetryValidator(MAPPER), MAPPER, kafka,
+        TelemetryIngestHandler v1 = new TelemetryIngestHandler(new TelemetryValidator(MAPPER, Messzeitregel.E13), MAPPER, kafka,
                 "telemetry.raw", uhr, metriken, SofortVersand.mit(metriken));
         v1.setBeendeteKundenbereiche(beendete);
         v1.handle(new GenericMessage<>("{kein json"), topic(BEENDET, "/telemetry"));

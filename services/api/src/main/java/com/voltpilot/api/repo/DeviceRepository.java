@@ -32,13 +32,14 @@ public class DeviceRepository {
      * telemetry. A box without an inverter (e.g. only an I/O module that
      * switches consumers) never writes a v1 row - taking only v1 left such a
      * box „wartet auf die ersten Daten" forever while it was reading and
-     * reporting just fine. The v2 lookup is bounded to 7 days so it stays on
-     * the (site_id, time) index and a few recent chunks; a box silent for
-     * longer than that and without v1 rows reads as not yet reported.
+     * reporting just fine. Both lookups are bounded to 7 days of observation
+     * time so they stay on a few recent chunks; a box without a heartbeat and
+     * silent for longer than that reads as not yet reported.
      */
     static String lastSeen(String alias) {
         return "coalesce(" + alias + ".device_status_seen_at, GREATEST("
-                + "(SELECT max(t.received_at) FROM telemetry t WHERE t.device_id = " + alias + ".id), "
+                + "(SELECT max(t.received_at) FROM telemetry t WHERE t.device_id = " + alias
+                + ".id AND t.time >= now() - interval '7 days'), "
                 + "(SELECT max(v.received_at) FROM telemetry_v2 v WHERE v.site_id = " + alias
                 + ".site_id AND v.device_id = " + alias + ".id AND v.time >= now() - interval '7 days')))";
     }

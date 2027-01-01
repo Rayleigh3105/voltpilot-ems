@@ -24,7 +24,7 @@ Standardport: `8091`. Health: `/health`; Kubernetes: `/health/liveness` und `/he
 | `voltpilot_ingest_letzter_schreibzug_age_seconds` | `strom` | Sekunden seit dem letzten BESTÄTIGTEN Schreibzug; `NaN` bis zum ersten |
 | `voltpilot_ingest_events_undelivered_total` | `reason`, `strom` | Ereignis nicht zugestellt, weil `events.raw` fehlt (älter, erst jetzt abholbar) |
 
-`strom` = `measurements` | `telemetry` | `telemetry_v2` | `events`, `grund` = `ungueltig` | `identitaet` | `serialisierung` | `kundenbereich_beendet` | `nicht_sendbar`. Beide Vokabulare sind geschlossen, alle Reihen stehen ab Prozessstart auf `0`, und **keine Kennung wird je zum Label** — Mandant, Anlage und Box bleiben in der WARN-Zeile.
+`strom` = `measurements` | `telemetry` | `telemetry_v2` | `events`, `grund` = `ungueltig` | `identitaet` | `serialisierung` | `kundenbereich_beendet` | `nicht_sendbar` | `messzeit` (v1: `ts` außerhalb der Messzeit-Grenzen). Beide Vokabulare sind geschlossen, alle Reihen stehen ab Prozessstart auf `0`, und **keine Kennung wird je zum Label** — Mandant, Anlage und Box bleiben in der WARN-Zeile.
 
 **`angenommen` = `weitergereicht` + `verworfen` gilt bewusst nicht.** Ein angenommener Umschlag, dessen TEILWERTE abgelehnt wurden, reicht nichts weiter und ist trotzdem kein stiller Verlust: diese Ablehnungen gehen seit AP-07 IP-5 als Ereignis auf `events.raw` heraus. Die Lücke zwischen beiden Zählern ist also lesbar, keine verlorene Nachricht — dieselbe Trennung, die PR 972 beim Writer gezogen hat.
 
@@ -54,7 +54,7 @@ Die Box löscht einen Wert, sobald **EMQX** ihn bestätigt; vom ingest erfährt 
 | `v2/measurement-samples` | `measurements.raw` (2.0 und additive 2.1) |
 | `v2/events` / v2-Annahmefehler | `events.raw` |
 
-Auf den v2-Strecken verwirft ein fehlerhafter Wert nur sich selbst. Version, Form oder Identität können den gesamten Umschlag ablehnen. Mehr als 300 s Zukunft ergibt `clock_ahead`, mehr als 90 Tage Vergangenheit `too_old`; je Umschlag/Grund werden Ablehnungen als Ereignis gebündelt. v1 bleibt bei Log und Verwerfen.
+Auf den v2-Strecken verwirft ein fehlerhafter Wert nur sich selbst. Version, Form oder Identität können den gesamten Umschlag ablehnen. Mehr als 300 s Zukunft ergibt `clock_ahead`, mehr als 90 Tage Vergangenheit `too_old`; je Umschlag/Grund werden Ablehnungen als Ereignis gebündelt. Für v1 gelten dieselben zwei Grenzen auf `ts`; v1 bleibt dabei bei Log und Verwerfen (`grund="messzeit"`, kein Ereignis).
 
 `events.raw` muss in der tatsächlichen Produktions-Redpanda-Instanz existieren. **Fehlt es, legt die Datenannahme es beim Start selbst an** (`voltpilot.redpanda.events-topic-anlegen`, Vorgabe an, seit 15.09.2026): mit 3 Partitionen und 1 Replikat wie `redpanda-init` die Nachbar-Topics, danach liest sie es zurück und wird erst dann bereit. Ein vorhandenes Topic wird nie ein zweites Mal angelegt und nie angepasst. Weicht es ab, steht eine WARN-Zeile im Log und das Detail `abweichung` am Health-Beitrag `eventsTopic`, denn Partitionen eines Topics mit Daten umzuverteilen verschiebt die Schlüssel, und weniger Partitionen gehen gar nicht; das entscheidet der Betrieb. Wo der Betrieb Topics selbst verwaltet, etwa sobald Redpanda mit einem PreSync-Job in den Cluster zieht: `REDPANDA_EVENTS_TOPIC_ANLEGEN=false`.
 

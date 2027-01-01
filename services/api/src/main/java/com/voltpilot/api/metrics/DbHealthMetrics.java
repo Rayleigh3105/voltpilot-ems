@@ -56,6 +56,10 @@ public final class DbHealthMetrics {
     private DbHealthMetrics() {
     }
 
+    /** Die Zahl der Abschnitte (Chunks) EINES Hypertables. */
+    public record HypertableChunks(String table, long chunks) {
+    }
+
     /** Die Groesse EINES Hypertables in Bytes (aus {@code hypertable_size}). */
     public record HypertableSize(String table, long bytes) {
     }

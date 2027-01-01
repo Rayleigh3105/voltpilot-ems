@@ -3,6 +3,7 @@ package com.voltpilot.writer;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -16,6 +17,7 @@ import io.micrometer.prometheusmetrics.PrometheusConfig;
 import io.micrometer.prometheusmetrics.PrometheusMeterRegistry;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.converter.json.Jackson2ObjectMapperBuilder;
 
@@ -36,7 +38,7 @@ class WriterVerwerfMetrikenTest {
         String[] zeilen = registry.scrape().lines()
                 .filter(line -> line.startsWith("voltpilot_writer_verworfen"))
                 .toArray(String[]::new);
-        assertThat(zeilen).hasSize(20).allSatisfy(line -> {
+        assertThat(zeilen).hasSize(25).allSatisfy(line -> {
             assertThat(line).endsWith(" 0.0");
             assertThat(line).doesNotContain(TENANT, SITE, DEVICE, EVENT);
         });
@@ -113,6 +115,55 @@ class WriterVerwerfMetrikenTest {
         assertThat(umschlag(registry, "telemetry_v2", WriterVerwerfMetriken.UNLESBAR)).isOne();
         assertThat(umschlag(registry, "telemetry_v2", WriterVerwerfMetriken.PFLICHTFELD)).isOne();
         verifyNoInteractions(repository);
+    }
+
+    /** Audit-Fund INFRA-1: zweite Schranke, gemessen an der Eingangszeit des Ereignisses, nicht an heute. */
+    @Test
+    void telemetryMitUnmoeglicherZeitWirdNichtGeschrieben() {
+        SimpleMeterRegistry registry = new SimpleMeterRegistry();
+        WriterVerwerfMetriken metriken = new WriterVerwerfMetriken(registry);
+        TelemetryWriteRepository repository = mock(TelemetryWriteRepository.class);
+        ComposedEntityFanout fanout = mock(ComposedEntityFanout.class);
+        TelemetryRawConsumer consumer = new TelemetryRawConsumer(mapper, repository, fanout, metriken);
+
+        // Eingang 2026-09-18T10:00:01Z: 301 s voraus und 90 Tage plus 1 s zurueck.
+        consumer.onMessage(telemetry().replace("2026-09-18T10:00:00Z", "2026-09-18T10:05:02Z"));
+        consumer.onMessage(telemetry().replace("2026-09-18T10:00:00Z", "2026-06-20T10:00:00Z"));
+
+        assertThat(umschlag(registry, "telemetry", WriterVerwerfMetriken.MESSZEIT)).isEqualTo(2);
+        verifyNoInteractions(repository, fanout);
+
+        // 299 s voraus und 1 s innerhalb der 90 Tage.
+        consumer.onMessage(telemetry().replace("2026-09-18T10:00:00Z", "2026-09-18T10:05:00Z"));
+        consumer.onMessage(telemetry().replace("2026-09-18T10:00:00Z", "2026-06-20T10:00:02Z"));
+
+        verify(repository, times(2)).insert(any());
+        assertThat(umschlag(registry, "telemetry", WriterVerwerfMetriken.MESSZEIT)).isEqualTo(2);
+    }
+
+    @Test
+    void telemetryV2SchreibtNurDieEntitaetenMitMoeglicherZeit() throws Exception {
+        SimpleMeterRegistry registry = new SimpleMeterRegistry();
+        WriterVerwerfMetriken metriken = new WriterVerwerfMetriken(registry);
+        TelemetryV2WriteRepository repository = mock(TelemetryV2WriteRepository.class);
+        TelemetryV2RawConsumer consumer = new TelemetryV2RawConsumer(mapper, repository, metriken);
+        String umschlag = "{\"tenant_id\":\"" + TENANT + "\",\"site_id\":\"" + SITE + "\",\"device_id\":\""
+                + DEVICE + "\",\"observed_at\":\"2026-09-18T10:00:00Z\",\"ingested_at\":\"2026-09-18T10:00:01Z\","
+                + "\"entities\":{\"ohne\":{\"channels\":{\"power_kw\":1}},"
+                + "\"innen\":{\"ts\":\"2026-06-20T10:00:02Z\",\"channels\":{\"power_kw\":2}},"
+                + "\"alt\":{\"ts\":\"2026-06-20T10:00:00Z\",\"channels\":{\"power_kw\":3}},"
+                + "\"voraus\":{\"ts\":\"2026-09-18T10:05:02Z\",\"channels\":{\"power_kw\":4}}}}";
+
+        consumer.onMessage(umschlag);
+        // Unmoegliche Zeit des Umschlags: nichts davon geht an die Datenbank.
+        consumer.onMessage(umschlag.replace("\"observed_at\":\"2026-09-18T10:00:00Z\"",
+                "\"observed_at\":\"2019-01-01T00:00:00Z\""));
+
+        ArgumentCaptor<TelemetryV2RawEvent> geschrieben = ArgumentCaptor.forClass(TelemetryV2RawEvent.class);
+        verify(repository).insert(geschrieben.capture());
+        assertThat(geschrieben.getValue().entities().fieldNames()).toIterable()
+                .containsExactly("ohne", "innen");
+        assertThat(umschlag(registry, "telemetry_v2", WriterVerwerfMetriken.MESSZEIT)).isEqualTo(2);
     }
 
     @Test

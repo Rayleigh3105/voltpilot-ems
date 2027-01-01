@@ -60,6 +60,8 @@ public class IngestMetriken {
     static final String UNGUELTIG = "ungueltig";
 
     static final String IDENTITAET = "identitaet";
+    /** v1: {@code ts} ausserhalb der Messzeit-Grenzen ({@link Messzeitregel}). */
+    static final String MESSZEIT = "messzeit";
     static final String SERIALISIERUNG = "serialisierung";
     /** UEMS AP-20 IP-16: der Umschlag gehoert zu einem beendeten Kundenbereich ({@link BeendeteKundenbereiche}). */
     static final String KUNDENBEREICH_BEENDET = "kundenbereich_beendet";
@@ -69,7 +71,7 @@ public class IngestMetriken {
 
     private static final String[] STROEME = {MEASUREMENTS, TELEMETRY, TELEMETRY_V2, EVENTS};
     private static final String[] GRUENDE = {UNGUELTIG, IDENTITAET, SERIALISIERUNG, KUNDENBEREICH_BEENDET,
-            NICHT_SENDBAR};
+            NICHT_SENDBAR, MESSZEIT};
 
     private final Map<String, Counter> angenommen;
     private final Map<String, Counter> weitergereicht;

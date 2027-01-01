@@ -107,7 +107,11 @@ class BrokerVerlustMetrikTest {
         abonnent.close();
 
         MqttClient box = new MqttClient(broker, "vertrag-box", new MemoryPersistence());
-        box.connect();
+        // Paho gibt publish() frei, bevor es die Nachricht aus „im Flug“ austraegt; unter Last laeuft dieser Zaehler
+        // nach und die Vorgabe 10 weist die naechste Sendung ab, obwohl immer nur eine offen ist.
+        MqttConnectOptions schnell = new MqttConnectOptions();
+        schnell.setMaxInflight(1000);
+        box.connect(schnell);
         int gesendet = 1_500;
         for (int i = 0; i < gesendet; i++) {
             box.publish("ems/vertrag/anlage/box/status", ("{\"n\":" + i + "}").getBytes(StandardCharsets.UTF_8),

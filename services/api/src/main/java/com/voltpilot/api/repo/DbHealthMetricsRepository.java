@@ -1,6 +1,7 @@
 package com.voltpilot.api.repo;
 
 import com.voltpilot.api.metrics.DbHealthMetrics;
+import com.voltpilot.api.metrics.DbHealthMetrics.HypertableChunks;
 import com.voltpilot.api.metrics.DbHealthMetrics.HypertableSize;
 import com.voltpilot.api.metrics.DbHealthMetrics.JobStat;
 import com.voltpilot.api.metrics.DbHealthMetrics.OptimizerCycle;
@@ -67,6 +68,18 @@ public class DbHealthMetricsRepository {
                     sizes.add(new HypertableSize(rs.getString("name"), rs.getLong("bytes")));
                 });
         return sizes;
+    }
+
+    /** Zahl der Abschnitte (Chunks) je Hypertable; reiner Katalog-Zugriff, anders als die Groessen. */
+    public List<HypertableChunks> hypertableChunks() {
+        List<HypertableChunks> chunks = new ArrayList<>();
+        admin.query(
+                "SELECT hypertable_name AS name, num_chunks "
+                        + "FROM timescaledb_information.hypertables ORDER BY hypertable_name",
+                rs -> {
+                    chunks.add(new HypertableChunks(rs.getString("name"), rs.getLong("num_chunks")));
+                });
+        return chunks;
     }
 
     /**

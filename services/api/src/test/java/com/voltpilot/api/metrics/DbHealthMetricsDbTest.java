@@ -159,6 +159,19 @@ class DbHealthMetricsDbTest {
         assertThat(bytes).isGreaterThan(0.0);
     }
 
+    /** Audit-Fund INFRA-1: die Admin-Rolle liest die Abschnittszahl, auf der der Alarm liegt. */
+    @Test
+    void theChunkCountOfTelemetryIsExposed() throws Exception {
+        try (Connection c = superuser().getConnection(); Statement s = c.createStatement()) {
+            s.execute("INSERT INTO telemetry (time, tenant_id, site_id, device_id, power_kw) "
+                    + "SELECT now() - (g * interval '7 days'), '00000000-0000-0000-0000-0000000000a0', "
+                    + "'00000000-0000-0000-0000-0000000000f0', gen_random_uuid(), 1.0 "
+                    + "FROM generate_series(1, 3) g");
+        }
+        assertThat(line(scrape(), "voltpilot_db_hypertable_chunks{table=\"telemetry\"}"))
+                .endsWith(" 3.0");
+    }
+
     @Test
     void everyStorageClassIsVisibleForTheInternalTenantId() {
         String scrape = storageScrape();

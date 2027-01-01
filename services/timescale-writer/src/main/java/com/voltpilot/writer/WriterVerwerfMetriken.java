@@ -22,9 +22,11 @@ public class WriterVerwerfMetriken {
     static final String UNGUELTIG = "ungueltig";
     static final String IDENTITAET = "identitaet";
     static final String PFLICHTFELD = "pflichtfeld";
+    /** Messzeit ausserhalb der Grenzen ({@link Messzeitregel}). */
+    static final String MESSZEIT = "messzeit";
 
     private static final String[] STROEME = {"measurements", "telemetry", "telemetry_v2", "events"};
-    private static final String[] GRUENDE = {UNLESBAR, UNGUELTIG, IDENTITAET, PFLICHTFELD};
+    private static final String[] GRUENDE = {UNLESBAR, UNGUELTIG, IDENTITAET, PFLICHTFELD, MESSZEIT};
 
     private final Map<String, Map<String, Counter>> umschlaege;
     private final Map<String, Counter> samples;

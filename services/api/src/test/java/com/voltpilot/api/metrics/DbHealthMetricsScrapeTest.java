@@ -2,6 +2,7 @@ package com.voltpilot.api.metrics;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.voltpilot.api.metrics.DbHealthMetrics.HypertableChunks;
 import com.voltpilot.api.metrics.DbHealthMetrics.HypertableSize;
 import com.voltpilot.api.metrics.DbHealthMetrics.JobStat;
 import com.voltpilot.api.metrics.DbHealthMetrics.OptimizerCycle;
@@ -36,6 +37,7 @@ class DbHealthMetricsScrapeTest {
     /** Eine ueberschreibbare Attrappe der Datenbank-Schicht. */
     private static final class StubRepo extends DbHealthMetricsRepository {
         private List<HypertableSize> sizes = new ArrayList<>();
+        private List<HypertableChunks> chunks = new ArrayList<>();
         private List<JobStat> jobs = new ArrayList<>();
         private OptimizerCycle cycle;
         private boolean explode;
@@ -52,6 +54,11 @@ class DbHealthMetricsScrapeTest {
             }
             sizeReads++;
             return new ArrayList<>(sizes);
+        }
+
+        @Override
+        public List<HypertableChunks> hypertableChunks() {
+            return new ArrayList<>(chunks);
         }
 
         @Override
@@ -74,6 +81,7 @@ class DbHealthMetricsScrapeTest {
         StubRepo repo = new StubRepo();
         repo.sizes.add(new HypertableSize("telemetry", 12_000_000L));
         repo.sizes.add(new HypertableSize("forecast", 3_000_000L));
+        repo.chunks.add(new HypertableChunks("telemetry", 27L));
 
         // Ein fehlgeschlagener Retention-Job, ein gesunder Kompressions-Job, ein
         // noch nie gelaufener, und der TimescaleDB-Nutzungs-Reporter (muss RAUS).
@@ -137,6 +145,7 @@ class DbHealthMetricsScrapeTest {
         String scrape = scrapeOf(fleet());
         assertThat(scrape)
                 .contains("voltpilot_db_total_bytes{")
+                .contains("voltpilot_db_hypertable_chunks{table=\"telemetry\"} 27.0")
                 .contains("voltpilot_db_job_last_run_failed{")
                 .contains("voltpilot_db_job_total_failures{")
                 .contains("voltpilot_db_job_last_successful_finish_timestamp_seconds{")
@@ -151,6 +160,7 @@ class DbHealthMetricsScrapeTest {
         // darf KEINE voltpilot_-Zeile geben, deren Name nicht vereinbart ist.
         Set<String> vereinbart = Set.of(
                 DbHealthMetricsCollector.DB_TOTAL_BYTES,
+                DbHealthMetricsCollector.HYPERTABLE_CHUNKS,
                 DbHealthMetricsCollector.JOB_LAST_RUN_FAILED,
                 DbHealthMetricsCollector.JOB_TOTAL_FAILURES,
                 DbHealthMetricsCollector.JOB_LAST_SUCCESSFUL_FINISH,

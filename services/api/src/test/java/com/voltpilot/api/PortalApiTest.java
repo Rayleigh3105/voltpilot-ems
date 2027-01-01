@@ -673,6 +673,32 @@ class PortalApiTest {
                 .isAfter(java.time.Instant.now().minusSeconds(120));
     }
 
+    /** Audit-Fund INFRA-1: das v1-„zuletzt gesehen" liest wie v2 nur 7 Tage Messzeit. */
+    @Test
+    void lastSeenReadsOnlyTheLastSevenDaysOfV1Telemetry() {
+        String demo = token("demo", "demo");
+        String site = createSite(demo, "Zuletzt gesehen v1", "DE-LU", "eigenverbrauch");
+        String device = claimDeviceInto(demo, site, "lastseen-v1-window");
+        String insert = "INSERT INTO telemetry (time, received_at, tenant_id, site_id, device_id, power_kw) "
+                + "VALUES (now() - interval '%s', now(), '00000000-0000-0000-0000-000000000001', '"
+                + site + "', '" + device + "', 1.0)";
+
+        exec(insert.formatted("8 days"));
+        assertThat(lastSeenOf(demo, device)).isNull();
+
+        exec(insert.formatted("6 days"));
+        assertThat(lastSeenOf(demo, device)).isNotNull();
+    }
+
+    private Object lastSeenOf(String bearer, String deviceId) {
+        return com.voltpilot.api.SichtbareListenTestLeser.lesen(rest,
+                        url("/api/v1/devices"), HttpMethod.GET, new HttpEntity<>(bearer(bearer)),
+                        new ParameterizedTypeReference<List<Map<String, Object>>>() {})
+                .getBody().stream()
+                .filter(d -> deviceId.equals(d.get("id")))
+                .findFirst().orElseThrow().get("lastSeenAt");
+    }
+
     @Test
     void overviewTreatsAHeartbeatOnlyReadBoxAsConnectedAndPreservesOneBoxTelemetryFallback() {
         String demo = token("demo", "demo");

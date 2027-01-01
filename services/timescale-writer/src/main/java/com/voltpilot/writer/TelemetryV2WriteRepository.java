@@ -72,7 +72,8 @@ public class TelemetryV2WriteRepository {
             if (channels == null || !channels.isObject()) {
                 continue;
             }
-            Instant observedAt = entityObservedAt(entity.getValue(), event.observed_at());
+            Instant ts = entityTs(entity.getValue());
+            Instant observedAt = ts != null ? ts : event.observed_at();
             for (Iterator<Map.Entry<String, JsonNode>> it = channels.fields(); it.hasNext();) {
                 Map.Entry<String, JsonNode> channel = it.next();
                 if (!channel.getValue().isNumber()
@@ -143,17 +144,17 @@ public class TelemetryV2WriteRepository {
                 deviceId, Timestamp.from(observedAt), Timestamp.from(observedAt));
     }
 
-    /** The entity's own ts when present and parseable, else the event's. */
-    private Instant entityObservedAt(JsonNode entity, Instant fallback) {
+    /** The entity's own ts when present and parseable, else {@code null} (the event's counts). */
+    static Instant entityTs(JsonNode entity) {
         JsonNode ts = entity.get("ts");
         if (ts == null || !ts.isTextual()) {
-            return fallback;
+            return null;
         }
         try {
             return OffsetDateTime.parse(ts.asText()).toInstant();
         } catch (DateTimeParseException e) {
             log.debug("unparseable entity ts '{}', using event observed_at", ts.asText());
-            return fallback;
+            return null;
         }
     }
 }

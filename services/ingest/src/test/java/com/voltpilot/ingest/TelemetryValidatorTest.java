@@ -19,7 +19,7 @@ class TelemetryValidatorTest {
     private static final String DEVICE = "00000000-0000-0000-0000-000000000003";
     private static final String TOPIC = "ems/" + TENANT + "/" + SITE + "/" + DEVICE + "/telemetry";
 
-    private final TelemetryValidator validator = new TelemetryValidator(new ObjectMapper());
+    private final TelemetryValidator validator = new TelemetryValidator(new ObjectMapper(), Messzeitregel.E13);
     private final Instant now = Instant.parse("2026-07-01T09:00:00Z");
 
     private static String payload(String tenant, String site, String device, String version) {
@@ -49,6 +49,22 @@ class TelemetryValidatorTest {
         assertThat(e.source_topic()).isEqualTo(TOPIC);
         assertThat(e.measurements().get("grid_limit_kw").asDouble()).isEqualTo(50.0);
         assertThat(e.kafkaKey()).isEqualTo(TENANT + ":" + SITE);
+    }
+
+    /** Audit-Fund INFRA-1: v1 gilt dieselbe Grenze wie v2 (E13), je eine Sekunde innerhalb und ausserhalb. */
+    @Test
+    void acceptsTimesJustInsideAndRefusesTimesJustOutsideBothLimits() {
+        for (Instant ts : new Instant[] {now.plusSeconds(299), now.minusSeconds(90 * 86_400 - 1)}) {
+            assertThat(validator.toEvent(TOPIC, at(ts), now).observed_at()).isEqualTo(ts);
+        }
+        assertThatThrownBy(() -> validator.toEvent(TOPIC, at(now.plusSeconds(301)), now))
+                .isInstanceOf(MesszeitAbgewiesen.class).hasMessageContaining("clock_ahead by 301 s");
+        assertThatThrownBy(() -> validator.toEvent(TOPIC, at(now.minusSeconds(90 * 86_400 + 1)), now))
+                .isInstanceOf(MesszeitAbgewiesen.class).hasMessageContaining("too_old by 7776001 s");
+    }
+
+    private static String at(Instant ts) {
+        return payload(TENANT, SITE, DEVICE, "1.0").replace("2026-07-01T08:58:45.827Z", ts.toString());
     }
 
     @Test

@@ -81,6 +81,10 @@ public class TelemetryIngestHandler {
         TelemetryRawEvent event;
         try {
             event = validator.toEvent(mqttTopic, payload, clock.instant());
+        } catch (MesszeitAbgewiesen e) {
+            metriken.verworfen(IngestMetriken.TELEMETRY, IngestMetriken.MESSZEIT);
+            log.warn("Dropping telemetry with implausible time on '{}': {}", mqttTopic, e.getMessage());
+            return List.of();
         } catch (InvalidTelemetryException e) {
             // Der v1-Validator wirft EINE Ausnahmeart fuer unlesbares JSON, fehlende Pflichtfelder
             // UND eine Topic-Abweichung; ohne Grund-Kennung bleibt hier nur das grobe Label.

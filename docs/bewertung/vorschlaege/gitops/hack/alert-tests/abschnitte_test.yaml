@@ -1,0 +1,30 @@
+# Beweist VoltPilotTelemetrieAbschnitte: schweigt beim normalen Wochenschritt, feuert bei der Flut.
+rule_files:
+  - abschnitte_rules.yaml
+evaluation_interval: 1h
+tests:
+  - interval: 1h
+    input_series:
+      - series: 'voltpilot_db_hypertable_chunks{namespace="normal", table="telemetry"}'
+        values: '27x24 28x24'
+      - series: 'voltpilot_db_hypertable_chunks{namespace="flut", table="telemetry"}'
+        values: '27x24 40x24'
+      - series: 'voltpilot_db_hypertable_chunks{namespace="normal", table="telemetry_v2"}'
+        values: '6x24 40x24'
+    alert_rule_test:
+      - eval_time: 36h
+        alertname: VoltPilotTelemetrieAbschnitte
+        exp_alerts:
+          - exp_labels:
+              namespace: flut
+              teil: datenhaltung
+              severity: warning
+            exp_annotations:
+              summary: "telemetry hat innerhalb eines Tages mehr als zwei Abschnitte dazubekommen"
+              description: >-
+                Normal ist ein neuer Abschnitt je Woche. Viele neue Abschnitte bremsen Abfragen aller
+                Kunden; sie entstehen durch Messzeiten, die weit gestreut sind.
+              massnahme: >-
+                In timescaledb_information.chunks die range_start der neuen Abschnitte ansehen, dann die
+                Boxen mit Zeilen in diesem Zeitraum suchen; im Writer- und Ingest-Log nach
+                "implausible time" sehen.

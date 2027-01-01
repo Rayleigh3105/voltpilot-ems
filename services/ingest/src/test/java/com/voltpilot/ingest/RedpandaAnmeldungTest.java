@@ -8,6 +8,7 @@ import java.io.IOException;
 import java.net.ServerSocket;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -50,7 +51,7 @@ class RedpandaAnmeldungTest {
     private static final String ANLAGE = "00000000-0000-0000-0000-000000000002";
     private static final String BOX = "00000000-0000-0000-0000-000000000003";
     private static final String WERT = "{\"schema_version\":\"1.0\",\"tenant_id\":\"" + MANDANT + "\",\"site_id\":\""
-            + ANLAGE + "\",\"device_id\":\"" + BOX + "\",\"ts\":\"2026-12-20T11:36:33.500Z\",\"seq\":1,"
+            + ANLAGE + "\",\"device_id\":\"" + BOX + "\",\"ts\":\"" + Instant.now() + "\",\"seq\":1,"
             + "\"measurements\":{\"power_kw\":7.25}}";
 
     @Test

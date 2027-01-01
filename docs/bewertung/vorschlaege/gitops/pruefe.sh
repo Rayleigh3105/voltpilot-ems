@@ -24,6 +24,7 @@ HIER="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PAARE=(
   "infra/monitoring/datenebene/prometheusrule-sicherung.yaml|sicherung_test.yaml|sicherung_rules.yaml"
   "infra/monitoring/api/prometheusrule-ueberwachung.yaml|ueberwachung_test.yaml|ueberwachung_rules.yaml"
+  "infra/monitoring/api/prometheusrule-abschnitte.yaml|abschnitte_test.yaml|abschnitte_rules.yaml"
 )
 
 command -v promtool >/dev/null 2>&1 || { echo "fehlt: promtool (brew install prometheus) - Vorschlag nicht bewiesen" >&2; exit 2; }

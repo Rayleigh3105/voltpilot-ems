@@ -28,6 +28,7 @@ import org.apache.kafka.clients.consumer.KafkaConsumer;
 import org.apache.kafka.common.TopicPartition;
 import org.apache.kafka.common.serialization.StringDeserializer;
 import org.eclipse.paho.client.mqttv3.MqttClient;
+import org.eclipse.paho.client.mqttv3.MqttConnectOptions;
 import org.eclipse.paho.client.mqttv3.persist.MemoryPersistence;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
@@ -204,7 +205,11 @@ class IngestNichtsVerlorenTest {
     private static MqttClient box() throws Exception {
         MqttClient c = new MqttClient("tcp://" + EMQX.getHost() + ":" + MQTT_PORT,
                 "box-" + UUID.randomUUID(), new MemoryPersistence());
-        c.connect();
+        // Paho gibt publish() frei, bevor es die Nachricht aus „im Flug“ austraegt; unter Last laeuft dieser Zaehler
+        // nach und die Vorgabe 10 weist die naechste Sendung ab, obwohl immer nur eine offen ist.
+        MqttConnectOptions options = new MqttConnectOptions();
+        options.setMaxInflight(1000);
+        c.connect(options);
         return c;
     }
 

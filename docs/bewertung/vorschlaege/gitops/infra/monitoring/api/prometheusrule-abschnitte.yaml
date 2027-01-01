@@ -1,0 +1,38 @@
+# VORSCHLAG aus voltpilot-ems (Audit: Messwerte mit unmöglicher Zeit) - gehoert nach gitops
+# infra/monitoring/api/prometheusrule-abschnitte.yaml. Einbau: README.md daneben.
+#
+# `telemetry` hat je 7 Tage einen Abschnitt (Chunk) und keine Aufbewahrungsfrist: die Zahl waechst
+# im Betrieb um 1 je Woche. Datenannahme und Writer nehmen nur Zeiten von 90 Tagen zurueck bis
+# 300 Sekunden voraus an; in einer laufend befuellten Datenbank gibt es diese Abschnitte schon.
+# Kommen an einem Tag mehr als zwei dazu, schreibt etwas an den Grenzen vorbei.
+#
+#   voltpilot_db_hypertable_chunks{table="telemetry"}   aus der api, je Takt (60 s)
+#
+# Erwarteter Fehlalarm: nach einer neuen oder geleerten Datenbank, wenn Boxen bis zu 90 Tage
+# nachliefern.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: api-abschnitte
+  labels:
+    app.kubernetes.io/name: api
+    app.kubernetes.io/component: alerting
+spec:
+  groups:
+    - name: api-abschnitte
+      rules:
+        - alert: VoltPilotTelemetrieAbschnitte
+          expr: >-
+            max by (namespace) (delta(voltpilot_db_hypertable_chunks{table="telemetry"}[1d])) > 2
+          labels:
+            teil: datenhaltung
+            severity: warning
+          annotations:
+            summary: "telemetry hat innerhalb eines Tages mehr als zwei Abschnitte dazubekommen"
+            description: >-
+              Normal ist ein neuer Abschnitt je Woche. Viele neue Abschnitte bremsen Abfragen aller
+              Kunden; sie entstehen durch Messzeiten, die weit gestreut sind.
+            massnahme: >-
+              In timescaledb_information.chunks die range_start der neuen Abschnitte ansehen, dann die
+              Boxen mit Zeilen in diesem Zeitraum suchen; im Writer- und Ingest-Log nach
+              "implausible time" sehen.

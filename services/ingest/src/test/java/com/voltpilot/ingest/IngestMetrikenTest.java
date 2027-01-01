@@ -162,9 +162,9 @@ class IngestMetrikenTest {
                 .hasSize(4).allMatch(l -> l.endsWith(" 0.0"));
         assertThat(zeilen.stream().filter(l -> l.startsWith("voltpilot_ingest_weitergereicht_total")))
                 .hasSize(4).allMatch(l -> l.endsWith(" 0.0"));
-        // vier Stroeme x fuenf Gruende
+        // vier Stroeme x sechs Gruende
         assertThat(zeilen.stream().filter(l -> l.startsWith("voltpilot_ingest_verworfen_total")))
-                .hasSize(20).allMatch(l -> l.endsWith(" 0.0"));
+                .hasSize(24).allMatch(l -> l.endsWith(" 0.0"));
 
         assertThat(zeilen).allSatisfy(zeile ->
                 assertThat(zeile).doesNotContain(TENANT, SITE, DEVICE, EREIGNIS_KB, EREIGNIS_BOX));
@@ -185,8 +185,22 @@ class IngestMetrikenTest {
     // ------------------------------------------- Stelle 1: v1-Telemetrie (Kernweg)
 
     private void v1(String topic, String payload, ObjectMapper mapper, KafkaTemplate<String, String> kafka) {
-        new TelemetryIngestHandler(new TelemetryValidator(MAPPER), mapper, kafka, "telemetry.raw",
+        new TelemetryIngestHandler(new TelemetryValidator(MAPPER, Messzeitregel.E13), mapper, kafka, "telemetry.raw",
                 uhr, metriken, SofortVersand.mit(metriken)).handle(new GenericMessage<>(payload), topic);
+    }
+
+    /** Audit-Fund INFRA-1: eine unmoegliche Zeit erreicht telemetry.raw nicht und ist als solche zaehlbar. */
+    @Test
+    void v1MitUnmoeglicherZeitZaehltAlsMesszeitUndWirdNichtWeitergereicht() {
+        KafkaTemplate<String, String> kafka = kafka();
+
+        v1("ems/" + TENANT + "/" + SITE + "/" + DEVICE + "/telemetry",
+                v1Payload().replace("2026-08-25T12:00:10Z", "2019-01-01T00:00:00Z"), MAPPER, kafka);
+
+        assertThat(verworfen(IngestMetriken.TELEMETRY, IngestMetriken.MESSZEIT)).isEqualTo(1);
+        assertThat(verworfenGesamt(IngestMetriken.TELEMETRY)).isEqualTo(1);
+        assertThat(weitergereicht(IngestMetriken.TELEMETRY)).isZero();
+        assertThat(sendungen).isEmpty();
     }
 
     @Test
