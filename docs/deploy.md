@@ -37,6 +37,7 @@ Ein roter Lauf hängt sein Log an die Issue „CI: automatische Fehlermeldungen"
 | Workflow | Beginn (UTC) |
 |---|---|
 | [Stückliste-Abgleich](../.forgejo/workflows/stueckliste-abgleich.yaml) | 05:40 |
+| [Stand der Speicher-Rechner-Daten](../.forgejo/workflows/speicher-rechner-daten.yaml) | montags 06:20 |
 | [OTA-Prüfstand](../.forgejo/workflows/edge-ota-soak.yaml) | 20:15 |
 | [Nightly test gate](../.forgejo/workflows/nightly-tests.yaml) | 21:00, zurzeit in Forgejo abgeschaltet |
 
@@ -51,7 +52,7 @@ Darum gilt für jede Änderung an einer Workflow-Datei mit `schedule:`, auch wen
 Bei einem Squash oder Merge-Commit ist der Name gleichgültig, weil `main` dann einen eigenen Commit bekommt.
 Zieht Forgejo auf das Container-Image um, hilft nur noch dieser Weg: Das git dort sortiert gleiche Commits nicht verlässlich.
 2. Der Checkout holt nach Zeitplan ausdrücklich `main`, sonst prüft der Lauf dauerhaft den Commit vom Tag der Eintragung.
-Die Zeile dafür steht in jeder der drei Dateien.
+Die Zeile dafür steht in jeder dieser Dateien.
 3. Nach dem Merge in der Laufliste nachsehen, ob der nächste Lauf kurz nach seiner Zeit von selbst dasteht.
 Forgejo zeigt eingetragene Zeitpläne nirgends an.
 

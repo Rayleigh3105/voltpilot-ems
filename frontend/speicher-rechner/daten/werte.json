@@ -1,0 +1,119 @@
+{
+  "jahr": 2027,
+  "stand": "2027-01-01",
+  "hinweis": "Jeder Wert nennt Quelle, Stand der Quelle (stand) und Nutzungsrecht (recht). geprueft ist der Tag, an dem er zuletzt mit der Quelle verglichen wurde. Jährlich im Januar erneuern.",
+  "rechte": {
+    "preisblatt": "Gesetzlich veröffentlichtes Preisblatt (§ 20 Abs. 1 EnWG); einzelne Preise als Tatsachen mit Quellenangabe übernommen.",
+    "gesetz": "Amtliches Werk, gemeinfrei (§ 5 UrhG).",
+    "zitat": "Einzelne Zahlen als Tatsachen mit Quellenangabe übernommen; keine Datenbank und kein Text.",
+    "cc-by": "CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/); Namensnennung wie unter quelle, Werte umgerechnet.",
+    "annahme": "Eigene Annahme von VoltPilot, keine fremden Rechte."
+  },
+  "netze": {
+    "geprueft": "2027-01-01",
+    "recht": "preisblatt",
+    "einheit": "lp in €/kW im Jahr, ap in €/kWh, netto; Jahresleistungspreissystem; 1 unter, 2 ab 2.500 Benutzungsstunden",
+    "betreiber": [
+      {
+        "id": "netze-bw", "name": "Netze BW", "stand": "2026-12-11",
+        "quelle": { "titel": "Preisblätter Netzentgelte Strom 2027", "url": "https://assets.cdn.netze-bw.de/xytfb1vrn7of/7n2uyuVHCiQYxVweEU4nhE/a3578c1e11b061ed49b50cca39f69d19/netzentgelte-strom-2027.pdf" },
+        "niederspannung": { "lp1": 16.86, "ap1": 0.0719, "lp2": 162.98, "ap2": 0.0135 },
+        "umspannung": { "lp1": 16.19, "ap1": 0.0611, "lp2": 142.69, "ap2": 0.0105 }
+      },
+      {
+        "id": "mitnetz", "name": "Mitnetz Strom", "stand": "2026-12",
+        "quelle": { "titel": "Preisblätter 2027 (endgültig)", "url": "https://www.mitnetz-strom.de/Media/docs/default-source/datei-ablage/2027_mns_pb_endg%C3%BCltig.pdf?sfvrsn=392a5ff8_0" },
+        "niederspannung": { "lp1": 42.52, "ap1": 0.0485, "lp2": 144.27, "ap2": 0.0078 },
+        "umspannung": { "lp1": 38.51, "ap1": 0.0456, "lp2": 136.51, "ap2": 0.0064 }
+      },
+      {
+        "id": "lew", "name": "LEW Verteilnetz", "stand": "2026-12-03",
+        "quelle": { "titel": "Netzentgelte Strom ab 01.01.2027", "url": "https://www.lew-verteilnetz.de/media/r30neyj5/20261203-lvn_netzentgelte-strom-ab-01012027.pdf" },
+        "niederspannung": { "lp1": 8.41, "ap1": 0.0578, "lp2": 102.1, "ap2": 0.0203 },
+        "umspannung": { "lp1": 5.81, "ap1": 0.0582, "lp2": 147.21, "ap2": 0.0016 }
+      },
+      {
+        "id": "stromnetz-berlin", "name": "Stromnetz Berlin", "stand": "2026-12-15",
+        "quelle": { "titel": "Netznutzungsentgelte ab 01.01.2027", "url": "https://www.stromnetz.berlin/files/globalassets/dokumente/entgelte/zugang/entgelte-01-01-2027/nne-b-2027_20261215.pdf" },
+        "niederspannung": { "lp1": 8.89, "ap1": 0.0771, "lp2": 104.81, "ap2": 0.0388 },
+        "umspannung": { "lp1": 6.77, "ap1": 0.0625, "lp2": 92.95, "ap2": 0.028 }
+      },
+      {
+        "id": "swm", "name": "SWM Infrastruktur (München)", "stand": "2026-12",
+        "quelle": { "titel": "Preisblatt Strom 2027", "url": "https://www.swm-infrastruktur.de/dam/swm-infrastruktur/dokumente/strom/netzzugang-netznutzungsentgelte/preisblaetter-2027/strom-preisblatt-2027.pdf" },
+        "niederspannung": { "lp1": 27.49, "ap1": 0.07, "lp2": 173.72, "ap2": 0.0115 },
+        "umspannung": { "lp1": 19.69, "ap1": 0.0614, "lp2": 163.81, "ap2": 0.0038 }
+      },
+      {
+        "id": "rheinnetz", "name": "RheinNetz (Köln)", "stand": "2026-12",
+        "quelle": { "titel": "Netzentgelte Strom ab dem 01.01.2027", "url": "https://web.cdn.rheinnetz.de/cms/dokumente/netzentgelte-strom/netzentgelte-strom-rheinnetz-ab-dem-01.01.2027.pdf" },
+        "niederspannung": { "lp1": 35.59, "ap1": 0.079, "lp2": 183.94, "ap2": 0.0196 },
+        "umspannung": { "lp1": 24.74, "ap1": 0.0624, "lp2": 153.95, "ap2": 0.0107 }
+      },
+      {
+        "id": "duesseldorf", "name": "Netzgesellschaft Düsseldorf", "stand": "2026-12-18",
+        "quelle": { "titel": "Preisblatt Netzentgelte Strom 2027", "url": "https://a.storyblok.com/f/274773/x/ba777a189c/2026-12-07_preisblatt-nne-strom-2027.pdf" },
+        "niederspannung": { "lp1": 21.11, "ap1": 0.0667, "lp2": 83.33, "ap2": 0.0418 },
+        "umspannung": { "lp1": 16.41, "ap1": 0.0607, "lp2": 127.8, "ap2": 0.0161 }
+      }
+    ]
+  },
+  "abgaben": {
+    "geprueft": "2027-01-01",
+    "einheit": "€/kWh netto, Umsatzsteuer als Anteil",
+    "kwkg": { "wert": 0.00451, "stand": "2026-12-11", "recht": "preisblatt", "quelle": { "titel": "Übertragungsnetzbetreiber, KWKG-Umlage 2027, abgedruckt im Preisblatt Netze BW 2027", "url": "https://www.netztransparenz.de/de-de/Erneuerbare-Energien-und-Umlagen/KWKG" } },
+    "offshore": { "wert": 0.01143, "stand": "2026-12-11", "recht": "preisblatt", "quelle": { "titel": "Übertragungsnetzbetreiber, Offshore-Netzumlage 2027, abgedruckt im Preisblatt Netze BW 2027", "url": "https://www.netztransparenz.de/de-de/Erneuerbare-Energien-und-Umlagen/Sonstige-Umlagen" } },
+    "besondereNetznutzung": { "wert": 0.02027, "stand": "2026-12-11", "recht": "preisblatt", "quelle": { "titel": "Übertragungsnetzbetreiber, Aufschlag für besondere Netznutzung 2027, abgedruckt im Preisblatt Netze BW 2027", "url": "https://www.netztransparenz.de/de-de/Erneuerbare-Energien-und-Umlagen/Sonstige-Umlagen" } },
+    "stromsteuer": { "wert": 0.0205, "stand": "2027-01-01", "recht": "gesetz", "quelle": { "titel": "§ 3 StromStG", "url": "https://www.gesetze-im-internet.de/stromstg/__3.html" } },
+    "stromsteuerProduzierendesGewerbe": { "wert": 0.0005, "stand": "2027-01-01", "recht": "gesetz", "quelle": { "titel": "§ 3 abzüglich Entlastung nach § 9b Abs. 2 StromStG (20 €/MWh)", "url": "https://www.gesetze-im-internet.de/stromstg/__9b.html" } },
+    "konzessionSondervertrag": { "wert": 0.0011, "stand": "2027-01-01", "recht": "gesetz", "quelle": { "titel": "Höchstbetrag § 2 Abs. 3 KAV", "url": "https://www.gesetze-im-internet.de/kav/__2.html" } },
+    "konzessionTarifkunde": { "wert": 0.0159, "stand": "2027-01-01", "recht": "gesetz", "quelle": { "titel": "Höchstbetrag § 2 Abs. 2 KAV, Gemeinden bis 100.000 Einwohner", "url": "https://www.gesetze-im-internet.de/kav/__2.html" } },
+    "umsatzsteuer": { "wert": 0.19, "stand": "2027-01-01", "recht": "gesetz", "quelle": { "titel": "§ 12 Abs. 1 UStG", "url": "https://www.gesetze-im-internet.de/ustg_1980/__12.html" } }
+  },
+  "eeg": {
+    "geprueft": "2027-01-01",
+    "stand": "2026-12-21",
+    "recht": "gesetz",
+    "gilt": "Solaranlagen auf Gebäuden mit Inbetriebnahme 2027 (EEG 2027, BGBl. 2026 I Nr. 426; Förderteile stehen unter dem Vorbehalt der EU-Genehmigung)",
+    "quelle": { "titel": "EEG, Fassung ab 01.01.2027: §§ 9, 21, 48, 51, 53", "url": "https://www.gesetze-im-internet.de/eeg_2014/BJNR106610014.html" },
+    "einspeiseverguetungUnter20Kw": { "wert": 0.07, "einheit": "€/kWh", "herleitung": "anzulegender Wert 8,00 ct (§ 48 Abs. 2) minus 1,00 ct (§ 53 Abs. 2)" },
+    "anzulegenderWertGewerbe": { "wert": 0.062, "einheit": "€/kWh", "herleitung": "§ 48 Abs. 1; als Erlös des Betriebs angenommen, ab 20 kW gilt Direktvermarktung oder Marktwertdurchleitung (§ 21)" },
+    "einspeisegrenzeAnteilUnter100Kw": { "wert": 0.5, "einheit": "Anteil der Modulleistung", "herleitung": "§ 9 Abs. 2 Nr. 3 und Abs. 2b; ab 100 kW Fernsteuerung statt fester Grenze" },
+    "nichtsBeiNegativemPreis": { "wert": true, "herleitung": "§ 51 Abs. 1; Anlagen unter 100 kW erst ab dem Jahr nach Einbau des intelligenten Messsystems (§ 51 Abs. 2), der Rechner rechnet vorsichtig ab Beginn" }
+  },
+  "strompreis": {
+    "geprueft": "2027-01-01",
+    "haushaltFest": { "wert": 0.33, "einheit": "€/kWh brutto, ohne Grundpreis", "stand": "2026-10", "recht": "zitat", "quelle": { "titel": "BDEW-Strompreisanalyse Oktober 2026: 37,3 ct/kWh bei 3.500 kWh einschließlich Grundpreis", "url": "https://www.bdew.de/media/documents/BDEW_Strompreisanalyse_102026_1.pdf" }, "herleitung": "Abzug von rund 4 ct Grundpreisanteil ist eine Annahme von VoltPilot" },
+    "gewerbeDurchschnitt": { "wert": 0.2366, "einheit": "€/kWh netto, 20 bis 500 MWh, 1. Halbjahr 2026, vorläufig", "stand": "2026-09-30", "recht": "zitat", "quelle": { "titel": "Statistisches Bundesamt (Destatis), Pressemitteilung Nr. 345", "url": "https://www.destatis.de/DE/Presse/Pressemitteilungen/2026/09/PD26_345_61243.html" } },
+    "haushaltBoerseAufschlag": { "wert": 0.19, "einheit": "€/kWh netto auf den Börsenpreis, mit Netzentgelt, dazu Umsatzsteuer", "stand": "2027-01-01", "recht": "annahme", "quelle": { "titel": "Annahme VoltPilot für dynamische Haushaltstarife" } },
+    "gewerbeVertrieb": { "wert": 0.01049, "einheit": "€/kWh netto auf den Börsenpreis für Beschaffung und Vertrieb", "stand": "2027-01-01", "recht": "annahme", "quelle": { "titel": "Annahme VoltPilot" } }
+  },
+  "speicher": {
+    "geprueft": "2027-01-01",
+    "haushalt": {
+      "stand": "2026-11-03",
+      "recht": "zitat",
+      "einheit": "€/kWh einschließlich Installation und Umsatzsteuer, gemeinsam mit Solaranlage",
+      "quelle": { "titel": "Verbraucherzentrale NRW, Auswertung von 70 Angeboten Januar 2025 bis August 2026", "url": "https://www.verbraucherzentrale.nrw/wissen/energie/erneuerbare-energien/was-kostet-eine-photovoltaikanlage-49155" },
+      "mittelpreise": [[5, 510], [7, 480], [9, 410], [11, 390], [14, 360]],
+      "preisstuetzen": [[0, 1320], [16, 5608]],
+      "herleitung": "Ausgleichsgerade durch die fünf Größenklassen (Mitte der Klasse mal Mittelpreis)"
+    },
+    "gewerbe": {
+      "stand": "2026-05-07",
+      "recht": "zitat",
+      "einheit": "€ netto, betriebsbereit; Richtwerte, keine Angebotsstatistik",
+      "quelle": { "titel": "Landwirtschaftskammer Niedersachsen, Batteriespeicher: Mit Akkus den Eigenverbrauch gezielt steigern", "url": "https://www.lwk-niedersachsen.de/lwk/news/36097_Batteriespeicher_Mit_Akkus_den_Eigenverbrauch_gezielt_steigern" },
+      "preisstuetzen": [[0, 2150], [30, 13500], [100, 40000], [500, 150000]],
+      "herleitung": "30 kWh zu 450 €/kWh (Rechenbeispiel), 100 kWh zu 400 €/kWh, 500 kWh zu 300 €/kWh; der Sockel bei 0 kWh setzt die Gerade 30 bis 100 kWh fort"
+    }
+  },
+  "annahmen": {
+    "geprueft": "2027-01-01",
+    "stand": "2027-01-01",
+    "recht": "annahme",
+    "quelle": { "titel": "Annahmen VoltPilot; Wirkungsgrad 90 %, 15 Jahre, 4 % Zins und 1 % Wartung wie im Rechenbeispiel der Landwirtschaftskammer Niedersachsen", "url": "https://www.lwk-niedersachsen.de/lwk/news/36097_Batteriespeicher_Mit_Akkus_den_Eigenverbrauch_gezielt_steigern" },
+    "haushalt": { "wirkungsgrad": 0.9, "mittlereKapazitaet": 0.85, "leistungJeKwh": 0.5, "verschleissEurJeKwh": 0.02, "eigenverbrauchW": 10, "eigenverbrauchEurJeKwh": 0.33, "wartungAnteil": 0, "zins": 0.03, "jahre": 15 },
+    "gewerbe": { "wirkungsgrad": 0.88, "mittlereKapazitaet": 0.92, "leistungJeKwh": 0.5, "verschleissEurJeKwh": 0.02, "eigenverbrauchW": 60, "eigenverbrauchEurJeKwh": 0.2, "wartungAnteil": 0.01, "zins": 0.04, "jahre": 15 }
+  }
+}

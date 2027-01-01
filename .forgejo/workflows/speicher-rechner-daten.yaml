@@ -1,0 +1,33 @@
+name: Speicher-Rechner, Stand der Daten
+
+# Meldet, wenn die Datendatei des Speicher-Rechners älter als ein Jahr ist (Netzpreise, Abgaben,
+# EEG, Speicherpreise wechseln jährlich). Eigener Zeitplan statt Teil des Deploy-Gates: ein
+# veralteter Stand soll keinen anderen Dienst aufhalten.
+# Änderungen an dieser Datei brauchen einen Zweignamen nach docs/deploy.md, Abschnitt "Zeitpläne".
+on:
+  schedule:
+    - cron: '20 6 * * 1'
+  workflow_dispatch:
+
+jobs:
+  stand:
+    name: Stand der Daten
+    runs-on: ubuntu-latest-mo
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'schedule' && 'main' || '' }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Alter der Datendatei
+        working-directory: frontend/speicher-rechner
+        run: node test/stand-probe.mjs 2>&1 | tee /tmp/ci-stand.log; exit "${PIPESTATUS[0]}"
+      - name: CI-Fehlerbericht
+        if: failure()
+        run: |
+          "$GITHUB_WORKSPACE/tools/ci/report-failure.sh" "Speicher-Rechner: Daten veraltet" /tmp/ci-stand.log
+        env:
+          FORGEJO_USERNAME: ${{ secrets.FORGEJO_USERNAME }}
+          FORGEJO_PASSWORD: ${{ secrets.FORGEJO_PASSWORD }}

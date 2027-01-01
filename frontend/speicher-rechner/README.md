@@ -17,6 +17,10 @@ const ergebnis = await rechner.rechne(fall, (anteil, groessen) => {});
 Alle Reihen haben 35.040 Viertelstunden, Leistung in kW und Börsenpreise in €/MWh.
 `packe` und `entpacke` sind das Dateiformat für Reihen.
 
+## Daten
+
+Preise, Abgaben, Börsenpreise, Solarertrag und Lastgänge stehen in `daten/speicher-rechner-daten.bin`, jeweils mit Quelle, Stand und Nutzungsrecht; siehe [daten/README.md](daten/README.md).
+
 ## Wie gerechnet wird
 
 - Jede Größe fährt dasselbe Jahr; Solarstrom, Lastspitzen, günstiges Laden und Reserve teilen sich einen Speicher.
@@ -42,6 +46,7 @@ Ein unvollständiges Jahr wird aus den nächstgelegenen gleichen Wochentagen erg
 npm ci
 npm run typecheck
 npm test
+npm run probe:stand     # Datendatei nicht älter als ein Jahr
 npm run probe:browser   # gebauter Worker in Chromium (einmalig: npx playwright install chromium)
 ```
 

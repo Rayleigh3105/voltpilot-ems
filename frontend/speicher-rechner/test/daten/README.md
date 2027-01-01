@@ -1,5 +1,7 @@
 # Messdaten der Prüfungen
 
+Die Daten, mit denen der Rechner auf der Website rechnet, liegen in [`../../daten`](../../daten/README.md).
+
 Alle Reihen sind auf Viertelstunden und ein gemeinsames Kalenderjahr gebracht, teils auf Jahresverbräuche skaliert.
 
 | Reihe | Inhalt | Quelle | Lizenz |
