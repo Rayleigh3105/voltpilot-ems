@@ -166,6 +166,10 @@ type Session struct {
 	// known, and then the configured minimum alone applies (byte-for-byte
 	// the behaviour before).
 	FloorKw float64
+	// HeldKw is set when the connector does not keep its limit (LimitWatch):
+	// what it is measured drawing. The others get only what is left beside it;
+	// it is still allocated a limit, which keeps testing it. nil = it obeys.
+	HeldKw *float64
 	// Since is when this session became a claimant. It is the fairness anchor:
 	// the queue order is by arrival, then rotated.
 	Since time.Time
@@ -676,6 +680,60 @@ type Input struct {
 // Decide is THE allocation. Deterministic: the same input yields the same plan,
 // down to the ordering.
 func Decide(in Input) Plan {
+	var held []Session
+	var free []Session
+	for _, s := range in.Sessions {
+		if s.HeldKw != nil {
+			held = append(held, s)
+		} else {
+			free = append(free, s)
+		}
+	}
+	if len(held) == 0 {
+		return decide(in)
+	}
+	// First as if everybody obeyed: that is the limit a held connector gets.
+	asIfAll := decide(in)
+	reserved := 0.0
+	own := []Allocation{}
+	ownKw := 0.0
+	for _, s := range held {
+		a, _ := asIfAll.Get(s.Key)
+		own = append(own, a)
+		ownKw += a.Kw
+		// Never less than its own limit: it may use that at any moment.
+		reserved += math.Max(*s.HeldKw, a.Kw)
+	}
+	less := func(p *float64) *float64 {
+		if p == nil {
+			return nil
+		}
+		v := math.Max(0, *p-reserved)
+		return &v
+	}
+	budget := in.Settings.WithDefaults().BudgetKw()
+	if in.BudgetKw != nil {
+		budget = *in.BudgetKw
+	}
+	rest := in
+	rest.Sessions = free
+	rest.BudgetKw = less(&budget)
+	rest.SourceBudgetKw = less(in.SourceBudgetKw)
+	rest.SourceBudgetAboveStorageKw = less(in.SourceBudgetAboveStorageKw)
+	rest.SourceBudgetBelowStorageKw = less(in.SourceBudgetBelowStorageKw)
+	plan := decide(rest)
+	// The plan keeps reporting the site's budgets, not the remainder.
+	plan.BudgetKw = asIfAll.BudgetKw
+	plan.SourceBudgetKw = asIfAll.SourceBudgetKw
+	plan.SourceBudgetAboveStorageKw = asIfAll.SourceBudgetAboveStorageKw
+	plan.Allocations = append(plan.Allocations, own...)
+	sort.Slice(plan.Allocations, func(i, j int) bool { return plan.Allocations[i].Key < plan.Allocations[j].Key })
+	plan.AllocatedKw = round3(plan.AllocatedKw + ownKw)
+	return plan
+}
+
+// decide allocates among sessions that all keep their limit.
+func decide(in Input) Plan {
 	set := in.Settings.WithDefaults()
 	pacing := in.Pacing.WithDefaults()
 	budget := set.BudgetKw()

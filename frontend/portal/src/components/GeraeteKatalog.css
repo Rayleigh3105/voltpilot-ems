@@ -280,6 +280,16 @@
   outline: 2px solid var(--vp-focus-ring-color);
   outline-offset: -2px;
 }
+.vp-kat-eintrag.is-wallbox-offen,
+.vp-kat-eintrag.is-wallbox-offen:hover {
+  cursor: default;
+  background: var(--vp-bg-light);
+  box-shadow: none;
+  border-color: var(--vp-gray);
+}
+.vp-kat-eintrag.is-wallbox-offen b {
+  color: var(--vp-text-gray);
+}
 .vp-kat-eintrag.is-fund {
   background: var(--vp-mint-start);
 }

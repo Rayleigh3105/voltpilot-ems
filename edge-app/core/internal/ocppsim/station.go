@@ -32,6 +32,10 @@ type Config struct {
 	// decoration by design: nothing in the product may branch on them, and the
 	// rig sets deliberately unremarkable values to keep it that way.
 	Vendor, Model, Firmware, Serial string
+	// IgnoreLimits makes the station accept every charging profile and draw
+	// what the vehicle asks for regardless - the firmware that does not keep
+	// its limit.
+	IgnoreLimits bool
 	// AmpsOnly makes the station report that it takes limits in amperes only —
 	// the firmware class the product refuses to guess for.
 	AmpsOnly bool
@@ -337,6 +341,9 @@ func (s *Station) DrawKw(connector int) float64 {
 	v, ok := s.vehicles[connector]
 	if !ok {
 		return 0
+	}
+	if s.cfg.IgnoreLimits {
+		return max(v.DemandKw, 0)
 	}
 	return DrawKw(v, s.profileList(), connector, s.cfg.Now())
 }

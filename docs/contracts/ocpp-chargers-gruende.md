@@ -1,4 +1,4 @@
-# Gründe im Herzschlag: `note_code`, `need_kw` und der Grund ab dem Einstecken
+# Gründe im Herzschlag: `note_code`, `need_kw`, `limit_ignored` und der Grund ab dem Einstecken
 
 Der Block `chargers` des Status-Herzschlags (`ems/{tenant_id}/{site_id}/{device_id}/status`) trägt neben den deutschen Sätzen der Box seit dem 22.12.2026 Maschinenwörter.
 Alle Felder sind additiv, v1 bleibt: eine ältere Box sendet sie nicht, ein älteres Portal liest sie nicht.
@@ -54,10 +54,28 @@ Ein Stecker im Status `Preparing` (Auto steckt, noch keine Sitzung) auf einer S�
 Das ist nur eine Meldung: der Stecker bekommt keine Zuteilung (`allocated_kw` fehlt, `charging` ist `false`), und die Box sendet der Säule keine andere Grenze als bisher.
 Kein Grund steht bei einer anderen Bahn (`sonne_zuerst`, `schnell`), bei ausreichender Sonne (der Start folgt), bei „Jetzt voll laden“ oder „Laden pausieren“, bei einer getrennten Säule und bei ausgeschalteter Steuerung.
 
+## `limit_ignored` je Stecker
+
+`limit_ignored: true` heißt: der Stecker zieht dauerhaft mehr, als die Box ihm vorgegeben hat.
+Die Box vergleicht dafür die vorgegebene Ladegrenze mit der von der Wallbox gemessenen Leistung (`lastmgmt.LimitWatch`):
+
+- Nach einer Änderung hat die Wallbox 60 Sekunden Zeit; so lange zählt der höhere der beiden Werte.
+- Erlaubt sind 0,5 kW oder 12 % über der Grenze, je nachdem, was größer ist (Messtoleranz, Netzspannung über 230 V).
+- Erst mindestens drei Messwerte über mindestens drei Minuten ohne Lücke über zwei Minuten ergeben den Befund.
+- Er endet erst, wenn die Wallbox eine Grenze unterhalb ihres zuvor gemessenen Bezugs ebenso lange einhält, oder nach einem Neustart der Wallbox.
+
+Solange der Befund steht, rechnet das Lastmanagement für diesen Stecker mit der gemessenen Leistung: die anderen Stecker bekommen nur, was daneben übrig bleibt.
+Der Stecker bekommt weiter eine Grenze, sie prüft ihn fortlaufend.
+Ohne Befund fehlt das Feld.
+Geprüft wird nur bei eingeschalteter Steuerung.
+
 ## Leser
 
 | Seite | Regel | Ort |
 |---|---|---|
 | Box (schreibt) | `note_code` aus dem Fehler der Einrichtung (`csms.errCode`); `need_kw` aus `lastmgmt.Allocation.StartKw`, ab Einstecken aus `agent.ocppPreparingNeed` | `edge-app/core/internal/csms/control_policy.go`, `agent/ocpp.go`, `agent/ocpp_heartbeat.go` |
 | API (liest) | `ChargerStatusListener` speichert `note_code` (`device_charge_point.note_code`, nur neben `note`, Form `[a-z][a-z0-9_]*`) und `need_kw` (`device_charge_connector.need_kw`, nur neben `kein_ueberschuss`, nie negativ); `GET /sites/{id}/chargers` liefert `noteCode` und `connectors[].needKw` | `ChargerStatusListener`, `DeviceChargerStatusRepository` |
+| Box (schreibt) | `limit_ignored` aus `lastmgmt.LimitWatch` | `edge-app/core/internal/lastmgmt/limitwatch.go`, `agent/ocpp.go` |
+| API (liest) | `limit_ignored` in `device_charge_connector.limit_ignored`; `GET /sites/{id}/chargers` liefert `connectors[].limitIgnored` | `ChargerStatusListener`, `DeviceChargerStatusRepository` |
+| Portal (liest) | `connectors[].limitIgnored`: verständlicher Hinweis an der Wallbox | `frontend/portal/src/ladepunkte.ts` |
 | Portal | liest nach `p-api-daten` nur die Wörter | – |

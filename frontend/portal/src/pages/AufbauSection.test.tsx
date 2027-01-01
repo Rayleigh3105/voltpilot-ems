@@ -1033,9 +1033,9 @@ describe('AufbauSection · Hinzufügen (K6)', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: /Gerät hinzufügen/ })).toBeEnabled());
     fireEvent.click(screen.getByRole('button', { name: /Gerät hinzufügen/ }));
     const katalog = await screen.findByRole('dialog', { name: 'Gerät hinzufügen' });
-    // S2 (Bericht §6.3): „Ladesäule mit OCPP 1.6" steht jetzt innerhalb der Kachel „Wallbox", nicht mehr am Einstieg.
+    // S2 (Bericht §6.3): der OCPP-Weg steht als „Andere Wallbox" innerhalb der Kachel „Wallbox".
     fireEvent.click(await within(katalog).findByRole('button', { name: 'Wallbox' }));
-    fireEvent.click(await within(katalog).findByRole('button', { name: /Ladesäule mit OCPP 1\.6/ }));
+    fireEvent.click(await within(katalog).findByRole('button', { name: /Andere Wallbox/ }));
     expect(await screen.findByTestId('typ-ladesaeule')).toBeInTheDocument();
   });
 

@@ -63,6 +63,11 @@ export interface ChargeConnector {
    */
   needKw?: number | null;
   /**
+   * Die Wallbox hält die vorgegebene Ladegrenze dauerhaft nicht ein; das
+   * Lastmanagement rechnet mit der gemessenen Leistung.
+   */
+  limitIgnored?: boolean | null;
+  /**
    * Wann die Wallbox zuletzt MeterValues gemeldet hat - das ALTER von
    * `powerKw`/`energyKwh`/`socPct` (Cockpit Phase 1 / E2).
    *
@@ -1022,6 +1027,17 @@ export function ladepunktSperre(
   return null;
 }
 
+/** Der Befund der Box, dass eine Wallbox dauerhaft mehr zieht, als vorgegeben ist (`limit_ignored`). */
+export const GRENZE_NICHT_GEHALTEN = {
+  satz: 'Die Wallbox hält die vorgegebene Ladegrenze nicht ein',
+  folge:
+    'Sie zieht dauerhaft mehr. VoltPilot rechnet deshalb mit dem gemessenen Wert, die anderen Ladepunkte bekommen nur, was daneben frei ist. Prüfen Sie die Firmware der Wallbox beim Hersteller.',
+} as const;
+
+export function haeltGrenzeNicht(cp: Pick<ChargePoint, 'connected' | 'connectors'>): boolean {
+  return cp.connected && (cp.connectors ?? []).some((con) => con.limitIgnored === true);
+}
+
 // ---------------------------------------------------------------------------
 // Verbunden? Die Zustände einer Wallbox in EINEM Wortschatz (VOE-261)
 // ---------------------------------------------------------------------------
@@ -1121,6 +1137,8 @@ export function wallboxBefunde(charging: Pick<SiteCharging, 'chargers' | 'budget
     const sperre = ladepunktSperre(cp, budgetFuer(charging, cp), nowMs);
     if (sperre && sperre.kind !== 'wird_eingerichtet') {
       out.push({ chargePointId: cp.chargePointId, name, state: 'warn', detail: 'verbunden, aber nicht gesteuert' });
+    } else if (haeltGrenzeNicht(cp)) {
+      out.push({ chargePointId: cp.chargePointId, name, state: 'warn', detail: 'hält die Ladegrenze nicht ein' });
     }
   }
   return out;

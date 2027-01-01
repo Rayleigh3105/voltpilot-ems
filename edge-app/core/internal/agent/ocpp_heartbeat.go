@@ -136,6 +136,7 @@ func chargerEntry(c state.OcppCharger) cloud.ChargerEntry {
 			TagRef:        con.TagRef,
 			Boost:         con.Boost,
 			HandPaused:    con.HandPaused,
+			LimitIgnored:  con.LimitIgnored,
 		})
 	}
 	return e

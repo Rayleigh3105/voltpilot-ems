@@ -31,6 +31,7 @@ import { normalisiereSuche, passt, suchBegriffe } from './picker/suche';
 import type { AdoptableSource } from './rollen';
 import { ausstattungArt, type AusstattungArtId, type AusstattungKatalogWeg } from './ausstattung';
 import { ausdruecklichAngegeben, type AusstattungStand } from './ausstattungFlaechen';
+import { WALLBOX_MARKEN, wallboxMarke, type WallboxMarke, type WallboxModell } from './wallboxMarken';
 
 export type KatalogKategorie = 'wr' | 'laden' | 'schalten' | 'batterie' | 'zaehler' | 'selbst' | 'weitere';
 export type KatalogChip = 'alle' | KatalogKategorie;
@@ -174,6 +175,10 @@ export type KatalogEintrag =
   | { art: 'modell'; key: string; titel: string; zusatz: string; template: ComponentTemplate }
   | { art: 'marke'; key: string; titel: string; zusatz: string; marke: string; anzahl: number }
   | { art: 'weg'; key: string; titel: string; zusatz: string; weg: KatalogWeg }
+  /** Ein Wallbox-Modell mit OCPP: es führt in den Anbinde-Assistenten. */
+  | { art: 'wallbox'; key: string; titel: string; zusatz: string; modellId: string }
+  /** Ein Wallbox-Modell, das noch nicht geht - sichtbar, nicht wählbar. */
+  | { art: 'wallbox-offen'; key: string; titel: string; zusatz: string }
   | { art: 'vorlage'; key: string; titel: string; zusatz: string; vorlage: SiteComponentTemplate };
 
 export interface KatalogGruppe {
@@ -203,7 +208,7 @@ export type KatalogWahl =
   | { art: 'fund'; quelle: AdoptableSource }
   /** `rolle: 'grid-meter'` = über „Zähler" gewählt: das Gerät misst den Hausanschluss. */
   | { art: 'modell'; template: ComponentTemplate; rolle: 'grid-meter' | null }
-  | { art: 'weg'; weg: KatalogWeg }
+  | { art: 'weg'; weg: KatalogWeg; wallboxModellId?: string }
   | { art: 'vorlage'; vorlage: SiteComponentTemplate };
 
 /**
@@ -287,6 +292,52 @@ function fundEintrag(f: KatalogFund): KatalogEintrag {
   };
 }
 
+/** Eine Wallbox-Marke in `KatalogEingabe.marke` - getrennt von den Marken der Vorlagen. */
+export const WALLBOX_MARKE_PRAEFIX = 'wallbox:';
+
+export const WALLBOX_MODELL_ZUSATZ = 'Meldet sich selbst bei Ihrer Box';
+export const WALLBOX_MODELL_OFFEN = 'Ohne OCPP: geht noch nicht';
+export const WALLBOX_MODELL_HINWEIS = 'Die genaue Bezeichnung steht auf dem Typenschild.';
+
+function wallboxMarkeEintrag(m: WallboxMarke): KatalogEintrag {
+  return {
+    art: 'marke',
+    key: `${WALLBOX_MARKE_PRAEFIX}${m.id}`,
+    titel: m.name,
+    zusatz: m.modelleKurz,
+    marke: `${WALLBOX_MARKE_PRAEFIX}${m.id}`,
+    anzahl: m.modelle.length,
+  };
+}
+
+function wallboxModellEintrag(m: WallboxModell): KatalogEintrag {
+  return m.anleitung
+    ? { art: 'wallbox', key: `wallbox-modell:${m.id}`, titel: m.name, zusatz: WALLBOX_MODELL_ZUSATZ, modellId: m.id }
+    : { art: 'wallbox-offen', key: `wallbox-modell:${m.id}`, titel: m.name, zusatz: WALLBOX_MODELL_OFFEN };
+}
+
+const andereWallbox = (): KatalogEintrag => ({
+  art: 'weg',
+  key: 'weg:ocpp',
+  titel: 'Andere Wallbox',
+  zusatz: 'mit OCPP 1.6',
+  weg: 'ocpp',
+});
+
+function wallboxGruppe(): KatalogGruppe[] {
+  return gruppe('wallbox-marken', 'Wallbox nach Marke', [...WALLBOX_MARKEN.map(wallboxMarkeEintrag), andereWallbox()]);
+}
+
+/** Marken und Modelle, die zur Suche passen; ein Markenname allein nennt nur die Marke. */
+function wallboxTreffer(begriffe: string[]): KatalogEintrag[] {
+  return WALLBOX_MARKEN.flatMap((marke) => {
+    if (passt(normalisiereSuche(marke.name), begriffe)) return [wallboxMarkeEintrag(marke)];
+    return marke.modelle
+      .filter((x) => passt(normalisiereSuche(`${marke.name} ${x.name}`), begriffe))
+      .map(wallboxModellEintrag);
+  });
+}
+
 const deutsch = (a: string, b: string) => a.localeCompare(b, 'de');
 
 /** Die Marken einer Auswahl, je mit Zahl und Anbindung in Kundenworten. */
@@ -341,12 +392,6 @@ export const SCHALTER_HINWEIS =
   'Einen Shelly-Schalter übernehmen Sie über „Geräte suchen“ als Heizstab. Einen einzelnen Schaltausgang als eigenes '
   + 'Gerät kann die Box keiner Rolle zuordnen.';
 
-/** Der Satz, der sagt, wie eine Wallbox stattdessen angebunden wird. */
-export const WALLBOX_HINWEIS =
-  'Eine Wallbox binden Sie über „Ladesäule mit OCPP 1.6“ an: Sie tragen die angezeigte Adresse in der Wallbox als '
-  + 'OCPP-Server ein, sie meldet sich dann bei Ihrer Box. Über ihre HTTP-Schnittstelle allein kann die Box sie keiner Rolle '
-  + 'zuordnen.';
-
 export function katalogChips(templates: ComponentTemplate[], vorlagen: SiteComponentTemplate[]): KatalogChipInfo[] {
   const zahl = (k: KatalogKategorie) =>
     templates.filter((t) => kategorieVon(t) === k && alsModellAngeboten(t, 'alle')).length;
@@ -355,7 +400,7 @@ export function katalogChips(templates: ComponentTemplate[], vorlagen: SiteCompo
   const chips: KatalogChipInfo[] = [
     { id: 'alle', label: 'Alle', anzahl: null },
     { id: 'wr', label: KATEGORIE_LABEL.wr, anzahl: zahl('wr') },
-    { id: 'laden', label: KATEGORIE_LABEL.laden, anzahl: zahl('laden') + 1 },
+    { id: 'laden', label: KATEGORIE_LABEL.laden, anzahl: zahl('laden') + WALLBOX_MARKEN.length + 1 },
     { id: 'schalten', label: KATEGORIE_LABEL.schalten, anzahl: zahl('schalten') },
     { id: 'batterie', label: KATEGORIE_LABEL.batterie, anzahl: batterien > 0 ? batterien : null },
     { id: 'zaehler', label: KATEGORIE_LABEL.zaehler, anzahl: zaehler > 0 ? zaehler : null },
@@ -403,7 +448,6 @@ export function katalogAnsicht(e: KatalogEingabe): KatalogAnsicht {
   const templates = e.templates.filter((t) => alsModellAngeboten(t, e.chip));
   const nichtAngeboten = e.templates.filter((t) => !alsModellAngeboten(t, e.chip));
   const schalter = nichtAngeboten.filter((t) => (t.deviceType ?? '').trim() !== 'wallbox');
-  const wallboxen = nichtAngeboten.filter((t) => (t.deviceType ?? '').trim() === 'wallbox');
   const begriffe = suchBegriffe(e.q);
   const inArt = (k: KatalogKategorie) => e.chip === 'alle' || e.chip === k;
   const zaehlerVorlagen = templates.filter((t) => kategorieVon(t) === 'zaehler');
@@ -439,13 +483,10 @@ export function katalogAnsicht(e: KatalogEingabe): KatalogAnsicht {
         ? templates
         : templates.filter((t) => kategorieVon(t) === e.chip);
     const suche = modellSuche(suchraum, e.q);
-    const sucheHinweise = [
-      (e.chip === 'alle' || e.chip === 'schalten') && modellSuche(schalter, e.q).treffer.length > 0 ? SCHALTER_HINWEIS : null,
-      (e.chip === 'alle' || e.chip === 'laden') && modellSuche(wallboxen, e.q).treffer.length > 0 ? WALLBOX_HINWEIS : null,
-    ].filter(Boolean);
-    if (sucheHinweise.length > 0) {
-      out.hinweis = sucheHinweise.join(' ');
+    if ((e.chip === 'alle' || e.chip === 'schalten') && modellSuche(schalter, e.q).treffer.length > 0) {
+      out.hinweis = SCHALTER_HINWEIS;
     }
+    const wallboxen = inArt('laden') ? wallboxTreffer(begriffe) : [];
     const wegTreffer = (Object.keys(WEGE) as KatalogWeg[]).filter(
       (w) => inArt(WEGE[w].kategorie) && passt(normalisiereSuche(`${WEGE[w].titel} ${WEGE[w].zusatz} ${WEGE[w].stichworte}`), begriffe),
     );
@@ -458,7 +499,11 @@ export function katalogAnsicht(e: KatalogEingabe): KatalogAnsicht {
     } else {
       for (const k of ORDNUNG) {
         const modelle = suche.treffer.map((t) => t.template).filter((t) => kategorieVon(t) === k);
-        const eintraege = [...modelle.map(modellEintrag), ...wegTreffer.filter((w) => WEGE[w].kategorie === k).map(wegEintrag)];
+        const eintraege = [
+          ...(k === 'laden' ? wallboxen : []),
+          ...modelle.map(modellEintrag),
+          ...wegTreffer.filter((w) => WEGE[w].kategorie === k).map(wegEintrag),
+        ];
         out.gruppen.push(...gruppe(k, KATEGORIE_LABEL[k], eintraege));
       }
     }
@@ -470,6 +515,17 @@ export function katalogAnsicht(e: KatalogEingabe): KatalogAnsicht {
       out.gruppen.push(...gruppe('wege', 'Passende Wege', (Object.keys(WEGE) as KatalogWeg[]).map(wegEintrag)));
     }
     return out;
+  }
+
+  // --- Eine Wallbox-Marke aufgeklappt --------------------------------------
+  if (e.marke?.startsWith(WALLBOX_MARKE_PRAEFIX)) {
+    const marke = wallboxMarke(e.marke.slice(WALLBOX_MARKE_PRAEFIX.length));
+    if (marke) {
+      out.gruppen.push(...gruppe(e.marke, marke.name, marke.modelle.map(wallboxModellEintrag)));
+      out.zurueck = KATEGORIE_LABEL.laden;
+      out.hinweis = WALLBOX_MODELL_HINWEIS;
+      return out;
+    }
   }
 
   // --- Eine Marke aufgeklappt: ihre Modelle ---------------------------------
@@ -498,7 +554,7 @@ export function katalogAnsicht(e: KatalogEingabe): KatalogAnsicht {
       out.gruppen.push(
         ...gruppe('gemeldet', 'Von Ihrer Box gemeldet', e.funde.map(fundEintrag), 'schon eingerichtet'),
         ...gruppe('wr', KATEGORIE_LABEL.wr, markenEintraege(wr), `${wr.length} ${wr.length === 1 ? 'Modell' : 'Modelle'}`),
-        ...gruppe('laden', KATEGORIE_LABEL.laden, modelleUndWege('laden')),
+        ...wallboxGruppe(),
         ...gruppe('schalten', KATEGORIE_LABEL.schalten, modelleUndWege('schalten')),
         ...gruppe('batterie', KATEGORIE_LABEL.batterie, modelleUndWege('batterie')),
         ...gruppe('zaehler', KATEGORIE_LABEL.zaehler, modelleUndWege('zaehler')),
@@ -529,8 +585,7 @@ export function katalogAnsicht(e: KatalogEingabe): KatalogAnsicht {
       out.gruppen.push(...gruppe('zaehler', 'Gerät wählen, über das gemessen wird', markenEintraege(templates)));
       return out;
     case 'laden':
-      out.gruppen.push(...gruppe('laden', KATEGORIE_LABEL.laden, modelleUndWege('laden')));
-      out.hinweis = WALLBOX_HINWEIS;
+      out.gruppen.push(...wallboxGruppe());
       return out;
     case 'schalten':
       out.gruppen.push(...gruppe('schalten', KATEGORIE_LABEL.schalten, modelleUndWege('schalten')));
@@ -575,6 +630,8 @@ export function wahlFuer(eintrag: KatalogEintrag, chip: KatalogChip): KatalogWah
       };
     case 'weg':
       return { art: 'weg', weg: eintrag.weg };
+    case 'wallbox':
+      return { art: 'weg', weg: 'ocpp', wallboxModellId: eintrag.modellId };
     case 'vorlage':
       return { art: 'vorlage', vorlage: eintrag.vorlage };
     default:

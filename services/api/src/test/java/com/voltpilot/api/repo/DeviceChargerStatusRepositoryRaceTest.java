@@ -102,7 +102,7 @@ class DeviceChargerStatusRepositoryRaceTest {
 
     private static ConnectorRow connector(int id, String status) {
         return new ConnectorRow(id, status, false, null, null, null, null, null, null, null, null, null,
-                null, null, null, null, false, null, null);
+                null, null, null, null, false, null, null, false);
     }
 
     private static ChargePointRow point(String id, String label, ConnectorRow... connectors) {
@@ -242,7 +242,7 @@ class DeviceChargerStatusRepositoryRaceTest {
                         "tenant_id", "site_id", "status", "charging", "allocated_kw", "reason",
                         "reason_text", "next_turn", "power_kw", "energy_kwh", "soc_pct", "command_status",
                         "readback", "readback_note", "session_since", "session_kwh", "metered_at", "boost",
-                        "tag_ref", "reported_at", "need_kw"));
+                        "tag_ref", "reported_at", "need_kw", "limit_ignored"));
         bekannt.forEach((table, spalten) -> assertThat(root.queryForList(
                 "SELECT column_name FROM information_schema.columns WHERE table_name = ?", String.class,
                 table)).as(table).containsExactlyInAnyOrderElementsOf(spalten));

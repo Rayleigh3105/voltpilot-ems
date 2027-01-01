@@ -12,6 +12,7 @@ import {
   katalogChips,
   kategorieVon,
   wahlFuer,
+  WALLBOX_MARKE_PRAEFIX,
   type KatalogChip,
   type KatalogEintrag,
   type KatalogFund,
@@ -45,6 +46,12 @@ function symbolFuer(e: KatalogEintrag, chip: KatalogChip): { kategorie: AufbauKa
       return e.weg === 'ocpp' ? { kategorie: 'ev', icon: 'link' } : KATEGORIE_SYMBOL.selbst;
     case 'modell':
       return KATEGORIE_SYMBOL[kategorieVon(e.template)];
+    case 'wallbox':
+    case 'wallbox-offen':
+      return { kategorie: 'ev', icon: 'link' };
+    case 'marke':
+      if (e.marke.startsWith(WALLBOX_MARKE_PRAEFIX)) return { kategorie: 'ev', icon: 'link' };
+      return chip === 'alle' || chip === 'zaehler' ? KATEGORIE_SYMBOL.wr : KATEGORIE_SYMBOL[chip];
     default:
       return chip === 'alle' || chip === 'zaehler' ? KATEGORIE_SYMBOL.wr : KATEGORIE_SYMBOL[chip];
   }
@@ -156,6 +163,11 @@ export function GeraeteKatalog({
 
   const waehle = (e: KatalogEintrag) => {
     if (e.art === 'marke') {
+      // Aus der Suche in eine Wallbox-Marke: die Suche gäbe sonst weiter den Ton an.
+      if (e.marke.startsWith(WALLBOX_MARKE_PRAEFIX)) {
+        setQ('');
+        setChip('laden');
+      }
       setMarke(e.marke);
       return;
     }
@@ -267,6 +279,21 @@ export function GeraeteKatalog({
                 <ul className="vp-kat-liste">
                   {g.eintraege.map((e) => {
                     const sym = symbolFuer(e, chip);
+                    if (e.art === 'wallbox-offen') {
+                      return (
+                        <li key={e.key}>
+                          <div className="vp-kat-eintrag is-wallbox-offen">
+                            <AufbauSymbol kategorie={sym.kategorie} icon={sym.icon} />
+                            <span className="vp-kat-text">
+                              <b>
+                                <Treffer text={e.titel} begriffe={begriffe} />
+                              </b>
+                              <small>{e.zusatz}</small>
+                            </span>
+                          </div>
+                        </li>
+                      );
+                    }
                     return (
                       <li key={e.key}>
                         <button type="button" className={`vp-kat-eintrag is-${e.art}`} onClick={() => waehle(e)}>

@@ -211,5 +211,8 @@ public record SiteChargingDto(ChargingBudgetDto budget, List<ChargePointDto> cha
             String tagRef,
             // needKw = Ueberschuss, ab dem "Nur Sonnenstrom" starten darf; nur neben reason
             // "kein_ueberschuss", null = nicht gemeldet (nie 0).
-            Double needKw) {}
+            Double needKw,
+            // limitIgnored: die Saeule haelt ihre Ladegrenze nicht ein, das Lastmanagement
+            // rechnet mit der gemessenen Leistung. false = kein Befund oder aeltere Box.
+            boolean limitIgnored) {}
 }

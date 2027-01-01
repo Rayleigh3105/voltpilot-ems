@@ -139,6 +139,8 @@ type ocppRuntime struct {
 	// release is the „Sonne + Speicher" gate (hysteresis + effect latch,
 	// internal/lastmgmt/release.go). The zero value is ready to use.
 	release lastmgmt.ReleaseGate
+	// limits remembers which plugs do not keep their charging limit.
+	limits lastmgmt.LimitWatch
 }
 
 // startOcpp brings up the charge-point server and its executor. With the flag
@@ -400,6 +402,12 @@ func (a *Agent) ocppStep(ctx context.Context) {
 	surplus := a.ocppSurplus(now, set, snap)
 
 	sessions, byKey := ocppSessions(snap, allocKw, set)
+	// A plug that does not keep its limit counts with what it is measured
+	// drawing (lastmgmt.Session.HeldKw).
+	allowed, _ := a.ocppControlAllowed()
+	if allowed {
+		rt.watchLimits(now, snap, sessions, byKey)
+	}
 	// P6: the go-e/Modbus wallboxes the portal put into the Ladepark-Rahmen
 	// take part as VIRTUAL sessions - same budget, same source lane, same
 	// Rangliste. A site with no `wallboxes[]` gets an empty list and every
@@ -479,7 +487,7 @@ func (a *Agent) ocppStep(ctx context.Context) {
 	// BEFORE the OCPP write, so a cap and its station profile are formed from
 	// the same decision.
 	a.noteWallboxCaps(plan)
-	if allowed, _ := a.ocppControlAllowed(); allowed {
+	if allowed {
 		a.ocppApply(ctx, plan, byKey, banded, now)
 		// AP-15 IP-20: an allocation lowered below the measured draw MUST show
 		// at the meter (no-op without a share document)
@@ -890,6 +898,35 @@ func ocppMeasurement(snap csms.Snapshot, ts time.Time, gridKw, wallboxKw float64
 	return m
 }
 
+// watchLimits judges every charging plug against the limit it was given and
+// hands the allocator the measured draw of one that does not keep it.
+func (rt *ocppRuntime) watchLimits(now time.Time, snap csms.Snapshot, sessions []lastmgmt.Session, byKey map[string]ocppClaim) {
+	for i := range sessions {
+		claim, ok := byKey[sessions[i].Key]
+		if !ok {
+			continue
+		}
+		c, ok := snap.ChargerByID(claim.chargerID)
+		if !ok {
+			continue
+		}
+		for _, con := range c.Connectors {
+			if con.ID != claim.connectorID {
+				continue
+			}
+			ignored := rt.limits.Observe(sessions[i].Key, lastmgmt.LimitSample{
+				BootedAt: c.BootedAt,
+				LimitKw:  con.CommandedKw, LimitSince: con.CommandedChangedAt,
+				PowerKw: con.PowerKw, MeteredAt: con.MeteredAt,
+			})
+			if ignored && con.PowerKw != nil && now.Sub(con.MeteredAt) <= ocppMeterMaxAge {
+				kw := math.Max(0, *con.PowerKw)
+				sessions[i].HeldKw = &kw
+			}
+		}
+	}
+}
+
 // ocppClaim links an allocator key back to the station it belongs to.
 type ocppClaim struct {
 	chargerID     string
@@ -1238,6 +1275,7 @@ func (a *Agent) ocppInfo() *state.OcppInfo {
 			// Ladung, die gerade gestoppt wurde (P3b).
 			ocn.HandPaused = paused[c.ID+"#"+fmt.Sprint(con.ID)]
 			ocn.Phases, ocn.PhaseNote = rt.ocppPhaseView(c.ID, con.ID)
+			ocn.LimitIgnored = allowed && rt.limits.Ignored(c.ID+"#"+fmt.Sprint(con.ID))
 			if plan != nil {
 				if alloc, ok := plan.Get(c.ID + "#" + fmt.Sprint(con.ID)); ok {
 					kw := alloc.Kw

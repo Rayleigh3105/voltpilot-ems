@@ -16,7 +16,7 @@ export const plantArticles: HelpArticle[] = [
       ] },
       { id: 'hinzufuegen', title: 'Ein Gerät hinzufügen', paragraphs: [
         "Haben Sie angegeben, was zu Ihrer Anlage gehört, beginnt der Katalog mit passenden Kacheln: zu Solar und Batteriespeicher „Wechselrichter und Speicher“, zu BHKW, Wind oder Wasserkraft „Anlagensteuerung“, dazu Wallbox, Wärmepumpe oder Heizstab und immer „Stromzähler“ und „Anderes Gerät“. Ohne Angabe stehen die üblichen Kacheln da. Die Suche findet jedes Gerät, egal was angegeben ist.",
-        "Ohne passende Vorlage stehen Ladesäulen mit OCPP und Modbus-Geräte als eigene Einträge im Katalog. Eine VoltPilot-Box oder eine weitere Anlage legen Sie über die Links unten im Katalog an.",
+        "Eine Wallbox wählen Sie unter „Laden“ zuerst nach Marke, dann nach Modell; bei Modellen mit OCPP zeigt das Portal eine kurze Anleitung und führt in den Anbinde-Assistenten, alle anderen gehen noch nicht. Fehlt Ihre Marke, wählen Sie „Andere Wallbox“ mit OCPP 1.6. Ohne passende Vorlage stehen Modbus-Geräte als eigener Eintrag im Katalog. Eine VoltPilot-Box oder eine weitere Anlage legen Sie über die Links unten im Katalog an.",
       ], steps: [
         '„Hinzufügen“ oben rechts öffnet den Gerätekatalog „Gerät hinzufügen“. Suchen Sie nach Marke oder Modell, so wie es auf dem Typenschild steht, lassen Sie die Box im Heimnetz suchen oder wählen Sie eine Kachel.',
         'Nach der Wahl öffnet die Einrichten-Seite. Tragen Sie den Anschluss ein; die Box testet dann von selbst und zeigt echte Werte.',

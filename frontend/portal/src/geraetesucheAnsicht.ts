@@ -284,8 +284,8 @@ export function fundAktion(
  * Die Cloud meldet sie deshalb als `kein_leseweg`; angebunden wird sie über OCPP.
  */
 export const WALLBOX_OCPP_HINWEIS =
-  'Eine Wallbox binden Sie über „Gerät hinzufügen“ → „Ladesäule mit OCPP 1.6“ an: Tragen Sie die dort angezeigte Adresse '
-  + 'in der Wallbox als OCPP-Server ein.';
+  'Eine Wallbox binden Sie über „Gerät hinzufügen“ → „Wallbox“ nach ihrer Marke an: Tragen Sie die dort angezeigte '
+  + 'Adresse in der Wallbox als OCPP-Server ein.';
 
 /** „Deye-Logger ohne lokalen Zugang": ein Deye-Logger-Stick, dessen Modbus TCP aus ist (Feld 25.11.2026, DYDA_WiBLE). */
 export const DEYE_LOGGER_OHNE_ZUGANG = 'Deye-Logger ohne lokalen Zugang';

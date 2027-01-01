@@ -21,6 +21,8 @@ import {
   budgetBand,
   chargerName,
   chargerView,
+  GRENZE_NICHT_GEHALTEN,
+  haeltGrenzeNicht,
   connectorName,
   idleLine,
   kombinationsStreifen,
@@ -406,6 +408,11 @@ function StationCard({ charger, href }: { charger: ChargePoint; href: string | n
         )}
       </div>
       <p className="vp-lade-note">{view.detail}</p>
+      {haeltGrenzeNicht(charger) && (
+        <p className="vp-lade-note" role="status">
+          <b>{GRENZE_NICHT_GEHALTEN.satz}.</b> {GRENZE_NICHT_GEHALTEN.folge}
+        </p>
+      )}
       {href ? (
         <p className="vp-lade-note">
           Kennung <span className="vp-mono">{charger.chargePointId}</span>

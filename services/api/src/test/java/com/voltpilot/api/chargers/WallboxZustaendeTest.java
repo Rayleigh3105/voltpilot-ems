@@ -173,6 +173,24 @@ class WallboxZustaendeTest {
         assertThat(wb.noteCode()).isNull();
     }
 
+    /**
+     * Auftrag „Wallbox nach Marke“: hält eine Wallbox ihre Ladegrenze dauerhaft nicht ein, sagt das Portal das -
+     * der Befund der Box kommt bis zur Lesefläche und verschwindet, sobald die Box ihn nicht mehr meldet.
+     */
+    @Test
+    void lesefleacheTraegtDenBefundDerNichtGehaltenenLadegrenze() {
+        Welt w = welt();
+        String stecker = """
+                {"id":"WB","connected":true,"ready":true,"connectors":[
+                  {"id":1,"status":"Charging","charging":true,"allocated_kw":4.1,"power_kw":11.0%s}]}""";
+
+        herzschlag(w, w.box(), block(Instant.now(), stecker.formatted(",\"limit_ignored\":true"), null));
+        assertThat(lesen(w).chargers().get(0).connectors().get(0).limitIgnored()).isTrue();
+
+        herzschlag(w, w.box(), block(Instant.now(), stecker.formatted(""), null));
+        assertThat(lesen(w).chargers().get(0).connectors().get(0).limitIgnored()).isFalse();
+    }
+
     // ------------------------------------------------------------------ (2) die Meldung je Wallbox
 
     @Test

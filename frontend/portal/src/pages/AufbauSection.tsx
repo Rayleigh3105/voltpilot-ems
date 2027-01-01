@@ -253,6 +253,7 @@ export function AufbauSection({
   // GE-5: das Kennzeichen des Gateways, an dem das Gerät hinzukommt (`?neu=geraet&an=DQ-3`); null = kein Weg vorgegeben.
   const [addAn, setAddAn] = useState<string | null>(null);
   const [addTyp, setAddTyp] = useState<TypId | null>(null);
+  const [addWallbox, setAddWallbox] = useState<string | null>(null);
   // „Von Hand hinzufügen" an einer unbekannten Adresse der Gerätesuche: nur die IP, derselbe Weg wie sonst.
   const [vonHandAdresse, setVonHandAdresse] = useState<string | null>(null);
   const [vorlage, setVorlage] = useState<SiteComponentTemplate | null>(null);
@@ -736,6 +737,7 @@ export function AufbauSection({
   const schliesseAnlegen = () => {
     setAddOpen(false);
     setAddTyp(null);
+    setAddWallbox(null);
     setStart(null);
     setVorlage(null);
     setSucheFund(null);
@@ -765,6 +767,7 @@ export function AufbauSection({
           return;
         }
         setAddTyp(WEG_TYP[wahl.weg]);
+        setAddWallbox(wahl.wallboxModellId ?? null);
         setAddOpen(true);
         return;
       case 'vorlage':
@@ -1316,6 +1319,8 @@ export function AufbauSection({
           // AP-06 IP-9: eine Ladesäule bindet sich an genau EINE Box - der Fluss bietet alle Boxen der Anlage an.
           boxes={eigeneBoxen}
           vorlage={vorlage}
+          wallboxModellId={addWallbox}
+          ausstattung={ausstattung}
           initialTyp={vorlage || start ? null : addTyp}
           startTemplate={start?.template ?? null}
           startRolle={start?.rolle ?? null}

@@ -6,6 +6,7 @@ Ausgelagert aus `frontend/portal/AGENTS.md` am 05.09.2026 (Abschnitt Nr. 7).
 Aus drei erklärenden Sätzen ist ein geführter Weg geworden: Kennung festlegen →
 Adresse in der Säule eintragen → warten, bis sie sich meldet. Die Regeln und
 JEDER Satz liegen rein in `src/ladesaeuleAnbinden.ts`; die Flächen rendern nur.
+Aus dem Katalog („Wallbox nach Marke“) steht über dem Assistenten die Anleitung des Modells (`WallboxAnleitungKarte`, Daten in `src/wallboxMarken.ts`, [Regeln](../../wallbox-marken.md)).
 
 - **EIN Körper, ZWEI Wirte** (`components/LadesaeuleAnbinden.tsx`): der eigene
   `LadesaeuleAnbindenDrawer` der Ladevorgänge-Seite und die Ladesäulen-KARTE des

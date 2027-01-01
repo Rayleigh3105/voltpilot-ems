@@ -14,7 +14,7 @@ import { GeraetBuehne } from '../components/GeraetBuehne';
 import { LADEPUNKT_MODUS, LADEPUNKT_UNGESTEUERT, LADEQUELLE, LADEQUELLE_VERSPRECHEN } from '../glossar';
 import { useRollen } from '../rollen';
 import {
-  LADEPUNKT_ABSTECKEN_DECKEL_TEXT, anschlussVorschlag, technikWort, wallboxAnbindung, wartetAufSonne,
+  GRENZE_NICHT_GEHALTEN, haeltGrenzeNicht, LADEPUNKT_ABSTECKEN_DECKEL_TEXT, anschlussVorschlag, technikWort, wallboxAnbindung, wartetAufSonne,
   type LadepunktSperre, type SpeicherFreigabe,
 } from '../ladepunkte';
 import type { SiteFahrzeuge } from '../fahrzeugProfile';
@@ -289,7 +289,8 @@ function LadeKarte({
             vorschlag={anschlussVorschlag(ratedKw)} onFertig={onNeuLaden ?? undefined}
           />
         )
-        : sperre && <SperreHinweis sperre={sperre} />}
+        : sperre ? <SperreHinweis sperre={sperre} />
+        : l && haeltGrenzeNicht(l.cp) && <SperreHinweis sperre={{ kind: 'grenze', ...GRENZE_NICHT_GEHALTEN }} />}
       {(stumm || ohneAnschluss) && <WahlBleibt wahl={gespeicherteWahl} bis={stumm ? 'verbunden' : 'anschluss'} />}
       {sonne && <WartetAufSonneBlock w={sonne} />}
       {bild.funktion.sperre && <p className="leise" role="note">{bild.funktion.sperre}</p>}
@@ -453,7 +454,7 @@ function herkunftArt(bild: SeitenBild, t: number): 'sonne' | 'speicher' | 'netz'
 }
 
 /** Warum VoltPilot an dieser Wallbox gerade nichts bewirkt - der Satz und seine Folge (Audit W-01/W-05/W-12). */
-function SperreHinweis({ sperre }: { sperre: LadepunktSperre }) {
+function SperreHinweis({ sperre }: { sperre: Pick<LadepunktSperre, 'satz' | 'folge'> & { kind: string } }) {
   return (
     <div className="konflikt lq-sperre" role="status" data-sperre={sperre.kind}>
       <Ic n="alert" s={18} />

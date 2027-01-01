@@ -277,7 +277,7 @@ describe('GeraetesucheDialog · Ergebnis (m3/d3)', () => {
     rendere();
     await screen.findByTestId('gs-ergebnis');
     expect(screen.queryByRole('button', { name: 'go-e Wallbox übernehmen' })).not.toBeInTheDocument();
-    expect(screen.getByText(/Eine Wallbox binden Sie über „Gerät hinzufügen“ → „Ladesäule mit OCPP 1\.6“ an/)).toBeInTheDocument();
+    expect(screen.getByText(/Eine Wallbox binden Sie über „Gerät hinzufügen“ → „Wallbox“ nach ihrer Marke an/)).toBeInTheDocument();
   });
 
   it('„Selbst beschreiben" gibt den Fund mit dem Bezug auf diese Suche weiter', async () => {

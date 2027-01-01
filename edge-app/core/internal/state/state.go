@@ -1130,6 +1130,9 @@ type OcppConnector struct {
 	// back by its pacing.
 	Phases    int    `json:"phases,omitempty"`
 	PhaseNote string `json:"phase_note,omitempty"`
+	// LimitIgnored is true while this plug is judged as drawing over its
+	// charging limit for minutes on end (lastmgmt.LimitWatch).
+	LimitIgnored bool `json:"limit_ignored,omitempty"`
 	// SessionKwh is the RUNNING session's own delivered energy (the cumulative
 	// register minus its reading at StartTransaction). nil = no session, no
 	// register, or a register that moved backwards - never a fabricated 0.

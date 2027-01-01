@@ -5,7 +5,8 @@ import type { AufbauBaum } from './aufbauBaum';
 import { ausstattungFaehigkeiten, type AnlageAusstattung, type AusstattungArtId } from './ausstattung';
 import {
   SCHALTER_HINWEIS,
-  WALLBOX_HINWEIS,
+  WALLBOX_MARKE_PRAEFIX,
+  WALLBOX_MODELL_HINWEIS,
   WEGE,
   alsModellAngeboten,
   einrichtenUnterzeile,
@@ -99,7 +100,8 @@ describe('katalogChips', () => {
     expect(chips.map((c) => `${c.label} ${c.anzahl ?? '-'}`)).toEqual([
       'Alle -',
       'Wechselrichter 5',
-      'Laden 1',
+      // Zwölf Marken und „Andere Wallbox“.
+      'Laden 13',
       // Der Shelly-Schalter zählt nicht: als Modell steht er nicht im Katalog (VoltPilotGATE, 02.11.2026).
       'Schalten 1',
       'Batterie -',
@@ -121,7 +123,7 @@ describe('katalogAnsicht — blättern', () => {
     expect(gruppen(a)).toEqual([
       'Von Ihrer Box gemeldet: Fronius gefunden',
       'Wechselrichter: Deye, KACO',
-      'Laden: Ladesäule mit OCPP 1.6',
+      'Wallbox nach Marke: ABL, Alfen, Alpitronic, Ambibox, Bender, go-e, Hardy Barth, Heidelberg, Amperfied, KEBA, Mennekes, Spelsberg, Webasto, Andere Wallbox',
       'Schalten: Ebyte M31-AXAX8080G-U (8 Eingänge, 8 Relais)',
       'Selbst beschreiben: Modbus-TCP-Gerät, Wärmepumpe Keller',
       'Weitere Geräte: Anlagensteuerung (SPS mit VoltPilot-Bild)',
@@ -151,7 +153,7 @@ describe('katalogAnsicht — blättern', () => {
   });
 
   it('erklärt Laden, das I/O-Modul und die fehlenden Batterie-Modelle', () => {
-    expect(ansicht({ chip: 'laden' }).hinweis).toBe(WALLBOX_HINWEIS);
+    expect(ansicht({ chip: 'laden' }).hinweis).toBeNull();
     expect(ansicht({ chip: 'schalten' }).hinweis).toMatch(/jeden Ausgang einem Verbraucher/);
     expect(ansicht({ chip: 'batterie' }).hinweis).toMatch(/Fertige Batterie-Modelle gibt es im Katalog noch nicht/);
     expect(ansicht({ chip: 'batterie' }).gruppen).toEqual([]);
@@ -209,19 +211,17 @@ describe('katalogAnsicht — Suche', () => {
   });
 
   it('schlägt ohne Treffer die Wege vor - nie ein stiller leerer Bereich', () => {
-    const a = ansicht({ q: 'keba' });
-    expect(a.leer).toMatch(/Kein Eintrag passt zu „keba"/);
+    const a = ansicht({ q: 'gibtsnicht' });
+    expect(a.leer).toMatch(/Kein Eintrag passt zu „gibtsnicht"/);
     expect(gruppen(a)).toEqual(['Passende Wege: Ladesäule mit OCPP 1.6, Modbus-TCP-Gerät, Anlagensteuerung (SPS mit VoltPilot-Bild)']);
   });
 
   it('bleibt in der gewählten Art', () => {
     expect(gruppen(ansicht({ q: 'go-e', chip: 'wr' }))).toEqual(['Passende Wege: Ladesäule mit OCPP 1.6, Modbus-TCP-Gerät, Anlagensteuerung (SPS mit VoltPilot-Bild)']);
     // Die HTTP-Schnittstelle der go-e steht nicht als Modell da (nur lesend, die Box ordnet ihr keine Rolle zu);
-    // wer sie sucht, bekommt den Weg über OCPP gesagt.
+    // wer sie sucht, bekommt die Marke und damit den Weg über OCPP.
     const laden = ansicht({ q: 'go-e', chip: 'laden' });
-    expect(laden.gruppen.flatMap((g) => g.eintraege.map((e) => e.titel))).not.toContain('go-e Charger');
-    expect(laden.hinweis).toBe(WALLBOX_HINWEIS);
-    expect(ansicht({ q: 'go-e' }).hinweis).toBe(WALLBOX_HINWEIS);
+    expect(gruppen(laden)).toEqual(['Laden: go-e']);
     expect(alsModellAngeboten(GOE, 'alle')).toBe(false);
     expect(alsModellAngeboten(GOE, 'laden')).toBe(false);
   });
@@ -232,6 +232,34 @@ describe('katalogAnsicht — Suche', () => {
     );
     const a = katalogAnsicht({ templates: viele, vorlagen: [], funde: [], q: 'sun', chip: 'alle', marke: null });
     expect(a.zaehler).toBe('12 von 20 Treffern - Suche verfeinern zeigt die übrigen.');
+  });
+});
+
+// Auftrag „Wallbox nach Marke“: erst die Marke, dann das Modell; OCPP-Modelle führen in den Anbinde-Assistenten,
+// Modelle ohne OCPP sind nicht wählbar und sagen es.
+describe('Wallbox nach Marke', () => {
+  const keba = () => ansicht({ chip: 'laden', marke: `${WALLBOX_MARKE_PRAEFIX}keba` });
+
+  it('zeigt nach der Marke ihre Modelle mit Rückweg zu „Laden“', () => {
+    const a = keba();
+    expect(a.zurueck).toBe('Laden');
+    expect(a.hinweis).toBe(WALLBOX_MODELL_HINWEIS);
+    expect(a.gruppen[0].eintraege.map((e) => `${e.titel} - ${e.zusatz}`)).toEqual([
+      'KEBA P40, P40 Pro - Meldet sich selbst bei Ihrer Box',
+      'KEBA P30 x-series - Meldet sich selbst bei Ihrer Box',
+      'KEBA P30 c-series - Ohne OCPP: geht noch nicht',
+      'KEBA P20 - Ohne OCPP: geht noch nicht',
+    ]);
+  });
+
+  it('führt nur ein OCPP-Modell in den Anbinde-Assistenten', () => {
+    const [p40, , c] = keba().gruppen[0].eintraege;
+    expect(wahlFuer(p40, 'laden')).toEqual({ art: 'weg', weg: 'ocpp', wallboxModellId: 'keba-p40' });
+    expect(wahlFuer(c, 'laden')).toBeNull();
+  });
+
+  it('findet ein Modell über seinen Namen', () => {
+    expect(gruppen(ansicht({ q: 'eve double' }))).toEqual(['Laden: Alfen Eve Double']);
   });
 });
 
@@ -247,7 +275,7 @@ describe('wahlFuer', () => {
     const marke = a.gruppen[1].eintraege[0];
     expect(wahlFuer(marke, 'alle')).toBeNull();
     expect(wahlFuer(a.gruppen[0].eintraege[0], 'alle')).toMatchObject({ art: 'fund' });
-    expect(wahlFuer(a.gruppen[2].eintraege[0], 'alle')).toEqual({ art: 'weg', weg: 'ocpp' });
+    expect(wahlFuer(a.gruppen[2].eintraege.at(-1)!, 'alle')).toEqual({ art: 'weg', weg: 'ocpp' });
     expect(wahlFuer(a.gruppen[4].eintraege[1], 'alle')).toMatchObject({ art: 'vorlage' });
   });
 });

@@ -84,7 +84,9 @@ public class DeviceChargerStatusRepository {
              */
             String tagRef,
             // needKw: nur neben reason "kein_ueberschuss"; null = nicht gemeldet, nie 0.
-            Double needKw) {}
+            Double needKw,
+            // limitIgnored: die Box misst dauerhaft mehr als die Ladegrenze (ocpp-chargers-gruende.md).
+            boolean limitIgnored) {}
 
     /**
      * The row {@code s} was reported by a box that takes part in operation (UEMS AP-07 IP-11): not
@@ -243,9 +245,9 @@ public class DeviceChargerStatusRepository {
                                 + "allocated_kw, reason, reason_text, next_turn, power_kw, "
                                 + "energy_kwh, soc_pct, command_status, readback, readback_note, "
                                 + "session_since, session_kwh, metered_at, boost, tag_ref, "
-                                + "reported_at, need_kw) "
+                                + "reported_at, need_kw, limit_ignored) "
                                 + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, "
-                                + "?, ?, ?, ?, ?, ?, ?, ?, ?, ?) "
+                                + "?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) "
                                 + "ON CONFLICT (device_id, charge_point_id, connector_id) "
                                 + "DO UPDATE SET tenant_id = EXCLUDED.tenant_id, "
                                 + "site_id = EXCLUDED.site_id, status = EXCLUDED.status, "
@@ -261,14 +263,16 @@ public class DeviceChargerStatusRepository {
                                 + "session_kwh = EXCLUDED.session_kwh, "
                                 + "metered_at = EXCLUDED.metered_at, boost = EXCLUDED.boost, "
                                 + "tag_ref = EXCLUDED.tag_ref, reported_at = EXCLUDED.reported_at, "
-                                + "need_kw = EXCLUDED.need_kw "
+                                + "need_kw = EXCLUDED.need_kw, "
+                                + "limit_ignored = EXCLUDED.limit_ignored "
                                 + "WHERE device_charge_connector.reported_at <= EXCLUDED.reported_at",
                         deviceId, c.chargePointId(), con.connectorId(), tenantId, siteId,
                         con.status(), con.charging(), con.allocatedKw(), con.reason(),
                         con.reasonText(), ts(con.nextTurn()), con.powerKw(), con.energyKwh(),
                         con.socPct(), con.commandStatus(), con.readback(), con.readbackNote(),
                         ts(con.sessionSince()), con.sessionKwh(), ts(con.meteredAt()),
-                        con.boost(), con.tagRef(), reported, con.needKw());
+                        con.boost(), con.tagRef(), reported, con.needKw(),
+                        con.limitIgnored());
             }
         }
         // Was der Bericht nicht (mehr) nennt, verschwindet - aber nur, was nicht jünger ist.
@@ -456,7 +460,7 @@ public class DeviceChargerStatusRepository {
         jdbc.query("SELECT s.device_id, s.charge_point_id, s.connector_id, s.status, s.charging, "
                 + "s.allocated_kw, s.reason, s.reason_text, s.next_turn, s.power_kw, s.energy_kwh, s.soc_pct, "
                 + "s.command_status, s.readback, s.readback_note, s.session_since, s.session_kwh, "
-                + "s.metered_at, s.boost, s.tag_ref, s.need_kw "
+                + "s.metered_at, s.boost, s.tag_ref, s.need_kw, s.limit_ignored "
                 + "FROM device_charge_connector s WHERE s.site_id = ? AND " + BOX_AKTIV
                 + " ORDER BY s.device_id, s.charge_point_id, s.connector_id", rs -> {
                     byPoint.computeIfAbsent(key(rs.getObject("device_id", UUID.class),
@@ -549,7 +553,8 @@ public class DeviceChargerStatusRepository {
                 rs.getString("command_status"), rs.getString("readback"),
                 rs.getString("readback_note"), instant(rs.getTimestamp("session_since")),
                 dbl(rs.getObject("session_kwh")), instant(rs.getTimestamp("metered_at")),
-                rs.getBoolean("boost"), rs.getString("tag_ref"), dbl(rs.getObject("need_kw")));
+                rs.getBoolean("boost"), rs.getString("tag_ref"), dbl(rs.getObject("need_kw")),
+                rs.getBoolean("limit_ignored"));
     }
 
     private static ChargingBudgetDto mapBudget(ResultSet rs, int rowNum) throws SQLException {

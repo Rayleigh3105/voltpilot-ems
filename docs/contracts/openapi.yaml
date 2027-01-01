@@ -31880,6 +31880,7 @@ components:
         sessionSince: { type: string, format: date-time, nullable: true }
         sessionKwh: { type: number, nullable: true, description: "Die Bilanz DIESES Ladevorgangs (Cockpit Phase 1 / E2). energyKwh daneben ist ein KUMULATIVES Register - was in der laufenden Sitzung geflossen ist, weiss nur die Box (nur sie kennt den Registerstand bei StartTransaction). null = kein Ladevorgang / kein Register / ein rueckwaerts gesprungenes Register, nie eine erfundene 0." }
         needKw: { type: number, nullable: true, description: "Der Überschuss, ab dem „Nur Sonnenstrom“ diesen Stecker starten darf (ocpp-chargers-gruende.md). Nur neben reason kein_ueberschuss; null = nicht gemeldet, nie 0." }
+        limitIgnored: { type: boolean, description: "Der Stecker zieht dauerhaft mehr als die vorgegebene Ladegrenze; das Lastmanagement rechnet mit der gemessenen Leistung (ocpp-chargers-gruende.md)." }
         meteredAt: { type: string, format: date-time, nullable: true, description: "Wann die Saeule zuletzt MeterValues gemeldet hat - das ALTER von powerKw/energyKwh/socPct. null = nie gemessen bzw. ein aelterer Edge-Stand; die Flaeche darf die Werte dann NICHT als aktuell ausgeben." }
     SupplyPrice:
       type: object

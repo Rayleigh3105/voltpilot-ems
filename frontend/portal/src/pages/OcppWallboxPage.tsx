@@ -22,6 +22,8 @@ import { fokussierbare } from '../components/VpPanel';
 import { VpPicker } from '../components/VpPicker';
 import { OcppControlPanel } from '../components/OcppControlPanel';
 import {
+  GRENZE_NICHT_GEHALTEN,
+  haeltGrenzeNicht,
   ladepunktSperre,
   letzterKontakt,
   zeitpunktKurz,
@@ -359,6 +361,7 @@ export function OcppWallboxPage({
   // in denen sie verbunden ist und trotzdem nichts wirkt (Audit W-01/W-05).
   const sperreRoh = charger ? ladepunktSperre(charger, budget, now) : null;
   const sperre = sperreRoh && sperreRoh.kind !== 'getrennt' && sperreRoh.kind !== 'nie_gemeldet' ? sperreRoh : null;
+  const grenze = charger && haeltGrenzeNicht(charger) ? GRENZE_NICHT_GEHALTEN : null;
   // vp-anlage-konzept-n1 §6.4, Scheibe S5: NUR `state.kind === 'offline'` ist ein echter
   // Gerätebefund („Wallbox nicht erreichbar.", `wallboxState` in `ocppWallbox.ts`). „stale"
   // (verbunden gemeldet, nur die Daten alt) und „unknown" (eigener Abruf ohne Stand) sind KEINE
@@ -406,7 +409,7 @@ export function OcppWallboxPage({
           // ⚠ Satz UND Folge als ZWEI eigene Textknoten (dieselbe Form wie
           // `SperreHinweis` auf „Laden") - zusammengesetzt in EINER Zeichenkette
           // wäre keiner der beiden Sätze mehr für sich findbar/zitierbar.
-          warnung={sperre ? <><b>{sperre.satz}.</b> {sperre.folge}</> : null}
+          warnung={sperre ? <><b>{sperre.satz}.</b> {sperre.folge}</> : grenze ? <><b>{grenze.satz}.</b> {grenze.folge}</> : null}
           // Konzept „Ein Ort fürs Laden" e1, §4.2: alle Türen führen zu
           // „Laden" - hier, prominent, oben auf der Geräteseite.
           // §4.3 (Scheibe 3): die Haupt-OCPP-Aktion (Laden starten/stoppen)

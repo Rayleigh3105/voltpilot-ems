@@ -475,7 +475,8 @@ public class ChargerStatusListener extends Rueckmeldeweg {
                     textOrNull(con, "command_status"), vocabulary(con, "readback", READBACK),
                     textOrNull(con, "readback_note"), optInstant(con, "session_since"),
                     optDouble(con, "session_kwh"), optInstant(con, "metered_at"),
-                    con.path("boost").asBoolean(false), tagRef(con), needKw(con)));
+                    con.path("boost").asBoolean(false), tagRef(con), needKw(con),
+                    con.path("limit_ignored").asBoolean(false)));
         }
         return out;
     }

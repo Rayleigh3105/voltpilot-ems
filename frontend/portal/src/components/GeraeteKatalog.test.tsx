@@ -142,16 +142,18 @@ describe('GeraeteKatalog', () => {
     const suche = await screen.findByRole('searchbox', { name: 'Katalog durchsuchen' });
     await screen.findByRole('button', { name: 'Wechselrichter und Speicher' });
     fireEvent.change(suche, { target: { value: 'go-e' } });
-    // Die go-e steht nicht als Modell da (nur lesend, keine Rolle für die Box): die Suche nennt den Weg über OCPP.
-    expect(await screen.findByText(/Eine Wallbox binden Sie über „Ladesäule mit OCPP 1\.6“ an/)).toBeInTheDocument();
-    expect(screen.queryByText('go-e Charger')).not.toBeInTheDocument();
-    // Unter jedem Suchergebnis steht der Weg für ein Gerät, das nicht im Katalog ist.
-    fireEvent.click(within(screen.getByRole('region', { name: 'Passende Wege' })).getByRole('button', { name: /Modbus-TCP-Gerät/ }));
-    expect(onWahl).toHaveBeenCalledWith({ art: 'weg', weg: 'modbus' });
+    // Die go-e steht nicht als Modell da (nur lesend, keine Rolle für die Box): die Suche nennt die Marke.
+    const laden = await screen.findByRole('region', { name: 'Laden' });
+    expect(screen.queryByRole('button', { name: /go-e HTTP/ })).not.toBeInTheDocument();
+    fireEvent.click(within(laden).getByRole('button', { name: /go-e/ }));
+    fireEvent.click(screen.getByRole('button', { name: /go-e Charger V4/ }));
+    expect(onWahl).toHaveBeenLastCalledWith({ art: 'weg', weg: 'ocpp', wallboxModellId: 'goe-v4' });
 
     fireEvent.change(suche, { target: { value: 'gibtsnicht' } });
     expect(await screen.findByText(/Kein Eintrag passt zu „gibtsnicht"/)).toBeInTheDocument();
     const wege = screen.getByRole('region', { name: 'Passende Wege' });
+    fireEvent.click(within(wege).getByRole('button', { name: /Modbus-TCP-Gerät/ }));
+    expect(onWahl).toHaveBeenLastCalledWith({ art: 'weg', weg: 'modbus' });
     fireEvent.click(within(wege).getByRole('button', { name: /Ladesäule mit OCPP 1\.6/ }));
     expect(onWahl).toHaveBeenLastCalledWith({ art: 'weg', weg: 'ocpp' });
   });

@@ -19,6 +19,9 @@ import { ConfirmDialog } from './ConfirmDialog';
 import { CenteredConfirmDialog } from './CenteredConfirmDialog';
 import { SelbstbauAssistent } from './SelbstbauAssistent';
 import { LadesaeuleAnbinden } from './LadesaeuleAnbinden';
+import { WallboxAnleitungKarte } from './WallboxAnleitungKarte';
+import { wallboxModell } from '../wallboxMarken';
+import { nurMessen, type AusstattungStand } from '../ausstattungFlaechen';
 import { HEBEL_HINWEIS, HEBEL_INTRO, SKALIERUNG_X10, hebel } from '../testHebel';
 import { KATEGORIE_SYMBOL, einrichtenUnterzeile, kategorieVon, modellTitel } from '../geraeteKatalog';
 import { Abschnitt, Abschnitte, EinrichtenFuss, EinrichtenKopf, EinrichtenSeite, type AbschnittZustand } from './Einrichten';
@@ -136,6 +139,8 @@ export function AnlegenFlow({
   geraetKennung,
   startTemplate = null,
   startRolle = null,
+  wallboxModellId = null,
+  ausstattung = null,
   startVerbindung = null,
   onZurueck = null,
   zurueckLabel,
@@ -184,6 +189,10 @@ export function AnlegenFlow({
   startTemplate?: ComponentTemplate | null;
   /** Über „Zähler" gewählt: das Gerät misst den Hausanschluss (Netz-Zähler). */
   startRolle?: KomponentenRolle | null;
+  /** Im Katalog gewähltes Wallbox-Modell: der Anbinde-Assistent zeigt davor seine Anleitung. */
+  wallboxModellId?: string | null;
+  /** Reine Messkunden lesen in der Anleitung nichts über Steuern. */
+  ausstattung?: AusstattungStand;
   /**
    * Ein bekannter Weg, an dem das Gerät hinzukommt („Gerät an diesem Gateway hinzufügen", GE-5): Adresse, Port und
    * freie Geräte-ID je Feld der Vorlage vorbelegt — der Kunde ändert sie, der Verbindungstest prüft sie wie immer.
@@ -1528,6 +1537,7 @@ export function AnlegenFlow({
    * denselben Weg.
    */
   if (typ === 'ladesaeule') {
+    const wallbox = wallboxModellId ? wallboxModell(wallboxModellId) : null;
     return (
       <EinrichtenSeite
         titel="Gerät einrichten"
@@ -1536,16 +1546,19 @@ export function AnlegenFlow({
         zurueckLabel={zurueckLabel}
         kopf={
           <EinrichtenKopf
-            titel="Ladesäule mit OCPP 1.6"
+            titel={wallbox?.name ?? 'Ladesäule mit OCPP 1.6'}
             unterzeile="Laden · meldet sich selbst bei Ihrer Box"
             kategorie="ev"
             icon="link"
-            brauchen={['Zugang zur App oder Weboberfläche der Säule']}
+            brauchen={[`Zugang zur App oder Weboberfläche der ${wallbox ? 'Wallbox' : 'Säule'}`]}
           />
         }
         fuss={<EinrichtenFuss grund={null} primaer={{ label: 'Fertig', onClick: onClose }} />}
       >
         <section data-testid="typ-ladesaeule">
+          {wallbox?.anleitung && (
+            <WallboxAnleitungKarte modellId={wallbox.id} anleitung={wallbox.anleitung} messtNur={nurMessen(ausstattung)} />
+          )}
           <LadesaeuleAnbinden siteId={siteId} device={box} devices={boxes} />
         </section>
       </EinrichtenSeite>

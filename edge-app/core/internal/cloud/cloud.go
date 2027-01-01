@@ -1182,6 +1182,10 @@ type ChargerConnectorEntry struct {
 	// additive): the pause outlives a box restart now, and the cloud learns it
 	// from the box instead of guessing it from the reason word.
 	HandPaused bool `json:"hand_paused,omitempty"`
+	// LimitIgnored: the plug does not keep its charging limit and the load
+	// management counts its measured draw. Absent = no such finding, or an
+	// older box (docs/contracts/ocpp-chargers-gruende.md).
+	LimitIgnored bool `json:"limit_ignored,omitempty"`
 }
 
 // ConsumersSummary is the additive status-heartbeat block reporting the edge
