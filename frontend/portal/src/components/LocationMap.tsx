@@ -5,6 +5,7 @@ import { Icon } from '../../designsystem/components/core/Icon';
 import { type OrtTreffer } from '../api';
 import { api } from '../apiVoll';
 import { fmtCoords } from '../format';
+import { kartenquelle } from '../kartenquelle';
 import { DACH_CENTER, DACH_ZOOM, PIN_ZOOM, roundCoord } from './geo';
 import { KoordinatenManuellFelder } from './KoordinatenManuellFelder';
 
@@ -143,10 +144,7 @@ export function LocationMap({
         ? { dragging: false, doubleClickZoom: false, zoomControl: false, keyboard: false }
         : {}),
     });
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      maxZoom: 19,
-      attribution: '© OpenStreetMap',
-    }).addTo(map);
+    L.tileLayer(kartenquelle.url, { maxZoom: 19, attribution: kartenquelle.attribution }).addTo(map);
     if (!readonly) {
       map.on('click', (e: L.LeafletMouseEvent) => {
         place(e.latlng.lat, e.latlng.lng);

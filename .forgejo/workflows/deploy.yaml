@@ -214,6 +214,14 @@ jobs:
         working-directory: ${{ matrix.path }}
         run: npm run test:bundle
 
+      # Demo-Pruefung: baut die oeffentliche Demo und geht jede Seite am
+      # Computer und am Handy ab. Rot, wenn eine Portalseite etwas fragt, das
+      # die Demo nicht beantwortet, nach aussen ruft oder einen Fehler zeigt.
+      - name: Demo smoke (jede Demo-Seite im Browser)
+        if: matrix.type == 'frontend'
+        working-directory: ${{ matrix.path }}
+        run: npm run test:demo
+
       # Layout-Waechter (UX-Review V-07): vermisst Cockpit und Fahrplan in
       # einem echten Browser - Chromium und WebKit, 1440 und 375 px. Die
       # aufgeblasenen Energiefluss-Symbole hingen an der Browser-Version und
@@ -334,7 +342,7 @@ jobs:
           # (deploy/keycloak/themes), which live in different directories.
           # Compose still defaults to the upstream image; the k8s Deployment
           # pulls this one (deploy/keycloak/README.md). Kept in lockstep with
-          # deploy-fast.yaml so both pipelines publish the same ten images.
+          # deploy-fast.yaml so both pipelines publish the same images.
           - component: keycloak
             context: .
             dockerfile: ./deploy/keycloak/Dockerfile
@@ -352,6 +360,12 @@ jobs:
               VITE_API_BASE=
               VITE_KEYCLOAK_REALM=voltpilot
               VITE_KEYCLOAK_CLIENT_ID=voltpilot-frontend
+          # Die öffentliche Demo: dasselbe Portal-Verzeichnis, eigener Einstieg
+          # und Server, keine Build-Args (sie kennt weder API noch Anmeldung).
+          - component: demo
+            context: ./frontend/portal
+            dockerfile: ./frontend/portal/Dockerfile.demo
+            build_args: ""
 
     steps:
       - name: Checkout Repository

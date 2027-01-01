@@ -82,6 +82,12 @@ jobs:
               VITE_API_BASE=
               VITE_KEYCLOAK_REALM=voltpilot
               VITE_KEYCLOAK_CLIENT_ID=voltpilot-frontend
+          # Die öffentliche Demo: dasselbe Portal-Verzeichnis, eigener Einstieg
+          # und Server, keine Build-Args (sie kennt weder API noch Anmeldung).
+          - component: demo
+            context: ./frontend/portal
+            dockerfile: ./frontend/portal/Dockerfile.demo
+            build_args: ""
 
     steps:
       - name: Checkout Repository

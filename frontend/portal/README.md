@@ -22,6 +22,7 @@ Vite startet auf <http://localhost:5173>. API-/Keycloak-Adressen werden über `V
 | Anlagenbereiche und verfügbare Ansichten | `src/ebenenNav.ts`, `src/surface.ts` |
 | Gemeinsame UI / Tokens | `designsystem/` |
 | Kundenhilfe mit Screenshots | [src/help](src/help/README.md) |
+| Offene Demo mit erfundenen Daten | [demo](demo/README.md), `src/demo/` |
 | Browserprüfung | `e2e/`, `playwright.config.ts` |
 
 Gezielte Browserfälle: `npm run test:e2e -- help.spec.ts`; weitere Fälle entsprechend auswählen. Browserabhängigkeiten einmalig mit `npx playwright install chromium webkit` installieren.

@@ -1,0 +1,309 @@
+/** Stammdaten, Geräte und die Lage der Anlagen - alles, was nicht eine Zeitreihe ist. */
+import type {
+  Device, Funktionen, Lage, Overview, OverviewSite, Selbstauskunft, SichtbareListe, Site, SiteAsset, SiteEntities,
+  SiteEntity, SiteTopology, SiteUsageProfile, StandorteAmStichtag, TenantContext, Unternehmen,
+} from '../../api';
+import { ausstattungFaehigkeiten } from '../../ausstattung';
+import { derive } from '../../topology';
+import { get } from '../netz';
+import { bisJetzt, hatGeld, lage as werte, summe, type Anlage } from '../modell';
+import { LESER_RECHTE, VERWALTER_RECHTE } from '../rechte';
+import { standorte as demoStandorte, type DemoStandort, type Welt } from '../welten';
+import { heute, plusTage, vorMinuten } from '../zeit';
+
+export const boxId = (a: Anlage) => `${a.id}-box`;
+export const STANDORT_ID = 'demo-standort';
+export const BEREICH_ID = 'demo-bereich';
+const START = '2026-03-02T09:00:00Z';
+
+/** Wann sich die Anlage zuletzt gemeldet hat. */
+export const meldung = (a: Anlage) => vorMinuten(a.stillSeitMin ?? 0.4);
+export const still = (a: Anlage) => a.stillSeitMin != null;
+
+export function site(a: Anlage): Site {
+  return {
+    id: a.id, name: a.name, biddingZone: 'DE-LU', latitude: a.ort.breite, longitude: a.ort.laenge, plantKind: a.plantKind,
+    anzulegenderWertCtKwh: a.plantKind === 'direktvermarktung' ? 7.4 : null,
+    tarifArt: 'dynamisch', tarifParamCtKwh: 4.5, netzladenErlaubt: false,
+    maxFeedInKw: a.pvKwp ? Math.round(a.pvKwp * 0.7) : a.bhkwKw || a.windKw || null,
+    leistungspreisEurKw: a.zielKw ? 96 : null, abrechnungLeistung: a.zielKw ? 'jahr' : null,
+    peakReserveSocPct: a.zielKw ? 30 : null, inbetriebnahme: '2025-05-14',
+  };
+}
+
+function device(a: Anlage): Device {
+  return {
+    id: boxId(a), siteId: a.id, externalRef: `VP-DEMO-${a.id.slice(5).toUpperCase()}`, kind: 'inverter', name: 'VoltPilot Box',
+    status: 'active', lastSeenAt: meldung(a), createdAt: START, fuehrtAnlage: true, linkKind: 'kabel',
+  };
+}
+
+const liste = <T>(w: Welt, eintraege: T[]): SichtbareListe<T> => ({
+  eintraege, teilansicht: { sichtbar: w.anlagen.length, gesamt: w.anlagen.length },
+});
+
+interface Messung { channel: string; unit: string; role: string; primary: boolean; value: number | null }
+interface Teil { id: string; entityType: string; typeLabel: string; role: string; category: string; label: string; control: boolean; measures: Messung[] }
+
+/** Die Komponenten einer Anlage, wie die Box sie melden würde. Beim Windpark gibt es nur den Netzanschluss. */
+export function teile(a: Anlage): Teil[] {
+  const w = werte(a);
+  const messung = (channel: string, unit: string, role: string, value: number | null): Messung =>
+    ({ channel, unit, role, primary: true, value: still(a) ? null : value });
+  const teil = (rest: string, entityType: string, typeLabel: string, role: string, category: string, label: string, control: boolean, measures: Messung[]): Teil =>
+    ({ id: `${a.id}-${rest}`, entityType, typeLabel, role, category, label, control, measures });
+  const out: Teil[] = [];
+  if (a.akkuKwh) {
+    out.push(teil('speicher', 'battery-hybrid', 'Hybridspeicher', 'storage', 'storage', 'Speicher', true, [
+      ...(a.pvKwp ? [messung('pv_power_kw', 'kW', 'pv', w.pvKw)] : []),
+      messung('battery_power_kw', 'kW', 'storage', w.battKw),
+      messung('soc_pct', '%', 'storage', w.socPct),
+      ...(a.lastKw ? [messung('load_kw', 'kW', 'consumer', w.loadKw)] : []),
+    ]));
+  } else if (a.pvKwp) {
+    out.push(teil('pv', 'pv-inverter', 'Wechselrichter', 'pv', 'producer', 'Wechselrichter', false, [
+      messung('pv_power_kw', 'kW', 'pv', w.pvKw),
+      ...(a.lastKw ? [messung('load_kw', 'kW', 'consumer', w.loadKw)] : []),
+    ]));
+  }
+  // Biogas misst keinen Netzpunkt (so sagt es das Cockpit), gemessen sind die Motoren.
+  out.push(a.bhkwKw
+    ? teil('motoren', 'chp', 'Blockheizkraftwerk', 'producer', 'producer', 'Motoren', false, [messung('power_kw', 'kW', 'producer', w.genKw)])
+    : teil('netz', 'grid-meter', 'Netzanschluss', 'grid', 'meter', 'Netzanschluss', false, [messung('power_kw', 'kW', 'grid', w.gridKw)]));
+  if (a.wallboxKw) {
+    out.push(teil('wallbox', 'ev-charger', 'Ladepunkt', 'consumer', 'consumer', a.lastArt === 'haus' ? 'Wallbox Carport' : 'Ladepark Hof', true, [
+      messung('power_kw', 'kW', 'consumer', w.ladenKw),
+    ]));
+  }
+  return out;
+}
+
+function entities(a: Anlage): SiteEntities {
+  const gemeldet = meldung(a);
+  return {
+    registry: { revision: '1', composedAt: START, deviceId: boxId(a), reportedRevision: '1', reportedAt: gemeldet },
+    entities: teile(a).map((t): SiteEntity => ({
+      id: t.id, entityType: t.entityType, typeLabel: t.typeLabel, role: t.role, label: t.label, control: t.control, deviceId: boxId(a),
+      capabilities: {
+        measure: t.measures.map(({ channel, unit }) => ({ channel, unit })),
+        ...(t.control ? { actuate: [{ command: 'set_power', min: -a.akkuKw || 0, max: a.akkuKw || a.wallboxKw }] } : {}),
+      },
+      guards: t.entityType === 'battery-hybrid'
+        ? { limits: { soc_min_pct: 10, soc_max_pct: 95 }, failsafe: { behavior: 'self-consumption' } }
+        : null,
+      syncStatus: 'in_sync',
+      observed: { health: still(a) ? 'stale' : 'ok', lastTelemetryAt: gemeldet, channels: t.measures.map((m) => m.channel), appliedType: t.entityType, reportedAt: gemeldet },
+      edgeSourceId: null,
+    })),
+    localSetup: [],
+    staleOnDevice: [],
+  };
+}
+
+function topology(a: Anlage): SiteTopology {
+  const health = still(a) ? 'stale' : 'ok';
+  const e = teile(a).map((t) => ({
+    id: t.id, entityType: t.entityType, type: t.entityType, typeLabel: t.typeLabel, label: t.label, category: t.category, health,
+    capabilities: t.measures,
+  }));
+  return { schemaVersion: '1.0', entities: e, topology: derive({ entities: e }) };
+}
+
+function assets(a: Anlage): SiteAsset[] {
+  const leer = {
+    deviceId: boxId(a), capacityKwh: null, maxChargeKw: null, maxDischargeKw: null, roundtripEfficiencyPct: null,
+    speicherschonung: null, pvCapacityKwp: null, moduleCount: null, azimuthDeg: null, tiltDeg: null, bhkwCapacityKw: null,
+    commissionedOn: '2025-05-14', registry: null, registryUnitId: null, registryFetchedAt: null,
+  };
+  return [
+    ...(a.akkuKwh ? [{ ...leer, id: `${a.id}-a-speicher`, type: 'battery', capacityKwh: a.akkuKwh, maxChargeKw: a.akkuKw, maxDischargeKw: a.akkuKw, roundtripEfficiencyPct: 92, speicherschonung: 'ausgewogen' }] : []),
+    ...(a.pvKwp ? [{ ...leer, id: `${a.id}-a-pv`, type: 'pv', pvCapacityKwp: a.pvKwp, moduleCount: Math.round(a.pvKwp / 0.43), azimuthDeg: 180, tiltDeg: 30 }] : []),
+    ...(a.bhkwKw ? [{ ...leer, id: `${a.id}-a-bhkw`, type: 'bhkw', bhkwCapacityKw: a.bhkwKw }] : []),
+  ];
+}
+
+const adresse = (a: Anlage) => ({ strasse: a.ort.strasse, plz: a.ort.plz, ort: a.ort.ort, land: 'DE' as const });
+
+export const standortVon = (w: Welt, a: Anlage): DemoStandort => demoStandorte(w).find((s) => s.anlagen.includes(a))!;
+
+function lageVon(a: Anlage): Lage {
+  const w = werte(a);
+  return {
+    zustand: still(a) ? 'box_nicht_verbunden' : 'aktuell',
+    standBis: meldung(a), von: still(a) ? meldung(a) : null, seit: still(a) ? meldung(a) : null,
+    ursache: still(a) ? 'verbindung' : null, restMinuten: null, quelle: null, verlaufBis: meldung(a),
+    jetzt: still(a) ? null : {
+      ts: meldung(a), pvKw: a.pvKwp ? w.pvKw : null, loadKw: a.lastKw ? w.loadKw : null, gridKw: a.bhkwKw ? null : w.gridKw,
+      battKw: a.akkuKwh ? w.battKw : null, socPct: w.socPct,
+    },
+  };
+}
+
+function overviewSite(w: Welt, a: Anlage): OverviewSite {
+  const s = summe(a, heute(), bisJetzt(a));
+  const jetzt = lageVon(a).jetzt;
+  const t = teile(a);
+  return {
+    id: a.id, name: a.name, plantKind: a.plantKind, netzladenErlaubt: false, batteryWithoutDevice: false,
+    deviceCount: 1, onlineCount: still(a) ? 0 : 1, waitingCount: 0, worstStatus: still(a) ? 'stale' : 'online', lastSeenAt: meldung(a),
+    // Die freigegebene Anlagenliste zeigt auch bei Biogas die Einspeisung, das Cockpit dort „ohne Messung“.
+    live: jetzt && { ts: jetzt.ts, pvKw: jetzt.pvKw, loadKw: jetzt.loadKw, gridKw: werte(a).gridKw, socPct: jetzt.socPct },
+    plannedSavingsTodayEur: a.akkuKwh ? Math.round((s.ohneSpeicherEur - (s.stromkostenEur - s.einspeiseErloesEur)) * 100) / 100 : null,
+    roleCounts: {
+      pv: a.pvKwp ? 1 : 0, storage: a.akkuKwh ? 1 : 0, consumer: t.filter((x) => x.role === 'consumer').length, grid: a.bhkwKw ? 0 : 1,
+    },
+    energyToday: {
+      pvKwh: a.pvKwp ? s.pvKwh : null, loadKwh: a.lastKw ? s.loadKwh : null,
+      gridImportKwh: s.bezugKwh, gridExportKwh: s.einspeisungKwh,
+    },
+    storageCapacityKwh: a.akkuKwh || null,
+    chargePointCount: a.wallboxKw ? (a.lastArt === 'haus' ? 1 : 2) : 0,
+    anwendungen: a.akkuKwh ? ['speicher_fahrplan', 'monitoring', 'marktoptimierung'] : ['monitoring'],
+    standort: w.betriebsart === 'betreiber' ? null : (({ id, kurzzeichen, name }) => ({ id, kurzzeichen, name, gueltigAb: '2026-03-02' }))(standortVon(w, a)),
+    lage: lageVon(a),
+  };
+}
+
+function overview(w: Welt): Overview {
+  const sites = w.anlagen.map((a) => overviewSite(w, a));
+  const mitPlan = sites.filter((s) => s.plannedSavingsTodayEur != null);
+  return {
+    sites,
+    totals: {
+      sites: sites.length, devices: sites.length, online: sites.filter((s) => s.onlineCount > 0).length,
+      liveSitesCovered: sites.filter((s) => s.live).length,
+      plannedSavingsTodayEur: mitPlan.length ? mitPlan.reduce((n, s) => n + s.plannedSavingsTodayEur!, 0) : null,
+      storageCapacityKwh: w.anlagen.reduce((n, a) => n + a.akkuKwh, 0) || null,
+      storagePowerKw: w.anlagen.reduce((n, a) => n + a.akkuKw, 0) || null,
+    },
+    dailySavings: Array.from({ length: 14 }, (_, i) => {
+      const day = plusTage(heute(), i - 13);
+      return {
+        day,
+        savingsEur: w.anlagen.filter((a) => a.akkuKwh && hatGeld(a)).reduce((n, a) => {
+          const s = summe(a, day);
+          return n + s.ohneSpeicherEur - (s.stromkostenEur - s.einspeiseErloesEur);
+        }, 0),
+      };
+    }),
+  };
+}
+
+function me(w: Welt): Selbstauskunft {
+  const verwalter = w.rolle === 'kundenadministrator';
+  const rechte = [...(verwalter ? VERWALTER_RECHTE : LESER_RECHTE)];
+  return {
+    kennung: 'demo', name: verwalter ? 'Demo' : 'Kundensicht', konto: 'benutzer', zustand: 'aktiv',
+    kundenbereich: { id: BEREICH_ID, name: w.bereich },
+    zugang: 'konto', rollen: [w.rolle], unternehmensweit: verwalter,
+    standorte: demoStandorte(w).map((s) => ({
+      id: s.id, kennzeichen: s.kurzzeichen, name: s.name, rollen: [w.rolle], umfang: null,
+      ocpp_stufe: verwalter ? 'SITE_ADMIN' : 'keine', rechte,
+    })),
+    unternehmen_rechte: verwalter ? rechte : ['konto.eigenes'], kuenftig: [], text: null,
+    teilansicht: {
+      sichtbar: demoStandorte(w).length, gesamt: demoStandorte(w).length, unternehmensebene: verwalter, teilansicht: false, kopfzeile: null, export_kopfzeile: null,
+      unternehmensweite_objekte: verwalter,
+    },
+    unterstuetzungen: { eigene: [], gewaehrte: [] }, kundenadministratoren: [],
+  } as Selbstauskunft;
+}
+
+function standorte(w: Welt): StandorteAmStichtag {
+  return {
+    stichtag: heute(), nichtGezeigt: [], nochNichtZugeordnet: null,
+    standorte: demoStandorte(w).map((s, i) => ({
+      id: s.id, kurzzeichen: s.kurzzeichen, name: s.name, adresse: adresse(s.anlagen[0]), zeitzone: 'Europe/Berlin', zustand: 'aktiv',
+      esFehlt: [], bestand: 'vorhanden', bestandText: null,
+      anlagen: s.anlagen.map((x) => ({ id: x.id, name: x.name, gueltigAb: '2026-03-02', gueltigBis: null })),
+      anlagenZahl: s.anlagen.length, gebaeudeZahl: 0, bereichZahl: 0, flaecheM2: w.misst ? (i === 0 ? 6400 : 1800) : null,
+      flaecheQuelle: w.misst ? 'eingetragen' as never : null,
+    })),
+  };
+}
+
+const steuerbar = (a: Anlage) => Boolean(a.akkuKwh || a.wallboxKw);
+
+function funktionen(w: Welt): Funktionen {
+  const an = (laeuft: number, gesamt: number) => ({ laeuft_an: laeuft, standorte: gesamt, text: null });
+  const liste = demoStandorte(w).map((s) => ({ ...s, steuert: s.anlagen.some(steuerbar) }));
+  return {
+    unternehmen: {
+      messen: an(w.misst ? liste.length : 0, liste.length),
+      steuern: an(liste.filter((s) => s.steuert).length, liste.length),
+    },
+    standorte: liste.map((s) => ({
+      id: s.id, kurzzeichen: s.kurzzeichen, name: s.name, zeitzone: 'Europe/Berlin',
+      messen: { zustand: (w.misst ? 'aktiv' : 'kein_objekt') as never, seit: w.misst ? START : null, text: '', fehlt: [], datenlage: null },
+      steuern: {
+        zustand: (s.steuert ? 'aktiv' : 'kein_objekt') as never, seit: s.steuert ? START : null, text: '', fehlt: [], aktionen: [],
+        anlagen: s.anlagen.filter(steuerbar).map((a) => ({
+          id: a.id, name: a.name,
+          teilnahme: { zustand: 'aktiv' as never, seit: START, text: '', uebernommen: false, pruefliste: [], fehlt: [], wege: [], aktionen: [] },
+        })),
+      },
+    })),
+  };
+}
+
+const ARBEITSWEISEN: readonly [string, string][] = [
+  ['marktvermarktung', 'Marktoptimierung'], ['lastspitzenkappung', 'Lastspitzenkappung'],
+  ['atypische-netznutzung', 'Atypische Netznutzung'], ['lastmanagement', 'Ladepark-Lastmanagement'],
+];
+
+export function registriereAnlagen(w: Welt): void {
+  const eine = (id: string) => w.anlagen.find((a) => a.id === id);
+  const je = (pfad: string, antwort: (a: Anlage) => unknown) =>
+    get(`/sites/:site${pfad}`, ({ teile: t }) => { const a = eine(t.site); return a && antwort(a); });
+
+  get('/me', () => me(w));
+  get('/tenant-context', (): TenantContext => ({
+    tenantId: BEREICH_ID, name: w.bereich, segment: w.kachel === 'zuhause' ? 'privat' : 'gewerbe', betriebsart: w.betriebsart,
+    basis: w.kachel === 'zuhause' ? 'basis-zuhause' : 'basis-industrie', durchsetzung: false, gebuchteModule: [], buchbareModule: [],
+  }));
+  get('/overview', () => overview(w));
+  get('/sites', () => liste(w, w.anlagen.map(site)));
+  get('/devices', () => liste(w, w.anlagen.map(device)));
+  get('/edge-versions', () => liste(w, []));
+  get('/unternehmen', (): Unternehmen => ({
+    zustand: w.misst ? 'angelegt' : 'nicht_angelegt', id: w.misst ? BEREICH_ID : null, name: w.misst ? w.bereich : null,
+    kurzname: w.misst ? w.bereich : null, zeitzone: w.misst ? 'Europe/Berlin' : null, standortZahl: w.misst ? demoStandorte(w).length : 0,
+    anlagenZahl: w.misst ? w.anlagen.length : 0, nochNichtZugeordnetZahl: 0,
+  }));
+  get('/funktionen', () => funktionen(w));
+  get('/standorte', () => standorte(w));
+
+  je('/entities', entities);
+  je('/topology', topology);
+  je('/assets', assets);
+  je('/v2-entities', () => []);
+  je('/ausstattung', (a) => ({
+    arten: a.arten, quelle: 'angabe', angabe: { arten: a.arten, angegebenAm: START }, abgeleitet: [],
+    faehigkeiten: ausstattungFaehigkeiten(a.arten),
+  }));
+  je('/profile', (a): SiteUsageProfile => {
+    const art = a.lastArt === 'haus' && a.lastKw ? 'private' : a.lastKw ? 'commercial' : 'producer';
+    return {
+      usageProfile: art, derivedProfile: art, override: null,
+      emphasis: { money: 'prominent', peak: a.zielKw ? 'prominent' : 'visible', flow: 'prominent', devices: 'prominent' },
+      signals: {
+        hasStorage: a.akkuKwh > 0, hasPv: a.pvKwp > 0, hasControllableConsumer: a.wallboxKw > 0, hasEvCharger: a.wallboxKw > 0,
+        activeStrategyNodeTypes: a.zielKw ? ['strategy_peak_shaving'] : [], plantKind: a.plantKind, hasLeistungspreis: a.zielKw != null,
+      } as SiteUsageProfile['signals'],
+    };
+  });
+  je('/profiles', (a) => ({
+    profiles: ARBEITSWEISEN.map(([id, label]) => {
+      const active = id === 'marktvermarktung' ? a.akkuKwh > 0 && !a.zielKw : id === 'lastspitzenkappung' ? a.zielKw != null : id === 'lastmanagement' && a.wallboxKw > 22;
+      return {
+        id, label, active, state: active ? 'an' : 'aus', derivedActive: active, unlocks: { views: [], widgets: [], moneyStream: null },
+        requirements: [], blockedReason: null, origin: 'masterdata', flowRef: null, gatedNodeTypes: [], gatedNodesEnabled: true,
+        exklusivGruppe: id === 'lastmanagement' ? null : 'speicher', seit: START,
+      };
+    }),
+    weitere: [],
+  }));
+  je('/sources', () => []);
+  je('/lage', lageVon);
+}
+

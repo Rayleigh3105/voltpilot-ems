@@ -1,0 +1,63 @@
+/* Die Leiste liegt fest über dem Portal; dessen klebende Leisten beginnen darunter. */
+:root { --demo-leiste: 44px; }
+
+.demo-leiste {
+  position: fixed; inset: 0 0 auto 0; height: var(--demo-leiste); z-index: 45;
+  display: flex; align-items: center; gap: var(--vp-space-2); padding: 0 var(--vp-space-3);
+  background: var(--vp-navy); color: #fff; font-size: 14px;
+}
+.demo-leiste-text { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.demo-knopf, .demo-sicht a {
+  display: inline-flex; align-items: center; min-height: 32px; padding: 0 var(--vp-space-3); white-space: nowrap;
+  border: 1px solid rgba(255, 255, 255, 0.45); border-radius: 8px; color: #fff; text-decoration: none; font-weight: 600;
+}
+.demo-knopf-anfrage { background: #fff; color: var(--vp-navy); border-color: #fff; }
+.demo-leiste a:focus-visible { outline: 2px solid var(--vp-primary); outline-offset: 2px; }
+.demo-sicht { display: inline-flex; }
+.demo-sicht a:first-child { border-radius: 8px 0 0 8px; }
+.demo-sicht a:last-child { border-radius: 0 8px 8px 0; border-left: 0; }
+.demo-sicht a[aria-current] { background: var(--vp-primary); border-color: var(--vp-primary); color: var(--vp-navy); }
+.demo-nur-schmal { display: none; }
+
+body:has(.demo-leiste) { padding-top: var(--demo-leiste); }
+body:has(.demo-leiste) .vp-app { min-height: calc(100dvh - var(--demo-leiste)); }
+body:has(.demo-leiste) .vp-topbar { top: var(--demo-leiste); }
+body:has(.demo-leiste) .vp-sidebar:not(.mobile-open) { top: var(--demo-leiste); height: calc(100dvh - var(--demo-leiste)); }
+
+.demo-hinweis {
+  position: fixed; z-index: 40; right: var(--vp-space-4); bottom: var(--vp-space-4); width: min(360px, calc(100vw - 32px));
+  background: var(--vp-surface); border: 1px solid var(--vp-border); border-top: 3px solid var(--vp-primary);
+  border-radius: 12px; box-shadow: 0 12px 32px rgba(30, 58, 95, 0.22); padding: var(--vp-space-3) var(--vp-space-4);
+}
+.demo-hinweis small { color: var(--vp-text-gray); font-weight: 600; }
+.demo-hinweis p { margin: var(--vp-space-1) 0 var(--vp-space-3); }
+.demo-hinweis div { display: flex; gap: var(--vp-space-2); align-items: center; }
+.demo-hinweis a.vp-btn { text-decoration: none; }
+/* Das Portal färbt Links unter der Maus; auf dem gefüllten Knopf wäre die Schrift dann unsichtbar. */
+.demo-hinweis a.vp-btn--primary:hover { color: #fff; }
+
+.demo-start { max-width: 880px; margin: 0 auto; padding: var(--vp-space-8) var(--vp-space-4); text-align: center; }
+.demo-marke { height: 40px; width: auto; margin-bottom: var(--vp-space-6); }
+.demo-start h1 { color: var(--vp-navy); margin: 0 0 var(--vp-space-2); }
+.demo-start > p { color: var(--vp-text-gray); margin: 0 0 var(--vp-space-6); }
+.demo-kacheln { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--vp-space-4); text-align: left; }
+.demo-kachel {
+  display: flex; flex-direction: column; gap: var(--vp-space-1); height: 100%; box-sizing: border-box; padding: var(--vp-space-5);
+  background: var(--vp-surface); border: 1px solid var(--vp-border); border-radius: 14px; color: var(--vp-text); text-decoration: none;
+}
+.demo-kachel:hover { border-color: var(--vp-primary-deep); box-shadow: 0 6px 20px rgba(30, 58, 95, 0.1); }
+.demo-kachel:focus-visible { outline: 2px solid var(--vp-action); outline-offset: 2px; }
+.demo-kachel svg { color: var(--vp-action); margin-bottom: var(--vp-space-2); }
+.demo-kachel-titel { font-size: 20px; font-weight: 700; color: var(--vp-navy); }
+.demo-kachel-wo { color: var(--vp-text-gray); font-size: 14px; }
+
+@media (max-width: 720px) {
+  .demo-nur-breit { display: none; }
+  .demo-nur-schmal { display: inline; }
+  .demo-kacheln { grid-template-columns: minmax(0, 1fr); gap: var(--vp-space-3); }
+  .demo-kachel { padding: var(--vp-space-4); }
+  .demo-start { padding-top: var(--vp-space-5); }
+  .demo-knopf, .demo-sicht a { padding: 0 var(--vp-space-2); }
+  /* Über der Navigationsleiste unten. */
+  .demo-hinweis { left: var(--vp-space-3); right: var(--vp-space-3); width: auto; bottom: calc(68px + env(safe-area-inset-bottom)); }
+}

@@ -17,6 +17,7 @@
     "test:csp": "test/csp-smoke.sh",
     "test:cache": "test/cache-smoke.sh",
     "test:bundle": "test/bundle-smoke.sh",
+    "test:demo": "test/demo-smoke.sh",
     "test:layout": "test/layout-smoke.sh",
     "test:klick": "playwright test --project=klick-probe --workers=4",
     "test:netzwechsel": "test/netzwechsel-probe.sh"
