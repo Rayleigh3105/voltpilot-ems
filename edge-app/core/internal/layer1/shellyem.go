@@ -69,6 +69,9 @@ func shellyEMValues(m *shellyem.Messung, role string, invert bool) (map[string]f
 	switch role {
 	case sources.RoleNetz:
 		values = map[string]float64{"power_kw": m.PowerKw(invert)}
+		if amps, volts, ok := shellyEMPhases(m, invert); ok {
+			sources.PutGridPhases(values, amps, volts)
+		}
 	case sources.RoleConsumer:
 		values = map[string]float64{"load_kw": m.PowerKw(invert)}
 	default:
@@ -78,6 +81,24 @@ func shellyEMValues(m *shellyem.Messung, role string, invert bool) (map[string]f
 		values[k] = v
 	}
 	return values, ""
+}
+
+// shellyEMPhases is the signed current per phase: the meter's current is a
+// magnitude, the direction is the sign of the same phase's active power.
+func shellyEMPhases(m *shellyem.Messung, invert bool) (amps, volts [3]float64, ok bool) {
+	for p, ph := range m.Phasen {
+		if ph.StromA == nil || ph.LeistungW == nil {
+			return amps, volts, false
+		}
+		amps[p] = math.Abs(*ph.StromA)
+		if (*ph.LeistungW < 0) != (invert && *ph.LeistungW != 0) {
+			amps[p] = -amps[p]
+		}
+		if ph.SpannungV != nil {
+			volts[p] = *ph.SpannungV
+		}
+	}
+	return amps, volts, true
 }
 
 // shellyEMDetails is what the meter measured beyond the role's channel. A

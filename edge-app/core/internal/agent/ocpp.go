@@ -367,7 +367,7 @@ func (a *Agent) ocppStep(ctx context.Context) {
 		if !c.Connected {
 			continue
 		}
-		a.ocppCommission(ctx, c, planable, safe, now)
+		a.ocppCommission(ctx, c, planable, a.phaseSafeDefault(c.ID, safe, snap.ConnectorCount()), now)
 	}
 
 	// THE BUDGET (see ocppBudget: one derivation, shared with the surface).
@@ -450,6 +450,8 @@ func (a *Agent) ocppStep(ctx context.Context) {
 	}
 	// Phasenumschaltung: a plug allowed to switch offers two bands.
 	banded := a.ocppPhaseBands(ctx, sessions, byKey, snap, control, now)
+	// The main fuse per phase, last: it sees every other ceiling.
+	a.phaseLimit(sessions, byKey, banded, snap, set, now)
 	input := lastmgmt.Input{
 		Settings: set, Sessions: sessions, BudgetKw: &allocKw,
 		SourceBudgetKw: ocppSourceBudget(surplus, allocKw),

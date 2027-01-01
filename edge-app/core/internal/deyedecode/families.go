@@ -124,9 +124,17 @@ type family struct {
 	batt       *field
 	grid       *field
 	gridFb     *field
+	// gridPhases reads the connection point per phase, from the same
+	// measuring point as grid (nil = the family has none).
+	gridPhases *gridPhaseRegs
 	load       *field
 	pv         *field
 	bms        []namedField // decode order = the JS key order
+}
+
+// gridPhaseRegs are the first registers of three consecutive ones, L1 to L3.
+type gridPhaseRegs struct {
+	voltage, current, power, powerHigh int
 }
 
 func f16(addr int, signed bool, scale float64) *field {
@@ -172,8 +180,11 @@ var families = map[string]*family{
 		batt:     &field{addr: 0x024e, bits: 16, signed: true, scale: 1, hv: true},
 		grid:     &field{addrs: []int{0x026b, 0x02c4}, bits: 32, signed: true, scale: 1},
 		gridFb:   &field{addrs: []int{0x0271, 0x02b2}, bits: 32, signed: true, scale: 1},
-		load:     &field{addrs: []int{0x028d, 0x0293}, bits: 32, signed: true, scale: 1},
-		pv:       &field{addrs: []int{0x02a0, 0x02a1, 0x02a2, 0x02a3}, bits: 16, scale: 1, sum: true, hv: true},
+		// External CT, per phase: voltage 598-600, current 613-615, power
+		// 616-618 with the high words 705-707 (catalog deye_p3).
+		gridPhases: &gridPhaseRegs{voltage: 0x0256, current: 0x0265, power: 0x0268, powerHigh: 0x02c1},
+		load:       &field{addrs: []int{0x028d, 0x0293}, bits: 32, signed: true, scale: 1},
+		pv:         &field{addrs: []int{0x02a0, 0x02a1, 0x02a2, 0x02a3}, bits: 16, scale: 1, sum: true, hv: true},
 		bms: []namedField{
 			{"bms_charge_voltage_v", field{addr: 0x00d2, bits: 16, scale: 0.01, hv: true}},
 			{"bms_discharge_voltage_v", field{addr: 0x00d3, bits: 16, scale: 0.01, hv: true}},

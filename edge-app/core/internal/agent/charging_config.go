@@ -33,6 +33,9 @@ func (a *Agent) onChargingConfig(payload []byte) {
 		// und die Box wüsste auch nicht, worauf. Von hier an gilt wieder
 		// allein, was auf :8484 gepflegt wird.
 		slog.Info("charging config withdrawn - the maintained values stay in force")
+		// Phase protection is the customer's switch in the portal, not a value
+		// maintained on the box: a withdrawn document switches it off.
+		a.applyMainFuse(nil)
 		return
 	}
 	if err != nil {
@@ -63,6 +66,9 @@ func (a *Agent) onChargingConfig(payload []byte) {
 		slog.Info("charging config received but OCPP is off on this box - nothing applied")
 		return
 	}
+	// Before the policy check below: a stale control revision must not keep
+	// phase protection on after the customer switched it off.
+	a.applyMainFuse(cfg.MainFuseA)
 	// Reject stale/conflicting policy revisions before touching the other
 	// fields. Admission must nevertheless precede a NEW phase policy: otherwise
 	// a retained document containing a new station could never register it.
@@ -151,6 +157,26 @@ func (a *Agent) onChargingConfig(payload []byte) {
 			return
 		}
 	}
+}
+
+// applyMainFuse makes the phase protection follow the document: nil = off.
+func (a *Agent) applyMainFuse(fuse *float64) {
+	if a.ocpp == nil {
+		return
+	}
+	v := 0.0
+	if fuse != nil {
+		v = *fuse
+	}
+	if a.ocpp.currentSettings().MainFuseA == v {
+		return
+	}
+	if _, err := a.OcppSaveSettings(lastmgmt.SettingsRequest{MainFuseA: &v}); err != nil {
+		slog.Warn("charging config: main fuse not applied", "err", err)
+		return
+	}
+	slog.Info("charging config: phase protection", "main_fuse_a", v)
+	a.ocpp.nudge()
 }
 
 // applyChargePoints ADMITS every station identifier the portal listed that this

@@ -1,0 +1,97 @@
+{
+  "description": "Hauptsicherung im charging-config-Dokument (main_fuse_a). accepted=false: das Dokument wird verworfen und nichts geaendert. main_fuse_a=null bei accepted=true: Phasenschutz aus.",
+  "cases": [
+    {
+      "name": "switch-on-35a",
+      "document": {
+        "schema_version": "1.0",
+        "tenant_id": "00000000-0000-0000-0000-000000000001",
+        "site_id": "00000000-0000-0000-0000-000000000002",
+        "device_id": "00000000-0000-0000-0000-000000000003",
+        "published_at": "2027-01-01T10:00:00Z",
+        "main_fuse_a": 35
+      },
+      "accepted": true,
+      "main_fuse_a": 35
+    },
+    {
+      "name": "switch-on-with-grid-limit",
+      "document": {
+        "schema_version": "1.0",
+        "tenant_id": "00000000-0000-0000-0000-000000000001",
+        "site_id": "00000000-0000-0000-0000-000000000002",
+        "device_id": "00000000-0000-0000-0000-000000000003",
+        "published_at": "2027-01-01T10:00:00Z",
+        "grid_limit_kw": 43,
+        "main_fuse_a": 63
+      },
+      "accepted": true,
+      "main_fuse_a": 63
+    },
+    {
+      "name": "switch-off-field-absent",
+      "document": {
+        "schema_version": "1.0",
+        "tenant_id": "00000000-0000-0000-0000-000000000001",
+        "site_id": "00000000-0000-0000-0000-000000000002",
+        "device_id": "00000000-0000-0000-0000-000000000003",
+        "published_at": "2027-01-01T10:00:00Z",
+        "grid_limit_kw": 43
+      },
+      "accepted": true,
+      "main_fuse_a": null
+    },
+    {
+      "name": "zero-is-not-off",
+      "document": {
+        "schema_version": "1.0",
+        "tenant_id": "00000000-0000-0000-0000-000000000001",
+        "site_id": "00000000-0000-0000-0000-000000000002",
+        "device_id": "00000000-0000-0000-0000-000000000003",
+        "published_at": "2027-01-01T10:00:00Z",
+        "main_fuse_a": 0
+      },
+      "accepted": false,
+      "main_fuse_a": null
+    },
+    {
+      "name": "below-minimum",
+      "document": {
+        "schema_version": "1.0",
+        "tenant_id": "00000000-0000-0000-0000-000000000001",
+        "site_id": "00000000-0000-0000-0000-000000000002",
+        "device_id": "00000000-0000-0000-0000-000000000003",
+        "published_at": "2027-01-01T10:00:00Z",
+        "main_fuse_a": 5
+      },
+      "accepted": false,
+      "main_fuse_a": null
+    },
+    {
+      "name": "above-maximum",
+      "document": {
+        "schema_version": "1.0",
+        "tenant_id": "00000000-0000-0000-0000-000000000001",
+        "site_id": "00000000-0000-0000-0000-000000000002",
+        "device_id": "00000000-0000-0000-0000-000000000003",
+        "published_at": "2027-01-01T10:00:00Z",
+        "main_fuse_a": 1001
+      },
+      "accepted": false,
+      "main_fuse_a": null
+    },
+    {
+      "name": "not-whole-amps",
+      "document": {
+        "schema_version": "1.0",
+        "tenant_id": "00000000-0000-0000-0000-000000000001",
+        "site_id": "00000000-0000-0000-0000-000000000002",
+        "device_id": "00000000-0000-0000-0000-000000000003",
+        "published_at": "2027-01-01T10:00:00Z",
+        "main_fuse_a": 35.5
+      },
+      "accepted": false,
+      "main_fuse_a": null
+    }
+  ]
+}

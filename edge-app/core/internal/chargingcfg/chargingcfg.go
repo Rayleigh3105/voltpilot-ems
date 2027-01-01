@@ -38,6 +38,12 @@ const SchemaVersion = "1.0"
 // catches the typo that turns 277 kW into 277000.
 const MaxGridLimitKw = 100000
 
+// MinMainFuseA / MaxMainFuseA are the contract's range of `main_fuse_a`.
+const (
+	MinMainFuseA = 6
+	MaxMainFuseA = 1000
+)
+
 // MaxPriorities mirrors the contract's cap on the priority list.
 const MaxPriorities = 64
 
@@ -155,6 +161,10 @@ type Config struct {
 	// wallbox is not ADMITTED by it: it is a consumer entity the box already
 	// knows, and this list only says which of them take part in the budget.
 	Wallboxes *[]Wallbox
+	// MainFuseA is the main fuse at the house connection while the customer has
+	// phase protection on. nil = OFF, unlike every other field: the switch must
+	// take effect by leaving the field out.
+	MainFuseA *float64
 }
 
 // Wallbox is one entry of `wallboxes[]` (P6): a go-e/Modbus wallbox that takes
@@ -266,6 +276,7 @@ type wire struct {
 	// A POINTER because empty and absent differ: `[]` withdraws every profile,
 	// absent keeps what the box has.
 	VehicleProfiles *[]wireVehicle `json:"vehicle_profiles"`
+	MainFuseA       *float64       `json:"main_fuse_a"`
 	PublishedAt     string         `json:"published_at"`
 }
 
@@ -342,6 +353,13 @@ func Parse(payload []byte) (Config, error) {
 			return Config{}, fmt.Errorf("die Anschlussgrenze %g kW ist nicht plausibel", v)
 		}
 		cfg.GridLimitKw = &v
+	}
+	if w.MainFuseA != nil {
+		v := *w.MainFuseA
+		if v < MinMainFuseA || v > MaxMainFuseA || v != math.Trunc(v) {
+			return Config{}, fmt.Errorf("die Hauptsicherung %g A ist nicht plausibel", v)
+		}
+		cfg.MainFuseA = &v
 	}
 	if w.Priorities != nil {
 		list := *w.Priorities

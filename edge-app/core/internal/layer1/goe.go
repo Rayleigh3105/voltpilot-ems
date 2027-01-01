@@ -306,7 +306,13 @@ func goeOutcome(p sourcePlan, res *goeapi.Result, err error) sourceOutcome {
 		if load == nil {
 			return sourceOutcome{why: why}
 		}
-		return sourceOutcome{values: map[string]float64{"load_kw": *load}}
+		values := map[string]float64{"load_kw": *load}
+		if res.PhaseCurrentA != nil {
+			for p, ch := range sources.CarCurrentChannels {
+				values[ch] = res.PhaseCurrentA[p]
+			}
+		}
+		return sourceOutcome{values: values}
 	case sources.RoleNetz:
 		return sourceOutcome{why: orDefault(why, "kein Netzwert in der Antwort")}
 	default:
@@ -422,6 +428,9 @@ type inverterSourceReading struct {
 	// withLoad: the transport also measures the house load (the Fronius
 	// PowerFlow's P_Load), so a Verbraucher source gets its load_kw.
 	withLoad bool
+	// phases are the per-phase channels a Netz meter publishes beside power_kw
+	// (sources.PutGridPhases); nil where the transport reads none.
+	phases map[string]float64
 }
 
 func huaweiSourceReading(rd *huaweiRead, err error, p *huaweiPlan) inverterSourceReading {
@@ -494,6 +503,11 @@ func inverterOutcome(p sourcePlan, in inverterSourceReading) sourceOutcome {
 		return out
 	}
 	out.values = map[string]float64{key: v}
+	if p.Role == sources.RoleNetz {
+		for k, v := range in.phases {
+			out.values[k] = v
+		}
+	}
 	return out
 }
 

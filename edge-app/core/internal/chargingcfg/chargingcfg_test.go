@@ -679,3 +679,35 @@ func TestAReleaseFlagNextToAnotherLaneSaysNothing(t *testing.T) {
 		}
 	}
 }
+
+// The main fuse of the phase protection (docs/contracts/
+// mqtt-charging-config-hauptsicherung-vectors.json, shared with the API).
+func TestTheMainFuseFollowsTheContractVectors(t *testing.T) {
+	var vectors struct {
+		Cases []struct {
+			Name      string          `json:"name"`
+			Document  json.RawMessage `json:"document"`
+			Accepted  bool            `json:"accepted"`
+			MainFuseA *float64        `json:"main_fuse_a"`
+		} `json:"cases"`
+	}
+	path := filepath.Join("..", "..", "..", "..", "docs", "contracts",
+		"mqtt-charging-config-hauptsicherung-vectors.json")
+	if err := json.Unmarshal(mustRead(t, path), &vectors); err != nil {
+		t.Fatal(err)
+	}
+	if len(vectors.Cases) == 0 {
+		t.Fatal("no vectors")
+	}
+	for _, v := range vectors.Cases {
+		cfg, err := Parse(v.Document)
+		if (err == nil) != v.Accepted {
+			t.Errorf("%s: err = %v, accepted = %v", v.Name, err, v.Accepted)
+			continue
+		}
+		if (cfg.MainFuseA == nil) != (v.MainFuseA == nil) ||
+			v.MainFuseA != nil && *cfg.MainFuseA != *v.MainFuseA {
+			t.Errorf("%s: main fuse %v, want %v", v.Name, cfg.MainFuseA, v.MainFuseA)
+		}
+	}
+}

@@ -27,6 +27,10 @@ type MeterReading struct {
 	PowerKw   *float64
 	EnergyKwh *float64
 	SocPct    *float64
+	// PhaseCurrentA is Current.Import on the station's own L1..L3, nil when no
+	// line phase was sampled. A phase the station left out is 0: that only ever
+	// counts more of the meter's current as the building's.
+	PhaseCurrentA *[3]float64
 	// Dropped counts sampled values this parser refused (unparseable number,
 	// implausible SoC, unusable unit). The caller logs it rate-limited; a
 	// silent drop is a riddle.
@@ -35,7 +39,7 @@ type MeterReading struct {
 
 // Empty reports whether the reading carries no usable measurand at all.
 func (m MeterReading) Empty() bool {
-	return m.PowerKw == nil && m.EnergyKwh == nil && m.SocPct == nil
+	return m.PowerKw == nil && m.EnergyKwh == nil && m.SocPct == nil && m.PhaseCurrentA == nil
 }
 
 // OCPP 1.6 measurand + unit vocabulary this parser understands. Everything
@@ -161,6 +165,10 @@ func ParseMeterValues(samples []SampledReading) MeterReading {
 			soc := v
 			out.SocPct = &soc
 		}
+	}
+
+	if len(phaseCurrent) > 0 {
+		out.PhaseCurrentA = &[3]float64{phaseCurrent["L1"], phaseCurrent["L2"], phaseCurrent["L3"]}
 	}
 
 	// Only fall back to the phase sum when no unphased total was reported.

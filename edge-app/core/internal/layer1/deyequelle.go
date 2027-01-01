@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/deyedecode"
+	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/sources"
 )
 
 // A Deye behind its Solarman V5 logger as an ADDITIONAL source: the
@@ -36,5 +37,10 @@ func deyeSourceReading(res *deyedecode.Result, err error) inverterSourceReading 
 	if err != nil || res == nil || len(res.Reading) == 0 {
 		return inverterSourceReading{why: "keine Antwort / kein Deye-Logger (Timeout, Verbindung abgewiesen oder falsche Seriennummer)"}
 	}
-	return inverterSourceReading{reading: res.Reading, withLoad: true}
+	out := inverterSourceReading{reading: res.Reading, withLoad: true}
+	if g := res.Grid; g != nil {
+		out.phases = map[string]float64{}
+		sources.PutGridPhases(out.phases, g.CurrentA, g.VoltageV)
+	}
+	return out
 }

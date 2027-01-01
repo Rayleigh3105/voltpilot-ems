@@ -512,6 +512,25 @@ func (s *Server) stationProfile(id string, connector int, p ChargingProfile) (Ch
 	return p, nil
 }
 
+// AmpPhases is the phase count a kW limit of this connector is divided by
+// before it reaches the station as amps. 0 = the station is sent watts, and
+// the car decides over how many phases they flow.
+func (s *Server) AmpPhases(id string, connector int) int {
+	s.mu.Lock()
+	c, ok := s.chargers[id]
+	watts := ok && c.Capabilities.WattsAllowed
+	s.mu.Unlock()
+	policy := s.ControlPolicy()
+	if watts && len(policy.PhaseLimitsA) == 0 {
+		return 0
+	}
+	wiring, ok := policy.Wiring(id, connector)
+	if !ok {
+		return 0
+	}
+	return len(wiring.Phases)
+}
+
 // allIdleLocked is true when every registered station is connected and every
 // plug is free; only then may a circuit change take effect.
 func (s *Server) allIdleLocked() bool {

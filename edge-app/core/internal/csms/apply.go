@@ -157,7 +157,7 @@ func (s *Server) onStatus(id string, connectorID int, status, errorCode string, 
 			// normal cycle and must not drop a running transaction.
 			if con.Session != nil && (status == StatusAvailable || status == StatusUnavailable || status == StatusFaulted) {
 				con.Session = nil
-				con.PowerKw = nil
+				con.PowerKw, con.PhaseCurrentA = nil, nil
 				if err := s.persistLocked(); err != nil {
 					s.log.Error("Transaktionsende konnte nicht gespeichert werden", "err", err)
 				}
@@ -372,7 +372,7 @@ func (s *Server) onStopTransaction(id string, txID int, now time.Time) error {
 				// The connector's own power reading is now meaningless: no
 				// vehicle is drawing. Clear it rather than leave a stale kW
 				// standing next to "kein Ladevorgang".
-				c.Connectors[i].PowerKw = nil
+				c.Connectors[i].PowerKw, c.Connectors[i].PhaseCurrentA = nil, nil
 			}
 		}
 		if err := s.persistLocked(); err != nil {
@@ -419,7 +419,7 @@ func (s *Server) onMeterSample(id string, connectorID int, r MeterReading, sampl
 				tx.EvidenceAt = sampled
 				if *transactionID != tx.TransactionID {
 					tx.Reconciling = true
-					con.PowerKw = nil
+					con.PowerKw, con.PhaseCurrentA = nil, nil
 					s.mu.Unlock()
 					s.notifyChanged()
 					return
@@ -430,6 +430,9 @@ func (s *Server) onMeterSample(id string, connectorID int, r MeterReading, sampl
 				con.PrevPowerKw, con.PrevMeteredAt = con.PowerKw, con.MeteredAt
 				con.PowerKw = r.PowerKw
 				con.MeteredAt = sampled
+			}
+			if r.PhaseCurrentA != nil && (con.PhasedAt.IsZero() || sampled.After(con.PhasedAt)) {
+				con.PhaseCurrentA, con.PhasedAt = r.PhaseCurrentA, sampled
 			}
 			if r.EnergyKwh != nil && (con.EnergyMeasuredAt.IsZero() || sampled.After(con.EnergyMeasuredAt)) {
 				con.EnergyKwh = r.EnergyKwh

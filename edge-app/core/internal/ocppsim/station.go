@@ -345,7 +345,16 @@ func (s *Station) DrawKw(connector int) float64 {
 	if s.cfg.IgnoreLimits {
 		return max(v.DemandKw, 0)
 	}
-	return DrawKw(v, s.profileList(), connector, s.cfg.Now())
+	profiles := s.profileList()
+	// An ampere limit binds each phase, so a one-phase car gets only its share.
+	if v.Phases == 1 && s.cfg.AmpsVoltageV > 0 {
+		for i := range profiles {
+			if profiles[i].Phases > 1 {
+				profiles[i].LimitW /= float64(profiles[i].Phases)
+			}
+		}
+	}
+	return DrawKw(v, profiles, connector, s.cfg.Now())
 }
 
 // TotalDrawKw is the whole station's draw.
@@ -393,10 +402,25 @@ func (s *Station) PublishMeterValues() error {
 		s.mu.Lock()
 		s.energyWh[c] += kw * 1000 * elapsed.Hours()
 		wh := s.energyWh[c]
+		phases := s.vehicles[c].Phases
 		s.mu.Unlock()
+		var currents []types.SampledValue
+		for p, name := range []types.Phase{types.PhaseL1, types.PhaseL2, types.PhaseL3} {
+			if phases == 0 {
+				break
+			}
+			amps := 0.0
+			if p < phases {
+				amps = kw * 1000 / (230 * float64(phases))
+			}
+			currents = append(currents, types.SampledValue{Value: fmt.Sprintf("%.1f", amps),
+				Context: types.ReadingContextSamplePeriodic, Format: types.ValueFormatRaw,
+				Measurand: types.MeasurandCurrentImport, Phase: name,
+				Location: types.LocationOutlet, Unit: types.UnitOfMeasureA})
+		}
 		if _, err := s.cp.MeterValues(c, []types.MeterValue{{
 			Timestamp: types.NewDateTime(now),
-			SampledValue: []types.SampledValue{
+			SampledValue: append(currents, []types.SampledValue{
 				{Value: fmt.Sprintf("%.0f", kw*1000), Context: types.ReadingContextSamplePeriodic,
 					Format: types.ValueFormatRaw, Measurand: types.MeasurandPowerActiveImport,
 					Phase: types.PhaseL1, Location: types.LocationOutlet, Unit: types.UnitOfMeasureW},
@@ -409,7 +433,7 @@ func (s *Station) PublishMeterValues() error {
 				{Value: "229.9", Context: types.ReadingContextSamplePeriodic,
 					Format: types.ValueFormatRaw, Measurand: types.MeasurandVoltage,
 					Phase: types.PhaseL2N, Location: types.LocationOutlet, Unit: types.UnitOfMeasureV},
-			},
+			}...),
 		}}); err != nil {
 			return err
 		}

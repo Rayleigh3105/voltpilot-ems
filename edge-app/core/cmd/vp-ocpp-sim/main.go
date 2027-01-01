@@ -117,7 +117,8 @@ func main() {
 		_ = json.NewEncoder(w).Encode(out)
 	})
 
-	// POST /plug?connector=1&demand=240&min=5[&tag=KARTE-A] - a vehicle arrives.
+	// POST /plug?connector=1&demand=240&min=5[&tag=KARTE-A][&phases=3] - a
+	// vehicle arrives. `phases` makes the station meter its current per phase.
 	// `tag` is the CARD it presents (P7); omitted keeps the rig's one card.
 	mux.HandleFunc("POST /plug", func(w http.ResponseWriter, r *http.Request) {
 		c := intParam(r, "connector", 1)
@@ -125,6 +126,7 @@ func main() {
 			DemandKw: floatParam(r, "demand", 240),
 			MinKw:    floatParam(r, "min", 0),
 			IdTag:    r.URL.Query().Get("tag"),
+			Phases:   intParam(r, "phases", 0),
 		}
 		if err := st.Plug(c, v); err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)

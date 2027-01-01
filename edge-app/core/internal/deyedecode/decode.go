@@ -87,6 +87,9 @@ type Result struct {
 	Reading   map[string]float64
 	SocSource string
 	BattKw    *float64
+	// Grid is the connection point per phase, nil when the read does not carry
+	// it. Kept beside Reading: Reading is the Node-RED node's payload.
+	Grid *GridPhases
 }
 
 // --- JavaScript-faithful arithmetic ------------------------------------------
@@ -402,6 +405,14 @@ func DecodeVerbose(blocks []Block, cfg Config) (*Verbose, bool) {
 // Decode is decode(): the publishable reading, or nil when the read must be
 // dropped (an implausible SoC that no rule may keep, or an unknown family).
 func Decode(blocks []Block, cfg Config) *Result {
+	res := decodeResult(blocks, cfg)
+	if res != nil {
+		res.Grid = decodeGridPhases(blocks, cfg)
+	}
+	return res
+}
+
+func decodeResult(blocks []Block, cfg Config) *Result {
 	v, ok := DecodeVerbose(blocks, cfg)
 	if !ok {
 		return nil

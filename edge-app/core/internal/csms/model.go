@@ -229,6 +229,9 @@ type Connector struct {
 	MeterReceivedAt  time.Time `json:"meter_received_at,omitzero"`
 	EnergyMeasuredAt time.Time `json:"energy_measured_at,omitzero"`
 	SocMeasuredAt    time.Time `json:"soc_measured_at,omitzero"`
+	// PhaseCurrentA is the measured current on the station's own L1..L3.
+	PhaseCurrentA *[3]float64 `json:"phase_current_a,omitempty"`
+	PhasedAt      time.Time   `json:"phase_current_at,omitzero"`
 	// PrevPowerKw / PrevMeteredAt are the power sample BEFORE PowerKw. They
 	// exist for one question only: has the draw settled after the station
 	// started or stopped on its own (PowerSettled)?
@@ -449,6 +452,16 @@ func (c Connector) MeterInTransit() bool {
 		return false
 	}
 	return c.MeteredAt.Before(changed)
+}
+
+// PhaseCurrents is the connector's current per phase as a measurement of this
+// moment: fresh and not from before the last change of regime.
+func (c Connector) PhaseCurrents(now time.Time, maxAge time.Duration) ([3]float64, bool) {
+	if c.PhaseCurrentA == nil || c.PhasedAt.IsZero() || c.PhasedAt.After(now) ||
+		now.Sub(c.PhasedAt) > maxAge || c.PhasedAt.Before(c.regimeChangedAt()) {
+		return [3]float64{}, false
+	}
+	return *c.PhaseCurrentA, true
 }
 
 // regimeChangedAt is the later of the two changes a sample can be behind.

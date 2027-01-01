@@ -22,6 +22,7 @@ import (
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/measurements"
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/messwerte"
 	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/solarmanv5"
+	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/sources"
 )
 
 // Defaults mirror the Node-RED self-wiring tab "Wechselrichter (automatisch)".
@@ -579,7 +580,15 @@ func telemetryPayload(res *deyedecode.Result, now time.Time) map[string]any {
 	if len(res.Reading) == 0 {
 		return map[string]any{"ts": isoMillis(now)}
 	}
-	return telemetryFrom(res.Reading, res.BattKw, res.SocSource, now)
+	out := telemetryFrom(res.Reading, res.BattKw, res.SocSource, now)
+	if g := res.Grid; g != nil {
+		phases := map[string]float64{}
+		sources.PutGridPhases(phases, g.CurrentA, g.VoltageV)
+		for k, v := range phases {
+			out[k] = v
+		}
+	}
+	return out
 }
 
 // telemetryFrom is the flow's `Object.assign({ ts }, out.reading)` plus the

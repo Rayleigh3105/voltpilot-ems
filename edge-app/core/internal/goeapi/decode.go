@@ -31,6 +31,8 @@ const (
 	// NrgTotalPowerIdx is the TOTAL charging power in the nrg array, in W
 	// (API v2; v1 used 0.01 kW). Pinned, never guessed.
 	NrgTotalPowerIdx = 11
+	// nrgCurrentL1Idx is the first of the three phase currents in nrg.
+	nrgCurrentL1Idx = 4
 	// Family is the only register-map family of this transport (the HTTP API
 	// is self-describing).
 	Family = "goe_http_api"
@@ -51,9 +53,12 @@ var CarStates = map[int]string{
 type Result struct {
 	// LoadKw is the charging power in kW, clamped >= 0. nil = nrg[11] absent
 	// or not a finite number: OMITTED, never fabricated to 0. A real 0 is kept.
-	LoadKw   *float64
-	CarState string
-	Charging bool
+	LoadKw *float64
+	// PhaseCurrentA is the charge current on the charger's own L1..L3
+	// (nrg[4..6], A in API v2). nil unless all three are numbers.
+	PhaseCurrentA *[3]float64
+	CarState      string
+	Charging      bool
 	// Allowed is alw ("may the car charge at all now?"), nil when not a bool.
 	Allowed *bool
 }
@@ -96,6 +101,17 @@ func DecodeValue(v any) *Result {
 			// round3(Math.max(0, w) / 1000).
 			kw := round3(math.Max(0, w) / 1000)
 			res.LoadKw = &kw
+		}
+	}
+	if nrg, ok := obj["nrg"].([]any); ok && len(nrg) > nrgCurrentL1Idx+2 {
+		var a [3]float64
+		complete := true
+		for p := range a {
+			v, ok := num(nrg[nrgCurrentL1Idx+p])
+			a[p], complete = math.Max(0, v), complete && ok
+		}
+		if complete {
+			res.PhaseCurrentA = &a
 		}
 	}
 	res.CarState = CarState(obj["car"])

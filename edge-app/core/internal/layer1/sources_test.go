@@ -155,7 +155,10 @@ func TestAGoeSourceIsReadOntoItsTopic(t *testing.T) {
 		}
 		topic := sources.TopicPrefix + "src-goe/telemetry"
 		msg := decodeJSON(t, r.wait(topic, 1, 5*time.Second)[0])
-		if msg["load_kw"] != 11.04 || len(msg) != 2 {
+		// load_kw, ts and the three charge currents of nrg[4..6] the box's phase
+		// protection needs (VOE-597).
+		if msg["load_kw"] != 11.04 || len(msg) != 5 ||
+			msg["charge_current_l1_a"] != 16.0 || msg["charge_current_l2_a"] != 16.1 || msg["charge_current_l3_a"] != 15.9 {
 			t.Fatalf("Verbraucher-Messwert: %v", msg)
 		}
 		if ts, _ := msg["ts"].(string); len(ts) != len("2006-01-02T15:04:05.000Z") || !strings.HasSuffix(ts, "Z") {

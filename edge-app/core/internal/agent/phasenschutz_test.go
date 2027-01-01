@@ -1,0 +1,259 @@
+package agent
+
+// The phase protection of VOE-597 at the station: meter readings as the box's
+// bus carries them go in, the ampere profile a station really holds comes out.
+
+import (
+	"context"
+	"fmt"
+	"testing"
+	"time"
+
+	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/csms"
+	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/entities"
+	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/lastmgmt"
+	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/ocppcontrol"
+	"git.tecmaxx.de/mamotec/voltpilot-ems/edge-app/core/internal/ocppsim"
+)
+
+const phaseWallbox = "WB"
+
+func setMainFuse(t *testing.T, a *Agent, fuseA float64) {
+	t.Helper()
+	if _, err := a.OcppSaveSettings(lastmgmt.SettingsRequest{MainFuseA: &fuseA}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// phaseSite is a 35 A house connection with one 11 kW amps-only wallbox on
+// three phases, empty. switching = the plug may drop to one phase.
+func phaseSite(t *testing.T, switching bool) (*Agent, *ocppsim.Station) {
+	t.Helper()
+	a := ocppAgent(t, nil)
+	set := lastmgmt.Settings{GridLimitKw: 24, MarginPct: 10, MinPowerKw: 1,
+		MaxHouseLoadKw: 5, RotationPeriod: 15 * time.Minute}.WithDefaults()
+	a.ocpp.mu.Lock()
+	a.ocpp.settings = set
+	a.ocpp.mu.Unlock()
+	if err := a.ocpp.store.Save(set); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.ocpp.srv.Add(csms.AddRequest{ID: phaseWallbox, Connectors: 1, RatedKw: 11}); err != nil {
+		t.Fatal(err)
+	}
+	st := ocppsim.New(ocppsim.Config{ID: phaseWallbox, Connectors: 1, AmpsOnly: true, AmpsVoltageV: 230,
+		PhaseSwitch: switching})
+	t.Cleanup(st.Stop)
+	for deadline := time.Now().Add(5 * time.Second); ; {
+		err := st.Connect(ocppEndpoint(a))
+		if err == nil {
+			break
+		}
+		if !time.Now().Before(deadline) {
+			t.Fatal(err)
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	waitUntil(t, "the CSMS saw the wallbox", func() bool {
+		c, ok := a.ocpp.srv.Snapshot().ChargerByID(phaseWallbox)
+		return ok && c.Connected && len(c.Connectors) == 1
+	})
+	if err := a.ocpp.srv.SetControlPolicy(ocppcontrol.Policy{Revision: 1,
+		Authorization: ocppcontrol.Authorization{Mode: "free"}, PhaseLimitsA: []float64{32, 32, 32},
+		Electrical: []ocppcontrol.Electrical{{ChargePointID: phaseWallbox, ConnectorID: 1, VoltageV: 230,
+			Phases: []int{1, 2, 3}, MaxCurrentA: 16, PhaseSwitching: switching}}}); err != nil {
+		t.Fatal(err)
+	}
+	a.ocppStep(context.Background())
+	waitUntil(t, "the wallbox is commissioned", func() bool {
+		c, _ := a.ocpp.srv.Snapshot().ChargerByID(phaseWallbox)
+		return !c.CommissionedAt.IsZero()
+	})
+	return a, st
+}
+
+// meterReads hands the box one reading of the connection point, as layer 1
+// writes it on the bus.
+func meterReads(t *testing.T, a *Agent, l1, l2, l3 float64) {
+	t.Helper()
+	payload := fmt.Sprintf(`{"grid_current_l1_a":%g,"grid_current_l2_a":%g,"grid_current_l3_a":%g,`+
+		`"grid_voltage_l1_v":231.4,"grid_voltage_l2_v":230.2,"grid_voltage_l3_v":232.0}`, l1, l2, l3)
+	current, voltage, ok := gridPhasesFromPayload([]byte(payload))
+	if !ok {
+		t.Fatalf("payload not read: %s", payload)
+	}
+	a.notePhaseGrid(time.Now().UTC(), current, voltage)
+}
+
+// reports sends the station's MeterValues until the box holds a settled draw
+// of kw per plug.
+func reports(t *testing.T, a *Agent, st *ocppsim.Station, kw float64) {
+	t.Helper()
+	nearKwSoon(t, "the draw", drawOf(st, 1), kw)
+	for range 2 {
+		before := time.Now()
+		if err := st.PublishMeterValues(); err != nil {
+			t.Fatal(err)
+		}
+		waitUntil(t, "the currents arrived", func() bool {
+			c, _ := a.ocpp.srv.Snapshot().ChargerByID(phaseWallbox)
+			con := c.ConnectorByID(1)
+			return con != nil && con.PhaseCurrentA != nil && !con.PhasedAt.Before(before.Truncate(time.Second))
+		})
+	}
+}
+
+func TestTheCooktopOnL1LowersTheWallboxAndSwitchingOffRestoresIt(t *testing.T) {
+	a, st := phaseSite(t, false)
+	setMainFuse(t, a, 35)
+	meterReads(t, a, 3, 2, 4)
+	if err := st.Plug(1, ocppsim.Vehicle{DemandKw: 11, MinKw: 4.1, Phases: 3}); err != nil {
+		t.Fatal(err)
+	}
+	waitUntil(t, "the car is charging", func() bool {
+		c, _ := a.ocpp.srv.Snapshot().ChargerByID(phaseWallbox)
+		con := c.ConnectorByID(1)
+		return con != nil && con.Status == csms.StatusCharging
+	})
+	a.ocppStep(context.Background())
+	reports(t, a, st, 11)
+	meterReads(t, a, 19, 18, 20)
+	if got := a.phaseProtectionSummary(); got == nil || got.State != "aktiv" {
+		t.Fatalf("the start jump did not prove the clamps: %+v", got)
+	}
+
+	// The cooktop: 24 A of the house on L1 leave 7 A for the car, 4.83 kW.
+	meterReads(t, a, 39.9, 18, 20)
+	a.ocppStep(context.Background())
+	nearKwSoon(t, "the draw with the cooktop on", drawOf(st, 1), 4.83)
+	sum := a.phaseProtectionSummary()
+	if sum.LimitingPhase != 1 || len(sum.FreeA) != 3 || sum.FreeA[0] != 7 || sum.FuseA != 35 {
+		t.Errorf("heartbeat = %+v, want L1 limiting with 7 A free", sum)
+	}
+	if v := sum.Peak.ImportA[0]; v == nil || *v != 39.9 {
+		t.Errorf("day peak L1 = %v, want 39.9 A", v)
+	}
+	// The permanent profile a station keeps without the box: 31.5 - 24 A of house = 7 A.
+	waitUntil(t, "the fallback profile follows the house", func() bool {
+		a.ocppStep(context.Background())
+		return findProfileSoft(st, "TxDefaultProfile") == 4830
+	})
+
+	setMainFuse(t, a, 0)
+	a.ocppStep(context.Background())
+	nearKwSoon(t, "the draw with the protection off", drawOf(st, 1), 11)
+	off := a.phaseProtectionSummary()
+	if off.State != "aus" || off.FreeA != nil || off.Peak == nil {
+		t.Errorf("switched off: %+v, want only the day peak", off)
+	}
+}
+
+func TestAMeterWithoutPhasesIsReportedAsSumOnly(t *testing.T) {
+	a := ocppAgent(t, nil)
+	setMainFuse(t, a, 35)
+	sum := a.phaseProtectionSummary()
+	if sum == nil || sum.State != "nur_summe" || sum.GridA != nil || sum.FreeA != nil {
+		t.Errorf("got %+v, want nur_summe without any figure", sum)
+	}
+}
+
+// A station that meters power but no current per phase gets no phase limit:
+// its share of the house current cannot be told apart.
+func TestAWallboxWithoutPhaseCurrentsIsNotProtectedAndSaysSo(t *testing.T) {
+	a, st := phaseSite(t, false)
+	setMainFuse(t, a, 35)
+	meterReads(t, a, 3, 2, 4)
+	if err := st.Plug(1, ocppsim.Vehicle{DemandKw: 11, MinKw: 4.1}); err != nil {
+		t.Fatal(err)
+	}
+	a.ocppStep(context.Background())
+	nearKwSoon(t, "the draw", drawOf(st, 1), 11)
+	if err := st.PublishMeterValues(); err != nil {
+		t.Fatal(err)
+	}
+	waitUntil(t, "power without currents arrived", func() bool {
+		c, _ := a.ocpp.srv.Snapshot().ChargerByID(phaseWallbox)
+		con := c.ConnectorByID(1)
+		return con != nil && con.PowerKw != nil
+	})
+	meterReads(t, a, 40, 18, 20)
+	a.ocppStep(context.Background())
+	if sum := a.phaseProtectionSummary(); sum.State != "wallbox_ohne_phasenwerte" || sum.FreeA != nil {
+		t.Errorf("got %+v, want wallbox_ohne_phasenwerte without a figure", sum)
+	}
+	nearKwSoon(t, "the draw stays as without the protection", drawOf(st, 1), 11)
+}
+
+// L2 and L3 have room while the house fills L1: a plug that may switch pauses
+// on three phases instead of moving to one.
+func TestAFullPhaseNeverSwitchesAPlugToOnePhase(t *testing.T) {
+	a, st := phaseSite(t, true)
+	a.ocpp.mu.Lock()
+	a.ocpp.phaseDwell, a.ocpp.phasePause = rigPhaseWait, rigPhaseWait
+	a.ocpp.mu.Unlock()
+	setMainFuse(t, a, 35)
+	meterReads(t, a, 3, 2, 4)
+	if err := st.Plug(1, ocppsim.Vehicle{DemandKw: 11, MinKw: 1.3, Phases: 3}); err != nil {
+		t.Fatal(err)
+	}
+	waitUntil(t, "the car is charging", func() bool {
+		c, _ := a.ocpp.srv.Snapshot().ChargerByID(phaseWallbox)
+		con := c.ConnectorByID(1)
+		return con != nil && con.Status == csms.StatusCharging
+	})
+	a.ocppStep(context.Background())
+	reports(t, a, st, 11)
+	meterReads(t, a, 19, 18, 20)
+
+	// 30 A of house on L1 leave 1 A there, below the 6 A a car needs.
+	meterReads(t, a, 46, 18, 20)
+	for range 2 {
+		a.ocppStep(context.Background())
+		time.Sleep(rigPhaseWait + 50*time.Millisecond)
+	}
+	a.ocppStep(context.Background())
+	nearKwSoon(t, "paused under a full L1", drawOf(st, 1), 0)
+	if got := txPhases(st); got != 3 {
+		t.Errorf("numberPhases = %d, want 3", got)
+	}
+	if sum := a.phaseProtectionSummary(); sum.LimitingPhase != 1 || len(sum.FreeA) != 3 || sum.FreeA[1] < 6 {
+		t.Errorf("heartbeat = %+v, want L1 limiting while L2 has room", sum)
+	}
+}
+
+// The customer's switch arrives and leaves with the cloud document: a document
+// without the field, or a withdrawn one, ends the protection at once.
+func TestTheMainFuseFollowsTheCloudDocument(t *testing.T) {
+	a := ocppAgent(t, nil)
+	a.entMu.Lock()
+	a.entIdentity = entities.Identity{TenantID: "t", SiteID: "s", DeviceID: "d"}
+	a.entMu.Unlock()
+	const on = `{"schema_version":"1.0","tenant_id":"t","site_id":"s","device_id":"d",
+		"main_fuse_a":35,"published_at":"2027-01-01T10:00:00Z"}`
+	for _, off := range []string{`{"schema_version":"1.0","tenant_id":"t","site_id":"s","device_id":"d",
+		"grid_limit_kw":24,"published_at":"2027-01-01T10:05:00Z"}`, ``} {
+		a.onChargingConfig([]byte(on))
+		if got := a.mainFuse(); got != 35 {
+			t.Fatalf("main fuse = %v, want 35", got)
+		}
+		a.onChargingConfig([]byte(off))
+		if got := a.mainFuse(); got != 0 {
+			t.Errorf("main fuse after %q = %v, want off", off, got)
+		}
+	}
+}
+
+func TestTheDayPeakSurvivesARestart(t *testing.T) {
+	a := ocppAgent(t, nil)
+	meterReads(t, a, 31.4, 5, 7)
+	restarted := &Agent{Cfg: a.Cfg}
+	sum := restarted.phaseProtectionSummary()
+	if sum == nil || sum.State != "aus" || sum.Peak == nil || len(sum.Peak.ImportA) != 3 {
+		t.Fatalf("after the restart = %+v, want the day peak", sum)
+	}
+	for i, want := range []float64{31.4, 5, 7} {
+		if v := sum.Peak.ImportA[i]; v == nil || *v != want {
+			t.Errorf("L%d = %v, want %v A", i+1, v, want)
+		}
+	}
+}

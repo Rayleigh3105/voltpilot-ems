@@ -223,7 +223,10 @@ func TestSchrammSourcesAreReadByRoleAndLeaveReceipts(t *testing.T) {
 			"src-wr2": {"pv_power_kw": 1.67},
 			"src-wr3": {"pv_power_kw": 1.64},
 			"src-netz": {"power_kw": 6.994, "energy_kwh": 42654.393, "energy_export_kwh": 80964.02,
-				"power_l1_kw": 2.918, "power_l2_kw": 2.237, "power_l3_kw": 1.839},
+				"power_l1_kw": 2.918, "power_l2_kw": 2.237, "power_l3_kw": 1.839,
+				// Current and voltage per phase for the box's phase protection.
+				"grid_current_l1_a": 22.001, "grid_current_l2_a": 22.571, "grid_current_l3_a": 21.225,
+				"grid_voltage_l1_v": 236.2, "grid_voltage_l2_v": 237.1, "grid_voltage_l3_v": 237.1},
 			"src-halle": {"load_kw": 12.024, "energy_kwh": 70802.308, "energy_export_kwh": 1.069,
 				"power_l1_kw": 4.021, "power_l2_kw": 4.407, "power_l3_kw": 3.596},
 			"src-keller": {"load_kw": -0.071, "energy_kwh": 6.8, "energy_export_kwh": 7647.388,

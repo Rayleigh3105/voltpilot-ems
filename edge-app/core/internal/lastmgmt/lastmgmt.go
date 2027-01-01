@@ -87,6 +87,9 @@ const (
 	// reports it next to the connector (agent.ocppInfo); the portal reads the
 	// same case from older boxes' fields (`ladeRegel.ts`).
 	ReasonNoSession = "kein_ladevorgang"
+	// ReasonPhaseFull: one phase of the house connection has less than the 6 A
+	// an AC vehicle needs left (phasenschutz.go).
+	ReasonPhaseFull = "phase_voll"
 )
 
 // NoSessionText is the sentence of ReasonNoSession - the box's refusal of a
@@ -115,6 +118,8 @@ func Text(reason string) string {
 		return "pausiert — Handeingriff"
 	case ReasonNoSession:
 		return NoSessionText
+	case ReasonPhaseFull:
+		return "wartet, eine Phase am Hausanschluss ist voll"
 	}
 	return ""
 }
@@ -294,7 +299,7 @@ func (s Session) capPauses() bool {
 
 // capReason names the cap-induced pause; an unnamed one is still a rule.
 func (s Session) capReason() string {
-	if s.CapReason == ReasonPlan || s.CapReason == ReasonRule || s.CapReason == ReasonManual || s.CapReason == ReasonNoBudget {
+	if s.CapReason == ReasonPlan || s.CapReason == ReasonRule || s.CapReason == ReasonManual || s.CapReason == ReasonNoBudget || s.CapReason == ReasonPhaseFull {
 		return s.CapReason
 	}
 	return ReasonRule
@@ -371,6 +376,9 @@ type Settings struct {
 	// asking the SESSION and nothing here changes shape. That is the whole
 	// reason P7 needs no new rule in this package.
 	VehicleProfiles []VehicleProfile
+	// MainFuseA is the main fuse in A while phase protection is on, 0 = off
+	// (phasenschutz.go). Decide never reads it: the guard hands it a CapKw.
+	MainFuseA float64
 }
 
 // Wallbox is ONE go-e/Modbus wallbox that takes part in the Ladepark-Rahmen

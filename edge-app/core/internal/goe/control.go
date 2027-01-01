@@ -143,6 +143,9 @@ type Command struct {
 	// Phase is the switcher's verdict; nil (or cfg.PhaseSwitching false) keeps
 	// the fixed-phase behavior byte-identical.
 	Phase *PhaseState
+	// MaxCurrentA is a ceiling per phase from the box's phase protection,
+	// whatever the phase count. Below the minimum current it means off.
+	MaxCurrentA *int
 }
 
 // HoldCodePhaseSwitch is the machine-readable reason while the driver holds a
@@ -390,6 +393,9 @@ func PlanFor(cfg Config, cmd Command) Plan {
 		wishA := maxA
 		if hasSetpoint {
 			wishA = CurrentForPower(*cmd.SetpointKw, convPhases, voltage)
+		}
+		if cmd.MaxCurrentA != nil && wishA > *cmd.MaxCurrentA {
+			wishA = *cmd.MaxCurrentA
 		}
 		if wishA < minA {
 			mode, frc = "off", FrcOff

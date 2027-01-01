@@ -1,0 +1,36 @@
+# Herzschlag: Block `phase_protection`
+
+Die Box meldet im status-Herzschlag, was der Phasenschutz am Hausanschluss tut, und je Tag den höchsten Bezugsstrom je Phase.
+Der Schalter kommt als `main_fuse_a` im [Lade-Konfigurationsdokument](mqtt-charging-config.schema.json).
+Beispiele für beide Seiten stehen in [status-phase-protection-vectors.json](status-phase-protection-vectors.json).
+
+Der Block fehlt, solange die Box keinen Zähler mit Werten je Phase hat und der Schalter aus ist.
+Er folgt in jedem Herzschlag, nicht nur bei Änderung.
+Alle Listen sind L1, L2, L3 in Ampere.
+**Ein fehlendes Feld ist unbekannt und nie 0.**
+
+| Feld | Bedeutung |
+|---|---|
+| `state` | `aus`, `aktiv`, `wird_geprueft` (wird beim nächsten Laden geprüft), `nur_summe` (der Zähler misst nur die Summe), `wallbox_ohne_phasenwerte`, `klemme_verkehrt` |
+| `fuse_a` | Hauptsicherung in Kraft; fehlt bei `aus` |
+| `reversed_phases` | Phasen, deren Klemme verkehrt herum sitzt (1 bis 3) |
+| `grid_a` | Netzstrom mit Vorzeichen, positiv ist Bezug; nur solange frisch |
+| `house_a` | Netzstrom ohne die Ladepunkte |
+| `car_a` | Ladestrom auf den Hausphasen |
+| `free_a` | ganze Ampere, die dem Laden bleiben; nur bei `aktiv` |
+| `stage` | Alter der Grundlage von `free_a`: `gemessen`, `haelt`, `zieht_zusammen`, `sicherheitswert` |
+| `limiting_phase` | Phase (1 bis 3), die gerade einen Ladepunkt bremst |
+| `assignments` | erkannte Hausphasen je Ladepunkt; `key` ist `<charge_point_id>#<connector_id>` oder `wallbox/<entity_id>` |
+| `peak`, `previous_peak` | höchster Bezugsstrom je Phase eines Tages (`day` in Europe/Berlin), auch bei ausgeschaltetem Schutz; eine Phase ohne Wert ist `null` |
+
+## Die Regel in Kürze
+
+Hausstrom je Phase ist der Netzstrom ohne den Ladestrom, zeitgleich gepaart.
+Frei sind 90 % der Sicherung minus der höchste Hausstrom der letzten 60 s, in ganzen Ampere, unter 6 A Pause.
+Die Grenze senkt nur: Anschlussgrenze, Schaltschrank-Grenzen, § 14a und Quellenwahl gelten daneben, die strengste gewinnt.
+Aktiv ist sie erst, wenn jede genutzte Phase beim Ladestart um den Ladestrom stieg.
+Bleibt der Zähler aus, gelten die Stufen 30 s, 90 s und 5 min bis auf 90 % minus den höchsten je gemessenen Hausstrom der Phase.
+Derselbe Wert deckelt das feste Profil jeder Ladesäule.
+
+Den Netzstrom je Phase liefern heute Shelly Pro 3EM (Rolle Netz) und Deye `hybrid_3p`, den Ladestrom OCPP `Current.Import` je Phase und go-e.
+Die Docker-Box liest keine Phasenwerte und meldet bei eingeschaltetem Schalter `nur_summe`.

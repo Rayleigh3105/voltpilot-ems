@@ -367,7 +367,10 @@ func TestADeyeSourceIsReadOverItsLogger(t *testing.T) {
 		)
 		pv := decodeJSON(t, r.wait(sources.TopicPrefix+"src-deye/telemetry", 1, 5*time.Second)[0])
 		bezug := decodeJSON(t, r.wait(sources.TopicPrefix+"src-deye-netz/telemetry", 1, 5*time.Second)[0])
-		if pv["pv_power_kw"] != 2.2 || len(pv) != 2 || bezug["power_kw"] != -2.3 || len(bezug) != 2 {
+		// The grid meter also carries the current per phase (phase protection);
+		// the simulated logger answers 0 A and no voltage.
+		if pv["pv_power_kw"] != 2.2 || len(pv) != 2 || bezug["power_kw"] != -2.3 || len(bezug) != 5 ||
+			bezug["grid_current_l1_a"] != 0.0 {
 			t.Fatalf("Deye-Quelle: %v %v", pv, bezug)
 		}
 		if r.count(sources.TopicPrefix+"src-deye-ohne/telemetry") != 0 {

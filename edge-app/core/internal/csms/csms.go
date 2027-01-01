@@ -432,6 +432,10 @@ func cloneCharger(c *ChargerState) ChargerState {
 		cc.PowerKw = clonePtr(con.PowerKw)
 		cc.EnergyKwh = clonePtr(con.EnergyKwh)
 		cc.SocPct = clonePtr(con.SocPct)
+		if con.PhaseCurrentA != nil {
+			v := *con.PhaseCurrentA
+			cc.PhaseCurrentA = &v
+		}
 		cp.Connectors[i] = cc
 	}
 	sortConnectors(cp.Connectors)

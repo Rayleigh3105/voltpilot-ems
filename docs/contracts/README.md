@@ -37,7 +37,7 @@ flowchart LR
 | Module je Kunde: Basen, Module, Zuordnung aller Rechte und Anwendungen | [Regeln](v2/modul-katalog.md), [Katalog](v2/modul-katalog.json) |
 | OCPP-Ereignisse und Befehle | [Ereignis](mqtt-ocpp-events.schema.json), [Command](mqtt-ocpp-command.schema.json) |
 | OTA | [Manifest](ota-release-manifest.schema.json) mit [Vektoren je Box-Art](ota-release-manifest-vectors.json), [Signatur](ota-signature.schema.json), [Ziel](mqtt-ota-target.schema.json) |
-| Ladepark | [Konfiguration](mqtt-charging-config.schema.json), [Boost](mqtt-charging-boost.schema.json) |
+| Ladepark | [Konfiguration](mqtt-charging-config.schema.json) (mit Hauptsicherung: [Vektoren](mqtt-charging-config-hauptsicherung-vectors.json)), [Boost](mqtt-charging-boost.schema.json); Phasenschutz im Herzschlag: [Block `phase_protection`](status-phase-protection.md) mit [Vektoren](status-phase-protection-vectors.json) |
 | Preis-Zuleitung: der aktuelle Börsenpreis für Preis-Regeln auf der Box (Cloud → Box, Spiegel `edge/price/current`) | [Vertrag](v2/mqtt-price-current.md), [Schema](v2/mqtt-price-current.schema.json) |
 | Registerbild Erzeuger: Steuerung einer PV- oder BHKW-Anlage → Box (Modbus, nur lesen) | [Vertrag](v2/erzeuger-registerbild.md), [Vektoren](v2/erzeuger-registerbild-vectors.json), [Schema](v2/erzeuger-registerbild.schema.json); Name einer Einheit in Portal, Befunden und Meldungen: [Vektoren](v2/erzeuger-einheit-name-vectors.json) (API und Portal); Energiekarten: [WAGO-Registerbild](v2/wago-registerbild.md) |
 | Registerbild Biogas: Steuerung einer Biogasanlage → Box (Modbus, nur lesen, FC4 ab 3000) | [Vertrag](v2/biogas-bild.md), [Vektoren](v2/biogas-bild-vectors.json) |

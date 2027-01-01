@@ -31,6 +31,8 @@ type StatusExtension struct {
 	// Hochlast is the running or next import window and whether it is held
 	// (state.HochlastInfo); nil = the plan carries none (no block).
 	Hochlast json.RawMessage
+	// PhaseProtection: nil = no per-phase meter and the protection off.
+	PhaseProtection *PhaseProtectionSummary
 }
 
 // BuiltSupports advertises only capabilities implemented by this runtime bundle.

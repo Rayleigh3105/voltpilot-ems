@@ -75,6 +75,9 @@ type SettingsRequest struct {
 	// saying "no profiles any more". The set is the whole statement, so there
 	// is no per-entry removal and no tombstone.
 	VehicleProfiles *[]VehicleProfile `json:"vehicle_profiles,omitempty"`
+	// MainFuseA is Settings.MainFuseA; 0 switches phase protection off. Not
+	// part of the :8484 surface: the portal owns the switch.
+	MainFuseA *float64 `json:"-"`
 }
 
 // storedSettings is the on-disk shape. RotationPeriod is persisted in minutes
@@ -101,6 +104,7 @@ type storedSettings struct {
 	Wallboxes   []Wallbox `json:"wallboxes,omitempty"`
 	// Omitted while empty so an older file and a fresh box read identically.
 	VehicleProfiles []storedVehicle `json:"vehicle_profiles,omitempty"`
+	MainFuseA       float64         `json:"main_fuse_a,omitempty"`
 }
 
 // storedVehicle is the on-disk shape of one P7 profile.
@@ -129,6 +133,7 @@ func (s Settings) stored() storedSettings {
 		StorageRank:     s.StorageRank,
 		Wallboxes:       s.Wallboxes,
 		VehicleProfiles: storedVehicles(s.VehicleProfiles),
+		MainFuseA:       s.MainFuseA,
 	}
 }
 
@@ -158,6 +163,7 @@ func (st storedSettings) settings() Settings {
 		StorageRank:     st.StorageRank,
 		Wallboxes:       st.Wallboxes,
 		VehicleProfiles: loadedVehicles(st.VehicleProfiles),
+		MainFuseA:       st.MainFuseA,
 	}.WithDefaults()
 }
 
@@ -304,6 +310,13 @@ func (s Settings) Apply(req SettingsRequest) (Settings, error) {
 			profiles = nil
 		}
 		out.VehicleProfiles = profiles
+	}
+	if req.MainFuseA != nil {
+		v := *req.MainFuseA
+		if v < 0 || isBad(v) {
+			return s, invalid("Die Hauptsicherung darf nicht negativ sein.")
+		}
+		out.MainFuseA = v
 	}
 	out = out.WithDefaults()
 	if out.HouseReserveKw > out.GridLimitKw && out.GridLimitKw > 0 {

@@ -1,0 +1,25 @@
+{
+  "description": "phase_protection heartbeat blocks (status-phase-protection.md). An absent field is unknown, never 0. Both the box and the cloud check against these.",
+  "cases": [
+    {
+      "name": "cooktop-on-l1",
+      "block": {"state": "aktiv", "fuse_a": 35, "grid_a": [31, 9, 11], "house_a": [24, 2, 4], "car_a": [7, 7, 7],
+        "free_a": [7, 29, 27], "stage": "gemessen", "limiting_phase": 1,
+        "assignments": [{"key": "WB#1", "phases": [1, 2, 3]}],
+        "peak": {"day": "2027-01-01", "import_a": [40, 18, 20]}}
+    },
+    {
+      "name": "switched-off-only-the-day-peak",
+      "block": {"state": "aus", "peak": {"day": "2027-01-02", "import_a": [12.4, null, 8]},
+        "previous_peak": {"day": "2027-01-01", "import_a": [40, 18, 20]}}
+    },
+    {
+      "name": "clamp-reversed",
+      "block": {"state": "klemme_verkehrt", "fuse_a": 35, "reversed_phases": [2]}
+    },
+    {
+      "name": "meter-gives-the-sum-only",
+      "block": {"state": "nur_summe", "fuse_a": 35}
+    }
+  ]
+}

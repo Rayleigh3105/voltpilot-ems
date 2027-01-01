@@ -686,6 +686,7 @@ type Agent struct {
 	// wallboxes: the distributor's per-entity ceiling and the honest sentence
 	// for one that is not taking part (see ocpp_wallbox.go).
 	wallbox wallboxState
+	phasen  phaseRuntime
 
 	// shellyDoer executes Shelly HTTP (nil = a default http.Client-backed
 	// doer; injectable for tests). shellyStore persists the once-detected
@@ -1821,7 +1822,8 @@ func (a *Agent) startCloud(id enroll.Identity, keyPath, certPath, caPath string)
 				a.curtailmentSummary(), a.updateSummary(), a.consumersSummary(),
 				a.registerWritesSummary(), a.chargersSummary(), cloud.StatusExtension{DataSources: a.dataSourceStatus.Snapshot(time.Now()), Supports: cloud.BuiltSupports(a.boxArt()),
 					GemeinsameSteuerung: a.gemeinsameSteuerung(), Logik: a.logikSummary(), Koppel: a.koppelSummary(),
-					Direktvermarktung: a.dvSummary(), Hochlast: hochlastSummary(snap.Hochlast)}); err != nil {
+					Direktvermarktung: a.dvSummary(), Hochlast: hochlastSummary(snap.Hochlast),
+					PhaseProtection: a.phaseProtectionSummary()}); err != nil {
 				slog.Warn("status publish failed", "err", err)
 			}
 			return true
@@ -1923,6 +1925,9 @@ func (a *Agent) onLocalTelemetry(_ string, payload []byte) {
 	battKw := m.BatteryPowerKw
 	if battKw != nil && (math.IsNaN(*battKw) || math.IsInf(*battKw, 0)) {
 		battKw = nil
+	}
+	if current, voltage, ok := gridPhasesFromPayload(payload); ok && !a.hasGridSource() && !a.primaryGridNotSiteTotal() {
+		a.notePhaseGrid(ts, current, voltage)
 	}
 	a.foldSiteSample(ts, measurements, primary, battKw, bms)
 }
@@ -4974,6 +4979,12 @@ func (a *Agent) onSourceTelemetry(topic string, payload []byte) {
 	if pv != nil {
 		a.curtailObserve(id, *pv, now)
 	}
+	if current, voltage, ok := gridPhasesFromPayload(payload); ok {
+		if _, best := a.authoritativeGrid(); best == id {
+			a.notePhaseGrid(now, current, voltage)
+		}
+	}
+	a.noteWallboxPhases(id, payload, now)
 	a.plantControllerSample(id, pv, grid, m.Ts, now)
 	// A box without an inverter (and without an Anlagensteuerung): the
 	// Erzeuger reading is its component's telemetry, and the sources fold the

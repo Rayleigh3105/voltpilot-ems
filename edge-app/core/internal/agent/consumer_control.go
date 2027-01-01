@@ -251,7 +251,9 @@ func (a *Agent) goeCommandFor(entityID string) goe.Command {
 	// ⚠ P6: the Ladepark-Rahmen caps this wallbox RESTRICT-ONLY (see
 	// ocpp_wallbox.go). It can only ever LOWER the arbiter's granted value -
 	// the distributor protects the connection, it never widens a command.
-	return a.capWallboxCommand(entityID, cmd)
+	cmd = a.capWallboxCommand(entityID, cmd)
+	cmd.MaxCurrentA = a.wallboxMaxA(entityID)
+	return cmd
 }
 
 // capWallboxCommand applies the P6 distributor allocation to a granted consumer

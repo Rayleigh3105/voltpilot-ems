@@ -121,6 +121,9 @@ type Vehicle struct {
 	// Empty falls back to the rig's one card, so every pre-P7 caller keeps
 	// behaving byte-for-byte: two cards are the NEW case, not the default.
 	IdTag string
+	// Phases is how many phases the car charges on (1 = L1, or 3). The station
+	// then meters Current.Import per phase. 0 = it reports no current.
+	Phases int
 }
 
 // DrawKw is what a connector ACTUALLY draws: the vehicle's demand, capped by
