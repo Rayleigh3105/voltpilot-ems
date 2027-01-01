@@ -1,0 +1,11 @@
+<t t-name="voltpilot.speicher_rechner">
+  <t t-call="website.layout">
+    <div id="wrap" class="oe_structure">
+      <div id="speicher-rechner" data-daten="__DATEN__" data-recaptcha="6LfH5QEuAAAAAFJtfvRNLcbBmURa-qFO-EP4NdD9" style="max-width:880px;margin:0 auto;padding:28px 18px 40px;"/>
+      <noscript><div style="max-width:880px;margin:0 auto;padding:20px 18px;color:#212529;font-size:15px;"><h1>Speicher-Rechner: Welche Größe lohnt sich?</h1>Der Speicher-Rechner benötigt JavaScript. Gerne rechnen wir Ihre Speichergröße persönlich – <a href="/kontakt" style="color:#1665ff;">Projekt besprechen</a>.</div></noscript>
+      <script type="text/javascript" defer="defer" src="__EINBAU__"/>
+      <script type="text/javascript" defer="defer" src="__SKRIPT__"/>
+      <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebApplication","name":"Speicher-Rechner","url":"https://voltpilot.de/speicher-rechner","applicationCategory":"BusinessApplication","operatingSystem":"Web","inLanguage":"de-DE","description":"Kostenloser Rechner für die passende Größe eines Batteriespeichers in Haushalt und Betrieb, mit nachvollziehbarer Rechnung.","offers":{"@type":"Offer","price":"0","priceCurrency":"EUR"},"provider":{"@type":"Organization","name":"VoltPilot","url":"https://voltpilot.de"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Start","item":"https://voltpilot.de/"},{"@type":"ListItem","position":2,"name":"Lösungen","item":"https://voltpilot.de/loesungen"},{"@type":"ListItem","position":3,"name":"Speicher-Rechner","item":"https://voltpilot.de/speicher-rechner"}]}]}</script>
+    </div>
+  </t>
+</t>

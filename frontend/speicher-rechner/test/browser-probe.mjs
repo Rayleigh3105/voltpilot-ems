@@ -2,18 +2,41 @@
 // Datendatei. Geprüft wird, was nur im Browser sichtbar ist.
 import assert from "node:assert/strict";
 import { readdir, readFile } from "node:fs/promises";
+import { createServer } from "node:http";
 import { fileURLToPath } from "node:url";
-import { chromium } from "playwright";
+import * as playwright from "playwright";
+
+// BROWSER=webkit steht für Safari, BROWSER=firefox für Firefox.
+const motor = playwright[process.env.BROWSER || "chromium"];
+// Safari erreicht Knöpfe ab Werk nur mit Wahltaste und Tab, wie auf jeder Website.
+const TAB = process.env.BROWSER === "webkit" ? "Alt+Tab" : "Tab";
 
 const wurzel = fileURLToPath(new URL("..", import.meta.url));
-const adresse = "http://website.test/";
 const seiteHtml = `<!doctype html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Speicher-Rechner</title><body style="margin:0"><div id="speicher-rechner"></div><script src="speicher-rechner.js" defer></script>`;
 const messdatei = `${wurzel}test/daten/lastgang-viertelstunden-kw.csv`;
 
 // Anforderung: Fertig als eine Skript- und eine Datendatei für die Website
 assert.deepEqual((await readdir(`${wurzel}dist`)).sort(), ["speicher-rechner-daten.bin", "speicher-rechner.js"]);
 
-const browser = await chromium.launch();
+// Ein echter Server statt abgefangener Anfragen: WebKit lädt den Worker aus dem Skript sonst nicht.
+let startseite = seiteHtml, leadAntwort = "", leads = [];
+const server = createServer(async (anfrage, antwort) => {
+  const pfad = anfrage.url.slice(1);
+  const sende = (art, inhalt) => antwort.writeHead(200, { "content-type": art }).end(inhalt);
+  if (!pfad) return sende("text/html; charset=utf-8", startseite);
+  if (pfad === "website/form/crm.lead") {
+    leads.push(anfrage.method);
+    return sende("application/json", leadAntwort);
+  }
+  const datei = pfad === "einbau.js" ? `${wurzel}website/einbau.js` : `${wurzel}dist/${pfad}`;
+  const inhalt = await readFile(datei).catch(() => null);
+  if (inhalt === null) return antwort.writeHead(404).end();
+  sende(pfad.endsWith(".js") ? "text/javascript; charset=utf-8" : "application/octet-stream", inhalt);
+});
+await new Promise((ok) => server.listen(0, "127.0.0.1", ok));
+const adresse = `http://127.0.0.1:${server.address().port}/`;
+
+const browser = await motor.launch();
 
 async function oeffne(breite) {
   const kontext = await browser.newContext({ viewport: { width: breite, height: 900 }, acceptDownloads: true });
@@ -22,12 +45,9 @@ async function oeffne(breite) {
   seite.on("pageerror", (e) => fehler.push(e.message));
   seite.on("console", (m) => m.type() === "error" && fehler.push(m.text()));
   // Worker und Schriften stecken im Skript und kommen als blob- und data-Adressen
-  seite.on("request", (r) => /^https?:/.test(r.url()) && anfragen.push(`${r.method()} ${r.url()}`));
-  await seite.route(`${adresse}**`, async (r) => {
-    const pfad = new URL(r.request().url()).pathname.slice(1);
-    if (!pfad) return r.fulfill({ contentType: "text/html", body: seiteHtml });
-    await r.fulfill({ body: await readFile(`${wurzel}dist/${pfad}`), contentType: pfad.endsWith(".js") ? "text/javascript; charset=utf-8" : "application/octet-stream" });
-  });
+  // der Browser holt sich nebenbei ein Seitenzeichen
+  seite.on("request", (r) => /^https?:/.test(r.url()) && !r.url().endsWith("favicon.ico") && anfragen.push(`${r.method()} ${r.url()}`));
+  startseite = seiteHtml;
   await seite.goto(adresse);
   return { kontext, seite, fehler, anfragen };
 }
@@ -43,7 +63,7 @@ const imFokus = (seite) => seite.evaluate(() => {
 /** Mit der Tabulatortaste bis zu einem Element, dessen Name passt; ohne Maus erreichbar. */
 async function tabZu(seite, muster) {
   for (let i = 0; i < 60; i++) {
-    await seite.keyboard.press("Tab");
+    await seite.keyboard.press(TAB);
     const name = await seite.evaluate(() => {
       const e = document.getElementById("speicher-rechner").shadowRoot.activeElement;
       return e ? (e.labels?.[0]?.textContent ?? e.textContent ?? "").trim() : "";
@@ -187,11 +207,55 @@ async function betrieb() {
   await kontext.close();
 }
 
+// Anforderung: die Seite auf voltpilot.de sendet als Lead; ein Bericht lädt nur, wenn der Lead gespeichert ist
+async function websiteSeite() {
+  const vorlage = await readFile(`${wurzel}website/seite.xml`, "utf8");
+  const koerper = vorlage.slice(vorlage.indexOf('<div id="wrap"'), vorlage.indexOf("</t>"))
+    .replace("__DATEN__", "speicher-rechner-daten.bin").replace("__EINBAU__", "einbau.js").replace("__SKRIPT__", "speicher-rechner.js")
+    // QWeb schließt leere Elemente selbst aus, im HTML bliebe das Element offen
+    .replace(/<(div|script)\b([^>]*)\/>/g, "<$1$2></$1>");
+  const html = `<!doctype html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Speicher-Rechner</title><script>var odoo={csrf_token:"csrf-probe"}</script><body style="margin:0">${koerper}`;
+  const kontext = await browser.newContext({ viewport: { width: 390, height: 900 }, acceptDownloads: true });
+  const seite = await kontext.newPage();
+  const fehler = [];
+  startseite = html;
+  leads = [];
+  leadAntwort = '{"error_fields": ["email_from"]}';
+  seite.on("pageerror", (e) => fehler.push(e.message));
+  await seite.goto(adresse);
+  await knopf(seite, /Für zu Hause/).click();
+  await knopf(seite, "Weiter").click();
+  await knopf(seite, "Größe berechnen").click();
+  await fertig(seite);
+  // erst jetzt: eine abgefangene Adresse verhindert in WebKit den Start des Workers
+  await seite.route("https://www.recaptcha.net/**", (r) => r.fulfill({
+    contentType: "text/javascript", body: "window.grecaptcha={ready:(f)=>f(),execute:async()=>'token-probe'}",
+  }));
+  await knopf(seite, "Bericht als PDF").click();
+  assert.equal(await seite.getByRole("link", { name: "Datenschutzhinweise" }).getAttribute("href"), "/datenschutz#speicher-rechner");
+  await seite.getByLabel("E-Mail-Adresse für den Bericht").fill("name@beispiel.de");
+
+  let geladen = 0;
+  seite.on("download", () => geladen++);
+  await knopf(seite, "Bericht herunterladen").click();
+  await seite.getByRole("alert").filter({ hasText: "Das Senden hat nicht geklappt" }).waitFor();
+  assert.equal(geladen, 0);
+
+  leadAntwort = '{"id": 34}';
+  const [pdf] = await Promise.all([seite.waitForEvent("download"), knopf(seite, "Bericht herunterladen").click()]);
+  assert.ok((await readFile(await pdf.path(), "latin1")).startsWith("%PDF-"));
+  assert.deepEqual(leads, ["POST", "POST"]);
+  assert.equal(await seite.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0);
+  assert.deepEqual(fehler, []);
+  await kontext.close();
+}
+
 try {
-  for (const probe of [haushaltPerTastatur, haushaltMitMesswerten, betrieb]) {
+  for (const probe of [haushaltPerTastatur, haushaltMitMesswerten, betrieb, websiteSeite]) {
     await probe();
     console.log(`ok ${probe.name}`);
   }
 } finally {
   await browser.close();
+  server.close();
 }
