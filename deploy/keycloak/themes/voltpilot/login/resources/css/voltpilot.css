@@ -1183,7 +1183,10 @@ html.vpl-still .vpl-arrow {
 .vpl-card .pf-v5-c-alert {
   border-radius: var(--vpl-r-sm);
 }
-.vpl-card a {
+/* ⚠ Ohne die Ausnahme schluege diese Regel `.vpl-submit`, und der Knopf truege
+   seine Beschriftung in der Farbe seiner Flaeche. `:where` haelt sie so schwach
+   wie `.vpl-card a`: `.vpl-link:hover` soll weiter gewinnen. */
+.vpl-card a:where(:not(.vpl-submit)) {
   color: var(--vpl-action);
 }
 /* Die Kopfzeile des geerbten Templates ist bei uns die Markenflaeche. */

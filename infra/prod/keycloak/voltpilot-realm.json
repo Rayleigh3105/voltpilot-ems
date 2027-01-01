@@ -157,6 +157,7 @@
       "publicClient": true,
       "standardFlowEnabled": true,
       "directAccessGrantsEnabled": true,
+      "baseUrl": "${VP_PUBLIC_ORIGIN}/",
       "redirectUris": ["${VP_PUBLIC_ORIGIN}/*"],
       "webOrigins": ["${VP_PUBLIC_ORIGIN}"],
       "attributes": {

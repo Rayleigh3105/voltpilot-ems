@@ -8,7 +8,7 @@ Keycloak ersetzt `${VAR}` / `${VAR:default}` aus der Containerumgebung. `${env.V
 
 | Variable | Zweck |
 |---|---|
-| `VP_PUBLIC_ORIGIN` | Redirects und Web Origins |
+| `VP_PUBLIC_ORIGIN` | Redirects, Web Origins und Startadresse des Portals |
 | `VP_API_CLIENT_SECRET` | Vertraulicher API-Client |
 | `VP_PORTAL_ADMIN_PASSWORD` | Initialer Portal-Admin; muss die Passwort-Vorgabe erfüllen (mindestens 12 Zeichen, nicht `admin`), sonst bricht der Import ab |
 | `VP_RELEASE_PUBLISHER_SECRET` | Optionaler OTA-Publisher |
@@ -79,6 +79,22 @@ Der Import speichert Anmelde- und Admin-Ereignisse 90 Tage lang. Er setzt die Pa
 Der Import enthält den vertraulichen Client `grafana` für die Anmeldung an Grafana über Keycloak: nur Standard Flow mit PKCE, genau eine Rückruf-Adresse, und nur Konten mit `platform-admin` bekommen die Rolle ins ID-Token (Claim `grafana_roles`). Sein Zugriffstoken trägt mit Absicht **keine** Rolle: Der Scope `roles` hängt nicht am Client, und Full Scope ist aus. Das API macht aus jedem Token des Realms mit `platform-admin` unter `realm_access.roles` das Plattform-Konto, und Grafana bewahrt die Token seiner Benutzer auf. Diese Einstellungen in der Administration nicht „reparieren“.
 
 Der Live-Realm bekommt den Client **nicht** von selbst. Handgriff, Prüfskript, Rückweg und Bestätigung stehen im Blatt [Live-Realm = Import: Client für Grafana](live-realm-grafana.md). `ProduktionsRealmGrafanaDateiTest` hält den Eintrag im Import und im Skript gleich; `ProduktionsRealmGrafanaClientTest` prüft beide Wege in Keycloak an echten Token.
+
+## Startadresse des Portals nachziehen (manueller Betriebsschritt)
+
+Der Client `voltpilot-frontend` trägt im Import die Startadresse des Portals (`baseUrl`).
+Aus ihr macht das Login-Theme den Knopf „Zurück zum Portal“ auf den Hinweis- und Fehlerseiten und „Angemeldet bleiben“ auf der Abmeldeseite.
+Ohne sie endet „Passwort vergessen“ auf „Konto aktualisiert“ ohne Weg zurück.
+Ein bestehender Realm bekommt sie **nicht** von selbst; nachziehen, bevor dort `resetPasswordAllowed` eingeschaltet wird.
+Im Keycloak-Pod, nach `kcadm.sh config credentials`:
+
+```sh
+ID=$(/opt/keycloak/bin/kcadm.sh get clients -r voltpilot -q clientId=voltpilot-frontend --fields id --format csv --noquotes)
+/opt/keycloak/bin/kcadm.sh update "clients/$ID" -r voltpilot -s "baseUrl=$VP_PUBLIC_ORIGIN/"
+/opt/keycloak/bin/kcadm.sh get "clients/$ID" -r voltpilot --fields baseUrl,redirectUris
+```
+
+Zurück geht es mit `-s 'baseUrl=""'`.
 
 ## Rolle `partner` nachziehen (manueller Betriebsschritt, UEMS AP-03 IP-3)
 

@@ -981,6 +981,7 @@ App hat, nimmt `kcadm` sein Passwort nicht mehr an.
 `vp-login-smtp-reset-d6`, beim Rollout-Fenster vorgesehen; das Passwort liegt in der
 sops-Geheimnisdatei im gitops-Repo). Was davon über `kcadm` läuft, gehört vor Schritt 6 des
 Blatts; danach bleibt die Administration im Browser.
+Vor `resetPasswordAllowed` die [Startadresse des Portals nachziehen](../../infra/prod/keycloak/README.md#startadresse-des-portals-nachziehen-manueller-betriebsschritt).
 
 **Eigener Handgriff, getrennt vom Realm-SMTP:** der zentrale Versand der API (Alerting Scheibe 0,
 `com.voltpilot.api.versand`) braucht ein EIGENES SMTP-Zugangspaar - `SMTP_HOST`, `SMTP_PORT`,

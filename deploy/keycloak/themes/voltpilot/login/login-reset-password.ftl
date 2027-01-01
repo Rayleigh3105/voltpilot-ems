@@ -5,12 +5,14 @@
   login.ftl zeigt statt eines Links den Support-Hinweis. Sobald der Versand
   existiert, reicht ein Realm-Schalter - diese Seite steht schon.
 
-  Der Bestaetigungstext (emailInstruction) verraet bewusst NICHT, ob es das
-  Konto gibt (Enumerations-Schutz); er kommt von Keycloak und wird im
-  info-Abschnitt der Karte gerendert.
+  Kein info-Abschnitt: keycloak.v2 erklaert den Ablauf dort (emailInstruction),
+  das waere unser Hinweis unter dem Titel ein zweites Mal.
+
+  Die Bestaetigung nach dem Absenden (emailSentMessage, auf der Anmeldeseite)
+  verraet bewusst NICHT, ob es das Konto gibt (Enumerations-Schutz).
 -->
 <#import "template.ftl" as layout>
-<@layout.registrationLayout displayInfo=true displayMessage=!messagesPerField.existsError('username'); section>
+<@layout.registrationLayout displayMessage=!messagesPerField.existsError('username'); section>
 <!-- template: login-reset-password.ftl (voltpilot) -->
     <#if section = "header">
         ${msg("emailForgotTitle")}
@@ -35,7 +37,5 @@
             </button>
             <p class="vpl-note"><a class="vpl-link" href="${url.loginUrl}">${msg("backToLogin")}</a></p>
         </form>
-    <#elseif section = "info">
-        <#if realm.duplicateEmailsAllowed>${msg("emailInstructionUsername")}<#else>${msg("emailInstruction")}</#if>
     </#if>
 </@layout.registrationLayout>

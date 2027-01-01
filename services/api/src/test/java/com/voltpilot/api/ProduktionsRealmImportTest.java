@@ -4,6 +4,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.icegreen.greenmail.util.GreenMail;
+import com.icegreen.greenmail.util.ServerSetupTest;
+import jakarta.mail.internet.MimeMultipart;
 import java.net.URI;
 import java.net.URLEncoder;
 import java.net.http.HttpClient;
@@ -102,6 +105,7 @@ class ProduktionsRealmImportTest {
                     .withLogConsumer(new org.testcontainers.containers.output.Slf4jLogConsumer(
                             org.slf4j.LoggerFactory.getLogger("keycloak-produktion")))
                     .withExposedPorts(8080)
+                    .withAccessToHost(true)
                     .waitingFor(Wait.forHttp("/realms/voltpilot").forPort(8080).forStatusCode(200)
                             .withStartupTimeout(Duration.ofMinutes(4)));
 
@@ -380,6 +384,52 @@ class ProduktionsRealmImportTest {
 
         JsonNode adminEreignisse = adminGet("/admin-events?resourceTypes=USER&operationTypes=CREATE&max=200");
         assertThat(adminEreignisse.findValuesAsText("resourcePath")).contains("users/" + id);
+    }
+
+    /**
+     * „Passwort vergessen“ von der Anmeldeseite bis zum neuen Passwort, mit dem Link aus der Mail. Zwei Fehler
+     * fielen dabei am 01.01.2027 auf: die Seite erklärte den Ablauf zweimal (unser Hinweis und der von Keycloak),
+     * und am Ende stand „Konto aktualisiert“ ohne Weg zurück. Der Link läuft hier in einem anderen Browser als die
+     * Anfrage; dann leitet Keycloak nicht von selbst ins Portal, und den Knopf gibt es nur mit der
+     * {@code baseUrl} des Clients.
+     */
+    @Test
+    void passwortVergessenErklaertSichEinmalUndEndetMitDemKnopfInsPortal() throws Exception {
+        GreenMail postfach = new GreenMail(ServerSetupTest.SMTP.dynamicPort());
+        postfach.start();
+        try {
+            int port = postfach.getSmtp().getPort();
+            org.testcontainers.Testcontainers.exposeHostPorts(port);
+            assertThat(adminPut("", JSON.writeValueAsString(Map.of("resetPasswordAllowed", true,
+                    "smtpServer", Map.of("host", "host.testcontainers.internal", "port", String.valueOf(port),
+                            "from", "anmeldung@beispiel.invalid"))))).isEqualTo(204);
+            String name = "vergessen-" + kurz();
+            assertThat(kontoAnlegen(name, "Vergessenes-Passwort-" + kurz(), false)).isEqualTo(201);
+
+            Map<String, String> anfrage = new LinkedHashMap<>();
+            String anmeldung = mitCookies(HttpRequest.newBuilder(URI.create(anmeldeUrl())).GET(), anfrage).body();
+            HttpResponse<String> vergessen = mitCookies(HttpRequest.newBuilder(URI.create(basis()).resolve(
+                    fund(anmeldung, "href=\"([^\"]*/reset-credentials[^\"]*)\""))).GET(), anfrage);
+            assertThat(vergessen.body()).as("eine Anleitung, nicht zwei").containsOnlyOnce("Geben Sie ");
+            absenden(vergessen.body(), "kc-reset-password-form", Map.of("username", name), anfrage);
+
+            assertThat(postfach.waitForIncomingEmail(15_000, 1)).as("Mail mit dem Link").isTrue();
+            String mail = ((MimeMultipart) postfach.getReceivedMessages()[0].getContent())
+                    .getBodyPart(0).getContent().toString();
+            Map<String, String> andererBrowser = new LinkedHashMap<>();
+            HttpResponse<String> neuesPasswort = weiterleitungenFolgen(mitCookies(HttpRequest.newBuilder(
+                    URI.create(fund(mail, "(http\\S+/action-token\\S+)"))).GET(), andererBrowser), andererBrowser);
+            String passwort = "Neues-Passwort-" + kurz();
+            HttpResponse<String> fertig = absenden(neuesPasswort.body(), "kc-passwd-update-form",
+                    Map.of("password-new", passwort, "password-confirm", passwort), andererBrowser);
+
+            assertThat(fertig.body()).contains("Konto aktualisiert");
+            assertThat(fund(fertig.body(), "<a class=\"vpl-submit\" href=\"([^\"]*)\"")).isEqualTo(ORIGIN + "/");
+            assertThat(passwortGrant(name, passwort).statusCode()).isEqualTo(200);
+        } finally {
+            adminPut("", "{\"resetPasswordAllowed\":false,\"smtpServer\":{}}");
+            postfach.stop();
+        }
     }
 
     /**
@@ -709,6 +759,12 @@ class ProduktionsRealmImportTest {
                 .header("Content-Type", "application/x-www-form-urlencoded")
                 .POST(HttpRequest.BodyPublishers.ofString(formular(Map.of(
                         "username", name, "password", passwort, "credentialId", "")))), cookies);
+        return weiterleitungenFolgen(antwort, cookies);
+    }
+
+    /** Folgt Weiterleitungen, solange sie in Keycloak bleiben; die ins Portal gibt es als 302 zurück. */
+    private HttpResponse<String> weiterleitungenFolgen(HttpResponse<String> antwort, Map<String, String> cookies)
+            throws Exception {
         for (int i = 0; i < 5 && antwort.statusCode() == 302; i++) {
             String ziel = antwort.headers().firstValue("Location").orElse("");
             if (!ziel.startsWith(basis())) {
@@ -717,6 +773,22 @@ class ProduktionsRealmImportTest {
             antwort = mitCookies(HttpRequest.newBuilder(URI.create(ziel)).GET(), cookies);
         }
         return antwort;
+    }
+
+    /** Schickt das Formular {@code id} der Seite ab und folgt den Weiterleitungen. */
+    private HttpResponse<String> absenden(String seite, String id, Map<String, String> felder,
+            Map<String, String> cookies) throws Exception {
+        URI ziel = URI.create(fund(seite, "id=\"" + id + "\"[^>]*action=\"([^\"]+)\""));
+        return weiterleitungenFolgen(mitCookies(HttpRequest.newBuilder(ziel)
+                .header("Content-Type", "application/x-www-form-urlencoded")
+                .POST(HttpRequest.BodyPublishers.ofString(formular(felder))), cookies), cookies);
+    }
+
+    /** Die erste Gruppe des ersten Treffers, {@code &amp;} aufgelöst. */
+    private static String fund(String text, String muster) {
+        Matcher m = Pattern.compile(muster).matcher(text);
+        assertThat(m.find()).as(muster + " in: " + text).isTrue();
+        return m.group(1).replace("&amp;", "&");
     }
 
     /** Die Anmeldeseite des Portals: Authorization Code + PKCE ({@code S256}), wie keycloak-js sie aufruft. */
