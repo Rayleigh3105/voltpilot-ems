@@ -434,40 +434,6 @@ public class MeasurementSelectionService {
                 List.copyOf(ausgelassen));
     }
 
-    /**
-     * Wählt die Punkte dieses Akteurs ab, für die die Box an der Komponente keinen Treiber hat, sobald sie einen seiner
-     * anderen Punkte angenommen hat: das Gerät ist dann erreichbar und hat diese Punkte nicht (bei SunSpec die andere
-     * Kodierung). Solange sie keinen angenommen hat, bleibt alles stehen.
-     */
-    @Transactional
-    public void ohneTreiberAbwaehlen(UUID deviceId, UUID entityId, String akteur) {
-        DeviceScope scope = repository.lockDevice(deviceId);
-        if (scope == null) {
-            return;
-        }
-        List<Row> eigene = repository.current(deviceId).stream()
-                .filter(r -> entityId.equals(r.entityId()) && r.enabled() && akteur.equals(r.changedBy()))
-                .toList();
-        if (eigene.stream().noneMatch(r -> "applied".equals(r.applyStatus())
-                || "first_sample".equals(r.applyStatus()))) {
-            return;
-        }
-        long revision = repository.revision(deviceId);
-        for (Row old : eigene) {
-            if (!"driver_unavailable".equals(old.applyReason())) {
-                continue;
-            }
-            revision++;
-            Row saved = repository.save(scope, entityId, old.pointKey(), false, old.cadenceS(), revision,
-                    catalog.version(), akteur, ANSTOSS_NAME, PENDING_REASON, null, old.retention());
-            repository.appendEvent(scope, entityId, old.pointKey(), revision,
-                    UUID.nameUUIDFromBytes(("ohne-treiber:" + deviceId + ":" + revision)
-                            .getBytes(java.nio.charset.StandardCharsets.UTF_8)),
-                    false, old.cadenceS(), saved.enabledAt(), saved.disabledAt(), catalog.version(), akteur,
-                    ANSTOSS_NAME, PENDING_REASON, null, old.retention());
-        }
-    }
-
     /** Wer die dv.*-Punkte der Direktvermarktungs-Zustellung in den Messplan legt. */
     public static final String DIREKTVERMARKTUNG_AKTEUR = "system:direktvermarktung-zustellung";
 

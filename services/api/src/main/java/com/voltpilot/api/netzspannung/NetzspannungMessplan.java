@@ -43,8 +43,6 @@ class NetzspannungMessplan {
                 if (lieferanten.isEmpty()) {
                     continue;
                 }
-                // Jede Quelle, nicht nur die beste: auch eine frühere beste behält sonst ihre abgelehnte Hälfte.
-                lieferanten.forEach(l -> selections.ohneTreiberAbwaehlen(l.deviceId(), l.entityId(), AKTEUR));
                 var beste = lieferanten.get(0);
                 Map<String, Integer> punkte = new LinkedHashMap<>();
                 beste.punkte().alle().forEach(p -> punkte.put(p, NetzspannungRegeln.TAKT_S));

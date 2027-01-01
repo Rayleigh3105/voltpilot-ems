@@ -22,6 +22,8 @@ Ein Netzzähler, der aus den Werten des Wechselrichters zusammengesetzt ist, zä
 - Werte, die älter als 15 Minuten sind, zeigt das Portal mit ihrem Alter und ohne Ampel.
 - Die Cloud schaltet nur die Punkte der besten Stufe ein, nur lesend, mit 60 s Takt und unter der weichen Grenze von 120 Werten je Minute.
   Bei SunSpec sind es je Phase beide Kodierungen (`model_10x` und `11x`, `20x` und `21x`); die Box liest nur das Modell, das das Gerät hat.
-  Sobald sie eine Kodierung angenommen hat, wählt die Cloud die als `driver_unavailable` abgelehnte wieder ab; übrig bleiben die drei Punkte.
+  Die Punkte der anderen Kodierung bleiben ausgewählt und liefern nichts.
+- SunSpec-Punkte gelten nur von einer Box, die `sunspec_modellbeginn` meldet ([edge-supports](v2/edge-supports.md)).
+  Ein älterer Box-Stand liest sie zwei Register zu weit; dann zählt die nächste Quelle, sonst gibt es keine Zeile.
 - Eine Abwahl von Hand bleibt stehen.
 - Anlagen, die es vor der Einführung gab (`site.netzspannung_bestand`), werden erst mit `VOLTPILOT_NETZSPANNUNG_BESTAND=true` eingeschaltet.

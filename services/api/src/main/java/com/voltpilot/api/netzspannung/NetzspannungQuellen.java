@@ -4,6 +4,7 @@ import com.voltpilot.api.entities.EinmalAuftragZiel;
 import com.voltpilot.api.measurement.MeasurementSelectionRepository;
 import com.voltpilot.api.netzspannung.NetzspannungRegeln.Punkte;
 import com.voltpilot.api.netzspannung.NetzspannungRegeln.Quelle;
+import com.voltpilot.api.uems.BoxFaehigkeiten;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -24,9 +25,11 @@ class NetzspannungQuellen {
     private final NetzspannungRepository repo;
     private final EinmalAuftragZiel ziel;
     private final MeasurementSelectionRepository selections;
+    private final BoxFaehigkeiten faehigkeiten;
 
     NetzspannungQuellen(NetzspannungRepository repo, EinmalAuftragZiel ziel,
-            MeasurementSelectionRepository selections) {
+            MeasurementSelectionRepository selections, BoxFaehigkeiten faehigkeiten) {
+        this.faehigkeiten = faehigkeiten;
         this.repo = repo;
         this.ziel = ziel;
         this.selections = selections;
@@ -66,6 +69,12 @@ class NetzspannungQuellen {
                 return pm495 ? NetzspannungRegeln.wago495(karte.index()) : null;
             }
         }
-        return NetzspannungRegeln.punkte(quelle, selections.availableFamilies(box, entityId));
+        Punkte punkte = NetzspannungRegeln.punkte(quelle, selections.availableFamilies(box, entityId));
+        // Eine Box ohne dieses Wort liest SunSpec-Punkte zwei Register zu weit: keine Quelle statt falscher Volt.
+        if (punkte != null && punkte.alle().get(0).startsWith("sunspec.")
+                && !faehigkeiten.kann(box, "sunspec_modellbeginn")) {
+            return null;
+        }
+        return punkte;
     }
 }

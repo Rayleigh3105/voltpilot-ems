@@ -17,6 +17,8 @@ import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -130,25 +132,34 @@ class NetzspannungApiTest {
         assertThat(auswahl(ohne)).isEmpty();
     }
 
-    @Test
-    void dieKodierungDieDasGeraetNichtHatWirdAbgewaehltSobaldDieAndereAngenommenIst() {
-        Welt w = welt();
-        komponente(w, "producer", "sunspec", "wr1");
-        abgleichen(w);
-        root.update("UPDATE device_measurement_selection SET apply_status = 'rejected', "
-                + "apply_reason = 'driver_unavailable' WHERE device_id = ?", w.box());
+    /**
+     * Absicht: eine Box vor der Lesekorrektur liest SunSpec zwei Register zu weit und liefert keine Netzspannung. Die
+     * Stände sind die ausgelieferten mit dem Fehler (Edge-Version und Edge Light).
+     */
+    @ParameterizedTest
+    @ValueSource(strings = {"edge-2026.10.7", "edge-light-2026.11.17"})
+    void ohneDasWortDerBoxIstSunSpecKeineQuelleUndEineAndereGehtVor(String stand) throws Exception {
+        Welt alt = welt();
+        komponente(alt, "grid-meter", "sunspec", "m1");
+        UUID hybrid = komponente(alt, "battery-hybrid", "hybrid_3p", "wr1");
+        alteBox(alt, stand);
+        Welt nurSunSpec = welt();
+        komponente(nurSunSpec, "producer", "sunspec", "wr1");
+        alteBox(nurSunSpec, stand);
+        probe(nurSunSpec, "sunspec.model_103.phvpha", Instant.now(), 231);
 
-        abgleichen(w);
-        assertThat(auswahl(w)).as("ohne eine angenommene Kodierung bleibt alles stehen").hasSize(6);
+        abgleichen(alt);
+        abgleichen(nurSunSpec);
 
-        root.update("UPDATE device_measurement_selection SET apply_status = CASE WHEN point_key LIKE '%phvpha' "
-                + "THEN 'first_sample' ELSE 'applied' END, apply_reason = NULL, applied_at = now() "
-                + "WHERE device_id = ? AND point_key LIKE 'sunspec.model_103.%'", w.box());
-        abgleichen(w);
-        abgleichen(w);
+        assertThat(auswahl(alt)).hasSize(3).allMatch(z -> z.startsWith(hybrid.toString()));
+        assertThat(auswahl(nurSunSpec)).isEmpty();
+        assertThat(ruf(nurSunSpec, nurSunSpec.site()).get("quelle").isNull()).isTrue();
+    }
 
-        assertThat(auswahl(w)).extracting(z -> z.split(" ")[1]).containsExactly("sunspec.model_103.phvpha",
-                "sunspec.model_103.phvphb", "sunspec.model_103.phvphc");
+    private static void alteBox(Welt w, String stand) {
+        root.update("UPDATE device SET supports = '[\"data_sources\"]' WHERE id = ?", w.box());
+        root.update("INSERT INTO device_edge_version (device_id, tenant_id, site_id, core_version, reported_at) "
+                + "VALUES (?, ?, ?, ?, now())", w.box(), w.mandant(), w.site(), stand);
     }
 
     @Test
@@ -278,6 +289,8 @@ class NetzspannungApiTest {
         UUID box = root.queryForObject("INSERT INTO device (tenant_id, site_id, external_ref, kind, status) "
                 + "VALUES (?, ?, ?, 'gateway', 'claimed') RETURNING id", UUID.class, t, s, "VP-SPANNUNG-" + nr);
         root.update("UPDATE site SET lead_device_id = ? WHERE id = ?", box, s);
+        root.update("UPDATE device SET supports = '[\"sunspec_modellbeginn\"]', supports_reported_at = now() "
+                + "WHERE id = ?", box);
         return new Welt(t, s, box);
     }
 
