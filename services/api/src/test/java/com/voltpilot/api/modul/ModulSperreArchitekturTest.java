@@ -124,6 +124,9 @@ class ModulSperreArchitekturTest {
                 "die von Hand gesetzte Leistungsgrenze: Schutz und Zurücknehmen sind nie am Paket");
         m.put("MastrController",
                 "Stammdaten der Anlage aus dem Marktstammdatenregister");
+        m.put("HochlastzeitenController",
+                "Netzbetreiber und Netzebene sind Stammdaten der Anlage; ob sich die atypische Netznutzung lohnt, "
+                        + "sieht ein Betrieb auch ohne Modul");
         m.put("MeController",
                 "das eigene Konto, nie am Paket");
         m.put("MeasurementPointController",

@@ -98,6 +98,11 @@ class KundenbereichBeendetApiTest {
         m.put("POST /api/v1/admin/plattform/braucht-dich/erledigen", "Merkliste der Plattform, kein Kundenbereich");
         m.put("DELETE /api/v1/admin/plattform/braucht-dich/{schluessel}", "Merkliste der Plattform, kein Kundenbereich");
         m.put("POST /api/v1/admin/forecast-models", "Plattform-Modell");
+        // Hochlastzeiten: `netz_betreiber` und `netz_hochlastzeit` tragen keinen Mandanten.
+        m.put("POST /api/v1/admin/netzbetreiber", "Netzbetreiber-Liste der Plattform, kein Kundenbereich");
+        m.put("PUT /api/v1/admin/netzbetreiber/{id}/hochlastzeiten", "veröffentlichte Hochlastzeiten, kein Kundenbereich");
+        m.put("DELETE /api/v1/admin/netzbetreiber/{id}/hochlastzeiten/{netzebene}/{jahr}",
+                "veröffentlichte Hochlastzeiten, kein Kundenbereich");
         m.put("POST /api/v1/admin/modul-umstellung/start", "Schalter der Durchsetzung für die ganze Plattform");
         m.put("POST /api/v1/admin/modul-umstellung/zuruecknehmen", "Schalter der Durchsetzung für die ganze Plattform");
         m.put("POST /api/v1/admin/simulation", "Plattform-Simulation ohne Kundendaten");
