@@ -404,6 +404,28 @@ class AnlageOrtApiTest {
         assertThat(merkzettel.get("solaranlageErledigt").asBoolean()).isFalse();
     }
 
+    /** Intent: der Merkzettel fragt nach Tarif und Vergütung; Netzbetreiber und Modul 3 ändern keines von beiden. */
+    @Test
+    void netzbetreiberUndNetzentgeltNachUhrzeitErledigenStromtarifUndVerguetungNicht() {
+        Welt w = ahrenberg();
+        String anlage = anlage(w.wer(), "Halle 1", w.standort(), "48.950000", "10.920000");
+        root.update("UPDATE anlage_standort SET gueltig_ab = '2026-10-01' WHERE site_id = ?::uuid", anlage);
+        umziehen(w, anlage);
+        UUID betreiber = UUID.randomUUID();
+        root.update("INSERT INTO netz_betreiber (id, name, created_by) VALUES (?, ?, 'test')",
+                betreiber, "Netze Ahrenberg " + betreiber);
+
+        // Dieselben Schreibwege wie die Wahl im Portal: sie setzen die Spalten an site, die Trigger zeichnen auf.
+        root.update("UPDATE site SET netzbetreiber_id = ? WHERE id = ?::uuid", betreiber, anlage);
+        root.update("UPDATE site SET netzentgelt_modul3 = TRUE WHERE id = ?::uuid", anlage);
+        assertThat(root.queryForObject("SELECT modul3 FROM anlage_preiszeitraum WHERE site_id = ?::uuid "
+                + "AND bis = 'infinity'", Boolean.class, anlage)).isTrue();
+
+        JsonNode merkzettel = merkzettelLesen(w, anlage);
+        assertThat(merkzettel.get("stromtarifErledigt").asBoolean()).isFalse();
+        assertThat(merkzettel.get("einspeiseverguetungErledigt").asBoolean()).isFalse();
+    }
+
     @Test
     void erledigenOhneMerkzettelIst404() {
         Welt w = ahrenberg();

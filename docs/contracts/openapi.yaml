@@ -5123,8 +5123,8 @@ paths:
         Gerät sichtbar (Bericht 6.6 Punkt 7). `204` ohne Inhalt, wenn kein Umzug ansteht oder alle
         drei Teile schon erledigt sind. "Geprüft" und "weggeklickt" sind dieselbe Handlung (ein
         Tipp je Teil, `POST .../erledigen`); `stromtarifErledigt`/`einspeiseverguetungCtKwh`
-        werden zusätzlich automatisch wahr, sobald seit dem Umzug irgendeine neue Preisfassung
-        geschrieben wurde (`anlage_preisfassung`) - `solaranlageErledigt` kennt keine solche
+        werden zusätzlich automatisch wahr, sobald sich seit dem Umzug Tarif, Preisblatt oder
+        Vergütung geändert hat (`anlage_preisfassung`) - `solaranlageErledigt` kennt keine solche
         automatische Erkennung (dokumentierte Vereinfachung).
       parameters:
         - { name: siteId, in: path, required: true, schema: { type: string, format: uuid } }
@@ -34573,8 +34573,8 @@ components:
       properties:
         seit: { type: string, format: date-time, description: Der Zeitpunkt des Umzugs, der diesen Merkzettel anlegte. }
         solaranlageErledigt: { type: boolean, description: Nur durch einen Tipp auf den Chip (keine automatische Erkennung). }
-        stromtarifErledigt: { type: boolean, description: Ein Tipp ODER eine neue Preisfassung seit `seit`. }
-        einspeiseverguetungErledigt: { type: boolean, description: Ein Tipp ODER eine neue Preisfassung seit `seit`. }
+        stromtarifErledigt: { type: boolean, description: Ein Tipp ODER ein seit `seit` geänderter Preis. }
+        einspeiseverguetungErledigt: { type: boolean, description: Ein Tipp ODER ein seit `seit` geänderter Preis. }
     OrtVerschiebenAnfrage:
       type: object
       additionalProperties: false

@@ -104,8 +104,7 @@ jobs:
           - name: market-data
             type: python
             path: services/market-data
-            # db = psycopg, damit test_netzentgelt_modul3_db.py gegen seinen Wegwerf-Postgres läuft.
-            pip_install: "-e '.[dev,db]'"
+            pip_install: "-e '.[dev]'"
           # ml = xgboost/numpy, damit die Shadow-Challenger-Tests (test_ml.py)
           # laufen statt zu skippen; der Ubuntu-Runner bringt libgomp mit.
           # db = psycopg, damit test_kundenbereich_db.py gegen seinen Wegwerf-

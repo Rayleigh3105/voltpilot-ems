@@ -6035,8 +6035,8 @@ export interface AnlageOrtUmzugErgebnis {
 /**
  * Der Merkzettel „Neues Haus? Bitte prüfen" nach einem Umzug (§7, E1 = B, Bericht 6.6 Punkt 7) —
  * je Anlage gespeichert, auf jedem Gerät sichtbar. `stromtarifErledigt`/`einspeiseverguetungErledigt`
- * werden GEMEINSAM wahr, sobald seit `seit` irgendeine neue Preisfassung geschrieben wurde — eine
- * feinere Unterscheidung führt der Server bewusst nicht. `solaranlageErledigt` kennt keine
+ * werden GEMEINSAM wahr, sobald sich seit `seit` Tarif, Preisblatt oder Vergütung geändert hat — der
+ * Server trennt die beiden bewusst nicht. `solaranlageErledigt` kennt keine
  * automatische Erkennung, nur einen Tipp (`api.umzugMerkzettelErledigen`).
  */
 export interface UmzugMerkzettel {

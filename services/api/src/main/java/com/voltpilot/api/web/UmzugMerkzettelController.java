@@ -74,10 +74,8 @@ public class UmzugMerkzettelController {
     }
 
     private UmzugMerkzettelDto effektiv(UUID siteId, Merkzettel m) {
-        // Stromtarif/Einspeisevergütung gelten GEMEINSAM als geändert, sobald seit dem Umzug
-        // irgendein Teil der Preisfassung neu geschrieben wurde (eine Fassung trägt alle drei
-        // Teile zusammen) - eine feinere Unterscheidung bräuchte einen Vergleich gegen die
-        // vorherige Fassung, den dieser einfache Merkzettel bewusst nicht führt.
+        // Stromtarif/Einspeisevergütung gelten GEMEINSAM als geändert, sobald sich seit dem Umzug
+        // Tarif, Preisblatt oder Vergütung geändert hat - der Merkzettel trennt die beiden bewusst nicht.
         boolean preiseGeaendert = preisfassungen.geaendertSeit(siteId, m.seit());
         return new UmzugMerkzettelDto(
                 m.seit(),

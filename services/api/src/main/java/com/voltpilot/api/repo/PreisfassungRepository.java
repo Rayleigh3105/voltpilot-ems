@@ -9,6 +9,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
@@ -94,14 +96,30 @@ public class PreisfassungRepository {
 
     /**
      * Umzug-Merkzettel (vp-standort-konzept §7, E1 = B): ob Tarif, Preisblatt oder
-     * Einspeisevergütung seit {@code seit} geändert wurden — jede Änderung zeichnet der Trigger
-     * als neue Fassung auf, egal über welchen der bestehenden Schreibwege sie kam.
+     * Einspeisevergütung seit {@code seit} geändert wurden. Eine neue Fassung allein genügt nicht - auch
+     * die Wahl des Netzentgelts nach Uhrzeit und ein neuer Netzbetreiber schreiben Fassungen. Gezählt wird,
+     * was von dem Preis abweicht, den die Anlage beim Umzug für denselben Tag hatte.
      */
     public boolean geaendertSeit(UUID siteId, Instant seit) {
+        java.sql.Timestamp stand = java.sql.Timestamp.from(seit);
         Boolean geaendert = jdbc.queryForObject(
-                "SELECT EXISTS(SELECT 1 FROM anlage_preisfassung WHERE site_id = ? AND created_at > ?)",
-                Boolean.class, siteId, java.sql.Timestamp.from(seit));
+                "SELECT EXISTS(SELECT 1 FROM anlage_preisfassung n LEFT JOIN LATERAL ("
+                        + "SELECT * FROM anlage_preisfassung a WHERE a.site_id = n.site_id AND a.created_at <= ?"
+                        + " AND (a.aufgehoben_am IS NULL OR a.aufgehoben_am > ?)"
+                        + " AND COALESCE(a.gueltig_ab, '-infinity') <= COALESCE(n.gueltig_ab, '-infinity')"
+                        + " ORDER BY COALESCE(a.gueltig_ab, '-infinity') DESC LIMIT 1) alt ON TRUE"
+                        + " WHERE n.site_id = ? AND n.created_at > ? AND ("
+                        + preisSpalten("n") + ") IS DISTINCT FROM (" + preisSpalten("alt") + "))",
+                Boolean.class, stand, stand, siteId, stand);
         return Boolean.TRUE.equals(geaendert);
+    }
+
+    private static String preisSpalten(String alias) {
+        return Stream.of("tarif_art", "tarif_param_ct_kwh", "preisblatt", "netzentgelt_arbeitspreis_ct",
+                        "stromsteuer_ct", "konzessionsabgabe_ct", "umlagen_ct", "vertriebsaufschlag_ct", "ust_pct",
+                        "komponenten_stand", "einspeiseverguetung_ct_kwh", "inbetriebnahme_ab_solarspitzengesetz")
+                .map(spalte -> alias + "." + spalte)
+                .collect(Collectors.joining(", "));
     }
 
     /**
