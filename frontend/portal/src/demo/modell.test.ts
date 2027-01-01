@@ -74,4 +74,14 @@ describe('Womit der Ladepark der Demo lädt', () => {
     expect(lage(werk).ladenKw).toBe(werk.wallboxKw);
     expect(lage(werk).gridKw).toBeLessThanOrEqual(werk.zielKw!);
   });
+
+  it.each(['pause', 'ueberschuss'] as const)('speist an einem Sommerabend nicht aus dem Speicher ins Netz (%s)', (wahl) => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2027-07-05T18:30:00+02:00'));
+    expect(lage(werk).battKw).toBeLessThan(0);
+    if (wahl === 'pause') ladeWahl.set(werk.id, wahl);
+    else ladeArt.set(werk.id, { quelle: wahl, herkunft: 'policy', ueberschussModus: 'pausieren' });
+    expect(lage(werk).ladenKw).toBe(0);
+    expect(lage(werk).gridKw).toBeGreaterThanOrEqual(0);
+  });
 });

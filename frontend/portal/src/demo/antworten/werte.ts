@@ -5,7 +5,7 @@ import type {
 } from '../../api';
 import { get } from '../netz';
 import {
-  AUFSCHLAG_CT, AUFSCHLAG_EUR, LEER, los, VIERTEL, VERGUETUNG_EUR, addiere, bisJetzt, hatGeld, jetztIndex, lage, preis, sonne, tagesSumme,
+  AUFSCHLAG_CT, SPITZEN_RESERVE_PCT, AUFSCHLAG_EUR, LEER, los, VIERTEL, VERGUETUNG_EUR, addiere, bisJetzt, hatGeld, jetztIndex, lage, preis, sonne, tagesSumme,
   tagesgang, viertelStart, wetter, erzeugungKw, erzeugungKwh, verbrauchGemessen, type Anlage, type Summe, type Wert,
 } from '../modell';
 import type { Welt } from '../welten';
@@ -121,12 +121,14 @@ function plan(a: Anlage, tag: string): SchedulePlan | undefined {
       const ohne = w.gridKw - w.battKw;
       const kosten = (netzKw: number) => (Math.max(0, netzKw) * bezugCt / 100 - Math.max(0, -netzKw) * VERGUETUNG_EUR) / 4;
       const vorbei = tag < heute() || (tag === heute() && i <= bis);
+      // Abends an der Reserve ruht der Speicher, weil er den Rest für die Lastspitze zurückhält.
+      const reserve = a.zielKw != null && i >= 17 * 4 && i < 22 * 4 && Math.abs(w.battKw) <= 0.05 && (w.socPct ?? 100) <= SPITZEN_RESERVE_PCT;
       return {
         start: viertelStart(tag, i), batteryKw: w.battKw, gridKw: w.gridKw, socPct: w.socPct, priceEurMwh: w.preisEurMwh,
         costEur: cent(kosten(w.gridKw)), baselineCostEur: cent(kosten(ohne)), curtailKw: 0, pvKw: w.pvKw, loadKw: w.loadKw,
         measuredLoadKw: vorbei ? w.loadKw : null, measuredPvKw: vorbei ? w.pvKw : null,
-        slotRole: w.battKw > 0.05 ? (w.gridKw > 0.05 ? 'guenstig_laden' : 'pv_speichern') : w.battKw < -0.05 ? (a.zielKw && ohne > a.zielKw * 0.9 ? 'spitze_kappen' : 'eigenverbrauch') : 'warten',
-        slotFlags: [], storedValueCtKwh: 14.2, gridValueCtKwh: bezugCt, peakPressureEurKw: null,
+        slotRole: w.battKw > 0.05 ? (w.gridKw > 0.05 ? 'guenstig_laden' : 'pv_speichern') : w.battKw < -0.05 ? (a.zielKw && ohne > a.zielKw * 0.9 ? 'spitze_kappen' : 'eigenverbrauch') : reserve ? 'reserve_halten' : 'warten',
+        slotFlags: reserve ? ['reserve_peak'] : [], storedValueCtKwh: 14.2, gridValueCtKwh: bezugCt, peakPressureEurKw: null,
         importPriceCtKwh: bezugCt, exportValueCtKwh: VERGUETUNG_EUR * 100, importPriceSource: 'boerse',
       };
     }),

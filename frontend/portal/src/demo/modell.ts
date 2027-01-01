@@ -207,7 +207,8 @@ export function lage(a: Anlage): Wert {
   const mehr = ladenKw - w.ladenKw;
   // Wie die Box kappt der Speicher, was durch das Laden über den gehaltenen Wert ginge.
   const ueber = a.zielKw != null && (w.socPct ?? 0) > 10 ? Math.max(0, w.gridKw + mehr - a.zielKw * 0.9) : 0;
-  const battKw = Math.max(w.battKw - ueber, -a.akkuKw);
+  // Lädt weniger, gibt ein entladender Speicher um ebenso viel weniger ab, sonst speiste er ins Netz.
+  const battKw = mehr < 0 && w.battKw < 0 ? Math.min(0, w.battKw - mehr) : Math.max(w.battKw - ueber, -a.akkuKw);
   return { ...w, ladenKw, loadKw: runde(w.loadKw + mehr), battKw: runde(battKw), gridKw: runde(w.gridKw + mehr + battKw - w.battKw) };
 }
 /** Was die gewählte Steuerart jetzt zieht, nach dem Satz, mit dem das Portal sie beschreibt; `null` = wie im Tagesgang. */

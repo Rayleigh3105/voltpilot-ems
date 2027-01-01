@@ -26,3 +26,14 @@ describe('Vermiedene Lastspitze der Demo', () => {
     expect(await vermieden('2027-07-31')).toBeGreaterThanOrEqual(januar);
   });
 });
+
+// Absicht (ebenso): wo der Speicher abends an seiner Reserve ruht, nennt der Fahrplan die Lastspitze als Grund.
+describe('Fahrplan der Demo an der Reserve', () => {
+  it('hält dann Reserve für die Lastspitze', async () => {
+    vi.setSystemTime(new Date('2027-01-04T20:00:00+01:00'));
+    const plan = await (await fetch('/api/v1/sites/demo-kupferlohe/schedule?date=2027-01-04')).json();
+    const abends = plan.slots.slice(17 * 4, 22 * 4).filter((s: { socPct: number; batteryKw: number }) => s.socPct <= 30 && s.batteryKw === 0);
+    expect(abends.length).toBeGreaterThan(0);
+    for (const s of abends) expect([s.slotRole, s.slotFlags]).toEqual(['reserve_halten', ['reserve_peak']]);
+  });
+});
