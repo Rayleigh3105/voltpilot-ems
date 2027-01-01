@@ -231,6 +231,13 @@ public class DeviceController {
         rechte.pruefen("geraet.einrichten", RechtZiel.ANLAGE, request.siteId(),
                 () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Site not found"));
         String externalRef = canonicalExternalRef(request.externalRef());
+        // Topic-safety gate (defense in depth, same rule as the enrollment
+        // path): the ref is interpolated into the retained MQTT provisioning
+        // topic, so '/', '+', '#' and over-long refs must never get that far -
+        // reject them here instead of storing a device the broker cannot serve.
+        if (!ProvisioningTopics.isValidRef(externalRef)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Ungültige Geräte-ID.");
+        }
         // Idempotent within the tenant: re-entering a device the account already
         // connected (wizard restart, double submit) returns that device instead
         // of a conflict. RLS scopes the lookup, so a hit is always the caller's own.
@@ -270,17 +277,11 @@ public class DeviceController {
 
     private ResponseEntity<DeviceDto> neuVerbinden(DeviceClaimRequest request,
             org.springframework.security.core.Authentication auth, UUID tenantId, String externalRef) {
-        // Topic-safety gate (defense in depth, same rule as the enrollment
-        // path): the ref is interpolated into the retained MQTT provisioning
-        // topic, so '/', '+', '#' and over-long refs must never get that far -
-        // reject them here instead of storing a device the broker cannot serve.
-        if (!ProvisioningTopics.isValidRef(externalRef)) {
-            throw new KennungAbgelehnt(HttpStatus.BAD_REQUEST, "Ungültige Geräte-ID.");
-        }
-        // Two ID formats are typo-gated so a mistyped ID fails fast (422)
-        // instead of silently creating a ghost device that would "wait for first
-        // data" forever:
-        //   - Sticker IDs (VP-...) must exist in the manufacturing registry.
+        // Two ID formats are typo-gated so a mistyped ID fails fast instead of
+        // silently creating a ghost device that would "wait for first data"
+        // forever:
+        //   - Sticker IDs (VP-...) must exist in the manufacturing registry
+        //     (checked below, answered like another account's box).
         //   - Self-generated edge refs (edge-...) must carry a valid check
         //     character (the format the shipping Edge-App shows on its :8484 web
         //     app). A single-character typo breaks the checksum (see EdgeRef).

@@ -34,8 +34,8 @@ public class ClaimVersuchsGrenze {
     static final String ZU_VIELE = "Zu viele Versuche. Bitte warten Sie eine Stunde oder wenden "
             + "Sie sich an unseren Support.";
 
-    private final Fenster konten;
-    private final Fenster adressen;
+    private final SlidingWindowRateLimiter konten;
+    private final SlidingWindowRateLimiter adressen;
     private final MeterRegistry metriken;
 
     public ClaimVersuchsGrenze(
@@ -45,8 +45,8 @@ public class ClaimVersuchsGrenze {
             @Value("${voltpilot.claim.rate-limit.window:PT1H}") Duration fenster,
             @Value("${voltpilot.claim.rate-limit.trusted-proxies:0}") int trustedProxies,
             MeterRegistry metriken) {
-        this.konten = new Fenster(enabled, jeKonto, fenster, trustedProxies);
-        this.adressen = new Fenster(enabled, jeAdresse, fenster, trustedProxies);
+        this.konten = new ClaimKontoFenster(enabled, jeKonto, fenster, trustedProxies);
+        this.adressen = new ClaimAdressFenster(enabled, jeAdresse, fenster, trustedProxies);
         this.metriken = metriken;
         // Von Anfang an auf 0, sonst sieht ein increase() den ersten Anstieg nicht.
         fehlversuche();
@@ -92,7 +92,8 @@ public class ClaimVersuchsGrenze {
         /** Die Kennung wurde abgelehnt: der Platz bleibt belegt. */
         void fehlgeschlagen() {
             fehlversuche().increment();
-            // Genau eine Zeile je Serie, beim Ausschöpfen: die abgewiesenen danach zählt nur die Metrik.
+            // Eine Zeile bei jedem Ausschöpfen (auch erneut, wenn ein frei gewordener Platz verbraucht ist):
+            // die abgewiesenen Anfragen zählt nur die Metrik, sie fluten das Log nicht.
             if (konten.ausgeschoepft(konto.toString())) {
                 log.warn("Claim failure series: account {} used up its attempts (client {})", konto, adresse);
             }
@@ -108,8 +109,15 @@ public class ClaimVersuchsGrenze {
         }
     }
 
-    private static final class Fenster extends SlidingWindowRateLimiter {
-        private Fenster(boolean enabled, int max, Duration fenster, int trustedProxies) {
+    // Zwei Klassen, weil die Startzeile des Limiters den Klassennamen nennt.
+    private static final class ClaimKontoFenster extends SlidingWindowRateLimiter {
+        private ClaimKontoFenster(boolean enabled, int max, Duration fenster, int trustedProxies) {
+            super(enabled, max, Integer.MAX_VALUE, fenster, trustedProxies, Clock.systemUTC());
+        }
+    }
+
+    private static final class ClaimAdressFenster extends SlidingWindowRateLimiter {
+        private ClaimAdressFenster(boolean enabled, int max, Duration fenster, int trustedProxies) {
             super(enabled, max, Integer.MAX_VALUE, fenster, trustedProxies, Clock.systemUTC());
         }
     }

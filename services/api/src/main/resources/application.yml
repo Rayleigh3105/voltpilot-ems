@@ -252,7 +252,8 @@ voltpilot:
     # of own proxy hops in front of the api (each APPENDS to X-Forwarded-For,
     # so only the rightmost entries are trustworthy): 0 = ignore the header and
     # use the socket address (directly-reachable dev api); production
-    # (external proxy -> frontend nginx -> api) sets 2.
+    # (Cloudflare -> Nginx Proxy Manager -> ingress-nginx -> frontend nginx ->
+    # api) needs 4, docker-compose.prod.yml sets 2.
     rate-limit:
       enabled: ${VOLTPILOT_REGISTRATION_RATE_LIMIT_ENABLED:true}
       per-client-max: ${VOLTPILOT_REGISTRATION_RATE_LIMIT_PER_CLIENT_MAX:10}
@@ -997,6 +998,17 @@ voltpilot:
   # composes turn it on next to the other listeners.
   ota:
     mqtt-listener-enabled: ${VOLTPILOT_OTA_MQTT_LISTENER_ENABLED:false}
+  # Failed box claims (POST /api/v1/devices/claim) per account and per client
+  # address. Only refused IDs count. trusted-proxies follows the enrollment
+  # setting by default: it describes the same proxy chain, and a wrong 0 behind
+  # a proxy would put every customer into one address bucket.
+  claim:
+    rate-limit:
+      enabled: ${VOLTPILOT_CLAIM_RATE_LIMIT_ENABLED:true}
+      per-account-max: ${VOLTPILOT_CLAIM_RATE_LIMIT_PER_ACCOUNT_MAX:10}
+      per-client-max: ${VOLTPILOT_CLAIM_RATE_LIMIT_PER_CLIENT_MAX:30}
+      window: ${VOLTPILOT_CLAIM_RATE_LIMIT_WINDOW:PT1H}
+      trusted-proxies: ${VOLTPILOT_CLAIM_RATE_LIMIT_TRUSTED_PROXIES:${VOLTPILOT_ENROLLMENT_RATE_LIMIT_TRUSTED_PROXIES:0}}
   # First-boot device enrollment over HTTPS: a fresh edge device uploads a CSR
   # for its reference and polls for its mTLS certificate; once the ref is
   # claimed, the api signs the CSR with the device CA (ca-dir = the working dir
@@ -1009,17 +1021,6 @@ voltpilot:
   # with its certificate. The rate limiter guards the unauthenticated
   # endpoints; defaults accommodate legitimate certificate polling (the
   # documented 30-60 s poll interval).
-  # Failed box claims (POST /api/v1/devices/claim) per account and per client
-  # address. Only refused IDs count. trusted-proxies follows the enrollment
-  # setting by default: it describes the same proxy chain, and a wrong 0 behind
-  # a proxy would put every customer into one address bucket.
-  claim:
-    rate-limit:
-      enabled: ${VOLTPILOT_CLAIM_RATE_LIMIT_ENABLED:true}
-      per-account-max: ${VOLTPILOT_CLAIM_RATE_LIMIT_PER_ACCOUNT_MAX:10}
-      per-client-max: ${VOLTPILOT_CLAIM_RATE_LIMIT_PER_CLIENT_MAX:30}
-      window: ${VOLTPILOT_CLAIM_RATE_LIMIT_WINDOW:PT1H}
-      trusted-proxies: ${VOLTPILOT_CLAIM_RATE_LIMIT_TRUSTED_PROXIES:${VOLTPILOT_ENROLLMENT_RATE_LIMIT_TRUSTED_PROXIES:0}}
   enrollment:
     enabled: ${VOLTPILOT_ENROLLMENT_ENABLED:false}
     ca-dir: ${VP_ENROLLMENT_CA_DIR:}

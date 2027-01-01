@@ -2559,7 +2559,7 @@ paths:
         `externalRef` is globally unique, so a device claimed by ANOTHER tenant -
         which RLS hides - yields 409 `kennung_nicht_verbindbar`, the same answer
         as an unknown sticker ID, so the route does not tell the two apart.
-        Refused IDs (400, 422 and that 409) are limited per tenant (10 per hour)
+        Refused IDs (422 and that 409) are limited per tenant (10 per hour)
         and per client address (30 per hour); a spent budget answers 429 for any
         box the tenant does not already own. The target site must belong to the caller's
         tenant, else 404. With `Idempotency-Key` (Anlage-Flow a1, Paket 2) a

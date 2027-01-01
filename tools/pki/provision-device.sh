@@ -69,7 +69,7 @@ resp="$(curl -fsS -X POST "${api_base}/api/v1/devices/claim" \
   -H "Authorization: Bearer ${token}" \
   -H "Content-Type: application/json" \
   -d "$(python3 -c 'import json,sys; print(json.dumps({"siteId":sys.argv[1],"externalRef":sys.argv[2],"kind":sys.argv[3]}))' "$site" "$external_ref" "$kind")")" \
-  || die "claim failed (already claimed -> 409, site not in tenant -> 404)"
+  || die "claim failed (unknown sticker ID or claimed elsewhere -> 409, site not in tenant -> 404, too many refused IDs -> 429)"
 
 device_id="$(printf '%s' "$resp" | python3 -c 'import sys,json; print(json.load(sys.stdin)["id"])')"
 [[ -n "$device_id" ]] || die "claim response had no device id: $resp"

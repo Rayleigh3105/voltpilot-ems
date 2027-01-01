@@ -34,12 +34,14 @@ const HAUS = {
   breitengrad: 49.1159, laengengrad: 10.7155, genau: 'haus',
 };
 
+const LIMIT = 'Zu viele Versuche. Bitte warten Sie eine Stunde oder wenden Sie sich an unseren Support.';
+
 interface Cloud {
   sites: unknown[];
   devices: Record<string, unknown>[];
   standorte: unknown[];
-  /** Was das Verbinden antwortet: 201 oder 409 (Kennung nicht verbindbar). */
-  claim: 201 | 409;
+  /** Was das Verbinden antwortet: 201, 409 (Kennung nicht verbindbar) oder 429 (zu viele Versuche). */
+  claim: 201 | 409 | 429;
   claims: string[];
 }
 
@@ -93,7 +95,7 @@ async function verdrahte(page: Page, cloud: Cloud) {
   await page.route('**/api/v1/devices/claim', (r) => {
     const body = r.request().postDataJSON() as { externalRef: string };
     cloud.claims.push(body.externalRef);
-    if (cloud.claim === 409) return json(r, { message: 'taken' }, 409);
+    if (cloud.claim !== 201) return json(r, { message: 'refused' }, cloud.claim);
     cloud.devices = [box(null)];
     return json(r, box(null), 201);
   });
@@ -249,6 +251,33 @@ for (const breite of BREITEN) {
     await expect(blatt.getByRole('heading', { name: 'Diese Kennung können wir nicht verbinden' })).toBeVisible();
     await expect(blatt.getByText('Woran es liegt, zeigen wir aus Datenschutzgründen nicht.')).toBeVisible();
     await ohneQuerlauf(page, breite, 'qr-9-anderes-konto');
+  });
+
+  test(`Zu viele Versuche · ${breite} px: der Assistent nennt Wartezeit und Support`, async ({ page }) => {
+    const cloud: Cloud = { sites: [], devices: [], standorte: [], claim: 429, claims: [] };
+    await verdrahte(page, cloud);
+    await page.addInitScript((ref) => sessionStorage.setItem('vp.koppel.ref', ref), REF);
+    await page.setViewportSize({ width: breite, height: hoehe });
+    await page.goto('/e2e/boot-flow.html');
+    await page.getByLabel('Adresse').fill('Hauptstr 12 gun', { timeout: 20_000 });
+    await page.getByRole('option', { name: HAUS.text }).click();
+    await page.getByRole('button', { name: 'Weiter', exact: true }).click();
+    await page.getByRole('button', { name: 'Box verbinden', exact: true }).click();
+    await expect(page.getByText(LIMIT)).toBeVisible();
+    await ohneQuerlauf(page, breite, 'qr-12-assistent-limit');
+  });
+
+  test(`Zu viele Versuche · ${breite} px: das Blatt „Box hinzufügen“ nennt Wartezeit und Support`, async ({ page }) => {
+    const cloud: Cloud = { sites: [ANLAGE], devices: [], standorte: [STANDORT], claim: 429, claims: [] };
+    await verdrahte(page, cloud);
+    await page.addInitScript((ref) => sessionStorage.setItem('vp.koppel.ref', ref), REF);
+    await page.setViewportSize({ width: breite, height: hoehe });
+    await page.goto('/e2e/boot-flow.html');
+    const blatt = page.getByRole('dialog');
+    await blatt.getByRole('button', { name: 'VoltPilot-Box hinzufügen' }).click();
+    await expect(blatt.getByText(LIMIT)).toBeVisible({ timeout: 20_000 });
+    await blatt.getByText(LIMIT).scrollIntoViewIfNeeded();
+    await ohneQuerlauf(page, breite, 'qr-11-blatt-limit');
   });
 
   test(`Box gehört schon zu Ihnen · ${breite} px: eigene Seite, kein zweites Verbinden (F-2)`, async ({ page }) => {

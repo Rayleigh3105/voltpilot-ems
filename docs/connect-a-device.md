@@ -23,7 +23,7 @@ sequenceDiagram
 3. Warten, bis Zertifikat und Cloud-Verbindung bestätigt sind.
 4. Komponenten zuordnen und frische Messwerte prüfen. Erst anschließend gegebenenfalls physische Steuerung freigeben.
 
-`VP-`-Sticker müssen in der Plattform-Registry existieren. Selbst erzeugte `edge-`-IDs haben sechs Nutzzeichen plus Prüfzeichen. Erneuter Claim im eigenen Mandanten liefert dasselbe Gerät; fremder Besitz ergibt 409, unbekannter Sticker/falsche Prüfziffer 422.
+`VP-`-Sticker müssen in der Plattform-Registry existieren. Selbst erzeugte `edge-`-IDs haben sechs Nutzzeichen plus Prüfzeichen. Erneuter Claim im eigenen Mandanten liefert dasselbe Gerät; fremder Besitz und unbekannter Sticker ergeben dieselbe Antwort 409, eine falsche Prüfziffer 422. Nach zu vielen abgelehnten Kennungen antwortet die Route eine Zeit lang mit 429.
 
 ## Technischer Vertrag
 

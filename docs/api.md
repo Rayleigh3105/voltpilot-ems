@@ -42,10 +42,12 @@ Das Portal kann nach Registrierung direkt einloggen. Im Browser-Tab hält `sessi
 | Fall beim Claim | Verhalten |
 |---|---|
 | Referenz bereits im eigenen Mandanten | Vorhandenes Gerät am bisherigen Standort zurückgeben |
-| Referenz in fremdem Mandanten | Globaler Unique-Konflikt: 409 |
+| Referenz in fremdem Mandanten | 409 `kennung_nicht_verbindbar` |
 | `VP-`-Sticker | Großschreibung, Eintrag in der Geräte-Registry erforderlich |
 | Generierte `edge-`-Referenz | Kleinschreibung, sechs Nutzzeichen plus Prüfzeichen |
-| Unbekannter Sticker / falsche Prüfziffer | 422 |
+| Unbekannter Sticker | 409 `kennung_nicht_verbindbar`, dieselbe Antwort wie für eine fremde Box |
+| Falsche Prüfziffer | 422 |
+| Zu viele abgelehnte Kennungen (10 je Mandant, 30 je Client-Adresse und Stunde) | 429 |
 
 Die Prüfziffer gilt für Referenzen im generierten Format; freie Integrationsreferenzen bleiben kompatibel. Go-Generator und Java-Validator nutzen dieselben Vektoren. Das Portal normalisiert dieselben Präfixe. Enrollment ohne passenden Claim ist in der Plattformverwaltung sichtbar. Ablauf: [Geräte verbinden](connect-a-device.md).
 

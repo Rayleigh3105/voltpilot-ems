@@ -29,8 +29,10 @@ import org.slf4j.LoggerFactory;
  * let an attacker rotate buckets or exhaust a victim's budget with a spoofed
  * header. With {@code trusted-proxies: 0} (the default, right for a
  * directly-reachable dev api) the header is ignored entirely and the socket
- * address is used; production (client -> external proxy -> frontend nginx ->
- * api) sets 2.
+ * address is used; production (Cloudflare -> Nginx Proxy Manager ->
+ * ingress-nginx -> frontend nginx -> api) needs 4, docker-compose.prod.yml
+ * sets 2. A too small number puts clients into a shared bucket, a too large
+ * one lets a client choose its own.
  *
  * <p>Refused attempts consume no budget: the client's allowance recovers as its
  * oldest accepted attempts age out of the window. State is in-memory and

@@ -545,7 +545,7 @@ class PortalApiTest {
         // The ref is interpolated into the retained MQTT provisioning topic, so
         // MQTT metacharacters ('/', '+', '#') and over-long refs must be
         // refused up front (audit S5) - same rule as the enrollment path.
-        for (String evil : List.of("ems/spoof", "a/+/b", "ref#", "x".repeat(70))) {
+        for (String evil : List.of("ems/spoof", "a/+/b", "ref#", "x".repeat(70), "VP-NUL\u0000X")) {
             ResponseEntity<String> rejected = rest.exchange(
                     url("/api/v1/devices/claim"), HttpMethod.POST,
                     new HttpEntity<>(Map.of("siteId", BERLIN_SITE, "externalRef", evil),

@@ -308,7 +308,7 @@ Eine Box hat genau eine Heimat-Anlage (E7, unverändert: sie ist die Topic-Adres
 Die Kennung steht unten auf der Box, groß gedruckt wie „EDGE-K7M2XQ3“ („EDGE-“ und sieben Zeichen); der QR-Code darüber führt ins Portal. Das Portal zeigt sie überall so, wo der Kunde sie mit dem Aufdruck vergleicht, und sendet die kanonische Form („edge-k7m2xq3“).
 Ohne Sitzung steht die Empfangsseite „Ihre VoltPilot-Box ist da“: nur, was im Code steht, keine Serverabfrage, nie ob die Box existiert, wem sie gehört oder ob sie online ist. Ein falsches Prüfzeichen heißt „Dieser Code ist nicht vollständig lesbar“.
 Die Handlung heißt „Box verbinden“ (im Aufbau „VoltPilot-Box hinzufügen“), nie „koppeln“ oder „claim“. Danach sagt das Portal „wartet auf das erste Lebenszeichen“ mit Prüfliste und erst mit echtem Lebenszeichen „Ihre Box ist online“; „meldet sich“ steht nie für eine stumme Box.
-Gehört die Box einem anderen Konto, nennt das Portal dieses Konto nicht („Diese Box ist schon mit einem anderen Konto verbunden“); gehört sie schon zum eigenen, sagt es „Diese Box gehört schon zu Ihnen“.
+Ist die Kennung unbekannt oder gehört die Box einem anderen Konto, sagt das Portal nicht, was davon gilt, und nennt kein fremdes Konto („Diese Kennung können wir nicht verbinden“); gehört sie schon zum eigenen, sagt es „Diese Box gehört schon zu Ihnen“.
 Wortlaut: PORTAL/koppelTexte.ts; Weiche: PORTAL/koppelLink.ts.
 
 ## Datenquelle
