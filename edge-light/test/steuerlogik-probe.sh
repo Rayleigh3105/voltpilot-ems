@@ -119,22 +119,7 @@ pass "vp-edge-light laeuft"
   --telemetry-interval 2s >"$WORK/sim-wp.log" 2>&1 &
 PIDS+=($!)
 
-# Den Herzschlag der Box mitlesen: jede Nachricht auf .../status, die letzte gewinnt.
-python3 - "$BUS_PORT" "$T_BASE/status" "$WORK/herzschlag.json" >"$WORK/hoerer.log" 2>&1 <<'PY' &
-import os, sys
-import paho.mqtt.client as mqtt
-port, topic, ziel = int(sys.argv[1]), sys.argv[2], sys.argv[3]
-def on_message(_c, _u, msg):
-    tmp = ziel + ".tmp"
-    with open(tmp, "wb") as f:
-        f.write(msg.payload)
-    os.replace(tmp, ziel)
-c = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id="steuerlogik-probe-hoerer")
-c.on_connect = lambda cl, *_: cl.subscribe(topic, 1)
-c.on_message = on_message
-c.connect("127.0.0.1", port)
-c.loop_forever()
-PY
+python3 "$REPO_ROOT/edge-app/test/herzschlag_stand.py" "$BUS_PORT" "$T_BASE" "$WORK/herzschlag.json" >"$WORK/hoerer.log" 2>&1 &
 PIDS+=($!)
 
 pub() { "$WORK/vp-mqtt-pub" -broker "$BUS" "$@" >/dev/null || fail "Veroeffentlichen fehlgeschlagen: $*"; }

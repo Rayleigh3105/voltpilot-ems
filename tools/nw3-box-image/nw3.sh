@@ -113,8 +113,15 @@ mitschnitt_start() {
 
 mitschnitt() { docker exec "$BROKER" cat /tmp/mitschnitt.txt; }
 
-# Letzte Nachricht eines Themas aus dem Mitschnitt, als JSON auf stdout.
+# Letzte Nachricht eines Themas aus dem Mitschnitt, als JSON auf stdout. Beim
+# Herzschlag der Stand, den alle bisherigen ergeben: einem Teil-Schlag fehlen die
+# unveraenderten Bloecke, und `source != 'plan'` waere ohne `entities` immer wahr.
 letzte() { # <leaf>
+  if [ "$1" = status ]; then
+    mitschnitt | awk -v t="$BASIS/status" '$1==t {sub(/^[^ ]+ /,""); print}' \
+      | python3 "$REPO/edge-app/test/herzschlag_stand.py"
+    return
+  fi
   mitschnitt | awk -v t="$BASIS/$1" '$1==t {sub(/^[^ ]+ /,""); l=$0} END{print l}'
 }
 

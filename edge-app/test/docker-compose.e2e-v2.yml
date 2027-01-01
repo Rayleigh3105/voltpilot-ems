@@ -23,3 +23,13 @@ services:
 
   edge-sim:
     pull_policy: never
+
+  # The portal's ear: one subscription for the whole run, read through
+  # `docker compose logs` by next_status in test/e2e-v2-compose.sh.
+  status-portal:
+    image: eclipse-mosquitto:2
+    depends_on:
+      - cloud-broker
+    # mosquitto_sub exits when the broker does not accept its first connect yet.
+    restart: on-failure
+    command: ["mosquitto_sub", "-h", "cloud-broker", "-p", "1883", "-q", "1", "-t", "ems/+/+/+/status"]

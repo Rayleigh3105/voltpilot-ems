@@ -74,6 +74,7 @@ Ein Empfänger, der einen fehlenden Block bisher als „nicht gemeldet" las (und
 Geprüft und geändert sind: `supports` (`DataSourceStatusListener`: sonst „keine Fähigkeit gemeldet"), `update` (`UpdateStatusListener`: sonst würde der gespeicherte Update-Stand mit NULL überschrieben), `sources` (`SourceStatusListener`: Messwerte aus `source_readings`).
 `EntityStatusListener` frischt in einem `teil`-Schlag ohne `entities` nur den Empfang der Übergabe (`data_source_box_receipt.received_at`) auf und lässt die Revision stehen: die Quellenübergabe misst ihre Frist von 300 s an diesem Empfang.
 `FlowNodeStatusListener` kehrt bei einem fehlenden Block ohne Wirkung zurück und braucht keine Änderung.
+Prüfstände und Proben sind ebenfalls Empfänger: sie lesen den Herzschlag über `edge-app/test/herzschlag_stand.py`, das einen fehlenden Block aus dem letzten Stand übernimmt, und hören durchgehend mit, weil ein geänderter Block nur in einem einzigen Schlag steht.
 `device_status_seen_at` (Herzschlag-Ankunft, `StoerungsWaechter`, `LueckenRegeln`, `Herzschlagbild`) hängt am Eintreffen des Schlags, nicht an einem Block, und bleibt gleich.
 
 Ein Zeitstempel, den ein Block trug (`reported_at`, `since`, `seen_at`), kann dadurch bis zu 15 Minuten alt sein; kein Leser darf eine Frist an die Ankunftszeit eines Blocks aus §2 hängen, es sei denn, der Empfänger frischt sie wie oben auf. `last_telemetry_at` bleibt auf etwa eine Minute genau (§3).

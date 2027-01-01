@@ -187,30 +187,7 @@ start_box() { # <art>
   PIDS+=($!)
   BOX_PID=$!
   waitfor 40 "$bin antwortet" curl -sf "$BOX/health" -o /dev/null
-  python3 - "$BUS_PORT" "$T_BASE/status" "$WORK/herzschlag.json" >"$WORK/hoerer.log" 2>&1 <<'PY' &
-import json, os, sys
-import paho.mqtt.client as mqtt
-port, topic, ziel = int(sys.argv[1]), sys.argv[2], sys.argv[3]
-# Der Herzschlag sendet diese Bloecke nur bei Aenderung (statusDeltaBloecke, status_delta.go): ihr Stand ist der zuletzt
-# gesendete. Jeder andere Block (logik, koppel ...) gilt nur, wenn der Schlag ihn traegt.
-DELTA = ("entities", "sources", "supports", "update", "flows", "flow_node_status")
-stand = {}
-def on_message(_c, _u, msg):
-    neu = json.loads(msg.payload)
-    stand.update(neu)
-    for k in list(stand):
-        if k not in DELTA and k not in neu:
-            del stand[k]
-    tmp = ziel + ".tmp"
-    with open(tmp, "w") as f:
-        json.dump(stand, f)
-    os.replace(tmp, ziel)
-c = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id="regel-kern-hoerer")
-c.on_connect = lambda cl, *_: cl.subscribe(topic, 1)
-c.on_message = on_message
-c.connect("127.0.0.1", port)
-c.loop_forever()
-PY
+  python3 "$REPO_ROOT/edge-app/test/herzschlag_stand.py" "$BUS_PORT" "$T_BASE" "$WORK/herzschlag.json" >"$WORK/hoerer.log" 2>&1 &
   PIDS+=($!)
   HOERER_PID=$!
   # Die Messwerte der Anlage, laufend: das Netz aus $WORK/netz (negativ = Einspeisung).
@@ -301,7 +278,6 @@ PY
   satz "$WORK/satz-mit.json" "$WORK/nodered.json" "$WORK/mit.json"
   pub -topic "$T_BASE/v2/flows" -retain -file "$WORK/satz-mit.json"
   waitfor 75 "beide aktiv quittiert" hs "a.get('$H_NR',{}).get('state')=='active' and a.get('$H_MIT',{}).get('state')=='active'"
-  pub -topic "$T_BASE/v2/status-anforderung" -payload '{}'
   waitfor 30 "die Box meldet steuerlogik_regeln" hs "'steuerlogik_regeln' in h.get('supports', [])"
   waitfor 30 "Regel-Tab in Node-RED" test "$(tab)" = True
   waitfor 30 "Uebersetzung laeuft mit" hs "l is not None and l['zustand']=='mitlaufend'"
@@ -360,7 +336,6 @@ light_box() { # <light|industrie>: dasselbe Programm, zwei Geraetelinien
   satz "$WORK/satz-light.json" "$WORK/nodered.json" "$WORK/scharf.json"
   pub -topic "$T_BASE/v2/flows" -retain -file "$WORK/satz-light.json"
   waitfor 75 "Uebersetzung aktiv, Node-RED-Artefakt abgelehnt" hs "a.get('$H_SCHARF',{}).get('state')=='active' and a.get('$H_NR',{}).get('state') not in (None, 'active')"
-  pub -topic "$T_BASE/v2/status-anforderung" -payload '{}'
   waitfor 30 "die Box meldet steuerlogik_regeln" hs "'steuerlogik_regeln' in h.get('supports', [])"
   pass "die Box lehnt den alten Weg ab wie bisher und fuehrt die Uebersetzung aus"
 

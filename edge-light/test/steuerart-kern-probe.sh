@@ -229,18 +229,14 @@ start_box() { # <art>
   # Herzschlag mitlesen und die Messwerte der Anlage senden: das Netz sieht den Heizstab (Elemente je 2 kW),
   # Sonne und Haus aus $WORK/sonne und $WORK/haus.
   echo 0 >"$WORK/sonne"; echo 0.6 >"$WORK/haus"
-  python3 - "$BUS_PORT" "$T_BASE/status" "$WORK/herzschlag.json" "$SH_STAB" "$WORK" >"$WORK/anlage.log" 2>&1 <<'PY' &
+  python3 "$REPO_ROOT/edge-app/test/herzschlag_stand.py" "$BUS_PORT" "$T_BASE" "$WORK/herzschlag.json" >"$WORK/hoerer.log" 2>&1 &
+  PIDS+=($!)
+  HOERER_PID=$!
+  python3 - "$BUS_PORT" "$SH_STAB" "$WORK" >"$WORK/anlage.log" 2>&1 <<'PY' &
 import json, os, sys, threading, time, urllib.request, datetime
 import paho.mqtt.client as mqtt
-port, topic, ziel, stab, work = int(sys.argv[1]), sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5]
-def on_message(_c, _u, msg):
-    tmp = ziel + ".tmp"
-    with open(tmp, "wb") as f:
-        f.write(msg.payload)
-    os.replace(tmp, ziel)
+port, stab, work = int(sys.argv[1]), sys.argv[2], sys.argv[3]
 c = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id="steuerart-kern-anlage")
-c.on_connect = lambda cl, *_: cl.subscribe(topic, 1)
-c.on_message = on_message
 c.connect("127.0.0.1", port)
 c.loop_start()
 while True:
@@ -260,8 +256,8 @@ PY
   ANLAGE_PID=$!
 }
 stop_box() {
-  kill "$BOX_PID" "$ANLAGE_PID" 2>/dev/null || true
-  wait "$BOX_PID" "$ANLAGE_PID" 2>/dev/null || true
+  kill "$BOX_PID" "$HOERER_PID" "$ANLAGE_PID" 2>/dev/null || true
+  wait "$BOX_PID" "$HOERER_PID" "$ANLAGE_PID" 2>/dev/null || true
 }
 pub() { "$WORK/vp-mqtt-pub" -broker "$BUS" "$@" >/dev/null || fail "Veroeffentlichen fehlgeschlagen: $*"; }
 # hs <ausdruck> - der letzte Herzschlag: h = JSON, lp/ls = die Laeufe der Uebersetzungen (oder None),

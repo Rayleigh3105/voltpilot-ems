@@ -76,6 +76,24 @@ cloud_sub() { docker run --rm --network "$NET" eclipse-mosquitto:2 mosquitto_sub
 bus_pub()   { docker run --rm -i --network "$NET" eclipse-mosquitto:2 mosquitto_pub -h core -p 1883 "$@"; }
 bus_sub()   { docker run --rm --network "$NET" eclipse-mosquitto:2 mosquitto_sub -h core -p 1883 "$@"; }
 
+# What the portal knows about the box after the NEXT heartbeat (30 s at most).
+# The beats come from the status-portal service, which listens for the whole
+# run: a block that did not change is sent ONCE, so a subscriber opened per
+# check misses it whenever that beat falls between two of them.
+status_beats() { "${COMPOSE[@]}" logs --no-log-prefix --no-color status-portal 2>/dev/null | grep '^{' || true; }
+next_status() {
+  local seen beats
+  seen=$(status_beats | wc -l)
+  for _ in $(seq 1 30); do
+    sleep 1
+    beats=$(status_beats)
+    [ "$(grep -c '^{' <<<"$beats")" -gt "$seen" ] || continue
+    printf '%s\n' "$beats" | python3 test/herzschlag_stand.py
+    return
+  done
+  return 1
+}
+
 command -v node >/dev/null 2>&1 || fail "node is required (flowc compiles the rig flow)"
 command -v go >/dev/null 2>&1 || fail "go is required (builds the consumer simulator)"
 
@@ -255,7 +273,7 @@ pass "registry push -> retained per-entity config on the local bus"
 
 echo "--- heartbeat acks the registry revision"
 for i in $(seq 1 10); do
-  HB=$(cloud_sub -t "$T_BASE/status" -C 1 -W 30) || true
+  HB=$(next_status) || true
   echo "$HB" | grep -q '"revision":"rig-1"' && break
   [ "$i" = 10 ] && fail "heartbeat never acked registry revision rig-1: $HB"
 done
@@ -298,7 +316,7 @@ echo "--- P1+P6: deploy the flowc-compiled artifact via the retained deployment 
 docker run --rm --network "$NET" -v "$WORK":/w eclipse-mosquitto:2 \
   mosquitto_pub -h cloud-broker -p 1883 -t "$T_BASE/v2/flows" -q 1 -r -f /w/deployment.json
 for i in $(seq 1 12); do
-  HB=$(cloud_sub -t "$T_BASE/status" -C 1 -W 30) || true
+  HB=$(next_status) || true
   echo "$HB" | grep -q '"state":"active"' && echo "$HB" | grep -q "$HASH" && break
   [ "$i" = 12 ] && { echo "$HB"; fail "heartbeat never acked the artifact active with hash $HASH"; }
 done
@@ -453,7 +471,7 @@ sleep 3
 echo "--- push registry rev 2 (consumers join) and wait for the ack"
 registry_push_consumers | cloud_pub -t "$T_BASE/v2/entities" -q 1 -r -s
 for i in $(seq 1 10); do
-  HB=$(cloud_sub -t "$T_BASE/status" -C 1 -W 30) || true
+  HB=$(next_status) || true
   echo "$HB" | grep -q '"revision":"rig-2"' && break
   [ "$i" = 10 ] && fail "heartbeat never acked registry revision rig-2"
 done
@@ -479,7 +497,7 @@ for i in $(seq 1 15); do
 done
 # The heartbeat consumers block carries state + readback CONFIRMATION (D9).
 for i in $(seq 1 12); do
-  HB=$(cloud_sub -t "$T_BASE/status" -C 1 -W 30) || true
+  HB=$(next_status) || true
   echo "$HB" | grep -q "\"$ROD\":{\"state\":\"running_optimized\"" \
     && echo "$HB" | grep -q '"confirmed":true' && break
   [ "$i" = 12 ] && { echo "$HB"; fail "heartbeat consumers block never confirmed the rod run"; }
@@ -509,7 +527,7 @@ done
 grep -Eq 'applied on=true (3\.8|3\.9|4\.0)' "$WORK/sim-wb.log" \
   && fail "a value INSIDE the range gap reached the device"
 for i in $(seq 1 12); do
-  HB=$(cloud_sub -t "$T_BASE/status" -C 1 -W 30) || true
+  HB=$(next_status) || true
   echo "$HB" | grep -q '"confirmed":false' \
     && echo "$HB" | grep -q '"reason_code":"readback_mismatch"' && break
   [ "$i" = 12 ] && { echo "$HB"; fail "the range snap was never reported as readback_mismatch"; }
@@ -549,7 +567,7 @@ sleep 6
 CMD=$(bus_sub -t "edge/entities/$ROD/command" -C 1 -W 15) || fail "no rod command during the hold"
 echo "$CMD" | grep -q '"on_off":false' || { echo "$CMD"; fail "Mindestpause violated: rod switched on"; }
 for i in $(seq 1 10); do
-  HB=$(cloud_sub -t "$T_BASE/status" -C 1 -W 30) || true
+  HB=$(next_status) || true
   echo "$HB" | grep -q '"reason_code":"guard_min_off"' \
     && echo "$HB" | grep -q "\"$ROD\":{\"state\":\"waiting\"" && break
   [ "$i" = 10 ] && { echo "$HB"; fail "heartbeat never named the cycle-guard hold (guard_min_off)"; }
@@ -599,7 +617,7 @@ docker run --rm --network "$NET" -v "$WORK":/w eclipse-mosquitto:2 \
   mosquitto_pub -h cloud-broker -p 1883 -t "$T_BASE/v2/flows" -q 1 -r -f /w/deployment-c5.json
 HASH_C5="$(cat "$WORK/hash-c5.txt")"
 for i in $(seq 1 12); do
-  HB=$(cloud_sub -t "$T_BASE/status" -C 1 -W 30) || true
+  HB=$(next_status) || true
   echo "$HB" | grep -q "$HASH_C5" && echo "$HB" | grep -q '"state":"active"' && break
   [ "$i" = 12 ] && { echo "$HB"; fail "heartbeat never acked the reactive artifact active"; }
 done
@@ -640,7 +658,7 @@ pass "must_run override active: max under guards (22-kW wish -> 11-kW consumer b
 # The unclamped running_forced flip (the D8 trigger's §13.4 input) is proven
 # by the api trigger tests - a real compiled rule wishes AT rated, not above.
 for i in $(seq 1 10); do
-  HB=$(cloud_sub -t "$T_BASE/status" -C 1 -W 30) || true
+  HB=$(next_status) || true
   echo "$HB" | grep -q "\"$WB\":{\"state\":\"clamped\",\"reason_code\":\"guard_rated_power\"" \
     && echo "$HB" | grep -q "\"$WB\":{\"holder\":\"flow\"" && break
   vehicle 1
@@ -755,7 +773,7 @@ ROD_RUNS_ARMED=$(rod_applied_count)
 echo "--- C7: push registry rev 3 (deadline duties) - plan is STALE, the device decides"
 registry_push_flex | cloud_pub -t "$T_BASE/v2/entities" -q 1 -r -s
 for i in $(seq 1 10); do
-  HB=$(cloud_sub -t "$T_BASE/status" -C 1 -W 30) || true
+  HB=$(next_status) || true
   echo "$HB" | grep -q '"revision":"rig-3"' && break
   [ "$i" = 10 ] && fail "heartbeat never acked registry revision rig-3"
 done
@@ -763,7 +781,7 @@ pass "deadline duties applied (revision rig-3)"
 
 echo "--- C7a: the Mindestpause HOLDS the self-start first (Schutz > Frist, honest reason)"
 for i in $(seq 1 6); do
-  HB=$(cloud_sub -t "$T_BASE/status" -C 1 -W 30) || true
+  HB=$(next_status) || true
   echo "$HB" | grep -q "\"$ROD\":{\"state\":\"waiting\",\"reason_code\":\"guard_min_off\"" && break
   [ "$i" = 6 ] && { echo "$HB"; fail "the cycle guard never held the fallback's switch-on (waiting/guard_min_off)"; }
 done
@@ -788,7 +806,7 @@ CMD=$(bus_sub -t "edge/entities/$ROD/command" -C 1 -W 15) || fail "no retained r
 echo "$CMD" | grep -q '"on_off":true' || fail "rod fallback command wrong: $CMD"
 echo "$CMD" | grep -q '"source":"desired"' || fail "rod fallback command source wrong: $CMD"
 for i in $(seq 1 10); do
-  HB=$(cloud_sub -t "$T_BASE/status" -C 1 -W 30) || true
+  HB=$(next_status) || true
   echo "$HB" | grep -q "\"$ROD\":{\"state\":\"running_optimized\",\"reason_code\":\"flex_deadline_fallback\"" \
     && echo "$HB" | grep -q "\"$ROD\":{\"state\":\"running_optimized\",\"reason_code\":\"flex_deadline_fallback\",\"actual_kw\":[0-9.]*,\"confirmed\":true" && break
   [ "$i" = 10 ] && { echo "$HB"; fail "heartbeat never reported the confirmed fallback run (flex_deadline_fallback)"; }
@@ -813,7 +831,7 @@ for i in $(seq 1 15); do
   sleep 1
 done
 for i in $(seq 1 10); do
-  HB=$(cloud_sub -t "$T_BASE/status" -C 1 -W 30) || true
+  HB=$(next_status) || true
   if echo "$HB" | grep -q "\"$ROD\":" && ! echo "$HB" | grep -q 'flex_deadline_fallback'; then break; fi
   [ "$i" = 10 ] && { echo "$HB"; fail "the heartbeat kept claiming the fallback after the plan returned"; }
 done
