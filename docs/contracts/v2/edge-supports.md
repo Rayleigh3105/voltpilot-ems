@@ -164,10 +164,10 @@ brauchen einen Vertragseintrag, Codebeleg und gemeinsame Go-/Java-/TS-Nachweise.
   meldet es (`box_arten: ["edge_light", "edge_industrie"]`). Die Cloud legt einen Deye auf diesem Weg nur an einer Box
   mit diesem Wort an (sonst 409): eine ältere Box fiele auf den Solarman-Weg zurück und lehnte die Anlage ab.
 - `biogas_bild` (23.12.2026): die Box liest das [Biogas-Bild v1](biogas-bild.md) einer Anlagensteuerung (Funktionscode 4 ab Register 3000, einmal je Minute, nur lesend; Beleg `layer1/biogas_test.go`).
-- `wind_bild` (01.01.2027): die Box liest das [Wind-Bild v1](wind-bild.md) eines Parkreglers (Funktionscode 4 ab Register 4000, einmal je Minute, nur lesend; Beleg `layer1/windbild_test.go`). Nur eine Box mit dem Wort bekommt `wind.*`-Punkte und ein Erzeuger-Soll mit `anlagenart: wind`.
   Ihre Messwerte-Bibliothek gibt die `biogas.*`-Punkte der Katalogfamilie `voltpilot.biogas_bild_v1` (Laufzeitstand 2026.12.23.1) an diesen Leser, und der Server nimmt die Werte über die Metadaten dieses Laufzeitstands an.
   Nur der Go-Kern meldet es (`box_arten: ["edge_light", "edge_industrie"]`); die Palette der Docker-Box hat keinen Leser und lehnt diese Punkte mit `driver_unavailable` ab.
   Die Cloud fragt das Wort noch nirgends ab; die Auswahl von Biogas-Werten im Portal ist noch nicht gebaut.
+- `wind_bild` (01.01.2027): die Box liest das [Wind-Bild v1](wind-bild.md) eines Parkreglers (Funktionscode 4 ab Register 4000, einmal je Minute, nur lesend; Beleg `layer1/windbild_test.go`). Nur eine Box mit dem Wort bekommt `wind.*`-Punkte und ein Erzeuger-Soll mit `anlagenart: wind`.
 - `fern_neustart` (08.12.2026): die Box führt einen [Fern-Neustart](mqtt-fern-neustart.md) auf `.../v2/fern-neustart`
   aus - eine von drei festen Stufen (`programm`, `tunnel`, `box`), ohne Befehl oder Argument aus dem Auftrag - und
   quittiert Empfang und Ausführung (Beleg `internal/fernneustart/leitung_test.go`). Nur Edge Light meldet es

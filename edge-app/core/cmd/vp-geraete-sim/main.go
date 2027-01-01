@@ -29,6 +29,8 @@ func main() {
 	sunspec := flag.String("sunspec", "", "Listen-Adresse des SunSpec-Wechselrichters (Modbus TCP), leer = aus")
 	wind := flag.String("wind", "", "Listen-Adresse des Parkreglers mit Wind-Bild (Modbus TCP), leer = aus")
 	windFall := flag.String("wind-fall", "", "Vektordatei wind-bild-vectors.json und Fall, z. B. pfad.json:W1")
+	windErzeuger := flag.String("wind-erzeuger", "", "Erzeuger-Bild desselben Parkreglers ab Wort 0: Vektordatei erzeuger-registerbild-vectors.json und Fall, z. B. pfad.json:E23")
+	windSteht := flag.Bool("wind-steht", false, "der Herzschlag des Wind-Bilds steht")
 	flag.Parse()
 
 	protokoll := &geraetesim.Protokoll{}
@@ -65,7 +67,20 @@ func main() {
 		if err != nil {
 			log.Fatalf("vp-geraete-sim: Wind: %v", err)
 		}
-		g.WindBild(woerter)
+		if *windSteht {
+			for a, v := range woerter {
+				g.Input(a, v)
+			}
+		} else {
+			g.WindBild(woerter)
+		}
+		if *windErzeuger != "" {
+			erzeuger, err := windWoerter(*windErzeuger)
+			if err != nil {
+				log.Fatalf("vp-geraete-sim: Erzeuger: %v", err)
+			}
+			g.ErzeugerBild(erzeuger)
+		}
 		log.Printf("vp-geraete-sim: Parkregler auf %s", g.Addr())
 		defer func() {
 			log.Printf("vp-geraete-sim: Parkregler: %d Lesungen, Schreibzugriffe %v", g.Lesungen(), g.Geschrieben())
@@ -80,7 +95,8 @@ func main() {
 	}
 }
 
-// windWoerter reads the words of one read case of the vectors file (file:case).
+// windWoerter reads the words of one read case of a vectors file (file:case):
+// the segments of a Wind image, or the first reading of a generator image.
 func windWoerter(quelle string) (map[uint16]uint16, error) {
 	datei, fall, _ := strings.Cut(quelle, ":")
 	raw, err := os.ReadFile(datei)
@@ -95,6 +111,7 @@ func windWoerter(quelle string) (map[uint16]uint16, error) {
 					Ab      uint16
 					Woerter []uint16
 				}
+				Lesungen []struct{ Woerter []uint16 }
 			}
 		}
 	}
@@ -106,6 +123,11 @@ func windWoerter(quelle string) (map[uint16]uint16, error) {
 			continue
 		}
 		out := map[uint16]uint16{}
+		if len(f.Input.Lesungen) > 0 {
+			for i, v := range f.Input.Lesungen[0].Woerter {
+				out[uint16(i)] = v
+			}
+		}
 		for _, s := range f.Input.Segmente {
 			for i, v := range s.Woerter {
 				out[s.Ab+uint16(i)] = v

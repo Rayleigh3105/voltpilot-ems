@@ -21,8 +21,8 @@ import { zahl } from './zahl';
  * gedeutet, was sie gelesen hat - Lücke statt Null, nie ein geratener Wert.
  *
  * Die Feldnamen sind die der schlanken Fassung (§3.7): Kopf 0-11 mit `te_anzahl`, `herzschlag` (+1 je s),
- * `programmstand` (JJMM), `steuerung_id`, `anlagenart` (1 PV · 2 BHKW · 3 gemischt), `beschreibung_ab`; je
- * Einheit `t_art` (1 PV-Wechselrichter · 2 BHKW-Motor) und `t_nenn_kw`; Namen ab Register 140 (§3.10).
+ * `programmstand` (JJMM), `steuerung_id`, `anlagenart` (1 PV · 2 BHKW · 3 gemischt · 4 Wind), `beschreibung_ab`; je
+ * Einheit `t_art` (1 PV-Wechselrichter · 2 BHKW-Motor · 3 Windrad) und `t_nenn_kw`; Namen ab Register 140 (§3.10).
  */
 
 /** Das Fähigkeitswort, das eine Box für das Erzeuger-Bild meldet (EZ-5). */

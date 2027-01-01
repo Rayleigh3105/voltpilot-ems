@@ -1185,7 +1185,8 @@
                   "art": {
                     "enum": [
                       1,
-                      2
+                      2,
+                      3
                     ],
                     "description": "1 PV-Wechselrichter · 2 BHKW-Motor · 3 Windrad. Fehlt bei einem Wert ausserhalb."
                   },

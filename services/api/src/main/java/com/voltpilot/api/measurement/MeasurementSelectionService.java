@@ -2,6 +2,7 @@ package com.voltpilot.api.measurement;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.voltpilot.api.wind.WindBild;
 import com.voltpilot.api.measurement.CustomMeasurementPoint.Canonical;
 import com.voltpilot.api.measurement.CustomMeasurementPoint.Definition;
 import com.voltpilot.api.measurement.MeasurementCatalog.Point;
@@ -87,6 +88,13 @@ public class MeasurementSelectionService {
         this.budgetProperties = budgetProperties;
     }
 
+    private ErzeugerRegisterbilder erzeugerRegisterbilder;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setErzeugerRegisterbilder(ErzeugerRegisterbilder erzeugerRegisterbilder) {
+        this.erzeugerRegisterbilder = erzeugerRegisterbilder;
+    }
+
     public DeviceScope requireDevice(UUID deviceId) {
         DeviceScope scope = repository.aktiverDeviceScope(deviceId);
         if (scope == null) {
@@ -145,6 +153,10 @@ public class MeasurementSelectionService {
     public static final String ANSTOSS_NAME = "VoltPilot";
     public static final String ANSTOSS_GRUND =
             "Die Box hat ihre Fähigkeit für den Plan je Komponente geändert; der Plan wird neu ausgeliefert.";
+    /** Dasselbe für {@link WindBild#FAEHIGKEIT}. */
+    public static final String WIND_ANSTOSS_AKTEUR = "system:plan-wind";
+    public static final String WIND_ANSTOSS_GRUND =
+            "Die Box hat ihre Fähigkeit für Wind geändert; der Plan wird neu ausgeliefert.";
 
     /**
      * Revisions-Anstoß (AP-07 IP-18b Einschalten): die Box hat
@@ -153,27 +165,42 @@ public class MeasurementSelectionService {
      * keine erzeugen - darum legt die Cloud Revision + 1 an, und der
      * {@link MeasurementConfigReconciler} liefert den Plan in der Form aus, die die Box jetzt kann.
      *
-     * <p>Nur wenn beide Formen verschieden sind, also ein geteilter Punkt besteht: sonst sind die
-     * Bytes beider Formen gleich, und die Box behält ihre Revision. Die Revision trägt EIN Ereignis
+     * <p>Nur wenn sich dadurch die Bytes des Plans ändern - sonst behält die Box ihre Revision: bei der
+     * Form, wenn beide Formen verschieden sind, also ein geteilter Punkt besteht; bei Wind, wenn der Plan
+     * Wind-Punkte oder ein Erzeuger-Bild der Anlagenart wind trägt. Die Revision trägt EIN Ereignis
      * {@code selection_requested} (der Schlüssel {@code (device_id, desired_revision, event_kind)}
-     * erlaubt genau eines) an der ersten aktiven Zeile des geteilten Punkts mit ihren eigenen
+     * erlaubt genau eines) an der ersten aktiven betroffenen Zeile mit ihren eigenen
      * Werten; keine Auswahlzeile wird geändert, und die Quittung dieser Revision schreibt ihr
-     * {@code edge_ack} wie jede andere. Eigene Transaktion: der Aufruf kommt nach dem Commit der
+     * {@code edge_ack} wie jede andere. Ändern sich Form und Wind zugleich, genügt eine Revision. Eigene Transaktion: der Aufruf kommt nach dem Commit der
      * Fähigkeitsmeldung ({@link MessplanRevisionsAnstoss}).
      *
      * @return die neue Revision, {@code 0} ohne Anstoß
      */
     @Transactional(propagation = org.springframework.transaction.annotation.Propagation.REQUIRES_NEW)
-    public long planNeuAusliefern(UUID deviceId) {
+    public long planNeuAusliefern(UUID deviceId, boolean formGewechselt, boolean windGewechselt) {
         DeviceScope scope = repository.lockDevice(deviceId);
         if (scope == null) return 0;
         List<SelectionPoint> punkte = forPublishing(deviceId).selections();
         List<MeasurementPlan.Entry> jeKomponente = MeasurementPlan.composeJeKomponente(punkte, Map.of());
-        if (jeKomponente.equals(MeasurementPlan.compose(punkte, Map.of()))) return 0;
-        Map<String, Long> vorkommen = new java.util.HashMap<>();
-        for (MeasurementPlan.Entry e : jeKomponente) vorkommen.merge(e.pointKey(), 1L, Long::sum);
+        Set<String> geteilt = new java.util.HashSet<>();
+        if (formGewechselt && !jeKomponente.equals(MeasurementPlan.compose(punkte, Map.of()))) {
+            Map<String, Long> vorkommen = new java.util.HashMap<>();
+            for (MeasurementPlan.Entry e : jeKomponente) vorkommen.merge(e.pointKey(), 1L, Long::sum);
+            vorkommen.forEach((punkt, n) -> {
+                if (n > 1) geteilt.add(punkt);
+            });
+        }
+        Set<Object> windParks = windGewechselt && erzeugerRegisterbilder != null
+                ? erzeugerRegisterbilder.fuer(scope.siteId(), jeKomponente).stream()
+                        .filter(bild -> WindBild.ANLAGENART.equals(bild.get("anlagenart")))
+                        .map(bild -> bild.get("entity_id"))
+                        .collect(java.util.stream.Collectors.toSet())
+                : Set.of();
+        java.util.function.Predicate<Row> betroffen = r -> geteilt.contains(r.pointKey())
+                || windGewechselt && (r.pointKey().startsWith(WindBild.SCHLUESSEL_PRAEFIX)
+                        || windParks.contains(r.entityId()));
         Row anker = repository.current(deviceId).stream()
-                .filter(r -> r.enabled() && r.entityId() != null && vorkommen.getOrDefault(r.pointKey(), 0L) > 1
+                .filter(r -> r.enabled() && r.entityId() != null && betroffen.test(r)
                         && punkte.stream().anyMatch(p -> p.enabled() && r.entityId().equals(p.entityId())
                                 && r.pointKey().equals(p.pointKey())))
                 .min(java.util.Comparator.comparing((Row r) -> r.pointKey())
@@ -181,11 +208,13 @@ public class MeasurementSelectionService {
                 .orElse(null);
         if (anker == null) return 0;
         long next = repository.revision(deviceId) + 1;
+        boolean wegenForm = !geteilt.isEmpty();
         repository.appendEvent(scope, anker.entityId(), anker.pointKey(), next,
-                UUID.nameUUIDFromBytes(("plan-je-komponente:" + deviceId + ":" + next)
+                UUID.nameUUIDFromBytes(((wegenForm ? "plan-je-komponente:" : "plan-wind:") + deviceId + ":" + next)
                         .getBytes(java.nio.charset.StandardCharsets.UTF_8)),
                 true, anker.cadenceS(), anker.enabledAt(), null, anker.catalogVersion(),
-                ANSTOSS_AKTEUR, ANSTOSS_NAME, ANSTOSS_GRUND, anker.customDefinitionJson(),
+                wegenForm ? ANSTOSS_AKTEUR : WIND_ANSTOSS_AKTEUR, ANSTOSS_NAME,
+                wegenForm ? ANSTOSS_GRUND : WIND_ANSTOSS_GRUND, anker.customDefinitionJson(),
                 anker.retention());
         return next;
     }

@@ -45,17 +45,21 @@ type Geraet struct {
 	herz map[uint16]bildHerz // heartbeat register -> its count
 }
 
-// bildHerz is the heartbeat of an image: its value at ab.
+// bildHerz is the heartbeat of an image: its value at ab and the time of one step.
 type bildHerz struct {
-	ab   time.Time
-	wert uint16
+	ab      time.Time
+	wert    uint16
+	schritt time.Duration
 }
 
-// Heartbeat words of the images (biogas-bild.md §11, wind-bild.md §10) and their common step.
+// Heartbeat words of the images and their steps: biogas-bild.md §11 and
+// wind-bild.md §10 count every 500 ms, erzeuger-registerbild.md §8 every second.
 const (
-	BiogasHerzschlag = 3008
-	WindHerzschlag   = 4008
-	HerzSchritt      = 500 * time.Millisecond
+	BiogasHerzschlag   = 3008
+	WindHerzschlag     = 4008
+	ErzeugerHerzschlag = 6
+	HerzSchritt        = 500 * time.Millisecond
+	ErzeugerSchritt    = time.Second
 )
 
 // Start listens on addr ("127.0.0.1:0" for a free port).
@@ -96,25 +100,33 @@ func (g *Geraet) Uhr(jetzt func() time.Time) { g.mu.Lock(); g.uhr = jetzt; g.mu.
 // the controller program does from library stand 2615 on (FB_VP_BiogasBild,
 // contract §11): +1 every 500 ms of the clock, however often it is read,
 // 65535 -> 0.
-func (g *Geraet) BiogasBild(woerter map[uint16]uint16) { g.bild(BiogasHerzschlag, woerter) }
+func (g *Geraet) BiogasBild(woerter map[uint16]uint16) {
+	g.bild(BiogasHerzschlag, HerzSchritt, woerter)
+}
 
 // WindBild puts a Wind image into the input registers (address -> word, 4000
 // on); its heartbeat at word 4008 counts like the Biogas one (wind-bild.md §10).
-func (g *Geraet) WindBild(woerter map[uint16]uint16) { g.bild(WindHerzschlag, woerter) }
+func (g *Geraet) WindBild(woerter map[uint16]uint16) { g.bild(WindHerzschlag, HerzSchritt, woerter) }
 
-func (g *Geraet) bild(herz uint16, woerter map[uint16]uint16) {
+// ErzeugerBild puts a generator image at base address 0 into the input
+// registers; its heartbeat at word 6 counts like the controller program does.
+func (g *Geraet) ErzeugerBild(woerter map[uint16]uint16) {
+	g.bild(ErzeugerHerzschlag, ErzeugerSchritt, woerter)
+}
+
+func (g *Geraet) bild(herz uint16, schritt time.Duration, woerter map[uint16]uint16) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	for a, v := range woerter {
 		g.input[a] = v
 	}
-	g.herz[herz] = bildHerz{ab: g.uhr(), wert: woerter[herz]}
+	g.herz[herz] = bildHerz{ab: g.uhr(), wert: woerter[herz], schritt: schritt}
 }
 
 // eingang is an input register as read now.
 func (g *Geraet) eingang(a uint16) uint16 {
 	if h, ok := g.herz[a]; ok {
-		schritte := g.uhr().Sub(h.ab) / HerzSchritt
+		schritte := g.uhr().Sub(h.ab) / h.schritt
 		return h.wert + uint16(int64(schritte)%65536)
 	}
 	return g.input[a]

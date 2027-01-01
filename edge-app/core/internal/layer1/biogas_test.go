@@ -67,9 +67,11 @@ func biogasBild(t *testing.T, fall string) map[int]uint16 {
 
 // bildStandIn serves input registers by address; an address outside the
 // image answers exception 0x02. The heartbeat (register herz) rises on each
-// read of it. Every function code but 4 is recorded in andere.
+// read of it, and so does each further one in weitere (a controller serving a
+// second image). Every function code but 4 is recorded in andere.
 type bildStandIn struct {
 	herz     int
+	weitere  []int
 	mu       sync.Mutex
 	woerter  map[int]uint16
 	reads    []string
@@ -129,8 +131,10 @@ func (s *bildStandIn) bediene(c net.Conn) {
 			if !ok {
 				antwort = []byte{fc | 0x80, 0x02}
 			} else {
-				if start <= s.herz && s.herz < start+count {
-					s.woerter[s.herz]++
+				for _, herz := range append([]int{s.herz}, s.weitere...) {
+					if start <= herz && herz < start+count {
+						s.woerter[herz]++
+					}
 				}
 				antwort = []byte{fc, byte(2 * count)}
 				for a := start; a < start+count; a++ {
@@ -164,7 +168,8 @@ func boxArten() map[string]func(t *testing.T) layer1.Options {
 
 // boxMitBild starts the core with one plant controller behind port, publishes a
 // measurement plan with the given points and returns what the local bus carries.
-func boxMitBild(t *testing.T, netz *simnetz.Speicher, optionen layer1.Options, port int, auswahl []map[string]any) *busBeobachter {
+func boxMitBild(t *testing.T, netz *simnetz.Speicher, optionen layer1.Options, port int, auswahl []map[string]any,
+	erzeugerbilder ...map[string]any) *busBeobachter {
 	t.Helper()
 	startLightBox(t, netz, optionen)
 	bus, err := layer1.DialMQTTForTest(netz, "biogas-beobachter")
@@ -198,8 +203,11 @@ func boxMitBild(t *testing.T, netz *simnetz.Speicher, optionen layer1.Options, p
 		map[string]any{"id": erzPin, "role": sources.RolePlantController, "communication": "modbus_tcp",
 			"family":     sources.FamilyErzeugerRegisterbild,
 			"connection": map[string]any{"ip": "127.0.0.1", "port": port, "unit_id": 1}}}})
-	publish(measurements.LocalConfigTopic, map[string]any{"schema_version": "2.0", "revision": 5,
-		"catalog_version": "2027.01.01.1", "selections": auswahl})
+	plan := map[string]any{"schema_version": "2.0", "revision": 5, "catalog_version": "2027.01.01.1", "selections": auswahl}
+	if len(erzeugerbilder) > 0 {
+		plan["erzeuger_registerbilder"] = erzeugerbilder
+	}
+	publish(measurements.LocalConfigTopic, plan)
 	return beob
 }
 

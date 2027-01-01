@@ -1,6 +1,7 @@
 package com.voltpilot.api.measurement;
 
 import com.voltpilot.api.uems.BoxFaehigkeiten;
+import com.voltpilot.api.wind.WindBild;
 import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -10,9 +11,9 @@ import org.springframework.transaction.event.TransactionalEventListener;
 
 /**
  * Revisions-Anstoß des Messplans (AP-07 IP-18b Einschalten): meldet eine Box
- * {@link MeasurementConfigPublisher#FAEHIGKEIT_JE_KOMPONENTE} neu - nach ihrem Update - oder nicht
- * mehr - nach einem Zurücksetzen -, braucht sie den Plan in der anderen Form. Ihr Core weist
- * dieselbe Revision mit anderem Inhalt ab ({@code stale revision}), also legt
+ * {@link MeasurementConfigPublisher#FAEHIGKEIT_JE_KOMPONENTE} oder {@link WindBild#FAEHIGKEIT} neu - nach
+ * ihrem Update - oder nicht mehr - nach einem Zurücksetzen -, braucht sie einen Plan mit anderem Inhalt.
+ * Ihr Core weist dieselbe Revision mit anderem Inhalt ab ({@code stale revision}), also legt
  * {@link MeasurementSelectionService#planNeuAusliefern} Revision + 1 an und der
  * {@link MeasurementConfigReconciler} liefert aus.
  *
@@ -31,20 +32,25 @@ public class MessplanRevisionsAnstoss {
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void nachFaehigkeitsmeldung(BoxFaehigkeiten.Gemeldet meldung) {
-        if (kann(meldung.vorher()) == kann(meldung.nachher())) return;
+        boolean form = gewechselt(meldung, MeasurementConfigPublisher.FAEHIGKEIT_JE_KOMPONENTE);
+        boolean wind = gewechselt(meldung, WindBild.FAEHIGKEIT);
+        if (!form && !wind) return;
         try {
-            long revision = selections.planNeuAusliefern(meldung.deviceId());
+            long revision = selections.planNeuAusliefern(meldung.deviceId(), form, wind);
             if (revision > 0) {
-                log.info("measurement plan of device {} re-issued as revision {}: {} {}", meldung.deviceId(),
-                        revision, MeasurementConfigPublisher.FAEHIGKEIT_JE_KOMPONENTE,
-                        kann(meldung.nachher()) ? "reported" : "withdrawn");
+                log.info("measurement plan of device {} re-issued as revision {}: capabilities now {}",
+                        meldung.deviceId(), revision, meldung.nachher());
             }
         } catch (RuntimeException e) {
             log.warn("measurement plan re-issue for device {} failed: {}", meldung.deviceId(), e.getMessage());
         }
     }
 
-    static boolean kann(List<String> supports) {
-        return supports != null && supports.contains(MeasurementConfigPublisher.FAEHIGKEIT_JE_KOMPONENTE);
+    private static boolean gewechselt(BoxFaehigkeiten.Gemeldet meldung, String wort) {
+        return kann(meldung.vorher(), wort) != kann(meldung.nachher(), wort);
+    }
+
+    private static boolean kann(List<String> supports, String wort) {
+        return supports != null && supports.contains(wort);
     }
 }

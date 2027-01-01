@@ -72,13 +72,13 @@ ERZEUGER_VORLAGE = f"{ERZEUGER_FEST - ERZEUGER_BLOCK}+index*{ERZEUGER_BLOCK}+"
 # VoltPilot-Biogas-Bild v1 (docs/contracts/v2/biogas-bild.md §2): Bereich ab 3000, Wortfolge fest; Gas in den
 # Wörtern 10 … 29, Blöcke je Behälter (8 Wörter), Antrieb (6) und Motor (16) mit index ab 1.
 BIOGAS_BASIS = 3000
+BIOGAS_GAS = (10, 30)
+BIOGAS_BLOECKE = {"b": (30, 8), "a": (94, 6), "m": (190, 16)}
 # VoltPilot-Wind-Bild v1 (docs/contracts/v2/wind-bild.md §2): Bereich ab 4000; Park in den Wörtern 10 … 29,
 # je Windrad ein Block von 16 Wörtern ab Wort 30.
 WIND_BASIS = 4000
 WIND_PARK = (10, 30)
 WIND_BLOCK = (30, 16)
-BIOGAS_GAS = (10, 30)
-BIOGAS_BLOECKE = {"b": (30, 8), "a": (94, 6), "m": (190, 16)}
 # Herkunft je Zahl (UEMS AP-05 IP-4): eine Handbuch-Angabe am Punkt einer WAGO-Karte muss DEREN Artikel nennen.
 WAGO_KARTEN = {"wago.pm494": "750-494", "wago.pm495": "750-495"}
 ANGABE_ARTEN = {"festlegung", "handbuch", "zu erheben"}

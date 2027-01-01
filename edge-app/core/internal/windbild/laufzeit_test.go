@@ -61,6 +61,14 @@ func (s *steuerung) LeseEingang(start, count int) ([]uint16, string) {
 }
 
 func tick(l *Laufzeit, s *steuerung, jetzt time.Time) []erzeugerbild.Sample {
+	var out []erzeugerbild.Sample
+	for _, st := range stapel(l, s, jetzt) {
+		out = append(out, st.Samples...)
+	}
+	return out
+}
+
+func stapel(l *Laufzeit, s *steuerung, jetzt time.Time) []erzeugerbild.Stapel {
 	r := l.Beginne(jetzt)
 	if r == nil {
 		return nil
@@ -70,10 +78,10 @@ func tick(l *Laufzeit, s *steuerung, jetzt time.Time) []erzeugerbild.Sample {
 	for i, z := range r.Ziele {
 		ant[i] = LiesZiel(context.Background(), z, oeffne)
 	}
-	var out []erzeugerbild.Sample
+	var out []erzeugerbild.Stapel
 	for _, n := range l.Beende(r, ant).Nachrichten {
 		if st, ok := n.Payload.(erzeugerbild.Stapel); ok {
-			out = append(out, st.Samples...)
+			out = append(out, st)
 		}
 	}
 	return out
@@ -97,13 +105,19 @@ func TestZwanzigWindraederBleibenUnter120WertenJeMinute(t *testing.T) {
 	}
 	s := neueSteuerung(t, "W2")
 	geliefert := map[string]bool{}
-	for i := 0; i < 10; i++ {
-		pr := tick(&l, s, t0.Add(time.Duration(i)*time.Minute))
-		if len(pr) >= 120 {
-			t.Fatalf("Minute %d: %d Werte, erlaubt unter 120", i, len(pr))
-		}
-		for _, p := range pr {
-			geliefert[p.PointKey] = true
+	for i := 0; i < 60; i++ {
+		for _, st := range stapel(&l, s, t0.Add(time.Duration(i)*time.Minute)) {
+			if len(st.Samples) >= 120 {
+				t.Fatalf("Minute %d: %d Werte, erlaubt unter 120", i, len(st.Samples))
+			}
+			// All five-minute values start together, so the first round of them
+			// does not fit; after that the writer must not get a data gap.
+			if i > 6 && st.Gap {
+				t.Errorf("Minute %d: Datenlücke, %d Werte verdrängt", i, st.DroppedSamples)
+			}
+			for _, p := range st.Samples {
+				geliefert[p.PointKey] = true
+			}
 		}
 	}
 	// 6 park points and 7 for each of 20 turbines, none starved.

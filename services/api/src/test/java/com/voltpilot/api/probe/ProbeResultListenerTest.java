@@ -123,7 +123,8 @@ class ProbeResultListenerTest {
                         + "\"hauptversion\":1,\"nebenversion\":0,\"te_anzahl\":2,\"herzschlag\":500,"
                         + "\"programmstand\":2611,\"steuerung_id\":4712,\"anlagenart\":2,\"beschreibung_ab\":140,"
                         + "\"einheiten\":[{\"einheit\":1,\"art\":2,\"nenn_kw\":66,\"typ_name\":\"MAN E0836LE\"},"
-                        + "{\"einheit\":2,\"art\":7},{\"einheit\":11,\"art\":1}],"
+                        + "{\"einheit\":2,\"art\":7},{\"einheit\":11,\"art\":1},"
+                        + "{\"einheit\":3,\"art\":3}],"
                         + "\"netzbetreiber_name\":\"N-ERGIE Netz GmbH\",\"direktvermarkter_name\":\"\"}},"
                         + "{\"id\":\"fremd\",\"ok\":false,\"error_code\":\"invalid_response\",\"message\":\"x\","
                         + "\"erzeuger_kopf\":{\"signatur_ok\":false,\"erkannt\":false,\"grund\":\"signatur_fremd\"},"
@@ -136,7 +137,9 @@ class ProbeResultListenerTest {
         assertThat(kopf.teAnzahl()).isEqualTo(2);
         assertThat(kopf.steuerungId()).isEqualTo(4712L);
         assertThat(kopf.einheiten()).containsExactly(new ProbeResult.ErzeugerEinheit(1, 2, 66, "MAN E0836LE"),
-                new ProbeResult.ErzeugerEinheit(2, null, null, null));
+                new ProbeResult.ErzeugerEinheit(2, null, null, null),
+                // Auftrag „Wind im Vertrag“ (VOE-508 Teil 1): t_art 3 Windrad ist ein Wort des Vertrags.
+                new ProbeResult.ErzeugerEinheit(3, 3, null, null));
         assertThat(kopf.direktvermarkterName()).isEmpty();
         assertThat(zeilen.get(1).ok()).isFalse();
         assertThat(zeilen.get(1).errorCode()).isEqualTo("invalid_response");

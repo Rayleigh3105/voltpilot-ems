@@ -179,7 +179,7 @@ public record ProbeResult(String requestId, String errorCode, String message,
             String direktvermarkterName) {
     }
 
-    /** Eine Einheit hinter dem Erzeuger-Kopf: Nummer (ab 1), Art (1 PV · 2 BHKW), Nennleistung, Typ aus dem Bild. */
+    /** Eine Einheit hinter dem Erzeuger-Kopf: Nummer (ab 1), Art (1 PV · 2 BHKW · 3 Windrad), Nennleistung, Typ aus dem Bild. */
     @JsonInclude(JsonInclude.Include.NON_NULL)
     @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
     public record ErzeugerEinheit(int einheit, Integer art, Integer nennKw, String typName) {

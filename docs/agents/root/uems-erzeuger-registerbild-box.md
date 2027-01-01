@@ -25,7 +25,7 @@ Inhaltsstand), Metadaten `V20261021234700`, wirksam mit dem Box-Release, das die
   Änderung, Zähler im Takt; `cadence_s` der Auswahl ist der **längste Abstand** zweier Werte. Das Totband der
   Leistungen ist **1 % der Nennleistung** (`p_installiert_kw` je Anlage, `t_nenn_kw` je Einheit), mindestens
   500 W (`totbandVon`, `Feld.Nenn`); Go-Zwilling `erzeugerbild/bild.go`, Vektoren `erzeuger-laufzeit-vectors.json`.
-- `measurement-planner.js` (`erzeugerbilderJeZiel` liest `erzeuger_registerbilder`: `anlagenart` pv/bhkw/gemischt
+- `measurement-planner.js` (`erzeugerbilderJeZiel` liest `erzeuger_registerbilder`: `anlagenart` pv/bhkw/gemischt/wind
   → 1/2/3, `steuerung_kennung` nur wenn da; `groupErzeugerbild`; Vorlage `te[*]` → die Einheiten des Solls),
   `measurement-driver.js` (`te[n]` aus der Vorlage konkret), `measurement-runtime.js`
   (`erzeugerSample`, `erzeugerLesung`), `vp-measurements.js`

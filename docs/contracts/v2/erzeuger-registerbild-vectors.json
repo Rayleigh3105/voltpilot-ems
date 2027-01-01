@@ -104,7 +104,7 @@
       "typ": "U16",
       "art": "aufzaehlung",
       "ungueltig": 65535,
-      "einheit": "1 PV · 2 BHKW · 3 gemischt",
+      "einheit": "1 PV · 2 BHKW · 3 gemischt · 4 Wind",
       "bedeutung": "Art der Anlage",
       "vokabular": [
         {"code": 1, "name": "pv", "bedeutung": "PV"},
@@ -518,7 +518,7 @@
       "typ": "U16",
       "art": "aufzaehlung",
       "ungueltig": 65535,
-      "einheit": "1 PV-Wechselrichter · 2 BHKW-Motor",
+      "einheit": "1 PV-Wechselrichter · 2 BHKW-Motor · 3 Windrad",
       "bedeutung": "Art der Einheit (erklärt die Anlage)",
       "vokabular": [
         {"code": 1, "name": "pv_wechselrichter", "bedeutung": "PV-Wechselrichter"},
@@ -2203,7 +2203,7 @@
       "input": {
         "lesungen": [
           {
-            "woerter": [22096, 17754, 258, 772, 257, 2, 7315, 2612, 1, 34466, 4, 0, 8, 65535, 32767, 65535, 55, 47520, 3, 0, 65535, 4700, 1, 5, 700, 32767, 65534, 0, 1, 27, 0, 64000, 742, 318, 2, 3, 0, 64000, 3, 15, 3, 2350, 28, 4992, 35, 56240, 78, 11592, 3, 15, 3, 2350, 27, 42528, 35, 56240, 76, 6914]
+            "woerter": [22096, 17754, 258, 772, 257, 2, 7315, 2612, 1, 34466, 4, 0, 8, 65535, 32767, 65535, 55, 47520, 3, 0, 65535, 4700, 1, 1, 1000, 32767, 65534, 0, 1, 27, 71, 46944, 742, 318, 2, 3, 71, 46944, 3, 15, 3, 2350, 28, 4992, 35, 56240, 78, 11592, 3, 15, 3, 2350, 27, 42528, 35, 56240, 76, 6914]
           }
         ],
         "namen": null
@@ -2237,19 +2237,19 @@
               "speicher_fuellstand": null,
               "p_installiert_kw": 4700,
               "n_kanal": 1,
-              "n_bits": 5,
-              "n_p_prozent": 700,
+              "n_bits": 1,
+              "n_p_prozent": 1000,
               "n_cosphi": null,
               "n_seit_s": 65534,
               "n_zaehler": 0,
               "d_kanal": 1,
               "d_bits": 27,
-              "d_soll_w": 64000,
+              "d_soll_w": 4700000,
               "d_seit_s": 742,
               "d_zaehler": 318,
               "quelle_p": 2,
               "s_bits": 3,
-              "p_grenze_w": 64000
+              "p_grenze_w": 4700000
             },
             "bits": {
               "a_gueltig": {
@@ -2269,7 +2269,7 @@
               "n_bits": {
                 "vorgabe_gueltig": true,
                 "verbindung_steht": false,
-                "wirkleistung_begrenzt": true,
+                "wirkleistung_begrenzt": false,
                 "not_aus": false,
                 "cosphi_vorgabe": false,
                 "kennlinie": false

@@ -23,7 +23,7 @@ ausgedacht (`herkunft: vertrag`, `belegt: false`).
 | Datei | Rolle |
 |---|---|
 | [`erzeuger-registerbild.md`](./erzeuger-registerbild.md) | dieser Vertrag |
-| [`erzeuger-registerbild-vectors.json`](./erzeuger-registerbild-vectors.json) | Aufbau (Felder, Bits, Vokabular, Namen, Leseregeln) und 22 Lese-Fälle E1–E22 mit rohen Wörtern und vollständiger Erwartung |
+| [`erzeuger-registerbild-vectors.json`](./erzeuger-registerbild-vectors.json) | Aufbau (Felder, Bits, Vokabular, Namen, Leseregeln) und 23 Lese-Fälle E1–E23 mit rohen Wörtern und vollständiger Erwartung |
 | [`erzeuger-registerbild.schema.json`](./erzeuger-registerbild.schema.json) | Schema der Vektor-Datei (Teilmenge des UEMS-Schema-Läufers) |
 | `frontend/portal/src/erzeugerRegisterbild.test.ts` | Prüfer: Schema, lückenloser Aufbau, Vertrag ⟷ Datei, Rechenbeispiele, ein unabhängiger Leser über alle Fälle |
 

@@ -1,6 +1,6 @@
 // Package bildlaufzeit is the read loop every value image of a plant
 // controller shares (docs/contracts/v2/biogas-bild.md §10 to §13,
-// wind-bild.md): plan the image's selections against the binding, read every
+// wind-bild.md §8 to §10): plan the image's selections against the binding, read every
 // controller once a minute (FC4 only - this package has no way to write),
 // judge each image once, and hand back what goes on the local bus: samples,
 // device events and read receipts. The caller does the I/O
@@ -324,7 +324,7 @@ func (l *Laufzeit[Z, B]) LiesZiel(ctx context.Context, z ZielRunde[Z], oeffne Oe
 // Fehlschlag is a controller read that gave no image. It is no receipt: the
 // controller's data source is shared with the Erzeuger image, and a failure
 // of this image alone must not turn that source stale. The server's own
-// freshness rule (contract §13) sees a gap.
+// freshness rule (biogas-bild.md §13, wind-bild.md §10) sees a gap.
 type Fehlschlag struct {
 	Ziel   erzeugerbild.Ziel
 	Klasse string
@@ -399,18 +399,29 @@ func (l *Laufzeit[Z, B]) Beende(r *Runde[Z], antworten []ZielAntwort) Ergebnis {
 				s := erzeugerbild.Sample{PointKey: w.Punkt, Raw: json.Number(strconv.FormatInt(*w.Roh, 10)),
 					Quality: qualitaet, EntityID: g.entityID}
 				s.Decoded = skaliert(*w.Roh, w.Skala)
-				kandidaten = append(kandidaten, kandidat{sample: s, ziel: ziel, key: key, zuletzt: zuletzt,
-					roh: *w.Roh, geaendert: geaendert})
+				// A value never sent has been due since before everything else.
+				var faellig time.Time
+				if !zuletzt.IsZero() {
+					faellig = zuletzt.Add(g.cadence)
+				}
+				kandidaten = append(kandidaten, kandidat{sample: s, ziel: ziel, key: key, faellig: faellig,
+					takt: g.cadence, roh: *w.Roh, geaendert: geaendert})
 			}
 		}
 	}
-	// A changed state goes first, then what was due longest: a value the minute's window had no room for
-	// stays due and is ahead of the next tick, so no point is starved.
+	// A changed state goes first, then what is longest past its own cadence,
+	// the faster value on a tie: one the minute had no room for stays due and
+	// is ahead next time, and the five-minute values drift apart instead of
+	// falling due together for ever.
 	sort.SliceStable(kandidaten, func(i, j int) bool {
-		if kandidaten[i].geaendert != kandidaten[j].geaendert {
-			return kandidaten[i].geaendert
+		a, b := kandidaten[i], kandidaten[j]
+		if a.geaendert != b.geaendert {
+			return a.geaendert
 		}
-		return kandidaten[i].zuletzt.Before(kandidaten[j].zuletzt)
+		if !a.faellig.Equal(b.faellig) {
+			return a.faellig.Before(b.faellig)
+		}
+		return a.takt < b.takt
 	})
 	samples := make([]erzeugerbild.Sample, len(kandidaten))
 	ziele := make([]erzeugerbild.Ziel, len(kandidaten))
@@ -429,7 +440,8 @@ type kandidat struct {
 	sample    erzeugerbild.Sample
 	ziel      erzeugerbild.Ziel
 	key       string
-	zuletzt   time.Time
+	faellig   time.Time
+	takt      time.Duration
 	roh       int64
 	geaendert bool
 }
@@ -454,7 +466,8 @@ func (l *Laufzeit[Z, B]) vergissZiel(ziel string) {
 }
 
 // stehtAb is the number of standing transitions at which the third equal
-// reading is reached (contract §11: readings are counted, not transitions).
+// reading is reached (biogas-bild.md §11, wind-bild.md §10: readings are
+// counted, not transitions).
 const stehtAb = StehtAbLesungen - 1
 
 // beobachte takes the heartbeat of a readable image and returns whether the

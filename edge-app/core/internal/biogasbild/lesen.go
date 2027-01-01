@@ -54,16 +54,6 @@ func hat(segs []Segment, ab, n int) bool {
 	return true
 }
 
-// KopfZahlen reads only the counts of an image's head; ok=false when the head
-// is not readable or a count is out of range.
-func KopfZahlen(segs []Segment) (Zahlen, bool) {
-	l := Lies(segs)
-	if l.Kopf == nil {
-		return Zahlen{}, false
-	}
-	return l.Kopf.Zahlen, true
-}
-
 // Lies judges raw words in the order of contract §10: head, signature,
 // version, word order, counts, then every block the counts announce must be
 // there in full - never half an image.

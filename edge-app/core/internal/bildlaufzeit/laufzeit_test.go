@@ -20,7 +20,14 @@ func (keinBild) Lies([]Segment) Gelesen[int] { return Gelesen[int]{} }
 // The heartbeat sequences of the contract (biogas-bild.md §11, wind-bild.md),
 // for every image read with this loop.
 func TestHerzschlagFolgen(t *testing.T) {
-	raw, err := os.ReadFile("../../../../docs/contracts/v2/biogas-bild-vectors.json")
+	for _, datei := range []string{"biogas-bild-vectors.json", "wind-bild-vectors.json"} {
+		t.Run(datei, func(t *testing.T) { herzschlagFolgen(t, datei) })
+	}
+}
+
+func herzschlagFolgen(t *testing.T, datei string) {
+	t.Helper()
+	raw, err := os.ReadFile("../../../../docs/contracts/v2/" + datei)
 	if err != nil {
 		t.Fatal(err)
 	}

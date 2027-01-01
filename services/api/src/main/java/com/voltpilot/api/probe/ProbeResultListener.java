@@ -386,7 +386,7 @@ public class ProbeResultListener extends Rueckmeldeweg {
                 }
                 Integer art = optInt(e, "art");
                 Integer nenn = optInt(e, "nenn_kw");
-                einheiten.add(new ProbeResult.ErzeugerEinheit(nr, art != null && (art == 1 || art == 2) ? art : null,
+                einheiten.add(new ProbeResult.ErzeugerEinheit(nr, art != null && art >= 1 && art <= 3 ? art : null,
                         nenn != null && nenn >= 0 && nenn <= 65_534 ? nenn : null, name(e, "typ_name")));
             }
         }
