@@ -524,7 +524,7 @@ export function MesswerteSection({
           <>
             {err && stale && <PeriodeFehlgeschlagen periode={label} onRetry={retry} />}
 
-            <Kennzahlen label={`Energie · ${label}`} gleich anzahl={kennzahlen.length}>
+            <Kennzahlen label={`Energie · ${label}`} gleich>
               {kennzahlen.map((k) => (
                 <Kennzahl
                   key={k.key}

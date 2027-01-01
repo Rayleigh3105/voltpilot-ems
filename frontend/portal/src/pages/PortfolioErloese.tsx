@@ -183,10 +183,7 @@ export function PortfolioErloese({ sites }: { sites: Site[] }) {
           <>
             {err && stale && <PeriodeFehlgeschlagen periode={label} onRetry={retry} />}
 
-            <Kennzahlen
-              label={`Erlöse aller Anlagen · ${label}`}
-              anzahl={kennzahlen.length - 1 + (steuerung ? 1 : 0)}
-            >
+            <Kennzahlen label={`Erlöse aller Anlagen · ${label}`}>
               {kennzahlen.map((k) => (
                 <Kennzahl
                   key={k.id}

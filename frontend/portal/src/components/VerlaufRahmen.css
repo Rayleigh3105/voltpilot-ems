@@ -606,7 +606,10 @@
     flex-direction: column;
     flex-wrap: nowrap;
   }
-  .vp-vr-kpi,
+  /* So spezifisch wie die Regeln für mittlere Breite, sonst gälte deren
+     Grundmaß hier als Höhe. */
+  .vp-vr-kpis:not(.gleich) > .vp-vr-kpi,
+  .vp-vr-kpis.gleich > .vp-vr-kpi,
   .vp-vr-kpis:not(.gleich) > .vp-vr-kpi.haupt {
     flex: none;
     min-width: 0;

@@ -61,5 +61,8 @@ test('Große Zahlen im Verlauf sind bei jeder Fensterbreite ganz lesbar', async 
         .filter((v) => v.scrollWidth > v.clientWidth || v.getBoundingClientRect().right > kachel.getBoundingClientRect().right + 0.5)
         .map((v) => v.textContent)));
     expect(zuEng, `Breite ${breite}`).toEqual([]);
+    // Keine Kachel verschwindet unter dem Rand ihrer Liste.
+    const verdeckt = await page.locator('.vp-vr-kpis').first().evaluate((liste) => liste.scrollHeight - liste.clientHeight);
+    expect(verdeckt, `Breite ${breite}`).toBeLessThanOrEqual(0);
   }
 });

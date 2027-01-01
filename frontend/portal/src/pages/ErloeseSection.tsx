@@ -415,7 +415,7 @@ export function ErloeseSection({
           <>
             {err && stale && <PeriodeFehlgeschlagen periode={label} onRetry={retry} />}
 
-            <Kennzahlen label={`Erlöse · ${label}`} anzahl={kennzahlen.length - 1 + (band ? 1 : 0)}>
+            <Kennzahlen label={`Erlöse · ${label}`}>
               {kennzahlen.map((k) => (
                 <Kennzahl
                   key={k.id}

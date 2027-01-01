@@ -12,7 +12,7 @@
  * Reine Render-Bausteine: Zahlen, Wörter und Zustände kommen fertig aus den
  * Ableitungen der Seiten.
  */
-import type { CSSProperties, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import type { VerlaufRest } from '../lage';
 import { InfoTip } from './InfoTip';
 import './VerlaufRahmen.css';
@@ -116,13 +116,10 @@ export function VerlaufStatus({
 export function Kennzahlen({
   label,
   gleich,
-  anzahl,
   children,
 }: {
   label: string;
   gleich?: boolean;
-  /** Zahl der Kacheln NEBEN der Hauptzahl (bzw. aller bei `gleich`) — für das Raster. */
-  anzahl?: number;
   children: ReactNode;
 }) {
   return (
@@ -130,7 +127,6 @@ export function Kennzahlen({
       className={`vp-vr-kpis${gleich ? ' gleich' : ''}`}
       role="group"
       aria-label={label}
-      style={anzahl ? ({ '--vp-vr-kpi-n': anzahl } as CSSProperties) : undefined}
     >
       {children}
     </div>

@@ -143,7 +143,7 @@ export function PortfolioMesswerte({ sites }: { sites: Site[] }) {
           <>
             {err && stale && <PeriodeFehlgeschlagen periode={label} onRetry={retry} />}
 
-            <Kennzahlen label={`Energie aller Anlagen · ${label}`} gleich anzahl={kennzahlen.length}>
+            <Kennzahlen label={`Energie aller Anlagen · ${label}`} gleich>
               {kennzahlen.map((k) => (
                 <Kennzahl
                   key={k.key}
