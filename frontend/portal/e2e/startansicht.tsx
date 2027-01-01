@@ -1,4 +1,6 @@
 import { netzanschlussBuehne } from './netzanschluss-buehne';
+import { ausstattungApi } from '../src/ausstattungApi';
+import { ausstattungFaehigkeiten, type AusstattungArtId } from '../src/ausstattung';
 import { StandortNetzanschluessePage } from '../src/pages/StandortNetzanschluessePage';
 import App from '../src/App';
 import { darf, kannTechnikSchalterSehen, RechteStandort, showTechnicalLayer, teilansichtKopf } from '../src/rollen';
@@ -1352,6 +1354,46 @@ const kpisOhneGrundlage = async (): Promise<PortfolioKpi> => {
   };
 };
 Object.assign(api, { portfolioKpis: kpisOhneGrundlage, history: ohneAntwortDerMomentaufnahme });
+// `&reihen=1`: die Anlagen-Karten bekommen Tages-Historie und Ausstattung. An Halle 2 misst nur der Zähler am
+// Netzanschluss (ein Windrad speist ein), Halle 1 misst Erzeugung und Verbrauch, Werk Lindach nur den Verbrauch.
+// Alle Zahlen sind erfunden; die Momentaufnahme selbst kennt keine Messreihe.
+if (params.get('reihen') === '1') {
+  const tag = (i: number) => new Date(2026, 9, 20, 0, i * 15).toISOString();
+  const viertel = Array.from({ length: 41 }, (_, i) => i);
+  const sonne = (i: number) => Math.round(42 * Math.max(0, Math.sin(((i / 4 - 7) * Math.PI) / 11)) * 10) / 10;
+  const last = (i: number, grund: number) => Math.round(grund * (1 + 0.25 * Math.sin(i * 0.4)) * 10) / 10;
+  const boee = (i: number) => (i >= 18 && i <= 21 ? null : Math.round(24 * (0.65 + 0.3 * Math.sin(i * 0.22)) * 10) / 10);
+  const reihe = (id: string) => viertel.map((i) => ({
+    start: tag(i),
+    pvKwh: id === an1 ? sonne(i) : null,
+    loadKwh: id === an1 ? last(i, 55) : id === an3 ? last(i, 9) : null,
+    gridImportKwh: id === an2 ? (boee(i) == null ? null : 0) : 10,
+    gridExportKwh: id === an2 ? boee(i) : 0,
+    batteryChargeKwh: null, batteryDischargeKwh: null, socMinPct: null, socMaxPct: null, socLastPct: null,
+    priceEurMwh: null, costEur: null,
+  }));
+  const summe = (id: string, feld: 'pvKwh' | 'loadKwh' | 'gridExportKwh') =>
+    reihe(id).reduce<number | null>((s, b) => (b[feld] == null ? s : (s ?? 0) + b[feld]), null);
+  for (const site of overview.sites) {
+    site.energyToday = {
+      pvKwh: summe(site.id, 'pvKwh'), loadKwh: summe(site.id, 'loadKwh'),
+      gridImportKwh: 0, gridExportKwh: summe(site.id, 'gridExportKwh'),
+    } as OverviewSite['energyToday'];
+    if (site.id === an2) site.live = { ...site.live!, gridKw: -96.5 };
+  }
+  const arten: Record<string, AusstattungArtId[]> = { [an1]: ['solar', 'batteriespeicher'], [an2]: ['wind'], [an3]: [] };
+  Object.assign(api, {
+    history: async (id: string) => ({
+      range: 'day', from: tag(0), to: tag(96), bucketMinutes: 15, buckets: reihe(id), totals: {}, protocol: [], plan: [],
+    }),
+  });
+  Object.assign(ausstattungApi, {
+    ausstattung: async (id: string) => ({
+      arten: arten[id], quelle: 'angabe', angabe: { arten: arten[id], angegebenAm: STAND }, abgeleitet: [],
+      faehigkeiten: ausstattungFaehigkeiten(arten[id]),
+    }),
+  });
+}
 if (rechteAnsicht && params.get('person') === 'MD') {
   Object.assign(api, {
     schedule: async () => ({ deviceId: 'E-1', slots: [] }),

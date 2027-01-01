@@ -151,3 +151,22 @@ test('Telefon: ein Standort mit mehreren Anlagen trägt die Reiter der Ebene, �
   await reiter.getByRole('tab', { name: 'Übersicht' }).click();
   await expect(page.locator('body')).toHaveAttribute('data-route', `#/standort/${ST1}`);
 });
+
+// Ziel „Übersicht rechnet Anlagen mit nur einem Netz-Zähler richtig mit“: die Anlagen-Karten von Unternehmen und
+// Standort zeichnen an Halle 2 die Einspeisung, die gemessenen Anlagen bleiben.
+for (const breite of BREITEN) {
+  for (const [ebene, query, route] of [
+    ['Unternehmen', 'bild=unternehmen&reihen=1', '#/portfolio'],
+    ['Standort', 'bild=standort&reihen=1', `#/standort/${ST1}`],
+  ]) {
+    test(`${ebene} ${breite} px: nur mit Netz-Zähler zeigt die Karte die Einspeisung`, async ({ page }) => {
+      await oeffne(page, `${query}${route}`, breite);
+      const karte = (name: string) => page.locator('.vp-ae', { hasText: name });
+      await expect(karte('Halle 2').locator('.vp-ae-stats')).toContainText(/Einspeisung · heute[\d.]+\skWh/);
+      await expect(karte('Halle 2').locator('.vp-ae-spark .ex-l')).toHaveAttribute('d', /^M/);
+      await expect(karte('Halle 1').locator('.vp-ae-spark .pv-l')).toHaveAttribute('d', /^M/);
+      await expect(karte('Halle 1').locator('.ex-l')).toHaveCount(0);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+    });
+  }
+}

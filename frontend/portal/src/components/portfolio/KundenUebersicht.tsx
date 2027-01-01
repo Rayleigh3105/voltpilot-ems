@@ -178,6 +178,9 @@ function HeuteBlock({
       ) : (
         kurveLaedt && <TagesKurvePlatzhalter />
       )}
+      {kurve && kurve.max > 0 && kurve.fehlt.length > 0 && (
+        <p className="vp-ku-fehlt">{kurve.fehlt.join(' ')}</p>
+      )}
       {(heute.erzeugt || heute.verbraucht) && (
         <div className="vp-ku-legende">
           {heute.erzeugt && (
@@ -240,7 +243,7 @@ function Kurve({ kurve, jetztX, max }: { kurve: TagesKurve; jetztX: number; max:
       viewBox={`0 0 ${B} ${H}`}
       preserveAspectRatio="none"
       role="img"
-      aria-label="Erzeugung und Verbrauch aller Anlagen heute bis jetzt"
+      aria-label={`Erzeugung und Verbrauch ${kurve.fehlt.length ? 'der gemessenen' : 'aller'} Anlagen heute bis jetzt`}
     >
       <rect className="offen" x={jetztX} y={0} width={Math.max(0, B - jetztX)} height={UNTEN} />
       <line className="achse" x1={0} x2={B} y1={UNTEN} y2={UNTEN} />

@@ -418,7 +418,16 @@ export function PortfolioCockpit({
         bloecke={bloecke}
         heute={heute}
         heuteLaedt={!earningsLoaded}
-        kurve={historien ? tagesKurve(historien, now) : null}
+        kurve={
+          historien
+            ? tagesKurve(
+                historien,
+                now,
+                new Set(overview.sites.filter((s) => s.deviceCount === 0).map((s) => s.id)),
+                ausstattungen,
+              )
+            : null
+        }
         kurveLaedt={tagesHistorie.loading}
         jetzt={jetztBlock(overview, now, ausstattungen)}
         anlagen={anlagenKarten({ overview, aggregat: heute.aggregat, historien, now, ausstattungen })}

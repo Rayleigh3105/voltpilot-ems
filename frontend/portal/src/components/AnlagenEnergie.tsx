@@ -61,7 +61,8 @@ function Stat({ s }: { s: EnergieStat }) {
 
 /**
  * Die kleine Tages-Verlaufskurve der Anlage in Rollen-Farben: PV-Fläche + -Linie
- * (orange, nur mit PV-Rolle) und Verbrauch (violett). Rendert mit der GEMEINSAMEN
+ * (orange, nur mit PV-Rolle) und Verbrauch (violett); an einem Erzeuger mit nur
+ * einem Netz-Zähler die Einspeisung in der Netzfarbe. Rendert mit der GEMEINSAMEN
  * Kurvengeometrie ({@link flaeche}/{@link pfad}).
  *
  * Sie zieht den GEMESSENEN Bereich (erste bis letzte Viertelstunde mit Wert, bis
@@ -74,7 +75,7 @@ function Spark({ kurve, zeigtPv }: { kurve: AnlageKurve; zeigtPv: boolean }) {
   let von = -1;
   let letzte = -1;
   for (let i = 0; i <= bis; i++) {
-    if (kurve.load[i] != null || (zeigtPv && kurve.pv[i] != null)) {
+    if (kurve.load[i] != null || (zeigtPv && kurve.pv[i] != null) || kurve.einspeisung?.reihe[i] != null) {
       if (von < 0) von = i;
       letzte = i;
     }
@@ -82,9 +83,11 @@ function Spark({ kurve, zeigtPv }: { kurve: AnlageKurve; zeigtPv: boolean }) {
   if (von < 0) return null;
   const pv = kurve.pv.slice(von, letzte + 1);
   const load = kurve.load.slice(von, letzte + 1);
+  const ex = kurve.einspeisung?.reihe.slice(von, letzte + 1) ?? null;
   const n = letzte - von + 1;
-  const werte = (zeigtPv ? [...pv, ...load] : load).filter((v): v is number => v != null);
-  const max = Math.max(0, ...werte) * 1.1;
+  const werte = [...(zeigtPv ? pv : []), ...load, ...(ex ?? [])].filter((v): v is number => v != null);
+  // Eine gemessene Einspeisung von null (Flaute) ist eine Linie am Boden, keine leere Fläche.
+  const max = Math.max(0, ...werte) * 1.1 || (ex ? 1 : 0);
   if (max <= 0) return null;
   const W = 300;
   const H = 40;
@@ -100,6 +103,8 @@ function Spark({ kurve, zeigtPv }: { kurve: AnlageKurve; zeigtPv: boolean }) {
       <line className="achse" x1={0} x2={W} y1={boden} y2={boden} />
       {zeigtPv && <path className="pv-a" d={flaeche(pv, max, n - 1, boden, W, n)} />}
       {zeigtPv && <path className="pv-l" d={pfad(pv, max, n - 1, boden, W, n)} />}
+      {ex && <path className="ex-a" d={flaeche(ex, max, n - 1, boden, W, n)} />}
+      {ex && <path className="ex-l" d={pfad(ex, max, n - 1, boden, W, n)} />}
       <path className="ld-l" d={pfad(load, max, n - 1, boden, W, n)} />
     </svg>
   );

@@ -195,7 +195,12 @@
   fill: var(--vp-c-chart-pv, #e65100);
   opacity: 0.16;
 }
+.vp-ae-spark .ex-a {
+  fill: var(--vp-c-chart-grid, #0e7490);
+  opacity: 0.16;
+}
 .vp-ae-spark .pv-l,
+.vp-ae-spark .ex-l,
 .vp-ae-spark .ld-l {
   fill: none;
   stroke-width: 2;
@@ -204,6 +209,9 @@
 }
 .vp-ae-spark .pv-l {
   stroke: var(--vp-c-chart-pv, #e65100);
+}
+.vp-ae-spark .ex-l {
+  stroke: var(--vp-c-chart-grid, #0e7490);
 }
 .vp-ae-spark .ld-l {
   stroke: var(--vp-c-chart-load, #8b5cf6);

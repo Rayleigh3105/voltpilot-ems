@@ -25,6 +25,7 @@
 import type { AnlagenZeile, ZeilenZustand } from './portfolioCockpit';
 import type { History } from './api';
 import { fmtNum } from './format';
+import { einspeisungTag, viertelstunde, type EinspeisungTag } from './nurNetzZaehler';
 
 /** Der Farbkanal einer Energie-Angabe — die Rollen-Töne des Flusses. */
 export type EnergieRolle = 'load' | 'pv' | 'grid' | 'batt';
@@ -71,6 +72,8 @@ export interface AnlageKurve {
   load: (number | null)[];
   /** Index der aktuellen Viertelstunde (0..95); rechts davon ist nichts gemessen. */
   jetzt: number;
+  /** Gesetzt, wenn an der Anlage nur der Netz-Zähler misst (`nurNetzZaehler.ts`): die Einspeisung des Tages. */
+  einspeisung?: EinspeisungTag;
 }
 
 /**
@@ -93,23 +96,23 @@ function vwert(v: number | null | undefined): number | null {
   return typeof v === 'number' && Number.isFinite(v) ? v : null;
 }
 
-function viertelstunde(iso: string): number | null {
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return null;
-  return d.getHours() * 4 + Math.floor(d.getMinutes() / 15);
-}
-
 /**
  * Die Tageskurve einer Anlage aus ihrer Tages-Historie: PV und Verbrauch je
  * Viertelstunde (kWh × 4 = kW). `null`, wenn keine Historie/Werte vorliegen —
- * dann zeigt die Karte keine Kurve (keine erfundene Linie).
+ * dann zeigt die Karte keine Kurve (keine erfundene Linie). Mit `nurNetz` zählt
+ * statt der Erzeugung die Einspeisung am Netz-Zähler.
  */
-export function anlageKurve(history: History | null | undefined, now: Date): AnlageKurve | null {
+export function anlageKurve(
+  history: History | null | undefined,
+  now: Date,
+  nurNetz = false,
+): AnlageKurve | null {
   if (!history || history.buckets.length === 0) return null;
   const pv: (number | null)[] = Array(96).fill(null);
   const load: (number | null)[] = Array(96).fill(null);
   const faktor = 60 / (history.bucketMinutes || 15);
-  let hat = false;
+  const einspeisung = nurNetz ? einspeisungTag(history) : null;
+  let hat = einspeisung != null;
   for (const b of history.buckets) {
     const i = viertelstunde(b.start);
     if (i == null || i < 0 || i > 95) continue;
@@ -125,7 +128,8 @@ export function anlageKurve(history: History | null | undefined, now: Date): Anl
     }
   }
   if (!hat) return null;
-  return { pv, load, jetzt: now.getHours() * 4 + Math.floor(now.getMinutes() / 15) };
+  const jetzt = now.getHours() * 4 + Math.floor(now.getMinutes() / 15);
+  return { pv, load, jetzt, ...(einspeisung ? { einspeisung } : {}) };
 }
 
 /** Der Anlagentyp als Wort — aus den modellierten Rollen, nicht aus einem Messwert. */
@@ -194,7 +198,8 @@ function speicherStat(z: AnlagenZeile): EnergieStat {
 
 /**
  * Das Energiedaten-Modell einer Anlage. Immer: Verbrauch heute und Netz jetzt.
- * Erzeugung nur mit PV-Rolle, Speicher nur mit Speicher-Rolle (`roleCounts`).
+ * Erzeugung nur mit PV-Rolle, Speicher nur mit Speicher-Rolle (`roleCounts`); an
+ * einem Erzeuger mit nur einem Netz-Zähler statt der Erzeugung die Einspeisung.
  *
  * Die ROLLE entscheidet, nicht die Telemetrie: eine reine Messanlage trägt genau
  * zwei Angaben (Verbrauch, Netz), auch wenn der Simulator ihr ein PV-/Speicher-
@@ -209,7 +214,9 @@ export function anlageEnergie(
   kurve: AnlageKurve | null = null,
 ): AnlageEnergie {
   const stats: EnergieStat[] = [energieZahl('load', 'Verbrauch', z.verbrauchKwh, 'kWh', 'heute', 0)];
-  if (rollen.pv > 0) stats.push(energieZahl('pv', 'Erzeugung', z.erzeugungKwh, 'kWh', 'heute', 0));
+  // Nur der Netz-Zähler misst: die Einspeisung steht dort, wo sonst die Erzeugung stünde.
+  if (kurve?.einspeisung) stats.push(energieZahl('grid', 'Einspeisung', kurve.einspeisung.kwh, 'kWh', 'heute', 0));
+  else if (rollen.pv > 0) stats.push(energieZahl('pv', 'Erzeugung', z.erzeugungKwh, 'kWh', 'heute', 0));
   stats.push(netzStat(z.netz));
   if (rollen.storage > 0) stats.push(speicherStat(z));
   return {

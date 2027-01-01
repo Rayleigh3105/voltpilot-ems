@@ -181,3 +181,33 @@ describe('anlageKurve', () => {
     expect(anlageKurve(hist([]), now)).toBeNull();
   });
 });
+
+// Ziel „Übersicht rechnet Anlagen mit nur einem Netz-Zähler richtig mit“: die Anlagen-Karten von Unternehmen und
+// Standort zeigen dieselbe Einspeisung wie die Übersicht. So liefert die Historie eine Anlage mit nur diesem Zähler.
+describe('nur der Netz-Zähler misst', () => {
+  const now = new Date(2026, 9, 5, 12, 0);
+  const um = (viertel: number) => new Date(2026, 9, 5, 10, viertel * 15).toISOString();
+  const zaehler = (viertel: number, gridExportKwh: number | null): HistoryBucket => ({
+    ...bucket(um(viertel), null, null),
+    gridExportKwh,
+  });
+  const boeig = hist([zaehler(0, 1012.25), zaehler(1, null), zaehler(2, 934.75)]);
+
+  it('Kurve in kW mit Lücke, die Energie des Tages statt „Erzeugung –“', () => {
+    const k = anlageKurve(boeig, now, true)!;
+    expect(k.einspeisung!.reihe.slice(40, 43)).toEqual([4049, null, 3739]);
+    const stats = anlageEnergie(zeile(), { pv: 1, storage: 0 }, false, k).stats;
+    expect(stats.map((s) => s.label)).toEqual(['Verbrauch', 'Einspeisung', 'Netz']);
+    expect(stats[1]).toEqual({ rolle: 'grid', label: 'Einspeisung', wert: '1.947', einheit: 'kWh', zeit: 'heute' });
+  });
+
+  it('auch ohne PV-Rolle (Windrad), und eine Flaute ist „0“, keine Lücke', () => {
+    const k = anlageKurve(hist([zaehler(0, 0)]), now, true)!;
+    expect(anlageEnergie(zeile(), { pv: 0, storage: 0 }, false, k).stats[1].wert).toBe('0');
+  });
+
+  it('ohne die Regel bleibt die Karte wie vorher: keine Einspeisung aus denselben Werten', () => {
+    expect(anlageKurve(boeig, now)).toBeNull();
+    expect(anlageKurve(hist([zaehler(0, null)]), now, true)).toBeNull();
+  });
+});

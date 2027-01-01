@@ -49,10 +49,56 @@ describe('tagesKurve', () => {
     )!;
     expect(k.pv[40]).toBe(6);
     expect(k.load[40]).toBe(3);
+    // 'c' hat am ganzen Tag nichts: sie fehlt, statt Lücken zu machen.
+    expect(k.fehlt).toEqual(['In der Kurve fehlt C: heute keine Messwerte für Erzeugung und Verbrauch.']);
     // 10:15 fehlt bei B → keine Teilsumme, eine Lücke.
     expect(k.pv[41]).toBeNull();
     expect(k.jetzt).toBe(41);
     expect(k.max).toBe(6);
+  });
+
+  // Ziel „Übersicht rechnet Anlagen mit nur einem Netz-Zähler richtig mit“: so liefert die Historie eine Anlage, an der
+  // nur der Zähler am Netz misst.
+  const nurZaehler = (start: Date): HistoryBucket => ({
+    ...eimer(start, 0, 0), pvKwh: null, loadKwh: null, gridExportKwh: 1187.5,
+  });
+
+  it('eine Anlage ohne Erzeugung und Verbrauch nimmt den anderen die Kurve nicht', () => {
+    const k = tagesKurve(
+      [
+        { siteId: 'a', name: 'Haus', history: hist([eimer(t(10), 1, 0.5)]) },
+        { siteId: 'w', name: 'Windpark', history: hist([nurZaehler(t(10))]) },
+      ],
+      t(10, 20),
+    )!;
+    expect(k.pv[40]).toBe(4);
+    expect(k.load[40]).toBe(2);
+    expect(k.max).toBe(4);
+    expect(k.fehlt).toEqual(['In der Kurve fehlt Windpark: heute keine Messwerte für Erzeugung und Verbrauch.']);
+  });
+
+  it('nennt jede fehlende Anlage mit ihrem Grund, eine ohne Gerät nicht', () => {
+    const k = tagesKurve(
+      [
+        { siteId: 'a', name: 'Haus', history: hist([eimer(t(10), 1, 0.5)]) },
+        { siteId: 'w', name: 'Windpark', history: hist([nurZaehler(t(10))]) },
+        { siteId: 'b', name: 'Biogas', history: hist([nurZaehler(t(10))]) },
+        { siteId: 'f', name: 'Halle', history: null, fehler: true },
+        { siteId: 'n', name: 'Neubau', history: hist([]) },
+        // Nur der Verbrauch: zählt im Verbrauch mit; wer erzeugt, fehlt in der Erzeugung, ein Bezieher nicht.
+        { siteId: 's', name: 'Scheune', history: hist([{ ...eimer(t(10), 0, 2), pvKwh: null }]) },
+        { siteId: 'l', name: 'Lager', history: hist([{ ...eimer(t(10), 0, 1), pvKwh: null }]) },
+      ],
+      t(10, 20),
+      new Set(['n']),
+      new Map([['s', { arten: ['solar'] as AusstattungArtId[], quelle: 'angabe' as const, faehigkeiten: ausstattungFaehigkeiten(['solar']) }]]),
+    )!;
+    expect([k.pv[40], k.load[40]]).toEqual([4, 14]);
+    expect(k.fehlt).toEqual([
+      'In der Kurve fehlen Biogas und Windpark: heute keine Messwerte für Erzeugung und Verbrauch.',
+      'In der Kurve fehlt Halle: Werte konnten nicht geladen werden.',
+      'In der Erzeugung fehlt Scheune: heute keine Messwerte.',
+    ]);
   });
 
   it('ohne Werte gibt es keine Kurve', () => {
@@ -272,6 +318,20 @@ describe('anlagenKarten - ohne Messwert der Erzeugung zeigt die Kurve die Einspe
     expect(k.kurve!.slice(40, 45)).toEqual([4049, 4750, null, null, 3739]);
     // 1012,25 + 1187,5 + 934,75 = 3134,5, auf ganze kWh
     expect(k.einspeisung).toBe('3.135\u00a0kWh');
+  });
+
+  // Ziel „Übersicht rechnet Anlagen mit nur einem Netz-Zähler richtig mit“: die erste Zahl nennt auch am Solarpark
+  // die Einspeisung (die Übersicht liefert -3700 kW am Netz).
+  it('Solarpark nur mit Netz-Zähler: die erste Zahl ist die Einspeisung, auch bevor die Historie da ist', () => {
+    const erwartet = { name: 'Einspeisung', wert: '3.700,0\u00a0kW' };
+    expect(karte(windEimer, stand(['solar'])).zahlen[0]).toEqual(erwartet);
+    expect(karte([], stand(['solar'])).zahlen[0]).toEqual(erwartet);
+  });
+
+  it('wo Solar gemessen wird, heißt die erste Zahl weiter „Sonne“', () => {
+    expect(karte(haus, stand(['solar']), { livePv: 6.8 }).zahlen[0].name).toBe('Sonne');
+    expect(karte(windEimer, stand(['solar'], [{ art: 'solar', belege: ['messung'] }])).zahlen[0].name).toBe('Sonne');
+    expect(karte(windEimer, null).zahlen[0].name).toBe('Sonne');
   });
 
   it('Flaute: gemessene Null ist eine Linie am Boden und „0 kWh“, keine Lücke', () => {

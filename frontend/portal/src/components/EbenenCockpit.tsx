@@ -36,6 +36,8 @@ import {
   type PortfolioBausteinId,
 } from '../portfolioCockpit';
 import { anlageEnergie, anlageKurve } from '../anlageEnergie';
+import { ohneErzeugungsMesswert } from '../nurNetzZaehler';
+import { useAusstattungen } from '../useAusstattungen';
 import { AnlagenEnergie } from './AnlagenEnergie';
 import { usePortfolioHistorie } from '../usePortfolioHistorie';
 import { usePortfolioKpis } from '../usePortfolioKpis';
@@ -304,6 +306,10 @@ export function EbenenCockpit({
   const histById = useMemo(
     () => new Map((historien ?? []).map((h) => [h.siteId, h.history] as const)),
     [historien],
+  );
+  // Wer nur am Netz-Zähler misst, entscheidet die Ausstattung - mit derselben Grenze wie die Kurven.
+  const ausstattungen = useAusstattungen(
+    !nurAnlagen && anlagenDerSicht.length <= KURVEN_BIS_ANLAGEN ? anlagenDerSicht.map((a) => a.id) : [],
   );
   // Konzept §4.2: das Kennzahl-Kachelraster der Unternehmens-Übersicht (Leitkennzahl,
   // Verbrauch vs. Vorjahr, Lastspitze, Kosten) aus dem Backend-Aggregat.
@@ -637,13 +643,17 @@ export function EbenenCockpit({
   const nichtZugeordnetSet = new Set(
     standortVorschlag?.gruppen.flatMap((g) => g.anlagen.map((a) => a.anlageId)) ?? [],
   );
-  const energieKarte = (z: AnlagenZeile) =>
-    anlageEnergie(
+  const siteById = new Map(sicht.sites.map((s) => [s.id, s] as const));
+  const energieKarte = (z: AnlagenZeile) => {
+    const site = siteById.get(z.id);
+    const history = histById.get(z.id) ?? null;
+    return anlageEnergie(
       z,
       rollenById.get(z.id) ?? { pv: 0, storage: 0, steuert: false },
       nichtZugeordnetSet.has(z.id),
-      anlageKurve(histById.get(z.id) ?? null, now),
+      anlageKurve(history, now, site != null && ohneErzeugungsMesswert(site, ausstattungen.get(z.id) ?? null, history)),
     );
+  };
   const energieGruppen = gruppen
     ? gruppen.map((g) => ({ key: g.key, kopf: g.kopf, karten: g.zeilen.map(energieKarte), leer: g.leer }))
     : null;

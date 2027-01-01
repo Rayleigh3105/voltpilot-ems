@@ -78,6 +78,13 @@ for (const breite of [375, 1440]) {
       await expect(karte(name).locator('.vp-ku-spark .ex-l')).toHaveAttribute('d', /^M/);
       await expect(karte(name)).not.toContainText('Erzeugung');
     }
+    // Ziel „Übersicht rechnet Anlagen mit nur einem Netz-Zähler richtig mit“.
+    await expect(karte('Solarpark Talweg').locator('dl div').first()).toHaveText(/^Einspeisung752,0\skW$/);
+    await expect(page.locator('.vp-ku-kurve .pv-l')).toHaveAttribute('d', /^M/);
+    await expect(page.locator('.vp-ku-kurve .ld-l')).toHaveAttribute('d', /^M/);
+    await expect(page.locator('.vp-ku-fehlt')).toHaveText(
+      /^In der Kurve fehlen Biogas Lindenhof, Solarpark Talweg und Windpark Hohe Heide: /,
+    );
     const haus = karte('Haus Birkenweg');
     await expect(haus.locator('.vp-ku-spark .pv-l')).toHaveAttribute('d', /^M/);
     await expect(haus.locator('.vp-ku-einspeisung')).toHaveCount(0);

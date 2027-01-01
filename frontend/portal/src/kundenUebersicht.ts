@@ -17,10 +17,12 @@
  * - **Kein Ladestand-Mittel.** Der Ladestand steht nur je Anlage; über alle
  *   Anlagen wird nur gezählt, wie viele gerade laden oder entladen.
  * - **Die Tageskurve hat Lücken, wo eine Anlage fehlt** — eine Summe über
- *   einen Teil der Anlagen wäre ein Einbruch, den es nicht gab.
+ *   einen Teil der Anlagen wäre ein Einbruch, den es nicht gab. Eine Anlage,
+ *   die eine Größe den ganzen Tag nicht liefert, macht keine Lücke: sie steht
+ *   nicht in der Kurve, und die Übersicht nennt sie.
  */
-import type { AusstattungAbgeleitet } from './ausstattung';
 import { portfolioErsteZahl, type AusstattungStand } from './ausstattungFlaechen';
+import { einspeisungTag, ohneErzeugungsMesswert, viertelstunde, type AusstattungKarte } from './nurNetzZaehler';
 import { erzeugungsQuelle } from './erzeugungsart';
 import type { Earnings, History, HistoryRange, Overview, OverviewSite } from './api';
 import { siteLiveFresh } from './fleet';
@@ -242,51 +244,74 @@ export interface TagesKurve {
   jetzt: number;
   /** Größter Wert beider Reihen (für den gemeinsamen Maßstab). */
   max: number;
+  /** Je ein Satz über Anlagen, die in der Kurve fehlen; leer, wenn alle darin sind. */
+  fehlt: string[];
 }
 
-function viertelstunde(iso: string): number | null {
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return null;
-  return d.getHours() * 4 + Math.floor(d.getMinutes() / 15);
+function aufzaehlung(namen: readonly string[]): string {
+  return namen.length < 2 ? namen.join('') : `${namen.slice(0, -1).join(', ')} und ${namen[namen.length - 1]}`;
 }
 
 /**
- * Summiert Erzeugung und Verbrauch aller Anlagen je Viertelstunde (kWh × 4 =
- * kW). Eine Viertelstunde zählt nur, wenn JEDE Anlage mit Werten an diesem
- * Tag sie trägt — sonst bleibt sie eine Lücke. `null`, wenn keine Anlage
- * Werte hat.
+ * Summiert Erzeugung und Verbrauch je Viertelstunde (kWh × 4 = kW). Mitgerechnet
+ * wird je Anlage, was sie an diesem Tag überhaupt liefert. Eine Viertelstunde
+ * zählt nur, wenn jede dieser Anlagen alles davon trägt — sonst bleibt sie eine
+ * Lücke. `null`, wenn keine Anlage Historie hat.
+ *
+ * `ohneGeraet`: Anlagen ohne Gerät werden nicht als fehlend genannt, ihre Karte
+ * sagt es schon. `ausstattungen`: nur wer erzeugt, fehlt in der Erzeugung.
  */
-export function tagesKurve(inputs: readonly PortfolioHistoryInput[], now: Date): TagesKurve | null {
-  const mitWerten = inputs.filter((i) => i.history && i.history.buckets.length > 0) as {
-    history: History;
-  }[];
-  if (mitWerten.length === 0) return null;
-  const pv: (number | null)[] = Array(96).fill(null);
-  const load: (number | null)[] = Array(96).fill(null);
-  const zaehler: number[] = Array(96).fill(0);
-  const pvSumme: number[] = Array(96).fill(0);
-  const loadSumme: number[] = Array(96).fill(0);
-  for (const { history } of mitWerten) {
-    const faktor = 60 / (history.bucketMinutes || 15);
-    for (const b of history.buckets) {
+export function tagesKurve(
+  inputs: readonly PortfolioHistoryInput[],
+  now: Date,
+  ohneGeraet?: ReadonlySet<string>,
+  ausstattungen?: ReadonlyMap<string, AusstattungKarte> | null,
+): TagesKurve | null {
+  if (!inputs.some((i) => i.history && i.history.buckets.length > 0)) return null;
+  const anlagen = inputs.map((input) => {
+    const pv: (number | null)[] = Array(96).fill(null);
+    const load: (number | null)[] = Array(96).fill(null);
+    const faktor = 60 / (input.history?.bucketMinutes || 15);
+    for (const b of input.history?.buckets ?? []) {
       const i = viertelstunde(b.start);
       if (i == null || i < 0 || i > 95) continue;
       const p = num(b.pvKwh);
       const l = num(b.loadKwh);
-      if (p == null || l == null) continue;
-      zaehler[i] += 1;
-      pvSumme[i] += p * faktor;
-      loadSumme[i] += l * faktor;
+      if (p != null) pv[i] = p * faktor;
+      if (l != null) load[i] = l * faktor;
     }
-  }
+    return { input, pv, load, hatPv: pv.some((v) => v != null), hatLoad: load.some((v) => v != null) };
+  });
+  const dabei = anlagen.filter((a) => a.hatPv || a.hatLoad);
+  const pv: (number | null)[] = Array(96).fill(null);
+  const load: (number | null)[] = Array(96).fill(null);
   let max = 0;
   for (let i = 0; i < 96; i++) {
-    if (zaehler[i] !== mitWerten.length) continue;
-    pv[i] = pvSumme[i];
-    load[i] = loadSumme[i];
-    max = Math.max(max, pvSumme[i], loadSumme[i]);
+    const voll = dabei.every((a) => (!a.hatPv || a.pv[i] != null) && (!a.hatLoad || a.load[i] != null));
+    if (dabei.length === 0 || !voll) continue;
+    const summe = (werte: (number | null)[]) =>
+      werte.length ? werte.reduce<number>((s, v) => s + (v ?? 0), 0) : null;
+    pv[i] = summe(dabei.filter((a) => a.hatPv).map((a) => a.pv[i]));
+    load[i] = summe(dabei.filter((a) => a.hatLoad).map((a) => a.load[i]));
+    max = Math.max(max, pv[i] ?? 0, load[i] ?? 0);
   }
-  return { pv, load, jetzt: now.getHours() * 4 + Math.floor(now.getMinutes() / 15), max };
+
+  const genannt = anlagen.filter((a) => !ohneGeraet?.has(a.input.siteId));
+  const fehlt: string[] = [];
+  const satz = (liste: typeof anlagen, wo: string, grund: string) => {
+    if (liste.length === 0) return;
+    fehlt.push(`${wo} ${liste.length === 1 ? 'fehlt' : 'fehlen'} ${aufzaehlung(liste.map((a) => a.input.name).sort((x, y) => x.localeCompare(y, 'de')))}: ${grund}.`);
+  };
+  const leer = genannt.filter((a) => !a.hatPv && !a.hatLoad);
+  satz(leer.filter((a) => !a.input.fehler), 'In der Kurve', 'heute keine Messwerte für Erzeugung und Verbrauch');
+  satz(leer.filter((a) => a.input.fehler), 'In der Kurve', 'Werte konnten nicht geladen werden');
+  satz(
+    genannt.filter((a) => !a.hatPv && a.hatLoad && ausstattungen?.get(a.input.siteId)?.faehigkeiten?.erzeugt),
+    'In der Erzeugung',
+    'heute keine Messwerte',
+  );
+  satz(genannt.filter((a) => a.hatPv && !a.hatLoad), 'Im Verbrauch', 'heute keine Messwerte');
+  return { pv, load, jetzt: now.getHours() * 4 + Math.floor(now.getMinutes() / 15), max, fehlt };
 }
 
 // ---------------------------------------------------------------------------
@@ -440,11 +465,18 @@ function satzVon(s: OverviewSite, now: Date, ausstattung: AusstattungStand): str
 
 /**
  * Die erste Zahl einer Karte (Konzept Anlagenarten P4): „Sonne“, wo es Solar gibt oder die Ausstattung unbekannt ist
- * (wie vorher); an einer Erzeugeranlage ohne Sonne die Einspeisung am Netzpunkt; ohne Erzeugung der Verbrauch.
+ * (wie vorher); an einer Erzeugeranlage ohne Sonne oder ohne Messwert der Erzeugung die Einspeisung am Netzpunkt;
+ * ohne Erzeugung der Verbrauch.
  */
-function ersteZahl(s: OverviewSite, frisch: boolean, ausstattung: AusstattungStand): { name: string; wert: string } {
+function ersteZahl(
+  s: OverviewSite,
+  frisch: boolean,
+  ausstattung: AusstattungKarte | null,
+  h: History | null,
+): { name: string; wert: string } {
   const live = frisch ? s.live : null;
-  switch (portfolioErsteZahl(ausstattung)) {
+  const art = portfolioErsteZahl(ausstattung);
+  switch (art === 'sonne' && ohneErzeugungsMesswert(s, ausstattung, h) ? 'einspeisung' : art) {
     case 'einspeisung':
       return {
         name: 'Einspeisung',
@@ -455,25 +487,6 @@ function ersteZahl(s: OverviewSite, frisch: boolean, ausstattung: AusstattungSta
     default:
       return { name: 'Sonne', wert: live?.pvKw != null ? fmtNum(live.pvKw, 'kW', 1) : '—' };
   }
-}
-
-type AusstattungKarte = NonNullable<AusstattungStand> & { abgeleitet?: readonly AusstattungAbgeleitet[] };
-
-/**
- * Erzeugt die Anlage, ohne dass irgendwo die Erzeugung gemessen wird (nur der Zähler am Netz)? Dann ist die
- * Einspeisung das Einzige, was ihre Kurve zeigen kann. Sie ist nicht die Erzeugung: der Eigenverbrauch fehlt darin.
- *
- * Der Beleg `messung` für Solar zählt mit: fällt ein Wechselrichter einen ganzen Tag aus, bleibt die Karte, wie sie
- * ist, statt die Messgröße zu wechseln. Unbekannte Ausstattung: wie vorher.
- */
-function ohneErzeugungsMesswert(s: OverviewSite, a: AusstattungKarte | null, h: History): boolean {
-  if (!a?.faehigkeiten?.erzeugt) return false;
-  if (a.abgeleitet?.some((x) => x.art === 'solar' && x.belege.includes('messung'))) return false;
-  return (
-    num(s.live?.pvKw) == null &&
-    num(s.energyToday?.pvKwh) == null &&
-    h.buckets.every((b) => num(b.pvKwh) == null)
-  );
 }
 
 /**
@@ -504,28 +517,30 @@ export function anlagenKarten(input: {
       const frisch = siteLiveFresh(s, now);
       const soc = siteSoc(s);
       const netto = nettoById.get(s.id) ?? null;
-      const zahlen: { name: string; wert: string }[] = [ersteZahl(s, frisch, input.ausstattungen?.get(s.id) ?? null)];
+      const h = histById.get(s.id) ?? null;
+      const ausstattung = input.ausstattungen?.get(s.id) ?? null;
+      const zahlen: { name: string; wert: string }[] = [ersteZahl(s, frisch, ausstattung, h)];
       if (soc != null) zahlen.push({ name: 'Speicher', wert: `${Math.round(soc)}${NBSP}%` });
       zahlen.push({ name: 'Heute', wert: betrag(netto) });
-      const h = histById.get(s.id) ?? null;
       let kurve: (number | null)[] | null = null;
       let einspeisung: string | null = null;
       if (h && h.buckets.length > 0) {
-        const nurNetz = ohneErzeugungsMesswert(s, input.ausstattungen?.get(s.id) ?? null, h);
-        const reihe: (number | null)[] = Array(96).fill(null);
-        const faktor = 60 / (h.bucketMinutes || 15);
-        let summe: number | null = null;
-        for (const b of h.buckets) {
-          const i = viertelstunde(b.start);
-          const kwh = num(nurNetz ? b.gridExportKwh : b.pvKwh);
-          if (i == null || i < 0 || i > 95 || kwh == null) continue;
-          reihe[i] = kwh * faktor;
-          summe = (summe ?? 0) + kwh;
-        }
-        if (!nurNetz) kurve = reihe;
-        else if (summe != null) {
+        if (ohneErzeugungsMesswert(s, ausstattung, h)) {
+          const tag = einspeisungTag(h);
+          if (tag) {
+            kurve = tag.reihe;
+            einspeisung = fmtNum(tag.kwh, 'kWh', 0);
+          }
+        } else {
+          const reihe: (number | null)[] = Array(96).fill(null);
+          const faktor = 60 / (h.bucketMinutes || 15);
+          for (const b of h.buckets) {
+            const i = viertelstunde(b.start);
+            const kwh = num(b.pvKwh);
+            if (i == null || i < 0 || i > 95 || kwh == null) continue;
+            reihe[i] = kwh * faktor;
+          }
           kurve = reihe;
-          einspeisung = fmtNum(summe, 'kWh', 0);
         }
       }
       return {
