@@ -30,7 +30,7 @@ die Box, die ihn unter ihren eigenen Wächtern ausführt. Status je Dienst: dess
 | Zeitreihen + Stammdaten | TimescaleDB (EINE Postgres-Instanz) | timescale/timescaledb 2.17.2-pg16 |
 | MQTT-Broker | EMQX | 5.8.3 |
 | Event-Log | Redpanda (Kafka-API) | v24.2.7 |
-| Auth (OIDC) | Keycloak | 26.8.3 |
+| Auth (OIDC) | Keycloak | 26.8.4 |
 
 ## Service-Map
 
