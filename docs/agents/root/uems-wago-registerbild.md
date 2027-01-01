@@ -11,7 +11,7 @@ Baustein, kein Portal. Es gibt keine Hardware: **nichts im Vertrag ist am Gerät
   Basisadresse, Funktionscode, Wortfolge und Soll-Aufbau sind Parameter.
 - [`wago-registerbild-vectors.json`](../../contracts/v2/wago-registerbild-vectors.json) +
   [`wago-registerbild.schema.json`](../../contracts/v2/wago-registerbild.schema.json) — jede Zahl als Angabe
-  mit `art` festlegung · handbuch (Seite + `gilt_fuer`) · repo (Datei:Zeile) · zu erheben; 13 Lese-Fälle
+  mit `art` festlegung · handbuch (Seite + `gilt_fuer`) · repo (JSON-Datei#/Zeiger) · zu erheben; 13 Lese-Fälle
   V1–V13, alle `herkunft: vertrag`, `belegt: false`.
 - `frontend/portal/src/wagoRegisterbild.test.ts` — Schema, lückenloser Aufbau, Handbuch deckt Artikel,
   Vertrag ⟷ Datei ⟷ Hardwareblatt-Vorlage (Messwert-IDs, Datentypen), Rechenbeispiele, unabhängiger Leser

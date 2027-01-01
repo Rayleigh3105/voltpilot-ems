@@ -1,6 +1,7 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { repoWert } from './test/repoFundstelle';
 import { schemaVerstoesse } from './test/uemsSchemaLaeufer';
 
 /**
@@ -9,7 +10,7 @@ import { schemaVerstoesse } from './test/uemsSchemaLaeufer';
  * kleiner, unabhängiger Leser jeden Fall aus den rohen Wörtern nach. Die Vektor-Datei wurde per Skript aus den
  * Absichten kodiert; stimmen beide überein, gehen die Rechnungen auf.
  *
- * Außerdem: jede Zahl hat eine Herkunft (Festlegung, Handbuch mit Seite, Repo mit Zeile oder „zu erheben“),
+ * Außerdem: jede Zahl hat eine Herkunft (Festlegung, Handbuch mit Seite, Repo mit JSON-Zeiger oder „zu erheben“),
  * Vertrag und Hardwareblatt-Vorlage nennen dieselben Offsets, Messwert-IDs und Datentypen, und die
  * Rechenbeispiele im Vertrag rechnen richtig.
  */
@@ -192,7 +193,7 @@ describe('VoltPilot-Registerbild WAGO v1: Schema, Aufbau und Herkunft jeder Zahl
     expect(Object.values(BIT)).toEqual([1, 2, 4, 8]);
   });
 
-  it('jede Zahl hat eine Herkunft: Handbuch mit Quelle und abgedecktem Artikel, Repo mit Datei und Zeile', () => {
+  it('jede Zahl hat eine Herkunft: Handbuch mit Quelle und abgedecktem Artikel, Repo mit Datei und JSON-Zeiger', () => {
     const alle = angaben(vektoren);
     expect(alle.length).toBeGreaterThan(40);
     for (const [pfad, a] of alle) {
@@ -202,11 +203,9 @@ describe('VoltPilot-Registerbild WAGO v1: Schema, Aufbau und Herkunft jeder Zahl
         for (const artikel of a.gilt_fuer) expect(ABDECKUNG[quelle], `${pfad}: ${quelle} belegt ${artikel} nicht`).toContain(artikel);
       }
       if (a.art === 'repo') {
-        const [datei, zeile] = a.fundstelle.split(':');
-        expect(existsSync(resolve(ROOT, datei)), pfad).toBe(true);
-        const text = readFileSync(resolve(ROOT, datei), 'utf8').split('\n')[Number(zeile) - 1];
-        const werte = Array.isArray(a.wert) ? a.wert : [a.wert];
-        for (const wert of werte) expect(text, pfad).toContain(String(wert));
+        const stelle = repoWert(a.fundstelle);
+        if (Array.isArray(a.wert)) expect(stelle, pfad).toEqual(expect.arrayContaining(a.wert));
+        else expect(stelle, pfad).toBe(a.wert);
       }
     }
   });

@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://voltpilot.de/contracts/v2/wago-registerbild.schema.json",
   "title": "VoltPilot-Registerbild WAGO v1: Aufbau, Herkunft jeder Angabe und Lese-Fälle",
-  "description": "Schema der Vektor-Datei wago-registerbild-vectors.json (UEMS AP-05 IP-2). Die Prosa steht in wago-registerbild.md. Jede Zahl der Datei steht in einer Angabe mit ihrer Herkunft: `festlegung` (dieser Vertrag bestimmt sie), `handbuch` (WAGO-Handbuch mit Seite und den Karten, für die das Zitat gilt), `repo` (Datei:Zeile im Repository) oder `zu erheben` (am Gerät festzustellen, kein Schätzwert). Die Fälle lesen rohe Registerwörter ab der Basisadresse; ein Fall ist nur `belegt`, wenn er aus dem Pilot stammt UND einen Nachweis trägt. Das Schema bleibt in der Teilmenge des UEMS-Schema-Läufers (frontend/portal/src/test/uemsSchemaLaeufer.ts). Semantisch und nicht im Schema (prüft wagoRegisterbild.test.ts): lückenlose Offsets, Längen 12/42, Übereinstimmung mit wago-registerbild.md und docs/wago/hardwareblatt-vorlage.md, Quellen-Schlüssel, Rechnung jedes Falls.",
+  "description": "Schema der Vektor-Datei wago-registerbild-vectors.json (UEMS AP-05 IP-2). Die Prosa steht in wago-registerbild.md. Jede Zahl der Datei steht in einer Angabe mit ihrer Herkunft: `festlegung` (dieser Vertrag bestimmt sie), `handbuch` (WAGO-Handbuch mit Seite und den Karten, für die das Zitat gilt), `repo` (Stelle in einer JSON-Datei des Repositorys) oder `zu erheben` (am Gerät festzustellen, kein Schätzwert). Die Fälle lesen rohe Registerwörter ab der Basisadresse; ein Fall ist nur `belegt`, wenn er aus dem Pilot stammt UND einen Nachweis trägt. Das Schema bleibt in der Teilmenge des UEMS-Schema-Läufers (frontend/portal/src/test/uemsSchemaLaeufer.ts). Semantisch und nicht im Schema (prüft wagoRegisterbild.test.ts): lückenlose Offsets, Längen 12/42, Übereinstimmung mit wago-registerbild.md und docs/wago/hardwareblatt-vorlage.md, Quellen-Schlüssel, Rechnung jedes Falls.",
   "type": "object",
   "additionalProperties": false,
   "required": ["_comment", "schema_version", "$schema_datei", "vertrag", "herkunft", "zwillinge", "pruefer", "registerbild", "quellen", "parameter", "kopf", "karte", "gueltigkeit", "statuswoerter", "messwerte", "lesen", "faelle"],
@@ -136,7 +136,7 @@
     },
     "repo": {
       "type": "object",
-      "description": "Steht so im Repository (Datei:Zeile).",
+      "description": "Steht so im Repository (JSON-Datei#/Zeiger nach RFC 6901); der Test liest die Stelle nach.",
       "additionalProperties": false,
       "required": ["art", "wert", "fundstelle"],
       "properties": {
@@ -148,7 +148,7 @@
             { "type": "array", "minItems": 1, "items": { "type": "string" } }
           ]
         },
-        "fundstelle": { "type": "string", "pattern": "^[a-z][^ ]*:[0-9]+$" }
+        "fundstelle": { "type": "string", "pattern": "^[a-z][^ #]*\\.json#/[^ ]+$" }
       }
     },
     "zuErheben": {

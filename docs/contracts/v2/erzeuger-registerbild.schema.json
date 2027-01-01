@@ -169,13 +169,13 @@
     },
     "repo": {
       "type": "object",
-      "description": "Steht so im Repository (Datei:Zeile); der Test liest die Zeile nach.",
+      "description": "Steht so im Repository (JSON-Datei#/Zeiger nach RFC 6901, sonst Datei:Zeile); der Test liest die Stelle nach.",
       "additionalProperties": false,
       "required": ["art", "wert", "fundstelle"],
       "properties": {
         "art": { "const": "repo" },
         "wert": { "anyOf": [{ "type": "integer" }, { "type": "string", "minLength": 1 }] },
-        "fundstelle": { "type": "string", "pattern": "^[a-z][^ ]*:[0-9]+$" }
+        "fundstelle": { "type": "string", "pattern": "^[a-z][^ #]*(\\.json#/[^ ]+|:[0-9]+)$" }
       }
     },
     "feld": {

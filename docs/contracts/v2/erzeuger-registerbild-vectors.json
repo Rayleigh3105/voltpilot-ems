@@ -596,7 +596,7 @@
     ]
   },
   "lesen": {
-    "max_woerter_je_anfrage": {"art": "repo", "wert": 120, "fundstelle": "docs/contracts/v2/measurement-budget-vectors.json:38"},
+    "max_woerter_je_anfrage": {"art": "repo", "wert": 120, "fundstelle": "docs/contracts/v2/measurement-budget-vectors.json#/families/modbus/units_per_request"},
     "block_nie_teilen": {"art": "festlegung", "wert": "ein Einheiten-Block und ein Text werden nie auf zwei Anfragen verteilt", "fundstelle": "erzeuger-registerbild.md §9 (wie WAGO-Registerbild v1 §7)"},
     "einheiten_in_einer_anfrage": {"art": "festlegung", "wert": 8, "fundstelle": "firstmate A1 = A: (120 − 38) / 10"},
     "pruefreihenfolge": {
