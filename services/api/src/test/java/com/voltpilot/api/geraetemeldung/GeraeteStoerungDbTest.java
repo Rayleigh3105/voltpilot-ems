@@ -21,8 +21,6 @@ import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Supplier;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -159,21 +157,22 @@ class GeraeteStoerungDbTest {
                 + "AND point_key = ?", Boolean.class, w.box(), FEHLER)).isFalse();
     }
 
-    /** Planzeilen beider SunSpec-Kodierungen dürfen die Karte nicht lahmlegen. */
-    @ParameterizedTest
-    @ValueSource(strings = {"applied", "first_sample"})
-    void sunSpecWoerterKommenNurAusModellenDieDieBoxAngenommenHat(String angenommen) {
-        Welt w = welt("Woerter SunSpec " + angenommen, "fronius", "sunspec");
+    /**
+     * Planzeilen beider SunSpec-Kodierungen dürfen die Karte nicht lahmlegen: die Box nimmt auch die Punkte des Modells
+     * an, das das Gerät nicht hat, nur kommt von dort nie ein Wert.
+     */
+    @Test
+    void sunSpecWoerterKommenNurAusModellenAusDenenEinWertKam() {
+        Welt w = welt("Woerter SunSpec", "fronius", "sunspec");
         als(w.tenant(), () -> selections.punktErgaenzen(w.box(), w.wr(), "sunspec.model_103.phvpha", "test"));
         als(w.tenant(), () -> selections.punktErgaenzen(w.box(), w.wr(), "sunspec.model_113.phvpha", "test"));
+        root.update("UPDATE device_measurement_selection SET apply_status = 'applied', applied_at = now() "
+                + "WHERE device_id = ?", w.box());
 
-        assertThat(abgleichen(w)).as("vor der Antwort der Box ist kein Modell belegt").isEmpty();
+        assertThat(abgleichen(w)).as("angenommen belegt noch kein Modell").isEmpty();
 
-        root.update("UPDATE device_measurement_selection SET apply_status = ?, applied_at = now() "
-                + "WHERE device_id = ? AND point_key = 'sunspec.model_103.phvpha'", angenommen, w.box());
-        root.update("UPDATE device_measurement_selection SET apply_status = 'rejected', "
-                + "apply_reason = 'driver_unavailable' WHERE device_id = ? AND point_key = 'sunspec.model_113.phvpha'",
-                w.box());
+        root.update("UPDATE device_measurement_selection SET apply_status = 'first_sample' "
+                + "WHERE device_id = ? AND point_key = 'sunspec.model_103.phvpha'", w.box());
 
         assertThat(abgleichen(w)).isNotEmpty().allMatch(p -> p.startsWith("sunspec.model_103."));
     }

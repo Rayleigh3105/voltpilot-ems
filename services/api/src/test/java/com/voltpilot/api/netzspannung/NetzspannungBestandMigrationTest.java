@@ -17,7 +17,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 class NetzspannungBestandMigrationTest {
 
     private static final String STAND_VORHER = "20270101100000";
-    private static final String VERSION = "20270101110000";
+    private static final String VERSION = "20270101120000";
 
     @Container
     final TestDatenbank POSTGRES = new TestDatenbank();
