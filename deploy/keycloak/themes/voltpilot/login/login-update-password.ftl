@@ -1,7 +1,8 @@
 <#--
   Passwort aendern (Required Action UPDATE_PASSWORD). AKTIV erreichbar: der
   Support setzt ein Passwort mit "temporaer" zurueck, weil es ohne SMTP keine
-  Selbstbedienung gibt - danach landet der Kunde hier.
+  Selbstbedienung gibt - danach landet der Kunde hier. Ebenso der Eingeladene:
+  Sein Konto hat noch kein Passwort, er legt sein erstes fest (`erstes`).
 
   Das ist die Seite, die im Ist-Zustand am haerteste brach: sie erbte
   ungestylt von keycloak.v2 und kippte unter OS-Dunkelmodus in eine dunkle
@@ -9,17 +10,21 @@
 -->
 <#import "template.ftl" as layout>
 <#import "password-commons.ftl" as passwordCommons>
-<@layout.registrationLayout displayMessage=!messagesPerField.existsError('password','password-confirm'); section>
+<#-- "auth-password-form" gilt als eingerichtet, sobald das Konto ein Passwort hat. -->
+<#assign erstes = !authenticatorConfigured("auth-password-form")>
+<#-- Keycloaks Warnung "Sie muessen Ihr Passwort aendern" meint ein vorhandenes; Fehler erscheinen immer. -->
+<#assign warnungPasst = !(erstes && ((message.type)!"") == "warning")>
+<@layout.registrationLayout displayMessage=warnungPasst && !messagesPerField.existsError('password','password-confirm'); section>
 <!-- template: login-update-password.ftl (voltpilot) -->
     <#if section = "header">
-        ${msg("updatePasswordTitle")}
+        ${msg(erstes?then("vpFirstPasswordTitle", "updatePasswordTitle"))}
     <#elseif section = "hint">
-        <p class="vpl-hint">${msg("vpUpdatePasswordHint")}</p>
+        <p class="vpl-hint">${msg(erstes?then("vpFirstPasswordHint", "vpUpdatePasswordHint"))}</p>
     <#elseif section = "form">
         <form id="kc-passwd-update-form" class="vpl-form" action="${url.loginAction}" method="post" novalidate="novalidate">
             <#-- Umschalter NACH dem Feld - siehe die Tab-Reihenfolge-Notiz in login.ftl. -->
             <div class="vpl-field has-toggle">
-                <label class="vpl-label" for="password-new">${msg("passwordNew")}</label>
+                <label class="vpl-label" for="password-new">${msg(erstes?then("password", "passwordNew"))}</label>
                 <input class="vpl-input" id="password-new" name="password-new" type="password"
                        autocomplete="new-password" autofocus
                        aria-invalid="${messagesPerField.existsError('password')?string('true','false')}"
@@ -49,7 +54,13 @@
                 </#if>
             </div>
 
-            <@passwordCommons.logoutOtherSessions/>
+            <#if erstes>
+                <#-- Keine Frage an jemanden, der noch nirgends angemeldet war. Abgemeldet wird trotzdem: Einem
+                     bestehenden Konto kann das Passwort genommen worden sein, waehrend jemand damit angemeldet ist. -->
+                <input type="hidden" name="logout-sessions" value="on">
+            <#else>
+                <@passwordCommons.logoutOtherSessions/>
+            </#if>
 
             <button type="submit" class="vpl-submit" data-vp-busy="${msg("vpSaving")}">
                 <span class="vpl-spin" hidden aria-hidden="true"></span>

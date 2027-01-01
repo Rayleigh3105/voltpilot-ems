@@ -69,6 +69,8 @@ class ProduktionsRealmImportTest {
     private static final String KC_ADMIN = "kcadmin";
     private static final String KC_ADMIN_PASSWORT = "kcadmin-nur-fuer-diesen-test";
     private static final ObjectMapper JSON = new ObjectMapper();
+    /** Frist eines Mail-Links in Sekunden: Keycloak rechnet sie auf jetzt, negativ ist der Link beim Versand vorbei. */
+    private static final int SCHON_ABGELAUFEN = -60;
     /**
      * Stellt eine gerissene Verbindung nach: reicht jeden Aufruf an {@code kcadm.sh} durch und endet nach
      * {@code ABBRUCH_NACH} Aufrufen von {@code create} mit einem Fehler. Das Skript nimmt den Pfad über
@@ -404,15 +406,16 @@ class ProduktionsRealmImportTest {
             assertThat(kontoAnlegen(name, "Vergessenes-Passwort-" + kurz(), false)).isEqualTo(201);
 
             Map<String, String> anfrage = new LinkedHashMap<>();
-            String anmeldung = mitCookies(HttpRequest.newBuilder(URI.create(anmeldeUrl())).GET(), anfrage).body();
-            HttpResponse<String> vergessen = mitCookies(HttpRequest.newBuilder(URI.create(basis()).resolve(
-                    fund(anmeldung, "href=\"([^\"]*/reset-credentials[^\"]*)\""))).GET(), anfrage);
+            HttpResponse<String> vergessen = vergessenSeite(anfrage);
             assertThat(vergessen.body()).as("eine Anleitung, nicht zwei").containsOnlyOnce("Geben Sie ");
             absenden(vergessen.body(), "kc-reset-password-form", Map.of("username", name), anfrage);
 
             Map<String, String> andererBrowser = new LinkedHashMap<>();
             HttpResponse<String> neuesPasswort = weiterleitungenFolgen(mitCookies(HttpRequest.newBuilder(
                     linkAusMail(postfach, 1)).GET(), andererBrowser), andererBrowser);
+            assertThat(karte(neuesPasswort.body())).as("wer schon ein Passwort hat, ändert es").startsWith(
+                    "Sie müssen Ihr Passwort ändern. Passwort aktualisieren Es gilt ab sofort für alle Ihre Geräte. "
+                            + "Neues Passwort ");
             String passwort = "Neues-Passwort-" + kurz();
             HttpResponse<String> fertig = absenden(neuesPasswort.body(), "kc-passwd-update-form",
                     Map.of("password-new", passwort, "password-confirm", passwort), andererBrowser);
@@ -430,6 +433,7 @@ class ProduktionsRealmImportTest {
      * Eine Einladung sind die Schritte {@code VERIFY_EMAIL} und {@code UPDATE_PASSWORD} an ein Konto ohne
      * Passwort. Statt Keycloaks „Führen Sie die folgende(n) Aktion(en) aus“ liest der Eingeladene, was kommt. Die
      * Seite verspricht einen Weg, also geht ihn der Test: Knopf, Passwort, Anmeldung mit E-Mail-Adresse und Passwort.
+     * Die Passwortseite verlangte bis zum 01.01.2027 „Sie müssen Ihr Passwort ändern“ von jemandem ohne Passwort.
      */
     @Test
     void dieErsteSeiteDerEinladungSagtWasKommtUndHaeltEs() throws Exception {
@@ -450,6 +454,8 @@ class ProduktionsRealmImportTest {
 
             HttpResponse<String> passwortSeite = weiterleitungenFolgen(mitCookies(HttpRequest.newBuilder(URI.create(
                     fund(einladung, "<a class=\"vpl-submit\" href=\"([^\"]*)\""))).GET(), browser), browser);
+            assertThat(karte(passwortSeite.body())).isEqualTo("Passwort festlegen Danach melden Sie sich mit Ihrer "
+                    + "E-Mail-Adresse und diesem Passwort an. Passwort Anzeigen Passwort bestätigen Passwort speichern");
             String passwort = "Erstes-Passwort-" + kurz();
             absenden(passwortSeite.body(), "kc-passwd-update-form",
                     Map.of("password-new", passwort, "password-confirm", passwort), browser);
@@ -464,6 +470,50 @@ class ProduktionsRealmImportTest {
                     .isEqualTo("Ihr VoltPilot-Konto Als Nächstes: Passwort aktualisieren Weiter");
         } finally {
             adminPut("", "{\"smtpServer\":{}}");
+            postfach.stop();
+        }
+    }
+
+    /**
+     * Eine abgelaufene Einladung riet bis zum 01.01.2027, das Portal neu zu öffnen; ohne Passwort hilft das nicht. Die
+     * Seite nennt jetzt den, der eine neue schicken kann. Ein abgelaufener Link aus „Passwort vergessen“ kommt mit
+     * derselben Meldung von Keycloak, gehört aber jemandem mit Konto: Er führt weiter ins Portal.
+     */
+    @Test
+    void eineAbgelaufeneEinladungNenntWerEineNeueSchickt() throws Exception {
+        int frist = adminGet("").path("actionTokenGeneratedByUserLifespan").asInt();
+        GreenMail postfach = new GreenMail(ServerSetupTest.SMTP.dynamicPort());
+        postfach.start();
+        try {
+            mailversandAn(postfach);
+            String email = "abgelaufen-" + kurz() + "@beispiel.invalid";
+            assertThat(adminPostIn("voltpilot", "/users", JSON.writeValueAsString(Map.of(
+                    "username", email, "email", email, "enabled", true, "emailVerified", false)))).isEqualTo(201);
+            schritteVerlangen(email, SCHON_ABGELAUFEN, "VERIFY_EMAIL", "UPDATE_PASSWORD");
+            URI einladung = linkAusMail(postfach, 1);
+            assertThat(karte(mitCookies(HttpRequest.newBuilder(einladung).GET(), new LinkedHashMap<>()).body()))
+                    .isEqualTo("Das hat nicht geklappt Bitten Sie die Person, die Sie eingeladen hat, um eine neue "
+                            + "Einladung. War der Link nur für ein neues Passwort, hilft unser Support. "
+                            + "Der Link aus der Mail ist abgelaufen.");
+            assertThat(karte(mitCookies(HttpRequest.newBuilder(einladung).header("Accept-Language", "en").GET(),
+                    new LinkedHashMap<>()).body()))
+                    .isEqualTo("That did not work Ask the person who invited you for a new invitation. If the link was "
+                            + "only for a new password, our support will help. The link from the email has expired.");
+
+            assertThat(adminPut("", JSON.writeValueAsString(Map.of("resetPasswordAllowed", true,
+                    "actionTokenGeneratedByUserLifespan", SCHON_ABGELAUFEN)))).isEqualTo(204);
+            String name = "abgelaufen-" + kurz();
+            assertThat(kontoAnlegen(name, "Vergessenes-Passwort-" + kurz(), false)).isEqualTo(201);
+            Map<String, String> anfrage = new LinkedHashMap<>();
+            absenden(vergessenSeite(anfrage).body(), "kc-reset-password-form", Map.of("username", name), anfrage);
+            assertThat(karte(mitCookies(HttpRequest.newBuilder(linkAusMail(postfach, 2)).GET(),
+                    new LinkedHashMap<>()).body())).as("ein Link aus „Passwort vergessen“ ist keine Einladung")
+                    .isEqualTo("Das hat nicht geklappt Die Anmeldung konnte nicht gestartet werden. Meist hilft es, das "
+                            + "Portal neu zu öffnen. Bleibt der Fehler, melden Sie sich bei unserem Support. "
+                            + "Der Link aus der Mail ist abgelaufen. Zurück zum Portal");
+        } finally {
+            adminPut("", "{\"resetPasswordAllowed\":false,\"smtpServer\":{},\"actionTokenGeneratedByUserLifespan\":"
+                    + frist + "}");
             postfach.stop();
         }
     }
@@ -828,10 +878,22 @@ class ProduktionsRealmImportTest {
         return URI.create(fund(mail, "(http\\S+/action-token\\S+)"));
     }
 
+    /** „Passwort vergessen?“, erreicht über den Link der Anmeldeseite. */
+    private HttpResponse<String> vergessenSeite(Map<String, String> cookies) throws Exception {
+        String anmeldung = mitCookies(HttpRequest.newBuilder(URI.create(anmeldeUrl())).GET(), cookies).body();
+        return mitCookies(HttpRequest.newBuilder(URI.create(basis()).resolve(
+                fund(anmeldung, "href=\"([^\"]*/reset-credentials[^\"]*)\""))).GET(), cookies);
+    }
+
     /** Schickt dem Konto eine Mail, deren Link es durch {@code schritte} und zurück ins Portal führt. */
     private void schritteVerlangen(String name, String... schritte) throws Exception {
+        schritteVerlangen(name, 600, schritte);
+    }
+
+    private void schritteVerlangen(String name, int fristSekunden, String... schritte) throws Exception {
         assertThat(adminPut("/users/" + kontoId(name) + "/execute-actions-email?" + formular(Map.of(
-                "client_id", "voltpilot-frontend", "redirect_uri", ORIGIN + "/")),
+                "client_id", "voltpilot-frontend", "redirect_uri", ORIGIN + "/",
+                "lifespan", String.valueOf(fristSekunden))),
                 JSON.writeValueAsString(schritte))).isEqualTo(204);
     }
 
