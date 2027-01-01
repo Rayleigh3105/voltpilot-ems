@@ -26,7 +26,16 @@ der Regel, `wert` beim Auslösen (`zahl`+`einheit` oder `zustand`, dazu `satz` d
 
 - `beginn` = Auslösezeit − `dauer_s`, `ende` = „wieder normal“ − `erholen_s` (Vorgabe 300 s). Server und
   Portal rechnen gleich; genau bis auf einen Takt des Läufers (15 s).
+- Kennt der Leser den Beginn selbst (Wallbox: ihr letzter Kontakt), ist `beginn` dieser Zeitpunkt.
+- `wert.ursacheGenannt` heißt: `satz` nennt den Grund. Dann entfallen die festen Sätze zu Ursache und „was tun“.
 - `ende` ist `null`, solange die Meldung offen ist oder wenn sie anders endete; dann gibt es keine Entwarnung.
+
+## Wann etwas hinausgeht (Wallbox meldet sich nicht)
+
+- Lag der jüngste ausgefallene Kontakt beim ersten Erkennen über einen Tag zurück, steht die Meldung nur im Portal:
+  keine Nachricht, auch keine Erinnerung, Vertretung, Zusammenfassung oder Entwarnung.
+- „Wieder erreichbar“ nur, wenn sich eine gemeinte Wallbox nach dem Auslösen gemeldet hat. Unbekannter Kontakt hält
+  die Meldung offen; ist die Wallbox entfernt, endet sie ohne Entwarnung (`erledigt_durch = sicht_verloren`).
 
 ## Regeln
 

@@ -762,7 +762,8 @@ public class UeberwachungsService {
         // Kunden-Alarmierung P1: EIN Text für Mail, Push und Portal (MeldungsText, Vorlagen im Katalog).
         MeldungsText.Eingabe eingabe = new MeldungsText.Eingabe(regel.wertart(), regel.herkunft(), regel.name(),
                 regel.schwere(), bezug.art(), ortName(bezug, anlageId), regel.bedingung(), textWert(lesung),
-                lesung.ausfall() != null ? lesung.ausfall().seit() : MeldungsText.beginn(jetzt, regel.bedingung()), null);
+                lesung.ausfall() != null ? lesung.ausfall().seit() : MeldungsText.beginn(jetzt, regel.bedingung()),
+                null);
         MeldungsText.Nachricht nachricht = katalog.meldungsText().ausgeloest(eingabe, jetzt);
         repo.alarmVerlauf(alarmId, "ausgeloest", null, nachricht.titel()
                 + (probelauf ? " (Probelauf - hätte gemeldet)" : ""), wertJson);
