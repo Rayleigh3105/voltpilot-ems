@@ -60,6 +60,8 @@ Migration `V20260916070000`. Beweis: `UnterstuetzungApiTest` (A4, A5, A14, Sprun
   `angelegt`; die Liste nennt dann `einladung`, und `POST …/{id}/einladung` verschickt erneut.
 - **Die Annahme ist erst mit gesetztem Passwort fertig:** Keycloak bestätigt die Adresse schon mit der ersten Seite des
   Links, darum trägt das Konto zusätzlich die Pflichtaktion `UPDATE_PASSWORD`.
+- **Ein Token von vor der Gewährung öffnet nichts, solange der Spiegel `angelegt` ist** (`ZugriffKontextLader`,
+  `EigeneKundenbereiche`): ein Konto alten Wegs trägt sonst bis zum Ablauf weiter eine bestätigte Adresse.
 - **Bis zum ersten Besuch kein Banner und kein Keycloak in `/me`:** die Selbstauskunft verlässt sich allein auf
   `angelegt`. Eine neue Einladung setzt auch einen schon aktiven Spiegel darauf zurück. Hinweis, Erinnerung,
   Verlängerung und das Listenfeld `banner` sagen für eine wartende Gewährung nur, dass eingeladen ist.

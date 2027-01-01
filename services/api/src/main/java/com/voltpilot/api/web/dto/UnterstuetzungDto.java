@@ -25,7 +25,8 @@ public final class UnterstuetzungDto {
      * @param art {@code installateur} | {@code voltpilot} | {@code notfall}
      * @param zustand {@code eingerichtet} | {@code aktiv} | {@code archiviert} (der Vertrag rechnet ihn)
      * @param erinnerung endet sie innerhalb von 7 Tagen (E6)?
-     * @param banner der Satz für die Benutzer des Kundenbereichs, solange sie wirkt, sonst {@code null}
+     * @param banner der Satz für die Benutzer des Kundenbereichs, solange sie wirkt; bei offener Einladung der Satz,
+     *     dass eingeladen ist; sonst {@code null}
      * @param text der Satz danach („Endete am … durch Zeitablauf"), sonst {@code null}
      * @param einladung gesetzt, solange der Installateur seine Einladung nicht angenommen hat - bis dahin
      *     gibt die Unterstützung kein Recht

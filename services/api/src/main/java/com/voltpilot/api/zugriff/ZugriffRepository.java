@@ -111,6 +111,22 @@ public class ZugriffRepository {
         }
     }
 
+    /**
+     * „Steht die erste Anmeldung aus und kam die jüngste Gewährung nach diesem Token?“ über
+     * {@code benutzer b}; Parameter ist die Ausstellzeit des Tokens. Ein Konto alten Wegs behält nach der neuen
+     * Einladung bis zu 15 Minuten ein gültiges Token mit bestätigter Adresse.
+     */
+    static final String TOKEN_AELTER_ALS_GEWAEHRUNG = "b.zustand = 'angelegt' AND EXISTS (SELECT 1 FROM zugriff n "
+            + "WHERE n.tenant_id = b.tenant_id AND n.benutzer_sub = b.sub AND n.art = 'installateur' "
+            + "AND n.created_at > ?)";
+
+    /** {@link #TOKEN_AELTER_ALS_GEWAEHRUNG} im Kundenbereich der Anfrage. */
+    public boolean tokenAelterAlsGewaehrung(String sub, Instant ausgestellt) {
+        return Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS (SELECT 1 FROM benutzer b WHERE b.tenant_id = ? "
+                + "AND b.sub = ? AND " + TOKEN_AELTER_ALS_GEWAEHRUNG + ")", Boolean.class,
+                kundenbereich(), sub, utc(ausgestellt)));
+    }
+
     /** Eine neue Einladung: die erste Anmeldung steht wieder aus ({@code benutzer_angelegt_chk}). */
     public void wiederAngelegt(String sub) {
         jdbc.update("UPDATE benutzer SET zustand = 'angelegt', angenommen_am = NULL "

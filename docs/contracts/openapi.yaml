@@ -26004,7 +26004,7 @@ components:
         gewaehrte:
           type: array
           items: { $ref: "#/components/schemas/SelbstauskunftUnterstuetzung" }
-          description: Die wirksamen Unterstützungen an den sichtbaren Standorten des Kundenkontos.
+          description: "Die wirksamen Unterstützungen an den sichtbaren Standorten des Kundenkontos. Ein eingeladener Installateur, der noch nie in diesem Kundenbereich war, fehlt."
     SelbstauskunftUnterstuetzung:
       type: object
       required: [art, umfang, standorte, gueltig_ab, gueltig_bis, endet, zustand, erinnerung, unterstuetzer, banner]
@@ -26079,7 +26079,7 @@ components:
         banner:
           type: string
           nullable: true
-          description: Der Banner-Satz, solange sie wirkt; sonst null.
+          description: "Der Banner-Satz, solange sie wirkt; für eine wartende Einladung (einladung gesetzt) der Satz, dass eingeladen ist und noch kein Zugriff gilt; sonst null."
         text:
           type: string
           nullable: true

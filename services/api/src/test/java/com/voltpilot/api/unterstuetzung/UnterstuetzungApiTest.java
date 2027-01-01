@@ -344,10 +344,19 @@ class UnterstuetzungApiTest {
 
         // Wird das Konto wieder unbestätigt, wartet auch der schon aktive Spiegel erneut.
         stand(sub, false);
+        Authentication vorDerEinladung = partner(sub);
         ruf(delete("/api/v1/unterstuetzung/" + zweite.get("id").asText(), Map.of()), konto(JONAS, DEMO), 204);
         zweite = json(ruf(post("/api/v1/unterstuetzung", zweiterAntrag), konto(JONAS, DEMO), 201));
         assertThat(zweite.get("einladung").isNull()).isFalse();
         assertThat(json(ruf(get("/api/v1/me"), konto(PETER_LESER, DEMO), 200)).toString()).doesNotContain(email);
+        // Ein noch gültiges Token von vorher (Konto alten Wegs, Adresse „bestätigt“) öffnet nichts und lässt
+        // den Eintrag warten.
+        ruf(get("/api/v1/sites"), vorDerEinladung, 404, KUNDENBEREICH, DEMO.toString());
+        assertThat(json(ruf(get("/api/v1/me"), vorDerEinladung, 200, KUNDENBEREICH, DEMO.toString()))
+                .get("kundenbereiche").isEmpty()).isTrue();
+        assertThat(eintrag(json(ruf(get("/api/v1/unterstuetzung"), konto(JONAS, DEMO), 200)),
+                UUID.fromString(zweite.get("id").asText())).get("einladung").isNull()).isFalse();
+        assertThat(json(ruf(get("/api/v1/me"), partner(sub), 200)).get("kundenbereiche")).isNotEmpty();
         ruf(post("/api/v1/unterstuetzung/" + zweite.get("id").asText() + "/einladung", null), konto(JONAS, DEMO), 200);
         JsonNode verlaengert = json(ruf(put("/api/v1/unterstuetzung/" + zweite.get("id").asText(),
                 Map.of("gueltig_bis", heute().plusDays(20).toString())), konto(JONAS, DEMO), 200));

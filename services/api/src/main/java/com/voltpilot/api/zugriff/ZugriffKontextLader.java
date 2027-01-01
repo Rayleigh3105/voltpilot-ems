@@ -180,7 +180,7 @@ public class ZugriffKontextLader {
                 zaehle("widerspruch");
                 return Ergebnis.widersprochen();
             }
-            return unterstuetzung(sub, konto, kundenbereichKopf.trim(), jetzt);
+            return unterstuetzung(sub, konto, kundenbereichKopf.trim(), ausgestellt(jwt), jetzt);
         }
         if (konto == Konto.PLATTFORM) {
             UUID gewaehlt = TenantContext.get();
@@ -207,6 +207,11 @@ public class ZugriffKontextLader {
         } catch (IllegalArgumentException e) {
             return null;
         }
+    }
+
+    /** Ein Token ohne {@code iat} gilt als beliebig alt. */
+    static Instant ausgestellt(Jwt jwt) {
+        return jwt.getIssuedAt() == null ? Instant.EPOCH : jwt.getIssuedAt();
     }
 
     /** Nur ein ausdrückliches {@code email_verified} zählt. */
@@ -282,7 +287,7 @@ public class ZugriffKontextLader {
         return name;
     }
 
-    private Ergebnis unterstuetzung(String sub, Konto konto, String kopf, Instant jetzt) {
+    private Ergebnis unterstuetzung(String sub, Konto konto, String kopf, Instant ausgestellt, Instant jetzt) {
         UUID kandidat;
         try {
             kandidat = UUID.fromString(kopf);
@@ -296,6 +301,11 @@ public class ZugriffKontextLader {
         String kundenbereichName = null;
         TenantContext.set(kandidat);
         try {
+            if (konto == Konto.PARTNER && zugriffe.tokenAelterAlsGewaehrung(sub, ausgestellt)) {
+                // Stumm, auch wenn es beendete Zeilen gibt: eine wartende Einladung ist kein beendeter Zugriff.
+                zaehle("abgewiesen");
+                return Ergebnis.abgewiesenOhneZugriff();
+            }
             ZugriffRepository.Stand stand = zugriffe.stand(sub, jetzt);
             zeilen = stand.wirksam().stream().filter(z -> gilt(konto, z)).toList();
             vorbei = stand.vorbei().stream().filter(z -> gilt(konto, z)).toList();

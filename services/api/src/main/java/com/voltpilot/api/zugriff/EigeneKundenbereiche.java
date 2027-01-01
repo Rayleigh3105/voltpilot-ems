@@ -38,10 +38,13 @@ public class EigeneKundenbereiche {
                   AND ((? = 'partner' AND z.art = 'installateur')
                     OR (? = 'plattform' AND z.art IN ('voltpilot', 'notfall')))
                   AND public.zugriff_zeitraum(z.gueltig_ab, z.endet_am, z.beendet_am) @> now()
+                  AND NOT (""" + ZugriffRepository.TOKEN_AELTER_ALS_GEWAEHRUNG + """
+                  )
                 GROUP BY z.tenant_id, coalesce(u.name, t.name), z.umfang
                 ORDER BY name, z.tenant_id, z.umfang
                 """, (rs, n) -> new Eintrag(rs.getObject("tenant_id", UUID.class), rs.getString("name"),
                 rs.getString("umfang"), rs.getObject("endet", OffsetDateTime.class)),
-                jwt.getSubject(), konto.code(), konto.code(), konto.code());
+                jwt.getSubject(), konto.code(), konto.code(), konto.code(),
+                ZugriffKontextLader.ausgestellt(jwt).atOffset(java.time.ZoneOffset.UTC));
     }
 }
