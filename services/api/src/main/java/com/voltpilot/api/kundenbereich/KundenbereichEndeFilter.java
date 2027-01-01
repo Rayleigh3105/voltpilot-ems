@@ -3,6 +3,7 @@ package com.voltpilot.api.kundenbereich;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.voltpilot.api.config.KeycloakRealmRoleConverter;
 import com.voltpilot.api.tenant.TenantContext;
+import com.voltpilot.api.web.Anfragepfad;
 import com.voltpilot.api.zugriff.ZugriffContext;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -57,8 +58,6 @@ public class KundenbereichEndeFilter extends OncePerRequestFilter {
     private static final ObjectMapper JSON = new ObjectMapper();
     private static final String PLATTFORM = "ROLE_" + KeycloakRealmRoleConverter.PLATFORM_ADMIN_ROLE;
 
-    static final String KUNDENROUTEN = "/api/v1/";
-    static final String ADMIN = "/api/v1/admin/";
     /** Die Route, die jede Person eines beendeten Kundenbereichs noch liest — die Selbstauskunft trägt den Zustand. */
     public static final Set<String> IMMER_LESBAR = Set.of("/api/v1/me");
 
@@ -100,7 +99,8 @@ public class KundenbereichEndeFilter extends OncePerRequestFilter {
 
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
-        return !pfad(request).startsWith(KUNDENROUTEN);
+        String pfad = Anfragepfad.von(request);
+        return !Anfragepfad.kundenroute(pfad) && !Anfragepfad.adminroute(pfad);
     }
 
     @Override
@@ -111,9 +111,9 @@ public class KundenbereichEndeFilter extends OncePerRequestFilter {
             filterChain.doFilter(request, response);
             return;
         }
-        String pfad = pfad(request);
+        String pfad = Anfragepfad.von(request);
         boolean schreibend = schreibend(request.getMethod());
-        if (pfad.startsWith(ADMIN)) {
+        if (Anfragepfad.adminroute(pfad)) {
             // Der Filter steht VOR der Autorisierung: nur einer Plattform-Rolle verrät er den Zustand — jeder andere
             // Aufrufer geht weiter und bekommt dort seine 401/403, nie eine 409 mit Daten eines Kundenbereichs.
             if (schreibend && plattform()) {
@@ -197,11 +197,5 @@ public class KundenbereichEndeFilter extends OncePerRequestFilter {
         response.setContentType(MediaType.APPLICATION_JSON_VALUE);
         response.setCharacterEncoding(StandardCharsets.UTF_8.name());
         response.getWriter().write(JSON.writeValueAsString(ende.koerper(satz)));
-    }
-
-    static String pfad(HttpServletRequest request) {
-        String uri = request.getRequestURI();
-        String kontext = request.getContextPath();
-        return kontext != null && !kontext.isEmpty() && uri.startsWith(kontext) ? uri.substring(kontext.length()) : uri;
     }
 }

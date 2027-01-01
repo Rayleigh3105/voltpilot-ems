@@ -26,6 +26,9 @@ sequenceDiagram
 - Plattformverwaltung verwendet `voltpilot_admin` mit `BYPASSRLS` hinter einem Rollencheck. Kundenpfade verwenden diese Verbindung nicht.
 - Die Selbst-Liste externer Konten (`/me.kundenbereiche`) ist die schmale Ausnahme für eigene Zugangsmetadaten: rollenbewacht, ausschließlich das verifizierte Subject, keine Kundendaten oder Freigabe. [Leser und Nachweise](agents/root/uems-unterstuetzung-portal.md).
 - Standort-/Gerätebesitz wird aus dem authentifizierten Kontext bestimmt. Fremde, durch RLS unsichtbare Objekte erscheinen als 404.
+- Filter entscheiden über den Pfad nur mit `web/Anfragepfad` (dekodiert wie beim Zuordnen der Route), nie mit `getRequestURI()`.
+  Ein prozentkodierter Buchstabe unter `/api/` ist 400 `pfad_kodiert`.
+  Fehlt einem Konto auf einer Kundenroute der Zugriff-Kontext, gibt `RechtPruefung` nichts frei (404).
 
 Quellen: `TenantFilter`, `TenantAwareDataSource`, `SecurityConfig`, Migrationen und `PortalApiTest` im [API-Service](../services/api/).
 

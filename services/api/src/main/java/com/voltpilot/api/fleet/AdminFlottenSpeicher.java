@@ -3,6 +3,7 @@ package com.voltpilot.api.fleet;
 import com.voltpilot.api.web.dto.AdminDevicesDto;
 import com.voltpilot.api.web.dto.AdminFleetDto;
 import com.voltpilot.api.web.dto.EdgeUpdatesDto;
+import com.voltpilot.api.web.Anfragepfad;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -96,7 +97,7 @@ public class AdminFlottenSpeicher {
         @Override
         protected boolean shouldNotFilter(HttpServletRequest request) {
             return LESEND.contains(request.getMethod())
-                    || !request.getRequestURI().startsWith(request.getContextPath() + "/api/v1/admin/");
+                    || !Anfragepfad.adminroute(Anfragepfad.von(request));
         }
 
         @Override

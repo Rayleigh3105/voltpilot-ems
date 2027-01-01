@@ -2,6 +2,7 @@ package com.voltpilot.api.config;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.voltpilot.api.uems.RechteAbleitung;
+import com.voltpilot.api.web.Anfragepfad;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -106,7 +107,7 @@ public class FirstmateLeseFilter extends OncePerRequestFilter {
                     "Die Rolle firstmate-lesen liest nur (GET); " + request.getMethod() + " ist gesperrt.");
             return;
         }
-        String pfad = pfad(request);
+        String pfad = Anfragepfad.von(request);
         if (GEHEIMNIS_ROUTEN.stream().anyMatch(pfad::startsWith)) {
             abweisen(response, GEHEIMNIS_CODE,
                     "Diese Route gibt Geheimnisse heraus und ist für firstmate-lesen gesperrt.");
@@ -145,12 +146,5 @@ public class FirstmateLeseFilter extends OncePerRequestFilter {
         response.setContentType(MediaType.APPLICATION_JSON_VALUE);
         response.setCharacterEncoding(StandardCharsets.UTF_8.name());
         response.getWriter().write(JSON.writeValueAsString(Map.of("code", code, "message", satz)));
-    }
-
-    private static String pfad(HttpServletRequest request) {
-        String uri = request.getRequestURI();
-        String kontext = request.getContextPath();
-        return kontext != null && !kontext.isEmpty() && uri.startsWith(kontext)
-                ? uri.substring(kontext.length()) : uri;
     }
 }

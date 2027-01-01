@@ -2,6 +2,7 @@ package com.voltpilot.api.zugriff;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.voltpilot.api.tenant.TenantContext;
+import com.voltpilot.api.web.Anfragepfad;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -42,8 +43,6 @@ public class ZugriffFilter extends OncePerRequestFilter {
 
     private static final ObjectMapper JSON = new ObjectMapper();
 
-    static final String KUNDENROUTEN = "/api/v1/";
-    static final String ADMIN = "/api/v1/admin/";
     /** Die Selbstauskunft — die eine Route unter {@code /api/v1/}, die eine Abweisung nicht mit 404 beantwortet. */
     public static final String SELBSTAUSKUNFT = "/api/v1/me";
 
@@ -55,8 +54,7 @@ public class ZugriffFilter extends OncePerRequestFilter {
 
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
-        String pfad = pfad(request);
-        return !pfad.startsWith(KUNDENROUTEN) || pfad.startsWith(ADMIN);
+        return !Anfragepfad.kundenroute(Anfragepfad.von(request));
     }
 
     @Override
@@ -79,7 +77,7 @@ public class ZugriffFilter extends OncePerRequestFilter {
                 widerspruch(response);
                 return;
             }
-            boolean selbstauskunft = SELBSTAUSKUNFT.equals(pfad(request));
+            boolean selbstauskunft = SELBSTAUSKUNFT.equals(Anfragepfad.von(request));
             if (e.abgewiesen()) {
                 TenantContext.clear();
                 if (!selbstauskunft) {
@@ -123,11 +121,5 @@ public class ZugriffFilter extends OncePerRequestFilter {
         response.setContentType(MediaType.APPLICATION_JSON_VALUE);
         response.setCharacterEncoding(StandardCharsets.UTF_8.name());
         response.getWriter().write(JSON.writeValueAsString(beendet.koerper()));
-    }
-
-    static String pfad(HttpServletRequest request) {
-        String uri = request.getRequestURI();
-        String kontext = request.getContextPath();
-        return kontext != null && !kontext.isEmpty() && uri.startsWith(kontext) ? uri.substring(kontext.length()) : uri;
     }
 }

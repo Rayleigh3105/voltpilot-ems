@@ -17,6 +17,7 @@ import com.voltpilot.api.uems.RechteAbleitung.Standort;
 import com.voltpilot.api.uems.RechteAbleitung.Ziel;
 import com.voltpilot.api.uems.RechteAbleitung.Zuweisung;
 import com.voltpilot.api.uems.VerteilungAbgelehnt;
+import com.voltpilot.api.web.Anfragepfad;
 import com.voltpilot.api.zugriff.ZugriffContext.Zugang;
 import com.voltpilot.api.zugriff.ZugriffContext.Zugriff;
 import io.micrometer.core.instrument.Counter;
@@ -39,7 +40,11 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
+import org.springframework.web.context.request.RequestContextHolder;
+import org.springframework.web.context.request.ServletRequestAttributes;
 import org.springframework.web.server.ResponseStatusException;
 
 /**
@@ -269,11 +274,33 @@ public class RechtPruefung {
 
     // ------------------------------------------------------------------ Urteil
 
+    /**
+     * Ohne Zugriff-Kontext wird nicht geprüft - außer ein angemeldetes Konto fragt auf einer Kundenroute: dort legt der
+     * {@link ZugriffFilter} immer einen an oder weist ab. Fehlt er doch, gibt es nichts (404), statt alles
+     * (Audit-Fund TENANT-1).
+     */
     private static Ergebnis ungeprueft(Zugriff z) {
         if (z == null) {
+            if (kontoAufKundenroute()) {
+                throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+            }
             return Ergebnis.OHNE_KONTEXT;
         }
         return z.zugang() == Zugang.UMSCHALTER ? Ergebnis.UMSCHALTER : null;
+    }
+
+    /**
+     * Ein Konto mit Kontoart in einer laufenden Anfrage auf eine Kundenroute. Dienste ohne Kundenzugriff tragen keine
+     * Kontoart, Hintergrundläufe keine Anfrage, und die Selbstauskunft antwortet auch dem abgewiesenen Konto.
+     */
+    private static boolean kontoAufKundenroute() {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        if (auth == null || ZugriffKontextLader.konto(auth) == null
+                || !(RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes anfrage)) {
+            return false;
+        }
+        String pfad = Anfragepfad.von(anfrage.getRequest());
+        return Anfragepfad.kundenroute(pfad) && !ZugriffFilter.SELBSTAUSKUNFT.equals(pfad);
     }
 
     /** Das Objekt, aufgelöst auf das, woran das Recht hängt. */

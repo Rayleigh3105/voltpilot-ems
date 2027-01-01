@@ -18,6 +18,7 @@ import org.springframework.security.config.annotation.method.configuration.Enabl
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.access.intercept.AuthorizationFilter;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
@@ -187,6 +188,8 @@ public class SecurityConfig {
             // Vor der Token-Prüfung, damit er deren AuthenticationServiceException (Schlüssel von
             // Keycloak nicht prüfbar) als 503 statt 500 beantwortet.
             .addFilterBefore(new SchluesselAusfallFilter(), BearerTokenAuthenticationFilter.class)
+            // Noch vor der Anmeldung, damit auch die offenen Routen ihn haben.
+            .addFilterBefore(new KodierterPfadFilter(), SchluesselAusfallFilter.class)
             // Firstmate-Leserolle (firstmate-lesen): VOR dem TenantFilter, damit die
             // Lesesicht der Plattform dessen X-Tenant-Id-Umschalter erreicht; die
             // Schranken (nur GET, keine Geheimnis-Route) stehen im Filter selbst.
@@ -209,6 +212,7 @@ public class SecurityConfig {
         http
             .cors(Customizer.withDefaults())
             .csrf(csrf -> csrf.disable())
+            .addFilterBefore(new KodierterPfadFilter(), AuthorizationFilter.class)
             .authorizeHttpRequests(auth -> auth.anyRequest().permitAll());
         return http.build();
     }
