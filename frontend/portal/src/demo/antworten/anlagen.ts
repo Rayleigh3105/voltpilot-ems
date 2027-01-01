@@ -68,7 +68,7 @@ export function teile(a: Anlage): Teil[] {
   }
   // Biogas misst keinen Netzpunkt (so sagt es das Cockpit), gemessen sind die Motoren.
   out.push(a.bhkwKw
-    ? teil('motoren', 'chp', 'Blockheizkraftwerk', 'producer', 'producer', 'Motoren', false, [messung('power_kw', 'kW', 'producer', w.genKw)])
+    ? teil('motoren', 'chp', 'Blockheizkraftwerk', 'producer', 'producer', 'Motoren', false, [messung('power_kw', 'kW', 'pv', w.genKw)])
     : teil('netz', 'grid-meter', 'Netzanschluss', 'grid', 'meter', 'Netzanschluss', false, [messung('power_kw', 'kW', 'grid', w.gridKw)]));
   if (a.wallboxKw) {
     out.push(teil('wallbox', 'ev-charger', 'Ladepunkt', 'consumer', 'consumer', a.lastArt === 'haus' ? 'Wallbox Carport' : 'Ladepark Hof', true, [

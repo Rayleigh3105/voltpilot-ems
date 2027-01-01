@@ -10,7 +10,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { welt as demoWelt, type KachelId, type Sicht } from '../../src/demo/welten';
 
 const WELTEN = ['kachel=zuhause', 'kachel=betrieb', 'kachel=erzeuger', 'kachel=viele', 'kachel=viele&sicht=kunde'];
-const FEHLERTEXT = /konnten? nicht|nicht geladen|ließen? sich [^.]{0,40}nicht|nicht abrufbar|Erneut versuchen|In der Demo nicht möglich|\bundefined\b|\bNaN\b/i;
+const FEHLERTEXT = /konnten? nicht|nicht geladen|ließen? sich [^.]{0,40}nicht|nicht abrufbar|Erneut versuchen|In der Demo nicht möglich|noch nicht zugeordnet\b|\bundefined\b|\bNaN\b/i;
 
 interface Befund { seite: string; was: string }
 
