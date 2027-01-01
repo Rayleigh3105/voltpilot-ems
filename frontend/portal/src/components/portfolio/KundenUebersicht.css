@@ -167,9 +167,15 @@
   fill: var(--vp-c-chart-pv);
   opacity: 0.16;
 }
+/* Einspeisung trägt die Netzfarbe, nie das Orange der Erzeugung. */
+.vp-ku-spark .ex-a {
+  fill: var(--vp-c-chart-grid);
+  opacity: 0.16;
+}
 .vp-ku-kurve .pv-l,
 .vp-ku-kurve .ld-l,
-.vp-ku-spark .pv-l {
+.vp-ku-spark .pv-l,
+.vp-ku-spark .ex-l {
   fill: none;
   stroke-width: 2;
   stroke-linejoin: round;
@@ -178,6 +184,9 @@
 .vp-ku-kurve .pv-l,
 .vp-ku-spark .pv-l {
   stroke: var(--vp-c-chart-pv);
+}
+.vp-ku-spark .ex-l {
+  stroke: var(--vp-c-chart-grid);
 }
 .vp-ku-kurve .ld-l {
   stroke: var(--vp-c-chart-load);
@@ -374,6 +383,39 @@
   flex: none;
   width: 96px;
   height: 28px;
+}
+
+/* Wort und Energie über der Kurve; bricht am schmalen Telefon als Ganzes in die nächste Zeile. Nur an diesen
+   Karten: sonst spränge auch die Solarkurve eines Haushalts unter seine Zahlen. */
+.vp-ku-anlage-fuss:has(> .vp-ku-einspeisung) {
+  flex-wrap: wrap;
+}
+.vp-ku-einspeisung {
+  flex: none;
+  display: grid;
+  justify-items: end;
+  margin-left: auto;
+  color: var(--vp-text-gray);
+  font-family: var(--vp-c-font);
+  font-size: var(--vp-c-fs-12);
+  /* Wort und Kurve zusammen so hoch wie Name und Zahl daneben: die Zeile wächst nicht. */
+  line-height: 14px;
+  white-space: nowrap;
+}
+.vp-ku-einspeisung > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.vp-ku-einspeisung i {
+  width: 9px;
+  height: 9px;
+  border-radius: 2px;
+  background: var(--vp-c-chart-grid);
+}
+.vp-ku-einspeisung b {
+  color: var(--vp-navy);
+  font-variant-numeric: tabular-nums;
 }
 
 @media (max-width: 720px) {

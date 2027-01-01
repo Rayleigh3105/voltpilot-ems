@@ -19,6 +19,7 @@
  * - **Die Tageskurve hat Lücken, wo eine Anlage fehlt** — eine Summe über
  *   einen Teil der Anlagen wäre ein Einbruch, den es nicht gab.
  */
+import type { AusstattungAbgeleitet } from './ausstattung';
 import { portfolioErsteZahl, type AusstattungStand } from './ausstattungFlaechen';
 import { erzeugungsQuelle } from './erzeugungsart';
 import type { Earnings, History, HistoryRange, Overview, OverviewSite } from './api';
@@ -405,8 +406,10 @@ export interface AnlagenKarte {
   /** Ein Satz über das, was die Anlage gerade tut — oder warum nicht. */
   satz: string;
   zahlen: { name: string; wert: string }[];
-  /** Erzeugung heute je Viertelstunde (kW), für die kleine Kurve. */
+  /** Erzeugung heute je Viertelstunde (kW), für die kleine Kurve; mit `einspeisung` die Einspeisung. */
   kurve: (number | null)[] | null;
+  /** Gesetzt, wenn die Kurve die Einspeisung zeigt: die heute eingespeiste Energie, „8.240 kWh“. */
+  einspeisung: string | null;
   jetzt: number;
 }
 
@@ -454,10 +457,29 @@ function ersteZahl(s: OverviewSite, frisch: boolean, ausstattung: AusstattungSta
   }
 }
 
+type AusstattungKarte = NonNullable<AusstattungStand> & { abgeleitet?: readonly AusstattungAbgeleitet[] };
+
+/**
+ * Erzeugt die Anlage, ohne dass irgendwo die Erzeugung gemessen wird (nur der Zähler am Netz)? Dann ist die
+ * Einspeisung das Einzige, was ihre Kurve zeigen kann. Sie ist nicht die Erzeugung: der Eigenverbrauch fehlt darin.
+ *
+ * Der Beleg `messung` für Solar zählt mit: fällt ein Wechselrichter einen ganzen Tag aus, bleibt die Karte, wie sie
+ * ist, statt die Messgröße zu wechseln. Unbekannte Ausstattung: wie vorher.
+ */
+function ohneErzeugungsMesswert(s: OverviewSite, a: AusstattungKarte | null, h: History): boolean {
+  if (!a?.faehigkeiten?.erzeugt) return false;
+  if (a.abgeleitet?.some((x) => x.art === 'solar' && x.belege.includes('messung'))) return false;
+  return (
+    num(s.live?.pvKw) == null &&
+    num(s.energyToday?.pvKwh) == null &&
+    h.buckets.every((b) => num(b.pvKwh) == null)
+  );
+}
+
 /**
  * Eine Karte je Anlage: Satz, drei Zahlen (Sonne jetzt · Speicher · Ergebnis
- * heute), Tageskurve der Erzeugung. Was Aufmerksamkeit braucht, steht oben;
- * sonst die Reihenfolge der Anlagen.
+ * heute), Tageskurve der Erzeugung (ohne Messwert der Erzeugung: der Einspeisung).
+ * Was Aufmerksamkeit braucht, steht oben; sonst die Reihenfolge der Anlagen.
  */
 export function anlagenKarten(input: {
   overview: Overview | null;
@@ -465,7 +487,7 @@ export function anlagenKarten(input: {
   historien: readonly PortfolioHistoryInput[] | null;
   now: Date;
   /** Die Ausstattung je Anlage (`useAusstattungen`); fehlt eine, bleibt ihre Karte wie vorher. */
-  ausstattungen?: ReadonlyMap<string, AusstattungStand> | null;
+  ausstattungen?: ReadonlyMap<string, AusstattungKarte> | null;
 }): AnlagenKarte[] {
   const { now } = input;
   const nettoById = new Map((input.aggregat?.zeilen ?? []).map((z) => [z.siteId, z.nettoEur] as const));
@@ -487,14 +509,23 @@ export function anlagenKarten(input: {
       zahlen.push({ name: 'Heute', wert: betrag(netto) });
       const h = histById.get(s.id) ?? null;
       let kurve: (number | null)[] | null = null;
+      let einspeisung: string | null = null;
       if (h && h.buckets.length > 0) {
-        kurve = Array(96).fill(null);
+        const nurNetz = ohneErzeugungsMesswert(s, input.ausstattungen?.get(s.id) ?? null, h);
+        const reihe: (number | null)[] = Array(96).fill(null);
         const faktor = 60 / (h.bucketMinutes || 15);
+        let summe: number | null = null;
         for (const b of h.buckets) {
           const i = viertelstunde(b.start);
-          const p = num(b.pvKwh);
-          if (i == null || i < 0 || i > 95 || p == null) continue;
-          kurve[i] = p * faktor;
+          const kwh = num(nurNetz ? b.gridExportKwh : b.pvKwh);
+          if (i == null || i < 0 || i > 95 || kwh == null) continue;
+          reihe[i] = kwh * faktor;
+          summe = (summe ?? 0) + kwh;
+        }
+        if (!nurNetz) kurve = reihe;
+        else if (summe != null) {
+          kurve = reihe;
+          einspeisung = fmtNum(summe, 'kWh', 0);
         }
       }
       return {
@@ -504,6 +535,7 @@ export function anlagenKarten(input: {
         satz: satzVon(s, now, input.ausstattungen?.get(s.id) ?? null),
         zahlen,
         kurve,
+        einspeisung,
         jetzt,
       };
     });

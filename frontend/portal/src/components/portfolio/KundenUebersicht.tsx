@@ -281,14 +281,24 @@ function JetztBlockView({ jetzt }: { jetzt: JetztBlock }) {
   );
 }
 
-function Spark({ kurve, jetzt }: { kurve: readonly (number | null)[]; jetzt: number }) {
+function Spark({
+  kurve,
+  jetzt,
+  reihe = 'pv',
+}: {
+  kurve: readonly (number | null)[];
+  jetzt: number;
+  reihe?: 'pv' | 'ex';
+}) {
   const max = Math.max(0, ...kurve.map((v) => v ?? 0));
-  if (max <= 0) return <span className="vp-ku-spark leer" aria-hidden="true" />;
+  // Eine gemessene Einspeisung von null (Flaute) ist eine Linie am Boden, keine leere Fläche.
+  if (max <= 0 && reihe === 'pv') return <span className="vp-ku-spark leer" aria-hidden="true" />;
+  const oben = max > 0 ? max * 1.1 : 1;
   return (
     <svg className="vp-ku-spark" viewBox="0 0 96 28" preserveAspectRatio="none" aria-hidden="true">
       <line className="achse" x1={0} x2={96} y1={27} y2={27} />
-      <path className="pv-a" d={flaeche(kurve, max * 1.1, jetzt, 27, 96)} />
-      <path className="pv-l" d={pfad(kurve, max * 1.1, jetzt, 27, 96)} />
+      <path className={`${reihe}-a`} d={flaeche(kurve, oben, jetzt, 27, 96)} />
+      <path className={`${reihe}-l`} d={pfad(kurve, oben, jetzt, 27, 96)} />
     </svg>
   );
 }
@@ -329,7 +339,16 @@ function AnlagenBlock({ anlagen, hrefFor }: { anlagen: readonly AnlagenKarte[]; 
                     </div>
                   ))}
                 </dl>
-                {a.kurve && <Spark kurve={a.kurve} jetzt={a.jetzt} />}
+                {a.kurve && a.einspeisung == null && <Spark kurve={a.kurve} jetzt={a.jetzt} />}
+                {a.kurve && a.einspeisung != null && (
+                  <span className="vp-ku-einspeisung">
+                    <span>
+                      <i aria-hidden="true" />
+                      Einspeisung <b>{a.einspeisung}</b>
+                    </span>
+                    <Spark kurve={a.kurve} jetzt={a.jetzt} reihe="ex" />
+                  </span>
+                )}
               </span>
             </a>
             {hinweise

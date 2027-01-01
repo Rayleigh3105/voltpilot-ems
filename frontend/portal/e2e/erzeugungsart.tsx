@@ -1,8 +1,9 @@
 /**
  * Bühne „jede Erzeugungsart beim richtigen Namen“ (`erzeugungsart.spec.ts`): das echte Portal auf gestellten
  * Antworten. `?welt=haus|solarpark|windpark|windzaehler|biogas|flotte` wählt die Anlage
- * (`windzaehler`: ein Windpark, an dem nur der Zähler am Netzanschluss misst), `?rolle=leser` ein Konto, das nur
- * lesen darf. Alle Namen und Zahlen sind erfunden.
+ * (`windzaehler`: ein Windpark, an dem nur der Zähler am Netzanschluss misst; `zaehlerflotte`: Windpark, Biogas und
+ * Solarpark nur mit diesem Zähler neben einem Haushalt), `?rolle=leser` ein Konto, das nur lesen darf. Alle Namen und
+ * Zahlen sind erfunden, die Tagesreihen der Zähler in ihrer Form der Erzeugungsart nachgebildet.
  */
 import './rollen-fixture';
 import React from 'react';
@@ -51,14 +52,17 @@ const FLOTTE: Anlage[] = [
   { id: 'f-haus', name: 'Haus Birkenweg', arten: ['solar', 'batteriespeicher'], kw: 6.2 },
 ];
 
-const anlagen = welt === 'flotte' ? FLOTTE : [ANLAGEN[welt]];
+const zaehlerflotte = welt === 'zaehlerflotte';
+const anlagen = welt === 'flotte' || zaehlerflotte ? FLOTTE : [ANLAGEN[welt]];
 const nurZaehler = welt === 'windzaehler';
+/** An diesen Anlagen misst nur der Zähler am Netzanschluss. */
+const nurEinZaehler = (a: Anlage) => nurZaehler || (zaehlerflotte && !a.arten.includes('batteriespeicher'));
 const alsPark = welt === 'solarpark' || welt === 'windpark' || nurZaehler;
 
 // Die Hilfe-Bühne liest Ausstattung und Anlagensteuerung aus der Adresse.
 const adresse = new URL(location.href);
 adresse.searchParams.set('state', 'single');
-if (welt !== 'flotte') adresse.searchParams.set('ausstattung', anlagen[0].arten.join(','));
+if (welt !== 'flotte' && !zaehlerflotte) adresse.searchParams.set('ausstattung', anlagen[0].arten.join(','));
 if (welt === 'biogas') adresse.searchParams.set('erzeuger', 'buettner');
 history.replaceState(null, '', adresse);
 installHelpFixtures();
@@ -73,7 +77,7 @@ const live = (a: Anlage) => {
   // Das Haus wie in der Topologie der Hilfe-Bühne: Verbrauch und Laden gehen genau in der Sonne auf.
   if (a.arten.includes('batteriespeicher')) return { ts: NOW, pvKw: a.kw, loadKw: 4, gridKw: 0, socPct: 64 };
   // Ohne gemessene Erzeugung rechnet die Box auch keinen Verbrauch aus.
-  return nurZaehler
+  return nurEinZaehler(a)
     ? { ts: NOW, pvKw: null, loadKw: null, gridKw: -a.kw, socPct: null }
     : { ts: NOW, pvKw: a.kw, loadKw: 0, gridKw: -a.kw, socPct: null };
 };
@@ -81,6 +85,22 @@ const ausstattung = (a: Anlage) => ({
   arten: a.arten, quelle: 'angabe' as const, angabe: { arten: a.arten, angegebenAm: NOW }, abgeleitet: [],
   faehigkeiten: ausstattungFaehigkeiten(a.arten),
 });
+
+/**
+ * Die eingespeisten kWh je Viertelstunde bis 12 Uhr. Wind ist böig und hat am Morgen fünf Viertelstunden ohne
+ * Messwert (`null`), Biogas läuft fast gleichmäßig, der Solarpark folgt der Sonne.
+ */
+function tagesreihe(a: Anlage): (number | null)[] {
+  return Array.from({ length: 49 }, (_, i) => {
+    const h = i / 4;
+    if (a.arten.includes('wind')) {
+      if (i >= 26 && i <= 30) return null;
+      return Math.round(a.kw * (0.62 + 0.22 * Math.sin(h * 0.9) + 0.14 * Math.sin(h * 2.7 + 1))) / 4;
+    }
+    if (a.arten.includes('bhkw')) return Math.round(a.kw * (0.86 + 0.09 * Math.sin(h * 1.7) - (h >= 6 && h < 8 ? 0.3 : 0))) / 4;
+    return Math.round(a.kw * Math.max(0, Math.sin(((h - 6) * Math.PI) / 12)) * (1 - 0.12 * Math.abs(Math.sin(h * 3.1)))) / 4;
+  });
+}
 
 const basisOverview = await api.overview();
 Object.assign(ausstattungApi, {
@@ -95,11 +115,32 @@ Object.assign(api, {
       ...basisOverview.sites[0], ...stamm(a), batteryWithoutDevice: false, live: live(a),
       anwendungen: ['monitoring'],
       energyToday: a.arten.includes('batteriespeicher') ? basisOverview.sites[0].energyToday
-        : { pvKwh: nurZaehler ? null : a.kw * 12, loadKwh: nurZaehler ? null : 0, gridImportKwh: 0, gridExportKwh: a.kw * 12 },
+        : {
+          pvKwh: nurEinZaehler(a) ? null : a.kw * 12, loadKwh: nurEinZaehler(a) ? null : 0, gridImportKwh: 0,
+          gridExportKwh: zaehlerflotte ? tagesreihe(a).reduce<number>((s, kwh) => s + (kwh ?? 0), 0) : a.kw * 12,
+        },
     })),
     totals: { ...basisOverview.totals, sites: anlagen.length, devices: anlagen.length, online: anlagen.length },
   }),
 });
+
+if (zaehlerflotte) {
+  const verlauf = await api.history('help-site', 'day');
+  Object.assign(api, {
+    history: async (id: string) => {
+      const a = anlagen.find((x) => x.id === id)!;
+      if (!nurEinZaehler(a)) return structuredClone(verlauf);
+      const reihe = tagesreihe(a);
+      return {
+        ...verlauf,
+        buckets: verlauf.buckets.map((b, i) => ({
+          ...b, pvKwh: null, loadKwh: null, gridImportKwh: reihe[i] == null ? null : 0, gridExportKwh: reihe[i],
+          batteryChargeKwh: null, batteryDischargeKwh: null, socMinPct: null, socMaxPct: null, socLastPct: null,
+        })),
+      };
+    },
+  });
+}
 
 if (alsPark) {
   // Ein Park ohne Speicher und ohne Verbrauch: alles, was erzeugt wird, geht ins Netz.

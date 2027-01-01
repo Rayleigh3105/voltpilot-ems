@@ -230,3 +230,89 @@ describe('die Lage der Anlagen in der Übersicht (vp-live-trotz-nachlieferung)',
     expect(nbsp(karten[0]?.satz)).toBe('Liefert Werte nach · bis 06:24 Uhr');
   });
 });
+
+// Ziel „Übersicht zeichnet die Einspeisung bei nur einem Netz-Zähler“. Die Reihen sind Viertelstunden (kWh) in der
+// Form, die die Historie für eine Anlage mit nur einem Zähler liefert: keine Erzeugung, keine Last, nur das Netz.
+describe('anlagenKarten - ohne Messwert der Erzeugung zeigt die Kurve die Einspeisung', () => {
+  const now = new Date(2026, 8, 10, 12, 0);
+  const um = (viertel: number) => new Date(2026, 8, 10, 10, viertel * 15);
+  const zaehlerEimer = (viertel: number, gridExportKwh: number | null): HistoryBucket => ({
+    ...eimer(um(viertel), 0, 0),
+    pvKwh: null,
+    loadKwh: null,
+    gridImportKwh: gridExportKwh == null ? null : 0,
+    gridExportKwh,
+  });
+  // Ein böiger Vormittag: die dritte Viertelstunde hat keinen Messwert, die vierte fehlt ganz.
+  const WIND = [1012.25, 1187.5, null, undefined, 934.75];
+  const windEimer = WIND.flatMap((kwh, i) => (kwh === undefined ? [] : [zaehlerEimer(i, kwh)]));
+  const stand = (arten: AusstattungArtId[], abgeleitet: { art: AusstattungArtId; belege: ('asset' | 'messung')[] }[] = []) =>
+    ({ arten, quelle: 'angabe' as const, faehigkeiten: ausstattungFaehigkeiten(arten), abgeleitet });
+  const karte = (
+    buckets: HistoryBucket[],
+    ausstattung: ReturnType<typeof stand> | null,
+    werte: { livePv?: number | null; pvKwh?: number | null } = {},
+  ) => {
+    const site = {
+      id: 'a', name: 'A', deviceCount: 1, onlineCount: 1, waitingCount: 0, lastSeenAt: now.toISOString(), devices: [],
+      live: { ts: now.toISOString(), pvKw: werte.livePv ?? null, loadKw: null, gridKw: -3700, socPct: null },
+      energyToday: { pvKwh: werte.pvKwh ?? null, loadKwh: null, gridImportKwh: 0, gridExportKwh: 3134.5 },
+    } as unknown as OverviewSite;
+    return anlagenKarten({
+      overview: { sites: [site] } as unknown as Overview,
+      aggregat: null,
+      historien: [{ siteId: 'a', name: 'A', history: hist(buckets) }],
+      now,
+      ausstattungen: ausstattung ? new Map([['a', ausstattung]]) : null,
+    })[0];
+  };
+
+  it.each([['wind'], ['bhkw'], ['solar']] as const)('%s nur mit Netz-Zähler: kW, Lücken und die Energie des Tages', (art) => {
+    const k = karte(windEimer, stand([art]));
+    expect(k.kurve!.slice(40, 45)).toEqual([4049, 4750, null, null, 3739]);
+    // 1012,25 + 1187,5 + 934,75 = 3134,5, auf ganze kWh
+    expect(k.einspeisung).toBe('3.135\u00a0kWh');
+  });
+
+  it('Flaute: gemessene Null ist eine Linie am Boden und „0 kWh“, keine Lücke', () => {
+    const k = karte([zaehlerEimer(0, 0), zaehlerEimer(1, 0)], stand(['wind']));
+    expect(k.kurve!.slice(40, 42)).toEqual([0, 0]);
+    expect(k.einspeisung).toBe('0\u00a0kWh');
+  });
+
+  it('kein Netzwert am ganzen Tag: weder Kurve noch Zahl', () => {
+    const k = karte([zaehlerEimer(0, null)], stand(['wind']));
+    expect(k.kurve).toBeNull();
+    expect(k.einspeisung).toBeNull();
+  });
+
+  const haus = [
+    { ...eimer(um(0), 1.5, 0.4), gridExportKwh: 0.9 },
+    { ...eimer(um(1), 1.75, 0.5), gridExportKwh: 1.1 },
+  ];
+
+  it('gemessene Solarleistung: die Kurve bleibt die Erzeugung, keine Einspeisung', () => {
+    const k = karte(haus, stand(['solar', 'batteriespeicher']), { livePv: 6.8, pvKwh: 3.25 });
+    expect(k.kurve!.slice(40, 42)).toEqual([6, 7]);
+    expect(k.einspeisung).toBeNull();
+  });
+
+  it.each([
+    ['ein Wert der Erzeugung jetzt', windEimer, { livePv: 0 }],
+    ['eine Tagessumme der Erzeugung', windEimer, { pvKwh: 12.5 }],
+    ['eine Viertelstunde mit Erzeugung', [...windEimer, { ...eimer(um(6), 2, 0), gridExportKwh: 2 }], {}],
+  ])('%s genügt: die Karte bleibt bei der Erzeugung', (_, buckets, werte) => {
+    expect(karte(buckets, stand(['solar']), werte).einspeisung).toBeNull();
+  });
+
+  it('der Wechselrichter misst Solar, schweigt aber den ganzen Tag: die Karte bleibt wie vorher', () => {
+    const k = karte(windEimer, stand(['solar'], [{ art: 'solar', belege: ['asset', 'messung'] }]));
+    expect(k.einspeisung).toBeNull();
+    expect(k.kurve!.every((v) => v == null)).toBe(true);
+  });
+
+  it('unbekannte Ausstattung und Anlagen ohne Erzeuger: wie vorher', () => {
+    expect(karte(windEimer, null).einspeisung).toBeNull();
+    expect(karte(windEimer, stand(['wallbox'])).einspeisung).toBeNull();
+  });
+});

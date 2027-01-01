@@ -66,3 +66,24 @@ test('Große Zahlen im Verlauf sind bei jeder Fensterbreite ganz lesbar', async 
     expect(verdeckt, `Breite ${breite}`).toBeLessThanOrEqual(0);
   }
 });
+
+// Ziel „Übersicht zeichnet die Einspeisung bei nur einem Netz-Zähler“: eigener Name, eigene Farbe, Haushalt wie bisher.
+for (const breite of [375, 1440]) {
+  test(`Übersicht ${breite} px: nur mit Netz-Zähler heißt die Kurve „Einspeisung“, der Haushalt bleibt`, async ({ page }) => {
+    await page.setViewportSize({ width: breite, height: 900 });
+    await oeffne(page, 'welt=zaehlerflotte', '#/portfolio');
+    const karte = (name: string) => page.locator('.vp-ku-anlage', { hasText: name });
+    for (const name of ['Windpark Hohe Heide', 'Biogas Lindenhof', 'Solarpark Talweg']) {
+      await expect(karte(name).locator('.vp-ku-einspeisung')).toHaveText(/^Einspeisung [\d.]+\skWh$/);
+      await expect(karte(name).locator('.vp-ku-spark .ex-l')).toHaveAttribute('d', /^M/);
+      await expect(karte(name)).not.toContainText('Erzeugung');
+    }
+    const haus = karte('Haus Birkenweg');
+    await expect(haus.locator('.vp-ku-spark .pv-l')).toHaveAttribute('d', /^M/);
+    await expect(haus.locator('.vp-ku-einspeisung')).toHaveCount(0);
+    const farbe = (name: string, linie: string) =>
+      karte(name).locator(linie).evaluate((el) => getComputedStyle(el).stroke);
+    expect(await farbe('Windpark Hohe Heide', '.ex-l')).not.toBe(await farbe('Haus Birkenweg', '.pv-l'));
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+  });
+}
